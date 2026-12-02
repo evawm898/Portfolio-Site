@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="textile-101.css">
 <link rel="stylesheet" href="yarn-diagrams.css">
 <link rel="stylesheet" href="yarn-characterization.css">
+<link rel="stylesheet" href="yarn-texturing.css">
 </head>
 <body id="top">
 
@@ -48,6 +49,7 @@
         <li><a href="#covered-yarn-twist"><span class="n">03b</span>Covered Yarn &mdash; Twist Direction</a></li>
         <li><a href="#strength"><span class="n">04</span>Strength</a></li>
         <li><a href="#fineness"><span class="n">05</span>Filament Count &amp; Fineness</a></li>
+        <li><a href="#texturing"><span class="n">06</span>From Spinneret to Texture</a></li>
       </ul>
     </nav>
   </div>
@@ -625,6 +627,495 @@
     <p class="yc-sources"><span class="yc-sources__label">Sources</span> Morton &amp; Hearle, <em>Physical Properties of Textile Fibres</em> (fibre bending rigidity, which scales with the fourth power of diameter, and specific surface area); Hearle, Grosberg &amp; Backer, <em>Structural Mechanics of Fibers, Yarns and Fabrics</em> (yarn bending between the free-sliding and the solid-rod limits). Every ratio in the splitter follows from geometry at fixed total denier and an assumed polyester density of 1.38&nbsp;g/cm&sup3;; the risk bar is a direction, not a measurement.</p>
   </section>
 
+  <!-- ---------- 06 · FROM SPINNERET TO TEXTURE ----------
+       The outline's §08 (Texturing) and §09 (Air intermingling), built from
+       docs/yarn-texturing-section-brief.md. Arithmetic and the illustrative
+       models: yarn-texturing.js (pure). DOM, animations, glossary tooltips:
+       yarn-texturing-ui.js. Gate: tools/verify-yarn-texturing.mjs.
+       Glossary: every <button class="yx-g" data-g="KEY"> reads its tooltip from
+       the matching <div id="g-KEY"> in the §11 glossary, so a definition is
+       written once. -->
+  <section class="tx-topic yx" id="texturing">
+    <div class="tx-topic-head">
+      <div class="yx-head">
+        <p class="yx-eyebrow">EM / 06 &middot; Texturing</p>
+        <h2>From Spinneret to Texture</h2>
+      </div>
+      <div class="tx-topic-copy">
+        <p class="yx-tagline">&mdash; stretch, heat and air: how a slick bundle of plastic rods becomes a yarn you would want to wear</p>
+        <p>A synthetic filament yarn fresh off the spinneret is a bundle of smooth, parallel plastic rods. Once it is drawn it is strong, but it is also slick, flat, cold to the touch, and it splits apart the moment anything snags it. Nearly everything in this section is a way of fixing that, and nearly all of it uses one of three tools.</p>
+        <dl class="yx-tools">
+          <div><dt>Stretch</dt><dd>Drawing. It makes the yarn strong.</dd></div>
+          <div><dt>Heat + twist</dt><dd>False-twist texturing. It makes the yarn crimpy and stretchy.</dd></div>
+          <div><dt>Compressed air</dt><dd>Interlacing, air texturing and air covering. Air tangles, loops and binds filaments.</dd></div>
+        </dl>
+        <p class="muted">Every process below trades between four outcomes: <b>cohesion</b> (does the bundle stay together?), <b>bulk</b> (how much room and air it holds), <b>stretch</b> (how far its crimp lets it extend) and <b>hand</b> (how it feels). Terms with a dotted underline open a definition when you hover or tap them; they are all collected in the glossary at the end.</p>
+      </div>
+    </div>
+
+    <!-- Diagram A · the process map (also this section's table of contents) -->
+    <div class="yc-tool yx-map" data-yx="map">
+      <div class="yc-tool__head">
+        <span class="yc-tool__label">Diagram A &middot; The process map</span>
+        <span class="yc-tool__hint">pick a process to light up its stations; open it to jump to its part of the section</span>
+      </div>
+      <div class="yx-map__picks" role="group" aria-label="Processes" data-yx-picks></div>
+      <figure class="yt-fig yx-fig">
+        <svg data-yx-svg role="img" aria-label="A grid. Rows are the five stations a yarn can pass through, from spinning to winding. Columns are nine processes. Filled dots mark the stations a process passes through, open dots the optional ones."></svg>
+        <figcaption>Rows are the stations, columns the processes; a filled dot means the yarn passes through that station, an open dot that it depends on the line. The idea follows the catalogue&rsquo;s process overview [HEB p.2]; the drawing and the cells are this page&rsquo;s own.</figcaption>
+      </figure>
+      <p class="yt-note" data-yx-o="note" aria-live="polite"></p>
+    </div>
+
+    <!-- ===== 1 · spinning and drawing ===== -->
+    <div class="yc-sub" id="tex-spin">1 &middot; Birth of a filament: spinning and drawing</div>
+    <div class="yc-prose">
+      <p><b>Melt spinning.</b> Polyester (PET), nylon (PA6 or PA66) or polypropylene (PP) arrives as chips. The chips are melted and pushed through a <em>spinneret</em>, a metal plate drilled with tiny holes. Each hole makes one filament, so the hole count is the filament count: the &ldquo;48f&rdquo; in 167&nbsp;dtex/48f (section 01) means a 48-hole spinneret.</p>
+      <p><b>Quench.</b> Just below the plate, a stream of cool air hardens the hot filaments.</p>
+      <p><b>Spin finish.</b> Next, an oily emulsion goes onto the bundle: lubricant and antistatic. This is the <button type="button" class="yx-g" data-g="finish">spin finish</button>. Without it the filaments would rub, fuse and charge up with static. It goes on unevenly, and that is why a whole family of air jets exists just to spread it (part 3a).</p>
+      <p><b>Drawing.</b> The yarn is then stretched between two rolls, the second turning faster than the first. The <em>draw ratio</em> is the fast roll&rsquo;s speed divided by the slow one&rsquo;s. Stretching pulls the tangled polymer chains into line along the filament. That alignment, called orientation, is what makes the yarn strong, and it uses up the stretch the yarn had left.</p>
+    </div>
+
+    <!-- Animation 1 · drawing -->
+    <div class="yc-tool yx-anim" data-yx="draw">
+      <div class="yc-tool__head">
+        <span class="yc-tool__label">Animation 1 &middot; Drawing</span>
+        <span class="yc-tool__hint">set the draw ratio; the chains line up and the filament thins</span>
+      </div>
+      <figure class="yt-fig yx-fig">
+        <svg data-yx-svg role="img" aria-label="A filament runs from a slow roll on the left to a fast roll on the right. Squiggly polymer chains inside it start as loose coils and come out straightened and lined up along the filament, which is thinner after the draw zone."></svg>
+        <figcaption>Drawn to show the idea: the chains are squiggles, not molecules to scale, and the alignment curve is illustrative. The diameter is exact: a filament keeps its volume, so it thins as 1/&radic;(draw ratio).</figcaption>
+      </figure>
+      <div class="yx-controls">
+        <button type="button" class="yc-chip yx-play" data-yx-play>Pause</button>
+        <label class="yt-ctrl yx-ctrl--grow">
+          <span class="yt-ctrl__label">Draw ratio <span class="yt-ctrl__val" data-yx-o="dr"></span></span>
+          <input class="yt-range" type="range" min="1" max="4" step="0.1" value="3" data-yx-in="dr" aria-label="Draw ratio">
+        </label>
+      </div>
+      <dl class="yt-read">
+        <div><dt>Slow roll</dt><dd data-yx-o="vin"></dd></div>
+        <div><dt>Fast roll</dt><dd data-yx-o="vout"></dd></div>
+        <div><dt>Diameter after</dt><dd data-yx-o="dia"></dd></div>
+      </dl>
+    </div>
+
+    <div class="yc-prose">
+      <p><b>The yarn states.</b> How much drawing a yarn has had gives it its name, and these names organise the whole air-jet catalogue this section draws on [HEB p.2&ndash;5]. Section 01 met four of them; here are the rest of the family.</p>
+    </div>
+    <div class="yc-states yx-states">
+      <div class="yc-state"><span class="yc-state__tag"><button type="button" class="yx-g" data-g="poy">POY</button></span><span class="yc-state__name">Partially oriented yarn</span><p>Spun fast, at around 3,000&nbsp;m/min (sources put it anywhere from about 2,500 to 4,000) <a class="yx-cite" href="#tex-sources">[3, 4]</a>, so it is partly oriented but has plenty of stretch left. It is not a finished yarn. It is the feedstock for false-twist texturing and for draw-twisting.</p></div>
+      <div class="yc-state"><span class="yc-state__tag"><button type="button" class="yx-g" data-g="fdy">FDY</button> / <button type="button" class="yx-g" data-g="sdy">SDY</button></span><span class="yc-state__name">Fully drawn / spin-drawn yarn</span><p>Spinning and drawing happen in one continuous line, and the yarn comes off finished: flat and strong.</p></div>
+      <div class="yc-state"><span class="yc-state__tag"><button type="button" class="yx-g" data-g="idy">IDY</button></span><span class="yc-state__name">Industrial yarn</span><p>The same spin-draw idea pushed to high strength and coarse counts, for ropes, hoses, geotextiles, sewing thread and nets. Its jets handle counts up to about 6,500&nbsp;dtex [HEB p.17&ndash;18, 27].</p></div>
+      <div class="yc-state"><span class="yc-state__tag"><button type="button" class="yx-g" data-g="bcf">BCF</button></span><span class="yc-state__name">Bulked continuous filament</span><p>Spun, drawn and textured in a single line, for carpet, in nylon, polypropylene or polyester [HEB p.29].</p></div>
+      <div class="yc-state"><span class="yc-state__tag">Staple</span><span class="yc-state__name">Cut fibre</span><p>Thousands of filaments gathered into a thick rope called a tow, crimped and chopped short, then spun like cotton or wool [HEB p.4].</p></div>
+    </div>
+
+    <!-- ===== 2 · the air jet ===== -->
+    <div class="yc-sub" id="tex-jet">2 &middot; One tool, four jobs: what an air jet does</div>
+    <div class="yc-prose">
+      <p>Most of what follows happens inside an air jet, so it is worth seeing one first. An air jet is a small ceramic block. The yarn runs straight through a channel in it, and a narrow inlet blasts compressed air across the yarn&rsquo;s path. The same block can do four quite different jobs. Which one it does depends on three settings:</p>
+      <ul class="yx-list">
+        <li><b>Air pressure</b>, from gentle (0.5&ndash;2&nbsp;bar) to strong (6&ndash;8&nbsp;bar) [HEB p.10, 19].</li>
+        <li><b><button type="button" class="yx-g" data-g="overfeed">Overfeed</button></b>: is the yarn fed in faster than it is pulled out? None for interlacing; up to 40&ndash;160% for air texturing, depending on the jet [HEB p.48].</li>
+        <li><b>Chamber geometry</b>: where the air comes in and how it swirls.</li>
+      </ul>
+    </div>
+    <div class="yx-table-wrap">
+      <table class="yx-table">
+        <caption class="yx-vh">The four jobs of an air jet</caption>
+        <thead><tr><th scope="col">Job</th><th scope="col">Air</th><th scope="col">Overfeed</th><th scope="col">What happens to the filaments</th><th scope="col">Part</th></tr></thead>
+        <tbody>
+          <tr><th scope="row"><button type="button" class="yx-g" data-g="migration">Migration</button></th><td>low, 0.5&ndash;2 bar</td><td>none</td><td>the finish is pushed into the core and the bundle compacts a little; <b>no knots</b></td><td><a href="#tex-migration">3a</a></td></tr>
+          <tr><th scope="row"><button type="button" class="yx-g" data-g="interlace">Interlacing</button></th><td>medium, 1.5&ndash;6 bar</td><td>none or small</td><td>open, tangle, open: tight knots called <b>nips</b> at intervals</td><td><a href="#tex-interlace">3b</a></td></tr>
+          <tr><th scope="row">Air texturing (<button type="button" class="yx-g" data-g="aty">ATY</button>)</th><td>high</td><td>large, up to 160%</td><td>slack filaments blown into <b>loops</b> and locked in</td><td><a href="#tex-aty">5</a></td></tr>
+          <tr><th scope="row">Air covering (<button type="button" class="yx-g" data-g="ac">AC</button>)</th><td>medium</td><td>a stretched elastane core</td><td>a sheath yarn <b>nipped</b> onto the stretched core</td><td><a href="#tex-ac">6</a></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Diagram B · the jet in cross-section -->
+    <div class="yc-tool yx-anim" data-yx="jet">
+      <div class="yc-tool__head">
+        <span class="yc-tool__label">Diagram B &middot; The jet in cross-section</span>
+        <span class="yc-tool__hint">add a second inlet from above</span>
+      </div>
+      <figure class="yt-fig yx-fig">
+        <svg data-yx-svg role="img" aria-label="A cut-away of an air jet: a ceramic block with the yarn channel running left to right and an air inlet entering from below. With the second inlet switched on, air also enters from above."></svg>
+        <figcaption>One block, four jobs. The animations in parts 3, 5 and 6 reuse this drawing. A dual inlet gives the same interlacing with less air and handles the yarn more gently, the catalogue says of its &ldquo;TopAir&rdquo; design [HEB p.11].</figcaption>
+      </figure>
+      <div class="yx-controls">
+        <button type="button" class="yc-chip yx-play" data-yx-play>Pause</button>
+        <button type="button" class="yc-chip" data-yx-toggle="top" aria-pressed="false">Second inlet from above</button>
+      </div>
+    </div>
+
+    <!-- ===== 3 · cohesion without twist ===== -->
+    <div class="yc-sub" id="tex-interlace">3 &middot; Holding a bundle together without twist</div>
+    <div class="yc-prose">
+      <p>A flat filament yarn has no twist, so nothing holds its filaments together. Twisting it would, but twisting is slow and changes how the yarn looks. Air does the job faster.</p>
+      <h3 class="yx-h3" id="tex-migration">3a &middot; Migration: spreading the finish</h3>
+      <p>At low pressure, 0.5&ndash;2&nbsp;bar, the jet compacts the filaments slightly <b>without tying any knots</b>, and pushes the unevenly applied spin finish into the core of the yarn. The yarn then runs more smoothly and can be taken faster downstream [HEB p.16]. Migration jets run at up to 7,500&nbsp;m/min [HEB p.9, 16].</p>
+      <h3 class="yx-h3">3b &middot; Interlacing: the nip</h3>
+      <p>Turn the pressure up and the air becomes turbulent. Inside the jet it splits the bundle open, whips the filaments around each other and lets them close again. As the yarn keeps moving, this leaves a repeating pattern along it: a tight, tangled knot called a <button type="button" class="yx-g" data-g="nip">nip</button>, then an open stretch where the filaments lie parallel, then another nip. Engineers also call this intermingling; the two words mean the same thing.</p>
+      <p><b>Why bother?</b> The nips give a flat yarn enough cohesion to survive warping, weaving and knitting. It does not split, and single filaments do not catch on guides. In warp yarns, interlacing can cut how much sizing (a starch-like protective coating) the yarn needs [HEB p.31].</p>
+      <p><b>Three numbers describe interlacing</b> [HEB p.17, 39]:</p>
+      <ol class="yx-list">
+        <li><b>Density</b>: nips per metre, written <button type="button" class="yx-g" data-g="fpm">FP/m</button> in the catalogue. About 30&ndash;75&nbsp;FP/m is usual for flat yarns [HEB p.39]; high-density jets for textured yarn reach 80&ndash;220&nbsp;FP/m [HEB p.32].</li>
+        <li><b>Length</b>: short, medium or long nips.</li>
+        <li><b><button type="button" class="yx-g" data-g="stability">Stability</button></b>: does a nip survive tension? Weak nips pull open under load. The most stable jets claim up to &ldquo;100% at a load of 1&nbsp;cN/dtex&rdquo; [HEB p.31].</li>
+      </ol>
+      <p><b>The rules you can read from the catalogue&rsquo;s tables:</b></p>
+      <ul class="yx-list">
+        <li><b>A coarser yarn gets fewer, longer nips.</b> In the draw-twist table, a yarn up to 167&nbsp;dtex gets up to about 75&nbsp;FP/m, in short, weak nips; a yarn up to 2,400&nbsp;dtex gets 30&ndash;40&nbsp;FP/m, in long ones [HEB p.39].</li>
+        <li><b>Density, stability and air use pull against each other.</b> In the catalogue&rsquo;s own rating grid, the jet with the most and the most stable nips also uses the most air [HEB p.17]. The dual inlet of Diagram B buys some of that back.</li>
+        <li><b>Warp yarns get lower counts per jet</b> than weft or knitting yarns through the same jet, because a warp is rubbed far more in weaving [HEB p.39].</li>
+        <li><b>Delicate fibres need gentle jets.</b> There is a low-pressure, soft-knot series for acetate and viscose [HEB p.11].</li>
+        <li><b>A nip can be a defect.</b> In some fabrics the nips show as a regular dotted texture. So there are knot-free intermingling jets for textured yarn that give cohesion &ldquo;with no visible interlacing knots&rdquo;; they run at a small overfeed, 3&ndash;6% [HEB p.37].</li>
+      </ul>
+    </div>
+
+    <!-- Animation 2 · the interlacing jet (hero) -->
+    <div class="yc-tool yx-anim yx-anim--hero" data-yx="interlace">
+      <div class="yc-tool__head">
+        <span class="yc-tool__label">Animation 2 &middot; The interlacing jet</span>
+        <span class="yc-tool__hint">set the pressure and the count, then pull</span>
+      </div>
+      <figure class="yt-fig yx-fig">
+        <svg data-yx-svg role="img" aria-label="Twelve filaments run left to right through an air jet. Upstream they lie parallel. At each air pulse the bundle balloons open inside the jet and closes into a tangled nip, and the nips travel downstream with open stretches between them."></svg>
+        <figcaption>An illustrative model, not a jet curve: the nip count and length are shaped to the catalogue&rsquo;s draw-twist table [HEB p.39] (finer yarn, more and shorter nips; more air, more and stronger nips). About a quarter of a metre of yarn is shown downstream of the jet.</figcaption>
+      </figure>
+      <div class="yx-controls">
+        <button type="button" class="yc-chip yx-play" data-yx-play>Pause</button>
+        <label class="yt-ctrl yx-ctrl--grow">
+          <span class="yt-ctrl__label">Air pressure <span class="yt-ctrl__val" data-yx-o="p"></span></span>
+          <input class="yt-range" type="range" min="1.5" max="6" step="0.1" value="3.5" data-yx-in="p" aria-label="Air pressure in bar">
+        </label>
+        <label class="yt-ctrl yx-ctrl--grow">
+          <span class="yt-ctrl__label">Yarn count <span class="yt-ctrl__val" data-yx-o="count"></span></span>
+          <input class="yt-range" type="range" min="0" max="6" step="1" value="2" data-yx-in="count" aria-label="Yarn count">
+        </label>
+        <button type="button" class="yc-chip" data-yx-toggle="pull" aria-pressed="false">Pull test</button>
+      </div>
+      <dl class="yt-read">
+        <div><dt>Nip density</dt><dd data-yx-o="fpm"></dd></div>
+        <div><dt>Nip length</dt><dd data-yx-o="len"></dd></div>
+        <div><dt>Air, relative</dt><dd data-yx-o="air"></dd></div>
+      </dl>
+      <p class="yt-note" data-yx-o="note" aria-live="polite"></p>
+    </div>
+
+    <!-- Diagram C · the trade-off triangle -->
+    <div class="yc-tool yx-anim" data-yx="tri">
+      <div class="yc-tool__head">
+        <span class="yc-tool__label">Diagram C &middot; The trade-off triangle</span>
+        <span class="yc-tool__hint">drag the dot (or use the arrow keys); you cannot reach all three corners</span>
+      </div>
+      <div class="yx-tri">
+        <figure class="yt-fig yx-fig yx-tri__fig">
+          <svg data-yx-svg role="img" aria-label="A triangle with corners labelled many nips, stable nips and low air use, and a dot inside it. Moving the dot toward one corner moves it away from the other two."></svg>
+        </figure>
+        <div class="yx-bars" data-yx-bars></div>
+      </div>
+      <p class="yt-note">A picture of the catalogue&rsquo;s rating grid [HEB p.17], not a measured trade-off: one fixed budget split three ways. A second inlet (Diagram B) is the catalogue&rsquo;s way of stretching the budget.</p>
+    </div>
+
+    <!-- placeholder for Eva's material -->
+    <aside class="yx-slot" aria-label="Placeholder for interlacing images and papers">
+      <p class="yx-slot__label">Placeholder &middot; to be supplied</p>
+      <ul>
+        <li><b>Slot 3b.1</b> &mdash; Eva&rsquo;s image: an intermingled yarn with its nips visible.</li>
+        <li><b>Slot 3b.2</b> &mdash; Eva&rsquo;s image or diagram: a jet in cross-section.</li>
+        <li><b>Slot 3b.3</b> &mdash; Eva&rsquo;s papers: nip frequency and stability data, jet parameters. These will also calibrate Animation 2&rsquo;s model.</li>
+      </ul>
+    </aside>
+
+    <!-- ===== 4 · false-twist texturing ===== -->
+    <div class="yc-sub" id="tex-dty">4 &middot; False-twist texturing (DTY): the most important one</div>
+    <div class="yc-prose">
+      <p>This is how most of the polyester in activewear, leggings and linings gets its stretch and its soft bulk. The yarn it makes is <button type="button" class="yx-g" data-g="dty">DTY</button>, and it always starts as POY [HEB p.3]. Here is how it works, one idea at a time.</p>
+      <p><b>1. The trick behind &ldquo;false&rdquo; twist.</b> Hold a piece of string at both ends and twist the middle. One side gets one direction of twist and the other side gets the opposite (<button type="button" class="yx-g" data-g="sz">S and Z</button>, section 01). Now pull the string through the twisting point continuously. Every bit of it is twisted on the way in and untwisted on the way out, so the net twist downstream is <b>zero</b>. That is why it is called <button type="button" class="yx-g" data-g="falsetwist">false twist</button>.</p>
+      <p><b>2. So why twist at all?</b> Because while the yarn is twisted, it passes over a <b>heater</b> and then a cooling plate. The heat lets the polymer relax into its twisted, kinked shape, and the cooling sets it there. When the yarn untwists, every filament remembers a spiral <button type="button" class="yx-g" data-g="crimp">crimp</button>, like a hair wound round a curling iron. Thousands of crimped filaments push each other apart, which gives <b>bulk</b>; pulling the crimp straight gives <b>stretch</b>.</p>
+      <p><b>3. Drawing happens at the same time.</b> POY still has stretch left, so it is drawn to its finished state in the same zone (draw-texturing). For polyester POY the draw ratio is typically about 1.5&ndash;1.8 <a class="yx-cite" href="#tex-sources">[2, 4]</a>.</p>
+      <p><b>4. The <button type="button" class="yx-g" data-g="twister">twister</button>.</b> A stack of spinning friction discs, or a pair of crossed belts, rolls the yarn to put the twist in. Machines run at roughly 700&ndash;1,100&nbsp;m/min today. The limit is a tension instability called surging, not the machine&rsquo;s top speed <a class="yx-cite" href="#tex-sources">[2]</a>.</p>
+    </div>
+
+    <!-- Animation 3 · false twist -->
+    <div class="yc-tool yx-anim yx-anim--hero" data-yx="falsetwist">
+      <div class="yc-tool__head">
+        <span class="yc-tool__label">Animation 3 &middot; False twist</span>
+        <span class="yc-tool__hint">switch the heater off to see why it matters</span>
+      </div>
+      <figure class="yt-fig yx-fig">
+        <svg data-yx-svg role="img" aria-label="A yarn path from left to right: a POY bobbin, a feed roll, a heater, a cooling plate, a stack of spinning twister discs, a draw roll and a winder. Twist helices appear to run backwards from the twister through the heater. After the twister the yarn is untwisted, but its filaments stay wavy."></svg>
+        <figcaption>The twist runs back from the twister toward the feed roll, which is where it is trapped; on the spinning yarn it looks like a barber&rsquo;s pole. After the twister the twist cancels. The heater glow is drawn in plum.</figcaption>
+      </figure>
+      <div class="yx-controls">
+        <button type="button" class="yc-chip yx-play" data-yx-play>Pause</button>
+        <button type="button" class="yc-chip" data-yx-toggle="heater" aria-pressed="true">Heater on</button>
+      </div>
+      <p class="yt-note" data-yx-o="note" aria-live="polite"></p>
+    </div>
+
+    <div class="yc-prose">
+      <p><b>5. A second heater: stretch or stability?</b> An optional <button type="button" class="yx-g" data-g="setheater">set heater</button> after the twister lets the crimp partly relax. The result is a <b>set</b> yarn, with less stretch and less bulk but more stability, and the one usually chosen for weaving. Leave the second heater out and you get a high-stretch yarn <a class="yx-cite" href="#tex-sources">[2, 5]</a>.</p>
+      <p><b>6. The side-effect: <button type="button" class="yx-g" data-g="torque">torque</button>.</b> Textured yarn is &ldquo;lively&rdquo;. Let a loop of it hang and it twists up on itself. The catalogue draws this as torque in textured yarn against torque-free yarn [HEB p.38]. In a knit, the torque makes the fabric spiral and skew. There are two fixes:</p>
+      <ul class="yx-list">
+        <li>Make S and Z textured yarns and alternate or ply them, so their torques cancel.</li>
+        <li>Use a <button type="button" class="yx-g" data-g="detorque">detorque</button> jet. It sits after the set heater and uses air to take the torque out; it works on S and Z yarns alike and has no moving parts [HEB p.38].</li>
+      </ul>
+      <p><b>7. Finally, intermingle.</b> Most DTY goes through an interlacing jet (part 3b) before it is wound, so it holds together in knitting and weaving [HEB p.31&ndash;36].</p>
+    </div>
+
+    <div class="yx-pair">
+      <!-- Animation 4 · torque loop -->
+      <div class="yc-tool yx-anim" data-yx="torque">
+        <div class="yc-tool__head">
+          <span class="yc-tool__label">Animation 4 &middot; The torque loop</span>
+        </div>
+        <figure class="yt-fig yx-fig">
+          <svg data-yx-svg role="img" aria-label="A loop of textured yarn hangs from two points. With torque, its two legs wrap around each other into a twisted snarl. After detorquing, it hangs as an open loop."></svg>
+        </figure>
+        <div class="yx-controls">
+          <button type="button" class="yc-chip yx-play" data-yx-play>Pause</button>
+          <button type="button" class="yc-chip" data-yx-toggle="detorque" aria-pressed="false">Detorque</button>
+        </div>
+        <p class="yt-note" data-yx-o="note" aria-live="polite"></p>
+      </div>
+
+      <!-- Interactive · crimp to stretch -->
+      <div class="yc-tool yx-anim" data-yx="crimp">
+        <div class="yc-tool__head">
+          <span class="yc-tool__label">Interactive &middot; Crimp into stretch</span>
+        </div>
+        <figure class="yt-fig yx-fig">
+          <svg data-yx-svg role="img" aria-label="A crimped filament, wavy, held at its left end. A handle at its right end pulls it straight; let go and it springs back."></svg>
+        </figure>
+        <p class="yt-note">Drag the handle right, or focus it and use the arrow keys; let go (or press Enter) and it springs back. The filament&rsquo;s own length never changes; only its waviness does. Illustrative geometry, not a measured crimp.</p>
+        <dl class="yt-read">
+          <div><dt><button type="button" class="yx-g" data-g="crimpel">Crimp elongation</button></dt><dd data-yx-o="ce"></dd></div>
+          <div><dt>Most it can give</dt><dd data-yx-o="cemax"></dd></div>
+        </dl>
+      </div>
+    </div>
+
+    <!-- ===== 5 · air-jet texturing ===== -->
+    <div class="yc-sub" id="tex-aty">5 &middot; Air-jet texturing (ATY): bulk from loops, no heat-set crimp</div>
+    <div class="yc-prose">
+      <p><b>The mechanism.</b> In air texturing, the yarn is <b>overfed</b>: pushed into the jet much faster than it is pulled out, by up to 40&ndash;160% depending on the jet [HEB p.48, 50]. The extra length has nowhere to go but sideways. High-speed air grabs the slack filaments, throws them into <b>loops and arcs</b> and tangles them into the middle of the yarn, so the loops are locked in mechanically. Nothing here relies on heat-set crimp.</p>
+      <p><b>Wetting first.</b> The yarn is often <button type="button" class="yx-g" data-g="wetting">wetted</button> just before the jet. Water softens the spin finish, the filaments slide and loop more easily, and the texture comes out better. Heavier yarns need more water [HEB p.55].</p>
+      <p><b>Core and effect.</b> Two yarns can be fed at once. The <button type="button" class="yx-g" data-g="core">core</button>, at low overfeed, is the stable backbone; the <button type="button" class="yx-g" data-g="effect">effect</button> yarn, at high overfeed, makes the loops on the surface. The catalogue&rsquo;s core-and-effect jets run the core at 8&ndash;20% and the effect at 60&ndash;300% [HEB p.53]. Mix colours, counts or fibres and you get effect and slub (&ldquo;flame&rdquo;) yarns [HEB p.47].</p>
+      <p><b>How ATY feels, next to DTY.</b> ATY is spun-like, almost cotton-ish: matte, with high cover, <b>little stretch</b>, very stable, with loops on its surface. DTY is smooth, <b>stretchy</b> and springy.</p>
+      <p><b>The knobs</b> [HEB p.47&ndash;50]:</p>
+      <ul class="yx-list">
+        <li>More overfeed gives more, bigger loops: bulkier, softer, more cover, but weaker for its count.</li>
+        <li>Compact jets make small, tight loops: stable, &ldquo;extremely compact&rdquo; yarns for car interiors and household textiles.</li>
+        <li>Finer filaments, 0.5&ndash;2.5&nbsp;dtex each, make microfibre ATY for sportswear.</li>
+        <li>ATY is slow. It winds at roughly 400&ndash;1,200&nbsp;m/min [HEB p.48], against 6,000&ndash;7,500&nbsp;m/min for interlacing on a spinning line [HEB p.7, 9].</li>
+        <li>Glass filaments can be air-textured too, for heat and sound insulation [HEB p.52].</li>
+      </ul>
+    </div>
+
+    <!-- Animation 5 · overfeed loops -->
+    <div class="yc-tool yx-anim yx-anim--hero" data-yx="aty">
+      <div class="yc-tool__head">
+        <span class="yc-tool__label">Animation 5 &middot; Overfeed into loops</span>
+        <span class="yc-tool__hint">raise the overfeed; switch to a core and an effect yarn</span>
+      </div>
+      <figure class="yt-fig yx-fig">
+        <svg data-yx-svg role="img" aria-label="Yarn comes off a fast feed roll, bunches up slack before an air jet, and leaves the jet as a core yarn with loops along it, pulled away by a slower delivery roll."></svg>
+        <figcaption>Loop size and count follow the overfeed in an illustrative way. The delivery speed is fixed at 500&nbsp;m/min, inside the catalogue&rsquo;s ATY winding range [HEB p.48]; the feed speed is the delivery speed &times; (1 + overfeed).</figcaption>
+      </figure>
+      <div class="yx-controls">
+        <button type="button" class="yc-chip yx-play" data-yx-play>Pause</button>
+        <label class="yt-ctrl yx-ctrl--grow">
+          <span class="yt-ctrl__label">Overfeed <span class="yt-ctrl__val" data-yx-o="of"></span></span>
+          <input class="yt-range" type="range" min="0" max="100" step="1" value="45" data-yx-in="of" aria-label="Overfeed in percent">
+        </label>
+        <button type="button" class="yc-chip" data-yx-toggle="pair" aria-pressed="false">Core + effect</button>
+      </div>
+      <dl class="yt-read">
+        <div><dt>Feed roll</dt><dd data-yx-o="vin"></dd></div>
+        <div><dt>Delivery roll</dt><dd data-yx-o="vout"></dd></div>
+        <div><dt>Length in per metre out</dt><dd data-yx-o="ratio"></dd></div>
+      </dl>
+    </div>
+
+    <!-- ===== 6 · air covering ===== -->
+    <div class="yc-sub" id="tex-ac">6 &middot; Air covering (AC): wrapping elastane cheaply</div>
+    <div class="yc-prose">
+      <p>Elastane (spandex) stretches enormously, but on its own it is sticky, shiny and hard to knit. So it is usually <em>covered</em>: a &ldquo;hard&rdquo; yarn is wrapped around an elastane core that is held stretched.</p>
+      <ul class="yx-list">
+        <li><b>Mechanical covering</b> winds the hard yarn round the core from hollow spindles: one layer gives single-covered yarn, two layers double-covered <a class="yx-cite" href="#tex-sources">[6]</a>. Section 03b draws both.</li>
+        <li><b>Air covering</b> runs the stretched elastane and a textured yarn through an interlacing jet together, and the nips bind the sheath to the core <a class="yx-cite" href="#tex-sources">[7]</a>. It is faster and cheaper, at up to 700&ndash;1,000&nbsp;m/min, and works with textured and with staple-fibre sheath yarns [HEB p.41].</li>
+      </ul>
+    </div>
+
+    <!-- Animation 6 · air covering -->
+    <div class="yc-tool yx-anim" data-yx="cover">
+      <div class="yc-tool__head">
+        <span class="yc-tool__label">Animation 6 &middot; Air covering</span>
+        <span class="yc-tool__hint">release the tension to see the covered yarn relax</span>
+      </div>
+      <figure class="yt-fig yx-fig">
+        <svg data-yx-svg role="img" aria-label="A stretched elastane core runs beside a textured yarn through an air jet that stamps nips binding the two. When the tension is released, the core shortens and the sheath bunches up between the nips into soft bulges."></svg>
+        <figcaption>The core is drawn stretched to 3&times; its relaxed length, a figure chosen for the drawing. Released, it shrinks back to a third, and the sheath, which cannot shrink, buckles between the nips.</figcaption>
+      </figure>
+      <div class="yx-controls">
+        <button type="button" class="yc-chip yx-play" data-yx-play>Pause</button>
+        <button type="button" class="yc-chip" data-yx-toggle="relax" aria-pressed="false">Release tension</button>
+      </div>
+    </div>
+
+    <!-- ===== 7 · combining yarns ===== -->
+    <div class="yc-sub" id="tex-combine">7 &middot; Combining yarns on purpose</div>
+    <div class="yc-prose">
+      <ul class="yx-list">
+        <li><b>Draw-twisting and draw-winding (<button type="button" class="yx-g" data-g="dtdw">DT/DW</button>).</b> POY is drawn into a flat yarn on a separate machine and interlaced on the way; warp and weft yarns get different count limits per jet [HEB p.39].</li>
+        <li><b>Differential-shrinkage yarn (<button type="button" class="yx-g" data-g="dsy">DSY</button>).</b> A yarn that shrinks a lot in heat (POY-like) is commingled with one that barely shrinks (FDY). Later, when the fabric is heat-finished, the high-shrink filaments contract into the middle, and the low-shrink ones, now too long, are pushed out and buckle on the surface. The fabric gets a fuller, softer hand, often silky or peach-like, plus textural effects [HEB p.43].</li>
+        <li><b>FOY doubling.</b> Two finished yarns are co-mingled into one end [HEB p.43].</li>
+        <li><b>Warping (<button type="button" class="yx-g" data-g="kv">KV</button>).</b> Interlacing done while the warp is being prepared [HEB p.45].</li>
+      </ul>
+    </div>
+
+    <!-- Animation 7 · DSY shrink -->
+    <div class="yc-tool yx-anim" data-yx="dsy">
+      <div class="yc-tool__head">
+        <span class="yc-tool__label">Animation 7 &middot; Differential shrinkage</span>
+        <span class="yc-tool__hint">heat-finish the fabric</span>
+      </div>
+      <figure class="yt-fig yx-fig">
+        <svg data-yx-svg role="img" aria-label="Two kinds of filament lie side by side, solid lines for high-shrink and dashed for low-shrink. After heat finishing, the solid ones shorten and stay straight in the middle while the dashed ones buckle outward into loops."></svg>
+        <figcaption>Solid: high-shrink filaments. Dashed: low-shrink ones. The 25% shrinkage is chosen for the drawing.</figcaption>
+      </figure>
+      <div class="yx-controls">
+        <button type="button" class="yc-chip" data-yx-toggle="heat" aria-pressed="false">Heat finish</button>
+      </div>
+    </div>
+
+    <!-- ===== 8 · support crew ===== -->
+    <div class="yc-sub" id="tex-support">8 &middot; The support crew</div>
+    <dl class="yc-notation">
+      <div><dt><button type="button" class="yx-g" data-g="splice">Splicers</button></dt><dd>Join two yarn ends with air instead of a knot. The join is short, knot-free and nearly as strong as the yarn, and it causes none of the trouble downstream that a knot does [HEB p.57&ndash;61].</dd></div>
+      <div><dt><button type="button" class="yx-g" data-g="aspirator">Aspirators</button></dt><dd>Suction guns that catch and thread a yarn running at thousands of metres a minute, without stopping the machine [HEB p.63].</dd></div>
+      <div><dt>Drip detector</dt><dd>Spots thick places in the yarn: an early warning that a spinneret hole is fouling [HEB p.71].</dd></div>
+      <div><dt>Air quality</dt><dd>The air must meet the oil, dust and water limits of ISO 8573-1, or the jets contaminate and stain the yarn [HEB p.72].</dd></div>
+    </dl>
+
+    <!-- ===== 9 · reading a spec sheet ===== -->
+    <div class="yc-sub" id="tex-spec">9 &middot; Reading a spec sheet</div>
+    <div class="yc-prose">
+      <p>A jet or texturing spec sheet is a table, and every column means something you have now met. The worked example is one row of the catalogue&rsquo;s PolyJet-SP-3 interlacing table, jet <b>HP113A</b> [HEB p.7]: count in jet up to 95&nbsp;dtex, winding speed up to 6,000&nbsp;m/min, yarn tension after the jet 0.1&ndash;0.25&nbsp;cN/dtex, air channel 1.1&nbsp;mm, q&nbsp;=&nbsp;0.562&nbsp;&times;&nbsp;(p&nbsp;+&nbsp;1).</p>
+    </div>
+    <dl class="yc-notation">
+      <div><dt>Count in jet [dtex]</dt><dd>The total yarn count the jet suits. &ldquo;&hellip;&nbsp;95&rdquo; means up to 95&nbsp;<button type="button" class="yx-g" data-g="dtex">dtex</button>.</dd></div>
+      <div><dt>dtex per filament</dt><dd>How fine each filament is (<button type="button" class="yx-g" data-g="dpf">dtex/filament</button>): the count divided by the filament count. Around 1&nbsp;dtex or less is microfibre (section 05).</dd></div>
+      <div><dt>Winding speed [m/min]</dt><dd>How fast the yarn is taken up after the jet: the line speed the jet is rated for.</dd></div>
+      <div><dt>Yarn tension after the jet [cN/dtex]</dt><dd>The pull on the yarn as it leaves the jet, per unit of count, so it compares across counts (<button type="button" class="yx-g" data-g="cndtex">cN/dtex</button>). Typically 0.1&ndash;0.25 for textile jets and 0.06&ndash;0.15 for technical ones [HEB p.7, 18].</dd></div>
+      <div><dt>Overfeed %</dt><dd>How much faster the yarn is fed in than pulled out (part 5).</dd></div>
+      <div><dt>FP/m</dt><dd>Nips per metre (part 3b).</dd></div>
+      <div><dt>q = k &times; (p + 1)</dt><dd>Air use per thread, in m&sup3;/h at standard conditions (DIN&nbsp;1343). <b>p</b> is the gauge overpressure in bar, so p&nbsp;+&nbsp;1 is about the absolute pressure: air use grows in a straight line with absolute pressure. <b>k</b> grows with the nozzle&rsquo;s area, so with its diameter squared. A 1.1&nbsp;mm channel has k&nbsp;=&nbsp;0.562 and a 2.2&nbsp;mm one k&nbsp;=&nbsp;2.250: twice the diameter, four times the air [HEB p.7, 40].</dd></div>
+    </dl>
+
+    <!-- Interactive · air calculator -->
+    <div class="yc-tool yx-calc" data-yx="calc">
+      <div class="yc-tool__head">
+        <span class="yc-tool__label">Interactive &middot; Air calculator</span>
+        <span class="yc-tool__hint">q = k &times; (p + 1), per thread, times the threads on a machine</span>
+      </div>
+      <div class="yx-calc__in">
+        <label class="yt-ctrl">
+          <span class="yt-ctrl__label">Air channel</span>
+          <select class="yt-select" data-yx-in="jet" aria-label="Air channel diameter"></select>
+        </label>
+        <label class="yt-ctrl yx-ctrl--grow">
+          <span class="yt-ctrl__label">Overpressure <span class="yt-ctrl__val" data-yx-o="p"></span></span>
+          <input class="yt-range" type="range" min="0.5" max="8" step="0.1" value="3" data-yx-in="p" aria-label="Overpressure in bar">
+        </label>
+        <label class="yt-ctrl">
+          <span class="yt-ctrl__label">Threads</span>
+          <input class="yx-num" type="number" min="1" max="5000" step="1" value="1792" data-yx-in="threads" aria-label="Threads per machine">
+        </label>
+        <button type="button" class="yc-chip" data-yx-toggle="save" aria-pressed="false">Show a 15&ndash;30% saving</button>
+      </div>
+      <dl class="yt-read">
+        <div><dt>Per thread</dt><dd data-yx-o="thread"></dd></div>
+        <div><dt>Whole machine</dt><dd data-yx-o="machine"></dd></div>
+        <div><dt>Running all year</dt><dd data-yx-o="year"></dd></div>
+      </dl>
+      <p class="yt-note" data-yx-o="note" aria-live="polite"></p>
+      <p class="yx-calc__foot">Every k is the catalogue&rsquo;s own constant for that channel. The default 1,792 threads is the warping carrier the catalogue shows with 28 jets [HEB p.46]. Every compressed cubic metre costs electricity at the compressor, which is why the catalogue keeps advertising air savings of 15&ndash;30% [HEB p.31, 43].</p>
+    </div>
+
+    <!-- ===== 10 · side by side ===== -->
+    <div class="yc-sub" id="tex-summary">10 &middot; Side by side</div>
+    <div class="yx-table-wrap">
+      <table class="yx-table yx-table--sum">
+        <caption class="yx-vh">The five yarn types compared</caption>
+        <thead><tr><th scope="col"></th><th scope="col">Flat intermingled (FDY / DT)</th><th scope="col">DTY (false twist)</th><th scope="col">ATY (air-textured)</th><th scope="col">Air-covered</th><th scope="col">BCF</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">Feedstock</th><td>FDY or POY</td><td>POY</td><td>FDY or POY (+ effect yarn)</td><td>elastane + DTY</td><td>polymer, one line</td></tr>
+          <tr><th scope="row">Bulk</th><td>low</td><td>medium&ndash;high</td><td>high</td><td>medium</td><td>very high</td></tr>
+          <tr><th scope="row">Stretch</th><td>low</td><td><b>high</b></td><td>low</td><td><b>very high</b></td><td>low</td></tr>
+          <tr><th scope="row">Hand</th><td>smooth, slick</td><td>soft, springy</td><td>spun-like, dry, matte</td><td>soft, stretchy</td><td>coarse, resilient</td></tr>
+          <tr><th scope="row">Mechanism</th><td>air nips</td><td>heat-set twist crimp</td><td>air loops</td><td>air nips on a stretched core</td><td>hot-fluid bulking + air interlacing</td></tr>
+          <tr><th scope="row">Speed</th><td>very high</td><td>high</td><td>low</td><td>medium</td><td>high</td></tr>
+          <tr><th scope="row">Typical uses</th><td>linings, wovens, warp</td><td>activewear, knits, leggings</td><td>outerwear, upholstery, workwear, effect yarns</td><td>hosiery, stretch knits</td><td>carpet</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- ===== 11 · glossary (the one source of every tooltip) ===== -->
+    <div class="yc-sub" id="tex-glossary">11 &middot; Glossary</div>
+    <dl class="yc-notation yx-glossary">
+      <div id="g-poy"><dt>POY</dt><dd>Partially oriented yarn: spun fast and only partly drawn, so it still has stretch left. The feedstock for DTY and draw-twisting.</dd></div>
+      <div id="g-fdy"><dt>FDY</dt><dd>Fully drawn yarn: drawn to full orientation as it is spun. Flat, smooth and strong.</dd></div>
+      <div id="g-sdy"><dt>SDY</dt><dd>Spin-drawn yarn: spinning and drawing in one continuous line. In practice the same family as FDY.</dd></div>
+      <div id="g-idy"><dt>IDY</dt><dd>Industrial yarn: spin-drawn to high strength in coarse counts, for ropes, hoses, nets and similar.</dd></div>
+      <div id="g-dty"><dt>DTY</dt><dd>Draw-textured yarn: POY drawn and false-twist textured in one step, so every filament keeps a heat-set crimp.</dd></div>
+      <div id="g-aty"><dt>ATY</dt><dd>Air-textured yarn: overfed into an air jet that blows its filaments into locked loops.</dd></div>
+      <div id="g-bcf"><dt>BCF</dt><dd>Bulked continuous filament: spun, drawn and bulked in one line, for carpet.</dd></div>
+      <div id="g-dsy"><dt>DSY</dt><dd>Differential-shrinkage yarn: a high-shrink and a low-shrink yarn commingled, so heat finishing makes the low-shrink filaments loop out.</dd></div>
+      <div id="g-ac"><dt>AC</dt><dd>Air covering: a sheath yarn bound to a stretched elastane core by the nips of an interlacing jet.</dd></div>
+      <div id="g-kv"><dt>KV</dt><dd>The catalogue&rsquo;s label for interlacing during warp (&ldquo;chain&rdquo;) preparation.</dd></div>
+      <div id="g-dtdw"><dt>DT / DW</dt><dd>Draw-twisting / draw-winding: POY drawn into flat yarn on a separate machine, and interlaced.</dd></div>
+      <div id="g-finish"><dt>Spin finish</dt><dd>The oil, lubricant and antistatic emulsion put on filaments after spinning so they do not rub, fuse or charge up.</dd></div>
+      <div id="g-migration"><dt>Migration</dt><dd>Low-pressure air that spreads the spin finish into the core of the yarn and compacts it slightly, without tying knots.</dd></div>
+      <div id="g-interlace"><dt>Interlacing / intermingling / commingling</dt><dd>Interlacing and intermingling are one thing: air tangles a yarn&rsquo;s own filaments into nips. Commingling uses the same air to combine <em>two different</em> yarns into one.</dd></div>
+      <div id="g-nip"><dt>Nip (interlacing point)</dt><dd>A tight, tangled knot of filaments left by an interlacing jet, between open stretches where the filaments lie parallel.</dd></div>
+      <div id="g-fpm"><dt>FP/m</dt><dd>Nips per metre: the density of interlacing.</dd></div>
+      <div id="g-stability"><dt>Knot stability</dt><dd>How many nips survive when the yarn is pulled; weak ones slide open under load.</dd></div>
+      <div id="g-overfeed"><dt>Overfeed</dt><dd>Feeding yarn into a process faster than it is taken out, in percent. The extra length becomes loops or crimp.</dd></div>
+      <div id="g-falsetwist"><dt>False twist</dt><dd>Twist put in and taken out again as the yarn runs through a twister, leaving no net twist, only the shape heat set into it.</dd></div>
+      <div id="g-twister"><dt>Twister</dt><dd>The spinning friction discs (or crossed belts) that roll twist into a yarn in false-twist texturing.</dd></div>
+      <div id="g-setheater"><dt>Set heater</dt><dd>An optional second heater after the twister that relaxes the crimp, giving a steadier, less stretchy &ldquo;set&rdquo; yarn.</dd></div>
+      <div id="g-crimp"><dt>Crimp</dt><dd>The waves or spirals heat-set into a filament. They make bulk, and pulling them straight makes stretch.</dd></div>
+      <div id="g-crimpel"><dt>Crimp elongation</dt><dd>How far a crimped yarn extends as its crimp is pulled straight, as a percentage of its relaxed length.</dd></div>
+      <div id="g-torque"><dt>Torque / liveliness</dt><dd>A textured yarn&rsquo;s urge to untwist, which makes a hanging loop snarl and a knit spiral.</dd></div>
+      <div id="g-sz"><dt>S / Z</dt><dd>The two directions of twist, named for the slope of the middle stroke of each letter (section 01).</dd></div>
+      <div id="g-detorque"><dt>Detorque</dt><dd>Taking a textured yarn&rsquo;s torque out, by plying S with Z or with an air jet after the set heater.</dd></div>
+      <div id="g-core"><dt>Core yarn</dt><dd>In air texturing, the yarn fed at low overfeed that forms a stable backbone.</dd></div>
+      <div id="g-effect"><dt>Effect yarn</dt><dd>In air texturing, the yarn fed at high overfeed that forms the loops on the surface.</dd></div>
+      <div id="g-wetting"><dt>Wetting</dt><dd>Running yarn through water just before an air-texturing jet, to soften the finish so filaments loop more easily.</dd></div>
+      <div id="g-splice"><dt>Splice</dt><dd>A knot-free join of two yarn ends made by tangling them with air.</dd></div>
+      <div id="g-aspirator"><dt>Aspirator</dt><dd>A suction gun that catches and threads a running yarn without stopping the machine.</dd></div>
+      <div id="g-dtex"><dt>dtex</dt><dd>Decitex: grams per 10,000 metres of yarn (section 01).</dd></div>
+      <div id="g-dpf"><dt>dtex / filament</dt><dd>A yarn&rsquo;s count divided by its filament count: how fine each filament is.</dd></div>
+      <div id="g-cndtex"><dt>cN/dtex</dt><dd>Centinewtons per decitex: a force divided by the yarn&rsquo;s count, so tensions and strengths compare across counts.</dd></div>
+    </dl>
+
+    <p class="yc-sources" id="tex-sources"><span class="yc-sources__label">Sources</span>
+      [HEB] = [1] Heberlein Technology AG, <em>HEBERLEIN Product Catalogue 07.26</em> (Wattwil, Switzerland): air jets, splicers and aspirators. Page numbers as cited; the catalogue is not hosted here. Every figure on this page is an original drawing.
+      [2] M. Ortega, T. Saynisch, A. Yurtseven, T. Gries, &ldquo;A Review on False-Twist Texturing,&rdquo; <em>Fibers</em> 12(4), 36 (2024), doi:10.3390/fib12040036: texturing speeds and the surging limit, draw ratio, the set heater.
+      [3] US Patent 5,976,431 (POY spinning speeds of about 2,500&ndash;3,300&nbsp;m/min).
+      [4] US Patent 5,471,828, &ldquo;Hot feed draw texturing for dark dyeing polyester&rdquo; (POY at about 3,000&ndash;4,000&nbsp;m/min; draw-texturing draw ratio about 1.50&ndash;1.80).
+      [5] US Patent 4,549,361, &ldquo;Yarn heater&rdquo; (the second heater gives lower stretch and bulk).
+      [6] D. Petrulis, on the coil length of covering components in covered yarn, <em>Materials Science (Medžiagotyra)</em> 10(2) (2004): hollow-spindle covering with one and two spindles.
+      [7] On elastane stretch yarns for air-jet weaving, <em>AUTEX Research Journal</em> 9(2) (2009), doi:10.1515/aut-2009-090203: core-twist, core-spun and air-covered elastane yarns.
+      The nip, drawing, crimp, loop and shrinkage drawings are illustrative models shaped to these sources, not measurements.
+    </p>
+  </section>
+
   <nav class="project__nav">
     <a href="field-notes.html" class="project__nav-link">&larr; Back to Field Notes</a>
   </nav>
@@ -655,6 +1146,7 @@
 <script type="module" src="yarn-twist-ui.js"></script>
 <script type="module" src="yarn-strength-ui.js"></script>
 <script type="module" src="yarn-fineness-ui.js"></script>
+<script type="module" src="yarn-texturing-ui.js"></script>
 
 </body>
 </html>
