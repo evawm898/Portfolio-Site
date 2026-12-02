@@ -1,0 +1,242 @@
+/* ---------------------------------------------------
+   yarn-texturing.css — §06 "From Spinneret to Texture" on the Yarn
+   Characterization field note. Builds on yarn-characterization.css
+   (.yc-sub, .yc-prose, .yc-tool, .yt-*). Tokens only (DESIGN.md): text is
+   ink / ink-2 / dim / faint / petrol / seafoam; deep is a rule or a fill;
+   plum, indigo and mint are diagram marks inside the SVGs, never text.
+--------------------------------------------------- */
+
+.yx { --yc-gap: clamp(1rem, 2.5vw, 1.75rem); }
+
+/* ---------- head: EM / eyebrow + em-dash tagline ---------- */
+.yx-head { position: sticky; top: 2.5rem; }
+.yx-head h2 { position: static; }
+.yx-eyebrow {
+  margin: 0 0 0.9rem;
+  font-family: var(--type-mono);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--color-petrol);
+}
+.tx-topic-copy .yx-tagline {
+  padding-left: 1rem;
+  border-left: 2px solid var(--color-deep);
+  font-family: var(--type-serif);
+  font-size: 1.1rem;
+  line-height: 1.5;
+  color: var(--color-ink-2);
+}
+
+.yx-tools { margin: 0 0 1.1rem; display: grid; gap: 0; max-width: 62ch; }
+.yx-tools div {
+  display: grid;
+  grid-template-columns: 9.5rem minmax(0, 1fr);
+  gap: 1rem;
+  padding: 0.55rem 0;
+  border-top: 1px solid var(--color-line);
+}
+.yx-tools dt { font-size: 13.5px; color: var(--color-petrol); }
+.yx-tools dd { margin: 0; font-size: 13.5px; line-height: 1.6; color: var(--color-ink-2); }
+
+.yx-h3 {
+  margin: 2.25rem 0 0.75rem;
+  font-family: var(--type-serif);
+  font-weight: 500;
+  font-size: 1.2rem;
+  color: var(--color-ink);
+}
+
+.yx-list { max-width: 68ch; margin: 0 0 1.1rem; padding-left: 1.25rem; }
+.yx-list li { font-size: 14px; line-height: 1.75; color: var(--color-ink); margin-bottom: 0.4rem; }
+.yx-list li::marker { color: var(--color-faint); }
+
+.yx-cite { color: var(--color-petrol); text-decoration: none; font-size: 0.92em; white-space: nowrap; }
+.yx-cite:hover { text-decoration: underline; }
+
+.yx-vh {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+/* ---------- glossary terms and their tooltip ---------- */
+.yx-g {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: help;
+  text-decoration: underline dotted var(--color-dim);
+  text-underline-offset: 3px;
+  text-decoration-thickness: 1px;
+}
+.yx-g:hover, .yx-g[aria-expanded="true"] { text-decoration-color: var(--color-petrol); }
+.yx-g:focus-visible { outline: 1px solid var(--color-petrol); outline-offset: 2px; }
+
+.yx-tip {
+  position: absolute;
+  z-index: 50;
+  max-width: min(22rem, calc(100vw - 2rem));
+  padding: 0.75rem 0.9rem;
+  background: var(--color-raised);
+  border: 1px solid var(--color-line-strong);
+  border-left: 2px solid var(--color-deep);
+  font-family: var(--type-mono);
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--color-ink-2);
+  pointer-events: none;
+}
+.yx-tip[hidden] { display: none; }
+.yx-tip b { display: block; margin-bottom: 0.25rem; color: var(--color-ink); font-weight: 500; }
+
+/* ---------- tables ---------- */
+.yx-table-wrap { overflow-x: auto; margin: 1.5rem 0 0; }
+.yx-table { border-collapse: collapse; width: 100%; min-width: 34rem; font-size: 13px; }
+.yx-table th, .yx-table td {
+  text-align: left;
+  vertical-align: top;
+  padding: 0.65rem 0.75rem 0.65rem 0;
+  border-top: 1px solid var(--color-line);
+  line-height: 1.55;
+  color: var(--color-ink-2);
+}
+.yx-table thead th {
+  border-top: none;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--color-dim);
+}
+.yx-table tbody th { color: var(--color-ink); font-weight: 400; }
+.yx-table b { color: var(--color-ink); font-weight: 500; }
+.yx-table a { color: var(--color-petrol); }
+.yx-table--sum { min-width: 46rem; }
+
+/* ---------- widgets ---------- */
+.yx-fig svg { display: block; width: 100%; height: auto; touch-action: pan-y; }
+.yx-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.9rem 1.25rem;
+  margin-top: 1.25rem;
+}
+.yx-ctrl--grow { flex: 1 1 12rem; }
+.yx-play { min-width: 4.75rem; }
+.yc-chip:focus-visible, .yt-range:focus-visible, .yt-select:focus-visible, .yx-num:focus-visible {
+  outline: 1px solid var(--color-petrol);
+  outline-offset: 2px;
+}
+.yx .yt-read { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 1rem; margin: 1rem 0 0; }
+.yx-pair .yt-read { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+.yx-num {
+  width: 7rem;
+  font-family: var(--type-mono);
+  font-size: 13px;
+  color: var(--color-ink);
+  background: var(--color-ground);
+  border: 1px solid var(--color-line-strong);
+  padding: 0.4rem 0.5rem;
+}
+
+.yx-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--yc-gap);
+  margin-top: 2.5rem;
+}
+.yx-pair .yc-tool { margin-top: 0; }
+
+/* Diagram A */
+.yx-map__picks { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.5rem; }
+.yx-map__picks .yc-chip { text-decoration: none; }
+.yx-map__picks .yc-chip[aria-current="true"] { border-color: var(--color-petrol); color: var(--color-ink); }
+
+/* Diagram C */
+.yx-tri { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 16rem); gap: 1.5rem; align-items: center; }
+.yx-tri__fig { margin: 0; }
+.yx-bars { display: grid; gap: 0.85rem; }
+.yx-bar__name { display: block; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-ink-2); margin-bottom: 0.3rem; }
+.yx-bar__track { position: relative; display: block; height: 6px; background: var(--color-line); }
+.yx-bar__fill { position: absolute; inset: 0 auto 0 0; background: var(--color-petrol); }
+.yx-bar__val { display: block; margin-top: 0.25rem; font-size: 12px; color: var(--color-dim); }
+
+/* placeholder slot for Eva's material */
+.yx-slot {
+  margin: 2.5rem 0 0;
+  padding: 1.25rem 1.5rem;
+  border: 1px dashed var(--color-line-strong);
+  border-left: 2px dashed var(--color-seafoam);
+  max-width: 62rem;
+}
+.yx-slot__label {
+  margin: 0 0 0.6rem;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-seafoam);
+}
+.yx-slot ul { margin: 0; padding-left: 1.1rem; }
+.yx-slot li { font-size: 13px; line-height: 1.7; color: var(--color-ink-2); }
+.yx-slot b { color: var(--color-ink); font-weight: 500; }
+
+/* air calculator */
+.yx-calc__in { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.9rem 1.25rem; }
+.yx-calc__foot { margin: 1rem 0 0; font-size: 12px; line-height: 1.7; color: var(--color-dim); max-width: 80ch; }
+
+/* ---------- SVG artwork (inside the drawing surface) ---------- */
+.yx-t { font-family: var(--type-mono); font-size: 12px; fill: var(--color-dim); letter-spacing: 0.02em; }
+.yx-t--ink { fill: var(--color-ink-2); }
+.yx-t--strong { fill: var(--color-ink); }
+.yx-grid { stroke: var(--color-line); stroke-width: 1; }
+.yx-dot--y { fill: var(--color-seafoam); }
+.yx-dot--o { fill: none; stroke: var(--color-seafoam); stroke-width: 1.5; }
+.yx-dot--n { fill: var(--color-line-strong); }
+.yx-col { fill: transparent; }
+.yx-col.is-on { fill: var(--color-petrol); fill-opacity: 0.08; }
+.yx-link { stroke: var(--color-seafoam); stroke-width: 2; }
+
+.yx-jet { fill: var(--color-raised); stroke: var(--color-ink-2); stroke-width: 1.2; }
+.yx-chan { fill: var(--color-ground); stroke: var(--color-line-strong); stroke-width: 1; }
+.yx-air { fill: none; stroke: var(--color-indigo); stroke-width: 1.6; stroke-linecap: round; }
+.yx-air-head { fill: var(--color-indigo); }
+.yx-roll { fill: var(--color-raised); stroke: var(--color-ink-2); stroke-width: 1.2; }
+.yx-roll-spoke { stroke: var(--color-faint); stroke-width: 1.2; }
+.yx-fil { fill: none; stroke-width: 1.3; stroke-linecap: round; stroke-linejoin: round; }
+.yx-fil--a { stroke: var(--color-petrol); }
+.yx-fil--b { stroke: var(--color-seafoam); }
+.yx-fil--plum { stroke: var(--color-plum); }
+.yx-fil--mint { stroke: var(--color-mint); }
+.yx-fil--indigo { stroke: var(--color-indigo); }
+.yx-fil--dash { stroke-dasharray: 5 3; }
+.yx-fil--thick { stroke-width: 2.6; }
+.yx-chain { fill: none; stroke: var(--color-seafoam); stroke-width: 1.1; stroke-linecap: round; }
+.yx-filbody { fill: var(--color-ground); stroke: var(--color-ink-2); stroke-width: 1.2; }
+.yx-heater { fill: var(--color-plum); }
+.yx-plate { fill: var(--color-raised); stroke: var(--color-ink-2); stroke-width: 1; }
+.yx-disc { fill: var(--color-raised); stroke: var(--color-ink-2); stroke-width: 1; }
+.yx-disc-mark { stroke: var(--color-indigo); stroke-width: 2; }
+.yx-helix { stroke: var(--color-ink); stroke-width: 1.2; opacity: 0.75; }
+.yx-tri-edge { fill: none; stroke: var(--color-line-strong); stroke-width: 1.2; }
+.yx-tri-fill { fill: var(--color-petrol); fill-opacity: 0.06; }
+.yx-handle { fill: var(--color-ground); stroke: var(--color-petrol); stroke-width: 2; cursor: grab; }
+.yx-handle:focus { outline: none; }
+.yx-handle:focus-visible, .yx-handle.is-drag { stroke-width: 3; fill: var(--color-deep); }
+.yx-anchor { fill: var(--color-line-strong); }
+.yx-pin { fill: var(--color-ink-2); }
+.yx-guide { stroke: var(--color-line); stroke-width: 1; stroke-dasharray: 3 4; }
+
+/* ---------- responsive ---------- */
+@media (max-width: 800px) {
+  .yx-head { position: static; }
+  .yx-pair { grid-template-columns: 1fr; }
+  .yx-tri { grid-template-columns: 1fr; }
+}
+@media (max-width: 560px) {
+  .yx .yt-read, .yx-pair .yt-read { grid-template-columns: 1fr 1fr; }
+  .yx-tools div { grid-template-columns: 1fr; gap: 0.2rem; }
+}
