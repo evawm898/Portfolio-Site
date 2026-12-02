@@ -115,7 +115,7 @@ async function partOne(dirUrl) {
   check('YX6', 'the set heater is not called bulkier', !/set heater[^.]*bulkier/i.test(sec) && /less stretch and less bulk/.test(sec));
   check('YX6', 'sources [1]–[7] are listed', [1, 2, 3, 4, 5, 6, 7].every(n => sec.includes(`[${n}]`)) && sec.includes('Product Catalogue 07.26'));
   check('YX6', 'the PDF is not hosted', !/\.pdf/i.test(sec));
-  check('YX6', 'the §3b placeholder for Eva\'s images and papers is there', /class="yx-slot"/.test(sec) && /Slot 3b\.3/.test(sec));
+  check('YX6', 'the §3b placeholder for Eva\'s images and papers is there', /class="yx-slot[ "]/.test(sec) && /Slot 3b\.3/.test(sec));
   check('YX6', 'Heberlein product names appear only in the spec-sheet part, the calculator and sources',
     (() => { const before = sec.slice(0, sec.indexOf('id="tex-spec"')); return !/\b(HP113A|PolyJet|HP090A|P331)/.test(before); })());
   return R;
@@ -175,8 +175,10 @@ async function browser() {
   const b = await chromium.launch();
   const R = [];
   const check = (id, name, ok, detail = '') => R.push({ id, name, ok: !!ok, detail });
-  const NAMES = ['map', 'jet', 'draw', 'interlace', 'tri', 'falsetwist', 'torque', 'crimp', 'aty', 'cover', 'dsy'];
-  const ANIMATED = ['jet', 'draw', 'interlace', 'falsetwist', 'torque', 'aty', 'cover', 'dsy'];
+  // (the torque loop that was Animation 4 is a state of the twist tool's loop now,
+  // gated by tools/verify-yarn-characterization.mjs YW4)
+  const NAMES = ['map', 'jet', 'draw', 'interlace', 'tri', 'falsetwist', 'crimp', 'aty', 'cover', 'dsy'];
+  const ANIMATED = ['jet', 'draw', 'interlace', 'falsetwist', 'aty', 'cover', 'dsy'];
 
   async function open(width, reduced) {
     const ctx = await b.newContext({ viewport: { width, height: 900 }, reducedMotion: reduced ? 'reduce' : 'no-preference' });
@@ -187,7 +189,11 @@ async function browser() {
     page.on('requestfailed', rq => { if (!/fonts\./.test(rq.url())) errs.push('request failed ' + rq.url()); });
     await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, body: '' }));
     await page.goto(url);
-    await page.waitForFunction(() => window.__yx && Object.keys(window.__yx.widgets).length >= 12);
+    await page.waitForFunction(() => window.__yx && Object.keys(window.__yx.widgets).length >= 11);
+    // the trade-off triangle and the air calculator sit in closed "go deeper" folds:
+    // open them the way a reader would, by their summaries
+    for (const sum of await page.$$('details.yc-deeper:has([data-yx]) > summary')) { await sum.scrollIntoViewIfNeeded(); await sum.click(); }
+    await page.waitForTimeout(200);
     return { ctx, page, errs };
   }
   const frames = (page, n) => page.evaluate(n => window.__yx.widgets[n].frames, n);
@@ -210,7 +216,7 @@ async function browser() {
       check('YB2', `${n} drew` + w, d.kids > 3, d.kids);
       check('YB2', `${n} is laid out in CSS pixels (no shrunken labels)` + w, Math.abs(d.vbw - Math.max(280, Math.min(820, d.cw))) < 8, JSON.stringify(d));
     }
-    const minFont = await page.evaluate(() => Math.min(...[...document.querySelectorAll('#texturing svg text')].filter(t => t.getBoundingClientRect().height > 0).map(t => t.getBoundingClientRect().height)));
+    const minFont = await page.evaluate(() => Math.min(...[...document.querySelectorAll('[data-yx] svg text')].filter(t => t.getBoundingClientRect().height > 0).map(t => t.getBoundingClientRect().height)));
     check('YB2', 'every SVG label renders at least 10 px tall' + w, minFont >= 10, minFont.toFixed(1));
 
     // YB3 — runs on screen, stops off screen, Pause from the keyboard

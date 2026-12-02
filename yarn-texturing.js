@@ -1,5 +1,5 @@
 /* ---------------------------------------------------
-   yarn-texturing.js — the arithmetic behind §06 "From Spinneret to
+   yarn-texturing.js — the arithmetic behind stage 3 "From Spinneret to
    Texture" on the Yarn Characterization field note. Pure: no DOM.
    The DOM, the animations and the glossary tooltips are in
    yarn-texturing-ui.js; the gate is tools/verify-yarn-texturing.mjs.
@@ -16,7 +16,7 @@
 /* ---------- Diagram A: which station each process passes through ----------
    y = passes through it, o = optional / depends on the line, n = no.
    Redrawn from the idea of the catalogue's Fig. 1 [HEB p.2]; the cells
-   are this page's own reading of the processes as section 06 explains
+   are this page's own reading of the processes as stage 3 explains
    them, not a copy of the figure. */
 export const MAP_STAGES = ['Spinning', 'Drawing', 'Texturing', 'Air interlacing', 'Winding'];
 
@@ -24,10 +24,10 @@ export const MAP_PROCESSES = [
   { id: 'POY',     name: 'Partially oriented yarn',      target: 'tex-spin',    cells: 'yonyy', note: 'spun fast and only partly drawn; interlaced on the spinning line and wound as feedstock' },
   { id: 'SDY/FDY', name: 'Spin-drawn / fully drawn',      target: 'tex-spin',    cells: 'yynyy', note: 'spinning and drawing in one line; comes off flat and finished' },
   { id: 'BCF',     name: 'Bulked continuous filament',    target: 'tex-spin',    cells: 'yyyyy', note: 'spin, draw, bulk and interlace in one line, for carpet' },
-  { id: 'Staple',  name: 'Staple fibre',                  target: 'tex-spin',    cells: 'yyynn', note: 'a tow is drawn, crimped and cut, not wound' },
+  { id: 'Staple',  name: 'Staple fibre',                  target: 'staple',      cells: 'yyynn', note: 'a tow is drawn, crimped and cut, not wound' },
   { id: 'ATY',     name: 'Air-textured yarn',             target: 'tex-aty',     cells: 'noyoy', note: 'overfed into an air jet that blows loops; a POY feed is drawn first' },
   { id: 'DTY',     name: 'Draw-textured yarn',            target: 'tex-dty',     cells: 'nyyyy', note: 'POY drawn and false-twisted in one zone, then intermingled' },
-  { id: 'DT/DW',   name: 'Draw-twisting / draw-winding',  target: 'tex-combine', cells: 'nynyy', note: 'POY drawn flat on a separate machine and interlaced' },
+  { id: 'DT/DW',   name: 'Draw-twisting / draw-winding',  target: 'tex-spin',    cells: 'nynyy', note: 'POY drawn flat on a separate machine and interlaced' },
   { id: 'DSY',     name: 'Differential-shrinkage yarn',   target: 'tex-combine', cells: 'nonyy', note: 'a high-shrink and a low-shrink yarn commingled in a jet' },
   { id: 'AC',      name: 'Air covering',                  target: 'tex-ac',      cells: 'nnnyy', note: 'a stretched elastane core and a sheath yarn nipped together' },
 ];

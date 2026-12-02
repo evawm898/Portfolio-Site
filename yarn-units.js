@@ -1,5 +1,5 @@
 /* ---------------------------------------------------
-   yarn-units.js — section 01's two interactives (Yarn
+   yarn-units.js — the count converter (§2.2) and spec decoder (§5.2), the two interactives (Yarn
    Characterization): the count converter and the spec decoder.
    All arithmetic is yarn-count.js's; this file is DOM only.
 
@@ -131,7 +131,11 @@ function decode(out, spec) {
   if (r.fibre && !r.filaments) add('Fibre', FIBRES.find(f => f.id === r.fibre).label);
   if (r.process) {
     const pr = PROCESSES[r.process];
-    add('Process', pr.label + ' — ' + pr.name + '. ' + pr.note);
+    add('Process', pr.label + ' — ' + pr.name + '. ');
+    const link = document.createElement('a');
+    link.href = '#tex-spin';
+    link.textContent = 'What each state is: §3.1';
+    dl.lastElementChild.querySelector('dd').appendChild(link);
   }
   out.appendChild(dl);
   for (const n of r.notes) {
