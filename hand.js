@@ -462,6 +462,7 @@ async function enterReview(id) {
     $('fbNotes').append(li);
   }
   setMode('all');
+  fb.rendered = attempt.id;   // the gate waits on this: every note of THIS attempt is on the page
 }
 /* A confusable pair (L7: rn/m, cl/d, vv/w): this attempt read against the
    partner drill's latest attempt — how far apart the writer's two forms are,
@@ -814,14 +815,14 @@ async function renderDiag() {
 }
 
 $('dataExport').addEventListener('click', async () => {
-  const doc = await store.exportAll();
+  const doc = await store.exportAll(SCORING_VERSION);
   const blob = new Blob([JSON.stringify(doc)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `hand-${new Date().toISOString().slice(0, 10)}.json`;
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  $('dataStatus').textContent = `exported ${doc.count} attempt${doc.count === 1 ? '' : 's'}`;
+  $('dataStatus').textContent = `exported ${doc.count} attempt${doc.count === 1 ? '' : 's'} and ${doc.specimenCount} specimen${doc.specimenCount === 1 ? '' : 's'}`;
 });
 $('dataImport').addEventListener('change', async () => {
   const f = $('dataImport').files[0];
@@ -830,7 +831,8 @@ $('dataImport').addEventListener('change', async () => {
     const doc = JSON.parse(await f.text());
     const r = await store.importAll(doc, SCORING_VERSION);
     settings = store.loadSettings(); progress = store.loadProgress();
-    $('dataStatus').textContent = `imported ${r.added} attempt${r.added === 1 ? '' : 's'}; ${r.skipped} already here`;
+    $('dataStatus').textContent = `imported ${r.added} attempt${r.added === 1 ? '' : 's'} and ${r.specimensAdded} specimen${r.specimensAdded === 1 ? '' : 's'}; ` +
+      `${r.skipped + r.specimensSkipped} already here${r.invalid ? `; ${r.invalid} not readable, left out` : ''}`;
   } catch (e) { $('dataStatus').textContent = `✕ not imported: ${e.message}`; }
   $('dataImport').value = '';
 });

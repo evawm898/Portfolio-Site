@@ -13085,6 +13085,11 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   holds that many. The current streak runs back from today, or from yesterday while today is unfinished (an unfinished
   today never breaks it, a finished missed day does); best is the longest run. On the home page. S16 / P22, three
   mutants.
+- **The full-data export is ONE JSON file, `em-hand` version 2** (`hand-store.js` `exportAll` / `importAll`): every
+  attempt AND every capture specimen, as stored, plus the engine's scoring version. Import reads v1 and v2, refuses a
+  newer version whole, merges by id (what is here is never overwritten), leaves out and counts an unreadable record, and
+  never re-stamps an attempt (an unstamped one stays v0). Settings are taken only where this browser is not calibrated.
+  S17 (Node, the memory store) / P23, five mutants.
 - **Capture mode (`#/capture`, `hand-capture.js`) is for the font: specimen prompts, never scored, stored in IndexedDB's
   `specimens` store (DB v2).** The specimen export (`em-hand-specimens`, `SPECIMEN_SCHEMA` 1, readers refuse a newer one)
   carries every raw sample (x y t pressure tiltX tiltY twist) and the stroke ORDER as drawn — `strokes` is authoritative;

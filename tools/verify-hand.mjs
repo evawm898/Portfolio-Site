@@ -65,6 +65,10 @@
          candidate written MOST consistently first, by measurement (sharp w
          written with a quarter of round's noise leads), is not settled until
          every candidate has three attempts, and lists the untried last
+     S17 the full-data export/import (version 2): attempts AND specimens round
+         trip verbatim (an unstamped attempt stays unstamped), re-import skips by
+         id and never overwrites, a v1 file still reads, a newer one is refused,
+         an unreadable record is left out and counted
      S16 streaks: a local day meets the daily target at that many scored
          attempts; the streak runs back from today, or from yesterday while today
          is unfinished; a finished missed day breaks it; best is the longest run
@@ -104,6 +108,9 @@
          split slant reading in force, L3's last drill leads to L4
      P16 a full L5 drill (j): vertices === samples (dots included), baseline
          n/a with its reason on the page, the descender note, L4 leads to L5
+     P23 the data panel: export writes one v2 file with the attempts and the
+         specimens; deleted and imported back, both stores hold them again,
+         verbatim, and the status says so
      P22 the streak on the home page: today against the target, the streak
          (today not counted yet), the best; the target is the setting's
      P21 progress charts on the page: one chart per metric present, each
@@ -175,7 +182,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   const ST = await import(storeUrl || here('hand-store.js'));
   const C = await import(captureUrl || here('hand-capture.js'));
   const PG = await import(progressUrl || here('hand-progress.js'));
-  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); partFourteen(S, L); partFifteen(PG); partSixteen(PG); return; }
+  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); partFourteen(S, L); partFifteen(PG); partSixteen(PG); await partSeventeen(ST); return; }
   const surf = surfaceFor(3, 21);
   const sc = (text, reps, opts, kind) => S.scoreAttempt(write(text, reps, surf, opts), surf, { kind: kind || (text.length > 1 ? 'word' : 'letter'), text: opts.label || text });
   const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
@@ -250,6 +257,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   partFourteen(S, L);
   partFifteen(PG);
   partSixteen(PG);
+  await partSeventeen(ST);
 
   // S4: source discipline
   const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
@@ -727,6 +735,50 @@ function partSixteen(PG) {
   check('S16 the target is read: at 1 a day, Nov 20–23 is a run of 4 and today counts (current 4)', one.metToday && one.current === 4 && one.best === 4, JSON.stringify(one));
 }
 
+/* S17: the full-data export and import (memory store in Node). */
+function exportFixtures() {
+  const stroke = { pointerType: 'pen', samples: [[1, 2, 0, 0.5, 10, -5, 0], [3, 4, 8, 0.6, 11, -4, 0]] };
+  const at = (id, v) => { const a = { id, drillKey: 'L1/l', createdAt: 1764000000000 + id.length, fields: ['x', 'y', 't', 'pressure', 'tiltX', 'tiltY', 'twist'], strokes: [stroke], surface: { pxPerMm: 5.2, xh: 20, baselines: [60] }, scores: { headline: 77, metrics: {} } }; if (v != null) a.scoringVersion = v; return a; };
+  return {
+    attempts: [at('att-old'), at('att-new-1', 1)],
+    specimens: [{ id: 'sp-1', promptId: 'lower-61', set: 'lower', text: 'a', createdAt: 1764000000500, strokes: [stroke], surface: { pxPerMm: 5.2, xh: 20, baselines: [60] } }],
+  };
+}
+async function partSeventeen(ST) {
+  const wipe = async () => { await ST.clearAll(); for (const sp of await ST.listSpecimens()) await ST.deleteSpecimen(sp.id); };
+  const sortById = (xs) => [...xs].sort((a, b) => (a.id < b.id ? -1 : 1));
+  const same = (x, y) => JSON.stringify(sortById(x)) === JSON.stringify(sortById(y));
+  const fx = exportFixtures();
+  await wipe();
+  for (const a of fx.attempts) await ST.putAttempt(a);
+  for (const sp of fx.specimens) await ST.putSpecimen(sp);
+  const doc = JSON.parse(JSON.stringify(await ST.exportAll(1)));
+  check('S17 the export is one v2 file holding every attempt and every specimen, and the engine version',
+    doc.format === 'em-hand' && doc.version === 2 && doc.scoringVersion === 1 && doc.attempts.length === 2 && doc.specimens?.length === 1 && doc.specimenCount === 1, JSON.stringify({ v: doc.version, a: doc.attempts.length, s: doc.specimens?.length }));
+  await wipe();
+  const r = await ST.importAll(doc, 1);
+  const backA = await ST.listAttempts(), backS = await ST.listSpecimens();
+  check('S17 imported into an empty browser, attempts and specimens come back verbatim (raw samples, surface, every field)',
+    r.added === 2 && r.specimensAdded === 1 && same(backA, fx.attempts) && same(backS, fx.specimens), JSON.stringify(r));
+  check('S17 an unstamped attempt stays unstamped through the round trip (v0, never re-stamped)', backA.find((a) => a.id === 'att-old') && !('scoringVersion' in backA.find((a) => a.id === 'att-old')));
+  const doc2 = JSON.parse(JSON.stringify(doc));
+  doc2.attempts[0].scores.headline = 3;
+  const r2 = await ST.importAll(doc2, 1);
+  check('S17 re-importing skips by id and never overwrites what is here', r2.added === 0 && r2.skipped === 2 && r2.specimensSkipped === 1 && same(await ST.listAttempts(), fx.attempts), JSON.stringify(r2));
+  await wipe();
+  const v1 = { format: 'em-hand', version: 1, attempts: fx.attempts };
+  const r3 = await ST.importAll(JSON.parse(JSON.stringify(v1)), 1);
+  check('S17 a version-1 file (no specimens) still imports', r3.added === 2 && r3.specimensAdded === 0, JSON.stringify(r3));
+  let refused = null;
+  try { await ST.importAll({ ...doc, version: 3 }, 1); } catch (e) { refused = e.message; }
+  check('S17 a newer export is refused whole, never half-read', refused && /newer/.test(refused) && (await ST.listAttempts()).length === 2, refused);
+  await wipe();
+  const bad = { ...doc, attempts: [...doc.attempts, { id: 'broken' }], specimens: [...doc.specimens, { id: 7 }] };
+  const r4 = await ST.importAll(JSON.parse(JSON.stringify(bad)), 1);
+  check('S17 an unreadable record is left out and counted, the rest imported', r4.invalid === 2 && r4.added === 2 && r4.specimensAdded === 1, JSON.stringify(r4));
+  await wipe();
+}
+
 /* S8: the specimen export. */
 function partEight(C) {
   const surf = surfaceFor(3, 21);
@@ -1132,6 +1184,36 @@ async function partTwo(overrides = {}, only = null) {
     } });
   }
 
+  if (want('P23')) {
+    await browserRun(overrides, { body: async ({ page, base, errors }) => {
+      await page.goto(`${base}/hand.html#/settings`);
+      await page.waitForFunction(() => window.__hand);
+      const fx = exportFixtures();
+      const idb = (fn, arg) => page.evaluate(([src, a]) => new Promise((res) => {
+        const r = indexedDB.open('em-hand');
+        r.onsuccess = () => { const f = new Function('db', 'a', 'res', src); f(r.result, a, res); };
+      }), [fn, arg]);
+      const put = `const t = db.transaction(['attempts','specimens'], 'readwrite'); for (const x of a.attempts) t.objectStore('attempts').put(x); for (const x of a.specimens) t.objectStore('specimens').put(x); t.oncomplete = res;`;
+      const wipe = `const t = db.transaction(['attempts','specimens'], 'readwrite'); t.objectStore('attempts').clear(); t.objectStore('specimens').clear(); t.oncomplete = res;`;
+      const all = `const t = db.transaction(['attempts','specimens']); const o = {}; t.objectStore('attempts').getAll().onsuccess = (e) => { o.attempts = e.target.result; }; t.objectStore('specimens').getAll().onsuccess = (e) => { o.specimens = e.target.result; }; t.oncomplete = () => res(o);`;
+      await idb(put, fx);
+      const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#dataExport')]);
+      const file = await dl.path();
+      const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
+      check('P23 export writes one v2 file: 2 attempts, 1 specimen, the engine version', doc.version === 2 && doc.attempts.length === 2 && doc.specimens.length === 1 && doc.scoringVersion === 1 && /2 attempts and 1 specimen/.test(await page.textContent('#dataStatus')), JSON.stringify({ v: doc.version, a: doc.attempts.length, s: doc.specimens.length }));
+      await idb(wipe);
+      await page.setInputFiles('#dataImport', file);
+      await page.waitForFunction(() => /imported/.test(document.getElementById('dataStatus').textContent), null, { timeout: 5000 }).catch(() => {});
+      const status = await page.textContent('#dataStatus');
+      const back = await idb(all);
+      const sortById = (xs) => JSON.stringify([...xs].sort((a, b) => (a.id < b.id ? -1 : 1)));
+      check('P23 imported back: both stores hold the records verbatim, the unstamped attempt still unstamped',
+        sortById(back.attempts) === sortById(fx.attempts) && sortById(back.specimens) === sortById(fx.specimens) && !('scoringVersion' in back.attempts.find((a) => a.id === 'att-old')), status);
+      check('P23 the status says what was imported', /^imported 2 attempts and 1 specimen; 0 already here$/.test(status), status);
+      check('P23 no page errors', errors.length === 0, errors.join(' | '));
+    } });
+  }
+
   if (want('P22')) {
     await browserRun(overrides, { body: async ({ page, base, errors }) => {
       await page.goto(`${base}/hand.html#/`);
@@ -1307,7 +1389,7 @@ async function partTwo(overrides = {}, only = null) {
         const red = await page.evaluate(() => __inkLog);
         inkOk.push(red.moveTo === fx.length && red.moveTo + red.lineTo === total && red.curves === 0);
         await page.click('#btnScore');
-        await page.waitForFunction(() => location.hash.startsWith('#/review/') && __hand.feedback().result && document.querySelector('#fbNotes .hd-pair'));
+        await page.waitForFunction(() => location.hash.startsWith('#/review/') && __hand.feedback().rendered === location.hash.slice('#/review/'.length) && document.querySelector('#fbNotes .hd-pair'));
         return fx;
       };
       const first = await drillAndScore('rn', 'rn', { wobble: 0.008, shapeSd: 0.02, seed: 3 });
@@ -1476,6 +1558,11 @@ const SCORE_MUTANTS = [
   { id: 'svg-path-thinned', file: 'hand-capture.js', breaks: ['S8 every derived SVG path'], from: 'for (let i = 0; i < samples.length; i++) {\n    const [x, y] = toLocal(samples[i]);', to: 'for (let i = 0; i < samples.length; i += 2) {\n    const [x, y] = toLocal(samples[i]);' },
   { id: 'strokes-ordered-by-position', file: 'hand-capture.js', breaks: ['S8 a t'], from: 'const orders = u.strokes.map((s) => s.index).sort((a, b) => a - b);', to: 'const orders = [...u.strokes].sort((a, b) => a.bb.x0 - b.bb.x0).map((s) => s.index);' },
   { id: 'pressure-and-tilt-dropped', file: 'hand-capture.js', breaks: ['S8 every raw sample'], from: '    samples: s.samples,\n  }));', to: '    samples: s.samples.map((q) => q.slice(0, 3)),\n  }));' },
+  { id: 'import-restamps-attempts', file: 'hand-store.js', breaks: ['S17 an unstamped attempt'], from: "await putAttempt(a); have.add(a.id); added++;", to: "await putAttempt({ ...a, scoringVersion: current }); have.add(a.id); added++;" },
+  { id: 'export-omits-specimens', file: 'hand-store.js', breaks: ['S17 the export is one v2 file'], from: "const specimens = await listSpecimens();\n  return {", to: "const specimens = [];\n  return {" },
+  { id: 'import-drops-specimens', file: 'hand-store.js', breaks: ['S17 imported into an empty browser'], from: "await putSpecimen(sp); haveSp.add(sp.id); specimensAdded++;", to: "haveSp.add(sp.id); specimensAdded++;" },
+  { id: 'import-overwrites-existing', file: 'hand-store.js', breaks: ['S17 re-importing'], from: "if (have.has(a.id)) { skipped++; continue; }", to: "" },
+  { id: 'newer-export-read-anyway', file: 'hand-store.js', breaks: ['S17 a newer export'], from: "  if (!(doc.version <= EXPORT_VERSION)) throw new Error(`export version ${doc.version} is newer than this page reads (${EXPORT_VERSION})`);\n", to: "" },
   { id: 'streak-broken-by-an-unfinished-today', file: 'hand-progress.js', breaks: ['S16 today unfinished'], from: "let k = met(today) ? today : dayShift(today, -1);", to: "let k = today;" },
   { id: 'streak-counts-days-below-target', file: 'hand-progress.js', breaks: ['S16 a finished day below'], from: "const met = (k) => (counts[k] || 0) >= target;", to: "const met = (k) => (counts[k] || 0) >= 1;" },
   { id: 'weekly-mean-across-versions', file: 'hand-progress.js', breaks: ['S15 the means are per version'], from: "const v = versionOf(a), w = weekOf(a.createdAt);", to: "const v = 0, w = weekOf(a.createdAt);" },
