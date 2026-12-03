@@ -1,0 +1,55 @@
+# /hand gate — the handwriting page never beautifies the ink.
+#
+# Part 1 (Node): the scoring engine on written-down letters, and a source scan
+# (no curve, no simplification, no predicted points, width never reads pressure).
+# Part 2 (Chromium): writes with simulated Apple Pencil events and counts the
+# canvas calls on the ink canvas against the captured samples — they must be
+# equal, vertex for vertex. The negative control re-serves smoothing,
+# simplifying, sample-dropping, pressure-width and touch-accepting copies of
+# hand-ink.js and requires each to be caught.
+name: hand-gate
+
+on:
+  pull_request:
+    paths:
+      - 'hand.html'
+      - 'hand.css'
+      - 'hand*.js'
+      - 'tools/verify-hand.mjs'
+      - 'tools/hand-fixtures.mjs'
+      - '.github/workflows/hand-gate.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'hand.html'
+      - 'hand.css'
+      - 'hand*.js'
+      - 'tools/verify-hand.mjs'
+      - 'tools/hand-fixtures.mjs'
+      - '.github/workflows/hand-gate.yml'
+  workflow_dispatch: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  hand:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install render deps
+        run: npm i --no-save playwright@1.62.1
+      - name: Drop Google's Chrome apt source (it is not used, and it broke CI)
+        run: |
+          sudo rm -fv /etc/apt/sources.list.d/google-chrome* || true
+      - name: Install headless Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Hand gate (scoring engine + raw ink path)
+        run: node tools/verify-hand.mjs
+      - name: Negative control (each beautifying defect caught by the check that names it)
+        run: node tools/verify-hand.mjs --negative-control

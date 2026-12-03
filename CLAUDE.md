@@ -12993,3 +12993,21 @@ subset `suit.style2`, three presets (Flat/Paper/Thread) and a balanced default �
 file before v8 (and every new design) opens in Line, byte-identical to `7ae2ba4` (H41). Main elements carry `data-m`
 (H42 counts them). Charcoal paper is a sky preset with `background.grain`. Gate: `node tools/verify-hanabi.mjs`
 (H1–H46, B1–B15; `--negative-control` 137 mutants, `--mutant=a,b` a subset), not in CI.
+
+## `/hand` — handwriting practice for the Apple Pencil (pointer only)
+
+Hidden page (`hand.html`, `hand.css`, `hand.js`, `hand-ink.js`, `hand-score.js`, `hand-store.js`, `hand-lessons.js`;
+`noindex`, unlinked). **THE ONE HARD CONSTRAINT: the ink is never beautified.** `hand-ink.js` stores every sample the
+pen reports (`getCoalescedEvents()` on every pointermove; `getPredictedEvents()` deliberately unused) and draws it as a
+raw polyline — `moveTo` the first sample, `lineTo` every other, round join and cap, ONE constant width (the pen's
+0.5 mm, never pressure or speed). No curve, no simplification, no snapping. Pen only; touch is ignored (palm
+rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before touching capture or rendering.
+- **Scoring is self-consistency, no target** (`hand-score.js`, pure, runs in Node): slant spread, x-height spread,
+  baseline drift, shape scatter (order-invariant mean pairwise distance, ±15° rotation), spacing rhythm (multi-letter
+  only), construction consistency; one `exp` curve maps each to 0–100 with its "good" value at 80. Analysis resamples a
+  COPY; the stored samples and the drawn ink are never touched. The feedback overlay draws the raw samples.
+- Curriculum is data (`hand-lessons.js`); only L1 (stems) is `ready`. Lessons 0, 2–9, charts, streaks and capture mode
+  are deferred. Storage: IndexedDB for attempts (raw samples), localStorage for settings and the derived progress.
+- Gate: `node tools/verify-hand.mjs` (Node scoring checks + Chromium writing with CDP pen events; the ink canvas's
+  `moveTo`/`lineTo` count and coordinates must equal the captured samples) and `--negative-control` (six beautifying
+  mutants of `hand-ink.js`). CI: `hand-gate.yml`.

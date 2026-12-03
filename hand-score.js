@@ -1,0 +1,553 @@
+/* hand-score.js — the /hand scoring engine. Pure: no DOM, no storage, no time.
+   Runs the same in the page and in Node (tools/verify-hand.mjs drives it on
+   written-down letters).
+
+   WHAT IT SCORES. Self-consistency: how alike N repetitions of one thing are to
+   EACH OTHER. There is no target letterform (that is deferred until a font
+   exists), so every metric is a spread, never a distance to an ideal.
+
+   WHAT IT NEVER DOES. Touch the ink. Analysis resamples a COPY of each stroke
+   by arc length (straight-line interpolation along the raw polyline, which adds
+   no shape the pen did not make) and measures that; the stored samples and the
+   rendered polyline are the raw capture, always.
+
+   INPUT
+     strokes  [{ samples: [[x, y, t, pressure, tiltX, tiltY, twist], ...] }, ...]
+              x, y in CSS px of the writing surface, y down; t in ms
+     surface  { xh: x-height in CSS px, baselines: [y of each ruled row's baseline] }
+     drill    { kind: 'letter' | 'word' | 'rhythm', text }
+
+   OUTPUT  scoreAttempt() → { headline, metrics: {slant, xheight, baseline, shape,
+           spacing, construction}, units, reps, overlay, notes }
+   Each metric: { score 0-100 | null, value, unit, good, label, detail }.
+   null = the metric does not apply to this drill (spacing on a single letter)
+   or there was too little to measure; the headline re-weights over the rest.
+
+   UNITS. Everything inside is measured in X-HEIGHTS (u right, v UP from the
+   row's ruled baseline), so a 4 mm hand and a 6 mm hand score alike. */
+
+import { ZONES } from './hand-lessons.js';
+
+export const FIELDS = ['x', 'y', 't', 'pressure', 'tiltX', 'tiltY', 'twist'];
+
+/* The value each metric calls "good" — mapped to a score of 80. The map is
+   score = 100 · exp(-ln(1.25) · (value/good)²): 0 → 100, good → 80,
+   2·good → 41, 3·good → 13. One curve for all six, so "80" means the same
+   thing on every bar. */
+export const GOOD = {
+  slant: 3,          // degrees, sd of per-repetition slant (the brief: under ~3° is good)
+  xheight: 0.06,     // coefficient of variation of body height
+  baseline: 0.06,    // RMS of bottoms about the fitted line, in x-heights
+  shape: 0.06,       // mean pairwise distance, fraction of the letter's RMS radius
+  spacing: 0.12,     // coefficient of variation of inter-letter advance
+};
+
+/* Shape and slant highest (the brief). Renormalised over the metrics that apply. */
+export const WEIGHTS = { shape: 0.30, slant: 0.25, xheight: 0.15, baseline: 0.12, construction: 0.10, spacing: 0.08 };
+
+const K80 = Math.log(1.25);
+export function toScore(value, good) {
+  if (value == null || !Number.isFinite(value)) return null;
+  return Math.round(100 * Math.exp(-K80 * (value / good) ** 2));
+}
+
+/* ------------------------------------------------------------------ geometry */
+
+const DOT_MAX = 0.3;          // a stroke whose bbox is under this (xh) is a dot, when it is not alone
+const CLUSTER_TOL = 0.15;     // strokes closer than this horizontally belong to one glyph
+const MIN_BOUNDARY_GAP = 0.25;
+const BODY_TOP_MAX = 1.3;     // a turning point higher than this above the bottom is an ascender, not the body
+
+function bboxOf(pts) {
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const p of pts) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; if (p[1] < y0) y0 = p[1]; if (p[1] > y1) y1 = p[1]; }
+  return { x0, y0, x1, y1 };
+}
+function pathLength(pts) {
+  let L = 0;
+  for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  return L;
+}
+/* Arc-length resample of a COPY: points every `step` along the raw polyline, by
+   linear interpolation between consecutive samples, plus the true last point.
+   No point is moved off the polyline the pen drew. */
+export function resampleStep(pts, step) {
+  if (pts.length === 0) return [];
+  const out = [[pts[0][0], pts[0][1]]];
+  let carry = 0;
+  for (let i = 1; i < pts.length; i++) {
+    const ax = pts[i - 1][0], ay = pts[i - 1][1], bx = pts[i][0], by = pts[i][1];
+    const seg = Math.hypot(bx - ax, by - ay);
+    if (seg === 0) continue;
+    let d = step - carry;
+    while (d <= seg) {
+      const f = d / seg;
+      out.push([ax + (bx - ax) * f, ay + (by - ay) * f]);
+      d += step;
+    }
+    carry = seg - (d - step);
+  }
+  const last = pts[pts.length - 1];
+  const tail = out[out.length - 1];
+  if (tail[0] !== last[0] || tail[1] !== last[1]) out.push([last[0], last[1]]);
+  return out;
+}
+/* Exactly n points evenly along the polyline. */
+export function resampleCount(pts, n) {
+  if (pts.length === 0) return [];
+  if (pts.length === 1 || n === 1) return Array.from({ length: n }, () => [pts[0][0], pts[0][1]]);
+  const L = pathLength(pts);
+  if (L === 0) return Array.from({ length: n }, () => [pts[0][0], pts[0][1]]);
+  const out = [];
+  let i = 1, acc = 0;
+  for (let k = 0; k < n; k++) {
+    const target = (L * k) / (n - 1);
+    while (i < pts.length - 1 && acc + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]) < target) {
+      acc += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      i++;
+    }
+    const seg = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+    const f = seg === 0 ? 0 : Math.min(1, Math.max(0, (target - acc) / seg));
+    out.push([pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f]);
+  }
+  return out;
+}
+
+function mean(a) { return a.reduce((s, x) => s + x, 0) / a.length; }
+function sd(a) { if (a.length < 2) return 0; const m = mean(a); return Math.sqrt(a.reduce((s, x) => s + (x - m) ** 2, 0) / (a.length - 1)); }
+function median(a) { const s = [...a].sort((x, y) => x - y); const n = s.length; return n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; }
+function mode(arr) {
+  const m = new Map();
+  for (const x of arr) m.set(x, (m.get(x) || 0) + 1);
+  let best = null, n = -1;
+  for (const [k, c] of m) if (c > n) { best = k; n = c; }
+  return { value: best, count: n, counts: m };
+}
+
+/* ------------------------------------------------------------- segmentation */
+
+/* Normalise one stroke into row coordinates: u = x / xh, v = (baseline − y) / xh. */
+function prepStroke(stroke, index, surface) {
+  const raw = stroke.samples.map((s) => [s[0], s[1]]);
+  const bb = bboxOf(raw);
+  const cy = (bb.y0 + bb.y1) / 2;
+  const { xh, baselines } = surface;
+  // nearest row by the centre of its writing band (baseline − 0.5 xh)
+  let row = 0, best = Infinity;
+  baselines.forEach((b, i) => { const d = Math.abs(cy - (b - 0.5 * xh)); if (d < best) { best = d; row = i; } });
+  const base = baselines[row];
+  const uv = raw.map((p) => [p[0] / xh, (base - p[1]) / xh]);
+  const b = bboxOf(uv);
+  return {
+    index, row, uv, bb: b,
+    len: pathLength(uv),
+    size: Math.max(b.x1 - b.x0, b.y1 - b.y0),
+    t0: stroke.samples[0][2], t1: stroke.samples[stroke.samples.length - 1][2],
+  };
+}
+
+/* Strokes → glyph clusters (per row, by horizontal overlap) → repetitions.
+   A letter drill: each cluster is one repetition. A word or rhythm drill: the
+   clusters of a row are cut at its largest gaps, as many cuts as the count of
+   letters says there should be — the gaps between words are found from the
+   writing, not from a fixed width. */
+export function segment(strokes, surface, drill) {
+  const prepped = strokes.map((s, i) => (s.samples && s.samples.length ? prepStroke(s, i, surface) : null)).filter(Boolean);
+  const rows = new Map();
+  for (const s of prepped) { if (!rows.has(s.row)) rows.set(s.row, []); rows.get(s.row).push(s); }
+  const k = Math.max(1, drill.text.replace(/^-/, '').length);
+  const clustersByRow = [];
+  for (const [row, list] of [...rows].sort((a, b) => a[0] - b[0])) {
+    list.sort((a, b) => a.bb.x0 - b.bb.x0);
+    const clusters = [];
+    for (const s of list) {
+      const c = clusters[clusters.length - 1];
+      if (c && s.bb.x0 <= c.x1 + CLUSTER_TOL) { c.strokes.push(s); c.x1 = Math.max(c.x1, s.bb.x1); }
+      else clusters.push({ row, strokes: [s], x0: s.bb.x0, x1: s.bb.x1 });
+    }
+    clustersByRow.push({ row, clusters });
+  }
+  const reps = [];
+  if (k === 1) {
+    for (const { clusters } of clustersByRow) for (const c of clusters) reps.push({ row: c.row, letters: [c] });
+  } else {
+    const total = clustersByRow.reduce((n, r) => n + r.clusters.length, 0);
+    const wantReps = Math.max(clustersByRow.length, Math.round(total / k));
+    const gaps = [];
+    for (const { clusters } of clustersByRow) {
+      for (let i = 1; i < clusters.length; i++) gaps.push({ cluster: clusters[i], gap: clusters[i].x0 - clusters[i - 1].x1 });
+    }
+    gaps.sort((a, b) => b.gap - a.gap);
+    const cuts = new Set(gaps.slice(0, Math.max(0, wantReps - clustersByRow.length)).filter((g) => g.gap > MIN_BOUNDARY_GAP).map((g) => g.cluster));
+    for (const { clusters } of clustersByRow) {
+      let cur = null;
+      for (const c of clusters) {
+        if (!cur || cuts.has(c)) { cur = { row: c.row, letters: [] }; reps.push(cur); }
+        cur.letters.push(c);
+      }
+    }
+  }
+  for (const r of reps) r.strokes = r.letters.flatMap((c) => c.strokes).sort((a, b) => a.index - b.index);
+  return { reps, strokeCount: prepped.length, k };
+}
+
+/* The thing compared for shape, slant, height and construction. A rhythm drill
+   repeats one letter, so its units are the letters; otherwise the repetitions. */
+export function unitsOf(seg, drill) {
+  if (drill.kind === 'rhythm') {
+    const out = [];
+    seg.reps.forEach((r, ri) => r.letters.forEach((c) => out.push({ rep: ri, row: c.row, strokes: [...c.strokes].sort((a, b) => a.index - b.index) })));
+    return out;
+  }
+  return seg.reps.map((r, ri) => ({ rep: ri, row: r.row, strokes: r.strokes }));
+}
+
+function isDot(stroke, unit) { return unit.strokes.length > 1 && stroke.size < DOT_MAX; }
+
+/* ----------------------------------------------------------------- features */
+
+/* Turning points of v along a stroke, with hysteresis (prominence p), the two
+   ends included — a stem's top is usually where the pen came down. A stroke
+   with less vertical range than 0.25 x-heights (a crossbar) has none. */
+function extrema(uv, p = 0.12) {
+  const maxima = [], minima = [];
+  const pts = resampleStep(uv, 0.04);
+  if (pts.length < 2) return { maxima, minima };
+  let lo = Infinity, hi = -Infinity;
+  for (const q of pts) { if (q[1] < lo) lo = q[1]; if (q[1] > hi) hi = q[1]; }
+  if (hi - lo < 0.25) return { maxima, minima };
+  let state = 0, cMax = pts[0][1], cMin = pts[0][1];
+  for (let i = 1; i < pts.length; i++) {
+    const v = pts[i][1];
+    if (state === 0) {
+      if (v > cMax) cMax = v; if (v < cMin) cMin = v;
+      if (v <= cMax - p) { maxima.push(cMax); state = -1; cMin = v; }
+      else if (v >= cMin + p) { minima.push(cMin); state = 1; cMax = v; }
+    } else if (state === 1) {
+      if (v > cMax) cMax = v;
+      else if (v <= cMax - p) { maxima.push(cMax); state = -1; cMin = v; }
+    } else {
+      if (v < cMin) cMin = v;
+      else if (v >= cMin + p) { minima.push(cMin); state = 1; cMax = v; }
+    }
+  }
+  if (state === 1) maxima.push(cMax); else if (state === -1) minima.push(cMin);
+  return { maxima, minima };
+}
+
+/* Slant: the dominant angle of the near-vertical runs, from vertical, positive
+   = the top leans RIGHT. Each run's axis is its principal direction (PCA). */
+function slantOf(unit) {
+  let wsum = 0, asum = 0;
+  for (const s of unit.strokes) {
+    if (isDot(s, unit)) continue;
+    const pts = resampleStep(s.uv, 0.1);
+    if (pts.length < 2) continue;
+    let run = [pts[0]];
+    const flush = () => {
+      if (run.length >= 3) {
+        const L = pathLength(run);
+        if (L >= 0.35) { const a = pcaAngle(run); wsum += L; asum += a * L; }
+      }
+    };
+    for (let i = 1; i < pts.length; i++) {
+      let du = pts[i][0] - pts[i - 1][0], dv = pts[i][1] - pts[i - 1][1];
+      if (dv < 0) { du = -du; dv = -dv; }
+      const ang = Math.atan2(du, dv) * 180 / Math.PI;
+      if (Math.abs(ang) < 40) run.push(pts[i]);
+      else { flush(); run = [pts[i]]; }
+    }
+    flush();
+  }
+  return wsum > 0 ? asum / wsum : null;
+}
+function pcaAngle(pts) {
+  const mu = mean(pts.map((p) => p[0])), mv = mean(pts.map((p) => p[1]));
+  let suu = 0, svv = 0, suv = 0;
+  for (const p of pts) { const a = p[0] - mu, b = p[1] - mv; suu += a * a; svv += b * b; suv += a * b; }
+  // principal axis angle from the u axis, then expressed from vertical
+  const th = 0.5 * Math.atan2(2 * suv, suu - svv);
+  let du = Math.cos(th), dv = Math.sin(th);
+  if (dv < 0) { du = -du; dv = -dv; }
+  return Math.atan2(du, dv) * 180 / Math.PI;
+}
+
+/* Heights. bottom = where the letter sits (median of the low turning points
+   near the baseline), body = the median of high turning points that lie
+   within the body (not an ascender top, not a dot). */
+function heightsOf(unit) {
+  const maxima = [], minima = [];
+  let vmax = -Infinity, vmin = Infinity;
+  for (const s of unit.strokes) {
+    if (isDot(s, unit)) continue;
+    const e = extrema(s.uv);
+    maxima.push(...e.maxima); minima.push(...e.minima);
+    if (s.bb.y1 > vmax) vmax = s.bb.y1; if (s.bb.y0 < vmin) vmin = s.bb.y0;
+  }
+  if (!Number.isFinite(vmax)) {
+    for (const s of unit.strokes) { vmax = Math.max(vmax, s.bb.y1); vmin = Math.min(vmin, s.bb.y0); }
+  }
+  const nearBase = minima.filter((v) => v > -0.5 && v < 0.6);
+  const bottom = nearBase.length ? median(nearBase) : vmin;
+  const bodyTops = maxima.filter((v) => v - bottom > 0.4 && v - bottom < BODY_TOP_MAX);
+  return {
+    bottom,
+    body: bodyTops.length ? median(bodyTops) - bottom : null,
+    full: vmax - bottom,
+  };
+}
+
+function unitCentreU(unit) {
+  let x0 = Infinity, x1 = -Infinity;
+  for (const s of unit.strokes) { x0 = Math.min(x0, s.bb.x0); x1 = Math.max(x1, s.bb.x1); }
+  return (x0 + x1) / 2;
+}
+function unitLeftU(unit) { return Math.min(...unit.strokes.map((s) => s.bb.x0)); }
+
+/* Construction: how many strokes, and which way each went (start → end chord,
+   eight compass directions with v up; a dot is 'dot'). */
+const DIRS = ['E', 'NE', 'N', 'NW', 'W', 'SW', 'S', 'SE'];
+export function constructionOf(unit) {
+  const parts = unit.strokes.map((s) => {
+    if (isDot(s, unit)) return 'dot';
+    const a = s.uv[0], b = s.uv[s.uv.length - 1];
+    const du = b[0] - a[0], dv = b[1] - a[1];
+    if (Math.hypot(du, dv) < 0.2) return 'loop';
+    const ang = Math.atan2(dv, du);
+    return DIRS[((Math.round(ang / (Math.PI / 4)) % 8) + 8) % 8];
+  });
+  return { count: unit.strokes.length, order: parts.join(' '), parts };
+}
+
+/* Shape: each unit's ink as one ordered point set (strokes in drawn order, the
+   points shared out by length), centred and scaled to unit RMS radius. */
+function shapePoints(unit, n) {
+  const strokes = unit.strokes.filter((s) => s.len > 0 || s.uv.length);
+  const L = strokes.reduce((a, s) => a + s.len, 0) || 1;
+  const pts = [];
+  for (const s of strokes) {
+    const m = Math.max(1, Math.round((n * s.len) / L));
+    pts.push(...resampleCount(s.uv, m));
+  }
+  const cu = mean(pts.map((p) => p[0])), cv = mean(pts.map((p) => p[1]));
+  const r = Math.sqrt(mean(pts.map((p) => (p[0] - cu) ** 2 + (p[1] - cv) ** 2))) || 1;
+  return pts.map((p) => [(p[0] - cu) / r, (p[1] - cv) / r]);
+}
+function meanNearest(A, B) {
+  let s = 0;
+  for (const a of A) {
+    let best = Infinity;
+    for (const b of B) { const d = (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2; if (d < best) best = d; }
+    s += Math.sqrt(best);
+  }
+  return s / A.length;
+}
+/* Distance between two normalised shapes: the symmetric mean nearest-point
+   distance (order-invariant, so a letter built in a different stroke order is
+   counted once, by the construction metric, not twice), minimised over a
+   rotation of ±15° (slant has its own metric; a wider search would let an n
+   match a u). Position and scale are already normalised out. */
+export function shapeDistance(A, B) {
+  let best = Infinity;
+  for (let deg = -15; deg <= 15; deg += 1.5) {
+    const th = deg * Math.PI / 180, c = Math.cos(th), s = Math.sin(th);
+    const R = B.map((p) => [c * p[0] - s * p[1], s * p[0] + c * p[1]]);
+    const d = (meanNearest(A, R) + meanNearest(R, A)) / 2;
+    if (d < best) best = d;
+  }
+  return best;
+}
+
+/* ------------------------------------------------------------------ metrics */
+
+function metric(key, label, value, unitLabel, detail, scoreOverride) {
+  const score = scoreOverride !== undefined ? scoreOverride : (value == null ? null : toScore(value, GOOD[key]));
+  return { key, label, value, unit: unitLabel, good: GOOD[key] ?? null, score, detail };
+}
+
+export function scoreAttempt(strokes, surface, drill) {
+  const seg = segment(strokes, surface, drill);
+  const units = unitsOf(seg, drill);
+  const notes = [];
+  const n = units.length;
+  const out = { seg, units, notes, metrics: {}, headline: null, counted: n };
+  if (n < 2) {
+    notes.push(n === 0 ? 'Nothing written yet.' : 'Write at least two repetitions to compare them.');
+    for (const k of Object.keys(WEIGHTS)) out.metrics[k] = metric(k, LABELS[k], null, '', 'not enough repetitions');
+    out.overlay = overlayOf(units, null);
+    return out;
+  }
+
+  // 1. slant spread
+  const slants = units.map(slantOf);
+  const sl = slants.filter((x) => x != null);
+  out.metrics.slant = sl.length >= 2
+    ? metric('slant', LABELS.slant, sd(sl), '°', `leaning ${fmt(Math.abs(mean(sl)), 1)}° ${mean(sl) >= 0 ? 'right' : 'left'} of vertical on average, over ${sl.length}`)
+    : metric('slant', LABELS.slant, null, '°', 'no near-vertical strokes to read');
+
+  // 2. x-height spread (body height; full height for an all-ascender letter)
+  const hs = units.map(heightsOf);
+  const bodies = hs.map((h) => h.body).filter((x) => x != null);
+  let hv, which;
+  const single = drill.kind === 'letter' && drill.text.length === 1 ? drill.text : null;
+  const ascender = single && ZONES.asc.includes(single);
+  if (!ascender && bodies.length >= Math.max(2, Math.ceil(0.6 * n))) { hv = bodies; which = 'body height'; }
+  else { hv = hs.map((h) => h.full).filter((x) => x > 0); which = ascender ? `full height (${single} is an ascender letter)` : 'full height (no body turning points to read)'; }
+  out.metrics.xheight = hv.length >= 2
+    ? metric('xheight', LABELS.xheight, sd(hv) / mean(hv), '', `${which}: mean ${fmt(mean(hv), 2)} x-heights, ±${fmt(100 * sd(hv) / mean(hv), 1)}%`)
+    : metric('xheight', LABELS.xheight, null, '', 'too few heights to read');
+  out.heightKind = which;
+
+  // 3. baseline drift — RMS of bottoms about a line fitted across each row
+  const pts = units.map((u, i) => ({ row: u.row, x: unitCentreU(u), v: hs[i].bottom }));
+  const resid = [];
+  let slopeNote = null;
+  const byRow = new Map();
+  for (const p of pts) { if (!byRow.has(p.row)) byRow.set(p.row, []); byRow.get(p.row).push(p); }
+  const pooled = [];
+  for (const [, list] of byRow) { if (list.length >= 3) resid.push(...fitResid(list).resid); else pooled.push(...list); }
+  if (pooled.length >= 3) resid.push(...fitResid(pooled).resid);
+  else if (pooled.length) { const m = mean(pooled.map((p) => p.v)); resid.push(...pooled.map((p) => p.v - m)); }
+  if (pts.length >= 3) {
+    const f = fitResid(pts);
+    const deg = Math.atan(f.b) * 180 / Math.PI;
+    if (Math.abs(deg) >= 0.5) slopeNote = `the row runs ${deg > 0 ? 'uphill' : 'downhill'} ${fmt(Math.abs(deg), 1)}°`;
+  }
+  const rms = Math.sqrt(mean(resid.map((r) => r * r)));
+  out.metrics.baseline = pts.length >= 3
+    ? metric('baseline', LABELS.baseline, rms, 'xh', `bottoms wander ±${fmt(rms, 3)} x-heights about the fitted line` + (slopeNote ? `; ${slopeNote}` : ''))
+    : metric('baseline', LABELS.baseline, null, 'xh', 'need three repetitions');
+
+  // 4. shape scatter — mean pairwise distance
+  const m = n > 12 ? 48 : 72;
+  const shapes = units.map((u) => shapePoints(u, m));
+  const dist = Array.from({ length: n }, () => new Array(n).fill(0));
+  let sum = 0, pairs = 0;
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+    const d = shapeDistance(shapes[i], shapes[j]);
+    dist[i][j] = dist[j][i] = d; sum += d; pairs++;
+  }
+  const scatter = sum / pairs;
+  const medoid = dist.map((row) => row.reduce((a, b) => a + b, 0)).reduce((bi, s, i, arr) => (s < arr[bi] ? i : bi), 0);
+  const worst = dist.map((row) => row.reduce((a, b) => a + b, 0) / (n - 1)).reduce((bi, s, i, arr) => (s > arr[bi] ? i : bi), 0);
+  out.metrics.shape = metric('shape', LABELS.shape, scatter, '', `mean pairwise distance ${fmt(100 * scatter, 1)}% of letter size; repetition ${worst + 1} sits furthest from the rest`);
+  out.shapeDistances = dist;
+  out.medoid = medoid;
+
+  // 5. spacing rhythm — multi-letter drills only
+  out.metrics.spacing = spacingOf(seg, drill);
+
+  // 6. construction consistency
+  const cons = units.map(constructionOf);
+  const cm = mode(cons.map((c) => c.count));
+  const sameCount = cons.filter((c) => c.count === cm.value);
+  const om = mode(sameCount.map((c) => c.order));
+  const countFrac = cm.count / n, orderFrac = om.count / sameCount.length;
+  const cScore = Math.round(100 * (0.6 * countFrac + 0.4 * orderFrac));
+  let cDetail;
+  if (cm.counts.size > 1) {
+    const parts = [...cm.counts].sort((a, b) => b[1] - a[1]).map(([k, c]) => `${c} of ${n} in ${k} stroke${k === 1 ? '' : 's'}`);
+    cDetail = `built differently: ${parts.join(', ')}`;
+    notes.push(`Construction varies — ${parts.join(', ')}.`);
+  } else if (orderFrac < 1) {
+    cDetail = `${cm.value} stroke${cm.value === 1 ? '' : 's'} every time, but the order or direction changed in ${sameCount.length - om.count} of ${n}`;
+  } else cDetail = `${cm.value} stroke${cm.value === 1 ? '' : 's'} every time, same order and direction (${om.value})`;
+  out.metrics.construction = metric('construction', LABELS.construction, countFrac, '', cDetail, cScore);
+  out.construction = { counts: cons, modal: om.value, modalCount: cm.value };
+
+  // headline
+  let w = 0, s = 0;
+  for (const [k, wt] of Object.entries(WEIGHTS)) {
+    const sc = out.metrics[k] && out.metrics[k].score;
+    if (sc == null) continue;
+    w += wt; s += wt * sc;
+  }
+  out.headline = w > 0 ? Math.round(s / w) : null;
+  out.slants = slants;
+  out.heights = hs;
+  out.overlay = overlayOf(units, out.construction, hs);
+  return out;
+}
+
+const LABELS = {
+  slant: 'slant', xheight: 'x-height', baseline: 'baseline', shape: 'shape', spacing: 'spacing', construction: 'construction',
+};
+export { LABELS };
+
+function fitResid(list) {
+  const mx = mean(list.map((p) => p.x)), mv = mean(list.map((p) => p.v));
+  let sxx = 0, sxv = 0;
+  for (const p of list) { sxx += (p.x - mx) ** 2; sxv += (p.x - mx) * (p.v - mv); }
+  const b = sxx > 1e-9 ? sxv / sxx : 0;
+  const a = mv - b * mx;
+  return { a, b, resid: list.map((p) => p.v - (a + b * p.x)) };
+}
+
+function spacingOf(seg, drill) {
+  const k = seg.k;
+  if (k < 2) return metric('spacing', LABELS.spacing, null, '', 'single letter: no spacing to measure');
+  const text = drill.text.replace(/^-/, '');
+  const sameLetter = new Set(text).size === 1;
+  const centres = (rep) => rep.letters.map((c) => {
+    let x0 = Infinity, x1 = -Infinity;
+    for (const s of c.strokes) { x0 = Math.min(x0, s.bb.x0); x1 = Math.max(x1, s.bb.x1); }
+    return (x0 + x1) / 2;
+  });
+  if (sameLetter) {
+    const cvs = [];
+    for (const r of seg.reps) {
+      if (r.letters.length < 3) continue;
+      const c = centres(r);
+      const adv = c.slice(1).map((x, i) => x - c[i]);
+      cvs.push(sd(adv) / mean(adv));
+    }
+    if (!cvs.length) return metric('spacing', LABELS.spacing, null, '', 'letters ran together: no gaps to measure');
+    const v = mean(cvs);
+    return metric('spacing', LABELS.spacing, v, '', `advance from letter to letter varies ±${fmt(100 * v, 1)}%`);
+  }
+  // different letters: compare each position's advance across repetitions
+  const full = seg.reps.filter((r) => r.letters.length === k);
+  if (full.length < 2) return metric('spacing', LABELS.spacing, null, '', `only ${full.length} repetition${full.length === 1 ? '' : 's'} with ${k} separate letters (joined letters cannot be spaced)`);
+  const adv = full.map((r) => { const c = centres(r); return c.slice(1).map((x, i) => x - c[i]); });
+  const cvs = [];
+  for (let j = 0; j < k - 1; j++) { const col = adv.map((a) => a[j]); cvs.push(sd(col) / mean(col)); }
+  const v = mean(cvs);
+  return metric('spacing', LABELS.spacing, v, '', `each letter-to-letter advance varies ±${fmt(100 * v, 1)}% across ${full.length} words`);
+}
+
+/* ------------------------------------------------------------------ overlay */
+
+/* Every unit in one frame: its left edge at u = 0 and its bottom (where it sits)
+   at v = 0. No scaling — the overlay shows the size spread as it is. The
+   median: units sharing the modal construction, each stroke resampled to the
+   same count, the coordinate-wise median per point. With fewer than two such
+   units the medoid (the real repetition nearest the others) stands in. */
+export function overlayOf(units, construction, hs) {
+  const frames = units.map((u, i) => {
+    const du = unitLeftU(u);
+    const dv = hs ? hs[i].bottom : Math.min(...u.strokes.map((s) => s.bb.y0));
+    return u.strokes.map((s) => ({ index: s.index, pts: s.uv.map((p) => [p[0] - du, p[1] - dv]) }));
+  });
+  let medianStrokes = null, medianKind = null;
+  if (construction) {
+    const group = units.map((u, i) => i).filter((i) => {
+      const c = construction.counts[i];
+      return c.count === construction.modalCount && c.order === construction.modal;
+    });
+    if (group.length >= 2) {
+      medianStrokes = [];
+      for (let s = 0; s < construction.modalCount; s++) {
+        const len = median(group.map((i) => pathLength(frames[i][s].pts)));
+        const K = Math.max(6, Math.min(120, Math.round(len / 0.05)));
+        const rs = group.map((i) => resampleCount(frames[i][s].pts, K));
+        const med = [];
+        for (let q = 0; q < K; q++) med.push([median(rs.map((r) => r[q][0])), median(rs.map((r) => r[q][1]))]);
+        medianStrokes.push(med);
+      }
+      medianKind = `median of ${group.length} repetitions built the same way`;
+    }
+  }
+  return { frames, median: medianStrokes, medianKind };
+}
+
+function fmt(x, d) { return Number.isFinite(x) ? x.toFixed(d) : '—'; }

@@ -1,0 +1,628 @@
+/* hand.js — /hand, the page. Views, routing, calibration, feedback drawing.
+   Capture and the raw renderer are hand-ink.js; scoring is hand-score.js (pure);
+   storage is hand-store.js; the curriculum is hand-lessons.js (data).
+
+   Routes (the hash):
+     #/                    lessons
+     #/lesson/L1           a lesson's drills
+     #/drill/L1/i          the writing surface
+     #/review/<attemptId>  the feedback view for a stored attempt
+     #/calibrate, #/settings */
+
+import { createSurface, traceStroke, inkStyle, drawRules, ruledRows, viewportSegments, FIELDS, RULE } from './hand-ink.js';
+import { scoreAttempt, segment, unitsOf, LABELS } from './hand-score.js';
+import { LESSONS, findLesson, findDrill, drillKey, ZONES } from './hand-lessons.js';
+import * as store from './hand-store.js';
+
+const $ = (id) => document.getElementById(id);
+let settings = store.loadSettings();
+let progress = store.loadProgress();
+
+/* ------------------------------------------------------------- colours */
+function token(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+function colors() {
+  return {
+    ink: token('--color-ink') || '#e9ecec',
+    baseline: token('--color-faint') || '#565f5f',
+    xline: token('--color-faint') || '#565f5f',
+    desc: token('--color-line-strong') || '#34393a',
+    accent: token('--color-petrol') || '#2fa3a3',
+    dim: token('--color-dim') || '#8b9494',
+  };
+}
+
+/* ------------------------------------------- viewport, safe area, fold */
+let segInfo = null;
+function layoutViewport() {
+  const vv = window.visualViewport;
+  let x = vv ? vv.offsetLeft : 0, y = vv ? vv.offsetTop : 0;
+  let w = vv ? vv.width : window.innerWidth, h = vv ? vv.height : window.innerHeight;
+  const segs = viewportSegments();
+  segInfo = { count: segs ? segs.length : 0, used: null };
+  const mode = settings.fold;
+  if (mode !== 'off') {
+    if (segs && segs.length > 1) {
+      const pick = mode === 'second' ? segs[1] : segs[0];
+      x = pick.left ?? pick.x; y = pick.top ?? pick.y; w = pick.width; h = pick.height;
+      segInfo.used = mode === 'second' ? 2 : 1;
+    } else if (mode === 'first' || mode === 'second') {
+      // no segments API: lay out on one half, along the longer side
+      const horiz = w >= h;
+      if (horiz) { w = w / 2; if (mode === 'second') x += w; } else { h = h / 2; if (mode === 'second') y += h; }
+      segInfo.used = mode === 'second' ? 2 : 1;
+    }
+  }
+  const r = document.documentElement.style;
+  r.setProperty('--app-x', `${x}px`); r.setProperty('--app-y', `${y}px`);
+  r.setProperty('--app-w', `${w}px`); r.setProperty('--app-h', `${h}px`);
+}
+let resizeQueued = false;
+function onViewportChange() {
+  if (resizeQueued) return;
+  resizeQueued = true;
+  requestAnimationFrame(() => {
+    resizeQueued = false;
+    layoutViewport();
+    if (current.view === 'drill' && surface) surface.size();
+    if (current.view === 'feedback' && fb.result) drawFeedback();
+    if (current.view === 'calibrate') drawRuler();
+  });
+}
+window.addEventListener('resize', onViewportChange);
+if (window.visualViewport) { window.visualViewport.addEventListener('resize', onViewportChange); window.visualViewport.addEventListener('scroll', onViewportChange); }
+// iOS: no pinch or double-tap zoom anywhere on the page
+document.addEventListener('gesturestart', (e) => e.preventDefault());
+document.addEventListener('gesturechange', (e) => e.preventDefault());
+
+/* --------------------------------------------------------------- router */
+const current = { view: null, lesson: null, drill: null, attemptId: null };
+function show(view) {
+  current.view = view;
+  for (const s of document.querySelectorAll('.hd-view')) s.hidden = s.dataset.view !== view;
+  document.documentElement.classList.toggle('hd-writing', view === 'drill');
+  if (view !== 'feedback') stopReplay();
+}
+async function route() {
+  const parts = (location.hash || '#/').slice(2).split('/').filter(Boolean);
+  const [head, a, b] = parts;
+  if (head === 'lesson' && findLesson(a)) { renderLesson(findLesson(a)); show('lesson'); }
+  else if (head === 'drill' && findDrill(a, b)) { show('drill'); enterDrill(findLesson(a), findDrill(a, b)); }
+  else if (head === 'review' && a) { show('feedback'); await enterReview(a); }
+  else if (head === 'calibrate') { show('calibrate'); enterCalibrate(); }
+  else if (head === 'settings') { show('settings'); enterSettings(); }
+  else { renderHome(); show('home'); }
+  window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', route);
+
+/* ----------------------------------------------------------------- home */
+function lessonPassed(lesson) {
+  return lesson.drills.every((d) => { const p = progress.drills[drillKey(lesson.id, d.id)]; return p && p.best != null && p.best >= settings.threshold; });
+}
+function renderHome() {
+  $('calNotice').hidden = !!settings.calibrated;
+  const ol = $('lessonList');
+  ol.innerHTML = '';
+  LESSONS.forEach((l, i) => {
+    const li = document.createElement('li');
+    const prev = i > 0 ? LESSONS[i - 1] : null;
+    const bests = l.drills.map((d) => progress.drills[drillKey(l.id, d.id)]).filter((p) => p && p.best != null);
+    let state;
+    if (!l.ready) state = 'not built yet';
+    else if (lessonPassed(l)) state = `<b>passed</b>${bests.length}/${l.drills.length} drills`;
+    else if (prev && prev.ready && !lessonPassed(prev)) state = `${bests.length}/${l.drills.length} drills<br>after ${prev.id} &mdash; skip ahead any time`;
+    else state = `${bests.length}/${l.drills.length} drills`;
+    const tag = l.ready ? 'a' : 'div';
+    li.innerHTML = `<${tag} class="hd-item${l.ready ? '' : ' hd-item--off'}"${l.ready ? ` href="#/lesson/${l.id}"` : ''}>
+      <span class="hd-item-num">${l.id}</span>
+      <span class="hd-item-title">${esc(l.title)}</span>
+      <span class="hd-item-state">${state}</span>
+      <span class="hd-item-meta">${esc(l.drills.map((d) => d.text).join(' · '))}</span>
+    </${tag}>`;
+    ol.append(li);
+  });
+}
+
+/* --------------------------------------------------------------- lesson */
+function renderLesson(lesson) {
+  current.lesson = lesson;
+  $('lessonEyebrow').textContent = `Lesson ${lesson.id.slice(1)} — ${lesson.family}`;
+  $('lessonTitle').textContent = lesson.title;
+  $('lessonSub').textContent = '— a warm-up rhythm, then each letter, then the letters in a word. Write the repetitions in a row along the lines, a space between each.';
+  const ol = $('drillList');
+  ol.innerHTML = '';
+  for (const d of lesson.drills) {
+    const p = progress.drills[drillKey(lesson.id, d.id)];
+    const li = document.createElement('li');
+    const state = p && p.best != null ? `<b>${p.best}</b>best · ${p.attempts} tr${p.attempts === 1 ? 'y' : 'ies'}` : 'not tried';
+    li.innerHTML = `<a class="hd-item" href="#/drill/${lesson.id}/${d.id}">
+      <span class="hd-item-num">${d.kind === 'rhythm' ? 'warm' : d.kind}</span>
+      <span class="hd-item-glyph">${esc(d.text)}</span>
+      <span class="hd-item-state">${state}</span>
+      <span class="hd-item-meta">${d.reps} × ${d.kind === 'rhythm' ? 'rows of ' : ''}${esc(d.text)}${d.note ? ' — ' + esc(d.note) : ''}</span>
+    </a>`;
+    ol.append(li);
+  }
+}
+
+/* ---------------------------------------------------------------- drill */
+let surface = null;
+function ensureSurface() {
+  if (surface) return surface;
+  surface = createSurface($('surfaceHost'), {
+    settings: () => settings,
+    colors,
+    onChange: () => updateCount(),
+  });
+  window.__hand.surface = surface;
+  return surface;
+}
+function enterDrill(lesson, drill) {
+  layoutViewport();
+  const same = current.drill === drill && current.lesson === lesson;
+  current.lesson = lesson; current.drill = drill;
+  ensureSurface();
+  if (!same) surface.clear();
+  $('drillBack').href = `#/lesson/${lesson.id}`;
+  $('drillGlyph').textContent = drill.text;
+  $('drillAsk').textContent = drill.kind === 'rhythm'
+    ? `write ${drill.reps} rows of ${drill.text}`
+    : `write ${drill.text} × ${drill.reps}, in a row, a space between each`;
+  $('drillNote').textContent = drill.note || '';
+  $('lineKey').hidden = !!settings.keySeen;
+  if (!settings.keySeen) drawKey();
+  const note = $('inputNote');
+  note.hidden = !(settings.allowFinger || !settings.calibrated);
+  note.textContent = [
+    settings.allowFinger ? 'finger & mouse input on (testing)' : '',
+    !settings.calibrated ? '! not calibrated — line sizes are a guess' : '',
+  ].filter(Boolean).join(' · ');
+  requestAnimationFrame(() => { surface.size(); updateCount(); });
+}
+function surfaceGeometry() { return { xh: surface.xh, baselines: surface.baselines }; }
+function updateCount() {
+  if (!surface || !current.drill) return;
+  const d = current.drill;
+  const strokes = surface.strokes;
+  let n = 0;
+  if (strokes.length) {
+    const seg = segment(strokes, surfaceGeometry(), d);
+    n = d.kind === 'rhythm' ? seg.reps.length : unitsOf(seg, d).length;
+  }
+  $('drillCount').textContent = `${n} / ${d.reps}`;
+  $('btnScore').disabled = n < 2;
+  $('btnUndo').disabled = strokes.length === 0;
+  $('btnClear').disabled = strokes.length === 0;
+}
+$('btnUndo').addEventListener('click', () => surface && surface.undo());
+$('btnClear').addEventListener('click', () => surface && surface.clear());
+$('keyDone').addEventListener('click', () => {
+  settings.keySeen = true; store.saveSettings(settings);
+  $('lineKey').hidden = true;
+  requestAnimationFrame(() => surface && surface.size());
+});
+$('btnScore').addEventListener('click', async () => {
+  if (!surface || surface.strokes.length === 0) return;
+  const { lesson, drill } = current;
+  const geom = surfaceGeometry();
+  const result = scoreAttempt(surface.strokes, geom, drill);
+  const attempt = {
+    id: store.newId(),
+    drillKey: drillKey(lesson.id, drill.id),
+    lessonId: lesson.id, drillId: drill.id, text: drill.text, kind: drill.kind, repsAsked: drill.reps,
+    createdAt: Date.now(),
+    timeOrigin: performance.timeOrigin,
+    surface: {
+      xh: geom.xh, baselines: geom.baselines, pxPerMm: settings.pxPerMm, calibrated: settings.calibrated,
+      xHeightMm: settings.xHeightMm, inkWidthMm: settings.inkWidthMm,
+      cssWidth: surface.css.w, cssHeight: surface.css.h, dpr: surface.dpr, rule: RULE,
+    },
+    input: { coalescedSupported: surface.stats.coalescedSupported, userAgent: navigator.userAgent },
+    fields: FIELDS,
+    strokes: surface.strokes.map((s) => ({ pointerType: s.pointerType, samples: s.samples })),
+    scores: {
+      headline: result.headline,
+      units: result.units.length,
+      metrics: Object.fromEntries(Object.entries(result.metrics).map(([k, m]) => [k, { score: m.score, value: m.value }])),
+    },
+  };
+  try { await store.putAttempt(attempt); } catch (e) { console.warn('could not store attempt', e); }
+  progress = store.recordProgress(progress, attempt);
+  store.saveProgress(progress);
+  fb.cache.set(attempt.id, attempt);
+  surface.clear();
+  location.hash = `#/review/${attempt.id}`;
+});
+
+/* The line key: n h g on one ruled row, drawn as monoline polylines. */
+const KEY_GLYPHS = {
+  n: [[[0, 1], [0, 0]], [[0, 0.62], [0.12, 0.9], [0.32, 1], [0.5, 0.93], [0.58, 0.72], [0.58, 0]]],
+  h: [[[0, 2], [0, 0]], [[0, 0.62], [0.12, 0.9], [0.32, 1], [0.5, 0.93], [0.58, 0.72], [0.58, 0]]],
+  g: [Array.from({ length: 21 }, (_, k) => { const a = (2 * Math.PI * k) / 20; return [0.3 + 0.3 * Math.cos(a), 0.5 + 0.5 * Math.sin(a)]; }),
+      [[0.6, 1], [0.6, -0.65], [0.45, -0.92], [0.22, -0.98], [0.04, -0.85]]],
+};
+function drawKey() {
+  const c = $('keyCanvas');
+  const dpr = window.devicePixelRatio || 1;
+  const w = 220, h = 92;
+  c.width = w * dpr; c.height = h * dpr;
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  const xh = 22, base = 58;
+  const col = colors();
+  drawRules(ctx, w, [base], xh, col);
+  inkStyle(ctx, col.dim, 1.6);
+  let u0 = 28;
+  for (const ch of ['n', 'h', 'g']) {
+    for (const st of KEY_GLYPHS[ch]) {
+      ctx.beginPath();
+      traceStroke(ctx, st.map(([u, v]) => [u0 + u * xh, base - v * xh]));
+      ctx.stroke();
+    }
+    u0 += 64;
+  }
+}
+
+/* -------------------------------------------------------------- feedback */
+const fb = { cache: new Map(), attempt: null, result: null, mode: 'all', index: 0, replay: null };
+
+async function enterReview(id) {
+  stopReplay();
+  let attempt = fb.cache.get(id);
+  if (!attempt) { try { attempt = await store.getAttempt(id); } catch { attempt = null; } }
+  if (!attempt) { $('fbEyebrow').textContent = 'That attempt is not in this browser.'; $('fbBars').innerHTML = ''; return; }
+  const drill = findDrill(attempt.lessonId, attempt.drillId) || { kind: attempt.kind, text: attempt.text, reps: attempt.repsAsked };
+  fb.attempt = attempt;
+  // Every number on this page is recomputed from the stored raw samples.
+  fb.result = scoreAttempt(attempt.strokes, { xh: attempt.surface.xh, baselines: attempt.surface.baselines }, drill);
+  fb.drill = drill;
+  fb.mode = 'all'; fb.index = fb.result.medoid ?? 0;
+  const lesson = findLesson(attempt.lessonId);
+  $('fbBack').href = `#/lesson/${attempt.lessonId}`;
+  $('fbBack').textContent = `← ${lesson ? lesson.title : 'Lesson'}`;
+  $('fbEyebrow').textContent = `${attempt.lessonId} · ${drill.text} · ${new Date(attempt.createdAt).toLocaleString()}`;
+  $('fbAgain').href = `#/drill/${attempt.lessonId}/${attempt.drillId}`;
+  const next = nextDrill(attempt.lessonId, attempt.drillId);
+  $('fbNextDrill').href = next ? `#/drill/${attempt.lessonId}/${next.id}` : `#/lesson/${attempt.lessonId}`;
+  $('fbNextDrill').textContent = next ? `next: ${next.text}` : 'back to the lesson';
+  renderScores();
+  await renderTrend();
+  setMode('all');
+}
+function nextDrill(lessonId, drillId) {
+  const l = findLesson(lessonId);
+  if (!l) return null;
+  const i = l.drills.findIndex((d) => d.id === drillId);
+  return i >= 0 && i + 1 < l.drills.length ? l.drills[i + 1] : null;
+}
+
+const ORDER = ['shape', 'slant', 'xheight', 'baseline', 'spacing', 'construction'];
+function valueText(m) {
+  if (m.value == null) return '';
+  switch (m.key) {
+    case 'slant': return `±${m.value.toFixed(1)}°`;
+    case 'xheight': return `±${(100 * m.value).toFixed(1)}%`;
+    case 'baseline': return `±${m.value.toFixed(3)} xh`;
+    case 'shape': return `${(100 * m.value).toFixed(1)}%`;
+    case 'spacing': return `±${(100 * m.value).toFixed(1)}%`;
+    case 'construction': return `${Math.round(100 * m.value)}% same`;
+    default: return String(m.value);
+  }
+}
+function renderScores() {
+  const r = fb.result;
+  $('fbHeadline').textContent = r.headline == null ? '—' : String(r.headline);
+  const ul = $('fbBars');
+  ul.innerHTML = '';
+  for (const k of ORDER) {
+    const m = r.metrics[k];
+    if (!m) continue;
+    const li = document.createElement('li');
+    if (m.score == null) li.className = 'hd-na';
+    let label = LABELS[k];
+    if (k === 'xheight' && r.heightKind && r.heightKind.startsWith('full')) label = 'height';
+    li.innerHTML = `<span class="hd-bar-label">${esc(label)}</span>
+      <span class="hd-bar-track"><span class="hd-bar-fill" style="width:${m.score == null ? 0 : m.score}%"></span></span>
+      <span class="hd-bar-score">${m.score == null ? 'n/a' : m.score}</span>
+      <span class="hd-bar-detail">${esc([valueText(m), m.detail].filter(Boolean).join(' — '))}</span>`;
+    ul.append(li);
+  }
+  const notes = $('fbNotes');
+  notes.innerHTML = '';
+  for (const n of r.notes) { const li = document.createElement('li'); li.textContent = n; notes.append(li); }
+}
+async function renderTrend() {
+  const a = fb.attempt;
+  let list = [];
+  try { list = await store.listAttempts(a.drillKey); } catch { /* none */ }
+  const earlier = list.filter((x) => x.createdAt < a.createdAt).map((x) => x.scores && x.scores.headline).filter((x) => x != null);
+  const p = progress.drills[a.drillKey];
+  const parts = [`attempt ${earlier.length + 1}`];
+  if (earlier.length) parts.push(`earlier: ${earlier.slice(-6).join(' · ')}`);
+  if (p && p.best != null) parts.push(`best ${p.best}`);
+  $('fbTrend').textContent = parts.join(' — ');
+}
+
+function setMode(mode) {
+  fb.mode = mode;
+  $('fbAll').setAttribute('aria-pressed', String(mode === 'all'));
+  $('fbStep').setAttribute('aria-pressed', String(mode === 'step'));
+  $('fbPrev').disabled = $('fbNext').disabled = mode !== 'step';
+  drawFeedback();
+}
+$('fbAll').addEventListener('click', () => { stopReplay(); setMode('all'); });
+$('fbStep').addEventListener('click', () => { stopReplay(); setMode('step'); });
+$('fbPrev').addEventListener('click', () => { stopReplay(); step(-1); });
+$('fbNext').addEventListener('click', () => { stopReplay(); step(1); });
+$('fbReplay').addEventListener('click', () => startReplay());
+function step(d) {
+  const n = fb.result.units.length;
+  if (!n) return;
+  fb.index = (fb.index + d + n) % n;
+  drawFeedback();
+}
+
+/* The frame: every unit's left edge at u = 0, its bottom at v = 0, in
+   x-heights; fitted to the canvas once for all of them, so sizes compare. */
+function feedbackTransform(cv) {
+  const r = fb.result;
+  const all = r.overlay.frames.flat().flatMap((s) => s.pts);
+  if (r.overlay.median) all.push(...r.overlay.median.flat());
+  let u0 = 0, u1 = 1, v0 = -RULE.desc, v1 = 2;
+  for (const p of all) { if (p[0] < u0) u0 = p[0]; if (p[0] > u1) u1 = p[0]; if (p[1] < v0) v0 = p[1]; if (p[1] > v1) v1 = p[1]; }
+  const pad = 0.35;
+  u0 -= pad; u1 += pad; v0 -= pad; v1 += pad;
+  const s = Math.min(cv.w / (u1 - u0), cv.h / (v1 - v0));
+  const ox = (cv.w - (u1 - u0) * s) / 2 - u0 * s;
+  const oy = (cv.h - (v1 - v0) * s) / 2 + v1 * s;
+  return { s, X: (u) => ox + u * s, Y: (v) => oy - v * s, u0, u1 };
+}
+function canvasFor(el) {
+  const rect = el.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  el.width = Math.max(1, Math.round(rect.width * dpr));
+  el.height = Math.max(1, Math.round(rect.height * dpr));
+  const ctx = el.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { ctx, w: rect.width, h: rect.height };
+}
+function drawFeedback(replay) {
+  const r = fb.result;
+  if (!r) return;
+  const cv = canvasFor($('fbCanvas'));
+  const { ctx } = cv;
+  ctx.clearRect(0, 0, cv.w, cv.h);
+  const n = r.units.length;
+  if (!n) { $('fbCaption').textContent = 'Nothing to show.'; $('fbWhich').textContent = ''; return; }
+  const T = feedbackTransform(cv);
+  const col = colors();
+  // the reference lines of the overlay frame: baseline, x-line, descender
+  ctx.save();
+  ctx.setLineDash([]); ctx.strokeStyle = col.baseline; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, T.Y(0)); ctx.lineTo(cv.w, T.Y(0)); ctx.stroke();
+  ctx.setLineDash([6, 5]);
+  ctx.beginPath(); ctx.moveTo(0, T.Y(1)); ctx.lineTo(cv.w, T.Y(1)); ctx.stroke();
+  ctx.setLineDash([1.5, 4.5]); ctx.strokeStyle = col.desc;
+  ctx.beginPath(); ctx.moveTo(0, T.Y(-RULE.desc)); ctx.lineTo(cv.w, T.Y(-RULE.desc)); ctx.stroke();
+  ctx.restore();
+
+  // A thin hairline, NOT the pen's width scaled up: at the overlay's zoom the
+  // real 0.5 mm would be ~25 px and would smear the repetitions into one mass,
+  // hiding the spread this view exists to show.
+  const width = 1.5;
+  const drawUnit = (i, alpha, upto) => {
+    ctx.globalAlpha = alpha;
+    inkStyle(ctx, col.ink, width);
+    for (const s of r.overlay.frames[i]) {
+      let pts = s.pts;
+      if (upto) { const k = upto(s.index); if (k <= 0) continue; pts = pts.slice(0, k); }
+      ctx.beginPath();
+      traceStroke(ctx, pts.map(([u, v]) => [T.X(u), T.Y(v)]));
+      ctx.stroke();
+    }
+  };
+  const faint = Math.max(0.12, Math.min(0.4, 1.8 / n));
+  if (fb.mode === 'all' && !replay) {
+    for (let i = 0; i < n; i++) drawUnit(i, faint);
+  } else {
+    for (let i = 0; i < n; i++) if (i !== fb.index) drawUnit(i, 0.07);
+    drawUnit(fb.index, 1, replay ? replay.upto : null);
+  }
+  ctx.globalAlpha = 1;
+  if (r.overlay.median && !(replay)) {
+    inkStyle(ctx, col.accent, 2);
+    ctx.globalAlpha = fb.mode === 'step' ? 0.55 : 1;
+    for (const st of r.overlay.median) {
+      ctx.beginPath();
+      traceStroke(ctx, st.map(([u, v]) => [T.X(u), T.Y(v)]));
+      ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+  }
+  $('fbWhich').textContent = fb.mode === 'step' || replay ? `${fb.index + 1} / ${n}` : `${n} reps`;
+  $('fbCaption').textContent = captionFor(replay);
+}
+function captionFor(replay) {
+  const r = fb.result;
+  if (replay) return `replaying repetition ${fb.index + 1} at recorded speed — ${replay.status || ''}`;
+  const n = r.units.length;
+  const med = r.overlay.median ? `the teal line is the ${r.overlay.medianKind}` : 'too few repetitions were built the same way to draw a median';
+  if (fb.mode === 'all') return `${n} repetitions on top of each other, aligned on their left edge and where they sit on the baseline — the spread is the feedback; ${med}.`;
+  const i = fb.index;
+  const sl = r.slants && r.slants[i];
+  const h = r.heights && r.heights[i];
+  const c = r.construction && r.construction.counts[i];
+  const bits = [`repetition ${i + 1} of ${n}`];
+  if (sl != null) bits.push(`slant ${sl >= 0 ? '+' : ''}${sl.toFixed(1)}°`);
+  if (h) bits.push(`${h.body != null ? 'body' : 'height'} ${(h.body ?? h.full).toFixed(2)} xh`);
+  if (c) bits.push(`${c.count} stroke${c.count === 1 ? '' : 's'} (${c.order})`);
+  if (fb.result.medoid === i) bits.push('the most typical of the set');
+  return bits.join(' · ');
+}
+
+/* Replay: redraw one repetition sample by sample at the speed it was written,
+   pauses (pen lifts, hesitations) included. */
+function startReplay() {
+  stopReplay();
+  const r = fb.result;
+  if (!r || !r.units.length) return;
+  if (fb.mode !== 'step') setMode('step');
+  const unit = r.units[fb.index];
+  const strokes = unit.strokes.map((s) => fb.attempt.strokes[s.index]);
+  const t0 = strokes[0].samples[0][2];
+  const last = strokes[strokes.length - 1].samples;
+  const dur = last[last.length - 1][2] - t0;
+  const speed = Number($('fbSpeed').value) || 1;
+  const start = performance.now();
+  const rp = { raf: 0 };
+  fb.replay = rp;
+  const tick = (now) => {
+    const el = (now - start) * speed;
+    const upto = (index) => { const smp = fb.attempt.strokes[index].samples; let k = 0; while (k < smp.length && smp[k][2] - t0 <= el) k++; return k; };
+    rp.upto = upto;
+    rp.status = `${(Math.min(el, dur) / 1000).toFixed(2)} s of ${(dur / 1000).toFixed(2)} s`;
+    drawFeedback(rp);
+    if (el < dur + 300 && fb.replay === rp) rp.raf = requestAnimationFrame(tick);
+    else if (fb.replay === rp) { fb.replay = null; drawFeedback(); }
+  };
+  rp.raf = requestAnimationFrame(tick);
+}
+function stopReplay() { if (fb.replay) { cancelAnimationFrame(fb.replay.raf); fb.replay = null; } }
+
+/* ------------------------------------------------------------ calibrate */
+const cal = { length: 50, scale: null, drag: false };
+function enterCalibrate() {
+  cal.scale = settings.pxPerMm;
+  $('calScale').value = String(cal.scale);
+  $('calLength').value = String(cal.length);
+  $('calStatus').textContent = settings.calibrated ? `saved: ${settings.pxPerMm.toFixed(3)} px per mm` : 'not calibrated yet';
+  requestAnimationFrame(drawRuler);
+}
+function drawRuler() {
+  const el = $('calCanvas');
+  const cv = canvasFor(el);
+  const { ctx } = cv;
+  ctx.clearRect(0, 0, cv.w, cv.h);
+  const col = colors();
+  const x0 = 16, y = 28;
+  let L = cal.length;
+  const fits = x0 + L * cal.scale <= cv.w - 12;
+  ctx.strokeStyle = col.ink; ctx.fillStyle = col.ink; ctx.lineWidth = 1;
+  ctx.font = `11px ${token('--type-mono') || 'monospace'}`;
+  ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(Math.min(cv.w - 4, x0 + L * cal.scale), y); ctx.stroke();
+  for (let mm = 0; mm <= Math.floor(L); mm++) {
+    const x = x0 + mm * cal.scale;
+    if (x > cv.w - 4) break;
+    const len = mm % 10 === 0 ? 22 : mm % 5 === 0 ? 14 : 8;
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + len); ctx.stroke();
+    if (mm % 10 === 0) ctx.fillText(String(mm / 10), x - 3, y + 36);
+  }
+  // the end mark the slider moves
+  const xe = x0 + L * cal.scale;
+  ctx.strokeStyle = col.accent; ctx.fillStyle = col.accent; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(xe, 6); ctx.lineTo(xe, cv.h - 18); ctx.stroke();
+  ctx.fillText(`${L} mm`, Math.min(xe + 6, cv.w - 60), cv.h - 6);
+  ctx.strokeStyle = col.accent; ctx.beginPath(); ctx.moveTo(x0, 6); ctx.lineTo(x0, cv.h - 18); ctx.stroke();
+  $('calScaleOut').textContent = `${cal.scale.toFixed(3)} px per mm${fits ? '' : ' — too wide for this screen: pick a shorter length'}`;
+}
+$('calScale').addEventListener('input', () => { cal.scale = Number($('calScale').value); drawRuler(); });
+$('calLength').addEventListener('change', () => { cal.length = Number($('calLength').value); drawRuler(); });
+$('calMinus').addEventListener('click', () => { cal.scale = Math.max(2, cal.scale - 0.01); $('calScale').value = String(cal.scale); drawRuler(); });
+$('calPlus').addEventListener('click', () => { cal.scale = Math.min(14, cal.scale + 0.01); $('calScale').value = String(cal.scale); drawRuler(); });
+$('calCanvas').addEventListener('pointerdown', (e) => { cal.drag = true; $('calCanvas').setPointerCapture(e.pointerId); calDrag(e); });
+$('calCanvas').addEventListener('pointermove', (e) => { if (cal.drag) calDrag(e); });
+$('calCanvas').addEventListener('pointerup', () => { cal.drag = false; });
+function calDrag(e) {
+  const rect = $('calCanvas').getBoundingClientRect();
+  const x = e.clientX - rect.left - 16;
+  if (x <= 0) return;
+  cal.scale = Math.min(14, Math.max(2, x / cal.length));
+  $('calScale').value = String(cal.scale);
+  drawRuler();
+}
+$('calSave').addEventListener('click', () => {
+  settings.pxPerMm = cal.scale; settings.calibrated = true;
+  store.saveSettings(settings);
+  $('calStatus').textContent = `saved: ${cal.scale.toFixed(3)} px per mm — a ${settings.xHeightMm} mm x-height is ${(settings.xHeightMm * cal.scale).toFixed(1)} px here`;
+});
+
+/* -------------------------------------------------------------- settings */
+function enterSettings() {
+  const bind = (id, key, fmt) => {
+    const el = $(id), out = $(`${id}Out`);
+    el.value = String(settings[key]);
+    if (out) out.textContent = fmt(settings[key]);
+    el.oninput = () => { settings[key] = Number(el.value); if (out) out.textContent = fmt(settings[key]); store.saveSettings(settings); };
+  };
+  bind('setXh', 'xHeightMm', (v) => `${v} mm`);
+  bind('setInk', 'inkWidthMm', (v) => `${v.toFixed(2)} mm`);
+  bind('setThreshold', 'threshold', (v) => String(v));
+  $('setFold').value = settings.fold;
+  $('setFold').onchange = () => { settings.fold = $('setFold').value; store.saveSettings(settings); layoutViewport(); renderDiag(); };
+  $('setFinger').checked = !!settings.allowFinger;
+  $('setFinger').onchange = () => { settings.allowFinger = $('setFinger').checked; store.saveSettings(settings); };
+  renderDiag();
+}
+$('setKey').addEventListener('click', () => { settings.keySeen = false; store.saveSettings(settings); $('dataStatus').textContent = 'the line key will show on the next drill'; });
+async function renderDiag() {
+  const st = surface ? surface.stats : null;
+  const rows = [
+    ['storage', await store.storageKind()],
+    ['calibration', settings.calibrated ? `${settings.pxPerMm.toFixed(3)} px/mm` : 'not yet'],
+    ['device pixel ratio', String(window.devicePixelRatio || 1)],
+    ['visual viewport', window.visualViewport ? `${Math.round(window.visualViewport.width)} × ${Math.round(window.visualViewport.height)}` : 'n/a'],
+    ['screen segments', segInfo && segInfo.count > 1 ? `${segInfo.count} (writing on panel ${segInfo.used || 1})` : 'one (no fold reported)'],
+    ['coalesced events', st && st.coalescedSupported != null ? (st.coalescedSupported ? 'supported' : 'NOT supported — samples arrive at display rate') : 'unknown until you write'],
+  ];
+  if (st && st.moves) rows.push(['samples per move', (st.coalesced / st.moves).toFixed(2)]);
+  const last = surface && surface.strokes.length ? surface.strokes[surface.strokes.length - 1].samples : null;
+  if (last && last.length > 1) {
+    const dt = last[last.length - 1][2] - last[0][2];
+    rows.push(['last stroke', `${last.length} samples in ${dt.toFixed(0)} ms (${(1000 * (last.length - 1) / dt).toFixed(0)} Hz)`]);
+  }
+  if (st) rows.push(['ignored pointers', `touch ${st.ignored.touch}, mouse ${st.ignored.mouse}`]);
+  $('diag').innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
+}
+
+$('dataExport').addEventListener('click', async () => {
+  const doc = await store.exportAll();
+  const blob = new Blob([JSON.stringify(doc)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `hand-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  $('dataStatus').textContent = `exported ${doc.count} attempt${doc.count === 1 ? '' : 's'}`;
+});
+$('dataImport').addEventListener('change', async () => {
+  const f = $('dataImport').files[0];
+  if (!f) return;
+  try {
+    const doc = JSON.parse(await f.text());
+    const r = await store.importAll(doc);
+    settings = store.loadSettings(); progress = store.loadProgress();
+    $('dataStatus').textContent = `imported ${r.added} attempt${r.added === 1 ? '' : 's'}; ${r.skipped} already here`;
+  } catch (e) { $('dataStatus').textContent = `✕ not imported: ${e.message}`; }
+  $('dataImport').value = '';
+});
+$('dataClear').addEventListener('click', async () => {
+  if (!confirm('Delete every stored attempt in this browser? Export first if you want a copy.')) return;
+  await store.clearAll();
+  progress = store.loadProgress();
+  $('dataStatus').textContent = 'all attempts deleted';
+});
+
+function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
+
+/* test hook: read-only views of the page's own state (tools/verify-hand.mjs) */
+window.__hand = {
+  surface: null,
+  settings: () => settings,
+  setSettings(patch) { settings = { ...settings, ...patch }; store.saveSettings(settings); },
+  feedback: () => fb,
+  ZONES,
+};
+
+layoutViewport();
+route();
