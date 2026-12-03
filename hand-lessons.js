@@ -18,6 +18,11 @@
      hanging  'ruled' (lessons L4 on): a letter with no point resting on the
               baseline (j) is measured from the ruled line and left out of
               baseline drift (hand-score.js, heightsOf)
+     words    'gaps' (lessons L7 on): a word drill's repetitions are cut at the
+              writing's own break between letter gaps and word gaps, so joined
+              letters count (hand-score.js, segment)
+     pair     a drill read against another drill's latest attempt: how
+              distinguishable the two forms are (rn/m, cl/d, vv/w)
 
    `zones` says where each glyph lives on the ruled lines. The scoring engine
    does NOT need it (it finds the body by itself); the feedback copy reads it to
@@ -109,9 +114,21 @@ export const LESSONS = [
     ],
   },
   {
-    id: 'L7', title: 'Joins in context', family: 'joins', ready: false,
-    drills: ['th', 'ch', 'ck', 'qu', 'fi', 'fl', 'rn', 'm', 'cl', 'd', 'vv', 'w']
-      .map((t, i) => ({ id: `j${i}`, kind: 'word', text: t, reps: 6, note: '' })),
+    id: 'L7', title: 'Joins in context', family: 'joins', ready: true, slantRuns: 'split', hanging: 'ruled', words: 'gaps',
+    drills: [
+      { id: 'th', kind: 'word', text: 'th', reps: 6, note: 'Join or lift — whichever you do, do it the same way every time.' },
+      { id: 'ch', kind: 'word', text: 'ch', reps: 6, note: 'The c’s tail leads into the h’s stem, or stops short of it: one or the other.' },
+      { id: 'ck', kind: 'word', text: 'ck', reps: 6, note: 'The c and the k at one height; the k’s arm clear of the c.' },
+      { id: 'qu', kind: 'word', text: 'qu', reps: 6, note: 'The q’s stem straight to the dotted line, the u beside it at full height.' },
+      { id: 'fi', kind: 'word', text: 'fi', reps: 6, note: 'The f’s bar can lead into the i: the dot still goes on last.' },
+      { id: 'fl', kind: 'word', text: 'fl', reps: 6, note: 'Two ascenders side by side, parallel and the same height.' },
+      { id: 'rn', kind: 'word', text: 'rn', reps: 6, note: 'Must not read as m: the r stops at its shoulder and the gap shows.', pair: 'm' },
+      { id: 'm', kind: 'word', text: 'm', reps: 6, note: 'Read against your rn: two arches from one stem.', pair: 'rn' },
+      { id: 'cl', kind: 'word', text: 'cl', reps: 6, note: 'Must not read as d: the c stays open and the l stands apart.', pair: 'd' },
+      { id: 'd', kind: 'word', text: 'd', reps: 6, note: 'Read against your cl: the bowl closes into the stem.', pair: 'cl' },
+      { id: 'vv', kind: 'word', text: 'vv', reps: 6, note: 'Must not read as w: two separate points.', pair: 'w' },
+      { id: 'w', kind: 'word', text: 'w', reps: 6, note: 'Read against your vv: one letter, joined in the middle.', pair: 'vv' },
+    ],
   },
   {
     id: 'L8', title: 'Word endings and full words', family: 'words', ready: false,
@@ -125,7 +142,7 @@ export const LESSONS = [
 
 /* A lesson-wide scoring option (slantRuns) is copied onto each of its drills,
    which is what the scoring engine reads. */
-for (const l of LESSONS) for (const key of ['slantRuns', 'hanging']) if (l[key]) for (const d of l.drills) d[key] = l[key];
+for (const l of LESSONS) for (const key of ['slantRuns', 'hanging', 'words']) if (l[key]) for (const d of l.drills) d[key] = l[key];
 
 export function findLesson(id) { return LESSONS.find((l) => l.id === id) || null; }
 export function findDrill(lessonId, drillId) {

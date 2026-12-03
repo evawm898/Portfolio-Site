@@ -13022,7 +13022,8 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   only), construction consistency; one `exp` curve maps each to 0–100 with its "good" value at 80. Analysis resamples a
   COPY; the stored samples and the drawn ink are never touched. The feedback overlay draws the raw samples.
 - Curriculum is data (`hand-lessons.js`); L1 (stems), L2 (branching: n m h r b p, hymn), L3 (the o-family:
-  o c e a d g q, dog), L4 (diagonals: v w x y k z, zway) and L5 (s f j u) are `ready`. Lessons 0, 6–9,
+  o c e a d g q, dog), L4 (diagonals: v w x y k z, zway), L5 (s f j u) and L7 (joins th ch ck qu fi fl; confusables rn/m, cl/d,
+  vv/w) are `ready`. Lessons 0, 6, 8, 9,
   charts, streaks and capture mode are deferred. "Next drill" runs on into the next built lesson. Storage: IndexedDB for
   attempts (raw samples), localStorage for settings and the derived progress.
 - **L2 adds a descriptive BRANCH HEIGHT** (`branchesOf`): where the arch leaves the stem, measured against the stem's own
@@ -13047,6 +13048,12 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   is measured from the ruled line and left out of baseline drift (n/a, with the reason on the page). Every single letter
   with an ascender or descender gets a reach note (`extents`: from where the letter sits, so a baseline shift leaves it
   alone). An s has no near-vertical run in split mode: its slant is n/a and says so.
+- **L7 cuts word repetitions at the writing's own GAPS (`words: 'gaps'`, L7 on).** The count rule (clusters ÷ letters)
+  assumes every letter is its own cluster, so six JOINED rn read as three words. The break is the sorted gaps' largest
+  ratio jump (≥ 1.8×), else 0.6 xh. A join note says how many repetitions join. **Confusable pairs** (`pair` on the
+  drill, both ways) are read on the feedback page against the partner drill's latest attempt (`distinguishability`:
+  cross shape distance ÷ the larger own spread, floored at 0.03; DISTINCT at 2×) and said plainly when they are not
+  ("rn and m score as the same shape").
 - **The bottom is the LOWEST group of near-baseline turning points** (within 0.25 xh of the lowest): an e starts at
   mid-height and climbs, and that start (the ends are turning points) put its bottom at 0.25 and its body at 0.75.
 - **SCORING_VERSION (hand-score.js) is stamped on every attempt** (`scoringVersion`; unstamped = v0, attempts from before
@@ -13064,8 +13071,8 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   (drawn second, further left) must stay second. The prompt sets are data (stable ids; edit the text, never the id).
 - Gate: `node tools/verify-hand.mjs` (Node scoring checks — S5 is L2's and S6 L3's, each driven by the lesson's own
   data — + Chromium writing with CDP pen events; the ink canvas's `moveTo`/`lineTo` count and coordinates must equal the
-  captured samples) and `--negative-control` (six beautifying mutants of `hand-ink.js`, twelve of `hand-score.js` judged
-  by S5–S7, S9 and S10, one of `hand-store.js` (S7), three of `hand-capture.js` (S8), three of `hand.js` (P13, P14)). CI:
+  captured samples) and `--negative-control` (six beautifying mutants of `hand-ink.js`, fourteen of `hand-score.js` judged
+  by S5–S7 and S9–S11, one of `hand-store.js` (S7), three of `hand-capture.js` (S8), four of `hand.js` (P13, P14, P17)). CI:
   `hand-gate.yml`.
 
 ## `/knitting-machines` — Field Notes No. 10, "Needle by Needle" (pointer only)
