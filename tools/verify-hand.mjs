@@ -56,6 +56,15 @@
          confusable pairs are read as distinct (rn/m, cl/d, vv/w, written with
          noise), a set against itself is not, and an rn written as m scores as
          the same shape
+     S12 L8 (word endings, whole words): every drill perfect (a -ing prompt is
+         written and segmented without its hyphen); distortions isolate on
+         "the"; the word width is the whole word's (2.48 x-heights restated from
+         the fixture's own letter extents and gaps) and spreads with the advance
+     S13 L6 (the bake-off): every candidate perfect under its own construction;
+         the bake-off is declared over every drill; the ranking puts the
+         candidate written MOST consistently first, by measurement (sharp w
+         written with a quarter of round's noise leads), is not settled until
+         every candidate has three attempts, and lists the untried last
    PART 2 (Chromium): the page
      P0  loads, no page errors, lessons listed
      P1  pen strokes (CDP, pointerType 'pen'): every dispatched sample stored
@@ -83,6 +92,12 @@
          split slant reading in force, L3's last drill leads to L4
      P16 a full L5 drill (j): vertices === samples (dots included), baseline
          n/a with its reason on the page, the descender note, L4 leads to L5
+     P19 the L6 bake-off on the page: two candidates drilled, the lesson
+         ranks them by shape scatter (the steadier first), names the untried,
+         says it is not settled, and ignores an attempt from another scoring
+         version; the candidate's feedback carries the same ranking
+     P18 a full L8 drill (-ing): vertices === samples, six words, the width
+         note, L7 leads to L8
      P17 L7's pairs on the page: an rn drill then an m drill; m's review reads
          itself against the rn (distinct); an rn drill written as m reads as the
          same shape, said plainly
@@ -109,7 +124,7 @@ import http from 'node:http';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 import { findChromium } from './chromium-harness.mjs';
-import { write, surfaceFor, LESSON_MODELS } from './hand-fixtures.mjs';
+import { write, surfaceFor, LESSON_MODELS, MODELS, modelsFor } from './hand-fixtures.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -135,7 +150,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   const L = await import(here('hand-lessons.js'));
   const ST = await import(storeUrl || here('hand-store.js'));
   const C = await import(captureUrl || here('hand-capture.js'));
-  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); return; }
+  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); return; }
   const surf = surfaceFor(3, 21);
   const sc = (text, reps, opts, kind) => S.scoreAttempt(write(text, reps, surf, opts), surf, { kind: kind || (text.length > 1 ? 'word' : 'letter'), text: opts.label || text });
   const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
@@ -205,6 +220,8 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   partNine(S, L);
   partTen(S, L);
   partEleven(S, L);
+  partTwelve(S, L);
+  partThirteen(S, L);
 
   // S4: source discipline
   const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
@@ -354,7 +371,7 @@ function pinRecords(S, Lmod) {
       const base = d.kind === 'letter' ? { perRow: 4 } : { perRow: d.kind === 'rhythm' ? 2 : 3, fit: 0.3 };
       const variants = { perfect: {}, noisy: { wobble: 0.01, slantSd: 2, heightSd: 0.05, baselineSd: 0.03, shapeSd: 0.02, seed: 13 } };
       for (const [vn, extra] of Object.entries(variants)) {
-        const strokes = write(d.text, d.reps, surf, { ...base, ...extra, models: LESSON_MODELS[lesson.id] });
+        const strokes = write(d.text, d.reps, surf, { ...base, ...extra, models: modelsFor(lesson.id, d.id) });
         let n = 0, sum = 0;
         for (const st of strokes) for (const q of st.samples) { n++; sum += q[0] + q[1]; }
         const r = S.scoreAttempt(strokes, surf, d);
@@ -541,6 +558,66 @@ function partEleven(S, Lmod) {
   check('S11 a set read against another set of the same letter is not distinct (ratio near 1)', self.every((r) => r && !r.distinct && r.ratio < 1.5), self.map((r) => r && r.ratio.toFixed(2)).join(', '));
   const rnAsM = S.distinguishability(units('rn', { ...noisy(3), construction: ['m'] }), units('m', noisy(5)));
   check('S11 an rn written as m scores as the same shape', rnAsM && !rnAsM.distinct, rnAsM && rnAsM.ratio.toFixed(2));
+}
+
+/* S12: L8, word endings and whole words. */
+function partTwelve(S, Lmod) {
+  const surf = surfaceFor(3, 21);
+  const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
+  const lesson = Lmod.findLesson('L8');
+  check('S12 L8 is playable with the L7-on readings', lesson && lesson.ready && lesson.drills.every((d) => d.words === 'gaps' && d.slantRuns === 'split' && d.hanging === 'ruled'));
+  for (const d of lesson.drills) {
+    const r = S.scoreAttempt(write(d.text, d.reps, surf, { perRow: 3, fit: 0.3 }), surf, d);
+    const ms = all(r);
+    check(`S12 L8/${d.id} (${d.text}): a perfect set scores 100 on every metric that applies, ${d.reps} units of ${d.text.replace(/^-/, '').length} letters`,
+      r.headline === 100 && r.units.length === d.reps && r.seg.reps.every((x) => x.letters.length === d.text.replace(/^-/, '').length) && Object.values(ms).every((v) => v === null || v === 100), `${r.units.length} units ${JSON.stringify(ms)}`);
+  }
+  const the = Lmod.findDrill('L8', 'the');
+  const sc = (opts) => S.scoreAttempt(write('the', 6, surf, { perRow: 3, fit: 0.3, ...opts }), surf, the);
+  const isolate = (name, opts, key) => {
+    const ms = all(sc(opts));
+    const rest = Object.entries(ms).filter(([k, v]) => k !== key && k !== 'shape' && v !== null);
+    check(`S12 the, ${name}: moves ${key} (${ms[key]}); the rest stay ≥ 92`, ms[key] != null && ms[key] < 90 && rest.every(([, v]) => v >= 92), JSON.stringify(ms));
+  };
+  isolate('slant sd 4°', { slantSd: 4 }, 'slant');
+  isolate('height sd 10%', { heightSd: 0.1 }, 'xheight');
+  isolate('advance sd 0.15 xh', { advanceSd: 0.15 }, 'spacing');
+  {
+    // the restatement: t, h and e's own extents in the fixture plus two 0.3 gaps
+    const ext = (pts) => { const us = pts.flat().map((q) => q[0]); return Math.max(...us) - Math.min(...us); };
+    const want = ext(MODELS.t) + ext(MODELS.h) + ext(MODELS.e) + 2 * 0.3;
+    const w = sc({}).widths, ws = sc({ advanceSd: 0.15 }).widths;
+    check(`S12 the word width is the whole word's (${want.toFixed(3)} x-heights restated from the fixture) and spreads with the advance`,
+      !!(w && Math.abs(w.mean - want) < 0.02 && w.sd < 1e-6 && ws && ws.sd > 0.05), JSON.stringify({ w: w && w.mean, spread: ws && ws.sd }));
+    check('S12 a two-letter drill has no width note (rn)', S.scoreAttempt(write('rn', 6, surf, { perRow: 3, fit: 0.3 }), surf, Lmod.findDrill('L7', 'rn')).widths === null);
+  }
+}
+
+/* S13: L6, the bake-off. */
+function partThirteen(S, Lmod) {
+  const surf = surfaceFor(3, 21);
+  const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
+  const lesson = Lmod.findLesson('L6');
+  const inGroups = (lesson.bakeoff || []).flatMap((g) => g.drills);
+  check('S13 L6 is playable and its bake-off covers every drill: three w, two &, each a named candidate',
+    lesson && lesson.ready && inGroups.length === lesson.drills.length && lesson.drills.every((d) => inGroups.includes(d.id) && d.variant) &&
+    lesson.bakeoff.find((g) => g.id === 'w').drills.length === 3 && lesson.bakeoff.find((g) => g.id === 'amp').drills.length === 2);
+  for (const d of lesson.drills) {
+    const r = S.scoreAttempt(write(d.text, d.reps, surf, { perRow: 4, models: modelsFor('L6', d.id) }), surf, d);
+    const ms = all(r);
+    check(`S13 L6/${d.id}: a perfect set of its own construction scores 100 on every metric that applies`,
+      r.headline === 100 && r.units.length === d.reps && Object.values(ms).every((v) => v === null || v === 100), JSON.stringify(ms));
+  }
+  // the measurement: three attempts at each w, written with different steadiness
+  const scatter = (id, noise, seed) => S.scoreAttempt(write('w', 8, surf, { perRow: 4, models: modelsFor('L6', id), shapeSd: noise, wobble: noise / 3, seed }), surf, Lmod.findDrill('L6', id)).metrics.shape.value;
+  const cand = (id, noise) => ({ id, label: Lmod.findDrill('L6', id).variant, scatters: [3, 5, 7].map((seed) => scatter(id, noise, seed)) });
+  const res = S.bakeOff([cand('w-round', 0.04), cand('w-sharp', 0.01), cand('w-rise', 0.025)]);
+  check('S13 the bake-off ranks by measured shape scatter: the w written most steadily (sharp) leads, then rising, then round; settled at 3 each',
+    res.leader && res.leader.id === 'w-sharp' && res.ranked.map((r) => r.id).join() === 'w-sharp,w-rise,w-round' && res.settled,
+    res.ranked.map((r) => `${r.id} ${(100 * r.mean).toFixed(2)}%`).join(', '));
+  const thin = S.bakeOff([{ id: 'a', label: 'a', scatters: [0.05, 0.06] }, { id: 'b', label: 'b', scatters: [0.04, 0.05, 0.05] }, { id: 'c', label: 'c', scatters: [] }]);
+  check('S13 not settled until every candidate has three attempts; an untried candidate is listed last, never as the leader',
+    !thin.settled && thin.leader.id === 'b' && thin.ranked[2].id === 'c' && thin.ranked[2].n === 0 && thin.ranked[2].mean === null);
 }
 
 /* S8: the specimen export. */
@@ -948,6 +1025,72 @@ async function partTwo(overrides = {}, only = null) {
     } });
   }
 
+  if (want('P19')) {
+    await browserRun(overrides, { body: async ({ page, base, cdp, errors }) => {
+      const drill = async (id, noise, seed) => {
+        await page.goto(`${base}/hand.html#/drill/L6/${id}`);
+        await page.waitForFunction(() => window.__hand && __hand.surface && __hand.surface.baselines.length > 0);
+        await page.waitForTimeout(100);
+        const [ox, oy] = await surfaceOrigin(page);
+        const g = await geometry(page);
+        const strokes = write('w', 8, { xh: g.xh, baselines: g.baselines, left: 24 }, { perRow: 4, gap: 1.6, models: modelsFor('L6', id), shapeSd: noise, wobble: noise / 3, seed });
+        for (const st of strokes) await penStroke(cdp, st.samples.map((q) => [ox + q[0], oy + q[1]]));
+        const total = strokes.reduce((n, st) => n + st.samples.length, 0);
+        await page.evaluate(() => { __inkReset(); __hand.surface.redraw(); });
+        const red = await page.evaluate(() => __inkLog);
+        await page.click('#btnScore');
+        await page.waitForFunction(() => location.hash.startsWith('#/review/') && __hand.feedback().result && document.querySelector('#fbNotes .hd-bake'));
+        return red.moveTo + red.lineTo === total && red.curves === 0;
+      };
+      const inkA = await drill('w-sharp', 0.01, 3);
+      const inkB = await drill('w-round', 0.05, 5);
+      const bake = await page.textContent('#fbNotes .hd-bake');
+      check('P19 both candidates\' ink is raw (vertices === samples, no curve)', inkA && inkB);
+      check('P19 the candidate\'s feedback carries the ranking (sharp ahead of round, rising untried, not settled)', /^w bake-off so far: sharp .* · round .* · rising not tried — not settled/.test(bake), bake);
+      // an attempt from another scoring version with a perfect scatter must not be counted
+      await page.evaluate(() => new Promise((res) => {
+        const r = indexedDB.open('em-hand');
+        r.onsuccess = () => {
+          const t = r.result.transaction('attempts', 'readwrite');
+          t.objectStore('attempts').put({ id: 'old-rise', drillKey: 'L6/w-rise', lessonId: 'L6', drillId: 'w-rise', text: 'w', kind: 'letter', createdAt: 1, scoringVersion: 0,
+            surface: { xh: 30, baselines: [80] }, strokes: [], scores: { headline: 100, units: 8, metrics: { shape: { score: 100, value: 0.0001 } } } });
+          t.oncomplete = res;
+        };
+      }));
+      await page.goto(`${base}/hand.html#/lesson/L6`);
+      await page.reload();
+      await page.waitForFunction(() => !document.getElementById('bakeoff').hidden && /rising/.test(document.getElementById('bakeoff').textContent));
+      const panel = await page.textContent('#bakeoff');
+      check('P19 the lesson page ranks the candidates by shape scatter, steadier first, and says it is not settled',
+        /Lowest shape scatter so far: sharp/.test(panel) && /sharp [\d.]+% \(1 attempt\) · round [\d.]+% \(1 attempt\)/.test(panel) && /not settled until every candidate has 3 attempts/.test(panel), panel);
+      check('P19 an attempt from another scoring version is not counted (rising still "not tried")', /rising not tried/.test(panel) && /& — No attempts yet/.test(panel), panel);
+      check('P19 no page errors', errors.length === 0, errors.join(' | '));
+    } });
+  }
+
+  if (want('P18')) {
+    await browserRun(overrides, { body: async ({ page, base, cdp, errors }) => {
+      await page.goto(`${base}/hand.html#/drill/L8/ing`);
+      await page.waitForFunction(() => window.__hand && __hand.surface && __hand.surface.baselines.length > 0);
+      await page.waitForTimeout(100);
+      check('P18 L8 opens on its -ing drill', (await page.textContent('#drillGlyph')).trim() === '-ing');
+      const fx = await writeFixture(page, cdp, '-ing', 6, { slantSd: 2, wobble: 0.008, perRow: 3, fit: 0.3, gap: 1.6 });
+      const total = fx.reduce((n, s) => n + s.samples.length, 0);
+      await page.evaluate(() => { __inkReset(); __hand.surface.redraw(); });
+      const red = await page.evaluate(() => __inkLog);
+      check(`P18 six "ing", dots included: drawn vertices === stored samples (${total}), no curve call`, red.moveTo === fx.length && red.moveTo + red.lineTo === total && red.curves === 0, `${red.moveTo} + ${red.lineTo}`);
+      await page.click('#btnScore');
+      await page.waitForFunction(() => location.hash.startsWith('#/review/') && __hand.feedback().result);
+      await page.waitForTimeout(150);
+      const fbv = await page.evaluate(() => ({ units: __hand.feedback().result.units.length, notes: [...document.querySelectorAll('#fbNotes li')].map((li) => li.textContent),
+        next: document.getElementById('fbNextDrill').getAttribute('href') }));
+      check('P18 six words scored and the width note shown', fbv.units === 6 && fbv.notes.some((x) => /^Each ing is .* x-heights wide/.test(x)), JSON.stringify(fbv));
+      check('P18 next drill after -ing is -ed; L7\'s last drill leads to L8', fbv.next === '#/drill/L8/ed' &&
+        (await page.evaluate(() => { const n = __hand.nextDrill('L7', 'w'); return n && n.lessonId === 'L8' && n.drill.id === 'ing'; })), fbv.next);
+      check('P18 no page errors', errors.length === 0, errors.join(' | '));
+    } });
+  }
+
   if (want('P17')) {
     await browserRun(overrides, { body: async ({ page, base, cdp, errors }) => {
       const inkOk = [];
@@ -1101,6 +1244,7 @@ const MUTANTS = [
   { id: 'attempt-left-unstamped', file: 'hand.js', breaks: ['P13'], from: '    scoringVersion: result.version,\n', to: '' },
   { id: 'trend-compares-across-versions', file: 'hand.js', breaks: ['P13'], from: 'const same = before.filter((x) => store.versionOf(x) === v);', to: 'const same = before;' },
   { id: 'pair-read-against-itself', file: 'hand.js', breaks: ['P17'], from: "const r = distinguishability(fb.result.units, pr.units);", to: "const r = distinguishability(fb.result.units, fb.result.units);" },
+  { id: 'bakeoff-counts-other-versions', file: 'hand.js', breaks: ['P19'], from: "const scatters = list.filter((a) => store.versionOf(a) === SCORING_VERSION)", to: "const scatters = list" },
   { id: 'capture-scores-the-writing', file: 'hand.js', breaks: ['P14'], from: '  if (current.capture) { await saveSpecimen(); return; }\n', to: '' },
 ];
 
@@ -1120,6 +1264,8 @@ const SCORE_MUTANTS = [
   { id: 'reach-measured-from-the-ruled-line', breaks: ['S10 f'], from: "    top: vmax - bottom,       // how far", to: "    top: vmax,       // how far" },
   { id: 'words-cut-by-count', breaks: ['S11 six JOINED rn'], from: "if (k > 1 && drill.words === 'gaps') {", to: "if (false) {" },
   { id: 'distinct-on-cross-alone', breaks: ['S11 a set read against another set'], from: "const ref = Math.max(wA, wB, SHAPE_FLOOR);", to: "const ref = SHAPE_FLOOR;" },
+  { id: 'word-width-from-its-first-letter', breaks: ['S12 the word width'], from: "for (const c of r.letters) for (const st of c.strokes) { x0 = Math.min(x0, st.bb.x0); x1 = Math.max(x1, st.bb.x1); }", to: "for (const c of r.letters.slice(0, 1)) for (const st of c.strokes) { x0 = Math.min(x0, st.bb.x0); x1 = Math.max(x1, st.bb.x1); }" },
+  { id: 'bakeoff-ranks-the-least-consistent-first', breaks: ['S13 the bake-off ranks'], from: "const tried = rows.filter((r) => r.n).sort((a, b) => a.mean - b.mean);", to: "const tried = rows.filter((r) => r.n).sort((a, b) => b.mean - a.mean);" },
   { id: 'svg-path-thinned', file: 'hand-capture.js', breaks: ['S8 every derived SVG path'], from: 'for (let i = 0; i < samples.length; i++) {\n    const [x, y] = toLocal(samples[i]);', to: 'for (let i = 0; i < samples.length; i += 2) {\n    const [x, y] = toLocal(samples[i]);' },
   { id: 'strokes-ordered-by-position', file: 'hand-capture.js', breaks: ['S8 a t'], from: 'const orders = u.strokes.map((s) => s.index).sort((a, b) => a - b);', to: 'const orders = [...u.strokes].sort((a, b) => a.bb.x0 - b.bb.x0).map((s) => s.index);' },
   { id: 'pressure-and-tilt-dropped', file: 'hand-capture.js', breaks: ['S8 every raw sample'], from: '    samples: s.samples,\n  }));', to: '    samples: s.samples.map((q) => q.slice(0, 3)),\n  }));' },

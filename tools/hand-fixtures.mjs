@@ -55,7 +55,20 @@ export const MODELS = {
   j: [[[0.25, 1], [0.25, -0.7], [0.16, -0.93], [-0.02, -1], [-0.16, -0.9]], [[0.25, 1.55], [0.27, 1.5]]],
   jlong: [[[0.25, 1], [0.25, -1.05], [0.16, -1.28], [-0.02, -1.35], [-0.16, -1.25]], [[0.25, 1.55], [0.27, 1.5]]],   // a j whose descender falls 35% further
   u: [[[0, 1], [0, 0.25], [0.1, 0.04], [0.28, 0], [0.45, 0.1], [0.55, 0.35], [0.55, 1], [0.55, 0.06], [0.62, 0]]],
+  // L6: the bake-off candidates.
+  wsharp: [[[0, 1], [0.3, 0], [0.6, 1]], [[0.6, 1], [0.9, 0], [1.2, 1]]],      // two of her own v
+  wround: [[[0, 1], [0.02, 0.3], [0.12, 0.04], [0.25, 0], [0.37, 0.12], [0.42, 1], [0.47, 0.12], [0.59, 0], [0.72, 0.04], [0.82, 0.3], [0.84, 1]]],
+  wrise: [[[0, 1], [0.2, 0], [0.4, 0.8], [0.6, 0], [0.85, 1.3]]],
+  ampe: [[[0.55, 0.92], [0.35, 1.02], [0.12, 0.95], [0.08, 0.75], [0.3, 0.55], [0.08, 0.4], [0.05, 0.15], [0.25, 0], [0.55, 0.08]], [[0.32, 1.25], [0.32, -0.25]]],
 };
+MODELS.amp3 = MODELS.ampe.map((st) => st.map(([u, v]) => [0.6 - u, v]));       // the same form, mirrored
+
+/* A drill whose letter is one of several constructions (L6's bake-off). */
+export const DRILL_MODELS = {
+  'L6/w-sharp': { w: 'wsharp' }, 'L6/w-round': { w: 'wround' }, 'L6/w-rise': { w: 'wrise' },
+  'L6/amp-e': { '&': 'ampe' }, 'L6/amp-3': { '&': 'amp3' },
+};
+export function modelsFor(lessonId, drillId) { return { ...(LESSON_MODELS[lessonId] || {}), ...(DRILL_MODELS[`${lessonId}/${drillId}`] || {}) }; }
 
 /* Which model writes a character, per lesson, where one character has two
    forms: L2's y is the cup (hymn), L4's y is two diagonals. */
@@ -98,6 +111,7 @@ function densify(pts, step) {
      perRow: repetitions per row, models: { char: model key } (a lesson's own form) */
 export function write(text, reps, surface, opts = {}) {
   const r = rng(opts.seed || 7);
+  text = text.replace(/^-/, '');   // a word-ending prompt (-ing) is written without its hyphen
   const { xh, baselines } = surface;
   const left = surface.left ?? 20;
   const perRow = opts.perRow || reps;

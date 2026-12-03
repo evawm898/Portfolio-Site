@@ -21,6 +21,7 @@
      words    'gaps' (lessons L7 on): a word drill's repetitions are cut at the
               writing's own break between letter gaps and word gaps, so joined
               letters count (hand-score.js, segment)
+     variant  a bake-off candidate's name (L6), what the ranking calls it
      pair     a drill read against another drill's latest attempt: how
               distinguishable the two forms are (rn/m, cl/d, vv/w)
 
@@ -105,12 +106,20 @@ export const LESSONS = [
     ],
   },
   {
-    id: 'L6', title: 'Problem letters', family: 'problem', ready: false,
+    id: 'L6', title: 'Problem letters', family: 'problem', ready: true, slantRuns: 'split', hanging: 'ruled',
+    /* A BAKE-OFF, not a lesson with an answer: every candidate is drilled, and
+       the lesson page ranks them by shape scatter (how alike the repetitions
+       are). Which w is kept is decided by that measurement, not here. */
+    bakeoff: [
+      { id: 'w', label: 'w', drills: ['w-sharp', 'w-round', 'w-rise'] },
+      { id: 'amp', label: '&', drills: ['amp-e', 'amp-3'] },
+    ],
     drills: [
-      { id: 'w1', kind: 'letter', text: 'w', reps: 8, note: 'Construction 1: two v’s, pointed.' },
-      { id: 'w2', kind: 'letter', text: 'w', reps: 8, note: 'Construction 2: rounded, one stroke.' },
-      { id: 'w3', kind: 'letter', text: 'w', reps: 8, note: 'Construction 3: crossed middle.' },
-      { id: 'amp', kind: 'letter', text: '&', reps: 8, note: 'The epsilon form.' },
+      { id: 'w-sharp', kind: 'letter', text: 'w', reps: 8, note: 'Sharp, built from your own v: down, up, down, up, every turn a point.', variant: 'sharp' },
+      { id: 'w-round', kind: 'letter', text: 'w', reps: 8, note: 'Round, at full height: the turns at the baseline rounded, the middle up to the dashed line.', variant: 'round' },
+      { id: 'w-rise', kind: 'letter', text: 'w', reps: 8, note: 'Sharp, with a rising final stroke: the last arm lifts past the dashed line.', variant: 'rising' },
+      { id: 'amp-e', kind: 'letter', text: '&', reps: 8, note: 'The epsilon form opening to the right (ε), then the stroke through it.', variant: 'opening right' },
+      { id: 'amp-3', kind: 'letter', text: '&', reps: 8, note: 'The epsilon form opening to the left (like a 3), then the stroke through it.', variant: 'opening left' },
     ],
   },
   {
@@ -131,8 +140,14 @@ export const LESSONS = [
     ],
   },
   {
-    id: 'L8', title: 'Word endings and full words', family: 'words', ready: false,
-    drills: ['-ing', '-ed', '-ly', 'the', 'quick'].map((t, i) => ({ id: `w${i}`, kind: 'word', text: t, reps: 6, note: '' })),
+    id: 'L8', title: 'Word endings and full words', family: 'words', ready: true, slantRuns: 'split', hanging: 'ruled', words: 'gaps',
+    drills: [
+      { id: 'ing', kind: 'word', text: '-ing', reps: 6, note: 'The end of a word: i, n, then the g down to the dotted line; the dot last.' },
+      { id: 'ed', kind: 'word', text: '-ed', reps: 6, note: 'The e’s bar level, the d’s stem up to the ascender line.' },
+      { id: 'ly', kind: 'word', text: '-ly', reps: 6, note: 'The l and the y at one slant.' },
+      { id: 'the', kind: 'word', text: 'the', reps: 6, note: 'The word you write most: the same width every time.' },
+      { id: 'quick', kind: 'word', text: 'quick', reps: 6, note: 'Five letters, one rhythm: the q’s and k’s stems parallel.' },
+    ],
   },
   {
     id: 'L9', title: 'Signature', family: 'signature', ready: false, scoring: 'signature',

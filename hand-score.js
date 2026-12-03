@@ -516,6 +516,19 @@ export function bowlOf(cluster) {
   }
   return { width: width / H, clock, turn };
 }
+/* The bake-off (L6). Each candidate construction carries the shape scatter of
+   every attempt at it (under ONE scoring version); the ranking is by the mean,
+   lowest first — the most consistent. It is a measurement, never a choice: the
+   page reports it, and a ranking is only SETTLED once every candidate has
+   BAKEOFF_MIN attempts. */
+export const BAKEOFF_MIN = 3;
+export function bakeOff(candidates) {
+  const rows = candidates.map((c) => ({ id: c.id, label: c.label, n: c.scatters.length, mean: c.scatters.length ? mean(c.scatters) : null }));
+  const tried = rows.filter((r) => r.n).sort((a, b) => a.mean - b.mean);
+  const untried = rows.filter((r) => !r.n);
+  return { ranked: [...tried, ...untried], leader: tried.length ? tried[0] : null, settled: rows.every((r) => r.n >= BAKEOFF_MIN) };
+}
+
 /* Distinguishability (L7's confusable pairs: rn/m, cl/d, vv/w). How far apart
    two of the writer's own forms are, against how far apart her repetitions of
    either are from each other. cross = the mean shape distance between every
@@ -770,6 +783,20 @@ export function scoreAttempt(strokes, surface, drill) {
     notes.push(per.every(Boolean) ? `The letters join (or touch) in every one of ${per.length}.`
       : per.some(Boolean) ? `The letters join (or touch) in ${out.joins.joined} of ${per.length} and stand apart in the rest.`
         : `The letters stand apart in every one of ${per.length}.`);
+  }
+
+  // word width (descriptive): a word of three letters or more, how wide each repetition is
+  out.widths = null;
+  if (seg.k >= 3 && drill.words === 'gaps') {
+    const ws = seg.reps.map((r) => {
+      let x0 = Infinity, x1 = -Infinity;
+      for (const c of r.letters) for (const st of c.strokes) { x0 = Math.min(x0, st.bb.x0); x1 = Math.max(x1, st.bb.x1); }
+      return x1 - x0;
+    });
+    if (ws.length >= 2) {
+      out.widths = { per: ws, mean: mean(ws), sd: sd(ws) };
+      notes.push(`Each ${drill.text.replace(/^-/, '')} is ${fmt(mean(ws), 2)} x-heights wide on average, ±${fmt(100 * sd(ws) / mean(ws), 1)}%.`);
+    }
   }
 
   // ascender and descender reach (descriptive): a single letter that has them

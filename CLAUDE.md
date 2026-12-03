@@ -13023,7 +13023,7 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   COPY; the stored samples and the drawn ink are never touched. The feedback overlay draws the raw samples.
 - Curriculum is data (`hand-lessons.js`); L1 (stems), L2 (branching: n m h r b p, hymn), L3 (the o-family:
   o c e a d g q, dog), L4 (diagonals: v w x y k z, zway), L5 (s f j u) and L7 (joins th ch ck qu fi fl; confusables rn/m, cl/d,
-  vv/w) are `ready`. Lessons 0, 6, 8, 9,
+  vv/w), L8 (-ing -ed -ly the quick) and L6 (the bake-off) are `ready`. Lessons 0 and 9,
   charts, streaks and capture mode are deferred. "Next drill" runs on into the next built lesson. Storage: IndexedDB for
   attempts (raw samples), localStorage for settings and the derived progress.
 - **L2 adds a descriptive BRANCH HEIGHT** (`branchesOf`): where the arch leaves the stem, measured against the stem's own
@@ -13053,7 +13053,14 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   ratio jump (≥ 1.8×), else 0.6 xh. A join note says how many repetitions join. **Confusable pairs** (`pair` on the
   drill, both ways) are read on the feedback page against the partner drill's latest attempt (`distinguishability`:
   cross shape distance ÷ the larger own spread, floored at 0.03; DISTINCT at 2×) and said plainly when they are not
-  ("rn and m score as the same shape").
+  ("rn and m score as the same shape"). L8 adds a WORD WIDTH note (three letters or more, `words: 'gaps'`); a `-ing`
+  prompt is segmented and written (fixtures) without its hyphen.
+- **L6 is a BAKE-OFF, not a lesson with an answer** (`bakeoff` groups on the lesson, `variant` on each drill): three w
+  constructions (sharp from her own v, round at full height, sharp with a rising final stroke) and two ampersand
+  orientations (the epsilon form opening right, ε, and left, like a 3 — an interpretation of "both orientations").
+  `bakeOff()` ranks the candidates by mean shape scatter over attempts under the CURRENT scoring version; SETTLED only
+  at 3 attempts each. The lesson page and each candidate's feedback report it; **nothing in code picks a w** — Eva
+  decides from the ranking. Fixtures write each candidate's own construction (`DRILL_MODELS`, `modelsFor`).
 - **The bottom is the LOWEST group of near-baseline turning points** (within 0.25 xh of the lowest): an e starts at
   mid-height and climbs, and that start (the ends are turning points) put its bottom at 0.25 and its body at 0.75.
 - **SCORING_VERSION (hand-score.js) is stamped on every attempt** (`scoringVersion`; unstamped = v0, attempts from before
@@ -13071,8 +13078,8 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   (drawn second, further left) must stay second. The prompt sets are data (stable ids; edit the text, never the id).
 - Gate: `node tools/verify-hand.mjs` (Node scoring checks — S5 is L2's and S6 L3's, each driven by the lesson's own
   data — + Chromium writing with CDP pen events; the ink canvas's `moveTo`/`lineTo` count and coordinates must equal the
-  captured samples) and `--negative-control` (six beautifying mutants of `hand-ink.js`, fourteen of `hand-score.js` judged
-  by S5–S7 and S9–S11, one of `hand-store.js` (S7), three of `hand-capture.js` (S8), four of `hand.js` (P13, P14, P17)). CI:
+  captured samples) and `--negative-control` (six beautifying mutants of `hand-ink.js`, sixteen of `hand-score.js` judged
+  by S5–S7 and S9–S13, one of `hand-store.js` (S7), three of `hand-capture.js` (S8), five of `hand.js` (P13, P14, P17, P19)). CI:
   `hand-gate.yml`.
 
 ## `/knitting-machines` — Field Notes No. 10, "Needle by Needle" (pointer only)

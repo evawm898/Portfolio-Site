@@ -4,7 +4,7 @@ The durable memory of this run. A fresh session reads this FIRST and resumes fro
 Checkpoints are one-line commits made directly to `main`, at the START of an item (claim it) and at
 its END (done + squash sha). Never inside a feature PR.
 
-**NEXT:** G — PR #586 open (head 02844d2), gate green locally; wait for CI, squash-merge. Then H (L6 bake-off).
+**NEXT:** I: PR open; wait for CI, squash-merge. Then J (progress charts).
 
 ## Backlog (build order; in-app lesson order stays L0–L9)
 
@@ -16,9 +16,9 @@ its END (done + squash sha). Never inside a feature PR.
 | D | L4 — diagonals: v w x y k z | done | 23e13d0 | |
 | E | L5 — remaining: s f j u | done | f422b7d | |
 | F | L7 — joins: th ch ck qu fi fl + confusables rn/m, cl/d, vv/w with a distinguishability readout | done | d7dd5e9 | |
-| G | L8 — word endings and whole words | doing | | |
-| H | L6 — problem letters as a BAKE-OFF: three w constructions, two ampersands; report the most consistent | todo | | do not pick a w in code |
-| I | L9 — signature: time limit per repetition; score shape scatter + total duration only | todo | | |
+| G | L8 — word endings and whole words | done | b0072e8 | |
+| H | L6 — problem letters as a BAKE-OFF: three w constructions, two ampersands; report the most consistent | done | 9e9499b | do not pick a w in code |
+| I | L9 — signature: time limit per repetition; score shape scatter + total duration only | doing | | |
 | J | Progress charts — each metric weekly, segmented by scoringVersion | todo | | |
 | K | Streaks + configurable daily target | todo | | |
 | L | Full data export/import as one JSON file | todo | | |
@@ -64,3 +64,4 @@ Dev deps (not in package.json): a global `playwright`; Chromium is pre-installed
 - A: #578 squash-merged as 049dc28. Branch delete is refused by the session's permission classifier: one branch, claude/gracious-newton-h4xrn0, is reused (restarted from main per item); Eva deletes it at the end.
 - C: CLAUDE.md notes for B (lost when B's first commit command was denied) landed with C.
 - D: slant split runs scoped to L4+ (L1–L3 pins unchanged); unifying is a version bump for Eva.
+- H merged as 9e9499b: L6 bake-off (3 w constructions, 2 ampersands), bakeOff() ranking, no w picked in code.
