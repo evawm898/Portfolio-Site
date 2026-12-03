@@ -13026,3 +13026,20 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
 - Gate: `node tools/verify-hand.mjs` (Node scoring checks + Chromium writing with CDP pen events; the ink canvas's
   `moveTo`/`lineTo` count and coordinates must equal the captured samples) and `--negative-control` (six beautifying
   mutants of `hand-ink.js`). CI: `hand-gate.yml`.
+
+## `/knitting-machines` — Field Notes No. 10, "Needle by Needle" (pointer only)
+
+How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`, `knitting-machines.js`). Built in two
+parts from Eva's content brief (the claude.ai project doc `claude/knitting-machines-field-note-brief.md`); part 1 is
+sections 01–05, and 06–12 are headed stubs that part 2 fills in place.
+- **One needle.** `needleMarkup()` draws the latch (or compound) needle in its own frame; every drawing places that
+  markup with a transform. `cycleState(action, τ)` is the one model of what a needle and its loops do through a cycle
+  (knit / tuck / miss / transfer); Animations 1 and 2 both draw it. The jersey in Diagram A is Textile 101's own loop
+  (`textile-knit-loops.js`, imported, never forked).
+- **Playback.** `makePlayer` runs one rAF loop per drawing, only while it is on screen (IntersectionObserver), and does
+  not start on its own under prefers-reduced-motion (a still frame shows; Play still works). Frames are pure functions
+  of time, so the scrubber sets any moment.
+- **Colour.** Petrol for interface marks; yarns are ink / plum / indigo / mint, each with a dash pattern and a letter;
+  SVG text is ink, dim or petrol only. Brand names appear only as source citations in sections 01–05.
+- Gate: `NODE_PATH=/opt/node22/lib/node_modules node tools/knitting-machines-proto/verify-page.mjs` (1280 and 390:
+  playback, offscreen pause, reduced motion, every control, colour). Not in CI.

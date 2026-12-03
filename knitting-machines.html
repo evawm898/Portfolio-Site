@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Needle by Needle — Field Notes — Eva Maskalenko</title>
+<meta name="description" content="Field Notes: Needle by Needle — how 3D knitting machines work. One needle, the knit cycle, knit / tuck / miss / transfer, the carrier and the yarn path, built up toward circular, two-bed and four-bed machines. Animated.">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="alternate icon" href="favicon.ico">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="textile-101.css">
+<link rel="stylesheet" href="knitting-machines.css">
+</head>
+<body id="top">
+
+<nav class="site-nav">
+  <a href="index.html" class="site-nav__link">Work</a>
+  <a href="about.html" class="site-nav__link">About</a>
+  <a href="field-notes.html" class="site-nav__link is-active">Field Notes</a>
+</nav>
+
+<header class="project-header">
+  <a href="field-notes.html" class="project-header__back">&larr; Field Notes</a>
+  <div class="project-header__index">No. 10 / 10</div>
+</header>
+
+<main id="knitting-machines">
+  <div class="project__hero">
+    <div class="project__tag">
+      <span class="project__year">Field Notes</span>
+    </div>
+    <h1 class="project__title">Needle by Needle</h1>
+    <p class="project__lede">How 3D knitting machines work.</p>
+
+    <!-- §0 · the one-paragraph version -->
+    <div class="km-summary">
+      <p>Every knitting machine does one move over and over: a hooked needle grabs a fresh strand of yarn and pulls it through the loop it&rsquo;s already holding. Everything else is bookkeeping. The <b>bed</b> decides how many needles there are and where they sit. The <b>carrier</b> (feeder) decides which yarn arrives and when. The <b>cams</b> decide how far each needle travels, which sets loop size. <b>Selection</b> decides which needles act at all.</p>
+      <p>The three machine families on this page differ in how many beds they have and how those beds face each other. That decides what shapes they can make:</p>
+      <ul class="km-families">
+        <li><b>Circular:</b> a ring of needles. It makes a tube of fixed width.</li>
+        <li><b>2-bed (V-bed) flat:</b> two straight beds facing each other. It makes flat panels, simple tubes, shaped pieces and spacer fabrics.</li>
+        <li><b>4-bed (X-bed) flat:</b> a V-bed with two more beds stacked on top. It makes whole garments as several tubes at once, at full needle density.</li>
+      </ul>
+      <p class="km-summary__sub">Each section assumes only what came before it, and the needle drawn in section 02 is the needle that does everything after it. Builds on <a href="textile-101.html#weft-warp-knit">Textile 101 &mdash; Weft vs. Warp Knitting</a>.</p>
+    </div>
+
+    <nav class="tx-toc" aria-label="On this page">
+      <div class="tx-toc__label">On This Page</div>
+      <ul class="tx-toc__list">
+        <li><a href="#vocabulary"><span class="n">01</span>Vocabulary in One Diagram</a></li>
+        <li><a href="#needle"><span class="n">02</span>The Needle</a></li>
+        <li><a href="#actions"><span class="n">03</span>Knit, Tuck, Miss, Transfer</a></li>
+        <li><a href="#carrier"><span class="n">04</span>The Carrier</a></li>
+        <li><a href="#yarn-path"><span class="n">05</span>The Yarn Path</a></li>
+        <li><a href="#circular"><span class="n">06</span>Circular</a></li>
+        <li><a href="#two-bed"><span class="n">07</span>Two-Bed Flat (V-Bed)</a></li>
+        <li><a href="#four-bed"><span class="n">08</span>Four-Bed Flat (X-Bed)</a></li>
+        <li><a href="#side-by-side"><span class="n">09</span>Side by Side</a></li>
+        <li><a href="#examples"><span class="n">10</span>Examples</a></li>
+        <li><a href="#reading-a-spec"><span class="n">11</span>Reading a Machine Spec</a></li>
+        <li><a href="#glossary"><span class="n">12</span>Glossary</a></li>
+      </ul>
+    </nav>
+  </div>
+
+  <!-- ================= 01 · VOCABULARY ================= -->
+  <section class="tx-topic" id="vocabulary">
+    <div class="tx-topic-head">
+      <h2><span class="km-n">01</span>Vocabulary in One Diagram</h2>
+      <div class="tx-topic-copy">
+        <p>A small piece of jersey, six wales by five courses. A <b>course</b> is a row of loops made by one pass of yarn; it follows the thread. A <b>wale</b> is a column of loops; it follows the loop-through-loop connections (MIT CBA).</p>
+        <p>Each stitch has a <b>needle loop</b>, the arc at the top that sat in the needle&rsquo;s hook, and a <b>sinker loop</b>, the arc at the bottom that joins it to its neighbour. The <b>technical face</b> shows V&rsquo;s; the <b>technical back</b> shows bumps. A loop knit on the back bed shows as a purl (reverse) stitch from the front (MIT CBA; Kniterate).</p>
+      </div>
+    </div>
+
+    <div class="km-fig km-anatomy" data-km="anatomy">
+      <div class="km-anatomy__row">
+        <svg class="km-face" role="img" tabindex="0" aria-label="A jersey swatch of six wales and five courses. Pick a loop with the pointer or the arrow keys to highlight its course and its wale."></svg>
+        <figure class="km-anatomy__back">
+          <svg class="km-back" role="img" aria-label="The same loops seen from the technical back: the heads and sinker loops come to the front as bumps."></svg>
+        </figure>
+      </div>
+      <p class="km-readout" data-km-out aria-live="polite"></p>
+    </div>
+
+    <div class="km-split">
+      <div class="km-copy">
+        <h3 class="km-h3">Gauge</h3>
+        <p><b>Gauge</b> is needles per inch of bed, written E with the number: E12 is &ldquo;12 gauge&rdquo;, twelve needles in 25.4&nbsp;mm (ISO 8188; Stoll). A finer gauge means more, thinner needles, so finer yarn and thinner fabric: E10 knits a heavier fabric than E20 (UHI knitting notes). Some older fully-fashioned machines counted gauge over 1.5 inches instead; modern electronic flat machines use one inch.</p>
+      </div>
+      <figure class="km-fig km-gauge" data-km="gauge"><svg role="img" aria-label="Three strips of needle bed, each one inch long: 5 needles (coarse), 12 needles, and 18 needles (fine)."></svg></figure>
+    </div>
+  </section>
+
+  <!-- ================= 02 · THE NEEDLE ================= -->
+  <section class="tx-topic" id="needle">
+    <div class="tx-topic-head">
+      <h2><span class="km-n">02</span>The Needle: What One Needle Does</h2>
+      <div class="tx-topic-copy">
+        <p>A machine knitting needle is a thin steel stem with a <b>hook</b> at the top. On a <b>latch needle</b> the hook is closed by a <b>latch</b>, a pivoting tongue with a little <b>spoon</b> at its end. The <b>butt</b> is the tab the cam pushes; the <b>transfer spring</b> (spread) is the shoulder that opens a loop when it is handed to another needle (Kniterate).</p>
+        <p class="muted">Each needle slides up and down in its own groove in the bed, the <b>trick</b>.</p>
+      </div>
+    </div>
+
+    <h3 class="km-h3" id="latch-needle">2a &middot; The latch needle</h3>
+    <figure class="km-fig km-needle" data-km="needle-b"><div class="km-scroll"><svg role="img" aria-label="A latch needle drawn large on its side, hook to the right: hook, latch, latch spoon, rivet, transfer spring, stem and butt are labelled."></svg></div></figure>
+    <figure class="km-fig km-trick" data-km="trick"><svg role="img" aria-label="A needle bed cut across: a row of grooves, the tricks, each with a needle in it."></svg></figure>
+
+    <h3 class="km-h3" id="knit-cycle">2b &middot; The knit cycle</h3>
+    <div class="km-prose">
+      <p>One needle, one stitch, slowed down. The needle sits in its trick; the fabric hangs below, and one old loop is on the needle. The six stages (Kniterate):</p>
+      <ol class="km-steps">
+        <li><b>Rest.</b> The old loop sits in the hook.</li>
+        <li><b>Clearing.</b> The cam pushes the butt and the needle rises. The old loop slides down the stem, flips the latch open and drops below it.</li>
+        <li><b>Yarn feeding.</b> The carrier passes and lays new yarn into the open hook.</li>
+        <li><b>Latch closing.</b> The needle descends. The old loop rides up under the latch and pushes it shut, so the new yarn is trapped inside the hook.</li>
+        <li><b>Knock-over.</b> The old loop slides over the closed latch and off the end of the needle.</li>
+        <li><b>Stitch formation.</b> The needle pulls down to its lowest point and draws the new yarn through the old loop to set its length.</li>
+      </ol>
+    </div>
+
+    <div class="km-fig km-cycle" data-km="cycle">
+      <div class="km-cycle__grid">
+        <svg class="km-cycle__needle" role="img" aria-label="Animation: one latch needle in its trick between the sinkers. It rises to clear the old loop, takes new yarn from a passing carrier, closes its latch, knocks the old loop over and draws the new loop down to the stitch cam's depth."></svg>
+        <div class="km-cycle__side">
+          <svg class="km-cycle__cam" role="img" aria-label="The cam track: the needle's height through the cycle, with the butt riding it. The stitch cam sets the lowest point."></svg>
+          <p class="km-cap">The cam shape <em>is</em> the program: the butt rides the track, so the track decides how high the needle rises and how deep it pulls.</p>
+          <div class="km-cycle__stitch">
+            <svg class="km-cycle__swatch" role="img" aria-label="A small jersey swatch whose loops get longer and looser as the stitch value rises."></svg>
+            <div>
+              <label class="km-label" for="km-stitch">Stitch length (cam depth)</label>
+              <input id="km-stitch" class="km-range" type="range" min="6" max="16" step="1" value="11" data-km-stitch>
+              <p class="km-cap">stitch value <span data-km-stitch-out>11</span><br><span class="km-dim">a machine-specific number: lower the stitch cam and the needle is pulled back farther, so the loop is longer and the fabric looser (Kniterate; MIT CBA).</span></p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="km-controls">
+        <button type="button" class="km-btn" data-km-play aria-pressed="false">Play</button>
+        <label class="km-label km-label--inline" for="km-scrub">Scrub</label>
+        <input id="km-scrub" class="km-range km-range--wide" type="range" min="0" max="1000" step="1" value="200" data-km-scrub aria-label="Position in the knit cycle">
+        <button type="button" class="km-btn" data-km-takedown aria-pressed="false">Take-down off</button>
+      </div>
+      <ol class="km-stagebar" aria-label="Stages">
+        <li><button type="button" data-km-stage="1">1 Rest</button></li>
+        <li><button type="button" data-km-stage="2">2 Clearing</button></li>
+        <li><button type="button" data-km-stage="3">3 Feeding</button></li>
+        <li><button type="button" data-km-stage="4">4 Latch closing</button></li>
+        <li><button type="button" data-km-stage="5">5 Knock-over</button></li>
+        <li><button type="button" data-km-stage="6">6 Stitch formation</button></li>
+      </ol>
+      <p class="km-alert" data-km-cycle-msg hidden><b>&#x2715; No stitch.</b> With the take-down off, nothing holds the fabric down: the old loop rides up with the needle and never gets past the latch. The latch stays shut, the new yarn misses the hook, and no stitch forms.</p>
+    </div>
+
+    <div class="km-prose">
+      <p><b>What holds the fabric down.</b> Two forces stop the fabric riding up with the needle. <b>Take-down rollers</b> pull the fabric down and away from the hooks (Kniterate). <b>Sinkers</b>, thin plates between the needles, hold it down at the knock-over line; one maker&rsquo;s sinkers are spring-loaded and work full time (Shima Seiki). Without them the old loop rises with the needle and never clears. Try <em>Take-down off</em> above.</p>
+    </div>
+
+    <h3 class="km-h3" id="compound-needle">2c &middot; The compound (slide) needle</h3>
+    <div class="km-split km-split--fig">
+      <div class="km-copy">
+        <p>On a compound needle the hook is closed by a separate sliding element instead of a pivoting latch. One maker&rsquo;s slide needle closes its hook with a two-piece slider, and credits it for complex transfers (Shima Seiki). On MIT&rsquo;s four-bed reference machine, loops can be held on the <b>slider</b> of the opposite needle, not just in the hook (MIT CBA).</p>
+        <p class="km-key">A compound needle has two places to keep a loop &mdash; the hook and the slider &mdash; so one needle can park a loop and still knit. That is the bridge to the four-bed machine in section 08.</p>
+      </div>
+      <figure class="km-fig km-compound" data-km="compound"><svg role="img" aria-label="Side by side: a latch needle holding one loop in its hook, and a compound needle holding one loop (B) in its hook and a second loop (A) parked on its slider."></svg></figure>
+    </div>
+  </section>
+
+  <!-- ================= 03 · FOUR ACTIONS ================= -->
+  <section class="tx-topic" id="actions">
+    <div class="tx-topic-head">
+      <h2><span class="km-n">03</span>Knit, Tuck, Miss, Transfer</h2>
+      <div class="tx-topic-copy">
+        <p>In one pass of the carriage, each needle has one of four outcomes: <b>knit, tuck, miss</b> or <b>transfer</b> (MIT CBA; Kniterate). How high the needle rises decides which.</p>
+        <p class="muted">&ldquo;Hold&rdquo; is not a fifth action: it is a needle that does nothing, pass after pass. See the box below.</p>
+      </div>
+    </div>
+
+    <div class="km-fig km-actions" data-km="actions">
+      <div class="km-actions__sel" role="group" aria-label="Action for each needle">
+        <label>Needle 1 <select data-km-action><option value="knit" selected>Knit</option><option value="tuck">Tuck</option><option value="miss">Miss</option><option value="transfer">Transfer</option></select></label>
+        <label>Needle 2 <select data-km-action><option value="knit">Knit</option><option value="tuck" selected>Tuck</option><option value="miss">Miss</option><option value="transfer">Transfer</option></select></label>
+        <label>Needle 3 <select data-km-action><option value="knit">Knit</option><option value="tuck">Tuck</option><option value="miss" selected>Miss</option><option value="transfer">Transfer</option></select></label>
+        <label>Needle 4 <select data-km-action><option value="knit">Knit</option><option value="tuck">Tuck</option><option value="miss">Miss</option><option value="transfer" selected>Transfer</option></select></label>
+      </div>
+      <div class="km-scroll"><svg role="img" aria-label="Animation: four needles in a row, each set to its own action. The carrier passes once from left to right; one needle knits, one tucks, one misses so the yarn floats past it, and one transfers its loop to a back-bed needle."></svg></div>
+      <div class="km-controls"><button type="button" class="km-btn" data-km-play aria-pressed="false">Play</button><span class="km-dim">Change a needle&rsquo;s action and the pass replays.</span></div>
+      <ul class="km-results" data-km-actions-out aria-live="polite"></ul>
+    </div>
+
+    <div class="km-table-wrap">
+      <table class="km-table">
+        <thead><tr><th>Action</th><th>How high the needle rises</th><th>The old loop</th><th>The new yarn</th><th>Fabric result</th></tr></thead>
+        <tbody>
+          <tr><th>Knit</th><td>full (clearing height)</td><td>knocked over</td><td>becomes the new loop</td><td>plain stitch</td></tr>
+          <tr><th>Tuck</th><td>partial: the old loop stays on the latch</td><td>stays</td><td>sits in the hook <em>with</em> the old loop</td><td>an open loop stacked on the stitch; the fabric comes out wider, shorter and textured (Kniterate; O! Jolly)</td></tr>
+          <tr><th>Miss</th><td>doesn&rsquo;t rise</td><td>stays</td><td>floats past behind the needle</td><td>a float on the back</td></tr>
+          <tr><th>Transfer</th><td>transfer height (higher than knit)</td><td>handed to another needle</td><td>none: no yarn is fed</td><td>the loop moves</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <aside class="km-box" id="holding" aria-labelledby="holding-h">
+      <p class="km-box__eyebrow">The distinction that matters</p>
+      <h3 class="km-box__h" id="holding-h">Holding vs. transferring vs. parking</h3>
+      <dl class="km-box__dl">
+        <div>
+          <dt>Holding</dt>
+          <dd>A needle keeps its loop and <b>does nothing for one or more passes</b> while its neighbours keep knitting. The loop stays on the same needle on the same bed. Hold a block of needles for several courses and knit the rest, and those rows get taller on one side only: a <b>short row</b>, the way a sock heel or a shoulder slope is made (MIT CBA). Holding adds no yarn to the held needles; their wales just stop growing.</dd>
+          <dd class="km-box__note">The hazard: at the boundary between held and knitting needles the yarn builds up tension and can lift on the bed, and stitches fail. Machines fight this with presser plates, stitch pressers or extra take-down (MIT CBA; Shima Seiki stitch presser).</dd>
+        </div>
+        <div>
+          <dt>Transferring</dt>
+          <dd>A loop <b>leaves</b> its needle and goes onto a different needle: across to the other bed, or sideways along the same bed by going across and coming back after the bed shifts (racking). The loop changes address.</dd>
+        </div>
+        <div>
+          <dt>Parking</dt>
+          <dd>On four-bed and slider machines, a temporary transfer whose only job is to get a loop <em>out of the way</em> so the needle under it is free. The loop is held somewhere else, on the opposite slider or an upper bed, and comes back later (MIT CBA; US 11,713,525 notes that loops sent to the upper beds must move on in the very next pass).</dd>
+        </div>
+      </dl>
+    </aside>
+
+    <div class="km-fig km-hold" data-km="hold">
+      <div class="km-hold__grid">
+        <figure>
+          <figcaption class="km-figcap"><span class="km-figcap__t">Hold</span> needles 1&ndash;4 for three passes</figcaption>
+          <svg class="km-hold__hold" role="img" aria-label="Animation: eight needles. Needles 1 to 4 hold their loops while 5 to 8 knit three rows, so the fabric grows a wedge on one side."></svg>
+          <p class="km-cap" data-km-cap-hold aria-live="polite"></p>
+        </figure>
+        <figure>
+          <figcaption class="km-figcap"><span class="km-figcap__t">Transfer</span> needle 4 onto needle 5</figcaption>
+          <svg class="km-hold__xfer" role="img" aria-label="Animation: needle 4 hands its loop up to the back bed, the back bed racks one needle to the right, and the loop comes back down onto needle 5. The next row is one wale narrower."></svg>
+          <p class="km-cap" data-km-cap-xfer aria-live="polite"></p>
+        </figure>
+      </div>
+      <div class="km-controls"><button type="button" class="km-btn" data-km-play aria-pressed="false">Play</button><span class="km-dim">Drawn in the fabric&rsquo;s own rows: cast-on at the bottom, the newest row on the needles. New rows are dotted.</span></div>
+    </div>
+  </section>
+
+  <!-- ================= 04 · THE CARRIER ================= -->
+  <section class="tx-topic" id="carrier">
+    <div class="tx-topic-head">
+      <h2><span class="km-n">04</span>The Carrier: Getting Yarn to the Hook</h2>
+      <div class="tx-topic-copy">
+        <p>A <b>carrier</b> is a small arm with a tip, an eyelet or a tube, that the yarn runs through. It rides on a <b>rail</b> above the gap between the beds and points its tip down, just above the hooks (US 5,544,503; Stoll). Each carrier holds one yarn, or two for plating. Machines carry many: one current machine lists 24 or 32 (Stoll); MIT&rsquo;s reference machine supports up to 10 (MIT CBA).</p>
+        <p class="muted">On a flat machine the <b>feeder travels</b> to the needles. On a circular machine the <b>feeders are fixed</b> and the needles travel past them.</p>
+      </div>
+    </div>
+
+    <div class="km-prose">
+      <p><b>How it moves.</b> On most flat machines the carrier doesn&rsquo;t move itself: the carriage picks it up through a coupling and drags it along (US 5,544,503). It travels slightly ahead of or behind the cams, so the yarn lands in hooks that have just risen to clear (MIT CBA). Carriers can be moved independently of the main carriage but usually travel with it (MIT CBA). Some machines give every carrier its own drive, so carriers move independently, horizontally <em>and</em> vertically; that lets one fabric switch between intarsia, plating and inlay without swapping carriers (Stoll).</p>
+      <p class="km-rule"><b>! A rule worth knowing:</b> a carrier must not be parked where a needle is being triggered (MIT CBA). A parked carrier is a physical obstacle.</p>
+    </div>
+
+    <div class="km-fig km-carrier" data-km="carrier">
+      <div class="km-carrier__controls">
+        <div class="km-seg" role="group" aria-label="Mode">
+          <button type="button" class="km-btn" data-km-mode="stripes" aria-pressed="true">Stripes</button>
+          <button type="button" class="km-btn" data-km-mode="intarsia" aria-pressed="false">Intarsia</button>
+          <button type="button" class="km-btn" data-km-mode="plating" aria-pressed="false">Plating</button>
+        </div>
+        <label class="km-label km-label--inline">Carriers
+          <select data-km-carriers><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option></select>
+        </label>
+        <button type="button" class="km-btn" data-km-play aria-pressed="false">Play</button>
+      </div>
+      <div class="km-scroll"><svg role="img" aria-label="Animation: a carriage slides across 24 needles, dragging a carrier. From above, the carriage and carriers on their rail; from the front, the needles rise in a wave as the cams pass and the yarn drapes into each risen hook; below, the fabric the passes have made."></svg></div>
+      <p class="km-readout" data-km-carrier-out aria-live="polite"></p>
+      <ul class="km-legend" data-km-carrier-legend></ul>
+      <div class="km-modes">
+        <p><b>Stripes</b> &mdash; one carrier knits each full course; the row program picks which.</p>
+        <p><b>Intarsia</b> &mdash; each carrier works only its own colour block and stops at the block&rsquo;s edge, where neighbouring yarns interlock.</p>
+        <p><b>Plating</b> &mdash; two yarns go through one carrier into the same hooks; one lands in front of the other, so the face of the fabric shows one yarn and the back the other (Kniterate plating; EP 3,315,642). Which one faces out is set by how the two are fed &mdash; their order, or their tension.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 05 · THE YARN PATH ================= -->
+  <section class="tx-topic" id="yarn-path">
+    <div class="tx-topic-head">
+      <h2><span class="km-n">05</span>The Yarn Path: Cone to Needle</h2>
+      <div class="tx-topic-copy">
+        <p>Between the cone and the hook the yarn passes through a chain of guides and tensioners. Pick a station to zoom in.</p>
+        <p class="muted">The contrast to land: a flat machine <em>pulls</em> yarn on demand and has to manage slack at every reversal. A circular machine <em>pushes</em> a measured length continuously and never reverses.</p>
+      </div>
+    </div>
+
+    <div class="km-paths">
+      <div class="km-fig km-path" data-km="path-flat" data-intro="&lt;p class=&quot;km-card__h&quot;&gt;Flat machine&lt;/p&gt;&lt;p&gt;Seen from the end of the machine: the beds in a V, the cones at the back. Pick a station, in the drawing or in the list.&lt;/p&gt;">
+        <p class="km-figcap"><span class="km-figcap__t">D</span> Flat machine</p>
+        <div class="km-scroll"><svg class="km-path__svg" role="img" aria-label="Side elevation of a flat knitting machine with the yarn path numbered: 1 cone on its stand, 2 yarn guides, 3 top tension unit, 4 side tension, 5 carrier rail and carrier, 6 needle hook, 7 fabric, sinkers and take-down rollers."></svg></div>
+        <ol class="km-stations" data-km-stations></ol>
+        <div class="km-card" data-km-card aria-live="polite"></div>
+        <div class="km-controls"><button type="button" class="km-btn" data-km-play aria-pressed="false">Play</button></div>
+      </div>
+      <div class="km-fig km-path km-path--circ" data-km="path-circ" data-intro="&lt;p class=&quot;km-card__h&quot;&gt;Circular machine&lt;/p&gt;&lt;p&gt;The needles go round; the feeders stand still. Pick a station.&lt;/p&gt;">
+        <p class="km-figcap"><span class="km-figcap__t">D2</span> Circular machine</p>
+        <svg class="km-path__svg" role="img" aria-label="A circular knitting machine with the yarn path numbered: 1 creel, 2 guide tubes, 3 positive feeder drum, 4 feeder at a fixed station on the ring, 5 needles in the cylinder and dial."></svg>
+        <ol class="km-stations" data-km-stations></ol>
+        <div class="km-card" data-km-card aria-live="polite"></div>
+        <div class="km-controls"><button type="button" class="km-btn" data-km-play aria-pressed="false">Play</button></div>
+      </div>
+    </div>
+
+    <div class="km-fig km-side" data-km="side-tension">
+      <p class="km-figcap"><span class="km-figcap__t">D, station 4</span> The side tension at work</p>
+      <div class="km-scroll"><svg role="img" aria-label="Animation, seen from the front: the carrier runs back and forth along the bed. When it comes back toward the side tension arm, the arm swings and reels in the slack yarn."></svg></div>
+      <div class="km-controls"><button type="button" class="km-btn" data-km-play aria-pressed="false">Play</button></div>
+    </div>
+
+    <div class="km-prose">
+      <p class="km-dim">Some machines add a motor-driven yarn feeder or length meter; feeds like these exist on high-end flat machines (Stoll).</p>
+    </div>
+  </section>
+
+  <!-- ================= 06–12 · PART 2 ================= -->
+  <section class="tx-topic km-stub" id="circular">
+    <div class="tx-topic-head"><h2><span class="km-n">06</span>Machine Family 1: Circular</h2>
+      <div class="tx-topic-copy"><p class="muted">Coming next: the cylinder and dial, fixed feeders, single and double jersey, seamless body-size machines, and how a tube of fixed width gets its shape.</p></div></div>
+  </section>
+  <section class="tx-topic km-stub" id="two-bed">
+    <div class="tx-topic-head"><h2><span class="km-n">07</span>Machine Family 2: Two-Bed Flat (V-Bed)</h2>
+      <div class="tx-topic-copy"><p class="muted">Coming next: two facing beds, transfer and racking, rib, tubes, half gauge, spacer fabric, and shaping by transfer.</p></div></div>
+  </section>
+  <section class="tx-topic km-stub" id="four-bed">
+    <div class="tx-topic-head"><h2><span class="km-n">08</span>Machine Family 3: Four-Bed Flat (X-Bed)</h2>
+      <div class="tx-topic-copy"><p class="muted">Coming next: the two extra beds, full gauge on every layer, and a whole garment knit as three tubes at once.</p></div></div>
+  </section>
+  <section class="tx-topic km-stub" id="side-by-side">
+    <div class="tx-topic-head"><h2><span class="km-n">09</span>Side by Side</h2>
+      <div class="tx-topic-copy"><p class="muted">Coming next: circular, two-bed and four-bed in one cross-section and one table.</p></div></div>
+  </section>
+  <section class="tx-topic km-stub" id="examples">
+    <div class="tx-topic-head"><h2><span class="km-n">10</span>Examples</h2>
+      <div class="tx-topic-copy"><p class="muted">Coming next: things knit on each machine, and how the machine makes them.</p></div></div>
+  </section>
+  <section class="tx-topic km-stub" id="reading-a-spec">
+    <div class="tx-topic-head"><h2><span class="km-n">11</span>Reading a Machine Spec</h2>
+      <div class="tx-topic-copy"><p class="muted">Coming next: a spec block decoded line by line, with a needle-count calculator.</p></div></div>
+  </section>
+  <section class="tx-topic km-stub" id="glossary">
+    <div class="tx-topic-head"><h2><span class="km-n">12</span>Glossary</h2>
+      <div class="tx-topic-copy"><p class="muted">Coming next: every term on this page, with a definition on hover.</p></div></div>
+  </section>
+
+  <!-- ================= SOURCES ================= -->
+  <section class="tx-topic km-sources" id="sources">
+    <div class="tx-topic-head">
+      <h2>Sources</h2>
+      <div class="tx-topic-copy">
+        <ul class="km-sources__list">
+          <li><b>MIT CBA</b> &mdash; machine knitting notes. <a href="https://akaspar.pages.cba.mit.edu/machine-knitting/" target="_blank" rel="noopener">akaspar.pages.cba.mit.edu/machine-knitting</a></li>
+          <li><b>Kniterate</b> &mdash; <a href="https://support.kniterate.com/hc/en-us/articles/36713243836701" target="_blank" rel="noopener">Introduction to industrial machine knitting</a>; <a href="https://support.kniterate.com/hc/en-us/articles/360012766117-Plating" target="_blank" rel="noopener">Plating</a>; <a href="https://support.kniterate.com/hc/en-us/articles/360010484057" target="_blank" rel="noopener">yarn tension, top unit and knot sensor</a>; Kniterate instruction manual (cone placement, knot sensor).</li>
+          <li><b>Shima Seiki</b> &mdash; <a href="https://www.knittingindustry.com/uploads/410/mach2x-e.pdf" target="_blank" rel="noopener">MACH2X brochure</a>; <a href="https://www.knittingindustry.com/uploads/559/swgxe.pdf" target="_blank" rel="noopener">SWG-X brochure</a>; <a href="https://directindustry.com/prod/shima-seiki/product-172504-1764944.html" target="_blank" rel="noopener">MACH2XS listing</a>.</li>
+          <li><b>Stoll</b> &mdash; <a href="https://www.stoll.com/en/products-and-solutions/machines/knit-and-wear/adf-knit-and-wear-family-1/" target="_blank" rel="noopener">ADF Knit and Wear</a>; <a href="https://software.stoll.com/createplus/help/2.10/fr-FR/13103851659.html" target="_blank" rel="noopener">CREATE help, ADF</a>; <a href="https://nfc.stoll.com/faq/ckc_userguide/en/10258716299.html" target="_blank" rel="noopener">gauge ranges</a>.</li>
+          <li><b>Gauge</b> &mdash; ISO 8188 (gauge E: needles per 25.4&nbsp;mm); UHI knitting notes, <a href="https://showcase.uhi.ac.uk/atom/resources/BORAS/Knitting/7.html" target="_blank" rel="noopener">gauge of knitting machine</a>.</li>
+          <li><b>Patents</b> &mdash; US 5,544,503 (tension switch assembly and yarn path: cone, top tension, side tension, carrier; a sensor on the arm stops the machine); US 4,535,609 (yarn brake); US 3,709,444 (storage feeder); US 11,713,525 (upper-bed transfer rules); EP 3,315,642 (plating: face and back yarn set by feed order or tension).</li>
+          <li><b>Memminger-IRO</b> &mdash; MPF positive feeder (product brochure).</li>
+          <li><b>O! Jolly</b> &mdash; <a href="https://ojolly.squarespace.com/knitting/2022/a-good-tuck" target="_blank" rel="noopener">A Good Tuck</a> (tuck fabrics come out wider and shorter).</li>
+        </ul>
+        <p class="muted">Sections 06&ndash;12 add Santoni, Textile World, Albaugh et al. (CMU) and the arXiv V-bed papers. Original drawings throughout; no machine photographs or brochure art.</p>
+      </div>
+    </div>
+  </section>
+
+  <nav class="project__nav">
+    <a href="smart-textiles.html" class="project__nav-link">&larr; Previous note</a>
+    <a href="field-notes.html" class="project__nav-link">Back to Field Notes</a>
+  </nav>
+</main>
+
+<footer class="footer">
+  <div class="footer__rule"></div>
+  <div class="footer__grid">
+    <div class="footer__block">
+      <span class="footer__label">Contact</span>
+      <a href="mailto:ewmaskalenko@gmail.com" class="footer__link">ewmaskalenko@gmail.com</a>
+    </div>
+    <div class="footer__block">
+      <span class="footer__label">Elsewhere</span>
+      <a href="https://www.linkedin.com/in/eva-maskalenko-91a99113a/" class="footer__link" target="_blank" rel="noopener">LinkedIn</a>
+    </div>
+    <div class="footer__block">
+      <span class="footer__label">&nbsp;</span>
+      <span class="footer__link footer__link--muted">&copy; 2026 Eva Maskalenko</span>
+    </div>
+  </div>
+</footer>
+
+<a href="#top" class="back-to-top"><span class="back-to-top__arrow">&uarr;</span>Top</a>
+
+<script type="module">
+  import { mountKnittingMachines } from './knitting-machines.js';
+  window.__km = mountKnittingMachines(document);
+</script>
+
+</body>
+</html>
