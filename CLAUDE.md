@@ -13058,17 +13058,20 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
 
 ## `/knitting-machines` — Field Notes No. 10, "Needle by Needle" (pointer only)
 
-How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`, `knitting-machines.js`). Built in two
-parts from Eva's content brief (the claude.ai project doc `claude/knitting-machines-field-note-brief.md`); part 1 is
-sections 01–05, and 06–12 are headed stubs that part 2 fills in place.
+How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`, `knitting-machines.js` for sections
+01–05, `knitting-machines-families.js` for 06–12). Built from Eva's content brief (the claude.ai project doc
+`claude/knitting-machines-field-note-brief.md`) in two parts; section 08 (four-bed) is the one to emphasise.
 - **One needle.** `needleMarkup()` draws the latch (or compound) needle in its own frame; every drawing places that
   markup with a transform. `cycleState(action, τ)` is the one model of what a needle and its loops do through a cycle
-  (knit / tuck / miss / transfer); Animations 1 and 2 both draw it. The jersey in Diagram A is Textile 101's own loop
-  (`textile-knit-loops.js`, imported, never forked).
+  (knit / tuck / miss / transfer); Animations 1 and 2 both draw it. `bedSection()` (families.js) is the one owner of how
+  beds sit in section (V-bed, X-bed with the loop presser); Animation 6, Diagrams E and F and the rule cards call it. The
+  jersey in Diagram A is Textile 101's own loop (`textile-knit-loops.js`, imported, never forked).
 - **Playback.** `makePlayer` runs one rAF loop per drawing, only while it is on screen (IntersectionObserver), and does
   not start on its own under prefers-reduced-motion (a still frame shows; Play still works). Frames are pure functions
-  of time, so the scrubber sets any moment.
+  of time, so the scrubbers set any moment.
 - **Colour.** Petrol for interface marks; yarns are ink / plum / indigo / mint, each with a dash pattern and a letter;
-  SVG text is ink, dim or petrol only. Brand names appear only as source citations in sections 01–05.
+  SVG text is ink, dim or petrol only. Maker names appear only as citations; product names only in §10–11 and sources.
+- **Glossary.** The definitions live once, in §12's `<dt data-term data-match>` list; `mountGlossary` wraps the first
+  mention per section (00–11) in a `.km-term` with one shared tooltip (hover, focus, tap; Escape closes).
 - Gate: `NODE_PATH=/opt/node22/lib/node_modules node tools/knitting-machines-proto/verify-page.mjs` (1280 and 390:
-  playback, offscreen pause, reduced motion, every control, colour). Not in CI.
+  playback, offscreen pause, reduced motion, every control, the calculator, the glossary, colour). Not in CI.
