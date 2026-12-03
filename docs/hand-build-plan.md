@@ -4,7 +4,7 @@ The durable memory of this run. A fresh session reads this FIRST and resumes fro
 Checkpoints are one-line commits made directly to `main`, at the START of an item (claim it) and at
 its END (done + squash sha). Never inside a feature PR.
 
-**NEXT:** K: PR open; wait for CI, squash-merge. Then L (full export/import).
+**NEXT:** L (full export/import): committed locally as 3648dcc; full negative control running; then cherry-pick onto main, PR, CI, merge.
 
 ## Backlog (build order; in-app lesson order stays L0–L9)
 
@@ -20,7 +20,7 @@ its END (done + squash sha). Never inside a feature PR.
 | H | L6 — problem letters as a BAKE-OFF: three w constructions, two ampersands; report the most consistent | done | 9e9499b | do not pick a w in code |
 | I | L9 — signature: time limit per repetition; score shape scatter + total duration only | done | 32177b0 | |
 | J | Progress charts — each metric weekly, segmented by scoringVersion | done | 653fe5f | |
-| K | Streaks + configurable daily target | doing | | |
+| K | Streaks + configurable daily target | done | fc997ea | |
 | L | Full data export/import as one JSON file | todo | | |
 
 ## Per-item loop
@@ -67,3 +67,4 @@ Dev deps (not in package.json): a global `playwright`; Chromium is pre-installed
 - H merged as 9e9499b: L6 bake-off (3 w constructions, 2 ampersands), bakeOff() ranking, no w picked in code.
 - I merged as 32177b0: L9 signature, shape scatter + duration only, per-repetition time limit (default 3 s).
 - J merged as 653fe5f: progress charts, weekly per metric, segmented by scoring version; --mutant= subset flag.
+- K merged as fc997ea: streaks and a daily target (default 3), shown on the home page.
