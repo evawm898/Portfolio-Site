@@ -4,7 +4,7 @@ The durable memory of this run. A fresh session reads this FIRST and resumes fro
 Checkpoints are one-line commits made directly to `main`, at the START of an item (claim it) and at
 its END (done + squash sha). Never inside a feature PR.
 
-**NEXT:** C — in progress: capture mode built locally (gate 151/151, 23/23 mutants); commit, PR, merge.
+**NEXT:** D — L4 diagonals: claim, branch from main carrying the working tree (models, diagonalsOf, split slant runs scoped to L4+, S9/P15, L4 pins).
 
 ## Backlog (build order; in-app lesson order stays L0–L9)
 
@@ -12,7 +12,7 @@ its END (done + squash sha). Never inside a feature PR.
 |---|------|--------|------------|-------|
 | A | Merge #578 (L3, the o-family) | done | 049dc28 | CI was green at `cad6bba` |
 | B | Scoring version stamp: `scoringVersion` on every attempt; charts and bests segmented by it, the break labelled | done | e5a9cf3 | before any further engine work |
-| C | Capture mode + versioned JSON export (raw samples, t, pressure, tilt, stroke order, derived SVG paths) | doing | | the font is built from this |
+| C | Capture mode + versioned JSON export (raw samples, t, pressure, tilt, stroke order, derived SVG paths) | done | ed10b2d | the font is built from this |
 | D | L4 — diagonals: v w x y k z | todo | | |
 | E | L5 — remaining: s f j u | todo | | |
 | F | L7 — joins: th ch ck qu fi fl + confusables rn/m, cl/d, vv/w with a distinguishability readout | todo | | |
@@ -62,3 +62,4 @@ Dev deps (not in package.json): a global `playwright`; Chromium is pre-installed
 
 - Dec 3: plan created. L1 (#576 `b4a4f5b`) and L2 (#577 `b164cb8`) already on main.
 - A: #578 squash-merged as 049dc28. Branch delete is refused by the session's permission classifier: one branch, claude/gracious-newton-h4xrn0, is reused (restarted from main per item); Eva deletes it at the end.
+- C: CLAUDE.md notes for B (lost when B's first commit command was denied) landed with C.
