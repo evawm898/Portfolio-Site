@@ -14,7 +14,7 @@ import { scoreAttempt, segment, unitsOf, LABELS, SCORING_VERSION, distinguishabi
 import { LESSONS, findLesson, findDrill, drillKey, ZONES } from './hand-lessons.js';
 import * as store from './hand-store.js';
 import { SPECIMEN_SETS, findPrompt, nextPrompt, promptDrill, specimenExport } from './hand-capture.js';
-import { weeklySeries, chartSvg, versionBreaks, METRICS, METRIC_LABELS } from './hand-progress.js';
+import { weeklySeries, chartSvg, versionBreaks, METRICS, METRIC_LABELS, dailyCounts, streak } from './hand-progress.js';
 
 const $ = (id) => document.getElementById(id);
 let settings = store.loadSettings();
@@ -137,8 +137,19 @@ async function renderProgress(lessonId) {
 function lessonPassed(lesson) {
   return lesson.drills.every((d) => { const p = progress.drills[drillKey(lesson.id, d.id)]; return p && p.best != null && p.best >= settings.threshold; });
 }
+/* The streak line: today against the daily target, the current run of days
+   that met it (an unfinished today never breaks it) and the best run. */
+async function renderStreak() {
+  let attempts = [];
+  try { attempts = await store.listAttempts(); } catch { /* none */ }
+  const s = streak(dailyCounts(attempts), settings.dailyTarget, Date.now());
+  const days = (n) => `${n} day${n === 1 ? '' : 's'}`;
+  $('streakLine').textContent = `today ${s.today} of ${s.target}${s.metToday ? ' — target met' : ''} · streak ${days(s.current)}` +
+    (s.current && !s.metToday ? ' (today not counted yet)' : '') + ` · best ${days(s.best)}`;
+}
 function renderHome() {
   $('calNotice').hidden = !!settings.calibrated;
+  renderStreak();
   const ol = $('lessonList');
   ol.innerHTML = '';
   LESSONS.forEach((l, i) => {
@@ -774,6 +785,7 @@ function enterSettings() {
   bind('setInk', 'inkWidthMm', (v) => `${v.toFixed(2)} mm`);
   bind('setThreshold', 'threshold', (v) => String(v));
   bind('setSigLimit', 'signatureLimitS', (v) => `${v.toFixed(1)} s`);
+  bind('setDailyTarget', 'dailyTarget', (v) => `${v} attempt${v === 1 ? '' : 's'} a day`);
   $('setFold').value = settings.fold;
   $('setFold').onchange = () => { settings.fold = $('setFold').value; store.saveSettings(settings); layoutViewport(); renderDiag(); };
   $('setFinger').checked = !!settings.allowFinger;
