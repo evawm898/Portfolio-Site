@@ -4,7 +4,7 @@ The durable memory of this run. A fresh session reads this FIRST and resumes fro
 Checkpoints are one-line commits made directly to `main`, at the START of an item (claim it) and at
 its END (done + squash sha). Never inside a feature PR.
 
-**NEXT:** E — in progress: L5 built locally (gate 204/204); negative control, commit, PR, merge.
+**NEXT:** E — PR #584 open, gate green locally; wait for CI, squash-merge. Then F (L7 joins + confusables).
 
 ## Backlog (build order; in-app lesson order stays L0–L9)
 
