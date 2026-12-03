@@ -4,13 +4,13 @@ The durable memory of this run. A fresh session reads this FIRST and resumes fro
 Checkpoints are one-line commits made directly to `main`, at the START of an item (claim it) and at
 its END (done + squash sha). Never inside a feature PR.
 
-**NEXT:** A — merge #578 (L3) once CI is green.
+**NEXT:** A — merge #578 (L3); confirm CI green on its head, squash-merge, delete the branch.
 
 ## Backlog (build order; in-app lesson order stays L0–L9)
 
 | # | Item | Status | Squash sha | Notes |
 |---|------|--------|------------|-------|
-| A | Merge #578 (L3, the o-family) | todo | | CI was green at `cad6bba` |
+| A | Merge #578 (L3, the o-family) | doing | | CI was green at `cad6bba` |
 | B | Scoring version stamp: `scoringVersion` on every attempt; charts and bests segmented by it, the break labelled | todo | | before any further engine work |
 | C | Capture mode + versioned JSON export (raw samples, t, pressure, tilt, stroke order, derived SVG paths) | todo | | the font is built from this |
 | D | L4 — diagonals: v w x y k z | todo | | |
