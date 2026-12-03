@@ -13021,14 +13021,23 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   baseline drift, shape scatter (order-invariant mean pairwise distance, ±15° rotation), spacing rhythm (multi-letter
   only), construction consistency; one `exp` curve maps each to 0–100 with its "good" value at 80. Analysis resamples a
   COPY; the stored samples and the drawn ink are never touched. The feedback overlay draws the raw samples.
-- Curriculum is data (`hand-lessons.js`); L1 (stems) and L2 (branching: n m h r b p, hymn) are `ready`. Lessons 0, 3–9,
+- Curriculum is data (`hand-lessons.js`); L1 (stems), L2 (branching: n m h r b p, hymn) and L3 (the o-family:
+  o c e a d g q, dog) are `ready`. Lessons 0, 4–9,
   charts, streaks and capture mode are deferred. "Next drill" runs on into the next built lesson. Storage: IndexedDB for
   attempts (raw samples), localStorage for settings and the derived progress.
 - **L2 adds a descriptive BRANCH HEIGHT** (`branchesOf`): where the arch leaves the stem, measured against the stem's own
   slanted line, walked back to the last point within 0.03 xh of it. It is a note, never a scored metric (the headline is
   the same six everywhere). **Construction compares stroke directions by ANGLE (within 45°), not by compass bin**
   (`sameConstruction`): an h's chord sits near a bin edge and a 4° slant spread flipped it into "another build".
-- Gate: `node tools/verify-hand.mjs` (Node scoring checks — S5 is L2's, driven by the lesson's own data — + Chromium
-  writing with CDP pen events; the ink canvas's `moveTo`/`lineTo` count and coordinates must equal the captured samples)
-  and `--negative-control` (six beautifying mutants of `hand-ink.js`, three of `hand-score.js` judged by S5). CI:
-  `hand-gate.yml`.
+- **L3 adds the stroke's TURN to construction and a descriptive BOWL** (`turnOf`, `bowlOf`). A chord cannot tell an o
+  drawn clockwise from one drawn anticlockwise, so each stroke carries the sign of the area it encloses, **read inside
+  the body band only** (a g's tail hooks the other way and, over the whole stroke, flips it clockwise), counted past
+  `TURN_MIN_AREA` 0.12 xh² (an o encloses 0.47, an h's arch 0.22, a bowed stem 0.03); two strokes differ by turn only when
+  both turn, opposite ways. The bowl note: width inside the body band over body height (a g's tail and a d's ascender
+  not counted), where the first stroke starts as a clock position, which way it turns.
+- **The bottom is the LOWEST group of near-baseline turning points** (within 0.25 xh of the lowest): an e starts at
+  mid-height and climbs, and that start (the ends are turning points) put its bottom at 0.25 and its body at 0.75.
+- Gate: `node tools/verify-hand.mjs` (Node scoring checks — S5 is L2's and S6 L3's, each driven by the lesson's own
+  data — + Chromium writing with CDP pen events; the ink canvas's `moveTo`/`lineTo` count and coordinates must equal the
+  captured samples) and `--negative-control` (six beautifying mutants of `hand-ink.js`, seven of `hand-score.js` judged
+  by S5/S6). CI: `hand-gate.yml`.
