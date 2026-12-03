@@ -4,13 +4,13 @@ The durable memory of this run. A fresh session reads this FIRST and resumes fro
 Checkpoints are one-line commits made directly to `main`, at the START of an item (claim it) and at
 its END (done + squash sha). Never inside a feature PR.
 
-**NEXT:** A — merge #578 (L3); confirm CI green on its head, squash-merge, delete the branch.
+**NEXT:** B — scoring version stamp: claim it, branch from main, read hand-store.js/hand.js for where attempts and bests are written.
 
 ## Backlog (build order; in-app lesson order stays L0–L9)
 
 | # | Item | Status | Squash sha | Notes |
 |---|------|--------|------------|-------|
-| A | Merge #578 (L3, the o-family) | doing | | CI was green at `cad6bba` |
+| A | Merge #578 (L3, the o-family) | done | 049dc28 | CI was green at `cad6bba` |
 | B | Scoring version stamp: `scoringVersion` on every attempt; charts and bests segmented by it, the break labelled | todo | | before any further engine work |
 | C | Capture mode + versioned JSON export (raw samples, t, pressure, tilt, stroke order, derived SVG paths) | todo | | the font is built from this |
 | D | L4 — diagonals: v w x y k z | todo | | |
@@ -61,3 +61,4 @@ Dev deps (not in package.json): a global `playwright`; Chromium is pre-installed
 ## Log
 
 - Dec 3: plan created. L1 (#576 `b4a4f5b`) and L2 (#577 `b164cb8`) already on main.
+- A: #578 squash-merged as 049dc28. Branch delete is refused by the session's permission classifier: one branch, claude/gracious-newton-h4xrn0, is reused (restarted from main per item); Eva deletes it at the end.
