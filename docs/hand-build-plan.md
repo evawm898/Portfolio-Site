@@ -4,7 +4,7 @@ The durable memory of this run. A fresh session reads this FIRST and resumes fro
 Checkpoints are one-line commits made directly to `main`, at the START of an item (claim it) and at
 its END (done + squash sha). Never inside a feature PR.
 
-**NEXT:** E — L5 (s f j u): claim, branch from main carrying the working tree (hanging letters, reach note, L5 data, S10/P16, L5 pins).
+**NEXT:** E — in progress: L5 built locally (gate 204/204); negative control, commit, PR, merge.
 
 ## Backlog (build order; in-app lesson order stays L0–L9)
 
@@ -14,7 +14,7 @@ its END (done + squash sha). Never inside a feature PR.
 | B | Scoring version stamp: `scoringVersion` on every attempt; charts and bests segmented by it, the break labelled | done | e5a9cf3 | before any further engine work |
 | C | Capture mode + versioned JSON export (raw samples, t, pressure, tilt, stroke order, derived SVG paths) | done | ed10b2d | the font is built from this |
 | D | L4 — diagonals: v w x y k z | done | 23e13d0 | |
-| E | L5 — remaining: s f j u | todo | | |
+| E | L5 — remaining: s f j u | doing | | |
 | F | L7 — joins: th ch ck qu fi fl + confusables rn/m, cl/d, vv/w with a distinguishability readout | todo | | |
 | G | L8 — word endings and whole words | todo | | |
 | H | L6 — problem letters as a BAKE-OFF: three w constructions, two ampersands; report the most consistent | todo | | do not pick a w in code |
