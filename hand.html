@@ -35,12 +35,27 @@
     </div>
     <ol class="hd-lessons" id="lessonList"></ol>
     <nav class="hd-foot">
+      <a href="#/progress">progress</a>
+      <span class="hd-sep">&mdash;</span>
       <a href="#/capture">capture specimens</a>
       <span class="hd-sep">&mdash;</span>
       <a href="#/settings">settings &amp; data</a>
       <span class="hd-sep">&mdash;</span>
       <a href="#/calibrate">calibrate</a>
     </nav>
+  </section>
+
+  <!-- PROGRESS: each metric over time, weekly, per scoring version -->
+  <section class="hd-view hd-page" data-view="progress" hidden>
+    <header class="hd-header">
+      <a class="hd-back" href="#/">&larr; Lessons</a>
+      <div class="hd-eyebrow">Progress</div>
+      <h1>Week by week</h1>
+      <p class="hd-sub">&mdash; each metric&rsquo;s mean score per week (weeks start on Monday). Scores under different scoring versions are never joined or averaged together: each version is its own line, and a dashed break marks where a newer version starts.</p>
+    </header>
+    <div class="hd-ctrl"><label for="progLesson">lesson</label><select id="progLesson"></select></div>
+    <p class="hd-trend" id="progSummary"></p>
+    <div id="progCharts"></div>
   </section>
 
   <!-- CAPTURE: specimen prompts, never scored, kept for the font -->

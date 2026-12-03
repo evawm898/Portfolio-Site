@@ -65,6 +65,9 @@
          candidate written MOST consistently first, by measurement (sharp w
          written with a quarter of round's noise leads), is not settled until
          every candidate has three attempts, and lists the untried last
+     S15 progress: weeks start Monday at local midnight; weekly means are kept
+         per scoring version (a week holding two versions is two points); the
+         chart draws each version as its own line with a labelled break
      S14 L9 (the signature): scored on shape scatter and duration ONLY (slant,
          x-height, baseline and spacing not computed at all); repetitions cut by
          wide gaps, not by the placeholder text's nine letters; shape noise moves
@@ -98,6 +101,9 @@
          split slant reading in force, L3's last drill leads to L4
      P16 a full L5 drill (j): vertices === samples (dots included), baseline
          n/a with its reason on the page, the descender note, L4 leads to L5
+     P21 progress charts on the page: one chart per metric present, each
+         scoring version its own line, a labelled break where v1 starts, the
+         summary names the change; the lesson filter narrows the series
      P20 the L9 signature on the page: the ask names the time limit, only
          shape and duration are shown, the ink is raw; under a limit nothing
          meets, no score and the note says why
@@ -140,6 +146,10 @@ const require = createRequire(import.meta.url);
 const args = process.argv.slice(2);
 const NEG = args.includes('--negative-control');
 const NO_BROWSER = args.includes('--no-browser');
+/* --mutant=a,b: run only these mutants (score or page) under --negative-control,
+   reported as a subset; anchors are still checked for every mutant first. */
+const MUTANT_ONLY = (args.find((a) => a.startsWith('--mutant=')) || '').slice(9).split(',').filter(Boolean);
+const mutantWanted = (m) => !MUTANT_ONLY.length || MUTANT_ONLY.includes(m.id);
 const PIN = args.includes('--pin');
 const PINS_FILE = path.join(REPO, 'hand-scoring-pins.js');
 
@@ -154,12 +164,13 @@ let QUIET = false;
 
 /* ------------------------------------------------------------- part 1 */
 const here = (f) => pathToFileURL(path.join(REPO, f)).href;
-async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl = here('hand-store.js'), captureUrl = here('hand-capture.js')) {
+async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl = here('hand-store.js'), captureUrl = here('hand-capture.js'), progressUrl = here('hand-progress.js')) {
   const S = await import(scoreUrl || here('hand-score.js'));
   const L = await import(here('hand-lessons.js'));
   const ST = await import(storeUrl || here('hand-store.js'));
   const C = await import(captureUrl || here('hand-capture.js'));
-  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); partFourteen(S, L); return; }
+  const PG = await import(progressUrl || here('hand-progress.js'));
+  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); partFourteen(S, L); partFifteen(PG); return; }
   const surf = surfaceFor(3, 21);
   const sc = (text, reps, opts, kind) => S.scoreAttempt(write(text, reps, surf, opts), surf, { kind: kind || (text.length > 1 ? 'word' : 'letter'), text: opts.label || text });
   const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
@@ -232,6 +243,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   partTwelve(S, L);
   partThirteen(S, L);
   partFourteen(S, L);
+  partFifteen(PG);
 
   // S4: source discipline
   const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
@@ -651,6 +663,42 @@ function partFourteen(S, Lmod) {
   check('S14 a limit nothing meets: no score, and the note says all were too slow', none.headline === null && none.units.length === 0 && (none.notes || []).some((x) => /^8 of 8 took longer than 0\.3 s/.test(x)));
 }
 
+/* S15: the weekly progress series and its chart. */
+function seedAttempts() {
+  // local dates: Sun 29 Nov 23:59 is week 23 Nov; Mon 30 Nov 00:00 is week 30 Nov; the week of 7 Dec is empty
+  const at = (y, m, d, h = 12, mi = 0) => new Date(y, m - 1, d, h, mi).getTime();
+  const A = (id, key, t, v, h, shape) => {
+    const a = { id, drillKey: key, createdAt: t, scores: { headline: h, metrics: { shape: { score: shape } } } };
+    if (v != null) a.scoringVersion = v;
+    return a;
+  };
+  return [
+    A('a1', 'L1/l', at(2026, 11, 24), null, 60, 50),     // unstamped = v0
+    A('a2', 'L1/l', at(2026, 11, 29, 23, 59), 0, 80, 70), // Sunday, still week 23 Nov
+    A('a3', 'L2/n', at(2026, 11, 30, 0, 0), 0, 90, 90),   // Monday: week 30 Nov
+    A('a4', 'L2/n', at(2026, 12, 2), 1, 50, 40),          // same week, the newer engine
+    A('a5', 'L1/l', at(2026, 12, 15), 1, 70, 60),         // after an empty week
+  ];
+}
+function partFifteen(PG) {
+  const atts = seedAttempts();
+  check('S15 a week starts on Monday at local midnight (Sunday 23:59 is the week before)',
+    PG.weekOf(atts[1].createdAt) === '2026-11-23' && PG.weekOf(atts[2].createdAt) === '2026-11-30', `${PG.weekOf(atts[1].createdAt)} ${PG.weekOf(atts[2].createdAt)}`);
+  const s = PG.weeklySeries(atts);
+  check('S15 every week from the first to the last, the empty one included', s.weeks.join() === '2026-11-23,2026-11-30,2026-12-07,2026-12-14', s.weeks.join());
+  const h = s.metrics.headline || {};
+  const pts = (v) => (h[v] || []).map((p) => `${p.week}:${p.mean}`).join(' ');
+  check('S15 the means are per version: v0 70 then 90; v1 50 then 70 — a week with both versions is two points, never their mean',
+    pts(0) === '2026-11-23:70 2026-11-30:90' && pts(1) === '2026-11-30:50 2026-12-14:70', `v0 ${pts(0)} | v1 ${pts(1)}`);
+  const svg = PG.chartSvg(s, 'headline', { current: 1 });
+  const paths = [...svg.matchAll(/<path[^>]*data-version="(\d+)" d="([^"]*)"/g)].map((m) => ({ v: +m[1], n: (m[2].match(/[ML]/g) || []).length }));
+  check('S15 the chart draws each version as its own line (v0 two points, v1 two points) and never joins them',
+    paths.length === 2 && paths.find((p) => p.v === 0)?.n === 2 && paths.find((p) => p.v === 1)?.n === 2, JSON.stringify(paths));
+  check('S15 the chart marks where v1 starts, labelled', /data-break="1"/.test(svg) && /scoring v1 from here/.test(svg) && PG.versionBreaks(s)[0]?.week === '2026-11-30', JSON.stringify(PG.versionBreaks(s)));
+  const l2 = PG.weeklySeries(atts, (a) => a.drillKey.startsWith('L2/'));
+  check('S15 a lesson filter keeps only that lesson\'s attempts', l2.weeks.join() === '2026-11-30' && (l2.metrics.headline[0] || []).length === 1, l2.weeks.join());
+}
+
 /* S8: the specimen export. */
 function partEight(C) {
   const surf = surfaceFor(3, 21);
@@ -1056,6 +1104,38 @@ async function partTwo(overrides = {}, only = null) {
     } });
   }
 
+  if (want('P21')) {
+    await browserRun(overrides, { body: async ({ page, base, errors }) => {
+      await page.goto(`${base}/hand.html#/`);
+      await page.waitForFunction(() => window.__hand);
+      await page.evaluate((atts) => new Promise((res) => {
+        const r = indexedDB.open('em-hand');
+        r.onsuccess = () => { const t = r.result.transaction('attempts', 'readwrite'); for (const a of atts) t.objectStore('attempts').put(a); t.oncomplete = res; };
+      }), seedAttempts());
+      const read = async (hash) => {
+        await page.goto(`${base}/hand.html${hash}`);
+        await page.waitForFunction(() => document.querySelector('[data-view="progress"]') && !document.querySelector('[data-view="progress"]').hidden && document.getElementById('progSummary').textContent);
+        await page.waitForTimeout(100);
+        return page.evaluate(() => ({
+          summary: document.getElementById('progSummary').textContent,
+          charts: [...document.querySelectorAll('#progCharts svg.hd-chart')].map((c) => c.dataset.metric),
+          paths: [...document.querySelectorAll('#progCharts svg[data-metric="headline"] path[data-version]')].map((p) => ({ v: p.dataset.version, n: (p.getAttribute('d').match(/[ML]/g) || []).length, current: p.classList.contains('hd-chart-line--current') })),
+          breaks: [...document.querySelectorAll('#progCharts svg[data-metric="headline"] [data-break]')].map((b) => b.textContent),
+          lesson: document.getElementById('progLesson').value,
+        }));
+      };
+      const all = await read('#/progress');
+      check('P21 one chart per metric present (overall, shape)', all.charts.join() === 'headline,shape', all.charts.join());
+      check('P21 each scoring version is its own line (v0 two points, v1 two points, v1 drawn as current)',
+        all.paths.length === 2 && all.paths.every((p) => p.n === 2) && all.paths.find((p) => p.v === '1')?.current && !all.paths.find((p) => p.v === '0')?.current, JSON.stringify(all.paths));
+      check('P21 a labelled break where v1 starts, and the summary names the change',
+        all.breaks.join() === 'scoring v1 from here' && /5 attempts over 4 weeks · scoring changed: v1 from the week of 2026-11-30/.test(all.summary), all.summary);
+      const l2 = await read('#/progress/L2');
+      check('P21 the lesson filter narrows the series (L2: 2 attempts, 1 week)', l2.lesson === 'L2' && /^2 attempts over 1 week/.test(l2.summary), l2.summary);
+      check('P21 no page errors', errors.length === 0, errors.join(' | '));
+    } });
+  }
+
   if (want('P20')) {
     await browserRun(overrides, { body: async ({ page, base, cdp, errors }) => {
       const sign = async (limitS) => {
@@ -1312,6 +1392,7 @@ const MUTANTS = [
   { id: 'pair-read-against-itself', file: 'hand.js', breaks: ['P17'], from: "const r = distinguishability(fb.result.units, pr.units);", to: "const r = distinguishability(fb.result.units, fb.result.units);" },
   { id: 'bakeoff-counts-other-versions', file: 'hand.js', breaks: ['P19'], from: "const scatters = list.filter((a) => store.versionOf(a) === SCORING_VERSION)", to: "const scatters = list" },
   { id: 'capture-scores-the-writing', file: 'hand.js', breaks: ['P14'], from: '  if (current.capture) { await saveSpecimen(); return; }\n', to: '' },
+  { id: 'progress-ignores-the-lesson-filter', file: 'hand.js', breaks: ['P21'], from: "const series = weeklySeries(attempts, (a) => !sel.value || String(a.drillKey).startsWith(`${sel.value}/`));", to: "const series = weeklySeries(attempts, () => true);" },
 ];
 
 /* Mutants of hand-score.js, judged by part one's S5. */
@@ -1337,6 +1418,9 @@ const SCORE_MUTANTS = [
   { id: 'svg-path-thinned', file: 'hand-capture.js', breaks: ['S8 every derived SVG path'], from: 'for (let i = 0; i < samples.length; i++) {\n    const [x, y] = toLocal(samples[i]);', to: 'for (let i = 0; i < samples.length; i += 2) {\n    const [x, y] = toLocal(samples[i]);' },
   { id: 'strokes-ordered-by-position', file: 'hand-capture.js', breaks: ['S8 a t'], from: 'const orders = u.strokes.map((s) => s.index).sort((a, b) => a - b);', to: 'const orders = [...u.strokes].sort((a, b) => a.bb.x0 - b.bb.x0).map((s) => s.index);' },
   { id: 'pressure-and-tilt-dropped', file: 'hand-capture.js', breaks: ['S8 every raw sample'], from: '    samples: s.samples,\n  }));', to: '    samples: s.samples.map((q) => q.slice(0, 3)),\n  }));' },
+  { id: 'weekly-mean-across-versions', file: 'hand-progress.js', breaks: ['S15 the means are per version'], from: "const v = versionOf(a), w = weekOf(a.createdAt);", to: "const v = 0, w = weekOf(a.createdAt);" },
+  { id: 'chart-joins-versions', file: 'hand-progress.js', breaks: ['S15 the chart draws each version'], from: "const pts = byV[v];", to: "const pts = Object.values(byV).flat().sort((p, q) => (p.week < q.week ? -1 : 1));" },
+  { id: 'weeks-start-on-sunday', file: 'hand-progress.js', breaks: ['S15 a week starts on Monday'], from: "const back = (start.getDay() + 6) % 7;", to: "const back = start.getDay();" },
   { id: 'best-compared-across-versions', file: 'hand-store.js', breaks: ['S7 this version'], from: "const v = versionOf(attempt);\n  const d = progress.drills[key]", to: "const v = current;\n  const d = progress.drills[key]" },
 ];
 async function scoreNegativeControl() {
@@ -1345,7 +1429,9 @@ async function scoreNegativeControl() {
   try {
     fs.copyFileSync(path.join(REPO, 'hand-lessons.js'), path.join(dir, 'hand-lessons.js'));
     fs.copyFileSync(path.join(REPO, 'hand-score.js'), path.join(dir, 'hand-score.js'));
+    fs.copyFileSync(path.join(REPO, 'hand-store.js'), path.join(dir, 'hand-store.js'));
     for (const m of SCORE_MUTANTS) {
+      if (!mutantWanted(m)) continue;
       const file = m.file || 'hand-score.js';
       const src = fs.readFileSync(path.join(REPO, file), 'utf8');
       const n = src.split(m.from).length - 1;
@@ -1355,7 +1441,7 @@ async function scoreNegativeControl() {
       const before = results.length;
       QUIET = true;
       const url = pathToFileURL(f).href;
-      await partOne(file === 'hand-score.js' ? url : undefined, true, file === 'hand-store.js' ? url : undefined, file === 'hand-capture.js' ? url : undefined);
+      await partOne(file === 'hand-score.js' ? url : undefined, true, file === 'hand-store.js' ? url : undefined, file === 'hand-capture.js' ? url : undefined, file === 'hand-progress.js' ? url : undefined);
       QUIET = false;
       const mine = results.slice(before);
       results.length = before;
@@ -1380,6 +1466,7 @@ async function negativeControl() {
   }
   if (!ok) return false;
   for (const m of MUTANTS) {
+    if (!mutantWanted(m)) continue;
     let mutated = srcOf(m).replace(m.from, m.to);
     if (m.also) mutated = mutated.replace(m.also.from, m.also.to);
     const before = results.length;
@@ -1429,7 +1516,7 @@ ${body}
   if (PIN) { await writePins(); process.exit(0); }
   if (NEG) {
     const ok = (await scoreNegativeControl()) & (await negativeControl());
-    console.log(ok ? '\nNEGATIVE CONTROL: every mutant was caught by the check that names it' : '\nNEGATIVE CONTROL FAILED');
+    console.log(ok ? `\nNEGATIVE CONTROL: every mutant${MUTANT_ONLY.length ? ` RUN (a subset: ${MUTANT_ONLY.join(', ')})` : ''} was caught by the check that names it` : '\nNEGATIVE CONTROL FAILED');
     process.exit(ok ? 0 : 1);
   }
   console.log('— part 1: the scoring engine (Node)');

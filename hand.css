@@ -191,3 +191,16 @@ input[type=range] { width: 100%; accent-color: var(--hd-petrol); min-height: 32p
   .hd-bar > .hd-btn--quiet { order: 1; }
   .hd-actions { order: 3; }
 }
+
+/* progress charts */
+.hd-chart-fig { margin: 0 0 18px; }
+.hd-chart-fig figcaption { color: var(--hd-ink); font-size: 12px; margin-bottom: 4px; }
+.hd-chart { display: block; max-width: 640px; }
+.hd-chart-grid { stroke: var(--hd-line); stroke-width: 1; }
+.hd-chart-tick { fill: var(--hd-dim); font-size: 10px; font-family: var(--type-mono); }
+.hd-chart-break line { stroke: var(--hd-strong); stroke-width: 1; stroke-dasharray: 3 3; }
+.hd-chart-break text { fill: var(--hd-dim); font-size: 10px; font-family: var(--type-mono); }
+path.hd-chart-line { fill: none; stroke: var(--hd-dim); stroke-width: 1.5; stroke-dasharray: 4 3; }
+path.hd-chart-line--current { stroke: var(--hd-petrol); stroke-dasharray: none; }
+circle.hd-chart-line { fill: var(--hd-dim); }
+circle.hd-chart-line--current { fill: var(--hd-petrol); }
