@@ -10,7 +10,7 @@
      #/calibrate, #/settings */
 
 import { createSurface, traceStroke, inkStyle, drawRules, ruledRows, viewportSegments, FIELDS, RULE } from './hand-ink.js';
-import { scoreAttempt, segment, unitsOf, LABELS, SCORING_VERSION, distinguishability } from './hand-score.js';
+import { scoreAttempt, segment, unitsOf, LABELS, SCORING_VERSION, distinguishability, bakeOff, BAKEOFF_MIN } from './hand-score.js';
 import { LESSONS, findLesson, findDrill, drillKey, ZONES } from './hand-lessons.js';
 import * as store from './hand-store.js';
 import { SPECIMEN_SETS, findPrompt, nextPrompt, promptDrill, specimenExport } from './hand-capture.js';
@@ -137,8 +137,43 @@ function renderHome() {
 }
 
 /* --------------------------------------------------------------- lesson */
+/* The bake-off (L6): each candidate's shape scatter over its attempts under
+   this scoring version, ranked. Reported, never chosen. */
+async function bakeoffResults(lesson) {
+  const out = [];
+  for (const g of lesson.bakeoff || []) {
+    const cands = [];
+    for (const id of g.drills) {
+      const d = findDrill(lesson.id, id);
+      let list = [];
+      try { list = await store.listAttempts(drillKey(lesson.id, id)); } catch { /* none */ }
+      const scatters = list.filter((a) => store.versionOf(a) === SCORING_VERSION)
+        .map((a) => a.scores && a.scores.metrics && a.scores.metrics.shape && a.scores.metrics.shape.value).filter((x) => Number.isFinite(x));
+      cands.push({ id, label: d.variant || id, scatters });
+    }
+    out.push({ group: g, result: bakeOff(cands) });
+  }
+  return out;
+}
+function bakeoffLine({ group, result }) {
+  const parts = result.ranked.map((r) => (r.n ? `${r.label} ${(100 * r.mean).toFixed(1)}% (${r.n} attempt${r.n === 1 ? '' : 's'})` : `${r.label} not tried`));
+  const head = result.settled
+    ? `Most consistent ${group.label} so far: <b>${esc(result.leader.label)}</b> — the lowest shape scatter, every candidate at ${BAKEOFF_MIN}+ attempts.`
+    : result.leader ? `Lowest shape scatter so far: ${esc(result.leader.label)} — not settled until every candidate has ${BAKEOFF_MIN} attempts.`
+      : `No attempts yet.`;
+  return `<p><b>${esc(group.label)}</b> — ${head}</p><p>${esc(parts.join(' · '))}</p>`;
+}
+async function renderBakeoff(lesson) {
+  const host = $('bakeoff');
+  host.hidden = !lesson.bakeoff;
+  if (!lesson.bakeoff) { host.innerHTML = ''; return; }
+  const res = await bakeoffResults(lesson);
+  host.innerHTML = `<h2>The bake-off</h2><p>Shape scatter, lower is more consistent, over attempts under scoring v${SCORING_VERSION}. This page reports the measurement; it does not choose.</p>` + res.map(bakeoffLine).join('');
+}
+
 function renderLesson(lesson) {
   current.lesson = lesson;
+  renderBakeoff(lesson);
   $('lessonEyebrow').textContent = `Lesson ${lesson.id.slice(1)} — ${lesson.family}`;
   $('lessonTitle').textContent = lesson.title;
   $('lessonSub').textContent = '— a warm-up rhythm, then each letter, then the letters in a word. Write the repetitions in a row along the lines, a space between each.';
@@ -375,6 +410,15 @@ async function enterReview(id) {
   renderScores();
   await renderTrend();
   await renderPair();
+  const les = findLesson(attempt.lessonId);
+  const grp = les && les.bakeoff && les.bakeoff.find((g) => g.drills.includes(attempt.drillId));
+  if (grp) {
+    const r = (await bakeoffResults({ ...les, bakeoff: [grp] }))[0];
+    const li = document.createElement('li');
+    li.className = 'hd-bake';
+    li.textContent = `${grp.label} bake-off so far: ` + r.result.ranked.map((x) => (x.n ? `${x.label} ${(100 * x.mean).toFixed(1)}% (${x.n})` : `${x.label} not tried`)).join(' · ') + (r.result.settled ? '.' : ` — not settled until each has ${BAKEOFF_MIN} attempts.`);
+    $('fbNotes').append(li);
+  }
   setMode('all');
 }
 /* A confusable pair (L7: rn/m, cl/d, vv/w): this attempt read against the

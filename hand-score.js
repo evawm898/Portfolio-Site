@@ -516,6 +516,19 @@ export function bowlOf(cluster) {
   }
   return { width: width / H, clock, turn };
 }
+/* The bake-off (L6). Each candidate construction carries the shape scatter of
+   every attempt at it (under ONE scoring version); the ranking is by the mean,
+   lowest first — the most consistent. It is a measurement, never a choice: the
+   page reports it, and a ranking is only SETTLED once every candidate has
+   BAKEOFF_MIN attempts. */
+export const BAKEOFF_MIN = 3;
+export function bakeOff(candidates) {
+  const rows = candidates.map((c) => ({ id: c.id, label: c.label, n: c.scatters.length, mean: c.scatters.length ? mean(c.scatters) : null }));
+  const tried = rows.filter((r) => r.n).sort((a, b) => a.mean - b.mean);
+  const untried = rows.filter((r) => !r.n);
+  return { ranked: [...tried, ...untried], leader: tried.length ? tried[0] : null, settled: rows.every((r) => r.n >= BAKEOFF_MIN) };
+}
+
 /* Distinguishability (L7's confusable pairs: rn/m, cl/d, vv/w). How far apart
    two of the writer's own forms are, against how far apart her repetitions of
    either are from each other. cross = the mean shape distance between every

@@ -67,6 +67,10 @@ a.hd-item:hover { background: var(--color-raised); }
 .hd-item-state b { color: var(--hd-ink); font-weight: 500; font-size: 18px; display: block; }
 .hd-item-earlier { color: var(--hd-dim); font-size: 11px; }
 .hd-cap-set { margin: 0 0 22px; }
+.hd-bakeoff { border: 1px solid var(--hd-line); padding: 14px 16px; margin: 0 0 22px; }
+.hd-bakeoff h2 { margin: 0 0 6px; }
+.hd-bakeoff p { margin: 4px 0; color: var(--hd-dim); font-size: 13px; }
+.hd-bakeoff b { color: var(--hd-ink); font-weight: 500; }
 .hd-cap-grid { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 8px 0 0; }
 .hd-cap-grid a { min-width: 44px; justify-content: center; }
 .hd-cap-grid a span { color: var(--hd-dim); font-size: 11px; margin-left: 6px; }
