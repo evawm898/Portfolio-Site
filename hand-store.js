@@ -172,37 +172,59 @@ export async function deleteSpecimen(id) {
 /* ------------------------------------------------------------ export/import */
 
 export const EXPORT_FORMAT = 'em-hand';
-export const EXPORT_VERSION = 1;
+/* The full-data export. Version 2 adds the capture SPECIMENS (the stored
+   records, raw samples and all) and the scoring version of the page that wrote
+   it. A version-1 file still reads (it has no specimens). A newer version is
+   refused whole, never half-read. Attempts and specimens keep their own fields
+   verbatim through a round trip — in particular an attempt's scoringVersion
+   stamp, or its absence: an import never re-stamps. */
+export const EXPORT_VERSION = 2;
 
-export async function exportAll() {
+export async function exportAll(scoringVersion = null) {
   const attempts = await listAttempts();
+  const specimens = await listSpecimens();
   return {
     format: EXPORT_FORMAT,
     version: EXPORT_VERSION,
     exportedAt: new Date().toISOString(),
-    note: 'Raw pen samples. Each stroke: samples as rows of `fields`; x/y in CSS px of the writing surface (y down), t in ms since the page\'s timeOrigin, pressure 0-1, tilt in degrees. surface.pxPerMm converts to millimetres.',
+    scoringVersion,
+    note: 'Raw pen samples. Each stroke: samples as rows of `fields`; x/y in CSS px of the writing surface (y down), t in ms since the page\'s timeOrigin, pressure 0-1, tilt in degrees. surface.pxPerMm converts to millimetres. attempts are scored drills (scoringVersion absent = before the stamp, v0); specimens are capture-mode writing, never scored.',
     settings: loadSettings(),
     progress: loadProgress(),
     count: attempts.length,
     attempts,
+    specimenCount: specimens.length,
+    specimens,
   };
 }
 
-/* Merge an export into this browser. Returns { added, skipped }. A newer
-   version is refused rather than half-read. */
+const looksLikeRecord = (r) => r && typeof r.id === 'string' && Array.isArray(r.strokes);
+
+/* Merge an export into this browser, by id: a record already here is kept as
+   it is (skipped), a new one added verbatim. Settings are taken only where
+   this browser is not calibrated yet (calibration belongs to a screen).
+   Returns { added, skipped, specimensAdded, specimensSkipped, invalid }. */
 export async function importAll(doc, current) {
   if (!doc || doc.format !== EXPORT_FORMAT) throw new Error('not a /hand export (format field missing)');
-  if (doc.version > EXPORT_VERSION) throw new Error(`export version ${doc.version} is newer than this page reads (${EXPORT_VERSION})`);
+  if (!(doc.version <= EXPORT_VERSION)) throw new Error(`export version ${doc.version} is newer than this page reads (${EXPORT_VERSION})`);
+  if (!Array.isArray(doc.attempts)) throw new Error('the export has no attempts list');
+  let added = 0, skipped = 0, specimensAdded = 0, specimensSkipped = 0, invalid = 0;
   const have = new Set((await listAttempts()).map((a) => a.id));
-  let added = 0, skipped = 0;
-  for (const a of doc.attempts || []) {
-    if (!a || !a.id || have.has(a.id)) { skipped++; continue; }
-    await putAttempt(a); added++;
+  for (const a of doc.attempts) {
+    if (!looksLikeRecord(a) || typeof a.drillKey !== 'string') { invalid++; continue; }
+    if (have.has(a.id)) { skipped++; continue; }
+    await putAttempt(a); have.add(a.id); added++;
+  }
+  const haveSp = new Set((await listSpecimens()).map((x) => x.id));
+  for (const sp of doc.specimens || []) {
+    if (!looksLikeRecord(sp) || typeof sp.promptId !== 'string') { invalid++; continue; }
+    if (haveSp.has(sp.id)) { specimensSkipped++; continue; }
+    await putSpecimen(sp); haveSp.add(sp.id); specimensAdded++;
   }
   const cur = loadSettings();
   if (!cur.calibrated && doc.settings && doc.settings.calibrated) saveSettings({ ...cur, ...doc.settings });
   saveProgress(rebuildProgress(await listAttempts(), current));
-  return { added, skipped };
+  return { added, skipped, specimensAdded, specimensSkipped, invalid };
 }
 
 export function newId() {
