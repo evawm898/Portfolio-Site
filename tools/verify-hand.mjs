@@ -1,0 +1,438 @@
+#!/usr/bin/env node
+/* verify-hand.mjs — the /hand gate.
+
+   THE CLAIM UNDER TEST: the ink is never beautified. The captured sample array
+   and the drawn polyline have the SAME point count and the SAME coordinates,
+   and nothing between them is a curve. Measured by counting the canvas calls
+   the page makes on its ink canvas (patched CanvasRenderingContext2D, an owner
+   the page does not write) against the samples the page stored.
+
+   PART 1 (Node, no browser): the scoring engine on written-down letters
+     S0  a perfect set scores 100 on every metric that applies
+     S1  each distortion moves its own metric and leaves the others near 100
+         (slant, height, baseline, shape, spacing, construction)
+     S2  more wobble never scores better (monotone in the noise)
+     S3  segmentation: letters, words across rows, rhythm rows
+     S4  the source never draws a curve, never simplifies, never predicts
+   PART 2 (Chromium): the page
+     P0  loads, no page errors, lessons listed
+     P1  pen strokes (CDP, pointerType 'pen'): every dispatched sample stored
+     P2  redraw: moveTo + lineTo count === samples, coordinates exact, no curve call
+     P3  live drawing: one vertex per new sample while writing
+     P4  line width constant whatever the pressure
+     P5  coalesced events: every coalesced sample becomes a stored sample
+     P6  touch is ignored (palm rejection); the testing toggle lets it write
+     P7  a full L1 drill: score, feedback view, overlay, step, replay
+     P8  the attempt is in IndexedDB after a reload; export carries the raw samples
+     P9  a two-segment viewport keeps the writing surface inside one panel
+     P10 calibration stores px per mm and the rules follow it
+
+   --negative-control re-serves broken copies of hand-ink.js (smoothing,
+   simplification, dropped coalesced samples, pressure width, touch accepted) and
+   requires each to fail the check that names it. */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import http from 'node:http';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createRequire } from 'node:module';
+import { findChromium } from './chromium-harness.mjs';
+import { write, surfaceFor } from './hand-fixtures.mjs';
+
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const require = createRequire(import.meta.url);
+const args = process.argv.slice(2);
+const NEG = args.includes('--negative-control');
+const NO_BROWSER = args.includes('--no-browser');
+
+let failures = 0, passes = 0;
+const results = [];
+function check(id, ok, detail = '') {
+  results.push({ id, ok, detail });
+  if (ok) passes++; else failures++;
+  if (!QUIET) console.log(`${ok ? 'ok  ' : 'FAIL'} ${id}${detail ? ' — ' + detail : ''}`);
+}
+let QUIET = false;
+
+/* ------------------------------------------------------------- part 1 */
+async function partOne() {
+  const S = await import(pathToFileURL(path.join(REPO, 'hand-score.js')).href);
+  const surf = surfaceFor(3, 21);
+  const sc = (text, reps, opts, kind) => S.scoreAttempt(write(text, reps, surf, opts), surf, { kind: kind || (text.length > 1 ? 'word' : 'letter'), text: opts.label || text });
+  const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
+
+  for (const L of ['i', 'l', 't']) {
+    const r = sc(L, 8, {});
+    const ms = all(r);
+    check(`S0 ${L}: a perfect set scores 100 on every metric that applies`, r.headline === 100 && Object.values(ms).every((v) => v === null || v === 100), JSON.stringify(ms));
+    check(`S0 ${L}: spacing does not apply to a single letter`, ms.spacing === null);
+  }
+  const t = sc('tilt', 6, { perRow: 3 });
+  check('S0 tilt: a perfect word set scores 100, spacing included', t.headline === 100 && t.metrics.spacing.score === 100, JSON.stringify(all(t)));
+
+  const isolate = (name, text, opts, key, others = 92) => {
+    const r = sc(text, 8, opts);
+    const ms = all(r);
+    const rest = Object.entries(ms).filter(([k, v]) => k !== key && v !== null);
+    check(`S1 ${name}: moves ${key} (${ms[key]}) and leaves the rest ≥ ${others}`, ms[key] != null && ms[key] < 90 && rest.every(([, v]) => v >= others), JSON.stringify(ms));
+  };
+  isolate('slant sd 4°', 'l', { slantSd: 4 }, 'slant');
+  isolate('height sd 10%', 'i', { heightSd: 0.1 }, 'xheight');
+  isolate('baseline sd 0.1 xh', 'l', { baselineSd: 0.1 }, 'baseline');
+  {
+    const r = sc('tilt', 6, { perRow: 3, advanceSd: 0.15 });
+    const ms = all(r);
+    check(`S1 spacing sd 0.15 xh: moves spacing (${ms.spacing}); slant, height, baseline, construction untouched`, ms.spacing < 85 && ['slant', 'xheight', 'baseline', 'construction'].every((k) => ms[k] === 100), JSON.stringify(ms));
+  }
+  {
+    const r = sc('t', 8, { construction: ['t', 't', 't1', 't', 't1', 't', 't', 't'] });
+    check(`S1 t built in one stroke twice of eight: construction < 100 and flagged`, r.metrics.construction.score < 100 && /2 of 8 in 1 stroke|6 of 8 in 2 strokes/.test(r.metrics.construction.detail), r.metrics.construction.detail);
+    check('S1 the construction note says one stroke vs two', r.notes.some((n) => /1 stroke/.test(n) && /2 strokes/.test(n)), r.notes.join(' | '));
+  }
+  {
+    const a = sc('n', 8, { shapeSd: 0.02 }).metrics.shape.value;
+    const b = sc('n', 8, { shapeSd: 0.06 }).metrics.shape.value;
+    const c = sc('n', 8, { shapeSd: 0.12 }).metrics.shape.value;
+    check('S1 shape scatter rises with shape noise (n: 0.02 → 0.06 → 0.12 xh)', a < b && b < c, `${a.toFixed(4)} < ${b.toFixed(4)} < ${c.toFixed(4)}`);
+    const r = sc('n', 8, { shapeSd: 0.06, seed: 3 });
+    check('S1 shape noise leaves construction at 100', r.metrics.construction.score === 100);
+  }
+  {
+    const hs = [0, 0.01, 0.02, 0.04, 0.08].map((w) => sc('i', 8, { wobble: w, seed: 11 }).headline);
+    check('S2 the headline never rises as wobble rises', hs.every((h, i) => i === 0 || h <= hs[i - 1]), hs.join(' ≥ '));
+  }
+  {
+    const seg = S.segment(write('l', 10, surf, { perRow: 4 }), surf, { kind: 'letter', text: 'l' });
+    check('S3 ten l across three rows → ten repetitions', seg.reps.length === 10, String(seg.reps.length));
+    const seg2 = S.segment(write('tilt', 6, surf, { perRow: 3 }), surf, { kind: 'word', text: 'tilt' });
+    check('S3 six tilt over two rows → six words of four letters', seg2.reps.length === 6 && seg2.reps.every((r) => r.letters.length === 4), seg2.reps.map((r) => r.letters.length).join(','));
+    const seg3 = S.segment(write('i', 5, surf, {}), surf, { kind: 'letter', text: 'i' });
+    check('S3 an i and its dot are one repetition', seg3.reps.length === 5 && seg3.reps.every((r) => r.strokes.length === 2));
+    const r = S.scoreAttempt(write('llllll', 4, surf, { perRow: 2, advance: 0.5 }), surf, { kind: 'rhythm', text: 'llllll' });
+    check('S3 a rhythm drill compares letters (24 units) and spaces within rows', r.units.length === 24 && r.metrics.spacing.score === 100, `${r.units.length} units`);
+  }
+  {
+    const r = sc('l', 8, { wobble: 0.02 });
+    const unit = r.units[0];
+    const frame = r.overlay.frames[0];
+    check('S3 the overlay keeps every raw sample (no resampling of the ink)', frame.reduce((n, s) => n + s.pts.length, 0) === unit.strokes.reduce((n, s) => n + s.uv.length, 0));
+    check('S3 a median is drawn when the set shares one construction', Array.isArray(r.overlay.median) && r.overlay.median.length === 1);
+  }
+
+  // S4: source discipline
+  const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
+  for (const f of ['hand-ink.js', 'hand.js']) {
+    const src = strip(fs.readFileSync(path.join(REPO, f), 'utf8'));
+    const bad = ['quadraticCurveTo', 'bezierCurveTo', 'arcTo', '.arc(', '.ellipse(', 'getPredictedEvents', 'Path2D'].filter((w) => src.includes(w));
+    check(`S4 ${f} never draws a curve or uses predicted points`, bad.length === 0, bad.join(', '));
+  }
+  {
+    const src = strip(fs.readFileSync(path.join(REPO, 'hand-ink.js'), 'utf8'));
+    check('S4 hand-ink.js line width never reads pressure', !/lineWidth\s*=\s*[^;]*pressure/.test(src) && !/pressure[^;\n]*lineWidth/.test(src));
+    check('S4 hand-ink.js reads getCoalescedEvents', src.includes('getCoalescedEvents()'));
+  }
+}
+
+/* ------------------------------------------------------------- part 2 */
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.ico': 'image/x-icon' };
+function serve(overrides = {}) {
+  return new Promise((resolve) => {
+    const srv = http.createServer((req, res) => {
+      const u = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+      const rel = u === '/' ? 'index.html' : u.slice(1);
+      if (overrides[rel] != null) { res.writeHead(200, { 'content-type': MIME[path.extname(rel)] || 'text/plain' }); res.end(overrides[rel]); return; }
+      const f = path.join(REPO, rel);
+      if (!f.startsWith(REPO) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end(); return; }
+      res.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' });
+      fs.createReadStream(f).pipe(res);
+    });
+    srv.listen(0, '127.0.0.1', () => resolve(srv));
+  });
+}
+
+/* Counts what the page draws on its INK canvas. Installed before any page
+   script, on the prototype, so the page cannot route around it. */
+const COUNTER = `(() => {
+  const P = CanvasRenderingContext2D.prototype;
+  const log = { moveTo: 0, lineTo: 0, curves: 0, pts: [], widths: [], strokes: 0 };
+  window.__inkLog = log;
+  window.__inkReset = () => { log.moveTo = 0; log.lineTo = 0; log.curves = 0; log.pts = []; log.widths = []; log.strokes = 0; };
+  const isInk = (ctx) => ctx.canvas && ctx.canvas.classList && ctx.canvas.classList.contains('hd-ink');
+  const wrap = (name, fn) => { const orig = P[name]; P[name] = function (...a) { if (isInk(this)) fn(this, a); return orig.apply(this, a); }; };
+  wrap('moveTo', (c, a) => { log.moveTo++; log.pts.push(['M', a[0], a[1]]); });
+  wrap('lineTo', (c, a) => { log.lineTo++; log.pts.push(['L', a[0], a[1]]); });
+  for (const n of ['quadraticCurveTo', 'bezierCurveTo', 'arcTo', 'arc', 'ellipse', 'roundRect']) wrap(n, () => { log.curves++; });
+  wrap('stroke', (c) => { log.strokes++; log.widths.push(c.lineWidth); });
+})();`;
+
+async function browserRun(overrides, opts = {}) {
+  const { chromium } = require('playwright');
+  const srv = await serve(overrides);
+  const base = `http://127.0.0.1:${srv.address().port}`;
+  const browser = await chromium.launch({ executablePath: findChromium(), args: ['--no-sandbox'] });
+  const ctx = await browser.newContext({ viewport: { width: 1180, height: 820 }, deviceScaleFactor: 1 });
+  await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
+  await ctx.addInitScript(COUNTER);
+  await ctx.addInitScript(`try { if (!localStorage.getItem('hand.settings.v1')) localStorage.setItem('hand.settings.v1', JSON.stringify({ pxPerMm: 5.2, calibrated: true, keySeen: true })); } catch {}`);
+  if (opts.segments) await ctx.addInitScript(`window.viewport = { segments: [ { left: 0, top: 0, width: 586, height: 820, x: 0, y: 0 }, { left: 594, top: 0, width: 586, height: 820, x: 594, y: 0 } ] };`);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  const cdp = await ctx.newCDPSession(page);
+  try { return await opts.body({ page, base, cdp, errors, ctx }); }
+  finally { await browser.close(); srv.close(); }
+}
+
+/* A trusted pen stroke through CDP, one dispatch per sample. */
+async function penStroke(cdp, pts, { pressure = (i) => 0.5, pointerType = 'pen' } = {}) {
+  const ev = (type, p, i) => cdp.send('Input.dispatchMouseEvent', {
+    type, x: p[0], y: p[1], button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1,
+    pointerType, force: pressure(i), tiltX: 12, tiltY: -20, twist: 0,
+  });
+  await ev('mousePressed', pts[0], 0);
+  for (let i = 1; i < pts.length; i++) await ev('mouseMoved', pts[i], i);
+  await ev('mouseReleased', pts[pts.length - 1], pts.length - 1);
+}
+async function touchStroke(cdp, pts) {
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: pts[0][0], y: pts[0][1], id: 1 }] });
+  for (let i = 1; i < pts.length; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: pts[i][0], y: pts[i][1], id: 1 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+async function surfaceOrigin(page) { return page.evaluate(() => { const r = document.querySelector('.hd-ink').getBoundingClientRect(); return [r.left, r.top]; }); }
+async function geometry(page) { return page.evaluate(() => ({ xh: __hand.surface.xh, baselines: __hand.surface.baselines })); }
+
+/* Write a fixture's strokes onto the page as pen strokes. */
+async function writeFixture(page, cdp, text, reps, opts) {
+  const [ox, oy] = await surfaceOrigin(page);
+  const g = await geometry(page);
+  const strokes = write(text, reps, { xh: g.xh, baselines: g.baselines, left: 24 }, opts);
+  for (const s of strokes) await penStroke(cdp, s.samples.map((q) => [ox + q[0], oy + q[1]]));
+  return strokes;
+}
+
+async function partTwo(overrides = {}, only = null) {
+  const want = (id) => !only || only.some((o) => id.startsWith(o));
+  await browserRun(overrides, { body: async ({ page, base, cdp, errors }) => {
+    await page.goto(`${base}/hand.html`);
+    await page.waitForSelector('#lessonList li');
+    if (want('P0')) {
+      const n = await page.locator('#lessonList li').count();
+      check('P0 the page loads with the ten lessons listed', n === 10, `${n} lessons`);
+    }
+
+    await page.goto(`${base}/hand.html#/drill/L1/l`);
+    await page.waitForFunction(() => window.__hand && __hand.surface && __hand.surface.baselines.length > 0);
+    await page.waitForTimeout(100);
+    const [ox, oy] = await surfaceOrigin(page);
+    const g = await geometry(page);
+
+    // P1-P4: one shaky stroke with a zigzag, varying pressure
+    const b = g.baselines[0];
+    const pts = [];
+    for (let i = 0; i <= 60; i++) pts.push([ox + 80 + (i % 2 ? 1.7 : -1.3) + i * 0.15, oy + b - 2 * g.xh + i * (2 * g.xh / 60)]);
+    await page.evaluate(() => __inkReset());
+    await penStroke(cdp, pts, { pressure: (i) => 0.1 + 0.85 * Math.abs(Math.sin(i / 5)) });
+    const live = await page.evaluate(() => ({ ...__inkLog, pts: __inkLog.pts.length }));
+    const s1 = await page.evaluate(() => __hand.surface.strokes.map((s) => ({ type: s.pointerType, samples: s.samples })));
+    const stroke = s1[s1.length - 1];
+    if (want('P1')) {
+      check('P1 a pen stroke is stored as one stroke of pointerType pen', s1.length === 1 && stroke.type === 'pen', JSON.stringify(s1.map((s) => s.type)));
+      check(`P1 every dispatched sample is stored (${pts.length} dispatched)`, stroke.samples.length === pts.length, `${stroke.samples.length} stored`);
+      // the browser hands pointer coordinates over as float32: one float32 step of the coordinate is the bar
+      const worst = Math.max(...stroke.samples.map((q, i) => Math.max(Math.abs(q[0] - (pts[i][0] - ox)), Math.abs(q[1] - (pts[i][1] - oy)))));
+      check('P1 stored coordinates are the dispatched ones, unmoved (within float32)', worst < 1e-3, `worst ${worst.toExponential(2)} px`);
+      const fieldsOk = stroke.samples.every((q) => q.length === 7 && Number.isFinite(q[2]) && q[3] > 0);
+      check('P1 each sample carries x, y, t, pressure, tiltX, tiltY, twist', fieldsOk, JSON.stringify(stroke.samples[3]));
+      const ts = stroke.samples.map((q) => q[2]);
+      check('P1 timestamps never run backwards', ts.every((t, i) => i === 0 || t >= ts[i - 1]));
+    }
+    if (want('P3')) {
+      check('P3 live drawing issues one lineTo per sample after the first', live.lineTo === pts.length - 1 + 1 /* the first sample is drawn as a dot */ && live.curves === 0, `lineTo ${live.lineTo}, curves ${live.curves}`);
+    }
+    // P2: full redraw
+    await page.evaluate(() => { __inkReset(); __hand.surface.redraw(); });
+    const red = await page.evaluate(() => __inkLog);
+    if (want('P2')) {
+      const n = stroke.samples.length;
+      check('P2 redraw: moveTo + lineTo === captured samples', red.moveTo + red.lineTo === n && red.moveTo === 1, `moveTo ${red.moveTo} + lineTo ${red.lineTo} vs ${n} samples`);
+      const same = red.pts.length === n && red.pts.every((p, i) => p[1] === stroke.samples[i][0] && p[2] === stroke.samples[i][1]);
+      check('P2 redraw: every vertex IS a sample, in order, to the bit', same);
+      check('P2 redraw: no curve, arc or ellipse call on the ink canvas', red.curves === 0, String(red.curves));
+    }
+    if (want('P4')) {
+      const ws = [...new Set([...live.widths, ...red.widths])];
+      const expected = await page.evaluate(() => Math.max(1, __hand.settings().inkWidthMm * __hand.settings().pxPerMm));
+      check('P4 one constant line width while pressure ran 0.1 → 0.95', ws.length === 1 && Math.abs(ws[0] - expected) < 1e-5 /* the canvas stores lineWidth as float32 */, `widths ${ws.join(',')} (expected ${expected})`);
+    }
+
+    // P5: coalesced events (synthetic, with an explicit coalesced list)
+    if (want('P5')) {
+      await page.evaluate(() => __hand.surface.clear());
+      const r = await page.evaluate(([x0, y0]) => {
+        const ink = document.querySelector('.hd-ink');
+        const mk = (type, x, y, t, extra = {}) => new PointerEvent(type, { pointerId: 7, pointerType: 'pen', clientX: x, clientY: y, pressure: 0.4, bubbles: true, cancelable: true, isPrimary: true, ...extra });
+        ink.dispatchEvent(mk('pointerdown', x0, y0));
+        let supported = true;
+        let total = 1;
+        for (let k = 1; k <= 5; k++) {
+          const subs = [0, 1, 2, 3].map((j) => mk('pointermove', x0 + k * 8 + j * 2, y0 + k * 6 + j * 1.5));
+          const e = mk('pointermove', x0 + k * 8 + 6, y0 + k * 6 + 4.5, 0, { coalescedEvents: subs });
+          if (e.getCoalescedEvents().length !== 4) supported = false;
+          ink.dispatchEvent(e);
+          total += 4;
+        }
+        ink.dispatchEvent(mk('pointerup', x0 + 40 + 6, y0 + 30 + 4.5));
+        const s = __hand.surface.strokes[0];
+        return { supported, total, stored: s ? s.samples.length : 0 };
+      }, [ox + 300, oy + g.baselines[0] - g.xh]);
+      check('P5 the browser builds coalesced lists for the test', r.supported);
+      check(`P5 every coalesced sample is stored (${r.total} in 5 moves of 4)`, r.stored === r.total, `${r.stored} stored`);
+    }
+
+    // P6: touch ignored, finger toggle allows it
+    if (want('P6')) {
+      await page.evaluate(() => __hand.surface.clear());
+      await touchStroke(cdp, [[ox + 400, oy + 100], [ox + 420, oy + 130], [ox + 440, oy + 160]]);
+      const n0 = await page.evaluate(() => ({ n: __hand.surface.strokes.length, ignored: __hand.surface.stats.ignored.touch }));
+      check('P6 a touch (palm) writes nothing', n0.n === 0 && n0.ignored > 0, JSON.stringify(n0));
+      await page.evaluate(() => __hand.setSettings({ allowFinger: true }));
+      await touchStroke(cdp, [[ox + 400, oy + 100], [ox + 420, oy + 130], [ox + 440, oy + 160]]);
+      const n1 = await page.evaluate(() => __hand.surface.strokes.map((s) => s.pointerType));
+      check('P6 with the testing toggle on, a finger writes', n1.length === 1 && n1[0] === 'touch', JSON.stringify(n1));
+      await page.evaluate(() => { __hand.setSettings({ allowFinger: false }); __hand.surface.clear(); });
+    }
+
+    // P7: a whole drill: eight l's, score, feedback
+    if (want('P7') || want('P8')) {
+      await page.evaluate(() => __hand.surface.clear());
+      const fx = await writeFixture(page, cdp, 'l', 8, { slantSd: 2.5, wobble: 0.01, perRow: 8, gap: 1.6 });
+      const count = await page.textContent('#drillCount');
+      check('P7 the drill counts eight repetitions as they are written', count.trim() === '8 / 8', count);
+      const totalSamples = fx.reduce((n, s) => n + s.samples.length, 0);
+      await page.evaluate(() => { __inkReset(); __hand.surface.redraw(); });
+      const red = await page.evaluate(() => __inkLog);
+      check(`P7 eight letters: drawn vertices === stored samples (${totalSamples})`, red.moveTo + red.lineTo === totalSamples && red.moveTo === 8, `${red.moveTo} + ${red.lineTo}`);
+      await page.click('#btnScore');
+      await page.waitForFunction(() => location.hash.startsWith('#/review/') && __hand.feedback().result);
+      await page.waitForTimeout(150);
+      const fbv = await page.evaluate(() => {
+        const r = __hand.feedback().result;
+        return { headline: r.headline, units: r.units.length, bars: document.querySelectorAll('#fbBars li').length, text: document.querySelector('#fbHeadline').textContent, median: !!r.overlay.median };
+      });
+      check('P7 the feedback view shows a headline and six bars', Number.isFinite(fbv.headline) && fbv.bars === 6 && fbv.text === String(fbv.headline), JSON.stringify(fbv));
+      check('P7 eight repetitions superimposed with a median', fbv.units === 8 && fbv.median);
+      const inked = await page.evaluate(() => {
+        const c = document.getElementById('fbCanvas'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+        let ink = 0, petrol = 0;
+        for (let i = 0; i < d.length; i += 4) { if (d[i + 3] === 0) continue; if (d[i] > 150 && d[i + 1] > 150) ink++; if (d[i + 1] > 120 && d[i] < 90 && d[i + 2] > 120) petrol++; }
+        return { ink, petrol };
+      });
+      check('P7 the overlay canvas carries ink and the petrol median', inked.ink > 50 && inked.petrol > 20, JSON.stringify(inked));
+      await page.click('#fbStep');
+      const w1 = await page.textContent('#fbWhich');
+      await page.click('#fbNext');
+      const w2 = await page.textContent('#fbWhich');
+      check('P7 step-through moves one repetition at a time', /\d+ \/ 8/.test(w1) && w1 !== w2, `${w1} → ${w2}`);
+      await page.click('#fbReplay');
+      await page.waitForTimeout(120);
+      const cap = await page.textContent('#fbCaption');
+      check('P7 replay runs at recorded speed', /replaying repetition/.test(cap), cap);
+      const hash = await page.evaluate(() => location.hash);
+
+      if (want('P8')) {
+        await page.reload();
+        await page.waitForFunction(() => __hand.feedback().result);
+        const again = await page.evaluate(() => ({ h: __hand.feedback().result.headline, n: __hand.feedback().attempt.strokes.reduce((a, s) => a + s.samples.length, 0) }));
+        check('P8 after a reload the attempt comes back from IndexedDB, every sample', again.n === totalSamples && again.h === fbv.headline, JSON.stringify(again));
+        const prog = await page.evaluate(() => JSON.parse(localStorage.getItem('hand.progress.v1')).drills['L1/l']);
+        check('P8 progress records the best and the attempt count', prog && prog.best === fbv.headline && prog.attempts === 1, JSON.stringify(prog));
+        await page.goto(`${base}/hand.html#/settings`);
+        const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#dataExport')]);
+        const doc = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
+        const a = doc.attempts[0];
+        check('P8 export: one attempt, raw samples as rows of the declared fields', doc.format === 'em-hand' && doc.attempts.length === 1 && a.fields.join() === 'x,y,t,pressure,tiltX,tiltY,twist' && a.strokes.reduce((n, s) => n + s.samples.length, 0) === totalSamples, `${doc.attempts.length} attempts`);
+        check('P8 export carries the surface (px per mm, x-height, baselines)', a.surface && a.surface.pxPerMm === 5.2 && a.surface.baselines.length > 0);
+        void hash;
+      }
+    }
+    if (want('P0')) check('P0 no page errors', errors.length === 0, errors.join(' | '));
+  } });
+
+  if (want('P9')) {
+    await browserRun(overrides, { segments: true, body: async ({ page, base, errors }) => {
+      await page.goto(`${base}/hand.html#/drill/L1/l`);
+      await page.waitForFunction(() => window.__hand && __hand.surface && __hand.surface.css.w > 0);
+      const r = await page.evaluate(() => document.querySelector('.hd-ink').getBoundingClientRect().toJSON());
+      check('P9 with two viewport segments the writing surface sits inside the first panel', r.left >= 0 && r.right <= 586 + 0.5 && r.width > 300, JSON.stringify(r));
+      check('P9 no page errors', errors.length === 0, errors.join(' | '));
+    } });
+  }
+
+  if (want('P10')) {
+    await browserRun(overrides, { body: async ({ page, base }) => {
+      await page.goto(`${base}/hand.html#/calibrate`);
+      await page.waitForSelector('#calCanvas');
+      await page.evaluate(() => { const s = document.getElementById('calScale'); s.value = '7.5'; s.dispatchEvent(new Event('input')); });
+      await page.click('#calSave');
+      const st = await page.evaluate(() => JSON.parse(localStorage.getItem('hand.settings.v1')));
+      check('P10 calibration stores px per mm', st.pxPerMm === 7.5 && st.calibrated === true, JSON.stringify(st));
+      await page.goto(`${base}/hand.html#/drill/L1/i`);
+      await page.waitForFunction(() => window.__hand && __hand.surface && __hand.surface.baselines.length > 0);
+      const xh = await page.evaluate(() => __hand.surface.xh);
+      check('P10 the ruled x-height follows it (4 mm × 7.5 px/mm = 30 px)', Math.abs(xh - 30) < 1e-9, String(xh));
+    } });
+  }
+}
+
+/* ---------------------------------------------------- negative control */
+const MUTANTS = [
+  { id: 'midpoint-quadratic-smoothing', breaks: ['P2', 'P3'], from: 'for (let i = start + 1; i < samples.length; i++) ctx.lineTo(samples[i][0], samples[i][1]);',
+    to: 'for (let i = start + 1; i < samples.length; i++) { const a = samples[i - 1], b = samples[i]; ctx.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); }' },
+  { id: 'collinear-points-simplified', breaks: ['P2'], from: 'for (let i = start + 1; i < samples.length; i++) ctx.lineTo(samples[i][0], samples[i][1]);',
+    to: 'for (let i = start + 1; i < samples.length; i++) { if (i % 3 === 1 && i < samples.length - 1) continue; ctx.lineTo(samples[i][0], samples[i][1]); }' },
+  { id: 'coalesced-samples-dropped', breaks: ['P5'], from: 'let list = typeof e.getCoalescedEvents === \'function\' ? e.getCoalescedEvents() : null;', to: 'let list = null;' },
+  { id: 'pressure-modulates-width', breaks: ['P4'], from: 'ctx.lineWidth = widthPx;   // constant: never pressure, never velocity', to: 'ctx.lineWidth = widthPx * (0.5 + (window.__lastPressure || 0.5));' ,
+    also: { from: '      e.pressure,\n', to: '      (window.__lastPressure = e.pressure),\n' } },
+  { id: 'touch-accepted-as-ink', breaks: ['P6'], from: "if (e.pointerType === 'pen') return true;", to: "if (e.pointerType === 'pen' || e.pointerType === 'touch') return true;" },
+  { id: 'samples-thinned-on-capture', breaks: ['P1'], from: 'for (const c of list) a.samples.push(sampleOf(c));', to: 'for (const c of list) { if (a.samples.length % 4 === 2) continue; a.samples.push(sampleOf(c)); }' },
+];
+
+async function negativeControl() {
+  const src = fs.readFileSync(path.join(REPO, 'hand-ink.js'), 'utf8');
+  let ok = true;
+  for (const m of MUTANTS) {
+    const n = src.split(m.from).length - 1;
+    if (n !== 1) { console.log(`REFUSED ${m.id}: anchor matches ${n} times`); ok = false; continue; }
+    if (m.also && src.split(m.also.from).length - 1 !== 1) { console.log(`REFUSED ${m.id}: second anchor`); ok = false; }
+  }
+  if (!ok) return false;
+  for (const m of MUTANTS) {
+    let mutated = src.replace(m.from, m.to);
+    if (m.also) mutated = mutated.replace(m.also.from, m.also.to);
+    const before = results.length;
+    QUIET = true;
+    await partTwo({ 'hand-ink.js': mutated }, m.breaks);
+    QUIET = false;
+    const mine = results.slice(before);
+    results.length = before;
+    const fired = [...new Set(mine.filter((r) => !r.ok).map((r) => r.id.split(' ')[0]))];
+    const missed = m.breaks.filter((b) => !fired.includes(b));
+    const good = missed.length === 0;
+    console.log(`${good ? 'ok  ' : 'FAIL'} mutant ${m.id}: fired ${fired.join(', ') || 'nothing'}${missed.length ? ' — MISSED ' + missed.join(', ') : ''}`);
+    if (!good) ok = false;
+  }
+  return ok;
+}
+
+(async () => {
+  if (NEG) {
+    const ok = await negativeControl();
+    console.log(ok ? '\nNEGATIVE CONTROL: every mutant was caught by the check that names it' : '\nNEGATIVE CONTROL FAILED');
+    process.exit(ok ? 0 : 1);
+  }
+  console.log('— part 1: the scoring engine (Node)');
+  await partOne();
+  if (!NO_BROWSER) { console.log('— part 2: the page (Chromium, simulated pen)'); await partTwo(); }
+  console.log(`\n${passes} passed, ${failures} failed`);
+  process.exit(failures ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(2); });

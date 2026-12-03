@@ -1,0 +1,109 @@
+/* hand-lessons.js — the /hand curriculum as plain data.
+
+   Edit freely: nothing here is logic. A lesson is a stroke FAMILY (one motor
+   pattern), not a slice of the alphabet. Each lesson is a warm-up rhythm drill,
+   then its letters, then the letters in a word.
+
+   A drill:
+     id       unique inside its lesson
+     kind     'rhythm' | 'letter' | 'word'
+     text     what is written for ONE repetition ('l', 'tilt', 'llllll')
+     reps     how many repetitions to ask for (settings may override)
+     note     one line of guidance shown on the drill screen
+   A lesson:
+     id, title, family, ready (false = listed but not playable yet), drills[]
+     scoring  'consistency' (default) | 'signature' (L9: speed + shape only)
+
+   `zones` says where each glyph lives on the ruled lines. The scoring engine
+   does NOT need it (it finds the body by itself); the feedback copy reads it to
+   say "height" rather than "x-height" for an all-ascender letter like l. */
+
+export const ZONES = {
+  x: 'acemnorsuvwxz',      // body only
+  asc: 'bdhklt',           // rises above the x-line
+  desc: 'gpqy',            // falls below the baseline
+  both: 'fj',              // f: ascender (+ descender in some hands); j: dot + descender
+  dot: 'ij',               // carries a dot
+};
+
+export const LESSONS = [
+  {
+    id: 'L0', title: 'Warm-up rhythm', family: 'rhythm', ready: false,
+    drills: [
+      { id: 'i6', kind: 'rhythm', text: 'iiiiii', reps: 4, note: 'Even spacing, even height.' },
+      { id: 'm6', kind: 'rhythm', text: 'mmmmmm', reps: 4, note: 'Arches the same width every time.' },
+      { id: 'ovals', kind: 'rhythm', text: 'oooooo', reps: 4, note: 'Continuous overlapping ovals.' },
+    ],
+  },
+  {
+    id: 'L1', title: 'Stems', family: 'stems', ready: true,
+    drills: [
+      { id: 'warm', kind: 'rhythm', text: 'llllll', reps: 4, note: 'Pull straight down. Same slant, same gap, every stem.' },
+      { id: 'i', kind: 'letter', text: 'i', reps: 8, note: 'Stem from the dashed line to the baseline, then the dot.' },
+      { id: 'l', kind: 'letter', text: 'l', reps: 8, note: 'One pull from the ascender to the baseline.' },
+      { id: 't', kind: 'letter', text: 't', reps: 8, note: 'Stem shorter than l. Cross it on the dashed line.' },
+      { id: 'tilt', kind: 'word', text: 'tilt', reps: 6, note: 'Keep the four stems parallel and evenly spaced.' },
+    ],
+  },
+  {
+    id: 'L2', title: 'Branching off a stem', family: 'branch', ready: false,
+    drills: [
+      { id: 'warm', kind: 'rhythm', text: 'nnnnnn', reps: 4, note: 'Branch from inside the stem.' },
+      ...'nmhrbp'.split('').map((c) => ({ id: c, kind: 'letter', text: c, reps: 8, note: '' })),
+      { id: 'word', kind: 'word', text: 'hymn', reps: 6, note: '' },
+    ],
+  },
+  {
+    id: 'L3', title: 'The o-family', family: 'o', ready: false,
+    drills: [
+      { id: 'warm', kind: 'rhythm', text: 'oooooo', reps: 4, note: '' },
+      ...'oceadgq'.split('').map((c) => ({ id: c, kind: 'letter', text: c, reps: 8, note: '' })),
+      { id: 'word', kind: 'word', text: 'dog', reps: 6, note: '' },
+    ],
+  },
+  {
+    id: 'L4', title: 'Diagonals', family: 'diag', ready: false,
+    drills: [
+      { id: 'warm', kind: 'rhythm', text: 'vvvvvv', reps: 4, note: '' },
+      ...'vwxykz'.split('').map((c) => ({ id: c, kind: 'letter', text: c, reps: 8, note: '' })),
+      { id: 'word', kind: 'word', text: 'zway', reps: 6, note: '' },
+    ],
+  },
+  {
+    id: 'L5', title: 'Remaining', family: 'rest', ready: false,
+    drills: 'sfju'.split('').map((c) => ({ id: c, kind: 'letter', text: c, reps: 8, note: '' })),
+  },
+  {
+    id: 'L6', title: 'Problem letters', family: 'problem', ready: false,
+    drills: [
+      { id: 'w1', kind: 'letter', text: 'w', reps: 8, note: 'Construction 1: two v’s, pointed.' },
+      { id: 'w2', kind: 'letter', text: 'w', reps: 8, note: 'Construction 2: rounded, one stroke.' },
+      { id: 'w3', kind: 'letter', text: 'w', reps: 8, note: 'Construction 3: crossed middle.' },
+      { id: 'amp', kind: 'letter', text: '&', reps: 8, note: 'The epsilon form.' },
+    ],
+  },
+  {
+    id: 'L7', title: 'Joins in context', family: 'joins', ready: false,
+    drills: ['th', 'ch', 'ck', 'qu', 'fi', 'fl', 'rn', 'm', 'cl', 'd', 'vv', 'w']
+      .map((t, i) => ({ id: `j${i}`, kind: 'word', text: t, reps: 6, note: '' })),
+  },
+  {
+    id: 'L8', title: 'Word endings and full words', family: 'words', ready: false,
+    drills: ['-ing', '-ed', '-ly', 'the', 'quick'].map((t, i) => ({ id: `w${i}`, kind: 'word', text: t, reps: 6, note: '' })),
+  },
+  {
+    id: 'L9', title: 'Signature', family: 'signature', ready: false, scoring: 'signature',
+    drills: [{ id: 'sig', kind: 'word', text: 'signature', reps: 8, note: 'Repeatable at speed. A time limit applies.' }],
+  },
+];
+
+export function findLesson(id) { return LESSONS.find((l) => l.id === id) || null; }
+export function findDrill(lessonId, drillId) {
+  const l = findLesson(lessonId);
+  return l ? l.drills.find((d) => d.id === drillId) || null : null;
+}
+export function drillKey(lessonId, drillId) { return `${lessonId}/${drillId}`; }
+
+/* Letters per repetition, for the spacing metric: a drill's text with the
+   hyphen of a word-ending prompt removed. */
+export function lettersOf(drill) { return drill.text.replace(/^-/, '').length; }

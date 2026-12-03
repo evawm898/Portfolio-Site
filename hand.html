@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Hand — Eva Maskalenko</title>
+<meta name="description" content="Hand — a handwriting practice surface for the Apple Pencil. Raw, unsmoothed ink on ruled lines, and a consistency score that shows the spread across repetitions.">
+<meta name="robots" content="noindex, nofollow">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#060707">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="alternate icon" href="favicon.ico">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="hand.css">
+</head>
+<body>
+<div class="hd-app" id="app">
+
+  <!-- HOME: the lessons, in stroke-family order -->
+  <section class="hd-view hd-page" data-view="home" hidden>
+    <header class="hd-header">
+      <a class="hd-back" href="index.html">&larr; Index</a>
+      <div class="hd-eyebrow">EM / HAND</div>
+      <h1>Hand</h1>
+      <p class="hd-sub">&mdash; handwriting practice for the Apple Pencil. The ink is exactly what the pen did: no smoothing, no tidying, constant width. Each drill compares your repetitions with each other, so the score is about consistency, not about matching a model.</p>
+    </header>
+    <div class="hd-notice" id="calNotice" hidden>
+      <p><span class="hd-glyph">!</span> Not calibrated yet. The ruled lines are sized in millimetres, and this screen&rsquo;s millimetre is unknown until you measure it once against a real ruler.</p>
+      <a class="hd-btn hd-btn--primary" href="#/calibrate">calibrate</a>
+    </div>
+    <ol class="hd-lessons" id="lessonList"></ol>
+    <nav class="hd-foot">
+      <a href="#/settings">settings &amp; data</a>
+      <span class="hd-sep">&mdash;</span>
+      <a href="#/calibrate">calibrate</a>
+    </nav>
+  </section>
+
+  <!-- LESSON: its drills -->
+  <section class="hd-view hd-page" data-view="lesson" hidden>
+    <header class="hd-header">
+      <a class="hd-back" href="#/">&larr; Lessons</a>
+      <div class="hd-eyebrow hd-eyebrow--case" id="lessonEyebrow"></div>
+      <h1 id="lessonTitle"></h1>
+      <p class="hd-sub" id="lessonSub"></p>
+    </header>
+    <ol class="hd-drills" id="drillList"></ol>
+  </section>
+
+  <!-- DRILL: the writing surface -->
+  <section class="hd-view hd-drill" data-view="drill" hidden>
+    <div class="hd-bar">
+      <a class="hd-btn hd-btn--quiet" id="drillBack" href="#/">&larr;</a>
+      <div class="hd-prompt">
+        <span class="hd-prompt-glyph" id="drillGlyph"></span>
+        <span class="hd-prompt-meta"><span id="drillAsk"></span><span class="hd-prompt-note" id="drillNote"></span></span>
+      </div>
+      <output class="hd-count" id="drillCount" aria-live="polite"></output>
+      <div class="hd-actions">
+        <button class="hd-btn" id="btnUndo" type="button">undo</button>
+        <button class="hd-btn" id="btnClear" type="button">clear</button>
+        <button class="hd-btn hd-btn--primary" id="btnScore" type="button">score</button>
+      </div>
+    </div>
+    <div class="hd-key" id="lineKey" hidden>
+      <canvas id="keyCanvas" aria-label="Line key: n h g on the ruled lines"></canvas>
+      <div class="hd-key-text">
+        <p><b>dashed line</b> = the top of the lowercase body. <b>n</b> stops at it, <b>h</b> rises above it, <b>g</b> falls to the dotted line. The solid line is the baseline.</p>
+        <button class="hd-btn" id="keyDone" type="button">got it</button>
+      </div>
+    </div>
+    <div class="hd-surface" id="surfaceHost"></div>
+    <p class="hd-input-note" id="inputNote" hidden></p>
+  </section>
+
+  <!-- FEEDBACK: every repetition on top of the others -->
+  <section class="hd-view hd-page hd-feedback" data-view="feedback" hidden>
+    <header class="hd-header hd-header--tight">
+      <a class="hd-back" id="fbBack" href="#/">&larr; Lesson</a>
+      <div class="hd-eyebrow hd-eyebrow--case" id="fbEyebrow"></div>
+    </header>
+    <div class="hd-fb-grid">
+      <div class="hd-fb-stage">
+        <canvas id="fbCanvas" aria-label="All repetitions superimposed, with their median"></canvas>
+        <div class="hd-fb-controls">
+          <div class="hd-seg" role="group" aria-label="View">
+            <button class="hd-btn hd-btn--chip" id="fbAll" type="button" aria-pressed="true">all</button>
+            <button class="hd-btn hd-btn--chip" id="fbStep" type="button" aria-pressed="false">one at a time</button>
+          </div>
+          <button class="hd-btn" id="fbPrev" type="button" aria-label="Previous repetition">&larr;</button>
+          <output id="fbWhich"></output>
+          <button class="hd-btn" id="fbNext" type="button" aria-label="Next repetition">&rarr;</button>
+          <button class="hd-btn" id="fbReplay" type="button">replay</button>
+          <select id="fbSpeed" aria-label="Replay speed">
+            <option value="0.5">&frac12;&times;</option>
+            <option value="1" selected>1&times;</option>
+            <option value="2">2&times;</option>
+          </select>
+        </div>
+        <p class="hd-fb-caption" id="fbCaption"></p>
+      </div>
+      <div class="hd-fb-side">
+        <div class="hd-headline">
+          <output id="fbHeadline">&mdash;</output>
+          <span class="hd-headline-label">consistency</span>
+        </div>
+        <p class="hd-trend" id="fbTrend"></p>
+        <ul class="hd-bars" id="fbBars"></ul>
+        <ul class="hd-notes" id="fbNotes"></ul>
+        <div class="hd-row">
+          <a class="hd-btn" id="fbAgain" href="#/">write again</a>
+          <a class="hd-btn hd-btn--primary" id="fbNextDrill" href="#/">next drill</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CALIBRATE: this screen's millimetre, measured against a real ruler -->
+  <section class="hd-view hd-page" data-view="calibrate" hidden>
+    <header class="hd-header">
+      <a class="hd-back" href="#/">&larr; Lessons</a>
+      <div class="hd-eyebrow">Calibrate</div>
+      <h1>A real millimetre</h1>
+      <p class="hd-sub">&mdash; hold a ruler flat against the screen with its 0 on the left mark. Move the slider (or drag the end mark) until the on-screen mark below lands on the same number on your ruler. Nothing is assumed about this screen&rsquo;s pixels.</p>
+    </header>
+    <div class="hd-cal">
+      <div class="hd-ctrl">
+        <label for="calLength">length to match</label>
+        <select id="calLength">
+          <option value="50">50 mm</option>
+          <option value="100">100 mm</option>
+          <option value="85.6">85.6 mm (a bank card&rsquo;s long side)</option>
+        </select>
+      </div>
+      <canvas id="calCanvas" aria-label="On-screen ruler"></canvas>
+      <div class="hd-ctrl">
+        <label for="calScale">scale <output id="calScaleOut"></output></label>
+        <div class="hd-row">
+          <button class="hd-btn" id="calMinus" type="button" aria-label="Smaller">&minus;</button>
+          <input type="range" id="calScale" min="2" max="14" step="0.005">
+          <button class="hd-btn" id="calPlus" type="button" aria-label="Larger">+</button>
+        </div>
+      </div>
+      <div class="hd-row">
+        <button class="hd-btn hd-btn--primary" id="calSave" type="button">save calibration</button>
+        <output id="calStatus"></output>
+      </div>
+    </div>
+  </section>
+
+  <!-- SETTINGS & DATA -->
+  <section class="hd-view hd-page" data-view="settings" hidden>
+    <header class="hd-header">
+      <a class="hd-back" href="#/">&larr; Lessons</a>
+      <div class="hd-eyebrow">Settings</div>
+      <h1>Settings &amp; data</h1>
+    </header>
+    <div class="hd-settings">
+      <div class="hd-ctrl"><label for="setXh">x-height <output id="setXhOut"></output></label><input type="range" id="setXh" min="2.5" max="10" step="0.5"></div>
+      <div class="hd-ctrl"><label for="setInk">pen width <output id="setInkOut"></output></label><input type="range" id="setInk" min="0.2" max="1.2" step="0.05"></div>
+      <div class="hd-ctrl"><label for="setThreshold">lesson passes at <output id="setThresholdOut"></output></label><input type="range" id="setThreshold" min="40" max="95" step="1"></div>
+      <div class="hd-ctrl">
+        <label for="setFold">foldable screen</label>
+        <select id="setFold">
+          <option value="auto">auto: one panel if the browser reports a fold</option>
+          <option value="first">always the first panel (left / top half)</option>
+          <option value="second">always the second panel (right / bottom half)</option>
+          <option value="off">whole screen</option>
+        </select>
+      </div>
+      <label class="hd-check"><input type="checkbox" id="setFinger"> allow finger and mouse input (testing only &mdash; the Pencil is the instrument)</label>
+      <div class="hd-row">
+        <a class="hd-btn" href="#/calibrate">recalibrate</a>
+        <button class="hd-btn" id="setKey" type="button">show the line key again</button>
+      </div>
+      <h2>Data</h2>
+      <p class="hd-sub">Everything stays in this browser. Export to move it, or to keep a copy.</p>
+      <div class="hd-row">
+        <button class="hd-btn" id="dataExport" type="button">export all (.json)</button>
+        <label class="hd-btn" for="dataImport">import&hellip;</label>
+        <input type="file" id="dataImport" accept="application/json,.json" hidden>
+        <button class="hd-btn" id="dataClear" type="button">delete all attempts</button>
+      </div>
+      <output class="hd-status" id="dataStatus"></output>
+      <h2>Input</h2>
+      <dl class="hd-diag" id="diag"></dl>
+    </div>
+  </section>
+
+</div>
+<script type="module" src="hand.js"></script>
+</body>
+</html>
