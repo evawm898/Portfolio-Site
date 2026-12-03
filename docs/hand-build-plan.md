@@ -4,7 +4,7 @@ The durable memory of this run. A fresh session reads this FIRST and resumes fro
 Checkpoints are one-line commits made directly to `main`, at the START of an item (claim it) and at
 its END (done + squash sha). Never inside a feature PR.
 
-**NEXT:** F — PR #585 open (head 0a9f17f), gate green locally; wait for CI, squash-merge. Then G (L8 word endings and words).
+**NEXT:** G — L8 word endings and whole words: claim, branch from main carrying the working tree (word width note, L8 data, S12/P18, L8 pins).
 
 ## Backlog (build order; in-app lesson order stays L0–L9)
 
@@ -15,7 +15,7 @@ its END (done + squash sha). Never inside a feature PR.
 | C | Capture mode + versioned JSON export (raw samples, t, pressure, tilt, stroke order, derived SVG paths) | done | ed10b2d | the font is built from this |
 | D | L4 — diagonals: v w x y k z | done | 23e13d0 | |
 | E | L5 — remaining: s f j u | done | f422b7d | |
-| F | L7 — joins: th ch ck qu fi fl + confusables rn/m, cl/d, vv/w with a distinguishability readout | doing | | |
+| F | L7 — joins: th ch ck qu fi fl + confusables rn/m, cl/d, vv/w with a distinguishability readout | done | d7dd5e9 | |
 | G | L8 — word endings and whole words | todo | | |
 | H | L6 — problem letters as a BAKE-OFF: three w constructions, two ampersands; report the most consistent | todo | | do not pick a w in code |
 | I | L9 — signature: time limit per repetition; score shape scatter + total duration only | todo | | |
