@@ -246,3 +246,13 @@
 }
 
 .yd-lede-sub a { color: var(--color-petrol); }
+
+/* ---------- stage 3's covering figure: core-spun beside SCY and DCY ---------- */
+.yd-cover-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); }
+.yd-cover-row .yarn-grid--1 { display: block; border-right: 1px solid var(--color-line); }
+.yd-cover-row .yarn-grid--1 .yarn-panel { border-right: none; }
+.yd-block__note--plain { text-transform: none; letter-spacing: 0; font-size: 12px; }
+@media (max-width: 900px) {
+  .yd-cover-row { grid-template-columns: 1fr; }
+  .yd-cover-row .yarn-grid--1 { border-right: none; border-bottom: 1px solid var(--color-line); }
+}

@@ -1,5 +1,5 @@
 /* ---------------------------------------------------
-   yarn-strength.js — Yarn Characterization §04 (Strength).
+   yarn-strength.js — Yarn Characterization §4.2 (Strength).
    Pure (no DOM): the gate imports it in Node, yarn-strength-ui.js
    draws it.
 

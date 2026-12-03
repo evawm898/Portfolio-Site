@@ -1,6 +1,6 @@
 /* ---------------------------------------------------
    yarn-count.js — yarn count units and the spec-string parser
-   (Yarn Characterization, section 01). Pure: no DOM, so the gate
+   (Yarn Characterization §2.2 and the §5.2 decoder). Pure: no DOM, so the gate
    (tools/verify-yarn-characterization.mjs) imports it in Node and
    the page imports the same file.
 
@@ -105,10 +105,10 @@ export function filamentDiameterUm(dtexPerFilament, density) {
 }
 
 export const PROCESSES = {
-  poy: { label: 'POY', name: 'partially oriented yarn', note: 'Spun fast and only partly drawn. A feedstock for draw-texturing, not a yarn sold for fabric.' },
-  fdy: { label: 'FDY', name: 'fully drawn yarn', note: 'Drawn to full orientation in one step. Flat, smooth and lustrous; no crimp.' },
-  dty: { label: 'DTY', name: 'draw-textured yarn', note: 'POY drawn and false-twist textured. The filaments keep a helical crimp: bulk and some stretch.' },
-  aty: { label: 'ATY', name: 'air-textured yarn', note: 'Filament blown into loops by an air jet. A spun-like, matte hand with little stretch.' }
+  poy: { label: 'POY', name: 'partially oriented yarn' },
+  fdy: { label: 'FDY', name: 'fully drawn yarn' },
+  dty: { label: 'DTY', name: 'draw-textured yarn' },
+  aty: { label: 'ATY', name: 'air-textured yarn' }
 };
 
 /* ---------------------------------------------------

@@ -1,5 +1,5 @@
 /* ---------------------------------------------------
-   yarn-strength-ui.js — Yarn Characterization §04's three tools.
+   yarn-strength-ui.js — Yarn Characterization §4.2's three tools.
    All arithmetic is yarn-strength.js's; this file is DOM only.
 
      [data-ys-units]   tenacity converter (cN/dtex, cN/tex, gf/den, GPa)
@@ -143,7 +143,7 @@ function initCurve(root) {
     const why = [];
     if (!P.synthetic && !P.spun) why.push('Elastane is spun and set differently; draw, heat setting and twist are not offered for it.');
     if (P.spun) why.push('A spun yarn: draw ratio and heat setting are fibre-making levers, so they are off here; twist is the yarn-making one.');
-    if (P.synthetic) why.push('A filament yarn: twist is off here (section 03 shows filament barely uses it).');
+    if (P.synthetic) why.push('A filament yarn: twist is off here (§3.2 shows filament barely uses it).');
     if (st.flaw) why.push('The weak place carries ' + Math.round(FLAW_FRACTION * 100) + '% of the sound yarn’s load, so the whole specimen breaks there, early, with less stretch and far less work.');
     o('why').textContent = why.join(' ');
     root.dataset.ysState = JSON.stringify({ preset: st.preset, draw: st.draw, heatset: st.heatset, twist: st.twist, flaw: st.flaw,

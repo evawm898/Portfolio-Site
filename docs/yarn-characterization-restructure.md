@@ -1,8 +1,50 @@
 # Yarn Characterization — restructure audit and proposal
 
-**Status: PROPOSAL, waiting on Eva.** Nothing on `yarn-characterization.html` has moved. This document audits the
-page as it stands on `main` at `38f3483` (after #573 added §06 *From Spinneret to Texture*) and proposes a new
-order. The one-page visual of the proposed map is `docs/yarn-restructure-map.html` (not linked from the site).
+**Status: APPROVED (Eva, Dec 2) and BUILT** — see *As built* directly below. The rest of this document is the
+audit and proposal as approved, kept unedited so the record of what was ruled stays legible. It audited the page
+as it stood on `main` at `38f3483` (after #573 added §06 *From Spinneret to Texture*). The one-page visual of the
+proposed map is `docs/yarn-restructure-map.html` (not linked from the site).
+
+## As built (Dec 2) — where the build differs from the map, and why
+
+The page follows the map block by block. Where it differs, each difference is listed here.
+
+- **Stage 2 is reordered** to remove the two forward references the map's own order kept (F7, F8).
+  - Proposed: count, notation, staple, plies.
+  - Built: **2.1 filament vs staple · 2.2 counting (+ converter) · 2.3 singles, plies and S/Z · 2.4 notation.**
+  - The notation list now comes after plies, and the count table after staple.
+- **1.4 gives denier a one-line definition at first use** ("grams per 9,000 m; every count unit is in §2.2"),
+  because the approved order puts fineness (stage 1) before counting (stage 2).
+- **3.6 is one three-frame figure plus the air-covering animation**, not four frames in one figure.
+  - The frames are core-spun, SCY S/Z and DCY.
+  - Air covering is an interactive tool with its own controls, so it sits directly under the figure, labelled
+    as the fourth way.
+- **The torque merge is a state of the twist tool's loop.** It adds *Textured yarn* and *Detorque* buttons;
+  Animation 4 is gone. The loop and the YW4 check are in `yarn-twist-ui.js`.
+- **The open questions took the map's defaults:**
+  - Q1: "drawn covered" is merged into air covering.
+  - Q2: twist's effects stay in 3.2.
+  - Q3: the jet spec sheet and air calculator are a fold in stage 5.
+  - Q4: 1.2 and 1.3 show one-line "Coming" stubs.
+  - Q5: the illustrative label is kept.
+  - Q6: microfiber leads with 1 dpf.
+  - Each is one edit to reverse.
+- **New checks.** Each was shown red on a deliberately broken copy, then green:
+  - `verify-yarn-characterization.mjs` **YW4**: a textured loop snarls at a low twist, and detorque opens it.
+  - `verify-yarn-characterization.mjs` **YR1**: the rail stays off over the hero, then marks stage 2.
+  - **YP3** was rewritten. The grids autoplay once, so it now hovers every panel in both grids and records
+    `.is-playing`. Single and plied are not dash-drawn, which is why the old dash count was blind to them.
+- **Gate adjustments:**
+  - The texturing gate opens the "go deeper" folds by their summaries, like a reader.
+  - Its widget list loses `torque`.
+  - Its label-size check reads `[data-yx] svg text`, the animations it was written for.
+- **Scripts:**
+  - `yarn-texturing-ui.js` mounts over `<main>`, so the glossary tooltips work page-wide.
+  - `yarn-diagrams.js` plays every `[data-yarn-grid]`.
+  - `yarn-rail.js` and `yarn-rail.css` are new.
+  - The decoder prints a state's name and links to §3.1. `yarn-count.js` `PROCESSES` lost its notes, so the
+    definitions live in one place.
+- **Textile 101:** four links were retargeted, to `#staple`, `#twist-direction`, `#tex-spin`, and `#units` + `#spec`.
 
 Eva's problem statement: the page feels busy, and it is unclear how the parts line up. Her example is that the
 POY/FDY/DTY/ATY "process states" cards in §01 duplicate part 1 of §06, and that the spec at the top of the page

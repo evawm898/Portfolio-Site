@@ -1,7 +1,10 @@
 /* ---------------------------------------------------
-   yarn-texturing-ui.js — the DOM of §06 "From Spinneret to Texture":
-   Diagrams A–C, Animations 1–7, the crimp-stretch and air-calculator
-   interactives, and the glossary tooltips. The numbers come from
+   yarn-texturing-ui.js — the DOM of stage 3 "From Spinneret to Texture"
+   (and of the air calculator in stage 5): the process map, the jet, the
+   drawing / interlacing / false-twist / ATY / air-covering / DSY
+   animations, the trade-off triangle, the crimp-stretch and air-calculator
+   interactives, and the page-wide glossary tooltips. (The torque loop that
+   was Animation 4 is now a state of the twist tool's loop, yarn-twist-ui.js.) The numbers come from
    yarn-texturing.js (pure).
 
    Every animation goes through one player:
@@ -614,54 +617,6 @@ function falseTwistWidget(root) {
   });
 }
 
-/* ========== Animation 4 · the torque loop ========== */
-function torqueWidget(root) {
-  let detorqued = false, legs = [];
-  return widget(root, {
-    name: 'torque', staticT: 0.4,
-    height: () => 240,
-    controls(st) {
-      st.snarl = 1;
-      bindToggle(root, 'detorque', st, (on, b) => {
-        detorqued = on;
-        b.textContent = on ? 'Detorqued' : 'Detorque';
-        st.out('note', on ? 'Torque taken out: the loop hangs open and flat.' : 'Lively yarn: the loop twists up on itself.');
-      });
-      st.out('note', 'Lively yarn: the loop twists up on itself.');
-    },
-    build(st) {
-      const g = s('g', null, st.svg);
-      const cx = st.W / 2;
-      st.pins = [[cx - 46, 26], [cx + 46, 26]];
-      s('line', { x1: cx - 80, x2: cx + 80, y1: 20, y2: 20, class: 'yx-guide' }, g);
-      legs = [s('path', { class: 'yx-fil yx-fil--a yx-fil--thick' }, g), s('path', { class: 'yx-fil yx-fil--b yx-fil--thick' }, g)];
-      st.pins.forEach(([x, y]) => s('circle', { cx: x, cy: y, r: 4, class: 'yx-pin' }, g));
-    },
-    frame(st, dt) {
-      st.approach('snarl', detorqued ? 0 : 1, 2.2, dt);
-      const k = st.snarl, cx = st.W / 2, N = 46;
-      const bottomOpen = st.H - 20, top = 26;
-      const spin = detorqued ? 0 : st.t * 0.8;
-      legs.forEach((el, side) => {
-        const sgn = side ? 1 : -1, pts = [];
-        for (let i = 0; i <= N; i++) {
-          const q = i / N;   // 0 at the pin, 1 at the bottom of the loop
-          // open: a hanging U
-          const ox = cx + sgn * 46 * Math.cos(q * Math.PI / 2) ** 0.7;
-          const oy = top + (bottomOpen - top) * Math.sin(q * Math.PI / 2);
-          // snarled: the legs meet and wrap round a shorter centre line
-          const yS = lerp(top + 22, st.H - 48, q);
-          const r = 9 * smooth(q * 3);
-          const sx = lerp(cx + sgn * 46, cx, smooth(q * 4)) + r * Math.sin(q * 15 + spin + side * Math.PI);
-          pts.push([lerp(ox, sx, k), lerp(oy, i === 0 ? top : yS, k)]);
-        }
-        pts[0] = [cx + sgn * 46, top];
-        el.setAttribute('d', pathOf(pts));
-      });
-    },
-  });
-}
-
 /* ========== Interactive · crimp into stretch ========== */
 function crimpWidget(root) {
   let geo, path, handle, X, raf = 0, dragging = false;
@@ -1022,10 +977,12 @@ function glossary(scope) {
 }
 
 /* ---------- mount ---------- */
-const section = document.getElementById('texturing');
+// Widgets live in stage 3 and stage 5, and glossary terms anywhere on the page,
+// so both mount over <main>, not over one section.
+const section = document.getElementById('texturing') && document.querySelector('main');
 if (section) {
   const mount = { map: mapWidget, jet: jetWidget, draw: drawWidget, interlace: interlaceWidget, tri: triWidget,
-    falsetwist: falseTwistWidget, torque: torqueWidget, crimp: crimpWidget, aty: atyWidget, cover: coverWidget,
+    falsetwist: falseTwistWidget, crimp: crimpWidget, aty: atyWidget, cover: coverWidget,
     dsy: dsyWidget, calc: calcWidget };
   section.querySelectorAll('[data-yx]').forEach(el => { const f = mount[el.dataset.yx]; if (f) f(el); });
   glossary(section);

@@ -1,5 +1,5 @@
 /* ---------------------------------------------------
-   yarn-twist-ui.js — Yarn Characterization §03's interactive.
+   yarn-twist-ui.js — Yarn Characterization §3.2's interactive (twist, and the page's one torque loop).
    All arithmetic is yarn-twist.js's (and yarn-count.js's); this file
    is DOM only. One state object, one render():
 
@@ -125,7 +125,9 @@ function drawChart(svg, st) {
 function drawSnarl(svg, st) {
   svg.setAttribute('viewBox', '0 0 220 200');
   svg.innerHTML = '';
-  const lively = snarls(st.tm) && st.kind === 'staple';
+  // A textured (false-twisted) yarn is lively whatever the twist slider says,
+  // until it is detorqued (stage 3, §3.4): this is the one torque loop on the page.
+  const lively = st.textured ? !st.detorque : (snarls(st.tm) && st.kind === 'staple');
   if (!st.slack) {
     el('line', { x1: 110, y1: 14, x2: 110, y2: 186, class: 'yt-snarl-strand' }, svg);
     el('text', { x: 110, y: 198, class: 'yt-svg-label', 'text-anchor': 'middle' }, svg, 'held taut');
@@ -134,11 +136,11 @@ function drawSnarl(svg, st) {
   if (!lively) {
     // an open loop: hangs without twisting on itself
     el('path', { d: 'M100,14 L100,110 C100,170 120,170 120,110 L120,14', class: 'yt-snarl-strand' }, svg);
-    el('text', { x: 110, y: 198, class: 'yt-svg-label', 'text-anchor': 'middle' }, svg, 'slack: hangs open');
+    el('text', { x: 110, y: 198, class: 'yt-svg-label', 'text-anchor': 'middle' }, svg, st.textured ? 'detorqued: hangs open' : 'slack: hangs open');
     return { lively, state: 'open' };
   }
   // the loop twists on itself: n crossings, more as twist rises
-  const n = Math.max(2, Math.round((st.tm - 3.4) * 3));
+  const n = st.textured ? 4 : Math.max(2, Math.round((st.tm - 3.4) * 3));
   const top = 14, bot = 150, cx = 110, amp = 7;
   for (const sgn of [1, -1]) {
     const pts = [];
@@ -150,19 +152,21 @@ function drawSnarl(svg, st) {
     el('polyline', { points: pts.join(' '), class: 'yt-snarl-strand' }, svg);
   }
   el('path', { d: 'M' + (cx - amp) + ',' + bot + ' C' + (cx - amp - 6) + ',178 ' + (cx + amp + 6) + ',178 ' + (cx + amp) + ',' + bot, class: 'yt-snarl-strand' }, svg);
-  el('text', { x: 110, y: 198, class: 'yt-svg-label', 'text-anchor': 'middle' }, svg, 'slack: it snarls (' + n + ' turns)');
+  el('text', { x: 110, y: 198, class: 'yt-svg-label', 'text-anchor': 'middle' }, svg, (st.textured ? 'textured: it snarls (' : 'slack: it snarls (') + n + ' turns)');
   return { lively, state: 'snarl', turns: n };
 }
 
 /* ---------- wiring ---------- */
 function init(root) {
-  const st = { kind: 'staple', ne: 30, tm: 3.8, hold: 'tm', slack: false, note: '' };
+  const st = { kind: 'staple', ne: 30, tm: 3.8, hold: 'tm', slack: false, textured: false, detorque: false, note: '' };
   const $ = s => root.querySelector(s);
   const slider = $('[data-yt-tm]');
   const countSel = $('[data-yt-count]');
   const kindBtns = [...root.querySelectorAll('[data-yt-kind]')];
   const holdBtns = [...root.querySelectorAll('[data-yt-hold]')];
   const slackBtn = $('[data-yt-slack]');
+  const texBtn = $('[data-yt-textured]');
+  const detBtn = $('[data-yt-detorque]');
 
   countSel.innerHTML = COUNTS.map(ne => {
     const tex = toTex(ne, 'Ne');
@@ -179,6 +183,8 @@ function init(root) {
     holdBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ytHold === st.hold)));
     slackBtn.textContent = st.slack ? 'Pull it taut' : 'Let it go slack';
     slackBtn.setAttribute('aria-pressed', String(st.slack));
+    if (texBtn) texBtn.setAttribute('aria-pressed', String(st.textured));
+    if (detBtn) { detBtn.disabled = !st.textured; detBtn.setAttribute('aria-pressed', String(st.textured && st.detorque)); }
 
     const out = {
       tm: sig(st.tm, 3), tpm: sig(tpm, 3), tpi: sig(tpiFromTpm(tpm), 3), alpha: sig(alphaTexFromTm(st.tm), 3),
@@ -201,11 +207,14 @@ function init(root) {
       g.closest('.yt-gauge').classList.toggle('is-na', na);
     }
     const sn = drawSnarl($('[data-yt-snarl]'), st);
-    $('[data-yt-snarl-note]').textContent = st.kind === 'filament'
-      ? 'Filament yarns are rarely twisted hard enough to snarl; the loop is drawn as a staple single.'
-      : (sn.lively ? 'At this twist a single stores enough torque to kink back on itself when the tension goes.'
-                   : 'At this twist the stored torque is too small to make the loop kink.');
-    root.dataset.ytState = JSON.stringify({ kind: st.kind, ne: st.ne, tm: +st.tm.toFixed(4), hold: st.hold, slack: st.slack, snarl: sn.state, tpm: +tpm.toFixed(3) });
+    $('[data-yt-snarl-note]').textContent = st.textured
+      ? (st.detorque ? 'Detorqued: S and Z yarns plied, or the torque taken out by an air jet after the set heater, so the loop hangs open and flat.'
+                     : 'A textured yarn: the false twist heat-set into it makes it lively whatever the slider says. Let it go slack and the loop twists up on itself.')
+      : st.kind === 'filament'
+        ? 'Filament yarns are rarely twisted hard enough to snarl; the loop is drawn as a staple single.'
+        : (sn.lively ? 'At this twist a single stores enough torque to kink back on itself when the tension goes.'
+                     : 'At this twist the stored torque is too small to make the loop kink.');
+    root.dataset.ytState = JSON.stringify({ kind: st.kind, ne: st.ne, tm: +st.tm.toFixed(4), hold: st.hold, slack: st.slack, textured: st.textured, detorque: st.detorque, snarl: sn.state, tpm: +tpm.toFixed(3) });
   }
 
   slider.addEventListener('input', () => { st.tm = Number(slider.value); st.note = ''; render(); });
@@ -228,6 +237,13 @@ function init(root) {
   kindBtns.forEach(b => b.addEventListener('click', () => { st.kind = b.dataset.ytKind; render(); }));
   holdBtns.forEach(b => b.addEventListener('click', () => { st.hold = b.dataset.ytHold; render(); }));
   slackBtn.addEventListener('click', () => { st.slack = !st.slack; render(); });
+  if (texBtn) texBtn.addEventListener('click', () => {
+    st.textured = !st.textured;
+    if (st.textured) st.slack = true;     // show the effect at once
+    else st.detorque = false;
+    render();
+  });
+  if (detBtn) detBtn.addEventListener('click', () => { if (st.textured) { st.detorque = !st.detorque; render(); } });
   render();
 }
 

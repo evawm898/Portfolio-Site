@@ -1,5 +1,5 @@
 /* ---------------------------------------------------
-   yarn-twist.js — twist arithmetic for Yarn Characterization §03.
+   yarn-twist.js — twist arithmetic for Yarn Characterization §3.2.
    Pure (no DOM): the gate imports it in Node, the page imports the
    same file (yarn-twist-ui.js draws it).
 

@@ -396,13 +396,36 @@ async function browser() {
     const amb = await page.textContent('[data-yc-out]');
     check('YP2', 'an ambiguous spec is refused in words' + w, /✕ ambiguous/.test(amb), amb);
 
-    // YP3 — the copied diagrams still draw
-    const grid = await page.$('[data-yarn-grid]');
-    const top = await grid.evaluate(e => e.getBoundingClientRect().top + window.scrollY);
-    for (let y = top - 700; y < top + 1200; y += 200) { await page.evaluate(v => window.scrollTo(0, v), y); await page.waitForTimeout(120); }
-    await page.waitForTimeout(3200);
-    const drawn = await page.$$eval('[data-yarn-grid] svg path', ps => ps.filter(p => p.style.strokeDashoffset === '0' || p.style.strokeDashoffset === '0px').length);
-    check('YP3', 'the yarn construction diagrams draw on scroll' + w, drawn >= 30, drawn);
+    // YP3 — the copied diagrams still draw: every grid (singles + plied in §2.3,
+    // core-spun in §3.6's covering figure) plays each of its panels when it
+    // scrolls into view, and replays a panel on hover. A grid autoplays only once,
+    // and earlier checks may already have scrolled past it, so the check scrolls to
+    // it and then hovers every panel: hover replays only once the autoplay has run,
+    // so a panel that plays on hover proves both. Played = the panel took
+    // .is-playing (recorded by a MutationObserver, since the class comes off again
+    // when the build ends); the dash-drawn core-spun wrap must also end drawn.
+    // (Single and plied are not dash-drawn, so a dash count cannot see them.)
+    const grids = await page.$$('[data-yarn-grid]');
+    const per = [];
+    for (const grid of grids) {
+      await grid.evaluate(g => {
+        g.__played = new Set();
+        new MutationObserver(ms => ms.forEach(m => { if (m.target.classList.contains('is-playing')) g.__played.add(m.target.dataset.yarn); }))
+          .observe(g, { subtree: true, attributes: true, attributeFilter: ['class'] });
+      });
+      const top = await grid.evaluate(e => e.getBoundingClientRect().top + window.scrollY);
+      for (let y = top - 700; y < top + 900; y += 200) { await page.evaluate(v => window.scrollTo(0, v), y); await page.waitForTimeout(120); }
+      await page.waitForTimeout(3200);
+      for (const panel of await grid.$$('.yarn-panel')) { await panel.hover(); await page.waitForTimeout(150); }
+      await page.waitForTimeout(3200);
+      per.push(await grid.evaluate(g => ({
+        panels: [...g.querySelectorAll('.yarn-panel')].map(p => p.dataset.yarn),
+        played: [...g.__played],
+        dashDrawn: [...g.querySelectorAll('svg path')].filter(p => p.style.strokeDashoffset === '0' || p.style.strokeDashoffset === '0px').length })));
+    }
+    const allPlayed = per.length === 2 && per.every(g => g.panels.every(t => g.played.includes(t)));
+    const coreDrawn = per.some(g => g.panels.includes('core-spun') && g.dashDrawn >= 5);
+    check('YP3', 'every yarn construction panel plays on scroll, in both grids' + w, allPlayed && coreDrawn, JSON.stringify(per));
 
     // YW — §03 twist panel
     const yt = async () => JSON.parse(await page.getAttribute('[data-yt]', 'data-yt-state'));
@@ -455,7 +478,38 @@ async function browser() {
     check('YW3', 'filament: hairiness reads n/a and the dashed filament curve is active' + w, na && active.length === 1 && /filament/.test(active[0]), na + ' ' + active);
     await page.click('[data-yt-kind="staple"]');
 
-    // YQ — §04 strength tools
+    // YW4 — the one torque loop on the page: a textured yarn snarls whatever the
+    // slider says, and detorque opens it (the old Animation 4, merged in §3.2)
+    await page.locator('[data-yt-tm]').fill('2.5');
+    const detDisabled0 = await page.$eval('[data-yt-detorque]', b => b.disabled);
+    await page.click('[data-yt-textured]');
+    const t1 = await yt();
+    await page.click('[data-yt-detorque]');
+    const t2 = await yt();
+    await page.click('[data-yt-textured]');
+    const t3 = await yt();
+    check('YW4', 'textured yarn snarls at a low TM; detorque opens it; untextured goes back to the twist rule' + w,
+      detDisabled0 && t1.textured && t1.slack && t1.snarl === 'snarl' && t2.detorque && t2.snarl === 'open' && !t3.textured && !t3.detorque && t3.snarl === 'open',
+      JSON.stringify([detDisabled0, t1, t2, t3].map(x => typeof x === 'object' ? { tex: x.textured, det: x.detorque, sn: x.snarl } : x)));
+    if (t3.slack) await page.click('[data-yt-slack]');
+
+    // YR1 — the progress rail: hidden on the hero, marks the stage being read
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.waitForTimeout(300);
+    const railOff = await page.$eval('[data-yc-rail]', r => r.classList.contains('is-off') || r.hidden);
+    await page.evaluate(() => document.getElementById('units').scrollIntoView({ block: 'start', behavior: 'instant' }));
+    await page.waitForTimeout(300);
+    const rail = await page.evaluate(() => ({
+      off: document.querySelector('[data-yc-rail]').classList.contains('is-off'),
+      cur: document.querySelector('[data-yc-rail] [aria-current]')?.dataset.stageLink,
+      now: document.querySelector('[data-yc-rail-now]').textContent }));
+    check('YR1', 'the rail stays off over the hero, then marks stage 2 at §2.2' + w,
+      railOff && !rail.off && rail.cur === '2' && /^2 \/ 5/.test(rail.now), JSON.stringify({ railOff, ...rail }));
+
+    // YQ — §4.2 strength tools (the tenacity converter sits in a closed "go deeper"
+    // fold: open it the way a reader would, by its summary)
+    await page.evaluate(() => document.querySelector('[data-ys-units]').closest('details').scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await page.click('details:has([data-ys-units]) > summary');
     const q = async sel => (await page.textContent(sel)).trim();
     check('YQ1', 'the tenacity converter opens on 4.5 gf/den = 3.97 cN/dtex' + w, (await q('[data-ys-o="cndtex"]')) === '3.97', await q('[data-ys-o="cndtex"]'));
     await page.selectOption('[data-ys-unit]', 'cntex');

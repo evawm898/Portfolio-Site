@@ -1,5 +1,5 @@
 /* ---------------------------------------------------
-   yarn-fineness.js — Yarn Characterization §05 (Filament count &
+   yarn-fineness.js — Yarn Characterization §1.4 and §4.3 (Filament count &
    fineness; the outline's §06). Pure (no DOM): the gate imports it
    in Node, yarn-fineness-ui.js draws it.
 
