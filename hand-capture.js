@@ -1,0 +1,149 @@
+/* hand-capture.js — /hand capture mode: specimen prompts and the specimen
+   export. Pure: no DOM, no storage (the page and tools/verify-hand.mjs both
+   call it).
+
+   WHAT CAPTURE IS FOR. The font. A specimen is a prompt written N times with no
+   scoring at all: the raw samples, in the order the pen made them, are the
+   whole point — stroke order and timing are what a scanned page can never give
+   back. The export carries them untouched, plus DERIVED SVG paths that are the
+   same raw polyline (one vertex per sample, never a curve, never thinned),
+   converted to millimetres for a font tool to read.
+
+   THE EXPORT SCHEMA is versioned (SPECIMEN_SCHEMA). Readers must refuse a
+   newer version rather than half-read it. Version 1:
+
+   {
+     format: 'em-hand-specimens', schemaVersion: 1, exportedAt (ISO),
+     fields: ['x','y','t','pressure','tiltX','tiltY','twist'],
+     units: { x, y, t, pressure, tiltX, tiltY, twist, svg } — what each means,
+     calibration: { pxPerMm, calibrated, xHeightMm, inkWidthMm },
+     specimens: [{
+       id, promptId, set, text, createdAt (ms epoch), timeOrigin (ms epoch of t = 0),
+       device: { userAgent, dpr, coalescedSupported },
+       surface: { xh (px), baselines (px), cssWidth, cssHeight, pxPerMm },
+       strokes: [{ order, pointerType, t0, t1, sampleCount, samples: [[x,y,t,pressure,tiltX,tiltY,twist], …] }],
+       repetitions: [{
+         index, row, strokes: [order, …]   (drawn order),
+         svg: { unit: 'mm', viewBox: 'x y w h', baseline: 0, xHeightMm,
+                paths: [{ stroke: order, d: 'M x y L x y …' }] }
+       }]
+     }]
+   }
+
+   `strokes` is AUTHORITATIVE. `repetitions` is derived by the same segmentation
+   the scoring uses (strokes grouped by where they sit on the page) and can be
+   wrong for a mark made of side-by-side pieces (a double quote) — the raw
+   strokes and their order are always there to regroup. SVG coordinates are in
+   millimetres from the repetition's left edge (x) and its row's baseline (y,
+   DOWN, as SVG draws: an ascender is negative, a descender positive). */
+
+import { segment, unitsOf } from './hand-score.js';
+import { FIELDS } from './hand-score.js';
+
+export const SPECIMEN_FORMAT = 'em-hand-specimens';
+export const SPECIMEN_SCHEMA = 1;
+export const SPECIMEN_REPS = 6;
+
+/* The prompt sets. Data: edit freely. A prompt id is stable (it keys the stored
+   specimens), so rename the text, never the id. */
+const chars = (set, s, reps = SPECIMEN_REPS) => s.split('').map((c) => ({ id: `${set}-${c.codePointAt(0).toString(16)}`, set, text: c, reps }));
+export const SPECIMEN_SETS = [
+  { id: 'lower', title: 'Lowercase', prompts: chars('lower', 'abcdefghijklmnopqrstuvwxyz') },
+  { id: 'upper', title: 'Capitals', prompts: chars('upper', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') },
+  { id: 'figures', title: 'Figures', prompts: chars('figures', '0123456789') },
+  { id: 'punct', title: 'Punctuation', prompts: chars('punct', '.,;:!?\'"-()&@/') },
+  { id: 'words', title: 'Words (joins and spacing)', prompts: [
+    'the', 'and', 'minimum', 'hand', 'sphinx', 'quartz', 'judge', 'vow', 'black', 'jumps',
+  ].map((w) => ({ id: `words-${w}`, set: 'words', text: w, reps: 4 })) },
+];
+export function findPrompt(id) {
+  for (const s of SPECIMEN_SETS) { const p = s.prompts.find((x) => x.id === id); if (p) return p; }
+  return null;
+}
+export function nextPrompt(id) {
+  const all = SPECIMEN_SETS.flatMap((s) => s.prompts);
+  const i = all.findIndex((p) => p.id === id);
+  return i >= 0 && i + 1 < all.length ? all[i + 1] : null;
+}
+/* A prompt as the segmenter reads it: one character is a letter, more a word. */
+export function promptDrill(p) { return { kind: p.text.length > 1 ? 'word' : 'letter', text: p.text, reps: p.reps }; }
+
+const r3 = (x) => Math.round(x * 1000) / 1000;
+/* The raw polyline as SVG path data: M at the first sample, L at every other.
+   One vertex per sample — the same polyline the page draws. */
+export function svgPathOf(samples, toLocal) {
+  let d = '';
+  for (let i = 0; i < samples.length; i++) {
+    const [x, y] = toLocal(samples[i]);
+    d += `${i ? ' L' : 'M'} ${r3(x)} ${r3(y)}`;
+  }
+  return d;
+}
+
+/* One stored specimen → its export record. */
+export function specimenRecord(sp) {
+  const strokes = sp.strokes.map((s, i) => ({
+    order: i, pointerType: s.pointerType,
+    t0: s.samples.length ? s.samples[0][2] : null,
+    t1: s.samples.length ? s.samples[s.samples.length - 1][2] : null,
+    sampleCount: s.samples.length,
+    samples: s.samples,
+  }));
+  const geom = { xh: sp.surface.xh, baselines: sp.surface.baselines };
+  const ppm = sp.surface.pxPerMm;
+  const drill = promptDrill({ text: sp.text, reps: sp.repsAsked });
+  const seg = segment(sp.strokes, geom, drill);
+  const reps = (drill.kind === 'word' ? seg.reps.map((r) => ({ row: r.row, strokes: r.strokes })) : unitsOf(seg, drill))
+    .map((u, index) => {
+      const orders = u.strokes.map((s) => s.index).sort((a, b) => a - b);
+      const base = geom.baselines[u.row];
+      let left = Infinity;
+      for (const o of orders) for (const q of sp.strokes[o].samples) if (q[0] < left) left = q[0];
+      const toLocal = (q) => [(q[0] - left) / ppm, (q[1] - base) / ppm];
+      let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+      const paths = orders.map((o) => {
+        for (const q of sp.strokes[o].samples) {
+          const [x, y] = toLocal(q);
+          if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+        }
+        return { stroke: o, d: svgPathOf(sp.strokes[o].samples, toLocal) };
+      });
+      const pad = 0.5;
+      return {
+        index, row: u.row, strokes: orders,
+        svg: { unit: 'mm', viewBox: `${r3(x0 - pad)} ${r3(y0 - pad)} ${r3(x1 - x0 + 2 * pad)} ${r3(y1 - y0 + 2 * pad)}`, baseline: 0,
+          xHeightMm: r3(geom.xh / ppm), paths },
+      };
+    });
+  return {
+    id: sp.id, promptId: sp.promptId, set: sp.set, text: sp.text, createdAt: sp.createdAt, timeOrigin: sp.timeOrigin,
+    device: sp.device, surface: { xh: geom.xh, baselines: geom.baselines, cssWidth: sp.surface.cssWidth, cssHeight: sp.surface.cssHeight, pxPerMm: ppm },
+    strokes, repetitions: reps,
+  };
+}
+
+export function specimenExport(specimens, settings, now = new Date()) {
+  return {
+    format: SPECIMEN_FORMAT,
+    schemaVersion: SPECIMEN_SCHEMA,
+    exportedAt: now.toISOString(),
+    fields: FIELDS,
+    units: {
+      x: 'CSS px of the writing surface, from its left edge', y: 'CSS px, from its top, DOWN',
+      t: 'ms since timeOrigin (performance.now() at capture)', pressure: '0..1 (0.5 when the device reports none)',
+      tiltX: 'degrees', tiltY: 'degrees', twist: 'degrees',
+      svg: 'mm; x from the repetition\'s left edge, y from its row\'s baseline, DOWN; one vertex per raw sample',
+    },
+    calibration: { pxPerMm: settings.pxPerMm, calibrated: !!settings.calibrated, xHeightMm: settings.xHeightMm, inkWidthMm: settings.inkWidthMm },
+    count: specimens.length,
+    specimens: [...specimens].sort((a, b) => a.createdAt - b.createdAt).map(specimenRecord),
+  };
+}
+
+/* Read a specimen export back (for a future re-import or a font tool's own
+   check): refuse a newer schema whole. */
+export function readSpecimenExport(doc) {
+  if (!doc || doc.format !== SPECIMEN_FORMAT) throw new Error('not a /hand specimen export');
+  if (!(doc.schemaVersion <= SPECIMEN_SCHEMA)) throw new Error(`specimen schema ${doc.schemaVersion} is newer than this reader (${SPECIMEN_SCHEMA})`);
+  return doc;
+}

@@ -31,6 +31,12 @@
          hand-scoring-pins.js for this version, so a scoring change without a
          bump fails here; progress is kept per version (a best never includes
          another version's attempt; an unstamped attempt is version 0)
+     S8  the specimen export (capture mode): versioned schema; every raw
+         sample carried exactly, pressure and tilt included; stroke ORDER is the
+         drawn order (a t's crossbar, drawn second but further left, stays
+         second); each derived SVG path has one vertex per sample, no curve, at
+         the restated millimetre position; repetitions cover every stroke once;
+         a newer schema is refused
    PART 2 (Chromium): the page
      P0  loads, no page errors, lessons listed
      P1  pen strokes (CDP, pointerType 'pen'): every dispatched sample stored
@@ -51,6 +57,9 @@
          unstamped attempt with a higher score is not this version's best, is
          named "not compared", the trend does not mix it in, and its review says
          it was rescored
+     P14 capture mode: a specimen prompt, raw ink (vertices === samples), save
+         stores the strokes as written and scores nothing, the next prompt opens,
+         the export downloads with the schema and one path vertex per sample
 
    --negative-control re-serves broken copies of hand-ink.js (smoothing,
    simplification, dropped coalesced samples, pressure width, touch accepted) and
@@ -60,7 +69,10 @@
    the whole stroke, the bowl measured over the whole letter, a scoring change
    with no version bump) against part one, broken copies of hand-store.js (a
    best across versions) against S7, and broken copies of hand.js (an attempt
-   left unstamped, a trend across versions) against P13.
+   left unstamped, a trend across versions) against P13; broken copies of
+   hand-capture.js (the SVG path thinned, strokes reordered by position,
+   pressure and tilt dropped) against S8, and a capture that scores (hand.js)
+   against P14.
 
    --pin writes this version's missing pins into hand-scoring-pins.js. It never
    overwrites a pin: a change to pinned numbers is a SCORING_VERSION bump. */
@@ -91,11 +103,13 @@ function check(id, ok, detail = '') {
 let QUIET = false;
 
 /* ------------------------------------------------------------- part 1 */
-async function partOne(scoreUrl = pathToFileURL(path.join(REPO, 'hand-score.js')).href, only = null, storeUrl = pathToFileURL(path.join(REPO, 'hand-store.js')).href) {
-  const S = await import(scoreUrl);
-  const L = await import(pathToFileURL(path.join(REPO, 'hand-lessons.js')).href);
-  const ST = await import(storeUrl);
-  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); return; }
+const here = (f) => pathToFileURL(path.join(REPO, f)).href;
+async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl = here('hand-store.js'), captureUrl = here('hand-capture.js')) {
+  const S = await import(scoreUrl || here('hand-score.js'));
+  const L = await import(here('hand-lessons.js'));
+  const ST = await import(storeUrl || here('hand-store.js'));
+  const C = await import(captureUrl || here('hand-capture.js'));
+  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); return; }
   const surf = surfaceFor(3, 21);
   const sc = (text, reps, opts, kind) => S.scoreAttempt(write(text, reps, surf, opts), surf, { kind: kind || (text.length > 1 ? 'word' : 'letter'), text: opts.label || text });
   const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
@@ -161,6 +175,7 @@ async function partOne(scoreUrl = pathToFileURL(path.join(REPO, 'hand-score.js')
   await partFive(S, L);
   await partSix(S, L);
   await partSeven(S, L, ST);
+  partEight(C);
 
   // S4: source discipline
   const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
@@ -358,6 +373,55 @@ async function partSeven(S, Lmod, ST) {
   check('S7 the other version is named, not merged (earlier: v0, 2 attempts, best 99)',
     d.earlier.length === 1 && d.earlier[0].version === 0 && d.earlier[0].attempts === 2 && d.earlier[0].best === 99, JSON.stringify(d.earlier));
   check('S7 the summary carries its own shape and the version it was built for', p.schema === ST.PROGRESS_SCHEMA && p.version === 1 && ST.progressIsCurrent(p) && !ST.progressIsCurrent({ drills: {} }));
+}
+
+/* S8: the specimen export. */
+function partEight(C) {
+  const surf = surfaceFor(3, 21);
+  const ppm = 5.2;
+  const mkSp = (text, reps, opts) => ({
+    id: `sp-${text}`, promptId: `p-${text}`, set: 'test', text, repsAsked: reps, createdAt: 1, timeOrigin: 1000,
+    surface: { xh: surf.xh, baselines: surf.baselines, pxPerMm: ppm, cssWidth: 900, cssHeight: 700 },
+    device: { userAgent: 'test', dpr: 2, coalescedSupported: true },
+    strokes: write(text, reps, surf, opts).map((st, i) => ({ pointerType: 'pen', samples: st.samples.map((q, k) => [q[0], q[1], q[2], 0.3 + 0.001 * k, 11 + i, -21, 3]) })),
+  });
+  const t = mkSp('t', 6, { perRow: 3, wobble: 0.01 });
+  const hand = mkSp('hand', 4, { perRow: 2, fit: 0.35 });
+  const doc = JSON.parse(JSON.stringify(C.specimenExport([t, hand], { pxPerMm: ppm, calibrated: true, xHeightMm: 4, inkWidthMm: 0.5 }, new Date(0))));
+  check('S8 the export names its format and schema version', doc.format === C.SPECIMEN_FORMAT && doc.schemaVersion === C.SPECIMEN_SCHEMA && doc.specimens.length === 2 && doc.fields.join() === 'x,y,t,pressure,tiltX,tiltY,twist');
+  const rt = doc.specimens.find((x) => x.text === 't'), rh = doc.specimens.find((x) => x.text === 'hand');
+  const exact = [t, hand].every((sp) => { const r = doc.specimens.find((x) => x.id === sp.id); return r.strokes.length === sp.strokes.length && r.strokes.every((s, i) => s.order === i && JSON.stringify(s.samples) === JSON.stringify(sp.strokes[i].samples) && s.t0 === sp.strokes[i].samples[0][2] && s.sampleCount === sp.strokes[i].samples.length); });
+  check('S8 every raw sample is carried exactly (x, y, t, pressure, tilt, twist), strokes in drawn order', exact);
+  check('S8 repetitions: six t, four hand, every stroke in exactly one', rt.repetitions.length === 6 && rh.repetitions.length === 4 &&
+    [rt, rh].every((r) => r.repetitions.flatMap((x) => x.strokes).sort((a, b) => a - b).join() === r.strokes.map((s) => s.order).join()),
+    `${rt.repetitions.length} t, ${rh.repetitions.length} hand`);
+  check('S8 a t\'s crossbar, drawn second but starting further left, stays second (order is the pen\'s, not the page\'s)',
+    rt.repetitions.every((x) => x.strokes.length === 2 && x.strokes[0] < x.strokes[1] && x.svg.paths[0].stroke === x.strokes[0]), JSON.stringify(rt.repetitions[0].strokes));
+  let bad = null, verts = 0, samples = 0;
+  for (const r of [rt, rh]) for (const rep of r.repetitions) {
+    let left = Infinity;
+    for (const o of rep.strokes) for (const q of r.strokes[o].samples) left = Math.min(left, q[0]);
+    const base = r.surface.baselines[rep.row];
+    for (const pth of rep.svg.paths) {
+      const sm = r.strokes[pth.stroke].samples;
+      const toks = pth.d.trim().split(/\s+/);
+      const cmds = toks.filter((x) => /^[A-Za-z]$/.test(x));
+      verts += cmds.length; samples += sm.length;
+      if (cmds.length !== sm.length || cmds[0] !== 'M' || cmds.slice(1).some((c) => c !== 'L')) { bad = bad || `${r.text} stroke ${pth.stroke}: ${cmds.length} commands for ${sm.length} samples (${[...new Set(cmds)].join('')})`; continue; }
+      for (let i = 0; i < sm.length; i++) {
+        const x = Number(toks[3 * i + 1]), y = Number(toks[3 * i + 2]);
+        if (Math.abs(x - (sm[i][0] - left) / ppm) > 6e-4 || Math.abs(y - (sm[i][1] - base) / ppm) > 6e-4) { bad = bad || `${r.text} stroke ${pth.stroke} vertex ${i} at ${x},${y}`; break; }
+      }
+    }
+  }
+  check(`S8 every derived SVG path has one vertex per raw sample (${verts} === ${samples}), M then L only, each at its millimetre position`, !bad && verts === samples && samples > 0, bad || '');
+  let refused = false;
+  try { C.readSpecimenExport({ ...doc, schemaVersion: C.SPECIMEN_SCHEMA + 1 }); } catch { refused = true; }
+  check('S8 a newer specimen schema is refused whole', refused && C.readSpecimenExport(doc) === doc);
+  const ids = C.SPECIMEN_SETS.flatMap((x) => x.prompts.map((p) => p.id));
+  let walk = 0, cur = C.SPECIMEN_SETS[0].prompts[0];
+  while (cur) { walk++; cur = C.nextPrompt(cur.id); }
+  check(`S8 the prompt sets: ${ids.length} prompts, unique ids, the next-prompt walk visits every one`, new Set(ids).size === ids.length && walk === ids.length && C.SPECIMEN_SETS.every((x) => x.prompts.length > 0));
 }
 
 /* ------------------------------------------------------------- part 2 */
@@ -715,6 +779,57 @@ async function partTwo(overrides = {}, only = null) {
       check('P13 no page errors', errors.length === 0, errors.join(' | '));
     } });
   }
+
+  if (want('P14')) {
+    await browserRun(overrides, { body: async ({ page, base, cdp, errors }) => {
+      await page.goto(`${base}/hand.html#/capture`);
+      await page.waitForFunction(() => document.querySelectorAll('#captureSets .hd-cap-set').length > 0);
+      const sets = await page.evaluate(() => [...document.querySelectorAll('#captureSets .hd-cap-set')].map((d) => d.querySelectorAll('a').length));
+      check('P14 capture lists the specimen sets (lowercase has 26 prompts)', sets.length >= 4 && sets[0] === 26, sets.join(','));
+      await page.click('#captureSets a[href="#/capture/lower-61"]');
+      await page.waitForFunction(() => window.__hand && __hand.surface && __hand.surface.baselines.length > 0 && location.hash === '#/capture/lower-61');
+      await page.waitForTimeout(100);
+      const head = await page.evaluate(() => ({ glyph: document.getElementById('drillGlyph').textContent, btn: document.getElementById('btnScore').textContent }));
+      check('P14 the prompt opens on the writing surface with a save, not a score', head.glyph === 'a' && head.btn === 'save', JSON.stringify(head));
+      const fx = await writeFixture(page, cdp, 'a', 6, { wobble: 0.008, slantSd: 2, perRow: 3, gap: 1.6 });
+      const total = fx.reduce((n, s) => n + s.samples.length, 0);
+      await page.evaluate(() => { __inkReset(); __hand.surface.redraw(); });
+      const red = await page.evaluate(() => __inkLog);
+      check(`P14 six a: drawn vertices === captured samples (${total}), no curve call`, red.moveTo + red.lineTo === total && red.curves === 0, `${red.moveTo} + ${red.lineTo}`);
+      const hashes = [];
+      page.on('framenavigated', () => hashes.push(page.url()));
+      await page.click('#btnScore');
+      // a broken page may go nowhere: wait, but let the checks below report it (a red, never a throw)
+      await page.waitForFunction(() => location.hash === '#/capture/lower-62' || location.hash.startsWith('#/review/'), null, { timeout: 8000 }).catch(() => {});
+      await page.waitForTimeout(150);
+      const db = await page.evaluate(() => new Promise((res) => {
+        const r = indexedDB.open('em-hand');
+        r.onsuccess = () => {
+          const out = {};
+          const t = r.result.transaction(['attempts', 'specimens']);
+          t.objectStore('specimens').getAll().onsuccess = (e) => { out.specimens = e.target.result; };
+          t.objectStore('attempts').getAll().onsuccess = (e) => { out.attempts = e.target.result; };
+          t.oncomplete = () => res(out);
+        };
+      }));
+      const sp = db.specimens[0];
+      check('P14 save stores one specimen with every stroke as written (stroke and sample counts match the pen)',
+        db.specimens.length === 1 && sp.promptId === 'lower-61' && sp.strokes.length === fx.length && sp.strokes.every((s, i) => s.samples.length === fx[i].samples.length && s.samples[0].length === 7),
+        `${db.specimens.length} specimen(s), ${sp && sp.strokes.length} strokes`);
+      const glyphNow = await page.textContent('#drillGlyph');
+      check('P14 capture scores nothing: no attempt stored, no review opened, the next prompt (b) is up',
+        db.attempts.length === 0 && !hashes.some((h) => h.includes('#/review/')) && glyphNow === 'b', `${db.attempts.length} attempts, glyph ${glyphNow}`);
+      await page.goto(`${base}/hand.html#/capture`);
+      await page.waitForFunction(() => /\d+ specimen/.test(document.getElementById('capStatus').textContent));
+      const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#capExport')]);
+      const doc = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
+      const rec = doc.specimens && doc.specimens[0];
+      const cmds = rec ? rec.repetitions.flatMap((r) => r.svg.paths.map((p) => p.d.split(/\s+/).filter((x) => /^[ML]$/.test(x)).length)).reduce((a, b) => a + b, 0) : 0;
+      check(`P14 the export downloads: schema ${doc.schemaVersion}, six repetitions, one path vertex per sample (${cmds} === ${total})`,
+        doc.format === 'em-hand-specimens' && doc.schemaVersion === 1 && rec && rec.repetitions.length === 6 && cmds === total && /^hand-specimens-/.test(dl.suggestedFilename()), dl.suggestedFilename());
+      check('P14 no page errors', errors.length === 0, errors.join(' | '));
+    } });
+  }
 }
 
 /* ---------------------------------------------------- negative control */
@@ -730,6 +845,7 @@ const MUTANTS = [
   { id: 'samples-thinned-on-capture', breaks: ['P1'], from: 'for (const c of list) a.samples.push(sampleOf(c));', to: 'for (const c of list) { if (a.samples.length % 4 === 2) continue; a.samples.push(sampleOf(c)); }' },
   { id: 'attempt-left-unstamped', file: 'hand.js', breaks: ['P13'], from: '    scoringVersion: result.version,\n', to: '' },
   { id: 'trend-compares-across-versions', file: 'hand.js', breaks: ['P13'], from: 'const same = before.filter((x) => store.versionOf(x) === v);', to: 'const same = before;' },
+  { id: 'capture-scores-the-writing', file: 'hand.js', breaks: ['P14'], from: '  if (current.capture) { await saveSpecimen(); return; }\n', to: '' },
 ];
 
 /* Mutants of hand-score.js, judged by part one's S5. */
@@ -742,6 +858,9 @@ const SCORE_MUTANTS = [
   { id: 'bowl-measured-over-the-whole-letter', breaks: ['S6 a g\'s tail'], from: "for (const p of s.uv) if (p[1] >= h.bottom - 0.02 && p[1] <= h.bottom + H + 0.02) {", to: "for (const p of s.uv) {" },
   { id: 'bottom-read-at-every-low-turning-point', breaks: ['S6 e sits on its bottom'], from: "const resting = nearBase.filter((v) => v <= floor + BOTTOM_GROUP);", to: "const resting = nearBase;" },
   { id: 'scoring-changed-without-a-bump', breaks: ['S7 every pinned drill'], from: "  slant: 3,          // degrees", to: "  slant: 3.3,        // degrees" },
+  { id: 'svg-path-thinned', file: 'hand-capture.js', breaks: ['S8 every derived SVG path'], from: 'for (let i = 0; i < samples.length; i++) {\n    const [x, y] = toLocal(samples[i]);', to: 'for (let i = 0; i < samples.length; i += 2) {\n    const [x, y] = toLocal(samples[i]);' },
+  { id: 'strokes-ordered-by-position', file: 'hand-capture.js', breaks: ['S8 a t'], from: 'const orders = u.strokes.map((s) => s.index).sort((a, b) => a - b);', to: 'const orders = [...u.strokes].sort((a, b) => a.bb.x0 - b.bb.x0).map((s) => s.index);' },
+  { id: 'pressure-and-tilt-dropped', file: 'hand-capture.js', breaks: ['S8 every raw sample'], from: '    samples: s.samples,\n  }));', to: '    samples: s.samples.map((q) => q.slice(0, 3)),\n  }));' },
   { id: 'best-compared-across-versions', file: 'hand-store.js', breaks: ['S7 this version'], from: "const v = versionOf(attempt);\n  const d = progress.drills[key]", to: "const v = current;\n  const d = progress.drills[key]" },
 ];
 async function scoreNegativeControl() {
@@ -749,6 +868,7 @@ async function scoreNegativeControl() {
   let ok = true;
   try {
     fs.copyFileSync(path.join(REPO, 'hand-lessons.js'), path.join(dir, 'hand-lessons.js'));
+    fs.copyFileSync(path.join(REPO, 'hand-score.js'), path.join(dir, 'hand-score.js'));
     for (const m of SCORE_MUTANTS) {
       const file = m.file || 'hand-score.js';
       const src = fs.readFileSync(path.join(REPO, file), 'utf8');
@@ -759,7 +879,7 @@ async function scoreNegativeControl() {
       const before = results.length;
       QUIET = true;
       const url = pathToFileURL(f).href;
-      await partOne(file === 'hand-score.js' ? url : undefined, true, file === 'hand-store.js' ? url : undefined);
+      await partOne(file === 'hand-score.js' ? url : undefined, true, file === 'hand-store.js' ? url : undefined, file === 'hand-capture.js' ? url : undefined);
       QUIET = false;
       const mine = results.slice(before);
       results.length = before;

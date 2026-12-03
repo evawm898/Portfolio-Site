@@ -13037,10 +13037,24 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   not counted), where the first stroke starts as a clock position, which way it turns.
 - **The bottom is the LOWEST group of near-baseline turning points** (within 0.25 xh of the lowest): an e starts at
   mid-height and climbs, and that start (the ends are turning points) put its bottom at 0.25 and its body at 0.75.
+- **SCORING_VERSION (hand-score.js) is stamped on every attempt** (`scoringVersion`; unstamped = v0, attempts from before
+  Dec 3). Progress is kept per version (`byVersion`, schema 2, rebuilt from the attempts when older or built under
+  another engine); a best, a trend or a chart never compares across versions, and the other version is named ("not
+  compared: 5 under scoring v0"). **`hand-scoring-pins.js` pins every ready drill's numbers per version** (S7): a change
+  that moves them without a bump fails the gate. `node tools/verify-hand.mjs --pin` only ADDS a version's missing records
+  (a new drill); bumping is how a pinned number changes, and the old version's pins stay. The build plan and its
+  checkpoints are `docs/hand-build-plan.md`.
+- **Capture mode (`#/capture`, `hand-capture.js`) is for the font: specimen prompts, never scored, stored in IndexedDB's
+  `specimens` store (DB v2).** The specimen export (`em-hand-specimens`, `SPECIMEN_SCHEMA` 1, readers refuse a newer one)
+  carries every raw sample (x y t pressure tiltX tiltY twist) and the stroke ORDER as drawn — `strokes` is authoritative;
+  `repetitions` is derived by the scoring's segmentation and carries SVG paths in mm (x from the repetition's left, y
+  from its baseline, down) with ONE vertex per raw sample, M then L only. S8 restates every vertex; a t's crossbar
+  (drawn second, further left) must stay second. The prompt sets are data (stable ids; edit the text, never the id).
 - Gate: `node tools/verify-hand.mjs` (Node scoring checks — S5 is L2's and S6 L3's, each driven by the lesson's own
   data — + Chromium writing with CDP pen events; the ink canvas's `moveTo`/`lineTo` count and coordinates must equal the
-  captured samples) and `--negative-control` (six beautifying mutants of `hand-ink.js`, seven of `hand-score.js` judged
-  by S5/S6). CI: `hand-gate.yml`.
+  captured samples) and `--negative-control` (six beautifying mutants of `hand-ink.js`, eight of `hand-score.js` judged
+  by S5–S7, one of `hand-store.js` (S7), three of `hand-capture.js` (S8), three of `hand.js` (P13, P14)). CI:
+  `hand-gate.yml`.
 
 ## `/knitting-machines` — Field Notes No. 10, "Needle by Needle" (pointer only)
 

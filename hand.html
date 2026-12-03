@@ -35,10 +35,27 @@
     </div>
     <ol class="hd-lessons" id="lessonList"></ol>
     <nav class="hd-foot">
+      <a href="#/capture">capture specimens</a>
+      <span class="hd-sep">&mdash;</span>
       <a href="#/settings">settings &amp; data</a>
       <span class="hd-sep">&mdash;</span>
       <a href="#/calibrate">calibrate</a>
     </nav>
+  </section>
+
+  <!-- CAPTURE: specimen prompts, never scored, kept for the font -->
+  <section class="hd-view hd-page" data-view="capture" hidden>
+    <header class="hd-header">
+      <a class="hd-back" href="#/">&larr; Lessons</a>
+      <div class="hd-eyebrow">Capture</div>
+      <h1>Specimens</h1>
+      <p class="hd-sub">&mdash; write each prompt the number of times it asks. Nothing here is scored. Every stroke is kept as the pen made it, in the order and at the speed you wrote it: that is what the font is built from, and the one thing a scanned page cannot give back.</p>
+    </header>
+    <div id="captureSets"></div>
+    <div class="hd-row">
+      <button class="hd-btn hd-btn--primary" id="capExport" type="button">export specimens (.json)</button>
+      <output class="hd-status" id="capStatus"></output>
+    </div>
   </section>
 
   <!-- LESSON: its drills -->
