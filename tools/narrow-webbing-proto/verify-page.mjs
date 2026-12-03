@@ -1,0 +1,204 @@
+#!/usr/bin/env node
+// verify-page.mjs — Field Notes No. 11, "Pick by Pick" (/narrow-webbing.html), in a real browser at
+// 1280 and 390. Not in CI (no workflow names these files): run it by hand.
+//   NODE_PATH=/opt/node22/lib/node_modules node tools/narrow-webbing-proto/verify-page.mjs
+// Per width:
+//   * no page errors, no horizontal page scroll, every drawing rendered;
+//   * nothing plays before it is scrolled to; on screen it plays; scrolled away it stops and its time
+//     freezes (the players' own t and frame counters, read from window.__nw);
+//   * prefers-reduced-motion: scrolling every drawing into view starts none of them, each still shows a
+//     frame, and a Play press still plays;
+//   * Animation 1: a stage button sets the crank angle inside that stage and pauses; the scrubber pauses;
+//     the readout keeps picks = 2 x insertions; THE HAIRPIN IS PAIRED DOTS in the side slice — every pick
+//     id has exactly two dots, nearer to each other than to the next pair, and the hairpin in the shed is
+//     two dots too; Latch needle off: insertions go up, picks stay 0, and the page says so in words;
+//   * Animation 2: mode 1 draws both wefts in the slice and both layers' ends in the front view; modes
+//     2–5 draw a TODO in all three views and say so, and none of them draws a weft; back to mode 1 redraws;
+//   * Diagram A: an end and a pick can be picked by pointer and by keys; a pick lights two dots in the slice;
+//   * Diagram B: a station zooms (viewBox) and opens its card; Whole machine comes back;
+//   * Animation 3: the sliders move the slice; double mode shows the balance slider and a mismatch is said;
+//   * calculator: m/h per tape = rpm x 60 x 2 / (picks/cm x 100), doubled per space at two levels;
+//   * glossary: terms wrapped in the sections, a definition opens and Escape closes it;
+//   * COLOUR: weft 1 (indigo) and weft 2 (plum) are never told apart by colour alone — every plum stroke is
+//     dashed, every weft-2 dot is hollow and dashed, every mint (binder) stroke is dotted, and every figure
+//     that draws weft 2 also names it in words; no drawing names a hex colour; SVG text is only ink / ink-2 /
+//     dim / petrol (or ground on a petrol fill) — the companions are never text.
+import { createRequire } from 'node:module';
+import { serve, REPO } from './serve.mjs';
+const { chromium } = createRequire(REPO + '/tools/x.mjs')('playwright');
+const { findChromium } = await import(REPO + '/tools/chromium-harness.mjs');
+const { server, base } = serve();
+const url = `${base}/narrow-webbing.html`;
+const b = await chromium.launch({ executablePath: findChromium() });
+let bad = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; };
+const open = async (w, h, extra = {}) => {
+  const page = await b.newPage({ viewport: { width: w, height: h }, ...extra });
+  const errs = []; page.on('pageerror', e => errs.push(String(e))); page.on('console', m => { if (m.type() === 'error' && !/ERR_FAILED/.test(m.text())) errs.push(m.text()); });
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+  await page.goto(url); await page.waitForTimeout(600);
+  return { page, errs };
+};
+const PLAYERS = { machine: '[data-nw="machine"]', cycle: '[data-nw="cycle"]', double: '[data-nw="double"]', vs: '[data-nw="vs"]' };
+const st = (page, n) => page.evaluate(n => { const p = window.__nw[n]; return { t: p.t, playing: p.playing, frames: p.frames }; }, n);
+const settle = page => page.waitForTimeout(700);
+const center = (page, sel) => page.$eval(sel, e => e.scrollIntoView({ block: 'center' }));
+
+for (const [w, h] of [[1280, 900], [390, 844]]) {
+  const phone = w < 600;
+  const { page, errs } = await open(w, h, phone ? { hasTouch: true, isMobile: true } : {});
+  ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${w}px no horizontal page scroll`);
+  const empty = await page.$$eval('[data-nw] svg', ss => ss.filter(s => !s.innerHTML.trim()).length);
+  ok(empty === 0, `${w}px every drawing rendered (${empty} empty)`);
+  for (const n of Object.keys(PLAYERS)) ok(!(await st(page, n)).playing, `${w}px ${n}: not playing before it is scrolled to`);
+  for (const [n, sel] of Object.entries(PLAYERS)) {
+    await center(page, sel); await settle(page);
+    const a = await st(page, n); await page.waitForTimeout(500); const a2 = await st(page, n);
+    ok(a2.playing && a2.frames > a.frames, `${w}px ${n}: plays on screen (${a.frames} -> ${a2.frames} frames)`);
+    await page.evaluate(() => window.scrollTo(0, 0)); await settle(page);
+    const s1 = await st(page, n); await page.waitForTimeout(500); const s2 = await st(page, n);
+    ok(!s2.playing && s1.frames === s2.frames && s1.t === s2.t, `${w}px ${n}: scrolled away, it stops (t ${s1.t.toFixed(3)} frozen)`);
+  }
+
+  // ---- Animation 1 ----
+  await center(page, '[data-nw="cycle"]'); await settle(page);
+  for (const [n, a, z] of [[1, 0, 45], [5, 230, 280], [6, 280, 330]]) {
+    await page.click(`[data-nw="cycle"] [data-nw-stage="${n}"]`);
+    const s = await page.evaluate(() => window.__nw.cycleState);
+    ok(s.stage === n && s.th >= a && s.th < z && !(await st(page, 'cycle')).playing, `${w}px Animation 1: stage ${n} sets the crank angle to ${s.th.toFixed(0)} deg, paused`);
+  }
+  await page.$eval('[data-nw="cycle"] [data-nw-scrub]', e => { e.value = '500'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  const sc = await page.evaluate(() => window.__nw.cycleState);
+  ok(!(await st(page, 'cycle')).playing && sc.n === 2, `${w}px Animation 1: the scrubber pauses and seeks (cycle ${sc.n + 1}, ${sc.th.toFixed(0)} deg)`);
+  ok(sc.picks === 2 * sc.insertions, `${w}px Animation 1: picks in fabric = 2 x insertions (${sc.insertions} -> ${sc.picks})`);
+  const pairs = await page.$eval('[data-nw="cycle"] svg.nw-slice', s => {
+    const by = {}; for (const c of s.querySelectorAll('circle[data-pick]')) (by[c.dataset.pick] ||= []).push(+c.getAttribute('cx'));
+    return by;
+  });
+  const ids = Object.keys(pairs).filter(k => k !== 'new');
+  const allTwo = ids.length >= 4 && ids.every(k => pairs[k].length === 2);
+  const sorted = ids.map(k => pairs[k].sort((a, b2) => a - b2)).sort((a, b2) => a[0] - b2[0]);
+  const inner = Math.max(...sorted.map(p => p[1] - p[0])), outer = Math.min(...sorted.slice(1).map((p, k) => p[0] - sorted[k][1]));
+  ok(allTwo && inner < outer, `${w}px Animation 1: every pick in the side slice is a PAIR of dots (${ids.length} pairs; within ${inner.toFixed(1)} < between ${outer.toFixed(1)})`);
+  await page.click('[data-nw="cycle"] [data-nw-stage="4"]');
+  const nNew = await page.$$eval('[data-nw="cycle"] svg.nw-slice circle[data-pick="new"]', cs => cs.length);
+  ok(nNew === 2, `${w}px Animation 1: the hairpin in the shed is two dots in the slice (${nNew})`);
+  await page.click('[data-nw="cycle"] [data-nw-stage="3"]');
+  ok(await page.$$eval('[data-nw="cycle"] svg.nw-slice [data-part="needle-end"]', cs => cs.length) === 1, `${w}px Animation 1: the weft needle shows end-on in the slice while it is in the shed`);
+  await page.click('[data-nw-latch]');
+  await page.$eval('[data-nw="cycle"] [data-nw-scrub]', e => { e.value = '700'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  const lf = await page.evaluate(() => window.__nw.cycleState);
+  const msgShown = !(await page.$eval('[data-nw-cycle-msg]', e => e.hidden)) && /No pick/.test(await page.$eval('[data-nw-cycle-msg]', e => e.textContent));
+  ok(lf.insertions >= 4 && lf.picks === 0 && msgShown, `${w}px Animation 1: latch needle off -> ${lf.insertions} insertions, ${lf.picks} picks, said in words`);
+  await page.click('[data-nw-latch]');
+  ok(await page.$eval('[data-nw-cycle-msg]', e => e.hidden), `${w}px Animation 1: latch needle back on clears the failure`);
+
+  // ---- Animation 2 ----
+  await center(page, '[data-nw="double"]'); await settle(page);
+  await page.click('[data-nw="double"] [data-nw-stage="4"]');
+  const m1 = await page.evaluate(() => {
+    const el = document.querySelector('[data-nw="double"]');
+    const sl = el.querySelector('svg.nw-slice'), fr = el.querySelector('svg.nw-front');
+    return { w1: sl.querySelectorAll('[data-weft="1"]').length, w2: sl.querySelectorAll('[data-weft="2"]').length, u: fr.querySelectorAll('[data-end="u"]').length, l: fr.querySelectorAll('[data-end="l"]').length, todo: el.querySelectorAll('[data-todo]').length };
+  });
+  ok(m1.w1 > 6 && m1.w2 > 6 && m1.u === 12 && m1.l === 12 && m1.todo === 0, `${w}px Animation 2 mode 1: two wefts in the slice (${m1.w1}/${m1.w2} dots), two layers of ends in front (${m1.u}/${m1.l})`);
+  for (const n of [2, 3, 4, 5]) {
+    await page.click(`[data-nw-mode="${n}"]`);
+    const m = await page.evaluate(() => { const el = document.querySelector('[data-nw="double"]'); return { todo: el.querySelectorAll('[data-todo]').length, wefts: el.querySelectorAll('.nw-dw__grid svg [data-weft]').length, out: el.querySelector('[data-nw-double-out]').textContent }; });
+    ok(m.todo === 3 && m.wefts === 0 && /TODO/.test(m.out), `${w}px Animation 2 mode ${n}: a TODO in all three views, no weft drawn, said in the readout`);
+  }
+  await page.click('[data-nw-mode="1"]');
+  ok(await page.$$eval('[data-nw="double"] [data-todo]', t => t.length) === 0, `${w}px Animation 2: back to mode 1 redraws it`);
+
+  // ---- Diagram A ----
+  await center(page, '[data-nw="anatomy"]'); await settle(page);
+  await page.focus('[data-nw="anatomy"] svg.nw-top'); await page.keyboard.press('ArrowRight');
+  const a1 = await page.evaluate(() => window.__nw.anatomy.sel);
+  ok(a1.kind === 'end' && a1.i === 5, `${w}px Diagram A: an arrow key picks the next end (${JSON.stringify(a1)})`);
+  await page.keyboard.press('ArrowDown');
+  const hi = await page.$$eval('[data-nw="anatomy"] svg.nw-slice circle[data-hi="1"]', cs => cs.length);
+  const out = await page.$eval('[data-nw="anatomy"] [data-nw-out]', e => e.textContent);
+  ok(hi === 2 && /two picks/i.test(out), `${w}px Diagram A: a picked pick lights its two dots in the slice (${hi})`);
+
+  // ---- Diagram B ----
+  await center(page, '[data-nw="machine"]'); await settle(page);
+  const vb0 = await page.$eval('svg.nw-machine__svg', s => s.getAttribute('viewBox'));
+  await page.click('[data-nw="machine"] [data-nw-stations] button[data-i="3"]'); await page.waitForTimeout(700);
+  const vb1 = await page.$eval('svg.nw-machine__svg', s => s.getAttribute('viewBox')), card = await page.$eval('[data-nw-card]', e => e.textContent);
+  ok(vb0 !== vb1 && /W4/.test(card) && /Heald/.test(card), `${w}px Diagram B: a station zooms (${vb0} -> ${vb1}) and opens its card`);
+  await page.click('[data-nw="machine"] [data-nw-stations] button[data-i="-1"]'); await page.waitForTimeout(700);
+  ok(await page.$eval('svg.nw-machine__svg', s => s.getAttribute('viewBox')) === vb0, `${w}px Diagram B: Whole machine comes back`);
+
+  // ---- Animation 3 ----
+  await center(page, '[data-nw="tension"]'); await settle(page);
+  const sl0 = await page.$eval('[data-nw="tension"] svg.nw-slice', s => s.innerHTML);
+  await page.$eval('[data-nw-warp]', e => { e.value = '100'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  ok(sl0 !== await page.$eval('[data-nw="tension"] svg.nw-slice', s => s.innerHTML), `${w}px Animation 3: warp tension redraws the crimp`);
+  await page.click('[data-nw-tmode="double"]');
+  ok(!(await page.$eval('[data-nw-balance-wrap]', e => e.hidden)), `${w}px Animation 3: double mode shows the layer balance`);
+  await page.$eval('[data-nw-balance]', e => { e.value = '80'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  ok(/narrower/.test(await page.$eval('[data-nw-tension-out]', e => e.textContent)), `${w}px Animation 3: a weft-tension mismatch between layers is said`);
+  await page.click('[data-nw-tmode="single"]');
+
+  // ---- calculator ----
+  await center(page, '[data-nw="calc"]'); await settle(page);
+  const c1 = await page.evaluate(() => window.__nw.calc);
+  ok(Math.abs(c1.perTape - c1.V * 60 * 2 / (c1.D * 100)) < 1e-9 && Math.abs(c1.perTape - 60) < 1e-9, `${w}px calculator: ${c1.V} rpm at ${c1.D} picks/cm = ${c1.perTape} m/h per tape`);
+  await page.click('[data-nw-levels="2"]');
+  const c2 = await page.evaluate(() => window.__nw.calc);
+  ok(Math.abs(c2.perSpace - 2 * c2.perTape) < 1e-9, `${w}px calculator: two levels doubles the output per space (${c2.perSpace})`);
+
+  // ---- glossary ----
+  const g = await page.evaluate(() => window.__nw.glossary);
+  ok(g && g.terms >= 40 && g.wrapped >= 40, `${w}px glossary: ${g && g.terms} terms, ${g && g.wrapped} mentions wrapped`);
+  await center(page, '#cycle .km-term');
+  if (phone) await page.tap('#cycle .km-term'); else await page.hover('#cycle .km-term');
+  await page.waitForTimeout(200);
+  const tipOn = await page.$eval('#km-tip', e => !e.hidden && e.textContent.length > 10);
+  await page.keyboard.press('Escape');
+  ok(tipOn && await page.$eval('#km-tip', e => e.hidden), `${w}px glossary: a definition opens, Escape closes it`);
+
+  // ---- colour ----
+  const col = await page.evaluate(() => {
+    const out = { plumSolid: 0, mintSolid: 0, w2filled: 0, w1hollow: 0, hex: 0, badText: [], unnamed: [] };
+    const okText = ['var(--ink)', 'var(--color-ink-2)', 'var(--ink-dim)', 'var(--petrol-bright)', 'var(--black)'];
+    for (const svg of document.querySelectorAll('[data-nw] svg')) {
+      if (/#[0-9a-f]{3,6}\b/i.test(svg.innerHTML)) out.hex++;
+      for (const p of svg.querySelectorAll('[stroke="var(--color-plum)"]')) if (!p.getAttribute('stroke-dasharray')) out.plumSolid++;
+      for (const p of svg.querySelectorAll('[stroke="var(--color-mint)"]')) if (!p.getAttribute('stroke-dasharray')) out.mintSolid++;
+      for (const c of svg.querySelectorAll('[data-weft="2"]')) if (c.getAttribute('fill') !== 'var(--black)' || !c.getAttribute('stroke-dasharray')) out.w2filled++;
+      for (const c of svg.querySelectorAll('[data-weft="1"]')) if (c.getAttribute('fill') !== 'var(--color-indigo)') out.w1hollow++;
+      for (const t of svg.querySelectorAll('text')) if (!okText.includes(t.getAttribute('fill'))) out.badText.push(t.getAttribute('fill'));
+    }
+    // every figure that draws weft 2 names it in words, in the figure or its caption
+    for (const fig of document.querySelectorAll('[data-nw]')) {
+      const has = fig.querySelector('[data-weft="2"], [stroke="var(--color-plum)"]');
+      if (has && !/weft 2|plum, dashed|dashed/i.test(fig.textContent)) out.unnamed.push(fig.dataset.nw);
+    }
+    return out;
+  });
+  ok(col.plumSolid === 0 && col.w2filled === 0 && col.w1hollow === 0, `${w}px colour: every plum stroke is dashed, every weft-2 dot hollow and dashed (${JSON.stringify(col)})`);
+  ok(col.mintSolid === 0, `${w}px colour: every mint (binder) stroke is dotted`);
+  ok(col.unnamed.length === 0, `${w}px colour: every figure drawing weft 2 names it in words (${col.unnamed.join(', ') || 'all named'})`);
+  ok(col.hex === 0 && col.badText.length === 0, `${w}px colour: no hex in drawings, SVG text only ink / ink-2 / dim / petrol (${[...new Set(col.badText)].join(', ')})`);
+  ok(errs.length === 0, `${w}px no page errors (${errs.join(' | ')})`);
+  await page.close();
+}
+
+// reduced motion
+{
+  const { page, errs } = await open(1280, 900, { reducedMotion: 'reduce' });
+  for (const [n, sel] of Object.entries(PLAYERS)) {
+    await center(page, sel); await settle(page);
+    const s = await st(page, n);
+    ok(!s.playing && s.frames >= 1, `reduced motion: ${n} shows a still frame and does not play`);
+  }
+  await center(page, '[data-nw="cycle"]');
+  await page.click('[data-nw="cycle"] [data-nw-play]'); await page.waitForTimeout(400);
+  ok((await st(page, 'cycle')).playing, 'reduced motion: a Play press still plays');
+  ok(errs.length === 0, `reduced motion: no page errors (${errs.join(' | ')})`);
+  await page.close();
+}
+
+await b.close(); server.close();
+console.log(bad ? `\n${bad} FAILED` : '\nall checks passed');
+process.exit(bad ? 1 : 0);

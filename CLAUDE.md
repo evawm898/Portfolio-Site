@@ -13101,3 +13101,26 @@ How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`
   mention per section (00–11) in a `.km-term` with one shared tooltip (hover, focus, tap; Escape closes).
 - Gate: `NODE_PATH=/opt/node22/lib/node_modules node tools/knitting-machines-proto/verify-page.mjs` (1280 and 390:
   playback, offscreen pause, reduced motion, every control, the calculator, the glossary, colour). Not in CI.
+
+## `/narrow-webbing` — Field Notes No. 11, "Pick by Pick" (pointer only)
+
+How narrow-fabric needle looms make webbing (`narrow-webbing.html`, `narrow-webbing.css`, `narrow-webbing.js`,
+`narrow-webbing-engine.js`). Built from Eva's content brief (the claude.ai project doc
+`claude/narrow-webbing-field-note-brief.md`); the companion to No. 10, whose stylesheet it loads and whose latch needle
+(`needleMarkup`), player (`makePlayer`/`bindPlay`) and glossary (`mountGlossary`, now exported with an extra-skip
+argument) it imports, never copies.
+- **One model, three views.** `cycleState(T)` (engine) is the one owner of a weaving cycle: 7 stages over 0–360° (shed
+  opens, needle enters, latch catches, needle withdraws, beat-up, shed change, knit; timing simplified). `topView()`,
+  `sliceView()` (cut along one end; its x IS the top view's y) and `frontView()` draw it, so a scrubber drives synced
+  pictures of one state. A hairpin's two legs share one shed; leg 2 lies nearer the fell; the insertion edge turns leg 2
+  into the next leg 1; the far edge chains each tip through the last.
+- **Colour (rules 6–7).** Warp: ink outline, ground fill. Weft 1 indigo solid, filled dots; weft 2 plum DASHED, hollow
+  dashed dots; binder mint dotted. Every figure that draws weft 2 names it in words; the gate holds all of it.
+- **§6b draws only mode 1 (two separate tapes).** Modes 2–5 render a TODO in all three views and say so: Eva is
+  confirming which double-weft variant her vendor diagram shows (§6a's open question). Do not guess them. The vendor
+  diagram is a reference, never an asset (not embedded, traced or committed).
+- **"(typical; verify)" claims** were kept only where a public source could be cited (from search excerpts: the hosts
+  were unreachable from the session), else cut — the list is in the body of evawm898/Portfolio-Site#589 and the cuts are in the copy.
+- Gate: `NODE_PATH=/opt/node22/lib/node_modules node tools/narrow-webbing-proto/verify-page.mjs` (1280 and 390: playback,
+  reduced motion, paired dots in the slice, latch-off failure, mode TODOs, colour cues, calculator, glossary).
+  Screenshots: `node tools/narrow-webbing-proto/shoot.mjs <dir>` (each hero at start / beat-up / shed change). Not in CI.
