@@ -14,6 +14,7 @@ import { scoreAttempt, segment, unitsOf, LABELS, SCORING_VERSION, distinguishabi
 import { LESSONS, findLesson, findDrill, drillKey, ZONES } from './hand-lessons.js';
 import * as store from './hand-store.js';
 import { SPECIMEN_SETS, findPrompt, nextPrompt, promptDrill, specimenExport } from './hand-capture.js';
+import { weeklySeries, chartSvg, versionBreaks, METRICS, METRIC_LABELS } from './hand-progress.js';
 
 const $ = (id) => document.getElementById(id);
 let settings = store.loadSettings();
@@ -101,12 +102,36 @@ async function route() {
   else if (head === 'review' && a) { show('feedback'); await enterReview(a); }
   else if (head === 'capture' && a && findPrompt(a)) { show('drill'); enterCapture(findPrompt(a)); }
   else if (head === 'capture') { show('capture'); await renderCapture(); }
+  else if (head === 'progress') { show('progress'); await renderProgress(a); }
   else if (head === 'calibrate') { show('calibrate'); enterCalibrate(); }
   else if (head === 'settings') { show('settings'); enterSettings(); }
   else { renderHome(); show('home'); }
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
+
+/* ------------------------------------------------------------- progress */
+/* Weekly means per metric, one line per scoring version (hand-progress.js).
+   `lessonId` narrows to one lesson; absent, every lesson. */
+async function renderProgress(lessonId) {
+  const sel = $('progLesson');
+  if (!sel.options.length) {
+    sel.innerHTML = `<option value="">every lesson</option>` + LESSONS.filter((l) => l.ready).map((l) => `<option value="${l.id}">${l.id} — ${esc(l.title)}</option>`).join('');
+    sel.addEventListener('change', () => { location.hash = sel.value ? `#/progress/${sel.value}` : '#/progress'; });
+  }
+  sel.value = lessonId && findLesson(lessonId) ? lessonId : '';
+  let attempts = [];
+  try { attempts = await store.listAttempts(); } catch { /* none */ }
+  const series = weeklySeries(attempts, (a) => !sel.value || String(a.drillKey).startsWith(`${sel.value}/`));
+  const total = Object.values(series.counts).reduce((n, byWeek) => n + Object.values(byWeek).reduce((m, x) => m + x, 0), 0);
+  const breaks = versionBreaks(series);
+  $('progSummary').textContent = total
+    ? `${total} attempt${total === 1 ? '' : 's'} over ${series.weeks.length} week${series.weeks.length === 1 ? '' : 's'}` +
+      (breaks.length ? ` · scoring changed: ${breaks.map((b) => `v${b.version} from the week of ${b.week}`).join(', ')} — earlier weeks are not compared with later ones` : ` · all under scoring v${series.versions[0]}`)
+    : 'No attempts yet.';
+  $('progCharts').innerHTML = METRICS.filter((k) => series.metrics[k]).map((k) =>
+    `<figure class="hd-chart-fig"><figcaption>${esc(METRIC_LABELS[k])}</figcaption>${chartSvg(series, k, { current: SCORING_VERSION })}</figure>`).join('');
+}
 
 /* ----------------------------------------------------------------- home */
 function lessonPassed(lesson) {

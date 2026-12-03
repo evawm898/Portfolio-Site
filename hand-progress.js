@@ -1,0 +1,120 @@
+/* hand-progress.js — /hand progress charts: each metric over time, weekly,
+   segmented by scoring version. Pure: no DOM, no storage (the page and
+   tools/verify-hand.mjs both call it).
+
+   THE RULE THIS MODULE EXISTS FOR: a score under one scoring version is never
+   compared with a score under another. So a series is kept PER VERSION, a line
+   only ever joins two weeks of the SAME version, and where a later version
+   starts the chart draws a labelled break ("scoring v1 from here"). Two
+   versions in one week are two points, never a mean of both.
+
+   A week starts on MONDAY at local midnight (weekOf). A week's value is the
+   mean of that metric's 0–100 score over the attempts of that week and
+   version that carry it; the headline is a metric like the others here.
+
+   The chart is SVG with straight segments between weekly points — it is a
+   chart, not ink, and draws nothing between two weeks it has no data for
+   except a straight segment within one version. */
+
+import { versionOf } from './hand-store.js';
+
+export const METRICS = ['headline', 'shape', 'duration', 'slant', 'xheight', 'baseline', 'spacing', 'construction'];
+export const METRIC_LABELS = {
+  headline: 'overall', shape: 'shape', duration: 'duration', slant: 'slant', xheight: 'x-height',
+  baseline: 'baseline', spacing: 'spacing', construction: 'construction',
+};
+const DAY = 86400000;
+
+/* The Monday (local) that starts the week holding `ms`, as 'YYYY-MM-DD'. */
+export function weekOf(ms) {
+  const d = new Date(ms);
+  const start = new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const back = (start.getDay() + 6) % 7;            // Monday 0 … Sunday 6
+  start.setDate(start.getDate() - back);
+  const p = (n) => String(n).padStart(2, '0');
+  return `${start.getFullYear()}-${p(start.getMonth() + 1)}-${p(start.getDate())}`;
+}
+function addWeek(key) {
+  const [y, m, d] = key.split('-').map(Number);
+  const t = new Date(y, m - 1, d + 7);
+  return weekOf(t.getTime());
+}
+
+/* attempts → { weeks: [every week from the first to the last, in order],
+   versions: [sorted], metrics: { key: { [version]: [{ week, mean, n }] } },
+   counts: { [version]: { [week]: attempts } } }.
+   `filter(attempt)` (optional) chooses the attempts (a lesson, a drill). */
+export function weeklySeries(attempts, filter = () => true) {
+  const acc = {};          // metric → version → week → [sum, n]
+  const counts = {};
+  const seen = new Set(); const versions = new Set();
+  for (const a of attempts) {
+    if (!filter(a) || !a.scores) continue;
+    const v = versionOf(a), w = weekOf(a.createdAt);
+    seen.add(w); versions.add(v);
+    (counts[v] ||= {})[w] = ((counts[v] || {})[w] || 0) + 1;
+    const vals = { headline: a.scores.headline };
+    for (const [k, m] of Object.entries(a.scores.metrics || {})) vals[k] = m && m.score;
+    for (const [k, x] of Object.entries(vals)) {
+      if (!Number.isFinite(x)) continue;
+      const cell = (((acc[k] ||= {})[v] ||= {})[w] ||= [0, 0]);
+      cell[0] += x; cell[1] += 1;
+    }
+  }
+  const sorted = [...seen].sort();
+  const weeks = [];
+  if (sorted.length) for (let w = sorted[0]; w <= sorted[sorted.length - 1]; w = addWeek(w)) weeks.push(w);
+  const metrics = {};
+  for (const k of METRICS) {
+    if (!acc[k]) continue;
+    metrics[k] = {};
+    for (const [v, byWeek] of Object.entries(acc[k])) {
+      metrics[k][v] = Object.keys(byWeek).sort().map((w) => ({ week: w, mean: byWeek[w][0] / byWeek[w][1], n: byWeek[w][1] }));
+    }
+  }
+  return { weeks, versions: [...versions].sort((x, y) => x - y), metrics, counts };
+}
+
+/* Where each later version starts: [{ version, week }] (the first week that
+   version has any attempt), for every version after the first. */
+export function versionBreaks(series) {
+  const first = {};
+  for (const [v, byWeek] of Object.entries(series.counts)) first[v] = Object.keys(byWeek).sort()[0];
+  return series.versions.slice(1).map((v) => ({ version: v, week: first[v] }));
+}
+
+const r1 = (x) => Math.round(x * 10) / 10;
+/* One metric's chart. Each version's points are one <path> of straight
+   segments (data-version="v"); a version's line never reaches another's.
+   A later version's first week carries a dashed break line labelled with it. */
+export function chartSvg(series, metric, { width = 560, height = 150, current } = {}) {
+  const pad = { l: 34, r: 10, t: 14, b: 22 };
+  const W = width - pad.l - pad.r, H = height - pad.t - pad.b;
+  const weeks = series.weeks, byV = series.metrics[metric] || {};
+  const n = weeks.length;
+  const xAt = (w) => pad.l + (n <= 1 ? W / 2 : (weeks.indexOf(w) / (n - 1)) * W);
+  const yAt = (s) => pad.t + (1 - s / 100) * H;
+  let out = `<svg class="hd-chart" viewBox="0 0 ${width} ${height}" width="100%" role="img" aria-label="${METRIC_LABELS[metric] || metric} by week" data-metric="${metric}">`;
+  for (const g of [0, 50, 100]) {
+    out += `<line class="hd-chart-grid" x1="${pad.l}" x2="${pad.l + W}" y1="${r1(yAt(g))}" y2="${r1(yAt(g))}"/><text class="hd-chart-tick" x="${pad.l - 6}" y="${r1(yAt(g)) + 3}" text-anchor="end">${g}</text>`;
+  }
+  if (n) {
+    out += `<text class="hd-chart-tick" x="${pad.l}" y="${height - 6}">${weeks[0]}</text>`;
+    if (n > 1) out += `<text class="hd-chart-tick" x="${pad.l + W}" y="${height - 6}" text-anchor="end">${weeks[n - 1]}</text>`;
+  }
+  for (const b of versionBreaks(series)) {
+    const x = r1(xAt(b.week));
+    out += `<g class="hd-chart-break" data-break="${b.version}"><line x1="${x}" x2="${x}" y1="${pad.t - 4}" y2="${pad.t + H}"/><text x="${x + 3}" y="${pad.t + 6}">scoring v${b.version} from here</text></g>`;
+  }
+  for (const v of series.versions) {
+    const pts = byV[v];
+    if (!pts || !pts.length) continue;
+    const cls = v === current ? 'hd-chart-line hd-chart-line--current' : 'hd-chart-line';
+    const d = pts.map((p, i) => `${i ? 'L' : 'M'} ${r1(xAt(p.week))} ${r1(yAt(p.mean))}`).join(' ');
+    out += `<path class="${cls}" data-version="${v}" d="${d}"/>`;
+    for (const p of pts) out += `<circle class="${cls}" data-version="${v}" cx="${r1(xAt(p.week))}" cy="${r1(yAt(p.mean))}" r="2.5"><title>v${v} · week of ${p.week} · ${Math.round(p.mean)} (${p.n})</title></circle>`;
+  }
+  return out + '</svg>';
+}
+
+export { DAY };

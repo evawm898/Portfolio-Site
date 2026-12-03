@@ -13076,6 +13076,10 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   that moves them without a bump fails the gate. `node tools/verify-hand.mjs --pin` only ADDS a version's missing records
   (a new drill); bumping is how a pinned number changes, and the old version's pins stay. The build plan and its
   checkpoints are `docs/hand-build-plan.md`.
+- **Progress charts (`#/progress`, `hand-progress.js`, pure):** each metric's MEAN score per week (Monday at local
+  midnight), read from the stored attempts, filterable by lesson. Kept PER SCORING VERSION: a line only joins weeks of
+  one version, a week holding two versions is two points (never their mean), and a dashed break is labelled
+  "scoring vN from here"; the summary names the change. S15 / P21, four mutants.
 - **Capture mode (`#/capture`, `hand-capture.js`) is for the font: specimen prompts, never scored, stored in IndexedDB's
   `specimens` store (DB v2).** The specimen export (`em-hand-specimens`, `SPECIMEN_SCHEMA` 1, readers refuse a newer one)
   carries every raw sample (x y t pressure tiltX tiltY twist) and the stroke ORDER as drawn — `strokes` is authoritative;
