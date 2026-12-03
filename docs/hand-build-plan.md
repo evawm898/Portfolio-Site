@@ -4,7 +4,7 @@ The durable memory of this run. A fresh session reads this FIRST and resumes fro
 Checkpoints are one-line commits made directly to `main`, at the START of an item (claim it) and at
 its END (done + squash sha). Never inside a feature PR.
 
-**NEXT:** L (full export/import): committed locally as 3648dcc; full negative control running; then cherry-pick onto main, PR, CI, merge.
+**NEXT:** L: PR open; wait for CI, squash-merge. Then the final report (backlog complete).
 
 ## Backlog (build order; in-app lesson order stays L0–L9)
 
@@ -21,7 +21,7 @@ its END (done + squash sha). Never inside a feature PR.
 | I | L9 — signature: time limit per repetition; score shape scatter + total duration only | done | 32177b0 | |
 | J | Progress charts — each metric weekly, segmented by scoringVersion | done | 653fe5f | |
 | K | Streaks + configurable daily target | done | fc997ea | |
-| L | Full data export/import as one JSON file | todo | | |
+| L | Full data export/import as one JSON file | doing | | |
 
 ## Per-item loop
 
