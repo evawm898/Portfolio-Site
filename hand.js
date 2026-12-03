@@ -10,7 +10,7 @@
      #/calibrate, #/settings */
 
 import { createSurface, traceStroke, inkStyle, drawRules, ruledRows, viewportSegments, FIELDS, RULE } from './hand-ink.js';
-import { scoreAttempt, segment, unitsOf, LABELS, SCORING_VERSION } from './hand-score.js';
+import { scoreAttempt, segment, unitsOf, LABELS, SCORING_VERSION, distinguishability } from './hand-score.js';
 import { LESSONS, findLesson, findDrill, drillKey, ZONES } from './hand-lessons.js';
 import * as store from './hand-store.js';
 import { SPECIMEN_SETS, findPrompt, nextPrompt, promptDrill, specimenExport } from './hand-capture.js';
@@ -374,7 +374,39 @@ async function enterReview(id) {
     : next.lessonId === attempt.lessonId ? `next: ${next.drill.text}` : `next lesson: ${next.lessonId} ${next.drill.text}`;
   renderScores();
   await renderTrend();
+  await renderPair();
   setMode('all');
+}
+/* A confusable pair (L7: rn/m, cl/d, vv/w): this attempt read against the
+   partner drill's latest attempt — how far apart the writer's two forms are,
+   against the spread of her own repetitions. Said plainly when they are not
+   distinct. */
+async function renderPair() {
+  fb.pair = null;
+  const d = fb.drill, a = fb.attempt;
+  if (!d || !d.pair) return;
+  const partnerDrill = findDrill(a.lessonId, d.pair);
+  let list = [];
+  try { list = await store.listAttempts(drillKey(a.lessonId, d.pair)); } catch { /* none */ }
+  const p = list[list.length - 1];
+  const li = document.createElement('li');
+  li.className = 'hd-pair';
+  if (!p || !partnerDrill) {
+    li.textContent = `Write ${d.pair} too: this drill is read against it — how far apart your ${d.text} and your ${d.pair} are.`;
+  } else {
+    const pr = scoreAttempt(p.strokes, { xh: p.surface.xh, baselines: p.surface.baselines }, partnerDrill);
+    const r = distinguishability(fb.result.units, pr.units);
+    const when = new Date(p.createdAt).toLocaleDateString();
+    if (!r) li.textContent = `Too few repetitions to read ${d.text} against your ${d.pair}.`;
+    else {
+      fb.pair = { partner: d.pair, partnerId: p.id, ...r };
+      const apart = `${(100 * r.cross).toFixed(1)}% of letter size apart, ${r.ratio.toFixed(1)}× the spread of your own repetitions (distinct needs 2×)`;
+      li.textContent = r.distinct
+        ? `${d.text} and ${d.pair} are distinct: against your latest ${d.pair} (${when}) the two forms sit ${apart}.`
+        : `${d.text} and ${d.pair} score as the same shape: against your latest ${d.pair} (${when}) the two forms sit only ${apart}. A reader could take one for the other.`;
+    }
+  }
+  $('fbNotes').append(li);
 }
 /* The drill after this one: the next in the lesson, or after its last drill
    the first drill of the next lesson that is built. */

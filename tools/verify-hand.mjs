@@ -50,6 +50,12 @@
          and descender reach are read and move when they do; s has no
          near-vertical run (slant n/a, said); a baseline shift leaves f's
          ascender reading alone
+     S11 L7 (joins and confusables): every drill perfect; JOINED letters are
+         segmented by the writing's own gaps (six joined rn are six, where the
+         count rule made three) and the join note says how many joined; the
+         confusable pairs are read as distinct (rn/m, cl/d, vv/w, written with
+         noise), a set against itself is not, and an rn written as m scores as
+         the same shape
    PART 2 (Chromium): the page
      P0  loads, no page errors, lessons listed
      P1  pen strokes (CDP, pointerType 'pen'): every dispatched sample stored
@@ -77,6 +83,9 @@
          split slant reading in force, L3's last drill leads to L4
      P16 a full L5 drill (j): vertices === samples (dots included), baseline
          n/a with its reason on the page, the descender note, L4 leads to L5
+     P17 L7's pairs on the page: an rn drill then an m drill; m's review reads
+         itself against the rn (distinct); an rn drill written as m reads as the
+         same shape, said plainly
 
    --negative-control re-serves broken copies of hand-ink.js (smoothing,
    simplification, dropped coalesced samples, pressure width, touch accepted) and
@@ -126,7 +135,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   const L = await import(here('hand-lessons.js'));
   const ST = await import(storeUrl || here('hand-store.js'));
   const C = await import(captureUrl || here('hand-capture.js'));
-  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); return; }
+  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); return; }
   const surf = surfaceFor(3, 21);
   const sc = (text, reps, opts, kind) => S.scoreAttempt(write(text, reps, surf, opts), surf, { kind: kind || (text.length > 1 ? 'word' : 'letter'), text: opts.label || text });
   const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
@@ -195,6 +204,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   partEight(C);
   partNine(S, L);
   partTen(S, L);
+  partEleven(S, L);
 
   // S4: source discipline
   const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
@@ -495,6 +505,42 @@ function partTen(S, Lmod) {
     check('S10 s has no near-vertical run: slant is n/a and says so, the other metrics read', s5.metrics.slant.score === null && /no near-vertical/.test(s5.metrics.slant.detail) && s5.headline === 100);
     check('S10 an x-height letter has no reach note (u)', sc('u', {}).extents === null);
   }
+}
+
+/* S11: L7, joins and the confusable pairs. */
+function partEleven(S, Lmod) {
+  const surf = surfaceFor(3, 21);
+  const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
+  const lesson = Lmod.findLesson('L7');
+  check('S11 L7 is playable with words cut by gaps and the three pairs declared both ways',
+    lesson && lesson.ready && lesson.drills.every((d) => d.words === 'gaps' && d.slantRuns === 'split') &&
+    [['rn', 'm'], ['cl', 'd'], ['vv', 'w']].every(([a, b]) => Lmod.findDrill('L7', a).pair === b && Lmod.findDrill('L7', b).pair === a));
+  for (const d of lesson.drills) {
+    const r = S.scoreAttempt(write(d.text, d.reps, surf, { perRow: 3, fit: 0.3 }), surf, d);
+    const ms = all(r);
+    check(`S11 L7/${d.id} (${d.text}): a perfect set scores 100 on every metric that applies, ${d.reps} units`,
+      r.headline === 100 && r.units.length === d.reps && Object.values(ms).every((v) => v === null || v === 100), `${r.units.length} units ${JSON.stringify(ms)}`);
+  }
+  const rn = Lmod.findDrill('L7', 'rn');
+  {
+    const joined = S.scoreAttempt(write('rn', 6, surf, { perRow: 3, fit: 0.05 }), surf, rn);
+    const counted = S.scoreAttempt(write('rn', 6, surf, { perRow: 3, fit: 0.05 }), surf, { kind: 'word', text: 'rn' });
+    check('S11 six JOINED rn are six repetitions, cut at the writing\'s own gaps (the count rule made three)',
+      joined.units.length === 6 && joined.joins && joined.joins.joined === 6 && counted.units.length === 3 && joined.notes.some((x) => /join \(or touch\) in every one of 6/.test(x)),
+      `gaps ${joined.units.length}, count ${counted.units.length}`);
+    const mixed = S.scoreAttempt(write('rn', 6, surf, { perRow: 3, fit: 0.05 }).concat([]), surf, rn);
+    const apart = S.scoreAttempt(write('rn', 6, surf, { perRow: 3, fit: 0.3 }), surf, rn);
+    check('S11 the same six apart read as six that stand apart', apart.units.length === 6 && apart.joins && apart.joins.joined === 0 && mixed.joins.of === 6);
+  }
+  const units = (text, opts) => S.scoreAttempt(write(text, 6, surf, { perRow: 3, fit: 0.3, ...opts }), surf, Lmod.findDrill('L7', text) || rn).units;
+  const noisy = (seed) => ({ wobble: 0.009, shapeSd: 0.03, seed });
+  const reads = [['rn', 'm'], ['cl', 'd'], ['vv', 'w']].map(([a, b]) => [a, b, S.distinguishability(units(a, noisy(3)), units(b, noisy(5)))]);
+  check('S11 each confusable pair, written with noise, reads as distinct (cross ≥ 2× the own spread)', reads.every(([, , r]) => r && r.distinct && r.ratio >= 2),
+    reads.map(([a, b, r]) => `${a}/${b} ${r ? r.ratio.toFixed(2) : '—'}`).join(', '));
+  const self = ['m', 'd', 'w'].map((x) => S.distinguishability(units(x, noisy(3)), units(x, noisy(9))));
+  check('S11 a set read against another set of the same letter is not distinct (ratio near 1)', self.every((r) => r && !r.distinct && r.ratio < 1.5), self.map((r) => r && r.ratio.toFixed(2)).join(', '));
+  const rnAsM = S.distinguishability(units('rn', { ...noisy(3), construction: ['m'] }), units('m', noisy(5)));
+  check('S11 an rn written as m scores as the same shape', rnAsM && !rnAsM.distinct, rnAsM && rnAsM.ratio.toFixed(2));
 }
 
 /* S8: the specimen export. */
@@ -902,6 +948,37 @@ async function partTwo(overrides = {}, only = null) {
     } });
   }
 
+  if (want('P17')) {
+    await browserRun(overrides, { body: async ({ page, base, cdp, errors }) => {
+      const inkOk = [];
+      const drillAndScore = async (id, text, opts) => {
+        await page.goto(`${base}/hand.html#/drill/L7/${id}`);
+        await page.waitForFunction((t) => window.__hand && __hand.surface && __hand.surface.baselines.length > 0 && document.getElementById('drillGlyph').textContent === t, text);
+        await page.waitForTimeout(100);
+        const fx = await writeFixture(page, cdp, text, 6, { perRow: 3, fit: 0.3, gap: 1.6, ...opts });
+        const total = fx.reduce((n, st) => n + st.samples.length, 0);
+        await page.evaluate(() => { __inkReset(); __hand.surface.redraw(); });
+        const red = await page.evaluate(() => __inkLog);
+        inkOk.push(red.moveTo === fx.length && red.moveTo + red.lineTo === total && red.curves === 0);
+        await page.click('#btnScore');
+        await page.waitForFunction(() => location.hash.startsWith('#/review/') && __hand.feedback().result && document.querySelector('#fbNotes .hd-pair'));
+        return fx;
+      };
+      const first = await drillAndScore('rn', 'rn', { wobble: 0.008, shapeSd: 0.02, seed: 3 });
+      const lone = await page.textContent('#fbNotes .hd-pair');
+      check('P17 an rn with no m yet asks for the m', /Write m too/.test(lone), lone);
+      const fx = await drillAndScore('m', 'm', { wobble: 0.008, shapeSd: 0.02, seed: 5 });
+      const total = fx.reduce((n, s) => n + s.samples.length, 0);
+      const pairM = await page.evaluate(() => ({ text: document.querySelector('#fbNotes .hd-pair').textContent, pair: __hand.feedback().pair }));
+      check('P17 m read against the rn: distinct, with the ratio stated', pairM.pair && pairM.pair.distinct && /^m and rn are distinct/.test(pairM.text) && /× the spread/.test(pairM.text), pairM.text);
+      check(`P17 both drills' ink is raw: drawn vertices === stored samples, one moveTo a stroke, no curve (${first.length} + ${fx.length} strokes, ${total} samples in the m)`, inkOk.length === 2 && inkOk.every(Boolean), JSON.stringify(inkOk));
+      await drillAndScore('rn', 'rn', { wobble: 0.008, shapeSd: 0.02, seed: 7, construction: ['m'] });
+      const same = await page.evaluate(() => ({ text: document.querySelector('#fbNotes .hd-pair').textContent, pair: __hand.feedback().pair }));
+      check('P17 an rn drill written as m: "rn and m score as the same shape", said plainly', same.pair && !same.pair.distinct && /^rn and m score as the same shape/.test(same.text), same.text);
+      check('P17 no page errors', errors.length === 0, errors.join(' | '));
+    } });
+  }
+
   if (want('P16')) {
     await browserRun(overrides, { body: async ({ page, base, cdp, errors }) => {
       await page.goto(`${base}/hand.html#/drill/L5/j`);
@@ -1023,6 +1100,7 @@ const MUTANTS = [
   { id: 'samples-thinned-on-capture', breaks: ['P1'], from: 'for (const c of list) a.samples.push(sampleOf(c));', to: 'for (const c of list) { if (a.samples.length % 4 === 2) continue; a.samples.push(sampleOf(c)); }' },
   { id: 'attempt-left-unstamped', file: 'hand.js', breaks: ['P13'], from: '    scoringVersion: result.version,\n', to: '' },
   { id: 'trend-compares-across-versions', file: 'hand.js', breaks: ['P13'], from: 'const same = before.filter((x) => store.versionOf(x) === v);', to: 'const same = before;' },
+  { id: 'pair-read-against-itself', file: 'hand.js', breaks: ['P17'], from: "const r = distinguishability(fb.result.units, pr.units);", to: "const r = distinguishability(fb.result.units, fb.result.units);" },
   { id: 'capture-scores-the-writing', file: 'hand.js', breaks: ['P14'], from: '  if (current.capture) { await saveSpecimen(); return; }\n', to: '' },
 ];
 
@@ -1040,6 +1118,8 @@ const SCORE_MUTANTS = [
   { id: 'diagonal-runs-not-ended-at-a-turn', breaks: ['S9 v reads its two arms apart'], from: "const DIAG_MIN = 8, DIAG_MAX = 65, DIAG_LEN = 0.4, DIAG_TURN = 25;", to: "const DIAG_MIN = 8, DIAG_MAX = 65, DIAG_LEN = 0.4, DIAG_TURN = 180;" },
   { id: 'hanging-letter-sits-on-its-descender', breaks: ['S10 a j hangs', 'S10 half the j'], from: "const hangs = hanging && !resting.length;", to: "const hangs = false;" },
   { id: 'reach-measured-from-the-ruled-line', breaks: ['S10 f'], from: "    top: vmax - bottom,       // how far", to: "    top: vmax,       // how far" },
+  { id: 'words-cut-by-count', breaks: ['S11 six JOINED rn'], from: "if (k > 1 && drill.words === 'gaps') {", to: "if (false) {" },
+  { id: 'distinct-on-cross-alone', breaks: ['S11 a set read against another set'], from: "const ref = Math.max(wA, wB, SHAPE_FLOOR);", to: "const ref = SHAPE_FLOOR;" },
   { id: 'svg-path-thinned', file: 'hand-capture.js', breaks: ['S8 every derived SVG path'], from: 'for (let i = 0; i < samples.length; i++) {\n    const [x, y] = toLocal(samples[i]);', to: 'for (let i = 0; i < samples.length; i += 2) {\n    const [x, y] = toLocal(samples[i]);' },
   { id: 'strokes-ordered-by-position', file: 'hand-capture.js', breaks: ['S8 a t'], from: 'const orders = u.strokes.map((s) => s.index).sort((a, b) => a - b);', to: 'const orders = [...u.strokes].sort((a, b) => a.bb.x0 - b.bb.x0).map((s) => s.index);' },
   { id: 'pressure-and-tilt-dropped', file: 'hand-capture.js', breaks: ['S8 every raw sample'], from: '    samples: s.samples,\n  }));', to: '    samples: s.samples.map((q) => q.slice(0, 3)),\n  }));' },

@@ -70,6 +70,8 @@ export function toScore(value, good) {
 const DOT_MAX = 0.3;          // a stroke whose bbox is under this (xh) is a dot, when it is not alone
 const CLUSTER_TOL = 0.15;     // strokes closer than this horizontally belong to one glyph
 const MIN_BOUNDARY_GAP = 0.25;
+const WORD_GAP = 0.6;           // words: 'gaps' — the cut when the gaps have no clear break (x-heights)
+const WORD_BREAK_RATIO = 1.8;   // a jump in the sorted gaps this large is the break between letters and words
 const BODY_TOP_MAX = 1.3;     // a turning point higher than this above the bottom is an ascender, not the body
 const BOTTOM_GROUP = 0.25;    // turning points this close to the lowest one are all "where it sits"
 
@@ -183,7 +185,29 @@ export function segment(strokes, surface, drill) {
     clustersByRow.push({ row, clusters });
   }
   const reps = [];
-  if (k === 1) {
+  if (k > 1 && drill.words === 'gaps') {
+    /* WORDS BY GAPS (a drill's `words: 'gaps'`, lessons L7 on). The count rule
+       below assumes every letter is its own cluster, so JOINED letters — what
+       L7 is for — read as too few clusters and the cut lands inside words (six
+       joined rn read as three). Here a repetition starts at every gap wider
+       than the writing's own natural break: the sorted gaps' largest ratio jump
+       when it is at least WORD_BREAK_RATIO, else an absolute WORD_GAP. */
+    const all = [];
+    for (const { clusters } of clustersByRow) for (let i = 1; i < clusters.length; i++) all.push(clusters[i].x0 - clusters[i - 1].x1);
+    const sorted = all.filter((g) => g > 0).sort((a, b) => a - b);
+    let cut = WORD_GAP, best = WORD_BREAK_RATIO;
+    for (let i = 0; i + 1 < sorted.length; i++) {
+      const lo = Math.max(sorted[i], 0.05), r = sorted[i + 1] / lo;
+      if (r >= best) { best = r; cut = Math.sqrt(lo * sorted[i + 1]); }
+    }
+    for (const { clusters } of clustersByRow) {
+      let cur = null;
+      clusters.forEach((c, i) => {
+        if (!cur || c.x0 - clusters[i - 1].x1 > Math.max(cut, MIN_BOUNDARY_GAP)) { cur = { row: c.row, letters: [] }; reps.push(cur); }
+        cur.letters.push(c);
+      });
+    }
+  } else if (k === 1) {
     for (const { clusters } of clustersByRow) for (const c of clusters) reps.push({ row: c.row, letters: [c] });
   } else {
     const total = clustersByRow.reduce((n, r) => n + r.clusters.length, 0);
@@ -492,6 +516,28 @@ export function bowlOf(cluster) {
   }
   return { width: width / H, clock, turn };
 }
+/* Distinguishability (L7's confusable pairs: rn/m, cl/d, vv/w). How far apart
+   two of the writer's own forms are, against how far apart her repetitions of
+   either are from each other. cross = the mean shape distance between every
+   unit of A and every unit of B (the same normalised shapes and distance the
+   shape metric uses); within = each set's own mean pairwise distance. The
+   two forms are DISTINCT when cross is at least DISTINCT_RATIO times the
+   larger within (floored at SHAPE_FLOOR, so a perfectly repeated pair is not
+   called distinct on a division by zero). */
+const DISTINCT_RATIO = 2;
+const SHAPE_FLOOR = 0.03;
+export function distinguishability(unitsA, unitsB) {
+  if (unitsA.length < 2 || unitsB.length < 2) return null;
+  const m = 60;
+  const A = unitsA.map((u) => shapePoints(u, m)), B = unitsB.map((u) => shapePoints(u, m));
+  const within = (X) => { let s = 0, n = 0; for (let i = 0; i < X.length; i++) for (let j = i + 1; j < X.length; j++) { s += shapeDistance(X[i], X[j]); n++; } return s / n; };
+  let cs = 0, cn = 0;
+  for (const a of A) for (const b of B) { cs += shapeDistance(a, b); cn++; }
+  const cross = cs / cn, wA = within(A), wB = within(B);
+  const ref = Math.max(wA, wB, SHAPE_FLOOR);
+  return { cross, withinA: wA, withinB: wB, ratio: cross / ref, distinct: cross >= DISTINCT_RATIO * ref };
+}
+
 /* Diagonals (the L4 family: v w x y k z). Descriptive: a note, not a scored
    metric. The straight runs of a letter's strokes that are neither stems
    (within DIAG_MIN of vertical) nor bars (past DIAG_MAX), at least DIAG_LEN
@@ -714,6 +760,16 @@ export function scoreAttempt(strokes, surface, drill) {
       else if (clockwise) notes.push(`Every bowl goes clockwise (${clockwise} of ${all.length}).`);
       else if (anti) notes.push(`Every bowl goes anticlockwise (${anti} of ${all.length}).`);
     }
+  }
+
+  // joins (descriptive): a multi-letter drill, how often its letters touch
+  out.joins = null;
+  if (seg.k > 1 && drill.words === 'gaps') {
+    const per = seg.reps.map((r) => r.letters.length < seg.k);
+    out.joins = { joined: per.filter(Boolean).length, of: per.length, per };
+    notes.push(per.every(Boolean) ? `The letters join (or touch) in every one of ${per.length}.`
+      : per.some(Boolean) ? `The letters join (or touch) in ${out.joins.joined} of ${per.length} and stand apart in the rest.`
+        : `The letters stand apart in every one of ${per.length}.`);
   }
 
   // ascender and descender reach (descriptive): a single letter that has them
