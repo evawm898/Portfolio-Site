@@ -713,9 +713,10 @@ function mountCalc(root) {
 // §12 · GLOSSARY. The definitions live once, in the §12 list (<dt data-term data-match>). On mount
 // the first mention of each term in each section is wrapped in a .km-term that shows its definition
 // in one shared tooltip on hover, focus or tap. Headings, controls, links, captions inside drawings
-// and the glossary itself are left alone.
+// and the glossary itself are left alone. Exported: Field Notes No. 11 (narrow-webbing.js) mounts the
+// same glossary, passing its own extra selectors to leave alone.
 // ------------------------------------------------------------------------------------------------
-function mountGlossary(root) {
+export function mountGlossary(root, extraSkip = '') {
   const list = root.querySelector('[data-km-gloss]'); if (!list) return;
   const terms = [...list.querySelectorAll('dt[data-term]')].map(dt => ({
     id: dt.dataset.term, label: dt.textContent.trim(), def: dt.nextElementSibling ? dt.nextElementSibling.textContent.trim() : '',
@@ -725,7 +726,7 @@ function mountGlossary(root) {
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const re = new RegExp(`(?<![\\w-])(${alts.map(x => esc(x.a)).join('|')})(?![\\w-])`, 'gi');
   const byAlt = new Map(alts.map(x => [x.a.toLowerCase(), x.t]));
-  const SKIP = 'a,button,select,label,svg,h1,h2,h3,dt,figcaption,.km-figcap,.km-term,[data-km-gloss],.tx-toc,.km-stagebar,.km-controls,.km-readout,.km-cap,script,style,.km-spec__v,thead,.km-ex__h,.km-card2__h,.km-rulecard__h,[aria-live],.km-card,.km-results';
+  const SKIP = 'a,button,select,label,svg,h1,h2,h3,dt,figcaption,.km-figcap,.km-term,[data-km-gloss],.tx-toc,.km-stagebar,.km-controls,.km-readout,.km-cap,script,style,.km-spec__v,thead,.km-ex__h,.km-card2__h,.km-rulecard__h,[aria-live],.km-card,.km-results' + (extraSkip ? ',' + extraSkip : '');
   const scopes = [root.querySelector('.project__hero'), ...root.querySelectorAll('main > section.tx-topic:not(#glossary):not(#sources)')].filter(Boolean);
   let count = 0;
   for (const sec of scopes) {
