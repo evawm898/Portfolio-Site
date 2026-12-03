@@ -13021,8 +13021,8 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   baseline drift, shape scatter (order-invariant mean pairwise distance, ±15° rotation), spacing rhythm (multi-letter
   only), construction consistency; one `exp` curve maps each to 0–100 with its "good" value at 80. Analysis resamples a
   COPY; the stored samples and the drawn ink are never touched. The feedback overlay draws the raw samples.
-- Curriculum is data (`hand-lessons.js`); L1 (stems), L2 (branching: n m h r b p, hymn) and L3 (the o-family:
-  o c e a d g q, dog) are `ready`. Lessons 0, 4–9,
+- Curriculum is data (`hand-lessons.js`); L1 (stems), L2 (branching: n m h r b p, hymn), L3 (the o-family:
+  o c e a d g q, dog) and L4 (diagonals: v w x y k z, zway) are `ready`. Lessons 0, 5–9,
   charts, streaks and capture mode are deferred. "Next drill" runs on into the next built lesson. Storage: IndexedDB for
   attempts (raw samples), localStorage for settings and the derived progress.
 - **L2 adds a descriptive BRANCH HEIGHT** (`branchesOf`): where the arch leaves the stem, measured against the stem's own
@@ -13035,6 +13035,13 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   `TURN_MIN_AREA` 0.12 xh² (an o encloses 0.47, an h's arch 0.22, a bowed stem 0.03); two strokes differ by turn only when
   both turn, opposite ways. The bowl note: width inside the body band over body height (a g's tail and a d's ascender
   not counted), where the first stroke starts as a clock position, which way it turns.
+- **L4 reads slant in SPLIT RUNS (`slantRuns: 'split'`, a lesson option copied onto its drills; L4 on).** The original
+  slant reading runs straight through a v's point, so the PCA axis is the V's larger dimension and a w whose height
+  varies read slant 0. Split, a run ends where the direction drifts more than 20° from the run's first step (a DRIFT:
+  a v's corner falls across two ~17° steps). L1–L3 keep the unsplit reading so their pins and recorded scores stand;
+  **unifying them is a SCORING_VERSION bump, Eva's call.** L4's descriptive note is the DIAGONALS (`diagonalsOf`: straight
+  runs 8–65° from vertical, ≥ 0.4 xh, read at 0.1 xh steps — at 0.04 the pen's jitter broke arms into pieces), `\` and
+  `/` separately. The fixtures write L4's y as two diagonals (`LESSON_MODELS.L4`); L2's hymn keeps the cup y.
 - **The bottom is the LOWEST group of near-baseline turning points** (within 0.25 xh of the lowest): an e starts at
   mid-height and climbs, and that start (the ends are turning points) put its bottom at 0.25 and its body at 0.75.
 - **SCORING_VERSION (hand-score.js) is stamped on every attempt** (`scoringVersion`; unstamped = v0, attempts from before
@@ -13052,8 +13059,8 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   (drawn second, further left) must stay second. The prompt sets are data (stable ids; edit the text, never the id).
 - Gate: `node tools/verify-hand.mjs` (Node scoring checks — S5 is L2's and S6 L3's, each driven by the lesson's own
   data — + Chromium writing with CDP pen events; the ink canvas's `moveTo`/`lineTo` count and coordinates must equal the
-  captured samples) and `--negative-control` (six beautifying mutants of `hand-ink.js`, eight of `hand-score.js` judged
-  by S5–S7, one of `hand-store.js` (S7), three of `hand-capture.js` (S8), three of `hand.js` (P13, P14)). CI:
+  captured samples) and `--negative-control` (six beautifying mutants of `hand-ink.js`, ten of `hand-score.js` judged
+  by S5–S7 and S9, one of `hand-store.js` (S7), three of `hand-capture.js` (S8), three of `hand.js` (P13, P14)). CI:
   `hand-gate.yml`.
 
 ## `/knitting-machines` — Field Notes No. 10, "Needle by Needle" (pointer only)

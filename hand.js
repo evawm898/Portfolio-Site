@@ -555,6 +555,8 @@ function captionFor(replay) {
   if (h) bits.push(`${h.body != null ? 'body' : 'height'} ${(h.body ?? h.full).toFixed(2)} xh`);
   const br = r.branch && r.branch.heights[i];
   if (br && br.length) bits.push(`branches at ${br.map((x) => x.toFixed(2)).join(', ')} xh`);
+  const dg = r.diagonals && r.diagonals.per[i];
+  if (dg && dg.length) bits.push(`diagonals ${dg.map((a) => `${a < 0 ? '\\' : '/'} ${Math.abs(a).toFixed(1)}°`).join(', ')}`);
   const bw = r.bowl && r.bowl.per[i];
   if (bw && bw.length) bits.push(`bowl ${bw.map((b) => b.width.toFixed(2)).join(', ')} of its height wide${bw.some((b) => b.turn < 0) ? ', clockwise' : ''}`);
   if (c) bits.push(`${c.count} stroke${c.count === 1 ? '' : 's'} (${c.order})`);

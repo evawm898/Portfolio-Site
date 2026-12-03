@@ -13,6 +13,8 @@
    A lesson:
      id, title, family, ready (false = listed but not playable yet), drills[]
      scoring  'consistency' (default) | 'signature' (L9: speed + shape only)
+     slantRuns 'split' (lessons L4 on): slant runs also end at a corner, so a v's
+              two arms are read apart (hand-score.js, slantOf)
 
    `zones` says where each glyph lives on the ruled lines. The scoring engine
    does NOT need it (it finds the body by itself); the feedback copy reads it to
@@ -73,11 +75,16 @@ export const LESSONS = [
     ],
   },
   {
-    id: 'L4', title: 'Diagonals', family: 'diag', ready: false,
+    id: 'L4', title: 'Diagonals', family: 'diag', ready: true, slantRuns: 'split',
     drills: [
-      { id: 'warm', kind: 'rhythm', text: 'vvvvvv', reps: 4, note: '' },
-      ...'vwxykz'.split('').map((c) => ({ id: c, kind: 'letter', text: c, reps: 8, note: '' })),
-      { id: 'word', kind: 'word', text: 'zway', reps: 6, note: '' },
+      { id: 'warm', kind: 'rhythm', text: 'vvvvvv', reps: 4, note: 'Two straight diagonals meeting at a point on the baseline. Up at the angle you came down.' },
+      { id: 'v', kind: 'letter', text: 'v', reps: 8, note: 'Down to a point on the baseline, back up at the same angle.' },
+      { id: 'w', kind: 'letter', text: 'w', reps: 8, note: 'Your usual w for now — L6 measures which construction you are most consistent at.' },
+      { id: 'x', kind: 'letter', text: 'x', reps: 8, note: 'Down to the right, then down to the left across it, crossing at mid-height.' },
+      { id: 'y', kind: 'letter', text: 'y', reps: 8, note: 'A v’s first arm, then one long diagonal through the baseline to the dotted line.' },
+      { id: 'k', kind: 'letter', text: 'k', reps: 8, note: 'An ascender stem, then the arm in to the stem at mid-height and out to the baseline.' },
+      { id: 'z', kind: 'letter', text: 'z', reps: 8, note: 'Across the top, the diagonal down to the left, across the baseline.' },
+      { id: 'word', kind: 'word', text: 'zway', reps: 6, note: 'Every diagonal at one angle, the w’s and the y’s alike.' },
     ],
   },
   {
@@ -107,6 +114,10 @@ export const LESSONS = [
     drills: [{ id: 'sig', kind: 'word', text: 'signature', reps: 8, note: 'Repeatable at speed. A time limit applies.' }],
   },
 ];
+
+/* A lesson-wide scoring option (slantRuns) is copied onto each of its drills,
+   which is what the scoring engine reads. */
+for (const l of LESSONS) if (l.slantRuns) for (const d of l.drills) d.slantRuns = l.slantRuns;
 
 export function findLesson(id) { return LESSONS.find((l) => l.id === id) || null; }
 export function findDrill(lessonId, drillId) {
