@@ -1,5 +1,5 @@
 /* ---------------------------------------------------
-   yarn-fineness-ui.js — Yarn Characterization §05's splitter.
+   yarn-fineness-ui.js — Yarn Characterization §4.3's splitter.
    All arithmetic is yarn-fineness.js's; this file is DOM only.
 
    One reference bundle (150D/48F) and one live bundle. The live one's

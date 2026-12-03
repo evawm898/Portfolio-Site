@@ -637,8 +637,9 @@
   };
   var ORDER = ['single', 'plied', 'core-spun', 'drawn-covered'];
 
-  var grid = document.querySelector('[data-yarn-grid]');
-  if (grid) {
+  // Each [data-yarn-grid] is its own figure (the singles/plied pair in stage 2,
+  // the core-spun frame in stage 3's covering figure): it plays the panels it holds.
+  document.querySelectorAll('[data-yarn-grid]').forEach(function (grid) {
 
     var controllers = {};
     var playing = {};
@@ -673,7 +674,7 @@
       entries.forEach(function (entry) {
         if (entry.isIntersecting && !hasAutoPlayed) {
           hasAutoPlayed = true;
-          ORDER.forEach(function (type, i) {
+          ORDER.filter(function (type) { return controllers[type]; }).forEach(function (type, i) {
             setTimeout(function () { play(type); }, i * 150);
           });
           io.disconnect();
@@ -693,7 +694,7 @@
         play(panel.dataset.yarn);
       });
     });
-  }
+  });
 
   /* ---------------------------------------------------
      wire up covered-yarn (SCY / DCY) panels

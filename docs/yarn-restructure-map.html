@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>Yarn Restructure Map</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../tokens.css">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:var(--color-ground);color:var(--color-ink);font-family:var(--type-mono);font-size:13px;line-height:1.55}
+.wrap{max-width:1240px;margin:0 auto;padding:2.5rem 1rem 4rem}
+h1{font-family:var(--type-serif);font-weight:300;font-size:clamp(1.8rem,4vw,2.6rem);margin:0 0 .4rem}
+h2{font-family:var(--type-serif);font-weight:500;font-size:1.25rem;margin:3rem 0 1rem}
+.lede{color:var(--color-ink-2);max-width:72ch;margin:0 0 .6rem}
+.meta{color:var(--color-dim);font-size:12px;margin:0}
+.meta a{color:var(--color-petrol)}
+/* the through-line */
+.line{display:grid;grid-template-columns:repeat(5,1fr);gap:0;margin:2rem 0 0;border-top:2px solid var(--color-deep)}
+.line li{list-style:none;padding:.9rem .9rem 0 0;position:relative}
+.line li::before{content:"";position:absolute;top:-7px;left:0;width:12px;height:12px;border-radius:50%;background:var(--color-ground);border:2px solid var(--color-petrol)}
+.line .n{display:block;color:var(--color-seafoam);font-size:11px;margin-bottom:.2rem}
+.line b{display:block;font-family:var(--type-serif);font-weight:500;font-size:1.02rem;color:var(--color-ink)}
+.line span.q{display:block;color:var(--color-dim);font-size:12px;margin-top:.3rem}
+.line{padding:0;margin-left:0}
+/* legend */
+.legend{display:flex;flex-wrap:wrap;gap:.4rem 1rem;margin:1.6rem 0 0;padding:0}
+.legend li{list-style:none}
+.fate{display:inline-flex;align-items:center;gap:.35rem;font-size:10.5px;letter-spacing:.06em;color:var(--color-ink-2);white-space:nowrap}
+.fate i{display:inline-block;width:9px;height:9px;flex:none}
+.fate--kept i{background:var(--color-ink-2)}
+.fate--moved i{background:var(--color-petrol)}
+.fate--merged i{background:var(--color-indigo)}
+.fate--aside i{background:transparent;border:1.5px dashed var(--color-mint)}
+.fate--cut i{background:var(--color-plum);clip-path:polygon(0 0,100% 100%,100% 0,0 100%)}
+.fate--new i{background:transparent;border:1.5px solid var(--color-petrol);border-radius:50%}
+.tally{color:var(--color-dim);font-size:12px;margin:.5rem 0 0}
+/* two columns */
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:2.5rem;margin-top:1rem}
+.colhead{font-family:var(--type-serif);font-weight:500;font-size:1.25rem;margin:0 0 .3rem}
+.colsub{color:var(--color-dim);font-size:12px;margin:0 0 1rem}
+.grp{border-left:2px solid var(--color-line-strong);padding:0 0 0 .9rem;margin:0 0 1.6rem}
+.grp--stage{border-left-color:var(--color-deep)}
+.grp h3{font-family:var(--type-serif);font-weight:500;font-size:1.02rem;margin:0 0 .5rem;display:flex;flex-wrap:wrap;justify-content:space-between;gap:.2rem .8rem}
+.grp h3 span{font-family:var(--type-mono);font-weight:400;font-size:11px;color:var(--color-dim)}
+.grp ol{margin:0;padding:0}
+.row{list-style:none;display:grid;grid-template-columns:auto 1fr auto;gap:.15rem .6rem;padding:.38rem 0;border-top:1px solid var(--color-line);align-items:baseline}
+.grp--stage .row{grid-template-columns:1fr auto}
+.row code{font-size:11px;color:var(--color-seafoam);min-width:3.4rem}
+.row .nm{color:var(--color-ink)}
+.row .to{grid-column:2/-1;color:var(--color-dim);font-size:12px}
+.grp--stage .row .to{grid-column:1/-1}
+.row--cut .nm{color:var(--color-dim);text-decoration:line-through;text-decoration-color:var(--color-faint)}
+/* panels */
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:2.5rem}
+.spec{margin:0;padding:0;border-left:2px solid var(--color-deep)}
+.spec li{list-style:none;display:grid;grid-template-columns:minmax(9rem,13rem) 1fr auto;gap:.2rem .9rem;padding:.45rem .9rem;border-top:1px solid var(--color-line);align-items:baseline}
+.spec .frag{color:var(--color-ink);font-weight:500}
+.spec .cue{color:var(--color-ink-2);font-size:12px}
+.spec .sn{color:var(--color-petrol);font-size:12px}
+.rail{display:flex;gap:1.5rem;align-items:flex-start;margin-top:1rem}
+.rail-d{width:150px;flex:none;border-left:1px solid var(--color-line);padding-left:.7rem}
+.rail-d div{font-size:11px;color:var(--color-faint);padding:.3rem 0;display:flex;gap:.45rem;align-items:center}
+.rail-d div i{width:8px;height:8px;border-radius:50%;border:1.5px solid var(--color-faint);flex:none}
+.rail-d div.on{color:var(--color-ink)}
+.rail-d div.on i{background:var(--color-petrol);border-color:var(--color-petrol)}
+.rail-m{flex:1;min-width:0}
+.bar{border:1px solid var(--color-line);background:var(--color-raised);padding:.55rem .8rem;font-size:12px;color:var(--color-ink);display:flex;justify-content:space-between}
+.bar span{color:var(--color-dim)}
+.barline{height:2px;background:var(--color-line);margin-top:-1px}
+.barline i{display:block;height:2px;width:38%;background:var(--color-petrol)}
+.small{color:var(--color-dim);font-size:12px;margin:.6rem 0 0;max-width:60ch}
+.list{margin:0;padding:0}
+.list li{list-style:none;display:grid;grid-template-columns:1fr;padding:.45rem 0;border-top:1px solid var(--color-line)}
+.list b{font-weight:500;color:var(--color-ink)}
+.list span{color:var(--color-ink-2);font-size:12px}
+.list em{font-style:normal;color:var(--color-petrol);font-size:12px}
+.qs{margin:0;padding:0 0 0 1.2rem;color:var(--color-ink-2);max-width:80ch}
+.qs li{margin:.35rem 0}
+.qs b{color:var(--color-ink);font-weight:500}
+@media (max-width:860px){
+  .cols,.grid2{grid-template-columns:1fr}
+  .line{grid-template-columns:1fr;border-top:none;border-left:2px solid var(--color-deep);margin-left:6px}
+  .line li{padding:0 0 1rem 1.2rem}
+  .line li::before{top:3px;left:-7px}
+  .spec li{grid-template-columns:1fr auto}
+  .spec .cue{grid-column:1/2}
+  .spec .sn{grid-row:1/3;grid-column:2}
+  .rail-d{display:none}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Yarn Characterization — restructure map</h1>
+  <p class="lede">A proposal, not a change: the page as it is on main (left) and as proposed (right), every block assigned a fate. The reasoning, the duplication and forward-reference tables are in <a href="yarn-characterization-restructure.md" style="color:var(--color-petrol)">yarn-characterization-restructure.md</a>.</p>
+  <p class="meta">Audited at <code>38f3483</code>. Not linked from the site. <a href="../yarn-characterization.html">Open the live page</a> · <a href="../textile-101.html#yarn-spec">Textile 101 — Reading a Yarn Spec</a></p>
+
+  <ol class="line" aria-label="The proposed through-line">
+    <li><span class="n">STAGE 1</span><b>Polymer → filament</b><span class="q">material, cross-section, additives, fineness</span></li>
+    <li><span class="n">STAGE 2</span><b>Filament → bundle</b><span class="q">count, notation, staple, plies, S/Z</span></li>
+    <li><span class="n">STAGE 3</span><b>Bundle → finished yarn</b><span class="q">drawing &amp; states → twist, air → DTY, ATY, covering, DSY</span></li>
+    <li><span class="n">STAGE 4</span><b>Yarn → behaviour</b><span class="q">side by side, strength, fineness effects, cause &amp; effect</span></li>
+    <li><span class="n">STAGE 5</span><b>Reading a spec</b><span class="q">the top spec annotated, the decoder</span></li>
+  </ol>
+
+  <ul class="legend" aria-label="Legend">
+    <li><span class="fate fate--kept"><i></i>Kept</span></li><li><span class="fate fate--moved"><i></i>Moved</span></li><li><span class="fate fate--merged"><i></i>Merged</span></li><li><span class="fate fate--aside"><i></i>Go deeper</span></li><li><span class="fate fate--cut"><i></i>Cut</span></li><li><span class="fate fate--new"><i></i>New</span></li>
+  </ul>
+  <p class="tally">73 current blocks: 3 kept in place · 41 moved · 15 merged · 8 into go-deeper asides · 6 cut. Every removal, including the duplicates merged away, is listed with its reason below; nothing else leaves the page.</p>
+
+  <div class="cols">
+    <div>
+      <p class="colhead">Current</p>
+      <p class="colsub">7 sections · ≈ 7,800 words · 23 figures and tools</p>
+      <section class="grp">
+        <h3>Hero<span>70 words</span></h3>
+        <ol>
+          <li class="row row--kept"><code>H.1</code><span class="nm">Title + lede</span><span class="fate fate--kept"><i></i>Kept</span><span class="to">→ Hero</span></li>
+          <li class="row row--kept"><code>H.2</code><span class="nm">Sub-lede (builds on Textile 101)</span><span class="fate fate--kept"><i></i>Kept</span><span class="to">→ Hero, rewritten</span></li>
+          <li class="row row--cut"><code>H.3</code><span class="nm">On-this-page TOC (01–06, incl. 03b)</span><span class="fate fate--cut"><i></i>Cut</span><span class="to">stage list + rail</span></li>
+          <li class="row row--kept"><code>H.4</code><span class="nm">"No. 01 / 09"</span><span class="fate fate--kept"><i></i>Kept</span><span class="to">→ Hero</span></li>
+        </ol>
+      </section>
+      <section class="grp">
+        <h3>01 · Units & Terminology<span>930 words</span></h3>
+        <ol>
+          <li class="row row--moved"><code>01.0</code><span class="nm">Intro: four questions</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ 2.1, trimmed</span></li>
+          <li class="row row--merged"><code>01a</code><span class="nm">Direct vs indirect — 2 bordered cards</span><span class="fate fate--merged"><i></i>Merged</span><span class="to">→ 2.1 table</span></li>
+          <li class="row row--moved"><code>01a′</code><span class="nm">Conversions box + 590.5 derivation</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ 2.1 · derivation → aside</span></li>
+          <li class="row row--moved"><code>01b</code><span class="nm">Count converter</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ 2.1</span></li>
+          <li class="row row--merged"><code>01c</code><span class="nm">dpf + microfiber</span><span class="fate fate--merged"><i></i>Merged</span><span class="to">→ 1.4</span></li>
+          <li class="row row--moved"><code>01c′</code><span class="nm">Notation list + ply-order note</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ 2.2 · note → aside</span></li>
+          <li class="row row--moved"><code>01d</code><span class="nm">Spec decoder (default "150D/48F DTY")</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ 5.2</span></li>
+          <li class="row row--merged"><code>01d·p</code><span class="nm">Decoder process notes (4th POY/DTY def.)</span><span class="fate fate--merged"><i></i>Merged</span><span class="to">→ 3.1 table</span></li>
+          <li class="row row--merged"><code>01e</code><span class="nm">Process states POY/FDY/DTY/ATY — 4 cards</span><span class="fate fate--merged"><i></i>Merged</span><span class="to">→ 3.1 table</span></li>
+          <li class="row row--moved"><code>01f</code><span class="nm">Filament vs staple card</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ 2.3</span></li>
+          <li class="row row--moved"><code>01f</code><span class="nm">Singles vs plied card</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ 2.4</span></li>
+          <li class="row row--moved"><code>01f</code><span class="nm">S vs Z card + SVG</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ 2.4</span></li>
+        </ol>
+      </section>
+      <section class="grp">
+        <h3>02 · Yarn Construction (from /lab)<span>95 words</span></h3>
+        <ol>
+          <li class="row row--cut"><code>02.0</code><span class="nm">Intro, four approaches</span><span class="fate fate--cut"><i></i>Cut</span><span class="to">dissolved into 2.4 / 3.6</span></li>
+          <li class="row row--cut"><code>02.0</code><span class="nm">"Plays once on scroll" hint</span><span class="fate fate--cut"><i></i>Cut</span><span class="to">tools keep own hints</span></li>
+          <li class="row row--moved"><code>02a</code><span class="nm">Single panel</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ 2.4</span></li>
+          <li class="row row--moved"><code>02a</code><span class="nm">Plied panel</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ 2.4</span></li>
+          <li class="row row--moved"><code>02a</code><span class="nm">Core-spun panel</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ 3.6 frame 1</span></li>
+          <li class="row row--merged"><code>02a</code><span class="nm">Drawn-covered panel</span><span class="fate fate--merged"><i></i>Merged</span><span class="to">→ 3.6 frame 4 (air covering) — Q1</span></li>
+          <li class="row row--cut"><code>02a</code><span class="nm">Caption line</span><span class="fate fate--cut"><i></i>Cut</span><span class="to">repeats panel labels</span></li>
+        </ol>
+      </section>
+      <section class="grp">
+        <h3>03 · Twist<span>780 words</span></h3>
+        <ol>
+          <li class="row row--moved"><code>03.0</code><span class="nm">Intro</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ 3.2</span></li>
+          <li class="row row--moved"><code>03a</code><span class="nm">TPM/TPI, tan θ box, TM list</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ 3.2 · ISO + α<sub>tex</sub> → aside</span></li>
+          <li class="row row--moved"><code>03b</code><span class="nm">Twist interactive (render, curve, gauges, snarl loop)</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ 3.2 · loop gains torque/detorque</span></li>
+          <li class="row row--moved"><code>03c</code><span class="nm">What more twist does (6 effects)</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ 3.2 — Q2</span></li>
+        </ol>
+      </section>
+      <section class="grp">
+        <h3>03b · Covered Yarn (from /lab)<span>120 words</span></h3>
+        <ol>
+          <li class="row row--merged"><code>03b.0</code><span class="nm">Intro (re-defines S/Z)</span><span class="fate fate--merged"><i></i>Merged</span><span class="to">→ 3.6 prose; S/Z re-def cut</span></li>
+          <li class="row row--cut"><code>03b.0</code><span class="nm">"Plays once" hint</span><span class="fate fate--cut"><i></i>Cut</span><span class="to">tools keep own hints</span></li>
+          <li class="row row--moved"><code>03b.1</code><span class="nm">SCY S/Z + DCY panels</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ 3.6 frames 2–3</span></li>
+        </ol>
+      </section>
+      <section class="grp">
+        <h3>04 · Strength<span>870 words</span></h3>
+        <ol>
+          <li class="row row--moved"><code>04.0</code><span class="nm">Intro</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ 4.2</span></li>
+          <li class="row row--moved"><code>04a</code><span class="nm">Four numbers from one test</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ 4.2</span></li>
+          <li class="row row--aside"><code>04b</code><span class="nm">Tenacity units tool</span><span class="fate fate--aside"><i></i>Go deeper</span><span class="to">→ 4.2</span></li>
+          <li class="row row--moved"><code>04c</code><span class="nm">Typical ranges table</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ 4.2</span></li>
+          <li class="row row--merged"><code>04d</code><span class="nm">Polymer card: MW / draw / heat set</span><span class="fate fate--merged"><i></i>Merged</span><span class="to">→ 1.1 · 3.1 · 3.4 · 4.4</span></li>
+          <li class="row row--merged"><code>04d</code><span class="nm">In-yarn card: twist, evenness, ply, count</span><span class="fate fate--merged"><i></i>Merged</span><span class="to">→ 4.4 table</span></li>
+          <li class="row row--moved"><code>04e</code><span class="nm">Stress–strain explorer</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ 4.2</span></li>
+          <li class="row row--moved"><code>04f</code><span class="nm">Weakest link + tool</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ 4.2</span></li>
+        </ol>
+      </section>
+      <section class="grp">
+        <h3>05 · Filament Count & Fineness<span>650 words</span></h3>
+        <ol>
+          <li class="row row--moved"><code>05.0</code><span class="nm">Same-total-denier rule</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ 4.3</span></li>
+          <li class="row row--merged"><code>05a</code><span class="nm">dpf → diameter sentence</span><span class="fate fate--merged"><i></i>Merged</span><span class="to">→ 1.4</span></li>
+          <li class="row row--moved"><code>05a</code><span class="nm">Five effects</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ 4.3</span></li>
+          <li class="row row--moved"><code>05b</code><span class="nm">Same-denier splitter</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ 4.3</span></li>
+          <li class="row row--merged"><code>05c</code><span class="nm">Microfiber (2nd def.)</span><span class="fate fate--merged"><i></i>Merged</span><span class="to">→ 1.4 · split fibres → 1.2</span></li>
+        </ol>
+      </section>
+      <section class="grp">
+        <h3>06 · From Spinneret to Texture<span>4,300 words · 55 % of page</span></h3>
+        <ol>
+          <li class="row row--cut"><code>06.0</code><span class="nm">Eyebrow "EM / 06 · TEXTURING"</span><span class="fate fate--cut"><i></i>Cut</span><span class="to">rail names the stage</span></li>
+          <li class="row row--moved"><code>06.0</code><span class="nm">h2, intro, three tools, four outcomes</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ 3.0</span></li>
+          <li class="row row--moved"><code>06.A</code><span class="nm">Diagram A · process map</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ 3.0</span></li>
+          <li class="row row--moved"><code>06.1</code><span class="nm">Melt spinning, quench, spin finish</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ 1.1</span></li>
+          <li class="row row--moved"><code>06.1</code><span class="nm">Drawing + Animation 1</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ 3.1</span></li>
+          <li class="row row--merged"><code>06.1′</code><span class="nm">States POY/FDY/SDY/IDY/BCF — 5 cards</span><span class="fate fate--merged"><i></i>Merged</span><span class="to">→ 3.1 table</span></li>
+          <li class="row row--merged"><code>06.1′</code><span class="nm">Staple card</span><span class="fate fate--merged"><i></i>Merged</span><span class="to">→ 2.3</span></li>
+          <li class="row row--moved"><code>06.2</code><span class="nm">Air jet, settings, four-jobs table</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ 3.3</span></li>
+          <li class="row row--moved"><code>06.B</code><span class="nm">Diagram B · jet cross-section</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ 3.3</span></li>
+          <li class="row row--moved"><code>06.3</code><span class="nm">Migration, interlacing, three numbers</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ 3.3</span></li>
+          <li class="row row--aside"><code>06.3</code><span class="nm">Catalogue rules list</span><span class="fate fate--aside"><i></i>Go deeper</span><span class="to">→ 3.3</span></li>
+          <li class="row row--moved"><code>06.3a</code><span class="nm">Animation 2 · interlacing jet</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ 3.3</span></li>
+          <li class="row row--aside"><code>06.C</code><span class="nm">Diagram C · trade-off triangle</span><span class="fate fate--aside"><i></i>Go deeper</span><span class="to">→ 3.3</span></li>
+          <li class="row row--moved"><code>06.3s</code><span class="nm">Placeholder slots 3b.1–3</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ 3.3, one-line note</span></li>
+          <li class="row row--moved"><code>06.4</code><span class="nm">DTY steps 1–3, 5, 7 + Animation 3</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ 3.4</span></li>
+          <li class="row row--aside"><code>06.4</code><span class="nm">Step 4 twister / surging</span><span class="fate fate--aside"><i></i>Go deeper</span><span class="to">→ 3.4</span></li>
+          <li class="row row--merged"><code>06.4</code><span class="nm">Step 6 torque + fixes</span><span class="fate fate--merged"><i></i>Merged</span><span class="to">→ 3.2</span></li>
+          <li class="row row--merged"><code>06.4b</code><span class="nm">Animation 4 · torque loop</span><span class="fate fate--merged"><i></i>Merged</span><span class="to">→ 3.2 twist-tool loop (cut as a figure)</span></li>
+          <li class="row row--moved"><code>06.4c</code><span class="nm">Crimp into stretch</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ 3.4</span></li>
+          <li class="row row--moved"><code>06.5</code><span class="nm">ATY + Animation 5</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ 3.5</span></li>
+          <li class="row row--aside"><code>06.5</code><span class="nm">Knobs list</span><span class="fate fate--aside"><i></i>Go deeper</span><span class="to">→ 3.5</span></li>
+          <li class="row row--moved"><code>06.6</code><span class="nm">Air covering + Animation 6</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ 3.6 frame 4</span></li>
+          <li class="row row--merged"><code>06.7</code><span class="nm">DT/DW</span><span class="fate fate--merged"><i></i>Merged</span><span class="to">→ 3.1 table</span></li>
+          <li class="row row--moved"><code>06.7</code><span class="nm">DSY, FOY + Animation 7</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ 3.7</span></li>
+          <li class="row row--moved"><code>06.7</code><span class="nm">KV warping</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ 3.3</span></li>
+          <li class="row row--aside"><code>06.8</code><span class="nm">Support crew</span><span class="fate fate--aside"><i></i>Go deeper</span><span class="to">→ 3.8</span></li>
+          <li class="row row--aside"><code>06.9</code><span class="nm">Jet spec sheet (not a yarn spec)</span><span class="fate fate--aside"><i></i>Go deeper</span><span class="to">→ 5.3, renamed</span></li>
+          <li class="row row--aside"><code>06.9a</code><span class="nm">Air calculator</span><span class="fate fate--aside"><i></i>Go deeper</span><span class="to">→ 5.3</span></li>
+          <li class="row row--moved"><code>06.10</code><span class="nm">Side-by-side table</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ 4.1</span></li>
+          <li class="row row--moved"><code>06.11</code><span class="nm">Glossary (34)</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">→ page end, page-wide</span></li>
+        </ol>
+      </section>
+    </div>
+    <div>
+      <p class="colhead">Proposed</p>
+      <p class="colsub">5 stages · each concept defined once · one primary diagram per concept</p>
+      <section class="grp grp--stage">
+        <h3>Hero<span></span></h3>
+        <ol>
+          <li class="row row--kept"><span class="nm">Title, lede, sub-lede stating the T101 boundary</span><span class="fate fate--kept"><i></i>Kept</span><span class="to">from H.1, H.2</span></li>
+          <li class="row row--new"><span class="nm">Orientation spec — each row links down with "you'll learn this in §N"</span><span class="fate fate--new"><i></i>New</span><span class="to">from —</span></li>
+          <li class="row row--new"><span class="nm">Stage list (replaces TOC) + tooltip note</span><span class="fate fate--new"><i></i>New</span><span class="to">from H.3, 06.0</span></li>
+        </ol>
+      </section>
+      <section class="grp grp--stage">
+        <h3>1 · Polymer → filament<span>#polymer</span></h3>
+        <ol>
+          <li class="row row--moved"><span class="nm">1.1 The polymer and the spinneret — hole = filament, spin finish, molecular weight</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">from 06.1, 04d</span></li>
+          <li class="row row--new"><span class="nm">1.2 Cross-section — slot (outline §07)</span><span class="fate fate--new"><i></i>New</span><span class="to">from 05c, T101 link</span></li>
+          <li class="row row--new"><span class="nm">1.3 Additives — slot (outline §10)</span><span class="fate fate--new"><i></i>New</span><span class="to">from —</span></li>
+          <li class="row row--merged"><span class="nm">1.4 Fineness: dpf, diameter, one microfiber definition</span><span class="fate fate--merged"><i></i>Merged</span><span class="to">from 01c, 05a, 05c, 06.9</span></li>
+        </ol>
+      </section>
+      <section class="grp grp--stage">
+        <h3>2 · Filament → bundle<span>#bundle</span></h3>
+        <ol>
+          <li class="row row--merged"><span class="nm">2.1 Counting a yarn — one count table, conversions, converter</span><span class="fate fate--merged"><i></i>Merged</span><span class="to">from 01.0, 01a, 01a′, 01b</span></li>
+          <li class="row row--moved"><span class="nm">2.2 Filament count and notation</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">from 01c′</span></li>
+          <li class="row row--merged"><span class="nm">2.3 Filament vs staple (+ tow, cut fibre)</span><span class="fate fate--merged"><i></i>Merged</span><span class="to">from 01f, 06.1′</span></li>
+          <li class="row row--moved"><span class="nm">2.4 Singles, plies, S vs Z — single + plied panels, S/Z SVG</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">from 01f, 02a</span></li>
+        </ol>
+      </section>
+      <section class="grp grp--stage">
+        <h3>3 · Bundle → finished yarn — From Spinneret to Texture<span>#texturing</span></h3>
+        <ol>
+          <li class="row row--moved"><span class="nm">3.0 Intro + Diagram A process map</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">from 06.0, 06.A</span></li>
+          <li class="row row--merged"><span class="nm">3.1 Drawing + Animation 1 + ONE states table (POY, FDY/SDY, DTY, ATY, IDY, BCF, DT/DW)</span><span class="fate fate--merged"><i></i>Merged</span><span class="to">from 01e, 06.1, 06.1′, 04d, 06.7, 01d·p</span></li>
+          <li class="row row--merged"><span class="nm">3.2 Cohesion I — twist; torque defined once; loop with detorque</span><span class="fate fate--merged"><i></i>Merged</span><span class="to">from 03, 06.4 step 6, Anim. 4</span></li>
+          <li class="row row--moved"><span class="nm">3.3 Cohesion II — air jet, migration, interlacing, Animation 2, KV</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">from 06.2, 06.B, 06.3, 06.7</span></li>
+          <li class="row row--moved"><span class="nm">3.4 False-twist texturing (DTY) + crimp; heat set defined</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">from 06.4, 04d</span></li>
+          <li class="row row--moved"><span class="nm">3.5 Air-jet texturing (ATY)</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">from 06.5</span></li>
+          <li class="row row--merged"><span class="nm">3.6 Covering an elastic core — one 4-frame figure: core-spun · SCY · DCY · air</span><span class="fate fate--merged"><i></i>Merged</span><span class="to">from 02a, 03b, 06.6</span></li>
+          <li class="row row--moved"><span class="nm">3.7 Combining yarns — DSY, FOY</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">from 06.7</span></li>
+          <li class="row row--aside"><span class="nm">Go deeper: Diagram C, catalogue rules, knobs, twister speeds, support crew</span><span class="fate fate--aside"><i></i>Go deeper</span><span class="to">from 06.3, 06.C, 06.4, 06.5, 06.8</span></li>
+        </ol>
+      </section>
+      <section class="grp grp--stage">
+        <h3>4 · Yarn → behaviour<span>#behaviour</span></h3>
+        <ol>
+          <li class="row row--moved"><span class="nm">4.1 What each process leaves you with (side-by-side table)</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">from 06.10</span></li>
+          <li class="row row--moved"><span class="nm">4.2 Strength — four numbers, ranges, stress–strain, weakest link</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">from 04</span></li>
+          <li class="row row--moved"><span class="nm">4.3 Fineness → hand, cover, wicking, wear + splitter</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">from 05</span></li>
+          <li class="row row--new"><span class="nm">4.4 Cause and effect — one levers × effects table</span><span class="fate fate--new"><i></i>New</span><span class="to">from 04d</span></li>
+          <li class="row row--aside"><span class="nm">Go deeper: tenacity units</span><span class="fate fate--aside"><i></i>Go deeper</span><span class="to">from 04b</span></li>
+        </ol>
+      </section>
+      <section class="grp grp--stage">
+        <h3>5 · Reading a spec<span>#spec</span></h3>
+        <ol>
+          <li class="row row--new"><span class="nm">5.1 The orientation spec, annotated row by row</span><span class="fate fate--new"><i></i>New</span><span class="to">from —</span></li>
+          <li class="row row--moved"><span class="nm">5.2 Spec decoder (+ link to T101 decodes)</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">from 01d</span></li>
+          <li class="row row--aside"><span class="nm">Go deeper 5.3: a jet spec sheet + air calculator</span><span class="fate fate--aside"><i></i>Go deeper</span><span class="to">from 06.9, 06.9a</span></li>
+        </ol>
+      </section>
+      <section class="grp grp--stage">
+        <h3>After stage 5<span></span></h3>
+        <ol>
+          <li class="row row--moved"><span class="nm">Glossary, page-wide; second definitions become "see §N"</span><span class="fate fate--moved"><i></i>Moved</span><span class="to">from 06.11</span></li>
+        </ol>
+      </section>
+    </div>
+  </div>
+
+  <h2>The top of the page: an orientation spec</h2>
+  <div class="grid2">
+    <div>
+      <ul class="spec" aria-label="Orientation spec mock"><li><span class="frag">Polyester (PET)</span><span class="cue">What the filament is made of</span><span class="sn">§1</span></li><li><span class="frag">Semi-dull, round</span><span class="cue">Additives and the filament's shape</span><span class="sn">§1</span></li><li><span class="frag">75D / 72F → 1.04 dpf</span><span class="cue">How fine each filament is</span><span class="sn">§1</span></li><li><span class="frag">75 D, 72 F</span><span class="cue">How the bundle is counted</span><span class="sn">§2</span></li><li><span class="frag">2 / …</span><span class="cue">Two plies twisted together</span><span class="sn">§2</span></li><li><span class="frag">DTY</span><span class="cue">Drawn, false-twisted, heat-set</span><span class="sn">§3</span></li><li><span class="frag">Intermingled ≈ 80 nips/m</span><span class="cue">Held together by air, not twist</span><span class="sn">§3</span></li><li><span class="frag">S ply twist, 120 TPM</span><span class="cue">Twist, and why plies twist the other way</span><span class="sn">§3</span></li><li><span class="frag">≥ 3.5 cN/dtex, 20–30 %</span><span class="cue">Strength and stretch</span><span class="sn">§4</span></li></ul>
+      <p class="small">Each row links down to its stage. It extends Textile 101's first decode (<code>2/75/72 DTY polyester</code>); the numbers are illustrative until Eva supplies a real label (Q5). Stage 5 annotates it in full.</p>
+    </div>
+    <div>
+      <div class="rail" aria-label="Progress rail mock">
+        <div class="rail-d"><div><i></i>1 Polymer → filament</div><div class="on"><i></i>2 Filament → bundle</div><div><i></i>3 Bundle → yarn</div><div><i></i>4 Yarn → behaviour</div><div><i></i>5 Reading a spec</div></div>
+        <div class="rail-m"><div class="bar">2 / 5 · Filament → bundle <span>stages ▾</span></div><div class="barline"><i></i></div>
+          <p class="small">Left: the desktop rail (≥ 1100 px), sticky in the margin. Right: the mobile top bar under the site nav; tap opens the five stages. No JS → no rail; the hero stage list does the job.</p></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div>
+      <h2>Concepts defined more than once</h2>
+      <ul class="list"><li><b>POY / FDY / DTY / ATY</b><span>up to 6× on this page (01d, 01e, 06.1′, 06.4/5, glossary) + T101</span><em>→ 3.1</em></li><li><b>Drawing / orientation</b><span>01e, 04d, 06.1</span><em>→ 3.1</em></li><li><b>Torque / liveliness</b><span>03c + twist loop, 06.4 + Animation 4 — two diagrams of one loop</span><em>→ 3.2</em></li><li><b>S vs Z</b><span>01f, 03b.0, 06.4, glossary, T101</span><em>→ 2.4</em></li><li><b>Microfiber</b><span>01c, 05c, 06.9 — 1 dpf vs 1 dtex disagree</span><em>→ 1.4</em></li><li><b>dpf</b><span>01c, 05a, 06.9, glossary, T101</span><em>→ 1.4</em></li><li><b>Covered yarn / air covering</b><span>02a "drawn covered", 03b, 06.6, T101</span><em>→ 3.6</em></li><li><b>Filament vs staple</b><span>01f, 06.1′, T101</span><em>→ 2.3</em></li><li><b>"Reading a spec"</b><span>01d (yarn) vs 06.9 (jet) vs T101 — one name, two things</span><em>→ 5</em></li></ul>
+    </div>
+    <div>
+      <h2>Terms used before they are explained</h2>
+      <ul class="list"><li><b>01d decoder default "150D/48F DTY"</b><span>uses DTY, POY, false twist, crimp</span><em>explained 01e below; 06.4</em></li><li><b>01d preset "40D spandex"</b><span>uses elastane</span><em>explained 06.6</em></li><li><b>01e state cards</b><span>uses drawing, orientation, false twist, heat set, overfeed</span><em>explained 06.1, 06.4, 06.5</em></li><li><b>01c′ "2/150/48"</b><span>uses plied</span><em>explained 01f below</em></li><li><b>02.0 "drawn covered"</b><span>uses drawing, air entangling</span><em>explained 06.1, 06.3, 06.6</em></li><li><b>04d + strength explorer levers</b><span>uses draw ratio, orientation, heat setting</span><em>explained 06.1, 06.4</em></li><li><b>05c "a later section, on cross-sections"</b><span>uses bicomponent / split fibres</span><em>explained dangling — not written</em></li><li><b>06.1′ POY card</b><span>uses false twist, draw-twisting</span><em>explained 06.4, 06.7</em></li></ul>
+    </div>
+  </div>
+
+  <div class="grid2">
+    <div>
+      <h2>Every cut, and why</h2>
+      <ul class="list"><li><b>H.3 TOC</b><span>replaced by stage list + rail</span></li><li><b>02.0 intro</b><span>section dissolves; its definitions live in 2.4 / 3.6</span></li><li><b>02.0 + 03b.0 "plays once" hints</b><span>repeated; each tool keeps its own hint</span></li><li><b>02a caption line</b><span>repeats the panel labels</span></li><li><b>03b.0 S/Z re-definition</b><span>S/Z defined once at 2.4</span></li><li><b>06.0 eyebrow</b><span>stacked uppercase; the rail names the stage</span></li><li><b>Animation 4 (torque loop)</b><span>second diagram of the twist tool's loop; its detorque toggle moves there</span></li><li><b>2nd + 3rd microfiber definitions</b><span>they disagree; one definition at 1.4</span></li></ul>
+    </div>
+    <div>
+      <h2>Boundary with Textile 101</h2>
+      <ul class="list">
+        <li><b>Textile 101 = first exposure</b><span>one sentence a concept, the taxonomy rows, the cross-section gallery, spinning systems, "Ends", three decodes</span></li>
+        <li><b>Yarn Characterization = depth</b><span>mechanism, numbers, interactives; owns the full definition of every concept both pages name</span></li>
+        <li><b>Nothing moves wholesale</b><span>four Textile 101 links retarget (FDY/DTY/ATY, S/Z, staple, "More notations…"); the restructure dissolves this page's second yarn taxonomy (§02)</span></li>
+      </ul>
+    </div>
+  </div>
+
+  <h2>Questions for Eva</h2>
+  <ol class="qs">
+    <li><b>Q1</b> Is the /lab "drawn covered" panel the same as air covering? The map merges it into 3.6; if it is a distinct draw-and-cover process it stays as its own frame.</li>
+    <li><b>Q2</b> Twist's effects stay beside the twist tool (3.2), not in stage 4 — agree?</li>
+    <li><b>Q3</b> The jet spec sheet + air calculator: aside in stage 5 (proposed) or at the end of 3.3?</li>
+    <li><b>Q4</b> Stages 1.2 / 1.3 (cross-section, additives) are unwritten: show "coming" stubs or hide them?</li>
+    <li><b>Q5</b> Keep the illustrative orientation spec, or use a real label?</li>
+    <li><b>Q6</b> Microfiber: lead with 1 dpf or 1 dtex?</li>
+  </ol>
+</div>
+</body>
+</html>

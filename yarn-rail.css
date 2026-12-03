@@ -1,0 +1,104 @@
+/* ---------------------------------------------------
+   yarn-rail.css — the Yarn Characterization progress rail (yarn-rail.js).
+   Below 1200 px: a compact top bar ("2 / 5 · Filament → bundle") with a
+   2 px progress line; tap it for the five stages. From 1200 px: a slim
+   vertical rail in the left margin (numbers, with the stage name as a
+   tooltip; one-word labels from 1800 px, where the 6vw margin has room). Tokens only.
+--------------------------------------------------- */
+
+.yc-rail[hidden] { display: none; }
+
+.yc-rail {
+  position: fixed;
+  z-index: 30;
+  font-family: var(--type-mono);
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.yc-rail__list { list-style: none; margin: 0; padding: 0; }
+.yc-rail__list a { display: flex; align-items: center; gap: 0.55rem; color: var(--color-dim); text-decoration: none; }
+.yc-rail__list a:hover,
+.yc-rail__list a:focus-visible { color: var(--color-ink); }
+.yc-rail__n {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--color-line-strong);
+  font-size: 11px;
+  color: var(--color-dim);
+  background: var(--color-ground);
+}
+.yc-rail__list a[aria-current] { color: var(--color-ink); }
+.yc-rail__list a[aria-current] .yc-rail__n { background: var(--color-deep); border-color: var(--color-petrol); color: var(--color-ink); }
+
+/* ---------- narrow: the top bar ---------- */
+@media (max-width: 1199px) {
+  .yc-rail {
+    top: 0;
+    left: 0;
+    right: 0;
+    background: var(--color-raised);
+    border-bottom: 1px solid var(--color-line);
+  }
+  .yc-rail.is-off { transform: translateY(-110%); }
+  .yc-rail__bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    padding: 0.7rem 6vw;
+    background: none;
+    border: 0;
+    font: inherit;
+    font-size: 12px;
+    color: var(--color-ink);
+    cursor: pointer;
+    text-align: left;
+  }
+  .yc-rail__more { color: var(--color-dim); font-size: 11px; }
+  .yc-rail__more::after { content: " \25BE"; }
+  .yc-rail.is-open .yc-rail__more::after { content: " \25B4"; }
+  .yc-rail__progress { display: block; height: 2px; background: var(--color-line); }
+  .yc-rail__progress span { display: block; height: 2px; width: 20%; background: var(--color-petrol); transition: width 0.2s ease; }
+  .yc-rail__list { display: none; padding: 0.4rem 6vw 0.9rem; }
+  .yc-rail.is-open .yc-rail__list { display: block; }
+  .yc-rail__list li { padding: 0.35rem 0; font-size: 12.5px; }
+  .yc-rail__t { display: none; }
+}
+
+/* ---------- wide: the rail ---------- */
+@media (min-width: 1200px) {
+  .yc-rail {
+    left: 0.8rem;
+    top: 50%;
+    transform: translateY(-50%);
+  }
+  .yc-rail.is-off { opacity: 0; pointer-events: none; }
+  .yc-rail__bar,
+  .yc-rail__progress { display: none; }
+  /* the full stage name stays for screen readers; the rail shows the number */
+  .yc-rail__long { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .yc-rail__list { position: relative; display: grid; gap: 1.1rem; }
+  .yc-rail__list::before {
+    content: "";
+    position: absolute;
+    left: 11px;
+    top: 11px;
+    bottom: 11px;
+    width: 1px;
+    background: var(--color-line);
+  }
+  .yc-rail__list li { position: relative; }
+  .yc-rail__t { display: none; font-size: 10px; letter-spacing: 0.04em; }
+}
+@media (min-width: 1800px) {
+  .yc-rail__t { display: inline; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yc-rail,
+  .yc-rail__progress span { transition: none; }
+}

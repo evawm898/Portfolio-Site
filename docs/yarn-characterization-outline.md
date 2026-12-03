@@ -3,9 +3,9 @@
 **Status: APPROVED (Eva, Nov 14).** Section 01 (Units & terminology) is **written** and on the page, with its count
 converter and spec decoder (`yarn-count.js` for the arithmetic, `yarn-units.js` for the DOM, gated by
 `node tools/verify-yarn-characterization.mjs [--browser] [--negative-control]`). Section 03 (Twist) is **written** too, with its twist
-multiplier interactive (`yarn-twist.js` / `yarn-twist-ui.js`, same gate). Section 05 (Strength) is **written** too (`yarn-strength.js` / `yarn-strength-ui.js`, same gate). Section 06 (Filament count & fineness) is **written** too (`yarn-fineness.js` / `yarn-fineness-ui.js`, same gate). Sections 07–10 are not written yet.
+multiplier interactive (`yarn-twist.js` / `yarn-twist-ui.js`, same gate). Section 05 (Strength) is **written** too (`yarn-strength.js` / `yarn-strength-ui.js`, same gate). Section 06 (Filament count & fineness) is **written** too (`yarn-fineness.js` / `yarn-fineness-ui.js`, same gate). Sections 08 (Texturing) and 09 (Air intermingling) are **covered** by page section **06, From Spinneret to Texture** (Dec 2), built from `docs/yarn-texturing-section-brief.md` (`yarn-texturing.js` / `yarn-texturing-ui.js` / `yarn-texturing.css`, gated by `node tools/verify-yarn-texturing.mjs [--browser] [--negative-control]`). Sections 07 and 10 are not written yet.
 
-**Page numbering.** Because Covered Yarn folded in as 03b, the page numbers its sections one lower than this outline from Strength on: outline 05 Strength is page **04**, and 06–10 will be page 05–09. This doc keeps its own numbers so earlier references stay valid. The page also holds two sections copied from `/lab`, **Yarn Construction** and **Covered Yarn — Twist
+**Dec 2: the page is restructured into five stages** (`docs/yarn-characterization-restructure.md`). The page numbers below are superseded; this doc's own numbers stay valid as references. **Page numbering (before the restructure).** Because Covered Yarn folded in as 03b, the page numbers its sections one lower than this outline from Strength on: outline 05 Strength is page **04**, and 06–10 were to be page 05–09. **Exception (Dec 2):** outline 08 + 09 shipped first, as one section numbered page **06** (From Spinneret to Texture), because outline 07 (Cross-sections) is not written; when 07 is written it either goes after it as page 07 or the two swap numbers. That is a choice for then. This doc keeps its own numbers so earlier references stay valid. The page also holds two sections copied from `/lab`, **Yarn Construction** and **Covered Yarn — Twist
 Direction**, animated by `yarn-diagrams.js` / `yarn-diagrams.css`. Where they sit in the order below is marked
 **[built]**. The page numbers them 01 Units, 02 Construction, 03 Twist, 03b Covered Yarn, 04 Strength, 05 Filament Count & Fineness.
 
@@ -40,8 +40,8 @@ Direction**, animated by `yarn-diagrams.js` / `yarn-diagrams.css`. Where they si
 | 05 | Strength & what changes it **[written — page 04]** | Stress–strain plot with toggles | yes |
 | 06 | Filament count & fineness **[written — page 05]** | Same-denier filament-split slider | yes |
 | 07 | Cross-sections | Cross-section picker with light / wicking / cover read-outs | yes |
-| 08 | Texturing | Four-way process comparison, before/after yarn | yes |
-| 09 | Air intermingling / interlacing | Nip-spacing diagram (**placeholder: Eva's images and papers**) | yes (Eva's papers) |
+| 08 | Texturing **[covered — page 06, From Spinneret to Texture]** | Process map, drawing, false-twist, ATY, air-covering, DSY animations | yes |
+| 09 | Air intermingling / interlacing **[covered — page 06, part 3]** | Interlacing-jet animation, trade-off triangle (**placeholder slot 3b for Eva's images and papers**) | yes (Eva's papers) |
 | 10 | Additives & modifications | Where-it-goes-in diagram + catalogue with evidence ratings | yes, heavily; skepticism flags |
 
 The order runs from vocabulary, to the structure of a yarn, to the forces it carries, to its fineness and shape,
@@ -240,6 +240,8 @@ work, not the brand page.
 
 ## 08 · Texturing
 
+**[Covered, Dec 2: page section 06, From Spinneret to Texture, parts 1, 4, 5, 6 and 7.]** It follows the texturing brief rather than this scope: stuffer-box/BCF is described as a yarn state and in the summary table, and knit-de-knit and edge crimp are not covered.
+
 **Scope.** Flat filament is smooth and dense. Texturing adds bulk, stretch or a spun-like hand. Covers:
 - **False-twist (DTY)**: twist inserted, heat-set, removed; the filaments keep a helical crimp, giving stretch and
   bulk. A second heater gives "set" (lower stretch, stabler) DTY.
@@ -266,6 +268,8 @@ close-up per type.
 ---
 
 ## 09 · Air intermingling / interlacing
+
+**[Covered, Dec 2: page section 06, parts 2–3.]** The three slots below are a marked placeholder block on the page, after Diagram C; Animation 2's nip model is illustrative until the papers calibrate it.
 
 **Scope.** **PLACEHOLDER: Eva will supply images and papers for this section; the slots below are reserved and
 nothing here is drafted until they arrive.**

@@ -583,8 +583,8 @@
       "zh-Hans": "短纤纱是怎样纺出来的"
     },
     "yarn-types.dd1": {
-      "en": "Ring spinning is the slowest and gives the strongest, hairiest, softest yarn. Rotor (open-end) spinning is faster and more even, with wrapper fibers around a twisted core. Air-jet spinning (and its newer vortex form) is faster again: a parallel core held together by wrapper fibers; vortex yarns have especially low hairiness.",
-      "zh-Hans": "环锭纺最慢，纺出的纱最结实、毛羽最多、也最柔软。转杯纺（气流纺）更快、更均匀，纱的结构是包缠纤维裹着一根加了捻的纱芯。[[air-jet]]还要更快：一束平行的纤维芯由包缠纤维束紧；其中较新的喷气涡流纺，纱线毛羽特别少。"
+      "en": "Ring spinning is the slowest and gives the strongest, hairiest, softest yarn. Rotor (open-end) spinning is faster and more even, with wrapper fibers around a twisted core. Air-jet spinning (and its newer vortex form) is faster again: a parallel core held together by wrapper fibers; vortex yarns have especially low hairiness. Filament against staple, in depth: <a href=\"yarn-characterization.html#staple\">Yarn Characterization &sect;2.1</a>.",
+      "zh-Hans": "环锭纺最慢，纺出的纱最结实、毛羽最多、也最柔软。转杯纺（气流纺）更快、更均匀，纱的结构是包缠纤维裹着一根加了捻的纱芯。[[air-jet]]还要更快：一束平行的纤维芯由包缠纤维束紧；其中较新的喷气涡流纺，纱线毛羽特别少。长丝与短纤的详细对比，见<a href=\"yarn-characterization.html#staple\">纱线规格与标示 &sect;2.1</a>。"
     },
     "yarn-types.span2": {
       "en": "Flat or textured filament",
@@ -599,8 +599,8 @@
       "zh-Hans": "捻向：S 捻或 Z 捻"
     },
     "yarn-types.dd3": {
-      "en": "Hold the yarn upright: if the fibers slope like the middle of a Z, it is Z twist; like the middle of an S, S twist. Plied yarns are usually plied in the opposite direction to their singles, so the two twists balance.",
-      "zh-Hans": "把纱竖直拿着看：如果纤维的倾斜方向像字母 Z 中间那一笔，就是 Z 捻；像字母 S 中间那一笔，就是 S 捻。股线的合股捻向通常与单纱的捻向相反，这样两种捻互相平衡。"
+      "en": "Hold the yarn upright: if the fibers slope like the middle of a Z, it is Z twist; like the middle of an S, S twist. Plied yarns are usually plied in the opposite direction to their singles, so the two twists balance. In depth: <a href=\"yarn-characterization.html#twist-direction\">Yarn Characterization &sect;2.3</a>.",
+      "zh-Hans": "把纱竖直拿着看：如果纤维的倾斜方向像字母 Z 中间那一笔，就是 Z 捻；像字母 S 中间那一笔，就是 S 捻。股线的合股捻向通常与单纱的捻向相反，这样两种捻互相平衡。详见<a href=\"yarn-characterization.html#twist-direction\">纱线规格与标示 &sect;2.3</a>。"
     },
     "yarn-spec.h21": {
       "en": "Reading a Yarn Spec",
@@ -655,8 +655,8 @@
       "zh-Hans": "<span class=\"accent\">FDY</span>、<span class=\"accent\">DTY</span>、<span class=\"accent\">ATY</span>"
     },
     "yarn-spec.dd6": {
-      "en": "FDY (fully drawn yarn) is flat filament: smooth and lustrous. DTY (draw-textured yarn) is twisted, heat-set and untwisted so every filament is crimped: bulky, soft and stretchy, the workhorse of knitted performance wear. ATY (air-textured yarn) is tangled into small loops by an air jet: matte and cotton-like, with little stretch.",
-      "zh-Hans": "FDY（全拉伸丝）是未变形长丝：平滑而有光泽。DTY（拉伸变形丝）经过加捻、热定形、再解捻，每根单丝都带上卷曲：蓬松、柔软、有弹性，是针织功能性服装的主力。ATY（空气变形丝）由气流喷嘴吹成带小圈的缠结状：无光泽、像棉，弹性很小。"
+      "en": "FDY (fully drawn yarn) is flat filament: smooth and lustrous. DTY (draw-textured yarn) is twisted, heat-set and untwisted so every filament is crimped: bulky, soft and stretchy, the workhorse of knitted performance wear. ATY (air-textured yarn) is tangled into small loops by an air jet: matte and cotton-like, with little stretch. How each state is made: <a href=\"yarn-characterization.html#tex-spin\">Yarn Characterization &sect;3.1</a>.",
+      "zh-Hans": "FDY（全拉伸丝）是未变形长丝：平滑而有光泽。DTY（拉伸变形丝）经过加捻、热定形、再解捻，每根单丝都带上卷曲：蓬松、柔软、有弹性，是针织功能性服装的主力。ATY（空气变形丝）由气流喷嘴吹成带小圈的缠结状：无光泽、像棉，弹性很小。每种状态是怎样加工出来的，见<a href=\"yarn-characterization.html#tex-spin\">纱线规格与标示 &sect;3.1</a>。"
     },
     "yarn-spec.div1": {
       "en": "TRY IT — DECODE THREE SPECS",
@@ -775,8 +775,8 @@
       "zh-Hans": "弹性来自芯丝；手感和染色性能来自锦纶"
     },
     "yarn-spec.p2": {
-      "en": "More notations, a count converter and a live decoder are in <a href=\"yarn-characterization.html\">Yarn Characterization</a>.",
-      "zh-Hans": "更多的规格写法、支数换算器和实时解读工具，见<a href=\"yarn-characterization.html\">纱线规格与标示</a>。"
+      "en": "More notations and a count converter are in <a href=\"yarn-characterization.html#units\">Yarn Characterization &sect;2</a>, and this label read line by line, with a live decoder, in <a href=\"yarn-characterization.html#spec\">&sect;5</a>.",
+      "zh-Hans": "更多的规格写法和支数换算器，见<a href=\"yarn-characterization.html#units\">纱线规格与标示 &sect;2</a>；这张标签的逐行解读和实时解读工具，见<a href=\"yarn-characterization.html#spec\">&sect;5</a>。"
     },
     "wovens-knits-nonwovens.h21": {
       "en": "Wovens, Knits &amp; Nonwovens",
