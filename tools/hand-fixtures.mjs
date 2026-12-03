@@ -62,12 +62,20 @@ export const MODELS = {
   ampe: [[[0.55, 0.92], [0.35, 1.02], [0.12, 0.95], [0.08, 0.75], [0.3, 0.55], [0.08, 0.4], [0.05, 0.15], [0.25, 0], [0.55, 0.08]], [[0.32, 1.25], [0.32, -0.25]]],
 };
 MODELS.amp3 = MODELS.ampe.map((st) => st.map(([u, v]) => [0.6 - u, v]));       // the same form, mirrored
+// L9: a signature — a capital, a joined run, a flourish under it (one mark).
+MODELS.sig = [
+  [[0.5, 1.6], [0.15, 1.75], [0.02, 1.4], [0.25, 0.95], [0.05, 0.6], [0.1, 0.1], [0.45, 0.05]],
+  [[0.55, 0.85], [0.75, 0.1], [0.95, 0.9], [1.1, 0.2], [1.35, 0.05], [1.5, 0.7], [1.35, 0.8], [1.3, 0.3], [1.55, 0.0], [1.9, 0.5]],
+  [[-0.1, -0.3], [0.9, -0.15], [2.0, -0.35]],
+];
 
 /* A drill whose letter is one of several constructions (L6's bake-off). */
 export const DRILL_MODELS = {
   'L6/w-sharp': { w: 'wsharp' }, 'L6/w-round': { w: 'wround' }, 'L6/w-rise': { w: 'wrise' },
   'L6/amp-e': { '&': 'ampe' }, 'L6/amp-3': { '&': 'amp3' },
 };
+/* A drill written as ONE model whatever its text (the signature). */
+export const DRILL_OPTS = { 'L9/sig': { construction: ['sig'], advance: 0.3, gap: 2.2 } };
 export function modelsFor(lessonId, drillId) { return { ...(LESSON_MODELS[lessonId] || {}), ...(DRILL_MODELS[`${lessonId}/${drillId}`] || {}) }; }
 
 /* Which model writes a character, per lesson, where one character has two
@@ -108,7 +116,10 @@ function densify(pts, step) {
      fit (xh): when set, each letter is placed `fit` after the previous one's
        right edge, so letters of different widths (m, n) do not collide,
      advanceSd (xh), construction: [letter keys per rep] to vary how it is built,
-     perRow: repetitions per row, models: { char: model key } (a lesson's own form) */
+     perRow: repetitions per row, models: { char: model key } (a lesson's own form),
+     msPerSample: the pen's time between samples (4), msSd: its spread from one
+       repetition to the next (a fraction), msSlow: { rep: factor } a repetition
+       written that many times slower */
 export function write(text, reps, surface, opts = {}) {
   const r = rng(opts.seed || 7);
   text = text.replace(/^-/, '');   // a word-ending prompt (-ing) is written without its hyphen
@@ -130,6 +141,8 @@ export function write(text, reps, surface, opts = {}) {
     const slant = ((opts.slantMean || 0) + (opts.slantSd || 0) * gauss(r)) * Math.PI / 180;
     const hs = 1 + (opts.heightSd || 0) * gauss(r);
     const letters = opts.construction ? [opts.construction[k % opts.construction.length]] : text.split('');
+    // (the random stream is drawn from only when timing noise is asked for: every other fixture's noise stays put)
+    const dt = (opts.msPerSample || 4) * (opts.msSd ? 1 + opts.msSd * gauss(r) : 1) * ((opts.msSlow && opts.msSlow[k]) || 1);
     for (const ch of letters) {
       const model = MODELS[key(ch)];
       const [ea, eb] = extent(ch);
@@ -140,11 +153,11 @@ export function write(text, reps, surface, opts = {}) {
           const vv = v * hs;
           const uu = u0 + u + vv * Math.tan(slant) + (opts.wobble || 0) * gauss(r);
           const yy = vv + (opts.wobble || 0) * gauss(r);
-          t += 4;
+          t += dt;
           return [uu * xh, base - yy * xh, t, 0.5, 10, -20, 0];
         });
         strokes.push({ samples });
-        t += 120;
+        t += 30 * dt;
       }
       u0 += (opts.fit != null ? eb + opts.fit : (opts.advance || 0.9)) + (opts.advanceSd || 0) * gauss(r);
     }

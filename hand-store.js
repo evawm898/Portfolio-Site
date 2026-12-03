@@ -27,6 +27,7 @@ export const DEFAULT_SETTINGS = {
   inkWidthMm: 0.5,        // the 0.5 mm gel pen: monoline, no contrast
   allowFinger: false,     // testing only: lets touch / mouse write
   threshold: 70,          // a lesson counts as passed at this score (never a hard gate)
+  signatureLimitS: 3,     // L9: a signature over this many seconds does not count (Eva's to tune)
   fold: 'auto',           // 'auto' | 'first' | 'second' | 'off'
   keySeen: false,
 };

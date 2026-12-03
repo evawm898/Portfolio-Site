@@ -120,5 +120,7 @@ export const PINS = {
     "L8/quick/perfect": {"input":{"samples":3144,"sum":751128.627},"headline":100,"units":6,"metrics":{"slant":[100,0],"xheight":[100,0],"baseline":[100,0],"shape":[100,0],"spacing":[100,0],"construction":[100,1]},"branch":null,"bowl":0.550489},
     "L8/the/noisy": {"input":{"samples":2137,"sum":442135.411},"headline":94,"units":6,"metrics":{"slant":[97,1.017016],"xheight":[91,0.037955],"baseline":[96,0.025207],"shape":[88,0.045942],"spacing":[100,0.014457],"construction":[100,1]},"branch":0.748489,"bowl":0.632659},
     "L8/the/perfect": {"input":{"samples":2112,"sum":435658.167},"headline":100,"units":6,"metrics":{"slant":[100,0],"xheight":[100,0],"baseline":[100,0],"shape":[100,0],"spacing":[100,0],"construction":[100,1]},"branch":0.74798,"bowl":0.604236},
+    "L9/sig/noisy": {"input":{"samples":2793,"sum":912429.85},"headline":89,"units":8,"metrics":{"shape":[82,0.056509],"duration":[100,0.007686]},"branch":null,"bowl":null},
+    "L9/sig/perfect": {"input":{"samples":2800,"sum":915457.76},"headline":100,"units":8,"metrics":{"shape":[100,0],"duration":[100,0]},"branch":null,"bowl":null},
   },
 };

@@ -150,14 +150,14 @@ export const LESSONS = [
     ],
   },
   {
-    id: 'L9', title: 'Signature', family: 'signature', ready: false, scoring: 'signature',
-    drills: [{ id: 'sig', kind: 'word', text: 'signature', reps: 8, note: 'Repeatable at speed. A time limit applies.' }],
+    id: 'L9', title: 'Signature', family: 'signature', ready: true, scoring: 'signature',
+    drills: [{ id: 'sig', kind: 'word', text: 'signature', reps: 8, note: 'Your own signature, at its own speed, a wide space between each. Over the time limit, a repetition does not count.' }],
   },
 ];
 
 /* A lesson-wide scoring option (slantRuns) is copied onto each of its drills,
    which is what the scoring engine reads. */
-for (const l of LESSONS) for (const key of ['slantRuns', 'hanging', 'words']) if (l[key]) for (const d of l.drills) d[key] = l[key];
+for (const l of LESSONS) for (const key of ['slantRuns', 'hanging', 'words', 'scoring']) if (l[key]) for (const d of l.drills) d[key] = l[key];
 
 export function findLesson(id) { return LESSONS.find((l) => l.id === id) || null; }
 export function findDrill(lessonId, drillId) {

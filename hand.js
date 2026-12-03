@@ -216,9 +216,11 @@ function enterDrill(lesson, drill) {
   if (!same) surface.clear();
   $('drillBack').href = `#/lesson/${lesson.id}`;
   $('drillGlyph').textContent = drill.text;
-  $('drillAsk').textContent = drill.kind === 'rhythm'
-    ? `write ${drill.reps} rows of ${drill.text}`
-    : `write ${drill.text} × ${drill.reps}, in a row, a space between each`;
+  $('drillAsk').textContent = drill.scoring === 'signature'
+    ? `sign ${drill.reps} times, a wide space between each — each within ${settings.signatureLimitS.toFixed(1)} s`
+    : drill.kind === 'rhythm'
+      ? `write ${drill.reps} rows of ${drill.text}`
+      : `write ${drill.text} × ${drill.reps}, in a row, a space between each`;
   $('drillNote').textContent = drill.note || '';
   $('lineKey').hidden = !!settings.keySeen;
   if (!settings.keySeen) drawKey();
@@ -321,13 +323,15 @@ $('btnScore').addEventListener('click', async () => {
   if (current.capture) { await saveSpecimen(); return; }
   const { lesson, drill } = current;
   const geom = surfaceGeometry();
-  const result = scoreAttempt(surface.strokes, geom, drill);
+  const scored = drill.scoring === 'signature' ? { ...drill, timeLimitMs: settings.signatureLimitS * 1000 } : drill;
+  const result = scoreAttempt(surface.strokes, geom, scored);
   const attempt = {
     id: store.newId(),
     drillKey: drillKey(lesson.id, drill.id),
     lessonId: lesson.id, drillId: drill.id, text: drill.text, kind: drill.kind, repsAsked: drill.reps,
     createdAt: Date.now(),
     scoringVersion: result.version,
+    ...(scored.timeLimitMs ? { timeLimitMs: scored.timeLimitMs } : {}),
     timeOrigin: performance.timeOrigin,
     surface: {
       xh: geom.xh, baselines: geom.baselines, pxPerMm: settings.pxPerMm, calibrated: settings.calibrated,
@@ -392,7 +396,9 @@ async function enterReview(id) {
   const drill = findDrill(attempt.lessonId, attempt.drillId) || { kind: attempt.kind, text: attempt.text, reps: attempt.repsAsked };
   fb.attempt = attempt;
   // Every number on this page is recomputed from the stored raw samples.
-  fb.result = scoreAttempt(attempt.strokes, { xh: attempt.surface.xh, baselines: attempt.surface.baselines }, drill);
+  // a signature is rescored under the time limit it was written against
+  const scoredAs = drill.scoring === 'signature' ? { ...drill, timeLimitMs: attempt.timeLimitMs || settings.signatureLimitS * 1000 } : drill;
+  fb.result = scoreAttempt(attempt.strokes, { xh: attempt.surface.xh, baselines: attempt.surface.baselines }, scoredAs);
   fb.drill = drill;
   fb.mode = 'all'; fb.index = fb.result.medoid ?? 0;
   const lesson = findLesson(attempt.lessonId);
@@ -463,7 +469,7 @@ function nextDrill(lessonId, drillId) {
   return after ? { lessonId: after.id, drill: after.drills[0] } : null;
 }
 
-const ORDER = ['shape', 'slant', 'xheight', 'baseline', 'spacing', 'construction'];
+const ORDER = ['shape', 'duration', 'slant', 'xheight', 'baseline', 'spacing', 'construction'];
 function valueText(m) {
   if (m.value == null) return '';
   switch (m.key) {
@@ -473,6 +479,7 @@ function valueText(m) {
     case 'shape': return `${(100 * m.value).toFixed(1)}%`;
     case 'spacing': return `±${(100 * m.value).toFixed(1)}%`;
     case 'construction': return `${Math.round(100 * m.value)}% same`;
+    case 'duration': return `±${(100 * m.value).toFixed(1)}%`;
     default: return String(m.value);
   }
 }
@@ -486,7 +493,7 @@ function renderScores() {
     if (!m) continue;
     const li = document.createElement('li');
     if (m.score == null) li.className = 'hd-na';
-    let label = LABELS[k];
+    let label = LABELS[k] || m.label;
     if (k === 'xheight' && r.heightKind && r.heightKind.startsWith('full')) label = 'height';
     li.innerHTML = `<span class="hd-bar-label">${esc(label)}</span>
       <span class="hd-bar-track"><span class="hd-bar-fill" style="width:${m.score == null ? 0 : m.score}%"></span></span>
@@ -631,6 +638,10 @@ function captionFor(replay) {
   if (h) bits.push(`${h.body != null ? 'body' : 'height'} ${(h.body ?? h.full).toFixed(2)} xh`);
   const br = r.branch && r.branch.heights[i];
   if (br && br.length) bits.push(`branches at ${br.map((x) => x.toFixed(2)).join(', ')} xh`);
+  if (r.signature) {
+    const all = r.all.indexOf(r.units[i]);
+    if (all >= 0) bits.push(`${(r.durations[all] / 1000).toFixed(2)} s`);
+  }
   const dg = r.diagonals && r.diagonals.per[i];
   if (dg && dg.length) bits.push(`diagonals ${dg.map((a) => `${a < 0 ? '\\' : '/'} ${Math.abs(a).toFixed(1)}°`).join(', ')}`);
   const bw = r.bowl && r.bowl.per[i];
@@ -737,6 +748,7 @@ function enterSettings() {
   bind('setXh', 'xHeightMm', (v) => `${v} mm`);
   bind('setInk', 'inkWidthMm', (v) => `${v.toFixed(2)} mm`);
   bind('setThreshold', 'threshold', (v) => String(v));
+  bind('setSigLimit', 'signatureLimitS', (v) => `${v.toFixed(1)} s`);
   $('setFold').value = settings.fold;
   $('setFold').onchange = () => { settings.fold = $('setFold').value; store.saveSettings(settings); layoutViewport(); renderDiag(); };
   $('setFinger').checked = !!settings.allowFinger;

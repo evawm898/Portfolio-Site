@@ -13061,6 +13061,12 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   `bakeOff()` ranks the candidates by mean shape scatter over attempts under the CURRENT scoring version; SETTLED only
   at 3 attempts each. The lesson page and each candidate's feedback report it; **nothing in code picks a w** — Eva
   decides from the ranking. Fixtures write each candidate's own construction (`DRILL_MODELS`, `modelsFor`).
+- **L9 is the SIGNATURE and is scored differently from every other lesson** (`scoring: 'signature'`): repetitions are
+  cut at wide gaps (`SIG_GAP` 1.2 xh, not by the text's letters), and only SHAPE scatter and DURATION are scored —
+  slant, x-height, baseline and spacing are not computed at all. A repetition longer than the time limit
+  (`settings.signatureLimitS`, default 3 s, a slider; stored on the attempt as `timeLimitMs`) does not count and is
+  told; duration is its spread over the counted ones, scaled by the share inside the limit; with none inside, no
+  score. S14 / P20, two mutants.
 - **The bottom is the LOWEST group of near-baseline turning points** (within 0.25 xh of the lowest): an e starts at
   mid-height and climbs, and that start (the ends are turning points) put its bottom at 0.25 and its body at 0.75.
 - **SCORING_VERSION (hand-score.js) is stamped on every attempt** (`scoringVersion`; unstamped = v0, attempts from before
