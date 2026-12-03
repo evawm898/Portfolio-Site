@@ -28,6 +28,7 @@ export const DEFAULT_SETTINGS = {
   allowFinger: false,     // testing only: lets touch / mouse write
   threshold: 70,          // a lesson counts as passed at this score (never a hard gate)
   signatureLimitS: 3,     // L9: a signature over this many seconds does not count (Eva's to tune)
+  dailyTarget: 3,         // scored attempts a day that keep the streak going (Eva's to tune)
   fold: 'auto',           // 'auto' | 'first' | 'second' | 'off'
   keySeen: false,
 };

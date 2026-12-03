@@ -65,6 +65,9 @@
          candidate written MOST consistently first, by measurement (sharp w
          written with a quarter of round's noise leads), is not settled until
          every candidate has three attempts, and lists the untried last
+     S16 streaks: a local day meets the daily target at that many scored
+         attempts; the streak runs back from today, or from yesterday while today
+         is unfinished; a finished missed day breaks it; best is the longest run
      S15 progress: weeks start Monday at local midnight; weekly means are kept
          per scoring version (a week holding two versions is two points); the
          chart draws each version as its own line with a labelled break
@@ -101,6 +104,8 @@
          split slant reading in force, L3's last drill leads to L4
      P16 a full L5 drill (j): vertices === samples (dots included), baseline
          n/a with its reason on the page, the descender note, L4 leads to L5
+     P22 the streak on the home page: today against the target, the streak
+         (today not counted yet), the best; the target is the setting's
      P21 progress charts on the page: one chart per metric present, each
          scoring version its own line, a labelled break where v1 starts, the
          summary names the change; the lesson filter narrows the series
@@ -170,7 +175,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   const ST = await import(storeUrl || here('hand-store.js'));
   const C = await import(captureUrl || here('hand-capture.js'));
   const PG = await import(progressUrl || here('hand-progress.js'));
-  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); partFourteen(S, L); partFifteen(PG); return; }
+  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); partFourteen(S, L); partFifteen(PG); partSixteen(PG); return; }
   const surf = surfaceFor(3, 21);
   const sc = (text, reps, opts, kind) => S.scoreAttempt(write(text, reps, surf, opts), surf, { kind: kind || (text.length > 1 ? 'word' : 'letter'), text: opts.label || text });
   const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
@@ -244,6 +249,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   partThirteen(S, L);
   partFourteen(S, L);
   partFifteen(PG);
+  partSixteen(PG);
 
   // S4: source discipline
   const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
@@ -699,6 +705,28 @@ function partFifteen(PG) {
   check('S15 a lesson filter keeps only that lesson\'s attempts', l2.weeks.join() === '2026-11-30' && (l2.metrics.headline[0] || []).length === 1, l2.weeks.join());
 }
 
+/* S16: streaks and the daily target. */
+function partSixteen(PG) {
+  const t = (y, m, d, h = 12, mi = 0) => new Date(y, m - 1, d, h, mi).getTime();
+  check('S16 a day is a local calendar day (23:59 and 00:00 fall on two days)', PG.dayOf(t(2026, 12, 2, 23, 59)) === '2026-12-02' && PG.dayOf(t(2026, 12, 3, 0, 0)) === '2026-12-03');
+  const att = (ms, scored = true) => ({ createdAt: ms, scores: scored ? { headline: 80 } : null });
+  const many = (y, m, d, n) => Array.from({ length: n }, (_, i) => att(t(y, m, d, 9, i)));
+  const base = [...many(2026, 11, 20, 3), ...many(2026, 11, 21, 3), ...many(2026, 11, 22, 3), ...many(2026, 11, 23, 1),
+    ...many(2026, 11, 30, 3), ...many(2026, 12, 1, 4), ...many(2026, 12, 2, 3), ...many(2026, 12, 3, 1), att(t(2026, 12, 3), false)];
+  const c = PG.dailyCounts(base);
+  check('S16 dailyCounts counts scored attempts per day (an unscored record is not one)', c['2026-12-03'] === 1 && c['2026-12-01'] === 4 && c['2026-11-23'] === 1, JSON.stringify(c));
+  const now = t(2026, 12, 3, 15);
+  const a = PG.streak(c, 3, now);
+  check('S16 today unfinished (1 of 3) does not break the streak: 3 days running to yesterday, best 3',
+    a.today === 1 && !a.metToday && a.current === 3 && a.best === 3, JSON.stringify(a));
+  const b = PG.streak(PG.dailyCounts([...base, ...many(2026, 12, 3, 2)]), 3, now);
+  check('S16 today met: the streak counts it (4), and so does best', b.metToday && b.current === 4 && b.best === 4, JSON.stringify(b));
+  const miss = PG.streak(PG.dailyCounts(base.filter((x) => PG.dayOf(x.createdAt) !== '2026-12-02')), 3, now);
+  check('S16 a finished day below the target breaks it (yesterday missed: current 0, best still 3)', miss.current === 0 && miss.best === 3, JSON.stringify(miss));
+  const one = PG.streak(c, 1, now);
+  check('S16 the target is read: at 1 a day, Nov 20–23 is a run of 4 and today counts (current 4)', one.metToday && one.current === 4 && one.best === 4, JSON.stringify(one));
+}
+
 /* S8: the specimen export. */
 function partEight(C) {
   const surf = surfaceFor(3, 21);
@@ -1104,6 +1132,35 @@ async function partTwo(overrides = {}, only = null) {
     } });
   }
 
+  if (want('P22')) {
+    await browserRun(overrides, { body: async ({ page, base, errors }) => {
+      await page.goto(`${base}/hand.html#/`);
+      await page.waitForFunction(() => window.__hand);
+      await page.evaluate(() => new Promise((res) => {
+        const n = new Date(), at = (back, h, i) => new Date(n.getFullYear(), n.getMonth(), n.getDate() - back, h, 0, i).getTime();
+        const list = [];
+        for (const back of [1, 2]) for (let i = 0; i < 3; i++) list.push({ id: `s${back}-${i}`, drillKey: 'L1/l', createdAt: at(back, 12, i), scoringVersion: 1, scores: { headline: 80, metrics: {} } });
+        list.push({ id: 't0', drillKey: 'L1/l', createdAt: at(0, 0, 1), scoringVersion: 1, scores: { headline: 80, metrics: {} } });
+        const r = indexedDB.open('em-hand');
+        r.onsuccess = () => { const t = r.result.transaction('attempts', 'readwrite'); for (const a of list) t.objectStore('attempts').put(a); t.oncomplete = res; };
+      }));
+      const line = async (target) => {
+        await page.goto(`${base}/hand.html#/settings`); await page.goto(`${base}/hand.html#/`);
+        await page.waitForFunction((t) => new RegExp(`of ${t}\\b.*streak`).test(document.getElementById('streakLine').textContent), target, { timeout: 5000 }).catch(() => {});
+        return page.textContent('#streakLine');
+      };
+      const at3 = await line(3);
+      check('P22 the home page: today 1 of 3, a streak of 2 days with today not counted yet, best 2', at3 === 'today 1 of 3 · streak 2 days (today not counted yet) · best 2 days', at3);
+      await page.evaluate(() => __hand.setSettings({ dailyTarget: 1 }));
+      const at1 = await line(1);
+      check('P22 the target is the setting\'s: at 1 a day, today meets it and the streak is 3', at1 === 'today 1 of 1 — target met · streak 3 days · best 3 days', at1);
+      await page.goto(`${base}/hand.html#/settings`);
+      const sl = await page.evaluate(() => ({ v: document.getElementById('setDailyTarget').value, out: document.getElementById('setDailyTargetOut').textContent }));
+      check('P22 the settings page carries the daily target slider', sl.v === '1' && sl.out === '1 attempt a day', JSON.stringify(sl));
+      check('P22 no page errors', errors.length === 0, errors.join(' | '));
+    } });
+  }
+
   if (want('P21')) {
     await browserRun(overrides, { body: async ({ page, base, errors }) => {
       await page.goto(`${base}/hand.html#/`);
@@ -1392,6 +1449,7 @@ const MUTANTS = [
   { id: 'pair-read-against-itself', file: 'hand.js', breaks: ['P17'], from: "const r = distinguishability(fb.result.units, pr.units);", to: "const r = distinguishability(fb.result.units, fb.result.units);" },
   { id: 'bakeoff-counts-other-versions', file: 'hand.js', breaks: ['P19'], from: "const scatters = list.filter((a) => store.versionOf(a) === SCORING_VERSION)", to: "const scatters = list" },
   { id: 'capture-scores-the-writing', file: 'hand.js', breaks: ['P14'], from: '  if (current.capture) { await saveSpecimen(); return; }\n', to: '' },
+  { id: 'daily-target-not-read', file: 'hand.js', breaks: ['P22'], from: "streak(dailyCounts(attempts), settings.dailyTarget, Date.now())", to: "streak(dailyCounts(attempts), 3, Date.now())" },
   { id: 'progress-ignores-the-lesson-filter', file: 'hand.js', breaks: ['P21'], from: "const series = weeklySeries(attempts, (a) => !sel.value || String(a.drillKey).startsWith(`${sel.value}/`));", to: "const series = weeklySeries(attempts, () => true);" },
 ];
 
@@ -1418,6 +1476,8 @@ const SCORE_MUTANTS = [
   { id: 'svg-path-thinned', file: 'hand-capture.js', breaks: ['S8 every derived SVG path'], from: 'for (let i = 0; i < samples.length; i++) {\n    const [x, y] = toLocal(samples[i]);', to: 'for (let i = 0; i < samples.length; i += 2) {\n    const [x, y] = toLocal(samples[i]);' },
   { id: 'strokes-ordered-by-position', file: 'hand-capture.js', breaks: ['S8 a t'], from: 'const orders = u.strokes.map((s) => s.index).sort((a, b) => a - b);', to: 'const orders = [...u.strokes].sort((a, b) => a.bb.x0 - b.bb.x0).map((s) => s.index);' },
   { id: 'pressure-and-tilt-dropped', file: 'hand-capture.js', breaks: ['S8 every raw sample'], from: '    samples: s.samples,\n  }));', to: '    samples: s.samples.map((q) => q.slice(0, 3)),\n  }));' },
+  { id: 'streak-broken-by-an-unfinished-today', file: 'hand-progress.js', breaks: ['S16 today unfinished'], from: "let k = met(today) ? today : dayShift(today, -1);", to: "let k = today;" },
+  { id: 'streak-counts-days-below-target', file: 'hand-progress.js', breaks: ['S16 a finished day below'], from: "const met = (k) => (counts[k] || 0) >= target;", to: "const met = (k) => (counts[k] || 0) >= 1;" },
   { id: 'weekly-mean-across-versions', file: 'hand-progress.js', breaks: ['S15 the means are per version'], from: "const v = versionOf(a), w = weekOf(a.createdAt);", to: "const v = 0, w = weekOf(a.createdAt);" },
   { id: 'chart-joins-versions', file: 'hand-progress.js', breaks: ['S15 the chart draws each version'], from: "const pts = byV[v];", to: "const pts = Object.values(byV).flat().sort((p, q) => (p.week < q.week ? -1 : 1));" },
   { id: 'weeks-start-on-sunday', file: 'hand-progress.js', breaks: ['S15 a week starts on Monday'], from: "const back = (start.getDay() + 6) % 7;", to: "const back = start.getDay();" },

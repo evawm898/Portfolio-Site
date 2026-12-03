@@ -13080,6 +13080,11 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   midnight), read from the stored attempts, filterable by lesson. Kept PER SCORING VERSION: a line only joins weeks of
   one version, a week holding two versions is two points (never their mean), and a dashed break is labelled
   "scoring vN from here"; the summary names the change. S15 / P21, four mutants.
+- **Streaks and the daily target (`hand-progress.js`'s `dayOf` / `dailyCounts` / `streak`):** a LOCAL day meets the
+  target (`settings.dailyTarget`, default 3 scored attempts, any drill or version — a slider; Eva's to tune) when it
+  holds that many. The current streak runs back from today, or from yesterday while today is unfinished (an unfinished
+  today never breaks it, a finished missed day does); best is the longest run. On the home page. S16 / P22, three
+  mutants.
 - **Capture mode (`#/capture`, `hand-capture.js`) is for the font: specimen prompts, never scored, stored in IndexedDB's
   `specimens` store (DB v2).** The specimen export (`em-hand-specimens`, `SPECIMEN_SCHEMA` 1, readers refuse a newer one)
   carries every raw sample (x y t pressure tiltX tiltY twist) and the stroke ORDER as drawn — `strokes` is authoritative;

@@ -33,6 +33,7 @@
       <p><span class="hd-glyph">!</span> Not calibrated yet. The ruled lines are sized in millimetres, and this screen&rsquo;s millimetre is unknown until you measure it once against a real ruler.</p>
       <a class="hd-btn hd-btn--primary" href="#/calibrate">calibrate</a>
     </div>
+    <p class="hd-trend" id="streakLine"></p>
     <ol class="hd-lessons" id="lessonList"></ol>
     <nav class="hd-foot">
       <a href="#/progress">progress</a>
@@ -197,6 +198,7 @@
       <div class="hd-ctrl"><label for="setXh">x-height <output id="setXhOut"></output></label><input type="range" id="setXh" min="2.5" max="10" step="0.5"></div>
       <div class="hd-ctrl"><label for="setInk">pen width <output id="setInkOut"></output></label><input type="range" id="setInk" min="0.2" max="1.2" step="0.05"></div>
       <div class="hd-ctrl"><label for="setThreshold">lesson passes at <output id="setThresholdOut"></output></label><input type="range" id="setThreshold" min="40" max="95" step="1"></div>
+      <div class="hd-ctrl"><label for="setDailyTarget">daily target <output id="setDailyTargetOut"></output></label><input type="range" id="setDailyTarget" min="1" max="20" step="1"></div>
       <div class="hd-ctrl"><label for="setSigLimit">signature time limit <output id="setSigLimitOut"></output></label><input type="range" id="setSigLimit" min="1" max="8" step="0.5"></div>
       <div class="hd-ctrl">
         <label for="setFold">foldable screen</label>

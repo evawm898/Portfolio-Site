@@ -118,3 +118,37 @@ export function chartSvg(series, metric, { width = 560, height = 150, current } 
 }
 
 export { DAY };
+
+/* ---------------------------------------------------------- streaks (K)
+
+   A day is a LOCAL calendar day. The daily target is a number of scored
+   attempts (any drill, any scoring version: practice is practice). A day
+   MEETS the target when it holds at least that many.
+
+   The current streak is the run of consecutive met days ending today — or,
+   while today has not met the target yet, ending yesterday: an unfinished
+   today never breaks a streak, only a finished day that missed does. The best
+   streak is the longest run anywhere in the record. */
+const pad2 = (n) => String(n).padStart(2, '0');
+export function dayOf(ms) { const d = new Date(ms); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; }
+function dayShift(key, by) { const [y, m, d] = key.split('-').map(Number); return dayOf(new Date(y, m - 1, d + by).getTime()); }
+export function dailyCounts(attempts) {
+  const c = {};
+  for (const a of attempts) if (a && a.scores && Number.isFinite(a.createdAt)) c[dayOf(a.createdAt)] = (c[dayOf(a.createdAt)] || 0) + 1;
+  return c;
+}
+export function streak(counts, target, now = Date.now()) {
+  const met = (k) => (counts[k] || 0) >= target;
+  const today = dayOf(now);
+  let k = met(today) ? today : dayShift(today, -1);
+  let current = 0;
+  while (met(k)) { current += 1; k = dayShift(k, -1); }
+  let best = 0;
+  for (const day of Object.keys(counts).sort()) {
+    if (!met(day) || met(dayShift(day, -1))) continue;   // only start counting at a run's first day
+    let n = 0, d = day;
+    while (met(d)) { n += 1; d = dayShift(d, 1); }
+    if (n > best) best = n;
+  }
+  return { today: counts[today] || 0, target, metToday: met(today), current, best: Math.max(best, current) };
+}
