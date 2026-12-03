@@ -4,7 +4,7 @@ The durable memory of this run. A fresh session reads this FIRST and resumes fro
 Checkpoints are one-line commits made directly to `main`, at the START of an item (claim it) and at
 its END (done + squash sha). Never inside a feature PR.
 
-**NEXT:** L: PR open; wait for CI, squash-merge. Then the final report (backlog complete).
+**NEXT:** Backlog complete. Waiting on Eva: the flagged defaults and the w (from the L6 bake-off, once she has written 3 attempts of each candidate).
 
 ## Backlog (build order; in-app lesson order stays L0–L9)
 
@@ -21,7 +21,7 @@ its END (done + squash sha). Never inside a feature PR.
 | I | L9 — signature: time limit per repetition; score shape scatter + total duration only | done | 32177b0 | |
 | J | Progress charts — each metric weekly, segmented by scoringVersion | done | 653fe5f | |
 | K | Streaks + configurable daily target | done | fc997ea | |
-| L | Full data export/import as one JSON file | doing | | |
+| L | Full data export/import as one JSON file | done | 46ae42d | |
 
 ## Per-item loop
 
@@ -68,3 +68,4 @@ Dev deps (not in package.json): a global `playwright`; Chromium is pre-installed
 - I merged as 32177b0: L9 signature, shape scatter + duration only, per-repetition time limit (default 3 s).
 - J merged as 653fe5f: progress charts, weekly per metric, segmented by scoring version; --mutant= subset flag.
 - K merged as fc997ea: streaks and a daily target (default 3), shown on the home page.
+- L merged as 46ae42d: full export/import (em-hand v2) with specimens; P17 render race fixed. Full negative control 45/45.
