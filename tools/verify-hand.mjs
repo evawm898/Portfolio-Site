@@ -146,6 +146,10 @@ const require = createRequire(import.meta.url);
 const args = process.argv.slice(2);
 const NEG = args.includes('--negative-control');
 const NO_BROWSER = args.includes('--no-browser');
+/* --mutant=a,b: run only these mutants (score or page) under --negative-control,
+   reported as a subset; anchors are still checked for every mutant first. */
+const MUTANT_ONLY = (args.find((a) => a.startsWith('--mutant=')) || '').slice(9).split(',').filter(Boolean);
+const mutantWanted = (m) => !MUTANT_ONLY.length || MUTANT_ONLY.includes(m.id);
 const PIN = args.includes('--pin');
 const PINS_FILE = path.join(REPO, 'hand-scoring-pins.js');
 
@@ -1388,7 +1392,7 @@ const MUTANTS = [
   { id: 'pair-read-against-itself', file: 'hand.js', breaks: ['P17'], from: "const r = distinguishability(fb.result.units, pr.units);", to: "const r = distinguishability(fb.result.units, fb.result.units);" },
   { id: 'bakeoff-counts-other-versions', file: 'hand.js', breaks: ['P19'], from: "const scatters = list.filter((a) => store.versionOf(a) === SCORING_VERSION)", to: "const scatters = list" },
   { id: 'capture-scores-the-writing', file: 'hand.js', breaks: ['P14'], from: '  if (current.capture) { await saveSpecimen(); return; }\n', to: '' },
-  { id: 'progress-ignores-the-lesson-filter', file: 'hand.js', breaks: ['P21 the lesson filter'], from: "const series = weeklySeries(attempts, (a) => !sel.value || String(a.drillKey).startsWith(`${sel.value}/`));", to: "const series = weeklySeries(attempts, () => true);" },
+  { id: 'progress-ignores-the-lesson-filter', file: 'hand.js', breaks: ['P21'], from: "const series = weeklySeries(attempts, (a) => !sel.value || String(a.drillKey).startsWith(`${sel.value}/`));", to: "const series = weeklySeries(attempts, () => true);" },
 ];
 
 /* Mutants of hand-score.js, judged by part one's S5. */
@@ -1427,6 +1431,7 @@ async function scoreNegativeControl() {
     fs.copyFileSync(path.join(REPO, 'hand-score.js'), path.join(dir, 'hand-score.js'));
     fs.copyFileSync(path.join(REPO, 'hand-store.js'), path.join(dir, 'hand-store.js'));
     for (const m of SCORE_MUTANTS) {
+      if (!mutantWanted(m)) continue;
       const file = m.file || 'hand-score.js';
       const src = fs.readFileSync(path.join(REPO, file), 'utf8');
       const n = src.split(m.from).length - 1;
@@ -1461,6 +1466,7 @@ async function negativeControl() {
   }
   if (!ok) return false;
   for (const m of MUTANTS) {
+    if (!mutantWanted(m)) continue;
     let mutated = srcOf(m).replace(m.from, m.to);
     if (m.also) mutated = mutated.replace(m.also.from, m.also.to);
     const before = results.length;
@@ -1510,7 +1516,7 @@ ${body}
   if (PIN) { await writePins(); process.exit(0); }
   if (NEG) {
     const ok = (await scoreNegativeControl()) & (await negativeControl());
-    console.log(ok ? '\nNEGATIVE CONTROL: every mutant was caught by the check that names it' : '\nNEGATIVE CONTROL FAILED');
+    console.log(ok ? `\nNEGATIVE CONTROL: every mutant${MUTANT_ONLY.length ? ` RUN (a subset: ${MUTANT_ONLY.join(', ')})` : ''} was caught by the check that names it` : '\nNEGATIVE CONTROL FAILED');
     process.exit(ok ? 0 : 1);
   }
   console.log('— part 1: the scoring engine (Node)');
