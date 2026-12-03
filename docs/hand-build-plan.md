@@ -4,7 +4,7 @@ The durable memory of this run. A fresh session reads this FIRST and resumes fro
 Checkpoints are one-line commits made directly to `main`, at the START of an item (claim it) and at
 its END (done + squash sha). Never inside a feature PR.
 
-**NEXT:** D — L4 diagonals: claim, branch from main carrying the working tree (models, diagonalsOf, split slant runs scoped to L4+, S9/P15, L4 pins).
+**NEXT:** D — in progress: L4 built locally (gate green); run the negative control, commit, PR, merge.
 
 ## Backlog (build order; in-app lesson order stays L0–L9)
 
@@ -13,7 +13,7 @@ its END (done + squash sha). Never inside a feature PR.
 | A | Merge #578 (L3, the o-family) | done | 049dc28 | CI was green at `cad6bba` |
 | B | Scoring version stamp: `scoringVersion` on every attempt; charts and bests segmented by it, the break labelled | done | e5a9cf3 | before any further engine work |
 | C | Capture mode + versioned JSON export (raw samples, t, pressure, tilt, stroke order, derived SVG paths) | done | ed10b2d | the font is built from this |
-| D | L4 — diagonals: v w x y k z | todo | | |
+| D | L4 — diagonals: v w x y k z | doing | | |
 | E | L5 — remaining: s f j u | todo | | |
 | F | L7 — joins: th ch ck qu fi fl + confusables rn/m, cl/d, vv/w with a distinguishability readout | todo | | |
 | G | L8 — word endings and whole words | todo | | |
