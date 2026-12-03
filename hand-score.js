@@ -772,6 +772,20 @@ export function scoreAttempt(strokes, surface, drill) {
         : `The letters stand apart in every one of ${per.length}.`);
   }
 
+  // word width (descriptive): a word of three letters or more, how wide each repetition is
+  out.widths = null;
+  if (seg.k >= 3 && drill.words === 'gaps') {
+    const ws = seg.reps.map((r) => {
+      let x0 = Infinity, x1 = -Infinity;
+      for (const c of r.letters) for (const st of c.strokes) { x0 = Math.min(x0, st.bb.x0); x1 = Math.max(x1, st.bb.x1); }
+      return x1 - x0;
+    });
+    if (ws.length >= 2) {
+      out.widths = { per: ws, mean: mean(ws), sd: sd(ws) };
+      notes.push(`Each ${drill.text.replace(/^-/, '')} is ${fmt(mean(ws), 2)} x-heights wide on average, ±${fmt(100 * sd(ws) / mean(ws), 1)}%.`);
+    }
+  }
+
   // ascender and descender reach (descriptive): a single letter that has them
   out.extents = null;
   if (drill.kind === 'letter' && drill.text.length === 1) {

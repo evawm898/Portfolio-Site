@@ -56,6 +56,10 @@
          confusable pairs are read as distinct (rn/m, cl/d, vv/w, written with
          noise), a set against itself is not, and an rn written as m scores as
          the same shape
+     S12 L8 (word endings, whole words): every drill perfect (a -ing prompt is
+         written and segmented without its hyphen); distortions isolate on
+         "the"; the word width is the whole word's (2.48 x-heights restated from
+         the fixture's own letter extents and gaps) and spreads with the advance
    PART 2 (Chromium): the page
      P0  loads, no page errors, lessons listed
      P1  pen strokes (CDP, pointerType 'pen'): every dispatched sample stored
@@ -83,6 +87,8 @@
          split slant reading in force, L3's last drill leads to L4
      P16 a full L5 drill (j): vertices === samples (dots included), baseline
          n/a with its reason on the page, the descender note, L4 leads to L5
+     P18 a full L8 drill (-ing): vertices === samples, six words, the width
+         note, L7 leads to L8
      P17 L7's pairs on the page: an rn drill then an m drill; m's review reads
          itself against the rn (distinct); an rn drill written as m reads as the
          same shape, said plainly
@@ -109,7 +115,7 @@ import http from 'node:http';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 import { findChromium } from './chromium-harness.mjs';
-import { write, surfaceFor, LESSON_MODELS } from './hand-fixtures.mjs';
+import { write, surfaceFor, LESSON_MODELS, MODELS } from './hand-fixtures.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -135,7 +141,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   const L = await import(here('hand-lessons.js'));
   const ST = await import(storeUrl || here('hand-store.js'));
   const C = await import(captureUrl || here('hand-capture.js'));
-  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); return; }
+  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); return; }
   const surf = surfaceFor(3, 21);
   const sc = (text, reps, opts, kind) => S.scoreAttempt(write(text, reps, surf, opts), surf, { kind: kind || (text.length > 1 ? 'word' : 'letter'), text: opts.label || text });
   const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
@@ -205,6 +211,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   partNine(S, L);
   partTen(S, L);
   partEleven(S, L);
+  partTwelve(S, L);
 
   // S4: source discipline
   const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
@@ -541,6 +548,39 @@ function partEleven(S, Lmod) {
   check('S11 a set read against another set of the same letter is not distinct (ratio near 1)', self.every((r) => r && !r.distinct && r.ratio < 1.5), self.map((r) => r && r.ratio.toFixed(2)).join(', '));
   const rnAsM = S.distinguishability(units('rn', { ...noisy(3), construction: ['m'] }), units('m', noisy(5)));
   check('S11 an rn written as m scores as the same shape', rnAsM && !rnAsM.distinct, rnAsM && rnAsM.ratio.toFixed(2));
+}
+
+/* S12: L8, word endings and whole words. */
+function partTwelve(S, Lmod) {
+  const surf = surfaceFor(3, 21);
+  const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
+  const lesson = Lmod.findLesson('L8');
+  check('S12 L8 is playable with the L7-on readings', lesson && lesson.ready && lesson.drills.every((d) => d.words === 'gaps' && d.slantRuns === 'split' && d.hanging === 'ruled'));
+  for (const d of lesson.drills) {
+    const r = S.scoreAttempt(write(d.text, d.reps, surf, { perRow: 3, fit: 0.3 }), surf, d);
+    const ms = all(r);
+    check(`S12 L8/${d.id} (${d.text}): a perfect set scores 100 on every metric that applies, ${d.reps} units of ${d.text.replace(/^-/, '').length} letters`,
+      r.headline === 100 && r.units.length === d.reps && r.seg.reps.every((x) => x.letters.length === d.text.replace(/^-/, '').length) && Object.values(ms).every((v) => v === null || v === 100), `${r.units.length} units ${JSON.stringify(ms)}`);
+  }
+  const the = Lmod.findDrill('L8', 'the');
+  const sc = (opts) => S.scoreAttempt(write('the', 6, surf, { perRow: 3, fit: 0.3, ...opts }), surf, the);
+  const isolate = (name, opts, key) => {
+    const ms = all(sc(opts));
+    const rest = Object.entries(ms).filter(([k, v]) => k !== key && k !== 'shape' && v !== null);
+    check(`S12 the, ${name}: moves ${key} (${ms[key]}); the rest stay ≥ 92`, ms[key] != null && ms[key] < 90 && rest.every(([, v]) => v >= 92), JSON.stringify(ms));
+  };
+  isolate('slant sd 4°', { slantSd: 4 }, 'slant');
+  isolate('height sd 10%', { heightSd: 0.1 }, 'xheight');
+  isolate('advance sd 0.15 xh', { advanceSd: 0.15 }, 'spacing');
+  {
+    // the restatement: t, h and e's own extents in the fixture plus two 0.3 gaps
+    const ext = (pts) => { const us = pts.flat().map((q) => q[0]); return Math.max(...us) - Math.min(...us); };
+    const want = ext(MODELS.t) + ext(MODELS.h) + ext(MODELS.e) + 2 * 0.3;
+    const w = sc({}).widths, ws = sc({ advanceSd: 0.15 }).widths;
+    check(`S12 the word width is the whole word's (${want.toFixed(3)} x-heights restated from the fixture) and spreads with the advance`,
+      !!(w && Math.abs(w.mean - want) < 0.02 && w.sd < 1e-6 && ws && ws.sd > 0.05), JSON.stringify({ w: w && w.mean, spread: ws && ws.sd }));
+    check('S12 a two-letter drill has no width note (rn)', S.scoreAttempt(write('rn', 6, surf, { perRow: 3, fit: 0.3 }), surf, Lmod.findDrill('L7', 'rn')).widths === null);
+  }
 }
 
 /* S8: the specimen export. */
@@ -948,6 +988,29 @@ async function partTwo(overrides = {}, only = null) {
     } });
   }
 
+  if (want('P18')) {
+    await browserRun(overrides, { body: async ({ page, base, cdp, errors }) => {
+      await page.goto(`${base}/hand.html#/drill/L8/ing`);
+      await page.waitForFunction(() => window.__hand && __hand.surface && __hand.surface.baselines.length > 0);
+      await page.waitForTimeout(100);
+      check('P18 L8 opens on its -ing drill', (await page.textContent('#drillGlyph')).trim() === '-ing');
+      const fx = await writeFixture(page, cdp, '-ing', 6, { slantSd: 2, wobble: 0.008, perRow: 3, fit: 0.3, gap: 1.6 });
+      const total = fx.reduce((n, s) => n + s.samples.length, 0);
+      await page.evaluate(() => { __inkReset(); __hand.surface.redraw(); });
+      const red = await page.evaluate(() => __inkLog);
+      check(`P18 six "ing", dots included: drawn vertices === stored samples (${total}), no curve call`, red.moveTo === fx.length && red.moveTo + red.lineTo === total && red.curves === 0, `${red.moveTo} + ${red.lineTo}`);
+      await page.click('#btnScore');
+      await page.waitForFunction(() => location.hash.startsWith('#/review/') && __hand.feedback().result);
+      await page.waitForTimeout(150);
+      const fbv = await page.evaluate(() => ({ units: __hand.feedback().result.units.length, notes: [...document.querySelectorAll('#fbNotes li')].map((li) => li.textContent),
+        next: document.getElementById('fbNextDrill').getAttribute('href') }));
+      check('P18 six words scored and the width note shown', fbv.units === 6 && fbv.notes.some((x) => /^Each ing is .* x-heights wide/.test(x)), JSON.stringify(fbv));
+      check('P18 next drill after -ing is -ed; L7\'s last drill leads to L8', fbv.next === '#/drill/L8/ed' &&
+        (await page.evaluate(() => { const n = __hand.nextDrill('L7', 'w'); return n && n.lessonId === 'L8' && n.drill.id === 'ing'; })), fbv.next);
+      check('P18 no page errors', errors.length === 0, errors.join(' | '));
+    } });
+  }
+
   if (want('P17')) {
     await browserRun(overrides, { body: async ({ page, base, cdp, errors }) => {
       const inkOk = [];
@@ -1120,6 +1183,7 @@ const SCORE_MUTANTS = [
   { id: 'reach-measured-from-the-ruled-line', breaks: ['S10 f'], from: "    top: vmax - bottom,       // how far", to: "    top: vmax,       // how far" },
   { id: 'words-cut-by-count', breaks: ['S11 six JOINED rn'], from: "if (k > 1 && drill.words === 'gaps') {", to: "if (false) {" },
   { id: 'distinct-on-cross-alone', breaks: ['S11 a set read against another set'], from: "const ref = Math.max(wA, wB, SHAPE_FLOOR);", to: "const ref = SHAPE_FLOOR;" },
+  { id: 'word-width-from-its-first-letter', breaks: ['S12 the word width'], from: "for (const c of r.letters) for (const st of c.strokes) { x0 = Math.min(x0, st.bb.x0); x1 = Math.max(x1, st.bb.x1); }", to: "for (const c of r.letters.slice(0, 1)) for (const st of c.strokes) { x0 = Math.min(x0, st.bb.x0); x1 = Math.max(x1, st.bb.x1); }" },
   { id: 'svg-path-thinned', file: 'hand-capture.js', breaks: ['S8 every derived SVG path'], from: 'for (let i = 0; i < samples.length; i++) {\n    const [x, y] = toLocal(samples[i]);', to: 'for (let i = 0; i < samples.length; i += 2) {\n    const [x, y] = toLocal(samples[i]);' },
   { id: 'strokes-ordered-by-position', file: 'hand-capture.js', breaks: ['S8 a t'], from: 'const orders = u.strokes.map((s) => s.index).sort((a, b) => a - b);', to: 'const orders = [...u.strokes].sort((a, b) => a.bb.x0 - b.bb.x0).map((s) => s.index);' },
   { id: 'pressure-and-tilt-dropped', file: 'hand-capture.js', breaks: ['S8 every raw sample'], from: '    samples: s.samples,\n  }));', to: '    samples: s.samples.map((q) => q.slice(0, 3)),\n  }));' },
