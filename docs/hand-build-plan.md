@@ -4,7 +4,7 @@ The durable memory of this run. A fresh session reads this FIRST and resumes fro
 Checkpoints are one-line commits made directly to `main`, at the START of an item (claim it) and at
 its END (done + squash sha). Never inside a feature PR.
 
-**NEXT:** H — L6 bake-off: claim, branch from main carrying the working tree (bakeOff, panel, candidate models, S13/P19, L6 pins).
+**NEXT:** H — in progress: L6 bake-off built locally (gate 256/256, 31/31 mutants); commit, PR, merge. Do not pick a w.
 
 ## Backlog (build order; in-app lesson order stays L0–L9)
 
@@ -17,7 +17,7 @@ its END (done + squash sha). Never inside a feature PR.
 | E | L5 — remaining: s f j u | done | f422b7d | |
 | F | L7 — joins: th ch ck qu fi fl + confusables rn/m, cl/d, vv/w with a distinguishability readout | done | d7dd5e9 | |
 | G | L8 — word endings and whole words | done | b0072e8 | |
-| H | L6 — problem letters as a BAKE-OFF: three w constructions, two ampersands; report the most consistent | todo | | do not pick a w in code |
+| H | L6 — problem letters as a BAKE-OFF: three w constructions, two ampersands; report the most consistent | doing | | do not pick a w in code |
 | I | L9 — signature: time limit per repetition; score shape scatter + total duration only | todo | | |
 | J | Progress charts — each metric weekly, segmented by scoringVersion | todo | | |
 | K | Streaks + configurable daily target | todo | | |
