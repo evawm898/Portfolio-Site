@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Needle by Needle — Field Notes — Eva Maskalenko</title>
-<meta name="description" content="Field Notes: Needle by Needle — how 3D knitting machines work. One needle, the knit cycle, knit / tuck / miss / transfer, the carrier and the yarn path, built up toward circular, two-bed and four-bed machines. Animated.">
+<meta name="description" content="Field Notes: Needle by Needle — how 3D knitting machines work. One needle, the knit cycle, knit / tuck / miss / transfer, the carrier and the yarn path, then circular, two-bed and four-bed machines: a whole garment knit as three tubes at once, side by side, examples, a spec reader and a glossary. Animated.">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="alternate icon" href="favicon.ico">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -318,34 +318,371 @@
     </div>
   </section>
 
-  <!-- ================= 06–12 · PART 2 ================= -->
-  <section class="tx-topic km-stub" id="circular">
-    <div class="tx-topic-head"><h2><span class="km-n">06</span>Machine Family 1: Circular</h2>
-      <div class="tx-topic-copy"><p class="muted">Coming next: the cylinder and dial, fixed feeders, single and double jersey, seamless body-size machines, and how a tube of fixed width gets its shape.</p></div></div>
+  <!-- ================= 06 · CIRCULAR ================= -->
+  <section class="tx-topic" id="circular">
+    <div class="tx-topic-head">
+      <h2><span class="km-n">06</span>Machine Family 1: Circular</h2>
+      <div class="tx-topic-copy">
+        <p>Take the bed from section 02 and bend it into a ring. The needles stand upright in grooves cut around a <b>cylinder</b> (US 5,511,392). A <b>single jersey</b> machine has only the cylinder, plus <b>sinkers</b> that slide in and out between the needles to hold the fabric down (US 5,511,392; US 5,826,446). A <b>double jersey</b> machine adds a <b>dial</b>: a flat ring of needles above the cylinder, lying horizontally and pointing outward, which knits the second face for rib and interlock (US 5,511,392).</p>
+        <p class="muted">Width is fixed by the needle count. The tube that comes out is always the same number of wales around.</p>
+      </div>
+    </div>
+
+    <figure class="km-fig km-jerseys" data-km="jerseys"><div class="km-scroll"><svg role="img" aria-label="Two sections through a circular machine, using the same needle as section 02. Left, single jersey: an upright cylinder needle with a sinker beside it. Right, double jersey: the same cylinder needle, with a dial needle lying horizontally above it and pointing outward toward it."></svg></div>
+      <figcaption class="km-cap">Same needle, new arrangement. Single jersey: cylinder needles and sinkers. Double jersey: cylinder plus dial, needles meeting at right angles.</figcaption></figure>
+
+    <div class="km-prose">
+      <p><b>The feeders stand still.</b> On a flat machine the carrier travels to the needles. On a circular machine the feeders are fixed stations around the ring, and each feeder has its own set of cams (US 4,015,447). One revolution makes one course per feeder. Large machines carry a lot of them: makers rate them in feeders per inch of cylinder diameter, typically about 3 to 4, so a 30-inch machine carries around 90 to 120 feeders (Mayer &amp; Cie, 3.2 feeders per inch, in Textile World; a 30-inch, 90-feed machine and the &ldquo;3F = 3 feeders per inch&rdquo; rating, knittingindustry.com).</p>
+      <p>On most machines the cylinder turns and the cams stay still. The reverse arrangement, a still cylinder and turning cams, also exists (US 5,826,446).</p>
+    </div>
+
+    <h3 class="km-h3">Three kinds of circular machine</h3>
+    <div class="km-cards">
+      <div class="km-card2">
+        <p class="km-card2__h">Large diameter</p>
+        <p>Open-width or tubular fabric machines. They make rolls of yardage (T-shirt jersey, interlock, fleece) that are cut and sewn later. There is no shaping: volume is the point.</p>
+      </div>
+      <div class="km-card2">
+        <p class="km-card2__h">Seamless, body size</p>
+        <p>An electronic single-jersey machine with 8 feeds and 2 selection points per feed (Santoni). It knits a tube about as wide as a body, choosing needle by needle, so zones of different structure (mesh, rib, compression bands) are knit straight into the tube. A later version selects every sinker as well as every needle, for textured terry zones (Santoni), and one adds transfer to a single-jersey machine (Santoni, in Textile World, ITMA 2011).</p>
+      </div>
+      <div class="km-card2">
+        <p class="km-card2__h">Sock, small cylinder</p>
+        <p>To make the heel and the toe, the machine stops going round and swings back and forth over half of the cylinder while the other half rests. That knits short rows into a pocket (US 54,109, &ldquo;continues the knitting upon one half of the fabric, while that on the other half is suspended, thus producing a heel&rdquo;; hand-crank sock machine practice marks the cylinder in halves for heels and toes).</p>
+      </div>
+    </div>
+
+    <h3 class="km-h3">How a tube of fixed width gets a shape</h3>
+    <p class="km-copy km-dim">Width can&rsquo;t change by adding needles. Shape comes from four places.</p>
+    <ol class="km-score">
+      <li><span class="km-score__n">1</span><div><b>Stitch length.</b> Tighter zones pull in: waistbands, compression bands.</div><span class="km-score__where">any machine</span></li>
+      <li><span class="km-score__n">2</span><div><b>Structure.</b> Rib, jersey, float (miss) and tuck mesh relax to different widths from the same needles.</div><span class="km-score__where">needle selection</span></li>
+      <li><span class="km-score__n">3</span><div><b>Elastane.</b> An elastane yarn plated into chosen zones (plating, section 04).</div><span class="km-score__where">plating feeders</span></li>
+      <li><span class="km-score__n">4</span><div><b>Short rows, by reciprocating.</b> Heels and toes.</div><span class="km-score__where">socks only</span></li>
+      <li class="is-no"><span class="km-score__n">&times;</span><div><b>Adding or dropping needles.</b> The ring is the ring.</div><span class="km-score__where">not possible</span></li>
+    </ol>
+
+    <div class="km-fig km-circ" data-km="circ">
+      <p class="km-figcap"><span class="km-figcap__t">Animation 5</span> Circular, from the top</p>
+      <div class="km-scroll"><svg role="img" aria-label="Animation: a ring of 48 needles seen from above turns past four fixed feeders, A, B, C and D, each with its own yarn. Each needle rises as it passes under a feeder and takes that feeder's yarn. Beside it, the tube grows downward in a three-quarter view, one course per feeder per revolution."></svg></div>
+      <div class="km-controls">
+        <button type="button" class="km-btn" data-km-play aria-pressed="false">Play</button>
+        <button type="button" class="km-btn" data-km-zones aria-pressed="false">Seamless zones</button>
+        <span class="km-readout km-readout--inline" data-km-circ-out aria-live="polite"></span>
+      </div>
+      <p class="km-cap" data-km-circ-cap>The needles turn; the four feeders stand still. Every needle passes every feeder once a revolution.</p>
+      <ul class="km-legend" data-km-circ-legend></ul>
+    </div>
   </section>
-  <section class="tx-topic km-stub" id="two-bed">
-    <div class="tx-topic-head"><h2><span class="km-n">07</span>Machine Family 2: Two-Bed Flat (V-Bed)</h2>
-      <div class="tx-topic-copy"><p class="muted">Coming next: two facing beds, transfer and racking, rib, tubes, half gauge, spacer fabric, and shaping by transfer.</p></div></div>
+
+  <!-- ================= 07 · TWO-BED ================= -->
+  <section class="tx-topic" id="two-bed">
+    <div class="tx-topic-head">
+      <h2><span class="km-n">07</span>Machine Family 2: Two-Bed Flat (V-Bed)</h2>
+      <div class="tx-topic-copy">
+        <p>Two straight needle beds, <b>front</b> and <b>back</b>, lean toward each other in an upside-down V. The needles on both point up into the gap at the top (MIT CBA; arXiv 1902.02752). This is the section through the bed you saw in Animation 1, with its partner bed now drawn in.</p>
+        <p class="muted">Each needle has a partner directly across the gap. That is what makes a bed-to-bed transfer possible (arXiv 1904.05681).</p>
+      </div>
+    </div>
+
+    <div class="km-prose">
+      <p><b>The carriage.</b> A carriage carrying the cam systems rides across both beds. On each pass the cams act on whichever needles the electronic selection picks (MIT CBA; Kniterate).</p>
+      <p><b>Racking.</b> One bed, usually the back, shifts sideways against the other, by whole needle pitches or by fractions (MIT CBA; Kniterate). On one small industrial machine the front bed stays still and the back bed shifts up to 4 positions each way (Kniterate); one four-bed machine racks up to 1.5 inches each way (Shima Seiki). At a half-pitch rack the needles interleave and miss each other. At a whole-pitch rack they line up for a transfer (Kniterate).</p>
+    </div>
+
+    <div class="km-fig km-twobed" data-km="twobed">
+      <p class="km-figcap"><span class="km-figcap__t">Animation 6</span> Transfer, rack, transfer back &mdash; slowed down</p>
+      <div class="km-scroll"><svg role="img" aria-label="Animation in two views. Left, a section through the two beds: a front needle rises, its loop spreads over the transfer spring, the opposite back needle slides into the spread loop, the front needle withdraws, the back bed racks one needle, and the loop is transferred back to the front one needle over. Right, the same eight needles seen from above, with the travelling loop marked. Then the move repeats on a stack of edge loops, and the edge of the fabric narrows."></svg></div>
+      <div class="km-controls">
+        <button type="button" class="km-btn" data-km-play aria-pressed="false">Play</button>
+        <label class="km-label km-label--inline km-range--wide">Step <input type="range" class="km-range" min="0" max="1000" value="0" data-km-twobed-scrub aria-label="Animation 6 time"></label>
+      </div>
+      <ol class="km-stagebar" data-km-twobed-steps></ol>
+      <p class="km-readout" data-km-twobed-out aria-live="polite"></p>
+      <p class="km-key">Net effect: the loop moved sideways by one needle. That is how a decrease happens: &ldquo;a sideways move transfers, racks, then transfers back&rdquo; (MIT CBA).</p>
+    </div>
+
+    <h3 class="km-h3">What two beds unlock</h3>
+    <p class="km-copy km-dim">Drawn the way knitting programs draw a pass: the back bed&rsquo;s needles in the top row, the front bed&rsquo;s in the bottom row, seen from above, and the yarn&rsquo;s path through them.</p>
+    <div class="km-unlock" data-km="unlock">
+      <figure data-unlock="jersey"><svg role="img" aria-label="Single-bed jersey: the yarn loops through every front-bed needle; the back bed is unused."></svg><figcaption><b>Single-bed jersey.</b> One bed only.</figcaption></figure>
+      <figure data-unlock="rib"><svg role="img" aria-label="Rib: the yarn alternates between a front needle and a back needle."></svg><figcaption><b>Rib and double knit.</b> Both beds knit, so the loops alternate face and back.</figcaption></figure>
+      <figure data-unlock="tube"><svg role="img" aria-label="Tube: the yarn runs left to right on the front bed and right to left on the back bed, closing into a loop."></svg><figcaption><b>Tube.</b> Front bed left to right, back bed right to left, repeat: two layers joined at both edges (MIT CBA; Wikipedia, &ldquo;Knitting machine&rdquo;).</figcaption></figure>
+      <figure data-unlock="half"><svg role="img" aria-label="Half gauge: the tube uses every other needle, odd needles on the front bed and even needles on the back, so every working needle has an empty partner across the gap."></svg><figcaption><b>Half gauge.</b> Every other needle (odd on the front, even on the back), so there is always an empty partner across the gap. That free needle is what lets a two-bed machine transfer and pattern on a tube (MIT CBA). Shoe-upper and sock patents use half gauge <em>because</em> of the transfer limits of two opposing beds (US 11,186,930).</figcaption></figure>
+      <figure data-unlock="spacer"><svg role="img" aria-label="Spacer fabric: one face knit on the front bed, the other on the back bed, with a dashed monofilament tucking into both and holding them apart."></svg><figcaption><b>Spacer fabric.</b> One face on the front bed, the other on the back, joined by a monofilament that tucks into both: a 3D sandwich with air in the middle, made in one process (Albaugh et al.; US 11,299,829).</figcaption></figure>
+    </div>
+
+    <h3 class="km-h3">Shaping on two beds</h3>
+    <div class="km-shape2">
+      <ul class="km-list">
+        <li><b>Narrowing (decreasing).</b> Transfer and rack to stack edge loops onto their neighbours, as in Animation 6 (MIT CBA).</li>
+        <li><b>Widening (increasing).</b> Move groups of stitches outward, then fill the empty needle by a tuck (leaves a hole), a split (no hole) or a kickback (MIT CBA).</li>
+        <li><b>Short rows.</b> Holding, from section 03.</li>
+        <li><b>Fully fashioned.</b> Panels knit to shape, so nothing is cut away. They still have to be linked or sewn together.</li>
+        <li><b>The practical limit.</b> A needle can safely knit through 2 stacked loops. 3 can work; more than 3 is likely to fail (MIT CBA).</li>
+      </ul>
+      <figure class="km-fig km-stack" data-km="stack"><svg role="img" aria-label="Four copies of the same needle holding 1, 2, 3 and 4 stacked loops. 1 and 2: safe. 3: can work. 4: likely to fail."></svg></figure>
+    </div>
   </section>
-  <section class="tx-topic km-stub" id="four-bed">
-    <div class="tx-topic-head"><h2><span class="km-n">08</span>Machine Family 3: Four-Bed Flat (X-Bed)</h2>
-      <div class="tx-topic-copy"><p class="muted">Coming next: the two extra beds, full gauge on every layer, and a whole garment knit as three tubes at once.</p></div></div>
+
+  <!-- ================= 08 · FOUR-BED ================= -->
+  <section class="tx-topic km-emph" id="four-bed">
+    <div class="tx-topic-head">
+      <h2><span class="km-n">08</span>Machine Family 3: Four-Bed Flat (X-Bed)</h2>
+      <div class="tx-topic-copy">
+        <p>A four-bed machine is, in effect, a normal V-bed with <b>two extra beds mounted on top</b> (Shima Seiki, SWG-X brochure). One maker also adds a separate <b>loop presser</b> bed above those (Shima Seiki).</p>
+        <p class="muted">The point is not more fabric layers. It is that every layer of a tube gets a full pair of beds of its own.</p>
+      </div>
+    </div>
+
+    <div class="km-fig km-xbed" data-km="xbed">
+      <p class="km-figcap"><span class="km-figcap__t">Diagram F</span> The four beds, in section</p>
+      <div class="km-seg" role="group" aria-label="Show">
+        <button type="button" class="km-btn" data-km-xbed="beds" aria-pressed="true">The beds</button>
+        <button type="button" class="km-btn" data-km-xbed="face1" aria-pressed="false">Tube face 1</button>
+        <button type="button" class="km-btn" data-km-xbed="face2" aria-pressed="false">Tube face 2</button>
+        <button type="button" class="km-btn" data-km-xbed="rack" aria-pressed="false">Racking</button>
+      </div>
+      <div class="km-scroll"><svg role="img" aria-label="Section through a four-bed machine using the same needle as section 02: front and back lower beds in a V, front and back upper beds above them pointing into the same gap, and a loop presser above all four."></svg></div>
+      <p class="km-readout" data-km-xbed-out aria-live="polite"></p>
+    </div>
+
+    <div class="km-prose">
+      <p><b>The upper beds pair with the <em>opposite</em> lower bed.</b> To knit a tubular 1&times;1 rib, the front lower bed works with the back upper bed for one face of the tube, and the back lower bed works with the front upper bed for the other face (US 4,905,483; the four-bed principle as described in IJCST, 2017).</p>
+      <p><b>Racking in pairs.</b> The upper and lower back beds (and the loop presser) rack together as one; the two front beds rack together as one. &ldquo;Double racking&rdquo; means both sides can rack (Shima Seiki).</p>
+      <p><b>A working rule of thumb.</b> Two lower beds for knitting, two upper beds for transfers. A needle can&rsquo;t knit while its partner on the transfer bed is busy, the same way a V-bed with sliders works (MIT CBA).</p>
+    </div>
+
+    <h3 class="km-h3">Why it matters: full gauge on every layer</h3>
+    <div class="km-prose">
+      <p>On a two-bed machine a tube uses the front bed for one layer and the back bed for the other. Each layer then has only one bed, so a rib on a tube, which needs a face needle <em>and</em> a back needle, forces half gauge: every other needle sits empty as the partner (MIT CBA; US 11,186,930).</p>
+      <p>The four-bed machine gives <b>each layer of the tube its own front/back pair</b>: a lower bed plus the opposite upper bed. Both layers can knit rib or double-knit structures on <b>every needle</b>. One maker describes its compact four-bed machine as capable of all-needle knitting of whole garments (Shima Seiki; Textile World, 2021). Full gauge means a denser, finer, smoother fabric from the same machine gauge, with no gaps where needles were left empty.</p>
+    </div>
+
+    <div class="km-fig km-garment" data-km="garment">
+      <p class="km-figcap"><span class="km-figcap__t">Animation 7</span> Three tubes, six layers, one machine</p>
+      <div class="km-garment__controls">
+        <div class="km-seg" role="group" aria-label="Machine">
+          <button type="button" class="km-btn" data-km-beds="2" aria-pressed="false">2-bed (half gauge)</button>
+          <button type="button" class="km-btn" data-km-beds="4" aria-pressed="true">4-bed (full gauge)</button>
+        </div>
+        <button type="button" class="km-btn" data-km-play aria-pressed="false">Play</button>
+      </div>
+      <div class="km-scroll"><svg class="km-garment__beds" role="img" aria-label="Top: the needle beds seen from above, with three tubes on them, each a ring of loops split across a front and a back bed: left sleeve B (plum, dashed), body A (ink, solid) and right sleeve C (indigo, dotted). In four-bed mode every needle under the tubes is filled and the upper beds light up as the loops' second home; in two-bed mode every other needle is empty. At the underarm the sleeve loops move sideways through the upper beds and the three rings merge into one."></svg></div>
+      <div class="km-garment__row">
+        <div class="km-scroll"><svg class="km-garment__body" role="img" aria-label="Bottom: the garment growing on the machine, in a three-quarter view: two sleeves and a body knit as tubes side by side from the cuffs and hem, joined at the underarm into one tube, shaped at the shoulders and bound off at the neck."></svg></div>
+        <figure class="km-garment__lens"><svg class="km-garment__fabric" role="img" aria-label="Close-up of the fabric: in four-bed mode a dense knit with every wale; in two-bed mode the same fabric with a gap where every other needle was empty."></svg><figcaption class="km-cap" data-km-lens-cap></figcaption></figure>
+      </div>
+      <label class="km-label km-label--inline km-range--wide km-garment__scrub">Knitting <input type="range" class="km-range" min="0" max="1000" value="0" data-km-garment-scrub aria-label="Animation 7 time, from cast-on to bind-off"></label>
+      <ol class="km-stagebar" data-km-garment-steps></ol>
+      <p class="km-readout" data-km-garment-out aria-live="polite"></p>
+      <p class="km-key">A two-bed machine can also knit whole garments as several tubes, in half gauge. The four-bed machine&rsquo;s advantage is that it does it on every needle, and has spare beds to park loops during the joins and the shaping instead of borrowing empty needles (Shima Seiki; Stoll; US 11,713,525).</p>
+    </div>
+
+    <h3 class="km-h3">Rules the extra beds bring</h3>
+    <div class="km-rules" data-km="rules">
+      <div class="km-rulecard" data-rule="park"><svg role="img" aria-label="A loop lifted from the front lower bed onto the back upper bed and parked there while the lower needle knits."></svg><p class="km-rulecard__h">Parking</p><p>Loops can wait on the upper beds while a lower-bed needle does something else, so shaping no longer needs empty needles.</p></div>
+      <div class="km-rulecard" data-rule="next"><svg role="img" aria-label="Two passes. Pass 1: a loop moves up to an upper bed. Pass 2, in the same direction: it must move on to its destination bed."></svg><p class="km-rulecard__h">The next-pass rule</p><p>A loop moved up to an upper bed has to move on to its destination bed in the very next pass, in the same direction the knitting systems are travelling (US 11,713,525). It&rsquo;s a real machine with real constraints.</p></div>
+      <div class="km-rulecard" data-rule="split"><svg role="img" aria-label="A split stitch: the needle knits a new loop and hands its old loop to the opposite bed in the same move."></svg><p class="km-rulecard__h">Split stitch</p><p>Knit a new loop and hand the old one across in the same move. With room to put the old loop, shaping skips the empty courses it would otherwise need: &ldquo;Split Stitch technique also allows efficient knitting by eliminating empty courses&rdquo; (Shima Seiki, MACH2X brochure).</p></div>
+    </div>
+
+    <div class="km-prose">
+      <p><b>3D technical parts.</b> Whole-garment knitting is also sold for 3D forms such as car seat covers and interior furnishings (Textile World, 2022), and Textile World has reported a heat-insulating muffler cover and a knit carbon-fibre preform for a turbine blade made on the same kind of machine (Textile World, 2020).</p>
+    </div>
+
+    <h3 class="km-h3">What &ldquo;layers&rdquo; means on each machine</h3>
+    <div class="km-table-wrap">
+      <table class="km-table km-table--layers">
+        <thead><tr><th>Layered result</th><th>Circular</th><th>2-bed</th><th>4-bed</th></tr></thead>
+        <tbody>
+          <tr><th>Tube (2 layers joined at the edges)</th><td>yes &mdash; its only output</td><td>yes</td><td>yes</td></tr>
+          <tr><th>Rib or double knit <em>on</em> each tube layer</th><td>n/a &mdash; dial machines make double-knit tubes, not shaped ones</td><td>half gauge only</td><td><b>full gauge</b></td></tr>
+          <tr><th>Several tubes at once (sleeves + body)</th><td>no</td><td>yes, half gauge</td><td><b>yes, full gauge</b></td></tr>
+          <tr><th>Spacer (two faces + a filler yarn)</th><td>yes, on double jersey: cylinder knits one face, dial the other (US 6,779,369; US 6,915,666)</td><td>yes (Albaugh et al.)</td><td>yes</td></tr>
+          <tr><th>Shaped 3D form, no sewing</th><td>no</td><td>limited</td><td><b>best</b></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="km-dim km-copy">A tube is two layers. Three tubes is six layers in progress at once. None of these machines knits four fabric layers on top of each other as one cloth.</p>
   </section>
-  <section class="tx-topic km-stub" id="side-by-side">
-    <div class="tx-topic-head"><h2><span class="km-n">09</span>Side by Side</h2>
-      <div class="tx-topic-copy"><p class="muted">Coming next: circular, two-bed and four-bed in one cross-section and one table.</p></div></div>
+
+  <!-- ================= 09 · SIDE BY SIDE ================= -->
+  <section class="tx-topic" id="side-by-side">
+    <div class="tx-topic-head">
+      <h2><span class="km-n">09</span>Side by Side: Circular, 2-Bed, 4-Bed</h2>
+      <div class="tx-topic-copy">
+        <p>Three cross-sections at the same scale, with the same needle in every one.</p>
+      </div>
+    </div>
+    <div class="km-fig km-three" data-km="three">
+      <p class="km-figcap"><span class="km-figcap__t">Diagram E</span> Three machines in section</p>
+      <div class="km-scroll"><svg role="img" aria-label="Three cross-sections side by side at the same scale. Circular: a section through the ring, with cylinder needles on both sides and an optional dial above. V-bed: two beds in a V. X-bed: the V plus two upper beds and a loop presser."></svg></div>
+      <div class="km-controls"><button type="button" class="km-btn" data-km-dial aria-pressed="true">Dial (double jersey)</button></div>
+    </div>
+    <div class="km-table-wrap">
+      <table class="km-table km-table--cmp">
+        <thead><tr><th></th><th>Circular</th><th>2-bed flat (V)</th><th>4-bed flat (X)</th></tr></thead>
+        <tbody>
+          <tr><th>Needle layout</th><td>a ring: cylinder, &plusmn; dial</td><td>two facing straight beds</td><td>V + two upper beds (+ a loop presser on one maker&rsquo;s machines)</td></tr>
+          <tr><th>What moves</th><td>the cylinder turns past fixed feeders</td><td>the carriage and carriers cross the beds</td><td>same as 2-bed</td></tr>
+          <tr><th>Yarn feed</th><td>positive, continuous</td><td>on demand, reverses every pass</td><td>on demand, reverses every pass</td></tr>
+          <tr><th>Courses per cycle</th><td>one per feeder per revolution</td><td>up to one per knitting system per carriage pass: a 3-system carriage can knit three rows in one pass (US 4,724,685; Shima Seiki 3-system carriage)</td><td>same</td></tr>
+          <tr><th>Width</th><td>fixed</td><td>variable (shaping)</td><td>variable (shaping)</td></tr>
+          <tr><th>Native output</th><td>tube, yardage</td><td>panels, simple tubes, spacer</td><td>whole garments, 3D forms</td></tr>
+          <tr><th>Shaping tools</th><td>stitch length, structure, elastane (socks: short rows)</td><td>transfer + rack, holding / short rows, split</td><td>all 2-bed tools + parking on the upper beds, full gauge</td></tr>
+          <tr><th>Speed</th><td>highest</td><td>medium</td><td>slower on the machine per garment, but nothing to link or sew afterwards (Cottonworks, integral knitting; MMU, seamless knitting review)</td></tr>
+          <tr><th>Gauge examples</th><td>very fine is possible: an 80-gauge machine has been shown (Textile World, 2011)</td><td>a wide range</td><td>8 to 15 gauge on one compact model; a large-hook 18-gauge needle knits 15-gauge fabric (Shima Seiki)</td></tr>
+        </tbody>
+      </table>
+    </div>
   </section>
-  <section class="tx-topic km-stub" id="examples">
-    <div class="tx-topic-head"><h2><span class="km-n">10</span>Examples</h2>
-      <div class="tx-topic-copy"><p class="muted">Coming next: things knit on each machine, and how the machine makes them.</p></div></div>
+
+  <!-- ================= 10 · EXAMPLES ================= -->
+  <section class="tx-topic" id="examples">
+    <div class="tx-topic-head">
+      <h2><span class="km-n">10</span>Examples: Things Knit on Each Machine</h2>
+      <div class="tx-topic-copy">
+        <p>One card per object: what it is, and how the machine makes it. Line drawings only; the dashed frames are kept for photographs of real samples.</p>
+      </div>
+    </div>
+    <div class="km-examples" data-km="examples">
+      <div class="km-exgroup">
+        <p class="km-exgroup__h"><span class="km-n">Circular</span></p>
+        <div class="km-excards">
+          <article class="km-ex" data-ex="tee"><svg role="img" aria-label="Line drawing of a T-shirt cut from a roll of jersey."></svg><p class="km-ex__h">T-shirt jersey</p><p>Yardage on a large-diameter machine, then cut and sewn.</p></article>
+          <article class="km-ex" data-ex="leggings"><svg role="img" aria-label="Line drawing of seamless leggings with a waistband and a compression zone at the calf."></svg><p class="km-ex__h">Seamless leggings, sports bra</p><p>One tube on a body-size machine (Santoni SM8-TOP2V), with compression and mesh zones knit in by needle selection (Santoni).</p></article>
+          <article class="km-ex" data-ex="sock"><svg role="img" aria-label="Line drawing of a sock, with the short-row heel and toe pockets marked."></svg><p class="km-ex__h">Socks</p><p>A small cylinder; the heel and toe are short-row pockets knit by swinging back and forth over half the needles (US 54,109).</p></article>
+          <figure class="km-ex km-ex--photo" data-placeholder="circular"><span>Photo placeholder</span><p>Eva&rsquo;s own circular-knit sample</p></figure>
+        </div>
+      </div>
+      <div class="km-exgroup">
+        <p class="km-exgroup__h"><span class="km-n">2-bed</span></p>
+        <div class="km-excards">
+          <article class="km-ex" data-ex="panels"><svg role="img" aria-label="Line drawing of sweater panels: a front, a back and two sleeves, each knit to shape."></svg><p class="km-ex__h">Fully fashioned panels</p><p>Front, back and sleeves knit to shape, then linked together.</p></article>
+          <article class="km-ex" data-ex="shoe"><svg role="img" aria-label="Line drawing of a knit shoe upper."></svg><p class="km-ex__h">Knit shoe upper</p><p>Half-gauge, jersey-based tubular structures, shaped by transfers (US 11,186,930).</p></article>
+          <article class="km-ex" data-ex="spacer"><svg role="img" aria-label="Line drawing of a spacer fabric: two faces held apart by a zigzag filler, with a knit-in button."></svg><p class="km-ex__h">Spacer, with knit-in buttons</p><p>Two faces and a monofilament filler, with cushioning or button zones knit in (Albaugh et al.).</p></article>
+          <article class="km-ex" data-ex="scarf"><svg role="img" aria-label="Line drawing of a scarf with three colour blocks, each block marked with its own letter."></svg><p class="km-ex__h">Intarsia scarf</p><p>Several carriers, each working its own colour block (section 04).</p></article>
+          <figure class="km-ex km-ex--photo" data-placeholder="two-bed"><span>Photo placeholder</span><p>Eva&rsquo;s own V-bed sample</p></figure>
+        </div>
+      </div>
+      <div class="km-exgroup">
+        <p class="km-exgroup__h"><span class="km-n">4-bed</span></p>
+        <div class="km-excards">
+          <article class="km-ex" data-ex="sweater"><svg role="img" aria-label="Line drawing of a whole-garment sweater, with the three tubes and the underarm join marked."></svg><p class="km-ex__h">Whole-garment sweater or dress</p><p>Three tubes merged at the underarm and finished on the machine (Shima Seiki WHOLEGARMENT; Stoll Knit and Wear on the ADF).</p></article>
+          <article class="km-ex" data-ex="seat"><svg role="img" aria-label="Line drawing of a car seat cover."></svg><p class="km-ex__h">Car seat cover, 3D furnishing</p><p>A 3D form knit to shape (Shima Seiki WHOLEGARMENT, in Textile World, 2022).</p></article>
+          <article class="km-ex" data-ex="preform"><svg role="img" aria-label="Line drawing of a tapered technical preform, like a turbine blade."></svg><p class="km-ex__h">Technical preforms</p><p>A heat-insulating muffler cover; a carbon-fibre preform for a turbine blade (Shima Seiki, in Textile World, 2020).</p></article>
+          <figure class="km-ex km-ex--photo" data-placeholder="four-bed"><span>Photo placeholder</span><p>Eva&rsquo;s own whole-garment sample</p></figure>
+        </div>
+      </div>
+    </div>
   </section>
-  <section class="tx-topic km-stub" id="reading-a-spec">
-    <div class="tx-topic-head"><h2><span class="km-n">11</span>Reading a Machine Spec</h2>
-      <div class="tx-topic-copy"><p class="muted">Coming next: a spec block decoded line by line, with a needle-count calculator.</p></div></div>
+
+  <!-- ================= 11 · READING A SPEC ================= -->
+  <section class="tx-topic" id="reading-a-spec">
+    <div class="tx-topic-head">
+      <h2><span class="km-n">11</span>Reading a Machine Spec</h2>
+      <div class="tx-topic-copy">
+        <p>One spec block, decoded line by line. The values are from the Shima Seiki MACH2XS listing (Shima Seiki; DirectIndustry); the meaning of each line applies to any flat machine.</p>
+      </div>
+    </div>
+    <dl class="km-spec">
+      <div><dt>Gauge</dt><dd class="km-spec__v">8L &middot; 12S &middot; 15S &middot; 15L</dd><dd>The number is needles per inch of bed (section 01). The letter is the hook: <b>S</b> a standard hook, <b>L</b> a large hook, which takes a thicker yarn at the same needle spacing (Shima Seiki spec sheets; MACH2X brochure: the 18L model knits 15-gauge fabric with a large-hook needle).</dd></div>
+      <div><dt>Knitting width</dt><dd class="km-spec__v">sets the needle count</dd><dd>Needles per bed &asymp; gauge &times; width in inches. Try it below.</dd></div>
+      <div><dt>Knitting systems</dt><dd class="km-spec__v">&ldquo;ultra compact 3-system&rdquo;</dd><dd>Cam sets in the carriage: how many courses one pass can lay (DirectIndustry).</dd></div>
+      <div><dt>Bed configuration</dt><dd class="km-spec__v">4-bed + loop presser</dd><dd>Section 08 (Shima Seiki).</dd></div>
+      <div><dt>Racking</dt><dd class="km-spec__v">max 1.5 in each way, front and back</dd><dd>How far a bed can shift for transfers; both sides rack (Shima Seiki).</dd></div>
+      <div><dt>Needle type</dt><dd class="km-spec__v">SlideNeedle</dd><dd>A compound needle with a slider, section 02 (Shima Seiki).</dd></div>
+      <div><dt>Yarn carriers</dt><dd class="km-spec__v">e.g. 24 or 32 (Stoll ADF)</dd><dd>How many yarns are ready to knit: stripes, intarsia blocks, plating (section 04; Stoll).</dd></div>
+      <div><dt>Sinkers, stitch presser, take-down</dt><dd class="km-spec__v">what holds the fabric</dd><dd>The sinkers hold the old loops at the knock-over line, the presser stops them rising with the needle, the take-down pulls the fabric away (sections 02 and 03).</dd></div>
+    </dl>
+
+    <div class="km-fig km-calc" data-km="calc">
+      <p class="km-figcap"><span class="km-figcap__t">Calculator</span> Needles per bed</p>
+      <div class="km-calc__row">
+        <label class="km-label km-label--inline">Gauge
+          <select data-km-gauge>
+            <option value="3">E3</option><option value="5">E5</option><option value="7">E7</option><option value="8">E8 (8L)</option><option value="10">E10</option><option value="12" selected>E12 (12S)</option><option value="14">E14</option><option value="15">E15 (15S, 15L)</option><option value="18">E18</option>
+          </select>
+        </label>
+        <label class="km-label km-label--inline">Beds
+          <select data-km-beds><option value="2">2</option><option value="4" selected>4</option></select>
+        </label>
+      </div>
+      <label class="km-label km-calc__width">Knitting width: <span data-km-width-out>60 in</span>
+        <input type="range" class="km-range" min="10" max="100" step="1" value="60" data-km-width aria-label="Knitting width in inches">
+      </label>
+      <svg class="km-calc__svg" role="img" aria-label="A strip of bed one inch long showing the chosen number of needles, and the whole bed drawn to scale."></svg>
+      <p class="km-calc__out" data-km-calc-out aria-live="polite"></p>
+    </div>
   </section>
-  <section class="tx-topic km-stub" id="glossary">
-    <div class="tx-topic-head"><h2><span class="km-n">12</span>Glossary</h2>
-      <div class="tx-topic-copy"><p class="muted">Coming next: every term on this page, with a definition on hover.</p></div></div>
+
+  <!-- ================= 12 · GLOSSARY ================= -->
+  <section class="tx-topic" id="glossary">
+    <div class="tx-topic-head">
+      <h2><span class="km-n">12</span>Glossary</h2>
+      <div class="tx-topic-copy">
+        <p>Every term on this page. In the text above, a term with a dotted underline shows its definition on hover, focus or tap.</p>
+      </div>
+    </div>
+    <dl class="km-gloss" data-km-gloss>
+      <div><dt data-term="bed" data-match="needle bed|needle beds|beds|bed">bed</dt><dd>A straight steel plate cut with grooves, one needle in each. A flat machine has two or four; a circular machine bends its bed into a cylinder.</dd></div>
+      <div><dt data-term="trick" data-match="tricks|trick">trick</dt><dd>One groove in the bed, the slot a needle slides in.</dd></div>
+      <div><dt data-term="needle" data-match="latch needle|compound needle|slide needle|needles|needle">needle (latch, compound, slide)</dt><dd>The part that makes each loop. A latch needle closes its hook with a pivoting latch; a compound (slide) needle closes it with a slider that moves on its own.</dd></div>
+      <div><dt data-term="hook" data-match="hooks|hook">hook</dt><dd>The curved top of the needle. It catches the new yarn and pulls it through the old loop.</dd></div>
+      <div><dt data-term="latch" data-match="latch">latch</dt><dd>The small pivoting arm on a latch needle. The old loop pushes it shut over the hook, then open again.</dd></div>
+      <div><dt data-term="butt" data-match="butts|butt">butt</dt><dd>The tab on the needle&rsquo;s stem that the cams push on.</dd></div>
+      <div><dt data-term="slider" data-match="sliders|slider">slider</dt><dd>On a compound needle, the blade that closes the hook. It can also hold a second loop, which is how one needle parks a loop and still knits.</dd></div>
+      <div><dt data-term="spring" data-match="transfer spring">transfer spring</dt><dd>A spring on the needle&rsquo;s stem that spreads a loop open so a needle on the other bed can slide into it.</dd></div>
+      <div><dt data-term="cam" data-match="cams|cam">cam</dt><dd>A shaped track in the carriage (or around a circular machine) that pushes the needle butts up and down. Its depth sets the stitch length.</dd></div>
+      <div><dt data-term="carriage" data-match="carriage">carriage</dt><dd>On a flat machine, the block that rides across the beds carrying the cams and dragging the carriers.</dd></div>
+      <div><dt data-term="system" data-match="knitting systems|knitting system|cam systems">knitting system</dt><dd>One complete set of cams. Each system can knit one course per pass.</dd></div>
+      <div><dt data-term="selection" data-match="electronic selection|needle-by-needle|selection">selection</dt><dd>Choosing, needle by needle, which needles act on a pass and how. Electronic selection does it from the program.</dd></div>
+      <div><dt data-term="carrier" data-match="carriers|carrier">carrier (feeder)</dt><dd>The small arm that brings a yarn to the hooks. On a flat machine it travels with the carriage; &ldquo;feeder&rdquo; is also used for it.</dd></div>
+      <div><dt data-term="rail" data-match="carrier rail|rail">carrier rail</dt><dd>The bar above the gap that the carriers ride on.</dd></div>
+      <div><dt data-term="plating" data-match="plating|plated">plating</dt><dd>Two yarns fed into the same hooks so one shows on the face and the other on the back.</dd></div>
+      <div><dt data-term="intarsia" data-match="intarsia">intarsia</dt><dd>Colour blocks knit side by side, each by its own carrier, joined where they meet.</dd></div>
+      <div><dt data-term="inlay" data-match="inlay|weave-in">inlay (weave-in)</dt><dd>A yarn laid in between the loops without being knit, held by them.</dd></div>
+      <div><dt data-term="gauge" data-match="gauge">gauge</dt><dd>Needles per inch of bed. A higher gauge is finer.</dd></div>
+      <div><dt data-term="enumber" data-match="E-number|E-numbers">E-number</dt><dd>Gauge written as E plus needles per 25.4 mm: E12 is 12 needles per inch (ISO 8188).</dd></div>
+      <div><dt data-term="half" data-match="half gauge|half-gauge">half gauge</dt><dd>Knitting on every other needle, so each working needle has an empty partner across the gap.</dd></div>
+      <div><dt data-term="full" data-match="full gauge|all-needle">full gauge (all-needle)</dt><dd>Knitting on every needle.</dd></div>
+      <div><dt data-term="course" data-match="courses|course">course</dt><dd>One row of loops across the fabric, made by one yarn in one pass.</dd></div>
+      <div><dt data-term="wale" data-match="wales|wale">wale</dt><dd>One column of loops, each pulled through the one below, all made by the same needle.</dd></div>
+      <div><dt data-term="needleloop" data-match="needle loops|needle loop">needle loop</dt><dd>The top of a loop, the part that sat in the hook.</dd></div>
+      <div><dt data-term="sinkerloop" data-match="sinker loops|sinker loop">sinker loop</dt><dd>The bottom of a loop, the bit of yarn that connects one loop to the next across a course.</dd></div>
+      <div><dt data-term="sinker" data-match="sinkers|sinker">sinker</dt><dd>A thin plate between needles that holds the fabric down at the knock-over line while the needle rises.</dd></div>
+      <div><dt data-term="takedown" data-match="take-down|takedown">take-down</dt><dd>Rollers or a comb below the beds that pull the finished fabric away, so old loops stay low.</dd></div>
+      <div><dt data-term="presser" data-match="stitch presser">stitch presser</dt><dd>A wire or plate in the carriage that presses on the old loops so they don&rsquo;t rise with the needle.</dd></div>
+      <div><dt data-term="looppresser" data-match="loop presser">loop presser</dt><dd>On one maker&rsquo;s four-bed machines, a separate bed above the upper beds whose presser wires reach down into the gap and hold the loops down while the needles rise.</dd></div>
+      <div><dt data-term="knit" data-match="knit">knit</dt><dd>The full cycle: the needle takes a new yarn and pulls it through its old loop, which is knocked over.</dd></div>
+      <div><dt data-term="tuck" data-match="tucks|tuck">tuck</dt><dd>The needle takes the new yarn but keeps its old loop: two loops in one hook.</dd></div>
+      <div><dt data-term="miss" data-match="miss|float|floats">miss (float)</dt><dd>The needle stays down; the yarn floats past behind it.</dd></div>
+      <div><dt data-term="transfer" data-match="transfers|transfer">transfer</dt><dd>A loop handed from a needle to the needle opposite it on another bed.</dd></div>
+      <div><dt data-term="racking" data-match="racking|racks|rack">racking</dt><dd>Shifting one bed sideways against the other.</dd></div>
+      <div><dt data-term="holding" data-match="holding">holding</dt><dd>Keeping a needle&rsquo;s loop in its hook for several passes while its neighbours knit.</dd></div>
+      <div><dt data-term="shortrow" data-match="short rows|short-row|short row">short row</dt><dd>A course knit on only part of the needles, which builds a wedge or a pocket.</dd></div>
+      <div><dt data-term="parking" data-match="parking|park">parking</dt><dd>Moving a loop out of the way, onto a slider or an upper bed, to bring back later.</dd></div>
+      <div><dt data-term="split" data-match="split stitch|split">split stitch</dt><dd>Knitting a new loop and transferring the old one to the opposite bed in the same move.</dd></div>
+      <div><dt data-term="kickback" data-match="kickback">kickback</dt><dd>A way to fill an empty needle after an increase, by a short move of the yarn back to it.</dd></div>
+      <div><dt data-term="increase" data-match="increases|increase|widening">increase</dt><dd>Making the fabric one or more wales wider.</dd></div>
+      <div><dt data-term="decrease" data-match="decreases|decrease|narrowing">decrease</dt><dd>Making the fabric narrower, by stacking a loop onto its neighbour.</dd></div>
+      <div><dt data-term="ff" data-match="fully fashioned">fully fashioned</dt><dd>Panels knit to their shape instead of cut from yardage; they are still joined afterwards.</dd></div>
+      <div><dt data-term="cutsew" data-match="cut-and-sew|cut and sewn">cut-and-sew</dt><dd>Making a garment by cutting pieces from knit yardage and sewing them together.</dd></div>
+      <div><dt data-term="wg" data-match="whole garments|whole-garment|whole garment">whole garment</dt><dd>A garment knit complete on the machine, with no sewing. Makers&rsquo; trade names for it are in section 10.</dd></div>
+      <div><dt data-term="cylinder" data-match="cylinder">cylinder</dt><dd>The upright ring of needles in a circular machine.</dd></div>
+      <div><dt data-term="dial" data-match="dial">dial</dt><dd>A flat ring of needles above the cylinder, pointing outward, for a second face.</dd></div>
+      <div><dt data-term="sj" data-match="single jersey|single-jersey">single jersey</dt><dd>Fabric, or a machine, with one set of needles: a plain knit.</dd></div>
+      <div><dt data-term="dj" data-match="double jersey|double-jersey">double jersey</dt><dd>Fabric, or a machine, with two sets of needles (cylinder and dial): rib, interlock.</dd></div>
+      <div><dt data-term="feeder" data-match="feeders|feeder|feeds">feeder (circular)</dt><dd>On a circular machine, a fixed station around the ring, with its own cams, where one yarn is fed.</dd></div>
+      <div><dt data-term="positive" data-match="positive feeder|storage feeder">positive / storage feeder</dt><dd>A driven drum that delivers a measured length of yarn (positive), or keeps a small store wound ready (storage).</dd></div>
+      <div><dt data-term="creel" data-match="creel">creel</dt><dd>The rack that holds the cones around a circular machine.</dd></div>
+      <div><dt data-term="cone" data-match="cones|cone">cone</dt><dd>The tapered package the yarn comes on.</dd></div>
+      <div><dt data-term="brake" data-match="brake discs|brake">brake discs</dt><dd>Two discs the yarn runs between, pressed together to add tension.</dd></div>
+      <div><dt data-term="knot" data-match="knot catcher|knot sensor">knot catcher</dt><dd>A narrow slot that catches a knot or slub and stops the machine before it reaches the needles.</dd></div>
+      <div><dt data-term="takeup" data-match="take-up arm">take-up arm</dt><dd>A sprung arm that takes up slack yarn when the carrier reverses.</dd></div>
+      <div><dt data-term="sidetension" data-match="side tension">side tension</dt><dd>The take-up arm and its tensioner at the end of the machine, on a flat machine.</dd></div>
+      <div><dt data-term="spacerfab" data-match="spacer fabrics|spacer fabric|spacer">spacer fabric</dt><dd>Two knit faces held apart by a filler yarn: a 3D sandwich with air in the middle.</dd></div>
+    </dl>
   </section>
 
   <!-- ================= SOURCES ================= -->
@@ -360,10 +697,20 @@
           <li><b>Stoll</b> &mdash; <a href="https://www.stoll.com/en/products-and-solutions/machines/knit-and-wear/adf-knit-and-wear-family-1/" target="_blank" rel="noopener">ADF Knit and Wear</a>; <a href="https://software.stoll.com/createplus/help/2.10/fr-FR/13103851659.html" target="_blank" rel="noopener">CREATE help, ADF</a>; <a href="https://nfc.stoll.com/faq/ckc_userguide/en/10258716299.html" target="_blank" rel="noopener">gauge ranges</a>.</li>
           <li><b>Gauge</b> &mdash; ISO 8188 (gauge E: needles per 25.4&nbsp;mm); UHI knitting notes, <a href="https://showcase.uhi.ac.uk/atom/resources/BORAS/Knitting/7.html" target="_blank" rel="noopener">gauge of knitting machine</a>.</li>
           <li><b>Patents</b> &mdash; US 5,544,503 (tension switch assembly and yarn path: cone, top tension, side tension, carrier; a sensor on the arm stops the machine); US 4,535,609 (yarn brake); US 3,709,444 (storage feeder); US 11,713,525 (upper-bed transfer rules); EP 3,315,642 (plating: face and back yarn set by feed order or tension).</li>
+          <li><b>Santoni</b> &mdash; SM8-TOP2V and SM8-TOP2ST releases, <a href="https://www.knittingindustry.com" target="_blank" rel="noopener">knittingindustry.com</a> (2014, 2023).</li>
+          <li><b>Textile World</b> &mdash; <a href="https://www.textileworld.com/textile-world/features/2011/12/itma-technology-circular-and-warp-knitting/" target="_blank" rel="noopener">ITMA Technology: Circular and Warp Knitting</a> (2011: transfer on a single-jersey machine; an 80-gauge circular machine); Mayer &amp; Cie, 3.2 feeders per inch of diameter; Innovations in Knitting (2020); 2021 and 2022 previews (all-needle whole-garment knitting; car seat covers and furnishings).</li>
+          <li><b>Feeder counts</b> &mdash; <a href="https://knittingindustry.com/circular-knitting/circular-knitting-machine-with-changeable-diameter-from-taitexma" target="_blank" rel="noopener">knittingindustry.com, Taitexma</a> (a 30-inch, 90-feed machine; feeders rated per inch of diameter).</li>
+          <li><b>Albaugh, McCann, Yao, Hudson</b> &mdash; <a href="https://par.nsf.gov/servlets/purl/10227085" target="_blank" rel="noopener">Engineering Multifunctional Spacer Fabrics Through Machine Knitting</a> (CMU).</li>
+          <li><b>V-bed operations</b> &mdash; Narayanan et al. and McCann et al., <a href="https://arxiv.org/pdf/1904.05681" target="_blank" rel="noopener">arXiv 1904.05681</a>, <a href="https://arxiv.org/pdf/1902.02752" target="_blank" rel="noopener">arXiv 1902.02752</a>; Wikipedia, <a href="https://en.wikipedia.org/wiki/Knitting_machine" target="_blank" rel="noopener">Knitting machine</a>.</li>
+          <li><b>Four-bed principle</b> &mdash; US 4,905,483 (tubular 1&times;1 rib on four beds); International Journal of Clothing Science and Technology (2017), the four-bed principle.</li>
+          <li><b>Circular machines</b> &mdash; US 5,511,392 (cylinder, sinkers, dial); US 5,826,446 (drive: turning cylinder or turning cams); US 4,015,447 (multifeed, a cam set per feeder); US 6,779,369 and US 6,915,666 (spacer fabric on cylinder and dial); US 54,109 (stocking heel knit on half the needles). Hand-crank sock machine patterns (cylinder marked in halves for heel and toe), <a href="https://www.ravelry.com/patterns/library/5-heels-for-the-csm" target="_blank" rel="noopener">Ravelry</a>.</li>
+          <li><b>Flat machines</b> &mdash; US 4,724,685 (three rows in one carriage pass); US 11,186,930 (half gauge for shoe uppers); US 11,299,829 (spacer on a V-bed); US 11,713,525 (the next-pass rule for upper-bed transfers).</li>
+          <li><b>Gauge suffixes</b> &mdash; Shima Seiki spec sheets (S: standard hook, L: large hook), e.g. <a href="https://www.sutd.edu.sg/dmand/wp-content/uploads/sites/14/2025/10/Shima-Seiki-MACH-XS153.pdf" target="_blank" rel="noopener">MACH2XS153</a>.</li>
+          <li><b>Speed</b> &mdash; <a href="https://cottonworks.com/en/topics/sourcing-manufacturing/knitting/single-knits-4" target="_blank" rel="noopener">Cottonworks, Seamless and Integral Knitting</a> (integral knitting is slower on the machine); <a href="https://e-space.mmu.ac.uk/611550/2/Seamless%20knit%20and%20its%20application%20draft%204.pdf" target="_blank" rel="noopener">Manchester Metropolitan University, seamless knit and its application</a> (longer knitting time; no linking).</li>
           <li><b>Memminger-IRO</b> &mdash; MPF positive feeder (product brochure).</li>
           <li><b>O! Jolly</b> &mdash; <a href="https://ojolly.squarespace.com/knitting/2022/a-good-tuck" target="_blank" rel="noopener">A Good Tuck</a> (tuck fabrics come out wider and shorter).</li>
         </ul>
-        <p class="muted">Sections 06&ndash;12 add Santoni, Textile World, Albaugh et al. (CMU) and the arXiv V-bed papers. Original drawings throughout; no machine photographs or brochure art.</p>
+        <p class="muted">Original drawings throughout; no machine photographs, brochure art or logos. Maker and model names appear only in sources, in section 10 and in section 11.</p>
       </div>
     </div>
   </section>
@@ -396,7 +743,9 @@
 
 <script type="module">
   import { mountKnittingMachines } from './knitting-machines.js';
-  window.__km = mountKnittingMachines(document);
+  import { mountFamilies } from './knitting-machines-families.js';
+  mountKnittingMachines(document);
+  window.__km = mountFamilies(document);
 </script>
 
 </body>

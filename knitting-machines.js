@@ -1,5 +1,6 @@
 // knitting-machines.js — the drawings and animations of Field Notes No. 10, "Needle by Needle"
-// (/knitting-machines.html). Part 1: sections 01–05.
+// (/knitting-machines.html): sections 01–05. Sections 06–12 are knitting-machines-families.js, which
+// imports the needle, the player and the drawing helpers from here.
 //
 // ONE NEEDLE. needleMarkup() draws a latch (or compound) needle in its own frame, hook at the
 // top of a vertical stem; every drawing on the page places that same markup with a transform, so
@@ -34,16 +35,16 @@ export const YARNS = [
   { id: 'C', color: COL.indigo, dash: '2 3', name: 'indigo, dotted' },
   { id: 'D', color: COL.mint, dash: '10 3 2 3', name: 'mint, dash-dot' },
 ];
-const f1 = v => Math.round(v * 10) / 10;
-const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
-const lerp = (a, b, k) => a + (b - a) * k;
-const ease = k => { k = clamp(k); return k * k * (3 - 2 * k); };
-const seg = (t, a, b) => clamp((t - a) / (b - a));
+export const f1 = v => Math.round(v * 10) / 10;
+export const clamp = (v, a = 0, b = 1) => v < a ? a : v > b ? b : v;
+export const lerp = (a, b, k) => a + (b - a) * k;
+export const ease = k => { k = clamp(k); return k * k * (3 - 2 * k); };
+export const seg = (t, a, b) => clamp((t - a) / (b - a));
 const NS = 'http://www.w3.org/2000/svg';
 const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
-const txt = (x, y, s, o = {}) => `<text x="${f1(x)}" y="${f1(y)}" fill="${o.fill || COL.dim}" font-family="var(--mono)" font-size="${o.size || 10}"${o.anchor ? ` text-anchor="${o.anchor}"` : ''}${o.weight ? ` font-weight="${o.weight}"` : ''}${o.ls ? ` letter-spacing="${o.ls}"` : ''}${o.cls ? ` class="${o.cls}"` : ''}>${s}</text>`;
-const dashAttr = d => d ? ` stroke-dasharray="${d}"` : '';
-let uid = 0; const nextId = p => `${p}${++uid}`;
+export const txt = (x, y, s, o = {}) => `<text x="${f1(x)}" y="${f1(y)}" fill="${o.fill || COL.dim}" font-family="var(--mono)" font-size="${o.size || 10}"${o.anchor ? ` text-anchor="${o.anchor}"` : ''}${o.weight ? ` font-weight="${o.weight}"` : ''}${o.ls ? ` letter-spacing="${o.ls}"` : ''}${o.cls ? ` class="${o.cls}"` : ''}>${s}</text>`;
+export const dashAttr = d => d ? ` stroke-dasharray="${d}"` : '';
+let uid = 0; export const nextId = p => `${p}${++uid}`;
 
 // ------------------------------------------------------------------------------------------------
 // THE NEEDLE (local frame: stem centre x = 0, hook crown at y = 0, y down; length 150)
@@ -88,12 +89,12 @@ export function needleMarkup(o = {}) {
   }
   return s;
 }
-const placeNeedle = (x, y, sc, o = {}, rot = 0) => `<g transform="translate(${f1(x)},${f1(y)})${rot ? ` rotate(${rot})` : ''} scale(${sc})">${needleMarkup(o)}</g>`;
+export const placeNeedle = (x, y, sc, o = {}, rot = 0) => `<g transform="translate(${f1(x)},${f1(y)})${rot ? ` rotate(${rot})` : ''} scale(${sc})">${needleMarkup(o)}</g>`;
 
 // ------------------------------------------------------------------------------------------------
 // shared player
 // ------------------------------------------------------------------------------------------------
-const REDUCE = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const REDUCE = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const registry = {};
 export function makePlayer(name, el, { duration, render, loop = true, still = 0, onState } = {}) {
   const p = { name, t: still, playing: false, visible: false, userPaused: false, duration, raf: 0, frames: 0 };
@@ -125,7 +126,7 @@ export function makePlayer(name, el, { duration, render, loop = true, still = 0,
   return p;
 }
 // one Play / Pause button for one or more players (Animation 3 plays two panels together)
-function bindPlay(btn, players) {
+export function bindPlay(btn, players) {
   players = [].concat(players);
   const sync = () => { const on = players.some(p => p.playing); if (btn) { btn.textContent = on ? 'Pause' : 'Play'; btn.setAttribute('aria-pressed', String(on)); } };
   players.forEach(p => { const a = p.play, b = p.pause; p.play = () => { a(); sync(); }; p.pause = () => { b(); sync(); }; });
@@ -346,8 +347,8 @@ export function cycleState(action, tau, { K, s, stitch = 26, takedown = true, pi
 }
 
 // a loop seen side-on around a vertical axis: a ring; legs join it to the ring below
-const ring = (x, y, rx, color, o = {}) => `<ellipse cx="${f1(x)}" cy="${f1(y)}" rx="${rx}" ry="${f1(rx * 0.32)}" fill="none" stroke="${color}" stroke-width="${o.w || 2.4}"${dashAttr(o.dash)}${o.op != null ? ` opacity="${o.op}"` : ''}/>`;
-const legs = (x, y1, y2, rx, color, o = {}) => `<path d="M${f1(x - rx)},${f1(y1)} L${f1(x - rx * 0.8)},${f1(y2)} M${f1(x + rx)},${f1(y1)} L${f1(x + rx * 0.8)},${f1(y2)}" stroke="${color}" stroke-width="${o.w || 2.2}" fill="none" stroke-linecap="round"${dashAttr(o.dash)}${o.op != null ? ` opacity="${o.op}"` : ''}/>`;
+export const ring = (x, y, rx, color, o = {}) => `<ellipse cx="${f1(x)}" cy="${f1(y)}" rx="${rx}" ry="${f1(rx * 0.32)}" fill="none" stroke="${color}" stroke-width="${o.w || 2.4}"${dashAttr(o.dash)}${o.op != null ? ` opacity="${o.op}"` : ''}/>`;
+export const legs = (x, y1, y2, rx, color, o = {}) => `<path d="M${f1(x - rx)},${f1(y1)} L${f1(x - rx * 0.8)},${f1(y2)} M${f1(x + rx)},${f1(y1)} L${f1(x + rx * 0.8)},${f1(y2)}" stroke="${color}" stroke-width="${o.w || 2.2}" fill="none" stroke-linecap="round"${dashAttr(o.dash)}${o.op != null ? ` opacity="${o.op}"` : ''}/>`;
 
 // ------------------------------------------------------------------------------------------------
 // §2b · ANIMATION 1 — one needle, one stitch, slowed down
@@ -592,7 +593,7 @@ function mountActions(root) {
 // §3a · ANIMATION 3 — hold vs transfer, eight needles
 // The fabric is drawn in its own rows (cast-on at the bottom, the newest row on the needles).
 // ------------------------------------------------------------------------------------------------
-function miniLoop(cx, cy, w, h, color, o = {}) {
+export function miniLoop(cx, cy, w, h, color, o = {}) {
   // one jersey loop (the Textile 101 curve, one stitch) as a small mark
   const pts = []; for (let i = 0; i <= 24; i++) pts.push(loopPoint(i / 24, cx, cy, w, h));
   return `<path d="${toPath(pts)}" fill="none" stroke="${color}" stroke-width="${o.w || 1.8}" stroke-linecap="round"${dashAttr(o.dash)}${o.op != null ? ` opacity="${o.op}"` : ''}/>`;
