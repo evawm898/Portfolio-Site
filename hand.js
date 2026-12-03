@@ -13,6 +13,7 @@ import { createSurface, traceStroke, inkStyle, drawRules, ruledRows, viewportSeg
 import { scoreAttempt, segment, unitsOf, LABELS, SCORING_VERSION } from './hand-score.js';
 import { LESSONS, findLesson, findDrill, drillKey, ZONES } from './hand-lessons.js';
 import * as store from './hand-store.js';
+import { SPECIMEN_SETS, findPrompt, nextPrompt, promptDrill, specimenExport } from './hand-capture.js';
 
 const $ = (id) => document.getElementById(id);
 let settings = store.loadSettings();
@@ -85,7 +86,7 @@ document.addEventListener('gesturestart', (e) => e.preventDefault());
 document.addEventListener('gesturechange', (e) => e.preventDefault());
 
 /* --------------------------------------------------------------- router */
-const current = { view: null, lesson: null, drill: null, attemptId: null };
+const current = { view: null, lesson: null, drill: null, attemptId: null, capture: null };
 function show(view) {
   current.view = view;
   for (const s of document.querySelectorAll('.hd-view')) s.hidden = s.dataset.view !== view;
@@ -98,6 +99,8 @@ async function route() {
   if (head === 'lesson' && findLesson(a)) { renderLesson(findLesson(a)); show('lesson'); }
   else if (head === 'drill' && findDrill(a, b)) { show('drill'); enterDrill(findLesson(a), findDrill(a, b)); }
   else if (head === 'review' && a) { show('feedback'); await enterReview(a); }
+  else if (head === 'capture' && a && findPrompt(a)) { show('drill'); enterCapture(findPrompt(a)); }
+  else if (head === 'capture') { show('capture'); await renderCapture(); }
   else if (head === 'calibrate') { show('calibrate'); enterCalibrate(); }
   else if (head === 'settings') { show('settings'); enterSettings(); }
   else { renderHome(); show('home'); }
@@ -171,8 +174,9 @@ function ensureSurface() {
 }
 function enterDrill(lesson, drill) {
   layoutViewport();
-  const same = current.drill === drill && current.lesson === lesson;
-  current.lesson = lesson; current.drill = drill;
+  const same = current.drill === drill && current.lesson === lesson && !current.capture;
+  current.lesson = lesson; current.drill = drill; current.capture = null;
+  $('btnScore').textContent = 'score';
   ensureSurface();
   if (!same) surface.clear();
   $('drillBack').href = `#/lesson/${lesson.id}`;
@@ -191,6 +195,70 @@ function enterDrill(lesson, drill) {
   ].filter(Boolean).join(' · ');
   requestAnimationFrame(() => { surface.size(); updateCount(); });
 }
+/* Capture mode: the drill surface with a specimen prompt and a save, no score. */
+function enterCapture(prompt) {
+  layoutViewport();
+  const same = current.capture === prompt;
+  current.capture = prompt; current.lesson = null; current.drill = promptDrill(prompt);
+  ensureSurface();
+  if (!same) surface.clear();
+  $('btnScore').textContent = 'save';
+  $('drillBack').href = '#/capture';
+  $('drillGlyph').textContent = prompt.text;
+  $('drillAsk').textContent = `write ${prompt.text} × ${prompt.reps}, in a row, a space between each`;
+  $('drillNote').textContent = 'Not scored — kept for the font, stroke order and timing included.';
+  $('lineKey').hidden = !!settings.keySeen;
+  if (!settings.keySeen) drawKey();
+  const note = $('inputNote');
+  note.hidden = !(settings.allowFinger || !settings.calibrated);
+  note.textContent = [settings.allowFinger ? 'finger & mouse input on (testing)' : '', !settings.calibrated ? '! not calibrated — millimetres in the export are a guess' : ''].filter(Boolean).join(' · ');
+  requestAnimationFrame(() => { surface.size(); updateCount(); });
+}
+async function saveSpecimen() {
+  const prompt = current.capture;
+  const geom = surfaceGeometry();
+  const sp = {
+    id: store.newId(), promptId: prompt.id, set: prompt.set, text: prompt.text, repsAsked: prompt.reps,
+    createdAt: Date.now(), timeOrigin: performance.timeOrigin,
+    surface: { xh: geom.xh, baselines: geom.baselines, pxPerMm: settings.pxPerMm, calibrated: settings.calibrated, xHeightMm: settings.xHeightMm,
+      inkWidthMm: settings.inkWidthMm, cssWidth: surface.css.w, cssHeight: surface.css.h, dpr: surface.dpr, rule: RULE },
+    device: { userAgent: navigator.userAgent, dpr: surface.dpr, coalescedSupported: surface.stats.coalescedSupported },
+    fields: FIELDS,
+    strokes: surface.strokes.map((s) => ({ pointerType: s.pointerType, samples: s.samples })),
+  };
+  try { await store.putSpecimen(sp); } catch (e) { console.warn('could not store specimen', e); return; }
+  surface.clear();
+  const next = nextPrompt(prompt.id);
+  location.hash = next ? `#/capture/${next.id}` : '#/capture';
+}
+async function renderCapture() {
+  let all = [];
+  try { all = await store.listSpecimens(); } catch { /* none */ }
+  const count = new Map();
+  for (const sp of all) count.set(sp.promptId, (count.get(sp.promptId) || 0) + 1);
+  const host = $('captureSets');
+  host.innerHTML = '';
+  for (const set of SPECIMEN_SETS) {
+    const done = set.prompts.filter((p) => count.get(p.id)).length;
+    const div = document.createElement('div');
+    div.className = 'hd-cap-set';
+    div.innerHTML = `<h2>${esc(set.title)} <span class="hd-item-earlier">${done} of ${set.prompts.length}</span></h2>
+      <ul class="hd-cap-grid">${set.prompts.map((p) => `<li><a class="hd-btn${count.get(p.id) ? ' hd-cap-done' : ''}" href="#/capture/${p.id}" aria-label="${esc(p.text)}, ${count.get(p.id) || 0} saved">${esc(p.text)}<span>${count.get(p.id) || ''}</span></a></li>`).join('')}</ul>`;
+    host.append(div);
+  }
+  $('capStatus').textContent = `${all.length} specimen${all.length === 1 ? '' : 's'} in this browser`;
+}
+$('capExport').addEventListener('click', async () => {
+  const doc = specimenExport(await store.listSpecimens(), settings);
+  const blob = new Blob([JSON.stringify(doc)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `hand-specimens-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  $('capStatus').textContent = `exported ${doc.count} specimen${doc.count === 1 ? '' : 's'} (schema ${doc.schemaVersion})`;
+});
+
 function surfaceGeometry() { return { xh: surface.xh, baselines: surface.baselines }; }
 function updateCount() {
   if (!surface || !current.drill) return;
@@ -215,6 +283,7 @@ $('keyDone').addEventListener('click', () => {
 });
 $('btnScore').addEventListener('click', async () => {
   if (!surface || surface.strokes.length === 0) return;
+  if (current.capture) { await saveSpecimen(); return; }
   const { lesson, drill } = current;
   const geom = surfaceGeometry();
   const result = scoreAttempt(surface.strokes, geom, drill);

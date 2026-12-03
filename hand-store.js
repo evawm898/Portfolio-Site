@@ -10,7 +10,9 @@
    doubled). */
 
 const DB = 'em-hand';
+const DB_VERSION = 2;          // 2: adds the specimens store (capture mode)
 const STORE = 'attempts';
+const SPECIMENS = 'specimens';
 const SETTINGS_KEY = 'hand.settings.v1';
 const PROGRESS_KEY = 'hand.progress.v1';
 /* The progress summary's own shape. 2: kept per scoring version (byVersion);
@@ -86,28 +88,35 @@ export function rebuildProgress(attempts, current) {
 
 let dbp = null;
 let memory = null;  // fallback when IndexedDB is unavailable (some private modes)
+let memorySpecimens = null;
 
 function open() {
   if (dbp) return dbp;
   dbp = new Promise((resolve) => {
     let req;
-    try { req = indexedDB.open(DB, 1); } catch { memory = new Map(); resolve(null); return; }
+    try { req = indexedDB.open(DB, DB_VERSION); } catch { memory = new Map(); memorySpecimens = new Map(); resolve(null); return; }
     req.onupgradeneeded = () => {
       const db = req.result;
-      const s = db.createObjectStore(STORE, { keyPath: 'id' });
-      s.createIndex('drillKey', 'drillKey', { unique: false });
+      if (!db.objectStoreNames.contains(STORE)) {
+        const s = db.createObjectStore(STORE, { keyPath: 'id' });
+        s.createIndex('drillKey', 'drillKey', { unique: false });
+      }
+      if (!db.objectStoreNames.contains(SPECIMENS)) {
+        const s = db.createObjectStore(SPECIMENS, { keyPath: 'id' });
+        s.createIndex('promptId', 'promptId', { unique: false });
+      }
     };
     req.onsuccess = () => resolve(req.result);
-    req.onerror = () => { memory = new Map(); resolve(null); };
+    req.onerror = () => { memory = new Map(); memorySpecimens = new Map(); resolve(null); };
   });
   return dbp;
 }
 export async function storageKind() { const db = await open(); return db ? 'indexeddb' : 'memory'; }
 
-function tx(db, mode, fn) {
+function tx(db, mode, fn, name = STORE) {
   return new Promise((resolve, reject) => {
-    const t = db.transaction(STORE, mode);
-    const store = t.objectStore(STORE);
+    const t = db.transaction(name, mode);
+    const store = t.objectStore(name);
     let result;
     Promise.resolve(fn(store)).then((r) => { result = r; });
     t.oncomplete = () => resolve(result);
@@ -137,6 +146,25 @@ export async function clearAll() {
   const db = await open();
   if (!db) memory.clear(); else await tx(db, 'readwrite', (s) => { s.clear(); });
   try { localStorage.removeItem(PROGRESS_KEY); } catch { /* ignore */ }
+}
+
+/* ---------------------------------------------------- specimens (capture mode)
+   Raw writing kept for the font: never scored, never folded into progress. */
+export async function putSpecimen(sp) {
+  const db = await open();
+  if (!db) { memorySpecimens.set(sp.id, sp); return; }
+  await tx(db, 'readwrite', (s) => { s.put(sp); }, SPECIMENS);
+}
+export async function listSpecimens(promptId) {
+  const db = await open();
+  if (!db) return [...memorySpecimens.values()].filter((x) => !promptId || x.promptId === promptId).sort((a, b) => a.createdAt - b.createdAt);
+  const all = await tx(db, 'readonly', (s) => reqP(promptId ? s.index('promptId').getAll(promptId) : s.getAll()), SPECIMENS);
+  return (all || []).sort((a, b) => a.createdAt - b.createdAt);
+}
+export async function deleteSpecimen(id) {
+  const db = await open();
+  if (!db) { memorySpecimens.delete(id); return; }
+  await tx(db, 'readwrite', (s) => { s.delete(id); }, SPECIMENS);
 }
 
 /* ------------------------------------------------------------ export/import */
