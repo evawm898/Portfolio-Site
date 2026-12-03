@@ -57,6 +57,7 @@ const DOT_MAX = 0.3;          // a stroke whose bbox is under this (xh) is a dot
 const CLUSTER_TOL = 0.15;     // strokes closer than this horizontally belong to one glyph
 const MIN_BOUNDARY_GAP = 0.25;
 const BODY_TOP_MAX = 1.3;     // a turning point higher than this above the bottom is an ascender, not the body
+const BOTTOM_GROUP = 0.25;    // turning points this close to the lowest one are all "where it sits"
 
 function bboxOf(pts) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -287,8 +288,13 @@ function heightsOf(unit) {
   if (!Number.isFinite(vmax)) {
     for (const s of unit.strokes) { vmax = Math.max(vmax, s.bb.y1); vmin = Math.min(vmin, s.bb.y0); }
   }
+  // where it sits: the low turning points near the baseline, the lowest group
+  // only — an e starts mid-height and climbs, and that start is a turning point
+  // (the ends are included), not a place the letter rests on.
   const nearBase = minima.filter((v) => v > -0.5 && v < 0.6);
-  const bottom = nearBase.length ? median(nearBase) : vmin;
+  const floor = nearBase.length ? Math.min(...nearBase) : vmin;
+  const resting = nearBase.filter((v) => v <= floor + BOTTOM_GROUP);
+  const bottom = resting.length ? median(resting) : vmin;
   const bodyTops = maxima.filter((v) => v - bottom > 0.4 && v - bottom < BODY_TOP_MAX);
   return {
     bottom,
@@ -359,13 +365,37 @@ function unitLeftU(unit) { return Math.min(...unit.strokes.map((s) => s.bb.x0));
    strokes, the same kind for each, and each chord within SAME_DIR of the other's
    — an angle, not a shared compass bin, so a chord near a bin's edge (an h's
    top-left to bottom-right, about 73° below horizontal) does not count as a
-   change of construction when the slant moves it by a degree. */
+   change of construction when the slant moves it by a degree.
+
+   A chord cannot tell an o drawn anticlockwise from one drawn clockwise (both
+   end where they began), nor an a whose bowl went the wrong way round (the
+   chord is the stem's). So each stroke also carries its TURN: the sign of the
+   area it encloses (closed by its chord), read on the samples inside the body
+   band only — a g's tail hooks the other way and would cancel its bowl. A turn
+   counts only past TURN_MIN_AREA (a stem's wobble encloses nothing), and two
+   strokes differ by turn only when BOTH turn, the opposite ways. */
 const DIRS = ['E', 'NE', 'N', 'NW', 'W', 'SW', 'S', 'SE'];
 const SAME_DIR = 45;
-export function constructionOf(unit) {
-  const angles = [];
+const TURN_MIN_AREA = 0.12;    // x-heights²: a quarter of an o's 0.47; an h's arch encloses 0.22, a t's foot hook 0.11
+const BAND_SLACK = 0.1;        // the body band reaches this far past the bottom and the top
+export function turnOf(uv, lo = -Infinity, hi = Infinity) {
+  const pts = uv.filter((p) => p[1] >= lo && p[1] <= hi);
+  if (pts.length < 3) return 0;
+  let A = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i], q = pts[(i + 1) % pts.length];
+    A += p[0] * q[1] - q[0] * p[1];
+  }
+  A /= 2;                       // > 0 anticlockwise (v is up)
+  return Math.abs(A) < TURN_MIN_AREA ? 0 : Math.sign(A);
+}
+export function constructionOf(unit, h) {
+  const lo = h ? h.bottom - BAND_SLACK : -Infinity;
+  const hi = h ? h.bottom + (h.body ?? 1) + BAND_SLACK : Infinity;
+  const angles = [], turns = [];
   const parts = unit.strokes.map((s) => {
-    if (isDot(s, unit)) { angles.push(null); return 'dot'; }
+    if (isDot(s, unit)) { angles.push(null); turns.push(0); return 'dot'; }
+    turns.push(turnOf(s.uv, lo, hi));
     const a = s.uv[0], b = s.uv[s.uv.length - 1];
     const du = b[0] - a[0], dv = b[1] - a[1];
     if (Math.hypot(du, dv) < 0.2) { angles.push(null); return 'loop'; }
@@ -373,17 +403,58 @@ export function constructionOf(unit) {
     angles.push(ang * 180 / Math.PI);
     return DIRS[((Math.round(ang / (Math.PI / 4)) % 8) + 8) % 8];
   });
-  return { count: unit.strokes.length, order: parts.join(' '), parts, angles };
+  const order = parts.map((p, i) => (turns[i] ? `${p} ${turns[i] > 0 ? 'anticlockwise' : 'clockwise'}` : p)).join(', ');
+  return { count: unit.strokes.length, order, parts, angles, turns };
 }
 export function sameConstruction(a, b) {
   if (a.count !== b.count) return false;
   for (let i = 0; i < a.count; i++) {
+    if (a.turns[i] && b.turns[i] && a.turns[i] !== b.turns[i]) return false;
     if ((a.angles[i] == null) !== (b.angles[i] == null)) return false;
     if (a.angles[i] == null) { if (a.parts[i] !== b.parts[i]) return false; continue; }
     const d = Math.abs(((a.angles[i] - b.angles[i] + 540) % 360) - 180);
     if (d > SAME_DIR) return false;
   }
   return true;
+}
+
+/* The bowl (the L3 family: o c e a d g q). Descriptive, like the branch: a note,
+   not a scored metric. For one letter: its WIDTH, the horizontal extent of the
+   ink inside the body band (so a d's ascender, a q's descender and a g's tail,
+   which hooks left past the bowl, are not counted), as a fraction of its body
+   height; where its first stroke STARTS, as a clock position about the bowl's
+   centre (12 at the top, 3 at the right); and which way its main stroke TURNS
+   (the stroke enclosing the most area inside the band). */
+export function bowlOf(cluster) {
+  const unit = { strokes: cluster.strokes };
+  const h = heightsOf(unit);
+  const H = h.body ?? 1;
+  const lo = h.bottom - BAND_SLACK, hi = h.bottom + H + BAND_SLACK;
+  let x0 = Infinity, x1 = -Infinity;
+  for (const s of unit.strokes) {
+    if (isDot(s, unit)) continue;
+    for (const p of s.uv) if (p[1] >= h.bottom - 0.02 && p[1] <= h.bottom + H + 0.02) { if (p[0] < x0) x0 = p[0]; if (p[0] > x1) x1 = p[0]; }
+  }
+  if (!Number.isFinite(x0) || x1 - x0 < 0.1) return null;
+  const width = x1 - x0;
+  const first = unit.strokes.find((s) => !isDot(s, unit));
+  const p = first.uv[0];
+  const deg = Math.atan2((p[1] - (h.bottom + H / 2)) / H, (p[0] - (x0 + x1) / 2) / width) * 180 / Math.PI;
+  const clock = (((90 - deg) / 30) % 12 + 12) % 12;      // 0 = 12 o'clock
+  let turn = 0, best = 0;
+  for (const s of unit.strokes) {
+    if (isDot(s, unit)) continue;
+    const pts = s.uv.filter((q) => q[1] >= lo && q[1] <= hi);
+    let A = 0;
+    for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; A += a[0] * b[1] - b[0] * a[1]; }
+    if (Math.abs(A / 2) > best) { best = Math.abs(A / 2); turn = turnOf(s.uv, lo, hi); }
+  }
+  return { width: width / H, clock, turn };
+}
+function clockText(c) {
+  const half = Math.round(c * 2) / 2;
+  const hr = Math.floor(half) === 0 ? 12 : Math.floor(half);
+  return half % 1 ? `half past ${hr}` : `${hr} o'clock`;
 }
 
 /* Shape: each unit's ink as one ordered point set (strokes in drawn order, the
@@ -505,7 +576,7 @@ export function scoreAttempt(strokes, surface, drill) {
   out.metrics.spacing = spacingOf(seg, drill);
 
   // 6. construction consistency
-  const cons = units.map(constructionOf);
+  const cons = units.map((u, i) => constructionOf(u, hs[i]));
   const cm = mode(cons.map((c) => c.count));
   const sameCount = cons.map((c, i) => i).filter((i) => cons[i].count === cm.value);
   // the reference build: the one the most others agree with (ties: the earliest)
@@ -539,6 +610,31 @@ export function scoreAttempt(strokes, surface, drill) {
       out.branch = { heights: per, mean: mean(hsB), sd: sd(hsB), units: withB };
       notes.push(`The arch leaves the stem at ${fmt(mean(hsB), 2)} x-heights on average, ±${fmt(sd(hsB), 2)}` +
         (withB < n ? ` (found in ${withB} of ${n}; the rest branch without climbing back up the stem, or were lifted)` : '') + '.');
+    }
+  }
+
+  // the bowl (descriptive): every o-family letter, letter by letter
+  out.bowl = null;
+  if (/[oceadgq]/.test(drill.text)) {
+    const text = drill.text.replace(/^-/, '');
+    const per = units.map((u, i) => {
+      const letters = drill.kind === 'rhythm' ? [{ strokes: u.strokes }] : seg.reps[u.rep].letters;
+      const chars = drill.kind === 'rhythm' ? [text[0]] : letters.length === text.length ? text.split('') : null;
+      if (!chars) return [];
+      return letters.map((c, j) => ('oceadgq'.includes(chars[j]) ? bowlOf(c) : null)).filter(Boolean);
+    });
+    const all = per.flat();
+    if (all.length >= 2) {
+      const ws = all.map((b) => b.width);
+      // the start, as a mean on the clock face (so 11:30 and 12:30 average to 12)
+      const sx = mean(all.map((b) => Math.cos(b.clock * Math.PI / 6))), sy = mean(all.map((b) => Math.sin(b.clock * Math.PI / 6)));
+      const clock = ((Math.atan2(sy, sx) * 6 / Math.PI) % 12 + 12) % 12;
+      const anti = all.filter((b) => b.turn > 0).length, clockwise = all.filter((b) => b.turn < 0).length;
+      out.bowl = { per, width: mean(ws), widthSd: sd(ws), clock, anti, clockwise, count: all.length };
+      notes.push(`The bowl is ${fmt(mean(ws), 2)} of its height wide on average, ±${fmt(sd(ws), 2)}, and starts at about ${clockText(clock)}.`);
+      if (clockwise && anti) notes.push(`It goes anticlockwise in ${anti} of ${all.length} and clockwise in ${clockwise}.`);
+      else if (clockwise) notes.push(`Every bowl goes clockwise (${clockwise} of ${all.length}).`);
+      else if (anti) notes.push(`Every bowl goes anticlockwise (${anti} of ${all.length}).`);
     }
   }
 

@@ -19,6 +19,13 @@
          where the arch leaves the stem and moves when it does; construction
          compares stroke DIRECTIONS by angle (a slant moves no h into another
          build) and still flags a lifted arch or a reversed stroke
+     S6  L3 (the o-family): every drill of the lesson's own data scores 100
+         when perfect; distortions isolate on o a d g e; every bowl reads
+         anticlockwise (a g's tail, which hooks the other way, is clipped out by
+         the body band); an o drawn clockwise is a different construction; the
+         bowl's width is the body band's (a g's tail is not counted) and its
+         spread rises when the widths do; an e sits on its bottom, not its
+         mid-height start
    PART 2 (Chromium): the page
      P0  loads, no page errors, lessons listed
      P1  pen strokes (CDP, pointerType 'pen'): every dispatched sample stored
@@ -33,12 +40,16 @@
      P10 calibration stores px per mm and the rules follow it
      P11 a full L2 drill (p, with its descender): score, the branch note, the
          next-drill links across a lesson boundary
+     P12 a full L3 drill (g): drawn vertices === samples, the bowl note, a bowl
+         read in every repetition, L2's last drill leads to L3
 
    --negative-control re-serves broken copies of hand-ink.js (smoothing,
    simplification, dropped coalesced samples, pressure width, touch accepted) and
    requires each to fail the check that names it; and broken copies of
    hand-score.js (the branch read at its far point, directions compared by
-   compass bin) against part one's S5. */
+   compass bin, the stem's slant ignored, the turn ignored, the turn read on
+   the whole stroke, the bowl measured over the whole letter) against part
+   one's S5 and S6. */
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -67,7 +78,7 @@ let QUIET = false;
 async function partOne(scoreUrl = pathToFileURL(path.join(REPO, 'hand-score.js')).href, only = null) {
   const S = await import(scoreUrl);
   const L = await import(pathToFileURL(path.join(REPO, 'hand-lessons.js')).href);
-  if (only) return partFive(S, L);
+  if (only) { await partFive(S, L); await partSix(S, L); return; }
   const surf = surfaceFor(3, 21);
   const sc = (text, reps, opts, kind) => S.scoreAttempt(write(text, reps, surf, opts), surf, { kind: kind || (text.length > 1 ? 'word' : 'letter'), text: opts.label || text });
   const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
@@ -131,6 +142,7 @@ async function partOne(scoreUrl = pathToFileURL(path.join(REPO, 'hand-score.js')
   }
 
   await partFive(S, L);
+  await partSix(S, L);
 
   // S4: source discipline
   const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
@@ -205,6 +217,68 @@ async function partFive(S, Lmod) {
     const rev = sc('l', { construction: ['l', 'l', 'lup', 'l', 'l', 'l', 'l', 'l'] });
     check('S5 one l pulled UP instead of down: same count, direction flagged', rev.metrics.construction.score < 100 && /direction changed in 1 of 8/.test(rev.metrics.construction.detail), rev.metrics.construction.detail);
     check('S5 the median is drawn over the seven pulled the same way', rev.overlay.median && /median of 7/.test(rev.overlay.medianKind), rev.overlay.medianKind);
+  }
+}
+
+/* S6: L3, the o-family. */
+async function partSix(S, Lmod) {
+  const surf = surfaceFor(3, 21);
+  const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
+  const lesson = Lmod.findLesson('L3');
+  check('S6 L3 is playable', lesson && lesson.ready === true);
+  for (const d of lesson.drills) {
+    const opts = d.kind === 'letter' ? { perRow: 4 } : { perRow: d.kind === 'rhythm' ? 2 : 3, fit: 0.3 };
+    const r = S.scoreAttempt(write(d.text, d.reps, surf, opts), surf, { kind: d.kind, text: d.text });
+    const ms = all(r);
+    const want = d.kind === 'rhythm' ? d.reps * d.text.length : d.reps;
+    check(`S6 L3/${d.id} (${d.text}): a perfect set scores 100 on every metric that applies, ${want} units`,
+      r.headline === 100 && r.units.length === want && Object.values(ms).every((v) => v === null || v === 100), `${r.units.length} units ${JSON.stringify(ms)}`);
+  }
+  const sc = (text, opts) => S.scoreAttempt(write(text, 8, surf, { perRow: 4, ...opts }), surf, { kind: 'letter', text });
+  const isolate = (name, text, opts, key) => {
+    const ms = all(sc(text, opts));
+    const rest = Object.entries(ms).filter(([k, v]) => k !== key && k !== 'shape' && v !== null);
+    check(`S6 ${name}: moves ${key} (${ms[key]}); the rest stay ≥ 92`, ms[key] != null && ms[key] < 90 && rest.every(([, v]) => v >= 92), JSON.stringify(ms));
+  };
+  isolate('o slant sd 4°', 'o', { slantSd: 4 }, 'slant');
+  isolate('a slant sd 4°', 'a', { slantSd: 4 }, 'slant');
+  isolate('o height sd 10%', 'o', { heightSd: 0.1 }, 'xheight');
+  isolate('g baseline sd 0.1 xh (the bowl sits, the tail hangs)', 'g', { baselineSd: 0.1 }, 'baseline');
+  isolate('d baseline sd 0.1 xh', 'd', { baselineSd: 0.1 }, 'baseline');
+  {
+    const e = sc('e', {});
+    check('S6 e sits on its bottom, not on its mid-height start (bottom 0, body 1.00 xh)',
+      Math.abs(e.heights[0].bottom) < 0.02 && Math.abs(e.heights[0].body - 1) < 0.02, `bottom ${e.heights[0].bottom.toFixed(3)} body ${e.heights[0].body.toFixed(3)}`);
+    const g = sc('g', {});
+    check('S6 g: the body is measured, not the tail (body 1.00 xh)', /body height/.test(g.heightKind) && Math.abs(g.heights[0].body - 1) < 0.02, `${g.heightKind} ${g.heights[0].body}`);
+  }
+  // the bowl: collect, then judge (a mutant may leave a bowl unread; a null is a red, never a throw)
+  {
+    const reads = ['o', 'c', 'e', 'a', 'd', 'g', 'q'].map((c) => [c, sc(c, {}).bowl]);
+    check('S6 every o-family letter reads one bowl per repetition, every one anticlockwise',
+      reads.every(([, b]) => b && b.count === 8 && b.anti === 8 && b.clockwise === 0), reads.map(([c, b]) => `${c} ${b ? `${b.anti}↺ ${b.clockwise}↻` : '—'}`).join(', '));
+    const o = sc('o', {}).bowl, g = sc('g', {}).bowl, q = sc('q', {}).bowl;
+    check('S6 the bowl starts at about 1 o\'clock (the model starts at 60°, read 12:30 to 1:30) and reads 0.6 of its height wide',
+      o && Math.abs(o.clock - 1) < 0.5 && Math.abs(o.width - 0.6) < 0.04, o ? `${o.clock.toFixed(2)} o'clock, ${o.width.toFixed(3)} wide` : 'no bowl');
+    check('S6 a g\'s tail, hooking left past its bowl, is not counted in the width (g as wide as q)',
+      g && q && Math.abs(g.width - q.width) < 0.01, g && q ? `g ${g.width.toFixed(3)}, q ${q.width.toFixed(3)}` : 'no bowl');
+    const wide = sc('o', { construction: ['o', 'ow'] }).bowl;
+    check('S6 half the o 30% wider: the width spread rises', wide && wide.widthSd > 0.08 && o && o.widthSd < 1e-6, wide ? `±${wide.widthSd.toFixed(3)}` : 'no bowl');
+    const n = sc('n', {});
+    check('S6 a branching letter has no bowl and no bowl note', n.bowl === null && !n.notes.some((x) => /bowl/.test(x)));
+    const dog = S.scoreAttempt(write('dog', 6, surf, { perRow: 3, fit: 0.35 }), surf, { kind: 'word', text: 'dog' });
+    check('S6 dog: three bowls a word, all anticlockwise', dog.bowl && dog.bowl.per.every((b) => b.length === 3) && dog.bowl.anti === 18, dog.bowl && dog.bowl.per.map((b) => b.length).join(','));
+  }
+  // construction carries the turn
+  {
+    const rev = sc('o', { construction: ['o', 'o', 'o', 'oc', 'o', 'o', 'o', 'o'] });
+    check('S6 one o drawn clockwise: same count, direction flagged', rev.metrics.construction.score < 100 && /direction changed in 1 of 8/.test(rev.metrics.construction.detail), rev.metrics.construction.detail);
+    check('S6 the bowl note says one went clockwise', rev.notes.some((x) => /anticlockwise in 7 of 8 and clockwise in 1/.test(x)), rev.notes.join(' | '));
+    check('S6 the median is drawn over the seven turned the same way', rev.overlay.median && /median of 7/.test(rev.overlay.medianKind), rev.overlay.medianKind);
+    const g = sc('g', { slantSd: 4 });
+    check('S6 a slant spread moves no g into another construction', g.metrics.construction.score === 100, g.metrics.construction.detail);
+    const l = sc('l', { wobble: 0.01, seed: 5 });
+    check('S6 a plain stem carries no turn', l.construction.counts.every((c) => c.turns.every((t) => t === 0)), l.construction.modal);
   }
 }
 
@@ -482,9 +556,40 @@ async function partTwo(overrides = {}, only = null) {
       check('P11 the feedback lists where the arch leaves the stem', fbv.notes.some((x) => /leaves the stem at/.test(x)), fbv.notes.join(' | '));
       check('P11 next drill after p is the word', fbv.next === '#/drill/L2/word', `${fbv.next} ${fbv.nextText}`);
       const nx = await page.evaluate(() => ({ a: __hand.nextDrill('L1', 'tilt'), b: __hand.nextDrill('L2', 'word') }));
-      check('P11 after L1\'s last drill the next is L2\'s warm-up; after L2 there is no built lesson yet',
-        nx.a && nx.a.lessonId === 'L2' && nx.a.drill.id === 'warm' && nx.b === null, JSON.stringify(nx));
+      check('P11 after L1\'s last drill the next is L2\'s warm-up; after L2\'s, L3\'s',
+        nx.a && nx.a.lessonId === 'L2' && nx.a.drill.id === 'warm' && nx.b && nx.b.lessonId === 'L3' && nx.b.drill.id === 'warm', JSON.stringify(nx));
       check('P11 no page errors', errors.length === 0, errors.join(' | '));
+    } });
+  }
+
+  if (want('P12')) {
+    await browserRun(overrides, { body: async ({ page, base, cdp, errors }) => {
+      await page.goto(`${base}/hand.html#/drill/L3/g`);
+      await page.waitForFunction(() => window.__hand && __hand.surface && __hand.surface.baselines.length > 0);
+      await page.waitForTimeout(100);
+      const glyph = await page.textContent('#drillGlyph');
+      check('P12 L3 opens on its g drill', glyph.trim() === 'g', glyph);
+      const fx = await writeFixture(page, cdp, 'g', 8, { slantSd: 2, wobble: 0.008, perRow: 4, gap: 1.6 });
+      const total = fx.reduce((n, s) => n + s.samples.length, 0);
+      await page.evaluate(() => { __inkReset(); __hand.surface.redraw(); });
+      const red = await page.evaluate(() => __inkLog);
+      check(`P12 eight g: drawn vertices === stored samples (${total}), round bowls and all, no curve call`, red.moveTo + red.lineTo === total && red.curves === 0, `${red.moveTo} + ${red.lineTo}`);
+      await page.click('#btnScore');
+      await page.waitForFunction(() => location.hash.startsWith('#/review/') && __hand.feedback().result);
+      await page.waitForTimeout(150);
+      const fbv = await page.evaluate(() => {
+        const r = __hand.feedback().result;
+        return { units: r.units.length, headline: r.headline, bowls: r.bowl && r.bowl.count, anti: r.bowl && r.bowl.anti,
+          notes: [...document.querySelectorAll('#fbNotes li')].map((li) => li.textContent),
+          next: document.getElementById('fbNextDrill').getAttribute('href') };
+      });
+      check('P12 eight repetitions scored, a bowl read in each, every one anticlockwise', fbv.units === 8 && Number.isFinite(fbv.headline) && fbv.bowls === 8 && fbv.anti === 8, JSON.stringify(fbv));
+      check('P12 the feedback says how wide the bowl is and where it starts', fbv.notes.some((x) => /bowl is .* wide .* starts at about/.test(x)), fbv.notes.join(' | '));
+      check('P12 next drill after g is q', fbv.next === '#/drill/L3/q', fbv.next);
+      await page.click('#fbStep');
+      const cap = await page.textContent('#fbCaption').catch(() => '');
+      check('P12 the step caption names the bowl', /bowl .* of its height wide/.test(cap || ''), cap);
+      check('P12 no page errors', errors.length === 0, errors.join(' | '));
     } });
   }
 }
@@ -507,6 +612,10 @@ const SCORE_MUTANTS = [
   { id: 'branch-read-at-its-far-point', breaks: ['S5 every branching letter'], from: "if (eu * dir[1] - ev * dir[0] <= BRANCH_ON) break;", to: "break;" },
   { id: 'directions-compared-by-compass-bin', breaks: ['S5 a slant spread moves no h'], from: "if (d > SAME_DIR) return false;", to: "if (a.parts[i] !== b.parts[i]) return false;" },
   { id: 'branch-ignores-the-stem-slant', breaks: ['S5 a slanted stem'], from: "const dir = [Math.sin(a), Math.cos(a)];", to: "const dir = [0, 1];" },
+  { id: 'construction-ignores-the-turn', breaks: ['S6 one o drawn clockwise'], from: "if (a.turns[i] && b.turns[i] && a.turns[i] !== b.turns[i]) return false;", to: "" },
+  { id: 'turn-read-on-the-whole-stroke', breaks: ['S6 every o-family letter reads one bowl'], from: "const pts = uv.filter((p) => p[1] >= lo && p[1] <= hi);", to: "const pts = uv;" },
+  { id: 'bowl-measured-over-the-whole-letter', breaks: ['S6 a g\'s tail'], from: "for (const p of s.uv) if (p[1] >= h.bottom - 0.02 && p[1] <= h.bottom + H + 0.02) {", to: "for (const p of s.uv) {" },
+  { id: 'bottom-read-at-every-low-turning-point', breaks: ['S6 e sits on its bottom'], from: "const resting = nearBase.filter((v) => v <= floor + BOTTOM_GROUP);", to: "const resting = nearBase;" },
 ];
 async function scoreNegativeControl() {
   const src = fs.readFileSync(path.join(REPO, 'hand-score.js'), 'utf8');

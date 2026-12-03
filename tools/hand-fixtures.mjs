@@ -28,8 +28,29 @@ export const MODELS = {
   b: [[[0, 2], [0, 0], [0, 0.7], [0.2, 0.98], [0.42, 1], [0.6, 0.78], [0.62, 0.3], [0.48, 0.04], [0.25, 0], [0.06, 0.08]]],
   p: [[[0, 1], [0, -1], [0, 0.7], [0.2, 0.98], [0.42, 1], [0.6, 0.78], [0.62, 0.3], [0.48, 0.04], [0.25, 0], [0.06, 0.08]]],
   y: [[[0, 1], [0, 0.25], [0.12, 0.02], [0.32, 0], [0.5, 0.2], [0.58, 1], [0.58, -0.75], [0.45, -0.98], [0.2, -1], [0.05, -0.9]]],
-  o: [Array.from({ length: 25 }, (_, k) => { const a = Math.PI / 2 + (2 * Math.PI * k) / 24; return [0.3 + 0.3 * Math.cos(a), 0.5 + 0.5 * Math.sin(a)]; })],
+  // L3: the o-family. One bowl, 0.6 wide and 1 high, centred at (0.3, 0.5),
+  // started at about 1 o'clock (60°) and drawn anticlockwise.
+  o: [arc(60, 425)],
+  oc: [arc(60, -305)],                                   // o drawn clockwise
+  ow: [arc(60, 425, 0.39)],                              // o 30% wider
+  c: [arc(50, 310)],
+  e: [[[0.05, 0.5], [0.6, 0.5], ...arc(0, 315).slice(1)]],
+  a: [[...arc(60, 390), [0.6, 1], [0.6, 0.05], [0.68, 0]]],
+  d: [[...arc(60, 390), [0.6, 2], [0.6, 0.05], [0.68, 0]]],
+  q: [[...arc(60, 390), [0.6, 1], [0.6, -1]]],
+  // g: its tail hooks back left past the bowl's own left edge, as real ones do
+  g: [[...arc(60, 390), [0.6, 1], [0.6, -0.7], [0.45, -0.98], [0.15, -1], [-0.12, -0.85]]],
 };
+
+/* An elliptical arc from a0 to a1 degrees (anticlockwise when a1 > a0), a
+   point every 15°, on the bowl centred at (0.3, 0.5) with half-height 0.5. */
+function arc(a0, a1, rx = 0.3) {
+  const n = Math.max(2, Math.ceil(Math.abs(a1 - a0) / 15));
+  return Array.from({ length: n + 1 }, (_, k) => {
+    const a = ((a0 + ((a1 - a0) * k) / n) * Math.PI) / 180;
+    return [0.3 + rx * Math.cos(a), 0.5 + 0.5 * Math.sin(a)];
+  });
+}
 
 export function rng(seed) {
   let s = seed >>> 0 || 1;

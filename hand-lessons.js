@@ -59,11 +59,17 @@ export const LESSONS = [
     ],
   },
   {
-    id: 'L3', title: 'The o-family', family: 'o', ready: false,
+    id: 'L3', title: 'The o-family', family: 'o', ready: true,
     drills: [
-      { id: 'warm', kind: 'rhythm', text: 'oooooo', reps: 4, note: '' },
-      ...'oceadgq'.split('').map((c) => ({ id: c, kind: 'letter', text: c, reps: 8, note: '' })),
-      { id: 'word', kind: 'word', text: 'dog', reps: 6, note: '' },
+      { id: 'warm', kind: 'rhythm', text: 'oooooo', reps: 4, note: 'Anticlockwise from about 1 o’clock. The same width every time, each closing where it began.' },
+      { id: 'o', kind: 'letter', text: 'o', reps: 8, note: 'Start just right of the top, go anticlockwise, close where you began.' },
+      { id: 'c', kind: 'letter', text: 'c', reps: 8, note: 'The o, stopped short: from 1 o’clock round to about 5.' },
+      { id: 'e', kind: 'letter', text: 'e', reps: 8, note: 'Across the middle first, then up, over and round like a c.' },
+      { id: 'a', kind: 'letter', text: 'a', reps: 8, note: 'The o’s bowl, then back up and a stem down its right side.' },
+      { id: 'd', kind: 'letter', text: 'd', reps: 8, note: 'The same bowl; the stem rises to the ascender line first.' },
+      { id: 'g', kind: 'letter', text: 'g', reps: 8, note: 'The bowl, then the stem to the dotted line and a hook to the left.' },
+      { id: 'q', kind: 'letter', text: 'q', reps: 8, note: 'The bowl, then a straight stem down to the dotted line.' },
+      { id: 'word', kind: 'word', text: 'dog', reps: 6, note: 'Three bowls the same width, all turning the same way.' },
     ],
   },
   {
