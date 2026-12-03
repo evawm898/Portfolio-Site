@@ -15,8 +15,42 @@ export const MODELS = {
   // one-stroke t (the construction variant): stem, back up, crossbar
   t1: [[[0, 1.6], [0, 0.1], [0.08, 0], [0.22, 0.02], [-0.32, 1], [0.34, 1]]],
   n: [[[0, 1], [0, 0], [0, 0.7], [0.2, 0.98], [0.45, 1], [0.6, 0.8], [0.62, 0]]],
-  o: [Array.from({ length: 25 }, (_, k) => { const a = Math.PI / 2 + (2 * Math.PI * k) / 24; return [0.3 + 0.3 * Math.cos(a), 0.5 + 0.5 * Math.sin(a)]; })],
+  // L2: the branching family. Each pulls the stem down, climbs back up inside
+  // it, and branches over at about 0.7 x-heights.
+  nlo: [[[0, 1], [0, 0], [0, 0.45], [0.2, 0.95], [0.45, 1], [0.6, 0.8], [0.62, 0]]],   // n branching low
+  // n lifted: the stem, then the arch as a second stroke from the stem
+  n2: [[[0, 1], [0, 0]], [[0, 0.7], [0.2, 0.98], [0.45, 1], [0.6, 0.8], [0.62, 0]]],
+  // l drawn upward: the same mark, the other direction
+  lup: [[[0, 0], [0, 2]]],
+  m: [[[0, 1], [0, 0], [0, 0.7], [0.15, 0.97], [0.32, 1], [0.45, 0.82], [0.46, 0], [0.46, 0.7], [0.62, 0.97], [0.8, 1], [0.93, 0.8], [0.94, 0]]],
+  h: [[[0, 2], [0, 0], [0, 0.7], [0.2, 0.98], [0.45, 1], [0.6, 0.8], [0.62, 0]]],
+  r: [[[0, 1], [0, 0], [0, 0.7], [0.15, 0.93], [0.32, 1], [0.48, 0.94]]],
+  b: [[[0, 2], [0, 0], [0, 0.7], [0.2, 0.98], [0.42, 1], [0.6, 0.78], [0.62, 0.3], [0.48, 0.04], [0.25, 0], [0.06, 0.08]]],
+  p: [[[0, 1], [0, -1], [0, 0.7], [0.2, 0.98], [0.42, 1], [0.6, 0.78], [0.62, 0.3], [0.48, 0.04], [0.25, 0], [0.06, 0.08]]],
+  y: [[[0, 1], [0, 0.25], [0.12, 0.02], [0.32, 0], [0.5, 0.2], [0.58, 1], [0.58, -0.75], [0.45, -0.98], [0.2, -1], [0.05, -0.9]]],
+  // L3: the o-family. One bowl, 0.6 wide and 1 high, centred at (0.3, 0.5),
+  // started at about 1 o'clock (60°) and drawn anticlockwise.
+  o: [arc(60, 425)],
+  oc: [arc(60, -305)],                                   // o drawn clockwise
+  ow: [arc(60, 425, 0.39)],                              // o 30% wider
+  c: [arc(50, 310)],
+  e: [[[0.05, 0.5], [0.6, 0.5], ...arc(0, 315).slice(1)]],
+  a: [[...arc(60, 390), [0.6, 1], [0.6, 0.05], [0.68, 0]]],
+  d: [[...arc(60, 390), [0.6, 2], [0.6, 0.05], [0.68, 0]]],
+  q: [[...arc(60, 390), [0.6, 1], [0.6, -1]]],
+  // g: its tail hooks back left past the bowl's own left edge, as real ones do
+  g: [[...arc(60, 390), [0.6, 1], [0.6, -0.7], [0.45, -0.98], [0.15, -1], [-0.12, -0.85]]],
 };
+
+/* An elliptical arc from a0 to a1 degrees (anticlockwise when a1 > a0), a
+   point every 15°, on the bowl centred at (0.3, 0.5) with half-height 0.5. */
+function arc(a0, a1, rx = 0.3) {
+  const n = Math.max(2, Math.ceil(Math.abs(a1 - a0) / 15));
+  return Array.from({ length: n + 1 }, (_, k) => {
+    const a = ((a0 + ((a1 - a0) * k) / n) * Math.PI) / 180;
+    return [0.3 + rx * Math.cos(a), 0.5 + 0.5 * Math.sin(a)];
+  });
+}
 
 export function rng(seed) {
   let s = seed >>> 0 || 1;
@@ -39,6 +73,8 @@ function densify(pts, step) {
      slantSd (deg), slantMean (deg), heightSd (fraction), baselineSd (xh),
      wobble (xh, per-point noise), shapeSd (xh, per-vertex model noise),
      advance (xh between letters in a word), gap (xh between repetitions),
+     fit (xh): when set, each letter is placed `fit` after the previous one's
+       right edge, so letters of different widths (m, n) do not collide,
      advanceSd (xh), construction: [letter keys per rep] to vary how it is built,
      perRow: repetitions per row */
 export function write(text, reps, surface, opts = {}) {
@@ -52,13 +88,18 @@ export function write(text, reps, surface, opts = {}) {
     const row = Math.floor(k / perRow);
     const inRow = k % perRow;
     const base = baselines[row] + (opts.baselineSd || 0) * gauss(r) * xh;
-    const width = text.length * (opts.advance || 0.9) + (opts.gap || 1.4);
+    const extent = (ch) => { const us = MODELS[ch].flat().map((q) => q[0]); return [Math.min(...us), Math.max(...us)]; };
+    const width = opts.fit != null
+      ? text.split('').reduce((w, ch) => { const [a, b] = extent(ch); return w + (b - a) + opts.fit; }, 0) + (opts.gap || 1.4)
+      : text.length * (opts.advance || 0.9) + (opts.gap || 1.4);
     let u0 = left / xh + inRow * width;
     const slant = ((opts.slantMean || 0) + (opts.slantSd || 0) * gauss(r)) * Math.PI / 180;
     const hs = 1 + (opts.heightSd || 0) * gauss(r);
     const letters = opts.construction ? [opts.construction[k % opts.construction.length]] : text.split('');
     for (const ch of letters) {
       const model = MODELS[ch];
+      const [ea, eb] = extent(ch);
+      if (opts.fit != null) u0 -= ea;
       for (const st of model) {
         const pts = densify(st.map(([u, v]) => [u + (opts.shapeSd || 0) * gauss(r), v + (opts.shapeSd || 0) * gauss(r)]), 0.6 / xh);
         const samples = pts.map(([u, v]) => {
@@ -71,7 +112,7 @@ export function write(text, reps, surface, opts = {}) {
         strokes.push({ samples });
         t += 120;
       }
-      u0 += (opts.advance || 0.9) + (opts.advanceSd || 0) * gauss(r);
+      u0 += (opts.fit != null ? eb + opts.fit : (opts.advance || 0.9)) + (opts.advanceSd || 0) * gauss(r);
     }
   }
   return strokes;

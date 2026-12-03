@@ -1,0 +1,64 @@
+# /hand build plan — the autonomous run (Dec 3)
+
+The durable memory of this run. A fresh session reads this FIRST and resumes from **NEXT**.
+Checkpoints are one-line commits made directly to `main`, at the START of an item (claim it) and at
+its END (done + squash sha). Never inside a feature PR.
+
+**NEXT:** B — in progress on claude/gracious-newton-h4xrn0: add SCORING_VERSION (hand-score.js), stamp attempts (hand-store.js), segment bests/trend by version.
+
+## Backlog (build order; in-app lesson order stays L0–L9)
+
+| # | Item | Status | Squash sha | Notes |
+|---|------|--------|------------|-------|
+| A | Merge #578 (L3, the o-family) | done | 049dc28 | CI was green at `cad6bba` |
+| B | Scoring version stamp: `scoringVersion` on every attempt; charts and bests segmented by it, the break labelled | doing | | before any further engine work |
+| C | Capture mode + versioned JSON export (raw samples, t, pressure, tilt, stroke order, derived SVG paths) | todo | | the font is built from this |
+| D | L4 — diagonals: v w x y k z | todo | | |
+| E | L5 — remaining: s f j u | todo | | |
+| F | L7 — joins: th ch ck qu fi fl + confusables rn/m, cl/d, vv/w with a distinguishability readout | todo | | |
+| G | L8 — word endings and whole words | todo | | |
+| H | L6 — problem letters as a BAKE-OFF: three w constructions, two ampersands; report the most consistent | todo | | do not pick a w in code |
+| I | L9 — signature: time limit per repetition; score shape scatter + total duration only | todo | | |
+| J | Progress charts — each metric weekly, segmented by scoringVersion | todo | | |
+| K | Streaks + configurable daily target | todo | | |
+| L | Full data export/import as one JSON file | todo | | |
+
+## Per-item loop
+
+1. Checkpoint this file on `main` (claim the item, set NEXT).
+2. Branch, build — fixtures first.
+3. Full gate incl. mutants; add new mutants for what the item introduces.
+4. No-smoothing invariant: rendered polyline point count === stored sample count.
+5. Previously merged lessons still score identically (or deliberate + version-bumped).
+6. Draft PR, CI green, squash-merge, delete branch.
+7. Checkpoint this file on `main` (done + squash sha), start the next item.
+
+## Gate
+
+```
+node tools/verify-hand.mjs                    # part 1 (Node) + part 2 (Chromium)
+node tools/verify-hand.mjs --no-browser       # part 1 only, seconds
+node tools/verify-hand.mjs --negative-control # every mutant must fail the check that names it
+```
+Dev deps (not in package.json): a global `playwright`; Chromium is pre-installed. CI: `hand-gate.yml`.
+
+## Invariants — never regress
+
+- No smoothing, interpolation, simplification, or width modulation of the ink. Ever.
+- `pointerType 'pen'` only in normal operation (touch only behind the testing toggle).
+- `getCoalescedEvents()` on every move.
+- Offline: no network calls, no backend.
+- Previously merged lessons keep scoring identically across unrelated changes.
+
+## Stop and ask (do not merge)
+
+- A change to scoring SEMANTICS that alters previously recorded scores (version-bump and flag it).
+- Product/aesthetic choices that are Eva's: design departures from `claude/site-design-system.md`, which w wins
+  (H reports, Eva decides), curriculum content changes.
+- A gate failure not fixed in three attempts.
+- Anything that weakens the no-smoothing invariant.
+
+## Log
+
+- Dec 3: plan created. L1 (#576 `b4a4f5b`) and L2 (#577 `b164cb8`) already on main.
+- A: #578 squash-merged as 049dc28. Branch delete is refused by the session's permission classifier: one branch, claude/gracious-newton-h4xrn0, is reused (restarted from main per item); Eva deletes it at the end.

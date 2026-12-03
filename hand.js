@@ -284,17 +284,22 @@ async function enterReview(id) {
   $('fbEyebrow').textContent = `${attempt.lessonId} · ${drill.text} · ${new Date(attempt.createdAt).toLocaleString()}`;
   $('fbAgain').href = `#/drill/${attempt.lessonId}/${attempt.drillId}`;
   const next = nextDrill(attempt.lessonId, attempt.drillId);
-  $('fbNextDrill').href = next ? `#/drill/${attempt.lessonId}/${next.id}` : `#/lesson/${attempt.lessonId}`;
-  $('fbNextDrill').textContent = next ? `next: ${next.text}` : 'back to the lesson';
+  $('fbNextDrill').href = next ? `#/drill/${next.lessonId}/${next.drill.id}` : `#/lesson/${attempt.lessonId}`;
+  $('fbNextDrill').textContent = !next ? 'back to the lesson'
+    : next.lessonId === attempt.lessonId ? `next: ${next.drill.text}` : `next lesson: ${next.lessonId} ${next.drill.text}`;
   renderScores();
   await renderTrend();
   setMode('all');
 }
+/* The drill after this one: the next in the lesson, or after its last drill
+   the first drill of the next lesson that is built. */
 function nextDrill(lessonId, drillId) {
   const l = findLesson(lessonId);
   if (!l) return null;
   const i = l.drills.findIndex((d) => d.id === drillId);
-  return i >= 0 && i + 1 < l.drills.length ? l.drills[i + 1] : null;
+  if (i >= 0 && i + 1 < l.drills.length) return { lessonId, drill: l.drills[i + 1] };
+  const after = LESSONS.slice(LESSONS.indexOf(l) + 1).find((x) => x.ready && x.drills.length);
+  return after ? { lessonId: after.id, drill: after.drills[0] } : null;
 }
 
 const ORDER = ['shape', 'slant', 'xheight', 'baseline', 'spacing', 'construction'];
@@ -456,6 +461,10 @@ function captionFor(replay) {
   const bits = [`repetition ${i + 1} of ${n}`];
   if (sl != null) bits.push(`slant ${sl >= 0 ? '+' : ''}${sl.toFixed(1)}°`);
   if (h) bits.push(`${h.body != null ? 'body' : 'height'} ${(h.body ?? h.full).toFixed(2)} xh`);
+  const br = r.branch && r.branch.heights[i];
+  if (br && br.length) bits.push(`branches at ${br.map((x) => x.toFixed(2)).join(', ')} xh`);
+  const bw = r.bowl && r.bowl.per[i];
+  if (bw && bw.length) bits.push(`bowl ${bw.map((b) => b.width.toFixed(2)).join(', ')} of its height wide${bw.some((b) => b.turn < 0) ? ', clockwise' : ''}`);
   if (c) bits.push(`${c.count} stroke${c.count === 1 ? '' : 's'} (${c.order})`);
   if (fb.result.medoid === i) bits.push('the most typical of the set');
   return bits.join(' · ');
@@ -621,6 +630,7 @@ window.__hand = {
   settings: () => settings,
   setSettings(patch) { settings = { ...settings, ...patch }; store.saveSettings(settings); },
   feedback: () => fb,
+  nextDrill,
   ZONES,
 };
 
