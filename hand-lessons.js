@@ -131,8 +131,14 @@ export const LESSONS = [
     ],
   },
   {
-    id: 'L8', title: 'Word endings and full words', family: 'words', ready: false,
-    drills: ['-ing', '-ed', '-ly', 'the', 'quick'].map((t, i) => ({ id: `w${i}`, kind: 'word', text: t, reps: 6, note: '' })),
+    id: 'L8', title: 'Word endings and full words', family: 'words', ready: true, slantRuns: 'split', hanging: 'ruled', words: 'gaps',
+    drills: [
+      { id: 'ing', kind: 'word', text: '-ing', reps: 6, note: 'The end of a word: i, n, then the g down to the dotted line; the dot last.' },
+      { id: 'ed', kind: 'word', text: '-ed', reps: 6, note: 'The e’s bar level, the d’s stem up to the ascender line.' },
+      { id: 'ly', kind: 'word', text: '-ly', reps: 6, note: 'The l and the y at one slant.' },
+      { id: 'the', kind: 'word', text: 'the', reps: 6, note: 'The word you write most: the same width every time.' },
+      { id: 'quick', kind: 'word', text: 'quick', reps: 6, note: 'Five letters, one rhythm: the q’s and k’s stems parallel.' },
+    ],
   },
   {
     id: 'L9', title: 'Signature', family: 'signature', ready: false, scoring: 'signature',

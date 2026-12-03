@@ -98,6 +98,7 @@ function densify(pts, step) {
      perRow: repetitions per row, models: { char: model key } (a lesson's own form) */
 export function write(text, reps, surface, opts = {}) {
   const r = rng(opts.seed || 7);
+  text = text.replace(/^-/, '');   // a word-ending prompt (-ing) is written without its hyphen
   const { xh, baselines } = surface;
   const left = surface.left ?? 20;
   const perRow = opts.perRow || reps;
