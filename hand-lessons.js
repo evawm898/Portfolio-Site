@@ -15,6 +15,9 @@
      scoring  'consistency' (default) | 'signature' (L9: speed + shape only)
      slantRuns 'split' (lessons L4 on): slant runs also end at a corner, so a v's
               two arms are read apart (hand-score.js, slantOf)
+     hanging  'ruled' (lessons L4 on): a letter with no point resting on the
+              baseline (j) is measured from the ruled line and left out of
+              baseline drift (hand-score.js, heightsOf)
 
    `zones` says where each glyph lives on the ruled lines. The scoring engine
    does NOT need it (it finds the body by itself); the feedback copy reads it to
@@ -75,7 +78,7 @@ export const LESSONS = [
     ],
   },
   {
-    id: 'L4', title: 'Diagonals', family: 'diag', ready: true, slantRuns: 'split',
+    id: 'L4', title: 'Diagonals', family: 'diag', ready: true, slantRuns: 'split', hanging: 'ruled',
     drills: [
       { id: 'warm', kind: 'rhythm', text: 'vvvvvv', reps: 4, note: 'Two straight diagonals meeting at a point on the baseline. Up at the angle you came down.' },
       { id: 'v', kind: 'letter', text: 'v', reps: 8, note: 'Down to a point on the baseline, back up at the same angle.' },
@@ -88,8 +91,13 @@ export const LESSONS = [
     ],
   },
   {
-    id: 'L5', title: 'Remaining', family: 'rest', ready: false,
-    drills: 'sfju'.split('').map((c) => ({ id: c, kind: 'letter', text: c, reps: 8, note: '' })),
+    id: 'L5', title: 'Remaining', family: 'rest', ready: true, slantRuns: 'split', hanging: 'ruled',
+    drills: [
+      { id: 's', kind: 'letter', text: 's', reps: 8, note: 'One stroke: in from the top right, the spine across the middle, out at the bottom left.' },
+      { id: 'f', kind: 'letter', text: 'f', reps: 8, note: 'Over the top and down the stem to the baseline, then the bar on the dashed line.' },
+      { id: 'j', kind: 'letter', text: 'j', reps: 8, note: 'From the dashed line down to the dotted line, hook to the left, then the dot.' },
+      { id: 'u', kind: 'letter', text: 'u', reps: 8, note: 'Down, round the bottom, up to the dashed line, then straight down the right side.' },
+    ],
   },
   {
     id: 'L6', title: 'Problem letters', family: 'problem', ready: false,
@@ -117,7 +125,7 @@ export const LESSONS = [
 
 /* A lesson-wide scoring option (slantRuns) is copied onto each of its drills,
    which is what the scoring engine reads. */
-for (const l of LESSONS) if (l.slantRuns) for (const d of l.drills) d.slantRuns = l.slantRuns;
+for (const l of LESSONS) for (const key of ['slantRuns', 'hanging']) if (l[key]) for (const d of l.drills) d[key] = l[key];
 
 export function findLesson(id) { return LESSONS.find((l) => l.id === id) || null; }
 export function findDrill(lessonId, drillId) {

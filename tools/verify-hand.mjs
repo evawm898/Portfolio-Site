@@ -43,6 +43,13 @@
          split it does; the diagonal reading (\\ and / at their model angles,
          a wider v raises it, a lean moves the two kinds apart); x in one
          stroke is another build; the lesson's own y is the two-diagonal form
+     S10 L5 (s f j u): every drill perfect; distortions isolate; a j has no
+         point resting on the baseline, so it is measured from the ruled line
+         and its baseline drift is n/a with the reason, where the fallback made
+         a longer descender read as baseline AND height wander; the ascender
+         and descender reach are read and move when they do; s has no
+         near-vertical run (slant n/a, said); a baseline shift leaves f's
+         ascender reading alone
    PART 2 (Chromium): the page
      P0  loads, no page errors, lessons listed
      P1  pen strokes (CDP, pointerType 'pen'): every dispatched sample stored
@@ -68,6 +75,8 @@
          the export downloads with the schema and one path vertex per sample
      P15 a full L4 drill (x): vertices === samples, the diagonals note, the
          split slant reading in force, L3's last drill leads to L4
+     P16 a full L5 drill (j): vertices === samples (dots included), baseline
+         n/a with its reason on the page, the descender note, L4 leads to L5
 
    --negative-control re-serves broken copies of hand-ink.js (smoothing,
    simplification, dropped coalesced samples, pressure width, touch accepted) and
@@ -117,7 +126,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   const L = await import(here('hand-lessons.js'));
   const ST = await import(storeUrl || here('hand-store.js'));
   const C = await import(captureUrl || here('hand-capture.js'));
-  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); return; }
+  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); return; }
   const surf = surfaceFor(3, 21);
   const sc = (text, reps, opts, kind) => S.scoreAttempt(write(text, reps, surf, opts), surf, { kind: kind || (text.length > 1 ? 'word' : 'letter'), text: opts.label || text });
   const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
@@ -185,6 +194,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   await partSeven(S, L, ST);
   partEight(C);
   partNine(S, L);
+  partTen(S, L);
 
   // S4: source discipline
   const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
@@ -436,6 +446,54 @@ function partNine(S, Lmod) {
     check('S9 an x made in one stroke once in eight: construction flags it', x1.metrics.construction.score < 100 && /1 of 8 in 1 stroke/.test(x1.metrics.construction.detail), x1.metrics.construction.detail);
     const y4 = write('y', 1, surf, { models }), y2 = write('y', 1, surf, {});
     check('S9 the lesson writes its own y (two diagonals), L2\'s hymn keeps the cup', y4.length === 2 && y2.length === 1);
+  }
+}
+
+/* S10: L5, the rest. */
+function partTen(S, Lmod) {
+  const surf = surfaceFor(3, 21);
+  const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
+  const lesson = Lmod.findLesson('L5');
+  check('S10 L5 is playable with the L4-on readings (split slant runs, hanging letters from the ruled line)',
+    lesson && lesson.ready && lesson.drills.every((d) => d.slantRuns === 'split' && d.hanging === 'ruled') && Lmod.findLesson('L4').drills.every((d) => d.hanging === 'ruled') &&
+    ['L1', 'L2', 'L3'].every((id) => Lmod.findLesson(id).drills.every((d) => !d.hanging)));
+  for (const d of lesson.drills) {
+    const r = S.scoreAttempt(write(d.text, d.reps, surf, { perRow: 4 }), surf, d);
+    const ms = all(r);
+    check(`S10 L5/${d.id} (${d.text}): a perfect set scores 100 on every metric that applies`,
+      r.headline === 100 && r.units.length === d.reps && Object.values(ms).every((v) => v === null || v === 100), JSON.stringify(ms));
+  }
+  const D = (text, extra = {}) => ({ kind: 'letter', text, slantRuns: 'split', hanging: 'ruled', ...extra });
+  const sc = (text, opts, d = D(text)) => S.scoreAttempt(write(text, 8, surf, { perRow: 4, ...opts }), surf, d);
+  const isolate = (name, text, opts, key) => {
+    const ms = all(sc(text, opts));
+    const rest = Object.entries(ms).filter(([k, v]) => k !== key && k !== 'shape' && v !== null);
+    check(`S10 ${name}: moves ${key} (${ms[key]}); the rest stay ≥ 92`, ms[key] != null && ms[key] < 90 && rest.every(([, v]) => v >= 92), JSON.stringify(ms));
+  };
+  isolate('u slant sd 4°', 'u', { slantSd: 4 }, 'slant');
+  isolate('f slant sd 4°', 'f', { slantSd: 4 }, 'slant');
+  isolate('s height sd 10%', 's', { heightSd: 0.1 }, 'xheight');
+  isolate('u height sd 10%', 'u', { heightSd: 0.1 }, 'xheight');
+  isolate('s baseline sd 0.1 xh', 's', { baselineSd: 0.1 }, 'baseline');
+  isolate('u baseline sd 0.1 xh', 'u', { baselineSd: 0.1 }, 'baseline');
+  {
+    const j = sc('j', {});
+    check('S10 a j hangs: measured from the ruled line, its baseline drift n/a with the reason', j.heights.every((h) => h.resting === false && h.bottom === 0) &&
+      j.metrics.baseline.score === null && /no point resting on the baseline in 8 of 8/.test(j.metrics.baseline.detail) && /from the ruled baseline/.test(j.heightKind), j.metrics.baseline.detail);
+    const longH = all(sc('j', { construction: ['j', 'jlong'] }));
+    const longOld = all(sc('j', { construction: ['j', 'jlong'] }, { kind: 'letter', text: 'j' }));
+    check('S10 half the j with a 35% longer descender: hanging, it moves no baseline or height score (the fallback read it as both)',
+      longH.baseline === null && longH.xheight === 100 && longOld.baseline < 50 && longOld.xheight < 80, `hanging ${JSON.stringify(longH)}; fallback ${JSON.stringify(longOld)}`);
+    const jl = sc('j', { construction: ['j', 'jlong'] }).extents;
+    const j0 = j.extents;
+    check('S10 the descender reach is read (1.00 x-heights) and spreads when half the j fall further',
+      !!(j0 && j0.depth && Math.abs(j0.depth.mean - 1) < 0.02 && jl && jl.depth && jl.depth.sd > 0.15 && jl.depth.mean > 1.1), JSON.stringify({ j0: j0 && j0.depth, jl: jl && jl.depth }));
+    const f = sc('f', {}).extents, fb = sc('f', { baselineSd: 0.1 }).extents;
+    check('S10 f\'s ascender reach is read (1.98) and a baseline shift leaves it alone (it is measured from where the letter sits)',
+      !!(f && f.top && Math.abs(f.top.mean - 1.98) < 0.02 && fb && fb.top && fb.top.sd < 0.01), JSON.stringify({ f: f && f.top, under: fb && fb.top }));
+    const s5 = sc('s', {});
+    check('S10 s has no near-vertical run: slant is n/a and says so, the other metrics read', s5.metrics.slant.score === null && /no near-vertical/.test(s5.metrics.slant.detail) && s5.headline === 100);
+    check('S10 an x-height letter has no reach note (u)', sc('u', {}).extents === null);
   }
 }
 
@@ -844,6 +902,34 @@ async function partTwo(overrides = {}, only = null) {
     } });
   }
 
+  if (want('P16')) {
+    await browserRun(overrides, { body: async ({ page, base, cdp, errors }) => {
+      await page.goto(`${base}/hand.html#/drill/L5/j`);
+      await page.waitForFunction(() => window.__hand && __hand.surface && __hand.surface.baselines.length > 0);
+      await page.waitForTimeout(100);
+      const fx = await writeFixture(page, cdp, 'j', 8, { slantSd: 2, wobble: 0.008, perRow: 4, gap: 1.6 });
+      const total = fx.reduce((n, s) => n + s.samples.length, 0);
+      await page.evaluate(() => { __inkReset(); __hand.surface.redraw(); });
+      const red = await page.evaluate(() => __inkLog);
+      check(`P16 eight j, dots included: drawn vertices === stored samples (${total}), no curve call`, red.moveTo === 16 && red.moveTo + red.lineTo === total && red.curves === 0, `${red.moveTo} + ${red.lineTo}`);
+      await page.click('#btnScore');
+      await page.waitForFunction(() => location.hash.startsWith('#/review/') && __hand.feedback().result);
+      await page.waitForTimeout(150);
+      const fbv = await page.evaluate(() => ({
+        units: __hand.feedback().result.units.length,
+        bars: [...document.querySelectorAll('#fbBars li')].map((li) => li.textContent),
+        notes: [...document.querySelectorAll('#fbNotes li')].map((li) => li.textContent),
+        next: document.getElementById('fbNextDrill').getAttribute('href'),
+      }));
+      const bl = fbv.bars.find((b) => /^baseline/.test(b)) || '';
+      check('P16 eight j scored; baseline shows n/a with the reason the j hangs', fbv.units === 8 && /n\/a/.test(bl) && /hangs below the line/.test(bl), bl);
+      check('P16 the feedback states the descender reach', fbv.notes.some((x) => /descender falls .* x-heights below/.test(x)), fbv.notes.join(' | '));
+      check('P16 next drill after j is u; L4\'s last drill leads to L5', fbv.next === '#/drill/L5/u' &&
+        (await page.evaluate(() => { const n = __hand.nextDrill('L4', 'word'); return n && n.lessonId === 'L5' && n.drill.id === 's'; })), fbv.next);
+      check('P16 no page errors', errors.length === 0, errors.join(' | '));
+    } });
+  }
+
   if (want('P15')) {
     await browserRun(overrides, { body: async ({ page, base, cdp, errors }) => {
       await page.goto(`${base}/hand.html#/drill/L4/x`);
@@ -952,6 +1038,8 @@ const SCORE_MUTANTS = [
   { id: 'scoring-changed-without-a-bump', breaks: ['S7 every pinned drill'], from: "  slant: 3,          // degrees", to: "  slant: 3.3,        // degrees" },
   { id: 'slant-runs-never-split', breaks: ['S9 w height sd'], from: "const corner = split && first != null", to: "const corner = false && first != null" },
   { id: 'diagonal-runs-not-ended-at-a-turn', breaks: ['S9 v reads its two arms apart'], from: "const DIAG_MIN = 8, DIAG_MAX = 65, DIAG_LEN = 0.4, DIAG_TURN = 25;", to: "const DIAG_MIN = 8, DIAG_MAX = 65, DIAG_LEN = 0.4, DIAG_TURN = 180;" },
+  { id: 'hanging-letter-sits-on-its-descender', breaks: ['S10 a j hangs', 'S10 half the j'], from: "const hangs = hanging && !resting.length;", to: "const hangs = false;" },
+  { id: 'reach-measured-from-the-ruled-line', breaks: ['S10 f'], from: "    top: vmax - bottom,       // how far", to: "    top: vmax,       // how far" },
   { id: 'svg-path-thinned', file: 'hand-capture.js', breaks: ['S8 every derived SVG path'], from: 'for (let i = 0; i < samples.length; i++) {\n    const [x, y] = toLocal(samples[i]);', to: 'for (let i = 0; i < samples.length; i += 2) {\n    const [x, y] = toLocal(samples[i]);' },
   { id: 'strokes-ordered-by-position', file: 'hand-capture.js', breaks: ['S8 a t'], from: 'const orders = u.strokes.map((s) => s.index).sort((a, b) => a - b);', to: 'const orders = [...u.strokes].sort((a, b) => a.bb.x0 - b.bb.x0).map((s) => s.index);' },
   { id: 'pressure-and-tilt-dropped', file: 'hand-capture.js', breaks: ['S8 every raw sample'], from: '    samples: s.samples,\n  }));', to: '    samples: s.samples.map((q) => q.slice(0, 3)),\n  }));' },

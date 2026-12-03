@@ -304,8 +304,16 @@ function pcaAngle(pts) {
 
 /* Heights. bottom = where the letter sits (median of the low turning points
    near the baseline), body = the median of high turning points that lie
-   within the body (not an ascender top, not a dot). */
-function heightsOf(unit) {
+   within the body (not an ascender top, not a dot).
+
+   HANGING LETTERS (a drill's `hanging: 'ruled'`, lessons L4 on). A j has no
+   point resting on the baseline: its only low turning point is the tip of its
+   descender, so the fallback (the lowest point) made the baseline metric
+   measure the descender's length. With the option, a letter with no low turning
+   point near the baseline is measured from the RULED baseline (v = 0) and is
+   left out of baseline drift (`resting: false`). L1–L3 keep the fallback: every
+   letter there rests on the line, and their pins stand. */
+function heightsOf(unit, hanging = false) {
   const maxima = [], minima = [];
   let vmax = -Infinity, vmin = Infinity;
   for (const s of unit.strokes) {
@@ -323,12 +331,16 @@ function heightsOf(unit) {
   const nearBase = minima.filter((v) => v > -0.5 && v < 0.6);
   const floor = nearBase.length ? Math.min(...nearBase) : vmin;
   const resting = nearBase.filter((v) => v <= floor + BOTTOM_GROUP);
-  const bottom = resting.length ? median(resting) : vmin;
+  const hangs = hanging && !resting.length;
+  const bottom = resting.length ? median(resting) : hangs ? 0 : vmin;
   const bodyTops = maxima.filter((v) => v - bottom > 0.4 && v - bottom < BODY_TOP_MAX);
   return {
     bottom,
+    resting: !hangs,
     body: bodyTops.length ? median(bodyTops) - bottom : null,
     full: vmax - bottom,
+    top: vmax - bottom,       // how far the highest ink stands above where it sits
+    depth: bottom - vmin,     // how far the lowest ink falls below it
   };
 }
 
@@ -588,20 +600,22 @@ export function scoreAttempt(strokes, surface, drill) {
     : metric('slant', LABELS.slant, null, '°', 'no near-vertical strokes to read');
 
   // 2. x-height spread (body height; full height for an all-ascender letter)
-  const hs = units.map(heightsOf);
+  const hs = units.map((u) => heightsOf(u, drill.hanging === 'ruled'));
   const bodies = hs.map((h) => h.body).filter((x) => x != null);
   let hv, which;
   const single = drill.kind === 'letter' && drill.text.length === 1 ? drill.text : null;
   const ascender = single && ZONES.asc.includes(single);
   if (!ascender && bodies.length >= Math.max(2, Math.ceil(0.6 * n))) { hv = bodies; which = 'body height'; }
   else { hv = hs.map((h) => h.full).filter((x) => x > 0); which = ascender ? `full height (${single} is an ascender letter)` : 'full height (no body turning points to read)'; }
+  if (hs.some((h) => !h.resting)) which += ', from the ruled baseline where the letter has no point resting on it (so its place on the line shows here too)';
   out.metrics.xheight = hv.length >= 2
     ? metric('xheight', LABELS.xheight, sd(hv) / mean(hv), '', `${which}: mean ${fmt(mean(hv), 2)} x-heights, ±${fmt(100 * sd(hv) / mean(hv), 1)}%`)
     : metric('xheight', LABELS.xheight, null, '', 'too few heights to read');
   out.heightKind = which;
 
   // 3. baseline drift — RMS of bottoms about a line fitted across each row
-  const pts = units.map((u, i) => ({ row: u.row, x: unitCentreU(u), v: hs[i].bottom }));
+  const pts = units.map((u, i) => ({ row: u.row, x: unitCentreU(u), v: hs[i].bottom, resting: hs[i].resting })).filter((p) => p.resting);
+  const hanging = units.length - pts.length;
   const resid = [];
   let slopeNote = null;
   const byRow = new Map();
@@ -618,7 +632,7 @@ export function scoreAttempt(strokes, surface, drill) {
   const rms = Math.sqrt(mean(resid.map((r) => r * r)));
   out.metrics.baseline = pts.length >= 3
     ? metric('baseline', LABELS.baseline, rms, 'xh', `bottoms wander ±${fmt(rms, 3)} x-heights about the fitted line` + (slopeNote ? `; ${slopeNote}` : ''))
-    : metric('baseline', LABELS.baseline, null, 'xh', 'need three repetitions');
+    : metric('baseline', LABELS.baseline, null, 'xh', hanging ? `no point resting on the baseline in ${hanging} of ${units.length} (the letter hangs below the line), so there is no drift to read` : 'need three repetitions');
 
   // 4. shape scatter — mean pairwise distance
   const m = n > 12 ? 48 : 72;
@@ -699,6 +713,19 @@ export function scoreAttempt(strokes, surface, drill) {
       if (clockwise && anti) notes.push(`It goes anticlockwise in ${anti} of ${all.length} and clockwise in ${clockwise}.`);
       else if (clockwise) notes.push(`Every bowl goes clockwise (${clockwise} of ${all.length}).`);
       else if (anti) notes.push(`Every bowl goes anticlockwise (${anti} of ${all.length}).`);
+    }
+  }
+
+  // ascender and descender reach (descriptive): a single letter that has them
+  out.extents = null;
+  if (drill.kind === 'letter' && drill.text.length === 1) {
+    const tops = hs.map((h) => h.top), deps = hs.map((h) => h.depth);
+    const asc = mean(tops) > BODY_TOP_MAX, desc = mean(deps) > 0.3;
+    if (asc || desc) {
+      out.extents = { top: asc ? { mean: mean(tops), sd: sd(tops) } : null, depth: desc ? { mean: mean(deps), sd: sd(deps) } : null };
+      const ph = [asc ? `the ascender reaches ${fmt(mean(tops), 2)} x-heights above where the letter sits, ±${fmt(sd(tops), 2)}` : null,
+        desc ? `the descender falls ${fmt(mean(deps), 2)} x-heights below where the letter sits, ±${fmt(sd(deps), 2)}` : null].filter(Boolean).join('; ');
+      notes.push(ph.charAt(0).toUpperCase() + ph.slice(1) + '.');
     }
   }
 
