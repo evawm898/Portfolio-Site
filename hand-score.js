@@ -30,6 +30,20 @@ import { ZONES } from './hand-lessons.js';
 
 export const FIELDS = ['x', 'y', 't', 'pressure', 'tiltX', 'tiltY', 'twist'];
 
+/* SCORING_VERSION. Every stored attempt carries the version of the engine that
+   scored it, and bests, trends and charts never compare across a version: they
+   are segmented by it and the break is labelled. BUMP IT whenever a change
+   alters any number this engine returns for an existing drill — a metric's
+   definition, a "good" value, a weight, segmentation, the height or turn
+   reading. tools/verify-hand.mjs holds the engine to its pins
+   (hand-scoring-pins.js): every ready drill's numbers on fixed writing, per
+   version, so a change that moves them without a bump fails the gate.
+     0  unstamped: attempts stored before the stamp existed (Dec 1–3; scored by
+        the L1, L2 or L3 engine — which one is not recorded)
+     1  the engine as of L3 (#578): construction carries the stroke's turn, the
+        bottom is the lowest group of near-baseline turning points */
+export const SCORING_VERSION = 1;
+
 /* The value each metric calls "good" — mapped to a score of 80. The map is
    score = 100 · exp(-ln(1.25) · (value/good)²): 0 → 100, good → 80,
    2·good → 41, 3·good → 13. One curve for all six, so "80" means the same
@@ -508,7 +522,7 @@ export function scoreAttempt(strokes, surface, drill) {
   const units = unitsOf(seg, drill);
   const notes = [];
   const n = units.length;
-  const out = { seg, units, notes, metrics: {}, headline: null, counted: n };
+  const out = { version: SCORING_VERSION, seg, units, notes, metrics: {}, headline: null, counted: n };
   if (n < 2) {
     notes.push(n === 0 ? 'Nothing written yet.' : 'Write at least two repetitions to compare them.');
     for (const k of Object.keys(WEIGHTS)) out.metrics[k] = metric(k, LABELS[k], null, '', 'not enough repetitions');

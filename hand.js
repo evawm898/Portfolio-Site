@@ -10,13 +10,23 @@
      #/calibrate, #/settings */
 
 import { createSurface, traceStroke, inkStyle, drawRules, ruledRows, viewportSegments, FIELDS, RULE } from './hand-ink.js';
-import { scoreAttempt, segment, unitsOf, LABELS } from './hand-score.js';
+import { scoreAttempt, segment, unitsOf, LABELS, SCORING_VERSION } from './hand-score.js';
 import { LESSONS, findLesson, findDrill, drillKey, ZONES } from './hand-lessons.js';
 import * as store from './hand-store.js';
 
 const $ = (id) => document.getElementById(id);
 let settings = store.loadSettings();
 let progress = store.loadProgress();
+/* The summary is derived and kept per scoring version: rebuild it when it is
+   from an older shape or was built under another engine. */
+const progressReady = (store.progressIsCurrent(progress) && progress.version === SCORING_VERSION)
+  ? Promise.resolve()
+  : store.listAttempts().then((all) => { progress = store.rebuildProgress(all, SCORING_VERSION); store.saveProgress(progress); }).catch(() => {});
+/* "5 tries under scoring v0" — the attempts a best does not include, named. */
+function earlierText(p) {
+  if (!p || !p.earlier || !p.earlier.length) return '';
+  return p.earlier.map((e) => `${e.attempts} under scoring v${e.version}${e.best != null ? ` (best ${e.best})` : ''}`).join(', ');
+}
 
 /* ------------------------------------------------------------- colours */
 function token(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
@@ -134,7 +144,9 @@ function renderLesson(lesson) {
   for (const d of lesson.drills) {
     const p = progress.drills[drillKey(lesson.id, d.id)];
     const li = document.createElement('li');
-    const state = p && p.best != null ? `<b>${p.best}</b>best · ${p.attempts} tr${p.attempts === 1 ? 'y' : 'ies'}` : 'not tried';
+    const prev = earlierText(p);
+    const state = (p && p.best != null ? `<b>${p.best}</b>best · ${p.attempts} tr${p.attempts === 1 ? 'y' : 'ies'}` : 'not tried')
+      + (prev ? `<br><span class="hd-item-earlier">not compared: ${esc(prev)}</span>` : '');
     li.innerHTML = `<a class="hd-item" href="#/drill/${lesson.id}/${d.id}">
       <span class="hd-item-num">${d.kind === 'rhythm' ? 'warm' : d.kind}</span>
       <span class="hd-item-glyph">${esc(d.text)}</span>
@@ -211,6 +223,7 @@ $('btnScore').addEventListener('click', async () => {
     drillKey: drillKey(lesson.id, drill.id),
     lessonId: lesson.id, drillId: drill.id, text: drill.text, kind: drill.kind, repsAsked: drill.reps,
     createdAt: Date.now(),
+    scoringVersion: result.version,
     timeOrigin: performance.timeOrigin,
     surface: {
       xh: geom.xh, baselines: geom.baselines, pxPerMm: settings.pxPerMm, calibrated: settings.calibrated,
@@ -227,7 +240,7 @@ $('btnScore').addEventListener('click', async () => {
     },
   };
   try { await store.putAttempt(attempt); } catch (e) { console.warn('could not store attempt', e); }
-  progress = store.recordProgress(progress, attempt);
+  progress = store.recordProgress(progress, attempt, SCORING_VERSION);
   store.saveProgress(progress);
   fb.cache.set(attempt.id, attempt);
   surface.clear();
@@ -281,7 +294,10 @@ async function enterReview(id) {
   const lesson = findLesson(attempt.lessonId);
   $('fbBack').href = `#/lesson/${attempt.lessonId}`;
   $('fbBack').textContent = `← ${lesson ? lesson.title : 'Lesson'}`;
-  $('fbEyebrow').textContent = `${attempt.lessonId} · ${drill.text} · ${new Date(attempt.createdAt).toLocaleString()}`;
+  const recordedV = store.versionOf(attempt);
+  const rec = attempt.scores && attempt.scores.headline;
+  $('fbEyebrow').textContent = `${attempt.lessonId} · ${drill.text} · ${new Date(attempt.createdAt).toLocaleString()}` +
+    (recordedV !== SCORING_VERSION ? ` · rescored with scoring v${SCORING_VERSION}; recorded as ${rec ?? '—'} under v${recordedV}` : '');
   $('fbAgain').href = `#/drill/${attempt.lessonId}/${attempt.drillId}`;
   const next = nextDrill(attempt.lessonId, attempt.drillId);
   $('fbNextDrill').href = next ? `#/drill/${next.lessonId}/${next.drill.id}` : `#/lesson/${attempt.lessonId}`;
@@ -341,11 +357,18 @@ async function renderTrend() {
   const a = fb.attempt;
   let list = [];
   try { list = await store.listAttempts(a.drillKey); } catch { /* none */ }
-  const earlier = list.filter((x) => x.createdAt < a.createdAt).map((x) => x.scores && x.scores.headline).filter((x) => x != null);
+  // only attempts scored by the same engine are compared; the rest are counted and named
+  const v = store.versionOf(a);
+  const before = list.filter((x) => x.createdAt < a.createdAt);
+  const same = before.filter((x) => store.versionOf(x) === v);
+  const earlier = same.map((x) => x.scores && x.scores.headline).filter((x) => x != null);
+  const other = before.length - same.length;
   const p = progress.drills[a.drillKey];
-  const parts = [`attempt ${earlier.length + 1}`];
+  const best = p && p.byVersion && p.byVersion[v] ? p.byVersion[v].best : null;
+  const parts = [`attempt ${same.length + 1} under scoring v${v}`];
   if (earlier.length) parts.push(`earlier: ${earlier.slice(-6).join(' · ')}`);
-  if (p && p.best != null) parts.push(`best ${p.best}`);
+  if (best != null) parts.push(`best ${best}`);
+  if (other) parts.push(`${other} earlier attempt${other === 1 ? '' : 's'} under another scoring version, not compared`);
   $('fbTrend').textContent = parts.join(' — ');
 }
 
@@ -609,7 +632,7 @@ $('dataImport').addEventListener('change', async () => {
   if (!f) return;
   try {
     const doc = JSON.parse(await f.text());
-    const r = await store.importAll(doc);
+    const r = await store.importAll(doc, SCORING_VERSION);
     settings = store.loadSettings(); progress = store.loadProgress();
     $('dataStatus').textContent = `imported ${r.added} attempt${r.added === 1 ? '' : 's'}; ${r.skipped} already here`;
   } catch (e) { $('dataStatus').textContent = `✕ not imported: ${e.message}`; }
@@ -630,9 +653,12 @@ window.__hand = {
   settings: () => settings,
   setSettings(patch) { settings = { ...settings, ...patch }; store.saveSettings(settings); },
   feedback: () => fb,
+  progress: () => progress,
+  progressReady: () => progressReady,
+  SCORING_VERSION,
   nextDrill,
   ZONES,
 };
 
 layoutViewport();
-route();
+progressReady.then(route);

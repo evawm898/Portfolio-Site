@@ -13,6 +13,10 @@ const DB = 'em-hand';
 const STORE = 'attempts';
 const SETTINGS_KEY = 'hand.settings.v1';
 const PROGRESS_KEY = 'hand.progress.v1';
+/* The progress summary's own shape. 2: kept per scoring version (byVersion);
+   an older summary is rebuilt from the attempts (it is derived, so nothing is
+   lost). */
+export const PROGRESS_SCHEMA = 2;
 
 export const DEFAULT_SETTINGS = {
   pxPerMm: 96 / 25.4,     // a guess until calibrated; never trusted for a real hand
@@ -32,20 +36,38 @@ function lsSet(key, value) { try { localStorage.setItem(key, JSON.stringify(valu
 
 export function loadSettings() { return { ...DEFAULT_SETTINGS, ...lsGet(SETTINGS_KEY, {}) }; }
 export function saveSettings(s) { return lsSet(SETTINGS_KEY, s); }
-export function loadProgress() { return lsGet(PROGRESS_KEY, { drills: {} }); }
+export function loadProgress() { return lsGet(PROGRESS_KEY, { schema: PROGRESS_SCHEMA, drills: {} }); }
+export function progressIsCurrent(p) { return !!p && p.schema === PROGRESS_SCHEMA; }
 export function saveProgress(p) { return lsSet(PROGRESS_KEY, p); }
 
-/* Fold one scored attempt into the summary. */
-export function recordProgress(progress, attempt) {
+/* The version an attempt was scored under: its stamp, or 0 for one stored
+   before stamping existed. */
+export function versionOf(attempt) { return Number.isInteger(attempt && attempt.scoringVersion) ? attempt.scoringVersion : 0; }
+
+/* Fold one scored attempt into the summary. Everything is kept PER SCORING
+   VERSION (byVersion[v]): a best under one engine is never compared with a
+   score under another. The drill's top-level best / attempts / last are the
+   CURRENT version's (`current`, the engine on this page) — an older version's
+   numbers are only ever shown labelled with their version. */
+export function recordProgress(progress, attempt, current) {
   const key = attempt.drillKey;
-  const d = progress.drills[key] || { best: null, attempts: 0, last: null, lastAt: null, history: [] };
-  d.attempts += 1;
+  const v = versionOf(attempt);
+  const d = progress.drills[key] || { byVersion: {} };
+  const b = d.byVersion[v] || { best: null, attempts: 0, last: null, lastAt: null, history: [] };
+  b.attempts += 1;
   const h = attempt.scores && attempt.scores.headline;
-  if (h != null && (d.best == null || h > d.best)) d.best = h;
-  d.last = h;
-  d.lastAt = attempt.createdAt;
-  d.history = [...(d.history || []), { at: attempt.createdAt, headline: h, metrics: compactMetrics(attempt.scores) }].slice(-200);
+  if (h != null && (b.best == null || h > b.best)) b.best = h;
+  b.last = h;
+  b.lastAt = attempt.createdAt;
+  b.history = [...b.history, { at: attempt.createdAt, headline: h, metrics: compactMetrics(attempt.scores) }].slice(-200);
+  d.byVersion[v] = b;
+  const cur = d.byVersion[current] || { best: null, attempts: 0, last: null, lastAt: null };
+  d.best = cur.best; d.attempts = cur.attempts; d.last = cur.last; d.lastAt = cur.lastAt;
+  d.earlier = Object.keys(d.byVersion).map(Number).filter((x) => x !== current).sort((x, y) => x - y)
+    .map((x) => ({ version: x, attempts: d.byVersion[x].attempts, best: d.byVersion[x].best }));
   progress.drills[key] = d;
+  progress.schema = PROGRESS_SCHEMA;
+  progress.version = current;
   return progress;
 }
 export function compactMetrics(scores) {
@@ -54,9 +76,9 @@ export function compactMetrics(scores) {
   for (const [k, m] of Object.entries(scores.metrics)) out[k] = m.score;
   return out;
 }
-export function rebuildProgress(attempts) {
-  const p = { drills: {} };
-  for (const a of [...attempts].sort((x, y) => x.createdAt - y.createdAt)) recordProgress(p, a);
+export function rebuildProgress(attempts, current) {
+  const p = { schema: PROGRESS_SCHEMA, version: current, drills: {} };
+  for (const a of [...attempts].sort((x, y) => x.createdAt - y.createdAt)) recordProgress(p, a, current);
   return p;
 }
 
@@ -138,7 +160,7 @@ export async function exportAll() {
 
 /* Merge an export into this browser. Returns { added, skipped }. A newer
    version is refused rather than half-read. */
-export async function importAll(doc) {
+export async function importAll(doc, current) {
   if (!doc || doc.format !== EXPORT_FORMAT) throw new Error('not a /hand export (format field missing)');
   if (doc.version > EXPORT_VERSION) throw new Error(`export version ${doc.version} is newer than this page reads (${EXPORT_VERSION})`);
   const have = new Set((await listAttempts()).map((a) => a.id));
@@ -149,7 +171,7 @@ export async function importAll(doc) {
   }
   const cur = loadSettings();
   if (!cur.calibrated && doc.settings && doc.settings.calibrated) saveSettings({ ...cur, ...doc.settings });
-  saveProgress(rebuildProgress(await listAttempts()));
+  saveProgress(rebuildProgress(await listAttempts(), current));
   return { added, skipped };
 }
 
