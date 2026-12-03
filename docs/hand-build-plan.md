@@ -4,14 +4,14 @@ The durable memory of this run. A fresh session reads this FIRST and resumes fro
 Checkpoints are one-line commits made directly to `main`, at the START of an item (claim it) and at
 its END (done + squash sha). Never inside a feature PR.
 
-**NEXT:** B — PR #580 open (branch claude/gracious-newton-h4xrn0 pushed, gate green locally); wait for CI, squash-merge. Then C.
+**NEXT:** C — capture mode: claim, branch from main, carry the working-tree changes (hand-capture.js, specimens store, capture view, S8/P14).
 
 ## Backlog (build order; in-app lesson order stays L0–L9)
 
 | # | Item | Status | Squash sha | Notes |
 |---|------|--------|------------|-------|
 | A | Merge #578 (L3, the o-family) | done | 049dc28 | CI was green at `cad6bba` |
-| B | Scoring version stamp: `scoringVersion` on every attempt; charts and bests segmented by it, the break labelled | doing | | before any further engine work |
+| B | Scoring version stamp: `scoringVersion` on every attempt; charts and bests segmented by it, the break labelled | done | e5a9cf3 | before any further engine work |
 | C | Capture mode + versioned JSON export (raw samples, t, pressure, tilt, stroke order, derived SVG paths) | todo | | the font is built from this |
 | D | L4 — diagonals: v w x y k z | todo | | |
 | E | L5 — remaining: s f j u | todo | | |
