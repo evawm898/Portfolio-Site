@@ -26,6 +26,11 @@
          bowl's width is the body band's (a g's tail is not counted) and its
          spread rises when the widths do; an e sits on its bottom, not its
          mid-height start
+     S7  the scoring version: SCORING_VERSION is pinned — every ready drill's
+         numbers on fixed writing (perfect and noisy) reproduce the pins in
+         hand-scoring-pins.js for this version, so a scoring change without a
+         bump fails here; progress is kept per version (a best never includes
+         another version's attempt; an unstamped attempt is version 0)
    PART 2 (Chromium): the page
      P0  loads, no page errors, lessons listed
      P1  pen strokes (CDP, pointerType 'pen'): every dispatched sample stored
@@ -42,14 +47,23 @@
          next-drill links across a lesson boundary
      P12 a full L3 drill (g): drawn vertices === samples, the bowl note, a bowl
          read in every repetition, L2's last drill leads to L3
+     P13 the scoring version on the page: a stored attempt carries it; an old
+         unstamped attempt with a higher score is not this version's best, is
+         named "not compared", the trend does not mix it in, and its review says
+         it was rescored
 
    --negative-control re-serves broken copies of hand-ink.js (smoothing,
    simplification, dropped coalesced samples, pressure width, touch accepted) and
    requires each to fail the check that names it; and broken copies of
    hand-score.js (the branch read at its far point, directions compared by
    compass bin, the stem's slant ignored, the turn ignored, the turn read on
-   the whole stroke, the bowl measured over the whole letter) against part
-   one's S5 and S6. */
+   the whole stroke, the bowl measured over the whole letter, a scoring change
+   with no version bump) against part one, broken copies of hand-store.js (a
+   best across versions) against S7, and broken copies of hand.js (an attempt
+   left unstamped, a trend across versions) against P13.
+
+   --pin writes this version's missing pins into hand-scoring-pins.js. It never
+   overwrites a pin: a change to pinned numbers is a SCORING_VERSION bump. */
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -64,6 +78,8 @@ const require = createRequire(import.meta.url);
 const args = process.argv.slice(2);
 const NEG = args.includes('--negative-control');
 const NO_BROWSER = args.includes('--no-browser');
+const PIN = args.includes('--pin');
+const PINS_FILE = path.join(REPO, 'hand-scoring-pins.js');
 
 let failures = 0, passes = 0;
 const results = [];
@@ -75,10 +91,11 @@ function check(id, ok, detail = '') {
 let QUIET = false;
 
 /* ------------------------------------------------------------- part 1 */
-async function partOne(scoreUrl = pathToFileURL(path.join(REPO, 'hand-score.js')).href, only = null) {
+async function partOne(scoreUrl = pathToFileURL(path.join(REPO, 'hand-score.js')).href, only = null, storeUrl = pathToFileURL(path.join(REPO, 'hand-store.js')).href) {
   const S = await import(scoreUrl);
   const L = await import(pathToFileURL(path.join(REPO, 'hand-lessons.js')).href);
-  if (only) { await partFive(S, L); await partSix(S, L); return; }
+  const ST = await import(storeUrl);
+  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); return; }
   const surf = surfaceFor(3, 21);
   const sc = (text, reps, opts, kind) => S.scoreAttempt(write(text, reps, surf, opts), surf, { kind: kind || (text.length > 1 ? 'word' : 'letter'), text: opts.label || text });
   const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
@@ -143,6 +160,7 @@ async function partOne(scoreUrl = pathToFileURL(path.join(REPO, 'hand-score.js')
 
   await partFive(S, L);
   await partSix(S, L);
+  await partSeven(S, L, ST);
 
   // S4: source discipline
   const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
@@ -280,6 +298,66 @@ async function partSix(S, Lmod) {
     const l = sc('l', { wobble: 0.01, seed: 5 });
     check('S6 a plain stem carries no turn', l.construction.counts.every((c) => c.turns.every((t) => t === 0)), l.construction.modal);
   }
+}
+
+/* S7: the scoring version, and progress kept per version. */
+const round = (x) => (x == null || !Number.isFinite(x) ? null : Math.round(x * 1e6) / 1e6);
+function pinRecords(S, Lmod) {
+  const surf = surfaceFor(3, 21);
+  const out = {};
+  for (const lesson of Lmod.LESSONS.filter((l) => l.ready)) {
+    for (const d of lesson.drills) {
+      const base = d.kind === 'letter' ? { perRow: 4 } : { perRow: d.kind === 'rhythm' ? 2 : 3, fit: 0.3 };
+      const variants = { perfect: {}, noisy: { wobble: 0.01, slantSd: 2, heightSd: 0.05, baselineSd: 0.03, shapeSd: 0.02, seed: 13 } };
+      for (const [vn, extra] of Object.entries(variants)) {
+        const strokes = write(d.text, d.reps, surf, { ...base, ...extra });
+        let n = 0, sum = 0;
+        for (const st of strokes) for (const q of st.samples) { n++; sum += q[0] + q[1]; }
+        const r = S.scoreAttempt(strokes, surf, { kind: d.kind, text: d.text });
+        out[`${lesson.id}/${d.id}/${vn}`] = {
+          input: { samples: n, sum: Math.round(sum * 1000) / 1000 },
+          headline: r.headline, units: r.units.length,
+          metrics: Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, [m.score, round(m.value)]])),
+          branch: r.branch ? round(r.branch.mean) : null,
+          bowl: r.bowl ? round(r.bowl.width) : null,
+        };
+      }
+    }
+  }
+  return out;
+}
+function close(a, b) { return a === b || (a != null && b != null && Math.abs(a - b) <= 1e-5 * Math.max(1, Math.abs(a))); }
+async function partSeven(S, Lmod, ST) {
+  const V = S.SCORING_VERSION;
+  check('S7 SCORING_VERSION is a whole number from 1 up', Number.isInteger(V) && V >= 1, String(V));
+  let pins = {};
+  try { pins = (await import(pathToFileURL(PINS_FILE).href + `?t=${Date.now()}`)).PINS; } catch { /* none yet */ }
+  const now = pinRecords(S, Lmod);
+  const mine = (pins && pins[V]) || {};
+  const unpinned = Object.keys(now).filter((k) => !mine[k]);
+  check(`S7 every ready drill is pinned under scoring v${V} (${Object.keys(now).length} records)`, unpinned.length === 0,
+    unpinned.length ? `unpinned: ${unpinned.slice(0, 6).join(', ')}${unpinned.length > 6 ? '…' : ''} — run node tools/verify-hand.mjs --pin` : '');
+  const moved = [], fixtures = [];
+  for (const [k, p] of Object.entries(mine)) {
+    const c = now[k];
+    if (!c) continue;   // a drill that is no longer ready keeps its pin as history
+    if (c.input.samples !== p.input.samples || !close(c.input.sum, p.input.sum)) { fixtures.push(k); continue; }
+    const same = c.headline === p.headline && c.units === p.units && close(c.branch, p.branch) && close(c.bowl, p.bowl) &&
+      Object.keys(p.metrics).every((m) => c.metrics[m] && c.metrics[m][0] === p.metrics[m][0] && close(c.metrics[m][1], p.metrics[m][1]));
+    if (!same) moved.push(`${k}: ${JSON.stringify(p.metrics)} → ${JSON.stringify(c.metrics)} (headline ${p.headline} → ${c.headline})`);
+  }
+  check('S7 the fixed writing the pins were taken on has not moved (a fixture change is not a scoring change)', fixtures.length === 0, fixtures.slice(0, 4).join(', '));
+  check(`S7 every pinned drill scores exactly as pinned under v${V} — a scoring change needs a SCORING_VERSION bump`, moved.length === 0, moved.slice(0, 2).join(' | '));
+  // progress, kept per version
+  const mk = (id, v, h, at) => ({ id, drillKey: 'L1/l', createdAt: at, scores: { headline: h, metrics: {} }, ...(v == null ? {} : { scoringVersion: v }) });
+  const p = ST.rebuildProgress([mk('a', null, 99, 1), mk('b', 1, 71, 2), mk('c', 1, 80, 3), mk('d', 0, 95, 4)], 1);
+  const d = p.drills['L1/l'];
+  check('S7 an unstamped attempt counts as scoring version 0', ST.versionOf({}) === 0 && d.byVersion[0] && d.byVersion[0].attempts === 2);
+  check('S7 this version\'s best never includes another version\'s attempt (best 80 of v1, not 99 of v0)',
+    d.best === 80 && d.attempts === 2 && d.byVersion[1].best === 80 && d.byVersion[0].best === 99, JSON.stringify({ best: d.best, attempts: d.attempts }));
+  check('S7 the other version is named, not merged (earlier: v0, 2 attempts, best 99)',
+    d.earlier.length === 1 && d.earlier[0].version === 0 && d.earlier[0].attempts === 2 && d.earlier[0].best === 99, JSON.stringify(d.earlier));
+  check('S7 the summary carries its own shape and the version it was built for', p.schema === ST.PROGRESS_SCHEMA && p.version === 1 && ST.progressIsCurrent(p) && !ST.progressIsCurrent({ drills: {} }));
 }
 
 /* ------------------------------------------------------------- part 2 */
@@ -592,6 +670,51 @@ async function partTwo(overrides = {}, only = null) {
       check('P12 no page errors', errors.length === 0, errors.join(' | '));
     } });
   }
+
+  if (want('P13')) {
+    await browserRun(overrides, { body: async ({ page, base, cdp, errors }) => {
+      await page.goto(`${base}/hand.html#/drill/L1/l`);
+      await page.waitForFunction(() => window.__hand && __hand.surface && __hand.surface.baselines.length > 0);
+      await page.waitForTimeout(100);
+      await writeFixture(page, cdp, 'l', 4, { wobble: 0.01, slantSd: 2, perRow: 4 });
+      await page.click('#btnScore');
+      await page.waitForFunction(() => location.hash.startsWith('#/review/') && __hand.feedback().result);
+      const V = await page.evaluate(() => __hand.SCORING_VERSION);
+      const stored = await page.evaluate(() => new Promise((res) => {
+        const r = indexedDB.open('em-hand');
+        r.onsuccess = () => { const g = r.result.transaction('attempts').objectStore('attempts').getAll(); g.onsuccess = () => res(g.result); };
+      }));
+      const mine = stored[0];
+      check(`P13 the stored attempt carries the scoring version (v${V})`, stored.length === 1 && mine.scoringVersion === V, JSON.stringify(stored.map((a) => a.scoringVersion)));
+      // an old attempt from before the stamp, with a better score, and a summary in the old shape
+      const old = { ...mine, id: 'old-unstamped', createdAt: mine.createdAt - 86400000, scores: { ...mine.scores, headline: 99 } };
+      delete old.scoringVersion;
+      await page.evaluate((a) => new Promise((res) => {
+        const r = indexedDB.open('em-hand');
+        r.onsuccess = () => { const t = r.result.transaction('attempts', 'readwrite'); t.objectStore('attempts').put(a); t.oncomplete = res; };
+      }), old);
+      await page.evaluate(() => localStorage.setItem('hand.progress.v1', JSON.stringify({ drills: { 'L1/l': { best: 99, attempts: 2, history: [] } } })));
+      await page.goto(`${base}/hand.html#/lesson/L1`);
+      await page.reload();   // a hash-only goto is a same-document navigation: the summary must be read afresh
+      await page.waitForFunction(() => window.__hand && document.querySelector('#drillList li'));
+      await page.waitForTimeout(150);
+      const row = await page.evaluate(() => [...document.querySelectorAll('#drillList li')].find((li) => li.querySelector('.hd-item-glyph').textContent === 'l').querySelector('.hd-item-state').textContent);
+      const best = await page.evaluate(() => __hand.progress().drills['L1/l']);
+      check('P13 an old summary is rebuilt: this version\'s best is the stamped attempt\'s, never the unstamped 99',
+        best && best.best === mine.scores.headline && best.attempts === 1, JSON.stringify({ best: best && best.best, attempts: best && best.attempts }));
+      check('P13 the lesson names the attempt it does not compare ("not compared: 1 under scoring v0 (best 99)")', /not compared: 1 under scoring v0 \(best 99\)/.test(row), row);
+      await page.goto(`${base}/hand.html#/review/${mine.id}`);
+      await page.waitForFunction(() => __hand.feedback().result && document.getElementById('fbTrend').textContent);
+      const trend = await page.textContent('#fbTrend');
+      check('P13 the trend counts only this version and names the other', new RegExp(`attempt 1 under scoring v${V}`).test(trend) && /1 earlier attempt under another scoring version, not compared/.test(trend), trend);
+      await page.goto(`${base}/hand.html#/review/old-unstamped`);
+      await page.waitForFunction(() => __hand.feedback().attempt && __hand.feedback().attempt.id === 'old-unstamped');
+      await page.waitForTimeout(100);
+      const eb = await page.textContent('#fbEyebrow');
+      check('P13 an old attempt\'s review says it was rescored and what it was recorded as', new RegExp(`rescored with scoring v${V}; recorded as 99 under v0`).test(eb), eb);
+      check('P13 no page errors', errors.length === 0, errors.join(' | '));
+    } });
+  }
 }
 
 /* ---------------------------------------------------- negative control */
@@ -605,6 +728,8 @@ const MUTANTS = [
     also: { from: '      e.pressure,\n', to: '      (window.__lastPressure = e.pressure),\n' } },
   { id: 'touch-accepted-as-ink', breaks: ['P6'], from: "if (e.pointerType === 'pen') return true;", to: "if (e.pointerType === 'pen' || e.pointerType === 'touch') return true;" },
   { id: 'samples-thinned-on-capture', breaks: ['P1'], from: 'for (const c of list) a.samples.push(sampleOf(c));', to: 'for (const c of list) { if (a.samples.length % 4 === 2) continue; a.samples.push(sampleOf(c)); }' },
+  { id: 'attempt-left-unstamped', file: 'hand.js', breaks: ['P13'], from: '    scoringVersion: result.version,\n', to: '' },
+  { id: 'trend-compares-across-versions', file: 'hand.js', breaks: ['P13'], from: 'const same = before.filter((x) => store.versionOf(x) === v);', to: 'const same = before;' },
 ];
 
 /* Mutants of hand-score.js, judged by part one's S5. */
@@ -616,21 +741,25 @@ const SCORE_MUTANTS = [
   { id: 'turn-read-on-the-whole-stroke', breaks: ['S6 every o-family letter reads one bowl'], from: "const pts = uv.filter((p) => p[1] >= lo && p[1] <= hi);", to: "const pts = uv;" },
   { id: 'bowl-measured-over-the-whole-letter', breaks: ['S6 a g\'s tail'], from: "for (const p of s.uv) if (p[1] >= h.bottom - 0.02 && p[1] <= h.bottom + H + 0.02) {", to: "for (const p of s.uv) {" },
   { id: 'bottom-read-at-every-low-turning-point', breaks: ['S6 e sits on its bottom'], from: "const resting = nearBase.filter((v) => v <= floor + BOTTOM_GROUP);", to: "const resting = nearBase;" },
+  { id: 'scoring-changed-without-a-bump', breaks: ['S7 every pinned drill'], from: "  slant: 3,          // degrees", to: "  slant: 3.3,        // degrees" },
+  { id: 'best-compared-across-versions', file: 'hand-store.js', breaks: ['S7 this version'], from: "const v = versionOf(attempt);\n  const d = progress.drills[key]", to: "const v = current;\n  const d = progress.drills[key]" },
 ];
 async function scoreNegativeControl() {
-  const src = fs.readFileSync(path.join(REPO, 'hand-score.js'), 'utf8');
   const dir = fs.mkdtempSync(path.join(REPO, '.hand-mutant-'));
   let ok = true;
   try {
     fs.copyFileSync(path.join(REPO, 'hand-lessons.js'), path.join(dir, 'hand-lessons.js'));
     for (const m of SCORE_MUTANTS) {
+      const file = m.file || 'hand-score.js';
+      const src = fs.readFileSync(path.join(REPO, file), 'utf8');
       const n = src.split(m.from).length - 1;
       if (n !== 1) { console.log(`REFUSED ${m.id}: anchor matches ${n} times`); ok = false; continue; }
-      const f = path.join(dir, `hand-score-${m.id}.js`);
+      const f = path.join(dir, `${file.replace('.js', '')}-${m.id}.js`);
       fs.writeFileSync(f, src.replace(m.from, m.to));
       const before = results.length;
       QUIET = true;
-      await partOne(pathToFileURL(f).href, true);
+      const url = pathToFileURL(f).href;
+      await partOne(file === 'hand-score.js' ? url : undefined, true, file === 'hand-store.js' ? url : undefined);
       QUIET = false;
       const mine = results.slice(before);
       results.length = before;
@@ -645,20 +774,21 @@ async function scoreNegativeControl() {
 }
 
 async function negativeControl() {
-  const src = fs.readFileSync(path.join(REPO, 'hand-ink.js'), 'utf8');
+  const srcOf = (m) => fs.readFileSync(path.join(REPO, m.file || 'hand-ink.js'), 'utf8');
   let ok = true;
   for (const m of MUTANTS) {
+    const src = srcOf(m);
     const n = src.split(m.from).length - 1;
     if (n !== 1) { console.log(`REFUSED ${m.id}: anchor matches ${n} times`); ok = false; continue; }
     if (m.also && src.split(m.also.from).length - 1 !== 1) { console.log(`REFUSED ${m.id}: second anchor`); ok = false; }
   }
   if (!ok) return false;
   for (const m of MUTANTS) {
-    let mutated = src.replace(m.from, m.to);
+    let mutated = srcOf(m).replace(m.from, m.to);
     if (m.also) mutated = mutated.replace(m.also.from, m.also.to);
     const before = results.length;
     QUIET = true;
-    await partTwo({ 'hand-ink.js': mutated }, m.breaks);
+    await partTwo({ [m.file || 'hand-ink.js']: mutated }, m.breaks);
     QUIET = false;
     const mine = results.slice(before);
     results.length = before;
@@ -671,7 +801,36 @@ async function negativeControl() {
   return ok;
 }
 
+async function writePins() {
+  const S = await import(pathToFileURL(path.join(REPO, 'hand-score.js')).href);
+  const L = await import(pathToFileURL(path.join(REPO, 'hand-lessons.js')).href);
+  let pins = {};
+  try { pins = (await import(pathToFileURL(PINS_FILE).href)).PINS || {}; } catch { /* first pin */ }
+  const V = S.SCORING_VERSION;
+  const now = pinRecords(S, L);
+  const mine = pins[V] || {};
+  const added = Object.keys(now).filter((k) => !mine[k]);
+  for (const k of added) mine[k] = now[k];
+  pins[V] = Object.fromEntries(Object.entries(mine).sort(([a], [b]) => a.localeCompare(b)));
+  const body = Object.entries(pins).sort(([a], [b]) => a - b).map(([v, recs]) =>
+    `  ${v}: {\n${Object.entries(recs).map(([k, r]) => `    ${JSON.stringify(k)}: ${JSON.stringify(r)},`).join('\n')}\n  },`).join('\n');
+  fs.writeFileSync(PINS_FILE, `/* hand-scoring-pins.js — what the /hand scoring engine returns, per SCORING_VERSION,
+   for every ready drill written perfectly and with noise (tools/hand-fixtures.mjs,
+   fixed seeds). NOT loaded by the page: tools/verify-hand.mjs holds the engine to
+   it (S7). Written by \`node tools/verify-hand.mjs --pin\`, which only ADDS a
+   version's missing records and never overwrites one: a change that moves a
+   pinned number is a SCORING_VERSION bump, and the old version's pins stay as
+   its record. input = the fixture's sample count and coordinate sum (so a
+   fixture change is told apart from a scoring change); metrics = [score, value]. */
+export const PINS = {
+${body}
+};
+`);
+  console.log(`pinned ${added.length} new record${added.length === 1 ? '' : 's'} under scoring v${V} (${Object.keys(pins[V]).length} in all)`);
+}
+
 (async () => {
+  if (PIN) { await writePins(); process.exit(0); }
   if (NEG) {
     const ok = (await scoreNegativeControl()) & (await negativeControl());
     console.log(ok ? '\nNEGATIVE CONTROL: every mutant was caught by the check that names it' : '\nNEGATIVE CONTROL FAILED');
