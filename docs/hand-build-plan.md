@@ -4,7 +4,7 @@ The durable memory of this run. A fresh session reads this FIRST and resumes fro
 Checkpoints are one-line commits made directly to `main`, at the START of an item (claim it) and at
 its END (done + squash sha). Never inside a feature PR.
 
-**NEXT:** B — in progress on claude/gracious-newton-h4xrn0: add SCORING_VERSION (hand-score.js), stamp attempts (hand-store.js), segment bests/trend by version.
+**NEXT:** B — PR #580 open (branch claude/gracious-newton-h4xrn0 pushed, gate green locally); wait for CI, squash-merge. Then C.
 
 ## Backlog (build order; in-app lesson order stays L0–L9)
 
