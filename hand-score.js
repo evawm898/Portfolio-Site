@@ -70,6 +70,7 @@ export function toScore(value, good) {
 const DOT_MAX = 0.3;          // a stroke whose bbox is under this (xh) is a dot, when it is not alone
 const CLUSTER_TOL = 0.15;     // strokes closer than this horizontally belong to one glyph
 const MIN_BOUNDARY_GAP = 0.25;
+const SIG_GAP = 1.2;            // signature: the gap that starts the next repetition (x-heights)
 const WORD_GAP = 0.6;           // words: 'gaps' — the cut when the gaps have no clear break (x-heights)
 const WORD_BREAK_RATIO = 1.8;   // a jump in the sorted gaps this large is the break between letters and words
 const BODY_TOP_MAX = 1.3;     // a turning point higher than this above the bottom is an ascender, not the body
@@ -172,7 +173,7 @@ export function segment(strokes, surface, drill) {
   const prepped = strokes.map((s, i) => (s.samples && s.samples.length ? prepStroke(s, i, surface) : null)).filter(Boolean);
   const rows = new Map();
   for (const s of prepped) { if (!rows.has(s.row)) rows.set(s.row, []); rows.get(s.row).push(s); }
-  const k = Math.max(1, drill.text.replace(/^-/, '').length);
+  const k = drill.scoring === 'signature' ? 1 : Math.max(1, drill.text.replace(/^-/, '').length);
   const clustersByRow = [];
   for (const [row, list] of [...rows].sort((a, b) => a[0] - b[0])) {
     list.sort((a, b) => a.bb.x0 - b.bb.x0);
@@ -185,7 +186,18 @@ export function segment(strokes, surface, drill) {
     clustersByRow.push({ row, clusters });
   }
   const reps = [];
-  if (k > 1 && drill.words === 'gaps') {
+  if (drill.scoring === 'signature') {
+    /* A SIGNATURE has no letter count to go by: a repetition starts at a new
+       row or at a gap of SIG_GAP x-heights or more (the drill asks for a wide
+       space between signatures); anything closer is one mark. */
+    for (const { clusters } of clustersByRow) {
+      let cur = null;
+      clusters.forEach((c, i) => {
+        if (!cur || c.x0 - clusters[i - 1].x1 >= SIG_GAP) { cur = { row: c.row, letters: [] }; reps.push(cur); }
+        cur.letters.push(c);
+      });
+    }
+  } else if (k > 1 && drill.words === 'gaps') {
     /* WORDS BY GAPS (a drill's `words: 'gaps'`, lessons L7 on). The count rule
        below assumes every letter is its own cluster, so JOINED letters — what
        L7 is for — read as too few clusters and the cut lands inside words (six
@@ -638,8 +650,64 @@ function metric(key, label, value, unitLabel, detail, scoreOverride) {
   return { key, label, value, unit: unitLabel, good: GOOD[key] ?? null, score, detail };
 }
 
+/* THE SIGNATURE (L9, `scoring: 'signature'`). A mark, not letters: slant,
+   x-height, baseline and spacing mean nothing for it and are not computed at
+   all. Two metrics only: SHAPE scatter (as every drill) and DURATION — the
+   spread (coefficient of variation) of each repetition's time from the pen's
+   first touch to its last lift. And a TIME LIMIT per repetition
+   (`drill.timeLimitMs`, default SIG_LIMIT_MS): a repetition over it does not
+   count — a signature that only works slowly is not a signature — the note
+   says how many, and the duration score is scaled by the share INSIDE the
+   limit (5 of 8 inside: × 0.625), so a slow set cannot score as a fast one.
+   Fewer than two inside the limit: no score. */
+export const SIG_LIMIT_MS = 3000;
+export const SIG_GOOD_DURATION = 0.12;
+export const SIG_WEIGHTS = { shape: 0.6, duration: 0.4 };
+function durationOf(unit) {
+  let t0 = Infinity, t1 = -Infinity;
+  for (const s of unit.strokes) { t0 = Math.min(t0, s.t0); t1 = Math.max(t1, s.t1); }
+  return t1 - t0;
+}
+function scoreSignature(strokes, surface, drill, seg) {
+  const limit = drill.timeLimitMs || SIG_LIMIT_MS;
+  const all = unitsOf(seg, drill);
+  const durs = all.map(durationOf);
+  const inside = all.filter((u, i) => durs[i] <= limit);
+  const kept = durs.filter((d) => d <= limit);
+  const over = all.length - inside.length;
+  const notes = [];
+  const out = { version: SCORING_VERSION, seg, units: inside, all, durations: durs, limitMs: limit, over, notes, metrics: {}, headline: null, counted: inside.length, signature: true };
+  if (over) notes.push(`${over} of ${all.length} took longer than ${fmt(limit / 1000, 1)} s and do not count: a signature that only works slowly is not a signature.`);
+  if (inside.length < 2) {
+    if (!all.length) notes.push('Nothing written yet.');
+    else if (!over) notes.push('Write at least two signatures to compare them.');
+    out.metrics.shape = { key: 'shape', label: LABELS.shape, value: null, unit: '', good: GOOD.shape, score: null, detail: 'too few signatures inside the time limit' };
+    out.metrics.duration = { key: 'duration', label: 'duration', value: null, unit: '', good: SIG_GOOD_DURATION, score: null, detail: 'too few signatures inside the time limit' };
+    out.overlay = overlayOf(inside, null);
+    return out;
+  }
+  const n = inside.length, m = 72;
+  const shapes = inside.map((u) => shapePoints(u, m));
+  const dist = Array.from({ length: n }, () => new Array(n).fill(0));
+  let sum = 0, pairs = 0;
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const d = shapeDistance(shapes[i], shapes[j]); dist[i][j] = dist[j][i] = d; sum += d; pairs++; }
+  const scatter = sum / pairs;
+  out.medoid = dist.map((row) => row.reduce((a, b) => a + b, 0)).reduce((bi, s, i, arr) => (s < arr[bi] ? i : bi), 0);
+  out.shapeDistances = dist;
+  out.metrics.shape = metric('shape', LABELS.shape, scatter, '', `mean pairwise distance ${fmt(100 * scatter, 1)}% of the signature's size, over the ${n} inside the time limit`);
+  const cv = sd(kept) / mean(kept);
+  const share = inside.length / all.length;
+  out.metrics.duration = { key: 'duration', label: 'duration', value: cv, unit: '', good: SIG_GOOD_DURATION, score: Math.round(toScore(cv, SIG_GOOD_DURATION) * share),
+    detail: `${fmt(mean(kept) / 1000, 2)} s on average, ±${fmt(100 * cv, 1)}%; ${inside.length} of ${all.length} inside the ${fmt(limit / 1000, 1)} s limit` };
+  out.headline = Math.round(SIG_WEIGHTS.shape * out.metrics.shape.score + SIG_WEIGHTS.duration * out.metrics.duration.score);
+  out.construction = null;
+  out.overlay = overlayOf(inside, null);
+  return out;
+}
+
 export function scoreAttempt(strokes, surface, drill) {
   const seg = segment(strokes, surface, drill);
+  if (drill.scoring === 'signature') return scoreSignature(strokes, surface, drill, seg);
   const units = unitsOf(seg, drill);
   const notes = [];
   const n = units.length;

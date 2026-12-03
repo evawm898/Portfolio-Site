@@ -65,6 +65,12 @@
          candidate written MOST consistently first, by measurement (sharp w
          written with a quarter of round's noise leads), is not settled until
          every candidate has three attempts, and lists the untried last
+     S14 L9 (the signature): scored on shape scatter and duration ONLY (slant,
+         x-height, baseline and spacing not computed at all); repetitions cut by
+         wide gaps, not by the placeholder text's nine letters; shape noise moves
+         shape, timing noise moves duration; a repetition over the time limit
+         does not count and scales the duration score by the share inside; with
+         none inside, no score
    PART 2 (Chromium): the page
      P0  loads, no page errors, lessons listed
      P1  pen strokes (CDP, pointerType 'pen'): every dispatched sample stored
@@ -92,6 +98,9 @@
          split slant reading in force, L3's last drill leads to L4
      P16 a full L5 drill (j): vertices === samples (dots included), baseline
          n/a with its reason on the page, the descender note, L4 leads to L5
+     P20 the L9 signature on the page: the ask names the time limit, only
+         shape and duration are shown, the ink is raw; under a limit nothing
+         meets, no score and the note says why
      P19 the L6 bake-off on the page: two candidates drilled, the lesson
          ranks them by shape scatter (the steadier first), names the untried,
          says it is not settled, and ignores an attempt from another scoring
@@ -124,7 +133,7 @@ import http from 'node:http';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 import { findChromium } from './chromium-harness.mjs';
-import { write, surfaceFor, LESSON_MODELS, MODELS, modelsFor } from './hand-fixtures.mjs';
+import { write, surfaceFor, LESSON_MODELS, MODELS, modelsFor, DRILL_OPTS } from './hand-fixtures.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -150,7 +159,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   const L = await import(here('hand-lessons.js'));
   const ST = await import(storeUrl || here('hand-store.js'));
   const C = await import(captureUrl || here('hand-capture.js'));
-  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); return; }
+  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); partFourteen(S, L); return; }
   const surf = surfaceFor(3, 21);
   const sc = (text, reps, opts, kind) => S.scoreAttempt(write(text, reps, surf, opts), surf, { kind: kind || (text.length > 1 ? 'word' : 'letter'), text: opts.label || text });
   const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
@@ -222,6 +231,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   partEleven(S, L);
   partTwelve(S, L);
   partThirteen(S, L);
+  partFourteen(S, L);
 
   // S4: source discipline
   const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
@@ -371,7 +381,7 @@ function pinRecords(S, Lmod) {
       const base = d.kind === 'letter' ? { perRow: 4 } : { perRow: d.kind === 'rhythm' ? 2 : 3, fit: 0.3 };
       const variants = { perfect: {}, noisy: { wobble: 0.01, slantSd: 2, heightSd: 0.05, baselineSd: 0.03, shapeSd: 0.02, seed: 13 } };
       for (const [vn, extra] of Object.entries(variants)) {
-        const strokes = write(d.text, d.reps, surf, { ...base, ...extra, models: modelsFor(lesson.id, d.id) });
+        const strokes = write(d.text, d.reps, surf, { ...base, ...(DRILL_OPTS[`${lesson.id}/${d.id}`] || {}), ...extra, models: modelsFor(lesson.id, d.id) });
         let n = 0, sum = 0;
         for (const st of strokes) for (const q of st.samples) { n++; sum += q[0] + q[1]; }
         const r = S.scoreAttempt(strokes, surf, d);
@@ -618,6 +628,27 @@ function partThirteen(S, Lmod) {
   const thin = S.bakeOff([{ id: 'a', label: 'a', scatters: [0.05, 0.06] }, { id: 'b', label: 'b', scatters: [0.04, 0.05, 0.05] }, { id: 'c', label: 'c', scatters: [] }]);
   check('S13 not settled until every candidate has three attempts; an untried candidate is listed last, never as the leader',
     !thin.settled && thin.leader.id === 'b' && thin.ranked[2].id === 'c' && thin.ranked[2].n === 0 && thin.ranked[2].mean === null);
+}
+
+/* S14: L9, the signature. */
+function partFourteen(S, Lmod) {
+  const surf = surfaceFor(3, 21);
+  const d = Lmod.findDrill('L9', 'sig');
+  const run = (o = {}, lim) => S.scoreAttempt(write(d.text, 8, surf, { perRow: 3, ...DRILL_OPTS['L9/sig'], ...o }), surf, { ...d, ...(lim ? { timeLimitMs: lim } : {}) });
+  const ms = (r) => Object.fromEntries(Object.entries(r.metrics || {}).map(([k, m]) => [k, m?.score]));
+  const perfect = run();
+  check('S14 L9 is playable and scored as a signature: shape and duration only — slant, x-height, baseline, spacing not computed at all',
+    Lmod.findLesson('L9').ready && d.scoring === 'signature' && Object.keys(perfect.metrics).sort().join() === 'duration,shape', Object.keys(perfect.metrics).join());
+  check('S14 eight signatures are eight repetitions (cut by wide gaps, not by the placeholder text\'s nine letters); a perfect set scores 100',
+    perfect.units.length === 8 && perfect.headline === 100 && perfect.metrics.shape?.score === 100 && perfect.metrics.duration?.score === 100, JSON.stringify(ms(perfect)));
+  const sh = ms(run({ shapeSd: 0.04, seed: 3 })), tm = ms(run({ msSd: 0.15, seed: 3 }));
+  check('S14 shape noise moves shape and leaves duration; timing noise moves duration and leaves shape', sh.shape < 85 && sh.duration >= 95 && tm.duration < 85 && tm.shape === 100, JSON.stringify({ sh, tm }));
+  const slow = run({ msSlow: { 1: 5, 4: 5, 6: 5 } });
+  check('S14 three of eight over the time limit: they do not count, the note says so, and duration is scaled by the share inside (5 of 8)',
+    slow.units.length === 5 && slow.all.length === 8 && slow.over === 3 && slow.metrics.duration?.score === Math.round(100 * 5 / 8) && slow.headline < 100 &&
+    (slow.notes || []).some((x) => /^3 of 8 took longer than 3\.0 s and do not count/.test(x)), JSON.stringify({ h: slow.headline, d: slow.metrics.duration?.score, n: slow.units.length }));
+  const none = run({}, 300);
+  check('S14 a limit nothing meets: no score, and the note says all were too slow', none.headline === null && none.units.length === 0 && (none.notes || []).some((x) => /^8 of 8 took longer than 0\.3 s/.test(x)));
 }
 
 /* S8: the specimen export. */
@@ -1025,6 +1056,41 @@ async function partTwo(overrides = {}, only = null) {
     } });
   }
 
+  if (want('P20')) {
+    await browserRun(overrides, { body: async ({ page, base, cdp, errors }) => {
+      const sign = async (limitS) => {
+        await page.goto(`${base}/hand.html#/drill/L9/sig`);
+        await page.waitForFunction(() => window.__hand);
+        await page.evaluate((v) => __hand.setSettings({ signatureLimitS: v }), limitS);
+        await page.reload();
+        await page.waitForFunction(() => window.__hand && __hand.surface && __hand.surface.baselines.length > 0);
+        await page.waitForTimeout(100);
+        const ask = await page.textContent('#drillAsk');
+        const [ox, oy] = await surfaceOrigin(page);
+        const g = await geometry(page);
+        const strokes = write('signature', 4, { xh: g.xh, baselines: g.baselines, left: 24 }, { perRow: 2, ...DRILL_OPTS['L9/sig'] });
+        for (const st of strokes) await penStroke(cdp, st.samples.map((q) => [ox + q[0], oy + q[1]]));
+        const total = strokes.reduce((n, st) => n + st.samples.length, 0);
+        await page.evaluate(() => { __inkReset(); __hand.surface.redraw(); });
+        const red = await page.evaluate(() => __inkLog);
+        await page.click('#btnScore');
+        await page.waitForFunction(() => location.hash.startsWith('#/review/') && __hand.feedback().result);
+        await page.waitForTimeout(150);
+        return { ask, ink: red.moveTo === strokes.length && red.moveTo + red.lineTo === total && red.curves === 0, fb: await page.evaluate(() => ({
+          headline: __hand.feedback().result.headline, units: __hand.feedback().result.units.length,
+          bars: [...document.querySelectorAll('#fbBars .hd-bar-label')].map((x) => x.textContent),
+          notes: [...document.querySelectorAll('#fbNotes li')].map((li) => li.textContent) })) };
+      };
+      const ok = await sign(30);
+      check('P20 the ask names the time limit', /each within 30\.0 s/.test(ok.ask), ok.ask);
+      check('P20 the signature\'s ink is raw (vertices === samples, one moveTo a stroke, no curve)', ok.ink);
+      check('P20 four signatures scored on shape and duration only (no slant, x-height, baseline or spacing bar)', ok.fb.units === 4 && ok.fb.bars.join() === 'shape,duration' && Number.isFinite(ok.fb.headline), JSON.stringify(ok.fb));
+      const slow = await sign(0.05);
+      check('P20 under a 0.05 s limit none count: no score, and the note says so', slow.fb.headline === null && slow.fb.notes.some((x) => /^4 of 4 took longer than 0\.1 s/.test(x) || /took longer than .* and do not count/.test(x)), JSON.stringify(slow.fb));
+      check('P20 no page errors', errors.length === 0, errors.join(' | '));
+    } });
+  }
+
   if (want('P19')) {
     await browserRun(overrides, { body: async ({ page, base, cdp, errors }) => {
       const drill = async (id, noise, seed) => {
@@ -1266,6 +1332,8 @@ const SCORE_MUTANTS = [
   { id: 'distinct-on-cross-alone', breaks: ['S11 a set read against another set'], from: "const ref = Math.max(wA, wB, SHAPE_FLOOR);", to: "const ref = SHAPE_FLOOR;" },
   { id: 'word-width-from-its-first-letter', breaks: ['S12 the word width'], from: "for (const c of r.letters) for (const st of c.strokes) { x0 = Math.min(x0, st.bb.x0); x1 = Math.max(x1, st.bb.x1); }", to: "for (const c of r.letters.slice(0, 1)) for (const st of c.strokes) { x0 = Math.min(x0, st.bb.x0); x1 = Math.max(x1, st.bb.x1); }" },
   { id: 'bakeoff-ranks-the-least-consistent-first', breaks: ['S13 the bake-off ranks'], from: "const tried = rows.filter((r) => r.n).sort((a, b) => a.mean - b.mean);", to: "const tried = rows.filter((r) => r.n).sort((a, b) => b.mean - a.mean);" },
+  { id: 'signature-scored-as-letters', breaks: ['S14 L9 is playable'], from: "  if (drill.scoring === 'signature') return scoreSignature(strokes, surface, drill, seg);\n", to: "" },
+  { id: 'time-limit-not-enforced', breaks: ['S14 three of eight'], from: "const inside = all.filter((u, i) => durs[i] <= limit);", to: "const inside = all.filter(() => true);" },
   { id: 'svg-path-thinned', file: 'hand-capture.js', breaks: ['S8 every derived SVG path'], from: 'for (let i = 0; i < samples.length; i++) {\n    const [x, y] = toLocal(samples[i]);', to: 'for (let i = 0; i < samples.length; i += 2) {\n    const [x, y] = toLocal(samples[i]);' },
   { id: 'strokes-ordered-by-position', file: 'hand-capture.js', breaks: ['S8 a t'], from: 'const orders = u.strokes.map((s) => s.index).sort((a, b) => a - b);', to: 'const orders = [...u.strokes].sort((a, b) => a.bb.x0 - b.bb.x0).map((s) => s.index);' },
   { id: 'pressure-and-tilt-dropped', file: 'hand-capture.js', breaks: ['S8 every raw sample'], from: '    samples: s.samples,\n  }));', to: '    samples: s.samples.map((q) => q.slice(0, 3)),\n  }));' },
