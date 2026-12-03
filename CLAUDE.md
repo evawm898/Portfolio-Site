@@ -13120,7 +13120,7 @@ argument) it imports, never copies.
   confirming which double-weft variant her vendor diagram shows (§6a's open question). Do not guess them. The vendor
   diagram is a reference, never an asset (not embedded, traced or committed).
 - **"(typical; verify)" claims** were kept only where a public source could be cited (from search excerpts: the hosts
-  were unreachable from the session), else cut — the list is in the PR (#… body) and the cuts are in the copy.
+  were unreachable from the session), else cut — the list is in the body of evawm898/Portfolio-Site#589 and the cuts are in the copy.
 - Gate: `NODE_PATH=/opt/node22/lib/node_modules node tools/narrow-webbing-proto/verify-page.mjs` (1280 and 390: playback,
   reduced motion, paired dots in the slice, latch-off failure, mode TODOs, colour cues, calculator, glossary).
   Screenshots: `node tools/narrow-webbing-proto/shoot.mjs <dir>` (each hero at start / beat-up / shed change). Not in CI.
