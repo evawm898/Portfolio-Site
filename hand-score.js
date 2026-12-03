@@ -251,14 +251,27 @@ function extrema(uv, p = 0.12) {
 }
 
 /* Slant: the dominant angle of the near-vertical runs, from vertical, positive
-   = the top leans RIGHT. Each run's axis is its principal direction (PCA). */
-function slantOf(unit) {
+   = the top leans RIGHT. Each run's axis is its principal direction (PCA).
+
+   SPLIT RUNS (a drill's `slantRuns: 'split'`, lessons L4 on). Without it a run
+   is every consecutive point within 40° of vertical, so a v's two arms (±17°)
+   are ONE run, its PCA axis is whichever of the V's width and height is
+   larger, and a v a little shorter than wide reads as leaning ~90°: on w a pure
+   height change took slant to 0. With it, a run also ends where the pen's
+   direction has drifted more than SLANT_CORNER from the run's FIRST step — a
+   drift, not a step-to-step turn, because a v's corner falls across two 0.1 xh
+   steps of ~17° each and a step-to-step test misses it — so each arm is its
+   own run. Lessons L1–L3 keep the unsplit reading: their
+   pinned scores (and every attempt already recorded) stay exactly as they were.
+   Unifying the two is a SCORING_VERSION bump. */
+const SLANT_CORNER = 20;
+function slantOf(unit, split = false) {
   let wsum = 0, asum = 0;
   for (const s of unit.strokes) {
     if (isDot(s, unit)) continue;
     const pts = resampleStep(s.uv, 0.1);
     if (pts.length < 2) continue;
-    let run = [pts[0]];
+    let run = [pts[0]], first = null;
     const flush = () => {
       if (run.length >= 3) {
         const L = pathLength(run);
@@ -269,8 +282,10 @@ function slantOf(unit) {
       let du = pts[i][0] - pts[i - 1][0], dv = pts[i][1] - pts[i - 1][1];
       if (dv < 0) { du = -du; dv = -dv; }
       const ang = Math.atan2(du, dv) * 180 / Math.PI;
-      if (Math.abs(ang) < 40) run.push(pts[i]);
-      else { flush(); run = [pts[i]]; }
+      const corner = split && first != null && Math.abs(ang - first) > SLANT_CORNER;
+      if (Math.abs(ang) < 40 && !corner) { run.push(pts[i]); if (first == null) first = ang; }
+      else if (Math.abs(ang) < 40) { flush(); run = [pts[i - 1], pts[i]]; first = ang; }
+      else { flush(); run = [pts[i]]; first = null; }
     }
     flush();
   }
@@ -465,6 +480,41 @@ export function bowlOf(cluster) {
   }
   return { width: width / H, clock, turn };
 }
+/* Diagonals (the L4 family: v w x y k z). Descriptive: a note, not a scored
+   metric. The straight runs of a letter's strokes that are neither stems
+   (within DIAG_MIN of vertical) nor bars (past DIAG_MAX), at least DIAG_LEN
+   long, each read as its principal axis's angle from vertical (+ = the top
+   leans right, '/'; − = '\\'). A run ends where the pen's direction has drifted
+   more than DIAG_TURN from the run's first step, so a v's two arms are two
+   runs. Read at 0.1 xh steps: at finer steps the pen's own jitter (a quarter
+   pixel on a 30 px x-height) reads as turns and breaks an arm into pieces too
+   short to count. */
+const DIAG_MIN = 8, DIAG_MAX = 65, DIAG_LEN = 0.4, DIAG_TURN = 25;
+export function diagonalsOf(unit) {
+  const out = [];
+  for (const s of unit.strokes) {
+    if (isDot(s, unit)) continue;
+    const pts = resampleStep(s.uv, 0.1);
+    if (pts.length < 3) continue;
+    let start = 0, dir0 = null;
+    const flush = (end) => {
+      const run = pts.slice(start, end + 1);
+      if (run.length >= 3 && pathLength(run) >= DIAG_LEN) {
+        const a = pcaAngle(run);
+        if (Math.abs(a) >= DIAG_MIN && Math.abs(a) <= DIAG_MAX) out.push(a);
+      }
+    };
+    for (let i = 1; i < pts.length; i++) {
+      const d = Math.atan2(pts[i][1] - pts[i - 1][1], pts[i][0] - pts[i - 1][0]) * 180 / Math.PI;
+      if (dir0 == null) { dir0 = d; continue; }
+      const turn = Math.abs(((d - dir0 + 540) % 360) - 180);
+      if (turn > DIAG_TURN) { flush(i - 1); start = i - 1; dir0 = d; }
+    }
+    flush(pts.length - 1);
+  }
+  return out;
+}
+
 function clockText(c) {
   const half = Math.round(c * 2) / 2;
   const hr = Math.floor(half) === 0 ? 12 : Math.floor(half);
@@ -531,7 +581,7 @@ export function scoreAttempt(strokes, surface, drill) {
   }
 
   // 1. slant spread
-  const slants = units.map(slantOf);
+  const slants = units.map((u) => slantOf(u, drill.slantRuns === 'split'));
   const sl = slants.filter((x) => x != null);
   out.metrics.slant = sl.length >= 2
     ? metric('slant', LABELS.slant, sd(sl), '°', `leaning ${fmt(Math.abs(mean(sl)), 1)}° ${mean(sl) >= 0 ? 'right' : 'left'} of vertical on average, over ${sl.length}`)
@@ -649,6 +699,19 @@ export function scoreAttempt(strokes, surface, drill) {
       if (clockwise && anti) notes.push(`It goes anticlockwise in ${anti} of ${all.length} and clockwise in ${clockwise}.`);
       else if (clockwise) notes.push(`Every bowl goes clockwise (${clockwise} of ${all.length}).`);
       else if (anti) notes.push(`Every bowl goes anticlockwise (${anti} of ${all.length}).`);
+    }
+  }
+
+  // diagonals (descriptive): every L4-family letter
+  out.diagonals = null;
+  if (/[vwxyzk]/.test(drill.text) && !/[hmnbp]/.test(drill.text)) {
+    const per = units.map(diagonalsOf);
+    const all = per.flat();
+    const fw = all.filter((a) => a > 0), bk = all.filter((a) => a < 0).map((a) => -a);
+    if (all.length >= 2) {
+      out.diagonals = { per, rising: fw.length ? { mean: mean(fw), sd: sd(fw), n: fw.length } : null, falling: bk.length ? { mean: mean(bk), sd: sd(bk), n: bk.length } : null };
+      const part = (x, name) => (x ? `${name} at ${fmt(x.mean, 1)}° from vertical, ±${fmt(x.sd, 1)}° (${x.n})` : null);
+      notes.push(`Diagonals: ${[part(out.diagonals.falling, '\\ strokes'), part(out.diagonals.rising, '/ strokes')].filter(Boolean).join('; ')}.`);
     }
   }
 

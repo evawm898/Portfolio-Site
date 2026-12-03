@@ -40,7 +40,20 @@ export const MODELS = {
   q: [[...arc(60, 390), [0.6, 1], [0.6, -1]]],
   // g: its tail hooks back left past the bowl's own left edge, as real ones do
   g: [[...arc(60, 390), [0.6, 1], [0.6, -0.7], [0.45, -0.98], [0.15, -1], [-0.12, -0.85]]],
+  // L4: diagonals. Arms at about 17° (v, w) and 29° (x, z) from vertical.
+  v: [[[0, 1], [0.3, 0], [0.6, 1]]],
+  vwide: [[[0, 1], [0.42, 0], [0.84, 1]]],                       // a v opened to 23°
+  w: [[[0, 1], [0.2, 0], [0.4, 0.8], [0.6, 0], [0.8, 1]]],
+  x: [[[0, 1], [0.55, 0]], [[0.55, 1], [0, 0]]],
+  x1: [[[0, 1], [0.55, 0], [0.55, 1], [0, 0]]],                  // x in one stroke (a different build)
+  yd: [[[0, 1], [0.3, 0]], [[0.62, 1], [0, -1]]],                // y of two diagonals, the second to the descender
+  k: [[[0, 2], [0, 0]], [[0.45, 1], [0.04, 0.42], [0.55, 0]]],   // upper arm 35° (clear of slant's 40° cut)
+  z: [[[0, 1], [0.55, 1], [0, 0], [0.6, 0]]],
 };
+
+/* Which model writes a character, per lesson, where one character has two
+   forms: L2's y is the cup (hymn), L4's y is two diagonals. */
+export const LESSON_MODELS = { L4: { y: 'yd' } };
 
 /* An elliptical arc from a0 to a1 degrees (anticlockwise when a1 > a0), a
    point every 15°, on the bowl centred at (0.3, 0.5) with half-height 0.5. */
@@ -76,7 +89,7 @@ function densify(pts, step) {
      fit (xh): when set, each letter is placed `fit` after the previous one's
        right edge, so letters of different widths (m, n) do not collide,
      advanceSd (xh), construction: [letter keys per rep] to vary how it is built,
-     perRow: repetitions per row */
+     perRow: repetitions per row, models: { char: model key } (a lesson's own form) */
 export function write(text, reps, surface, opts = {}) {
   const r = rng(opts.seed || 7);
   const { xh, baselines } = surface;
@@ -88,7 +101,8 @@ export function write(text, reps, surface, opts = {}) {
     const row = Math.floor(k / perRow);
     const inRow = k % perRow;
     const base = baselines[row] + (opts.baselineSd || 0) * gauss(r) * xh;
-    const extent = (ch) => { const us = MODELS[ch].flat().map((q) => q[0]); return [Math.min(...us), Math.max(...us)]; };
+    const key = (ch) => (opts.models && opts.models[ch]) || ch;
+    const extent = (ch) => { const us = MODELS[key(ch)].flat().map((q) => q[0]); return [Math.min(...us), Math.max(...us)]; };
     const width = opts.fit != null
       ? text.split('').reduce((w, ch) => { const [a, b] = extent(ch); return w + (b - a) + opts.fit; }, 0) + (opts.gap || 1.4)
       : text.length * (opts.advance || 0.9) + (opts.gap || 1.4);
@@ -97,7 +111,7 @@ export function write(text, reps, surface, opts = {}) {
     const hs = 1 + (opts.heightSd || 0) * gauss(r);
     const letters = opts.construction ? [opts.construction[k % opts.construction.length]] : text.split('');
     for (const ch of letters) {
-      const model = MODELS[ch];
+      const model = MODELS[key(ch)];
       const [ea, eb] = extent(ch);
       if (opts.fit != null) u0 -= ea;
       for (const st of model) {

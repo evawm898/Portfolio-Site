@@ -37,6 +37,12 @@
          second); each derived SVG path has one vertex per sample, no curve, at
          the restated millimetre position; repetitions cover every stroke once;
          a newer schema is refused
+     S9  L4 (diagonals): every drill of the lesson's own data scores 100 when
+         perfect; distortions isolate on v w x y z k — w's height moving its
+         slant was the defect the split slant runs exist for, and without the
+         split it does; the diagonal reading (\\ and / at their model angles,
+         a wider v raises it, a lean moves the two kinds apart); x in one
+         stroke is another build; the lesson's own y is the two-diagonal form
    PART 2 (Chromium): the page
      P0  loads, no page errors, lessons listed
      P1  pen strokes (CDP, pointerType 'pen'): every dispatched sample stored
@@ -60,6 +66,8 @@
      P14 capture mode: a specimen prompt, raw ink (vertices === samples), save
          stores the strokes as written and scores nothing, the next prompt opens,
          the export downloads with the schema and one path vertex per sample
+     P15 a full L4 drill (x): vertices === samples, the diagonals note, the
+         split slant reading in force, L3's last drill leads to L4
 
    --negative-control re-serves broken copies of hand-ink.js (smoothing,
    simplification, dropped coalesced samples, pressure width, touch accepted) and
@@ -83,7 +91,7 @@ import http from 'node:http';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 import { findChromium } from './chromium-harness.mjs';
-import { write, surfaceFor } from './hand-fixtures.mjs';
+import { write, surfaceFor, LESSON_MODELS } from './hand-fixtures.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -109,7 +117,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   const L = await import(here('hand-lessons.js'));
   const ST = await import(storeUrl || here('hand-store.js'));
   const C = await import(captureUrl || here('hand-capture.js'));
-  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); return; }
+  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); return; }
   const surf = surfaceFor(3, 21);
   const sc = (text, reps, opts, kind) => S.scoreAttempt(write(text, reps, surf, opts), surf, { kind: kind || (text.length > 1 ? 'word' : 'letter'), text: opts.label || text });
   const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
@@ -176,6 +184,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   await partSix(S, L);
   await partSeven(S, L, ST);
   partEight(C);
+  partNine(S, L);
 
   // S4: source discipline
   const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
@@ -325,10 +334,10 @@ function pinRecords(S, Lmod) {
       const base = d.kind === 'letter' ? { perRow: 4 } : { perRow: d.kind === 'rhythm' ? 2 : 3, fit: 0.3 };
       const variants = { perfect: {}, noisy: { wobble: 0.01, slantSd: 2, heightSd: 0.05, baselineSd: 0.03, shapeSd: 0.02, seed: 13 } };
       for (const [vn, extra] of Object.entries(variants)) {
-        const strokes = write(d.text, d.reps, surf, { ...base, ...extra });
+        const strokes = write(d.text, d.reps, surf, { ...base, ...extra, models: LESSON_MODELS[lesson.id] });
         let n = 0, sum = 0;
         for (const st of strokes) for (const q of st.samples) { n++; sum += q[0] + q[1]; }
-        const r = S.scoreAttempt(strokes, surf, { kind: d.kind, text: d.text });
+        const r = S.scoreAttempt(strokes, surf, d);
         out[`${lesson.id}/${d.id}/${vn}`] = {
           input: { samples: n, sum: Math.round(sum * 1000) / 1000 },
           headline: r.headline, units: r.units.length,
@@ -373,6 +382,61 @@ async function partSeven(S, Lmod, ST) {
   check('S7 the other version is named, not merged (earlier: v0, 2 attempts, best 99)',
     d.earlier.length === 1 && d.earlier[0].version === 0 && d.earlier[0].attempts === 2 && d.earlier[0].best === 99, JSON.stringify(d.earlier));
   check('S7 the summary carries its own shape and the version it was built for', p.schema === ST.PROGRESS_SCHEMA && p.version === 1 && ST.progressIsCurrent(p) && !ST.progressIsCurrent({ drills: {} }));
+}
+
+/* S9: L4, the diagonals. */
+function partNine(S, Lmod) {
+  const surf = surfaceFor(3, 21);
+  const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
+  const lesson = Lmod.findLesson('L4');
+  const models = LESSON_MODELS.L4;
+  check('S9 L4 is playable and reads slant in split runs', lesson && lesson.ready === true && lesson.drills.every((d) => d.slantRuns === 'split'));
+  check('S9 lessons L1–L3 keep the unsplit slant reading (their pins and recorded scores stand)', ['L1', 'L2', 'L3'].every((id) => Lmod.findLesson(id).drills.every((d) => !d.slantRuns)));
+  for (const d of lesson.drills) {
+    const opts = d.kind === 'letter' ? { perRow: 4 } : { perRow: d.kind === 'rhythm' ? 2 : 3, fit: 0.3 };
+    const r = S.scoreAttempt(write(d.text, d.reps, surf, { ...opts, models }), surf, d);
+    const ms = all(r);
+    const want = d.kind === 'rhythm' ? d.reps * d.text.length : d.reps;
+    check(`S9 L4/${d.id} (${d.text}): a perfect set scores 100 on every metric that applies, ${want} units`,
+      r.headline === 100 && r.units.length === want && Object.values(ms).every((v) => v === null || v === 100), `${r.units.length} units ${JSON.stringify(ms)}`);
+  }
+  const drill = (text) => ({ kind: 'letter', text, slantRuns: 'split' });
+  const sc = (text, opts, d = drill(text)) => S.scoreAttempt(write(text, 8, surf, { perRow: 4, models, ...opts }), surf, d);
+  const isolate = (name, text, opts, key) => {
+    const ms = all(sc(text, opts));
+    const rest = Object.entries(ms).filter(([k, v]) => k !== key && k !== 'shape' && v !== null);
+    check(`S9 ${name}: moves ${key} (${ms[key]}); the rest stay ≥ 92`, ms[key] != null && ms[key] < 90 && rest.every(([, v]) => v >= 92), JSON.stringify(ms));
+  };
+  isolate('v slant sd 4°', 'v', { slantSd: 4 }, 'slant');
+  isolate('x slant sd 4°', 'x', { slantSd: 4 }, 'slant');
+  isolate('w height sd 10%', 'w', { heightSd: 0.1 }, 'xheight');
+  isolate('v height sd 10%', 'v', { heightSd: 0.1 }, 'xheight');
+  isolate('k height sd 10% (an ascender letter: its full height)', 'k', { heightSd: 0.1 }, 'xheight');
+  isolate('y baseline sd 0.1 xh (the v sits, the diagonal hangs)', 'y', { baselineSd: 0.1 }, 'baseline');
+  isolate('z baseline sd 0.1 xh', 'z', { baselineSd: 0.1 }, 'baseline');
+  {
+    const unsplit = all(sc('w', { heightSd: 0.1 }, { kind: 'letter', text: 'w' })).slant;
+    check('S9 the defect the split exists for: without it, a w whose height varies reads its slant as varying (slant < 50)', unsplit != null && unsplit < 50, `unsplit slant ${unsplit}`);
+  }
+  // the diagonals: collect first, then judge
+  {
+    const v = sc('v', {}).diagonals, x = sc('x', {}).diagonals, z = sc('z', {}).diagonals;
+    const near = (o, a) => o && Math.abs(o.mean - a) < 0.5;
+    check('S9 v reads its two arms apart: \\ and / both at 16.7° from vertical, one each per repetition',
+      v && near(v.falling, 16.7) && near(v.rising, 16.7) && v.falling.n === 8 && v.rising.n === 8, v ? `\\ ${v.falling && v.falling.mean.toFixed(2)} / ${v.rising && v.rising.mean.toFixed(2)}` : 'none');
+    check('S9 x reads 28.8° both ways; z reads one / diagonal and no \\', near(x && x.falling, 28.8) && near(x && x.rising, 28.8) && z && !z.falling && near(z.rising, 28.8));
+    const wide = sc('v', { construction: ['v', 'vwide'] }).diagonals;
+    check('S9 half the v opened to 23°: the reading rises and spreads', wide && wide.rising.mean > 18.5 && wide.rising.sd > 2.5, wide ? `/ ${wide.rising.mean.toFixed(2)} ± ${wide.rising.sd.toFixed(2)}` : 'none');
+    const lean = sc('v', { slantMean: 10 }).diagonals;
+    check('S9 a 10° lean moves the two kinds apart (/ steeper from vertical, \\ nearer it)', lean && lean.rising && lean.rising.mean > 20 && (!lean.falling || lean.falling.mean < 12), JSON.stringify(lean && { r: lean.rising, f: lean.falling }));
+    check('S9 a stem is not a diagonal (l reads none)', sc('l', {}).diagonals === null);
+  }
+  {
+    const x1 = sc('x', { construction: ['x', 'x', 'x1', 'x', 'x', 'x', 'x', 'x'] });
+    check('S9 an x made in one stroke once in eight: construction flags it', x1.metrics.construction.score < 100 && /1 of 8 in 1 stroke/.test(x1.metrics.construction.detail), x1.metrics.construction.detail);
+    const y4 = write('y', 1, surf, { models }), y2 = write('y', 1, surf, {});
+    check('S9 the lesson writes its own y (two diagonals), L2\'s hymn keeps the cup', y4.length === 2 && y2.length === 1);
+  }
 }
 
 /* S8: the specimen export. */
@@ -780,6 +844,34 @@ async function partTwo(overrides = {}, only = null) {
     } });
   }
 
+  if (want('P15')) {
+    await browserRun(overrides, { body: async ({ page, base, cdp, errors }) => {
+      await page.goto(`${base}/hand.html#/drill/L4/x`);
+      await page.waitForFunction(() => window.__hand && __hand.surface && __hand.surface.baselines.length > 0);
+      await page.waitForTimeout(100);
+      check('P15 L4 opens on its x drill', (await page.textContent('#drillGlyph')).trim() === 'x');
+      const fx = await writeFixture(page, cdp, 'x', 8, { slantSd: 2, wobble: 0.008, perRow: 4, gap: 1.6 });
+      const total = fx.reduce((n, s) => n + s.samples.length, 0);
+      await page.evaluate(() => { __inkReset(); __hand.surface.redraw(); });
+      const red = await page.evaluate(() => __inkLog);
+      check(`P15 eight x, sixteen strokes: drawn vertices === stored samples (${total}), no curve call`, red.moveTo === 16 && red.moveTo + red.lineTo === total && red.curves === 0, `${red.moveTo} + ${red.lineTo}`);
+      await page.click('#btnScore');
+      await page.waitForFunction(() => location.hash.startsWith('#/review/') && __hand.feedback().result);
+      await page.waitForTimeout(150);
+      const fbv = await page.evaluate(() => {
+        const f = __hand.feedback();
+        const dg = f.result.diagonals;
+        return { units: f.result.units.length, split: f.drill.slantRuns, diag: !!dg && !!dg.falling && !!dg.rising && dg.falling.n >= 7 && dg.rising.n >= 7, notes: [...document.querySelectorAll('#fbNotes li')].map((li) => li.textContent),
+          next: document.getElementById('fbNextDrill').getAttribute('href') };
+      });
+      check('P15 eight repetitions scored with the split slant reading, both arms read on (nearly) every x despite the pen\'s jitter', fbv.units === 8 && fbv.split === 'split' && fbv.diag, JSON.stringify(fbv));
+      check('P15 the feedback states the diagonals\' angles', fbv.notes.some((x) => /^Diagonals: .*° from vertical/.test(x)), fbv.notes.join(' | '));
+      check('P15 next drill after x is y; after L3\'s last drill comes L4\'s warm-up', fbv.next === '#/drill/L4/y' &&
+        (await page.evaluate(() => { const n = __hand.nextDrill('L3', 'word'); return n && n.lessonId === 'L4' && n.drill.id === 'warm'; })), fbv.next);
+      check('P15 no page errors', errors.length === 0, errors.join(' | '));
+    } });
+  }
+
   if (want('P14')) {
     await browserRun(overrides, { body: async ({ page, base, cdp, errors }) => {
       await page.goto(`${base}/hand.html#/capture`);
@@ -858,6 +950,8 @@ const SCORE_MUTANTS = [
   { id: 'bowl-measured-over-the-whole-letter', breaks: ['S6 a g\'s tail'], from: "for (const p of s.uv) if (p[1] >= h.bottom - 0.02 && p[1] <= h.bottom + H + 0.02) {", to: "for (const p of s.uv) {" },
   { id: 'bottom-read-at-every-low-turning-point', breaks: ['S6 e sits on its bottom'], from: "const resting = nearBase.filter((v) => v <= floor + BOTTOM_GROUP);", to: "const resting = nearBase;" },
   { id: 'scoring-changed-without-a-bump', breaks: ['S7 every pinned drill'], from: "  slant: 3,          // degrees", to: "  slant: 3.3,        // degrees" },
+  { id: 'slant-runs-never-split', breaks: ['S9 w height sd'], from: "const corner = split && first != null", to: "const corner = false && first != null" },
+  { id: 'diagonal-runs-not-ended-at-a-turn', breaks: ['S9 v reads its two arms apart'], from: "const DIAG_MIN = 8, DIAG_MAX = 65, DIAG_LEN = 0.4, DIAG_TURN = 25;", to: "const DIAG_MIN = 8, DIAG_MAX = 65, DIAG_LEN = 0.4, DIAG_TURN = 180;" },
   { id: 'svg-path-thinned', file: 'hand-capture.js', breaks: ['S8 every derived SVG path'], from: 'for (let i = 0; i < samples.length; i++) {\n    const [x, y] = toLocal(samples[i]);', to: 'for (let i = 0; i < samples.length; i += 2) {\n    const [x, y] = toLocal(samples[i]);' },
   { id: 'strokes-ordered-by-position', file: 'hand-capture.js', breaks: ['S8 a t'], from: 'const orders = u.strokes.map((s) => s.index).sort((a, b) => a - b);', to: 'const orders = [...u.strokes].sort((a, b) => a.bb.x0 - b.bb.x0).map((s) => s.index);' },
   { id: 'pressure-and-tilt-dropped', file: 'hand-capture.js', breaks: ['S8 every raw sample'], from: '    samples: s.samples,\n  }));', to: '    samples: s.samples.map((q) => q.slice(0, 3)),\n  }));' },
