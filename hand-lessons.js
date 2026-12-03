@@ -46,11 +46,16 @@ export const LESSONS = [
     ],
   },
   {
-    id: 'L2', title: 'Branching off a stem', family: 'branch', ready: false,
+    id: 'L2', title: 'Branching off a stem', family: 'branch', ready: true,
     drills: [
-      { id: 'warm', kind: 'rhythm', text: 'nnnnnn', reps: 4, note: 'Branch from inside the stem.' },
-      ...'nmhrbp'.split('').map((c) => ({ id: c, kind: 'letter', text: c, reps: 8, note: '' })),
-      { id: 'word', kind: 'word', text: 'hymn', reps: 6, note: '' },
+      { id: 'warm', kind: 'rhythm', text: 'nnnnnn', reps: 4, note: 'Branch from inside the stem. Arches the same height and width.' },
+      { id: 'n', kind: 'letter', text: 'n', reps: 8, note: 'Stem to the baseline, back up inside it, then over in one arch.' },
+      { id: 'm', kind: 'letter', text: 'm', reps: 8, note: 'Two arches the same width, each branching from inside a leg.' },
+      { id: 'h', kind: 'letter', text: 'h', reps: 8, note: 'An ascender stem, then the n arch from the same place.' },
+      { id: 'r', kind: 'letter', text: 'r', reps: 8, note: 'Branch as for n, and stop at the shoulder.' },
+      { id: 'b', kind: 'letter', text: 'b', reps: 8, note: 'An ascender stem, branch, and close the bowl back into the stem.' },
+      { id: 'p', kind: 'letter', text: 'p', reps: 8, note: 'Stem down to the dotted line, back up, branch, close the bowl.' },
+      { id: 'word', kind: 'word', text: 'hymn', reps: 6, note: 'Every branch at one height; the y falls to the dotted line.' },
     ],
   },
   {

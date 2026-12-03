@@ -14,6 +14,11 @@
      S2  more wobble never scores better (monotone in the noise)
      S3  segmentation: letters, words across rows, rhythm rows
      S4  the source never draws a curve, never simplifies, never predicts
+     S5  L2 (branching): every drill of the lesson's own data scores 100 when
+         perfect; distortions isolate on n m h r b p; the branch height is read
+         where the arch leaves the stem and moves when it does; construction
+         compares stroke DIRECTIONS by angle (a slant moves no h into another
+         build) and still flags a lifted arch or a reversed stroke
    PART 2 (Chromium): the page
      P0  loads, no page errors, lessons listed
      P1  pen strokes (CDP, pointerType 'pen'): every dispatched sample stored
@@ -26,10 +31,14 @@
      P8  the attempt is in IndexedDB after a reload; export carries the raw samples
      P9  a two-segment viewport keeps the writing surface inside one panel
      P10 calibration stores px per mm and the rules follow it
+     P11 a full L2 drill (p, with its descender): score, the branch note, the
+         next-drill links across a lesson boundary
 
    --negative-control re-serves broken copies of hand-ink.js (smoothing,
    simplification, dropped coalesced samples, pressure width, touch accepted) and
-   requires each to fail the check that names it. */
+   requires each to fail the check that names it; and broken copies of
+   hand-score.js (the branch read at its far point, directions compared by
+   compass bin) against part one's S5. */
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -55,8 +64,10 @@ function check(id, ok, detail = '') {
 let QUIET = false;
 
 /* ------------------------------------------------------------- part 1 */
-async function partOne() {
-  const S = await import(pathToFileURL(path.join(REPO, 'hand-score.js')).href);
+async function partOne(scoreUrl = pathToFileURL(path.join(REPO, 'hand-score.js')).href, only = null) {
+  const S = await import(scoreUrl);
+  const L = await import(pathToFileURL(path.join(REPO, 'hand-lessons.js')).href);
+  if (only) return partFive(S, L);
   const surf = surfaceFor(3, 21);
   const sc = (text, reps, opts, kind) => S.scoreAttempt(write(text, reps, surf, opts), surf, { kind: kind || (text.length > 1 ? 'word' : 'letter'), text: opts.label || text });
   const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
@@ -119,6 +130,8 @@ async function partOne() {
     check('S3 a median is drawn when the set shares one construction', Array.isArray(r.overlay.median) && r.overlay.median.length === 1);
   }
 
+  await partFive(S, L);
+
   // S4: source discipline
   const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
   for (const f of ['hand-ink.js', 'hand.js']) {
@@ -130,6 +143,68 @@ async function partOne() {
     const src = strip(fs.readFileSync(path.join(REPO, 'hand-ink.js'), 'utf8'));
     check('S4 hand-ink.js line width never reads pressure', !/lineWidth\s*=\s*[^;]*pressure/.test(src) && !/pressure[^;\n]*lineWidth/.test(src));
     check('S4 hand-ink.js reads getCoalescedEvents', src.includes('getCoalescedEvents()'));
+  }
+}
+
+
+/* S5: L2, the branching family. */
+async function partFive(S, Lmod) {
+  const surf = surfaceFor(3, 21);
+  const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
+  const lesson = Lmod.findLesson('L2');
+  check('S5 L2 is playable', lesson && lesson.ready === true);
+  for (const d of lesson.drills) {
+    const opts = d.kind === 'letter' ? { perRow: 4 } : { perRow: d.kind === 'rhythm' ? 2 : 3, fit: 0.3 };
+    const r = S.scoreAttempt(write(d.text, d.reps, surf, opts), surf, { kind: d.kind, text: d.text });
+    const ms = all(r);
+    const want = d.kind === 'rhythm' ? d.reps * d.text.length : d.reps;
+    check(`S5 L2/${d.id} (${d.text}): a perfect set scores 100 on every metric that applies, ${want} units`,
+      r.headline === 100 && r.units.length === want && Object.values(ms).every((v) => v === null || v === 100), `${r.units.length} units ${JSON.stringify(ms)}`);
+  }
+  const sc = (text, opts) => S.scoreAttempt(write(text, 8, surf, { perRow: 4, ...opts }), surf, { kind: 'letter', text });
+  const isolate = (name, text, opts, key) => {
+    const ms = all(sc(text, opts));
+    const rest = Object.entries(ms).filter(([k, v]) => k !== key && k !== 'shape' && v !== null);
+    check(`S5 ${name}: moves ${key} (${ms[key]}); the rest stay ≥ 92`, ms[key] != null && ms[key] < 90 && rest.every(([, v]) => v >= 92), JSON.stringify(ms));
+  };
+  isolate('m slant sd 4°', 'm', { slantSd: 4 }, 'slant');
+  isolate('h slant sd 4°', 'h', { slantSd: 4 }, 'slant');
+  isolate('p baseline sd 0.1 xh (the bowl sits, the descender hangs)', 'p', { baselineSd: 0.1 }, 'baseline');
+  isolate('n height sd 10%', 'n', { heightSd: 0.1 }, 'xheight');
+  {
+    const r = sc('p', {});
+    check('S5 p: the body is measured, not the descender (body 1.00 xh)', /body height/.test(r.heightKind) && Math.abs(r.heights[0].body - 1) < 0.02 && Math.abs(r.heights[0].bottom) < 0.02, `${r.heightKind} ${r.heights[0].body} @ ${r.heights[0].bottom}`);
+    const b = sc('b', {});
+    check('S5 b: an ascender letter is held to its full height', /full height/.test(b.heightKind));
+  }
+  // the branch
+  {
+    const reads = ['n', 'm', 'h', 'r', 'b', 'p'].map((c) => [c, sc(c, {}).branch]);
+    check('S5 every branching letter reads one branch per repetition, at the model\'s 0.70 (within 0.08)',
+      reads.every(([, b]) => b && b.units === 8 && b.sd < 1e-6 && Math.abs(b.mean - 0.7) < 0.08), reads.map(([c, b]) => `${c} ${b ? b.mean.toFixed(3) : '—'}`).join(', '));
+    // a mutant may leave a branch unread: collect first, then judge (a null is a red, never a throw)
+    const bm = (r) => (r.branch ? r.branch.mean : NaN);
+    const up = bm(sc('n', {})), leanR = sc('n', { slantMean: 12 }), lean = bm(leanR);
+    check('S5 a slanted stem is followed, not read as the branch (12° lean: one branch each, moved < 0.03)',
+      leanR.branch && leanR.branch.units === 8 && Math.abs(up - lean) < 0.03, `${up.toFixed(3)} vs ${lean.toFixed(3)}`);
+    const mixed = sc('n', { construction: ['n', 'nlo'] });
+    check('S5 half the n branching low (0.45): the branch spread rises and the note says so',
+      !!mixed.branch && mixed.branch.sd > 0.1 && mixed.branch.mean < up - 0.08 && mixed.notes.some((x) => /leaves the stem/.test(x)),
+      mixed.branch ? `${mixed.branch.mean.toFixed(3)} ± ${mixed.branch.sd.toFixed(3)}` : 'no branch read');
+    const l = sc('l', {});
+    check('S5 a plain stem has no branch and no branch note', l.branch === null && !l.notes.some((x) => /stem at/.test(x)));
+    const hymn = S.scoreAttempt(write('hymn', 6, surf, { perRow: 3, fit: 0.35 }), surf, { kind: 'word', text: 'hymn' });
+    check('S5 hymn: three branches a word (h, m, n), none read in the y', hymn.branch && hymn.branch.heights.every((b) => b.length === 3), hymn.branch && hymn.branch.heights.map((b) => b.length).join(','));
+  }
+  // construction by angle
+  {
+    const h = sc('h', { slantSd: 4 });
+    check('S5 a slant spread moves no h into another construction (direction compared by angle, not compass bin)', h.metrics.construction.score === 100, h.metrics.construction.detail);
+    const lifted = sc('n', { construction: ['n', 'n', 'n2', 'n', 'n', 'n2', 'n', 'n'] });
+    check('S5 n with the arch lifted twice of eight: construction flags 1 stroke vs 2', lifted.metrics.construction.score < 100 && /2 of 8 in 2 strokes/.test(lifted.metrics.construction.detail), lifted.metrics.construction.detail);
+    const rev = sc('l', { construction: ['l', 'l', 'lup', 'l', 'l', 'l', 'l', 'l'] });
+    check('S5 one l pulled UP instead of down: same count, direction flagged', rev.metrics.construction.score < 100 && /direction changed in 1 of 8/.test(rev.metrics.construction.detail), rev.metrics.construction.detail);
+    check('S5 the median is drawn over the seven pulled the same way', rev.overlay.median && /median of 7/.test(rev.overlay.medianKind), rev.overlay.medianKind);
   }
 }
 
@@ -382,6 +457,36 @@ async function partTwo(overrides = {}, only = null) {
       check('P10 the ruled x-height follows it (4 mm × 7.5 px/mm = 30 px)', Math.abs(xh - 30) < 1e-9, String(xh));
     } });
   }
+
+  if (want('P11')) {
+    await browserRun(overrides, { body: async ({ page, base, cdp, errors }) => {
+      await page.goto(`${base}/hand.html#/drill/L2/p`);
+      await page.waitForFunction(() => window.__hand && __hand.surface && __hand.surface.baselines.length > 0);
+      await page.waitForTimeout(100);
+      const glyph = await page.textContent('#drillGlyph');
+      check('P11 L2 opens on its p drill', glyph.trim() === 'p', glyph);
+      const fx = await writeFixture(page, cdp, 'p', 8, { slantSd: 2, wobble: 0.008, perRow: 4, gap: 1.6 });
+      const total = fx.reduce((n, s) => n + s.samples.length, 0);
+      await page.evaluate(() => { __inkReset(); __hand.surface.redraw(); });
+      const red = await page.evaluate(() => __inkLog);
+      check(`P11 eight p: drawn vertices === stored samples (${total}), descenders included`, red.moveTo + red.lineTo === total && red.curves === 0, `${red.moveTo} + ${red.lineTo}`);
+      await page.click('#btnScore');
+      await page.waitForFunction(() => location.hash.startsWith('#/review/') && __hand.feedback().result);
+      await page.waitForTimeout(150);
+      const fbv = await page.evaluate(() => {
+        const r = __hand.feedback().result;
+        return { units: r.units.length, headline: r.headline, branch: r.branch && r.branch.units, notes: [...document.querySelectorAll('#fbNotes li')].map((li) => li.textContent),
+          next: document.getElementById('fbNextDrill').getAttribute('href'), nextText: document.getElementById('fbNextDrill').textContent };
+      });
+      check('P11 eight repetitions scored, a branch read in each', fbv.units === 8 && Number.isFinite(fbv.headline) && fbv.branch === 8, JSON.stringify(fbv));
+      check('P11 the feedback lists where the arch leaves the stem', fbv.notes.some((x) => /leaves the stem at/.test(x)), fbv.notes.join(' | '));
+      check('P11 next drill after p is the word', fbv.next === '#/drill/L2/word', `${fbv.next} ${fbv.nextText}`);
+      const nx = await page.evaluate(() => ({ a: __hand.nextDrill('L1', 'tilt'), b: __hand.nextDrill('L2', 'word') }));
+      check('P11 after L1\'s last drill the next is L2\'s warm-up; after L2 there is no built lesson yet',
+        nx.a && nx.a.lessonId === 'L2' && nx.a.drill.id === 'warm' && nx.b === null, JSON.stringify(nx));
+      check('P11 no page errors', errors.length === 0, errors.join(' | '));
+    } });
+  }
 }
 
 /* ---------------------------------------------------- negative control */
@@ -396,6 +501,39 @@ const MUTANTS = [
   { id: 'touch-accepted-as-ink', breaks: ['P6'], from: "if (e.pointerType === 'pen') return true;", to: "if (e.pointerType === 'pen' || e.pointerType === 'touch') return true;" },
   { id: 'samples-thinned-on-capture', breaks: ['P1'], from: 'for (const c of list) a.samples.push(sampleOf(c));', to: 'for (const c of list) { if (a.samples.length % 4 === 2) continue; a.samples.push(sampleOf(c)); }' },
 ];
+
+/* Mutants of hand-score.js, judged by part one's S5. */
+const SCORE_MUTANTS = [
+  { id: 'branch-read-at-its-far-point', breaks: ['S5 every branching letter'], from: "if (eu * dir[1] - ev * dir[0] <= BRANCH_ON) break;", to: "break;" },
+  { id: 'directions-compared-by-compass-bin', breaks: ['S5 a slant spread moves no h'], from: "if (d > SAME_DIR) return false;", to: "if (a.parts[i] !== b.parts[i]) return false;" },
+  { id: 'branch-ignores-the-stem-slant', breaks: ['S5 a slanted stem'], from: "const dir = [Math.sin(a), Math.cos(a)];", to: "const dir = [0, 1];" },
+];
+async function scoreNegativeControl() {
+  const src = fs.readFileSync(path.join(REPO, 'hand-score.js'), 'utf8');
+  const dir = fs.mkdtempSync(path.join(REPO, '.hand-mutant-'));
+  let ok = true;
+  try {
+    fs.copyFileSync(path.join(REPO, 'hand-lessons.js'), path.join(dir, 'hand-lessons.js'));
+    for (const m of SCORE_MUTANTS) {
+      const n = src.split(m.from).length - 1;
+      if (n !== 1) { console.log(`REFUSED ${m.id}: anchor matches ${n} times`); ok = false; continue; }
+      const f = path.join(dir, `hand-score-${m.id}.js`);
+      fs.writeFileSync(f, src.replace(m.from, m.to));
+      const before = results.length;
+      QUIET = true;
+      await partOne(pathToFileURL(f).href, true);
+      QUIET = false;
+      const mine = results.slice(before);
+      results.length = before;
+      const failed = mine.filter((r) => !r.ok).map((r) => r.id);
+      const missed = m.breaks.filter((b) => !failed.some((id) => id.startsWith(b)));
+      const good = missed.length === 0;
+      console.log(`${good ? 'ok  ' : 'FAIL'} mutant ${m.id}: fired ${failed.length} check${failed.length === 1 ? '' : 's'}${missed.length ? ' — MISSED ' + missed.join(', ') : ''}`);
+      if (!good) ok = false;
+    }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+  return ok;
+}
 
 async function negativeControl() {
   const src = fs.readFileSync(path.join(REPO, 'hand-ink.js'), 'utf8');
@@ -426,7 +564,7 @@ async function negativeControl() {
 
 (async () => {
   if (NEG) {
-    const ok = await negativeControl();
+    const ok = (await scoreNegativeControl()) & (await negativeControl());
     console.log(ok ? '\nNEGATIVE CONTROL: every mutant was caught by the check that names it' : '\nNEGATIVE CONTROL FAILED');
     process.exit(ok ? 0 : 1);
   }
