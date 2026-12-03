@@ -13021,8 +13021,14 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   baseline drift, shape scatter (order-invariant mean pairwise distance, ±15° rotation), spacing rhythm (multi-letter
   only), construction consistency; one `exp` curve maps each to 0–100 with its "good" value at 80. Analysis resamples a
   COPY; the stored samples and the drawn ink are never touched. The feedback overlay draws the raw samples.
-- Curriculum is data (`hand-lessons.js`); only L1 (stems) is `ready`. Lessons 0, 2–9, charts, streaks and capture mode
-  are deferred. Storage: IndexedDB for attempts (raw samples), localStorage for settings and the derived progress.
-- Gate: `node tools/verify-hand.mjs` (Node scoring checks + Chromium writing with CDP pen events; the ink canvas's
-  `moveTo`/`lineTo` count and coordinates must equal the captured samples) and `--negative-control` (six beautifying
-  mutants of `hand-ink.js`). CI: `hand-gate.yml`.
+- Curriculum is data (`hand-lessons.js`); L1 (stems) and L2 (branching: n m h r b p, hymn) are `ready`. Lessons 0, 3–9,
+  charts, streaks and capture mode are deferred. "Next drill" runs on into the next built lesson. Storage: IndexedDB for
+  attempts (raw samples), localStorage for settings and the derived progress.
+- **L2 adds a descriptive BRANCH HEIGHT** (`branchesOf`): where the arch leaves the stem, measured against the stem's own
+  slanted line, walked back to the last point within 0.03 xh of it. It is a note, never a scored metric (the headline is
+  the same six everywhere). **Construction compares stroke directions by ANGLE (within 45°), not by compass bin**
+  (`sameConstruction`): an h's chord sits near a bin edge and a 4° slant spread flipped it into "another build".
+- Gate: `node tools/verify-hand.mjs` (Node scoring checks — S5 is L2's, driven by the lesson's own data — + Chromium
+  writing with CDP pen events; the ink canvas's `moveTo`/`lineTo` count and coordinates must equal the captured samples)
+  and `--negative-control` (six beautifying mutants of `hand-ink.js`, three of `hand-score.js` judged by S5). CI:
+  `hand-gate.yml`.

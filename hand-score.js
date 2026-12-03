@@ -297,6 +297,54 @@ function heightsOf(unit) {
   };
 }
 
+/* Branch height (the L2 family: n m h r b p). A branching stroke pulls down to
+   the baseline (or the descender), climbs back up INSIDE the stem, then leaves
+   it to make the arch. The branch is where it leaves: the first point after
+   the stem's lowest point that stands BRANCH_OFF to the right of the stem's
+   own line, walked back to the last point within BRANCH_ON of it (the down-run's principal axis, so a slanted stem is followed, not
+   read as a departure). Measured from the unit's bottom, in x-heights. Only the
+   first branch of each stroke counts (an m's second arch branches off its own
+   middle leg, a different thing). Descriptive: it is a note, not a scored
+   metric, so the headline is the same six metrics as every lesson. */
+const BRANCH_OFF = 0.12;     // clearly off the stem
+const BRANCH_ON = 0.03;      // still on it (the stem's own width of wobble)
+const BRANCH_MIN_CLIMB = 0.2;
+export function branchesOf(unit, bottom) {
+  const out = [];
+  for (const s of unit.strokes) {
+    if (isDot(s, unit)) continue;
+    const pts = resampleStep(s.uv, 0.02);
+    if (pts.length < 8) continue;
+    // the first descent: from the start down to its lowest point before the pen turns up by 0.12
+    let imin = 0;
+    for (let i = 1; i < pts.length; i++) {
+      if (pts[i][1] < pts[imin][1]) imin = i;
+      else if (pts[i][1] > pts[imin][1] + 0.12) break;
+    }
+    if (pts[0][1] - pts[imin][1] < 0.5) continue;          // no stem pulled down first
+    const run = pts.slice(0, imin + 1);
+    const a = pcaAngle(run) * Math.PI / 180;                // stem direction from vertical, + leans right
+    const dir = [Math.sin(a), Math.cos(a)];                 // up the stem
+    const base = pts[imin];
+    for (let j = imin + 1; j < pts.length; j++) {
+      const du = pts[j][0] - base[0], dv = pts[j][1] - base[1];
+      const off = du * dir[1] - dv * dir[0];                // signed distance to the right of the stem line
+      if (off > BRANCH_OFF) {
+        // back to where it left: the last point still within BRANCH_ON of the stem line
+        let k = j;
+        while (k > imin + 1) {
+          const eu = pts[k - 1][0] - base[0], ev = pts[k - 1][1] - base[1];
+          if (eu * dir[1] - ev * dir[0] <= BRANCH_ON) break;
+          k--;
+        }
+        if (pts[k][1] - base[1] >= BRANCH_MIN_CLIMB) out.push(pts[k][1] - bottom);
+        break;
+      }
+    }
+  }
+  return out;
+}
+
 function unitCentreU(unit) {
   let x0 = Infinity, x1 = -Infinity;
   for (const s of unit.strokes) { x0 = Math.min(x0, s.bb.x0); x1 = Math.max(x1, s.bb.x1); }
@@ -305,18 +353,37 @@ function unitCentreU(unit) {
 function unitLeftU(unit) { return Math.min(...unit.strokes.map((s) => s.bb.x0)); }
 
 /* Construction: how many strokes, and which way each went (start → end chord,
-   eight compass directions with v up; a dot is 'dot'). */
+   named by the nearest of eight compass directions with v up; a dot is 'dot',
+   a stroke ending where it began is 'loop'). The NAME is for reading; two
+   repetitions are "built the same way" when they have the same number of
+   strokes, the same kind for each, and each chord within SAME_DIR of the other's
+   — an angle, not a shared compass bin, so a chord near a bin's edge (an h's
+   top-left to bottom-right, about 73° below horizontal) does not count as a
+   change of construction when the slant moves it by a degree. */
 const DIRS = ['E', 'NE', 'N', 'NW', 'W', 'SW', 'S', 'SE'];
+const SAME_DIR = 45;
 export function constructionOf(unit) {
+  const angles = [];
   const parts = unit.strokes.map((s) => {
-    if (isDot(s, unit)) return 'dot';
+    if (isDot(s, unit)) { angles.push(null); return 'dot'; }
     const a = s.uv[0], b = s.uv[s.uv.length - 1];
     const du = b[0] - a[0], dv = b[1] - a[1];
-    if (Math.hypot(du, dv) < 0.2) return 'loop';
+    if (Math.hypot(du, dv) < 0.2) { angles.push(null); return 'loop'; }
     const ang = Math.atan2(dv, du);
+    angles.push(ang * 180 / Math.PI);
     return DIRS[((Math.round(ang / (Math.PI / 4)) % 8) + 8) % 8];
   });
-  return { count: unit.strokes.length, order: parts.join(' '), parts };
+  return { count: unit.strokes.length, order: parts.join(' '), parts, angles };
+}
+export function sameConstruction(a, b) {
+  if (a.count !== b.count) return false;
+  for (let i = 0; i < a.count; i++) {
+    if ((a.angles[i] == null) !== (b.angles[i] == null)) return false;
+    if (a.angles[i] == null) { if (a.parts[i] !== b.parts[i]) return false; continue; }
+    const d = Math.abs(((a.angles[i] - b.angles[i] + 540) % 360) - 180);
+    if (d > SAME_DIR) return false;
+  }
+  return true;
 }
 
 /* Shape: each unit's ink as one ordered point set (strokes in drawn order, the
@@ -440,8 +507,15 @@ export function scoreAttempt(strokes, surface, drill) {
   // 6. construction consistency
   const cons = units.map(constructionOf);
   const cm = mode(cons.map((c) => c.count));
-  const sameCount = cons.filter((c) => c.count === cm.value);
-  const om = mode(sameCount.map((c) => c.order));
+  const sameCount = cons.map((c, i) => i).filter((i) => cons[i].count === cm.value);
+  // the reference build: the one the most others agree with (ties: the earliest)
+  let ref = sameCount[0], refAgree = -1;
+  for (const i of sameCount) {
+    const a = sameCount.filter((j) => sameConstruction(cons[i], cons[j])).length;
+    if (a > refAgree) { ref = i; refAgree = a; }
+  }
+  const same = cons.map((c) => sameConstruction(c, cons[ref]));
+  const om = { value: cons[ref].order, count: refAgree };
   const countFrac = cm.count / n, orderFrac = om.count / sameCount.length;
   const cScore = Math.round(100 * (0.6 * countFrac + 0.4 * orderFrac));
   let cDetail;
@@ -453,7 +527,20 @@ export function scoreAttempt(strokes, surface, drill) {
     cDetail = `${cm.value} stroke${cm.value === 1 ? '' : 's'} every time, but the order or direction changed in ${sameCount.length - om.count} of ${n}`;
   } else cDetail = `${cm.value} stroke${cm.value === 1 ? '' : 's'} every time, same order and direction (${om.value})`;
   out.metrics.construction = metric('construction', LABELS.construction, countFrac, '', cDetail, cScore);
-  out.construction = { counts: cons, modal: om.value, modalCount: cm.value };
+  out.construction = { counts: cons, modal: om.value, modalCount: cm.value, same };
+
+  // branch height (descriptive)
+  out.branch = null;
+  if (/[nmhrbp]/.test(drill.text)) {
+    const per = units.map((u, i) => branchesOf(u, hs[i].bottom));
+    const hsB = per.flat();
+    const withB = per.filter((b) => b.length).length;
+    if (hsB.length >= 2) {
+      out.branch = { heights: per, mean: mean(hsB), sd: sd(hsB), units: withB };
+      notes.push(`The arch leaves the stem at ${fmt(mean(hsB), 2)} x-heights on average, ±${fmt(sd(hsB), 2)}` +
+        (withB < n ? ` (found in ${withB} of ${n}; the rest branch without climbing back up the stem, or were lifted)` : '') + '.');
+    }
+  }
 
   // headline
   let w = 0, s = 0;
@@ -530,10 +617,7 @@ export function overlayOf(units, construction, hs) {
   });
   let medianStrokes = null, medianKind = null;
   if (construction) {
-    const group = units.map((u, i) => i).filter((i) => {
-      const c = construction.counts[i];
-      return c.count === construction.modalCount && c.order === construction.modal;
-    });
+    const group = units.map((u, i) => i).filter((i) => construction.same[i]);
     if (group.length >= 2) {
       medianStrokes = [];
       for (let s = 0; s < construction.modalCount; s++) {
