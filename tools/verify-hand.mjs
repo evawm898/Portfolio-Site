@@ -824,7 +824,7 @@ function partTwentyOne(S, Lmod, RS) {
   const slow = [1, 1, 1, 1, 1, 9, 9, 9].map((x) => x / 2);     // three of eight drawn at 4.5x the time
   const strokes = write(d.text, 8, surf, { perRow: 3, ...DRILL_OPTS['L9/sig'], msSlow: slow });
   const none = S.scoreAttempt(strokes, surf, d);
-  check('S21 with no limit given, none is applied: every signature counts (no guessed 3 s)', none.units.length === 8 && none.over === 0 && none.limitMs === Infinity, `${none.units.length} of ${none.all.length}, limit ${none.limitMs}`);
+  check('S21 with no limit given, none is applied: every signature counts (no guessed 3 s)', none.units.length === 8 && none.over === 0 && none.limitMs === Infinity, `${none.units.length} of ${(none.all || []).length}, limit ${none.limitMs}`);
   const calD = RS.scoredDrill(d, { calibration: true }, 2000), unc = RS.scoredDrill(d, {}, null), held = RS.scoredDrill(d, {}, 2000);
   check('S21 a calibration session is scored with no limit and asks for ten; an uncalibrated one has no limit; a calibrated one is held to it',
     calD.timeLimitMs === Infinity && calD.reps === 10 && unc.timeLimitMs === Infinity && held.timeLimitMs === 2000, JSON.stringify([calD.timeLimitMs, calD.reps, unc.timeLimitMs, held.timeLimitMs]));
@@ -832,9 +832,9 @@ function partTwentyOne(S, Lmod, RS) {
   const ten = write(d.text, 10, surf, { perRow: 4, ...DRILL_OPTS['L9/sig'], msSlow: [1, 1, 1, 1, 1, 1, 2, 2, 2, 2] });
   const calR = S.scoreAttempt(ten, surf, calD);
   const med = S.signatureCalibration(calR);
-  const sorted = calR.durations.slice().sort((a, b) => a - b);
+  const sorted = (calR.durations || []).slice().sort((a, b) => a - b);   // report, never throw (a mutant may drop the signature path)
   check('S21 a calibration attempt of ten: all ten count, and the limit is the median of their own durations',
-    calR.all.length === 10 && calR.units.length === 10 && med && med.limitMs === (sorted[4] + sorted[5]) / 2, med ? `${calR.all.length}, ${med.limitMs.toFixed(0)} ms` : 'null');
+    (calR.all || []).length === 10 && calR.units.length === 10 && med && med.limitMs === (sorted[4] + sorted[5]) / 2, med ? `${(calR.all || []).length}, ${med.limitMs.toFixed(0)} ms` : 'null');
   const rec = { id: 'c1', drillKey: 'L9/sig', lessonId: 'L9', drillId: 'sig', text: d.text, createdAt: 1, scoringVersion: 0, calibration: true,
     surface: { xh: surf.xh, baselines: surf.baselines }, strokes: ten };
   const rr = RS.rescoreAttempt(rec, { fallbackLimitMs: 1 });
