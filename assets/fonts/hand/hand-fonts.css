@@ -1,0 +1,30 @@
+/* hand-fonts.css — /hand's two typefaces, self-hosted so the page works with
+   no network at all (Eva, Dec 4: "the page needs to work on a train").
+   The same family names tokens.css asks for (--type-serif, --type-mono), so
+   nothing else changes. Latin subsets from @fontsource 5.3.0, SIL Open Font
+   License 1.1 (OFL-*.txt beside them). A glyph outside the subset (ε, an
+   arrow) falls back to the stacks' system fonts, as it would on any page.
+
+   Fraunces: one variable file (weight 100-900 and optical size), covering the
+   300 / 500 / 600 the page uses. IBM Plex Mono: 400 and 500. */
+@font-face {
+  font-family: 'Fraunces';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url(./fraunces-latin-opsz-normal.woff2) format('woff2-variations'), url(./fraunces-latin-opsz-normal.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 400;
+  src: url(./ibm-plex-mono-latin-400-normal.woff2) format('woff2');
+}
+@font-face {
+  font-family: 'IBM Plex Mono';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 500;
+  src: url(./ibm-plex-mono-latin-500-normal.woff2) format('woff2');
+}
