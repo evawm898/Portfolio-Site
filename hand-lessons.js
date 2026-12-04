@@ -13,14 +13,9 @@
    A lesson:
      id, title, family, ready (false = listed but not playable yet), drills[]
      scoring  'consistency' (default) | 'signature' (L9: speed + shape only)
-     slantRuns 'split' (lessons L4 on): slant runs also end at a corner, so a v's
-              two arms are read apart (hand-score.js, slantOf)
-     hanging  'ruled' (lessons L4 on): a letter with no point resting on the
-              baseline (j) is measured from the ruled line and left out of
-              baseline drift (hand-score.js, heightsOf)
-     words    'gaps' (lessons L7 on): a word drill's repetitions are cut at the
-              writing's own break between letter gaps and word gaps, so joined
-              letters count (hand-score.js, segment)
+     (no READING options: since scoring v2 every lesson reads every metric
+     the same way — Eva, Dec 4. tools/verify-hand.mjs S18 refuses a lesson
+     that carries one.)
      variant  a bake-off candidate's name (L6), what the ranking calls it
      pair     a drill read against another drill's latest attempt: how
               distinguishable the two forms are (rn/m, cl/d, vv/w)
@@ -84,7 +79,7 @@ export const LESSONS = [
     ],
   },
   {
-    id: 'L4', title: 'Diagonals', family: 'diag', ready: true, slantRuns: 'split', hanging: 'ruled',
+    id: 'L4', title: 'Diagonals', family: 'diag', ready: true,
     drills: [
       { id: 'warm', kind: 'rhythm', text: 'vvvvvv', reps: 4, note: 'Two straight diagonals meeting at a point on the baseline. Up at the angle you came down.' },
       { id: 'v', kind: 'letter', text: 'v', reps: 8, note: 'Down to a point on the baseline, back up at the same angle.' },
@@ -97,7 +92,7 @@ export const LESSONS = [
     ],
   },
   {
-    id: 'L5', title: 'Remaining', family: 'rest', ready: true, slantRuns: 'split', hanging: 'ruled',
+    id: 'L5', title: 'Remaining', family: 'rest', ready: true,
     drills: [
       { id: 's', kind: 'letter', text: 's', reps: 8, note: 'One stroke: in from the top right, the spine across the middle, out at the bottom left.' },
       { id: 'f', kind: 'letter', text: 'f', reps: 8, note: 'Over the top and down the stem to the baseline, then the bar on the dashed line.' },
@@ -106,7 +101,7 @@ export const LESSONS = [
     ],
   },
   {
-    id: 'L6', title: 'Problem letters', family: 'problem', ready: true, slantRuns: 'split', hanging: 'ruled',
+    id: 'L6', title: 'Problem letters', family: 'problem', ready: true,
     /* A BAKE-OFF, not a lesson with an answer: every candidate is drilled, and
        the lesson page ranks them by shape scatter (how alike the repetitions
        are). Which w is kept is decided by that measurement, not here. */
@@ -123,7 +118,7 @@ export const LESSONS = [
     ],
   },
   {
-    id: 'L7', title: 'Joins in context', family: 'joins', ready: true, slantRuns: 'split', hanging: 'ruled', words: 'gaps',
+    id: 'L7', title: 'Joins in context', family: 'joins', ready: true,
     drills: [
       { id: 'th', kind: 'word', text: 'th', reps: 6, note: 'Join or lift — whichever you do, do it the same way every time.' },
       { id: 'ch', kind: 'word', text: 'ch', reps: 6, note: 'The c’s tail leads into the h’s stem, or stops short of it: one or the other.' },
@@ -140,7 +135,7 @@ export const LESSONS = [
     ],
   },
   {
-    id: 'L8', title: 'Word endings and full words', family: 'words', ready: true, slantRuns: 'split', hanging: 'ruled', words: 'gaps',
+    id: 'L8', title: 'Word endings and full words', family: 'words', ready: true,
     drills: [
       { id: 'ing', kind: 'word', text: '-ing', reps: 6, note: 'The end of a word: i, n, then the g down to the dotted line; the dot last.' },
       { id: 'ed', kind: 'word', text: '-ed', reps: 6, note: 'The e’s bar level, the d’s stem up to the ascender line.' },
@@ -155,9 +150,9 @@ export const LESSONS = [
   },
 ];
 
-/* A lesson-wide scoring option (slantRuns) is copied onto each of its drills,
+/* The lesson's scoring MODE (the signature) is copied onto each of its drills,
    which is what the scoring engine reads. */
-for (const l of LESSONS) for (const key of ['slantRuns', 'hanging', 'words', 'scoring']) if (l[key]) for (const d of l.drills) d[key] = l[key];
+for (const l of LESSONS) if (l.scoring) for (const d of l.drills) d.scoring = l.scoring;
 
 export function findLesson(id) { return LESSONS.find((l) => l.id === id) || null; }
 export function findDrill(lessonId, drillId) {

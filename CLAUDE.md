@@ -13036,25 +13036,35 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   `TURN_MIN_AREA` 0.12 xh² (an o encloses 0.47, an h's arch 0.22, a bowed stem 0.03); two strokes differ by turn only when
   both turn, opposite ways. The bowl note: width inside the body band over body height (a g's tail and a d's ascender
   not counted), where the first stroke starts as a clock position, which way it turns.
-- **L4 reads slant in SPLIT RUNS (`slantRuns: 'split'`, a lesson option copied onto its drills; L4 on).** The original
-  slant reading runs straight through a v's point, so the PCA axis is the V's larger dimension and a w whose height
-  varies read slant 0. Split, a run ends where the direction drifts more than 20° from the run's first step (a DRIFT:
-  a v's corner falls across two ~17° steps). L1–L3 keep the unsplit reading so their pins and recorded scores stand;
-  **unifying them is a SCORING_VERSION bump, Eva's call.** L4's descriptive note is the DIAGONALS (`diagonalsOf`: straight
-  runs 8–65° from vertical, ≥ 0.4 xh, read at 0.1 xh steps — at 0.04 the pen's jitter broke arms into pieces), `\` and
-  `/` separately. The fixtures write L4's y as two diagonals (`LESSON_MODELS.L4`); L2's hymn keeps the cup y.
-- **HANGING letters (`hanging: 'ruled'`, L4 on): a j has no point resting on the baseline**, so the fallback (its
-  lowest point) made baseline drift measure descender length and height measure it too. With the option such a letter
-  is measured from the ruled line and left out of baseline drift (n/a, with the reason on the page). Every single letter
-  with an ascender or descender gets a reach note (`extents`: from where the letter sits, so a baseline shift leaves it
-  alone). An s has no near-vertical run in split mode: its slant is n/a and says so.
-- **L7 cuts word repetitions at the writing's own GAPS (`words: 'gaps'`, L7 on).** The count rule (clusters ÷ letters)
-  assumes every letter is its own cluster, so six JOINED rn read as three words. The break is the sorted gaps' largest
-  ratio jump (≥ 1.8×), else 0.6 xh. A join note says how many repetitions join. **Confusable pairs** (`pair` on the
-  drill, both ways) are read on the feedback page against the partner drill's latest attempt (`distinguishability`:
-  cross shape distance ÷ the larger own spread, floored at 0.03; DISTINCT at 2×) and said plainly when they are not
-  ("rn and m score as the same shape"). L8 adds a WORD WIDTH note (three letters or more, `words: 'gaps'`); a `-ing`
-  prompt is segmented and written (fixtures) without its hyphen.
+- **ONE READING PER METRIC (Eva, Dec 4; scoring v2).** Each named metric has exactly ONE reader (`READERS` in
+  hand-score.js: slant, xheight, baseline, shape, spacing, construction, duration), called by every lesson and both
+  scoring modes; a lesson carries NO reading option (v1's `slantRuns` / `hanging` / `words` are gone). **S18 is the
+  guard**: hand-score.js may read only `DRILL_FIELDS_READ` (text, kind, reps, scoring, timeLimitMs) off a drill; no
+  lesson key outside the curriculum's; every scored metric is its reader's answer on the same context; a drill scores
+  the same with its non-content fields dropped. Four mutants, one per clause. The three readings:
+  - **SLANT in split runs, split where the pen REVERSES** (up after down: a v's point, a w's three) — never true on an
+    o's side however tight. v1's L4 drift rule (20° from the run's first step) made every round letter's slant
+    unreadable, and any windowed turn test does the same on a small round letter (a noisy c read 0). An s's spine is
+    read for slant now (like x's arms it moves with the letter's proportions).
+  - **HANGING letters** (a j: no point resting on the baseline) are measured from the ruled line and left out of
+    baseline drift (n/a, with the reason). Every single letter with an ascender or descender gets a reach note
+    (`extents`, from where the letter sits).
+  - **WORDS BY GAPS**: a word or rhythm drill's repetitions are cut at the writing's own break — candidates are the
+    sorted gaps' jumps of ≥ 1.8×, the kept one the heaviest two-class split (Otsu, in log); v1's largest ratio let a
+    pinched letter gap win. With NO break (noisy separate letters, or every letter joined), the count rule and
+    "every gap over 0.6 xh" compete and the one nearer the drill's `reps` wins (v1 cut a noisily spaced tilt at every
+    letter). Joins and word-width notes on word drills.
+  **Confusable pairs** (`pair` on the drill, both ways) are read on the feedback page against the partner drill's
+  latest attempt (`distinguishability`: cross shape distance ÷ the larger own spread, floored at 0.03; DISTINCT at 2×)
+  and said plainly when they are not ("rn and m score as the same shape"). A `-ing` prompt is segmented and written
+  (fixtures) without its hyphen. L4's descriptive note is the DIAGONALS (`diagonalsOf`: straight runs 8–65° from
+  vertical, ≥ 0.4 xh, read at 0.1 xh steps); the fixtures write L4's y as two diagonals (`LESSON_MODELS.L4`).
+- **THE RESCORE EVENT (Eva, Dec 4; `hand-rescore.js`, pure).** When the version moves, every stored attempt under an
+  older version that still holds its raw samples is rescored under the current one — on load and after an import —
+  and keeps its first record (`rescored: [{ from, at, scores }]`). One with nothing to rescore from (no strokes, an
+  unknown drill) stays under its own version, apart. The importer never re-stamps; this event is the one place a
+  stored attempt's version moves. The charts draw the SEAM ("first recorded under v1, rescored up to here",
+  `series.seams`); the version break stays for unrescorable attempts. S19 / P13 / P23; five mutants.
 - **L6 is a BAKE-OFF, not a lesson with an answer** (`bakeoff` groups on the lesson, `variant` on each drill): three w
   constructions (sharp from her own v, round at full height, sharp with a rising final stroke) and two ampersand
   orientations (the epsilon form opening right, ε, and left, like a 3 — an interpretation of "both orientations").
