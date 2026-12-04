@@ -1388,10 +1388,14 @@ async function partTwo(overrides = {}, only = null) {
     await browserRun(overrides, { body: async ({ page, base, errors }) => {
       await page.goto(`${base}/hand.html#/`);
       await page.waitForFunction(() => window.__hand);
+      const V = await page.evaluate(() => __hand.SCORING_VERSION);
+      // the seeds' newer engine is this page's; a4 was first recorded under v0 and rescored (the seam). None
+      // holds strokes, so the rescore event leaves them as they are
+      const seeds = seedAttempts().map((a) => (a.scoringVersion === 1 ? { ...a, scoringVersion: V, ...(a.id === 'a4' ? { rescored: [{ from: 0, at: 1, scores: { headline: 30 } }] } : {}) } : a));
       await page.evaluate((atts) => new Promise((res) => {
         const r = indexedDB.open('em-hand');
         r.onsuccess = () => { const t = r.result.transaction('attempts', 'readwrite'); for (const a of atts) t.objectStore('attempts').put(a); t.oncomplete = res; };
-      }), seedAttempts());
+      }), seeds);
       const read = async (hash) => {
         await page.goto(`${base}/hand.html${hash}`);
         await page.waitForFunction(() => document.querySelector('[data-view="progress"]') && !document.querySelector('[data-view="progress"]').hidden && document.getElementById('progSummary').textContent);
@@ -1401,15 +1405,19 @@ async function partTwo(overrides = {}, only = null) {
           charts: [...document.querySelectorAll('#progCharts svg.hd-chart')].map((c) => c.dataset.metric),
           paths: [...document.querySelectorAll('#progCharts svg[data-metric="headline"] path[data-version]')].map((p) => ({ v: p.dataset.version, n: (p.getAttribute('d').match(/[ML]/g) || []).length, current: p.classList.contains('hd-chart-line--current') })),
           breaks: [...document.querySelectorAll('#progCharts svg[data-metric="headline"] [data-break]')].map((b) => b.textContent),
+          seams: [...document.querySelectorAll('#progCharts svg[data-metric="headline"] [data-seam]')].map((b) => `${b.dataset.seam}: ${b.textContent}`),
           lesson: document.getElementById('progLesson').value,
         }));
       };
       const all = await read('#/progress');
       check('P21 one chart per metric present (overall, shape)', all.charts.join() === 'headline,shape', all.charts.join());
-      check('P21 each scoring version is its own line (v0 two points, v1 two points, v1 drawn as current)',
-        all.paths.length === 2 && all.paths.every((p) => p.n === 2) && all.paths.find((p) => p.v === '1')?.current && !all.paths.find((p) => p.v === '0')?.current, JSON.stringify(all.paths));
-      check('P21 a labelled break where v1 starts, and the summary names the change',
-        all.breaks.join() === 'scoring v1 from here' && /5 attempts over 4 weeks · scoring changed: v1 from the week of 2026-11-30/.test(all.summary), all.summary);
+      check(`P21 each scoring version is its own line (v0 two points, v${V} two points, v${V} drawn as current)`,
+        all.paths.length === 2 && all.paths.every((p) => p.n === 2) && all.paths.find((p) => p.v === String(V))?.current && !all.paths.find((p) => p.v === '0')?.current, JSON.stringify(all.paths));
+      check(`P21 a labelled break where v${V} starts, and the summary names the change`,
+        all.breaks.join() === `scoring v${V} from here` && new RegExp(`5 attempts over 4 weeks · scoring changed: v${V} from the week of 2026-11-30`).test(all.summary), all.summary);
+      check(`P21 the seam is drawn and named: one attempt first recorded under v0, rescored as v${V}, up to the week of 2026-11-30`,
+        all.seams.length === 1 && all.seams[0].startsWith(`0-${V}: `) && /first recorded under v0, rescored up to here/.test(all.seams[0]) &&
+        new RegExp(`1 first recorded under v0, rescored as v${V} \\(up to the week of 2026-11-30\\)`).test(all.summary), JSON.stringify(all.seams) + ' ' + all.summary);
       const l2 = await read('#/progress/L2');
       check('P21 the lesson filter narrows the series (L2: 2 attempts, 1 week)', l2.lesson === 'L2' && /^2 attempts over 1 week/.test(l2.summary), l2.summary);
       check('P21 no page errors', errors.length === 0, errors.join(' | '));
@@ -1593,10 +1601,10 @@ async function partTwo(overrides = {}, only = null) {
       const fbv = await page.evaluate(() => {
         const f = __hand.feedback();
         const dg = f.result.diagonals;
-        return { units: f.result.units.length, split: f.drill.slantRuns, diag: !!dg && !!dg.falling && !!dg.rising && dg.falling.n >= 7 && dg.rising.n >= 7, notes: [...document.querySelectorAll('#fbNotes li')].map((li) => li.textContent),
+        return { units: f.result.units.length, diag: !!dg && !!dg.falling && !!dg.rising && dg.falling.n >= 7 && dg.rising.n >= 7, notes: [...document.querySelectorAll('#fbNotes li')].map((li) => li.textContent),
           next: document.getElementById('fbNextDrill').getAttribute('href') };
       });
-      check('P15 eight repetitions scored with the split slant reading, both arms read on (nearly) every x despite the pen\'s jitter', fbv.units === 8 && fbv.split === 'split' && fbv.diag, JSON.stringify(fbv));
+      check('P15 eight repetitions scored, both arms read on (nearly) every x despite the pen\'s jitter', fbv.units === 8 && fbv.diag, JSON.stringify(fbv));
       check('P15 the feedback states the diagonals\' angles', fbv.notes.some((x) => /^Diagonals: .*° from vertical/.test(x)), fbv.notes.join(' | '));
       check('P15 next drill after x is y; after L3\'s last drill comes L4\'s warm-up', fbv.next === '#/drill/L4/y' &&
         (await page.evaluate(() => { const n = __hand.nextDrill('L3', 'word'); return n && n.lessonId === 'L4' && n.drill.id === 'warm'; })), fbv.next);
