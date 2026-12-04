@@ -1,10 +1,10 @@
-# /hand build plan — the autonomous run (Dec 3)
+# /hand build plan — the autonomous run (Dec 3) and the closing batch (Dec 4)
 
 The durable memory of this run. A fresh session reads this FIRST and resumes from **NEXT**.
 Checkpoints are one-line commits made directly to `main`, at the START of an item (claim it) and at
 its END (done + squash sha). Never inside a feature PR.
 
-**NEXT:** Backlog complete. Waiting on Eva: the flagged defaults and the w (from the L6 bake-off, once she has written 3 attempts of each candidate).
+**NEXT:** M: branch, unify the readings (split slant, ruled hanging, gap words for every lesson), one reader per metric + the guard, SCORING_VERSION 2, re-pin, rescore migration, chart seam.
 
 ## Backlog (build order; in-app lesson order stays L0–L9)
 
@@ -22,6 +22,12 @@ its END (done + squash sha). Never inside a feature PR.
 | J | Progress charts — each metric weekly, segmented by scoringVersion | done | 653fe5f | |
 | K | Streaks + configurable daily target | done | fc997ea | |
 | L | Full data export/import as one JSON file | done | 46ae42d | |
+| M | Eva's ruling 1 + 7: one reading per metric (L1–L3 move to the split/ruled/gaps readings), scoring v2, rescore old attempts, keep the seam visible; guard: no two lessons compute a metric by different code paths | doing | | closing batch (Dec 4) |
+| N | Ruling 2: both ampersand candidates drilled with the bar crossing THROUGH the body | todo | | |
+| O | Ruling 3: signature limit calibrated (10 reps, no limit, median), enforced from the 2nd session, re-calibrate in settings | todo | | daily target 3 stays |
+| P | Ruling 4: capture prompt sets mirror the paper specimen sheets (joins, confusables + readout, endings, capitals into lowercase, & and signature) | todo | | |
+| Q | Ruling 5: self-host Playfair Display + Space Mono for /hand; invariant reads "no network calls for application data, logic or persistence" | todo | | |
+| R | Ruling 6: the progress page SEEN (screenshot, or say plainly it was refused) | todo | | not done on structural checks alone |
 
 ## Per-item loop
 
@@ -47,7 +53,7 @@ Dev deps (not in package.json): a global `playwright`; Chromium is pre-installed
 - No smoothing, interpolation, simplification, or width modulation of the ink. Ever.
 - `pointerType 'pen'` only in normal operation (touch only behind the testing toggle).
 - `getCoalescedEvents()` on every move.
-- Offline: no network calls, no backend.
+- Offline: no network calls for application data, logic or persistence; no backend (Eva, Dec 4).
 - Previously merged lessons keep scoring identically across unrelated changes.
 
 ## Stop and ask (do not merge)
