@@ -108,6 +108,8 @@
          split slant reading in force, L3's last drill leads to L4
      P16 a full L5 drill (j): vertices === samples (dots included), baseline
          n/a with its reason on the page, the descender note, L4 leads to L5
+     P26 the capture overview lists the sheets' sets and reads the confusable
+         pairs from the stored specimens (rn/m distinct, cl/d asks for both)
      P24 the signature's limit is calibrated on the page: a fresh profile asks
          for ten with no limit; scoring them sets the limit at their median,
          said on the feedback and in settings; the next session is held to it;
@@ -189,7 +191,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   const C = await import(captureUrl || here('hand-capture.js'));
   const PG = await import(progressUrl || here('hand-progress.js'));
   const RS = await import(rescoreUrl || here('hand-rescore.js'));
-  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); partFourteen(S, L); partFifteen(PG); partSixteen(PG); await partSeventeen(ST); partEighteen(S, L, scoreUrl); partNineteen(S, L, RS, PG); partTwenty(S, L, RS); partTwentyOne(S, L, RS); return; }
+  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); partFourteen(S, L); partFifteen(PG); partSixteen(PG); await partSeventeen(ST); partEighteen(S, L, scoreUrl); partNineteen(S, L, RS, PG); partTwenty(S, L, RS); partTwentyOne(S, L, RS); partTwentyTwo(C); return; }
   const surf = surfaceFor(3, 21);
   const sc = (text, reps, opts, kind) => S.scoreAttempt(write(text, reps, surf, opts), surf, { kind: kind || (text.length > 1 ? 'word' : 'letter'), text: opts.label || text });
   const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
@@ -269,6 +271,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   partNineteen(S, L, RS, PG);
   partTwenty(S, L, RS);
   partTwentyOne(S, L, RS);
+  partTwentyTwo(C);
 
   // S4: source discipline
   const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
@@ -839,6 +842,53 @@ function partTwentyOne(S, Lmod, RS) {
     surface: { xh: surf.xh, baselines: surf.baselines }, strokes: ten };
   const rr = RS.rescoreAttempt(rec, { fallbackLimitMs: 1 });
   check('S21 a calibration attempt is rescored with no limit, whatever the page\'s limit is now', rr && rr.scores.units === 10, rr ? String(rr.scores.units) : 'null');
+}
+
+/* S22: the capture sets mirror the paper specimen sheets (Eva, Dec 4): join
+   contexts, confusable pairs (read with L7's distinguishability), word endings,
+   capital into lowercase, her ampersand and signature; the isolated sets kept. */
+function partTwentyTwo(C) {
+  const set = (id) => C.SPECIMEN_SETS.find((x) => x.id === id);
+  const texts = (id) => (set(id) ? set(id).prompts.map((p) => p.text).join(' ') : 'missing');
+  check('S22 the isolated sets are kept as they were (lowercase, capitals, figures, punctuation)',
+    texts('lower') === 'abcdefghijklmnopqrstuvwxyz'.split('').join(' ') && texts('upper') === 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').join(' ') &&
+    texts('figures') === '0 1 2 3 4 5 6 7 8 9' && texts('punct') === '. , ; : ! ? \' " - ( ) & @ /');
+  check('S22 the join contexts are the sheet\'s: th ch sh wh ph gh / ck ng nk qu / fi fl ff ffi / ti ci si', texts('joins') === 'th ch sh wh ph gh ck ng nk qu fi fl ff ffi ti ci si', texts('joins'));
+  check('S22 the word endings are the sheet\'s twelve', texts('endings') === 'time ones many hand most work very going well after under half', texts('endings'));
+  check('S22 capital into lowercase: Th Wh Ch Sh Ph, then proper nouns', /^Th Wh Ch Sh Ph( [A-Z][a-z]+)+$/.test(texts('caps')), texts('caps'));
+  const pairs = set('pairs');
+  const pairOf = (t) => (pairs.prompts.find((p) => p.text === t) || {}).pair || [];
+  check('S22 the confusable pairs: rn/m, cl/d, vv/w, ri/n, ii/n, each prompt naming its partners',
+    texts('pairs') === 'rn m cl d vv w ri n ii' && pairOf('rn').join() === 'pairs-m' && pairOf('n').join() === 'pairs-ri,pairs-ii' && pairOf('ii').join() === 'pairs-n', texts('pairs'));
+  const marks = set('marks');
+  check('S22 her ampersand and her signature are capture items in their own right (the signature cut at wide gaps, as L9 cuts it)',
+    marks && marks.prompts.length === 2 && marks.prompts[0].text === '&' && marks.prompts[1].scoring === 'signature' && C.promptDrill(marks.prompts[1]).scoring === 'signature');
+  const ids = C.SPECIMEN_SETS.flatMap((x) => x.prompts.map((p) => p.id));
+  check('S22 every prompt id is unique (it keys the stored specimens)', new Set(ids).size === ids.length, `${ids.length} prompts`);
+  // specimens written from the fixtures, read back through the export and the pair readout
+  const surf = surfaceFor(3, 21);
+  let n = 0;
+  const sp = (promptId, text, reps, opts) => ({ id: `s${n++}`, promptId, set: promptId.split('-')[0], text, repsAsked: reps, createdAt: n,
+    surface: { xh: surf.xh, baselines: surf.baselines, pxPerMm: 5.2, cssWidth: 900, cssHeight: 700 },
+    strokes: write(text, reps, surf, { perRow: 3, fit: 0.3, ...opts }).map((st) => ({ pointerType: 'pen', samples: st.samples })) });
+  const th = C.specimenRecord(sp('joins-th', 'th', 6, {}));
+  const sig = C.specimenRecord(sp('marks-signature', 'your signature', 8, { ...DRILL_OPTS['L9/sig'], fit: undefined }));
+  const thStrokes = MODELS.t.length + MODELS.h.length;
+  check('S22 a join specimen splits into its repetitions (six th, each the t\'s and the h\'s strokes); the signature into eight, cut at wide gaps',
+    th.repetitions.length === 6 && th.repetitions.every((r) => r.strokes.length === thStrokes) && sig.repetitions.length === 8,
+    `${th.repetitions.length} th (${th.repetitions.map((r) => r.strokes.length).join(',')} strokes, want ${thStrokes}), ${sig.repetitions.length} signatures`);
+  const noisy = (seed) => ({ wobble: 0.009, shapeSd: 0.03, seed });
+  const all = [['rn', 3], ['m', 5], ['cl', 3], ['d', 5], ['vv', 3], ['w', 5], ['ri', 3], ['n', 5], ['ii', 7]].map(([t, seed]) => sp(`pairs-${t}`, t, 6, noisy(seed)));
+  const read = C.pairReadout(all);
+  // the fixture's ri is an r beside an i — drawn close to an n, which is the very confusion
+  // the readout exists to say; the other four are written apart
+  const st = (a) => (read.find((r) => r.a === a) || {}).state;
+  check('S22 each confusable pair is read with L7\'s own measure: rn/m, cl/d, vv/w, ii/n distinct; the fixture\'s ri, close to n, said to be the same shape',
+    read.length === 5 && ['rn', 'cl', 'vv', 'ii'].every((a) => st(a) === 'distinct') && st('ri') === 'same', read.map((r) => `${r.a}/${r.b} ${r.state} ${r.r ? r.r.ratio.toFixed(2) : ''}`).join(', '));
+  const asM = C.pairReadout([...all, { ...sp('pairs-rn', 'rn', 6, { ...noisy(3), construction: ['m'] }), createdAt: 999 }]);
+  check('S22 the readout reads the LATEST specimen of each side: an rn written later as m scores as the same shape', asM[0].state === 'same', asM[0].state);
+  const half = C.pairReadout(all.filter((x) => x.promptId !== 'pairs-d'));
+  check('S22 a pair with one side unwritten says which to write', half[1].state === 'missing' && half[1].missing.join() === 'd' && half[0].state === 'distinct');
 }
 
 /* S14: L9, the signature. */
@@ -1524,6 +1574,35 @@ async function partTwo(overrides = {}, only = null) {
     } });
   }
 
+  if (want('P26')) {
+    await browserRun(overrides, { body: async ({ page, base, errors }) => {
+      await page.goto(`${base}/hand.html#/capture`);
+      await page.waitForFunction(() => window.__hand && document.getElementById('captureSets').children.length > 0);
+      const surf = surfaceFor(3, 21);
+      const sp = (promptId, text, seed) => ({ id: `p26-${promptId}`, promptId, set: 'pairs', text, repsAsked: 6, createdAt: seed,
+        surface: { xh: surf.xh, baselines: surf.baselines, pxPerMm: 5.2, cssWidth: 900, cssHeight: 700 },
+        strokes: write(text, 6, surf, { perRow: 3, fit: 0.3, wobble: 0.009, shapeSd: 0.03, seed }).map((st) => ({ pointerType: 'pen', samples: st.samples })) });
+      const list = [sp('pairs-rn', 'rn', 3), sp('pairs-m', 'm', 5)];
+      await page.evaluate((items) => new Promise((res) => {
+        const r = indexedDB.open('em-hand');
+        r.onsuccess = () => { const t = r.result.transaction('specimens', 'readwrite'); for (const x of items) t.objectStore('specimens').put(x); t.oncomplete = res; };
+      }), list);
+      await page.reload();
+      // the panel's heading is drawn whatever it holds: wait on it, then read the pairs (report, never throw)
+      await page.waitForFunction(() => document.querySelector('#capPairs h2') && document.getElementById('captureSets').children.length > 0);
+      const info = await page.evaluate(() => {
+        const at = (k) => document.querySelector(`#capPairs [data-pair="${k}"]`);
+        return { sets: [...document.querySelectorAll('#captureSets h2')].map((h) => h.textContent),
+          rnm: at('rn-m') && at('rn-m').dataset.state, rnmText: at('rn-m') ? at('rn-m').textContent : 'no rn-m line', cld: at('cl-d') ? at('cl-d').textContent : 'no cl-d line' };
+      });
+      check('P26 the capture page lists the new sets (joins, pairs, endings, capital into lowercase, ampersand and signature)',
+        ['Join contexts', 'Confusable pairs', 'Word endings', 'Capital into lowercase', 'Your ampersand and signature'].every((t) => info.sets.some((x) => x.includes(t))), info.sets.join(' | '));
+      check('P26 the confusable pairs are read from the stored specimens: rn/m distinct, cl/d asks for both',
+        info.rnm === 'distinct' && /rn vs m: distinct/.test(info.rnmText) && /cl vs d: write cl and d/.test(info.cld), `${info.rnmText} | ${info.cld}`);
+      check('P26 no page errors', errors.length === 0, errors.join(' | '));
+    } });
+  }
+
   if (want('P24')) {
     await browserRun(overrides, { body: async ({ page, base, cdp, errors }) => {
       await page.goto(`${base}/hand.html#/drill/L9/sig`);
@@ -1805,6 +1884,7 @@ const MUTANTS = [
   { id: 'touch-accepted-as-ink', breaks: ['P6'], from: "if (e.pointerType === 'pen') return true;", to: "if (e.pointerType === 'pen' || e.pointerType === 'touch') return true;" },
   { id: 'samples-thinned-on-capture', breaks: ['P1'], from: 'for (const c of list) a.samples.push(sampleOf(c));', to: 'for (const c of list) { if (a.samples.length % 4 === 2) continue; a.samples.push(sampleOf(c)); }' },
   { id: 'old-attempts-not-rescored', file: 'hand.js', breaks: ['P13'], from: "const { attempts, changed } = rescoreAll(all, { fallbackLimitMs: settings.signatureLimitMs });", to: "const { attempts, changed } = { attempts: all, changed: [] };" },
+  { id: 'capture-pairs-not-shown', file: 'hand.js', breaks: ['P26'], from: "  const pairs = pairReadout(all);", to: "  const pairs = [];" },
   { id: 'the-first-session-is-not-calibrated', file: 'hand.js', breaks: ['P24'], from: "  const calibrating = drill.scoring === 'signature' && !settings.signatureLimitMs;", to: "  const calibrating = false;" },
   { id: 'calibrate-again-does-nothing', file: 'hand.js', breaks: ['P24'], from: "  settings.signatureLimitMs = null; settings.signatureCalibratedAt = null; store.saveSettings(settings);", to: "" },
   { id: 'the-bake-off-keeps-the-ticks', file: 'hand.js', breaks: ['P19'], from: "      const kept = mine.filter((a) => barCrossesAll(a.scores));", to: "      const kept = mine;" },
@@ -1856,6 +1936,9 @@ const SCORE_MUTANTS = [
   { id: 'rescore-reaches-attempts-with-nothing-to-score', file: 'hand-rescore.js', breaks: ['S19 the event reaches', 'S19 an attempt with nothing'], from: "  return versionOf(a) < current && canRescore(a);", to: "  return versionOf(a) < current;" },
   { id: 'rescored-attempts-rescored-again', file: 'hand-rescore.js', breaks: ['S19 the event reaches'], from: "  return versionOf(a) < current && canRescore(a);", to: "  return canRescore(a);" },
   { id: 'seam-not-drawn', file: 'hand-progress.js', breaks: ['S19 the chart draws the seam'], from: "  for (const sm of series.seams || []) {", to: "  for (const sm of []) {" },
+  { id: 'pairs-read-against-themselves', file: 'hand-capture.js', breaks: ['S22 each confusable pair'], from: "    const r = distinguishability(specimenUnits(A), specimenUnits(B));", to: "    const r = distinguishability(specimenUnits(A), specimenUnits(A));" },
+  { id: 'pairs-read-the-first-specimen', file: 'hand-capture.js', breaks: ['S22 the readout reads the LATEST'], from: "if (!cur || sp.createdAt > cur.createdAt) latest.set(sp.promptId, sp);", to: "if (!cur) latest.set(sp.promptId, sp);" },
+  { id: 'signature-prompt-cut-as-letters', file: 'hand-capture.js', breaks: ['S22 her ampersand'], from: "kind: p.text.length > 1 && !p.scoring ? 'word' : 'letter', text: p.text, reps: p.reps, ...(p.scoring ? { scoring: p.scoring } : {}) };", to: "kind: p.text.length > 1 ? 'word' : 'letter', text: p.text, reps: p.reps };" },
   { id: 'svg-path-thinned', file: 'hand-capture.js', breaks: ['S8 every derived SVG path'], from: 'for (let i = 0; i < samples.length; i++) {\n    const [x, y] = toLocal(samples[i]);', to: 'for (let i = 0; i < samples.length; i += 2) {\n    const [x, y] = toLocal(samples[i]);' },
   { id: 'strokes-ordered-by-position', file: 'hand-capture.js', breaks: ['S8 a t'], from: 'const orders = u.strokes.map((s) => s.index).sort((a, b) => a - b);', to: 'const orders = [...u.strokes].sort((a, b) => a.bb.x0 - b.bb.x0).map((s) => s.index);' },
   { id: 'pressure-and-tilt-dropped', file: 'hand-capture.js', breaks: ['S8 every raw sample'], from: '    samples: s.samples,\n  }));', to: '    samples: s.samples.map((q) => q.slice(0, 3)),\n  }));' },

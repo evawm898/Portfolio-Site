@@ -13,7 +13,7 @@ import { createSurface, traceStroke, inkStyle, drawRules, ruledRows, viewportSeg
 import { scoreAttempt, segment, unitsOf, LABELS, SCORING_VERSION, distinguishability, bakeOff, BAKEOFF_MIN, barCrossesAll, SIG_CALIBRATION_REPS, signatureCalibration } from './hand-score.js';
 import { LESSONS, findLesson, findDrill, drillKey, ZONES } from './hand-lessons.js';
 import * as store from './hand-store.js';
-import { SPECIMEN_SETS, findPrompt, nextPrompt, promptDrill, specimenExport } from './hand-capture.js';
+import { SPECIMEN_SETS, findPrompt, nextPrompt, promptDrill, specimenExport, pairReadout } from './hand-capture.js';
 import { weeklySeries, chartSvg, versionBreaks, METRICS, METRIC_LABELS, dailyCounts, streak } from './hand-progress.js';
 import { rescoreAll, scoresOf, scoredDrill } from './hand-rescore.js';
 
@@ -342,6 +342,15 @@ async function renderCapture() {
     host.append(div);
   }
   $('capStatus').textContent = `${all.length} specimen${all.length === 1 ? '' : 's'} in this browser`;
+  // the confusable pairs, read as L7 reads them: latest specimen of each side
+  const pairs = pairReadout(all);
+  $('capPairs').innerHTML = '<h2>Reading the confusable pairs</h2><p>Your latest specimen of each side, read as L7 reads its pairs.</p>' + pairs.map((p) => {
+    const t = p.state === 'missing' ? `${p.a} vs ${p.b}: write ${p.missing.join(' and ')} to read this pair.`
+      : p.state === 'few' ? `${p.a} vs ${p.b}: too few repetitions to read.`
+        : p.state === 'distinct' ? `${p.a} vs ${p.b}: distinct — ${(100 * p.r.cross).toFixed(1)}% of letter size apart, ${p.r.ratio.toFixed(1)}× the spread of your own repetitions (distinct needs 2×).`
+          : `${p.a} vs ${p.b}: score as the same shape — only ${p.r.ratio.toFixed(1)}× the spread of your own repetitions (distinct needs 2×). A reader could take one for the other.`;
+    return `<p class="hd-cap-pair" data-pair="${esc(p.a)}-${esc(p.b)}" data-state="${p.state}">${esc(t)}</p>`;
+  }).join('');
 }
 $('capExport').addEventListener('click', async () => {
   const doc = specimenExport(await store.listSpecimens(), settings);

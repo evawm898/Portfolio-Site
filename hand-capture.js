@@ -37,7 +37,7 @@
    millimetres from the repetition's left edge (x) and its row's baseline (y,
    DOWN, as SVG draws: an ascender is negative, a descender positive). */
 
-import { segment, unitsOf } from './hand-score.js';
+import { segment, unitsOf, distinguishability } from './hand-score.js';
 import { FIELDS } from './hand-score.js';
 
 export const SPECIMEN_FORMAT = 'em-hand-specimens';
@@ -45,8 +45,21 @@ export const SPECIMEN_SCHEMA = 1;
 export const SPECIMEN_REPS = 6;
 
 /* The prompt sets. Data: edit freely. A prompt id is stable (it keys the stored
-   specimens), so rename the text, never the id. */
+   specimens), so rename the text, never the id. They mirror the three paper
+   specimen sheets (Eva, Dec 4): the isolated letters are the easy half; the
+   join contexts, the word endings and capital-into-lowercase are where the font
+   lives. A confusable prompt names its PARTNER prompts (`pair`), and the
+   capture page reads each pair with L7's own distinguishability. The signature
+   prompt is cut at wide gaps, as L9 cuts it (`scoring: 'signature'`). */
 const chars = (set, s, reps = SPECIMEN_REPS) => s.split('').map((c) => ({ id: `${set}-${c.codePointAt(0).toString(16)}`, set, text: c, reps }));
+const words = (set, list, reps = 4) => list.map((w) => ({ id: `${set}-${w.toLowerCase()}`, set, text: w, reps }));
+const CONFUSABLE = [['rn', 'm'], ['cl', 'd'], ['vv', 'w'], ['ri', 'n'], ['ii', 'n']];
+const confusables = () => {
+  const order = [];
+  for (const pr of CONFUSABLE) for (const t of pr) if (!order.includes(t)) order.push(t);
+  return order.map((t) => ({ id: `pairs-${t}`, set: 'pairs', text: t, reps: SPECIMEN_REPS,
+    pair: CONFUSABLE.filter((pr) => pr.includes(t)).map((pr) => `pairs-${pr[0] === t ? pr[1] : pr[0]}`) }));
+};
 export const SPECIMEN_SETS = [
   { id: 'lower', title: 'Lowercase', prompts: chars('lower', 'abcdefghijklmnopqrstuvwxyz') },
   { id: 'upper', title: 'Capitals', prompts: chars('upper', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') },
@@ -55,6 +68,14 @@ export const SPECIMEN_SETS = [
   { id: 'words', title: 'Words (joins and spacing)', prompts: [
     'the', 'and', 'minimum', 'hand', 'sphinx', 'quartz', 'judge', 'vow', 'black', 'jumps',
   ].map((w) => ({ id: `words-${w}`, set: 'words', text: w, reps: 4 })) },
+  { id: 'joins', title: 'Join contexts', prompts: words('joins', ['th', 'ch', 'sh', 'wh', 'ph', 'gh', 'ck', 'ng', 'nk', 'qu', 'fi', 'fl', 'ff', 'ffi', 'ti', 'ci', 'si'], SPECIMEN_REPS) },
+  { id: 'pairs', title: 'Confusable pairs', prompts: confusables() },
+  { id: 'endings', title: 'Word endings', prompts: words('endings', ['time', 'ones', 'many', 'hand', 'most', 'work', 'very', 'going', 'well', 'after', 'under', 'half']) },
+  { id: 'caps', title: 'Capital into lowercase', prompts: words('caps', ['Th', 'Wh', 'Ch', 'Sh', 'Ph', 'London', 'Paris', 'Monday', 'January', 'Kyoto', 'Quebec'], SPECIMEN_REPS) },
+  { id: 'marks', title: 'Your ampersand and signature', prompts: [
+    { id: 'marks-amp', set: 'marks', text: '&', reps: 8 },
+    { id: 'marks-signature', set: 'marks', text: 'your signature', reps: 8, scoring: 'signature' },
+  ] },
 ];
 export function findPrompt(id) {
   for (const s of SPECIMEN_SETS) { const p = s.prompts.find((x) => x.id === id); if (p) return p; }
@@ -66,7 +87,28 @@ export function nextPrompt(id) {
   return i >= 0 && i + 1 < all.length ? all[i + 1] : null;
 }
 /* A prompt as the segmenter reads it: one character is a letter, more a word. */
-export function promptDrill(p) { return { kind: p.text.length > 1 ? 'word' : 'letter', text: p.text, reps: p.reps }; }
+export function promptDrill(p) {
+  return { kind: p.text.length > 1 && !p.scoring ? 'word' : 'letter', text: p.text, reps: p.reps, ...(p.scoring ? { scoring: p.scoring } : {}) };
+}
+/* A stored specimen's repetitions, by the scoring's own segmentation. */
+export function specimenUnits(sp) {
+  const p = findPrompt(sp.promptId) || { text: sp.text, reps: sp.repsAsked };
+  const drill = promptDrill(p);
+  return unitsOf(segment(sp.strokes, { xh: sp.surface.xh, baselines: sp.surface.baselines }, drill), drill);
+}
+/* The confusable pairs read from the latest specimen of each side, with L7's
+   distinguishability: { a, b, state: 'missing' | 'few' | 'distinct' | 'same', r }. */
+export function pairReadout(specimens) {
+  const latest = new Map();
+  for (const sp of specimens) { const cur = latest.get(sp.promptId); if (!cur || sp.createdAt > cur.createdAt) latest.set(sp.promptId, sp); }
+  return CONFUSABLE.map(([a, b]) => {
+    const A = latest.get(`pairs-${a}`), B = latest.get(`pairs-${b}`);
+    if (!A || !B) return { a, b, state: 'missing', missing: [A ? null : a, B ? null : b].filter(Boolean) };
+    const r = distinguishability(specimenUnits(A), specimenUnits(B));
+    if (!r) return { a, b, state: 'few' };
+    return { a, b, state: r.distinct ? 'distinct' : 'same', r };
+  });
+}
 
 const r3 = (x) => Math.round(x * 1000) / 1000;
 /* The raw polyline as SVG path data: M at the first sample, L at every other.
@@ -91,7 +133,7 @@ export function specimenRecord(sp) {
   }));
   const geom = { xh: sp.surface.xh, baselines: sp.surface.baselines };
   const ppm = sp.surface.pxPerMm;
-  const drill = promptDrill({ text: sp.text, reps: sp.repsAsked });
+  const drill = promptDrill(findPrompt(sp.promptId) || { text: sp.text, reps: sp.repsAsked });
   const seg = segment(sp.strokes, geom, drill);
   const reps = (drill.kind === 'word' ? seg.reps.map((r) => ({ row: r.row, strokes: r.strokes })) : unitsOf(seg, drill))
     .map((u, index) => {
