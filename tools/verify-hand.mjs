@@ -183,7 +183,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   const C = await import(captureUrl || here('hand-capture.js'));
   const PG = await import(progressUrl || here('hand-progress.js'));
   const RS = await import(rescoreUrl || here('hand-rescore.js'));
-  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); partFourteen(S, L); partFifteen(PG); partSixteen(PG); await partSeventeen(ST); partEighteen(S, L, scoreUrl); partNineteen(S, L, RS, PG); return; }
+  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); partFourteen(S, L); partFifteen(PG); partSixteen(PG); await partSeventeen(ST); partEighteen(S, L, scoreUrl); partNineteen(S, L, RS, PG); partTwenty(S, L, RS); return; }
   const surf = surfaceFor(3, 21);
   const sc = (text, reps, opts, kind) => S.scoreAttempt(write(text, reps, surf, opts), surf, { kind: kind || (text.length > 1 ? 'word' : 'letter'), text: opts.label || text });
   const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
@@ -261,6 +261,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   await partSeventeen(ST);
   partEighteen(S, L, scoreUrl);
   partNineteen(S, L, RS, PG);
+  partTwenty(S, L, RS);
 
   // S4: source discipline
   const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
@@ -774,6 +775,34 @@ function partThirteen(S, Lmod) {
   const thin = S.bakeOff([{ id: 'a', label: 'a', scatters: [0.05, 0.06] }, { id: 'b', label: 'b', scatters: [0.04, 0.05, 0.05] }, { id: 'c', label: 'c', scatters: [] }]);
   check('S13 not settled until every candidate has three attempts; an untried candidate is listed last, never as the leader',
     !thin.settled && thin.leader.id === 'b' && thin.ranked[2].id === 'c' && thin.ranked[2].n === 0 && thin.ranked[2].mean === null);
+}
+
+/* S20: the ampersand's bar (Eva, Dec 4). Both bake-off candidates carry one
+   bar crossing THROUGH the body; her current habit (two ticks with a gap where
+   the body is) is read as such and kept out of the bake-off. */
+function partTwenty(S, Lmod, RS) {
+  const surf = surfaceFor(3, 21);
+  const run = (id, models, o = {}) => S.scoreAttempt(write('&', 8, surf, { perRow: 4, models, ...o }), surf, Lmod.findDrill('L6', id));
+  const kinds = (r) => (r.bar ? r.bar.per.join(',') : 'no record');
+  for (const id of ['amp-e', 'amp-3']) {
+    const d = Lmod.findDrill('L6', id);
+    check(`S20 L6/${id}'s drill note asks for the bar THROUGH the body, never two ticks`, /THROUGH the body/.test(d.note) && /never two ticks/.test(d.note), d.note);
+    const clean = run(id, modelsFor('L6', id)), noisy = run(id, modelsFor('L6', id), { shapeSd: 0.03, wobble: 0.01, seed: 7 });
+    check(`S20 L6/${id}: the candidate's own construction carries the bar through the body in every repetition (clean and noisy)`,
+      clean.bar && clean.bar.through === 8 && clean.bar.n === 8 && noisy.bar && noisy.bar.through === 8 &&
+      clean.notes.includes('The bar crosses through the body in every one of 8.') && S.barCrossesAll(RS.scoresOf(clean)), `${kinds(clean)} / ${kinds(noisy)}`);
+  }
+  const ticks = run('amp-3', { '&': 'amp3ticks' }), ticksNoisy = run('amp-3', { '&': 'amp3ticks' }, { shapeSd: 0.03, wobble: 0.01, seed: 7 });
+  check('S20 two ticks above and below with a gap where the body is are read as ticks, not through, in every repetition (eight units, clean and noisy)',
+    ticks.units.length === 8 && ticks.bar && ticks.bar.ticks === 8 && ticks.bar.through === 0 && ticksNoisy.bar && ticksNoisy.bar.ticks === 8, `${ticks.units.length} units: ${kinds(ticks)} / ${kinds(ticksNoisy)}`);
+  check('S20 the ticks are said plainly and the attempt is kept out of the bake-off',
+    ticks.notes.some((n) => /through the body in 0 of 8; in 8 it is two ticks/.test(n)) && !S.barCrossesAll(RS.scoresOf(ticks)) &&
+    JSON.stringify(RS.scoresOf(ticks).bar) === JSON.stringify({ n: 8, through: 0, ticks: 8 }), ticks.notes.join(' | '));
+  const w = S.scoreAttempt(write('w', 8, surf, { perRow: 4, models: modelsFor('L6', 'w-sharp') }), surf, Lmod.findDrill('L6', 'w-sharp'));
+  check('S20 a drill that is not an ampersand carries no bar record and is never left out by it',
+    w.bar === null && !('bar' in RS.scoresOf(w)) && S.barCrossesAll(RS.scoresOf(w)) && S.barCrossesAll(undefined));
+  const bk = S.bakeOff([{ id: 'a', label: 'a', scatters: [0.02], leftOut: 2 }, { id: 'b', label: 'b', scatters: [] }]);
+  check('S20 the bake-off reports how many attempts each candidate had left out', bk.ranked[0].leftOut === 2 && bk.ranked[1].leftOut === 0);
 }
 
 /* S14: L9, the signature. */
@@ -1461,13 +1490,13 @@ async function partTwo(overrides = {}, only = null) {
 
   if (want('P19')) {
     await browserRun(overrides, { body: async ({ page, base, cdp, errors }) => {
-      const drill = async (id, noise, seed) => {
+      const drill = async (id, noise, seed, text = 'w', models = modelsFor('L6', id)) => {
         await page.goto(`${base}/hand.html#/drill/L6/${id}`);
         await page.waitForFunction(() => window.__hand && __hand.surface && __hand.surface.baselines.length > 0);
         await page.waitForTimeout(100);
         const [ox, oy] = await surfaceOrigin(page);
         const g = await geometry(page);
-        const strokes = write('w', 8, { xh: g.xh, baselines: g.baselines, left: 24 }, { perRow: 4, gap: 1.6, models: modelsFor('L6', id), shapeSd: noise, wobble: noise / 3, seed });
+        const strokes = write(text, 8, { xh: g.xh, baselines: g.baselines, left: 24 }, { perRow: 4, gap: 1.6, models, shapeSd: noise, wobble: noise / 3, seed });
         for (const st of strokes) await penStroke(cdp, st.samples.map((q) => [ox + q[0], oy + q[1]]));
         const total = strokes.reduce((n, st) => n + st.samples.length, 0);
         await page.evaluate(() => { __inkReset(); __hand.surface.redraw(); });
@@ -1481,6 +1510,11 @@ async function partTwo(overrides = {}, only = null) {
       const bake = await page.textContent('#fbNotes .hd-bake');
       check('P19 both candidates\' ink is raw (vertices === samples, no curve)', inkA && inkB);
       check('P19 the candidate\'s feedback carries the ranking (sharp ahead of round, rising untried, not settled)', /^w bake-off so far: sharp .* · round .* · rising not tried — not settled/.test(bake), bake);
+      // her current habit: the 3-like & with the bar as two ticks — scored, told, and left out of the bake-off
+      const inkT = await drill('amp-3', 0.01, 3, '&', { '&': 'amp3ticks' });
+      const tick = await page.evaluate(() => [...document.querySelectorAll('#fbNotes li')].map((li) => li.textContent).join(' | '));
+      check('P19 an ampersand drawn with two ticks: raw ink, the ticks said, and the bake-off line says it is left out',
+        inkT && /in 8 it is two ticks/.test(tick) && /Left out \(bar not through the body\): opening left 1/.test(tick), tick);
       // an attempt from another scoring version with a perfect scatter must not be counted
       await page.evaluate(() => new Promise((res) => {
         const r = indexedDB.open('em-hand');
@@ -1498,6 +1532,7 @@ async function partTwo(overrides = {}, only = null) {
       check('P19 the lesson page ranks the candidates by shape scatter, steadier first, and says it is not settled',
         /Lowest shape scatter so far: sharp/.test(panel) && /sharp [\d.]+% \(1 attempt\) · round [\d.]+% \(1 attempt\)/.test(panel) && /not settled until every candidate has 3 attempts/.test(panel), panel);
       check('P19 an attempt from another scoring version is not counted (rising still "not tried")', /rising not tried/.test(panel) && /& — No attempts yet/.test(panel), panel);
+      check('P19 the lesson page leaves out the ampersand whose bar did not cross the body, and says so', /& — No attempts yet/.test(panel) && /Left out: opening left 1 attempt\(s\) whose bar did not cross the body/.test(panel), panel);
       check('P19 no page errors', errors.length === 0, errors.join(' | '));
     } });
   }
@@ -1676,10 +1711,11 @@ const MUTANTS = [
   { id: 'touch-accepted-as-ink', breaks: ['P6'], from: "if (e.pointerType === 'pen') return true;", to: "if (e.pointerType === 'pen' || e.pointerType === 'touch') return true;" },
   { id: 'samples-thinned-on-capture', breaks: ['P1'], from: 'for (const c of list) a.samples.push(sampleOf(c));', to: 'for (const c of list) { if (a.samples.length % 4 === 2) continue; a.samples.push(sampleOf(c)); }' },
   { id: 'old-attempts-not-rescored', file: 'hand.js', breaks: ['P13'], from: "const { attempts, changed } = rescoreAll(all, { fallbackLimitMs: settings.signatureLimitS * 1000 });", to: "const { attempts, changed } = { attempts: all, changed: [] };" },
+  { id: 'the-bake-off-keeps-the-ticks', file: 'hand.js', breaks: ['P19'], from: "      const kept = mine.filter((a) => barCrossesAll(a.scores));", to: "      const kept = mine;" },
   { id: 'attempt-left-unstamped', file: 'hand.js', breaks: ['P13'], from: '    scoringVersion: result.version,\n', to: '' },
   { id: 'trend-compares-across-versions', file: 'hand.js', breaks: ['P13'], from: 'const same = before.filter((x) => store.versionOf(x) === v);', to: 'const same = before;' },
   { id: 'pair-read-against-itself', file: 'hand.js', breaks: ['P17'], from: "const r = distinguishability(fb.result.units, pr.units);", to: "const r = distinguishability(fb.result.units, fb.result.units);" },
-  { id: 'bakeoff-counts-other-versions', file: 'hand.js', breaks: ['P19'], from: "const scatters = list.filter((a) => store.versionOf(a) === SCORING_VERSION)", to: "const scatters = list" },
+  { id: 'bakeoff-counts-other-versions', file: 'hand.js', breaks: ['P19'], from: "const mine = list.filter((a) => store.versionOf(a) === SCORING_VERSION);", to: "const mine = list;" },
   { id: 'capture-scores-the-writing', file: 'hand.js', breaks: ['P14'], from: '  if (current.capture) { await saveSpecimen(); return; }\n', to: '' },
   { id: 'daily-target-not-read', file: 'hand.js', breaks: ['P22'], from: "streak(dailyCounts(attempts), settings.dailyTarget, Date.now())", to: "streak(dailyCounts(attempts), 3, Date.now())" },
   { id: 'progress-ignores-the-lesson-filter', file: 'hand.js', breaks: ['P21'], from: "const series = weeklySeries(attempts, (a) => !sel.value || String(a.drillKey).startsWith(`${sel.value}/`));", to: "const series = weeklySeries(attempts, () => true);" },
@@ -1709,6 +1745,9 @@ const SCORE_MUTANTS = [
   { id: 'words-cut-by-count', breaks: ['S11 six JOINED rn'], from: "reps.push(...(asked && Math.abs(a.length - asked) < Math.abs(b.length - asked) ? a : b));", to: "reps.push(...b);" },
   { id: 'distinct-on-cross-alone', breaks: ['S11 a set read against another set'], from: "const ref = Math.max(wA, wB, SHAPE_FLOOR);", to: "const ref = SHAPE_FLOOR;" },
   { id: 'word-width-from-its-first-letter', breaks: ['S12 the word width'], from: "for (const c of r.letters) for (const st of c.strokes) { x0 = Math.min(x0, st.bb.x0); x1 = Math.max(x1, st.bb.x1); }", to: "for (const c of r.letters.slice(0, 1)) for (const st of c.strokes) { x0 = Math.min(x0, st.bb.x0); x1 = Math.max(x1, st.bb.x1); }" },
+  { id: 'the-bar-never-crosses', breaks: ['S20 L6/amp-e: the candidate', 'S20 L6/amp-3: the candidate'], from: "    if (segCross(s.uv[i - 1], s.uv[i], body[j - 1], body[j])) return { kind: 'through' };", to: "    if (false && segCross(s.uv[i - 1], s.uv[i], body[j - 1], body[j])) return { kind: 'through' };" },
+  { id: 'ticks-read-as-through', breaks: ['S20 two ticks', 'S20 the ticks are said'], from: "  return { kind: above && below ? 'ticks' : 'apart' };", to: "  return { kind: above && below ? 'through' : 'apart' };" },
+  { id: 'the-bar-record-is-not-stored', file: 'hand-rescore.js', breaks: ['S20 the ticks are said'], from: "    ...(result.bar ? { bar: { n: result.bar.n, through: result.bar.through, ticks: result.bar.ticks } } : {}),\n", to: '' },
   { id: 'bakeoff-ranks-the-least-consistent-first', breaks: ['S13 the bake-off ranks'], from: "const tried = rows.filter((r) => r.n).sort((a, b) => a.mean - b.mean);", to: "const tried = rows.filter((r) => r.n).sort((a, b) => b.mean - a.mean);" },
   { id: 'signature-scored-as-letters', breaks: ['S14 L9 is playable'], from: "  if (drill.scoring === 'signature') return scoreSignature(strokes, surface, drill, seg);\n", to: "" },
   { id: 'time-limit-not-enforced', breaks: ['S14 three of eight'], from: "const inside = all.filter((u, i) => durations[i] <= limit);", to: "const inside = all.filter(() => true);" },

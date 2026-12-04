@@ -62,6 +62,9 @@ export const MODELS = {
   ampe: [[[0.55, 0.92], [0.35, 1.02], [0.12, 0.95], [0.08, 0.75], [0.3, 0.55], [0.08, 0.4], [0.05, 0.15], [0.25, 0], [0.55, 0.08]], [[0.32, 1.25], [0.32, -0.25]]],
 };
 MODELS.amp3 = MODELS.ampe.map((st) => st.map(([u, v]) => [0.6 - u, v]));       // the same form, mirrored
+// Eva's current habit (Dec 4): the 3-like body with its bar as two ticks, above
+// and below, and a gap where the body is — the defect the bake-off must not measure
+MODELS.amp3ticks = [MODELS.amp3[0], [[0.28, 1.45], [0.28, 1.1]], [[0.28, -0.08], [0.28, -0.42]]];
 // L9: a signature — a capital, a joined run, a flourish under it (one mark).
 MODELS.sig = [
   [[0.5, 1.6], [0.15, 1.75], [0.02, 1.4], [0.25, 0.95], [0.05, 0.6], [0.1, 0.1], [0.45, 0.05]],

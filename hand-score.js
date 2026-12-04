@@ -574,6 +574,43 @@ export function bowlOf(cluster) {
   }
   return { width: width / H, clock, turn };
 }
+/* The ampersand's bar (L6). Descriptive, a note, not a scored metric. The
+   BODY is the longest stroke; every other stroke (dots included: a short tick
+   is still a mark) is bar. The bar is THROUGH when one of its segments crosses
+   one of the body's; otherwise it is TICKS when it stands both above and below
+   the body's middle without touching it (two marks with a gap where the body
+   is), APART when it misses the body some other way, and NONE when the letter
+   is one stroke. Eva's ruling (Dec 4): both bake-off candidates are drilled
+   with the bar through, so the bake-off compares only attempts whose bar
+   crossed in every repetition (hand.js), and the orientation is the one thing
+   measured. */
+function segCross(a, b, c, d) {
+  const o = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0]);
+  const d1 = o(c, d, a), d2 = o(c, d, b), d3 = o(a, b, c), d4 = o(a, b, d);
+  return ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0)) && ((d3 > 0 && d4 < 0) || (d3 < 0 && d4 > 0));
+}
+export function barOf(unit) {
+  const strokes = unit.strokes.filter((s) => s.uv.length);
+  if (strokes.length < 2) return { kind: 'none' };
+  let bi = 0;
+  strokes.forEach((s, i) => { if (s.len > strokes[bi].len) bi = i; });
+  const body = strokes[bi].uv, bars = strokes.filter((_, i) => i !== bi);
+  for (const s of bars) for (let i = 1; i < s.uv.length; i++) for (let j = 1; j < body.length; j++)
+    if (segCross(s.uv[i - 1], s.uv[i], body[j - 1], body[j])) return { kind: 'through' };
+  let lo = Infinity, hi = -Infinity;
+  for (const p of body) { if (p[1] < lo) lo = p[1]; if (p[1] > hi) hi = p[1]; }
+  const mid = (lo + hi) / 2;
+  const above = bars.some((s) => s.uv.every((p) => p[1] > mid)), below = bars.some((s) => s.uv.every((p) => p[1] < mid));
+  return { kind: above && below ? 'ticks' : 'apart' };
+}
+/* An attempt's stored bar record (scoresOf): does it carry the bar through in
+   every repetition? An attempt with no record (not an ampersand, or stored
+   before the record existed) is not judged by it. */
+export function barCrossesAll(scores) {
+  const b = scores && scores.bar;
+  return !b || (b.n > 0 && b.through === b.n);
+}
+
 /* The bake-off (L6). Each candidate construction carries the shape scatter of
    every attempt at it (under ONE scoring version); the ranking is by the mean,
    lowest first — the most consistent. It is a measurement, never a choice: the
@@ -581,7 +618,7 @@ export function bowlOf(cluster) {
    BAKEOFF_MIN attempts. */
 export const BAKEOFF_MIN = 3;
 export function bakeOff(candidates) {
-  const rows = candidates.map((c) => ({ id: c.id, label: c.label, n: c.scatters.length, mean: c.scatters.length ? mean(c.scatters) : null }));
+  const rows = candidates.map((c) => ({ id: c.id, label: c.label, n: c.scatters.length, mean: c.scatters.length ? mean(c.scatters) : null, leftOut: c.leftOut || 0 }));
   const tried = rows.filter((r) => r.n).sort((a, b) => a.mean - b.mean);
   const untried = rows.filter((r) => !r.n);
   return { ranked: [...tried, ...untried], leader: tried.length ? tried[0] : null, settled: rows.every((r) => r.n >= BAKEOFF_MIN) };
@@ -972,6 +1009,18 @@ export function scoreAttempt(strokes, surface, drill) {
         desc ? `the descender falls ${fmt(mean(deps), 2)} x-heights below where the letter sits, ±${fmt(sd(deps), 2)}` : null].filter(Boolean).join('; ');
       notes.push(ph.charAt(0).toUpperCase() + ph.slice(1) + '.');
     }
+  }
+
+  // the ampersand's bar (descriptive): through the body, or not
+  out.bar = null;
+  if (drill.text === '&' && units.length) {
+    const per = units.map((u) => barOf(u).kind);
+    const n = per.length, through = per.filter((k) => k === 'through').length, ticks = per.filter((k) => k === 'ticks').length;
+    out.bar = { per, n, through, ticks };
+    if (through === n) notes.push(`The bar crosses through the body in every one of ${n}.`);
+    else notes.push(`The bar crosses through the body in ${through} of ${n}` +
+      (ticks ? `; in ${ticks} it is two ticks, above and below, with a gap where the body is` : '') +
+      '. Draw it through the body: the bake-off compares only attempts whose bar crosses in every one.');
   }
 
   // diagonals (descriptive): every L4-family letter
