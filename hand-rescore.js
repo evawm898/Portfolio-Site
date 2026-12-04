@@ -37,6 +37,7 @@ export function scoresOf(result) {
     headline: result.headline,
     units: result.units.length,
     metrics: Object.fromEntries(Object.entries(result.metrics).map(([k, m]) => [k, { score: m.score, value: m.value }])),
+    ...(result.bar ? { bar: { n: result.bar.n, through: result.bar.through, ticks: result.bar.ticks } } : {}),
   };
 }
 export function canRescore(a) {

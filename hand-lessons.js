@@ -113,8 +113,8 @@ export const LESSONS = [
       { id: 'w-sharp', kind: 'letter', text: 'w', reps: 8, note: 'Sharp, built from your own v: down, up, down, up, every turn a point.', variant: 'sharp' },
       { id: 'w-round', kind: 'letter', text: 'w', reps: 8, note: 'Round, at full height: the turns at the baseline rounded, the middle up to the dashed line.', variant: 'round' },
       { id: 'w-rise', kind: 'letter', text: 'w', reps: 8, note: 'Sharp, with a rising final stroke: the last arm lifts past the dashed line.', variant: 'rising' },
-      { id: 'amp-e', kind: 'letter', text: '&', reps: 8, note: 'The epsilon form opening to the right (ε), then the stroke through it.', variant: 'opening right' },
-      { id: 'amp-3', kind: 'letter', text: '&', reps: 8, note: 'The epsilon form opening to the left (like a 3), then the stroke through it.', variant: 'opening left' },
+      { id: 'amp-e', kind: 'letter', text: '&', reps: 8, note: 'The epsilon form opening to the right (ε), then the bar: one vertical stroke crossing THROUGH the body, never two ticks with a gap.', variant: 'opening right' },
+      { id: 'amp-3', kind: 'letter', text: '&', reps: 8, note: 'The epsilon form opening to the left (like a 3), then the bar: one vertical stroke crossing THROUGH the body, never two ticks with a gap.', variant: 'opening left' },
     ],
   },
   {

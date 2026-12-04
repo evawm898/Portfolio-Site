@@ -10,7 +10,7 @@
      #/calibrate, #/settings */
 
 import { createSurface, traceStroke, inkStyle, drawRules, ruledRows, viewportSegments, FIELDS, RULE } from './hand-ink.js';
-import { scoreAttempt, segment, unitsOf, LABELS, SCORING_VERSION, distinguishability, bakeOff, BAKEOFF_MIN } from './hand-score.js';
+import { scoreAttempt, segment, unitsOf, LABELS, SCORING_VERSION, distinguishability, bakeOff, BAKEOFF_MIN, barCrossesAll } from './hand-score.js';
 import { LESSONS, findLesson, findDrill, drillKey, ZONES } from './hand-lessons.js';
 import * as store from './hand-store.js';
 import { SPECIMEN_SETS, findPrompt, nextPrompt, promptDrill, specimenExport } from './hand-capture.js';
@@ -196,9 +196,12 @@ async function bakeoffResults(lesson) {
       const d = findDrill(lesson.id, id);
       let list = [];
       try { list = await store.listAttempts(drillKey(lesson.id, id)); } catch { /* none */ }
-      const scatters = list.filter((a) => store.versionOf(a) === SCORING_VERSION)
-        .map((a) => a.scores && a.scores.metrics && a.scores.metrics.shape && a.scores.metrics.shape.value).filter((x) => Number.isFinite(x));
-      cands.push({ id, label: d.variant || id, scatters });
+      const mine = list.filter((a) => store.versionOf(a) === SCORING_VERSION);
+      // an ampersand attempt whose bar did not cross the body in every repetition
+      // is left out (Eva, Dec 4): the bake-off measures the orientation alone
+      const kept = mine.filter((a) => barCrossesAll(a.scores));
+      const scatters = kept.map((a) => a.scores && a.scores.metrics && a.scores.metrics.shape && a.scores.metrics.shape.value).filter((x) => Number.isFinite(x));
+      cands.push({ id, label: d.variant || id, scatters, leftOut: mine.length - kept.length });
     }
     out.push({ group: g, result: bakeOff(cands) });
   }
@@ -210,7 +213,11 @@ function bakeoffLine({ group, result }) {
     ? `Most consistent ${group.label} so far: <b>${esc(result.leader.label)}</b> — the lowest shape scatter, every candidate at ${BAKEOFF_MIN}+ attempts.`
     : result.leader ? `Lowest shape scatter so far: ${esc(result.leader.label)} — not settled until every candidate has ${BAKEOFF_MIN} attempts.`
       : `No attempts yet.`;
-  return `<p><b>${esc(group.label)}</b> — ${head}</p><p>${esc(parts.join(' · '))}</p>`;
+  return `<p><b>${esc(group.label)}</b> — ${head}</p><p>${esc(parts.join(' · '))}</p>` + leftOutLine(result);
+}
+function leftOutLine(result) {
+  const lo = result.ranked.filter((r) => r.leftOut);
+  return lo.length ? `<p class="hd-bake-out">${esc(`Left out: ${lo.map((r) => `${r.label} ${r.leftOut}`).join(', ')} attempt(s) whose bar did not cross the body in every repetition. Both candidates are drilled with the bar through, so only the orientation differs.`)}</p>` : '';
 }
 async function renderBakeoff(lesson) {
   const host = $('bakeoff');
@@ -469,7 +476,8 @@ async function enterReview(id) {
     const r = (await bakeoffResults({ ...les, bakeoff: [grp] }))[0];
     const li = document.createElement('li');
     li.className = 'hd-bake';
-    li.textContent = `${grp.label} bake-off so far: ` + r.result.ranked.map((x) => (x.n ? `${x.label} ${(100 * x.mean).toFixed(1)}% (${x.n})` : `${x.label} not tried`)).join(' · ') + (r.result.settled ? '.' : ` — not settled until each has ${BAKEOFF_MIN} attempts.`);
+    li.textContent = `${grp.label} bake-off so far: ` + r.result.ranked.map((x) => (x.n ? `${x.label} ${(100 * x.mean).toFixed(1)}% (${x.n})` : `${x.label} not tried`)).join(' · ') + (r.result.settled ? '.' : ` — not settled until each has ${BAKEOFF_MIN} attempts.`) +
+      (r.result.ranked.some((x) => x.leftOut) ? ` Left out (bar not through the body): ${r.result.ranked.filter((x) => x.leftOut).map((x) => `${x.label} ${x.leftOut}`).join(', ')}.` : '');
     $('fbNotes').append(li);
   }
   setMode('all');
@@ -692,6 +700,8 @@ function captionFor(replay) {
   }
   const dg = r.diagonals && r.diagonals.per[i];
   if (dg && dg.length) bits.push(`diagonals ${dg.map((a) => `${a < 0 ? '\\' : '/'} ${Math.abs(a).toFixed(1)}°`).join(', ')}`);
+  const bk = r.bar && r.bar.per[i];
+  if (bk && bk !== 'none') bits.push(bk === 'through' ? 'bar through' : bk === 'ticks' ? 'bar in two ticks' : 'bar off the body');
   const bw = r.bowl && r.bowl.per[i];
   if (bw && bw.length) bits.push(`bowl ${bw.map((b) => b.width.toFixed(2)).join(', ')} of its height wide${bw.some((b) => b.turn < 0) ? ', clockwise' : ''}`);
   if (c) bits.push(`${c.count} stroke${c.count === 1 ? '' : 's'} (${c.order})`);
