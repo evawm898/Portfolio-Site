@@ -532,7 +532,7 @@ function partNineteen(S, Lmod, RS, PG) {
   let all = null;
   try { all = RS.rescoreAll([unstamped, empty, lost, r]); } catch (e) { err = e; }
   check('S19 the event reaches every older attempt it can (an unstamped one too), once: a rescored attempt is not rescored again',
-    !!all && all.changed.length === 1 && all.changed[0].id === 'r0' && all.changed[0].rescored[0].from === 0 && all.attempts[3] === r, all ? all.changed.map((a) => a.id).join(',') : String(err));
+    !!all && all.changed.length === 1 && all.changed[0].id === 'r0' && all.changed[0].rescored?.[0]?.from === 0 && all.attempts[3] === r, all ? all.changed.map((a) => a.id).join(',') : String(err));
   check('S19 an attempt with nothing to rescore from (no strokes, an unknown drill) is left as it was, under its own version',
     !!all && all.attempts[1] === empty && all.attempts[2] === lost && !RS.needsRescore(empty) && !RS.needsRescore(lost));
   // a signature keeps the limit it was written against
