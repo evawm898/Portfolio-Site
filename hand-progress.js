@@ -99,20 +99,30 @@ const r1 = (x) => Math.round(x * 10) / 10;
 /* One metric's chart. Each version's points are one <path> of straight
    segments (data-version="v"); a version's line never reaches another's.
    A later version's first week carries a dashed break line labelled with it. */
-export function chartSvg(series, metric, { width = 560, height = 150, current } = {}) {
-  const pad = { l: 34, r: 10, t: 14, b: 22 };
+/* Drawn at the width it is shown at (hand.js passes the figure's own width), so
+   one viewBox unit is one CSS pixel and the 11 px labels are 11 px on a phone. */
+const LABEL_PX = 64;
+export function chartSvg(series, metric, { width = 560, height = 160, current } = {}) {
+  const pad = { l: 30, r: 8, t: 14, b: 24 };
   const W = width - pad.l - pad.r, H = height - pad.t - pad.b;
   const weeks = series.weeks, byV = series.metrics[metric] || {};
   const n = weeks.length;
   const xAt = (w) => pad.l + (n <= 1 ? W / 2 : (weeks.indexOf(w) / (n - 1)) * W);
   const yAt = (s) => pad.t + (1 - s / 100) * H;
-  let out = `<svg class="hd-chart" viewBox="0 0 ${width} ${height}" width="100%" role="img" aria-label="${METRIC_LABELS[metric] || metric} by week" data-metric="${metric}">`;
+  let out = `<svg class="hd-chart" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="${METRIC_LABELS[metric] || metric} by week" data-metric="${metric}">`;
   for (const g of [0, 50, 100]) {
     out += `<line class="hd-chart-grid" x1="${pad.l}" x2="${pad.l + W}" y1="${r1(yAt(g))}" y2="${r1(yAt(g))}"/><text class="hd-chart-tick" x="${pad.l - 6}" y="${r1(yAt(g)) + 3}" text-anchor="end">${g}</text>`;
   }
+  // week labels: as many as fit (LABEL_PX each), always the first and the last
   if (n) {
-    out += `<text class="hd-chart-tick" x="${pad.l}" y="${height - 6}">${weeks[0]}</text>`;
-    if (n > 1) out += `<text class="hd-chart-tick" x="${pad.l + W}" y="${height - 6}" text-anchor="end">${weeks[n - 1]}</text>`;
+    const every = n <= 1 ? 1 : Math.max(1, Math.ceil(LABEL_PX / (W / (n - 1))));
+    weeks.forEach((w, i) => {
+      if (i !== n - 1 && i % every) return;
+      if (i !== 0 && i !== n - 1 && (n - 1 - i) < every) return;     // too close to the last
+      const anchor = n > 1 && i === n - 1 ? 'end' : i === 0 ? 'start' : 'middle';
+      out += `<line class="hd-chart-xtick" x1="${r1(xAt(w))}" x2="${r1(xAt(w))}" y1="${pad.t + H}" y2="${pad.t + H + 3}"/>` +
+        `<text class="hd-chart-tick" data-week="${w}" x="${r1(xAt(w))}" y="${height - 5}" text-anchor="${anchor}">${w.slice(5)}</text>`;
+    });
   }
   for (const b of versionBreaks(series)) {
     const x = r1(xAt(b.week));
@@ -121,7 +131,10 @@ export function chartSvg(series, metric, { width = 560, height = 150, current } 
   for (const sm of series.seams || []) {
     const x = r1(xAt(sm.week));
     const left = x > pad.l + W / 2;
-    out += `<g class="hd-chart-seam" data-seam="${sm.from}-${sm.to}"><line x1="${x}" x2="${x}" y1="${pad.t - 4}" y2="${pad.t + H}"/><text x="${left ? x - 3 : x + 3}" y="${pad.t + H - 4}" text-anchor="${left ? 'end' : 'start'}">${left ? '' : '← '}first recorded under v${sm.from}, rescored up to here${left ? ' →' : ''}</text></g>`;
+    // the label goes on the side with room; narrow charts take the short form
+    const room = left ? x - pad.l : pad.l + W - x;
+    const words = room >= 290 ? `first recorded under v${sm.from}, rescored up to here` : `v${sm.from}, rescored up to here`;
+    out += `<g class="hd-chart-seam" data-seam="${sm.from}-${sm.to}"><line x1="${x}" x2="${x}" y1="${pad.t - 4}" y2="${pad.t + H}"/><text x="${left ? x - 3 : x + 3}" y="${pad.t + H - 4}" text-anchor="${left ? 'end' : 'start'}">${left ? '' : '← '}${words}${left ? ' →' : ''}</text></g>`;
   }
   for (const v of series.versions) {
     const pts = byV[v];

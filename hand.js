@@ -142,9 +142,18 @@ async function renderProgress(lessonId) {
       (breaks.length ? ` · scoring changed: ${breaks.map((b) => `v${b.version} from the week of ${b.week}`).join(', ')} — earlier weeks are not compared with later ones` : ` · all under scoring v${series.versions[0]}`) +
       series.seams.map((sm) => ` · ${sm.n} first recorded under v${sm.from}, rescored as v${sm.to} (up to the week of ${sm.week})`).join('')
     : 'No attempts yet.';
+  // each chart drawn at the width it is shown at (one unit = one CSS px), at most 640
+  const width = Math.max(240, Math.min(640, Math.floor($('progCharts').clientWidth || 560)));
   $('progCharts').innerHTML = METRICS.filter((k) => series.metrics[k]).map((k) =>
-    `<figure class="hd-chart-fig"><figcaption>${esc(METRIC_LABELS[k])}</figcaption>${chartSvg(series, k, { current: SCORING_VERSION })}</figure>`).join('');
+    `<figure class="hd-chart-fig"><figcaption>${esc(METRIC_LABELS[k])}</figcaption>${chartSvg(series, k, { current: SCORING_VERSION, width })}</figure>`).join('');
+  progWidth = width;
 }
+let progWidth = 0;
+window.addEventListener('resize', () => {
+  if (current.view !== 'progress') return;
+  const w = Math.max(240, Math.min(640, Math.floor($('progCharts').clientWidth || 560)));
+  if (w !== progWidth) renderProgress(location.hash.split('/')[2]);
+});
 
 /* ----------------------------------------------------------------- home */
 function lessonPassed(lesson) {
