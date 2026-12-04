@@ -15,15 +15,27 @@ import { LESSONS, findLesson, findDrill, drillKey, ZONES } from './hand-lessons.
 import * as store from './hand-store.js';
 import { SPECIMEN_SETS, findPrompt, nextPrompt, promptDrill, specimenExport } from './hand-capture.js';
 import { weeklySeries, chartSvg, versionBreaks, METRICS, METRIC_LABELS, dailyCounts, streak } from './hand-progress.js';
+import { rescoreAll, scoresOf, scoredDrill } from './hand-rescore.js';
 
 const $ = (id) => document.getElementById(id);
 let settings = store.loadSettings();
 let progress = store.loadProgress();
-/* The summary is derived and kept per scoring version: rebuild it when it is
-   from an older shape or was built under another engine. */
-const progressReady = (store.progressIsCurrent(progress) && progress.version === SCORING_VERSION)
-  ? Promise.resolve()
-  : store.listAttempts().then((all) => { progress = store.rebuildProgress(all, SCORING_VERSION); store.saveProgress(progress); }).catch(() => {});
+/* THE RESCORE EVENT (Eva, Dec 4): every stored attempt under an older scoring
+   version that still holds its raw samples is rescored under this one, its
+   first scores kept on it (hand-rescore.js) — on load, and after an import.
+   The summary is derived and kept per scoring version: rebuilt when anything
+   was rescored, when it is from an older shape or was built under another
+   engine. */
+async function migrate(force = false) {
+  const all = await store.listAttempts();
+  const { attempts, changed } = rescoreAll(all, { fallbackLimitMs: settings.signatureLimitS * 1000 });
+  for (const a of changed) await store.putAttempt(a);
+  if (force || changed.length || !(store.progressIsCurrent(progress) && progress.version === SCORING_VERSION)) {
+    progress = store.rebuildProgress(attempts, SCORING_VERSION); store.saveProgress(progress);
+  }
+  return changed.length;
+}
+const progressReady = migrate().catch(() => {});
 /* "5 tries under scoring v0" — the attempts a best does not include, named. */
 function earlierText(p) {
   if (!p || !p.earlier || !p.earlier.length) return '';
@@ -127,7 +139,8 @@ async function renderProgress(lessonId) {
   const breaks = versionBreaks(series);
   $('progSummary').textContent = total
     ? `${total} attempt${total === 1 ? '' : 's'} over ${series.weeks.length} week${series.weeks.length === 1 ? '' : 's'}` +
-      (breaks.length ? ` · scoring changed: ${breaks.map((b) => `v${b.version} from the week of ${b.week}`).join(', ')} — earlier weeks are not compared with later ones` : ` · all under scoring v${series.versions[0]}`)
+      (breaks.length ? ` · scoring changed: ${breaks.map((b) => `v${b.version} from the week of ${b.week}`).join(', ')} — earlier weeks are not compared with later ones` : ` · all under scoring v${series.versions[0]}`) +
+      series.seams.map((sm) => ` · ${sm.n} first recorded under v${sm.from}, rescored as v${sm.to} (up to the week of ${sm.week})`).join('')
     : 'No attempts yet.';
   $('progCharts').innerHTML = METRICS.filter((k) => series.metrics[k]).map((k) =>
     `<figure class="hd-chart-fig"><figcaption>${esc(METRIC_LABELS[k])}</figcaption>${chartSvg(series, k, { current: SCORING_VERSION })}</figure>`).join('');
@@ -359,7 +372,7 @@ $('btnScore').addEventListener('click', async () => {
   if (current.capture) { await saveSpecimen(); return; }
   const { lesson, drill } = current;
   const geom = surfaceGeometry();
-  const scored = drill.scoring === 'signature' ? { ...drill, timeLimitMs: settings.signatureLimitS * 1000 } : drill;
+  const scored = scoredDrill(drill, {}, settings.signatureLimitS * 1000);
   const result = scoreAttempt(surface.strokes, geom, scored);
   const attempt = {
     id: store.newId(),
@@ -377,11 +390,7 @@ $('btnScore').addEventListener('click', async () => {
     input: { coalescedSupported: surface.stats.coalescedSupported, userAgent: navigator.userAgent },
     fields: FIELDS,
     strokes: surface.strokes.map((s) => ({ pointerType: s.pointerType, samples: s.samples })),
-    scores: {
-      headline: result.headline,
-      units: result.units.length,
-      metrics: Object.fromEntries(Object.entries(result.metrics).map(([k, m]) => [k, { score: m.score, value: m.value }])),
-    },
+    scores: scoresOf(result),
   };
   try { await store.putAttempt(attempt); } catch (e) { console.warn('could not store attempt', e); }
   progress = store.recordProgress(progress, attempt, SCORING_VERSION);
@@ -433,7 +442,7 @@ async function enterReview(id) {
   fb.attempt = attempt;
   // Every number on this page is recomputed from the stored raw samples.
   // a signature is rescored under the time limit it was written against
-  const scoredAs = drill.scoring === 'signature' ? { ...drill, timeLimitMs: attempt.timeLimitMs || settings.signatureLimitS * 1000 } : drill;
+  const scoredAs = scoredDrill(drill, attempt, settings.signatureLimitS * 1000);
   fb.result = scoreAttempt(attempt.strokes, { xh: attempt.surface.xh, baselines: attempt.surface.baselines }, scoredAs);
   fb.drill = drill;
   fb.mode = 'all'; fb.index = fb.result.medoid ?? 0;
@@ -442,8 +451,10 @@ async function enterReview(id) {
   $('fbBack').textContent = `← ${lesson ? lesson.title : 'Lesson'}`;
   const recordedV = store.versionOf(attempt);
   const rec = attempt.scores && attempt.scores.headline;
+  const first = attempt.rescored && attempt.rescored[0];
   $('fbEyebrow').textContent = `${attempt.lessonId} · ${drill.text} · ${new Date(attempt.createdAt).toLocaleString()}` +
-    (recordedV !== SCORING_VERSION ? ` · rescored with scoring v${SCORING_VERSION}; recorded as ${rec ?? '—'} under v${recordedV}` : '');
+    (recordedV !== SCORING_VERSION ? ` · rescored with scoring v${SCORING_VERSION}; recorded as ${rec ?? '—'} under v${recordedV}`
+      : first ? ` · rescored with scoring v${SCORING_VERSION} on ${new Date(first.at).toLocaleDateString()}; first recorded as ${(first.scores && first.scores.headline) ?? '—'} under v${first.from}` : '');
   $('fbAgain').href = `#/drill/${attempt.lessonId}/${attempt.drillId}`;
   const next = nextDrill(attempt.lessonId, attempt.drillId);
   $('fbNextDrill').href = next ? `#/drill/${next.lessonId}/${next.drill.id}` : `#/lesson/${attempt.lessonId}`;
@@ -831,8 +842,10 @@ $('dataImport').addEventListener('change', async () => {
     const doc = JSON.parse(await f.text());
     const r = await store.importAll(doc, SCORING_VERSION);
     settings = store.loadSettings(); progress = store.loadProgress();
+    const rescored = await migrate(true);
     $('dataStatus').textContent = `imported ${r.added} attempt${r.added === 1 ? '' : 's'} and ${r.specimensAdded} specimen${r.specimensAdded === 1 ? '' : 's'}; ` +
-      `${r.skipped + r.specimensSkipped} already here${r.invalid ? `; ${r.invalid} not readable, left out` : ''}`;
+      `${r.skipped + r.specimensSkipped} already here${r.invalid ? `; ${r.invalid} not readable, left out` : ''}` +
+      (rescored ? `; ${rescored} rescored under scoring v${SCORING_VERSION} (first scores kept)` : '');
   } catch (e) { $('dataStatus').textContent = `✕ not imported: ${e.message}`; }
   $('dataImport').value = '';
 });

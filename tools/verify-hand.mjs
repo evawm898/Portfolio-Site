@@ -176,13 +176,14 @@ let QUIET = false;
 
 /* ------------------------------------------------------------- part 1 */
 const here = (f) => pathToFileURL(path.join(REPO, f)).href;
-async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl = here('hand-store.js'), captureUrl = here('hand-capture.js'), progressUrl = here('hand-progress.js')) {
+async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl = here('hand-store.js'), captureUrl = here('hand-capture.js'), progressUrl = here('hand-progress.js'), lessonsUrl = here('hand-lessons.js'), rescoreUrl = here('hand-rescore.js')) {
   const S = await import(scoreUrl || here('hand-score.js'));
-  const L = await import(here('hand-lessons.js'));
+  const L = await import(lessonsUrl);
   const ST = await import(storeUrl || here('hand-store.js'));
   const C = await import(captureUrl || here('hand-capture.js'));
   const PG = await import(progressUrl || here('hand-progress.js'));
-  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); partFourteen(S, L); partFifteen(PG); partSixteen(PG); await partSeventeen(ST); return; }
+  const RS = await import(rescoreUrl || here('hand-rescore.js'));
+  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); partFourteen(S, L); partFifteen(PG); partSixteen(PG); await partSeventeen(ST); partEighteen(S, L, scoreUrl); partNineteen(S, L, RS, PG); return; }
   const surf = surfaceFor(3, 21);
   const sc = (text, reps, opts, kind) => S.scoreAttempt(write(text, reps, surf, opts), surf, { kind: kind || (text.length > 1 ? 'word' : 'letter'), text: opts.label || text });
   const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
@@ -206,7 +207,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   isolate('height sd 10%', 'i', { heightSd: 0.1 }, 'xheight');
   isolate('baseline sd 0.1 xh', 'l', { baselineSd: 0.1 }, 'baseline');
   {
-    const r = sc('tilt', 6, { perRow: 3, advanceSd: 0.15 });
+    const r = S.scoreAttempt(write('tilt', 6, surf, { perRow: 3, advanceSd: 0.15 }), surf, { kind: 'word', text: 'tilt', reps: 6 });
     const ms = all(r);
     check(`S1 spacing sd 0.15 xh: moves spacing (${ms.spacing}); slant, height, baseline, construction untouched`, ms.spacing < 85 && ['slant', 'xheight', 'baseline', 'construction'].every((k) => ms[k] === 100), JSON.stringify(ms));
   }
@@ -258,6 +259,8 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   partFifteen(PG);
   partSixteen(PG);
   await partSeventeen(ST);
+  partEighteen(S, L, scoreUrl);
+  partNineteen(S, L, RS, PG);
 
   // S4: source discipline
   const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
@@ -457,14 +460,111 @@ async function partSeven(S, Lmod, ST) {
   check('S7 the summary carries its own shape and the version it was built for', p.schema === ST.PROGRESS_SCHEMA && p.version === 1 && ST.progressIsCurrent(p) && !ST.progressIsCurrent({ drills: {} }));
 }
 
+/* S18: ONE READING PER METRIC (Eva, Dec 4). Under scoring v1 L1–L3 read
+   slant, the baseline and word segmentation by a different code path from
+   L4–L8 (lesson options), and the signature had its own copy of the shape
+   loop. This part fails if either kind of split comes back:
+     a  hand-score.js reads no drill field outside DRILL_FIELDS_READ (content
+        and the signature's mode/limit), and never indexes a drill by name;
+     b  no lesson carries an option (its keys are the curriculum's own), no
+        drill a field outside the curriculum's;
+     c  every metric every ready drill returns IS its reader's answer on the
+        same context (a second path, however close, fails);
+     d  every ready drill scores the same with its non-content fields dropped
+        (a field read by an alias the static scan cannot see). */
+const LESSON_KEYS = ['id', 'title', 'family', 'ready', 'drills', 'bakeoff', 'scoring'];
+const DRILL_KEYS = ['id', 'kind', 'text', 'reps', 'note', 'variant', 'pair', 'scoring'];
+function partEighteen(S, Lmod, scoreUrl) {
+  const src = fs.readFileSync(fileURLToPath(scoreUrl), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '');
+  const read = [...new Set([...src.matchAll(/\bdrill\.([A-Za-z_$][\w$]*)/g)].map((m) => m[1]))];
+  const outside = read.filter((f) => !S.DRILL_FIELDS_READ.includes(f));
+  check('S18 the scoring engine reads no drill field but the content list (text, kind, reps; the signature\'s scoring and timeLimitMs)',
+    outside.length === 0 && !/\bdrill\s*\[/.test(src), outside.length ? `reads ${outside.join(', ')}` : `reads ${read.join(', ')}`);
+  const optioned = Lmod.LESSONS.flatMap((l) => Object.keys(l).filter((k) => !LESSON_KEYS.includes(k)).map((k) => `${l.id}.${k}`));
+  const odd = Lmod.LESSONS.flatMap((l) => l.drills.flatMap((d) => Object.keys(d).filter((k) => !DRILL_KEYS.includes(k)).map((k) => `${l.id}/${d.id}.${k}`)));
+  check('S18 no lesson carries a reading option and no drill a field outside the curriculum\'s', optioned.length === 0 && odd.length === 0, [...optioned, ...odd].slice(0, 6).join(', '));
+  const surf = surfaceFor(3, 21);
+  const notReader = [], moved = [], metricNames = new Set();
+  const same = (a, b) => Object.is(a.value, b.value) && Object.is(a.score, b.score);
+  for (const lesson of Lmod.LESSONS.filter((l) => l.ready)) {
+    for (const d of lesson.drills) {
+      const base = d.kind === 'letter' ? { perRow: 4 } : { perRow: d.kind === 'rhythm' ? 2 : 3, fit: 0.3 };
+      for (const extra of [{}, { wobble: 0.01, slantSd: 2, heightSd: 0.05, baselineSd: 0.03, shapeSd: 0.02, seed: 13 }]) {
+        const strokes = write(d.text, d.reps, surf, { ...base, ...(DRILL_OPTS[`${lesson.id}/${d.id}`] || {}), ...extra, models: modelsFor(lesson.id, d.id) });
+        const r = S.scoreAttempt(strokes, surf, d);
+        if (r.ctx) {
+          for (const [k, m] of Object.entries(r.metrics)) {
+            metricNames.add(k);
+            const reader = S.READERS[k];
+            if (!reader) { notReader.push(`${lesson.id}/${d.id} ${k}: no reader`); continue; }
+            const again = reader({ ...r.ctx, notes: null }).metric;
+            if (!same(m, again)) notReader.push(`${lesson.id}/${d.id} ${k}: scored ${m.value} (${m.score}), reader ${again.value} (${again.score})`);
+          }
+        }
+        const content = Object.fromEntries(S.DRILL_FIELDS_READ.filter((f) => d[f] !== undefined).map((f) => [f, d[f]]));
+        const r2 = S.scoreAttempt(strokes, surf, content);
+        const diff = Object.keys(r.metrics).filter((k) => !r2.metrics[k] || !same(r.metrics[k], r2.metrics[k]));
+        if (diff.length || r.headline !== r2.headline) moved.push(`${lesson.id}/${d.id}: ${diff.join(', ') || 'headline'}`);
+      }
+    }
+  }
+  check(`S18 every metric is its reader's answer on the same context, on every ready drill written perfectly and with noise (${[...metricNames].join(', ')})`,
+    notReader.length === 0 && [...metricNames].every((k) => S.READERS[k]), notReader.slice(0, 3).join(' | '));
+  check('S18 a drill scores the same with every field but its content dropped (no reading option by any route)', moved.length === 0, moved.slice(0, 4).join(', '));
+}
+
+/* S19: the rescore event (Eva, Dec 4) and its seam on the charts. */
+function partNineteen(S, Lmod, RS, PG) {
+  const surf = surfaceFor(3, 21);
+  const V = S.SCORING_VERSION;
+  const strokes = write('n', 8, surf, { perRow: 4, wobble: 0.01, slantSd: 2, seed: 5 });
+  const base = { id: 'r1', drillKey: 'L2/n', lessonId: 'L2', drillId: 'n', text: 'n', kind: 'letter', createdAt: 1764000000000, strokes,
+    surface: { xh: surf.xh, baselines: surf.baselines }, scoringVersion: V - 1, scores: { headline: 12, units: 8, metrics: {} } };
+  const fresh = RS.scoresOf(S.scoreAttempt(strokes, surf, Lmod.findDrill('L2', 'n')));
+  let r = null, err = null;
+  try { r = RS.rescoreAttempt(base, { now: 5 }); } catch (e) { err = e; }
+  check(`S19 an attempt under v${V - 1} is rescored under v${V}: its scores are the engine's on its own raw samples`,
+    !!r && r.scoringVersion === V && JSON.stringify(r.scores) === JSON.stringify(fresh), err ? err.message : JSON.stringify(r && r.scores.headline));
+  check('S19 the first record is kept on it (rescored: from, when, the scores it was recorded with)',
+    !!r && Array.isArray(r.rescored) && r.rescored.length === 1 && r.rescored[0].from === V - 1 && r.rescored[0].at === 5 && r.rescored[0].scores.headline === 12, JSON.stringify(r && r.rescored));
+  const unstamped = { ...base, id: 'r0' }; delete unstamped.scoringVersion;
+  const empty = { ...base, id: 'r2', strokes: [] }, lost = { ...base, id: 'r3', lessonId: 'L99', drillId: 'zz', drillKey: 'L99/zz', text: undefined };
+  let all = null;
+  try { all = RS.rescoreAll([unstamped, empty, lost, r]); } catch (e) { err = e; }
+  check('S19 the event reaches every older attempt it can (an unstamped one too), once: a rescored attempt is not rescored again',
+    !!all && all.changed.length === 1 && all.changed[0].id === 'r0' && all.changed[0].rescored?.[0]?.from === 0 && all.attempts[3] === r, all ? all.changed.map((a) => a.id).join(',') : String(err));
+  check('S19 an attempt with nothing to rescore from (no strokes, an unknown drill) is left as it was, under its own version',
+    !!all && all.attempts[1] === empty && all.attempts[2] === lost && !RS.needsRescore(empty) && !RS.needsRescore(lost));
+  // a signature keeps the limit it was written against
+  const sigDrill = Lmod.findDrill('L9', 'sig');
+  const sigStrokes = write(sigDrill.text, 8, surf, { perRow: 3, ...DRILL_OPTS['L9/sig'], msSlow: { 1: 5, 4: 5, 6: 5 } });
+  const sig = { ...base, id: 's1', drillKey: 'L9/sig', lessonId: 'L9', drillId: 'sig', text: 'signature', strokes: sigStrokes, timeLimitMs: 3000 };
+  let rs = null;
+  try { rs = RS.rescoreAttempt(sig, { fallbackLimitMs: 60000 }); } catch (e) { err = e; }
+  const want = RS.scoresOf(S.scoreAttempt(sigStrokes, surf, { ...sigDrill, timeLimitMs: 3000 }));
+  check('S19 a signature is rescored under the limit it was written against (3 s: five of eight count; not the page\'s current 60 s)', !!rs && want.headline != null && want.units === 5 && JSON.stringify(rs.scores) === JSON.stringify(want), rs ? `${rs.scores.headline} vs ${want.headline}` : String(err));
+  // the seam on the charts
+  const wk = (d) => new Date(2026, 10, d, 12).getTime();
+  const list = [
+    { id: 'a', drillKey: 'L2/n', createdAt: wk(24), scoringVersion: V, rescored: [{ from: V - 1, at: 9, scores: {} }], scores: { headline: 70, metrics: {} } },
+    { id: 'b', drillKey: 'L2/n', createdAt: wk(25), scoringVersion: V, rescored: [{ from: V - 1, at: 9, scores: {} }], scores: { headline: 74, metrics: {} } },
+    { id: 'c', drillKey: 'L2/n', createdAt: wk(25 + 14), scoringVersion: V, scores: { headline: 80, metrics: {} } },
+  ];
+  const ser = PG.weeklySeries(list);
+  const svg = PG.chartSvg(ser, 'headline', { current: V });
+  check(`S19 the series names the seam: 2 first recorded under v${V - 1}, rescored as v${V}, up to the week of 2026-11-23`,
+    ser.seams.length === 1 && ser.seams[0].from === V - 1 && ser.seams[0].to === V && ser.seams[0].n === 2 && ser.seams[0].week === '2026-11-23', JSON.stringify(ser.seams));
+  check('S19 the chart draws the seam, labelled, on one unbroken line (one ruler: no version break)',
+    svg.includes(`data-seam="${V - 1}-${V}"`) && /first recorded under v\d+, rescored up to here/.test(svg) && !svg.includes('data-break') && (svg.match(/<path [^>]*data-version/g) || []).length === 1);
+}
+
 /* S9: L4, the diagonals. */
 function partNine(S, Lmod) {
   const surf = surfaceFor(3, 21);
   const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
   const lesson = Lmod.findLesson('L4');
   const models = LESSON_MODELS.L4;
-  check('S9 L4 is playable and reads slant in split runs', lesson && lesson.ready === true && lesson.drills.every((d) => d.slantRuns === 'split'));
-  check('S9 lessons L1–L3 keep the unsplit slant reading (their pins and recorded scores stand)', ['L1', 'L2', 'L3'].every((id) => Lmod.findLesson(id).drills.every((d) => !d.slantRuns)));
+  check('S9 L4 is playable', lesson && lesson.ready === true);
   for (const d of lesson.drills) {
     const opts = d.kind === 'letter' ? { perRow: 4 } : { perRow: d.kind === 'rhythm' ? 2 : 3, fit: 0.3 };
     const r = S.scoreAttempt(write(d.text, d.reps, surf, { ...opts, models }), surf, d);
@@ -473,7 +573,7 @@ function partNine(S, Lmod) {
     check(`S9 L4/${d.id} (${d.text}): a perfect set scores 100 on every metric that applies, ${want} units`,
       r.headline === 100 && r.units.length === want && Object.values(ms).every((v) => v === null || v === 100), `${r.units.length} units ${JSON.stringify(ms)}`);
   }
-  const drill = (text) => ({ kind: 'letter', text, slantRuns: 'split' });
+  const drill = (text) => ({ kind: 'letter', text });
   const sc = (text, opts, d = drill(text)) => S.scoreAttempt(write(text, 8, surf, { perRow: 4, models, ...opts }), surf, d);
   const isolate = (name, text, opts, key) => {
     const ms = all(sc(text, opts));
@@ -488,8 +588,11 @@ function partNine(S, Lmod) {
   isolate('y baseline sd 0.1 xh (the v sits, the diagonal hangs)', 'y', { baselineSd: 0.1 }, 'baseline');
   isolate('z baseline sd 0.1 xh', 'z', { baselineSd: 0.1 }, 'baseline');
   {
-    const unsplit = all(sc('w', { heightSd: 0.1 }, { kind: 'letter', text: 'w' })).slant;
-    check('S9 the defect the split exists for: without it, a w whose height varies reads its slant as varying (slant < 50)', unsplit != null && unsplit < 50, `unsplit slant ${unsplit}`);
+    // the defect the split exists for: unsplit, a v's two arms are one run and a
+    // pure height change on w read as a slant change (slant < 50 under v1's
+    // L1–L3 reading); split at the point, the w's slant does not move
+    const w = all(sc('w', { heightSd: 0.1 })).slant;
+    check('S9 split runs: a w whose height varies keeps its slant (≥ 95; read unsplit it fell under 50)', w != null && w >= 95, `slant ${w}`);
   }
   // the diagonals: collect first, then judge
   {
@@ -517,16 +620,14 @@ function partTen(S, Lmod) {
   const surf = surfaceFor(3, 21);
   const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
   const lesson = Lmod.findLesson('L5');
-  check('S10 L5 is playable with the L4-on readings (split slant runs, hanging letters from the ruled line)',
-    lesson && lesson.ready && lesson.drills.every((d) => d.slantRuns === 'split' && d.hanging === 'ruled') && Lmod.findLesson('L4').drills.every((d) => d.hanging === 'ruled') &&
-    ['L1', 'L2', 'L3'].every((id) => Lmod.findLesson(id).drills.every((d) => !d.hanging)));
+  check('S10 L5 is playable', lesson && lesson.ready);
   for (const d of lesson.drills) {
     const r = S.scoreAttempt(write(d.text, d.reps, surf, { perRow: 4 }), surf, d);
     const ms = all(r);
     check(`S10 L5/${d.id} (${d.text}): a perfect set scores 100 on every metric that applies`,
       r.headline === 100 && r.units.length === d.reps && Object.values(ms).every((v) => v === null || v === 100), JSON.stringify(ms));
   }
-  const D = (text, extra = {}) => ({ kind: 'letter', text, slantRuns: 'split', hanging: 'ruled', ...extra });
+  const D = (text, extra = {}) => ({ kind: 'letter', text, ...extra });
   const sc = (text, opts, d = D(text)) => S.scoreAttempt(write(text, 8, surf, { perRow: 4, ...opts }), surf, d);
   const isolate = (name, text, opts, key) => {
     const ms = all(sc(text, opts));
@@ -535,7 +636,13 @@ function partTen(S, Lmod) {
   };
   isolate('u slant sd 4°', 'u', { slantSd: 4 }, 'slant');
   isolate('f slant sd 4°', 'f', { slantSd: 4 }, 'slant');
-  isolate('s height sd 10%', 's', { heightSd: 0.1 }, 'xheight');
+  {
+    // an s's spine is a diagonal, read for slant like x's arms (v1's L5 reading cut it into pieces and read
+    // none); its angle follows the letter's proportions, so a height change moves slant too, as on x
+    const ms = all(sc('s', { heightSd: 0.1 }));
+    check(`S10 s height sd 10%: moves xheight (${ms.xheight}); baseline and construction stay ≥ 92 (slant reads the spine, which a height change tilts)`,
+      ms.xheight < 90 && ms.baseline >= 92 && ms.construction >= 92, JSON.stringify(ms));
+  }
   isolate('u height sd 10%', 'u', { heightSd: 0.1 }, 'xheight');
   isolate('s baseline sd 0.1 xh', 's', { baselineSd: 0.1 }, 'baseline');
   isolate('u baseline sd 0.1 xh', 'u', { baselineSd: 0.1 }, 'baseline');
@@ -544,9 +651,8 @@ function partTen(S, Lmod) {
     check('S10 a j hangs: measured from the ruled line, its baseline drift n/a with the reason', j.heights.every((h) => h.resting === false && h.bottom === 0) &&
       j.metrics.baseline.score === null && /no point resting on the baseline in 8 of 8/.test(j.metrics.baseline.detail) && /from the ruled baseline/.test(j.heightKind), j.metrics.baseline.detail);
     const longH = all(sc('j', { construction: ['j', 'jlong'] }));
-    const longOld = all(sc('j', { construction: ['j', 'jlong'] }, { kind: 'letter', text: 'j' }));
-    check('S10 half the j with a 35% longer descender: hanging, it moves no baseline or height score (the fallback read it as both)',
-      longH.baseline === null && longH.xheight === 100 && longOld.baseline < 50 && longOld.xheight < 80, `hanging ${JSON.stringify(longH)}; fallback ${JSON.stringify(longOld)}`);
+    check('S10 half the j with a 35% longer descender: hanging, it moves no baseline or height score (the v1 fallback read it as both, baseline < 50)',
+      longH.baseline === null && longH.xheight === 100, `hanging ${JSON.stringify(longH)}`);
     const jl = sc('j', { construction: ['j', 'jlong'] }).extents;
     const j0 = j.extents;
     check('S10 the descender reach is read (1.00 x-heights) and spreads when half the j fall further',
@@ -555,7 +661,7 @@ function partTen(S, Lmod) {
     check('S10 f\'s ascender reach is read (1.98) and a baseline shift leaves it alone (it is measured from where the letter sits)',
       !!(f && f.top && Math.abs(f.top.mean - 1.98) < 0.02 && fb && fb.top && fb.top.sd < 0.01), JSON.stringify({ f: f && f.top, under: fb && fb.top }));
     const s5 = sc('s', {});
-    check('S10 s has no near-vertical run: slant is n/a and says so, the other metrics read', s5.metrics.slant.score === null && /no near-vertical/.test(s5.metrics.slant.detail) && s5.headline === 100);
+    check('S10 s reads its slant from its spine (a perfect set: 100 on every metric, slant included)', s5.metrics.slant.score === 100 && s5.headline === 100);
     check('S10 an x-height letter has no reach note (u)', sc('u', {}).extents === null);
   }
 }
@@ -565,8 +671,8 @@ function partEleven(S, Lmod) {
   const surf = surfaceFor(3, 21);
   const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
   const lesson = Lmod.findLesson('L7');
-  check('S11 L7 is playable with words cut by gaps and the three pairs declared both ways',
-    lesson && lesson.ready && lesson.drills.every((d) => d.words === 'gaps' && d.slantRuns === 'split') &&
+  check('S11 L7 is playable and the three pairs are declared both ways',
+    lesson && lesson.ready &&
     [['rn', 'm'], ['cl', 'd'], ['vv', 'w']].every(([a, b]) => Lmod.findDrill('L7', a).pair === b && Lmod.findDrill('L7', b).pair === a));
   for (const d of lesson.drills) {
     const r = S.scoreAttempt(write(d.text, d.reps, surf, { perRow: 3, fit: 0.3 }), surf, d);
@@ -577,13 +683,27 @@ function partEleven(S, Lmod) {
   const rn = Lmod.findDrill('L7', 'rn');
   {
     const joined = S.scoreAttempt(write('rn', 6, surf, { perRow: 3, fit: 0.05 }), surf, rn);
-    const counted = S.scoreAttempt(write('rn', 6, surf, { perRow: 3, fit: 0.05 }), surf, { kind: 'word', text: 'rn' });
-    check('S11 six JOINED rn are six repetitions, cut at the writing\'s own gaps (the count rule made three)',
-      joined.units.length === 6 && joined.joins && joined.joins.joined === 6 && counted.units.length === 3 && joined.notes.some((x) => /join \(or touch\) in every one of 6/.test(x)),
-      `gaps ${joined.units.length}, count ${counted.units.length}`);
+    check('S11 six JOINED rn are six repetitions: the gaps show no break, and the reading nearer the six asked for is every gap a word gap (the count rule makes three)',
+      joined.units.length === 6 && joined.joins && joined.joins.joined === 6 && joined.notes.some((x) => /join \(or touch\) in every one of 6/.test(x)),
+      `${joined.units.length} units`);
     const mixed = S.scoreAttempt(write('rn', 6, surf, { perRow: 3, fit: 0.05 }).concat([]), surf, rn);
     const apart = S.scoreAttempt(write('rn', 6, surf, { perRow: 3, fit: 0.3 }), surf, rn);
     check('S11 the same six apart read as six that stand apart', apart.units.length === 6 && apart.joins && apart.joins.joined === 0 && mixed.joins.of === 6);
+  }
+  {
+    const r = S.scoreAttempt(write('tilt', 6, surf, { perRow: 3, advanceSd: 0.15 }), surf, { kind: 'word', text: 'tilt', reps: 6 });
+    check('S11 a noisily spaced tilt is six words of four letters: its gaps show no break, and the count rule is the reading nearer the six asked for (v1\'s gap rule cut it at every letter)',
+      r.seg.reps.length === 6 && r.seg.reps.every((x) => x.letters.length === 4), r.seg.reps.map((x) => x.letters.length).join(','));
+    {
+      // one letter gap pinched to 0.2 xh (still two clusters): a jump among the letter gaps (0.2 → 0.56, ×2.8)
+      // out-ratios the true break (0.88 → 1.64, ×1.9); the break kept splits the gaps into the two heaviest classes
+      const st = write('tilt', 6, surf, { perRow: 3 });
+      const shift = 0.68 * surf.xh;
+      for (const k of [4, 5, 6]) st[k].samples = st[k].samples.map((q) => [q[0] - shift, ...q.slice(1)]);
+      const p = S.scoreAttempt(st, surf, { kind: 'word', text: 'tilt', reps: 6 });
+      check('S11 a pinched letter gap does not split the words: the break is the heaviest two-class split, not the largest ratio',
+        p.seg.reps.length === 6 && p.seg.reps.every((x) => x.letters.length === 4), p.seg.reps.map((x) => x.letters.length).join(','));
+    }
   }
   const units = (text, opts) => S.scoreAttempt(write(text, 6, surf, { perRow: 3, fit: 0.3, ...opts }), surf, Lmod.findDrill('L7', text) || rn).units;
   const noisy = (seed) => ({ wobble: 0.009, shapeSd: 0.03, seed });
@@ -601,7 +721,7 @@ function partTwelve(S, Lmod) {
   const surf = surfaceFor(3, 21);
   const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
   const lesson = Lmod.findLesson('L8');
-  check('S12 L8 is playable with the L7-on readings', lesson && lesson.ready && lesson.drills.every((d) => d.words === 'gaps' && d.slantRuns === 'split' && d.hanging === 'ruled'));
+  check('S12 L8 is playable', lesson && lesson.ready);
   for (const d of lesson.drills) {
     const r = S.scoreAttempt(write(d.text, d.reps, surf, { perRow: 3, fit: 0.3 }), surf, d);
     const ms = all(r);
@@ -1154,13 +1274,16 @@ async function partTwo(overrides = {}, only = null) {
       }));
       const mine = stored[0];
       check(`P13 the stored attempt carries the scoring version (v${V})`, stored.length === 1 && mine.scoringVersion === V, JSON.stringify(stored.map((a) => a.scoringVersion)));
-      // an old attempt from before the stamp, with a better score, and a summary in the old shape
+      // two old attempts from before the stamp, each recorded with a 99, and a summary in the old shape: one
+      // holds its raw samples (the rescore event reaches it), one holds none (nothing to rescore from: it
+      // stays under v0, apart)
       const old = { ...mine, id: 'old-unstamped', createdAt: mine.createdAt - 86400000, scores: { ...mine.scores, headline: 99 } };
       delete old.scoringVersion;
-      await page.evaluate((a) => new Promise((res) => {
+      const empty = { ...old, id: 'old-empty', createdAt: mine.createdAt - 2 * 86400000, strokes: [] };
+      await page.evaluate((list) => new Promise((res) => {
         const r = indexedDB.open('em-hand');
-        r.onsuccess = () => { const t = r.result.transaction('attempts', 'readwrite'); t.objectStore('attempts').put(a); t.oncomplete = res; };
-      }), old);
+        r.onsuccess = () => { const t = r.result.transaction('attempts', 'readwrite'); for (const a of list) t.objectStore('attempts').put(a); t.oncomplete = res; };
+      }), [old, empty]);
       await page.evaluate(() => localStorage.setItem('hand.progress.v1', JSON.stringify({ drills: { 'L1/l': { best: 99, attempts: 2, history: [] } } })));
       await page.goto(`${base}/hand.html#/lesson/L1`);
       await page.reload();   // a hash-only goto is a same-document navigation: the summary must be read afresh
@@ -1168,18 +1291,26 @@ async function partTwo(overrides = {}, only = null) {
       await page.waitForTimeout(150);
       const row = await page.evaluate(() => [...document.querySelectorAll('#drillList li')].find((li) => li.querySelector('.hd-item-glyph').textContent === 'l').querySelector('.hd-item-state').textContent);
       const best = await page.evaluate(() => __hand.progress().drills['L1/l']);
-      check('P13 an old summary is rebuilt: this version\'s best is the stamped attempt\'s, never the unstamped 99',
-        best && best.best === mine.scores.headline && best.attempts === 1, JSON.stringify({ best: best && best.best, attempts: best && best.attempts }));
+      const after = await page.evaluate(() => new Promise((res) => {
+        const r = indexedDB.open('em-hand');
+        r.onsuccess = () => { const g = r.result.transaction('attempts').objectStore('attempts').getAll(); g.onsuccess = () => res(g.result); };
+      }));
+      const ro = after.find((a) => a.id === 'old-unstamped'), re = after.find((a) => a.id === 'old-empty');
+      check(`P13 on load, the old attempt with its raw samples is rescored under v${V} (its scores now the engine's), its first record kept (v0, 99); the one with none is left under v0`,
+        ro && ro.scoringVersion === V && ro.scores.headline === mine.scores.headline && ro.rescored && ro.rescored.length === 1 && ro.rescored[0].from === 0 && ro.rescored[0].scores.headline === 99 &&
+        re && !('scoringVersion' in re) && !re.rescored, JSON.stringify({ v: ro && ro.scoringVersion, h: ro && ro.scores.headline, first: ro && ro.rescored, empty: re && re.scoringVersion }));
+      check('P13 an old summary is rebuilt: this version\'s best counts the rescored attempt and never the unrescored 99',
+        best && best.best === mine.scores.headline && best.attempts === 2, JSON.stringify({ best: best && best.best, attempts: best && best.attempts }));
       check('P13 the lesson names the attempt it does not compare ("not compared: 1 under scoring v0 (best 99)")', /not compared: 1 under scoring v0 \(best 99\)/.test(row), row);
       await page.goto(`${base}/hand.html#/review/${mine.id}`);
       await page.waitForFunction(() => __hand.feedback().result && document.getElementById('fbTrend').textContent);
       const trend = await page.textContent('#fbTrend');
-      check('P13 the trend counts only this version and names the other', new RegExp(`attempt 1 under scoring v${V}`).test(trend) && /1 earlier attempt under another scoring version, not compared/.test(trend), trend);
+      check('P13 the trend counts this version (the rescored attempt with it) and names the other', new RegExp(`attempt 2 under scoring v${V}`).test(trend) && /1 earlier attempt under another scoring version, not compared/.test(trend), trend);
       await page.goto(`${base}/hand.html#/review/old-unstamped`);
       await page.waitForFunction(() => __hand.feedback().attempt && __hand.feedback().attempt.id === 'old-unstamped');
       await page.waitForTimeout(100);
       const eb = await page.textContent('#fbEyebrow');
-      check('P13 an old attempt\'s review says it was rescored and what it was recorded as', new RegExp(`rescored with scoring v${V}; recorded as 99 under v0`).test(eb), eb);
+      check('P13 a rescored attempt\'s review says when, and what it was first recorded as', new RegExp(`rescored with scoring v${V} on .+; first recorded as 99 under v0`).test(eb), eb);
       check('P13 no page errors', errors.length === 0, errors.join(' | '));
     } });
   }
@@ -1200,16 +1331,26 @@ async function partTwo(overrides = {}, only = null) {
       const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#dataExport')]);
       const file = await dl.path();
       const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
-      check('P23 export writes one v2 file: 2 attempts, 1 specimen, the engine version', doc.version === 2 && doc.attempts.length === 2 && doc.specimens.length === 1 && doc.scoringVersion === 1 && /2 attempts and 1 specimen/.test(await page.textContent('#dataStatus')), JSON.stringify({ v: doc.version, a: doc.attempts.length, s: doc.specimens.length }));
+      const V = await page.evaluate(() => __hand.SCORING_VERSION);
+      check('P23 export writes one v2 file: 2 attempts, 1 specimen, the engine version', doc.version === 2 && doc.attempts.length === 2 && doc.specimens.length === 1 && doc.scoringVersion === V && /2 attempts and 1 specimen/.test(await page.textContent('#dataStatus')), JSON.stringify({ v: doc.version, a: doc.attempts.length, s: doc.specimens.length }));
       await idb(wipe);
       await page.setInputFiles('#dataImport', file);
       await page.waitForFunction(() => /imported/.test(document.getElementById('dataStatus').textContent), null, { timeout: 5000 }).catch(() => {});
       const status = await page.textContent('#dataStatus');
       const back = await idb(all);
       const sortById = (xs) => JSON.stringify([...xs].sort((a, b) => (a.id < b.id ? -1 : 1)));
-      check('P23 imported back: both stores hold the records verbatim, the unstamped attempt still unstamped',
-        sortById(back.attempts) === sortById(fx.attempts) && sortById(back.specimens) === sortById(fx.specimens) && !('scoringVersion' in back.attempts.find((a) => a.id === 'att-old')), status);
-      check('P23 the status says what was imported', /^imported 2 attempts and 1 specimen; 0 already here$/.test(status), status);
+      // the import stores the file's records as they are; the rescore event then moves each older one to
+      // this version, keeping its first record — so a record minus the event's three fields is the file's
+      const strip = (a) => { const { scoringVersion, scores, rescored, ...rest } = a; return rest; };
+      const fxById = Object.fromEntries(fx.attempts.map((a) => [a.id, a]));
+      const evented = back.attempts.every((a) => {
+        const f = fxById[a.id];
+        return f && JSON.stringify(strip(a)) === JSON.stringify(strip(f)) && a.scoringVersion === V && a.rescored && a.rescored.length === 1 &&
+          a.rescored[0].from === (f.scoringVersion ?? 0) && JSON.stringify(a.rescored[0].scores) === JSON.stringify(f.scores);
+      });
+      check('P23 imported back: the specimens verbatim, every attempt as the file holds it and then rescored once (from its own version, its first scores kept)',
+        back.attempts.length === 2 && evented && sortById(back.specimens) === sortById(fx.specimens), status);
+      check('P23 the status says what was imported and what was rescored', new RegExp(`^imported 2 attempts and 1 specimen; 0 already here; 2 rescored under scoring v${V} \\(first scores kept\\)$`).test(status), status);
       check('P23 no page errors', errors.length === 0, errors.join(' | '));
     } });
   }
@@ -1247,10 +1388,14 @@ async function partTwo(overrides = {}, only = null) {
     await browserRun(overrides, { body: async ({ page, base, errors }) => {
       await page.goto(`${base}/hand.html#/`);
       await page.waitForFunction(() => window.__hand);
+      const V = await page.evaluate(() => __hand.SCORING_VERSION);
+      // the seeds' newer engine is this page's; a4 was first recorded under v0 and rescored (the seam). None
+      // holds strokes, so the rescore event leaves them as they are
+      const seeds = seedAttempts().map((a) => (a.scoringVersion === 1 ? { ...a, scoringVersion: V, ...(a.id === 'a4' ? { rescored: [{ from: 0, at: 1, scores: { headline: 30 } }] } : {}) } : a));
       await page.evaluate((atts) => new Promise((res) => {
         const r = indexedDB.open('em-hand');
         r.onsuccess = () => { const t = r.result.transaction('attempts', 'readwrite'); for (const a of atts) t.objectStore('attempts').put(a); t.oncomplete = res; };
-      }), seedAttempts());
+      }), seeds);
       const read = async (hash) => {
         await page.goto(`${base}/hand.html${hash}`);
         await page.waitForFunction(() => document.querySelector('[data-view="progress"]') && !document.querySelector('[data-view="progress"]').hidden && document.getElementById('progSummary').textContent);
@@ -1260,15 +1405,19 @@ async function partTwo(overrides = {}, only = null) {
           charts: [...document.querySelectorAll('#progCharts svg.hd-chart')].map((c) => c.dataset.metric),
           paths: [...document.querySelectorAll('#progCharts svg[data-metric="headline"] path[data-version]')].map((p) => ({ v: p.dataset.version, n: (p.getAttribute('d').match(/[ML]/g) || []).length, current: p.classList.contains('hd-chart-line--current') })),
           breaks: [...document.querySelectorAll('#progCharts svg[data-metric="headline"] [data-break]')].map((b) => b.textContent),
+          seams: [...document.querySelectorAll('#progCharts svg[data-metric="headline"] [data-seam]')].map((b) => `${b.dataset.seam}: ${b.textContent}`),
           lesson: document.getElementById('progLesson').value,
         }));
       };
       const all = await read('#/progress');
       check('P21 one chart per metric present (overall, shape)', all.charts.join() === 'headline,shape', all.charts.join());
-      check('P21 each scoring version is its own line (v0 two points, v1 two points, v1 drawn as current)',
-        all.paths.length === 2 && all.paths.every((p) => p.n === 2) && all.paths.find((p) => p.v === '1')?.current && !all.paths.find((p) => p.v === '0')?.current, JSON.stringify(all.paths));
-      check('P21 a labelled break where v1 starts, and the summary names the change',
-        all.breaks.join() === 'scoring v1 from here' && /5 attempts over 4 weeks · scoring changed: v1 from the week of 2026-11-30/.test(all.summary), all.summary);
+      check(`P21 each scoring version is its own line (v0 two points, v${V} two points, v${V} drawn as current)`,
+        all.paths.length === 2 && all.paths.every((p) => p.n === 2) && all.paths.find((p) => p.v === String(V))?.current && !all.paths.find((p) => p.v === '0')?.current, JSON.stringify(all.paths));
+      check(`P21 a labelled break where v${V} starts, and the summary names the change`,
+        all.breaks.join() === `scoring v${V} from here` && new RegExp(`5 attempts over 4 weeks · scoring changed: v${V} from the week of 2026-11-30`).test(all.summary), all.summary);
+      check(`P21 the seam is drawn and named: one attempt first recorded under v0, rescored as v${V}, up to the week of 2026-11-30`,
+        all.seams.length === 1 && all.seams[0].startsWith(`0-${V}: `) && /first recorded under v0, rescored up to here/.test(all.seams[0]) &&
+        new RegExp(`1 first recorded under v0, rescored as v${V} \\(up to the week of 2026-11-30\\)`).test(all.summary), JSON.stringify(all.seams) + ' ' + all.summary);
       const l2 = await read('#/progress/L2');
       check('P21 the lesson filter narrows the series (L2: 2 attempts, 1 week)', l2.lesson === 'L2' && /^2 attempts over 1 week/.test(l2.summary), l2.summary);
       check('P21 no page errors', errors.length === 0, errors.join(' | '));
@@ -1452,10 +1601,10 @@ async function partTwo(overrides = {}, only = null) {
       const fbv = await page.evaluate(() => {
         const f = __hand.feedback();
         const dg = f.result.diagonals;
-        return { units: f.result.units.length, split: f.drill.slantRuns, diag: !!dg && !!dg.falling && !!dg.rising && dg.falling.n >= 7 && dg.rising.n >= 7, notes: [...document.querySelectorAll('#fbNotes li')].map((li) => li.textContent),
+        return { units: f.result.units.length, diag: !!dg && !!dg.falling && !!dg.rising && dg.falling.n >= 7 && dg.rising.n >= 7, notes: [...document.querySelectorAll('#fbNotes li')].map((li) => li.textContent),
           next: document.getElementById('fbNextDrill').getAttribute('href') };
       });
-      check('P15 eight repetitions scored with the split slant reading, both arms read on (nearly) every x despite the pen\'s jitter', fbv.units === 8 && fbv.split === 'split' && fbv.diag, JSON.stringify(fbv));
+      check('P15 eight repetitions scored, both arms read on (nearly) every x despite the pen\'s jitter', fbv.units === 8 && fbv.diag, JSON.stringify(fbv));
       check('P15 the feedback states the diagonals\' angles', fbv.notes.some((x) => /^Diagonals: .*° from vertical/.test(x)), fbv.notes.join(' | '));
       check('P15 next drill after x is y; after L3\'s last drill comes L4\'s warm-up', fbv.next === '#/drill/L4/y' &&
         (await page.evaluate(() => { const n = __hand.nextDrill('L3', 'word'); return n && n.lessonId === 'L4' && n.drill.id === 'warm'; })), fbv.next);
@@ -1526,6 +1675,7 @@ const MUTANTS = [
     also: { from: '      e.pressure,\n', to: '      (window.__lastPressure = e.pressure),\n' } },
   { id: 'touch-accepted-as-ink', breaks: ['P6'], from: "if (e.pointerType === 'pen') return true;", to: "if (e.pointerType === 'pen' || e.pointerType === 'touch') return true;" },
   { id: 'samples-thinned-on-capture', breaks: ['P1'], from: 'for (const c of list) a.samples.push(sampleOf(c));', to: 'for (const c of list) { if (a.samples.length % 4 === 2) continue; a.samples.push(sampleOf(c)); }' },
+  { id: 'old-attempts-not-rescored', file: 'hand.js', breaks: ['P13'], from: "const { attempts, changed } = rescoreAll(all, { fallbackLimitMs: settings.signatureLimitS * 1000 });", to: "const { attempts, changed } = { attempts: all, changed: [] };" },
   { id: 'attempt-left-unstamped', file: 'hand.js', breaks: ['P13'], from: '    scoringVersion: result.version,\n', to: '' },
   { id: 'trend-compares-across-versions', file: 'hand.js', breaks: ['P13'], from: 'const same = before.filter((x) => store.versionOf(x) === v);', to: 'const same = before;' },
   { id: 'pair-read-against-itself', file: 'hand.js', breaks: ['P17'], from: "const r = distinguishability(fb.result.units, pr.units);", to: "const r = distinguishability(fb.result.units, fb.result.units);" },
@@ -1545,16 +1695,28 @@ const SCORE_MUTANTS = [
   { id: 'bowl-measured-over-the-whole-letter', breaks: ['S6 a g\'s tail'], from: "for (const p of s.uv) if (p[1] >= h.bottom - 0.02 && p[1] <= h.bottom + H + 0.02) {", to: "for (const p of s.uv) {" },
   { id: 'bottom-read-at-every-low-turning-point', breaks: ['S6 e sits on its bottom'], from: "const resting = nearBase.filter((v) => v <= floor + BOTTOM_GROUP);", to: "const resting = nearBase;" },
   { id: 'scoring-changed-without-a-bump', breaks: ['S7 every pinned drill'], from: "  slant: 3,          // degrees", to: "  slant: 3.3,        // degrees" },
-  { id: 'slant-runs-never-split', breaks: ['S9 w height sd'], from: "const corner = split && first != null", to: "const corner = false && first != null" },
+  { id: 'slant-runs-never-split', breaks: ['S9 split runs'], from: "if (dir && sign && sign !== dir) { flush(); run = [pts[i - 1]]; }", to: "" },
+  { id: 'slant-corner-is-a-drift', breaks: ['S6 o slant sd'], from: "if (dir && sign && sign !== dir) { flush(); run = [pts[i - 1]]; }", to: "if (run.length > 1 && Math.abs(ang - Math.atan2(Math.abs(run[1][0] - run[0][0]) * Math.sign(run[1][1] - run[0][1] || 1) * Math.sign(run[1][0] - run[0][0] || 1), Math.abs(run[1][1] - run[0][1])) * 180 / Math.PI) > 20) { flush(); run = [pts[i - 1]]; }" },
+  { id: 'words-cut-at-every-gap-when-no-break', breaks: ['S11 a noisily spaced tilt'], from: "reps.push(...(asked && Math.abs(a.length - asked) < Math.abs(b.length - asked) ? a : b));", to: "reps.push(...a);" },
+  { id: 'break-by-the-largest-ratio', breaks: ['S11 a pinched letter gap'], from: "const between = w0 * (1 - w0) * (m0 - m1) ** 2;", to: "const between = sorted[i + 1] / lo;" },
+  { id: 'a-lesson-option-comes-back', breaks: ['S18 the scoring engine reads no drill field'], from: "  const per = ctx.units.map((u) => slantOf(u));", to: "  const per = ctx.units.map((u) => (ctx.drill.slantRuns === 'whole' ? null : slantOf(u)));" },
+  { id: 'a-second-shape-path-for-words', breaks: ['S18 every metric is its reader'], from: "  const sh = READERS.shape(ctx);\n  out.metrics.shape = sh.metric;", to: "  const sh = READERS.shape(ctx);\n  out.metrics.shape = drill.kind === 'word' ? { ...sh.metric, value: sh.metric.value * 1.1, score: toScore(sh.metric.value * 1.1, GOOD.shape) } : sh.metric;" },
+  { id: 'a-drill-field-read-by-destructuring', breaks: ['S18 a drill scores the same'], from: "  const per = ctx.units.map((u) => slantOf(u));", to: "  const { pair } = ctx.drill;\n  const per = ctx.units.map((u) => (pair ? null : slantOf(u)));" },
+  { id: 'a-lesson-carries-a-reading-option', file: 'hand-lessons.js', breaks: ['S18 no lesson carries'], from: "id: 'L4', title: 'Diagonals', family: 'diag', ready: true,", to: "id: 'L4', title: 'Diagonals', family: 'diag', ready: true, slantRuns: 'split'," },
   { id: 'diagonal-runs-not-ended-at-a-turn', breaks: ['S9 v reads its two arms apart'], from: "const DIAG_MIN = 8, DIAG_MAX = 65, DIAG_LEN = 0.4, DIAG_TURN = 25;", to: "const DIAG_MIN = 8, DIAG_MAX = 65, DIAG_LEN = 0.4, DIAG_TURN = 180;" },
-  { id: 'hanging-letter-sits-on-its-descender', breaks: ['S10 a j hangs', 'S10 half the j'], from: "const hangs = hanging && !resting.length;", to: "const hangs = false;" },
+  { id: 'hanging-letter-sits-on-its-descender', breaks: ['S10 a j hangs', 'S10 half the j'], from: "const hangs = !resting.length;", to: "const hangs = false;" },
   { id: 'reach-measured-from-the-ruled-line', breaks: ['S10 f'], from: "    top: vmax - bottom,       // how far", to: "    top: vmax,       // how far" },
-  { id: 'words-cut-by-count', breaks: ['S11 six JOINED rn'], from: "if (k > 1 && drill.words === 'gaps') {", to: "if (false) {" },
+  { id: 'words-cut-by-count', breaks: ['S11 six JOINED rn'], from: "reps.push(...(asked && Math.abs(a.length - asked) < Math.abs(b.length - asked) ? a : b));", to: "reps.push(...b);" },
   { id: 'distinct-on-cross-alone', breaks: ['S11 a set read against another set'], from: "const ref = Math.max(wA, wB, SHAPE_FLOOR);", to: "const ref = SHAPE_FLOOR;" },
   { id: 'word-width-from-its-first-letter', breaks: ['S12 the word width'], from: "for (const c of r.letters) for (const st of c.strokes) { x0 = Math.min(x0, st.bb.x0); x1 = Math.max(x1, st.bb.x1); }", to: "for (const c of r.letters.slice(0, 1)) for (const st of c.strokes) { x0 = Math.min(x0, st.bb.x0); x1 = Math.max(x1, st.bb.x1); }" },
   { id: 'bakeoff-ranks-the-least-consistent-first', breaks: ['S13 the bake-off ranks'], from: "const tried = rows.filter((r) => r.n).sort((a, b) => a.mean - b.mean);", to: "const tried = rows.filter((r) => r.n).sort((a, b) => b.mean - a.mean);" },
   { id: 'signature-scored-as-letters', breaks: ['S14 L9 is playable'], from: "  if (drill.scoring === 'signature') return scoreSignature(strokes, surface, drill, seg);\n", to: "" },
-  { id: 'time-limit-not-enforced', breaks: ['S14 three of eight'], from: "const inside = all.filter((u, i) => durs[i] <= limit);", to: "const inside = all.filter(() => true);" },
+  { id: 'time-limit-not-enforced', breaks: ['S14 three of eight'], from: "const inside = all.filter((u, i) => durations[i] <= limit);", to: "const inside = all.filter(() => true);" },
+  { id: 'rescore-drops-the-first-record', file: 'hand-rescore.js', breaks: ['S19 the first record is kept'], from: "rescored: [...(a.rescored || []), { from: versionOf(a), at: now, scores: a.scores }]", to: "rescored: []" },
+  { id: 'rescore-ignores-the-recorded-limit', file: 'hand-rescore.js', breaks: ['S19 a signature is rescored'], from: "(a.timeLimitMs || fallbackLimitMs)", to: "fallbackLimitMs" },
+  { id: 'rescore-reaches-attempts-with-nothing-to-score', file: 'hand-rescore.js', breaks: ['S19 the event reaches', 'S19 an attempt with nothing'], from: "  return versionOf(a) < current && canRescore(a);", to: "  return versionOf(a) < current;" },
+  { id: 'rescored-attempts-rescored-again', file: 'hand-rescore.js', breaks: ['S19 the event reaches'], from: "  return versionOf(a) < current && canRescore(a);", to: "  return canRescore(a);" },
+  { id: 'seam-not-drawn', file: 'hand-progress.js', breaks: ['S19 the chart draws the seam'], from: "  for (const sm of series.seams || []) {", to: "  for (const sm of []) {" },
   { id: 'svg-path-thinned', file: 'hand-capture.js', breaks: ['S8 every derived SVG path'], from: 'for (let i = 0; i < samples.length; i++) {\n    const [x, y] = toLocal(samples[i]);', to: 'for (let i = 0; i < samples.length; i += 2) {\n    const [x, y] = toLocal(samples[i]);' },
   { id: 'strokes-ordered-by-position', file: 'hand-capture.js', breaks: ['S8 a t'], from: 'const orders = u.strokes.map((s) => s.index).sort((a, b) => a - b);', to: 'const orders = [...u.strokes].sort((a, b) => a.bb.x0 - b.bb.x0).map((s) => s.index);' },
   { id: 'pressure-and-tilt-dropped', file: 'hand-capture.js', breaks: ['S8 every raw sample'], from: '    samples: s.samples,\n  }));', to: '    samples: s.samples.map((q) => q.slice(0, 3)),\n  }));' },
@@ -1588,7 +1750,7 @@ async function scoreNegativeControl() {
       const before = results.length;
       QUIET = true;
       const url = pathToFileURL(f).href;
-      await partOne(file === 'hand-score.js' ? url : undefined, true, file === 'hand-store.js' ? url : undefined, file === 'hand-capture.js' ? url : undefined, file === 'hand-progress.js' ? url : undefined);
+      await partOne(file === 'hand-score.js' ? url : undefined, true, file === 'hand-store.js' ? url : undefined, file === 'hand-capture.js' ? url : undefined, file === 'hand-progress.js' ? url : undefined, file === 'hand-lessons.js' ? url : undefined, file === 'hand-rescore.js' ? url : undefined);
       QUIET = false;
       const mine = results.slice(before);
       results.length = before;

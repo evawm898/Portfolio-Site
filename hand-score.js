@@ -41,8 +41,13 @@ export const FIELDS = ['x', 'y', 't', 'pressure', 'tiltX', 'tiltY', 'twist'];
      0  unstamped: attempts stored before the stamp existed (Dec 1–3; scored by
         the L1, L2 or L3 engine — which one is not recorded)
      1  the engine as of L3 (#578): construction carries the stroke's turn, the
-        bottom is the lowest group of near-baseline turning points */
-export const SCORING_VERSION = 1;
+        bottom is the lowest group of near-baseline turning points
+     2  ONE READING PER METRIC (Eva, Dec 4): every lesson reads slant in split
+        runs, measures a hanging letter from the ruled line and cuts a word
+        drill's repetitions at the writing's own gaps — what L4–L8 did under v1,
+        now L1–L3 too; and the signature's shape scatter is the same reader as
+        every drill's. Attempts under v1 are rescored (hand-rescore.js). */
+export const SCORING_VERSION = 2;
 
 /* The value each metric calls "good" — mapped to a score of 80. The map is
    score = 100 · exp(-ln(1.25) · (value/good)²): 0 → 100, good → 80,
@@ -71,8 +76,8 @@ const DOT_MAX = 0.3;          // a stroke whose bbox is under this (xh) is a dot
 const CLUSTER_TOL = 0.15;     // strokes closer than this horizontally belong to one glyph
 const MIN_BOUNDARY_GAP = 0.25;
 const SIG_GAP = 1.2;            // signature: the gap that starts the next repetition (x-heights)
-const WORD_GAP = 0.6;           // words: 'gaps' — the cut when the gaps have no clear break (x-heights)
-const WORD_BREAK_RATIO = 1.8;   // a jump in the sorted gaps this large is the break between letters and words
+const WORD_GAP = 0.6;           // words by gaps — the cut when the gaps have no clear break (x-heights)
+const WORD_BREAK_RATIO = 1.8;   // a jump in the sorted gaps this large is a break between letter gaps and word gaps
 const BODY_TOP_MAX = 1.3;     // a turning point higher than this above the bottom is an ascender, not the body
 const BOTTOM_GROUP = 0.25;    // turning points this close to the lowest one are all "where it sits"
 
@@ -166,9 +171,30 @@ function prepStroke(stroke, index, surface) {
 
 /* Strokes → glyph clusters (per row, by horizontal overlap) → repetitions.
    A letter drill: each cluster is one repetition. A word or rhythm drill: the
-   clusters of a row are cut at its largest gaps, as many cuts as the count of
-   letters says there should be — the gaps between words are found from the
-   writing, not from a fixed width. */
+   clusters of a row are cut at the writing's own word gaps (WORDS BY GAPS
+   below) — found from the writing, not from a fixed width. */
+/* The count rule: a row's clusters cut at its largest gaps, as many cuts as
+   clusters ÷ letters says there should be repetitions. */
+function byCount(clustersByRow, k) {
+  const reps = [];
+  const total = clustersByRow.reduce((n, r) => n + r.clusters.length, 0);
+  const wantReps = Math.max(clustersByRow.length, Math.round(total / k));
+  const gaps = [];
+  for (const { clusters } of clustersByRow) {
+    for (let i = 1; i < clusters.length; i++) gaps.push({ cluster: clusters[i], gap: clusters[i].x0 - clusters[i - 1].x1 });
+  }
+  gaps.sort((a, b) => b.gap - a.gap);
+  const cuts = new Set(gaps.slice(0, Math.max(0, wantReps - clustersByRow.length)).filter((g) => g.gap > MIN_BOUNDARY_GAP).map((g) => g.cluster));
+  for (const { clusters } of clustersByRow) {
+    let cur = null;
+    for (const c of clusters) {
+      if (!cur || cuts.has(c)) { cur = { row: c.row, letters: [] }; reps.push(cur); }
+      cur.letters.push(c);
+    }
+  }
+  return reps;
+}
+
 export function segment(strokes, surface, drill) {
   const prepped = strokes.map((s, i) => (s.samples && s.samples.length ? prepStroke(s, i, surface) : null)).filter(Boolean);
   const rows = new Map();
@@ -197,45 +223,62 @@ export function segment(strokes, surface, drill) {
         cur.letters.push(c);
       });
     }
-  } else if (k > 1 && drill.words === 'gaps') {
-    /* WORDS BY GAPS (a drill's `words: 'gaps'`, lessons L7 on). The count rule
-       below assumes every letter is its own cluster, so JOINED letters — what
-       L7 is for — read as too few clusters and the cut lands inside words (six
-       joined rn read as three). Here a repetition starts at every gap wider
-       than the writing's own natural break: the sorted gaps' largest ratio jump
-       when it is at least WORD_BREAK_RATIO, else an absolute WORD_GAP. */
-    const all = [];
-    for (const { clusters } of clustersByRow) for (let i = 1; i < clusters.length; i++) all.push(clusters[i].x0 - clusters[i - 1].x1);
-    const sorted = all.filter((g) => g > 0).sort((a, b) => a - b);
-    let cut = WORD_GAP, best = WORD_BREAK_RATIO;
-    for (let i = 0; i + 1 < sorted.length; i++) {
-      const lo = Math.max(sorted[i], 0.05), r = sorted[i + 1] / lo;
-      if (r >= best) { best = r; cut = Math.sqrt(lo * sorted[i + 1]); }
-    }
-    for (const { clusters } of clustersByRow) {
-      let cur = null;
-      clusters.forEach((c, i) => {
-        if (!cur || c.x0 - clusters[i - 1].x1 > Math.max(cut, MIN_BOUNDARY_GAP)) { cur = { row: c.row, letters: [] }; reps.push(cur); }
-        cur.letters.push(c);
-      });
-    }
   } else if (k === 1) {
     for (const { clusters } of clustersByRow) for (const c of clusters) reps.push({ row: c.row, letters: [c] });
   } else {
-    const total = clustersByRow.reduce((n, r) => n + r.clusters.length, 0);
-    const wantReps = Math.max(clustersByRow.length, Math.round(total / k));
-    const gaps = [];
-    for (const { clusters } of clustersByRow) {
-      for (let i = 1; i < clusters.length; i++) gaps.push({ cluster: clusters[i], gap: clusters[i].x0 - clusters[i - 1].x1 });
+    /* WORDS BY GAPS (every lesson since scoring v2; L7–L8 only under v1). A
+       count rule (clusters ÷ letters) assumes every letter is its own cluster,
+       so JOINED letters read as too few clusters and the cut lands inside
+       words (six joined rn read as three). A repetition starts at every gap
+       wider than the writing's own natural break: the sorted gaps' largest
+       break; with none, the count the drill asked for.
+
+       THE BREAK: every place the sorted gaps jump by WORD_BREAK_RATIO or more
+       is a candidate, and the one kept splits the gaps (in log) into the two
+       classes farthest apart for their weight (Otsu's between-class variance)
+       — v1 kept the largest ratio, and a jump among the small letter gaps
+       (0.3 → 0.7) can out-ratio the true break while splitting one gap off
+       the rest weighs little.
+
+       NO BREAK: with ordinary letter-spacing noise the gaps run on without a
+       jump (0.42 … 1.19, then 1.33 … 1.70), and six joined rn are six equal
+       gaps: the writing alone cannot tell "every gap is a word gap" from
+       "the word gaps are the largest few". Two readings then compete — every
+       gap over WORD_GAP is a word gap, or the count rule (the largest gaps,
+       as many as clusters ÷ letters says) — and the one whose repetition
+       count is nearer what the drill asked for (`reps`) is kept; a tie keeps
+       the count rule. v1 always took the first, and cut a noisily spaced
+       "tilt" at every letter (found unifying L1–L3 onto this reader, Dec 4). */
+    const all = [];
+    for (const { clusters } of clustersByRow) for (let i = 1; i < clusters.length; i++) all.push(clusters[i].x0 - clusters[i - 1].x1);
+    const sorted = all.filter((g) => g > 0).sort((a, b) => a - b);
+    const logs = sorted.map((g) => Math.log(Math.max(g, 0.05)));
+    const total = logs.reduce((a, b) => a + b, 0), N = logs.length;
+    let cut = null, best = -1, run = 0;
+    for (let i = 0; i + 1 < N; i++) {
+      run += logs[i];
+      const lo = Math.max(sorted[i], 0.05);
+      if (sorted[i + 1] / lo < WORD_BREAK_RATIO) continue;
+      const w0 = (i + 1) / N, m0 = run / (i + 1), m1 = (total - run) / (N - i - 1);
+      const between = w0 * (1 - w0) * (m0 - m1) ** 2;
+      if (between > best) { best = between; cut = Math.sqrt(lo * sorted[i + 1]); }
     }
-    gaps.sort((a, b) => b.gap - a.gap);
-    const cuts = new Set(gaps.slice(0, Math.max(0, wantReps - clustersByRow.length)).filter((g) => g.gap > MIN_BOUNDARY_GAP).map((g) => g.cluster));
-    for (const { clusters } of clustersByRow) {
-      let cur = null;
-      for (const c of clusters) {
-        if (!cur || cuts.has(c)) { cur = { row: c.row, letters: [] }; reps.push(cur); }
-        cur.letters.push(c);
+    const byGap = (cutAt) => {
+      const out = [];
+      for (const { clusters } of clustersByRow) {
+        let cur = null;
+        clusters.forEach((c, i) => {
+          if (!cur || c.x0 - clusters[i - 1].x1 > Math.max(cutAt, MIN_BOUNDARY_GAP)) { cur = { row: c.row, letters: [] }; out.push(cur); }
+          cur.letters.push(c);
+        });
       }
+      return out;
+    };
+    if (cut != null) reps.push(...byGap(cut));
+    else {
+      const a = byGap(WORD_GAP), b = byCount(clustersByRow, k);
+      const asked = drill.reps || 0;
+      reps.push(...(asked && Math.abs(a.length - asked) < Math.abs(b.length - asked) ? a : b));
     }
   }
   for (const r of reps) r.strokes = r.letters.flatMap((c) => c.strokes).sort((a, b) => a.index - b.index);
@@ -289,25 +332,28 @@ function extrema(uv, p = 0.12) {
 /* Slant: the dominant angle of the near-vertical runs, from vertical, positive
    = the top leans RIGHT. Each run's axis is its principal direction (PCA).
 
-   SPLIT RUNS (a drill's `slantRuns: 'split'`, lessons L4 on). Without it a run
-   is every consecutive point within 40° of vertical, so a v's two arms (±17°)
-   are ONE run, its PCA axis is whichever of the V's width and height is
-   larger, and a v a little shorter than wide reads as leaning ~90°: on w a pure
-   height change took slant to 0. With it, a run also ends where the pen's
-   direction has drifted more than SLANT_CORNER from the run's FIRST step — a
-   drift, not a step-to-step turn, because a v's corner falls across two 0.1 xh
-   steps of ~17° each and a step-to-step test misses it — so each arm is its
-   own run. Lessons L1–L3 keep the unsplit reading: their
-   pinned scores (and every attempt already recorded) stay exactly as they were.
-   Unifying the two is a SCORING_VERSION bump. */
-const SLANT_CORNER = 20;
-function slantOf(unit, split = false) {
+   SPLIT RUNS (every lesson since scoring v2). Without them a run is every
+   consecutive point within 40° of vertical, so a v's two arms (±17°) are ONE
+   run, its PCA axis is whichever of the V's width and height is larger, and a
+   v a little shorter than wide reads as leaning ~90°: on w a pure height change
+   took slant to 0. A run ends where the pen REVERSES — goes up after going
+   down (a v's point, a w's three) — which is exactly where two arms meet and
+   is never true on an o's side, however tight: the side turns, but keeps
+   going down. v1's L4–L8 reading ended a run where the direction had drifted
+   20° from the run's first step, and an o's side drifts 80° (−40° to +40°):
+   it came apart into runs too short to read and slant was unreadable on
+   every round letter; a turn measured over any window does the same on a
+   small round letter, whose side turns as fast as a v's point (found
+   unifying L1–L3 onto this reader, Dec 4: a noisy c's slant read 0). A
+   near-vertical step moves at least 0.077 xh in v, so the pen's jitter
+   (≈ 0.01 xh) cannot fake a reversal. */
+function slantOf(unit) {
   let wsum = 0, asum = 0;
   for (const s of unit.strokes) {
     if (isDot(s, unit)) continue;
     const pts = resampleStep(s.uv, 0.1);
     if (pts.length < 2) continue;
-    let run = [pts[0]], first = null;
+    let run = [pts[0]], dir = 0;
     const flush = () => {
       if (run.length >= 3) {
         const L = pathLength(run);
@@ -316,12 +362,13 @@ function slantOf(unit, split = false) {
     };
     for (let i = 1; i < pts.length; i++) {
       let du = pts[i][0] - pts[i - 1][0], dv = pts[i][1] - pts[i - 1][1];
+      const sign = Math.sign(dv);
       if (dv < 0) { du = -du; dv = -dv; }
       const ang = Math.atan2(du, dv) * 180 / Math.PI;
-      const corner = split && first != null && Math.abs(ang - first) > SLANT_CORNER;
-      if (Math.abs(ang) < 40 && !corner) { run.push(pts[i]); if (first == null) first = ang; }
-      else if (Math.abs(ang) < 40) { flush(); run = [pts[i - 1], pts[i]]; first = ang; }
-      else { flush(); run = [pts[i]]; first = null; }
+      if (Math.abs(ang) >= 40) { flush(); run = [pts[i]]; dir = 0; continue; }
+      if (dir && sign && sign !== dir) { flush(); run = [pts[i - 1]]; }   // the pen reversed: a point
+      run.push(pts[i]);
+      if (sign) dir = sign;
     }
     flush();
   }
@@ -342,14 +389,13 @@ function pcaAngle(pts) {
    near the baseline), body = the median of high turning points that lie
    within the body (not an ascender top, not a dot).
 
-   HANGING LETTERS (a drill's `hanging: 'ruled'`, lessons L4 on). A j has no
-   point resting on the baseline: its only low turning point is the tip of its
-   descender, so the fallback (the lowest point) made the baseline metric
-   measure the descender's length. With the option, a letter with no low turning
-   point near the baseline is measured from the RULED baseline (v = 0) and is
-   left out of baseline drift (`resting: false`). L1–L3 keep the fallback: every
-   letter there rests on the line, and their pins stand. */
-function heightsOf(unit, hanging = false) {
+   HANGING LETTERS (every lesson since scoring v2; L4–L8 only under v1). A j
+   has no point resting on the baseline: its only low turning point is the tip
+   of its descender, so the fallback (the lowest point) made the baseline metric
+   measure the descender's length. A letter with no low turning point near the
+   baseline is measured from the RULED baseline (v = 0) and is left out of
+   baseline drift (`resting: false`). */
+function heightsOf(unit) {
   const maxima = [], minima = [];
   let vmax = -Infinity, vmin = Infinity;
   for (const s of unit.strokes) {
@@ -367,7 +413,7 @@ function heightsOf(unit, hanging = false) {
   const nearBase = minima.filter((v) => v > -0.5 && v < 0.6);
   const floor = nearBase.length ? Math.min(...nearBase) : vmin;
   const resting = nearBase.filter((v) => v <= floor + BOTTOM_GROUP);
-  const hangs = hanging && !resting.length;
+  const hangs = !resting.length;
   const bottom = resting.length ? median(resting) : hangs ? 0 : vmin;
   const bodyTops = maxima.filter((v) => v - bottom > 0.4 && v - bottom < BODY_TOP_MAX);
   return {
@@ -650,20 +696,143 @@ function metric(key, label, value, unitLabel, detail, scoreOverride) {
   return { key, label, value, unit: unitLabel, good: GOOD[key] ?? null, score, detail };
 }
 
+/* ONE READING PER METRIC (Eva, Dec 4). Each named metric is computed by
+   exactly ONE reader below, and every scoring mode, lesson and drill calls that
+   reader: the readers take a context ({ units, seg, drill, hs } — the signature
+   adds all, durations, limit) and read nothing from a drill but its CONTENT
+   (`text`, `kind`, `reps`) and the signature's `scoring` / `timeLimitMs`. Under v1 the
+   lessons carried reading options (`slantRuns`, `hanging`, `words`) and L1–L3
+   read three metrics by a different code path from L4–L8, and the signature's
+   shape scatter was a second copy of the pairwise loop; tools/verify-hand.mjs
+   (S18) fails if either kind of split comes back: a drill field outside the
+   content list read by this file, a lesson that carries an option, a metric
+   whose scored value is not its reader's answer on the same context, or a
+   drill whose metrics move when its non-content fields are dropped.
+
+   A reader returns { metric, data } — data is what the page draws beside the
+   bar (distances, the medoid, the construction table). */
+function readSlant(ctx) {
+  const per = ctx.units.map((u) => slantOf(u));
+  const sl = per.filter((x) => x != null);
+  return { data: { per }, metric: sl.length >= 2
+    ? metric('slant', LABELS.slant, sd(sl), '°', `leaning ${fmt(Math.abs(mean(sl)), 1)}° ${mean(sl) >= 0 ? 'right' : 'left'} of vertical on average, over ${sl.length}`)
+    : metric('slant', LABELS.slant, null, '°', 'no near-vertical strokes to read') };
+}
+function readXHeight(ctx) {
+  const { hs, drill } = ctx;
+  const n = ctx.units.length;
+  const bodies = hs.map((h) => h.body).filter((x) => x != null);
+  let hv, which;
+  const single = drill.kind === 'letter' && drill.text.length === 1 ? drill.text : null;
+  const ascender = single && ZONES.asc.includes(single);
+  if (!ascender && bodies.length >= Math.max(2, Math.ceil(0.6 * n))) { hv = bodies; which = 'body height'; }
+  else { hv = hs.map((h) => h.full).filter((x) => x > 0); which = ascender ? `full height (${single} is an ascender letter)` : 'full height (no body turning points to read)'; }
+  if (hs.some((h) => !h.resting)) which += ', from the ruled baseline where the letter has no point resting on it (so its place on the line shows here too)';
+  return { metric: hv.length >= 2
+    ? metric('xheight', LABELS.xheight, sd(hv) / mean(hv), '', `${which}: mean ${fmt(mean(hv), 2)} x-heights, ±${fmt(100 * sd(hv) / mean(hv), 1)}%`)
+    : metric('xheight', LABELS.xheight, null, '', 'too few heights to read'), data: { which } };
+}
+/* Baseline drift — RMS of bottoms about a line fitted across each row. */
+function readBaseline(ctx) {
+  const { units, hs } = ctx;
+  const pts = units.map((u, i) => ({ row: u.row, x: unitCentreU(u), v: hs[i].bottom, resting: hs[i].resting })).filter((p) => p.resting);
+  const hanging = units.length - pts.length;
+  const resid = [];
+  let slopeNote = null;
+  const byRow = new Map();
+  for (const p of pts) { if (!byRow.has(p.row)) byRow.set(p.row, []); byRow.get(p.row).push(p); }
+  const pooled = [];
+  for (const [, list] of byRow) { if (list.length >= 3) resid.push(...fitResid(list).resid); else pooled.push(...list); }
+  if (pooled.length >= 3) resid.push(...fitResid(pooled).resid);
+  else if (pooled.length) { const m = mean(pooled.map((p) => p.v)); resid.push(...pooled.map((p) => p.v - m)); }
+  if (pts.length >= 3) {
+    const f = fitResid(pts);
+    const deg = Math.atan(f.b) * 180 / Math.PI;
+    if (Math.abs(deg) >= 0.5) slopeNote = `the row runs ${deg > 0 ? 'uphill' : 'downhill'} ${fmt(Math.abs(deg), 1)}°`;
+  }
+  const rms = Math.sqrt(mean(resid.map((r) => r * r)));
+  return { metric: pts.length >= 3
+    ? metric('baseline', LABELS.baseline, rms, 'xh', `bottoms wander ±${fmt(rms, 3)} x-heights about the fitted line` + (slopeNote ? `; ${slopeNote}` : ''))
+    : metric('baseline', LABELS.baseline, null, 'xh', hanging ? `no point resting on the baseline in ${hanging} of ${units.length} (the letter hangs below the line), so there is no drift to read` : 'need three repetitions') };
+}
+/* Shape scatter — the mean pairwise distance (every drill, the signature
+   included: under v1 the signature had its own copy at a fixed 72 points). */
+function readShape(ctx) {
+  const { units } = ctx;
+  const n = units.length;
+  const what = ctx.drill.scoring === 'signature' ? "the signature's size" : 'letter size';
+  if (n < 2) return { metric: metric('shape', LABELS.shape, null, '', 'too few to compare'), data: { dist: [], medoid: 0 } };
+  const m = n > 12 ? 48 : 72;
+  const shapes = units.map((u) => shapePoints(u, m));
+  const dist = Array.from({ length: n }, () => new Array(n).fill(0));
+  let sum = 0, pairs = 0;
+  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+    const d = shapeDistance(shapes[i], shapes[j]);
+    dist[i][j] = dist[j][i] = d; sum += d; pairs++;
+  }
+  const scatter = sum / pairs;
+  const medoid = dist.map((row) => row.reduce((a, b) => a + b, 0)).reduce((bi, s, i, arr) => (s < arr[bi] ? i : bi), 0);
+  const worst = dist.map((row) => row.reduce((a, b) => a + b, 0) / (n - 1)).reduce((bi, s, i, arr) => (s > arr[bi] ? i : bi), 0);
+  return { metric: metric('shape', LABELS.shape, scatter, '', `mean pairwise distance ${fmt(100 * scatter, 1)}% of ${what}; repetition ${worst + 1} sits furthest from the rest`), data: { dist, medoid } };
+}
+function readSpacing(ctx) { return { metric: spacingOf(ctx.seg, ctx.drill) }; }
+function readConstruction(ctx) {
+  const { units, hs, notes } = ctx;
+  const n = units.length;
+  const cons = units.map((u, i) => constructionOf(u, hs[i]));
+  const cm = mode(cons.map((c) => c.count));
+  const sameCount = cons.map((c, i) => i).filter((i) => cons[i].count === cm.value);
+  // the reference build: the one the most others agree with (ties: the earliest)
+  let ref = sameCount[0], refAgree = -1;
+  for (const i of sameCount) {
+    const a = sameCount.filter((j) => sameConstruction(cons[i], cons[j])).length;
+    if (a > refAgree) { ref = i; refAgree = a; }
+  }
+  const same = cons.map((c) => sameConstruction(c, cons[ref]));
+  const om = { value: cons[ref].order, count: refAgree };
+  const countFrac = cm.count / n, orderFrac = om.count / sameCount.length;
+  const cScore = Math.round(100 * (0.6 * countFrac + 0.4 * orderFrac));
+  let cDetail;
+  if (cm.counts.size > 1) {
+    const parts = [...cm.counts].sort((a, b) => b[1] - a[1]).map(([k, c]) => `${c} of ${n} in ${k} stroke${k === 1 ? '' : 's'}`);
+    cDetail = `built differently: ${parts.join(', ')}`;
+    if (notes) notes.push(`Construction varies — ${parts.join(', ')}.`);
+  } else if (orderFrac < 1) {
+    cDetail = `${cm.value} stroke${cm.value === 1 ? '' : 's'} every time, but the order or direction changed in ${sameCount.length - om.count} of ${n}`;
+  } else cDetail = `${cm.value} stroke${cm.value === 1 ? '' : 's'} every time, same order and direction (${om.value})`;
+  return { metric: metric('construction', LABELS.construction, countFrac, '', cDetail, cScore),
+    data: { counts: cons, modal: om.value, modalCount: cm.value, same } };
+}
+/* Duration (the signature only): the spread (coefficient of variation) of the
+   repetitions' times inside the limit, scaled by the share inside it. */
+function readDuration(ctx) {
+  const { durations, limit } = ctx;
+  const kept = durations.filter((d) => d <= limit);
+  if (kept.length < 2) return { metric: { key: 'duration', label: 'duration', value: null, unit: '', good: SIG_GOOD_DURATION, score: null, detail: 'too few signatures inside the time limit' } };
+  const cv = sd(kept) / mean(kept);
+  const share = kept.length / durations.length;
+  return { metric: { key: 'duration', label: 'duration', value: cv, unit: '', good: SIG_GOOD_DURATION, score: Math.round(toScore(cv, SIG_GOOD_DURATION) * share),
+    detail: `${fmt(mean(kept) / 1000, 2)} s on average, ±${fmt(100 * cv, 1)}%; ${kept.length} of ${durations.length} inside the ${fmt(limit / 1000, 1)} s limit` } };
+}
+export const READERS = { slant: readSlant, xheight: readXHeight, baseline: readBaseline, shape: readShape, spacing: readSpacing, construction: readConstruction, duration: readDuration };
+/* The drill fields this file may read (S18 holds it): content, plus the
+   signature's mode and limit. A reading option on a lesson is not one. */
+export const DRILL_FIELDS_READ = ['text', 'kind', 'reps', 'scoring', 'timeLimitMs'];
+
 /* THE SIGNATURE (L9, `scoring: 'signature'`). A mark, not letters: slant,
    x-height, baseline and spacing mean nothing for it and are not computed at
-   all. Two metrics only: SHAPE scatter (as every drill) and DURATION — the
-   spread (coefficient of variation) of each repetition's time from the pen's
-   first touch to its last lift. And a TIME LIMIT per repetition
-   (`drill.timeLimitMs`, default SIG_LIMIT_MS): a repetition over it does not
-   count — a signature that only works slowly is not a signature — the note
-   says how many, and the duration score is scaled by the share INSIDE the
-   limit (5 of 8 inside: × 0.625), so a slow set cannot score as a fast one.
-   Fewer than two inside the limit: no score. */
+   all. Two metrics only: SHAPE scatter (the same reader as every drill) and
+   DURATION — the spread (coefficient of variation) of each repetition's time
+   from the pen's first touch to its last lift. And a TIME LIMIT per repetition
+   (`drill.timeLimitMs`, default SIG_LIMIT_MS; Infinity while calibrating): a
+   repetition over it does not count — a signature that only works slowly is
+   not a signature — the note says how many, and the duration score is scaled
+   by the share INSIDE the limit (5 of 8 inside: × 0.625), so a slow set cannot
+   score as a fast one. Fewer than two inside the limit: no score. */
 export const SIG_LIMIT_MS = 3000;
 export const SIG_GOOD_DURATION = 0.12;
 export const SIG_WEIGHTS = { shape: 0.6, duration: 0.4 };
-function durationOf(unit) {
+export function durationOf(unit) {
   let t0 = Infinity, t1 = -Infinity;
   for (const s of unit.strokes) { t0 = Math.min(t0, s.t0); t1 = Math.max(t1, s.t1); }
   return t1 - t0;
@@ -671,34 +840,26 @@ function durationOf(unit) {
 function scoreSignature(strokes, surface, drill, seg) {
   const limit = drill.timeLimitMs || SIG_LIMIT_MS;
   const all = unitsOf(seg, drill);
-  const durs = all.map(durationOf);
-  const inside = all.filter((u, i) => durs[i] <= limit);
-  const kept = durs.filter((d) => d <= limit);
+  const durations = all.map(durationOf);
+  const inside = all.filter((u, i) => durations[i] <= limit);
   const over = all.length - inside.length;
   const notes = [];
-  const out = { version: SCORING_VERSION, seg, units: inside, all, durations: durs, limitMs: limit, over, notes, metrics: {}, headline: null, counted: inside.length, signature: true };
+  const ctx = { units: inside, all, durations, limit, seg, drill };
+  const out = { version: SCORING_VERSION, seg, units: inside, all, durations, limitMs: limit, over, notes, metrics: {}, headline: null, counted: inside.length, signature: true, ctx };
   if (over) notes.push(`${over} of ${all.length} took longer than ${fmt(limit / 1000, 1)} s and do not count: a signature that only works slowly is not a signature.`);
   if (inside.length < 2) {
     if (!all.length) notes.push('Nothing written yet.');
     else if (!over) notes.push('Write at least two signatures to compare them.');
     out.metrics.shape = { key: 'shape', label: LABELS.shape, value: null, unit: '', good: GOOD.shape, score: null, detail: 'too few signatures inside the time limit' };
-    out.metrics.duration = { key: 'duration', label: 'duration', value: null, unit: '', good: SIG_GOOD_DURATION, score: null, detail: 'too few signatures inside the time limit' };
+    out.metrics.duration = readDuration(ctx).metric;
     out.overlay = overlayOf(inside, null);
     return out;
   }
-  const n = inside.length, m = 72;
-  const shapes = inside.map((u) => shapePoints(u, m));
-  const dist = Array.from({ length: n }, () => new Array(n).fill(0));
-  let sum = 0, pairs = 0;
-  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) { const d = shapeDistance(shapes[i], shapes[j]); dist[i][j] = dist[j][i] = d; sum += d; pairs++; }
-  const scatter = sum / pairs;
-  out.medoid = dist.map((row) => row.reduce((a, b) => a + b, 0)).reduce((bi, s, i, arr) => (s < arr[bi] ? i : bi), 0);
-  out.shapeDistances = dist;
-  out.metrics.shape = metric('shape', LABELS.shape, scatter, '', `mean pairwise distance ${fmt(100 * scatter, 1)}% of the signature's size, over the ${n} inside the time limit`);
-  const cv = sd(kept) / mean(kept);
-  const share = inside.length / all.length;
-  out.metrics.duration = { key: 'duration', label: 'duration', value: cv, unit: '', good: SIG_GOOD_DURATION, score: Math.round(toScore(cv, SIG_GOOD_DURATION) * share),
-    detail: `${fmt(mean(kept) / 1000, 2)} s on average, ±${fmt(100 * cv, 1)}%; ${inside.length} of ${all.length} inside the ${fmt(limit / 1000, 1)} s limit` };
+  const sh = readShape(ctx);
+  out.metrics.shape = sh.metric;
+  out.shapeDistances = sh.data.dist;
+  out.medoid = sh.data.medoid;
+  out.metrics.duration = readDuration(ctx).metric;
   out.headline = Math.round(SIG_WEIGHTS.shape * out.metrics.shape.score + SIG_WEIGHTS.duration * out.metrics.duration.score);
   out.construction = null;
   out.overlay = overlayOf(inside, null);
@@ -718,92 +879,25 @@ export function scoreAttempt(strokes, surface, drill) {
     out.overlay = overlayOf(units, null);
     return out;
   }
-
-  // 1. slant spread
-  const slants = units.map((u) => slantOf(u, drill.slantRuns === 'split'));
-  const sl = slants.filter((x) => x != null);
-  out.metrics.slant = sl.length >= 2
-    ? metric('slant', LABELS.slant, sd(sl), '°', `leaning ${fmt(Math.abs(mean(sl)), 1)}° ${mean(sl) >= 0 ? 'right' : 'left'} of vertical on average, over ${sl.length}`)
-    : metric('slant', LABELS.slant, null, '°', 'no near-vertical strokes to read');
-
-  // 2. x-height spread (body height; full height for an all-ascender letter)
-  const hs = units.map((u) => heightsOf(u, drill.hanging === 'ruled'));
-  const bodies = hs.map((h) => h.body).filter((x) => x != null);
-  let hv, which;
-  const single = drill.kind === 'letter' && drill.text.length === 1 ? drill.text : null;
-  const ascender = single && ZONES.asc.includes(single);
-  if (!ascender && bodies.length >= Math.max(2, Math.ceil(0.6 * n))) { hv = bodies; which = 'body height'; }
-  else { hv = hs.map((h) => h.full).filter((x) => x > 0); which = ascender ? `full height (${single} is an ascender letter)` : 'full height (no body turning points to read)'; }
-  if (hs.some((h) => !h.resting)) which += ', from the ruled baseline where the letter has no point resting on it (so its place on the line shows here too)';
-  out.metrics.xheight = hv.length >= 2
-    ? metric('xheight', LABELS.xheight, sd(hv) / mean(hv), '', `${which}: mean ${fmt(mean(hv), 2)} x-heights, ±${fmt(100 * sd(hv) / mean(hv), 1)}%`)
-    : metric('xheight', LABELS.xheight, null, '', 'too few heights to read');
-  out.heightKind = which;
-
-  // 3. baseline drift — RMS of bottoms about a line fitted across each row
-  const pts = units.map((u, i) => ({ row: u.row, x: unitCentreU(u), v: hs[i].bottom, resting: hs[i].resting })).filter((p) => p.resting);
-  const hanging = units.length - pts.length;
-  const resid = [];
-  let slopeNote = null;
-  const byRow = new Map();
-  for (const p of pts) { if (!byRow.has(p.row)) byRow.set(p.row, []); byRow.get(p.row).push(p); }
-  const pooled = [];
-  for (const [, list] of byRow) { if (list.length >= 3) resid.push(...fitResid(list).resid); else pooled.push(...list); }
-  if (pooled.length >= 3) resid.push(...fitResid(pooled).resid);
-  else if (pooled.length) { const m = mean(pooled.map((p) => p.v)); resid.push(...pooled.map((p) => p.v - m)); }
-  if (pts.length >= 3) {
-    const f = fitResid(pts);
-    const deg = Math.atan(f.b) * 180 / Math.PI;
-    if (Math.abs(deg) >= 0.5) slopeNote = `the row runs ${deg > 0 ? 'uphill' : 'downhill'} ${fmt(Math.abs(deg), 1)}°`;
-  }
-  const rms = Math.sqrt(mean(resid.map((r) => r * r)));
-  out.metrics.baseline = pts.length >= 3
-    ? metric('baseline', LABELS.baseline, rms, 'xh', `bottoms wander ±${fmt(rms, 3)} x-heights about the fitted line` + (slopeNote ? `; ${slopeNote}` : ''))
-    : metric('baseline', LABELS.baseline, null, 'xh', hanging ? `no point resting on the baseline in ${hanging} of ${units.length} (the letter hangs below the line), so there is no drift to read` : 'need three repetitions');
-
-  // 4. shape scatter — mean pairwise distance
-  const m = n > 12 ? 48 : 72;
-  const shapes = units.map((u) => shapePoints(u, m));
-  const dist = Array.from({ length: n }, () => new Array(n).fill(0));
-  let sum = 0, pairs = 0;
-  for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
-    const d = shapeDistance(shapes[i], shapes[j]);
-    dist[i][j] = dist[j][i] = d; sum += d; pairs++;
-  }
-  const scatter = sum / pairs;
-  const medoid = dist.map((row) => row.reduce((a, b) => a + b, 0)).reduce((bi, s, i, arr) => (s < arr[bi] ? i : bi), 0);
-  const worst = dist.map((row) => row.reduce((a, b) => a + b, 0) / (n - 1)).reduce((bi, s, i, arr) => (s > arr[bi] ? i : bi), 0);
-  out.metrics.shape = metric('shape', LABELS.shape, scatter, '', `mean pairwise distance ${fmt(100 * scatter, 1)}% of letter size; repetition ${worst + 1} sits furthest from the rest`);
-  out.shapeDistances = dist;
-  out.medoid = medoid;
-
-  // 5. spacing rhythm — multi-letter drills only
-  out.metrics.spacing = spacingOf(seg, drill);
-
-  // 6. construction consistency
-  const cons = units.map((u, i) => constructionOf(u, hs[i]));
-  const cm = mode(cons.map((c) => c.count));
-  const sameCount = cons.map((c, i) => i).filter((i) => cons[i].count === cm.value);
-  // the reference build: the one the most others agree with (ties: the earliest)
-  let ref = sameCount[0], refAgree = -1;
-  for (const i of sameCount) {
-    const a = sameCount.filter((j) => sameConstruction(cons[i], cons[j])).length;
-    if (a > refAgree) { ref = i; refAgree = a; }
-  }
-  const same = cons.map((c) => sameConstruction(c, cons[ref]));
-  const om = { value: cons[ref].order, count: refAgree };
-  const countFrac = cm.count / n, orderFrac = om.count / sameCount.length;
-  const cScore = Math.round(100 * (0.6 * countFrac + 0.4 * orderFrac));
-  let cDetail;
-  if (cm.counts.size > 1) {
-    const parts = [...cm.counts].sort((a, b) => b[1] - a[1]).map(([k, c]) => `${c} of ${n} in ${k} stroke${k === 1 ? '' : 's'}`);
-    cDetail = `built differently: ${parts.join(', ')}`;
-    notes.push(`Construction varies — ${parts.join(', ')}.`);
-  } else if (orderFrac < 1) {
-    cDetail = `${cm.value} stroke${cm.value === 1 ? '' : 's'} every time, but the order or direction changed in ${sameCount.length - om.count} of ${n}`;
-  } else cDetail = `${cm.value} stroke${cm.value === 1 ? '' : 's'} every time, same order and direction (${om.value})`;
-  out.metrics.construction = metric('construction', LABELS.construction, countFrac, '', cDetail, cScore);
-  out.construction = { counts: cons, modal: om.value, modalCount: cm.value, same };
+  const hs = units.map((u) => heightsOf(u));
+  const ctx = { units, seg, drill, hs, notes };
+  out.ctx = ctx;
+  const slr = READERS.slant(ctx);
+  out.metrics.slant = slr.metric;
+  out.slants = slr.data.per;
+  const xr = READERS.xheight(ctx);
+  out.metrics.xheight = xr.metric;
+  out.heightKind = xr.data.which;
+  out.metrics.baseline = READERS.baseline(ctx).metric;
+  const sh = READERS.shape(ctx);
+  out.metrics.shape = sh.metric;
+  out.shapeDistances = sh.data.dist;
+  out.medoid = sh.data.medoid;
+  out.metrics.spacing = READERS.spacing(ctx).metric;
+  const cr = READERS.construction(ctx);
+  out.metrics.construction = cr.metric;
+  out.construction = cr.data;
+  const cons = cr.data.counts;
 
   // branch height (descriptive)
   out.branch = null;
@@ -845,7 +939,7 @@ export function scoreAttempt(strokes, surface, drill) {
 
   // joins (descriptive): a multi-letter drill, how often its letters touch
   out.joins = null;
-  if (seg.k > 1 && drill.words === 'gaps') {
+  if (seg.k > 1 && drill.kind === 'word') {
     const per = seg.reps.map((r) => r.letters.length < seg.k);
     out.joins = { joined: per.filter(Boolean).length, of: per.length, per };
     notes.push(per.every(Boolean) ? `The letters join (or touch) in every one of ${per.length}.`
@@ -855,7 +949,7 @@ export function scoreAttempt(strokes, surface, drill) {
 
   // word width (descriptive): a word of three letters or more, how wide each repetition is
   out.widths = null;
-  if (seg.k >= 3 && drill.words === 'gaps') {
+  if (seg.k >= 3 && drill.kind === 'word') {
     const ws = seg.reps.map((r) => {
       let x0 = Infinity, x1 = -Infinity;
       for (const c of r.letters) for (const st of c.strokes) { x0 = Math.min(x0, st.bb.x0); x1 = Math.max(x1, st.bb.x1); }
@@ -901,7 +995,6 @@ export function scoreAttempt(strokes, surface, drill) {
     w += wt; s += wt * sc;
   }
   out.headline = w > 0 ? Math.round(s / w) : null;
-  out.slants = slants;
   out.heights = hs;
   out.overlay = overlayOf(units, out.construction, hs);
   return out;

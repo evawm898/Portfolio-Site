@@ -14,7 +14,12 @@
 
    The chart is SVG with straight segments between weekly points — it is a
    chart, not ink, and draws nothing between two weeks it has no data for
-   except a straight segment within one version. */
+   except a straight segment within one version.
+
+   THE SEAM (Eva, Dec 4): when the engine changed, every attempt that could be
+   was RESCORED (hand-rescore.js) — one ruler for the record — and keeps the
+   version it was first recorded under. The chart marks the last week holding
+   such an attempt: "first recorded under v1, rescored up to here". */
 
 import { versionOf } from './hand-store.js';
 
@@ -48,10 +53,16 @@ export function weeklySeries(attempts, filter = () => true) {
   const acc = {};          // metric → version → week → [sum, n]
   const counts = {};
   const seen = new Set(); const versions = new Set();
+  const seamAt = {};       // 'from-to' → { from, to, week (the latest), n }
   for (const a of attempts) {
     if (!filter(a) || !a.scores) continue;
     const v = versionOf(a), w = weekOf(a.createdAt);
     seen.add(w); versions.add(v);
+    if (a.rescored && a.rescored.length) {
+      const from = a.rescored[0].from, key = `${from}-${v}`;
+      const sm = (seamAt[key] ||= { from, to: v, week: w, n: 0 });
+      sm.n += 1; if (w > sm.week) sm.week = w;
+    }
     (counts[v] ||= {})[w] = ((counts[v] || {})[w] || 0) + 1;
     const vals = { headline: a.scores.headline };
     for (const [k, m] of Object.entries(a.scores.metrics || {})) vals[k] = m && m.score;
@@ -72,7 +83,8 @@ export function weeklySeries(attempts, filter = () => true) {
       metrics[k][v] = Object.keys(byWeek).sort().map((w) => ({ week: w, mean: byWeek[w][0] / byWeek[w][1], n: byWeek[w][1] }));
     }
   }
-  return { weeks, versions: [...versions].sort((x, y) => x - y), metrics, counts };
+  const seams = Object.values(seamAt).sort((a, b) => a.from - b.from || a.to - b.to);
+  return { weeks, versions: [...versions].sort((x, y) => x - y), metrics, counts, seams };
 }
 
 /* Where each later version starts: [{ version, week }] (the first week that
@@ -105,6 +117,11 @@ export function chartSvg(series, metric, { width = 560, height = 150, current } 
   for (const b of versionBreaks(series)) {
     const x = r1(xAt(b.week));
     out += `<g class="hd-chart-break" data-break="${b.version}"><line x1="${x}" x2="${x}" y1="${pad.t - 4}" y2="${pad.t + H}"/><text x="${x + 3}" y="${pad.t + 6}">scoring v${b.version} from here</text></g>`;
+  }
+  for (const sm of series.seams || []) {
+    const x = r1(xAt(sm.week));
+    const left = x > pad.l + W / 2;
+    out += `<g class="hd-chart-seam" data-seam="${sm.from}-${sm.to}"><line x1="${x}" x2="${x}" y1="${pad.t - 4}" y2="${pad.t + H}"/><text x="${left ? x - 3 : x + 3}" y="${pad.t + H - 4}" text-anchor="${left ? 'end' : 'start'}">${left ? '' : '← '}first recorded under v${sm.from}, rescored up to here${left ? ' →' : ''}</text></g>`;
   }
   for (const v of series.versions) {
     const pts = byV[v];
