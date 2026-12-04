@@ -26,7 +26,7 @@ its END (done + squash sha). Never inside a feature PR.
 | N | Ruling 2: both ampersand candidates drilled with the bar crossing THROUGH the body | done | b55617e | |
 | O | Ruling 3: signature limit calibrated (10 reps, no limit, median), enforced from the 2nd session, re-calibrate in settings | done | c69a7c8 | daily target 3 stays |
 | P | Ruling 4: capture prompt sets mirror the paper specimen sheets (joins, confusables + readout, endings, capitals into lowercase, & and signature) | done | b545216 | |
-| Q | Ruling 5: self-host Playfair Display + Space Mono for /hand; invariant reads "no network calls for application data, logic or persistence" | todo | | |
+| Q | Ruling 5: self-host Playfair Display + Space Mono for /hand; invariant reads "no network calls for application data, logic or persistence" | doing | | |
 | R | Ruling 6: the progress page SEEN (screenshot, or say plainly it was refused) | todo | | not done on structural checks alone |
 
 ## Per-item loop
