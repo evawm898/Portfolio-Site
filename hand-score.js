@@ -861,12 +861,24 @@ export const DRILL_FIELDS_READ = ['text', 'kind', 'reps', 'scoring', 'timeLimitM
    all. Two metrics only: SHAPE scatter (the same reader as every drill) and
    DURATION — the spread (coefficient of variation) of each repetition's time
    from the pen's first touch to its last lift. And a TIME LIMIT per repetition
-   (`drill.timeLimitMs`, default SIG_LIMIT_MS; Infinity while calibrating): a
+   (`drill.timeLimitMs`; none — Infinity — while calibrating or uncalibrated): a
    repetition over it does not count — a signature that only works slowly is
    not a signature — the note says how many, and the duration score is scaled
    by the share INSIDE the limit (5 of 8 inside: × 0.625), so a slow set cannot
    score as a fast one. Fewer than two inside the limit: no score. */
-export const SIG_LIMIT_MS = 3000;
+/* The limit is never guessed (Eva, Dec 4). The first signature session
+   CALIBRATES it: SIG_CALIBRATION_REPS signatures with no limit, and the limit
+   is set at their MEDIAN duration; every later session enforces it, and
+   settings can ask for a fresh calibration. signatureCalibration reads a
+   scored calibration attempt: the median of every repetition's duration, or
+   null if fewer than SIG_CALIBRATION_REPS were written. */
+export const SIG_CALIBRATION_REPS = 10;
+export function signatureCalibration(result) {
+  const d = (result && result.durations || []).filter((x) => Number.isFinite(x)).slice().sort((a, b) => a - b);
+  if (d.length < SIG_CALIBRATION_REPS) return null;
+  const m = d.length >> 1;
+  return { limitMs: d.length % 2 ? d[m] : (d[m - 1] + d[m]) / 2, n: d.length };
+}
 export const SIG_GOOD_DURATION = 0.12;
 export const SIG_WEIGHTS = { shape: 0.6, duration: 0.4 };
 export function durationOf(unit) {
@@ -875,7 +887,7 @@ export function durationOf(unit) {
   return t1 - t0;
 }
 function scoreSignature(strokes, surface, drill, seg) {
-  const limit = drill.timeLimitMs || SIG_LIMIT_MS;
+  const limit = drill.timeLimitMs || Infinity;
   const all = unitsOf(seg, drill);
   const durations = all.map(durationOf);
   const inside = all.filter((u, i) => durations[i] <= limit);

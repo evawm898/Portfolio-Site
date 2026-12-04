@@ -27,7 +27,8 @@ export const DEFAULT_SETTINGS = {
   inkWidthMm: 0.5,        // the 0.5 mm gel pen: monoline, no contrast
   allowFinger: false,     // testing only: lets touch / mouse write
   threshold: 70,          // a lesson counts as passed at this score (never a hard gate)
-  signatureLimitS: 3,     // L9: a signature over this many seconds does not count (Eva's to tune)
+  signatureLimitMs: null, // L9: set by calibration (the median of the first session's signatures), never guessed
+  signatureCalibratedAt: null,
   dailyTarget: 3,         // scored attempts a day that keep the streak going (Eva's to tune)
   fold: 'auto',           // 'auto' | 'first' | 'second' | 'off'
   keySeen: false,
@@ -38,7 +39,11 @@ function lsGet(key, fallback) {
 }
 function lsSet(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } }
 
-export function loadSettings() { return { ...DEFAULT_SETTINGS, ...lsGet(SETTINGS_KEY, {}) }; }
+export function loadSettings() {
+  const s = { ...DEFAULT_SETTINGS, ...lsGet(SETTINGS_KEY, {}) };
+  delete s.signatureLimitS;   // the old guessed limit (a slider, 3 s): retired; calibration sets the limit
+  return s;
+}
 export function saveSettings(s) { return lsSet(SETTINGS_KEY, s); }
 export function loadProgress() { return lsGet(PROGRESS_KEY, { schema: PROGRESS_SCHEMA, drills: {} }); }
 export function progressIsCurrent(p) { return !!p && p.schema === PROGRESS_SCHEMA; }
