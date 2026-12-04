@@ -4,7 +4,7 @@ The durable memory of this run. A fresh session reads this FIRST and resumes fro
 Checkpoints are one-line commits made directly to `main`, at the START of an item (claim it) and at
 its END (done + squash sha). Never inside a feature PR.
 
-**NEXT:** M: branch, unify the readings (split slant, ruled hanging, gap words for every lesson), one reader per metric + the guard, SCORING_VERSION 2, re-pin, rescore migration, chart seam.
+**NEXT:** N: ampersand bar through the body (both candidates), bar note, bake-off compares only bar-through attempts.
 
 ## Backlog (build order; in-app lesson order stays L0–L9)
 
@@ -22,7 +22,7 @@ its END (done + squash sha). Never inside a feature PR.
 | J | Progress charts — each metric weekly, segmented by scoringVersion | done | 653fe5f | |
 | K | Streaks + configurable daily target | done | fc997ea | |
 | L | Full data export/import as one JSON file | done | 46ae42d | |
-| M | Eva's ruling 1 + 7: one reading per metric (L1–L3 move to the split/ruled/gaps readings), scoring v2, rescore old attempts, keep the seam visible; guard: no two lessons compute a metric by different code paths | doing | | closing batch (Dec 4) |
+| M | Eva's ruling 1 + 7: one reading per metric (L1–L3 move to the split/ruled/gaps readings), scoring v2, rescore old attempts, keep the seam visible; guard: no two lessons compute a metric by different code paths | done | 3b27093 | closing batch (Dec 4) |
 | N | Ruling 2: both ampersand candidates drilled with the bar crossing THROUGH the body | todo | | |
 | O | Ruling 3: signature limit calibrated (10 reps, no limit, median), enforced from the 2nd session, re-calibrate in settings | todo | | daily target 3 stays |
 | P | Ruling 4: capture prompt sets mirror the paper specimen sheets (joins, confusables + readout, endings, capitals into lowercase, & and signature) | todo | | |
@@ -75,3 +75,4 @@ Dev deps (not in package.json): a global `playwright`; Chromium is pre-installed
 - J merged as 653fe5f: progress charts, weekly per metric, segmented by scoring version; --mutant= subset flag.
 - K merged as fc997ea: streaks and a daily target (default 3), shown on the home page.
 - L merged as 46ae42d: full export/import (em-hand v2) with specimens; P17 render race fixed. Full negative control 45/45.
+- M merged as 3b27093 (#594): one reader per metric, scoring v2, rescore event + chart seam, S18 guard; hand-gate timeout 45 min (the negative control outgrew 20).
