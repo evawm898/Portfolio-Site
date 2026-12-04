@@ -13,7 +13,7 @@
    file holds, and this event — run by the page after an import as after a
    load — is the one place a stored attempt's version moves. */
 
-import { scoreAttempt, SCORING_VERSION, SIG_LIMIT_MS } from './hand-score.js';
+import { scoreAttempt, SCORING_VERSION, SIG_CALIBRATION_REPS } from './hand-score.js';
 import { findDrill } from './hand-lessons.js';
 import { versionOf } from './hand-store.js';
 
@@ -27,9 +27,10 @@ export function drillOf(a) {
 }
 /* The drill as it was scored: a signature carries the limit it was written
    against (none while calibrating). */
-export function scoredDrill(drill, a, fallbackLimitMs = SIG_LIMIT_MS) {
+export function scoredDrill(drill, a, fallbackLimitMs = null) {
   if (drill.scoring !== 'signature') return drill;
-  return { ...drill, timeLimitMs: a.calibration ? Infinity : (a.timeLimitMs || fallbackLimitMs) };
+  if (a.calibration) return { ...drill, reps: SIG_CALIBRATION_REPS, timeLimitMs: Infinity };
+  return { ...drill, timeLimitMs: a.timeLimitMs || fallbackLimitMs || Infinity };
 }
 /* What an attempt stores of a result (the save and the rescore share it). */
 export function scoresOf(result) {
@@ -47,7 +48,7 @@ export function canRescore(a) {
 export function needsRescore(a, current = SCORING_VERSION) {
   return versionOf(a) < current && canRescore(a);
 }
-export function rescoreAttempt(a, { current = SCORING_VERSION, now = Date.now(), fallbackLimitMs = SIG_LIMIT_MS } = {}) {
+export function rescoreAttempt(a, { current = SCORING_VERSION, now = Date.now(), fallbackLimitMs = null } = {}) {
   const r = scoreAttempt(a.strokes, { xh: a.surface.xh, baselines: a.surface.baselines }, scoredDrill(drillOf(a), a, fallbackLimitMs));
   if (r.version !== current) throw new Error(`the engine is v${r.version}, asked to rescore to v${current}`);
   return { ...a, scoringVersion: r.version, scores: scoresOf(r), rescored: [...(a.rescored || []), { from: versionOf(a), at: now, scores: a.scores }] };

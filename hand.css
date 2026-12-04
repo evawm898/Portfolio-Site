@@ -103,7 +103,7 @@ select {
 }
 input[type=range] { width: 100%; accent-color: var(--hd-petrol); min-height: 32px; }
 .hd-ctrl { margin: 0 0 16px; }
-.hd-ctrl label { display: block; color: var(--hd-dim); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 4px; }
+.hd-ctrl label, .hd-ctrl-label { display: block; color: var(--hd-dim); font-size: 11px; letter-spacing: .12em; text-transform: uppercase; margin-bottom: 4px; }
 .hd-ctrl output { color: var(--hd-ink); letter-spacing: 0; text-transform: none; margin-left: 6px; }
 .hd-ctrl .hd-row input[type=range] { flex: 1; }
 .hd-check { display: flex; gap: 10px; align-items: flex-start; color: var(--hd-ink); margin: 6px 0 18px; font-size: 12px; }

@@ -10,7 +10,7 @@
      #/calibrate, #/settings */
 
 import { createSurface, traceStroke, inkStyle, drawRules, ruledRows, viewportSegments, FIELDS, RULE } from './hand-ink.js';
-import { scoreAttempt, segment, unitsOf, LABELS, SCORING_VERSION, distinguishability, bakeOff, BAKEOFF_MIN, barCrossesAll } from './hand-score.js';
+import { scoreAttempt, segment, unitsOf, LABELS, SCORING_VERSION, distinguishability, bakeOff, BAKEOFF_MIN, barCrossesAll, SIG_CALIBRATION_REPS, signatureCalibration } from './hand-score.js';
 import { LESSONS, findLesson, findDrill, drillKey, ZONES } from './hand-lessons.js';
 import * as store from './hand-store.js';
 import { SPECIMEN_SETS, findPrompt, nextPrompt, promptDrill, specimenExport } from './hand-capture.js';
@@ -28,7 +28,7 @@ let progress = store.loadProgress();
    engine. */
 async function migrate(force = false) {
   const all = await store.listAttempts();
-  const { attempts, changed } = rescoreAll(all, { fallbackLimitMs: settings.signatureLimitS * 1000 });
+  const { attempts, changed } = rescoreAll(all, { fallbackLimitMs: settings.signatureLimitMs });
   for (const a of changed) await store.putAttempt(a);
   if (force || changed.length || !(store.progressIsCurrent(progress) && progress.version === SCORING_VERSION)) {
     progress = store.rebuildProgress(attempts, SCORING_VERSION); store.saveProgress(progress);
@@ -273,7 +273,9 @@ function enterDrill(lesson, drill) {
   $('drillBack').href = `#/lesson/${lesson.id}`;
   $('drillGlyph').textContent = drill.text;
   $('drillAsk').textContent = drill.scoring === 'signature'
-    ? `sign ${drill.reps} times, a wide space between each — each within ${settings.signatureLimitS.toFixed(1)} s`
+    ? (settings.signatureLimitMs
+      ? `sign ${drill.reps} times, a wide space between each — each within ${(settings.signatureLimitMs / 1000).toFixed(1)} s`
+      : `calibrating: sign ${SIG_CALIBRATION_REPS} times at your natural speed, a wide space between each — no time limit this once; the median sets your limit`)
     : drill.kind === 'rhythm'
       ? `write ${drill.reps} rows of ${drill.text}`
       : `write ${drill.text} × ${drill.reps}, in a row, a space between each`;
@@ -379,15 +381,18 @@ $('btnScore').addEventListener('click', async () => {
   if (current.capture) { await saveSpecimen(); return; }
   const { lesson, drill } = current;
   const geom = surfaceGeometry();
-  const scored = scoredDrill(drill, {}, settings.signatureLimitS * 1000);
+  // the first signature session calibrates the limit (Eva, Dec 4): no limit, then the median
+  const calibrating = drill.scoring === 'signature' && !settings.signatureLimitMs;
+  const scored = scoredDrill(drill, calibrating ? { calibration: true } : {}, settings.signatureLimitMs);
   const result = scoreAttempt(surface.strokes, geom, scored);
   const attempt = {
     id: store.newId(),
     drillKey: drillKey(lesson.id, drill.id),
-    lessonId: lesson.id, drillId: drill.id, text: drill.text, kind: drill.kind, repsAsked: drill.reps,
+    lessonId: lesson.id, drillId: drill.id, text: drill.text, kind: drill.kind, repsAsked: scored.reps,
     createdAt: Date.now(),
     scoringVersion: result.version,
-    ...(scored.timeLimitMs ? { timeLimitMs: scored.timeLimitMs } : {}),
+    ...(Number.isFinite(scored.timeLimitMs) ? { timeLimitMs: scored.timeLimitMs } : {}),
+    ...(calibrating ? { calibration: true } : {}),
     timeOrigin: performance.timeOrigin,
     surface: {
       xh: geom.xh, baselines: geom.baselines, pxPerMm: settings.pxPerMm, calibrated: settings.calibrated,
@@ -399,6 +404,11 @@ $('btnScore').addEventListener('click', async () => {
     strokes: surface.strokes.map((s) => ({ pointerType: s.pointerType, samples: s.samples })),
     scores: scoresOf(result),
   };
+  if (calibrating) {
+    const cal = signatureCalibration(result);
+    attempt.calibratedLimitMs = cal ? cal.limitMs : null;
+    if (cal) { settings.signatureLimitMs = cal.limitMs; settings.signatureCalibratedAt = attempt.createdAt; store.saveSettings(settings); }
+  }
   try { await store.putAttempt(attempt); } catch (e) { console.warn('could not store attempt', e); }
   progress = store.recordProgress(progress, attempt, SCORING_VERSION);
   store.saveProgress(progress);
@@ -449,7 +459,7 @@ async function enterReview(id) {
   fb.attempt = attempt;
   // Every number on this page is recomputed from the stored raw samples.
   // a signature is rescored under the time limit it was written against
-  const scoredAs = scoredDrill(drill, attempt, settings.signatureLimitS * 1000);
+  const scoredAs = scoredDrill(drill, attempt, settings.signatureLimitMs);
   fb.result = scoreAttempt(attempt.strokes, { xh: attempt.surface.xh, baselines: attempt.surface.baselines }, scoredAs);
   fb.drill = drill;
   fb.mode = 'all'; fb.index = fb.result.medoid ?? 0;
@@ -470,6 +480,14 @@ async function enterReview(id) {
   renderScores();
   await renderTrend();
   await renderPair();
+  if (attempt.calibration) {
+    const li = document.createElement('li');
+    li.className = 'hd-cal';
+    li.textContent = attempt.calibratedLimitMs
+      ? `Calibration: no time limit this once. Your limit is now ${(attempt.calibratedLimitMs / 1000).toFixed(1)} s, the median of these ${fb.result.all.length}; every later session holds you to it. Settings can calibrate again.`
+      : `Calibration needs ${SIG_CALIBRATION_REPS} signatures and ${fb.result.all.length} were written: no limit is set yet. Sign ${SIG_CALIBRATION_REPS} times to set it.`;
+    $('fbNotes').append(li);
+  }
   const les = findLesson(attempt.lessonId);
   const grp = les && les.bakeoff && les.bakeoff.find((g) => g.drills.includes(attempt.drillId));
   if (grp) {
@@ -806,7 +824,7 @@ function enterSettings() {
   bind('setXh', 'xHeightMm', (v) => `${v} mm`);
   bind('setInk', 'inkWidthMm', (v) => `${v.toFixed(2)} mm`);
   bind('setThreshold', 'threshold', (v) => String(v));
-  bind('setSigLimit', 'signatureLimitS', (v) => `${v.toFixed(1)} s`);
+  renderSigLimit();
   bind('setDailyTarget', 'dailyTarget', (v) => `${v} attempt${v === 1 ? '' : 's'} a day`);
   $('setFold').value = settings.fold;
   $('setFold').onchange = () => { settings.fold = $('setFold').value; store.saveSettings(settings); layoutViewport(); renderDiag(); };
@@ -814,6 +832,16 @@ function enterSettings() {
   $('setFinger').onchange = () => { settings.allowFinger = $('setFinger').checked; store.saveSettings(settings); };
   renderDiag();
 }
+function renderSigLimit() {
+  $('setSigLimitOut').textContent = settings.signatureLimitMs
+    ? `${(settings.signatureLimitMs / 1000).toFixed(1)} s — the median of your calibration signatures${settings.signatureCalibratedAt ? `, ${new Date(settings.signatureCalibratedAt).toLocaleDateString()}` : ''}`
+    : `not set — your next signature session calibrates it (${SIG_CALIBRATION_REPS} signatures, no limit; the median sets it)`;
+  $('setSigRecal').hidden = !settings.signatureLimitMs;
+}
+$('setSigRecal').addEventListener('click', () => {
+  settings.signatureLimitMs = null; settings.signatureCalibratedAt = null; store.saveSettings(settings);
+  renderSigLimit();
+});
 $('setKey').addEventListener('click', () => { settings.keySeen = false; store.saveSettings(settings); $('dataStatus').textContent = 'the line key will show on the next drill'; });
 async function renderDiag() {
   const st = surface ? surface.stats : null;

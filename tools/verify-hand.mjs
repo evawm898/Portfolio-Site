@@ -108,6 +108,10 @@
          split slant reading in force, L3's last drill leads to L4
      P16 a full L5 drill (j): vertices === samples (dots included), baseline
          n/a with its reason on the page, the descender note, L4 leads to L5
+     P24 the signature's limit is calibrated on the page: a fresh profile asks
+         for ten with no limit; scoring them sets the limit at their median,
+         said on the feedback and in settings; the next session is held to it;
+         "calibrate again" clears it and the ask calibrates again
      P23 the data panel: export writes one v2 file with the attempts and the
          specimens; deleted and imported back, both stores hold them again,
          verbatim, and the status says so
@@ -162,6 +166,8 @@ const NO_BROWSER = args.includes('--no-browser');
    reported as a subset; anchors are still checked for every mutant first. */
 const MUTANT_ONLY = (args.find((a) => a.startsWith('--mutant=')) || '').slice(9).split(',').filter(Boolean);
 const mutantWanted = (m) => !MUTANT_ONLY.length || MUTANT_ONLY.includes(m.id);
+/* --checks=P24,P19: run only these page families (part two), for iteration; part one always runs. */
+const CHECK_ONLY = (args.find((a) => a.startsWith('--checks=')) || '').slice(9).split(',').filter(Boolean);
 const PIN = args.includes('--pin');
 const PINS_FILE = path.join(REPO, 'hand-scoring-pins.js');
 
@@ -183,7 +189,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   const C = await import(captureUrl || here('hand-capture.js'));
   const PG = await import(progressUrl || here('hand-progress.js'));
   const RS = await import(rescoreUrl || here('hand-rescore.js'));
-  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); partFourteen(S, L); partFifteen(PG); partSixteen(PG); await partSeventeen(ST); partEighteen(S, L, scoreUrl); partNineteen(S, L, RS, PG); partTwenty(S, L, RS); return; }
+  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); partFourteen(S, L); partFifteen(PG); partSixteen(PG); await partSeventeen(ST); partEighteen(S, L, scoreUrl); partNineteen(S, L, RS, PG); partTwenty(S, L, RS); partTwentyOne(S, L, RS); return; }
   const surf = surfaceFor(3, 21);
   const sc = (text, reps, opts, kind) => S.scoreAttempt(write(text, reps, surf, opts), surf, { kind: kind || (text.length > 1 ? 'word' : 'letter'), text: opts.label || text });
   const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
@@ -262,6 +268,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   partEighteen(S, L, scoreUrl);
   partNineteen(S, L, RS, PG);
   partTwenty(S, L, RS);
+  partTwentyOne(S, L, RS);
 
   // S4: source discipline
   const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
@@ -805,6 +812,35 @@ function partTwenty(S, Lmod, RS) {
   check('S20 the bake-off reports how many attempts each candidate had left out', bk.ranked[0].leftOut === 2 && bk.ranked[1].leftOut === 0);
 }
 
+/* S21: the signature's time limit is calibrated, never guessed (Eva, Dec 4):
+   the first session's signatures with no limit, the limit at their median. */
+function partTwentyOne(S, Lmod, RS) {
+  const surf = surfaceFor(3, 21);
+  const d = Lmod.findDrill('L9', 'sig');
+  const cal = (ds) => S.signatureCalibration({ durations: ds });
+  check('S21 the limit is the MEDIAN of the calibration signatures (odd and even counts), and needs ten of them',
+    S.SIG_CALIBRATION_REPS === 10 && cal([5, 1, 9, 3, 7, 2, 8, 4, 6, 100]).limitMs === 5.5 && cal([5, 1, 9, 3, 7, 2, 8, 4, 6, 100, 0.5]).limitMs === 5 &&
+    cal([1, 2, 3, 4, 5, 6, 7, 8, 9]) === null && cal([]) === null && cal([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]).n === 10);
+  const slow = [1, 1, 1, 1, 1, 9, 9, 9].map((x) => x / 2);     // three of eight drawn at 4.5x the time
+  const strokes = write(d.text, 8, surf, { perRow: 3, ...DRILL_OPTS['L9/sig'], msSlow: slow });
+  const none = S.scoreAttempt(strokes, surf, d);
+  check('S21 with no limit given, none is applied: every signature counts (no guessed 3 s)', none.units.length === 8 && none.over === 0 && none.limitMs === Infinity, `${none.units.length} of ${(none.all || []).length}, limit ${none.limitMs}`);
+  const calD = RS.scoredDrill(d, { calibration: true }, 2000), unc = RS.scoredDrill(d, {}, null), held = RS.scoredDrill(d, {}, 2000);
+  check('S21 a calibration session is scored with no limit and asks for ten; an uncalibrated one has no limit; a calibrated one is held to it',
+    calD.timeLimitMs === Infinity && calD.reps === 10 && unc.timeLimitMs === Infinity && held.timeLimitMs === 2000, JSON.stringify([calD.timeLimitMs, calD.reps, unc.timeLimitMs, held.timeLimitMs]));
+  // six at one pace, four at twice it: the median is the steady pace, the mean is not (a mean-taking limit must fail)
+  const ten = write(d.text, 10, surf, { perRow: 4, ...DRILL_OPTS['L9/sig'], msSlow: [1, 1, 1, 1, 1, 1, 2, 2, 2, 2] });
+  const calR = S.scoreAttempt(ten, surf, calD);
+  const med = S.signatureCalibration(calR);
+  const sorted = (calR.durations || []).slice().sort((a, b) => a - b);   // report, never throw (a mutant may drop the signature path)
+  check('S21 a calibration attempt of ten: all ten count, and the limit is the median of their own durations',
+    (calR.all || []).length === 10 && calR.units.length === 10 && med && med.limitMs === (sorted[4] + sorted[5]) / 2, med ? `${(calR.all || []).length}, ${med.limitMs.toFixed(0)} ms` : 'null');
+  const rec = { id: 'c1', drillKey: 'L9/sig', lessonId: 'L9', drillId: 'sig', text: d.text, createdAt: 1, scoringVersion: 0, calibration: true,
+    surface: { xh: surf.xh, baselines: surf.baselines }, strokes: ten };
+  const rr = RS.rescoreAttempt(rec, { fallbackLimitMs: 1 });
+  check('S21 a calibration attempt is rescored with no limit, whatever the page\'s limit is now', rr && rr.scores.units === 10, rr ? String(rr.scores.units) : 'null');
+}
+
 /* S14: L9, the signature. */
 function partFourteen(S, Lmod) {
   const surf = surfaceFor(3, 21);
@@ -818,7 +854,7 @@ function partFourteen(S, Lmod) {
     perfect.units.length === 8 && perfect.headline === 100 && perfect.metrics.shape?.score === 100 && perfect.metrics.duration?.score === 100, JSON.stringify(ms(perfect)));
   const sh = ms(run({ shapeSd: 0.04, seed: 3 })), tm = ms(run({ msSd: 0.15, seed: 3 }));
   check('S14 shape noise moves shape and leaves duration; timing noise moves duration and leaves shape', sh.shape < 85 && sh.duration >= 95 && tm.duration < 85 && tm.shape === 100, JSON.stringify({ sh, tm }));
-  const slow = run({ msSlow: { 1: 5, 4: 5, 6: 5 } });
+  const slow = run({ msSlow: { 1: 5, 4: 5, 6: 5 } }, 3000);   // a calibrated limit of 3 s
   check('S14 three of eight over the time limit: they do not count, the note says so, and duration is scaled by the share inside (5 of 8)',
     slow.units.length === 5 && slow.all.length === 8 && slow.over === 3 && slow.metrics.duration?.score === Math.round(100 * 5 / 8) && slow.headline < 100 &&
     (slow.notes || []).some((x) => /^3 of 8 took longer than 3\.0 s and do not count/.test(x)), JSON.stringify({ h: slow.headline, d: slow.metrics.duration?.score, n: slow.units.length }));
@@ -1458,7 +1494,7 @@ async function partTwo(overrides = {}, only = null) {
       const sign = async (limitS) => {
         await page.goto(`${base}/hand.html#/drill/L9/sig`);
         await page.waitForFunction(() => window.__hand);
-        await page.evaluate((v) => __hand.setSettings({ signatureLimitS: v }), limitS);
+        await page.evaluate((v) => __hand.setSettings({ signatureLimitMs: v * 1000 }), limitS);
         await page.reload();
         await page.waitForFunction(() => window.__hand && __hand.surface && __hand.surface.baselines.length > 0);
         await page.waitForTimeout(100);
@@ -1485,6 +1521,64 @@ async function partTwo(overrides = {}, only = null) {
       const slow = await sign(0.05);
       check('P20 under a 0.05 s limit none count: no score, and the note says so', slow.fb.headline === null && slow.fb.notes.some((x) => /^4 of 4 took longer than 0\.1 s/.test(x) || /took longer than .* and do not count/.test(x)), JSON.stringify(slow.fb));
       check('P20 no page errors', errors.length === 0, errors.join(' | '));
+    } });
+  }
+
+  if (want('P24')) {
+    await browserRun(overrides, { body: async ({ page, base, cdp, errors }) => {
+      await page.goto(`${base}/hand.html#/drill/L9/sig`);
+      await page.waitForFunction(() => window.__hand);
+      const fresh = await page.evaluate(() => __hand.settings().signatureLimitMs);
+      // the page records the pen's REAL event times, so a slow signature is made by pausing
+      // between its strokes (pauseMs before each stroke after the first, by repetition)
+      const per = MODELS.sig.length;
+      const sign = async (n, pauses) => {
+        await page.goto(`${base}/hand.html#/drill/L9/sig`);
+        await page.reload();
+        await page.waitForFunction(() => window.__hand && __hand.surface && __hand.surface.baselines.length > 0);
+        await page.waitForTimeout(100);
+        const ask = await page.textContent('#drillAsk');
+        const [ox, oy] = await surfaceOrigin(page);
+        const g = await geometry(page);
+        const strokes = write('signature', n, { xh: g.xh, baselines: g.baselines, left: 24 }, { perRow: 3, ...DRILL_OPTS['L9/sig'] });
+        for (let i = 0; i < strokes.length; i++) {
+          const pause = pauses[Math.floor(i / per)];
+          if (pause && i % per) await page.waitForTimeout(pause);
+          await penStroke(cdp, strokes[i].samples.map((q) => [ox + q[0], oy + q[1]]));
+        }
+        await page.click('#btnScore');
+        await page.waitForFunction(() => location.hash.startsWith('#/review/') && __hand.feedback().result && __hand.feedback().rendered === __hand.feedback().attempt.id);
+        return { ask, fb: await page.evaluate(() => ({ attempt: __hand.feedback().attempt, durations: __hand.feedback().result.durations, units: __hand.feedback().result.units.length,
+          over: __hand.feedback().result.over, notes: [...document.querySelectorAll('#fbNotes li')].map((li) => li.textContent) })),
+          limit: await page.evaluate(() => __hand.settings().signatureLimitMs) };
+      };
+      // ten at two speeds (five paused 1 s between strokes): the median sits between them
+      const c = await sign(10, { 5: 1000, 6: 1000, 7: 1000, 8: 1000, 9: 1000 });
+      const sorted = c.fb.durations.slice().sort((a, b) => a - b);
+      const med = (sorted[4] + sorted[5]) / 2;
+      check('P24 a fresh profile has no limit and the first session asks for ten signatures with no time limit',
+        fresh == null && /calibrating: sign 10 times at your natural speed/.test(c.ask) && /no time limit/.test(c.ask), `${fresh} | ${c.ask}`);
+      check('P24 the calibration attempt counts all ten (no limit), is marked, and sets the limit at their median',
+        c.fb.units === 10 && c.fb.over === 0 && c.fb.attempt.calibration === true && !('timeLimitMs' in c.fb.attempt) && c.limit === med && c.fb.attempt.calibratedLimitMs === med,
+        `${c.fb.units} units, limit ${c.limit} vs median ${med}`);
+      check('P24 the feedback says what was set', c.fb.notes.some((x) => new RegExp(`Your limit is now ${(med / 1000).toFixed(1)} s, the median of these 10`).test(x)), c.fb.notes.join(' | '));
+      // the second session is held to it: three of eight paused 2 s between strokes, five at the calibration's own pace
+      const h = await sign(8, { 1: 2000, 4: 2000, 6: 2000 });
+      check('P24 the next session asks within the calibrated limit and is held to it',
+        new RegExp(`each within ${(med / 1000).toFixed(1)} s`).test(h.ask) && h.fb.attempt.timeLimitMs === med && !h.fb.attempt.calibration &&
+        h.fb.over === 3 && h.fb.units === 5 && [1, 4, 6].every((i) => h.fb.durations[i] > med + 500) && h.fb.durations.filter((d, i) => ![1, 4, 6].includes(i)).every((d) => d < med - 500),
+        `${h.ask} | over ${h.fb.over} (durations ${h.fb.durations.map((d) => Math.round(d)).join(', ')}), ${h.fb.units} counted`);
+      await page.goto(`${base}/hand.html#/settings`);
+      await page.waitForFunction(() => document.getElementById('setSigLimitOut').textContent.length > 0);   // drawn either way: report, never throw
+      const shown = await page.textContent('#setSigLimitOut');
+      await page.evaluate(() => document.getElementById('setSigRecal').click());   // hidden when no limit is set: never a timeout
+      const after = await page.evaluate(() => __hand.settings().signatureLimitMs);
+      await page.goto(`${base}/hand.html#/drill/L9/sig`);
+      await page.waitForFunction(() => window.__hand && __hand.surface);
+      const ask2 = await page.textContent('#drillAsk');
+      check('P24 settings shows the limit, and "calibrate again" clears it so the next session calibrates',
+        new RegExp(`${(med / 1000).toFixed(1)} s`).test(shown) && after == null && /calibrating: sign 10/.test(ask2), `${shown} | ${after} | ${ask2}`);
+      check('P24 no page errors', errors.length === 0, errors.join(' | '));
     } });
   }
 
@@ -1710,7 +1804,9 @@ const MUTANTS = [
     also: { from: '      e.pressure,\n', to: '      (window.__lastPressure = e.pressure),\n' } },
   { id: 'touch-accepted-as-ink', breaks: ['P6'], from: "if (e.pointerType === 'pen') return true;", to: "if (e.pointerType === 'pen' || e.pointerType === 'touch') return true;" },
   { id: 'samples-thinned-on-capture', breaks: ['P1'], from: 'for (const c of list) a.samples.push(sampleOf(c));', to: 'for (const c of list) { if (a.samples.length % 4 === 2) continue; a.samples.push(sampleOf(c)); }' },
-  { id: 'old-attempts-not-rescored', file: 'hand.js', breaks: ['P13'], from: "const { attempts, changed } = rescoreAll(all, { fallbackLimitMs: settings.signatureLimitS * 1000 });", to: "const { attempts, changed } = { attempts: all, changed: [] };" },
+  { id: 'old-attempts-not-rescored', file: 'hand.js', breaks: ['P13'], from: "const { attempts, changed } = rescoreAll(all, { fallbackLimitMs: settings.signatureLimitMs });", to: "const { attempts, changed } = { attempts: all, changed: [] };" },
+  { id: 'the-first-session-is-not-calibrated', file: 'hand.js', breaks: ['P24'], from: "  const calibrating = drill.scoring === 'signature' && !settings.signatureLimitMs;", to: "  const calibrating = false;" },
+  { id: 'calibrate-again-does-nothing', file: 'hand.js', breaks: ['P24'], from: "  settings.signatureLimitMs = null; settings.signatureCalibratedAt = null; store.saveSettings(settings);", to: "" },
   { id: 'the-bake-off-keeps-the-ticks', file: 'hand.js', breaks: ['P19'], from: "      const kept = mine.filter((a) => barCrossesAll(a.scores));", to: "      const kept = mine;" },
   { id: 'attempt-left-unstamped', file: 'hand.js', breaks: ['P13'], from: '    scoringVersion: result.version,\n', to: '' },
   { id: 'trend-compares-across-versions', file: 'hand.js', breaks: ['P13'], from: 'const same = before.filter((x) => store.versionOf(x) === v);', to: 'const same = before;' },
@@ -1750,9 +1846,13 @@ const SCORE_MUTANTS = [
   { id: 'the-bar-record-is-not-stored', file: 'hand-rescore.js', breaks: ['S20 the ticks are said'], from: "    ...(result.bar ? { bar: { n: result.bar.n, through: result.bar.through, ticks: result.bar.ticks } } : {}),\n", to: '' },
   { id: 'bakeoff-ranks-the-least-consistent-first', breaks: ['S13 the bake-off ranks'], from: "const tried = rows.filter((r) => r.n).sort((a, b) => a.mean - b.mean);", to: "const tried = rows.filter((r) => r.n).sort((a, b) => b.mean - a.mean);" },
   { id: 'signature-scored-as-letters', breaks: ['S14 L9 is playable'], from: "  if (drill.scoring === 'signature') return scoreSignature(strokes, surface, drill, seg);\n", to: "" },
+  { id: 'a-guessed-limit-comes-back', breaks: ['S21 with no limit given'], from: "  const limit = drill.timeLimitMs || Infinity;", to: "  const limit = drill.timeLimitMs || 3000;" },
+  { id: 'calibration-takes-the-mean', breaks: ['S21 the limit is the MEDIAN', 'S21 a calibration attempt of ten'], from: "  return { limitMs: d.length % 2 ? d[m] : (d[m - 1] + d[m]) / 2, n: d.length };", to: "  return { limitMs: d.reduce((a, b) => a + b, 0) / d.length, n: d.length };" },
+  { id: 'calibration-takes-fewer-than-ten', breaks: ['S21 the limit is the MEDIAN'], from: "  if (d.length < SIG_CALIBRATION_REPS) return null;", to: "  if (d.length < 2) return null;" },
+  { id: 'calibration-held-to-a-limit', file: 'hand-rescore.js', breaks: ['S21 a calibration session', 'S21 a calibration attempt is rescored'], from: "  if (a.calibration) return { ...drill, reps: SIG_CALIBRATION_REPS, timeLimitMs: Infinity };\n", to: '' },
   { id: 'time-limit-not-enforced', breaks: ['S14 three of eight'], from: "const inside = all.filter((u, i) => durations[i] <= limit);", to: "const inside = all.filter(() => true);" },
   { id: 'rescore-drops-the-first-record', file: 'hand-rescore.js', breaks: ['S19 the first record is kept'], from: "rescored: [...(a.rescored || []), { from: versionOf(a), at: now, scores: a.scores }]", to: "rescored: []" },
-  { id: 'rescore-ignores-the-recorded-limit', file: 'hand-rescore.js', breaks: ['S19 a signature is rescored'], from: "(a.timeLimitMs || fallbackLimitMs)", to: "fallbackLimitMs" },
+  { id: 'rescore-ignores-the-recorded-limit', file: 'hand-rescore.js', breaks: ['S19 a signature is rescored'], from: "timeLimitMs: a.timeLimitMs || fallbackLimitMs || Infinity };", to: "timeLimitMs: fallbackLimitMs || Infinity };" },
   { id: 'rescore-reaches-attempts-with-nothing-to-score', file: 'hand-rescore.js', breaks: ['S19 the event reaches', 'S19 an attempt with nothing'], from: "  return versionOf(a) < current && canRescore(a);", to: "  return versionOf(a) < current;" },
   { id: 'rescored-attempts-rescored-again', file: 'hand-rescore.js', breaks: ['S19 the event reaches'], from: "  return versionOf(a) < current && canRescore(a);", to: "  return canRescore(a);" },
   { id: 'seam-not-drawn', file: 'hand-progress.js', breaks: ['S19 the chart draws the seam'], from: "  for (const sm of series.seams || []) {", to: "  for (const sm of []) {" },
@@ -1869,7 +1969,7 @@ ${body}
   }
   console.log('— part 1: the scoring engine (Node)');
   await partOne();
-  if (!NO_BROWSER) { console.log('— part 2: the page (Chromium, simulated pen)'); await partTwo(); }
+  if (!NO_BROWSER) { console.log('— part 2: the page (Chromium, simulated pen)'); await partTwo({}, CHECK_ONLY.length ? CHECK_ONLY : null); }
   console.log(`\n${passes} passed, ${failures} failed`);
   process.exit(failures ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(2); });
