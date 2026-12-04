@@ -36,7 +36,7 @@ concurrency:
 jobs:
   hand:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45   # the negative control runs every mutant through the browser (~25 min at scoring v2)
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
