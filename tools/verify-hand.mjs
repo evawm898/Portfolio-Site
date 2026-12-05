@@ -110,6 +110,10 @@
          n/a with its reason on the page, the descender note, L4 leads to L5
      P26 the capture overview lists the sheets' sets and reads the confusable
          pairs from the stored specimens (rn/m distinct, cl/d asks for both)
+     P25 offline: with every request off this origin refused, the page loads,
+         both typefaces load from the repository (Fraunces 500, IBM Plex
+         Mono 400 and 500), a drill scores and saves, and not one request
+         left the origin
      P24 the signature's limit is calibrated on the page: a fresh profile asks
          for ten with no limit; scoring them sets the limit at their median,
          said on the feedback and in settings; the next session is held to it;
@@ -1064,7 +1068,7 @@ function partEight(C) {
 }
 
 /* ------------------------------------------------------------- part 2 */
-const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.ico': 'image/x-icon' };
+const MIME = { '.woff2': 'font/woff2', '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.json': 'application/json', '.png': 'image/png', '.ico': 'image/x-icon' };
 function serve(overrides = {}) {
   return new Promise((resolve) => {
     const srv = http.createServer((req, res) => {
@@ -1603,6 +1607,39 @@ async function partTwo(overrides = {}, only = null) {
     } });
   }
 
+  if (want('P25')) {
+    await browserRun(overrides, { body: async ({ page, base, cdp, errors }) => {
+      const origin = new URL(base).origin, away = [];
+      await page.route('**/*', (route) => {
+        const u = route.request().url();
+        if (u.startsWith(origin) || u.startsWith('data:') || u.startsWith('blob:')) return route.continue();
+        away.push(u); return route.abort();
+      });
+      await page.goto(`${base}/hand.html#/drill/L1/l`);
+      await page.waitForFunction(() => window.__hand && __hand.surface && __hand.surface.baselines.length > 0);
+      const fonts = await page.evaluate(async () => {
+        const out = {};
+        for (const f of ['500 20px Fraunces', '300 20px Fraunces', '400 13px "IBM Plex Mono"', '500 13px "IBM Plex Mono"']) {
+          const faces = await document.fonts.load(f, 'Hand');
+          out[f] = faces.length && faces.every((x) => x.status === 'loaded');
+        }
+        out.sheets = [...document.styleSheets].map((s) => s.href || '').filter(Boolean);
+        return out;
+      });
+      const [ox, oy] = await surfaceOrigin(page);
+      const g = await geometry(page);
+      const strokes = write('l', 8, { xh: g.xh, baselines: g.baselines, left: 24 }, { perRow: 8 });
+      for (const st of strokes) await penStroke(cdp, st.samples.map((q) => [ox + q[0], oy + q[1]]));
+      await page.click('#btnScore');
+      await page.waitForFunction(() => location.hash.startsWith('#/review/') && __hand.feedback().result);
+      const stored = await page.evaluate(() => __hand.feedback().attempt && __hand.feedback().attempt.id);
+      check('P25 both typefaces load from the repository, not a font service',
+        Object.entries(fonts).filter(([k]) => k !== 'sheets').every(([, v]) => v === true) && fonts.sheets.every((h) => h.startsWith(origin)), JSON.stringify(fonts));
+      check('P25 offline: a drill scores and saves, and not one request left the origin', !!stored && away.length === 0, away.join(' | ') || 'none');
+      check('P25 no page errors', errors.length === 0, errors.join(' | '));
+    } });
+  }
+
   if (want('P24')) {
     await browserRun(overrides, { body: async ({ page, base, cdp, errors }) => {
       await page.goto(`${base}/hand.html#/drill/L9/sig`);
@@ -1884,6 +1921,7 @@ const MUTANTS = [
   { id: 'touch-accepted-as-ink', breaks: ['P6'], from: "if (e.pointerType === 'pen') return true;", to: "if (e.pointerType === 'pen' || e.pointerType === 'touch') return true;" },
   { id: 'samples-thinned-on-capture', breaks: ['P1'], from: 'for (const c of list) a.samples.push(sampleOf(c));', to: 'for (const c of list) { if (a.samples.length % 4 === 2) continue; a.samples.push(sampleOf(c)); }' },
   { id: 'old-attempts-not-rescored', file: 'hand.js', breaks: ['P13'], from: "const { attempts, changed } = rescoreAll(all, { fallbackLimitMs: settings.signatureLimitMs });", to: "const { attempts, changed } = { attempts: all, changed: [] };" },
+  { id: 'the-fonts-come-from-a-font-service', file: 'hand.html', breaks: ['P25'], from: '<link rel="stylesheet" href="assets/fonts/hand/hand-fonts.css">', to: '<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">' },
   { id: 'capture-pairs-not-shown', file: 'hand.js', breaks: ['P26'], from: "  const pairs = pairReadout(all);", to: "  const pairs = [];" },
   { id: 'the-first-session-is-not-calibrated', file: 'hand.js', breaks: ['P24'], from: "  const calibrating = drill.scoring === 'signature' && !settings.signatureLimitMs;", to: "  const calibrating = false;" },
   { id: 'calibrate-again-does-nothing', file: 'hand.js', breaks: ['P24'], from: "  settings.signatureLimitMs = null; settings.signatureCalibratedAt = null; store.saveSettings(settings);", to: "" },

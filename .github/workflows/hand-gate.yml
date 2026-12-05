@@ -17,6 +17,7 @@ on:
       - 'hand*.js'
       - 'tools/verify-hand.mjs'
       - 'tools/hand-fixtures.mjs'
+      - 'assets/fonts/hand/**'
       - '.github/workflows/hand-gate.yml'
   push:
     branches: [main]
@@ -26,6 +27,7 @@ on:
       - 'hand*.js'
       - 'tools/verify-hand.mjs'
       - 'tools/hand-fixtures.mjs'
+      - 'assets/fonts/hand/**'
       - '.github/workflows/hand-gate.yml'
   workflow_dispatch: {}
 
