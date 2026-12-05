@@ -125,6 +125,20 @@ export function makePlayer(name, el, { duration, render, loop = true, still = 0,
   registry[name] = p;
   return p;
 }
+// the 3D drawings (knitting-machines-3d.js) load on demand; null when WebGL is not available,
+// and the 2D drawing stays in place
+let K3 = null;
+export function load3D() {
+  if (!K3) K3 = import('./knitting-machines-3d.js').then(m => (m.webglOK() ? m : null)).catch(e => { console.warn('3D drawings unavailable:', e && e.message); return null; });
+  return K3;
+}
+// show a figure's 3D hosts and controls, hide its 2D fallback
+export function reveal3D(el, hide = [], m = null) {
+  el.classList.add('is-3d');
+  el.querySelectorAll('[data-km3d], [data-km3d-cut], [data-km3d-legend], [data-km3d-ctl]').forEach(n => { n.hidden = false; });
+  hide.forEach(n => { if (n) n.hidden = true; });
+  el.querySelectorAll('[data-km3d-sw]').forEach(n => { if (m) n.style.background = m.PAL[n.dataset.km3dSw]; });
+}
 // one Play / Pause button for one or more players (Animation 3 plays two panels together)
 export function bindPlay(btn, players) {
   players = [].concat(players);
@@ -368,6 +382,7 @@ function mountKnitCycle(root) {
   const FX = G.x + 9;                                             // the fabric's line down the gap
   const frame = inner => `<g transform="translate(${G.x},${G.y}) rotate(${THETA})">${inner}</g>`;
   const state = { stitch: 11, takedown: true };
+  let three = null;
   const stitchDepth = v => 6 + 2.6 * v;                           // stitch value (6..16) -> units below K
   svg.setAttribute('viewBox', `0 0 ${VB.w} ${VB.h}`);
   cam.setAttribute('viewBox', '0 0 300 170');
@@ -439,7 +454,7 @@ function mountKnitCycle(root) {
     b += txt(16, VB.h - 50, 'front bed', { size: 9.5 }) + txt(VB.w - 12, G.y + 150, 'back bed', { size: 9.5, anchor: 'end' }) + txt(G.x - 20, G.y - 16, 'knock-over line &rarr;', { size: 9, anchor: 'end' });
     b += txt(14, 22, `${sg.n} &middot; ${sg.name.toUpperCase()}`, { fill: COL.petrol, size: 11, ls: '0.1em' });
     if (st.failed) b += txt(14, 40, '&#x2715; no stitch', { fill: COL.ink, size: 11 });
-    svg.innerHTML = b;
+    if (three) three.draw(t); else svg.innerHTML = b;
     // cam path panel: needle height against time, the butt riding it
     const yOf = y => 28 + (y - (K - 6 - 66 * s)) * 0.5, xOf = tt => 22 + 256 * tt;
     let path = '';
@@ -478,6 +493,19 @@ function mountKnitCycle(root) {
   tdBtn && tdBtn.addEventListener('click', () => { state.takedown = !state.takedown; tdBtn.setAttribute('aria-pressed', String(!state.takedown)); p.redraw(); });
   if (stitchIn) onStitch(); else drawSwatch();
   p.state = state;
+  // the 3D views replace the 2D needle once they load
+  load3D().then(m => {
+    if (!m) return;
+    three = m.mountCycle3D(el, { state, redraw: () => p.redraw() });
+    if (!three) return;
+    reveal3D(el, [svg], m);
+    const tog = (sel, fn) => { const b = el.querySelector(sel); b && b.addEventListener('click', () => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); fn(on); p.redraw(); }); };
+    tog('[data-km3d-wave]', on => three.wave(on));
+    tog('[data-km3d-back]', on => three.back(on));
+    const r = el.querySelector('[data-km3d-reset]'); r && r.addEventListener('click', () => { three.view('three'); p.redraw(); });
+    p.three = three;
+    p.redraw();
+  });
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -520,7 +548,7 @@ const ACTIONS = {
 };
 function mountActions(root) {
   const el = root.querySelector('[data-km="actions"]'); if (!el) return;
-  const svg = el.querySelector('svg'), sels = [...el.querySelectorAll('select[data-km-action]')], out = el.querySelector('[data-km-actions-out]');
+  const svg = el.querySelector('[data-km-actions-2d] svg') || el.querySelector('svg'), sels = [...el.querySelectorAll('select[data-km-action]')], out = el.querySelector('[data-km-actions-out]');
   const XS = [92, 232, 372, 512], K = 236, s = 1.15, VW = 600, VH = 400;
   svg.setAttribute('viewBox', `0 0 ${VW} ${VH}`);
   const acts = () => sels.map(x => x.value);
@@ -578,15 +606,25 @@ function mountActions(root) {
     b += `<g clip-path="url(#km-act-clip)">${back}<path d="${yarnD}" stroke="${COL.plum}" stroke-width="2" fill="none" stroke-dasharray="7 3" stroke-linejoin="round"/>${front}</g>${under}`;
 
     b += `<path d="M${f1(cx - 7)},${f1(cy - 16)} h14 l-4,30 h-6 Z" fill="${COL.raised}" stroke="${COL.ink2}" stroke-width="1.2"/>` + txt(cx, cy - 22, 'carrier &rarr;', { anchor: 'middle', size: 9.5 });
-    svg.innerHTML = b;
+    if (three) three.draw(T); else svg.innerHTML = b;
     if (out) {
       const done = A.map((a, i) => local(T, i) >= 0.95);
       out.innerHTML = A.map((a, i) => `<li${done[i] ? ' class="is-done"' : ''}><b>Needle ${i + 1}</b> ${done[i] ? ACTIONS[a].result : '&hellip;'}</li>`).join('');
     }
   };
+  let three = null;
   const p = makePlayer('actions', el, { duration: 8, render, still: 1, loop: true });
   sels.forEach(x => x.addEventListener('change', () => { if (REDUCE) { p.seek(1); return; } p.seek(0); p.userPaused = false; p.play(); }));
   bindPlay(el.querySelector('[data-km-play]'), p);
+  load3D().then(m => {
+    if (!m) return;
+    three = m.mountActions3D(el, { acts, redraw: () => p.redraw() });
+    if (!three) return;
+    reveal3D(el, [el.querySelector('[data-km-actions-2d]')], m);
+    const r = el.querySelector('[data-km3d-reset]'); r && r.addEventListener('click', () => { three.home(); p.redraw(); });
+    p.three = three;
+    p.redraw();
+  });
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -621,7 +659,7 @@ function mountHoldTransfer(root) {
     if (!done) { const cxp = lerp(X0 + 3.6 * P, X0 + 7.6 * P, f); b += `<path d="M${f1(cxp - 5)},14 h10 l-3,18 h-4 Z" fill="${COL.raised}" stroke="${COL.ink2}" stroke-width="1"/>`; }
     b += txt(X0 + 1.5 * P, 292, 'held: 1&ndash;4', { anchor: 'middle', size: 9.5, fill: COL.ink }) + txt(X0 + 5.5 * P, 292, 'knitting: 5&ndash;8', { anchor: 'middle', size: 9.5, fill: COL.ink });
     hs.innerHTML = b;
-    if (capH) capH.textContent = done ? 'After three passes: needles 5–8 have three more rows; 1–4 kept their loops and grew nothing. A short-row wedge.' : `Pass ${pass + 1} of 3: needles 1–4 hold their loops (plum, outlined); 5–8 knit a row.`;
+    if (capH) capH.textContent = done ? 'After three passes: needles 5–8 have three more rows; 1–4 kept their loops and grew nothing. A short-row wedge.' : `Pass ${pass + 1} of 3: needles 1–4 hold their loops; 5–8 knit a row.`;
   };
   const renderXfer = T => {
     // steps: 0 knit state; 1 needle 4 -> back bed; 2 rack back bed +1; 3 back to front needle 5; 4 knit a row on 1–3, 5–8
@@ -653,9 +691,19 @@ function mountHoldTransfer(root) {
     const caps = ['Eight wales on eight front needles.', 'Needle 4 hands its loop up to the back bed.', 'The back bed racks one needle to the right.', 'The loop goes back down, onto needle 5. Needle 5 now holds two loops.', 'The next row knits on 1–3 and 5–8: the two loops on needle 5 become one stitch. The fabric is one wale narrower.'];
     if (capX) capX.textContent = caps[Math.min(4, st)];
   };
-  const pH = makePlayer('hold', hs, { duration: 7, render: renderHold, still: 1 });
-  const pX = makePlayer('transfer', xs, { duration: 8, render: renderXfer, still: 0.95 });
+  // the 3D panels (when WebGL is there) draw in place of the 2D ones; the captions stay
+  let three = null;
+  const pH = makePlayer('hold', hs.closest('figure'), { duration: 7, render: T => { renderHold(T); if (three) three.hold(T); }, still: 1 });
+  const pX = makePlayer('transfer', xs.closest('figure'), { duration: 8, render: T => { renderXfer(T); if (three) three.xfer(T); }, still: 0.95 });
   bindPlay(el.querySelector('[data-km-play]'), [pH, pX]);
+  load3D().then(m => {
+    if (!m) return;
+    three = m.mountHold3D(el, { redraw: () => { pH.redraw(); pX.redraw(); } });
+    if (!three) return;
+    reveal3D(el, [...el.querySelectorAll('[data-km-hold-2d]'), el.querySelector('[data-km-hold-note]')], m);
+    const rs = el.querySelector('[data-km3d-reset]'); if (rs) rs.addEventListener('click', () => three.home());
+    pH.redraw(); pX.redraw();
+  });
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -664,7 +712,8 @@ function mountHoldTransfer(root) {
 // ------------------------------------------------------------------------------------------------
 function mountCarrier(root) {
   const el = root.querySelector('[data-km="carrier"]'); if (!el) return;
-  const svg = el.querySelector('svg'), nSel = el.querySelector('[data-km-carriers]'), modeBtns = [...el.querySelectorAll('[data-km-mode]')], out = el.querySelector('[data-km-carrier-out]');
+  const svg = el.querySelector('[data-km-carrier-2d] svg') || el.querySelector('svg'), nSel = el.querySelector('[data-km-carriers]'), modeBtns = [...el.querySelectorAll('[data-km-mode]')], out = el.querySelector('[data-km-carrier-out]');
+  let three = null;
   const N = 24, X0 = 44, PITCH = 22, VW = 600, VH = 430, PASSES = 12;
   const state = { n: 2, mode: 'stripes' };
   svg.setAttribute('viewBox', `0 0 ${VW} ${VH}`);
@@ -760,20 +809,21 @@ function mountCarrier(root) {
         blocks(n).slice(1).forEach(([a]) => { b += `<path d="M${f1(needleX(a) - 11)},${yy - 6} q3,5 6,0" stroke="${COL.ink2}" stroke-width="1" fill="none"/>`; });
       } else b += rowPath(X0 - 8, X0 + N * PITCH - 8, yy, pl[0]);
     }
-    svg.innerHTML = b;
+    if (three) three.draw(T); else svg.innerHTML = b;
     if (out) {
       const who = mode === 'plating' ? 'A and B through one carrier: A lands in front, B behind it' : mode === 'intarsia' ? `${n} carriers, each knitting only its own block` : `carrier ${YARNS[p % n].id}`;
       out.innerHTML = `<b>Courses this pass: 1</b> &middot; pass ${p + 1}, ${dir > 0 ? 'left to right' : 'right to left'} &middot; ${who}`;
     }
   };
-  const p = makePlayer('carrier', svg, { duration: 30, render, still: 7.5 / PASSES });
+  const p = makePlayer('carrier', el, { duration: 30, render, still: 7.5 / PASSES });
   const sync = () => {
     modeBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.kmMode === state.mode)));
     if (nSel) nSel.disabled = state.mode === 'plating';
     const legend = el.querySelector('[data-km-carrier-legend]');
     if (legend) {
       const ys = state.mode === 'plating' ? YARNS.slice(0, 2) : YARNS.slice(0, state.n);
-      legend.innerHTML = ys.map(Y => `<li><svg viewBox="0 0 34 10" aria-hidden="true"><path d="M2,5 H32" stroke="${Y.color}" stroke-width="2"${dashAttr(Y.dash)}/></svg><span>yarn ${Y.id} &middot; ${Y.name}</span></li>`).join('');
+      if (three) legend.innerHTML = ys.map((Y, j) => { const Z = three.yarns[j]; return `<li><i class="km-sw" style="background:${Z.passive}"></i><span>yarn ${Y.id} &middot; ${Z.name} (lighter while it is being knitted)</span></li>`; }).join('');
+      else legend.innerHTML = ys.map(Y => `<li><svg viewBox="0 0 34 10" aria-hidden="true"><path d="M2,5 H32" stroke="${Y.color}" stroke-width="2"${dashAttr(Y.dash)}/></svg><span>yarn ${Y.id} &middot; ${Y.name}</span></li>`).join('');
     }
     p.redraw();
   };
@@ -781,6 +831,13 @@ function mountCarrier(root) {
   modeBtns.forEach(b => b.addEventListener('click', () => { state.mode = b.dataset.kmMode; if (state.mode === 'intarsia' && state.n < 2) { state.n = 2; nSel.value = '2'; } sync(); }));
   bindPlay(el.querySelector('[data-km-play]'), p);
   p.state = state; sync();
+  load3D().then(m => {
+    if (!m) return;
+    three = m.mountCarrier3D(el, { state, redraw: () => p.redraw() });
+    if (!three) return;
+    reveal3D(el, [el.querySelector('[data-km-carrier-2d]')], m);
+    sync();
+  });
 }
 
 // ------------------------------------------------------------------------------------------------

@@ -22,6 +22,9 @@
 //     hover (or tap on the phone) opens the definition from section 12, Escape closes it;
 //   * colour: no drawing names a hex colour; SVG text is only ink / dim / petrol (or ground on a petrol
 //     control fill) — the companions are never text.
+// All of the above runs with WebGL off, so it checks the 2D drawings (the fallback). Then, with software
+// WebGL, the 3D views: each shown in place of its 2D drawing and drawn, labels in the text tokens,
+// passive yarn petrol and active yarn light teal, Reset views, no errors, no horizontal scroll.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -30,7 +33,9 @@ const { chromium } = createRequire(REPO + '/tools/x.mjs')('playwright');
 const { findChromium } = await import(REPO + '/tools/chromium-harness.mjs');
 const server = http.createServer((q, r) => { const p = path.join(REPO, decodeURIComponent(q.url.split('?')[0])); if (!fs.existsSync(p) || fs.statSync(p).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml' }[path.extname(p)] || 'application/octet-stream' }); fs.createReadStream(p).pipe(r); }).listen(0);
 const url = `http://localhost:${server.address().port}/knitting-machines.html`;
-const b = await chromium.launch({ executablePath: findChromium() });
+// the 2D drawings: what a browser without WebGL shows, and the state the 3D views are drawn from.
+// The 3D views (knitting-machines-3d.js) get their own pass at the end, with software WebGL.
+const b = await chromium.launch({ executablePath: findChromium(), args: ['--disable-webgl', '--disable-3d-apis'] });
 let bad = 0; const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; };
 const open = async (w, h, extra = {}) => {
   const page = await b.newPage({ viewport: { width: w, height: h }, ...extra });
@@ -39,7 +44,7 @@ const open = async (w, h, extra = {}) => {
   await page.goto(url); await page.waitForTimeout(500);
   return { page, errs };
 };
-const PLAYERS = { cycle: '[data-km="cycle"]', actions: '[data-km="actions"]', hold: '.km-hold__hold', transfer: '.km-hold__xfer', carrier: '[data-km="carrier"] svg', pathFlat: '[data-km="path-flat"]', pathCirc: '[data-km="path-circ"]', sideTension: '[data-km="side-tension"]', circ: '[data-km="circ"]', twobed: '[data-km="twobed"]', garment: '[data-km="garment"]' };
+const PLAYERS = { cycle: '[data-km="cycle"]', actions: '[data-km="actions"]', hold: '.km-hold__hold', transfer: '.km-hold__xfer', carrier: '[data-km="carrier"]', pathFlat: '[data-km="path-flat"]', pathCirc: '[data-km="path-circ"]', sideTension: '[data-km="side-tension"]', circ: '[data-km="circ"]', twobed: '[data-km="twobed"]', garment: '[data-km="garment"]' };
 const st = (page, n) => page.evaluate(n => { const p = window.__km[n]; return { t: p.t, playing: p.playing, frames: p.frames }; }, n);
 const settle = page => page.waitForTimeout(700);
 
@@ -47,7 +52,7 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
   const phone = w < 600;
   const { page, errs } = await open(w, h, phone ? { hasTouch: true, isMobile: true } : {});
   ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${w}px no horizontal page scroll`);
-  const empty = await page.$$eval('[data-km] svg', ss => ss.filter(s => !s.innerHTML.trim()).length);
+  const empty = await page.$$eval('[data-km] svg:not(.km3-labels)', ss => ss.filter(s => !s.innerHTML.trim()).length);
   ok(empty === 0, `${w}px every drawing rendered (${empty} empty)`);
   // nothing below the fold is playing at load
   for (const n of Object.keys(PLAYERS)) ok(!(await st(page, n)).playing, `${w}px ${n}: not playing before it is scrolled to`);
@@ -92,7 +97,7 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
   ok(/plain stitch/.test(res[2] || ''), `${w}px Animation 2: needle 3 now reports a plain stitch`);
   // Animation 4
   await page.$eval('[data-km="carrier"]', e => e.scrollIntoView({ block: 'center' })); await settle(page);
-  const svgOf = () => page.$eval('[data-km="carrier"] svg', s => s.innerHTML);
+  const svgOf = () => page.$eval('[data-km-carrier-2d] svg', s => s.innerHTML);
   await page.evaluate(() => window.__km.carrier.pause());
   const m0 = await svgOf();
   await page.click('[data-km-mode="intarsia"]'); const m1 = await svgOf();
@@ -116,7 +121,7 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
   const ro = await page.$eval('[data-km-circ-out]', e => e.textContent);
   const mm = ro.match(/revolutions: (\d+) · courses: (\d+)/);
   ok(mm && +mm[2] === 4 * +mm[1] && +mm[1] === 4, `${w}px Animation 5: readout "${ro}"`);
-  const rxOf = () => page.$eval('[data-km="circ"] svg', s => { const xs = [...s.querySelectorAll('path')].map(p => p.getAttribute('d')).filter(d => / 0 0 0 /.test(d)).map(d => +d.match(/A([\d.]+),/)[1]); return Math.min(...xs); });
+  const rxOf = () => page.$eval('[data-km-circ-2d] svg', s => { const xs = [...s.querySelectorAll('path')].map(p => p.getAttribute('d')).filter(d => / 0 0 0 /.test(d)).map(d => +d.match(/A([\d.]+),/)[1]); return Math.min(...xs); });
   const rx0 = await rxOf();
   await page.click('[data-km-zones]'); await page.evaluate(() => window.__km.circ.seek(0.55));
   const rx1 = await rxOf(), cap5 = await page.$eval('[data-km-circ-cap]', e => e.textContent);
@@ -128,7 +133,7 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
   const cur6 = await page.$$eval('[data-km-twobed-steps] button[aria-current="true"]', bs => bs.map(b => b.textContent));
   ok(!(await st(page, 'twobed')).playing && cur6.join() === '3 Front withdraws', `${w}px Animation 6: the scrubber pauses and picks step 3 (${cur6})`);
   await page.click('[data-km-twobed-steps] button[data-step="5"]');
-  ok((await st(page, 'twobed')).t >= 0.6 && /decreases so far/.test(await page.$eval('[data-km="twobed"] svg', s => s.textContent)) && /Fully fashioned/.test(await page.$eval('[data-km-twobed-out]', e => e.textContent)), `${w}px Animation 6: the last step shows the edge stepping in`);
+  ok((await st(page, 'twobed')).t >= 0.6 && /decreases so far/.test(await page.$eval('[data-km-twobed-2d] svg', s => s.textContent)) && /Fully fashioned/.test(await page.$eval('[data-km-twobed-out]', e => e.textContent)), `${w}px Animation 6: the last step shows the edge stepping in`);
   // Diagram F
   await page.$eval('[data-km="xbed"]', e => e.scrollIntoView({ block: 'center' })); await settle(page);
   await page.click('[data-km-xbed="face1"]');
@@ -174,9 +179,9 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
   await page.keyboard.press('Escape');
   ok(await page.$eval('#km-tip', e => e.hidden), `${w}px glossary: Escape closes it`);
   // colour
-  const hex = await page.$$eval('[data-km] svg', ss => ss.filter(s => /#[0-9a-fA-F]{3,6}\b/.test(s.innerHTML.replace(/url\(#[^)]+\)|id="[^"]*"|href="#[^"]*"/g, '').replace(/fill="#fff"|fill="#000"|stroke="#000"/g, ''))).length);
+  const hex = await page.$$eval('[data-km] svg:not(.km3-labels)', ss => ss.filter(s => /#[0-9a-fA-F]{3,6}\b/.test(s.innerHTML.replace(/url\(#[^)]+\)|id="[^"]*"|href="#[^"]*"/g, '').replace(/fill="#fff"|fill="#000"|stroke="#000"/g, ''))).length);
   ok(hex === 0, `${w}px colour: no drawing names a hex colour (${hex})`);
-  const fills = await page.$$eval('[data-km] svg text', ts => [...new Set(ts.map(t => t.getAttribute('fill')))]);
+  const fills = await page.$$eval('[data-km] svg:not(.km3-labels) text', ts => [...new Set(ts.map(t => t.getAttribute('fill')))]);
   const allowed = ['var(--ink)', 'var(--ink-dim)', 'var(--petrol-bright)', 'var(--black)'];
   ok(fills.every(f => allowed.includes(f)), `${w}px colour: SVG text only in ink / dim / petrol (${fills.join(' ')})`);
   ok(errs.length === 0, `${w}px no page errors${errs.length ? ': ' + errs.join(' | ') : ''}`);
@@ -200,6 +205,56 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
   ok(e2.length === 0, `${w}px reduced motion: no page errors`);
   await rm.close();
 }
-await b.close(); server.close();
+await b.close();
+
+// ---- the 3D views, with software WebGL (SwiftShader). Per width: every 3D view is shown in place of
+// its 2D drawing and has drawn something (more than a few colours on its canvas); labels are in the
+// ink / dim / petrol tokens (by class, not by fill); the passive / active yarns are petrol and light
+// teal; Reset views brings a dragged view home; no page errors, no horizontal page scroll.
+const b3 = await chromium.launch({ executablePath: findChromium(), args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+for (const [w, h] of [[1280, 900], [390, 844]]) {
+  const page = await b3.newPage({ viewport: { width: w, height: h } });
+  const errs = []; page.on('pageerror', e => errs.push(String(e))); page.on('console', m => { if (m.type() === 'error' && !/ERR_FAILED/.test(m.text())) errs.push(m.text()); });
+  await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+  await page.goto(url); await page.waitForTimeout(1500);
+  for (const sel of Object.values(PLAYERS)) { await page.$eval(sel, e => e.closest('[data-km]').scrollIntoView({ block: 'center' })); await page.waitForTimeout(700); }
+  const R3 = await page.evaluate(() => {
+    const hosts = [...document.querySelectorAll('.km-3d[data-km3d]')].map(hh => {
+      const c = hh.querySelector('canvas'); let n = 0;
+      if (c && c.width) { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; const s = new Set(); for (let i = 0; i < d.length; i += 4 * 97) s.add(d[i] >> 4 | (d[i + 1] >> 4) << 4 | (d[i + 2] >> 4) << 8); n = s.size; }
+      return { id: hh.dataset.km3d, hidden: hh.hidden || !hh.getBoundingClientRect().width, colours: n };
+    });
+    const twoD = ['[data-km-actions-2d]', '[data-km-hold-2d]', '[data-km-carrier-2d]', '[data-km-circ-2d]', '[data-km-twobed-2d]', '[data-km-garment-2d]'].map(q => [...document.querySelectorAll(q)].every(e => e.hidden)).every(Boolean) && document.querySelector('svg.km-cycle__needle').hidden;
+    const labCol = [...new Set([...document.querySelectorAll('.km3-labels text')].map(t => getComputedStyle(t).fill))];
+    const tok = ['--ink', '--ink-dim', '--petrol-bright'].map(v => getComputedStyle(document.documentElement).getPropertyValue(v).trim());
+    const sw = [...document.querySelectorAll('[data-km3d-sw]')].map(e => e.dataset.km3dSw + '=' + getComputedStyle(e).backgroundColor);
+    return { hosts, twoD, labCol, tok, sw, scroll: document.documentElement.scrollWidth <= innerWidth };
+  });
+  const blank = R3.hosts.filter(x => x.hidden || x.colours < 8);
+  ok(R3.hosts.length >= 16 && blank.length === 0, `${w}px 3D: all ${R3.hosts.length} views shown and drawn${blank.length ? ' (not: ' + blank.map(x => x.id).join(', ') + ')' : ''}`);
+  ok(R3.twoD, `${w}px 3D: the 2D drawings they replace are hidden`);
+  const hex2rgb = hx => { const m = hx.replace('#', '').match(/../g); return m ? `rgb(${m.map(x => parseInt(x, 16)).join(', ')})` : hx; };
+  const okCols = R3.tok.map(hex2rgb);
+  ok(R3.labCol.length > 0 && R3.labCol.every(c => okCols.includes(c)), `${w}px 3D: label text only in ink / dim / petrol (${R3.labCol.join(' ')})`);
+  ok(R3.sw.length > 0 && R3.sw.every(x => /^passive=rgb\(47, 163, 163\)$|^active=rgb\(95, 240, 220\)$/.test(x)), `${w}px 3D: passive yarn petrol, active yarn light teal (${[...new Set(R3.sw)].join(' ')})`);
+  ok(R3.scroll, `${w}px 3D: no horizontal page scroll`);
+  // drag the Animation 1 view, then Reset views brings it home (a mouse drag: desktop width only)
+  if (w >= 600) {
+  await page.$eval('[data-km3d="cycle-main"]', e => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await page.waitForTimeout(600);
+  const shot = () => page.$eval('[data-km3d="cycle-main"] canvas', c => c.toDataURL());
+  await page.evaluate(() => { const p = window.__km.cycle; p.userPaused = true; p.pause(); p.seek(0.3); }); await page.waitForTimeout(400);
+  const s0 = await shot();
+  const bx = await page.$eval('[data-km3d="cycle-main"] canvas', c => { const r = c.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+  await page.mouse.move(bx.x, bx.y); await page.waitForTimeout(100); await page.mouse.down(); for (let i = 1; i <= 12; i++) { await page.mouse.move(bx.x + 15 * i, bx.y + 3 * i); await page.waitForTimeout(30); } await page.mouse.up(); await page.waitForTimeout(800);
+  const s1 = await shot();
+  const hit = await page.evaluate(({ x, y }) => { const e = document.elementFromPoint(x, y); return e ? e.tagName + '.' + (e.getAttribute('class') || '') : 'none'; }, bx);
+  await page.click('[data-km="cycle"] [data-km3d-reset]'); await page.waitForTimeout(300);
+  const s2 = await shot();
+  ok(s1 !== s0 && s2 === s0, `${w}px 3D: a drag turns the Animation 1 view and Reset views brings it home (drag changed it: ${s1 !== s0}, reset matched: ${s2 === s0}, under the pointer: ${hit})`);
+  }
+  ok(errs.length === 0, `${w}px 3D: no page errors${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`);
+  await page.close();
+}
+await b3.close(); server.close();
 console.log(bad ? `\n${bad} FAILED` : '\nALL PASS');
 process.exit(bad ? 1 : 0);

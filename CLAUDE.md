@@ -13154,8 +13154,22 @@ How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`
   SVG text is ink, dim or petrol only. Maker names appear only as citations; product names only in §10–11 and sources.
 - **Glossary.** The definitions live once, in §12's `<dt data-term data-match>` list; `mountGlossary` wraps the first
   mention per section (00–11) in a `.km-term` with one shared tooltip (hover, focus, tap; Escape closes).
+- **3D (Animations 1–7, Eva's ruling: 3D for all of them).** `knitting-machines-3d.js` (three.js r185, vendored under
+  `dress/vendor/`, mapped by the importmap in the page head) loads on demand through `load3D()`; with no WebGL it
+  returns null and the 2D SVG stays (`webglOK` asks the browser first, so nothing is logged). Each mount
+  (`mountCycle3D`, `mountActions3D`, `mountHold3D`, `mountCarrier3D`, `mountCirc3D`, `mountTwoBed3D`,
+  `mountGarment3D`) draws in the page's own player: the 2D `render(t)` still sets captions and readouts and calls
+  `three.draw(t)` instead of writing its SVG; `reveal3D` shows the `[data-km3d]` hosts and hides the 2D. One
+  offscreen `WebGLRenderer` is shared and each view copies its pixels into its own canvas; labels are an SVG overlay
+  projected per frame. The needle is the reference latch needle (flat steel, open J hook, latch with spoon on a rivet,
+  butt); `needleE` / `heldLoop` / `knitRow` / `transferRig` / `fabricPanel` are the one model of needle travel, loop
+  contact, a knitted row, a transfer and face-on fabric. **Yarn colour in 3D:** passive (loops already made) petrol
+  `#2fa3a3`, active (being knitted, or the loop being moved) light teal `#5ff0dc`; Animations 4, 5 and 7 give yarns
+  B–D plum / indigo / mint, each lighter while it is knitted (`YARN3`). The PDF "Introduction to Machine Knitting"
+  (MIT CSAIL) panels were used as explanatory references only, never copied.
 - Gate: `NODE_PATH=/opt/node22/lib/node_modules node tools/knitting-machines-proto/verify-page.mjs` (1280 and 390:
-  playback, offscreen pause, reduced motion, every control, the calculator, the glossary, colour). Not in CI.
+  playback, offscreen pause, reduced motion, every control, the calculator, the glossary, colour, all with WebGL off,
+  i.e. the 2D fallback; then a software-WebGL pass over the 3D views). Not in CI.
 
 ## `/narrow-webbing` — Field Notes No. 11, "Pick by Pick" (pointer only)
 
