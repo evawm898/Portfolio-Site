@@ -240,16 +240,17 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
   ok(R3.scroll, `${w}px 3D: no horizontal page scroll`);
   // drag the Animation 1 view, then Reset views brings it home (a mouse drag: desktop width only)
   if (w >= 600) {
-  await page.$eval('[data-km3d="cycle-main"]', e => e.scrollIntoView({ block: 'center' })); await page.waitForTimeout(400);
+  await page.$eval('[data-km3d="cycle-main"]', e => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await page.waitForTimeout(600);
   const shot = () => page.$eval('[data-km3d="cycle-main"] canvas', c => c.toDataURL());
   await page.evaluate(() => { const p = window.__km.cycle; p.userPaused = true; p.pause(); p.seek(0.3); }); await page.waitForTimeout(400);
   const s0 = await shot();
   const bx = await page.$eval('[data-km3d="cycle-main"] canvas', c => { const r = c.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
-  await page.mouse.move(bx.x, bx.y); await page.mouse.down(); await page.mouse.move(bx.x + 120, bx.y + 30, { steps: 6 }); await page.mouse.up(); await page.waitForTimeout(300);
+  await page.mouse.move(bx.x, bx.y); await page.waitForTimeout(100); await page.mouse.down(); for (let i = 1; i <= 12; i++) { await page.mouse.move(bx.x + 15 * i, bx.y + 3 * i); await page.waitForTimeout(30); } await page.mouse.up(); await page.waitForTimeout(800);
   const s1 = await shot();
+  const hit = await page.evaluate(({ x, y }) => { const e = document.elementFromPoint(x, y); return e ? e.tagName + '.' + (e.getAttribute('class') || '') : 'none'; }, bx);
   await page.click('[data-km="cycle"] [data-km3d-reset]'); await page.waitForTimeout(300);
   const s2 = await shot();
-  ok(s1 !== s0 && s2 === s0, `${w}px 3D: a drag turns the Animation 1 view and Reset views brings it home (drag changed it: ${s1 !== s0}, reset matched: ${s2 === s0})`);
+  ok(s1 !== s0 && s2 === s0, `${w}px 3D: a drag turns the Animation 1 view and Reset views brings it home (drag changed it: ${s1 !== s0}, reset matched: ${s2 === s0}, under the pointer: ${hit})`);
   }
   ok(errs.length === 0, `${w}px 3D: no page errors${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`);
   await page.close();
