@@ -120,13 +120,15 @@ export function makeView(host, cam, o = {}) {
     if (canvas.width !== v.w || canvas.height !== v.h) { canvas.width = v.w; canvas.height = v.h; }
     if (cam.isPerspectiveCamera) cam.aspect = r.width / r.height;
     else if (o.ortho) {
-      const a = r.width / r.height, hf = o.ortho.half;
+      const a = r.width / r.height, hf = o.ortho.fitW ? Math.max(o.ortho.half, o.ortho.fitW / a) : o.ortho.half;
       cam.left = -hf * a; cam.right = hf * a; cam.top = hf; cam.bottom = -hf;
     }
     cam.updateProjectionMatrix();
     svg && svg.setAttribute('viewBox', `0 0 ${r.width} ${r.height}`);
     v.onResize && v.onResize();
   };
+  // ortho views: keep a frame of at least half-height h and half-width w in view
+  v.fit = (h, w = 0) => { if (!o.ortho || (o.ortho.half === h && o.ortho.fitW === w)) return; o.ortho.half = h; o.ortho.fitW = w; v.w = 0; };
   v.render = scene => {
     if (!v.w) v.resize();
     if (!v.w) return;
@@ -760,6 +762,233 @@ export function mountActions3D(el, hooks) {
       cuts[i].render(scene);
     });
     return M;
+  };
+  return api;
+}
+
+// ------------------------------------------------------------------------------------------------
+// A FLAT PIECE OF FABRIC, seen face on (its own scene): jersey courses on wales xs, with short
+// rows (a course over part of the wales) and decreases (a wale's loop moved onto its neighbour).
+// spec: [{ lo, hi, merge: { from, to } | null, active }], bottom course first. Wale indices.
+// ------------------------------------------------------------------------------------------------
+export function fabricPanel(tubes, name, xs, spec, o = {}) {
+  const HC = o.hc ?? 3.9, Pw = xs.length > 1 ? xs[1] - xs[0] : P;
+  const top = spec.length;
+  const Fp = (x, d, w) => V(x, -d, -w);                      // the panel's own plane
+  const head = (x, d) => [Fp(x - 1.15, d + 0.6, 0), Fp(x - 0.85, d - 0.2, RY), Fp(x, d - 0.5, RY), Fp(x + 0.85, d - 0.2, RY), Fp(x + 1.15, d + 0.6, 0)];
+  const thru = (x, d) => ({ L: Fp(x - 0.5, d - 0.15, -RY), R: Fp(x + 0.5, d - 0.15, -RY) });
+  const sink = (xm, d) => [Fp(xm - 0.95, d - 0.25, RY * 0.9), Fp(xm, d + 0.1, RY), Fp(xm + 0.95, d - 0.25, RY * 0.9)];
+  const legs = (pts, h, th) => {
+    if (th) { pts.push(th.L.clone().add(V(-0.8, 0.35, -0.35)), th.L, h[0].clone().lerp(th.L, 0.45).add(V(0, 0, 0.25))); }
+    pts.push(...h);
+    if (th) { pts.push(h[4].clone().lerp(th.R, 0.45).add(V(0, 0, 0.25)), th.R, th.R.clone().add(V(0.8, 0.35, -0.35))); }
+  };
+  // where each wale's loop of course c sits (a moved loop sits beside the loop it joined)
+  const placeOf = (c, k) => {
+    const m = spec[c].merge;
+    if (m && k === m.from) return { x: xs[m.to] - 0.75 * Math.sign(m.to - m.from), d: (top - c) * HC + 0.35 };
+    return { x: xs[k], d: (top - c) * HC };
+  };
+  const has = (c, k) => c >= 0 && c < spec.length && k >= spec[c].lo && k <= spec[c].hi;
+  const mats = o.mats;
+  spec.forEach((row, c) => {
+    let pts = [];
+    const segs = [];                                         // [points, active?]
+    for (let k = row.lo; k <= row.hi; k++) {
+      const p = placeOf(c, k);
+      // an active row lights only its moved loop: cut the tube around it
+      const lit = row.active && row.merge && k === row.merge.from;
+      if (lit && pts.length) { segs.push([pts, false]); pts = [pts[pts.length - 1].clone()]; }
+      // the loop below this one in the wale (a moved loop's legs go back down to its own wale)
+      let below = null;
+      if (has(c - 1, k)) below = placeOf(c - 1, k);
+      const m = c > 0 ? spec[c - 1].merge : null;
+      const th = below ? thru(below.x, below.d) : null;
+      if (k > row.lo) pts.push(...sink((xs[k - 1] + xs[k]) / 2, p.d + HC - 0.2 + 0.6));
+      legs(pts, head(p.x, p.d), th);
+      // a loop that two loops were stacked on: the course above passes through both
+      if (m && m.to === k && has(c - 1, m.from)) {
+        const q = placeOf(c - 1, m.from); pts.push(thru(q.x, q.d).R);
+      }
+      if (lit) { segs.push([pts, true]); pts = [pts[pts.length - 1].clone()]; }
+    }
+    if (pts.length > 1) segs.push([pts, false]);
+    if (!row.merge || !row.active) segs.forEach(sg => { sg[1] = !!row.active && !row.merge; });
+    for (let j = 0; j < 3; j++) {
+      if (segs[j]) tubes.set(name + c + (j ? '.' + j : ''), segs[j][0], segs[j][1] ? mats.active : mats.passive);
+      else tubes.hide(name + c + (j ? '.' + j : ''));
+    }
+  });
+  for (let c = spec.length; c < (o.maxRows ?? 12); c++) for (let j = 0; j < 3; j++) tubes.hide(name + c + (j ? '.' + j : ''));
+  return { height: top * HC, width: xs[xs.length - 1] - xs[0] };
+}
+
+// ------------------------------------------------------------------------------------------------
+// TWO BEDS AND ONE MOVING LOOP: transfer, rack, transfer back.
+// The moving loop (active teal) belongs to wale `from` in the fabric; every other front needle
+// holds its own loop (passive). move(tau) with tau in 0..0.6 follows the 2D animation's steps:
+// front rises .00–.12, back enters .12–.24, front then back withdraw .24–.36, rack .36–.48,
+// transfer back .48–.60.
+// ------------------------------------------------------------------------------------------------
+export function transferRig(scene, xs, o = {}) {
+  const front = xs.map(() => makeNeedle(scene, 'front'));
+  const back = xs.map(() => makeNeedle(scene, 'back'));
+  const bedF = makeBed(scene, xs, { ext: 1.4 * P, cutX: o.cutX });
+  const backHolder = new THREE.Group(); scene.add(backHolder);
+  const bedB = makeBed(backHolder, xs, { bed: 'back', ext: 1.4 * P, mat: new THREE.MeshStandardMaterial({ color: PAL.bed, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }) });
+  const tubes = tubePool(scene);
+  const mats = { active: yarnMat(PAL.active), passive: yarnMat(PAL.passive), fab: [0, 1, 2, 3].map(k => yarnMat(new THREE.Color(PAL.passive).multiplyScalar(1 - k * 0.12))) };
+  const HC = 3.9, Pw = xs[1] - xs[0];
+  const sinkV = (xm, d) => [FP(xm - 0.95, d - 0.25, RY * 0.9), FP(xm, d + 0.1, RY), FP(xm + 0.95, d - 0.25, RY * 0.9)];
+  // a loop moving from a delivering needle (frame F) to a receiving one (frame R), at its transfer time τx
+  const moving = (x, F, R, tx) => {
+    const ed = needleE('transfer', tx), er = backE(tx), h = heldLoop('transfer', tx, ed);
+    if (h.mode === 'hook') return { head: headInHook(x, h.ul, HOOKY, F), ed, er, h };
+    if (h.mode === 'gone') return { head: headInHook(x, UV + er, HOOKY, R), ed, er, h };
+    const spread = clamp((h.ul - UV) / (XFER_U - UV));
+    const onD = headOnNeedle(x, h.ul, lerp(h.crest, 2.6, spread), F, lerp(0.5, 1.25, spread));
+    if (tx <= 0.50) return { head: onD, ed, er, h };
+    const k = h.mode === 'off' ? 1 : h.mode === 'out' ? 0.5 : 0;
+    return { head: lerpPts(onD, headInHook(x, UV + er, HOOKY, R), k), ed, er, h };
+  };
+  const rig = { front, back, tubes, mats, bedF, bedB };
+  // state: { from, to, tau, empty: Set of wale indices with no loop, stacked: wale index holding an extra loop }
+  rig.draw = s => {
+    const tau = s.tau, from = s.from, to = s.to ?? from + 1;
+    let rack = 0, ef = xs.map(() => 0), eb = xs.map(() => 0), head = null, alphaF = xs.map(() => N.A_CLOSED), where = 'front', h = null;
+    const xf = xs[from];
+    if (tau < 0.36) {
+      const tx = lerp(0.10, 0.92, tau / 0.36);
+      const m = moving(xf, NF, NB, tx);
+      ef[from] = m.ed; eb[from] = m.er; head = m.head; alphaF[from] = m.h.alpha; h = m.h; where = m.h.mode === 'gone' ? 'back' : 'front';
+    } else if (tau < 0.48) {
+      rack = ease(seg(tau, 0.36, 0.48)); where = 'back';
+      head = headInHook(xf + rack * Pw, UV, HOOKY, NB);
+    } else {
+      rack = 1;
+      const tx = lerp(0.10, 0.92, seg(tau, 0.48, 0.60));
+      const m = moving(xs[to], NB, NF, tx);
+      eb[from] = m.ed; ef[to] = m.er; head = m.head; h = m.h; where = m.h.mode === 'gone' ? 'front' : 'back';
+    }
+    // needles: front at xs; back needles at xs + rack (the back bed shifts under them)
+    front.forEach((n, i) => n.place(xs[i], ef[i], i === from ? alphaF[i] : (s.empty && s.empty.has(i) ? N.A_OPEN : N.A_CLOSED)));
+    back.forEach((n, i) => n.place(xs[i] + rack * Pw, eb[i], N.A_OPEN));
+    backHolder.position.x = rack * Pw;
+    // yarn: the course on the needles (each needle's own loop), the moving loop, and the fabric
+    const empty = s.empty || new Set();
+    const pts = [];
+    const segs = { left: [], mid: [], right: [] };
+    xs.forEach((x, i) => {
+      if (empty.has(i) && i !== from) return;
+      const part = i < from ? 'left' : i === from ? 'mid' : 'right';
+      const P2 = segs[part];
+      if (i > 0 && !(empty.has(i - 1) && i - 1 !== from)) P2.push(...sinkV(x - Pw / 2, HC + 0.6));
+      const hd = i === from ? head : headInHook(x, UV, HOOKY);
+      const th = { L: FP(x - 0.5, HC - 0.15, -RY), R: FP(x + 0.5, HC - 0.15, -RY) };
+      P2.push(th.L.clone().add(V(-0.8, 0.35, -0.35)), th.L, hd[0].clone().lerp(th.L, 0.4));
+      P2.push(...hd);
+      P2.push(hd[4].clone().lerp(th.R, 0.4), th.R, th.R.clone().add(V(0.8, 0.35, -0.35)));
+      if (i === xs.length - 1) P2.push(...sinkV(x + Pw / 2, HC + 0.6));
+    });
+    // join the parts so the course stays one yarn: the moving loop's ends meet its neighbours'
+    if (segs.left.length && segs.mid.length) segs.mid.unshift(segs.left[segs.left.length - 1].clone());
+    if (segs.right.length && segs.mid.length) segs.right.unshift(segs.mid[segs.mid.length - 1].clone());
+    tubes.set('cL', segs.left, mats.passive); tubes.set('cM', segs.mid, mats.active); tubes.set('cR', segs.right, mats.passive);
+    // a stacked loop (the needle already holding the moved one)
+    // fabric below: three static courses
+    for (let c = 0; c < 3; c++) {
+      const P3 = [];
+      xs.forEach((x, i) => {
+        const d = (c + 1) * HC, db = (c + 2) * HC;
+        if (i > 0) P3.push(...sinkV(x - Pw / 2, (c + 2) * HC + 0.6));
+        const hd = [FP(x - 1.15, d + 0.6, 0), FP(x - 0.85, d - 0.2, RY), FP(x, d - 0.5, RY), FP(x + 0.85, d - 0.2, RY), FP(x + 1.15, d + 0.6, 0)];
+        const th = { L: FP(x - 0.5, db - 0.15, -RY), R: FP(x + 0.5, db - 0.15, -RY) };
+        P3.push(th.L.clone().add(V(-0.8, 0.35, -0.35)), th.L, hd[0].clone().lerp(th.L, 0.45));
+        P3.push(...hd);
+        P3.push(hd[4].clone().lerp(th.R, 0.45), th.R, th.R.clone().add(V(0.8, 0.35, -0.35)));
+      });
+      tubes.set('f' + c, P3, mats.fab[c]);
+    }
+    return { rack, where, head, h, ef, eb, xLoop: where === 'front' && tau >= 0.48 ? xs[to] : xf + rack * Pw };
+  };
+  return rig;
+}
+const TWOBED_SAY = [
+  'The front needle rises to transfer height. Its loop slides down the stem and spreads open over the transfer spring.',
+  'The opposite back needle slides out, into the spread loop.',
+  'The front needle withdraws. The loop stays behind, on the back needle.',
+  'The back bed racks one needle sideways. The loop goes with it.',
+  'The loop is transferred back to the front, onto the needle one over. That needle now holds two loops.',
+];
+
+// ------------------------------------------------------------------------------------------------
+// §7 · ANIMATION 6 IN 3D — transfer, rack, transfer back; then the same move at the edge, row after
+// row, and the fabric's edge steps in. Views: both beds (turnable); a side cut that follows the
+// moving loop; the fabric, face on.
+// ------------------------------------------------------------------------------------------------
+export function mountTwoBed3D(el, hooks) {
+  const host = el.querySelector('[data-km3d="twobed"]'), cutHost = el.querySelector('[data-km3d="twobed-cut"]'), fabHost = el.querySelector('[data-km3d="twobed-fab"]');
+  if (!host) return null;
+  const xs = Array.from({ length: 8 }, (_, i) => (i - 3.5) * P);
+  const scene = new THREE.Scene();
+  const ground = groundColour();
+  scene.background = new THREE.Color(ground); scene.fog = new THREE.Fog(ground, 80, 150);
+  lights(scene);
+  const rig = transferRig(scene, xs, { cutX: [] });
+  const cam = new THREE.PerspectiveCamera(30, 16 / 9, 0.5, 400);
+  const view = makeView(host, cam);
+  const controls = new OrbitControls(cam, host.querySelector('canvas'));
+  controls.enablePan = false; controls.minDistance = 10; controls.maxDistance = 160;
+  const home = () => { cam.position.set(12, 30, 38); controls.target.set(-2, -3.5, -2.5); controls.update(); };
+  home();
+  controls.addEventListener('change', () => hooks.redraw && hooks.redraw());
+  // the cut follows the moving loop
+  const cam2 = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 400);
+  cam2.position.set(80, 4, -2.2); cam2.lookAt(0, 4, -2.2);
+  const clipA = new THREE.Plane(V(-1, 0, 0), 0), clipB = new THREE.Plane(V(1, 0, 0), 0);
+  const cut = cutHost ? makeView(cutHost, cam2, { ortho: { half: 13 }, clip: [clipA, clipB] }) : null;
+  // the fabric, face on
+  const fscene = new THREE.Scene(); fscene.background = new THREE.Color(ground); lights(fscene);
+  const ftubes = tubePool(fscene);
+  const fmats = { active: yarnMat(PAL.active), passive: yarnMat(PAL.passive) };
+  const cam3 = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 400);
+  const fab = fabHost ? makeView(fabHost, cam3, { ortho: { half: 13 } }) : null;
+  const api = { home };
+  api.draw = t => {
+    const phase2 = t >= 0.60;
+    const nDec = phase2 ? Math.min(3, Math.floor(seg(t, 0.60, 0.98) * 4)) : 0;
+    const tau = phase2 ? ((seg(t, 0.60, 0.98) * 4) % 1) * 0.6 : Math.min(t, 0.6);
+    // phase 1: needle 4 onto needle 5; phase 2: the edge loop moves in, one needle per row
+    const from = phase2 ? nDec : 3;
+    const empty = new Set(phase2 ? Array.from({ length: nDec }, (_, i) => i) : []);
+    const R = rig.draw({ tau, from, empty });
+    const L = view.lab;
+    L('loop', R.where === 'front' && tau > 0.5 ? (phase2 ? 'the edge loop, moved in' : 'needle 5 now holds two loops') : phase2 ? 'the edge loop' : 'the loop of needle 4', R.head[2], -60, -70, true, 'is-active');
+    L('bedF', 'front bed', NF(xs[7] + 1.2 * P, -16, 0), 24, 30, true);
+    L('bedB', R.rack > 0 && R.rack < 1 ? 'back bed racking one needle →' : 'back bed', NB(xs[7] + 1.2 * P + R.rack * P, -10, 0), 24, -30, true);
+    xs.forEach((x, i) => L('n' + i, String(i + 1), NF(x, -9, 0), 0, 30, true));
+    view.render(scene);
+    if (cut) {
+      clipA.constant = R.xLoop + 0.62; clipB.constant = 2.4 - R.xLoop;
+      const C = cut.lab;
+      C('loop', R.where === 'back' ? 'loop: on the back needle' : R.h && R.h.ul > UV + 0.5 ? 'loop: spread on the spring' : 'loop', R.head[2], 30, -40, true, 'is-active');
+      C('f', 'front needle', NF(R.xLoop, UV + Math.max(...R.ef) - 20, -1), 20, 50, true);
+      C('b', 'back needle', NB(R.xLoop, UV + Math.max(...R.eb) - 14, -1), -20, 50, true);
+      cut.render(scene);
+    }
+    if (fab) {
+      // two full rows, then the rows made so far; in phase 1 the moved loop sits on wale 5
+      const spec = [{ lo: 0, hi: 7 }, { lo: 0, hi: 7 }, { lo: 0, hi: 7 }];
+      if (!phase2) { if (tau >= 0.58) spec.push({ lo: 0, hi: 7, merge: { from: 3, to: 4 }, active: true }); }
+      else for (let r = 0; r <= nDec; r++) spec.push({ lo: r, hi: 7, merge: { from: r, to: r + 1 }, active: r === nDec });
+      const F = fabricPanel(ftubes, 'r', xs, spec, { mats: fmats });
+      const Hmax = 7 * 3.9, fy = -Hmax / 2 - 1.6;      // framed for the tallest panel, so it never zooms
+      cam3.position.set(0, fy, 80); cam3.lookAt(0, fy, 0);
+      fab.fit(Hmax / 2 + 4.5, F.width / 2 + 4);
+      fab.lab('edge', phase2 ? `decreases so far: ${nDec + (tau >= 0.58 ? 1 : 0)}` : 'the fabric, face on', V(xs[7] + 2, -F.height - 7.5, 0), -10, 0, true);
+      fab.render(fscene);
+    }
+    return { step: Math.min(4, Math.floor(tau / 0.12)), phase2 };
   };
   return api;
 }

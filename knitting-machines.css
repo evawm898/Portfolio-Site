@@ -294,6 +294,8 @@ p.km-dim { font-size: 12.5px; }
 .km-3d-cuts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.5rem; margin-top: 0.5rem; }
 .km-3d-cuts[hidden] { display: none; }
 .km-3d--cutsm { aspect-ratio: 3 / 4; }
+.km-3d-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; margin-top: 0.5rem; }
+.km-3d-pair[hidden] { display: none; }
 .km-3d--cutsm .km3-lab text { font-size: 11px; }
 @media (max-width: 600px) {
   .km-3d--hero { aspect-ratio: 4 / 3; }

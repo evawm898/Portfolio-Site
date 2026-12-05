@@ -12,7 +12,7 @@
 // petrol only. PLAYBACK is Part 1's makePlayer: one rAF loop per drawing, on screen only, never
 // on its own under prefers-reduced-motion, every frame a pure function of time.
 import {
-  COL, YARNS, NEEDLE, needleMarkup, makePlayer, registry, bindPlay, REDUCE,
+  COL, YARNS, NEEDLE, needleMarkup, makePlayer, registry, bindPlay, REDUCE, load3D, reveal3D,
   f1, clamp, lerp, ease, seg, txt, dashAttr, ring, miniLoop,
 } from './knitting-machines.js';
 
@@ -241,7 +241,8 @@ function sectionAt(tau, s) {
 }
 function mountTwoBed(root) {
   const el = root.querySelector('[data-km="twobed"]'); if (!el) return;
-  const svg = el.querySelector('svg'), scrub = el.querySelector('[data-km-twobed-scrub]'), out = el.querySelector('[data-km-twobed-out]');
+  const svg = el.querySelector('[data-km-twobed-2d] svg') || el.querySelector('svg'), scrub = el.querySelector('[data-km-twobed-scrub]'), out = el.querySelector('[data-km-twobed-out]');
+  let three = null;
   const VW = 700, VH = 360; svg.setAttribute('viewBox', `0 0 ${VW} ${VH}`);
   const S = 1.0, O = { gx: 190, gy: 150, s: S, beds: 'v', latch: 1 };
   let p;
@@ -296,7 +297,7 @@ function mountTwoBed(root) {
       b += txt(X0 + 7.5 * P + 8, base - RH, 'edge', { size: 9.5, fill: COL.petrol });
       b += txt(X0 + 3.5 * P, VH - 18, `decreases so far: ${nDec}`, { anchor: 'middle', size: 9.5, fill: COL.ink });
     }
-    svg.innerHTML = b;
+    if (three) three.draw(t); else svg.innerHTML = b;
     setCur(si);
     if (out) out.innerHTML = `<b>${TWOBED_STEPS[si].label.replace(/^\d /, '')}.</b> ${TWOBED_STEPS[si].say}`;
     if (scrub && document.activeElement !== scrub) scrub.value = String(Math.round(t * 1000));
@@ -304,6 +305,13 @@ function mountTwoBed(root) {
   p = makePlayer('twobed', el, { duration: 22, render, still: 0.3 });
   scrub && scrub.addEventListener('input', () => { p.pause(); p.userPaused = true; p.seek(+scrub.value / 1000); });
   bindPlay(el.querySelector('[data-km-play]'), p);
+  load3D().then(m => {
+    if (!m) return;
+    three = m.mountTwoBed3D(el, { redraw: () => p.redraw() });
+    if (!three) return;
+    reveal3D(el, [el.querySelector('[data-km-twobed-2d]')], m);
+    p.three = three; p.redraw();
+  });
 }
 
 // ------------------------------------------------------------------------------------------------
