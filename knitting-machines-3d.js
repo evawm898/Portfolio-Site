@@ -98,7 +98,14 @@ function shared() {
   return SHARED;
 }
 export function webglOK() {
-  try { shared(); return true; } catch (e) { return false; }
+  // ask the browser first, so a machine without WebGL gets the 2D drawings and no console errors
+  try {
+    const c = document.createElement('canvas');
+    const gl = c.getContext('webgl2') || c.getContext('webgl');
+    if (!gl) return false;
+    const lose = gl.getExtension('WEBGL_lose_context'); if (lose) lose.loseContext();
+    shared(); return true;
+  } catch (e) { return false; }
 }
 export function groundColour() {
   const v = getComputedStyle(document.documentElement).getPropertyValue('--color-ground').trim();

@@ -308,3 +308,4 @@ p.km-dim { font-size: 12.5px; }
 .km-3d--strip { aspect-ratio: 3 / 1; margin-top: 0.4rem; }
 @media (max-width: 600px) { .km-3d--strip { aspect-ratio: 2 / 1; } }
 .km-3d--lens { aspect-ratio: 1 / 1; max-width: 220px; margin: 0 auto; border-radius: 50%; }
+@media (max-width: 600px) { .km-3d-pair { grid-template-columns: minmax(0, 1fr); } }
