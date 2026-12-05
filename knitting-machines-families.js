@@ -581,10 +581,11 @@ function mountGarment(root) {
     b += `</g><circle cx="85" cy="85" r="78" fill="none" stroke="${COL.lineStrong}" stroke-width="2"/>`;
     return b;
   };
+  let three = null;
   const render = t => {
     const S = garmentState(t, state.beds);
-    top.innerHTML = drawTop(t, S);
-    body.innerHTML = drawBody(t, S);
+    if (three) three.draw(t, S);
+    else { top.innerHTML = drawTop(t, S); body.innerHTML = drawBody(t, S); }
     setCur(S.si);
     if (scrub && document.activeElement !== scrub) scrub.value = String(Math.round(t * 1000));
     const say = [
@@ -610,6 +611,13 @@ function mountGarment(root) {
   bedBtns.forEach(b => b.addEventListener('click', () => setBeds(+b.dataset.kmBeds)));
   scrub && scrub.addEventListener('input', () => { p.pause(); p.userPaused = true; p.seek(+scrub.value / 1000); });
   bindPlay(el.querySelector('[data-km-play]'), p);
+  load3D().then(m => {
+    if (!m) return;
+    three = m.mountGarment3D(el, { redraw: () => p.redraw() });
+    if (!three) return;
+    reveal3D(el, [...el.querySelectorAll('[data-km-garment-2d]')], m);
+    p.redraw();
+  });
 }
 
 // §8 · rule cards: the X-bed in miniature

@@ -1432,3 +1432,163 @@ export function mountCirc3D(el, hooks) {
   };
   return api;
 }
+
+// ------------------------------------------------------------------------------------------------
+// ANIMATION 7: THREE TUBES ON FOUR BEDS. The beds in 3D (front and back lower beds in a V, the two
+// upper beds above them as a ghost), with each tube a ring of live loops split across the lower beds;
+// the garment growing as stacks of courses; and a close-up of the gauge. The page passes in the
+// state (garmentState in knitting-machines-families.js), so the 2D and 3D drawings tell one story.
+// ------------------------------------------------------------------------------------------------
+export function mountGarment3D(el, hooks) {
+  onRedraw(hooks);
+  const hostB = el.querySelector('[data-km3d="garment-beds"]'), hostG = el.querySelector('[data-km3d="garment-body"]'), hostL = el.querySelector('[data-km3d="garment-lens"]');
+  if (!hostB) return null;
+  const NN = 55, PX = 2.6, X0 = 100, PP = 10;              // 2D pixels -> scene units for the beds
+  const X = px => (px - (X0 + 27 * PP)) * PX / PP;
+  const xs = Array.from({ length: NN }, (_, k) => X(X0 + k * PP));
+  const G2 = 4.2, UPY = 7.5, UPZ = 3.2;
+  const yC = [{ id: 'A', y: YARN3[0] }, { id: 'B', y: YARN3[1] }, { id: 'C', y: YARN3[2] }];
+  const mats = Object.fromEntries(yC.map(({ id, y }) => [id, { active: yarnMat(y.active), passive: yarnMat(y.passive), ghost: new THREE.MeshStandardMaterial({ color: y.passive, transparent: true, opacity: 0.1, depthWrite: false }) }]));
+  // ---- the beds
+  const scene = needleScene(); scene.fog.near = 160; scene.fog.far = 340;
+  const bedMat = new THREE.MeshStandardMaterial({ color: PAL.bed, metalness: 0.3, roughness: 0.62 });
+  const upMat = new THREE.MeshStandardMaterial({ color: PAL.passive, metalness: 0.2, roughness: 0.6, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide });
+  const W = xs[NN - 1] - xs[0] + 8;
+  // a bed: a slab falling away from its verge at 45°; side +1 front, -1 back; up: an upper bed
+  const frameOf = (side, up) => ({
+    verge: V(0, up ? UPY : 0, (side > 0 ? 0 : -G2) + (up ? side * UPZ : 0)),
+    dir: up ? V(0, S45, side * S45) : V(0, -S45, side * S45),       // down the bed, away from the gap
+    normal: V(0, up ? -S45 : S45, side * S45),                       // off the bed's working face
+    q: new THREE.Quaternion().setFromEuler(new THREE.Euler(up ? side * Math.PI / 4 : -side * Math.PI / 4, 0, 0)),
+  });
+  const slab = (side, up) => {
+    const F = frameOf(side, up);
+    const g = new THREE.Mesh(new THREE.BoxGeometry(W, 22, 1.2), up ? upMat : bedMat);
+    g.quaternion.copy(F.q); g.position.copy(F.verge).addScaledVector(F.dir, 11).addScaledVector(F.normal, -0.6);
+    scene.add(g); return g;
+  };
+  slab(1, false); slab(-1, false); const upF = slab(1, true), upB = slab(-1, true);
+  // needles: thin tips in the tricks, instanced; empty needles (half gauge) faint
+  const nGeo = new THREE.BoxGeometry(0.7, 9, 0.5);
+  const needleRow = (side, up) => {
+    const m = new THREE.InstancedMesh(nGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.45, roughness: 0.35, transparent: up, opacity: up ? 0.35 : 1 }), NN);
+    const F = frameOf(side, up);
+    xs.forEach((x, k) => {
+      const p = F.verge.clone().add(V(x, 0, 0)).addScaledVector(F.dir, 3.6).addScaledVector(F.normal, 0.25);
+      m.setMatrixAt(k, new THREE.Matrix4().compose(p, F.q, V(1, 1, 1)));
+      m.setColorAt(k, new THREE.Color(PAL.steel));
+    });
+    scene.add(m); return m;
+  };
+  const nF = needleRow(1, false), nB = needleRow(-1, false), nUF = needleRow(1, true), nUB = needleRow(-1, true);
+  const tubes = tubePool(scene);
+  const cam = new THREE.PerspectiveCamera(30, 16 / 9, 0.5, 700);
+  const view = makeView(hostB, cam);
+  const homes = [orbit(view, cam, { pos: V(36, 96, 150), target: V(0, 5, -2) }, hooks)];
+  // a live loop on a lower-bed needle: over the verge, bulging up out of the gap
+  const loopF = x => [V(x - 0.9, 0.2, 0.5), V(x - 0.55, 1.4, 0.2), V(x, 1.9, 0.05), V(x + 0.55, 1.4, 0.2), V(x + 0.9, 0.2, 0.5)];
+  const loopB = x => loopF(x).reverse().map(p => V(p.x, p.y, -G2 - p.z));
+  const ringPts = (x0, x1, used, part) => {
+    const k0 = xs.findIndex(x => x >= x0 - 0.01), k1 = xs.length - 1 - xs.slice().reverse().findIndex(x => x <= x1 + 0.01);
+    if (k0 < 0 || k1 < k0) return null;
+    const kEnd = Math.round(lerp(k0, k1, part));
+    const pts = [];
+    for (let k = k0; k <= kEnd; k++) if (used(k, 'f')) pts.push(...loopF(xs[k]));
+    if (part >= 1) {
+      pts.push(V(xs[k1] + 1.4, 0.8, -G2 / 2));                // round the end, across the gap
+      for (let k = k1; k >= k0; k--) if (used(k, 'b')) pts.push(...loopB(xs[k]));
+      pts.push(V(xs[k0] - 1.4, 0.8, -G2 / 2), pts[0].clone());
+    }
+    return pts.length > 1 ? pts : null;
+  };
+  // ---- the garment: stacks of courses (2D pixel coordinates -> units, y up)
+  let gar = null;
+  if (hostG) {
+    const gs = needleScene(); gs.fog = null;
+    const gc = new THREE.PerspectiveCamera(30, 4 / 3, 0.5, 600);
+    const gv = makeView(hostG, gc);
+    const S4 = 0.25, gx = px => (px - 220) * S4, gy = py => (320 - py) * S4;
+    const H = 296, U = 152, SH = 98, NECK = 82;
+    const rings = [];
+    const ring = (cx, hw, py, id) => {
+      const r = hw * S4, pts = [];
+      for (let i = 0; i <= 48; i++) { const a = i / 48 * 2 * Math.PI; pts.push(V(gx(cx) + r * Math.cos(a), gy(py), r * Math.sin(a))); }
+      const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 64, 0.42, 5, true), mats[id].ghost);
+      m.userData = { py, id }; gs.add(m); rings.push(m);
+    };
+    for (let py = H; py >= U; py -= 6) { ring(84, 26, py, 'B'); ring(220, 74, py, 'A'); ring(356, 26, py, 'C'); }
+    for (let py = U - 6; py >= SH; py -= 6) { const k = (U - py) / (U - SH); ring(220, lerp(162, 60, k), py, 'A'); }
+    for (let py = SH - 4; py >= NECK + 4; py -= 4) { const k = (SH - py) / (SH - NECK); ring(220, lerp(56, 42, k), py, 'A'); }
+    homes.push(orbit(gv, gc, { pos: V(46, 52, 112), target: V(0, 25, 0) }, hooks));
+    gar = { gs, gc, gv, rings, H, U, SH, NECK, gy };
+  }
+  // ---- the gauge, close up: full gauge every wale; half gauge every other needle empty
+  let lens = null;
+  if (hostL) {
+    const ls = new THREE.Scene(); ls.background = new THREE.Color(groundColour()); lights(ls);
+    const lt = tubePool(ls);
+    const lc = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 400);
+    const lv = makeView(hostL, lc, { ortho: { half: 13 } });
+    lc.position.set(0, -12.5, 80); lc.lookAt(0, -12.5, 0);
+    lens = { lt, lv, ls, full: null };
+  }
+  const api = { home: () => homes.forEach(h => h()) };
+  api.draw = (t, S) => {
+    const full = S.full;
+    const used = (k, side) => full ? true : (side === 'f' ? k % 2 === 0 : k % 2 === 1);
+    // needles in use, and the upper beds only on a four-bed machine
+    [[nF, 'f'], [nB, 'b']].forEach(([m, sd]) => { xs.forEach((x, k) => m.setColorAt(k, new THREE.Color(used(k, sd) ? PAL.steel : '#4a5254'))); m.instanceColor.needsUpdate = true; });
+    upF.visible = upB.visible = nUF.visible = nUB.visible = full;
+    const fade = 1 - S.boundOff;
+    let ti = 0;
+    const L = view.lab;
+    const show = (pts, id, alpha) => { const nm = 'r' + (ti++); if (pts && alpha > 0.05) tubes.set(nm, pts, mats[id].active); else tubes.hide(nm); };
+    if (S.merge < 1) S.tubes.forEach((T, i) => {
+      show(ringPts(X(T.x0), X(T.x1), used, S.si === 0 ? S.castOn : 1), T.id, (1 - S.merge) * fade);
+      L('t' + i, `${T.id} · ${T.name}`, V(X((T.x0 + T.x1) / 2), 3.2, -G2 / 2), 0, -34, S.merge < 0.5);
+    }); else { show(null, 'A', 0); show(null, 'B', 0); show(null, 'C', 0); [0, 1, 2].forEach(i => L('t' + i, '', V(0, 0, 0), 0, 0, false)); }
+    if (S.merge > 0) {
+      const m = S.si >= 4 ? S.merged : { x0: S.tubes[0].x0, x1: S.tubes[2].x1 };
+      show(ringPts(X(m.x0), X(m.x1), used, 1 - S.boundOff * 0.999), 'A', S.merge * fade);
+      L('m', S.boundOff > 0 ? 'binding off' : 'one tube: the yoke', V(X((m.x0 + m.x1) / 2), 3.2, -G2 / 2), 0, -34, true);
+    } else { show(null, 'A', 0); L('m', '', V(0, 0, 0), 0, 0, false); }
+    // rib partners on the upper beds, and the join's loops travelling sideways
+    const parts = [];
+    if (full && S.si === 1) S.tubes.forEach(T => xs.forEach((x, k) => { if (x >= X(T.x0) && x <= X(T.x1)) parts.push({ p: k % 2 ? V(x, UPY + 0.6, -G2 - UPZ + 0.3) : V(x, UPY + 0.6, UPZ - 0.3), id: T.id }); }));
+    if (S.j > 0 && S.j < 1) [[0, 1], [2, -1]].forEach(([i, dir]) => {
+      const T = S.tubes[i], xe = X(dir > 0 ? T.x1 : T.x0);
+      for (let q = 0; q < 3; q++) {
+        const x = xe - dir * q * 2 * PX + dir * 5 * PX * S.j;
+        parts.push({ p: full ? V(x, UPY + 0.6, q % 2 ? -G2 - UPZ + 0.3 : UPZ - 0.3) : V(x, 1.2, q % 2 ? -G2 : 0), id: T.id });
+      }
+    });
+    for (let k = 0; k < 90; k++) {
+      const pp = parts[k];
+      if (!pp) { tubes.hide('p' + k); continue; }
+      const c = pp.p, pts = []; for (let a = 0; a <= 12; a++) { const th = a / 12 * 2 * Math.PI; pts.push(V(c.x + 0.8 * Math.cos(th), c.y + 0.8 * Math.sin(th), c.z)); }
+      tubes.set('p' + k, pts, mats[pp.id].active, RY * 0.8);
+    }
+    L('fl', full ? 'front lower bed' : 'front bed', V(xs[NN - 1] + 4, -8, 8), 26, 20, true);
+    L('bl', full ? 'back lower bed' : 'back bed', V(xs[NN - 1] + 4, -8, -G2 - 8), 26, -8, true);
+    L('up', S.j > 0 && S.j < 1 ? 'loops move sideways by way of the upper beds' : S.si === 1 ? 'upper beds: the rib partners of every layer' : 'upper beds: every loop’s second home', V(xs[4], UPY + 6, 0), 0, -40, full, 'is-active');
+    L('emp', S.j > 0 && S.j < 1 ? 'loops move sideways by way of the empty needles' : 'two beds: every other needle left empty as the partner', V(xs[4], 1.5, 0), 0, -50, !full);
+    view.render(scene);
+    if (gar) {
+      const { H, U, SH, NECK } = gar;
+      const yNow = S.si === 0 ? lerp(H, H - 6, S.castOn) : t < 0.22 ? lerp(H - 6, H - 34, seg(t, 0.08, 0.22)) : t < 0.50 ? lerp(H - 34, U, seg(t, 0.22, 0.50)) : t < 0.66 ? lerp(U, U - 16, seg(t, 0.50, 0.66)) : t < 0.86 ? lerp(U - 16, SH, seg(t, 0.66, 0.86)) : lerp(SH, NECK, seg(t, 0.86, 1));
+      gar.rings.forEach(m => { const { py, id } = m.userData; m.material = py < yNow - 0.01 ? mats[id].ghost : py < yNow + 6 ? mats[id].active : mats[id].passive; });
+      const GL = gar.gv.lab;
+      GL('now', 'knitting now', V(-40, gar.gy(yNow), 0), -10, 0, true, 'is-active');
+      GL('join', 'join at the underarm', V(0, gar.gy(U), 0), 0, -40, S.si === 3);
+      ['B', 'A', 'C'].forEach((id, i) => GL('g' + id, id, V([-34, 0, 34][i], gar.gy(H) - 2.5, i === 1 ? 19 : 7), 0, 16, true));
+      gar.gv.render(gar.gs);
+    }
+    if (lens && lens.full !== full) {
+      lens.full = full;
+      const n = full ? 7 : 4, pitch = full ? P : 2 * P, lx = Array.from({ length: n }, (_, i) => (i - (n - 1) / 2) * pitch);
+      fabricPanel(lens.lt, 'l', lx, Array.from({ length: 6 }, () => ({ lo: 0, hi: n - 1 })), { mats: { active: mats.A.active, passive: mats.A.passive } });
+    }
+    if (lens) lens.lv.render(lens.ls);
+  };
+  return api;
+}
