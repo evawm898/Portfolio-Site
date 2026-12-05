@@ -712,7 +712,8 @@ function mountHoldTransfer(root) {
 // ------------------------------------------------------------------------------------------------
 function mountCarrier(root) {
   const el = root.querySelector('[data-km="carrier"]'); if (!el) return;
-  const svg = el.querySelector('svg'), nSel = el.querySelector('[data-km-carriers]'), modeBtns = [...el.querySelectorAll('[data-km-mode]')], out = el.querySelector('[data-km-carrier-out]');
+  const svg = el.querySelector('[data-km-carrier-2d] svg') || el.querySelector('svg'), nSel = el.querySelector('[data-km-carriers]'), modeBtns = [...el.querySelectorAll('[data-km-mode]')], out = el.querySelector('[data-km-carrier-out]');
+  let three = null;
   const N = 24, X0 = 44, PITCH = 22, VW = 600, VH = 430, PASSES = 12;
   const state = { n: 2, mode: 'stripes' };
   svg.setAttribute('viewBox', `0 0 ${VW} ${VH}`);
@@ -808,20 +809,21 @@ function mountCarrier(root) {
         blocks(n).slice(1).forEach(([a]) => { b += `<path d="M${f1(needleX(a) - 11)},${yy - 6} q3,5 6,0" stroke="${COL.ink2}" stroke-width="1" fill="none"/>`; });
       } else b += rowPath(X0 - 8, X0 + N * PITCH - 8, yy, pl[0]);
     }
-    svg.innerHTML = b;
+    if (three) three.draw(T); else svg.innerHTML = b;
     if (out) {
       const who = mode === 'plating' ? 'A and B through one carrier: A lands in front, B behind it' : mode === 'intarsia' ? `${n} carriers, each knitting only its own block` : `carrier ${YARNS[p % n].id}`;
       out.innerHTML = `<b>Courses this pass: 1</b> &middot; pass ${p + 1}, ${dir > 0 ? 'left to right' : 'right to left'} &middot; ${who}`;
     }
   };
-  const p = makePlayer('carrier', svg, { duration: 30, render, still: 7.5 / PASSES });
+  const p = makePlayer('carrier', el, { duration: 30, render, still: 7.5 / PASSES });
   const sync = () => {
     modeBtns.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.kmMode === state.mode)));
     if (nSel) nSel.disabled = state.mode === 'plating';
     const legend = el.querySelector('[data-km-carrier-legend]');
     if (legend) {
       const ys = state.mode === 'plating' ? YARNS.slice(0, 2) : YARNS.slice(0, state.n);
-      legend.innerHTML = ys.map(Y => `<li><svg viewBox="0 0 34 10" aria-hidden="true"><path d="M2,5 H32" stroke="${Y.color}" stroke-width="2"${dashAttr(Y.dash)}/></svg><span>yarn ${Y.id} &middot; ${Y.name}</span></li>`).join('');
+      if (three) legend.innerHTML = ys.map((Y, j) => { const Z = three.yarns[j]; return `<li><i class="km-sw" style="background:${Z.passive}"></i><span>yarn ${Y.id} &middot; ${Z.name} (lighter while it is being knitted)</span></li>`; }).join('');
+      else legend.innerHTML = ys.map(Y => `<li><svg viewBox="0 0 34 10" aria-hidden="true"><path d="M2,5 H32" stroke="${Y.color}" stroke-width="2"${dashAttr(Y.dash)}/></svg><span>yarn ${Y.id} &middot; ${Y.name}</span></li>`).join('');
     }
     p.redraw();
   };
@@ -829,6 +831,13 @@ function mountCarrier(root) {
   modeBtns.forEach(b => b.addEventListener('click', () => { state.mode = b.dataset.kmMode; if (state.mode === 'intarsia' && state.n < 2) { state.n = 2; nSel.value = '2'; } sync(); }));
   bindPlay(el.querySelector('[data-km-play]'), p);
   p.state = state; sync();
+  load3D().then(m => {
+    if (!m) return;
+    three = m.mountCarrier3D(el, { state, redraw: () => p.redraw() });
+    if (!three) return;
+    reveal3D(el, [el.querySelector('[data-km-carrier-2d]')], m);
+    sync();
+  });
 }
 
 // ------------------------------------------------------------------------------------------------

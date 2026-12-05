@@ -448,12 +448,12 @@ export function knitRow(scene, opts) {
   const mats = { active: yarnMat(PAL.active), passive: yarnMat(PAL.passive), fab: [0, 1, 2, 3, 4].map(k => yarnMat(new THREE.Color(PAL.passive).multiplyScalar(1 - k * 0.11))) };
   const TIPU = UV + E.CLEAR - LAID_BACK, CARRIER_N = 4.2;
   const tipAt = cx => NF(cx, TIPU + 0.4, CARRIER_N);
-  const row = { needles, backNeedles, carrier, tubes, mats, xs };
+  const row = { needles, backNeedles, carrier, tubes, mats, xs, col: { active: PAL.active, passive: PAL.passive } };
 
   row.model = (pass, t, st = {}) => {
     const dir = opts.alternate === false ? 1 : (pass % 2 === 0 ? 1 : -1);
     const order = i => dir > 0 ? i : NW - 1 - i;
-    const tm = opts.timing || { mode: 'sync' };
+    const tm = st.timing || opts.timing || { mode: 'sync' };
     const acts = opts.actions ? opts.actions(pass) : xs.map(() => 'knit');
     const wave = st.wave ?? (tm.mode === 'wave');
     const delta = wave ? (tm.delta ?? 0.04) : 0, t0 = wave ? (tm.t0 ?? 0) : 0;
@@ -598,7 +598,7 @@ export function knitRow(scene, opts) {
     carrier.position.copy(tip);
     const Y = row.build(M, st);
     const hand = st.handover === false ? 0 : ease(seg(M.t, 0.975, 1));
-    mats.active.color.set(PAL.active).lerp(new THREE.Color(PAL.passive), hand);
+    mats.active.color.set(row.col.active).lerp(new THREE.Color(row.col.passive), hand);
     mats.active.emissive.copy(mats.active.color);
     tubes.set('new', Y.nw, mats.active);
     tubes.set('old', Y.old, mats.passive);
@@ -784,6 +784,7 @@ export function mountActions3D(el, hooks) {
 // rows (a course over part of the wales) and decreases (a wale's loop moved onto its neighbour).
 // spec: [{ lo, hi, merge: { from, to } | null, active }], bottom course first. Wale indices.
 // ------------------------------------------------------------------------------------------------
+const SEGS = 6;
 export function fabricPanel(tubes, name, xs, spec, o = {}) {
   const HC = o.hc ?? 3.9, Pw = xs.length > 1 ? xs[1] - xs[0] : P;
   const top = spec.length;
@@ -807,10 +808,13 @@ export function fabricPanel(tubes, name, xs, spec, o = {}) {
   const mats = o.mats;
   spec.forEach((row, c) => {
     let pts = [];
-    const segs = [];                                         // [points, active?]
+    const segs = [], all = [];                               // [points, active? or a material]
+    let cur = null;
     for (let k = row.lo; k <= row.hi; k++) {
       if (skips(c, k)) continue;
       const p = placeOf(c, k);
+      // a row with its own yarn per block (intarsia): a new tube where the yarn changes
+      if (row.matOf) { const mk = row.matOf(k); if (cur && mk !== cur && pts.length) { segs.push([pts, cur]); all.push(...pts); pts = []; } cur = mk; }
       // an active row lights only its moved loop: cut the tube around it
       const lit = row.active && row.merge && k === row.merge.from;
       if (lit && pts.length) { segs.push([pts, false]); pts = [pts[pts.length - 1].clone()]; }
@@ -825,16 +829,19 @@ export function fabricPanel(tubes, name, xs, spec, o = {}) {
       if (m && m.to === k && has(c - 1, m.from)) {
         const q = placeOf(c - 1, m.from); pts.push(thru(q.x, q.d).R);
       }
-      if (lit) { segs.push([pts, true]); pts = [pts[pts.length - 1].clone()]; }
+      if (lit) { segs.push([pts, true]); all.push(...pts); pts = [pts[pts.length - 1].clone()]; }
     }
-    if (pts.length > 1) segs.push([pts, false]);
-    if (!row.merge || !row.active) segs.forEach(sg => { sg[1] = !!row.active && !row.merge; });
-    for (let j = 0; j < 3; j++) {
-      if (segs[j]) tubes.set(name + c + (j ? '.' + j : ''), segs[j][0], segs[j][1] ? mats.active : mats.passive);
-      else tubes.hide(name + c + (j ? '.' + j : ''));
+    if (pts.length > 1) { segs.push([pts, row.matOf ? cur : false]); all.push(...pts); }
+    if (!row.matOf && (!row.merge || !row.active)) segs.forEach(sg => { sg[1] = !!row.active && !row.merge; });
+    const matOf = v => (v === true ? mats.active : v === false ? mats.passive : v);
+    for (let j = 0; j < SEGS; j++) {
+      const nm = name + c + (j ? '.' + j : '');
+      if (segs[j]) tubes.set(nm, segs[j][0], row.mat && !row.matOf ? row.mat : matOf(segs[j][1])); else tubes.hide(nm);
     }
+    // plating: a second yarn through the same loops, just behind the first
+    if (row.plate) tubes.set(name + c + '.p', all.map(q => q.clone().add(V(0.15, -0.3, -0.55))), row.plate); else tubes.hide(name + c + '.p');
   });
-  for (let c = spec.length; c < (o.maxRows ?? 12); c++) for (let j = 0; j < 3; j++) tubes.hide(name + c + (j ? '.' + j : ''));
+  for (let c = spec.length; c < (o.maxRows ?? 12); c++) { for (let j = 0; j < SEGS; j++) tubes.hide(name + c + (j ? '.' + j : '')); tubes.hide(name + c + '.p'); }
   return { height: top * HC, width: xs[xs.length - 1] - xs[0] };
 }
 
@@ -1046,7 +1053,7 @@ function needleScene() {
 }
 function orbit(view, cam, home, hooks) {
   const c = new OrbitControls(cam, view.canvas);
-  c.enablePan = false; c.minDistance = 10; c.maxDistance = 160;
+  c.enablePan = false; c.minDistance = 10; c.maxDistance = Math.max(160, home.pos.distanceTo(home.target) * 1.6);
   const h = () => { cam.position.copy(home.pos); c.target.copy(home.target); c.update(); };
   h();
   c.addEventListener('change', () => hooks.redraw && hooks.redraw());
@@ -1120,5 +1127,169 @@ export function mountHold3D(el, hooks) {
     };
   }
   api.home = () => api.homes.forEach(h => h());
+  return api;
+}
+
+// ------------------------------------------------------------------------------------------------
+// ANIMATION 4: THE CARRIAGE DRAGS A CARRIER ACROSS 24 NEEDLES. Stripes (one carrier per course),
+// intarsia (one carrier per block) and plating (two yarns through one carrier). Yarn A is the teal
+// pair; B, C and D keep the 2D drawing's plum, indigo and mint, each with a lighter shade while it
+// is being knitted.
+// ------------------------------------------------------------------------------------------------
+export const YARN3 = [
+  { id: 'A', active: PAL.active, passive: PAL.passive, name: 'teal' },
+  { id: 'B', active: '#d6c4ec', passive: '#a98cc8', name: 'plum' },
+  { id: 'C', active: '#aab0f4', passive: '#7880d8', name: 'indigo' },
+  { id: 'D', active: '#dcf3dc', passive: '#9fcfa1', name: 'mint' },
+];
+export function mountCarrier3D(el, hooks) {
+  onRedraw(hooks);
+  const host = el.querySelector('[data-km3d="carrier"]'), fabHost = el.querySelector('[data-km3d="carrier-fab"]');
+  if (!host) return null;
+  const NN = 24, PASSES = 12, xs = Array.from({ length: NN }, (_, i) => (i - (NN - 1) / 2) * P);
+  const scene = needleScene();
+  scene.fog.near = 150; scene.fog.far = 320;                // a wide bed seen from further back
+  makeBed(scene, xs, { ext: 1.6 * P, cutX: [] });
+  // the rail the carriers hang from, above the gap
+  const TOPY = UV + E.CLEAR - 2.4 + 0.4;
+  const railY = NF(0, TOPY, 4.2).y + 26, railZ = NF(0, TOPY, 4.2).z;
+  const steel = new THREE.MeshStandardMaterial({ color: PAL.carrier, metalness: 0.5, roughness: 0.4 });
+  const rail = new THREE.Mesh(new THREE.BoxGeometry(xs[NN - 1] - xs[0] + 8 * P, 0.9, 1.6), steel);
+  rail.position.set(0, railY + 0.6, railZ); scene.add(rail);
+  // the carriage: a housing over the needle butts that carries the cams
+  const carriage = new THREE.Group(); scene.add(carriage);
+  {
+    const housing = new THREE.Mesh(new THREE.BoxGeometry(7 * P, 22, 7),
+      new THREE.MeshStandardMaterial({ color: '#7d8789', metalness: 0.35, roughness: 0.5, transparent: true, opacity: 0.55, depthWrite: false }));
+    const g = new THREE.Group(); g.matrixAutoUpdate = false; g.matrix.copy(BASIS_F);
+    housing.position.set(0, -41, 6.5);                       // in the bed's frame: x, u (down the bed), n (off it)
+    g.add(housing); carriage.add(g);
+  }
+  const yarnMats = YARN3.map(Y => ({ active: yarnMat(Y.active), passive: yarnMat(Y.passive) }));
+  // carriers: one per yarn, each with a coloured collar
+  const carriers = YARN3.map((Y, j) => {
+    const c = makeCarrier(scene);
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 1.6, 14), new THREE.MeshStandardMaterial({ color: Y.passive, roughness: 0.6 }));
+    collar.position.set(0, 22, 0); c.add(collar);
+    return c;
+  });
+  // rows of needles: one row across all 24 (stripes, plating), or one per block (intarsia)
+  const TM = { t0: 0.06, dur: 0.3 }; TM.delta = (1 - TM.t0 - TM.dur - 0.06) / (NN - 1);
+  const configs = {};
+  const config = key => {
+    if (configs[key]) return configs[key];
+    const g = new THREE.Group(); scene.add(g);
+    const n = key === 'single' ? 1 : +key.slice(6);
+    const blocks = Array.from({ length: n }, (_, j) => [Math.round(j * NN / n), Math.round((j + 1) * NN / n) - 1]);
+    const rows = blocks.map(([a, b]) => {
+      const r = knitRow(g, { xs: xs.slice(a, b + 1), alternate: true, timing: { mode: 'wave', t0: TM.t0, delta: TM.delta, dur: TM.dur } });
+      r.carrier.visible = false;                              // the shared carriers stand in for it
+      r.a = a; r.b = b; r.plateTubes = tubePool(g);
+      return r;
+    });
+    return (configs[key] = { g, rows, blocks });
+  };
+  const cam = new THREE.PerspectiveCamera(30, 16 / 9, 0.5, 600);
+  const view = makeView(host, cam);
+  const homeFn = orbit(view, cam, { pos: V(30, 96, 168), target: V(0, 4, 12) }, hooks);
+  // the fabric, face on: the last eight courses, newest on top (plating: face left, back right)
+  let fab = null;
+  if (fabHost) {
+    const fscene = new THREE.Scene(); fscene.background = new THREE.Color(groundColour()); lights(fscene);
+    const gF = new THREE.Group(), gB = new THREE.Group(); fscene.add(gF, gB);
+    const tF = tubePool(gF), tB = tubePool(gB);
+    const fcam = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 400);
+    const v = makeView(fabHost, fcam, { ortho: { half: 10 } });
+    fab = { scene: fscene, gF, gB, tF, tB, cam: fcam, v };
+  }
+  const state = hooks.state;
+  const api = { home: homeFn, yarns: YARN3 };
+  const yarnOfPass = (q, n) => q % n;
+  api.draw = T => {
+    const total = T * PASSES, p = Math.min(PASSES - 1, Math.floor(total)), t = total - p >= 1 ? 1 : total - p;
+    const mode = state.mode, n = mode === 'plating' ? 2 : state.n;
+    const key = mode === 'intarsia' ? 'blocks' + Math.max(2, n) : 'single';
+    Object.entries(configs).forEach(([k, c]) => { c.g.visible = k === key; });
+    const C = config(key); C.g.visible = true;
+    const dir = p % 2 === 0 ? 1 : -1;
+    const L = view.lab;
+    const used = new Set();
+    C.rows.forEach((r, bi) => {
+      const j = mode === 'intarsia' ? bi : mode === 'plating' ? 0 : yarnOfPass(p, n);
+      // this block's place in the carriage's wave
+      const first = dir > 0 ? r.a : NN - 1 - r.b;
+      const opts = { mode: 'wave', t0: TM.t0 + first * TM.delta, delta: TM.delta, dur: TM.dur };
+      const MM = r.model(p, t, { low: -3.4, timing: opts });
+      // a block's carrier waits at its block's edges (intarsia); a single carrier runs on past the ends
+      const lo = xs[r.a] - (mode === 'intarsia' ? 0.5 : 3) * P, hi = xs[r.b] + (mode === 'intarsia' ? 0.5 : 3) * P;
+      MM.cx = clamp(MM.cx, lo, hi);
+      const Yc = YARN3[j];
+      r.col = { active: Yc.active, passive: Yc.passive };
+      // older courses: the yarn each earlier pass used
+      const prevJ = q => (q < 0 ? 0 : mode === 'intarsia' ? bi : mode === 'plating' ? 0 : yarnOfPass(q, n));
+      r.mats.passive.color.set(YARN3[prevJ(p - 1)].passive); r.mats.passive.emissive.copy(r.mats.passive.color);
+      r.mats.fab.forEach((m, k) => { m.color.set(YARN3[prevJ(p - 2 - k)].passive).multiplyScalar(1 - k * 0.11); m.emissive.copy(m.color); });
+      const Y = r.draw(MM);
+      // plating: yarn B through the same carrier and the same hooks, just behind A
+      const off = V(0.15, -0.35, -0.5), shift = pts => pts.map(q => q.clone().add(off));
+      if (mode === 'plating') {
+        const hand = ease(seg(t, 0.975, 1));
+        const mB = yarnMats[1];
+        mB.active.color.set(YARN3[1].active).lerp(new THREE.Color(YARN3[1].passive), hand); mB.active.emissive.copy(mB.active.color);
+        r.plateTubes.set('new', shift(Y.nw), mB.active);
+        r.plateTubes.set('old', shift(Y.old), mB.passive);
+        Y.fabric.forEach((pts, k) => r.plateTubes.set('fab' + k, shift(pts), mB.passive));
+      } else Object.keys(r.plateTubes.all).forEach(k => r.plateTubes.hide(k));
+      // the carrier for this block (or this pass) rides with it
+      const car = carriers[j];
+      car.visible = true; car.position.copy(Y.tip); used.add(j);
+    });
+    // idle carriers park at the end of the rail they were last left at (stripes)
+    carriers.forEach((c, j) => {
+      if (used.has(j)) return;
+      if (j >= n || mode !== 'stripes') { c.visible = false; return; }
+      let q = p - 1; while (q >= 0 && q % n !== j) q--;
+      const right = q >= 0 && q % 2 === 0;
+      const x = right ? xs[NN - 1] + (3 + 1.4 * j) * P * 0.5 + 2 * P : xs[0] - (3 + 1.4 * j) * P * 0.5 - 2 * P;
+      c.visible = true; c.position.copy(NF(x, TOPY, 4.2));
+    });
+    // the carriage runs just ahead of the yarn: its cams lift the needles the carrier is about to feed
+    // the needle being fed now, in the carriage's single wave across all 24
+    const kFeed = (t - TM.t0 - 0.4 * TM.dur) / TM.delta;
+    const camX = (dir > 0 ? xs[0] + kFeed * P : xs[NN - 1] - kFeed * P) + dir * 1.2 * P;
+    carriage.position.x = clamp(camX, xs[0] - 6 * P, xs[NN - 1] + 6 * P);
+    L('carriage', 'carriage (cams inside)', NF(carriage.position.x, -30, 13), 0, -40, true);
+    carriers.forEach((c, j) => L('car' + j, YARN3[j].id + (mode === 'plating' && j === 0 ? '+B' : ''), c.position.clone().add(V(0, 24, 0)), 0, -16, c.visible, used.has(j) ? 'is-active' : ''));
+    L('bed', 'front bed', NF(xs[NN - 1] + 1.4 * P, -20, 0), 20, 30, true);
+    view.render(scene);
+    if (fab) {
+      const ROWS = 8, done = p + (t > 0.9 ? 1 : 0);
+      const rowsAll = [];
+      for (let q = -2; q < done; q++) rowsAll.push(q);        // two courses before the first pass
+      const shown = rowsAll.slice(-ROWS);
+      const plating = mode === 'plating';
+      const half = plating ? 12 : NN;
+      const fx = Array.from({ length: half }, (_, i) => (i - (half - 1) / 2) * P);
+      const blocksF = Array.from({ length: Math.max(2, n) }, (_, j) => [Math.round(j * NN / Math.max(2, n)), Math.round((j + 1) * NN / Math.max(2, n)) - 1]);
+      const spec = shown.map(q => {
+        const live = q === p && t <= 1 && done > p;            // the course just made
+        const sh = live ? 'active' : 'passive';
+        if (mode === 'intarsia') return { lo: 0, hi: half - 1, matOf: k => yarnMats[blocksF.findIndex(([a, b]) => k >= a && k <= b)][q < 0 ? 'passive' : sh] };
+        if (plating) return { lo: 0, hi: half - 1, mat: yarnMats[0][sh], plate: yarnMats[1][sh] };
+        return { lo: 0, hi: half - 1, mat: yarnMats[q < 0 ? 0 : yarnOfPass(q, n)][sh] };
+      });
+      const F = fabricPanel(fab.tF, 'f', fx, spec, { mats: yarnMats[0], maxRows: ROWS + 1 });
+      if (plating) { fabricPanel(fab.tB, 'b', fx, spec, { mats: yarnMats[0], maxRows: ROWS + 1 }); }
+      else for (let c = 0; c <= ROWS; c++) { for (let jj = 0; jj < 6; jj++) fab.tB.hide('b' + c + (jj ? '.' + jj : '')); fab.tB.hide('b' + c + '.p'); }
+      const H = ROWS * 3.9, fy = -H / 2 - 1.4, gap = plating ? F.width / 2 + 5 : 0;
+      fab.gF.position.x = -gap; fab.gB.position.x = gap; fab.gB.rotation.y = Math.PI; fab.gB.visible = plating;
+      fab.cam.position.set(0, fy, 80); fab.cam.lookAt(0, fy, 0);
+      fab.v.fit(H / 2 + 3, (plating ? F.width + 10 : F.width) / 2 + 3);
+      fab.v.lab('face', plating ? 'face: A shows' : '', V(-gap, 2.4, 0), 0, -6, plating);
+      fab.v.lab('back', 'back: B shows', V(gap, 2.4, 0), 0, -6, plating);
+      fab.v.render(fab.scene);
+    }
+    return { pass: p, dir };
+  };
   return api;
 }
