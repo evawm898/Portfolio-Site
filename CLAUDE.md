@@ -13071,12 +13071,22 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   `bakeOff()` ranks the candidates by mean shape scatter over attempts under the CURRENT scoring version; SETTLED only
   at 3 attempts each. The lesson page and each candidate's feedback report it; **nothing in code picks a w** — Eva
   decides from the ranking. Fixtures write each candidate's own construction (`DRILL_MODELS`, `modelsFor`).
+  **BOTH AMPERSANDS ARE DRILLED WITH THE BAR CROSSING THROUGH THE BODY** (Eva, Dec 4): her habit of two ticks with a gap
+  where the body is is a second defect, and a bake-off measuring it on one candidate measures two things. `barOf` (the
+  body is the longest stroke; THROUGH if another stroke crosses it, TICKS if marks stand above and below without
+  touching) is a descriptive note, stored as `scores.bar`; the bake-off counts only attempts whose bar crossed in
+  every repetition (`barCrossesAll`) and says how many it left out. S20 / P19 (fixture `amp3ticks`), four mutants.
 - **L9 is the SIGNATURE and is scored differently from every other lesson** (`scoring: 'signature'`): repetitions are
   cut at wide gaps (`SIG_GAP` 1.2 xh, not by the text's letters), and only SHAPE scatter and DURATION are scored —
   slant, x-height, baseline and spacing are not computed at all. A repetition longer than the time limit
-  (`settings.signatureLimitS`, default 3 s, a slider; stored on the attempt as `timeLimitMs`) does not count and is
-  told; duration is its spread over the counted ones, scaled by the share inside the limit; with none inside, no
-  score. S14 / P20, two mutants.
+  (stored on the attempt as `timeLimitMs`) does not count and is told; duration is its spread over the counted ones,
+  scaled by the share inside the limit; with none inside, no score. S14 / P20, two mutants.
+  **THE LIMIT IS CALIBRATED, NEVER GUESSED** (Eva, Dec 4; the 3 s slider is retired). The first signature session is a
+  CALIBRATION: `SIG_CALIBRATION_REPS` (10) with no limit, the attempt marked `calibration: true`, the limit set at their
+  MEDIAN (`signatureCalibration`, null under ten) into `settings.signatureLimitMs`; every later session is held to it;
+  settings' "calibrate again" clears it. With no limit given, none applies (`Infinity`). A calibration attempt is
+  rescored with no limit. The page records REAL event times, so P24 makes a slow signature by pausing between its
+  strokes (the fixture's `msSlow` does not reach the browser). S21 / P24, six mutants. Daily target 3 stays.
 - **The bottom is the LOWEST group of near-baseline turning points** (within 0.25 xh of the lowest): an e starts at
   mid-height and climbs, and that start (the ends are turning points) put its bottom at 0.25 and its body at 0.75.
 - **SCORING_VERSION (hand-score.js) is stamped on every attempt** (`scoringVersion`; unstamped = v0, attempts from before
@@ -13090,6 +13100,11 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   midnight), read from the stored attempts, filterable by lesson. Kept PER SCORING VERSION: a line only joins weeks of
   one version, a week holding two versions is two points (never their mean), and a dashed break is labelled
   "scoring vN from here"; the summary names the change. S15 / P21, four mutants.
+  **SEEN, NOT ONLY CHECKED (Eva's ruling 6, Dec 4):** the first screenshot showed the axis labels at ~5 px on a phone
+  (a fixed 560-unit viewBox scaled into 342 px). Each chart is now drawn at the width it is shown at (`chartSvg`'s
+  `width`, from the column; redrawn on resize), labels 11 px, weeks labelled as room allows (`LABEL_PX` 64), the
+  seam's label shortened where it would not fit; on a phone a lesson row's state goes under its title. S23 / P27,
+  five mutants. The sheet is `tools/shot-hand-progress.mjs <dir>` (seeded weeks, a seam, iPad and phone).
 - **Streaks and the daily target (`hand-progress.js`'s `dayOf` / `dailyCounts` / `streak`):** a LOCAL day meets the
   target (`settings.dailyTarget`, default 3 scored attempts, any drill or version — a slider; Eva's to tune) when it
   holds that many. The current streak runs back from today, or from yesterday while today is unfinished (an unfinished
@@ -13106,11 +13121,21 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   `repetitions` is derived by the scoring's segmentation and carries SVG paths in mm (x from the repetition's left, y
   from its baseline, down) with ONE vertex per raw sample, M then L only. S8 restates every vertex; a t's crossbar
   (drawn second, further left) must stay second. The prompt sets are data (stable ids; edit the text, never the id).
+  **They mirror the three paper specimen sheets** (Eva, Dec 4): beside lowercase, capitals, figures and punctuation,
+  JOIN CONTEXTS (th ch sh wh ph gh / ck ng nk qu / fi fl ff ffi / ti ci si), CONFUSABLE PAIRS (rn/m, cl/d, vv/w, ri/n,
+  ii/n — each prompt names its partners, and the capture page reads the latest specimen of each side with L7's
+  `distinguishability`, `pairReadout`), WORD ENDINGS, CAPITAL INTO LOWERCASE (Th Wh Ch Sh Ph and proper nouns), and
+  her AMPERSAND and SIGNATURE (cut at wide gaps, `scoring: 'signature'`). S22 / P26, four mutants.
 - Gate: `node tools/verify-hand.mjs` (Node scoring checks — S5 is L2's and S6 L3's, each driven by the lesson's own
   data — + Chromium writing with CDP pen events; the ink canvas's `moveTo`/`lineTo` count and coordinates must equal the
   captured samples) and `--negative-control` (six beautifying mutants of `hand-ink.js`, sixteen of `hand-score.js` judged
   by S5–S7 and S9–S13, one of `hand-store.js` (S7), three of `hand-capture.js` (S8), five of `hand.js` (P13, P14, P17, P19)). CI:
-  `hand-gate.yml`.
+  `hand-gate.yml` (job timeout 45 min since the v2 sweep). `--checks=P24,P19` runs only those page families (iteration).
+- **No network calls for application data, logic or persistence; no backend** (Eva's wording, Dec 4). The two typefaces
+  are SELF-HOSTED anyway so the page works on a train: Fraunces (one variable woff2) and IBM Plex Mono 400 / 500, latin
+  subsets from @fontsource 5.3.0, OFL, in `assets/fonts/hand/` under the same family names `tokens.css` asks for. (The
+  ruling named Playfair Display and Space Mono; the page has always used the site's Fraunces / IBM Plex Mono per
+  DESIGN.md, so those are what is hosted.) P25 runs the page with every off-origin request refused, one mutant.
 
 ## `/knitting-machines` — Field Notes No. 10, "Needle by Needle" (pointer only)
 

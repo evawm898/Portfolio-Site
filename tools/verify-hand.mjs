@@ -114,6 +114,9 @@
          both typefaces load from the repository (Fraunces 500, IBM Plex
          Mono 400 and 500), a drill scores and saves, and not one request
          left the origin
+     P27 seen on a phone (390 px): every progress chart is drawn at scale 1
+         (its labels at their own 11 px), and a lesson row's title keeps the
+         row's width (the state goes under it)
      P24 the signature's limit is calibrated on the page: a fresh profile asks
          for ten with no limit; scoring them sets the limit at their median,
          said on the feedback and in settings; the next session is held to it;
@@ -195,7 +198,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   const C = await import(captureUrl || here('hand-capture.js'));
   const PG = await import(progressUrl || here('hand-progress.js'));
   const RS = await import(rescoreUrl || here('hand-rescore.js'));
-  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); partFourteen(S, L); partFifteen(PG); partSixteen(PG); await partSeventeen(ST); partEighteen(S, L, scoreUrl); partNineteen(S, L, RS, PG); partTwenty(S, L, RS); partTwentyOne(S, L, RS); partTwentyTwo(C); return; }
+  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); partFourteen(S, L); partFifteen(PG); partSixteen(PG); await partSeventeen(ST); partEighteen(S, L, scoreUrl); partNineteen(S, L, RS, PG); partTwenty(S, L, RS); partTwentyOne(S, L, RS); partTwentyTwo(C); partTwentyThree(PG); return; }
   const surf = surfaceFor(3, 21);
   const sc = (text, reps, opts, kind) => S.scoreAttempt(write(text, reps, surf, opts), surf, { kind: kind || (text.length > 1 ? 'word' : 'letter'), text: opts.label || text });
   const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
@@ -276,6 +279,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   partTwenty(S, L, RS);
   partTwentyOne(S, L, RS);
   partTwentyTwo(C);
+  partTwentyThree(PG);
 
   // S4: source discipline
   const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
@@ -893,6 +897,34 @@ function partTwentyTwo(C) {
   check('S22 the readout reads the LATEST specimen of each side: an rn written later as m scores as the same shape', asM[0].state === 'same', asM[0].state);
   const half = C.pairReadout(all.filter((x) => x.promptId !== 'pairs-d'));
   check('S22 a pair with one side unwritten says which to write', half[1].state === 'missing' && half[1].missing.join() === 'd' && half[0].state === 'distinct');
+}
+
+/* S23: the progress chart is drawn at the width it is shown at (Eva's ruling 6:
+   a chart structurally right and unreadable passes every other test). One
+   viewBox unit is one CSS pixel; week labels never crowd; the seam's label fits. */
+function partTwentyThree(PG) {
+  const DAY = 86400000, t0 = new Date(2026, 9, 12, 12).getTime();
+  const list = Array.from({ length: 8 }, (_, w) => ({ id: `w${w}`, drillKey: 'L1/l', createdAt: t0 + w * 7 * DAY, scoringVersion: 2,
+    ...(w < 4 ? { rescored: [{ from: 1, at: 9, scores: {} }] } : {}), scores: { headline: 50 + w, metrics: {} } }));
+  const ser = PG.weeklySeries(list);
+  const at = (width) => {
+    const svg = PG.chartSvg(ser, 'headline', { current: 2, width });
+    const vb = (svg.match(/viewBox="0 0 (\d+) (\d+)"/) || []).slice(1).map(Number);
+    const w = Number((svg.match(/<svg [^>]*\bwidth="(\d+)"/) || [])[1]);
+    const xs = [...svg.matchAll(/<text class="hd-chart-tick" data-week="[^"]+" x="([\d.]+)"/g)].map((m) => Number(m[1]));
+    const gaps = xs.slice(1).map((x, i) => x - xs[i]);
+    const seam = (svg.match(/<g class="hd-chart-seam"[^>]*>.*?<text x="([\d.]+)"[^>]*text-anchor="(\w+)">([^<]*)</) || []);
+    return { vb, w, n: xs.length, minGap: Math.min(...gaps), seam };
+  };
+  const phone = at(342), pad = at(640);
+  check('S23 the chart is drawn at the width it is shown at: viewBox width = width attribute (one unit, one CSS pixel)',
+    phone.vb[0] === 342 && phone.w === 342 && pad.vb[0] === 640 && pad.w === 640, JSON.stringify([phone.vb, phone.w, pad.vb, pad.w]));
+  check('S23 week labels never crowd: at least 64 px apart on a phone, every week labelled when there is room (eight at 640 px)',
+    phone.n >= 2 && phone.minGap >= 64 && pad.n === 8, `phone ${phone.n} labels, ${phone.minGap.toFixed(0)} px apart; iPad ${pad.n}`);
+  // the seam's words, at 11 px mono (~6.6 px a character), fit on the side they are drawn
+  const fits = (c) => { const x = Number(c.seam[1]), len = (c.seam[3] || '').length * 6.6; return c.seam[2] === 'end' ? x - len >= 0 : x + len <= c.vb[0]; };
+  check('S23 the seam\'s label fits inside the chart (the short form on a phone)', phone.seam.length && fits(phone) && fits(pad) && /rescored up to here/.test(phone.seam[3]),
+    `${phone.seam[3]} | ${pad.seam[3]}`);
 }
 
 /* S14: L9, the signature. */
@@ -1640,6 +1672,42 @@ async function partTwo(overrides = {}, only = null) {
     } });
   }
 
+  if (want('P27')) {
+    await browserRun(overrides, { body: async ({ page, base, errors }) => {
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(`${base}/hand.html`);
+      await page.waitForFunction(() => window.__hand);
+      const V = await page.evaluate(() => __hand.SCORING_VERSION);
+      const DAY = 86400000, now = Date.now();
+      const list = Array.from({ length: 8 }, (_, w) => ({ id: `p27-${w}`, drillKey: 'L1/l', lessonId: 'L1', drillId: 'l', text: 'l', kind: 'letter', createdAt: now - (7 - w) * 7 * DAY,
+        scoringVersion: V, surface: { xh: 30, baselines: [80] }, strokes: [], scores: { headline: 50 + w, units: 8, metrics: { shape: { score: 50 + w, value: 0.1 } } } }));
+      await page.goto(`${base}/hand.html`);
+      await page.waitForFunction(() => window.__hand);
+      await page.evaluate((items) => new Promise((res) => {
+        const r = indexedDB.open('em-hand');
+        r.onsuccess = () => { const t = r.result.transaction('attempts', 'readwrite'); for (const x of items) t.objectStore('attempts').put(x); t.oncomplete = res; };
+      }), list);
+      await page.goto(`${base}/hand.html#/progress`);
+      await page.reload();
+      await page.waitForFunction(() => document.querySelectorAll('#progCharts svg').length > 0);
+      const charts = await page.evaluate(() => [...document.querySelectorAll('#progCharts svg')].map((svg) => {
+        const vb = svg.viewBox.baseVal.width, shown = svg.getBoundingClientRect().width;
+        const tick = svg.querySelector('.hd-chart-tick');
+        return { vb, shown, px: tick ? tick.getBoundingClientRect().height : 0, host: document.getElementById('progCharts').clientWidth };
+      }));
+      check('P27 on a phone every chart is drawn at scale 1, as wide as its column (labels at their own size, not shrunk)',
+        charts.length >= 2 && charts.every((c) => Math.abs(c.shown - c.vb) < 1 && c.vb <= c.host && c.vb >= c.host - 1 && c.px >= 9), JSON.stringify(charts[0]));
+      await page.goto(`${base}/hand.html`);
+      await page.waitForFunction(() => document.querySelectorAll('.hd-item-title').length > 3);
+      const rows = await page.evaluate(() => [...document.querySelectorAll('.hd-lessons .hd-item')].map((a) => ({
+        row: a.getBoundingClientRect().width, title: a.querySelector('.hd-item-title').getBoundingClientRect().width,
+        lines: Math.round(a.querySelector('.hd-item-title').getBoundingClientRect().height / parseFloat(getComputedStyle(a.querySelector('.hd-item-title')).lineHeight || 24)) })));
+      check('P27 on a phone a lesson title keeps the row\'s width (no title squeezed into a narrow column)',
+        rows.length >= 8 && rows.every((r) => r.title >= 0.6 * r.row), rows.map((r) => `${Math.round(r.title)}/${Math.round(r.row)}`).join(' '));
+      check('P27 no page errors', errors.length === 0, errors.join(' | '));
+    } });
+  }
+
   if (want('P24')) {
     await browserRun(overrides, { body: async ({ page, base, cdp, errors }) => {
       await page.goto(`${base}/hand.html#/drill/L9/sig`);
@@ -1920,6 +1988,8 @@ const MUTANTS = [
     also: { from: '      e.pressure,\n', to: '      (window.__lastPressure = e.pressure),\n' } },
   { id: 'touch-accepted-as-ink', breaks: ['P6'], from: "if (e.pointerType === 'pen') return true;", to: "if (e.pointerType === 'pen' || e.pointerType === 'touch') return true;" },
   { id: 'samples-thinned-on-capture', breaks: ['P1'], from: 'for (const c of list) a.samples.push(sampleOf(c));', to: 'for (const c of list) { if (a.samples.length % 4 === 2) continue; a.samples.push(sampleOf(c)); }' },
+  { id: 'charts-drawn-at-a-fixed-width', file: 'hand.js', breaks: ['P27'], from: "chartSvg(series, k, { current: SCORING_VERSION, width })", to: "chartSvg(series, k, { current: SCORING_VERSION })" },
+  { id: 'lesson-state-keeps-its-column-on-a-phone', file: 'hand.css', breaks: ['P27'], from: "  .hd-item { grid-template-columns: 2.6em 1fr; }\n  .hd-item-state { grid-column: 2; grid-row: auto; text-align: left; }\n", to: "" },
   { id: 'old-attempts-not-rescored', file: 'hand.js', breaks: ['P13'], from: "const { attempts, changed } = rescoreAll(all, { fallbackLimitMs: settings.signatureLimitMs });", to: "const { attempts, changed } = { attempts: all, changed: [] };" },
   { id: 'the-fonts-come-from-a-font-service', file: 'hand.html', breaks: ['P25'], from: '<link rel="stylesheet" href="assets/fonts/hand/hand-fonts.css">', to: '<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">' },
   { id: 'capture-pairs-not-shown', file: 'hand.js', breaks: ['P26'], from: "  const pairs = pairReadout(all);", to: "  const pairs = [];" },
@@ -1973,6 +2043,9 @@ const SCORE_MUTANTS = [
   { id: 'rescore-ignores-the-recorded-limit', file: 'hand-rescore.js', breaks: ['S19 a signature is rescored'], from: "timeLimitMs: a.timeLimitMs || fallbackLimitMs || Infinity };", to: "timeLimitMs: fallbackLimitMs || Infinity };" },
   { id: 'rescore-reaches-attempts-with-nothing-to-score', file: 'hand-rescore.js', breaks: ['S19 the event reaches', 'S19 an attempt with nothing'], from: "  return versionOf(a) < current && canRescore(a);", to: "  return versionOf(a) < current;" },
   { id: 'rescored-attempts-rescored-again', file: 'hand-rescore.js', breaks: ['S19 the event reaches'], from: "  return versionOf(a) < current && canRescore(a);", to: "  return canRescore(a);" },
+  { id: 'every-week-labelled-however-narrow', file: 'hand-progress.js', breaks: ['S23 week labels never crowd'], from: "const every = n <= 1 ? 1 : Math.max(1, Math.ceil(LABEL_PX / (W / (n - 1))));", to: "const every = 1;" },
+  { id: 'chart-scaled-to-its-box', file: 'hand-progress.js', breaks: ['S23 the chart is drawn at the width'], from: 'width="${width}" height="${height}" role="img"', to: 'width="100%" role="img"' },
+  { id: 'seam-label-always-long', file: 'hand-progress.js', breaks: ['S23 the seam'], from: "const words = room >= 290 ?", to: "const words = true ?" },
   { id: 'seam-not-drawn', file: 'hand-progress.js', breaks: ['S19 the chart draws the seam'], from: "  for (const sm of series.seams || []) {", to: "  for (const sm of []) {" },
   { id: 'pairs-read-against-themselves', file: 'hand-capture.js', breaks: ['S22 each confusable pair'], from: "    const r = distinguishability(specimenUnits(A), specimenUnits(B));", to: "    const r = distinguishability(specimenUnits(A), specimenUnits(A));" },
   { id: 'pairs-read-the-first-specimen', file: 'hand-capture.js', breaks: ['S22 the readout reads the LATEST'], from: "if (!cur || sp.createdAt > cur.createdAt) latest.set(sp.promptId, sp);", to: "if (!cur) latest.set(sp.promptId, sp);" },
