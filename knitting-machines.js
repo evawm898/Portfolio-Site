@@ -659,7 +659,7 @@ function mountHoldTransfer(root) {
     if (!done) { const cxp = lerp(X0 + 3.6 * P, X0 + 7.6 * P, f); b += `<path d="M${f1(cxp - 5)},14 h10 l-3,18 h-4 Z" fill="${COL.raised}" stroke="${COL.ink2}" stroke-width="1"/>`; }
     b += txt(X0 + 1.5 * P, 292, 'held: 1&ndash;4', { anchor: 'middle', size: 9.5, fill: COL.ink }) + txt(X0 + 5.5 * P, 292, 'knitting: 5&ndash;8', { anchor: 'middle', size: 9.5, fill: COL.ink });
     hs.innerHTML = b;
-    if (capH) capH.textContent = done ? 'After three passes: needles 5–8 have three more rows; 1–4 kept their loops and grew nothing. A short-row wedge.' : `Pass ${pass + 1} of 3: needles 1–4 hold their loops (plum, outlined); 5–8 knit a row.`;
+    if (capH) capH.textContent = done ? 'After three passes: needles 5–8 have three more rows; 1–4 kept their loops and grew nothing. A short-row wedge.' : `Pass ${pass + 1} of 3: needles 1–4 hold their loops; 5–8 knit a row.`;
   };
   const renderXfer = T => {
     // steps: 0 knit state; 1 needle 4 -> back bed; 2 rack back bed +1; 3 back to front needle 5; 4 knit a row on 1–3, 5–8
@@ -691,9 +691,19 @@ function mountHoldTransfer(root) {
     const caps = ['Eight wales on eight front needles.', 'Needle 4 hands its loop up to the back bed.', 'The back bed racks one needle to the right.', 'The loop goes back down, onto needle 5. Needle 5 now holds two loops.', 'The next row knits on 1–3 and 5–8: the two loops on needle 5 become one stitch. The fabric is one wale narrower.'];
     if (capX) capX.textContent = caps[Math.min(4, st)];
   };
-  const pH = makePlayer('hold', hs, { duration: 7, render: renderHold, still: 1 });
-  const pX = makePlayer('transfer', xs, { duration: 8, render: renderXfer, still: 0.95 });
+  // the 3D panels (when WebGL is there) draw in place of the 2D ones; the captions stay
+  let three = null;
+  const pH = makePlayer('hold', hs.closest('figure'), { duration: 7, render: T => { renderHold(T); if (three) three.hold(T); }, still: 1 });
+  const pX = makePlayer('transfer', xs.closest('figure'), { duration: 8, render: T => { renderXfer(T); if (three) three.xfer(T); }, still: 0.95 });
   bindPlay(el.querySelector('[data-km-play]'), [pH, pX]);
+  load3D().then(m => {
+    if (!m) return;
+    three = m.mountHold3D(el, { redraw: () => { pH.redraw(); pX.redraw(); } });
+    if (!three) return;
+    reveal3D(el, [...el.querySelectorAll('[data-km-hold-2d]'), el.querySelector('[data-km-hold-note]')], m);
+    const rs = el.querySelector('[data-km3d-reset]'); if (rs) rs.addEventListener('click', () => three.home());
+    pH.redraw(); pX.redraw();
+  });
 }
 
 // ------------------------------------------------------------------------------------------------

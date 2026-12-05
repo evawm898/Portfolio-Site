@@ -107,6 +107,14 @@ export function groundColour() {
 
 // host: an element holding a <canvas> and an <svg> (labels). cam: a camera. o.ortho: { half, cx, cy }
 // for an orthographic camera (its frame, in scene units, by the view's height).
+// every mounted drawing registers its redraw; a resize anywhere redraws them on the next frame
+const REDRAW = new Set();
+let redrawQueued = false;
+function redrawSoon() {
+  if (redrawQueued) return; redrawQueued = true;
+  requestAnimationFrame(() => { redrawQueued = false; REDRAW.forEach(f => { try { f(); } catch (e) { /* a drawing that fails stays as it was */ } }); });
+}
+function onRedraw(hooks) { if (hooks && hooks.redraw) REDRAW.add(hooks.redraw); }
 export function makeView(host, cam, o = {}) {
   const canvas = host.querySelector('canvas'), svg = host.querySelector('svg');
   const ctx = canvas.getContext('2d');
@@ -172,7 +180,10 @@ export function makeView(host, cam, o = {}) {
     if (anchor === 'start' && tx + w > v.cw - 4) L.txt.setAttribute('x', v.cw - 4 - w);
   };
   v.hideLabels = () => Object.values(LAB).forEach(L => { L.g.style.display = 'none'; });
-  if (typeof ResizeObserver === 'function') new ResizeObserver(() => { v.resize(); }).observe(host);
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => {
+    const w0 = v.w, h0 = v.h; v.resize();
+    if (v.w !== w0 || v.h !== h0) redrawSoon();          // a resized canvas is blank until drawn again
+  }).observe(host);
   return v;
 }
 
@@ -456,7 +467,7 @@ export function knitRow(scene, opts) {
         const x0 = xs[order(0)];
         return x0 + dir * k * (xs[1] - xs[0]);
       }
-      const a = xs[0] - 3 * P, b = xs[NW - 1] + 3 * P;
+      const ov = (opts.overrun ?? 3) * P, a = xs[0] - ov, b = xs[NW - 1] + ov;
       return dir > 0 ? lerp(a, b, seg(tt, 0.27, 0.53)) : lerp(b, a, seg(tt, 0.27, 0.53));
     };
     const low = st.low ?? -3.4;
@@ -611,6 +622,7 @@ export const GEOM = { N, UV, HOOKY, PIV, TIP, E, LEN, LAID_BACK };
 // el: the [data-km="cycle"] figure. hooks.state: { stitch, takedown }. Returns { draw(t) }.
 // ------------------------------------------------------------------------------------------------
 export function mountCycle3D(el, hooks) {
+  onRedraw(hooks);
   const mainHost = el.querySelector('[data-km3d="cycle-main"]'), cutHost = el.querySelector('[data-km3d="cycle-cut"]');
   if (!mainHost || !cutHost) return null;
   const NW = 9, MID = 4;
@@ -697,6 +709,7 @@ export function mountCycle3D(el, hooks) {
 // ------------------------------------------------------------------------------------------------
 const RESULT = { knit: 'stitch: new loop in the hook', tuck: 'tuck: two loops in the hook', miss: 'float behind the needle', transfer: 'loop moved to the back bed' };
 export function mountActions3D(el, hooks) {
+  onRedraw(hooks);
   const host = el.querySelector('[data-km3d="actions"]');
   if (!host) return null;
   const xs = [-1.5, -0.5, 0.5, 1.5].map(k => k * P);
@@ -789,12 +802,14 @@ export function fabricPanel(tubes, name, xs, spec, o = {}) {
     if (m && k === m.from) return { x: xs[m.to] - 0.75 * Math.sign(m.to - m.from), d: (top - c) * HC + 0.35 };
     return { x: xs[k], d: (top - c) * HC };
   };
-  const has = (c, k) => c >= 0 && c < spec.length && k >= spec[c].lo && k <= spec[c].hi;
+  const skips = (c, k) => !!(spec[c].skip && spec[c].skip.includes(k));
+  const has = (c, k) => c >= 0 && c < spec.length && k >= spec[c].lo && k <= spec[c].hi && !skips(c, k);
   const mats = o.mats;
   spec.forEach((row, c) => {
     let pts = [];
     const segs = [];                                         // [points, active?]
     for (let k = row.lo; k <= row.hi; k++) {
+      if (skips(c, k)) continue;
       const p = placeOf(c, k);
       // an active row lights only its moved loop: cut the tube around it
       const lit = row.active && row.merge && k === row.merge.from;
@@ -927,6 +942,7 @@ const TWOBED_SAY = [
 // moving loop; the fabric, face on.
 // ------------------------------------------------------------------------------------------------
 export function mountTwoBed3D(el, hooks) {
+  onRedraw(hooks);
   const host = el.querySelector('[data-km3d="twobed"]'), cutHost = el.querySelector('[data-km3d="twobed-cut"]'), fabHost = el.querySelector('[data-km3d="twobed-fab"]');
   if (!host) return null;
   const xs = Array.from({ length: 8 }, (_, i) => (i - 3.5) * P);
@@ -978,17 +994,131 @@ export function mountTwoBed3D(el, hooks) {
     }
     if (fab) {
       // two full rows, then the rows made so far; in phase 1 the moved loop sits on wale 5
+      // three rows, the top one on the needles; a move puts a loop of the top row beside its
+      // neighbour, and each decrease after it knits one more row, one needle narrower
       const spec = [{ lo: 0, hi: 7 }, { lo: 0, hi: 7 }, { lo: 0, hi: 7 }];
-      if (!phase2) { if (tau >= 0.58) spec.push({ lo: 0, hi: 7, merge: { from: 3, to: 4 }, active: true }); }
-      else for (let r = 0; r <= nDec; r++) spec.push({ lo: r, hi: 7, merge: { from: r, to: r + 1 }, active: r === nDec });
+      const moved = tau >= 0.55;
+      if (!phase2) { if (moved) spec[2] = { lo: 0, hi: 7, merge: { from: 3, to: 4 }, active: true }; }
+      else {
+        for (let r = 0; r < nDec; r++) { spec[spec.length - 1].merge = { from: r, to: r + 1 }; spec.push({ lo: r + 1, hi: 7 }); }
+        if (moved) Object.assign(spec[spec.length - 1], { merge: { from: nDec, to: nDec + 1 }, active: true });
+      }
       const F = fabricPanel(ftubes, 'r', xs, spec, { mats: fmats });
-      const Hmax = 7 * 3.9, fy = -Hmax / 2 - 1.6;      // framed for the tallest panel, so it never zooms
+      const Hmax = 6 * 3.9, fy = -Hmax / 2 - 1.6;      // framed for the tallest panel, so it never zooms
       cam3.position.set(0, fy, 80); cam3.lookAt(0, fy, 0);
       fab.fit(Hmax / 2 + 4.5, F.width / 2 + 4);
-      fab.lab('edge', phase2 ? `decreases so far: ${nDec + (tau >= 0.58 ? 1 : 0)}` : 'the fabric, face on', V(xs[7] + 2, -F.height - 7.5, 0), -10, 0, true);
+      fab.lab('edge', phase2 ? `decreases so far: ${nDec + (moved ? 1 : 0)}` : 'the fabric, face on', V(xs[7] + 2, -F.height - 7.5, 0), -10, 0, true);
       fab.render(fscene);
     }
     return { step: Math.min(4, Math.floor(tau / 0.12)), phase2 };
   };
+  return api;
+}
+
+// ------------------------------------------------------------------------------------------------
+// ANIMATION 3: HOLD (short rows) and TRANSFER (one wale narrower), eight needles each, every panel
+// with its needles and its fabric face on.
+// ------------------------------------------------------------------------------------------------
+function fabricView(host, rowsMax) {
+  if (!host) return null;
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(groundColour()); lights(scene);
+  const tubes = tubePool(scene), mats = { active: yarnMat(PAL.active), passive: yarnMat(PAL.passive) };
+  const cam = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 400);
+  const v = makeView(host, cam, { ortho: { half: 10 } });
+  const H = rowsMax * 3.9, fy = -H / 2 - 1.4;
+  cam.position.set(0, fy, 80); cam.lookAt(0, fy, 0);
+  return {
+    v,
+    draw(xs, spec, labs) {
+      const F = fabricPanel(tubes, 'r', xs, spec, { mats });
+      v.fit(H / 2 + 3.2, F.width / 2 + 3.4);
+      labs && labs(v.lab, F);
+      v.render(scene);
+      return F;
+    },
+  };
+}
+function needleScene() {
+  const scene = new THREE.Scene(), ground = groundColour();
+  scene.background = new THREE.Color(ground); scene.fog = new THREE.Fog(ground, 80, 150);
+  lights(scene);
+  return scene;
+}
+function orbit(view, cam, home, hooks) {
+  const c = new OrbitControls(cam, view.canvas);
+  c.enablePan = false; c.minDistance = 10; c.maxDistance = 160;
+  const h = () => { cam.position.copy(home.pos); c.target.copy(home.target); c.update(); };
+  h();
+  c.addEventListener('change', () => hooks.redraw && hooks.redraw());
+  return h;
+}
+export function mountHold3D(el, hooks) {
+  onRedraw(hooks);
+  const q = s => el.querySelector(`[data-km3d="${s}"]`);
+  const xs = Array.from({ length: 8 }, (_, i) => (i - 3.5) * P);
+  const api = { homes: [] };
+  // ---- hold: needles 1–4 keep their loops; 5–8 knit three short rows
+  if (q('hold')) {
+    const scene = needleScene();
+    makeBed(scene, xs, { ext: 1.2 * P, cutX: [] });
+    const rowB = knitRow(scene, { xs: xs.slice(4), alternate: true, overrun: 1.1, timing: { mode: 'sync' } });
+    const rowA = knitRow(scene, { xs: xs.slice(0, 4), actions: () => ['miss', 'miss', 'miss', 'miss'], fabricMoves: false });
+    rowA.carrier.visible = false;
+    const cam = new THREE.PerspectiveCamera(30, 4 / 3, 0.5, 400);
+    const view = makeView(q('hold'), cam);
+    api.homes.push(orbit(view, cam, { pos: V(10, 44, 54), target: V(0.5, 1.5, -2.5) }, hooks));
+    const fab = fabricView(q('hold-fab'), 6);
+    api.hold = T => {
+      const total = Math.min(3, T * 3.3), pass = Math.min(2, Math.floor(total)), t = total >= 3 ? 1 : total - pass;
+      const M = rowB.model(pass, t, { low: -3.4 });
+      rowB.draw(M);
+      rowA.draw(rowA.model(0, 0, { low: -3.4 }), { handover: false });
+      rowA.tubes.hide('new'); rowA.carrier.visible = false;
+      rowB.carrier.visible = total < 3;
+      const L = view.lab;
+      L('held', 'held: 1–4 keep their loops', NF(xs[1] * 0.5 + xs[2] * 0.5, UV + 1, 0), -10, -86, true);
+      L('knit', total < 3 ? `knitting: 5–8, row ${pass + 1} of 3` : 'knitting: 5–8, three rows', NF(xs[5] * 0.5 + xs[6] * 0.5, UV + 1, 0), 10, -86, true, 'is-active');
+      L('car', 'carrier', rowB.carrier.position, 30, -24, total < 3);
+      xs.forEach((x, i) => L('n' + i, String(i + 1), NF(x, -9, 0), 0, 26, true));
+      view.render(scene);
+      if (fab) {
+        const spec = [{ lo: 0, hi: 7 }, { lo: 0, hi: 7 }, { lo: 0, hi: 7 }];
+        const rows = total >= 3 ? 3 : pass + (t > 0.62 ? 1 : 0);
+        for (let r = 0; r < rows; r++) spec.push({ lo: 4, hi: 7, active: total < 3 && r === pass });
+        fab.draw(xs, spec, (lab, F) => {
+          lab('w', total >= 3 ? 'a short-row wedge' : 'the fabric, face on', V(xs[1], -F.height - 5.4, 0), 0, 12, true);
+        });
+      }
+    };
+  }
+  // ---- transfer: needle 4's loop goes to the back bed, the back bed racks, the loop comes down on 5
+  if (q('xfer')) {
+    const scene = needleScene();
+    const rig = transferRig(scene, xs, { cutX: [] });
+    const cam = new THREE.PerspectiveCamera(30, 4 / 3, 0.5, 400);
+    const view = makeView(q('xfer'), cam);
+    api.homes.push(orbit(view, cam, { pos: V(11, 44, 56), target: V(0, 1.5, -3) }, hooks));
+    const fab = fabricView(q('xfer-fab'), 4);
+    // the 2D steps (0 rest, 1 up to the back bed, 2 rack, 3 down onto 5, 4 knit a row) on the rig's τ
+    const tauOf = T => T < 0.2 ? 0 : T < 0.4 ? (T - 0.2) / 0.2 * 0.36 : T < 0.6 ? 0.36 + (T - 0.4) / 0.2 * 0.12 : T < 0.8 ? 0.48 + (T - 0.6) / 0.2 * 0.12 : 0.6;
+    api.xfer = T => {
+      const tau = tauOf(T);
+      const R = rig.draw({ tau, from: 3 });
+      const L = view.lab;
+      L('loop', T >= 0.8 ? 'needle 5 holds two loops' : R.where === 'back' ? 'the loop, on the back bed' : 'the loop of needle 4', R.head[2], -50, -78, true, 'is-active');
+      L('bedB', R.rack > 0 && R.rack < 1 ? 'back bed racking →' : 'back bed', NB(xs[7] + 1.2 * P + R.rack * P, -10, 0), 14, -34, true);
+      xs.forEach((x, i) => L('n' + i, String(i + 1), NF(x, -9, 0), 0, 26, true));
+      view.render(scene);
+      if (fab) {
+        const spec = [{ lo: 0, hi: 7 }, { lo: 0, hi: 7 }, { lo: 0, hi: 7 }];
+        if (tau >= 0.55) spec[2] = { lo: 0, hi: 7, merge: { from: 3, to: 4 }, active: T < 0.8 };
+        if (T >= 0.84) spec.push({ lo: 0, hi: 7, skip: [3], active: true });
+        fab.draw(xs, spec, (lab, F) => {
+          lab('w', T >= 0.84 ? 'one wale narrower' : 'the fabric, face on', V(xs[1], -F.height - 5.4, 0), 0, 12, true);
+        });
+      }
+    };
+  }
+  api.home = () => api.homes.forEach(h => h());
   return api;
 }

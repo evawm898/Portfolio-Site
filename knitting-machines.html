@@ -244,16 +244,21 @@
       <div class="km-hold__grid">
         <figure>
           <figcaption class="km-figcap"><span class="km-figcap__t">Hold</span> needles 1&ndash;4 for three passes</figcaption>
-          <svg class="km-hold__hold" role="img" aria-label="Animation: eight needles. Needles 1 to 4 hold their loops while 5 to 8 knit three rows, so the fabric grows a wedge on one side."></svg>
+          <div class="km-3d km-3d--panel" data-km3d="hold" role="img" aria-label="Animation in 3D: eight needles on the front bed. Needles 1 to 4 stay down and keep their loops; the carrier turns over needles 5 to 8, which knit three rows. Drag to turn the view." hidden><canvas></canvas><svg class="km3-labels" aria-hidden="true"></svg><p class="km-3d__vt">Drag to turn</p></div>
+          <div class="km-3d km-3d--fab" data-km3d="hold-fab" role="img" aria-label="The fabric face on: three full rows, then three short rows on wales 5 to 8 only, a wedge on one side." hidden><canvas></canvas><svg class="km3-labels" aria-hidden="true"></svg></div>
+          <div data-km-hold-2d><svg class="km-hold__hold" role="img" aria-label="Animation: eight needles. Needles 1 to 4 hold their loops while 5 to 8 knit three rows, so the fabric grows a wedge on one side."></svg></div>
           <p class="km-cap" data-km-cap-hold aria-live="polite"></p>
         </figure>
         <figure>
           <figcaption class="km-figcap"><span class="km-figcap__t">Transfer</span> needle 4 onto needle 5</figcaption>
-          <svg class="km-hold__xfer" role="img" aria-label="Animation: needle 4 hands its loop up to the back bed, the back bed racks one needle to the right, and the loop comes back down onto needle 5. The next row is one wale narrower."></svg>
+          <div class="km-3d km-3d--panel" data-km3d="xfer" role="img" aria-label="Animation in 3D: needle 4 rises and hands its loop to the back needle opposite; the back bed racks one needle to the right, and the loop comes back down onto front needle 5. Drag to turn the view." hidden><canvas></canvas><svg class="km3-labels" aria-hidden="true"></svg><p class="km-3d__vt">Drag to turn</p></div>
+          <div class="km-3d km-3d--fab" data-km3d="xfer-fab" role="img" aria-label="The fabric face on: the loop of wale 4 stacked on wale 5, then a new row on seven needles, one wale narrower." hidden><canvas></canvas><svg class="km3-labels" aria-hidden="true"></svg></div>
+          <div data-km-hold-2d><svg class="km-hold__xfer" role="img" aria-label="Animation: needle 4 hands its loop up to the back bed, the back bed racks one needle to the right, and the loop comes back down onto needle 5. The next row is one wale narrower."></svg></div>
           <p class="km-cap" data-km-cap-xfer aria-live="polite"></p>
         </figure>
       </div>
-      <div class="km-controls"><button type="button" class="km-btn" data-km-play aria-pressed="false">Play</button><span class="km-dim">Drawn in the fabric&rsquo;s own rows: cast-on at the bottom, the newest row on the needles. New rows are dotted.</span></div>
+      <p class="km-3d-legend" data-km3d-legend hidden><span><i class="km-sw" data-km3d-sw="active"></i>active yarn: the new rows, the moving loop</span><span><i class="km-sw" data-km3d-sw="passive"></i>passive yarn: loops already made</span></p>
+      <div class="km-controls"><button type="button" class="km-btn" data-km-play aria-pressed="false">Play</button><span class="km-dim" data-km-hold-note>Drawn in the fabric&rsquo;s own rows: cast-on at the bottom, the newest row on the needles. New rows are dotted.</span><span class="km-3d-ctl" data-km3d-ctl hidden><button type="button" class="km-btn" data-km3d-reset>Reset views</button></span></div>
     </div>
   </section>
 
