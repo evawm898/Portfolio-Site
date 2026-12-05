@@ -127,12 +127,16 @@ export const circState = (t, zones) => {
 };
 function mountCirc(root) {
   const el = root.querySelector('[data-km="circ"]'); if (!el) return;
-  const svg = el.querySelector('svg'), out = el.querySelector('[data-km-circ-out]'), cap = el.querySelector('[data-km-circ-cap]');
+  const svg = el.querySelector('[data-km-circ-2d] svg') || el.querySelector('svg'), out = el.querySelector('[data-km-circ-out]'), cap = el.querySelector('[data-km-circ-cap]');
+  let three = null;
   const zBtn = el.querySelector('[data-km-zones]'), leg = el.querySelector('[data-km-circ-legend]');
   const VW = 660, VH = 420, C = { x: 170, y: 200 }, R = 118;
   svg.setAttribute('viewBox', `0 0 ${VW} ${VH}`);
   const state = { zones: false };
-  if (leg) leg.innerHTML = YARNS.map(y => `<li><svg viewBox="0 0 34 10"><path d="M1,5 H33" stroke="${y.color}" stroke-width="2.4"${dashAttr(y.dash)}/></svg>Feeder ${y.id}: yarn ${y.id} (${y.name})</li>`).join('');
+  const legend = () => { if (leg) leg.innerHTML = three
+    ? three.yarns.map(y => `<li><i class="km-sw" style="background:${y.passive}"></i>Feeder ${y.id}: yarn ${y.id} (${y.name}; lighter where it runs from the feeder into the hooks)</li>`).join('')
+    : YARNS.map(y => `<li><svg viewBox="0 0 34 10"><path d="M1,5 H33" stroke="${y.color}" stroke-width="2.4"${dashAttr(y.dash)}/></svg>Feeder ${y.id}: yarn ${y.id} (${y.name})</li>`).join(''); };
+  legend();
   const render = t => {
     const S = circState(t, state.zones), rot = 2 * Math.PI * S.rev;
     let b = '';
@@ -193,7 +197,7 @@ function mountCirc(root) {
         if (ya < VH) b += `<path d="M${TX - TR - 20},${f1(Math.min(ya, VH - 6))} V${f1(yb)}" stroke="${COL.petrol}" stroke-width="1.4"/>` + txt(TX - TR - 26, f1((Math.min(ya, VH - 6) + yb) / 2 + 3), 'zone', { anchor: 'end', size: 9.5, fill: COL.petrol });
       }
     }
-    svg.innerHTML = b;
+    if (three) three.draw(t); else svg.innerHTML = b;
     if (out) out.innerHTML = `revolutions: <b>${S.revs}</b> &middot; courses: <b>${4 * S.revs}</b>`;
     if (cap) cap.textContent = S.inZone
       ? 'Zone: every other needle stays down and misses, so the yarn floats past it. The floats pull those courses in and the tube cinches. Same needles, same machine.'
@@ -204,6 +208,13 @@ function mountCirc(root) {
   p.state = state;
   zBtn && zBtn.addEventListener('click', () => { state.zones = !state.zones; zBtn.setAttribute('aria-pressed', String(state.zones)); p.redraw(); });
   bindPlay(el.querySelector('[data-km-play]'), p);
+  load3D().then(m => {
+    if (!m) return;
+    three = m.mountCirc3D(el, { state, redraw: () => p.redraw() });
+    if (!three) return;
+    reveal3D(el, [el.querySelector('[data-km-circ-2d]')], m);
+    legend(); p.redraw();
+  });
 }
 
 // ------------------------------------------------------------------------------------------------

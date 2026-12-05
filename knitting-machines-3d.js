@@ -1293,3 +1293,142 @@ export function mountCarrier3D(el, hooks) {
   };
   return api;
 }
+
+// ------------------------------------------------------------------------------------------------
+// ANIMATION 5: THE CIRCULAR MACHINE. 48 needles stand in the tricks of a turning cylinder, hooks up
+// and facing out; four feeders stand still around it. Each needle rises to clear before a feeder,
+// takes its yarn and draws it down past the knock-over line. The tube hangs inside the cylinder and
+// grows down, one course per feeder per revolution. With seamless zones on, every other needle
+// misses for revolutions 3 to 6 and those courses pull in.
+// ------------------------------------------------------------------------------------------------
+export function mountCirc3D(el, hooks) {
+  onRedraw(hooks);
+  const host = el.querySelector('[data-km3d="circ"]');
+  if (!host) return null;
+  const NN = 48, REVS = 10, FEED = [-Math.PI / 4, Math.PI / 4, 3 * Math.PI / 4, -3 * Math.PI / 4], ZONE = [3, 6];
+  const R = NN * P / (2 * Math.PI);                         // the needles at their real pitch
+  const scene = needleScene();
+  scene.fog.near = 150; scene.fog.far = 330;
+  const cyl = new THREE.Group(); scene.add(cyl);           // turns with the needles
+  // the cylinder: a drum just inside the needles, cut low so the tube shows through its top
+  const drumMat = new THREE.MeshStandardMaterial({ color: PAL.bed, metalness: 0.3, roughness: 0.6, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide });
+  const drum = new THREE.Mesh(new THREE.CylinderGeometry(R - 1.3, R - 1.3, LEN - 8, 64, 1, true), drumMat);
+  drum.position.y = -8 - (LEN - 8) / 2; scene.add(drum);
+  const lip = new THREE.Mesh(new THREE.TorusGeometry(R - 1.3, 0.45, 8, 96), new THREE.MeshStandardMaterial({ color: PAL.bedTop, metalness: 0.3, roughness: 0.6 }));
+  lip.rotation.x = Math.PI / 2; lip.position.y = -8; scene.add(lip);
+  // needles: hooks up, facing out (local x: tangent, u: up, n: out)
+  const needles = Array.from({ length: NN }, () => makeNeedle(cyl, 'front'));
+  const frame = (a, y) => {
+    const t = V(Math.sin(a), 0, -Math.cos(a)), up = V(0, 1, 0), out = V(Math.cos(a), 0, Math.sin(a));
+    return new THREE.Matrix4().makeBasis(t, up, out).setPosition(out.multiplyScalar(R).add(V(0, y, 0)));
+  };
+  const at = (a, r, y) => V(r * Math.cos(a), y, r * Math.sin(a));
+  // feeders: a fixed arm with an eyelet just outside each needle's hook, its yarn coming in from above
+  const steel = new THREE.MeshStandardMaterial({ color: PAL.carrier, metalness: 0.5, roughness: 0.4 });
+  const yM = YARN3.map(Y => ({ active: yarnMat(Y.active), passive: yarnMat(Y.passive) }));
+  const FEY = UV + E.CLEAR + 1.2, FER = R + N.HB + N.RO + 1.6;
+  FEED.forEach((fa, k) => {
+    const g = new THREE.Group();
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 12), steel); arm.position.set(0, 0, 6); g.add(arm);
+    const eye = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.3, 8, 16), steel); eye.rotation.x = Math.PI / 2; g.add(eye);
+    const tag = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 1.4, 14), new THREE.MeshStandardMaterial({ color: YARN3[k].passive, roughness: 0.6 }));
+    tag.position.set(0, 0, 12.6); tag.rotation.x = Math.PI / 2; g.add(tag);
+    g.position.copy(at(fa, FER, FEY)); g.lookAt(at(fa, FER + 10, FEY)); scene.add(g);
+  });
+  const tubes = tubePool(scene);
+  // the tube: one ring per course, built once and kept, in a group that turns with the cylinder
+  const fabG = new THREE.Group(); cyl.add(fabG);
+  const RF = R - 2.6, HC = 3.9, KEEP = 22;
+  const rings = new Map();
+  const ringGeo = (c, rr) => {
+    const pts = [], pitch = 2 * Math.PI / NN;
+    for (let i = 0; i < NN; i++) {
+      const a = i * pitch, w = pitch / 2;
+      const P3 = (da, y, dr) => at(a + da, rr + dr, y);
+      pts.push(P3(-w, 0.3, -0.2), P3(-0.62 * w, -1.7, 0.2), P3(-0.85 * w, 1.0, 0.55), P3(-0.42 * w, 2.15, 0.6), P3(0, 2.5, 0.6), P3(0.42 * w, 2.15, 0.6), P3(0.85 * w, 1.0, 0.55), P3(0.62 * w, -1.7, 0.2));
+    }
+    pts.push(pts[0].clone());
+    return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, false, 'centripetal'), NN * 10, RY, 6, false);
+  };
+  const cam = new THREE.PerspectiveCamera(30, 16 / 9, 0.5, 700);
+  const view = makeView(host, cam);
+  const homeFn = orbit(view, cam, { pos: V(76, 134, 186), target: V(0, -24, 0) }, hooks);
+  const state = hooks.state;
+  const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+  // the stitch cam's path, by how far past a feeder a needle is (radians, + = past)
+  const camE = d => {
+    if (d < -0.42 || d > 0.42) return 0;
+    if (d < -0.12) return E.CLEAR * ease(seg(d, -0.42, -0.16));
+    if (d < 0.2) return lerp(E.CLEAR, E.KNOCK, ease(seg(d, -0.04, 0.2)));
+    return E.KNOCK * (1 - ease(seg(d, 0.24, 0.42)));
+  };
+  const api = { home: homeFn, yarns: YARN3 };
+  api.draw = T => {
+    const rev = T * REVS, nc = Math.floor(rev * 4 + 1e-9), rot = 2 * Math.PI * rev;
+    const inZone = state.zones && rev >= ZONE[0] && rev < ZONE[1];
+    cyl.rotation.y = -rot;                                     // three.js turns +y the other way round
+    const ang = i => 2 * Math.PI * i / NN + rot;
+    const pitch = 2 * Math.PI / NN;
+    // each needle: which feeder it last passed (and how far), and its height
+    const W = needles.map((n, i) => {
+      const a = ang(i);
+      let best = 0, bd = 9;
+      FEED.forEach((fa, k) => { const d = wrap(a - fa); const past = d >= -0.12 ? d + 0.12 : d + 2 * Math.PI + 0.12; if (past < bd) { bd = past; best = k; } });
+      const d = bd - 0.12, misses = inZone && i % 2 === 1;
+      const e = misses ? 0 : camE(d);
+      const alpha = misses || e < 0.5 && d > 0.15 ? N.A_CLOSED : (d > -0.3 && d < 0.12 ? N.A_OPEN : (e > 2 ? N.A_OPEN : N.A_CLOSED));
+      n.g.matrix.copy(frame(2 * Math.PI * i / NN, UV + e)); n.g.matrixWorldNeedsUpdate = true; n.latch.rotation.x = alpha;
+      return { i, a, k: best, d, e, misses };
+    });
+    // held loops round the verge: an arc per yarn, each needle holding the yarn of the last feeder
+    // whose knock-over it passed; a needle that has just fed carries the new yarn in its hook
+    const KNOCK_D = 0.22;
+    const heldK = w => (w.misses || w.d >= KNOCK_D ? w.k : (w.k + 3) % 4);
+    const hookY = w => UV + w.e + HOOKY;
+    const order = W.slice().sort((p, q) => wrap(p.a - FEED[0]) - wrap(q.a - FEED[0]));
+    const arcs = [];
+    order.forEach(w => {
+      const k = heldK(w), last = arcs[arcs.length - 1];
+      if (!last || last.k !== k) arcs.push({ k, pts: [] });
+      const A = arcs[arcs.length - 1].pts, r = R + 0.9;
+      A.push(at(w.a - pitch / 2, r - 0.2, 0.0), at(w.a - 0.32 * pitch, r + 0.4, UV + 0.4), at(w.a, r + 1.0, UV + 0.9), at(w.a + 0.32 * pitch, r + 0.4, UV + 0.4));
+    });
+    for (let j = 0; j < 8; j++) { const a = arcs[j]; if (a && a.pts.length > 1) tubes.set('held' + j, a.pts, yM[a.k].passive); else tubes.hide('held' + j); }
+    // the new yarn: in from above, through the eyelet, into the hooks that have fed, down to the verge
+    FEED.forEach((fa, k) => {
+      const fed = W.filter(w => w.k === k && !w.misses && w.d >= -0.02 && w.d < KNOCK_D).sort((p, q) => p.d - q.d);
+      const pts = [at(fa, FER + 12, FEY + 26), at(fa, FER, FEY)];
+      fed.slice().reverse().forEach(w => pts.push(at(w.a, R + N.HB + 0.4, hookY(w) + 0.2)));
+      // and on round to the first needle that has knocked over: the yarn joins its held arc
+      const next = W.filter(w => w.k === k && w.d >= KNOCK_D).sort((p, q) => p.d - q.d)[0];
+      if (next) pts.push(at(next.a - pitch / 2, R + 0.7, 0.2));
+      tubes.set('new' + k, pts, yM[k].active);
+    });
+    // the tube: rings for the last KEEP courses; the zone's courses pull in
+    const narrow = c => {
+      if (!state.zones) return 1;
+      const z0 = ZONE[0] * 4, z1 = ZONE[1] * 4, kk = clamp(Math.min(c - z0 + 1, z1 - c) / 2);
+      return 1 - 0.18 * kk;
+    };
+    const first = Math.max(0, nc - KEEP);
+    for (const [c, m] of rings) if (c < first || c >= nc || m.userData.z !== state.zones) { fabG.remove(m); m.geometry.dispose(); rings.delete(c); }
+    const frac = rev * 4 - nc;
+    for (let c = first; c < nc; c++) {
+      let m = rings.get(c);
+      if (!m) { m = new THREE.Mesh(ringGeo(c, RF * narrow(c)), yM[c % 4].passive); m.userData.z = state.zones; fabG.add(m); rings.set(c, m); }
+      m.position.y = -(nc - 1 - c + frac) * HC - 3.6;
+      m.material = yM[c % 4].passive;
+    }
+    const L = view.lab;
+    FEED.forEach((fa, k) => L('f' + k, 'feeder ' + YARN3[k].id, at(fa, FER + 12, FEY), Math.cos(fa) >= 0 ? 24 : -24, -18, true));
+    L('turn', 'the cylinder turns; the feeders stand still', at(Math.PI / 2, R + 2, -30), 0, 60, true);
+    L('tube', 'the tube grows down inside it', V(0, -(Math.min(nc, KEEP) * HC) - 4, RF), 0, 40, nc > 2);
+    if (state.zones) {
+      const yz = -((nc - 1 - (ZONE[0] * 4 + ZONE[1] * 4) / 2) + frac) * HC - 3.6;
+      L('zone', 'zone: courses pulled in', V(-RF * 0.82, yz, RF * 0.6), -40, 0, nc > ZONE[0] * 4 && nc - (ZONE[0] * 4 + ZONE[1] * 4) / 2 < KEEP, 'is-active');
+    } else L('zone', '', V(0, 0, 0), 0, 0, false);
+    view.render(scene);
+    return { rev, nc, inZone };
+  };
+  return api;
+}
