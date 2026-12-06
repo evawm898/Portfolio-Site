@@ -13146,7 +13146,10 @@ How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`
   markup with a transform. `cycleState(action, τ)` is the one model of what a needle and its loops do through a cycle
   (knit / tuck / miss / transfer); Animations 1 and 2 both draw it. `bedSection()` (families.js) is the one owner of how
   beds sit in section (V-bed, X-bed with the loop presser); Animation 6, Diagrams E and F and the rule cards call it. The
-  jersey in Diagram A is Textile 101's own loop (`textile-knit-loops.js`, imported, never forked).
+  jersey in Diagram A is Textile 101's own loop (`textile-knit-loops.js`, imported, never forked). In Diagram A
+  (Eva, Dec 6) the hovered course is petrol, the wale turquoise (`--km-turq`), the loop itself indigo; wales are
+  numbered along the bottom, courses down the left (1 = the newest, on the needles), and the readout gives the loop's
+  wale and course and how to count them.
 - **Playback.** `makePlayer` runs one rAF loop per drawing, only while it is on screen (IntersectionObserver), and does
   not start on its own under prefers-reduced-motion (a still frame shows; Play still works). Frames are pure functions
   of time, so the scrubbers set any moment.
@@ -13179,8 +13182,23 @@ How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`
   front of the verge (`legsAndHead` spread); a knocked-over loop arcs over the new yarn (`KO_ARC`); a tuck and a
   stacked transfer make room in the hook; a missed needle's yarn leaves the verge short of it; a moved loop in a
   panel keeps its legs in its own wale and leans its head over, in front. Measure with a centre-line distance sweep
-  (two tubes closer than 2·0.4 clip): only the knock-over instant itself (~0.1 s) still touches, a trade against
-  the frame-to-frame step limit.
+  (two tubes closer than 2·0.4 clip).
+  **Real jersey to the needles (Eva, Dec 6: "look more carefully at what knitted loops look like"):** the course is
+  the Textile 101 loop (`jx`/`jp`: x = x0 + P/2π·s + JA·P·sin 2s, d = D − JB·cos s, w = JC·cos 2s). Fabric is laid
+  in the `FB` frame (flat below `BEND_D`, then wrapped forward over the knock-over edge on an arc), so "back" is
+  the same side all the way up to the needles. A knitting wale's new yarn goes into its lattice slot (`q`) during
+  the second half of the knock-over, so the take-down is only the lattice sliding along its path (rigid slides of
+  one course into another always clash). A sinker loop between a knocked-over wale and one still knitting lies in
+  the fabric on the knocked-over half and lifts to the verge only on the far half. In a wave the take-down is
+  shared by all knitting wales. The knock-over (`kp`) runs over 2 units of needle travel, so it reads as a slow
+  pull-through with no frame-to-frame jump; the cost is a brief touch (well under half a second) between the new
+  sinker yarn and the old loop's legs at the verge. That touch is the open item.
+  **Animation 1:** the cam track panel and the separate cut panel are hidden (Eva: confusing for now); a "Side view,
+  cut open" button turns the one 3D view end-on with a clip plane at the middle needle. **Animation 2** is seen from
+  behind, across the gap, through the see-through back bed, because the front bed hides the fabric. Needle 1 is on
+  the left, so the carrier runs toward −x (pass 1), and the four cut views are hidden. Back needles that do not
+  transfer are ghosted. Each needle's label adds what the new yarn did ("pulled through the old loop", "beside the
+  old loop, not through it", …). Durations: cycle 14 s, actions 16 s, hold 10 s, transfer 12 s.
   **§2c latch vs compound needle** (`mountCompound3D`, Eva: "clarify the side profile"): both needles lying
   hook-right, three steps on one timeline (the parts / how each hook closes / where a loop can sit), the camera
   easing to each step's framing unless the reader has turned the view; the slider (a blade on each face, its own

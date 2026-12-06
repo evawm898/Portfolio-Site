@@ -10,7 +10,7 @@
 //     still shows a frame; a Play press still plays (the visitor asked for it);
 //   * Diagram A: a hover marks one course (5 loops... 6 wales) and one wale (5 courses), arrow keys move it;
 //   * Animation 1: the scrubber sets the stage; Take-down off makes the cycle fail, and says so;
-//     the stitch slider changes the swatch and the cam;
+//     the cam track and stitch length stay hidden (Eva, Dec 6);
 //   * Animation 2: changing a needle's action replays the pass and the result names the new action;
 //   * Animation 4: each mode changes the drawing; plating disables the carrier count;
 //   * Diagrams D / D2: a station zooms the drawing (viewBox) and opens its card; "Whole path" comes back;
@@ -84,9 +84,8 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
   ok(!(await page.$eval('[data-km-cycle-msg]', e => e.hidden)) && /no stitch/.test(await page.$eval('svg.km-cycle__needle', s => s.textContent)), `${w}px Animation 1: take-down off -> no stitch, said in words`);
   await page.click('[data-km-takedown]');
   ok(await page.$eval('[data-km-cycle-msg]', e => e.hidden), `${w}px Animation 1: take-down back on clears the failure`);
-  const sw0 = await page.$eval('svg.km-cycle__swatch', s => s.innerHTML), cam0 = await page.$eval('svg.km-cycle__cam', s => s.innerHTML);
-  await page.$eval('[data-km-stitch]', e => { e.value = '16'; e.dispatchEvent(new Event('input', { bubbles: true })); });
-  ok(sw0 !== await page.$eval('svg.km-cycle__swatch', s => s.innerHTML) && cam0 !== await page.$eval('svg.km-cycle__cam', s => s.innerHTML) && /loose/.test(await page.$eval('[data-km-stitch-out]', e => e.textContent)), `${w}px Animation 1: stitch length moves the swatch and the stitch cam`);
+  // the cam track and stitch length are hidden for now (Eva, Dec 6)
+  ok(await page.$eval('.km-cycle__side', e => e.hidden && !e.getBoundingClientRect().height), `${w}px Animation 1: the cam track is hidden`);
   // Animation 2
   await page.$eval('[data-km="actions"]', e => e.scrollIntoView({ block: 'center' })); await settle(page);
   await page.selectOption('select[data-km-action] >> nth=2', 'knit');
@@ -232,7 +231,7 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
     return { hosts, twoD, labCol, tok, sw, scroll: document.documentElement.scrollWidth <= innerWidth };
   });
   const blank = R3.hosts.filter(x => x.hidden || x.colours < 8);
-  ok(R3.hosts.length >= 17 && blank.length === 0, `${w}px 3D: all ${R3.hosts.length} views shown and drawn${blank.length ? ' (not: ' + blank.map(x => x.id).join(', ') + ')' : ''}`);
+  ok(R3.hosts.length >= 16 && blank.length === 0, `${w}px 3D: all ${R3.hosts.length} views shown and drawn${blank.length ? ' (not: ' + blank.map(x => x.id).join(', ') + ')' : ''}`);
   ok(R3.twoD, `${w}px 3D: the 2D drawings they replace are hidden`);
   const hex2rgb = hx => { const m = hx.replace('#', '').match(/../g); return m ? `rgb(${m.map(x => parseInt(x, 16)).join(', ')})` : hx; };
   const okCols = R3.tok.map(hex2rgb);

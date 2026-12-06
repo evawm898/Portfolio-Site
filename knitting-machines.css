@@ -70,9 +70,16 @@ p.km-dim { font-size: 12.5px; }
 .km-face:focus-visible { outline: 2px solid var(--petrol-bright); outline-offset: 4px; }
 .km-loop { stroke: var(--color-ink-2); transition: stroke .12s, opacity .12s; }
 .km-loop.is-other { opacity: 0.32; }
-.km-loop.is-course { stroke: var(--color-indigo); stroke-dasharray: 2 4.5; }
-.km-loop.is-wale { stroke: var(--color-mint); stroke-dasharray: 9 4; }
-.km-loop.is-both { stroke: var(--ink); }
+/* Diagram A (Eva, Dec 6): the course petrol, the wale turquoise (the 3D views' active-yarn teal), the picked
+   loop indigo; dash patterns too, so the three never rely on hue alone */
+.km-anatomy { --km-turq: #5ff0dc; }
+.km-loop.is-course { stroke: var(--color-petrol); stroke-dasharray: 2 4.5; }
+.km-loop.is-wale { stroke: var(--km-turq); stroke-dasharray: 9 4; }
+.km-loop.is-both { stroke: var(--color-indigo); stroke-width: 6.5; }
+.km-key { display: inline-block; width: 1.6em; height: 0; vertical-align: middle; margin: 0 0.35em 0 0.1em; border-top: 2px dashed; }
+.km-key--course { border-top: 2px dotted var(--color-petrol); }
+.km-key--wale { border-top-color: var(--km-turq); }
+.km-key--loop { border-top: 3px solid var(--color-indigo); }
 .km-hits path { pointer-events: stroke; }
 .km-gauge { max-width: 30rem; }
 
@@ -80,6 +87,8 @@ p.km-dim { font-size: 12.5px; }
 .km-needle { max-width: 54rem; }
 .km-trick { max-width: 22rem; margin-top: 1rem; }
 .km-cycle__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 1.5rem 2.5rem; align-items: start; }
+.km-cycle__grid:has(> .km-cycle__side[hidden]) { grid-template-columns: minmax(0, 26rem); }
+.km-cycle__grid[hidden] { display: none; }
 .km-cycle__needle { max-width: 420px; margin: 0 auto; }
 .km-cycle__stitch { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: 1rem; align-items: center; margin-top: 1.4rem; }
 .km-stagebar { list-style: none; display: flex; flex-wrap: wrap; gap: 0.35rem; margin: 0.9rem 0 0; padding: 0; }
@@ -312,3 +321,4 @@ p.km-dim { font-size: 12.5px; }
 @media (max-width: 600px) { .km-3d--strip { aspect-ratio: 2 / 1; } }
 .km-3d--lens { aspect-ratio: 1 / 1; max-width: 220px; margin: 0 auto; border-radius: 50%; }
 @media (max-width: 600px) { .km-3d-pair { grid-template-columns: minmax(0, 1fr); } }
+.km-wale-mark { stroke: var(--km-turq); }

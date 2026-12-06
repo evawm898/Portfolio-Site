@@ -197,7 +197,8 @@ function mountAnatomy(root) {
     <g class="km-loops" fill="none" stroke-linecap="round" stroke-width="5">${loopEls}</g>
     <g class="km-hits" fill="none" stroke="transparent" stroke-width="16">${hits}</g>
     ${call(head.x, head.y + 2, head.x + 60, top - 8, 'needle loop (head)', 'start')}
-    ${call(sink.x, sink.y - 2, sink.x - 30, sink.y + 40, 'sinker loop', 'end')}
+    ${call(sink.x, sink.y - 2, sink.x - 12, sink.y + 40, 'sinker loop', 'end')}
+    <g class="km-counts">${Array.from({ length: WALES }, (_, k) => `<g data-wn="${k}">${txt(x0 + k * W, yBase + J.L / 2 + 16, String(k + 1), { anchor: 'middle', fill: COL.dim, size: 10 })}</g>`).join('')}${Array.from({ length: COURSES }, (_, c) => `<g data-cn="${c}">${txt(x0 - W / 2 - 14, yBase - c * C + 3.5, String(COURSES - c), { anchor: 'middle', fill: COL.dim, size: 10 })}</g>`).join('')}</g>
     <g class="km-bracket" data-bracket="course"></g><g class="km-bracket" data-bracket="wale"></g>
     ${txt(right + 8, yBase - 2 * C + 4, 'COURSE &rarr;', { fill: COL.dim, size: 10, ls: '0.12em' })}
     ${txt(x0 - 30, top - 6, 'WALE &uarr;', { fill: COL.dim, size: 10, ls: '0.12em' })}
@@ -216,11 +217,19 @@ function mountAnatomy(root) {
       p.setAttribute('class', 'km-loop ' + cls);
     });
     const bc = svg.querySelector('[data-bracket="course"]'), bw = svg.querySelector('[data-bracket="wale"]');
-    if (!sel) { bc.innerHTML = bw.innerHTML = ''; out.innerHTML = 'Hover or tap any loop. Its <b>course</b> (the row one pass of yarn made, dotted) and its <b>wale</b> (the column of loops pulled through each other, dashed) light up.'; return; }
+    // the count along each edge: the picked loop's wale and course numbers in petrol
+    svg.querySelectorAll('[data-wn] text').forEach(t => t.setAttribute('fill', sel && +t.parentNode.dataset.wn === sel.k ? COL.petrol : COL.dim));
+    svg.querySelectorAll('[data-cn] text').forEach(t => t.setAttribute('fill', sel && +t.parentNode.dataset.cn === sel.c ? COL.petrol : COL.dim));
+    if (!sel) { bc.innerHTML = bw.innerHTML = ''; out.innerHTML = 'Hover or tap any loop (or use the arrow keys). Its <b>course</b> (the row one pass of yarn made) and its <b>wale</b> (the column of loops pulled through each other) light up, and its place is counted out here.'; return; }
     const cy = yBase - sel.c * C, cx = x0 + sel.k * W;
-    bc.innerHTML = `<path d="M${right},${f1(cy - J.L / 2)} h6 V${f1(cy + J.L / 2)} h-6" fill="none" stroke="${COL.indigo}" stroke-width="1.4" stroke-dasharray="2 2.5"/>`;
-    bw.innerHTML = `<path d="M${f1(cx - W / 2 + 4)},${top} v-6 H${f1(cx + W / 2 - 4)} v6" fill="none" stroke="${COL.mint}" stroke-width="1.4" stroke-dasharray="7 3"/>`;
-    out.innerHTML = `Loop at <b>course ${COURSES - sel.c}</b> (counting down from the top, the newest) and <b>wale ${sel.k + 1}</b> (from the left). Its course is drawn dotted and its wale dashed: a course follows the thread across; a wale follows each loop through the one below it.`;
+    bc.innerHTML = `<path d="M${right},${f1(cy - J.L / 2)} h6 V${f1(cy + J.L / 2)} h-6" fill="none" stroke="${COL.petrol}" stroke-width="1.4" stroke-dasharray="2 2.5"/>`;
+    // (the wale's mark sits under its number, clear of the head callout at the top)
+    bw.innerHTML = `<path class="km-wale-mark" d="M${f1(cx - 9)},${f1(yBase + J.L / 2 + 22)} H${f1(cx + 9)}" fill="none" stroke-width="1.6" stroke-dasharray="4 2"/>`;
+    const cn = COURSES - sel.c, wn = sel.k + 1, nth = n => n + (['th', 'st', 'nd', 'rd'][n] || 'th');
+    out.innerHTML = `<span class="km-count"><i class="km-key km-key--loop"></i>This loop sits at <b>wale ${wn}, course ${cn}</b>. ` +
+      `<i class="km-key km-key--wale"></i>Count wales across, from the left: each column of V&rsquo;s is one wale, so it is the ${nth(wn)} column. ` +
+      `<i class="km-key km-key--course"></i>Count courses down, from the top (the newest row, still on the needles): each row of heads is one course, so it is the ${nth(cn)} row. ` +
+      `A course follows the thread across; a wale follows each loop through the one below it.</span>`;
   };
   const pick = (c, k) => { sel = c == null ? null : { c, k }; paint(); };
   svg.addEventListener('pointerover', e => { const h = e.target.closest('.km-hit'); if (h) pick(+h.dataset.c, +h.dataset.k); });
@@ -472,7 +481,7 @@ function mountKnitCycle(root) {
     steps.forEach(b2 => b2.setAttribute('aria-current', String(+b2.dataset.kmStage === sg.n)));
     if (msg) msg.hidden = !st.failed;
   };
-  const p = makePlayer('cycle', el, { duration: 9, render, still: 0.2 });
+  const p = makePlayer('cycle', el, { duration: 14, render, still: 0.2 });
   bindPlay(el.querySelector('[data-km-play]'), p);
   scrub && scrub.addEventListener('input', () => { p.userPaused = true; p.pause(); p.seek(+scrub.value / 1000); });
   steps.forEach(b2 => b2.addEventListener('click', () => { p.userPaused = true; p.pause(); const sg = STAGES[+b2.dataset.kmStage - 1]; p.seek((sg.a + sg.b) / 2); }));
@@ -502,7 +511,10 @@ function mountKnitCycle(root) {
     const tog = (sel, fn) => { const b = el.querySelector(sel); b && b.addEventListener('click', () => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); fn(on); p.redraw(); }); };
     tog('[data-km3d-wave]', on => three.wave(on));
     tog('[data-km3d-back]', on => three.back(on));
-    const r = el.querySelector('[data-km3d-reset]'); r && r.addEventListener('click', () => { three.view('three'); p.redraw(); });
+    tog('[data-km3d-side]', on => three.view(on ? 'side' : 'three'));
+    const sideBtn = el.querySelector('[data-km3d-side]');
+    const r = el.querySelector('[data-km3d-reset]'); r && r.addEventListener('click', () => { three.view('three'); sideBtn && sideBtn.setAttribute('aria-pressed', 'false'); p.redraw(); });
+    el.querySelector('.km-cycle__grid').hidden = true;   // in 3D the side view replaces the 2D needle
     p.three = three;
     p.redraw();
   });
@@ -643,7 +655,7 @@ function mountActions(root) {
     }
   };
   let three = null;
-  const p = makePlayer('actions', el, { duration: 8, render, still: 1, loop: true });
+  const p = makePlayer('actions', el, { duration: 16, render, still: 1, loop: true });
   sels.forEach(x => x.addEventListener('change', () => { if (REDUCE) { p.seek(1); return; } p.seek(0); p.userPaused = false; p.play(); }));
   bindPlay(el.querySelector('[data-km-play]'), p);
   load3D().then(m => {
@@ -723,8 +735,8 @@ function mountHoldTransfer(root) {
   };
   // the 3D panels (when WebGL is there) draw in place of the 2D ones; the captions stay
   let three = null;
-  const pH = makePlayer('hold', hs.closest('figure'), { duration: 7, render: T => { renderHold(T); if (three) three.hold(T); }, still: 1 });
-  const pX = makePlayer('transfer', xs.closest('figure'), { duration: 8, render: T => { renderXfer(T); if (three) three.xfer(T); }, still: 0.95 });
+  const pH = makePlayer('hold', hs.closest('figure'), { duration: 10, render: T => { renderHold(T); if (three) three.hold(T); }, still: 1 });
+  const pX = makePlayer('transfer', xs.closest('figure'), { duration: 12, render: T => { renderXfer(T); if (three) three.xfer(T); }, still: 0.95 });
   bindPlay(el.querySelector('[data-km-play]'), [pH, pX]);
   load3D().then(m => {
     if (!m) return;
