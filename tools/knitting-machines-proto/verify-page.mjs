@@ -210,7 +210,8 @@ await b.close();
 // ---- the 3D views, with software WebGL (SwiftShader). Per width: every 3D view is shown in place of
 // its 2D drawing and has drawn something (more than a few colours on its canvas); labels are in the
 // ink / dim / petrol tokens (by class, not by fill); the passive / active yarns are petrol and light
-// teal; Reset views brings a dragged view home; no page errors, no horizontal page scroll.
+// teal; Reset views brings a dragged view home; the yarn of Animations 1 and 2 never jumps between
+// frames (Eva, Dec 6: one continuous, flowing yarn); no page errors, no horizontal page scroll.
 const b3 = await chromium.launch({ executablePath: findChromium(), args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 for (const [w, h] of [[1280, 900], [390, 844]]) {
   const page = await b3.newPage({ viewport: { width: w, height: h } });
@@ -224,14 +225,14 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
       if (c && c.width) { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; const s = new Set(); for (let i = 0; i < d.length; i += 4 * 97) s.add(d[i] >> 4 | (d[i + 1] >> 4) << 4 | (d[i + 2] >> 4) << 8); n = s.size; }
       return { id: hh.dataset.km3d, hidden: hh.hidden || !hh.getBoundingClientRect().width, colours: n };
     });
-    const twoD = ['[data-km-actions-2d]', '[data-km-hold-2d]', '[data-km-carrier-2d]', '[data-km-circ-2d]', '[data-km-twobed-2d]', '[data-km-garment-2d]'].map(q => [...document.querySelectorAll(q)].every(e => e.hidden)).every(Boolean) && document.querySelector('svg.km-cycle__needle').hidden;
+    const twoD = ['[data-km-actions-2d]', '[data-km-hold-2d]', '[data-km-carrier-2d]', '[data-km-circ-2d]', '[data-km-twobed-2d]', '[data-km-garment-2d]', '[data-km-compound-2d]'].map(q => [...document.querySelectorAll(q)].every(e => e.hidden)).every(Boolean) && document.querySelector('svg.km-cycle__needle').hidden;
     const labCol = [...new Set([...document.querySelectorAll('.km3-labels text')].map(t => getComputedStyle(t).fill))];
     const tok = ['--ink', '--ink-dim', '--petrol-bright'].map(v => getComputedStyle(document.documentElement).getPropertyValue(v).trim());
     const sw = [...document.querySelectorAll('[data-km3d-sw]')].map(e => e.dataset.km3dSw + '=' + getComputedStyle(e).backgroundColor);
     return { hosts, twoD, labCol, tok, sw, scroll: document.documentElement.scrollWidth <= innerWidth };
   });
   const blank = R3.hosts.filter(x => x.hidden || x.colours < 8);
-  ok(R3.hosts.length >= 16 && blank.length === 0, `${w}px 3D: all ${R3.hosts.length} views shown and drawn${blank.length ? ' (not: ' + blank.map(x => x.id).join(', ') + ')' : ''}`);
+  ok(R3.hosts.length >= 17 && blank.length === 0, `${w}px 3D: all ${R3.hosts.length} views shown and drawn${blank.length ? ' (not: ' + blank.map(x => x.id).join(', ') + ')' : ''}`);
   ok(R3.twoD, `${w}px 3D: the 2D drawings they replace are hidden`);
   const hex2rgb = hx => { const m = hx.replace('#', '').match(/../g); return m ? `rgb(${m.map(x => parseInt(x, 16)).join(', ')})` : hx; };
   const okCols = R3.tok.map(hex2rgb);
@@ -251,6 +252,32 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
   await page.click('[data-km="cycle"] [data-km3d-reset]'); await page.waitForTimeout(300);
   const s2 = await shot();
   ok(s1 !== s0 && s2 === s0, `${w}px 3D: a drag turns the Animation 1 view and Reset views brings it home (drag changed it: ${s1 !== s0}, reset matched: ${s2 === s0}, under the pointer: ${hit})`);
+  }
+  // the yarn flows: step Animations 1 and 2 through a pass in small steps and find the largest move
+  // of any point of the smoothed yarn between one step and the next (a snap would be 3+ mm)
+  if (w >= 600) {
+    const J = await page.evaluate(async () => {
+      const m = await import('./knitting-machines-3d.js'); const THREE = await import('three'); const P = m.P;
+      const cfg = {
+        'Animation 1': { xs: [...Array(9)].map((_, i) => (i - 4) * P), timing: { mode: 'sync' } },
+        'Animation 2': { xs: [0, 1, 2, 3].map(i => (i - 1.5) * P), back: true, alternate: false, fabricMoves: false, actions: () => ['knit', 'tuck', 'miss', 'transfer'], timing: { mode: 'wave', t0: 0.08, delta: 0.17, dur: 0.42 } },
+      };
+      const out = {};
+      for (const [name, c] of Object.entries(cfg)) {
+        const row = m.knitRow(new THREE.Scene(), c); let worst = 0, at = 0;
+        for (const pass of [0, 1]) {
+          let prev = null;
+          for (let t = 0; t <= 1.0001; t += 0.004) {
+            const Y = row.build(row.model(pass, t)), cur = [m.yarnPath(Y.nw), m.yarnPath(Y.old)];
+            if (prev) cur.forEach((B, k) => { const A = prev[k]; for (let i = 0; i < B.length; i += 2) { let mn = 1e9; for (const q of A) { const d = B[i].distanceToSquared(q); if (d < mn) mn = d; } if (mn > worst) { worst = mn; at = t; } } });
+            prev = cur;
+          }
+        }
+        out[name] = { worst: Math.sqrt(worst), at };
+      }
+      return out;
+    });
+    for (const [name, r] of Object.entries(J)) ok(r.worst < 1.8, `${w}px 3D: ${name} yarn moves smoothly, no snap between frames (largest step ${r.worst.toFixed(2)} mm at t=${r.at.toFixed(3)})`);
   }
   ok(errs.length === 0, `${w}px 3D: no page errors${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`);
   await page.close();

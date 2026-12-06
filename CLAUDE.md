@@ -13157,8 +13157,8 @@ How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`
 - **3D (Animations 1–7, Eva's ruling: 3D for all of them).** `knitting-machines-3d.js` (three.js r185, vendored under
   `dress/vendor/`, mapped by the importmap in the page head) loads on demand through `load3D()`; with no WebGL it
   returns null and the 2D SVG stays (`webglOK` asks the browser first, so nothing is logged). Each mount
-  (`mountCycle3D`, `mountActions3D`, `mountHold3D`, `mountCarrier3D`, `mountCirc3D`, `mountTwoBed3D`,
-  `mountGarment3D`) draws in the page's own player: the 2D `render(t)` still sets captions and readouts and calls
+  (`mountCycle3D`, `mountActions3D`, `mountCompound3D`, `mountHold3D`, `mountCarrier3D`, `mountCirc3D`,
+  `mountTwoBed3D`, `mountGarment3D`) draws in the page's own player: the 2D `render(t)` still sets captions and readouts and calls
   `three.draw(t)` instead of writing its SVG; `reveal3D` shows the `[data-km3d]` hosts and hides the 2D. One
   offscreen `WebGLRenderer` is shared and each view copies its pixels into its own canvas; labels are an SVG overlay
   projected per frame. The needle is the reference latch needle (flat steel, open J hook, latch with spoon on a rivet,
@@ -13167,9 +13167,19 @@ How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`
   `#2fa3a3`, active (being knitted, or the loop being moved) light teal `#5ff0dc`; Animations 4, 5 and 7 give yarns
   B–D plum / indigo / mint, each lighter while it is knitted (`YARN3`). The PDF "Introduction to Machine Knitting"
   (MIT CSAIL) panels were used as explanatory references only, never copied.
+  **One flowing yarn (Eva, Dec 6):** every yarn tube goes through `yarnPath()` (control points resampled evenly,
+  Taubin-smoothed, swept along the dense polyline; `tubePool` keeps a tube that has not moved). Loop legs never
+  double back, and nothing snaps: the yarn eases into each hook as the carrier passes (`fk`), a knocked-over loop
+  settles over a unit of travel (`kp`), the tuck draw-in (`ih`) and the transfer hand-off are continuous. The gate
+  measures the largest frame-to-frame step of the yarn in Animations 1 and 2.
+  **§2c latch vs compound needle** (`mountCompound3D`, Eva: "clarify the side profile"): both needles lying
+  hook-right, three steps on one timeline (the parts / how each hook closes / where a loop can sit), the camera
+  easing to each step's framing unless the reader has turned the view; the slider (a blade on each face, its own
+  butt) is schematic.
 - Gate: `NODE_PATH=/opt/node22/lib/node_modules node tools/knitting-machines-proto/verify-page.mjs` (1280 and 390:
   playback, offscreen pause, reduced motion, every control, the calculator, the glossary, colour, all with WebGL off,
-  i.e. the 2D fallback; then a software-WebGL pass over the 3D views). Not in CI.
+  i.e. the 2D fallback; then a software-WebGL pass over the 3D views, including the yarn's frame-to-frame step).
+  Not in CI.
 
 ## `/narrow-webbing` — Field Notes No. 11, "Pick by Pick" (pointer only)
 

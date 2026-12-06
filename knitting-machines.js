@@ -512,20 +512,22 @@ function mountKnitCycle(root) {
 // §2c · DIAGRAM C — latch needle beside compound (slide) needle
 // ------------------------------------------------------------------------------------------------
 function mountCompound(root) {
-  const svg = root.querySelector('[data-km="compound"] svg'); if (!svg) return;
+  const el = root.querySelector('[data-km="compound"]'); if (!el) return;
+  const svg = el.querySelector('[data-km-compound-2d] svg') || el.querySelector('svg'); if (!svg) return;
   const s = 2.3, y0 = 44, H = NEEDLE.inHook.y * s;
   let b = '';
   const lab = (x1, y1, x2, y2, text) => `<path d="M${f1(x1)},${f1(y1)} L${f1(x2)},${f1(y2)}" stroke="${COL.dim}" stroke-width="0.8"/><circle cx="${f1(x1)}" cy="${f1(y1)}" r="2.2" fill="${COL.petrol}"/>` + txt(x2 + 4, y2 + 4, text, { fill: COL.ink, size: 10.5 });
   // latch needle, latch closed, one loop in its hook
   const x1 = 80;
-  b += placeNeedle(x1, y0, s, { latch: 0 });
+  b += placeNeedle(x1, y0, s, { latch: 0, spring: false });
   b += ring(x1 + 1.5, y0 + H, 11, COL.ink, { w: 2.6 });
   b += lab(x1 + 12, y0 + H + 2, x1 + 46, y0 + H + 34, 'A &middot; loop in the hook');
   b += lab(x1 + 9, y0 + 30 * s * 0.55, x1 + 46, y0 + 78, 'latch');
+  b += lab(x1 + 8, y0 + NEEDLE.butt[0] * s + 10, x1 + 46, y0 + NEEDLE.butt[0] * s + 30, 'butt: the cam pushes it');
   b += txt(x1, 404, 'LATCH NEEDLE', { anchor: 'middle', size: 10, ls: '0.1em', fill: COL.ink }) + txt(x1, 420, 'one place for a loop', { anchor: 'middle', size: 10 });
   // compound needle: slider drawn back (hook open), a new loop in the hook, the old one parked on the slider
   const x2 = 330, sl = 0.22;
-  b += placeNeedle(x2, y0, s, { type: 'compound', slider: sl });
+  b += placeNeedle(x2, y0, s, { type: 'compound', slider: sl, spring: false });
   const sliderTipY = y0 + lerp(64, NEEDLE.hookTip.y + 1, sl) * s;
   b += ring(x2 + 1.5, y0 + H, 11, COL.plum, { w: 2.6, dash: '7 3' });
   b += lab(x2 + 12, y0 + H + 2, x2 + 46, y0 + H + 34, 'B &middot; loop in the hook');
@@ -535,6 +537,34 @@ function mountCompound(root) {
   b += txt(x2, 404, 'COMPOUND (SLIDE) NEEDLE', { anchor: 'middle', size: 10, ls: '0.1em', fill: COL.ink }) + txt(x2, 420, 'two places: hook and slider', { anchor: 'middle', size: 10 });
   svg.setAttribute('viewBox', '0 0 560 430');
   svg.innerHTML = b;
+  // the 3D figure (when WebGL is there): the same two needles in three steps on one timeline
+  const cap = el.querySelector('[data-km-compound-cap]'), steps = [...el.querySelectorAll('[data-km-cstep]')];
+  const SAY = [
+    'The parts. The latch needle closes its hook with a latch that pivots on a rivet. The compound needle has no latch: a separate slider, a thin blade on each face, rides along the stem on its own butt.',
+    'Closing the hook. The latch swings shut on its rivet (on the machine, the old loop pushes it). The slider slides straight up the stem until its tip meets the hook\u2019s point.',
+    'Where a loop can sit. The latch needle has one place: its hook. The compound needle has two: its hook (B) and its slider (A), so it can park one loop and still knit (MIT CBA).',
+  ];
+  let three = null, M3 = null;
+  const p = makePlayer('compound', el, {
+    duration: 14, still: 0.8,
+    render: t => {
+      if (!three) return;
+      const S = three.draw(t);
+      if (cap && cap.dataset.step !== String(S.step)) { cap.dataset.step = String(S.step); cap.textContent = SAY[S.step]; }
+      steps.forEach((b, i) => b.setAttribute('aria-current', String(i === S.step)));
+    },
+  });
+  bindPlay(el.querySelector('[data-km-play]'), p);
+  steps.forEach((b, i) => b.addEventListener('click', () => { p.userPaused = true; p.pause(); p.seek(M3 ? M3.COMPOUND_STEPS[i] + (i === 1 ? 0.16 : 0.1) : 0); }));
+  load3D().then(m => {
+    if (!m) return;
+    three = m.mountCompound3D(el, { redraw: () => p.redraw() });
+    if (!three) return;
+    M3 = m;
+    reveal3D(el, [el.querySelector('[data-km-compound-2d]')], m);
+    const rs = el.querySelector('[data-km3d-reset]'); if (rs) rs.addEventListener('click', () => { three.home(); p.redraw(); });
+    p.redraw();
+  });
 }
 
 // ------------------------------------------------------------------------------------------------
