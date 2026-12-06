@@ -13172,6 +13172,15 @@ How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`
   double back, and nothing snaps: the yarn eases into each hook as the carrier passes (`fk`), a knocked-over loop
   settles over a unit of travel (`kp`), the tuck draw-in (`ih`) and the transfer hand-off are continuous. The gate
   measures the largest frame-to-frame step of the yarn in Animations 1 and 2.
+  **No yarn passes through another (Eva, Dec 6: "the yarns clip into each other"):** every fabric course, in
+  `knitRow`, `transferRig` and `fabricPanel` alike, is the one parametric jersey path (`jp`/`jGap`/`jEdge`, the
+  `JA`/`JB`/`JC` constants; about 0.95 clearance against 0.8 for two touching yarns). Do not hand-place loop heads
+  in the fabric again. On the needles: a loop riding over the hook is stretched (`HW_OVER`) and its legs come down in
+  front of the verge (`legsAndHead` spread); a knocked-over loop arcs over the new yarn (`KO_ARC`); a tuck and a
+  stacked transfer make room in the hook; a missed needle's yarn leaves the verge short of it; a moved loop in a
+  panel keeps its legs in its own wale and leans its head over, in front. Measure with a centre-line distance sweep
+  (two tubes closer than 2·0.4 clip): only the knock-over instant itself (~0.1 s) still touches, a trade against
+  the frame-to-frame step limit.
   **§2c latch vs compound needle** (`mountCompound3D`, Eva: "clarify the side profile"): both needles lying
   hook-right, three steps on one timeline (the parts / how each hook closes / where a loop can sit), the camera
   easing to each step's framing unless the reader has turned the view; the slider (a blade on each face, its own
