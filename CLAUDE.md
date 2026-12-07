@@ -13179,7 +13179,7 @@ How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`
   `knitRow`, `transferRig` and `fabricPanel` alike, is the one parametric jersey path (`jp`/`jGap`/`jEdge`, the
   `JA`/`JB`/`JC` constants; about 0.95 clearance against 0.8 for two touching yarns). Do not hand-place loop heads
   in the fabric again. On the needles: a loop riding over the hook is stretched (`HW_OVER`) and its legs come down in
-  front of the verge (`legsAndHead` spread); a knocked-over loop arcs over the new yarn (`KO_ARC`); a tuck and a
+  front of the verge (`legsAndHead` spread); a knocked-over loop swings round the knock-over edge (`swing`, `KO_*`); a tuck and a
   stacked transfer make room in the hook; a missed needle's yarn leaves the verge short of it; a moved loop in a
   panel keeps its legs in its own wale and leans its head over, in front. Measure with a centre-line distance sweep
   (two tubes closer than 2·0.4 clip).
@@ -13191,8 +13191,25 @@ How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`
   one course into another always clash). A sinker loop between a knocked-over wale and one still knitting lies in
   the fabric on the knocked-over half and lifts to the verge only on the far half. In a wave the take-down is
   shared by all knitting wales. The knock-over (`kp`) runs over 2 units of needle travel, so it reads as a slow
-  pull-through with no frame-to-frame jump; the cost is a brief touch (well under half a second) between the new
-  sinker yarn and the old loop's legs at the verge. That touch is the open item.
+  pull-through with no frame-to-frame jump.
+  **The knock-over keeps the yarns apart (Eva, Dec 7: "still some clipping from the back"):** a straight lerp of the
+  old head from the needle top into the gap cuts through the new yarn, whatever its arc. Instead the old head moves
+  in polar coordinates about the bend's centre (`swing`): lifted outward (`KO_R`), no nearer the centre than
+  `KO_FLOOR` while the new legs are still at the verge, and opened wide round them (`KO_HW`, until `q` passes 0.8);
+  the new yarn between needles rides higher (`KO_VN`). `keepClear` then relaxes the new and old yarns apart wherever
+  they come closer than `CLEAR` (0.87: just over the 0.8 of two touching tubes; a larger value fights the fabric's
+  own spacing and tangles it), each moving half the overlap along the line between them, smoothed along each yarn
+  and capped per step, so neither changes side. It only holds if the model itself never swaps sides: check the raw
+  geometry (`KC_IT = 0`) before tuning the relaxation. Loop heads on a stem wrap its top corners (`HO`).
+  **No yarn through the steel (Eva, Dec 7: "the active yarn ... clips through a needle when it is being laid
+  down"):** measure it with a yarn-to-needle-triangle distance sweep (below 0.4 the tube is in the steel). A tuck's
+  latch follows the loop's place on the needle (`inside(ul − e + UV)`, not the bed position), so at tuck height the
+  latch is open and the hook's throat is clear. A yarn a raised needle has not yet caught drapes over its hook
+  (`clearHooks`, outward only), and the tuck's yarn swings round the hook's point into the throat (`easeHook`). With
+  a back bed the miss float crosses at mid-gap, below both beds' hooks (`FLOAT_MID`). Not done: at a row's end the
+  yarn to the carrier can sweep across a raised transfer needle's shank for a moment; pushing it aside flips it
+  from one side to the other in a frame, which is worse. The knit needle eases into its knock-over position
+  (`needleE`, 0.62–0.74), so in Animation 2 the old loop goes over slowly and the swing never snaps.
   **Animation 1:** the cam track panel and the separate cut panel are hidden (Eva: confusing for now); a "Side view,
   cut open" button turns the one 3D view end-on with a clip plane at the middle needle. **Animation 2** is seen from
   behind, across the gap, through the see-through back bed, because the front bed hides the fabric. Needle 1 is on
