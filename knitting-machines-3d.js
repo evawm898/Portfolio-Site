@@ -457,6 +457,8 @@ const YARN_TOP = 2 * RY + 0.12;
 // knock-over edge (KO_R, and no nearer its centre than KO_FLOOR while the new legs are still at the
 // verge), opens wide around the new legs (KO_HW), and the new yarn between needles rides higher (KO_VN)
 const KO_R = 1.0, KO_FLOOR = 3.3, KO_HW = 1.45, KO_VN = 0.6;
+// (per head point, ends to crest: which stay pinned while the head swings)
+const KO_PIN = [1, 0.5, 0, 0.5, 1];
 const HW_OVER = 0.9;                          // a held loop's half-width once stretched over the hook
 const pushed = d => Math.atan2(YARN_TOP - PIV.n, d);
 function inside(ul) {
@@ -468,6 +470,8 @@ function inside(ul) {
   }
   return { alpha, crest, mode };
 }
+// the crest of a knocked-over loop the moment it leaves the hook (where its legs stay pinned, KO_PIN)
+const KO_CREST = PIV.n + (UV + HOOK_FRONT + 0.25 - PIV.u) * Math.tan(N.A_CLOSED) + 0.3 + RY;
 export function heldLoop(action, t, e, o = {}) {
   const Cu = UV + e;                          // the hook's centre along the trick
   if (action === 'miss' || (action === 'knit' && o.takedown === false)) {
@@ -549,6 +553,8 @@ const swing = (a, b, k, R, floor = 0, env = 0) => {
 // still come closer than CLEAR (two tube radii and a little air).
 const CLEAR = 0.87;
 const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+// how far a knocked-over loop's pinned legs have let go, as the new loop is drawn down (q)
+const koLet = q => smoothstep(0.3, 1, q);
 // a raised needle's hook (front bed): the new yarn drapes over its ring, a yarn radius and a little out,
 // rather than passing through it; inside the bore it is left alone (Eva, Dec 7: "clips through a needle")
 function clearHooks(A, hooks) {
@@ -729,7 +735,10 @@ export function knitRow(scene, opts) {
         const FL = KO_FLOOR - w.q;
         const env = smoothstep(0, 0.4, h.kp) * (1 - smoothstep(0.5, 1, w.q));
         const hwk = lerp(h.hw, KO_HW, smoothstep(0, 0.4, h.kp) * (1 - smoothstep(0.8, 1, w.q)));
-        return headOnNeedle(w.x, UV, h.crest, NF, hwk).map((a, i) => swing(a, fin[i], h.kp, R, FL, env));
+        // (its two ends stay pinned where they left the hook, on the bed side of the new yarn, until the
+        // new loop is drawn down: swung with the head, they passed under it and back; Eva, Dec 7)
+        const on = headOnNeedle(w.x, UV, KO_CREST, NF, HW_OVER), pin = w.knits ? 1 - koLet(w.q) : 0;
+        return headOnNeedle(w.x, UV, h.crest, NF, hwk).map((a, i) => swing(a, fin[i], h.kp, R, FL, env).lerp(on[i], KO_PIN[i] * pin));
       }
       return headOnNeedle(w.x, UV, h.crest, NF, h.hw ?? 0.5);
     };
@@ -753,7 +762,11 @@ export function knitRow(scene, opts) {
       W.forEach((w, i) => {
         // the held loop's legs come up from the fabric (through the course below it) to its head
         if (i > 0) pts.push(...jGap(W[i - 1].x, Dc(1, W[i - 1].k), Dc(1, w.k)));
-        const h = w.held, sp = w.a === 'transfer' ? 0 : clamp(((h.hw ?? 0.5) - 0.5) / (HW_OVER - 0.5)) * (1 - (h.kp ?? 0));
+        const h = w.held, wide = w.a === 'transfer' ? 0 : clamp(((h.hw ?? 0.5) - 0.5) / (HW_OVER - 0.5));
+        // knocked over, its legs keep their way down in front of the verge (on the bed side of the new
+        // yarn) while the head swings out into the gap, and let go only as the new loop is drawn down
+        const ko = h.mode === 'off' && w.knits;
+        const sp = wide * (ko ? 1 - koLet(w.q) : 1 - (h.kp ?? 0));
         legsAndHead(pts, oldHead(w), jThru(w.x, Dc(1, w.k)), sp);
       });
       pts.push(...jEdge(W[NW - 1].x, Dc(1, W[NW - 1].k), 1));

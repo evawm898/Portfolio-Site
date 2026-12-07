@@ -13200,7 +13200,19 @@ How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`
   they come closer than `CLEAR` (0.87: just over the 0.8 of two touching tubes; a larger value fights the fabric's
   own spacing and tangles it), each moving half the overlap along the line between them, smoothed along each yarn
   and capped per step, so neither changes side. It only holds if the model itself never swaps sides: check the raw
-  geometry (`KC_IT = 0`) before tuning the relaxation. Loop heads on a stem wrap its top corners (`HO`).
+  geometry (relaxation iterations at 0) before tuning the relaxation. Loop heads on a stem wrap its top corners (`HO`).
+  **No yarn passing through another between frames (Eva, Dec 7, Animation 1 from behind: "it still gets confused
+  and clips through the old yarn"):** a per-frame distance check misses a yarn that jumps through another in one
+  step, then holds its distance on the wrong side. Measure it with the Gauss linking integral between the new and
+  the old yarn, per half-stitch window of the new yarn, sampled every 0.002 of t: a step of about ±1 (≥ 0.3 here)
+  is a pass-through, wherever it happens. It found the new yarn going through both legs of every old loop at
+  t .724 and back at .786: the swing carried the head's two ends out with the crest, under the new yarn running to
+  the next needle. Now the ends stay pinned where they left the hook (`KO_PIN`, the shoulders halfway, at
+  `KO_CREST`, a fixed crest so nothing snaps), on the bed side of the new yarn, and let go only as the new loop is
+  drawn down (`koLet(q)`); the legs' drop in front of the verge lets go with them. Only for wales whose fabric moves
+  (`w.knits`): in Animation 2 (`fabricMoves: false`, so `q` stays 0) a pin never lets go. Not done: Animation 2's
+  knit needle still has its one old-leg crossing at the knock-over (τ ≈ .73), as before; fixing it means drawing
+  the new loop down there too, which changes that animation's look.
   **No yarn through the steel (Eva, Dec 7: "the active yarn ... clips through a needle when it is being laid
   down"):** measure it with a yarn-to-needle-triangle distance sweep (below 0.4 the tube is in the steel). A tuck's
   latch follows the loop's place on the needle (`inside(ul − e + UV)`, not the bed position), so at tuck height the
