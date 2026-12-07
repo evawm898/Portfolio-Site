@@ -13209,10 +13209,15 @@ How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`
   t .724 and back at .786: the swing carried the head's two ends out with the crest, under the new yarn running to
   the next needle. Now the ends stay pinned where they left the hook (`KO_PIN`, the shoulders halfway, at
   `KO_CREST`, a fixed crest so nothing snaps), on the bed side of the new yarn, and let go only as the new loop is
-  drawn down (`koLet(q)`); the legs' drop in front of the verge lets go with them. Only for wales whose fabric moves
-  (`w.knits`): in Animation 2 (`fabricMoves: false`, so `q` stays 0) a pin never lets go. Not done: Animation 2's
-  knit needle still has its one old-leg crossing at the knock-over (τ ≈ .73), as before; fixing it means drawing
-  the new loop down there too, which changes that animation's look.
+  drawn down (`koLet(q)`); the legs' drop in front of the verge lets go with them. Animation 2 (Eva, Dec 7: "yes
+  fix animation 2 too") now draws its knit loop down through the old one as well (`w.draws`: a knit with take-down,
+  whether or not the fabric moves; `w.knits` still means the fabric moves). There a loop waits on the next needle
+  (`q` capped by that needle's `fk`), so while it waits the old head is drawn at a matching knock-over (`kpe`, half
+  way at most) and its legs bow further out (`KO_OUT` × how far it is held back, `wait`), and as the new loop is
+  drawn down its sinker loops lean out over the gap (`KO_VU`, a 4q(1−q) bump), in front of the old legs. The
+  straight run to the carrier is laid as points on its line (`run`): a lone long span bowed and snapped straight
+  the frame the next needle took the yarn, which was itself a pass-through. Checked across 12 action mixes: 0
+  pass-throughs (the transfer needle's old blip at t .43 went too); 0.9–1.5 for `KO_VU` all pass.
   **No yarn through the steel (Eva, Dec 7: "the active yarn ... clips through a needle when it is being laid
   down"):** measure it with a yarn-to-needle-triangle distance sweep (below 0.4 the tube is in the steel). A tuck's
   latch follows the loop's place on the needle (`inside(ul − e + UV)`, not the bed position), so at tuck height the
