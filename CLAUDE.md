@@ -13227,6 +13227,22 @@ How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`
   yarn to the carrier can sweep across a raised transfer needle's shank for a moment; pushing it aside flips it
   from one side to the other in a frame, which is worse. The knit needle eases into its knock-over position
   (`needleE`, 0.62–0.74), so in Animation 2 the old loop goes over slowly and the swing never snaps.
+  **No steel through steel (Eva, Dec 7, Animation 2 seen down into the gap: "the needles clip into each other from
+  the front and back beds"):** the beds meet at a right angle, so a raised needle on one bed rises straight across
+  the other bed's verge, just where that bed's hooks rest (they sit past the verge, in the gap), and with both beds'
+  needles at the same x every raised front needle cut through its back partner. Measure it with a steel-to-steel
+  sweep: edge points of every front needle triangle against every back needle triangle and back (0 = touching).
+  Now the back bed sits `BACK_DX` (1.4) to the side, needles and tricks both (Animation 2's back bed and the
+  transfer rig's). The closest steel then comes to steel is 0.21, at the front transfer spring. Back needles with
+  nothing to do in a row rest withdrawn (`E.BACK_IDLE`, hook below the verge), out of the new yarn's way. For a
+  transfer, the spread loop opens toward the receiving hook's side (`xferSpread`: centre 0.45 × the offset, wider
+  by 0.32 × it). The taken loop stays round both needles until the delivering needle has withdrawn and the
+  receiving one has drawn it below that needle's hook (`xferWide`, closing at τ .84–.94; `toward`). The float past
+  a transferring needle follows the loop over (its far end + `BACK_DX` × its move to the back, τ .52–.72). In the rig
+  the moving loop's legs bow out round the front hook while it is on the back bed (`out` 1.0). Not done: one
+  pass-through blip remains for a tuck followed by a transfer, at the transfer needle's feed (t .43), as in the
+  version before. The transfer rig's transfer back to the front (τ .48–.60) still has the yarn touching the back
+  needle's spring and stem, as before.
   **Animation 1:** the cam track panel and the separate cut panel are hidden (Eva: confusing for now); a "Side view,
   cut open" button turns the one 3D view end-on with a clip plane at the middle needle. **Animation 2** is seen from
   behind, across the gap, through the see-through back bed, because the front bed hides the fabric. Needle 1 is on

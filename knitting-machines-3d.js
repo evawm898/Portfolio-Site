@@ -67,11 +67,31 @@ export const E = {
   KNOCK: -(HOOK_FRONT + RY + 0.2),            // the hook's front just below the held loop
   XFER: 17 + 3.26 - UV,                       // transfer height: the spring has carried the loop up the gap
   BACK_XFER: 4.3,                             // the receiving back needle's reach into the spread loop
+  BACK_IDLE: -2.4,                            // a back needle with nothing to do: its hook below the verge, out of the gap
 };
 const SPRING_FRONT = -17;                     // the spring's front end: a rising loop stops here and rides it
 const XFER_U = 3.26;                          // where the spread loop waits, along the front trick
 const LAID_BACK = 2.4;                        // the carrier lays yarn this far behind the hook
 const W0 = 1.0;                               // the fabric's plane, just inside the gap
+// the back bed sits a little to the side of the front one, so a needle raised on either bed passes beside
+// the other bed's needles rather than through them (the beds meet at a right angle: a raised needle crosses
+// the far verge just where the other bed's hooks rest), and a receiving hook enters a spread loop beside the
+// delivering needle's stem and spring, not through them (Eva, Dec 7: "the needles clip into each other from
+// the front and back beds")
+export const BACK_DX = 1.4;
+// a loop spread on the transfer spring opens toward the receiving hook's side (dx: from the delivering
+// needle to the receiving one), wide enough that the hook enters inside it, clear of the delivering stem
+const xferSpread = (x, dx, spread) => [x + dx * 0.45 * spread, lerp(0.5, 1.25 + Math.abs(dx) * 0.32, spread)];
+// a loop just taken by the receiving hook still goes round the delivering needle until that needle has
+// withdrawn below it, and closes onto the hook only once the receiving needle has drawn it down past the
+// delivering needle's hook (t: the transfer's τ)
+const xferWide = t => 1 - ease(seg(t, 0.84, 0.94));
+const toward = (pts, xd, f) => {
+  if (f <= 0) return pts;
+  const lo = Math.min(...pts.map(p => p.x)), hi = Math.max(...pts.map(p => p.x)), w = Math.max(1e-6, hi - lo);
+  if (xd < (lo + hi) / 2) { const L = lerp(lo, Math.min(lo, xd - 1.0), f); return pts.map(p => { const q = p.clone(); q.x = L + (p.x - lo) * (hi - L) / w; return q; }); }
+  const H = lerp(hi, Math.max(hi, xd + 1.0), f); return pts.map(p => { const q = p.clone(); q.x = lo + (p.x - lo) * (H - lo) / w; return q; });
+};
 export const GAP = 3.2;                       // verge to verge, across the gap
 const LEN = 58;                               // bed length drawn, from the verge back
 
@@ -683,7 +703,7 @@ export function knitRow(scene, opts) {
       const held = heldLoop(a, ta, e, st);
       const knits = a === 'knit' && st.takedown !== false && opts.fabricMoves !== false;
       const k = knits ? ease(seg(ta, 0.86, 1)) : 0;   // take-down for this wale
-      const eb = a === 'transfer' ? backE(ta) : 0;
+      const eb = a === 'transfer' ? backE(ta) : E.BACK_IDLE;
       const Cu = UV + e;
       const takes = (a === 'knit' || a === 'tuck') && !(a === 'knit' && st.takedown === false);
       const fed = t >= feedT[i];
@@ -760,14 +780,14 @@ export function knitRow(scene, opts) {
     };
     // a transferring loop: down the stem, spread on the spring and carried up the gap, the back hook
     // through it, off the front needle, and back down in the back needle's hook
-    const onBack = w => headInHook(w.x, UV + w.eb, HOOKY, NB);
+    const onBack = w => toward(headInHook(w.x + BACK_DX, UV + w.eb, HOOKY, NB), w.x, xferWide(w.tau));
     const xferHead = w => {
       const h = w.held, t = w.tau;
       if (h.mode === 'hook') return headInHook(w.x, h.ul, HOOKY);
       if (h.mode === 'gone') return onBack(w);
       const spread = clamp((h.ul - UV) / (XFER_U - UV));
-      const crest = lerp(h.crest, 2.6, spread), hw = lerp(0.5, 1.25, spread);
-      const onFront = headOnNeedle(w.x, h.ul, crest, NF, hw);
+      const crest = lerp(h.crest, 2.6, spread), [cx, hw] = xferSpread(w.x, BACK_DX, spread);
+      const onFront = headOnNeedle(cx, h.ul, crest, NF, hw);
       if (t <= 0.50) return onFront;
       // the front needle withdraws under it: it rides over the shut latch and off, onto the back hook
       return lerpPts(onFront, onBack(w), ease(seg(t, 0.52, 0.72)));
@@ -803,8 +823,9 @@ export function knitRow(scene, opts) {
       return [A.clone().lerp(mid, 0.5), mid, mid.clone().lerp(B, 0.5)];
     };
     const overHook = w => [NF(w.x - 1.2, w.Cu - 0.2, N.HB + N.RO + RY * 0.7), NF(w.x + 1.2, w.Cu - 0.2, N.HB + N.RO + RY * 0.7)];
-    // (past a transferring needle the float drops low in the gap, under the loop crossing to the back hook)
-    const missed = w => (w.a === 'knit' && st.takedown === false ? overHook(w) : w.a === 'transfer' ? [FP(w.x - 1.5, 1.6, 1.5), FP(w.x + 1.5, 1.6, 1.5)] : opts.back ? FLOAT_MID(w.x) : FLOAT(w.x));
+    // (past a transferring needle the float drops low in the gap, under the loop crossing to the back hook;
+    // its far end follows the loop over to that hook, BACK_DX to the side, so it stays outside the loop's leg)
+    const missed = w => (w.a === 'knit' && st.takedown === false ? overHook(w) : w.a === 'transfer' ? [FP(w.x - 1.5, 1.6, 1.5), FP(w.x + 1.5 + BACK_DX * ease(seg(w.tau, 0.52, 0.72)), 1.6, 1.5)] : opts.back ? FLOAT_MID(w.x) : FLOAT(w.x));
     const ends = w => {
       if (!w.takes || !w.fed) { const f = missed(w); return [f[0], f[1]]; }
       const h = newHead(w); return [h[0], h[4]];
@@ -909,7 +930,7 @@ export function knitRow(scene, opts) {
 
   row.draw = (M, st = {}) => {
     M.W.forEach((w, i) => needles[i].place(w.x, w.e, w.held.alpha));
-    if (backNeedles) M.W.forEach((w, i) => backNeedles[i].place(w.x, w.eb, N.A_OPEN));
+    if (backNeedles) M.W.forEach((w, i) => backNeedles[i].place(w.x + BACK_DX, w.eb, N.A_OPEN));
     const tip = tipAt(M.cx);
     carrier.position.copy(tip);
     const Y = row.build(M, st);
@@ -1059,7 +1080,7 @@ export function mountActions3D(el, hooks) {
   scene.fog = new THREE.Fog(ground, 70, 130);
   lights(scene);
   const bed = makeBed(scene, xs, { ext: 1.6 * P, cutX: xs.map(x => x + 0.62) });
-  makeBed(scene, xs, { bed: 'back', ext: 1.6 * P, mat: new THREE.MeshStandardMaterial({ color: PAL.bed, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }) });
+  makeBed(scene, xs.map(x => x + BACK_DX), { bed: 'back', ext: 1.6 * P, mat: new THREE.MeshStandardMaterial({ color: PAL.bed, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }) });
   const row = knitRow(scene, { xs, back: true, fabricMoves: false, actions: () => hooks.acts().slice().reverse(), timing: { mode: 'wave', t0: 0.08, delta: 0.17, dur: 0.42 } });
   const cam = new THREE.PerspectiveCamera(30, 16 / 9, 0.5, 400);
   const view = makeView(host, cam);
@@ -1204,7 +1225,7 @@ export function transferRig(scene, xs, o = {}) {
   const back = xs.map(() => makeNeedle(scene, 'back'));
   const bedF = makeBed(scene, xs, { ext: 1.4 * P, cutX: o.cutX });
   const backHolder = new THREE.Group(); scene.add(backHolder);
-  const bedB = makeBed(backHolder, xs, { bed: 'back', ext: 1.4 * P, mat: new THREE.MeshStandardMaterial({ color: PAL.bed, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }) });
+  const bedB = makeBed(backHolder, xs.map(x => x + BACK_DX), { bed: 'back', ext: 1.4 * P, mat: new THREE.MeshStandardMaterial({ color: PAL.bed, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }) });
   const tubes = tubePool(scene);
   const mats = { active: yarnMat(PAL.active), passive: yarnMat(PAL.passive), fab: [0, 1, 2, 3].map(k => yarnMat(new THREE.Color(PAL.passive).multiplyScalar(1 - k * 0.12))) };
   const HC = 3.9, Pw = xs[1] - xs[0], DC1 = JB - 0.5;
@@ -1212,38 +1233,43 @@ export function transferRig(scene, xs, o = {}) {
   const spanGap = (xa, xb, D) => { const k = (xb - xa - P / 2) / (P / 2); return jGap(xa, D, D).map(q => { q.x = xa + P / 4 + (q.x - xa - P / 4) * k; return q; }); };
   // a loop moving from a delivering needle (frame F) to a receiving one (frame R), at its transfer time τx
   // (lift: how far above a loop already in the receiving hook it lands)
-  const moving = (x, F, R, tx, lift = 0) => {
+  // (xr: where the receiving needle is, the back bed sitting BACK_DX to the side)
+  const moving = (x, F, R, tx, lift = 0, xr = x) => {
     const ed = needleE('transfer', tx), er = backE(tx), h = heldLoop('transfer', tx, ed);
     if (h.mode === 'hook') return { head: headInHook(x, h.ul, HOOKY, F), ed, er, h };
-    if (h.mode === 'gone') return { head: headInHook(x, UV + er + lift, HOOKY, R), ed, er, h };
+    const inR = l => toward(headInHook(xr, UV + er + l, HOOKY, R), x, xferWide(tx));
+    if (h.mode === 'gone') return { head: inR(lift), ed, er, h };
     const spread = clamp((h.ul - UV) / (XFER_U - UV));
-    const onD = headOnNeedle(x, h.ul, lerp(h.crest, 2.6, spread), F, lerp(0.5, 1.25, spread));
+    const [cx, hw] = xferSpread(x, xr - x, spread);
+    const onD = headOnNeedle(cx, h.ul, lerp(h.crest, 2.6, spread), F, hw);
     if (tx <= 0.50) return { head: onD, ed, er, h };
     const k = ease(seg(tx, 0.52, 0.72));
-    return { head: lerpPts(onD, headInHook(x, UV + er + lift * k, HOOKY, R), k), ed, er, h };
+    return { head: lerpPts(onD, inR(lift * k), k), ed, er, h };
   };
   const rig = { front, back, tubes, mats, bedF, bedB };
   // state: { from, to, tau, empty: Set of wale indices with no loop, stacked: wale index holding an extra loop }
   rig.draw = s => {
     const tau = s.tau, from = s.from, to = s.to ?? from + 1;
-    let rack = 0, ef = xs.map(() => 0), eb = xs.map(() => 0), head = null, alphaF = xs.map(() => N.A_CLOSED), where = 'front', h = null;
+    let rack = 0, ef = xs.map(() => 0), eb = xs.map(() => 0), head = null, alphaF = xs.map(() => N.A_CLOSED), where = 'front', h = null, R_ = 0;
     const xf = xs[from];
     if (tau < 0.36) {
       const tx = lerp(0.10, 0.92, tau / 0.36);
-      const m = moving(xf, NF, NB, tx);
+      const m = moving(xf, NF, NB, tx, 0, xf + BACK_DX);
       ef[from] = m.ed; eb[from] = m.er; head = m.head; alphaF[from] = m.h.alpha; h = m.h; where = m.h.mode === 'gone' ? 'back' : 'front';
+      R_ = ease(seg(tx, 0.52, 0.72));
     } else if (tau < 0.48) {
-      rack = ease(seg(tau, 0.36, 0.48)); where = 'back';
-      head = headInHook(xf + rack * Pw, UV, HOOKY, NB);
+      rack = ease(seg(tau, 0.36, 0.48)); where = 'back'; R_ = 1;
+      head = headInHook(xf + BACK_DX + rack * Pw, UV, HOOKY, NB);
     } else {
       rack = 1;
       const tx = lerp(0.10, 0.92, seg(tau, 0.48, 0.60));
-      const m = moving(xs[to], NB, NF, tx, 0.6);
+      const m = moving(xs[to] + BACK_DX, NB, NF, tx, 0.6, xs[to]);
       eb[from] = m.ed; ef[to] = m.er; head = m.head; h = m.h; where = m.h.mode === 'gone' ? 'front' : 'back';
+      R_ = 1 - ease(seg(tx, 0.52, 0.72));
     }
     // needles: front at xs; back needles at xs + rack (the back bed shifts under them)
     front.forEach((n, i) => n.place(xs[i], ef[i], i === from ? alphaF[i] : (s.empty && s.empty.has(i) ? N.A_OPEN : N.A_CLOSED)));
-    back.forEach((n, i) => n.place(xs[i] + rack * Pw, eb[i], N.A_OPEN));
+    back.forEach((n, i) => n.place(xs[i] + BACK_DX + rack * Pw, eb[i], N.A_OPEN));
     backHolder.position.x = rack * Pw;
     // yarn: the course on the needles (each needle's own loop), the moving loop, and the fabric below,
     // all on the same clash-free jersey path as the knitting animations (see THE FABRIC)
@@ -1260,7 +1286,8 @@ export function transferRig(scene, xs, o = {}) {
       if (prev < 0) P2.push(...jEdge(x, DC1, -1));
       else P2.push(...spanGap(xs[prev], x, DC1));
       const hd = i === from ? head : headInHook(x, UV - (i === to ? 0.45 * toQ : 0), HOOKY);
-      legsAndHead(P2, hd, jThru(x, DC1), 0, i === from ? 0.4 * ease(seg(tau, 0.36, 0.48)) + 0.6 * toQ : 0);
+      // (on the back bed, BACK_DX to the side, the moving loop's legs bow out round the front needle's hook)
+      legsAndHead(P2, hd, jThru(x, DC1), 0, i === from ? 0.4 * ease(seg(tau, 0.36, 0.48)) + 0.6 * toQ : 0, i === from ? 1.0 * R_ : 0);
       prev = i;
     });
     segs[prev < from ? 'mid' : prev === from ? 'mid' : 'right'].push(...jEdge(xs[prev], DC1, 1));
@@ -1278,7 +1305,7 @@ export function transferRig(scene, xs, o = {}) {
       P3.push(...jEdge(xs[xs.length - 1], D, 1));
       tubes.set('f' + c, P3, mats.fab[c]);
     }
-    return { rack, where, head, h, ef, eb, xLoop: where === 'front' && tau >= 0.48 ? xs[to] : xf + rack * Pw };
+    return { rack, where, head, h, ef, eb, xLoop: where === 'front' && tau >= 0.48 ? xs[to] : where === 'back' ? xf + BACK_DX + rack * Pw : xf };
   };
   return rig;
 }
