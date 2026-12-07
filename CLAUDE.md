@@ -13241,8 +13241,24 @@ How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`
   a transferring needle follows the loop over (its far end + `BACK_DX` × its move to the back, τ .52–.72). In the rig
   the moving loop's legs bow out round the front hook while it is on the back bed (`out` 1.0). Not done: one
   pass-through blip remains for a tuck followed by a transfer, at the transfer needle's feed (t .43), as in the
-  version before. The transfer rig's transfer back to the front (τ .48–.60) still has the yarn touching the back
-  needle's spring and stem, as before.
+  version before.
+  Transfer rig, yarn against steel (Eva, Dec 7: "fix the animation 6 transfer back clipping too"): the rig's yarn
+  (`cL`/`cM`/`cR`) is sampled finely (`yarnPath`, ds 0.25) and kept out of the steel of the needles in play
+  (`stems`: the delivering and receiving needle of the phase). A leg crossing under a stem from side to side gets
+  a detour below it (`underStem`); then `clearStem` moves any point nearer a stem than RY + 0.05 straight out
+  (side, underside, top, or the top of a latch lying open on it). Yarn that would go straight through, top to
+  bottom, goes round the side it came from. Gaps a push leaves at a corner are filled, but only by the stem that
+  made them. For the back needle handing its loop to the front, the hook counts too (throat or outside, never in
+  the wall). In the transfer back (τ .48–.60) that back needle goes straight down to `E.BACK_IDLE` (τx .50–.72).
+  The loop rides a hook's height over it (crest ≤ HB + RO + RY) and lets go only at τx .66–.72, when that needle's
+  hook is out from under it. It then drops onto the front hook with no lift, and stops wrapping the back needle as
+  it goes. The receiving front needle's latch opens for its own loop (`inside`). Idle rig back needles rest at
+  `E.BACK_IDLE`. The transfer to the back lets go at τx .64–.72. Measured (scratchpad `rigy`, every τ .0015):
+  the back needle's stem, spring, latch and hook no longer touch the yarn. Not done: the receiving hook still
+  grazes the loop for about τ .003 as it enters it (τ .528 back to the front, τ .145 to the back). The loop would
+  have to pass behind the hook's tip to avoid it, and the back bed's `BACK_DX` offset does not allow that. The
+  front latch also grazes the loop as it slides down the stem early in the transfer to the back (τ .02–.05),
+  as before. The largest frame step in the rig is 1.68 mm, at the release.
   **Animation 1:** the cam track panel and the separate cut panel are hidden (Eva: confusing for now); a "Side view,
   cut open" button turns the one 3D view end-on with a clip plane at the middle needle. **Animation 2** is seen from
   behind, across the gap, through the see-through back bed, because the front bed hides the fabric. Needle 1 is on

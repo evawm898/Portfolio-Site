@@ -1234,41 +1234,132 @@ export function transferRig(scene, xs, o = {}) {
   // a loop moving from a delivering needle (frame F) to a receiving one (frame R), at its transfer time τx
   // (lift: how far above a loop already in the receiving hook it lands)
   // (xr: where the receiving needle is, the back bed sitting BACK_DX to the side)
+  // the stem's underside along the needle (local a), and the top of its latch (angle al) at a
+  const stemBot = a => (a <= -10 ? -N.H : a >= -4.2 ? -(N.RO - N.HB) : lerp(-N.H, -(N.RO - N.HB), (a + 10) / 5.8));
+  const latchTop = (a, al) => { const c = Math.cos(al), s = (a - N.PIV.a) / (Math.abs(c) < 1e-3 ? 1e-3 : c); return s < -0.4 || s > N.LATCH_L + 1.2 ? -9 : N.PIV.b + s * Math.sin(al) + 0.45; };
+  // a leg that leaves a loop on the far side of a needle's stem runs down that side and under the stem,
+  // not through it (after the rack the loop sits a needle over from its wale, so both legs head one way)
+  const toFrame = (F, xd, p) => (F === NF ? [p.x - xd, (p.y - p.z) * S45, (p.y + p.z) * S45] : [p.x - xd, (p.y + p.z + GAP) * S45, (p.y - p.z - GAP) * S45]);
+  const underStem = (pts, F, xd, e) => {
+    if (!pts.length) return pts;
+    const out = [pts[0]];
+    for (let i = 1; i < pts.length; i++) {
+      const [xa, ua, na] = toFrame(F, xd, pts[i - 1]), [xb, ub, nb] = toFrame(F, xd, pts[i]);
+      if (xa * xb < 0) {
+        const t = xa / (xa - xb), uc = lerp(ua, ub, t), nc = lerp(na, nb, t), ac = uc - UV - e;
+        if (ac > N.TAIL && ac < N.RO + RY && nc < 0 && nc > stemBot(ac) - 0.5) {
+          const sa = Math.sign(xa), off = N.T / 2 + 0.5, nu = stemBot(ac) - 0.6;
+          out.push(F(xd + sa * off, uc, nu), F(xd - sa * off, uc, nu));
+        }
+      }
+      out.push(pts[i]);
+    }
+    return out;
+  };
+  // then, on the finely sampled yarn, nothing comes nearer a stem (its side, top or underside, up to
+  // the hook) than a drawn yarn radius and a little: a point closer is moved straight out
+  const clearStem = (pts, F, xd, e, al = N.A_CLOSED, hook = false) => {
+    if (!pts.length) return pts;
+    const c = RY + 0.05, h = N.T / 2, r0 = N.HB, r1 = (N.HB + N.RO) / 2;
+    // (sd: the side the yarn last came from; one inside the stem goes out the top, the bottom or that side)
+    const out = (p, sd) => {
+      const [lx, u, n] = toFrame(F, xd, p), a = u - UV - e;
+      if (hook && a >= 0 && Math.abs(lx) < h + c) {
+        // (the hook, for a needle whose loop has left it: yarn keeps out of its wall, in the throat or outside)
+        const r = Math.hypot(a, n - N.HB), th = Math.atan2(n - N.HB, a);
+        if (th < -Math.PI / 2 || th > N.TIP || r <= r0 - c || r >= N.RO + c) return p;
+        const to = r < r1 ? r0 - c : N.RO + c;
+        return F(xd + lx, UV + e + a * to / r, N.HB + (n - N.HB) * to / r);
+      }
+      if (a <= N.TAIL || a >= 0) return p;
+      // (an open latch lies back along the top of the stem: its top counts as the stem's)
+      const sb = stemBot(a), tp = al > N.A_OPEN - 1e-3 ? Math.max(0, latchTop(a, al)) : 0;
+      const qx = clamp(lx, -h, h), qn = clamp(n, sb, tp), dx = lx - qx, dn = n - qn, d = Math.hypot(dx, dn);
+      if (d >= c) return p;
+      if (d > 1e-6) return F(xd + qx + dx * c / d, u, qn + dn * c / d);
+      const f = [[h - sd * lx, sd, 0], [tp - n, 0, 1], [n - sb, 0, -1]].sort((A, B) => A[0] - B[0])[0];
+      return F(xd + (f[1] ? f[1] * (h + c) : lx), u, f[2] ? (f[2] > 0 ? tp + c : sb - c) : n);
+    };
+    const sideOf = (p, prev) => { const lx = p.x - xd; return Math.abs(lx) > h ? Math.sign(lx) : prev; };
+    let sd = 1;
+    for (const p of pts) if (Math.abs(p.x - xd) > h) { sd = Math.sign(p.x - xd); break; }
+    let sides = pts.map(p => (sd = sideOf(p, sd)));
+    let q = pts.map((p, i) => out(p, sides[i]));
+    // (yarn that went in at the top and out at the bottom, or the other way, goes round the side instead)
+    {
+      const r = [q[0]], rs = [sides[0]];
+      for (let i = 1; i < q.length; i++) {
+        const [xa, ua, na] = toFrame(F, xd, q[i - 1]), [xb, ub, nb] = toFrame(F, xd, q[i]), am = (ua + ub) / 2 - UV - e;
+        if (am > N.TAIL && am < 0 && Math.abs(xa) < h + c && Math.abs(xb) < h + c && Math.abs(na - nb) > 2 * c) {
+          const sb = stemBot(am), tp = al > N.A_OPEN - 1e-3 ? Math.max(0, latchTop(am, al)) : 0, sd = sides[i - 1];
+          if (Math.min(na, nb) <= sb - c + 0.05 && Math.max(na, nb) >= tp + c - 0.05) {
+            const [n1, n2] = na > nb ? [tp, sb] : [sb, tp];
+            r.push(F(xd + sd * (h + c), lerp(ua, ub, 0.25), n1), F(xd + sd * (h + c), lerp(ua, ub, 0.75), n2)); rs.push(sd, sd);
+          }
+        }
+        r.push(q[i]); rs.push(sides[i]);
+      }
+      q = r; sides = rs;
+    }
+    // (points pushed out onto two faces leave a chord across the corner between them: fill it)
+    for (let pass = 0; pass < 4; pass++) {
+      const r = [q[0]], rs = [sides[0]];
+      for (let i = 1; i < q.length; i++) {
+        // (only where this stem moved the yarn: a gap another stem left is that stem's to fill)
+        if (q[i].distanceTo(q[i - 1]) > 0.3) { const m = q[i - 1].clone().lerp(q[i], 0.5), o = out(m, sides[i - 1]); if (o !== m) { r.push(o); rs.push(sides[i - 1]); } }
+        r.push(q[i]); rs.push(sides[i]);
+      }
+      if (r.length === q.length) break;
+      q = r; sides = rs;
+    }
+    return q;
+  };
   const moving = (x, F, R, tx, lift = 0, xr = x) => {
-    const ed = needleE('transfer', tx), er = backE(tx), h = heldLoop('transfer', tx, ed);
+    // (a back needle that gives its loop away goes on down to its idle place, BACK_IDLE, clear of the front hooks)
+    const ed = F === NB && tx >= 0.5 ? lerp(E.XFER, E.BACK_IDLE, ease(seg(tx, 0.5, 0.72))) : needleE('transfer', tx);
+    const er = backE(tx), h = heldLoop('transfer', tx, ed);
     if (h.mode === 'hook') return { head: headInHook(x, h.ul, HOOKY, F), ed, er, h };
-    const inR = l => toward(headInHook(xr, UV + er + l, HOOKY, R), x, xferWide(tx));
+    // the loop lets go of the delivering needle (rel) only once that needle's hook is back past it; handed
+    // to the front it stops wrapping the back needle as it goes, handed to the back it stays wrapped round
+    // the front stem a while longer (xferWide)
+    const rel = ease(seg(tx, F === NB ? 0.66 : 0.64, 0.72));
+    const inR = l => toward(headInHook(xr, UV + er + l, HOOKY, R), x, F === NB ? 1 - rel : xferWide(tx));
     if (h.mode === 'gone') return { head: inR(lift), ed, er, h };
     const spread = clamp((h.ul - UV) / (XFER_U - UV));
     const [cx, hw] = xferSpread(x, xr - x, spread);
-    const onD = headOnNeedle(cx, h.ul, lerp(h.crest, 2.6, spread), F, hw);
+    // (riding down the stem it goes over the open latch, and then the hook, a yarn radius clear of them)
+    const ride = tx <= 0.5 ? -9 : Math.min(h.crest, N.HB + N.RO + RY);
+    const crest = Math.max(lerp(h.crest, 2.6, spread), ride, F === NB ? latchTop(h.ul - UV - ed, N.A_OPEN) + RY : -9);
+    const onD = headOnNeedle(cx, h.ul, crest, F, hw);
     if (tx <= 0.50) return { head: onD, ed, er, h };
-    const k = ease(seg(tx, 0.52, 0.72));
-    return { head: lerpPts(onD, inR(lift * k), k), ed, er, h };
+    return { head: lerpPts(onD, inR(lift * rel), rel), ed, er, h };
   };
   const rig = { front, back, tubes, mats, bedF, bedB };
   // state: { from, to, tau, empty: Set of wale indices with no loop, stacked: wale index holding an extra loop }
   rig.draw = s => {
     const tau = s.tau, from = s.from, to = s.to ?? from + 1;
-    let rack = 0, ef = xs.map(() => 0), eb = xs.map(() => 0), head = null, alphaF = xs.map(() => N.A_CLOSED), where = 'front', h = null, R_ = 0;
+    let rack = 0, ef = xs.map(() => 0), eb = xs.map(() => E.BACK_IDLE), head = null, alphaF = xs.map(() => N.A_CLOSED), where = 'front', h = null, R_ = 0;
     const xf = xs[from];
+    // (the needle the loop is moved onto holds its own loop too: the two make room for each other)
+    const toQ = tau >= 0.48 ? ease(seg(lerp(0.10, 0.92, seg(tau, 0.48, 0.60)), 0.52, 0.72)) : 0;
     if (tau < 0.36) {
       const tx = lerp(0.10, 0.92, tau / 0.36);
       const m = moving(xf, NF, NB, tx, 0, xf + BACK_DX);
-      ef[from] = m.ed; eb[from] = m.er; head = m.head; alphaF[from] = m.h.alpha; h = m.h; where = m.h.mode === 'gone' ? 'back' : 'front';
+      ef[from] = m.ed; eb[from] = m.er + E.BACK_IDLE * (1 - ease(seg(tx, 0.2, 0.36))); head = m.head; alphaF[from] = m.h.alpha; h = m.h; where = m.h.mode === 'gone' ? 'back' : 'front';
       R_ = ease(seg(tx, 0.52, 0.72));
     } else if (tau < 0.48) {
-      rack = ease(seg(tau, 0.36, 0.48)); where = 'back'; R_ = 1;
+      rack = ease(seg(tau, 0.36, 0.48)); where = 'back'; R_ = 1; eb[from] = 0;
       head = headInHook(xf + BACK_DX + rack * Pw, UV, HOOKY, NB);
     } else {
       rack = 1;
       const tx = lerp(0.10, 0.92, seg(tau, 0.48, 0.60));
-      const m = moving(xs[to] + BACK_DX, NB, NF, tx, 0.6, xs[to]);
-      eb[from] = m.ed; ef[to] = m.er; head = m.head; h = m.h; where = m.h.mode === 'gone' ? 'front' : 'back';
+      const m = moving(xs[to] + BACK_DX, NB, NF, tx, 0, xs[to]);
+      eb[from] = m.ed; ef[to] = m.er; head = m.head; h = m.h;
+      alphaF[to] = inside(-0.45 * toQ - m.er).alpha; where = m.h.mode === 'gone' ? 'front' : 'back';
       R_ = 1 - ease(seg(tx, 0.52, 0.72));
     }
     // needles: front at xs; back needles at xs + rack (the back bed shifts under them)
-    front.forEach((n, i) => n.place(xs[i], ef[i], i === from ? alphaF[i] : (s.empty && s.empty.has(i) ? N.A_OPEN : N.A_CLOSED)));
+    front.forEach((n, i) => n.place(xs[i], ef[i], i === from || (i === to && tau >= 0.48) ? alphaF[i] : (s.empty && s.empty.has(i) ? N.A_OPEN : N.A_CLOSED)));
     back.forEach((n, i) => n.place(xs[i] + BACK_DX + rack * Pw, eb[i], N.A_OPEN));
     backHolder.position.x = rack * Pw;
     // yarn: the course on the needles (each needle's own loop), the moving loop, and the fabric below,
@@ -1276,8 +1367,6 @@ export function transferRig(scene, xs, o = {}) {
     const empty = s.empty || new Set();
     const live = xs.map((_, i) => !empty.has(i) || i === from);
     const segs = { left: [], mid: [], right: [] };
-    // the needle the loop is moved onto holds its own loop too: the two make room for each other
-    const toQ = tau >= 0.48 ? ease(seg(lerp(0.10, 0.92, seg(tau, 0.48, 0.60)), 0.52, 0.72)) : 0;
     let prev = -1;
     xs.forEach((x, i) => {
       if (!live[i]) return;
@@ -1294,6 +1383,12 @@ export function transferRig(scene, xs, o = {}) {
     // join the parts so the course stays one yarn: the moving loop's ends meet its neighbours'
     if (segs.left.length && segs.mid.length) segs.mid.unshift(segs.left[segs.left.length - 1].clone());
     if (segs.right.length && segs.mid.length) segs.right.unshift(segs.mid[segs.mid.length - 1].clone());
+    const O = N.A_OPEN, stems = tau < 0.36 ? [[NF, xs[from], ef[from], alphaF[from]], [NB, xs[from] + BACK_DX, eb[from], O]] : tau < 0.48 ? [[NB, xs[from] + BACK_DX + rack * Pw, eb[from], O]] : [[NB, xs[to] + BACK_DX, eb[from], O, true], [NF, xs[to], ef[to], alphaF[to]]];
+    for (const k of ['left', 'mid', 'right']) {
+      for (const [F, xd, e] of stems) segs[k] = underStem(segs[k], F, xd, e);
+      if (segs[k].length > 1) segs[k] = yarnPath(segs[k], { ds: 0.25 });
+      for (let pass = 0; pass < 2; pass++) for (const [F, xd, e, al, hk] of stems) segs[k] = clearStem(segs[k], F, xd, e, al, hk);
+    }
     tubes.set('cL', segs.left, mats.passive); tubes.set('cM', segs.mid, mats.active); tubes.set('cR', segs.right, mats.passive);
     // fabric below: three static courses
     for (let c = 0; c < 3; c++) {
