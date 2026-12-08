@@ -5,8 +5,13 @@
 //
 // THE MODEL. A tape of N warp ends. One weaving cycle is one turn of the main shaft, 0–360°:
 //   1 shed opens 0–45 · 2 weft needle enters 45–120 · 3 latch needle catches 120–160 ·
-//   4 weft needle withdraws 160–230 · 5 beat-up 230–280 · 6 shed change 280–330 · 7 knit 330–360.
-// (Simplified timing: real looms overlap these; the brief numbers the stages this way.)
+//   4 weft needle withdraws 160–200 · 5 knit 200–230 · 6 beat-up 230–280 · 7 shed change 280–360.
+// (Simplified timing: real looms overlap these.) The knit comes BEFORE the beat-up, and that is not a
+// choice: the latch needle lies along the far edge with its hook toward the reed and its holder toward
+// the cloth (as on the machine), so it knits by drawing BACK, toward the cloth, pulling the new loop
+// through the last one. A loop drawn back through the last one ends up with its head on the cloth side
+// of it; only the beat-up, carrying the new pick past both, turns it round so every finished loop's head
+// points back toward the needle, round the next loop's legs (the chain law below).
 // One insertion lays a HAIRPIN: leg 1 going in, leg 2 coming back, in the same shed. In the fabric
 // leg 2 (laid nearer the reed) lies nearer the fell. At the insertion edge leg 2 of one hairpin
 // turns round the edge end into leg 1 of the next; at the far edge each hairpin's tip is a loop the
@@ -33,7 +38,7 @@ export const WEFT = {
 };
 
 // the hero layout (Animation 1); other drawings pass their own copy through lay()
-export const LAYOUT = { N: 12, P: 22, x0: 70, F: 232, Q: 28, s: 7, Ys: 194, reedBack: 152, yH: [56, 72], bottom: 440, i0: 4 };
+export const LAYOUT = { N: 12, P: 22, x0: 70, F: 232, Q: 28, s: 7, Ys: 184, reedBack: 140, yH: [56, 72], bottom: 440, i0: 4 };
 export const lay = (o = {}) => {
   const L = { ...LAYOUT, ...o };
   L.xLast = L.x0 + (L.N - 1) * L.P;
@@ -52,10 +57,10 @@ export const STAGES = [
   { n: 1, name: 'Shed opens', a: 0, b: 45 },
   { n: 2, name: 'Weft needle enters', a: 45, b: 120 },
   { n: 3, name: 'Latch needle catches', a: 120, b: 160 },
-  { n: 4, name: 'Weft needle withdraws', a: 160, b: 230 },
-  { n: 5, name: 'Beat-up', a: 230, b: 280 },
-  { n: 6, name: 'Shed change', a: 280, b: 330 },
-  { n: 7, name: 'Knit', a: 330, b: 360 },
+  { n: 4, name: 'Weft needle withdraws', a: 160, b: 200 },
+  { n: 5, name: 'Knit', a: 200, b: 230 },
+  { n: 6, name: 'Beat-up', a: 230, b: 280 },
+  { n: 7, name: 'Shed change', a: 280, b: 360 },
 ];
 export const stageOf = th => STAGES.find(s => th < s.b) || STAGES[6];
 
@@ -90,20 +95,22 @@ export function cycleState(T, L, opts = {}) {
   const hairpin = th >= 45 && (caught || xt > L.xl + 1);
   const beaten = latch ? th >= 262 : false;
   const shift = latch && th >= 230 ? L.Q * clamp((legs2 - legs0) / (L.F - legs0)) : 0;
-  // the latch needle: its hook point (where a loop sits in the hook), and its latch. The hook points
-  // toward the take-off and the stem runs back toward the reed. At rest (Hk, one loop length back from
-  // the fell) it holds the newest loop by its head. To catch, it reaches forward: the loop it holds
-  // slides back over the open latch onto the stem, and the hook takes the new tip just behind the new
-  // pair. It rides with the new pair to the fell at beat-up. To knit it draws the new loop back to Hk,
-  // through the old loop, which slides up the stem, over the closed latch and off the hook. The old loop
-  // then closes round the new loop's two legs: that is the lock. `held` is where the old loop's head is
-  // all this time (in the hook, back on the stem, then round the new legs).
-  const Hk = L.F - L.D, tipBack = 10, back = 15;
-  let hookY = Hk, latchOpen = 0.25, held = Hk;
+  // the latch needle lies along the far edge: hook toward the reed, stem and holder toward the cloth (as on
+  // the machine). At rest (Hk) it holds the newest loop in its hook, latch closed. While the weft needle
+  // swings in it reaches forward, well past the weft's path; the loop it holds goes back over the latch,
+  // opening it, onto the stem, and is held there (hold), just on the reed side of the new weft. It catches
+  // by drawing back a little, so its hook takes the tip of the hairpin; it knits by drawing back to Hk: the
+  // old loop, held, slides over the closed latch and off the hook, and the new loop is drawn through it.
+  // The old loop's head now lies over the new loop's two legs, on the reed side of them, its own two legs
+  // either side of them: the lock. The beat-up carries the new pick to the fell, and the old loop's head
+  // with it, always a little on the reed side of the new legs. `held` is where the old loop's head is.
+  const legsL = legs0 - 14.5, Hk = L.F - Math.round(1.2 * L.Q), reach = legs0 - 38, hold = legs0 - 11.5;
+  let hookY = Hk, latchOpen = 0, held = Hk;
   if (latch) {
-    if (th >= 120 && th < 150) { const k = ease(seg(th, 120, 150)); hookY = lerp(Hk, legs0 - tipBack, k); held = lerp(Hk, Hk - back, k); latchOpen = lerp(0.25, 1, seg(th, 120, 150)); }
-    else if (th >= 150 && th < 330) { hookY = legs2 - tipBack; held = Hk - back; latchOpen = 1; }
-    else if (th >= 330) { hookY = lerp(L.F - tipBack, Hk, ease(seg(th, 330, 360))); held = lerp(Hk - back, Hk + L.Q, ease(seg(th, 330, 346))); latchOpen = th < 345 ? lerp(1, 0, seg(th, 330, 345)) : 0.25; }
+    if (th >= 50 && th < 120) { const k = ease(seg(th, 50, 120)); hookY = lerp(Hk, reach, k); held = lerp(Hk, hold, k); latchOpen = clamp(seg(th, 55, 95)); }
+    else if (th >= 120 && th < 200) { hookY = lerp(reach, legsL, ease(seg(th, 120, 150))); held = hold; latchOpen = 1; }
+    else if (th >= 200 && th < 230) { const k = ease(seg(th, 200, 230)); hookY = lerp(legsL, Hk, k); held = hold; latchOpen = 1 - clamp(seg(th, 203, 214)); }
+    else if (th >= 230) held = hold + (legs2 - legs0) * (L.F + L.Q - L.D - hold) / (L.F - legs0);
   }
   // the fabric: pairs already woven, newest first; age a sits a pairs below the fell
   const woven = pre + (latch ? n : 0);
@@ -276,9 +283,10 @@ export function topView(st, L, o = {}) {
     const y = L.Ys - s / 2 - 0.5, x2 = st.xt;
     needle = `<g data-part="weft-needle"><path d="M2,${f1(y - 3)} L${f1(L.x0 - 22)},${f1(y)} H${f1(x2 - 3)}" stroke="${COL.ink2}" stroke-width="3.4" fill="none" stroke-linecap="round"/><ellipse cx="${f1(x2 - 7)}" cy="${f1(y)}" rx="2.4" ry="1.1" fill="${COL.bg}"/></g>`;
     for (let i = 0; i < L.N; i++) if (!st.up(i, st.g) && X(i) + 5 < x2 - 3 && st.o > 0.5) needleOver += `<path d="M${f1(X(i) - 5)},${f1(y)} H${f1(X(i) + 5)}" stroke="${COL.ink2}" stroke-width="3.4"/>`;
-    // the latch needle, hook toward the take-off, stem back toward the reed, drawn with the knitting page's needle
+    // the latch needle along the far edge, hook toward the reed, stem and holder toward the cloth (as on
+    // the machine), drawn with the knitting page's needle
     const S = 0.56;
-    latchN = `<g data-part="latch-needle" transform="translate(${f1(L.xL)},${f1(st.hookY)}) scale(${S}) rotate(180) translate(${-NEEDLE.inHook.x},${-NEEDLE.inHook.y})">${needleMarkup({ latch: st.latchOpen, spring: false, butt: false })}</g>`;
+    latchN = `<g data-part="latch-needle" transform="translate(${f1(L.xL)},${f1(st.hookY)}) scale(${S}) translate(${-NEEDLE.inHook.x},${-NEEDLE.inHook.y})">${needleMarkup({ latch: st.latchOpen, spring: false, butt: false })}</g>`;
   }
   // labels
   let lab = '';
@@ -291,7 +299,7 @@ export function topView(st, L, o = {}) {
     lab += t(4, L.F + 92, 'insertion', 'start') + t(4, L.F + 103, 'side', 'start');
     lab += t(L.G[0] + 2, L.G[1] - 6, 'weft in', 'start');
     if (st.needleIn) lab += t(Math.min(st.xt, L.xLast) - 30, L.Ys - s / 2 - 8, 'weft needle', 'end', COL.ink2);
-    lab += t(L.xL + 10, st.hookY - 34, 'latch needle', 'start');
+    lab += t(L.xL + 10, st.hookY + 46, 'latch needle', 'start');
   }
   if (o.sliceMark != null) {
     const x = X(o.sliceMark);

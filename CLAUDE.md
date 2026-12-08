@@ -13165,7 +13165,8 @@ How narrow-fabric needle looms make webbing (`narrow-webbing.html`, `narrow-webb
 (`needleMarkup`), player (`makePlayer`/`bindPlay`) and glossary (`mountGlossary`, now exported with an extra-skip
 argument) it imports, never copies.
 - **One model, three views.** `cycleState(T)` (engine) is the one owner of a weaving cycle: 7 stages over 0–360° (shed
-  opens, needle enters, latch catches, needle withdraws, beat-up, shed change, knit; timing simplified). `topView()`,
+  opens, needle enters, latch catches, needle withdraws, KNIT, beat-up, shed change; timing simplified — the knit
+  moved before the beat-up on Dec 8, see the latch-needle bullet below). `topView()`,
   `sliceView()` (cut along one end; its x IS the top view's y) and `frontView()` draw it, so a scrubber drives synced
   pictures of one state. A hairpin's two legs share one shed; leg 2 lies nearer the fell; the insertion edge turns leg 2
   into the next leg 1; the far edge chains each tip through the last.
@@ -13229,13 +13230,28 @@ argument) it imports, never copies.
   loop's head lies OVER the stem and slides off over the hook at the knit, so the older loop's head lies OVER the newer
   loop's two legs and the newer loop's feet cross OVER its near leg. Loops are narrow at the feet and wide at the head
   (`A_N` / `A_S`), legs low, feet and heads high; the chain hangs below the weft needle's path near the needle
-  (`chainY`, `CHAIN_DROP`) and the latch needle sits under it (the 2D latch needle is turned 180°, hook to the take-off;
-  rest `F − L.D`, the old loop pushed back along the stem at the catch). The 2D chain draws bodies first, then feet.
+  (`chainY`, `CHAIN_DROP`) and the latch needle sits under it. The 2D chain draws bodies first, then feet.
   **The certificate is `threads(A, B)`, NOT a linking number**: a loop whose two legs both pass through a ring, closed
   along the edge, is a clasp and links 0 whether or not it is knitted through (the first gate asserted 1 and was wrong).
   `threads` counts B's segments crossing A's centroid fan: each loop's legs pass through the loop before 2 times, loops
   two apart 0 (`loomLock` / `doubleLock`; the reverse count is reported, not judged — a centroid fan is not a fair
   surface on mode 2's non-flat face/back loops). A "How the loops lock" stop looks down on it with labels.
+- **The latch needle is as on the machine (Eva, Dec 8, from her own loom video — reference only, never committed).** It
+  lies along the far edge, HOOK TOWARD THE REED, stem and holder toward the cloth (the first build had it turned round).
+  It rests at `Hk = F − 1.2Q` holding the newest loop, reaches forward past the weft's path while the weft needle comes
+  in (the old loop goes back over the latch onto the stem and is held at `hold`, just on the reed side of the new
+  weft), catches by drawing back a little, and KNITS by drawing back to `Hk` (the old loop slides over the closed latch
+  and off the hook). **So the knit comes BEFORE the beat-up, and that is topology, not taste**: a loop drawn back
+  through the last one has its head on the cloth side of it; the beat-up then carries the new pick to the fell so every
+  finished head points back at the needle (the chain law). Stages: 4 withdraws 160–200, 5 Knit 200–230, 6 Beat-up,
+  7 Shed change 280–360. **The old loop stays on the reed side of the new loop's legs from the reach to the end of the
+  beat-up** (`held` rides with the pick by a fixed ratio), its own legs either side of them, its head high over them and
+  falling early past them so the new foot runs cross over its legs: every way of sweeping the new pick THROUGH the old
+  loop collided in 3D, measured, because a half-arc ring cannot pass a vertical drop. That needed room: the weft
+  needle's line is `Ys` 184 and the reed rests at 140. The catch moves the tip down a little (clear of the blade and
+  eye), across, down inside the old loop, then along under its head. Clearance at one-degree steps: loom 0.033, double
+  0.014, no overlaps. The gate holds the orientation, the reach past the weft, the knit finished before beat-up, and the
+  stage order.
 - **See through (Eva, Dec 8).** Every 3D view has toggles that draw a group (warp, binding warp, each weft, steel)
   see-through at opacity 0.16 (`material.userData.grp`, `v.setGhost`); a stop may set them, Reset clears them.
 - **Slow it down, zoom in, name it (Eva, Dec 8): `narrow-webbing-view.js`.** Speed (¼× ½× 1×) and step (one twelfth of a

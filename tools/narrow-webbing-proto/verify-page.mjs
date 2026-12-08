@@ -64,7 +64,7 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
 
   // ---- Animation 1 ----
   await center(page, '[data-nw="cycle"]'); await settle(page);
-  for (const [n, a, z] of [[1, 0, 45], [5, 230, 280], [6, 280, 330]]) {
+  for (const [n, a, z] of [[1, 0, 45], [5, 200, 230], [6, 230, 280], [7, 280, 360]]) {
     await page.click(`[data-nw="cycle"] [data-nw-stage="${n}"]`);
     const s = await page.evaluate(() => window.__nw.cycleState);
     ok(s.stage === n && s.th >= a && s.th < z && !(await st(page, 'cycle')).playing, `${w}px Animation 1: stage ${n} sets the crank angle to ${s.th.toFixed(0)} deg, paused`);
@@ -94,6 +94,15 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
   ok(lf.insertions >= 4 && lf.picks === 0 && msgShown, `${w}px Animation 1: latch needle off -> ${lf.insertions} insertions, ${lf.picks} picks, said in words`);
   await page.click('[data-nw-latch]');
   ok(await page.$eval('[data-nw-cycle-msg]', e => e.hidden), `${w}px Animation 1: latch needle back on clears the failure`);
+  // THE LATCH NEEDLE AS ON THE MACHINE (Eva, Dec 8, from her loom video): it lies along the far edge with its
+  // hook toward the reed and its stem toward the cloth; it reaches forward past the weft's path while the weft
+  // needle comes in, catches, and knits by drawing BACK, before the beat-up
+  const ln = async d => { await page.evaluate(d => window.__nw.cycle.seek((d / 360 + 2) / 6), d); return page.$eval('[data-nw="cycle"] svg.nw-top [data-part="latch-needle"]', g => { const t = g.getAttribute('transform'), m = /translate\(([-\d.]+),([-\d.]+)\)/.exec(t), b = g.getBBox(); return { y: +m[2], rot: /rotate/.test(t), top: b.y, bottom: b.y + b.height }; }); };
+  const n0 = await ln(20), n2 = await ln(115), n3 = await ln(190), n5 = await ln(229), n7 = await ln(300);
+  const weftY = await page.evaluate(() => window.__nw.cycleLayout?.Ys ?? null);
+  ok(!n0.rot && n0.bottom - n0.top > 100 && n0.top < 5, `${w}px Animation 1: the latch needle's hook points toward the reed, its stem toward the cloth (stem ${(n0.bottom - n0.top).toFixed(0)} below the hook, no turn)`);
+  ok(n2.y < n0.y - 30 && (weftY == null || n2.y < weftY - 10) && n3.y > n2.y && n5.y > n3.y && Math.abs(n5.y - n0.y) < 0.6 && Math.abs(n7.y - n0.y) < 0.6, `${w}px Animation 1: the latch needle reaches forward past the weft (${n0.y.toFixed(0)} -> ${n2.y.toFixed(0)}), catches (${n3.y.toFixed(0)}) and is drawn back by the end of 5 Knit (${n5.y.toFixed(0)}), before 6 Beat-up`);
+  ok(await page.evaluate(() => { const b = [...document.querySelectorAll('[data-nw="cycle"] [data-nw-stage]')].map(x => x.textContent); return b.findIndex(t => /Knit/.test(t)) < b.findIndex(t => /Beat-up/.test(t)); }), `${w}px Animation 1: the stages put Knit before Beat-up`);
 
   // ---- Animation 2 ----
   await center(page, '[data-nw="double"]'); await settle(page);
