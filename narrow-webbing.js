@@ -398,10 +398,14 @@ function mountDouble(root) {
     .map(([w, s]) => `<li>${legendSwatch(w)}${legendSwatch(w, 'dot')}${s}</li>`).join('')
     + `<li><svg viewBox="0 0 34 10" aria-hidden="true"><circle cx="9" cy="5" r="3.4" fill="none" stroke="${WARP}"/><rect x="20" y="1.6" width="6.8" height="6.8" fill="none" stroke="${WARP}"/></svg>front view: upper-tape or face end ○, lower-tape or back end □</li>`
     + `<li><svg viewBox="0 0 34 10" aria-hidden="true"><path d="M17,0.6 l4.4,4.4 l-4.4,4.4 l-4.4,-4.4Z" fill="none" stroke="${WARP}" stroke-dasharray="2 1.2"/></svg>mode 2: binding end ◇, crossing between the layers</li>`;
+  const view3d = $(el, '.nw3d__view'), todo3d = $(el, '[data-nw3d-todo]');
   const render = t => {
     const st = cycleState(t * CYCLES * 0.9999, L, {});
     const m = DW_MODES[mode];
     markStage(st.stage.n);
+    // the 3D loom draws the same state (modes 1 and 2); modes 3-5 are not drawn there either
+    if (view3d) { view3d.hidden = !m.drawn; if (todo3d) todo3d.hidden = m.drawn; }
+    if (m.drawn) registry.doubleDraw?.(st, mode === 1 ? 'dw1' : 'dw2');
     if (scrub && document.activeElement !== scrub) scrub.value = String(Math.round(t * 1000));
     if (!m.drawn) {
       front.innerHTML = todo(FV[2], FV[3], mode); slice.innerHTML = todo(SV[2], SV[3], mode); top.innerHTML = todo(TV[2], 260, mode);
@@ -617,11 +621,12 @@ const hasWebGL = () => { try { const c = document.createElement('canvas'), gl = 
 function mount3D(root) {
   if (!hasWebGL()) { registry.has3d = false; return; }
   registry.ready3d = import('./narrow-webbing-3d.js').then(m => {
-    const cyc = $(root, '[data-nw="cycle"]'), pl = $(root, '[data-nw="planes"]');
+    const cyc = $(root, '[data-nw="cycle"]'), pl = $(root, '[data-nw="planes"]'), dbl = $(root, '[data-nw="double"]');
     if (cyc) m.mountLoom3D(cyc, lay(), registry);
+    if (dbl) m.mountLoom3D(dbl, lay(), registry, { key: 'double' });
     if (pl) m.mountBand3D(pl, registry);
     registry.has3d = true;
-    registry.cycle?.redraw(); registry.planes?.redraw();
+    registry.cycle?.redraw(); registry.planes?.redraw(); registry.double?.redraw();
   }).catch(e => { registry.has3d = false; registry.err3d = String(e); });
 }
 export function mountNarrowWebbing(root = document) {

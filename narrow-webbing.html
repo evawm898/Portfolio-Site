@@ -157,11 +157,6 @@
         <div class="nw3d__bar"><div class="km-seg nw3d__stops" data-nw3d-stops role="group" aria-label="Camera: go to"></div><button type="button" class="km-btn" data-nw3d-labels aria-pressed="true">Labels</button><button type="button" class="km-btn" data-nw3d-reset>Reset view</button></div>
         <p class="km-cap nw3d__how"><b>Drag</b> to turn &middot; <b>scroll or pinch</b> to zoom, right in to a single yarn &middot; <b>right-drag or two fingers</b> to move. <b>Point at</b> any yarn or part to name it; <b>click</b> it to pick it out (the rest fade). The buttons fly the camera to one part. Play, the speed and step buttons, the scrubber and the stage buttons below drive it: it is the same cycle as the two drawings under it. No yarn passes through another: each end is kept clear of every pick and of the needle.</p>
       </div>
-      <div class="nw-pair__row">
-        <figure class="nw-pair__top"><div class="km-scroll"><svg class="nw-top" role="img" aria-label="Animation, from above: the shed opens, the weft needle swings in from the left carrying a hairpin of weft, the latch needle on the right takes its tip, the needle withdraws, the reed beats both legs into the fell, the shed changes and the latch needle pulls the new loop through the last one."></svg></div></figure>
-        <figure class="nw-pair__slice"><figcaption class="km-figcap"><span class="km-figcap__t">Side slice</span> along end 5</figcaption><div class="km-scroll"><svg class="nw-slice" role="img" aria-label="The same cycle cut along end 5: the end rises with its heald, the needle passes end-on through the shed with the two legs of the hairpin beside it, the reed pushes the pair of dots to the fell, and the end crosses over to the other side of them, locking them in."></svg></div>
-          <p class="km-cap">Watch the end cross over the new pair at <b>6 Shed change</b>: that crossing is what holds the hairpin in.</p></figure>
-      </div>
       <div class="km-controls">
         <button type="button" class="km-btn" data-nw-play aria-pressed="false">Play</button>
         <label class="km-label km-label--inline km-range--wide">Scrub <input type="range" class="km-range" min="0" max="1000" step="1" value="0" data-nw-scrub aria-label="Position in the weaving run"></label>
@@ -170,6 +165,11 @@
       <ol class="km-stagebar" data-nw-steps aria-label="Stages"></ol>
       <p class="km-readout" data-nw-cycle-out aria-live="polite"></p>
       <p class="km-alert" data-nw-cycle-msg hidden><b>&#x2715; No pick.</b> With the latch needle off, nothing holds the tip of the loop. The weft needle withdraws and drags the loop back out of the shed with it; the shed changes on nothing, and the tape doesn&rsquo;t grow.</p>
+      <div class="nw-pair__row">
+        <figure class="nw-pair__top"><div class="km-scroll"><svg class="nw-top" role="img" aria-label="Animation, from above: the shed opens, the weft needle swings in from the left carrying a hairpin of weft, the latch needle on the right takes its tip, the needle withdraws, the reed beats both legs into the fell, the shed changes and the latch needle pulls the new loop through the last one."></svg></div></figure>
+        <figure class="nw-pair__slice"><figcaption class="km-figcap"><span class="km-figcap__t">Side slice</span> along end 5</figcaption><div class="km-scroll"><svg class="nw-slice" role="img" aria-label="The same cycle cut along end 5: the end rises with its heald, the needle passes end-on through the shed with the two legs of the hairpin beside it, the reed pushes the pair of dots to the fell, and the end crosses over to the other side of them, locking them in."></svg></div>
+          <p class="km-cap">Watch the end cross over the new pair at <b>6 Shed change</b>: that crossing is what holds the hairpin in.</p></figure>
+      </div>
     </div>
 
     <aside class="km-box" id="double-pick" aria-labelledby="double-pick-h">
@@ -311,10 +311,11 @@
         <button type="button" class="km-btn" data-nw-mode="4" aria-pressed="false">4 Slotted / cargo</button>
         <button type="button" class="km-btn" data-nw-mode="5" aria-pressed="false">5 Two wefts, two zones</button>
       </div>
-      <div class="nw-dw__grid">
-        <figure class="nw-dw__front"><figcaption class="km-figcap"><span class="km-figcap__t">Front view</span> down the warp, at the reed</figcaption><div class="km-scroll"><svg class="nw-front" role="img" aria-label="Looking down the warp: upper-tape ends (circles) and lower-tape ends (squares) at top, middle and bottom positions, and the two needles crossing the two gaps."></svg></div></figure>
-        <figure class="nw-dw__slice"><figcaption class="km-figcap"><span class="km-figcap__t">Side slice</span> along one heald&rsquo;s two ends</figcaption><div class="km-scroll"><svg class="nw-slice" role="img" aria-label="Side slice: paired filled plum dots in a top row with the upper end around them, paired hollow dashed indigo dots in a bottom row with the lower end around them."></svg></div></figure>
-        <figure class="nw-dw__top"><figcaption class="km-figcap"><span class="km-figcap__t">From above</span></figcaption><div class="km-scroll"><svg class="nw-top" role="img" aria-label="From above: two hairpins arrive at once, the upper tape's in plum and the lower tape's in indigo, dashed, drawn slightly offset beneath it; two latch needles knit two chains."></svg></div></figure>
+      <div class="nw3d" hidden>
+        <div class="nw3d__view" data-nw3d-view="double"><canvas role="img" aria-label="The double-weft needle loom in 3D. Mode 1: two needles one above the other swing in together, each heald carrying an upper and a lower end, and two latch needles knit two edges: two separate tapes. Mode 2: the face needle and the back needle take turns; face ends weave the plum face picks, back ends the indigo back picks, light petrol binding warps cross between the layers, and one latch needle knits both wefts into one chain."></canvas><svg class="nw3d__labels" aria-hidden="true"></svg></div>
+        <p class="km-cap" data-nw3d-todo hidden>This mode is not drawn in 3D yet; section 6a describes it in words.</p>
+        <div class="nw3d__bar"><div class="km-seg nw3d__stops" data-nw3d-stops role="group" aria-label="Camera: go to"></div><button type="button" class="km-btn" data-nw3d-labels aria-pressed="true">Labels</button><button type="button" class="km-btn" data-nw3d-reset>Reset view</button></div>
+        <p class="km-cap nw3d__how"><b>Drag</b> to turn &middot; <b>scroll or pinch</b> to zoom &middot; <b>right-drag or two fingers</b> to move. <b>Point at</b> any yarn or part to name it; <b>click</b> it to pick it out. In mode 2, watch the two needles take turns, the binding warps (light petrol) cross between the face and back picks, and the one latch needle knit both wefts into a single chain: those are the two places the layers are tied together. Play, speed, step, the scrubber and the stages below drive it, with the three drawings under them.</p>
       </div>
       <div class="km-controls">
         <button type="button" class="km-btn" data-nw-play aria-pressed="false">Play</button>
@@ -322,6 +323,11 @@
       </div>
       <ol class="km-stagebar" data-nw-steps aria-label="Stages"></ol>
       <p class="km-readout" data-nw-double-out aria-live="polite"></p>
+      <div class="nw-dw__grid">
+        <figure class="nw-dw__front"><figcaption class="km-figcap"><span class="km-figcap__t">Front view</span> down the warp, at the reed</figcaption><div class="km-scroll"><svg class="nw-front" role="img" aria-label="Looking down the warp: upper-tape ends (circles) and lower-tape ends (squares) at top, middle and bottom positions, and the two needles crossing the two gaps."></svg></div></figure>
+        <figure class="nw-dw__slice"><figcaption class="km-figcap"><span class="km-figcap__t">Side slice</span> along one heald&rsquo;s two ends</figcaption><div class="km-scroll"><svg class="nw-slice" role="img" aria-label="Side slice: paired filled plum dots in a top row with the upper end around them, paired hollow dashed indigo dots in a bottom row with the lower end around them."></svg></div></figure>
+        <figure class="nw-dw__top"><figcaption class="km-figcap"><span class="km-figcap__t">From above</span></figcaption><div class="km-scroll"><svg class="nw-top" role="img" aria-label="From above: two hairpins arrive at once, the upper tape's in plum and the lower tape's in indigo, dashed, drawn slightly offset beneath it; two latch needles knit two chains."></svg></div></figure>
+      </div>
       <ul class="km-legend" data-nw-legend></ul>
       <p class="km-cap">The lower tape is drawn a little down and to the right of the upper one so you can see it; on the machine they lie one directly above the other.</p>
     </div>
@@ -375,18 +381,18 @@
         <label class="km-label">Pick density <input type="range" class="km-range" min="1" max="5" step="1" value="3" data-nw-pdens aria-label="Pick density, low to high"></label>
         <button type="button" class="km-btn" data-nw-loop aria-pressed="false">Add a woven loop</button>
       </div>
+      <div class="km-controls">
+        <button type="button" class="km-btn" data-nw-play aria-pressed="false">Play</button>
+        <label class="km-label km-label--inline km-range--wide">Scrub <input type="range" class="km-range" min="0" max="1000" step="1" value="1000" data-nw-scrub aria-label="Insertions laid so far"></label>
+      </div>
       <div class="nw3d" hidden>
-        <div class="nw3d__view" data-nw3d-view="band"><canvas role="img" aria-label="The band in 3D. Single weft: one plane of plum picks with the petrol warp over and under them. Double weft: plum face picks above dashed indigo back picks, face and back warps, and dashed binding warps crossing between the layers."></canvas><svg class="nw3d__labels" aria-hidden="true"></svg></div>
+        <div class="nw3d__view" data-nw3d-view="band"><canvas role="img" aria-label="The band in 3D. Single weft: one plane of plum picks with the petrol warp over and under them. Double weft: plum face picks above indigo back picks, face and back warps, and light petrol binding warps crossing between the layers."></canvas><svg class="nw3d__labels" aria-hidden="true"></svg></div>
         <div class="nw3d__bar"><div class="km-seg nw3d__stops" data-nw3d-stops role="group" aria-label="Camera: go to"></div><button type="button" class="km-btn" data-nw3d-labels aria-pressed="true">Labels</button><button type="button" class="km-btn" data-nw3d-reset>Reset view</button></div>
-        <p class="km-cap nw3d__how"><b>Drag</b> to turn &middot; <b>scroll or pinch</b> to zoom. <b>Point at</b> a pick or an end to name it; <b>click</b> it to pick it out. <b>Side: the planes</b> shows one plane or two; <b>Close on a binding warp</b> shows how it locks the layers; <b>Cut end-on</b> looks along the picks. The buttons below drive it, Play and step included.</p>
+        <p class="km-cap nw3d__how"><b>Drag</b> to turn &middot; <b>scroll or pinch</b> to zoom. <b>Point at</b> a pick or an end to name it; <b>click</b> it to pick it out. <b>Side: the planes</b> shows one plane or two; <b>Close on a binding warp</b> shows how it locks the layers; with a woven loop, <b>Loop foot</b> shows where the binding warps cross over the face again and tie the loop back into the strap; <b>Cut end-on</b> looks along the picks. Play, speed, step and the scrubber just above drive it.</p>
       </div>
       <div class="nw-planes__row">
         <figure><figcaption class="km-figcap"><span class="km-figcap__t">Side slice</span> along one warp end</figcaption><div class="km-scroll"><svg class="nw-planes__slice" role="img" aria-label="Side slice of the band. Single weft: pairs of filled plum dots all in one row, the warp passing over and under them. Double weft: a row of filled plum face picks above a row of hollow dashed indigo back picks, a face warp and a back warp, and a dashed binding warp crossing between the rows."></svg></div></figure>
         <figure><figcaption class="km-figcap"><span class="km-figcap__t">From above</span> the face, and two gauges</figcaption><svg class="nw-planes__face" role="img" aria-label="The face of the band from above, warp ribs with plum picks between them, with short fuzz curls when the weft is loosely packed; below, a stretch gauge and a surface-definition gauge."></svg></figure>
-      </div>
-      <div class="km-controls">
-        <button type="button" class="km-btn" data-nw-play aria-pressed="false">Play</button>
-        <label class="km-label km-label--inline km-range--wide">Scrub <input type="range" class="km-range" min="0" max="1000" step="1" value="1000" data-nw-scrub aria-label="Insertions laid so far"></label>
       </div>
       <p class="km-readout" data-nw-planes-out aria-live="polite"></p>
     </div>

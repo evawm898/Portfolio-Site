@@ -13202,6 +13202,19 @@ argument) it imports, never copies.
   toward the reed). Materials are per view (a material belongs to one WebGL context). The label layer must keep figure
   SVG styles off it (`.nw3d .nw3d__labels`): an opaque background there hid the whole band view. Machine videos Eva
   shares are reference only and are never committed.
+- **Double weft gets the loom treatment (Eva, Dec 8): Animation 2 has its own 3D loom, from the SAME builder as
+  Animation 1** (`loomSetup(mode, L)` in narrow-webbing-3d.js: LAYERS, heald FRAMES, ENDS, CHAINS; `mountLoom3D(el, L,
+  registry, { key: 'double' })`, driven by the §6b player through `registry.doubleDraw(st, 'dw1' | 'dw2')`). Mode 1: two
+  needles one above the other inserting together, one heald with two eyes per position, two latch needles. Mode 2: the
+  stacked needles take turns (face on even cycles), face ends weave face picks, back ends (DX beside them) back picks,
+  binding warps at every fourth position on their own frames, and ONE latch needle knits both wefts into one chain. That
+  chain and the binding warps are the two places the layers are tied together. Modes 3–5 hide the 3D view and say so. A
+  single-weft build is the same build with one layer: `clearance.mjs` reads the same smallest gap before and after.
+- **No stripes in 3D (Eva, Dec 8: "weird stripes on the teal yarn").** The binding warp is a solid LIGHTER petrol and
+  weft 2 a solid indigo; a dashed tube read as stray stripes. The 2D drawings keep their dashes. The band's unwoven warp
+  runs straight past the last pick laid. With a woven loop, binding warps cross over the face at each foot of the loop
+  ("Loop foot" stop); inside the loop they stay between the layers. Play / speed / step / scrub sit right by each 3D view
+  (above the drawings), so the 3D can be paused while it is in view.
 - **No yarn passes through another (Eva, Dec 8; read the 3D module's header before touching its geometry).** A warp end
   is a curve y(z) in its own plane, a base PUSHED clear of every weft point and of the needle near that plane (a circle
   of the summed radii plus a margin, to the side the weave puts it on); the weft is ONE continuous yarn; the chain loops
