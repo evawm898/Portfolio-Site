@@ -13305,6 +13305,33 @@ How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`
   needle's old loop, as before). The gate's step check measures the model, not the drawn path.
   The bend over the knock-over edge stays sharp: it is a 45° knife edge, the yarn turns about 135° round it.
   ~29 ms a frame with relaxing (12 without).
+  **Whole-page audit (Eva, Dec 8: "comb through the whole page for any clipping or awkward jagged lines that
+  are not possible for a yarn"):** scratchpad `pageaudit.mjs` hooks `THREE.Scene.prototype.onBeforeRender`,
+  seeks every player over its timeline and checks every drawn tube: centre inside a visible solid (closest
+  point plus ray parity; open-ended shells by distance only), two yarns closer than 0.88 of their radii summed
+  (tubes joined end to end excepted), bends tighter than 0.75 of the radius, chords longer than 4 radii, and
+  jumps (a large step bisected to DT/256: real if it stays, fast motion if it shrinks; nearest point of any tube,
+  so a course handed from one tube to another is not a jump). Fixed: the **carrier** (every carrier view) was a
+  ring standing across the yarn with its rods meeting over it; now a level eyelet 0.8 above the yarn's turn,
+  1.23 inside (a plating pair needs 1.19), the rods a V ending either side of it; the colour sleeves of
+  Animation 4 are open. **Compound needle** loop A goes round both blades and the stem (it went through them).
+  **Holding:** the knitting row's yarn also clears the held needles and the held row's yarn (`row.neighbours`,
+  `row.neighbourYarns`), and its tail starts beside its own end needle (`fromOut` 0.5), not out among the held
+  needles. **Transfer rig** (Animations 3 and 6): after `clearStem`, `uncurl` cuts out any little curl (back
+  within 0.5 after running more than 0.9, chord under 0.3 of the run), then smooth and clear again, twice; the
+  moved loop in the face-on fabric leans forward by √c, not c. **Carrier view:** relaxed too, one round and a
+  0.4 last pass (`relaxOpts`; ~7 ms a frame, the full relax ~45); plating's yarn B is set 1.1 up the needle from A
+  and 0.25 across, so both loops go round the same stem side by side as real plated loops do (set behind A, as
+  before, it lay inside the bed and was hidden; in front of A, the stems ran through its loops), then relaxed one
+  round with A and B's own fabric fixed, and `uncurl`ed and smoothed. Intarsia: each block's
+  yarn also clears the block before it (`neighbours`, `neighbourYarns`), its tail starts beside its end needle,
+  and its fabric courses end 0.45 short of the seam (`edgeIn`), where the next block's end too. **Circular machine:** yarn through each hook's bore (it lay in front of the hooks),
+  the old loop knocked over (up the shut latch, over the hook, off), the latch open from e 0.3 as the loop
+  slides down, the feed straight down through a level eyelet with the arm starting at its rim, the fabric tube
+  at R − 3.6 (clear of the stems' inner faces) and smoothed 5 (no fold at the foot of each leg). **Garment:**
+  the yoke rings' tubes have a segment per 0.9 (64 drew 4-unit chords), the parked and travelling loops are
+  rings round the needle tips (travelling ones just beyond them), the tube rings are closed with an easy turn
+  over the gap, and the three rings and the yoke hand over at merge .5 instead of overlapping.
   **Animation 1:** the cam track panel and the separate cut panel are hidden (Eva: confusing for now); a "Side view,
   cut open" button turns the one 3D view end-on with a clip plane at the middle needle. **Animation 2** is seen from
   behind, across the gap, through the see-through back bed, because the front bed hides the fabric. Needle 1 is on

@@ -384,11 +384,17 @@ export function makeBed(scene, xs, o = {}) {
 export function makeCarrier(scene) {
   const g = new THREE.Group();
   const m = new THREE.MeshStandardMaterial({ color: PAL.carrier, metalness: 0.5, roughness: 0.38 });
+  // The yarn comes straight down from above and turns toward the needles at the group's origin. So the
+  // eyelet is a level ring a little above that turn, wide enough for the yarn to pass down its middle,
+  // and the two rods form a V that ends either side of the ring, clear of the yarn all the way up. (Before,
+  // the ring stood on edge across the yarn and the rods met over it, and the yarn ran through both;
+  // Eva, Dec 8: "comb through the whole page for any clipping")
+  const EY = 0.8, ER = 1.45, ET = 0.22;           // (wide enough for a plating pair: 1.23 inside, the pair needs 1.19)
   for (const sx of [-1, 1]) {
     const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 26, 10), m);
-    rod.position.set(sx * 1.9, 13, 0); rod.rotation.z = sx * 0.15; g.add(rod);
+    rod.position.set(sx * (ER + 13 * Math.sin(0.15)), EY + 13 * Math.cos(0.15), 0); rod.rotation.z = -sx * 0.15; g.add(rod);
   }
-  const tip = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.32, 8, 18), m); tip.rotation.y = Math.PI / 2; tip.position.set(0, 0.2, 0); g.add(tip);
+  const tip = new THREE.Mesh(new THREE.TorusGeometry(ER, ET, 8, 22), m); tip.rotation.x = Math.PI / 2; tip.position.set(0, EY, 0); g.add(tip);
   scene.add(g);
   return g;
 }
@@ -459,6 +465,25 @@ export function yarnGeo(pts, r = RY, o = {}) {
   o.out = d;
   const closed = !!o.closed;
   return new THREE.TubeGeometry(new PolyCurve(d, closed), closed ? d.length : d.length - 1, r, o.radial || 10, closed);
+}
+// uncurl(pts): a yarn cannot tie a little curl in itself, tighter than its own width. Where the path comes
+// back to within 0.5 of where it was after running more than three times that far (stems pushing points
+// out of their way can leave one), the loop between is cut out, and smoothing closes the gap. A loop round
+// a hook or a needle (chord no shorter than ~0.6 of its run) is left alone.
+export function uncurl(pts) {
+  const out = [];
+  for (let i = 0; i < pts.length; i++) {
+    out.push(pts[i]);
+    let arc = 0, cut = -1;
+    for (let j = i + 1; j < Math.min(pts.length, i + 24); j++) {
+      arc += pts[j].distanceTo(pts[j - 1]);
+      if (arc > 4) break;
+      const ch = pts[j].distanceTo(pts[i]);
+      if (arc > 0.9 && ch < 0.5 && ch < 0.3 * arc) cut = j;
+    }
+    if (cut > 0) i = cut - 1;
+  }
+  return out;
 }
 // yarn tubes, rebuilt each frame from a list of control points (see yarnPath)
 export function tubePool(scene) {
@@ -782,7 +807,8 @@ const _ni = new THREE.Matrix4(), _nv = new THREE.Vector3();
 // paths: the yarns to relax (each an array of points, replaced in place); fixed: yarns that stay put
 // but must be kept clear of; needles: [{ g, x, alpha }]; bed: a bedClearance function or null;
 // pin(p): true for a point that must not move (the carrier's eyelet)
-export function relaxYarns(paths, fixed, needles, bed, pin) {
+// o: { it, ds } — fewer rounds and a coarser last pass for a far-off view (the carrier's)
+export function relaxYarns(paths, fixed, needles, bed, pin, o = {}) {
   const P0 = paths.map(p => resample(p, RELAX_DS));
   const Pt = P0.map(p => p.map(v => v.clone()));
   const pinned = Pt.map((p, k) => p.map((v, i) => i === 0 || i === p.length - 1 || (pin ? pin(v, k) : false)));
@@ -896,7 +922,7 @@ export function relaxYarns(paths, fixed, needles, bed, pin) {
       ax = bx; ay = by; az = bz;
     }
   }); } };
-  for (let it = 0; it < RELAX_IT; it++) {
+  for (let it = 0; it < (o.it ?? RELAX_IT); it++) {
     lap(RELAX_SM, P0, TETHER);
     // then apart from each other, out of the steel and the bed, and laid out evenly again
     apart();
@@ -907,11 +933,11 @@ export function relaxYarns(paths, fixed, needles, bed, pin) {
   // the last pass at the tube's own spacing, so what is drawn is what was kept clear (the tube is swept
   // along these points with no further smoothing: knitRow's draw)
   Pt.forEach((p, pi) => {
-    const d = yarnPath(p, { smooth: 1 });
+    const d = yarnPath(p, { smooth: 1, ds: o.ds });
     pinned[pi] = d.map((v, i) => i === 0 || i === d.length - 1 || (pin ? pin(v, pi) : false));
     Pt[pi] = d;
   });
-  apart(YARN_DS); push(); apart(YARN_DS); push();
+  apart(o.ds ?? YARN_DS); push(); apart(o.ds ?? YARN_DS); push();
   paths.forEach((p, pi) => { p.length = 0; p.push(...Pt[pi]); });
   return paths;
 }
@@ -1029,13 +1055,15 @@ export function knitRow(scene, opts) {
     const Dc = (age, k) => (age - 1 + k) * HC + JB - 0.5;
     const fabricCourse = age => {
       const pts = [];
-      pts.push(...jEdge(W[0].x, Dc(age, W[0].k), -1));
+      // (edgeIn: an intarsia block's courses end short of the seam, where the next block's courses end too)
+      const ein = opts.edgeIn || 0, inward = (q, side) => q.map((v, k) => v.clone().setX(v.x - side * ein * (side < 0 ? 2 - k : k + 1) / 2));
+      pts.push(...inward(jEdge(W[0].x, Dc(age, W[0].k), -1), -1));
       W.forEach((w, i) => {
         const D = Dc(age, w.k);
         if (i > 0) pts.push(...jGap(W[i - 1].x, Dc(age, W[i - 1].k), D));
         for (let s = -Math.PI / 2; s <= Math.PI / 2 + 1e-6; s += JS) pts.push(jp(w.x, D, s));
       });
-      pts.push(...jEdge(W[NW - 1].x, Dc(age, W[NW - 1].k), 1));
+      pts.push(...inward(jEdge(W[NW - 1].x, Dc(age, W[NW - 1].k), 1), 1));
       return pts;
     };
     // the held course: on the needles, then knocked over, then taken down into the fabric
@@ -1176,7 +1204,9 @@ export function knitRow(scene, opts) {
     const onLine = (p, A, B) => { const ab = B.clone().sub(A), k = clamp(p.clone().sub(A).dot(ab) / Math.max(1e-6, ab.lengthSq())); return A.clone().addScaledVector(ab, k); };
     const tip = tipAt(M.cx);
     const up = tip.clone().add(V(0, 26, 0));
-    const from = NF(dir > 0 ? xs[0] - 1.5 * P : xs[NW - 1] + 1.5 * P, 0.5, RY + 0.3);
+    // (opts.fromOut: how far past the end needle the yarn's tail starts; short rows beside held needles
+    // keep it in the gap next to their own end, not out among the held needles)
+    const fo = (opts.fromOut ?? 1.5) * P, from = NF(dir > 0 ? xs[0] - fo : xs[NW - 1] + fo, 0.5, RY + 0.3);
     // beyond the end needles, the yarn to the carrier (or from the cone) first lies over the verge
     // like a gap, so it clears the edge loop's legs; while the needle is still feeding it runs straight
     if (fedW.length) {
@@ -1255,8 +1285,9 @@ export function knitRow(scene, opts) {
     if (relax) Y.fabric = Y.fabric.map(p => yarnPath(p));
     if (relax) {
       let root = scene; while (root.parent) root = root.parent;
-      const ns = [...needles, ...(backNeedles || [])].map(n => ({ g: n.g, x: n.x, alpha: n.latch.rotation.x }));
-      relaxYarns([Y.nw, Y.old], Y.fabric.slice(0, 2), ns, bedClearance(root), (p, k) => k === 0 && (p.distanceToSquared(tip) < 1.0 || (p.y > tip.y + 0.5 && Math.hypot(p.x - tip.x, p.z - tip.z) < 0.3)));
+      // (row.neighbours: another row's needles beside this one, which this row's yarn must also clear)
+      const ns = [...needles, ...(backNeedles || []), ...(row.neighbours || [])].map(n => ({ g: n.g, x: n.x, alpha: n.latch.rotation.x }));
+      relaxYarns([Y.nw, Y.old], [...Y.fabric.slice(0, 2), ...(row.neighbourYarns || [])], ns, bedClearance(root), (p, k) => k === 0 && (p.distanceToSquared(tip) < 1.0 || (p.y > tip.y + 0.5 && Math.hypot(p.x - tip.x, p.z - tip.z) < 0.3)), opts.relaxOpts);
     }
     const yo = relax ? { ...opts.yarn, raw: true } : opts.yarn;
     tubes.set('new', Y.nw, mats.active, undefined, yo);
@@ -1484,7 +1515,8 @@ export function fabricPanel(tubes, name, xs, spec, o = {}) {
   const qp = (x0, D, s, dw = 0) => Fp(qx(x0, s), D - JB * Math.cos(s), JC * Math.cos(2 * s) + dw);
   // (lean: a moved loop keeps its legs in its own wale, through the loop below it, and leans its head
   // over onto the loop it joined, in front of it)
-  const loopPts = p => { const out = []; for (let sv = -Math.PI / 2; sv <= Math.PI / 2 + 1e-6; sv += JS) { const c = Math.cos(sv), q = qp(p.x, p.d, sv, p.dw - (p.lean ? 1.6 * c : 0)); q.x += (p.lean || 0) * c; out.push(q); } return out; };
+  const loopPts = p => { const out = []; for (let sv = -Math.PI / 2; sv <= Math.PI / 2 + 1e-6; sv += JS) { const c = Math.cos(sv), q = qp(p.x, p.d, sv, p.dw - (p.lean ? 1.7 * Math.sqrt(Math.max(0, c)) : 0)); q.x += (p.lean || 0) * c; out.push(q); } return out; };
+  // (in front by √c, not c: the leaning legs are already a yarn's width forward where they cross the neighbour's)
   // the stretch between two loops of a course (one pitch, or several past an emptied wale)
   const gapPts = (a, b) => {
     const out = [], k = (b.x - a.x - Pw / 2) / (Pw / 2);
@@ -1814,6 +1846,13 @@ export function transferRig(scene, xs, o = {}) {
     // (the moving loop and the loops it passes keep a yarn's width apart: see relaxApart)
     relaxApart(segs.mid, [segs.left, segs.right]);
     for (const k of ['left', 'mid', 'right']) for (let pass = 0; pass < 2; pass++) for (const [F, xd, e, al, hk] of stems) segs[k] = clearStem(segs[k], F, xd, e, al, hk);
+    // (where a stem pushed a few points out the yarn turned a corner: round it off, then clear the
+    // steel again; twice over, so no fold tighter than a yarn's own width is left; Eva, Dec 8)
+    for (let it = 0; it < 2; it++) for (const k of ['left', 'mid', 'right']) {
+      if (segs[k].length < 3) continue;
+      segs[k] = yarnPath(uncurl(segs[k]), { ds: 0.25, smooth: 2 });
+      for (const [F, xd, e, al, hk] of stems) segs[k] = clearStem(segs[k], F, xd, e, al, hk);
+    }
     tubes.set('cL', segs.left, mats.passive); tubes.set('cM', segs.mid, mats.active); tubes.set('cR', segs.right, mats.passive);
     // fabric below: three static courses
     for (let c = 0; c < 3; c++) {
@@ -1967,7 +2006,7 @@ export function mountHold3D(el, hooks) {
   if (q('hold')) {
     const scene = needleScene();
     makeBed(scene, xs, { ext: 1.2 * P, cutX: [] });
-    const rowB = knitRow(scene, { xs: xs.slice(4), alternate: true, overrun: 1.1, timing: { mode: 'sync' } });
+    const rowB = knitRow(scene, { xs: xs.slice(4), alternate: true, overrun: 1.1, fromOut: 0.5, timing: { mode: 'sync' } });
     const rowA = knitRow(scene, { xs: xs.slice(0, 4), actions: () => ['miss', 'miss', 'miss', 'miss'], fabricMoves: false });
     rowA.carrier.visible = false;
     const cam = new THREE.PerspectiveCamera(30, 4 / 3, 0.5, 400);
@@ -1977,8 +2016,11 @@ export function mountHold3D(el, hooks) {
     api.hold = T => {
       const total = Math.min(3, T * 3.3), pass = Math.min(2, Math.floor(total)), t = total >= 3 ? 1 : total - pass;
       const M = rowB.model(pass, t, { low: -3.4 });
+      // (the held needles are placed first: the knitting row's yarn, running out to its carrier past
+      // needle 5, is relaxed round them too)
+      const YA = rowA.draw(rowA.model(0, 0, { low: -3.4 }), { handover: false });
+      rowB.neighbours = rowA.needles; rowB.neighbourYarns = [YA.old];
       rowB.draw(M);
-      rowA.draw(rowA.model(0, 0, { low: -3.4 }), { handover: false });
       rowA.tubes.hide('new'); rowA.carrier.visible = false;
       rowB.carrier.visible = total < 3;
       const L = view.lab;
@@ -2069,7 +2111,8 @@ export function mountCarrier3D(el, hooks) {
   // carriers: one per yarn, each with a coloured collar
   const carriers = YARN3.map((Y, j) => {
     const c = makeCarrier(scene);
-    const collar = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 1.6, 14), new THREE.MeshStandardMaterial({ color: Y.passive, roughness: 0.6 }));
+    // (an open sleeve, so the yarn is seen running down through it rather than vanishing into a solid)
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 1.6, 14, 1, true), new THREE.MeshStandardMaterial({ color: Y.passive, roughness: 0.6, side: THREE.DoubleSide }));
     collar.position.set(0, 22, 0); c.add(collar);
     return c;
   });
@@ -2081,8 +2124,10 @@ export function mountCarrier3D(el, hooks) {
     const g = new THREE.Group(); scene.add(g);
     const n = key === 'single' ? 1 : +key.slice(6);
     const blocks = Array.from({ length: n }, (_, j) => [Math.round(j * NN / n), Math.round((j + 1) * NN / n) - 1]);
+    // (relaxed as the close-up rows are, but one round and a coarser last pass: the view is far off, and 24
+    // needles' worth of yarn a frame; Eva, Dec 8: "comb through the whole page for any clipping")
     const rows = blocks.map(([a, b]) => {
-      const r = knitRow(g, { xs: xs.slice(a, b + 1), alternate: true, courses: 2, yarn: CY, timing: { mode: 'wave', t0: TM.t0, delta: TM.delta, dur: TM.dur } });
+      const r = knitRow(g, { xs: xs.slice(a, b + 1), alternate: true, courses: 2, yarn: CY, relax: true, relaxOpts: { it: 1, ds: 0.4 }, fromOut: n > 1 ? 0.5 : 1.5, edgeIn: n > 1 ? 0.45 : 0, timing: { mode: 'wave', t0: TM.t0, delta: TM.delta, dur: TM.dur } });
       r.carrier.visible = false;                              // the shared carriers stand in for it
       r.a = a; r.b = b; r.plateTubes = tubePool(g);
       return r;
@@ -2114,7 +2159,10 @@ export function mountCarrier3D(el, hooks) {
     const dir = p % 2 === 0 ? 1 : -1;
     const L = view.lab;
     const used = new Set();
+    let prevY = null;
     C.rows.forEach((r, bi) => {
+      // (intarsia: a block's yarn keeps off the block before it, its needles and its yarn, where they meet)
+      r.neighbours = bi > 0 ? C.rows[bi - 1].needles : null; r.neighbourYarns = bi > 0 && prevY ? [prevY.nw, prevY.old] : null;
       const j = mode === 'intarsia' ? bi : mode === 'plating' ? 0 : yarnOfPass(p, n);
       // this block's place in the carriage's wave
       const first = dir > 0 ? r.a : NN - 1 - r.b;
@@ -2129,15 +2177,22 @@ export function mountCarrier3D(el, hooks) {
       const prevJ = q => (q < 0 ? 0 : mode === 'intarsia' ? bi : mode === 'plating' ? 0 : yarnOfPass(q, n));
       r.mats.passive.color.set(YARN3[prevJ(p - 1)].passive); r.mats.passive.emissive.copy(r.mats.passive.color);
       r.mats.fab.forEach((m, k) => { m.color.set(YARN3[prevJ(p - 2 - k)].passive).multiplyScalar(1 - k * 0.11); m.emissive.copy(m.color); });
-      const Y = r.draw(MM);
-      // plating: yarn B through the same carrier and the same hooks, just behind A
-      const off = V(0.15, -0.35, -0.5), shift = pts => pts.map(q => q.clone().add(off));
+      const Y = r.draw(MM); prevY = Y;
+      // plating: yarn B through the same carrier and the same hooks, beside A
+      const off = V(0.25, 0.78, -0.78), shift = pts => pts.map(q => q.clone().add(off));   // (B lies beside A up the needle, 1.1 along it, both loops round the same stem as real plated loops do, and 0.25 across; 0.82 apart across the eyelet, so both pass it)
       if (mode === 'plating') {
         const hand = ease(seg(t, 0.975, 1));
         const mB = yarnMats[1];
         mB.active.color.set(YARN3[1].active).lerp(new THREE.Color(YARN3[1].passive), hand); mB.active.emissive.copy(mB.active.color);
-        r.plateTubes.set('new', shift(Y.nw), mB.active, undefined, CY);
-        r.plateTubes.set('old', shift(Y.old), mB.passive, undefined, CY);
+        // (B is A's path set a yarn's width off, then relaxed as A was: round the steel, kept off A and off its own fabric)
+        const pn = shift(Y.nw), po = shift(Y.old), tipB = Y.tip.clone().add(off);
+        let root = scene; while (root.parent) root = root.parent;
+        relaxYarns([pn, po], [Y.nw, Y.old, ...Y.fabric.slice(0, 2), ...Y.fabric.slice(0, 2).map(shift)], r.needles.map(n => ({ g: n.g, x: n.x, alpha: n.latch.rotation.x })), bedClearance(root),
+          (p, k) => k === 0 && (p.distanceToSquared(tipB) < 1.0 || (p.y > tipB.y + 0.5 && Math.hypot(p.x - tipB.x, p.z - tipB.z) < 0.3)), { it: 1, ds: 0.4 });
+        // (one round leaves the odd little curl where B was pushed off the steel: cut it out and smooth)
+        const tidy = q => yarnPath(uncurl(q), { ds: 0.4, smooth: 2 });
+        r.plateTubes.set('new', tidy(pn), mB.active, undefined, { ...CY, raw: true });
+        r.plateTubes.set('old', tidy(po), mB.passive, undefined, { ...CY, raw: true });
         Y.fabric.forEach((pts, k) => r.plateTubes.set('fab' + k, shift(pts), mB.passive, undefined, CY));
       } else Object.keys(r.plateTubes.all).forEach(k => r.plateTubes.hide(k));
       // the carrier for this block (or this pass) rides with it
@@ -2235,16 +2290,17 @@ export function mountCirc3D(el, hooks) {
   const FEY = UV + E.CLEAR + 1.2, FER = R + N.HB + N.RO + 1.6;
   FEED.forEach((fa, k) => {
     const g = new THREE.Group();
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 12), steel); arm.position.set(0, 0, 6); g.add(arm);
-    const eye = new THREE.Mesh(new THREE.TorusGeometry(0.8, 0.3, 8, 16), steel); eye.rotation.x = Math.PI / 2; g.add(eye);
+    // (the arm starts at the eyelet's rim, not its middle, where the yarn comes down)
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 12), steel); arm.position.set(0, 0, 7.2); g.add(arm);
+    const eye = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.28, 8, 18), steel); eye.rotation.x = Math.PI / 2; g.add(eye);
     const tag = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 1.4, 14), new THREE.MeshStandardMaterial({ color: YARN3[k].passive, roughness: 0.6 }));
-    tag.position.set(0, 0, 12.6); tag.rotation.x = Math.PI / 2; g.add(tag);
+    tag.position.set(0, 0, 13.8); tag.rotation.x = Math.PI / 2; g.add(tag);
     g.position.copy(at(fa, FER, FEY)); g.lookAt(at(fa, FER + 10, FEY)); scene.add(g);
   });
   const tubes = tubePool(scene);
   // the tube: one ring per course, built once and kept, in a group that turns with the cylinder
   const fabG = new THREE.Group(); cyl.add(fabG);
-  const RF = R - 2.6, HC = 3.9, KEEP = 22;
+  const RF = R - 3.6, HC = 3.9, KEEP = 22;      // (its outside, RF + 1.1, clear of the stems' inner faces at R - 2)
   const rings = new Map();
   const ringGeo = (c, rr) => {
     const pts = [], pitch = 2 * Math.PI / NN;
@@ -2253,7 +2309,7 @@ export function mountCirc3D(el, hooks) {
       const P3 = (da, y, dr) => at(a + da, rr + dr, y);
       pts.push(P3(-w, 0.3, -0.2), P3(-0.62 * w, -1.7, 0.2), P3(-0.85 * w, 1.0, 0.55), P3(-0.42 * w, 2.15, 0.6), P3(0, 2.5, 0.6), P3(0.42 * w, 2.15, 0.6), P3(0.85 * w, 1.0, 0.55), P3(0.62 * w, -1.7, 0.2));
     }
-    return yarnGeo(pts, RY, { closed: true, radial: 8, ds: 0.4, smooth: 3 });
+    return yarnGeo(pts, RY, { closed: true, radial: 8, ds: 0.4, smooth: 5 });   // (5: no fold where a leg turns up through the loop below)
   };
   const cam = new THREE.PerspectiveCamera(30, 16 / 9, 0.5, 700);
   const view = makeView(host, cam);
@@ -2281,32 +2337,47 @@ export function mountCirc3D(el, hooks) {
       FEED.forEach((fa, k) => { const d = wrap(a - fa); const past = d >= -0.12 ? d + 0.12 : d + 2 * Math.PI + 0.12; if (past < bd) { bd = past; best = k; } });
       const d = bd - 0.12, misses = inZone && i % 2 === 1;
       const e = misses ? 0 : camE(d);
-      const alpha = misses || e < 0.5 && d > 0.15 ? N.A_CLOSED : (d > -0.3 && d < 0.12 ? N.A_OPEN : (e > 2 ? N.A_OPEN : N.A_CLOSED));
+      // (a rising needle's loop opens its latch as it slides down past it: open from just off the verge)
+      const alpha = misses || e < 0.5 && d > 0.15 ? N.A_CLOSED : (d > -0.3 && d < 0.12 ? N.A_OPEN : (e > 0.3 ? N.A_OPEN : N.A_CLOSED));
       n.g.matrix.copy(frame(2 * Math.PI * i / NN, UV + e)); n.g.matrixWorldNeedsUpdate = true; n.latch.rotation.x = alpha;
-      return { i, a, k: best, d, e, misses };
+      return { i, a, k: best, d, e, misses, alpha };
     });
     // held loops round the verge: an arc per yarn, each needle holding the yarn of the last feeder
     // whose knock-over it passed; a needle that has just fed carries the new yarn in its hook
     const KNOCK_D = 0.22;
     const heldK = w => (w.misses || w.d >= KNOCK_D ? w.k : (w.k + 3) % 4);
-    const hookY = w => UV + w.e + HOOKY;
+    const hookY = w => UV + w.e;
     const order = W.slice().sort((p, q) => wrap(p.a - FEED[0]) - wrap(q.a - FEED[0]));
     const arcs = [];
     order.forEach(w => {
       const k = heldK(w), last = arcs[arcs.length - 1];
       if (!last || last.k !== k) arcs.push({ k, pts: [] });
-      const A = arcs[arcs.length - 1].pts, r = R + 0.9;
-      A.push(at(w.a - pitch / 2, r - 0.2, 0.0), at(w.a - 0.32 * pitch, r + 0.4, UV + 0.4), at(w.a, r + 1.0, UV + 0.9), at(w.a + 0.32 * pitch, r + 0.4, UV + 0.4));
+      const A = arcs[arcs.length - 1].pts;
+      // (Eva, Dec 8: "comb through the whole page for any clipping". The head lies in the hook's bore while
+      // the hook is at the verge or below it; once the needle rises it stays at the verge, on the stem,
+      // riding over the latch where the latch lies; between needles the yarn sinks onto the verge)
+      // A needle that has taken the new yarn knocks its old loop over: the loop stays at the verge while
+      // the needle sinks, riding up its shut latch and over the hook's top, then free above the hook.
+      const fed = !w.misses && w.d >= -0.02 && w.d < KNOCK_D;
+      const u = UV + (fed ? 0.5 : Math.min(w.e, 0.5)), ar = u - UV - w.e;   // ar: where the loop is along the needle
+      const la = w.alpha, lo = N.PIV.a + N.LATCH_L * Math.cos(la);
+      const overLatch = ar > Math.min(lo, N.PIV.a) - 0.8 && ar < Math.max(lo, N.PIV.a) + 0.6 ? N.PIV.b + (ar - N.PIV.a) * Math.tan(la) + 0.85 : -9;
+      const overHook = fed ? (Math.abs(ar) < N.RO ? N.HB + Math.sqrt(N.RO * N.RO - ar * ar) + 0.45 : ar > 0 ? lerp(N.HB + 0.45, HOOKY, clamp(ar - N.RO)) : -9) : -9;
+      const n = Math.max(HOOKY, overLatch, overHook);
+      const C = (dx, du, dn) => at(w.a + dx / (R + n + dn), R + n + dn, u + du);
+      A.push(at(w.a - pitch / 2, R + 0.15, 0.1), C(-1.05, -0.35, -0.95), C(-0.76, -0.12, -0.28), C(0, 0, 0.02), C(0.76, -0.12, -0.28), C(1.05, -0.35, -0.95));
     });
     for (let j = 0; j < 8; j++) { const a = arcs[j]; if (a && a.pts.length > 1) tubes.set('held' + j, a.pts, yM[a.k].passive); else tubes.hide('held' + j); }
     // the new yarn: in from above, through the eyelet, into the hooks that have fed, down to the verge
     FEED.forEach((fa, k) => {
       const fed = W.filter(w => w.k === k && !w.misses && w.d >= -0.02 && w.d < KNOCK_D).sort((p, q) => p.d - q.d);
-      const pts = [at(fa, FER + 12, FEY + 26), at(fa, FER, FEY)];
-      fed.slice().reverse().forEach(w => pts.push(at(w.a, R + N.HB + 0.4, hookY(w) + 0.2)));
+      // (straight down through the level eyelet, so it clears the arm the eyelet hangs from; then
+      // through each hook's bore: its centre HOOKY off the stem at the hook's own height, as on the flat bed)
+      const pts = [at(fa, FER, FEY + 26), at(fa, FER, FEY)];
+      fed.slice().reverse().forEach(w => pts.push(at(w.a, R + HOOKY, hookY(w))));
       // and on round to the first needle that has knocked over: the yarn joins its held arc
       const next = W.filter(w => w.k === k && w.d >= KNOCK_D).sort((p, q) => p.d - q.d)[0];
-      if (next) pts.push(at(next.a - pitch / 2, R + 0.7, 0.2));
+      if (next) pts.push(at(next.a - pitch / 2, R + 0.15, 0.1));
       tubes.set('new' + k, pts, yM[k].active);
     });
     // the tube: rings for the last KEEP courses; the zone's courses pull in
@@ -2400,9 +2471,11 @@ export function mountGarment3D(el, hooks) {
     const pts = [];
     for (let k = k0; k <= kEnd; k++) if (used(k, 'f')) pts.push(...loopF(xs[k]));
     if (part >= 1) {
-      pts.push(V(xs[k1] + 1.4, 0.8, -G2 / 2));                // round the end, across the gap
+      // round the end, across the gap: up over both verges and back down, in an easy turn
+      pts.push(V(xs[k1] + 1.25, 1.5, -G2 * 0.22), V(xs[k1] + 1.6, 2.1, -G2 / 2), V(xs[k1] + 1.25, 1.5, -G2 * 0.78));
       for (let k = k1; k >= k0; k--) if (used(k, 'b')) pts.push(...loopB(xs[k]));
-      pts.push(V(xs[k0] - 1.4, 0.8, -G2 / 2), pts[0].clone());
+      pts.push(V(xs[k0] - 1.25, 1.5, -G2 * 0.78), V(xs[k0] - 1.6, 2.1, -G2 / 2), V(xs[k0] - 1.25, 1.5, -G2 * 0.22));
+      pts.closed = true;                                       // (a closed tube: no doubled point where its ends meet)
     }
     return pts.length > 1 ? pts : null;
   };
@@ -2418,7 +2491,8 @@ export function mountGarment3D(el, hooks) {
     const ring = (cx, hw, py, id) => {
       const r = hw * S4, pts = [];
       for (let i = 0; i <= 48; i++) { const a = i / 48 * 2 * Math.PI; pts.push(V(gx(cx) + r * Math.cos(a), gy(py), r * Math.sin(a))); }
-      const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), 64, 0.42, 5, true), mats[id].ghost);
+      // (segments by length, ~0.9 each: at 64 the big yoke rings were drawn as straight 4-unit chords)
+      const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts, true), Math.max(64, Math.ceil(2 * Math.PI * r / 0.9)), 0.42, 5, true), mats[id].ghost);
       m.userData = { py, id }; gs.add(m); rings.push(m);
     };
     for (let py = H; py >= U; py -= 6) { ring(84, 26, py, 'B'); ring(220, 74, py, 'A'); ring(356, 26, py, 'C'); }
@@ -2447,31 +2521,37 @@ export function mountGarment3D(el, hooks) {
     const fade = 1 - S.boundOff;
     let ti = 0;
     const L = view.lab;
-    const show = (pts, id, alpha) => { const nm = 'r' + (ti++); if (pts && alpha > 0.05) tubes.set(nm, pts, mats[id].active); else tubes.hide(nm); };
+    // (alpha only decides whether a ring shows: the tubes share one material and are not faded, so the three
+    // rings and the yoke's one ring hand over at merge .5 rather than lie on top of each other)
+    const show = (pts, id, alpha) => { const nm = 'r' + (ti++); if (pts && alpha > 0.05) tubes.set(nm, pts, mats[id].active, undefined, { closed: !!pts.closed }); else tubes.hide(nm); };
     if (S.merge < 1) S.tubes.forEach((T, i) => {
-      show(ringPts(X(T.x0), X(T.x1), used, S.si === 0 ? S.castOn : 1), T.id, (1 - S.merge) * fade);
+      show(ringPts(X(T.x0), X(T.x1), used, S.si === 0 ? S.castOn : 1), T.id, S.merge < 0.5 ? fade : 0);
       L('t' + i, `${T.id} · ${T.name}`, V(X((T.x0 + T.x1) / 2), 3.2, -G2 / 2), 0, -34, S.merge < 0.5);
     }); else { show(null, 'A', 0); show(null, 'B', 0); show(null, 'C', 0); [0, 1, 2].forEach(i => L('t' + i, '', V(0, 0, 0), 0, 0, false)); }
     if (S.merge > 0) {
       const m = S.si >= 4 ? S.merged : { x0: S.tubes[0].x0, x1: S.tubes[2].x1 };
-      show(ringPts(X(m.x0), X(m.x1), used, 1 - S.boundOff * 0.999), 'A', S.merge * fade);
+      show(ringPts(X(m.x0), X(m.x1), used, 1 - S.boundOff * 0.999), 'A', S.merge >= 0.5 ? fade : 0);
       L('m', S.boundOff > 0 ? 'binding off' : 'one tube: the yoke', V(X((m.x0 + m.x1) / 2), 3.2, -G2 / 2), 0, -34, true);
     } else { show(null, 'A', 0); L('m', '', V(0, 0, 0), 0, 0, false); }
     // rib partners on the upper beds, and the join's loops travelling sideways
     const parts = [];
-    if (full && S.si === 1) S.tubes.forEach(T => xs.forEach((x, k) => { if (x >= X(T.x0) && x <= X(T.x1)) parts.push({ p: k % 2 ? V(x, UPY + 0.6, -G2 - UPZ + 0.3) : V(x, UPY + 0.6, UPZ - 0.3), id: T.id }); }));
+    if (full && S.si === 1) S.tubes.forEach(T => xs.forEach((x, k) => { if (x >= X(T.x0) && x <= X(T.x1)) parts.push({ x, side: k % 2 ? -1 : 1, up: true, id: T.id }); }));
     if (S.j > 0 && S.j < 1) [[0, 1], [2, -1]].forEach(([i, dir]) => {
       const T = S.tubes[i], xe = X(dir > 0 ? T.x1 : T.x0);
       for (let q = 0; q < 3; q++) {
         const x = xe - dir * q * 2 * PX + dir * 5 * PX * S.j;
-        parts.push({ p: full ? V(x, UPY + 0.6, q % 2 ? -G2 - UPZ + 0.3 : UPZ - 0.3) : V(x, 1.2, q % 2 ? -G2 : 0), id: T.id });
+        parts.push({ x, side: q % 2 ? -1 : 1, up: full, id: T.id, travel: true });
       }
     });
     for (let k = 0; k < 90; k++) {
       const pp = parts[k];
       if (!pp) { tubes.hide('p' + k); continue; }
-      const c = pp.p, pts = []; for (let a = 0; a <= 12; a++) { const th = a / 12 * 2 * Math.PI; pts.push(V(c.x + 0.8 * Math.cos(th), c.y + 0.8 * Math.sin(th), c.z)); }
-      tubes.set('p' + k, pts, mats[pp.id].active, RY * 0.8);
+      // (a ring round the needle's tip, which stands 0.9 out of its bed into the gap: in the plane across
+      // the needle, wide enough to clear it. Drawn before as a disc set into the bed's slab. A loop on its
+      // way sideways goes just beyond the tips, so it passes in front of the needles, not through them.)
+      const F = frameOf(pp.side, pp.up), c = F.verge.clone().add(V(pp.x, 0, 0)).addScaledVector(F.dir, pp.travel ? -1.5 : -0.45).addScaledVector(F.normal, 0.25), pts = [];
+      for (let a = 0; a < 14; a++) { const th = a / 14 * 2 * Math.PI; pts.push(c.clone().add(V(1.0 * Math.cos(th), 0, 0)).addScaledVector(F.normal, 1.0 * Math.sin(th))); }
+      tubes.set('p' + k, pts, mats[pp.id].active, RY * 0.8, { closed: true });
     }
     L('fl', full ? 'front lower bed' : 'front bed', V(xs[NN - 1] + 4, -8, 8), 26, 20, true);
     L('bl', full ? 'back lower bed' : 'back bed', V(xs[NN - 1] + 4, -8, -G2 - 8), 26, -8, true);
@@ -2552,7 +2632,7 @@ export function mountCompound3D(el, hooks) {
   const sb = new THREE.Mesh(new THREE.BoxGeometry(N.T + 0.68, 2.4, 2.3), sliderMat); sb.position.set(0, -21.2, 1.75); slider.add(sb);
   gC.add(slider);
   // step 3's loops: a loop lying in each hook; on the compound needle a second loop, A, parked round
-  // the slider's two noses, clear of the needle's own top edge
+  // the slider's two noses and the stem they ride on
   const tubes = tubePool(scene), mA = yarnMat(PAL.passive), mB = yarnMat(PAL.active);
   // a held loop: its head lies in the hook's bowl, its legs pass either side of the neck and it
   // closes below the needle (toward the fabric), so the hook runs through it
@@ -2567,7 +2647,10 @@ export function mountCompound3D(el, hooks) {
   };
   const onNoses = (y0, a) => {
     const pts = [];
-    for (let i = 0; i < 40; i++) { const q = i / 40 * Math.PI * 2; pts.push(W(y0, a + 0.15 * Math.sin(2 * q), 1.25 + 1.2 * Math.cos(q), 1.05 * Math.sin(q))); }
+    // (round the whole cross-section there, both blades and the stem between them: from the stem's
+    // underside, b -1.32 at this point of its taper, to the noses' top, b 2.0–2.2, and the blades' outer
+    // faces, x ±0.77. A loop round the noses alone passed through the blades and the stem's top edge.)
+    for (let i = 0; i < 44; i++) { const q = i / 44 * Math.PI * 2; pts.push(W(y0, a + 0.15 * Math.sin(2 * q), 0.55 + 2.5 * Math.cos(q), 1.65 * Math.sin(q))); }
     return pts;
   };
   const cam = new THREE.PerspectiveCamera(30, 16 / 9, 0.5, 400);
