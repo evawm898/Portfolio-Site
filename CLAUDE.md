@@ -13296,9 +13296,13 @@ How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`
   room for a yarn beside the stem (slot T + 0.3). The model ran the old loop's legs straight from there to the
   fabric, through the trick walls, and the relaxation squeezed them into the stem. Now (`tuckBack`) the head's
   ends stay up on the bed's top and the legs come over the knock-over edge (`legsAndHead`'s `via`). Animation 2
-  clash frames 9 -> 1. Known: that one, at t .775, where the carrier's feed sweeps across a needle still raised
-  for transfer (a 2.2 mm one-frame snap: the yarn has to change sides of the steel); the gate's step check
-  measures the model, not the drawn path.
+  clash frames 9 -> 1. **The transfer snap** (Eva, Dec 8: "fix the animation 2 transfer snap too"): the carrier
+  reaches each needle at τ .40, when a transferring needle stands raised across the gap under it; its float was
+  laid low in the gap, under the stem, so the yarn from the carrier had to cross the raised stem as the carrier
+  moved on, and the relaxation flipped it from one side to the other in one frame (2.2 mm). Now (`xferFloat`) it
+  is laid over the stem (`XO_U` 12, `XO_N` 3.2: under the carrier, clear of the hook's top) and drops low into the
+  gap over τ .66–.84, once the hook is home. Animation 2 clash frames 0; largest drawn step 1.82 (the knit
+  needle's old loop, as before). The gate's step check measures the model, not the drawn path.
   The bend over the knock-over edge stays sharp: it is a 45° knife edge, the yarn turns about 135° round it.
   ~29 ms a frame with relaxing (12 without).
   **Animation 1:** the cam track panel and the separate cut panel are hidden (Eva: confusing for now); a "Side view,

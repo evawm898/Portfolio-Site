@@ -626,6 +626,8 @@ const lerpThru = (A, B, k) => ({ L: A.L.clone().lerp(B.L, k), R: A.R.clone().ler
 // a float: the yarn passing a needle that took none, on the gap side of its hook
 const FLOAT = x => [FP(x - 1.5, -0.7, 1.05), FP(x + 1.5, -0.7, 1.05)];
 // (with a back bed, its hooks reach into the gap too: the float crosses at mid-gap, under both beds' hooks)
+// (over a needle raised to transfer: above its stem, under the carrier, clear of the hook's top, N.HB + N.RO)
+const XO_U = 12, XO_N = 3.2;
 const FLOAT_MID = x => [FP(x - 1.5, 2.0, GAP / 2 - W0), FP(x + 1.5, 2.0, GAP / 2 - W0)];
 // THE FABRIC (Eva, Dec 6: "the yarns clip into each other"). Every course in the fabric is one
 // parametric jersey course: x = x0 + P/2π (s + JA sin 2s), down the gap d = D − JB cos s, through the
@@ -1123,7 +1125,19 @@ export function knitRow(scene, opts) {
     const overHook = w => [NF(w.x - 1.2, w.Cu - 0.2, N.HB + N.RO + RY * 0.7), NF(w.x + 1.2, w.Cu - 0.2, N.HB + N.RO + RY * 0.7)];
     // (past a transferring needle the float drops low in the gap, under the loop crossing to the back hook;
     // its far end follows the loop over to that hook, BACK_DX to the side, so it stays outside the loop's leg)
-    const missed = w => (w.a === 'knit' && st.takedown === false ? overHook(w) : w.a === 'transfer' ? [FP(w.x - 1.5, 1.6, 1.5), FP(w.x + 1.5 + BACK_DX * ease(seg(w.tau, 0.52, 0.72)), 1.6, 1.5)] : opts.back ? FLOAT_MID(w.x) : FLOAT(w.x));
+    // (a needle raised to transfer stands across the gap under the carrier: the yarn the carrier lays past
+    // it goes OVER its stem, clear of its hook, and drops low into the gap only once the needle is nearly
+    // home; laid under it, the yarn from the carrier had to cross the raised stem; Eva, Dec 8: the transfer snap)
+    const xferFloat = w => {
+      const fx = BACK_DX * ease(seg(w.tau, 0.52, 0.72));
+      const low = [FP(w.x - 1.5, 1.6, 1.5), FP(w.x + 1.5 + fx, 1.6, 1.5)];
+      // (it stays up while the hook is out past 4 mm, τ < .66, then drops over the needle's last way home)
+      const ov = 1 - smoothstep(0.66, 0.84, w.tau);
+      if (ov <= 0) return low;
+      const hi = [NF(w.x - 1.5, XO_U, XO_N), NF(w.x + 1.5 + fx, XO_U, XO_N)];
+      return low.map((p, i) => p.lerp(hi[i], ov));
+    };
+    const missed = w => (w.a === 'knit' && st.takedown === false ? overHook(w) : w.a === 'transfer' ? xferFloat(w) : opts.back ? FLOAT_MID(w.x) : FLOAT(w.x));
     const ends = w => {
       if (!w.takes || !w.fed) { const f = missed(w); return [f[0], f[1]]; }
       const h = newHead(w); return [h[0], h[4]];
