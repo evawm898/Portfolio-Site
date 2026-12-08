@@ -930,7 +930,7 @@ const vergeGap = (xa, xb, ea = 0.35, eb = 0.35) => { const out = []; for (let s 
 const sagGap = (A, B) => { const out = []; for (let s = Math.PI / 2 + JS; s < 1.5 * Math.PI - 1e-6; s += JS) { const f = (s - Math.PI / 2) / Math.PI; const p = A.clone().lerp(B, f); p.y -= 0.6 * Math.sin(f * Math.PI); out.push(p); } return out; };
 // left leg (through the loop below) -> head -> right leg
 const U_DIR = V(0, S45, -S45), N_DIR = V(0, S45, S45);
-function legsAndHead(pts, head, thru, spread = 0, sink = 0, out = 0, gap = 0) {
+function legsAndHead(pts, head, thru, spread = 0, sink = 0, out = 0, gap = 0, via = null) {
   // each leg runs in one sweep from the loop below up to the head: no point doubles back
   // (spread: a loop stretched over the hook; its legs bow outward and come straight down in front of
   // the verge before turning back into the gap, clear of the new yarn passing through and over them)
@@ -938,9 +938,10 @@ function legsAndHead(pts, head, thru, spread = 0, sink = 0, out = 0, gap = 0) {
   const drop = (p, s) => { const d = p.clone().addScaledVector(U_DIR, -0.9 * spread).addScaledVector(N_DIR, 0.15 * spread); d.x += s * out; return d; };
   // (sink: how far a loop stacked on another's needle keeps its legs behind that loop's legs)
   // (gap: how far the legs' middles stand out into the gap, past a loop held under this one)
-  if (thru) { const m = head[0].clone().lerp(thru.L, 0.5).addScaledVector(N_DIR, -sink).addScaledVector(U_DIR, gap); m.x -= spread * 0.3 + out; pts.push(thru.L, m); if (spread > 0) pts.push(drop(head[0], -1)); }
+  // (via: { L, R, k } a point each leg passes on its way, k of the way from its usual middle)
+  if (thru) { const m = head[0].clone().lerp(thru.L, 0.5).addScaledVector(N_DIR, -sink).addScaledVector(U_DIR, gap); m.x -= spread * 0.3 + out; if (via) m.lerp(via.L, via.k); pts.push(thru.L, m); if (spread > 0) pts.push(drop(head[0], -1)); }
   pts.push(...head);
-  if (thru) { const m = head[4].clone().lerp(thru.R, 0.5).addScaledVector(N_DIR, -sink).addScaledVector(U_DIR, gap); m.x += spread * 0.3 + out; if (spread > 0) pts.push(drop(head[4], 1)); pts.push(m, thru.R); }
+  if (thru) { const m = head[4].clone().lerp(thru.R, 0.5).addScaledVector(N_DIR, -sink).addScaledVector(U_DIR, gap); m.x += spread * 0.3 + out; if (via) m.lerp(via.R, via.k); if (spread > 0) pts.push(drop(head[4], 1)); pts.push(m, thru.R); }
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -1036,11 +1037,21 @@ export function knitRow(scene, opts) {
       return pts;
     };
     // the held course: on the needles, then knocked over, then taken down into the fabric
+    // (how far a tuck's hook, with both loops in it, has drawn back behind the verge: 0 at rest, 1 well behind)
+    const tuckBack = h => smoothstep(UV, UV - 1.2, h.ul);
     const oldHead = w => {
       const h = w.held;
       if (w.a === 'transfer') return xferHead(w);
       // a tuck: the new yarn comes to lie in the hook beside it, so it makes room toward the stem
-      if (w.a === 'tuck') return h.mode === 'hook' ? headInHook(w.x, h.ul - 0.42 * w.ih, HOOKY) : headOnNeedle(w.x, h.ul - 0.42 * w.ih, h.crest);
+      if (w.a === 'tuck') {
+        if (h.mode !== 'hook') return headOnNeedle(w.x, h.ul - 0.42 * w.ih, h.crest);
+        // (drawn back behind the verge with the tuck loop, the hook is down in its trick: the loop's ends
+        // stay up on the bed's top, over the trick walls, not down beside the stem, where there is no
+        // room for a yarn; Eva, Dec 8: the tuck needle clipping)
+        const hd = headInHook(w.x, h.ul - 0.42 * w.ih, HOOKY), v = tuckBack(h);
+        if (v > 0) for (const i of [0, 4]) { const p = hd[i]; hd[i] = NF(p.x, (p.y - p.z) * S45, lerp((p.y + p.z) * S45, HOOKY + 0.05, v)); }
+        return hd;
+      }
       if (h.mode === 'hook') return headRound(w.x, h.ul, HOOKY);
       // knocked over: it drops off the hook into the gap, where it lies as the top course of the fabric
       // (it swings out round the knock-over edge on the way, rather than cutting through the new yarn)
@@ -1087,7 +1098,10 @@ export function knitRow(scene, opts) {
         // yarn) while the head swings out into the gap, and let go only as the new loop is drawn down
         const ko = h.mode === 'off' && w.draws;
         const sp = wide * (ko ? 1 - koLet(w.q) : 1 - (h.kp ?? 0));
-        legsAndHead(pts, oldHead(w), jThru(w.x, Dc(1, w.k)), sp, 0, ko ? KO_OUT * (w.wait ?? 0) : 0);
+        // (a tuck's loop, its hook drawn back behind the verge: its legs come up over the knock-over edge to it)
+        const tb = w.a === 'tuck' && h.mode === 'hook' ? tuckBack(h) : 0;
+        const via = tb > 0 ? { L: NF(w.x - 1.1, 0.3, 0.45), R: NF(w.x + 1.1, 0.3, 0.45), k: tb } : null;
+        legsAndHead(pts, oldHead(w), jThru(w.x, Dc(1, w.k)), sp, 0, ko ? KO_OUT * (w.wait ?? 0) : 0, 0, via);
       });
       pts.push(...jEdge(W[NW - 1].x, Dc(1, W[NW - 1].k), 1));
       return pts;

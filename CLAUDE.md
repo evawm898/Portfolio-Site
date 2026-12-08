@@ -13291,9 +13291,14 @@ How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`
   are round (`headRound`). Back beds hidden from view hold no yarn off (`bedClearance`). Measured (scratchpad
   `a1all`, `a2all`, `smooth1`: drawn paths, t step .005): Animation 1 clash frames 0 in both passes (committed
   version 25 of 101); bends sharper than 60° over ±0.6 mm in 15 of 357 sampled tubes (was 26); Animation 6
-  19 frames (was 24, untouched). Known: Animation 2 still has 9 frames of tuck-needle contact at t .55–.65, and
-  one 2.2 mm one-frame snap at t .776 where the carrier's feed sweeps across a needle still raised for transfer
-  (the yarn has to change sides of the steel); the gate's step check measures the model, not the drawn path.
+  19 frames (was 24, untouched). **The tuck's held loop** (Eva, Dec 8: "fix the animation 2 tuck needle
+  clipping"): drawn back behind the verge with the tuck loop, the hook is down in its trick, where there is no
+  room for a yarn beside the stem (slot T + 0.3). The model ran the old loop's legs straight from there to the
+  fabric, through the trick walls, and the relaxation squeezed them into the stem. Now (`tuckBack`) the head's
+  ends stay up on the bed's top and the legs come over the knock-over edge (`legsAndHead`'s `via`). Animation 2
+  clash frames 9 -> 1. Known: that one, at t .775, where the carrier's feed sweeps across a needle still raised
+  for transfer (a 2.2 mm one-frame snap: the yarn has to change sides of the steel); the gate's step check
+  measures the model, not the drawn path.
   The bend over the knock-over edge stays sharp: it is a 45° knife edge, the yarn turns about 135° round it.
   ~29 ms a frame with relaxing (12 without).
   **Animation 1:** the cam track panel and the separate cut panel are hidden (Eva: confusing for now); a "Side view,
