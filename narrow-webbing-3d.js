@@ -5,21 +5,32 @@
 //
 // ONE MODEL. Nothing here keeps its own idea of the weaving. The loom view is drawn from the very
 // state the 2D drawings use: cycleState() in narrow-webbing-engine.js, handed over by Animation 1's
-// player on every frame (scrubber, stage buttons and Play all reach it). The band view is drawn
-// from Animation 4's own state (single / double weft, density, insertions laid, the loop).
+// player on every frame (scrubber, stage buttons, Play, the speed and step buttons all reach it). The
+// band view is drawn from Animation 4's own state (single / double weft, density, insertions laid,
+// the loop).
 // COORDINATES: X = the engine's top-view x / 10 (across the tape), Z = the engine's top-view y / 10
 // (back of the machine at Z = 0, take-off toward +Z), Y = up out of the cloth (the side slice's
 // vertical).
 //
-// THE WEFT NEEDLE swings on an arc, as it does on the machine: its tip runs on a circle through the
-// rest position outside the tape and the full insertion over the latch needle, bowing toward the
-// reed in between, and the needle itself is curved to that circle, so its whole body follows the
-// tip through the shed. The tip's position across the tape is the engine's xt.
+// NO YARN PASSES THROUGH ANOTHER. Every yarn is a tube round a centreline, and the centrelines are
+// built to keep their tubes apart:
+//  · a warp end is a curve y(z) in its own plane x = X(i): a base (back of the machine, its heald,
+//    a plateau over or under each pair of picks, cosine runs between) PUSHED clear of every weft
+//    point and of the weft needle near that plane, to the side the weave puts it on. The push is a
+//    circle of the summed radii (plus a margin) round each obstacle, so the tubes never overlap.
+//  · the weft is ONE continuous yarn, as on the machine: oldest pair, turn, next pair, ..., the
+//    hairpin in the shed, the needle's eye, the weft guide. Its two legs lie s apart (> 2 radii).
+//  · the knitted chain alternates in height: a loop runs low where the newer loop's head lies over
+//    it and high where the older loop's legs pass under, so neighbouring loops never share space.
+//  · the weft needle is a thin upright blade with a ring eye at its tip; the legs ride beside it,
+//    one each side, and the hairpin passes through the ring. The latch needle hooks from below: the
+//    new loop dips under the blade while the blade is still over it.
+// clearance() measures all of it on the drawn centrelines (yarn-yarn, and yarn against the weft
+// needle) and the page gate holds it at every state of the cycle.
 //
 // COLOUR (the page's key, DESIGN.md rule 6): warp petrol; weft 1 plum, solid; weft 2 indigo, drawn
-// as a DASHED tube; binding warp petrol, dashed; elastic dashed. Steel parts are neutral. Every view
-// names its parts in words, so colour is never the only cue. Colours are read from the page's own
-// tokens, so the 3D cannot drift from the 2D.
+// as a DASHED tube; binding warp petrol, dashed. Steel parts are neutral. Every part has a NAME:
+// hover (or tap) shows it, a click picks it out and fades the rest, and the readout says what it does.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clamp, lerp, ease, seg } from './knitting-machines.js';
@@ -27,6 +38,7 @@ import { clamp, lerp, ease, seg } from './knitting-machines.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const K = 0.1;                                   // engine px -> scene units
 const tok = (name, fb) => { const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim(); return v || fb; };
+const sstep = t => { t = clamp(t); return t * t * (3 - 2 * t); };
 
 export function webglOK() {
   try {
@@ -45,31 +57,155 @@ const pal = () => (PAL ??= {
   steel: '#c9cfd1', steelDark: '#7f8a8d', frame: '#4a5356', rail: '#5c6669',
 });
 // materials are per view: a material is tied to the renderer (WebGL context) that compiled it
-const mat = (MATS, key, color, o = {}) => (MATS[key] ??= new THREE.MeshStandardMaterial({ color: new THREE.Color(color), roughness: o.rough ?? 0.7, metalness: o.metal ?? 0, emissive: new THREE.Color(color), emissiveIntensity: o.glow ?? 0.14, transparent: o.op != null, opacity: o.op ?? 1 }));
+const mat = (MATS, key, color, o = {}) => (MATS[key] ??= new THREE.MeshStandardMaterial({ color: new THREE.Color(o.vc ? '#ffffff' : color), vertexColors: !!o.vc, roughness: o.rough ?? 0.7, metalness: o.metal ?? 0, emissive: new THREE.Color(color), emissiveIntensity: o.glow ?? 0.14, transparent: o.op != null, opacity: o.op ?? 1 }));
+
+// ------------------------------------------------------------------------------------------------
+// GEOMETRY HELPERS
+// ------------------------------------------------------------------------------------------------
+// a centreline as y(z) in one plane: lead-in anchors (linear), then plateaus round groups (cosine runs
+// between them), then a cosine run down to `endY` over `zTail` and flat after it.
+function profile(lead, groups, PL, zTail, endY = 0) {
+  return z => {
+    if (!groups.length) {
+      for (let k = 0; k + 1 < lead.length; k++) if (z <= lead[k + 1][0]) return lerp(lead[k][1], lead[k + 1][1], clamp((z - lead[k][0]) / ((lead[k + 1][0] - lead[k][0]) || 1)));
+      const l = lead[lead.length - 1]; return lerp(l[1], endY, sstep((z - l[0]) / 2));
+    }
+    const g0 = groups[0], a0 = g0.z - (g0.pl ?? PL);
+    if (z < a0) {
+      const pts = lead.concat([[a0, g0.v]]);
+      for (let k = 0; k + 1 < pts.length; k++) if (z <= pts[k + 1][0]) return lerp(pts[k][1], pts[k + 1][1], clamp((z - pts[k][0]) / ((pts[k + 1][0] - pts[k][0]) || 1)));
+    }
+    for (let k = 0; k < groups.length; k++) {
+      const g = groups[k], pl = g.pl ?? PL;
+      if (z <= g.z + pl) return g.v;
+      const n = groups[k + 1];
+      if (!n) { const t = (z - (g.z + pl)) / zTail; return lerp(g.v, endY, sstep(t)); }
+      const b = n.z - (n.pl ?? PL);
+      if (z < b) { const t = (z - (g.z + pl)) / Math.max(1e-6, b - (g.z + pl)); return g.v + (n.v - g.v) * (1 - Math.cos(Math.PI * t)) / 2; }
+    }
+    return endY;
+  };
+}
+// push a value y at z clear of round obstacles {z, y, c, side}: side +1 keeps it above, -1 below
+function pushY(y, z, obs) {
+  for (const o of obs) {
+    const dz = z - o.z; if (dz <= -o.c || dz >= o.c) continue;
+    const h = Math.sqrt(o.c * o.c - dz * dz);
+    if (o.side > 0) { if (y < o.y + h) y = o.y + h; } else if (y > o.y - h) y = o.y - h;
+  }
+  return y;
+}
+// a curve along x: z and y as functions of x, sampled from a to b
+function alongX(a, b, zf, yf, step = 0.15) {
+  const n = Math.max(1, Math.ceil(Math.abs(b - a) / step)), out = [];
+  for (let k = 0; k <= n; k++) { const x = lerp(a, b, k / n); out.push(V(x, yf(x), zf(x))); }
+  return out;
+}
+function bezier(p0, p1, p2, p3, n = 18) {
+  const out = [];
+  for (let k = 0; k <= n; k++) {
+    const t = k / n, u = 1 - t, a = u * u * u, b = 3 * u * u * t, c = 3 * u * t * t, d = t * t * t;
+    out.push(V(a * p0.x + b * p1.x + c * p2.x + d * p3.x, a * p0.y + b * p1.y + c * p2.y + d * p3.y, a * p0.z + b * p1.z + c * p2.z + d * p3.z));
+  }
+  return out;
+}
+function arcLen(pts) { const s = [0]; for (let i = 1; i < pts.length; i++) s.push(s[i - 1] + pts[i].distanceTo(pts[i - 1])); return s; }
+function resample(pts, n) {
+  const s = arcLen(pts), T = s[s.length - 1] || 1, out = []; let j = 1;
+  for (let k = 0; k < n; k++) {
+    const d = T * k / (n - 1); while (j < s.length - 1 && s[j] < d) j++;
+    const t = clamp((d - s[j - 1]) / Math.max(1e-9, s[j] - s[j - 1])); out.push(pts[j - 1].clone().lerp(pts[j], t));
+  }
+  return out;
+}
+const join = (...parts) => { const out = []; for (const p of parts) for (const q of p) if (!out.length || out[out.length - 1].distanceToSquared(q) > 1e-10) out.push(q); return out; };
+
+// ------------------------------------------------------------------------------------------------
+// CLEARANCE: the smallest gap between tube surfaces, over every pair of yarns (and each yarn with
+// itself, beyond a stretch of its own length), and every yarn against the solids (the weft needle).
+// ------------------------------------------------------------------------------------------------
+function segDist(p1, q1, p2, q2) {
+  const d1x = q1.x - p1.x, d1y = q1.y - p1.y, d1z = q1.z - p1.z, d2x = q2.x - p2.x, d2y = q2.y - p2.y, d2z = q2.z - p2.z;
+  const rx = p1.x - p2.x, ry = p1.y - p2.y, rz = p1.z - p2.z;
+  const a = d1x * d1x + d1y * d1y + d1z * d1z, e = d2x * d2x + d2y * d2y + d2z * d2z, f = d2x * rx + d2y * ry + d2z * rz;
+  let s, t;
+  if (a < 1e-12 && e < 1e-12) { s = t = 0; }
+  else if (a < 1e-12) { s = 0; t = clamp(f / e); }
+  else {
+    const c = d1x * rx + d1y * ry + d1z * rz;
+    if (e < 1e-12) { t = 0; s = clamp(-c / a); }
+    else {
+      const b = d1x * d2x + d1y * d2y + d1z * d2z, den = a * e - b * b;
+      s = den > 1e-12 ? clamp((b * f - c * e) / den) : 0;
+      t = (b * s + f) / e;
+      if (t < 0) { t = 0; s = clamp(-c / a); } else if (t > 1) { t = 1; s = clamp((b - c) / a); }
+    }
+  }
+  const x = rx + d1x * s - d2x * t, y = ry + d1y * s - d2y * t, z = rz + d1z * s - d2z * t;
+  return { d: Math.sqrt(x * x + y * y + z * z), s, t };
+}
+export function clearance(yarns, solids = [], selfSkip = 1.3) {
+  const C = 0.9, H = new Map(), segs = [];
+  for (const y of yarns) {
+    const s = arcLen(y.pts);
+    for (let i = 0; i + 1 < y.pts.length; i++) segs.push({ y, a: y.pts[i], b: y.pts[i + 1], s0: s[i], s1: s[i + 1] });
+  }
+  const key = (i, j, k) => `${i},${j},${k}`;
+  const cells = g => {
+    const r = g.y.r, out = [];
+    const x0 = Math.floor((Math.min(g.a.x, g.b.x) - r) / C), x1 = Math.floor((Math.max(g.a.x, g.b.x) + r) / C);
+    const y0 = Math.floor((Math.min(g.a.y, g.b.y) - r) / C), y1 = Math.floor((Math.max(g.a.y, g.b.y) + r) / C);
+    const z0 = Math.floor((Math.min(g.a.z, g.b.z) - r) / C), z1 = Math.floor((Math.max(g.a.z, g.b.z) + r) / C);
+    for (let i = x0; i <= x1; i++) for (let j = y0; j <= y1; j++) for (let k = z0; k <= z1; k++) out.push(key(i, j, k));
+    return out;
+  };
+  segs.forEach((g, n) => { g.cells = cells(g); for (const h of g.cells) { let L = H.get(h); if (!L) H.set(h, L = []); L.push(n); } });
+  let min = Infinity, worst = null, checked = 0;
+  const stamp = new Int32Array(segs.length).fill(-1);
+  segs.forEach((g, n) => {
+    for (const h0 of g.cells) {
+      const L = H.get(h0);
+      for (const m of L) {
+        if (m <= n || stamp[m] === n) continue; stamp[m] = n;
+        const h = segs[m];
+        if (h.y === g.y) { const ds = Math.max(h.s0 - g.s1, g.s0 - h.s1); if (ds < selfSkip) continue; }
+        const q = segDist(g.a, g.b, h.a, h.b), gap = q.d - g.y.r - h.y.r; checked++;
+        if (gap < min) { min = gap; worst = { a: g.y.name, b: h.y.name, at: g.a.clone().lerp(g.b, q.s).toArray().map(v => +v.toFixed(2)) }; }
+      }
+    }
+  });
+  // yarn points against solids (each a signed-distance function of a point)
+  for (const S of solids) for (const y of yarns) for (const p of y.pts) {
+    const gap = S.dist(p) - y.r; if (gap < min) { min = gap; worst = { a: y.name, b: S.name, at: p.toArray().map(v => +v.toFixed(2)) }; }
+  }
+  return { min: +min.toFixed(4), worst, checked };
+}
 
 // ------------------------------------------------------------------------------------------------
 // ONE VIEW: a WebGL canvas, a label layer, orbit (drag), zoom (wheel / pinch), pan (right drag or
-// two fingers), named camera stops the camera flies to, and Reset.
+// two fingers), named camera stops the camera flies to, Reset, and PICKING: hover names a part,
+// a click picks it out (the rest fade) and the readout says what it is and does.
 // ------------------------------------------------------------------------------------------------
 function makeView(host, o) {
   const canvas = host.querySelector('canvas'), svg = host.querySelector('svg.nw3d__labels');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true });
   renderer.setClearColor(new THREE.Color(pal().ground), 1);
   const scene = new THREE.Scene();
-  const cam = new THREE.PerspectiveCamera(o.fov || 32, 1.6, 0.05, 400);
+  const cam = new THREE.PerspectiveCamera(o.fov || 32, 1.6, 0.03, 400);
   scene.add(new THREE.HemisphereLight(0xffffff, 0x223030, 1.05));
   const key = new THREE.DirectionalLight(0xffffff, 1.5); key.position.set(-20, 40, 30); scene.add(key);
   const rim = new THREE.DirectionalLight(0xffffff, 0.55); rim.position.set(25, 15, -30); scene.add(rim);
   const controls = new OrbitControls(cam, canvas);
   controls.enableDamping = false; controls.enableZoom = true; controls.enablePan = true; controls.zoomToCursor = true;
-  controls.minDistance = o.minDist || 1.5; controls.maxDistance = o.maxDist || 160;
-  const v = { host, scene, cam, controls, renderer, frames: 0, flying: null, draw: null, labels: [] };
+  controls.minDistance = o.minDist || 0.6; controls.maxDistance = o.maxDist || 160;
+  const v = { host, scene, cam, controls, renderer, frames: 0, flying: null, draw: null, labels: [], sel: null, hover: null, steel: [] };
   // a camera move made here is not the visitor's: it must not clear the stop it is flying to
   let selfMove = false;
   const upd = () => { selfMove = true; controls.update(); selfMove = false; };
+  const stopOf = name => { const s = o.stops[name]; return s && s.at ? { ...s, ...s.at() } : s; };   // a stop may follow a moving part
   const setStop = s => { cam.position.copy(V(...s.pos)); controls.target.copy(V(...s.target)); upd(); };
   v.go = (name, instant) => {
-    const s = o.stops[name]; if (!s) return;
+    const s = stopOf(name); if (!s) return;
     v.stop = name;
     if (instant || matchMedia('(prefers-reduced-motion: reduce)').matches) { setStop(s); v.render(); return; }
     const p0 = cam.position.clone(), t0 = controls.target.clone(), t1 = performance.now();
@@ -105,29 +241,94 @@ function makeView(host, o) {
     L.l.setAttribute('x1', sx); L.l.setAttribute('y1', sy); L.l.setAttribute('x2', tx); L.l.setAttribute('y2', ty + (dy < 0 ? 3 : -10));
     L.t.setAttribute('x', tx); L.t.setAttribute('y', ty); L.t.setAttribute('text-anchor', dx < 0 ? 'end' : 'start');
   };
+  // picking: every mesh may carry userData { id, name, info }; the steel parts are registered once
+  const dimOf = new Map(), hiOf = new Map();
+  const dim = m => { let d = dimOf.get(m); if (!d) { d = m.clone(); d.transparent = true; d.opacity = 0.13; d.depthWrite = false; d.emissiveIntensity = 0.02; dimOf.set(m, d); } return d; };
+  const hi = m => { let d = hiOf.get(m); if (!d) { d = m.clone(); d.emissiveIntensity = 0.6; hiOf.set(m, d); } return d; };
+  v.pickables = () => [];
+  v.addSteel = (obj, id, name, info) => { obj.traverse(m => { if (m.isMesh) { m.userData = { id, name, info, base: m.material }; v.steel.push(m); } }); };
+  const applySel = () => {
+    for (const m of v.pickables()) {
+      const base = m.userData.base || m.material; m.userData.base = base;
+      m.material = !v.sel ? base : m.userData.id === v.sel ? hi(base) : dim(base);
+    }
+  };
+  // hover tip and the readout under the view
+  const tip = document.createElement('div'); tip.className = 'nw3d__tip'; tip.hidden = true; host.appendChild(tip);
+  const wrap = host.closest('.nw3d'), out = document.createElement('p');
+  out.className = 'km-readout nw3d__part'; out.setAttribute('aria-live', 'polite');
+  const IDLE = '<span class="km-dim">Point at a yarn or a part to name it; click it to pick it out.</span>';
+  out.innerHTML = IDLE;
+  wrap.querySelector('.nw3d__bar')?.after(out);
+  let lastSaid = IDLE;
+  const say = (u, gone) => {
+    const s = gone ? `<b>${v.selName}</b> <span class="km-dim">is not in this frame; it comes back as the cycle runs. Click empty space to clear.</span>`
+      : u ? `<b>${u.name}</b>${u.info ? ` &middot; ${u.info}` : ''} <span class="km-dim">Click it again, or empty space, to clear.</span>` : IDLE;
+    if (s !== lastSaid) { out.innerHTML = s; lastSaid = s; }
+  };
   v.render = () => {
     if (!v.cw && !v.resize()) return;
     for (const L of Object.values(LAB)) L.used = false;
     v.draw && v.draw(v);
+    applySel();
     for (const L of Object.values(LAB)) if (!L.used) L.g.style.display = 'none';
     renderer.render(scene, cam); v.frames++;
+    if (v.sel) { const m = v.pickables().find(x => x.visible && x.userData.id === v.sel); if (m) say(m.userData); else say(null, true); }
   };
   controls.addEventListener('change', () => { if (!selfMove) { v.stop = null; cancelAnimationFrame(v.flying); } v.render(); });
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (v.resize()) v.render(); }).observe(host);
-  v.resize(); setStop(o.stops[o.start]); v.stop = o.start;
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  v.pickAt = (cx, cy) => {
+    const r = canvas.getBoundingClientRect();
+    ndc.set(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+    ray.setFromCamera(ndc, cam);
+    const hits = ray.intersectObjects(v.pickables().filter(m => m.visible && m.userData.id), false);
+    return hits.length ? hits[0].object.userData : null;
+  };
+  v.select = id => {
+    v.sel = id || null;
+    const m = id && v.pickables().find(x => x.userData.id === id); v.selName = m ? m.userData.name : '';
+    say(m ? m.userData : null); v.render();
+  };
+  const showTip = (u, cx, cy) => {
+    if (!u) { tip.hidden = true; v.hover = null; return; }
+    const r = host.getBoundingClientRect();
+    tip.textContent = u.name; tip.hidden = false; v.hover = u.id;
+    const x = clamp(cx - r.left + 14, 4, Math.max(4, r.width - tip.offsetWidth - 4)), y = clamp(cy - r.top + 14, 4, Math.max(4, r.height - tip.offsetHeight - 4));
+    tip.style.left = x + 'px'; tip.style.top = y + 'px';
+  };
+  v.hoverAt = (cx, cy) => showTip(v.pickAt(cx, cy), cx, cy);
+  let down = null, hoverRaf = 0;
+  canvas.addEventListener('pointerdown', e => { down = { x: e.clientX, y: e.clientY, b: e.button }; tip.hidden = true; });
+  canvas.addEventListener('pointerup', e => {
+    if (!down) return; const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y); const b = down.b; down = null;
+    if (moved > 5 || b !== 0) return;
+    const u = v.pickAt(e.clientX, e.clientY);
+    v.select(u && u.id !== v.sel ? u.id : null);
+    if (u && e.pointerType !== 'mouse') showTip(u, e.clientX, e.clientY);
+  });
+  canvas.addEventListener('pointermove', e => {
+    if (down || e.pointerType !== 'mouse') return;
+    cancelAnimationFrame(hoverRaf);
+    const cx = e.clientX, cy = e.clientY;
+    hoverRaf = requestAnimationFrame(() => showTip(v.pickAt(cx, cy), cx, cy));
+  });
+  canvas.addEventListener('pointerleave', () => { tip.hidden = true; v.hover = null; });
+  v.resize(); setStop(stopOf(o.start)); v.stop = o.start;
   // the stop buttons and Reset
-  const bar = host.parentElement.querySelector('[data-nw3d-stops]');
+  const bar = wrap.querySelector('[data-nw3d-stops]');
   if (bar) {
     bar.innerHTML = Object.entries(o.stops).map(([k, s]) => `<button type="button" class="km-btn" data-nw3d-stop="${k}" aria-pressed="${k === o.start}">${s.name}</button>`).join('');
     bar.addEventListener('click', e => { const b = e.target.closest('[data-nw3d-stop]'); if (!b) return; v.go(b.dataset.nw3dStop); bar.querySelectorAll('[data-nw3d-stop]').forEach(x => x.setAttribute('aria-pressed', String(x === b))); });
   }
-  const lb = host.parentElement.querySelector('[data-nw3d-labels]');
+  const lb = wrap.querySelector('[data-nw3d-labels]');
   if (lb) lb.addEventListener('click', () => { v.showLabels = v.showLabels === false; lb.setAttribute('aria-pressed', String(v.showLabels !== false)); v.render(); });
+  wrap.querySelector('[data-nw3d-reset]')?.addEventListener('click', () => { v.select(null); v.go(o.start); wrap.querySelectorAll('[data-nw3d-stop]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.nw3dStop === o.start))); });
   return v;
 }
 
 // ------------------------------------------------------------------------------------------------
-// YARN: a tube through points; a dashed yarn is the same tube cut into runs with gaps
+// YARN TUBES: a tube through points; a dashed yarn is the same tube cut into runs with gaps
 // ------------------------------------------------------------------------------------------------
 class Poly extends THREE.Curve {
   constructor(pts) { super(); this.p = pts; const L = [0]; for (let i = 1; i < pts.length; i++) L.push(L[i - 1] + pts[i].distanceTo(pts[i - 1])); this.L = L; this.T = L[L.length - 1] || 1; }
@@ -136,189 +337,365 @@ class Poly extends THREE.Curve {
     const k = (d - L[i - 1]) / Math.max(1e-9, L[i] - L[i - 1]); return out.copy(this.p[i - 1]).lerp(this.p[i], clamp(k));
   }
 }
-function smoothPts(pts, n = 6) {
-  if (pts.length < 3) return pts;
-  const c = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
-  return c.getPoints(Math.max(8, pts.length * n));
-}
-// a pool of meshes: geometry rebuilt in place each frame, meshes reused
+// a pool of meshes: geometry rebuilt in place each frame, meshes reused. A dashed yarn is ONE tube
+// coloured in runs (its colour, then a dark gap), so its surface stays closed: no open ends to see
+// into. Caps (spheres) close the true ends of a yarn.
+const CAP = new THREE.SphereGeometry(1, 12, 8);
 function pool(scene) {
-  const all = []; let used = 0;
+  const all = [], caps = []; let used = 0, cu = 0;
+  const gapCol = new THREE.Color(), onCol = new THREE.Color();
   return {
-    begin() { used = 0; },
-    tube(pts, r, material, o = {}) {
+    begin() { used = 0; cu = 0; },
+    tube(pts, r, material, data = {}, o = {}) {
       if (pts.length < 2) return;
-      const sp = o.raw ? pts : smoothPts(pts, o.k || 6);
-      const runs = [];
+      let m = all[used];
+      if (!m) { m = new THREE.Mesh(new THREE.BufferGeometry(), material); scene.add(m); all.push(m); }
+      m.geometry.dispose();
+      const curve = new Poly(pts), seg = Math.max(2, pts.length - 1), rad = 8;
+      const geo = new THREE.TubeGeometry(curve, seg, r, rad, false);
       if (o.dash) {
-        const c = new Poly(sp), on = o.dash[0], off = o.dash[1];
-        for (let d = 0; d < c.T; d += on + off) { const a = d / c.T, b = Math.min(1, (d + on) / c.T); const q = []; for (let j = 0; j <= 4; j++) q.push(c.getPoint(lerp(a, b, j / 4))); runs.push(q); }
-      } else runs.push(sp);
-      for (const run of runs) {
-        let m = all[used];
-        if (!m) { m = new THREE.Mesh(new THREE.BufferGeometry(), material); scene.add(m); all.push(m); }
-        m.geometry.dispose();
-        m.geometry = new THREE.TubeGeometry(new Poly(run), Math.max(2, Math.ceil(run.length * 1.2)), r, 7, false);
-        m.material = material; m.visible = true; m.userData = o.data || {}; used++;
+        const on = o.dash[0], per = o.dash[0] + o.dash[1], col = [];
+        onCol.set(o.color); gapCol.set(o.color).lerp(new THREE.Color(o.gap), 0.78);
+        for (let j = 0; j <= seg; j++) { const d = (j / seg) * curve.T, c = (d % per) < on ? onCol : gapCol; for (let k = 0; k <= rad; k++) col.push(c.r, c.g, c.b); }
+        geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+      }
+      m.geometry = geo; m.material = material; m.visible = true; m.userData = { ...data, base: material }; used++;
+      for (const [k, on] of [[0, o.capA], [pts.length - 1, o.capB]]) {
+        if (!on) continue;
+        let c = caps[cu]; if (!c) { c = new THREE.Mesh(CAP, material); scene.add(c); caps.push(c); }
+        c.position.copy(pts[k]); c.scale.setScalar(r); c.material = material; c.visible = true; c.userData = { ...data, base: material }; cu++;
       }
     },
-    end() { for (let i = used; i < all.length; i++) all[i].visible = false; },
-    meshes: all,
+    end() { for (let i = used; i < all.length; i++) all[i].visible = false; for (let i = cu; i < caps.length; i++) caps[i].visible = false; },
+    meshes: all, caps,
+    visible() { return all.filter(m => m.visible).concat(caps.filter(c => c.visible)); },
   };
+}
+// a thin straight bar between two points (for heald wires)
+function bar(a, b, w, material) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, a.distanceTo(b), w), material);
+  m.position.copy(a.clone().add(b).multiplyScalar(0.5)); return m;
 }
 
 // ------------------------------------------------------------------------------------------------
 // ANIMATION 1 IN 3D — the loom
 // ------------------------------------------------------------------------------------------------
-const WR = 0.3, FR = 0.25;                       // warp and weft radius: the legs of a pair (0.7 apart) just clear each other
-const SHED_H = 3.2;                              // a frame's lift at the heald, either way
+const WR = 0.28, FR = 0.22;                      // warp and weft radius (the legs lie 0.7 apart: > 2 FR)
+const CP = 0.46, CW = 0.12;                      // in the cloth: a warp end over / under a pair, a pick's crimp at an end
+const SHED_H = 4.2;                              // a heald frame's lift, either way
+const OFF = 0.35;                                // a leg beside the needle: half the leg spacing
+const BT = 0.06, BH = 0.2, BODY = 26;            // the weft needle blade: half-thickness, half-height, length
+const RING = 0.3, RING_T = 0.045, RING_OUT = RING + RING_T;   // its eye: a ring the hairpin passes through
+const CHAIN_H = 0.3, CHAIN_A = 0.5, CHAIN_R = 0.4, UNDER = -0.63;   // UNDER: the new loop below the ring eye (its bottom, a yarn radius and a margin)
+const CLEAR = 0.04;                              // the margin every push adds to touching
 function needleArc(L) {
   // the circle through the rest tip and the full-insertion tip, bowing SAG toward the reed between
   const xa = L.xOut * K, xb = L.xIn * K, z = L.Ys * K - (L.s * K) / 2, sag = 2.1;
   const half = (xb - xa) / 2, R = (half * half + sag * sag) / (2 * sag);
-  return { cx: (xa + xb) / 2, cz: z - sag + R, R, z };
+  return { cx: (xa + xb) / 2, cz: z - sag + R, R, z, xa, xb };
 }
-const arcZ = (A, x) => A.cz - Math.sqrt(Math.max(0, A.R * A.R - (x - A.cx) ** 2));
+const zOn = (A, x, r) => A.cz - Math.sqrt(Math.max(0, r * r - (x - A.cx) ** 2));
+const angOf = (A, x) => Math.atan2(zOn(A, x, A.R) - A.cz, x - A.cx);
+const onArc = (A, th, r = A.R, y = 0) => V(A.cx + r * Math.cos(th), y, A.cz + r * Math.sin(th));
+
+// the blade (in the needle group's frame: the arc's centre at the origin), from angle a0 to a1
+function bladeGeometry(A, a0, a1) {
+  const n = 48, pos = [], idx = [];
+  for (let k = 0; k <= n; k++) {
+    const th = lerp(a0, a1, k / n), c = Math.cos(th), s = Math.sin(th);
+    for (const [dr, dy] of [[-BT, -BH], [BT, -BH], [BT, BH], [-BT, BH]]) pos.push((A.R + dr) * c, dy, (A.R + dr) * s);
+  }
+  for (let k = 0; k < n; k++) for (let f = 0; f < 4; f++) {
+    const a = k * 4 + f, b = k * 4 + (f + 1) % 4, c2 = a + 4, d = b + 4; idx.push(a, c2, b, b, c2, d);
+  }
+  const cap = (o, flip) => { flip ? idx.push(o, o + 2, o + 1, o, o + 3, o + 2) : idx.push(o, o + 1, o + 2, o, o + 2, o + 3); };
+  cap(0, false); cap(n * 4, true);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
 
 export function mountLoom3D(el, L, hooks) {
   const host = el.querySelector('[data-nw3d-view="loom"]'); if (!host) return null;
   el.querySelector('.nw3d')?.removeAttribute('hidden');
-  const xm = (L.x0 + L.xLast) / 2 * K, F = L.F * K, Ys = L.Ys * K;
+  const xm = (L.x0 + L.xLast) / 2 * K, F = L.F * K, Ys = L.Ys * K, s = L.s * K;
+  const xl = L.xl * K, xR = L.xR * K, xc = L.xL * K, zBottom = L.bottom * K + 3;
+  const X = i => (L.x0 + i * L.P) * K;
+  const A = needleArc(L);
   const stops = {
     whole: { name: 'Whole loom', pos: [xm - 26, 24, F + 30], target: [xm, 0, F - 4] },
     needle: { name: 'Weft needle in the shed', pos: [xm - 5, 7.5, Ys + 9], target: [xm, 0, Ys - 1] },
-    latch: { name: 'Latch needle, knitted edge', pos: [L.xL * K + 7, 6.5, F + 9], target: [L.xL * K - 1, 0, F + 1.5] },
-    insertion: { name: 'Insertion edge', pos: [L.x0 * K - 7, 5.5, F + 7], target: [L.x0 * K + 1, 0, F + 1.5] },
+    eye: { name: 'Needle eye, close', pos: [xc - 1.6, 2.2, Ys + 2.4], target: [xc + 0.6, 0, Ys - 0.6], at: () => { const E = v.model?.E; return E ? { pos: [E.x - 1.6, 1.9, E.z + 2.3], target: [E.x - 0.2, 0, E.z] } : {}; } },
+    latch: { name: 'Latch needle, knitted edge', pos: [xc + 7, 6.5, F + 9], target: [xc - 1, 0, F + 1.5] },
+    chain: { name: 'Chain loops, close', pos: [xc + 3.4, 2.8, F + 9.5], target: [xc, 0, F + 5.4] },
+    insertion: { name: 'Insertion edge', pos: [xl - 6, 5.5, F + 7], target: [xl + 2, 0, F + 1.5] },
     reed: { name: 'Reed and fell', pos: [xm + 9, 8, F + 9], target: [xm, 0, F - 2] },
+    weave: { name: 'Weave, close', pos: [xm - 1.5, 2.6, F + 8.5], target: [xm + 1.1, 0, F + 4.6] },
     shed: { name: 'Shed from the side', pos: [L.x0 * K - 26, 2.5, 13], target: [xm, 0, 13] },
   };
-  const v = makeView(host, { stops, start: 'whole', fov: 30, minDist: 2 });
+  const v = makeView(host, { stops, start: 'whole', fov: 30, minDist: 0.6 });
   const P = pal(), S = v.scene;
-  const MM = {}, M = { warp: mat(MM, 'warp', P.warp), w1: mat(MM, 'w1', P.w1), steel: mat(MM, 'steel', P.steel, { metal: 0.55, rough: 0.35, glow: 0.05 }), dark: mat(MM, 'dark', P.steelDark, { metal: 0.5, rough: 0.4, glow: 0.04 }), frame: mat(MM, 'frame', P.frame, { glow: 0.05 }), rail: mat(MM, 'rail', P.rail, { metal: 0.4, rough: 0.5, glow: 0.05 }), hole: mat(MM, 'hole', P.ground, { glow: 0 }) };
-  // static parts: the reed (rails and dents), the heald frames, the cloth's take-off plate edge
+  const MM = {}, M = { warp: mat(MM, 'warp', P.warp), w1: mat(MM, 'w1', P.w1), steel: mat(MM, 'steel', P.steel, { metal: 0.55, rough: 0.35, glow: 0.05 }), dark: mat(MM, 'dark', P.steelDark, { metal: 0.5, rough: 0.4, glow: 0.04 }), frame: mat(MM, 'frame', P.frame, { glow: 0.05 }), rail: mat(MM, 'rail', P.rail, { metal: 0.4, rough: 0.5, glow: 0.05 }) };
+  // static parts: the reed (rails and dents), the heald frames (each eye open wider than a warp end)
   const reed = new THREE.Group(); S.add(reed);
   const W = (L.xLast - L.x0) * K + 3.6;
-  for (const y of [-2.4, 2.4]) { const r = new THREE.Mesh(new THREE.BoxGeometry(W + 1.2, 0.35, 0.5), M.rail); r.position.set(xm, y, 0); reed.add(r); }
-  for (let i = 0; i <= L.N; i++) { const d = new THREE.Mesh(new THREE.BoxGeometry(0.07, 4.8, 0.42), M.steel); d.position.set((L.x0 + (i - 0.5) * L.P) * K, 0, 0); reed.add(d); }
+  for (const y of [-2.6, 2.6]) { const r = new THREE.Mesh(new THREE.BoxGeometry(W + 1.2, 0.35, 0.5), M.rail); r.position.set(xm, y, 0); reed.add(r); }
+  for (let i = 0; i <= L.N; i++) { const d = new THREE.Mesh(new THREE.BoxGeometry(0.07, 5.2, 0.42), M.steel); d.position.set((L.x0 + (i - 0.5) * L.P) * K, 0, 0); reed.add(d); }
+  v.addSteel(reed, 'reed', 'Reed', 'a comb of steel dents, one gap per warp end. It swings forward to beat the new pair of picks into the fell, then back.');
+  const EYE = 0.4;
   const frames = [0, 1].map(f => {
     const g = new THREE.Group(); S.add(g);
-    for (const y of [-1.9, 1.9]) { const bar = new THREE.Mesh(new THREE.BoxGeometry(W + 2, 0.32, 0.32), M.frame); bar.position.set(xm, y, 0); g.add(bar); }
+    for (const y of [-2.2, 2.2]) { const b = new THREE.Mesh(new THREE.BoxGeometry(W + 2, 0.32, 0.32), M.frame); b.position.set(xm, y, 0); g.add(b); }
     for (let i = f; i < L.N; i += 2) {
-      const wire = new THREE.Mesh(new THREE.BoxGeometry(0.06, 3.8, 0.06), M.dark); wire.position.set((L.x0 + i * L.P) * K, 0, 0); g.add(wire);
-      const eye = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.05, 6, 14), M.steel); eye.position.set((L.x0 + i * L.P) * K, 0, 0); g.add(eye);
+      const x = X(i);
+      g.add(bar(V(x, EYE + 0.04, 0), V(x, 2.05, 0), 0.06, M.dark), bar(V(x, -2.05, 0), V(x, -EYE - 0.04, 0), 0.06, M.dark));
+      const eye = new THREE.Mesh(new THREE.TorusGeometry(EYE, 0.05, 6, 18), M.steel); eye.position.set(x, 0, 0); g.add(eye);
     }
-    g.position.z = L.yH[f] * K; return g;
+    g.position.z = L.yH[f] * K;
+    v.addSteel(g, `heald:${f}`, `Heald frame ${f + 1}`, `it carries ends ${f + 1}, ${f + 3}, ${f + 5} ... through the eyes of its wires. One frame rises and the other falls: that opens the shed.`);
+    return g;
   });
-  // the weft needle: a flat blade curved to its arc, with an eye at the tip
-  const A = needleArc(L), blade = 0.42, thick = 0.13, bodyLen = 26;
-  const needle = new THREE.Group(); S.add(needle);
-  const needleBody = new THREE.Mesh(new THREE.BufferGeometry(), M.steel); needle.add(needleBody);
-  const eye = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.05, 6, 14), M.hole); eye.rotation.x = Math.PI / 2; needle.add(eye);
-  const setNeedle = xt => {
-    // the body: points on the circle from the tip back along the arc
-    const thT = Math.atan2(arcZ(A, xt) - A.cz, xt - A.cx), dth = bodyLen / A.R;
-    const pts = []; for (let k = 0; k <= 24; k++) { const th = thT - dth * (k / 24); pts.push(V(A.cx + A.R * Math.cos(th), 0, A.cz + A.R * Math.sin(th))); }
-    needleBody.geometry.dispose();
-    const shape = new THREE.Shape(); shape.moveTo(-blade / 2, -thick / 2); shape.lineTo(blade / 2, -thick / 2); shape.lineTo(blade / 2, thick / 2); shape.lineTo(-blade / 2, thick / 2);
-    needleBody.geometry = new THREE.ExtrudeGeometry(shape, { steps: 24, bevelEnabled: false, extrudePath: new THREE.CatmullRomCurve3(pts) });
-    const tip = pts[0], back = pts[2];
-    eye.position.copy(tip.clone().lerp(back, 0.25)); eye.position.y = 0;
-    return { tip, pts };
-  };
-  // the latch needle: shank along Z, hook facing the reed, latch on a rivet
+  // the weft needle: a thin upright blade on its arc, a ring eye at its tip. It is built once at its
+  // rest pose in a group centred on the arc's centre and turned about Y: it moves exactly on the arc.
+  const needle = new THREE.Group(); needle.position.set(A.cx, 0, A.cz); S.add(needle);
+  const thRestF = angOf(A, L.xOut * K), thE0 = thRestF - RING_OUT / A.R;
+  const blade = new THREE.Mesh(bladeGeometry(A, thE0 - RING_OUT / A.R - BODY / A.R, thE0 - RING_OUT / A.R), M.steel); needle.add(blade);
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(RING, RING_T, 8, 24), M.steel);
+  ring.position.copy(onArc(A, thE0).sub(V(A.cx, 0, A.cz)));
+  ring.quaternion.setFromUnitVectors(V(0, 0, 1), V(Math.cos(thE0), 0, Math.sin(thE0)));   // the hole faces across the arc
+  needle.add(ring);
+  v.addSteel(needle, 'needle', 'Weft needle', 'swings in on an arc through the open shed. The weft runs through the ring eye at its tip, so it lays a hairpin: leg 1 beside the blade on the fell side, leg 2 on the reed side.');
+  // the latch needle: shank along Z under the chain, hook reaching up, latch on a rivet
   const latchN = new THREE.Group(); S.add(latchN);
   const shank = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 9, 10), M.steel); shank.rotation.x = Math.PI / 2; shank.position.z = 4.5 + 0.35; latchN.add(shank);
   const hook = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.11, 8, 16, Math.PI * 1.15), M.steel); hook.rotation.y = Math.PI / 2; hook.rotation.z = -Math.PI * 0.55; hook.position.set(0, 0.5, 0.25); latchN.add(hook);
   const latchArm = new THREE.Group(); latchArm.position.set(0, 0.12, 1.35); latchN.add(latchArm);
   const latchBlade = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.08, 1.15), M.dark); latchBlade.position.z = -0.55; latchArm.add(latchBlade);
   const spoon = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 8), M.dark); spoon.scale.set(0.7, 0.45, 1); spoon.position.z = -1.12; latchArm.add(spoon);
+  v.addSteel(latchN, 'latch', 'Latch needle', 'on the far side, below the weft. Its hook takes the tip of the hairpin and pulls it through the last loop; the latch closes the hook so the old loop slides off over it.');
+  const G = V(L.G[0] * K, 0, L.G[1] * K);
+  const guide = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.07, 8, 18), M.steel); guide.position.copy(G); guide.rotation.y = Math.PI / 2 - 0.3; S.add(guide);
+  v.addSteel(guide, 'guide', 'Weft guide', 'the weft arrives here from its package and runs on to the needle’s eye.');
   const tubes = pool(S);
-  const X = i => (L.x0 + i * L.P) * K;
+  v.pickables = () => tubes.visible().concat(v.steel);
+
+  // ---- the weft, built as one continuous yarn, and every warp end round it --------------------
+  const zPlus = x => zOn(A, x, A.R - OFF), zMinus = x => zOn(A, x, A.R + OFF);
+  const ix = x => (x - L.x0 * K) / (L.P * K);
+  // a pick's height across the tape: under each raised end, over each lowered one (crimp CW)
+  const crimp = (up, g) => x => {
+    const f = ix(x);
+    if (f <= 0) return lerp(0, -(up(0, g) ? 1 : -1) * CW, sstep((x - xl) / (X(0) - xl)));
+    if (f >= L.N - 1) return lerp(-(up(L.N - 1, g) ? 1 : -1) * CW, 0, sstep((x - X(L.N - 1)) / (xR - X(L.N - 1))));
+    const i = Math.floor(f), t = f - i, a = -(up(i, g) ? 1 : -1) * CW, b = -(up(i + 1, g) ? 1 : -1) * CW;
+    return a + (b - a) * (1 - Math.cos(Math.PI * t)) / 2;
+  };
+  const chainY = (z, zA) => { const d = z - zA; return d < 2.0 ? -CHAIN_H : d > 2.8 ? CHAIN_H : lerp(-CHAIN_H, CHAIN_H, sstep((d - 2.0) / 0.8)); };
+  // one knitted-edge loop: from leg 1's end at xR (zNear(x) continues leg 1's line) out to the
+  // needle column, up its near side to the head, round, down the far side, and back to `q`
+  function loopPath({ zNear, yNear, H, q, zFar = () => q.z, Y, ub = 0 }) {
+    const yLev = z => lerp(Y(z), UNDER, ub);
+    const xa = xc - CHAIN_A, xb = xc + CHAIN_A, rho = CHAIN_R;
+    const out = [];
+    const xs = xa - rho;
+    const zc1 = zNear(xs);
+    for (const p of alongX(xR, xs, zNear, x => lerp(yNear, yLev(zNear(x)), sstep((x - xR) / 0.6)), 0.1)) out.push(p);
+    for (let k = 1; k <= 6; k++) { const a = -Math.PI / 2 + (Math.PI / 2) * k / 6; const z = zc1 + rho + rho * Math.sin(a); out.push(V(xs + rho * Math.cos(a), yLev(z), z)); }
+    const Hh = Math.max(H, zc1 + rho + CHAIN_A + 0.1);
+    const top = Hh - CHAIN_A;
+    for (let z = zc1 + rho + 0.15; z < top; z += 0.15) out.push(V(xa, yLev(z), z));
+    for (let k = 0; k <= 12; k++) { const a = Math.PI - Math.PI * k / 12; const z = top + CHAIN_A * Math.sin(a); out.push(V(xc + CHAIN_A * Math.cos(a), yLev(z), z)); }
+    const rf = clamp(xb - q.x, 0.05, rho), x1 = xb - rf, zq = zFar(x1);
+    for (let z = top - 0.15; z > zq + rf; z -= 0.15) out.push(V(xb, yLev(z), z));
+    for (let k = 0; k <= 6; k++) { const a = (Math.PI / 2) * k / 6; const z = zq + rf - rf * Math.sin(a); out.push(V(x1 + rf * Math.cos(a), yLev(z), z)); }
+    // the far leg back to q follows zFar (the line leg 2 runs on), rising to q's height as it goes
+    const n = Math.max(1, Math.ceil(Math.abs(x1 - q.x) / 0.1));
+    for (let k = 1; k <= n; k++) { const x = lerp(x1, q.x, k / n); out.push(V(x, lerp(yLev(zq), q.y, sstep(k / n)), k === n ? q.z : zFar(x))); }
+    return out;
+  }
+  // the turn at the insertion edge: from a round end 1 to b, arriving along tangent tb
+  const turnPath = (a, b, tb) => bezier(a, V(a.x - 1.4, a.y, a.z), b.clone().addScaledVector(tb, -1.4), b, 22);
+  const tanOf = (f, x) => V(1, 0, (f(x + 0.01) - f(x - 0.01)) / 0.02).normalize();
+
+  function build(st) {
+    const pieces = [];                                       // { pts, id, name, info, g }
+    const add = (pts, id, name, info, g) => { if (pts.length > 1) pieces.push({ pts, id, name, info, g }); };
+    const prs = st.pairs, nP = prs.length;
+    const nth = a => a === 0 ? 'the newest pair at the fell' : `pair ${a + 1} back from the fell`;
+    // the woven cloth, oldest first: leg 1, loop, leg 2, turn into the next pair's leg 1
+    for (let k = nP - 1; k >= 0; k--) {
+      const p = prs[k], zA = p.y * K, zB = zA + s, cy = crimp(st.up, p.g);
+      if (k < nP - 1) { const o = prs[k + 1]; add(turnPath(V(xl, 0, o.y * K), V(xl, 0, zB), V(1, 0, 0)), `turn:${p.g}`, 'Insertion-edge turn', `leg 2 of ${nth(p.a + 1)} turns round end 1 into leg 1 of ${nth(p.a)}: this is what makes the left edge look woven.`, null); }
+      add(alongX(xl, xR, () => zB, cy), `pick:${p.g}:1`, `Pick: leg 1 of ${nth(p.a)}`, 'one insertion laid two picks in one shed: leg 1 went in beside the needle, leg 2 came back. Every end crosses both the same way.', p.g);
+      add(loopPath({ zNear: () => zB, yNear: 0, H: (p.y + L.Q + L.s + 8) * K, q: V(xR, 0, zA), Y: z => chainY(z, zA) }), `link:${p.g}`, `Knitted-edge loop of ${nth(p.a)}`, 'the hairpin’s tip, pulled by the latch needle through the loop before it. It runs low where the newer loop lies over it and high where the older loop’s legs pass under.', null);
+      add(alongX(xR, xl, () => zA, cy), `pick:${p.g}:2`, `Pick: leg 2 of ${nth(p.a)}`, 'the return leg, laid nearer the reed, so in the cloth it lies nearer the fell.', p.g);
+    }
+    // the hairpin in progress, the needle's eye and the yarn to the guide
+    const thF = angOf(A, st.xt * K), thE = thF - RING_OUT / A.R, thU = thE - OFF / A.R;
+    const E = onArc(A, thE), xP = A.cx + (A.R - OFF) * Math.cos(thU), xM = A.cx + (A.R + OFF) * Math.cos(thU);
+    const u = onArc(A, thU), uo = V(Math.cos(thU), 0, Math.sin(thU)), ut = V(-Math.sin(thU), 0, Math.cos(thU));
+    // U: the hairpin before the catch, from beside the blade (fell side) forward round through the
+    // ring and back on the reed side. Sc: after the catch the weft comes FROM the hook, ahead of the
+    // eye: a quarter turn into the ring, through it, a quarter turn back along the reed side. Both
+    // pass through the ring's centre square to it, and both end at the same point.
+    const U = []; for (let k = 0; k <= 14; k++) { const ph = Math.PI * k / 14; U.push(u.clone().addScaledVector(uo, -OFF * Math.cos(ph)).addScaledVector(ut, OFF * Math.sin(ph))); }
+    const eo = V(Math.cos(thE), 0, Math.sin(thE)), et = V(-Math.sin(thE), 0, Math.cos(thE)), E0 = onArc(A, thE);
+    const Sc = [];
+    for (let k = 0; k <= 7; k++) { const a = (Math.PI / 2) * k / 7; Sc.push(E0.clone().addScaledVector(et, OFF - OFF * Math.sin(a)).addScaledVector(eo, -OFF * Math.cos(a))); }
+    for (let k = 1; k <= 7; k++) { const a = (Math.PI / 2) * k / 7; Sc.push(E0.clone().addScaledVector(et, -OFF + OFF * Math.cos(a)).addScaledVector(eo, OFF * Math.sin(a))); }
+    Sc[Sc.length - 1] = U[U.length - 1].clone();
+    const S1 = Sc[0], xS1 = S1.x;
+    const p0 = prs[0], z0 = p0 ? p0.y * K : F;
+    const g = st.g;
+    const z2 = st.legs2 * K, z1 = z2 + s;
+    const cb = st.beaten ? ease(seg(st.th, 262, 330)) : 0, cyH = crimp(st.up, g), yH = x => cyH(x) * cb;
+    const guideFrom = last => {
+      const t = tanOf(zMinus, Math.min(last.x, xl));
+      return bezier(last, last.clone().addScaledVector(t, -1.5), V(G.x + 1.2, 0, G.z + 0.3), G.clone(), 18).concat([V(G.x - 1.2, 0.5, G.z - 0.3), V(G.x - 3, 1.4, G.z - 0.9)]);
+    };
+    if (!st.caught) {
+      // the needle has the weft: leg 1 beside the blade on the fell side, through the eye, leg 2 back on the reed side
+      const inShed = xP > xl + 0.05;
+      const B = inShed ? V(xl, 0, zPlus(xl)) : U[0].clone();
+      add(turnPath(V(xl, 0, z0), B, inShed ? tanOf(zPlus, xl) : ut), 'hp:turn', 'Insertion-edge turn (new)', 'the weft from the last pair turning round end 1 into the needle’s eye.', null);
+      if (inShed) add(alongX(xl, xP, zPlus, () => 0, 0.12), 'hp:leg1', 'Hairpin in the shed: leg 1', 'beside the blade on the fell side, from the edge to the eye.', g);
+      add(U, 'hp:tip', 'Hairpin tip, through the eye', 'the weft passes through the ring eye at the needle’s tip. The latch needle will take it here.', g);
+      if (xM > xl + 0.05) add(alongX(xM, xl, zMinus, () => 0, 0.12), 'hp:leg2', 'Hairpin in the shed: leg 2', 'beside the blade on the reed side, back from the eye to the edge.', g);
+      const last = xM > xl + 0.05 ? V(xl, 0, zMinus(xl)) : U[U.length - 1].clone();
+      add(guideFrom(last), 'hp:guide', 'Weft to the guide', 'from the needle back out of the shed to the weft guide and the package.', null);
+    } else {
+      // the latch needle has the tip: leg 1 eases straight; leg 2 is straight ahead of the eye and
+      // still beside the blade behind it; the new loop dips under the blade while the blade is over it
+      const k1 = ease(seg(st.th, 150, 180));
+      const l1z = x => lerp(zPlus(x), z1, k1);
+      const w = d => sstep((d - 0.25) / 2.5);
+      const l2z = x => lerp(zPlus(x), z2, w(x - xS1));
+      add(turnPath(V(xl, 0, z0), V(xl, yH(xl), l1z(xl)), tanOf(l1z, xl)), 'hp:turn', 'Insertion-edge turn (new)', 'the weft from the last pair turning round end 1 into leg 1 of the new pair.', null);
+      add(alongX(xl, xR, l1z, yH, 0.12), 'hp:leg1', 'New pair: leg 1', 'from the insertion edge to the latch needle\u2019s hook.', g);
+      const ub = sstep((E.x + RING_OUT - (xR - 0.3)) / 0.8);   // under while the needle is over any part of the loop
+      const q = xS1 > xR ? S1.clone() : V(xR, yH(xR), l2z(xR));
+      const H = st.hookY * K;
+      const post = loopPath({ zNear: l1z, yNear: yH(xR), H, q, zFar: l2z, Y: z => chainY(z, z2), ub });
+      const km = ease(seg(st.th, 150, 168));
+      if (km < 1) {
+        // the catch: the tip leaves the eye for the hook. Morph the stretch beyond the far edge and the
+        // turn through the eye, each on its own, so the two halves meet at one point all the way
+        const pre = alongX(xR, xP, zPlus, () => 0, 0.1);
+        const a = resample(pre.length > 1 ? pre : [V(xR, 0, zPlus(xR)), U[0]], 90), b = resample(post, 90);
+        const ta = resample(U, 30), tb = resample(Sc, 30);
+        add(a.map((pt, i) => pt.lerp(b[i], km)).concat(ta.map((pt, i) => pt.lerp(tb[i], km)).slice(1)), 'hp:loop', 'New loop on the latch needle', 'the latch needle\u2019s hook has taken the tip of the hairpin and draws it out of the needle\u2019s eye.', null);
+      } else {
+        add(post, 'hp:loop', 'New loop on the latch needle', 'the tip of the new hairpin in the latch needle\u2019s hook. It will be pulled through the last loop at 7 Knit.', null);
+        if (xS1 < xR) add(alongX(xR, xS1, l2z, x => yH(x) * sstep((x - xS1 - 0.4) / 2), 0.12), 'hp:leg2', 'New pair: leg 2', 'from the hook back toward the needle\u2019s eye.', g);
+        add(Sc, 'hp:tip', 'Weft through the eye', 'the needle withdraws; the weft runs on through its eye, back toward the guide.', g);
+      }
+      if (xM > xl + 0.05) add(alongX(xM, xl, zMinus, () => 0, 0.12), 'hp:leg2b', 'Weft beside the withdrawing needle', 'from the eye back beside the blade to the edge.', g);
+      const last = xM > xl + 0.05 ? V(xl, 0, zMinus(xl)) : U[U.length - 1].clone();
+      add(guideFrom(last), 'hp:guide', 'Weft to the guide', 'from the needle back out of the shed to the weft guide and the package.', null);
+    }
+    const weft = join(...pieces.map(p => p.pts));
+
+    // the warp: each end a curve y(z) in its own plane, pushed clear of the weft and the needle
+    const blade0 = thE - RING_OUT / A.R, bladeBack = blade0 - BODY / A.R;
+    const latchOn = st.latch !== false;
+    const wH = latchOn ? (st.th < 45 ? st.o : 1) : st.o;
+    const warps = [];
+    const c = WR + FR + CLEAR;
+    const k1 = ease(seg(st.th, 150, 180));
+    for (let i = 0; i < L.N; i++) {
+      const x = X(i), un = st.up(i, g) ? 1 : -1, hz = L.yH[i % 2] * K, hy = un * SHED_H * st.o;
+      // where the hairpin lies at this end
+      let zH;
+      if (!st.caught) zH = zOn(A, x, A.R);
+      else { const a1 = lerp(zPlus(x), z1, k1); const a2 = x < xS1 - 0.7 ? zMinus(x) : lerp(zPlus(x), z2, sstep((x - xS1 - 0.25) / 2.5)); zH = (a1 + a2) / 2; }
+      const pg = prs.map(p => ({ z: p.y * K + s / 2, v: (st.up(i, p.g) ? 1 : -1) * CP }));
+      const lead = [[-2, 0], [hz, hy]];
+      const fWith = profile(lead, [{ z: zH, v: un * 0.62 }].concat(pg).sort((a, b) => a.z - b.z), 0.55, 2.0);
+      const fWo = profile(lead, pg, 0.55, 2.0);
+      const obs = [];
+      for (const pc of pieces) if (pc.g != null) {
+        const side = st.up(i, pc.g) ? 1 : -1;
+        for (const p of pc.pts) { const dx = p.x - x; if (dx > -c && dx < c) obs.push({ z: p.z, y: p.y, c: Math.sqrt(c * c - dx * dx), side }); }
+      }
+      // the needle, where it passes this end
+      const thx = angOf(A, x);
+      if (thx > bladeBack - 0.02 && thx < blade0 + 0.02) obs.push({ z: zOn(A, x, A.R), y: 0, c: Math.hypot(BT, BH) + WR + CLEAR, side: un });
+      if (Math.abs(E.x - x) < RING_OUT + WR + CLEAR) obs.push({ z: E.z, y: 0, c: RING_OUT + WR + CLEAR, side: un });
+      const pts = [];
+      for (let z = -2; z <= zBottom; z += 0.1) {
+        let y = lerp(fWo(z), fWith(z), wH);
+        y = pushY(y, z, obs);
+        pts.push(V(x, y, z));
+      }
+      warps.push({ pts, id: `warp:${i}`, name: `Warp end ${i + 1} of ${L.N}`, info: `heald frame ${i % 2 + 1}. In this shed it is ${un > 0 ? 'raised' : 'lowered'}${st.o > 0.05 ? '' : ' (the shed is closed)'}; in the cloth it passes over one pair of picks and under the next.` });
+    }
+    const bladeDist = p => {
+      // the blade, in its own frame: radial and vertical half-sizes, ends at its two angles
+      const dx = p.x - A.cx, dz = p.z - A.cz, rr = Math.hypot(dx, dz), th = Math.atan2(dz, dx);
+      const dr = Math.abs(rr - A.R) - BT, dy = Math.abs(p.y) - BH;
+      let dth = 0; if (th > blade0) dth = (th - blade0) * A.R; else if (th < bladeBack) dth = (bladeBack - th) * A.R;
+      if (dth === 0 && dr < 0 && dy < 0) return Math.max(dr, dy);
+      return Math.hypot(Math.max(0, dr), Math.max(0, dy), dth);
+    };
+    const nE = V(Math.cos(thE), 0, Math.sin(thE));
+    const ringDist = p => { const d = p.clone().sub(E), o2 = d.dot(nE), inp = d.clone().addScaledVector(nE, -o2); return Math.hypot(inp.length() - RING, o2) - RING_T; };
+    return { pieces, weft, warps, E, thE, solids: [{ name: 'weft needle blade', dist: bladeDist }, { name: 'weft needle eye', dist: ringDist }] };
+  }
+
   v.draw = () => {
     const st = v.st; if (!st) return;
     tubes.begin();
     const oy = SHED_H * st.o;
-    // heald frames rise and fall with the shed (frame f carries ends f, f+2, ...)
-    frames.forEach((g, f) => { const up = st.up(f, st.g); g.position.y = (up ? 1 : -1) * oy; g.position.z = L.yH[f] * K; });
+    frames.forEach((g2, f) => { const up = st.up(f, st.g); g2.position.y = (up ? 1 : -1) * oy; g2.position.z = L.yH[f] * K; });
     reed.position.z = st.reedY * K;
-    // WARP: from the back, through its heald, to the fell, then through the woven pairs
-    const A2 = FR + WR + 0.04;
-    for (let i = 0; i < L.N; i++) {
-      const up = st.up(i, st.g), hz = L.yH[i % 2] * K, hy = (up ? 1 : -1) * oy;
-      const pts = [V(X(i), 0, -2), V(X(i), hy, hz)];
-      // a straight sheet from the heald to the fell: sample it so the shed reads as two flat sheets
-      const fellZ = (st.pairs.length ? st.pairs[0].y : L.F) * K;
-      for (let k = 1; k <= 4; k++) { const z = lerp(hz, fellZ, k / 5); pts.push(V(X(i), lerp(hy, 0, k / 5), z)); }
-      const cloth = [];
-      if (st.hairpin && st.legs2 < L.F - 1 && st.tip.x > L.x0 + i * L.P - 4) { /* the hairpin in the shed is not yet beaten: the end passes straight */ }
-      for (const p of st.pairs) { const cz = (p.y + L.s / 2) * K; cloth.push(V(X(i), 0, cz - L.Q * K / 2), V(X(i), (st.up(i, p.g) ? 1 : -1) * A2, cz)); }
-      cloth.sort((a, b) => a.z - b.z);
-      // the shed is two flat sheets: straight from the back to the heald and from the heald to the fell
-      tubes.tube([pts[0], pts[1], V(X(i), 0, fellZ)], WR, M.warp, { raw: true, data: { end: i } });
-      // in the cloth the end bends over and under the beaten pairs
-      tubes.tube([V(X(i), 0, fellZ)].concat(cloth.filter(q => q.z > fellZ + 0.01), [V(X(i), 0, L.bottom * K + 3)]), WR, M.warp, { k: 4 });
-    }
-    // WEFT already woven: each pair, two legs; turns at the insertion edge; chain links at the far edge
-    const xl = L.xl * K, xR = L.xR * K, xLn = L.xL * K, s = L.s * K;
-    for (const p of st.pairs) for (const z of [p.y * K, p.y * K + s]) {
-      const pts = [V(xl, 0, z)];
-      for (let i = 0; i < L.N; i++) pts.push(V(X(i), (st.up(i, p.g) ? -1 : 1) * 0.05, z));
-      pts.push(V(xR, 0, z)); tubes.tube(pts, FR, M.w1, { k: 3, data: { pick: p.g } });
-    }
-    for (let k = 0; k + 1 < st.pairs.length; k++) {
-      const nw = st.pairs[k], ol = st.pairs[k + 1], a = ol.y * K, b = nw.y * K + s;
-      tubes.tube([V(xl, 0, a), V(xl - 0.8, 0, a + 0.1), V(xl - 1.0, 0, (a + b) / 2), V(xl - 0.8, 0, b - 0.1), V(xl, 0, b)], FR, M.w1);
-    }
-    const link = (yTop, y2, yHead, k) => {
-      const lift = k % 2 ? 0.12 : -0.12, o = xLn + 0.7, i = xLn - 0.7;
-      return [V(xR, 0, yTop), V(o - 0.3, lift, yTop + 0.1), V(o, lift, yTop + 0.8), V(o, lift, yHead - 0.6), V(xLn, -lift, yHead), V(i, lift, yHead - 0.6), V(i, lift, y2 + 0.6), V(xR + 0.3, 0, y2 - 0.05), V(xR, 0, y2)];
-    };
-    st.pairs.forEach((p, k) => tubes.tube(link(p.y * K, p.y * K + s, (p.y + L.Q + L.s + 8) * K, k), FR, M.w1, { data: { link: p.g } }));
-    // THE HAIRPIN in progress, and the needle
-    const nd = setNeedle(st.xt * K);
-    needle.visible = true;
-    const inShed = st.xt * K > xl;
-    if (st.hairpin) {
-      const y2 = st.legs2 * K, y1 = y2 + s;
-      const arcness = st.caught ? 1 - ease(seg(st.th, 160, 230)) : 1;
-      const xEnd = st.caught ? xR : Math.min(st.tip.x * K, xR);
-      const legPts = zOff => { const q = []; for (let k = 0; k <= 16; k++) { const x = lerp(xl, xEnd, k / 16), za = arcZ(A, x) + zOff, zs = (zOff < 0 ? y2 : y1); q.push(V(x, 0, lerp(zs, za, arcness * (st.beaten ? 0 : 1)))); } return q; };
-      const l2 = legPts(-s / 2), l1 = legPts(s / 2);
-      tubes.tube(l2, FR, M.w1, { raw: true, data: { leg: 2 } }); tubes.tube(l1, FR, M.w1, { raw: true, data: { leg: 1 } });
-      if (st.caught) {
-        // the tip, pulled round the latch needle's hook into the new chain link
-        tubes.tube(link(l2[16].z, l1[16].z, st.hookY * K, st.pairs.length), FR, M.w1, { data: { link: 'new' } });
-      } else {
-        // the tip of the loop wraps the needle's eye
-        const t0 = l2[16], t1 = l1[16]; tubes.tube([t0, V(xEnd + 0.35, 0, (t0.z + t1.z) / 2), t1], FR, M.w1);
-      }
-      // the leg running back to the weft guide, outside the tape
-      tubes.tube([l2[0], V(xl - 2.2, 0.4, l2[0].z - 0.4), V(L.G[0] * K - 1, 0.8, L.G[1] * K)], FR * 0.85, M.w1);
-    }
-    // the latch needle
-    latchN.position.set(xLn, -0.62, st.hookY * K);   // the shank runs just under the chain; the hook reaches up to the weft
+    const B = build(st); v.model = B;
+    for (const w of B.warps) tubes.tube(w.pts, WR, M.warp, { id: w.id, name: w.name, info: w.info }, { capA: true, capB: true });
+    // the weft is one yarn drawn in named pieces; each piece overlaps its neighbours by one sample, so
+    // the joins are seamless, and only the yarn's two true ends are capped
+    B.pieces.forEach((pc, k) => {
+      const a = B.pieces[k - 1], b = B.pieces[k + 1];
+      const pts = (a ? [a.pts[a.pts.length - 2]] : []).concat(pc.pts, b ? [b.pts[1]] : []);
+      tubes.tube(pts, FR, M.w1, { id: pc.id, name: pc.name, info: pc.info }, { capA: !a, capB: !b });
+    });
+    needle.rotation.y = -(B.thE - thE0);
+    latchN.position.set(xc, -0.8, st.hookY * K);
     latchArm.rotation.x = lerp(0.05, -2.6, clamp(st.latchOpen));
     tubes.end();
     // labels
-    v.lab('reed', 'reed', V(xm + W / 2, 2.6, st.reedY * K), 12, -12);
-    v.lab('heald', 'heald frames', V(L.x0 * K - 1.5, 2.1 + SHED_H * st.o, L.yH[0] * K), -14, -12);
+    v.lab('reed', 'reed', V(xm + W / 2, 2.8, st.reedY * K), 12, -12);
+    v.lab('heald', 'heald frames', V(L.x0 * K - 1.5, 2.4 + SHED_H * st.o, L.yH[0] * K), -14, -12);
     v.lab('fell', 'fell', V(L.x0 * K - 0.8, 0, F), -16, 10);
-    v.lab('needle', 'weft needle', nd.pts[8], -12, -14);
-    v.lab('latch', 'latch needle', V(xLn, 0.4, st.hookY * K + 3), -14, -14);
-    v.lab('chain', 'knitted edge', V(xLn, 0, F + 4), 14, 8);
+    v.lab('needle', 'weft needle', onArc(A, B.thE - 8 / A.R), -12, -14);
+    v.lab('eye', 'eye', B.E.clone().add(V(0, RING_OUT, 0)), 10, -12);
+    v.lab('latch', 'latch needle', V(xc, 0.4, st.hookY * K + 3), -14, -14);
+    v.lab('chain', 'knitted edge', V(xc, 0, F + 4), 14, 8);
     v.lab('insert', 'insertion edge', V(xl - 1, 0, F + 3.5), -14, 10);
     v.lab('warp', 'warp (petrol)', V(X(L.N - 1), 0.3, L.bottom * K - 3), 14, 10);
     v.lab('weft', 'weft (plum)', V(X(Math.floor(L.N / 2)), 0.2, F + 5.6), 10, 16);
-    hooks.loom3d = { frames: v.frames, stop: v.stop, cam: v.cam.position.toArray(), dist: v.cam.position.distanceTo(v.controls.target), needleIn: inShed, tipZ: nd.tip.z, caught: st.caught, hookZ: st.hookY * K, meshes: tubes.meshes.filter(m => m.visible).length };
+    hooks.loom3d = { frames: v.frames, stop: v.stop, cam: v.cam.position.toArray(), dist: v.cam.position.distanceTo(v.controls.target), needleIn: st.xt * K > xl, tipZ: B.E.z, caught: st.caught, hookZ: st.hookY * K, meshes: tubes.meshes.filter(m => m.visible).length, sel: v.sel, hover: v.hover };
   };
   hooks.cycle3d = st => { v.st = st; v.render(); };
-  el.querySelector('[data-nw3d-reset]')?.addEventListener('click', () => { v.go('whole'); el.querySelectorAll('[data-nw3d-stop]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.nw3dStop === 'whole'))); });
+  // the clearance of the state on screen: every yarn pair, every yarn against the needle
+  hooks.loomClearance = () => {
+    const B = v.model; if (!B) return null;
+    const yarns = B.warps.map(w => ({ pts: w.pts, r: WR, name: w.name })).concat([{ pts: B.weft, r: FR, name: 'weft' }]);
+    return clearance(yarns, B.solids);
+  };
+  // test chrome: the screen point of a named part (its middle sample), so a gate can point at it
+  hooks.loomPartAt = (id, at = 0.5) => {
+    const B = v.model; if (!B) return null;
+    const src = B.warps.find(w => w.id === id) || B.pieces.find(p => p.id === id); if (!src) return null;
+    const p = src.pts[Math.floor((src.pts.length - 1) * at)].clone().project(v.cam), r = v.host.getBoundingClientRect();
+    return { x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height, on: Math.abs(p.x) < 1 && Math.abs(p.y) < 1 && p.z < 1 };
+  };
+  hooks.loomView = v;
   return v;
 }
 
 // ------------------------------------------------------------------------------------------------
 // §07 IN 3D — the band's structure: single weft (one plane) or double weft (face and back picks,
-// face, back and binding warps), density, insertions laid, a woven loop
+// face, back and binding warps), density, insertions laid, a woven loop. Built by the same rule as
+// the loom: picks straight with a crimp, every warp a curve pushed clear of the picks near it. At
+// the highest density the yarns are drawn a little thinner, so the binding warp still fits between
+// two face picks rather than through them.
 // ------------------------------------------------------------------------------------------------
 export function mountBand3D(el, hooks) {
   const host = el.querySelector('[data-nw3d-view="band"]'); if (!host) return null;
@@ -329,65 +706,98 @@ export function mountBand3D(el, hooks) {
     face: { name: 'Face from above', pos: [4.5, 15, 7.01], target: [4.5, 0, 7] },
     back: { name: 'Back from below', pos: [4.5, -15, 7.01], target: [4.5, 0, 7] },
     bind: { name: 'Close on a binding warp', pos: [-1.5, 2.8, 5.6], target: [2.4, 0, 5.2] },
+    cross: { name: 'Cut end-on, close', pos: [-4.5, 0.5, 4.6], target: [2.2, 0, 4.6] },
   };
-  const v = makeView(host, { stops, start: 'whole', fov: 34, minDist: 1 });
+  const v = makeView(host, { stops, start: 'whole', fov: 34, minDist: 0.5 });
   const P = pal();
-  const MM = {}, M = { warp: mat(MM, 'warp', P.warp), w1: mat(MM, 'w1', P.w1), w2: mat(MM, 'w2', P.w2) };
+  const MM = {}, M = { warp: mat(MM, 'warp', P.warp), w1: mat(MM, 'w1', P.w1), w2: mat(MM, 'w2', P.w2, { vc: true }), wd: mat(MM, 'wd', P.warp, { vc: true }) };
   const tubes = pool(v.scene);
-  v.draw = () => {
-    const s0 = v.s; if (!s0) return;
-    tubes.begin();
-    const dw = s0.mode === 'dw', d = s0.d * 0.05, s = 0.3, NE = dw ? 6 : 8, pitch = dw ? 1.5 : 1.1;
-    const len = 14, nIns = Math.floor(len / d), g = dw ? 0.62 : 0, A = 0.36;
+  v.pickables = () => tubes.visible();
+  function build(s0) {
+    const dw = s0.mode === 'dw', d = s0.d * 0.05, sc = Math.min(1, d / 1.2), s = 0.3;
+    const rp = 0.13 * sc, rw = 0.12 * sc, cw = 0.07 * sc, A = 0.24 * sc, g = dw ? 0.62 : 0, Ab = rp + rw + 0.06;
+    const NE = dw ? 6 : 8, pitch = dw ? 1.5 : 1.1, len = 14, nIns = Math.floor(len / d);
     const loop = dw && s0.loop ? { a: 3 * d, b: 3 * d + 5.5 * d, H: 2.2 } : null;
     const lift = z => (loop && z > loop.a && z < loop.b ? loop.H * Math.sin(Math.PI * (z - loop.a) / (loop.b - loop.a)) : 0);
     const shown = (k, i) => (dw ? 2 * i + (k === 'B' ? 1 : 0) : i) < s0.n;
-    const planes = dw ? [{ k: 'F', y: g, off: 0, m: M.w1 }, { k: 'B', y: -g, off: d / 2, m: M.w2, dash: [0.28, 0.16] }] : [{ k: 'S', y: 0, off: 0, m: M.w1 }];
     const W = (NE - 1) * pitch + (dw ? pitch / 2 : 0);
-    let picks = 0;
+    // warp systems: x positions and plane. A pick's crimp follows its own plane's ends.
+    const sys = dw ? [{ k: 'F', y: g, x: e => e * pitch }, { k: 'B', y: -g, x: e => e * pitch + pitch / 2 }] : [{ k: 'S', y: 0, x: e => e * pitch }];
+    const upOf = (e, i) => ((i + e) % 2 ? -1 : 1);                       // the end over (+1) or under (-1) insertion i
+    const planes = dw ? [{ k: 'F', y: g, off: 0, wid: 1 }, { k: 'B', y: -g, off: d / 2, wid: 2 }] : [{ k: 'S', y: 0, off: 0, wid: 1 }];
+    const picks = [];
     for (const pl of planes) for (let i = 0; i < nIns; i++) {
       if (!shown(pl.k, i)) continue;
       const z0 = pl.off + i * d;
-      for (const z of [z0, z0 + s]) {
-        const y = pl.y + (pl.k !== 'B' ? lift(z + s / 2) : 0);
-        tubes.tube([V(-0.6, y, z), V(W + 0.6, y, z)], 0.13, pl.m, { raw: true, dash: pl.dash, data: { plane: pl.k } }); picks++;
+      for (const [leg, z] of [[1, z0], [2, z0 + s]]) {
+        const yc = pl.y + (pl.k !== 'B' ? lift(z0 + s / 2) : 0);
+        const yf = x => {
+          const f = x / pitch - (pl.k === 'B' ? 0.5 : 0), e0 = clamp(Math.floor(f), 0, NE - 1), e1 = clamp(e0 + 1, 0, NE - 1), t = clamp(f - Math.floor(f));
+          const a = -upOf(e0, i) * cw, b = -upOf(e1, i) * cw; return yc + a + (b - a) * (1 - Math.cos(Math.PI * t)) / 2;
+        };
+        const name = pl.k === 'S' ? `Pick ${2 * i + leg} (weft 1, plum)` : pl.k === 'F' ? `Face pick ${2 * i + leg} (weft 1, plum)` : `Back pick ${2 * i + leg} (weft 2, indigo, dashed)`;
+        const info = pl.k === 'S' ? 'every pick lies in this one plane; the warp interlaces up and down round it.' : pl.k === 'F' ? 'the face layer: woven with the face warp, laid by the upper needle.' : 'the back layer: woven with the back warp, laid by the lower needle, under the face picks.';
+        picks.push({ pts: alongX(-0.6, W + 0.6, () => z, yf, 0.08), r: rp, plane: pl.k, i, wid: pl.wid, id: `pick:${pl.k}:${i}:${leg}`, name, info });
       }
     }
-    // warp ends
-    const endPts = (x, yc, off, ph, isF) => {
-      const pts = [V(x, yc, -1)];
-      for (let i = 0; i < nIns; i++) { const zc = off + i * d + s / 2, l = isF ? lift(zc) : 0; pts.push(V(x, yc + (isF ? lift(zc - d / 2) : 0), zc - d / 2 + 0.001), V(x, yc + l + ((i + ph) % 2 ? -A : A), zc)); }
-      pts.push(V(x, yc, len + 1)); return pts;
+    const warps = [];
+    const PL = s / 2 + rp + 0.05;
+    const mkWarp = (x, groups, sideOf, id, name, info, dash) => {
+      const f = profile([[-1, groups.length ? groups[0].v : 0]], groups, PL, 0.6, groups.length ? groups[groups.length - 1].v : 0);
+      const obs = [];
+      for (const pk of picks) { const side = sideOf(pk); if (!side) continue; const cc = rw + pk.r + 0.03; for (const p of pk.pts) { const dx = p.x - x; if (dx > -cc && dx < cc) obs.push({ z: p.z, y: p.y, c: Math.sqrt(cc * cc - dx * dx), side }); } }
+      const pts = []; for (let z = -1; z <= len + 1; z += 0.04) pts.push(V(x, pushY(f(z), z, obs), z));
+      warps.push({ pts, r: rw, id, name, info, dash });
     };
+    for (const sy of sys) for (let e = 0; e < NE; e++) {
+      const pl = planes.find(q => q.k === sy.k), groups = [];
+      for (let i = 0; i < nIns; i++) { const zc = pl.off + i * d + s / 2; groups.push({ z: zc, v: sy.y + (sy.k !== 'B' ? lift(zc) : 0) + upOf(e, i) * A }); }
+      const lbl = sy.k === 'S' ? `Warp end ${e + 1}` : sy.k === 'F' ? `Face warp end ${e + 1}` : `Back warp end ${e + 1}`;
+      const inf = sy.k === 'S' ? 'over one insertion, under the next: one weave round one plane of picks.' : sy.k === 'F' ? 'weaves only the face picks; in a loop it leaves the strap with them.' : 'weaves only the back picks, under the face layer.';
+      mkWarp(sy.x(e), groups, pk => {
+        if (pk.plane === sy.k) return upOf(e, pk.i);
+        return sy.k === 'F' ? 1 : -1;
+      }, `${sy.k.toLowerCase()}:end:${e}`, lbl, inf);
+    }
     let binders = 0;
-    if (!dw) for (let e = 0; e < NE; e++) tubes.tube(endPts(e * pitch, 0, 0, e, true), 0.12, M.warp, { k: 3, data: { end: 'S' } });
-    else {
-      for (let e = 0; e < NE; e++) {
-        tubes.tube(endPts(e * pitch, g, 0, e, true), 0.12, M.warp, { k: 3, data: { end: 'F' } });
-        tubes.tube(endPts(e * pitch + pitch / 2, -g, d / 2, e, false), 0.12, M.warp, { k: 3, data: { end: 'B' } });
-      }
-      // binding warps, between ends 1/2 and 3/4: over a face pick, down, under a back pick, up
-      for (const [bx, ph] of [[pitch * 1.25, 0], [pitch * 3.25, 2]]) {
-        const pts = [V(bx, 0, -1)];
+    if (dw) {
+      // binding warps, between the face and back ends: over a face pair, between the layers, under a back pair
+      for (const [k, bx, ph] of [[1, pitch * 1.25, 0], [2, pitch * 3.25, 2]]) {
+        const groups = [], over = new Set(), under = new Set();
         for (let i = 0; i < nIns; i++) {
-          const zf = i * d + s / 2, zb = zf + d / 2, inLoop = loop && zf > loop.a - d && zf < loop.b + d;
-          if ((i + ph) % 4 === 0 && !inLoop) pts.push(V(bx, g + A, zf));
-          else if ((i + ph) % 4 === 2 && !inLoop) pts.push(V(bx, -g - A, zb));
-          else pts.push(V(bx, 0, zf));
+          const zf = i * d + s / 2, inLoop = loop && zf > loop.a - d && zf < loop.b + d;
+          if ((i + ph) % 4 === 0 && !inLoop) { groups.push({ z: zf, v: g + Ab }); over.add(i); }
+          else if ((i + ph) % 4 === 2 && !inLoop) { groups.push({ z: zf + d / 2, v: -g - Ab }); under.add(i); }
+          else groups.push({ z: zf, v: 0 });
         }
-        pts.push(V(bx, 0, len + 1));
-        tubes.tube(pts, 0.12, M.warp, { k: 3, dash: [0.34, 0.18], data: { end: 'bind' } }); binders++;
+        mkWarp(bx, groups, pk => pk.plane === 'F' ? (over.has(pk.i) ? 1 : -1) : (under.has(pk.i) ? -1 : 1), `bind:${k}`, `Binding warp ${k} (dashed)`, 'crosses between the layers: over a face pick, down, under a back pick, up. It is what makes two layers one band.', [0.34, 0.18]);
+        binders++;
       }
     }
+    return { picks, warps, binders, dw, W, g, loop, A };
+  }
+  v.draw = () => {
+    const s0 = v.s; if (!s0) return;
+    tubes.begin();
+    const B = build(s0); v.model = B;
+    for (const pk of B.picks) tubes.tube(pk.pts, pk.r, pk.wid === 2 ? M.w2 : M.w1, { id: pk.id, name: pk.name, info: pk.info }, { capA: true, capB: true, ...(pk.wid === 2 ? { dash: [0.28, 0.16], color: P.w2, gap: P.ground } : {}) });
+    for (const w of B.warps) tubes.tube(w.pts, w.r, w.dash ? M.wd : M.warp, { id: w.id, name: w.name, info: w.info }, { capA: true, capB: true, ...(w.dash ? { dash: w.dash, color: P.warp, gap: P.ground } : {}) });
     tubes.end();
+    const dw = B.dw, g = B.g, W = B.W;
     v.lab('a', dw ? 'face picks (weft 1, plum)' : 'every pick in one plane (weft 1, plum)', V(W + 0.6, dw ? g : 0, 1), 12, -12);
-    if (dw) { v.lab('b', 'back picks (weft 2, indigo, dashed)', V(W + 0.6, -g, 1.6), 12, 16); v.lab('c', 'binding warp (dashed)', V(pitch * 1.25, 0, 2.6), -14, -18); }
-    v.lab('w', dw ? 'face warp · back warp (petrol)' : 'warp (petrol)', V(0, dw ? g + A : A, 9), -12, -14);
-    if (loop) v.lab('l', 'woven loop: face layer leaves the strap', V(W / 2, g + loop.H + 0.4, (loop.a + loop.b) / 2), 10, -14);
-    hooks.band3d = { frames: v.frames, stop: v.stop, cam: v.cam.position.toArray(), mode: s0.mode, picks, binders, loop: !!loop };
+    if (dw) { v.lab('b', 'back picks (weft 2, indigo, dashed)', V(W + 0.6, -g, 1.6), 12, 16); v.lab('c', 'binding warp (dashed)', V(1.5 * 1.25, 0, 2.6), -14, -18); }
+    v.lab('w', dw ? 'face warp · back warp (petrol)' : 'warp (petrol)', V(0, dw ? g + B.A : B.A, 9), -12, -14);
+    if (B.loop) v.lab('l', 'woven loop: face layer leaves the strap', V(W / 2, g + B.loop.H + 0.4, (B.loop.a + B.loop.b) / 2), 10, -14);
+    hooks.band3d = { frames: v.frames, stop: v.stop, cam: v.cam.position.toArray(), mode: s0.mode, picks: B.picks.length, binders: B.binders, loop: !!B.loop, sel: v.sel };
   };
   hooks.planes3d = s => { v.s = s; v.render(); };
+  hooks.bandClearance = () => { const B = v.model; if (!B) return null; return clearance(B.picks.map(p => ({ pts: p.pts, r: p.r, name: p.name })).concat(B.warps.map(w => ({ pts: w.pts, r: w.r, name: w.name })))); };
+  hooks.bandPartAt = (id, at = 0.5) => {
+    const B = v.model; if (!B) return null;
+    const src = B.warps.find(w => w.id === id) || B.picks.find(p => p.id === id); if (!src) return null;
+    const p = src.pts[Math.floor((src.pts.length - 1) * at)].clone().project(v.cam), r = v.host.getBoundingClientRect();
+    return { x: r.left + (p.x + 1) / 2 * r.width, y: r.top + (1 - p.y) / 2 * r.height, on: Math.abs(p.x) < 1 && Math.abs(p.y) < 1 && p.z < 1 };
+  };
   hooks.bandView = v;
-  el.querySelector('[data-nw3d-reset]')?.addEventListener('click', () => { v.go('whole'); el.querySelectorAll('[data-nw3d-stop]').forEach(x => x.setAttribute('aria-pressed', String(x.dataset.nw3dStop === 'whole'))); });
   return v;
 }

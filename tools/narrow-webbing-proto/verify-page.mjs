@@ -265,6 +265,75 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
   ok(sys.every(x => x.warp >= 5) && /different machine/i.test(await page.$eval('.nw-sys--other', e => e.textContent)), `${w}px section 04: warp drawn petrol; the shuttle card says it is a different machine`);
   ok(await page.$$eval('[data-nw-key] li', l => l.length) === 4, `${w}px colour key under Diagram A: warp, weft 1, weft 2, binder`);
 
+  // ---- viewing tools: speed and step, zoom, names ----
+  for (const [n, sel] of Object.entries(PLAYERS)) {
+    const sp = await page.evaluate(([n, sel]) => {
+      const el = document.querySelector(sel), p = window.__nw[n], base = p.baseDuration;
+      const btn = r => el.querySelector(`[data-nw-speed="${r}"]`);
+      if (!btn(0.25) || !el.querySelector('[data-nw-step="1"]')) return { missing: true };
+      btn(0.25).click(); const q = p.duration; btn(1).click(); const one = p.duration;
+      p.seek(0.3); el.querySelector('[data-nw-step="1"]').click(); const t1 = p.t, playing = p.playing;
+      el.querySelector('[data-nw-step="-1"]').click(); const t2 = p.t;
+      return { q, one, base, dt: t1 - 0.3, back: t2, playing };
+    }, [n, sel]);
+    ok(!sp.missing && Math.abs(sp.q - 4 * sp.base) < 1e-9 && Math.abs(sp.one - sp.base) < 1e-9, `${w}px ${n}: speed buttons slow the animation (1/4x = ${sp.q && sp.q.toFixed(1)} s against ${sp.base} s)`);
+    ok(!sp.missing && Math.abs(sp.dt - 1 / (12 * sp.base)) < 1e-9 && Math.abs(sp.back - 0.3) < 1e-9 && !sp.playing, `${w}px ${n}: step moves one twelfth of a second and back, and holds the frame`);
+  }
+  await center(page, '[data-nw="cycle"]'); await settle(page);
+  const zvb = () => page.$eval('[data-nw="cycle"] svg.nw-top', s => s.getAttribute('viewBox'));
+  const zv0 = await zvb();
+  await page.click('[data-nw="cycle"] [data-nw-zoom="in"]'); await page.click('[data-nw="cycle"] [data-nw-zoom="in"]');
+  const zv1 = await zvb(), zw0 = +zv0.split(' ')[2], zw1 = +zv1.split(' ')[2];
+  ok(zw1 < zw0 * 0.45 && zw1 > zw0 * 0.35, `${w}px zoom: Zoom + twice crops Animation 1 to ${(zw0 / zw1).toFixed(2)}x (${zv1})`);
+  await page.evaluate(() => window.__nw.cycle.redraw());
+  ok(await zvb() === zv1, `${w}px zoom: the crop holds while the drawing redraws`);
+  if (!phone) {
+    const box = await page.$eval('[data-nw="cycle"] svg.nw-top', s => { s.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = s.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    await page.mouse.move(box.x, box.y); await page.mouse.down(); await page.mouse.move(box.x + 80, box.y + 30, { steps: 5 }); await page.mouse.up();
+    const zv2 = await zvb();
+    ok(+zv2.split(' ')[0] < +zv1.split(' ')[0], `${w}px zoom: a drag moves the zoomed drawing (${zv1} -> ${zv2})`);
+  }
+  await page.click('[data-nw="cycle"] [data-nw-zoom="fit"]');
+  ok(await zvb() === zv0, `${w}px zoom: Fit gives back the drawing's own viewBox exactly`);
+  await center(page, '[data-nw="cycle"] svg.nw-slice');
+  const zsl = await page.$eval('[data-nw="cycle"] svg.nw-slice', s => { const r = s.getBoundingClientRect(); return { x: r.x + r.width * 0.3, y: r.y + r.height * 0.5, vb: s.getAttribute('viewBox') }; });
+  await page.mouse.dblclick(zsl.x, zsl.y);
+  const zsl2 = await page.$eval('[data-nw="cycle"] svg.nw-slice', s => s.getAttribute('viewBox'));
+  ok(+zsl2.split(' ')[2] < +zsl.vb.split(' ')[2] * 0.6, `${w}px zoom: double-click zooms in where it points (${zsl.vb} -> ${zsl2})`);
+  await page.click('[data-nw="cycle"] [data-nw-zoom="fit"]');
+  // Diagram B sets its own viewBox per station: the zoom crops on top of it, Fit returns to it
+  await center(page, '[data-nw="machine"]');
+  await page.click('[data-nw="machine"] .km-chip[data-i="2"]'); await page.waitForTimeout(900);
+  const zmv = await page.evaluate(() => window.__nw.machineApi.viewBox);
+  await page.click('[data-nw="machine"] [data-nw-zoom="in"]'); const zmv2 = await page.evaluate(() => window.__nw.machineApi.viewBox);
+  await page.click('[data-nw="machine"] [data-nw-zoom="fit"]'); const zmv3 = await page.evaluate(() => window.__nw.machineApi.viewBox);
+  ok(zmv2 !== zmv && zmv3 === zmv, `${w}px zoom: on Diagram B the zoom crops the station view and Fit returns to it`);
+  await page.click('[data-nw="machine"] .km-chip--all');
+  // names: whatever is under the pointer
+  await center(page, '[data-nw="anatomy"]'); await settle(page);
+  const znm = await page.evaluate(() => {
+    const out = {};
+    const at = el => { const r = el.getBoundingClientRect(); return window.__nw.nameAt(r.x + r.width / 2, r.y + r.height / 2); };
+    const end = document.querySelector('[data-nw="anatomy"] [data-hit-end="3"]'); out.end = end && at(end);
+    const dot = document.querySelector('[data-nw="anatomy"] [data-weft="1"]'); out.dot = dot && at(dot);
+    // a chain link is a U: probe a point ON its path, not the middle of its box
+    const svgT = document.querySelector('[data-nw="cycle"] svg.nw-top'); svgT.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const sr = svgT.getBoundingClientRect();
+    for (const lk of document.querySelectorAll('[data-nw="cycle"] path[data-link]')) {
+      const q = lk.getPointAtLength(lk.getTotalLength() * 0.3), pt = new DOMPoint(q.x, q.y).matrixTransform(lk.getScreenCTM());
+      if (pt.x < sr.left + 4 || pt.x > sr.right - 4 || pt.y < sr.top + 4 || pt.y > sr.bottom - 4 || pt.y > innerHeight || pt.y < 0) continue;   // a link clipped off the drawing is not under any pointer
+      out.link = window.__nw.nameAt(pt.x, pt.y); break;
+    }
+    return out;
+  });
+  ok(/^Warp end 4$/.test(znm.end) && /Weft 1 pick/.test(znm.dot) && /Knitted-edge loop|New loop/.test(znm.link), `${w}px names: a warp end, a pick end-on and a chain link name themselves (${JSON.stringify(znm)})`);
+  if (!phone) {
+    const ze3 = await page.$eval('[data-nw="anatomy"] [data-hit-end="3"]', el => { el.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    await page.mouse.move(ze3.x, ze3.y); await page.waitForTimeout(120);
+    ok(await page.$eval('.nw-tip', t => !t.hidden && /Warp end 4/.test(t.textContent)), `${w}px names: pointing shows the name in a tip`);
+    await page.mouse.move(2, 2);
+  }
+
   // ---- colour ----
   const col = await page.evaluate(() => {
     const out = { plumSolid: 0, mintSolid: 0, w2filled: 0, w1hollow: 0, hex: 0, badText: [], unnamed: [] };
@@ -347,6 +416,61 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
     await page.click('[data-nw-loop]'); const blp = await page.evaluate(() => window.__nw.band3d);
     ok(bsw.mode === 'sw' && bsw.binders === 0 && bdw.mode === 'dw' && bdw.binders === 2 && bdw.picks > bsw.picks && blp.loop && !bdw.loop, `${w}px 3D band: follows the controls (single: no binding warp; double: two binding warps, more picks; the loop)`);
     ok(await lit('[data-nw3d-view="band"] canvas') > 0.03, `${w}px 3D band: the canvas is drawn`);
+    // NO YARN PASSES THROUGH ANOTHER: the smallest tube-to-tube gap (and yarn to the weft needle) over
+    // a cycle every 6 degrees, latch on and off, and the band over every setting. The fine sweep is
+    // tools/narrow-webbing-proto/clearance.mjs (every degree, two cycles).
+    if (!phone) {
+      const cl = await page.evaluate(() => {
+        const nw = window.__nw, r = { loom: Infinity, at: null, band: Infinity, bat: null, n: 0 };
+        for (const latch of [true, false]) {
+          if (!latch) document.querySelector('[data-nw-latch]').click();
+          for (let deg = 0; deg < 360; deg += 6) { nw.cycle.seek((deg / 360 + 2) / 6); const c = nw.loomClearance(); r.n++; if (c.min < r.loom) { r.loom = c.min; r.at = [latch, deg, c.worst]; } }
+          if (!latch) document.querySelector('[data-nw-latch]').click();
+        }
+        const dens = document.querySelector('[data-nw-pdens]');
+        for (const mode of ['sw', 'dw']) for (const loop of [false, true]) for (let lv = 1; lv <= 5; lv++) {
+          document.querySelector(`[data-nw-plane="${mode}"]`).click();
+          const lb = document.querySelector('[data-nw-loop]'); if ((lb.getAttribute('aria-pressed') === 'true') !== loop) lb.click();
+          dens.value = String(lv); dens.dispatchEvent(new Event('input'));
+          for (const t of [0.5, 1]) { nw.planes.seek(t); const c = nw.bandClearance(); r.n++; if (c.min < r.band) { r.band = c.min; r.bat = [mode, loop, lv, t, c.worst]; } }
+        }
+        document.querySelector('[data-nw-plane="sw"]').click(); const lb = document.querySelector('[data-nw-loop]'); if (lb.getAttribute('aria-pressed') === 'true') lb.click();
+        dens.value = '3'; dens.dispatchEvent(new Event('input'));
+        return r;
+      });
+      ok(cl.loom >= 0, `${w}px 3D loom: no yarn passes through another or through the weft needle (smallest gap ${cl.loom} over a cycle, latch on and off${cl.loom < 0 ? ': ' + JSON.stringify(cl.at) : ''})`);
+      ok(cl.band >= 0, `${w}px 3D band: no yarn passes through another at any setting (smallest gap ${cl.band}${cl.band < 0 ? ': ' + JSON.stringify(cl.bat) : ''})`);
+    }
+    // EACH PIECE CAN BE NAMED: point at a warp end in the close view, the tip names it; click picks it
+    // out (the readout says what it is); click empty space clears it
+    await page.click('[data-nw="cycle"] [data-nw-stage="6"]'); await page.waitForTimeout(100);
+    await page.click('[data-nw="cycle"] [data-nw3d-stop="weave"]'); await page.waitForTimeout(250);
+    await center(page, '[data-nw="cycle"] .nw3d'); await page.waitForTimeout(150);
+    const target = await page.evaluate(() => {
+      const nw = window.__nw;
+      for (let i = 0; i < 12; i++) for (const at of [0.62, 0.66, 0.7, 0.74, 0.78]) {
+        const q = nw.loomPartAt(`warp:${i}`, at); if (!q || !q.on) continue;
+        const u = nw.loomView.pickAt(q.x, q.y); if (u && u.id === `warp:${i}`) return { ...q, id: u.id, name: u.name };
+      }
+      return null;
+    });
+    ok(!!target, `${w}px 3D loom: a warp end can be found under the pointer in the close view (${target && target.name})`);
+    if (target) {
+      if (!phone) { await page.mouse.move(target.x, target.y); await page.waitForTimeout(150); ok(await page.$eval('[data-nw="cycle"] .nw3d__tip', t => !t.hidden && t.textContent) === target.name, `${w}px 3D loom: pointing names it ("${target.name}")`); }
+      await page.mouse.click(target.x, target.y); await page.waitForTimeout(150);
+      const sel = await page.evaluate(() => ({ sel: window.__nw.loomView.sel, out: document.querySelector('[data-nw="cycle"] .nw3d__part').textContent }));
+      ok(sel.sel === target.id && sel.out.includes(target.name) && /heald frame/.test(sel.out), `${w}px 3D loom: a click picks it out and the readout says what it is (${sel.out.slice(0, 80)}...)`);
+      await page.click('[data-nw="cycle"] [data-nw-stage="2"]'); await page.waitForTimeout(100);
+      ok(await page.evaluate(() => window.__nw.loomView.sel) === target.id, `${w}px 3D loom: the pick holds while the cycle moves`);
+      // clear: a click on empty space (found by asking the view), or on the picked part again
+      await page.click('[data-nw="cycle"] [data-nw3d-stop="whole"]'); await page.waitForTimeout(250);
+      await center(page, '[data-nw="cycle"] .nw3d__view'); await page.waitForTimeout(100);
+      const r = await page.evaluate(() => { const v = window.__nw.loomView, b = v.host.getBoundingClientRect(); for (let y = 0.05; y < 1; y += 0.1) for (let x = 0.05; x < 1; x += 0.1) { const px = b.x + x * b.width, py = b.y + y * b.height; if (py < 2 || py > innerHeight - 2) continue; if (!v.pickAt(px, py)) return { x: px, y: py }; } return null; });
+      if (r) { await page.mouse.click(r.x, r.y); await page.waitForTimeout(100); }
+      ok(r && await page.evaluate(() => window.__nw.loomView.sel) === null, `${w}px 3D loom: a click on empty space clears it`);
+    }
+    const parts = await page.evaluate(() => { const v = window.__nw.loomView; return [...new Set(v.pickables().filter(m => m.visible).map(m => m.userData.id))]; });
+    ok(parts.some(p => p.startsWith('warp:')) && parts.some(p => p.startsWith('pick:')) && parts.some(p => p.startsWith('link:')) && parts.some(p => p.startsWith('turn:')) && ['needle', 'latch', 'reed', 'heald:0', 'heald:1', 'guide'].every(p => parts.includes(p)), `${w}px 3D loom: every yarn piece and every steel part carries a name (${parts.length} named parts)`);
     ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${w}px 3D: no horizontal page scroll`);
     ok(errs.length === 0, `${w}px 3D: no page errors (${errs.join(' | ')})`);
     await page.close();

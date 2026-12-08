@@ -13202,6 +13202,21 @@ argument) it imports, never copies.
   toward the reed). Materials are per view (a material belongs to one WebGL context). The label layer must keep figure
   SVG styles off it (`.nw3d .nw3d__labels`): an opaque background there hid the whole band view. Machine videos Eva
   shares are reference only and are never committed.
+- **No yarn passes through another (Eva, Dec 8; read the 3D module's header before touching its geometry).** A warp end
+  is a curve y(z) in its own plane, a base PUSHED clear of every weft point and of the needle near that plane (a circle
+  of the summed radii plus a margin, to the side the weave puts it on); the weft is ONE continuous yarn; the chain loops
+  alternate low / high so neighbours never share space; the weft needle is a thin upright blade with a ring eye the
+  hairpin passes through, and the caught loop dips under the blade while it is over the loop. `clearance()` measures it
+  on the drawn centrelines: `node tools/narrow-webbing-proto/clearance.mjs --step 1` sweeps two cycles every degree,
+  latch on and off, and the band at every setting (0 overlaps; smallest gap 0.0135 loom, 0.003 band). A dashed 3D yarn
+  is ONE tube coloured in runs, never cut tubes (open ends read as chevrons); yarn ends are capped; weft pieces overlap
+  by one sample so the joins have no seam. Every mesh carries a name: hover names it, a click picks it out and fades the
+  rest (`registry.loomView` / `bandView`; `loomPartAt` / `bandPartAt` are test chrome).
+- **Slow it down, zoom in, name it (Eva, Dec 8): `narrow-webbing-view.js`.** Speed (¼× ½× 1×) and step (one twelfth of a
+  second at full speed; a step pauses) next to every Play; the 3D follows. Every 2D drawing zooms on its OWN viewBox
+  (buttons, double-click, pinch, ctrl+wheel; drag to move): `svg.setAttribute` is wrapped per drawing so a viewBox the
+  drawing sets for itself (Diagram B's stations) becomes the base the zoom crops, and Fit gives it back exactly. A tip
+  names whatever yarn or part is under the pointer (`nameOf`: the drawing's data-* first, the key colour after).
 - **"(typical; verify)" claims are KEPT, marked `<span class="nw-typ">typical</span>`** (Eva, Dec 8: the first build cut
   seven for want of a second source and she wanted them back); the sources section says what the marker means. Cited
   claims stay cited. Do not cut a useful typical claim for want of a source; mark it.
@@ -13209,5 +13224,6 @@ argument) it imports, never copies.
   animated as general behaviour, but the page never names or points to her samples, a vendor diagram, or her.
 - Gate: `NODE_PATH=/opt/node22/lib/node_modules node tools/narrow-webbing-proto/verify-page.mjs` (1280 and 390: playback,
   reduced motion, paired dots in the slice, latch-off failure, mode 2 and the mode TODOs, §07–§10's figures, colour cues,
-  calculator, glossary; it scrolls instantly, since a smooth scroll down this long page outlasts its settle).
+  calculator, glossary, speed / step / zoom / names, and in 3D the clearance over a cycle and picking a part; it scrolls
+  instantly, since a smooth scroll down this long page outlasts its settle).
   Screenshots: `node tools/narrow-webbing-proto/shoot.mjs <dir>` (each hero at start / beat-up / shed change). Not in CI.

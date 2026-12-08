@@ -8,6 +8,7 @@
 // the drawing is on screen, never on its own under prefers-reduced-motion, every frame a pure
 // function of the player's time, so a scrubber can set any moment exactly.
 import { COL, f1, clamp, lerp, ease, seg, txt, dashAttr, makePlayer, bindPlay, registry, REDUCE, needleMarkup } from './knitting-machines.js';
+import { mountPlayback, mountZoom, mountNames } from './narrow-webbing-view.js';
 import { mountGlossary } from './knitting-machines-families.js';
 import { mountBand, boundSlice, boundFront } from './narrow-webbing-band.js';
 import { lay, cycleState, topView, sliceView, frontView, STAGES, stageOf, WEFT, WARP, WEAVES, dot, smooth } from './narrow-webbing-engine.js';
@@ -637,7 +638,13 @@ export function mountNarrowWebbing(root = document) {
   mountVs(root);
   mountExamples(root);
   mountCalc(root);
-  mountGlossary(root, '.nw-defs dt,.nw-ask,.nw-modes,.km-legend,.nw3d');
+  // slow it down, zoom in, name it: speed and step on every animation, zoom on every drawing, a name
+  // for whatever yarn or part is under the pointer
+  mountPlayback(root, { machine: '[data-nw="machine"]', cycle: '[data-nw="cycle"]', double: '[data-nw="double"]', vs: '[data-nw="vs"]', planes: '[data-nw="planes"]', relief: '[data-nw="relief"]' });
+  const FIGS = '.km-fig[data-nw], [data-nw="systems"], [data-nw="variants"]';
+  mountZoom(root, FIGS);
+  mountNames(root, FIGS);
+  mountGlossary(root, '.nw-defs dt,.nw-ask,.nw-modes,.km-legend,.nw3d,.nw-zoombar,.nw-speed');
   mount3D(root);
   return registry;
 }
