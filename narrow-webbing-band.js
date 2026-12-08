@@ -153,6 +153,7 @@ function mountPlanes(root) {
     out.innerHTML = s + `<br><span class="km-dim">Illustrative: the drawing is not to scale and the gauges carry no numbers.</span>`;
     if (scrub && document.activeElement !== scrub) scrub.value = String(Math.round(t * 1000));
     registry.planesState = { mode, lv, n, total, faceN: r.faceN, backN: r.backN, binds: r.binds, loop, loopDrawn: !!lp, ...tr };
+    registry.planes3d && registry.planes3d({ mode, n, d, loop });   // the 3D band draws this same state
   };
   const p = makePlayer('planes', el, { duration: 9, render, still: 1 });
   bindPlay($(el, '[data-nw-play]'), p);

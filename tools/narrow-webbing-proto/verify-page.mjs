@@ -43,13 +43,14 @@ const open = async (w, h, extra = {}) => {
 const PLAYERS = { machine: '[data-nw="machine"]', cycle: '[data-nw="cycle"]', double: '[data-nw="double"]', vs: '[data-nw="vs"]', planes: '[data-nw="planes"]', relief: '[data-nw="relief"]' };
 const st = (page, n) => page.evaluate(n => { const p = window.__nw[n]; return { t: p.t, playing: p.playing, frames: p.frames }; }, n);
 const settle = page => page.waitForTimeout(700);
+const phone = w => w < 600;
 const center = (page, sel) => page.$eval(sel, e => e.scrollIntoView({ block: 'center', behavior: 'instant' }));   // instant: a smooth scroll down this long page outlasts the settle
 
 for (const [w, h] of [[1280, 900], [390, 844]]) {
   const phone = w < 600;
   const { page, errs } = await open(w, h, phone ? { hasTouch: true, isMobile: true } : {});
   ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${w}px no horizontal page scroll`);
-  const empty = await page.$$eval('[data-nw] svg', ss => ss.filter(s => !s.innerHTML.trim()).length);
+  const empty = await page.$$eval('[data-nw] svg:not(.nw3d__labels)', ss => ss.filter(s => !s.innerHTML.trim()).length);
   ok(empty === 0, `${w}px every drawing rendered (${empty} empty)`);
   for (const n of Object.keys(PLAYERS)) ok(!(await st(page, n)).playing, `${w}px ${n}: not playing before it is scrolled to`);
   for (const [n, sel] of Object.entries(PLAYERS)) {
@@ -268,7 +269,7 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
   const col = await page.evaluate(() => {
     const out = { plumSolid: 0, mintSolid: 0, w2filled: 0, w1hollow: 0, hex: 0, badText: [], unnamed: [] };
     const okText = ['var(--ink)', 'var(--color-ink-2)', 'var(--ink-dim)', 'var(--petrol-bright)', 'var(--black)'];
-    for (const svg of document.querySelectorAll('[data-nw] svg')) {
+    for (const svg of document.querySelectorAll('[data-nw] svg:not(.nw3d__labels)')) {
       if (/#[0-9a-f]{3,6}\b/i.test(svg.innerHTML)) out.hex++;
       for (const p of svg.querySelectorAll('[stroke="var(--color-indigo)"]')) if (!p.getAttribute('stroke-dasharray')) out.plumSolid++;
       for (const p of svg.querySelectorAll('[stroke="var(--color-mint)"]')) if (!p.getAttribute('stroke-dasharray')) out.mintSolid++;
@@ -304,6 +305,53 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
   ok((await st(page, 'cycle')).playing, 'reduced motion: a Play press still plays');
   ok(errs.length === 0, `reduced motion: no page errors (${errs.join(' | ')})`);
   await page.close();
+}
+
+// ---- the 3D views (software WebGL). The passes above run in this Chromium's default, where the
+// figures may or may not get WebGL; here it is forced on, as a visitor's browser would have it.
+{
+  const b3 = await chromium.launch({ executablePath: findChromium(), args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+  for (const [w, h] of [[1280, 900], [390, 844]]) {
+    const page = await b3.newPage({ viewport: { width: w, height: h }, reducedMotion: 'reduce' });
+    const errs = []; page.on('pageerror', e => errs.push(String(e))); page.on('console', m => { if (m.type() === 'error' && !/ERR_FAILED/.test(m.text())) errs.push(m.text()); });
+    await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+    await page.goto(url); await page.waitForTimeout(600);
+    await page.evaluate(() => window.__nw.ready3d);
+    const shown = await page.$$eval('.nw3d', els => els.map(e => !e.hidden && e.getBoundingClientRect().height > 100));
+    ok(await page.evaluate(() => window.__nw.has3d) && shown.length === 2 && shown.every(Boolean), `${w}px 3D: both views load and show (${shown.join(', ')})`);
+    ok(await page.$$eval('[data-nw="cycle"] svg.nw-top, [data-nw="planes"] svg.nw-planes__slice', s => s.every(x => x.innerHTML.length > 100)), `${w}px 3D: the 2D drawings stay beside it`);
+    const lit = sel => page.$eval(sel, c => { const t = document.createElement('canvas'); t.width = c.width; t.height = c.height; const g = t.getContext('2d'); g.drawImage(c, 0, 0); const d = g.getImageData(0, 0, t.width, t.height).data; let n = 0; for (let i = 0; i < d.length; i += 16) if (d[i] + d[i + 1] + d[i + 2] > 120) n++; return n / (d.length / 16); });
+    await center(page, '[data-nw="cycle"] .nw3d'); await settle(page);
+    const stage = async n => { await page.click(`[data-nw="cycle"] [data-nw-stage="${n}"]`); await page.waitForTimeout(150); return page.evaluate(() => window.__nw.loom3d); };
+    const s2 = await stage(2), s3 = await stage(3), s5 = await stage(5);
+    ok(await lit('[data-nw3d-view="loom"] canvas') > 0.05, `${w}px 3D loom: the canvas is drawn`);
+    ok(s2.needleIn && !s2.caught && s3.caught && s5.hookZ > 0 && s2.meshes > 20, `${w}px 3D loom: follows the cycle (stage 2 needle in the shed, stage 3 the latch needle has the tip)`);
+    const c0 = await page.evaluate(() => window.__nw.loom3d.cam);
+    await page.click('[data-nw="cycle"] [data-nw3d-stop="latch"]'); await page.waitForTimeout(200);
+    const c1 = await page.evaluate(() => window.__nw.loom3d);
+    ok(c1.stop === 'latch' && Math.hypot(c1.cam[0] - c0[0], c1.cam[1] - c0[1], c1.cam[2] - c0[2]) > 5, `${w}px 3D loom: a camera stop flies to its part (latch needle)`);
+    if (!phone(w)) {
+      const box = await page.$eval('[data-nw3d-view="loom"] canvas', c => { const r = c.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+      await page.mouse.move(box.x, box.y); await page.mouse.down(); await page.mouse.move(box.x + 120, box.y + 30, { steps: 6 }); await page.mouse.up();
+      const c2 = await page.evaluate(() => window.__nw.loom3d);
+      ok(Math.hypot(c2.cam[0] - c1.cam[0], c2.cam[2] - c1.cam[2]) > 1, `${w}px 3D loom: a drag turns the view`);
+      await page.mouse.move(box.x, box.y); await page.mouse.wheel(0, -400); await page.waitForTimeout(200);
+      const c3 = await page.evaluate(() => window.__nw.loom3d);
+      ok(c3.dist < c2.dist * 0.95, `${w}px 3D loom: the wheel zooms in (${c2.dist.toFixed(1)} -> ${c3.dist.toFixed(1)})`);
+    }
+    await page.click('[data-nw="cycle"] [data-nw3d-reset]'); await page.waitForTimeout(200);
+    ok((await page.evaluate(() => window.__nw.loom3d)).stop === 'whole', `${w}px 3D loom: Reset returns to the whole loom`);
+    await center(page, '[data-nw="planes"] .nw3d'); await settle(page);
+    const bsw = await page.evaluate(() => window.__nw.band3d);
+    await page.click('[data-nw-plane="dw"]'); const bdw = await page.evaluate(() => window.__nw.band3d);
+    await page.click('[data-nw-loop]'); const blp = await page.evaluate(() => window.__nw.band3d);
+    ok(bsw.mode === 'sw' && bsw.binders === 0 && bdw.mode === 'dw' && bdw.binders === 2 && bdw.picks > bsw.picks && blp.loop && !bdw.loop, `${w}px 3D band: follows the controls (single: no binding warp; double: two binding warps, more picks; the loop)`);
+    ok(await lit('[data-nw3d-view="band"] canvas') > 0.03, `${w}px 3D band: the canvas is drawn`);
+    ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${w}px 3D: no horizontal page scroll`);
+    ok(errs.length === 0, `${w}px 3D: no page errors (${errs.join(' | ')})`);
+    await page.close();
+  }
+  await b3.close();
 }
 
 await b.close(); server.close();

@@ -13160,7 +13160,7 @@ How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`
 ## `/narrow-webbing` — Field Notes No. 11, "Pick by Pick" (pointer only)
 
 How narrow-fabric needle looms make webbing (`narrow-webbing.html`, `narrow-webbing.css`, `narrow-webbing.js`,
-`narrow-webbing-engine.js`, `narrow-webbing-band.js` for §07–§10). Built from Eva's content brief (the claude.ai project doc
+`narrow-webbing-engine.js`, `narrow-webbing-band.js` for §07–§10, `narrow-webbing-3d.js` for the 3D views). Built from Eva's content brief (the claude.ai project doc
 `claude/narrow-webbing-field-note-brief.md`); the companion to No. 10, whose stylesheet it loads and whose latch needle
 (`needleMarkup`), player (`makePlayer`/`bindPlay`) and glossary (`mountGlossary`, now exported with an extra-skip
 argument) it imports, never copies.
@@ -13193,6 +13193,15 @@ argument) it imports, never copies.
   weft tension, taller pill; packed tight, no pill; loose, patchy) and §10d Diagram F (taper: needles in + weft tension,
   abrupt 1–2 mm or the whole band, ruffles past about a seventh of the width, taper before the pills). The source notes
   themselves are never committed.
+- **3D (Eva, Dec 8: "move and zoom into specific things", like the knitting page).** `narrow-webbing-3d.js` loads only
+  when the browser has WebGL (three.js from `dress/vendor` via the page's import map, as PR #600 does on the knitting
+  page; that module is not imported, since #600 is unmerged); the 2D figures stay and are the fallback. Two views, each
+  with orbit (drag), zoom (wheel / pinch), pan, named camera stops and Reset: Animation 1's LOOM, drawn from the same
+  `cycleState` its player hands over (`registry.cycle3d`), and §07's BAND structure, from Animation 4's state
+  (`registry.planes3d`). The weft needle is curved to the arc its tip runs on (through rest and full insertion, bowing
+  toward the reed). Materials are per view (a material belongs to one WebGL context). The label layer must keep figure
+  SVG styles off it (`.nw3d .nw3d__labels`): an opaque background there hid the whole band view. Machine videos Eva
+  shares are reference only and are never committed.
 - **"(typical; verify)" claims are KEPT, marked `<span class="nw-typ">typical</span>`** (Eva, Dec 8: the first build cut
   seven for want of a second source and she wanted them back); the sources section says what the marker means. Cited
   claims stay cited. Do not cut a useful typical claim for want of a source; mark it.

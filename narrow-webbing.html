@@ -11,6 +11,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script type="importmap">
+{ "imports": {
+    "three": "./dress/vendor/three.module.js",
+    "three/addons/controls/OrbitControls.js": "./dress/vendor/controls/OrbitControls.js"
+} }
+</script>
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="textile-101.css">
@@ -145,7 +151,12 @@
     </div>
 
     <div class="km-fig nw-hero" data-nw="cycle">
-      <p class="km-figcap"><span class="km-figcap__t">Animation 1</span> One weaving cycle, from above and in side slice</p>
+      <p class="km-figcap"><span class="km-figcap__t">Animation 1</span> One weaving cycle, in 3D, from above and in side slice</p>
+      <div class="nw3d" hidden>
+        <div class="nw3d__view" data-nw3d-view="loom"><canvas role="img" aria-label="The needle loom in 3D: warp ends from the back through two heald frames and the reed to the fell; the weft needle swings in on an arc through the open shed carrying a hairpin of plum weft; the latch needle on the far side takes its tip and knits it into a chain; the reed beats the pair into the fell."></canvas><svg class="nw3d__labels" aria-hidden="true"></svg></div>
+        <div class="nw3d__bar"><div class="km-seg nw3d__stops" data-nw3d-stops role="group" aria-label="Camera: go to"></div><button type="button" class="km-btn" data-nw3d-labels aria-pressed="true">Labels</button><button type="button" class="km-btn" data-nw3d-reset>Reset view</button></div>
+        <p class="km-cap nw3d__how"><b>Drag</b> to turn &middot; <b>scroll or pinch</b> to zoom &middot; <b>right-drag or two fingers</b> to move. The buttons fly the camera to one part. Play, the scrubber and the stage buttons below drive it: it is the same cycle as the two drawings under it.</p>
+      </div>
       <div class="nw-pair__row">
         <figure class="nw-pair__top"><div class="km-scroll"><svg class="nw-top" role="img" aria-label="Animation, from above: the shed opens, the weft needle swings in from the left carrying a hairpin of weft, the latch needle on the right takes its tip, the needle withdraws, the reed beats both legs into the fell, the shed changes and the latch needle pulls the new loop through the last one."></svg></div></figure>
         <figure class="nw-pair__slice"><figcaption class="km-figcap"><span class="km-figcap__t">Side slice</span> along end 5</figcaption><div class="km-scroll"><svg class="nw-slice" role="img" aria-label="The same cycle cut along end 5: the end rises with its heald, the needle passes end-on through the shed with the two legs of the hairpin beside it, the reed pushes the pair of dots to the fell, and the end crosses over to the other side of them, locking them in."></svg></div>
@@ -363,6 +374,11 @@
         </div>
         <label class="km-label">Pick density <input type="range" class="km-range" min="1" max="5" step="1" value="3" data-nw-pdens aria-label="Pick density, low to high"></label>
         <button type="button" class="km-btn" data-nw-loop aria-pressed="false">Add a woven loop</button>
+      </div>
+      <div class="nw3d" hidden>
+        <div class="nw3d__view" data-nw3d-view="band"><canvas role="img" aria-label="The band in 3D. Single weft: one plane of plum picks with the petrol warp over and under them. Double weft: plum face picks above dashed indigo back picks, face and back warps, and dashed binding warps crossing between the layers."></canvas><svg class="nw3d__labels" aria-hidden="true"></svg></div>
+        <div class="nw3d__bar"><div class="km-seg nw3d__stops" data-nw3d-stops role="group" aria-label="Camera: go to"></div><button type="button" class="km-btn" data-nw3d-labels aria-pressed="true">Labels</button><button type="button" class="km-btn" data-nw3d-reset>Reset view</button></div>
+        <p class="km-cap nw3d__how"><b>Drag</b> to turn &middot; <b>scroll or pinch</b> to zoom. <b>Side: the planes</b> shows one plane or two; <b>Close on a binding warp</b> shows how it locks the layers. The buttons above drive it.</p>
       </div>
       <div class="nw-planes__row">
         <figure><figcaption class="km-figcap"><span class="km-figcap__t">Side slice</span> along one warp end</figcaption><div class="km-scroll"><svg class="nw-planes__slice" role="img" aria-label="Side slice of the band. Single weft: pairs of filled plum dots all in one row, the warp passing over and under them. Double weft: a row of filled plum face picks above a row of hollow dashed indigo back picks, a face warp and a back warp, and a dashed binding warp crossing between the rows."></svg></div></figure>

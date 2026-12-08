@@ -232,6 +232,7 @@ function mountCycle(root) {
     const fail = !latch && st.th >= 170 && st.n >= 0;
     msg.hidden = !(!latch && (st.n > 0 || st.th >= 170));
     registry.cycleState = { n: st.n, th: st.th, stage: st.stage.n, insertions: st.insertions, picks: st.picks, latch, fail };
+    registry.cycle3d && registry.cycle3d(st);   // the 3D loom draws this same state, when WebGL is here
   };
   const p = makePlayer('cycle', el, { duration: CYCLES * 5.5, render, still: (0 + 100 / 360) / CYCLES });
   markStage = stageBar($(el, '[data-nw-steps]'), s => { const n = Math.floor(p.t * CYCLES * 0.9999); p.pause(); p.userPaused = true; p.seek((n + (s.a + Math.min(25, (s.b - s.a) * 0.6)) / 360) / CYCLES); });
@@ -610,6 +611,18 @@ function mountCalc(root) {
 }
 
 // ------------------------------------------------------------------------------------------------
+// the 3D views load only when the browser has WebGL; without it the 2D drawings are the figures
+const hasWebGL = () => { try { const c = document.createElement('canvas'), gl = c.getContext('webgl2') || c.getContext('webgl'); if (!gl) return false; gl.getExtension('WEBGL_lose_context')?.loseContext(); return true; } catch (e) { return false; } };
+function mount3D(root) {
+  if (!hasWebGL()) { registry.has3d = false; return; }
+  registry.ready3d = import('./narrow-webbing-3d.js').then(m => {
+    const cyc = $(root, '[data-nw="cycle"]'), pl = $(root, '[data-nw="planes"]');
+    if (cyc) m.mountLoom3D(cyc, lay(), registry);
+    if (pl) m.mountBand3D(pl, registry);
+    registry.has3d = true;
+    registry.cycle?.redraw(); registry.planes?.redraw();
+  }).catch(e => { registry.has3d = false; registry.err3d = String(e); });
+}
 export function mountNarrowWebbing(root = document) {
   mountAnatomy(root);
   mountMachine(root);
@@ -624,7 +637,8 @@ export function mountNarrowWebbing(root = document) {
   mountVs(root);
   mountExamples(root);
   mountCalc(root);
-  mountGlossary(root, '.nw-defs dt,.nw-ask,.nw-modes,.km-legend');
+  mountGlossary(root, '.nw-defs dt,.nw-ask,.nw-modes,.km-legend,.nw3d');
+  mount3D(root);
   return registry;
 }
 export const _test = { cycleState, lay, tapeRate, crimpShare, DW_MODES, stageOf };
