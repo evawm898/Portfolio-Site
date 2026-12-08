@@ -299,6 +299,51 @@ let GHOST_MAT = null;
 const GHOST = () => (GHOST_MAT ??= new THREE.MeshStandardMaterial({ color: 0x9aa0a6, metalness: 0.2, roughness: 0.6, transparent: true, opacity: 0.16, depthWrite: false }));
 // a needle bed: trick walls between the needle positions xs, ending at the verge, cut square at the gap;
 // a floor under the tricks. Returns { group, cap } (cap: the cut face for a section view at x = cutX).
+// YARN NEVER IN THE BED (Eva, Dec 8: "areas where yarn still clips through the bed"): every bed made
+// registers here, and every tube a pool draws in a scene with beds is pushed out of their solid (trick
+// walls, floor) to BED_C from it: just over the drawn yarn's radius, so it can lie against the steel.
+const BEDS = [];
+const BED_C = 0.44;
+// signed distance, in a bed's own (u, n), to the wedge n <= k, u <= n (a trick wall's section, k 0, or the floor's)
+const sdWedge = (u, n, k) => {
+  u -= k; n -= k;
+  const top = u <= 0 ? Math.abs(n) : Math.hypot(u, n);
+  const t = Math.max(0, -(u + n) / 2), face = Math.hypot(u + t, n + t);
+  const d = Math.min(top, face);
+  return n <= 0 && u <= n ? -d : d;
+};
+const sdBox = (d2, dx) => Math.hypot(Math.max(d2, 0), Math.max(dx, 0)) + Math.min(Math.max(d2, dx), 0);
+const sdBed = (c, x, u, n) => {
+  let d = sdBox(sdWedge(u, n, c.fk), Math.max(c.lo - x, x - c.hi));
+  const dw = sdWedge(u, n, 0);
+  if (dw < BED_C) for (const [a, b] of c.walls) d = Math.min(d, sdBox(dw, Math.max(a - x, x - b)));
+  return d;
+};
+const _bm = new THREE.Matrix4(), _bw = new THREE.Matrix4(), _bp = new THREE.Vector3();
+export function bedClearance(root) {
+  const beds = BEDS.filter(g => { let r = g; while (r.parent) r = r.parent; return r === root; });
+  if (!beds.length) return null;
+  return pts => {
+    for (const g of beds) {
+      // (the bed's own matrix is fixed; its parent may move, as the racking back bed does)
+      if (g.parent) g.parent.updateWorldMatrix(true, false);
+      const c = g.userData.bedClear, M = _bw.copy(g.matrix); if (g.parent) M.premultiply(g.parent.matrixWorld);
+      const Mi = _bm.copy(M).invert();
+      for (const p of pts) {
+        const q = _bp.copy(p).applyMatrix4(Mi);
+        if (Math.min(sdWedge(q.y, q.z, 0), sdWedge(q.y, q.z, c.fk)) >= BED_C) continue;
+        for (let it = 0; it < 3; it++) {
+          const d = sdBed(c, q.x, q.y, q.z); if (d >= BED_C) break;
+          const h = 1e-3, gx = sdBed(c, q.x + h, q.y, q.z) - sdBed(c, q.x - h, q.y, q.z), gy = sdBed(c, q.x, q.y + h, q.z) - sdBed(c, q.x, q.y - h, q.z), gz = sdBed(c, q.x, q.y, q.z + h) - sdBed(c, q.x, q.y, q.z - h);
+          const gl = Math.hypot(gx, gy, gz); if (gl < 1e-9) break;
+          const k = (BED_C - d) / gl; q.x += gx * k; q.y += gy * k; q.z += gz * k;
+        }
+        p.copy(q.applyMatrix4(M));
+      }
+    }
+    return pts;
+  };
+}
 export function makeBed(scene, xs, o = {}) {
   const front = o.bed !== 'back';
   const mat = o.mat || new THREE.MeshStandardMaterial({ color: PAL.bed, metalness: 0.3, roughness: 0.62, transparent: true, opacity: 1 });
@@ -320,6 +365,9 @@ export function makeBed(scene, xs, o = {}) {
   const floor = [[-N.H - 0.25, -N.H - 0.25], [-LEN, -N.H - 0.25], [-LEN, -6], [-6, -6]];
   grp.add(new THREE.Mesh(prism(floor, lo, hi - lo), mat));
   scene.add(grp);
+  // what the yarn keeps clear of (see bedClearance): the trick walls' x spans and the floor's
+  grp.userData.bedClear = { walls: edges.slice(0, -1).map((e, i) => [i === 0 ? e : e + slot / 2, i === edges.length - 2 ? edges[i + 1] : edges[i + 1] - slot / 2]).filter(([a, b]) => b > a), lo, hi, fk: -N.H - 0.25 };
+  BEDS.push(grp);
   const capMat = new THREE.MeshBasicMaterial({ color: '#262c2d', side: THREE.DoubleSide });
   const caps = [].concat(o.cutX ?? []).map(cx => {
     const capGeo = new THREE.ShapeGeometry(new THREE.Shape(floor.map(([u, n]) => new THREE.Vector2(u, n))));
@@ -402,12 +450,15 @@ class PolyCurve extends THREE.Curve {
 export function yarnGeo(pts, r = RY, o = {}) {
   const d = yarnPath(pts, o);
   if (d.length < 2) return null;
+  if (o.clear) o.clear(d);
+  o.out = d;
   const closed = !!o.closed;
   return new THREE.TubeGeometry(new PolyCurve(d, closed), closed ? d.length : d.length - 1, r, o.radial || 10, closed);
 }
 // yarn tubes, rebuilt each frame from a list of control points (see yarnPath)
 export function tubePool(scene) {
   const tubes = {};
+  let clear = null, nb = -1, nr = null;
   return {
     set(name, pts, mat, r = YR, o) {
       let m = tubes[name];
@@ -419,8 +470,12 @@ export function tubePool(scene) {
       for (const p of pts) key += ((p.x * 100) | 0) + ',' + ((p.y * 100) | 0) + ',' + ((p.z * 100) | 0) + ';';
       if (m.userData.key === key && m.geometry) return m;
       m.userData.key = key;
-      const g = yarnGeo(pts, r, o);
+      let root = scene; while (root.parent) root = root.parent;
+      if (nb !== BEDS.length || nr !== root) { nb = BEDS.length; nr = root; clear = bedClearance(root); }
+      const oo = { ...(o || {}), clear };
+      const g = yarnGeo(pts, r, oo);
       if (!g) { m.visible = false; return m; }
+      m.userData.path = oo.out;
       if (m.geometry) m.geometry.dispose();
       m.geometry = g;
       return m;
@@ -647,16 +702,17 @@ const vergeGap = (xa, xb, ea = 0.35, eb = 0.35) => { const out = []; for (let s 
 const sagGap = (A, B) => { const out = []; for (let s = Math.PI / 2 + JS; s < 1.5 * Math.PI - 1e-6; s += JS) { const f = (s - Math.PI / 2) / Math.PI; const p = A.clone().lerp(B, f); p.y -= 0.6 * Math.sin(f * Math.PI); out.push(p); } return out; };
 // left leg (through the loop below) -> head -> right leg
 const U_DIR = V(0, S45, -S45), N_DIR = V(0, S45, S45);
-function legsAndHead(pts, head, thru, spread = 0, sink = 0, out = 0) {
+function legsAndHead(pts, head, thru, spread = 0, sink = 0, out = 0, gap = 0) {
   // each leg runs in one sweep from the loop below up to the head: no point doubles back
   // (spread: a loop stretched over the hook; its legs bow outward and come straight down in front of
   // the verge before turning back into the gap, clear of the new yarn passing through and over them)
   // (out: how much further out the legs bow, for a knocked-over loop waiting on the new loop's draw-down)
   const drop = (p, s) => { const d = p.clone().addScaledVector(U_DIR, -0.9 * spread).addScaledVector(N_DIR, 0.15 * spread); d.x += s * out; return d; };
   // (sink: how far a loop stacked on another's needle keeps its legs behind that loop's legs)
-  if (thru) { const m = head[0].clone().lerp(thru.L, 0.5).addScaledVector(N_DIR, -sink); m.x -= spread * 0.3 + out; pts.push(thru.L, m); if (spread > 0) pts.push(drop(head[0], -1)); }
+  // (gap: how far the legs' middles stand out into the gap, past a loop held under this one)
+  if (thru) { const m = head[0].clone().lerp(thru.L, 0.5).addScaledVector(N_DIR, -sink).addScaledVector(U_DIR, gap); m.x -= spread * 0.3 + out; pts.push(thru.L, m); if (spread > 0) pts.push(drop(head[0], -1)); }
   pts.push(...head);
-  if (thru) { const m = head[4].clone().lerp(thru.R, 0.5).addScaledVector(N_DIR, -sink); m.x += spread * 0.3 + out; if (spread > 0) pts.push(drop(head[4], 1)); pts.push(m, thru.R); }
+  if (thru) { const m = head[4].clone().lerp(thru.R, 0.5).addScaledVector(N_DIR, -sink).addScaledVector(U_DIR, gap); m.x += spread * 0.3 + out; if (spread > 0) pts.push(drop(head[4], 1)); pts.push(m, thru.R); }
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -1221,11 +1277,15 @@ export function fabricPanel(tubes, name, xs, spec, o = {}) {
 // transfer back .48–.60.
 // ------------------------------------------------------------------------------------------------
 export function transferRig(scene, xs, o = {}) {
+  // (the back bed sits half a pitch to the side here: with the loop's own needle raised to transfer height
+  // its stem reaches over the far verge, so a back needle nearer than that would leave no room for the
+  // receiving needle's own loop under it; Eva, Dec 8)
+  const BDX = o.backDx ?? P / 2;
   const front = xs.map(() => makeNeedle(scene, 'front'));
   const back = xs.map(() => makeNeedle(scene, 'back'));
   const bedF = makeBed(scene, xs, { ext: 1.4 * P, cutX: o.cutX });
   const backHolder = new THREE.Group(); scene.add(backHolder);
-  const bedB = makeBed(backHolder, xs.map(x => x + BACK_DX), { bed: 'back', ext: 1.4 * P, mat: new THREE.MeshStandardMaterial({ color: PAL.bed, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }) });
+  const bedB = makeBed(backHolder, xs.map(x => x + BDX), { bed: 'back', ext: 1.4 * P, mat: new THREE.MeshStandardMaterial({ color: PAL.bed, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }) });
   const tubes = tubePool(scene);
   const mats = { active: yarnMat(PAL.active), passive: yarnMat(PAL.passive), fab: [0, 1, 2, 3].map(k => yarnMat(new THREE.Color(PAL.passive).multiplyScalar(1 - k * 0.12))) };
   const HC = 3.9, Pw = xs[1] - xs[0], DC1 = JB - 0.5;
@@ -1233,23 +1293,74 @@ export function transferRig(scene, xs, o = {}) {
   const spanGap = (xa, xb, D) => { const k = (xb - xa - P / 2) / (P / 2); return jGap(xa, D, D).map(q => { q.x = xa + P / 4 + (q.x - xa - P / 4) * k; return q; }); };
   // a loop moving from a delivering needle (frame F) to a receiving one (frame R), at its transfer time τx
   // (lift: how far above a loop already in the receiving hook it lands)
-  // (xr: where the receiving needle is, the back bed sitting BACK_DX to the side)
+  // (xr: where the receiving needle is, the back bed sitting BDX to the side)
   // the stem's underside along the needle (local a), and the top of its latch (angle al) at a
   const stemBot = a => (a <= -10 ? -N.H : a >= -4.2 ? -(N.RO - N.HB) : lerp(-N.H, -(N.RO - N.HB), (a + 10) / 5.8));
   const latchTop = (a, al) => { const c = Math.cos(al), s = (a - N.PIV.a) / (Math.abs(c) < 1e-3 ? 1e-3 : c); return s < -0.4 || s > N.LATCH_L + 1.2 ? -9 : N.PIV.b + s * Math.sin(al) + 0.45; };
   // a leg that leaves a loop on the far side of a needle's stem runs down that side and under the stem,
   // not through it (after the rack the loop sits a needle over from its wale, so both legs head one way)
   const toFrame = (F, xd, p) => (F === NF ? [p.x - xd, (p.y - p.z) * S45, (p.y + p.z) * S45] : [p.x - xd, (p.y + p.z + GAP) * S45, (p.y - p.z - GAP) * S45]);
-  const underStem = (pts, F, xd, e) => {
+  // below the verges a yarn runs down the gap, between the two beds' faces (z 0 and −GAP), never into
+  // either: it eases in over the first GAP_IN below the verge tops, where it may still wrap a verge
+  const GAP_C = 0.5, GAP_IN = 0.6;
+  const inGap = pts => pts.map(p => {
+    const w = ease(clamp(-p.y / GAP_IN)); if (w <= 0) return p;
+    const z = Math.min(Math.max(p.z, -GAP + GAP_C), -GAP_C);
+    if (z === p.z) return p;
+    const q = V(p.x, p.y, lerp(p.z, z, w)); q.head = p.head; return q;
+  });
+  // the moving loop against the rest of its course (Eva, Dec 8: "without the yarns clipping into each
+  // other"): where the two come nearer than CLEAR they are relaxed apart, each half the overlap along the
+  // line between them, smoothed along each yarn and capped per step (as keepClear does at the knock-over).
+  // The first and last JOIN of the moving loop, and of each neighbour, where they meet end to end, are left.
+  const JOIN = 3.0;
+  const relaxApart = (A, Bs) => {
+    if (A.length < 2) return;
+    const arcs = P2 => { const r = [0]; for (let i = 1; i < P2.length; i++) r.push(r[i - 1] + P2[i].distanceTo(P2[i - 1])); return r; };
+    const aA = arcs(A), LA = aA[aA.length - 1];
+    const freeA = aA.map(s => Math.min(s, LA - s) > JOIN);
+    const B = [], freeB = [];
+    for (const Q of Bs) { if (Q.length < 2) continue; const a = arcs(Q), L = a[a.length - 1]; Q.forEach((q, j) => { B.push(q); freeB.push(Math.min(a[j], L - a[j]) > JOIN); }); }
+    if (!B.length) return;
+    const dA = A.map(() => V(0, 0, 0)), dB = B.map(() => V(0, 0, 0)), v = V(0, 0, 0);
+    const smooth = d => { for (let k = 0; k < 3; k++) { const c = d.map(x => x.clone()); for (let i = 1; i < d.length - 1; i++) d[i].copy(c[i]).multiplyScalar(0.5).addScaledVector(c[i - 1], 0.25).addScaledVector(c[i + 1], 0.25); } };
+    const cap = w => (w.lengthSq() > 0.09 ? w.setLength(0.3) : w);
+    for (let it = 0; it < 12; it++) {
+      dA.forEach(x => x.set(0, 0, 0)); dB.forEach(x => x.set(0, 0, 0));
+      let any = false;
+      A.forEach((p, i) => {
+        if (!freeA[i]) return;
+        B.forEach((q, j) => {
+          if (!freeB[j]) return;
+          v.subVectors(p, q); const l2 = v.lengthSq(); if (l2 >= CLEAR * CLEAR) return;
+          const d = Math.sqrt(l2); if (d < 1e-4) v.set(0, 0, -1); else v.multiplyScalar(1 / d);
+          const s2 = 0.5 * (CLEAR - d); any = true;
+          dA[i].addScaledVector(v, s2); dB[j].addScaledVector(v, -s2);
+        });
+      });
+      if (!any) break;
+      smooth(dA); smooth(dB);
+      A.forEach((p, i) => p.add(cap(dA[i]))); B.forEach((q, j) => q.add(cap(dB[j])));
+    }
+  };
+  // (under a stem out in the gap there is room only short of the other bed's face: u − n below U_FAR)
+  const U_FAR = (GAP - GAP_C) / S45;
+  // (in: the needle is inside the moving loop, so the loop's legs, never its head, go under it however
+  // high they cross: the loop stays round that needle, frame after frame, and no steel goes through it)
+  const underStem = (pts, F, xd, e, al = N.A_CLOSED, inLoop = false) => {
     if (!pts.length) return pts;
     const out = [pts[0]];
     for (let i = 1; i < pts.length; i++) {
       const [xa, ua, na] = toFrame(F, xd, pts[i - 1]), [xb, ub, nb] = toFrame(F, xd, pts[i]);
       if (xa * xb < 0) {
         const t = xa / (xa - xb), uc = lerp(ua, ub, t), nc = lerp(na, nb, t), ac = uc - UV - e;
-        if (ac > N.TAIL && ac < N.RO + RY && nc < 0 && nc > stemBot(ac) - 0.5) {
-          const sa = Math.sign(xa), off = N.T / 2 + 0.5, nu = stemBot(ac) - 0.6;
-          out.push(F(xd + sa * off, uc, nu), F(xd - sa * off, uc, nu));
+        const top = al > N.A_OPEN - 1e-3 ? Math.max(0, latchTop(ac, al)) : 0;
+        const leg = inLoop && !(pts[i - 1].head && pts[i].head);
+        if (ac > N.TAIL && ac < N.RO + RY && nc < (leg ? top + 3.0 : top) && nc > stemBot(ac) - 0.5) {
+          // (fading out over the hook's last 1.5 as the needle's tip goes past the crossing, so nothing snaps)
+          const f = ease(clamp((N.RO + RY - ac) / 1.5)), sa = Math.sign(xa), off = (N.T / 2 + 0.5) * f;
+          const nu = lerp(nc, stemBot(ac) - 0.6, f), uu = lerp(uc, Math.min(uc, U_FAR + nu), f);
+          out.push(F(xd + sa * off, uu, nu), F(xd - sa * off, uu, nu));
         }
       }
       out.push(pts[i]);
@@ -1285,11 +1396,19 @@ export function transferRig(scene, xs, o = {}) {
     for (const p of pts) if (Math.abs(p.x - xd) > h) { sd = Math.sign(p.x - xd); break; }
     let sides = pts.map(p => (sd = sideOf(p, sd)));
     let q = pts.map((p, i) => out(p, sides[i]));
-    // (yarn that went in at the top and out at the bottom, or the other way, goes round the side instead)
+    // (yarn that went in at the top and out at the bottom, or the other way, goes round the side instead;
+    // yarn that went in at one side and out at the other goes under, as a leg does: see underStem)
     {
       const r = [q[0]], rs = [sides[0]];
       for (let i = 1; i < q.length; i++) {
         const [xa, ua, na] = toFrame(F, xd, q[i - 1]), [xb, ub, nb] = toFrame(F, xd, q[i]), am = (ua + ub) / 2 - UV - e;
+        if (am > N.TAIL && am < 0 && xa * xb < 0 && Math.min(Math.abs(xa), Math.abs(xb)) > h + c - 0.05) {
+          const sb = stemBot(am), tp = al > N.A_OPEN - 1e-3 ? Math.max(0, latchTop(am, al)) : 0, nm = (na + nb) / 2;
+          if (nm > sb - c + 0.05 && nm < tp + c - 0.05) {
+            const nu = sb - c - 0.1, uu = Math.min((ua + ub) / 2, U_FAR + nu), sa = Math.sign(xa);
+            r.push(F(xd + sa * (h + c), uu, nu), F(xd - sa * (h + c), uu, nu)); rs.push(sa, -sa);
+          }
+        }
         if (am > N.TAIL && am < 0 && Math.abs(xa) < h + c && Math.abs(xb) < h + c && Math.abs(na - nb) > 2 * c) {
           const sb = stemBot(am), tp = al > N.A_OPEN - 1e-3 ? Math.max(0, latchTop(am, al)) : 0, sd = sides[i - 1];
           if (Math.min(na, nb) <= sb - c + 0.05 && Math.max(na, nb) >= tp + c - 0.05) {
@@ -1314,16 +1433,45 @@ export function transferRig(scene, xs, o = {}) {
     }
     return q;
   };
-  const moving = (x, F, R, tx, lift = 0, xr = x) => {
+  // THE CATCH (Eva, Dec 8: "showing which yarns are being transferred ... from which hook to which other
+  // hook"). A hook's front is closed, so a receiving hook cannot push into the loop. As on a machine, the
+  // delivering needle carries the spread loop XU higher than its resting transfer height; the receiving
+  // needle rises RB past it, under the yarn; the delivering needle drops back XU, laying the yarn down
+  // behind the receiving hook's tip (τx .50–.56); the receiving needle draws back RB and its hook takes the
+  // yarn into its throat (.56–.64); then the delivering needle withdraws, out from inside the loop.
+  // (BX: how far the receiving needle reaches while it holds the loop: far enough that the loop lies a
+  // yarn's width above the delivering needle's hook as that needle withdraws through it)
+  const XU = 2.0, RB = 1.6, BX = E.BACK_XFER + 0.5;
+  const giveE = (F, tx) => {
     // (a back needle that gives its loop away goes on down to its idle place, BACK_IDLE, clear of the front hooks)
-    const ed = F === NB && tx >= 0.5 ? lerp(E.XFER, E.BACK_IDLE, ease(seg(tx, 0.5, 0.72))) : needleE('transfer', tx);
-    const er = backE(tx), h = heldLoop('transfer', tx, ed);
+    const end = F === NB ? E.BACK_IDLE : 0, top = E.XFER + XU;
+    if (tx < 0.10) return 0;
+    if (tx < 0.35) return lerp(0, top, ease(seg(tx, 0.10, 0.35)));
+    if (tx < 0.50) return top;
+    if (tx < 0.56) return lerp(top, E.XFER, ease(seg(tx, 0.50, 0.56)));
+    if (tx < 0.64) return E.XFER;
+    return lerp(E.XFER, end, ease(seg(tx, 0.64, 0.80)));
+  };
+  const takeE = tx => {
+    const top = BX + RB;
+    if (tx < 0.36) return 0;
+    if (tx < 0.48) return lerp(0, top, ease(seg(tx, 0.36, 0.48)));
+    if (tx < 0.56) return top;
+    if (tx < 0.64) return lerp(top, BX, ease(seg(tx, 0.56, 0.64)));
+    if (tx < 0.82) return BX;
+    return lerp(BX, 0, ease(seg(tx, 0.82, 0.96)));
+  };
+  const moving = (x, F, R, tx, lift = 0, xr = x) => {
+    const ed = giveE(F, tx), er = takeE(tx), h0 = heldLoop('transfer', tx, ed);
+    // (the loop rides the spring as the needle carries it, up and back down to XFER_U, where the other hook holds it)
+    const ulS = UV + ed + SPRING_FRONT, h = h0.mode === 'hook' ? h0 : { ...h0, ul: tx <= 0.50 ? Math.max(UV, ulS) : Math.max(XFER_U, ulS) };
     if (h.mode === 'hook') return { head: headInHook(x, h.ul, HOOKY, F), ed, er, h };
-    // the loop lets go of the delivering needle (rel) only once that needle's hook is back past it; handed
-    // to the front it stops wrapping the back needle as it goes, handed to the back it stays wrapped round
-    // the front stem a while longer (xferWide)
-    const rel = ease(seg(tx, F === NB ? 0.66 : 0.64, 0.72));
-    const inR = l => toward(headInHook(xr, UV + er + l, HOOKY, R), x, F === NB ? 1 - rel : xferWide(tx));
+    // the loop goes over to the receiving hook as the delivering needle lays it down (rel); handed to the
+    // front it stops wrapping the back needle as that one withdraws, handed to the back it stays wrapped
+    // round the front stem a while longer (xferWide)
+    const rel = ease(seg(tx, 0.50, 0.56));
+    // (where it goes in the receiving hook: behind the tip while that hook is out past it, then in its throat)
+    const inR = l => toward(headInHook(xr, UV + Math.min(er, BX) + l, HOOKY, R), x, F === NB ? 1 - ease(seg(tx, 0.64, 0.80)) : xferWide(tx));
     if (h.mode === 'gone') return { head: inR(lift), ed, er, h };
     const spread = clamp((h.ul - UV) / (XFER_U - UV));
     const [cx, hw] = xferSpread(x, xr - x, spread);
@@ -1344,23 +1492,24 @@ export function transferRig(scene, xs, o = {}) {
     const toQ = tau >= 0.48 ? ease(seg(lerp(0.10, 0.92, seg(tau, 0.48, 0.60)), 0.52, 0.72)) : 0;
     if (tau < 0.36) {
       const tx = lerp(0.10, 0.92, tau / 0.36);
-      const m = moving(xf, NF, NB, tx, 0, xf + BACK_DX);
+      const m = moving(xf, NF, NB, tx, 0, xf + BDX);
       ef[from] = m.ed; eb[from] = m.er + E.BACK_IDLE * (1 - ease(seg(tx, 0.2, 0.36))); head = m.head; alphaF[from] = m.h.alpha; h = m.h; where = m.h.mode === 'gone' ? 'back' : 'front';
       R_ = ease(seg(tx, 0.52, 0.72));
     } else if (tau < 0.48) {
       rack = ease(seg(tau, 0.36, 0.48)); where = 'back'; R_ = 1; eb[from] = 0;
-      head = headInHook(xf + BACK_DX + rack * Pw, UV, HOOKY, NB);
+      head = headInHook(xf + BDX + rack * Pw, UV, HOOKY, NB);
     } else {
       rack = 1;
       const tx = lerp(0.10, 0.92, seg(tau, 0.48, 0.60));
-      const m = moving(xs[to] + BACK_DX, NB, NF, tx, 0, xs[to]);
+      // (it lands in the hook above that needle's own loop, which has slid down the stem to make room)
+      const m = moving(xs[to] + BDX, NB, NF, tx, 0.4, xs[to]);
       eb[from] = m.ed; ef[to] = m.er; head = m.head; h = m.h;
       alphaF[to] = inside(-0.45 * toQ - m.er).alpha; where = m.h.mode === 'gone' ? 'front' : 'back';
       R_ = 1 - ease(seg(tx, 0.52, 0.72));
     }
     // needles: front at xs; back needles at xs + rack (the back bed shifts under them)
     front.forEach((n, i) => n.place(xs[i], ef[i], i === from || (i === to && tau >= 0.48) ? alphaF[i] : (s.empty && s.empty.has(i) ? N.A_OPEN : N.A_CLOSED)));
-    back.forEach((n, i) => n.place(xs[i] + BACK_DX + rack * Pw, eb[i], N.A_OPEN));
+    back.forEach((n, i) => n.place(xs[i] + BDX + rack * Pw, eb[i], N.A_OPEN));
     backHolder.position.x = rack * Pw;
     // yarn: the course on the needles (each needle's own loop), the moving loop, and the fabric below,
     // all on the same clash-free jersey path as the knitting animations (see THE FABRIC)
@@ -1374,21 +1523,31 @@ export function transferRig(scene, xs, o = {}) {
       const P2 = segs[part];
       if (prev < 0) P2.push(...jEdge(x, DC1, -1));
       else P2.push(...spanGap(xs[prev], x, DC1));
+      // (the receiving needle's own loop slides down its stem to make room; its two ends stay out in the
+      // gap, in front of the verge, rather than following it back into the trick walls)
       const hd = i === from ? head : headInHook(x, UV - (i === to ? 0.45 * toQ : 0), HOOKY);
-      // (on the back bed, BACK_DX to the side, the moving loop's legs bow out round the front needle's hook)
-      legsAndHead(P2, hd, jThru(x, DC1), 0, i === from ? 0.4 * ease(seg(tau, 0.36, 0.48)) + 0.6 * toQ : 0, i === from ? 1.0 * R_ : 0);
+      if (i === from) for (const p of hd) p.head = true;
+      if (i === to && toQ > 0) for (const j of [0, 4]) hd[j] = NF(hd[j].x, UV - 0.3, HOOKY - 0.6 - 0.45 * toQ);
+      // (on the back bed, BDX to the side, the moving loop's legs bow out round the front needle's hook)
+      legsAndHead(P2, hd, jThru(x, DC1), 0, i === from ? 0.4 * ease(seg(tau, 0.36, 0.48)) + 0.6 * toQ + 0.4 * ease(seg(tau, 0.48, 0.51)) : 0, i === from ? 0.5 * R_ : 0, i === from ? 0.8 * toQ : 0);
       prev = i;
     });
     segs[prev < from ? 'mid' : prev === from ? 'mid' : 'right'].push(...jEdge(xs[prev], DC1, 1));
     // join the parts so the course stays one yarn: the moving loop's ends meet its neighbours'
     if (segs.left.length && segs.mid.length) segs.mid.unshift(segs.left[segs.left.length - 1].clone());
     if (segs.right.length && segs.mid.length) segs.right.unshift(segs.mid[segs.mid.length - 1].clone());
-    const O = N.A_OPEN, stems = tau < 0.36 ? [[NF, xs[from], ef[from], alphaF[from]], [NB, xs[from] + BACK_DX, eb[from], O]] : tau < 0.48 ? [[NB, xs[from] + BACK_DX + rack * Pw, eb[from], O]] : [[NB, xs[to] + BACK_DX, eb[from], O, true], [NF, xs[to], ef[to], alphaF[to]]];
+    // (the needle the loop left, once it has let go, keeps the yarn out of its hook too)
+    const O = N.A_OPEN, gone = [NF, xs[from], ef[from], alphaF[from], true];
+    // ([frame, x, e, latch, hook counts, inside the moving loop])
+    const stems = tau < 0.36 ? [[NF, xs[from], ef[from], alphaF[from], tau >= 0.2, true], [NB, xs[from] + BDX, eb[from], O, false, tau >= 0.12]] : tau < 0.48 ? [[NB, xs[from] + BDX + rack * Pw, eb[from], O, false, true], gone] : [[NB, xs[to] + BDX, eb[from], O, true, true], [NF, xs[to], ef[to], alphaF[to], false, tau >= 0.53], gone];
     for (const k of ['left', 'mid', 'right']) {
-      for (const [F, xd, e] of stems) segs[k] = underStem(segs[k], F, xd, e);
+      segs[k] = inGap(segs[k]);
+      for (const [F, xd, e, al, , inLoop] of stems) segs[k] = underStem(segs[k], F, xd, e, al, k === 'mid' && inLoop);
       if (segs[k].length > 1) segs[k] = yarnPath(segs[k], { ds: 0.25 });
-      for (let pass = 0; pass < 2; pass++) for (const [F, xd, e, al, hk] of stems) segs[k] = clearStem(segs[k], F, xd, e, al, hk);
     }
+    // (the moving loop and the loops it passes keep a yarn's width apart: see relaxApart)
+    relaxApart(segs.mid, [segs.left, segs.right]);
+    for (const k of ['left', 'mid', 'right']) for (let pass = 0; pass < 2; pass++) for (const [F, xd, e, al, hk] of stems) segs[k] = clearStem(segs[k], F, xd, e, al, hk);
     tubes.set('cL', segs.left, mats.passive); tubes.set('cM', segs.mid, mats.active); tubes.set('cR', segs.right, mats.passive);
     // fabric below: three static courses
     for (let c = 0; c < 3; c++) {
@@ -1400,7 +1559,7 @@ export function transferRig(scene, xs, o = {}) {
       P3.push(...jEdge(xs[xs.length - 1], D, 1));
       tubes.set('f' + c, P3, mats.fab[c]);
     }
-    return { rack, where, head, h, ef, eb, xLoop: where === 'front' && tau >= 0.48 ? xs[to] : where === 'back' ? xf + BACK_DX + rack * Pw : xf };
+    return { rack, where, head, h, ef, eb, xLoop: where === 'front' && tau >= 0.48 ? xs[to] : where === 'back' ? xf + BDX + rack * Pw : xf };
   };
   return rig;
 }
@@ -1446,7 +1605,7 @@ export function mountTwoBed3D(el, hooks) {
   const cam3 = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 400);
   const fab = fabHost ? makeView(fabHost, cam3, { ortho: { half: 13 } }) : null;
   let fabKey = '', fabF = null;
-  const api = { home };
+  const api = { home, look: (p, t) => { cam.position.set(...p); controls.target.set(...t); controls.update(); } };
   api.draw = t => {
     const phase2 = t >= 0.60;
     const nDec = phase2 ? Math.min(3, Math.floor(seg(t, 0.60, 0.98) * 4)) : 0;

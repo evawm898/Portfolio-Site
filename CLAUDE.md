@@ -13250,15 +13250,32 @@ How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`
   bottom, goes round the side it came from. Gaps a push leaves at a corner are filled, but only by the stem that
   made them. For the back needle handing its loop to the front, the hook counts too (throat or outside, never in
   the wall). In the transfer back (τ .48–.60) that back needle goes straight down to `E.BACK_IDLE` (τx .50–.72).
-  The loop rides a hook's height over it (crest ≤ HB + RO + RY) and lets go only at τx .66–.72, when that needle's
-  hook is out from under it. It then drops onto the front hook with no lift, and stops wrapping the back needle as
-  it goes. The receiving front needle's latch opens for its own loop (`inside`). Idle rig back needles rest at
-  `E.BACK_IDLE`. The transfer to the back lets go at τx .64–.72. Measured (scratchpad `rigy`, every τ .0015):
-  the back needle's stem, spring, latch and hook no longer touch the yarn. Not done: the receiving hook still
-  grazes the loop for about τ .003 as it enters it (τ .528 back to the front, τ .145 to the back). The loop would
-  have to pass behind the hook's tip to avoid it, and the back bed's `BACK_DX` offset does not allow that. The
-  front latch also grazes the loop as it slides down the stem early in the transfer to the back (τ .02–.05),
-  as before. The largest frame step in the rig is 1.68 mm, at the release.
+  The receiving front needle's latch opens for its own loop (`inside`). Idle rig back needles rest at
+  `E.BACK_IDLE`.
+  **Yarn never in the bed, the catch, one yarn apart (Eva, Dec 8: "yarn still clips through the bed ... clips
+  through needles ... which yarns are being transferred from which hook to which other hook ... without the yarns
+  clipping into each other"):** every bed `makeBed` builds registers itself (`BEDS`), and every tube a pool draws
+  in a scene with beds is pushed out of the trick walls and floor to `BED_C` (0.44) after `yarnPath`
+  (`bedClearance`, a signed distance to the wedge sections; the path drawn is kept on `mesh.userData.path`).
+  The fabric used to sit 0.26 from the front face everywhere. In the rig, yarn below the verges also stays
+  between the two faces (`inGap`), and the receiving needle's own loop keeps its ends in front of the verge.
+  The rig's back bed sits half a pitch over (`BDX` = P/2, not `BACK_DX`): a needle raised to transfer height
+  reaches over the far verge with its thick stem, so a back needle 1.4 over left no room under it for the
+  receiving needle's own loop. **The catch** (`giveE`/`takeE`): a hook's front is closed, so it cannot push into
+  a loop. The delivering needle carries the spread loop `XU` (2.0) above transfer height; the receiving needle
+  rises `RB` (1.6) past it, under the yarn; the delivering needle drops back, laying the yarn behind the
+  receiving tip (τx .50–.56); the receiving needle draws back to `BX` and its hook takes the yarn (.56–.64);
+  then the delivering needle withdraws from inside the loop (.64–.80). A leg crossing a needle that is inside
+  the moving loop always goes under it (`underStem` with `inLoop`; the detour fades over the hook's last 1.5),
+  and one that goes through a stem side to side goes under too (`clearStem`). The moving loop and the rest of
+  its course are relaxed apart where nearer than `CLEAR` (`relaxApart`, ends of each part left alone). Moved
+  onto needle 5 it lands 0.4 higher in the hook than that needle's own loop. Measured with the scratchpad
+  `a6all` sweep (signed yarn-to-every-mesh distance, yarn-to-yarn, frame jumps, player t step .003): yarn in
+  the bed 0 (was every frame, to −0.23); receiving-hook entry contacts gone; yarn-to-yarn worst 0.48 for one
+  frame (was 0.03 for 15). Not done: the front latch grazes the loop as it slides down the stem early in the
+  transfer to the back (−0.11 at τ .039), and a back hook comes within 0.07 at τ .13; one 2.1 mm frame snap
+  at τ .57, where the loop stops wrapping the withdrawing back needle (1.6 mm before). Animations 5 and 7 draw
+  their own drum and beds, outside `bedClearance`.
   **Animation 1:** the cam track panel and the separate cut panel are hidden (Eva: confusing for now); a "Side view,
   cut open" button turns the one 3D view end-on with a clip plane at the middle needle. **Animation 2** is seen from
   behind, across the gap, through the see-through back bed, because the front bed hides the fabric. Needle 1 is on
