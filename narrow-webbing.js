@@ -361,8 +361,7 @@ export const DW_MODES = {
 };
 const todo = (w, h, n) => `<g class="nw-todo" data-todo="${n}"><rect x="8" y="8" width="${w - 16}" height="${h - 16}" rx="6" fill="none" stroke="${COL.lineStrong}" stroke-dasharray="6 5"/>`
   + txt(w / 2, h / 2 - 12, `TODO &middot; mode ${n} not drawn yet`, { anchor: 'middle', size: 11, fill: COL.ink })
-  + txt(w / 2, h / 2 + 6, 'waiting on Eva: which double-weft variant', { anchor: 'middle', size: 9.5 })
-  + txt(w / 2, h / 2 + 20, 'the vendor diagram shows (section 6a)', { anchor: 'middle', size: 9.5 }) + '</g>';
+  + txt(w / 2, h / 2 + 8, 'see section 6a for what this mode is', { anchor: 'middle', size: 9.5 }) + '</g>';
 function mountDouble(root) {
   const el = $(root, '[data-nw="double"]'); if (!el) return;
   const front = $(el, 'svg.nw-front'), slice = $(el, 'svg.nw-slice'), top = $(el, 'svg.nw-top');
@@ -383,7 +382,7 @@ function mountDouble(root) {
     if (scrub && document.activeElement !== scrub) scrub.value = String(Math.round(t * 1000));
     if (!m.drawn) {
       front.innerHTML = todo(FV[2], FV[3], mode); slice.innerHTML = todo(SV[2], SV[3], mode); top.innerHTML = todo(TV[2], 260, mode);
-      out.innerHTML = `<b>Mode ${mode}, ${m.name}: TODO.</b> Not drawn until Eva confirms which double-weft variant her vendor diagram shows (section 6a). No guess.`;
+      out.innerHTML = `<b>Mode ${mode}, ${m.name}: TODO.</b> Not drawn yet; section 6a describes it in words.`;
       registry.doubleState = { mode, drawn: false, stage: st.stage.n, th: st.th };
       return;
     }
@@ -411,6 +410,7 @@ function mountTension(root) {
   const el = $(root, '[data-nw="tension"]'); if (!el) return;
   const wIn = $(el, '[data-nw-warp]'), fIn = $(el, '[data-nw-weft]'), bIn = $(el, '[data-nw-balance]'), bWrap = $(el, '[data-nw-balance-wrap]');
   const slice = $(el, 'svg.nw-slice'), top = $(el, 'svg.nw-top'), out = $(el, '[data-nw-tension-out]'), modeBtns = $$(el, '[data-nw-tmode]');
+  const xsWrap = $(el, '[data-nw-xsec-wrap]'), xs = $(el, 'svg.nw-xsec__svg');
   let mode = 'single';
   const L0 = lay({ N: 10, P: 22, x0: 40, F: 30, Q: 24, bottom: 220, i0: 3 });
   const draw = () => {
@@ -434,8 +434,16 @@ function mountTension(root) {
       const Ll = { ...L0, P: L0.P * widths[1] }; const Lx = lay(Ll);
       tb += topView(cycleState(0.02, Lx, { pre: 9 }), Lx, { labels: false, needles: false, reed: false, frames: false, dim: true, dx: 10, dy: 6, weftStyle: () => 2 });
     }
-    const Lu = lay({ ...L0, P: L0.P * widths[0] });
-    tb += topView(cycleState(0.02, Lu, { pre: 9 }), Lu, { labels: false, needles: false, reed: false, frames: false, weftStyle: () => 1 });
+    const Lu = lay({ ...L0, P: L0.P * widths[0] }), stU = cycleState(0.02, Lu, { pre: 9 });
+    tb += topView(stU, Lu, { labels: false, needles: false, reed: false, frames: false, weftStyle: () => 1 });
+    // typical practice, drawn to show the direction only: a slack weft leaves loops standing out at
+    // the knitted edge; a tight one pulls the edges in (the width above already narrows)
+    const loose = clamp((0.3 - ft) / 0.3), tight = clamp((ft - 0.7) / 0.3);
+    if (loose > 0) {
+      const a = 4 + 12 * loose;
+      for (const p of stU.pairs) tb += `<path data-loop d="M${Lu.xL},${f1(p.y)} C${f1(Lu.xL + a)},${f1(p.y - a * 0.6)} ${f1(Lu.xL + a)},${f1(p.y + Lu.s + a * 0.6)} ${Lu.xL},${f1(p.y + Lu.s)}" fill="none" stroke="${COL.indigo}" stroke-width="1.8"/>`;
+      tb += txt(Lu.xL + 36, L0.F - 2, 'loopy edge', { size: 9, anchor: 'end' });
+    } else if (tight > 0) tb += txt(Lu.xL + 36, L0.F - 2, 'edges pulled in', { size: 9, anchor: 'end' });
     const fullW = L0.P * (L0.N - 1);
     tb += `<path d="M${L0.x0},${L0.bottom + 8} v6 H${L0.x0 + fullW} v-6" fill="none" stroke="${COL.dim}"/>` + txt(L0.x0 + fullW / 2, L0.bottom + 26, 'reed width', { size: 9, anchor: 'middle' });
     top.setAttribute('viewBox', `${L0.x0 - 30} ${L0.F - 10} ${L0.xL - L0.x0 + 70} ${L0.bottom - L0.F + 46}`);
@@ -444,10 +452,29 @@ function mountTension(root) {
     out.innerHTML = mode === 'single'
       ? `Warp carries <b>${pc(res[0].r)}%</b> of the bending, weft <b>${pc(1 - res[0].r)}%</b>. The tape comes out at <b>${pc(res[0].width)}%</b> of the reed width.`
       : `Upper tape: weft bends <b>${pc(1 - res[0].r)}%</b>, width <b>${pc(res[0].width)}%</b> of the reed &middot; lower tape: weft bends <b>${pc(1 - res[1].r)}%</b>, width <b>${pc(res[1].width)}%</b>.${Math.abs(res[0].width - res[1].width) > 0.005 ? ' A mismatch in weft tension makes one tape narrower than the other.' : ''}`;
-    registry.tension = { mode, res };
+    if (mode === 'single') {
+      if (ft < 0.3) out.innerHTML += ' A weft this slack leaves loopy edges (typical).';
+      else if (ft > 0.7) out.innerHTML += ' A weft this tight pulls the edges in (typical).';
+    } else if (Math.abs(bal) > 0.05) out.innerHTML += ` Joined, the fabric cups toward the ${bal > 0 ? 'upper' : 'lower'} (tighter) layer; a tube goes oval (typical).`;
+    // cross-section of the two layers once joined: flat webbing cups toward the tighter layer, a tube
+    // goes oval. Drawn to show the direction, not the amount.
+    {
+      const W1 = WEFT[1], W2 = WEFT[2], cy = 52 + 26 * bal, e = 5;
+      const arc = (dy, w) => `<path d="M24,${52 + dy} Q86,${f1(cy + dy)} 148,${52 + dy}" fill="none" stroke="${w.color}" stroke-width="2.4"${dashAttr(w.dash)}/>`;
+      let xb = arc(-e, W1) + arc(e, W2);
+      xb += `<path d="M24,${52 - e} V${52 + e} M148,${52 - e} V${52 + e}" stroke="${COL.ink2}" stroke-width="1.4"/>`;
+      const rx = 34 * (1 + 0.32 * Math.abs(bal)), ry = 34 * (1 - 0.32 * Math.abs(bal));
+      xb += `<path d="M${f1(232 - rx)},52 A${f1(rx)},${f1(ry)} 0 0 1 ${f1(232 + rx)},52" fill="none" stroke="${W1.color}" stroke-width="2.4"/>`;
+      xb += `<path d="M${f1(232 + rx)},52 A${f1(rx)},${f1(ry)} 0 0 1 ${f1(232 - rx)},52" fill="none" stroke="${W2.color}" stroke-width="2.4"${dashAttr(W2.dash)}/>`;
+      xb += txt(86, 104, 'flat, joined at the edges', { size: 9, anchor: 'middle' }) + txt(232, 104, 'tube', { size: 9, anchor: 'middle' });
+      xb += txt(145, 12, 'upper: weft 1 (solid) \u00b7 lower: weft 2 (dashed)', { size: 9, anchor: 'middle' });
+      xs.setAttribute('viewBox', '0 0 290 112');
+      xs.innerHTML = xb;
+    }
+    registry.tension = { mode, res, bal, ft };
   };
   [wIn, fIn, bIn].forEach(x => x.addEventListener('input', draw));
-  modeBtns.forEach(b => b.addEventListener('click', () => { mode = b.dataset.nwTmode; bWrap.hidden = mode === 'single'; setPressed(modeBtns, x => x.dataset.nwTmode === mode); draw(); }));
+  modeBtns.forEach(b => b.addEventListener('click', () => { mode = b.dataset.nwTmode; bWrap.hidden = mode === 'single'; xsWrap.hidden = mode === 'single'; setPressed(modeBtns, x => x.dataset.nwTmode === mode); draw(); }));
   draw();
 }
 

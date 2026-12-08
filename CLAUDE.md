@@ -13174,8 +13174,11 @@ argument) it imports, never copies.
 - **§6b draws only mode 1 (two separate tapes).** Modes 2–5 render a TODO in all three views and say so: Eva is
   confirming which double-weft variant her vendor diagram shows (§6a's open question). Do not guess them. The vendor
   diagram is a reference, never an asset (not embedded, traced or committed).
-- **"(typical; verify)" claims** were kept only where a public source could be cited (from search excerpts: the hosts
-  were unreachable from the session), else cut — the list is in the body of evawm898/Portfolio-Site#589 and the cuts are in the copy.
+- **"(typical; verify)" claims are KEPT, marked `<span class="nw-typ">typical</span>`** (Eva, Dec 8: the first build cut
+  seven for want of a second source and she wanted them back); the sources section says what the marker means. Cited
+  claims stay cited. Do not cut a useful typical claim for want of a source; mark it.
+- **The page is always a hypothetical, generic narrow webbing, elastic or band.** Eva's sample learnings may be drawn and
+  animated as general behaviour, but the page never names or points to her samples, a vendor diagram, or her.
 - Gate: `NODE_PATH=/opt/node22/lib/node_modules node tools/narrow-webbing-proto/verify-page.mjs` (1280 and 390: playback,
   reduced motion, paired dots in the slice, latch-off failure, mode TODOs, colour cues, calculator, glossary).
   Screenshots: `node tools/narrow-webbing-proto/shoot.mjs <dir>` (each hero at start / beat-up / shed change). Not in CI.

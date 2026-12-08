@@ -137,7 +137,18 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
   ok(!(await page.$eval('[data-nw-balance-wrap]', e => e.hidden)), `${w}px Animation 3: double mode shows the layer balance`);
   await page.$eval('[data-nw-balance]', e => { e.value = '80'; e.dispatchEvent(new Event('input', { bubbles: true })); });
   ok(/narrower/.test(await page.$eval('[data-nw-tension-out]', e => e.textContent)), `${w}px Animation 3: a weft-tension mismatch between layers is said`);
+  ok(!(await page.$eval('[data-nw-xsec-wrap]', e => e.hidden)), `${w}px Animation 3: double mode shows the joined cross-section`);
+  ok(/cups toward the upper/.test(await page.$eval('[data-nw-tension-out]', e => e.textContent)), `${w}px Animation 3: the joined layers cup toward the tighter one`);
+  const xsD = await page.$$eval('svg.nw-xsec__svg path', ps => ps.map(p => [p.getAttribute('stroke'), p.getAttribute('stroke-dasharray')]));
+  ok(xsD.some(([, d]) => d) && xsD.some(([c, d]) => !d && c !== null), `${w}px Animation 3: the cross-section tells the two layers apart by dash`);
   await page.click('[data-nw-tmode="single"]');
+  ok(await page.$eval('[data-nw-xsec-wrap]', e => e.hidden), `${w}px Animation 3: single mode hides the cross-section`);
+  await page.$eval('[data-nw-weft]', e => { e.value = '5'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  ok(await page.$$eval('[data-nw="tension"] svg.nw-top [data-loop]', l => l.length) > 2 && /loopy/.test(await page.$eval('[data-nw-tension-out]', e => e.textContent)), `${w}px Animation 3: a slack weft draws and names loopy edges`);
+  await page.$eval('[data-nw-weft]', e => { e.value = '95'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  ok(await page.$$eval('[data-nw="tension"] svg.nw-top [data-loop]', l => l.length) === 0 && /pulls the edges in/.test(await page.$eval('[data-nw-tension-out]', e => e.textContent)), `${w}px Animation 3: a tight weft names edges pulled in`);
+  await page.$eval('[data-nw-weft]', e => { e.value = '50'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  ok(await page.$$eval('.nw-typ', t => t.length) >= 8 && /not taken from the sources/.test(await page.$eval('#sources', e => e.textContent)), `${w}px typical-practice claims are marked and the marker is explained`);
 
   // ---- calculator ----
   await center(page, '[data-nw="calc"]'); await settle(page);
