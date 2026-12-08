@@ -13169,8 +13169,14 @@ argument) it imports, never copies.
   `sliceView()` (cut along one end; its x IS the top view's y) and `frontView()` draw it, so a scrubber drives synced
   pictures of one state. A hairpin's two legs share one shed; leg 2 lies nearer the fell; the insertion edge turns leg 2
   into the next leg 1; the far edge chains each tip through the last.
-- **Colour (rules 6–7).** Warp: ink outline, ground fill. Weft 1 indigo solid, filled dots; weft 2 plum DASHED, hollow
-  dashed dots; binder mint dotted. Every figure that draws weft 2 names it in words; the gate holds all of it.
+- **Colour (Eva, Dec 8; rule 6).** Warp: PETROL outline, ground fill (`WARP` in the engine). Weft 1 PLUM solid, filled
+  dots; weft 2 INDIGO dashed, hollow dashed dots; binder mint dotted. Highlights are INK, never petrol (a petrol highlight
+  reads as warp). One colour key under Diagram A (`[data-nw-key]`). Every figure that draws weft 2 names it in words; the
+  gate holds all of it.
+- **§04's four cards are four WHOLE tapes, each naming its LEFT and RIGHT edge** (Eva, Dec 8: the three systems plus the
+  shuttle/shuttleless box read as one confusing set). Three needle-loom systems, then a SHUTTLE-LOOM tape (dashed card,
+  "a different machine, for comparison", woven at both edges: topView's `edgeRight: 'turn'` + `shuttle`). The honest card
+  says shuttle vs shuttleless is the choice of machine, not an edge you pick on a needle loom.
 - **§6b draws only mode 1 (two separate tapes).** Modes 2–5 render a TODO in all three views and say so: Eva is
   confirming which double-weft variant her vendor diagram shows (§6a's open question). Do not guess them. The vendor
   diagram is a reference, never an asset (not embedded, traced or committed).

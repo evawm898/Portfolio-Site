@@ -103,3 +103,15 @@
 .nw-xsec__svg { max-width: 22rem; }
 .nw-xsec[hidden] { display: none; }
 .nw-xsec__svg { width: 100%; height: auto; display: block; }
+
+/* section 04: four whole tapes, two per row, each naming its two edges */
+.nw-systems { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 52rem; }
+.nw-systems .km-rulecard svg { max-width: 15rem; margin: 0 auto; }
+.nw-sys__loom { font-family: var(--type-mono); font-size: 10.5px !important; letter-spacing: 0.12em; text-transform: uppercase; color: var(--color-ink) !important; margin: 0 0 0.6rem !important; }
+.nw-sys--other { border-style: dashed; }
+.nw-edgepair { margin: 0 0 0.6rem; display: grid; gap: 0.2rem; font-size: 12.5px; }
+.nw-edgepair div { display: grid; grid-template-columns: 3.4rem 1fr; gap: 0.6rem; }
+.nw-edgepair dt { font-family: var(--type-mono); color: var(--color-ink); }
+.nw-edgepair dd { margin: 0; color: var(--color-ink-2); }
+.nw-key { margin-top: 0.9rem; }
+@media (max-width: 640px) { .nw-systems { grid-template-columns: 1fr; } }

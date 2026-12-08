@@ -19,8 +19,10 @@
 //   * Animation 3: the sliders move the slice; double mode shows the balance slider and a mismatch is said;
 //   * calculator: m/h per tape = rpm x 60 x 2 / (picks/cm x 100), doubled per space at two levels;
 //   * glossary: terms wrapped in the sections, a definition opens and Escape closes it;
-//   * COLOUR: weft 1 (indigo) and weft 2 (plum) are never told apart by colour alone — every plum stroke is
-//     dashed, every weft-2 dot is hollow and dashed, every mint (binder) stroke is dotted, and every figure
+//   * section 04: four whole tapes, each naming its left and right edge; the three needle-loom ones carry a
+//     knitted chain, the shuttle-loom one is woven at both edges and knits nothing;
+//   * COLOUR (Eva, Dec 8): warp petrol; weft 1 (plum) and weft 2 (indigo) are never told apart by colour
+//     alone — every indigo stroke is dashed, every weft-2 dot is hollow and dashed, every mint (binder) stroke is dotted, and every figure
 //     that draws weft 2 also names it in words; no drawing names a hex colour; SVG text is only ink / ink-2 /
 //     dim / petrol (or ground on a petrol fill) — the companions are never text.
 import { createRequire } from 'node:module';
@@ -168,26 +170,38 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
   await page.keyboard.press('Escape');
   ok(tipOn && await page.$eval('#km-tip', e => e.hidden), `${w}px glossary: a definition opens, Escape closes it`);
 
+  // ---- section 04: the four tapes ----
+  const sys = await page.$$eval('[data-nw="systems"] svg[data-sys]', svgs => svgs.map(v => ({
+    kind: v.dataset.sys, words: [...v.querySelectorAll('text')].map(t => t.textContent).join(' '),
+    links: v.querySelectorAll('[data-link], [data-link-left]').length, binder: v.querySelectorAll('[stroke="var(--color-mint)"]').length,
+    turnsR: v.querySelectorAll('[data-turn-right]').length, warp: v.querySelectorAll('[data-end][stroke="var(--petrol-bright)"]').length })));
+  const S4 = Object.fromEntries(sys.map(x => [x.kind, x]));
+  ok(sys.length === 4 && sys.every(x => /LEFT/.test(x.words) && /RIGHT/.test(x.words)), `${w}px section 04: four tapes, each names its LEFT and RIGHT edge`);
+  ok(/LEFT woven RIGHT knitted/.test(S4.self?.words) && S4.self.links > 0 && /LEFT woven RIGHT knitted/.test(S4.binder?.words) && S4.binder.binder > 0 && /LEFT knitted RIGHT knitted/.test(S4.both?.words) && S4.both.links > S4.self.links, `${w}px section 04: the needle-loom tapes carry their chains (self, binder, both sides)`);
+  ok(/LEFT woven RIGHT woven/.test(S4.shuttle?.words) && S4.shuttle.links === 0 && S4.shuttle.binder === 0 && S4.shuttle.turnsR > 0, `${w}px section 04: the shuttle-loom tape is woven at both edges and knits nothing`);
+  ok(sys.every(x => x.warp >= 5) && /different machine/i.test(await page.$eval('.nw-sys--other', e => e.textContent)), `${w}px section 04: warp drawn petrol; the shuttle card says it is a different machine`);
+  ok(await page.$$eval('[data-nw-key] li', l => l.length) === 4, `${w}px colour key under Diagram A: warp, weft 1, weft 2, binder`);
+
   // ---- colour ----
   const col = await page.evaluate(() => {
     const out = { plumSolid: 0, mintSolid: 0, w2filled: 0, w1hollow: 0, hex: 0, badText: [], unnamed: [] };
     const okText = ['var(--ink)', 'var(--color-ink-2)', 'var(--ink-dim)', 'var(--petrol-bright)', 'var(--black)'];
     for (const svg of document.querySelectorAll('[data-nw] svg')) {
       if (/#[0-9a-f]{3,6}\b/i.test(svg.innerHTML)) out.hex++;
-      for (const p of svg.querySelectorAll('[stroke="var(--color-plum)"]')) if (!p.getAttribute('stroke-dasharray')) out.plumSolid++;
+      for (const p of svg.querySelectorAll('[stroke="var(--color-indigo)"]')) if (!p.getAttribute('stroke-dasharray')) out.plumSolid++;
       for (const p of svg.querySelectorAll('[stroke="var(--color-mint)"]')) if (!p.getAttribute('stroke-dasharray')) out.mintSolid++;
       for (const c of svg.querySelectorAll('[data-weft="2"]')) if (c.getAttribute('fill') !== 'var(--black)' || !c.getAttribute('stroke-dasharray')) out.w2filled++;
-      for (const c of svg.querySelectorAll('[data-weft="1"]')) if (c.getAttribute('fill') !== 'var(--color-indigo)') out.w1hollow++;
+      for (const c of svg.querySelectorAll('[data-weft="1"]')) if (c.getAttribute('fill') !== 'var(--color-plum)') out.w1hollow++;
       for (const t of svg.querySelectorAll('text')) if (!okText.includes(t.getAttribute('fill'))) out.badText.push(t.getAttribute('fill'));
     }
     // every figure that draws weft 2 names it in words, in the figure or its caption
     for (const fig of document.querySelectorAll('[data-nw]')) {
-      const has = fig.querySelector('[data-weft="2"], [stroke="var(--color-plum)"]');
-      if (has && !/weft 2|plum, dashed|dashed/i.test(fig.textContent)) out.unnamed.push(fig.dataset.nw);
+      const has = fig.querySelector('[data-weft="2"], [stroke="var(--color-indigo)"]');
+      if (has && !/weft 2|indigo, dashed|dashed/i.test(fig.textContent)) out.unnamed.push(fig.dataset.nw);
     }
     return out;
   });
-  ok(col.plumSolid === 0 && col.w2filled === 0 && col.w1hollow === 0, `${w}px colour: every plum stroke is dashed, every weft-2 dot hollow and dashed (${JSON.stringify(col)})`);
+  ok(col.plumSolid === 0 && col.w2filled === 0 && col.w1hollow === 0, `${w}px colour: every indigo (weft 2) stroke is dashed, every weft-2 dot hollow and dashed (${JSON.stringify(col)})`);
   ok(col.mintSolid === 0, `${w}px colour: every mint (binder) stroke is dotted`);
   ok(col.unnamed.length === 0, `${w}px colour: every figure drawing weft 2 names it in words (${col.unnamed.join(', ') || 'all named'})`);
   ok(col.hex === 0 && col.badText.length === 0, `${w}px colour: no hex in drawings, SVG text only ink / ink-2 / dim / petrol (${[...new Set(col.badText)].join(', ')})`);

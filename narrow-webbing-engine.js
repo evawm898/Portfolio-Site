@@ -17,15 +17,18 @@
 // view's y (same scale), its vertical is up/down out of the cloth (screen up = face). The front view
 // looks down the warp at the reed: x across, vertical = up/down.
 //
-// COLOUR (DESIGN.md rules 6–7). Warp: ink outline, no fill (undyed). Weft 1: indigo, solid, filled
-// dots. Weft 2: plum, DASHED, hollow dots. Binder / catch thread: mint, dotted. Interface marks
-// (the cut-end marker, a highlight) are petrol. Weft 1 and weft 2 are always told apart by dash,
+// COLOUR (Eva, Dec 8; DESIGN.md rule 6). Warp: petrol outline, ground fill. Weft 1: plum, solid,
+// filled dots. Weft 2: indigo, DASHED, hollow dots. Binder / catch thread: mint, dotted. Interface
+// marks (the cut-end marker, a highlight) are ink, so a highlight never reads as warp. Petrol and plum
+// are the closest pair for colour blindness: warp and weft also differ by shape (an outlined band
+// against a line, a dot) and by direction. Weft 1 and weft 2 are always told apart by dash,
 // dot shape and a label as well as colour.
 import { COL, NEEDLE, needleMarkup, f1, clamp, lerp, ease, seg, txt, dashAttr } from './knitting-machines.js';
 
+export const WARP = COL.petrol, HI = COL.ink;
 export const WEFT = {
-  1: { id: 1, color: COL.indigo, dash: '', name: 'weft 1 (indigo, solid)', short: 'weft 1' },
-  2: { id: 2, color: COL.plum, dash: '5 3', name: 'weft 2 (plum, dashed)', short: 'weft 2' },
+  1: { id: 1, color: COL.plum, dash: '', name: 'weft 1 (plum, solid)', short: 'weft 1' },
+  2: { id: 2, color: COL.indigo, dash: '5 3', name: 'weft 2 (indigo, dashed)', short: 'weft 2' },
   b: { id: 'b', color: COL.mint, dash: '1.5 2.6', name: 'binder (mint, dotted)', short: 'binder' },
 };
 
@@ -141,8 +144,9 @@ function binderLink(L, yTop, yHead) {
 }
 
 // --------------------------------------------------------------------------------------------
-// TOP VIEW. o: { frames, reed, labels, needles, edgeRight: 'self' | 'binder', edgeLeft: 'turn' |
-// 'chain', hiEnd, hiPair (a global insertion index), dim (layer drawn behind), dx, dy, warpOnly,
+// TOP VIEW. o: { frames, reed, labels, needles, edgeRight: 'self' | 'binder' | 'turn', edgeLeft:
+// 'turn' | 'chain', shuttle (each leg is its own pick, the two legs in opposite sheds, as a shuttle
+// lays them: drawn with edgeRight 'turn' it is a shuttle-loom tape, woven at both edges), hiEnd, hiPair (a global insertion index), dim (layer drawn behind), dx, dy, warpOnly,
 // weftStyle(g) -> WEFT id, elastic: Set of end indices, sliceMark }
 // --------------------------------------------------------------------------------------------
 export function topView(st, L, o = {}) {
@@ -162,20 +166,24 @@ export function topView(st, L, o = {}) {
   for (const p of st.pairs) {
     const w = WEFT[wid(p.g)];
     for (const y of [p.y, p.y + s]) wefts += line(`M${L.xl},${f1(y)} H${L.xR}`, w, { sw: sw(p.g), op: opOf(p.g), data: `data-pick="${p.g}"` });
-    for (let i = 0; i < L.N; i++) if (!st.up(i, p.g)) for (const y of [p.y, p.y + s]) over += overSeg(X(i), y, w, p.g);
+    for (let i = 0; i < L.N; i++) for (const [leg, y] of [[0, p.y], [1, p.y + s]]) if (st.up(i, p.g) === !!(o.shuttle && leg)) over += overSeg(X(i), y, w, p.g);
   }
   // insertion-side edge: leg 2 of each hairpin turns round end 0 into leg 1 of the next
   const turn = (yOld, yNew, w, g) => line(`M${L.xl},${f1(yOld)} C${f1(L.xl - 11)},${f1(yOld)} ${f1(L.xl - 11)},${f1(yNew)} ${L.xl},${f1(yNew)}`, w, { sw: sw(g), op: opOf(g) });
-  const leftChain = (yOld, yNew, w, g) => halo(linkPath(L.xl, L.x0 - 30, yNew, yOld, yOld + 14, -1), w, g);
-  const edgeL = o.edgeLeft === 'chain' ? leftChain : turn;
+  // knitted on both sides: the insertion side carries its own chain, the far side's mirror image
+  const leftChain = o.edgeLeft === 'chain', xcL = L.xl - (L.xL - L.xR);
+  const edgeL = leftChain ? () => '' : turn;
   for (let k = 0; k + 1 < st.pairs.length; k++) {
     const newer = st.pairs[k], older = st.pairs[k + 1];
     extra += edgeL(older.y, newer.y + s, WEFT[wid(newer.g)], newer.g);
   }
+  if (leftChain) for (const p of st.pairs) links.unshift(halo(linkPath(L.xl, xcL, p.y, p.y + s, linkHead(L, p.y), -1), WEFT[wid(p.g)], p.g, `data-link-left="${p.g}"`));
   // far edge: chain links (self), or tips through a binder chain
   for (const p of st.pairs) {
     const w = WEFT[wid(p.g)];
-    if (o.edgeRight === 'binder') {
+    if (o.edgeRight === 'turn') {
+      extra += line(`M${L.xR},${f1(p.y)} C${f1(L.xR + 11)},${f1(p.y)} ${f1(L.xR + 11)},${f1(p.y + s)} ${L.xR},${f1(p.y + s)}`, w, { sw: sw(p.g), op: opOf(p.g), data: 'data-turn-right="1"' });
+    } else if (o.edgeRight === 'binder') {
       extra += line(`M${L.xR},${f1(p.y)} H${f1(L.xL - 1)} A${s / 2},${s / 2} 0 0 1 ${f1(L.xL - 1)},${f1(p.y + s)} H${L.xR}`, w, { sw: sw(p.g), op: opOf(p.g) });
       extra += line(binderLink(L, p.y + s / 2, p.y + s / 2 + L.Q + 2), WEFT.b, { sw: 2.2, op });
     } else links.unshift(halo(linkPath(L.xR, L.xL, p.y, p.y + s, linkHead(L, p.y)), w, p.g, `data-link="${p.g}"`));
@@ -201,18 +209,18 @@ export function topView(st, L, o = {}) {
   } else if (newest && !o.warpOnly && o.needles !== false) {
     hp += line(`M${L.xl},${f1(newest.y)} L${L.G[0]},${L.G[1]}`, WEFT[wid(st.g)], { sw: 1.8 });
   }
-  // warp ends: outline, ground fill (undyed). Above the fell, an end raised in the open shed is ink,
-  // a lowered one dim; behind the heald frames they all run level.
+  // warp ends: petrol outline, ground fill. Above the fell, an end raised in the open shed is full
+  // strength, a lowered one faded; behind the heald frames they all run level.
   const showShed = o.frames !== false;
   for (let i = 0; i < L.N; i++) {
     const x = X(i), el = o.elastic && o.elastic.has(i);
     const hi = o.hiEnd === i;
-    const fab = `<rect x="${f1(x - 3.5)}" y="${f1(L.F - 2)}" width="7" height="${f1(L.bottom - L.F + 2)}" fill="${COL.bg}" stroke="${hi ? COL.petrol : COL.ink2}" stroke-width="${hi ? 1.6 : 0.9}"${el ? ' stroke-dasharray="4 1.5"' : ''} data-end="${i}"/>`;
+    const fab = `<rect x="${f1(x - 3.5)}" y="${f1(L.F - 2)}" width="7" height="${f1(L.bottom - L.F + 2)}" fill="${COL.bg}" stroke="${hi ? HI : WARP}" stroke-width="${hi ? 1.8 : 1}"${el ? ' stroke-dasharray="4 1.5"' : ''} data-end="${i}"/>`;
     let shed = '';
     if (showShed) {
       const up = st.up(i, st.g), k = st.o;
-      const stroke = hi ? COL.petrol : k < 0.2 ? COL.ink2 : up ? COL.ink : COL.dim;
-      shed = `<rect x="${f1(x - 3.5)}" y="4" width="7" height="${f1(L.F - 6)}" fill="${COL.bg}" stroke="${stroke}" stroke-width="${hi ? 1.6 : up && k > 0.2 ? 1.2 : 0.8}"${el ? ' stroke-dasharray="4 1.5"' : ''}/>`;
+      const stroke = hi ? HI : WARP, sop = hi ? 1 : k < 0.2 ? 0.8 : up ? 1 : 0.4;
+      shed = `<rect x="${f1(x - 3.5)}" y="4" width="7" height="${f1(L.F - 6)}" fill="${COL.bg}" stroke="${stroke}" stroke-opacity="${sop}" stroke-width="${hi ? 1.6 : up && k > 0.2 ? 1.2 : 0.8}"${el ? ' stroke-dasharray="4 1.5"' : ''}/>`;
     }
     warps += shed + fab;
   }
@@ -258,7 +266,7 @@ export function topView(st, L, o = {}) {
   }
   if (o.sliceMark != null) {
     const x = X(o.sliceMark);
-    lab += `<path d="M${x},0 v12 M${x - 4},8 l4,5 l4,-5" stroke="${COL.petrol}" stroke-width="1.4" fill="none" data-part="slice-mark"/>`;
+    lab += `<path d="M${x},0 v12 M${x - 4},8 l4,5 l4,-5" stroke="${HI}" stroke-width="1.4" fill="none" data-part="slice-mark"/>`;
   }
   const g = `<g${dx || dy ? ` transform="translate(${dx},${dy})"` : ''}${o.dim ? ' data-layer="lower"' : ' data-layer="upper"'}>`;
   // order: picks, needle in the shed, then warp ends over them, then the picks and needle that run
@@ -307,7 +315,7 @@ export function sliceView(st, L, o = {}) {
       if (lin.length) lin.push(pts[0]);   // a straight sheet from the heald to the cloth; smooth only in the cloth
       const d = lin.length ? `M${lin.map(q => f1(q[0]) + ',' + f1(q[1])).join(' L')} ` + smooth(pts).replace(/^M[^C]*/, '') : smooth(pts);
       const isCut = k === 0;
-      b += `<path d="${d}" fill="none" stroke="${isCut ? COL.ink : COL.dim}" stroke-width="${isCut ? 1.7 : 1.1}"${isCut ? '' : ' stroke-dasharray="3 2.5"'} data-warp="${isCut ? 'cut' : 'behind'}" data-layer="${li}"/>`;
+      b += `<path d="${d}" fill="none" stroke="${WARP}"${isCut ? '' : ' stroke-opacity="0.5"'} stroke-width="${isCut ? 1.8 : 1.1}"${isCut ? '' : ' stroke-dasharray="3 2.5"'} data-warp="${isCut ? 'cut' : 'behind'}" data-layer="${li}"/>`;
       if (isCut && !fab) b += `<circle cx="${f1(xs(L.yH[i % 2]))}" cy="${f1(zc + hz)}" r="3" fill="${COL.bg}" stroke="${COL.ink2}" stroke-width="1"/>`;
     }
     // picks as dots: paired (a hairpin's two legs lie side by side in one shed)
@@ -315,7 +323,7 @@ export function sliceView(st, L, o = {}) {
     for (const p of st.pairs) {
       const hi = o.hiPair === p.g;
       for (const y of [p.y, p.y + L.s]) b += dot(xs(y), zc + dz(p.g), wo(p.g), { data: `data-pick="${p.g}"${hi ? ' data-hi="1"' : ''}`, op: o.hiPair != null && !hi ? 0.4 : null });
-      if (hi) b += `<rect x="${f1(xs(p.y) - 7)}" y="${f1(zc - 9)}" width="${f1(L.s + 14)}" height="18" rx="4" fill="none" stroke="${COL.petrol}" stroke-width="1.2"/>`;
+      if (hi) b += `<rect x="${f1(xs(p.y) - 7)}" y="${f1(zc - 9)}" width="${f1(L.s + 14)}" height="18" rx="4" fill="none" stroke="${HI}" stroke-width="1.2"/>`;
     }
     if (st.hairpin && st.tip.x > L.x0 + i0 * L.P - 4 && !fab) {
       for (const y of [st.legs2, st.legs2 + L.s]) b += dot(xs(y), zc + dz(st.g), wo(st.g), { data: 'data-pick="new"' });
@@ -363,7 +371,7 @@ export function frontView(st, L, o = {}) {
   }
   for (let i = 0; i < L.N; i++) for (const lev of lv) {
     const z = zEnd(i, lev);
-    b += lev === 0 ? `<circle cx="${X(i)}" cy="${f1(z)}" r="3.6" fill="${COL.bg}" stroke="${COL.ink}" stroke-width="1.1" data-end="u"/>` : `<rect x="${X(i) - 3.3}" y="${f1(z - 3.3)}" width="6.6" height="6.6" fill="${COL.bg}" stroke="${COL.ink}" stroke-width="1.1" data-end="l"/>`;
+    b += lev === 0 ? `<circle cx="${X(i)}" cy="${f1(z)}" r="3.6" fill="${COL.bg}" stroke="${WARP}" stroke-width="1.3" data-end="u"/>` : `<rect x="${X(i) - 3.3}" y="${f1(z - 3.3)}" width="6.6" height="6.6" fill="${COL.bg}" stroke="${WARP}" stroke-width="1.3" data-end="l"/>`;
   }
   return b;
 }
