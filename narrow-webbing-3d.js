@@ -64,12 +64,10 @@ function makeView(host, o) {
   controls.enableDamping = false; controls.enableZoom = true; controls.enablePan = true; controls.zoomToCursor = true;
   controls.minDistance = o.minDist || 1.5; controls.maxDistance = o.maxDist || 160;
   const v = { host, scene, cam, controls, renderer, frames: 0, flying: null, draw: null, labels: [] };
-  const setStop = (s, k = 1) => {
-    const p = V(...s.pos), t = V(...s.target);
-    if (k >= 1) { cam.position.copy(p); controls.target.copy(t); }
-    else { cam.position.lerp(p, k); controls.target.lerp(t, k); }
-    controls.update();
-  };
+  // a camera move made here is not the visitor's: it must not clear the stop it is flying to
+  let selfMove = false;
+  const upd = () => { selfMove = true; controls.update(); selfMove = false; };
+  const setStop = s => { cam.position.copy(V(...s.pos)); controls.target.copy(V(...s.target)); upd(); };
   v.go = (name, instant) => {
     const s = o.stops[name]; if (!s) return;
     v.stop = name;
@@ -78,7 +76,7 @@ function makeView(host, o) {
     cancelAnimationFrame(v.flying);
     const step = now => {
       const k = ease(clamp((now - t1) / 700));
-      cam.position.lerpVectors(p0, V(...s.pos), k); controls.target.lerpVectors(t0, V(...s.target), k); controls.update();
+      cam.position.lerpVectors(p0, V(...s.pos), k); controls.target.lerpVectors(t0, V(...s.target), k); upd();
       v.render();
       if (k < 1) v.flying = requestAnimationFrame(step);
     };
@@ -114,7 +112,7 @@ function makeView(host, o) {
     for (const L of Object.values(LAB)) if (!L.used) L.g.style.display = 'none';
     renderer.render(scene, cam); v.frames++;
   };
-  controls.addEventListener('change', () => { v.stop = null; if (!v.flying || true) v.render(); });
+  controls.addEventListener('change', () => { if (!selfMove) { v.stop = null; cancelAnimationFrame(v.flying); } v.render(); });
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => { if (v.resize()) v.render(); }).observe(host);
   v.resize(); setStop(o.stops[o.start]); v.stop = o.start;
   // the stop buttons and Reset

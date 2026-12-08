@@ -323,9 +323,9 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
     const lit = sel => page.$eval(sel, c => { const t = document.createElement('canvas'); t.width = c.width; t.height = c.height; const g = t.getContext('2d'); g.drawImage(c, 0, 0); const d = g.getImageData(0, 0, t.width, t.height).data; let n = 0; for (let i = 0; i < d.length; i += 16) if (d[i] + d[i + 1] + d[i + 2] > 120) n++; return n / (d.length / 16); });
     await center(page, '[data-nw="cycle"] .nw3d'); await settle(page);
     const stage = async n => { await page.click(`[data-nw="cycle"] [data-nw-stage="${n}"]`); await page.waitForTimeout(150); return page.evaluate(() => window.__nw.loom3d); };
-    const s2 = await stage(2), s3 = await stage(3), s5 = await stage(5);
+    const s2 = await stage(2), s3 = await stage(4), s5 = await stage(5);
     ok(await lit('[data-nw3d-view="loom"] canvas') > 0.05, `${w}px 3D loom: the canvas is drawn`);
-    ok(s2.needleIn && !s2.caught && s3.caught && s5.hookZ > 0 && s2.meshes > 20, `${w}px 3D loom: follows the cycle (stage 2 needle in the shed, stage 3 the latch needle has the tip)`);
+    ok(s2.needleIn && !s2.caught && s3.caught && s5.hookZ > 0 && s2.meshes > 20, `${w}px 3D loom: follows the cycle (stage 2 needle in the shed, stage 4 the latch needle has the tip)`);
     const c0 = await page.evaluate(() => window.__nw.loom3d.cam);
     await page.click('[data-nw="cycle"] [data-nw3d-stop="latch"]'); await page.waitForTimeout(200);
     const c1 = await page.evaluate(() => window.__nw.loom3d);
