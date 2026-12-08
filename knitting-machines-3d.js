@@ -325,6 +325,9 @@ export function bedClearance(root) {
   if (!beds.length) return null;
   return pts => {
     for (const g of beds) {
+      // (a bed hidden from view, as Animation 1's back bed until it is shown, holds no yarn off)
+      let vis = true; for (let o = g; o; o = o.parent) if (!o.visible) { vis = false; break; }
+      if (!vis) continue;
       // (the bed's own matrix is fixed; its parent may move, as the racking back bed does)
       if (g.parent) g.parent.updateWorldMatrix(true, false);
       const c = g.userData.bedClear, M = _bw.copy(g.matrix); if (g.parent) M.premultiply(g.parent.matrixWorld);
@@ -398,6 +401,7 @@ export function yarnMat(c) { return new THREE.MeshStandardMaterial({ color: c, r
 // dense polyline, so its width and shading run without a break from end to end.
 const YARN_DS = 0.2;
 const YR = RY * 0.8;                           // the drawn yarn: a little finer than the model's, so loops show air
+const SC = 0.47;                               // a drawn yarn's centre stays this far from any steel (relaxYarns)
 export function yarnPath(pts, o = {}) {
   const closed = !!o.closed, ds = o.ds || YARN_DS;
   const q = [];
@@ -448,7 +452,8 @@ class PolyCurve extends THREE.Curve {
   getTangentAt(u, out) { return this.getTangent(u, out); }
 }
 export function yarnGeo(pts, r = RY, o = {}) {
-  const d = yarnPath(pts, o);
+  // (raw: the points are already an even, smoothed, cleared yarn — relaxYarns — and are swept as they are)
+  const d = o.raw ? pts.map(p => p.clone()) : yarnPath(pts, o);
   if (d.length < 2) return null;
   if (o.clear) o.clear(d);
   o.out = d;
@@ -527,7 +532,6 @@ export function backE(t) {
 // where the held (old) loop sits, and the latch angle its contact sets.
 // ul: the loop's position along the trick (bed u). mode: 'hook' (in the hook), 'in' (on the stem,
 // under the latch), 'out' (riding over the shut latch and the hook), 'off' (knocked over).
-const YARN_TOP = 2 * RY + 0.12;
 // the knock-over (Eva, Dec 7: "still some clipping from the back"): the old loop swings out round the
 // knock-over edge (KO_R, and no nearer its centre than KO_FLOOR while the new legs are still at the
 // verge), opens wide around the new legs (KO_HW), and the new yarn between needles rides higher (KO_VN)
@@ -535,14 +539,29 @@ const KO_R = 1.0, KO_FLOOR = 3.3, KO_HW = 1.45, KO_VN = 0.6;
 // (per head point, ends to crest: which stay pinned while the head swings)
 const KO_PIN = [1, 0.5, 0, 0.5, 1];
 const HW_OVER = 0.9;                          // a held loop's half-width once stretched over the hook
-const pushed = d => Math.atan2(YARN_TOP - PIV.n, d);
+// THE LATCH RESTS ON THE YARN (Eva, Dec 8: "still some clipping"): a loop on the stem swings the latch
+// by pressing on it, so the latch is set where its blade (or spoon) just touches the drawn yarn, at the
+// loop's real place on the needle (ulN − UV along it from the rivet). side +1: the latch stays on the
+// hook side of the yarn (rising: the loop lifts it open from inside, then rides over its back as it falls
+// open; a tuck, either way); side −1: on the far side (coming down: the loop catches under the open spoon
+// and lifts it). Where the open latch can fall no further the loop is lifted over it instead (lift).
+const LATCH_K = 0.15 + SC + 0.06, SPOON_K = 0.29 + SC + 0.06;   // (SC: the yarn's clearance from steel, relaxYarns)
+function latchBy(ulN, side) {
+  const d = ulN - PIV.u - UV, c = RY - PIV.n, rho = Math.hypot(d, c), phi = Math.atan2(c, d);
+  const k = lerp(LATCH_K, SPOON_K, smoothstep(N.LATCH_L - 1.6, N.LATCH_L - 0.8, rho));
+  const as = Math.asin(Math.min(1, k / rho)), want = phi + side * as;
+  // (past the spoon's end the yarn no longer touches the latch)
+  const free = smoothstep(N.LATCH_L + 0.5, N.LATCH_L + 1.1, rho), rest = d > 0 ? N.A_CLOSED : N.A_OPEN;
+  let lift = 0;
+  if (side > 0 && want > N.A_OPEN) lift = Math.max(0, (k - Math.sin(N.A_OPEN) * d) / -Math.cos(N.A_OPEN) - c);
+  return { alpha: lerp(clamp(want, N.A_CLOSED, N.A_OPEN), rest, free), lift: lift * (1 - free) };
+}
 function inside(ul) {
   // the loop on the stem, under the latch (rising, or a tuck): it holds the latch up
   let alpha = N.A_CLOSED, crest = HOOKY, mode = 'hook';
-  if (ul <= TIP.u) {
-    mode = 'in'; crest = RY;
-    alpha = ul >= PIV.u ? Math.max(N.A_CLOSED, pushed(ul - PIV.u)) : Math.min(N.A_OPEN, Math.PI - pushed(PIV.u - ul));
-  }
+  const L = latchBy(ul, 1);
+  if (ul <= TIP.u) { mode = 'in'; alpha = L.alpha; crest = RY + L.lift; }
+  else alpha = Math.max(N.A_CLOSED, L.alpha);   // (just behind the hook it is already under the spoon)
   return { alpha, crest, mode };
 }
 // the crest of a knocked-over loop the moment it leaves the hook (where its legs stay pinned, KO_PIN)
@@ -569,7 +588,7 @@ export function heldLoop(action, t, e, o = {}) {
   if (rising) return { ...inside(ulN), ul, ulN };
   // coming back down: under the open latch it lifts it; past the rivet the latch flips shut and the
   // loop rides over its back, then over the hook
-  if (ulN < PIV.u) return { mode: 'in', alpha: Math.min(N.A_OPEN, Math.PI - pushed(PIV.u - ulN)), crest: RY, ul, ulN };
+  if (ulN < PIV.u) return { mode: 'in', alpha: latchBy(ulN, -1).alpha, crest: RY, ul, ulN };
   const alpha = lerp(Math.PI / 2, N.A_CLOSED, clamp((ulN - PIV.u) / 0.6));
   const latchTop = PIV.n + (ulN - PIV.u) * Math.tan(N.A_CLOSED) + 0.3;
   const dh = ulN - UV;
@@ -595,6 +614,12 @@ const HO = 0.62;
 const headInHook = (x, u, n, to = NF) => [
   to(x - 1.15, u - 0.3, n - 0.6), to(x - 0.6, u, n - 0.05), to(x, u, n + 0.02),
   to(x + 0.6, u, n - 0.05), to(x + 1.15, u - 0.3, n - 0.6)];
+// the same, rounded (Eva, Dec 8: "the yarn is sort of bending at a lot of 90-degree angles"): across the
+// hook and on round down either side, as a loop under tension lies, rather than square off its ends
+// (the knit row's loops; the transfer rig keeps its own)
+const headRound = (x, u, n, to = NF) => [
+  to(x - 1.05, u - 0.35, n - 0.95), to(x - 0.76, u - 0.12, n - 0.28), to(x, u, n + 0.02),
+  to(x + 0.76, u - 0.12, n - 0.28), to(x + 1.05, u - 0.35, n - 0.95)];
 const thruOnVerge = x => ({ L: NF(x - 0.43, 0.15, -0.05), R: NF(x + 0.43, 0.15, -0.05) });
 const lerpPts = (A, B, k) => A.map((a, i) => a.clone().lerp(B[i], k));
 const lerpThru = (A, B, k) => ({ L: A.L.clone().lerp(B.L, k), R: A.R.clone().lerp(B.R, k) });
@@ -684,6 +709,209 @@ function keepClear(newPts, oldPts, hooks = []) {
     A.forEach((p, i) => p.add(cap(dA[i]))); B.forEach((q, j) => q.add(cap(dB[j])));
   }
   return { nw: clearHooks(A, hooks), old: B };
+}
+// ---- the yarn, relaxed round the steel (Eva, Dec 8: "still some clipping ... the yarn is bending at a
+// lot of 90-degree angles ... a smoother spline") -------------------------------------------------
+// The loop shapes above are built from a few corner points, so a head wrapping a stem or a leg turning
+// into the gap bends square. This last pass on a row's yarn rounds those bends and keeps it clear: a few
+// rounds of smoothing, each held near the shape the model gave (TETHER, so the choreography stays as
+// built), then pushed back out of every needle's steel (stem, hook, latch, rivet: SC from its surface),
+// out of the bed, and a yarn's width from every other yarn (YC, the fabric included). The steel is
+// described exactly (signed distances in each needle's own frame), so a yarn can lie against a stem or in
+// a hook but never inside it.
+const YC = 0.86, TETHER = 0.65, RELAX_DS = 0.45, RELAX_IT = 4, RELAX_SM = 8;
+// signed distance to a polygon in 2D (negative inside)
+const sdPoly = (px, py, Q) => {
+  let d = Infinity, s = 1;
+  for (let i = 0, j = Q.length - 1; i < Q.length; j = i++) {
+    const ex = Q[j][0] - Q[i][0], ey = Q[j][1] - Q[i][1], wx = px - Q[i][0], wy = py - Q[i][1];
+    const h = clamp((wx * ex + wy * ey) / (ex * ex + ey * ey)), bx = wx - ex * h, by = wy - ey * h;
+    d = Math.min(d, bx * bx + by * by);
+    const c1 = py >= Q[i][1], c2 = py < Q[j][1], c3 = ex * wy > ey * wx;
+    if ((c1 && c2 && c3) || (!c1 && !c2 && !c3)) s = -s;
+  }
+  return s * Math.sqrt(d);
+};
+// the needle's solid, in its own frame (x across, a along it from the hook's centre, b out of the bed)
+const STEM_POLY = [[N.TAIL, -N.H], [-10, -N.H], [-4.2, -(N.RO - N.HB) - 0.02], [0.02, -(N.RO - N.HB)], [0.02, 0], [N.TAIL, 0]];
+const sdNeedle = (x, a, b, alpha) => {
+  const ax = Math.abs(x);
+  // stem and neck (the extrusion's bevel adds a little all round)
+  let d = sdBox(sdPoly(a, b, STEM_POLY) - 0.045, ax - (N.T - 0.12) / 2 - 0.06);
+  // the hook: a band of the ring from straight below its centre round the front to its point
+  const hb = b - N.HB, r = Math.hypot(a, hb); let th = Math.atan2(hb, a);
+  let dh;
+  if (th >= -Math.PI / 2 && th <= N.TIP) dh = Math.abs(r - (N.RI + N.RO) / 2) - (N.RO - N.RI) / 2;
+  else {
+    const ca = Math.cos(N.TIP), sa = Math.sin(N.TIP);
+    const t = clamp(a * ca + hb * sa, N.RI, N.RO), e1 = Math.hypot(a - ca * t, hb - sa * t);
+    const t2 = clamp(-hb, N.RI, N.RO), e2 = Math.hypot(a, hb + t2);
+    dh = Math.min(e1, e2);
+  }
+  d = Math.min(d, sdBox(dh - 0.045, ax - N.TH / 2 - 0.06));
+  // the rivet, and the latch on it: blade and spoon
+  const da = a - N.PIV.a, db = b - N.PIV.b;
+  d = Math.min(d, sdBox(Math.hypot(da, db) - 0.27, ax - (N.T + 0.16) / 2));
+  const c = Math.cos(alpha), s = Math.sin(alpha), sl = c * da + s * db, tl = -s * da + c * db, L = N.LATCH_L;
+  d = Math.min(d, sdBox(Math.max(Math.abs(sl - (L - 0.2) / 2) - (L - 0.2) / 2, Math.abs(tl) - 0.15), ax - 0.21));
+  d = Math.min(d, sdEll(x, sl - (L - 0.05), tl - 0.02, 0.5, 0.675, 0.25));
+  // the transfer spring, a blade on each face
+  if (Math.abs(a - N.SPRING) < 4.5) d = Math.min(d, sdEll(ax - (N.T / 2 - 0.02), a - N.SPRING, b + 0.95, 0.22, 3.4, 0.5));
+  return d;
+};
+// (an ellipsoid's signed distance, near enough: exact on its axes, a little under elsewhere)
+const sdEll = (x, y, z, rx, ry, rz) => {
+  const k0 = Math.hypot(x / rx, y / ry, z / rz), k1 = Math.hypot(x / (rx * rx), y / (ry * ry), z / (rz * rz));
+  return k1 > 1e-9 ? k0 * (k0 - 1) / k1 : -Math.min(rx, ry, rz);
+};
+// resample a polyline at an even spacing
+const resample = (pts, ds) => {
+  const n = pts.length; if (n < 2) return pts.map(p => p.clone());
+  const acc = [0]; for (let i = 1; i < n; i++) acc.push(acc[i - 1] + pts[i].distanceTo(pts[i - 1]));
+  const L = acc[n - 1], m = Math.max(2, Math.ceil(L / ds)), out = [];
+  for (let k = 0, j = 1; k <= m; k++) {
+    const want = L * k / m; while (j < n - 1 && acc[j] < want) j++;
+    const f = (want - acc[j - 1]) / Math.max(1e-9, acc[j] - acc[j - 1]);
+    out.push(pts[j - 1].clone().lerp(pts[j], clamp(f)));
+  }
+  return out;
+};
+const _ni = new THREE.Matrix4(), _nv = new THREE.Vector3();
+// paths: the yarns to relax (each an array of points, replaced in place); fixed: yarns that stay put
+// but must be kept clear of; needles: [{ g, x, alpha }]; bed: a bedClearance function or null;
+// pin(p): true for a point that must not move (the carrier's eyelet)
+export function relaxYarns(paths, fixed, needles, bed, pin) {
+  const P0 = paths.map(p => resample(p, RELAX_DS));
+  const Pt = P0.map(p => p.map(v => v.clone()));
+  const pinned = Pt.map((p, k) => p.map((v, i) => i === 0 || i === p.length - 1 || (pin ? pin(v, k) : false)));
+  const NS = needles.map(n => {
+    if (n.g.parent) n.g.parent.updateWorldMatrix(true, false);
+    const M = n.g.matrix.clone(); if (n.g.parent) M.premultiply(n.g.parent.matrixWorld);
+    return { x: n.x, M, Mi: M.clone().invert(), alpha: n.alpha };
+  });
+  const FX = fixed;
+  const tmp = [];
+  // (nothing of a needle reaches further across than its rivet, 0.58 from its middle: each needle is
+  // listed in the unit-wide strips across x that it reaches, so a point looks only at its own strip's)
+  const NX = 0.6 + SC, strips = new Map();
+  for (const n of NS) for (let k = Math.floor(n.x - NX); k <= Math.floor(n.x + NX); k++) { let l = strips.get(k); if (!l) strips.set(k, l = []); l.push(n); }
+  const steel = (p) => {
+    const l = strips.get(Math.floor(p.x)); if (!l) return;
+    for (const n of l) {
+      if (Math.abs(p.x - n.x) > NX) continue;
+      const q = _nv.copy(p).applyMatrix4(n.Mi);
+      if (q.y > 2.0 || q.y < N.TAIL || q.z > 3.0 || q.z < -N.H - 1.5) continue;
+      for (let it = 0; it < 8; it++) {
+        const d = sdNeedle(q.x, q.y, q.z, n.alpha); if (d >= SC) break;
+        const h = 1e-3;
+        const gx = sdNeedle(q.x + h, q.y, q.z, n.alpha) - sdNeedle(q.x - h, q.y, q.z, n.alpha);
+        const gy = sdNeedle(q.x, q.y + h, q.z, n.alpha) - sdNeedle(q.x, q.y - h, q.z, n.alpha);
+        const gz = sdNeedle(q.x, q.y, q.z + h, n.alpha) - sdNeedle(q.x, q.y, q.z - h, n.alpha);
+        const gl = Math.hypot(gx, gy, gz); if (gl < 1e-9) break;
+        const k = (SC - d) / gl; q.x += gx * k; q.y += gy * k; q.z += gz * k;
+      }
+      p.copy(q.applyMatrix4(n.M));
+    }
+  };
+  // every yarn point hashed in cubes of side YC (typed arrays, a bucket per cube; the fixed yarn hashed
+  // once); pairs closer than YC are pushed apart along the line between them
+  const HS = 4096, hk = (x, y, z) => ((Math.floor(x / YC) * 73856093) ^ (Math.floor(y / YC) * 19349663) ^ (Math.floor(z / YC) * 83492791)) & (HS - 1);
+  const fpts = [].concat(...FX), fhead = new Int32Array(HS).fill(-1), fnext = new Int32Array(fpts.length);
+  fpts.forEach((v, k) => { const h = hk(v.x, v.y, v.z); fnext[k] = fhead[h]; fhead[h] = k; });
+  const head = new Int32Array(HS);
+  const apart = (ds = RELAX_DS) => {
+    const SELF = Math.ceil(2.6 / ds), pts = [], who = [], at = [], mov = [];
+    Pt.forEach((p, pi) => p.forEach((v, i) => { pts.push(v); who.push(pi); at.push(i); mov.push(!pinned[pi][i]); }));
+    const n = pts.length, next = new Int32Array(n), D = new Float32Array(n * 3);
+    head.fill(-1);
+    for (let k = 0; k < n; k++) { const v = pts[k], h = hk(v.x, v.y, v.z); next[k] = head[h]; head[h] = k; }
+    const Y2 = YC * YC;
+    for (let ka = 0; ka < n; ka++) {
+      const p = pts[ka], cx = Math.floor(p.x / YC), cy = Math.floor(p.y / YC), cz = Math.floor(p.z / YC);
+      for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) for (let oz = -1; oz <= 1; oz++) {
+        const h = (((cx + ox) * 73856093) ^ ((cy + oy) * 19349663) ^ ((cz + oz) * 83492791)) & (HS - 1);
+        // other moving yarn (each pair once)
+        for (let kb = head[h]; kb >= 0; kb = next[kb]) {
+          if (kb <= ka || (!mov[ka] && !mov[kb])) continue;
+          if (who[kb] === who[ka] && Math.abs(at[kb] - at[ka]) < SELF) continue;
+          const q = pts[kb], dx = p.x - q.x, dy = p.y - q.y, dz = p.z - q.z, l2 = dx * dx + dy * dy + dz * dz;
+          if (l2 >= Y2 || l2 < 1e-12) continue;
+          const d = Math.sqrt(l2), s = (YC - d) / d, fa = mov[kb] ? (mov[ka] ? 0.5 : 1) : 0, fb = mov[ka] ? (mov[kb] ? 0.5 : 1) : 0;
+          D[ka * 3] += dx * s * (mov[ka] ? fb : 0) ; D[ka * 3 + 1] += dy * s * (mov[ka] ? fb : 0); D[ka * 3 + 2] += dz * s * (mov[ka] ? fb : 0);
+          D[kb * 3] -= dx * s * (mov[kb] ? fa : 0); D[kb * 3 + 1] -= dy * s * (mov[kb] ? fa : 0); D[kb * 3 + 2] -= dz * s * (mov[kb] ? fa : 0);
+        }
+        // the fixed yarn
+        if (!mov[ka]) continue;
+        for (let kb = fhead[h]; kb >= 0; kb = fnext[kb]) {
+          const q = fpts[kb], dx = p.x - q.x, dy = p.y - q.y, dz = p.z - q.z, l2 = dx * dx + dy * dy + dz * dz;
+          if (l2 >= Y2 || l2 < 1e-12) continue;
+          const d = Math.sqrt(l2), s = (YC - d) / d;
+          D[ka * 3] += dx * s; D[ka * 3 + 1] += dy * s; D[ka * 3 + 2] += dz * s;
+        }
+      }
+    }
+    for (let k = 0; k < n; k++) if (mov[k]) pts[k].x += D[k * 3], pts[k].y += D[k * 3 + 1], pts[k].z += D[k * 3 + 2];
+  };
+  // (a yarn pushed out onto two faces of a corner leaves a long chord across it between them: each round
+  // the yarn is laid out again at an even spacing along itself, so the next push carries the new points
+  // round the corner too; the pinned ones go back to their places)
+  const even = () => {
+    // (each run of free points between two pinned ones, or the ends, is laid out along itself)
+    Pt.forEach((p, pi) => {
+      const pn = pinned[pi], m = p.length;
+      for (let i0 = 0; i0 < m - 1;) {
+        let i1 = i0 + 1; while (i1 < m - 1 && !pn[i1]) i1++;
+        if (i1 - i0 > 1) {
+          const q = p.slice(i0, i1 + 1).map(v => v.clone()), n = q.length, acc = new Float64Array(n);
+          for (let i = 1; i < n; i++) acc[i] = acc[i - 1] + q[i].distanceTo(q[i - 1]);
+          for (let k = 1, j = 1; k < n - 1; k++) {
+            const want = acc[n - 1] * k / (n - 1); while (j < n - 1 && acc[j] < want) j++;
+            p[i0 + k].copy(q[j - 1]).lerp(q[j], clamp((want - acc[j - 1]) / Math.max(1e-9, acc[j] - acc[j - 1])));
+          }
+        }
+        i0 = i1;
+      }
+    });
+  };
+  const push = () => { Pt.forEach((p, pi) => p.forEach((v, i) => { if (!pinned[pi][i]) steel(v); })); if (bed) Pt.forEach(p => bed(p)); };
+  // round the bends: Taubin steps (a Laplacian step in, a slightly larger one out), so a loop held by its
+  // legs keeps its size and its arch instead of being drawn toward the chord between them; each point
+  // held within teth of the model
+  const lap = (steps, ref, teth) => { for (let sm = 0; sm < steps; sm++) { const kk = sm % 2 ? -0.53 : 0.5; Pt.forEach((p, pi) => {
+    const m = p.length, pn = pinned[pi], o0 = ref[pi];
+    let ax = p[0].x, ay = p[0].y, az = p[0].z;          // (the point before, as it was)
+    // (each point is held near the nearest model point, looked for a little either side of the last one
+    // found: once a push has stretched one stretch of yarn and even() spread the points again, a point's
+    // index no longer names the same place on the model, and holding it to that would ripple the yarn)
+    let j = 0;
+    for (let i = 1; i < m - 1; i++) {
+      const c = p[i], bx = c.x, by = c.y, bz = c.z;
+      if (!pn[i]) c.set(bx + kk * ((ax + p[i + 1].x) / 2 - bx), by + kk * ((ay + p[i + 1].y) / 2 - by), bz + kk * ((az + p[i + 1].z) / 2 - bz));
+      // (the search runs over the pinned points too, so it keeps pace along a long pinned stretch)
+      let best = Infinity;
+      for (let k = Math.max(0, j - 3), ke = Math.min(o0.length - 1, j + 8); k <= ke; k++) { const d2 = c.distanceToSquared(o0[k]); if (d2 < best) { best = d2; j = k; } }
+      if (!pn[i]) { const o = o0[j], dl = Math.sqrt(best); if (dl > teth) c.sub(o).multiplyScalar(teth / dl).add(o); }
+      ax = bx; ay = by; az = bz;
+    }
+  }); } };
+  for (let it = 0; it < RELAX_IT; it++) {
+    lap(RELAX_SM, P0, TETHER);
+    // then apart from each other, out of the steel and the bed, and laid out evenly again
+    apart();
+    push();
+    even();
+  }
+  apart(); push();
+  // the last pass at the tube's own spacing, so what is drawn is what was kept clear (the tube is swept
+  // along these points with no further smoothing: knitRow's draw)
+  Pt.forEach((p, pi) => {
+    const d = yarnPath(p, { smooth: 1 });
+    pinned[pi] = d.map((v, i) => i === 0 || i === d.length - 1 || (pin ? pin(v, pi) : false));
+    Pt[pi] = d;
+  });
+  apart(YARN_DS); push(); apart(YARN_DS); push();
+  paths.forEach((p, pi) => { p.length = 0; p.push(...Pt[pi]); });
+  return paths;
 }
 const JA = 0.21, JB = 3.41, JC = 0.7;
 const jx = (x0, s) => x0 + P / (2 * Math.PI) * s + JA * P * Math.sin(2 * s);
@@ -813,7 +1041,7 @@ export function knitRow(scene, opts) {
       if (w.a === 'transfer') return xferHead(w);
       // a tuck: the new yarn comes to lie in the hook beside it, so it makes room toward the stem
       if (w.a === 'tuck') return h.mode === 'hook' ? headInHook(w.x, h.ul - 0.42 * w.ih, HOOKY) : headOnNeedle(w.x, h.ul - 0.42 * w.ih, h.crest);
-      if (h.mode === 'hook') return headInHook(w.x, h.ul, HOOKY);
+      if (h.mode === 'hook') return headRound(w.x, h.ul, HOOKY);
       // knocked over: it drops off the hook into the gap, where it lies as the top course of the fabric
       // (it swings out round the knock-over edge on the way, rather than cutting through the new yarn)
       // (it lands narrow, round the new legs, and opens out to its full width as they settle into the fabric)
@@ -869,7 +1097,7 @@ export function knitRow(scene, opts) {
       if (w.a === 'tuck') return headInHook(w.x, w.newU + 0.38 * w.ih, lerp(w.newN, HOOKY + 0.45, w.ih));   // (inside the hook's bore, clear of its steel)
       // pulled down below the verge, the loop's legs leave the hook upward, toward the verge, inside
       // the old loop that is riding over the hook
-      const h = headInHook(w.x, w.newU, w.newN), q = ease(clamp((UV - w.newU) / 0.8));
+      const h = headRound(w.x, w.newU, w.newN), q = ease(clamp((UV - w.newU) / 0.8));
       if (q > 0) { h[0].lerp(NF(w.x - 0.95, w.newU + 0.25, w.newN - 0.1), q); h[4].lerp(NF(w.x + 0.95, w.newU + 0.25, w.newN - 0.1), q); }
       return h;
     };
@@ -993,9 +1221,19 @@ export function knitRow(scene, opts) {
     const hand = st.handover === false ? 0 : ease(seg(M.t, 0.975, 1));
     mats.active.color.set(row.col.active).lerp(new THREE.Color(row.col.passive), hand);
     mats.active.emissive.copy(mats.active.color);
-    tubes.set('new', Y.nw, mats.active, undefined, opts.yarn);
-    tubes.set('old', Y.old, mats.passive, undefined, opts.yarn);
-    Y.fabric.forEach((pts, k) => tubes.set('fab' + k, pts, mats.fab[k], undefined, opts.yarn));
+    // (close up, the new and old yarn are relaxed round the steel and each other: relaxYarns)
+    const relax = opts.relax ?? !opts.yarn;
+    // (the fabric is drawn along its smoothed path, so that is what the relaxed yarn keeps clear of)
+    if (relax) Y.fabric = Y.fabric.map(p => yarnPath(p));
+    if (relax) {
+      let root = scene; while (root.parent) root = root.parent;
+      const ns = [...needles, ...(backNeedles || [])].map(n => ({ g: n.g, x: n.x, alpha: n.latch.rotation.x }));
+      relaxYarns([Y.nw, Y.old], Y.fabric.slice(0, 2), ns, bedClearance(root), (p, k) => k === 0 && (p.distanceToSquared(tip) < 1.0 || (p.y > tip.y + 0.5 && Math.hypot(p.x - tip.x, p.z - tip.z) < 0.3)));
+    }
+    const yo = relax ? { ...opts.yarn, raw: true } : opts.yarn;
+    tubes.set('new', Y.nw, mats.active, undefined, yo);
+    tubes.set('old', Y.old, mats.passive, undefined, yo);
+    Y.fabric.forEach((pts, k) => tubes.set('fab' + k, pts, mats.fab[k], undefined, yo));
     return Y;
   };
   return row;

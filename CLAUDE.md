@@ -13276,6 +13276,26 @@ How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`
   transfer to the back (−0.11 at τ .039), and a back hook comes within 0.07 at τ .13; one 2.1 mm frame snap
   at τ .57, where the loop stops wrapping the withdrawing back needle (1.6 mm before). Animations 5 and 7 draw
   their own drum and beds, outside `bedClearance`.
+  **The drawn yarn in Animations 1 and 2 is relaxed, not the model (Eva, Dec 8: "still some clipping ... the yarn
+  is sort of bending at a lot of 90-degree angles ... a smoother spline"):** `knitRow`'s draw builds the model as
+  before, then `relaxYarns` (new and old yarn; the top two fabric courses fixed) and draws the result raw (no
+  second `yarnPath`, no pool bed push). Resampled at `RELAX_DS` 0.45; `RELAX_IT` rounds of Taubin steps
+  (`RELAX_SM` 8, alternating 0.5 / −0.53, so a loop held by its legs keeps its arch; plain Laplacian steps drew
+  arches toward the chord and made boxy loops), each point held within `TETHER` of the NEAREST model point (a
+  windowed search that also runs over pinned points; holding point i to model point i rippled the yarn once a push
+  had shifted the spacing), then yarns apart to `YC`, steel and bed pushes, an even re-spacing between pinned
+  points. A last pass at `YARN_DS` (apart, push, twice) so what is drawn is what was kept clear. Steel is a signed
+  distance in each needle's frame (`sdNeedle`: stem, hook band, rivet, latch blade and spoon at the drawn angle,
+  transfer springs), the yarn's centre kept `SC` (0.47) off it. The latch angle comes from the yarn
+  (`latchBy`: it rests ON the yarn, the yarn's thickness included, and in hook mode too). Loop heads in a hook
+  are round (`headRound`). Back beds hidden from view hold no yarn off (`bedClearance`). Measured (scratchpad
+  `a1all`, `a2all`, `smooth1`: drawn paths, t step .005): Animation 1 clash frames 0 in both passes (committed
+  version 25 of 101); bends sharper than 60° over ±0.6 mm in 15 of 357 sampled tubes (was 26); Animation 6
+  19 frames (was 24, untouched). Known: Animation 2 still has 9 frames of tuck-needle contact at t .55–.65, and
+  one 2.2 mm one-frame snap at t .776 where the carrier's feed sweeps across a needle still raised for transfer
+  (the yarn has to change sides of the steel); the gate's step check measures the model, not the drawn path.
+  The bend over the knock-over edge stays sharp: it is a 45° knife edge, the yarn turns about 135° round it.
+  ~29 ms a frame with relaxing (12 without).
   **Animation 1:** the cam track panel and the separate cut panel are hidden (Eva: confusing for now); a "Side view,
   cut open" button turns the one 3D view end-on with a clip plane at the middle needle. **Animation 2** is seen from
   behind, across the gap, through the see-through back bed, because the front bed hides the fabric. Needle 1 is on
