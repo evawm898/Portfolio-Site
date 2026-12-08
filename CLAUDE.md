@@ -13218,13 +13218,26 @@ argument) it imports, never copies.
 - **No yarn passes through another (Eva, Dec 8; read the 3D module's header before touching its geometry).** A warp end
   is a curve y(z) in its own plane, a base PUSHED clear of every weft point and of the needle near that plane (a circle
   of the summed radii plus a margin, to the side the weave puts it on); the weft is ONE continuous yarn; the chain loops
-  alternate low / high so neighbours never share space; the weft needle is a thin upright blade with a ring eye the
+  interlock by the chain law below, never by sharing space; the weft needle is a thin upright blade with a ring eye the
   hairpin passes through, and the caught loop dips under the blade while it is over the loop. `clearance()` measures it
   on the drawn centrelines: `node tools/narrow-webbing-proto/clearance.mjs --step 1` sweeps two cycles every degree,
   latch on and off, and the band at every setting (0 overlaps; smallest gap 0.0135 loom, 0.003 band). A dashed 3D yarn
   is ONE tube coloured in runs, never cut tubes (open ends read as chevrons); yarn ends are capped; weft pieces overlap
   by one sample so the joins have no seam. Every mesh carries a name: hover names it, a click picks it out and fades the
   rest (`registry.loomView` / `bandView`; `loomPartAt` / `bandPartAt` are test chrome).
+- **The knitted edge LOCKS, and it is measured (Eva, Dec 8: "what is locking into each other?").** On the latch needle a
+  loop's head lies OVER the stem and slides off over the hook at the knit, so the older loop's head lies OVER the newer
+  loop's two legs and the newer loop's feet cross OVER its near leg. Loops are narrow at the feet and wide at the head
+  (`A_N` / `A_S`), legs low, feet and heads high; the chain hangs below the weft needle's path near the needle
+  (`chainY`, `CHAIN_DROP`) and the latch needle sits under it (the 2D latch needle is turned 180°, hook to the take-off;
+  rest `F − L.D`, the old loop pushed back along the stem at the catch). The 2D chain draws bodies first, then feet.
+  **The certificate is `threads(A, B)`, NOT a linking number**: a loop whose two legs both pass through a ring, closed
+  along the edge, is a clasp and links 0 whether or not it is knitted through (the first gate asserted 1 and was wrong).
+  `threads` counts B's segments crossing A's centroid fan: each loop's legs pass through the loop before 2 times, loops
+  two apart 0 (`loomLock` / `doubleLock`; the reverse count is reported, not judged — a centroid fan is not a fair
+  surface on mode 2's non-flat face/back loops). A "How the loops lock" stop looks down on it with labels.
+- **See through (Eva, Dec 8).** Every 3D view has toggles that draw a group (warp, binding warp, each weft, steel)
+  see-through at opacity 0.16 (`material.userData.grp`, `v.setGhost`); a stop may set them, Reset clears them.
 - **Slow it down, zoom in, name it (Eva, Dec 8): `narrow-webbing-view.js`.** Speed (¼× ½× 1×) and step (one twelfth of a
   second at full speed; a step pauses) next to every Play; the 3D follows. Every 2D drawing zooms on its OWN viewBox
   (buttons, double-click, pinch, ctrl+wheel; drag to move): `svg.setAttribute` is wrapped per drawing so a viewBox the

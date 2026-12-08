@@ -44,6 +44,7 @@ export const lay = (o = {}) => {
   L.xIn = L.xL + 8;               // the weft needle tip at full insertion, over the latch needle
   L.G = [10, L.Ys - 22];          // the weft guide: weft arrives here from the feed
   L.W = L.xL + 34;                // top-view width
+  L.D = o.D ?? Math.round(1.5 * L.Q);   // a chain loop's length, from its picks to its head (more than one pick spacing)
   return L;
 };
 
@@ -89,13 +90,21 @@ export function cycleState(T, L, opts = {}) {
   const hairpin = th >= 45 && (caught || xt > L.xl + 1);
   const beaten = latch ? th >= 262 : false;
   const shift = latch && th >= 230 ? L.Q * clamp((legs2 - legs0) / (L.F - legs0)) : 0;
-  // the latch needle: its hook point (where a loop sits in the hook), and its latch
-  const rest = L.F + L.Q + L.s + 8;
-  let hookY = rest, latchOpen = 0.25;
-  if (th >= 120 && th < 150) { hookY = lerp(rest, L.Ys, ease(seg(th, 120, 150))); latchOpen = lerp(0.25, 1, seg(th, 120, 150)); }
-  else if (th >= 150 && th < 230) { hookY = L.Ys; latchOpen = 1; }
-  else if (th >= 230 && th < 330) { hookY = latch ? legs2 + L.s / 2 : lerp(L.Ys, rest, seg(th, 230, 330)); latchOpen = 1; }
-  else if (th >= 330) { hookY = lerp(latch ? L.F + L.s / 2 : rest, rest, ease(seg(th, 330, 360))); latchOpen = th < 345 ? lerp(1, 0, seg(th, 330, 345)) : 0.25; }
+  // the latch needle: its hook point (where a loop sits in the hook), and its latch. The hook points
+  // toward the take-off and the stem runs back toward the reed. At rest (Hk, one loop length back from
+  // the fell) it holds the newest loop by its head. To catch, it reaches forward: the loop it holds
+  // slides back over the open latch onto the stem, and the hook takes the new tip just behind the new
+  // pair. It rides with the new pair to the fell at beat-up. To knit it draws the new loop back to Hk,
+  // through the old loop, which slides up the stem, over the closed latch and off the hook. The old loop
+  // then closes round the new loop's two legs: that is the lock. `held` is where the old loop's head is
+  // all this time (in the hook, back on the stem, then round the new legs).
+  const Hk = L.F - L.D, tipBack = 10, back = 15;
+  let hookY = Hk, latchOpen = 0.25, held = Hk;
+  if (latch) {
+    if (th >= 120 && th < 150) { const k = ease(seg(th, 120, 150)); hookY = lerp(Hk, legs0 - tipBack, k); held = lerp(Hk, Hk - back, k); latchOpen = lerp(0.25, 1, seg(th, 120, 150)); }
+    else if (th >= 150 && th < 330) { hookY = legs2 - tipBack; held = Hk - back; latchOpen = 1; }
+    else if (th >= 330) { hookY = lerp(L.F - tipBack, Hk, ease(seg(th, 330, 360))); held = lerp(Hk - back, Hk + L.Q, ease(seg(th, 330, 346))); latchOpen = th < 345 ? lerp(1, 0, seg(th, 330, 345)) : 0.25; }
+  }
   // the fabric: pairs already woven, newest first; age a sits a pairs below the fell
   const woven = pre + (latch ? n : 0);
   const pairs = [];
@@ -107,7 +116,7 @@ export function cycleState(T, L, opts = {}) {
   }
   const tip = caught ? { x: L.xL, y: hookY } : { x: xt, y: L.Ys };
   return {
-    T, n, th, o, xt, reedY, legs2, hairpin, caught, beaten, shift, hookY, latchOpen, latch, tip, pairs,
+    T, n, th, o, xt, reedY, legs2, hairpin, caught, beaten, shift, hookY, latchOpen, latch, tip, pairs, held, Hk,
     g: n, up: W.up, weave: opts.weave || 'plain', weftOf: opts.weftOf || (() => 1), stage: stageOf(th),
     needleIn: xt > L.xl, insertions: n + (th >= 262 ? 1 : 0), picks: 2 * (latch ? n + (th >= 262 ? 1 : 0) : 0),
   };
@@ -130,13 +139,28 @@ export function dot(x, y, wid, o = {}) {
   return `<circle cx="${f1(x)}" cy="${f1(y)}" r="${r}" fill="${COL.bg}" stroke="${w.color}" stroke-width="1.6" stroke-dasharray="${wid === 2 ? '2.3 1.5' : '1 1.6'}"${data}${o.op != null ? ` opacity="${o.op}"` : ''}/>`;
 }
 
-// a chain link: a loop that leaves the edge at y1 and returns at y2, hanging out to xc (dir +1 to the
-// right, -1 to the left) and down to its head at yHead, which is pulled through the previous link
-function linkPath(xEdge, xc, y1, y2, yHead, dir = 1) {
-  const o = xc + 7 * dir, i = xc - 7 * dir;
-  return `M${f1(xEdge)},${f1(y1)} Q${f1(o)},${f1(y1)} ${f1(o)},${f1(y1 + 8)} L${f1(o)},${f1(yHead - 7)} Q${f1(o)},${f1(yHead)} ${f1(xc)},${f1(yHead)} Q${f1(i)},${f1(yHead)} ${f1(i)},${f1(yHead - 7)} L${f1(i)},${f1(y2 + 6)} Q${f1(i)},${f1(y2)} ${f1(xEdge)},${f1(y2)}`;
+// a chain link, drawn in two parts so the crossings come out right. Leg 1 (yB, the pick further from
+// the fell) leaves the edge and turns up the NEAR side of the chain's column (xc, dir +1 to the right of
+// the edge, -1 to the left); leg 2 (yA) comes back down the FAR side and runs back to the edge under
+// the near leg. The head points back toward the latch needle (yHead < yA); while the hook still holds
+// a new tip just past its far leg (yHead > yB) the link is a short tip. Narrow at the feet, wide at
+// the head, so the next newer link's feet fit inside it. BODIES are drawn first, from the newest to
+// the oldest, then every link's FEET: an older link's head lies over the newer link's two legs, and the
+// newer link's feet lie over the older link's near leg. That is the lock: each loop is pulled through
+// the one before (on the needle the old loop's head is over the stem; it slides off over the hook and
+// comes to lie over the new loop's legs), and the one before closes round its two legs.
+function linkParts(xEdge, xc, yA, yB, yHead, dir = 1) {
+  const r = 3, wN = 4.5, wS = 11, near = xc - wN * dir, far = xc + wN * dir;
+  const D = yA - yHead, up = D > 4;                       // the head toward the back (a finished loop)
+  const sgn = up ? -1 : 1, w = up ? Math.min(wS, Math.max(wN, (D - r) / 1.6)) : wN;
+  const yArc = yHead - sgn * w;                            // where the legs meet the head's arc
+  const sweep = (up ? dir > 0 : dir < 0) ? 1 : 0;
+  const feet = `M${f1(xEdge)},${f1(yB)} H${f1(near - r * dir)} Q${f1(near)},${f1(yB)} ${f1(near)},${f1(yB + sgn * r)} `
+    + `M${f1(far)},${f1(yA + sgn * r)} Q${f1(far)},${f1(yA)} ${f1(far - r * dir)},${f1(yA)} H${f1(xEdge)}`;
+  const body = `M${f1(near)},${f1(yB + sgn * r)} L${f1(xc - w * dir)},${f1(yArc)} A${f1(w)},${f1(w)} 0 0 ${sweep} ${f1(xc + w * dir)},${f1(yArc)} L${f1(far)},${f1(yA + sgn * r)}`;
+  return { feet, body };
 }
-export const linkHead = (L, yTop) => yTop + L.Q + L.s + 8;
+export const linkHead = (L, yTop) => yTop - L.D;
 // a binder (catch) link: the binder's own chain; the weft tips just pass through it
 function binderLink(L, yTop, yHead) {
   const xc = L.xL, m = (yTop + yHead) / 2;
@@ -157,9 +181,14 @@ export function topView(st, L, o = {}) {
   let wefts = '', over = '', warps = '', extra = '', top = '';
   const hiG = o.hiPair, sw = g => (g === hiG ? 3.6 : legSW);
   const opOf = g => (hiG != null && g !== hiG ? 0.35 : op);
-  const links = [];
-  // a chain link drawn over a ground halo, so a newer link visibly passes over the one before it
+  const feetL = [];
+  // a chain link drawn over a ground halo, so where it crosses another the one on top reads as on top
   const halo = (d, w, g, data = '') => line(d, { color: COL.bg }, { sw: sw(g) + 3, dash: '' }) + line(d, w, { sw: sw(g), op: opOf(g), data });
+  const link = (xE, xc, p, yHead, w, data, dir = 1, k) => { const q = linkParts(xE, xc, p.y, p.y + s, yHead, dir); feetL.push(halo(q.feet, w, p.g, data)); push[k](halo(q.body, w, p.g, data)); };
+  const oldest = [], newer = [];
+  const push = { old: d => oldest.push(d), new: d => newer.push(d) };
+  // the newest finished loop's head: on the hook, then back on the needle's stem, then round the new legs
+  const headOf = (p, k) => (k === 0 && st.latch && st.held != null ? st.held : linkHead(L, p.y));
   // a weft segment that runs OVER a lowered end: ground first, so a dimmed weft is not doubled
   const overSeg = (x, y, w, g) => line(`M${f1(x - 5)},${f1(y)} H${f1(x + 5)}`, { color: COL.bg }, { sw: sw(g), dash: '', cap: 'butt' }) + line(`M${f1(x - 5)},${f1(y)} H${f1(x + 5)}`, w, { sw: sw(g), op: opOf(g), cap: 'butt' });
   // fabric picks
@@ -177,26 +206,26 @@ export function topView(st, L, o = {}) {
     const newer = st.pairs[k], older = st.pairs[k + 1];
     extra += edgeL(older.y, newer.y + s, WEFT[wid(newer.g)], newer.g);
   }
-  if (leftChain) for (const p of st.pairs) links.unshift(halo(linkPath(L.xl, xcL, p.y, p.y + s, linkHead(L, p.y), -1), WEFT[wid(p.g)], p.g, `data-link-left="${p.g}"`));
+  if (leftChain) st.pairs.forEach((p, k) => link(L.xl, xcL, p, linkHead(L, p.y), WEFT[wid(p.g)], `data-link-left="${p.g}"`, -1, 'old'));
   // far edge: chain links (self), or tips through a binder chain
-  for (const p of st.pairs) {
+  st.pairs.forEach((p, k) => {
     const w = WEFT[wid(p.g)];
     if (o.edgeRight === 'turn') {
       extra += line(`M${L.xR},${f1(p.y)} C${f1(L.xR + 11)},${f1(p.y)} ${f1(L.xR + 11)},${f1(p.y + s)} ${L.xR},${f1(p.y + s)}`, w, { sw: sw(p.g), op: opOf(p.g), data: 'data-turn-right="1"' });
     } else if (o.edgeRight === 'binder') {
       extra += line(`M${L.xR},${f1(p.y)} H${f1(L.xL - 1)} A${s / 2},${s / 2} 0 0 1 ${f1(L.xL - 1)},${f1(p.y + s)} H${L.xR}`, w, { sw: sw(p.g), op: opOf(p.g) });
       extra += line(binderLink(L, p.y + s / 2, p.y + s / 2 + L.Q + 2), WEFT.b, { sw: 2.2, op });
-    } else links.unshift(halo(linkPath(L.xR, L.xL, p.y, p.y + s, linkHead(L, p.y)), w, p.g, `data-link="${p.g}"`));
-  }
+    } else link(L.xR, L.xL, p, headOf(p, k), w, `data-link="${p.g}"`, 1, 'old');
+  });
   // the hairpin in progress
   const newest = st.pairs[0];
-  let hp = '', newLink = '';
+  let hp = '';
   if (st.hairpin && !o.warpOnly) {
     const w = WEFT[wid(st.g)], y2 = st.legs2, y1 = y2 + s;
     const xEnd = Math.min(st.tip.x, L.xR);
     if (st.caught) {
       hp += line(`M${L.xl},${f1(y2)} H${L.xR}`, w) + line(`M${L.xl},${f1(y1)} H${L.xR}`, w);
-      newLink = halo(linkPath(L.xR, L.xL, y2, y1, st.hookY), w, st.g, 'data-link="new"');
+      link(L.xR, L.xL, { y: y2, g: st.g }, st.hookY, w, 'data-link="new"', 1, 'new');
     } else {
       const xe = Math.max(L.xl, xEnd);
       hp += line(`M${L.xl},${f1(y1)} H${f1(xe)} A${s / 2},${s / 2} 0 0 0 ${f1(xe)},${f1(y2)} H${L.xl}`, w);
@@ -247,9 +276,9 @@ export function topView(st, L, o = {}) {
     const y = L.Ys - s / 2 - 0.5, x2 = st.xt;
     needle = `<g data-part="weft-needle"><path d="M2,${f1(y - 3)} L${f1(L.x0 - 22)},${f1(y)} H${f1(x2 - 3)}" stroke="${COL.ink2}" stroke-width="3.4" fill="none" stroke-linecap="round"/><ellipse cx="${f1(x2 - 7)}" cy="${f1(y)}" rx="2.4" ry="1.1" fill="${COL.bg}"/></g>`;
     for (let i = 0; i < L.N; i++) if (!st.up(i, st.g) && X(i) + 5 < x2 - 3 && st.o > 0.5) needleOver += `<path d="M${f1(X(i) - 5)},${f1(y)} H${f1(X(i) + 5)}" stroke="${COL.ink2}" stroke-width="3.4"/>`;
-    // the latch needle, hook toward the back, drawn with the knitting page's needle
-    const S = 0.56, hx = L.xL - NEEDLE.inHook.x * S, hy = st.hookY - NEEDLE.inHook.y * S;
-    latchN = `<g data-part="latch-needle" transform="translate(${f1(hx)},${f1(hy)}) scale(${S})">${needleMarkup({ latch: st.latchOpen, spring: false, butt: false })}</g>`;
+    // the latch needle, hook toward the take-off, stem back toward the reed, drawn with the knitting page's needle
+    const S = 0.56;
+    latchN = `<g data-part="latch-needle" transform="translate(${f1(L.xL)},${f1(st.hookY)}) scale(${S}) rotate(180) translate(${-NEEDLE.inHook.x},${-NEEDLE.inHook.y})">${needleMarkup({ latch: st.latchOpen, spring: false, butt: false })}</g>`;
   }
   // labels
   let lab = '';
@@ -262,7 +291,7 @@ export function topView(st, L, o = {}) {
     lab += t(4, L.F + 92, 'insertion', 'start') + t(4, L.F + 103, 'side', 'start');
     lab += t(L.G[0] + 2, L.G[1] - 6, 'weft in', 'start');
     if (st.needleIn) lab += t(Math.min(st.xt, L.xLast) - 30, L.Ys - s / 2 - 8, 'weft needle', 'end', COL.ink2);
-    lab += t(L.xL + 10, st.hookY + 30, 'latch needle', 'start');
+    lab += t(L.xL + 10, st.hookY - 34, 'latch needle', 'start');
   }
   if (o.sliceMark != null) {
     const x = X(o.sliceMark);
@@ -271,7 +300,7 @@ export function topView(st, L, o = {}) {
   const g = `<g${dx || dy ? ` transform="translate(${dx},${dy})"` : ''}${o.dim ? ' data-layer="lower"' : ' data-layer="upper"'}>`;
   // order: picks, needle in the shed, then warp ends over them, then the picks and needle that run
   // over a lowered end, then edges, reed, frames, latch needle, labels
-  return `${g}${wefts}${hp}${needle}${warps}${over}${needleOver}${extra}${links.join('')}${newLink}${top}${latchN}${lab}</g>`;
+  return `${g}${wefts}${hp}${needle}${warps}${over}${needleOver}${extra}${newer.join('')}${oldest.join('')}${feetL.join('')}${top}${latchN}${lab}</g>`;
 }
 
 // --------------------------------------------------------------------------------------------

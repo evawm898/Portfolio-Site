@@ -471,6 +471,9 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
         return r;
       });
       ok(dc.min >= 0, `${w}px 3D double: no yarn passes through another or through a needle, modes 1 and 2 over two cycles (smallest gap ${dc.min}${dc.min < 0 ? ': ' + JSON.stringify(dc.at) : ''})`);
+      // mode 2's one chain: face and back loops alternate, and every loop locks into its neighbour
+      const dl = await page.evaluate(() => { const nw = window.__nw, el = document.querySelector('[data-nw="double"]'); el.querySelector('[data-nw-mode="2"]').click(); const out = []; for (let d = 0; d < 720; d += 60) { nw.double.seek((d / 360 + 2) / 6); out.push(nw.doubleLock()); } el.querySelector('[data-nw-mode="1"]').click(); return out; });
+      ok(dl.every(r => r && r.next.length >= 3 && r.next.every(x => x === 2) && r.skip.every(x => x === 0)), `${w}px 3D double, mode 2: the one chain locks face loop to back loop to face loop (each loop's two legs through the one before, none two apart)`);
       // the woven loop: at each foot a binding warp crosses over the face picks again
       const ft = await page.evaluate(() => {
         const nw = window.__nw;
@@ -516,6 +519,22 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
       if (r) { await page.mouse.click(r.x, r.y); await page.waitForTimeout(100); }
       ok(r && await page.evaluate(() => window.__nw.loomView.sel) === null, `${w}px 3D loom: a click on empty space clears it`);
     }
+    // THE LOCK: each finished chain loop passes through the loop before it with both legs (2), and
+    // loops two apart do not meet (0), measured on the drawn
+    // centrelines at every stage of the cycle
+    const lk = await page.evaluate(() => { const nw = window.__nw, out = []; for (let d = 0; d < 360; d += 30) { nw.cycle.seek((d / 360 + 2) / 6); out.push(nw.loomLock()); } return out; });
+    ok(lk.every(r => r && r.next.length >= 3 && r.next.every(x => x === 2) && r.skip.every(x => x === 0)), `${w}px 3D loom: the chain locks: each loop's two legs pass through the loop before (${[...new Set(lk.flatMap(r => r.next))].join('/')} passes), and loops two apart do not meet`);
+    // SEE THROUGH: a group's toggle draws it see-through, and "How the loops lock" sets warp and steel
+    await page.click('[data-nw="cycle"] [data-nw3d-ghost="warp"]'); await page.waitForTimeout(120);
+    const gh = await page.evaluate(() => { const v = window.__nw.loomView, w = v.pickables().filter(m => m.visible && /^warp:/.test(m.userData.id)), f = v.pickables().filter(m => m.visible && /^pick:/.test(m.userData.id)); return { warp: w.every(m => m.material.transparent && m.material.opacity < 0.3), weft: f.every(m => !m.material.transparent), pressed: document.querySelector('[data-nw="cycle"] [data-nw3d-ghost="warp"]').getAttribute('aria-pressed') }; });
+    await page.click('[data-nw="cycle"] [data-nw3d-ghost="warp"]'); await page.waitForTimeout(120);
+    const gh2 = await page.evaluate(() => window.__nw.loomView.pickables().filter(m => m.visible && /^warp:/.test(m.userData.id)).every(m => !m.material.transparent));
+    ok(gh.warp && gh.weft && gh.pressed === 'true' && gh2, `${w}px 3D loom: "See through: Warp" ghosts the warp and leaves the weft solid; pressed again, solid`);
+    await page.click('[data-nw="cycle"] [data-nw3d-stop="lock"]'); await page.waitForTimeout(250);
+    const gl = await page.evaluate(() => ({ g: [...window.__nw.loomView.ghost].sort().join(), labs: [...document.querySelectorAll('[data-nw="cycle"] .nw3d__lab')].filter(g => g.style.display !== 'none').map(g => g.textContent).join(' | ') }));
+    ok(gl.g === 'steel,warp' && /over the newer loop’s two legs/.test(gl.labs) && /pulled through the one before/.test(gl.labs), `${w}px 3D loom: "How the loops lock" sees through the warp and steel and names the lock (${gl.labs.slice(0, 90)}...)`);
+    await page.click('[data-nw="cycle"] [data-nw3d-reset]'); await page.waitForTimeout(150);
+    ok((await page.evaluate(() => window.__nw.loomView.ghost.size)) === 0, `${w}px 3D loom: Reset clears see-through`);
     const parts = await page.evaluate(() => { const v = window.__nw.loomView; return [...new Set(v.pickables().filter(m => m.visible).map(m => m.userData.id))]; });
     ok(parts.some(p => p.startsWith('warp:')) && parts.some(p => p.startsWith('pick:')) && parts.some(p => p.startsWith('link:')) && parts.some(p => p.startsWith('turn:')) && ['needle', 'latch', 'reed', 'heald:0', 'heald:1', 'guide'].every(p => parts.includes(p)), `${w}px 3D loom: every yarn piece and every steel part carries a name (${parts.length} named parts)`);
     ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${w}px 3D: no horizontal page scroll`);

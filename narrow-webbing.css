@@ -162,3 +162,5 @@ svg.nw-zoomed:active { cursor: grabbing; }
 .nw-tip[hidden], .nw3d__tip[hidden] { display: none; }
 .nw3d__tip { position: absolute; z-index: 2; pointer-events: none; max-width: 16rem; padding: 0.28rem 0.5rem; border: 1px solid var(--line-strong); border-radius: 4px; background: var(--color-raised); color: var(--ink); font-family: var(--mono); font-size: 11px; line-height: 1.4; }
 .nw3d__part { min-height: 2.4em; margin-top: 0.5rem; }
+.nw3d__ghost { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin-top: 0.5rem; }
+.nw3d__ghostlab { font-family: var(--mono); font-size: 11px; color: var(--ink-dim); margin-right: 0.2rem; }
