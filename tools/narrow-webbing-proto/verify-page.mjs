@@ -40,10 +40,10 @@ const open = async (w, h, extra = {}) => {
   await page.goto(url); await page.waitForTimeout(600);
   return { page, errs };
 };
-const PLAYERS = { machine: '[data-nw="machine"]', cycle: '[data-nw="cycle"]', double: '[data-nw="double"]', vs: '[data-nw="vs"]' };
+const PLAYERS = { machine: '[data-nw="machine"]', cycle: '[data-nw="cycle"]', double: '[data-nw="double"]', vs: '[data-nw="vs"]', planes: '[data-nw="planes"]', relief: '[data-nw="relief"]' };
 const st = (page, n) => page.evaluate(n => { const p = window.__nw[n]; return { t: p.t, playing: p.playing, frames: p.frames }; }, n);
 const settle = page => page.waitForTimeout(700);
-const center = (page, sel) => page.$eval(sel, e => e.scrollIntoView({ block: 'center' }));
+const center = (page, sel) => page.$eval(sel, e => e.scrollIntoView({ block: 'center', behavior: 'instant' }));   // instant: a smooth scroll down this long page outlasts the settle
 
 for (const [w, h] of [[1280, 900], [390, 844]]) {
   const phone = w < 600;
@@ -103,7 +103,16 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
     return { w1: sl.querySelectorAll('[data-weft="1"]').length, w2: sl.querySelectorAll('[data-weft="2"]').length, u: fr.querySelectorAll('[data-end="u"]').length, l: fr.querySelectorAll('[data-end="l"]').length, todo: el.querySelectorAll('[data-todo]').length };
   });
   ok(m1.w1 > 6 && m1.w2 > 6 && m1.u === 12 && m1.l === 12 && m1.todo === 0, `${w}px Animation 2 mode 1: two wefts in the slice (${m1.w1}/${m1.w2} dots), two layers of ends in front (${m1.u}/${m1.l})`);
-  for (const n of [2, 3, 4, 5]) {
+  await page.click('[data-nw-mode="2"]');
+  for (const sg of [3, 6]) {
+    await page.click(`[data-nw="double"] [data-nw-stage="${sg}"]`);
+    const m2 = await page.evaluate(() => {
+      const el = document.querySelector('[data-nw="double"]'), sl = el.querySelector('svg.nw-slice'), fr = el.querySelector('svg.nw-front');
+      return { todo: el.querySelectorAll('[data-todo]').length, F: sl.querySelectorAll('[data-plane="F"]').length, B: sl.querySelectorAll('[data-plane="B"]').length, bind: sl.querySelectorAll('[data-warp="bind"]').length, bEnds: fr.querySelectorAll('[data-end="b"]').length, out: el.querySelector('[data-nw-double-out]').textContent, s: window.__nw.doubleState };
+    });
+    ok(m2.todo === 0 && m2.F > 2 && m2.B > 2 && m2.bind === 1 && m2.bEnds >= 2 && /face, back, face, back/.test(m2.out), `${w}px Animation 2 mode 2: face and back picks in the slice (${m2.F}/${m2.B} dots), a binding warp, binding ends in front, said in the readout`);
+  }
+  for (const n of [3, 4, 5]) {
     await page.click(`[data-nw-mode="${n}"]`);
     const m = await page.evaluate(() => { const el = document.querySelector('[data-nw="double"]'); return { todo: el.querySelectorAll('[data-todo]').length, wefts: el.querySelectorAll('.nw-dw__grid svg [data-weft]').length, out: el.querySelector('[data-nw-double-out]').textContent }; });
     ok(m.todo === 3 && m.wefts === 0 && /TODO/.test(m.out), `${w}px Animation 2 mode ${n}: a TODO in all three views, no weft drawn, said in the readout`);
@@ -151,6 +160,79 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
   ok(await page.$$eval('[data-nw="tension"] svg.nw-top [data-loop]', l => l.length) === 0 && /pulls the edges in/.test(await page.$eval('[data-nw-tension-out]', e => e.textContent)), `${w}px Animation 3: a tight weft names edges pulled in`);
   await page.$eval('[data-nw-weft]', e => { e.value = '50'; e.dispatchEvent(new Event('input', { bubbles: true })); });
   ok(await page.$$eval('.nw-typ', t => t.length) >= 8 && /not taken from the sources/.test(await page.$eval('#sources', e => e.textContent)), `${w}px typical-practice claims are marked and the marker is explained`);
+
+  // ---- §07 Animation 4: one plane or two ----
+  await center(page, '[data-nw="planes"]'); await settle(page);
+  const planes = async () => page.evaluate(() => {
+    const el = document.querySelector('[data-nw="planes"]'), sl = el.querySelector('svg.nw-planes__slice');
+    const zs = p => [...sl.querySelectorAll(`[data-plane="${p}"]`)].map(c => +c.getAttribute('cy'));
+    return { S: zs('S'), F: zs('F'), B: zs('B'), bind: sl.querySelectorAll('[data-warp="bind"]').length, out: el.querySelector('[data-nw-planes-out]').textContent,
+      stretch: +el.querySelector('[data-gauge="stretch"]').dataset.k, crisp: +el.querySelector('[data-gauge="surface definition"]').dataset.k, fuzz: el.querySelectorAll('[data-fuzz]').length };
+  });
+  await page.$eval('[data-nw="planes"] [data-nw-scrub]', e => { e.value = '1000'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  const sw = await planes();
+  ok(sw.S.length > 6 && new Set(sw.S).size === 1 && sw.F.length === 0 && sw.bind === 0, `${w}px Animation 4 single weft: every pick in ONE plane (${sw.S.length} dots at one height), no binding warp`);
+  await page.click('[data-nw-plane="dw"]');
+  const dw = await planes();
+  const meanF = dw.F.reduce((a, c) => a + c, 0) / dw.F.length, meanB = dw.B.reduce((a, c) => a + c, 0) / dw.B.length;
+  ok(dw.F.length > 6 && dw.B.length > 6 && meanF < meanB && dw.bind === 1 && dw.F.length + dw.B.length > sw.S.length * 1.6, `${w}px Animation 4 double weft: face picks above back picks (${dw.F.length}/${dw.B.length}), a binding warp, about twice the picks per length`);
+  ok(dw.stretch < sw.stretch && dw.crisp > sw.crisp && dw.fuzz < sw.fuzz, `${w}px Animation 4: double weft reads less stretch, a crisper and less fuzzy face (${sw.stretch.toFixed(2)} -> ${dw.stretch.toFixed(2)}, ${sw.crisp.toFixed(2)} -> ${dw.crisp.toFixed(2)})`);
+  await page.$eval('[data-nw-pdens]', e => { e.value = '5'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  const dwHi = await planes();
+  ok(dwHi.stretch < dw.stretch && dwHi.F.length > dw.F.length, `${w}px Animation 4: higher density packs more picks and stretches less`);
+  await page.$eval('[data-nw-pdens]', e => { e.value = '3'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.click('[data-nw-loop]');
+  const lp = await page.evaluate(() => { const sl = document.querySelector('.nw-planes__slice'); const f = [...sl.querySelectorAll('[data-plane="F"]')].map(c => +c.getAttribute('cy')); const b2 = [...sl.querySelectorAll('[data-plane="B"]')].map(c => +c.getAttribute('cy')); return { fMin: Math.min(...f), bSpread: Math.max(...b2) - Math.min(...b2), out: document.querySelector('[data-nw-planes-out]').textContent }; });
+  ok(lp.fMin < Math.min(...dw.F) - 20 && lp.bSpread < 0.01 && /Woven loop:/.test(lp.out), `${w}px Animation 4: a woven loop lifts the face layer while the back keeps weaving flat`);
+  await page.click('[data-nw-plane="sw"]');
+  const lps = await planes();
+  ok(/not with single weft/.test(lps.out) && new Set(lps.S).size === 1, `${w}px Animation 4: a loop asked of single weft is refused in words, and nothing lifts`);
+  await page.click('[data-nw-loop]');
+
+  // ---- §08 Diagram D: yarn systems and capacity ----
+  await center(page, '[data-nw="yarns"]'); await settle(page);
+  for (const k of ['ground', 'face', 'recessed', 'figure', 'border', 'weft']) {
+    await page.click(`[data-nw-sys="${k}"]`);
+    const y = await page.evaluate(k2 => ({ hi: [...document.querySelectorAll(`.nw-yarns__svg [data-sys-end="${k2}"]`)].filter(e => e.getAttribute('stroke') === 'var(--ink)' || +e.getAttribute('opacity') === 1).length, out: document.querySelector('[data-nw-yarns-out]').textContent }), k);
+    ok(y.hi > 0 && y.out.length > 60, `${w}px Diagram D: ${k} highlights its ends and explains itself`);
+  }
+  const g0 = await page.evaluate(() => window.__nw.yarnsState);
+  await page.click('[data-nw-addloops]');
+  const g1 = await page.evaluate(() => window.__nw.yarnsState);
+  ok(g1.loops && g1.ground < g0.ground && g1.total <= g1.capacity && g0.total <= g0.capacity && /needle capacity is fixed/.test(await page.$eval('[data-nw-yarns-out]', e => e.textContent)), `${w}px Diagram D: adding loops takes ${g0.ground - g1.ground} ends from the ground and stays within capacity (${g1.total}/${g1.capacity})`);
+  await page.click('[data-nw-addloops]');
+
+  // ---- §09 Diagram E: the pick grid ----
+  await center(page, '[data-nw="grid"]'); await settle(page);
+  const grid = async v => { await page.$eval('[data-nw-gppcm]', (e, v2) => { e.value = String(v2); e.dispatchEvent(new Event('input', { bubbles: true })); }, v); return page.evaluate(() => ({ ...window.__nw.gridState, out: document.querySelector('[data-nw-grid-out]').textContent })); };
+  const lo = await grid(12), hi2 = await grid(36);
+  ok(hi2.cellLen < lo.cellLen && Math.abs(hi2.cellWid - lo.cellWid) < 1e-9 && hi2.cellsN > lo.cellsN, `${w}px Diagram E: more picks/cm, shorter cells (${lo.cellLen.toFixed(2)} -> ${hi2.cellLen.toFixed(2)} mm), same width, more cells`);
+  ok(/less stretch/.test(hi2.out) && /more stretch/.test(lo.out) && hi2.figure > 0, `${w}px Diagram E: the readout says denser stretches less; the pill is woven in whole cells (${hi2.figure})`);
+  await page.click('[data-nw-zones]');
+  const z2 = await page.evaluate(() => ({ ...window.__nw.gridState, out: document.querySelector('[data-nw-grid-out]').textContent }));
+  ok(z2.zones && /Two zones/.test(z2.out), `${w}px Diagram E: two density zones are drawn and said`);
+  await page.click('[data-nw-zones]');
+  await page.click('[data-nw-gk="4"]');
+  ok(/elastic changed with it/.test(await page.$eval('[data-nw-grid-out]', e => e.textContent)), `${w}px Diagram E: a different cell says the elastic has to change with it`);
+  await page.click('[data-nw-gk="3"]');
+
+  // ---- §10c Animation 6 and §10d Diagram F ----
+  await center(page, '[data-nw="relief"]'); await settle(page);
+  const rel = async (wt, dn, t) => { await page.$eval('[data-nw-rwt]', (e, v) => { e.value = String(v); e.dispatchEvent(new Event('input', { bubbles: true })); }, wt); await page.$eval('[data-nw-rdn]', (e, v) => { e.value = String(v); e.dispatchEvent(new Event('input', { bubbles: true })); }, dn); await page.$eval('[data-nw="relief"] [data-nw-scrub]', (e, v) => { e.value = String(v); e.dispatchEvent(new Event('input', { bubbles: true })); }, t); return page.evaluate(() => ({ ...window.__nw.reliefState, out: document.querySelector('[data-nw-relief-out]').textContent })); };
+  const onLoom = await rel(55, 45, 0), lowT = await rel(20, 45, 1000), highT = await rel(90, 45, 1000), packed = await rel(55, 95, 1000), loose = await rel(55, 10, 1000);
+  ok(onLoom.h < 1 && lowT.h > 5, `${w}px Animation 6: flat on the loom (${onLoom.h.toFixed(1)}), a pill once relaxed (${lowT.h.toFixed(1)})`);
+  ok(highT.h > lowT.h && /more weft tension/.test(highT.out), `${w}px Animation 6: more weft tension, a taller pill (${lowT.h.toFixed(1)} -> ${highT.h.toFixed(1)})`);
+  ok(packed.h < highT.h * 0.6 && /Packed too tight/.test(packed.out) && /patchy/.test(loose.out), `${w}px Animation 6: packed tight flattens the pill; loose reads patchy`);
+  await rel(55, 45, 1000);
+  await center(page, '[data-nw="taper"]'); await settle(page);
+  const tp = async (tw, tl) => { await page.$eval('[data-nw-tw]', (e, v) => { e.value = String(v); e.dispatchEvent(new Event('input', { bubbles: true })); }, tw); await page.$eval('[data-nw-tl]', (e, v) => { e.value = String(v); e.dispatchEvent(new Event('input', { bubbles: true })); }, tl); return page.evaluate(() => ({ ...window.__nw.taperState, out: document.querySelector('[data-nw-taper-out]').textContent, rf: document.querySelectorAll('.nw-taper__svg [data-ruffle]').length })); };
+  const t1 = await tp(2, 12), t2 = await tp(7, 12), t3 = await tp(2, 2);
+  ok(!t1.ruffle && t2.ruffle && t2.rf === 1 && /edges ruffle/.test(t2.out) && /1&ndash;2 mm|1–2 mm/.test(t3.out), `${w}px Diagram F: a small taper is clean, a big one ruffles, a 2 mm one is called abrupt`);
+  ok(t1.distorted === 0, `${w}px Diagram F: with the taper finished first, no pill is distorted`);
+  await page.click('[data-nw-tbefore]');
+  const t4 = await tp(2, 30);
+  ok(t4.distorted > 0 && /pulls a pill out of shape/.test(t4.out), `${w}px Diagram F: a pill inside the taper is drawn distorted and said (${t4.distorted})`);
+  await page.click('[data-nw-tbefore]');
 
   // ---- calculator ----
   await center(page, '[data-nw="calc"]'); await settle(page);

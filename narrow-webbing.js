@@ -9,6 +9,7 @@
 // function of the player's time, so a scrubber can set any moment exactly.
 import { COL, f1, clamp, lerp, ease, seg, txt, dashAttr, makePlayer, bindPlay, registry, REDUCE, needleMarkup } from './knitting-machines.js';
 import { mountGlossary } from './knitting-machines-families.js';
+import { mountBand, boundSlice, boundFront } from './narrow-webbing-band.js';
 import { lay, cycleState, topView, sliceView, frontView, STAGES, stageOf, WEFT, WARP, WEAVES, dot, smooth } from './narrow-webbing-engine.js';
 
 const $ = (el, s) => el.querySelector(s);
@@ -367,12 +368,13 @@ function mountVariants(root) {
 
 // ------------------------------------------------------------------------------------------------
 // §6b · ANIMATION 2 — double weft, two levels: front view, side slice, top view. Only mode 1 (two
-// separate tapes) is drawn. Modes 2–5 wait on Eva's answer to section 6a's open question: which
-// double-weft variant her vendor diagram shows. They are NOT guessed; each shows a TODO.
+// separate tapes) and mode 2 (bound double layer: face and back picks at two heights, a binding warp
+// locking them, the stacked needles inserting in turn) are drawn. Modes 3–5 are not drawn yet; each
+// shows a TODO rather than a guess.
 // ------------------------------------------------------------------------------------------------
 export const DW_MODES = {
   1: { name: 'Two separate tapes', drawn: true, readout: 'weft needles active <b>2</b> &middot; sheds per cycle <b>2</b> &middot; picks per cycle <b>4</b> &middot; layers <b>2, separate</b> &middot; edges knitted <b>2</b>', note: 'Upper ends only ever weave with the upper weft, lower ends with the lower weft: two tapes come off one space, and the output doubles. Müller pitches the 2x for simple, light narrow fabrics with a low warp density (Müller NF…2x).' },
-  2: { name: 'Bound double layer', drawn: false },
+  2: { name: 'Bound double layer', drawn: true, readout: 'weft needles <b>2, stacked</b>, inserting in turn &middot; picks <b>face, back, face, back</b> &middot; layers <b>2, bound into one band</b>', note: 'Face ends weave only the face picks, back ends only the back picks, and every fourth end is a binding warp that crosses between them and locks the layers. Two planes of picks pack in more weft: a crisper surface, somewhat less stretch (section 07).' },
   3: { name: 'Tube', drawn: false },
   4: { name: 'Slotted / cargo', drawn: false },
   5: { name: 'Two wefts, two zones', drawn: false },
@@ -390,9 +392,10 @@ function mountDouble(root) {
   const H = 32;
   let mode = 1, markStage = () => {};
   const legend = $(el, '[data-nw-legend]');
-  legend.innerHTML = [[WEFT[1], 'weft 1 &middot; upper tape &middot; plum, solid, filled dots'], [WEFT[2], 'weft 2 &middot; lower tape &middot; indigo, dashed, hollow dots']]
+  legend.innerHTML = [[WEFT[1], 'weft 1 &middot; upper tape (mode 1), face picks (mode 2) &middot; plum, solid, filled dots'], [WEFT[2], 'weft 2 &middot; lower tape (mode 1), back picks (mode 2) &middot; indigo, dashed, hollow dots']]
     .map(([w, s]) => `<li>${legendSwatch(w)}${legendSwatch(w, 'dot')}${s}</li>`).join('')
-    + `<li><svg viewBox="0 0 34 10" aria-hidden="true"><circle cx="9" cy="5" r="3.4" fill="none" stroke="${WARP}"/><rect x="20" y="1.6" width="6.8" height="6.8" fill="none" stroke="${WARP}"/></svg>front view: upper-tape end ○, lower-tape end □</li>`;
+    + `<li><svg viewBox="0 0 34 10" aria-hidden="true"><circle cx="9" cy="5" r="3.4" fill="none" stroke="${WARP}"/><rect x="20" y="1.6" width="6.8" height="6.8" fill="none" stroke="${WARP}"/></svg>front view: upper-tape or face end ○, lower-tape or back end □</li>`
+    + `<li><svg viewBox="0 0 34 10" aria-hidden="true"><path d="M17,0.6 l4.4,4.4 l-4.4,4.4 l-4.4,-4.4Z" fill="none" stroke="${WARP}" stroke-dasharray="2 1.2"/></svg>mode 2: binding end ◇, crossing between the layers</li>`;
   const render = t => {
     const st = cycleState(t * CYCLES * 0.9999, L, {});
     const m = DW_MODES[mode];
@@ -402,6 +405,16 @@ function mountDouble(root) {
       front.innerHTML = todo(FV[2], FV[3], mode); slice.innerHTML = todo(SV[2], SV[3], mode); top.innerHTML = todo(TV[2], 260, mode);
       out.innerHTML = `<b>Mode ${mode}, ${m.name}: TODO.</b> Not drawn yet; section 6a describes it in words.`;
       registry.doubleState = { mode, drawn: false, stage: st.stage.n, th: st.th };
+      return;
+    }
+    if (mode === 2) {
+      front.innerHTML = boundFront(st, L, { Z0: 70, H });
+      const r = boundSlice({ mode: 'dw', n: 12 + 2 * st.n + (st.beaten ? 1 : 0), d: 34, X0: 40, X1: 455, z0: 100, gap: 18 });
+      slice.innerHTML = r.svg + txt(40, 22, 'face picks (weft 1) &middot; face warp', { size: 9 }) + txt(40, 190, 'back picks (weft 2) &middot; back warp &middot; binding warp dashed', { size: 9 });
+      top.innerHTML = topView(st, L, { labels: false, frames: true, weftStyle: g => ((g % 2) + 2) % 2 === 0 ? 1 : 2 })
+        + txt(L.x0 - 20, 22, 'back &uarr;', { size: 9 }) + txt(L.x0 - 20, L.bottom - 6, 'take-off &darr;', { size: 9 });
+      out.innerHTML = `cycle <b>${st.n + 1}</b> &middot; crank angle <b>${deg(st.th)}</b> &middot; ${st.stage.n} ${st.stage.name} &middot; now inserting: <b>${st.n % 2 === 0 ? 'face (needle 1)' : 'back (needle 2)'}</b><br>Mode 2, bound double layer: ${m.readout}<br><span class="km-dim">${m.note} From above you see one band; the back picks lie under the face ones.</span>`;
+      registry.doubleState = { mode, drawn: true, stage: st.stage.n, th: st.th, face: r.faceN, back: r.backN, binds: r.binds };
       return;
     }
     front.innerHTML = frontView(st, L, { levels: 2, Z0: 70, H });
@@ -606,6 +619,7 @@ export function mountNarrowWebbing(root = document) {
   mountMinis(root);
   mountVariants(root);
   mountDouble(root);
+  mountBand(root);
   mountTension(root);
   mountVs(root);
   mountExamples(root);

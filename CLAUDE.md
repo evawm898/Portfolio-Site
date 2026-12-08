@@ -13160,7 +13160,7 @@ How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`
 ## `/narrow-webbing` — Field Notes No. 11, "Pick by Pick" (pointer only)
 
 How narrow-fabric needle looms make webbing (`narrow-webbing.html`, `narrow-webbing.css`, `narrow-webbing.js`,
-`narrow-webbing-engine.js`). Built from Eva's content brief (the claude.ai project doc
+`narrow-webbing-engine.js`, `narrow-webbing-band.js` for §07–§10). Built from Eva's content brief (the claude.ai project doc
 `claude/narrow-webbing-field-note-brief.md`); the companion to No. 10, whose stylesheet it loads and whose latch needle
 (`needleMarkup`), player (`makePlayer`/`bindPlay`) and glossary (`mountGlossary`, now exported with an extra-skip
 argument) it imports, never copies.
@@ -13177,14 +13177,28 @@ argument) it imports, never copies.
   shuttle/shuttleless box read as one confusing set). Three needle-loom systems, then a SHUTTLE-LOOM tape (dashed card,
   "a different machine, for comparison", woven at both edges: topView's `edgeRight: 'turn'` + `shuttle`). The honest card
   says shuttle vs shuttleless is the choice of machine, not an edge you pick on a needle loom.
-- **§6b draws only mode 1 (two separate tapes).** Modes 2–5 render a TODO in all three views and say so: Eva is
-  confirming which double-weft variant her vendor diagram shows (§6a's open question). Do not guess them. The vendor
-  diagram is a reference, never an asset (not embedded, traced or committed).
+- **§6b draws modes 1 and 2.** Mode 2 is the BOUND DOUBLE LAYER, answered by Eva's own reference notes (Dec 8): the
+  test is the relaxed band, not the yarn count. Single weft: every pick in ONE plane, the warp interlacing round it, one
+  needle. Double weft: face picks and back picks at two heights, a face warp and a back warp, and a BINDING WARP locking
+  them; stacked needles inserting in turn, face, back, face, back. `boundSlice()` / `boundFront()` (band module) draw it.
+  Modes 3–5 still render a TODO; do not guess them. Any vendor diagram is a reference, never an asset.
+- **§07–§10 follow one hypothetical elastic band** (Eva, Dec 8: single vs double weft, how many yarns impact what, what
+  density and tension do and how tension makes pattern are "vitally important"). Built from her reference notes as
+  GENERAL behaviour, every claim marked typical, every number illustrative: NO sample ID, maker, product or project name,
+  and no figure copied from a construction (the illustrative end density was moved off a value that reproduced one).
+  §07 Animation 4 (one plane or two; density; fuzzy/crisp and stretch gauges; a woven loop needs double weft). §08
+  Diagram D (yarn systems across the band; fixed needle capacity: loops take ends from the ground). §09 Diagram E (the
+  pick grid: cell = ends wide x picks long, density turns picks into mm; a pill steps on it; zones; weight is a density
+  check, not tension). §10c Animation 6 (elastic woven stretched pulls the band short and the figure yarn stands up; more
+  weft tension, taller pill; packed tight, no pill; loose, patchy) and §10d Diagram F (taper: needles in + weft tension,
+  abrupt 1–2 mm or the whole band, ruffles past about a seventh of the width, taper before the pills). The source notes
+  themselves are never committed.
 - **"(typical; verify)" claims are KEPT, marked `<span class="nw-typ">typical</span>`** (Eva, Dec 8: the first build cut
   seven for want of a second source and she wanted them back); the sources section says what the marker means. Cited
   claims stay cited. Do not cut a useful typical claim for want of a source; mark it.
 - **The page is always a hypothetical, generic narrow webbing, elastic or band.** Eva's sample learnings may be drawn and
   animated as general behaviour, but the page never names or points to her samples, a vendor diagram, or her.
 - Gate: `NODE_PATH=/opt/node22/lib/node_modules node tools/narrow-webbing-proto/verify-page.mjs` (1280 and 390: playback,
-  reduced motion, paired dots in the slice, latch-off failure, mode TODOs, colour cues, calculator, glossary).
+  reduced motion, paired dots in the slice, latch-off failure, mode 2 and the mode TODOs, §07–§10's figures, colour cues,
+  calculator, glossary; it scrolls instantly, since a smooth scroll down this long page outlasts its settle).
   Screenshots: `node tools/narrow-webbing-proto/shoot.mjs <dir>` (each hero at start / beat-up / shed change). Not in CI.

@@ -115,3 +115,20 @@
 .nw-edgepair dd { margin: 0; color: var(--color-ink-2); }
 .nw-key { margin-top: 0.9rem; }
 @media (max-width: 640px) { .nw-systems { grid-template-columns: 1fr; } }
+
+/* §7–§10 · the elastic band */
+.nw-planes__ctl, .nw-grid__ctl { display: flex; flex-wrap: wrap; align-items: end; gap: 0.8rem 1.6rem; margin-bottom: 1rem; max-width: 64rem; }
+.nw-planes__ctl .km-label, .nw-grid__ctl .km-label { min-width: 12rem; }
+.nw-planes__row { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 0.8fr); gap: 1.2rem 2rem; max-width: 64rem; align-items: start; }
+.nw-planes__row figure { margin: 0; min-width: 0; }
+.nw-planes svg, .nw-yarns svg, .nw-grid svg, .nw-relief svg, .nw-taper svg { border: 1px solid var(--line); border-radius: 6px; background: var(--black); width: 100%; height: auto; display: block; }
+.nw-planes__slice { min-width: 420px; }
+.nw-yarns__svg, .nw-grid__svg, .nw-relief__svg, .nw-taper__svg { min-width: 460px; max-width: 820px; }
+.nw-yarns__cap { min-width: 460px; max-width: 820px; margin-top: 0.8rem; }
+.nw-yarns__btns { margin-bottom: 0.8rem; flex-wrap: wrap; }
+.nw-cap td b { color: var(--ink); font-weight: 500; }
+.nw-criterion { max-width: 52rem; margin-top: 1.6rem; }
+@media (max-width: 640px) {
+  .nw-planes__row { grid-template-columns: minmax(0, 1fr); }
+  .nw-planes__face { max-width: 320px; }
+}
