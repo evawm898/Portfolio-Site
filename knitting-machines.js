@@ -97,12 +97,12 @@ export const placeNeedle = (x, y, sc, o = {}, rot = 0) => `<g transform="transla
 export const REDUCE = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const registry = {};
 export function makePlayer(name, el, { duration, render, loop = true, still = 0, onState } = {}) {
-  const p = { name, t: still, playing: false, visible: false, userPaused: false, duration, raf: 0, frames: 0 };
+  const p = { name, t: still, playing: false, visible: false, userPaused: false, duration, rate: 1, raf: 0, frames: 0 };
   let last = 0;
   const draw = () => { render(p.t); p.frames++; onState && onState(p); };
   const step = now => {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
-    p.t += dt / (p.duration || duration);
+    p.t += dt * p.rate / (p.duration || duration);
     if (p.t >= 1) { if (loop) p.t %= 1; else { p.t = 1; p.playing = false; } }
     draw();
     if (p.playing) p.raf = requestAnimationFrame(step);
@@ -149,6 +149,26 @@ export function bindPlay(btn, players) {
     players.forEach(p => { p.userPaused = on; if (on) p.pause(); else { if (p.t >= 1) p.t = 0; p.play(); } });
   });
   sync();
+  if (btn) btn.after(speedControl(players));
+}
+// a speed slider beside every Play button (Eva, Dec 9): it scales the player's clock only, so
+// every frame stays the same pure function of time and a scrubber still lands on the same moment
+export const SPEEDS = [0.1, 0.25, 0.5, 0.75, 1, 1.5, 2];
+const speedText = v => `${v}\u00d7`;
+function speedControl(players) {
+  const lab = document.createElement('label');
+  lab.className = 'km-label km-label--inline km-speed';
+  lab.innerHTML = `Speed <input type="range" class="km-range" min="0" max="${SPEEDS.length - 1}" step="1" value="${SPEEDS.indexOf(1)}" data-km-speed> <output class="km-speed__v">${speedText(1)}</output>`;
+  const inp = lab.querySelector('input'), out = lab.querySelector('output');
+  const set = () => {
+    const v = SPEEDS[+inp.value];
+    players.forEach(p => { p.rate = v; });
+    out.textContent = speedText(v);
+    inp.setAttribute('aria-valuetext', `${v} times normal speed`);
+  };
+  inp.addEventListener('input', set);
+  set();
+  return lab;
 }
 
 // ------------------------------------------------------------------------------------------------

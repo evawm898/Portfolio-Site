@@ -13338,6 +13338,12 @@ How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`
   the left, so the carrier runs toward −x (pass 1), and the four cut views are hidden. Back needles that do not
   transfer are ghosted. Each needle's label adds what the new yarn did ("pulled through the old loop", "beside the
   old loop, not through it", …). Durations: cycle 14 s, actions 16 s, hold 10 s, transfer 12 s.
+  **Speed slider on every animation (Eva, Dec 9: fast animations like the circular machine need a "how fast
+  or slow" control).** `bindPlay` adds a Speed slider right after every Play button (steps 0.1×, 0.25×, 0.5×,
+  0.75×, 1×, 1.5×, 2×; default 1×). It sets `p.rate` on each player it binds (both Animation 3 panels share
+  one), and `makePlayer`'s step multiplies dt by it. Only the clock changes: frames stay a pure function of
+  `t`, so scrubbers and `seek` are unaffected. A new animation gets the slider for free by using `bindPlay`.
+
   **Face-on fabric knitted as you watch (Eva, Dec 9: the textile panels were "choppy and doesn't reflect
   what is happening"; she pointed back to the MIT PDF's step images):** Hold, Transfer (Animation 3) and Animation
   6 draw their face-on fabric with `liveFabric` every frame, not `fabricPanel` per step. The needle line is fixed at
