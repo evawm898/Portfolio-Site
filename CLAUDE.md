@@ -13338,6 +13338,19 @@ How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`
   the left, so the carrier runs toward −x (pass 1), and the four cut views are hidden. Back needles that do not
   transfer are ghosted. Each needle's label adds what the new yarn did ("pulled through the old loop", "beside the
   old loop, not through it", …). Durations: cycle 14 s, actions 16 s, hold 10 s, transfer 12 s.
+  **Face-on fabric knitted as you watch (Eva, Dec 9: the textile panels were "choppy and doesn't reflect
+  what is happening"; she pointed back to the MIT PDF's step images):** Hold, Transfer (Animation 3) and Animation
+  6 draw their face-on fabric with `liveFabric` every frame, not `fabricPanel` per step. The needle line is fixed at
+  the top, with the needles' tips drawn through the loops they hold (head behind the tip). A course being knitted
+  starts as yarn laid straight in the hooks, above and behind the old loops, and is drawn down through them (`g`,
+  from the needles' own `q`/`k` in Hold). Every course hangs level, as deep as its deepest wale, because the
+  take-down pulls the whole width. A held wale or an emptied needle takes up the difference in the loop it still
+  has, which stretches: the PDF's short-row drawing, with long held loops and straight courses under them. A moved
+  loop follows the rig's own τ steps: it lifts back toward the back bed, leans one pitch as the bed racks, and comes
+  down onto the next needle. There its head sits behind that needle's tip, 0.95 above the needle's own loop, with its
+  sides behind that loop's sides. The next row is knitted through both and pulls them down, the PDF's decrease
+  drawing. Animation 6, phase 2: each decrease is the move (first 80%), then a row one needle narrower (last 20%),
+  four times, ending in the fully-fashioned edge. Phase 1 to phase 2 still restarts from plain fabric, as the rig does.
   **§2c latch vs compound needle** (`mountCompound3D`, Eva: "clarify the side profile"): both needles lying
   hook-right, three steps on one timeline (the parts / how each hook closes / where a loop can sit), the camera
   easing to each step's framing unless the reader has turned the view; the slider (a blade on each face, its own
