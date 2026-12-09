@@ -12,7 +12,7 @@
 // petrol only. PLAYBACK is Part 1's makePlayer: one rAF loop per drawing, on screen only, never
 // on its own under prefers-reduced-motion, every frame a pure function of time.
 import {
-  COL, YARNS, NEEDLE, needleMarkup, makePlayer, registry, bindPlay, REDUCE,
+  COL, YARNS, NEEDLE, needleMarkup, makePlayer, registry, bindPlay, REDUCE, load3D, reveal3D,
   f1, clamp, lerp, ease, seg, txt, dashAttr, ring, miniLoop,
 } from './knitting-machines.js';
 
@@ -127,12 +127,16 @@ export const circState = (t, zones) => {
 };
 function mountCirc(root) {
   const el = root.querySelector('[data-km="circ"]'); if (!el) return;
-  const svg = el.querySelector('svg'), out = el.querySelector('[data-km-circ-out]'), cap = el.querySelector('[data-km-circ-cap]');
+  const svg = el.querySelector('[data-km-circ-2d] svg') || el.querySelector('svg'), out = el.querySelector('[data-km-circ-out]'), cap = el.querySelector('[data-km-circ-cap]');
+  let three = null;
   const zBtn = el.querySelector('[data-km-zones]'), leg = el.querySelector('[data-km-circ-legend]');
   const VW = 660, VH = 420, C = { x: 170, y: 200 }, R = 118;
   svg.setAttribute('viewBox', `0 0 ${VW} ${VH}`);
   const state = { zones: false };
-  if (leg) leg.innerHTML = YARNS.map(y => `<li><svg viewBox="0 0 34 10"><path d="M1,5 H33" stroke="${y.color}" stroke-width="2.4"${dashAttr(y.dash)}/></svg>Feeder ${y.id}: yarn ${y.id} (${y.name})</li>`).join('');
+  const legend = () => { if (leg) leg.innerHTML = three
+    ? three.yarns.map(y => `<li><i class="km-sw" style="background:${y.passive}"></i>Feeder ${y.id}: yarn ${y.id} (${y.name}; lighter where it runs from the feeder into the hooks)</li>`).join('')
+    : YARNS.map(y => `<li><svg viewBox="0 0 34 10"><path d="M1,5 H33" stroke="${y.color}" stroke-width="2.4"${dashAttr(y.dash)}/></svg>Feeder ${y.id}: yarn ${y.id} (${y.name})</li>`).join(''); };
+  legend();
   const render = t => {
     const S = circState(t, state.zones), rot = 2 * Math.PI * S.rev;
     let b = '';
@@ -193,7 +197,7 @@ function mountCirc(root) {
         if (ya < VH) b += `<path d="M${TX - TR - 20},${f1(Math.min(ya, VH - 6))} V${f1(yb)}" stroke="${COL.petrol}" stroke-width="1.4"/>` + txt(TX - TR - 26, f1((Math.min(ya, VH - 6) + yb) / 2 + 3), 'zone', { anchor: 'end', size: 9.5, fill: COL.petrol });
       }
     }
-    svg.innerHTML = b;
+    if (three) three.draw(t); else svg.innerHTML = b;
     if (out) out.innerHTML = `revolutions: <b>${S.revs}</b> &middot; courses: <b>${4 * S.revs}</b>`;
     if (cap) cap.textContent = S.inZone
       ? 'Zone: every other needle stays down and misses, so the yarn floats past it. The floats pull those courses in and the tube cinches. Same needles, same machine.'
@@ -204,6 +208,13 @@ function mountCirc(root) {
   p.state = state;
   zBtn && zBtn.addEventListener('click', () => { state.zones = !state.zones; zBtn.setAttribute('aria-pressed', String(state.zones)); p.redraw(); });
   bindPlay(el.querySelector('[data-km-play]'), p);
+  load3D().then(m => {
+    if (!m) return;
+    three = m.mountCirc3D(el, { state, redraw: () => p.redraw() });
+    if (!three) return;
+    reveal3D(el, [el.querySelector('[data-km-circ-2d]')], m);
+    legend(); p.redraw();
+  });
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -241,7 +252,8 @@ function sectionAt(tau, s) {
 }
 function mountTwoBed(root) {
   const el = root.querySelector('[data-km="twobed"]'); if (!el) return;
-  const svg = el.querySelector('svg'), scrub = el.querySelector('[data-km-twobed-scrub]'), out = el.querySelector('[data-km-twobed-out]');
+  const svg = el.querySelector('[data-km-twobed-2d] svg') || el.querySelector('svg'), scrub = el.querySelector('[data-km-twobed-scrub]'), out = el.querySelector('[data-km-twobed-out]');
+  let three = null;
   const VW = 700, VH = 360; svg.setAttribute('viewBox', `0 0 ${VW} ${VH}`);
   const S = 1.0, O = { gx: 190, gy: 150, s: S, beds: 'v', latch: 1 };
   let p;
@@ -296,7 +308,7 @@ function mountTwoBed(root) {
       b += txt(X0 + 7.5 * P + 8, base - RH, 'edge', { size: 9.5, fill: COL.petrol });
       b += txt(X0 + 3.5 * P, VH - 18, `decreases so far: ${nDec}`, { anchor: 'middle', size: 9.5, fill: COL.ink });
     }
-    svg.innerHTML = b;
+    if (three) three.draw(t); else svg.innerHTML = b;
     setCur(si);
     if (out) out.innerHTML = `<b>${TWOBED_STEPS[si].label.replace(/^\d /, '')}.</b> ${TWOBED_STEPS[si].say}`;
     if (scrub && document.activeElement !== scrub) scrub.value = String(Math.round(t * 1000));
@@ -304,6 +316,13 @@ function mountTwoBed(root) {
   p = makePlayer('twobed', el, { duration: 22, render, still: 0.3 });
   scrub && scrub.addEventListener('input', () => { p.pause(); p.userPaused = true; p.seek(+scrub.value / 1000); });
   bindPlay(el.querySelector('[data-km-play]'), p);
+  load3D().then(m => {
+    if (!m) return;
+    three = m.mountTwoBed3D(el, { redraw: () => p.redraw() });
+    if (!three) return;
+    reveal3D(el, [el.querySelector('[data-km-twobed-2d]')], m);
+    p.three = three; p.redraw();
+  });
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -562,10 +581,11 @@ function mountGarment(root) {
     b += `</g><circle cx="85" cy="85" r="78" fill="none" stroke="${COL.lineStrong}" stroke-width="2"/>`;
     return b;
   };
+  let three = null;
   const render = t => {
     const S = garmentState(t, state.beds);
-    top.innerHTML = drawTop(t, S);
-    body.innerHTML = drawBody(t, S);
+    if (three) three.draw(t, S);
+    else { top.innerHTML = drawTop(t, S); body.innerHTML = drawBody(t, S); }
     setCur(S.si);
     if (scrub && document.activeElement !== scrub) scrub.value = String(Math.round(t * 1000));
     const say = [
@@ -591,6 +611,13 @@ function mountGarment(root) {
   bedBtns.forEach(b => b.addEventListener('click', () => setBeds(+b.dataset.kmBeds)));
   scrub && scrub.addEventListener('input', () => { p.pause(); p.userPaused = true; p.seek(+scrub.value / 1000); });
   bindPlay(el.querySelector('[data-km-play]'), p);
+  load3D().then(m => {
+    if (!m) return;
+    three = m.mountGarment3D(el, { redraw: () => p.redraw() });
+    if (!three) return;
+    reveal3D(el, [...el.querySelectorAll('[data-km-garment-2d]')], m);
+    p.redraw();
+  });
 }
 
 // §8 · rule cards: the X-bed in miniature
