@@ -570,7 +570,7 @@ export function mountLoom3D(el, L, hooks, opts = {}) {
   const stops = dbl ? {
     whole: { name: 'Whole loom', pos: [xm - 24, 18, F + 30], target: [xm, 0, F - 4] },
     shed: { name: 'Two sheds from the side', pos: [L.x0 * K - 26, 2.5, 13], target: [xm, 0, 13] },
-    needles: { name: 'The two needles', pos: [xm - 6, 6, Ys + 9], target: [xm, 0, Ys - 1] },
+    needles: { name: 'The forked needle', pos: [xl - 8, 6.5, Ys + 7], target: [xl + 1, 0, Ys] },   // where the two blades enter the shed: the bridge joining them stays in view
     healds: { name: 'Heald frames', pos: [xm - 14, 9, 22], target: [xm, 0, 9] },
     edge: { name: 'Knitted edge', pos: [xc + 7, 6.5, F + 6], target: [xc - 1, 0, F - 1] },
     chain: { name: 'Chain, close', pos: [xc + 5.5, 3.0, F + 6.5], target: [xc - 0.3, -1, F + 1.6] },
