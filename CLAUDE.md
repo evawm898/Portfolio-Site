@@ -13181,7 +13181,8 @@ argument) it imports, never copies.
 - **§6b draws modes 1 and 2.** Mode 2 is the BOUND DOUBLE LAYER, answered by Eva's own reference notes (Dec 8): the
   test is the relaxed band, not the yarn count. Single weft: every pick in ONE plane, the warp interlacing round it, one
   needle. Double weft: face picks and back picks at two heights, a face warp and a back warp, and a BINDING WARP locking
-  them; stacked needles inserting in turn, face, back, face, back. `boundSlice()` / `boundFront()` (band module) draw it.
+  them; ONE FORKED needle laying a face pick and a back pick together every cycle, stacked one over the other (Dec 9).
+  `boundSlice()` / `boundFront()` (band module) draw it.
   Modes 3–5 still render a TODO; do not guess them. Any vendor diagram is a reference, never an asset.
 - **§07–§10 follow one hypothetical elastic band** (Eva, Dec 8: single vs double weft, how many yarns impact what, what
   density and tension do and how tension makes pattern are "vitally important"). Built from her reference notes as
@@ -13205,11 +13206,17 @@ argument) it imports, never copies.
   shares are reference only and are never committed.
 - **Double weft gets the loom treatment (Eva, Dec 8): Animation 2 has its own 3D loom, from the SAME builder as
   Animation 1** (`loomSetup(mode, L)` in narrow-webbing-3d.js: LAYERS, heald FRAMES, ENDS, CHAINS; `mountLoom3D(el, L,
-  registry, { key: 'double' })`, driven by the §6b player through `registry.doubleDraw(st, 'dw1' | 'dw2')`). Mode 1: two
-  needles one above the other inserting together, one heald with two eyes per position, two latch needles. Mode 2: the
-  stacked needles take turns (face on even cycles), face ends weave face picks, back ends (DX beside them) back picks,
-  binding warps at every fourth position on their own frames, and ONE latch needle knits both wefts into one chain. That
-  chain and the binding warps are the two places the layers are tied together. Modes 3–5 hide the 3D view and say so. A
+  registry, { key: 'double' })`, driven by the §6b player through `registry.doubleDraw(st, 'dw1' | 'dw2')`).
+  **Both modes use ONE FORKED weft needle (Eva's loom video, Dec 9: "it should follow the video")**: two blades at
+  nY ±DL, extended EXT behind the eye and joined by a bridge (a solid in the clearance), swinging together every cycle,
+  each with its own eye and weft. The machine's upper blade leads a little; here LEAD is 0 (an offset broke the shared
+  central path) and the hook takes the upper tip a few degrees after the lower one (164–172° against 150–168°). Mode 1:
+  one heald with two eyes per position, two latch needles. Mode 2: BOTH picks every cycle through a THREE-LEVEL shed
+  (face ends TOP/MID, back ends MID/BOT, binding warps over / under / between), and ONE latch needle knits the two tips
+  together as one DOUBLED loop: both strands built from one central path (`centralLoop`, `strandOf`, a
+  rotation-minimising ribbon, ±PLY), the wefts finer (FR2) so the pair fits the throat. That chain and the binding warps
+  are the two places the layers are tied together. **Known: the upper strand's late catch brushes the held doubled loop
+  for about 1.5° a cycle (worst −0.13 at 529°), recorded, not tuned away.** Modes 3–5 hide the 3D view and say so. A
   single-weft build is the same build with one layer: `clearance.mjs` reads the same smallest gap before and after.
 - **No stripes in 3D (Eva, Dec 8: "weird stripes on the teal yarn").** The binding warp is a solid LIGHTER petrol and
   weft 2 a solid indigo; a dashed tube read as stray stripes. The 2D drawings keep their dashes. The band's unwoven warp

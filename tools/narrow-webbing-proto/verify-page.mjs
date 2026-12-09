@@ -120,7 +120,7 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
       const el = document.querySelector('[data-nw="double"]'), sl = el.querySelector('svg.nw-slice'), fr = el.querySelector('svg.nw-front');
       return { todo: el.querySelectorAll('[data-todo]').length, F: sl.querySelectorAll('[data-plane="F"]').length, B: sl.querySelectorAll('[data-plane="B"]').length, bind: sl.querySelectorAll('[data-warp="bind"]').length, bEnds: fr.querySelectorAll('[data-end="b"]').length, out: el.querySelector('[data-nw-double-out]').textContent, s: window.__nw.doubleState };
     });
-    ok(m2.todo === 0 && m2.F > 2 && m2.B > 2 && m2.bind === 1 && m2.bEnds >= 2 && /face, back, face, back/.test(m2.out), `${w}px Animation 2 mode 2: face and back picks in the slice (${m2.F}/${m2.B} dots), a binding warp, binding ends in front, said in the readout`);
+    ok(m2.todo === 0 && m2.F > 2 && m2.B > 2 && m2.bind === 1 && m2.bEnds >= 2 && /face and back together/.test(m2.out) && /forked/.test(m2.out), `${w}px Animation 2 mode 2: face and back picks in the slice (${m2.F}/${m2.B} dots), a binding warp, binding ends in front, said in the readout`);
   }
   for (const n of [3, 4, 5]) {
     await page.click(`[data-nw-mode="${n}"]`);
@@ -479,7 +479,7 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
       ok(cl.band >= 0, `${w}px 3D band: no yarn passes through another at any setting (smallest gap ${cl.band}${cl.band < 0 ? ': ' + JSON.stringify(cl.bat) : ''})`);
     }
     // ANIMATION 2 IN 3D: the double-weft loom follows its own player, mode 1 (two tapes, both needles
-    // together, two chains) and mode 2 (the needles in turn, binding warps, one chain of both wefts)
+    // together, two chains) and mode 2 (both blades every cycle, binding warps, one chain of doubled loops)
     {
       const d = await page.evaluate(() => {
         const nw = window.__nw, el = document.querySelector('[data-nw="double"]'), out = {};
@@ -494,8 +494,8 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
         mode(1); out.back = !el.querySelector('.nw3d__view').hidden;
         return out;
       });
-      ok(d.even.mode === 'dw2' && d.even.active.join() === 'F' && d.odd.active.join() === 'B' && d.even.binders === 3, `${w}px 3D double, mode 2: the face needle inserts on one cycle and the back needle on the next, with 3 binding warps (${d.even.active} / ${d.odd.active})`);
-      ok(d.one.mode === 'dw1' && d.one.active.join() === 'U,L' && d.parts1.includes('latch:0') && d.parts1.includes('latch:1'), `${w}px 3D double, mode 1: both needles insert together, two latch needles`);
+      ok(d.even.mode === 'dw2' && d.even.active.join() === 'F,B' && d.odd.active.join() === 'F,B' && d.even.binders === 3 && d.even.fork && d.even.chains === 1, `${w}px 3D double, mode 2: ONE forked needle (its bridge a solid), both blades insert every cycle, 3 binding warps, one chain (${d.even.active} / ${d.odd.active})`);
+      ok(d.one.mode === 'dw1' && d.one.active.join() === 'U,L' && d.one.fork && d.parts1.includes('latch:0') && d.parts1.includes('latch:1'), `${w}px 3D double, mode 1: both needles insert together, two latch needles`);
       ok(['needle:F', 'needle:B', 'latch', 'reed', 'guide:F', 'guide:B'].every(p => d.parts2.includes(p)) && d.parts2.some(p => p.startsWith('bind:')) && d.parts2.some(p => p.startsWith('F:link:')) && d.parts2.some(p => p.startsWith('B:link:')), `${w}px 3D double, mode 2: needles, binding warps, and face and back loops in one chain are all named parts`);
       ok(d.todo && d.back, `${w}px 3D double: modes 3-5 hide the view and say so; mode 1 brings it back`);
     }
@@ -507,9 +507,9 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
         return r;
       });
       ok(dc.min >= 0, `${w}px 3D double: no yarn passes through another or through a needle, modes 1 and 2 over two cycles (smallest gap ${dc.min}${dc.min < 0 ? ': ' + JSON.stringify(dc.at) : ''})`);
-      // mode 2's one chain: face and back loops alternate, and every loop locks into its neighbour
+      // mode 2's one chain: every doubled loop locks into its neighbour
       const dl = await page.evaluate(() => { const nw = window.__nw, el = document.querySelector('[data-nw="double"]'); el.querySelector('[data-nw-mode="2"]').click(); const out = []; for (let d = 0; d < 720; d += 60) { nw.double.seek((d / 360 + 2) / 6); out.push(nw.doubleLock()); } el.querySelector('[data-nw-mode="1"]').click(); return out; });
-      ok(dl.every(r => r && r.next.length >= 3 && r.next.every(x => x === 2) && r.skip.every(x => x === 0)), `${w}px 3D double, mode 2: the one chain locks face loop to back loop to face loop (each loop's two legs through the one before, none two apart)`);
+      ok(dl.every(r => r && r.next.length >= 3 && r.next.every(x => x === 2) && r.skip.every(x => x === 0)), `${w}px 3D double, mode 2: the one chain of doubled loops locks (each loop's two legs through the one before, none two apart)`);
       // the woven loop: at each foot a binding warp crosses over the face picks again
       const ft = await page.evaluate(() => {
         const nw = window.__nw;

@@ -371,12 +371,12 @@ function mountVariants(root) {
 // ------------------------------------------------------------------------------------------------
 // §6b · ANIMATION 2 — double weft, two levels: front view, side slice, top view. Only mode 1 (two
 // separate tapes) and mode 2 (bound double layer: face and back picks at two heights, a binding warp
-// locking them, the stacked needles inserting in turn) are drawn. Modes 3–5 are not drawn yet; each
+// locking them, one forked needle laying both picks every cycle) are drawn. Modes 3–5 are not drawn yet; each
 // shows a TODO rather than a guess.
 // ------------------------------------------------------------------------------------------------
 export const DW_MODES = {
   1: { name: 'Two separate tapes', drawn: true, readout: 'weft needles active <b>2</b> &middot; sheds per cycle <b>2</b> &middot; picks per cycle <b>4</b> &middot; layers <b>2, separate</b> &middot; edges knitted <b>2</b>', note: 'Upper ends only ever weave with the upper weft, lower ends with the lower weft: two tapes come off one space, and the output doubles. Müller pitches the 2x for simple, light narrow fabrics with a low warp density (Müller NF…2x).' },
-  2: { name: 'Bound double layer', drawn: true, readout: 'weft needles <b>2, stacked</b>, inserting in turn &middot; picks <b>face, back, face, back</b> &middot; layers <b>2, bound into one band</b>', note: 'Face ends weave only the face picks, back ends only the back picks, and every fourth end is a binding warp that crosses between them and locks the layers. Two planes of picks pack in more weft: a crisper surface, somewhat less stretch (section 07).' },
+  2: { name: 'Bound double layer', drawn: true, readout: 'weft needle <b>1, forked: two blades</b> &middot; picks per cycle <b>2, face and back together</b> &middot; shed <b>three levels</b> &middot; layers <b>2, bound into one band</b> &middot; edges knitted <b>1</b>', note: 'One forked needle lays a face pick and a back pick every cycle through a three-level shed, and one latch needle knits the two hairpin tips together into a doubled loop. Face ends weave only the face picks, back ends only the back picks, and every fourth end is a binding warp that crosses between them and locks the layers. Two planes of picks pack in more weft: a crisper surface, somewhat less stretch (section 07).' },
   3: { name: 'Tube', drawn: false },
   4: { name: 'Slotted / cargo', drawn: false },
   5: { name: 'Two wefts, two zones', drawn: false },
@@ -415,11 +415,11 @@ function mountDouble(root) {
     }
     if (mode === 2) {
       front.innerHTML = boundFront(st, L, { Z0: 70, H });
-      const r = boundSlice({ mode: 'dw', n: 12 + 2 * st.n + (st.beaten ? 1 : 0), d: 34, X0: 40, X1: 455, z0: 100, gap: 18 });
+      const r = boundSlice({ mode: 'dw', n: 12 + st.n + (st.beaten ? 1 : 0), d: 34, X0: 40, X1: 455, z0: 100, gap: 18 });
       slice.innerHTML = r.svg + txt(40, 22, 'face picks (weft 1) &middot; face warp', { size: 9 }) + txt(40, 190, 'back picks (weft 2) &middot; back warp &middot; binding warp dashed', { size: 9 });
-      top.innerHTML = topView(st, L, { labels: false, frames: true, weftStyle: g => ((g % 2) + 2) % 2 === 0 ? 1 : 2 })
+      top.innerHTML = topView(st, L, { labels: false, frames: false, reed: false, dim: true, dx: 12, dy: 7, weftStyle: () => 2 }) + topView(st, L, { labels: false, frames: true, weftStyle: () => 1 })
         + txt(L.x0 - 20, 22, 'back &uarr;', { size: 9 }) + txt(L.x0 - 20, L.bottom - 6, 'take-off &darr;', { size: 9 });
-      out.innerHTML = `cycle <b>${st.n + 1}</b> &middot; crank angle <b>${deg(st.th)}</b> &middot; ${st.stage.n} ${st.stage.name} &middot; now inserting: <b>${st.n % 2 === 0 ? 'face (needle 1)' : 'back (needle 2)'}</b><br>Mode 2, bound double layer: ${m.readout}<br><span class="km-dim">${m.note} From above you see one band; the back picks lie under the face ones.</span>`;
+      out.innerHTML = `cycle <b>${st.n + 1}</b> &middot; crank angle <b>${deg(st.th)}</b> &middot; ${st.stage.n} ${st.stage.name} &middot; both blades inserting: <b>face and back</b><br>Mode 2, bound double layer: ${m.readout}<br><span class="km-dim">${m.note} From above you see one band; the back picks lie under the face ones.</span>`;
       registry.doubleState = { mode, drawn: true, stage: st.stage.n, th: st.th, face: r.faceN, back: r.backN, binds: r.binds };
       return;
     }
