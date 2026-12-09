@@ -828,9 +828,8 @@ function mountWeftWarp(root) {
     if (three) three.draw(t);
     else {
       let b = '';
-      // ---- weft (left)
+      // ---- weft (left; the panel captions above name the two sides)
       const X0 = 60;
-      b += txt(20, 22, 'WEFT', { size: 10, ls: '0.1em', fill: COL.petrol });
       for (let k = 0; k < N; k++) { const x = X0 + k * PX, up = W.rise(k) * 10; b += `<path d="M${x},${TY - 30 - up} V${TY - up}" stroke="${COL.ink2}" stroke-width="2.4" stroke-linecap="round"/>`; }
       const nRows = W.c, fedAny = [...Array(N).keys()].some(k => W.fed(k));
       for (let c = 0; c < nRows; c++) {
@@ -853,7 +852,6 @@ function mountWeftWarp(root) {
       // ---- warp (right)
       // (its own, narrower pitch, so the guides' full shog stays inside the drawing)
       const X1 = 410, PW = 40;
-      b += txt(380, 22, 'WARP', { size: 10, ls: '0.1em', fill: COL.petrol });
       for (let k = 0; k < N; k++) { const x = X1 + k * PW, up = R.rise * 8; b += `<path d="M${x},${TY - 30 - up} V${TY - up}" stroke="${COL.ink2}" stroke-width="2.4" stroke-linecap="round"/>`; }
       const eyeY = TY - 44 + 14 * R.swing;
       // (the bar carries the guides: it sits where they are, whichever way this course shogs)
