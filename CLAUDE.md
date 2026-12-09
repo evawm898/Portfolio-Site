@@ -13358,15 +13358,21 @@ How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`
   face-on 3D panels on the same six needles (`mountWeftWarp3D`; 2D fallback `mountWeftWarp`; timeline
   `weftWarpAt` in knitting-machines.js, 3 courses per loop): weft, a carrier and one yarn per row (`liveFabric`);
   warp, a guide bar with a yarn per needle, single-bar tricot 1-0/1-2 with closed laps (`warpFabric`). Warp
-  course: rise, swing back, overlap shog behind the hooks, swing forward, knock-over, underlap shog. The underlaps
-  are drawn on the guides' side (front), the side away from the hooks (Natarajan), so a yarn never cuts back
-  through the fabric to its guide; the newest underlap is laid along its finished path (`alongPath`) as the bar
-  shogs. A loop being drawn down through an old loop keeps in front of that old loop's head and shoulders
-  (`inFrontOfOld`, also used by `liveFabric`, so Hold, Transfer and Animation 6 have it too). Every claim in the
-  section was re-read against its source by a separate agent on Dec 9; keep its corrections (e.g. "usually" two
-  guide bars, 4,400 rpm is the maker's rating, the raschel needle disagreement shown both ways). Known: the
-  warp yarns brush the old loop for about 0.2 s near the end of each knock-over (closest centre distance about
-  0.1 against 0.8 for touching yarns); the finished fabric is clear (0.92).
+  course: needles push through, guides swing in, overlap shog round the back of the hooks, guides swing out,
+  knock-over (needles draw back), underlap shog. **The knock-over is a bight, correct by construction (Eva, Dec 9:
+  "having things visually represent what is happening on the machine is the most vital part").** A crossing
+  count proved the old way (new yarn laid above, then dragged down over loops held in their finished shape) MUST
+  clash at the old loop's shoulder: the new yarn has to change from in front of the old head to behind the old leg.
+  Now (`warpFabric`, constants `WP`): the overlap lays each yarn BEHIND the fabric inside its old loop's window
+  (depth old head + `WP.LD`); the needle reaches down through its old loop to it (`fab.reach`, `WARP_LD`); the
+  hook brings a bight forward through the window, where nothing is in the way, then draws it up in front of the
+  old head; only then does the course relax into its finished shape (`e`). Underlaps are BEHIND the fabric
+  (`WP.Wu`; a front underlap lassoed the old leg) and the guides' eyes stay behind it too. Measured on the real
+  module in a Node harness (1,200 frames): no two yarns closer than 0.80 centre to centre (0.8 = touching), no
+  yarn within 0.68 of a needle's axis. Passive yarns in Animation 8 are faded toward the ground colour so the
+  followed yarn reads. Every claim in the section was re-read against its source by a separate agent on Dec 9; keep its
+  corrections (e.g. "usually" two guide bars, 4,400 rpm is the maker's rating, the raschel needle disagreement
+  shown both ways).
 
   **Speed slider on every animation (Eva, Dec 9: fast animations like the circular machine need a "how fast
   or slow" control).** `bindPlay` adds a Speed slider right after every Play button (steps 0.1×, 0.25×, 0.5×,

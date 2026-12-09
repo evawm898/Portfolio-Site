@@ -1742,14 +1742,28 @@ export function liveFabric(tubes, name, xs, st, o = {}) {
 // The same face-on frame as liveFabric (needle line at the top, fabric hanging from it), but every
 // needle has its own yarn, fed from a guide above it, and every needle knits at once. Tricot lapping
 // (1-0/1-2): yarn j laps needle j on even courses and needle j+1 on odd ones, so each yarn zigzags
-// down two wales and ties them together. A loop's path: in from the underlap on its near side, up the
-// near leg, over its head on the needle, down the far leg, then under its own base (the closed lap's
-// crossing, deeper behind) and out on the near side again into the next underlap, which runs behind
-// the fabric to the loop it makes in the next course.
-// st: { n: complete courses, g: the course being knitted (0..1) or null, wrap: how far round its
-//   needle the new lap has been laid (0..1), under: the underlap shog after the last course (0..1),
-//   guides: x of each guide eye (yarns -1 .. N-1), eyeY, eyeW: eye height and depth, trace: the yarn
-//   drawn in the active colour }
+// down two wales and ties them together. A finished loop's path: in from the underlap on its near
+// side, up the near leg, over its head on the needle, down the far leg, then under its own base (the
+// closed lap's crossing, behind) and out on the near side again into the next underlap, which runs
+// behind the fabric to the loop it makes in the next course.
+//
+// THE KNOCK-OVER, BUILT THE WAY A STITCH IS MADE (Eva, Dec 9: "examine why the issues happen ... re-examine
+// possible solutions"). Squeezing the finished loop and letting it grow could never be right: the old
+// loops keep their shape, and a new loop drawn down over them from above has to cut through the side of
+// the old loop on its needle at some moment, however it is nudged. So the new yarn is never drawn over
+// the old loop. It is laid behind the fabric, across the inside of the old loop on each needle; the needle
+// reaches through that old loop, its hook takes the yarn, and as it draws back it pulls a loop of the new
+// yarn forward through the old loop and up onto itself (the same move as a hand-knit stitch). Passing
+// through the inside of the old loop, the new yarn meets nothing; its two strands pass in front of the old
+// loop's head and the rest stays behind it, which is exactly how the finished fabric lies. Then the
+// take-down pulls the fabric down one course and the new loop settles into its finished shape.
+// st: { n: complete courses; lap: how much of the new course's yarn the guides have laid (0..1), or
+//   null when no course is being made; g: how far the needles have drawn it through (0..1); tip: how far
+//   the needles reach down while not drawing; under: the underlap after the last course (0..1);
+//   guides: x of each guide eye (yarns -1 .. N-1), eyeY, eyeW: eye height and depth; trace: the yarn
+//   drawn in the active colour }. Returns the depth of the needles' tips as tau.
+// Measured over 1,200 frames of Animation 8: no two yarns closer than 0.81 between centres (they touch at
+// 0.8), and no yarn within 0.69 of a needle's axis (0.68 touches).
 // ------------------------------------------------------------------------------------------------
 // the first fraction f (by length) of the polyline pts
 function alongPath(pts, f) {
@@ -1763,84 +1777,96 @@ function alongPath(pts, f) {
   }
   return out;
 }
-
+// LD: how far below the old loop's head the new yarn is laid (inside that loop); r: half the width of
+// the loop the hook draws up; Wl, Wf, Wh, Wu: depths behind the fabric (+) or in front (−) of the laid
+// yarn, of the drawn-up loop, of a head on its needle, and of the underlaps; BACK: how far behind the
+// fabric the yarn runs up to its guide; DIP: how far under the needle's tip the drawn-up loop passes
+// as it comes forward round the hook (and DIPE, as the new head goes round behind the needle at the end); HT: how high the drawn-up
+// loop rounds over above the tip
+const WP = { LD: 1.6, HT: 0.9, r: 0.9, Wl: 1.5, Wf: -1.2, Wh: 0.7, Wu: 1.8, BACK: 1.6, DIP: 2.4, DIPE: 1.5, T4: 0.8, L4: 0.12 };
+export const WARP_LD = WP.LD;
 export function warpFabric(tubes, name, xs, st, o = {}) {
-  const HC = o.hc ?? 3.9, Pw = xs[1] - xs[0], N = xs.length, nC = st.n + (st.g != null ? 1 : 0);
+  const HC = o.hc ?? 3.9, Pw = xs[1] - xs[0], N = xs.length;
+  const forming = st.lap != null, nC = st.n + (forming ? 1 : 0), g = forming ? (st.g ?? 0) : 1;
   const Fp = (x, d, w) => V(x, -d, -w);
   // yarn j lives in the gap to the right of needle j and laps needle j (even courses) and j + 1 (odd);
   // the panel is cut from a wider fabric: the wales just outside it are drawn, and the camera crops them
   const kOf = (j, c) => j + (c % 2), xOf = k => xs[0] + k * Pw;
-  // depth: each course one course deeper for every course above it, the newest as far as it is drawn
+  // depth: each course one course deeper for every course above it, the old ones as far as the
+  // take-down has pulled them while the new course is drawn through
+  const tk = smoothstep(0, 0.65, g);
   const D = []; let acc = 0;
-  for (let c = nC - 1; c >= 0; c--) { D[c] = JB + acc; acc += HC * (c === st.n ? smoothstep(0, 0.65, st.g) : 1); }
-  const W_IN = o.wIn ?? JC + 0.15, W_UND = o.wUnd ?? -(JC + 1.35);
-  const loop = (c, k, sp, top) => {
-    const x = xOf(k);
-    let d = D[c], A = JB, zf = 0;
-    if (c === st.n) { const g = st.g; A = g * JB; d = -(1 - g) * 1.8 + A; zf = (1 - g) * (1 - g); }
-    else if (top) A = d;
-    const Ad = c === st.n ? Math.max(A, 0.6) : JB;
-    const qx = s => x + Pw / (2 * Math.PI) * s + JA * Pw * Math.sin(2 * s) * (1 - zf);
-    // (a lap being drawn down passes the old loop's head in front of it: inFrontOfOld)
-    const Hd = c === st.n && c > 0 ? D[c - 1] - JB : null;
-    const qp = s => {
-      const dep = d - (Math.cos(s) >= 0 ? A : Ad) * Math.cos(s);
-      return Fp(qx(s), dep, inFrontOfOld(lerp(JC * Math.cos(2 * s), 0.65, zf), dep, Hd, 1 - smoothstep(0.95, 1, st.g ?? 1), o.deep ?? 1.8));
-    };
+  for (let c = nC - 1; c >= 0; c--) { D[c] = JB + acc; acc += HC * (forming && c === st.n ? tk : 1); }
+  // the old loop on each needle: its head at hd; the new yarn laid at Ld, inside it
+  const hd = forming && st.n > 0 ? D[st.n - 1] - JB : 0, Ld = hd + WP.LD;
+  // pull: the hook draws the new loop up to the needle line (p); first the yarn comes forward round
+  // the hook (phi); last the loop settles into its finished shape (e)
+  const p = smoothstep(0.08, 0.7, g), phi = smoothstep(0, 0.12, g), e = smoothstep(0.6, 1, g);
+  const tau = forming && g > 0 ? (1 - p) * Ld : (st.tip ?? (forming ? WP.LD : 0));
+  // a finished loop (on the top course, its head on the needle)
+  const fin = (c, k, sp, top) => {
+    const x = xOf(k), d = D[c], A = top ? d : JB, Ad = JB;
+    const qp = s => Fp(x + Pw / (2 * Math.PI) * s + JA * Pw * Math.sin(2 * s), d - (Math.cos(s) >= 0 ? A : Ad) * Math.cos(s), JC * Math.cos(2 * s));
     // from the gap, up the near leg (its lower part tucked in under the loop above, as in jersey),
-    // over the head on the needle, down the far leg; then under its own base, deeper behind (the
-    // closed lap's crossing), and back out into the gap
+    // over the head on the needle, down the far leg and a little on into the old loop's opening
     const PI = Math.PI, body = [];
     for (let i = 1; i <= 6; i++) body.push(qp(sp * (PI - i * PI / 12)));
     for (let i = 1; i <= 12; i++) body.push(qp(sp * (PI / 2 - i * PI / 12)));
-    const far = [];
-    for (let i = 1; i <= 3; i++) far.push(qp(-sp * (PI / 2 + i * PI / 12)));
-    const gapX = x + sp * 0.5 * Pw;
-    return {
-      inPt: qp(sp * PI),
-      body, far,
-      under: Fp(x + sp * 0.08 * Pw, d + Ad * 0.95, lerp(W_UND, 0.9, zf)),
-      outPt: Fp(gapX, d + Ad * 1.12, lerp(W_UND, 0.9, zf)),
-      bottom: d + Ad * 1.12,
-    };
+    const far = []; for (let i = 1; i <= 3; i++) far.push(qp(-sp * (PI / 2 + i * PI / 12)));
+    return { inPt: qp(sp * PI), body, far, under: Fp(x + sp * 0.08 * Pw, d + Ad * 0.95, WP.Wu), outPt: Fp(x + sp * 0.5 * Pw, d + Ad * 1.12, WP.Wu), bottom: d + Ad * 1.12 };
+  };
+  // the same yarn as the hook holds it, point for point: laid behind the fabric at Ld from the gap to
+  // the needle, then (as it is drawn) forward round the hook and up through the old loop
+  const bight = (k, sp) => {
+    const x = xOf(k), r = WP.r, wf = lerp(WP.Wl, WP.Wf, phi);
+    const inPt = Fp(x + sp * 0.5 * Pw, Ld, WP.Wl), body = [];
+    for (let i = 1; i <= 4; i++) body.push(Fp(x + sp * lerp(0.5 * Pw, r + WP.L4, i / 4), Ld, WP.Wl));
+    body.push(Fp(x + sp * r, Ld, lerp(WP.Wl, lerp(WP.Wl, WP.Wf, WP.T4), phi)), Fp(x + sp * r, Ld, wf));
+    const strand = (side, f) => Fp(x + side * sp * r, lerp(Ld, tau, f), wf);
+    body.push(strand(1, 1 / 3), strand(1, 2 / 3), strand(1, 1));
+    // (round the hook: in front of the needle, just above its tip; while the yarn comes forward it
+    // passes under the tip)
+    for (let i = 1; i <= 5; i++) {
+      const th = (Math.PI / 2) * (1 - i / 3), c = Math.cos(th);
+      body.push(Fp(x + sp * r * Math.sin(th), tau - WP.HT * c + WP.DIP * c * Math.sin(Math.PI * phi), wf));
+    }
+    body.push(strand(-1, 1), strand(-1, 2 / 3), strand(-1, 1 / 3), strand(-1, 0));
+    const far = [Fp(x - sp * r, Ld + 0.15, lerp(WP.Wl, lerp(WP.Wf, WP.Wl, 0.4), phi)), Fp(x - sp * r, Ld + 0.3, lerp(WP.Wl, lerp(WP.Wf, WP.Wl, 0.8), phi)), Fp(x - sp * (r + 0.1), Ld + 0.4, WP.Wl)];
+    return { inPt, body, far };
   };
   const mats = o.mats; let deepest = 0;
   for (let j = -1; j < N; j++) {
-    const pts = []; let tailed = false;
+    const pts = [];
     for (let c = 0; c < nC; c++) {
-      const k = kOf(j, c), sp = c % 2 === 0 ? 1 : -1;      // even: the yarn's gap is right of its needle
-      const top = c === nC - 1;
-      const L = loop(c, k, sp, top);
-      if (k >= 0 && k < N) deepest = Math.max(deepest, L.bottom);
-      if (c === st.n) {
-        // the new lap, laid round its needle as far as the guide has taken it
-        const n = Math.max(1, Math.round(clamp(st.wrap ?? 1) * L.body.length));
-        // (from the far leg the yarn runs straight up through the far gap to its guide)
-        pts.push(L.inPt, ...L.body.slice(0, n));
+      const k = kOf(j, c), sp = c % 2 === 0 ? 1 : -1, top = c === nC - 1;
+      const L = fin(c, k, sp, top);
+      if (forming && c === st.n) {
+        // the new lap: drawn through (g), or as far as the guides have laid it
+        const B = bight(k, sp);
+        // (the head goes round behind the needle, under its tip, as the loop settles)
+        const mix = (a, b, dip = 0) => { const q = a.clone().lerp(b, e); q.y -= dip * Math.sin(Math.PI * e); return q; };
+        const hw = i => (i >= 8 && i <= 14 ? Math.cos((i - 11) * Math.PI / 8) : 0);
+        const lap = [mix(B.inPt, L.inPt), ...B.body.map((q, i) => mix(q, L.body[i], WP.DIPE * hw(i))), ...B.far.map((q, i) => mix(q, L.far[i]))];
+        pts.push(...(g > 0 ? lap : alongPath(lap, st.lap)));
       } else {
-        // down the far leg, under its own base and out into the gap: on the newest course only as the
-        // guide's underlap shog takes the yarn back over to its gap (till then it runs from the lap
-        // straight up to its guide, as it did while the lap was drawn down)
-        // (it is laid along its finished path, so it never cuts through the loop below on the way)
-        const u = top && st.g == null ? smoothstep(0, 1, st.under ?? 0) : 1;
-        pts.push(L.inPt, ...L.body);
-        if (u > 0) pts.push(...alongPath([L.body[L.body.length - 1], ...L.far, L.under, L.outPt], u).slice(1));
-        tailed = top && u > 0;
+        if (k >= 0 && k < N) deepest = Math.max(deepest, L.bottom);
+        // under its own base and out into the gap: on the newest course only as the guide's underlap
+        // shog takes the yarn back over to its gap
+        const u = top && !forming ? st.under ?? 1 : 1;
+        pts.push(L.inPt, ...L.body, ...L.far, ...alongPath([L.far[2], L.under, L.outPt], u).slice(1));
       }
     }
-    // up to the guide's eye
+    // up to the guide's eye, behind the fabric: first straight back, clear of the loops it has come through
     const gx = st.guides && st.guides[j + 1];
-    // (in front of the newest loops, on the guides' side, and above their heads on to the eye)
     if (gx != null && pts.length) {
-      const e = pts[pts.length - 1];
-      // (from the underlap it first comes forward, clear of its own far leg)
-      if (tailed && -e.y > -0.6) { const wf = Math.min(-e.z - 0.9, -1.55); pts.push(Fp(e.x, -e.y, wf), Fp((e.x + gx) / 2, -1.3, wf)); }
-      pts.push(Fp(gx, -(st.eyeY ?? 6), st.eyeW ?? -1.4));
+      const q = pts[pts.length - 1];
+      if (-q.z < WP.BACK) pts.push(V(q.x, q.y, -WP.BACK));
+      pts.push(Fp(gx, -(st.eyeY ?? 6), st.eyeW ?? 2.4));
     }
     const nm = `${name}y${j}`;
     if (pts.length > 1) tubes.set(nm, pts, j === st.trace ? mats.active : mats.passive, undefined, { ds: 0.25, smooth: 1 }); else tubes.hide(nm);
   }
-  return { height: deepest, width: xs[N - 1] - xs[0], D };
+  return { height: deepest, width: xs[N - 1] - xs[0], D, tau };
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -2906,9 +2932,13 @@ export function mountWeftWarp3D(el, hooks) {
   const steel = new THREE.MeshStandardMaterial({ color: PAL.steel, metalness: 0.5, roughness: 0.35 });
   const rows = WW.C0 + WW.NC;
   const api = {};
+  // (in both panels every yarn but the one to follow is dimmed toward the ground, so that one reads at
+  // a glance; Eva, Dec 9: "understandable as possible for the masses")
+  const dim = yarnMat(new THREE.Color(PAL.passive).lerp(new THREE.Color(groundColour()), 0.45));
   // ---- weft
   const wf = fabricView(q('weft'), rows, { top: 9, padX: 2.6 });
   if (wf) {
+    wf.mats.passive = dim;
     const car = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.6, 1.1), steel); wf.scene.add(car);
     api.weft = S => {
       const W = S.weft, cx = xs[0] + W.p * P;
@@ -2934,17 +2964,24 @@ export function mountWeftWarp3D(el, hooks) {
   // ---- warp
   const wp = fabricView(q('warp'), rows, { top: 9, padX: 2.6 });
   if (wp) {
+    wp.mats.passive = dim;
     const bar = new THREE.Mesh(new THREE.BoxGeometry((N + 2.2) * P, 1.1, 1.0), new THREE.MeshStandardMaterial({ color: PAL.bed, metalness: 0.3, roughness: 0.5 }));
     wp.scene.add(bar);
     const guides = [];
     for (let j = -1; j < N; j++) { const g = new THREE.Mesh(new THREE.BoxGeometry(0.34, 3.2, 0.34), steel); wp.scene.add(g); guides.push(g); }
     const TR = 2;   // the yarn followed (it laps needles 3 and 4)
+    const ROD = 6.5;  // the needles' visible length
     api.warp = S => {
-      const W = S.warp, eyeY = lerp(6.4, 4.8, W.swing), eyeW = lerp(-1.9, 2.5, W.swing);
+      // (the guides stay behind the fabric, on the underlap side; swinging in, they dip between the needles)
+      const W = S.warp, eyeY = lerp(6.4, 4.4, W.swing), eyeW = lerp(2.4, 1.8, W.swing);
       const gx = W.guides.map(g => xs[0] + g * P);
-      bar.position.set((W.guides[0] + 0.5) * P, eyeY + 3.6, -eyeW + 0.5);   // (where its guides are, whichever way it shogs)
-      guides.forEach((g, i) => g.position.set(gx[i], eyeY + 1.6, -eyeW + 0.5));
-      const F = wp.live(xs, { ...W.fab, guides: gx, eyeY, eyeW, trace: TR }, null, { gen: warpFabric, rise: () => W.rise, defer: true });
+      bar.position.set((W.guides[0] + 0.5) * P, eyeY + 3.6, -eyeW - 0.4);   // (where its guides are, whichever way it shogs)
+      guides.forEach((g, i) => g.position.set(gx[i], eyeY + 1.6, -eyeW));
+      const fab = { ...W.fab, tip: W.fab.reach != null ? WARP_LD * W.fab.reach : undefined };
+      const F = wp.live(xs, { ...fab, guides: gx, eyeY, eyeW, trace: TR }, null, { gen: warpFabric, defer: true });
+      // the needles: long enough to reach down through the old loops, their tips where the fabric says
+      // (while they draw the new yarn through, their hooks carry it)
+      wp.tips.forEach(m => { m.scale.y = ROD / 3.3; m.position.y = -F.tau + 0.1 + ROD / 2; });
       // the warp sheet: each yarn on up from its guide to the beam
       gx.forEach((x, i) => wp.tubes.set('sheet' + i, [V(x, eyeY, eyeW * -1), V(x, eyeY + 2.4, -eyeW - 0.9), V(x, 16, -eyeW - 1.6)], i - 1 === TR ? wp.mats.active : wp.mats.passive, undefined, { ds: 0.3, smooth: 1 }));
       const L = wp.v.lab;

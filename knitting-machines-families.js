@@ -852,18 +852,18 @@ function mountWeftWarp(root) {
       // ---- warp (right)
       // (its own, narrower pitch, so the guides' full shog stays inside the drawing)
       const X1 = 410, PW = 40;
-      for (let k = 0; k < N; k++) { const x = X1 + k * PW, up = R.rise * 8; b += `<path d="M${x},${TY - 30 - up} V${TY - up}" stroke="${COL.ink2}" stroke-width="2.4" stroke-linecap="round"/>`; }
+      for (let k = 0; k < N; k++) { const x = X1 + k * PW, up = -R.reach * 10; b += `<path d="M${x},${TY - 30 - up} V${TY - up}" stroke="${COL.ink2}" stroke-width="2.4" stroke-linecap="round"/>`; }
       const eyeY = TY - 44 + 14 * R.swing;
       // (the bar carries the guides: it sits where they are, whichever way this course shogs)
       b += `<rect x="${f1(X1 + (R.guides[0] + 0.5 - 0.8) * PW)}" y="${f1(eyeY - 22)}" width="${f1((N + 0.6) * PW)}" height="8" fill="${COL.raised}" stroke="${COL.ink2}"/>`;
-      const F = R.fab, nC = F.n + (F.g != null ? 1 : 0);
+      const F = R.fab, nC = F.n + (F.lap != null ? 1 : 0);
       R.guides.forEach((g, gi) => {
         const j = gi - 1, gx = X1 + g * PW, tr = j === 2;
         b += `<path d="M${f1(gx)},${f1(eyeY - 14)} V${f1(eyeY)}" stroke="${COL.ink2}" stroke-width="2"/>`;
         // the yarn's loops, newest first, from its guide down
         let d = `M${f1(gx)},${f1(eyeY)} `;
         for (let c = nC - 1; c >= 0; c--) {
-          const k = j + (c % 2), x = X1 + k * PW, y = TY + 18 + (nC - 1 - c) * RH, a = c === F.n && F.g != null ? 6 + 26 * F.g : 32;
+          const k = j + (c % 2), x = X1 + k * PW, y = TY + 18 + (nC - 1 - c) * RH, a = c === F.n && F.lap != null ? 6 + 26 * (F.g ?? 0) : 32;
           if (k < 0 || k >= N) { d += `L${f1(X1 + (j + 0.5) * PW)},${f1(y)} `; continue; }
           const s = c % 2 === 0 ? 1 : -1;
           d += `L${f1(x + s * 15)},${f1(y)} C${f1(x + s * 13)},${f1(y - a)} ${f1(x - s * 13)},${f1(y - a)} ${f1(x - s * 15)},${f1(y)} L${f1(x + s * 10)},${f1(y + 8)} `;

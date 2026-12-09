@@ -330,10 +330,11 @@ function mountNeedleAnatomy(root) {
 // ------------------------------------------------------------------------------------------------
 // WEFT AND WARP, one timeline for Animation 8's two panels (2D and 3D both draw from it). Three courses
 // per loop, after two already knitted. Weft: one carrier crosses six needles, alternating direction,
-// and each needle knits as it passes. Warp: a guide for every needle; each course the needles rise,
-// the guides swing back through the gaps, shog one needle over (the overlap, laid round the hook),
-// swing forward, the needles all come down together (knock-over), and the guides shog back (the
-// underlap). Tricot lapping: yarn j laps needle j on even courses and needle j + 1 on odd ones.
+// and each needle knits as it passes. Warp: a guide for every needle; each course the needles all push
+// through the loops they hold, the guides swing in between them, shog one needle over behind the hooks
+// (the overlap: each yarn wrapped round its needle's hook), swing back out, the needles all
+// draw back together and pull the new yarn through the old loops (knock-over), and the guides shog back
+// (the underlap). Tricot lapping: yarn j laps needle j on even courses and needle j + 1 on odd ones.
 // ------------------------------------------------------------------------------------------------
 export const WW = { N: 6, C0: 2, NC: 3 };
 export function weftWarpAt(t) {
@@ -357,21 +358,23 @@ export function weftWarpAt(t) {
   const swing = ease(seg(u, 0.12, 0.24)) - ease(seg(u, 0.40, 0.50));
   const guides = [];
   for (let j = -1; j < N; j++) { const home = j + 0.5, to = c % 2 === 0 ? j - 0.5 : j + 1.5; guides.push(home + (to - home) * (out - back)); }
+  // (reach: how far the needles are pushed through their old loops, 0..1; while they draw the new yarn
+  // through, the 3D panel takes their depth from the fabric, whose hooks carry it)
+  const reach = u < 0.5 ? ease(seg(u, 0, 0.12)) : 1 - ease(seg(u, 0.5, 0.8));
   const warp = {
-    c, swing, guides, shog: out - back,
-    rise: 1.6 * (ease(seg(u, 0, 0.12)) - ease(seg(u, 0.5, 0.8))),
-    fab: u < 0.24 ? { n: c, g: null, under: 1 } : u < 0.8 ? { n: c, g: ease(seg(u, 0.5, 0.8)), wrap: seg(u, 0.24, 0.40) } : { n: c + 1, g: null, under: back },
+    c, swing, guides, shog: out - back, reach,
+    fab: u < 0.24 ? { n: c, under: 1, reach: ease(seg(u, 0, 0.12)) } : u < 0.8 ? { n: c, lap: seg(u, 0.24, 0.40), g: ease(seg(u, 0.5, 0.8)) } : { n: c + 1, under: back, reach: 0 },
     step: u < 0.12 ? 0 : u < 0.24 ? 1 : u < 0.40 ? 2 : u < 0.50 ? 3 : u < 0.80 ? 4 : u < 0.95 ? 5 : 6,
   };
   return { i, u, c, weft, warp };
 }
 export const WARP_STEPS = [
-  'All the needles rise together.',
-  'Every guide swings back through the gap beside its needle.',
-  'The overlap: the guide bar shogs one needle sideways behind the hooks, laying each yarn round its needle.',
-  'The guides swing forward again.',
-  'All the needles come down at once: every new loop is drawn through the old loop on its needle.',
-  'The underlap: the guide bar shogs back. Each yarn crosses behind, ready for the needle on its other side.',
+  'All the needles push through the loops they already hold.',
+  'Every guide swings in between the needles, behind their hooks.',
+  'The overlap: the guide bar shogs one needle sideways, wrapping each yarn round its needle\u2019s hook.',
+  'The guides swing back out.',
+  'Knock-over: all the needles draw back at once. Each hook pulls its new yarn through the old loop, which slips off the needle.',
+  'The underlap: the guide bar shogs back. Each yarn crosses behind the fabric, ready for the needle on its other side.',
   'One course made, on every needle at once.',
 ];
 
