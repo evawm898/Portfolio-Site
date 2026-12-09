@@ -23,7 +23,7 @@
 // on the page's dark ground, as in the reference drawings Eva chose.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { STAGES, clamp, lerp, ease, seg } from './knitting-machines.js';
+import { STAGES, clamp, lerp, ease, seg, WW, weftWarpAt } from './knitting-machines.js';
 
 export const PAL = {
   passive: '#2fa3a3',        // petrol: yarn already knit
@@ -1619,6 +1619,16 @@ export function fabricPanel(tubes, name, xs, spec, o = {}) {
 // st.moves: [{ c, from, to, up, rack, down, lit? }] (each 0..1): course c's loop of wale `from`, drawn
 // in the active colour while it moves (and after, while st.lit), unless lit says otherwise.
 // ------------------------------------------------------------------------------------------------
+// A loop being drawn down through the old loop under it (whose head is at depth hd) crosses that old
+// loop's head and shoulders, which run from behind (the head) to in front (the legs). Level with them it is
+// kept forward of them, as the finished fabric has it, else the two yarns meet half way down. k fades it.
+function inFrontOfOld(w, dd, hd, k = 1, deep = 3.0) {
+  if (hd == null || k <= 0) return w;
+  const tgt = Math.max(-1.55, -0.45 - 0.73 * Math.max(0, dd - hd));
+  const band = dd < hd ? 1 - smoothstep(0.9, 1.4, hd - dd) : 1 - smoothstep(deep, deep + 0.5, dd - hd);
+  return lerp(w, Math.min(w, tgt), k * band);
+}
+
 export function liveFabric(tubes, name, xs, st, o = {}) {
   const HC = o.hc ?? 3.9, Pw = xs.length > 1 ? xs[1] - xs[0] : P, N = xs.length, C = st.courses, nC = C.length;
   const Fp = (x, d, w) => V(x, -d, -w);
@@ -1626,7 +1636,13 @@ export function liveFabric(tubes, name, xs, st, o = {}) {
   const qx = (x0, s, zf = 0) => x0 + Pw / (2 * Math.PI) * s + JA * Pw * Math.sin(2 * s) * (1 - zf);
   // (a loop: its head A above its legs at depth D; a sinker loop between two loops dips Ad below them;
   // zf: how flat it still lies, as new yarn laid in the hooks, behind the needles' tips)
-  const qp = (x0, D, A, Ad, s, dw = 0, zf = 0) => Fp(qx(x0, s, zf), D - (Math.cos(s) >= 0 ? A : Ad) * Math.cos(s), lerp(JC * Math.cos(2 * s), 0.65, zf) + dw);
+  // (hd: for a loop still being drawn down, the depth of the old loop's head it passes; level with that head
+  // it keeps forward of it, as the finished fabric does, else the two yarns meet half way)
+  const qp = (x0, D, A, Ad, s, dw = 0, zf = 0, hd = null, hk = 1) => {
+    const d = D - (Math.cos(s) >= 0 ? A : Ad) * Math.cos(s);
+    let w = lerp(JC * Math.cos(2 * s), 0.65, zf) + dw;
+    return Fp(qx(x0, s, zf), d, inFrontOfOld(w, d, hd, hk));
+  };
   const has = (c, k) => k >= C[c].lo && k <= C[c].hi && !(C[c].skip && C[c].skip.includes(k));
   const gOf = (c, k) => { const g = C[c].g; return g === undefined ? 1 : typeof g === 'function' ? g(k) : g; };
   const mv = new Map((st.moves || []).map(m => [m.c + ':' + m.from, m]));
@@ -1655,9 +1671,9 @@ export function liveFabric(tubes, name, xs, st, o = {}) {
     const g = gOf(c, k), m = mv.get(c + ':' + k);
     // (a loop moved onto another needle is on top there until that needle knits through it)
     const onTop = m && m.down >= 1 ? !C.slice(c + 1).some((r, j) => has(c + 1 + j, m.to)) : c === top[k];
-    let d = D[c][k], A = JB, Ad = JB, lean = 0, lift = 0, dwH = 0, zf = 0, fwd = 0;
+    let d = D[c][k], A = JB, Ad = JB, lean = 0, lift = 0, dwH = 0, zf = 0, fwd = 0, hd = null, hk = 0;
     // (new yarn is laid in the hooks, above the old loops on the stems, then drawn down through them)
-    if (onTop && g < 1) { A = g * JB; Ad = A; d = -(1 - g) * 1.8 + A; zf = (1 - g) * (1 - g); }
+    if (onTop && g < 1) { A = g * JB; Ad = A; d = -(1 - g) * 1.8 + A; zf = (1 - g) * (1 - g); if (c > 0 && !m) { hd = D[c - 1][k] - JB; hk = 1 - smoothstep(0.9, 1, g); } }
     else if (onTop) A = d;
     if (m) {
       const up = m.up, r = m.rack, dn = m.down;
@@ -1673,12 +1689,12 @@ export function liveFabric(tubes, name, xs, st, o = {}) {
       fwd = smoothstep(0.2, 0.8, dn);
       if (dn >= 1) { d = Math.max(d, D[c][m.to]); A = onTop ? d : JB; }
     }
-    return { x: xs[k], d, A, Ad, lean, lift, dwH, zf, fwd, moving: !!m && m.up > 0 && (m.lit ?? (m.down < 1 || !!st.lit)) };
+    return { x: xs[k], d, A, Ad, lean, lift, dwH, zf, fwd, hd, hk, moving: !!m && m.up > 0 && (m.lit ?? (m.down < 1 || !!st.lit)) };
   };
   const loopPts = p => {
     const out = [];
     for (let sv = -Math.PI / 2; sv <= Math.PI / 2 + 1e-6; sv += JS / 2) {
-      const c = Math.cos(sv), q = qp(p.x, p.d, p.A + p.lift * c, p.Ad, sv, p.dwH * Math.sqrt(Math.max(0, c)) + 1.2 * p.fwd * Math.sin(2 * Math.abs(sv)), p.zf);
+      const c = Math.cos(sv), q = qp(p.x, p.d, p.A + p.lift * c, p.Ad, sv, p.dwH * Math.sqrt(Math.max(0, c)) + 1.2 * p.fwd * Math.sin(2 * Math.abs(sv)), p.zf, p.hd, p.hk);
       q.x += p.lean * c; out.push(q);
     }
     return out;
@@ -1687,13 +1703,13 @@ export function liveFabric(tubes, name, xs, st, o = {}) {
     const out = [], k = (b.x - a.x - Pw / 2) / (Pw / 2);
     for (let sv = Math.PI / 2 + JS; sv < 1.5 * Math.PI - 1e-6; sv += JS) {
       const f = (sv - Math.PI / 2) / Math.PI, sm = f * f * (3 - 2 * f);
-      const q = qp(a.x, lerp(a.d, b.d, sm), JB, lerp(a.Ad, b.Ad, sm), sv, 0, lerp(a.zf, b.zf, sm));
+      const q = qp(a.x, lerp(a.d, b.d, sm), JB, lerp(a.Ad, b.Ad, sm), sv, 0, lerp(a.zf, b.zf, sm), a.hd ?? b.hd, Math.max(a.hk, b.hk));
       q.x = a.x + Pw / 4 + (q.x - a.x - Pw / 4) * k; out.push(q);
     }
     return out;
   };
-  const edgePts = (p, side) => { const out = []; for (let k = 1; k <= 2; k++) out.push(qp(p.x, p.d, p.A, p.Ad, side * (Math.PI / 2 + k * JS * 1.5), 0, p.zf)); return side < 0 ? out.reverse() : out; };
-  const mats = o.mats;
+  const edgePts = (p, side) => { const out = []; for (let k = 1; k <= 2; k++) out.push(qp(p.x, p.d, p.A, p.Ad, side * (Math.PI / 2 + k * JS * 1.5), 0, p.zf, p.hd, p.hk)); return side < 0 ? out.reverse() : out; };
+  const mats = o.mats, ends = [];
   let deepest = 0;
   C.forEach((row, c) => {
     const segs = []; let pts = [], prev = null;
@@ -1711,13 +1727,120 @@ export function liveFabric(tubes, name, xs, st, o = {}) {
     }
     if (prev) pts.push(...edgePts(prev, 1));
     if (pts.length > 1) segs.push([pts, !!row.active]);
+    ends[c] = segs.length ? [segs[0][0][0], segs[segs.length - 1][0][segs[segs.length - 1][0].length - 1]] : null;
     for (let j = 0; j < SEGS; j++) {
       const nm = name + c + (j ? '.' + j : '');
       if (segs[j]) tubes.set(nm, segs[j][0], segs[j][1] ? mats.active : mats.passive, undefined, { ds: 0.25, smooth: 1 }); else tubes.hide(nm);
     }
   });
   for (let c = nC; c < (o.maxRows ?? 12); c++) for (let j = 0; j < SEGS; j++) tubes.hide(name + c + (j ? '.' + j : ''));
-  return { height: deepest, width: xs[xs.length - 1] - xs[0] };
+  return { height: deepest, width: xs[xs.length - 1] - xs[0], ends };
+}
+
+// ------------------------------------------------------------------------------------------------
+// WARP KNITTING, FACE ON (Eva, Dec 9: "how warp knitting works in comparison to weft knitting").
+// The same face-on frame as liveFabric (needle line at the top, fabric hanging from it), but every
+// needle has its own yarn, fed from a guide above it, and every needle knits at once. Tricot lapping
+// (1-0/1-2): yarn j laps needle j on even courses and needle j+1 on odd ones, so each yarn zigzags
+// down two wales and ties them together. A loop's path: in from the underlap on its near side, up the
+// near leg, over its head on the needle, down the far leg, then under its own base (the closed lap's
+// crossing, deeper behind) and out on the near side again into the next underlap, which runs behind
+// the fabric to the loop it makes in the next course.
+// st: { n: complete courses, g: the course being knitted (0..1) or null, wrap: how far round its
+//   needle the new lap has been laid (0..1), under: the underlap shog after the last course (0..1),
+//   guides: x of each guide eye (yarns -1 .. N-1), eyeY, eyeW: eye height and depth, trace: the yarn
+//   drawn in the active colour }
+// ------------------------------------------------------------------------------------------------
+// the first fraction f (by length) of the polyline pts
+function alongPath(pts, f) {
+  const len = []; let tot = 0;
+  for (let i = 1; i < pts.length; i++) { const l = pts[i].distanceTo(pts[i - 1]); len.push(l); tot += l; }
+  let left = clamp(f) * tot; const out = [pts[0].clone()];
+  for (let i = 1; i < pts.length; i++) {
+    if (left >= len[i - 1]) { out.push(pts[i].clone()); left -= len[i - 1]; continue; }
+    if (left > 1e-3) out.push(pts[i - 1].clone().lerp(pts[i], left / len[i - 1]));
+    break;
+  }
+  return out;
+}
+
+export function warpFabric(tubes, name, xs, st, o = {}) {
+  const HC = o.hc ?? 3.9, Pw = xs[1] - xs[0], N = xs.length, nC = st.n + (st.g != null ? 1 : 0);
+  const Fp = (x, d, w) => V(x, -d, -w);
+  // yarn j lives in the gap to the right of needle j and laps needle j (even courses) and j + 1 (odd);
+  // the panel is cut from a wider fabric: the wales just outside it are drawn, and the camera crops them
+  const kOf = (j, c) => j + (c % 2), xOf = k => xs[0] + k * Pw;
+  // depth: each course one course deeper for every course above it, the newest as far as it is drawn
+  const D = []; let acc = 0;
+  for (let c = nC - 1; c >= 0; c--) { D[c] = JB + acc; acc += HC * (c === st.n ? smoothstep(0, 0.65, st.g) : 1); }
+  const W_IN = o.wIn ?? JC + 0.15, W_UND = o.wUnd ?? -(JC + 1.35);
+  const loop = (c, k, sp, top) => {
+    const x = xOf(k);
+    let d = D[c], A = JB, zf = 0;
+    if (c === st.n) { const g = st.g; A = g * JB; d = -(1 - g) * 1.8 + A; zf = (1 - g) * (1 - g); }
+    else if (top) A = d;
+    const Ad = c === st.n ? Math.max(A, 0.6) : JB;
+    const qx = s => x + Pw / (2 * Math.PI) * s + JA * Pw * Math.sin(2 * s) * (1 - zf);
+    // (a lap being drawn down passes the old loop's head in front of it: inFrontOfOld)
+    const Hd = c === st.n && c > 0 ? D[c - 1] - JB : null;
+    const qp = s => {
+      const dep = d - (Math.cos(s) >= 0 ? A : Ad) * Math.cos(s);
+      return Fp(qx(s), dep, inFrontOfOld(lerp(JC * Math.cos(2 * s), 0.65, zf), dep, Hd, 1 - smoothstep(0.95, 1, st.g ?? 1), o.deep ?? 1.8));
+    };
+    // from the gap, up the near leg (its lower part tucked in under the loop above, as in jersey),
+    // over the head on the needle, down the far leg; then under its own base, deeper behind (the
+    // closed lap's crossing), and back out into the gap
+    const PI = Math.PI, body = [];
+    for (let i = 1; i <= 6; i++) body.push(qp(sp * (PI - i * PI / 12)));
+    for (let i = 1; i <= 12; i++) body.push(qp(sp * (PI / 2 - i * PI / 12)));
+    const far = [];
+    for (let i = 1; i <= 3; i++) far.push(qp(-sp * (PI / 2 + i * PI / 12)));
+    const gapX = x + sp * 0.5 * Pw;
+    return {
+      inPt: qp(sp * PI),
+      body, far,
+      under: Fp(x + sp * 0.08 * Pw, d + Ad * 0.95, lerp(W_UND, 0.9, zf)),
+      outPt: Fp(gapX, d + Ad * 1.12, lerp(W_UND, 0.9, zf)),
+      bottom: d + Ad * 1.12,
+    };
+  };
+  const mats = o.mats; let deepest = 0;
+  for (let j = -1; j < N; j++) {
+    const pts = []; let tailed = false;
+    for (let c = 0; c < nC; c++) {
+      const k = kOf(j, c), sp = c % 2 === 0 ? 1 : -1;      // even: the yarn's gap is right of its needle
+      const top = c === nC - 1;
+      const L = loop(c, k, sp, top);
+      if (k >= 0 && k < N) deepest = Math.max(deepest, L.bottom);
+      if (c === st.n) {
+        // the new lap, laid round its needle as far as the guide has taken it
+        const n = Math.max(1, Math.round(clamp(st.wrap ?? 1) * L.body.length));
+        // (from the far leg the yarn runs straight up through the far gap to its guide)
+        pts.push(L.inPt, ...L.body.slice(0, n));
+      } else {
+        // down the far leg, under its own base and out into the gap: on the newest course only as the
+        // guide's underlap shog takes the yarn back over to its gap (till then it runs from the lap
+        // straight up to its guide, as it did while the lap was drawn down)
+        // (it is laid along its finished path, so it never cuts through the loop below on the way)
+        const u = top && st.g == null ? smoothstep(0, 1, st.under ?? 0) : 1;
+        pts.push(L.inPt, ...L.body);
+        if (u > 0) pts.push(...alongPath([L.body[L.body.length - 1], ...L.far, L.under, L.outPt], u).slice(1));
+        tailed = top && u > 0;
+      }
+    }
+    // up to the guide's eye
+    const gx = st.guides && st.guides[j + 1];
+    // (in front of the newest loops, on the guides' side, and above their heads on to the eye)
+    if (gx != null && pts.length) {
+      const e = pts[pts.length - 1];
+      // (from the underlap it first comes forward, clear of its own far leg)
+      if (tailed && -e.y > -0.6) { const wf = Math.min(-e.z - 0.9, -1.55); pts.push(Fp(e.x, -e.y, wf), Fp((e.x + gx) / 2, -1.3, wf)); }
+      pts.push(Fp(gx, -(st.eyeY ?? 6), st.eyeW ?? -1.4));
+    }
+    const nm = `${name}y${j}`;
+    if (pts.length > 1) tubes.set(nm, pts, j === st.trace ? mats.active : mats.passive, undefined, { ds: 0.25, smooth: 1 }); else tubes.hide(nm);
+  }
+  return { height: deepest, width: xs[N - 1] - xs[0], D };
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -2108,35 +2231,37 @@ export function mountTwoBed3D(el, hooks) {
 // ANIMATION 3: HOLD (short rows) and TRANSFER (one wale narrower), eight needles each, every panel
 // with its needles and its fabric face on.
 // ------------------------------------------------------------------------------------------------
-function fabricView(host, rowsMax) {
+function fabricView(host, rowsMax, fo = {}) {
   if (!host) return null;
+  const top = fo.top ?? 0;
   const scene = new THREE.Scene(); scene.background = new THREE.Color(groundColour()); lights(scene);
   const tubes = tubePool(scene), mats = { active: yarnMat(PAL.active), passive: yarnMat(PAL.passive) };
   const cam = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 400);
   const v = makeView(host, cam, { ortho: { half: 10 } });
   // (framed from the needle tips at the top down to the deepest course: the needle line stays put)
-  const H = rowsMax * 3.9, fy = -H / 2 + 1.0;
+  const H = rowsMax * 3.9, fy = -H / 2 + 1.0 + top / 2;
   cam.position.set(0, fy, 80); cam.lookAt(0, fy, 0);
   return {
-    v,
+    v, scene, tubes, mats,
     draw(xs, spec, labs) {
       const key = JSON.stringify(spec);
       if (this.key !== key) { this.key = key; this.F = fabricPanel(tubes, 'r', xs, spec, { mats }); }
       return this.show(labs);
     },
     // (knitted as you watch: liveFabric, every frame; an unchanged yarn keeps its tube)
-    live(xs, st, labs) {
+    live(xs, st, labs, lo = {}) {
       // the needles' tips along the top, each through the loop it holds (head behind it, legs in front)
       if (!this.tips) {
         const m = new THREE.MeshStandardMaterial({ color: PAL.steel, metalness: 0.5, roughness: 0.35 });
         // (each ends at the heads of its loops, which lie behind it: below that a loop's sides cross in front)
         this.tips = xs.map(x => { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 3.3, 10), m); t.position.set(x, 1.75, 0.2); scene.add(t); return t; });
       }
-      this.F = liveFabric(tubes, 'r', xs, st, { mats }); return this.show(labs);
+      if (lo.rise) this.tips.forEach((t, k) => { t.position.y = 1.75 + lo.rise(k); });
+      this.F = (lo.gen || liveFabric)(tubes, 'r', xs, st, { mats }); return lo.defer ? this.F : this.show(labs);
     },
     show(labs) {
       const F = this.F;
-      v.fit(H / 2 + 3.6, F.width / 2 + 3.4);
+      v.fit(H / 2 + 3.6 + top / 2, F.width / 2 + (fo.padX ?? 3.4));
       labs && labs(v.lab, F);
       v.render(scene);
       return F;
@@ -2767,6 +2892,75 @@ export function compoundState(t) {
   const shut = step === 1 ? ease(seg(t, 0.33, 0.43)) * (1 - ease(seg(t, 0.51, 0.6))) : 0;
   return { step, shut, loops: step === 2 ? ease(seg(t, 0.64, 0.7)) : 0 };
 }
+// ------------------------------------------------------------------------------------------------
+// ANIMATION 8: WEFT AND WARP, side by side, face on (Eva, Dec 9). Both panels are the fabricView of
+// Animation 3: needle tips along the top, the fabric hanging from them. Weft: liveFabric, one course
+// at a time as a carrier crosses. Warp: warpFabric, a guide bar above the needles with a guide and a
+// yarn for every needle, all needles knitting at once. One yarn in each panel is the active colour:
+// in weft it is the row being knitted, in warp one yarn followed down its zigzag.
+// ------------------------------------------------------------------------------------------------
+export function mountWeftWarp3D(el, hooks) {
+  onRedraw(hooks);
+  const q = s => el.querySelector(`[data-km3d="${s}"]`);
+  const N = WW.N, xs = Array.from({ length: N }, (_, i) => (i - (N - 1) / 2) * P);
+  const steel = new THREE.MeshStandardMaterial({ color: PAL.steel, metalness: 0.5, roughness: 0.35 });
+  const rows = WW.C0 + WW.NC;
+  const api = {};
+  // ---- weft
+  const wf = fabricView(q('weft'), rows, { top: 9, padX: 2.6 });
+  if (wf) {
+    const car = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.6, 1.1), steel); wf.scene.add(car);
+    api.weft = S => {
+      const W = S.weft, cx = xs[0] + W.p * P;
+      const courses = []; for (let c = 0; c < W.c; c++) courses.push({ lo: 0, hi: N - 1 });
+      const unfed = xs.map((_, k) => k).filter(k => !W.fed(k));
+      if (unfed.length < N) courses.push({ lo: 0, hi: N - 1, g: W.g, skip: unfed, active: true });
+      car.position.set(cx, 7.4, -0.65);
+      const F = wf.live(xs, { courses }, null, { rise: W.rise, defer: true });
+      // the yarn: from the end of the row being knitted (or of the last row) up through the carrier
+      // (a row knitted rightward ends on the right; before the new row starts, the yarn still runs from
+      // where the last row ended, on the side the new one starts from)
+      const last = F.ends[F.ends.length - 1], from = last[(unfed.length < N) === (W.dir > 0) ? 1 : 0];
+      const tip = V(cx, 6.0, -0.65);
+      // (straight up from there, behind and above the old loops still on the needles, then to the carrier)
+      wf.tubes.set('feed', [from, V(from.x, Math.max(from.y + 0.8, 1.4), -0.65), tip, V(cx, 16, -0.65)], unfed.length < N ? wf.mats.active : wf.mats.passive, undefined, { ds: 0.3, smooth: 1 });
+      const L = wf.v.lab;
+      L('car', 'carrier: one yarn for the whole row', V(cx, 8.8, 0), W.dir > 0 ? -12 : 12, -16, true, 'is-active');
+      L('row', 'the needles knit one after another', V(xs[W.dir > 0 ? 0 : N - 1], 3.6, 0), W.dir > 0 ? -6 : 6, -40, unfed.length < N);
+      L('w', 'one yarn makes one row', V(0, -F.height - 1.2, 0), 0, 14, true);
+      wf.show();
+    };
+  }
+  // ---- warp
+  const wp = fabricView(q('warp'), rows, { top: 9, padX: 2.6 });
+  if (wp) {
+    const bar = new THREE.Mesh(new THREE.BoxGeometry((N + 2.2) * P, 1.1, 1.0), new THREE.MeshStandardMaterial({ color: PAL.bed, metalness: 0.3, roughness: 0.5 }));
+    wp.scene.add(bar);
+    const guides = [];
+    for (let j = -1; j < N; j++) { const g = new THREE.Mesh(new THREE.BoxGeometry(0.34, 3.2, 0.34), steel); wp.scene.add(g); guides.push(g); }
+    const TR = 2;   // the yarn followed (it laps needles 3 and 4)
+    api.warp = S => {
+      const W = S.warp, eyeY = lerp(6.4, 4.8, W.swing), eyeW = lerp(-1.9, 2.5, W.swing);
+      const gx = W.guides.map(g => xs[0] + g * P);
+      bar.position.set((W.guides[0] + 0.5) * P, eyeY + 3.6, -eyeW + 0.5);   // (where its guides are, whichever way it shogs)
+      guides.forEach((g, i) => g.position.set(gx[i], eyeY + 1.6, -eyeW + 0.5));
+      const F = wp.live(xs, { ...W.fab, guides: gx, eyeY, eyeW, trace: TR }, null, { gen: warpFabric, rise: () => W.rise, defer: true });
+      // the warp sheet: each yarn on up from its guide to the beam
+      gx.forEach((x, i) => wp.tubes.set('sheet' + i, [V(x, eyeY, eyeW * -1), V(x, eyeY + 2.4, -eyeW - 0.9), V(x, 16, -eyeW - 1.6)], i - 1 === TR ? wp.mats.active : wp.mats.passive, undefined, { ds: 0.3, smooth: 1 }));
+      const L = wp.v.lab;
+      L('bar', 'guide bar: a guide and a yarn for every needle', V(xs[N - 1] + (W.guides[0] + 0.5) * P, eyeY + 4.4, 0), 10, -14, true);
+      L('all', 'all the needles knit at once', V(xs[0], 3.6, 0), -6, -40, W.step === 4);
+      L('tr', 'follow one yarn: it zigzags over two wales', V(xs[TR] + P / 2, -(F.D[Math.max(0, F.D.length - 2)] || 0) - 2, 0), 40, 30, true, 'is-active');
+      L('w', 'one yarn per needle; each course is made at once', V(0, -F.height - 1.2, 0), 0, 14, true);
+      wp.show();
+    };
+  }
+  api.pools = [wf && wf.tubes, wp && wp.tubes].filter(Boolean);
+  api.draw = t => { const S = weftWarpAt(t); api.weft && api.weft(S); api.warp && api.warp(S); return S; };
+  api.home = () => {};
+  return api;
+}
+
 export function mountCompound3D(el, hooks) {
   onRedraw(hooks);
   const host = el.querySelector('[data-km3d="compound"]'); if (!host) return null;

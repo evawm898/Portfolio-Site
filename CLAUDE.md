@@ -13352,6 +13352,22 @@ How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`
   and every SVG text pair, at 1440/1280/1024/768/390, plus each player sampled at 30–40 times, with 3D on and
   with `--disable-3d-apis`. All report zero.
 
+  **Section 10, warp knitting, and Animation 8, weft vs warp (Eva, Dec 9: "add an area that shows how warp
+  knitting works in comparison to weft knitting").** Sections after it are renumbered: Examples 11, Spec 12,
+  Glossary 13 (maker and model names still only in sources, 11 and 12, except as citations). Animation 8 is two
+  face-on 3D panels on the same six needles (`mountWeftWarp3D`; 2D fallback `mountWeftWarp`; timeline
+  `weftWarpAt` in knitting-machines.js, 3 courses per loop): weft, a carrier and one yarn per row (`liveFabric`);
+  warp, a guide bar with a yarn per needle, single-bar tricot 1-0/1-2 with closed laps (`warpFabric`). Warp
+  course: rise, swing back, overlap shog behind the hooks, swing forward, knock-over, underlap shog. The underlaps
+  are drawn on the guides' side (front), the side away from the hooks (Natarajan), so a yarn never cuts back
+  through the fabric to its guide; the newest underlap is laid along its finished path (`alongPath`) as the bar
+  shogs. A loop being drawn down through an old loop keeps in front of that old loop's head and shoulders
+  (`inFrontOfOld`, also used by `liveFabric`, so Hold, Transfer and Animation 6 have it too). Every claim in the
+  section was re-read against its source by a separate agent on Dec 9; keep its corrections (e.g. "usually" two
+  guide bars, 4,400 rpm is the maker's rating, the raschel needle disagreement shown both ways). Known: the
+  warp yarns brush the old loop for about 0.2 s near the end of each knock-over (closest centre distance about
+  0.1 against 0.8 for touching yarns); the finished fabric is clear (0.92).
+
   **Speed slider on every animation (Eva, Dec 9: fast animations like the circular machine need a "how fast
   or slow" control).** `bindPlay` adds a Speed slider right after every Play button (steps 0.1×, 0.25×, 0.5×,
   0.75×, 1×, 1.5×, 2×; default 1×). It sets `p.rate` on each player it binds (both Animation 3 panels share

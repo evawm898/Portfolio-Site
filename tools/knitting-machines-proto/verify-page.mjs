@@ -18,8 +18,8 @@
 //   * Animation 6: the scrubber pauses and picks the step; the last step chip shows the fully fashioned edge;
 //   * Diagram F: each pairing names its beds; Diagram E: the dial toggles;
 //   * Animation 7: 2-bed draws empty needles and no upper beds, 4-bed the reverse; the scrubber reaches the join;
-//   * calculator: needles per bed = gauge x width, x beds; glossary: terms wrapped in every section 00–11,
-//     hover (or tap on the phone) opens the definition from section 12, Escape closes it;
+//   * calculator: needles per bed = gauge x width, x beds; glossary: terms wrapped in every section 00–12,
+//     hover (or tap on the phone) opens the definition from section 13, Escape closes it;
 //   * colour: no drawing names a hex colour; SVG text is only ink / dim / petrol (or ground on a petrol
 //     control fill) — the companions are never text.
 // All of the above runs with WebGL off, so it checks the 2D drawings (the fallback). Then, with software
@@ -44,7 +44,7 @@ const open = async (w, h, extra = {}) => {
   await page.goto(url); await page.waitForTimeout(500);
   return { page, errs };
 };
-const PLAYERS = { cycle: '[data-km="cycle"]', actions: '[data-km="actions"]', hold: '.km-hold__hold', transfer: '.km-hold__xfer', carrier: '[data-km="carrier"]', pathFlat: '[data-km="path-flat"]', pathCirc: '[data-km="path-circ"]', sideTension: '[data-km="side-tension"]', circ: '[data-km="circ"]', twobed: '[data-km="twobed"]', garment: '[data-km="garment"]' };
+const PLAYERS = { cycle: '[data-km="cycle"]', actions: '[data-km="actions"]', hold: '.km-hold__hold', transfer: '.km-hold__xfer', carrier: '[data-km="carrier"]', pathFlat: '[data-km="path-flat"]', pathCirc: '[data-km="path-circ"]', sideTension: '[data-km="side-tension"]', circ: '[data-km="circ"]', twobed: '[data-km="twobed"]', garment: '[data-km="garment"]', weftwarp: '[data-km="weftwarp"]' };
 const st = (page, n) => page.evaluate(n => { const p = window.__km[n]; return { t: p.t, playing: p.playing, frames: p.frames }; }, n);
 const settle = page => page.waitForTimeout(700);
 
@@ -166,7 +166,7 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
   const calc = await page.evaluate(() => window.__km.calc), ctext = await page.$eval('[data-km-calc-out]', e => e.textContent);
   ok(calc.perBed === 1200 && calc.total === 4800 && /1,200/.test(ctext) && /4,800/.test(ctext), `${w}px calculator: E15 x 80 in = 1,200 a bed, 4,800 on 4 beds`);
   // glossary
-  const gl = await page.evaluate(() => ({ g: window.__km.glossary.wrapped, ids: new Set([...document.querySelectorAll('.km-term')].map(e => e.dataset.term)).size, secs: ['#vocabulary', '#needle', '#actions', '#carrier', '#yarn-path', '#circular', '#two-bed', '#four-bed', '#side-by-side', '#examples', '#reading-a-spec'].filter(s => !document.querySelector(s + ' .km-term')), hero: !!document.querySelector('.project__hero .km-term') }));
+  const gl = await page.evaluate(() => ({ g: window.__km.glossary.wrapped, ids: new Set([...document.querySelectorAll('.km-term')].map(e => e.dataset.term)).size, secs: ['#vocabulary', '#needle', '#actions', '#carrier', '#yarn-path', '#circular', '#two-bed', '#four-bed', '#side-by-side', '#warp', '#examples', '#reading-a-spec'].filter(s => !document.querySelector(s + ' .km-term')), hero: !!document.querySelector('.project__hero .km-term') }));
   ok(gl.g >= 100 && gl.ids >= 40 && gl.secs.length === 0 && gl.hero, `${w}px glossary: ${gl.g} terms wrapped, ${gl.ids} distinct, in every section (missing: ${gl.secs.join(' ') || 'none'})`);
   const term = await page.$('#four-bed .km-term[data-term="racking"], #four-bed .km-term');
   const tid = await term.evaluate(e => e.dataset.term);
@@ -231,7 +231,7 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
     return { hosts, twoD, labCol, tok, sw, scroll: document.documentElement.scrollWidth <= innerWidth };
   });
   const blank = R3.hosts.filter(x => x.hidden || x.colours < 8);
-  ok(R3.hosts.length >= 16 && blank.length === 0, `${w}px 3D: all ${R3.hosts.length} views shown and drawn${blank.length ? ' (not: ' + blank.map(x => x.id).join(', ') + ')' : ''}`);
+  ok(R3.hosts.length >= 18 && blank.length === 0, `${w}px 3D: all ${R3.hosts.length} views shown and drawn${blank.length ? ' (not: ' + blank.map(x => x.id).join(', ') + ')' : ''}`);
   ok(R3.twoD, `${w}px 3D: the 2D drawings they replace are hidden`);
   const hex2rgb = hx => { const m = hx.replace('#', '').match(/../g); return m ? `rgb(${m.map(x => parseInt(x, 16)).join(', ')})` : hx; };
   const okCols = R3.tok.map(hex2rgb);
