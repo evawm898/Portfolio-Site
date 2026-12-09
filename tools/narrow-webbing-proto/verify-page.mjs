@@ -429,7 +429,7 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
     // NO YARN PASSES THROUGH ANOTHER: the smallest tube-to-tube gap (and yarn to the weft needle) over
     // a cycle every 6 degrees, latch on and off, and the band over every setting. The fine sweep is
     // tools/narrow-webbing-proto/clearance.mjs (every degree, two cycles).
-    if (!phone) {
+    if (!phone(w)) {
       const cl = await page.evaluate(() => {
         const nw = window.__nw, r = { loom: Infinity, at: null, band: Infinity, bat: null, n: 0 };
         for (const latch of [true, false]) {
@@ -448,7 +448,12 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
         dens.value = '3'; dens.dispatchEvent(new Event('input'));
         return r;
       });
-      ok(cl.loom >= 0, `${w}px 3D loom: no yarn passes through another or through the weft needle (smallest gap ${cl.loom} over a cycle, latch on and off${cl.loom < 0 ? ': ' + JSON.stringify(cl.at) : ''})`);
+      // THE LOOP SITS IN THE HOOK: at rest the last loop, after the knit the new one, crosses the middle of
+      // the hook's throat (within a few hundredths), and at the catch the old loop is behind the open latch
+      const hk = await page.evaluate(() => { const nw = window.__nw, at = d => { nw.cycle.seek((d / 360 + 2) / 6); return nw.loomThroat(); }; return { rest: at(10), knit: at(240), end: at(330), catch: at(170) }; });
+      ok(hk.rest.d < 0.06 && /link:/.test(hk.rest.id) && hk.knit.d < 0.06 && /hp:loop/.test(hk.knit.id) && hk.end.d < 0.06 && hk.catch.heldZ > hk.catch.latchEnd + 0.1,
+        `${w}px 3D loom: the loop sits in the latch needle's hook (at rest ${hk.rest.d} from the throat's middle, after the knit ${hk.knit.d}) and the old loop waits behind the open latch at the catch (${hk.catch.heldZ} along the needle, latch ends at ${hk.catch.latchEnd})`);
+      ok(cl.loom >= 0, `${w}px 3D loom: no yarn passes through another, through the weft needle or through the latch needle (smallest gap ${cl.loom} over a cycle, latch on and off${cl.loom < 0 ? ': ' + JSON.stringify(cl.at) : ''})`);
       ok(cl.band >= 0, `${w}px 3D band: no yarn passes through another at any setting (smallest gap ${cl.band}${cl.band < 0 ? ': ' + JSON.stringify(cl.bat) : ''})`);
     }
     // ANIMATION 2 IN 3D: the double-weft loom follows its own player, mode 1 (two tapes, both needles
@@ -472,7 +477,7 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
       ok(['needle:F', 'needle:B', 'latch', 'reed', 'guide:F', 'guide:B'].every(p => d.parts2.includes(p)) && d.parts2.some(p => p.startsWith('bind:')) && d.parts2.some(p => p.startsWith('F:link:')) && d.parts2.some(p => p.startsWith('B:link:')), `${w}px 3D double, mode 2: needles, binding warps, and face and back loops in one chain are all named parts`);
       ok(d.todo && d.back, `${w}px 3D double: modes 3-5 hide the view and say so; mode 1 brings it back`);
     }
-    if (!phone) {
+    if (!phone(w)) {
       const dc = await page.evaluate(() => {
         const nw = window.__nw, el = document.querySelector('[data-nw="double"]'), r = { min: Infinity, at: null };
         for (const m of [1, 2]) { el.querySelector(`[data-nw-mode="${m}"]`).click(); for (let deg = 0; deg < 720; deg += 8) { nw.double.seek((deg / 360 + 2) / 6); const c = nw.doubleClearance(); if (c.min < r.min) { r.min = c.min; r.at = [m, deg, c.worst]; } } }
@@ -515,7 +520,7 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
     });
     ok(!!target, `${w}px 3D loom: a warp end can be found under the pointer in the close view (${target && target.name})`);
     if (target) {
-      if (!phone) { await page.mouse.move(target.x, target.y); await page.waitForTimeout(150); ok(await page.$eval('[data-nw="cycle"] .nw3d__tip', t => !t.hidden && t.textContent) === target.name, `${w}px 3D loom: pointing names it ("${target.name}")`); }
+      if (!phone(w)) { await page.mouse.move(target.x, target.y); await page.waitForTimeout(150); ok(await page.$eval('[data-nw="cycle"] .nw3d__tip', t => !t.hidden && t.textContent) === target.name, `${w}px 3D loom: pointing names it ("${target.name}")`); }
       await page.mouse.click(target.x, target.y); await page.waitForTimeout(150);
       const sel = await page.evaluate(() => ({ sel: window.__nw.loomView.sel, out: document.querySelector('[data-nw="cycle"] .nw3d__part').textContent }));
       ok(sel.sel === target.id && sel.out.includes(target.name) && /heald frame/.test(sel.out), `${w}px 3D loom: a click picks it out and the readout says what it is (${sel.out.slice(0, 80)}...)`);

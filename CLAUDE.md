@@ -13252,6 +13252,23 @@ argument) it imports, never copies.
   eye), across, down inside the old loop, then along under its head. Clearance at one-degree steps: loom 0.033, double
   0.014, no overlaps. The gate holds the orientation, the reach past the weft, the knit finished before beat-up, and the
   stage order.
+- **The loop SITS IN THE HOOK, and the latch needle is steel the clearance measures (Eva, Dec 9: "the knit loops dont
+  sit in the latch hook").** Before this the 3D needle was in NO solid list, so the loops floated over it and nothing
+  could say so. Now: the needle is `LN` in its own frame (origin on the stem's axis under the middle of the hook's
+  throat; stem `SR` 0.10, hook bent round the throat at `HR` 0.34, tube `HT` 0.06; the closed latch runs from its pivot
+  to the hook's tip and shuts the throat), `latchNeedleDist` is its distance field, and every chain's needle is a solid
+  in `clearance()`. `latchY = yd − CHAIN_H − HR`, so a loop's head at its chain's LOW level crosses the throat. The loop
+  in the hook stays low (the held loop until 120, the new loop from the catch on) and NARROW until the beat-up opens it
+  (`spread`); the old loop lifts on the stem (+0.07) and clears the hook top during the knit and the beat-up (+0.25 /
+  +0.2). **The catch moved forward to `legs0 − 28`** (it was −14.5): at −14.5 the old loop at `hold` was 0.3 behind the
+  throat, where no latch fits; now it waits behind the open latch (hook, latch, old loop, new legs, fell). Latch opens
+  50–62, closes 200–207. A yarn brushing the steel is pushed out along the distance gradient. Gate: `loomThroat()` —
+  at rest and after the knit the yarn crosses the throat's middle within 0.06, and at the catch the old loop is behind
+  the latch's end; the loom clearance names the latch needle. **And three blocks of the page gate's 3D section had
+  NEVER RUN**: they tested `if (!phone)` where `phone` is the outer helper FUNCTION (truthy), not the per-width boolean
+  of the 2D loop — so the loom/band clearance, the double-weft clearance and "pointing names it" were silently skipped
+  while the summary said all checks passed. `!phone(w)` now; seven checks appeared (287). A check that never prints
+  is not a pass: grep for its line.
 - **See through (Eva, Dec 8).** Every 3D view has toggles that draw a group (warp, binding warp, each weft, steel)
   see-through at opacity 0.16 (`material.userData.grp`, `v.setGhost`); a stop may set them, Reset clears them.
 - **Slow it down, zoom in, name it (Eva, Dec 8): `narrow-webbing-view.js`.** Speed (¼× ½× 1×) and step (one twelfth of a

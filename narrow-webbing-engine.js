@@ -104,12 +104,14 @@ export function cycleState(T, L, opts = {}) {
   // The old loop's head now lies over the new loop's two legs, on the reed side of them, its own two legs
   // either side of them: the lock. The beat-up carries the new pick to the fell, and the old loop's head
   // with it, always a little on the reed side of the new legs. `held` is where the old loop's head is.
-  const legsL = legs0 - 14.5, Hk = L.F - Math.round(1.2 * L.Q), reach = legs0 - 38, hold = legs0 - 11.5;
+  // The catch is far enough forward (legsL) that the old loop, at hold, sits behind the open latch, not in
+  // the hook: hook, latch, old loop, new legs, fell, in that order along the edge.
+  const legsL = legs0 - 28, Hk = L.F - Math.round(1.2 * L.Q), reach = legs0 - 38, hold = legs0 - 11.5;
   let hookY = Hk, latchOpen = 0, held = Hk;
   if (latch) {
-    if (th >= 50 && th < 120) { const k = ease(seg(th, 50, 120)); hookY = lerp(Hk, reach, k); held = lerp(Hk, hold, k); latchOpen = clamp(seg(th, 55, 95)); }
+    if (th >= 50 && th < 120) { const k = ease(seg(th, 50, 120)); hookY = lerp(Hk, reach, k); held = lerp(Hk, hold, k); latchOpen = clamp(seg(th, 50, 62)); }
     else if (th >= 120 && th < 200) { hookY = lerp(reach, legsL, ease(seg(th, 120, 150))); held = hold; latchOpen = 1; }
-    else if (th >= 200 && th < 230) { const k = ease(seg(th, 200, 230)); hookY = lerp(legsL, Hk, k); held = hold; latchOpen = 1 - clamp(seg(th, 203, 214)); }
+    else if (th >= 200 && th < 230) { const k = ease(seg(th, 200, 230)); hookY = lerp(legsL, Hk, k); held = hold; latchOpen = 1 - clamp(seg(th, 200, 207)); }
     else if (th >= 230) held = hold + (legs2 - legs0) * (L.F + L.Q - L.D - hold) / (L.F - legs0);
   }
   // the fabric: pairs already woven, newest first; age a sits a pairs below the fell
