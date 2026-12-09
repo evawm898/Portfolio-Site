@@ -95,6 +95,15 @@ export const placeNeedle = (x, y, sc, o = {}, rot = 0) => `<g transform="transla
 // shared player
 // ------------------------------------------------------------------------------------------------
 export const REDUCE = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+// numbered notes (Eva, Dec 9: "understandable as possible for the masses"): the page cites its sources as
+// small numbers that point to its Notes list. A card's text written with an inline "(source)" shows the
+// same number as that source's note, found by the note's data-cite.
+let NOTES = null;
+export function cite(html) {
+  if (typeof document === 'undefined') return html;
+  if (!NOTES) { NOTES = new Map(); document.querySelectorAll('.km-notes li[data-cite]').forEach(li => NOTES.set(li.dataset.cite, li.id.slice(2))); }
+  return html.replace(/ ?\(([^()]{2,220})\)/g, (m, t) => (NOTES.has(t) ? `<sup class="km-fn"><a href="#n-${NOTES.get(t)}">${NOTES.get(t)}</a></sup>` : m));
+}
 export const registry = {};
 export function makePlayer(name, el, { duration, render, loop = true, still = 0, onState } = {}) {
   const p = { name, t: still, playing: false, visible: false, userPaused: false, duration, rate: 1, raf: 0, frames: 0 };
@@ -634,7 +643,7 @@ function mountCompound(root) {
     render: t => {
       if (!three) return;
       const S = three.draw(t);
-      if (cap && cap.dataset.step !== String(S.step)) { cap.dataset.step = String(S.step); cap.textContent = SAY[S.step]; }
+      if (cap && cap.dataset.step !== String(S.step)) { cap.dataset.step = String(S.step); cap.innerHTML = cite(SAY[S.step]); }
       steps.forEach((b, i) => b.setAttribute('aria-current', String(i === S.step)));
     },
   });
@@ -976,7 +985,7 @@ function mountPath(root, key, { draw, stations, vb, player }) {
     sel = i;
     list.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.i === i && i >= 0)));
     if (i < 0) { go(full); card.innerHTML = el.dataset.intro || ''; }
-    else { const st = stations[i]; go(st.zoom); card.innerHTML = `<p class="km-card__h"><span class="n">${i + 1}</span>${st.name}</p><p>${st.text}</p>`; }
+    else { const st = stations[i]; go(st.zoom); card.innerHTML = `<p class="km-card__h"><span class="n">${i + 1}</span>${st.name}</p><p>${cite(st.text)}</p>`; }
     if (player) player.redraw();
   };
   list.addEventListener('click', e => { const b = e.target.closest('button'); if (b) choose(+b.dataset.i); });

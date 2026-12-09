@@ -13373,6 +13373,16 @@ How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`
   followed yarn reads. Every claim in the section was re-read against its source by a separate agent on Dec 9; keep its
   corrections (e.g. "usually" two guide bars, 4,400 rpm is the maker's rating, the raschel needle disagreement
   shown both ways).
+  **Section 10 in plain language (Eva, Dec 9: "understandable as possible for the masses"):** it opens with what a
+  reader can check for themselves (follow one yarn: across in weft, down and zigzagging in warp), then a still
+  "Follow one yarn" drawing (inline SVG, `.km-yp`, made by a script, no text inside it), then 10a "What you notice in
+  the fabric" (stretch, unravelling, uses), then Animation 8, then 10b "How the machine does it" (the machine detail),
+  10c tricot and raschel, 10d the table.
+  **Numbered notes, page-wide (same day):** every inline "(source)" in the page became a small number linking to
+  `#n-K` in the Notes list at the top of "Notes and Sources" (`ol.km-notes`, each `li` carrying the original
+  citation text in `data-cite`; the same citation reuses its number). Card and caption text built in JS keeps its
+  inline "(source)" in the source code and goes through `cite()` (knitting-machines.js) when it is shown, which
+  swaps in the matching note number; add a note to the list for any new citation a card uses, or it stays inline.
 
   **Speed slider on every animation (Eva, Dec 9: fast animations like the circular machine need a "how fast
   or slow" control).** `bindPlay` adds a Speed slider right after every Play button (steps 0.1×, 0.25×, 0.5×,

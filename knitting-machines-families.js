@@ -12,7 +12,7 @@
 // petrol only. PLAYBACK is Part 1's makePlayer: one rAF loop per drawing, on screen only, never
 // on its own under prefers-reduced-motion, every frame a pure function of time.
 import {
-  COL, YARNS, NEEDLE, needleMarkup, makePlayer, registry, bindPlay, REDUCE, load3D, reveal3D,
+  COL, YARNS, NEEDLE, needleMarkup, makePlayer, registry, bindPlay, REDUCE, load3D, reveal3D, cite,
   f1, clamp, lerp, ease, seg, txt, dashAttr, ring, miniLoop, WW, weftWarpAt, WARP_STEPS,
 } from './knitting-machines.js';
 
@@ -420,7 +420,7 @@ function mountXbed(root) {
       b += `<path d="M${fx},118 h-8 V372 h8" stroke="${COL.ink2}" stroke-width="1.4" fill="none"/>` + txt(fx - 12, 236, 'together', { anchor: 'end', size: 10 }) + txt(fx - 12, 222, 'rack', { anchor: 'end', size: 10 });
     }
     svg.innerHTML = b;
-    if (out) out.innerHTML = M.say;
+    if (out) out.innerHTML = cite(M.say);
     bs.forEach(x => x.setAttribute('aria-pressed', String(x.dataset.kmXbed === mode)));
     registry.xbed = { mode };
   };

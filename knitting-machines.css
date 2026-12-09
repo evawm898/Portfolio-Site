@@ -325,3 +325,23 @@ p.km-dim { font-size: 12.5px; }
 .km-3d--lens { aspect-ratio: 1 / 1; max-width: 220px; margin: 0 auto; border-radius: 50%; }
 @media (max-width: 600px) { .km-3d-pair { grid-template-columns: minmax(0, 1fr); } }
 .km-wale-mark { stroke: var(--km-turq); }
+
+/* §10 "follow one yarn": a still weft-vs-warp yarn path, the followed yarn in the 3D views' active teal */
+.km-yp { max-width: 40rem; --km-turq: #5ff0dc; }
+.km-yp svg { margin-top: 0.6rem; }
+.km-yp__dim { fill: none; stroke: var(--color-petrol); stroke-opacity: 0.4; stroke-width: 4.5; stroke-linecap: round; stroke-linejoin: round; }
+.km-yp__on { fill: none; stroke: var(--km-turq); stroke-width: 5.5; stroke-linecap: round; stroke-linejoin: round; }
+.km-yp__keys { display: grid; grid-template-columns: 1fr 1fr; gap: 1.2rem; margin-top: 0.4rem; }
+.km-yp__keys p { margin: 0; font-size: 13px; line-height: 1.55; color: var(--ink-dim); }
+.km-yp__keys b { display: block; color: var(--ink); font-weight: 500; }
+
+/* numbered notes: the page cites its sources as small numbers (Eva, Dec 9) */
+.km-fn { font-size: 0.72em; line-height: 0; vertical-align: super; margin-left: 0.12em; }
+.km-fn a { color: var(--petrol-bright); text-decoration: none; padding: 0 0.1em; }
+.km-fn a:hover, .km-fn a:focus-visible { text-decoration: underline; }
+.km-fn a:focus-visible { outline: 2px solid var(--petrol-bright); outline-offset: 1px; }
+.km-notes__intro { font-size: 13px; line-height: 1.6; color: var(--ink-dim); margin: 0 0 0.8rem; }
+.km-notes { margin: 0 0 2rem; padding-left: 2.2rem; display: grid; gap: 0.35rem; }
+.km-notes li { font-size: 12.5px; line-height: 1.6; color: var(--ink-dim); padding-left: 0.3rem; }
+.km-notes li::marker { color: var(--petrol-bright); }
+.km-notes li:target { color: var(--ink); background: rgba(47, 163, 163, 0.12); }
