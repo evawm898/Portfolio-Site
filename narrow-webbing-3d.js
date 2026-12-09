@@ -684,7 +684,7 @@ export function mountLoom3D(el, L, hooks, opts = {}) {
   // The chain hangs a little below the weft needle's path near the needle (the needle swings in over the
   // latch needle and the loop it holds) and comes back up to the cloth's own level a few picks down.
   const chainY = (ch, z) => lerp(ch.yd, ch.y, sstep((z - (F + 1.0)) / 5.0));
-  function chainLoop({ z1, y1, z2, q, zH, ch, headY, sinkY = 0, fall = [0.75, 0.85], corner = 0.65, spread = 1 }) {
+  function chainLoop({ z1, y1, z2, q, zH, ch, headY, sinkY = 0, fall = [0.75, 0.85], corner = 0.65, spread = 1, dip = null }) {
     const lo = z => chainY(ch, z) - CHAIN_H - sinkY, hi = z => chainY(ch, z) + CHAIN_H, hd = headY;
     const xN = xc - A_N - CR, rdir = q.x > xc + A_N + 0.05 ? 1 : -1, xF = xc + A_N + rdir * CR;
     const zB = z1(xN), zA = z2(xF);
@@ -708,7 +708,7 @@ export function mountLoom3D(el, L, hooks, opts = {}) {
     const u = arcLen(col), uT = u[u.length - 1], iA = col.indexOf(arc[7]), uH = iA >= 0 ? u[iA] : uT / 2;
     col.forEach((p, k) => {
       const sf = Math.min(u[k], uT - u[k]), sh = Math.abs(u[k] - uH);
-      p.y = lerp(hi(p.z), lerp(hd, lo(p.z), sstep((sh - fall[0]) / fall[1])), sstep(sf / corner));
+      p.y = lerp(hi(p.z), lerp(hd, lo(p.z), sstep((sh - fall[0]) / fall[1])) - (dip ? dip[0] * Math.exp(-(((sh - dip[1]) / dip[2]) ** 2)) : 0), sstep(sf / corner));
     });
     const y0 = col[0].y, y1e = col[col.length - 1].y;
     const run1 = alongX(xR, xN, z1, x => lerp(y1, y0, sstep((x - xR) / 0.9)), 0.1);
@@ -755,9 +755,19 @@ export function mountLoom3D(el, L, hooks, opts = {}) {
         const hk = held && st.latch ? sstep((st.th - 50) / 20) * (1 - sstep((st.th - 290) / 25)) : 0;
         // on the needle it is low: in the hook's throat, then over the stem; once the latch is open it rises
         // clear (the new loop comes in under it), and higher still while the hook passes under it at the knit
-        let hY = chainY(ch, zH) + CHAIN_H;
-        if (held && st.latch) hY = lerp(chainY(ch, zH) - CHAIN_H + 0.07 * sstep((st.th - 52) / 10), hY + sstep((st.th - 190) / 10) * (0.25 - 0.05 * sstep((st.th - 222) / 8)) * (1 - sstep((st.th - 262) / 12)), sstep((st.th - 120) / 30));
-        add(chainLoop({ z1: () => zB, y1: cY, z2: () => zA, q: V(xR, cY, zA), zH, ch, headY: hY, fall: [0.75 + 0.1 * hk, 0.85 - 0.4 * hk] }),
+        let hY = chainY(ch, zH) + CHAIN_H, dip = null;
+        if (held && st.latch) {
+          // ON THE NEEDLE the whole time (Eva, Dec 9): in the hook's throat; then, as the needle reaches
+          // forward, back over the open latch onto the stem just behind it, draped over the stem, its legs
+          // hanging down either side of it; up over the closing latch and the hook's top at the knit
+          const th = st.th, ay = latchY(ch);
+          const on = lerp(ay + LN.HR, ay + 0.41, sstep((th - 52) / 10));
+          const kn = hY + sstep((th - 190) / 10) * (0.25 - 0.05 * sstep((th - 222) / 8)) * (1 - sstep((th - 262) / 12));
+          hY = lerp(on, kn, sstep((th - 180) / 12));
+          const dr = sstep((th - 58) / 10) * (1 - sstep((th - 178) / 10));
+          if (dr > 0) dip = [0.62 * dr, 1.55, 0.75];
+        }
+        add(chainLoop({ z1: () => zB, y1: cY, z2: () => zA, q: V(xR, cY, zA), zH, ch, headY: hY, dip, fall: held && st.latch ? [lerp(0.75 + 0.1 * hk, 0.2, sstep((st.th - 58) / 10) * (1 - sstep((st.th - 178) / 10))), 0.85 - 0.4 * hk] : [0.75 + 0.1 * hk, 0.85 - 0.4 * hk] }),
           `${pre(k)}link:${p.g}`, `Knitted-edge loop of ${nth(a)}${lw}`,
           held && st.th < 214 ? 'the loop the latch needle knitted last cycle. It is on the needle: first in the hook, then, as the needle reaches forward past the weft, back over the latch onto the stem. At 5 Knit the needle draws back; this loop is held back, slides over the closed latch and off the hook, and the new loop is drawn through it.'
             : (C.mode === 'dw2' ? 'the tip of a hairpin. The newer loop beside it was pulled through it, so its head now lies over that loop’s two legs and that loop’s feet cross over its near leg: they cannot pull apart. Face and back loops alternate in this one chain, which links the two layers at this edge.'
@@ -820,7 +830,9 @@ export function mountLoom3D(el, L, hooks, opts = {}) {
         // (in the hook it stays low, in the throat, until the next cycle's knit has drawn it through)
         const hdN = chainY(ch, H) - CHAIN_H - 0.6 * sink;
         // in the hook it is pulled snug (narrow); the beat-up opens it out as every finished loop lies
-        const post = chainLoop({ z1: l1z, y1: yH(xR), z2: l2z, q, zH: H, ch, headY: hdN, sinkY: 0.6 * sink, corner: 0.65 - 0.4 * sink, spread: sstep((sl.th - 232) / 30) });
+        // while the last loop is draped on the stem, the new loop's legs dip under its head, beside the stem
+        const dN = st.latch ? 1 - sstep((sl.th - 184) / 10) : 0, hz = (st.held - sl.hookY) * K;
+        const post = chainLoop({ z1: l1z, y1: yH(xR), z2: l2z, q, zH: H, ch, headY: hdN, sinkY: 0.6 * sink, corner: 0.65 - 0.4 * sink, spread: sstep((sl.th - 232) / 30), dip: dN > 0 ? [0.7 * dN, hz + 0.3, 1.0] : null });
         const km = ease(seg(sl.th, 150, 168));
         if (km < 1) {
           // the catch: the tip leaves the eye for the hook. Morph the stretch beyond the far edge and the
@@ -832,7 +844,15 @@ export function mountLoom3D(el, L, hooks, opts = {}) {
           // the reed side of the new weft), down (the loop's legs inside the last loop's two legs), then
           // along to the hook under its head
           const k0 = sstep(km / 0.2), kx = sstep((km - 0.15) / 0.35), ky = sstep((km - 0.45) / 0.3), kz = sstep((km - 0.62) / 0.38);
-          const mv = (pt, q) => { const y0 = lerp(pt.y, Math.min(pt.y, nY - lerp(0.45, 0.7, sstep((pt.x - xP + 1.2) / 0.5))), k0); return V(lerp(pt.x, q.x, kx), lerp(y0, q.y, ky), lerp(pt.z, q.z, kz)); };
+          // (while the last loop is draped on the stem, the column runs in low, under its head, and only settles
+          // onto its place as it arrives along the needle)
+          const yLow = latchY(ch) + LN.HR - 0.7 * dN;
+          const mv = (pt, q) => {
+            const y0 = lerp(pt.y, Math.min(pt.y, nY - lerp(0.45, 0.7, sstep((pt.x - xP + 1.2) / 0.5))), k0);
+            const col = dN * (1 - sstep((Math.abs(q.x - xc) - 0.42) / 0.12));   // on the needle's column: one level, then its place
+            const yt = lerp(q.y, lerp(q.y, yLow, col), 1 - kz * kz);
+            return V(lerp(pt.x, q.x, kx), lerp(y0, yt, ky), lerp(pt.z, q.z, kz));
+          };
           // (the turn through the eye keeps a plain blend: it is still threaded through the ring)
           add(a.map((pt, i) => mv(pt, b[i]).lerp(pt.clone().lerp(b[i], km), sstep((i - 72) / 17))).concat(ta.map((pt, i) => pt.lerp(tb[i], km)).slice(1)), `${pre(k)}hp:loop`, `New loop on the latch needle${lw}`, 'the latch needle’s hook has taken the tip of the hairpin and draws it out of the needle’s eye.', null, k);
         } else {
@@ -1034,6 +1054,16 @@ export function mountLoom3D(el, L, hooks, opts = {}) {
     for (const pc of B.pieces) for (const p of pc.pts) { const d = p.distanceTo(c); if (d < best.d) best = { d, id: pc.id }; }
     return { d: +best.d.toFixed(3), id: best.id, heldZ: st.latch ? +((st.held - st.hookY) * K).toFixed(3) : null, latchEnd: +(LN.PIV[1] + LN.LL * Math.abs(Math.cos(LN.TH_O))).toFixed(3) };
   };
+  // ON THE NEEDLE, MEASURED: the gap between the latch needle's steel and the nearest knitted-edge loop
+  // (any chain loop or the new loop). A loop is on the needle the whole cycle, in the hook or on the
+  // stem just behind the latch, so this stays at touching (the push's margin) at every crank angle
+  const onNeedle = () => {
+    const B = v.model; if (!B) return null;
+    const S = B.solids.filter(o => /^Latch needle/.test(o.name));
+    let best = { gap: Infinity, id: null };
+    for (const pc of B.pieces) if (/link:|hp:loop/.test(pc.id)) for (const p of pc.pts) for (const o of S) { const g = o.dist(p) - FR; if (g < best.gap) best = { gap: g, id: pc.id }; }
+    return { gap: +best.gap.toFixed(3), id: best.id };
+  };
   if (dbl) {
     hooks[`${key}Throat`] = throat;
     hooks[`${key}Lock`] = lock;
@@ -1041,7 +1071,7 @@ export function mountLoom3D(el, L, hooks, opts = {}) {
     hooks[`${key}Clearance`] = clearanceNow; hooks[`${key}PartAt`] = partAt; hooks[`${key}View`] = v;
   } else {
     hooks.cycle3d = st => { v.st = st; v.mode = 'single'; v.render(); };
-    hooks.loomClearance = clearanceNow; hooks.loomPartAt = partAt; hooks.loomView = v; hooks.loomLock = lock; hooks.loomThroat = throat;
+    hooks.loomClearance = clearanceNow; hooks.loomPartAt = partAt; hooks.loomView = v; hooks.loomLock = lock; hooks.loomThroat = throat; hooks.loomOnNeedle = onNeedle;
   }
   return v;
 }

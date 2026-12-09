@@ -398,6 +398,25 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
     const shown = await page.$$eval('.nw3d', els => els.map(e => !e.hidden && e.getBoundingClientRect().height > 100));
     ok(await page.evaluate(() => window.__nw.has3d) && shown.length === 3 && shown.every(Boolean), `${w}px 3D: all three views load and show (${shown.join(', ')})`);
     ok(await page.$$eval('[data-nw="cycle"] svg.nw-top, [data-nw="planes"] svg.nw-planes__slice', s => s.every(x => x.innerHTML.length > 100)), `${w}px 3D: the 2D drawings stay beside it`);
+    // every 3D view has its own Pause / Play on its bar, and it drives the same player as the figure's Play
+    const pp = await page.evaluate(async () => {
+      const out = [];
+      for (const [fig, name] of [['cycle', 'cycle'], ['double', 'double'], ['planes', 'planes']]) {
+        const el = document.querySelector(`[data-nw="${fig}"]`), b = el.querySelector('.nw3d__bar [data-nw-play3d]'), main = el.querySelector('.km-controls [data-nw-play], [data-nw-play]'), p = window.__nw[name];
+        if (!b || !p) { out.push({ fig, ok: false }); continue; }
+        const t0 = p.t, was = p.playing, up = p.userPaused;
+        if (!p.playing) main.click();
+        await new Promise(r => setTimeout(r, 30));
+        const playing = p.playing, label1 = b.textContent;
+        b.click(); await new Promise(r => setTimeout(r, 30));
+        const paused = !p.playing, label2 = b.textContent;
+        b.click(); await new Promise(r => setTimeout(r, 30));
+        const again = p.playing; if (!was) { main.click(); p.userPaused = up; } p.seek(t0);
+        out.push({ fig, ok: playing && label1 === 'Pause' && paused && label2 === 'Play' && again });
+      }
+      return out;
+    });
+    ok(pp.length === 3 && pp.every(r => r.ok), `${w}px 3D: each 3D view has its own Pause / Play on its bar, driving the same animation (${pp.map(r => `${r.fig} ${r.ok}`).join(', ')})`);
     const lit = sel => page.$eval(sel, c => { const t = document.createElement('canvas'); t.width = c.width; t.height = c.height; const g = t.getContext('2d'); g.drawImage(c, 0, 0); const d = g.getImageData(0, 0, t.width, t.height).data; let n = 0; for (let i = 0; i < d.length; i += 16) if (d[i] + d[i + 1] + d[i + 2] > 120) n++; return n / (d.length / 16); });
     await center(page, '[data-nw="cycle"] .nw3d'); await settle(page);
     const stage = async n => { await page.click(`[data-nw="cycle"] [data-nw-stage="${n}"]`); await page.waitForTimeout(150); return page.evaluate(() => window.__nw.loom3d); };
@@ -453,6 +472,9 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
       const hk = await page.evaluate(() => { const nw = window.__nw, at = d => { nw.cycle.seek((d / 360 + 2) / 6); return nw.loomThroat(); }; return { rest: at(10), knit: at(240), end: at(330), catch: at(170) }; });
       ok(hk.rest.d < 0.06 && /link:/.test(hk.rest.id) && hk.knit.d < 0.06 && /hp:loop/.test(hk.knit.id) && hk.end.d < 0.06 && hk.catch.heldZ > hk.catch.latchEnd + 0.1,
         `${w}px 3D loom: the loop sits in the latch needle's hook (at rest ${hk.rest.d} from the throat's middle, after the knit ${hk.knit.d}) and the old loop waits behind the open latch at the catch (${hk.catch.heldZ} along the needle, latch ends at ${hk.catch.latchEnd})`);
+      const on = await page.evaluate(() => { const nw = window.__nw, out = []; for (let d = 0; d < 360; d += 5) { nw.cycle.seek((d / 360 + 2) / 6); out.push({ d, ...nw.loomOnNeedle() }); } return out; });
+      const far = on.reduce((m, r) => (r.gap > m.gap ? r : m), on[0]);
+      ok(far.gap < 0.1, `${w}px 3D loom: a loop is on the latch needle the whole cycle, in the hook or on the stem just behind the latch (largest gap from the steel ${far.gap} at ${far.d}°, every 5°)`);
       ok(cl.loom >= 0, `${w}px 3D loom: no yarn passes through another, through the weft needle or through the latch needle (smallest gap ${cl.loom} over a cycle, latch on and off${cl.loom < 0 ? ': ' + JSON.stringify(cl.at) : ''})`);
       ok(cl.band >= 0, `${w}px 3D band: no yarn passes through another at any setting (smallest gap ${cl.band}${cl.band < 0 ? ': ' + JSON.stringify(cl.bat) : ''})`);
     }

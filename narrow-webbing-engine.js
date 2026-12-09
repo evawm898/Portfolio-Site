@@ -106,7 +106,9 @@ export function cycleState(T, L, opts = {}) {
   // with it, always a little on the reed side of the new legs. `held` is where the old loop's head is.
   // The catch is far enough forward (legsL) that the old loop, at hold, sits behind the open latch, not in
   // the hook: hook, latch, old loop, new legs, fell, in that order along the edge.
-  const legsL = legs0 - 28, Hk = L.F - Math.round(1.2 * L.Q), reach = legs0 - 38, hold = legs0 - 11.5;
+  // The reach is only as far as the catch needs, so the old loop never goes further back along the stem
+  // than just behind the open latch: it stays on the needle, by the hook, the whole cycle (Eva, Dec 9).
+  const legsL = legs0 - 28, Hk = L.F - Math.round(1.2 * L.Q), reach = legs0 - 30, hold = legs0 - 11.5;
   let hookY = Hk, latchOpen = 0, held = Hk;
   if (latch) {
     if (th >= 50 && th < 120) { const k = ease(seg(th, 50, 120)); hookY = lerp(Hk, reach, k); held = lerp(Hk, hold, k); latchOpen = clamp(seg(th, 50, 62)); }

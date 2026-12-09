@@ -29,6 +29,17 @@ export function mountPlayback(root, figs) {
     wrap.innerHTML = `<span class="km-seg" role="group" aria-label="Speed">${RATES.map(([r, t]) => `<button type="button" class="km-btn" data-nw-speed="${r}" aria-pressed="${r === 1}" aria-label="Speed ${t}">${t}</button>`).join('')}</span>`
       + `<button type="button" class="km-btn" data-nw-step="-1" aria-label="Step back">&#9664;&#xFE0E; step</button><button type="button" class="km-btn" data-nw-step="1" aria-label="Step forward">step &#9654;&#xFE0E;</button>`;
     play.after(wrap);
+    // the 3D view's own Pause / Play, right on its bar, so it can be paused without scrolling down to the
+    // drawings' controls: it mirrors the figure's Play button, which stays the one owner of playback
+    const bar = $(el, '.nw3d__bar');
+    if (bar && !$(bar, '[data-nw-play3d]')) {
+      const b3 = document.createElement('button');
+      b3.type = 'button'; b3.className = 'km-btn nw3d__play'; b3.setAttribute('data-nw-play3d', '');
+      const sync = () => { b3.textContent = play.textContent; b3.setAttribute('aria-pressed', play.getAttribute('aria-pressed') || 'false'); };
+      b3.addEventListener('click', () => play.click());
+      new MutationObserver(sync).observe(play, { childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ['aria-pressed'] });
+      sync(); bar.prepend(b3);
+    }
     const rateBtns = $$(wrap, '[data-nw-speed]');
     wrap.addEventListener('click', e => {
       const b = e.target.closest('button'); if (!b) return;

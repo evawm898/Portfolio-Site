@@ -13269,6 +13269,18 @@ argument) it imports, never copies.
   of the 2D loop — so the loom/band clearance, the double-weft clearance and "pointing names it" were silently skipped
   while the summary said all checks passed. `!phone(w)` now; seven checks appeared (287). A check that never prints
   is not a pass: grep for its line.
+- **A loop is on the needle the WHOLE cycle (Eva, Dec 9: "it doesn't stay in the hook the entire way").** The needle
+  reaches forward only as far as the catch needs (`reach = legs0 − 30`, was −38), so the old loop slides back no further
+  than just past the open latch (1.65–1.85 along the needle, latch end 1.54; was 2.65). There it lies ON the stem
+  (`ay + 0.41`, touching) with its legs draped down either side (`chainLoop`'s `dip`), and the new loop's legs dip under
+  its head beside the stem until the knit lifts it over the hook. Gate: `loomOnNeedle()` — the gap from the steel to
+  the nearest chain loop stays under 0.1 at every 5° of the cycle. **Why the loop does not truly wrap the stem:** the
+  chain lies above the needle, so a loop over the stem is draped, not encircled. Hanging the chain below the needle was
+  built and measured (CHAIN_DROP 2.32) and is NOT consistent: the withdrawing weft needle carries leg 2 from above over
+  the new loop's own near leg, while the lock needs the new feet under the old legs — the yarn would pass through
+  itself (clearance −0.2 at 160–170°). A true wrap needs the needle above the cloth and a different chain law.
+- **Every 3D view has its own Pause / Play on its bar** (Eva, Dec 9), a mirror of the figure's Play button
+  (`mountPlayback` adds `[data-nw-play3d]`); the figure's button stays the one owner of playback.
 - **See through (Eva, Dec 8).** Every 3D view has toggles that draw a group (warp, binding warp, each weft, steel)
   see-through at opacity 0.16 (`material.userData.grp`, `v.setGhost`); a stop may set them, Reset clears them.
 - **Slow it down, zoom in, name it (Eva, Dec 8): `narrow-webbing-view.js`.** Speed (¼× ½× 1×) and step (one twelfth of a
