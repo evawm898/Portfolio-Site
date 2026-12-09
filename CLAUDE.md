@@ -13384,8 +13384,16 @@ How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`
   what is happening"; she pointed back to the MIT PDF's step images):** Hold, Transfer (Animation 3) and Animation
   6 draw their face-on fabric with `liveFabric` every frame, not `fabricPanel` per step. The needle line is fixed at
   the top, with the needles' tips drawn through the loops they hold (head behind the tip). A course being knitted
-  starts as yarn laid straight in the hooks, above and behind the old loops, and is drawn down through them (`g`,
-  from the needles' own `q`/`k` in Hold). Every course hangs level, as deep as its deepest wale, because the
+  is made the way `warpFabric` makes one (Dec 9, the bight knock-over, see Animation 8): the yarn is laid behind
+  the fabric inside each old loop's window, where that loop is widest; the needle reaches down through its old loop
+  (first `RG` of each wale's `g`, or the weft panel's `st.reach` from its bed cam) and its hook pulls a loop forward
+  and up through it, then the loop settles (`g` from the needles' own `q`/`k` in Hold). Until its needle knits, a
+  wale's old loop stays on the needle and stretches like a held one, so nothing jumps when the next wale is fed.
+  `liveFabric` returns `tips` and `fabricView` sets every rod from them (6.5 long). Measured in a Node harness over
+  600 frames: weft panel and a Hold-like sweep, no two yarns closer than touching, no yarn inside a needle. Known:
+  the decrease (a moved loop on its new needle, Transfer and Animation 6) still crowds the new loop on that needle
+  (closest about 0.1 at times, as before this change); its slanting side crosses where the new loop comes through,
+  and tuning knobs (shear cap, offsets) did not clear it: it needs the moved loop built round its new needle. Every course hangs level, as deep as its deepest wale, because the
   take-down pulls the whole width. A held wale or an emptied needle takes up the difference in the loop it still
   has, which stretches: the PDF's short-row drawing, with long held loops and straight courses under them. A moved
   loop follows the rig's own τ steps: it lifts back toward the back bed, leans one pitch as the bed racks, and comes
