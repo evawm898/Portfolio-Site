@@ -523,13 +523,13 @@ function mountGarment(root) {
       S.tubes.forEach(T => {
         b += ringOf(T.x0, T.x1, T.id, (1 - S.merge) * fade, S.si === 0 ? S.castOn : 1);
         const lx = (T.x0 + T.x1) / 2;
-        b += txt(lx, (ROW.bl + ROW.fl) / 2 + 4, `${T.id} &middot; ${T.name}`, { anchor: 'middle', size: 9.5, fill: COL.ink });
+        if (S.merge < 0.5) b += txt(lx, (ROW.bl + ROW.fl) / 2 + 4, `${T.id} &middot; ${T.name}`, { anchor: 'middle', size: 9.5, fill: COL.ink });   // one set of names at a time: they share a line with the yoke's
       });
     }
     if (S.merge > 0) {
       const m = S.si >= 4 ? S.merged : { x0: S.tubes[0].x0, x1: S.tubes[2].x1 };
       b += ringOf(m.x0, m.x1, 'A', S.merge * fade, 1 - S.boundOff);
-      b += txt((m.x0 + m.x1) / 2, (ROW.bl + ROW.fl) / 2 + 4, S.boundOff > 0 ? 'binding off' : 'one tube: the yoke', { anchor: 'middle', size: 9.5, fill: COL.ink });
+      if (S.merge >= 0.5) b += txt((m.x0 + m.x1) / 2, (ROW.bl + ROW.fl) / 2 + 4, S.boundOff > 0 ? 'binding off' : 'one tube: the yoke', { anchor: 'middle', size: 9.5, fill: COL.ink });
     }
     // the join: sleeve loops travel sideways through the upper beds (or, on 2 beds, the empty needles)
     if (S.j > 0 && S.j < 1) {

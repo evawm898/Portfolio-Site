@@ -246,9 +246,9 @@ function mountAnatomy(root) {
     // (the wale's mark sits under its number, clear of the head callout at the top)
     bw.innerHTML = `<path class="km-wale-mark" d="M${f1(cx - 9)},${f1(yBase + J.L / 2 + 22)} H${f1(cx + 9)}" fill="none" stroke-width="1.6" stroke-dasharray="4 2"/>`;
     const cn = COURSES - sel.c, wn = sel.k + 1, nth = n => n + (['th', 'st', 'nd', 'rd'][n] || 'th');
-    out.innerHTML = `<span class="km-count"><i class="km-key km-key--loop"></i>This loop sits at <b>wale ${wn}, course ${cn}</b>. ` +
-      `<i class="km-key km-key--wale"></i>Count wales across, from the left: each column of V&rsquo;s is one wale, so it is the ${nth(wn)} column. ` +
-      `<i class="km-key km-key--course"></i>Count courses down, from the top (the newest row, still on the needles): each row of heads is one course, so it is the ${nth(cn)} row. ` +
+    out.innerHTML = `<span class="km-count"><i class="km-swatch km-swatch--loop"></i>This loop sits at <b>wale ${wn}, course ${cn}</b>. ` +
+      `<i class="km-swatch km-swatch--wale"></i>Count wales across, from the left: each column of V&rsquo;s is one wale, so it is the ${nth(wn)} column. ` +
+      `<i class="km-swatch km-swatch--course"></i>Count courses down, from the top (the newest row, still on the needles): each row of heads is one course, so it is the ${nth(cn)} row. ` +
       `A course follows the thread across; a wale follows each loop through the one below it.</span>`;
   };
   const pick = (c, k) => { sel = c == null ? null : { c, k }; paint(); };
@@ -479,8 +479,9 @@ function mountKnitCycle(root) {
     // labels
     const ow = showOldRing ? toWorld(14, st.oldY) : { x: oldW.x + 12, y: oldW.y };
     b += txt(ow.x + 4, ow.y + 4, st.failed ? 'old loop: riding up' : 'old loop', { fill: COL.ink, size: 10 });
-    if (st.fed && !st.failed) { const nw = toWorld(-12, st.newY); b += txt(nw.x - 4, nw.y + 4, 'new yarn', { fill: COL.ink, size: 10, anchor: 'end' }); }
-    b += txt(16, VB.h - 50, 'front bed', { size: 9.5 }) + txt(VB.w - 12, G.y + 150, 'back bed', { size: 9.5, anchor: 'end' }) + txt(G.x - 20, G.y - 16, 'knock-over line &rarr;', { size: 9, anchor: 'end' });
+    let koOp = 1;   // the knock-over label fades while the new yarn's label passes through its line
+    if (st.fed && !st.failed) { const nw = toWorld(-12, st.newY); b += txt(nw.x - 4, nw.y + 4, 'new yarn', { fill: COL.ink, size: 10, anchor: 'end' }); koOp = clamp((Math.abs(nw.y + 4 - (G.y - 16)) - 10) / 8); }
+    b += txt(16, VB.h - 50, 'front bed', { size: 9.5 }) + txt(VB.w - 12, G.y + 150, 'back bed', { size: 9.5, anchor: 'end' }) + (koOp > 0 ? `<g opacity="${f1(koOp)}">${txt(G.x - 20, G.y - 16, 'knock-over line &rarr;', { size: 9, anchor: 'end' })}</g>` : '');
     b += txt(14, 22, `${sg.n} &middot; ${sg.name.toUpperCase()}`, { fill: COL.petrol, size: 11, ls: '0.1em' });
     if (st.failed) b += txt(14, 40, '&#x2715; no stitch', { fill: COL.ink, size: 11 });
     if (three) three.draw(t); else svg.innerHTML = b;
@@ -801,7 +802,7 @@ function mountCarrier(root) {
     for (let i = 0; i < N; i++) { const x = needleX(i); b += `<path d="M${x},${tvY + 18} v10 M${x},${tvY + 50} v10" stroke="${COL.dim}" stroke-width="1.2"/>`; }
     b += `<path d="M${X0 - 30},${tvY + 39} H${X0 + N * PITCH + 10}" stroke="${COL.lineStrong}" stroke-width="1" stroke-dasharray="3 2"/>`;
     b += txt(X0 + N * PITCH + 4, tvY + 26, 'back bed', { size: 8.5 }) + txt(X0 + N * PITCH + 4, tvY + 62, 'front bed', { size: 8.5 });
-    b += `<rect x="${f1(carX - 46)}" y="${tvY + 6}" width="92" height="66" rx="4" fill="none" stroke="${COL.ink2}" stroke-width="1.4"/>` + txt(carX, tvY + 84, 'carriage (cams inside)', { anchor: 'middle', size: 8.5 });
+    b += `<rect x="${f1(carX - 46)}" y="${tvY + 6}" width="92" height="66" rx="4" fill="none" stroke="${COL.ink2}" stroke-width="1.4"/>` + txt(Math.max(carX, 150), tvY + 1, 'carriage (cams inside)', { anchor: 'middle', size: 8.5 });   // above the box: below it, the front view's carrier letter rises into it
     // carriers on the rail: which are coupled this pass and where the idle ones are parked
     const carriers = [];
     if (mode === 'stripes') {

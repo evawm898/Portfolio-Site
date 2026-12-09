@@ -203,7 +203,10 @@ export function makeView(host, cam, o = {}) {
     const sx = (q.x + 1) / 2 * v.cw, sy = (1 - q.y) / 2 * v.ch;
     const on = show && v.labels && q.z < 1 && Math.abs(q.x) < 1.02 && Math.abs(q.y) < 1.02;
     L.g.style.display = on ? '' : 'none';
+    L.on = on;
     if (!on) return;
+    L.seq = ++labSeq;
+    if (!settleQ) { settleQ = true; queueMicrotask(settle); }
     const sc = clamp(v.cw / 560, 0.55, 1);
     let tx = sx + dx * sc, ty = sy + dy * sc;
     tx = clamp(tx, 6, v.cw - 6); ty = clamp(ty, 14, v.ch - 6);
@@ -216,7 +219,42 @@ export function makeView(host, cam, o = {}) {
     const w = L.txt.getComputedTextLength ? L.txt.getComputedTextLength() : 0;
     if (anchor === 'end' && tx - w < 4) L.txt.setAttribute('x', 4 + w);
     if (anchor === 'start' && tx + w > v.cw - 4) L.txt.setAttribute('x', v.cw - 4 - w);
+    L.ty = ty; L.dy = dy;
   };
+  // no two labels on top of each other, and none over the view's corner caption (Eva, Dec 9: "messy
+  // text that overlaps"). After a frame's labels are set, they are placed in the order they were
+  // set: a label that would overlap one already placed, or the caption, slides up or down to the
+  // nearest clear row (first away from its dot), and its leader follows. Every frame starts again
+  // from each label's own position, so nothing drifts.
+  let labSeq = 0, settleQ = false;
+  const vt = host.querySelector('.km-3d__vt');
+  function settle() {
+    settleQ = false;
+    const live = Object.values(LAB).filter(L => L.on && L.g.style.display !== 'none').sort((a, b) => a.seq - b.seq);
+    if (live.length === 0) return;
+    const placed = [];
+    if (vt && vt.offsetParent) {
+      const a = vt.getBoundingClientRect(), h = svg.getBoundingClientRect();
+      placed.push({ l: a.left - h.left - 3, r: a.right - h.left + 3, t: a.top - h.top - 3, b: a.bottom - h.top + 3 });
+    }
+    const hit = (A, B) => A.l < B.r && B.l < A.r && A.t < B.b && B.t < A.b;
+    for (const L of live) {
+      L.txt.setAttribute('y', L.ty);
+      const bb = L.txt.getBBox();
+      const box = { l: bb.x - 3, r: bb.x + bb.width + 3, t: bb.y - 2, b: bb.y + bb.height + 2 };
+      const step = bb.height + 3, dir = L.dy < 0 ? -1 : 1;
+      let shift = 0;
+      if (placed.some(P => hit(box, P))) {
+        for (let k = 1; k <= 8 && !shift; k++) for (const sg of [dir, -dir]) {
+          const d = sg * k * step, B = { l: box.l, r: box.r, t: box.t + d, b: box.b + d };
+          if (B.t < 2 || B.b > v.ch - 2) continue;
+          if (!placed.some(P => hit(B, P))) { shift = d; break; }
+        }
+      }
+      if (shift) { L.txt.setAttribute('y', L.ty + shift); L.line.setAttribute('y2', L.ty + shift + (L.dy < 0 ? 4 : -12)); }
+      placed.push({ l: box.l, r: box.r, t: box.t + shift, b: box.b + shift });
+    }
+  }
   v.hideLabels = () => Object.values(LAB).forEach(L => { L.g.style.display = 'none'; });
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => {
     const w0 = v.w, h0 = v.h; v.resize();

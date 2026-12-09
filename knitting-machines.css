@@ -78,10 +78,10 @@ p.km-dim { font-size: 12.5px; }
 .km-loop.is-course { stroke: var(--color-petrol); stroke-dasharray: 2 4.5; }
 .km-loop.is-wale { stroke: var(--km-turq); stroke-dasharray: 9 4; }
 .km-loop.is-both { stroke: var(--color-indigo); stroke-width: 6.5; }
-.km-key { display: inline-block; width: 1.6em; height: 0; vertical-align: middle; margin: 0 0.35em 0 0.1em; border-top: 2px dashed; }
-.km-key--course { border-top: 2px dotted var(--color-petrol); }
-.km-key--wale { border-top-color: var(--km-turq); }
-.km-key--loop { border-top: 3px solid var(--color-indigo); }
+.km-swatch { display: inline-block; width: 1.6em; height: 0; vertical-align: middle; margin: 0 0.35em 0 0.1em; border-top: 2px dashed; }
+.km-swatch--course { border-top: 2px dotted var(--color-petrol); }
+.km-swatch--wale { border-top-color: var(--km-turq); }
+.km-swatch--loop { border-top: 3px solid var(--color-indigo); }
 .km-hits path { pointer-events: stroke; }
 .km-gauge { max-width: 30rem; }
 

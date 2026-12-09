@@ -13338,6 +13338,20 @@ How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`
   the left, so the carrier runs toward −x (pass 1), and the four cut views are hidden. Back needles that do not
   transfer are ghosted. Each needle's label adds what the new yarn did ("pulled through the old loop", "beside the
   old loop, not through it", …). Durations: cycle 14 s, actions 16 s, hold 10 s, transfer 12 s.
+  **No overlapping text (Eva, Dec 9: "a lot of points with messy text that overlaps").** Three causes, all fixed:
+  (1) `.km-key` was two rules: the note paragraph (border-left) and Diagram A's inline legend swatch (1.6em wide,
+  0 high), so the three `p.km-key` notes (after Animations 2, 6, 7) rendered one word per line over the next
+  section. The swatch is now `.km-swatch`; never reuse a class name for an unrelated element. (2) 3D labels
+  (`v.lab`) were placed independently: `settle()` in makeView now runs once per frame (a microtask queued by
+  the first label set) and slides any label that would overlap an earlier one, or the `.km-3d__vt` corner
+  caption, up or down to the nearest clear row; its leader follows; positions restart from each label's own
+  every frame. (3) 2D fallbacks: Animation 4's "carriage (cams inside)" sits above its box (the front view's
+  carrier letter rose into it below); Animation 7's tube names and "one tube: the yoke" share a line, so only
+  one set shows at a time; Animation 1's "knock-over line" label fades while "new yarn" passes through it.
+  Audits (scratchpad, rebuild if lost): every HTML text line box vs every other, text in a column under 6em,
+  and every SVG text pair, at 1440/1280/1024/768/390, plus each player sampled at 30–40 times, with 3D on and
+  with `--disable-3d-apis`. All report zero.
+
   **Speed slider on every animation (Eva, Dec 9: fast animations like the circular machine need a "how fast
   or slow" control).** `bindPlay` adds a Speed slider right after every Play button (steps 0.1×, 0.25×, 0.5×,
   0.75×, 1×, 1.5×, 2×; default 1×). It sets `p.rate` on each player it binds (both Animation 3 panels share
