@@ -84,8 +84,10 @@ def test_rotated_90_fixture_detects_horizontal(client, name):
 # Through the shipped route, i.e. on the JPEG-re-encoded bytes the sweep uploads. On the raw rotated pixels
 # three of these read differently (knit_02 unsure, knit_05 horizontal, knit_06 vertical): at 15 degrees the
 # per-area comparison sits at the noise floor, which is the finding, not a tuning target.
+# teal: unsure before whole-photo straightening; its 15 degree tilt is straightened now (estimate -14.0) and both
+# areas vote "vertical", which is right.
 ROT15_EXPECTED = {
-    "jersey": "vertical", "teal": None, "knit_01": "vertical", "knit_02": "horizontal", "knit_05": "vertical",
+    "jersey": "vertical", "teal": "vertical", "knit_01": "vertical", "knit_02": "horizontal", "knit_05": "vertical",
     "knit_06": None, "knit_08": "vertical", "knit_09": None, "synth_jersey": "vertical",
     "synth_garter": "horizontal", "synth_rib": "vertical",
 }
