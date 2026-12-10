@@ -4296,9 +4296,23 @@ by tilt correction alone — **stop condition 4**.
   criteria), which is a change to the proposer and to coordinate mapping, not to the reach.
 - *Gating on the shipped reach* (use the new estimate only past ±6°): every real fixture's per-area estimate
   scatters by up to ±5°, so the gate would sit on the data (knit_02 upright reads 6.0–7.75°) — a threshold, not a
-  mechanism.
+  mechanism. **Superseded for the next PR by Eva's ruling below**: the gate there acts on a fabric-only estimate,
+  which reads knit_02's fabric at 0° (measured on the fabric part of the same areas); that the fabric-only estimate
+  stays inside the reach on every upright and rotated-90° area is the first thing that PR has to measure.
 - *Detection unsure under tilt* (re-vote each area rotated by ±6°, keep it only if all agree): measured on the same
   areas it makes three upright fixtures unsure and still leaves the garter wrong at ±5°. Not proposed.
+
+**Rulings (Eva, 2026-12-10), on this PR:**
+- **The garter's mis-detection under tilt is deferred** until there is a real garter photo with a hand count and
+  Eva's ruling on what a garter course is. Fixing it on the synthetic garter alone would tune the detector to the
+  renderer. Its pins (`KNOWN_TILT_DETECTION_WRONG`, and the garter's tilt rows in `KNOWN_SILENT`) stay as measured.
+- **The ruler pre-fill offered on the tilted synthetic jersey**, which has no ruler, is a known leak in the #449
+  pre-fill gate (`justify_ruler_calibration`). It is pinned (`KNOWN_PREFILL_ADDED`, four silent cells) and not yet
+  targeted.
+- **The next PR is whole-photo straightening with the spectral estimate**: the tilt estimated on fabric only, the
+  photo straightened before areas are proposed (coordinates mapped back), firing only beyond the existing ±6°
+  local reach so that `_normalize_rotation` keeps every tilt inside it. Its baseline is this PR's tilt rows and the
+  whole-photo oracle above (`python tools/tilt_diagnosis.py oracle photo`).
 
 ## Deploying the backend to Render
 
