@@ -47,6 +47,12 @@ class ProposedRoiOut(BaseModel):
     texture_consistency: float
     brightness_score: float
     periodicity_consistency: float = 0.5
+    # The area's four corners in the UPLOADED photo's pixels (top-left,
+    # top-right, bottom-right, bottom-left of the area as proposed). Equal to
+    # the plain rectangle unless the photo was straightened (StraightenOut),
+    # in which case x/y/width/height are in the straightened frame and these
+    # are where that square lies, tilted, on the photo the user uploaded.
+    corners_px: List[List[float]] = Field(default_factory=list)
 
 
 class OrientationVoteOut(BaseModel):
@@ -58,9 +64,36 @@ class OrientationVoteOut(BaseModel):
     vote: Optional[Orientation] = None       # None: this area carried no signal
 
 
+class StraightenOut(BaseModel):
+    """
+    A photo tilted beyond the per-area correction's reach is straightened as a
+    whole before areas are proposed (analysis.gauge_analysis.straighten_photo).
+    When this is present on a response, EVERY pixel coordinate in that
+    response (areas, line positions, loop centres, match positions) is in the
+    straightened photo's frame, `width` x `height` pixels; `to_original` is
+    the 2x3 affine [[a, b, c], [d, e, f]] taking a straightened-frame point
+    (x, y) to the uploaded photo: (a*x + b*y + c, d*x + e*y + f). The page
+    draws through it, and sends `deg` back as `straighten_deg` so later
+    requests work in the same frame. Calibration points are never in this
+    frame: they stay in the uploaded photo's pixels.
+    """
+
+    deg: float
+    width: int
+    height: int
+    to_original: List[List[float]]
+
+
 class ProposeRoisResponse(BaseModel):
     success: bool
     message: str = ""
+    # The fabric's tilt as estimated on the whole photo (degrees; the rotation
+    # that would square it), whether or not it was acted on; None = no fabric
+    # to read. `straighten` is set only when that tilt is beyond the per-area
+    # correction's reach -- see StraightenOut.
+    photo_tilt_deg: Optional[float] = None
+    straighten: Optional[StraightenOut] = None
+    straighten_message: str = ""
     rois: List[ProposedRoiOut] = Field(default_factory=list)
     window_size_px: Optional[int] = None
     pixels_per_mm: Optional[float] = None
@@ -339,6 +372,9 @@ class AnalyzeResponse(BaseModel):
     # native (see RoiMeasurementOut); None / 1.0 = analysed on its own pixels.
     analysis_px_per_inch: Optional[float] = None
     analysis_scale: float = 1.0
+    # Set when the request named a `straighten_deg`: every pixel coordinate
+    # above is then in the straightened photo's frame (see StraightenOut).
+    straighten: Optional[StraightenOut] = None
 
 
 class RepeatMatchOut(BaseModel):
@@ -368,6 +404,8 @@ class RepeatMatchOut(BaseModel):
     template_width_px: float = 0.0
     template_height_px: float = 0.0
     seed_period_px: float = 0.0
+    # Set when the request named a `straighten_deg` (see StraightenOut).
+    straighten: Optional[StraightenOut] = None
 
 
 class RulerCalibrationOut(BaseModel):

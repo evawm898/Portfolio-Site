@@ -262,6 +262,12 @@
     rois: [], // [{id, label, x, y, width, height, source: "auto"|"manual"}] in natural coords --
               // all measurement areas shown/edited on the "Review Measurement Areas" step.
     proposedRois: [], // snapshot of the last auto-proposal, so "Reset to Proposed" doesn't need a re-fetch
+    straighten: null, // null, or /propose-rois's `straighten` ({deg, width, height, to_original}) when the photo is
+                      // tilted beyond the per-area correction's reach. While set, every measurement object
+                      // (areas, result lines, loop centres, the repeat box, the grid box) is held in the
+                      // STRAIGHTENED frame's pixels and drawn through withFrame/frameToNatural below, so it
+                      // lands, tilted, on the right fabric of the photo as uploaded. Calibration points are
+                      // never in that frame: they stay natural.
     selectedRoiId: null,
     roiAddMode: false, // true while "Add Measurement Area" is armed -- next drag draws a new box
     roiDrag: null, // active drag interaction descriptor: {mode: "create"|"move"|"resize", roiId, ...}
@@ -474,6 +480,110 @@
 
   function clamp(v, lo, hi) {
     return Math.max(lo, Math.min(hi, v));
+  }
+
+  // --- The straightened frame ---------------------------------------------
+  //
+  // A photo tilted beyond the analyser's per-area correction is measured on
+  // a straightened copy (rotated about its centre, cropped to photo only --
+  // the backend's straighten_photo). The page keeps showing the photo AS
+  // UPLOADED; what changes is the coordinate frame the measurement objects
+  // live in. `state.straighten.to_original` is the one transform, a 2x3
+  // affine from the straightened frame to natural pixels, and these helpers
+  // are its only readers:
+  //   * drawing: withFrame(draw) applies it to the canvas, so the existing
+  //     drawing code (naturalToDisplay + getScale on frame coordinates)
+  //     paints each box/line/dot rotated into place;
+  //   * pointers: displayToFrame / displayToFrameDisplay take a pointer
+  //     position back into the frame before any hit-test or drag;
+  //   * DOM anchors: frameToDisplay.
+  // With no straightening every one of them is the identity, so an upright
+  // photo behaves exactly as before.
+  function frameSize() {
+    return state.straighten
+      ? { width: state.straighten.width, height: state.straighten.height }
+      : { width: state.naturalWidth, height: state.naturalHeight };
+  }
+
+  function frameToNatural(pt) {
+    if (!state.straighten) return { x: pt.x, y: pt.y };
+    const [[a, b, c], [d, e, f]] = state.straighten.to_original;
+    return { x: a * pt.x + b * pt.y + c, y: d * pt.x + e * pt.y + f };
+  }
+
+  function naturalToFrame(pt) {
+    if (!state.straighten) return { x: pt.x, y: pt.y };
+    const [[a, b, c], [d, e, f]] = state.straighten.to_original;
+    const det = a * e - b * d;
+    const dx = pt.x - c;
+    const dy = pt.y - f;
+    return { x: (e * dx - b * dy) / det, y: (a * dy - d * dx) / det };
+  }
+
+  function frameToDisplay(pt) {
+    return naturalToDisplay(frameToNatural(pt));
+  }
+
+  // A raw display point, as the frame's own display px (what naturalToDisplay
+  // returns for a frame coordinate) -- the space hit-tests compare in.
+  function displayToFrameDisplay(pt) {
+    if (!state.straighten) return pt;
+    const s = getScale() || 1;
+    const fpt = naturalToFrame({ x: pt.x / s, y: pt.y / s });
+    return { x: fpt.x * s, y: fpt.y * s };
+  }
+
+  // A raw display point as a frame coordinate, clamped to the frame.
+  function displayToFrame(pt) {
+    const s = getScale() || 1;
+    const fpt = naturalToFrame({ x: pt.x / s, y: pt.y / s });
+    const size = frameSize();
+    return { x: clamp(fpt.x, 0, size.width), y: clamp(fpt.y, 0, size.height) };
+  }
+
+  function withFrame(draw) {
+    if (!state.straighten) {
+      draw();
+      return;
+    }
+    const s = getScale();
+    const [[a, b, c], [d, e, f]] = state.straighten.to_original;
+    ctx.save();
+    ctx.transform(a, d, b, e, c * s, f * s);
+    try {
+      draw();
+    } finally {
+      ctx.restore();
+    }
+  }
+
+  // Adopt (or drop) a straightening. The grid box is the one frame object
+  // that can exist before areas are proposed, so it is carried across by
+  // its centre; a half-drawn repeat box is dropped.
+  function setStraighten(next) {
+    const box = state.gridBox;
+    let centreNatural = null;
+    let side = 0;
+    if (box.x !== null && box.y !== null) {
+      const spec = gridBoxSpec();
+      side = spec ? spec.sidePx : 0;
+      centreNatural = frameToNatural({ x: box.x + side / 2, y: box.y + side / 2 });
+    }
+    state.straighten = next || null;
+    if (centreNatural) {
+      const c = naturalToFrame(centreNatural);
+      const size = frameSize();
+      box.x = clamp(c.x - side / 2, 0, Math.max(0, size.width - side));
+      box.y = clamp(c.y - side / 2, 0, Math.max(0, size.height - side));
+    }
+    state.repeatMark.box = null;
+    const hint = document.getElementById("roiStraightenHint");
+    if (hint) {
+      hint.hidden = !state.straighten;
+      hint.textContent = state.straighten
+        ? `This photo looks tilted by about ${Math.abs(state.straighten.deg).toFixed(0)}°, so it is measured straightened: the measurement areas are drawn tilted to follow the fabric.`
+        : "";
+    }
   }
 
   function eventToDisplayPoint(evt) {
@@ -889,17 +999,22 @@
       drawCalibration();
       positionCalPopup(); // keep the distance-entry popup pinned to the points under pan/zoom/resize
     } else if (state.currentStep === "roi") {
-      drawRoi(true);
+      withFrame(() => drawRoi(true));
     } else if (state.currentStep === "orientation" || state.currentStep === "analyze") {
-      drawRoi(false);
+      withFrame(() => drawRoi(false));
     } else if (state.currentStep === "results") {
-      drawRoi(false);
-      drawResultOverlay();
-      drawRepeatMarkBox();
+      withFrame(() => {
+        drawRoi(false);
+        drawResultOverlay();
+        drawRepeatMarkBox();
+      });
     }
     // Drawn last (on top of everything else) on whichever step it's
-    // available in -- see updateGridBoxUI / gridBoxControls.
-    drawGridBox();
+    // available in -- see updateGridBoxUI / gridBoxControls. Every
+    // measurement object above and the grid box are in the straightened
+    // frame when the photo was straightened (see withFrame); the
+    // calibration points are not.
+    withFrame(drawGridBox);
     positionGridBoxPanel();
   }
 
@@ -1579,6 +1694,7 @@
   }
 
   function resetRoiUI() {
+    setStraighten(null);
     state.rois = [];
     state.proposedRois = [];
     state.selectedRoiId = null;
@@ -1627,10 +1743,11 @@
 
   function ensureGridBoxPosition(spec) {
     if (state.gridBox.x !== null && state.gridBox.y !== null) return;
-    const cx = state.naturalWidth / 2 + spec.sidePx * 0.6;
-    const cy = state.naturalHeight / 2 + spec.sidePx * 0.6;
-    state.gridBox.x = clamp(cx - spec.sidePx / 2, 0, Math.max(0, state.naturalWidth - spec.sidePx));
-    state.gridBox.y = clamp(cy - spec.sidePx / 2, 0, Math.max(0, state.naturalHeight - spec.sidePx));
+    const size = frameSize();
+    const cx = size.width / 2 + spec.sidePx * 0.6;
+    const cy = size.height / 2 + spec.sidePx * 0.6;
+    state.gridBox.x = clamp(cx - spec.sidePx / 2, 0, Math.max(0, size.width - spec.sidePx));
+    state.gridBox.y = clamp(cy - spec.sidePx / 2, 0, Math.max(0, size.height - spec.sidePx));
   }
 
   function pointInGridBoxDisplay(displayPt, spec) {
@@ -1707,8 +1824,9 @@
       const oldSide = GRID_BOX_UNIT_MM[state.gridBox.unit === "in" ? "cm" : "in"] * spec.ppm;
       const cx = state.gridBox.x + oldSide / 2;
       const cy = state.gridBox.y + oldSide / 2;
-      state.gridBox.x = clamp(cx - spec.sidePx / 2, 0, Math.max(0, state.naturalWidth - spec.sidePx));
-      state.gridBox.y = clamp(cy - spec.sidePx / 2, 0, Math.max(0, state.naturalHeight - spec.sidePx));
+      const size = frameSize();
+      state.gridBox.x = clamp(cx - spec.sidePx / 2, 0, Math.max(0, size.width - spec.sidePx));
+      state.gridBox.y = clamp(cy - spec.sidePx / 2, 0, Math.max(0, size.height - spec.sidePx));
     }
     updateGridBoxUI();
     render();
@@ -1724,7 +1842,7 @@
     const rect = canvas.getBoundingClientRect();
     const zoom = state.view.zoom || 1;
     const anchor = { x: state.gridBox.x + GRID_BOX_UNIT_MM[state.gridBox.unit] * spec.ppm / 2, y: state.gridBox.y + GRID_BOX_UNIT_MM[state.gridBox.unit] * spec.ppm };
-    const disp = naturalToDisplay(anchor);
+    const disp = frameToDisplay(anchor);
     gridBoxPanel.style.left = `${rect.left + disp.x * zoom}px`;
     gridBoxPanel.style.top = `${rect.top + disp.y * zoom}px`;
   }
@@ -1914,6 +2032,7 @@
   // computer measures," never "computer removes human control," so a
   // failed proposal is a degraded starting point, not a dead end.
   async function proposeMeasurementAreas() {
+    setStraighten(null); // a new proposal decides afresh whether this photo is measured straightened
     state.rois = [];
     state.proposedRois = [];
     state.selectedRoiId = null;
@@ -1976,6 +2095,11 @@
         }
         throw err;
       }
+
+      // A photo tilted beyond the per-area correction's reach comes back with
+      // `straighten`: the areas below (and everything measured from them) are
+      // then in the straightened frame -- see setStraighten / withFrame.
+      setStraighten(data.straighten || null);
 
       const proposed = (data.rois || []).map((r) => ({
         id: nextRoiId(),
@@ -2085,8 +2209,8 @@
       if (spec) {
         ensureGridBoxPosition(spec);
         const dispPt = eventToDisplayPoint(evt);
-        if (pointInGridBoxDisplay(dispPt, spec)) {
-          const natPt = displayToNatural(dispPt);
+        if (pointInGridBoxDisplay(displayToFrameDisplay(dispPt), spec)) {
+          const natPt = displayToFrame(dispPt);
           state.gridBox.dragging = true;
           state.gridBox.dragOffset = { dx: natPt.x - state.gridBox.x, dy: natPt.y - state.gridBox.y };
           canvas.setPointerCapture(evt.pointerId);
@@ -2097,7 +2221,7 @@
     }
 
     if (state.currentStep === "results" && state.repeatMark.active) {
-      const pt = displayToNatural(eventToDisplayPoint(evt));
+      const pt = displayToFrame(eventToDisplayPoint(evt));
       state.repeatMark.dragging = true;
       state.repeatMark.anchor = pt;
       state.repeatMark.box = { x: pt.x, y: pt.y, width: 0, height: 0 };
@@ -2134,7 +2258,12 @@
     }
 
     if (state.currentStep === "roi") {
-      const dispPt = eventToDisplayPoint(evt);
+      // Areas live in the straightened frame when the photo was straightened:
+      // `dispPt` is the pointer in that frame's display px (for hit-tests),
+      // `framePt` the same pointer as a frame coordinate.
+      const rawPt = eventToDisplayPoint(evt);
+      const dispPt = displayToFrameDisplay(rawPt);
+      const framePt = displayToFrame(rawPt);
       canvas.setPointerCapture(evt.pointerId);
 
       if (!state.roiAddMode) {
@@ -2158,7 +2287,7 @@
             state.roiDrag = {
               mode: "move",
               roiId: r.id,
-              startNatural: displayToNatural(dispPt),
+              startNatural: framePt,
               startRoi: { ...r },
             };
             updateRoiUI();
@@ -2176,7 +2305,7 @@
       }
 
       // Add mode: start drawing a brand-new labeled rectangle.
-      const startNatural = displayToNatural(dispPt);
+      const startNatural = framePt;
       const newRoi = {
         id: nextRoiId(),
         label: nextRoiLabel(),
@@ -2196,7 +2325,7 @@
 
   canvas.addEventListener("pointermove", (evt) => {
     if (state.currentStep !== "results" || !state.repeatMark.dragging) return;
-    const pt = displayToNatural(eventToDisplayPoint(evt));
+    const pt = displayToFrame(eventToDisplayPoint(evt));
     state.repeatMark.box = normalizeRect(state.repeatMark.anchor, pt);
     render();
   });
@@ -2217,8 +2346,7 @@
 
   canvas.addEventListener("pointermove", (evt) => {
     if (state.currentStep !== "roi" || !state.roiDrag) return;
-    const dispPt = eventToDisplayPoint(evt);
-    const natPt = displayToNatural(dispPt);
+    const natPt = displayToFrame(eventToDisplayPoint(evt)); // a frame coordinate (natural when not straightened)
     const drag = state.roiDrag;
     const roi = state.rois.find((r) => r.id === drag.roiId);
     if (!roi) {
@@ -2237,8 +2365,8 @@
       const dy = natPt.y - drag.startNatural.y;
       const w = drag.startRoi.width;
       const h = drag.startRoi.height;
-      roi.x = clamp(drag.startRoi.x + dx, 0, state.naturalWidth - w);
-      roi.y = clamp(drag.startRoi.y + dy, 0, state.naturalHeight - h);
+      roi.x = clamp(drag.startRoi.x + dx, 0, frameSize().width - w);
+      roi.y = clamp(drag.startRoi.y + dy, 0, frameSize().height - h);
       roi.width = w;
       roi.height = h;
     } else if (drag.mode === "resize") {
@@ -2283,8 +2411,8 @@
   function squareSnappedPoint(anchor, raw) {
     const dx = raw.x - anchor.x;
     const dy = raw.y - anchor.y;
-    const maxXSide = dx >= 0 ? state.naturalWidth - anchor.x : anchor.x;
-    const maxYSide = dy >= 0 ? state.naturalHeight - anchor.y : anchor.y;
+    const maxXSide = dx >= 0 ? frameSize().width - anchor.x : anchor.x;
+    const maxYSide = dy >= 0 ? frameSize().height - anchor.y : anchor.y;
     const side = Math.min(Math.max(Math.abs(dx), Math.abs(dy)), maxXSide, maxYSide);
     return {
       x: anchor.x + Math.sign(dx || 1) * side,
@@ -2327,9 +2455,9 @@
       state.gridBox.dragging = false;
       return;
     }
-    const natPt = displayToNatural(eventToDisplayPoint(evt));
-    state.gridBox.x = clamp(natPt.x - state.gridBox.dragOffset.dx, 0, Math.max(0, state.naturalWidth - spec.sidePx));
-    state.gridBox.y = clamp(natPt.y - state.gridBox.dragOffset.dy, 0, Math.max(0, state.naturalHeight - spec.sidePx));
+    const natPt = displayToFrame(eventToDisplayPoint(evt));
+    state.gridBox.x = clamp(natPt.x - state.gridBox.dragOffset.dx, 0, Math.max(0, frameSize().width - spec.sidePx));
+    state.gridBox.y = clamp(natPt.y - state.gridBox.dragOffset.dy, 0, Math.max(0, frameSize().height - spec.sidePx));
     render();
   });
   function endGridBoxDrag(evt) {
@@ -2458,6 +2586,7 @@
     fd.append("unit", state.cal.unit);
     fd.append("orientation", state.orientation);
     fd.append("structure", state.structure);
+    if (state.straighten) fd.append("straighten_deg", state.straighten.deg); // the areas above are in that frame
 
     // One attempt at POST /analyze-multi -- FormData is safely reusable
     // across calls (it isn't a stream), so the same `fd` above backs
@@ -2835,8 +2964,9 @@
     fd.append("file", state.file);
     fd.append("roi_x", 0);
     fd.append("roi_y", 0);
-    fd.append("roi_width", state.naturalWidth);
-    fd.append("roi_height", state.naturalHeight);
+    fd.append("roi_width", frameSize().width);
+    fd.append("roi_height", frameSize().height);
+    if (state.straighten) fd.append("straighten_deg", state.straighten.deg); // the box and anchors are in that frame
     fd.append("anchor_start_x", anchorStart.x);
     fd.append("anchor_start_y", anchorStart.y);
     fd.append("anchor_end_x", anchorEnd.x);

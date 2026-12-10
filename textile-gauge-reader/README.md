@@ -4314,6 +4314,139 @@ by tilt correction alone — **stop condition 4**.
   local reach so that `_normalize_rotation` keeps every tilt inside it. Its baseline is this PR's tilt rows and the
   whole-photo oracle above (`python tools/tilt_diagnosis.py oracle photo`).
 
+### Whole-photo straightening: built, measured, and NOT merged (2026-12-10; stop-and-report)
+
+The PR Eva ruled next (above): estimate the tilt on fabric, straighten the whole photo before areas are proposed
+when the tilt is beyond the local ±6° reach, map every coordinate back. **It is built end to end and it trips
+three of its own stop conditions, so it is not merged**; the tables in the blocks above still describe `main`.
+The tilt rows go from 39 silent axes to 13 and from 83 `ok` axes to 176, but one stretched upright fixture is
+straightened by a false 28°, five non-knit images are straightened, and six cells that were not silent become
+silent. `python tools/tilt_diagnosis.py photo | knit02 | injected` reproduces every number here.
+
+**knit_02's false tilt was the yarn, not the tape** (`tools/tilt_diagnosis.py knit02`). Each proposed area there is
+one inch wide and holds about four wales. Taken apart by region, the windowed spectrum of an area reads: blue yarn
+0.0° in all four areas; the mint contrast stripe −7.0° in one area and 0.0° in three; the yarn above the tape 0.0 /
+−6.5 / 0.0 / −4.0°; **the tape itself +1.75..+2.5°**, never the −6°; the tape with the stripe 0.0°. So the −6..−7.75°
+is a second peak of the stitches themselves (the stripe's leaning legs), which wins or loses with a few pixels of
+window because four wales are too few to settle it; the tape and the tape/fabric boundary are not the cause (#603's
+reading of that was wrong). **On the whole photo the same yarn reads 0.0°** (yarn only, tape removed by hue), the
+tape alone +0.75°, and the shipped estimate (the proposer's fabric mask, which keeps 94% of this photo, tape ticks
+included) +0.5°.
+
+**The estimator** (`estimate_photo_tilt`): the windowed 2D power spectrum of the WHOLE photo at the proposer's
+working resolution, weighted by the proposer's fabric mask; the rotation at which the two orthogonal lines through
+the origin carry the most power, searched over the full ±45° in 0.25° steps. Estimated de-tilt, every fixture
+(columns are the sweep's tilt, the true de-tilt in brackets):
+
+| fixture | upright | rot 90 | −20 (+20) | −15 (+15) | −10 (+10) | −5 (+5) | +5 (−5) | +10 (−10) | +15 (−15) | +20 (−20) | stretched 1.3× |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| jersey | 0.00 | 0.00 | +19.00 | +12.75 | +8.25 | +4.50 | −6.25 | −11.00 | −16.00 | −21.00 | 0.00 |
+| teal | +0.75 | +0.75 | +21.00 | +15.75 | +10.50 | +6.25 | −4.75 | −9.25 | −14.00 | −19.25 | 0.00 |
+| knit_01 | 0.00 | 0.00 | +20.00 | +14.75 | +10.25 | +4.75 | −4.75 | −10.25 | −15.00 | −20.25 | 0.00 |
+| knit_02 | +0.50 | +0.75 | +20.75 | +15.75 | +10.75 | +5.75 | −4.25 | −9.25 | −14.25 | −19.25 | +0.50 |
+| knit_05 | 0.00 | 0.00 | +20.00 | +14.50 | +9.75 | +4.50 | −5.25 | −10.25 | −15.50 | −20.25 | 0.00 |
+| knit_06 | 0.00 | 0.00 | +20.00 | +16.25 | +10.75 | +6.25 | −3.25 | −9.00 | −13.25 | −19.25 | 0.00 |
+| knit_08 | 0.00 | 0.00 | +18.75 | +12.75 | +8.25 | +4.50 | −6.25 | −11.00 | −16.00 | −21.00 | 0.00 |
+| knit_09 | −2.00 | −2.00 | +18.00 | +13.25 | +8.50 | +3.25 | −7.00 | −12.00 | −17.00 | −21.75 | **−28.25** |
+| synth_jersey | 0.00 | 0.00 | +20.00 | +15.00 | +10.25 | +5.00 | −5.00 | −10.25 | −15.00 | −20.00 | 0.00 |
+| synth_garter | 0.00 | 0.00 | +20.00 | +15.00 | +10.25 | +5.00 | −5.00 | −10.25 | −15.00 | −20.00 | 0.00 |
+| synth_rib | 0.00 | 0.00 | +19.75 | +15.50 | +10.00 | +6.00 | −6.00 | −10.00 | −15.50 | −19.75 | 0.00 |
+
+Worst error over the 110 upright, rotated-90 and tilted cases: **2.25°**. No upright or rotated-90 fixture reads
+beyond 2.0° (Step 1's stop condition did not fire), and every other untilted sweep input (blur, low light, 4000 px,
+the box rows) reads at most 2.0°. Two things are wrong with it, and both are structural:
+- **A diagonal of the stitch lattice can beat the rows.** On knit_09 stretched 1.3× the y-frequency line peaks at
+  −28.25° with 0.97 of the winner's power against 0.50 at the true rows; the sum reads −28.25° over the true −1.75° by
+  1% (0.99). Upright, the same diagonal already carries 0.75 of the winner on knit_09. Nothing in the spectrum says
+  which of two near-orthogonal line pairs is the rows and columns.
+- **A fabric's columns and rows are not square to each other, and the estimate follows one of them.** On the jersey
+  the columns line alone reads −2.0° and the rows line 0.0° upright; rotated, the columns line wins and the estimate
+  sits 1–2.25° from the photo's own frame (knit_06: 1.75°, knit_09: 2°). That residual is what the new silent cells
+  below are made of.
+
+**The line** is `ROTATION_SEARCH_DEG` itself (`photo_straightening_deg`): a tilt inside ±6° is one
+`_normalize_rotation` already handles in every area, so the photo is left exactly as uploaded; a tilt beyond it is one
+nothing else reaches. No other number decides anything.
+
+**The build.** `/propose-rois` estimates, straightens (`straighten_photo`: rotate about the centre, crop to photo
+only) and proposes on the straightened photo; its response carries `straighten` (`deg`, the frame's size, and
+`to_original`, the 2×3 affine back to the uploaded photo) and each area's `corners_px` in the uploaded photo.
+`/analyze-multi` and `/count-repeats` take `straighten_deg` and work in the same frame. The page keeps showing the
+photo as uploaded and draws every measurement object (areas, handles, result lines, loop centres, the repeat box,
+the grid box) through that one transform (`withFrame`, `frameToNatural`, `displayToFrame` in
+`textile-gauge-reader.js`); calibration points never enter the frame. Checked by rendering
+(`node tools/straighten_overlay_check.mjs synth_jersey 15`): on a 15° photo all four edges of every proposed area
+are drawn along `corners_px` (100% covered) and not along the unrotated rectangle (15–33%), and all 18 wale and
+course lines are drawn where `to_original` puts them. Not mapped: a saved correction's `roi_x`/`roi_y` on a
+straightened photo are in the straightened frame, and the record does not say so.
+
+**Tilt rows, silent axes** (`truth` calibration, `ruler` in brackets; "correct" = orientation set correctly,
+"pre-selected" = as the page pre-selects it). The third column is this build with the TRUE angle in place of the
+estimate (`tools/tilt_diagnosis.py injected`):
+
+| tilt | `main`: correct / pre-selected | this build: correct / pre-selected | true angle injected: correct / pre-selected |
+|---|---|---|---|
+| −20° | 4 / 6 (4 / 6) | 0 / 0 (0 / 0) | 0 / 0 (0 / 0) |
+| −15° | 4 / 4 (4 / 4) | 1 / 1 (1 / 1) | 0 / 0 (0 / 0) |
+| −10° | 0 / 0 (0 / 0) | **3 / 3** (3 / 3) | 0 / 0 (0 / 0) |
+| −5° | 0 / 0 (0 / 0) | 0 / 0 (0 / 0) | 0 / 0 (0 / 0) |
+| +5° | 0 / 0 (1 / 1) | 0 / 0 (1 / 1) | 0 / 0 (1 / 1) |
+| +10° | 2 / 2 (3 / 3) | 0 / 0 (1 / 1) | 0 / 0 (2 / 2) |
+| +15° | 3 / 3 (3 / 3) | 2 / 2 (2 / 2) | 0 / 0 (0 / 0) |
+| +20° | 2 / 5 (2 / 5) | 0 / 0 (0 / 0) | 0 / 0 (0 / 0) |
+| +15°, hand-drawn box | 4 (4) | 1 (1) | 2 (2) |
+| **total** | **19 / 20** (21 / 22) | **7 / 6** (9 / 8) | **2 / 0** (5 / 3) |
+
+Over all tilt-row axes (`truth`): ok 83 → 176, uncertain-but-right 101 → 126, loud-wrong 72 → 29, no result 62 → 13,
+silent 39 → 13. The whole sweep's silent axes go 59 → 33 (`truth`) and 62 → 36 (`ruler`); card-silent stays 6 (four
+runs come off, teal's four tilt runs go on).
+
+**The seven remaining cells, orientation correct** (each is also silent when pre-selected, except the box row):
+
+| cell | reading | on `main` | why |
+|---|---|---|---|
+| jersey −10° course | −10.8% | ok (−1.0%) | **new.** Estimate +8.25° for a true +10°: the jersey's columns (−2° from its rows) pull it; the rows are left 1.75° off |
+| jersey −15° course | −10.0% | no result | **new.** Estimate +12.75° for +15° (2.25° off), same cause |
+| jersey +15° course | −10.0% | no result | **new.** Estimate −16.0° for −15° |
+| knit_01 −10° course | +10.5% | uncertain, right (+5.3%) | **new.** Estimate +10.25° (0.25° off): the same reading family as upright, now called confident |
+| teal −10° wale | −13.0% | loud-wrong (−14.1%) | **new as silent.** teal's known −13% wale bias, now confident; card-silent |
+| teal +15° wale | −13.8% | uncertain, right (−4.3%) | **new.** the same bias; card-silent |
+| knit_01 +15° box course | −49.1% | silent | the cell the injected-angle run also keeps (the box cannot avoid the marker row) |
+
+With the true angle the build leaves 2 (the knit_01 box cell and knit_06's box course, −17.8%), so the build
+reproduces #603's whole-photo oracle and **the other five are the estimate's 0.25–2.25° residual meeting the fragile
+course axis and teal's wale bias**.
+
+**The pre-selection.** Confident-wrong detections within ±15°: `synth_garter` at ±5° only (its estimate is exactly
+±5.0°, inside the reach, so it is not straightened; pinned and deferred as ruled). knit_02 at +15° and synth_rib at
+±20° are no longer pre-selected wrong; the garter is wrong at ±20° (straightened by ±20.0°, still votes across). No
+cell is silent only when pre-selected.
+
+**The ruler pre-fill leak on the tilted synthetic jersey did not change**: the same four cells (`rot5` and `rot10`
+course, each also pre-selected); `rot10`'s reading moves −17.7% → −18.8% because the area is now straightened while
+the offered scale is still wrong.
+
+**Criteria, as measured.**
+
+| | criterion | result |
+|---|---|---|
+| 1 | upright, rot90, every non-tilt sweep row, app path, resolution, jitter, verify identical; straightening never fires on them | **FAILS**: `knit_09 stretch13` is straightened by −28.25° (course +30.1% → +41.8%, wale ok → uncertain) and five non-knit images are straightened (checkerboard +18.5°, noise +8.25°, daisy −43.75°, final-look +30.5°, toile −10.25°), three of them changing a box result. Everything else is identical: 422 of 424 non-tilt runs, the app-path scorecard, resolution and jitter rows, and the verify simulation |
+| 2 | tilt rows, orientation correct: 19 → about 1 | 19 → **7** (2 with the true angle) |
+| 3 | no confident-wrong pre-selection within ±15° but the garter; none silent only when pre-selected | holds |
+| 4 | no new silent cell | **FAILS**: six (table above), twelve counting their pre-selected twins |
+| 5 | overlays land on the right fabric of the uploaded photo | holds (rendered) |
+| 6 | every 4000 px photo within 6 s | holds: the worst request on eleven 4000 px photos tilted 15° is 0.64 s (propose 0.17–0.61 s, analyze up to 0.64 s) |
+| 7 | jitter flips ≤ 8, metamorphic unchanged, suite passes | jitter and metamorphic unchanged (the scorecard is identical; no analyzer code moved). The suite: the sweep pins are NOT re-pinned (97 fail on this branch, all in `test_bad_input_sweep.py`), and `test_rotated_15_is_reported_as_measured[teal]` now reads "vertical" where it pinned unsure |
+
+**Not proposed without a ruling** (each is a second mechanism or a tuned number, which the brief excludes):
+- *A margin between the winning angle and the runner-up* would refuse knit_09's stretched tie (0.99) and the noise
+  image, and is a threshold sitting on the data: knit_09 upright is 0.75, the jersey's tilted rows 0.45–0.65.
+- *Limiting the reach to ±27°* (#603's figure) misses knit_09's −28.25° by 1.25°, a number chosen by one row.
+- *Keeping the straightening only if the straightened photo proposes areas* would leave the refused non-knit images
+  as they were; it does nothing for knit_09 stretched or the new silent cells.
+- *Estimating on the rows line alone, or the columns line alone*, to remove the 2° pull: which line the analysis
+  needs square is the orientation the user has not chosen yet at that step.
+
 ## Deploying the backend to Render
 
 The backend is a standard ASGI app with no persistent storage, so it fits

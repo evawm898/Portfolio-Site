@@ -50,7 +50,10 @@ from analysis.gauge_analysis import (
     count_repeats_by_template_match,
     detect_ruler_calibration,
     detect_wale_orientation,
+    estimate_photo_tilt,
     justify_ruler_calibration,
+    photo_straightening_deg,
+    straighten_photo,
 )
 from storage import corrections_store
 
@@ -76,6 +79,7 @@ from .schemas import (
     RoiMeasurementOut,
     RoiOut,
     RulerCalibrationOut,
+    StraightenOut,
     Structure,
     Unit,
 )
@@ -366,6 +370,33 @@ def _axis_consensus_to_out(consensus, pixels_per_mm: float) -> AxisConsensusOut:
     )
 
 
+MAX_STRAIGHTEN_DEG = 45.0  # estimate_photo_tilt's own range: a quarter turn is the orientation step's question
+
+
+def _straighten_out(straight) -> StraightenOut:
+    return StraightenOut(
+        deg=straight.deg, width=straight.width, height=straight.height,
+        to_original=[[round(v, 9) for v in row] for row in straight.to_original],
+    )
+
+
+def _straighten_for_request(image, straighten_deg: float):
+    """
+    (image to work on, StraightenOut or None) for a request that names the
+    whole-photo straightening /propose-rois reported (`straighten_deg`, 0 =
+    the photo as uploaded). The transform is deterministic in the photo's
+    size and the angle (analysis.gauge_analysis.straighten_photo), so this is
+    the same frame the areas were proposed in. Raises ValueError on an angle
+    outside the estimator's own range.
+    """
+    if not straighten_deg:
+        return image, None
+    if not (abs(straighten_deg) <= MAX_STRAIGHTEN_DEG):
+        raise ValueError("straighten_deg is out of range.")
+    straight = straighten_photo(image, straighten_deg)
+    return straight.image, _straighten_out(straight)
+
+
 @app.post("/analyze", response_model=AnalyzeResponse)
 async def analyze(
     file: UploadFile = File(...),
@@ -573,7 +604,17 @@ async def propose_rois(
             ).model_dump(),
         )
 
+    # A photo tilted beyond the per-area correction's reach is straightened as
+    # a whole BEFORE areas are proposed; everything below then works in the
+    # straightened frame and the response says so (`straighten`). A photo
+    # inside that reach is left exactly as uploaded.
+    straight = None
     try:
+        photo_tilt = await run_in_threadpool(estimate_photo_tilt, image, pixels_per_mm)
+        straighten_deg = photo_straightening_deg(photo_tilt)
+        if straighten_deg is not None:
+            straight = await run_in_threadpool(straighten_photo, image, straighten_deg)
+            image = straight.image
         proposal = await run_in_threadpool(
             propose_measurement_rois, image_bgr=image, pixels_per_mm=pixels_per_mm
         )
@@ -591,9 +632,21 @@ async def propose_rois(
         pixels_per_mm, [r.label for r in proposal.rois],
     )
 
+    def _corners(r) -> list:
+        if straight is None:
+            return [[r.x, r.y], [r.x + r.width, r.y], [r.x + r.width, r.y + r.height], [r.x, r.y + r.height]]
+        return [[round(v, 3) for v in pt] for pt in straight.rect_corners_in_original(r.x, r.y, r.width, r.height)]
+
     response = ProposeRoisResponse(
         success=proposal.success,
         message=proposal.message,
+        photo_tilt_deg=photo_tilt,
+        straighten=_straighten_out(straight) if straight is not None else None,
+        straighten_message=(
+            f"This photo looks tilted by about {abs(straight.deg):.0f}\u00b0, so it is measured straightened: "
+            "the measurement areas are drawn tilted to follow the fabric."
+            if straight is not None else ""
+        ),
         orientation_detected=detection.orientation,
         orientation_message=detection.message,
         orientation_votes=[
@@ -607,6 +660,7 @@ async def propose_rois(
                 quality_score=r.quality_score, sharpness=r.sharpness, contrast=r.contrast,
                 periodicity=r.periodicity, texture_consistency=r.texture_consistency,
                 brightness_score=r.brightness_score, periodicity_consistency=r.periodicity_consistency,
+                corners_px=_corners(r),
             )
             for r in proposal.rois
         ],
@@ -701,6 +755,7 @@ async def analyze_multi(
     unit: Unit = Form(...),
     orientation: Orientation = Form(...),
     structure: Structure = Form("unknown"),
+    straighten_deg: float = Form(0.0),
 ) -> JSONResponse:
     """
     Stage 2 of the multi-region workflow: analyze every approved
@@ -715,6 +770,11 @@ async def analyze_multi(
     `rois_json`: a JSON array of {label, x, y, width, height, source},
     in full-image pixel coordinates, exactly as approved on the "Review
     Measurement Areas" step.
+
+    `straighten_deg`: the whole-photo straightening /propose-rois reported
+    (`straighten.deg`), or 0. When set, the photo is straightened the same
+    way first and `rois_json` and every coordinate returned are in that
+    straightened frame (see schemas.StraightenOut).
     """
     # --- Validate + decode upload (in memory only, never persisted) -----
     try:
@@ -726,6 +786,11 @@ async def analyze_multi(
             status_code=400,
             content=AnalyzeResponse(success=False, message=str(exc)).model_dump(),
         )
+
+    try:
+        image, straighten_out = await run_in_threadpool(_straighten_for_request, image, straighten_deg)
+    except ValueError as exc:
+        return JSONResponse(status_code=400, content=AnalyzeResponse(success=False, message=str(exc)).model_dump())
 
     img_h, img_w = image.shape[:2]
 
@@ -875,6 +940,7 @@ async def analyze_multi(
             course_consensus=_axis_consensus_to_out(result.course_consensus, pixels_per_mm),
             primary_label=result.primary_label,
         ),
+        straighten=straighten_out,
     )
     return JSONResponse(status_code=200, content=response.model_dump())
 
@@ -893,6 +959,7 @@ async def count_repeats(
     orientation: Orientation = Form(...),
     axis: str = Form(...),
     pixels_per_mm: float = Form(...),
+    straighten_deg: float = Form(0.0),
 ) -> JSONResponse:
     """
     User-anchored repeat counting (see analysis.gauge_analysis.
@@ -923,6 +990,13 @@ async def count_repeats(
             status_code=400,
             content=RepeatMatchOut(success=False, message="Invalid calibration scale.").model_dump(),
         )
+
+    # Same frame as the areas: a straightened photo's box and anchors are in
+    # the straightened frame (see /analyze-multi).
+    try:
+        image, straighten_out = await run_in_threadpool(_straighten_for_request, image, straighten_deg)
+    except ValueError as exc:
+        return JSONResponse(status_code=400, content=RepeatMatchOut(success=False, message=str(exc)).model_dump())
 
     try:
         result = await run_in_threadpool(
@@ -958,6 +1032,7 @@ async def count_repeats(
         template_width_px=result.template_width_px,
         template_height_px=result.template_height_px,
         seed_period_px=result.seed_period_px,
+        straighten=straighten_out,
     )
     # success=False here can mean either a request-shaped-fine-but-no-
     # matches-found result (e.g. a poorly chosen anchor) or a too-small

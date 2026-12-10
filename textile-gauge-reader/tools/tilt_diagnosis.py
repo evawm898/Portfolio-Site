@@ -10,6 +10,16 @@ A diagnostic, not a test: it reproduces the two measurements that decided that P
                                               #   area  - every area counter-rotated, cropped, analysed whole
                                               #   photo - the photo counter-rotated before upload (proposer included)
 
+  python tools/tilt_diagnosis.py photo        # the WHOLE-PHOTO fabric-masked estimate (analysis.gauge_analysis.
+                                              # estimate_photo_tilt, what /propose-rois straightens by) on every
+                                              # fixture at 0, 90 and +/-5..20 degrees and on the stretched row, with
+                                              # the estimate of each spectral line alone (columns / rows)
+  python tools/tilt_diagnosis.py knit02       # knit_02's per-area false tilt, taken apart: whole area, yarn above
+                                              # the tape, blue yarn, the mint stripe, the tape; then the whole
+                                              # photo with and without the tape
+  python tools/tilt_diagnosis.py injected     # the tilt rows through the SHIPPED straightening with the true angle
+                                              # in place of the estimate (what the estimate's own error costs)
+
 Angles follow the sweep: a tilt row is rotated by +deg (cv2, anticlockwise on screen) so the de-tilt is -deg.
 Nothing here changes the analyzer; the oracles monkeypatch it in-process.
 """
@@ -178,9 +188,128 @@ def oracle(mode: str) -> None:
         print(f"  {k[1]} {k[2]} {k[3]} {sw['cells'][k]['error']:+.1f}%")
 
 
+def _line_estimates(img: np.ndarray, ppm: float):
+    """(estimate from the x-frequency line alone, from the y-frequency line alone, runner-up of the sum and its
+    share of the winner): what estimate_photo_tilt's objective is made of."""
+    working = G._proposal_working_image(img, ppm)
+    gray = cv2.cvtColor(img if working is None else working[0], cv2.COLOR_BGR2GRAY)
+    h, w = gray.shape
+    weight = G._fabric_mask(gray).astype(np.float64) * np.outer(np.hanning(h), np.hanning(w))
+    norm = G._enhance_texture(gray)[0].astype(np.float64)
+    a = (norm - (norm * weight).sum() / weight.sum()) * weight
+    power = np.abs(np.fft.rfft2(a)) ** 2
+    freqs = np.arange(G.PHOTO_TILT_MIN_CYCLES / min(h, w), 0.5, 0.5 / max(h, w))
+    angs = np.arange(-45.0, 45.0, G.PHOTO_TILT_STEP_DEG)
+    lines = np.zeros((2, angs.size))
+    for i, ang in enumerate(angs):
+        for j, th in enumerate((math.radians(ang), math.radians(ang) + math.pi / 2)):
+            ux, uy = math.cos(th), -math.sin(th)
+            if ux < 0:
+                ux, uy = -ux, -uy
+            lines[j, i] = float(map_coordinates(power, [freqs * uy * h, freqs * ux * w], order=1, mode="grid-wrap").sum())
+    total = lines.sum(axis=0)
+    best = int(np.argmax(total))
+    far = np.minimum(np.abs(angs - angs[best]), 90 - np.abs(angs - angs[best])) >= 4
+    second = int(np.argmax(np.where(far, total, -1)))
+    return (-float(angs[int(np.argmax(lines[0]))]), -float(angs[int(np.argmax(lines[1]))]),
+            -float(angs[second]), float(total[second] / total[best]))
+
+
+def photo() -> None:
+    import app_path_scorecard as ap
+    import bad_input_sweep as b
+    print("fixture       input        truth  estimate  error | columns-line  rows-line | runner-up (share of winner)")
+    worst, worst_upright, n = 0.0, 0.0, 0
+    for fx in ap.FIXTURES:
+        for variant in ("base", "rot90_correct", *[b.tilt_name(d) for d in ANGLES[2:]], "stretch13"):
+            made = b.make_input(fx.name, variant)
+            ppm = made.typed["wale"] / 25.4
+            t = b.tilt_of(variant)
+            truth = -float(t[0]) if t else 0.0
+            est = G.estimate_photo_tilt(made.img, ppm)
+            cx, cy, second, share = _line_estimates(made.img, ppm)
+            err = est - truth
+            if variant != "stretch13":
+                worst, n = max(worst, abs(err)), n + 1
+            if not t:
+                worst_upright = max(worst_upright, abs(est))
+            fires = "  STRAIGHTENS" if G.photo_straightening_deg(est) is not None else ""
+            print(f"{fx.name:13s} {variant:12s} {truth:+6.1f} {est:+8.2f} {err:+6.2f} | {cx:+11.2f} {cy:+10.2f} | "
+                  f"{second:+7.2f} ({share:.2f}){fires}", flush=True)
+    print(f"\nworst |error| over {n} upright / rotated-90 / tilted cases: {worst:.2f} degrees; "
+          f"largest |estimate| on an untilted input (stretch13 included): {worst_upright:.2f} degrees")
+
+
+def knit02() -> None:
+    import bad_input_sweep as b
+    made = b.make_input("knit_02", "base")
+    ppm = made.typed["wale"] / 25.4
+
+    def est(gray, weight):
+        prof = G._photo_tilt_profile(gray, weight)
+        return float(prof[0][int(np.argmax(prof[1]))])
+
+    def hann(shape, y0, y1):
+        w = np.zeros(shape)
+        w[y0:y1, :] = np.outer(np.hanning(y1 - y0), np.hanning(shape[1]))
+        return w
+
+    print("per proposed area (working scale; rows split by hue: blue yarn, the mint stripe, the tape):")
+    for r in G.propose_measurement_rois(made.img, ppm).rois:
+        wk = G._working_area(made.img, (r.x, r.y, r.width, r.height), ppm)
+        g = cv2.cvtColor(wk[0], cv2.COLOR_BGR2GRAY)
+        hue = np.median(cv2.cvtColor(wk[0], cv2.COLOR_BGR2HSV)[:, :, 0], axis=1)
+        rows = np.arange(g.shape[0])
+        tape0 = int(rows[hue < 60].min()) if (hue < 60).any() else g.shape[0]
+        mint = rows[(hue >= 60) & (hue < 105)]
+        m0, m1 = (int(mint.min()), int(mint.max()) + 1) if len(mint) else (0, 0)
+        parts = {"whole area": (0, g.shape[0]), "yarn above the tape": (0, tape0), "blue yarn": (0, m0),
+                 "mint stripe": (m0, min(m1, tape0)), "tape": (tape0, g.shape[0])}
+        print(f"  area {r.label} ({g.shape[1]} px, about {g.shape[1] / 180 * 4:.0f} wales): " + ", ".join(
+            f"{k} {est(g, hann(g.shape, y0, y1)):+.2f}" for k, (y0, y1) in parts.items() if y1 - y0 > 12))
+    working = G._proposal_working_image(made.img, ppm)
+    small = made.img if working is None else working[0]
+    g = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
+    tape = cv2.dilate((cv2.cvtColor(small, cv2.COLOR_BGR2HSV)[:, :, 0] < 60).astype(np.uint8), np.ones((9, 9), np.uint8)) > 0
+    mask = G._fabric_mask(g)
+    win = np.outer(np.hanning(g.shape[0]), np.hanning(g.shape[1]))
+    print(f"whole photo ({g.shape[1]}x{g.shape[0]} at working scale; the proposer's fabric mask keeps {mask.mean() * 100:.0f}%, "
+          f"the tape is {tape.mean() * 100:.0f}%):")
+    for name, wt in (("everything", win), ("the proposer's fabric mask (shipped)", win * mask),
+                     ("fabric mask minus the tape (yarn only)", win * (mask & ~tape)), ("the tape only", win * tape)):
+        print(f"  {name:40s} {est(g, wt):+.2f}")
+
+
+def injected() -> None:
+    import backend.main as M
+    import bad_input_sweep as b
+    state = {"deg": None}
+    M.estimate_photo_tilt = lambda image, ppm: (-float(state["deg"]) if state["deg"] else 0.0)
+    mk = b.make_input
+
+    def make(name, variant):
+        t = b.tilt_of(variant)
+        state["deg"] = t[0] if t else None
+        return mk(name, variant)
+    b.make_input = make
+    sw = b.build_sweep(only_inputs=tuple(i.name for i in b.INPUTS if b.tilt_of(i.name) is not None), with_nonknit=False)
+    print(b.format_tilt_table(sw))
+    for mode in b.MODES:
+        silent = sorted(k for k, c in sw["cells"].items() if k[0] == mode and c["cls"] == "silent")
+        print(f"\nsilent ({mode}): {len(silent)}")
+        for k in silent:
+            print(f"  {k[1]} {k[2]} {k[3]} {sw['cells'][k]['error']:+.1f}%")
+
+
 if __name__ == "__main__":
     if len(sys.argv) >= 2 and sys.argv[1] == "estimators":
         estimators()
+    elif len(sys.argv) >= 2 and sys.argv[1] == "photo":
+        photo()
+    elif len(sys.argv) >= 2 and sys.argv[1] == "knit02":
+        knit02()
+    elif len(sys.argv) >= 2 and sys.argv[1] == "injected":
+        injected()
     elif len(sys.argv) >= 3 and sys.argv[1] == "oracle":
         oracle(sys.argv[2])
     else:

@@ -4784,6 +4784,24 @@ def detect_wale_orientation(
     )
 
 
+def _proposal_working_image(image_bgr: np.ndarray, pixels_per_mm: float) -> Optional[Tuple[np.ndarray, float, float]]:
+    """
+    The photo downsampled to the proposer's working resolution, with the
+    scale actually applied per axis -- or None when the photo is already at
+    or below it and is read as it is. One owner: propose_measurement_rois
+    and estimate_photo_tilt read the same pixels.
+    """
+    working_ppm = ROI_PROPOSAL_WORKING_PX_PER_INCH / 25.4
+    if pixels_per_mm <= working_ppm:
+        return None
+    img_h, img_w = image_bgr.shape[:2]
+    factor = working_ppm / pixels_per_mm
+    small_w = max(1, int(round(img_w * factor)))
+    small_h = max(1, int(round(img_h * factor)))
+    small = cv2.resize(image_bgr, (small_w, small_h), interpolation=cv2.INTER_AREA)
+    return small, small_w / img_w, small_h / img_h
+
+
 def propose_measurement_rois(image_bgr: np.ndarray, pixels_per_mm: float) -> RoiProposalResult:
     """
     Resolution-normalised front door onto _propose_measurement_rois_at_scale
@@ -4796,19 +4814,15 @@ def propose_measurement_rois(image_bgr: np.ndarray, pixels_per_mm: float) -> Roi
     if pixels_per_mm is None or pixels_per_mm <= 0:
         return RoiProposalResult(success=False, message="Invalid calibration scale.")
 
-    working_ppm = ROI_PROPOSAL_WORKING_PX_PER_INCH / 25.4
-    if pixels_per_mm <= working_ppm:
+    working = _proposal_working_image(image_bgr, pixels_per_mm)
+    if working is None:
         return _propose_measurement_rois_at_scale(image_bgr, pixels_per_mm)
 
     img_h, img_w = image_bgr.shape[:2]
-    factor = working_ppm / pixels_per_mm
-    small_w = max(1, int(round(img_w * factor)))
-    small_h = max(1, int(round(img_h * factor)))
-    small = cv2.resize(image_bgr, (small_w, small_h), interpolation=cv2.INTER_AREA)
-    # The scale actually applied per axis (rounding moves it off `factor`
-    # by under a pixel's worth); the proposer is told the small image's
+    # The scale actually applied per axis (rounding moves it off the exact
+    # factor by under a pixel's worth); the proposer is told the small image's
     # own px/mm so its inch-sized windows stay the requested inches.
-    sx, sy = small_w / img_w, small_h / img_h
+    small, sx, sy = working
     result = _propose_measurement_rois_at_scale(small, pixels_per_mm * (sx + sy) / 2.0)
     if not result.rois:
         return result
@@ -5031,6 +5045,173 @@ def _propose_measurement_rois_at_scale(image_bgr: np.ndarray, pixels_per_mm: flo
         for i, c in enumerate(chosen_selection)
     ]
     return RoiProposalResult(success=True, message=message, rois=rois, window_size_px=chosen_window_px)
+
+
+# --- Whole-photo tilt: estimated on fabric, straightened before areas are proposed ---
+#
+# A handheld photo routinely lands 5-20 degrees off square. The analyser's own
+# tilt correction (_normalize_rotation) reaches +/-ROTATION_SEARCH_DEG inside
+# each area and cannot be extended (README "Tilted photos": no estimator makes
+# it reach, because the PROPOSER shrinks its areas on a tilted photo). So a
+# tilt past that reach is taken out of the WHOLE PHOTO before areas are
+# proposed, and everything downstream runs on the straightened photo.
+#
+# THE ESTIMATE (estimate_photo_tilt) is the windowed 2D power spectrum of the
+# photo at the proposer's working resolution, weighted by the proposer's own
+# fabric mask (_fabric_mask): the rotation at which the two orthogonal lines
+# through the spectrum's origin carry the most power (the projection-slice
+# view of "the rows and columns line up with the image axes"). It is read on
+# the whole photo because a single proposed area holds too few stitches: on
+# knit_02 (about four wales per area) the per-area spectrum hops between 0 and
+# -6.5 degrees with the window, while the whole photo's yarn reads 0.0. The
+# search covers the full +/-45 degrees -- the objective is unchanged by a
+# quarter turn, which is the orientation step's question, not this one's --
+# so no reach is chosen.
+#
+# THE LINE (photo_straightening_deg) is ROTATION_SEARCH_DEG itself: a tilt
+# inside it is one _normalize_rotation already handles in every area, so the
+# photo is left exactly as uploaded; a tilt beyond it is one nothing else
+# reaches. No other number decides anything here.
+#
+# THE TRANSFORM (straighten_photo) rotates about the photo's centre and crops
+# to the largest rectangle that holds only photo (no invented corner pixels).
+# `to_original` maps a point of the straightened photo to the uploaded photo;
+# every route that takes or returns coordinates on a straightened photo works
+# in the straightened frame and hands the page that matrix to draw with.
+
+PHOTO_TILT_STEP_DEG = 0.25          # angular resolution of the estimate (a quarter of the local search's own step is ample; not a decision threshold)
+PHOTO_TILT_MIN_CYCLES = 2.0         # ignore spectrum below two cycles across the photo's short side (illumination, not texture)
+
+
+def _photo_tilt_profile(gray: np.ndarray, weight: np.ndarray) -> Optional[Tuple[np.ndarray, np.ndarray]]:
+    """(trial de-tilt angles, spectral power on the two orthogonal lines at each) of a weighted grey image."""
+    h, w = gray.shape[:2]
+    total = float(weight.sum())
+    if h < 8 or w < 8 or total <= 0:
+        return None
+    norm, _, _ = _enhance_texture(gray)
+    a = norm.astype(np.float64)
+    a = (a - float((a * weight).sum()) / total) * weight
+    power = np.abs(np.fft.rfft2(a)) ** 2            # columns are kx >= 0; rows wrap (ky)
+    f_min = PHOTO_TILT_MIN_CYCLES / min(h, w)
+    freqs = np.arange(f_min, 0.5, 0.5 / max(h, w))  # cycles per pixel, out to Nyquist
+    if freqs.size == 0:
+        return None
+    angles = np.arange(-45.0, 45.0, PHOTO_TILT_STEP_DEG)
+    values = np.empty(angles.size)
+    for i, ang in enumerate(angles):
+        v = 0.0
+        for th in (math.radians(ang), math.radians(ang) + math.pi / 2.0):
+            ux, uy = math.cos(th), -math.sin(th)
+            if ux < 0:                               # the power spectrum is point-symmetric: read the kx >= 0 half
+                ux, uy = -ux, -uy
+            v += float(map_coordinates(power, [freqs * uy * h, freqs * ux * w], order=1, mode="grid-wrap").sum())
+        values[i] = v
+    return -angles, values
+
+
+def estimate_photo_tilt(image_bgr: np.ndarray, pixels_per_mm: float) -> Optional[float]:
+    """
+    The rotation (degrees, cv2's sign: positive is anticlockwise on screen)
+    that would square the fabric's rows and columns with the photo's axes,
+    estimated on fabric only -- or None when the photo has no fabric to read.
+    See the block comment above.
+    """
+    if image_bgr is None or image_bgr.size == 0 or pixels_per_mm is None or pixels_per_mm <= 0:
+        return None
+    working = _proposal_working_image(image_bgr, pixels_per_mm)
+    small = image_bgr if working is None else working[0]
+    gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
+    h, w = gray.shape[:2]
+    if h < 8 or w < 8:
+        return None
+    weight = _fabric_mask(gray).astype(np.float64) * np.outer(np.hanning(h), np.hanning(w))
+    profile = _photo_tilt_profile(gray, weight)
+    if profile is None:
+        return None
+    angles, values = profile
+    if not np.isfinite(values).all() or float(values.max()) <= 0:
+        return None
+    return float(angles[int(np.argmax(values))])
+
+
+def photo_straightening_deg(tilt_deg: Optional[float]) -> Optional[float]:
+    """
+    The whole-photo rotation to apply before areas are proposed, given
+    estimate_photo_tilt's reading -- or None to leave the photo as uploaded:
+    the fabric's tilt when it is beyond the reach of the per-area correction
+    (ROTATION_SEARCH_DEG), nothing otherwise.
+    """
+    if tilt_deg is None or not math.isfinite(tilt_deg) or abs(tilt_deg) <= ROTATION_SEARCH_DEG:
+        return None
+    return float(tilt_deg)
+
+
+def _inscribed_rect(w: int, h: int, deg: float) -> Tuple[int, int]:
+    """Width and height of the largest axis-aligned rectangle inside a w x h rectangle rotated by `deg`."""
+    a = math.radians(deg)
+    sin_a, cos_a = abs(math.sin(a)), abs(math.cos(a))
+    width_is_longer = w >= h
+    side_long, side_short = (w, h) if width_is_longer else (h, w)
+    if side_short <= 2.0 * sin_a * cos_a * side_long or abs(sin_a - cos_a) < 1e-10:
+        x = 0.5 * side_short
+        wr, hr = (x / sin_a, x / cos_a) if width_is_longer else (x / cos_a, x / sin_a)
+    else:
+        cos_2a = cos_a * cos_a - sin_a * sin_a
+        wr, hr = (w * cos_a - h * sin_a) / cos_2a, (h * cos_a - w * sin_a) / cos_2a
+    return int(wr), int(hr)
+
+
+@dataclass
+class StraightenedPhoto:
+    image: np.ndarray                 # the straightened photo (rotated about the centre, cropped to photo only)
+    deg: float                        # the rotation applied (cv2's sign)
+    to_original: List[List[float]]    # 2x3 affine: a point of `image` -> the same point of the uploaded photo
+    original_width: int
+    original_height: int
+
+    @property
+    def width(self) -> int:
+        return int(self.image.shape[1])
+
+    @property
+    def height(self) -> int:
+        return int(self.image.shape[0])
+
+    def point_to_original(self, x: float, y: float) -> Tuple[float, float]:
+        (a, b, c), (d, e, f) = self.to_original
+        return a * x + b * y + c, d * x + e * y + f
+
+    def point_from_original(self, x: float, y: float) -> Tuple[float, float]:
+        (a, b, c), (d, e, f) = self.to_original
+        det = a * e - b * d
+        dx, dy = x - c, y - f
+        return (e * dx - b * dy) / det, (a * dy - d * dx) / det
+
+    def rect_corners_in_original(self, x: float, y: float, w: float, h: float) -> List[List[float]]:
+        return [list(self.point_to_original(px, py)) for px, py in ((x, y), (x + w, y), (x + w, y + h), (x, y + h))]
+
+
+def straighten_photo(image_bgr: np.ndarray, deg: float) -> StraightenedPhoto:
+    """
+    Rotate the photo by `deg` about its centre and crop to the largest
+    rectangle that holds only photo. Deterministic in (image shape, deg), so a
+    later request that names the same angle works in the same frame.
+    """
+    h, w = image_bgr.shape[:2]
+    m = cv2.getRotationMatrix2D((w / 2.0, h / 2.0), float(deg), 1.0)
+    rotated = cv2.warpAffine(image_bgr, m, (w, h), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0))
+    cw, ch = _inscribed_rect(w, h, float(deg))
+    cw, ch = max(min(cw - 2, w), 8), max(min(ch - 2, h), 8)   # two pixels in from the exact edge: no interpolated border pixel
+    x0, y0 = (w - cw) // 2, (h - ch) // 2
+    crop = rotated[y0:y0 + ch, x0:x0 + cw].copy()
+    # (xs, ys) of the crop -> rotated (xs + x0, ys + y0) -> original through the inverse rotation.
+    inv = cv2.invertAffineTransform(m)
+    to_original = [
+        [float(inv[0, 0]), float(inv[0, 1]), float(inv[0, 0] * x0 + inv[0, 1] * y0 + inv[0, 2])],
+        [float(inv[1, 0]), float(inv[1, 1]), float(inv[1, 0] * x0 + inv[1, 1] * y0 + inv[1, 2])],
+    ]
+    return StraightenedPhoto(image=crop, deg=float(deg), to_original=to_original, original_width=w, original_height=h)
 
 
 # --- Multi-ROI independent analysis + cross-region consensus ------------
