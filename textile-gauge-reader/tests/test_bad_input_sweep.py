@@ -22,7 +22,7 @@ The contract:
   * The README's generated sweep block must be byte-identical to what a full run generates
     (`python tests/bad_input_sweep.py --write-readme` regenerates it).
 
-CI RUNTIME. The full sweep is about 2.5 minutes serial and added 3.6-4.5 minutes to the job on a GitHub runner, so
+CI RUNTIME. The full sweep is about 7.5 minutes serial with the tilt rows (2.5 before them) and added 3.6-4.5 minutes to the job on a GitHub runner, so
 under CI (the `CI` environment variable) the representative subset runs by default (`TGR_BAD_INPUT_SUBSET=1` asks
 for it anywhere, `TGR_BAD_INPUT_FULL=1` forces the full sweep): the pinned cells outside it are skipped and the
 total / README-block tests are skipped, because they describe the full sweep. The subset keeps a witness of every
@@ -42,6 +42,10 @@ import bad_input_sweep as bis
 
 SUBSET_MODE = bis.subset_requested()
 
+# RE-PINNED 2026-12-10 for the TILT ROWS (bad_input_sweep.py docstring, README "Tilted photos"): the rot<deg> /
+# rot<deg>_detected rows at -20..+20 degrees were added with no analyzer change; every pin above the new rows is
+# unchanged (all 894 cells of the earlier inputs byte-identical), and the new rows' silent cells are pinned as
+# measured under two new causes. Totals move by exactly the new rows.
 # RE-PINNED 2026-11-05 for wale-direction detection (README: "Wale direction is detected"): the `rot90_default`
 # row is `rot90_detected` now (the user takes the orientation the page pre-selects) and its eleven silent cells
 # and knit_06's card-silent run come off; totals move by exactly those (silent 38 -> 27 / 37 -> 26, card-silent
@@ -87,9 +91,49 @@ KNOWN_SILENT = {
             ('synth_jersey', 'stretch13', 'course'),
             ('teal', 'stretch13', 'course'),
         ],
+        'COURSE | tilted photo, orientation as the page pre-selected it': [
+            ('jersey', 'rot10_detected', 'course'),
+            ('knit_01', 'rot-15_detected', 'course'),
+            ('knit_01', 'rot-20_detected', 'course'),
+            ('knit_05', 'rot-15_detected', 'course'),
+            ('knit_05', 'rot15_detected', 'course'),
+            ('knit_05', 'rot20_detected', 'course'),
+            ('knit_06', 'rot-20_detected', 'course'),
+            ('knit_08', 'rot-20_detected', 'course'),
+            ('knit_08', 'rot15_detected', 'course'),
+            ('synth_garter', 'rot-15_detected', 'course'),
+            ('synth_garter', 'rot-20_detected', 'course'),
+            ('synth_garter', 'rot10_detected', 'course'),
+            ('synth_garter', 'rot15_detected', 'course'),
+            ('synth_garter', 'rot20_detected', 'course'),
+            ('synth_rib', 'rot-20_detected', 'course'),
+            ('synth_rib', 'rot20_detected', 'course'),
+            ('teal', 'rot-15_detected', 'course'),
+            ('teal', 'rot20_detected', 'course'),
+        ],
+        'COURSE | tilted photo, orientation set correctly': [
+            ('jersey', 'rot10', 'course'),
+            ('knit_01', 'rot-15', 'course'),
+            ('knit_01', 'rot-20', 'course'),
+            ('knit_05', 'rot-15', 'course'),
+            ('knit_05', 'rot20', 'course'),
+            ('knit_06', 'rot-20', 'course'),
+            ('knit_08', 'rot-20', 'course'),
+            ('synth_garter', 'rot-15', 'course'),
+            ('synth_garter', 'rot-20', 'course'),
+            ('teal', 'rot-15', 'course'),
+            ('teal', 'rot20', 'course'),
+        ],
         'WALE | blur flicker (status flips to confident under blur)': [
             ('teal', 'blur4', 'wale'),
             ('teal', 'blur4+box', 'wale'),
+        ],
+        'WALE | tilted photo, orientation as the page pre-selected it': [
+            ('synth_rib', 'rot-20_detected', 'wale'),
+            ('synth_rib', 'rot20_detected', 'wale'),
+        ],
+        'WALE | tilted photo, orientation set correctly': [
+            ('synth_garter', 'rot10', 'wale'),
         ],
     },
     'ruler': {
@@ -129,22 +173,87 @@ KNOWN_SILENT = {
             ('synth_jersey', 'stretch13', 'course'),
             ('teal', 'stretch13', 'course'),
         ],
+        'COURSE | tilted photo, orientation as the page pre-selected it': [
+            ('jersey', 'rot10_detected', 'course'),
+            ('knit_01', 'rot-15_detected', 'course'),
+            ('knit_01', 'rot-20_detected', 'course'),
+            ('knit_05', 'rot-15_detected', 'course'),
+            ('knit_05', 'rot15_detected', 'course'),
+            ('knit_05', 'rot20_detected', 'course'),
+            ('knit_06', 'rot-20_detected', 'course'),
+            ('knit_08', 'rot-20_detected', 'course'),
+            ('knit_08', 'rot15_detected', 'course'),
+            ('synth_garter', 'rot-15_detected', 'course'),
+            ('synth_garter', 'rot-20_detected', 'course'),
+            ('synth_garter', 'rot10_detected', 'course'),
+            ('synth_garter', 'rot15_detected', 'course'),
+            ('synth_garter', 'rot20_detected', 'course'),
+            ('synth_jersey', 'rot10_detected', 'course'),
+            ('synth_jersey', 'rot5_detected', 'course'),
+            ('synth_rib', 'rot-20_detected', 'course'),
+            ('synth_rib', 'rot20_detected', 'course'),
+            ('teal', 'rot-15_detected', 'course'),
+            ('teal', 'rot20_detected', 'course'),
+        ],
+        'COURSE | tilted photo, orientation set correctly': [
+            ('jersey', 'rot10', 'course'),
+            ('knit_01', 'rot-15', 'course'),
+            ('knit_01', 'rot-20', 'course'),
+            ('knit_05', 'rot-15', 'course'),
+            ('knit_05', 'rot20', 'course'),
+            ('knit_06', 'rot-20', 'course'),
+            ('knit_08', 'rot-20', 'course'),
+            ('synth_garter', 'rot-15', 'course'),
+            ('synth_garter', 'rot-20', 'course'),
+            ('synth_jersey', 'rot10', 'course'),
+            ('synth_jersey', 'rot5', 'course'),
+            ('teal', 'rot-15', 'course'),
+            ('teal', 'rot20', 'course'),
+        ],
         'WALE | blur flicker (status flips to confident under blur)': [
             ('teal', 'blur4', 'wale'),
             ('teal', 'blur4+box', 'wale'),
+        ],
+        'WALE | tilted photo, orientation as the page pre-selected it': [
+            ('synth_rib', 'rot-20_detected', 'wale'),
+            ('synth_rib', 'rot20_detected', 'wale'),
+        ],
+        'WALE | tilted photo, orientation set correctly': [
+            ('synth_garter', 'rot10', 'wale'),
         ],
     },
 }
 
 # Runs whose CARD says Confident while some scored axis is more than 10% off. Both calibration modes agree.
 KNOWN_CARD_SILENT = {
-    "truth": [("knit_09", "stretch13"), ("teal", "blur4"), ("teal", "blur4+box")],
-    "ruler": [("knit_09", "stretch13"), ("teal", "blur4"), ("teal", "blur4+box")],
+    "truth": [("knit_09", "stretch13"), ("synth_garter", "rot10"), ("synth_rib", "rot-20_detected"),
+              ("synth_rib", "rot20_detected"), ("teal", "blur4"), ("teal", "blur4+box")],
+    "ruler": [("knit_09", "stretch13"), ("synth_garter", "rot10"), ("synth_rib", "rot-20_detected"),
+              ("synth_rib", "rot20_detected"), ("teal", "blur4"), ("teal", "blur4+box")],
 }
 CARD_SILENT_WHY = {
     ("knit_09", "stretch13"): "stretched 1.3x: wale is right and confident, the course axis (+30%) is confident too",
     ("teal", "blur4"): "blur sigma 4: teal's wale (-13.7%, uncertain on the sharp photo) flips to confident",
     ("teal", "blur4+box"): "the same flip on a hand-drawn box",
+    ("synth_garter", "rot10"): "tilted +10 degrees, orientation set correctly: the wale axis reads +100% and says confident",
+    ("synth_rib", "rot-20_detected"): "tilted -20 degrees: the page pre-selects 'horizontal' and both axes read the wrong pitch, confidently",
+    ("synth_rib", "rot20_detected"): "tilted +20 degrees: the same wrong pre-selection",
+}
+
+# Silent cells the ruler PRE-FILL adds on top of the perfect calibration: on the tilted synthetic jersey (it has no
+# ruler) /detect-ruler offers a pre-fill at +5 and +10 degrees and its scale is wrong. A calibration finding, outside
+# the analyzer; pinned so test_calibration_mode_never_adds_a_silent_cell stays a hard check for everything else.
+KNOWN_PREFILL_ADDED = [
+    ("synth_jersey", "rot10", "course"), ("synth_jersey", "rot10_detected", "course"),
+    ("synth_jersey", "rot5", "course"), ("synth_jersey", "rot5_detected", "course"),
+]
+
+# The tilt rows' wale-direction pre-selection that is CONFIDENT AND WRONG (truth "vertical" on every tilt row), per
+# angle, as measured on the shipped detector (#518). Pinned both ways: a change that makes one unsure or right, or
+# makes a new one wrong, re-pins here on purpose. Identical in both calibration modes.
+KNOWN_TILT_DETECTION_WRONG = {
+    -20: ["synth_garter", "synth_rib"], -15: ["synth_garter"], -10: ["synth_garter"], -5: ["synth_garter"],
+    5: ["synth_garter"], 10: ["synth_garter"], 15: ["knit_02", "synth_garter"], 20: ["synth_garter", "synth_rib"],
 }
 
 # Non-knit images (nothing here is a knit, so any number is wrong): confident axes and Confident cards.
@@ -164,8 +273,8 @@ KNOWN_NONKNIT_CARD_CONFIDENT = [("gingham_woven", "box")]
 
 # The headline totals of the full sweep, per calibration mode.
 PINNED_TOTALS = {
-    "truth": {"n": 447, "runs": 234, "silent": 27, "card_silent": 3, "no-result": 96, "uncertain-right": 107},
-    "ruler": {"n": 447, "runs": 234, "silent": 26, "card_silent": 3, "no-result": 94, "uncertain-right": 107},
+    "truth": {"n": 762, "runs": 399, "silent": 59, "card_silent": 6, "no-result": 147, "uncertain-right": 201},
+    "ruler": {"n": 762, "runs": 399, "silent": 62, "card_silent": 6, "no-result": 145, "uncertain-right": 197},
 }
 PINNED_NONKNIT = {"runs": 26, "no_result": 17, "confident_axes": 10, "card_confident": 1}
 
@@ -180,7 +289,7 @@ def sweep():
 
 
 def _in_scope(fixture, inp):
-    return not SUBSET_MODE or (fixture in bis.SUBSET_FIXTURES and inp in bis.SUBSET_INPUTS)
+    return not SUBSET_MODE or bis.in_subset(fixture, inp)
 
 
 def _pinned_cells():
@@ -284,6 +393,25 @@ def test_inputs_do_what_they_say():
     assert bis.make_input("synth_rib", "box_ruler") is None and bis.make_input("jersey", "box_edge") is None
 
 
+@pytest.mark.parametrize("deg", bis.TILT_ANGLES)
+def test_tilt_rows_are_a_rotate_and_crop_and_differ_only_by_orientation(deg):
+    """Each tilt row is the fixture rotated by `deg` and cropped (no filled corner, no rescale); the orientation-correct
+    row sends "vertical", the _detected row sends what the page pre-selects, and the two upload the same bytes."""
+    name = "jersey"
+    fx = ap.FIXTURES_BY_NAME[name]
+    src = cv2.imdecode(np.frombuffer(ap.upload_for(name)[1], np.uint8), cv2.IMREAD_COLOR)
+    right, det = bis.make_input(name, bis.tilt_name(deg)), bis.make_input(name, bis.tilt_name(deg, True))
+    assert (right.img == bis.rotate_crop(src, float(deg))).all()
+    assert right.data == det.data and (right.orientation, det.orientation) == ("vertical", "detected")
+    assert right.roi is None and det.roi is None
+    assert right.scale == {"wale": fx.px_per_inch_wale, "course": fx.px_per_inch_course}
+    assert bis.tilt_of(bis.tilt_name(deg)) == (deg, False) and bis.tilt_of(bis.tilt_name(deg, True)) == (deg, True)
+    flat = bis.rotate_crop(np.full_like(src, 200), float(deg))
+    assert flat.min() >= 198
+    if deg == 15:
+        assert bis.tilt_name(deg) == "rot15"  # the +15 orientation-correct row is the old rot15 row, unrenamed
+
+
 def test_inputs_are_deterministic_and_the_noise_is_unbiased():
     """No random stream anywhere: the same bytes on every machine. And the hash noise is what it says it is."""
     for name, v in (("teal", "lowlight"), ("synth_jersey", "box_edge"), ("knit_05", "box_pins"), ("jersey", "rot15")):
@@ -318,7 +446,7 @@ def test_every_pinned_cell_has_the_cause_the_harness_derives():
 
 def test_the_subset_has_a_witness_of_every_cause():
     for mode in bis.MODES:
-        seen = {cause for (m, cause, f, i, a) in _pinned_cells() if m == mode and f in bis.SUBSET_FIXTURES and i in bis.SUBSET_INPUTS}
+        seen = {cause for (m, cause, f, i, a) in _pinned_cells() if m == mode and bis.in_subset(f, i)}
         want = set(KNOWN_SILENT[mode])
         assert seen == want, f"{mode}: the CI subset has no witness of {sorted(want - seen)}"
 
@@ -441,9 +569,20 @@ def test_nonknit_totals_are_pinned_exactly(sweep):
 
 def test_calibration_mode_never_adds_a_silent_cell(sweep):
     """The pre-fill is offered on two photos; any silent cell under "ruler" that is not silent under "truth"
-    was put there by the pre-fill."""
+    was put there by the pre-fill. The pinned exceptions (KNOWN_PREFILL_ADDED) must stay exactly as pinned."""
     added = sorted(set(k[1:] for k in bis.silent_cells(sweep, "ruler")) - set(k[1:] for k in bis.silent_cells(sweep, "truth")))
-    assert not added, f"the ruler pre-fill added silent cells: {added}"
+    want = sorted(c for c in KNOWN_PREFILL_ADDED if _in_scope(c[0], c[1]))
+    assert added == want, f"the ruler pre-fill added silent cells: {added} (pinned: {want})"
+
+
+@pytest.mark.parametrize("mode", bis.MODES)
+def test_tilt_detection_wrong_is_pinned(sweep, mode):
+    """The orientation the page pre-selects on a tilted photo, confident and wrong, per angle (table (e))."""
+    det = bis.tilt_detection(sweep, mode)
+    got = {d: sorted(r["wrong"]) for d, r in det.items() if r["runs"]}
+    want = {d: sorted(f for f in fs if _in_scope(f, bis.tilt_name(d, True))) for d, fs in KNOWN_TILT_DETECTION_WRONG.items()}
+    want = {d: v for d, v in want.items() if d in got}
+    assert got == want, f"{mode}: {got} against pinned {want}"
 
 
 @pytest.mark.skipif(SUBSET_MODE, reason="the README block describes the full sweep")
@@ -479,3 +618,4 @@ def test_the_wale_signals_diagnostic_still_imports():
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     assert callable(mod.collect) and callable(mod.analyse)
+

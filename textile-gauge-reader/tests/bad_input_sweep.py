@@ -41,6 +41,15 @@ pure-integer hash, never numpy's random stream, so an input is the same on every
     detection is scored as the old default "vertical" and recorded. `rot90_correct` sets it by hand.
   * `rot15` rotates the photo 15 degrees and CROPS to the largest axis-aligned rectangle
     inside it. (The audit filled the corners by reflection, which invents stitches.)
+  * The TILT rows (`TILT_ANGLES`): the same rotate-and-crop at -20, -15, -10, -5, +5, +10, +15 and +20
+    degrees (positive is anticlockwise on screen, cv2's convention), the auto path, each in two variants.
+    `rot<deg>` sets the orientation correctly ("vertical": a tilted upright photo is still upright), and
+    `rot15` is that row at +15 (kept under its old name). `rot<deg>_detected` takes the orientation the
+    page PRE-SELECTS, as `rot90_detected` does; an unsure detection is scored as the user picking
+    correctly, which on these rows is "vertical" -- the same value Runner.analyse falls back to. So the
+    `_detected` row differs from the correct one only where the detection was confident AND wrong, and
+    the pre-#518 default ("vertical") IS the correct row: comparing the two rows is comparing #518's
+    pre-selection with the default it replaced. The detection itself is tabulated per angle (table (e)).
   * knit_02's 1.5 in box cannot avoid the tape measure whatever its position (the tape
     spans 40% of the photo's height and the box 68%), so its `box_good` is a ruler-in-box
     row too. Recorded, not hidden.
@@ -70,9 +79,10 @@ Run directly to print the README tables:
     python tests/bad_input_sweep.py --write-readme   # regenerate the README blocks
     python tests/bad_input_sweep.py --subset         # the CI subset only
 
-CI RUNTIME (measured). The full sweep is about 2.5 minutes serial on a developer box and added 3.6 to 4.5 minutes to
-the `textile-gauge-tests` job on a GitHub runner (the pytest step went from 75-128 s to 343 s), so CI runs a
-representative SUBSET (`SUBSET_*` below: 12 inputs x 8 fixtures x both modes, 8 non-knit images, a witness of every
+CI RUNTIME (measured). The full sweep was about 2.5 minutes serial on a developer box before the tilt rows and is
+about 7.5 minutes with them (447 s, 2026-12-10); it added 3.6 to 4.5 minutes to the `textile-gauge-tests` job on a
+GitHub runner before the tilt rows (the pytest step went from 75-128 s to 343 s), so CI runs a representative SUBSET
+(`SUBSET_*` below: 14 inputs x 8 fixtures x both modes plus `SUBSET_EXTRA`, 8 non-knit images, a witness of every
 cause label -- asserted) by default whenever the CI environment variable is set, and the full sweep is the documented
 opt-in: `TGR_BAD_INPUT_FULL=1 python -m pytest tests/test_bad_input_sweep.py`. The verify simulation is cheap and
 always runs in full. The pins outside the subset are skipped in CI; the README block and the headline totals are
@@ -231,6 +241,30 @@ def _encode(img: np.ndarray, png: bool) -> Tuple[bytes, str, str]:
 # --- The inputs ------------------------------------------------------------------------
 
 
+# The tilt rows: every angle a handheld photo routinely lands at, both ways, past the de-tilt reach and inside it.
+TILT_ANGLES = (-20, -15, -10, -5, 5, 10, 15, 20)
+
+
+def tilt_name(deg: int, detected: bool = False) -> str:
+    """`rot<deg>` / `rot<deg>_detected` (`rot15` is the +15 orientation-correct row, `rot-5` the -5 one)."""
+    return f"rot{deg}" + ("_detected" if detected else "")
+
+
+def tilt_of(inp: str) -> Optional[Tuple[int, bool]]:
+    """(degrees, detected) of a tilt row's input name (`+box` stripped), or None for any other input."""
+    base = inp[:-4] if inp.endswith("+box") else inp
+    detected = base.endswith("_detected")
+    if detected:
+        base = base[: -len("_detected")]
+    if not base.startswith("rot") or base in ("rot90_correct", "rot90"):
+        return None
+    try:
+        deg = int(base[3:])
+    except ValueError:
+        return None
+    return (deg, detected) if deg in TILT_ANGLES else None
+
+
 @dataclass(frozen=True)
 class Input:
     name: str
@@ -253,6 +287,11 @@ INPUTS: List[Input] = [
     Input("rot90_detected", "Rotated 90 degrees, orientation as the page pre-selects it (detected)"),
     Input("rot15", "Rotated 15 degrees, cropped (no filled corners)"),
     Input("rot15+box", "Rotated 15 degrees, cropped, hand-drawn box"),
+    # The tilt rows (see the docstring): rot15 above is the +15, orientation-correct one.
+    *[Input(tilt_name(d), f"Tilted {d:+d} degrees, cropped, orientation set correctly")
+      for d in TILT_ANGLES if d != 15],
+    *[Input(tilt_name(d, True), f"Tilted {d:+d} degrees, cropped, orientation as the page pre-selects it")
+      for d in TILT_ANGLES],
     Input("big4000", "Resampled to a 4000 px long edge"),
     Input("big4000+box", "4000 px long edge, hand-drawn box"),
     Input("lowlight", "Low light: exposure x0.18 plus sensor noise"),
@@ -353,8 +392,10 @@ def make_input(name: str, variant: str) -> Optional[Made]:
         # direction was detected this row was "orientation left at the default"
         # (`rot90_default`, 11 silent axes: both axes read the wrong physical pitch).
         orientation = "horizontal" if v == "rot90_correct" else "detected"
-    elif v == "rot15":
-        img = rotate_crop(img, 15.0)
+    elif tilt_of(v) is not None:
+        deg, detected = tilt_of(v)
+        img = rotate_crop(img, float(deg))
+        orientation = "detected" if detected else "vertical"
     elif v == "big4000":
         f = 4000.0 / max(h, w)
         img = cv2.resize(img, None, fx=f, fy=f, interpolation=cv2.INTER_CUBIC if f > 1 else cv2.INTER_AREA)
@@ -611,8 +652,14 @@ def card_is_confident(run: dict) -> bool:
 # The CI subset: the inputs and fixtures whose cells carry the pinned failure modes and the controls,
 # chosen so that every cause label below still has a witness (the subset test asserts it).
 SUBSET_INPUTS = ("base", "box_good", "box_small", "box_ruler", "box_pins", "blur4", "blur4+box", "rot90_detected",
-                 "rot15", "stretch13", "lowlight", "lowlight+box")
+                 "rot15", "rot-15", "rot-20_detected", "stretch13", "lowlight", "lowlight+box")
 SUBSET_FIXTURES = ("jersey", "teal", "knit_01", "knit_06", "knit_08", "knit_09", "synth_jersey", "synth_rib")
+# Single (fixture, input) runs added to the subset where a cause's only witness sits outside the grid above.
+SUBSET_EXTRA = (("synth_garter", "rot10"),)
+
+
+def in_subset(fixture: str, inp: str) -> bool:
+    return (fixture in SUBSET_FIXTURES and inp in SUBSET_INPUTS) or (fixture, inp) in SUBSET_EXTRA
 SUBSET_NONKNIT = ("text_lines", "wood_grain", "brick_wall", "gingham_woven", "corduroy", "random_noise", "flat_grey",
                   "repo_daisy_photo")
 
@@ -638,11 +685,12 @@ def build_sweep(runner: Optional[Runner] = None, subset: bool = False, only_inpu
     }"""
     t_all = time.time()
     runner = runner or Runner()
-    inputs = [i for i in INPUTS if (not subset or i.name in SUBSET_INPUTS) and (only_inputs is None or i.name in only_inputs)]
-    fixtures = [f for f in ap.FIXTURES if (not subset or f.name in SUBSET_FIXTURES)]
+    inputs = [i for i in INPUTS if only_inputs is None or i.name in only_inputs]
     runs, cells = {}, {}
-    for fx in fixtures:
+    for fx in ap.FIXTURES:
         for inp in inputs:
+            if subset and not in_subset(fx.name, inp.name):
+                continue
             made = make_input(fx.name, inp.name)
             if made is None:
                 continue
@@ -774,11 +822,13 @@ REASON_DEGRADED_BOX = "hand-drawn box on a degraded photo (low light / 4000 px)"
 REASON_ORIENTATION = "orientation as the page pre-selected it on a rotated photo"
 REASON_STRETCH = "stretched photo (one calibration cannot serve both axes)"
 REASON_ROT15 = "rotated 15 degrees"
+REASON_TILT = "tilted photo, orientation set correctly"
+REASON_TILT_DETECTED = "tilted photo, orientation as the page pre-selected it"
 REASON_BLUR = "blur flicker (status flips to confident under blur)"
 REASON_PERIODIC = "periodic non-knit image"
 REASON_APERIODIC = "aperiodic non-knit image read as a gauge"
 REASONS = (REASON_SMALL_BOX, REASON_CONTAMINATED_BOX, REASON_DEGRADED_BOX, REASON_ORIENTATION, REASON_STRETCH,
-           REASON_ROT15, REASON_BLUR, REASON_PERIODIC, REASON_APERIODIC)
+           REASON_ROT15, REASON_TILT, REASON_TILT_DETECTED, REASON_BLUR, REASON_PERIODIC, REASON_APERIODIC)
 
 
 def _reason_for(inp: str) -> str:
@@ -786,8 +836,10 @@ def _reason_for(inp: str) -> str:
         return REASON_ORIENTATION
     if inp == "stretch13":
         return REASON_STRETCH
-    if inp.startswith("rot15"):
+    if inp in ("rot15", "rot15+box"):
         return REASON_ROT15
+    if tilt_of(inp) is not None:
+        return REASON_TILT_DETECTED if tilt_of(inp)[1] else REASON_TILT
     if inp.startswith("blur"):
         return REASON_BLUR
     if inp == "box_small":
@@ -839,6 +891,51 @@ def format_nonknit_table(sweep: dict) -> str:
     return "\n".join(lines)
 
 
+def tilt_detection(sweep: dict, mode: str = "truth") -> Dict[int, dict]:
+    """Per tilt angle: how the page's pre-selection fared over the fixtures (truth on every tilt row: "vertical"),
+    and the silent axes / card-silent runs of the orientation-correct row against the pre-selected one."""
+    out = {}
+    csilent = set(card_silent_runs(sweep, mode))
+    for deg in TILT_ANGLES:
+        row = {"right": [], "unsure": [], "wrong": [], "silent_correct": [], "silent_detected": [],
+               "card_silent_correct": 0, "card_silent_detected": 0, "runs": 0}
+        for (m, name, inp), run in sweep["runs"].items():
+            if m != mode or tilt_of(inp) is None or tilt_of(inp)[0] != deg or inp.endswith("+box"):
+                continue
+            detected = tilt_of(inp)[1]
+            if detected:
+                row["runs"] += 1
+                got = run.get("orientation_detected")
+                row["right" if got == "vertical" else "unsure" if got is None else "wrong"].append(name)
+            row["card_silent_detected" if detected else "card_silent_correct"] += int((m, name, inp) in csilent)
+            for axis in ap.AXES:
+                c = sweep["cells"].get((m, name, inp, axis))
+                if c is not None and c["cls"] == "silent":
+                    row["silent_detected" if detected else "silent_correct"].append((name, axis))
+        out[deg] = row
+    return out
+
+
+def format_tilt_table(sweep: dict) -> str:
+    lines = ["| tilt | wale direction pre-selected: right / unsure / **confident wrong** | silent axes, orientation "
+             "correct (truth / ruler) | silent axes, orientation pre-selected (truth / ruler) | card-silent, correct / "
+             "pre-selected (truth) | silent only when pre-selected (truth) |",
+             "|---|---|---|---|---|---|"]
+    det = {m: tilt_detection(sweep, m) for m in MODES}
+    for deg in TILT_ANGLES:
+        t, r = det["truth"][deg], det["ruler"][deg]
+        if not t["runs"]:
+            continue
+        wrong = f"**{len(t['wrong'])}**" + (f" ({', '.join(sorted(t['wrong']))})" if t["wrong"] else "")
+        unsure = f"{len(t['unsure'])}" + (f" ({', '.join(sorted(t['unsure']))})" if t["unsure"] else "")
+        only = sorted(set(t["silent_detected"]) - set(t["silent_correct"]))
+        lines.append(
+            f"| {deg:+d}° | {len(t['right'])} / {unsure} / {wrong} | {len(t['silent_correct'])} / {len(r['silent_correct'])} | "
+            f"{len(t['silent_detected'])} / {len(r['silent_detected'])} | {t['card_silent_correct']} / {t['card_silent_detected']} | "
+            f"{len(only)}" + (f" ({', '.join(f'{n} {a}' for n, a in only)})" if only else "") + " |")
+    return "\n".join(lines)
+
+
 def format_headline(sweep: dict) -> str:
     out = []
     for mode in MODES:
@@ -866,6 +963,10 @@ def format_all(sweep: dict, verify: Optional[dict] = None) -> str:
         parts.append("**(d) Verify by counting a repeat**, driven through `/count-repeats` the way the page drives it "
                      "(whole photo as the search area, one dragged box, three anchor positions)\n\n"
                      + vs.format_verify_table(verify))
+    if any(tilt_of(k[2]) is not None for k in sweep["runs"]):
+        parts.append("**(e) Tilted photos** (the `rot<deg>` / `rot<deg>_detected` rows, auto path, 11 fixtures each; "
+                     "the truth is \"vertical\" on every one, and an unsure pre-selection is scored as the user "
+                     "picking it)\n\n" + format_tilt_table(sweep))
     return "\n\n".join(parts)
 
 
