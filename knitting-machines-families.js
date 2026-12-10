@@ -483,7 +483,7 @@ function mountGarment(root) {
   const map = el.querySelector('svg.km-garment__map'), lens = el.querySelector('svg.km-garment__fabric');
   const scrub = el.querySelector('[data-km-garment-scrub]'), out = el.querySelector('[data-km-garment-out]'), meta = el.querySelector('[data-km-garment-meta]'), lensCap = el.querySelector('[data-km-lens-cap]');
   const bedBtns = [...el.querySelectorAll('[data-km-beds]')];
-  const P = 14, X0 = 122, X = n => X0 + n * P, W = X(NN7 + 11.4);
+  const P = 14, X0 = 152, LX = X0 - 40, X = n => X0 + n * P, W = X(NN7 + 11.4);
   const ROW = { bu: 58, bl: 98, lane: 128, fl: 158, fu: 198 };
   const GT = 250, RH = 3.1, TOTAL = ROUNDS7.rib + ROUNDS7.body + ROUNDS7.yoke, YB = GT + 30 + TOTAL * RH;
   map.setAttribute('viewBox', `0 0 ${W} ${f1(YB + 26)}`);
@@ -513,7 +513,7 @@ function mountGarment(root) {
     }
     // ---- the gap and the carrier rails
     b += `<path d="M${X(-3)},${ROW.lane - 4} H${X(NN7 + 11)} M${X(-3)},${ROW.lane + 4} H${X(NN7 + 11)}" stroke="${COL.line}" stroke-width="1"/>`;
-    b += txt(X0 - 14, ROW.lane - 1, 'the gap:', { anchor: 'end', size: 8.5 }) + txt(X0 - 14, ROW.lane + 9, 'carrier rails', { anchor: 'end', size: 8.5 });
+    b += txt(LX, ROW.lane - 1, 'the gap:', { anchor: 'end', size: 8.5 }) + txt(LX, ROW.lane + 9, 'carrier rails', { anchor: 'end', size: 8.5 });
     b += txt(X(NN7 + 7.4), ROW.lane + 20, '4&ndash;12 parked', { anchor: 'middle', size: 8.5 });
     // ---- each bed: its needles, the loops they hold, what they do this pass
     const opAt = {};
@@ -521,13 +521,13 @@ function mountGarment(root) {
     const nowSet = new Set(S.now.map(o => o.bed + o.n)), doneSet = new Set(S.done.map(o => o.bed + o.n));
     const labelOf = { bu: 'back upper', bl: four ? 'back lower' : 'back bed', fl: four ? 'front lower' : 'front bed', fu: 'front upper' };
     let feedTo = null;
-    if (!four) for (const k of ['bu', 'fu']) b += txt(X0 - 14, ROW[k] + 3, 'no upper bed', { anchor: 'end', size: 8.5, fill: COL.dim }) + `<path d="M${X(-1)},${ROW[k]} H${X(NN7)}" stroke="${COL.faint}" stroke-width="0.8" stroke-dasharray="1 5"/>`;
+    if (!four) for (const k of ['bu', 'fu']) b += txt(LX, ROW[k] + 3, 'no upper bed', { anchor: 'end', size: 8.5, fill: COL.dim }) + `<path d="M${X(-1)},${ROW[k]} H${X(NN7)}" stroke="${COL.faint}" stroke-width="0.8" stroke-dasharray="1 5"/>`;
     for (const k of rows) {
       const y = ROW[k], tw = toward(k), R = isFront(k) ? 0 : S.rack;
       const held = S.bed[k], count = held.reduce((a, L) => a + L.length, 0);
       const tubesHere = ['B', 'A', 'C'].filter(id => held.some(L => L.some(l => l.t === id)));
-      b += txt(X0 - 14, y - 2, labelOf[k], { anchor: 'end', size: 9, fill: k[1] === 'u' ? COL.petrol : COL.ink });
-      b += txt(X0 - 14, y + 10, count ? `${count} loop${count > 1 ? 's' : ''} ${tubesHere.join(' ')}` : 'empty', { anchor: 'end', size: 8.5 });
+      b += txt(LX, y - 2, labelOf[k], { anchor: 'end', size: 9, fill: k[1] === 'u' ? COL.petrol : COL.ink });
+      b += txt(LX, y + 10, count ? `${count} loop${count > 1 ? 's' : ''} ${tubesHere.join(' ')}` : 'empty', { anchor: 'end', size: 8.5 });
       b += `<path d="M${f1(bx(k, -1, R))},${y - tw * 12} H${f1(bx(k, NN7, R))}" stroke="${k[1] === 'u' ? COL.petrol : COL.lineStrong}" stroke-width="1"${k[1] === 'u' ? ' stroke-dasharray="4 3" stroke-opacity="0.7"' : ''}/>`;
       for (let n = 0; n < NN7; n++) {
         const x = bx(k, n, R), id = k + n, op = opAt[id], now = nowSet.has(id), done = doneSet.has(id);
@@ -635,7 +635,7 @@ function mountGarment(root) {
     if (three) three.draw(t, S);
     setCur(S.stage);
     if (scrub && document.activeElement !== scrub) scrub.value = String(Math.round(t * 1000));
-    if (out) out.innerHTML = `<b>${S.stageName}.</b> ${S.say}`;
+    if (out) out.innerHTML = cite(`<b>${S.stageName}.</b> ${S.say}`);
     if (meta) {
       const st = S.step, carTxt = st.car ? `carrier ${st.car} (${CARTUBE[st.car] === 'A' ? 'body' : CARTUBE[st.car] === 'B' ? 'left sleeve' : 'right sleeve'})` : 'no carrier';
       meta.textContent = `Step ${S.i + 1} of ${S.n} · ${S.kind === 'rack' ? 'racking, between passes' : S.kind === 'ff' ? 'repeats, run quickly' : S.kind === 'off' ? 'finished' : (st.dir > 0 ? 'carriage moving right' : 'carriage moving left') + ' · ' + carTxt} · ${S.four ? '4 beds, full gauge' : '2 beds, half gauge'}`;
