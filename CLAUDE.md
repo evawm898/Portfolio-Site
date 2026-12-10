@@ -13150,6 +13150,22 @@ How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`
   (Eva, Dec 6) the hovered course is petrol, the wale turquoise (`--km-turq`), the loop itself indigo; wales are
   numbered along the bottom, courses down the left (1 = the newest, on the needles), and the readout gives the loop's
   wale and course and how to count them.
+- **Bed geometry (Eva, Dec 10: "the top beds aren't really angled up that way").** `BEDS` in families.js follows
+  US 4,905,483 FIG. 1: the lower beds meet at 90° (45° each; a customs ruling agrees, one patent says ~110°),
+  the upper beds lie almost flat, 8° (the patent: 5–10° below horizontal), heads just above the gap. The X
+  layout is the older prior art; do not draw crossed upper beds. The loop presser sits above the back upper bed and
+  racks with the back beds (MACH2X specification). Diagram F shows the carrier rails above the gap and the fabric
+  leaving downward to the take-down rollers.
+- **Animation 7 (Eva, Dec 10 overhaul).** `knitting-machines-sweater.js` is the one model: `sweaterProgram(beds)` builds
+  the whole knitting program for a three-tube sweater (B left sleeve, carrier 1; A body, carrier 2; C right sleeve,
+  carrier 3) as steps of needle ops (k knit, t tuck, x transfer, b bind) with bed snapshots; `sweaterAt(t, beds)`
+  gives the moment (carriage, rack, the 12 carriers, every needle's loops). Rules it keeps: upper beds empty after
+  every down pass (next-pass rule), 2-bed uses every other needle, stacking only at the join and the decreases.
+  `mountGarment` draws the needle map (`svg.km-garment__map`: a row per bed, each needle's loops and op letter, the
+  carriers on their rails, "no upper bed" in 2-bed) and the ghost sweater below it; `mountGarment3D` draws the
+  machine (beds, needles, loops, carriage beam, carriers, the garment hanging below) and the `garment-cut` slice
+  that follows the carriage. The Q&A under it ("Reading Animation 7") answers carriers, beds, why up and down,
+  when transfers happen, where the fabric goes; notes 76–84 carry its sources.
 - **Playback.** `makePlayer` runs one rAF loop per drawing, only while it is on screen (IntersectionObserver), and does
   not start on its own under prefers-reduced-motion (a still frame shows; Play still works). Frames are pure functions
   of time, so the scrubbers set any moment.
@@ -13328,10 +13344,7 @@ How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`
   and its fabric courses end 0.45 short of the seam (`edgeIn`), where the next block's end too. **Circular machine:** yarn through each hook's bore (it lay in front of the hooks),
   the old loop knocked over (up the shut latch, over the hook, off), the latch open from e 0.3 as the loop
   slides down, the feed straight down through a level eyelet with the arm starting at its rim, the fabric tube
-  at R − 3.6 (clear of the stems' inner faces) and smoothed 5 (no fold at the foot of each leg). **Garment:**
-  the yoke rings' tubes have a segment per 0.9 (64 drew 4-unit chords), the parked and travelling loops are
-  rings round the needle tips (travelling ones just beyond them), the tube rings are closed with an easy turn
-  over the gap, and the three rings and the yoke hand over at merge .5 instead of overlapping.
+  at R − 3.6 (clear of the stems' inner faces) and smoothed 5 (no fold at the foot of each leg).
   **Animation 1:** the cam track panel and the separate cut panel are hidden (Eva: confusing for now); a "Side view,
   cut open" button turns the one 3D view end-on with a clip plane at the middle needle. **Animation 2** is seen from
   behind, across the gap, through the see-through back bed, because the front bed hides the fabric. Needle 1 is on
@@ -13346,8 +13359,7 @@ How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`
   the first label set) and slides any label that would overlap an earlier one, or the `.km-3d__vt` corner
   caption, up or down to the nearest clear row; its leader follows; positions restart from each label's own
   every frame. (3) 2D fallbacks: Animation 4's "carriage (cams inside)" sits above its box (the front view's
-  carrier letter rose into it below); Animation 7's tube names and "one tube: the yoke" share a line, so only
-  one set shows at a time; Animation 1's "knock-over line" label fades while "new yarn" passes through it.
+  carrier letter rose into it below); Animation 1's "knock-over line" label fades while "new yarn" passes through it.
   Audits (scratchpad, rebuild if lost): every HTML text line box vs every other, text in a column under 6em,
   and every SVG text pair, at 1440/1280/1024/768/390, plus each player sampled at 30–40 times, with 3D on and
   with `--disable-3d-apis`. All report zero.

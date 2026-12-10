@@ -15,6 +15,7 @@ import {
   COL, YARNS, NEEDLE, needleMarkup, makePlayer, registry, bindPlay, REDUCE, load3D, reveal3D, cite,
   f1, clamp, lerp, ease, seg, txt, dashAttr, ring, miniLoop, WW, weftWarpAt, WARP_STEPS,
 } from './knitting-machines.js';
+import { NN as NN7, TUBES as TUBES7, STAGES as STAGES7, ROUNDS as ROUNDS7, YOKE as YOKE7, NECK as NECK7, sweaterAt, sweaterProgram, stageStarts as stageStarts7 } from './knitting-machines-sweater.js';
 
 const Y = Object.fromEntries(YARNS.map(y => [y.id, y]));
 const tri = (x, y, a, c = COL.dim, sz = 4) => `<path d="M${f1(x + sz * Math.cos(a))},${f1(y + sz * Math.sin(a))} L${f1(x + sz * Math.cos(a + 2.5))},${f1(y + sz * Math.sin(a + 2.5))} L${f1(x + sz * Math.cos(a - 2.5))},${f1(y + sz * Math.sin(a - 2.5))} Z" fill="${c}"/>`;
@@ -30,16 +31,20 @@ const stepsBar = (ol, labels, onPick) => {
 // ------------------------------------------------------------------------------------------------
 // BEDS IN SECTION. A bed is drawn in its needle's own frame (x across the needle, y along the stem,
 // the knock-over line at y = 0) inside one group rotated to the bed's angle; a back bed is the front
-// bed mirrored. Lower beds lean 40 degrees from vertical (Animation 1's section); upper beds come
-// down from above at 130 degrees, so their hooks reach into the same gap.
+// bed mirrored. The lower beds meet at 90 degrees, each 45 from horizontal (US 4,905,483; a US customs
+// ruling on V-bed machines gives the same). The upper beds (Eva, Dec 10: "I feel like the top beds
+// aren't really angled up that way") follow Shima Seiki's four-bed patent, US 4,905,483, FIG. 1: a
+// flattened inverted V, each only 5-10 degrees below horizontal (drawn at 8), lying on top of the
+// lower beds with their heads just above the gap and their needles pointing in and slightly up. Not
+// an X: crossing them was the older German design the patent improves on.
 //   o = { gx, gy, s, beds: 'v' | 'x', presser, hi: { fl, bl, fu, bu, lp }, tip: { fl: y, ... },
 //         label: true, dim: { ... } }
 // ------------------------------------------------------------------------------------------------
 const BEDS = {
-  fl: { ang: 40, mirror: false, off: [-7, 0], name: 'front bed', nameX: 'front lower' },
-  bl: { ang: 40, mirror: true, off: [7, 0], name: 'back bed', nameX: 'back lower' },
-  fu: { ang: 132, mirror: false, off: [-9, -16], name: 'front upper', nameX: 'front upper' },
-  bu: { ang: 132, mirror: true, off: [9, -16], name: 'back upper', nameX: 'back upper' },
+  fl: { ang: 45, mirror: false, off: [-7, 0], name: 'front bed', nameX: 'front lower' },
+  bl: { ang: 45, mirror: true, off: [7, 0], name: 'back bed', nameX: 'back lower' },
+  fu: { ang: 82, mirror: false, off: [-12, -10], name: 'front upper', nameX: 'front upper' },
+  bu: { ang: 82, mirror: true, off: [12, -10], name: 'back upper', nameX: 'back upper' },
 };
 export function bedWorld(key, o, x, y) {
   const B = BEDS[key], a = B.ang * Math.PI / 180, s = o.s;
@@ -50,26 +55,29 @@ export function bedSection(o) {
   const s = o.s, keys = o.beds === 'x' ? ['fu', 'bu', 'fl', 'bl'] : ['fl', 'bl'];
   const hi = o.hi || {}, dimmed = o.dim || {}, tip = o.tip || {};
   let b = '';
-  const L = 168 * s, Lu = 128 * s;
+  const L = 168 * s, Lu = 168 * s;
   for (const k of keys) {
     const B = BEDS[k], upper = k[1] === 'u', len = upper ? Lu : L;
     const tf = `translate(${f1(o.gx + B.off[0] * s * 2)},${f1(o.gy + B.off[1] * s * 2)})${B.mirror ? ' scale(-1,1)' : ''} rotate(${B.ang})`;
     const stroke = hi[k] ? COL.petrol : COL.lineStrong;
     const ty = tip[k] ?? -8 * s;
-    let g = `<path d="M${f1(-15 * s)},${f1(6 * s)} H${f1(9 * s)} V${f1(len)} H${f1(-15 * s)} Z" fill="${COL.raised}" stroke="${stroke}" stroke-width="${hi[k] ? 1.8 : 1}"/>`;
+    // (an upper bed's needles lie on its top face, as the lower beds' do: its slab sits under them)
+    const sx = upper ? -1 : 1;
+    let g = `<path d="M${f1(-15 * s * sx)},${f1(6 * s)} H${f1(9 * s * sx)} V${f1(len)} H${f1(-15 * s * sx)} Z" fill="${COL.raised}" stroke="${stroke}" stroke-width="${hi[k] ? 1.8 : 1}"/>`;
     g += `<path d="M${f1(-4 * s)},${f1(14 * s)} V${f1(len)} M${f1(4 * s)},${f1(14 * s)} V${f1(len)}" stroke="${COL.line}" stroke-width="1"/>`;
     g += `<g transform="translate(0,${f1(ty)}) scale(${s})">${needleMarkup({ latch: o.latch ?? 0.2, stroke: hi[k] ? COL.petrol : dimmed[k] ? COL.faint : COL.ink2 })}</g>`;
     b += `<g transform="${tf}"${dimmed[k] ? ' opacity="0.45"' : ''}>${g}</g>`;
     if (o.label !== false) {
       const p = bedWorld(k, o, -3 * s, len + 6 * s);
-      b += txt(p.x, p.y + (upper ? -8 : 16), o.beds === 'x' ? B.nameX : B.name, { anchor: 'middle', size: o.fs || 10, fill: hi[k] ? COL.petrol : COL.dim });
+      b += txt(p.x + (upper ? (B.mirror ? -30 : 30) * Math.min(1, s) : 0), p.y + (upper ? -16 : 16), o.beds === 'x' ? B.nameX : B.name, { anchor: 'middle', size: o.fs || 10, fill: hi[k] ? COL.petrol : COL.dim });
     }
   }
   if (o.presser) {
-    const py = o.gy - 150 * s, c = hi.lp ? COL.petrol : COL.dim;
-    b += `<path d="M${f1(o.gx - 44 * s)},${f1(py)} H${f1(o.gx + 44 * s)}" stroke="${c}" stroke-width="${f1(Math.max(2, 7 * s))}" stroke-linecap="round"/>`;
-    b += `<path d="M${f1(o.gx + 2 * s)},${f1(py)} L${f1(o.gx + 2 * s)},${f1(o.gy - 30 * s)} q0,${f1(10 * s)} ${f1(-6 * s)},${f1(14 * s)}" stroke="${c}" stroke-width="${f1(Math.max(1, 2.4 * s))}" fill="none"/>`;
-    if (o.label !== false) b += txt(o.gx, py - 9, 'loop presser', { anchor: 'middle', size: o.fs || 10, fill: hi.lp ? COL.petrol : COL.dim });
+    // above the back upper bed (MACH2X specification), its wire reaching down into the gap
+    const py = o.gy - 62 * s, x0 = o.gx + 30 * s, x1 = o.gx + 120 * s, c = hi.lp ? COL.petrol : COL.dim;
+    b += `<path d="M${f1(x0)},${f1(py)} L${f1(x1)},${f1(py + 12 * s)}" stroke="${c}" stroke-width="${f1(Math.max(2, 7 * s))}" stroke-linecap="round"/>`;
+    b += `<path d="M${f1(x0)},${f1(py)} L${f1(o.gx + 4 * s)},${f1(o.gy - 24 * s)}" stroke="${c}" stroke-width="${f1(Math.max(1, 2.4 * s))}" fill="none"/>`;
+    if (o.label !== false) b += txt((x0 + x1) / 2 + 8 * s, py - 10, 'loop presser', { anchor: 'middle', size: o.fs || 10, fill: hi.lp ? COL.petrol : COL.dim });
   }
   return b;
 }
@@ -395,29 +403,41 @@ function mountStack(root) {
 // §8 · DIAGRAM F — the four beds in section, with the pairings and the racking groups
 // ------------------------------------------------------------------------------------------------
 export const XBED_MODES = {
-  beds: { hi: {}, say: 'Two lower beds in a V, two upper beds above them reaching into the same gap, and a loop presser above all four. Every needle is the needle from section 02.' },
-  face1: { hi: { fl: 1, bu: 1 }, dim: { bl: 1, fu: 1 }, say: '<b>Tube face 1:</b> the front lower bed works with the <b>back upper</b> bed. One knits the face loops of this layer, the other holds its back loops, so this layer can be rib on every needle.' },
-  face2: { hi: { bl: 1, fu: 1 }, dim: { fl: 1, bu: 1 }, say: '<b>Tube face 2:</b> the back lower bed works with the <b>front upper</b> bed. Each layer of the tube has its own pair, which is why each layer gets full gauge (US 4,905,483).' },
-  rack: { hi: { bl: 1, bu: 1, lp: 1 }, say: '<b>Racking:</b> the two back beds and the loop presser rack together as one; the two front beds rack together as one. Both sides can rack (Shima Seiki).' },
+  beds: { hi: {}, say: 'Drawn as in Shima Seiki&rsquo;s four-bed patent. The lower beds meet at 90&deg;. The two upper beds lie almost flat on top of them, only 5&ndash;10&deg; below horizontal, with their needle heads just above the gap (US 4,905,483, FIG. 1). The yarn carrier hangs from its rail into the gap, and the fabric leaves downward between the lower beds (US 11,713,525; Stoll).' },
+  face1: { hi: { fl: 1, bu: 1 }, dim: { bl: 1, fu: 1 }, say: '<b>One layer of the tube:</b> the front lower bed knits its face loops. The <b>back upper</b> bed, facing it across the gap, takes its back stitches and any loop that has to move. So this layer can be rib on every needle (US 4,905,483).' },
+  face2: { hi: { bl: 1, fu: 1 }, dim: { fl: 1, bu: 1 }, say: '<b>The other layer:</b> the back lower bed with the <b>front upper</b> bed. Each layer of the tube has a pair of its own, which is why each layer gets full gauge (US 4,905,483).' },
+  rack: { hi: { bl: 1, bu: 1, lp: 1 }, say: '<b>Racking:</b> the two back beds and the loop presser rack together as one (MACH2X specification). The front beds stay put, except on one model where the two front beds also rack together. In the patent&rsquo;s own design only the lower beds rack (US 4,905,483).' },
 };
 function mountXbed(root) {
   const el = root.querySelector('[data-km="xbed"]'); if (!el) return;
   const svg = el.querySelector('svg'), out = el.querySelector('[data-km-xbed-out]'), bs = [...el.querySelectorAll('[data-km-xbed]')];
-  svg.setAttribute('viewBox', '0 0 560 400');
+  svg.setAttribute('viewBox', '0 52 560 400');
   const O = { gx: 280, gy: 226, s: 1.05, beds: 'x', presser: true, latch: 0.25 };
   const draw = mode => {
     const M = XBED_MODES[mode];
-    let b = bedSection({ ...O, hi: M.hi, dim: M.dim, tip: { fl: -8, bl: -8, fu: -10, bu: -10 } });
+    let b = '';
+    // the yarn carriers' rails above the gap, one carrier down into it; the fabric leaving below
+    const gx = O.gx, gy = O.gy, ry = gy - 132;
+    for (const dx of [-26, 0, 26]) b += `<path d="M${gx + dx - 7},${ry - 6} h14 M${gx + dx},${ry - 6} v12 M${gx + dx - 7},${ry + 6} h14" stroke="${COL.lineStrong}" stroke-width="2"/>`;
+    b += `<path d="M${gx - 3},${ry + 6} V${gy - 34} l3,10 l3,-10 V${ry + 6} Z" fill="${COL.raised}" stroke="${COL.ink2}" stroke-width="1.2"/>`;
+    b += `<path d="M${gx - 60},${ry - 34} Q${gx - 6},${ry - 30} ${gx},${ry + 10} V${gy - 22}" stroke="${Y.A.color}" stroke-width="1.4" fill="none"/>`;
+    b += txt(gx - 36, ry - 14, 'yarn carrier on its rail', { anchor: 'end', size: 10 });
+    const fb = gy + 210;
+    b += `<path d="M${gx - 3},${gy + 8} V${fb} M${gx + 3},${gy + 8} V${fb}" stroke="${Y.A.color}" stroke-width="1.4" stroke-dasharray="4 2" opacity="0.8"/>`;
+    b += `<circle cx="${gx - 11}" cy="${fb + 4}" r="8" fill="${COL.raised}" stroke="${COL.ink2}"/><circle cx="${gx + 11}" cy="${fb + 4}" r="8" fill="${COL.raised}" stroke="${COL.ink2}"/>`;
+    b += txt(gx + 26, fb - 10, 'fabric, pulled down', { size: 10 }) + txt(gx + 26, fb + 4, 'by the take-down rollers', { size: 10 });
+    b += bedSection({ ...O, hi: M.hi, dim: M.dim, tip: { fl: -8, bl: -8, fu: -10, bu: -10 } });
     if (mode === 'face1' || mode === 'face2') {
       const a = mode === 'face1' ? ['fl', 'bu'] : ['bl', 'fu'];
-      const p1 = bedWorld(a[0], O, 6, 4), p2 = bedWorld(a[1], O, 6, 4);
-      b += `<path d="M${f1(p1.x)},${f1(p1.y)} Q${O.gx},${O.gy - 50} ${f1(p2.x)},${f1(p2.y)}" stroke="${COL.petrol}" stroke-width="1.4" fill="none" stroke-dasharray="3 3"/>`;
-      b += txt(O.gx, 384, mode === 'face1' ? 'one layer: front lower + back upper' : 'other layer: back lower + front upper', { anchor: 'middle', size: 10.5, fill: COL.petrol });
+      const p1 = bedWorld(a[0], O, 0, -14), p2 = bedWorld(a[1], O, 0, -14);
+      b += `<path d="M${f1(p1.x)},${f1(p1.y)} L${f1(p2.x)},${f1(p2.y)}" stroke="${COL.petrol}" stroke-width="1.6" stroke-dasharray="3 3"/>`;
+      b += txt(gx - 150, gy + 176, mode === 'face1' ? 'one layer: front lower + back upper' : 'other layer: back lower + front upper', { anchor: 'middle', size: 10.5, fill: COL.petrol });
     }
     if (mode === 'rack') {
-      const bx = O.gx + 196, fx = O.gx - 196;
-      b += `<path d="M${bx},70 h8 V372 h-8" stroke="${COL.petrol}" stroke-width="1.4" fill="none"/>` + txt(bx + 12, 222, 'rack', { size: 10, fill: COL.petrol }) + txt(bx + 12, 236, 'together', { size: 10, fill: COL.petrol });
-      b += `<path d="M${fx},118 h-8 V372 h8" stroke="${COL.ink2}" stroke-width="1.4" fill="none"/>` + txt(fx - 12, 236, 'together', { anchor: 'end', size: 10 }) + txt(fx - 12, 222, 'rack', { anchor: 'end', size: 10 });
+      const bx = gx + 222, fx = gx - 222;
+      b += `<path d="M${bx - 8},${gy - 82} h8 V${gy + 140} h-8" stroke="${COL.petrol}" stroke-width="1.4" fill="none"/>` + txt(bx - 4, gy + 160, 'rack', { anchor: 'middle', size: 10, fill: COL.petrol }) + txt(bx - 4, gy + 174, 'together', { anchor: 'middle', size: 10, fill: COL.petrol });
+      b += `<path d="M${bx - 30},${gy + 190} h40" stroke="${COL.petrol}" stroke-width="1.4"/>` + tri(bx + 12, gy + 190, 0, COL.petrol) + tri(bx - 32, gy + 190, Math.PI, COL.petrol);
+      b += txt(fx + 4, gy + 160, 'front beds:', { anchor: 'middle', size: 10 }) + txt(fx + 4, gy + 174, 'stay put', { anchor: 'middle', size: 10 });
     }
     svg.innerHTML = b;
     if (out) out.innerHTML = cite(M.say);
@@ -429,186 +449,209 @@ function mountXbed(root) {
 }
 
 // ------------------------------------------------------------------------------------------------
-// §8 · ANIMATION 7 — three tubes, six layers, one machine.
-// Top: the beds from above, four rows (back upper, back lower, front lower, front upper), with the
-// tubes as rings of loops split across the front and back lower beds. Bottom: the garment growing
-// in a three-quarter view. The scrubber runs cast-on -> ribs -> body and sleeves -> join -> shoulder
-// shaping -> bind-off. "2-bed" draws every other needle empty (half gauge) and no upper beds.
+// §8 · ANIMATION 7 — a sweater, pass by pass (Eva, Dec 10: "if somebody can't tell what each needle
+// is doing, then it's sort of a mystery").
+// The knitting program is knitting-machines-sweater.js; every view draws sweaterAt(t, beds).
+// THE NEEDLE MAP (always shown): the beds seen from above, one row per bed, back beds at the top,
+// all hooks pointing into the gap in the middle, where the carriers ride on their rails. Each needle
+// shows the loops it holds (colour = which tube) and what it does in this pass: k knit, t tuck,
+// an arrow for a transfer across the gap, b bind off; no mark means it misses. The carriage is the
+// band sweeping across; the back rows slide when the back beds rack.
+// THE SWEATER SO FAR (under it, lined up with the needles): the whole sweater as a faint ghost, the
+// part already knit filled in, cuffs and hem first.
+// The 3D hero (mountGarment3D) shows the same state as a machine: beds, carriage, carriers, loops
+// and the fabric hanging down through the gap.
 // ------------------------------------------------------------------------------------------------
-export const GARMENT_STAGES = [
-  { a: 0.00, b: 0.08, label: 'Cast-on' },
-  { a: 0.08, b: 0.22, label: 'Ribs' },
-  { a: 0.22, b: 0.50, label: 'Body and sleeves' },
-  { a: 0.50, b: 0.66, label: 'Join' },
-  { a: 0.66, b: 0.86, label: 'Shoulder shaping' },
-  { a: 0.86, b: 1.01, label: 'Bind-off' },
-];
-export const garmentStage = t => GARMENT_STAGES.findIndex(s => t < s.b);
-const TUBES = [
-  { id: 'B', name: 'left sleeve', x0: 110, x1: 220 },
-  { id: 'A', name: 'body', x0: 260, x1: 450 },
-  { id: 'C', name: 'right sleeve', x0: 490, x1: 600 },
-];
-export function garmentState(t, beds) {
-  const si = garmentStage(t), st = GARMENT_STAGES[si];
-  // tube extents: sleeves slide in during the join, then one ring narrows at the shoulders
-  const j = ease(seg(t, 0.50, 0.58)), merge = ease(seg(t, 0.58, 0.66)), shape = ease(seg(t, 0.66, 0.86));
-  const tubes = TUBES.map((T, i) => {
-    const dx = i === 0 ? 50 * j : i === 2 ? -50 * j : 0;
-    return { ...T, x0: T.x0 + dx, x1: T.x1 + dx };
-  });
-  const merged = { x0: lerp(160, 270, shape), x1: lerp(550, 440, shape) };
-  const castOn = seg(t, 0, 0.08), boundOff = seg(t, 0.86, 1);
-  const layers = t < 0.62 ? 6 : 2;
-  return { si, stage: st.label, tubes, merged, j, merge, shape, castOn, boundOff, layers, full: beds === 4 };
+export const GARMENT_STAGES = STAGES7;
+// (the 3D drawing's yarn colours, so the needle map and the machine agree: A teal, B plum, C indigo)
+// the tubes' yarn colours, the same as the 3D view's (set in the CSS, so no drawing names a hex colour)
+const TCOL = { A: 'var(--km-tube-a)', B: 'var(--km-tube-b)', C: 'var(--km-tube-c)' };
+const CARCOL = { 1: TCOL.B, 2: TCOL.A, 3: TCOL.C };
+const CARTUBE = { 1: 'B', 2: 'A', 3: 'C' };
+export function garmentState(t, beds) { return sweaterAt(t, beds); }
+// the yoke's width round by round (W[j] = needles of round j, from 1), read from the program
+const YOKE_CACHE = {};
+function yokeProfile(beds) {
+  if (YOKE_CACHE[beds]) return YOKE_CACHE[beds];
+  const P = sweaterProgram(beds), W = [];
+  for (const s of P.steps) if (s.add && s.add.Y && s.after.span.Y) for (let j = s.before.rounds.Y + 1; j <= s.after.rounds.Y; j++) W[j] = s.after.span.Y;
+  for (let j = 1; j <= ROUNDS7.yoke; j++) if (!W[j]) W[j] = W[j - 1] || YOKE7;
+  return (YOKE_CACHE[beds] = W);
 }
 function mountGarment(root) {
   const el = root.querySelector('[data-km="garment"]'); if (!el) return;
-  const top = el.querySelector('svg.km-garment__beds'), body = el.querySelector('svg.km-garment__body'), lens = el.querySelector('svg.km-garment__fabric');
-  const scrub = el.querySelector('[data-km-garment-scrub]'), out = el.querySelector('[data-km-garment-out]'), lensCap = el.querySelector('[data-km-lens-cap]');
+  const map = el.querySelector('svg.km-garment__map'), lens = el.querySelector('svg.km-garment__fabric');
+  const scrub = el.querySelector('[data-km-garment-scrub]'), out = el.querySelector('[data-km-garment-out]'), meta = el.querySelector('[data-km-garment-meta]'), lensCap = el.querySelector('[data-km-lens-cap]');
   const bedBtns = [...el.querySelectorAll('[data-km-beds]')];
-  top.setAttribute('viewBox', '0 0 680 236'); body.setAttribute('viewBox', '0 0 440 320'); lens.setAttribute('viewBox', '0 0 170 170');
+  const P = 14, X0 = 122, X = n => X0 + n * P, W = X(NN7 + 11.4);
+  const ROW = { bu: 58, bl: 98, lane: 128, fl: 158, fu: 198 };
+  const GT = 250, RH = 3.1, TOTAL = ROUNDS7.rib + ROUNDS7.body + ROUNDS7.yoke, YB = GT + 30 + TOTAL * RH;
+  map.setAttribute('viewBox', `0 0 ${W} ${f1(YB + 26)}`);
+  if (lens) lens.setAttribute('viewBox', '0 0 170 170');
   const state = { beds: 4 };
-  const P = 10, X0 = 100, NN = 55, ROW = { bu: 34, bl: 76, fl: 156, fu: 198 };
   let p;
-  const setCur = stepsBar(el.querySelector('[data-km-garment-steps]'), GARMENT_STAGES.map(s => s.label), i => { p.pause(); p.userPaused = true; p.seek(GARMENT_STAGES[i].a + 0.01 + (i === 3 ? 0.07 : 0)); });
+  const setCur = stepsBar(el.querySelector('[data-km-garment-steps]'), GARMENT_STAGES, i => { p.pause(); p.userPaused = true; p.seek(stageStarts7(state.beds)[i] + 0.0005); });
+  const isFront = k => k[0] === 'f';
+  const toward = k => (isFront(k) ? -1 : 1);       // which way the hooks point: into the gap
+  const bx = (k, n, R) => X(isFront(k) ? n : n + R);
 
-  const drawTop = (t, S) => {
+  const drawMap = S => {
+    const four = S.four, rows = four ? ['bu', 'bl', 'fl', 'fu'] : ['bl', 'fl'];
+    const st = S.step;
     let b = '';
-    const full = S.full;
-    // the rows of needles
-    const rows = full ? ['bu', 'bl', 'fl', 'fu'] : ['bl', 'fl'];
-    const rowName = { bu: 'back upper', bl: 'back lower', fl: 'front lower', fu: 'front upper' };
-    if (!full) rowName.bl = 'back bed', rowName.fl = 'front bed';
-    for (const r of rows) {
-      const upper = r[1] === 'u';
-      b += `<path d="M${X0 - 8},${ROW[r] + (r[0] === 'b' ? -9 : 9)} H${X0 + (NN - 1) * P + 8}" stroke="${upper ? COL.petrol : COL.lineStrong}" stroke-width="1"${upper ? ' stroke-dasharray="4 3"' : ''}/>`;
-      b += txt(X0 - 12, ROW[r] + 3, rowName[r], { anchor: 'end', size: 8.5, fill: upper ? COL.petrol : COL.dim });
+    // ---- heading
+    const passWord = { knit: 'knitting pass', tuck: 'cast-on pass', xfer: 'transfer pass: no yarn', rack: 'between passes: racking', bind: 'bind-off pass', ff: 'repeating', off: 'done' }[S.kind];
+    b += txt(8, 16, 'WHAT EACH NEEDLE IS DOING', { size: 9.5, ls: '0.08em', fill: COL.ink });
+    b += txt(W - 8, 16, `${passWord}${S.kind === 'knit' || S.kind === 'tuck' || S.kind === 'bind' ? ' &middot; carrier ' + st.car : ''}`, { anchor: 'end', size: 9.5, fill: S.kind === 'xfer' || S.kind === 'rack' ? COL.petrol : COL.dim });
+    // ---- the carriage: a band across every bed, with its direction
+    const top = four ? ROW.bu - 22 : ROW.bl - 22, bot = four ? ROW.fu + 22 : ROW.fl + 22;
+    if (S.kind !== 'off') {
+      const cxp = X(S.cx), live = S.kind !== 'rack' && S.kind !== 'ff' && S.g > 0;
+      b += `<rect x="${f1(cxp - 1.5 * P)}" y="${top}" width="${3 * P}" height="${bot - top}" rx="4" fill="${COL.petrol}" fill-opacity="${live ? 0.1 : 0.05}" stroke="${COL.petrol}" stroke-opacity="${live ? 0.55 : 0.25}" stroke-dasharray="3 3"/>`;
+      if (st.dir && S.kind !== 'rack') b += `<path d="M${f1(cxp - 8 * st.dir)},${top - 6} h${16 * st.dir}" stroke="${COL.petrol}" stroke-width="1.4"/>` + tri(cxp + 9 * st.dir, top - 6, st.dir > 0 ? 0 : Math.PI, COL.petrol);
+      b += txt(cxp, top - 12, 'carriage', { anchor: 'middle', size: 8.5, fill: COL.petrol });
     }
-    // which needles are in use
-    const inTube = x => {
-      if (S.merge >= 1) return x >= S.merged.x0 && x <= S.merged.x1 ? 1 : 0;
-      return S.tubes.some(T => x >= T.x0 && x <= T.x1) ? 1 : 0;
-    };
-    const used = (k, side) => !full ? (side === 'f' ? k % 2 === 0 : k % 2 === 1) : true;
-    for (let k = 0; k < NN; k++) {
-      const x = X0 + k * P;
-      for (const r of rows) {
-        const upper = r[1] === 'u', side = r[0];
-        const u = upper ? false : used(k, side);
-        b += `<circle cx="${x}" cy="${ROW[r]}" r="2.2" fill="${u ? COL.raised : 'none'}" stroke="${upper ? COL.petrol : u ? COL.ink2 : COL.faint}" stroke-width="0.9"${u || upper ? '' : ' stroke-dasharray="1 1.2"'} opacity="${upper ? 0.7 : 1}"/>`;
-      }
-    }
-    // the tubes: a ring of loops, front half on the front lower bed, back half on the back lower bed
-    const ringOf = (x0, x1, id, alpha, part = 1) => {
-      const cy = (ROW.bl + ROW.fl) / 2, ry = (ROW.fl - ROW.bl) / 2, r = 18;
-      let s = `<path d="M${f1(x0 + r)},${ROW.bl} H${f1(x1 - r)} Q${f1(x1 + 4)},${ROW.bl} ${f1(x1 + 4)},${cy} Q${f1(x1 + 4)},${ROW.fl} ${f1(x1 - r)},${ROW.fl} H${f1(x0 + r)} Q${f1(x0 - 4)},${ROW.fl} ${f1(x0 - 4)},${cy} Q${f1(x0 - 4)},${ROW.bl} ${f1(x0 + r)},${ROW.bl}" fill="none" ${yarnStroke(id, 1.6)} opacity="${f1(alpha * 0.8)}"/>`;
-      // loops on the needles it covers
-      for (let k = 0; k < NN; k++) {
-        const x = X0 + k * P;
-        if (x < x0 || x > x1) continue;
-        if ((x - x0) / Math.max(1, x1 - x0) > part) continue;
-        if (used(k, 'f')) s += `<path d="M${x - 3},${ROW.fl} q3,-8 6,0" fill="none" ${yarnStroke(id, 1.6)} opacity="${f1(alpha)}"/>`;
-        if (used(k, 'b')) s += `<path d="M${x - 3},${ROW.bl} q3,8 6,0" fill="none" ${yarnStroke(id, 1.6)} opacity="${f1(alpha)}"/>`;
-        // full gauge: rib partners held on the opposite upper bed during the ribs
-        if (full && S.si === 1) {
-          if (k % 2) s += `<circle cx="${x}" cy="${ROW.bu}" r="2.6" fill="none" ${yarnStroke(id, 1.2)} opacity="${f1(alpha)}"/>`;
-          else s += `<circle cx="${x}" cy="${ROW.fu}" r="2.6" fill="none" ${yarnStroke(id, 1.2)} opacity="${f1(alpha)}"/>`;
+    // ---- the gap and the carrier rails
+    b += `<path d="M${X(-3)},${ROW.lane - 4} H${X(NN7 + 11)} M${X(-3)},${ROW.lane + 4} H${X(NN7 + 11)}" stroke="${COL.line}" stroke-width="1"/>`;
+    b += txt(X0 - 14, ROW.lane - 1, 'the gap:', { anchor: 'end', size: 8.5 }) + txt(X0 - 14, ROW.lane + 9, 'carrier rails', { anchor: 'end', size: 8.5 });
+    b += txt(X(NN7 + 7.4), ROW.lane + 20, '4&ndash;12 parked', { anchor: 'middle', size: 8.5 });
+    // ---- each bed: its needles, the loops they hold, what they do this pass
+    const opAt = {};
+    for (const op of st.ops) opAt[op.bed + op.n] = op;
+    const nowSet = new Set(S.now.map(o => o.bed + o.n)), doneSet = new Set(S.done.map(o => o.bed + o.n));
+    const labelOf = { bu: 'back upper', bl: four ? 'back lower' : 'back bed', fl: four ? 'front lower' : 'front bed', fu: 'front upper' };
+    let feedTo = null;
+    if (!four) for (const k of ['bu', 'fu']) b += txt(X0 - 14, ROW[k] + 3, 'no upper bed', { anchor: 'end', size: 8.5, fill: COL.dim }) + `<path d="M${X(-1)},${ROW[k]} H${X(NN7)}" stroke="${COL.faint}" stroke-width="0.8" stroke-dasharray="1 5"/>`;
+    for (const k of rows) {
+      const y = ROW[k], tw = toward(k), R = isFront(k) ? 0 : S.rack;
+      const held = S.bed[k], count = held.reduce((a, L) => a + L.length, 0);
+      const tubesHere = ['B', 'A', 'C'].filter(id => held.some(L => L.some(l => l.t === id)));
+      b += txt(X0 - 14, y - 2, labelOf[k], { anchor: 'end', size: 9, fill: k[1] === 'u' ? COL.petrol : COL.ink });
+      b += txt(X0 - 14, y + 10, count ? `${count} loop${count > 1 ? 's' : ''} ${tubesHere.join(' ')}` : 'empty', { anchor: 'end', size: 8.5 });
+      b += `<path d="M${f1(bx(k, -1, R))},${y - tw * 12} H${f1(bx(k, NN7, R))}" stroke="${k[1] === 'u' ? COL.petrol : COL.lineStrong}" stroke-width="1"${k[1] === 'u' ? ' stroke-dasharray="4 3" stroke-opacity="0.7"' : ''}/>`;
+      for (let n = 0; n < NN7; n++) {
+        const x = bx(k, n, R), id = k + n, op = opAt[id], now = nowSet.has(id), done = doneSet.has(id);
+        const reach = now ? 6 : 0, tip = y + tw * (3 + reach);
+        const L = held[n];
+        b += `<path d="M${f1(x)},${f1(y - tw * 10)} V${f1(tip)}" stroke="${now ? COL.petrol : L.length ? COL.ink2 : COL.faint}" stroke-width="${now ? 1.8 : 1.1}"/>`;
+        // the loops it holds, stacked along the stem
+        L.forEach((l, j) => {
+          const ly = tip - tw * (j * 4 + 1);
+          b += `<circle cx="${f1(x)}" cy="${f1(ly)}" r="3.1" fill="${l.l === 2 ? COL.bg : 'none'}" stroke="${TCOL[l.t]}" stroke-width="1.5"${l.l === 2 ? ' stroke-dasharray="1.6 1.2"' : ''}/>`;
+        });
+        // what it does this pass: a letter behind the needle, dim once done
+        if (op && S.kind !== 'ff') {
+          const word = op.op === 'x' ? (ROW[op.to] > y ? '&darr;' : '&uarr;') : op.op;
+          b += txt(x, y - tw * 15 + (tw > 0 ? -1 : 7), word, { anchor: 'middle', size: 8.5, fill: now ? COL.petrol : COL.dim });
         }
+        // a transfer under way: the loop travelling across the gap to the facing needle
+        if (now && op.op === 'x') {
+          const ty = ROW[op.to] + toward(op.to) * 9, u = clamp(st.dir > 0 ? S.cx - (op.x - 0.5) : (op.x + 0.5) - S.cx);
+          b += `<path d="M${f1(x)},${f1(tip)} L${f1(x)},${f1(ty)}" stroke="${COL.petrol}" stroke-width="1.2" stroke-dasharray="2 2"/>`;
+          const src = S.step.before.beds[k][n][0];
+          if (src) b += `<circle cx="${f1(x)}" cy="${f1(lerp(tip, ty, ease(u)))}" r="3.4" fill="none" stroke="${TCOL[src.t]}" stroke-width="1.8"/>`;
+        }
+        if (now && (op.op === 'k' || op.op === 't' || op.op === 'b')) feedTo = { x, y: tip };
       }
+    }
+    if (!feedTo && S.done.length && st.car) { const o = S.done[S.done.length - 1]; feedTo = { x: bx(o.bed, o.n, isFront(o.bed) ? 0 : S.rack), y: ROW[o.bed] + toward(o.bed) * 3 }; }
+    // ---- the carriers: 1-3 in use, the rest parked at the side
+    for (const c in S.car) {
+      const C = S.car[c], x = X(C.x), used = +c <= 3, act = used && st.car === +c && C.active;
+      if (act && feedTo && S.kind !== 'ff') b += `<path d="M${f1(x)},${ROW.lane} L${f1(feedTo.x)},${f1(feedTo.y)}" stroke="${CARCOL[c]}" stroke-width="1.4"/>`;
+      const cw = used ? 10 : 7;
+      b += `<rect x="${f1(x - cw / 2)}" y="${ROW.lane - 6}" width="${cw}" height="12" rx="2" fill="${COL.bg}" stroke="${used ? CARCOL[c] : COL.faint}" stroke-width="${act ? 2 : 1.1}"${used && !C.on && S.stage >= 4 ? ' stroke-dasharray="2 2"' : ''}/>`;
+      if (used) b += txt(x, ROW.lane + 3.5, c, { anchor: 'middle', size: 8, fill: COL.ink });
+    }
+    // racking: the back beds slide
+    if (S.kind === 'rack') {
+      const d = Math.sign(st.r1 - st.r0) || 1, y = four ? ROW.bu - 30 : ROW.bl - 30;
+      b += `<path d="M${X(20)},${y} h${40 * d}" stroke="${COL.petrol}" stroke-width="1.6"/>` + tri(X(20) + 42 * d, y, d > 0 ? 0 : Math.PI, COL.petrol);
+      b += txt(X(20) - 6 * d, y + 3, 'back beds rack', { anchor: d > 0 ? 'end' : 'start', size: 9, fill: COL.petrol });
+    }
+    // ---- the sweater so far
+    const R = S.rounds, prof = yokeProfile(S.beds);
+    const drop = S.off * 22;
+    b += txt(8, GT, 'THE SWEATER SO FAR', { size: 9.5, ls: '0.08em', fill: COL.ink });
+    b += txt(W - 8, GT, 'it hangs down from the needles: cuffs and hem first', { anchor: 'end', size: 9 });
+    const yr = r => YB - r * RH + drop, xl = n => X(n) - P / 2, xr = n => X(n) + P / 2;
+    const tubeRect = (T, r1) => `M${f1(xl(T.lo))},${f1(yr(0))} V${f1(yr(r1))} H${f1(xr(T.hi))} V${f1(yr(0))} Z`;
+    const sleeveTop = ROUNDS7.rib + ROUNDS7.body;
+    // the yoke as a stepped polygon, up to (fractional) round rY
+    const yokePath = rY => {
+      if (rY <= 0.01) return '';
+      const n = Math.ceil(rY - 1e-6), top = j => sleeveTop + Math.min(j, rY);
+      let d = `M${f1(xl(TUBES7.B.lo))},${f1(yr(sleeveTop))}`;
+      for (let j = 1; j <= n; j++) d += ` L${f1(xl(prof[j].lo))},${f1(yr(sleeveTop + j - 1))} L${f1(xl(prof[j].lo))},${f1(yr(top(j)))}`;
+      for (let j = n; j >= 1; j--) d += ` L${f1(xr(prof[j].hi))},${f1(yr(top(j)))} L${f1(xr(prof[j].hi))},${f1(yr(sleeveTop + j - 1))}`;
+      return d + ` L${f1(xr(TUBES7.C.hi))},${f1(yr(sleeveTop))} Z`;
+    };
+    const wales = (lo, hi, r0, r1, l = 1) => {
+      let s = '';
+      for (let n = lo; n <= hi; n++) { if (!S.four && n % 2) continue; s += `M${X(n)},${f1(yr(r0))} V${f1(yr(r1))} `; }
       return s;
     };
-    const fade = 1 - S.boundOff;
-    if (S.merge < 1) {
-      S.tubes.forEach(T => {
-        b += ringOf(T.x0, T.x1, T.id, (1 - S.merge) * fade, S.si === 0 ? S.castOn : 1);
-        const lx = (T.x0 + T.x1) / 2;
-        if (S.merge < 0.5) b += txt(lx, (ROW.bl + ROW.fl) / 2 + 4, `${T.id} &middot; ${T.name}`, { anchor: 'middle', size: 9.5, fill: COL.ink });   // one set of names at a time: they share a line with the yoke's
-      });
+    const fillOf = id => `fill="${TCOL[id]}" fill-opacity="0.16" stroke="${TCOL[id]}" stroke-width="1.2"`;
+    // ghost: the whole sweater, faint and dashed
+    let ghost = ['B', 'A', 'C'].map(id => tubeRect(TUBES7[id], sleeveTop)).join(' ') + ' ' + yokePath(ROUNDS7.yoke);
+    b += `<path d="${ghost}" fill="${COL.ink}" fill-opacity="0.03" stroke="${COL.dim}" stroke-width="1" stroke-dasharray="3 3"/>`;
+    // knit so far
+    for (const id of ['B', 'A', 'C']) {
+      const T = TUBES7[id], r = Math.min(R[id], sleeveTop);
+      if (r <= 0.01) continue;
+      b += `<path d="${tubeRect(T, r)}" ${fillOf(id)}/>`;
+      b += `<path d="${wales(T.lo, T.hi, 0, r)}" stroke="${TCOL[id]}" stroke-width="0.7" stroke-opacity="0.45"/>`;
+      if (r > ROUNDS7.rib) b += `<path d="M${f1(xl(T.lo))},${f1(yr(ROUNDS7.rib))} H${f1(xr(T.hi))}" stroke="${TCOL[id]}" stroke-width="0.8" stroke-opacity="0.6"/>`;
     }
-    if (S.merge > 0) {
-      const m = S.si >= 4 ? S.merged : { x0: S.tubes[0].x0, x1: S.tubes[2].x1 };
-      b += ringOf(m.x0, m.x1, 'A', S.merge * fade, 1 - S.boundOff);
-      if (S.merge >= 0.5) b += txt((m.x0 + m.x1) / 2, (ROW.bl + ROW.fl) / 2 + 4, S.boundOff > 0 ? 'binding off' : 'one tube: the yoke', { anchor: 'middle', size: 9.5, fill: COL.ink });
+    if (R.Y > 0.01) {
+      b += `<path d="${yokePath(Math.min(R.Y, ROUNDS7.yoke))}" ${fillOf('A')}/>`;
     }
-    // the join: sleeve loops travel sideways through the upper beds (or, on 2 beds, the empty needles)
-    if (S.j > 0 && S.j < 1) {
-      for (const [i, dir] of [[0, 1], [2, -1]]) {
-        const T = TUBES[i], xEdge = dir > 0 ? T.x1 : T.x0;
-        for (let q = 0; q < 3; q++) {
-          const x = xEdge - dir * q * 2 * P + dir * 50 * S.j, row = full ? (q % 2 ? 'bu' : 'fu') : (q % 2 ? 'bl' : 'fl');
-          b += `<circle cx="${f1(x)}" cy="${ROW[row]}" r="3.4" fill="none" ${yarnStroke(T.id, 1.8)}/>`;
-        }
-        b += `<path d="M${f1(xEdge + dir * 4)},${(ROW.bl + ROW.fl) / 2 - 18} h${dir * 22}" stroke="${COL.petrol}" stroke-width="1.4"/>` + tri(xEdge + dir * 26, (ROW.bl + ROW.fl) / 2 - 18, dir > 0 ? 0 : Math.PI, COL.petrol);
-      }
-      b += txt(370, 228, full ? 'loops move sideways by way of the upper beds' : 'loops move sideways by way of the empty needles across the gap', { anchor: 'middle', size: 9.5, fill: COL.petrol });
-    } else if (full) b += txt(370, 228, S.si === 1 ? 'upper beds: the rib partners of every layer' : 'upper beds: every loop’s second home', { anchor: 'middle', size: 9.5, fill: COL.petrol });
-    else b += txt(370, 228, 'two beds: every other needle left empty as the partner', { anchor: 'middle', size: 9.5 });
-    return b;
-  };
-
-  // ---- the garment, three-quarter view, growing upward from the cuffs and the hem
-  const drawBody = (t, S) => {
-    const H = 296, U = 152, SH = 98, NECK = 82;            // hem / underarm / shoulder / neck heights
-    const yNow = S.si === 0 ? lerp(H, H - 6, S.castOn) : t < 0.22 ? lerp(H - 6, H - 34, seg(t, 0.08, 0.22)) : t < 0.50 ? lerp(H - 34, U, seg(t, 0.22, 0.50)) : t < 0.66 ? lerp(U, U - 16, seg(t, 0.50, 0.66)) : t < 0.86 ? lerp(U - 16, SH, seg(t, 0.66, 0.86)) : lerp(SH, NECK, seg(t, 0.86, 1));
-    const cyl = (cx, hw, y0, y1, id, rib) => {
-      const ry = hw * 0.26;
-      let s = `<path d="M${cx - hw},${y0} V${y1} M${cx + hw},${y0} V${y1}" ${yarnStroke(id, 1.8)} fill="none"/>`;
-      s += `<path d="M${cx - hw},${y0} A${hw},${f1(ry)} 0 0 0 ${cx + hw},${y0}" ${yarnStroke(id, 1.8)} fill="none"/>`;
-      for (let yy = y0 - 10; yy > y1; yy -= 10) s += `<path d="M${cx - hw},${yy} A${hw},${f1(ry)} 0 0 0 ${cx + hw},${yy}" stroke="${Y[id].color}" stroke-width="0.8" fill="none" opacity="0.5"/>`;
-      if (rib) for (let xx = cx - hw + 4; xx < cx + hw; xx += 6) s += `<path d="M${xx},${y0 + ry * Math.sqrt(Math.max(0, 1 - ((xx - cx) / hw) ** 2)) - 2} v-24" stroke="${Y[id].color}" stroke-width="0.7" opacity="0.6"/>`;
-      return s;
-    };
-    let g = '';
-    g += cyl(84, 26, H, U, 'B', true) + cyl(220, 74, H, U, 'A', true) + cyl(356, 26, H, U, 'C', true);
-    // the yoke: from the underarm (merged across all three) to the shoulders, then the neck
-    g += `<path d="M58,${U} C62,${U - 30} 138,${SH + 10} 160,${SH} L178,${NECK + 6} M382,${U} C378,${U - 30} 302,${SH + 10} 280,${SH} L262,${NECK + 6}" ${yarnStroke('A', 1.8)} fill="none"/>`;
-    for (let yy = U - 10; yy > SH + 4; yy -= 10) { const k = (U - yy) / (U - SH), hw = lerp(162, 60, k); g += `<path d="M${f1(220 - hw)},${yy} A${f1(hw)},${f1(hw * 0.22)} 0 0 0 ${f1(220 + hw)},${yy}" stroke="${Y.A.color}" stroke-width="0.8" fill="none" opacity="0.5"/>`; }
-    g += `<ellipse cx="220" cy="${NECK + 6}" rx="42" ry="11" ${yarnStroke('A', 1.8)} fill="none"/>`;
-    let b = `<defs><clipPath id="km-gr-clip"><rect x="0" y="${f1(yNow)}" width="440" height="${f1(320 - yNow)}"/></clipPath></defs>`;
-    b += `<g opacity="0.12">${g}</g>`;                       // the ghost of what is still to come
-    b += `<g clip-path="url(#km-gr-clip)">${g}</g>`;
-    b += `<path d="M10,${f1(yNow)} H430" stroke="${COL.petrol}" stroke-width="1" stroke-dasharray="3 3"/>` + txt(430, f1(yNow - 4), 'knitting now', { anchor: 'end', size: 9, fill: COL.petrol });
-    b += txt(84, 314, 'B', { anchor: 'middle', size: 9.5, fill: COL.ink }) + txt(220, 314, 'A', { anchor: 'middle', size: 9.5, fill: COL.ink }) + txt(356, 314, 'C', { anchor: 'middle', size: 9.5, fill: COL.ink });
-    if (S.si === 3) b += `<path d="M110,${U - 4} h18 M330,${U - 4} h-18" stroke="${COL.petrol}" stroke-width="1.4"/>` + txt(220, U - 26, 'join at the underarm', { anchor: 'middle', size: 9.5, fill: COL.petrol });
+    b += txt((xl(TUBES7.B.lo) + xr(TUBES7.B.hi)) / 2, YB + 16 + drop, 'B &middot; left sleeve', { anchor: 'middle', size: 8.5, fill: COL.ink });
+    b += txt((xl(TUBES7.A.lo) + xr(TUBES7.A.hi)) / 2, YB + 16 + drop, 'A &middot; body', { anchor: 'middle', size: 8.5, fill: COL.ink });
+    b += txt((xl(TUBES7.C.lo) + xr(TUBES7.C.hi)) / 2, YB + 16 + drop, 'C &middot; right sleeve', { anchor: 'middle', size: 8.5, fill: COL.ink });
+    b += txt(xr(TUBES7.C.hi) + 10, f1(yr(ROUNDS7.rib / 2) + 3), 'rib', { size: 8.5 });
+    b += txt(xr(TUBES7.C.hi) + 10, f1(yr(sleeveTop) - 5), 'underarm', { size: 8.5 });
+    b += txt(xr(NECK7.hi) + 10, f1(yr(TOTAL) + 3), 'neck', { size: 8.5 });
+    // the round on the needles now
+    if (S.kind !== 'off') {
+      const rNow = S.stage >= 4 && R.Y > 0 ? sleeveTop + R.Y : Math.max(R.B, R.A, R.C);
+      const yN = yr(rNow);
+      b += `<path d="M${X(-1.6)},${f1(yN)} H${X(NN7 + 1)}" stroke="${COL.petrol}" stroke-width="1" stroke-dasharray="4 3"/>` + txt(8, f1(yN - 4), 'on the needles now', { size: 8.5, fill: COL.petrol });
+    } else b += txt(W / 2, GT + 18, 'off the machine', { anchor: 'middle', size: 9.5, fill: COL.petrol });
     return b;
   };
   const drawLens = full => {
     let b = `<defs><clipPath id="km-gr-lens"><circle cx="85" cy="85" r="78"/></clipPath></defs><g clip-path="url(#km-gr-lens)">`;
-    const W = full ? 18 : 36, n = full ? 9 : 5;
-    for (let r = 0; r < 6; r++) for (let k = 0; k < n; k++) b += miniLoop(8 + k * W + (full ? 0 : 9), 160 - r * 22, full ? W : 18, 38, COL.ink2, { w: 2 });
-    if (!full) for (let k = 0; k < n; k++) b += `<path d="M${f1(8 + k * W + 27)},10 V170" stroke="${COL.petrol}" stroke-width="1" stroke-dasharray="2 4" opacity="0.8"/>`;
+    const Wl = full ? 18 : 36, n = full ? 9 : 5;
+    for (let r = 0; r < 6; r++) for (let k = 0; k < n; k++) b += miniLoop(8 + k * Wl + (full ? 0 : 9), 160 - r * 22, full ? Wl : 18, 38, COL.ink2, { w: 2 });
+    if (!full) for (let k = 0; k < n; k++) b += `<path d="M${f1(8 + k * Wl + 27)},10 V170" stroke="${COL.petrol}" stroke-width="1" stroke-dasharray="2 4" opacity="0.8"/>`;
     b += `</g><circle cx="85" cy="85" r="78" fill="none" stroke="${COL.lineStrong}" stroke-width="2"/>`;
     return b;
   };
   let three = null;
   const render = t => {
     const S = garmentState(t, state.beds);
+    map.innerHTML = drawMap(S);
     if (three) three.draw(t, S);
-    else { top.innerHTML = drawTop(t, S); body.innerHTML = drawBody(t, S); }
-    setCur(S.si);
+    setCur(S.stage);
     if (scrub && document.activeElement !== scrub) scrub.value = String(Math.round(t * 1000));
-    const say = [
-      'The three tubes start at once, side by side: the cuffs and the hem.',
-      S.full ? 'Each layer of each tube knits rib on every needle. The face loops sit on a lower bed, their partners on the opposite upper bed.' : 'On two beds a tube has one bed per layer, so a rib has to borrow the empty needles: every other needle is left out.',
-      `Three tubes, ${S.layers} fabric layers in progress at once.`,
-      'At the underarm the sleeve loops move sideways onto the body’s edges, overlapping it, and the three rings become one.',
-      S.full ? 'One ring now, narrowing. Loops are parked on the upper beds while the lower needles knit, so no needle has to be left empty.' : 'One ring, narrowing, using the empty needles left by half gauge.',
-      'The last loops are knit off and the garment comes off the machine finished. No sewing.',
-    ][S.si];
-    if (out) out.innerHTML = `<b>${S.stage}.</b> ${say} <span class="km-dim">&middot; ${S.layers} layers &middot; ${S.full ? '4-bed, full gauge' : '2-bed, half gauge'}</span>`;
+    if (out) out.innerHTML = `<b>${S.stageName}.</b> ${S.say}`;
+    if (meta) {
+      const st = S.step, carTxt = st.car ? `carrier ${st.car} (${CARTUBE[st.car] === 'A' ? 'body' : CARTUBE[st.car] === 'B' ? 'left sleeve' : 'right sleeve'})` : 'no carrier';
+      meta.textContent = `Step ${S.i + 1} of ${S.n} · ${S.kind === 'rack' ? 'racking, between passes' : S.kind === 'ff' ? 'repeats, run quickly' : S.kind === 'off' ? 'finished' : (st.dir > 0 ? 'carriage moving right' : 'carriage moving left') + ' · ' + carTxt} · ${S.four ? '4 beds, full gauge' : '2 beds, half gauge'}`;
+    }
   };
   const setBeds = n => {
     state.beds = n;
     bedBtns.forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.kmBeds === n)));
-    lens.innerHTML = drawLens(n === 4);
+    if (lens) lens.innerHTML = drawLens(n === 4);
     if (lensCap) lensCap.textContent = n === 4 ? 'Close up, full gauge: every needle knits, a dense even fabric.' : 'Close up, half gauge: every other needle empty, so the same machine makes a looser fabric with gaps between the wales.';
     p && p.redraw();
   };
   setBeds(4);
-  p = makePlayer('garment', el, { duration: 30, render, still: 0.54 });
+  p = makePlayer('garment', el, { duration: sweaterProgram(4).total, render, still: stageStarts7(4)[1] + 0.01 });
   p.state = state;
-  bedBtns.forEach(b => b.addEventListener('click', () => setBeds(+b.dataset.kmBeds)));
+  bedBtns.forEach(b => b.addEventListener('click', () => { const s = GARMENT_STAGES[garmentState(p.t, state.beds).stage]; setBeds(+b.dataset.kmBeds); p.duration = sweaterProgram(state.beds).total; p.seek(stageStarts7(state.beds)[GARMENT_STAGES.indexOf(s)] + 0.0005); }));
   scrub && scrub.addEventListener('input', () => { p.pause(); p.userPaused = true; p.seek(+scrub.value / 1000); });
   bindPlay(el.querySelector('[data-km-play]'), p);
   load3D().then(m => {
@@ -753,7 +796,7 @@ export function mountGlossary(root, extraSkip = '') {
   const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const re = new RegExp(`(?<![\\w-])(${alts.map(x => esc(x.a)).join('|')})(?![\\w-])`, 'gi');
   const byAlt = new Map(alts.map(x => [x.a.toLowerCase(), x.t]));
-  const SKIP = 'a,button,select,label,svg,h1,h2,h3,dt,figcaption,.km-figcap,.km-term,[data-km-gloss],.tx-toc,.km-stagebar,.km-controls,.km-readout,.km-cap,script,style,.km-spec__v,thead,.km-ex__h,.km-card2__h,.km-rulecard__h,[aria-live],.km-card,.km-results' + (extraSkip ? ',' + extraSkip : '');
+  const SKIP = 'a,button,select,label,svg,h1,h2,h3,dt,figcaption,.km-figcap,.km-3d__vt,.km-garment__meta,.km-garment__keys,.km-term,[data-km-gloss],.tx-toc,.km-stagebar,.km-controls,.km-readout,.km-cap,script,style,.km-spec__v,thead,.km-ex__h,.km-card2__h,.km-rulecard__h,[aria-live],.km-card,.km-results' + (extraSkip ? ',' + extraSkip : '');
   const scopes = [root.querySelector('.project__hero'), ...root.querySelectorAll('main > section.tx-topic:not(#glossary):not(#sources)')].filter(Boolean);
   let count = 0;
   for (const sec of scopes) {
@@ -906,4 +949,4 @@ export function mountFamilies(root = document) {
   mountGlossary(root);
   return registry;
 }
-export const _test2 = { circState, garmentState, garmentStage, needleCount, TWOBED_STEPS, sectionAt, REDUCE, NEEDLE };
+export const _test2 = { circState, garmentState, needleCount, TWOBED_STEPS, sectionAt, REDUCE, NEEDLE };
