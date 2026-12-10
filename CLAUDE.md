@@ -13321,6 +13321,27 @@ How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`
   needle's old loop, as before). The gate's step check measures the model, not the drawn path.
   The bend over the knock-over edge stays sharp: it is a 45° knife edge, the yarn turns about 135° round it.
   ~29 ms a frame with relaxing (12 without).
+  **Animation 2 knock-over and transfer, again (Eva, Dec 10: "a jaggedy bit ... on the first knit it wants to bend
+  or point ... clipping a little bit, and then on the transfer, the active yarn passes through the needle on one of
+  the beds"):** the clash check used to test only path vertices; densified to 0.12 along the drawn tube (scratchpad
+  `a2seg.mjs`) the committed version clipped in 97 of 201 frames (needle 1 to −0.02, the bed to −0.08). Four causes:
+  (1) with no take-down the knocked-over head stayed over the knock-over edge, inside the resting hook, and the
+  relaxation collapsed it into a spike: the new loop now draws it `KO_DRAW` (1.1) × q down the gap (`dropOf`, `Dn`).
+  (2) The knit needle's old loop waited half swung, standing up over the hook, until the carrier fed the next
+  needle, then dropped in ~0.5 s while the needle was already rising back to rest through it. Now the timing's
+  `release` (Animation 2: 0.14 × dur) lets it down slowly (`fr`), its ends let go as it swings (`letOf`, `w.slow`,
+  not `koLet`: pinned while the crest swung out it folded into a box with hairpin corners), and the knitting needle
+  waits at the bottom of its stroke (`KO_AT`, `holdTau`/`tauOf`) until the old loop is off, then rises.
+  (3) The transfer float's end on the receiving side ran along the back needle's stem (x + 1.5, the needle at
+  x + 1.4): now it ends `BACK_DX` + 1.5 over, and drops to mid-gap, not by the back bed (`xferFloat`).
+  (4) Two neighbouring points pushed onto two faces of a corner left a chord through the verge (1.46 long): the
+  end of `relaxYarns` now fills any stretch over 2.2 spacings, keeps the yarns apart and pushes them out (up to 5
+  rounds), drops points that turn back over a short span (a yarn cannot zigzag tighter than its width), then
+  spaces, fills and pushes once more. (Filling with even re-spacing instead of `apart` left the yarn 0.03 off the
+  verge's corner; it is not the cause of lumps: those were the snap in (2).) Measured on drawn tubes densified to
+  0.12, t step .005: Animation 2 needle hits 0 (was 75 frames), bed worst 0.38 from the yarn centre (YR 0.4: at
+  most a touch; was −0.08), one yarn-to-yarn near touch (0.70 at t .655), longest drawn step 0.44 (was 1.77);
+  Animation 1 bed worst 0.12 (was −0.08), Animation 6 unchanged. ~12 ms a frame for Animation 2's draw (10 before).
   **Whole-page audit (Eva, Dec 8: "comb through the whole page for any clipping or awkward jagged lines that
   are not possible for a yarn"):** scratchpad `pageaudit.mjs` hooks `THREE.Scene.prototype.onBeforeRender`,
   seeks every player over its timeline and checks every drawn tube: centre inside a visible solid (closest
