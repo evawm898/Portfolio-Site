@@ -9,7 +9,8 @@ that hold whatever is ruled about the estimator.
   * the estimate: within 3 degrees on every fixture tilted +/-15;
   * the routes: /propose-rois reports the frame and each area's corners in the uploaded photo, /analyze-multi
     and /count-repeats work in the frame they are told, an out-of-range angle is refused;
-  * the known false tilt, pinned as a strict xfail: knit_09 stretched 1.3x reads -28.25 degrees.
+  * the pair rule: a lone lattice diagonal (knit_09 stretched 1.3x, -28.25 degrees by the plain sum) does not win,
+    a square stitch cell does not fool it, and the per-area correction still runs on a straightened photo.
 """
 from __future__ import annotations
 
@@ -87,10 +88,60 @@ def test_the_estimate_is_within_three_degrees_at_fifteen(name):
         assert G.photo_straightening_deg(est) == est
 
 
-@pytest.mark.xfail(strict=True, reason="FALSE TILT: knit_09 stretched 1.3x reads -28.25 degrees (a diagonal of its "
-                                       "stitch lattice ties with the true rows at 0.99 and wins); see the README")
-def test_a_stretched_upright_fixture_is_not_straightened():
-    assert G.photo_straightening_deg(_estimate("knit_09", "stretch13")) is None
+def test_a_lone_lattice_diagonal_does_not_win():
+    """knit_09 stretched 1.3x: one diagonal of the stitch lattice carries 0.97 of the winner's power against 0.50
+    on the true rows, and the plain sum of the two lines read -28.25 degrees. A diagonal has no perpendicular
+    partner, so the pair rule (the product of the two lines) keeps the rows and columns."""
+    made = bis.make_input("knit_09", "stretch13")
+    working = G._proposal_working_image(made.img, made.typed["wale"] / 25.4)
+    gray = cv2.cvtColor(working[0] if working else made.img, cv2.COLOR_BGR2GRAY)
+    weight = G._fabric_mask(gray).astype(np.float64) * np.outer(np.hanning(gray.shape[0]), np.hanning(gray.shape[1]))
+    angles, lines = G._photo_tilt_lines(gray, weight)
+    plain_sum = -float(angles[int(np.argmax(lines[0] + lines[1]))])
+    assert abs(plain_sum) > 20, plain_sum                         # the defect is still there to be rejected
+    est = _estimate("knit_09", "stretch13")
+    assert abs(est) <= 2.0 and G.photo_straightening_deg(est) is None, est
+
+
+@pytest.mark.parametrize("name", FIXTURE_NAMES)
+def test_a_stretched_or_square_celled_fixture_is_not_straightened(name):
+    """Stretched 1.3x (a sweep row), and resampled so the stitch cell is exactly square -- the one geometry in
+    which the two lattice diagonals ARE perpendicular to each other."""
+    assert G.photo_straightening_deg(_estimate(name, "stretch13")) is None
+    fx = ap.FIXTURES_BY_NAME[name]
+    if fx.true_wpi and fx.true_cpi:
+        made = bis.make_input(name, "base")
+        f = fx.true_wpi / fx.true_cpi
+        img = cv2.resize(made.img, None, fx=f, fy=1.0, interpolation=cv2.INTER_CUBIC if f > 1 else cv2.INTER_AREA)
+        est = G.estimate_photo_tilt(img, made.typed["wale"] * f / 25.4)
+        assert G.photo_straightening_deg(est) is None, (name, est)
+
+
+def test_the_pair_rule_tolerates_exactly_the_measured_skew():
+    """Two lines PHOTO_TILT_SKEW_TOL_DEG apart are one pair; the estimate lies between them."""
+    angles = np.arange(-45.0, 45.0, G.PHOTO_TILT_STEP_DEG)
+    lines = np.full((2, angles.size), 1.0)
+    cols, rows = 2.0, 2.0 + G.PHOTO_TILT_SKEW_TOL_DEG              # trial angles (de-tilt is their negative)
+    lines[0, int(np.argmin(np.abs(angles - cols)))] = 10.0
+    lines[1, int(np.argmin(np.abs(angles - rows)))] = 6.0
+    lines[1, int(np.argmin(np.abs(angles - 30.0)))] = 50.0          # a lone diagonal, far stronger, with no partner
+    est, c, r = G._photo_tilt_from_lines(angles, lines)
+    assert (c, r) == (-cols, -rows) and est in (-cols, -rows)
+
+
+def test_the_local_correction_still_runs_on_a_straightened_photo(client):
+    """The +/-6 degree per-area correction is not bypassed: on the jersey tilted -10 the photo is straightened
+    by 8.25 (its columns sit 2 degrees off its rows) and the areas then report their own correction."""
+    made = bis.make_input("jersey", "rot-10")
+    cal = ap.calibration_for_scale(made.typed["wale"])
+    files = lambda: {"file": (made.fn, made.data, made.ctype)}  # noqa: E731
+    pb = client.post("/propose-rois", files=files(), data=cal).json()
+    rois = [{"label": r["label"], "x": r["x"], "y": r["y"], "width": r["width"], "height": r["height"], "source": "auto"} for r in pb["rois"]]
+    am = client.post("/analyze-multi", files=files(), data=dict(
+        cal, rois_json=json.dumps(rois), orientation="vertical", structure=ap.STRUCTURE, straighten_deg=repr(pb["straighten"]["deg"]))).json()
+    rotations = [m["rotation_deg"] for m in am["multi_roi"]["per_roi"]]
+    assert rotations and any(abs(v) > 0 for v in rotations), rotations
+    assert all(abs(v) <= G.ROTATION_SEARCH_DEG for v in rotations)
 
 
 def test_a_photo_with_no_fabric_has_no_tilt():

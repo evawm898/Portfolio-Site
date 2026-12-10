@@ -5066,7 +5066,9 @@ def _propose_measurement_rois_at_scale(image_bgr: np.ndarray, pixels_per_mm: flo
 # -6.5 degrees with the window, while the whole photo's yarn reads 0.0. The
 # search covers the full +/-45 degrees -- the objective is unchanged by a
 # quarter turn, which is the orientation step's question, not this one's --
-# so no reach is chosen.
+# so no reach is chosen. The two lines are taken as a PAIR (both must carry
+# power), which is what keeps a lone lattice diagonal from winning: see
+# _photo_tilt_from_lines.
 #
 # THE LINE (photo_straightening_deg) is ROTATION_SEARCH_DEG itself: a tilt
 # inside it is one _normalize_rotation already handles in every area, so the
@@ -5081,10 +5083,21 @@ def _propose_measurement_rois_at_scale(image_bgr: np.ndarray, pixels_per_mm: flo
 
 PHOTO_TILT_STEP_DEG = 0.25          # angular resolution of the estimate (a quarter of the local search's own step is ample; not a decision threshold)
 PHOTO_TILT_MIN_CYCLES = 2.0         # ignore spectrum below two cycles across the photo's short side (illumination, not texture)
+# How far a fabric's columns may sit from square to its rows and still be taken as one pair of lattice lines:
+# the largest column-line / row-line offset measured on the upright fixtures (knit_02: columns -3.25, rows
+# +0.50 degrees; the jersey is 2.0, knit_01 1.75 -- `python tools/tilt_diagnosis.py photo`). It is a property
+# of real knits (wales and courses are not square to each other), not of which sweep rows pass, and it is
+# inside the per-area correction's own reach, which is what absorbs it afterwards.
+PHOTO_TILT_SKEW_TOL_DEG = 3.75
 
 
-def _photo_tilt_profile(gray: np.ndarray, weight: np.ndarray) -> Optional[Tuple[np.ndarray, np.ndarray]]:
-    """(trial de-tilt angles, spectral power on the two orthogonal lines at each) of a weighted grey image."""
+def _photo_tilt_lines(gray: np.ndarray, weight: np.ndarray) -> Optional[Tuple[np.ndarray, np.ndarray]]:
+    """
+    (trial angles in [-45, 45), a 2 x n array of spectral power) of a weighted grey image: row 0 is the power on
+    the line through the spectrum's origin at that angle (the photo's x-frequency line when the angle is 0: what
+    vertical columns put power on), row 1 the power on the line perpendicular to it (rows). A quarter turn swaps
+    the two rows, so together they cover every direction once.
+    """
     h, w = gray.shape[:2]
     total = float(weight.sum())
     if h < 8 or w < 8 or total <= 0:
@@ -5098,16 +5111,50 @@ def _photo_tilt_profile(gray: np.ndarray, weight: np.ndarray) -> Optional[Tuple[
     if freqs.size == 0:
         return None
     angles = np.arange(-45.0, 45.0, PHOTO_TILT_STEP_DEG)
-    values = np.empty(angles.size)
+    lines = np.empty((2, angles.size))
     for i, ang in enumerate(angles):
-        v = 0.0
-        for th in (math.radians(ang), math.radians(ang) + math.pi / 2.0):
+        for j, th in enumerate((math.radians(ang), math.radians(ang) + math.pi / 2.0)):
             ux, uy = math.cos(th), -math.sin(th)
             if ux < 0:                               # the power spectrum is point-symmetric: read the kx >= 0 half
                 ux, uy = -ux, -uy
-            v += float(map_coordinates(power, [freqs * uy * h, freqs * ux * w], order=1, mode="grid-wrap").sum())
-        values[i] = v
-    return -angles, values
+            lines[j, i] = float(map_coordinates(power, [freqs * uy * h, freqs * ux * w], order=1, mode="grid-wrap").sum())
+    return angles, lines
+
+
+def _photo_tilt_from_lines(angles: np.ndarray, lines: np.ndarray) -> Optional[Tuple[float, float, float]]:
+    """
+    (de-tilt, the pair's column-line de-tilt, its row-line de-tilt), all in degrees.
+
+    A knit's rows and columns are a PAIR of near-perpendicular lattice lines, and both carry power. A diagonal
+    of the stitch lattice -- the (1,1) combination of the row and column fundamentals -- is a single strong line
+    whose perpendicular is not a lattice line (unless the stitch cell is exactly square), so it can out-shout
+    the rows on its own but cannot bring a partner. The pair is therefore chosen by the PRODUCT of the two
+    lines' power, the second line allowed PHOTO_TILT_SKEW_TOL_DEG off square from the first (a fabric's own
+    skew). Within that pair the angle is the one at which the two lines carry the most power together (their
+    sum), searched no further than the tolerance from either line -- which leaves every estimate where the plain
+    sum already put it whenever the sum's winner was the pair.
+    """
+    n = angles.size
+    if n == 0 or not np.isfinite(lines).all() or float(lines.max()) <= 0:
+        return None
+    k = int(round(PHOTO_TILT_SKEW_TOL_DEG / PHOTO_TILT_STEP_DEG))
+
+    def at(j: int, i: int) -> float:               # index i runs on past either end: a quarter turn swaps the lines
+        return float(lines[(j + i // n) % 2, i % n])
+
+    best, pair = -1.0, (0, 0)
+    for i in range(n):
+        for d in range(-k, k + 1):
+            v = at(0, i) * at(1, i + d)
+            if v > best:
+                best, pair = v, (i, i + d)
+    lo, hi = min(pair) - k, max(pair) + k
+    top = max(range(lo, hi + 1), key=lambda i: (at(0, i) + at(1, i), -abs(i - (pair[0] + pair[1]) / 2.0)))
+
+    def deg(i: int) -> float:
+        return float(-((float(angles[0]) + PHOTO_TILT_STEP_DEG * i + 45.0) % 90.0 - 45.0))
+
+    return deg(top), deg(pair[0]), deg(pair[1])
 
 
 def estimate_photo_tilt(image_bgr: np.ndarray, pixels_per_mm: float) -> Optional[float]:
@@ -5115,7 +5162,7 @@ def estimate_photo_tilt(image_bgr: np.ndarray, pixels_per_mm: float) -> Optional
     The rotation (degrees, cv2's sign: positive is anticlockwise on screen)
     that would square the fabric's rows and columns with the photo's axes,
     estimated on fabric only -- or None when the photo has no fabric to read.
-    See the block comment above.
+    See the block comment above and _photo_tilt_from_lines.
     """
     if image_bgr is None or image_bgr.size == 0 or pixels_per_mm is None or pixels_per_mm <= 0:
         return None
@@ -5126,13 +5173,11 @@ def estimate_photo_tilt(image_bgr: np.ndarray, pixels_per_mm: float) -> Optional
     if h < 8 or w < 8:
         return None
     weight = _fabric_mask(gray).astype(np.float64) * np.outer(np.hanning(h), np.hanning(w))
-    profile = _photo_tilt_profile(gray, weight)
+    profile = _photo_tilt_lines(gray, weight)
     if profile is None:
         return None
-    angles, values = profile
-    if not np.isfinite(values).all() or float(values.max()) <= 0:
-        return None
-    return float(angles[int(np.argmax(values))])
+    picked = _photo_tilt_from_lines(*profile)
+    return None if picked is None else picked[0]
 
 
 def photo_straightening_deg(tilt_deg: Optional[float]) -> Optional[float]:

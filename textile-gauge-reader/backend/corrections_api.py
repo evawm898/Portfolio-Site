@@ -105,6 +105,7 @@ async def save_correction(
     image_size_bytes: Optional[int] = Form(None),
     image_sha256: Optional[str] = Form(None),
     save_image: bool = Form(False),
+    roi_frame_straighten_deg: float = Form(0.0),
     file: Optional[UploadFile] = File(None),
 ) -> JSONResponse:
     # The ROI extent relevant to each axis depends on which way the wales
@@ -176,6 +177,9 @@ async def save_correction(
         algorithm_version=algorithm_version,
         image_saved=image_saved,
         image_path=image_path,
+        # 0 = roi_x / roi_y are the uploaded photo's pixels; otherwise the photo straightened by this angle
+        # (the frame /propose-rois reported as `straighten.deg`). See corrections_store._COLUMNS.
+        roi_frame_straighten_deg=roi_frame_straighten_deg,
     )
     store.save_correction(record)
 

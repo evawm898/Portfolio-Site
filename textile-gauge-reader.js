@@ -1873,6 +1873,9 @@
       }
       const sideMm = GRID_BOX_UNIT_MM[state.gridBox.unit];
       const fd = new FormData();
+      // The frame these ROI numbers are in: the straightened photo when it was straightened, else the
+      // uploaded photo (0). A saved correction never refers to a straightened frame without saying so.
+      fd.append("roi_frame_straighten_deg", state.straighten ? state.straighten.deg : 0);
       fd.append("roi_x", state.gridBox.x);
       fd.append("roi_y", state.gridBox.y);
       fd.append("roi_width_px", spec.sidePx);
@@ -3392,6 +3395,7 @@
 
       const r = state.result;
       const fd = new FormData();
+      fd.append("roi_frame_straighten_deg", state.straighten ? state.straighten.deg : 0); // see the grid-box save
       fd.append("roi_x", state.roi.x);
       fd.append("roi_y", state.roi.y);
       fd.append("roi_width_px", state.roi.width);

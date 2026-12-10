@@ -4447,6 +4447,61 @@ the offered scale is still wrong.
 - *Estimating on the rows line alone, or the columns line alone*, to remove the 2° pull: which line the analysis
   needs square is the orientation the user has not chosen yet at that step.
 
+#### Refinement round (2026-12-10, Eva's ruling: refine the estimator in this PR) — still NOT merged, one item open
+
+Everything above this heading describes the first build (the plain sum of the two lines). This round changed the
+estimator and two things beside it; the generated blocks and the pins are still `main`'s.
+
+**The pair rule (lattice-diagonal rejection).** The tilt is read from the PAIR of near-perpendicular lines whose
+PRODUCT of power is largest, not from the largest sum. A lattice diagonal is the (1,1) combination of the row and
+column fundamentals; its perpendicular is not a lattice direction unless the stitch cell is square, so a lone diagonal
+has one strong line and nothing on the other, and its product loses to the rows-and-columns pair even when its own
+line is the single strongest peak (knit_09 stretched 1.3×: diagonal 0.97 of the winner on one line, the true rows
+0.50). "Near-perpendicular" is `PHOTO_TILT_SKEW_TOL_DEG` = **3.75°**: the largest column/row offset measured on any
+upright fixture (knit_02: columns −3.25°, rows +0.5°; the jersey is 2.0°). The reported angle is the plain-sum maximum
+within that tolerance of either line of the pair, so on every fixture where the plain sum already sat on the pair the
+estimate is the double it was.
+- **Before / after:** of the 121 estimates in the table above, exactly ONE moves: knit_09 stretched 1.3×,
+  **−28.25° → −1.75°**. Worst error stays 2.25°; the largest estimate on any untilted input is 2.00°.
+- **The square cell** (each fixture resampled so wale and course pitch are equal, where the two diagonals ARE
+  perpendicular): no fixture is straightened.
+- **Rejected: ranking pairs by spatial frequency** (the ruling's literal "lowest-frequency strong pair"). Prototyped:
+  it moved 32 of 121 estimates, several by 35° (jersey ±20, knit_08, synth_rib). A line's fundamental frequency is not
+  readable reliably from the line profile (harmonics and shoulders outrank it), and higher-order pairs such as (1,1)
+  with (1,−2) are near-perpendicular too. Revisit only with a per-line fundamental that survives those fixtures.
+
+**Residual tilt.** The per-area ±6° correction is not bypassed: it runs on the straightened photo (jersey tilted −10,
+straightened by 8.25°: areas report 1.5°; knit_06 tilted +15: 1.5 / 0 / −1.5 / −1.5°). It feeds what it always fed
+(period seeds, the leg-slant field); nothing new was added. The estimate is not made finer than the fabric's skew.
+
+**Saved corrections** record their frame: `roi_frame_straighten_deg` on the corrections table (0 = the uploaded
+photo), sent by both saves on the page; an old table gains the column by migration.
+
+**Sweep against `main`** (same harness, both trees): all 424 non-tilt knit runs identical and straightening fires on
+none of them; app path, resolution, jitter and verify identical; metamorphic 118/12/5/12/7; 4000 px worst request
+0.62 s. Tilt rows (truth calibration, correct orientation): **silent 19 → 7** (pre-selected 20 → 6). The seven:
+
+| cell | error | on `main` | cause |
+|---|---|---|---|
+| jersey −10 course | −10.8% | ok −1.0% | residual skew, within 1 pp of the bar |
+| jersey −15 course | −10.0% | no result | residual skew, at the bar |
+| jersey +15 course | −10.0% | no result | residual skew, at the bar |
+| knit_01 −10 course | +10.5% | uncertain +5.3% | residual skew, within 1 pp of the bar |
+| teal −10 wale | −13.0% | loud wrong −14.1% | teal's documented wale bias |
+| teal +15 wale | −13.8% | uncertain −4.3% | teal's documented wale bias |
+| knit_01 +15 hand box course | −49.1% | silent | not new |
+
+Pre-selected orientation: confident-wrong detection within ±15° only on synth_garter (±5); no cell silent only when
+pre-selected. Overlays and calibration points verified by rendering (`tools/straighten_overlay_check.mjs`:
+synth_jersey +15, knit_01 −15).
+
+**The open item: non-knit images.** No knit/non-knit gate was added, and all five non-knit images are still
+straightened (random_noise +8.25°, checkerboard +18.5°, repo_toile −10.25°, repo_daisy_photo +34.25°,
+repo_final_look +12.5°). Their automatic runs are identical to `main` (no areas proposed), but four hand-drawn-box
+rows differ, and two become a NEW confident course axis on a non-knit image: repo_daisy_photo (no result → course
+9.9 confident) and repo_final_look (no result → course 4.29 confident). The card is never confident on them. That is
+outside the pre-decided allowances, so nothing is re-pinned.
+
 ## Deploying the backend to Render
 
 The backend is a standard ASGI app with no persistent storage, so it fits

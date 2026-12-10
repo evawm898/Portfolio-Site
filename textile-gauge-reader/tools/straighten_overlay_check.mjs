@@ -10,7 +10,9 @@
 //      where a page that ignored the straightening would draw them;
 //   2. after analysis, the selected area's wale and course lines are drawn along the positions the response
 //      carries, mapped through `straighten.to_original`;
-//   3. the calibration points are where they were clicked (they are never in the straightened frame).
+//   3. the calibration points are drawn where they were clicked, are SENT as clicked (uploaded-photo pixels)
+//      to /propose-rois and again to /analyze-multi after the photo was straightened, and a second upload
+//      after a straightened run draws its calibration points where they are clicked (no stale frame).
 // Screenshots of both steps are written to out-dir. Not in CI (needs a browser); run it by hand after
 // touching the frame helpers in textile-gauge-reader.js. Exit code 1 on any failed check.
 import { spawn, execFileSync } from 'node:child_process';
@@ -59,6 +61,16 @@ try {
     await route.fulfill({ body, contentType: 'application/javascript' });
   });
   const jsonOf = (suffix) => page.waitForResponse((r) => r.url().endsWith(suffix), { timeout: 180000 }).then((r) => r.json());
+  // The calibration fields of the multipart requests the page sends, by route.
+  const sentCal = {};
+  page.on('request', (req) => {
+    for (const k of ['/propose-rois', '/analyze-multi']) {
+      if (!req.url().endsWith(k)) continue;
+      const body = (req.postDataBuffer() || Buffer.alloc(0)).toString('latin1');
+      const field = (name) => { const m = body.match(new RegExp(`name="${name}"\\r\\n\\r\\n([^\\r]*)`)); return m ? Number(m[1]) : null; };
+      sentCal[k] = { pts: [[field('cal_x1'), field('cal_y1')], [field('cal_x2'), field('cal_y2')]], straighten: field('straighten_deg') };
+    }
+  });
   page.on('pageerror', (e) => check(false, `page error: ${e.message}`));
   await page.goto(origin + '/');
   await page.setInputFiles('#fileInput', photo);
@@ -74,6 +86,13 @@ try {
   // Two calibration points one inch apart ALONG THE TILTED FABRIC is not needed: any two points a known distance apart.
   const cal = [{ x: g.w * 0.30, y: g.h * 0.20 }, { x: g.w * 0.30 + ppi * 2, y: g.h * 0.20 }];
   for (const p of cal) await page.mouse.click(g.left + p.x * g.scale, g.top + p.y * g.scale);
+  const calDrawn = async (label) => {
+    const o = await overlayRaw(); const gg = await geom();
+    const near = (p) => { const x = Math.round(p.x * gg.scale), y = Math.round(p.y * gg.scale); return o.a[y * o.w + x] === 1; };
+    check(cal.every(near), `${label}: both calibration points are drawn where they were clicked`);
+  };
+  await calDrawn('calibrate step, tilted photo');
+  await page.screenshot({ path: path.join(outDir, `straighten_${fixture}_${degrees}_calibration.png`) });
   await page.fill('#knownDistance', '2');
   await page.selectOption('#unitSelect', 'in');
   const proposed = jsonOf('/propose-rois');
@@ -81,11 +100,12 @@ try {
   const pr = await proposed;
   await page.waitForFunction(() => /measurement area/.test(document.getElementById('roiStatus').textContent) && !/Proposing/.test(document.getElementById('roiStatus').textContent), null, { timeout: 60000 });
 
-  const overlay = async () => page.evaluate(() => {
+  const overlay = async () => overlayRaw();
+  async function overlayRaw() { return page.evaluate(() => {
     const c = document.getElementById('overlay'); const d = c.getContext('2d').getImageData(0, 0, c.width, c.height);
     const a = new Uint8Array(c.width * c.height); for (let i = 0; i < a.length; i++) a[i] = d.data[i * 4 + 3] > 150 ? 1 : 0;
     return { w: c.width, h: c.height, a: Array.from(a) };
-  });
+  }); }
   // (alpha > 150: strokes only -- the areas' translucent fills are not evidence of where an edge is.)
   // Share of sample points along a natural-pixel segment that have drawn overlay within `tol` canvas px.
   const drawnShare = (ov, scale, p, q, tol = 2) => {
@@ -138,15 +158,21 @@ try {
   check(count > 0 && worst > 0.9, `${count} wale/course lines of area ${sel.label} drawn where to_original puts them (worst line ${(worst * 100).toFixed(0)}% covered)`);
   await page.screenshot({ path: path.join(outDir, `straighten_${fixture}_${degrees}_results.png`) });
 
-  // Calibration points: back on the calibrate step they are drawn where they were clicked.
-  await page.evaluate(() => document.querySelector('.tgr-step[data-step="calibrate"]').click());
-  if (await page.isVisible('[data-panel="calibrate"]:not([hidden])')) {
-    ov = await overlay(); g = await geom();
-    const near = (p) => { const x = Math.round(p.x * g.scale), y = Math.round(p.y * g.scale); return ov.a[y * ov.w + x] === 1; };
-    check(cal.every(near), 'calibration points are drawn where they were clicked (uploaded-photo pixels)');
-  } else {
-    console.log('note  the step chips are not clickable: calibration points not re-checked');
-  }
+  // Calibration points are sent as clicked, before and after the straightening exists.
+  const close = (a, b) => a.every((p, i) => Math.abs(p[0] - b[i].x) < 1.5 && Math.abs(p[1] - b[i].y) < 1.5);
+  check(!!sentCal['/propose-rois'] && close(sentCal['/propose-rois'].pts, cal), '/propose-rois was sent the calibration points as clicked (uploaded-photo pixels)');
+  check(!!sentCal['/analyze-multi'] && close(sentCal['/analyze-multi'].pts, cal) && sentCal['/analyze-multi'].straighten === pr.straighten.deg,
+    '/analyze-multi was sent the same calibration points, unmapped, with the straightening named beside them');
+  // A second upload after a straightened run: the frame is dropped, the new calibration points land where clicked.
+  await page.evaluate(() => document.getElementById('resetBtn').click());   // "start over", then the same photo again
+  await page.setInputFiles('#fileInput', []);
+  await page.setInputFiles('#fileInput', photo);
+  await page.waitForSelector('[data-panel="calibrate"]:not([hidden])');
+  await page.waitForLoadState('networkidle');
+  if (await page.isVisible('#calRedo')) await page.click('#calRedo').catch(() => {});
+  g = await geom();
+  for (const p of cal) await page.mouse.click(g.left + p.x * g.scale, g.top + p.y * g.scale);
+  await calDrawn('second upload after a straightened run');
   await browser.close();
 } finally {
   server.kill();
