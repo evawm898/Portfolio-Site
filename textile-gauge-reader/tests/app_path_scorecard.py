@@ -269,6 +269,9 @@ def run_app_path(client, name: str, calibration: dict, scale: float = 1.0) -> di
     if not rois:
         return out
     data = dict(calibration, rois_json=json.dumps(rois), orientation=ORIENTATION, structure=STRUCTURE)
+    if pbody.get("straighten"):  # as the page does: a straightened photo's areas are sent back in the same frame
+        data["straighten_deg"] = repr(pbody["straighten"]["deg"])
+        out["straighten_deg"] = pbody["straighten"]["deg"]
     am = client.post("/analyze-multi", files=_files(name, scale), data=data)
     assert am.status_code == 200, f"{name}: /analyze-multi HTTP {am.status_code}: {am.text[:200]}"
     body = am.json()

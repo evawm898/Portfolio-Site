@@ -79,17 +79,15 @@ def test_rotated_90_fixture_detects_horizontal(client, name):
     assert "across" in body["orientation_message"]
 
 
-# Rotated 15 degrees: REPORTED, not required. Pinned as it measures so a change is seen, with the two
-# confident-wrong fixtures as strict xfails (a fix lands by taking the marker off on purpose).
-# Through the shipped route, i.e. on the JPEG-re-encoded bytes the sweep uploads. On the raw rotated pixels
-# three of these read differently (knit_02 unsure, knit_05 horizontal, knit_06 vertical): at 15 degrees the
-# per-area comparison sits at the noise floor, which is the finding, not a tuning target.
+# Rotated 15 degrees: pinned as it measures, through the shipped route (the JPEG-re-encoded bytes the sweep uploads).
+# RE-PINNED 2026-12-10 for whole-photo straightening: a photo tilted 15 degrees is straightened before areas are
+# proposed, so nine fixtures are pre-selected right and none is confidently wrong. Before it, teal / knit_06 /
+# knit_09 were unsure and knit_02 / synth_garter were unanimous and wrong.
 ROT15_EXPECTED = {
-    "jersey": "vertical", "teal": None, "knit_01": "vertical", "knit_02": "horizontal", "knit_05": "vertical",
-    "knit_06": None, "knit_08": "vertical", "knit_09": None, "synth_jersey": "vertical",
-    "synth_garter": "horizontal", "synth_rib": "vertical",
+    "jersey": "vertical", "teal": "vertical", "knit_01": "vertical", "knit_02": None, "knit_05": "vertical",
+    "knit_06": "vertical", "knit_08": "vertical", "knit_09": "vertical", "synth_jersey": "vertical",
+    "synth_garter": None, "synth_rib": "vertical",
 }
-ROT15_CONFIDENT_WRONG = {"knit_02", "synth_garter"}
 
 
 @pytest.mark.parametrize("name", FIXTURE_NAMES)
@@ -98,8 +96,7 @@ def test_rotated_15_is_reported_as_measured(client, name):
     assert body["orientation_detected"] == ROT15_EXPECTED[name], (name, body["orientation_message"])
 
 
-@pytest.mark.parametrize("name", sorted(ROT15_CONFIDENT_WRONG))
-@pytest.mark.xfail(strict=True, reason="15 degrees of tilt is past the detector's reach: unanimous and wrong (README)")
+@pytest.mark.parametrize("name", FIXTURE_NAMES)
 def test_rotated_15_is_right_or_unsure(client, name):
     assert _detect(client, name, "rot15")["orientation_detected"] in ("vertical", None)
 

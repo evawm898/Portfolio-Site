@@ -211,3 +211,34 @@ def test_malformed_positions_payload_does_not_crash(client):
     assert res.status_code == 201
     records = client.get("/corrections").json()
     assert records[0]["detected_wale_positions"] == []
+
+
+def test_a_saved_roi_says_which_frame_it_is_in(client):
+    """A correction saved on a straightened photo records the straightening (the frame its ROI is in);
+    one saved on a photo as uploaded records 0. Never a straightened-frame ROI with no label."""
+    assert client.post("/corrections", data=_base_correction_fields(actual_wales_per_inch=5.0)).status_code == 201
+    assert client.post("/corrections", data=_base_correction_fields(
+        actual_wales_per_inch=5.0, roi_frame_straighten_deg=-14.25)).status_code == 201
+    rows = client.get("/corrections").json()
+    rows = rows["corrections"] if isinstance(rows, dict) else rows
+    assert sorted(r["roi_frame_straighten_deg"] for r in rows) == [-14.25, 0.0]
+    assert "roi_frame_straighten_deg" in client.get("/corrections/export.csv").text.splitlines()[0]
+
+
+def test_a_table_from_before_the_frame_column_gains_it(client):
+    """An existing database (no roi_frame_straighten_deg column) is migrated in place; old rows read 0."""
+    import sqlite3
+    store.DATA_DIR.mkdir(parents=True, exist_ok=True)
+    old_cols = [c for c in store._COLUMNS if c != "roi_frame_straighten_deg"]
+    conn = sqlite3.connect(str(store.DB_PATH))
+    conn.execute("DROP TABLE IF EXISTS corrections")
+    conn.execute("CREATE TABLE corrections (id TEXT PRIMARY KEY, " + ", ".join(f"{c} TEXT" for c in old_cols if c != "id") + ")")
+    conn.execute("INSERT INTO corrections (id, created_at, roi_x, roi_y, roi_width_px, roi_height_px, roi_width_mm, roi_height_mm, "
+                 "pixels_per_mm, orientation, predicted_wale_confidence, predicted_course_confidence, algorithm_version) "
+                 "VALUES ('old', 't', 1, 2, 3, 4, 5, 6, 7, 'vertical', 0, 0, 'v')")
+    conn.commit()
+    conn.close()
+    assert client.post("/corrections", data=_base_correction_fields(
+        actual_wales_per_inch=5.0, roi_frame_straighten_deg=12.5)).status_code == 201
+    got = {r.id: r.roi_frame_straighten_deg for r in store.list_corrections()}
+    assert got["old"] == 0.0 and sorted(got.values()) == [0.0, 12.5]

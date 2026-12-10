@@ -227,6 +227,19 @@ def _square_roi(img: np.ndarray, cx: float, cy: float, side: float) -> dict:
     return {"label": "Manual", "x": x, "y": y, "width": side, "height": side, "source": "manual"}
 
 
+def box_in_frame(roi: dict, straighten: dict) -> dict:
+    """A box the user drew on a photo the page shows straightened-in-place: the same centre and side, expressed
+    in the straightened frame (the page draws and sends boxes in that frame; see frontend `frame*` helpers)."""
+    (a, b, c), (d, e, f) = straighten["to_original"]
+    cx, cy = roi["x"] + roi["width"] / 2.0 - c, roi["y"] + roi["height"] / 2.0 - f
+    det = a * e - b * d
+    fx_, fy_ = (e * cx - b * cy) / det, (a * cy - d * cx) / det
+    side = int(round(min(roi["width"], straighten["width"], straighten["height"])))
+    x = int(round(min(max(fx_ - side / 2, 0), straighten["width"] - side)))
+    y = int(round(min(max(fy_ - side / 2, 0), straighten["height"] - side)))
+    return dict(roi, x=x, y=y, width=side, height=side)
+
+
 def _encode(img: np.ndarray, png: bool) -> Tuple[bytes, str, str]:
     if png:
         ok, buf = cv2.imencode(".png", img)
@@ -541,6 +554,7 @@ class Runner:
             client = TestClient(app)
         self.client = client
         self._detect: Dict[str, dict] = {}
+        self._propose: Dict[tuple, dict] = {}
 
     def post(self, path: str, data: dict, m_data: bytes, ctype: str, fn: str):
         res = self.client.post(path, files={"file": (fn, m_data, ctype)}, data=data)
@@ -553,6 +567,13 @@ class Runner:
             self._detect[key] = self.post("/detect-ruler", {}, data, ctype, fn)
         return self._detect[key]
 
+    def propose(self, data: bytes, ctype: str, fn: str, cal: dict) -> dict:
+        """/propose-rois, memoised on the photo's bytes and the calibration (deterministic)."""
+        key = (_digest(data), tuple(sorted((k, str(v)) for k, v in cal.items())))
+        if key not in self._propose:
+            self._propose[key] = self.post("/propose-rois", cal, data, ctype, fn)
+        return self._propose[key]
+
     def analyse(self, data: bytes, ctype: str, fn: str, cal: dict, roi: Optional[dict], orientation: str) -> dict:
         """propose-rois (every area accepted) unless a box was drawn, then analyze-multi.
 
@@ -563,13 +584,18 @@ class Runner:
         the run records `orientation_detected` None so the table can say how many were unsure.
         """
         out = {"areas": 0, "analyzed": False, "message": "", "propose_message": "", "orientation_detected": None,
-               "orientation_used": orientation}
+               "orientation_used": orientation, "photo_tilt_deg": None, "straighten_deg": None}
+        # The page always proposes areas before anything else on the review step, a hand-drawn box included,
+        # so the photo's straightening (if any) is known by the time a box is drawn.
+        pb = self.propose(data, ctype, fn, cal)
+        out["photo_tilt_deg"] = pb.get("photo_tilt_deg")
+        straighten = pb.get("straighten")
+        out["straighten_deg"] = straighten["deg"] if straighten else None
         if roi is not None:
-            rois = [roi]
             if orientation == "detected":
                 raise ValueError("a detected orientation needs the proposal path (no hand-drawn box)")
+            rois = [box_in_frame(roi, straighten) if straighten else roi]
         else:
-            pb = self.post("/propose-rois", cal, data, ctype, fn)
             out["propose_message"] = pb.get("message", "")
             out["orientation_detected"] = pb.get("orientation_detected")
             rois = [{"label": r["label"], "x": r["x"], "y": r["y"], "width": r["width"], "height": r["height"],
@@ -580,8 +606,10 @@ class Runner:
         out["areas"] = len(rois)
         if not rois:
             return out
-        body = self.post("/analyze-multi", dict(cal, rois_json=json.dumps(rois), orientation=orientation,
-                                                structure=ap.STRUCTURE), data, ctype, fn)
+        form = dict(cal, rois_json=json.dumps(rois), orientation=orientation, structure=ap.STRUCTURE)
+        if straighten:
+            form["straighten_deg"] = repr(straighten["deg"])
+        body = self.post("/analyze-multi", form, data, ctype, fn)
         out["analyzed"] = bool(body.get("success"))
         out["message"] = body.get("message", "")
         if out["analyzed"]:
@@ -655,7 +683,7 @@ SUBSET_INPUTS = ("base", "box_good", "box_small", "box_ruler", "box_pins", "blur
                  "rot15", "rot-15", "rot-20_detected", "stretch13", "lowlight", "lowlight+box")
 SUBSET_FIXTURES = ("jersey", "teal", "knit_01", "knit_06", "knit_08", "knit_09", "synth_jersey", "synth_rib")
 # Single (fixture, input) runs added to the subset where a cause's only witness sits outside the grid above.
-SUBSET_EXTRA = (("synth_garter", "rot10"),)
+SUBSET_EXTRA = (("teal", "rot-10"), ("teal", "rot-10_detected"), ("jersey", "rot-15_detected"))
 
 
 def in_subset(fixture: str, inp: str) -> bool:

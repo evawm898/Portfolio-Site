@@ -15,10 +15,14 @@ from .gauge_analysis import (
     GaugeAnalysisResult,
     MultiRoiAnalysisResult,
     OutlierInfo,
+    estimate_photo_tilt,
+    photo_straightening_deg,
     propose_measurement_rois,
     ProposedRoi,
     RoiMeasurement,
     RoiProposalResult,
+    straighten_photo,
+    StraightenedPhoto,
 )
 
 __all__ = [
@@ -34,4 +38,8 @@ __all__ = [
     "RoiMeasurement",
     "AxisConsensusResult",
     "OutlierInfo",
+    "estimate_photo_tilt",
+    "photo_straightening_deg",
+    "straighten_photo",
+    "StraightenedPhoto",
 ]

@@ -73,6 +73,11 @@ _COLUMNS: List[str] = [
     "algorithm_version",
     "image_saved",
     "image_path",
+    # The frame roi_x / roi_y / the detected positions are in: 0 = the uploaded photo's own pixels; any
+    # other value = the photo straightened by that many degrees before areas were proposed
+    # (analysis.gauge_analysis.straighten_photo(image, deg), deterministic in the image size and the angle).
+    # A saved ROI never refers to a straightened frame without saying so here.
+    "roi_frame_straighten_deg",
 ]
 
 
@@ -116,6 +121,7 @@ class CorrectionRecord:
     algorithm_version: str
     image_saved: bool = False
     image_path: Optional[str] = None
+    roi_frame_straighten_deg: float = 0.0
 
     @staticmethod
     def new_id() -> str:
@@ -144,6 +150,11 @@ def _ensure_table(conn: sqlite3.Connection) -> None:
         )
         """
     )
+    # A table created before a column existed gains it here (existing rows read back as the default).
+    have = {row[1] for row in conn.execute("PRAGMA table_info(corrections)")}
+    for col in _COLUMNS:
+        if col not in have:
+            conn.execute(f"ALTER TABLE corrections ADD COLUMN {col} TEXT")
     conn.commit()
 
 
@@ -203,6 +214,8 @@ def _row_to_record(row: sqlite3.Row) -> CorrectionRecord:
             kwargs[key] = None
     for key in ("calibration_correct", "orientation_correct", "image_saved"):
         kwargs[key] = str(kwargs[key]).lower() in ("1", "true", "yes")
+    frame = kwargs.get("roi_frame_straighten_deg")
+    kwargs["roi_frame_straighten_deg"] = float(frame) if frame not in (None, "") else 0.0  # rows saved before the column: the uploaded photo
     return CorrectionRecord(**kwargs)
 
 
