@@ -95,14 +95,23 @@ export const placeNeedle = (x, y, sc, o = {}, rot = 0) => `<g transform="transla
 // shared player
 // ------------------------------------------------------------------------------------------------
 export const REDUCE = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+// numbered notes (Eva, Dec 9: "understandable as possible for the masses"): the page cites its sources as
+// small numbers that point to its Notes list. A card's text written with an inline "(source)" shows the
+// same number as that source's note, found by the note's data-cite.
+let NOTES = null;
+export function cite(html) {
+  if (typeof document === 'undefined') return html;
+  if (!NOTES) { NOTES = new Map(); document.querySelectorAll('.km-notes li[data-cite]').forEach(li => NOTES.set(li.dataset.cite, li.id.slice(2))); }
+  return html.replace(/ ?\(([^()]{2,220})\)/g, (m, t) => (NOTES.has(t) ? `<sup class="km-fn"><a href="#n-${NOTES.get(t)}">${NOTES.get(t)}</a></sup>` : m));
+}
 export const registry = {};
 export function makePlayer(name, el, { duration, render, loop = true, still = 0, onState } = {}) {
-  const p = { name, t: still, playing: false, visible: false, userPaused: false, duration, raf: 0, frames: 0 };
+  const p = { name, t: still, playing: false, visible: false, userPaused: false, duration, rate: 1, raf: 0, frames: 0 };
   let last = 0;
   const draw = () => { render(p.t); p.frames++; onState && onState(p); };
   const step = now => {
     const dt = Math.min(0.1, (now - last) / 1000); last = now;
-    p.t += dt / (p.duration || duration);
+    p.t += dt * p.rate / (p.duration || duration);
     if (p.t >= 1) { if (loop) p.t %= 1; else { p.t = 1; p.playing = false; } }
     draw();
     if (p.playing) p.raf = requestAnimationFrame(step);
@@ -149,6 +158,26 @@ export function bindPlay(btn, players) {
     players.forEach(p => { p.userPaused = on; if (on) p.pause(); else { if (p.t >= 1) p.t = 0; p.play(); } });
   });
   sync();
+  if (btn) btn.after(speedControl(players));
+}
+// a speed slider beside every Play button (Eva, Dec 9): it scales the player's clock only, so
+// every frame stays the same pure function of time and a scrubber still lands on the same moment
+export const SPEEDS = [0.1, 0.25, 0.5, 0.75, 1, 1.5, 2];
+const speedText = v => `${v}\u00d7`;
+function speedControl(players) {
+  const lab = document.createElement('label');
+  lab.className = 'km-label km-label--inline km-speed';
+  lab.innerHTML = `Speed <input type="range" class="km-range" min="0" max="${SPEEDS.length - 1}" step="1" value="${SPEEDS.indexOf(1)}" data-km-speed> <output class="km-speed__v">${speedText(1)}</output>`;
+  const inp = lab.querySelector('input'), out = lab.querySelector('output');
+  const set = () => {
+    const v = SPEEDS[+inp.value];
+    players.forEach(p => { p.rate = v; });
+    out.textContent = speedText(v);
+    inp.setAttribute('aria-valuetext', `${v} times normal speed`);
+  };
+  inp.addEventListener('input', set);
+  set();
+  return lab;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -226,9 +255,9 @@ function mountAnatomy(root) {
     // (the wale's mark sits under its number, clear of the head callout at the top)
     bw.innerHTML = `<path class="km-wale-mark" d="M${f1(cx - 9)},${f1(yBase + J.L / 2 + 22)} H${f1(cx + 9)}" fill="none" stroke-width="1.6" stroke-dasharray="4 2"/>`;
     const cn = COURSES - sel.c, wn = sel.k + 1, nth = n => n + (['th', 'st', 'nd', 'rd'][n] || 'th');
-    out.innerHTML = `<span class="km-count"><i class="km-key km-key--loop"></i>This loop sits at <b>wale ${wn}, course ${cn}</b>. ` +
-      `<i class="km-key km-key--wale"></i>Count wales across, from the left: each column of V&rsquo;s is one wale, so it is the ${nth(wn)} column. ` +
-      `<i class="km-key km-key--course"></i>Count courses down, from the top (the newest row, still on the needles): each row of heads is one course, so it is the ${nth(cn)} row. ` +
+    out.innerHTML = `<span class="km-count"><i class="km-swatch km-swatch--loop"></i>This loop sits at <b>wale ${wn}, course ${cn}</b>. ` +
+      `<i class="km-swatch km-swatch--wale"></i>Count wales across, from the left: each column of V&rsquo;s is one wale, so it is the ${nth(wn)} column. ` +
+      `<i class="km-swatch km-swatch--course"></i>Count courses down, from the top (the newest row, still on the needles): each row of heads is one course, so it is the ${nth(cn)} row. ` +
       `A course follows the thread across; a wale follows each loop through the one below it.</span>`;
   };
   const pick = (c, k) => { sel = c == null ? null : { c, k }; paint(); };
@@ -307,6 +336,57 @@ function mountNeedleAnatomy(root) {
 // action: 'knit' | 'tuck' | 'miss' | 'transfer'. stitch: how far below K the stitch cam pulls the
 // tip (world units). takedown: false = the fabric is not held down and rides up with the needle.
 // ------------------------------------------------------------------------------------------------
+// ------------------------------------------------------------------------------------------------
+// WEFT AND WARP, one timeline for Animation 8's two panels (2D and 3D both draw from it). Three courses
+// per loop, after two already knitted. Weft: one carrier crosses six needles, alternating direction,
+// and each needle knits as it passes. Warp: a guide for every needle; each course the needles all push
+// through the loops they hold, the guides swing in between them, shog one needle over behind the hooks
+// (the overlap: each yarn wrapped round its needle's hook), swing back out, the needles all
+// draw back together and pull the new yarn through the old loops (knock-over), and the guides shog back
+// (the underlap). Tricot lapping: yarn j laps needle j on even courses and needle j + 1 on odd ones.
+// ------------------------------------------------------------------------------------------------
+export const WW = { N: 6, C0: 2, NC: 3 };
+export function weftWarpAt(t) {
+  const { N, C0, NC } = WW;
+  const cyc = Math.min(NC - 1e-6, clamp(t) * NC), i = Math.floor(cyc), u = cyc - i, c = C0 + i;
+  // weft: the carrier at p (needle index units), needles past it knit
+  const dir = c % 2 === 0 ? 1 : -1;
+  // (it runs on past the last needle far enough for that needle's loop to be drawn right down before the
+  // course ends: else the last loop jumps into place as the next course starts)
+  const along = lerp(-1.75, N + 0.75, ease(seg(u, 0.03, 0.9)));
+  const p = dir > 0 ? along : N - 1 - along;
+  const rel = k => (dir > 0 ? p - k : k - p);
+  const weft = {
+    c, dir, p,
+    g: k => ease(clamp((rel(k) - 0.15) / 1.4)),
+    rise: k => 1.3 * Math.sin(Math.PI * clamp((rel(k) + 1.1) / 2.7)),
+    fed: k => rel(k) > 0.1,
+  };
+  // warp
+  const out = ease(seg(u, 0.24, 0.40)), back = ease(seg(u, 0.80, 0.95));
+  const swing = ease(seg(u, 0.12, 0.24)) - ease(seg(u, 0.40, 0.50));
+  const guides = [];
+  for (let j = -1; j < N; j++) { const home = j + 0.5, to = c % 2 === 0 ? j - 0.5 : j + 1.5; guides.push(home + (to - home) * (out - back)); }
+  // (reach: how far the needles are pushed through their old loops, 0..1; while they draw the new yarn
+  // through, the 3D panel takes their depth from the fabric, whose hooks carry it)
+  const reach = u < 0.5 ? ease(seg(u, 0, 0.12)) : 1 - ease(seg(u, 0.5, 0.8));
+  const warp = {
+    c, swing, guides, shog: out - back, reach,
+    fab: u < 0.24 ? { n: c, under: 1, reach: ease(seg(u, 0, 0.12)) } : u < 0.8 ? { n: c, lap: seg(u, 0.24, 0.40), g: ease(seg(u, 0.5, 0.8)) } : { n: c + 1, under: back, reach: 0 },
+    step: u < 0.12 ? 0 : u < 0.24 ? 1 : u < 0.40 ? 2 : u < 0.50 ? 3 : u < 0.80 ? 4 : u < 0.95 ? 5 : 6,
+  };
+  return { i, u, c, weft, warp };
+}
+export const WARP_STEPS = [
+  'All the needles push through the loops they already hold.',
+  'Every guide swings in between the needles, behind their hooks.',
+  'The overlap: the guide bar shogs one needle sideways, wrapping each yarn round its needle\u2019s hook.',
+  'The guides swing back out.',
+  'Knock-over: all the needles draw back at once. Each hook pulls its new yarn through the old loop, which slips off the needle.',
+  'The underlap: the guide bar shogs back. Each yarn crosses behind the fabric, ready for the needle on its other side.',
+  'One course made, on every needle at once.',
+];
+
 export const STAGES = [
   { n: 1, name: 'Rest', a: 0.00, b: 0.10 },
   { n: 2, name: 'Clearing', a: 0.10, b: 0.32 },
@@ -459,8 +539,9 @@ function mountKnitCycle(root) {
     // labels
     const ow = showOldRing ? toWorld(14, st.oldY) : { x: oldW.x + 12, y: oldW.y };
     b += txt(ow.x + 4, ow.y + 4, st.failed ? 'old loop: riding up' : 'old loop', { fill: COL.ink, size: 10 });
-    if (st.fed && !st.failed) { const nw = toWorld(-12, st.newY); b += txt(nw.x - 4, nw.y + 4, 'new yarn', { fill: COL.ink, size: 10, anchor: 'end' }); }
-    b += txt(16, VB.h - 50, 'front bed', { size: 9.5 }) + txt(VB.w - 12, G.y + 150, 'back bed', { size: 9.5, anchor: 'end' }) + txt(G.x - 20, G.y - 16, 'knock-over line &rarr;', { size: 9, anchor: 'end' });
+    let koOp = 1;   // the knock-over label fades while the new yarn's label passes through its line
+    if (st.fed && !st.failed) { const nw = toWorld(-12, st.newY); b += txt(nw.x - 4, nw.y + 4, 'new yarn', { fill: COL.ink, size: 10, anchor: 'end' }); koOp = clamp((Math.abs(nw.y + 4 - (G.y - 16)) - 10) / 8); }
+    b += txt(16, VB.h - 50, 'front bed', { size: 9.5 }) + txt(VB.w - 12, G.y + 150, 'back bed', { size: 9.5, anchor: 'end' }) + (koOp > 0 ? `<g opacity="${f1(koOp)}">${txt(G.x - 20, G.y - 16, 'knock-over line &rarr;', { size: 9, anchor: 'end' })}</g>` : '');
     b += txt(14, 22, `${sg.n} &middot; ${sg.name.toUpperCase()}`, { fill: COL.petrol, size: 11, ls: '0.1em' });
     if (st.failed) b += txt(14, 40, '&#x2715; no stitch', { fill: COL.ink, size: 11 });
     if (three) three.draw(t); else svg.innerHTML = b;
@@ -562,7 +643,7 @@ function mountCompound(root) {
     render: t => {
       if (!three) return;
       const S = three.draw(t);
-      if (cap && cap.dataset.step !== String(S.step)) { cap.dataset.step = String(S.step); cap.textContent = SAY[S.step]; }
+      if (cap && cap.dataset.step !== String(S.step)) { cap.dataset.step = String(S.step); cap.innerHTML = cite(SAY[S.step]); }
       steps.forEach((b, i) => b.setAttribute('aria-current', String(i === S.step)));
     },
   });
@@ -781,7 +862,7 @@ function mountCarrier(root) {
     for (let i = 0; i < N; i++) { const x = needleX(i); b += `<path d="M${x},${tvY + 18} v10 M${x},${tvY + 50} v10" stroke="${COL.dim}" stroke-width="1.2"/>`; }
     b += `<path d="M${X0 - 30},${tvY + 39} H${X0 + N * PITCH + 10}" stroke="${COL.lineStrong}" stroke-width="1" stroke-dasharray="3 2"/>`;
     b += txt(X0 + N * PITCH + 4, tvY + 26, 'back bed', { size: 8.5 }) + txt(X0 + N * PITCH + 4, tvY + 62, 'front bed', { size: 8.5 });
-    b += `<rect x="${f1(carX - 46)}" y="${tvY + 6}" width="92" height="66" rx="4" fill="none" stroke="${COL.ink2}" stroke-width="1.4"/>` + txt(carX, tvY + 84, 'carriage (cams inside)', { anchor: 'middle', size: 8.5 });
+    b += `<rect x="${f1(carX - 46)}" y="${tvY + 6}" width="92" height="66" rx="4" fill="none" stroke="${COL.ink2}" stroke-width="1.4"/>` + txt(Math.max(carX, 150), tvY + 1, 'carriage (cams inside)', { anchor: 'middle', size: 8.5 });   // above the box: below it, the front view's carrier letter rises into it
     // carriers on the rail: which are coupled this pass and where the idle ones are parked
     const carriers = [];
     if (mode === 'stripes') {
@@ -904,7 +985,7 @@ function mountPath(root, key, { draw, stations, vb, player }) {
     sel = i;
     list.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.i === i && i >= 0)));
     if (i < 0) { go(full); card.innerHTML = el.dataset.intro || ''; }
-    else { const st = stations[i]; go(st.zoom); card.innerHTML = `<p class="km-card__h"><span class="n">${i + 1}</span>${st.name}</p><p>${st.text}</p>`; }
+    else { const st = stations[i]; go(st.zoom); card.innerHTML = `<p class="km-card__h"><span class="n">${i + 1}</span>${st.name}</p><p>${cite(st.text)}</p>`; }
     if (player) player.redraw();
   };
   list.addEventListener('click', e => { const b = e.target.closest('button'); if (b) choose(+b.dataset.i); });

@@ -13150,6 +13150,22 @@ How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`
   (Eva, Dec 6) the hovered course is petrol, the wale turquoise (`--km-turq`), the loop itself indigo; wales are
   numbered along the bottom, courses down the left (1 = the newest, on the needles), and the readout gives the loop's
   wale and course and how to count them.
+- **Bed geometry (Eva, Dec 10: "the top beds aren't really angled up that way").** `BEDS` in families.js follows
+  US 4,905,483 FIG. 1: the lower beds meet at 90° (45° each; a customs ruling agrees, one patent says ~110°),
+  the upper beds lie almost flat, 8° (the patent: 5–10° below horizontal), heads just above the gap. The X
+  layout is the older prior art; do not draw crossed upper beds. The loop presser sits above the back upper bed and
+  racks with the back beds (MACH2X specification). Diagram F shows the carrier rails above the gap and the fabric
+  leaving downward to the take-down rollers.
+- **Animation 7 (Eva, Dec 10 overhaul).** `knitting-machines-sweater.js` is the one model: `sweaterProgram(beds)` builds
+  the whole knitting program for a three-tube sweater (B left sleeve, carrier 1; A body, carrier 2; C right sleeve,
+  carrier 3) as steps of needle ops (k knit, t tuck, x transfer, b bind) with bed snapshots; `sweaterAt(t, beds)`
+  gives the moment (carriage, rack, the 12 carriers, every needle's loops). Rules it keeps: upper beds empty after
+  every down pass (next-pass rule), 2-bed uses every other needle, stacking only at the join and the decreases.
+  `mountGarment` draws the needle map (`svg.km-garment__map`: a row per bed, each needle's loops and op letter, the
+  carriers on their rails, "no upper bed" in 2-bed) and the ghost sweater below it; `mountGarment3D` draws the
+  machine (beds, needles, loops, carriage beam, carriers, the garment hanging below) and the `garment-cut` slice
+  that follows the carriage. The Q&A under it ("Reading Animation 7") answers carriers, beds, why up and down,
+  when transfers happen, where the fabric goes; notes 76–84 carry its sources.
 - **Playback.** `makePlayer` runs one rAF loop per drawing, only while it is on screen (IntersectionObserver), and does
   not start on its own under prefers-reduced-motion (a still frame shows; Play still works). Frames are pure functions
   of time, so the scrubbers set any moment.
@@ -13328,16 +13344,85 @@ How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`
   and its fabric courses end 0.45 short of the seam (`edgeIn`), where the next block's end too. **Circular machine:** yarn through each hook's bore (it lay in front of the hooks),
   the old loop knocked over (up the shut latch, over the hook, off), the latch open from e 0.3 as the loop
   slides down, the feed straight down through a level eyelet with the arm starting at its rim, the fabric tube
-  at R − 3.6 (clear of the stems' inner faces) and smoothed 5 (no fold at the foot of each leg). **Garment:**
-  the yoke rings' tubes have a segment per 0.9 (64 drew 4-unit chords), the parked and travelling loops are
-  rings round the needle tips (travelling ones just beyond them), the tube rings are closed with an easy turn
-  over the gap, and the three rings and the yoke hand over at merge .5 instead of overlapping.
+  at R − 3.6 (clear of the stems' inner faces) and smoothed 5 (no fold at the foot of each leg).
   **Animation 1:** the cam track panel and the separate cut panel are hidden (Eva: confusing for now); a "Side view,
   cut open" button turns the one 3D view end-on with a clip plane at the middle needle. **Animation 2** is seen from
   behind, across the gap, through the see-through back bed, because the front bed hides the fabric. Needle 1 is on
   the left, so the carrier runs toward −x (pass 1), and the four cut views are hidden. Back needles that do not
   transfer are ghosted. Each needle's label adds what the new yarn did ("pulled through the old loop", "beside the
   old loop, not through it", …). Durations: cycle 14 s, actions 16 s, hold 10 s, transfer 12 s.
+  **No overlapping text (Eva, Dec 9: "a lot of points with messy text that overlaps").** Three causes, all fixed:
+  (1) `.km-key` was two rules: the note paragraph (border-left) and Diagram A's inline legend swatch (1.6em wide,
+  0 high), so the three `p.km-key` notes (after Animations 2, 6, 7) rendered one word per line over the next
+  section. The swatch is now `.km-swatch`; never reuse a class name for an unrelated element. (2) 3D labels
+  (`v.lab`) were placed independently: `settle()` in makeView now runs once per frame (a microtask queued by
+  the first label set) and slides any label that would overlap an earlier one, or the `.km-3d__vt` corner
+  caption, up or down to the nearest clear row; its leader follows; positions restart from each label's own
+  every frame. (3) 2D fallbacks: Animation 4's "carriage (cams inside)" sits above its box (the front view's
+  carrier letter rose into it below); Animation 1's "knock-over line" label fades while "new yarn" passes through it.
+  Audits (scratchpad, rebuild if lost): every HTML text line box vs every other, text in a column under 6em,
+  and every SVG text pair, at 1440/1280/1024/768/390, plus each player sampled at 30–40 times, with 3D on and
+  with `--disable-3d-apis`. All report zero.
+
+  **Section 10, warp knitting, and Animation 8, weft vs warp (Eva, Dec 9: "add an area that shows how warp
+  knitting works in comparison to weft knitting").** Sections after it are renumbered: Examples 11, Spec 12,
+  Glossary 13 (maker and model names still only in sources, 11 and 12, except as citations). Animation 8 is two
+  face-on 3D panels on the same six needles (`mountWeftWarp3D`; 2D fallback `mountWeftWarp`; timeline
+  `weftWarpAt` in knitting-machines.js, 3 courses per loop): weft, a carrier and one yarn per row (`liveFabric`);
+  warp, a guide bar with a yarn per needle, single-bar tricot 1-0/1-2 with closed laps (`warpFabric`). Warp
+  course: needles push through, guides swing in, overlap shog round the back of the hooks, guides swing out,
+  knock-over (needles draw back), underlap shog. **The knock-over is a bight, correct by construction (Eva, Dec 9:
+  "having things visually represent what is happening on the machine is the most vital part").** A crossing
+  count proved the old way (new yarn laid above, then dragged down over loops held in their finished shape) MUST
+  clash at the old loop's shoulder: the new yarn has to change from in front of the old head to behind the old leg.
+  Now (`warpFabric`, constants `WP`): the overlap lays each yarn BEHIND the fabric inside its old loop's window
+  (depth old head + `WP.LD`); the needle reaches down through its old loop to it (`fab.reach`, `WARP_LD`); the
+  hook brings a bight forward through the window, where nothing is in the way, then draws it up in front of the
+  old head; only then does the course relax into its finished shape (`e`). Underlaps are BEHIND the fabric
+  (`WP.Wu`; a front underlap lassoed the old leg) and the guides' eyes stay behind it too. Measured on the real
+  module in a Node harness (1,200 frames): no two yarns closer than 0.80 centre to centre (0.8 = touching), no
+  yarn within 0.68 of a needle's axis. Passive yarns in Animation 8 are faded toward the ground colour so the
+  followed yarn reads. Every claim in the section was re-read against its source by a separate agent on Dec 9; keep its
+  corrections (e.g. "usually" two guide bars, 4,400 rpm is the maker's rating, the raschel needle disagreement
+  shown both ways).
+  **Section 10 in plain language (Eva, Dec 9: "understandable as possible for the masses"):** it opens with what a
+  reader can check for themselves (follow one yarn: across in weft, down and zigzagging in warp), then a still
+  "Follow one yarn" drawing (inline SVG, `.km-yp`, made by a script, no text inside it), then 10a "What you notice in
+  the fabric" (stretch, unravelling, uses), then Animation 8, then 10b "How the machine does it" (the machine detail),
+  10c tricot and raschel, 10d the table.
+  **Numbered notes, page-wide (same day):** every inline "(source)" in the page became a small number linking to
+  `#n-K` in the Notes list at the top of "Notes and Sources" (`ol.km-notes`, each `li` carrying the original
+  citation text in `data-cite`; the same citation reuses its number). Card and caption text built in JS keeps its
+  inline "(source)" in the source code and goes through `cite()` (knitting-machines.js) when it is shown, which
+  swaps in the matching note number; add a note to the list for any new citation a card uses, or it stays inline.
+
+  **Speed slider on every animation (Eva, Dec 9: fast animations like the circular machine need a "how fast
+  or slow" control).** `bindPlay` adds a Speed slider right after every Play button (steps 0.1×, 0.25×, 0.5×,
+  0.75×, 1×, 1.5×, 2×; default 1×). It sets `p.rate` on each player it binds (both Animation 3 panels share
+  one), and `makePlayer`'s step multiplies dt by it. Only the clock changes: frames stay a pure function of
+  `t`, so scrubbers and `seek` are unaffected. A new animation gets the slider for free by using `bindPlay`.
+
+  **Face-on fabric knitted as you watch (Eva, Dec 9: the textile panels were "choppy and doesn't reflect
+  what is happening"; she pointed back to the MIT PDF's step images):** Hold, Transfer (Animation 3) and Animation
+  6 draw their face-on fabric with `liveFabric` every frame, not `fabricPanel` per step. The needle line is fixed at
+  the top, with the needles' tips drawn through the loops they hold (head behind the tip). A course being knitted
+  is made the way `warpFabric` makes one (Dec 9, the bight knock-over, see Animation 8): the yarn is laid behind
+  the fabric inside each old loop's window, where that loop is widest; the needle reaches down through its old loop
+  (first `RG` of each wale's `g`, or the weft panel's `st.reach` from its bed cam) and its hook pulls a loop forward
+  and up through it, then the loop settles (`g` from the needles' own `q`/`k` in Hold). Until its needle knits, a
+  wale's old loop stays on the needle and stretches like a held one, so nothing jumps when the next wale is fed.
+  `liveFabric` returns `tips` and `fabricView` sets every rod from them (6.5 long). Measured in a Node harness over
+  600 frames: weft panel and a Hold-like sweep, no two yarns closer than touching, no yarn inside a needle. Known:
+  the decrease (a moved loop on its new needle, Transfer and Animation 6) still crowds the new loop on that needle
+  (closest about 0.1 at times, as before this change); its slanting side crosses where the new loop comes through,
+  and tuning knobs (shear cap, offsets) did not clear it: it needs the moved loop built round its new needle. Every course hangs level, as deep as its deepest wale, because the
+  take-down pulls the whole width. A held wale or an emptied needle takes up the difference in the loop it still
+  has, which stretches: the PDF's short-row drawing, with long held loops and straight courses under them. A moved
+  loop follows the rig's own τ steps: it lifts back toward the back bed, leans one pitch as the bed racks, and comes
+  down onto the next needle. There its head sits behind that needle's tip, 0.95 above the needle's own loop, with its
+  sides behind that loop's sides. The next row is knitted through both and pulls them down, the PDF's decrease
+  drawing. Animation 6, phase 2: each decrease is the move (first 80%), then a row one needle narrower (last 20%),
+  four times, ending in the fully-fashioned edge. Phase 1 to phase 2 still restarts from plain fabric, as the rig does.
   **§2c latch vs compound needle** (`mountCompound3D`, Eva: "clarify the side profile"): both needles lying
   hook-right, three steps on one timeline (the parts / how each hook closes / where a loop can sit), the camera
   easing to each step's framing unless the reader has turned the view; the slider (a blade on each face, its own

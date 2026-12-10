@@ -17,9 +17,9 @@
 //   * Animation 5: the readout is "revolutions: N · courses: 4N"; Seamless zones narrows the zone's courses;
 //   * Animation 6: the scrubber pauses and picks the step; the last step chip shows the fully fashioned edge;
 //   * Diagram F: each pairing names its beds; Diagram E: the dial toggles;
-//   * Animation 7: 2-bed draws empty needles and no upper beds, 4-bed the reverse; the scrubber reaches the join;
-//   * calculator: needles per bed = gauge x width, x beds; glossary: terms wrapped in every section 00–11,
-//     hover (or tap on the phone) opens the definition from section 12, Escape closes it;
+//   * Animation 7: the needle map shows the upper beds on 4 beds and "no upper bed" (half the loops) on 2; the ghost sweater is drawn; the scrubber reaches the join;
+//   * calculator: needles per bed = gauge x width, x beds; glossary: terms wrapped in every section 00–12,
+//     hover (or tap on the phone) opens the definition from section 13, Escape closes it;
 //   * colour: no drawing names a hex colour; SVG text is only ink / dim / petrol (or ground on a petrol
 //     control fill) — the companions are never text.
 // All of the above runs with WebGL off, so it checks the 2D drawings (the fallback). Then, with software
@@ -44,7 +44,7 @@ const open = async (w, h, extra = {}) => {
   await page.goto(url); await page.waitForTimeout(500);
   return { page, errs };
 };
-const PLAYERS = { cycle: '[data-km="cycle"]', actions: '[data-km="actions"]', hold: '.km-hold__hold', transfer: '.km-hold__xfer', carrier: '[data-km="carrier"]', pathFlat: '[data-km="path-flat"]', pathCirc: '[data-km="path-circ"]', sideTension: '[data-km="side-tension"]', circ: '[data-km="circ"]', twobed: '[data-km="twobed"]', garment: '[data-km="garment"]' };
+const PLAYERS = { cycle: '[data-km="cycle"]', actions: '[data-km="actions"]', hold: '.km-hold__hold', transfer: '.km-hold__xfer', carrier: '[data-km="carrier"]', pathFlat: '[data-km="path-flat"]', pathCirc: '[data-km="path-circ"]', sideTension: '[data-km="side-tension"]', circ: '[data-km="circ"]', twobed: '[data-km="twobed"]', garment: '[data-km="garment"]', weftwarp: '[data-km="weftwarp"]' };
 const st = (page, n) => page.evaluate(n => { const p = window.__km[n]; return { t: p.t, playing: p.playing, frames: p.frames }; }, n);
 const settle = page => page.waitForTimeout(700);
 
@@ -139,20 +139,21 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
   const f1t = await page.$eval('[data-km-xbed-out]', e => e.textContent);
   await page.click('[data-km-xbed="face2"]');
   const f2t = await page.$eval('[data-km-xbed-out]', e => e.textContent);
-  ok(/front lower bed works with the back upper/.test(f1t) && /back lower bed works with the front upper/.test(f2t), `${w}px Diagram F: each tube face names its pair of beds`);
+  ok(/front lower bed knits[^]*back upper/.test(f1t) && /back lower bed with the front upper/.test(f2t), `${w}px Diagram F: each tube face names its pair of beds`);
   // Animation 7
   await page.$eval('[data-km="garment"]', e => e.scrollIntoView({ block: 'center' })); await settle(page);
   await page.evaluate(() => { window.__km.garment.pause(); window.__km.garment.seek(0.4); });
-  const gs = () => page.$eval('svg.km-garment__beds', s => ({ empty: s.querySelectorAll('circle[stroke-dasharray="1 1.2"]').length, upper: /front upper/.test(s.textContent) }));
+  const gs = () => page.$eval('svg.km-garment__map', s => { const t = s.textContent; const m = t.match(/front (?:lower|bed)\s*(\d+) loops/); return { front: m ? +m[1] : -1, none: (t.match(/no upper bed/g) || []).length, upper: /front upper/.test(t), ghost: /THE SWEATER SO FAR/i.test(t) && /left sleeve/.test(t) }; });
   const g4 = await gs();
   await page.click('[data-km-beds="2"]'); const g2 = await gs();
   const lens2 = await page.$eval('[data-km-lens-cap]', e => e.textContent);
-  ok(g4.empty === 0 && g4.upper && g2.empty > 20 && !g2.upper && /half gauge/.test(lens2), `${w}px Animation 7: 4-bed fills every needle and shows the upper beds; 2-bed leaves ${g2.empty} needles empty`);
+  ok(g4.upper && g4.none === 0 && g4.ghost && g2.none === 2 && !g2.upper && g2.front > 0 && g2.front * 2 <= g4.front + 2 && /half gauge/.test(lens2), `${w}px Animation 7: 4-bed shows the upper beds and every needle (${g4.front} front loops); 2-bed has no upper beds and half the loops (${g2.front})`);
   await page.click('[data-km-beds="4"]');
-  await page.$eval('[data-km-garment-scrub]', e => { e.value = '560'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.$eval('[data-km-garment-scrub]', e => { e.value = '450'; e.dispatchEvent(new Event('input', { bubbles: true })); });
   const cur7 = await page.$$eval('[data-km-garment-steps] button[aria-current="true"]', bs => bs.map(b => b.textContent));
-  ok(cur7.join() === 'Join' && /upper beds/.test(await page.$eval('svg.km-garment__beds', s => s.textContent)) && !(await st(page, 'garment')).playing, `${w}px Animation 7: the scrubber reaches the join, loops travel by the upper beds`);
-  await page.click('[data-km-garment-steps] button[data-step="5"]');
+  const out7 = await page.$eval('[data-km-garment-out]', e => e.textContent), meta7 = await page.$eval('[data-km-garment-meta]', e => e.textContent);
+  ok(cur7.join() === 'Join' && /upper bed|rack|handed back down/.test(out7) && /carrier|transfer|rack/i.test(meta7) && !(await st(page, 'garment')).playing, `${w}px Animation 7: the scrubber reaches the join, loops travel by the upper beds`);
+  await page.click('[data-km-garment-steps] button[data-step="6"]');
   ok(/Bind-off/.test(await page.$eval('[data-km-garment-out]', e => e.textContent)), `${w}px Animation 7: the stage chips reach the bind-off`);
   // Diagram E
   const three0 = await page.$eval('[data-km="three"] svg', s => s.innerHTML);
@@ -166,7 +167,7 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
   const calc = await page.evaluate(() => window.__km.calc), ctext = await page.$eval('[data-km-calc-out]', e => e.textContent);
   ok(calc.perBed === 1200 && calc.total === 4800 && /1,200/.test(ctext) && /4,800/.test(ctext), `${w}px calculator: E15 x 80 in = 1,200 a bed, 4,800 on 4 beds`);
   // glossary
-  const gl = await page.evaluate(() => ({ g: window.__km.glossary.wrapped, ids: new Set([...document.querySelectorAll('.km-term')].map(e => e.dataset.term)).size, secs: ['#vocabulary', '#needle', '#actions', '#carrier', '#yarn-path', '#circular', '#two-bed', '#four-bed', '#side-by-side', '#examples', '#reading-a-spec'].filter(s => !document.querySelector(s + ' .km-term')), hero: !!document.querySelector('.project__hero .km-term') }));
+  const gl = await page.evaluate(() => ({ g: window.__km.glossary.wrapped, ids: new Set([...document.querySelectorAll('.km-term')].map(e => e.dataset.term)).size, secs: ['#vocabulary', '#needle', '#actions', '#carrier', '#yarn-path', '#circular', '#two-bed', '#four-bed', '#side-by-side', '#warp', '#examples', '#reading-a-spec'].filter(s => !document.querySelector(s + ' .km-term')), hero: !!document.querySelector('.project__hero .km-term') }));
   ok(gl.g >= 100 && gl.ids >= 40 && gl.secs.length === 0 && gl.hero, `${w}px glossary: ${gl.g} terms wrapped, ${gl.ids} distinct, in every section (missing: ${gl.secs.join(' ') || 'none'})`);
   const term = await page.$('#four-bed .km-term[data-term="racking"], #four-bed .km-term');
   const tid = await term.evaluate(e => e.dataset.term);
@@ -231,7 +232,7 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
     return { hosts, twoD, labCol, tok, sw, scroll: document.documentElement.scrollWidth <= innerWidth };
   });
   const blank = R3.hosts.filter(x => x.hidden || x.colours < 8);
-  ok(R3.hosts.length >= 16 && blank.length === 0, `${w}px 3D: all ${R3.hosts.length} views shown and drawn${blank.length ? ' (not: ' + blank.map(x => x.id).join(', ') + ')' : ''}`);
+  ok(R3.hosts.length >= 18 && blank.length === 0, `${w}px 3D: all ${R3.hosts.length} views shown and drawn${blank.length ? ' (not: ' + blank.map(x => x.id).join(', ') + ')' : ''}`);
   ok(R3.twoD, `${w}px 3D: the 2D drawings they replace are hidden`);
   const hex2rgb = hx => { const m = hx.replace('#', '').match(/../g); return m ? `rgb(${m.map(x => parseInt(x, 16)).join(', ')})` : hx; };
   const okCols = R3.tok.map(hex2rgb);
