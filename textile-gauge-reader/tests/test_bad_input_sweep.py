@@ -619,3 +619,11 @@ def test_the_wale_signals_diagnostic_still_imports():
     spec.loader.exec_module(mod)
     assert callable(mod.collect) and callable(mod.analyse)
 
+
+def test_the_tilt_diagnosis_still_imports():
+    """tools/tilt_diagnosis.py reproduces the README's tilt tables; it is a diagnostic, not run here, and must not rot."""
+    path = os.path.join(os.path.dirname(__file__), "..", "tools", "tilt_diagnosis.py")
+    spec = importlib.util.spec_from_file_location("tilt_diagnosis", path)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    assert callable(mod.estimators) and callable(mod.oracle) and callable(mod.spectral_detilt)

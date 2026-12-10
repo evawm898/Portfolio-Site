@@ -4177,6 +4177,9 @@ upright margin is the smallest of the synthetics, from all three), and the words
 That is not the same mechanism as the 90° row and is not fixed by this change; the condition for revisiting it is a
 tilt estimate the detector can read off the same field (the mean orientation `theta_bar` that
 `_orientation_field` already computes names the tilt), or extending the de-tilt search — either is its own change.
+**[2026-12-10: both were measured and neither closes it — `theta_bar` carries each fabric's own leg-lean bias (up to
+17° on an upright photo), and even a PERFECT de-tilt leaves the garter's vote wrong. See "Tilted photos: the tilt
+rows, and why the de-tilt reach was not extended".]**
 
 **Non-knit images** (the sweep's thirteen): everything the proposer refuses to propose an area on is unsure
 (text, bricks, gingham, noise, flat grey, checkerboard, the four repository images). The three directional textures
@@ -4219,6 +4222,83 @@ the metamorphic sweep is unchanged (118/12/5/12/7). The witness is `tests/test_w
 right on 11/11 upright and 11/11 rotated-90° through the route, a split vote is unsure (two real areas, one rotated),
 no area and no signal are unsure, the detection moves no measurement, and the 15° and non-knit outcomes are pinned as
 measured (the two 15° confident-wrong fixtures as strict xfails).
+
+### Tilted photos: the tilt rows, and why the de-tilt reach was not extended (2026-12-10)
+
+The question was whether the analyzer's tilt correction could reach the 5–20° a handheld photo routinely lands at
+(it reaches ±6°), with the orientation detection reading the de-tilted areas as a consequence. **It was measured and
+not built: three of the brief's stop conditions hold, each independently.** What shipped is the harness only (no
+analyzer, detector, proposer or calibration code is touched): the sweep's tilt rows, pinned, and
+`tools/tilt_diagnosis.py`, which reproduces every number below.
+
+**The tilt rows** (`tests/bad_input_sweep.py`, table (e) in the block above). Every fixture rotated by −20, −15, −10,
+−5, +5, +10, +15 and +20 degrees and cropped to the largest rectangle that holds only photo (as `rot15`), auto path,
+in two variants: `rot<deg>` with the orientation set correctly ("vertical", which is also what the page defaulted to
+before #518), and `rot<deg>_detected` with the orientation the page PRE-SELECTS (an unsure pre-selection is scored as
+the user picking correctly). `rot15` is the +15 orientation-correct row under its old name. Every one of the 894
+cells of the earlier inputs is byte-identical; the new rows' silent cells are pinned under two new causes.
+
+**What #518 does on a tilted upright photo, first because it is new.** The pre-selection is CONFIDENT AND WRONG on
+the synthetic garter at **every** tilt, ±5° included (the garter's leg-slant margin is the smallest of any fixture:
+upright ratios 1.4–2.6, at 5° of tilt 0.55–0.87), on the synthetic rib at ±20°, and on knit_02 at +15°; no other
+photo is pre-selected wrong at any angle. At ±5° that costs no silent cell (the wrong orientation reads loud-wrong),
+so **at small tilts the pre-selection is not worse than the old "vertical" default in silent cells** — but it is a
+confident wrong pre-selection the old default did not make. From +10° it does cost: +10° moves a silent cell
+(garter wale → garter course), −20° adds two (synth_rib, both axes) and +20° three, and synth_rib's two ±20° runs
+are card-silent only when pre-selected. The ruler pre-fill also adds four silent cells of its own on the tilted
+synthetic jersey (it has no ruler, yet /detect-ruler offers a pre-fill at +5° and +10°); pinned as
+`KNOWN_PREFILL_ADDED`, a calibration finding outside this question.
+
+**How tilt is estimated today, and what limits it.** `_normalize_rotation` rotates the area (same size, reflected
+border) to every angle in ±`ROTATION_SEARCH_DEG` (6°) at `ROTATION_STEP_DEG` (1.5°) and keeps the one with the
+largest summed first-peak strength of the two 1D projections (gx along x plus gy along y — the same objective
+under either orientation, so it could run before detection). The limit is that constant, nothing else. The
+de-tilted area feeds only the period seeds and the leg-slant field; positions, the 2D autocorrelation, loop
+centres and the template walk read the unrotated area, by design (`GaugeAnalysisResult.rotation_deg`).
+
+**The estimators, measured on every proposed area** (299 areas: 11 fixtures at 0°, 90° and ±5..±20°;
+`python tools/tilt_diagnosis.py estimators`). Error is against the true de-tilt:
+
+| estimator | within 3° | worst | what goes wrong |
+|---|---|---|---|
+| shipped objective, widened (the ±6° window re-centred on its own edge while the best angle sits there) | — | **35°, wrong sign** | its landscape does not point at the truth past ~10°: knit_06 at −20° climbs to −15 (truth +20), knit_01 −20° to −12, jersey +15° stays at 0, teal +20° stays at +6, knit_05 +15° picks +3 and +4.5. |
+| `theta_bar` (the audit's candidate) | — | **17° on an upright photo** | it tracks tilt with slope 1 but carries each fabric's own leg-lean imbalance: upright jersey −13°, knit_05 −16°, knit_08 −14°, knit_09 +11°. It names the fabric, not the camera. |
+| projection power over the central region (the classic deskew) | 259 / 299 | 35.5° | the synthetic jersey's true peak is narrower than the 1.5° grid, so a leg-direction alias sampled on its peak wins (±25.5° and ∓15° for ±10° and ±20°) |
+| **windowed 2D spectrum** (power on the two orthogonal lines through the origin, 0.25° steps) | 247 / 299 | 7.75° | no alias within ±27°; synthetics within 0.5°. But **false tilt on knit_02 upright**: whole areas read 6.0 / 6.75 / 6.0° (rotated 90°: 7.75°) while the tape-measure ticks in the same areas sit at −0.9..+2.4° and the fabric part alone reads 0° — the tape/fabric boundary pulls it past the reach. |
+
+So a wider search either aliases (the shipped objective) or applies 6–8° of false tilt to an upright fixture (the
+best estimator found) — **stop condition 1**.
+
+**Even a perfect estimate does not meet the criteria** (`python tools/tilt_diagnosis.py oracle seed|area|photo`:
+the tilt rows with the TRUE angle injected; counts are orientation-correct rows, `truth` calibration):
+
+| tilt correction given the true angle | silent axes (baseline 19) | new silent cells | pre-selection confident-wrong up to ±15° |
+|---|---|---|---|
+| the shipped correction (seed and leg-slant field only) | 13 | yes: teal −10°, jersey −15°, knit_06 and knit_09 `rot15+box` | garter at every angle (perfect de-tilt with the reflected border) |
+| every area counter-rotated, cropped, analysed whole (a second mechanism: positions to map back) | 5: jersey ±15° (−10%, −11%), knit_08 +10°, knit_05 +20°, knit_09 −20° | — | garter ±10°, knit_02 +10° |
+| the whole photo counter-rotated before upload (the proposer sees it upright) | 1: knit_01 `rot15+box` | — | none (garter at ±20° only) |
+
+Extending the reach of the shipped correction cannot reach zero silent cells at ±15° and adds new ones, whatever
+the estimator (criteria 2 and 4). A per-area de-tilt still leaves five, and the gap between it and the whole-photo
+bound is the PROPOSER: on a tilted photo it proposes much smaller areas (about 270 → 135 px at working scale at
+15–20°), and those are where the remaining failures sit. **The garter's pre-selection stays confidently wrong under a
+perfect de-tilt** of its areas (de-tilted ratios 0.09..10, sampled at the noise floor), so criterion 3 cannot be met
+by tilt correction alone — **stop condition 4**.
+
+**Rejected, with the condition for revisiting:**
+- *Widening `ROTATION_SEARCH_DEG`* (or hill-climbing past it): revisit only with an objective whose landscape is
+  measured unimodal over the new range on every fixture; the current one is not past ~10°.
+- *`theta_bar` as the tilt*: revisit only if the leg-lean bias can be cancelled (it is the quantity the leg-slant
+  field is built to measure, so probably never).
+- *The windowed spectrum as the estimator*: it is the best estimator measured and is kept in the diagnostic. Revisit
+  once its false tilt on mixed areas (knit_02: tape plus fabric) is solved — e.g. by estimating on fabric only —
+  AND with a correction that de-tilts the whole photo before areas are proposed (the only measured route to the
+  criteria), which is a change to the proposer and to coordinate mapping, not to the reach.
+- *Gating on the shipped reach* (use the new estimate only past ±6°): every real fixture's per-area estimate
+  scatters by up to ±5°, so the gate would sit on the data (knit_02 upright reads 6.0–7.75°) — a threshold, not a
+  mechanism.
+- *Detection unsure under tilt* (re-vote each area rotated by ±6°, keep it only if all agree): measured on the same
+  areas it makes three upright fixtures unsure and still leaves the garter wrong at ±5°. Not proposed.
 
 ## Deploying the backend to Render
 
