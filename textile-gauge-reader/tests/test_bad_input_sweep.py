@@ -42,6 +42,10 @@ import bad_input_sweep as bis
 
 SUBSET_MODE = bis.subset_requested()
 
+# RE-PINNED 2026-12-10 for WHOLE-PHOTO STRAIGHTENING (README "Whole-photo straightening"): a photo tilted beyond
+# +/-6 degrees is straightened before areas are proposed. Every non-tilt knit run is byte-identical; the tilt rows go
+# from 39 silent axes to 13 (truth). Twelve cells are NEW (STRAIGHTENING_NEW_SILENT below, each with its cause), four
+# teal runs become card-silent, and four non-knit hand-box rows change (Eva's ruling (a), 2026-12-10).
 # RE-PINNED 2026-12-10 for the TILT ROWS (bad_input_sweep.py docstring, README "Tilted photos"): the rot<deg> /
 # rot<deg>_detected rows at -20..+20 degrees were added with no analyzer change; every pin above the new rows is
 # unchanged (all 894 cells of the earlier inputs byte-identical), and the new rows' silent cells are pinned as
@@ -69,13 +73,8 @@ KNOWN_SILENT = {
             ('knit_05', 'lowlight+box', 'course'),
         ],
         'COURSE | rotated 15 degrees': [
-            ('jersey', 'rot15+box', 'course'),
+            ('jersey', 'rot15', 'course'),
             ('knit_01', 'rot15+box', 'course'),
-            ('knit_05', 'rot15', 'course'),
-            ('knit_08', 'rot15', 'course'),
-            ('knit_08', 'rot15+box', 'course'),
-            ('synth_garter', 'rot15', 'course'),
-            ('synth_garter', 'rot15+box', 'course'),
         ],
         'COURSE | small hand-drawn box': [
             ('knit_05', 'box_small', 'course'),
@@ -92,48 +91,29 @@ KNOWN_SILENT = {
             ('teal', 'stretch13', 'course'),
         ],
         'COURSE | tilted photo, orientation as the page pre-selected it': [
-            ('jersey', 'rot10_detected', 'course'),
-            ('knit_01', 'rot-15_detected', 'course'),
-            ('knit_01', 'rot-20_detected', 'course'),
-            ('knit_05', 'rot-15_detected', 'course'),
-            ('knit_05', 'rot15_detected', 'course'),
-            ('knit_05', 'rot20_detected', 'course'),
-            ('knit_06', 'rot-20_detected', 'course'),
-            ('knit_08', 'rot-20_detected', 'course'),
-            ('knit_08', 'rot15_detected', 'course'),
-            ('synth_garter', 'rot-15_detected', 'course'),
-            ('synth_garter', 'rot-20_detected', 'course'),
-            ('synth_garter', 'rot10_detected', 'course'),
-            ('synth_garter', 'rot15_detected', 'course'),
-            ('synth_garter', 'rot20_detected', 'course'),
-            ('synth_rib', 'rot-20_detected', 'course'),
-            ('synth_rib', 'rot20_detected', 'course'),
-            ('teal', 'rot-15_detected', 'course'),
-            ('teal', 'rot20_detected', 'course'),
+            ('jersey', 'rot-10_detected', 'course'),
+            ('jersey', 'rot-15_detected', 'course'),
+            ('jersey', 'rot15_detected', 'course'),
+            ('knit_01', 'rot-10_detected', 'course'),
         ],
         'COURSE | tilted photo, orientation set correctly': [
-            ('jersey', 'rot10', 'course'),
-            ('knit_01', 'rot-15', 'course'),
-            ('knit_01', 'rot-20', 'course'),
-            ('knit_05', 'rot-15', 'course'),
-            ('knit_05', 'rot20', 'course'),
-            ('knit_06', 'rot-20', 'course'),
-            ('knit_08', 'rot-20', 'course'),
-            ('synth_garter', 'rot-15', 'course'),
-            ('synth_garter', 'rot-20', 'course'),
-            ('teal', 'rot-15', 'course'),
-            ('teal', 'rot20', 'course'),
+            ('jersey', 'rot-10', 'course'),
+            ('jersey', 'rot-15', 'course'),
+            ('knit_01', 'rot-10', 'course'),
         ],
         'WALE | blur flicker (status flips to confident under blur)': [
             ('teal', 'blur4', 'wale'),
             ('teal', 'blur4+box', 'wale'),
         ],
+        'WALE | rotated 15 degrees': [
+            ('teal', 'rot15', 'wale'),
+        ],
         'WALE | tilted photo, orientation as the page pre-selected it': [
-            ('synth_rib', 'rot-20_detected', 'wale'),
-            ('synth_rib', 'rot20_detected', 'wale'),
+            ('teal', 'rot-10_detected', 'wale'),
+            ('teal', 'rot15_detected', 'wale'),
         ],
         'WALE | tilted photo, orientation set correctly': [
-            ('synth_garter', 'rot10', 'wale'),
+            ('teal', 'rot-10', 'wale'),
         ],
     },
     'ruler': {
@@ -152,13 +132,8 @@ KNOWN_SILENT = {
             ('knit_05', 'lowlight+box', 'course'),
         ],
         'COURSE | rotated 15 degrees': [
-            ('jersey', 'rot15+box', 'course'),
+            ('jersey', 'rot15', 'course'),
             ('knit_01', 'rot15+box', 'course'),
-            ('knit_05', 'rot15', 'course'),
-            ('knit_08', 'rot15', 'course'),
-            ('knit_08', 'rot15+box', 'course'),
-            ('synth_garter', 'rot15', 'course'),
-            ('synth_garter', 'rot15+box', 'course'),
         ],
         'COURSE | small hand-drawn box': [
             ('knit_05', 'box_small', 'course'),
@@ -174,70 +149,65 @@ KNOWN_SILENT = {
             ('teal', 'stretch13', 'course'),
         ],
         'COURSE | tilted photo, orientation as the page pre-selected it': [
-            ('jersey', 'rot10_detected', 'course'),
-            ('knit_01', 'rot-15_detected', 'course'),
-            ('knit_01', 'rot-20_detected', 'course'),
-            ('knit_05', 'rot-15_detected', 'course'),
-            ('knit_05', 'rot15_detected', 'course'),
-            ('knit_05', 'rot20_detected', 'course'),
-            ('knit_06', 'rot-20_detected', 'course'),
-            ('knit_08', 'rot-20_detected', 'course'),
-            ('knit_08', 'rot15_detected', 'course'),
-            ('synth_garter', 'rot-15_detected', 'course'),
-            ('synth_garter', 'rot-20_detected', 'course'),
-            ('synth_garter', 'rot10_detected', 'course'),
-            ('synth_garter', 'rot15_detected', 'course'),
-            ('synth_garter', 'rot20_detected', 'course'),
+            ('jersey', 'rot-10_detected', 'course'),
+            ('jersey', 'rot-15_detected', 'course'),
+            ('jersey', 'rot15_detected', 'course'),
+            ('knit_01', 'rot-10_detected', 'course'),
             ('synth_jersey', 'rot10_detected', 'course'),
             ('synth_jersey', 'rot5_detected', 'course'),
-            ('synth_rib', 'rot-20_detected', 'course'),
-            ('synth_rib', 'rot20_detected', 'course'),
-            ('teal', 'rot-15_detected', 'course'),
-            ('teal', 'rot20_detected', 'course'),
         ],
         'COURSE | tilted photo, orientation set correctly': [
-            ('jersey', 'rot10', 'course'),
-            ('knit_01', 'rot-15', 'course'),
-            ('knit_01', 'rot-20', 'course'),
-            ('knit_05', 'rot-15', 'course'),
-            ('knit_05', 'rot20', 'course'),
-            ('knit_06', 'rot-20', 'course'),
-            ('knit_08', 'rot-20', 'course'),
-            ('synth_garter', 'rot-15', 'course'),
-            ('synth_garter', 'rot-20', 'course'),
+            ('jersey', 'rot-10', 'course'),
+            ('jersey', 'rot-15', 'course'),
+            ('knit_01', 'rot-10', 'course'),
             ('synth_jersey', 'rot10', 'course'),
             ('synth_jersey', 'rot5', 'course'),
-            ('teal', 'rot-15', 'course'),
-            ('teal', 'rot20', 'course'),
         ],
         'WALE | blur flicker (status flips to confident under blur)': [
             ('teal', 'blur4', 'wale'),
             ('teal', 'blur4+box', 'wale'),
         ],
+        'WALE | rotated 15 degrees': [
+            ('teal', 'rot15', 'wale'),
+        ],
         'WALE | tilted photo, orientation as the page pre-selected it': [
-            ('synth_rib', 'rot-20_detected', 'wale'),
-            ('synth_rib', 'rot20_detected', 'wale'),
+            ('teal', 'rot-10_detected', 'wale'),
+            ('teal', 'rot15_detected', 'wale'),
         ],
         'WALE | tilted photo, orientation set correctly': [
-            ('synth_garter', 'rot10', 'wale'),
+            ('teal', 'rot-10', 'wale'),
         ],
     },
 }
 
+# The silent cells straightening ADDED (not silent on main), with the cause Eva accepted each under. Same in both
+# calibration modes. Residual skew: a knit's columns and rows are not square to each other (jersey 2 degrees), the
+# estimate follows one of them, and the course count lands at the 10% bar.
+_SKEW = "residual fabric skew after straightening; within 1 percentage point of the 10% bar"
+_TEAL = "teal wale bias (-13%) surfaced under tilt; target of the teal wale-pitch PR"
+STRAIGHTENING_NEW_SILENT = {
+    ("jersey", "rot-10", "course"): _SKEW, ("jersey", "rot-10_detected", "course"): _SKEW,
+    ("jersey", "rot-15", "course"): _SKEW, ("jersey", "rot-15_detected", "course"): _SKEW,
+    ("jersey", "rot15", "course"): _SKEW, ("jersey", "rot15_detected", "course"): _SKEW,
+    ("knit_01", "rot-10", "course"): _SKEW, ("knit_01", "rot-10_detected", "course"): _SKEW,
+    ("teal", "rot-10", "wale"): _TEAL, ("teal", "rot-10_detected", "wale"): _TEAL,
+    ("teal", "rot15", "wale"): _TEAL, ("teal", "rot15_detected", "wale"): _TEAL,
+}
+
 # Runs whose CARD says Confident while some scored axis is more than 10% off. Both calibration modes agree.
 KNOWN_CARD_SILENT = {
-    "truth": [("knit_09", "stretch13"), ("synth_garter", "rot10"), ("synth_rib", "rot-20_detected"),
-              ("synth_rib", "rot20_detected"), ("teal", "blur4"), ("teal", "blur4+box")],
-    "ruler": [("knit_09", "stretch13"), ("synth_garter", "rot10"), ("synth_rib", "rot-20_detected"),
-              ("synth_rib", "rot20_detected"), ("teal", "blur4"), ("teal", "blur4+box")],
+    "truth": [('knit_09', 'stretch13'), ('teal', 'blur4'), ('teal', 'blur4+box'), ('teal', 'rot-10'), ('teal', 'rot-10_detected'), ('teal', 'rot15'), ('teal', 'rot15_detected')],
+    "ruler": [('knit_09', 'stretch13'), ('teal', 'blur4'), ('teal', 'blur4+box'), ('teal', 'rot-10'), ('teal', 'rot-10_detected'), ('teal', 'rot15'), ('teal', 'rot15_detected')],
 }
 CARD_SILENT_WHY = {
     ("knit_09", "stretch13"): "stretched 1.3x: wale is right and confident, the course axis (+30%) is confident too",
     ("teal", "blur4"): "blur sigma 4: teal's wale (-13.7%, uncertain on the sharp photo) flips to confident",
     ("teal", "blur4+box"): "the same flip on a hand-drawn box",
-    ("synth_garter", "rot10"): "tilted +10 degrees, orientation set correctly: the wale axis reads +100% and says confident",
-    ("synth_rib", "rot-20_detected"): "tilted -20 degrees: the page pre-selects 'horizontal' and both axes read the wrong pitch, confidently",
-    ("synth_rib", "rot20_detected"): "tilted +20 degrees: the same wrong pre-selection",
+    # The first card-level confident-and-wrong runs added since the status roll-up (#500); accepted by Eva's ruling.
+    ("teal", "rot-10"): _TEAL,
+    ("teal", "rot-10_detected"): _TEAL,
+    ("teal", "rot15"): _TEAL,
+    ("teal", "rot15_detected"): _TEAL,
 }
 
 # Silent cells the ruler PRE-FILL adds on top of the perfect calibration: on the tilted synthetic jersey (it has no
@@ -252,31 +222,39 @@ KNOWN_PREFILL_ADDED = [
 # angle, as measured on the shipped detector (#518). Pinned both ways: a change that makes one unsure or right, or
 # makes a new one wrong, re-pins here on purpose. Identical in both calibration modes.
 KNOWN_TILT_DETECTION_WRONG = {
-    -20: ["synth_garter", "synth_rib"], -15: ["synth_garter"], -10: ["synth_garter"], -5: ["synth_garter"],
-    5: ["synth_garter"], 10: ["synth_garter"], 15: ["knit_02", "synth_garter"], 20: ["synth_garter", "synth_rib"],
+    -20: ["synth_garter"], -15: [], -10: [], -5: ["synth_garter"],
+    5: ["synth_garter"], 10: [], 15: [], 20: ["synth_garter"],
 }
 
 # Non-knit images (nothing here is a knit, so any number is wrong): confident axes and Confident cards.
 KNOWN_NONKNIT_CONFIDENT_AXES = [
-    ("brick_wall", "box", "course"),
-    ("checkerboard", "box", "course"),
-    ("corduroy", "auto", "wale"),
-    ("gingham_woven", "box", "course"),
-    ("gingham_woven", "box", "wale"),
-    ("random_noise", "box", "course"),
-    ("repo_pigment_swatches", "box", "course"),
-    ("text_lines", "box", "course"),
-    ("window_blinds", "box", "course"),
-    ("wood_grain", "auto", "course"),
+    ('brick_wall', 'box', 'course'),
+    ('checkerboard', 'box', 'course'),
+    ('corduroy', 'auto', 'wale'),
+    ('gingham_woven', 'box', 'course'),
+    ('gingham_woven', 'box', 'wale'),
+    ('repo_daisy_photo', 'box', 'course'),
+    ('repo_final_look', 'box', 'course'),
+    ('repo_pigment_swatches', 'box', 'course'),
+    ('text_lines', 'box', 'course'),
+    ('window_blinds', 'box', 'course'),
+    ('wood_grain', 'auto', 'course'),
 ]
+# The four non-knit hand-box rows that straightening changed (all five non-knit photos are straightened; there is no
+# knit/non-knit gate, by ruling): checkerboard (course stays confident, 6.0 -> 9.43), random_noise (confident -> no
+# result), and two NEW confident course axes.
+NONKNIT_STRAIGHTENED_WHY = {
+    ("repo_daisy_photo", "box", "course"): "non-knit, straightened; card never confident; periodic/non-knit rejection is a separate future mechanism",
+    ("repo_final_look", "box", "course"): "non-knit, straightened; card never confident; periodic/non-knit rejection is a separate future mechanism",
+}
 KNOWN_NONKNIT_CARD_CONFIDENT = [("gingham_woven", "box")]
 
 # The headline totals of the full sweep, per calibration mode.
 PINNED_TOTALS = {
-    "truth": {"n": 762, "runs": 399, "silent": 59, "card_silent": 6, "no-result": 147, "uncertain-right": 201},
-    "ruler": {"n": 762, "runs": 399, "silent": 62, "card_silent": 6, "no-result": 145, "uncertain-right": 197},
+    "truth": {"n": 762, "runs": 399, "silent": 33, "card_silent": 7, "no-result": 98, "uncertain-right": 226},
+    "ruler": {"n": 762, "runs": 399, "silent": 36, "card_silent": 7, "no-result": 96, "uncertain-right": 224},
 }
-PINNED_NONKNIT = {"runs": 26, "no_result": 17, "confident_axes": 10, "card_confident": 1}
+PINNED_NONKNIT = {"runs": 26, "no_result": 16, "confident_axes": 11, "card_confident": 1}
 
 
 def _strict(reason):
@@ -540,13 +518,25 @@ def test_pinned_nonknit_card_is_not_confident(sweep, name, path):
     assert not any(r["card_confident"] for r in runs)
 
 
-def test_aperiodic_images_are_refused_or_uncertain_except_the_pinned_noise(sweep):
+def test_aperiodic_images_never_get_a_confident_axis_except_the_pinned_straightened_boxes(sweep):
     """The images with no periodic structure to find (flat grey, the daisy, toile, the final-look render) never get a
-    confident axis; random noise does on one path (pinned above), which is a finding rather than a harness artefact
-    -- the noise is a clean integer hash with no lattice (asserted in test_inputs_are_deterministic...)."""
+    confident axis on the automatic path, and never a Confident card. On a hand-drawn box the daisy and the
+    final-look render are straightened (+34.25 and +12.5 degrees) and their course axis says confident: pinned in
+    KNOWN_NONKNIT_CONFIDENT_AXES with the cause in NONKNIT_STRAIGHTENED_WHY (Eva's ruling, 2026-12-10)."""
     for (mode, name, path), run in sweep["nonknit"].items():
         if name in ("flat_grey", "repo_daisy_photo", "repo_toile", "repo_final_look") and run.get("analyzed"):
-            assert not any(run[a]["status"] == "confident" and run[a]["spacing_px"] is not None for a in ap.AXES), (mode, name, path)
+            assert not run["card_confident"], (mode, name, path)
+            for a in ap.AXES:
+                if (name, path, a) in NONKNIT_STRAIGHTENED_WHY:
+                    continue
+                assert not (run[a]["status"] == "confident" and run[a]["spacing_px"] is not None), (mode, name, path, a)
+
+
+def test_the_cells_straightening_added_are_pinned_with_their_cause():
+    for mode in bis.MODES:
+        pinned = {(f, i, a) for (m, c, f, i, a) in _pinned_cells() if m == mode}
+        assert set(STRAIGHTENING_NEW_SILENT) <= pinned
+    assert set(NONKNIT_STRAIGHTENED_WHY) <= set(KNOWN_NONKNIT_CONFIDENT_AXES)
 
 
 # --- Headline totals ----------------------------------------------------------------------------------------------

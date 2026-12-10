@@ -683,7 +683,7 @@ SUBSET_INPUTS = ("base", "box_good", "box_small", "box_ruler", "box_pins", "blur
                  "rot15", "rot-15", "rot-20_detected", "stretch13", "lowlight", "lowlight+box")
 SUBSET_FIXTURES = ("jersey", "teal", "knit_01", "knit_06", "knit_08", "knit_09", "synth_jersey", "synth_rib")
 # Single (fixture, input) runs added to the subset where a cause's only witness sits outside the grid above.
-SUBSET_EXTRA = (("synth_garter", "rot10"),)
+SUBSET_EXTRA = (("teal", "rot-10"), ("teal", "rot-10_detected"), ("jersey", "rot-15_detected"))
 
 
 def in_subset(fixture: str, inp: str) -> bool:
