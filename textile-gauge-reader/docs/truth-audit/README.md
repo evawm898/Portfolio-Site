@@ -3,8 +3,9 @@
 Step 0 of the wale-bias PR. Both recorded truths were re-measured from the photos themselves,
 with no call into `analysis/`. Reproduce with `python tools/truth_audit.py`.
 
-**Result: both recorded wale truths disagree with the photo by more than 5%. Nothing in
-`tests/knit_sample_ground_truth.py` or the scorecards was changed. Waiting on Eva.**
+**Result: both recorded wale truths disagreed with the photo by more than 5%. Eva checked the annotated
+counts and ruled (2026-12-11): correct both. Teal W is 3.5 (was 4.0; px/in stays 272.8). knit_02 is 3.66 WPI at
+1073 px/in (was 4.0 at 1187). What moved is in the main README, "Truth audit: teal W and knit_02 W".**
 
 ## Teal (`sarahmaker-knitting-gauge.jpg`)
 

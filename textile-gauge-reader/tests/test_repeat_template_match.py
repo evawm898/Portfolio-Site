@@ -172,16 +172,16 @@ def test_real_jersey_wale_matches_ground_truth_closely(real_jersey_image):
 
 
 def test_real_teal_wale_is_in_the_right_ballpark(real_teal_image):
-    # 272.8 px/inch (measured from the ruler numerals), 4 true WPI hand-
-    # counted -- see README.md / test_wale_scoring_weights.py. Wider
-    # tolerance than the jersey test, honestly: this yarn's texture
-    # correlates less cleanly (see the module docstring), and this was
-    # verified to land consistently ~14% high across several anchors,
-    # not exactly on the true value.
+    # 272.8 px/inch (measured from the ruler numerals), 3.5 true WPI --
+    # re-counted from the photo against its own ruler (truth audit, #606),
+    # Eva-verified; it was 4.0 "hand-counted" before. Wider tolerance than
+    # the jersey test, honestly: this yarn's texture correlates less
+    # cleanly (see the module docstring). The "~14% high across several
+    # anchors" recorded here was against the old 4.0.
     px_per_inch = 272.8
     roi = (100, 360, 1020, 1020)
     res = count_repeats_by_template_match(real_teal_image, roi, (300.0, 500.0), (368.0, 500.0), "vertical", "wale")
     assert res.success
     assert res.match_count >= 3
     predicted_wpi = px_per_inch / res.spacing_px
-    assert predicted_wpi == pytest.approx(4.0, rel=0.25)
+    assert predicted_wpi == pytest.approx(3.5, rel=0.25)

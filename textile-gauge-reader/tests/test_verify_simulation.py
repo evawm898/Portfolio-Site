@@ -16,6 +16,12 @@ What it pins, measured on main c0e0073 (2026-11-05), 11 fixtures, three anchor p
     gauge (median 48% wale, 46% course) at the SAME confidence as an exact box, so nothing on the card says so.
   * half-stitch (leg to leg of a V): 0 of 63; 39 return "no match".
 
+RE-PINNED 2026-12-11 for the truth audit (#606): teal's wale truth is 3.5 (was 4.0) and knit_02 is 3.66 WPI at
+1073 px/in (was 4.0 at 1187). Teal's nine wale cases (three anchors, exact and sloppy) read -9.7% to -13.2% against the
+old truth and -0.7% to +1.5% against the new one, so exact goes 25 -> 28 of 63 (wale 20 -> 23 of 33), sloppy -20%
+24 -> 26, sloppy +20% 24 -> 27. knit_02's wale cases are unchanged in kind (+14% to +92%); one half-stitch case
+loses its match (39 -> 40). Medians are unchanged to the nearest point. The figures in the list above are main's.
+
 A case count moving either way fails, so an improvement re-pins here and in the README; the PR that makes the
 miscount detectable (counted / automatic reading near 0.5 or 2) is expected to leave these counts alone and add
 its own flag.
@@ -29,11 +35,11 @@ import verify_simulation as vs
 
 # case -> (axis-cases, within 10%, no match)
 PINNED = {
-    "exact": (63, 25, 5),
-    "sloppy -20%": (63, 24, 5),
-    "sloppy +20%": (63, 24, 5),
+    "exact": (63, 28, 5),
+    "sloppy -20%": (63, 26, 5),
+    "sloppy +20%": (63, 27, 5),
     "miscount +1 (2x box)": (63, 3, 12),
-    "half-stitch (0.5x box)": (63, 0, 39),
+    "half-stitch (0.5x box)": (63, 0, 40),
 }
 # Median |error| of the counted reading over the cases that returned one, to the nearest point.
 PINNED_MEDIAN_ABS_ERROR = {
@@ -88,7 +94,7 @@ def test_verify_median_error_is_pinned(verify, key):
 
 # The failures, strict: each is the tool doing something a person cannot be expected to catch.
 @pytest.mark.xfail(strict=True, reason="a person who marks exactly one repeat gets a reading within 10% on fewer than "
-                   "half of the axis-cases (25 of 63; course 5 of 30)")
+                   "half of the axis-cases (28 of 63; course 5 of 30)")
 def test_an_exact_box_is_usually_within_ten_percent(verify):
     m = vs.case_metrics(verify, "exact")
     assert m["rate"] >= 0.5

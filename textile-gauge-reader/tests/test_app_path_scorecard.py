@@ -72,6 +72,14 @@ knit_01 C as jitter-unstable). That increase broke the "flips must not increase"
 EVA'S RULING (Nov 5): status-only flickers on exact readings, failing safe; the two new entries stay pinned in
 JITTER_UNSTABLE below.
 
+RE-PINNED 2026-12-11 for the TRUTH AUDIT (#606, README: "Truth audit: teal W and knit_02 W"). No analyzer change:
+two ground truths were wrong and were corrected from the photos. teal W is 3.5 WPI (was 4.0): the row reads -1.0%
+(was -13.4%), still uncertain, on (a) and (b); every "teal W -11% to -13%" in the notes above was the app reading the
+photo correctly against a truth 12% too high. knit_02 is 3.66 WPI at 1073 px/in (was 4.0 at 1187): the calibration the
+app is given moved, so its areas and working copy moved, and W reads +3.2% uncertain (was +12.5%); its course reading
+(no truth) is 5.14/in (was 5.62). Its three resolution readings now agree (0.1% spread, was 11.6%, flagged).
+Confident-and-wrong stays 0 / 0. FORMER_CONFIDENT_AND_WRONG's test now asserts those rows are uncertain AND inside 10%.
+
 RE-PINNED 2026-10-23 for the two phone-resolution mechanisms (README: "Phone-resolution
 photos: the ROI proposer at one working resolution, and the course loop-center pitch may
 corroborate, never override by a harmonic"). The proposer works on a copy downsampled to
@@ -102,7 +110,7 @@ BASELINE = {
     ('truth', 'jersey', 'wale'): -5.5,
     ('truth', 'knit_01', 'course'): 7.5,
     ('truth', 'knit_01', 'wale'): 0.7,
-    ('truth', 'knit_02', 'wale'): 12.5,
+    ('truth', 'knit_02', 'wale'): 3.2,
     ('truth', 'knit_05', 'course'): -8.3,
     ('truth', 'knit_05', 'wale'): 2.1,
     ('truth', 'knit_06', 'course'): -1.5,
@@ -118,13 +126,13 @@ BASELINE = {
     ('truth', 'synth_rib', 'course'): 0.1,
     ('truth', 'synth_rib', 'wale'): 0.0,
     ('truth', 'teal', 'course'): -0.7,
-    ('truth', 'teal', 'wale'): -13.4,
+    ('truth', 'teal', 'wale'): -1.0,
     # (b) the pre-fill accepted if offered, else a correct manual calibration
     ('ruler', 'jersey', 'course'): -6.7,
     ('ruler', 'jersey', 'wale'): -6.2,
     ('ruler', 'knit_01', 'course'): 2.2,
     ('ruler', 'knit_01', 'wale'): 7.6,
-    ('ruler', 'knit_02', 'wale'): 12.5,
+    ('ruler', 'knit_02', 'wale'): 3.2,
     ('ruler', 'knit_05', 'course'): -8.3,
     ('ruler', 'knit_05', 'wale'): 2.1,
     ('ruler', 'knit_06', 'course'): -1.5,
@@ -140,7 +148,7 @@ BASELINE = {
     ('ruler', 'synth_rib', 'course'): 0.1,
     ('ruler', 'synth_rib', 'wale'): 0.0,
     ('ruler', 'teal', 'course'): -0.7,
-    ('ruler', 'teal', 'wale'): -13.4,
+    ('ruler', 'teal', 'wale'): -1.0,
 }
 
 _LEG_GATE = (
@@ -164,8 +172,9 @@ KNOWN_CONFIDENT_AND_WRONG: dict = {}
 # The four rows that WERE pinned above, as strict xfails, until the consensus status rolled up the areas'
 # own doubt (README: "Consensus status respects each area's own doubt"): teal W -13.4% and knit_02 W +12.5%,
 # on (a) and on (b) (no ruler pre-fill is offered on either photo, so (b) reads (a)'s run). Every area of
-# each reads individually uncertain; the consensus used to call that "confident". They are REGULAR tests now:
-# the reading is unchanged (still beyond 10% -- this change moves no measured value) and the status says so.
+# each reads individually uncertain; the consensus used to call that "confident". They are REGULAR tests now.
+# Since the truth audit (#606) both readings are inside 10% as well: teal W -1.0% (its truth was 12% high) and
+# knit_02 W +3.2% (re-run at its corrected calibration). Still uncertain, which is the status this list pins.
 FORMER_CONFIDENT_AND_WRONG = [
     ("truth", "teal", "wale"),
     ("ruler", "teal", "wale"),
@@ -183,7 +192,7 @@ RULER_DETECTOR_ERROR_ROWS = [
 ]
 
 # Fixtures that get no proposed areas on calibration (a): none since the proposer works at
-# one working resolution (knit_02 at 1187 px/in and knit_05 at 320 px/in were the two).
+# one working resolution (knit_02, then recorded at 1187 px/in, and knit_05 at 320 px/in were the two).
 NO_PROPOSALS: dict = {}
 
 # Photos WITH a ruler that are offered NO pre-fill (calibration guardrail,
@@ -281,12 +290,12 @@ def test_known_confident_and_wrong_rows_are_in_the_headline_list():
 
 @pytest.mark.parametrize("key", FORMER_CONFIDENT_AND_WRONG, ids=lambda k: "-".join(k))
 def test_former_confident_and_wrong_rows_now_say_uncertain(card, key):
-    """teal W and knit_02 W: every area uncertain, so the consensus is uncertain. The READING is the same
-    reading (this change moves no measured value): still beyond 10%, now honestly labelled."""
+    """teal W and knit_02 W: every area uncertain, so the consensus is uncertain. Until the truth audit (#606)
+    this also asserted the reading was still beyond 10%; against the corrected truths both are inside it."""
     row = card["rows"][key]
     assert row["status"] == "uncertain", f"{key}: status {row['status']} (areas {row['area_status']})"
-    assert row["error"] is not None and abs(row["error"]) > ap.CONFIDENT_WRONG_PCT, (
-        f"{key}: {row['error']} -- the reading moved; the roll-up must change the status only"
+    assert row["error"] is not None and abs(row["error"]) <= ap.CONFIDENT_WRONG_PCT, (
+        f"{key}: {row['error']} -- beyond 10% against the corrected truth"
     )
     assert not ap.confident_and_wrong(row)
 
@@ -407,7 +416,7 @@ def test_readme_carries_the_generated_table(card):
 # (fixture, axis) whose readings at the three resolutions disagree by more than
 # RESOLUTION_AGREE_PCT with every status confident, or that lose a measurement at one
 # resolution. Strict xfails: the day one agrees, the entry has to come off on purpose.
-RESOLUTION_DISAGREE: dict = {}  # knit_02 W's entry came off: its 4.03 / 4.50 / 4.50 readings are now flagged uncertain
+RESOLUTION_DISAGREE: dict = {}  # knit_02 W's entry came off at the status roll-up; at its corrected scale (#606) it reads 3.77 / 3.78 / 3.77
 
 # Confident-and-wrong at some resolution, pinned exactly (fixture, scale, axis).
 RESOLUTION_CONFIDENT_AND_WRONG: list = []  # was five (knit_02 W at 1x/2x, teal W at 0.5x/1x/2x) until the status roll-up

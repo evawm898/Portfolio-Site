@@ -42,6 +42,14 @@ import bad_input_sweep as bis
 
 SUBSET_MODE = bis.subset_requested()
 
+# RE-PINNED 2026-12-11 for the TRUTH AUDIT (#606, README "Truth audit: teal W and knit_02 W"): teal's wale truth is 3.5
+# (was 4.0) and knit_02 is 3.66 WPI at 1073 px/in (was 4.0 at 1187). No analyzer change. Every teal wale reading that
+# was 11-14% "low" is within 2.1% (one, the hand box over the ruler, is -9.7%), so the six silent teal wale cells per mode come off (blur4, blur4+box, rot-10,
+# rot-10_detected, rot15, rot15_detected), with all four WALE causes (no wale cell is silent any more) and six of the
+# seven card-silent runs (the four tilt runs straightening added and the two blur runs). Totals: silent 33 -> 27 /
+# 36 -> 30, card-silent 7 -> 1 (knit_09 stretch13), uncertain-but-right 226 -> 255 / 224 -> 253. knit_02's cells
+# were re-run at the corrected scale: none is confident, four loud-wrong wale cells per mode become uncertain-but-
+# right, lowlight+box loses its result and rot15+box gains one. No other fixture's cell moved.
 # RE-PINNED 2026-12-10 for WHOLE-PHOTO STRAIGHTENING (README "Whole-photo straightening"): a photo tilted beyond
 # +/-6 degrees is straightened before areas are proposed. Every non-tilt knit run is byte-identical; the tilt rows go
 # from 39 silent axes to 13 (truth). Twelve cells are NEW (STRAIGHTENING_NEW_SILENT below, each with its cause), four
@@ -101,20 +109,6 @@ KNOWN_SILENT = {
             ('jersey', 'rot-15', 'course'),
             ('knit_01', 'rot-10', 'course'),
         ],
-        'WALE | blur flicker (status flips to confident under blur)': [
-            ('teal', 'blur4', 'wale'),
-            ('teal', 'blur4+box', 'wale'),
-        ],
-        'WALE | rotated 15 degrees': [
-            ('teal', 'rot15', 'wale'),
-        ],
-        'WALE | tilted photo, orientation as the page pre-selected it': [
-            ('teal', 'rot-10_detected', 'wale'),
-            ('teal', 'rot15_detected', 'wale'),
-        ],
-        'WALE | tilted photo, orientation set correctly': [
-            ('teal', 'rot-10', 'wale'),
-        ],
     },
     'ruler': {
         'COURSE | blur flicker (status flips to confident under blur)': [
@@ -163,20 +157,6 @@ KNOWN_SILENT = {
             ('synth_jersey', 'rot10', 'course'),
             ('synth_jersey', 'rot5', 'course'),
         ],
-        'WALE | blur flicker (status flips to confident under blur)': [
-            ('teal', 'blur4', 'wale'),
-            ('teal', 'blur4+box', 'wale'),
-        ],
-        'WALE | rotated 15 degrees': [
-            ('teal', 'rot15', 'wale'),
-        ],
-        'WALE | tilted photo, orientation as the page pre-selected it': [
-            ('teal', 'rot-10_detected', 'wale'),
-            ('teal', 'rot15_detected', 'wale'),
-        ],
-        'WALE | tilted photo, orientation set correctly': [
-            ('teal', 'rot-10', 'wale'),
-        ],
     },
 }
 
@@ -184,30 +164,25 @@ KNOWN_SILENT = {
 # calibration modes. Residual skew: a knit's columns and rows are not square to each other (jersey 2 degrees), the
 # estimate follows one of them, and the course count lands at the 10% bar.
 _SKEW = "residual fabric skew after straightening; within 1 percentage point of the 10% bar"
-_TEAL = "teal wale bias (-13%) surfaced under tilt; target of the teal wale-pitch PR"
+# (Four teal wale cells were here too, under "teal wale bias (-13%) surfaced under tilt". The truth audit, #606,
+# found the bias was a wrong truth -- 4.0 recorded, 3.5 counted -- and they are right readings now: -0.6% and -1.5%.)
 STRAIGHTENING_NEW_SILENT = {
     ("jersey", "rot-10", "course"): _SKEW, ("jersey", "rot-10_detected", "course"): _SKEW,
     ("jersey", "rot-15", "course"): _SKEW, ("jersey", "rot-15_detected", "course"): _SKEW,
     ("jersey", "rot15", "course"): _SKEW, ("jersey", "rot15_detected", "course"): _SKEW,
     ("knit_01", "rot-10", "course"): _SKEW, ("knit_01", "rot-10_detected", "course"): _SKEW,
-    ("teal", "rot-10", "wale"): _TEAL, ("teal", "rot-10_detected", "wale"): _TEAL,
-    ("teal", "rot15", "wale"): _TEAL, ("teal", "rot15_detected", "wale"): _TEAL,
 }
 
 # Runs whose CARD says Confident while some scored axis is more than 10% off. Both calibration modes agree.
 KNOWN_CARD_SILENT = {
-    "truth": [('knit_09', 'stretch13'), ('teal', 'blur4'), ('teal', 'blur4+box'), ('teal', 'rot-10'), ('teal', 'rot-10_detected'), ('teal', 'rot15'), ('teal', 'rot15_detected')],
-    "ruler": [('knit_09', 'stretch13'), ('teal', 'blur4'), ('teal', 'blur4+box'), ('teal', 'rot-10'), ('teal', 'rot-10_detected'), ('teal', 'rot15'), ('teal', 'rot15_detected')],
+    "truth": [('knit_09', 'stretch13')],
+    "ruler": [('knit_09', 'stretch13')],
 }
 CARD_SILENT_WHY = {
     ("knit_09", "stretch13"): "stretched 1.3x: wale is right and confident, the course axis (+30%) is confident too",
-    ("teal", "blur4"): "blur sigma 4: teal's wale (-13.7%, uncertain on the sharp photo) flips to confident",
-    ("teal", "blur4+box"): "the same flip on a hand-drawn box",
-    # The first card-level confident-and-wrong runs added since the status roll-up (#500); accepted by Eva's ruling.
-    ("teal", "rot-10"): _TEAL,
-    ("teal", "rot-10_detected"): _TEAL,
-    ("teal", "rot15"): _TEAL,
-    ("teal", "rot15_detected"): _TEAL,
+    # Six teal runs were here until the truth audit (#606): blur4 and blur4+box ("teal's wale, -13.7%, flips to
+    # confident") and the four tilt runs straightening added (rot-10, rot15, each also as pre-selected). The wale
+    # reading on each was right all along (-0.6% to -2.0% against the corrected 3.5); the cards are Confident and right.
 }
 
 # Silent cells the ruler PRE-FILL adds on top of the perfect calibration: on the tilted synthetic jersey (it has no
@@ -251,8 +226,8 @@ KNOWN_NONKNIT_CARD_CONFIDENT = [("gingham_woven", "box")]
 
 # The headline totals of the full sweep, per calibration mode.
 PINNED_TOTALS = {
-    "truth": {"n": 762, "runs": 399, "silent": 33, "card_silent": 7, "no-result": 98, "uncertain-right": 226},
-    "ruler": {"n": 762, "runs": 399, "silent": 36, "card_silent": 7, "no-result": 96, "uncertain-right": 224},
+    "truth": {"n": 762, "runs": 399, "silent": 27, "card_silent": 1, "no-result": 98, "uncertain-right": 255},
+    "ruler": {"n": 762, "runs": 399, "silent": 30, "card_silent": 1, "no-result": 96, "uncertain-right": 253},
 }
 PINNED_NONKNIT = {"runs": 26, "no_result": 16, "confident_axes": 11, "card_confident": 1}
 

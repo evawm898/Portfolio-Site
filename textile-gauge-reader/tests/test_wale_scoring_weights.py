@@ -6,8 +6,10 @@ real, hand-counted photo.
 Ground truth: tests/fixtures/sarahmaker-knitting-gauge.jpg, calibrated
 directly from the ruler numerals in the photo (272.8 px/inch, cross-
 checked three ways -- consecutive numeral spacing agreed to within 1.5%)
--- 4 wales/inch, hand-counted by the person who took the photo, not
-inferred from any detector output.
+-- 3.5 wales/inch, re-counted from the photo against its own ruler (truth
+audit, #606), Eva-verified, not inferred from any detector output. (It was
+"4 wales/inch, hand-counted by the person who took the photo" until that
+audit; the ratios quoted below were measured against 4.0.)
 
 At small (~1.25in) analysis windows -- the size this photo's usable
 fabric area forces the multi-region proposal down to -- wale selection
@@ -57,7 +59,9 @@ from analysis.gauge_analysis import WEIGHTS_UNKNOWN, analyze_gauge
 FIXTURES_DIR = os.path.join(os.path.dirname(__file__), "fixtures")
 REAL_TEAL_PATH = os.path.join(FIXTURES_DIR, "sarahmaker-knitting-gauge.jpg")
 PX_PER_INCH = 272.8  # measured directly from the ruler numerals, not invented
-TRUE_WALES_PER_INCH = 4.0  # hand-counted
+# Was 4.0 ("hand-counted") until the truth audit (#606): re-counted from the photo against
+# its own ruler (13 whole columns in 3.69 in = 3.52), Eva-verified.
+TRUE_WALES_PER_INCH = 3.5
 
 
 @pytest.fixture()

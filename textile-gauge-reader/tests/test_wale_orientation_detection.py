@@ -65,9 +65,23 @@ def _detect(client, name: str, transform: str) -> dict:
 # --- Criterion 1: right or unsure on every fixture, upright and rotated 90 degrees; never confidently wrong ---
 
 
+# Upright fixtures whose pre-selection is UNSURE (never wrong). knit_02 joined at the truth audit (#606): its
+# calibration was corrected 1187 -> 1073 px/in, so the proposer's four one-inch areas are smaller and sit elsewhere,
+# and on this file's JPEG re-encode one of the four votes across (leg-slant variance 30.8M across against 34.1M up
+# and down). Three of four still vote up and down; the rule is unanimity, so the page asks the user to choose. On
+# the photo's own bytes (the sweep's `base` row) the pre-selection is still "vertical".
+UPRIGHT_UNSURE = {"knit_02"}
+
+
 @pytest.mark.parametrize("name", FIXTURE_NAMES)
 def test_upright_fixture_detects_vertical(client, name):
     body = _detect(client, name, "upright")
+    if name in UPRIGHT_UNSURE:
+        votes = [v["vote"] for v in body["orientation_votes"]]
+        assert body["orientation_detected"] is None, (name, body["orientation_message"])
+        assert votes.count("vertical") > votes.count("horizontal"), (name, votes)
+        assert "please choose" in body["orientation_message"]
+        return
     assert body["orientation_detected"] == "vertical", (name, body["orientation_message"], body["orientation_votes"])
     assert "up and down" in body["orientation_message"]
 
@@ -114,6 +128,9 @@ def test_every_vote_is_the_bare_comparison_and_the_detection_is_unanimity(client
                 vx, vy = v["leg_slant_var_x"], v["leg_slant_var_y"]
                 assert vx is not None and vy is not None and vx != vy
                 assert v["vote"] == ("vertical" if vx > vy else "horizontal")
+            if t == "upright" and name in UPRIGHT_UNSURE:
+                assert body["orientation_detected"] is None and len({v["vote"] for v in votes}) == 2
+                continue
             assert body["orientation_detected"] == votes[0]["vote"] and len({v["vote"] for v in votes}) == 1
 
 
