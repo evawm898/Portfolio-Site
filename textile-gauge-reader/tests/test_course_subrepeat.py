@@ -71,7 +71,7 @@ COURSE_TRUTH_PX = {
     "knit_sample_06.jpg": (gt.ROI_06, gt.PX_PER_INCH_06_COURSE / gt.TRUE_COURSES_PER_INCH_06, gt.PX_PER_CM_06_WALE * 2.54 / gt.TRUE_WALES_PER_INCH_06),
     "knit_sample_09.jpg": (gt.ROI_09, gt.PX_PER_INCH_09 / gt.TRUE_COURSES_PER_INCH_09, gt.PX_PER_INCH_09 / gt.TRUE_WALES_PER_INCH_09),
     "real_jersey_sample.jpg": (None, 166.25 / 7.2, 166.25 / 5.0),
-    "sarahmaker-knitting-gauge.jpg": (None, 272.8 / 5.0, 272.8 / 4.0),
+    "sarahmaker-knitting-gauge.jpg": (None, 272.8 / 5.0, 272.8 / 3.5),  # wale 4.0 -> 3.5: truth audit #606
 }
 
 

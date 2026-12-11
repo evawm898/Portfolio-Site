@@ -19,13 +19,14 @@ Which truths, and what they are worth (provenance is not uniform):
     README quotes 7.2 in three places and 7.35 once, in the harness
     write-up -- 7.2 is the figure the existing tests use, so it is the
     figure here).
-  * sarahmaker-knitting-gauge.jpg (teal) -- 4.0 WPI / 5.0 CPI, hand-counted
-    directly (README, "A real second photo": "4 wales/inch, 5 courses/inch";
-    test_wale_scoring_weights.py's TRUE_WALES_PER_INCH = 4.0). The README's
-    harness section quotes "teal 3.8 WPI" once, in a summary sentence
-    with no derivation, and nothing else in the repo carries 3.8 -- the
-    direct hand count and the constant every existing test is calibrated
-    against say 4.0, so 4.0 is what is trusted here.
+  * sarahmaker-knitting-gauge.jpg (teal) -- 3.5 WPI / 5.0 CPI. The wale
+    figure was 4.0 ("hand-counted", README "A real second photo", with no
+    span or method recorded) until the truth audit (#606, 2026-12-11):
+    re-counted from the photo against its own ruler, 13 whole columns span
+    3.69 in = 3.52 WPI, recorded as 3.5, Eva-verified (annotated count in
+    docs/truth-audit/). The -11% to -13% "bias" every teal wale reading
+    carried against 4.0 was the truth being wrong, not the reading. The
+    5.0 CPI is still the original hand count and was not audited.
   * knit_sample_01/02/05/06/08/09 -- knit_sample_ground_truth.py: AI-
     estimated against each photo's own ruler and human-verified, NOT
     hand-counted; several axes are transposed-calibration. A step below
@@ -107,11 +108,13 @@ class Case:
 
 CASES = [
     Case("jersey", "real_jersey_sample.jpg", None, 166.25, 166.25, 5.0, 7.2, "hand-counted"),
-    Case("teal", "sarahmaker-knitting-gauge.jpg", None, 272.8, 272.8, 4.0, 5.0, "hand-counted"),
+    Case("teal", "sarahmaker-knitting-gauge.jpg", None, 272.8, 272.8, 3.5, 5.0,
+         "W re-counted from the photo against its own ruler (truth audit, #606), Eva-verified; C hand-counted"),
     Case("knit_01", "knit_sample_01.jpg", gt.ROI_01, gt.PX_PER_INCH_01, gt.PX_PER_INCH_01,
          gt.TRUE_WALES_PER_INCH_01, gt.TRUE_COURSES_PER_INCH_01, "AI-estimated, human-verified"),
     Case("knit_02", "knit_sample_02.jpg", gt.ROI_02, gt.PX_PER_INCH_02, gt.PX_PER_INCH_02,
-         gt.TRUE_WALES_PER_INCH_02, gt.TRUE_COURSES_PER_INCH_02, "AI-estimated, human-verified"),
+         gt.TRUE_WALES_PER_INCH_02, gt.TRUE_COURSES_PER_INCH_02,
+         "re-counted from the photo against its own ruler (truth audit, #606), Eva-verified"),
     Case("knit_05", "knit_sample_05.jpg", gt.ROI_05, gt.PX_PER_INCH_05, gt.PX_PER_INCH_05,
          gt.TRUE_WALES_PER_INCH_05, gt.TRUE_COURSES_PER_INCH_05, "AI-estimated, human-verified"),
     # 06's two rulers are in different units: wale in cm, course in inches.
@@ -132,11 +135,11 @@ CASES = [
 BASELINE: Dict[Tuple[str, str], float] = {
     ("jersey", "wale"): -5.5,
     ("jersey", "course"): -4.7,
-    ("teal", "wale"): -12.4,
+    ("teal", "wale"): 0.1,   # -12.4 against the old 4.0 truth (truth audit, #606)
     ("teal", "course"): 2.7,
     ("knit_01", "wale"): 4.5,
     ("knit_01", "course"): -46.9,
-    ("knit_02", "wale"): 120.4,
+    ("knit_02", "wale"): 117.7,  # +120.4 against the old 4.0 WPI at 1187 px/in (truth audit, #606)
     ("knit_05", "wale"): 3.3,
     ("knit_05", "course"): -6.7,
     ("knit_06", "wale"): -3.3,
@@ -160,9 +163,9 @@ KNOWN_BEYOND_BAR: Dict[Tuple[str, str], str] = {
         "#456 sets a pitch that matches no candidate aside, and this row now says what the crop supports"
     ),
     ("knit_02", "wale"): (
-        "+120%: the pinned ROI lands on the horizontal ruler crossing this photo's midsection "
+        "+118%: the pinned ROI lands on the horizontal ruler crossing this photo's midsection "
         "(knit_sample_ground_truth.py says so and keeps it on purpose), and the wale reading is a "
-        "134.7px sub-feature, not the ~297px stitch pitch; the fabric is also soft-focus at pixel level"
+        "134.7px sub-feature, not the ~293px stitch pitch; the fabric is also soft-focus at pixel level"
     ),
 }
 

@@ -6,7 +6,10 @@ test_wale_scoring_weights.py).
 
 IMPORTANT PROVENANCE DIFFERENCE from those two: the jersey and teal fixtures'
 ground truth was independently hand-counted by a person, with the detector's own
-output never consulted. The values below were NOT independently hand-counted.
+output never consulted. (Teal's WALE figure no longer is: the truth audit, #606,
+found the recorded 4.0 was 12% off the photo and replaced it with 3.5, re-counted
+from the photo against its own ruler and Eva-verified -- see
+test_ground_truth_scorecard.py.) The values below were NOT independently hand-counted.
 They were produced by Claude visually estimating stitch/row spacing against
 each photo's own ruler (calibration read directly from ruler tick pixel
 positions, never from a detector run against these images), then corrected
@@ -91,6 +94,13 @@ the analysis crop is -- eyeballing "a clean crop" is not a repeatable
 methodology, and neither of those two hand-picked passes measured a
 stable property of the detector.
 
+TRUTH AUDIT (#606, 2026-12-11) -- knit_sample_02's calibration and wale truth
+were re-measured from the photo and corrected (1187 -> 1073 px/inch, 4.0 -> 3.66
+WPI); see the comment on its constants below and docs/truth-audit/. Its
+provenance is now "re-counted from the photo against its own ruler, Eva-
+verified", which is still not a hand count of the physical swatch (nobody
+on this project has it).
+
 ROI_01 / ROI_02 / ROI_05 / ROI_06 / ROI_08 / ROI_09 below fix that: one
 ROI per fixture, chosen by ONE stated rule applied uniformly and
 mechanically, with no per-fixture visual judgment and no re-picking after
@@ -140,8 +150,17 @@ ROI_01 = (550, 431, 862, 862)
 # knit_sample_02.jpg -- blue variegated/ombre stockinette, one horizontal tape
 # measure only. Fabric is soft-focus at the pixel level (confirmed at native
 # resolution, not a display artifact) -- lower confidence than the others.
-PX_PER_INCH_02 = 1187.0
-TRUE_WALES_PER_INCH_02 = 4.0   # AI-estimated, human-verified (not hand-counted)
+# TRUTH AUDIT (#606, 2026-12-11): both numbers were corrected. The tape's 29 eighth-inch
+# ticks fit to 134.1 px each = 1073 px/inch (its mm scale: 1080); the old 1187.0 was 10% high.
+# 12 whole stitch columns span 3513 px and 3531 px on the two pale rows = 3.66 / 3.65 wales
+# per inch; the old 4.0 was the same pitch in pixels (296.75 px then, 293.2 px now) read
+# against the wrong scale. Provenance: re-counted from the photo against its own ruler
+# (truth audit, #606), Eva-verified. Annotated count: docs/truth-audit/knit_02_wale_count.jpg;
+# `python tools/truth_audit.py` reproduces it.
+# Old values, kept for the record: PX_PER_INCH_02 = 1187.0, TRUE_WALES_PER_INCH_02 = 4.0
+# (AI-estimated, human-verified, not hand-counted).
+PX_PER_INCH_02 = 1073.0
+TRUE_WALES_PER_INCH_02 = 3.66  # re-counted from the photo against its own ruler (truth audit, #606), Eva-verified
 # Second pass: square/flatness checks both passed, so PX_PER_INCH_02 is valid
 # for courses too -- but the row direction turned out just as unresolvably
 # blurry as wale was (checked directly at native zoom, two regions, no row

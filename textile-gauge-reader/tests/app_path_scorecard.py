@@ -153,11 +153,15 @@ def _synth_fixture(name: str, structure: str) -> Fixture:
 
 FIXTURES: List[Fixture] = [
     Fixture("jersey", "real_jersey_sample.jpg", 166.25, 166.25, 5.0, 7.2, provenance="hand-counted"),
-    Fixture("teal", "sarahmaker-knitting-gauge.jpg", 272.8, 272.8, 4.0, 5.0, provenance="hand-counted"),
+    # teal W was 4.0 ("hand-counted", no span recorded) until the truth audit (#606): 13 whole
+    # columns span 3.69 in of the frame's own inch scale = 3.52, recorded as 3.5.
+    Fixture("teal", "sarahmaker-knitting-gauge.jpg", 272.8, 272.8, 3.5, 5.0,
+            provenance="W re-counted from the photo against its own ruler (truth audit, #606), Eva-verified; C hand-counted"),
     Fixture("knit_01", "knit_sample_01.jpg", gt.PX_PER_INCH_01, gt.PX_PER_INCH_01,
             gt.TRUE_WALES_PER_INCH_01, gt.TRUE_COURSES_PER_INCH_01, provenance="AI-estimated, human-verified"),
     Fixture("knit_02", "knit_sample_02.jpg", gt.PX_PER_INCH_02, gt.PX_PER_INCH_02,
-            gt.TRUE_WALES_PER_INCH_02, gt.TRUE_COURSES_PER_INCH_02, provenance="AI-estimated, human-verified"),
+            gt.TRUE_WALES_PER_INCH_02, gt.TRUE_COURSES_PER_INCH_02,
+            provenance="re-counted from the photo against its own ruler (truth audit, #606), Eva-verified"),
     Fixture("knit_05", "knit_sample_05.jpg", gt.PX_PER_INCH_05, gt.PX_PER_INCH_05,
             gt.TRUE_WALES_PER_INCH_05, gt.TRUE_COURSES_PER_INCH_05, provenance="AI-estimated, human-verified"),
     Fixture("knit_06", "knit_sample_06.jpg", gt.PX_PER_CM_06_WALE * MM_PER_INCH / 10.0, gt.PX_PER_INCH_06_COURSE,
