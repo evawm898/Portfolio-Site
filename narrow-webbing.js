@@ -8,8 +8,10 @@
 // the drawing is on screen, never on its own under prefers-reduced-motion, every frame a pure
 // function of the player's time, so a scrubber can set any moment exactly.
 import { COL, f1, clamp, lerp, ease, seg, txt, dashAttr, makePlayer, bindPlay, registry, REDUCE, needleMarkup } from './knitting-machines.js';
+import { mountPlayback, mountZoom, mountNames } from './narrow-webbing-view.js';
 import { mountGlossary } from './knitting-machines-families.js';
-import { lay, cycleState, topView, sliceView, frontView, STAGES, stageOf, WEFT, WEAVES, dot, smooth } from './narrow-webbing-engine.js';
+import { mountBand, boundSlice, boundFront } from './narrow-webbing-band.js';
+import { lay, cycleState, topView, sliceView, frontView, STAGES, stageOf, WEFT, WARP, WEAVES, dot, smooth } from './narrow-webbing-engine.js';
 
 const $ = (el, s) => el.querySelector(s);
 const $$ = (el, s) => [...el.querySelectorAll(s)];
@@ -25,6 +27,15 @@ const deg = th => `${Math.round(th)}&deg;`;
 const legendSwatch = (w, kind = 'line') => kind === 'line'
   ? `<svg viewBox="0 0 34 10" aria-hidden="true"><path d="M2,5 H32" stroke="${w.color}" stroke-width="2.6"${dashAttr(w.dash)}/></svg>`
   : `<svg viewBox="0 0 34 10" aria-hidden="true">${dot(10, 5, w.id, { r: 3.6 })}${dot(20, 5, w.id, { r: 3.6 })}</svg>`;
+// the page's one colour key, under Diagram A: every drawing below uses these four
+function mountKey(root) {
+  const ul = $(root, '[data-nw-key]'); if (!ul) return;
+  const warp = `<svg viewBox="0 0 34 10" aria-hidden="true"><rect x="2" y="2" width="30" height="6" fill="${COL.bg}" stroke="${WARP}" stroke-width="1.2"/></svg>`;
+  ul.innerHTML = `<li>${warp}warp &middot; petrol, an outlined band</li>`
+    + `<li>${legendSwatch(WEFT[1])}${legendSwatch(WEFT[1], 'dot')}weft 1 &middot; plum, solid line, filled dots</li>`
+    + `<li>${legendSwatch(WEFT[2])}${legendSwatch(WEFT[2], 'dot')}weft 2 &middot; indigo, dashed line, hollow dots</li>`
+    + `<li>${legendSwatch(WEFT.b)}binder thread &middot; mint, dotted</li>`;
+}
 
 // ------------------------------------------------------------------------------------------------
 // §1 · DIAGRAM A — the vocabulary. Hover (or arrow keys) picks an end or a pick; the side slice is
@@ -126,8 +137,8 @@ function machineDraw(t, sel) {
   b += txt(255, Y + 30, 'drop wires', { anchor: 'middle', size: 9 });
   // warp: beam -> dancer -> back rest -> drop wires -> healds (shed) -> fell -> take-off
   const h = 30 * st.o, upZ = st.up ? -h : h;
-  b += `<path d="M60,246 L146,${f1(274 + dy)} L214,${Y - 15} L300,${Y - 1} L330,${f1(Y + upZ)} L${FX},${Y}" fill="none" stroke="${COL.ink}" stroke-width="1.4"/>`;
-  b += `<path d="M300,${Y + 1} L350,${f1(Y - upZ)} L${FX},${Y}" fill="none" stroke="${COL.ink2}" stroke-width="1.1" stroke-dasharray="3 2.5"/>`;
+  b += `<path d="M60,246 L146,${f1(274 + dy)} L214,${Y - 15} L300,${Y - 1} L330,${f1(Y + upZ)} L${FX},${Y}" fill="none" stroke="${WARP}" stroke-width="1.4"/>`;
+  b += `<path d="M300,${Y + 1} L350,${f1(Y - upZ)} L${FX},${Y}" fill="none" stroke="${WARP}" stroke-opacity="0.6" stroke-width="1.1" stroke-dasharray="3 2.5"/>`;
   // W4 heald frames
   for (const [x, z] of [[330, upZ], [350, -upZ]]) { b += `<rect x="${x - 6}" y="${f1(Y - 82 + z)}" width="12" height="164" fill="none" stroke="${COL.lineStrong}" stroke-width="2"/><circle cx="${x}" cy="${f1(Y + z)}" r="2.6" fill="${COL.bg}" stroke="${COL.ink2}"/>`; }
   b += txt(340, Y + 98, 'heald frames', { anchor: 'middle', size: 9 });
@@ -135,11 +146,11 @@ function machineDraw(t, sel) {
   const rx = lerp(420, 470, reed);
   b += `<path d="M436,340 L${f1(rx)},${Y - 46}" stroke="${COL.lineStrong}" stroke-width="3"/><circle cx="436" cy="340" r="3" fill="${COL.dim}"/>` + txt(452, 346, 'reed', { size: 9 });
   // W6 fell, fabric, take-off roll
-  b += `<path d="M${FX},${Y} H600" stroke="${COL.indigo}" stroke-width="5"/><path d="M${FX},${Y} H600" stroke="${COL.ink2}" stroke-width="1"/>`;
+  b += `<path d="M${FX},${Y} H600" stroke="${COL.plum}" stroke-width="5"/><path d="M${FX},${Y} H600" stroke="${COL.ink2}" stroke-width="1"/>`;
   b += txt(FX, Y + 20, 'fell', { anchor: 'middle', size: 9 });
   b += `<circle cx="612" cy="${Y + 16}" r="16" fill="${COL.raised}" stroke="${COL.lineStrong}" stroke-width="2"/>`;
   for (let k = 0; k < 4; k++) { const q = ang * 1.4 + k * 1.57; b += `<path d="M612,${Y + 16} l${f1(13 * Math.cos(q))},${f1(13 * Math.sin(q))}" stroke="${COL.line}"/>`; }
-  b += `<path d="M628,${Y + 16} V340" stroke="${COL.indigo}" stroke-width="4"/>` + txt(636, 330, 'take-off', { size: 9 });
+  b += `<path d="M628,${Y + 16} V340" stroke="${COL.plum}" stroke-width="4"/>` + txt(636, 330, 'take-off', { size: 9 });
   // the latch needle at the fell, hook toward the back
   b += `<g transform="translate(${FX + 4},${Y - 12}) rotate(90) scale(-0.4,0.4)">${needleMarkup({ latch: 0.5, spring: false })}</g>`;
   b += txt(FX + 30, Y + 36, 'latch needle (at the far edge)', { size: 9 });
@@ -152,7 +163,7 @@ function machineDraw(t, sel) {
   b += `<circle cx="470" cy="166" r="3.5" fill="none" stroke="${COL.ink2}" stroke-width="1.2"/>`;
   const nIn = th >= 45 && th < 230;
   b += `<rect x="${nIn ? 488 : 500}" y="${Y - 6}" width="10" height="5" rx="1.6" fill="${COL.ink2}"/>` + txt(512, Y - 20, nIn ? 'weft needle &middot; in the shed' : 'weft needle &middot; out', { size: 9 });
-  b += `<path d="M404,62 V80 M405,92 Q420,96 ${f1(cx2)},${f1(cy2)} L470,166 L${nIn ? 493 : 505},${Y - 4}" fill="none" stroke="${COL.indigo}" stroke-width="1.8"/>`;
+  b += `<path d="M404,62 V80 M405,92 Q420,96 ${f1(cx2)},${f1(cy2)} L470,166 L${nIn ? 493 : 505},${Y - 4}" fill="none" stroke="${COL.plum}" stroke-width="1.8"/>`;
   // B binder
   b += `<path d="M600,150 L605,120 H615 L620,150 Z" fill="${COL.raised}" stroke="${COL.ink2}" stroke-width="1.1"/><path d="M610,150 Q600,200 ${FX + 30},${Y - 14}" fill="none" stroke="${COL.mint}" stroke-width="1.6" stroke-dasharray="1.5 2.6"/>` + txt(628, 140, 'binder', { size: 9 });
   // meters
@@ -163,7 +174,7 @@ function machineDraw(t, sel) {
     return `<rect x="${mx + 16}" y="${y}" width="148" height="30" fill="${COL.raised}" stroke="${COL.line}"/>` + txt(mx + 12, y + 18, label, { size: 9, anchor: 'end' }) + `<path d="${d}" fill="none" stroke="${col}" stroke-width="1.4"${dashAttr(dash)}/>`;
   };
   const weftT = x => x >= 45 && x < 160 ? 0.25 + 0.4 * Math.sin(Math.PI * seg(x, 45, 160)) : x >= 230 && x < 262 ? 0.25 + 0.75 * Math.sin(Math.PI * seg(x, 230, 262)) : 0.12;
-  b += meter(my, 'warp', () => 0.55, COL.ink, '') + meter(my + 40, 'weft', weftT, COL.indigo, '');
+  b += meter(my, 'warp', () => 0.55, WARP, '') + meter(my + 40, 'weft', weftT, COL.plum, '');
   b += txt(mx + 90, my + 86, 'tension over one cycle', { size: 9, anchor: 'middle' });
   return b;
 }
@@ -222,6 +233,7 @@ function mountCycle(root) {
     const fail = !latch && st.th >= 170 && st.n >= 0;
     msg.hidden = !(!latch && (st.n > 0 || st.th >= 170));
     registry.cycleState = { n: st.n, th: st.th, stage: st.stage.n, insertions: st.insertions, picks: st.picks, latch, fail };
+    registry.cycle3d && registry.cycle3d(st);   // the 3D loom draws this same state, when WebGL is here
   };
   const p = makePlayer('cycle', el, { duration: CYCLES * 5.5, render, still: (0 + 100 / 360) / CYCLES });
   markStage = stageBar($(el, '[data-nw-steps]'), s => { const n = Math.floor(p.t * CYCLES * 0.9999); p.pause(); p.userPaused = true; p.seek((n + (s.a + Math.min(25, (s.b - s.a) * 0.6)) / 360) / CYCLES); });
@@ -252,11 +264,20 @@ function mountEdges(root) {
   if (sys) {
     const S = lay({ N: 5, P: 22, x0: 60, F: 40, Q: 24, bottom: 200 });
     const s2 = cycleState(0.02, S, { pre: 7 });
+    // the shuttle tape: picks evenly spaced, one shed each, turning at both edges
+    const SH = lay({ N: 5, P: 22, x0: 60, F: 40, Q: 24, s: 12, bottom: 200 });
+    const s3 = cycleState(0.02, SH, { pre: 7 });
+    const EDGES = { self: ['turn', 'self'], binder: ['turn', 'binder'], both: ['chain', 'self'], shuttle: ['turn', 'turn'] };
+    const word = e => (e === 'turn' ? 'woven' : 'knitted');
     for (const svg of $$(sys, 'svg[data-sys]')) {
-      const kind = svg.dataset.sys;
-      svg.setAttribute('viewBox', `16 32 ${S.xL + 20} 166`);
-      svg.innerHTML = topView(s2, S, { labels: false, needles: false, reed: false, frames: false, edgeRight: kind === 'binder' ? 'binder' : 'self', edgeLeft: kind === 'both' ? 'chain' : 'turn' })
-;
+      const kind = svg.dataset.sys, [eL, eR] = EDGES[kind], shuttle = kind === 'shuttle', LL = shuttle ? SH : S;
+      svg.setAttribute('viewBox', `14 0 ${S.xL + 24} 198`);
+      // the two edges named over the drawing, side and kind on two lines, a tick down to the edge
+      const xLeft = eL === 'chain' ? S.xl - 20 : S.xl - 6, xRight = eR === 'turn' ? S.xR + 6 : S.xL;
+      const tag = (x, side, kind, a) => txt(x, 10, side, { size: 8.5, anchor: a, fill: COL.dim, ls: '0.08em' }) + txt(x, 22, kind, { size: 9.5, anchor: a, fill: COL.ink })
+        + `<path d="M${f1(x)},26 v8" stroke="${COL.dim}" stroke-width="1"/>`;
+      svg.innerHTML = topView(shuttle ? s3 : s2, LL, { labels: false, needles: false, reed: false, frames: false, edgeLeft: eL, edgeRight: eR, shuttle })
+        + tag(xLeft, 'LEFT', word(eL), 'start') + tag(xRight, 'RIGHT', word(eR), 'end');
     }
   }
 }
@@ -293,7 +314,7 @@ function mountMinis(root) {
       const pts = [[x0 - 10, Z[layer]]];
       mine.forEach((p, k) => { pts.push([p.x - q / 2, Z[layer]]); pts.push([p.x + s2 / 2, Z[layer] + (k % 2 ? 6 : -6)]); });
       pts.push([x0 + 20 + 10 * q, Z[layer]]);
-      b += `<path d="${smooth(pts)}" fill="none" stroke="${COL.ink}" stroke-width="1.5"/>`;
+      b += `<path d="${smooth(pts)}" fill="none" stroke="${WARP}" stroke-width="1.5"/>`;
       b += txt(8, Z[layer] + 3, layer ? 'lower' : 'upper', { size: 9 });
     }
     for (const p of pairs) { b += dot(p.x, Z[p.layer], 1) + dot(p.x + s2, Z[p.layer], 1); b += txt(p.x + s2 / 2, Z[p.layer] + (p.layer ? 22 : -14), String(p.j + 1), { size: 8.5, anchor: 'middle', fill: COL.dim }); }
@@ -321,7 +342,7 @@ function variantSvg(kind) {
   const needle = (x, y) => `<rect x="${x - 6}" y="${y - 3}" width="12" height="5" rx="1.8" fill="${COL.ink2}"/>`;
   if (kind === 'pick' || kind === 'two-in-one') {
     // a side slice of one shed: heald on the left, fell on the right, the needle end-on in the middle
-    b += `<path d="M10,60 L70,32 L190,60 M10,60 L70,88 L190,60" fill="none" stroke="${COL.ink}" stroke-width="1.3"/><circle cx="70" cy="32" r="2.6" fill="${COL.bg}" stroke="${COL.ink2}"/><circle cx="70" cy="88" r="2.6" fill="${COL.bg}" stroke="${COL.ink2}"/>`;
+    b += `<path d="M10,60 L70,32 L190,60 M10,60 L70,88 L190,60" fill="none" stroke="${WARP}" stroke-width="1.3"/><circle cx="70" cy="32" r="2.6" fill="${COL.bg}" stroke="${COL.ink2}"/><circle cx="70" cy="88" r="2.6" fill="${COL.bg}" stroke="${COL.ink2}"/>`;
     b += needle(120, 52) + txt(120, 40, 'needle', { size: 9, anchor: 'middle' });
     if (kind === 'pick') b += dot(114, 62, 1) + dot(126, 62, 1);
     else b += dot(108, 62, 1) + dot(118, 62, 1) + dot(128, 62, 2) + dot(138, 62, 2);
@@ -330,12 +351,12 @@ function variantSvg(kind) {
     for (const [z, s] of [[24, 'top'], [60, 'mid'], [96, 'bottom']]) b += `<path d="M14,${z} H176" stroke="${COL.line}" stroke-dasharray="2 4"/>` + txt(196, z + 3, s, { size: 8.5, anchor: 'end' });
     for (let i = 0; i < 7; i++) {
       const x = 30 + i * 21, up = i % 2 === 0;
-      b += `<circle cx="${x}" cy="${up ? 24 : 60}" r="3.3" fill="${COL.bg}" stroke="${COL.ink}"/><rect x="${x - 3}" y="${(up ? 60 : 96) - 3}" width="6" height="6" fill="${COL.bg}" stroke="${COL.ink}"/>`;
+      b += `<circle cx="${x}" cy="${up ? 24 : 60}" r="3.3" fill="${COL.bg}" stroke="${WARP}"/><rect x="${x - 3}" y="${(up ? 60 : 96) - 3}" width="6" height="6" fill="${COL.bg}" stroke="${WARP}"/>`;
     }
     b += `<path d="M14,42 H170" stroke="${WEFT[1].color}" stroke-width="2.4"/><path d="M14,78 H170" stroke="${WEFT[2].color}" stroke-width="2.4" stroke-dasharray="${WEFT[2].dash}"/>`;
     b += needle(160, 40) + needle(160, 76) + txt(100, 116, 'upper gap: weft 1 · lower gap: weft 2', { size: 8.5, anchor: 'middle' });
   } else if (kind === 'zones') {
-    for (let i = 0; i < 8; i++) { const x = 24 + i * 21, up = i % 2 === 0; b += `<circle cx="${x}" cy="${up ? 38 : 82}" r="3.3" fill="${COL.bg}" stroke="${COL.ink}"/>`; }
+    for (let i = 0; i < 8; i++) { const x = 24 + i * 21, up = i % 2 === 0; b += `<circle cx="${x}" cy="${up ? 38 : 82}" r="3.3" fill="${COL.bg}" stroke="${WARP}"/>`; }
     b += `<path d="M14,56 H182" stroke="${WEFT[1].color}" stroke-width="2.4"/><path d="M66,64 H130" stroke="${WEFT[2].color}" stroke-width="2.4" stroke-dasharray="${WEFT[2].dash}"/>`;
     b += `<path d="M66,100 v6 H130 v-6" fill="none" stroke="${COL.dim}"/>` + txt(98, 118, 'middle zone: weft 2 too', { size: 8.5, anchor: 'middle' });
     b += txt(14, 50, 'needle 1 · weft 1', { size: 8.5 }) + txt(134, 74, 'needle 2', { size: 8.5 });
@@ -349,20 +370,20 @@ function mountVariants(root) {
 
 // ------------------------------------------------------------------------------------------------
 // §6b · ANIMATION 2 — double weft, two levels: front view, side slice, top view. Only mode 1 (two
-// separate tapes) is drawn. Modes 2–5 wait on Eva's answer to section 6a's open question: which
-// double-weft variant her vendor diagram shows. They are NOT guessed; each shows a TODO.
+// separate tapes) and mode 2 (bound double layer: face and back picks at two heights, a binding warp
+// locking them, one forked needle laying both picks every cycle) are drawn. Modes 3–5 are not drawn yet; each
+// shows a TODO rather than a guess.
 // ------------------------------------------------------------------------------------------------
 export const DW_MODES = {
   1: { name: 'Two separate tapes', drawn: true, readout: 'weft needles active <b>2</b> &middot; sheds per cycle <b>2</b> &middot; picks per cycle <b>4</b> &middot; layers <b>2, separate</b> &middot; edges knitted <b>2</b>', note: 'Upper ends only ever weave with the upper weft, lower ends with the lower weft: two tapes come off one space, and the output doubles. Müller pitches the 2x for simple, light narrow fabrics with a low warp density (Müller NF…2x).' },
-  2: { name: 'Bound double layer', drawn: false },
+  2: { name: 'Bound double layer', drawn: true, readout: 'weft needle <b>1, forked: two blades</b> &middot; picks per cycle <b>2, face and back together</b> &middot; shed <b>three levels</b> &middot; layers <b>2, bound into one band</b> &middot; edges knitted <b>1</b>', note: 'One forked needle lays a face pick and a back pick every cycle through a three-level shed, and one latch needle knits the two hairpin tips together into a doubled loop. Face ends weave only the face picks, back ends only the back picks, and every fourth end is a binding warp that crosses between them and locks the layers. Two planes of picks pack in more weft: a crisper surface, somewhat less stretch (section 07).' },
   3: { name: 'Tube', drawn: false },
   4: { name: 'Slotted / cargo', drawn: false },
   5: { name: 'Two wefts, two zones', drawn: false },
 };
 const todo = (w, h, n) => `<g class="nw-todo" data-todo="${n}"><rect x="8" y="8" width="${w - 16}" height="${h - 16}" rx="6" fill="none" stroke="${COL.lineStrong}" stroke-dasharray="6 5"/>`
   + txt(w / 2, h / 2 - 12, `TODO &middot; mode ${n} not drawn yet`, { anchor: 'middle', size: 11, fill: COL.ink })
-  + txt(w / 2, h / 2 + 6, 'waiting on Eva: which double-weft variant', { anchor: 'middle', size: 9.5 })
-  + txt(w / 2, h / 2 + 20, 'the vendor diagram shows (section 6a)', { anchor: 'middle', size: 9.5 }) + '</g>';
+  + txt(w / 2, h / 2 + 8, 'see section 6a for what this mode is', { anchor: 'middle', size: 9.5 }) + '</g>';
 function mountDouble(root) {
   const el = $(root, '[data-nw="double"]'); if (!el) return;
   const front = $(el, 'svg.nw-front'), slice = $(el, 'svg.nw-slice'), top = $(el, 'svg.nw-top');
@@ -373,18 +394,33 @@ function mountDouble(root) {
   const H = 32;
   let mode = 1, markStage = () => {};
   const legend = $(el, '[data-nw-legend]');
-  legend.innerHTML = [[WEFT[1], 'weft 1 &middot; upper tape &middot; indigo, solid, filled dots'], [WEFT[2], 'weft 2 &middot; lower tape &middot; plum, dashed, hollow dots']]
+  legend.innerHTML = [[WEFT[1], 'weft 1 &middot; upper tape (mode 1), face picks (mode 2) &middot; plum, solid, filled dots'], [WEFT[2], 'weft 2 &middot; lower tape (mode 1), back picks (mode 2) &middot; indigo, dashed, hollow dots']]
     .map(([w, s]) => `<li>${legendSwatch(w)}${legendSwatch(w, 'dot')}${s}</li>`).join('')
-    + `<li><svg viewBox="0 0 34 10" aria-hidden="true"><circle cx="9" cy="5" r="3.4" fill="none" stroke="${COL.ink}"/><rect x="20" y="1.6" width="6.8" height="6.8" fill="none" stroke="${COL.ink}"/></svg>front view: upper-tape end ○, lower-tape end □</li>`;
+    + `<li><svg viewBox="0 0 34 10" aria-hidden="true"><circle cx="9" cy="5" r="3.4" fill="none" stroke="${WARP}"/><rect x="20" y="1.6" width="6.8" height="6.8" fill="none" stroke="${WARP}"/></svg>front view: upper-tape or face end ○, lower-tape or back end □</li>`
+    + `<li><svg viewBox="0 0 34 10" aria-hidden="true"><path d="M17,0.6 l4.4,4.4 l-4.4,4.4 l-4.4,-4.4Z" fill="none" stroke="${WARP}" stroke-dasharray="2 1.2"/></svg>mode 2: binding end ◇, crossing between the layers</li>`;
+  const view3d = $(el, '.nw3d__view'), todo3d = $(el, '[data-nw3d-todo]');
   const render = t => {
     const st = cycleState(t * CYCLES * 0.9999, L, {});
     const m = DW_MODES[mode];
     markStage(st.stage.n);
+    // the 3D loom draws the same state (modes 1 and 2); modes 3-5 are not drawn there either
+    if (view3d) { view3d.hidden = !m.drawn; if (todo3d) todo3d.hidden = m.drawn; }
+    if (m.drawn) registry.doubleDraw?.(st, mode === 1 ? 'dw1' : 'dw2');
     if (scrub && document.activeElement !== scrub) scrub.value = String(Math.round(t * 1000));
     if (!m.drawn) {
       front.innerHTML = todo(FV[2], FV[3], mode); slice.innerHTML = todo(SV[2], SV[3], mode); top.innerHTML = todo(TV[2], 260, mode);
-      out.innerHTML = `<b>Mode ${mode}, ${m.name}: TODO.</b> Not drawn until Eva confirms which double-weft variant her vendor diagram shows (section 6a). No guess.`;
+      out.innerHTML = `<b>Mode ${mode}, ${m.name}: TODO.</b> Not drawn yet; section 6a describes it in words.`;
       registry.doubleState = { mode, drawn: false, stage: st.stage.n, th: st.th };
+      return;
+    }
+    if (mode === 2) {
+      front.innerHTML = boundFront(st, L, { Z0: 70, H });
+      const r = boundSlice({ mode: 'dw', n: 12 + st.n + (st.beaten ? 1 : 0), d: 34, X0: 40, X1: 455, z0: 100, gap: 18 });
+      slice.innerHTML = r.svg + txt(40, 22, 'face picks (weft 1) &middot; face warp', { size: 9 }) + txt(40, 190, 'back picks (weft 2) &middot; back warp &middot; binding warp dashed', { size: 9 });
+      top.innerHTML = topView(st, L, { labels: false, frames: false, reed: false, dim: true, dx: 12, dy: 7, weftStyle: () => 2 }) + topView(st, L, { labels: false, frames: true, weftStyle: () => 1 })
+        + txt(L.x0 - 20, 22, 'back &uarr;', { size: 9 }) + txt(L.x0 - 20, L.bottom - 6, 'take-off &darr;', { size: 9 });
+      out.innerHTML = `cycle <b>${st.n + 1}</b> &middot; crank angle <b>${deg(st.th)}</b> &middot; ${st.stage.n} ${st.stage.name} &middot; both blades inserting: <b>face and back</b><br>Mode 2, bound double layer: ${m.readout}<br><span class="km-dim">${m.note} From above you see one band; the back picks lie under the face ones.</span>`;
+      registry.doubleState = { mode, drawn: true, stage: st.stage.n, th: st.th, face: r.faceN, back: r.backN, binds: r.binds };
       return;
     }
     front.innerHTML = frontView(st, L, { levels: 2, Z0: 70, H });
@@ -411,6 +447,7 @@ function mountTension(root) {
   const el = $(root, '[data-nw="tension"]'); if (!el) return;
   const wIn = $(el, '[data-nw-warp]'), fIn = $(el, '[data-nw-weft]'), bIn = $(el, '[data-nw-balance]'), bWrap = $(el, '[data-nw-balance-wrap]');
   const slice = $(el, 'svg.nw-slice'), top = $(el, 'svg.nw-top'), out = $(el, '[data-nw-tension-out]'), modeBtns = $$(el, '[data-nw-tmode]');
+  const xsWrap = $(el, '[data-nw-xsec-wrap]'), xs = $(el, 'svg.nw-xsec__svg');
   let mode = 'single';
   const L0 = lay({ N: 10, P: 22, x0: 40, F: 30, Q: 24, bottom: 220, i0: 3 });
   const draw = () => {
@@ -434,8 +471,16 @@ function mountTension(root) {
       const Ll = { ...L0, P: L0.P * widths[1] }; const Lx = lay(Ll);
       tb += topView(cycleState(0.02, Lx, { pre: 9 }), Lx, { labels: false, needles: false, reed: false, frames: false, dim: true, dx: 10, dy: 6, weftStyle: () => 2 });
     }
-    const Lu = lay({ ...L0, P: L0.P * widths[0] });
-    tb += topView(cycleState(0.02, Lu, { pre: 9 }), Lu, { labels: false, needles: false, reed: false, frames: false, weftStyle: () => 1 });
+    const Lu = lay({ ...L0, P: L0.P * widths[0] }), stU = cycleState(0.02, Lu, { pre: 9 });
+    tb += topView(stU, Lu, { labels: false, needles: false, reed: false, frames: false, weftStyle: () => 1 });
+    // typical practice, drawn to show the direction only: a slack weft leaves loops standing out at
+    // the knitted edge; a tight one pulls the edges in (the width above already narrows)
+    const loose = clamp((0.3 - ft) / 0.3), tight = clamp((ft - 0.7) / 0.3);
+    if (loose > 0) {
+      const a = 4 + 12 * loose;
+      for (const p of stU.pairs) tb += `<path data-loop d="M${Lu.xL},${f1(p.y)} C${f1(Lu.xL + a)},${f1(p.y - a * 0.6)} ${f1(Lu.xL + a)},${f1(p.y + Lu.s + a * 0.6)} ${Lu.xL},${f1(p.y + Lu.s)}" fill="none" stroke="${COL.plum}" stroke-width="1.8"/>`;
+      tb += txt(Lu.xL + 36, L0.F - 2, 'loopy edge', { size: 9, anchor: 'end' });
+    } else if (tight > 0) tb += txt(Lu.xL + 36, L0.F - 2, 'edges pulled in', { size: 9, anchor: 'end' });
     const fullW = L0.P * (L0.N - 1);
     tb += `<path d="M${L0.x0},${L0.bottom + 8} v6 H${L0.x0 + fullW} v-6" fill="none" stroke="${COL.dim}"/>` + txt(L0.x0 + fullW / 2, L0.bottom + 26, 'reed width', { size: 9, anchor: 'middle' });
     top.setAttribute('viewBox', `${L0.x0 - 30} ${L0.F - 10} ${L0.xL - L0.x0 + 70} ${L0.bottom - L0.F + 46}`);
@@ -444,10 +489,29 @@ function mountTension(root) {
     out.innerHTML = mode === 'single'
       ? `Warp carries <b>${pc(res[0].r)}%</b> of the bending, weft <b>${pc(1 - res[0].r)}%</b>. The tape comes out at <b>${pc(res[0].width)}%</b> of the reed width.`
       : `Upper tape: weft bends <b>${pc(1 - res[0].r)}%</b>, width <b>${pc(res[0].width)}%</b> of the reed &middot; lower tape: weft bends <b>${pc(1 - res[1].r)}%</b>, width <b>${pc(res[1].width)}%</b>.${Math.abs(res[0].width - res[1].width) > 0.005 ? ' A mismatch in weft tension makes one tape narrower than the other.' : ''}`;
-    registry.tension = { mode, res };
+    if (mode === 'single') {
+      if (ft < 0.3) out.innerHTML += ' A weft this slack leaves loopy edges (typical).';
+      else if (ft > 0.7) out.innerHTML += ' A weft this tight pulls the edges in (typical).';
+    } else if (Math.abs(bal) > 0.05) out.innerHTML += ` Joined, the fabric cups toward the ${bal > 0 ? 'upper' : 'lower'} (tighter) layer; a tube goes oval (typical).`;
+    // cross-section of the two layers once joined: flat webbing cups toward the tighter layer, a tube
+    // goes oval. Drawn to show the direction, not the amount.
+    {
+      const W1 = WEFT[1], W2 = WEFT[2], cy = 52 + 26 * bal, e = 5;
+      const arc = (dy, w) => `<path d="M24,${52 + dy} Q86,${f1(cy + dy)} 148,${52 + dy}" fill="none" stroke="${w.color}" stroke-width="2.4"${dashAttr(w.dash)}/>`;
+      let xb = arc(-e, W1) + arc(e, W2);
+      xb += `<path d="M24,${52 - e} V${52 + e} M148,${52 - e} V${52 + e}" stroke="${COL.ink2}" stroke-width="1.4"/>`;
+      const rx = 34 * (1 + 0.32 * Math.abs(bal)), ry = 34 * (1 - 0.32 * Math.abs(bal));
+      xb += `<path d="M${f1(232 - rx)},52 A${f1(rx)},${f1(ry)} 0 0 1 ${f1(232 + rx)},52" fill="none" stroke="${W1.color}" stroke-width="2.4"/>`;
+      xb += `<path d="M${f1(232 + rx)},52 A${f1(rx)},${f1(ry)} 0 0 1 ${f1(232 - rx)},52" fill="none" stroke="${W2.color}" stroke-width="2.4"${dashAttr(W2.dash)}/>`;
+      xb += txt(86, 104, 'flat, joined at the edges', { size: 9, anchor: 'middle' }) + txt(232, 104, 'tube', { size: 9, anchor: 'middle' });
+      xb += txt(145, 12, 'upper: weft 1 (solid) \u00b7 lower: weft 2 (dashed)', { size: 9, anchor: 'middle' });
+      xs.setAttribute('viewBox', '0 0 290 112');
+      xs.innerHTML = xb;
+    }
+    registry.tension = { mode, res, bal, ft };
   };
   [wIn, fIn, bIn].forEach(x => x.addEventListener('input', draw));
-  modeBtns.forEach(b => b.addEventListener('click', () => { mode = b.dataset.nwTmode; bWrap.hidden = mode === 'single'; setPressed(modeBtns, x => x.dataset.nwTmode === mode); draw(); }));
+  modeBtns.forEach(b => b.addEventListener('click', () => { mode = b.dataset.nwTmode; bWrap.hidden = mode === 'single'; xsWrap.hidden = mode === 'single'; setPressed(modeBtns, x => x.dataset.nwTmode === mode); draw(); }));
   draw();
 }
 
@@ -461,33 +525,33 @@ function vsDraw(t) {
   const panel = (ox, kind) => {
     let s = '', warps = '', patches = '';
     const X = i => ox + 40 + i * P, fell = top + 36;
-    for (let i = 0; i < N; i++) warps += `<rect x="${X(i) - 3}" y="${top}" width="6" height="200" fill="${COL.bg}" stroke="${COL.ink2}" stroke-width="0.9"/>`;
+    for (let i = 0; i < N; i++) warps += `<rect x="${X(i) - 3}" y="${top}" width="6" height="200" fill="${COL.bg}" stroke="${WARP}" stroke-width="0.9"/>`;
     const picksDone = kind === 'shuttle' ? n : 2 * n;
     const ys = k => fell + 12 + (picksDone - 1 - k) * pitch;
     let wefts = '';
     for (let k = 0; k < picksDone && ys(k) < 236; k++) {
       const y = ys(k);
-      wefts += `<path d="M${X(0) - 8},${f1(y)} H${X(N - 1) + 8}" stroke="${COL.indigo}" stroke-width="2.4"/>`;
+      wefts += `<path d="M${X(0) - 8},${f1(y)} H${X(N - 1) + 8}" stroke="${COL.plum}" stroke-width="2.4"/>`;
       if (kind === 'shuttle') {
         const right = k % 2 === 0;
-        if (k + 1 < picksDone && ys(k + 1) > top) wefts += `<path d="M${right ? X(N - 1) + 8 : X(0) - 8},${f1(y)} q${right ? 7 : -7},${-pitch / 2} 0,${-pitch}" fill="none" stroke="${COL.indigo}" stroke-width="2.4"/>`;
+        if (k + 1 < picksDone && ys(k + 1) > top) wefts += `<path d="M${right ? X(N - 1) + 8 : X(0) - 8},${f1(y)} q${right ? 7 : -7},${-pitch / 2} 0,${-pitch}" fill="none" stroke="${COL.plum}" stroke-width="2.4"/>`;
       } else {
-        if (k % 2 === 1 && k + 1 < picksDone) wefts += `<path d="M${X(0) - 8},${f1(y)} q-7,${-pitch / 2} 0,${-pitch}" fill="none" stroke="${COL.indigo}" stroke-width="2.4"/>`;
-        if (k % 2 === 0) wefts += `<ellipse cx="${X(N - 1) + 16}" cy="${f1(y + 6)}" rx="5" ry="9" fill="none" stroke="${COL.indigo}" stroke-width="2"/>`;
+        if (k % 2 === 1 && k + 1 < picksDone) wefts += `<path d="M${X(0) - 8},${f1(y)} q-7,${-pitch / 2} 0,${-pitch}" fill="none" stroke="${COL.plum}" stroke-width="2.4"/>`;
+        if (k % 2 === 0) wefts += `<ellipse cx="${X(N - 1) + 16}" cy="${f1(y + 6)}" rx="5" ry="9" fill="none" stroke="${COL.plum}" stroke-width="2"/>`;
       }
     }
-    for (let i = 0; i < N; i++) for (let k = 0; k < picksDone && ys(k) < 236; k++) { const pk = kind === 'shuttle' ? k : Math.floor(k / 2); if ((i + pk) % 2) patches += `<path d="M${X(i) - 5},${f1(ys(k))} h10" stroke="${COL.indigo}" stroke-width="2.4"/>`; }
+    for (let i = 0; i < N; i++) for (let k = 0; k < picksDone && ys(k) < 236; k++) { const pk = kind === 'shuttle' ? k : Math.floor(k / 2); if ((i + pk) % 2) patches += `<path d="M${X(i) - 5},${f1(ys(k))} h10" stroke="${COL.plum}" stroke-width="2.4"/>`; }
     s = `<g>${wefts}${warps}${patches}</g>`;
     // the carrier in flight
     if (kind === 'shuttle') {
       const dir = n % 2 === 0 ? 1 : -1, x = dir > 0 ? lerp(X(0) - 30, X(N - 1) + 30, ease(f)) : lerp(X(N - 1) + 30, X(0) - 30, ease(f));
       s += `<path d="M${f1(x - 16)},${fell - 10} Q${f1(x)},${fell - 18} ${f1(x + 16)},${fell - 10} Q${f1(x)},${fell - 2} ${f1(x - 16)},${fell - 10} Z" fill="${COL.raised}" stroke="${COL.ink2}" stroke-width="1.2"/>`;
-      s += `<path d="M${dir > 0 ? X(0) - 8 : X(N - 1) + 8},${fell} L${f1(x)},${fell - 10}" stroke="${COL.indigo}" stroke-width="1.6"/>`;
+      s += `<path d="M${dir > 0 ? X(0) - 8 : X(N - 1) + 8},${fell} L${f1(x)},${fell - 10}" stroke="${COL.plum}" stroke-width="1.6"/>`;
       s += txt(ox + 40 + w / 2, 22, 'SHUTTLE LOOM &middot; 1 pick a pass', { size: 9.5, anchor: 'middle', fill: COL.ink, ls: '0.06em' });
     } else {
       const k2 = f < 0.5 ? ease(f * 2) : 1 - ease((f - 0.5) * 2), x = lerp(ox + 6, X(N - 1) + 22, k2);
       s += `<path d="M${ox},${fell - 12} H${f1(x)}" stroke="${COL.ink2}" stroke-width="3.2" stroke-linecap="round"/>`;
-      if (x > X(0)) s += `<path d="M${X(0) - 8},${fell - 7} H${f1(x)} M${X(0) - 8},${fell - 13} H${f1(x)}" stroke="${COL.indigo}" stroke-width="2"/>`;
+      if (x > X(0)) s += `<path d="M${X(0) - 8},${fell - 7} H${f1(x)} M${X(0) - 8},${fell - 13} H${f1(x)}" stroke="${COL.plum}" stroke-width="2"/>`;
       s += txt(ox + 40 + w / 2, 22, 'NEEDLE LOOM &middot; 2 picks a pass', { size: 9.5, anchor: 'middle', fill: COL.ink, ls: '0.06em' });
     }
     return s;
@@ -537,7 +601,7 @@ function mountCalc(root) {
     for (let k = 0; k < S; k++) {
       const w = R * scale;
       b += `<rect x="${f1(x)}" y="10" width="${f1(w)}" height="22" fill="${COL.raised}" stroke="${COL.petrol}"/>`;
-      if (levels === 2) b += `<rect x="${f1(x + 3)}" y="35" width="${f1(w)}" height="8" fill="none" stroke="${COL.plum}" stroke-dasharray="4 2"/>`;
+      if (levels === 2) b += `<rect x="${f1(x + 3)}" y="35" width="${f1(w)}" height="8" fill="none" stroke="${WEFT[2].color}" stroke-dasharray="4 2"/>`;
       x += w + 12 * scale;
     }
     b += txt(10, 62, `${S} space${S > 1 ? 's' : ''} &times; ${R} mm = ${total} mm of reed${levels === 2 ? ' · two tapes per space, one above the other (the lower one dashed)' : ''}`, { size: 10, fill: COL.ink });
@@ -552,19 +616,41 @@ function mountCalc(root) {
 }
 
 // ------------------------------------------------------------------------------------------------
+// the 3D views load only when the browser has WebGL; without it the 2D drawings are the figures
+const hasWebGL = () => { try { const c = document.createElement('canvas'), gl = c.getContext('webgl2') || c.getContext('webgl'); if (!gl) return false; gl.getExtension('WEBGL_lose_context')?.loseContext(); return true; } catch (e) { return false; } };
+function mount3D(root) {
+  if (!hasWebGL()) { registry.has3d = false; return; }
+  registry.ready3d = import('./narrow-webbing-3d.js').then(m => {
+    const cyc = $(root, '[data-nw="cycle"]'), pl = $(root, '[data-nw="planes"]'), dbl = $(root, '[data-nw="double"]');
+    if (cyc) m.mountLoom3D(cyc, lay(), registry);
+    if (dbl) m.mountLoom3D(dbl, lay(), registry, { key: 'double' });
+    if (pl) m.mountBand3D(pl, registry);
+    registry.has3d = true;
+    registry.cycle?.redraw(); registry.planes?.redraw(); registry.double?.redraw();
+  }).catch(e => { registry.has3d = false; registry.err3d = String(e); });
+}
 export function mountNarrowWebbing(root = document) {
   mountAnatomy(root);
   mountMachine(root);
   mountCycle(root);
+  mountKey(root);
   mountEdges(root);
   mountMinis(root);
   mountVariants(root);
   mountDouble(root);
+  mountBand(root);
   mountTension(root);
   mountVs(root);
   mountExamples(root);
   mountCalc(root);
-  mountGlossary(root, '.nw-defs dt,.nw-ask,.nw-modes,.km-legend');
+  // slow it down, zoom in, name it: speed and step on every animation, zoom on every drawing, a name
+  // for whatever yarn or part is under the pointer
+  mountPlayback(root, { machine: '[data-nw="machine"]', cycle: '[data-nw="cycle"]', double: '[data-nw="double"]', vs: '[data-nw="vs"]', planes: '[data-nw="planes"]', relief: '[data-nw="relief"]' });
+  const FIGS = '.km-fig[data-nw], [data-nw="systems"], [data-nw="variants"]';
+  mountZoom(root, FIGS);
+  mountNames(root, FIGS);
+  mountGlossary(root, '.nw-defs dt,.nw-ask,.nw-modes,.km-legend,.nw3d,.nw-zoombar,.nw-speed');
+  mount3D(root);
   return registry;
 }
 export const _test = { cycleState, lay, tapeRate, crimpShare, DW_MODES, stageOf };

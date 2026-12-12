@@ -13435,22 +13435,148 @@ How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`
 ## `/narrow-webbing` — Field Notes No. 11, "Pick by Pick" (pointer only)
 
 How narrow-fabric needle looms make webbing (`narrow-webbing.html`, `narrow-webbing.css`, `narrow-webbing.js`,
-`narrow-webbing-engine.js`). Built from Eva's content brief (the claude.ai project doc
+`narrow-webbing-engine.js`, `narrow-webbing-band.js` for §07–§10, `narrow-webbing-3d.js` for the 3D views). Built from Eva's content brief (the claude.ai project doc
 `claude/narrow-webbing-field-note-brief.md`); the companion to No. 10, whose stylesheet it loads and whose latch needle
 (`needleMarkup`), player (`makePlayer`/`bindPlay`) and glossary (`mountGlossary`, now exported with an extra-skip
 argument) it imports, never copies.
 - **One model, three views.** `cycleState(T)` (engine) is the one owner of a weaving cycle: 7 stages over 0–360° (shed
-  opens, needle enters, latch catches, needle withdraws, beat-up, shed change, knit; timing simplified). `topView()`,
+  opens, needle enters, latch catches, needle withdraws, KNIT, beat-up, shed change; timing simplified — the knit
+  moved before the beat-up on Dec 8, see the latch-needle bullet below). `topView()`,
   `sliceView()` (cut along one end; its x IS the top view's y) and `frontView()` draw it, so a scrubber drives synced
   pictures of one state. A hairpin's two legs share one shed; leg 2 lies nearer the fell; the insertion edge turns leg 2
   into the next leg 1; the far edge chains each tip through the last.
-- **Colour (rules 6–7).** Warp: ink outline, ground fill. Weft 1 indigo solid, filled dots; weft 2 plum DASHED, hollow
-  dashed dots; binder mint dotted. Every figure that draws weft 2 names it in words; the gate holds all of it.
-- **§6b draws only mode 1 (two separate tapes).** Modes 2–5 render a TODO in all three views and say so: Eva is
-  confirming which double-weft variant her vendor diagram shows (§6a's open question). Do not guess them. The vendor
-  diagram is a reference, never an asset (not embedded, traced or committed).
-- **"(typical; verify)" claims** were kept only where a public source could be cited (from search excerpts: the hosts
-  were unreachable from the session), else cut — the list is in the body of evawm898/Portfolio-Site#589 and the cuts are in the copy.
+- **Colour (Eva, Dec 8; rule 6).** Warp: PETROL outline, ground fill (`WARP` in the engine). Weft 1 PLUM solid, filled
+  dots; weft 2 INDIGO dashed, hollow dashed dots; binder mint dotted. Highlights are INK, never petrol (a petrol highlight
+  reads as warp). One colour key under Diagram A (`[data-nw-key]`). Every figure that draws weft 2 names it in words; the
+  gate holds all of it.
+- **§04's four cards are four WHOLE tapes, each naming its LEFT and RIGHT edge** (Eva, Dec 8: the three systems plus the
+  shuttle/shuttleless box read as one confusing set). Three needle-loom systems, then a SHUTTLE-LOOM tape (dashed card,
+  "a different machine, for comparison", woven at both edges: topView's `edgeRight: 'turn'` + `shuttle`). The honest card
+  says shuttle vs shuttleless is the choice of machine, not an edge you pick on a needle loom.
+- **§6b draws modes 1 and 2.** Mode 2 is the BOUND DOUBLE LAYER, answered by Eva's own reference notes (Dec 8): the
+  test is the relaxed band, not the yarn count. Single weft: every pick in ONE plane, the warp interlacing round it, one
+  needle. Double weft: face picks and back picks at two heights, a face warp and a back warp, and a BINDING WARP locking
+  them; ONE FORKED needle laying a face pick and a back pick together every cycle, stacked one over the other (Dec 9).
+  `boundSlice()` / `boundFront()` (band module) draw it.
+  Modes 3–5 still render a TODO; do not guess them. Any vendor diagram is a reference, never an asset.
+- **§07–§10 follow one hypothetical elastic band** (Eva, Dec 8: single vs double weft, how many yarns impact what, what
+  density and tension do and how tension makes pattern are "vitally important"). Built from her reference notes as
+  GENERAL behaviour, every claim marked typical, every number illustrative: NO sample ID, maker, product or project name,
+  and no figure copied from a construction (the illustrative end density was moved off a value that reproduced one).
+  §07 Animation 4 (one plane or two; density; fuzzy/crisp and stretch gauges; a woven loop needs double weft). §08
+  Diagram D (yarn systems across the band; fixed needle capacity: loops take ends from the ground). §09 Diagram E (the
+  pick grid: cell = ends wide x picks long, density turns picks into mm; a pill steps on it; zones; weight is a density
+  check, not tension). §10c Animation 6 (elastic woven stretched pulls the band short and the figure yarn stands up; more
+  weft tension, taller pill; packed tight, no pill; loose, patchy) and §10d Diagram F (taper: needles in + weft tension,
+  abrupt 1–2 mm or the whole band, ruffles past about a seventh of the width, taper before the pills). The source notes
+  themselves are never committed.
+- **3D (Eva, Dec 8: "move and zoom into specific things", like the knitting page).** `narrow-webbing-3d.js` loads only
+  when the browser has WebGL (three.js from `dress/vendor` via the page's import map, as PR #600 does on the knitting
+  page; that module is not imported, since #600 is unmerged); the 2D figures stay and are the fallback. Two views, each
+  with orbit (drag), zoom (wheel / pinch), pan, named camera stops and Reset: Animation 1's LOOM, drawn from the same
+  `cycleState` its player hands over (`registry.cycle3d`), and §07's BAND structure, from Animation 4's state
+  (`registry.planes3d`). The weft needle is curved to the arc its tip runs on (through rest and full insertion, bowing
+  toward the reed). Materials are per view (a material belongs to one WebGL context). The label layer must keep figure
+  SVG styles off it (`.nw3d .nw3d__labels`): an opaque background there hid the whole band view. Machine videos Eva
+  shares are reference only and are never committed.
+- **Double weft gets the loom treatment (Eva, Dec 8): Animation 2 has its own 3D loom, from the SAME builder as
+  Animation 1** (`loomSetup(mode, L)` in narrow-webbing-3d.js: LAYERS, heald FRAMES, ENDS, CHAINS; `mountLoom3D(el, L,
+  registry, { key: 'double' })`, driven by the §6b player through `registry.doubleDraw(st, 'dw1' | 'dw2')`).
+  **Both modes use ONE FORKED weft needle (Eva's loom video, Dec 9: "it should follow the video")**: two blades at
+  nY ±DL, extended EXT behind the eye and joined by a bridge (a solid in the clearance), swinging together every cycle,
+  each with its own eye and weft. The machine's upper blade leads a little; here LEAD is 0 (an offset broke the shared
+  central path) and the hook takes the upper tip a few degrees after the lower one (164–172° against 150–168°). Mode 1:
+  one heald with two eyes per position, two latch needles. Mode 2: BOTH picks every cycle through a THREE-LEVEL shed
+  (face ends TOP/MID, back ends MID/BOT, binding warps over / under / between), and ONE latch needle knits the two tips
+  together as one DOUBLED loop: both strands built from one central path (`centralLoop`, `strandOf`, a
+  rotation-minimising ribbon, ±PLY), the wefts finer (FR2) so the pair fits the throat. That chain and the binding warps
+  are the two places the layers are tied together. **Known: the upper strand's late catch brushes the held doubled loop
+  for about 1.5° a cycle (worst −0.13 at 529°), recorded, not tuned away.** Modes 3–5 hide the 3D view and say so. A
+  single-weft build is the same build with one layer: `clearance.mjs` reads the same smallest gap before and after.
+- **No stripes in 3D (Eva, Dec 8: "weird stripes on the teal yarn").** The binding warp is a solid LIGHTER petrol and
+  weft 2 a solid indigo; a dashed tube read as stray stripes. The 2D drawings keep their dashes. The band's unwoven warp
+  runs straight past the last pick laid. With a woven loop, binding warps cross over the face at each foot of the loop
+  ("Loop foot" stop); inside the loop they stay between the layers. Play / speed / step / scrub sit right by each 3D view
+  (above the drawings), so the 3D can be paused while it is in view.
+- **No yarn passes through another (Eva, Dec 8; read the 3D module's header before touching its geometry).** A warp end
+  is a curve y(z) in its own plane, a base PUSHED clear of every weft point and of the needle near that plane (a circle
+  of the summed radii plus a margin, to the side the weave puts it on); the weft is ONE continuous yarn; the chain loops
+  interlock by the chain law below, never by sharing space; the weft needle is a thin upright blade with a ring eye the
+  hairpin passes through, and the caught loop dips under the blade while it is over the loop. `clearance()` measures it
+  on the drawn centrelines: `node tools/narrow-webbing-proto/clearance.mjs --step 1` sweeps two cycles every degree,
+  latch on and off, and the band at every setting (0 overlaps; smallest gap 0.0135 loom, 0.003 band). A dashed 3D yarn
+  is ONE tube coloured in runs, never cut tubes (open ends read as chevrons); yarn ends are capped; weft pieces overlap
+  by one sample so the joins have no seam. Every mesh carries a name: hover names it, a click picks it out and fades the
+  rest (`registry.loomView` / `bandView`; `loomPartAt` / `bandPartAt` are test chrome).
+- **The knitted edge LOCKS, and it is measured (Eva, Dec 8: "what is locking into each other?").** On the latch needle a
+  loop's head lies OVER the stem and slides off over the hook at the knit, so the older loop's head lies OVER the newer
+  loop's two legs and the newer loop's feet cross OVER its near leg. Loops are narrow at the feet and wide at the head
+  (`A_N` / `A_S`), legs low, feet and heads high; the chain hangs below the weft needle's path near the needle
+  (`chainY`, `CHAIN_DROP`) and the latch needle sits under it. The 2D chain draws bodies first, then feet.
+  **The certificate is `threads(A, B)`, NOT a linking number**: a loop whose two legs both pass through a ring, closed
+  along the edge, is a clasp and links 0 whether or not it is knitted through (the first gate asserted 1 and was wrong).
+  `threads` counts B's segments crossing A's centroid fan: each loop's legs pass through the loop before 2 times, loops
+  two apart 0 (`loomLock` / `doubleLock`; the reverse count is reported, not judged — a centroid fan is not a fair
+  surface on mode 2's non-flat face/back loops). A "How the loops lock" stop looks down on it with labels.
+- **The latch needle is as on the machine (Eva, Dec 8, from her own loom video — reference only, never committed).** It
+  lies along the far edge, HOOK TOWARD THE REED, stem and holder toward the cloth (the first build had it turned round).
+  It rests at `Hk = F − 1.2Q` holding the newest loop, reaches forward past the weft's path while the weft needle comes
+  in (the old loop goes back over the latch onto the stem and is held at `hold`, just on the reed side of the new
+  weft), catches by drawing back a little, and KNITS by drawing back to `Hk` (the old loop slides over the closed latch
+  and off the hook). **So the knit comes BEFORE the beat-up, and that is topology, not taste**: a loop drawn back
+  through the last one has its head on the cloth side of it; the beat-up then carries the new pick to the fell so every
+  finished head points back at the needle (the chain law). Stages: 4 withdraws 160–200, 5 Knit 200–230, 6 Beat-up,
+  7 Shed change 280–360. **The old loop stays on the reed side of the new loop's legs from the reach to the end of the
+  beat-up** (`held` rides with the pick by a fixed ratio), its own legs either side of them, its head high over them and
+  falling early past them so the new foot runs cross over its legs: every way of sweeping the new pick THROUGH the old
+  loop collided in 3D, measured, because a half-arc ring cannot pass a vertical drop. That needed room: the weft
+  needle's line is `Ys` 184 and the reed rests at 140. The catch moves the tip down a little (clear of the blade and
+  eye), across, down inside the old loop, then along under its head. Clearance at one-degree steps: loom 0.033, double
+  0.014, no overlaps. The gate holds the orientation, the reach past the weft, the knit finished before beat-up, and the
+  stage order.
+- **The loop SITS IN THE HOOK, and the latch needle is steel the clearance measures (Eva, Dec 9: "the knit loops dont
+  sit in the latch hook").** Before this the 3D needle was in NO solid list, so the loops floated over it and nothing
+  could say so. Now: the needle is `LN` in its own frame (origin on the stem's axis under the middle of the hook's
+  throat; stem `SR` 0.10, hook bent round the throat at `HR` 0.34, tube `HT` 0.06; the closed latch runs from its pivot
+  to the hook's tip and shuts the throat), `latchNeedleDist` is its distance field, and every chain's needle is a solid
+  in `clearance()`. `latchY = yd − CHAIN_H − HR`, so a loop's head at its chain's LOW level crosses the throat. The loop
+  in the hook stays low (the held loop until 120, the new loop from the catch on) and NARROW until the beat-up opens it
+  (`spread`); the old loop lifts on the stem (+0.07) and clears the hook top during the knit and the beat-up (+0.25 /
+  +0.2). **The catch moved forward to `legs0 − 28`** (it was −14.5): at −14.5 the old loop at `hold` was 0.3 behind the
+  throat, where no latch fits; now it waits behind the open latch (hook, latch, old loop, new legs, fell). Latch opens
+  50–62, closes 200–207. A yarn brushing the steel is pushed out along the distance gradient. Gate: `loomThroat()` —
+  at rest and after the knit the yarn crosses the throat's middle within 0.06, and at the catch the old loop is behind
+  the latch's end; the loom clearance names the latch needle. **And three blocks of the page gate's 3D section had
+  NEVER RUN**: they tested `if (!phone)` where `phone` is the outer helper FUNCTION (truthy), not the per-width boolean
+  of the 2D loop — so the loom/band clearance, the double-weft clearance and "pointing names it" were silently skipped
+  while the summary said all checks passed. `!phone(w)` now; seven checks appeared (287). A check that never prints
+  is not a pass: grep for its line.
+- **A loop is on the needle the WHOLE cycle (Eva, Dec 9: "it doesn't stay in the hook the entire way").** The needle
+  reaches forward only as far as the catch needs (`reach = legs0 − 30`, was −38), so the old loop slides back no further
+  than just past the open latch (1.65–1.85 along the needle, latch end 1.54; was 2.65). There it lies ON the stem
+  (`ay + 0.41`, touching) with its legs draped down either side (`chainLoop`'s `dip`), and the new loop's legs dip under
+  its head beside the stem until the knit lifts it over the hook. Gate: `loomOnNeedle()` — the gap from the steel to
+  the nearest chain loop stays under 0.1 at every 5° of the cycle. **Why the loop does not truly wrap the stem:** the
+  chain lies above the needle, so a loop over the stem is draped, not encircled. Hanging the chain below the needle was
+  built and measured (CHAIN_DROP 2.32) and is NOT consistent: the withdrawing weft needle carries leg 2 from above over
+  the new loop's own near leg, while the lock needs the new feet under the old legs — the yarn would pass through
+  itself (clearance −0.2 at 160–170°). A true wrap needs the needle above the cloth and a different chain law.
+- **Every 3D view has its own Pause / Play on its bar** (Eva, Dec 9), a mirror of the figure's Play button
+  (`mountPlayback` adds `[data-nw-play3d]`); the figure's button stays the one owner of playback.
+- **See through (Eva, Dec 8).** Every 3D view has toggles that draw a group (warp, binding warp, each weft, steel)
+  see-through at opacity 0.16 (`material.userData.grp`, `v.setGhost`); a stop may set them, Reset clears them.
+- **Slow it down, zoom in, name it (Eva, Dec 8): `narrow-webbing-view.js`.** Speed (¼× ½× 1×) and step (one twelfth of a
+  second at full speed; a step pauses) next to every Play; the 3D follows. Every 2D drawing zooms on its OWN viewBox
+  (buttons, double-click, pinch, ctrl+wheel; drag to move): `svg.setAttribute` is wrapped per drawing so a viewBox the
+  drawing sets for itself (Diagram B's stations) becomes the base the zoom crops, and Fit gives it back exactly. A tip
+  names whatever yarn or part is under the pointer (`nameOf`: the drawing's data-* first, the key colour after).
+- **"(typical; verify)" claims are KEPT, marked `<span class="nw-typ">typical</span>`** (Eva, Dec 8: the first build cut
+  seven for want of a second source and she wanted them back); the sources section says what the marker means. Cited
+  claims stay cited. Do not cut a useful typical claim for want of a source; mark it.
+- **The page is always a hypothetical, generic narrow webbing, elastic or band.** Eva's sample learnings may be drawn and
+  animated as general behaviour, but the page never names or points to her samples, a vendor diagram, or her.
 - Gate: `NODE_PATH=/opt/node22/lib/node_modules node tools/narrow-webbing-proto/verify-page.mjs` (1280 and 390: playback,
-  reduced motion, paired dots in the slice, latch-off failure, mode TODOs, colour cues, calculator, glossary).
+  reduced motion, paired dots in the slice, latch-off failure, mode 2 and the mode TODOs, §07–§10's figures, colour cues,
+  calculator, glossary, speed / step / zoom / names, and in 3D the clearance over a cycle and picking a part; it scrolls
+  instantly, since a smooth scroll down this long page outlasts its settle).
   Screenshots: `node tools/narrow-webbing-proto/shoot.mjs <dir>` (each hero at start / beat-up / shed change). Not in CI.

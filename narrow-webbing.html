@@ -11,6 +11,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script type="importmap">
+{ "imports": {
+    "three": "./dress/vendor/three.module.js",
+    "three/addons/controls/OrbitControls.js": "./dress/vendor/controls/OrbitControls.js"
+} }
+</script>
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="styles.css">
 <link rel="stylesheet" href="textile-101.css">
@@ -45,6 +51,7 @@
       <ul class="km-families">
         <li><b>Single weft:</b> one weft needle per tape. Sections 01&ndash;05.</li>
         <li><b>Double weft:</b> two weft needles per tape, and what they buy you: speed, two layers, tubes, slots and mixed wefts. Section 06.</li>
+        <li><b>Building an elastic band:</b> single against double weft on a band, where each yarn goes, pick density and tension, and how tension makes pattern. Sections 07&ndash;10.</li>
       </ul>
       <p class="km-summary__sub">The companion to <a href="knitting-machines.html">Field Notes No. 10, Needle by Needle</a>: the latch needle on this page is the one drawn there. Each section assumes only what came before it.</p>
     </div>
@@ -58,11 +65,14 @@
         <li><a href="#edges"><span class="n">04</span>Edges</a></li>
         <li><a href="#single-weft"><span class="n">05</span>Single Weft</a></li>
         <li><a href="#double-weft"><span class="n">06</span>Double Weft</a></li>
-        <li><a href="#tension"><span class="n">07</span>Tension</a></li>
-        <li><a href="#shuttle"><span class="n">08</span>Shuttle Loom vs. Needle Loom</a></li>
-        <li><a href="#examples"><span class="n">09</span>Examples</a></li>
-        <li><a href="#reading-a-spec"><span class="n">10</span>Reading a Needle-Loom Spec</a></li>
-        <li><a href="#glossary"><span class="n">11</span>Glossary</a></li>
+        <li><a href="#band-weft"><span class="n">07</span>Single or Double Weft on a Band</a></li>
+        <li><a href="#yarns"><span class="n">08</span>Yarn Systems</a></li>
+        <li><a href="#density"><span class="n">09</span>Pick Density</a></li>
+        <li><a href="#tension"><span class="n">10</span>Tension</a></li>
+        <li><a href="#shuttle"><span class="n">11</span>Shuttle Loom vs. Needle Loom</a></li>
+        <li><a href="#examples"><span class="n">12</span>Examples</a></li>
+        <li><a href="#reading-a-spec"><span class="n">13</span>Reading a Needle-Loom Spec</a></li>
+        <li><a href="#glossary"><span class="n">14</span>Glossary</a></li>
       </ul>
     </nav>
   </div>
@@ -83,6 +93,7 @@
         <figure class="nw-pair__slice"><figcaption class="km-figcap"><span class="km-figcap__t">Side slice</span> along the end you pick</figcaption><svg class="nw-slice" role="img" aria-label="The same tape cut along one warp end, seen from the side: each pick is a dot, and the warp passes over one pair of dots and under the next."></svg></figure>
       </div>
       <p class="km-readout" data-nw-out aria-live="polite"></p>
+      <ul class="km-legend nw-key" data-nw-key aria-label="Colour key for every drawing on this page"></ul>
     </div>
 
     <dl class="nw-defs">
@@ -100,7 +111,7 @@
       <h2><span class="km-n">02</span>The Machine, Back to Front</h2>
       <div class="tx-topic-copy">
         <p>One weaving head, from the side, simplified. The warp runs along the bottom of the drawing from the back of the machine to the take-off. The weft drops in from above. A third thread, the binder, has its own short path to the latch needle. Choose a station to zoom in.</p>
-        <p class="muted">Many needle looms carry several heads side by side, each weaving its own tape: the spec sheet calls them <b>spaces</b> (section 10).</p>
+        <p class="muted">Many needle looms carry several heads side by side, each weaving its own tape: the spec sheet calls them <b>spaces</b> (section 13).</p>
       </div>
     </div>
 
@@ -131,20 +142,21 @@
       <ol class="km-steps">
         <li><b>Shed opens.</b> The heald frames split the warp into an upper and a lower sheet.</li>
         <li><b>Weft needle enters.</b> It swings across from the insertion side with the weft through its eye. The weft trails behind it from the edge, so it now lies across the shed as a <b>loop</b> with two legs (US 671,624; US 4,577,665).</li>
-        <li><b>Latch needle catches.</b> At the far edge, just past the last warp end, the latch needle moves forward and its hook takes the tip of the weft loop (US 4,577,665).</li>
+        <li><b>Latch needle catches.</b> At the far edge, just past the last warp end, the latch needle lies along the edge with its hook toward the reed. While the weft needle swings in, it reaches forward past the weft&rsquo;s path; then it draws back a little and its hook takes the tip of the weft loop (US 4,577,665).</li>
         <li><b>Weft needle withdraws.</b> It goes back to the insertion side. The loop stays, held by the latch needle at one end and by the edge warp at the other.</li>
-        <li><b>Beat-up.</b> The reed swings forward and pushes both legs of the loop into the fell (US 4,577,665).</li>
+        <li><b>Knit.</b> The latch needle draws back toward the cloth, pulling the new loop through the previous loop, which is held back and slides off over the closed latch. One loop through the last, every cycle: a chain stitch along the far edge (US 3,996,971).</li>
+        <li><b>Beat-up.</b> The reed swings forward and pushes both legs of the loop into the fell, past the previous loop, which now sits round the new loop&rsquo;s legs (US 4,577,665).</li>
         <li><b>Shed change.</b> The frames swap. The ends that were up go down and the ends that were down go up, <b>locking the two legs in place</b>.</li>
-        <li><b>Knit.</b> The latch needle pulls the new loop back through the previous loop, which slides off over the closed latch. One loop through the last, every cycle: a chain stitch along the far edge (US 3,996,971).</li>
       </ol>
+      <p><b>What locks.</b> When the needle reaches forward, the previous loop slides back off the hook, over the opening latch, onto the needle's stem just behind it; it stays on the needle all the time. When the needle draws back, that loop slides up over the closed latch and off the hook, and the new loop is pulled through it. The beat-up then carries the new pick past it, so it comes to rest <b>over the new loop's two legs</b>, and the new loop's feet cross <b>over its leg</b>. So each loop is threaded through the one before and closed round by it: pull on the weft and the loops only grip tighter. Nothing holds the newest loop but the needle, which is why a cut chain can run back (<span class="nw-typ">typical</span>). In 3D, <b>How the loops lock</b> looks straight down on it with the warp see-through.</p>
     </div>
 
     <div class="km-fig nw-hero" data-nw="cycle">
-      <p class="km-figcap"><span class="km-figcap__t">Animation 1</span> One weaving cycle, from above and in side slice</p>
-      <div class="nw-pair__row">
-        <figure class="nw-pair__top"><div class="km-scroll"><svg class="nw-top" role="img" aria-label="Animation, from above: the shed opens, the weft needle swings in from the left carrying a hairpin of weft, the latch needle on the right takes its tip, the needle withdraws, the reed beats both legs into the fell, the shed changes and the latch needle pulls the new loop through the last one."></svg></div></figure>
-        <figure class="nw-pair__slice"><figcaption class="km-figcap"><span class="km-figcap__t">Side slice</span> along end 5</figcaption><div class="km-scroll"><svg class="nw-slice" role="img" aria-label="The same cycle cut along end 5: the end rises with its heald, the needle passes end-on through the shed with the two legs of the hairpin beside it, the reed pushes the pair of dots to the fell, and the end crosses over to the other side of them, locking them in."></svg></div>
-          <p class="km-cap">Watch the end cross over the new pair at <b>6 Shed change</b>: that crossing is what holds the hairpin in.</p></figure>
+      <p class="km-figcap"><span class="km-figcap__t">Animation 1</span> One weaving cycle, in 3D, from above and in side slice</p>
+      <div class="nw3d" hidden>
+        <div class="nw3d__view" data-nw3d-view="loom"><canvas role="img" aria-label="The needle loom in 3D: warp ends from the back through two heald frames and the reed to the fell; the weft needle swings in on an arc through the open shed carrying a hairpin of plum weft; the latch needle on the far side takes its tip and knits it into a chain; the reed beats the pair into the fell."></canvas><svg class="nw3d__labels" aria-hidden="true"></svg></div>
+        <div class="nw3d__bar"><div class="km-seg nw3d__stops" data-nw3d-stops role="group" aria-label="Camera: go to"></div><button type="button" class="km-btn" data-nw3d-labels aria-pressed="true">Labels</button><button type="button" class="km-btn" data-nw3d-reset>Reset view</button></div>
+        <p class="km-cap nw3d__how"><b>Drag</b> to turn &middot; <b>scroll or pinch</b> to zoom, right in to a single yarn &middot; <b>right-drag or two fingers</b> to move. <b>Point at</b> any yarn or part to name it; <b>click</b> it to pick it out (the rest fade). The buttons fly the camera to one part; <b>How the loops lock</b> looks down on the knitted edge. <b>See through</b> makes the warp, the weft or the steel parts see-through, so what is behind or under them shows. <b>Pause</b> on this bar stops it where it is. Play, the speed and step buttons, the scrubber and the stage buttons below drive it: it is the same cycle as the two drawings under it. No yarn passes through another: each end is kept clear of every pick and of the needle.</p>
       </div>
       <div class="km-controls">
         <button type="button" class="km-btn" data-nw-play aria-pressed="false">Play</button>
@@ -154,6 +166,11 @@
       <ol class="km-stagebar" data-nw-steps aria-label="Stages"></ol>
       <p class="km-readout" data-nw-cycle-out aria-live="polite"></p>
       <p class="km-alert" data-nw-cycle-msg hidden><b>&#x2715; No pick.</b> With the latch needle off, nothing holds the tip of the loop. The weft needle withdraws and drags the loop back out of the shed with it; the shed changes on nothing, and the tape doesn&rsquo;t grow.</p>
+      <div class="nw-pair__row">
+        <figure class="nw-pair__top"><div class="km-scroll"><svg class="nw-top" role="img" aria-label="Animation, from above: the shed opens, the weft needle swings in from the left carrying a hairpin of weft, the latch needle on the right takes its tip, the needle withdraws, the reed beats both legs into the fell, the shed changes and the latch needle pulls the new loop through the last one."></svg></div></figure>
+        <figure class="nw-pair__slice"><figcaption class="km-figcap"><span class="km-figcap__t">Side slice</span> along end 5</figcaption><div class="km-scroll"><svg class="nw-slice" role="img" aria-label="The same cycle cut along end 5: the end rises with its heald, the needle passes end-on through the shed with the two legs of the hairpin beside it, the reed pushes the pair of dots to the fell, and the end crosses over to the other side of them, locking them in."></svg></div>
+          <p class="km-cap">Watch the end cross over the new pair at <b>6 Shed change</b>: that crossing is what holds the hairpin in.</p></figure>
+      </div>
     </div>
 
     <aside class="km-box" id="double-pick" aria-labelledby="double-pick-h">
@@ -169,32 +186,35 @@
     <div class="tx-topic-head">
       <h2><span class="km-n">04</span>Edges: What the Latch Needle Is Really For</h2>
       <div class="tx-topic-copy">
-        <p>A needle-loom tape has two different edges. On the <b>insertion side</b> the weft simply turns round the edge warp end each cycle, so the edge looks woven (US 9,045,846). On the <b>far side</b> it ends in a knitted chain made from the weft loops, or from a helper thread (US 3,996,971; US 9,045,846).</p>
+        <p>Every tape has a left edge and a right edge, and on a needle loom the two are made differently. The <b>left edge</b> is the <b>insertion side</b>, where the weft needle comes in: each cycle the weft turns round the first warp end, so this edge looks woven (US 9,045,846). The <b>right edge</b> is the <b>far side</b>, where the latch needle waits: it knits the tips of the weft loops into a chain, or knits a separate binder thread round them (US 3,996,971; US 9,045,846).</p>
         <p class="muted">Follow the highlighted weft below: in from the turn on the left, across both legs, and into its link of the chain on the right.</p>
       </div>
     </div>
 
     <div class="km-fig nw-edges" data-nw="edges">
-      <p class="km-figcap"><span class="km-figcap__t">Diagram C</span> Both edges, zoomed, from above</p>
+      <p class="km-figcap"><span class="km-figcap__t">Diagram C</span> The two edges of one tape, zoomed, from above</p>
       <div class="nw-edges__row">
-        <figure><svg class="nw-edges__l" role="img" aria-label="The insertion-side edge, zoomed: each hairpin's return leg turns round the first warp end and becomes the next hairpin's first leg."></svg><figcaption class="km-cap"><b>Insertion side.</b> The weft turns round end 1: a woven edge.</figcaption></figure>
-        <figure><svg class="nw-edges__r" role="img" aria-label="The knitted edge, zoomed: each hairpin's tip is a loop pulled through the previous hairpin's tip, a chain stitch."></svg><figcaption class="km-cap"><b>Far side.</b> Each tip is pulled through the one before it: a chain.</figcaption></figure>
+        <figure><svg class="nw-edges__l" role="img" aria-label="The left edge, on the insertion side, zoomed: each hairpin's return leg turns round the first warp end and becomes the next hairpin's first leg."></svg><figcaption class="km-cap"><b>Left edge &middot; insertion side.</b> The weft turns round end 1: a woven edge.</figcaption></figure>
+        <figure><svg class="nw-edges__r" role="img" aria-label="The right edge, on the far side, zoomed: each hairpin's tip is a loop pulled through the previous hairpin's tip, a chain stitch."></svg><figcaption class="km-cap"><b>Right edge &middot; far side.</b> The latch needle pulls each tip through the one before it: a knitted chain.</figcaption></figure>
       </div>
       <div class="km-controls"><button type="button" class="km-btn" data-nw-edge-next>Follow the next weft</button></div>
     </div>
 
-    <h3 class="km-h3">Edge systems</h3>
-    <p class="km-copy km-dim">Müller groups its edge constructions into numbered weaving systems; systems I to V are described in Kipp&rsquo;s narrow-fabric weaving text, cited in US 7,066,214. Three that matter:</p>
+    <h3 class="km-h3">Four tapes, four pairs of edges</h3>
+    <p class="km-copy km-dim">Each card is one whole tape, left edge to right edge, with both edges named under it. The first three are choices on a needle loom: they change the edges and nothing in between. The fourth is a <b>shuttle loom</b>, a different machine with no latch needle, drawn only so you can compare. Müller numbers its needle-loom edge constructions as weaving systems; systems I to V are described in Kipp&rsquo;s narrow-fabric weaving text, cited in US 7,066,214.</p>
     <div class="km-rules nw-systems" data-nw="systems">
-      <div class="km-rulecard"><svg data-sys="self" role="img" aria-label="Self-knit edge: the weft tips alone form the chain."></svg><p class="km-rulecard__h">Self-knit (weft only)</p><p>Each weft loop is knitted through the previous one. No extra yarn (US 3,996,971; US 7,066,214 fig. 4, &ldquo;system I&rdquo;).</p></div>
-      <div class="km-rulecard"><svg data-sys="binder" role="img" aria-label="Binder thread edge: a separate mint dotted thread forms the chain, and the weft tips pass through its links."></svg><p class="km-rulecard__h">Binder / catch thread</p><p>A separate thread is laid into the latch needle&rsquo;s hook with each loop, and the latch needle knits the binder thread through the weft loops. The binder holds the edge; the weft loops just pass through (US 9,045,846; US 4,007,763 &ldquo;locking thread&rdquo;; US 7,066,214 fig. 3, &ldquo;system II&rdquo;).</p></div>
-      <div class="km-rulecard"><svg data-sys="both" role="img" aria-label="Knitted on both sides: a chain on the insertion side as well as on the far side."></svg><p class="km-rulecard__h">Knitted on both sides</p><p>Add a second knitting needle on the insertion side, so both edges look the same (US 7,066,214). Or insert weft from both sides with two contradirectional weft needles, with knitting needles on both edges (US 7,857,012).</p></div>
+      <div class="km-rulecard"><p class="nw-sys__loom">Needle loom</p><svg data-sys="self" role="img" aria-label="Needle loom, self-knit: woven left edge, and on the right a chain knitted from the weft tips alone."></svg><p class="km-rulecard__h">Self-knit &middot; system I</p><dl class="nw-edgepair"><div><dt>Left</dt><dd>woven: the weft turns round the edge end</dd></div><div><dt>Right</dt><dd>knitted chain, made from the weft itself</dd></div></dl><p>Each weft loop is knitted through the one before. No extra yarn (US 3,996,971; US 7,066,214 fig. 4).</p></div>
+      <div class="km-rulecard"><p class="nw-sys__loom">Needle loom</p><svg data-sys="binder" role="img" aria-label="Needle loom, binder thread: woven left edge, and on the right a separate mint dotted thread knitted into a chain, with the weft tips passing through its links."></svg><p class="km-rulecard__h">Binder thread &middot; system II</p><dl class="nw-edgepair"><div><dt>Left</dt><dd>woven: the weft turns round the edge end</dd></div><div><dt>Right</dt><dd>knitted chain, made from a separate binder thread</dd></div></dl><p>A binder (catch, or locking) thread is laid into the latch needle&rsquo;s hook with each loop and knitted into the chain; the weft tips just pass through it (US 9,045,846; US 4,007,763; US 7,066,214 fig. 3).</p></div>
+      <div class="km-rulecard"><p class="nw-sys__loom">Needle loom</p><svg data-sys="both" role="img" aria-label="Needle loom, knitted on both sides: a chain on the left edge as well as on the right."></svg><p class="km-rulecard__h">Knitted on both sides</p><dl class="nw-edgepair"><div><dt>Left</dt><dd>knitted chain</dd></div><div><dt>Right</dt><dd>knitted chain</dd></div></dl><p>A second knitting needle on the insertion side makes both edges match (US 7,066,214). Or weft goes in from both sides, with two weft needles and a knitting needle at each edge (US 7,857,012).</p></div>
+      <div class="km-rulecard nw-sys--other"><p class="nw-sys__loom">Shuttle loom &middot; a different machine, for comparison</p><svg data-sys="shuttle" role="img" aria-label="Shuttle loom: one pick at a time, each pick in its own shed, the weft turning round the edge end on both sides. No chain on either edge."></svg><p class="km-rulecard__h">Woven on both sides</p><dl class="nw-edgepair"><div><dt>Left</dt><dd>woven: the weft turns round the edge end</dd></div><div><dt>Right</dt><dd>woven: the weft turns round the edge end</dd></div></dl><p>The shuttle carries the weft across one way, then back the other, one pick each way, so it turns at both edges and nothing is knitted. Not an option on a needle loom; section 11 compares the two machines (Textile World, 2022).</p></div>
     </div>
 
     <aside class="km-box nw-honest" aria-labelledby="honest-h">
       <p class="km-box__eyebrow">The honest card</p>
-      <h3 class="km-box__h" id="honest-h">Why edges matter for webbing</h3>
-      <p class="nw-box__p">Shuttle-loom webbing has woven edges on both sides. One webbing maker writes that this spreads the load more evenly across the width than a knitted edge does (Textile World, 2022, Bally Ribbon Mills). That&rsquo;s a manufacturer&rsquo;s claim; we found no independent test data to put beside it.</p>
+      <h3 class="km-box__h" id="honest-h">Why the edges matter for webbing</h3>
+      <p class="nw-box__p">The line that matters is between the first three cards and the fourth. Every needle-loom (shuttleless) tape has at least one knitted edge; a shuttle-loom tape has none. So &ldquo;shuttle versus shuttleless&rdquo; isn&rsquo;t an edge you can choose on a needle loom: it&rsquo;s the choice of machine.</p>
+      <p class="nw-box__p">A knitted edge is a chain. Cut the chain and, like any chain stitch, it can run back and unravel, and the edge carries load differently than a woven edge does (<span class="nw-typ">typical</span>).</p>
+      <p class="nw-box__p">One webbing maker writes that woven edges on both sides spread the load more evenly across the width than a knitted edge does (Textile World, 2022, Bally Ribbon Mills). That&rsquo;s a manufacturer&rsquo;s claim; we found no independent test data to put beside it.</p>
       <p class="nw-box__p">Some specifications do keep the two apart. The military webbing standard PIA-W-4088 (formerly MIL-W-4088) lists <b>Class 1</b> as shuttle-loom webbing and <b>Class 1A</b> as shuttleless (needle-loom) webbing (PIA-W-4088; Bally Ribbon Mills).</p>
     </aside>
   </section>
@@ -219,12 +239,12 @@
           <button type="button" class="km-btn" data-nw-weave="basket" aria-pressed="false">Basket</button>
         </div>
         <div class="nw-mini__row"><svg class="nw-top" role="img" aria-label="The tape from above in the chosen weave."></svg><svg class="nw-slice" role="img" aria-label="The same tape in side slice: the end floats over and under pairs of picks."></svg></div>
-        <p class="km-cap">Whatever the heald frames can lift: up to about 20 frames on current needle looms (M&uuml;ller NF; M&uuml;ller NFM), and a jacquard head (up to 1,536 hooks) for free patterning (M&uuml;ller NFMJ). Narrow-fabric weavers list plain, twill, satin and basket weaves (Bally Ribbon Mills). Every pattern is set per <em>insertion</em>: both legs of one hairpin share one shed.</p>
+        <p class="km-cap">Whatever the heald frames can lift: up to about 20 frames on current needle looms (M&uuml;ller NF; M&uuml;ller NFM), and a jacquard head (up to 1,536 hooks) for free patterning (M&uuml;ller NFMJ). Narrow-fabric weavers list plain, twill, satin and basket weaves (Bally Ribbon Mills); rib and herringbone tapes are woven the same way, since they are only other lifting plans (<span class="nw-typ">typical</span>). Every pattern is set per <em>insertion</em>: both legs of one hairpin share one shed.</p>
       </div>
       <div class="km-fig nw-mini" data-nw="mini-stripes">
         <p class="km-figcap"><span class="km-figcap__t">b</span> Several wefts, one at a time</p>
-        <div class="nw-mini__row"><svg class="nw-top" role="img" aria-label="Stripes: two insertions of weft 1, indigo solid, then two of weft 2, plum dashed."></svg><svg class="nw-slice" role="img" aria-label="Side slice: pairs of filled indigo dots alternate with pairs of hollow dashed plum dots."></svg></div>
-        <p class="km-cap">A weft selector presents a different weft to the same needle on chosen picks, for stripes or for a stiff weft and a soft one (US 4,007,763; US 3,411,549). Still one weft per insertion: weft 1 (indigo, solid, filled dots), weft 2 (plum, dashed, hollow dots).</p>
+        <div class="nw-mini__row"><svg class="nw-top" role="img" aria-label="Stripes: two insertions of weft 1, plum solid, then two of weft 2, indigo dashed."></svg><svg class="nw-slice" role="img" aria-label="Side slice: pairs of filled plum dots alternate with pairs of hollow dashed indigo dots."></svg></div>
+        <p class="km-cap">A weft selector presents a different weft to the same needle on chosen picks, for stripes or for a stiff weft and a soft one (US 4,007,763; US 3,411,549). Still one weft per insertion: weft 1 (plum, solid, filled dots), weft 2 (indigo, dashed, hollow dots).</p>
       </div>
       <div class="km-fig nw-mini" data-nw="mini-layers">
         <p class="km-figcap"><span class="km-figcap__t">c</span> Two layers, one needle, half the rate</p>
@@ -267,20 +287,24 @@
       </table>
     </div>
     <div class="nw-variants" data-nw="variants">
-      <figure><svg data-var="pick" role="img" aria-label="Double pick: one needle seen end-on in one shed, with two filled indigo dots beside it."></svg><figcaption class="km-cap"><b>Double pick.</b> 1 needle, 1 weft, 2 legs.</figcaption></figure>
-      <figure><svg data-var="two-in-one" role="img" aria-label="Two wefts, one needle: one needle end-on in one shed, with two filled indigo dots and two hollow dashed plum dots."></svg><figcaption class="km-cap"><b>Two wefts, one needle.</b> 4 legs, one shed.</figcaption></figure>
+      <figure><svg data-var="pick" role="img" aria-label="Double pick: one needle seen end-on in one shed, with two filled plum dots beside it."></svg><figcaption class="km-cap"><b>Double pick.</b> 1 needle, 1 weft, 2 legs.</figcaption></figure>
+      <figure><svg data-var="two-in-one" role="img" aria-label="Two wefts, one needle: one needle end-on in one shed, with two filled plum dots and two hollow dashed indigo dots."></svg><figcaption class="km-cap"><b>Two wefts, one needle.</b> 4 legs, one shed.</figcaption></figure>
       <figure><svg data-var="levels" role="img" aria-label="Two levels: looking down the warp, ends at top, middle and bottom positions, needle 1 in the upper gap with weft 1, needle 2 in the lower gap with weft 2."></svg><figcaption class="km-cap"><b>Two levels.</b> Two sheds, one above the other.</figcaption></figure>
       <figure><svg data-var="zones" role="img" aria-label="Shared shed, two zones: one shed; needle 1 carries weft 1 the full width, needle 2 carries weft 2 across the middle only."></svg><figcaption class="km-cap"><b>Two needles, two zones.</b> One shed, two wefts.</figcaption></figure>
     </div>
-    <p class="nw-ask" data-nw-ask><b>? Open question.</b> Which of these rows does the vendor diagram show? It decides which mode below is the hero. Until then only mode 1 is drawn.</p>
+    <aside class="km-box nw-criterion" aria-labelledby="criterion-h">
+      <h3 class="km-box__h" id="criterion-h">The test that sorts single from double</h3>
+      <p class="nw-box__p">Not the number of yarns: a band can carry five yarn types and still be single weft. Lay the relaxed band on its side. If every pick lies in <b>one plane</b>, it is single weft. If the picks sit at <b>two heights</b>, face and back, held together by a binding warp, it is double weft, bound: mode 2 below, and the one sections 07&ndash;10 build on (<span class="nw-typ">typical</span>).</p>
+    </aside>
+    <p class="nw-ask" data-nw-ask>Modes 1 and 2 are drawn; modes 3&ndash;5 are described in this table and come next.</p>
 
-    <h3 class="km-h3" id="two-needles-two-sheds">6b &middot; Two needles, two sheds</h3>
+    <h3 class="km-h3" id="two-needles-two-sheds">6b &middot; One forked needle, two sheds</h3>
     <div class="km-prose">
-      <p>Double weft at two levels. Looking down the warp at the reed, the ends now sit in <b>three</b> positions, not two: top, middle and bottom. Each heald carries two ends, one above the other, so the warp forms two sheds, one above the other (M&uuml;ller NF&hellip;2x: &ldquo;each heald is fitted with 2 thread eyelets&rdquo;). Weft needle 1 (indigo, solid) goes through the upper gap and weft needle 2 (plum, dashed) through the lower gap, at the same moment. The same three-position warp is how double-shuttle looms made cargo webbing, with harnesses moving between top, middle and bottom (US 5,699,836).</p>
+      <p>Double weft at two levels. Looking down the warp at the reed, the ends now sit in <b>three</b> positions, not two: top, middle and bottom. Each heald carries two ends, one above the other, so the warp forms two sheds, one above the other (M&uuml;ller NF&hellip;2x: &ldquo;each heald is fitted with 2 thread eyelets&rdquo;). On the machine the two weft needles are one forked needle: two blades, one above the other, joined behind the shed, so they swing in and out together. The upper blade (plum, solid) goes through the upper gap and the lower blade (indigo, dashed) through the lower gap, at the same moment. The same three-position warp is how double-shuttle looms made cargo webbing, with harnesses moving between top, middle and bottom (US 5,699,836).</p>
     </div>
 
     <div class="km-fig nw-hero nw-dw" data-nw="double">
-      <p class="km-figcap"><span class="km-figcap__t">Animation 2</span> Two needles, two sheds &mdash; three views</p>
+      <p class="km-figcap"><span class="km-figcap__t">Animation 2</span> One forked needle, two sheds &mdash; three views</p>
       <div class="km-seg nw-modes" role="group" aria-label="Mode">
         <button type="button" class="km-btn" data-nw-mode="1" aria-pressed="true">1 Two separate tapes</button>
         <button type="button" class="km-btn" data-nw-mode="2" aria-pressed="false">2 Bound double layer</button>
@@ -288,10 +312,11 @@
         <button type="button" class="km-btn" data-nw-mode="4" aria-pressed="false">4 Slotted / cargo</button>
         <button type="button" class="km-btn" data-nw-mode="5" aria-pressed="false">5 Two wefts, two zones</button>
       </div>
-      <div class="nw-dw__grid">
-        <figure class="nw-dw__front"><figcaption class="km-figcap"><span class="km-figcap__t">Front view</span> down the warp, at the reed</figcaption><div class="km-scroll"><svg class="nw-front" role="img" aria-label="Looking down the warp: upper-tape ends (circles) and lower-tape ends (squares) at top, middle and bottom positions, and the two needles crossing the two gaps."></svg></div></figure>
-        <figure class="nw-dw__slice"><figcaption class="km-figcap"><span class="km-figcap__t">Side slice</span> along one heald&rsquo;s two ends</figcaption><div class="km-scroll"><svg class="nw-slice" role="img" aria-label="Side slice: paired filled indigo dots in a top row with the upper end around them, paired hollow dashed plum dots in a bottom row with the lower end around them."></svg></div></figure>
-        <figure class="nw-dw__top"><figcaption class="km-figcap"><span class="km-figcap__t">From above</span></figcaption><div class="km-scroll"><svg class="nw-top" role="img" aria-label="From above: two hairpins arrive at once, the upper tape's in indigo and the lower tape's in plum, dashed, drawn slightly offset beneath it; two latch needles knit two chains."></svg></div></figure>
+      <div class="nw3d" hidden>
+        <div class="nw3d__view" data-nw3d-view="double"><canvas role="img" aria-label="The double-weft needle loom in 3D. Both modes use one forked weft needle: two blades, one above the other, joined behind the shed and swinging in together every cycle. Mode 1: each heald carries an upper and a lower end, and two latch needles knit two edges: two separate tapes. Mode 2: a three-level shed; face ends weave the plum face picks, back ends the indigo back picks, light petrol binding warps cross between the layers, and one latch needle knits both weft tips together into one chain of doubled loops."></canvas><svg class="nw3d__labels" aria-hidden="true"></svg></div>
+        <p class="km-cap" data-nw3d-todo hidden>This mode is not drawn in 3D yet; section 6a describes it in words.</p>
+        <div class="nw3d__bar"><div class="km-seg nw3d__stops" data-nw3d-stops role="group" aria-label="Camera: go to"></div><button type="button" class="km-btn" data-nw3d-labels aria-pressed="true">Labels</button><button type="button" class="km-btn" data-nw3d-reset>Reset view</button></div>
+        <p class="km-cap nw3d__how"><b>Drag</b> to turn &middot; <b>scroll or pinch</b> to zoom &middot; <b>right-drag or two fingers</b> to move. <b>Point at</b> any yarn or part to name it; <b>click</b> it to pick it out. Watch the one forked needle: its two blades swing in together every cycle, each laying its own weft. In mode 2, watch the binding warps (light petrol) cross between the face and back picks, and the one latch needle take both weft tips at once and knit them into a single chain of doubled loops: those are the two places the layers are tied together. <b>How the loops lock</b> looks down on that chain; <b>See through</b> makes any group of yarns, or the steel, see-through. <b>Pause</b> on this bar stops it where it is. Play, speed, step, the scrubber and the stages below drive it, with the three drawings under them.</p>
       </div>
       <div class="km-controls">
         <button type="button" class="km-btn" data-nw-play aria-pressed="false">Play</button>
@@ -299,6 +324,11 @@
       </div>
       <ol class="km-stagebar" data-nw-steps aria-label="Stages"></ol>
       <p class="km-readout" data-nw-double-out aria-live="polite"></p>
+      <div class="nw-dw__grid">
+        <figure class="nw-dw__front"><figcaption class="km-figcap"><span class="km-figcap__t">Front view</span> down the warp, at the reed</figcaption><div class="km-scroll"><svg class="nw-front" role="img" aria-label="Looking down the warp: upper-tape ends (circles) and lower-tape ends (squares) at top, middle and bottom positions, and the two blades of the forked needle crossing the two gaps."></svg></div></figure>
+        <figure class="nw-dw__slice"><figcaption class="km-figcap"><span class="km-figcap__t">Side slice</span> along one heald&rsquo;s two ends</figcaption><div class="km-scroll"><svg class="nw-slice" role="img" aria-label="Side slice: paired filled plum dots in a top row with the upper end around them, paired hollow dashed indigo dots in a bottom row with the lower end around them."></svg></div></figure>
+        <figure class="nw-dw__top"><figcaption class="km-figcap"><span class="km-figcap__t">From above</span></figcaption><div class="km-scroll"><svg class="nw-top" role="img" aria-label="From above: two hairpins arrive at once, the upper tape's in plum and the lower tape's in indigo, dashed, drawn slightly offset beneath it; two latch needles knit two chains."></svg></div></figure>
+      </div>
       <ul class="km-legend" data-nw-legend></ul>
       <p class="km-cap">The lower tape is drawn a little down and to the right of the upper one so you can see it; on the machine they lie one directly above the other.</p>
     </div>
@@ -309,11 +339,12 @@
         <thead><tr><th></th><th>Single weft</th><th>Double weft (two levels)</th><th>Double weft (two needles, shared or partial sheds)</th></tr></thead>
         <tbody>
           <tr><th>Weft needles per space</th><td>1</td><td>2, stacked</td><td>2</td></tr>
+          <tr><th>Picks in the relaxed fabric</th><td>one plane</td><td>two planes (two tapes, or face and back bound by a binding warp)</td><td>one plane, different wefts side by side</td></tr>
           <tr><th>Sheds per cycle</th><td>1</td><td>2, one above the other</td><td>1, or partly different</td></tr>
           <tr><th>Picks per cycle</th><td>2</td><td>4</td><td>4</td></tr>
           <tr><th>Output, simple tape</th><td>1&times;</td><td>about 2&times;: two tapes per space (M&uuml;ller NF&hellip;2x)</td><td>about 2&times; the length per unit time (US 4,313,473)</td></tr>
           <tr><th>Two-layer / tubular</th><td>yes, at half rate</td><td>yes, full rate</td><td>tubular edges (US 4,313,473)</td></tr>
-          <tr><th>Slotted / cargo</th><td>&mdash; <span class="km-dim">(not found: the needle-loom slotted-webbing patent uses a pair of weft needles, US 5,699,836)</span></td><td>yes (US 5,699,836)</td><td>&mdash;</td></tr>
+          <tr><th>Slotted / cargo</th><td>possible at half rate, weaving the two layers in turn as for a tube (<span class="nw-typ">typical</span>); the needle-loom slotted-webbing patent uses a pair of weft needles (US 5,699,836)</td><td>yes (US 5,699,836)</td><td>&mdash;</td></tr>
           <tr><th>Different wefts in different zones, same pick</th><td>no (in sequence only)</td><td>per layer</td><td>yes (US 7,743,794)</td></tr>
           <tr><th>Typical constraint</th><td>&mdash;</td><td>low warp density, light fabrics; fewer frames per level: 12 at two levels against 16 at one (M&uuml;ller NF&hellip;2x)</td><td>the edge gets complicated: extra thread inserters (US 4,313,473)</td></tr>
         </tbody>
@@ -321,30 +352,161 @@
     </div>
   </section>
 
-  <!-- ================= 07 · TENSION ================= -->
-  <section class="tx-topic" id="tension">
+  <!-- ================= 07 · SINGLE VS DOUBLE ON A BAND ================= -->
+  <section class="tx-topic km-emph" id="band-weft">
     <div class="tx-topic-head">
-      <h2><span class="km-n">07</span>Tension: What&rsquo;s Pulling on What</h2>
+      <h2><span class="km-n">07</span>Single or Double Weft on an Elastic Band</h2>
       <div class="tx-topic-copy">
-        <p><b>Warp tension</b> is set by a balance: the take-off pulling forward, the let-off resisting (US 2,809,670; US 4,577,665). <b>Weft tension</b> pulses with the needle (US 4,577,665).</p>
-        <p class="muted">Two consequences worth knowing, then a slider to feel them.</p>
+        <p>Sections 07&ndash;10 follow one hypothetical elastic band, the kind made for straps and bands that sit against skin: a textured face, an elastic core, sometimes raised pills or woven loops. The first decision is single or double weft, and it is not about how many yarns there are.</p>
+        <p class="muted">The test: lay the relaxed band on its side and look at the picks.</p>
       </div>
     </div>
     <div class="km-split">
       <div class="km-copy">
-        <h3 class="km-h3 nw-h3--tight">7a &middot; Warp tension</h3>
+        <h3 class="km-h3 nw-h3--tight">Single weft: one plane</h3>
+        <p>However many yarn types the band uses, every pick lies in <b>one plane</b> when the band is relaxed, and the warp interlaces up and down around that one plane. One weft needle. One mechanical cycle, one insertion: the picks go in strictly in order (<span class="nw-typ">typical</span>).</p>
+      </div>
+      <div class="km-copy">
+        <h3 class="km-h3 nw-h3--tight">Double weft: two planes, bound</h3>
+        <p>The picks are split between two heights: <b>face picks</b> and <b>back picks</b>. A face warp weaves the face picks, a back warp the back picks, and a <b>binding warp</b> crosses between them to lock the two layers into one band. One forked weft needle, two blades one above the other, lays a face pick and a back pick together on every cycle, through a three-level shed: face ends round the upper blade, back ends round the lower, binding warps over, under or between. One latch needle takes both weft tips together and knits them as one doubled loop. The weave repeat is only complete when the binding warp has finished its full locking cycle (<span class="nw-typ">typical</span>).</p>
+      </div>
+    </div>
+
+    <div class="km-fig nw-planes" data-nw="planes">
+      <p class="km-figcap"><span class="km-figcap__t">Animation 4</span> One plane or two, in side slice</p>
+      <div class="nw-planes__ctl">
+        <div class="km-seg" role="group" aria-label="Weft">
+          <button type="button" class="km-btn" data-nw-plane="sw" aria-pressed="true">Single weft</button>
+          <button type="button" class="km-btn" data-nw-plane="dw" aria-pressed="false">Double weft</button>
+        </div>
+        <label class="km-label">Pick density <input type="range" class="km-range" min="1" max="5" step="1" value="3" data-nw-pdens aria-label="Pick density, low to high"></label>
+        <button type="button" class="km-btn" data-nw-loop aria-pressed="false">Add a woven loop</button>
+      </div>
+      <div class="km-controls">
+        <button type="button" class="km-btn" data-nw-play aria-pressed="false">Play</button>
+        <label class="km-label km-label--inline km-range--wide">Scrub <input type="range" class="km-range" min="0" max="1000" step="1" value="1000" data-nw-scrub aria-label="Insertions laid so far"></label>
+      </div>
+      <div class="nw3d" hidden>
+        <div class="nw3d__view" data-nw3d-view="band"><canvas role="img" aria-label="The band in 3D. Single weft: one plane of plum picks with the petrol warp over and under them. Double weft: plum face picks above indigo back picks, face and back warps, and light petrol binding warps crossing between the layers."></canvas><svg class="nw3d__labels" aria-hidden="true"></svg></div>
+        <div class="nw3d__bar"><div class="km-seg nw3d__stops" data-nw3d-stops role="group" aria-label="Camera: go to"></div><button type="button" class="km-btn" data-nw3d-labels aria-pressed="true">Labels</button><button type="button" class="km-btn" data-nw3d-reset>Reset view</button></div>
+        <p class="km-cap nw3d__how"><b>Drag</b> to turn &middot; <b>scroll or pinch</b> to zoom. <b>Point at</b> a pick or an end to name it; <b>click</b> it to pick it out. <b>Side: the planes</b> shows one plane or two; <b>Close on a binding warp</b> shows how it locks the layers; with a woven loop, <b>Loop foot</b> shows where the binding warps cross over the face again and tie the loop back into the strap; <b>Cut end-on</b> looks along the picks. <b>See through</b> makes the warp, the binding warps or either weft see-through. <b>Pause</b> on this bar stops it where it is. Play, speed, step and the scrubber just above drive it.</p>
+      </div>
+      <div class="nw-planes__row">
+        <figure><figcaption class="km-figcap"><span class="km-figcap__t">Side slice</span> along one warp end</figcaption><div class="km-scroll"><svg class="nw-planes__slice" role="img" aria-label="Side slice of the band. Single weft: pairs of filled plum dots all in one row, the warp passing over and under them. Double weft: a row of filled plum face picks above a row of hollow dashed indigo back picks, a face warp and a back warp, and a dashed binding warp crossing between the rows."></svg></div></figure>
+        <figure><figcaption class="km-figcap"><span class="km-figcap__t">From above</span> the face, and two gauges</figcaption><svg class="nw-planes__face" role="img" aria-label="The face of the band from above, warp ribs with plum picks between them, with short fuzz curls when the weft is loosely packed; below, a stretch gauge and a surface-definition gauge."></svg></figure>
+      </div>
+      <p class="km-readout" data-nw-planes-out aria-live="polite"></p>
+    </div>
+
+    <div class="km-prose">
+      <p class="km-key">What follows from the planes: single weft packs less weft into each centimetre, so its face is a little fuzzier and less refined, but it stretches more. Double weft packs more, so the face is crisper and better defined, and the stretch drops somewhat. Neither is a ranking: the yarns, the weave and the density move both (<span class="nw-typ">typical</span>).</p>
+      <p>Two weft planes do not mean twice the thickness; how thick the band comes out depends on the yarns and the density. And the claim you will hear for double weft, that the face can be built for durability and the back for comfort without the layers parting, is a design intent to test, not a result.</p>
+    </div>
+
+    <h3 class="km-h3" id="band-capability">7a &middot; What each can carry</h3>
+    <div class="km-table-wrap">
+      <table class="km-table nw-table nw-cap">
+        <thead><tr><th>Feature on the band</th><th>Single weft</th><th>Double weft</th><th>Why</th></tr></thead>
+        <tbody>
+          <tr><th>Plain, twill, basket or rib face</th><td>yes</td><td>yes</td><td>Any lifting plan; single is softer and fuzzier, double crisper.</td></tr>
+          <tr><th>Raised pills (jacquard)</th><td>yes</td><td>yes</td><td>A figure yarn lifted over a shape (section 08).</td></tr>
+          <tr><th>Same or different weave on face and back</th><td>yes</td><td>yes</td><td>A different back is a lifting plan; on double weft each layer can carry its own.</td></tr>
+          <tr><th>Taper with clean borders</th><td>yes</td><td>yes</td><td>Section 10.</td></tr>
+          <tr><th>Pile for hook-and-loop</th><td>yes</td><td>yes</td><td>A pile yarn in its own position.</td></tr>
+          <tr><th>Woven loops</th><td><b>no</b></td><td>yes</td><td>A loop is its own, independent weave: one weft makes the loop while the other keeps weaving the strap. Single weft has only one plane.</td></tr>
+          <tr><th>Loops and a basket face and pills, together</th><td><b>no</b></td><td>possible</td><td>Every added feature asks for ends and room; combinations are proven on the band, one at a time.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="km-cap">General capability, <span class="nw-typ">typical</span>. A &ldquo;yes&rdquo; here is that the structure can be woven, not that the band meets a stretch or durability target: those are measured.</p>
+  </section>
+
+  <!-- ================= 08 · YARN SYSTEMS ================= -->
+  <section class="tx-topic" id="yarns">
+    <div class="tx-topic-head">
+      <h2><span class="km-n">08</span>Yarn Systems: Where Each Yarn Goes</h2>
+      <div class="tx-topic-copy">
+        <p>A textured elastic band is several warp systems side by side, each with a job. The spec lists them in rows: each row is one yarn, its count, and how many ends of it (section 13).</p>
+        <p class="muted">Pick a system to see where it sits and what it costs.</p>
+      </div>
+    </div>
+    <div class="km-fig nw-yarns" data-nw="yarns">
+      <p class="km-figcap"><span class="km-figcap__t">Diagram D</span> A cut across the band, looking down the warp</p>
+      <div class="km-seg nw-yarns__btns" role="group" aria-label="Yarn system">
+        <button type="button" class="km-btn" data-nw-sys="ground" aria-pressed="true">Ground warp</button>
+        <button type="button" class="km-btn" data-nw-sys="face" aria-pressed="false">Face warp</button>
+        <button type="button" class="km-btn" data-nw-sys="recessed" aria-pressed="false">Covered elastic</button>
+        <button type="button" class="km-btn" data-nw-sys="figure" aria-pressed="false">Figure yarn</button>
+        <button type="button" class="km-btn" data-nw-sys="border" aria-pressed="false">Border elastic</button>
+        <button type="button" class="km-btn" data-nw-sys="weft" aria-pressed="false">Weft</button>
+      </div>
+      <div class="km-scroll"><svg class="nw-yarns__svg" role="img" aria-label="A cut across the band. Covered-elastic border ends at both edges; across the body, raised cells with face-warp ends high and recessed cells with covered-elastic ends low; two rows of ground ends through the middle; a row of large figure-yarn ends lifted over a pill; the plum weft threading across."></svg></div>
+      <div class="km-controls"><button type="button" class="km-btn" data-nw-addloops aria-pressed="false">Add woven loops</button></div>
+      <div class="km-scroll"><svg class="nw-yarns__cap" role="img" aria-label="A bar of the ends each system uses, against a fixed line for the machine's needle capacity."></svg></div>
+      <p class="km-readout" data-nw-yarns-out aria-live="polite"></p>
+      <p class="km-cap">End counts are illustrative. Covered elastic (an elastic core wrapped in nylon) is drawn as a dashed circle with a core dot.</p>
+    </div>
+    <div class="km-prose">
+      <p class="km-key">The two rules that keep catching designs out: the machine has a fixed number of needles for warp ends, so every new system is paid for by another; and a yarn change rarely does one thing: a heavier figure yarn raises the pill and thickens the band, a finer face yarn is smoother but may not survive the reed (<span class="nw-typ">typical</span>).</p>
+    </div>
+  </section>
+
+  <!-- ================= 09 · PICK DENSITY ================= -->
+  <section class="tx-topic" id="density">
+    <div class="tx-topic-head">
+      <h2><span class="km-n">09</span>Pick Density: The Grid Everything Steps On</h2>
+      <div class="tx-topic-copy">
+        <p><b>Pick density</b> is picks per centimetre (or per inch, &ldquo;CPI&rdquo; on many spec sheets): how close the take-off lets each pick sit to the last. It is programmed, and it can be programmed <b>zone by zone</b>: one area of the band at one density, the next at another (<span class="nw-typ">typical</span>).</p>
+        <p class="muted">A denser zone stretches less and comes out thinner, because it is more compressed; a looser one stretches more and its texture opens up.</p>
+      </div>
+    </div>
+    <div class="km-fig nw-grid" data-nw="grid">
+      <p class="km-figcap"><span class="km-figcap__t">Diagram E</span> The pick grid, from above, with a pill drawn on it</p>
+      <div class="nw-grid__ctl">
+        <label class="km-label">Pick density <span data-nw-gppcm-out>20 picks/cm</span><input type="range" class="km-range" min="10" max="40" step="1" value="20" data-nw-gppcm aria-label="Picks per cm"></label>
+        <label class="km-label">Pill angle <span data-nw-gangle-out>30°</span><input type="range" class="km-range" min="0" max="90" step="5" value="30" data-nw-gangle aria-label="Pill angle in degrees"></label>
+        <div class="km-seg" role="group" aria-label="Basket cell">
+          <button type="button" class="km-btn" data-nw-gk="2" aria-pressed="false">2 &times; 2</button>
+          <button type="button" class="km-btn" data-nw-gk="3" aria-pressed="true">3 &times; 3</button>
+          <button type="button" class="km-btn" data-nw-gk="4" aria-pressed="false">4 &times; 4</button>
+        </div>
+        <button type="button" class="km-btn" data-nw-zones aria-pressed="false">Two density zones</button>
+      </div>
+      <div class="km-scroll"><svg class="nw-grid__svg" role="img" aria-label="The band from above as a checkerboard of basket cells; a pill drawn dashed at an angle over it, and the cells inside the pill filled, so the woven pill's edge steps cell by cell."></svg></div>
+      <p class="km-readout" data-nw-grid-out aria-live="polite"></p>
+    </div>
+    <div class="km-prose">
+      <p>Think of the basket cell as the band&rsquo;s pixel. Its width is a count of ends; its length is a count of picks, turned into millimetres by the density. So the density stretches or squashes the pixel along the band, and a pill&rsquo;s edge, angle and corners can only step on that grid: change the cell or the density and a drawn pill comes out a slightly different shape (<span class="nw-typ">typical</span>).</p>
+    </div>
+  </section>
+
+  <!-- ================= 10 · TENSION ================= -->
+  <section class="tx-topic" id="tension">
+    <div class="tx-topic-head">
+      <h2><span class="km-n">10</span>Tension: What&rsquo;s Pulling on What</h2>
+      <div class="tx-topic-copy">
+        <p><b>Warp tension</b> is set by a balance: the take-off pulling forward, the let-off resisting (US 2,809,670; US 4,577,665). <b>Weft tension</b> pulses with the needle (US 4,577,665).</p>
+        <p>In the program, <b>weft tension and pick density are separate settings</b>: you can change one without the other, and the tension can be trimmed again at the machine while it runs. Separate settings do not mean separate effects, though: both change how dense, how thick and how stretchy the band comes out (<span class="nw-typ">typical</span>).</p>
+        <p class="muted">Two consequences worth knowing, then a slider to feel them; then how tension makes pattern, and tapers.</p>
+      </div>
+    </div>
+    <div class="km-split">
+      <div class="km-copy">
+        <h3 class="km-h3 nw-h3--tight">10a &middot; Warp tension</h3>
+        <p><b>Shed quality.</b> Slack ends don&rsquo;t lift cleanly into the shed, and the weft needle can snag them on its way in (<span class="nw-typ">typical</span>).</p>
         <p><b>Crimp</b> is how much each yarn bends around the other. Pull one set of yarns tighter and it straightens while the other set bends more. Measured on a woven fabric under warp tension, warp crimp fell and filling (weft) crimp rose (DTIC AD0757697; Georgia Tech thesis on crimp interchange).</p>
         <p><b>Elastic tapes.</b> Elastic warps are stretched while weaving and relax after; they come from their own creel so their tension can be set apart from the hard warps (US 4,321,735).</p>
       </div>
       <div class="km-copy">
-        <h3 class="km-h3 nw-h3--tight">7b &middot; Weft tension</h3>
+        <h3 class="km-h3 nw-h3--tight">10b &middot; Weft tension</h3>
         <p>Weft tension peaks at beat-up. On wider ribbons it climbs higher, because the needle pulls the weft further; slowing the weft transport brings it back down (US 11,149,364).</p>
         <p>The more the weft bends round the warp, the less of its length lies across the width, so weft crimp narrows the tape. That is geometry, and it&rsquo;s what the top view below shows.</p>
+        <p>In practice, too much weft tension pulls the edges in: the tape narrows and the edges tighten. Too little leaves loopy edges (<span class="nw-typ">typical</span>). Pull the weft slider to either end below.</p>
       </div>
     </div>
 
     <div class="km-fig nw-tension" data-nw="tension">
-      <p class="km-figcap"><span class="km-figcap__t">Animation 3</span> The tension balance</p>
+      <p class="km-figcap"><span class="km-figcap__t">Animation 5</span> The tension balance</p>
       <div class="km-seg" role="group" aria-label="Machine">
         <button type="button" class="km-btn" data-nw-tmode="single" aria-pressed="true">Single weft</button>
         <button type="button" class="km-btn" data-nw-tmode="double" aria-pressed="false">Double weft, two levels</button>
@@ -358,21 +520,56 @@
         <figure class="nw-pair__slice"><figcaption class="km-figcap"><span class="km-figcap__t">Side slice</span> crimp</figcaption><svg class="nw-slice" role="img" aria-label="Side slice whose crimp follows the sliders: a tight warp lies flatter and the weft dots ride higher and lower."></svg></figure>
         <figure class="nw-pair__top"><figcaption class="km-figcap"><span class="km-figcap__t">From above</span> tape width</figcaption><svg class="nw-top" role="img" aria-label="The tape from above, its width following the weft crimp."></svg></figure>
       </div>
+      <figure class="nw-xsec" data-nw-xsec-wrap hidden><figcaption class="km-figcap"><span class="km-figcap__t">Cross-section</span> layers joined</figcaption><svg class="nw-xsec__svg" role="img" aria-label="Two joined double-weft fabrics in cross-section, upper layer plum solid, lower layer indigo dashed. Flat webbing joined at its edges cups toward the tighter layer; a tube goes oval."></svg><p class="km-cap">When the two layers are joined, a weft-tension mismatch between them shows in the cross-section: flat webbing cups toward the tighter layer, and a tube goes oval (<span class="nw-typ">typical</span>; drawn to show the direction, not the amount).</p></figure>
       <p class="km-readout" data-nw-tension-out aria-live="polite"></p>
       <p class="km-cap">Illustrative, not a simulation. Real numbers depend on the yarn, the construction and the machine.</p>
     </div>
+
+    <h3 class="km-h3" id="relief">10c &middot; Tension makes the pattern</h3>
+    <div class="km-prose">
+      <p>On an elastic band the texture is not only woven, it is pulled up. The covered elastic is woven stretched; when the band comes off the loom it pulls the band shorter, and the yarns that do not shorten, the face warp and the figure yarn, have to stand up into raised cells and pills. So the same weave program can give two different-looking bands: <b>with more weft tension the band pulls shorter and the pills stand taller</b> (<span class="nw-typ">typical</span>).</p>
+      <p>Density pulls the other way. Loosen the weft to get more stretch and the basket comes out loose and patchy; pack it tighter and the stretch goes, and the pill has no room left to pop up. Finding a band that stretches enough and still shows its texture is mostly a search along this line (<span class="nw-typ">typical</span>).</p>
+    </div>
+    <div class="km-fig nw-relief" data-nw="relief">
+      <p class="km-figcap"><span class="km-figcap__t">Animation 6</span> On the loom, then off it: a side slice through one pill</p>
+      <div class="nw-tension__sliders">
+        <label class="km-label">Weft tension <input type="range" class="km-range" min="0" max="100" value="55" data-nw-rwt aria-label="Weft tension"></label>
+        <label class="km-label">Pick density <input type="range" class="km-range" min="0" max="100" value="45" data-nw-rdn aria-label="Pick density"></label>
+      </div>
+      <div class="km-scroll"><svg class="nw-relief__svg" role="img" aria-label="Side slice through one pill. On the loom the dashed elastic warp is stretched and the figure yarn lies flat. Off the loom the elastic shortens the band and the figure yarn, the same length as before, arches up into a pill."></svg></div>
+      <div class="km-controls">
+        <button type="button" class="km-btn" data-nw-play aria-pressed="false">Play</button>
+        <label class="km-label km-label--inline km-range--wide">Scrub <input type="range" class="km-range" min="0" max="1000" step="1" value="1000" data-nw-scrub aria-label="From on the loom to relaxed"></label>
+      </div>
+      <p class="km-readout" data-nw-relief-out aria-live="polite"></p>
+    </div>
+
+    <h3 class="km-h3" id="taper">10d &middot; Tapers</h3>
+    <div class="km-prose">
+      <p>A band narrows along its length by moving the warp in at the reed, within a small range of about 0&ndash;2&nbsp;mm, and by changing the weft tension so the weft pulls the width in. The narrowing can be almost a step, 1&ndash;2&nbsp;mm long, or spread so gently it runs the whole length of the band. Narrow too far and the texture deforms and the edges ruffle. And because the taper is made with tension, it pulls any pill inside it out of shape, so the taper is finished before the first pill begins (<span class="nw-typ">typical</span>).</p>
+    </div>
+    <div class="km-fig nw-taper" data-nw="taper">
+      <p class="km-figcap"><span class="km-figcap__t">Diagram F</span> A taper, from above</p>
+      <div class="nw-tension__sliders">
+        <label class="km-label">Narrower by <span data-nw-tw-out>1.0 mm</span><input type="range" class="km-range" min="0" max="8" step="1" value="2" data-nw-tw aria-label="Total width reduction, half-millimetre steps"></label>
+        <label class="km-label">Over a length of <span data-nw-tl-out>12 mm</span><input type="range" class="km-range" min="1" max="40" step="1" value="12" data-nw-tl aria-label="Taper length in mm"></label>
+        <button type="button" class="km-btn" data-nw-tbefore aria-pressed="true">Taper finishes before the pills</button>
+      </div>
+      <div class="km-scroll"><svg class="nw-taper__svg" role="img" aria-label="The band from above narrowing over a shaded taper zone, with a row of pills; a pill inside the taper is drawn skewed and squashed; a large narrowing draws wavy, ruffled edges."></svg></div>
+      <p class="km-readout" data-nw-taper-out aria-live="polite"></p>
+    </div>
   </section>
 
-  <!-- ================= 08 · SHUTTLE VS NEEDLE ================= -->
+  <!-- ================= 11 · SHUTTLE VS NEEDLE ================= -->
   <section class="tx-topic" id="shuttle">
     <div class="tx-topic-head">
-      <h2><span class="km-n">08</span>Shuttle Loom vs. Needle Loom</h2>
+      <h2><span class="km-n">11</span>Shuttle Loom vs. Needle Loom</h2>
       <div class="tx-topic-copy">
         <p>A shuttle loom carries the weft across inside a shuttle, on a bobbin; one pass lays one pick, and the weft turns at both edges, so both edges are woven (Textile World, 2022). A needle loom keeps the weft outside on a cone; its needle carries a loop, so one pass lays two picks, with a knitted edge on one side (US 671,624).</p>
       </div>
     </div>
     <div class="km-fig nw-vs" data-nw="vs">
-      <p class="km-figcap"><span class="km-figcap__t">Diagram D</span> The weft path, from above, same scale</p>
+      <p class="km-figcap"><span class="km-figcap__t">Diagram G</span> The weft path, from above, same scale</p>
       <div class="km-scroll"><svg role="img" aria-label="Two tapes from above. Left, a shuttle loom: a shuttle crosses one way then back, laying one pick per pass, the weft turning at both edges. Right, a needle loom: the needle swings in and out, laying two picks per pass, with a chain on the far edge."></svg></div>
       <div class="km-controls"><button type="button" class="km-btn" data-nw-play aria-pressed="false">Play</button><span class="km-readout km-readout--inline" data-nw-vs-out aria-live="polite"></span></div>
     </div>
@@ -391,10 +588,10 @@
     </div>
   </section>
 
-  <!-- ================= 09 · EXAMPLES ================= -->
+  <!-- ================= 12 · EXAMPLES ================= -->
   <section class="tx-topic" id="examples">
     <div class="tx-topic-head">
-      <h2><span class="km-n">09</span>Examples: Things Woven on Needle Looms</h2>
+      <h2><span class="km-n">12</span>Examples: Things Woven on Needle Looms</h2>
       <div class="tx-topic-copy">
         <p>Each with how the loom makes it.</p>
       </div>
@@ -406,19 +603,20 @@
       <article class="km-ex" data-ex="waist"><svg role="img" aria-label="Line drawing of an elastic waistband tape, gathered."></svg><p class="km-ex__h">Elastic waistband tape</p><p>Elastic warps fed from a driven creel (US 4,321,735).</p></article>
       <article class="km-ex" data-ex="curtain"><svg role="img" aria-label="Line drawing of curtain heading tape with draw cords."></svg><p class="km-ex__h">Curtain heading tape</p><p>A stiff weft drawn in, held with a locking thread (US 4,007,763).</p></article>
       <article class="km-ex" data-ex="picot"><svg role="img" aria-label="Line drawing of a ribbon with a picot edge of little loops."></svg><p class="km-ex__h">Ribbon with a picot edge</p><p>Extended weft loops held out by a finger during knitting (US 3,996,971).</p></article>
-      <figure class="km-ex km-ex--photo" data-placeholder="straps"><span>Placeholder</span><p>Wearable straps &mdash; for Eva to fill in or cut</p></figure>
+      <figure class="km-ex km-ex--photo" data-placeholder="straps"><span>Coming</span><p>Wearable straps</p></figure>
     </div>
   </section>
 
-  <!-- ================= 10 · READING A SPEC ================= -->
+  <!-- ================= 13 · READING A SPEC ================= -->
   <section class="tx-topic" id="reading-a-spec">
     <div class="tx-topic-head">
-      <h2><span class="km-n">10</span>Reading a Needle-Loom Spec</h2>
+      <h2><span class="km-n">13</span>Reading a Needle-Loom Spec</h2>
       <div class="tx-topic-copy">
         <p>One spec block, decoded line by line. The values are Müller&rsquo;s published figures for the NF, NFM and NF&hellip;2x; the meaning of each line applies to any needle loom.</p>
       </div>
     </div>
     <dl class="km-spec">
+      <div><dt>Model designation</dt><dd class="km-spec__v">e.g. NF 6/27</dd><dd>The number after the model name reads as spaces / max reed width in mm: six tapes, each up to 27&nbsp;mm (<span class="nw-typ">typical</span>; NF 6/27 is named in US 7,347,229).</dd></div>
       <div><dt>Spaces</dt><dd class="km-spec__v">NF&hellip;2x: 2&ndash;10</dd><dd>How many tapes weave side by side on one machine, one weaving head each (M&uuml;ller NF&hellip;2x).</dd></div>
       <div><dt>Max reed width</dt><dd class="km-spec__v">NF&hellip;2x: 165&nbsp;mm; NF heads 18&ndash;310&nbsp;mm</dd><dd>The widest tape one space can weave (M&uuml;ller NF&hellip;2x; M&uuml;ller NF).</dd></div>
       <div><dt>Heald frames</dt><dd class="km-spec__v">up to 20 (NF, NFM); NF&hellip;2x 12 at two levels, 16 at one</dd><dd>How complex a weave the machine can lift (section 05). A jacquard head replaces the frames for free patterning (M&uuml;ller NF; NFM; NF&hellip;2x; NFMJ).</dd></div>
@@ -442,10 +640,10 @@
     </div>
   </section>
 
-  <!-- ================= 11 · GLOSSARY ================= -->
+  <!-- ================= 14 · GLOSSARY ================= -->
   <section class="tx-topic" id="glossary">
     <div class="tx-topic-head">
-      <h2><span class="km-n">11</span>Glossary</h2>
+      <h2><span class="km-n">14</span>Glossary</h2>
       <div class="tx-topic-copy">
         <p>Every term on this page. In the text above, a term with a dotted underline shows its definition on hover, focus or tap.</p>
       </div>
@@ -486,11 +684,21 @@
       <div><dt data-term="single" data-match="single weft">single weft</dt><dd>One weft needle per tape.</dd></div>
       <div><dt data-term="double" data-match="double weft">double weft</dt><dd>Two weft needles per tape. Section 06 sorts out the variants.</dd></div>
       <div><dt data-term="twolevel" data-match="two levels|two-level">two-level insertion</dt><dd>Two weft needles stacked, each in its own shed, one above the other.</dd></div>
-      <div><dt data-term="stitcher" data-match="stitcher|binder ends">stitcher / binder end</dt><dd>A warp end that crosses between two layers to tie them into one fabric.</dd></div>
+      <div><dt data-term="stitcher" data-match="binding warps|binding warp|stitcher|binder ends">binding warp (stitcher, binder end)</dt><dd>A warp end that crosses between two layers to tie them into one fabric.</dd></div>
+      <div><dt data-term="faceback" data-match="face picks|back picks|face weft|back weft">face picks / back picks</dt><dd>In bound double weft, the picks of the upper (face) layer and of the lower (back) layer.</dd></div>
+      <div><dt data-term="facewarp" data-match="face warp|back warp">face warp / back warp</dt><dd>The warp that weaves only the face picks, or only the back picks.</dd></div>
+      <div><dt data-term="ground" data-match="ground warp|ground">ground warp</dt><dd>The base weave every other yarn system is tied into.</dd></div>
+      <div><dt data-term="figure" data-match="figure yarn|pills|pill">figure yarn (pill)</dt><dd>A heavier yarn the jacquard lifts over a shape, so it stands up from the face as a raised pill.</dd></div>
+      <div><dt data-term="covered" data-match="covered elastic">covered elastic</dt><dd>An elastic core wrapped in a hard yarn such as nylon, so it can be woven and worn.</dd></div>
+      <div><dt data-term="basket" data-match="basket cell|basket">basket (cell)</dt><dd>A weave of raised and recessed blocks; one block, a few ends wide and a few picks long, is a cell.</dd></div>
+      <div><dt data-term="relief" data-match="relief">relief</dt><dd>Texture that stands up from the face: raised cells, ribs and pills, pulled up as the elastic contracts.</dd></div>
+      <div><dt data-term="taper" data-match="tapers|taper">taper</dt><dd>A narrowing of the band along its length, made by moving the warp in and changing the weft tension.</dd></div>
+      <div><dt data-term="capacity" data-match="needle capacity">needle capacity</dt><dd>How many warp ends the machine can carry; adding a yarn system takes ends from another.</dd></div>
+      <div><dt data-term="zone" data-match="zone by zone|zones">density zone</dt><dd>A stretch of the band programmed at its own pick density.</dd></div>
       <div><dt data-term="tubular" data-match="tubular|tube">tubular</dt><dd>Two layers joined only at both edges: a flat tube.</dd></div>
       <div><dt data-term="slotted" data-match="slotted|cargo webbing|cargo">slotted / cargo webbing</dt><dd>Webbing whose two layers part for a run (a slot) and join again.</dd></div>
       <div><dt data-term="crimp" data-match="crimp">crimp</dt><dd>How much a yarn bends around the yarns it crosses.</dd></div>
-      <div><dt data-term="density" data-match="pick density">pick density</dt><dd>Picks per cm (or per inch).</dd></div>
+      <div><dt data-term="density" data-match="pick density|CPI">pick density (CPI)</dt><dd>Picks per cm, or per inch (often written CPI). Denser: less stretch, thinner, crisper.</dd></div>
       <div><dt data-term="space" data-match="weaving space|spaces">space</dt><dd>One weaving head on a multi-head loom: one tape.</dd></div>
       <div><dt data-term="reedwidth" data-match="reed width">reed width</dt><dd>The width of reed one space weaves through: the widest tape it can make.</dd></div>
       <div><dt data-term="shuttle" data-match="shuttle looms|shuttle loom|shuttle">shuttle loom</dt><dd>A loom whose weft crosses inside a shuttle on a bobbin: one pick per pass, both edges woven.</dd></div>
@@ -513,7 +721,8 @@
           <li><b>Webbing classes</b> &mdash; <a href="https://www.pia.com/wp-content/uploads/4088G.P.pdf" target="_blank" rel="noopener">PIA-W-4088G</a> (formerly MIL-W-4088); <a href="https://www.ballyribbon.com/mil-spec/nylon-webbing" target="_blank" rel="noopener">Bally Ribbon Mills, nylon webbing</a>; Bally Ribbon Mills, manufacturing (plain, twill, satin, basket).</li>
           <li><b>Crimp interchange</b> &mdash; <a href="https://apps.dtic.mil/sti/pdfs/AD0757697.pdf" target="_blank" rel="noopener">DTIC AD0757697</a>; Georgia Tech thesis, crimp interchange under tension.</li>
         </ul>
-        <p class="muted">Original drawings throughout; no machine photographs, brochure art or logos. Maker and model names appear only in sources, in section 10 and where a figure is quoted from a maker&rsquo;s published specification.</p>
+        <p class="muted">Statements marked <span class="nw-typ">typical</span> are general narrow-fabric weaving practice, including what development work on elastic narrow-woven bands teaches. They are not taken from the sources above, and we have not checked them against a second published source. Sections 07&ndash;10 describe a hypothetical generic band; their numbers are illustrative.</p>
+        <p class="muted">Original drawings throughout; no machine photographs, brochure art or logos. Maker and model names appear only in sources, in section 13 and where a figure is quoted from a maker&rsquo;s published specification.</p>
       </div>
     </div>
   </section>
