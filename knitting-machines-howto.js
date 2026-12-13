@@ -30,6 +30,15 @@ export const ACTS = {
   X: { name: 'Transfer', short: 'knit, then transfer to the back', bed: 'F', knit: true, after: 'X' },
   L: { name: 'Move left', short: 'knit, then move one needle left', bed: 'F', knit: true, after: 'L' },
   R: { name: 'Move right', short: 'knit, then move one needle right', bed: 'F', knit: true, after: 'R' },
+  // (§13 only, not in the §04 picker) S split: knit, and hand the old loop to the back needle opposite in the
+  // same move; it is then racked one needle right and transferred down. Q a kickback knit: an ordinary knit,
+  // made against the pass's direction (drawn so; the model is the same)
+  S: { name: 'Split', short: 'split: knit a new loop and hand the old one across', bed: 'F', knit: true, split: true, after: 'R' },
+  Q: { name: 'Kickback knit', short: 'kickback: knit against the direction of the pass', bed: 'F', knit: true, kick: true },
+  // (§13 only) U front miss, W back miss: a miss that first moves the needle's loops to the opposite bed, so the
+  // float lies on the chosen side of them (MIT's account of one maker's front/back miss codes)
+  U: { name: 'Front miss', short: 'front miss: loops moved to the back bed, the float passes in front', miss: 'front' },
+  W: { name: 'Back miss', short: 'back miss: loops moved to the front bed, the float passes behind', miss: 'back' },
 };
 export const ORDER = ['K', 'P', 'T', 'M', 'X', 'L', 'R'];
 
@@ -38,7 +47,7 @@ export const ORDER = ['K', 'P', 'T', 'M', 'X', 'L', 'R'];
 // ------------------------------------------------------------------------------------------------
 // options: auto (false = knit where the loops are, as codes 51/52 or a tube do); base = the cast-on row's
 // beds: 'F' all front, 'match' each needle on the bed its first-row stitch uses, 'FB' both beds (a tube)
-export function simulate(chart, { auto: autoXfer = true, base = 'F' } = {}) {
+export function simulate(chart, { auto: autoXfer = true, base = 'F', empty = [] } = {}) {
   const R = chart.length, n = chart[0].length;
   const F = Array.from({ length: n }, () => []), B = Array.from({ length: n }, () => []);
   const park = Array.from({ length: n }, () => []);          // loops parked on the back bed mid-move
@@ -47,6 +56,7 @@ export function simulate(chart, { auto: autoXfer = true, base = 'F' } = {}) {
   const add = l => { Object.assign(l, { id: loops.length, k: null, n1: l.n0, parents: l.parents || [], moved: 0 }); loops.push(l); return l.id; };
   const snap = () => ({ F: F.map(s => s.length), B: B.map((s, k) => s.length + park[k].length) });
   for (let k = 0; k < n; k++) {
+    if (empty.includes(k)) continue;                       // (a needle left empty at the start: §13's increases)
     const beds = base === 'FB' ? ['F', 'B'] : [base === 'match' ? (ACTS[chart[0][k]].bed || 'F') : 'F'];
     for (const bed of beds) (bed === 'F' ? F : B)[k] = [add({ c: 0, n0: k, bed, kind: 'base' })];
   }
@@ -58,16 +68,22 @@ export function simulate(chart, { auto: autoXfer = true, base = 'F' } = {}) {
     });
     const passes = [];
     // 1 · automatic transfers: a knitting needle gets back the loops that sit across the gap
-    let pre = snap(); const auto = [];
+    let pre = snap(); const auto = []; let byMiss = false; const lifted = new Set();
     row.forEach((a, k) => {
-      const A = ACTS[a]; if (!A.knit || !autoXfer) return;
+      const A = ACTS[a];
+      if (A.miss && autoXfer) {                            // a front miss sends the loops back, a back miss forward
+        const from = A.miss === 'front' ? F : B, to = A.miss === 'front' ? B : F;
+        if (from[k].length) { byMiss = true; if (A.miss === 'front') lifted.add(k); auto.push({ k, from: A.miss === 'front' ? 'F' : 'B', dk: 0 }); to[k].push(...from[k]); from[k] = []; }
+        return;
+      }
+      if (!A.knit || !autoXfer) return;
       const mine = A.bed === 'F' ? F : B, other = A.bed === 'F' ? B : F;
       if (other[k].length) { auto.push({ k, from: A.bed === 'F' ? 'B' : 'F', dk: 0 }); mine[k].push(...other[k]); other[k] = []; }
     });
-    if (auto.length) passes.push({ kind: 'xfer', auto: true, moves: auto, state: pre });
+    if (auto.length) passes.push({ kind: 'xfer', auto: true, miss: byMiss, moves: auto, state: pre });
     // 2 · the knitting pass
     pre = snap();
-    const used = row.map(a => a !== 'M'), first = used.indexOf(true), last = used.lastIndexOf(true);
+    const used = row.map(a => !!(ACTS[a].knit || ACTS[a].tuck)), first = used.indexOf(true), last = used.lastIndexOf(true);
     const order = [...Array(n).keys()]; if (dir < 0) order.reverse();
     for (const k of order) {
       const a = row[k], A = ACTS[a];
@@ -75,7 +91,8 @@ export function simulate(chart, { auto: autoXfer = true, base = 'F' } = {}) {
         const st = A.bed === 'F' ? F : B, held = st[k];
         if (held.length > 2) warn.push({ r, k, msg: `Row ${r + 1}, needle ${k + 1}: the new loop is pulled through ${held.length} loops at once. Two is safe; three may fail; more is likely to.` });
         const id = add({ c, n0: k, bed: A.bed, kind: 'knit', act: a, parents: [...held] });
-        held.forEach(p => { loops[p].k = c; });
+        // (a split does not knock its old loops over: they go across to the back needle, held there)
+        if (A.split) park[k] = held; else held.forEach(p => { loops[p].k = c; });
         st[k] = [id];
         if (!held.length) warn.push({ r, k, kind: 'empty', msg: `Row ${r + 1}, needle ${k + 1} was empty: its new loop hangs from nothing, so it starts a wale with an eyelet below it.` });
       } else if (A.tuck) {
@@ -83,7 +100,7 @@ export function simulate(chart, { auto: autoXfer = true, base = 'F' } = {}) {
         F[k].push(id);
         if (F[k].length > 3) warn.push({ r, k, msg: `Row ${r + 1}, needle ${k + 1} now holds ${F[k].length} loops: too many tucks in a row and the hook can no longer clear them.` });
       } else if (first >= 0 && k > first && k < last) {
-        floats.push({ c, k, side: B[k].length && !F[k].length ? 'face' : 'back' });
+        floats.push({ c, k, side: B[k].length && !F[k].length ? 'face' : 'back', lift: lifted.has(k) });
       }
     }
     if (first < 0) warn.push({ r, k: 0, msg: `Row ${r + 1} misses every needle: the yarn never meets a hook, so the row adds nothing.` });
@@ -93,13 +110,15 @@ export function simulate(chart, { auto: autoXfer = true, base = 'F' } = {}) {
     if (up.length) {
       pre = snap();
       for (const m of up) {
+        if (m.a === 'S') continue;                         // (already across: the split handed it over)
         if (m.a === 'X') { B[m.k].push(...F[m.k]); F[m.k] = []; continue; }
         if (B[m.k].length) warn.push({ r, k: m.k, msg: `Row ${r + 1}, needle ${m.k + 1}: the back needle opposite already holds a loop. Moving through it would take that loop along too, unless the machine parks on sliders or knits half gauge.` });
         park[m.k] = F[m.k]; F[m.k] = [];
       }
-      passes.push({ kind: 'xfer', moves: up.map(m => ({ k: m.k, from: 'F', dk: 0, a: m.a })), state: pre });
+      const xf = up.filter(m => m.a !== 'S');
+      if (xf.length) passes.push({ kind: 'xfer', moves: xf.map(m => ({ k: m.k, from: 'F', dk: 0, a: m.a })), state: pre });
       for (const [a, d] of [['L', -1], ['R', 1]]) {
-        const ms = up.filter(m => m.a === a); if (!ms.length) continue;
+        const ms = up.filter(m => ACTS[m.a].after === a); if (!ms.length) continue;
         pre = snap();
         passes.push({ kind: 'rack', rack: d, moves: ms.map(m => ({ k: m.k, from: 'B', dk: d })), state: pre });
         for (const m of ms) {
@@ -170,10 +189,13 @@ export function stitchPath(kind, x, s, bed) {
   if (kind === 'tuck') return ` L${f1(x - 5 * s)},${y} C${f1(x - 6 * s)},${f1(ny + 8 * up)} ${f1(x + 6 * s)},${f1(ny + 8 * up)} ${f1(x + 5 * s)},${y}`;
   return '';
 }
-export function passSvg(p, n, { hi = null, yarn = COL.ink } = {}) {
+// (t, 0..1, animates the pass for §13: the yarn is laid along its path, a transferred loop travels along
+// its arrow, a racking bed slides first; null draws the finished pass)
+export function passSvg(p, n, { hi = null, yarn = COL.ink, t = null } = {}) {
   const { X0, P, BY, FY, H } = PN, X = k => X0 + k * P;
   const w = X(n - 1) + 40;
-  const rack = p.kind === 'rack' ? p.rack : 0;
+  const anim = t != null, tr = anim ? ease(seg(t, 0, 0.45)) : 1, tm = anim ? (p.kind === 'rack' ? ease(seg(t, 0.5, 1)) : ease(t)) : 1;
+  const rack = p.kind === 'rack' ? p.rack * tr : 0;
   const st = p.kind === 'knit' ? p.state : p.state;
   let b = txt(w - 4, BY + 3, 'B', { size: 8.5, anchor: 'end' }) + txt(w - 4, FY + 3, 'F', { size: 8.5, anchor: 'end' });
   const dot = (x, y, cnt, on) => {
@@ -183,25 +205,45 @@ export function passSvg(p, n, { hi = null, yarn = COL.ink } = {}) {
     return s;
   };
   for (let k = 0; k < n; k++) b += dot(X(k) + rack * P, BY, st.B[k], hi === k) + dot(X(k), FY, st.F[k], hi === k);
-  if (rack) b += txt(4, 12, `back bed racked ${rack < 0 ? '&larr;' : '&rarr;'} 1`, { size: 8, fill: COL.ink });
+  if (p.kind === 'rack') b += txt(4, 12, `back bed racked ${p.rack < 0 ? '&larr;' : '&rarr;'} 1`, { size: 8, fill: COL.ink });
   if (p.kind === 'knit') {
     const lvl = a => ACTS[a].bed === 'B' ? BY - 8 : FY + 8;
     const order = [...Array(n).keys()]; if (p.dir < 0) order.reverse();
-    const act = order.filter(k => p.row[k] !== 'M');
+    const act = order.filter(k => ACTS[p.row[k]].knit || ACTS[p.row[k]].tuck);
     if (act.length) {
       const s = p.dir, sx = s > 0 ? X(0) - 16 : X(n - 1) + 16, ex = s > 0 ? X(n - 1) + 18 : X(0) - 18;
       let d = `M${sx},${lvl(p.row[act[0]])}`;
-      for (const k of act) { const a = p.row[k]; d += stitchPath(ACTS[a].tuck ? 'tuck' : 'knit', X(k), s, ACTS[a].bed); }
+      for (const k of act) {
+        const a = p.row[k], x = X(k);
+        // a kickback: over the needle and past it, a turn, back to knit it against the pass, a second turn,
+        // and on over it again (r: the side the pass comes from)
+        if (ACTS[a].kick) {
+          const y = FY - 8, r = -s, X1 = dx => f1(x + r * dx);
+          d += ` L${X1(12)},${y} C${X1(7)},${y} ${X1(7)},${y - 14} ${X1(2)},${y - 14} L${X1(-9)},${y - 14} C${X1(-15)},${y - 14} ${X1(-15)},${y} ${X1(-10)},${y}`
+            + stitchPath('knit', x, r, 'F')
+            + ` C${X1(11)},${y} ${X1(11)},${y - 7} ${X1(6)},${y - 7} L${X1(-10)},${y - 7} C${X1(-14)},${y - 7} ${X1(-14)},${y} ${X1(-17)},${y}`;
+        }
+        else d += stitchPath(ACTS[a].tuck ? 'tuck' : 'knit', x, s, ACTS[a].bed);
+      }
       const yl = lvl(p.row[act[act.length - 1]]);
       d += ` L${ex},${yl}`;
-      b += `<path d="${d}" fill="none" stroke="${yarn}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/>` + arrowHead(ex + 3 * s, yl, s > 0 ? 0 : Math.PI, yarn, 4);
+      b += `<path d="${d}" fill="none" stroke="${yarn}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"${anim ? ` pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="${f1(1 - tm)}"` : ''}/>`;
+      if (!anim || t >= 0.98) b += arrowHead(ex + 3 * s, yl, s > 0 ? 0 : Math.PI, yarn, 4);
+      // a split hands the old loop across as it knits: an arrow up to the back needle opposite
+      for (const k of act) if (ACTS[p.row[k]].split && (!anim || t > 0.55)) {
+        const c = hi === k ? COL.petrol : COL.ink2;
+        b += `<path d="M${X(k)},${FY - 15} L${X(k)},${BY + 10}" stroke="${c}" stroke-width="1.4" stroke-dasharray="3 2"/>` + arrowHead(X(k), BY + 7, -Math.PI / 2, c, 3.6);
+      }
     }
   } else {
     for (const m of p.moves) {
       const xa = X(m.k) + (m.from === 'B' ? rack * P : 0), xb = X(m.k + (m.dk || 0));
       const ya = m.from === 'F' ? FY - 6 : BY + 6, yb = m.from === 'F' ? BY + 7 : FY - 7;
       const c = hi === m.k ? COL.petrol : COL.ink2, a = Math.atan2(yb - ya, xb - xa);
-      b += `<path d="M${f1(xa)},${ya} L${f1(xb - 3 * Math.cos(a))},${f1(yb - 3 * Math.sin(a))}" stroke="${c}" stroke-width="1.4"/>` + arrowHead(xb, yb, a, c, 3.6);
+      if (anim && p.kind === 'rack' && t < 0.5) continue;
+      b += `<path d="M${f1(xa)},${ya} L${f1(xb - 3 * Math.cos(a))},${f1(yb - 3 * Math.sin(a))}" stroke="${c}" stroke-width="1.4"${anim ? ' opacity=".45"' : ''}/>` + arrowHead(xb, yb, a, c, 3.6);
+      // (the loop itself, on its way)
+      if (anim && tm > 0 && tm < 1) b += `<circle cx="${f1(lerp(xa, xb, tm))}" cy="${f1(lerp(ya, yb, tm))}" r="3.2" fill="${COL.petrol}"/>`;
     }
   }
   return { w, h: H, b };
@@ -209,6 +251,7 @@ export function passSvg(p, n, { hi = null, yarn = COL.ink } = {}) {
 export function passLabel(p, i) {
   if (p.kind === 'knit') return `${i}&thinsp;&middot; knitting pass, ${p.dir > 0 ? 'left to right' : 'right to left'}`;
   if (p.kind === 'rack') return `${i}&thinsp;&middot; rack the back bed one needle ${p.rack < 0 ? 'left' : 'right'}, transfer back`;
+  if (p.auto && p.miss) return `${i}&thinsp;&middot; transfer first: the loops to be missed cross to the other bed`;
   if (p.auto) return `${i}&thinsp;&middot; transfer first: loops cross to the bed that will knit them`;
   return `${i}&thinsp;&middot; transfer across the gap`;
 }
@@ -252,7 +295,8 @@ export function swatchSvg(sim, { W = 34, C = 28, sw = 3.4, halo = 1.4, back = fa
   const front = (a, b, za, zb) => {
     if (a.float || b.float) {                          // a float runs between the beds
       if (a.float && b.float) return a.c < b.c;
-      const o = a.float ? b : a, fFront = o.bed === 'B';
+      // (in front of back-bed loops, behind front-bed ones; and in front of loops a front miss moved to the back)
+      const o = a.float ? b : a, fFront = o.bed === 'B' || !!(a.float || b.float).lift;
       return a.float ? fFront : !fFront;
     }
     if (a.tuck || b.tuck) {                            // so does a tuck loop, pulled up the wale
@@ -654,11 +698,78 @@ function mountStartFinish(root, reg) {
   });
 }
 
+// ------------------------------------------------------------------------------------------------
+// §13 · increases and floats. Widening by one needle at the right edge, three ways, through the same
+// simulator: a tuck increase (the edge loop moved out, the empty needle tucked on the next course: a
+// hole), a split increase (the edge needle knits and hands its old loop across in the same move: no
+// hole, and no extra course), a kickback (the empty needle knit against the pass; MIT's notes only).
+// Then a float on each bed: it lies on that fabric's technical back.
+// ------------------------------------------------------------------------------------------------
+export const INCREASE = {
+  tuck: { chart: ['KKKKRM', 'KKKKTK', 'KKKKKK'], fill: { c: 2, k: 4 } },
+  split: { chart: ['KKKKSM', 'KKKKKK', 'KKKKKK'], fill: { c: 1, k: 4 } },
+  kick: { chart: ['KKKKRM', 'KKKKQK', 'KKKKKK'], fill: { c: 2, k: 4 } },
+};
+export const INC_SLOTS = 4;
+export const incSim = key => simulate(rows(INCREASE[key].chart), { empty: [5] });
+// the passes of the widening itself: the first course and, where the fill comes a course later, its pass
+export const incPasses = (key, sim = incSim(key)) => key === 'split' ? sim.courses[0].passes : [...sim.courses[0].passes, ...sim.courses[1].passes];
+export const incAt = T => { const x = clamp(T) * INC_SLOTS, slot = Math.min(INC_SLOTS - 1, Math.floor(x)); return { slot, t: clamp((x - slot) / 0.85) }; };
+const CAP_INC = {
+  tuck: ['Needle 5 knits, then its loop starts to move out.', 'Across to the back bed…', '…a rack, and down onto needle 6. Needle 5 is now empty.', 'Next course: needle 5 tucks. Its loop hangs from nothing, so a hole opens.'],
+  split: ['Needle 5 knits a new loop and, in the same move, hands its old loop to the back needle opposite.', 'A rack, and the old loop goes down onto needle 6. Both needles hold a loop: no hole.', 'Done a course early: there was no empty needle to fill.', 'Done a course early: there was no empty needle to fill.'],
+  kick: ['Needle 5 knits, then its loop starts to move out.', 'Across to the back bed…', '…a rack, and down onto needle 6. Needle 5 is now empty.', 'Next course: the carrier passes needle 5, comes back to knit it against the pass, then goes on.'],
+};
+export const FLOATS = {
+  back: { chart: ['KKKKK', 'KWWWK', 'KKKKK'], opts: {} },
+  front: { chart: ['KKKKK', 'KUUUK', 'KKKKK'], opts: {} },
+};
+function mountShaping(root, reg) {
+  const el = root.querySelector('[data-km="shaping"]'); if (!el) return;
+  const sw = (sim, o) => swatchSvg(sim, { W: 30, C: 24, sw: 3, halo: 1.3, ...o });
+  const cols = Object.keys(INCREASE).map(key => {
+    const box = el.querySelector(`[data-inc="${key}"]`), sim = incSim(key), passes = incPasses(key, sim);
+    box.querySelector('[data-inc-strip]').innerHTML = stripHtml(passes, sim.n, 4);
+    const f = INCREASE[key].fill, r = sw(sim, { hi: f });
+    // (where the new wale hangs from nothing: the eyelet, ringed)
+    if (key !== 'split') r.b += `<ellipse cx="${f1(r.X(f.k))}" cy="${f1(r.Y(f.c - 1))}" rx="13" ry="11" fill="none" stroke="${COL.petrol}" stroke-width="1.3" stroke-dasharray="3 2.5"/>`;
+    setSvg(box.querySelector('[data-inc-fab] svg'), r);
+    return { key, box, sim, passes, big: box.querySelector('[data-inc-big]'), cap: box.querySelector('[data-inc-cap]'), figs: [...box.querySelectorAll('[data-inc-strip] .km-pass')] };
+  });
+  const fig = el.querySelector('[data-inc-fig]');
+  const player = makePlayer('increase', fig, {
+    duration: 16, still: 0.999,
+    render: T => {
+      const { slot, t } = incAt(T);
+      for (const c of cols) {
+        const live = slot < c.passes.length, i = live ? slot : c.passes.length - 1;
+        setSvg(c.big, passSvg(c.passes[i], c.sim.n, { hi: 4, t: live ? t : null }));
+        c.figs.forEach((f, j) => f.classList.toggle('is-on', j === i));
+        c.box.classList.toggle('is-done', !live);
+        if (c.cap && c.cap.textContent !== CAP_INC[c.key][slot]) c.cap.textContent = CAP_INC[c.key][slot];
+      }
+    },
+  });
+  bindPlay(fig.querySelector('[data-km-play]'), player);
+  const fl = {};
+  for (const [key, F] of Object.entries(FLOATS)) {
+    const box = el.querySelector(`[data-float="${key}"]`), sim = simulate(rows(F.chart), F.opts);
+    box.querySelector('[data-float-pass]').innerHTML = stripHtml(sim.courses[1].passes, sim.n, 2);
+    const tint = p => (p.float ? COL.petrol : null);
+    setSvg(box.querySelector('[data-float-face]'), sw(sim, { tint }));
+    setSvg(box.querySelector('[data-float-back]'), sw(sim, { tint, back: true }));
+    fl[key] = sim.floats.map(f => f.side);
+  }
+  reg.players = { increase: player };
+  reg.counts = Object.fromEntries(cols.map(c => [c.key, { passes: c.passes.length, warn: c.sim.warn.map(w => w.kind || 'other'), loops: c.sim.loops.length }]));
+  reg.floats = fl;
+}
 export function mountHowto(root = document) {
-  const reg = { notation: {}, minichart: {}, bedorder: {}, startfinish: {} };
+  const reg = { notation: {}, minichart: {}, bedorder: {}, startfinish: {}, shaping: {} };
   mountNotation(root, reg.notation);
   mountBedOrder(root, reg.bedorder);
   mountMiniChart(root, reg.minichart);
   mountStartFinish(root, reg.startfinish);
+  mountShaping(root, reg.shaping);
   return reg;
 }

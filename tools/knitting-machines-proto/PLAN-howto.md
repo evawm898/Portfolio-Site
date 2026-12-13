@@ -17,8 +17,8 @@ Rules from Eva:
 | — | Animation 2 fix (#605) | done | — | 159d35b |
 | A | One stitch, three ways to write it (+ interactive 8×6 chart) | done | #607 | 0acc1a5 |
 | B | Which bed, in what order | done | #608 | d44ea7b |
-| C | Starting and finishing (cast-on / bind-off in 3D) | claimed | claude/knitting-howto-C-start-finish | |
-| D | Increases and floats, shown | todo | | |
+| C | Starting and finishing (cast-on / bind-off in 3D) | done | #610 | 79aea56 |
+| D | Increases and floats, shown | claimed | claude/knitting-howto-D-increases | |
 | E | Colour on a flat machine | todo | | |
 | F | What goes wrong | todo | | |
 | G | Final pass (fresh eyes, sticky index, glossary, sources, report) | todo | | |
@@ -60,7 +60,8 @@ the default "link process" behaviour of codes 1/2.
 - `DEF-incr-colour-faults.md`:
   - D: tuck increase hole and split no-hole are CONFIRMED. Kickback as a carrier reversal is CONFIRMED; "knits the new
     needle in the opposite direction" is SINGLE (MIT). Which side the float lies on for a front vs back miss is
-    UNSUPPORTED, so show only "floats lie on the back" for single-bed and say so.
+    SINGLE: MIT says the codes move the stitches to the opposite bed first, choosing the float's side (found by the
+    D citation check; the research file had missed it). Shown, attributed to MIT.
   - E: stripes, intarsia, jacquard backs and plating are CONFIRMED. "Carriers never cross" is only implied. "Floats up the
     edge" has no source; use edge loops instead (SINGLE).
   - F: all six CONFIRMED. Stacked-loop limits differ (MIT 2/3/>3; Spencer up to 4 successive tucks): show both.
