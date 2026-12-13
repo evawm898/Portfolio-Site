@@ -425,3 +425,26 @@ p.km-dim { font-size: 12.5px; }
   .km-bo__text { grid-column: 1 / -1; }
   .km-bo__row .km-passes { grid-column: 1 / -1; grid-template-columns: repeat(auto-fill, minmax(12rem, 16rem)); }
 }
+
+/* §12 · starting and finishing */
+.km-sf__step { padding: 1.8rem 0; border-top: 1px solid var(--line); }
+.km-sf__step:last-child { border-bottom: 1px solid var(--line); }
+.km-sf__h { display: flex; align-items: baseline; gap: 0.7rem; margin: 0 0 0.8rem; font-size: 1.05rem; }
+.km-sf__h span { font-family: var(--mono); font-size: 0.8rem; color: var(--petrol-bright); }
+.km-sf__text { max-width: 44rem; }
+.km-sf__text p { margin: 0 0 0.8rem; }
+.km-sf__fig { margin: 1rem 0 0; max-width: 46rem; }
+.km-sf__fig svg { width: 100%; height: auto; display: block; }
+.km-sf__anim { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 1.2rem 2rem; align-items: start; margin: 1rem 0 0.4rem; max-width: 64rem; }
+.km-sf__anim figure { margin: 0; }
+.km-sf__anim .km-cap { min-height: 3.2em; }
+.km-sf__swatch { width: 100%; max-width: 22rem; height: auto; display: block; }
+.km-sf__note { margin: 0 0 0.6rem; font-size: 12px; }
+.km-pass.is-on svg { border-color: var(--petrol-bright); box-shadow: 0 0 0 1px var(--petrol-bright); }
+.km-passes--row { grid-template-columns: repeat(auto-fill, minmax(12rem, 16rem)); margin-top: 0.4rem; }
+@media (max-width: 800px) {
+  .km-sf__anim { grid-template-columns: minmax(0, 1fr); }
+  .km-sf__anim .km-passes { grid-template-columns: repeat(auto-fill, minmax(11rem, 16rem)); }
+}
+.km-sf__step .km-controls + .km-sf__text { margin-top: 1.4rem; }
+.km-sf__pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 0.6rem 1.2rem; }

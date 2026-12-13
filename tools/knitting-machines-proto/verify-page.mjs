@@ -21,8 +21,10 @@
 //   * §04 notation: each action draws its chart cell, the right number of passes (automatic transfers
 //     counted) and its fabric, face and back; the 8 × 6 chart: presets, clicks, keys, edge refusal;
 //   * §05 bed order: jersey / reverse / rib / tube / garter passes (transfers only for garter), both faces;
-//   * calculator: needles per bed = gauge x width, x beds; glossary: terms wrapped in every section 01–14,
-//     hover (or tap on the phone) opens the definition from section 15, Escape closes it;
+//   * §12 start/finish: the yarn-in, hold-down and waste drawings; cast-on, V-bed set-up and bind-off strips,
+//     marked as their players reach them; the bind-off chart runs clean; 2D fallbacks without WebGL;
+//   * calculator: needles per bed = gauge x width, x beds; glossary: terms wrapped in every section 01–15,
+//     hover (or tap on the phone) opens the definition from section 16, Escape closes it;
 //   * colour: no drawing names a hex colour; SVG text is only ink / dim / petrol (or ground on a petrol
 //     control fill) — the companions are never text.
 // All of the above runs with WebGL off, so it checks the 2D drawings (the fallback). Then, with software
@@ -49,7 +51,7 @@ const open = async (w, h, extra = {}) => {
   await page.addStyleTag({ content: 'html { scroll-behavior: auto !important; }' });
   return { page, errs };
 };
-const PLAYERS = { cycle: '[data-km="cycle"]', actions: '[data-km="actions"]', hold: '.km-hold__hold', transfer: '.km-hold__xfer', carrier: '[data-km="carrier"]', pathFlat: '[data-km="path-flat"]', pathCirc: '[data-km="path-circ"]', sideTension: '[data-km="side-tension"]', circ: '[data-km="circ"]', twobed: '[data-km="twobed"]', garment: '[data-km="garment"]', weftwarp: '[data-km="weftwarp"]' };
+const PLAYERS = { cycle: '[data-km="cycle"]', actions: '[data-km="actions"]', hold: '.km-hold__hold', transfer: '.km-hold__xfer', carrier: '[data-km="carrier"]', pathFlat: '[data-km="path-flat"]', pathCirc: '[data-km="path-circ"]', sideTension: '[data-km="side-tension"]', circ: '[data-km="circ"]', twobed: '[data-km="twobed"]', garment: '[data-km="garment"]', weftwarp: '[data-km="weftwarp"]', caston: '[data-sf-caston]', bindoff: '[data-sf-bindoff]' };
 const st = (page, n) => page.evaluate(n => { const p = window.__km[n]; return { t: p.t, playing: p.playing, frames: p.frames }; }, n);
 const settle = page => page.waitForTimeout(700);
 
@@ -231,8 +233,31 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
     ok(fabs === 10, `${w}px bed order: face and back drawn for all five (${fabs}/10)`);
     ok(await page.$$eval('#bed-order a[href="#two-bed"], #bed-order a[href="#four-bed"]', a => a.length) === 2, `${w}px bed order: the tube links forward to two-bed and four-bed`);
   }
+  // §12 · starting and finishing: the drawings, the pass strips that follow the players, the 2D fallbacks
+  {
+    const sf = await page.evaluate(() => window.__km.howto.startfinish.counts);
+    ok(sf.caston === 3 && sf.zigzag === 3 && sf.bindoff === 3, `${w}px start/finish: cast-on, V-bed set-up and bind-off strips drawn (${sf.caston}, ${sf.zigzag}, ${sf.bindoff}; want 3 each)`);
+    ok(sf.bindWarn === 0 && sf.bindLoops === 23, `${w}px start/finish: the bind-off chart runs clean (${sf.bindWarn} warnings, ${sf.bindLoops} loops; want 0, 23)`);
+    const figs = await page.evaluate(() => ['[data-sf-yarnin="in"]', '[data-sf-yarnin="out"]', '[data-sf-hold]', '[data-sf-waste]', '[data-sf-bindoff] [data-sf-2d] svg'].map(q => document.querySelector(q).querySelectorAll('path, rect, circle').length));
+    ok(figs.every(n => n > 12), `${w}px start/finish: yarn-in, hold-down, waste and bind-off drawings rendered (${figs.join(', ')} shapes)`);
+    ok(await page.$$eval('#start-finish [data-sf-2d]', es => es.every(e => !e.hidden)), `${w}px start/finish: without WebGL the 2D fallbacks show`);
+    const hi = await page.evaluate(() => {
+      const P = window.__km.howto.startfinish.players, on = q => [...document.querySelectorAll(q + ' .km-pass')].map(f => f.classList.contains('is-on') ? 1 : 0).join('');
+      P.caston.pause(); P.bindoff.pause();
+      P.caston.seek(0.5); const c = on('[data-sf-caston-passes]'), cc = document.querySelector('[data-sf-cap-caston]').textContent;
+      P.bindoff.seek(0.93 / 7 * 2.85); const k = on('[data-sf-bindoff-passes]'), kc = document.querySelector('[data-sf-cap-bindoff]').textContent;
+      P.bindoff.seek(0.93 / 7 * 2.1); const m = on('[data-sf-bindoff-passes]');
+      P.bindoff.seek(1); const d = document.querySelector('[data-sf-cap-bindoff]').textContent;
+      return { c, cc, k, kc, m, d };
+    });
+    ok(hi.c === '010' && /^Pass 2/.test(hi.cc), `${w}px start/finish: the cast-on strip for the pass playing is marked (${hi.c}) and the caption follows`);
+    ok(hi.k === '100' && /Stitch 3 of 7: needle 4 knits/.test(hi.kc) && hi.m === '010' && /tail is pulled through/.test(hi.d), `${w}px start/finish: the bind-off strips and caption follow the chain (${hi.k}, ${hi.m}: ${hi.kc})`);
+    const fn = await page.evaluate(() => [...document.querySelectorAll('#start-finish .km-fn a')].map(a => a.getAttribute('href')).filter(h => !document.querySelector(h)));
+    ok(fn.length === 0 && (await page.$$('#start-finish .km-fn')).length >= 16, `${w}px start/finish: every note number links to a note (${fn.length} broken)`);
+    ok(await page.$eval('#start-finish .km-n', e => e.textContent) === '12' && await page.$eval('#warp .km-n', e => e.textContent) === '13' && await page.$eval('#glossary .km-n', e => e.textContent) === '16', `${w}px start/finish: numbered 12; warp 13, glossary 16`);
+  }
   // glossary
-  const gl = await page.evaluate(() => ({ g: window.__km.glossary.wrapped, ids: new Set([...document.querySelectorAll('.km-term')].map(e => e.dataset.term)).size, secs: ['#vocabulary', '#needle', '#actions', '#notation', '#bed-order', '#carrier', '#yarn-path', '#circular', '#two-bed', '#four-bed', '#side-by-side', '#warp', '#examples', '#reading-a-spec'].filter(s => !document.querySelector(s + ' .km-term')), hero: !!document.querySelector('.project__hero .km-term') }));
+  const gl = await page.evaluate(() => ({ g: window.__km.glossary.wrapped, ids: new Set([...document.querySelectorAll('.km-term')].map(e => e.dataset.term)).size, secs: ['#vocabulary', '#needle', '#actions', '#notation', '#bed-order', '#carrier', '#yarn-path', '#circular', '#two-bed', '#four-bed', '#side-by-side', '#start-finish', '#warp', '#examples', '#reading-a-spec'].filter(s => !document.querySelector(s + ' .km-term')), hero: !!document.querySelector('.project__hero .km-term') }));
   ok(gl.g >= 100 && gl.ids >= 40 && gl.secs.length === 0 && gl.hero, `${w}px glossary: ${gl.g} terms wrapped, ${gl.ids} distinct, in every section (missing: ${gl.secs.join(' ') || 'none'})`);
   const term = await page.$('#four-bed .km-term[data-term="racking"], #four-bed .km-term');
   const tid = await term.evaluate(e => e.dataset.term);
@@ -290,14 +315,14 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
       if (c && c.width) { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; const s = new Set(); for (let i = 0; i < d.length; i += 4 * 97) s.add(d[i] >> 4 | (d[i + 1] >> 4) << 4 | (d[i + 2] >> 4) << 8); n = s.size; }
       return { id: hh.dataset.km3d, hidden: hh.hidden || !hh.getBoundingClientRect().width, colours: n };
     });
-    const twoD = ['[data-km-actions-2d]', '[data-km-hold-2d]', '[data-km-carrier-2d]', '[data-km-circ-2d]', '[data-km-twobed-2d]', '[data-km-garment-2d]', '[data-km-compound-2d]'].map(q => [...document.querySelectorAll(q)].every(e => e.hidden)).every(Boolean) && document.querySelector('svg.km-cycle__needle').hidden;
+    const twoD = ['[data-km-actions-2d]', '[data-km-hold-2d]', '[data-km-carrier-2d]', '[data-km-circ-2d]', '[data-km-twobed-2d]', '[data-km-garment-2d]', '[data-km-compound-2d]', '[data-sf-2d]'].map(q => [...document.querySelectorAll(q)].every(e => e.hidden)).every(Boolean) && document.querySelector('svg.km-cycle__needle').hidden;
     const labCol = [...new Set([...document.querySelectorAll('.km3-labels text')].map(t => getComputedStyle(t).fill))];
     const tok = ['--ink', '--ink-dim', '--petrol-bright'].map(v => getComputedStyle(document.documentElement).getPropertyValue(v).trim());
     const sw = [...document.querySelectorAll('[data-km3d-sw]')].map(e => e.dataset.km3dSw + '=' + getComputedStyle(e).backgroundColor);
     return { hosts, twoD, labCol, tok, sw, scroll: document.documentElement.scrollWidth <= innerWidth };
   });
   const blank = R3.hosts.filter(x => x.hidden || x.colours < 8);
-  ok(R3.hosts.length >= 18 && blank.length === 0, `${w}px 3D: all ${R3.hosts.length} views shown and drawn${blank.length ? ' (not: ' + blank.map(x => x.id).join(', ') + ')' : ''}`);
+  ok(R3.hosts.length >= 21 && blank.length === 0, `${w}px 3D: all ${R3.hosts.length} views shown and drawn${blank.length ? ' (not: ' + blank.map(x => x.id).join(', ') + ')' : ''}`);
   ok(R3.twoD, `${w}px 3D: the 2D drawings they replace are hidden`);
   const hex2rgb = hx => { const m = hx.replace('#', '').match(/../g); return m ? `rgb(${m.map(x => parseInt(x, 16)).join(', ')})` : hx; };
   const okCols = R3.tok.map(hex2rgb);

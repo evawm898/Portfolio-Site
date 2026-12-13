@@ -19,7 +19,7 @@
 // A knit on a needle whose loops sit on the other bed first has them transferred over: the
 // "automatic transfer" of a front/back knit instruction. It is drawn as its own pass.
 // ================================================================================================
-import { COL, txt, f1, clamp, lerp, nextId } from './knitting-machines.js';
+import { COL, txt, f1, clamp, lerp, ease, seg, nextId, makePlayer, bindPlay, load3D, reveal3D } from './knitting-machines.js';
 import { loopPoint, notchPath, toPath, crossings, SHAPE } from './textile-knit-loops.js';
 
 export const ACTS = {
@@ -225,7 +225,7 @@ export function passLabel(p, i) {
 // The back view mirrors the drawing and inverts every crossing.
 // ------------------------------------------------------------------------------------------------
 const TUCK_SHAPE = { neck: 0.06, squeeze: 0 };
-export function swatchSvg(sim, { W = 34, C = 28, sw = 3.4, halo = 1.4, back = false, mirror = back, hi = null, dimBase = true, prefix = nextId('kh') } = {}) {
+export function swatchSvg(sim, { W = 34, C = 28, sw = 3.4, halo = 1.4, back = false, mirror = back, hi = null, dimBase = true, tint = null, prefix = nextId('kh') } = {}) {
   const { n, R } = sim, L = 1.75 * C, padX = W * 0.75;
   const width = n * W + 2 * padX, top = 12;
   const yBase = top + R * C + L / 2, height = yBase + L / 2 + 12;
@@ -286,7 +286,8 @@ export function swatchSvg(sim, { W = 34, C = 28, sw = 3.4, halo = 1.4, back = fa
     const id = `${prefix}-${i}`;
     if (p.notches.length) defs += `<mask id="${id}" maskUnits="userSpaceOnUse" ${box}><rect ${box} fill="#fff"/><g fill="none" stroke="#000" stroke-width="${f1(sw + 2 * halo)}" stroke-linecap="round">${p.notches.map(d => `<path d="${d}"/>`).join('')}</g></mask>`;
     const on = hi && hi.c === p.c && (p.loop ? p.loop.n0 === hi.k : p.float.k === hi.k);
-    const col = on ? COL.petrol : p.base && dimBase ? COL.dim : COL.ink2;
+    // (tint: a colour per piece, by course, for waste yarn, a draw thread or stripes)
+    const col = on ? COL.petrol : (tint && tint(p)) || (p.base && dimBase ? COL.dim : COL.ink2);
     body += `<path class="km-sw-p${on ? ' is-hi' : ''}" data-key="${p.key}" d="${toPath(p.pts)}" stroke="${col}"${p.notches.length ? ` mask="url(#${id})"` : ''}/>`;
   });
   // the highlighted piece again, thin and dotted on top, so its hidden stretches still read
@@ -474,10 +475,190 @@ function mountBedOrder(root, reg) {
   });
 }
 
+// ------------------------------------------------------------------------------------------------
+// §12 · starting and finishing: the yarn brought in, the cast-on, the first rows held down, the
+// bind-off, and waste yarn with a draw thread. Every drawing here is original.
+// ------------------------------------------------------------------------------------------------
+// the cast-on in the notation: one bed (tuck every other needle, tuck the rest, knit all) and a V-bed
+// (a set-up course zigzagging between the beds, then a tubular course on the needles it used)
+const ones = (n, f) => Array.from({ length: n }, (_, k) => f(k));
+export const CASTON = [
+  { kind: 'knit', dir: 1, row: ones(8, k => (k % 2 ? 'M' : 'T')), state: { F: ones(8, k => (k % 2 ? 0 : 1)), B: ones(8, () => 0) }, cap: 'tuck every other needle' },
+  { kind: 'knit', dir: -1, row: ones(8, k => (k % 2 ? 'T' : 'M')), state: { F: ones(8, () => 1), B: ones(8, () => 0) }, cap: 'tuck the needles skipped' },
+  { kind: 'knit', dir: 1, row: ones(8, () => 'K'), state: { F: ones(8, () => 1), B: ones(8, () => 0) }, cap: 'knit every needle' },
+];
+export const ZIGZAG = [
+  { kind: 'knit', dir: 1, row: ones(8, k => (k % 2 ? 'P' : 'K')), state: { F: ones(8, k => (k % 2 ? 0 : 1)), B: ones(8, k => (k % 2 ? 1 : 0)) }, cap: 'set-up course: front and back needles in turn' },
+  { kind: 'knit', dir: -1, row: ones(8, k => (k % 2 ? 'M' : 'K')), state: { F: ones(8, k => (k % 2 ? 0 : 1)), B: ones(8, k => (k % 2 ? 1 : 0)) }, cap: 'tube: the front needles' },
+  { kind: 'knit', dir: 1, row: ones(8, k => (k % 2 ? 'P' : 'M')), state: { F: ones(8, k => (k % 2 ? 0 : 1)), B: ones(8, k => (k % 2 ? 1 : 0)) }, cap: 'tube: the back needles' },
+];
+// the bind-off as a chart: the last full row moves needle 1 onto 2; each row after it knits the needle
+// holding two loops and moves the new loop on; needle 8 knits the last loop
+export const BINDOFF_CHART = ['RKKKKKKK', 'MRMMMMMM', 'MMRMMMMM', 'MMMRMMMM', 'MMMMRMMM', 'MMMMMRMM', 'MMMMMMRM', 'MMMMMMMK'];
+// the 3D bind-off's clock: seven moves, each a move (τ 0–0.6 of the rig) then a one-needle knit
+export const BINDOFF_N = 7, BINDOFF_END = 0.93;
+export function bindOffAt(T) {
+  const u = Math.min(BINDOFF_N - 1e-6, (T / BINDOFF_END) * BINDOFF_N), r = Math.floor(u), f = T >= BINDOFF_END ? 1 : u - r;
+  return { r, f, tau: Math.min(1, f / 0.6) * 0.6, knit: ease(seg(f, 0.62, 0.98)), done: T >= BINDOFF_END };
+}
+export const castOnPass = T => Math.min(2, Math.floor(T * 3));
+const line = (d, c = COL.lineStrong, w = 1.2, extra = '') => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}"${extra}/>`;
+const lab = (x, y, s, o = {}) => txt(x, y, s, { size: 9, fill: COL.ink, ...o });
+// 1 · the yarn brought in and taken out: the gripper and cutter at the bed's edge, seen from above
+export function yarnInSvg(out = false) {
+  const W = 330, H = 178;
+  let b = '';
+  const panel = (ox, out) => {
+    b += txt(ox + 6, 16, out ? 'OUT: GRIPPED, THEN CUT' : 'IN: THE GRIPPER HOLDS THE END', { size: 9, ls: '0.1em' });
+    b += `<rect x="${ox + 96}" y="96" width="214" height="30" fill="${COL.raised}" stroke="${COL.lineStrong}"/>` + txt(ox + 304, 141, 'needle bed', { size: 8.5, anchor: 'end' });
+    const nx = k => ox + 110 + k * 24;
+    for (let k = 0; k < 9; k++) b += line(`M${nx(k)},${92} V${120}`, COL.dim, 1.3) + `<circle cx="${nx(k)}" cy="88" r="2.6" fill="none" stroke="${COL.dim}" stroke-width="1.2"/>`;
+    // the unit: a jaw (gripper) and a blade (cutter) beside the bed's end
+    b += `<rect x="${ox + 14}" y="74" width="58" height="58" rx="3" fill="${COL.raised}" stroke="${COL.lineStrong}"/>`;
+    b += line(`M${ox + 44},${97} H${ox + 72} M${ox + 44},${111} H${ox + 72}`, COL.ink2, 2);
+    b += `<path d="M${ox + 24},${86} l9,0 l-4.5,9 z" fill="${COL.ink2}"/>` + txt(ox + 22, 82, 'cutter', { size: 8 });
+    b += txt(ox + 43, 147, 'gripper', { size: 8.5, anchor: 'middle' }) + line(`M${ox + 43},${139} V${112}`, COL.faint, 1, ' stroke-dasharray="2 2"');
+    const yarn = COL.ink;
+    if (!out) {
+      // the end in the jaw, across the first needles, up to the carrier moving right
+      const d = `M${ox + 50},104 C${ox + 80},104 ${ox + 96},92 ${nx(0)},86 C${nx(0) + 6},80 ${nx(1) - 6},96 ${nx(1)},86 C${nx(1) + 6},80 ${nx(2) - 6},96 ${nx(2)},86 L${ox + 186},52`;
+      b += line(d, yarn, 1.8, ' stroke-linecap="round"');
+      b += `<rect x="${ox + 180}" y="34" width="13" height="18" rx="2" fill="${COL.raised}" stroke="${COL.ink2}"/>` + lab(ox + 200, 44, 'carrier &rarr;');
+      b += lab(ox + 6, 166, 'the end is held until the first stitches anchor it', { size: 8.5, fill: COL.dim });
+    } else {
+      // from the last stitch at the edge into the jaw; the cutter severs it beyond; the carrier is out
+      const d1 = `M${nx(2)},86 C${nx(2) - 6},96 ${nx(1) + 6},80 ${nx(1)},86 C${nx(1) - 6},96 ${nx(0) + 6},80 ${nx(0)},86 C${ox + 96},92 ${ox + 80},104 ${ox + 50},104 L${ox + 30},104`;
+      b += line(d1, yarn, 1.8, ' stroke-linecap="round"');
+      b += line(`M${ox + 26},100 L${ox + 34},108 M${ox + 34},100 L${ox + 26},108`, COL.petrol, 1.4);
+      b += line(`M${ox + 22},104 C${ox + 10},104 ${ox + 4},70 ${ox + 4},50`, yarn, 1.8, ' stroke-linecap="round" stroke-dasharray="4 3"');
+      b += `<rect x="${ox - 2}" y="32" width="13" height="18" rx="2" fill="${COL.raised}" stroke="${COL.ink2}"/>` + lab(ox + 18, 44, '&larr; carrier out');
+      b += lab(ox + 6, 166, 'cut beyond the jaw: the end stays held', { size: 8.5, fill: COL.dim });
+    }
+  };
+  panel(out ? 14 : 4, out);
+  return { w: W, h: H, b };
+}
+// 3 · the first rows held down: a V-bed in section, the presser above the gap, the comb below it
+export function holdDownSvg() {
+  const W = 660, H = 320, cx = 330, top = 92, g = 9;
+  let b = '';
+  const s = Math.SQRT1_2;
+  // the beds: top surfaces slope down from the gap; each body lies under its surface
+  for (const side of [-1, 1]) {
+    const x0 = cx + side * g, L = 210, T = 30;
+    const ax = x0, ay = top, bx = x0 + side * L * s, by = top + L * s;
+    const nx = -side * T * s, ny = T * s;
+    // (cut square at the gap: each bed's verge face is vertical, so the gap stays clear)
+    b += `<path d="M${f1(ax)},${ay} L${f1(bx)},${f1(by)} L${f1(bx + nx)},${f1(by + ny)} L${f1(ax)},${f1(ay + 2 * T * s)} Z" fill="${COL.raised}" stroke="${COL.lineStrong}"/>`;
+    // a needle on the bed, its hook at the gap
+    const n0x = x0 + side * 150 * s, n0y = top + 150 * s - 5, n1x = x0 + side * 4, n1y = top - 9;
+    b += line(`M${f1(n0x)},${f1(n0y)} L${f1(n1x)},${f1(n1y)}`, COL.ink2, 2.2);
+    b += `<path d="M${f1(n1x)},${f1(n1y)} q${-side * 5},-7 ${-side * 9},-1" fill="none" stroke="${COL.ink2}" stroke-width="2"/>`;
+  }
+  b += txt(cx - 120, top + 70, 'front bed', { size: 9, anchor: 'end' }) + txt(cx + 120, top + 70, 'back bed', { size: 9 });
+  // the new fabric hangs down the gap from the needles to the comb
+  const comb = 238;
+  b += line(`M${cx - 4},${top - 6} C${cx - 7},${top + 40} ${cx + 5},${top + 90} ${cx},${comb - 12}`, COL.ink, 2, ' stroke-linecap="round"');
+  b += line(`M${cx - 18},${comb - 12} c6,-6 10,6 16,0 c6,-6 10,6 16,0 c6,-6 10,6 4,0`, COL.ink, 2, ' stroke-linecap="round"');
+  b += lab(cx + 14, comb - 26, 'first course', { size: 8.5, fill: COL.dim });
+  // the comb: a bar with hooks, risen between the beds; it draws down
+  b += `<rect x="${cx - 34}" y="${comb}" width="68" height="7" fill="${COL.raised}" stroke="${COL.ink2}"/>`;
+  for (let k = -2; k <= 2; k++) b += line(`M${cx + k * 12},${comb} v-10 q0,-4 4,-3`, COL.ink2, 1.6);
+  b += line(`M${cx - 64},${comb + 4} v-40`, COL.petrol, 1.4) + arrowHead(cx - 64, comb - 38, -Math.PI / 2, COL.petrol, 4);
+  b += line(`M${cx - 54},${comb - 34} v40`, COL.petrol, 1.4) + arrowHead(cx - 54, comb + 8, Math.PI / 2, COL.petrol, 4);
+  b += lab(cx - 74, comb + 2, 'take-down comb: rises between the beds,', { anchor: 'end' }) + lab(cx - 74, comb + 15, 'hooks the first course, draws it down', { anchor: 'end' });
+  // the rollers wait below, and take the fabric over once it reaches them
+  for (const dx of [-13, 13]) b += `<circle cx="${cx + dx}" cy="${H - 26}" r="12" fill="${COL.raised}" stroke="${COL.lineStrong}"/>`;
+  b += lab(cx + 34, H - 22, 'take-down rollers: take the fabric over from the comb');
+  // the presser: a blade over the gap, pressing the loops down the stems
+  b += `<path d="M${cx - 3},18 V${top - 22} l-6,6 h18 l-6,-6" fill="${COL.raised}" stroke="${COL.ink2}" stroke-width="1.4"/>`;
+  b += arrowHead(cx + 20, top - 18, Math.PI / 2, COL.petrol, 4) + line(`M${cx + 20},${top - 52} v30`, COL.petrol, 1.4);
+  b += lab(cx + 34, 36, 'presser: keeps the old loops low on the needles,') + lab(cx + 34, 49, 'so knitting can start with nothing pulling below');
+  return { w: W, h: H, b };
+}
+// 5 · waste yarn, a draw thread, then the piece
+export function wasteSvg() {
+  const ch = rows(['KKKKKKK', 'KKKKKKK', 'KKKKKKK', 'KKKKKKK', 'KKKKKKK', 'KKKKKKK', 'KKKKKKK']);
+  const sim = simulate(ch);
+  const kind = c => (c <= 2 ? 'waste' : c === 3 ? 'draw' : 'piece');
+  const COLS = { waste: COL.dim, draw: COL.plum, piece: COL.ink };
+  const sw = swatchSvg(sim, { W: 28, C: 22, sw: 3, halo: 1.3, dimBase: false, tint: p => COLS[kind(p.c)] });
+  const W = +sw.w + 250, H = +sw.h;
+  const x0 = +sw.w + 8;
+  const at = (c, a, s2) => line(`M${x0},${f1(sw.Y(c))} h18`, COL.faint, 1) + lab(x0 + 24, sw.Y(c) + 3, a) + (s2 ? lab(x0 + 24, sw.Y(c) + 16, s2, { fill: COL.dim, size: 8.5 }) : '');
+  let b = sw.b;
+  b += at(5.5, 'the piece', 'cast on, as above');
+  b += at(3, 'draw thread: one smooth course,', 'pulled out to free the piece');
+  b += at(1, 'waste yarn: knitted first,', 'thrown away once the thread is out');
+  return { w: f1(W), h: f1(H), b };
+}
+const stripHtml = (list, n, hi = null) => list.map((p, i) => {
+  const s = passSvg(p, n, { hi });
+  return `<figure class="km-pass"><svg viewBox="0 0 ${s.w} ${s.h}" role="img" aria-label="${passAria(p, n)}">${s.b}</svg><figcaption>${i + 1}&thinsp;&middot; ${p.cap || passLabel(p, i + 1).replace(/^\d+&thinsp;&middot; /, '')}</figcaption></figure>`;
+}).join('');
+const CAP_CASTON = [
+  'Pass 1: every other needle rises to tuck height and catches the yarn. With no old loop to knit through, a knit could do no more.',
+  'Pass 2: the carrier comes back and the needles it skipped catch the yarn. Every needle now holds one loop.',
+  'Pass 3: every needle knits, drawing a new loop through the one it holds. From here on it is plain knitting.',
+];
+function mountStartFinish(root, reg) {
+  const el = root.querySelector('[data-km="startfinish"]'); if (!el) return;
+  setSvg(el.querySelector('[data-sf-yarnin="in"]'), yarnInSvg(false));
+  setSvg(el.querySelector('[data-sf-yarnin="out"]'), yarnInSvg(true));
+  setSvg(el.querySelector('[data-sf-hold]'), holdDownSvg());
+  setSvg(el.querySelector('[data-sf-waste]'), wasteSvg());
+  const cBox = el.querySelector('[data-sf-caston-passes]'), zBox = el.querySelector('[data-sf-zigzag]'), bBox = el.querySelector('[data-sf-bindoff-passes]');
+  cBox.innerHTML = stripHtml(CASTON, 8);
+  zBox.innerHTML = stripHtml(ZIGZAG, 8);
+  const bsim = simulate(rows(BINDOFF_CHART));
+  bBox.innerHTML = stripHtml(bsim.courses[1].passes, 8, 1);
+  setSvg(el.querySelector('[data-sf-bindoff] [data-sf-2d] svg'), swatchSvg(bsim, { W: 30, C: 24, sw: 3, halo: 1.3 }));
+  const fc = el.querySelector('[data-sf-caston]'), fb = el.querySelector('[data-sf-bindoff]');
+  const capC = el.querySelector('[data-sf-cap-caston]'), capB = el.querySelector('[data-sf-cap-bindoff]');
+  const cFigs = [...cBox.querySelectorAll('.km-pass')], bFigs = [...bBox.querySelectorAll('.km-pass')];
+  let c3 = null, b3 = null;
+  const pC = makePlayer('caston', fc, {
+    duration: 15, still: 0.99,
+    render: T => {
+      const k = castOnPass(T);
+      cFigs.forEach((f, i) => f.classList.toggle('is-on', i === k));
+      if (capC) capC.textContent = CAP_CASTON[k];
+      if (c3) c3.draw(T);
+    },
+  });
+  const pB = makePlayer('bindoff', fb, {
+    duration: 24, still: 0.99,
+    render: T => {
+      const S = bindOffAt(T);
+      // (one step: the knit, the transfer, the rack and transfer back)
+      const k = S.done ? -1 : S.knit > 0 ? 0 : S.tau < 0.36 ? 1 : 2;
+      bFigs.forEach((f, i) => f.classList.toggle('is-on', i === k));
+      if (capB) capB.textContent = S.done
+        ? 'One loop is left, on needle 8. Its tail is pulled through it, usually by hand, and the edge is secure.'
+        : `Stitch ${S.r + 1} of 7: ${S.knit > 0 ? `needle ${S.r + 2} knits one new loop through both of its loops.` : `the loop on needle ${S.r + 1} moves onto needle ${S.r + 2}: across to the back bed, a rack, and back down.`}`;
+      if (b3) b3.draw(T);
+    },
+  });
+  bindPlay(fc.querySelector('[data-km-play]'), pC);
+  bindPlay(fb.querySelector('[data-km-play]'), pB);
+  reg.players = { caston: pC, bindoff: pB };
+  reg.counts = { caston: cFigs.length, zigzag: zBox.querySelectorAll('.km-pass').length, bindoff: bFigs.length, bindWarn: bsim.warn.length, bindLoops: bsim.loops.length };
+  reg.three = () => ({ caston: !!c3, bindoff: !!b3 });
+  load3D().then(m => {
+    if (!m) return;
+    c3 = m.mountCastOn3D ? m.mountCastOn3D(fc, { redraw: () => pC.redraw() }) : null;
+    b3 = m.mountBindOff3D ? m.mountBindOff3D(fb, { redraw: () => pB.redraw() }) : null;
+    if (c3) { reveal3D(fc, [fc.querySelector('[data-sf-2d]')], m); const rs = fc.querySelector('[data-km3d-reset]'); if (rs) rs.addEventListener('click', () => c3.home()); }
+    if (b3) { reveal3D(fb, [fb.querySelector('[data-sf-2d]')], m); const rs = fb.querySelector('[data-km3d-reset]'); if (rs) rs.addEventListener('click', () => b3.home()); }
+    pC.redraw(); pB.redraw();
+  });
+}
+
 export function mountHowto(root = document) {
-  const reg = { notation: {}, minichart: {}, bedorder: {} };
+  const reg = { notation: {}, minichart: {}, bedorder: {}, startfinish: {} };
   mountNotation(root, reg.notation);
   mountBedOrder(root, reg.bedorder);
   mountMiniChart(root, reg.minichart);
+  mountStartFinish(root, reg.startfinish);
   return reg;
 }
