@@ -1130,4 +1130,39 @@ export function mountKnittingMachines(root = document) {
   mountYarnPaths(root);
   return registry;
 }
+// Sticky section index: mark the section being read and keep its link in view in the bar.
+export function mountIndex(root = document) {
+  const nav = root.querySelector('.km-index');
+  if (!nav) return null;
+  const links = [...nav.querySelectorAll('a[href^="#"]')];
+  const secs = links.map(a => root.getElementById(a.getAttribute('href').slice(1))).filter(Boolean);
+  const list = nav.querySelector('.km-index__list');
+  let cur = null;
+  const set = id => {
+    if (id === cur) return;
+    cur = id;
+    links.forEach(a => {
+      const on = a.getAttribute('href') === '#' + id;
+      if (on) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current');
+      if (on && list.scrollWidth > list.clientWidth) {
+        const l = a.offsetLeft - list.offsetLeft, w = a.offsetWidth;
+        if (l < list.scrollLeft || l + w > list.scrollLeft + list.clientWidth) list.scrollLeft = l - 24;
+      }
+    });
+  };
+  // The current section is the last one whose top is above a line a little under the bar
+  // (a link jump lands a section's top just under the bar, scroll-padding-top).
+  const pick = () => {
+    // measured from where the bar's bottom is once it sticks, so the hero above it counts as no section
+    const y = Math.min(nav.getBoundingClientRect().bottom, nav.offsetHeight) + Math.min(160, innerHeight * 0.25);
+    let id = null;
+    for (const s of secs) { if (s.getBoundingClientRect().top <= y) id = s.id; else break; }
+    set(id);
+  };
+  let raf = 0;
+  addEventListener('scroll', () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; pick(); }); }, { passive: true });
+  addEventListener('resize', pick);
+  pick();
+  return { current: () => cur, pick };
+}
 export const _test = { cycleState, latchEnd, NEEDLE, REDUCE, esc, NS, ACTIONS };

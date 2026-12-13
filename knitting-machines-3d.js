@@ -1763,7 +1763,11 @@ export function liveFabric(tubes, name, xs, st, o = {}) {
       // (its sides, where it leans across the receiving loop's, cross behind them: in front they would
       // meet the legs of the loop then knitted through both)
       fwd = smoothstep(0.2, 0.8, dn);
-      if (dn >= 1) { d = Math.max(d, D[c][m.to]); A = onTop ? d : top[m.to] > c && forming(m.to) ? lerp(d, JB, tkOf(m.to)) : JB; }
+      // (landed, it lies on the receiving needle's own loop and goes down with it: that loop is in the
+      // highest course at or below this one that has the receiving needle. In a decrease that is this
+      // course; in a bind-off chain, where each moved loop is a course of one, it is the one below)
+      let cu = c; while (cu > 0 && !has(cu, m.to)) cu--;
+      if (dn >= 1) { d = Math.max(d, D[cu][m.to]); A = onTop ? d : top[m.to] > c && forming(m.to) ? lerp(d, JB, tkOf(m.to)) : JB; }
     }
     const P0 = { x: xs[k], d, A, Ad, lean, lift, dwH, fwd, e: 1, moving: !!m && m.up > 0 && (m.lit ?? (m.down < 1 || !!st.lit)) };
     // the new loop, as the hook holds it (the same construction as warpFabric's bight)
@@ -2361,7 +2365,7 @@ export function mountTwoBed3D(el, hooks) {
       }
       fab.live(xs, { courses, moves, lit: knitG === 0 }, (lab, F) => {
         const done = nDec + (knitG > 0 ? 1 : 0);
-        lab('edge', phase2 ? `decreases so far: ${done}` : 'the fabric, face on, hanging from the needles', V(0, -F.height - 1.5, 0), 0, 14, true);
+        lab('edge', phase2 ? `decreases so far: ${done}` : 'the fabric, face on, hanging from the needles', V(0, -F.height - 1.5, 0), 0, 14, true, 'km3-lab--cap');
       });
     }
     return { step: Math.min(4, Math.floor(tau / 0.12)), phase2 };
@@ -2474,7 +2478,7 @@ export function mountHold3D(el, hooks) {
         }
         fab.live(xs, { courses }, (lab, F) => {
           lab('h', 'held: 1–4 stay on their needles', V(xs[1] * 0.5 + xs[2] * 0.5, 3.4, 0), -50, -14, true);
-          lab('w', total >= 3 ? 'a short-row wedge: 5–8 three rows longer' : 'the fabric, face on, hanging from the needles', V(0, -F.height - 1.5, 0), 0, 14, true);
+          lab('w', total >= 3 ? 'a short-row wedge: 5–8 three rows longer' : 'the fabric, face on, hanging from the needles', V(0, -F.height - 1.5, 0), 0, 14, true, 'km3-lab--cap');
         });
       }
     };
@@ -2505,7 +2509,7 @@ export function mountHold3D(el, hooks) {
         if (T > 0.8) courses.push({ lo: 0, hi: 7, skip: [3], g, active: true });
         const move = { c: 2, from: 3, to: 4, up: smoothstep(0.06, 0.34, tau), rack: seg(tau, 0.36, 0.48), down: seg(tau, 0.48, 0.6) };
         fab.live(xs, { courses, moves: tau > 0 ? [move] : [], lit: T < 0.8 }, (lab, F) => {
-          lab('w', T > 0.97 ? 'needle 4 empty: one wale narrower' : tau > 0.5 ? 'two loops on needle 5' : tau > 0.36 ? 'the back bed racks: the loop leans over' : 'the fabric, face on, hanging from the needles', V(0, -F.height - 1.5, 0), 0, 14, true);
+          lab('w', T > 0.97 ? 'needle 4 empty: one wale narrower' : tau > 0.5 ? 'two loops on needle 5' : tau > 0.36 ? 'the back bed racks: the loop leans over' : 'the fabric, face on, hanging from the needles', V(0, -F.height - 1.5, 0), 0, 14, true, 'km3-lab--cap');
         });
       }
     };
@@ -2545,7 +2549,7 @@ export function mountCastOn3D(el, hooks) {
   const own = tubePool(scene);
   const cam = new THREE.PerspectiveCamera(30, 4 / 3, 0.5, 400);
   const view = makeView(host, cam);
-  const api = { home: orbit(view, cam, { pos: V(-3, 40, 63), target: V(-5, 1, -2.5) }, hooks) };
+  const api = { home: orbit(view, cam, { pos: V(-6, 74, 14), target: V(-6, -3, -5) }, hooks) };
   // the hand-drawn passes: needle heights, the carrier, the yarn
   const TIPU = UV + E.CLEAR - LAID_BACK;
   const tipAt = cx => NF(cx, TIPU + 0.4, 4.2);
@@ -2663,7 +2667,7 @@ export function mountBindOff3D(el, hooks) {
       if (tau > 0) moves.push({ c: 2 + r, from: r, to: r + 1, ...steps(tau) });
       if (knit > 0) courses.push({ lo: r + 1, hi: r + 1, g: knit, active: !done });
       fab.live(xs, { courses, moves, lit: knit === 0 }, (lab, F) => {
-        lab('w', done ? 'the bound-off edge: a chain of loops along the top' : `bound off so far: ${r + (knit >= 1 ? 1 : 0)} of 7`, V(0, -F.height - 1.5, 0), 0, 14, true);
+        lab('w', done ? 'the bound-off edge: a chain of loops along the top' : `bound off so far: ${r + (knit >= 1 ? 1 : 0)} of 7`, V(0, -F.height - 1.5, 0), 0, 14, true, 'km3-lab--cap');
       });
     }
     return S;

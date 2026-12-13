@@ -29,6 +29,8 @@
 //     plans; "Watch … in Animation 4" sets that animation's mode and scrolls to it;
 //   * §15 faults: six cards; the simulator's verdicts on the ladder / stack / short-row charts; "Show it"
 //     pauses the named animation at its frame (Animation 1 with take-down off);
+//   * sticky index: the hero list and the bar list all 19 sections in order; the bar sticks, marks the section
+//     jumped to or scrolled into, keeps that link in view, and the section heading clears it;
 //   * calculator: needles per bed = gauge x width, x beds; glossary: terms wrapped in every section 01–18,
 //     hover (or tap on the phone) opens the definition from section 19, Escape closes it;
 //   * colour: no drawing names a hex colour; SVG text is only ink / dim / petrol (or ground on a petrol
@@ -291,7 +293,7 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
     ok(pl.length === 4 && pl[0].sq === 4 && pl[1].sq === 0 && pl[3].ab === 4 && pl[2].sq === 4, `${w}px colour: carrier plans (parked squares 4/0/4, plating A+B on every pass) (${JSON.stringify(pl)})`);
     await page.click('[data-col-watch="intarsia"]'); await settle(page);
     const wt = await page.evaluate(() => ({ on: document.querySelector('[data-km="carrier"] [data-km-mode="intarsia"]').getAttribute('aria-pressed'), top: document.querySelector('[data-km="carrier"]').getBoundingClientRect().top }));
-    ok(wt.on === 'true' && Math.abs(wt.top) < 40, `${w}px colour: "Watch intarsia" sets Animation 4 to intarsia and scrolls to it (${JSON.stringify(wt)})`);
+    ok(wt.on === 'true' && wt.top > 40 && wt.top < 80, `${w}px colour: "Watch intarsia" sets Animation 4 to intarsia and scrolls it to just under the section index (${JSON.stringify(wt)})`);
     await page.click('[data-km="carrier"] [data-km-mode="stripes"]');
     // §15 what goes wrong
     const fc = await page.evaluate(() => window.__km.howto.faults.counts);
@@ -313,6 +315,25 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
     const fn13 = await page.evaluate(() => [...document.querySelectorAll('#shaping-floats .km-fn a')].map(a => a.getAttribute('href')).filter(h => !document.querySelector(h)));
     ok(fn13.length === 0 && (await page.$$('#shaping-floats .km-fn')).length >= 8, `${w}px increases: every note number links to a note (${fn13.length} broken)`);
   }
+  // sticky section index (and the hero list): every numbered section, in order, numbers matching
+  const ix = await page.evaluate(() => {
+    const secs = [...document.querySelectorAll('section.tx-topic')].filter(s => s.querySelector('.km-n')).map(s => [s.id, s.querySelector('.km-n').textContent]);
+    const read = sel => [...document.querySelectorAll(sel)].map(a => [a.getAttribute('href').slice(1), a.querySelector('.n').textContent]);
+    const same = l => JSON.stringify(l.filter(([id]) => id !== 'sources')) === JSON.stringify(secs) && l.some(([id]) => id === 'sources');
+    return { n: secs.length, toc: same(read('.tx-toc__list a')), bar: same(read('.km-index__list a')) };
+  });
+  ok(ix.n === 19 && ix.toc && ix.bar, `${w}px index: the hero list and the sticky bar both list all ${ix.n} sections in order with their numbers, plus Sources`);
+  await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; scrollTo(0, 0); });
+  await page.waitForTimeout(300);
+  const ix0 = await page.evaluate(() => document.querySelectorAll('.km-index [aria-current]').length);
+  await page.evaluate(() => document.querySelector('.km-index a[href="#faults"]').click());
+  await page.waitForTimeout(400);
+  const ix1 = await page.evaluate(() => { const n = document.querySelector('.km-index').getBoundingClientRect(), h = document.querySelector('#faults h2').getBoundingClientRect(), l = document.querySelector('.km-index__list'), a = l.querySelector('[aria-current]'); return { top: n.top, bottom: n.bottom, h2: h.top, cur: a && a.getAttribute('href'), seen: !!a && a.offsetLeft - l.offsetLeft >= l.scrollLeft - 1 && a.offsetLeft - l.offsetLeft + a.offsetWidth <= l.scrollLeft + l.clientWidth + 1 }; });
+  ok(ix0 === 0 && ix1.top === 0 && ix1.cur === '#faults' && ix1.seen && ix1.h2 >= ix1.bottom, `${w}px index: sticks to the top, marks the section jumped to, keeps its link in view, and the heading clears the bar (${JSON.stringify(ix1)})`);
+  await page.evaluate(() => scrollBy(0, document.querySelector('#warp').getBoundingClientRect().top - 60));
+  await page.waitForTimeout(400);
+  ok(await page.evaluate(() => document.querySelector('.km-index [aria-current]')?.getAttribute('href')) === '#warp', `${w}px index: scrolling on moves the mark to the next section`);
+  await page.evaluate(() => { document.documentElement.style.scrollBehavior = ''; });
   // glossary
   const gl = await page.evaluate(() => ({ g: window.__km.glossary.wrapped, ids: new Set([...document.querySelectorAll('.km-term')].map(e => e.dataset.term)).size, secs: ['#vocabulary', '#needle', '#actions', '#notation', '#bed-order', '#carrier', '#yarn-path', '#circular', '#two-bed', '#four-bed', '#side-by-side', '#start-finish', '#shaping-floats', '#colour', '#faults', '#warp', '#examples', '#reading-a-spec'].filter(s => !document.querySelector(s + ' .km-term')), hero: !!document.querySelector('.project__hero .km-term') }));
   ok(gl.g >= 100 && gl.ids >= 40 && gl.secs.length === 0 && gl.hero, `${w}px glossary: ${gl.g} terms wrapped, ${gl.ids} distinct, in every section (missing: ${gl.secs.join(' ') || 'none'})`);
