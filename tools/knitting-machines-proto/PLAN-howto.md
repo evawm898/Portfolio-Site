@@ -18,8 +18,8 @@ Rules from Eva:
 | A | One stitch, three ways to write it (+ interactive 8×6 chart) | done | #607 | 0acc1a5 |
 | B | Which bed, in what order | done | #608 | d44ea7b |
 | C | Starting and finishing (cast-on / bind-off in 3D) | done | #610 | 79aea56 |
-| D | Increases and floats, shown | claimed | claude/knitting-howto-D-increases | |
-| E | Colour on a flat machine | todo | | |
+| D | Increases and floats, shown | done | #611 | d6ba7a2 |
+| E | Colour on a flat machine | claimed | claude/knitting-howto-E-colour | |
 | F | What goes wrong | todo | | |
 | G | Final pass (fresh eyes, sticky index, glossary, sources, report) | todo | | |
 
