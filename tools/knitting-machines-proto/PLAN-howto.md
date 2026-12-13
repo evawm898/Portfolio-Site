@@ -20,8 +20,8 @@ Rules from Eva:
 | C | Starting and finishing (cast-on / bind-off in 3D) | done | #610 | 79aea56 |
 | D | Increases and floats, shown | done | #611 | d6ba7a2 |
 | E | Colour on a flat machine | done | #612 | 0a7ed5c |
-| F | What goes wrong | claimed | claude/knitting-howto-F-faults | |
-| G | Final pass (fresh eyes, sticky index, glossary, sources, report) | todo | | |
+| F | What goes wrong | done | #613 | abbc19a |
+| G | Final pass (fresh eyes, sticky index, glossary, sources, report) | claimed | claude/knitting-howto-G-final | |
 
 ## Placement
 
