@@ -494,3 +494,14 @@ p.km-dim { font-size: 12.5px; }
   .km-col { grid-template-columns: minmax(0, 1fr); }
   .km-col__sw--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+/* §15 what goes wrong */
+.km-faults { display: grid; grid-template-columns: repeat(auto-fill, minmax(19rem, 1fr)); gap: 1.2rem 2rem; }
+.km-fault { padding: 1.4rem 0 0.6rem; border-top: 1px solid var(--line); min-width: 0; display: flex; flex-direction: column; align-items: flex-start; }
+.km-fault__h { margin: 0 0 0.6rem; font-size: 1rem; }
+.km-fault > p { margin: 0 0 0.8rem; }
+.km-fault__fig { margin: 0.2rem 0 0.8rem; width: 100%; }
+.km-fault__fig svg { width: 100%; max-width: 14rem; height: auto; display: block; }
+.km-fault__fig figcaption { font-size: 12px; line-height: 1.5; color: var(--ink-dim); margin-top: 0.35rem; }
+.km-fault__fig figcaption:empty { display: none; }
+.km-fault__mech { font-size: 12.5px; color: var(--ink-dim); margin-top: auto !important; }

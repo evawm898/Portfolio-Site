@@ -27,8 +27,10 @@
 //     an empty needle, the holes ringed), the shared clock marking each strip, floats behind / in front;
 //   * §14 colour: stripes / intarsia / jacquard (float and birdseye backs) / plating swatches and carrier
 //     plans; "Watch … in Animation 4" sets that animation's mode and scrolls to it;
-//   * calculator: needles per bed = gauge x width, x beds; glossary: terms wrapped in every section 01–17,
-//     hover (or tap on the phone) opens the definition from section 18, Escape closes it;
+//   * §15 faults: six cards; the simulator's verdicts on the ladder / stack / short-row charts; "Show it"
+//     pauses the named animation at its frame (Animation 1 with take-down off);
+//   * calculator: needles per bed = gauge x width, x beds; glossary: terms wrapped in every section 01–18,
+//     hover (or tap on the phone) opens the definition from section 19, Escape closes it;
 //   * colour: no drawing names a hex colour; SVG text is only ink / dim / petrol (or ground on a petrol
 //     control fill) — the companions are never text.
 // All of the above runs with WebGL off, so it checks the 2D drawings (the fallback). Then, with software
@@ -258,7 +260,7 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
     ok(hi.k === '100' && /Stitch 3 of 7: needle 4 knits/.test(hi.kc) && hi.m === '010' && /tail is pulled through/.test(hi.d), `${w}px start/finish: the bind-off strips and caption follow the chain (${hi.k}, ${hi.m}: ${hi.kc})`);
     const fn = await page.evaluate(() => [...document.querySelectorAll('#start-finish .km-fn a')].map(a => a.getAttribute('href')).filter(h => !document.querySelector(h)));
     ok(fn.length === 0 && (await page.$$('#start-finish .km-fn')).length >= 16, `${w}px start/finish: every note number links to a note (${fn.length} broken)`);
-    ok(await page.$eval('#start-finish .km-n', e => e.textContent) === '12' && await page.$eval('#shaping-floats .km-n', e => e.textContent) === '13' && await page.$eval('#colour .km-n', e => e.textContent) === '14' && await page.$eval('#warp .km-n', e => e.textContent) === '15' && await page.$eval('#glossary .km-n', e => e.textContent) === '18', `${w}px numbering: start/finish 12, increases 13, colour 14, warp 15, glossary 18`);
+    ok(await page.$eval('#start-finish .km-n', e => e.textContent) === '12' && await page.$eval('#shaping-floats .km-n', e => e.textContent) === '13' && await page.$eval('#colour .km-n', e => e.textContent) === '14' && await page.$eval('#faults .km-n', e => e.textContent) === '15' && await page.$eval('#warp .km-n', e => e.textContent) === '16' && await page.$eval('#glossary .km-n', e => e.textContent) === '19', `${w}px numbering: start/finish 12, increases 13, colour 14, faults 15, warp 16, glossary 19`);
     // §13 increases and floats
     const sh = await page.evaluate(() => window.__km.howto.shaping);
     ok(sh.counts.tuck.passes === 4 && sh.counts.split.passes === 2 && sh.counts.kick.passes === 4, `${w}px increases: tuck 4 passes, split 2, kickback 4 (${sh.counts.tuck.passes}, ${sh.counts.split.passes}, ${sh.counts.kick.passes})`);
@@ -291,13 +293,28 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
     const wt = await page.evaluate(() => ({ on: document.querySelector('[data-km="carrier"] [data-km-mode="intarsia"]').getAttribute('aria-pressed'), top: document.querySelector('[data-km="carrier"]').getBoundingClientRect().top }));
     ok(wt.on === 'true' && Math.abs(wt.top) < 40, `${w}px colour: "Watch intarsia" sets Animation 4 to intarsia and scrolls to it (${JSON.stringify(wt)})`);
     await page.click('[data-km="carrier"] [data-km-mode="stripes"]');
+    // §15 what goes wrong
+    const fc = await page.evaluate(() => window.__km.howto.faults.counts);
+    ok(fc.ladder.join() === 'empty' && fc.stack.length >= 1 && fc.lift.length === 0, `${w}px faults: the simulator's own verdicts (ladder restarts on an empty needle, stacked tucks warned, short rows clean) (${JSON.stringify(fc)})`);
+    ok(await page.$$eval('#faults [data-fault]', a => a.length) === 6 && await page.$$eval('#faults [data-fault-show]', a => a.length) === 6, `${w}px faults: six cards, each with a Show it button`);
+    ok(await page.$$eval('#faults [data-fault-sw]', ss => ss.every(s => s.querySelectorAll('path').length > 40)), `${w}px faults: the three drawings render`);
+    ok(/needle 3 now holds 4 loops/.test(await page.$eval('[data-fault="stack"] [data-fault-warn]', e => e.textContent)), `${w}px faults: the stacked-loop card prints the simulator's warning`);
+    await page.click('[data-fault="takedown"] [data-fault-show]'); await settle(page);
+    const ft = await page.evaluate(() => ({ td: document.querySelector('[data-km-takedown]').getAttribute('aria-pressed'), t: window.__km.cycle.t, playing: window.__km.cycle.playing, top: document.querySelector('[data-km="cycle"]').getBoundingClientRect().top }));
+    ok(ft.td === 'true' && Math.abs(ft.t - 0.4) < 0.01 && !ft.playing && ft.top < 900, `${w}px faults: "Show it" on take-down switches it off in Animation 1, paused at the frame (${JSON.stringify(ft)})`);
+    await page.click('[data-km-takedown]');
+    await page.click('[data-fault="lift"] [data-fault-show]'); await settle(page);
+    const fh = await page.evaluate(() => ({ t: window.__km.hold.t, playing: window.__km.hold.playing }));
+    ok(Math.abs(fh.t - 0.85) < 0.01 && !fh.playing, `${w}px faults: "Show it" on short rows pauses Animation 3 at its frame (${JSON.stringify(fh)})`);
+    const fn15 = await page.evaluate(() => [...document.querySelectorAll('#faults .km-fn a')].map(a => a.getAttribute('href')).filter(h => !document.querySelector(h)));
+    ok(fn15.length === 0 && (await page.$$('#faults .km-fn')).length >= 12, `${w}px faults: every note number links to a note (${fn15.length} broken)`);
     const fn14 = await page.evaluate(() => [...document.querySelectorAll('#colour .km-fn a')].map(a => a.getAttribute('href')).filter(h => !document.querySelector(h)));
     ok(fn14.length === 0 && (await page.$$('#colour .km-fn')).length >= 8, `${w}px colour: every note number links to a note (${fn14.length} broken)`);
     const fn13 = await page.evaluate(() => [...document.querySelectorAll('#shaping-floats .km-fn a')].map(a => a.getAttribute('href')).filter(h => !document.querySelector(h)));
     ok(fn13.length === 0 && (await page.$$('#shaping-floats .km-fn')).length >= 8, `${w}px increases: every note number links to a note (${fn13.length} broken)`);
   }
   // glossary
-  const gl = await page.evaluate(() => ({ g: window.__km.glossary.wrapped, ids: new Set([...document.querySelectorAll('.km-term')].map(e => e.dataset.term)).size, secs: ['#vocabulary', '#needle', '#actions', '#notation', '#bed-order', '#carrier', '#yarn-path', '#circular', '#two-bed', '#four-bed', '#side-by-side', '#start-finish', '#shaping-floats', '#colour', '#warp', '#examples', '#reading-a-spec'].filter(s => !document.querySelector(s + ' .km-term')), hero: !!document.querySelector('.project__hero .km-term') }));
+  const gl = await page.evaluate(() => ({ g: window.__km.glossary.wrapped, ids: new Set([...document.querySelectorAll('.km-term')].map(e => e.dataset.term)).size, secs: ['#vocabulary', '#needle', '#actions', '#notation', '#bed-order', '#carrier', '#yarn-path', '#circular', '#two-bed', '#four-bed', '#side-by-side', '#start-finish', '#shaping-floats', '#colour', '#faults', '#warp', '#examples', '#reading-a-spec'].filter(s => !document.querySelector(s + ' .km-term')), hero: !!document.querySelector('.project__hero .km-term') }));
   ok(gl.g >= 100 && gl.ids >= 40 && gl.secs.length === 0 && gl.hero, `${w}px glossary: ${gl.g} terms wrapped, ${gl.ids} distinct, in every section (missing: ${gl.secs.join(' ') || 'none'})`);
   const term = await page.$('#four-bed .km-term[data-term="racking"], #four-bed .km-term');
   const tid = await term.evaluate(e => e.dataset.term);
