@@ -13140,7 +13140,7 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
 ## `/knitting-machines` — Field Notes No. 10, "Needle by Needle" (pointer only)
 
 How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`, `knitting-machines.js` for sections
-01–03 and 06–07, `knitting-machines-howto.js` for the how-to layer (§04–05, §12 so far), `knitting-machines-families.js` for 08–14).
+01–03 and 06–07, `knitting-machines-howto.js` for the how-to layer (§04–05, §12–13 so far), `knitting-machines-families.js` for 08–14).
 Eva's Dec 12 how-to backlog (items A–G, one PR each) is checkpointed in `tools/knitting-machines-proto/PLAN-howto.md`:
 resume from it. Built from Eva's content brief (the claude.ai project doc
 `claude/knitting-machines-field-note-brief.md`) in two parts; section 08 (four-bed) is the one to emphasise.
@@ -13471,6 +13471,14 @@ resume from it. Built from Eva's content brief (the claude.ai project doc
   `knitRow`'s `st.noOld` drops the old course. `swatchSvg({ tint })` colours pieces (waste/draw/piece). Cut for want of
   a second source: tag/chain last loop, kickback hem, waste "reaches the rollers first", per-maker counts; the Stoll net
   row + one tubular course is attributed to Stoll alone.
+- **§13 "Increases and floats, shown" (how-to D).** `INCREASE` in howto.js runs widening by one needle (needle 6 starts
+  empty: `simulate(…, { empty: [5] })`) three ways on one shared clock (`incAt`, 4 slots): tuck (R, then T: a hole),
+  split (cell S: knits, its old loops park on the back needle and rack out; no hole, done a course early), kickback
+  (cell Q: a knit drawn against the pass; MIT is the only source for this use). S and Q are not in the §04 picker.
+  `passSvg({ t })` animates a pass (yarn laid by dash offset, loop travelling along its arrow, rack slides first).
+  Floats: on the technical back (Spencer, Stoll). Front miss U / back miss W (codes 116/117): MIT, the one source,
+  says they first move the stitches to the bed opposite the float's side, so a front miss floats in front of them
+  (simulated as a miss-triggered transfer; `float.lift` puts it in front in the swatch). 2D only, no 3D view.
 - Gate: `NODE_PATH=/opt/node22/lib/node_modules node tools/knitting-machines-proto/verify-page.mjs` (1280 and 390:
   playback, offscreen pause, reduced motion, every control, the calculator, the glossary, colour, all with WebGL off,
   i.e. the 2D fallback; then a software-WebGL pass over the 3D views, including the yarn's frame-to-frame step).

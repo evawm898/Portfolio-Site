@@ -23,8 +23,10 @@
 //   * §05 bed order: jersey / reverse / rib / tube / garter passes (transfers only for garter), both faces;
 //   * §12 start/finish: the yarn-in, hold-down and waste drawings; cast-on, V-bed set-up and bind-off strips,
 //     marked as their players reach them; the bind-off chart runs clean; 2D fallbacks without WebGL;
-//   * calculator: needles per bed = gauge x width, x beds; glossary: terms wrapped in every section 01–15,
-//     hover (or tap on the phone) opens the definition from section 16, Escape closes it;
+//   * §13 increases and floats: tuck / split / kickback through the simulator (pass counts, which one knits
+//     an empty needle, the holes ringed), the shared clock marking each strip, floats behind / in front;
+//   * calculator: needles per bed = gauge x width, x beds; glossary: terms wrapped in every section 01–16,
+//     hover (or tap on the phone) opens the definition from section 17, Escape closes it;
 //   * colour: no drawing names a hex colour; SVG text is only ink / dim / petrol (or ground on a petrol
 //     control fill) — the companions are never text.
 // All of the above runs with WebGL off, so it checks the 2D drawings (the fallback). Then, with software
@@ -51,7 +53,7 @@ const open = async (w, h, extra = {}) => {
   await page.addStyleTag({ content: 'html { scroll-behavior: auto !important; }' });
   return { page, errs };
 };
-const PLAYERS = { cycle: '[data-km="cycle"]', actions: '[data-km="actions"]', hold: '.km-hold__hold', transfer: '.km-hold__xfer', carrier: '[data-km="carrier"]', pathFlat: '[data-km="path-flat"]', pathCirc: '[data-km="path-circ"]', sideTension: '[data-km="side-tension"]', circ: '[data-km="circ"]', twobed: '[data-km="twobed"]', garment: '[data-km="garment"]', weftwarp: '[data-km="weftwarp"]', caston: '[data-sf-caston]', bindoff: '[data-sf-bindoff]' };
+const PLAYERS = { cycle: '[data-km="cycle"]', actions: '[data-km="actions"]', hold: '.km-hold__hold', transfer: '.km-hold__xfer', carrier: '[data-km="carrier"]', pathFlat: '[data-km="path-flat"]', pathCirc: '[data-km="path-circ"]', sideTension: '[data-km="side-tension"]', circ: '[data-km="circ"]', twobed: '[data-km="twobed"]', garment: '[data-km="garment"]', weftwarp: '[data-km="weftwarp"]', caston: '[data-sf-caston]', bindoff: '[data-sf-bindoff]', increase: '[data-inc-fig]' };
 const st = (page, n) => page.evaluate(n => { const p = window.__km[n]; return { t: p.t, playing: p.playing, frames: p.frames }; }, n);
 const settle = page => page.waitForTimeout(700);
 
@@ -254,10 +256,33 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
     ok(hi.k === '100' && /Stitch 3 of 7: needle 4 knits/.test(hi.kc) && hi.m === '010' && /tail is pulled through/.test(hi.d), `${w}px start/finish: the bind-off strips and caption follow the chain (${hi.k}, ${hi.m}: ${hi.kc})`);
     const fn = await page.evaluate(() => [...document.querySelectorAll('#start-finish .km-fn a')].map(a => a.getAttribute('href')).filter(h => !document.querySelector(h)));
     ok(fn.length === 0 && (await page.$$('#start-finish .km-fn')).length >= 16, `${w}px start/finish: every note number links to a note (${fn.length} broken)`);
-    ok(await page.$eval('#start-finish .km-n', e => e.textContent) === '12' && await page.$eval('#warp .km-n', e => e.textContent) === '13' && await page.$eval('#glossary .km-n', e => e.textContent) === '16', `${w}px start/finish: numbered 12; warp 13, glossary 16`);
+    ok(await page.$eval('#start-finish .km-n', e => e.textContent) === '12' && await page.$eval('#shaping-floats .km-n', e => e.textContent) === '13' && await page.$eval('#warp .km-n', e => e.textContent) === '14' && await page.$eval('#glossary .km-n', e => e.textContent) === '17', `${w}px numbering: start/finish 12, increases 13, warp 14, glossary 17`);
+    // §13 increases and floats
+    const sh = await page.evaluate(() => window.__km.howto.shaping);
+    ok(sh.counts.tuck.passes === 4 && sh.counts.split.passes === 2 && sh.counts.kick.passes === 4, `${w}px increases: tuck 4 passes, split 2, kickback 4 (${sh.counts.tuck.passes}, ${sh.counts.split.passes}, ${sh.counts.kick.passes})`);
+    ok(!sh.counts.tuck.warn.length && !sh.counts.split.warn.length && sh.counts.kick.warn.join() === 'empty', `${w}px increases: only the kickback knits an empty needle (${JSON.stringify([sh.counts.tuck.warn, sh.counts.split.warn, sh.counts.kick.warn])})`);
+    ok(sh.floats.back.every(x => x === 'back') && sh.floats.front.every(x => x === 'face') && sh.floats.front.length === 3 && sh.floats.back.length === 3, `${w}px floats: a back miss floats behind, a front miss in front (${JSON.stringify(sh.floats)})`);
+    ok(await page.$$eval('[data-float="front"] [data-float-pass] .km-pass', f => f.length) === 2 && await page.$$eval('[data-float="back"] [data-float-pass] .km-pass', f => f.length) === 1, `${w}px floats: a front miss transfers the loops first; a back miss on front loops needs no transfer`);
+    for (const sel of ['[data-inc="tuck"] [data-inc-fab] svg', '[data-inc="split"] [data-inc-fab] svg', '[data-inc="kick"] [data-inc-fab] svg', '[data-float="front"] [data-float-face]', '[data-float="back"] [data-float-back]', '[data-float="back"] [data-float-face]']) {
+      const nn = await page.$eval(sel, s => s.querySelectorAll('path, ellipse').length);
+      ok(nn > 12, `${w}px increases/floats: ${sel} drawn (${nn} shapes)`);
+    }
+    ok(await page.$$eval('[data-inc-fab] ellipse', es => es.length) === 2, `${w}px increases: the tuck and kickback holes are ringed, the split's is not`);
+    const incAt = async T => page.evaluate(T => {
+      const P = window.__km.howto.shaping.players.increase; P.pause(); P.seek(T);
+      const on = k => [...document.querySelectorAll(`[data-inc="${k}"] [data-inc-strip] .km-pass`)].map(f => f.classList.contains('is-on') ? 1 : 0).join('');
+      return { tuck: on('tuck'), split: on('split'), kick: on('kick'), done: document.querySelector('[data-inc="split"]').classList.contains('is-done'), cap: document.querySelector('[data-inc="tuck"] [data-inc-cap]').textContent, big: document.querySelector('[data-inc="kick"] [data-inc-big]').innerHTML.length };
+    }, T);
+    const i1 = await incAt(0.1), i3 = await incAt(0.6), i4 = await incAt(0.9);
+    ok(i1.tuck === '1000' && i1.split === '10' && !i1.done && i1.big > 200, `${w}px increases: at the start, pass 1 of each is marked (${i1.tuck} ${i1.split})`);
+    ok(i3.tuck === '0010' && i3.split === '01' && i3.done, `${w}px increases: by slot 3 the split is done, the tuck racks (${i3.tuck} ${i3.split} done ${i3.done})`);
+    ok(i4.tuck === '0001' && i4.kick === '0001' && /tucks/.test(i4.cap), `${w}px increases: slot 4 fills the needle (${i4.tuck}, "${i4.cap.slice(0, 40)}")`);
+    ok(await page.$eval('#two-bed .km-shape2', e => !!e.querySelector('a[href="#shaping-floats"]')), `${w}px increases: the two-bed widening bullet links to section 13`);
+    const fn13 = await page.evaluate(() => [...document.querySelectorAll('#shaping-floats .km-fn a')].map(a => a.getAttribute('href')).filter(h => !document.querySelector(h)));
+    ok(fn13.length === 0 && (await page.$$('#shaping-floats .km-fn')).length >= 8, `${w}px increases: every note number links to a note (${fn13.length} broken)`);
   }
   // glossary
-  const gl = await page.evaluate(() => ({ g: window.__km.glossary.wrapped, ids: new Set([...document.querySelectorAll('.km-term')].map(e => e.dataset.term)).size, secs: ['#vocabulary', '#needle', '#actions', '#notation', '#bed-order', '#carrier', '#yarn-path', '#circular', '#two-bed', '#four-bed', '#side-by-side', '#start-finish', '#warp', '#examples', '#reading-a-spec'].filter(s => !document.querySelector(s + ' .km-term')), hero: !!document.querySelector('.project__hero .km-term') }));
+  const gl = await page.evaluate(() => ({ g: window.__km.glossary.wrapped, ids: new Set([...document.querySelectorAll('.km-term')].map(e => e.dataset.term)).size, secs: ['#vocabulary', '#needle', '#actions', '#notation', '#bed-order', '#carrier', '#yarn-path', '#circular', '#two-bed', '#four-bed', '#side-by-side', '#start-finish', '#shaping-floats', '#warp', '#examples', '#reading-a-spec'].filter(s => !document.querySelector(s + ' .km-term')), hero: !!document.querySelector('.project__hero .km-term') }));
   ok(gl.g >= 100 && gl.ids >= 40 && gl.secs.length === 0 && gl.hero, `${w}px glossary: ${gl.g} terms wrapped, ${gl.ids} distinct, in every section (missing: ${gl.secs.join(' ') || 'none'})`);
   const term = await page.$('#four-bed .km-term[data-term="racking"], #four-bed .km-term');
   const tid = await term.evaluate(e => e.dataset.term);
