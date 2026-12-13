@@ -18,8 +18,10 @@
 //   * Animation 6: the scrubber pauses and picks the step; the last step chip shows the fully fashioned edge;
 //   * Diagram F: each pairing names its beds; Diagram E: the dial toggles;
 //   * Animation 7: the needle map shows the upper beds on 4 beds and "no upper bed" (half the loops) on 2; the ghost sweater is drawn; the scrubber reaches the join;
-//   * calculator: needles per bed = gauge x width, x beds; glossary: terms wrapped in every section 00–12,
-//     hover (or tap on the phone) opens the definition from section 13, Escape closes it;
+//   * §04 notation: each action draws its chart cell, the right number of passes (automatic transfers
+//     counted) and its fabric, face and back; the 8 × 6 chart: presets, clicks, keys, edge refusal;
+//   * calculator: needles per bed = gauge x width, x beds; glossary: terms wrapped in every section 01–13,
+//     hover (or tap on the phone) opens the definition from section 14, Escape closes it;
 //   * colour: no drawing names a hex colour; SVG text is only ink / dim / petrol (or ground on a petrol
 //     control fill) — the companions are never text.
 // All of the above runs with WebGL off, so it checks the 2D drawings (the fallback). Then, with software
@@ -42,6 +44,8 @@ const open = async (w, h, extra = {}) => {
   const errs = []; page.on('pageerror', e => errs.push(String(e))); page.on('console', m => { if (m.type() === 'error' && !/ERR_FAILED/.test(m.text())) errs.push(m.text()); });
   await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
   await page.goto(url); await page.waitForTimeout(500);
+  // the site scrolls smoothly; the page is long enough that a smooth jump outlasts the settle time
+  await page.addStyleTag({ content: 'html { scroll-behavior: auto !important; }' });
   return { page, errs };
 };
 const PLAYERS = { cycle: '[data-km="cycle"]', actions: '[data-km="actions"]', hold: '.km-hold__hold', transfer: '.km-hold__xfer', carrier: '[data-km="carrier"]', pathFlat: '[data-km="path-flat"]', pathCirc: '[data-km="path-circ"]', sideTension: '[data-km="side-tension"]', circ: '[data-km="circ"]', twobed: '[data-km="twobed"]', garment: '[data-km="garment"]', weftwarp: '[data-km="weftwarp"]' };
@@ -166,8 +170,59 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
   await page.$eval('[data-km-width]', e => { e.value = '80'; e.dispatchEvent(new Event('input', { bubbles: true })); });
   const calc = await page.evaluate(() => window.__km.calc), ctext = await page.$eval('[data-km-calc-out]', e => e.textContent);
   ok(calc.perBed === 1200 && calc.total === 4800 && /1,200/.test(ctext) && /4,800/.test(ctext), `${w}px calculator: E15 x 80 in = 1,200 a bed, 4,800 on 4 beds`);
+  // §04 · one stitch, three ways: each action draws its chart cell, its passes and its fabric
+  {
+    const want = { K: 1, P: 2, T: 1, M: 1, X: 2, L: 3, R: 3 };
+    for (const [a, n] of Object.entries(want)) {
+      await page.click(`[data-km="notation"] [role="tab"][data-act="${a}"]`);
+      const r = await page.evaluate(() => {
+        const el = document.querySelector('[data-km="notation"]');
+        return { st: window.__km.howto.notation.state, pass: el.querySelectorAll('[data-nt-passes] svg').length,
+          chart: !!el.querySelector('[data-nt-chart] rect[stroke="var(--petrol-bright)"]'), hi: el.querySelectorAll('[data-nt-fab] .is-hi').length,
+          say: [...el.querySelectorAll('[data-nt-say]')].filter(p => !p.hidden).map(p => p.dataset.ntSay).join(),
+          sel: el.querySelector('[role="tab"][aria-selected="true"]').dataset.act };
+      });
+      ok(r.st.act === a && r.pass === n && r.chart && r.hi >= 1 && r.say === a && r.sel === a, `${w}px notation ${a}: ${r.pass} pass diagram(s) (want ${n}), cell outlined, ${r.hi} loop marked, its text shown`);
+    }
+    const before = await page.$eval('[data-nt-fab]', s => s.innerHTML);
+    await page.click('[data-km="notation"] [data-nt-side="back"]');
+    ok(await page.$eval('[data-nt-fab]', (s, b) => s.innerHTML !== b && s.innerHTML.includes('scale(-1,1)'), before), `${w}px notation: Back shows the fabric mirrored`);
+    await page.click('[data-km="notation"] [data-nt-side="face"]');
+    await page.focus('[data-km="notation"] [role="tab"][data-act="R"]');
+    await page.keyboard.press('ArrowLeft');
+    ok(await page.evaluate(() => window.__km.howto.notation.state.act === 'L' && document.activeElement.dataset.act === 'L'), `${w}px notation: arrow keys move between actions`);
+    // the 8 × 6 chart: presets give the passes a machine needs (automatic transfers counted)
+    const mc = () => page.evaluate(() => window.__km.howto.minichart.state);
+    const passes = { jersey: 6, rib: 7, garter: 11, eyelet: 9, cable: 9 };
+    for (const [n, want2] of Object.entries(passes)) {
+      await page.selectOption('[data-mc-preset]', n);
+      const s = await mc();
+      ok(s.passes === want2, `${w}px chart preset ${n}: ${s.passes} carriage passes (want ${want2})`);
+    }
+    await page.selectOption('[data-mc-preset]', 'eyelet');
+    ok((await mc()).warn === 2, `${w}px chart eyelets: two empty needles flagged`);
+    await page.selectOption('[data-mc-preset]', 'jersey');
+    ok((await mc()).warn === 0 && (await page.$$('[data-mc-grid] .km-mc__cell')).length === 48, `${w}px chart: 48 cells, jersey raises no warnings`);
+    // click a cell with a tool; then the keyboard: arrow keys and a letter
+    await page.click('[data-mc-tool="M"]');
+    await page.click('[data-mc-grid] [data-r="1"][data-k="3"]');
+    let s = await mc();
+    ok(s.chart[1][3] === 'M' && s.floats === 1 && s.cur.r === 1 && s.cur.k === 3, `${w}px chart: a click writes the tool (a miss: one float)`);
+    await page.focus('[data-mc-grid] [data-r="1"][data-k="3"]');
+    await page.keyboard.press('ArrowUp'); await page.keyboard.press('t');
+    s = await mc();
+    ok(s.chart[2][3] === 'T' && s.cur.r === 2 && s.tool === 'T', `${w}px chart: arrow keys move, a letter writes (T at row 3)`);
+    await page.click('[data-mc-tool="L"]');
+    await page.click('[data-mc-grid] [data-r="0"][data-k="0"]');
+    ok(await page.$eval('[data-mc-warn]', e => /edge/.test(e.textContent)), `${w}px chart: a move off the bed's edge is refused, and says so`);
+    const hiRow = await page.$eval('[data-mc-row]', e => e.textContent);
+    ok(hiRow === 'Row 1' && (await page.$$('[data-mc-fab] .is-hi')).length >= 1 && (await page.$$('[data-mc-passes] svg')).length >= 1, `${w}px chart: the passes and the swatch follow the chosen cell (${hiRow})`);
+    await page.click('[data-mc-side="back"]');
+    ok((await mc()).back && await page.$eval('[data-mc-fab]', e => e.innerHTML.includes('scale(-1,1)')), `${w}px chart: Back mirrors the swatch`);
+    await page.click('[data-mc-side="face"]');
+  }
   // glossary
-  const gl = await page.evaluate(() => ({ g: window.__km.glossary.wrapped, ids: new Set([...document.querySelectorAll('.km-term')].map(e => e.dataset.term)).size, secs: ['#vocabulary', '#needle', '#actions', '#carrier', '#yarn-path', '#circular', '#two-bed', '#four-bed', '#side-by-side', '#warp', '#examples', '#reading-a-spec'].filter(s => !document.querySelector(s + ' .km-term')), hero: !!document.querySelector('.project__hero .km-term') }));
+  const gl = await page.evaluate(() => ({ g: window.__km.glossary.wrapped, ids: new Set([...document.querySelectorAll('.km-term')].map(e => e.dataset.term)).size, secs: ['#vocabulary', '#needle', '#actions', '#notation', '#carrier', '#yarn-path', '#circular', '#two-bed', '#four-bed', '#side-by-side', '#warp', '#examples', '#reading-a-spec'].filter(s => !document.querySelector(s + ' .km-term')), hero: !!document.querySelector('.project__hero .km-term') }));
   ok(gl.g >= 100 && gl.ids >= 40 && gl.secs.length === 0 && gl.hero, `${w}px glossary: ${gl.g} terms wrapped, ${gl.ids} distinct, in every section (missing: ${gl.secs.join(' ') || 'none'})`);
   const term = await page.$('#four-bed .km-term[data-term="racking"], #four-bed .km-term');
   const tid = await term.evaluate(e => e.dataset.term);

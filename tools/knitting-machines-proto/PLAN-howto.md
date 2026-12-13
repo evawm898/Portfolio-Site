@@ -47,8 +47,28 @@ Chart cell semantics follow the MIT guide's note that transfer and move instruct
 A knit on a needle whose loop sits on the other bed first gets an automatic transfer, shown as its own pass. This is
 the default "link process" behaviour of codes 1/2.
 
+## Research (in `research/`, one file per item group; every claim has a source, a URL, a short quote and a status)
+
+- `AB-notation-structures.md`: chart reading, needle notation, move = transfer/rack/transfer, purl, jersey, rib, tube,
+  links-links, interlock. Nearly all CONFIRMED. "The moved stitch leans" is UNSUPPORTED, so don't write it.
+- `C-start-finish.md`: holding hook / gripper and cutter, alternate-needle tuck cast-on, zigzag then tube, comb
+  and presser, bind-off chain, waste yarn and draw thread.
+  - CUT (UNSUPPORTED): knitting the last loop several times as a "tag" before dropping it; waste rows unravelled
+    after linking.
+  - SINGLE (say "one maker"): exact counts (1 zigzag + 2 tubular, Kniterate; 1 net row + 1 tubular, Stoll); kickback hem.
+  - Stoll's "cast-off" means pressing off, not binding off.
+- `DEF-incr-colour-faults.md`:
+  - D: tuck increase hole and split no-hole are CONFIRMED. Kickback as a carrier reversal is CONFIRMED; "knits the new
+    needle in the opposite direction" is SINGLE (MIT). Which side the float lies on for a front vs back miss is
+    UNSUPPORTED, so show only "floats lie on the back" for single-bed and say so.
+  - E: stripes, intarsia, jacquard backs and plating are CONFIRMED. "Carriers never cross" is only implied. "Floats up the
+    edge" has no source; use edge loops instead (SINGLE).
+  - F: all six CONFIRMED. Stacked-loop limits differ (MIT 2/3/>3; Spencer up to 4 successive tucks): show both.
+- Caveats: support.kniterate.com refuses automated fetches, so check its "(snippet)" quotes in a browser first or
+  avoid them. Cite Spencer by book and page only.
+
 ## Sources in hand
 - MIT CBA, "Introduction to Machine Knitting" (akaspar.pages.cba.mit.edu/machine-knitting/), plus casting / jacquard
-  / patterning pages. Already page source n-?.
+  / patterning pages (page source; notes n-1, n-2 …).
 - Narayanan et al., AutoKnit, SIGGRAPH 2018, supplementary glossary (definitions only, figures not used).
 - Research notes (session scratch, summarised here as each item lands).

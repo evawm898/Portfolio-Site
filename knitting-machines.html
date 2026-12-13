@@ -52,7 +52,7 @@
         <li><b>2-bed (V-bed) flat:</b> two straight beds facing each other. It makes flat panels, simple tubes, shaped pieces and spacer fabrics.</li>
         <li><b>4-bed (X-bed) flat:</b> a V-bed with two more beds stacked on top. It makes whole garments as several tubes at once, at full needle density.</li>
       </ul>
-      <p>All three are weft knitters, with one yarn crossing the needles. Section 10 sets them beside warp knitting, where every needle has a yarn of its own.</p>
+      <p>All three are weft knitters, with one yarn crossing the needles. Section 11 sets them beside warp knitting, where every needle has a yarn of its own.</p>
       <p class="km-summary__sub">Each section assumes only what came before it, and the needle drawn in section 02 is the needle that does everything after it. Builds on <a href="textile-101.html#weft-warp-knit">Textile 101 &mdash; Weft vs. Warp Knitting</a>.</p>
     </div>
 
@@ -178,7 +178,7 @@
     <h3 class="km-h3" id="compound-needle">2c &middot; The compound (slide) needle</h3>
     <div class="km-prose">
       <p>On a compound needle the hook is closed by a separate sliding element instead of a pivoting latch. One maker&rsquo;s slide needle closes its hook with a two-piece slider, and credits it for complex transfers<sup class="km-fn"><a href="#n-7">7</a></sup>. On MIT&rsquo;s four-bed reference machine, loops can be held on the <b>slider</b> of the opposite needle, not just in the hook<sup class="km-fn"><a href="#n-1">1</a></sup>.</p>
-      <p class="km-key">A compound needle has two places to keep a loop &mdash; the hook and the slider &mdash; so one needle can park a loop and still knit. That is the bridge to the four-bed machine in section 08.</p>
+      <p class="km-key">A compound needle has two places to keep a loop &mdash; the hook and the slider &mdash; so one needle can park a loop and still knit. That is the bridge to the four-bed machine in section 09.</p>
     </div>
     <figure class="km-fig km-compound" data-km="compound">
       <div class="km-3d km-3d--hero" data-km3d="compound" role="img" aria-label="Animation in 3D: a latch needle beside a compound needle, lying hook-right one above the other and seen from the side. Step 1 names the parts: the hook, the latch on its rivet, the stem; and on the compound needle a hook with no latch and a slider, a thin blade on each face joined at its own butt. Step 2: the latch swings shut on its rivet, while the slider slides straight up the stem until its tip meets the hook's point. Step 3: the latch needle holds one loop, in its hook; the compound needle holds loop B in its hook and loop A parked on its slider. Drag to turn the view." hidden><canvas></canvas><svg class="km3-labels" aria-hidden="true"></svg><p class="km-3d__vt">Side profile &middot; drag to turn</p></div>
@@ -275,10 +275,102 @@
     </div>
   </section>
 
+  <!-- ================= 04 · ONE STITCH, THREE WAYS TO WRITE IT ================= -->
+  <section class="tx-topic" id="notation">
+    <div class="tx-topic-head">
+      <h2><span class="km-n">04</span>One Stitch, Three Ways to Write It</h2>
+      <div class="tx-topic-copy">
+        <p>The same knitting can be written down three ways. A <b>stitch chart</b> is a grid with one cell per needle per course, read from the bottom up, with an arrow for the carriage&rsquo;s direction in each row<sup class="km-fn"><a href="#n-85">85</a></sup>. <b>Needle notation</b> shows the beds from above: one dot per needle, the back bed&rsquo;s row on top, and the yarn drawn through the dots pass by pass<sup class="km-fn"><a href="#n-87">87</a></sup>. The third is the <b>fabric</b> those passes make. Pick an action to see it all three ways.</p>
+        <p class="muted">Chart symbols differ from one system to another. This page uses one set throughout, after the ones Spencer and Underwood describe<sup class="km-fn"><a href="#n-86">86</a></sup>.</p>
+      </div>
+    </div>
+
+    <div class="km-fig km-notation" data-km="notation">
+      <div class="km-tabs" role="tablist" aria-label="Action">
+        <button type="button" role="tab" class="km-tab" data-act="K" aria-selected="true" aria-controls="km-nt-panel"><span class="km-tab__g"></span>Front knit</button>
+        <button type="button" role="tab" class="km-tab" data-act="P" aria-selected="false" aria-controls="km-nt-panel" tabindex="-1"><span class="km-tab__g"></span>Back knit</button>
+        <button type="button" role="tab" class="km-tab" data-act="T" aria-selected="false" aria-controls="km-nt-panel" tabindex="-1"><span class="km-tab__g"></span>Tuck</button>
+        <button type="button" role="tab" class="km-tab" data-act="M" aria-selected="false" aria-controls="km-nt-panel" tabindex="-1"><span class="km-tab__g"></span>Miss</button>
+        <button type="button" role="tab" class="km-tab" data-act="X" aria-selected="false" aria-controls="km-nt-panel" tabindex="-1"><span class="km-tab__g"></span>Transfer</button>
+        <button type="button" role="tab" class="km-tab" data-act="L" aria-selected="false" aria-controls="km-nt-panel" tabindex="-1"><span class="km-tab__g"></span>Move left</button>
+        <button type="button" role="tab" class="km-tab" data-act="R" aria-selected="false" aria-controls="km-nt-panel" tabindex="-1"><span class="km-tab__g"></span>Move right</button>
+      </div>
+      <div class="km-notation__grid" id="km-nt-panel" role="tabpanel">
+        <figure>
+          <figcaption class="km-figcap"><span class="km-figcap__t">1 &middot; Chart</span>the cell</figcaption>
+          <svg data-nt-chart role="img" aria-label="A stitch chart five needles wide and three rows tall, read from the bottom; the chosen action is the cell in row 2, needle 3, outlined in petrol."></svg>
+        </figure>
+        <figure>
+          <figcaption class="km-figcap"><span class="km-figcap__t">2 &middot; Passes</span>row 2, needles from above</figcaption>
+          <div class="km-passes" data-nt-passes></div>
+        </figure>
+        <figure>
+          <figcaption class="km-figcap"><span class="km-figcap__t">3 &middot; Fabric</span>three rows on a cast-on row</figcaption>
+          <svg data-nt-fab role="img"></svg>
+          <div class="km-side" role="group" aria-label="Side of the fabric"><button type="button" class="km-btn" data-nt-side="face" aria-pressed="true">Face</button><button type="button" class="km-btn" data-nt-side="back" aria-pressed="false">Back</button></div>
+        </figure>
+      </div>
+      <div class="km-notation__say" aria-live="polite">
+        <p data-nt-say="K"><b>Front knit.</b> The front needle pulls the new yarn through its old loop and knocks the old loop over. In the notation the yarn closes a loop round the dot. Seen from the front, the stitch is a V<sup class="km-fn"><a href="#n-88">88</a></sup>.</p>
+        <p data-nt-say="P" hidden><b>Back knit.</b> The same stitch, made by the back needle. It pulls its loop through from the other side, so from the front the stitch shows as a bump: a purl, or reverse stitch<sup class="km-fn"><a href="#n-88">88</a></sup>. The chart&rsquo;s single cell hides a step. The loop below sat on the front needle, so pass 1 transfers it across to the back first.</p>
+        <p data-nt-say="T" hidden><b>Tuck.</b> The needle takes the new yarn but keeps its old loop. Both stay on the needle until the next knit pulls through them together<sup class="km-fn"><a href="#n-89">89</a></sup>. The notation draws an open arc over the dot. In the fabric the held loop stretches over two rows, and the tuck loop lies behind it.</p>
+        <p data-nt-say="M" hidden><b>Miss.</b> The needle stays down, and the yarn passes it by and runs behind it as a float<sup class="km-fn"><a href="#n-90">90</a></sup>. The old loop is held and stretches over two rows.</p>
+        <p data-nt-say="X" hidden><b>Transfer.</b> The needle knits, then in pass 2 hands its loop across the gap to the back needle opposite<sup class="km-fn"><a href="#n-91">91</a></sup>. Nothing shows in this row. In the next row the back needle knits that loop, and a purl appears above the V.</p>
+        <p data-nt-say="L" hidden><b>Move left.</b> The needle knits. Then the loop is transferred across the gap, the back bed racks one needle, and the loop is transferred back onto the next front needle to the left<sup class="km-fn"><a href="#n-91">91</a></sup>. That needle now holds two loops, and the next row knits them as one: a decrease. Needle 3 is left empty, so its next knit hangs from nothing and leaves an eyelet<sup class="km-fn"><a href="#n-92">92</a></sup>.</p>
+        <p data-nt-say="R" hidden><b>Move right.</b> The mirror image of move left. Pass 3 racks the back bed the other way, so the loop comes back one needle to the right and stacks on needle 4, and needle 3 is left empty for an eyelet<sup class="km-fn"><a href="#n-91">91</a></sup>.</p>
+      </div>
+    </div>
+
+    <h3 class="km-h3">Write your own</h3>
+    <p class="km-lede">Pick an action, then click cells. You can also move around the chart with the arrow keys and type K, P, T, M, X, L or R. The passes for the row you point at, and the swatch, follow as you go. The rows run in alternate directions, as the carriage does.</p>
+    <div class="km-fig km-mc" data-km="minichart">
+      <div class="km-mc__bar">
+        <div class="km-mc__tools" role="radiogroup" aria-label="Action to write">
+          <button type="button" role="radio" class="km-tab" data-mc-tool="K" aria-checked="false"><span class="km-tab__g"></span>K front</button>
+          <button type="button" role="radio" class="km-tab" data-mc-tool="P" aria-checked="false" tabindex="-1"><span class="km-tab__g"></span>P back</button>
+          <button type="button" role="radio" class="km-tab" data-mc-tool="T" aria-checked="true"><span class="km-tab__g"></span>T tuck</button>
+          <button type="button" role="radio" class="km-tab" data-mc-tool="M" aria-checked="false" tabindex="-1"><span class="km-tab__g"></span>M miss</button>
+          <button type="button" role="radio" class="km-tab" data-mc-tool="X" aria-checked="false" tabindex="-1"><span class="km-tab__g"></span>X transfer</button>
+          <button type="button" role="radio" class="km-tab" data-mc-tool="L" aria-checked="false" tabindex="-1"><span class="km-tab__g"></span>L move left</button>
+          <button type="button" role="radio" class="km-tab" data-mc-tool="R" aria-checked="false" tabindex="-1"><span class="km-tab__g"></span>R move right</button>
+        </div>
+        <label class="km-mc__preset">Start from <select data-mc-preset>
+          <option value="">(your chart)</option>
+          <option value="jersey">Jersey</option>
+          <option value="rib">1&times;1 rib</option>
+          <option value="garter">Garter (links-links)</option>
+          <option value="seed">Seed</option>
+          <option value="tuck">Tucks</option>
+          <option value="floats">Floats</option>
+          <option value="eyelet">Eyelets (moves)</option>
+          <option value="cable">A crossing (moves)</option>
+        </select></label>
+      </div>
+      <div class="km-mc__grid">
+        <figure class="km-mc__chart">
+          <figcaption class="km-figcap"><span class="km-figcap__t">Chart</span>8 needles &times; 6 rows</figcaption>
+          <div class="km-mc__cells" role="grid" aria-label="Stitch chart, 8 needles by 6 rows, row 1 at the bottom" data-mc-grid></div>
+          <p class="km-cap" data-mc-sum></p>
+        </figure>
+        <figure class="km-mc__pass">
+          <figcaption class="km-figcap"><span class="km-figcap__t" data-mc-row>Row 2</span>its passes</figcaption>
+          <div class="km-passes" data-mc-passes></div>
+        </figure>
+        <figure class="km-mc__fab">
+          <figcaption class="km-figcap"><span class="km-figcap__t">Swatch</span>on a cast-on row</figcaption>
+          <svg data-mc-fab role="img"></svg>
+          <div class="km-side" role="group" aria-label="Side of the fabric"><button type="button" class="km-btn" data-mc-side="face" aria-pressed="true">Face</button><button type="button" class="km-btn" data-mc-side="back" aria-pressed="false">Back</button></div>
+        </figure>
+      </div>
+      <ul class="km-mc__warn" data-mc-warn aria-live="polite"></ul>
+      <p class="km-cap">What the machine would make of this chart, needle by needle. The swatch is a loop drawing, not a photograph: the over and under at every crossing come from the rule for each action. A real swatch relaxes after knitting: tucks spread, floats pull in, ribs close up.</p>
+    </div>
+  </section>
+
   <!-- ================= 04 · THE CARRIER ================= -->
   <section class="tx-topic" id="carrier">
     <div class="tx-topic-head">
-      <h2><span class="km-n">04</span>The Carrier: Getting Yarn to the Hook</h2>
+      <h2><span class="km-n">05</span>The Carrier: Getting Yarn to the Hook</h2>
       <div class="tx-topic-copy">
         <p>A <b>carrier</b> is a small arm with a tip, an eyelet or a tube, that the yarn runs through. It rides on a <b>rail</b> above the gap between the beds and points its tip down, just above the hooks<sup class="km-fn"><a href="#n-11">11</a></sup>. Each carrier holds one yarn, or two for plating. Machines carry many: one current machine lists 24 or 32<sup class="km-fn"><a href="#n-12">12</a></sup>; MIT&rsquo;s reference machine supports up to 10<sup class="km-fn"><a href="#n-1">1</a></sup>.</p>
         <p class="muted">On a flat machine the <b>feeder travels</b> to the needles. On a circular machine the <b>feeders are fixed</b> and the needles travel past them.</p>
@@ -318,7 +410,7 @@
   <!-- ================= 05 · THE YARN PATH ================= -->
   <section class="tx-topic" id="yarn-path">
     <div class="tx-topic-head">
-      <h2><span class="km-n">05</span>The Yarn Path: Cone to Needle</h2>
+      <h2><span class="km-n">06</span>The Yarn Path: Cone to Needle</h2>
       <div class="tx-topic-copy">
         <p>Between the cone and the hook the yarn passes through a chain of guides and tensioners. Pick a station to zoom in.</p>
         <p class="muted">The contrast to land: a flat machine <em>pulls</em> yarn on demand and has to manage slack at every reversal. A circular machine <em>pushes</em> a measured length continuously and never reverses.</p>
@@ -356,7 +448,7 @@
   <!-- ================= 06 · CIRCULAR ================= -->
   <section class="tx-topic" id="circular">
     <div class="tx-topic-head">
-      <h2><span class="km-n">06</span>Machine Family 1: Circular</h2>
+      <h2><span class="km-n">07</span>Machine Family 1: Circular</h2>
       <div class="tx-topic-copy">
         <p>Take the bed from section 02 and bend it into a ring. The needles stand upright in grooves cut around a <b>cylinder</b><sup class="km-fn"><a href="#n-15">15</a></sup>. A <b>single jersey</b> machine has only the cylinder, plus <b>sinkers</b> that slide in and out between the needles to hold the fabric down<sup class="km-fn"><a href="#n-16">16</a></sup>. A <b>double jersey</b> machine adds a <b>dial</b>: a flat ring of needles above the cylinder, lying horizontally and pointing outward, which knits the second face for rib and interlock<sup class="km-fn"><a href="#n-15">15</a></sup>.</p>
         <p class="muted">Width is fixed by the needle count. The tube that comes out is always the same number of wales around.</p>
@@ -392,7 +484,7 @@
     <ol class="km-score">
       <li><span class="km-score__n">1</span><div><b>Stitch length.</b> Tighter zones pull in: waistbands, compression bands.</div><span class="km-score__where">any machine</span></li>
       <li><span class="km-score__n">2</span><div><b>Structure.</b> Rib, jersey, float (miss) and tuck mesh relax to different widths from the same needles.</div><span class="km-score__where">needle selection</span></li>
-      <li><span class="km-score__n">3</span><div><b>Elastane.</b> An elastane yarn plated into chosen zones (plating, section 04).</div><span class="km-score__where">plating feeders</span></li>
+      <li><span class="km-score__n">3</span><div><b>Elastane.</b> An elastane yarn plated into chosen zones (plating, section 05).</div><span class="km-score__where">plating feeders</span></li>
       <li><span class="km-score__n">4</span><div><b>Short rows, by reciprocating.</b> Heels and toes.</div><span class="km-score__where">socks only</span></li>
       <li class="is-no"><span class="km-score__n">&times;</span><div><b>Adding or dropping needles.</b> The ring is the ring.</div><span class="km-score__where">not possible</span></li>
     </ol>
@@ -414,7 +506,7 @@
   <!-- ================= 07 · TWO-BED ================= -->
   <section class="tx-topic" id="two-bed">
     <div class="tx-topic-head">
-      <h2><span class="km-n">07</span>Machine Family 2: Two-Bed Flat (V-Bed)</h2>
+      <h2><span class="km-n">08</span>Machine Family 2: Two-Bed Flat (V-Bed)</h2>
       <div class="tx-topic-copy">
         <p>Two straight needle beds, <b>front</b> and <b>back</b>, lean toward each other in an upside-down V. The needles on both point up into the gap at the top<sup class="km-fn"><a href="#n-22">22</a></sup>. This is the section through the bed you saw in Animation 1, with its partner bed now drawn in.</p>
         <p class="muted">Each needle has a partner directly across the gap. That is what makes a bed-to-bed transfer possible<sup class="km-fn"><a href="#n-23">23</a></sup>.</p>
@@ -446,7 +538,7 @@
     </div>
 
     <h3 class="km-h3">What two beds unlock</h3>
-    <p class="km-copy km-dim">Drawn the way knitting programs draw a pass: the back bed&rsquo;s needles in the top row, the front bed&rsquo;s in the bottom row, seen from above, and the yarn&rsquo;s path through them.</p>
+    <p class="km-copy km-dim">Drawn the way knitting programs draw a pass: the back bed&rsquo;s needles in the top row, the front bed&rsquo;s in the bottom row, seen from above, and the yarn&rsquo;s path through them, in the notation of <a href="#notation">section 04</a>.</p>
     <div class="km-unlock" data-km="unlock">
       <figure data-unlock="jersey"><svg role="img" aria-label="Single-bed jersey: the yarn loops through every front-bed needle; the back bed is unused."></svg><figcaption><b>Single-bed jersey.</b> One bed only.</figcaption></figure>
       <figure data-unlock="rib"><svg role="img" aria-label="Rib: the yarn alternates between a front needle and a back needle."></svg><figcaption><b>Rib and double knit.</b> Both beds knit, so the loops alternate face and back.</figcaption></figure>
@@ -471,7 +563,7 @@
   <!-- ================= 08 · FOUR-BED ================= -->
   <section class="tx-topic km-emph" id="four-bed">
     <div class="tx-topic-head">
-      <h2><span class="km-n">08</span>Machine Family 3: Four-Bed Flat (X-Bed)</h2>
+      <h2><span class="km-n">09</span>Machine Family 3: Four-Bed Flat (X-Bed)</h2>
       <div class="tx-topic-copy">
         <p>A four-bed machine is, in effect, a normal V-bed with <b>two extra beds mounted on top</b><sup class="km-fn"><a href="#n-27">27</a></sup>. In Shima Seiki&rsquo;s four-bed patent the extra beds are not crossed into an X. They lie <b>almost flat</b>, only 5&ndash;10&deg; below horizontal, resting on the lower beds with their needle heads just above the gap<sup class="km-fn"><a href="#n-78">78</a></sup>. One maker also adds a separate <b>loop presser</b> bed, above the back upper bed<sup class="km-fn"><a href="#n-79">79</a></sup>.</p>
         <p class="muted">Crossing the upper beds into a true X was an older German design. Laying them nearly flat means a lower needle pushed up into the gap passes above the upper needles facing it instead of running into them<sup class="km-fn"><a href="#n-78">78</a></sup>.</p>
@@ -566,7 +658,7 @@
   <!-- ================= 09 · SIDE BY SIDE ================= -->
   <section class="tx-topic" id="side-by-side">
     <div class="tx-topic-head">
-      <h2><span class="km-n">09</span>Side by Side: Circular, 2-Bed, 4-Bed</h2>
+      <h2><span class="km-n">10</span>Side by Side: Circular, 2-Bed, 4-Bed</h2>
       <div class="tx-topic-copy">
         <p>Three cross-sections at the same scale, with the same needle in every one.</p>
       </div>
@@ -597,7 +689,7 @@
   <!-- ================= 10 · WARP KNITTING ================= -->
   <section class="tx-topic" id="warp">
     <div class="tx-topic-head">
-      <h2><span class="km-n">10</span>Warp Knitting: A Yarn for Every Needle</h2>
+      <h2><span class="km-n">11</span>Warp Knitting: A Yarn for Every Needle</h2>
       <div class="tx-topic-copy">
         <p>Every machine above is a weft knitter: one yarn runs across the needles and they knit it one after another, a row at a time<sup class="km-fn"><a href="#n-41">41</a></sup>. Warp knitting turns that around. Every needle has its own yarn, from a sheet of yarns wound side by side on a beam, and all the needles knit at the same time<sup class="km-fn"><a href="#n-42">42</a></sup>.</p>
         <p>The quickest way to tell them apart is to follow one yarn. In a weft knit it takes you across the fabric, along a row<sup class="km-fn"><a href="#n-43">43</a></sup>. In a warp knit it takes you down the fabric<sup class="km-fn"><a href="#n-43">43</a></sup>, and in tricot, the stitch in the animation below, it steps from one column of loops to the next and back as it goes<sup class="km-fn"><a href="#n-44">44</a></sup>.</p>
@@ -629,7 +721,7 @@
     <div class="km-prose">
       <p><b>Stretch.</b> Weft knits stretch and recover<sup class="km-fn"><a href="#n-45">45</a></sup>. Warp knits are flatter and less elastic<sup class="km-fn"><a href="#n-46">46</a></sup>, though Textile World lists elasticity among tricot&rsquo;s qualities<sup class="km-fn"><a href="#n-47">47</a></sup>, so the sources do not agree on this one.</p>
       <p><b>Unravelling.</b> Warp knits are not easy to unravel<sup class="km-fn"><a href="#n-48">48</a></sup>.</p>
-      <p><b>What each is used for.</b> Weft: T-shirts and leggings<sup class="km-fn"><a href="#n-47">47</a></sup>, and whole garments (section 11). Warp: lightweight fabrics, often inner wear<sup class="km-fn"><a href="#n-46">46</a></sup>; swimwear and automotive fabrics<sup class="km-fn"><a href="#n-47">47</a></sup>; lace, nets and spacer fabrics<sup class="km-fn"><a href="#n-49">49</a></sup>.</p>
+      <p><b>What each is used for.</b> Weft: T-shirts and leggings<sup class="km-fn"><a href="#n-47">47</a></sup>, and whole garments (section 12). Warp: lightweight fabrics, often inner wear<sup class="km-fn"><a href="#n-46">46</a></sup>; swimwear and automotive fabrics<sup class="km-fn"><a href="#n-47">47</a></sup>; lace, nets and spacer fabrics<sup class="km-fn"><a href="#n-49">49</a></sup>.</p>
       <p>Below, the same six needles do both. Press Play, or drag the speed down to watch one course at a time; the captions say what each part of the machine is doing.</p>
     </div>
 
@@ -678,7 +770,7 @@
           <tr><th>What moves the yarn</th><td>flat: the carriage&rsquo;s cams travel to and fro; circular: the cylinder turns<sup class="km-fn"><a href="#n-43">43</a></sup></td><td>guide bars that swing and shog<sup class="km-fn"><a href="#n-43">43</a></sup></td></tr>
           <tr><th>Needles used</th><td>mostly the latch needle<sup class="km-fn"><a href="#n-43">43</a></sup></td><td>bearded, latch and compound<sup class="km-fn"><a href="#n-51">51</a></sup></td></tr>
           <tr><th>The fabric</th><td>stretches and recovers<sup class="km-fn"><a href="#n-45">45</a></sup></td><td>flatter and less elastic than weft knits<sup class="km-fn"><a href="#n-46">46</a></sup>, though Textile World lists elasticity among tricot&rsquo;s qualities<sup class="km-fn"><a href="#n-47">47</a></sup>; not easy to unravel<sup class="km-fn"><a href="#n-48">48</a></sup></td></tr>
-          <tr><th>Typical uses</th><td>T-shirts, leggings<sup class="km-fn"><a href="#n-47">47</a></sup>, whole garments (section 11)</td><td>lightweight fabrics, often inner wear<sup class="km-fn"><a href="#n-59">59</a></sup>; swimwear<sup class="km-fn"><a href="#n-47">47</a></sup>; lace, nets, spacer fabrics<sup class="km-fn"><a href="#n-49">49</a></sup></td></tr>
+          <tr><th>Typical uses</th><td>T-shirts, leggings<sup class="km-fn"><a href="#n-47">47</a></sup>, whole garments (section 12)</td><td>lightweight fabrics, often inner wear<sup class="km-fn"><a href="#n-59">59</a></sup>; swimwear<sup class="km-fn"><a href="#n-47">47</a></sup>; lace, nets, spacer fabrics<sup class="km-fn"><a href="#n-49">49</a></sup></td></tr>
         </tbody>
       </table>
     </div>
@@ -687,7 +779,7 @@
   <!-- ================= 11 · EXAMPLES ================= -->
   <section class="tx-topic" id="examples">
     <div class="tx-topic-head">
-      <h2><span class="km-n">11</span>Examples: Things Knit on Each Machine</h2>
+      <h2><span class="km-n">12</span>Examples: Things Knit on Each Machine</h2>
       <div class="tx-topic-copy">
         <p>One card per object: what it is, and how the machine makes it. Line drawings only; the dashed frames are kept for photographs of real samples.</p>
       </div>
@@ -708,7 +800,7 @@
           <article class="km-ex" data-ex="panels"><svg role="img" aria-label="Line drawing of sweater panels: a front, a back and two sleeves, each knit to shape."></svg><p class="km-ex__h">Fully fashioned panels</p><p>Front, back and sleeves knit to shape, then linked together.</p></article>
           <article class="km-ex" data-ex="shoe"><svg role="img" aria-label="Line drawing of a knit shoe upper."></svg><p class="km-ex__h">Knit shoe upper</p><p>Half-gauge, jersey-based tubular structures, shaped by transfers<sup class="km-fn"><a href="#n-25">25</a></sup>.</p></article>
           <article class="km-ex" data-ex="spacer"><svg role="img" aria-label="Line drawing of a spacer fabric: two faces held apart by a zigzag filler, with a knit-in button."></svg><p class="km-ex__h">Spacer, with knit-in buttons</p><p>Two faces and a monofilament filler, with cushioning or button zones knit in<sup class="km-fn"><a href="#n-37">37</a></sup>.</p></article>
-          <article class="km-ex" data-ex="scarf"><svg role="img" aria-label="Line drawing of a scarf with three colour blocks, each block marked with its own letter."></svg><p class="km-ex__h">Intarsia scarf</p><p>Several carriers, each working its own colour block (section 04).</p></article>
+          <article class="km-ex" data-ex="scarf"><svg role="img" aria-label="Line drawing of a scarf with three colour blocks, each block marked with its own letter."></svg><p class="km-ex__h">Intarsia scarf</p><p>Several carriers, each working its own colour block (section 05).</p></article>
           <figure class="km-ex km-ex--photo" data-placeholder="two-bed"><span>Photo placeholder</span><p>Eva&rsquo;s own V-bed sample</p></figure>
         </div>
       </div>
@@ -727,7 +819,7 @@
   <!-- ================= 11 · READING A SPEC ================= -->
   <section class="tx-topic" id="reading-a-spec">
     <div class="tx-topic-head">
-      <h2><span class="km-n">12</span>Reading a Machine Spec</h2>
+      <h2><span class="km-n">13</span>Reading a Machine Spec</h2>
       <div class="tx-topic-copy">
         <p>One spec block, decoded line by line. The values are from the Shima Seiki MACH2XS listing<sup class="km-fn"><a href="#n-65">65</a></sup>; the meaning of each line applies to any flat machine.</p>
       </div>
@@ -736,7 +828,7 @@
       <div><dt>Gauge</dt><dd class="km-spec__v">8L &middot; 12S &middot; 15S &middot; 15L</dd><dd>The number is needles per inch of bed (section 01). The letter is the hook: <b>S</b> a standard hook, <b>L</b> a large hook, which takes a thicker yarn at the same needle spacing<sup class="km-fn"><a href="#n-66">66</a></sup>.</dd></div>
       <div><dt>Knitting width</dt><dd class="km-spec__v">sets the needle count</dd><dd>Needles per bed &asymp; gauge &times; width in inches. Try it below.</dd></div>
       <div><dt>Knitting systems</dt><dd class="km-spec__v">&ldquo;ultra compact 3-system&rdquo;</dd><dd>Cam sets in the carriage: how many courses one pass can lay (DirectIndustry).</dd></div>
-      <div><dt>Bed configuration</dt><dd class="km-spec__v">4-bed + loop presser</dd><dd>Section 08<sup class="km-fn"><a href="#n-7">7</a></sup>.</dd></div>
+      <div><dt>Bed configuration</dt><dd class="km-spec__v">4-bed + loop presser</dd><dd>Section 09<sup class="km-fn"><a href="#n-7">7</a></sup>.</dd></div>
       <div><dt>Racking</dt><dd class="km-spec__v">max 1.5 in each way, front and back</dd><dd>How far a bed can shift for transfers; both sides rack<sup class="km-fn"><a href="#n-7">7</a></sup>.</dd></div>
       <div><dt>Needle type</dt><dd class="km-spec__v">SlideNeedle</dd><dd>A compound needle with a slider, section 02<sup class="km-fn"><a href="#n-7">7</a></sup>.</dd></div>
       <div><dt>Yarn carriers</dt><dd class="km-spec__v">e.g. 24 or 32<sup class="km-fn"><a href="#n-67">67</a></sup></dd><dd>How many yarns are ready to knit: stripes, intarsia blocks, plating<sup class="km-fn"><a href="#n-68">68</a></sup>.</dd></div>
@@ -766,7 +858,7 @@
   <!-- ================= 12 · GLOSSARY ================= -->
   <section class="tx-topic" id="glossary">
     <div class="tx-topic-head">
-      <h2><span class="km-n">13</span>Glossary</h2>
+      <h2><span class="km-n">14</span>Glossary</h2>
       <div class="tx-topic-copy">
         <p>Every term on this page. In the text above, a term with a dotted underline shows its definition on hover, focus or tap.</p>
       </div>
@@ -815,7 +907,7 @@
       <div><dt data-term="decrease" data-match="decreases|decrease|narrowing">decrease</dt><dd>Making the fabric narrower, by stacking a loop onto its neighbour.</dd></div>
       <div><dt data-term="ff" data-match="fully fashioned">fully fashioned</dt><dd>Panels knit to their shape instead of cut from yardage; they are still joined afterwards.</dd></div>
       <div><dt data-term="cutsew" data-match="cut-and-sew|cut and sewn">cut-and-sew</dt><dd>Making a garment by cutting pieces from knit yardage and sewing them together.</dd></div>
-      <div><dt data-term="wg" data-match="whole garments|whole-garment|whole garment">whole garment</dt><dd>A garment knit complete on the machine, with no sewing. Makers&rsquo; trade names for it are in section 11.</dd></div>
+      <div><dt data-term="wg" data-match="whole garments|whole-garment|whole garment">whole garment</dt><dd>A garment knit complete on the machine, with no sewing. Makers&rsquo; trade names for it are in section 12.</dd></div>
       <div><dt data-term="cylinder" data-match="cylinder">cylinder</dt><dd>The upright ring of needles in a circular machine.</dd></div>
       <div><dt data-term="dial" data-match="dial">dial</dt><dd>A flat ring of needles above the cylinder, pointing outward, for a second face.</dd></div>
       <div><dt data-term="sj" data-match="single jersey|single-jersey">single jersey</dt><dd>Fabric, or a machine, with one set of needles: a plain knit.</dd></div>
@@ -829,8 +921,8 @@
       <div><dt data-term="takeup" data-match="take-up arm">take-up arm</dt><dd>A sprung arm that takes up slack yarn when the carrier reverses.</dd></div>
       <div><dt data-term="sidetension" data-match="side tension">side tension</dt><dd>The take-up arm and its tensioner at the end of the machine, on a flat machine.</dd></div>
       <div><dt data-term="spacerfab" data-match="spacer fabrics|spacer fabric|spacer">spacer fabric</dt><dd>Two knit faces held apart by a filler yarn: a 3D sandwich with air in the middle.</dd></div>
-      <div><dt data-term="weftk" data-match="weft knitting|weft knits|weft knitter|weft knit">weft knitting</dt><dd>Knitting with yarn that runs across the fabric: one yarn is fed to the needles in turn and makes a course. Every machine in sections 01&ndash;09.</dd></div>
-      <div><dt data-term="warpk" data-match="warp knitting|warp knits|warp knit|warp machines|warp machine">warp knitting</dt><dd>Knitting with a separate yarn for every needle, fed from a beam; all the needles knit at once and the yarns run down the length of the fabric, in most stitches zigzagging between wales. Section 10.</dd></div>
+      <div><dt data-term="weftk" data-match="weft knitting|weft knits|weft knitter|weft knit">weft knitting</dt><dd>Knitting with yarn that runs across the fabric: one yarn is fed to the needles in turn and makes a course. Every machine in sections 01&ndash;10.</dd></div>
+      <div><dt data-term="warpk" data-match="warp knitting|warp knits|warp knit|warp machines|warp machine">warp knitting</dt><dd>Knitting with a separate yarn for every needle, fed from a beam; all the needles knit at once and the yarns run down the length of the fabric, in most stitches zigzagging between wales. Section 11.</dd></div>
       <div><dt data-term="beam" data-match="warp beam|beam">beam (warp beam)</dt><dd>A large spool with many yarns wound side by side, one for each guide.</dd></div>
       <div><dt data-term="guidebar" data-match="guide bars|guide bar">guide bar</dt><dd>On a warp machine, a bar carrying a row of guides, thin plates with a hole, one yarn through each. It swings and shogs to lay the yarns round the needles.</dd></div>
       <div><dt data-term="needlebar" data-match="needle bars|needle bar">needle bar</dt><dd>On a warp machine, the bar the needles are fixed to, so they all rise and fall together.</dd></div>
@@ -920,7 +1012,7 @@
           <li id="n-65" data-cite="Shima Seiki; DirectIndustry">Shima Seiki; DirectIndustry.</li>
           <li id="n-66" data-cite="Shima Seiki spec sheets; MACH2X brochure: the 18L model knits 15-gauge fabric with a large-hook needle">Shima Seiki spec sheets; MACH2X brochure: the 18L model knits 15-gauge fabric with a large-hook needle.</li>
           <li id="n-67" data-cite="Stoll ADF">Stoll ADF.</li>
-          <li id="n-68" data-cite="section 04; Stoll">Section 04; Stoll.</li>
+          <li id="n-68" data-cite="section 05; Stoll">Section 05; Stoll.</li>
           <li id="n-69" data-cite="ISO 8188">ISO 8188.</li>
           <li id="n-70" data-cite="Kniterate manual">Kniterate manual.</li>
           <li id="n-71" data-cite="US 4,535,609; Kniterate">US 4,535,609; Kniterate.</li>
@@ -937,11 +1029,24 @@
           <li id="n-82" data-cite="McCann et al. 2016">McCann et al., &ldquo;A Compiler for 3D Machine Knitting&rdquo; (SIGGRAPH 2016): one yarn carrier for every yarn in use, moving along between the beds.</li>
           <li id="n-83" data-cite="US 6,655,175">US 6,655,175: sleeves moved through the upper beds toward the body and joined to it from the underarms to the shoulders.</li>
           <li id="n-84" data-cite="MIT CBA; US 4,905,483">MIT CBA (upper beds for transfers); US 4,905,483 (a tube&rsquo;s rib back stitches knit on the upper beds, then returned to the lower beds).</li>
+          <li id="n-85" data-cite="Spencer p.46; Underwood p.33">Spencer, <i>Knitting Technology</i>, p.&nbsp;46 (&ldquo;the lowest row of points represents the starting course&rdquo;; each point is a needle, each row a course, each column a wale); Underwood, thesis, p.&nbsp;33 (rows numbered from the bottom up; &ldquo;the arrow indicates the direction of the carriage movement&rdquo;).</li>
+          <li id="n-86" data-cite="Spencer pp.47, 92, 96; Underwood pp.34–40; Kniterate">Example conventions, not a standard: an X for a face stitch and an O for a reverse one on Leicester squared paper (Spencer p.&nbsp;47); a v for a tuck (Underwood p.&nbsp;38), or a semicircle over the point (Spencer p.&nbsp;96); a dash for a miss (Underwood p.&nbsp;39), or an empty square (Spencer p.&nbsp;92); an arrow for a transfer (Underwood p.&nbsp;40; Kniterate, Left-side tools: up for front to back). Shima Seiki&rsquo;s KnitPaint uses colour codes instead: 1 front knit (red), 2 back knit (green) (Underwood p.&nbsp;34; MIT CBA).</li>
+          <li id="n-87" data-cite="Underwood p.33, fig. 3.16; Stoll training manual">Underwood, thesis, p.&nbsp;33 (&ldquo;a dot represents a needle&rdquo;; F the front bed, B the back bed, drawn with B above F in fig.&nbsp;3.16; knit loops drawn round the dot in figs.&nbsp;3.19&ndash;3.24); Stoll, <i>Training Manual Flat Knitting Machine</i> (2013), pp.&nbsp;40, 52 (rear bed drawn as the upper row). Tuck as an open arc over the point and miss as a by-passed point: Spencer pp.&nbsp;92, 96.</li>
+          <li id="n-88" data-cite="Spencer p.43; Kniterate; MIT CBA; Kaspar et al. 2019">Face and reverse: Spencer p.&nbsp;43 (the face &ldquo;shows the new loop coming towards the viewer as it passes over and covers the head of the old loop&rdquo;); stitches made on the back bed &ldquo;are commonly known as purl or reverse stitches&rdquo; (Kniterate, Introduction to industrial machine knitting; MIT CBA; Kaspar et al., Neural Inverse Knitting, 2019). Shima codes: 1 and 2 knit front and back with automatic transfer (they first move any loops on the opposite needle to the knitting one, the &ldquo;link process&rdquo;); 51 and 52 knit without it (MIT CBA).</li>
+          <li id="n-89" data-cite="AutoKnit glossary; MIT CBA; Spencer p.94">Narayanan et al., AutoKnit (SIGGRAPH 2018), supplementary glossary: &ldquo;The tuck operation constructs a loop on a needle by pulling in yarn. Existing loops on the needle remain on the needle after a tuck.&rdquo; The knit &ldquo;constructs a loop through all existing loops on a needle, dropping existing loops.&rdquo; MIT CBA: tuck codes 11 (front) and 12 (back). Spencer p.&nbsp;94: the tuck loop takes an inverted V or U shape.</li>
+          <li id="n-90" data-cite="Spencer p.92; MIT CBA">Spencer p.&nbsp;92: the yarn &ldquo;passes, as a float loop, to the back of the needle and to the reverse side of the resultant stitch.&rdquo; MIT CBA: miss codes 0 and 16; 116 and 117 are front and back misses that also trigger the automatic transfer.</li>
+          <li id="n-91" data-cite="Underwood pp.39–40; Kniterate; MIT CBA; AutoKnit glossary">Underwood pp.&nbsp;39&ndash;40: &ldquo;the stitch is transferred to the opposite needle bed (B), the bed is racked sideways by one needle space (C) and then the stitch is transferred back, now one needle over.&rdquo; The receiving needle must be empty (Kniterate, Transfers). AutoKnit glossary: transfer moves all loops on a needle to its counterpart on the opposite bed; rack translates the back bed. MIT CBA: transfer codes 2x, 4x, 68 (front to back) and 3x, 5x, 69 (back to front); move codes 6/7 (front, left/right) and 8/9 (back); these &ldquo;assume you are actually knitting once and then do the transfer&rdquo;, and option R5=1 cancels the knit.</li>
+          <li id="n-92" data-cite="Kaspar et al. 2019; Underwood p.69; MIT CBA; Spencer p.95">Two loops on one needle after a move: Kaspar et al. 2019, fig.&nbsp;2 (&ldquo;the center front needle is now empty, while the right front needle holds 2 stitches&rdquo;); Underwood p.&nbsp;69. A knit on an empty needle works like a tuck (MIT CBA, casting; Spencer p.&nbsp;95). Loops on one needle: two are safe, three can work, more is likely to fail (MIT CBA). Spencer allows up to four successive tucks.</li>
         </ol>
         <h3 class="km-h3">Sources</h3>
         <ul class="km-sources__list">
           <li><b>MIT CBA</b> &mdash; machine knitting notes. <a href="https://akaspar.pages.cba.mit.edu/machine-knitting/" target="_blank" rel="noopener">akaspar.pages.cba.mit.edu/machine-knitting</a></li>
           <li><b>Kniterate</b> &mdash; <a href="https://support.kniterate.com/hc/en-us/articles/36713243836701" target="_blank" rel="noopener">Introduction to industrial machine knitting</a>; <a href="https://support.kniterate.com/hc/en-us/articles/360012766117-Plating" target="_blank" rel="noopener">Plating</a>; <a href="https://support.kniterate.com/hc/en-us/articles/360010484057" target="_blank" rel="noopener">yarn tension, top unit and knot sensor</a>; Kniterate instruction manual (cone placement, knot sensor).</li>
+          <li><b>Spencer</b> &mdash; D.&nbsp;J. Spencer, <i>Knitting Technology</i>, 3rd ed., Woodhead, 2001, <a href="https://www.sciencedirect.com/book/9781855733336/knitting-technology" target="_blank" rel="noopener">ScienceDirect</a> (cited by page).</li>
+          <li><b>Underwood</b> &mdash; J. Underwood, <i>The Design of 3D Shape Knitted Preforms</i>, PhD thesis, RMIT University, 2009, ch.&nbsp;3, <a href="https://research-repository.rmit.edu.au/articles/thesis/The_design_of_3D_shape_knitted_preforms/27579813" target="_blank" rel="noopener">RMIT research repository</a>.</li>
+          <li><b>AutoKnit</b> &mdash; Narayanan et al., &ldquo;Automatic Machine Knitting of 3D Meshes&rdquo;, SIGGRAPH 2018, supplementary glossary, <a href="https://textiles.cs.cmu.edu/publications/2018-autoknit/" target="_blank" rel="noopener">CMU Textiles Lab</a>.</li>
+          <li><b>Neural Inverse Knitting</b> &mdash; Kaspar, Oh, Makatura, Kellnhofer, Aslarus, Matusik, ICML 2019, <a href="https://arxiv.org/abs/1902.02752" target="_blank" rel="noopener">arXiv 1902.02752</a>.</li>
+          <li><b>Stoll training</b> &mdash; <i>Training Manual Flat Knitting Machine</i>, 2013, <a href="https://nfc.stoll.com/faq/223788_01_train_learner_en.pdf" target="_blank" rel="noopener">nfc.stoll.com</a>.</li>
           <li><b>Shima Seiki</b> &mdash; <a href="https://www.knittingindustry.com/uploads/410/mach2x-e.pdf" target="_blank" rel="noopener">MACH2X brochure</a>; <a href="https://www.knittingindustry.com/uploads/559/swgxe.pdf" target="_blank" rel="noopener">SWG-X brochure</a>; <a href="https://directindustry.com/prod/shima-seiki/product-172504-1764944.html" target="_blank" rel="noopener">MACH2XS listing</a>.</li>
           <li><b>Stoll</b> &mdash; <a href="https://www.stoll.com/en/products-and-solutions/machines/knit-and-wear/adf-knit-and-wear-family-1/" target="_blank" rel="noopener">ADF Knit and Wear</a>; <a href="https://software.stoll.com/createplus/help/2.10/fr-FR/13103851659.html" target="_blank" rel="noopener">CREATE help, ADF</a>; <a href="https://nfc.stoll.com/faq/ckc_userguide/en/10258716299.html" target="_blank" rel="noopener">gauge ranges</a>.</li>
           <li><b>Gauge</b> &mdash; ISO 8188 (gauge E: needles per 25.4&nbsp;mm); UHI knitting notes, <a href="https://showcase.uhi.ac.uk/atom/resources/BORAS/Knitting/7.html" target="_blank" rel="noopener">gauge of knitting machine</a>.</li>
@@ -963,7 +1068,7 @@
           <li><b>Karl Mayer</b> &mdash; <a href="https://www.karlmayer.com/en/products/warp-knitting/tricot-machines/hks-4-m/" target="_blank" rel="noopener">HKS 4-M</a> (tricot: 130, 180 and 210 inches plus an 8-inch extension, E28 and E32, four ground guide bars); <a href="https://www.karlmayer.com/en/products/warp-knitting/double-needle-bar-raschel-machines/" target="_blank" rel="noopener">double needle bar raschel machines</a> (spacer textiles, mainly shoes and mattresses, also automotive); <a href="https://www.karlmayer.com/en/products/warp-knitting/lace-machines/mj-921-b-and-mj-921-f/" target="_blank" rel="noopener">MJ 92/1 B</a> lace raschel (88 pattern bars, E24); <a href="https://www.karlmayer.com/en/products/warp-knitting/net-machines/rs-2-net/" target="_blank" rel="noopener">RS 2 Net</a> (264 inches, E6; tongue bar); Textile World, <a href="https://www.textileworld.com/textile-world/textile-news/2013/08/karl-mayer-hks-2-se-breaks-speed-records-for-elastic-tricot-fabric-production" target="_blank" rel="noopener">HKS 2-SE at 4,400 rpm</a> (2013).</li>
           <li><b>O! Jolly</b> &mdash; <a href="https://ojolly.squarespace.com/knitting/2022/a-good-tuck" target="_blank" rel="noopener">A Good Tuck</a> (tuck fabrics come out wider and shorter).</li>
         </ul>
-        <p class="muted">Original drawings throughout; no machine photographs, brochure art or logos. Maker and model names appear only in sources, in section 11 and in section 12.</p>
+        <p class="muted">Original drawings throughout; no machine photographs, brochure art or logos. Maker and model names appear only in sources, in section 12 and in section 13.</p>
       </div>
     </div>
   </section>
@@ -998,8 +1103,11 @@
 <script type="module">
   import { mountKnittingMachines } from './knitting-machines.js';
   import { mountFamilies } from './knitting-machines-families.js';
+  import { mountHowto } from './knitting-machines-howto.js';
   mountKnittingMachines(document);
+  const howto = mountHowto(document);
   window.__km = mountFamilies(document);
+  window.__km.howto = howto;
 </script>
 
 </body>
