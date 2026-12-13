@@ -13140,7 +13140,7 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
 ## `/knitting-machines` — Field Notes No. 10, "Needle by Needle" (pointer only)
 
 How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`, `knitting-machines.js` for sections
-01–03 and 05–06, `knitting-machines-howto.js` for the how-to layer (§04 so far), `knitting-machines-families.js` for 07–13).
+01–03 and 06–07, `knitting-machines-howto.js` for the how-to layer (§04–05 so far), `knitting-machines-families.js` for 08–14).
 Eva's Dec 12 how-to backlog (items A–G, one PR each) is checkpointed in `tools/knitting-machines-proto/PLAN-howto.md`:
 resume from it. Built from Eva's content brief (the claude.ai project doc
 `claude/knitting-machines-field-note-brief.md`) in two parts; section 08 (four-bed) is the one to emphasise.
@@ -13460,6 +13460,10 @@ resume from it. Built from Eva's content brief (the claude.ai project doc
   the highlighted piece is redrawn thin and dotted on top so hidden stretches read. Generic symbols on the page
   (× ○ v – ↑ ↖ ↗, after Spencer/Underwood); machine code numbers only in Notes 85–92. "The moved stitch leans" has no
   source: don't write it.
+- **§05 "Which bed, in what order" (how-to B).** `BED_ORDER` in howto.js: jersey, reverse jersey, 1×1 rib, tube,
+  garter, each through `simulate(chart, { base, auto })` (`base: 'match'` casts on where row 1 knits, so only garter
+  shows transfers; a tube is `auto: false`, `base: 'FB'`). A tube's swatch is two jersey faces (front layer, and the back
+  layer mirrored, not inverted). Kniterate help pages refuse automated fetches: cite Spencer/Underwood instead.
 - Gate: `NODE_PATH=/opt/node22/lib/node_modules node tools/knitting-machines-proto/verify-page.mjs` (1280 and 390:
   playback, offscreen pause, reduced motion, every control, the calculator, the glossary, colour, all with WebGL off,
   i.e. the 2D fallback; then a software-WebGL pass over the 3D views, including the yarn's frame-to-frame step).
