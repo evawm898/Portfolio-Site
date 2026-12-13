@@ -13140,7 +13140,7 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
 ## `/knitting-machines` — Field Notes No. 10, "Needle by Needle" (pointer only)
 
 How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`, `knitting-machines.js` for sections
-01–03 and 06–07, `knitting-machines-howto.js` for the how-to layer (§04–05, §12–15 so far), `knitting-machines-families.js` for 08–14).
+01–03 and 06–07, `knitting-machines-howto.js` for the how-to layer (§04–05, §12–15), `knitting-machines-families.js` for 08–11 and 16–19).
 Eva's Dec 12 how-to backlog (items A–G, one PR each) is checkpointed in `tools/knitting-machines-proto/PLAN-howto.md`:
 resume from it. Built from Eva's content brief (the claude.ai project doc
 `claude/knitting-machines-field-note-brief.md`) in two parts; section 08 (four-bed) is the one to emphasise.
@@ -13489,6 +13489,24 @@ resume from it. Built from Eva's content brief (the claude.ai project doc
   and print its own first warning; every card's "Show it" pauses an existing player via `registry` at a set T and
   scrolls to it (take-down: switches Animation 1's take-down off first). Both stacked-loop limits are given (MIT 2/3/>3
   knitted through on one machine; Spencer 4 successive tucks).
+- **Section index (how-to G).** Two lists, both static HTML: the hero's `nav.tx-toc` (full titles) and
+  `nav.km-index` (short labels), a sticky bar between the hero and §01. `mountIndex()` in knitting-machines.js
+  sets `aria-current` on the section whose top is above a line a quarter-screen under the bar and scrolls that
+  link into view inside the bar. `html { scroll-padding-top }` and the sticky `h2 { top }` keep anchors and
+  headings clear of it. **Adding or renumbering a section means editing both lists**; verify-page fails otherwise.
+- **Fresh-eyes fixes (how-to G, Dec 13).** `passSvg(p, n, {t})` animated: a knit pass stores the state AFTER it
+  (`p.pre` before), a transfer/rack pass the state BEFORE it; each needle now shows its before state until the yarn or
+  the travelling loop reaches it, and a finished pass (`t: 1`) shows the result. The ring (`hi`) marks the needle only
+  on the bed it works on. The kickback is drawn in three lanes that never cross (over the needle, knit against the
+  pass, back underneath); after the second review it is drawn below the needle line with one crossing and an arrow. `PN.X0` 34 and the +48 right margin leave room for a racked back bed. liveFabric: a moved
+  loop that has landed takes the depth of the receiving needle's own loop (highest course at or below it holding that
+  needle), so a bind-off chain lies along the top instead of hanging from emptied needles. The cast-on camera looks
+  over the knock-over edge, so the first course reads as one yarn. Fabric captions use `km3-lab--cap` (no dot).
+  Second review: the cast-on's tuck-pass yarn passes empty needles on the gap side (`FP(x, -0.7, w)`, the float
+  line), starts between the gripper's jaws, and in pass 3 the held course's end runs back to the gripper. liveFabric
+  course option `lead`: the yarn runs on up to the carrier instead of ending in a curl (the bind-off's newest loop).
+  `swatchSvg({turn: k})`: an intarsia boundary before needle k; each block's edge loops stop short and its yarn turns
+  up to the next course on its own side (odd courses run left to right).
 - Gate: `NODE_PATH=/opt/node22/lib/node_modules node tools/knitting-machines-proto/verify-page.mjs` (1280 and 390:
   playback, offscreen pause, reduced motion, every control, the calculator, the glossary, colour, all with WebGL off,
   i.e. the 2D fallback; then a software-WebGL pass over the 3D views, including the yarn's frame-to-frame step).

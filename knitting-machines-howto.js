@@ -180,7 +180,8 @@ const arrowHead = (x, y, a, c, sz = 4) => `<path d="M${f1(x + sz * Math.cos(a))}
 // ------------------------------------------------------------------------------------------------
 // PASS NOTATION (§07's geometry: X0 26, pitch 22, back row y 30, front row y 84)
 // ------------------------------------------------------------------------------------------------
-export const PN = { X0: 26, P: 22, BY: 30, FY: 84, H: 112 };
+// (X0 and the right margin leave room for a back bed racked one needle either way, clear of the box and the B label)
+export const PN = { X0: 34, P: 22, BY: 30, FY: 84, H: 112 };
 // the yarn round one needle, entering at x - 5·s (s = carriage direction): a knit wraps the dot and
 // crosses itself at the base (a closed loop); a tuck arcs over the dot, open
 export function stitchPath(kind, x, s, bed) {
@@ -193,10 +194,22 @@ export function stitchPath(kind, x, s, bed) {
 // its arrow, a racking bed slides first; null draws the finished pass)
 export function passSvg(p, n, { hi = null, yarn = COL.ink, t = null } = {}) {
   const { X0, P, BY, FY, H } = PN, X = k => X0 + k * P;
-  const w = X(n - 1) + 40;
+  const w = X(n - 1) + 48;
   const anim = t != null, tr = anim ? ease(seg(t, 0, 0.45)) : 1, tm = anim ? (p.kind === 'rack' ? ease(seg(t, 0.5, 1)) : ease(t)) : 1;
   const rack = p.kind === 'rack' ? p.rack * tr : 0;
-  const st = p.kind === 'knit' ? p.state : p.state;
+  // a knit pass stores the state after it (pre: before); a transfer or rack pass stores the state before it.
+  // Animated, each needle shows its before state until the yarn (or the travelling loop) reaches it.
+  let st = p.state;
+  if (anim && p.kind === 'knit' && p.pre) {
+    const order = [...Array(n).keys()]; if (p.dir < 0) order.reverse();
+    const act = order.filter(k => ACTS[p.row[k]].knit || ACTS[p.row[k]].tuck);
+    const at = k => (act.indexOf(k) + 0.6) / Math.max(1, act.length);
+    st = { F: p.state.F.map((v, k) => act.includes(k) && tm < at(k) ? p.pre.F[k] : v), B: p.state.B.map((v, k) => act.includes(k) && tm < at(k) ? p.pre.B[k] : v) };
+  }
+  if (anim && p.kind !== 'knit' && tm >= 1) {
+    st = { F: [...p.state.F], B: [...p.state.B] };
+    for (const m of p.moves) { const to = m.from === 'F' ? 'B' : 'F', k2 = m.k + (m.dk || 0); st[to][k2] += st[m.from][m.k]; st[m.from][m.k] = 0; }
+  }
   let b = txt(w - 4, BY + 3, 'B', { size: 8.5, anchor: 'end' }) + txt(w - 4, FY + 3, 'F', { size: 8.5, anchor: 'end' });
   const dot = (x, y, cnt, on) => {
     let s = `<circle cx="${f1(x)}" cy="${y}" r="3.4" fill="${cnt ? COL.raised : 'none'}" stroke="${cnt ? COL.ink2 : COL.faint}" stroke-width="1"${cnt ? '' : ' stroke-dasharray="1.5 1.5"'}/>`;
@@ -204,31 +217,38 @@ export function passSvg(p, n, { hi = null, yarn = COL.ink, t = null } = {}) {
     if (on) s += `<circle cx="${f1(x)}" cy="${y}" r="6.4" fill="none" stroke="${COL.petrol}" stroke-width="1.3"/>`;
     return s;
   };
-  for (let k = 0; k < n; k++) b += dot(X(k) + rack * P, BY, st.B[k], hi === k) + dot(X(k), FY, st.F[k], hi === k);
+  // (the ring marks the chosen needle on the bed it works on: both beds when a loop crosses between them)
+  const hb = hi == null ? null : p.kind !== 'knit' ? 'FB' : ACTS[p.row[hi]].split ? 'FB' : ACTS[p.row[hi]].bed === 'B' ? 'B' : 'F';
+  for (let k = 0; k < n; k++) b += dot(X(k) + rack * P, BY, st.B[k], hi === k && hb.includes('B')) + dot(X(k), FY, st.F[k], hi === k && hb.includes('F'));
   if (p.kind === 'rack') b += txt(4, 12, `back bed racked ${p.rack < 0 ? '&larr;' : '&rarr;'} 1`, { size: 8, fill: COL.ink });
   if (p.kind === 'knit') {
     const lvl = a => ACTS[a].bed === 'B' ? BY - 8 : FY + 8;
     const order = [...Array(n).keys()]; if (p.dir < 0) order.reverse();
     const act = order.filter(k => ACTS[p.row[k]].knit || ACTS[p.row[k]].tuck);
-    if (act.length) {
+    if (act.length && !(anim && tm < 0.003)) {
       const s = p.dir, sx = s > 0 ? X(0) - 16 : X(n - 1) + 16, ex = s > 0 ? X(n - 1) + 18 : X(0) - 18;
       let d = `M${sx},${lvl(p.row[act[0]])}`;
+      const kicks = [];
       for (const k of act) {
         const a = p.row[k], x = X(k);
-        // a kickback: over the needle and past it, a turn, back to knit it against the pass, a second turn,
-        // and on over it again (r: the side the pass comes from)
+        // a kickback, below the needle line so nothing covers the loop it makes: the carrier passes the needle
+        // on a low lane, turns back up on the far side, knits the needle against the pass on the usual line,
+        // then drops to a lower lane, back past it, and rises to the next needle (one crossing, as the yarn
+        // really makes; fresh eyes, Dec 13: the lane over the needle read as a knot) (r: the side the pass
+        // comes from)
         if (ACTS[a].kick) {
-          const y = FY - 8, r = -s, X1 = dx => f1(x + r * dx);
-          d += ` L${X1(12)},${y} C${X1(7)},${y} ${X1(7)},${y - 14} ${X1(2)},${y - 14} L${X1(-9)},${y - 14} C${X1(-15)},${y - 14} ${X1(-15)},${y} ${X1(-10)},${y}`
+          const Y0 = FY + 8, Y1 = FY + 15, Y2 = FY + 24, r = -s, X1 = dx => f1(x + r * dx);
+          d += ` L${X1(16)},${Y0} C${X1(12)},${Y0} ${X1(12)},${Y1} ${X1(8)},${Y1} L${X1(-9)},${Y1} C${X1(-15)},${Y1} ${X1(-13)},${Y0} ${X1(-5)},${Y0}`
             + stitchPath('knit', x, r, 'F')
-            + ` C${X1(11)},${y} ${X1(11)},${y - 7} ${X1(6)},${y - 7} L${X1(-10)},${y - 7} C${X1(-14)},${y - 7} ${X1(-14)},${y} ${X1(-17)},${y}`;
+            + ` C${X1(15)},${Y0} ${X1(15)},${Y2} ${X1(6)},${Y2} L${X1(-11)},${Y2} C${X1(-18)},${Y2} ${X1(-18)},${f1(Y0 + 2)} ${X1(-17)},${Y0}`;
+          kicks.push([x - r * 2, Y2]);
         }
         else d += stitchPath(ACTS[a].tuck ? 'tuck' : 'knit', x, s, ACTS[a].bed);
       }
       const yl = lvl(p.row[act[act.length - 1]]);
       d += ` L${ex},${yl}`;
       b += `<path d="${d}" fill="none" stroke="${yarn}" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"${anim ? ` pathLength="1" stroke-dasharray="1 1" stroke-dashoffset="${f1(1 - tm)}"` : ''}/>`;
-      if (!anim || t >= 0.98) b += arrowHead(ex + 3 * s, yl, s > 0 ? 0 : Math.PI, yarn, 4);
+      if (!anim || t >= 0.98) b += arrowHead(ex + 3 * s, yl, s > 0 ? 0 : Math.PI, yarn, 4) + kicks.map(([kx, ky]) => arrowHead(kx, ky, s > 0 ? 0 : Math.PI, yarn, 3.2)).join('');
       // a split hands the old loop across as it knits: an arrow up to the back needle opposite
       for (const k of act) if (ACTS[p.row[k]].split && (!anim || t > 0.55)) {
         const c = hi === k ? COL.petrol : COL.ink2;
@@ -268,7 +288,8 @@ export function passLabel(p, i) {
 // The back view mirrors the drawing and inverts every crossing.
 // ------------------------------------------------------------------------------------------------
 const TUCK_SHAPE = { neck: 0.06, squeeze: 0 };
-export function swatchSvg(sim, { W = 34, C = 28, sw = 3.4, halo = 1.4, back = false, mirror = back, hi = null, dimBase = true, tint = null, prefix = nextId('kh') } = {}) {
+const smooth01 = x => { const t = clamp(x); return t * t * (3 - 2 * t); };
+export function swatchSvg(sim, { W = 34, C = 28, sw = 3.4, halo = 1.4, back = false, mirror = back, hi = null, dimBase = true, tint = null, turn = null, prefix = nextId('kh') } = {}) {
   const { n, R } = sim, L = 1.75 * C, padX = W * 0.75;
   const width = n * W + 2 * padX, top = 12;
   const yBase = top + R * C + L / 2, height = yBase + L / 2 + 12;
@@ -284,7 +305,23 @@ export function swatchSvg(sim, { W = 34, C = 28, sw = 3.4, halo = 1.4, back = fa
       const u = i / S, q = loopPoint(u, 0, 0, Wl, 1, shape), h = (1 - Math.cos(2 * Math.PI * u)) / 2;
       pts.push({ x: lerp(X(l.n0), X(l.n1), h) + q.x, y: lerp(yf, yh, h), z: q.z });
     }
+    // (turn: an intarsia boundary before needle `turn`: the edge loops on either side stop short of it)
+    if (turn != null && l.c >= 1 && l.n0 === l.n1 && (l.n0 === turn - 1 || l.n0 === turn)) {
+      const g = 0.2 * W, right = l.n0 === turn - 1;
+      pts.forEach((p, i) => { const u = i / S; p.x += right ? -g * smooth01((u - 0.75) / 0.25) : g * (1 - smooth01(u / 0.25)); });
+    }
     pieces.push({ pts, loop: l, c: l.c, bed: l.bed, tuck: l.kind === 'tuck', base: l.kind === 'base', key: `${l.c}:${l.n0}` });
+  }
+  // at an intarsia boundary each yarn turns back: it passes up to the next course on its own side and
+  // never crosses to the other block (Spencer p. 103: "The yarn then passes to the course above"). Odd
+  // courses run left to right, so block A (left) turns there after an odd course, block B after an even one.
+  // The join between the blocks (a tuck, as a rule) is not drawn. (Fresh eyes, Dec 13: the course yarn
+  // changed colour mid-strand at the boundary.)
+  if (turn != null) for (let c = 1; c < sim.R; c++) {
+    const A = c % 2 === 1, x0 = A ? X(turn - 1) + W / 2 - 0.2 * W : X(turn) - W / 2 + 0.2 * W, bulge = (A ? 1 : -1) * 0.16 * W;
+    const y0 = Y(c) + L / 2, y1 = Y(c + 1) + L / 2, pts = [];
+    for (let i = 0; i <= 12; i++) { const t = i / 12; pts.push({ x: x0 + bulge * Math.sin(Math.PI * t), y: lerp(y0, y1, t), z: 0 }); }
+    pieces.push({ pts, turn: true, loop: { n0: A ? turn - 1 : turn, moved: 0 }, c, key: `t${c}` });
   }
   for (const fl of sim.floats) {
     const y = Y(fl.c) + L / 2, pts = [];
@@ -293,6 +330,7 @@ export function swatchSvg(sim, { W = 34, C = 28, sw = 3.4, halo = 1.4, back = fa
   }
   // true when piece a lies in front of piece b (face view) at a crossing with depths za, zb
   const front = (a, b, za, zb) => {
+    if (a.turn || b.turn) return !a.turn;              // the yarn passing up at the boundary lies behind
     if (a.float || b.float) {                          // a float runs between the beds
       if (a.float && b.float) return a.c < b.c;
       // (in front of back-bed loops, behind front-bed ones; and in front of loops a front miss moved to the back)
@@ -743,7 +781,7 @@ function mountShaping(root, reg) {
       const { slot, t } = incAt(T);
       for (const c of cols) {
         const live = slot < c.passes.length, i = live ? slot : c.passes.length - 1;
-        setSvg(c.big, passSvg(c.passes[i], c.sim.n, { hi: 4, t: live ? t : null }));
+        setSvg(c.big, passSvg(c.passes[i], c.sim.n, { hi: 4, t: live ? t : 1 }));
         c.figs.forEach((f, j) => f.classList.toggle('is-on', j === i));
         c.box.classList.toggle('is-done', !live);
         if (c.cap && c.cap.textContent !== CAP_INC[c.key][slot]) c.cap.textContent = CAP_INC[c.key][slot];
@@ -777,6 +815,7 @@ export const COLOUR = {
     plan: [[{ j: 0, a: 0, b: 7 }], [{ j: 0, a: 7, b: 0 }], [{ j: 1, a: 0, b: 7 }], [{ j: 1, a: 7, b: 0 }]] },
   // A knits needles 1–4 only, B needles 5–8 only, both every course, in the same direction
   intarsia: { sims: [{ chart: rep('KKKKKKKK', 6), opts: {} }], yarn: p => ((p.loop ? p.loop.n0 : p.float.k) < 4 ? 0 : 1),
+    turn: 4,
     plan: [[{ j: 0, a: 0, b: 3 }, { j: 1, a: 4, b: 7 }], [{ j: 0, a: 3, b: 0 }, { j: 1, a: 7, b: 4 }], [{ j: 0, a: 0, b: 3 }, { j: 1, a: 4, b: 7 }], [{ j: 0, a: 3, b: 0 }, { j: 1, a: 7, b: 4 }]] },
   // two passes per colour row: A's needles knit, the rest miss; then B's. Face from the front bed, two
   // backs: floats (single bed) or birdseye (the back bed knits alternate needles, swapping each pass)
@@ -802,7 +841,7 @@ export function carrierPlanSvg(plan, { n = 8 } = {}) {
     b += txt(12, y + 5, `${i + 1}`, { size: 8.5 });
     const used = new Set(row.map(r => r.j));
     row.forEach((r, m) => {
-      const Y = YARNS[r.j], s = r.b >= r.a ? 1 : -1, xa = X(r.a) - 8 * s, xb = X(r.b) + 8 * s, dy = r.plate ? -2.5 : 0;
+      const Y = YARNS[r.j], s = r.b >= r.a ? 1 : -1, ov = row.length > 1 ? 4 : 8, xa = X(r.a) - ov * s, xb = X(r.b) + ov * s, dy = r.plate ? -2.5 : 0;
       b += `<path d="M${f1(xa)},${y + dy} H${f1(xb - 4 * s)}" stroke="${Y.color}" stroke-width="1.8"${dashAttr(Y.dash)}/>` + arrowHead(xb, y + dy, s > 0 ? 0 : Math.PI, Y.color, 4);
       if (r.plate) { const Y2 = YARNS[1]; b += `<path d="M${f1(xa)},${y + 2.5} H${f1(xb - 4 * s)}" stroke="${Y2.color}" stroke-width="1.8"${dashAttr(Y2.dash)}/>`; }
       // (the carrier's letter above the start of its run)
@@ -826,8 +865,8 @@ function mountColour(root, reg) {
     const sims = M.sims.map(S => simulate(rows(S.chart), S.opts));
     // a piece's yarn (the cast-on row, and a set-up course, are neither colour: drawn dim)
     const tint = (S, back) => p => { const j = p.base ? -1 : (S.yarn || M.yarn)(p, back); return j < 0 ? COL.dim : YARNS[j].color; };
-    setSvg(card.querySelector('[data-col-face]'), sw(sims[0], { tint: tint(M.sims[0], false) }));
-    setSvg(card.querySelector('[data-col-back]'), sw(sims[0], { tint: tint(M.sims[0], true), back: true }));
+    setSvg(card.querySelector('[data-col-face]'), sw(sims[0], { tint: tint(M.sims[0], false), turn: M.turn }));
+    setSvg(card.querySelector('[data-col-back]'), sw(sims[0], { tint: tint(M.sims[0], true), back: true, turn: M.turn }));
     const bird = card.querySelector('[data-col-bird]');
     if (bird && sims[1]) setSvg(bird, sw(sims[1], { tint: tint(M.sims[1], true), back: true }));
     setSvg(card.querySelector('[data-col-plan]'), carrierPlanSvg(M.plan));

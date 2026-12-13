@@ -1763,7 +1763,11 @@ export function liveFabric(tubes, name, xs, st, o = {}) {
       // (its sides, where it leans across the receiving loop's, cross behind them: in front they would
       // meet the legs of the loop then knitted through both)
       fwd = smoothstep(0.2, 0.8, dn);
-      if (dn >= 1) { d = Math.max(d, D[c][m.to]); A = onTop ? d : top[m.to] > c && forming(m.to) ? lerp(d, JB, tkOf(m.to)) : JB; }
+      // (landed, it lies on the receiving needle's own loop and goes down with it: that loop is in the
+      // highest course at or below this one that has the receiving needle. In a decrease that is this
+      // course; in a bind-off chain, where each moved loop is a course of one, it is the one below)
+      let cu = c; while (cu > 0 && !has(cu, m.to)) cu--;
+      if (dn >= 1) { d = Math.max(d, D[cu][m.to]); A = onTop ? d : top[m.to] > c && forming(m.to) ? lerp(d, JB, tkOf(m.to)) : JB; }
     }
     const P0 = { x: xs[k], d, A, Ad, lean, lift, dwH, fwd, e: 1, moving: !!m && m.up > 0 && (m.lit ?? (m.down < 1 || !!st.lit)) };
     // the new loop, as the hook holds it (the same construction as warpFabric's bight)
@@ -1839,7 +1843,12 @@ export function liveFabric(tubes, name, xs, st, o = {}) {
       if (p.moving) { segs.push([pts, true]); pts = [pts[pts.length - 1].clone()]; }
       prev = p;
     }
-    if (prev) pts.push(...edgePts(prev, 1));
+    // (row.lead: the yarn does not end here but runs on, behind the fabric, up to the carrier: the bind-off's
+    // newest loop, before the next needle knits; fresh eyes, Dec 13: "a cut yarn end sticks out")
+    if (prev && row.lead) {
+      const e = edgePts(prev, 1).slice(0, 3), a = e[e.length - 1], b = Fp(prev.x + 0.5 * Pw, prev.d - prev.A - 9, 1.4);
+      pts.push(...e, ...[0.2, 0.4, 0.6, 0.8, 1].map(f => { const q = a.clone().lerp(b, f); q.x += 0.2 * Pw * Math.sin(Math.PI * f); return q; }));
+    } else if (prev) pts.push(...edgePts(prev, 1));
     if (pts.length > 1) segs.push([pts, !!row.active]);
     ends[c] = segs.length ? [segs[0][0][0], segs[segs.length - 1][0][segs[segs.length - 1][0].length - 1]] : null;
     for (let j = 0; j < SEGS; j++) {
@@ -2361,7 +2370,7 @@ export function mountTwoBed3D(el, hooks) {
       }
       fab.live(xs, { courses, moves, lit: knitG === 0 }, (lab, F) => {
         const done = nDec + (knitG > 0 ? 1 : 0);
-        lab('edge', phase2 ? `decreases so far: ${done}` : 'the fabric, face on, hanging from the needles', V(0, -F.height - 1.5, 0), 0, 14, true);
+        lab('edge', phase2 ? `decreases so far: ${done}` : 'the fabric, face on, hanging from the needles', V(0, -F.height - 1.5, 0), 0, 14, true, 'km3-lab--cap');
       });
     }
     return { step: Math.min(4, Math.floor(tau / 0.12)), phase2 };
@@ -2474,7 +2483,7 @@ export function mountHold3D(el, hooks) {
         }
         fab.live(xs, { courses }, (lab, F) => {
           lab('h', 'held: 1–4 stay on their needles', V(xs[1] * 0.5 + xs[2] * 0.5, 3.4, 0), -50, -14, true);
-          lab('w', total >= 3 ? 'a short-row wedge: 5–8 three rows longer' : 'the fabric, face on, hanging from the needles', V(0, -F.height - 1.5, 0), 0, 14, true);
+          lab('w', total >= 3 ? 'a short-row wedge: 5–8 three rows longer' : 'the fabric, face on, hanging from the needles', V(0, -F.height - 1.5, 0), 0, 14, true, 'km3-lab--cap');
         });
       }
     };
@@ -2505,7 +2514,7 @@ export function mountHold3D(el, hooks) {
         if (T > 0.8) courses.push({ lo: 0, hi: 7, skip: [3], g, active: true });
         const move = { c: 2, from: 3, to: 4, up: smoothstep(0.06, 0.34, tau), rack: seg(tau, 0.36, 0.48), down: seg(tau, 0.48, 0.6) };
         fab.live(xs, { courses, moves: tau > 0 ? [move] : [], lit: T < 0.8 }, (lab, F) => {
-          lab('w', T > 0.97 ? 'needle 4 empty: one wale narrower' : tau > 0.5 ? 'two loops on needle 5' : tau > 0.36 ? 'the back bed racks: the loop leans over' : 'the fabric, face on, hanging from the needles', V(0, -F.height - 1.5, 0), 0, 14, true);
+          lab('w', T > 0.97 ? 'needle 4 empty: one wale narrower' : tau > 0.5 ? 'two loops on needle 5' : tau > 0.36 ? 'the back bed racks: the loop leans over' : 'the fabric, face on, hanging from the needles', V(0, -F.height - 1.5, 0), 0, 14, true, 'km3-lab--cap');
         });
       }
     };
@@ -2540,12 +2549,13 @@ export function mountCastOn3D(el, hooks) {
   for (const dz of [-0.85, 0.85]) { const j = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.0, 0.7), gm); j.position.set(-1.2, 0, dz); grip.add(j); }
   const arm = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.6, 2.4), gm); arm.position.set(-4.2, 0, 0); grip.add(arm);
   grip.position.copy(FROM).add(V(-0.4, 0, 0));
+  const END = FROM.clone().add(V(-2.2, 0, 0));                 // the yarn's end, between the jaws
   const mats = { done: yarnMat(PAL.passive), now: yarnMat(PAL.active) };
   for (const m of [mats.done, mats.now, row.mats.passive, row.mats.active]) { m.transparent = true; m.opacity = 1; }
   const own = tubePool(scene);
   const cam = new THREE.PerspectiveCamera(30, 4 / 3, 0.5, 400);
   const view = makeView(host, cam);
-  const api = { home: orbit(view, cam, { pos: V(-3, 40, 63), target: V(-5, 1, -2.5) }, hooks) };
+  const api = { home: orbit(view, cam, { pos: V(-6, 74, 14), target: V(-6, -3, -5) }, hooks) };
   // the hand-drawn passes: needle heights, the carrier, the yarn
   const TIPU = UV + E.CLEAR - LAID_BACK;
   const tipAt = cx => NF(cx, TIPU + 0.4, 4.2);
@@ -2556,13 +2566,14 @@ export function mountCastOn3D(el, hooks) {
   const feedT = (i, dir) => 0.27 + 0.26 * ((dir > 0 ? i : NW - 1 - i) + 3) / (NW + 5);
   const carX = (t, dir) => (dir > 0 ? lerp(xa, xb, seg(t, 0.27, 0.53)) : lerp(xb, xa, seg(t, 0.27, 0.53)));
   const head = (i, e) => headInHook(xs[i], UV + e + 0.38, HOOKY + 0.45);
-  // between two hooks of one pass the yarn dips under the needle between them; less while they are up
+  // between two hooks of one pass the yarn passes the needle between them as a float does: on the gap
+  // side of its hook, clear of it, never across it (fresh eyes, Dec 13: "the zigzag touches the hooks of
+  // the empty needles")
   const dip = (A, B, low, wz) => {
-    const out = [], up = clamp(Math.min(A.y, B.y) - (low - 2.2), 0, 99);
+    const out = [];
     for (let k = 1; k < 6; k++) {
       const f = k / 6, p = A.clone().lerp(B, f), s = Math.sin(Math.PI * f);
-      p.y -= up * s; p.z = lerp(p.z, wz, s);
-      out.push(p);
+      out.push(p.lerp(FP(p.x, -0.7, wz), s));
     }
     return out;
   };
@@ -2594,25 +2605,31 @@ export function mountCastOn3D(el, hooks) {
       const dir = pass === 0 ? 1 : -1, mine = pass === 0 ? odd : even;
       xs.forEach((x, i) => row.needles[i].place(x, mine.includes(i) ? lift(t) : 0, N.A_OPEN));
       // pass 1, finished, under pass 2
-      const P1 = pass === 0 ? null : passYarn(odd, 1, 1, FROM, -0.9);
-      const Y = pass === 0 ? passYarn(odd, 1, t, FROM, -0.9) : passYarn(even, -1, t, P1.pts[P1.pts.length - 1], -2.2);
-      const done = pass === 0 ? [FROM.clone()] : [FROM.clone(), ...P1.pts];
+      const P1 = pass === 0 ? null : passYarn(odd, 1, 1, FROM, 1.05);
+      const Y = pass === 0 ? passYarn(odd, 1, t, FROM, 1.05) : passYarn(even, -1, t, P1.pts[P1.pts.length - 1], 1.9);
+      const done = pass === 0 ? [END.clone(), FROM.clone()] : [END.clone(), FROM.clone(), ...P1.pts];
       const now = [done[done.length - 1].clone(), ...Y.pts, Y.tip, Y.tip.clone().add(V(0, 26, 0))];
-      row.carrier.visible = true; row.carrier.position.copy(Y.tip);
-      own.set('done', done.length > 1 ? yarnPath(done) : null, mats.done);
+      row.carrier.visible = true; row.carrier.position.copy(Y.tip); own.hide('tail');
+      own.set('done', yarnPath(done), mats.done);
       own.set('now', yarnPath(now), mats.now);
       mats.done.opacity = mats.now.opacity = 1;
     } else {
       // pass 3: knitRow knits through the loops the two tuck passes left; the two-pass yarn hands over to
       // its held course as the needles start to rise
       const M = row.model(0, t, { low: -3.4 });
-      row.draw(M);
+      const Y = row.draw(M);
+      // (the held course's own end, its first tuck's yarn, still runs back to the gripper: the new course
+      // starts beside it, where pass 2 left the carrier; fresh eyes, Dec 13)
+      const ends = Y.old.length ? [Y.old[0], Y.old[Y.old.length - 1]] : [];
+      const oe = ends.sort((a, b) => a.x - b.x)[0];
+      if (oe) own.set('tail', yarnPath([END.clone(), FROM.clone().add(V(0, 0, -0.6)), oe.clone().lerp(FROM, 0.25), oe.clone()]), row.mats.passive);
+      else own.hide('tail');
       const fade = ease(seg(t, 0.0, 0.08));
       row.mats.passive.opacity = row.mats.active.opacity = fade;
       mats.done.opacity = mats.now.opacity = 1 - fade;
       if (fade < 1) {
-        const P1 = passYarn(odd, 1, 1, FROM, -0.9), P2 = passYarn(even, -1, 1, P1.pts[P1.pts.length - 1], -2.2);
-        own.set('done', yarnPath([FROM.clone(), ...P1.pts, ...P2.pts, P2.tip, P2.tip.clone().add(V(0, 26, 0))]), mats.done);
+        const P1 = passYarn(odd, 1, 1, FROM, 1.05), P2 = passYarn(even, -1, 1, P1.pts[P1.pts.length - 1], 1.9);
+        own.set('done', yarnPath([END.clone(), FROM.clone(), ...P1.pts, ...P2.pts, P2.tip, P2.tip.clone().add(V(0, 26, 0))]), mats.done);
         own.hide('now');
       } else { own.hide('done'); own.hide('now'); }
     }
@@ -2652,9 +2669,9 @@ export function mountBindOff3D(el, hooks) {
     const say = done ? 'the last loop, on needle 8'
       : knit > 0 ? `needle ${r + 2} knits one loop through both`
       : R.where === 'back' ? `loop ${r + 1} on the back bed${R.rack > 0 && R.rack < 1 ? ', racking' : ''}`
-      : tau > 0.5 ? `needle ${r + 2} holds two loops` : `loop ${r + 1} moves onto needle ${r + 2}`;
+      : tau > 0.5 ? `needle ${r + 2} holds two loops` : `loop ${r + 1}: to the back bed, then onto needle ${r + 2}`;
     L('loop', say, R.head[2], -40, -80, true, 'is-active');
-    L('bedB', R.rack > 0 && R.rack < 1 ? 'back bed racking →' : 'back bed', NB(xs[7] + 1.2 * P + R.rack * P, -10, 0), 14, -34, true);
+    L('bedB', R.rack > 0 && R.rack < 1 ? 'back bed racking →' : 'back bed', NB(xs[7] + 1.2 * P + R.rack * P, -10, 0), 20, -46, true);
     xs.forEach((x, i) => L('n' + i, String(i + 1), NF(x, -9, 0), 0, 26, true));
     view.render(scene);
     if (fab) {
@@ -2662,8 +2679,10 @@ export function mountBindOff3D(el, hooks) {
       for (let j = 0; j < r; j++) { moves.push({ c: 2 + j, from: j, to: j + 1, up: 1, rack: 1, down: 1, lit: false }); courses.push({ lo: j + 1, hi: j + 1 }); }
       if (tau > 0) moves.push({ c: 2 + r, from: r, to: r + 1, ...steps(tau) });
       if (knit > 0) courses.push({ lo: r + 1, hi: r + 1, g: knit, active: !done });
+      const last = courses[courses.length - 1];
+      if (!done && last.lo === last.hi) last.lead = true;
       fab.live(xs, { courses, moves, lit: knit === 0 }, (lab, F) => {
-        lab('w', done ? 'the bound-off edge: a chain of loops along the top' : `bound off so far: ${r + (knit >= 1 ? 1 : 0)} of 7`, V(0, -F.height - 1.5, 0), 0, 14, true);
+        lab('w', done ? 'the bound-off edge: a chain of loops along the top' : `bound off so far: ${r + (knit >= 1 ? 1 : 0)} of 7`, V(0, -F.height - 1.5, 0), 0, 14, true, 'km3-lab--cap');
       });
     }
     return S;
