@@ -24,6 +24,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { STAGES, clamp, lerp, ease, seg, WW, weftWarpAt } from './knitting-machines.js';
+import { bindOffAt } from './knitting-machines-howto.js';
 
 export const PAL = {
   passive: '#2fa3a3',        // petrol: yarn already knit
@@ -1384,6 +1385,8 @@ export function knitRow(scene, opts) {
     const tip = tipAt(M.cx);
     carrier.position.copy(tip);
     const Y = row.build(M, st);
+    // (st.noOld: the needles are empty, as at a cast-on, so there is no held course to draw or to clear)
+    if (st.noOld) Y.old = [];
     const hand = st.handover === false ? 0 : ease(seg(M.t, 0.975, 1));
     mats.active.color.set(row.col.active).lerp(new THREE.Color(row.col.passive), hand);
     mats.active.emissive.copy(mats.active.color);
@@ -1395,7 +1398,7 @@ export function knitRow(scene, opts) {
       let root = scene; while (root.parent) root = root.parent;
       // (row.neighbours: another row's needles beside this one, which this row's yarn must also clear)
       const ns = [...needles, ...(backNeedles || []), ...(row.neighbours || [])].map(n => ({ g: n.g, x: n.x, alpha: n.latch.rotation.x }));
-      relaxYarns([Y.nw, Y.old], [...Y.fabric.slice(0, 2), ...(row.neighbourYarns || [])], ns, bedClearance(root), (p, k) => k === 0 && (p.distanceToSquared(tip) < 1.0 || (p.y > tip.y + 0.5 && Math.hypot(p.x - tip.x, p.z - tip.z) < 0.3)), opts.relaxOpts);
+      relaxYarns(st.noOld ? [Y.nw] : [Y.nw, Y.old], [...Y.fabric.slice(0, 2), ...(row.neighbourYarns || [])], ns, bedClearance(root), (p, k) => k === 0 && (p.distanceToSquared(tip) < 1.0 || (p.y > tip.y + 0.5 && Math.hypot(p.x - tip.x, p.z - tip.z) < 0.3)), opts.relaxOpts);
     }
     const yo = relax ? { ...opts.yarn, raw: true } : opts.yarn;
     tubes.set('new', Y.nw, mats.active, undefined, yo);
@@ -2508,6 +2511,163 @@ export function mountHold3D(el, hooks) {
     };
   }
   api.home = () => api.homes.forEach(h => h());
+  return api;
+}
+
+// ------------------------------------------------------------------------------------------------
+// §12 STARTING AND FINISHING: THE CAST-ON (Eva's backlog, item C). Eight empty front needles. The
+// gripper at the left holds the yarn's end. Pass 1 tucks every other needle (a knit on an empty needle
+// can only catch the yarn, as a tuck does: Kaspar, MIT; Spencer p. 95); pass 2 tucks the needles it
+// skipped; pass 3 knits every needle, now that each has a loop to knit through (knitRow, as in every
+// other animation). The first two passes have no old loops, so their yarn is drawn here: in each hook
+// it lies as a tuck's does (headInHook), and between two hooks of one pass it dips under the needle
+// between them, down the gap, where the comb or the take-down would draw it.
+// ------------------------------------------------------------------------------------------------
+export const CASTON_PASSES = [0, 1 / 3, 2 / 3, 0.97];
+export function mountCastOn3D(el, hooks) {
+  onRedraw(hooks);
+  const host = el.querySelector('[data-km3d="caston"]');
+  if (!host) return null;
+  const xs = Array.from({ length: 8 }, (_, i) => (i - 3.5) * P), NW = xs.length;
+  const scene = needleScene();
+  makeBed(scene, xs, { ext: 1.6 * P, cutX: [] });
+  // the knitting pass: the same knitRow as everywhere else, with no fabric under it yet
+  const row = knitRow(scene, { xs, alternate: true, courses: 0, timing: { mode: 'sync' } });
+  // the gripper: a clamp beside the bed's left end that holds the yarn's end until the stitches anchor it
+  const gm = new THREE.MeshStandardMaterial({ color: PAL.carrier, metalness: 0.5, roughness: 0.4 });
+  const FROM = NF(xs[0] - 1.5 * P, 0.5, RY + 0.3);
+  const grip = new THREE.Group(); scene.add(grip);
+  for (const dz of [-0.85, 0.85]) { const j = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.0, 0.7), gm); j.position.set(-1.2, 0, dz); grip.add(j); }
+  const arm = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.6, 2.4), gm); arm.position.set(-4.2, 0, 0); grip.add(arm);
+  grip.position.copy(FROM).add(V(-0.4, 0, 0));
+  const mats = { done: yarnMat(PAL.passive), now: yarnMat(PAL.active) };
+  for (const m of [mats.done, mats.now, row.mats.passive, row.mats.active]) { m.transparent = true; m.opacity = 1; }
+  const own = tubePool(scene);
+  const cam = new THREE.PerspectiveCamera(30, 4 / 3, 0.5, 400);
+  const view = makeView(host, cam);
+  const api = { home: orbit(view, cam, { pos: V(-3, 40, 63), target: V(-5, 1, -2.5) }, hooks) };
+  // the hand-drawn passes: needle heights, the carrier, the yarn
+  const TIPU = UV + E.CLEAR - LAID_BACK;
+  const tipAt = cx => NF(cx, TIPU + 0.4, 4.2);
+  const OV = 3 * P, xa = xs[0] - OV, xb = xs[NW - 1] + OV;
+  // (rise to tuck height, wait for the carrier, come back to rest with the yarn in the hook: no dip, as
+  // there is no old loop to pass)
+  const lift = t => (t < 0.10 ? 0 : t < 0.32 ? E.TUCK * ease(seg(t, 0.10, 0.32)) : t < 0.48 ? E.TUCK : E.TUCK * (1 - ease(seg(t, 0.48, 0.74))));
+  const feedT = (i, dir) => 0.27 + 0.26 * ((dir > 0 ? i : NW - 1 - i) + 3) / (NW + 5);
+  const carX = (t, dir) => (dir > 0 ? lerp(xa, xb, seg(t, 0.27, 0.53)) : lerp(xb, xa, seg(t, 0.27, 0.53)));
+  const head = (i, e) => headInHook(xs[i], UV + e + 0.38, HOOKY + 0.45);
+  // between two hooks of one pass the yarn dips under the needle between them; less while they are up
+  const dip = (A, B, low, wz) => {
+    const out = [], up = clamp(Math.min(A.y, B.y) - (low - 2.2), 0, 99);
+    for (let k = 1; k < 6; k++) {
+      const f = k / 6, p = A.clone().lerp(B, f), s = Math.sin(Math.PI * f);
+      p.y -= up * s; p.z = lerp(p.z, wz, s);
+      out.push(p);
+    }
+    return out;
+  };
+  // one pass's stretch of yarn, from `start` (the last point of the yarn before it), at moment t
+  const passYarn = (needles, dir, t, start, wz) => {
+    const order = dir > 0 ? needles : [...needles].reverse();
+    const pts = [], tip = tipAt(carX(t, dir));
+    let prev = null;
+    for (const i of order) {
+      const f = ease(clamp((t - feedT(i, dir)) / 0.04));
+      if (f <= 0) break;
+      const hd = head(i, lift(t));
+      // (fed only a moment ago: it eases from the straight run to the carrier down into the hook)
+      const from = prev ? prev[prev.length - 1] : start;
+      const tgt = hd.map((p, k) => tip.clone().lerp(from, 1 - (k + 1) / 6).lerp(p, f));
+      if (prev) pts.push(...dip(prev[prev.length - 1], tgt[0], -0.4, wz).map((p, k) => p.lerp(from.clone().lerp(tgt[0], (k + 1) / 6), 1 - f)));
+      pts.push(...tgt);
+      prev = tgt;
+    }
+    return { pts, tip };
+  };
+  const odd = [0, 2, 4, 6], even = [1, 3, 5, 7];
+  const label = (key, text, p, dx, dy, show = true, cls = '') => view.lab(key, text, p, dx, dy, show, cls);
+  api.draw = T => {
+    const pass = Math.min(2, Math.floor(T * 3)), t = T >= 0.97 ? 1 : clamp((T - pass / 3) * 3 / (pass === 2 ? 0.91 : 1));
+    let phase = pass;
+    if (pass < 2) {
+      row.needles.forEach(n => n.g.visible = true); row.carrier.visible = false; row.tubes.hide('new'); row.tubes.hide('old');
+      const dir = pass === 0 ? 1 : -1, mine = pass === 0 ? odd : even;
+      xs.forEach((x, i) => row.needles[i].place(x, mine.includes(i) ? lift(t) : 0, N.A_OPEN));
+      // pass 1, finished, under pass 2
+      const P1 = pass === 0 ? null : passYarn(odd, 1, 1, FROM, -0.9);
+      const Y = pass === 0 ? passYarn(odd, 1, t, FROM, -0.9) : passYarn(even, -1, t, P1.pts[P1.pts.length - 1], -2.2);
+      const done = pass === 0 ? [FROM.clone()] : [FROM.clone(), ...P1.pts];
+      const now = [done[done.length - 1].clone(), ...Y.pts, Y.tip, Y.tip.clone().add(V(0, 26, 0))];
+      row.carrier.visible = true; row.carrier.position.copy(Y.tip);
+      own.set('done', done.length > 1 ? yarnPath(done) : null, mats.done);
+      own.set('now', yarnPath(now), mats.now);
+      mats.done.opacity = mats.now.opacity = 1;
+    } else {
+      // pass 3: knitRow knits through the loops the two tuck passes left; the two-pass yarn hands over to
+      // its held course as the needles start to rise
+      const M = row.model(0, t, { low: -3.4 });
+      row.draw(M);
+      const fade = ease(seg(t, 0.0, 0.08));
+      row.mats.passive.opacity = row.mats.active.opacity = fade;
+      mats.done.opacity = mats.now.opacity = 1 - fade;
+      if (fade < 1) {
+        const P1 = passYarn(odd, 1, 1, FROM, -0.9), P2 = passYarn(even, -1, 1, P1.pts[P1.pts.length - 1], -2.2);
+        own.set('done', yarnPath([FROM.clone(), ...P1.pts, ...P2.pts, P2.tip, P2.tip.clone().add(V(0, 26, 0))]), mats.done);
+        own.hide('now');
+      } else { own.hide('done'); own.hide('now'); }
+    }
+    const L = view.lab;
+    L('grip', 'gripper: holds the yarn end', FROM.clone().add(V(-5, 0, 0)), -30, 40, true);
+    L('car', 'carrier', row.carrier.position, 30, -24, t > 0.2 && t < 0.6);
+    xs.forEach((x, i) => L('n' + i, String(i + 1), NF(x, -9, 0), 0, 26, true));
+    view.render(scene);
+    return { pass: phase, t };
+  };
+  return api;
+}
+
+// ------------------------------------------------------------------------------------------------
+// §12 THE BIND-OFF: the transfer chain (Shima EP1211341; Kaspar, MIT). Needle 1's loop moves onto
+// needle 2 (transfer, rack, transfer back: transferRig, as in Animation 6); needle 2 knits one new loop
+// through both; that loop moves onto needle 3; and so on, until needle 8 holds the last loop. The needle
+// view shows each move; the fabric, face on (liveFabric), shows the chain each knit adds along the top.
+// ------------------------------------------------------------------------------------------------
+export function mountBindOff3D(el, hooks) {
+  onRedraw(hooks);
+  const host = el.querySelector('[data-km3d="bindoff"]'), fabHost = el.querySelector('[data-km3d="bindoff-fab"]');
+  if (!host) return null;
+  const xs = Array.from({ length: 8 }, (_, i) => (i - 3.5) * P);
+  const scene = needleScene();
+  const rig = transferRig(scene, xs, { cutX: [] });
+  const cam = new THREE.PerspectiveCamera(30, 4 / 3, 0.5, 400);
+  const view = makeView(host, cam);
+  const api = { home: orbit(view, cam, { pos: V(11, 44, 56), target: V(0, 1.5, -3) }, hooks) };
+  const fab = fabricView(fabHost, 5.2);
+  const steps = tt => ({ up: smoothstep(0.06, 0.34, tt), rack: seg(tt, 0.36, 0.48), down: seg(tt, 0.48, 0.6) });
+  api.draw = T => {
+    const S = bindOffAt(T), { r, tau, knit, done } = S;
+    const empty = new Set(Array.from({ length: r }, (_, i) => i));
+    const R = rig.draw({ tau, from: r, empty });
+    const L = view.lab;
+    const say = done ? 'the last loop, on needle 8'
+      : knit > 0 ? `needle ${r + 2} knits one loop through both`
+      : R.where === 'back' ? `loop ${r + 1} on the back bed${R.rack > 0 && R.rack < 1 ? ', racking' : ''}`
+      : tau > 0.5 ? `needle ${r + 2} holds two loops` : `loop ${r + 1} moves onto needle ${r + 2}`;
+    L('loop', say, R.head[2], -40, -80, true, 'is-active');
+    L('bedB', R.rack > 0 && R.rack < 1 ? 'back bed racking →' : 'back bed', NB(xs[7] + 1.2 * P + R.rack * P, -10, 0), 14, -34, true);
+    xs.forEach((x, i) => L('n' + i, String(i + 1), NF(x, -9, 0), 0, 26, true));
+    view.render(scene);
+    if (fab) {
+      const courses = [{ lo: 0, hi: 7 }, { lo: 0, hi: 7 }, { lo: 0, hi: 7 }], moves = [];
+      for (let j = 0; j < r; j++) { moves.push({ c: 2 + j, from: j, to: j + 1, up: 1, rack: 1, down: 1, lit: false }); courses.push({ lo: j + 1, hi: j + 1 }); }
+      if (tau > 0) moves.push({ c: 2 + r, from: r, to: r + 1, ...steps(tau) });
+      if (knit > 0) courses.push({ lo: r + 1, hi: r + 1, g: knit, active: !done });
+      fab.live(xs, { courses, moves, lit: knit === 0 }, (lab, F) => {
+        lab('w', done ? 'the bound-off edge: a chain of loops along the top' : `bound off so far: ${r + (knit >= 1 ? 1 : 0)} of 7`, V(0, -F.height - 1.5, 0), 0, 14, true);
+      });
+    }
+    return S;
+  };
   return api;
 }
 

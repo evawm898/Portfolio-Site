@@ -13140,7 +13140,7 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
 ## `/knitting-machines` — Field Notes No. 10, "Needle by Needle" (pointer only)
 
 How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`, `knitting-machines.js` for sections
-01–03 and 06–07, `knitting-machines-howto.js` for the how-to layer (§04–05 so far), `knitting-machines-families.js` for 08–14).
+01–03 and 06–07, `knitting-machines-howto.js` for the how-to layer (§04–05, §12 so far), `knitting-machines-families.js` for 08–14).
 Eva's Dec 12 how-to backlog (items A–G, one PR each) is checkpointed in `tools/knitting-machines-proto/PLAN-howto.md`:
 resume from it. Built from Eva's content brief (the claude.ai project doc
 `claude/knitting-machines-field-note-brief.md`) in two parts; section 08 (four-bed) is the one to emphasise.
@@ -13464,6 +13464,13 @@ resume from it. Built from Eva's content brief (the claude.ai project doc
   garter, each through `simulate(chart, { base, auto })` (`base: 'match'` casts on where row 1 knits, so only garter
   shows transfers; a tube is `auto: false`, `base: 'FB'`). A tube's swatch is two jersey faces (front layer, and the back
   layer mirrored, not inverted). Kniterate help pages refuse automated fetches: cite Spencer/Underwood instead.
+- **§12 "Starting and finishing" (how-to C).** Yarn in (gripper/cutter), cast-on, holding down (presser, comb,
+  rollers), bind-off, waste yarn + draw thread. 3D: `mountCastOn3D` in the 3D kit hand-draws the two alternate tuck
+  passes (knitRow's relax tangles two yarns in tight hooks) and hands over to `knitRow` for the knit pass;
+  `mountBindOff3D` drives `transferRig` + `liveFabric` from `bindOffAt(T)` (howto.js, `BINDOFF_CHART`, 7 stitches).
+  `knitRow`'s `st.noOld` drops the old course. `swatchSvg({ tint })` colours pieces (waste/draw/piece). Cut for want of
+  a second source: tag/chain last loop, kickback hem, waste "reaches the rollers first", per-maker counts; the Stoll net
+  row + one tubular course is attributed to Stoll alone.
 - Gate: `NODE_PATH=/opt/node22/lib/node_modules node tools/knitting-machines-proto/verify-page.mjs` (1280 and 390:
   playback, offscreen pause, reduced motion, every control, the calculator, the glossary, colour, all with WebGL off,
   i.e. the 2D fallback; then a software-WebGL pass over the 3D views, including the yarn's frame-to-frame step).
