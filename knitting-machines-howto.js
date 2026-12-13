@@ -19,7 +19,7 @@
 // A knit on a needle whose loops sit on the other bed first has them transferred over: the
 // "automatic transfer" of a front/back knit instruction. It is drawn as its own pass.
 // ================================================================================================
-import { COL, txt, f1, clamp, lerp, ease, seg, nextId, makePlayer, bindPlay, load3D, reveal3D } from './knitting-machines.js';
+import { COL, YARNS, txt, dashAttr, f1, clamp, lerp, ease, seg, nextId, makePlayer, bindPlay, load3D, reveal3D } from './knitting-machines.js';
 import { loopPoint, notchPath, toPath, crossings, SHAPE } from './textile-knit-loops.js';
 
 export const ACTS = {
@@ -764,12 +764,92 @@ function mountShaping(root, reg) {
   reg.counts = Object.fromEntries(cols.map(c => [c.key, { passes: c.passes.length, warn: c.sim.warn.map(w => w.kind || 'other'), loops: c.sim.loops.length }]));
   reg.floats = fl;
 }
+// ------------------------------------------------------------------------------------------------
+// §14 · colour on a flat machine. Four ways, each as the fabric seen from the front and from behind
+// (one simulator run, tinted by the yarn that made each loop), and a carrier plan: one row per pass,
+// each carrier's traverse an arrow in its yarn's colour and dash, parked carriers as squares at the
+// selvedge. Animation 4 (§06) plays three of them; its mode buttons are driven from here.
+// ------------------------------------------------------------------------------------------------
+const rep = (s, n) => Array.from({ length: n }, () => s);
+export const COLOUR = {
+  // two courses in A, two in B; each carrier parks at the edge while the other knits
+  stripes: { sims: [{ chart: rep('KKKKKKKK', 6), opts: {} }], yarn: p => (Math.floor((p.c - 1) / 2) % 2 ? 1 : 0),
+    plan: [[{ j: 0, a: 0, b: 7 }], [{ j: 0, a: 7, b: 0 }], [{ j: 1, a: 0, b: 7 }], [{ j: 1, a: 7, b: 0 }]] },
+  // A knits needles 1–4 only, B needles 5–8 only, both every course, in the same direction
+  intarsia: { sims: [{ chart: rep('KKKKKKKK', 6), opts: {} }], yarn: p => ((p.loop ? p.loop.n0 : p.float.k) < 4 ? 0 : 1),
+    plan: [[{ j: 0, a: 0, b: 3 }, { j: 1, a: 4, b: 7 }], [{ j: 0, a: 3, b: 0 }, { j: 1, a: 7, b: 4 }], [{ j: 0, a: 0, b: 3 }, { j: 1, a: 4, b: 7 }], [{ j: 0, a: 3, b: 0 }, { j: 1, a: 7, b: 4 }]] },
+  // two passes per colour row: A's needles knit, the rest miss; then B's. Face from the front bed, two
+  // backs: floats (single bed) or birdseye (the back bed knits alternate needles, swapping each pass)
+  jacquard: {
+    sims: [
+      { chart: ['KKMMKKMM', 'MMKKMMKK', 'KKMMKKMM', 'MMKKMMKK', 'MKKMMKKM', 'KMMKKMMK'], opts: {} },
+      // (a set-up course puts every loop on the back bed; then A on odd needles, B on even, A on even, B on odd)
+      { chart: ['PPPPPPPP', 'PMPMPMPM', 'MPMPMPMP', 'MPMPMPMP', 'PMPMPMPM', 'PMPMPMPM', 'MPMPMPMP'], opts: { base: 'match' }, yarn: p => (p.c <= 1 ? -1 : p.c % 2 ? 1 : 0) },
+    ],
+    yarn: p => ((p.c - 1) % 2 ? 1 : 0),
+    plan: [[{ j: 0, a: 0, b: 7 }], [{ j: 1, a: 0, b: 7 }], [{ j: 0, a: 7, b: 0 }], [{ j: 1, a: 7, b: 0 }]] },
+  // two yarns through one carrier into the same hooks: A shows on the face, B on the back
+  plating: { sims: [{ chart: rep('KKKKKKKK', 6), opts: {} }], yarn: (p, back) => (back ? 1 : 0),
+    plan: [[{ j: 0, a: 0, b: 7, plate: true }], [{ j: 0, a: 7, b: 0, plate: true }], [{ j: 0, a: 0, b: 7, plate: true }], [{ j: 0, a: 7, b: 0, plate: true }]] },
+};
+export function carrierPlanSvg(plan, { n = 8 } = {}) {
+  const P = 22, X0 = 62, RH = 30, top = 26, X = k => X0 + k * P, w = X(n - 1) + 54, h = top + plan.length * RH + 8;
+  let b = '';
+  for (let k = 0; k < n; k++) b += `<circle cx="${X(k)}" cy="12" r="2.6" fill="none" stroke="${COL.faint}" stroke-width="1"/>`;
+  b += txt(4, 15, 'needles', { size: 8 }) + txt(4, top + 2, 'pass', { size: 8 });
+  plan.forEach((row, i) => {
+    const y = top + i * RH + RH / 2;
+    b += txt(12, y + 5, `${i + 1}`, { size: 8.5 });
+    const used = new Set(row.map(r => r.j));
+    row.forEach((r, m) => {
+      const Y = YARNS[r.j], s = r.b >= r.a ? 1 : -1, xa = X(r.a) - 8 * s, xb = X(r.b) + 8 * s, dy = r.plate ? -2.5 : 0;
+      b += `<path d="M${f1(xa)},${y + dy} H${f1(xb - 4 * s)}" stroke="${Y.color}" stroke-width="1.8"${dashAttr(Y.dash)}/>` + arrowHead(xb, y + dy, s > 0 ? 0 : Math.PI, Y.color, 4);
+      if (r.plate) { const Y2 = YARNS[1]; b += `<path d="M${f1(xa)},${y + 2.5} H${f1(xb - 4 * s)}" stroke="${Y2.color}" stroke-width="1.8"${dashAttr(Y2.dash)}/>`; }
+      // (the carrier's letter above the start of its run)
+      b += txt(xa + 2 * s, y + dy - 5, r.plate ? 'A+B' : Y.id, { size: 8.5, anchor: s > 0 ? 'start' : 'end', fill: COL.ink });
+    });
+    // an idle carrier, parked at the selvedge where it was left
+    for (const j of [0, 1]) if (!used.has(j) && plan.some(r => r.some(q => q.j === j))) {
+      let lastX = null; for (let q = i - 1; q >= 0; q--) { const r = plan[q].find(z => z.j === j); if (r) { lastX = r.b; break; } }
+      const x = lastX == null ? X(0) - 26 : lastX >= n - 1 ? X(n - 1) + 26 : X(0) - 26, Y = YARNS[j];
+      b += `<rect x="${f1(x - 4)}" y="${y - 4}" width="8" height="8" fill="none" stroke="${Y.color}" stroke-width="1.3"${dashAttr(Y.dash)}/>`;
+    }
+  });
+  return { w, h, b };
+}
+function mountColour(root, reg) {
+  const el = root.querySelector('[data-km="colour"]'); if (!el) return;
+  const sw = (sim, o) => swatchSvg(sim, { W: 26, C: 20, sw: 2.8, halo: 1.2, dimBase: false, ...o });
+  const out = {};
+  for (const [key, M] of Object.entries(COLOUR)) {
+    const card = el.querySelector(`[data-colour="${key}"]`); if (!card) continue;
+    const sims = M.sims.map(S => simulate(rows(S.chart), S.opts));
+    // a piece's yarn (the cast-on row, and a set-up course, are neither colour: drawn dim)
+    const tint = (S, back) => p => { const j = p.base ? -1 : (S.yarn || M.yarn)(p, back); return j < 0 ? COL.dim : YARNS[j].color; };
+    setSvg(card.querySelector('[data-col-face]'), sw(sims[0], { tint: tint(M.sims[0], false) }));
+    setSvg(card.querySelector('[data-col-back]'), sw(sims[0], { tint: tint(M.sims[0], true), back: true }));
+    const bird = card.querySelector('[data-col-bird]');
+    if (bird && sims[1]) setSvg(bird, sw(sims[1], { tint: tint(M.sims[1], true), back: true }));
+    setSvg(card.querySelector('[data-col-plan]'), carrierPlanSvg(M.plan));
+    out[key] = { floats: sims.map(s => s.floats.length), warn: sims.map(s => s.warn.length) };
+    // watch it: Animation 4 (§06) in this mode
+    const watch = card.querySelector('[data-col-watch]');
+    if (watch) watch.addEventListener('click', () => {
+      const anim = root.querySelector('[data-km="carrier"]'); if (!anim) return;
+      const b = anim.querySelector(`[data-km-mode="${watch.dataset.colWatch}"]`); if (b) b.click();
+      anim.scrollIntoView({ block: 'start' });
+      const play = anim.querySelector('[data-km-play]'); if (play) play.focus({ preventScroll: true });
+    });
+  }
+  reg.counts = out;
+}
 export function mountHowto(root = document) {
-  const reg = { notation: {}, minichart: {}, bedorder: {}, startfinish: {}, shaping: {} };
+  const reg = { notation: {}, minichart: {}, bedorder: {}, startfinish: {}, shaping: {}, colour: {} };
   mountNotation(root, reg.notation);
   mountBedOrder(root, reg.bedorder);
   mountMiniChart(root, reg.minichart);
   mountStartFinish(root, reg.startfinish);
   mountShaping(root, reg.shaping);
+  mountColour(root, reg.colour);
   return reg;
 }

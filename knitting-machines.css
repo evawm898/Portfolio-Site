@@ -476,3 +476,21 @@ p.km-dim { font-size: 12.5px; }
   .km-inc__big, .km-inc__strip, .km-inc__fab svg { max-width: 26rem; }
   .km-floats { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* §14 colour */
+.km-col { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 2.4rem; }
+.km-col__card { padding: 1.8rem 0; border-top: 1px solid var(--line); min-width: 0; }
+.km-col__card--wide { grid-column: 1 / -1; }
+.km-col__card > p { max-width: 44rem; margin: 0 0 0.9rem; }
+.km-col__sw { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.8rem 1.2rem; max-width: 30rem; margin: 0.6rem 0 0.4rem; }
+.km-col__sw--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); max-width: 46rem; }
+.km-col__sw figure, .km-col__plan { margin: 0; }
+.km-col__sw svg { width: 100%; height: auto; display: block; }
+.km-col__sw figcaption, .km-col__plan figcaption { font-size: 12px; line-height: 1.5; color: var(--ink-dim); margin-top: 0.3rem; }
+.km-col__plan { margin: 0.8rem 0 0.9rem; max-width: 20rem; }
+.km-col__plan svg { width: 100%; height: auto; display: block; border: 1px solid var(--line); border-radius: 6px; }
+.km-col__note { font-size: 12.5px; margin: 0; }
+@media (max-width: 900px) {
+  .km-col { grid-template-columns: minmax(0, 1fr); }
+  .km-col__sw--3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
