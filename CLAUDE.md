@@ -13140,7 +13140,9 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
 ## `/knitting-machines` — Field Notes No. 10, "Needle by Needle" (pointer only)
 
 How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`, `knitting-machines.js` for sections
-01–05, `knitting-machines-families.js` for 06–12). Built from Eva's content brief (the claude.ai project doc
+01–03 and 05–06, `knitting-machines-howto.js` for the how-to layer (§04 so far), `knitting-machines-families.js` for 07–13).
+Eva's Dec 12 how-to backlog (items A–G, one PR each) is checkpointed in `tools/knitting-machines-proto/PLAN-howto.md`:
+resume from it. Built from Eva's content brief (the claude.ai project doc
 `claude/knitting-machines-field-note-brief.md`) in two parts; section 08 (four-bed) is the one to emphasise.
 - **One needle.** `needleMarkup()` draws the latch (or compound) needle in its own frame; every drawing places that
   markup with a transform. `cycleState(action, τ)` is the one model of what a needle and its loops do through a cycle
@@ -13448,6 +13450,16 @@ How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`
   hook-right, three steps on one timeline (the parts / how each hook closes / where a loop can sit), the camera
   easing to each step's framing unless the reader has turned the view; the slider (a blade on each face, its own
   butt) is schematic.
+- **§04 "One stitch, three ways to write it" (how-to A).** `knitting-machines-howto.js`: `simulate(chart)` is the one
+  model (cells K P T M X L R; X/L/R knit once and then transfer, as Shima's transfer/move codes do; a knit whose loops
+  sit across the gap gets an automatic-transfer pass first; moves park on the back bed, so they never merge with back
+  loops, and a warning says so). `passSvg` draws a pass in needle notation (B row on top; knit = loop closed round the
+  dot, tuck = open arc, miss = straight past; §08's unlock figures use the same `stitchPath`). `swatchSvg` draws the
+  fabric as one piece per loop/float bent from Textile 101's loop curve (feet where knit, head where knocked over), with
+  the jersey z-rule decided by the NEWER loop and flipped for back-bed loops; floats and tuck loops lie between the beds;
+  the highlighted piece is redrawn thin and dotted on top so hidden stretches read. Generic symbols on the page
+  (× ○ v – ↑ ↖ ↗, after Spencer/Underwood); machine code numbers only in Notes 85–92. "The moved stitch leans" has no
+  source: don't write it.
 - Gate: `NODE_PATH=/opt/node22/lib/node_modules node tools/knitting-machines-proto/verify-page.mjs` (1280 and 390:
   playback, offscreen pause, reduced motion, every control, the calculator, the glossary, colour, all with WebGL off,
   i.e. the 2D fallback; then a software-WebGL pass over the 3D views, including the yarn's frame-to-frame step).

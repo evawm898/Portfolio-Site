@@ -15,6 +15,7 @@ import {
   COL, YARNS, NEEDLE, needleMarkup, makePlayer, registry, bindPlay, REDUCE, load3D, reveal3D, cite,
   f1, clamp, lerp, ease, seg, txt, dashAttr, ring, miniLoop, WW, weftWarpAt, WARP_STEPS,
 } from './knitting-machines.js';
+import { stitchPath } from './knitting-machines-howto.js';
 import { NN as NN7, TUBES as TUBES7, STAGES as STAGES7, ROUNDS as ROUNDS7, YOKE as YOKE7, NECK as NECK7, sweaterAt, sweaterProgram, stageStarts as stageStarts7 } from './knitting-machines-sweater.js';
 
 const Y = Object.fromEntries(YARNS.map(y => [y.id, y]));
@@ -335,13 +336,14 @@ function mountTwoBed(root) {
 
 // ------------------------------------------------------------------------------------------------
 // §7 · what two beds unlock: five small bed diagrams. Back bed's needles in the top row, front
-// bed's in the bottom row, from above; a knit loop is a small "u" on the needle.
+// bed's in the bottom row, from above; a knit loop is drawn closed round the needle's dot (§04).
 // ------------------------------------------------------------------------------------------------
 function unlockSvg(kind) {
   const X0 = 26, P = 22, BY = 30, FY = 84, n = 8;
   let b = '';
   const needles = (y, used) => Array.from({ length: n }, (_, k) => `<circle cx="${X0 + k * P}" cy="${y}" r="3.4" fill="${used(k) ? COL.raised : 'none'}" stroke="${used(k) ? COL.ink2 : COL.faint}" stroke-width="1"${used(k) ? '' : ' stroke-dasharray="1.5 1.5"'}/>`).join('');
-  const loopAt = (x, y, up) => ` L${x - 4},${y} q4,${up ? -11 : 11} 8,0`;
+  // the needle notation of §04: a knit closes a loop round the needle's dot
+  const loopAt = (x, y, up) => stitchPath('knit', x, 1, up ? 'F' : 'B');
   const yarn = (d, id) => `<path d="${d}" fill="none" ${yarnStroke(id, 1.8)} stroke-linejoin="round"/>`;
   b += txt(4, BY + 3, 'B', { size: 8.5 }) + txt(4, FY + 3, 'F', { size: 8.5 });
   if (kind === 'jersey') {
@@ -360,7 +362,7 @@ function unlockSvg(kind) {
     let d = `M${X0 - 6},${FY + 8}`;
     for (let k = 0; k < n; k++) if (fU(k)) d += loopAt(X0 + k * P, FY + 8, true);
     d += ` Q${X0 + n * P + 10},${(BY + FY) / 2} ${X0 + (n - 1) * P + 6},${BY - 8}`;
-    for (let k = n - 1; k >= 0; k--) if (bU(k)) d += ` L${X0 + k * P + 4},${BY - 8} q-4,11 -8,0`;
+    for (let k = n - 1; k >= 0; k--) if (bU(k)) d += stitchPath('knit', X0 + k * P, -1, 'B');
     d += ` Q${X0 - 16},${(BY + FY) / 2} ${X0 - 6},${FY + 8}`;
     b += yarn(d, 'A') + tri(X0 + n * P / 2, FY + 8, 0, COL.ink) + tri(X0 + n * P / 2 - 10, BY - 8, Math.PI, COL.ink);
     if (half) b += `<path d="M${X0 + P},${FY - 6} V${BY + 6}" stroke="${COL.petrol}" stroke-width="1" stroke-dasharray="2 2"/>` + txt(X0 + P + 4, (BY + FY) / 2 + 3, 'empty partner', { size: 8.5, fill: COL.petrol });
