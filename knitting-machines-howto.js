@@ -36,7 +36,9 @@ export const ORDER = ['K', 'P', 'T', 'M', 'X', 'L', 'R'];
 // ------------------------------------------------------------------------------------------------
 // THE SIMULATOR
 // ------------------------------------------------------------------------------------------------
-export function simulate(chart) {
+// options: auto (false = knit where the loops are, as codes 51/52 or a tube do); base = the cast-on row's
+// beds: 'F' all front, 'match' each needle on the bed its first-row stitch uses, 'FB' both beds (a tube)
+export function simulate(chart, { auto: autoXfer = true, base = 'F' } = {}) {
   const R = chart.length, n = chart[0].length;
   const F = Array.from({ length: n }, () => []), B = Array.from({ length: n }, () => []);
   const park = Array.from({ length: n }, () => []);          // loops parked on the back bed mid-move
@@ -44,7 +46,10 @@ export function simulate(chart) {
   let seq = 0;
   const add = l => { Object.assign(l, { id: loops.length, k: null, n1: l.n0, parents: l.parents || [], moved: 0 }); loops.push(l); return l.id; };
   const snap = () => ({ F: F.map(s => s.length), B: B.map((s, k) => s.length + park[k].length) });
-  for (let k = 0; k < n; k++) F[k] = [add({ c: 0, n0: k, bed: 'F', kind: 'base' })];
+  for (let k = 0; k < n; k++) {
+    const beds = base === 'FB' ? ['F', 'B'] : [base === 'match' ? (ACTS[chart[0][k]].bed || 'F') : 'F'];
+    for (const bed of beds) (bed === 'F' ? F : B)[k] = [add({ c: 0, n0: k, bed, kind: 'base' })];
+  }
   for (let r = 0; r < R; r++) {
     const c = r + 1, dir = r % 2 ? -1 : 1;
     const row = chart[r].map((a, k) => {
@@ -55,7 +60,7 @@ export function simulate(chart) {
     // 1 · automatic transfers: a knitting needle gets back the loops that sit across the gap
     let pre = snap(); const auto = [];
     row.forEach((a, k) => {
-      const A = ACTS[a]; if (!A.knit) return;
+      const A = ACTS[a]; if (!A.knit || !autoXfer) return;
       const mine = A.bed === 'F' ? F : B, other = A.bed === 'F' ? B : F;
       if (other[k].length) { auto.push({ k, from: A.bed === 'F' ? 'B' : 'F', dk: 0 }); mine[k].push(...other[k]); other[k] = []; }
     });
@@ -220,7 +225,7 @@ export function passLabel(p, i) {
 // The back view mirrors the drawing and inverts every crossing.
 // ------------------------------------------------------------------------------------------------
 const TUCK_SHAPE = { neck: 0.06, squeeze: 0 };
-export function swatchSvg(sim, { W = 34, C = 28, sw = 3.4, halo = 1.4, back = false, hi = null, dimBase = true, prefix = nextId('kh') } = {}) {
+export function swatchSvg(sim, { W = 34, C = 28, sw = 3.4, halo = 1.4, back = false, mirror = back, hi = null, dimBase = true, prefix = nextId('kh') } = {}) {
   const { n, R } = sim, L = 1.75 * C, padX = W * 0.75;
   const width = n * W + 2 * padX, top = 12;
   const yBase = top + R * C + L / 2, height = yBase + L / 2 + 12;
@@ -286,7 +291,7 @@ export function swatchSvg(sim, { W = 34, C = 28, sw = 3.4, halo = 1.4, back = fa
   });
   // the highlighted piece again, thin and dotted on top, so its hidden stretches still read
   const ghost = pieces.filter(p => hi && hi.c === p.c && (p.loop ? p.loop.n0 === hi.k : p.float.k === hi.k)).map(p => `<path d="${toPath(p.pts)}" stroke="${COL.petrol}" stroke-width="1.3" stroke-dasharray="2 2.6"/>`).join('');
-  const g = `<g fill="none" stroke-width="${sw}" stroke-linecap="round"${back ? ` transform="translate(${f1(width)},0) scale(-1,1)"` : ''}>${body}${ghost}</g>`;
+  const g = `<g fill="none" stroke-width="${sw}" stroke-linecap="round"${mirror ? ` transform="translate(${f1(width)},0) scale(-1,1)"` : ''}>${body}${ghost}</g>`;
   return { w: f1(width), h: f1(height), b: `<defs>${defs}</defs>${g}`, X, Y, L };
 }
 
@@ -439,9 +444,40 @@ function mountMiniChart(root, reg) {
   render();
 }
 
+
+// §05 · which bed, in what order: five structures, each its passes and its fabric, face and back
+export const BED_ORDER = {
+  jersey: { rows: ['KKKKKK', 'KKKKKK', 'KKKKKK', 'KKKKKK'], show: [0], base: 'match' },
+  reverse: { rows: ['PPPPPP', 'PPPPPP', 'PPPPPP', 'PPPPPP'], show: [0], base: 'match' },
+  rib: { rows: ['KPKPKP', 'KPKPKP', 'KPKPKP', 'KPKPKP'], show: [0], base: 'match' },
+  tube: { rows: ['KKKKKK', 'PPPPPP', 'KKKKKK', 'PPPPPP'], show: [0, 1], base: 'FB', auto: false, layers: true },
+  garter: { rows: ['KKKKKK', 'PPPPPP', 'KKKKKK', 'PPPPPP'], show: [1], base: 'match' },
+};
+function mountBedOrder(root, reg) {
+  const el = root.querySelector('[data-km="bedorder"]'); if (!el) return;
+  reg.rows = {};
+  el.querySelectorAll('[data-bo]').forEach(row => {
+    const key = row.dataset.bo, D = BED_ORDER[key], ch = rows(D.rows);
+    const sim = simulate(ch, { base: D.base, auto: D.auto !== false });
+    const box = row.querySelector('[data-bo-pass]');
+    let i = 0;
+    box.innerHTML = D.show.map(r => sim.courses[r].passes.map(p => {
+      const s = passSvg(p, sim.n);
+      return `<figure class="km-pass"><svg viewBox="0 0 ${s.w} ${s.h}" role="img" aria-label="${passAria(p, sim.n)}">${s.b}</svg><figcaption>${passLabel(p, ++i)}</figcaption></figure>`;
+    }).join('')).join('');
+    // a tube is two separate jersey layers: its outside is a face on both sides, its inside the bumps
+    const fabSim = D.layers ? simulate(rows(BED_ORDER.jersey.rows), { base: 'match' }) : sim;
+    const o = { W: 28, C: 23, sw: 3, halo: 1.3 };
+    setSvg(row.querySelector('[data-bo-face]'), swatchSvg(fabSim, o));
+    setSvg(row.querySelector('[data-bo-back]'), D.layers ? swatchSvg(fabSim, { ...o, mirror: true }) : swatchSvg(fabSim, { ...o, back: true }));
+    reg.rows[key] = { passes: i, loops: sim.loops.length, transfers: sim.courses.reduce((a, c) => a + c.passes.filter(p => p.kind !== 'knit').length, 0) };
+  });
+}
+
 export function mountHowto(root = document) {
-  const reg = { notation: {}, minichart: {} };
+  const reg = { notation: {}, minichart: {}, bedorder: {} };
   mountNotation(root, reg.notation);
+  mountBedOrder(root, reg.bedorder);
   mountMiniChart(root, reg.minichart);
   return reg;
 }

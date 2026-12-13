@@ -15,8 +15,8 @@ Rules from Eva:
 | item | what | status | branch / PR | merge sha |
 |---|---|---|---|---|
 | — | Animation 2 fix (#605) | done | — | 159d35b |
-| A | One stitch, three ways to write it (+ interactive 8×6 chart) | claimed | claude/knitting-howto-A-notation | |
-| B | Which bed, in what order | todo | | |
+| A | One stitch, three ways to write it (+ interactive 8×6 chart) | done | #607 | 0acc1a5 |
+| B | Which bed, in what order | claimed | claude/knitting-howto-B-bed-order | |
 | C | Starting and finishing (cast-on / bind-off in 3D) | todo | | |
 | D | Increases and floats, shown | todo | | |
 | E | Colour on a flat machine | todo | | |

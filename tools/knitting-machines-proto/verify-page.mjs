@@ -20,8 +20,9 @@
 //   * Animation 7: the needle map shows the upper beds on 4 beds and "no upper bed" (half the loops) on 2; the ghost sweater is drawn; the scrubber reaches the join;
 //   * §04 notation: each action draws its chart cell, the right number of passes (automatic transfers
 //     counted) and its fabric, face and back; the 8 × 6 chart: presets, clicks, keys, edge refusal;
-//   * calculator: needles per bed = gauge x width, x beds; glossary: terms wrapped in every section 01–13,
-//     hover (or tap on the phone) opens the definition from section 14, Escape closes it;
+//   * §05 bed order: jersey / reverse / rib / tube / garter passes (transfers only for garter), both faces;
+//   * calculator: needles per bed = gauge x width, x beds; glossary: terms wrapped in every section 01–14,
+//     hover (or tap on the phone) opens the definition from section 15, Escape closes it;
 //   * colour: no drawing names a hex colour; SVG text is only ink / dim / petrol (or ground on a petrol
 //     control fill) — the companions are never text.
 // All of the above runs with WebGL off, so it checks the 2D drawings (the fallback). Then, with software
@@ -221,8 +222,17 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
     ok((await mc()).back && await page.$eval('[data-mc-fab]', e => e.innerHTML.includes('scale(-1,1)')), `${w}px chart: Back mirrors the swatch`);
     await page.click('[data-mc-side="face"]');
   }
+  // §05 · which bed, in what order: each structure's passes, and transfers only where the loops change bed
+  {
+    const bo = await page.evaluate(() => window.__km.howto.bedorder.rows);
+    const want = { jersey: [1, 0], reverse: [1, 0], rib: [1, 0], tube: [2, 0], garter: [2, 1] };
+    for (const [k, [p, x]] of Object.entries(want)) ok(bo[k] && bo[k].passes === p && bo[k].transfers === x * 3, `${w}px bed order ${k}: ${bo[k] && bo[k].passes} pass diagram(s), ${bo[k] && bo[k].transfers} transfer passes over 4 rows (want ${p}, ${x * 3})`);
+    const fabs = await page.$$eval('[data-km="bedorder"] [data-bo-face], [data-km="bedorder"] [data-bo-back]', ss => ss.filter(s => s.querySelectorAll('path').length > 20).length);
+    ok(fabs === 10, `${w}px bed order: face and back drawn for all five (${fabs}/10)`);
+    ok(await page.$$eval('#bed-order a[href="#two-bed"], #bed-order a[href="#four-bed"]', a => a.length) === 2, `${w}px bed order: the tube links forward to two-bed and four-bed`);
+  }
   // glossary
-  const gl = await page.evaluate(() => ({ g: window.__km.glossary.wrapped, ids: new Set([...document.querySelectorAll('.km-term')].map(e => e.dataset.term)).size, secs: ['#vocabulary', '#needle', '#actions', '#notation', '#carrier', '#yarn-path', '#circular', '#two-bed', '#four-bed', '#side-by-side', '#warp', '#examples', '#reading-a-spec'].filter(s => !document.querySelector(s + ' .km-term')), hero: !!document.querySelector('.project__hero .km-term') }));
+  const gl = await page.evaluate(() => ({ g: window.__km.glossary.wrapped, ids: new Set([...document.querySelectorAll('.km-term')].map(e => e.dataset.term)).size, secs: ['#vocabulary', '#needle', '#actions', '#notation', '#bed-order', '#carrier', '#yarn-path', '#circular', '#two-bed', '#four-bed', '#side-by-side', '#warp', '#examples', '#reading-a-spec'].filter(s => !document.querySelector(s + ' .km-term')), hero: !!document.querySelector('.project__hero .km-term') }));
   ok(gl.g >= 100 && gl.ids >= 40 && gl.secs.length === 0 && gl.hero, `${w}px glossary: ${gl.g} terms wrapped, ${gl.ids} distinct, in every section (missing: ${gl.secs.join(' ') || 'none'})`);
   const term = await page.$('#four-bed .km-term[data-term="racking"], #four-bed .km-term');
   const tid = await term.evaluate(e => e.dataset.term);
