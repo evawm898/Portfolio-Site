@@ -21,7 +21,7 @@ Rules from Eva:
 | D | Increases and floats, shown | done | #611 | d6ba7a2 |
 | E | Colour on a flat machine | done | #612 | 0a7ed5c |
 | F | What goes wrong | done | #613 | abbc19a |
-| G | Final pass (fresh eyes, sticky index, glossary, sources, report) | claimed | claude/knitting-howto-G-final | |
+| G | Final pass (fresh eyes, sticky index, glossary, sources, report) | done | #614 | 5ee8f5a |
 
 ## Placement
 
