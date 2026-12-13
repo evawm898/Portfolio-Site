@@ -35,6 +35,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clamp, lerp, ease, seg } from './knitting-machines.js';
+import { DW2_PICK, DW2_ENDS, DW2_KINDS, dw2Over, dw2EndAt } from './narrow-webbing-band.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const K = 0.1;                                   // engine px -> scene units
@@ -430,14 +431,14 @@ function bar(a, b, w, material) {
 //    after the lower one, once the eyes have started back off the hook.)
 //  · dw1, two separate tapes: each heald carries two ends, one per tape, one eye above the other;
 //    two latch needles knit two edges.
-//  · dw2, bound double layer: face picks above back picks, BOTH laid every cycle, through a
-//    three-level shed (face ends round the upper blade, back ends round the lower, binding warps
-//    over the face, under the back or between them). Face ends weave only the face picks, back ends
-//    only the back picks, and a binding warp at every fourth position crosses between the layers. ONE
-//    latch needle takes both tips together and knits them as one DOUBLED loop (the two wefts held
-//    together, F above B by PLY): with the binding warps, that chain is what ties the layers
-//    together. The two wefts are drawn finer (FR2) so the doubled loop fits the one hook. A back end
-//    lies just beside its face end (DX), so the two never share a plane.
+//  · dw2, the bound double layer, reconstructed from a vendor cross-section (the DW2 block in
+//    narrow-webbing-band.js; Eva, Dec 13): ONE ordinary two-level shed per cycle, both blades in the
+//    same opening with no end between them, laying one doubled pick (the upper blade's yarn above the
+//    lower blade's by 2 SEP in the cloth). The sheds take turns, a face shed then a back shed, so a pick lies at the
+//    face level (+DL) or the back level (-DL), and both yarns go into both layers. Six ends make the
+//    repeat (A face ends, B back ends, C binding ends); each warp position carries two of them, the
+//    second DX beside the first. ONE latch needle takes both tips together and knits them as one
+//    DOUBLED loop. The two wefts are drawn finer (FR2) so the doubled loop fits the one hook.
 // Every set-up is a list of LAYERS (a weft, its needle level nY and cloth level cY, which insertions
 // it carries), FRAMES (heald frames: a plane, eyes, closed and open heights), ENDS (each on one frame
 // and eye, weaving one layer, or binding) and CHAINS (a latch needle, its height, the layers it knits).
@@ -469,7 +470,7 @@ function latchNeedleDist(x, y, z, open) {
 }
 const SH2 = SHED_H / 2;                          // dw1: each tape's shed, either way
 const DL = 0.8, DX = 0.62;                       // dw2: the face and back levels (needles and picks); a back end beside its face end
-const FR2 = 0.085, PLY = 0.12;                   // dw2: each weft's radius, and each strand's height off the doubled loop's centre
+const FR2 = 0.085, PLY = 0.12, SEP = 0.3;        // dw2: each weft's radius, each strand's height off the doubled loop's centre, and off the pick's centre in the cloth
 const LEAD = 0, EXT = 8, BRIDGE = 2;              // the forked needle: the upper eye's lead (0, see the header), the blades' extra length back, the bridge's length
 function needleArc(L) {
   // the circle through the rest tip and the full-insertion tip, bowing SAG toward the reed between
@@ -523,39 +524,25 @@ export function loomSetup(mode, L) {
     }
     return { mode, layers, frames, ends, chains: [{ y: SH2, yd: SH2 - CHAIN_DROP, layers: ['U'] }, { y: -SH2, yd: -SH2 - CHAIN_DROP, layers: ['L'] }] };
   }
-  // dw2: the bound double layer. Both blades are in every cycle: a three-level shed
-  const TOP = SHED_H, MID = 0, BOT = -SHED_H;
-  const isB = i => i % 4 === 1, phOf = i => pm(i >> 2, 2);
-  // a binding warp over the face pick one cycle in four, under the back pick two cycles later, between the layers otherwise
-  const over = (g, ph) => pm(g + 2 * ph, 4) === 0, under = (g, ph) => pm(g + 2 * ph, 4) === 2;
+  // dw2: the bound double layer (reading (b)): one two-level shed per cycle, both blades in it
+  const lev = g => (DW2_PICK(g) === 'F' ? DL : -DL);
+  const side = (e, g) => (dw2Over(e, g) ? 1 : -1);
+  const pickName = (g, nm) => `${DW2_PICK(g) === 'F' ? 'Face' : 'Back'} pick, ${nm}`;
   const layers = [
-    { k: 'F', nY: DL, cY: DL, wid: 1, inserts: () => true, owns: () => true, j: g => g, name: 'face weft', needle: 'Forked weft needle: upper blade (face)', fr: FR2, ply: PLY, lead: LEAD },
-    { k: 'B', nY: -DL, cY: -DL, wid: 2, inserts: () => true, owns: () => true, j: g => g, name: 'back weft', needle: 'Forked weft needle: lower blade (back)', fr: FR2, ply: -PLY, lead: 0 },
+    { k: 'U', nY: DL, cY: DL, cyAt: g => lev(g) + SEP, wid: 1, inserts: () => true, owns: () => true, j: g => g, name: 'upper blade’s yarn (plum)', pickName: g => pickName(g, 'upper blade’s yarn (plum)'), needle: 'Forked weft needle: upper blade', fr: FR2, ply: PLY, lead: LEAD },
+    { k: 'L', nY: -DL, cY: -DL, cyAt: g => lev(g) - SEP, wid: 2, inserts: () => true, owns: () => true, j: g => g, name: 'lower blade’s yarn (indigo)', pickName: g => pickName(g, 'lower blade’s yarn (indigo)'), needle: 'Forked weft needle: lower blade', fr: FR2, ply: -PLY, lead: 0 },
   ];
-  const z0 = 1.0, dz = (L.yH[1] - L.yH[0]) * K;   // six frames, from well back, so the shed has room before the reed
-  const frames = [
-    ...[0, 1].map(p => ({ id: `heald:f${p}`, z: z0 + p * dz, eyes: [0], closed: DL, rails: 2.2, open: (st, g) => (st.up(p, g) ? TOP : MID),
-      name: `Face heald frame ${p + 1}`, info: 'it carries face ends. Every cycle it lifts them to the top or leaves them in the middle: the face shed, round the upper blade.' })),
-    ...[0, 1].map(p => ({ id: `heald:b${p}`, z: z0 + (2 + p) * dz, eyes: [0], closed: -DL, rails: 2.2, open: (st, g) => (st.up(p, g) ? MID : BOT),
-      name: `Back heald frame ${p + 1}`, info: 'it carries back ends. Every cycle it raises them to the middle or leaves them at the bottom: the back shed, round the lower blade.' })),
-    ...[0, 1].map(ph => ({ id: `heald:x${ph}`, z: z0 + (4 + ph) * dz, eyes: [0], closed: 0, rails: 2.2, open: (st, g) => (over(g, ph) ? TOP : under(g, ph) ? BOT : MID),
-      name: `Binding heald frame ${ph + 1}`, info: 'it carries binding warps. Now and then it lifts them over the face pick, or drops them under the back pick; the rest of the time it holds them in the middle, between the two blades. Each crossing ties the face to the back.' })),
-  ];
+  const z0 = 1.0, dz = (L.yH[1] - L.yH[0]) * K;   // six frames, one per end of the repeat, from well back
+  const frames = DW2_ENDS.map((e, f) => ({ id: `heald:${e.id}`, z: z0 + f * dz, eyes: [0], closed: 0, rails: 2.2, open: (st, g) => side(e, g) * SHED_H,
+    name: `Heald frame ${f + 1}: ${DW2_KINDS[e.kind].names} (${e.id})`, info: `it carries the ${DW2_KINDS[e.kind].names} marked ${e.id}. Every cycle it lifts them to the top or drops them to the bottom: one ordinary shed, with both blades in the one opening. Which way it goes follows the four-pick repeat.` }));
   const ends = [];
-  for (let i = 0; i < N; i++) {
-    if (isB(i)) {
-      const ph = phOf(i);
-      ends.push({ x: X(i), frame: 4 + ph, eye: 0, id: `bind:${i}`, layer: 'X', binder: true, weaves: () => true,
-        side: (st, q, g) => (q === 'F' ? (over(g, ph) ? 1 : -1) : (under(g, ph) ? -1 : 1)),
-        name: `Binding warp at position ${i + 1} (light petrol)`, info: () => 'crosses between the layers: now over a face pick, now under a back pick, otherwise between them. It is one of the two things that tie the face weft and the back weft together; the knitted edge is the other.' });
-      continue;
-    }
-    ends.push({ x: X(i), frame: i % 2, eye: 0, id: `f:${i}`, layer: 'F', weaves: q => q === 'F', side: (st, q, g) => (q === 'F' ? (st.up(i, g) ? 1 : -1) : 1),
-      name: `Face warp end ${i + 1}`, info: () => 'weaves only the face picks: over one, under the next. It always passes above the back picks.' });
-    ends.push({ x: X(i) + DX, frame: 2 + i % 2, eye: 0, id: `b:${i}`, layer: 'B', weaves: q => q === 'B', side: (st, q, g) => (q === 'B' ? (st.up(i, g) ? 1 : -1) : -1),
-      name: `Back warp end ${i + 1}`, info: () => 'weaves only the back picks, under the face layer. It lies just beside the face end of its position.' });
+  for (let i = 0; i < N; i++) for (const h of [0, 1]) {
+    const e = dw2EndAt(2 * i + h), Kd = DW2_KINDS[e.kind];
+    ends.push({ x: X(i) + h * DX, frame: DW2_ENDS.indexOf(e), eye: 0, id: `${e.id}:${i}`, layer: 'U', binder: e.kind === 'C', mat: e.kind === 'B' ? 'back' : null, weaves: () => true,
+      side: (st, q, g) => side(e, g),
+      name: `${Kd.name[0].toUpperCase()}${Kd.name.slice(1)} ${e.id} at position ${i + 1}${e.kind === 'C' ? ' (light petrol)' : e.kind === 'B' ? ' (dark petrol)' : ''}`, info: () => `${Kd.info} The two of each kind take the same path, half a repeat apart.` });
   }
-  return { mode, layers, frames, ends, chains: [{ y: 0, yd: -DL - CHAIN_DROP, layers: ['F', 'B'] }], over, under, phOf };
+  return { mode, layers, frames, ends, chains: [{ y: 0, yd: -DL - CHAIN_DROP, layers: ['U', 'L'] }], shared: true, levelOf: lev };
 }
 
 export function mountLoom3D(el, L, hooks, opts = {}) {
@@ -569,7 +556,7 @@ export function mountLoom3D(el, L, hooks, opts = {}) {
   const dbl = key !== 'loom';
   const stops = dbl ? {
     whole: { name: 'Whole loom', pos: [xm - 24, 18, F + 30], target: [xm, 0, F - 4] },
-    shed: { name: 'Two sheds from the side', pos: [L.x0 * K - 26, 2.5, 13], target: [xm, 0, 13] },
+    shed: { name: 'Sheds from the side', pos: [L.x0 * K - 26, 2.5, 13], target: [xm, 0, 13] },
     needles: { name: 'The forked needle', pos: [xl - 8, 6.5, Ys + 7], target: [xl + 1, 0, Ys] },   // where the two blades enter the shed: the bridge joining them stays in view
     healds: { name: 'Heald frames', pos: [xm - 14, 9, 22], target: [xm, 0, 9] },
     edge: { name: 'Knitted edge', pos: [xc + 7, 6.5, F + 6], target: [xc - 1, 0, F - 1] },
@@ -589,12 +576,13 @@ export function mountLoom3D(el, L, hooks, opts = {}) {
     weave: { name: 'Weave, close', pos: [xm - 1.5, 2.6, F + 8.5], target: [xm + 1.1, 0, F + 4.6] },
     shed: { name: 'Shed from the side', pos: [L.x0 * K - 26, 2.5, 13], target: [xm, 0, 13] },
   };
-  const ghosts = dbl ? [{ k: 'warp', name: 'Warp' }, { k: 'bind', name: 'Binding warps' }, { k: 'w1', name: 'Plum weft' }, { k: 'w2', name: 'Indigo weft' }, { k: 'steel', name: 'Steel parts' }]
+  const ghosts = dbl ? [{ k: 'warp', name: 'Warp' }, { k: 'bind', name: 'Binding ends' }, { k: 'w1', name: 'Plum weft' }, { k: 'w2', name: 'Indigo weft' }, { k: 'steel', name: 'Steel parts' }]
     : [{ k: 'warp', name: 'Warp' }, { k: 'w1', name: 'Weft' }, { k: 'steel', name: 'Steel parts' }];
   const v = makeView(host, { stops, start: 'whole', fov: 30, minDist: 0.6, ghosts });
   const P = pal(), S = v.scene;
   const bindCol = new THREE.Color(P.warp).lerp(new THREE.Color(P.ink), 0.38).getStyle();
-  const MM = {}, M = { warp: mat(MM, 'warp', P.warp), bind: mat(MM, 'bind', bindCol), w1: mat(MM, 'w1', P.w1), w2: mat(MM, 'w2', P.w2), steel: mat(MM, 'steel', P.steel, { metal: 0.55, rough: 0.35, glow: 0.05 }), dark: mat(MM, 'dark', P.steelDark, { metal: 0.5, rough: 0.4, glow: 0.04 }), frame: mat(MM, 'frame', P.frame, { glow: 0.05 }), rail: mat(MM, 'rail', P.rail, { metal: 0.4, rough: 0.5, glow: 0.05 }) };
+  const backCol = new THREE.Color(P.warp).lerp(new THREE.Color('#000000'), 0.32).getStyle();
+  const MM = {}, M = { warp: mat(MM, 'warp', P.warp), back: mat(MM, 'back', backCol, { grp: 'warp' }), bind: mat(MM, 'bind', bindCol), w1: mat(MM, 'w1', P.w1), w2: mat(MM, 'w2', P.w2), steel: mat(MM, 'steel', P.steel, { metal: 0.55, rough: 0.35, glow: 0.05 }), dark: mat(MM, 'dark', P.steelDark, { metal: 0.5, rough: 0.4, glow: 0.04 }), frame: mat(MM, 'frame', P.frame, { glow: 0.05 }), rail: mat(MM, 'rail', P.rail, { metal: 0.4, rough: 0.5, glow: 0.05 }) };
   // the reed (rails and dents): taller for two layers, whose ends open wider
   const reed = new THREE.Group(); S.add(reed);
   const W = (L.xLast - L.x0) * K + 3.6, RH = dbl ? 5.0 : 2.6;
@@ -650,7 +638,7 @@ export function mountLoom3D(el, L, hooks, opts = {}) {
       }
       v.addSteel(n, C.layers.length > 1 ? `needle:${ly.k}` : 'needle', ly.needle, mode === 'single'
         ? 'swings in on an arc through the open shed. The weft runs through the ring eye at its tip, so it lays a hairpin: leg 1 beside the blade on the fell side, leg 2 on the reed side.'
-        : `one blade of ONE forked weft needle. The two blades are joined behind the shed and swing in and out together every cycle, each through its own shed with its own weft. (On the machine the upper blade reaches a little further. Here the two eyes are level; the hook takes the lower weft’s tip first and the upper weft’s a few degrees later, as the blades start back.)${mode === 'dw2' ? ' Each cycle lays a face pair (upper blade) and a back pair (lower blade).' : ''}`);
+        : `one blade of ONE forked weft needle. The two blades are joined behind the shed and swing in and out together every cycle, each with its own weft, ${mode === 'dw2' ? 'both through the one opening of one ordinary shed: together they lay one doubled pick, in the face layer on a face shed and in the back layer on a back shed' : 'each through its own shed'}. (On the machine the upper blade reaches a little further. Here the two eyes are level; the hook takes the lower weft’s tip first and the upper weft’s a few degrees later, as the blades start back.)`);
       return n;
     });
     const latches = C.chains.map((ch, c) => {
@@ -664,7 +652,7 @@ export function mountLoom3D(el, L, hooks, opts = {}) {
       const blade = new THREE.Mesh(new THREE.BoxGeometry(0.09, 2 * LN.LT, LN.LL), M.dark); blade.position.z = -LN.LL / 2; arm.add(blade);
       const spoon = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), M.dark); spoon.scale.set(0.8, 0.45, 1); spoon.position.z = -LN.LL + 0.06; arm.add(spoon);
       v.addSteel(g, C.chains.length > 1 ? `latch:${c}` : 'latch', C.chains.length > 1 ? `Latch needle ${c + 1} (${c ? 'lower' : 'upper'} tape)` : 'Latch needle',
-        mode === 'dw2' ? 'on the far side. Each cycle it takes BOTH hairpin tips together, face weft and back weft, and knits them as one doubled loop: one chain of both wefts, which links the two layers at this edge.'
+        mode === 'dw2' ? 'on the far side. Each cycle it takes BOTH hairpin tips together, the upper blade’s yarn and the lower blade’s, and knits them as one doubled loop: one chain of both yarns along this edge.'
           : 'on the far side, below the weft, lying along the edge with its hook toward the reed. It reaches forward past the weft, takes the tip of the hairpin and draws back, pulling it through the last loop; the latch closes the hook so the old loop slides off over it.');
       return { g, arm };
     });
@@ -842,15 +830,16 @@ export function mountLoom3D(el, L, hooks, opts = {}) {
     for (const ly of C.layers) {
       const P0 = pieces.length;
       const k = ly.k, cY = ly.cY, nY = ly.nY, ch = chainOf(k);
+      const cyOf = g => (ly.cyAt ? ly.cyAt(g) : cY);   // a pick's level in the cloth (dw2: face or back, by its shed)
       const lw = multi ? ` (${ly.name})` : '';
       const prs = st.pairs.filter(p => ly.owns(p.g)), nP = prs.length;
       const nth = a => (a === 0 ? 'the newest pair at the fell' : `pair ${a + 1} back from the fell`);
       const ageOf = p => prs.indexOf(p);
       // the woven cloth, oldest first: leg 1, loop, leg 2, turn into the next pair's leg 1
       for (let q = nP - 1; q >= 0; q--) {
-        const p = prs[q], zA = p.y * K, zB = zA + s, cy = crimpOf(anchors(k, p.g), cY), a = ageOf(p);
-        if (q < nP - 1) { const o = prs[q + 1]; add(turnPath(V(xl, cY, o.y * K), V(xl, cY, zB), V(1, 0, 0)), `${pre(k)}turn:${p.g}`, `Insertion-edge turn${lw}`, `leg 2 of ${nth(a + 1)} turns round end 1 into leg 1 of ${nth(a)}: this is what makes the left edge look woven.`, null, k); }
-        add(alongX(xl, xR, () => zB, cy), `${pre(k)}pick:${p.g}:1`, `${multi ? (k === 'F' ? 'Face pick' : k === 'B' ? 'Back pick' : k === 'U' ? 'Upper-tape pick' : 'Lower-tape pick') : 'Pick'}: leg 1 of ${nth(a)}`, 'one insertion laid two picks in one shed: leg 1 went in beside the needle, leg 2 came back. Every end crosses both the same way.', p.g, k);
+        const p = prs[q], zA = p.y * K, zB = zA + s, cy = crimpOf(anchors(k, p.g), cyOf(p.g)), a = ageOf(p);
+        if (q < nP - 1) { const o = prs[q + 1]; add(turnPath(V(xl, cyOf(o.g), o.y * K), V(xl, cyOf(p.g), zB), V(1, 0, 0)), `${pre(k)}turn:${p.g}`, `Insertion-edge turn${lw}`, `leg 2 of ${nth(a + 1)} turns round end 1 into leg 1 of ${nth(a)}: this is what makes the left edge look woven.`, null, k); }
+        add(alongX(xl, xR, () => zB, cy), `${pre(k)}pick:${p.g}:1`, `${ly.pickName ? ly.pickName(p.g) : multi ? (k === 'U' ? 'Upper-tape pick' : 'Lower-tape pick') : 'Pick'}: leg 1 of ${nth(a)}`, 'one insertion laid two picks in one shed: leg 1 went in beside the needle, leg 2 came back. Every end crosses both the same way.', p.g, k);
         const held = st.latch && p === st.pairs[0];          // the newest finished loop: on the needle until the next knit
         const zH = held ? st.held * K : zA - LD;
         // from the needle's reach to after the beat-up the old loop's head lies on the reed side of the new
@@ -871,12 +860,12 @@ export function mountLoom3D(el, L, hooks, opts = {}) {
           const dr = sstep((th - 58) / 10) * (1 - sstep((th - 178) / 10));
           if (dr > 0) dip = [0.62 * dr, 1.55, 0.75];
         }
-        add(chainLoop({ z1: () => zB, y1: cY, z2: () => zA, q: V(xR, cY, zA), zH, ch, headY: hY, dip, ply: ly.ply, push: pairPush, fall: held && st.latch ? [lerp(0.75 + 0.1 * hk, 0.2, sstep((st.th - 58) / 10) * (1 - sstep((st.th - 178) / 10))), 0.85 - 0.4 * hk] : [0.75 + 0.1 * hk, 0.85 - 0.4 * hk] }),
+        add(chainLoop({ z1: () => zB, y1: cyOf(p.g), z2: () => zA, q: V(xR, cyOf(p.g), zA), zH, ch, headY: hY, dip, ply: ly.ply, push: pairPush, fall: held && st.latch ? [lerp(0.75 + 0.1 * hk, 0.2, sstep((st.th - 58) / 10) * (1 - sstep((st.th - 178) / 10))), 0.85 - 0.4 * hk] : [0.75 + 0.1 * hk, 0.85 - 0.4 * hk] }),
           `${pre(k)}link:${p.g}`, `Knitted-edge loop of ${nth(a)}${lw}`,
           held && st.th < 214 ? 'the loop the latch needle knitted last cycle. It is on the needle: first in the hook, then, as the needle reaches forward past the weft, back over the latch onto the stem. At 5 Knit the needle draws back; this loop is held back, slides over the closed latch and off the hook, and the new loop is drawn through it.'
-            : (C.mode === 'dw2' ? 'the tip of a hairpin. The newer loop beside it was pulled through it, so its head now lies over that loop’s two legs and that loop’s feet cross over its near leg: they cannot pull apart. Each loop is doubled: the face weft’s tip and the back weft’s tip, caught together and knitted as one, which links the two layers at this edge.'
+            : (C.mode === 'dw2' ? 'the tip of a hairpin. The newer loop beside it was pulled through it, so its head now lies over that loop’s two legs and that loop’s feet cross over its near leg: they cannot pull apart. Each loop is doubled: the two blades’ yarn tips, caught together and knitted as one.'
               : 'the tip of a hairpin. The next newer loop was pulled through it: its head lies over that loop’s two legs (it closes round them), and that loop’s feet cross over its near leg. Pull on the weft and they only lock tighter; only a cut lets the chain run.'), null, k);
-        add(alongX(xR, xl, () => zA, cy), `${pre(k)}pick:${p.g}:2`, `${multi ? (k === 'F' ? 'Face pick' : k === 'B' ? 'Back pick' : k === 'U' ? 'Upper-tape pick' : 'Lower-tape pick') : 'Pick'}: leg 2 of ${nth(a)}`, 'the return leg, laid nearer the reed, so in the cloth it lies nearer the fell.', p.g, k);
+        add(alongX(xR, xl, () => zA, cy), `${pre(k)}pick:${p.g}:2`, `${ly.pickName ? ly.pickName(p.g) : multi ? (k === 'U' ? 'Upper-tape pick' : 'Lower-tape pick') : 'Pick'}: leg 2 of ${nth(a)}`, 'the return leg, laid nearer the reed, so in the cloth it lies nearer the fell.', p.g, k);
       }
       // the hairpin: in progress if this layer inserts in this cycle; else its needle waits at rest
       const act = ly.inserts(st.g);
@@ -896,9 +885,9 @@ export function mountLoom3D(el, L, hooks, opts = {}) {
       for (let q = 1; q <= 7; q++) { const a = (Math.PI / 2) * q / 7; Sc.push(E0.clone().addScaledVector(et, -OFF + OFF * Math.cos(a)).addScaledVector(eo, OFF * Math.sin(a))); }
       Sc[Sc.length - 1] = U[U.length - 1].clone();
       const S1 = Sc[0], xS1 = S1.x;
-      const p0 = prs[0], z0 = p0 ? p0.y * K : F;
+      const p0 = prs[0], z0 = p0 ? p0.y * K : F, cy0 = p0 ? cyOf(p0.g) : cY;
       const z2 = sl.legs2 * K, z1 = z2 + s;
-      const cb = sl.beaten ? ease(seg(sl.th, 262, 330)) : 0, cyH = act ? crimpOf(anchors(k, g), cY) : () => cY, yH = x => nY + (cyH(x) - nY) * cb;
+      const cb = sl.beaten ? ease(seg(sl.th, 262, 330)) : 0, cyH = act ? crimpOf(anchors(k, g), cyOf(g)) : () => cY, yH = x => nY + (cyH(x) - nY) * cb;
       const G = parts.guides[C.layers.indexOf(ly)];
       const guideFrom = last => {
         const t = tanOf(zMinus, Math.min(last.x, xl));
@@ -909,7 +898,7 @@ export function mountLoom3D(el, L, hooks, opts = {}) {
         // the needle has the weft: leg 1 beside the blade on the fell side, through the eye, leg 2 back on the reed side
         const inShed = xP > xl + 0.05;
         const B = inShed ? V(xl, nY, zPlus(xl)) : U[0].clone();
-        add(turnPath(V(xl, cY, z0), B, inShed ? tanOf(zPlus, xl) : ut), `${pre(k)}hp:turn`, `Insertion-edge turn (new)${lw}`, act ? 'the weft from the last pair turning round end 1 into the needle’s eye.' : 'this weft waits: its needle is outside the shed while the other needle inserts.', null, k);
+        add(turnPath(V(xl, cy0, z0), B, inShed ? tanOf(zPlus, xl) : ut), `${pre(k)}hp:turn`, `Insertion-edge turn (new)${lw}`, act ? 'the weft from the last pair turning round end 1 into the needle’s eye.' : 'this weft waits: its needle is outside the shed while the other needle inserts.', null, k);
         if (inShed) add(alongX(xl, xP, zPlus, () => nY, 0.12), `${pre(k)}hp:leg1`, `Hairpin in the shed: leg 1${lw}`, 'beside the blade on the fell side, from the edge to the eye.', g, k);
         add(U, `${pre(k)}hp:tip`, `Hairpin tip, through the eye${lw}`, act ? 'the weft passes through the ring eye at the needle’s tip. The latch needle will take it here.' : 'the weft through the eye of the waiting needle.', g, k);
         if (xM > xl + 0.05) add(alongX(xM, xl, zMinus, () => nY, 0.12), `${pre(k)}hp:leg2`, `Hairpin in the shed: leg 2${lw}`, 'beside the blade on the reed side, back from the eye to the edge.', g, k);
@@ -922,7 +911,7 @@ export function mountLoom3D(el, L, hooks, opts = {}) {
         const l1z = x => lerp(zPlus(x), z1, k1);
         const w = d => sstep((d - 0.25) / 2.5);
         const l2z = x => lerp(zPlus(x), z2, w(x - xS1));
-        add(turnPath(V(xl, cY, z0), V(xl, yH(xl), l1z(xl)), tanOf(l1z, xl)), `${pre(k)}hp:turn`, `Insertion-edge turn (new)${lw}`, 'the weft from the last pair turning round end 1 into leg 1 of the new pair.', null, k);
+        add(turnPath(V(xl, cy0, z0), V(xl, yH(xl), l1z(xl)), tanOf(l1z, xl)), `${pre(k)}hp:turn`, `Insertion-edge turn (new)${lw}`, 'the weft from the last pair turning round end 1 into leg 1 of the new pair.', null, k);
         add(alongX(xl, xR, l1z, yH, 0.12), `${pre(k)}hp:leg1`, `New pair: leg 1${lw}`, 'from the insertion edge to the latch needle’s hook.', g, k);
         ub = sstep((E.x + RING_OUT - (xR - 0.3)) / 0.8);   // under while the needle is over any part of the loop
         const q = xS1 > xR ? S1.clone() : V(xR, yH(xR), l2z(xR));
@@ -1000,7 +989,9 @@ export function mountLoom3D(el, L, hooks, opts = {}) {
       const fy = lerp(fr.closed, fr.open(st, st.g), st.o), hy = fy + e.eye, hz = fr.z;
       const closedY = fr.closed + e.eye;
       const pg = [];
-      for (const { p, ly } of pairsAll) for (const l of ly) {
+      // dw2 (one shed per cycle): one point per pick, over or under the doubled pick at its own level
+      if (C.shared) for (const p of st.pairs) pg.push({ z: p.y * K + s / 2, v: C.levelOf(p.g) + e.side(st, null, p.g) * (CP + SEP) });
+      else for (const { p, ly } of pairsAll) for (const l of ly) {
         if (!e.weaves(l.k)) continue;
         const sd = e.side(st, l.k, p.g), zc = p.y * K + s / 2;
         // a binding warp: one plateau per pair (face and back picks of a pair are stacked at one z)
@@ -1011,17 +1002,19 @@ export function mountLoom3D(el, L, hooks, opts = {}) {
       const hp = [];
       for (const Ly of out.layers) {
         if (!Ly.act || !e.weaves(Ly.k)) continue;
+        if (C.shared && hp.length) continue;   // dw2: both blades in one opening, one point above or below both
         let zH;
         if (!Ly.caught) zH = zOn(A, x, A.R);
         else { const a1 = lerp(zPlus(x), Ly.z1, Ly.k1); const a2 = x < Ly.xS1 - 0.7 ? zMinus(x) : lerp(zPlus(x), Ly.z2, sstep((x - Ly.xS1 - 0.25) / 2.5)); zH = (a1 + a2) / 2; }
         const sd = e.side(st, Ly.k, st.g);
-        if (e.binder && out.layers.length > 1) {
+        if (e.binder && out.layers.length > 1 && !C.shared) {
           // a binding warp between two blades at once: one height, over the face, under the back, or between
           const old = hp.find(h => Math.abs(h.z - zH) < 0.05);
           const v = Ly.k === 'F' && sd > 0 ? Ly.ly.nY + 0.62 : Ly.k === 'B' && sd < 0 ? Ly.ly.nY - 0.62 : null;
           if (old) { if (v != null) old.v = v; } else hp.push({ z: zH, v: v ?? 0 });
           continue;
         }
+        if (C.shared) { const ys = out.layers.map(l2 => l2.ly.nY); hp.push({ z: zH, v: sd > 0 ? Math.max(...ys) + 0.62 : Math.min(...ys) - 0.62 }); continue; }
         hp.push({ z: zH, v: Ly.ly.nY + sd * 0.62 });
       }
       const lead = [[-2, closedY], [hz, hy]];
@@ -1047,7 +1040,7 @@ export function mountLoom3D(el, L, hooks, opts = {}) {
         pts.push(V(x, y, z));
       }
       const un = e.side(st, e.layer === 'X' ? 'F' : e.layer, st.g);
-      warps.push({ pts, id: e.id, name: e.name, info: e.info(st, un), binder: !!e.binder, r: WR });
+      warps.push({ pts, id: e.id, name: e.name, info: e.info(st, un), binder: !!e.binder, mat: e.mat || null, r: WR });
     }
     const solids = [];
     for (const Ly of out.layers) {
@@ -1089,7 +1082,7 @@ export function mountLoom3D(el, L, hooks, opts = {}) {
     C.frames.forEach((fr, f) => { const g2 = parts.frames[f]; g2.position.y = lerp(fr.closed, fr.open(st, st.g), st.o); g2.position.z = fr.z; });
     reed.position.z = st.reedY * K;
     const B = build(st); v.model = B;
-    for (const w of B.warps) tubes.tube(w.pts, WR, w.binder ? M.bind : M.warp, { id: w.id, name: w.name, info: w.info }, { capA: true, capB: true });
+    for (const w of B.warps) tubes.tube(w.pts, WR, w.mat === 'back' ? M.back : w.binder ? M.bind : M.warp, { id: w.id, name: w.name, info: w.info }, { capA: true, capB: true });
     // each weft is one yarn drawn in named pieces; each piece overlaps its neighbours by one sample, so
     // the joins are seamless, and only the yarn's two true ends are capped
     for (const Ly of B.layers) {
@@ -1128,13 +1121,14 @@ export function mountLoom3D(el, L, hooks, opts = {}) {
       v.lab('c1', 'two knitted edges, one per tape', V(xc, SH2, F + 4), 14, -10);
       v.lab('warp', 'upper and lower ends (petrol)', V(X(L.N - 1), SH2, L.bottom * K - 3), 14, 10);
     } else {
-      v.lab('heald', 'heald frames: face, back, binding', V(L.xLast * K + 1.5, 6.5, 4.2), 12, -12);
-      v.lab('n1', 'forked needle, upper blade: face weft (plum)', onArc(A, B.layers[0].thE - 8 / A.R, A.R, DL), -12, -14);
-      v.lab('n2', 'lower blade: back weft (indigo)', onArc(A, B.layers[1].thE - 8 / A.R, A.R, -DL), -12, 16);
-      if (v.stop !== 'lock') v.lab('c1', 'one knitted edge: each loop doubled, face and back weft together', V(xc, 0, F + 4), 14, -10);
-      v.lab('bind', 'binding warp (light petrol)', V(X(5), 0, F + 7.2), 12, 14);
+      const shedNow = DW2_PICK(st.g) === 'F' ? 'face' : 'back';
+      v.lab('heald', `heald frames: six, one per end of the repeat · this cycle: a ${shedNow} shed`, V(L.xLast * K + 1.5, 6.5, 4.2), 12, -12);
+      v.lab('n1', 'forked needle, both blades in one shed · upper blade: plum', onArc(A, B.layers[0].thE - 8 / A.R, A.R, DL), -12, -14);
+      v.lab('n2', 'lower blade: indigo', onArc(A, B.layers[1].thE - 8 / A.R, A.R, -DL), -12, 16);
+      if (v.stop !== 'lock') v.lab('c1', 'one knitted edge: each loop doubled, both yarns together', V(xc, 0, F + 4), 14, -10);
+      v.lab('bind', 'binding ends (light petrol) · back ends (dark petrol)', V(X(5), 0, F + 7.2), 12, 14);
       v.lab('fp', 'face picks', V(X(2), DL, F + 2.2), -12, -12);
-      v.lab('bp', 'back picks', V(X(2) + DX, -DL, F + 3.6), -12, 14);
+      v.lab('bp', 'back picks', V(X(2), -DL, F + 3.6), -12, 14);
     }
     // the lock, named where it is: an older loop's head under the newer loop's legs, its leg over the newer foot
     if (v.stop === 'lock' || v.stop === 'chain' || v.stop === 'latch' || v.stop === 'edge') {
@@ -1208,8 +1202,8 @@ export function mountLoom3D(el, L, hooks, opts = {}) {
 }
 
 // ------------------------------------------------------------------------------------------------
-// §07 IN 3D — the band's structure: single weft (one plane) or double weft (face and back picks,
-// face, back and binding warps), density, insertions laid, a woven loop. Built by the same rule as
+// §07 IN 3D — the band's structure: single weft (one plane) or double weft (the DW2 model: doubled
+// picks, face and back in turn; face, back and binding ends), density, insertions laid, a woven loop. Built by the same rule as
 // the loom: picks straight with a crimp, every warp a curve pushed clear of the picks near it. At
 // the highest density the yarns are drawn a little thinner, so the binding warp still fits between
 // two face picks rather than through them.
@@ -1222,102 +1216,118 @@ export function mountBand3D(el, hooks) {
     side: { name: 'Side: the planes', pos: [-12, 0.4, 7], target: [4.5, 0, 7] },
     face: { name: 'Face from above', pos: [4.5, 15, 7.01], target: [4.5, 0, 7] },
     back: { name: 'Back from below', pos: [4.5, -15, 7.01], target: [4.5, 0, 7] },
-    bind: { name: 'Close on a binding warp', pos: [-1.5, 2.8, 5.6], target: [2.4, 0, 5.2] },
+    bind: { name: 'Close on a binding end', pos: [-1.5, 2.8, 5.6], target: [2.4, 0, 5.2] },
     cross: { name: 'Cut end-on, close', pos: [-4.5, 0.5, 4.6], target: [2.2, 0, 4.6] },
     foot: { name: 'Loop foot: the layers lock', pos: [-2.6, 3.2, 3.2], target: [2.6, 0, 4.2], at: () => { const B = v.model; return B && B.loop ? { pos: [-2.4, 3.4, B.loop.a - 1.6], target: [2.6, 0.2, B.loop.a + 0.4] } : {}; } },
   };
-  const v = makeView(host, { stops, start: 'whole', fov: 34, minDist: 0.5, ghosts: [{ k: 'warp', name: 'Warp' }, { k: 'bind', name: 'Binding warps' }, { k: 'w1', name: 'Plum weft' }, { k: 'w2', name: 'Indigo weft' }] });
+  const v = makeView(host, { stops, start: 'whole', fov: 34, minDist: 0.5, ghosts: [{ k: 'warp', name: 'Warp' }, { k: 'bind', name: 'Binding ends' }, { k: 'w1', name: 'Plum weft' }, { k: 'w2', name: 'Indigo weft' }] });
   const P = pal();
   const bindCol = new THREE.Color(P.warp).lerp(new THREE.Color(P.ink), 0.38).getStyle();
-  const MM = {}, M = { warp: mat(MM, 'warp', P.warp), w1: mat(MM, 'w1', P.w1), w2: mat(MM, 'w2', P.w2), bind: mat(MM, 'bind', bindCol) };
+  const backCol = new THREE.Color(P.warp).lerp(new THREE.Color('#000000'), 0.32).getStyle();
+  const MM = {}, M = { warp: mat(MM, 'warp', P.warp), back: mat(MM, 'back', backCol, { grp: 'warp' }), w1: mat(MM, 'w1', P.w1), w2: mat(MM, 'w2', P.w2), bind: mat(MM, 'bind', bindCol) };
   const tubes = pool(v.scene);
   v.pickables = () => tubes.visible();
   function build(s0) {
-    const dw = s0.mode === 'dw', d = s0.d * 0.05, sc = Math.min(1, d / 1.2), s = 0.3;
-    const rp = 0.13 * sc, rw = 0.12 * sc, cw = 0.07 * sc, A = 0.24 * sc, g = dw ? 0.62 : 0, Ab = rp + rw + 0.06;
-    const NE = dw ? 6 : 8, pitch = dw ? 1.5 : 1.1, len = 14, nIns = Math.floor(len / d);
-    const loop = dw && s0.loop ? { a: 3 * d, b: 3 * d + 5.5 * d, H: 2.2 } : null;
-    const lift = z => (loop && z > loop.a && z < loop.b ? loop.H * Math.sin(Math.PI * (z - loop.a) / (loop.b - loop.a)) : 0);
-    const shown = (k, i) => i < s0.n;   // (double weft: one insertion lays a face AND a back pick)
-    const W = (NE - 1) * pitch + (dw ? pitch / 2 : 0);
-    // warp systems: x positions and plane. A pick's crimp follows its own plane's ends.
-    const sys = dw ? [{ k: 'F', y: g, x: e => e * pitch }, { k: 'B', y: -g, x: e => e * pitch + pitch / 2 }] : [{ k: 'S', y: 0, x: e => e * pitch }];
+    if (s0.mode === 'dw') return buildDW(s0);
+    const dw = false, d = s0.d * 0.05, sc = Math.min(1, d / 1.2), s = 0.3;
+    const rp = 0.13 * sc, rw = 0.12 * sc, cw = 0.07 * sc, A = 0.24 * sc, g = 0;
+    const NE = 8, pitch = 1.1, len = 14, nIns = Math.floor(len / d);
+    const W = (NE - 1) * pitch;
     const upOf = (e, i) => ((i + e) % 2 ? -1 : 1);                       // the end over (+1) or under (-1) insertion i
-    const planes = dw ? [{ k: 'F', y: g, off: 0, wid: 1 }, { k: 'B', y: -g, off: 0, wid: 2 }] : [{ k: 'S', y: 0, off: 0, wid: 1 }];
     const picks = [];
-    for (const pl of planes) for (let i = 0; i < nIns; i++) {
-      if (!shown(pl.k, i)) continue;
-      const z0 = pl.off + i * d;
-      for (const [leg, z] of [[1, z0], [2, z0 + s]]) {
-        const yc = pl.y + (pl.k !== 'B' ? lift(z0 + s / 2) : 0);
+    for (let i = 0; i < nIns; i++) {
+      if (i >= s0.n) continue;
+      for (const [leg, z] of [[1, i * d], [2, i * d + s]]) {
         const yf = x => {
-          const f = x / pitch - (pl.k === 'B' ? 0.5 : 0), e0 = clamp(Math.floor(f), 0, NE - 1), e1 = clamp(e0 + 1, 0, NE - 1), t = clamp(f - Math.floor(f));
-          const a = -upOf(e0, i) * cw, b = -upOf(e1, i) * cw; return yc + a + (b - a) * (1 - Math.cos(Math.PI * t)) / 2;
+          const f = x / pitch, e0 = clamp(Math.floor(f), 0, NE - 1), e1 = clamp(e0 + 1, 0, NE - 1), t = clamp(f - Math.floor(f));
+          const a = -upOf(e0, i) * cw, b = -upOf(e1, i) * cw; return a + (b - a) * (1 - Math.cos(Math.PI * t)) / 2;
         };
-        const name = pl.k === 'S' ? `Pick ${2 * i + leg} (weft 1, plum)` : pl.k === 'F' ? `Face pick ${2 * i + leg} (weft 1, plum)` : `Back pick ${2 * i + leg} (weft 2, indigo)`;
-        const info = pl.k === 'S' ? 'every pick lies in this one plane; the warp interlaces up and down round it.' : pl.k === 'F' ? 'the face layer: woven with the face warp, laid by the upper blade of the forked needle, over the back pick laid with it.' : 'the back layer: woven with the back warp, laid by the lower blade of the forked needle in the same insertion, under the face pick.';
-        picks.push({ pts: alongX(-0.6, W + 0.6, () => z, yf, 0.08), r: rp, plane: pl.k, i, wid: pl.wid, id: `pick:${pl.k}:${i}:${leg}`, name, info });
+        picks.push({ pts: alongX(-0.6, W + 0.6, () => z, yf, 0.08), r: rp, plane: 'S', i, wid: 1, id: `pick:S:${i}:${leg}`, name: `Pick ${2 * i + leg} (weft 1, plum)`, info: 'every pick lies in this one plane; the warp interlaces up and down round it.' });
       }
     }
     const warps = [];
     const PL = s / 2 + rp + 0.05;
-    // a warp end: plateaus round the picks laid so far, and level (its own plane) past the last of them
-    const mkWarp = (x, groups, sideOf, id, name, info, bind, level) => {
-      const f = profile([[-1, groups.length ? groups[0].v : level]], groups, PL, 1.6, level);
+    for (let e = 0; e < NE; e++) {
+      const groups = [];
+      for (let i = 0; i < nIns; i++) if (i < s0.n) groups.push({ z: i * d + s / 2, v: upOf(e, i) * A });
+      const f = profile([[-1, groups.length ? groups[0].v : 0]], groups, PL, 1.6, 0);
       const obs = [];
-      for (const pk of picks) { const side = sideOf(pk); if (!side) continue; const cc = rw + pk.r + 0.03; for (const p of pk.pts) { const dx = p.x - x; if (dx > -cc && dx < cc) obs.push({ z: p.z, y: p.y, c: Math.sqrt(cc * cc - dx * dx), side }); } }
-      const pts = []; for (let z = -1; z <= len + 1; z += 0.04) pts.push(V(x, pushY(f(z), z, obs), z));
-      warps.push({ pts, r: rw, id, name, info, bind });
-    };
-    for (const sy of sys) for (let e = 0; e < NE; e++) {
-      const pl = planes.find(q => q.k === sy.k), groups = [];
-      for (let i = 0; i < nIns; i++) { if (!shown(sy.k, i)) continue; const zc = pl.off + i * d + s / 2; groups.push({ z: zc, v: sy.y + (sy.k !== 'B' ? lift(zc) : 0) + upOf(e, i) * A }); }
-      const lbl = sy.k === 'S' ? `Warp end ${e + 1}` : sy.k === 'F' ? `Face warp end ${e + 1}` : `Back warp end ${e + 1}`;
-      const inf = sy.k === 'S' ? 'over one insertion, under the next: one weave round one plane of picks.' : sy.k === 'F' ? 'weaves only the face picks; in a loop it leaves the strap with them.' : 'weaves only the back picks, under the face layer.';
-      mkWarp(sy.x(e), groups, pk => {
-        if (pk.plane === sy.k) return upOf(e, pk.i);
-        return sy.k === 'F' ? 1 : -1;
-      }, `${sy.k.toLowerCase()}:end:${e}`, lbl, inf, false, sy.y);
+      for (const pk of picks) { const side = upOf(e, pk.i), cc = rw + pk.r + 0.03; for (const p of pk.pts) { const dx = p.x - e * pitch; if (dx > -cc && dx < cc) obs.push({ z: p.z, y: p.y, c: Math.sqrt(cc * cc - dx * dx), side }); } }
+      const pts = []; for (let z = -1; z <= len + 1; z += 0.04) pts.push(V(e * pitch, pushY(f(z), z, obs), z));
+      warps.push({ pts, r: rw, id: `s:end:${e}`, name: `Warp end ${e + 1}`, info: 'over one insertion, under the next: one weave round one plane of picks.', bind: false });
     }
-    let binders = 0, feetZ = [];
-    if (dw) {
-      // binding warps, between the face and back ends: over a face pair, between the layers, under a back
-      // pair. Inside a loop they cannot cross (that would close it): they stay between the layers there,
-      // and at each foot of the loop they cross over the face again, which ties the loop into the strap.
-      const zOf = i => i * d + s / 2;
-      const inLoopI = i => loop && zOf(i) > loop.a && zOf(i) < loop.b;
-      const feet = new Set();
-      if (loop) for (let i = 0; i < nIns; i++) if (!inLoopI(i) && (inLoopI(i + 1) || inLoopI(i - 1))) feet.add(i);
-      feetZ = [...feet].map(zOf);
-      for (const [k, bx, ph] of [[1, pitch * 1.25, 0], [2, pitch * 3.25, 2]]) {
-        const groups = [], over = new Set(), under = new Set();
-        for (let i = 0; i < nIns; i++) {
-          const zf = zOf(i), inL = inLoopI(i);
-          if (!shown('F', i)) continue;
-          if (!inL && ((i + ph) % 4 === 0 || feet.has(i))) { groups.push({ z: zf, v: g + Ab }); over.add(i); }
-          else if (!inL && (i + ph) % 4 === 2 && shown('B', i)) { groups.push({ z: zf, v: -g - Ab }); under.add(i); }
-          else groups.push({ z: zf, v: 0 });
-        }
-        mkWarp(bx, groups, pk => pk.plane === 'F' ? (over.has(pk.i) ? 1 : -1) : (under.has(pk.i) ? -1 : 1), `bind:${k}`, `Binding warp ${k} (light petrol)`, loop ? 'crosses between the layers: over a face pick, down, under a back pick, up. Inside the loop it stays between the layers (crossing there would close the loop); at each foot it crosses over the face again, and that ties the loop back into the strap.' : 'crosses between the layers: over a face pick, down, under a back pick, up. It is what makes two layers one band.', true, 0);
-        binders++;
+    return { picks, warps, binders: 0, dw, W, g, loop: null, A, feet: [] };
+  }
+  // DOUBLE WEFT (the DW2 model, reading (b)): one doubled pick per insertion, the upper blade's yarn
+  // (plum) over the lower blade's (indigo), each a hairpin; face and back picks in turn along the band;
+  // the six-end repeat across it (two repeats). In a woven loop the face ends go with the lifted face
+  // picks and the back and binding ends stay with the base; at each foot of the loop the binding ends
+  // cross over the face pick again, which ties the loop back into the strap.
+  function buildDW(s0) {
+    const d = s0.d * 0.05, sc = Math.min(1, d / 1.2), s = 0.3;
+    const rp = 0.13 * sc, rp2 = rp * 0.72, pl = rp2 + 0.012, rw = 0.12 * sc, cw = 0.06 * sc, g = 0.62, Ab = pl + rp2 + rw + 0.06, A = Ab;
+    const NE = 12, pitch = 0.75, len = 14, nIns = Math.floor(len / d), W = (NE - 1) * pitch;
+    const loop = s0.loop ? { a: 3 * d, b: 3 * d + 5.5 * d, H: 2.2 } : null;
+    const lift = z => (loop && z > loop.a && z < loop.b ? loop.H * Math.sin(Math.PI * (z - loop.a) / (loop.b - loop.a)) : 0);
+    const isF = i => DW2_PICK(i) === 'F', zOf = i => i * d + s / 2;
+    const inLoopI = i => loop && zOf(i) > loop.a && zOf(i) < loop.b;
+    const yc = i => (isF(i) ? g + lift(zOf(i)) : -g);
+    const endOf = e => dw2EndAt(e);
+    // the face picks just outside the loop: its feet
+    const feet = new Set();
+    if (loop) for (let i = 0; i < nIns; i++) if (isF(i) && !inLoopI(i) && (inLoopI(i + 1) || inLoopI(i - 1) || inLoopI(i + 2) || inLoopI(i - 2))) feet.add(i);
+    // where end e sits against pick i: +1 over, -1 under, 0 not woven with it (the loop)
+    const sideAt = (e, i) => {
+      const E = endOf(e), F = isF(i);
+      if (inLoopI(i)) { if (E.kind === 'A' && !F) return 1; if (E.kind !== 'A' && F) return -1; }
+      if (E.kind === 'C' && feet.has(i)) return 1;
+      return dw2Over(E, i) ? 1 : -1;
+    };
+    const woven = (e, i) => !(inLoopI(i) && ((endOf(e).kind === 'A') !== isF(i)));
+    const picks = [];
+    for (let i = 0; i < nIns; i++) {
+      if (i >= s0.n) continue;
+      const F = isF(i);
+      for (const [leg, z] of [[1, i * d], [2, i * d + s]]) for (const [wid, dy, who] of [[1, pl, 'upper blade’s yarn (plum)'], [2, -pl, 'lower blade’s yarn (indigo)']]) {
+        const y0 = yc(i) + dy;
+        const yf = x => {
+          // past the outer ends the crimp holds the outer end's value (no jump at the edge)
+          const f = clamp(x / pitch, 0, NE - 1), e0 = Math.min(Math.floor(f), NE - 1), e1 = Math.min(e0 + 1, NE - 1), t = f - e0;
+          const a = woven(e0, i) ? -sideAt(e0, i) * cw : 0, b = woven(e1, i) ? -sideAt(e1, i) * cw : 0; return y0 + a + (b - a) * (1 - Math.cos(Math.PI * t)) / 2;
+        };
+        picks.push({ pts: alongX(-0.6, W + 0.6, () => z, yf, 0.08), r: rp2, plane: F ? 'F' : 'B', i, wid, id: `pick:${F ? 'F' : 'B'}:${i}:${leg}:${wid}`,
+          name: `${F ? 'Face' : 'Back'} pick ${i + 1}, leg ${leg}: ${who}`,
+          info: `one doubled pick: both blades of the forked needle went into one ${F ? 'face' : 'back'} shed together, so the plum and the indigo yarn lie side by side in the ${F ? 'face' : 'back'} layer. The next insertion goes into the other layer.` });
       }
     }
-    return { picks, warps, binders, dw, W, g, loop, A, feet: feetZ };
+    const warps = [];
+    const PL = s / 2 + rp2 + 0.05;
+    for (let e = 0; e < NE; e++) {
+      const E = endOf(e), Kd = DW2_KINDS[E.kind], x = e * pitch, groups = [];
+      for (let i = 0; i < nIns; i++) { if (i >= s0.n || !woven(e, i)) continue; groups.push({ z: zOf(i), v: yc(i) + sideAt(e, i) * Ab }); }
+      const f = profile([[-1, groups.length ? groups[0].v : 0]], groups, PL, 1.6, 0);
+      const obs = [];
+      for (const pk of picks) { const side = sideAt(e, pk.i), cc = rw + pk.r + 0.03; for (const p of pk.pts) { const dx = p.x - x; if (dx > -cc && dx < cc) obs.push({ z: p.z, y: p.y, c: Math.sqrt(cc * cc - dx * dx), side }); } }
+      const pts = []; for (let z = -1; z <= len + 1; z += 0.04) pts.push(V(x, pushY(f(z), z, obs), z));
+      const nm = `${Kd.name[0].toUpperCase()}${Kd.name.slice(1)} ${E.id}${E.kind === 'C' ? ' (light petrol)' : E.kind === 'B' ? ' (dark petrol)' : ' (petrol)'}`;
+      warps.push({ pts, r: rw, id: `${E.id}:end:${e}`, name: nm, info: `${Kd.info}${loop ? (E.kind === 'A' ? ' In the loop it goes up with the face picks.' : E.kind === 'C' ? ' Inside the loop it stays in the base; at each foot it crosses over the face pick again, and that ties the loop back into the strap.' : ' Inside the loop it stays in the base.') : ''}`, bind: E.kind === 'C', back: E.kind === 'B' });
+    }
+    return { picks, warps, binders: warps.filter(w => w.bind).length, dw: true, W, g, loop, A, feet: [...feet].map(zOf) };
   }
   v.draw = () => {
     const s0 = v.s; if (!s0) return;
     tubes.begin();
     const B = build(s0); v.model = B;
     for (const pk of B.picks) tubes.tube(pk.pts, pk.r, pk.wid === 2 ? M.w2 : M.w1, { id: pk.id, name: pk.name, info: pk.info }, { capA: true, capB: true });
-    for (const w of B.warps) tubes.tube(w.pts, w.r, w.bind ? M.bind : M.warp, { id: w.id, name: w.name, info: w.info }, { capA: true, capB: true });
+    for (const w of B.warps) tubes.tube(w.pts, w.r, w.bind ? M.bind : w.back ? M.back : M.warp, { id: w.id, name: w.name, info: w.info }, { capA: true, capB: true });
     tubes.end();
     const dw = B.dw, g = B.g, W = B.W;
-    v.lab('a', dw ? 'face picks (weft 1, plum)' : 'every pick in one plane (weft 1, plum)', V(W + 0.6, dw ? g : 0, 1), 12, -12);
-    if (dw) { v.lab('b', 'back picks (weft 2, indigo)', V(W + 0.6, -g, 1.6), 12, 16); v.lab('c', 'binding warp (light petrol)', V(1.5 * 1.25, 0, 2.6), -14, -18); }
-    v.lab('w', dw ? 'face warp · back warp (petrol)' : 'warp (petrol)', V(0, dw ? g + B.A : B.A, 9), -12, -14);
+    v.lab('a', dw ? 'face picks: each doubled, plum (upper blade) + indigo (lower)' : 'every pick in one plane (weft 1, plum)', V(W + 0.6, dw ? g : 0, 1), 12, -12);
+    if (dw) { v.lab('b', 'back picks, in turn with the face picks', V(W + 0.6, -g, 1.6), 12, 16); v.lab('c', 'binding ends (light petrol) · back ends (dark petrol)', V(2 * 0.75, 0, 2.6), -14, -18); }
+    v.lab('w', dw ? 'face ends (petrol)' : 'warp (petrol)', V(0, dw ? g + B.A : B.A, 9), -12, -14);
     if (B.loop) {
       v.lab('l', 'woven loop: face layer leaves the strap', V(W / 2, g + B.loop.H + 0.4, (B.loop.a + B.loop.b) / 2), 10, -14);
-      if (B.feet.length) v.lab('ft', 'binding warps cross here: the loop is tied back in', V(1.5 * 1.25, g + 0.4, B.feet[0]), -14, -16);
+      if (B.feet.length) v.lab('ft', 'binding ends cross here: the loop is tied back in', V(2 * 0.75, g + 0.4, B.feet[0]), -14, -16);
     }
     hooks.band3d = { frames: v.frames, stop: v.stop, cam: v.cam.position.toArray(), mode: s0.mode, picks: B.picks.length, binders: B.binders, loop: !!B.loop, sel: v.sel };
   };

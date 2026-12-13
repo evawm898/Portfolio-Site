@@ -13180,9 +13180,18 @@ argument) it imports, never copies.
   says shuttle vs shuttleless is the choice of machine, not an edge you pick on a needle loom.
 - **§6b draws modes 1 and 2.** Mode 2 is the BOUND DOUBLE LAYER, answered by Eva's own reference notes (Dec 8): the
   test is the relaxed band, not the yarn count. Single weft: every pick in ONE plane, the warp interlacing round it, one
-  needle. Double weft: face picks and back picks at two heights, a face warp and a back warp, and a BINDING WARP locking
-  them; ONE FORKED needle laying a face pick and a back pick together every cycle, stacked one over the other (Dec 9).
-  `boundSlice()` / `boundFront()` (band module) draw it.
+  needle. Double weft: face picks and back picks at two heights, bound by ends that pass through both.
+  **MODE 2 IS READING (b), RULED (Eva, Dec 13) — it SUPERSEDES the Dec 9 three-level shed.** A scripted decode of the
+  vendor cross-section ruled the stacked shed out (23 of 24 face/back pairs have an end over the back pick and under the
+  face pick), so: ONE ordinary two-level shed per cycle, BOTH blades of the forked needle in it with no end between them,
+  laying one DOUBLED pick; face and back sheds in turn (`DW2_PICK`, cycle 0 a face shed). **Colour names the BLADE, not the
+  layer**: plum = upper blade, indigo = lower, and both go into both layers. The cross-section's six-end repeat is the
+  DW2 block in narrow-webbing-band.js, its one owner (`DW2_ENDS`, `dw2Over`, `dw2EndAt`): face ends A1/A2 plain weave with
+  the face picks and over the back; back ends B1/B2 under the back picks and over every other face pick; binding ends
+  C1/C2 2 over 2 under through both layers. 2D: `dw2Slice` (nested stepped ends, 4 dots a pick), `boundFront` (one
+  shed); 3D builds from the same block. **Strand count per pick is unconfirmed**: Animation 2's caption carries
+  `[data-nw-unconfirmed]` ("…reconstructed from a vendor cross-section; strand count per pick unconfirmed") — remove it
+  only when Eva confirms; the gate checks it. No yarn counts or yarn names on the page.
   Modes 3–5 still render a TODO; do not guess them. Any vendor diagram is a reference, never an asset.
 - **§07–§10 follow one hypothetical elastic band** (Eva, Dec 8: single vs double weft, how many yarns impact what, what
   density and tension do and how tension makes pattern are "vitally important"). Built from her reference notes as
@@ -13211,12 +13220,12 @@ argument) it imports, never copies.
   nY ±DL, extended EXT behind the eye and joined by a bridge (a solid in the clearance), swinging together every cycle,
   each with its own eye and weft. The machine's upper blade leads a little; here LEAD is 0 (an offset broke the shared
   central path) and the hook takes the upper tip a few degrees after the lower one (164–172° against 150–168°). Mode 1:
-  one heald with two eyes per position, two latch needles. Mode 2: BOTH picks every cycle through a THREE-LEVEL shed
-  (face ends TOP/MID, back ends MID/BOT, binding warps over / under / between), and ONE latch needle knits the two tips
-  together as one DOUBLED loop: both strands built from one central path (`centralLoop`, `strandOf`, a
-  rotation-minimising ribbon, ±PLY), the wefts finer (FR2) so the pair fits the throat. That chain and the binding warps
-  are the two places the layers are tied together. **Known: the upper strand's late catch brushes the held doubled loop
-  for about 1.5° a cycle (worst −0.13 at 529°), recorded, not tuned away.** Modes 3–5 hide the 3D view and say so. A
+  one heald with two eyes per position, two latch needles. Mode 2 (reading (b), Dec 13): layers U and L are the two
+  BLADES' yarns, both in every pick; six heald frames (one per end of the repeat) open one two-level shed; the cloth
+  level alternates per pick (`cyAt(g) = lev(g) ± SEP`, SEP 0.3 — ±PLY squeezed the doubled loop's strands, −0.12);
+  ONE latch needle knits the two tips together as one DOUBLED loop: both strands built from one central path
+  (`centralLoop`, `strandOf`, a rotation-minimising ribbon, ±PLY), the wefts finer (FR2) so the pair fits the throat.
+  Back ends draw dark petrol (`M.back`), binding ends light petrol. Clearance: 0 overlaps, smallest gap 0.0035. Modes 3–5 hide the 3D view and say so. A
   single-weft build is the same build with one layer: `clearance.mjs` reads the same smallest gap before and after.
 - **No stripes in 3D (Eva, Dec 8: "weird stripes on the teal yarn").** The binding warp is a solid LIGHTER petrol and
   weft 2 a solid indigo; a dashed tube read as stray stripes. The 2D drawings keep their dashes. The band's unwoven warp

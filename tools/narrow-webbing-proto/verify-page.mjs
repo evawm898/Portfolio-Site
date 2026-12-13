@@ -118,9 +118,22 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
     await page.click(`[data-nw="double"] [data-nw-stage="${sg}"]`);
     const m2 = await page.evaluate(() => {
       const el = document.querySelector('[data-nw="double"]'), sl = el.querySelector('svg.nw-slice'), fr = el.querySelector('svg.nw-front');
-      return { todo: el.querySelectorAll('[data-todo]').length, F: sl.querySelectorAll('[data-plane="F"]').length, B: sl.querySelectorAll('[data-plane="B"]').length, bind: sl.querySelectorAll('[data-warp="bind"]').length, bEnds: fr.querySelectorAll('[data-end="b"]').length, out: el.querySelector('[data-nw-double-out]').textContent, s: window.__nw.doubleState };
+      const picks = {}; for (const c of sl.querySelectorAll('[data-pick]')) { const k = c.dataset.pick; (picks[k] ||= { pl: c.dataset.plane, w: [] }).w.push(c.dataset.weft); }
+      const seq = Object.keys(picks).map(Number).sort((a, b) => a - b).map(k => picks[k]);
+      return { todo: el.querySelectorAll('[data-todo]').length, F: sl.querySelectorAll('[data-plane="F"]').length, B: sl.querySelectorAll('[data-plane="B"]').length,
+        doubled: seq.every(p => p.w.filter(x => x === '1').length === 2 && p.w.filter(x => x === '2').length === 2), alt: seq.every((p, i) => !i || p.pl !== seq[i - 1].pl), nPicks: seq.length,
+        kinds: ['A', 'B', 'C'].map(k => sl.querySelectorAll(`[data-kind="${k}"]`).length), ids: new Set([...sl.querySelectorAll('[data-warp]')].map(p => p.dataset.warp)).size,
+        front: ['A', 'B', 'C'].map(k => fr.querySelectorAll(`[data-end="${k}"]`).length), shed: fr.querySelector('[data-shed]')?.dataset.shed,
+        between: (() => { const yb = [1, 2].map(n => { const b = fr.querySelector(`[data-part="needle-${n}"]`).getBBox(); return b.y + b.height / 2; }); const lo = Math.min(...yb), hi = Math.max(...yb); const ys = [...fr.querySelectorAll('[data-end]')].map(e => { const b = e.getBBox(); return [b.y, b.y + b.height]; }); return { n: ys.filter(([t, u]) => u > lo - 2 && t < hi + 2).length, top: ys.filter(([, u]) => u < lo).length, bot: ys.filter(([t]) => t > hi).length }; })(),
+        out: el.querySelector('[data-nw-double-out]').textContent, cap: el.querySelector('[data-nw-unconfirmed]')?.textContent || '', s: window.__nw.doubleState };
     });
-    ok(m2.todo === 0 && m2.F > 2 && m2.B > 2 && m2.bind === 1 && m2.bEnds >= 2 && /face and back together/.test(m2.out) && /forked/.test(m2.out), `${w}px Animation 2 mode 2: face and back picks in the slice (${m2.F}/${m2.B} dots), a binding warp, binding ends in front, said in the readout`);
+    ok(m2.todo === 0 && m2.F > 2 && m2.B > 2 && m2.doubled && m2.alt && m2.nPicks >= 8, `${w}px Animation 2 mode 2: the slice draws doubled picks (two plum and two indigo dots each), face and back in turn (${m2.nPicks} picks, ${m2.F}/${m2.B} dots)`);
+    ok(m2.ids === 6 && m2.kinds.every(n => n === 2), `${w}px Animation 2 mode 2: the slice follows the six-end repeat (face, back and binding ends, two each)`);
+    ok(m2.front.every(n => n > 0) && m2.between.n === 0 && m2.between.top > 0 && m2.between.bot > 0 && /^(face|back)$/.test(m2.shed) && /forked/.test(m2.out) && /one shed/.test(m2.out) && /vendor cross-section; strand count per pick unconfirmed/.test(m2.cap), `${w}px Animation 2 mode 2: the front view is one ${m2.shed} shed with every end top or bottom (${m2.between.top} up, ${m2.between.bot} down, ${m2.between.n} between the blades), the readout says one shed, and the caption says it is reconstructed`);
+  }
+  {
+    const sheds = await page.evaluate(() => { const nw = window.__nw, out = []; for (let c = 0; c < 4; c++) { nw.double.seek((100 / 360 + c) / 6); out.push(document.querySelector('[data-nw="double"] svg.nw-front [data-shed]')?.dataset.shed); } return out; });
+    ok(sheds.every((x, i) => /^(face|back)$/.test(x) && (!i || x !== sheds[i - 1])), `${w}px Animation 2 mode 2: the sheds take turns cycle by cycle (${sheds.join(', ')})`);
   }
   for (const n of [3, 4, 5]) {
     await page.click(`[data-nw-mode="${n}"]`);
@@ -176,7 +189,7 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
   const planes = async () => page.evaluate(() => {
     const el = document.querySelector('[data-nw="planes"]'), sl = el.querySelector('svg.nw-planes__slice');
     const zs = p => [...sl.querySelectorAll(`[data-plane="${p}"]`)].map(c => +c.getAttribute('cy'));
-    return { S: zs('S'), F: zs('F'), B: zs('B'), bind: sl.querySelectorAll('[data-warp="bind"]').length, out: el.querySelector('[data-nw-planes-out]').textContent,
+    return { S: zs('S'), F: zs('F'), B: zs('B'), bind: sl.querySelectorAll('[data-kind="C"]').length, out: el.querySelector('[data-nw-planes-out]').textContent,
       stretch: +el.querySelector('[data-gauge="stretch"]').dataset.k, crisp: +el.querySelector('[data-gauge="surface definition"]').dataset.k, fuzz: el.querySelectorAll('[data-fuzz]').length };
   });
   await page.$eval('[data-nw="planes"] [data-nw-scrub]', e => { e.value = '1000'; e.dispatchEvent(new Event('input', { bubbles: true })); });
@@ -185,14 +198,14 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
   await page.click('[data-nw-plane="dw"]');
   const dw = await planes();
   const meanF = dw.F.reduce((a, c) => a + c, 0) / dw.F.length, meanB = dw.B.reduce((a, c) => a + c, 0) / dw.B.length;
-  ok(dw.F.length > 6 && dw.B.length > 6 && meanF < meanB && dw.bind === 1 && dw.F.length + dw.B.length > sw.S.length * 1.6, `${w}px Animation 4 double weft: face picks above back picks (${dw.F.length}/${dw.B.length}), a binding warp, about twice the picks per length`);
+  ok(dw.F.length > 6 && dw.B.length > 6 && meanF < meanB && dw.bind === 2 && dw.F.length + dw.B.length > sw.S.length * 1.6, `${w}px Animation 4 double weft: face picks above back picks (${dw.F.length}/${dw.B.length} dots), binding ends, about twice the weft per length`);
   ok(dw.stretch < sw.stretch && dw.crisp > sw.crisp && dw.fuzz < sw.fuzz, `${w}px Animation 4: double weft reads less stretch, a crisper and less fuzzy face (${sw.stretch.toFixed(2)} -> ${dw.stretch.toFixed(2)}, ${sw.crisp.toFixed(2)} -> ${dw.crisp.toFixed(2)})`);
   await page.$eval('[data-nw-pdens]', e => { e.value = '5'; e.dispatchEvent(new Event('input', { bubbles: true })); });
   const dwHi = await planes();
   ok(dwHi.stretch < dw.stretch && dwHi.F.length > dw.F.length, `${w}px Animation 4: higher density packs more picks and stretches less`);
   await page.$eval('[data-nw-pdens]', e => { e.value = '3'; e.dispatchEvent(new Event('input', { bubbles: true })); });
   await page.click('[data-nw-loop]');
-  const lp = await page.evaluate(() => { const sl = document.querySelector('.nw-planes__slice'); const f = [...sl.querySelectorAll('[data-plane="F"]')].map(c => +c.getAttribute('cy')); const b2 = [...sl.querySelectorAll('[data-plane="B"]')].map(c => +c.getAttribute('cy')); return { fMin: Math.min(...f), bSpread: Math.max(...b2) - Math.min(...b2), out: document.querySelector('[data-nw-planes-out]').textContent }; });
+  const lp = await page.evaluate(() => { const sl = document.querySelector('.nw-planes__slice'); const f = [...sl.querySelectorAll('[data-plane="F"]')].map(c => +c.getAttribute('cy')); const b2 = [...sl.querySelectorAll('[data-plane="B"][data-weft="1"]')].map(c => +c.getAttribute('cy')); return { fMin: Math.min(...f), bSpread: Math.max(...b2) - Math.min(...b2), out: document.querySelector('[data-nw-planes-out]').textContent }; });
   ok(lp.fMin < Math.min(...dw.F) - 20 && lp.bSpread < 0.01 && /Woven loop:/.test(lp.out), `${w}px Animation 4: a woven loop lifts the face layer while the back keeps weaving flat`);
   await page.click('[data-nw-plane="sw"]');
   const lps = await planes();
@@ -443,7 +456,7 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
     const bsw = await page.evaluate(() => window.__nw.band3d);
     await page.click('[data-nw-plane="dw"]'); const bdw = await page.evaluate(() => window.__nw.band3d);
     await page.click('[data-nw-loop]'); const blp = await page.evaluate(() => window.__nw.band3d);
-    ok(bsw.mode === 'sw' && bsw.binders === 0 && bdw.mode === 'dw' && bdw.binders === 2 && bdw.picks > bsw.picks && blp.loop && !bdw.loop, `${w}px 3D band: follows the controls (single: no binding warp; double: two binding warps, more picks; the loop)`);
+    ok(bsw.mode === 'sw' && bsw.binders === 0 && bdw.mode === 'dw' && bdw.binders === 4 && bdw.picks > bsw.picks && blp.loop && !bdw.loop, `${w}px 3D band: follows the controls (single: no binding warp; double: four binding ends, more picks; the loop)`);
     ok(await lit('[data-nw3d-view="band"] canvas') > 0.03, `${w}px 3D band: the canvas is drawn`);
     // NO YARN PASSES THROUGH ANOTHER: the smallest tube-to-tube gap (and yarn to the weft needle) over
     // a cycle every 6 degrees, latch on and off, and the band over every setting. The fine sweep is
@@ -494,9 +507,9 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
         mode(1); out.back = !el.querySelector('.nw3d__view').hidden;
         return out;
       });
-      ok(d.even.mode === 'dw2' && d.even.active.join() === 'F,B' && d.odd.active.join() === 'F,B' && d.even.binders === 3 && d.even.fork && d.even.chains === 1, `${w}px 3D double, mode 2: ONE forked needle (its bridge a solid), both blades insert every cycle, 3 binding warps, one chain (${d.even.active} / ${d.odd.active})`);
+      ok(d.even.mode === 'dw2' && d.even.active.join() === 'U,L' && d.odd.active.join() === 'U,L' && d.even.binders === 8 && d.even.fork && d.even.chains === 1, `${w}px 3D double, mode 2: ONE forked needle (its bridge a solid), both blades in one shed every cycle, binding ends (${d.even.binders}), one chain (${d.even.active} / ${d.odd.active})`);
       ok(d.one.mode === 'dw1' && d.one.active.join() === 'U,L' && d.one.fork && d.parts1.includes('latch:0') && d.parts1.includes('latch:1'), `${w}px 3D double, mode 1: both needles insert together, two latch needles`);
-      ok(['needle:F', 'needle:B', 'latch', 'reed', 'guide:F', 'guide:B'].every(p => d.parts2.includes(p)) && d.parts2.some(p => p.startsWith('bind:')) && d.parts2.some(p => p.startsWith('F:link:')) && d.parts2.some(p => p.startsWith('B:link:')), `${w}px 3D double, mode 2: needles, binding warps, and face and back loops in one chain are all named parts`);
+      ok(['needle:U', 'needle:L', 'latch', 'reed', 'guide:U', 'guide:L'].every(p => d.parts2.includes(p)) && d.parts2.some(p => /^bind:|^C\d:|:C\d/.test(p)) && d.parts2.some(p => p.startsWith('U:link:')) && d.parts2.some(p => p.startsWith('L:link:')), `${w}px 3D double, mode 2: needles, binding ends, and both blades' loops in one chain are all named parts (${d.parts2.filter(p => /C\d|bind/.test(p)).slice(0, 2)})`);
       ok(d.todo && d.back, `${w}px 3D double: modes 3-5 hide the view and say so; mode 1 brings it back`);
     }
     if (!phone(w)) {
@@ -520,7 +533,7 @@ for (const [w, h] of [[1280, 900], [390, 844]]) {
         lb.click(); document.querySelector('[data-nw-plane="sw"]').click();
         return { feet: res, solid };
       });
-      ok(ft.feet.length >= 2 && ft.feet.every(Boolean) && ft.solid === 2, `${w}px 3D band: with a woven loop, a binding warp crosses over the face at each foot of the loop (${ft.feet.length} feet)`);
+      ok(ft.feet.length >= 2 && ft.feet.every(Boolean) && ft.solid === 4, `${w}px 3D band: with a woven loop, a binding end crosses over the face at each foot of the loop (${ft.feet.length} feet)`);
     }
     // the transport sits right under each 3D view, above the drawings, so it can be paused while watching
     ok(await page.evaluate(() => ['cycle', 'double', 'planes'].every(k => {

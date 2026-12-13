@@ -8,16 +8,16 @@
 //
 // THE DOUBLE-WEFT MODEL DRAWN HERE (boundSlice). Single weft: whatever yarns are used, every pick
 // lies in ONE plane when the band is relaxed; the warp interlaces up and down around that plane;
-// one weft needle. Double weft (two levels, bound): face picks and back picks lie at two heights;
-// a face warp weaves the face picks, a back warp the back picks, and a binding warp crosses between
-// them to lock the two layers into one band; ONE forked weft needle (two blades, joined behind the
-// shed) lays a face pick and a back pick together on every insertion, through a three-level shed, so the
-// face and back picks stand one over the other. Two planes do not mean twice the thickness; it is drawn
-// not to scale.
-//
-// COLOUR (the page's key, DESIGN.md rule 6): warp petrol (outlined; the binding warp dashed 6 3,
-// elastic warp dashed 4 1.5); face weft = weft 1, plum solid, filled dots; back weft = weft 2,
-// indigo dashed, hollow dots; highlights ink. Every warp system is also labelled in words.
+// one weft needle. Double weft (the bound double layer, mode 2 of section 6b): reconstructed from a
+// vendor cross-section (Eva, Dec 13; the DW2 block below is the one owner). One ordinary shed opens
+// each cycle and BOTH blades of the forked needle go into it together, laying one doubled pick (the
+// two blades' yarns side by side). The sheds take turns, a face shed then a back shed, so both yarns
+// go into both layers and face picks alternate with back picks along the band. Six ends make the
+// repeat. Two planes do not mean twice the thickness; it is drawn not to scale.
+// COLOUR (the page's key, DESIGN.md rule 6): warp petrol (outlined; in the double-weft slice the face
+// ends solid, the back ends dashed, the binding ends dotted; elastic warp dashed 4 1.5); weft 1 = the
+// upper blade's yarn, plum solid, filled dots; weft 2 = the lower blade's yarn, indigo dashed, hollow
+// dots (a colour names the BLADE, not the layer); highlights ink. Every warp system is also labelled.
 import { COL, f1, clamp, lerp, ease, seg, txt, makePlayer, bindPlay, registry } from './knitting-machines.js';
 import { WARP, WEFT, HI, dot, smooth } from './narrow-webbing-engine.js';
 
@@ -26,66 +26,131 @@ const $$ = (el, s) => [...el.querySelectorAll(s)];
 const setPressed = (btns, on) => btns.forEach(b => b.setAttribute('aria-pressed', String(on(b))));
 const warpPath = (pts, o = {}) => `<path d="${smooth(pts)}" fill="none" stroke="${o.c || WARP}" stroke-width="${o.w || 1.7}" stroke-linecap="round"${o.dash ? ` stroke-dasharray="${o.dash}"` : ''}${o.op != null ? ` stroke-opacity="${o.op}"` : ''}${o.data ? ' ' + o.data : ''}/>`;
 const S = 7;   // the two legs of one hairpin, side by side in one shed
+const pm = (a, m) => ((a % m) + m) % m;
 
 // ------------------------------------------------------------------------------------------------
-// boundSlice: a side slice along one warp end. o: { mode 'sw' | 'dw', n (insertions shown), d (insertion
-// spacing in ONE plane), X0, X1, z0, gap (half the face/back separation), loop { a, b, H } (dw only) }
-// Returns { svg, faceN, backN, binds }.
+// DW2 — the bound double layer (mode 2 of section 6b, the double weft of section 07), reconstructed
+// from a vendor cross-section (Eva, Dec 13: "the diagram is the reality"). The cross-section shows
+// face and back picks alternating along the band, each in its own shed: no face pick and back pick can
+// share a shed (a back end lies over one face pick and under the back picks either side). The loom
+// video shows one forked needle, both blades threaded, both inserting every cycle. Both hold if each
+// cycle opens ONE ordinary two-level shed with both blades in the same opening (no end between them),
+// laying one doubled pick, and the sheds take turns: a face shed, then a back shed.
+// Six ends make one repeat of four picks, in three pairs (each pair the same path, half a repeat apart):
+//  A · face ends: weave the face picks one over, one under; always over the back picks.
+//  B · back ends: always under the back picks; up over every other face pick, right through both layers.
+//  C · binding ends: over two picks, under the next two: right through both layers.
+// How many strands one pick holds (two hairpins, four strands, as drawn) is our reading: unconfirmed.
 // ------------------------------------------------------------------------------------------------
-export function boundSlice(o) {
-  const X0 = o.X0 ?? 40, X1 = o.X1 ?? 480, z0 = o.z0 ?? 100, d = o.d, r = 3.4, A = r + 2.4;
-  const dw = o.mode === 'dw', g = dw ? (o.gap ?? 9) : 0;
+export const DW2_PICK = k => (pm(k, 2) === 0 ? 'F' : 'B');            // cycle 0 opens a face shed
+const dw2R = k => pm(k + 1, 4);                                        // the cross-section's repeat starts on a back pick
+export const DW2_ENDS = [                                              // over the pick (1) or under it (0), repeat order back, face, back, face
+  { id: 'A1', kind: 'A', over: [1, 1, 1, 0] }, { id: 'B1', kind: 'B', over: [0, 0, 0, 1] }, { id: 'C1', kind: 'C', over: [1, 1, 0, 0] },
+  { id: 'A2', kind: 'A', over: [1, 0, 1, 1] }, { id: 'B2', kind: 'B', over: [0, 1, 0, 0] }, { id: 'C2', kind: 'C', over: [0, 0, 1, 1] },
+];
+export const dw2Over = (e, k) => e.over[dw2R(k)] === 1;
+export const DW2_KINDS = {
+  A: { name: 'face end', names: 'face ends', dash: '', w: 1.7, info: 'weaves the face picks, over one and under the next, and always lies over the back picks.' },
+  B: { name: 'back end', names: 'back ends', dash: '5 2.5', w: 1.5, info: 'always lies under the back picks, and rises over every other face pick, right through both layers.' },
+  C: { name: 'binding end', names: 'binding ends', dash: '1.4 2.2', w: 2.0, info: 'goes over two picks and under the next two: right through both layers, tying them into one band.' },
+};
+// the end at warp position i (the repeat across the width)
+export const dw2EndAt = i => DW2_ENDS[pm(i, 6)];
+// a doubled pick in a slice: the upper blade's hairpin (plum, two legs) over the lower blade's (indigo)
+const DW2_DZ = 2.7, DW2_R = 2.5;
+function dw2Slice(o) {
+  const X0 = o.X0 ?? 40, X1 = o.X1 ?? 480, z0 = o.z0 ?? 100, d = o.d, g = o.gap ?? 9, n = o.n ?? Infinity, k0 = o.k0 ?? 0;   // k0: the cycle the first pick drawn belongs to
   const nIns = Math.floor((X1 - X0 - S) / d) + 1;
-  const loop = dw && o.loop ? o.loop : null;
-  const lift = x => (loop && x > loop.xa && x < loop.xb ? -loop.H * Math.sin(Math.PI * (x - loop.xa) / (loop.xb - loop.xa)) : 0);
+  const loop = o.loop || null;
+  const inLoop = x => loop && x > loop.xa && x < loop.xb;
+  const lift = x => (inLoop(x) ? -loop.H * Math.sin(Math.PI * (x - loop.xa) / (loop.xb - loop.xa)) : 0);
+  const row = k => (DW2_PICK(k0 + k) === 'F' ? z0 - g : z0 + g);
+  const xc = k => X0 + k * d + S / 2;
+  const zc = k => row(k) + (DW2_PICK(k0 + k) === 'F' ? lift(xc(k)) : 0);
   let b = '', faceN = 0, backN = 0, binds = 0;
-  const planes = dw ? [{ k: 'F', z: z0 - g, off: 0, wid: 1 }, { k: 'B', z: z0 + g, off: 0, wid: 2 }] : [{ k: 'S', z: z0, off: 0, wid: 1 }];
-  const shown = (pl, i) => (o.n == null ? true : i < o.n);   // one insertion lays a face AND a back pick
-  // warp ends: per plane, the cut end (solid) and the end beside it (dashed, behind)
-  for (const pl of planes) {
-    const isF = pl.k !== 'B';
-    for (const behind of dw ? [0] : [1, 0]) {   // double weft: the end behind is left out, it only clutters
-      const pts = [[X0 - 22, pl.z]];
-      for (let i = 0; i < nIns; i++) {
-        const x = X0 + pl.off + i * d + S / 2, ph = (i + behind) % 2 === 0 ? -1 : 1;
-        if (x > X1) break;
-        const lz = isF ? lift(x) : 0;
-        pts.push([x - d / 2 + 0.01, pl.z + (isF ? lift(x - d / 2) : 0)]);
-        pts.push([x, pl.z + lz + ph * A]);
+  // the six ends of one repeat, drawn together as a construction cross-section draws them: each end runs
+  // on its own over-level (above the face picks) or under-level (below the back picks), stepping between
+  // picks, nested so none hides another (innermost B2, outermost A1, as in the source). In a woven loop
+  // the face ends stay with the lifted face picks and the back and binding ends with the base.
+  const NEST = { B2: 0, A2: 1, C2: 2, C1: 3, B1: 4, A1: 5 }, step = o.endStep ?? 5.5, clr = DW2_DZ + DW2_R + 4;
+  DW2_ENDS.forEach(e => {
+    const K = DW2_KINDS[e.kind], jn = NEST[e.id], top = z0 - g - clr - jn * step, bot = z0 + g + clr + jn * step;
+    const at = [];
+    for (let k = 0; k < nIns; k++) {
+      const x = xc(k); if (x > X1) break;
+      const F = DW2_PICK(k0 + k) === 'F', ov = dw2Over(e, k0 + k);
+      if (loop && inLoop(x)) {
+        if (e.kind === 'A' && !F) continue;
+        if (e.kind !== 'A' && F) continue;
+        if (e.kind === 'A') at.push([x, zc(k) + (ov ? -(clr + jn * 1.5) : clr + jn * 1.5)]);
+        else at.push([x, ov ? z0 + g - clr - jn * 1.5 : bot]);
+        continue;
       }
-      pts.push([X1 + 18, pl.z]);
-      b += warpPath(pts, { w: behind ? 1.1 : 1.7, op: behind ? 0.5 : null, dash: behind ? '3 2.5' : '', data: `data-warp="${pl.k}${behind ? '-behind' : ''}"` });
+      at.push([x, ov ? top : bot]);
     }
-  }
-  // binding warp (dw): over a face pick, down between the layers, under a back pick, back up
-  if (dw) {
-    const pts = [[X0 - 22, z0]];
-    for (let i = 0; i < nIns; i++) {
-      const xf = X0 + i * d + S / 2, xb = xf;
-      if (xf > X1) break;
-      const inLoop = loop && xf > loop.xa - d && xf < loop.xb + d;
-      if (i % 4 === 0 && !inLoop) { pts.push([xf, z0 - g - A]); binds++; }
-      else if (i % 4 === 2 && !inLoop) pts.push([xb, z0 + g + A]);
-      else pts.push([xf, z0 + (inLoop ? g * 0.4 : 0)]);
+    const dx = (jn - 2.5) * 1.6, pts = [[X0 - 12, at[0][1]]];
+    if (o.idLabels !== false) b += txt(X0 - 15, at[0][1] + 2.6, e.id, { size: 7, anchor: 'end', fill: COL.ink2 });
+    for (let q = 0; q < at.length; q++) {
+      if (q > 0 && at[q][1] !== at[q - 1][1]) { const xm = (at[q - 1][0] + at[q][0]) / 2 + dx; pts.push([xm, at[q - 1][1]], [xm, at[q][1]]); }
+      pts.push(at[q]);
     }
-    pts.push([X1 + 18, z0]);
-    b += warpPath(pts, { w: 2.4, dash: '6 3', data: 'data-warp="bind"' });
-  }
-  // the picks, as hairpin pairs, in insertion order
-  for (const pl of planes) for (let i = 0; i < nIns; i++) {
-    const x = X0 + pl.off + i * d;
-    if (x + S > X1 || !shown(pl, i)) continue;
-    const z = pl.z + (pl.k !== 'B' ? lift(x + S / 2) : 0);
-    for (const xx of [x, x + S]) b += dot(xx, z, pl.wid, { r, data: `data-plane="${pl.k}"` });
-    if (pl.k === 'B') backN++; else faceN++;
+    pts.push([X1 + 18, at[at.length - 1][1]]);
+    const d2 = 'M' + pts.map(p2 => `${f1(p2[0])},${f1(p2[1])}`).join(' L');
+    b += `<path d="${d2}" fill="none" stroke="${WARP}" stroke-width="${K.w}" stroke-linejoin="round" stroke-linecap="round"${K.dash ? ` stroke-dasharray="${K.dash}"` : ''} data-warp="${e.id}" data-kind="${e.kind}"/>`;
+  });
+  // the picks, in insertion order: each a doubled pick, two hairpins, face and back in turn
+  for (let k = 0; k < nIns; k++) {
+    const x = X0 + k * d; if (x + S > X1 || k >= n) continue;
+    const F = DW2_PICK(k0 + k) === 'F', z = zc(k), pl = F ? 'F' : 'B';
+    for (const xx of [x, x + S]) {
+      b += dot(xx, z - DW2_DZ, 1, { r: DW2_R, data: `data-plane="${pl}" data-pick="${k0 + k}"` });
+      b += dot(xx, z + DW2_DZ, 2, { r: DW2_R, data: `data-plane="${pl}" data-pick="${k0 + k}"` });
+    }
+    if (F) faceN++; else backN++;
+    // a pick where a binding end crosses from one side of the cloth to the other
+    if (k > 0 && DW2_ENDS.some(e => e.kind === 'C' && dw2Over(e, k0 + k) !== dw2Over(e, k0 + k - 1))) binds++;
   }
   return { svg: b, faceN, backN, binds, nIns };
 }
 
 // ------------------------------------------------------------------------------------------------
-// §07 · ANIMATION 4 — one plane or two. Insertions appear in order; single weft fills one plane,
-// double weft lays a face pick and a back pick together, one over the other. Density, the face from above, two qualitative gauges, and a
-// woven loop (double weft only: one weft makes the loop, the other keeps weaving the strap).
+// boundSlice: a side slice along the warp. o: { mode 'sw' | 'dw', n (insertions shown), d (the spacing
+// of one insertion's pick along the band), X0, X1, z0, gap (dw: half the face/back separation),
+// loop { xa, xb, H } (dw only) }. Double weft draws the six ends of the DW2 repeat together.
+// Returns { svg, faceN, backN, binds }.
+// ------------------------------------------------------------------------------------------------
+export function boundSlice(o) {
+  if (o.mode === 'dw') return dw2Slice(o);
+  const X0 = o.X0 ?? 40, X1 = o.X1 ?? 480, z0 = o.z0 ?? 100, d = o.d, r = 3.4, A = r + 2.4;
+  const nIns = Math.floor((X1 - X0 - S) / d) + 1;
+  let b = '', faceN = 0;
+  // warp ends: the cut end (solid) and the end beside it (dashed, behind)
+  for (const behind of [1, 0]) {
+    const pts = [[X0 - 22, z0]];
+    for (let i = 0; i < nIns; i++) {
+      const x = X0 + i * d + S / 2, ph = (i + behind) % 2 === 0 ? -1 : 1;
+      if (x > X1) break;
+      pts.push([x - d / 2 + 0.01, z0]);
+      pts.push([x, z0 + ph * A]);
+    }
+    pts.push([X1 + 18, z0]);
+    b += warpPath(pts, { w: behind ? 1.1 : 1.7, op: behind ? 0.5 : null, dash: behind ? '3 2.5' : '', data: `data-warp="S${behind ? '-behind' : ''}"` });
+  }
+  // the picks, as hairpin pairs, in insertion order
+  for (let i = 0; i < nIns; i++) {
+    const x = X0 + i * d;
+    if (x + S > X1 || (o.n != null && i >= o.n)) continue;
+    for (const xx of [x, x + S]) b += dot(xx, z0, 1, { r, data: 'data-plane="S"' });
+    faceN++;
+  }
+  return { svg: b, faceN, backN: 0, binds: 0, nIns };
+}
+
+// ------------------------------------------------------------------------------------------------
+// §07 · ANIMATION 4 — one plane or two. Insertions appear in order; single weft fills one plane;
+// double weft (the DW2 model) lays one doubled pick per insertion, face and back in turn. Density, the
+// face from above, two qualitative gauges, and a woven loop (double weft only: the face layer leaves
+// the strap while the back layer keeps weaving the base).
 // ------------------------------------------------------------------------------------------------
 const DENS = [null, 34, 29, 25, 21, 17];          // insertion spacing in one plane, by density level 1–5
 export const planeTraits = (mode, lv) => {
@@ -109,26 +174,26 @@ function mountPlanes(root) {
   slice.setAttribute('viewBox', '0 0 520 200'); face.setAttribute('viewBox', '0 0 240 206');
   const render = t => {
     const lv = +dens.value, d = DENS[lv], dw = mode === 'dw';
-    const X0 = 60, X1 = 500, perPlane = Math.floor((X1 - X0 - S) / d) + 1, total = perPlane;
+    const X0 = dw ? 86 : 60, X1 = 500, perPlane = Math.floor((X1 - X0 - S) / d) + 1, total = perPlane;
     const n = Math.min(total, Math.floor(ease(clamp(t * 1.15)) * (total + 0.999)));
     const lp = dw && loop ? { xa: X0 + 3 * d, xb: X0 + 3 * d + 5.5 * d, H: 40 } : null;
-    const r = boundSlice({ mode, n, d, X0, X1, z0: 118, gap: 16, loop: lp });
+    const r = boundSlice({ mode, n, d, X0, X1, z0: 118, gap: 16, loop: lp, idLabels: false });
     let b = r.svg;
-    // weft needles seen end-on, left of the cloth; the active one is ink
-    const needles = dw ? [[118 - 16, 0], [118 + 16, 1]] : [[118, 0]];
+    // weft needles seen end-on, left of the cloth
+    const needles = dw ? [[118 - 5, 0], [118 + 5, 1]] : [[118, 0]];
     for (const [z, k] of needles) b += `<rect x="14" y="${f1(z - 2.4)}" width="18" height="4.8" rx="1.6" fill="${COL.ink2}" data-part="needle-${k + 1}"/>`;
-    // (double weft: the two blades are one forked needle, joined behind the shed)
-    if (dw) b += `<path d="M14,${f1(118 - 16)} H8 V${f1(118 + 16)} H14" fill="none" stroke="${COL.ink2}" stroke-width="2.4" data-part="fork"/>`;
-    b += txt(10, needles[0][0] - 10, dw ? 'one forked needle, two blades' : 'weft needle', { size: 9, fill: COL.ink2 });
+    // (double weft: the two blades are one forked needle, joined behind the shed, both in one opening)
+    if (dw) b += `<path d="M14,${f1(118 - 5)} H8 V${f1(118 + 5)} H14" fill="none" stroke="${COL.ink2}" stroke-width="2.4" data-part="fork"/>`;
+    if (dw) ['forked needle:', 'both blades', 'in one shed'].forEach((t2, q) => { b += txt(4, needles[0][0] - 34 + q * 9.5, t2, { size: 8, fill: COL.ink2 }); });
+    else b += txt(10, needles[0][0] - 10, 'weft needle', { size: 9, fill: COL.ink2 });
     // labels: the planes and the warp systems
     const lab = (x, y, s, a = 'start', f = COL.dim) => txt(x, y, s, { size: 9, anchor: a, fill: f });
     if (dw) {
-      b += lab(X1, 118 - 16 - 16, 'face picks (weft 1) &middot; face warp', 'end') + lab(X1, 118 + 16 + 24, 'back picks (weft 2) &middot; back warp', 'end');
-      b += lab(X0, 196, 'binding warp (dashed) crosses between the layers and locks them', 'start', COL.ink2);
+      b += lab(60, 184, 'face and back picks in turn &middot; each doubled: plum upper blade, indigo lower', 'start', COL.ink2) + lab(60, 196, 'face ends solid &middot; back ends dashed &middot; binding ends dotted (all petrol)', 'start', COL.ink2);
     } else {
       b += lab(X1, 118 - 26, 'every pick in ONE plane', 'end') + lab(X0, 196, 'the warp interlaces up and down around that one plane', 'start', COL.ink2);
     }
-    if (lp) b += lab((lp.xa + lp.xb) / 2, 118 - 16 - lp.H - 14, 'woven loop: face weft + face warp leave the strap', 'middle', COL.ink2);
+    if (lp) b += lab((lp.xa + lp.xb) / 2, 118 - 16 - lp.H - 14, 'woven loop: the face picks and face ends leave the strap', 'middle', COL.ink2);
     b += lab(X0, 18, `&larr; first insertion`, 'start') + lab(X1, 18, `${n} of ${total} insertions`, 'end', COL.ink2);
     slice.innerHTML = b;
     // the face from above (warp along x, picks across), and the two gauges
@@ -150,9 +215,9 @@ function mountPlanes(root) {
     const dTxt = ['', 'low', 'low', 'medium', 'high', 'high'][lv];
     let s;
     if (!dw) s = `<b>Single weft, ${dTxt} density.</b> One needle, one plane of picks. The weft is less densely packed, so the surface comes out a little fuzzy and less refined, but the band stretches more than a double-weft one would.`;
-    else s = `<b>Double weft, ${dTxt} density.</b> One forked needle, two blades: every insertion lays a face pick and a back pick together, one over the other. Two planes of picks pack more weft into each centimetre: a crisper, more defined surface and somewhat less stretch. The binding warp is what makes the two layers one band.`;
+    else s = `<b>Double weft, ${dTxt} density.</b> One forked needle, two blades, both in one shed: every insertion lays one doubled pick, the two blades' yarns side by side, and the sheds take turns, face then back. Two planes of doubled picks pack more weft into each centimetre: a crisper, more defined surface and somewhat less stretch. The back and binding ends, which pass right through both layers, make the two layers one band.`;
     if (loop && !dw) s += `<br><b>Woven loop: not with single weft.</b> All the picks are in one plane, so there is no second weave to keep the strap going while a loop leaves it.`;
-    else if (loop) s += `<br><b>Woven loop:</b> one weft and the face warp leave the strap and come back; the other weft keeps weaving the base. This is why loops need double weft: the loop is its own independent weave.`;
+    else if (loop) s += `<br><b>Woven loop:</b> the face picks and the face ends leave the strap and come back; the back picks, with the back and binding ends, keep weaving the base. This is why loops need double weft: the loop is its own independent weave.`;
     out.innerHTML = s + `<br><span class="km-dim">Illustrative: the drawing is not to scale and the gauges carry no numbers.</span>`;
     if (scrub && document.activeElement !== scrub) scrub.value = String(Math.round(t * 1000));
     registry.planesState = { mode, lv, n, total, faceN: r.faceN, backN: r.backN, binds: r.binds, loop, loopDrawn: !!lp, ...tr };
@@ -421,36 +486,34 @@ function mountTaper(root) {
 }
 
 // ------------------------------------------------------------------------------------------------
-// §06 · Animation 2, mode 2 — bound double layer, front view: face ends (○) between top and middle,
-// back ends (□) between middle and bottom, binding ends (◇) crossing top ↔ bottom; the two blades of
-// the one forked needle insert together, every cycle: a three-level shed.
+// §06 · Animation 2, mode 2 — bound double layer, front view: face ends (○), back ends (□) and
+// binding ends (◇), each at the top or the bottom of ONE two-level shed; the two blades of the one
+// forked needle go into that one opening together, every cycle.
 // ------------------------------------------------------------------------------------------------
 export function boundFront(st, L, o = {}) {
-  const Z0 = o.Z0 ?? 70, H = o.H ?? 30, X = i => L.x0 + i * L.P;
+  // reading (b): ONE ordinary two-level shed per cycle, both blades of the forked needle in the same
+  // opening, no end between them; the shed is a face shed or a back shed, in turn (the DW2 block)
+  const Z0 = o.Z0 ?? 70, H = o.H ?? 30, X = i => L.x0 + i * L.P, gB = 6;
+  const kind = DW2_PICK(st.g) === 'F' ? 'face' : 'back';
   let b = '';
-  for (const [z, s2] of [[Z0 - H, 'top'], [Z0, 'middle'], [Z0 + H, 'bottom']]) b += `<path d="M${L.x0 - 24},${z} H${L.xLast + 14}" stroke="${COL.line}" stroke-dasharray="2 4"/>` + txt(L.xLast + 18, z + 3, s2, { size: 9 });
-  // the two blades of ONE forked needle: both go in every cycle, one in each half of the three-level shed
+  for (const [z, s2] of [[Z0 - H, 'top'], [Z0 + H, 'bottom']]) b += `<path d="M${L.x0 - 24},${z} H${L.xLast + 14}" stroke="${COL.line}" stroke-dasharray="2 4"/>` + txt(L.xLast + 18, z + 3, s2, { size: 9 });
+  b += txt(4, Z0 - H - 14, `this cycle: a ${kind} shed, both blades in one opening`, { size: 9, fill: COL.ink2 }) + `<g data-shed="${kind}"></g>`;
+  // the two blades of ONE forked needle, both in the one opening, every cycle
   const xe = st.caught ? L.xR : Math.min(st.tip.x, L.xR);
   for (const lev of [0, 1]) {
-    const zc = Z0 + (lev === 0 ? -H / 2 : H / 2), w = WEFT[lev === 0 ? 1 : 2];
+    const zc = Z0 + (lev === 0 ? -gB : gB), w = WEFT[lev === 0 ? 1 : 2];
     if (st.hairpin && st.legs2 < L.F - 1 && xe > L.xl) b += `<path d="M${L.xl},${f1(zc + 2)} H${f1(xe)}" stroke="${w.color}" stroke-width="2.6"${w.dash ? ` stroke-dasharray="${w.dash}"` : ''} data-weft-line="${w.id}"/>`;
     b += `<path d="M2,${f1(zc - 2)} H${f1(st.xt)}" stroke="${COL.ink2}" stroke-width="3.4" stroke-linecap="round" data-part="needle-${lev + 1}"/>`;
-    b += txt(4, zc - 7, lev === 0 ? 'upper blade · face' : 'lower blade · back', { size: 9, fill: COL.ink2 });
+    b += txt(4, zc + (lev === 0 ? -7 : 13), lev === 0 ? 'upper blade · weft 1' : 'lower blade · weft 2', { size: 9, fill: COL.ink2 });
   }
   // the bridge that joins the two blades, behind the shed
-  b += `<path d="M2,${f1(Z0 - H / 2 - 2)} V${f1(Z0 + H / 2 - 2)}" stroke="${COL.ink2}" stroke-width="3" data-part="fork"/>`;
-  const bz = (((st.n % 4) + 4) % 4);   // the binding warp: over the face pick, middle, under the back pick, middle
+  b += `<path d="M2,${f1(Z0 - gB - 2)} V${f1(Z0 + gB - 2)}" stroke="${COL.ink2}" stroke-width="3" data-part="fork"/>`;
   for (let i = 0; i < L.N; i++) {
-    const bind = i % 4 === 1, up = st.up(i, st.g) ? -1 : 1;
-    if (bind) {
-      const z = Z0 + (bz === 0 ? -H : bz === 2 ? H : 0) * st.o * 0.95;
-      b += `<path d="M${X(i)},${f1(z - 4.4)} l4.4,4.4 l-4.4,4.4 l-4.4,-4.4Z" fill="${COL.bg}" stroke="${WARP}" stroke-width="1.3" stroke-dasharray="2 1.2" data-end="b"/>`;
-    } else {
-      // face ends: top or middle; back ends: middle or bottom (both open every cycle)
-      const zf = Z0 - H / 2 + up * (H / 2) * st.o, zb = Z0 + H / 2 + up * (H / 2) * st.o;
-      b += `<circle cx="${X(i)}" cy="${f1(zf)}" r="3.6" fill="${COL.bg}" stroke="${WARP}" stroke-width="1.3" data-end="u"/>`;
-      b += `<rect x="${X(i) - 3.3}" y="${f1(zb - 3.3)}" width="6.6" height="6.6" fill="${COL.bg}" stroke="${WARP}" stroke-width="1.3" data-end="l"/>`;
-    }
+    const e = dw2EndAt(i), z = Z0 + (dw2Over(e, st.g) ? -H : H) * st.o, x = X(i);
+    const dsh = e.kind === 'C' ? ' stroke-dasharray="2 1.2"' : '', a = ` fill="${COL.bg}" stroke="${WARP}" stroke-width="1.3"${dsh} data-end="${e.kind}" data-end-id="${e.id}"`;
+    if (e.kind === 'A') b += `<circle cx="${x}" cy="${f1(z)}" r="3.6"${a}/>`;
+    else if (e.kind === 'B') b += `<rect x="${x - 3.3}" y="${f1(z - 3.3)}" width="6.6" height="6.6"${a}/>`;
+    else b += `<path d="M${x},${f1(z - 4.4)} l4.4,4.4 l-4.4,4.4 l-4.4,-4.4Z"${a}/>`;
   }
   return b;
 }
