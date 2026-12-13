@@ -52,7 +52,7 @@
         <li><b>2-bed (V-bed) flat:</b> two straight beds facing each other. It makes flat panels, simple tubes, shaped pieces and spacer fabrics.</li>
         <li><b>4-bed (X-bed) flat:</b> a V-bed with two more beds stacked on top. It makes whole garments as several tubes at once, at full needle density.</li>
       </ul>
-      <p>All three are weft knitters, with one yarn crossing the needles. Section 15 sets them beside warp knitting, where every needle has a yarn of its own.</p>
+      <p>All three are weft knitters, with one yarn crossing the needles. Section 16 sets them beside warp knitting, where every needle has a yarn of its own.</p>
       <p class="km-summary__sub">Each section assumes only what came before it, and the needle drawn in section 02 is the needle that does everything after it. Builds on <a href="textile-101.html#weft-warp-knit">Textile 101 &mdash; Weft vs. Warp Knitting</a>.</p>
     </div>
 
@@ -955,10 +955,67 @@
     </div>
   </section>
 
+  <!-- ================= 15 · WHAT GOES WRONG ================= -->
+  <section class="tx-topic" id="faults">
+    <div class="tx-topic-head">
+      <h2><span class="km-n">15</span>What Goes Wrong</h2>
+      <div class="tx-topic-copy">
+        <p>Most knitting faults are one of the mechanisms above, failing. Here are six, each tied to the part of the page that explains it. &ldquo;Show it&rdquo; stops that animation at the moment where the fault would happen and takes you there.</p>
+      </div>
+    </div>
+
+    <div class="km-fig km-faults" data-km="faults">
+      <article class="km-fault" data-fault="ladder">
+        <h3 class="km-fault__h">A dropped stitch runs a ladder</h3>
+        <p>If a needle lets go of its old loop without catching a new one, the stitch drops<sup class="km-fn"><a href="#n-123">123</a></sup>. The loops below it then come undone one after another down the wale. This is laddering<sup class="km-fn"><a href="#n-123">123</a></sup>. One maker&rsquo;s manual lists the usual causes: a broken needle or jack, the wrong stitch size, a failed transfer, or the wrong tension (for stitches dropped at the edge)<sup class="km-fn"><a href="#n-123">123</a></sup>.</p>
+        <figure class="km-fault__fig"><svg data-fault-sw role="img" aria-label="Jersey with wale 3 missing for three courses: the yarn of each course runs straight across the gap, highlighted, like the rungs of a ladder; above, the needle catches the yarn again and the wale restarts."></svg><figcaption data-fault-warn></figcaption></figure>
+        <p class="km-fault__mech">Mechanism: the knock-over, Animation 1 (section 02).</p>
+        <button type="button" class="km-btn" data-fault-show>Show it</button>
+      </article>
+
+      <article class="km-fault" data-fault="stack">
+        <h3 class="km-fault__h">Too many loops on one needle</h3>
+        <p>Every tuck, and every loop moved onto a neighbour, adds a loop to a needle&rsquo;s hook. When the needle next knits, the new loop has to go through all of them<sup class="km-fn"><a href="#n-124">124</a></sup>. MIT&rsquo;s notes on one machine: two loops are safe, three can fail depending on the tension, and more than three are likely to fail<sup class="km-fn"><a href="#n-124">124</a></sup>. Spencer gives up to four successive tucks before the yarn breaks or the needle is damaged, and says the limit depends on the machine, the hook size, the yarn and the take-down tension<sup class="km-fn"><a href="#n-124">124</a></sup>.</p>
+        <figure class="km-fault__fig"><svg data-fault-sw role="img" aria-label="Jersey where needle 3 tucks three courses running, highlighted, so its hook holds four loops before the next knit."></svg><figcaption data-fault-warn></figcaption></figure>
+        <p class="km-fault__mech">Mechanism: stacked loops, section 09.</p>
+        <button type="button" class="km-btn" data-fault-show>Show it</button>
+      </article>
+
+      <article class="km-fault" data-fault="lift">
+        <h3 class="km-fault__h">Yarn lifting at a short-row edge</h3>
+        <p>In short rows, the held loops at the boundary are stretched the most<sup class="km-fn"><a href="#n-125">125</a></sup>. There, MIT notes, the tension &ldquo;tends to make the yarn accumulate and raise on the bed, which can lead to failed stitches&rdquo;. Their remedy is the presser plate, which pushes the yarn down<sup class="km-fn"><a href="#n-125">125</a></sup>. Sinkers do the same job of keeping the old loops from rising with the needles<sup class="km-fn"><a href="#n-125">125</a></sup>.</p>
+        <figure class="km-fault__fig"><svg data-fault-sw role="img" aria-label="Short rows: needles 4 to 6 hold their loops, highlighted and stretched, while needles 1 to 3 knit three courses."></svg><figcaption data-fault-warn></figcaption></figure>
+        <p class="km-fault__mech">Mechanism: holding, Animation 3 (section 03).</p>
+        <button type="button" class="km-btn" data-fault-show>Show it</button>
+      </article>
+
+      <article class="km-fault" data-fault="takedown">
+        <h3 class="km-fault__h">No take-down</h3>
+        <p>Take-down keeps the fabric under tension while the needle descends and the old stitch drops off<sup class="km-fn"><a href="#n-126">126</a></sup>. Something has to hold the old loops down while the needles rise. Otherwise, Spencer writes, they ride up and stay on the latches<sup class="km-fn"><a href="#n-125">125</a></sup>. Uneven take-down does harm too: held wales get too much tension and busy wales too little<sup class="km-fn"><a href="#n-126">126</a></sup>.</p>
+        <p class="km-fault__mech">Mechanism: Animation 1 with the take-down switched off (section 02). &ldquo;Show it&rdquo; switches it off.</p>
+        <button type="button" class="km-btn" data-fault-show>Show it</button>
+      </article>
+
+      <article class="km-fault" data-fault="carrier">
+        <h3 class="km-fault__h">A carrier in the path of a needle</h3>
+        <p>MIT&rsquo;s notes: &ldquo;a carrier cannot be somewhere where a needle is triggered&rdquo;<sup class="km-fn"><a href="#n-127">127</a></sup>. Carriers can also hit each other: one maker&rsquo;s software warns when two carriers set on one rail would collide, and its processing can relocate a carrier to avoid it<sup class="km-fn"><a href="#n-127">127</a></sup>.</p>
+        <p class="km-fault__mech">Mechanism: parked carriers, Animation 4 in intarsia (section 06).</p>
+        <button type="button" class="km-btn" data-fault-show>Show it</button>
+      </article>
+
+      <article class="km-fault" data-fault="knot">
+        <h3 class="km-fault__h">A knot reaching the hook</h3>
+        <p>A lump in the yarn can get stuck in a needle or a carrier (one maker&rsquo;s manual says so of fancy yarns)<sup class="km-fn"><a href="#n-128">128</a></sup>. Knots are watched for at the top of the yarn path: one maker puts its knot sensor on the top yarn control unit, another lists knot detection under its top tension<sup class="km-fn"><a href="#n-128">128</a></sup>. On the second maker&rsquo;s machines a large knot stops the machine. A small one is knitted at a set knot speed for up to nine courses, and then the machine goes back to its set speed<sup class="km-fn"><a href="#n-128">128</a></sup>.</p>
+        <p class="km-fault__mech">Mechanism: the yarn path and its top tension unit (section 07).</p>
+        <button type="button" class="km-btn" data-fault-show>Show it</button>
+      </article>
+    </div>
+  </section>
+
   <!-- ================= 10 · WARP KNITTING ================= -->
   <section class="tx-topic" id="warp">
     <div class="tx-topic-head">
-      <h2><span class="km-n">15</span>Warp Knitting: A Yarn for Every Needle</h2>
+      <h2><span class="km-n">16</span>Warp Knitting: A Yarn for Every Needle</h2>
       <div class="tx-topic-copy">
         <p>Every machine above is a weft knitter: one yarn runs across the needles and they knit it one after another, a row at a time<sup class="km-fn"><a href="#n-41">41</a></sup>. Warp knitting turns that around. Every needle has its own yarn, from a sheet of yarns wound side by side on a beam, and all the needles knit at the same time<sup class="km-fn"><a href="#n-42">42</a></sup>.</p>
         <p>The quickest way to tell them apart is to follow one yarn. In a weft knit it takes you across the fabric, along a row<sup class="km-fn"><a href="#n-43">43</a></sup>. In a warp knit it takes you down the fabric<sup class="km-fn"><a href="#n-43">43</a></sup>, and in tricot, the stitch in the animation below, it steps from one column of loops to the next and back as it goes<sup class="km-fn"><a href="#n-44">44</a></sup>.</p>
@@ -990,7 +1047,7 @@
     <div class="km-prose">
       <p><b>Stretch.</b> Weft knits stretch and recover<sup class="km-fn"><a href="#n-45">45</a></sup>. Warp knits are flatter and less elastic<sup class="km-fn"><a href="#n-46">46</a></sup>, though Textile World lists elasticity among tricot&rsquo;s qualities<sup class="km-fn"><a href="#n-47">47</a></sup>, so the sources do not agree on this one.</p>
       <p><b>Unravelling.</b> Warp knits are not easy to unravel<sup class="km-fn"><a href="#n-48">48</a></sup>.</p>
-      <p><b>What each is used for.</b> Weft: T-shirts and leggings<sup class="km-fn"><a href="#n-47">47</a></sup>, and whole garments (section 16). Warp: lightweight fabrics, often inner wear<sup class="km-fn"><a href="#n-46">46</a></sup>; swimwear and automotive fabrics<sup class="km-fn"><a href="#n-47">47</a></sup>; lace, nets and spacer fabrics<sup class="km-fn"><a href="#n-49">49</a></sup>.</p>
+      <p><b>What each is used for.</b> Weft: T-shirts and leggings<sup class="km-fn"><a href="#n-47">47</a></sup>, and whole garments (section 17). Warp: lightweight fabrics, often inner wear<sup class="km-fn"><a href="#n-46">46</a></sup>; swimwear and automotive fabrics<sup class="km-fn"><a href="#n-47">47</a></sup>; lace, nets and spacer fabrics<sup class="km-fn"><a href="#n-49">49</a></sup>.</p>
       <p>Below, the same six needles do both. Press Play, or drag the speed down to watch one course at a time; the captions say what each part of the machine is doing.</p>
     </div>
 
@@ -1039,7 +1096,7 @@
           <tr><th>What moves the yarn</th><td>flat: the carriage&rsquo;s cams travel to and fro; circular: the cylinder turns<sup class="km-fn"><a href="#n-43">43</a></sup></td><td>guide bars that swing and shog<sup class="km-fn"><a href="#n-43">43</a></sup></td></tr>
           <tr><th>Needles used</th><td>mostly the latch needle<sup class="km-fn"><a href="#n-43">43</a></sup></td><td>bearded, latch and compound<sup class="km-fn"><a href="#n-51">51</a></sup></td></tr>
           <tr><th>The fabric</th><td>stretches and recovers<sup class="km-fn"><a href="#n-45">45</a></sup></td><td>flatter and less elastic than weft knits<sup class="km-fn"><a href="#n-46">46</a></sup>, though Textile World lists elasticity among tricot&rsquo;s qualities<sup class="km-fn"><a href="#n-47">47</a></sup>; not easy to unravel<sup class="km-fn"><a href="#n-48">48</a></sup></td></tr>
-          <tr><th>Typical uses</th><td>T-shirts, leggings<sup class="km-fn"><a href="#n-47">47</a></sup>, whole garments (section 16)</td><td>lightweight fabrics, often inner wear<sup class="km-fn"><a href="#n-59">59</a></sup>; swimwear<sup class="km-fn"><a href="#n-47">47</a></sup>; lace, nets, spacer fabrics<sup class="km-fn"><a href="#n-49">49</a></sup></td></tr>
+          <tr><th>Typical uses</th><td>T-shirts, leggings<sup class="km-fn"><a href="#n-47">47</a></sup>, whole garments (section 17)</td><td>lightweight fabrics, often inner wear<sup class="km-fn"><a href="#n-59">59</a></sup>; swimwear<sup class="km-fn"><a href="#n-47">47</a></sup>; lace, nets, spacer fabrics<sup class="km-fn"><a href="#n-49">49</a></sup></td></tr>
         </tbody>
       </table>
     </div>
@@ -1048,7 +1105,7 @@
   <!-- ================= 11 · EXAMPLES ================= -->
   <section class="tx-topic" id="examples">
     <div class="tx-topic-head">
-      <h2><span class="km-n">16</span>Examples: Things Knit on Each Machine</h2>
+      <h2><span class="km-n">17</span>Examples: Things Knit on Each Machine</h2>
       <div class="tx-topic-copy">
         <p>One card per object: what it is, and how the machine makes it. Line drawings only; the dashed frames are kept for photographs of real samples.</p>
       </div>
@@ -1088,7 +1145,7 @@
   <!-- ================= 11 · READING A SPEC ================= -->
   <section class="tx-topic" id="reading-a-spec">
     <div class="tx-topic-head">
-      <h2><span class="km-n">17</span>Reading a Machine Spec</h2>
+      <h2><span class="km-n">18</span>Reading a Machine Spec</h2>
       <div class="tx-topic-copy">
         <p>One spec block, decoded line by line. The values are from the Shima Seiki MACH2XS listing<sup class="km-fn"><a href="#n-65">65</a></sup>; the meaning of each line applies to any flat machine.</p>
       </div>
@@ -1127,7 +1184,7 @@
   <!-- ================= 12 · GLOSSARY ================= -->
   <section class="tx-topic" id="glossary">
     <div class="tx-topic-head">
-      <h2><span class="km-n">18</span>Glossary</h2>
+      <h2><span class="km-n">19</span>Glossary</h2>
       <div class="tx-topic-copy">
         <p>Every term on this page. In the text above, a term with a dotted underline shows its definition on hover, focus or tap.</p>
       </div>
@@ -1162,6 +1219,8 @@
       <div><dt data-term="needleloop" data-match="needle loops|needle loop">needle loop</dt><dd>The top of a loop, the part that sat in the hook.</dd></div>
       <div><dt data-term="sinkerloop" data-match="sinker loops|sinker loop">sinker loop</dt><dd>The bottom of a loop, the bit of yarn that connects one loop to the next across a course.</dd></div>
       <div><dt data-term="sinker" data-match="sinkers|sinker">sinker</dt><dd>A thin plate between needles that holds the fabric down at the knock-over line while the needle rises.</dd></div>
+      <div><dt data-term="dropstitch" data-match="dropped stitch|drop stitch|stitch drops">dropped stitch</dt><dd>A needle lets go of its old loop without catching a new one; the loops below then come undone down the wale. Section 15.</dd></div>
+      <div><dt data-term="ladder" data-match="ladder">ladder</dt><dd>The gap a dropped stitch leaves running down a wale, crossed by the bare yarn of each course like rungs.</dd></div>
       <div><dt data-term="takedown" data-match="take-down|takedown">take-down</dt><dd>Rollers or a comb below the beds that pull the finished fabric away, so old loops stay low.</dd></div>
       <div><dt data-term="presser" data-match="stitch presser">stitch presser</dt><dd>A wire or plate in the carriage that presses on the old loops so they don&rsquo;t rise with the needle.</dd></div>
       <div><dt data-term="gripper" data-match="yarn grippers|yarn gripper|grippers|gripper">gripper (and cutter)</dt><dd>A clamp at the edge of the needle bed that holds a carrier&rsquo;s yarn end until the first stitches anchor it, and grips the yarn again when the carrier goes out, so the cutter beside it can cut it. Section 12.</dd></div>
@@ -1190,7 +1249,7 @@
       <div><dt data-term="decrease" data-match="decreases|decrease|narrowing">decrease</dt><dd>Making the fabric narrower, by stacking a loop onto its neighbour.</dd></div>
       <div><dt data-term="ff" data-match="fully fashioned">fully fashioned</dt><dd>Panels knit to their shape instead of cut from yardage; they are still joined afterwards.</dd></div>
       <div><dt data-term="cutsew" data-match="cut-and-sew|cut and sewn">cut-and-sew</dt><dd>Making a garment by cutting pieces from knit yardage and sewing them together.</dd></div>
-      <div><dt data-term="wg" data-match="whole garments|whole-garment|whole garment">whole garment</dt><dd>A garment knit complete on the machine, with no sewing. Makers&rsquo; trade names for it are in section 16.</dd></div>
+      <div><dt data-term="wg" data-match="whole garments|whole-garment|whole garment">whole garment</dt><dd>A garment knit complete on the machine, with no sewing. Makers&rsquo; trade names for it are in section 17.</dd></div>
       <div><dt data-term="cylinder" data-match="cylinder">cylinder</dt><dd>The upright ring of needles in a circular machine.</dd></div>
       <div><dt data-term="dial" data-match="dial">dial</dt><dd>A flat ring of needles above the cylinder, pointing outward, for a second face.</dd></div>
       <div><dt data-term="sj" data-match="single jersey|single-jersey">single jersey</dt><dd>Fabric, or a machine, with one set of needles: a plain knit.</dd></div>
@@ -1205,7 +1264,7 @@
       <div><dt data-term="sidetension" data-match="side tension">side tension</dt><dd>The take-up arm and its tensioner at the end of the machine, on a flat machine.</dd></div>
       <div><dt data-term="spacerfab" data-match="spacer fabrics|spacer fabric|spacer">spacer fabric</dt><dd>Two knit faces held apart by a filler yarn: a 3D sandwich with air in the middle.</dd></div>
       <div><dt data-term="weftk" data-match="weft knitting|weft knits|weft knitter|weft knit">weft knitting</dt><dd>Knitting with yarn that runs across the fabric: one yarn is fed to the needles in turn and makes a course. Every machine in sections 01&ndash;11.</dd></div>
-      <div><dt data-term="warpk" data-match="warp knitting|warp knits|warp knit|warp machines|warp machine">warp knitting</dt><dd>Knitting with a separate yarn for every needle, fed from a beam; all the needles knit at once and the yarns run down the length of the fabric, in most stitches zigzagging between wales. Section 15.</dd></div>
+      <div><dt data-term="warpk" data-match="warp knitting|warp knits|warp knit|warp machines|warp machine">warp knitting</dt><dd>Knitting with a separate yarn for every needle, fed from a beam; all the needles knit at once and the yarns run down the length of the fabric, in most stitches zigzagging between wales. Section 16.</dd></div>
       <div><dt data-term="beam" data-match="warp beam|beam">beam (warp beam)</dt><dd>A large spool with many yarns wound side by side, one for each guide.</dd></div>
       <div><dt data-term="guidebar" data-match="guide bars|guide bar">guide bar</dt><dd>On a warp machine, a bar carrying a row of guides, thin plates with a hole, one yarn through each. It swings and shogs to lay the yarns round the needles.</dd></div>
       <div><dt data-term="needlebar" data-match="needle bars|needle bar">needle bar</dt><dd>On a warp machine, the bar the needles are fixed to, so they all rise and fall together.</dd></div>
@@ -1350,6 +1409,12 @@
           <li id="n-120" data-cite="Spencer pp.102–103; Stoll training p.88; Stoll EKC user guide (2 pages)">Spencer p.&nbsp;103: &ldquo;Each block of needles knits a separate coloured area (field), for which it is exclusively supplied with its own particular yarn&rdquo;; &ldquo;The yarn then passes to the course above and does not float across the backs of needle loops.&rdquo; Fig. 10.2, p.&nbsp;102: &ldquo;All carriers traverse in the same direction at a particular course.&rdquo; Stoll, training manual, p.&nbsp;88: &ldquo;the color areas are connected for example with a tuck since each area is knitted with a separate yarn carrier (= intarsia yarn carrier).&rdquo; Stoll EKC user guide, intarsia binding: tuck is the &ldquo;(default setting)&rdquo;; &ldquo;Both color fields don&rsquo;t carry out any binding = vertical opening&rdquo;. Stoll EKC user guide, intarsia yarn carriers: &ldquo;The brake is actuated and the yarn carrier is stopped at the end of the color field.&rdquo;</li>
           <li id="n-121" data-cite="Spencer pp.105, 108; Stoll training p.85">Spencer p.&nbsp;105: &ldquo;In two-colour jacquard, certain needles will be selected to knit colour A from the first feed&hellip; remaining needles being selected to knit colour B.&rdquo; p.&nbsp;108: birdseye backing is &ldquo;achieved by knitting the backing on alternate needles only and arranging for each colour to be knitted by odd backing needles at one feed and even needles at the next&rdquo;. Stoll, training manual, p.&nbsp;85, on a related backing it calls <i>twill back</i>: &ldquo;The jacquard colors are knitted racked in 1x1 on the rear needle bed.&rdquo; Other backings exist (striped, ladder); they are not drawn.</li>
           <li id="n-122" data-cite="Stoll training p.91; Spencer pp.55–56">Stoll, training manual, p.&nbsp;91: &ldquo;When plating two threads are inserted in the needle hook&rdquo;; its kinds include &ldquo;Color plating: Patterning effect&rdquo; and &ldquo;Elastane plating: Manufacturing elastic fabrics&rdquo;. Spencer p.&nbsp;56: &ldquo;The basic rule of plating is that the yarn positioned nearest to the needle head shows on the reverse side of the needle loop&rdquo;; &ldquo;It is essential to control yarn tension, angle of feed and the already-formed loops throughout the whole knitting cycle.&rdquo;</li>
+          <li id="n-123" data-cite="Spencer pp.61, 92; Kniterate manual p.59">Spencer p.&nbsp;92: &ldquo;A drop stitch fault will result if a needle releases its old loop without receiving a new one.&rdquo; p.&nbsp;61: &ldquo;If the yarn breaks, needle loops successively unmesh down a wale&hellip; this structural breakdown is termed laddering&rdquo;. Kniterate user manual v2.1.6, troubleshooting, &ldquo;Machine is dropping stitches&rdquo;: &ldquo;A needle is broken&rdquo;, &ldquo;A jack is broken&rdquo;, &ldquo;Wrong stitch size&rdquo;, &ldquo;Failed transfer&rdquo;, &ldquo;Wrong tension (for dropped stitches on the edge)&rdquo;. Underwood, thesis, on repeated transfers: they increase &ldquo;the chances of fault occurring such as dropped stitches (resulting in laddering)&rdquo;.</li>
+          <li id="n-124" data-cite="MIT CBA; Spencer p.96">MIT CBA, on the Shima Seiki SWG091N2: &ldquo;the stacked stitches will need to be knit. Our machine can only safely knit through 2 loops. 3 loops are possible but can fail depending on the tension. Beyond that number (&gt;3), the knit operation is likely to fail&rdquo;. Spencer p.&nbsp;96: &ldquo;up to four successive tucks can be accumulated before tension causes yarn rupture or needle damage.&rdquo; &ldquo;The limit is affected by machine design, needle hook size, yarn count, elasticity and fabric take-down tension&rdquo;. The two figures are for different things (loops knitted through on one machine; tucks in general), so both are given.</li>
+          <li id="n-125" data-cite="Underwood pp.47, 82 (PDF); MIT CBA; Spencer p.232">Underwood, thesis, on short rows: &ldquo;These held stitches are under the greatest amount of stress.&rdquo; MIT CBA: &ldquo;the tension at the boundary tends to make the yarn accumulate and raise on the bed, which can lead to failed stitches&rdquo;; the remedy is &ldquo;the presser plate&hellip; which automatically pushes on the yarn to enforce that it is down&rdquo;. Underwood &sect;3.3.8: &ldquo;The sinkers ensure that the knitted fabric (previous stitches) does not rise up and interfere with the knitting&rdquo;. Spencer &sect;19.11.6, p.&nbsp;232: pressing-down keeps old loops from &ldquo;rising (&lsquo;riding-up&rsquo;) and staying on the latch spoons as the needles rise&rdquo;.</li>
+          <li id="n-126" data-cite="Underwood §3.3.6; Spencer p.230">Underwood, thesis, &sect;3.3.6: take-down provides &ldquo;a tension on the fabric during the descent of the needle and the dropping off of the old stitch.&rdquo; Spencer &sect;19.9, p.&nbsp;230: &ldquo;held loops will receive excessive tension. Other wales, where more continuous knitting occurs, tend to receive insufficient tension.&rdquo;</li>
+          <li id="n-127" data-cite="MIT CBA; Stoll M1plus Additional Topics p.45">MIT CBA: &ldquo;Care must be taken to ensure the carrier do not conflict with the needles (i.e. a carrier cannot be somewhere where a needle is triggered).&rdquo; Stoll, <i>M1plus Additional Topics</i>, p.&nbsp;45: &ldquo;The specified yarn carriers can not be laid on the same rail&hellip; because the yarn carriers would collide! The Technical Processing, however, can avoid this collision by relocating the yarn carriers.&rdquo;</li>
+          <li id="n-128" data-cite="Kniterate manual; Shima Seiki MACH2X">Kniterate user manual v2.1.6, on fancy yarns: &ldquo;irregularities like lumps could get stuck in the needles or yarn feeders&rdquo;; &sect;8.6.2, &ldquo;Knot sensor on top yarn control unit&rdquo;; &ldquo;The knot sensor detects knots as the yarn passes through it.&rdquo; Shima Seiki, MACH2X specification, top tension: &ldquo;Large knots cause machine stop. Small knots cause 0-9 courses at specified knot detection speed, then automatically resume at set speed.&rdquo;</li>
         </ol>
         <h3 class="km-h3">Sources</h3>
         <ul class="km-sources__list">
@@ -1380,12 +1445,13 @@
           <li><b>Memminger-IRO</b> &mdash; MPF positive feeder (product brochure).</li>
           <li><b>Warp knitting</b> &mdash; S. Natarajan, <a href="https://ebooks.inflibnet.ac.in/hsp08/chapter/warp-knitting/" target="_blank" rel="noopener">Warp Knitting</a>, and T. Palani Rajan, <a href="https://ebooks.inflibnet.ac.in/hsp08/chapter/knitting/" target="_blank" rel="noopener">Knitting</a> and <a href="https://ebooks.inflibnet.ac.in/hsp08/chapter/weft-knitting/" target="_blank" rel="noopener">Weft Knitting</a> (INFLIBNET e-PG Pathshala); IIT Delhi, NPTEL: <a href="https://archive.nptel.ac.in/content/storage2/courses/116102005/m1-introduction/l2-knitting.htm" target="_blank" rel="noopener">knitting</a>, <a href="https://archive.nptel.ac.in/content/storage2/courses/116102008/introduction%20and%20basic%20concepts/basic%20concepts.html" target="_blank" rel="noopener">basic concepts</a>, <a href="https://archive.nptel.ac.in/content/storage2/courses/116102008/download/m7faq.pdf" target="_blank" rel="noopener">module 7 FAQ</a> (pillar and tricot lapping), <a href="https://archive.nptel.ac.in/content/storage2/courses/116102008/download/m8faq.pdf" target="_blank" rel="noopener">module 8 FAQ</a> (spacer fabric on double-bed raschel); J. Kaufmann, <a href="https://www.textileworld.com/textile-world/knitting-apparel/2015/03/the-wide-world-of-knits" target="_blank" rel="noopener">The Wide World Of Knits</a> (Textile World, 2015); Yu et al., <a href="https://www.mdpi.com/2073-4360/11/4/595/htm" target="_blank" rel="noopener"><i>Polymers</i> 11(4):595</a> (2019); US 4,411,142 (pillar on both bars makes no fabric; one-and-one &ldquo;tricot&rdquo; laps); US 4,614,095 (lapping numbers are guide positions in needle spaces).</li>
           <li><b>Karl Mayer</b> &mdash; <a href="https://www.karlmayer.com/en/products/warp-knitting/tricot-machines/hks-4-m/" target="_blank" rel="noopener">HKS 4-M</a> (tricot: 130, 180 and 210 inches plus an 8-inch extension, E28 and E32, four ground guide bars); <a href="https://www.karlmayer.com/en/products/warp-knitting/double-needle-bar-raschel-machines/" target="_blank" rel="noopener">double needle bar raschel machines</a> (spacer textiles, mainly shoes and mattresses, also automotive); <a href="https://www.karlmayer.com/en/products/warp-knitting/lace-machines/mj-921-b-and-mj-921-f/" target="_blank" rel="noopener">MJ 92/1 B</a> lace raschel (88 pattern bars, E24); <a href="https://www.karlmayer.com/en/products/warp-knitting/net-machines/rs-2-net/" target="_blank" rel="noopener">RS 2 Net</a> (264 inches, E6; tongue bar); Textile World, <a href="https://www.textileworld.com/textile-world/textile-news/2013/08/karl-mayer-hks-2-se-breaks-speed-records-for-elastic-tricot-fabric-production" target="_blank" rel="noopener">HKS 2-SE at 4,400 rpm</a> (2013).</li>
+          <li><b>What goes wrong</b> &mdash; Spencer, <i>Knitting Technology</i> (&sect;9, &sect;19); Underwood, thesis (&sect;3.3); Kniterate user manual v2.1.6 (troubleshooting); Shima Seiki MACH2X specification; Stoll, M1plus Additional Topics; MIT CBA machine knitting notes.</li>
           <li><b>Colour</b> &mdash; Stoll, <a href="https://nfc.stoll.com/faq/253492_06_train_en.pdf" target="_blank" rel="noopener">M1plus Handling and Programming</a> training (2018); Stoll EKC user guide, <a href="https://nfc.stoll.com/faq/ekc_userguide/pl-PL/9048267531.html" target="_blank" rel="noopener">intarsia binding</a> and <a href="https://nfc.stoll.com/faq/ekc_userguide/it-IT/9048217355.html" target="_blank" rel="noopener">intarsia yarn carriers</a>; Stoll, Training of Manual Flat Knitting Machine (2013); Spencer, <i>Knitting Technology</i> (&sect;6.8, &sect;10).</li>
           <li><b>Increases and floats</b> &mdash; J. McCann et al., <a href="https://www.ri.cmu.edu/publications/a-compiler-for-3d-machine-knitting" target="_blank" rel="noopener">&ldquo;A Compiler for 3D Machine Knitting&rdquo;</a>, ACM SIGGRAPH 2016; <a href="https://textiles-lab.github.io/knitout/knitout.html" target="_blank" rel="noopener">knitout specification</a> (CMU Textiles Lab); adidas AG, <a href="https://patents.google.com/patent/US11821117B2/en" target="_blank" rel="noopener">US 11,821,117 B2</a> (kickback); Stoll, <a href="https://nfc.stoll.com/faq/223788_01_train_learner_en.pdf" target="_blank" rel="noopener">Training of Manual Flat Knitting Machine</a> (2013); Kniterate <a href="https://www.kniterate.com/wp-content/uploads/2020/03/Manual_v2.1.6.spreads.pdf" target="_blank" rel="noopener">user manual v2.1.6</a>; D.&nbsp;J. Spencer, <i>Knitting Technology</i>, 3rd ed., Woodhead, 2001 (&sect;10.4, &sect;19.13); J. Underwood, <a href="https://research-repository.rmit.edu.au/articles/thesis/The_design_of_3D_shape_knitted_preforms/27579813" target="_blank" rel="noopener">The design of 3D shape knitted preforms</a>, PhD thesis, RMIT, 2009 (&sect;4.2); MIT CBA machine knitting notes.</li>
           <li><b>Start and finish</b> &mdash; Shima Seiki patents <a href="https://data.epo.org/publication-server/rest/v1.2/patents/EP2354285NWA1/document.html" target="_blank" rel="noopener">EP 2,354,285</a> (yarn holding and cutting device), <a href="https://data.epo.org/publication-server/rest/v1.2/patents/EP1380677NWA1/document.html" target="_blank" rel="noopener">EP 1,380,677</a> (set-up course; binding-off), <a href="https://data.epo.org/publication-server/rest/v1.2/patents/EP1211341NWA1/document.html" target="_blank" rel="noopener">EP 1,211,341</a> (binding-off), <a href="https://patents.google.com/patent/US5040384" target="_blank" rel="noopener">US 5,040,384</a> (set-up comb and gripper), <a href="https://patents.google.com/patent/US5063755A/en" target="_blank" rel="noopener">US 5,063,755</a> (fabric presser); Shima Seiki <a href="https://www.sutd.edu.sg/dmand/wp-content/uploads/sites/14/2025/10/Shima-Seiki-MACH-XS153.pdf" target="_blank" rel="noopener">MACH2X specification</a>; Stoll, <a href="https://nfc.stoll.com/faq/253493_02_train_en_p.pdf" target="_blank" rel="noopener">M1plus Additional Topics</a> training (2014), <a href="https://nfc.stoll.com/faq/ckc_userguide/en/10534602123.html" target="_blank" rel="noopener">CKC guide: comb take-down</a>, <a href="https://nfc.stoll.com/faq/ckc_userguide/en/9046933387.html" target="_blank" rel="noopener">CKC guide: draw thread</a>, <a href="https://software.stoll.com/m1plus/m1plusknowledgebase/en-US/8416700299.html" target="_blank" rel="noopener">M1plus knowledge base: binding-off types</a>; J. Lin, <a href="https://www.csd.cmu.edu/sites/default/files/phd-thesis/CMU-CS-24-148.pdf" target="_blank" rel="noopener">Formalizing Object Equivalence in Machine Knitting</a>, CMU PhD thesis, 2024; CMU Textiles Lab, <a href="https://textiles-lab.github.io/knitout/knitout.html" target="_blank" rel="noopener">knitout specification</a> and <a href="https://textiles.cs.cmu.edu/posts/2017/11/27/kout1/" target="_blank" rel="noopener">Knitting with Knitout, Part One</a>; Hofmann et al., <a href="https://par.nsf.gov/servlets/purl/10613534" target="_blank" rel="noopener">KODA</a> (UIST &rsquo;24) and <a href="https://par.nsf.gov/servlets/purl/10191362" target="_blank" rel="noopener">KnitPicking Textures</a> (UIST &rsquo;19); MIT CBA, <a href="https://akaspar.pages.cba.mit.edu/machine-knitting/casting.html" target="_blank" rel="noopener">casting</a>; UAL Creative Computing Institute, <a href="https://wiki.cci.arts.ac.uk/books/etextiles-lab/page/basic-skills-and-techniques" target="_blank" rel="noopener">eTextiles Lab: basic skills and techniques</a>.</li>
           <li><b>O! Jolly</b> &mdash; <a href="https://ojolly.squarespace.com/knitting/2022/a-good-tuck" target="_blank" rel="noopener">A Good Tuck</a> (tuck fabrics come out wider and shorter).</li>
         </ul>
-        <p class="muted">Original drawings throughout; no machine photographs, brochure art or logos. Maker and model names appear only in sources, in section 16 and in section 17.</p>
+        <p class="muted">Original drawings throughout; no machine photographs, brochure art or logos. Maker and model names appear only in sources, in section 17 and in section 18.</p>
       </div>
     </div>
   </section>

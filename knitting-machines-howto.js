@@ -19,7 +19,7 @@
 // A knit on a needle whose loops sit on the other bed first has them transferred over: the
 // "automatic transfer" of a front/back knit instruction. It is drawn as its own pass.
 // ================================================================================================
-import { COL, YARNS, txt, dashAttr, f1, clamp, lerp, ease, seg, nextId, makePlayer, bindPlay, load3D, reveal3D } from './knitting-machines.js';
+import { COL, YARNS, txt, dashAttr, f1, clamp, lerp, ease, seg, nextId, makePlayer, registry, bindPlay, load3D, reveal3D } from './knitting-machines.js';
 import { loopPoint, notchPath, toPath, crossings, SHAPE } from './textile-knit-loops.js';
 
 export const ACTS = {
@@ -843,13 +843,60 @@ function mountColour(root, reg) {
   }
   reg.counts = out;
 }
+// ------------------------------------------------------------------------------------------------
+// §15 · what goes wrong. Six short cards, each tied to the mechanism it explains. Three carry a drawing
+// from the simulator (its own warnings printed under it); every card has a "Show it" button that
+// pauses one of the page's existing animations at the frame where that mechanism happens and
+// scrolls to it (Animation 1 with the take-down switched off, for the take-down card).
+// ------------------------------------------------------------------------------------------------
+export const FAULTS = {
+  // a dropped stitch: wale 3 loses its loops for three courses (the yarn runs straight across: a ladder),
+  // then the needle catches the yarn again and starts a new wale
+  ladder: { chart: ['KKMKK', 'KKMKK', 'KKMKK', 'KKKKK', 'KKKKK'], opts: { empty: [2] }, tint: p => (p.float ? COL.petrol : null),
+    show: { player: 'cycle', T: 0.68 } },
+  // three tucks in a row on needle 3, then a knit through all four loops
+  stack: { chart: ['KKKKK', 'KKTKK', 'KKTKK', 'KKTKK', 'KKKKK'], opts: {}, tint: p => (p.tuck ? COL.petrol : null),
+    show: { sel: '[data-km="stack"]' } },
+  // short rows: needles 4–6 hold their loops for three courses while 1–3 knit
+  lift: { chart: ['KKKKKK', 'KKKMMM', 'KKKMMM', 'KKKMMM', 'KKKKKK'], opts: {}, tint: p => (p.loop && p.loop.n0 >= 3 && p.loop.k - p.loop.c > 1 ? COL.petrol : null),
+    show: { player: 'hold', T: 0.85 } },
+  takedown: { show: { player: 'cycle', T: 0.4, takedownOff: true } },
+  carrier: { show: { player: 'carrier', T: 0.3, mode: 'intarsia' } },
+  knot: { show: { player: 'pathFlat', T: 0 } },
+};
+function mountFaults(root, reg) {
+  const el = root.querySelector('[data-km="faults"]'); if (!el) return;
+  const out = {};
+  for (const [key, F] of Object.entries(FAULTS)) {
+    const card = el.querySelector(`[data-fault="${key}"]`); if (!card) continue;
+    if (F.chart) {
+      const sim = simulate(rows(F.chart), F.opts);
+      setSvg(card.querySelector('[data-fault-sw]'), swatchSvg(sim, { W: 28, C: 22, sw: 3, halo: 1.3, tint: F.tint }));
+      const w = card.querySelector('[data-fault-warn]');
+      if (w) w.textContent = sim.warn.length ? `The simulator: “${sim.warn[0].msg}”` : '';
+      out[key] = sim.warn.map(x => x.kind || 'other');
+    }
+    const btn = card.querySelector('[data-fault-show]');
+    if (btn) btn.addEventListener('click', () => {
+      const S = F.show, p = S.player && registry[S.player];
+      const fig = S.sel ? root.querySelector(S.sel) : p && p.el ? p.el : null;
+      if (S.mode) { const b = root.querySelector(`[data-km="carrier"] [data-km-mode="${S.mode}"]`); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); }
+      if (S.takedownOff) { const b = root.querySelector('[data-km-takedown]'); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); }
+      if (p) { p.userPaused = true; p.pause(); p.seek(S.T); }
+      const target = fig || (S.player === 'cycle' ? root.querySelector('[data-km="cycle"]') : S.player === 'hold' ? root.querySelector('.km-hold__hold') : S.player === 'carrier' ? root.querySelector('[data-km="carrier"]') : root.querySelector('[data-km="path-flat"]'));
+      if (target) target.scrollIntoView({ block: 'center' });
+    });
+  }
+  reg.counts = out;
+}
 export function mountHowto(root = document) {
-  const reg = { notation: {}, minichart: {}, bedorder: {}, startfinish: {}, shaping: {}, colour: {} };
+  const reg = { notation: {}, minichart: {}, bedorder: {}, startfinish: {}, shaping: {}, colour: {}, faults: {} };
   mountNotation(root, reg.notation);
   mountBedOrder(root, reg.bedorder);
   mountMiniChart(root, reg.minichart);
   mountStartFinish(root, reg.startfinish);
   mountShaping(root, reg.shaping);
   mountColour(root, reg.colour);
+  mountFaults(root, reg.faults);
   return reg;
 }

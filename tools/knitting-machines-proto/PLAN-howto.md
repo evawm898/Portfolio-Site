@@ -19,8 +19,8 @@ Rules from Eva:
 | B | Which bed, in what order | done | #608 | d44ea7b |
 | C | Starting and finishing (cast-on / bind-off in 3D) | done | #610 | 79aea56 |
 | D | Increases and floats, shown | done | #611 | d6ba7a2 |
-| E | Colour on a flat machine | claimed | claude/knitting-howto-E-colour | |
-| F | What goes wrong | todo | | |
+| E | Colour on a flat machine | done | #612 | 0a7ed5c |
+| F | What goes wrong | claimed | claude/knitting-howto-F-faults | |
 | G | Final pass (fresh eyes, sticky index, glossary, sources, report) | todo | | |
 
 ## Placement
@@ -65,6 +65,9 @@ the default "link process" behaviour of codes 1/2.
   - E: stripes, intarsia, jacquard backs and plating are CONFIRMED. "Carriers never cross" is only implied. "Floats up the
     edge" has no source; use edge loops instead (SINGLE).
   - F: all six CONFIRMED. Stacked-loop limits differ (MIT 2/3/>3; Spencer up to 4 successive tucks): show both.
+    The F citation check cut three phrasings: "with no take-down no new stitch forms" (now Spencer's riding-up on the
+    latches); "a knot detector before the carrier" (now: the knot sensor is at the top yarn control / top tension);
+    "the software refuses two carriers on one rail" (now: it warns and can relocate a carrier).
 - Caveats: support.kniterate.com refuses automated fetches, so check its "(snippet)" quotes in a browser first or
   avoid them. Cite Spencer by book and page only.
 
