@@ -76,3 +76,46 @@ the default "link process" behaviour of codes 1/2.
   / patterning pages (page source; notes n-1, n-2 …).
 - Narayanan et al., AutoKnit, SIGGRAPH 2018, supplementary glossary (definitions only, figures not used).
 - Research notes (session scratch, summarised here as each item lands).
+
+## G: final pass (Dec 13)
+
+- Fresh-eyes test: a no-context reviewer described 29 screenshots of A–E with all prose hidden. Mismatches it found
+  and how each was settled:
+  - §13: the animated view showed needle 5 still holding its loop after the rack had emptied it, and the split never
+    landed on needle 6. Fixed: each needle shows its before state until the yarn or loop reaches it.
+  - §13: the kickback notation was "a tangle". Redrawn in three lanes that never cross.
+  - §13: the split column's fabric sat higher than the others. Fixed: the columns share rows (subgrid).
+  - §04 and §12: a racked back bed clipped the box edge or crowded the B label. Fixed: wider margins.
+  - §04: the ring sat on the unused back needle too. Fixed: only the bed the needle works on.
+  - §12 cast-on: the finished course looked like eight separate rings. The connecting yarn was hidden under the
+    edge; the camera now looks over it.
+  - §12 bind-off: chain loops hung from emptied needles in the face-on fabric. Fixed in liveFabric (a landed loop
+    takes the depth of the receiving needle's own loop); the other face-on fabrics are unchanged (pixel diff).
+  - §12: a stray dot under the fabric captions. Removed.
+  - §14: the intarsia runs touched, reading as one yarn changing colour. Gap added.
+  - Not changed (by design, said in the prose, or caused by the hidden prose): the generic chart symbols differ
+    from hand-knitting charts (the page has a legend); dashed = behind (the jacquard face shows the floats dashed);
+    the tube's join at the edges (said in the text); the blank areas (hidden prose).
+- Second fresh-eyes pass (a new reviewer, the fixed frames of §04, §12, §13 and §14). Settled:
+  - §12 cast-on: the zigzag between raised hooks touched the empty needles' hooks. Now it passes them as a float
+    does, on the gap side, clear of the hook.
+  - §12 cast-on: the yarn end stopped short of the gripper's jaws. It now starts between them.
+  - §12 cast-on, pass 3: the held course started as a free end and the new yarn ran to the gripper. The held course's
+    end now runs back to the gripper.
+  - §12 bind-off: the label said "moves onto needle 5" while the loop was still on needle 4. Now "loop 4: to the
+    back bed, then onto needle 5".
+  - §12 bind-off fabric: a cut yarn end stuck out beside the newest loop. The yarn now runs on, up to the carrier.
+  - §12 bind-off: the "back bed" label sat on a hook. Moved.
+  - §13 kickback: the lane over the needle read as a knot. Redrawn below the needle line: past the needle, back,
+    knit, down, past it again (one crossing, as the yarn really makes), with an arrow.
+  - §14 intarsia: the course yarn changed colour mid-strand at the boundary. Each yarn now turns up to the next
+    course on its own side (Spencer p. 103); the join is not drawn, as the carrier plan's caption says.
+  - Not changed: the static bind-off notation panels (the page says "One stitch of the chain, in the notation");
+    the split pass drawing B5 already holding (a knit pass shows the state after it, the page's convention); the
+    §04 move left/right fabric keeping five loops (the prose says decrease plus eyelet); the transfer rig's loop
+    legs going down the gap behind the front plate (that is where the fabric hangs); the ∩ on an empty needle (a
+    knit on an empty needle catches the yarn as a tuck does, said in §12); a small tube seam where the lit loop
+    meets the dark yarn.
+- Sticky section index and a full hero list; verify-page checks both.
+- Glossary: one "increase" (was two); stitch chart, purl, rib, links-links, tubular knitting added; knot catcher made
+  consistent with §15. Sources: every reference cited in notes n-89 to n-128 is in the list.

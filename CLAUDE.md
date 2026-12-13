@@ -13498,10 +13498,15 @@ resume from it. Built from Eva's content brief (the claude.ai project doc
   (`p.pre` before), a transfer/rack pass the state BEFORE it; each needle now shows its before state until the yarn or
   the travelling loop reaches it, and a finished pass (`t: 1`) shows the result. The ring (`hi`) marks the needle only
   on the bed it works on. The kickback is drawn in three lanes that never cross (over the needle, knit against the
-  pass, back underneath). `PN.X0` 34 and the +48 right margin leave room for a racked back bed. liveFabric: a moved
+  pass, back underneath); after the second review it is drawn below the needle line with one crossing and an arrow. `PN.X0` 34 and the +48 right margin leave room for a racked back bed. liveFabric: a moved
   loop that has landed takes the depth of the receiving needle's own loop (highest course at or below it holding that
   needle), so a bind-off chain lies along the top instead of hanging from emptied needles. The cast-on camera looks
   over the knock-over edge, so the first course reads as one yarn. Fabric captions use `km3-lab--cap` (no dot).
+  Second review: the cast-on's tuck-pass yarn passes empty needles on the gap side (`FP(x, -0.7, w)`, the float
+  line), starts between the gripper's jaws, and in pass 3 the held course's end runs back to the gripper. liveFabric
+  course option `lead`: the yarn runs on up to the carrier instead of ending in a curl (the bind-off's newest loop).
+  `swatchSvg({turn: k})`: an intarsia boundary before needle k; each block's edge loops stop short and its yarn turns
+  up to the next course on its own side (odd courses run left to right).
 - Gate: `NODE_PATH=/opt/node22/lib/node_modules node tools/knitting-machines-proto/verify-page.mjs` (1280 and 390:
   playback, offscreen pause, reduced motion, every control, the calculator, the glossary, colour, all with WebGL off,
   i.e. the 2D fallback; then a software-WebGL pass over the 3D views, including the yarn's frame-to-frame step).
