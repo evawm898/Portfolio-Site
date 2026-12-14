@@ -259,5 +259,22 @@ Triangle counts do not move with the ring (24,688 / 52,246).
 
 ## CI and merge
 
-Read the byte gate's verdict log before merging and confirm the PASS line printed: item 1's proof in
-production. The run figures are recorded in the PR.
+**First push, head `490d53f`, PR #621:**
+
+- **`bloom-allmax-census`: PASS.** The step took 112 s on the runner (the row 110.8 s, the job
+  2 min 7 s), reading 77,816 · 34.0787 against the declared 77,816 · 34.0787, with both plants
+  firing.
+- **`bloom-frozen-bytes` verdict: PASS, and the log is whole.** That is item 1's proof in
+  production.
+  - The verdict job's log is 2,031 lines long. It prints
+    `partition: 45 moved (45 declared), 1640 held` and the PASS line at line 319, before the
+    timing table. It repeats the verdict as its last line, at line 2,012.
+  - #620's log had stopped mid-line at row 772.
+- **`bloom-frozen-bytes` control: FAILED, on item 1's own new leg L7a.**
+  - L7's synthetic PASSING merge carried no declared mover. So the `second-neck` entry that item 6
+    added under phase96 read as VACUOUS, a finding with nothing to do with the pipe.
+  - L7 was written, and passed locally, while phase96 had no entries; a later item in the same
+    bundle broke it.
+  - Fixed in a follow-up commit: each change declared under the phase now gets one synthetic row
+    that moved under its declaration. Local `--control` passes every leg.
+- The long gates (export, connectedness, apex mutants, panel) re-run on the fixed head.
