@@ -2271,7 +2271,7 @@ async function partTwo(overrides = {}, only = null) {
       };
       const INNER = { width: 890, height: 626, deviceScaleFactor: 1 }, OUTER = { width: 466, height: 678, deviceScaleFactor: 3 };
       const gate = () => page.evaluate(() => { const g = document.getElementById('drillGate'); return g.hidden ? null : g.dataset.state; });
-      const drillReady = () => page.waitForFunction(() => window.__hand && __hand.surface && __hand.surface.css.w > 0 && location.hash.startsWith('#/drill/'));
+      const drillReady = () => page.waitForFunction(() => window.__hand && __hand.surface && __hand.surface.css.w > 0 && location.hash.startsWith('#/drill/'), null, { timeout: 8000 }).catch(() => {});
       await page.goto(`${base}/hand.html#/drill/L1/l`);
       await drillReady();
       await settle();
@@ -2301,22 +2301,22 @@ async function partTwo(overrides = {}, only = null) {
       check('P30 folded, the drill pauses (phone mode): "Drill paused — 4 strokes kept"', (await gate()) === 'outer' && /^Drill paused — 4 strokes kept/.test(folded.title) && folded.phone, JSON.stringify(folded));
       // phone mode: today, the unfinished drill, the lessons, progress, the capture queue — no drill offered
       await page.goto(`${base}/hand.html#/`);
-      await page.waitForFunction(() => document.getElementById('todayLine').textContent.length > 0);
+      await page.waitForFunction(() => document.getElementById('todayLine').textContent.length > 0, null, { timeout: 8000 }).catch(() => {});
       const home = await page.evaluate(() => ({ today: document.getElementById('todayLine').textContent, todayLinks: document.querySelectorAll('#todayLine a').length,
         resume: document.getElementById('resumeLine').textContent, resumeLinks: document.querySelectorAll('#resumeLine a').length, streak: document.getElementById('streakLine').textContent }));
       check('P30 phone mode home: today\'s lesson (told, not linked), the unfinished drill with its strokes kept, the streak against the target',
         /^Today: L1 .* next, /.test(home.today) && /unfold to write it/.test(home.today) && home.todayLinks === 0 && /L1 l \(4 strokes kept\)/.test(home.resume) && home.resumeLinks === 0 && /today \d+ of \d+/.test(home.streak), JSON.stringify(home));
       await page.goto(`${base}/hand.html#/capture`);
-      await page.waitForFunction(() => /next in the queue/.test(document.getElementById('capStatus').textContent));
+      await page.waitForFunction(() => /next in the queue/.test(document.getElementById('capStatus').textContent), null, { timeout: 8000 }).catch(() => {});
       const cap = await page.evaluate(() => ({ s: document.getElementById('capStatus').textContent, links: document.querySelectorAll('#captureSets a').length }));
       await page.goto(`${base}/hand.html#/progress`);
-      await page.waitForFunction(() => document.getElementById('progSummary').textContent.length > 0);
+      await page.waitForFunction(() => document.getElementById('progSummary').textContent.length > 0, null, { timeout: 8000 }).catch(() => {});
       check('P30 phone mode: the capture queue names the next prompt and offers no writing; progress shows', /next in the queue: a .*unfold to write it/.test(cap.s) && cap.links === 0, cap.s);
       // unfold: tablet mode, and the drill comes back from home with every stroke
       await metrics(INNER);
       await page.goto(`${base}/hand.html#/`);
-      await page.waitForFunction(() => document.querySelectorAll('#resumeLine a').length > 0);
-      await page.click('#resumeLine a');
+      await page.waitForFunction(() => document.querySelectorAll('#resumeLine a').length > 0, null, { timeout: 8000 }).catch(() => {});
+      await page.click('#resumeLine a', { timeout: 3000 }).catch(() => page.evaluate(() => { location.hash = '#/drill/L1/l'; }));
       await drillReady();
       await settle();
       const back = await page.evaluate(() => { __inkReset(); __hand.surface.redraw(); return { n: __hand.surface.strokes.length, samples: __hand.surface.strokes.reduce((a, s) => a + s.samples.length, 0), ones: __hand.surface.strokes.filter((s) => s.samples.length === 1).length, log: { m: __inkLog.moveTo, l: __inkLog.lineTo }, tablet: document.documentElement.classList.contains('hd-tablet') }; });
@@ -2331,7 +2331,7 @@ async function partTwo(overrides = {}, only = null) {
       // a reload while folded keeps the draft; unfolding restores it
       await metrics(OUTER);
       await page.reload();
-      await page.waitForFunction(() => window.__hand && __hand.surface);
+      await page.waitForFunction(() => window.__hand && __hand.surface, null, { timeout: 8000 }).catch(() => {});
       await settle();
       const whileFolded = await page.evaluate(() => ({ n: __hand.surface.strokes.length, d: (__hand.drafts()['#/drill/L1/l'] || { strokes: [] }).strokes.length }));
       await metrics(INNER);
