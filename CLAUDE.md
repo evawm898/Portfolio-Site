@@ -6991,7 +6991,7 @@ today's where still less round; on a CURVED plan it opens in the surface's local
 **the achieved count holds at every step, flat and curved**. Default: **170.7 mm² of hole,
 56.0% solid, 20/20** (floor 179.1 / 53.8%, circle 99.3 / 74.4%), matching the swept 0.60 hole
 for hole within 0.0135 mm; **the budget FALLS — `INFILL: x 40 x 3` 1,226,912 (81.8%) ->
-1,126,592 (75.1%)**, because every re-drawn ring drops its flat vertices. **I12** in
+1,126,592 (75.1%)** **[Dec 14: stale. That was true at `c170500` and reads **1,035,632** (51.8% of the 2.0 M cap) on `26ea97e`: #422 (`971155c`, the infill seam) took it to 1,121,152 and declared so in its doc; #435 (`905c196`, root support, the foot cap) took it to 1,035,632, a predeclared byte mover whose count no doc named. `docs/bloom-byte-gate-outcome.md` §1b]**, because every re-drawn ring drops its flat vertices. **I12** in
 `verify-bloom-infill.mjs` (six mutants), panel route **(aa)**, 31 movers / 926 holders,
 `frozen/phase44` = the 953 rows at `38a4893`. Stretch 1.65 untouched.
 
