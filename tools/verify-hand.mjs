@@ -2364,7 +2364,7 @@ async function partTwo(overrides = {}, only = null) {
       await setPpm(5.2);
       await settle();
       // scoring ends the draft; folded, the feedback view waits for the inner screen
-      await page.click('#btnScore');
+      await page.click('#btnScore', { timeout: 5000 }).catch(() => {});
       await page.waitForFunction(() => location.hash.startsWith('#/review/'), null, { timeout: 8000 }).catch(() => {});
       await settle();
       const gone = await page.evaluate(() => !__hand.drafts()['#/drill/L1/l']);
