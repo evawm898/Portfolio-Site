@@ -1960,9 +1960,9 @@ export const LAYER_RING_STEP = 0.01;
      Eva's ruling; footRing() owns the law and names every inactive pair), and
      the variance field's aliasing bar (the SMALLEST whorl count — the whorl
      that aliases first; a placement made without a ruling, §19).
-   THE RANGE is Petal count's own, 3..40, PROPOSED for Eva's ruling; the
-   registry imports it (Q6) and the harness holds it equal to the petalCount
-   row. A value off the integer grid or past the range is SNAPPED and CLAMPED
+   THE RANGE is Petal count's own, 3..40, RULED (Eva, Nov 8); the registry
+   imports it (Q6) and the harness refuses to load if it moves from the
+   petalCount row. A value off the integer grid or past the range is SNAPPED and CLAMPED
    by the build and told (asked vs built); the file keeps what was asked.
    =================================================================== */
 export const LAYER_PETAL_COUNT_RANGE = Object.freeze([3, 40]);
@@ -22683,7 +22683,7 @@ export const LOBED_TO_DEFAULT = 0.8;
 export const LOBED_SINUS_RANGE = Object.freeze([0, 0.9]);
 /* THE MUM DEFAULTS (S4b — Eva's ruling of Oct 8: "retune the lobed defaults
    toward mum": broad, rounded lobes, round sinuses, the lobes visibly
-   toothed). PROPOSED from the sheet, Eva's to rule: sinus 0.62 -> 0.55, lobe
+   toothed). RULED (Eva, Oct 9, on the S4b sheet): sinus 0.62 -> 0.55, lobe
    shape 0.70 -> 0.55, lobe angle 38 -> 22 deg, lobe tooth depth 0.08 -> 0.22;
    three lobes a side, the window and the 34 mm envelope KEPT. The reasons are
    in docs/bloom-leaf-lobed-rulings-outcome.md §3. */

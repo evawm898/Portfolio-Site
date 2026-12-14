@@ -3911,8 +3911,8 @@ export const CONTROLS = [
      picked the page greys it. Its whole-bloom value is never read (the
      geometry reads `values.layerPetalCount` off a layer entry and nothing
      else). RADIAL and SPIRAL only (`scopeLayersLive`): hidden under CONTINUOUS
-     and FAN by ruling. The range is Petals' own 3-40, imported — PROPOSED,
-     for Eva's ruling. */
+     and FAN by ruling. The range is Petals' own 3-40, imported — RULED (Eva,
+     Nov 8). */
   { id: 'layerPetalCount', section: 'arrangement', kind: 'slider', min: LAYER_PETAL_COUNT_RANGE[0], max: LAYER_PETAL_COUNT_RANGE[1], step: 1, default: 8,
     label: 'Layer petals', fmt: layerPetalCountFmt, tier: 'standard', role: 'arrangement',
     visibleWhen: { all: [{ ref: 'scopeLayersLive' }, { ref: 'headPresent' }] } },
@@ -4770,10 +4770,13 @@ export const CONTROLS = [
   /* THE LEAFLETS (leaf/stem build S3) — the compound leaf's own tree, every
      value the leaf-lab's ROSE (its §6b PINNATE_COMPOUND tree, on the
      registry's conventions: millimetres, pair stations as fractions of the
-     rachis). NONE OF THE DEFAULTS IS RULED. The rods are NOT controls: the
-     rachis and stalk radii are derived (the area rule read down from the
-     petiole, floored at the wire) and told on the read-out — rod sizing is an
-     open question for Eva. Every row is hidden AND inert under SIMPLE. */
+     rachis). THE ROSE DEFAULTS ARE RULED (Eva, Oct 8, from
+     docs/img/leaf-compound-rose.png: they stand as merged in #381). The rods
+     are NOT controls, and their sizing is RULED too: the petiole is the area
+     rule read UP (wire x sqrt(leaflets)), capped where its rooted end still
+     fits the stem (Oct 7, on #380); the rachis TAPERS BY LOAD, the area rule
+     over the leaflets still carried beyond each point (S3c, Oct 8); the
+     stalks stay the wire. Every row is hidden AND inert under SIMPLE. */
   { id: 'leafletPairs', section: 'leafLeaflets', kind: 'slider',
     min: LEAFLET_PAIRS_RANGE[0], max: LEAFLET_PAIRS_RANGE[1], step: 1, default: LEAFLET_PAIRS_DEFAULT,
     label: 'Leaflet pairs',
@@ -4847,8 +4850,11 @@ export const CONTROLS = [
   /* THE LOBES (leaf/stem build S4) — the lobed leaf's own chevron, every value
      the leaf-lab's chrysanthemum (its §6b PINNATIFID tree: lobes per side,
      lobes from u, lobes to u, sinus depth, lobe shape, row tilt, tilt eases
-     from u) on the registry's conventions. NONE OF THE DEFAULTS IS RULED —
-     proposed on the sheet. Every row is hidden AND inert unless LOBED. The
+     from u) on the registry's conventions. THE MUM DEFAULTS ARE RULED: S4b's
+     four (sinus 0.55, lobe shape 0.55, lobe angle 22, lobe tooth depth 0.22 —
+     Eva, Oct 9) and S4c's two (roundness 0.12, four teeth a lobe — Oct 10),
+     with three lobes a side, the window and the 34 mm envelope kept as S4
+     proposed them. Every row is hidden AND inert unless LOBED. The
      read-outs tell the SHOWN build's two caps and the sinus gap (the stamen
      spread's precedent: `fmt`'s third argument is the shown build's record). */
   { id: 'lobedLobes', section: 'leafLobes', kind: 'slider',
