@@ -35,7 +35,7 @@ three PRs merged on 14 Nov:
 hard), the gap the audit ranked 16th.
 
 **Waiting on your ruling:** the weaker hooks (audit rank 14), the forward references (rank 15), aligning the two
-diagram keys (rank 17), the Leitner and progress explainer (P8), and now this layer.
+diagram keys (rank 17), and the Leitner and progress explainer (P8). This layer was ruled on 14 Dec (§8).
 
 ---
 
@@ -102,8 +102,8 @@ draws only on screen, pauses under reduced motion, a tap plays it).
 **F1. The periodic table, clickable** (part 01).
 
 - 118 cells in the usual 18-column layout, the lanthanides and actinides in two rows below.
-- **Coloured by conductor class**, never by colour alone (§4): metal, metalloid (the semiconductor staircase),
-  nonmetal. The staircase is also drawn as a line.
+- **Shaded by element class** (§4, ruled): metal, metalloid, nonmetal, by fill alone (solid, hatched, empty). The
+  staircase is also drawn as a line. Conductor class is a property of a material and is shown on click (F2).
 - **Textile elements marked** with a thread glyph and a heavier outline: Ag, Cu, Au, Al, Fe, Cr, Ni (stainless,
   nichrome, plating), C, H, O, N, S (every polymer and PEDOT), Ga, In, Sn (liquid metal), Si, Ga, N, In, P, As (LEDs,
   sensors), Bi, Te (thermoelectric), Ti, Ni (NiTi), F (PVDF), Cl, Na, K (sweat).
@@ -151,7 +151,7 @@ conjugated chain with a hole passed along it (PEDOT), and the salt water labelle
 - **The law it draws,** stated in the caption: intrinsic carriers go as exp(−gap ÷ 2kT); a dopant adds its own. The
   gate restates the same law.
 - **One more toggle, "let it fall back":** an electron drops across the gap and gives off light. The read-out gives
-  the wavelength (1240 ÷ gap). Whether the light is drawn in its real colour is a ruling (§8, R5).
+  the wavelength (1240 ÷ gap). The light is drawn in its real colour (R5, ruled).
 - **Challenges** (on the study page): make silicon conduct a thousand times better without heating it; make an LED
   glow blue; find the gap that stays an insulator at 600 K.
 
@@ -209,20 +209,28 @@ capacitance for No. 09's plate size. Ties to the capacitive sensor and the anten
 
 ## 4. Colour, inside the palette
 
-The new thing to colour is the **conductor class**. No. 09 already gives petrol one meaning, "free electrons, current",
-and the classes are exactly how many free electrons a material has. So the classes are drawn as **how much petrol a
-cell holds**:
+**Ruled (R4, Eva, 14 Dec): the table is shaded by ELEMENT class only, and petrol stays "free electrons" in drawings
+of materials, never on an element cell.** Element class (metal, metalloid, nonmetal) is a property of the element.
+Conductor class is a property of a material, and one element makes materials of every class (primer §1). So:
 
-| Class | Fill | Second cue | Letter |
-|---|---|---|---|
-| Metal | solid petrol fill | — | M |
-| Metalloid / semiconductor | petrol hatching | the staircase line | S |
-| Nonmetal / insulator | no fill, ink outline | — | N |
+| Element class | Cell | Second cue |
+|---|---|---|
+| Metal | solid neutral fill (`--color-line-strong`) | — |
+| Metalloid | neutral hatching | the staircase line drawn between metals and nonmetals |
+| Nonmetal | no fill, ink outline | — |
 
-- The fill amount is the main cue and the letter the second, so it reads in greyscale.
+- No colour is spent on element class: the three differ by fill (solid, hatched, empty), so the table reads the same
+  in greyscale.
+- **Material behaviour is shown on click**, in the atom panel (F2): each marked element lists the materials it makes
+  and what each does, for example carbon → graphite (conducts: a semimetal), diamond (insulator), nanotubes (metallic
+  or semiconducting), the backbone of every polymer (insulator); copper → copper metal (conductor), copper(I) oxide
+  (a p-type semiconductor); titanium → nickel–titanium wire (metal), titanium dioxide, the delustrant in polyester
+  (a wide-gap semiconductor). Each material carries a small drawing of its own: free electrons as petrol dots where
+  they exist, none where they don't.
 - Plum and indigo keep No. 09's meanings (hot, cool) and are used only on temperature.
 - Textile elements carry a thread glyph and a heavier outline; no colour is spent on them.
 - Real materials (copper, silver, carbon) keep their `--st-*` colours where a material is drawn (DESIGN.md rule 10).
+- The band lab's emitted light is drawn in its real colour, as content inside the drawing (R5).
 - Text in every figure is ink, ink-2, dim or petrol only.
 - F6's curves differ by dash and are labelled. No two curves differ by petrol against plum alone (rule 6).
 
@@ -253,7 +261,7 @@ hooks, not definitions):
 | dope | "Dope a little, change a lot." | a part per million, a millionfold |
 | disorder | "A perfect crystal doesn't resist; slubs and shaking do." | alloys and heat in one picture, in textile terms |
 | super | "Cold enough, no fight at all." | zero R below the critical temperature |
-| ions | "Salt carries charge by walking, not by electrons." | why sweat conducts |
+| ions | "Sweat conducts with ions, not electrons." | why sweat conducts (ruled, R7) |
 
 **Check.** About eight questions, written to PR 1's and PR 2's rules from the start: plausible distractors, the right
 answer not the longest, a why-not for every wrong option. Topics: outer electrons by group; why stainless conducts
@@ -265,7 +273,7 @@ conducts; what PEDOT's PSS is for; what εᵣ of water does to a capacitive sens
 - **Arrow grids** (three rows each, balanced up, down and same), for example: heat a copper wire (free electrons =,
   collisions ↑, R ↑); heat a silicon sensor (carriers ↑, R ↓, gap =); dope silicon with phosphorus (free electrons ↑,
   R ↓, gap =); alloy nickel into copper (ρ ↑, free electrons per atom about =, R ↑); cool a superconductor past its
-  critical temperature (R ↓, field inside ↓, current needed to run it =); wet a polyester fabric (surface leakage ↑,
+  critical temperature (R ↓, field inside ↓, free electrons in the wire = — cooling pairs them, it doesn't add any); wet a polyester fabric (surface leakage ↑,
   static it holds ↓, εᵣ ↑).
 - **Work it out:** a gap to an LED wavelength (1240 ÷ E); electrons per second in a current (I ÷ 1.6 × 10⁻¹⁹); drift
   speed from current, area and electron density.
@@ -361,17 +369,17 @@ the study page's data.
 
 ---
 
-## 8. Rulings needed
+## 8. Rulings (Eva, 14 Dec, on #617)
 
-| # | Question | Recommended |
+| # | Question | Ruled |
 |---|---|---|
-| R1 | Placement | A separate Field Note, No. 12, plus a study chapter 00 in the existing study page |
-| R2 | Title | "Shell by Shell — Why some materials conduct" |
-| R3 | Does No. 09's "nothing is static" rule carry to No. 12? | Yes for every figure; the table itself is a control, and its animated part is the atom panel |
-| R4 | Conductor classes drawn as petrol fill amount (solid, hatched, outline) plus a letter, textile elements as a thread glyph | Yes |
-| R5 | The band lab's "let it fall back": draw the emitted light in its real colour (DESIGN.md rule 10 extended from materials to light), or a wavelength number on a neutral spectrum strip | Real colour, as content, inside the drawing only; your ruling |
-| R6 | The metalloid list: B, Si, Ge, As, Sb, Te; polonium and astatine shown as "disputed"; elements past 103 shown faint as "predicted" | Yes |
-| R7 | The eight lines to remember (§5) | One by one |
-| R8 | Everyone's study progress percent drops a little when chapter 00 adds to the denominator | Accept; a separate study page is the alternative |
-| R9 | Order: this layer before PR 4, or PR 4 split with 4a now | This layer first; 4a in parallel if you want coverage sooner |
-| R10 | The claims sheet's "Eva to verify" items | In `docs/atoms-to-electrons-accuracy.md` |
+| R1 | Placement | **Yes:** Field Note No. 12 plus a study chapter 00 in the existing study page |
+| R2 | Title | **Yes:** "Shell by Shell — Why some materials conduct" |
+| R3 | Does No. 09's "nothing is static" rule carry to No. 12? | **Yes** |
+| R4 | Conductor classes drawn as petrol on the table | **No, a correctness fix:** shade the table by element class only; show material behaviour on click; petrol stays "free electrons" in drawings of materials (§4) |
+| R5 | The band lab's emitted light | **Yes, real colour** |
+| R6 | The metalloid list: B, Si, Ge, As, Sb, Te; Po and At "disputed"; past 103 faint as "predicted" | **Yes** |
+| R7 | The eight lines to remember (§5) | **Kept**, except ions → "Sweat conducts with ions, not electrons." |
+| R8 | Everyone's study progress percent drops a little | **Accepted** |
+| R9 | Order | **This layer first, then PR 4 whole** |
+| R10 | The analogies | Verdict in `docs/atoms-to-electrons-accuracy.md` |

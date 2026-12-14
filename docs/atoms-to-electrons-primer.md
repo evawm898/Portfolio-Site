@@ -14,7 +14,7 @@ claim.
 Whether a material conducts comes down to one question: **are there electrons that are free to move, and room for them
 to move into?**
 
-- A metal has billions of free electrons per cubic millimetre.
+- A metal has about 10²⁰ free electrons per cubic millimetre (copper: 8.5 × 10¹⁹, a hundred billion billion).
 - A plastic has essentially none.
 - A semiconductor has a few, and the number changes a great deal with heat, light and a tiny amount of added impurity.
 
@@ -107,8 +107,9 @@ move, so a metal conducts.
 In copper that is about one free electron per atom: 8.5 × 10²⁸ per cubic metre, roughly 85 billion billion per cubic
 millimetre.
 
-**Analogy: a crowded dance floor.** The ions are pillars, the electrons are dancers. Everyone is moving all the time;
-put a slope on the floor (a voltage) and the whole crowd drifts slowly downhill.
+**Analogy: a crowded station concourse.** The ions are the pillars, the electrons are the crowd milling between them.
+Everyone is moving all the time, in every direction. Open the gates at one end (a voltage) and the whole crowd drifts
+slowly that way while still milling.
 
 **Where it breaks.** The electrons are not a classical crowd. Most of them cannot change what they are doing at all,
 because every nearby energy state is already taken (part 4's "band" picture). Only the ones at the top of the energy
@@ -124,12 +125,12 @@ and wool all have backbones of carbon, oxygen and nitrogen held by shared pairs.
 bonds, the extra electrons of the double bonds spread along the chain instead of staying put. That alone is not
 enough; the chain must also be **doped** (part 4) by taking electrons away, which leaves gaps that can move along it.
 PEDOT:PSS is this: PEDOT is the conjugated, doped chain; PSS is the negatively charged partner that holds the doping in
-place and lets it disperse in water. The polyacetylene version of this earned the 2000 Nobel Prize in Chemistry.
+place and lets it disperse in water. The polyacetylene version (iodine raised its conductivity millions of times) earned the 2000 Nobel Prize in Chemistry.
 
-**Analogy: dancers in fixed pairs.** Each pair holds hands and won't let go. A conjugated chain is a conga line where
-the hands can be passed along; doping takes a dancer out so there is a gap to pass into.
+**Analogy: people in fixed pairs.** Each pair holds hands and won't let go. A conjugated chain is a queue passing
+parcels hand to hand; doping takes one parcel away, so there is an empty hand for the next parcel to move into.
 
-**Where it breaks.** The conga line conducts well along one chain and badly from chain to chain. Real PEDOT:PSS is a
+**Where it breaks.** The queue passes parcels well along one chain and badly from chain to chain. Real PEDOT:PSS is a
 tangle of short chains, so how well it conducts depends mostly on how the chains are packed. That is why processing
 changes its conductivity ten-thousandfold or more, which an analogy about one chain cannot show.
 
@@ -247,7 +248,8 @@ there is nothing to scatter"; it cannot explain why it happens at a particular t
 **Why they don't show up in wearables (the honest line).** Every superconductor known at normal pressure needs cooling
 to at least −140 °C, and the practical ones (the niobium–titanium in MRI magnets) need liquid helium. A garment can't
 carry a cryostat. The ceramic high-temperature ones are also brittle. They also stop superconducting above a critical
-current and a critical magnetic field. Claims of room-temperature superconductors have repeatedly not held up. A smart
+current and a critical magnetic field. Claims of room-temperature superconductors have repeatedly not held up: two of Ranga Dias's Nature papers were
+retracted (2022, 2023), and 2023's LK-99 turned out to owe its resistance drop to a copper sulfide impurity. A smart
 textile's resistance problems are solved by better conductors and shorter paths, not by superconductors.
 
 ---
@@ -270,7 +272,7 @@ uses this: "Ω/m is the tex of conductivity".
 million metres a second, in every direction, so on average they go nowhere. Apply a voltage and the whole crowd picks
 up a tiny net drift, about 0.07 mm a second at 1 A per square millimetre: slower than a snail. Yet a light comes on
 instantly, because the electric field that pushes them travels along the wire at a large fraction of the speed of light
-(60–90% in a typical cable). The wire was already full of electrons; the push reaches them all almost at once.
+(typically 60–90% in a cable). The wire was already full of electrons; the push reaches them all almost at once.
 
 **Why resistance makes heat.** On the way, drifting electrons collide with the vibrating ions and hand over the energy
 the voltage gave them. That energy becomes vibration, which is heat. That is P = I²R (or V²/R at a fixed battery
@@ -299,7 +301,7 @@ it says the push is the field, not marbles shoving each other (audit A16).
 | **Carbon nanotubes** | A rolled-up sheet; about a third of the possible rollings are metallic, the rest semiconducting | conductive yarns and coatings |
 | **PEDOT:PSS** | A conjugated polymer, p-doped (holes are the carriers); conductivity set by chain packing | soft electrodes, coatings |
 | **Liquid metal (EGaIn)** | Metallic sea in a liquid: gallium–indium melts at 15.5 °C; about 17× copper's resistivity but stretches without breaking | stretchable wiring |
-| **Polyester, nylon** | Covalent, wide gap: insulators, about 20 orders of magnitude above copper | every carrier yarn, insulation |
+| **Polyester, nylon** | Covalent, wide gap: insulators, more than 20 orders of magnitude above copper (PET film about 10¹⁶ Ω·m) | every carrier yarn, insulation |
 | **Static** | Rubbing two different insulators moves electrons from one surface to the other (nylon and skin tend to give, polyester to take); in an insulator the charge can't flow away, and a dry, low-regain fibre holds it longest | the note's triboelectric harvester, anti-static yarns |
 | **Dielectrics** | An insulator in an electric field doesn't conduct, but its charges shift or its molecules turn (polarise). εᵣ measures how much: air 1, polyester about 3, water about 80 | capacitive sensors, the textile antenna |
 | **LEDs** | A p–n junction: an electron falls across the gap and gives off light of that energy. Wavelength (nm) ≈ 1240 ÷ gap (eV); red about 1.9 eV, blue about 2.7 | e-textile lighting |

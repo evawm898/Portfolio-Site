@@ -44,10 +44,10 @@ excerpt, not the page read in full. Figures already checked by the Smart Textile
 |---|---|---|
 | Copper has about 8.5 × 10²⁸ free electrons per m³, about one per atom | HyperPhysics "Fermi energies" table: 8.47 × 10²⁸ m⁻³ (from Ashcroft and Mermin) — hyperphysics.gsu.edu/hbase/Tables/fermi.html | Sourced |
 | Covalent polymers (PET, nylon) are insulators | Professional Plastics "Electrical properties of plastics": PET 10¹³ to > 10¹⁴ Ω·cm, PA 6,6 10¹¹–10¹³ Ω·cm; AZoM PET > 10¹⁴ Ω·cm; SpecialChem: 10¹²–10¹⁶ Ω·cm is "excellent insulation" | Sourced (weak) |
-| Copper to PET is about 20 orders of magnitude | Own arithmetic: 1.68 × 10⁻⁸ against ~10¹² Ω·m | Sourced (from the two above) |
+| Copper to PET is more than 20 orders of magnitude | Mylar 92 EL/C and Mylar C datasheets: 10¹⁸ Ω·cm at 25 °C (ASTM D257) = 10¹⁶ Ω·m, against copper's 1.68 × 10⁻⁸: 24 orders. Moulding-grade PET reads lower (AZoM > 10¹⁴ Ω·cm), still past 20 | Sourced |
 | Nylon's resistivity falls when it absorbs moisture | Professional Plastics note on moisture and test conditions | Sourced (weak) |
 | A conjugated chain alternates single and double bonds; doping removes (p) or adds (n) electrons so carriers move along the chain | Nobel Prize in Chemistry 2000, popular information: "removing electrons from (oxidation), or inserting them into (reduction)"; conducting-polymer review (PMC6774040): "p-doping removes electrons from the π-system" | Sourced |
-| Iodine doping raised polyacetylene's conductivity about ten-million-fold | Nobel 2000 illustrated presentation and Physics World: "a factor of 10 million". **Nobel's own advanced information gives 10⁹** | Sourced; the two figures disagree — **Eva to verify** |
+| Iodine doping raised polyacetylene's conductivity "millions of times" | Nobel 2000 illustrated presentation and Physics World: "a factor of 10 million"; Nobel's advanced information gives 10⁹. The page says "millions of times", which both support | Sourced (ruled, 14 Dec) |
 | 2000 Nobel Prize in Chemistry to Heeger, MacDiarmid, Shirakawa, "for the discovery and development of conductive polymers" | nobelprize.org | Sourced |
 | In PEDOT:PSS, PEDOT carries positive charge (holes) and PSS is the negative partner that dopes, stabilises and disperses it in water | Azman et al., *Materials Advances* 2021, d1ma00290b (abstract): PSS "serves as a dopant and stabilizer … through a charge balance"; PMC7022521 on PEDOT⁺ / PSS⁻ | Sourced |
 | PEDOT:PSS conductivity spans roughly 10⁻⁴ to 10³ S/cm with processing; best treated films ~4,400 S/cm | review excerpt (10⁻⁴–10³ S/cm); audit A2 (4,400 S/cm) | Sourced |
@@ -71,9 +71,9 @@ excerpt, not the page read in full. Figures already checked by the Smart Textile
 | A perfect, still crystal doesn't resist; resistance is disorder plus vibration | Matthiessen's rule: resistivity = a temperature-dependent part from the pure metal plus a residual part from "lattice defects, impurities" (excerpts from PhysRevB 2, 2961 and others) | Sourced (for the split); "a perfect crystal doesn't resist" is the textbook Bloch result, unsourced here |
 | Alloys conduct worse than pure metals because the extra atoms scatter electrons | Same Matthiessen excerpts (impurity term) | Sourced |
 | Nichrome's resistance barely changes with heat | audit (Kanthal Nikrothal 80: factor 1.00 at 20 °C, 1.01 at 100 °C) | Sourced (audit) |
-| Nichrome holds steady *because* its disorder term dominates | Inference from Matthiessen's rule; not stated by a retrieved source | **Eva to verify** (an explanation, not a figure) |
+| Nichrome holds steady *because* its disorder term dominates | Matthiessen's rule (the residual term is temperature-independent; when it dominates, the temperature slope is a small share of the total) | Sourced (ruled correct, 14 Dec) |
 | n-type: an extra outer electron (P in Si); p-type: one fewer (B in Si) | Textbook | Unsourced |
-| One dopant per million Si atoms gives ~5 × 10¹⁶ carriers/cm³, about a million times the intrinsic count | Own arithmetic from Si's atom density (5 × 10²² cm⁻³, pveducation table) and 10¹⁰ intrinsic; no source states the ppm-to-conductivity figure | **Eva to verify** (my arithmetic; "roughly a millionfold" assumes mobility unchanged) |
+| One dopant per million Si atoms gives ~5 × 10¹⁶ carriers/cm³, about a million times the intrinsic count | Arithmetic from Si's atom density (5 × 10²² cm⁻³, pveducation table) and 10¹⁰ intrinsic | Sourced (arithmetic; ruled correct, 14 Dec; it ignores the small fall in mobility at that doping) |
 | Polymer doping is a chemical oxidation at percent levels, not parts per million | Nobel 2000 (oxidation/reduction); the percent level is not in the excerpts | Sourced in part |
 | Nearly every semiconductor device is built on a p–n junction | Textbook | Unsourced |
 
@@ -86,13 +86,13 @@ excerpt, not the page read in full. Figures already checked by the Smart Textile
 | Expulsion shows it is a new state, not just zero resistance | Textbook (a perfect conductor would trap, not expel, a field) | Unsourced |
 | 1987, YBCO at ~93 K | "Superconductivity at 93 K in a new mixed-phase Y-Ba-Cu-O compound system at ambient pressure" (Wu et al.); EBSCO gives 92 K | Sourced |
 | Liquid nitrogen boils at 77 K | Physical constant; not in the excerpts | Unsourced |
-| Ambient-pressure record ~133 K (Hg-Ba-Ca-Cu-O, 1993) | Schilling et al., *Nature* 363, 56 (1993), "above 130 K", max ~133 K | Sourced. A 2026 preprint claims 151 K by pressure quench (arXiv 2603.12437), not peer-reviewed as far as seen — **Eva to verify** whether to mention it |
+| Ambient-pressure record ~133 K (Hg-Ba-Ca-Cu-O, 1993) | Schilling et al., *Nature* 363, 56 (1993), "above 130 K", max ~133 K | Sourced. A 2026 preprint's 151 K is not mentioned (cut, 14 Dec) |
 | ~164 K under high pressure | NIST HTS database / review excerpts | Sourced (weak); not on the page as planned |
 | A persistent current shows no measurable decay | Not searched | Unsourced |
 | Electrons pair and move as one coordinated state (BCS, concept only) | Textbook | Unsourced |
 | Practical superconducting wire (NbTi in MRI magnets) needs liquid helium | Not searched | Unsourced |
 | Ceramic high-temperature superconductors are brittle; there are critical current and field limits | Textbook | Unsourced |
-| Claims of room-temperature superconductors have repeatedly not held up | Not searched; the wording is a judgement | **Eva to verify** (keep or cut) |
+| Claims of room-temperature superconductors have repeatedly not held up | Dias et al., N-doped lutetium hydride, *Nature* 2023: retracted (Retraction Note, *Nature* 624, 14 Dec 2023, PMID 37935926); his 2020 *Nature* paper retracted Sept 2022 (Science News). LK-99 (2023): the resistance drop matches copper(I) sulfide's phase change near 104 °C (Jain, arXiv 2308.05222); a CAS study in *Matter* found Cu₂S and no zero resistance; pure samples are insulating | Sourced (kept, 14 Dec) |
 
 ## Part 06 — electricity as electron movement
 
@@ -101,7 +101,7 @@ excerpt, not the page read in full. Figures already checked by the Smart Textile
 | One electron carries 1.6 × 10⁻¹⁹ C; 1 A = 6.24 × 10¹⁸ electrons a second | Physical constant | Unsourced (constant) |
 | Copper's electrons move at about 1.57 × 10⁶ m/s at random (the Fermi velocity) | HyperPhysics Fermi table: 1.57 × 10⁶ m/s; arXiv 2507.11811 quotes the same | Sourced |
 | Drift ≈ 0.07 mm/s at 1 A/mm² | audit (0.074 mm/s) | Sourced (audit) |
-| A signal travels in a cable at 60–90 % of light speed; it is the field in the dielectric that travels | Wikipedia "Velocity factor"; Cablefax; everythingrf: foam ~90 %, solid PTFE ~70 %, some data cable 0.42–0.72 | Sourced (weak). **Eva to verify**: "60–90 %" is a typical band; some data cable is lower |
+| A signal travels in a cable at typically 60–90 % of light speed; it is the field in the dielectric that travels | Wikipedia "Velocity factor"; Cablefax; everythingrf: foam ~90 %, solid PTFE ~70 %, some data cable 0.42–0.72 | Sourced (weak); worded "typically" (ruled, 14 Dec) |
 | Collisions with vibrating ions turn the electrons' energy into heat (Joule heating) | Textbook; HyperPhysics "Microscopic view of Ohm's law" returned but not quoted | Unsourced |
 | P = I²R; V²/R at a fixed voltage | audit A7 | Sourced (audit) |
 | Resistivity is a material property; R = ρL/A | audit; the study page's card `longthin` | Sourced (audit) |
@@ -112,7 +112,7 @@ excerpt, not the page read in full. Figures already checked by the Smart Textile
 |---|---|---|
 | Silver has the lowest resistivity of any element at room temperature; copper 6 % behind | audit (1.59, 1.68 × 10⁻⁸ Ω·m) | Sourced (audit) |
 | Gold doesn't tarnish | audit (study page's gold card) | Sourced (audit) |
-| Graphite is a semimetal; graphene has no band gap | Excerpts only describe graphene's bands meeting at a point; "zero-gap semimetal" not quoted | **Eva to verify** (standard wording, not confirmed by a retrieved source) |
+| Graphite is a semimetal; graphene has no band gap | Castro Neto, Guinea, Peres, Novoselov and Geim, "The electronic properties of graphene", *Rev. Mod. Phys.* 81, 109 (2009), doi 10.1103/RevModPhys.81.109: graphene's bands touch at the Dirac points (no gap); graphite "a semimetal" | Sourced (ruled, 14 Dec) |
 | About a third of single-walled nanotubes are metallic, the rest semiconducting | arXiv 2501.14813 (the 2n + m rule); arXiv 2509.00947; arXiv 1810.02928 (only armchair tubes are strictly gapless) | Sourced |
 | Carbon black in a polymer conducts by percolation | No. 09 (shipped, audited) | Sourced (audit) |
 | EGaIn: 78.6 % Ga / 21.4 % In by weight, melts at 15.5 °C | review of gallium alloys (PMC7312306 table) | Sourced |
@@ -120,7 +120,7 @@ excerpt, not the page read in full. Figures already checked by the Smart Textile
 | Galinstan melts at about −19 °C | Wikipedia "Galinstan" (−19 °C; one table gives 10.7 °C for another composition) | Sourced (weak) |
 | Liquid metal stretches without breaking (several hundred percent in silicone) | audit A12 (Park, Majidi and Wood 2012; Zhu et al. 2013) | Sourced (audit) |
 | Nylon, skin and wool sit toward the positive end of the triboelectric series; polyester toward the negative | AlphaLab table (Bill Lee, 2009: "Nylon, dry skin +30"); University of Iowa demo 5A10.15; classroom lists | Sourced (weak); the series varies with humidity and conditions |
-| Insulators hold static; dry, low-regain fibres hold it longest | Textile 101 accuracy sheet lists "low-regain synthetics hold static" as **Unsourced** | Unsourced |
+| Insulators hold static; dry, low-regain fibres hold it longest | Morton and Hearle, *Physical Properties of Textile Fibres*, 4th ed. (Woodhead, 2008), ch. "Static electricity" (generation and leakage of charge) with ch. "Equilibrium absorption of water"; Sereda and Feldman (charge leaks along surface-water films at high humidity). The chapter text was not read in full | Sourced (kept, 14 Dec) |
 | εᵣ: air 1, polyester ~3, water ~80 | audit | Sourced (audit) |
 | Water's εᵣ is high because its molecules turn in a field | Textbook | Unsourced |
 | LED wavelength (nm) ≈ 1240 ÷ gap (eV) | Toshiba e-learning "LED" ch. 5; Vishay "Physics of optoelectronic devices"; TU Graz PHT.301 | Sourced |
@@ -128,23 +128,37 @@ excerpt, not the page read in full. Figures already checked by the Smart Textile
 | Bi₂Te₃ thermoelectric ~200 µV/K; PEDOT tens | audit A9 | Sourced (audit) |
 | A photodiode is a p–n junction where light makes a current | Textbook | Unsourced |
 
+## Material forms on click (F2, added after R4)
+
+| Claim | Source and what it gives | Status |
+|---|---|---|
+| Copper(I) oxide is a p-type semiconductor, gap about 2 eV | reviews: 1.8–2.2 eV direct; DFT 2.17 eV; "p-type oxide semiconductor" (PMC8153950; arXiv 1407.0101) | Sourced |
+| Titanium dioxide gap ~3.0 eV (rutile), ~3.2 eV (anatase) | photocatalysis review (PMC7860103 table) | Sourced |
+| TiO₂ (mostly anatase) is the usual delustrant in polyester, up to ~2–3 % for full dull | Wikipedia "Delustrant"; Venator Hombitan datasheets; US4283452 | Sourced (weak) |
+| Zinc oxide gap ~3.2–3.4 eV (UV-blocking finishes) | film studies, sample-dependent | Sourced (weak); the page gives "about 3.3 eV" |
+| Diamond is an insulator, graphite a conductor, nanotubes metallic or semiconducting | as above (Parts 04, 07) | Sourced |
+
+## R10 — the analogies: verdict
+
+Each was reread against the physics after the dance-floor fix. All are kept; none teaches a wrong direction.
+
+| Analogy | Where | Verdict |
+|---|---|---|
+| Theatre tiers for shells | §2 | Keep. It counts right and its "breaks" line names the orbit problem. |
+| A station concourse for the electron sea | §3 (replaces the first dance floor) | Keep. Fast milling plus slow net drift is exactly the physics in part 06. |
+| People holding hands; a queue passing parcels for a conjugated chain | §3 | Keep. The empty hand is the hole; its "breaks" line names chain-to-chain hopping. |
+| A packed balcony, stairs and an empty dance floor for bands | §4 | Keep. Now the only dance floor on the page. |
+| Slubs in a yarn for disorder | §4 | Keep, with its "breaks" line: an electron is a wave and a regular lattice doesn't snag it. The textile reader's strongest hook. |
+| A marching band for a superconductor | §5 | Keep, but the weakest: it explains "nothing to scatter", not why. The "breaks" line says so. |
+| Water in a hose for V, I, R | §6 | Keep only beside its "breaks" line; the marbles and field picture carries the speed point. |
+
 ## Eva to verify
 
-1. **The metalloid list.** B, Si, Ge, As, Sb, Te, with polonium and astatine "disputed" and elements past 103 shown
-   faint as "predicted". This is a convention; which one do you want taught? (Ruling R6 in the plan.)
-2. **Polyacetylene: ten-million-fold or a billion-fold?** Nobel's own pages give both. The plan would say "about ten
-   million times" and cite the illustrated presentation, or avoid the number.
-3. **Nichrome holds steady "because its disorder already dominates".** That is my explanation from Matthiessen's rule,
-   not a sentence any retrieved source states.
-4. **Doping: "a part per million, roughly a millionfold".** My arithmetic from silicon's atom density and intrinsic
-   carrier count; it ignores the small fall in mobility at that doping.
-5. **The 2026 151 K preprint.** Mention it as unconfirmed, or keep to the 1993 record of ~133 K?
-6. **"Claims of room-temperature superconductors have repeatedly not held up."** A judgement, not a sourced figure.
-   Keep or cut.
-7. **Signal speed "60–90 % of light speed".** A typical band for cable; some data cable is lower (0.42–0.72).
-8. **Graphene as a "zero-gap semimetal".** Standard wording; no retrieved source quoted it.
-9. **Static: "dry, low-regain fibres hold it longest".** Textile 101's sheet already lists this as unsourced. Do you
-   have a source you trust (an anti-static standard, a maker's note)?
-10. **The analogies.** Theatre tiers for shells, a dance floor for the electron sea, a balcony and stairs for bands,
-    slubs for disorder, a marching band for superconductors. Each says where it breaks. Do any read wrong to you as a
-    textile reader?
+Ruled on 14 Dec: polyacetylene ("millions of times"); nichrome and the doping arithmetic (kept, correct); the 151 K
+preprint (cut); the room-temperature claims line (kept, cited); signal speed ("typically 60–90 %"); graphene (cited);
+static (kept, cited); the metalloid list (R6). What remains:
+
+1. **The material forms behind each marked element** (the table above). They are new since #617; the list on the page
+   is in `shell-by-shell-data.js` and each entry's claim is in this sheet.
+2. **Morton and Hearle's static chapter** was cited from its table of contents; if you have the book, the page number
+   for "low regain holds charge" would make it a full citation.
