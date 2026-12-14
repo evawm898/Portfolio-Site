@@ -186,6 +186,17 @@ const NO_BROWSER = args.includes('--no-browser');
    reported as a subset; anchors are still checked for every mutant first. */
 const MUTANT_ONLY = (args.find((a) => a.startsWith('--mutant=')) || '').slice(9).split(',').filter(Boolean);
 const mutantWanted = (m) => !MUTANT_ONLY.length || MUTANT_ONLY.includes(m.id);
+// --shard=k/n: run the k-th of n slices of each mutant list (by index), so CI can run the control as a matrix.
+// Every page mutant's anchor is still checked in every shard; each shard checks its own score mutants' anchors.
+const SHARD = (() => {
+  const a = args.find((x) => x.startsWith('--shard='));
+  if (!a) return null;
+  const m = /^--shard=(\d+)\/(\d+)$/.exec(a);
+  const k = m ? +m[1] : 0, n = m ? +m[2] : 0;
+  if (!m || n < 1 || k < 1 || k > n) { console.error('--shard=k/n with 1 <= k <= n'); process.exit(2); }
+  return { k, n };
+})();
+const inShard = (i) => !SHARD || i % SHARD.n === SHARD.k - 1;
 /* --checks=P24,P19: run only these page families (part two), for iteration; part one always runs. */
 const CHECK_ONLY = (args.find((a) => a.startsWith('--checks=')) || '').slice(9).split(',').filter(Boolean);
 const PIN = args.includes('--pin');
@@ -210,7 +221,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   const PG = await import(progressUrl || here('hand-progress.js'));
   const RS = await import(rescoreUrl || here('hand-rescore.js'));
   const D = await import(deviceUrl || here('hand-device.js'));
-  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); partFourteen(S, L); partFifteen(PG); partSixteen(PG); await partSeventeen(ST); partEighteen(S, L, scoreUrl); partNineteen(S, L, RS, PG); partTwenty(S, L, RS); partTwentyOne(S, L, RS); partTwentyTwo(C); partTwentyThree(PG); partTwentyFour(S, L, D); return; }
+  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); partFourteen(S, L); partFifteen(PG); partSixteen(PG); await partSeventeen(ST); partEighteen(S, L, scoreUrl); partNineteen(S, L, RS, PG); partTwenty(S, L, RS); partTwentyOne(S, L, RS); partTwentyTwo(C); partTwentyThree(PG); partTwentyFour(S, L, D, only); return; }
   const surf = surfaceFor(3, 21);
   const sc = (text, reps, opts, kind) => S.scoreAttempt(write(text, reps, surf, opts), surf, { kind: kind || (text.length > 1 ? 'word' : 'letter'), text: opts.label || text });
   const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
@@ -1129,7 +1140,7 @@ function partEight(C) {
 /* S24: what /hand knows about the device (hand-device.js). The Apple Pencil
    (USB-C) has no pressure sensing; the Duo's sample rate is unmeasured. Both
    are read from the samples, never assumed, and nothing scores pressure. */
-function partTwentyFour(S, Lmod, D) {
+function partTwentyFour(S, Lmod, D, only = null) {
   const st = (ps, t0 = 0, dt = 4) => ({ samples: ps.map((p, i) => [10 + i, 20 + i, t0 + i * dt, p, 12, -20, 0]) });
   const vary = D.pressureSupport([st([0.2, 0.35, 0.5, 0.42, 0])]);
   check('S24 a pen whose pressure varies within a stroke is pressure-supported (range and distinct values read; the lift\'s 0 left out)',
@@ -1147,7 +1158,10 @@ function partTwentyFour(S, Lmod, D) {
   check('S24 with nothing to measure the rate is null (never a figure)', D.sampleRate([st([0.5, 0.5])]).hz === null);
   const rec = D.inputRecord([st([0.5, 0.5, 0.5, 0])], { moves: 4, coalesced: 10 });
   check('S24 the record an attempt carries: the flag, the range, the rate, coalesced samples per move', rec.pressureSupported === false && rec.pressure.distinct === 1 && rec.sampleRateHz === 250 && rec.coalescedPerMove === 2.5, JSON.stringify(rec));
-  // the scoring engine never reads pressure: every ready drill, perfect and noisy, scores the same with the column replaced
+  // the scoring engine never reads pressure: every ready drill, perfect and noisy, scores the same with the column replaced.
+  // It rescores every fixture three times, so under a score mutant it runs only when the mutant names it (the page
+  // mutants' own rule: a mutant runs the checks it claims) — paid 65 times over, it took the control past CI's limit.
+  if (Array.isArray(only) && !only.some((b) => b.startsWith('S24 the scoring engine never reads pressure'))) return;
   const surf = surfaceFor(3, 21);
   let seed = 7;
   const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
@@ -2214,8 +2228,8 @@ async function scoreNegativeControl() {
     fs.copyFileSync(path.join(REPO, 'hand-score.js'), path.join(dir, 'hand-score.js'));
     fs.copyFileSync(path.join(REPO, 'hand-store.js'), path.join(dir, 'hand-store.js'));
     fs.copyFileSync(path.join(REPO, 'hand-device.js'), path.join(dir, 'hand-device.js'));
-    for (const m of SCORE_MUTANTS) {
-      if (!mutantWanted(m)) continue;
+    for (const [i, m] of SCORE_MUTANTS.entries()) {
+      if (!mutantWanted(m) || !inShard(i)) continue;
       const file = m.file || 'hand-score.js';
       const src = fs.readFileSync(path.join(REPO, file), 'utf8');
       const n = src.split(m.from).length - 1;
@@ -2225,7 +2239,7 @@ async function scoreNegativeControl() {
       const before = results.length;
       QUIET = true;
       const url = pathToFileURL(f).href;
-      await partOne(file === 'hand-score.js' ? url : undefined, true, file === 'hand-store.js' ? url : undefined, file === 'hand-capture.js' ? url : undefined, file === 'hand-progress.js' ? url : undefined, file === 'hand-lessons.js' ? url : undefined, file === 'hand-rescore.js' ? url : undefined, file === 'hand-device.js' ? url : undefined);
+      await partOne(file === 'hand-score.js' ? url : undefined, m.breaks, file === 'hand-store.js' ? url : undefined, file === 'hand-capture.js' ? url : undefined, file === 'hand-progress.js' ? url : undefined, file === 'hand-lessons.js' ? url : undefined, file === 'hand-rescore.js' ? url : undefined, file === 'hand-device.js' ? url : undefined);
       QUIET = false;
       const mine = results.slice(before);
       results.length = before;
@@ -2249,8 +2263,8 @@ async function negativeControl() {
     if (m.also && src.split(m.also.from).length - 1 !== 1) { console.log(`REFUSED ${m.id}: second anchor`); ok = false; }
   }
   if (!ok) return false;
-  for (const m of MUTANTS) {
-    if (!mutantWanted(m)) continue;
+  for (const [i, m] of MUTANTS.entries()) {
+    if (!mutantWanted(m) || !inShard(i)) continue;
     let mutated = srcOf(m).replace(m.from, m.to);
     if (m.also) mutated = mutated.replace(m.also.from, m.also.to);
     const before = results.length;
@@ -2300,7 +2314,7 @@ ${body}
   if (PIN) { await writePins(); process.exit(0); }
   if (NEG) {
     const ok = (await scoreNegativeControl()) & (await negativeControl());
-    console.log(ok ? `\nNEGATIVE CONTROL: every mutant${MUTANT_ONLY.length ? ` RUN (a subset: ${MUTANT_ONLY.join(', ')})` : ''} was caught by the check that names it` : '\nNEGATIVE CONTROL FAILED');
+    console.log(ok ? `\nNEGATIVE CONTROL: every mutant${MUTANT_ONLY.length ? ` RUN (a subset: ${MUTANT_ONLY.join(', ')})` : ''}${SHARD ? ` in shard ${SHARD.k} of ${SHARD.n}` : ''} was caught by the check that names it` : '\nNEGATIVE CONTROL FAILED');
     process.exit(ok ? 0 : 1);
   }
   console.log('— part 1: the scoring engine (Node)');

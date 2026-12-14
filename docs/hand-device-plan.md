@@ -58,3 +58,10 @@ where /diag can measure it.
   run time. Two mutants were blind on their first run and the fixtures were at fault, not the code: the rate fixture's
   answer was 240 Hz, the very number the "assumed rate" mutant writes, and the scoring mutant read a pressure that the
   engine had already dropped. Both fixed; every item-1 mutant caught.
+- PR #624's first CI run: the gate passed (375) and the negative control was cancelled at the 45-minute job limit
+  (it printed nothing before the cancel). Cause: S24 rescores 114 fixtures three times, part one went 11 s → 21 s, and
+  part one runs once per score mutant (65). Fix: under a score mutant S24's rescoring runs only when the mutant names
+  it (the page mutants already run only what they name), and CI runs the control as a 4-shard matrix
+  (`--shard=k/n`, slices of each list by index; every page anchor still checked in each shard). All 65 score mutants
+  still caught locally. No frozen tag is owed (the ten tags absent from the remote are the declared refusals), so the
+  workflow edit costs nothing outstanding.
