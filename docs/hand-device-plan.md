@@ -8,14 +8,14 @@ that depends on the hardware is surfaced in `/hand#/diag` for Eva to read and re
 Checkpoints ride inside each PR (this session may push only its own branch), not as direct commits to
 `main` as the Dec 3 run did.
 
-**NEXT:** item 2 (the fold).
+**NEXT:** item 2b (the two modes).
 
 ## Backlog
 
 | # | Item | Status | PR / squash sha | Notes |
 |---|------|--------|-----------------|-------|
 | 1 | Pressure: detect per stroke, `pressureSupported` on every attempt and every capture session; the specimen export omits pressure where unsupported (schema 2); scoring proved not to read pressure. Sample rate measured and stored, never assumed | done | PR 1 | S24, S8 (+4), P14 (+1), P28; 9 mutants |
-| 2 | The fold: writing views landscape only (prompt to rotate), the canvas confined to ONE viewport segment (Viewport Segments API: `window.viewport.segments`, the `*-viewport-segments` media features and `env(viewport-segment-*)`), fallback = half the viewport minus a margin on a touch screen; the outer screen offers no drills; calibration kept per screen, re-prompted when the scale could have changed | todo | | |
+| 2 | The fold: writing views landscape only (prompt to rotate), the canvas confined to ONE viewport segment (Viewport Segments API: `window.viewport.segments`, the `*-viewport-segments` media features and `env(viewport-segment-*)`), fallback = half the viewport minus a margin on a touch screen; the outer screen offers no drills; calibration kept per screen, re-prompted when the scale could have changed | done | PR 2 | S25, P9 (rewritten for a stacked fold), P29; 12 mutants |
 | 2b | **Eva's amendment (Dec 14): TWO MODES.** Folded (outer, 5.4 in) = phone mode: today's lesson and progress, streak and target, charts, lesson select, settings, the capture queue; no drills. Unfolded (inner, 7.6 in, landscape) = tablet mode: the writing surface in one segment, drills, capture, the superimposition feedback, replay. Switch automatically on fold, unfold and rotation; state survives: a drill interrupted by folding resumes where it was and never discards strokes; a fold mid-stroke must not corrupt the sample array (tested). Working target for the writing panel, to be confirmed on /diag: ~135 mm usable width, ~3 ruled lines at 4 mm x-height — if the device measures materially smaller, REPORT the numbers; never shrink the x-height (the ruling size is a scoring input, not a layout variable) | todo | | |
 | 3 | `/hand#/diag`: one screen to open on the Duo and screenshot back (pointer types, pressure and tilt ranges, measured rate, coalesced per move, DPR, visual viewport, segments from every source, safe-area insets, orientation, px per mm, and a scribble box that checks stored samples against drawn vertices) | todo | | |
 
@@ -65,3 +65,8 @@ where /diag can measure it.
   (`--shard=k/n`, slices of each list by index; every page anchor still checked in each shard). All 65 score mutants
   still caught locally. No frozen tag is owed (the ten tags absent from the remote are the declared refusals), so the
   workflow edit costs nothing outstanding.
+- Item 2: headless Chromium cannot emulate a fold — `Emulation.setDisplayFeaturesOverride` is accepted and changes
+  nothing (no segments, no media match, no env values) — so P9 injects `window.viewport.segments`, and the CSS-side path
+  (media features + env()) is exercised on the device only. Screen size and DPR CAN be emulated (CDP device metrics),
+  but that fires no event at all (no resize, no resolution change), so P29 sends the resize a real fold would. The page
+  watches the resolution too, so a display-scale change with no resize is still noticed.

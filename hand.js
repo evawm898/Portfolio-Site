@@ -9,14 +9,14 @@
      #/review/<attemptId>  the feedback view for a stored attempt
      #/calibrate, #/settings */
 
-import { createSurface, traceStroke, inkStyle, drawRules, ruledRows, viewportSegments, FIELDS, RULE } from './hand-ink.js';
+import { createSurface, traceStroke, inkStyle, drawRules, ruledRows, FIELDS, RULE } from './hand-ink.js';
 import { scoreAttempt, segment, unitsOf, LABELS, SCORING_VERSION, distinguishability, bakeOff, BAKEOFF_MIN, barCrossesAll, SIG_CALIBRATION_REPS, signatureCalibration } from './hand-score.js';
 import { LESSONS, findLesson, findDrill, drillKey, ZONES } from './hand-lessons.js';
 import * as store from './hand-store.js';
 import { SPECIMEN_SETS, findPrompt, nextPrompt, promptDrill, specimenExport, pairReadout } from './hand-capture.js';
 import { weeklySeries, chartSvg, versionBreaks, METRICS, METRIC_LABELS, dailyCounts, streak } from './hand-progress.js';
 import { rescoreAll, scoresOf, scoredDrill } from './hand-rescore.js';
-import { inputRecord } from './hand-device.js';
+import { inputRecord, planLayout, drillGate, screenKey, screenRole, screenDiagonalMm, rectsMeet, FOLD_MARGIN_MM } from './hand-device.js';
 
 const $ = (id) => document.getElementById(id);
 let settings = store.loadSettings();
@@ -57,29 +57,133 @@ function colors() {
 }
 
 /* ------------------------------------------- viewport, safe area, fold */
-let segInfo = null;
+/* The viewport's segments (a foldable's panels), from every source the
+   browser may offer, each reported (for /hand#/diag) and the first that shows
+   more than one used:
+     1. window.viewport.segments (the Viewport Segments API, JS)
+     2. the horizontal- / vertical-viewport-segments media features with the
+        env(viewport-segment-*) variables (the same API, CSS)
+     3. the older visualViewport.segments / getWindowSegments() */
+let envProbe = null;
+function envSegment(xi, yi) {
+  if (!envProbe) {
+    envProbe = document.createElement('div');
+    envProbe.setAttribute('aria-hidden', 'true');
+    envProbe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;';
+    document.body.append(envProbe);
+  }
+  const f = (k) => `env(viewport-segment-${k} ${xi} ${yi}, -1px)`;
+  envProbe.style.left = f('left'); envProbe.style.top = f('top'); envProbe.style.width = f('width'); envProbe.style.height = f('height');
+  const cs = getComputedStyle(envProbe);
+  const n = (v) => parseFloat(v);
+  const r = { x: n(cs.left), y: n(cs.top), w: n(cs.width), h: n(cs.height) };
+  return r.x < 0 || r.y < 0 || !(r.w > 0) || !(r.h > 0) ? null : r;
+}
+function mediaCount(axis) {
+  for (let n = 1; n <= 4; n++) if (matchMedia(`(${axis}-viewport-segments: ${n})`).matches) return n;
+  return matchMedia(`(${axis}-viewport-segments: 1)`).media === 'not all' ? 'unsupported' : 0;
+}
+const rectOf = (r) => ({ x: r.x ?? r.left, y: r.y ?? r.top, w: r.width, h: r.height });
+function readSegments() {
+  const out = { segments: null, source: null, api: null, media: null, env: [], legacy: null };
+  try { const v = window.viewport && window.viewport.segments; out.api = v ? Array.from(v).map(rectOf) : 'not provided'; } catch { out.api = 'not provided'; }
+  try {
+    const h = mediaCount('horizontal'), v = mediaCount('vertical');
+    out.media = { horizontal: h, vertical: v };
+    if (Number.isInteger(h) && Number.isInteger(v) && h * v > 1) {
+      for (let yi = 0; yi < v; yi++) for (let xi = 0; xi < h; xi++) { const r = envSegment(xi, yi); if (r) out.env.push(r); }
+    }
+  } catch { out.media = 'unreadable'; }
+  try {
+    const vv = window.visualViewport && window.visualViewport.segments;
+    const w = typeof window.getWindowSegments === 'function' ? window.getWindowSegments() : null;
+    out.legacy = vv && vv.length ? Array.from(vv).map(rectOf) : w && w.length ? Array.from(w).map(rectOf) : 'not provided';
+  } catch { out.legacy = 'not provided'; }
+  if (Array.isArray(out.api) && out.api.length > 1) { out.segments = out.api; out.source = 'window.viewport.segments'; }
+  else if (out.env.length > 1) { out.segments = out.env; out.source = 'media features + env(viewport-segment-*)'; }
+  else if (Array.isArray(out.legacy) && out.legacy.length > 1) { out.segments = out.legacy; out.source = 'legacy segments API'; }
+  return out;
+}
+/* safe-area insets, read off a probe (they exist only in CSS) */
+let insetProbe = null;
+function readInsets() {
+  if (!insetProbe) {
+    insetProbe = document.createElement('div');
+    insetProbe.setAttribute('aria-hidden', 'true');
+    insetProbe.style.cssText = 'position:fixed;visibility:hidden;pointer-events:none;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);';
+    document.body.append(insetProbe);
+  }
+  const cs = getComputedStyle(insetProbe);
+  return { top: parseFloat(cs.paddingTop) || 0, right: parseFloat(cs.paddingRight) || 0, bottom: parseFloat(cs.paddingBottom) || 0, left: parseFloat(cs.paddingLeft) || 0 };
+}
+const touchScreen = () => (navigator.maxTouchPoints || 0) > 0;
+
+/* THE SCREEN. Calibration belongs to a screen key (CSS size, sorted, and
+   devicePixelRatio): unfolding onto the other screen, or a display-scale
+   change, is a new key and its millimetre is unknown until measured. The
+   current screen's calibration is projected onto settings.pxPerMm /
+   settings.calibrated, which everything else reads. A calibration stored
+   before screens were keyed is adopted by the first screen the page sees. */
+let scr = { key: null, w: 0, h: 0, dpr: 1, zoom: 1, role: { role: 'unknown', by: null }, cal: null };
+function applyScreen(segCount = 0) {
+  const vv = window.visualViewport;
+  const w = screen.width, h = screen.height, dpr = window.devicePixelRatio || 1;
+  const key = screenKey(w, h, dpr);
+  if (!settings.calibrations || typeof settings.calibrations !== 'object') {
+    settings.calibrations = {};
+    if (settings.calibrated && Number.isFinite(settings.pxPerMm)) settings.calibrations[key] = { pxPerMm: settings.pxPerMm, at: null, adopted: true, screen: { w, h, dpr } };
+    store.saveSettings(settings);
+  }
+  const cal = settings.calibrations[key] || null;
+  settings.pxPerMm = cal ? cal.pxPerMm : store.DEFAULT_SETTINGS.pxPerMm;
+  settings.calibrated = !!cal;
+  const roles = settings.screenRoles || {};
+  scr = { key, w, h, dpr, zoom: vv ? vv.scale : 1, cal, role: screenRole({ mark: roles[key], segments: segCount, diagMm: cal ? screenDiagonalMm(w, h, cal.pxPerMm) : null }) };
+  return scr;
+}
+
+let segInfo = null, plan = null;
 function layoutViewport() {
   const vv = window.visualViewport;
-  let x = vv ? vv.offsetLeft : 0, y = vv ? vv.offsetTop : 0;
-  let w = vv ? vv.width : window.innerWidth, h = vv ? vv.height : window.innerHeight;
-  const segs = viewportSegments();
-  segInfo = { count: segs ? segs.length : 0, used: null };
-  const mode = settings.fold;
-  if (mode !== 'off') {
-    if (segs && segs.length > 1) {
-      const pick = mode === 'second' ? segs[1] : segs[0];
-      x = pick.left ?? pick.x; y = pick.top ?? pick.y; w = pick.width; h = pick.height;
-      segInfo.used = mode === 'second' ? 2 : 1;
-    } else if (mode === 'first' || mode === 'second') {
-      // no segments API: lay out on one half, along the longer side
-      const horiz = w >= h;
-      if (horiz) { w = w / 2; if (mode === 'second') x += w; } else { h = h / 2; if (mode === 'second') y += h; }
-      segInfo.used = mode === 'second' ? 2 : 1;
-    }
-  }
+  const view = { x: vv ? vv.offsetLeft : 0, y: vv ? vv.offsetTop : 0, w: vv ? vv.width : window.innerWidth, h: vv ? vv.height : window.innerHeight };
+  segInfo = readSegments();
+  applyScreen(segInfo.segments ? segInfo.segments.length : 0);
+  plan = planLayout({ view, insets: readInsets(), segments: segInfo.segments, touch: touchScreen(), panel: settings.fold, marginPx: FOLD_MARGIN_MM * settings.pxPerMm });
   const r = document.documentElement.style;
-  r.setProperty('--app-x', `${x}px`); r.setProperty('--app-y', `${y}px`);
-  r.setProperty('--app-w', `${w}px`); r.setProperty('--app-h', `${h}px`);
+  const c = plan.chrome;
+  r.setProperty('--app-x', `${c.x}px`); r.setProperty('--app-y', `${c.y}px`);
+  r.setProperty('--app-w', `${c.w}px`); r.setProperty('--app-h', `${c.h}px`);
+  if (plan.canvas) {
+    const k = plan.canvas;
+    r.setProperty('--surf-x', `${k.x}px`); r.setProperty('--surf-y', `${k.y}px`);
+    r.setProperty('--surf-w', `${k.w}px`); r.setProperty('--surf-h', `${k.h}px`);
+  }
+  document.documentElement.classList.toggle('hd-split', !!plan.canvas);
+}
+/* the screen this drill was refused on for want of calibration, if "write
+   anyway" was chosen there (memory only: never across a reload) */
+const uncalibratedOk = new Set();
+function updateGate() {
+  const g = $('drillGate');
+  if (!g) return null;
+  const inWriting = current.view === 'drill';
+  const state = inWriting ? drillGate({ landscape: plan ? plan.landscape : true, role: scr.role.role, zoom: scr.zoom, calibrated: settings.calibrated, uncalibratedOk: uncalibratedOk.has(scr.key) }) : null;
+  g.hidden = !state;
+  g.dataset.state = state || '';
+  if (!state) return null;
+  const sz = `${Math.round(scr.w)} × ${Math.round(scr.h)} px at ${scr.dpr}×`;
+  const msg = {
+    outer: ['This is the outer screen.', 'It is for reviewing: charts and lessons work here, drills do not. Unfold the phone and turn it sideways to write.'],
+    rotate: ['Turn the phone sideways to write.', 'Upright, the fold runs down the screen and through every ruled line. Sideways it runs across, and the lines stay on one half.'],
+    zoom: [`The page is zoomed (×${scr.zoom.toFixed(2)}).`, 'Pinch back out to 100 %: the ruled lines are sized in millimetres measured with no zoom.'],
+    calibrate: ['This screen is not calibrated.', `A new screen, or the display scale changed (${sz}). Its millimetre is unknown until you measure it once against a real ruler.`],
+  }[state];
+  $('gateTitle').textContent = msg[0];
+  $('gateText').textContent = msg[1];
+  $('gateCal').hidden = state !== 'calibrate';
+  $('gateAnyway').hidden = state !== 'calibrate';
+  $('gateBack').href = $('drillBack').getAttribute('href') || '#/';
+  return state;
 }
 let resizeQueued = false;
 function onViewportChange() {
@@ -87,13 +191,28 @@ function onViewportChange() {
   resizeQueued = true;
   requestAnimationFrame(() => {
     resizeQueued = false;
+    const before = scr.role.role;
     layoutViewport();
+    updateGate();
     if (current.view === 'drill' && surface) surface.size();
+    if (scr.role.role !== before && current.view === 'lesson' && current.lesson) renderLesson(current.lesson);
+    if (scr.role.role !== before && current.view === 'capture') renderCapture();
+    if (current.view === 'home') $('calNotice').hidden = !!settings.calibrated;
     if (current.view === 'feedback' && fb.result) drawFeedback();
     if (current.view === 'calibrate') drawRuler();
   });
 }
 window.addEventListener('resize', onViewportChange);
+window.addEventListener('orientationchange', onViewportChange);
+/* a display-scale change (devicePixelRatio) moves the millimetre with no resize
+   event: watch the resolution itself, re-armed at each new value */
+(function watchDpr() {
+  const mq = matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+  const on = () => { mq.removeEventListener('change', on); onViewportChange(); watchDpr(); };
+  mq.addEventListener('change', on);
+})();
+document.addEventListener('visibilitychange', () => { if (!document.hidden) onViewportChange(); });
+if (screen.orientation) screen.orientation.addEventListener('change', onViewportChange);
 if (window.visualViewport) { window.visualViewport.addEventListener('resize', onViewportChange); window.visualViewport.addEventListener('scroll', onViewportChange); }
 // iOS: no pinch or double-tap zoom anywhere on the page
 document.addEventListener('gesturestart', (e) => e.preventDefault());
@@ -106,6 +225,7 @@ function show(view) {
   for (const s of document.querySelectorAll('.hd-view')) s.hidden = s.dataset.view !== view;
   document.documentElement.classList.toggle('hd-writing', view === 'drill');
   if (view !== 'feedback') stopReplay();
+  updateGate();
 }
 async function route() {
   const parts = (location.hash || '#/').slice(2).split('/').filter(Boolean);
@@ -243,6 +363,9 @@ function renderLesson(lesson) {
   $('lessonEyebrow').textContent = `Lesson ${lesson.id.slice(1)} — ${lesson.family}`;
   $('lessonTitle').textContent = lesson.title;
   $('lessonSub').textContent = '— a warm-up rhythm, then each letter, then the letters in a word. Write the repetitions in a row along the lines, a space between each.';
+  // the outer screen is for reviewing: it lists the drills and offers none
+  const outer = scr.role.role === 'outer';
+  $('lessonOuter').hidden = !outer;
   const ol = $('drillList');
   ol.innerHTML = '';
   for (const d of lesson.drills) {
@@ -251,12 +374,13 @@ function renderLesson(lesson) {
     const prev = earlierText(p);
     const state = (p && p.best != null ? `<b>${p.best}</b>best · ${p.attempts} tr${p.attempts === 1 ? 'y' : 'ies'}` : 'not tried')
       + (prev ? `<br><span class="hd-item-earlier">not compared: ${esc(prev)}</span>` : '');
-    li.innerHTML = `<a class="hd-item" href="#/drill/${lesson.id}/${d.id}">
+    const tag = outer ? 'div' : 'a';
+    li.innerHTML = `<${tag} class="hd-item"${outer ? '' : ` href="#/drill/${lesson.id}/${d.id}"`}>
       <span class="hd-item-num">${d.kind === 'rhythm' ? 'warm' : d.kind}</span>
       <span class="hd-item-glyph">${esc(d.text)}</span>
       <span class="hd-item-state">${state}</span>
       <span class="hd-item-meta">${d.reps} × ${d.kind === 'rhythm' ? 'rows of ' : ''}${esc(d.text)}${d.note ? ' — ' + esc(d.note) : ''}</span>
-    </a>`;
+    </${tag}>`;
     ol.append(li);
   }
 }
@@ -298,6 +422,7 @@ function enterDrill(lesson, drill) {
     settings.allowFinger ? 'finger & mouse input on (testing)' : '',
     !settings.calibrated ? '! not calibrated — line sizes are a guess' : '',
   ].filter(Boolean).join(' · ');
+  updateGate();
   requestAnimationFrame(() => { surface.size(); updateCount(); });
 }
 /* Capture mode: the drill surface with a specimen prompt and a save, no score. */
@@ -317,6 +442,7 @@ function enterCapture(prompt) {
   const note = $('inputNote');
   note.hidden = !(settings.allowFinger || !settings.calibrated);
   note.textContent = [settings.allowFinger ? 'finger & mouse input on (testing)' : '', !settings.calibrated ? '! not calibrated — millimetres in the export are a guess' : ''].filter(Boolean).join(' · ');
+  updateGate();
   requestAnimationFrame(() => { surface.size(); updateCount(); });
 }
 async function saveSpecimen() {
@@ -345,13 +471,17 @@ async function renderCapture() {
   const count = new Map();
   for (const sp of all) count.set(sp.promptId, (count.get(sp.promptId) || 0) + 1);
   const host = $('captureSets');
+  const outer = scr.role.role === 'outer';
+  $('captureOuter').hidden = !outer;
   host.innerHTML = '';
   for (const set of SPECIMEN_SETS) {
     const done = set.prompts.filter((p) => count.get(p.id)).length;
     const div = document.createElement('div');
     div.className = 'hd-cap-set';
     div.innerHTML = `<h2>${esc(set.title)} <span class="hd-item-earlier">${done} of ${set.prompts.length}</span></h2>
-      <ul class="hd-cap-grid">${set.prompts.map((p) => `<li><a class="hd-btn${count.get(p.id) ? ' hd-cap-done' : ''}" href="#/capture/${p.id}" aria-label="${esc(p.text)}, ${count.get(p.id) || 0} saved">${esc(p.text)}<span>${count.get(p.id) || ''}</span></a></li>`).join('')}</ul>`;
+      <ul class="hd-cap-grid">${set.prompts.map((p) => outer
+        ? `<li><span class="hd-btn hd-btn--off" aria-label="${esc(p.text)}, ${count.get(p.id) || 0} saved">${esc(p.text)}<span>${count.get(p.id) || ''}</span></span></li>`
+        : `<li><a class="hd-btn${count.get(p.id) ? ' hd-cap-done' : ''}" href="#/capture/${p.id}" aria-label="${esc(p.text)}, ${count.get(p.id) || 0} saved">${esc(p.text)}<span>${count.get(p.id) || ''}</span></a></li>`).join('')}</ul>`;
     host.append(div);
   }
   $('capStatus').textContent = `${all.length} specimen${all.length === 1 ? '' : 's'} in this browser`;
@@ -393,6 +523,8 @@ function updateCount() {
 }
 $('btnUndo').addEventListener('click', () => surface && surface.undo());
 $('btnClear').addEventListener('click', () => surface && surface.clear());
+$('gateCal').addEventListener('click', () => { cal.returnTo = location.hash; location.hash = '#/calibrate'; });
+$('gateAnyway').addEventListener('click', () => { uncalibratedOk.add(scr.key); updateGate(); requestAnimationFrame(() => surface && surface.size()); });
 $('keyDone').addEventListener('click', () => {
   settings.keySeen = true; store.saveSettings(settings);
   $('lineKey').hidden = true;
@@ -782,9 +914,15 @@ function startReplay() {
 function stopReplay() { if (fb.replay) { cancelAnimationFrame(fb.replay.raf); fb.replay = null; } }
 
 /* ------------------------------------------------------------ calibrate */
-const cal = { length: 50, scale: null, drag: false };
+const cal = { length: 50, scale: null, drag: false, returnTo: null };
 function enterCalibrate() {
   cal.scale = settings.pxPerMm;
+  const others = Object.keys(settings.calibrations || {}).filter((k) => k !== scr.key).length;
+  $('calScreen').textContent = `This screen: ${Math.round(scr.w)} × ${Math.round(scr.h)} px at ${scr.dpr}× (key ${scr.key}) — ` +
+    (scr.cal ? `calibrated${scr.cal.adopted ? ' (adopted from a calibration made before screens were told apart: check it)' : ''}` : 'not calibrated') +
+    `. ${others ? `${others} other screen${others === 1 ? '' : 's'} calibrated; each keeps its own.` : 'Each screen (a foldable has two) keeps its own calibration.'}`;
+  $('calReturn').hidden = !cal.returnTo;
+  if (cal.returnTo) $('calReturn').href = cal.returnTo;
   $('calScale').value = String(cal.scale);
   $('calLength').value = String(cal.length);
   $('calStatus').textContent = settings.calibrated ? `saved: ${settings.pxPerMm.toFixed(3)} px per mm` : 'not calibrated yet';
@@ -815,6 +953,12 @@ function drawRuler() {
   ctx.beginPath(); ctx.moveTo(xe, 6); ctx.lineTo(xe, cv.h - 18); ctx.stroke();
   ctx.fillText(`${L} mm`, Math.min(xe + 6, cv.w - 60), cv.h - 6);
   ctx.strokeStyle = col.accent; ctx.beginPath(); ctx.moveTo(x0, 6); ctx.lineTo(x0, cv.h - 18); ctx.stroke();
+  // a ruler laid across the fold measures the crease, not the screen
+  const rr = el.getBoundingClientRect();
+  const span = { x: rr.left + x0, y: rr.top, w: Math.min(L * cal.scale, rr.width - x0), h: rr.height };
+  const onFold = !!(plan && plan.fold && rectsMeet(span, plan.fold));
+  $('calFold').hidden = !onFold;
+  $('calFold').textContent = onFold ? '! The ruler crosses the fold. Turn or scroll so the whole ruler sits on one half before you match it.' : '';
   $('calScaleOut').textContent = `${cal.scale.toFixed(3)} px per mm${fits ? '' : ' — too wide for this screen: pick a shorter length'}`;
 }
 $('calScale').addEventListener('input', () => { cal.scale = Number($('calScale').value); drawRuler(); });
@@ -833,7 +977,9 @@ function calDrag(e) {
   drawRuler();
 }
 $('calSave').addEventListener('click', () => {
-  settings.pxPerMm = cal.scale; settings.calibrated = true;
+  // this screen's own: a foldable's other screen keeps its own calibration
+  settings.calibrations = { ...(settings.calibrations || {}), [scr.key]: { pxPerMm: cal.scale, at: Date.now(), screen: { w: scr.w, h: scr.h, dpr: scr.dpr } } };
+  applyScreen(segInfo && segInfo.segments ? segInfo.segments.length : 0);
   store.saveSettings(settings);
   $('calStatus').textContent = `saved: ${cal.scale.toFixed(3)} px per mm — a ${settings.xHeightMm} mm x-height is ${(settings.xHeightMm * cal.scale).toFixed(1)} px here`;
 });
@@ -875,7 +1021,8 @@ async function renderDiag() {
     ['calibration', settings.calibrated ? `${settings.pxPerMm.toFixed(3)} px/mm` : 'not yet'],
     ['device pixel ratio', String(window.devicePixelRatio || 1)],
     ['visual viewport', window.visualViewport ? `${Math.round(window.visualViewport.width)} × ${Math.round(window.visualViewport.height)}` : 'n/a'],
-    ['screen segments', segInfo && segInfo.count > 1 ? `${segInfo.count} (writing on panel ${segInfo.used || 1})` : 'one (no fold reported)'],
+    ['screen segments', segInfo && segInfo.segments ? `${segInfo.segments.length}, from ${segInfo.source}` : 'none reported'],
+    ['writing layout', plan ? `${plan.rule}${plan.panel ? ` (canvas on panel ${plan.panel})` : ''}` : '—'],
     ['coalesced events', st && st.coalescedSupported != null ? (st.coalescedSupported ? 'supported' : 'NOT supported — samples arrive at display rate') : 'unknown until you write'],
   ];
   if (st && st.moves) rows.push(['samples per move', (st.coalesced / st.moves).toFixed(2)]);
@@ -932,6 +1079,9 @@ window.__hand = {
   SCORING_VERSION,
   nextDrill,
   ZONES,
+  plan: () => plan,
+  screen: () => scr,
+  segments: () => segInfo,
 };
 
 layoutViewport();

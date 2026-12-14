@@ -64,3 +64,103 @@ export function inputRecord(strokes, stats = {}) {
     coalescedPerMove: stats.moves ? Math.round((100 * stats.coalesced) / stats.moves) / 100 : null,
   };
 }
+
+/* ------------------------------------------------------------ the screen
+
+   THE FOLD. The Duo's inner screen folds through the middle. Upright the fold
+   runs down the screen; sideways it runs across it, so ruled lines (which run
+   across) stay inside one half. Writing views are therefore landscape only,
+   and the writing canvas is confined to ONE viewport segment.
+
+   A screen is keyed by its CSS size (sorted: turning the phone keeps the key)
+   and devicePixelRatio. Calibration (px per mm) belongs to a key: a new key
+   means the physical scale could have changed, so drills ask again. */
+
+/* The fold margin when the browser reports no segments: this far either side
+   of the middle is kept clear. An assumption about the crease, not a
+   measurement — /hand#/diag shows the band so it can be checked by eye. */
+export const FOLD_MARGIN_MM = 5;
+/* The outer screen is 5.4 in, the inner 7.6 in (diagonal). A calibrated screen
+   whose diagonal is under the midpoint is the outer one. */
+export const SCREEN_DIAGONAL_IN = { outer: 5.4, inner: 7.6 };
+export const OUTER_INNER_SPLIT_MM = 25.4 * (SCREEN_DIAGONAL_IN.outer + SCREEN_DIAGONAL_IN.inner) / 2;
+
+export function screenKey(w, h, dpr) {
+  const a = Math.round(Math.min(w, h)), b = Math.round(Math.max(w, h));
+  return `${a}x${b}@${Math.round((dpr || 1) * 1000) / 1000}`;
+}
+export function screenDiagonalMm(w, h, pxPerMm) { return Math.hypot(w, h) / pxPerMm; }
+
+/* Which screen this is: a mark Eva set on /diag wins; reported segments mean
+   the inner (folding) screen; else the calibrated diagonal; else unknown. */
+export function screenRole({ mark = null, segments = 0, diagMm = null } = {}) {
+  if (mark === 'outer' || mark === 'inner') return { role: mark, by: 'mark' };
+  if (segments > 1) return { role: 'inner', by: 'segments' };
+  if (Number.isFinite(diagMm)) return { role: diagMm < OUTER_INNER_SPLIT_MM ? 'outer' : 'inner', by: 'size' };
+  return { role: 'unknown', by: null };
+}
+
+const R = (x, y, w, h) => ({ x, y, w: Math.max(0, w), h: Math.max(0, h) });
+function clipTo(a, v) {
+  const x0 = Math.max(a.x, v.x), y0 = Math.max(a.y, v.y), x1 = Math.min(a.x + a.w, v.x + v.w), y1 = Math.min(a.y + a.h, v.y + v.h);
+  return R(x0, y0, x1 - x0, y1 - y0);
+}
+function between(a, b) {
+  const [p, q] = a.y + a.h <= b.y + 1e-6 || b.y + b.h <= a.y + 1e-6 ? (a.y <= b.y ? [a, b] : [b, a]) : (a.x <= b.x ? [a, b] : [b, a]);
+  if (p.y + p.h <= q.y + 1e-6) return R(Math.min(p.x, q.x), p.y + p.h, Math.max(p.x + p.w, q.x + q.w) - Math.min(p.x, q.x), q.y - (p.y + p.h));
+  return R(p.x + p.w, Math.min(p.y, q.y), q.x - (p.x + p.w), Math.max(p.y + p.h, q.y + q.h) - Math.min(p.y, q.y));
+}
+
+/* Where the writing view goes.
+   view     the visual viewport { x, y, w, h } (CSS px)
+   insets   safe-area insets { top, right, bottom, left }
+   segments the viewport segments [{ x, y, w, h }] if the browser reports them
+   touch    a touch screen (the fallback applies only there: a desktop window
+            has no fold)
+   panel    'second' | 'first' — which segment takes the canvas
+   marginPx FOLD_MARGIN_MM in px, for the fallback
+   Returns { rule, landscape, canvas, chrome, fold, panel }:
+     'segment' — the canvas is exactly one reported segment (clipped to the
+                 safe area), the prompt and buttons the other;
+     'half'    — no segments on a touch screen: the fold is assumed to cross the
+                 middle (across it sideways, down it upright) and each half loses
+                 marginPx on the fold side;
+     'whole'   — a desktop window: canvas null (it fills what the bar leaves). */
+export function planLayout({ view, insets = {}, segments = null, touch = false, panel = 'second', marginPx = 0 }) {
+  const landscape = view.w >= view.h;
+  const ins = { top: insets.top || 0, right: insets.right || 0, bottom: insets.bottom || 0, left: insets.left || 0 };
+  const v = R(view.x + ins.left, view.y + ins.top, view.w - ins.left - ins.right, view.h - ins.top - ins.bottom);
+  const pick = panel === 'first' ? 0 : 1;
+  if (segments && segments.length > 1) {
+    const segs = segments.map((s) => clipTo(R(s.x, s.y, s.w, s.h), v));
+    const others = segs.filter((_, i) => i !== pick).sort((a, b) => b.w * b.h - a.w * a.h);
+    return { rule: 'segment', landscape, canvas: segs[pick], chrome: others[0], fold: between(segments[0], segments[1]), panel: pick + 1, count: segments.length };
+  }
+  if (touch) {
+    let a, b, fold;
+    if (landscape) {
+      const mid = view.y + view.h / 2;
+      a = R(v.x, v.y, v.w, mid - marginPx - v.y); b = R(v.x, mid + marginPx, v.w, v.y + v.h - mid - marginPx);
+      fold = R(view.x, mid - marginPx, view.w, 2 * marginPx);
+    } else {
+      const mid = view.x + view.w / 2;
+      a = R(v.x, v.y, mid - marginPx - v.x, v.h); b = R(mid + marginPx, v.y, v.x + v.w - mid - marginPx, v.h);
+      fold = R(mid - marginPx, view.y, 2 * marginPx, view.h);
+    }
+    return { rule: 'half', landscape, canvas: pick ? b : a, chrome: pick ? a : b, fold, panel: pick + 1, count: 0 };
+  }
+  return { rule: 'whole', landscape, canvas: null, chrome: R(view.x, view.y, view.w, view.h), fold: null, panel: null, count: segments ? segments.length : 0 };
+}
+
+/* What stands between the hand and the canvas, if anything, in order: the
+   outer screen offers no drills; upright, the fold crosses the lines; a visual
+   zoom changes the millimetre; an uncalibrated screen asks first. */
+export function drillGate({ landscape, role = 'unknown', zoom = 1, calibrated = true, uncalibratedOk = false }) {
+  if (role === 'outer') return 'outer';
+  if (!landscape) return 'rotate';
+  if (Math.abs(zoom - 1) > 0.01) return 'zoom';
+  if (!calibrated && !uncalibratedOk) return 'calibrate';
+  return null;
+}
+
+export function rectsMeet(a, b) { return !!a && !!b && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h; }
