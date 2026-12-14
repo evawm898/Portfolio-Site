@@ -165,13 +165,27 @@ Order: **A → B → C → (D, E, F, G, H, I, J in any order)**. A and B move pi
   without screenshots, with a coarser sweep and 4 jobs, should be about 5 min. No path filter, so it runs on
   every PR, like the palette gate.
 
-## 8. Decisions for Eva
+## 8. Rulings (Eva, Dec 14)
 
-1. The fix order and split in §6. Is PR A in `tokens.css` acceptable, or a new shared sheet?
-2. The canvas cap at 2× on a DPR-3 screen: keep it (performance), or lift it to 3 on small screens?
-3. Whether the reading-position keeper (item 5) is wanted, after the device check.
-4. The gate in §7: the thresholds, and landing it green with today's findings as declared exceptions.
-5. Whether the tier-3 pages get fixed at all.
+1. **The split and order in §6 stand. PR A goes in `tokens.css`.**
+2. **The 2× canvas cap stays.** The gate's M5 holds canvases to 0.9 × min(DPR, 2).
+3. **Build the reading-position keeper** (in PR B). WebKit does no scroll anchoring; Eva confirms on the phone.
+4. **The gate lands as §7, green, with today's findings declared** in DESIGN.md's "Mobile exceptions", and lands
+   BEFORE the fixes, so each fix PR deletes its own rows.
+5. **Tier 3 is not fixed.** Those pages are in DESIGN.md's "Not held to the mobile gate".
+
+Order of work: the gate, then A, then B, then C, each its own PR with before/after shots at the four sizes.
+
+### What the gate became, against §7
+
+- **M4 counts PANELS**, meaning fixed elements holding 3 or more controls, by AREA (over half the screen), not by
+  height. A full-height side panel a third of the screen wide is the tablet layout and works. A tool's own fixed
+  drawing area is a stage, not a panel.
+- **M5 judges only canvases on screen.** Several pages size a canvas when it scrolls into view, and an off-screen
+  canvas with its HTML default size is not a fault.
+- **Fonts load.** The gate waits for `document.fonts.ready`, because with fallback fonts the index page
+  overflows by 21 px that the real fonts do not.
+- **M8 (SVG text under 8 px) is reported only**, until the diagram-label work (PR D) lands.
 
 ## 9. The raw table (from `mobile-audit-report.mjs`)
 

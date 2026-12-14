@@ -1,0 +1,46 @@
+# Site mobile gate — every shipped HTML page holds up on a phone and on a foldable that resizes mid-use.
+#
+# Why it exists: the Dec 14 phone audit (docs/mobile-audit.md) found pages that scroll sideways between two
+# breakpoints, desktop panels fixed over the whole canvas, 11 px inputs that make iOS zoom the page, and
+# canvases that do not follow their box when the screen changes size. None of that is an error to a browser.
+# This loads every page in WebKit (iOS Safari's engine) as a phone: a normal iPhone and the iPhone Duo's
+# outer and inner screens, a width sweep, and a fold test — see the tool's header.
+#
+# Exceptions are DESIGN.md's "Mobile exceptions" tables, held both ways: a page may not get worse than its
+# declared ceiling, and a row that is no longer needed fails the run, so each fix deletes its own rows.
+#
+# NO PATH FILTER, on purpose (the palette gate's reasoning): anything that can change how a page renders
+# must run it. A NEW workflow file, so adding it moved no frozen tag.
+name: site-mobile
+
+on:
+  pull_request: {}
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      # Pinned to the version the exceptions were measured with: another WebKit build can wrap text differently.
+      - name: Install render deps
+        run: npm i --no-save playwright@1.63.0
+      - name: Drop Google's Chrome apt source (it is not used, and it broke CI)
+        run: |
+          sudo rm -fv /etc/apt/sources.list.d/google-chrome* || true
+      - name: Install WebKit (the gate never falls back to another engine)
+        run: npx playwright install --with-deps webkit
+      - name: Mobile gate (4 sizes, 360-960 px sweep, fold test, every shipped page)
+        run: node tools/verify-site-mobile.mjs --jobs 3
+      - name: Negative control (each defect reproduced, each caught by the clause that names it)
+        run: node tools/verify-site-mobile.mjs --negative-control

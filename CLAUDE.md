@@ -12285,6 +12285,24 @@ set; a dark surface inside it (an image viewer) takes the six dark tokens. A new
 which must redirect to `/textile-gauge-reader`, and against localhost, which must not — the backend serves it there).
 It does not read canvas/SVG artwork, fonts or layout. 26 mutants incl. the real pre-#517 files.
 
+## Site mobile gate (pointer only)
+
+`node tools/verify-site-mobile.mjs` (`--negative-control`, `--report`, `--emit`; CI `site-mobile.yml`, **no path filter**,
+every PR) loads every shipped page in **WebKit** (never another engine) as a phone at DPR 3: 390 × 844 and the iPhone Duo's
+466 × 678 / 626 × 890 / 890 × 626, a 360–960 px sweep and a fold test (use the page at the outer size, then resize to inner,
+sideways and back). Read its header and `docs/mobile-audit.md` (the Dec 14 audit and Eva's rulings) before touching it.
+- Clauses: M1 page overflow · M2 DOM text < 10 px · M3 non-inline controls < 24 px · M4 fixed PANELS (≥ 3 controls) over half
+  the screen's area · M5 on-screen canvases under 0.9 × min(DPR, 2) at load and after a resize (the 2× cap is Eva's ruling) ·
+  M6 the fold: no reload, no new error, a moved slider kept, no resize-caused overflow · M7 visible form controls < 16 px
+  (iOS zooms on focus) · M8 SVG text < 8 px, reported only.
+- **Exceptions live in DESIGN.md "Mobile exceptions"**, held both ways: "Not held" (tier 3, Eva: not fixed) and "Held to a
+  ceiling" (a page may not get worse). A row whose clause now reads 0 fails as K0, so **a fix PR deletes its own rows**.
+- The probes are `tools/mobile-audit.mjs`'s (`MEASURE`, `INTERACT`, `STATE` — one owner); the audit and the sheets
+  (`mobile-audit-report.mjs`, `mobile-audit-sheet.mjs`) are not in CI. Before/after shots for a mobile fix:
+  `node tools/mobile-audit.mjs --only <re> --out <dir>` on each tree, then the sheet tool.
+- Locally WebKit needs `PLAYWRIGHT_BROWSERS_PATH=<dir> npx playwright install webkit` (+ `install-deps webkit`); CI pins
+  playwright 1.63.0 because the ceilings were measured on its WebKit.
+
 ## `/knit-lab` — yarn-level knit simulator spike (pointer only)
 
 Hidden page (`knit-lab.html`, `knit-lab.css`, `knit-lab.js`, `knit-lab-engine.js`, `knit-lab-worker.js`,
