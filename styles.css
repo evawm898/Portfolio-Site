@@ -794,3 +794,40 @@ a {
     flex-wrap: wrap;
   }
 }
+
+/* ---------------------------------------------------
+   Touch screens: the shared chrome's links are at least 44 px tall
+   (the mobile gate's M3; Apple's and WCAG's target size). Padding,
+   not bigger type: the desktop page does not change.
+--------------------------------------------------- */
+@media (pointer: coarse) {
+  .site-nav { row-gap: 0; }
+  .site-nav__link,
+  .site-nav__lang a,
+  .footer__link,
+  .project-header__back,
+  .project__nav-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    min-width: 44px;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+  .site-nav__link,
+  .site-nav__lang a { justify-content: center; }
+
+  /* Back to top: a 44 px square that covers as little of the text as it can. */
+  .back-to-top {
+    right: max(10px, env(safe-area-inset-right));
+    bottom: max(10px, env(safe-area-inset-bottom));
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    justify-content: center;
+    gap: 0;
+    font-size: 0;
+    border-radius: 50%;
+  }
+  .back-to-top__arrow { font-size: 15px; }
+}
