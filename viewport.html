@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Viewport — Eva Maskalenko</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#060707">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="stylesheet" href="tokens.css">
+<style>
+  /* A diagnostic page: what this screen tells a web page about itself.
+     Hidden and unlinked. Used to measure real phones (the iPhone Duo's two
+     screens, both orientations) before a layout audit. */
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--color-ground); color: var(--color-ink);
+    font-family: var(--type-mono); font-size: 15px; line-height: 1.45;
+    padding: max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right))
+             max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  }
+  h1 { font-family: var(--type-serif); font-weight: 500; font-size: 26px; margin: 0 0 4px; }
+  .vp-eyebrow { color: var(--color-petrol); font-size: 12px; letter-spacing: .12em; text-transform: uppercase; }
+  .vp-sub { color: var(--color-dim); font-size: 13px; margin: 0 0 16px; }
+  .vp-big { font-family: var(--type-serif); font-size: 44px; line-height: 1.1; margin: 4px 0 2px; }
+  .vp-big small { font-family: var(--type-mono); font-size: 15px; color: var(--color-dim); }
+  table { border-collapse: collapse; width: 100%; max-width: 640px; margin: 8px 0 16px; }
+  td { padding: 6px 8px 6px 0; border-top: 1px solid var(--color-line); vertical-align: top; }
+  td:first-child { color: var(--color-dim); width: 46%; }
+  td:last-child { color: var(--color-ink); word-break: break-word; }
+  h2 { font-family: var(--type-serif); font-weight: 500; font-size: 18px; margin: 18px 0 4px; }
+  .vp-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
+  button {
+    font: inherit; font-size: 14px; min-height: 44px; padding: 0 16px;
+    background: var(--color-deep); color: var(--color-ink); border: 0; border-radius: 6px; cursor: pointer;
+  }
+  button.vp-quiet { background: var(--color-raised); border: 1px solid var(--color-line-strong); }
+  #log {
+    margin: 0; padding: 10px; background: var(--color-raised); border: 1px solid var(--color-line);
+    color: var(--color-ink-2); font-size: 13px; white-space: pre-wrap; max-width: 640px; min-height: 80px;
+  }
+  .vp-note { color: var(--color-dim); font-size: 13px; max-width: 640px; }
+  /* Probe: its padding is the safe-area insets, read back with getComputedStyle. */
+  #insetProbe {
+    position: fixed; left: 0; top: 0; width: 0; height: 0; visibility: hidden; pointer-events: none;
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  /* Probe for the CSS viewport units (small / large / dynamic viewport height). */
+  .vp-unit { position: fixed; left: 0; top: 0; width: 0; visibility: hidden; pointer-events: none; }
+  #pvh { height: 100vh; } #psvh { height: 100svh; } #plvh { height: 100lvh; } #pdvh { height: 100dvh; }
+</style>
+</head>
+<body>
+<div id="insetProbe"></div>
+<div class="vp-unit" id="pvh"></div><div class="vp-unit" id="psvh"></div>
+<div class="vp-unit" id="plvh"></div><div class="vp-unit" id="pdvh"></div>
+
+<div class="vp-eyebrow">EM / VIEWPORT</div>
+<h1>Viewport</h1>
+<p class="vp-sub">What this screen tells a web page. Open it on each screen and in each orientation; fold and unfold with it open; then copy the report.</p>
+
+<div class="vp-big" id="big">&mdash;</div>
+<div class="vp-sub" id="bigSub">&mdash;</div>
+
+<div class="vp-row">
+  <button type="button" id="copy">copy report</button>
+  <button type="button" class="vp-quiet" id="mark">mark a step</button>
+  <button type="button" class="vp-quiet" id="clear">clear log</button>
+</div>
+<p class="vp-note" id="copyNote" aria-live="polite"></p>
+
+<h2>Now</h2>
+<table><tbody id="now"></tbody></table>
+
+<h2>Resize log</h2>
+<p class="vp-note">Every resize, orientation change and visual-viewport change, newest last. Fold or unfold now and watch it.</p>
+<pre id="log"></pre>
+
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var t0 = performance.now();
+  var lines = [];
+  var last = null;
+
+  function px(v) { return Math.round(parseFloat(v) * 100) / 100; }
+  function insets() {
+    var cs = getComputedStyle($('insetProbe'));
+    return { top: px(cs.paddingTop), right: px(cs.paddingRight), bottom: px(cs.paddingBottom), left: px(cs.paddingLeft) };
+  }
+  function unitH(id) { return px(getComputedStyle($(id)).height); }
+  function mq(q) { try { return matchMedia(q).matches; } catch (e) { return 'n/a'; } }
+  function orient() {
+    var o = screen.orientation;
+    var type = o ? o.type + ' (' + o.angle + '°)' : ('window.orientation ' + (window.orientation === undefined ? 'n/a' : window.orientation));
+    return type + ' · css ' + (mq('(orientation: portrait)') ? 'portrait' : 'landscape');
+  }
+  function segments() {
+    var s = [];
+    if (window.visualViewport && visualViewport.segments) s.push('visualViewport.segments ' + JSON.stringify(visualViewport.segments));
+    if ('viewportSegments' in window) s.push('viewportSegments ' + (window.viewportSegments ? window.viewportSegments.length : 0));
+    if (navigator.devicePosture) s.push('devicePosture ' + navigator.devicePosture.type);
+    s.push('(horizontal-viewport-segments: 2) ' + mq('(horizontal-viewport-segments: 2)'));
+    s.push('(vertical-viewport-segments: 2) ' + mq('(vertical-viewport-segments: 2)'));
+    return s.join(' · ');
+  }
+  function snapshot() {
+    var vv = window.visualViewport;
+    var dpr = window.devicePixelRatio;
+    return {
+      inner: innerWidth + ' × ' + innerHeight,
+      device: Math.round(innerWidth * dpr) + ' × ' + Math.round(innerHeight * dpr),
+      outer: outerWidth + ' × ' + outerHeight,
+      client: document.documentElement.clientWidth + ' × ' + document.documentElement.clientHeight,
+      screen: screen.width + ' × ' + screen.height + ' (avail ' + screen.availWidth + ' × ' + screen.availHeight + ')',
+      visual: vv ? (px(vv.width) + ' × ' + px(vv.height) + ' · scale ' + px(vv.scale) + ' · offset ' + px(vv.offsetLeft) + ',' + px(vv.offsetTop)) : 'n/a',
+      dpr: String(dpr),
+      ratio: (Math.max(innerWidth, innerHeight) / Math.min(innerWidth, innerHeight)).toFixed(3) + ' : 1',
+      orientation: orient(),
+      insets: (function (i) { return 'top ' + i.top + ' · right ' + i.right + ' · bottom ' + i.bottom + ' · left ' + i.left; })(insets()),
+      units: '100vh ' + unitH('pvh') + ' · svh ' + unitH('psvh') + ' · lvh ' + unitH('plvh') + ' · dvh ' + unitH('pdvh'),
+      input: 'hover:hover ' + mq('(hover: hover)') + ' · pointer:fine ' + mq('(pointer: fine)') + ' · any-pointer:coarse ' + mq('(any-pointer: coarse)'),
+      breakpoints: [480, 560, 600, 640, 700, 760, 800, 900, 1024].map(function (w) { return '≤' + w + ' ' + (mq('(max-width: ' + w + 'px)') ? 'yes' : 'no'); }).join(' · '),
+      foldables: segments(),
+      standalone: String(mq('(display-mode: standalone)') || navigator.standalone === true),
+      ua: navigator.userAgent
+    };
+  }
+  var LABELS = {
+    inner: 'innerWidth × innerHeight (CSS px)', device: '× devicePixelRatio (device px)', outer: 'outerWidth × outerHeight',
+    client: 'documentElement client size', screen: 'screen size', visual: 'visualViewport', dpr: 'devicePixelRatio',
+    ratio: 'aspect (long : short)', orientation: 'orientation', insets: 'safe-area insets (CSS px)', units: 'CSS viewport units (px)',
+    input: 'input', breakpoints: 'max-width media queries', foldables: 'foldable APIs', standalone: 'home-screen app', ua: 'user agent'
+  };
+
+  function render() {
+    var s = snapshot();
+    $('big').innerHTML = innerWidth + ' × ' + innerHeight + ' <small>CSS px</small>';
+    $('bigSub').textContent = '× ' + devicePixelRatio + ' = ' + s.device + ' device px · ' + s.orientation;
+    var html = '';
+    for (var k in LABELS) html += '<tr><td>' + LABELS[k] + '</td><td>' + String(s[k]).replace(/&/g, '&amp;').replace(/</g, '&lt;') + '</td></tr>';
+    $('now').innerHTML = html;
+    return s;
+  }
+  function stamp() { return ((performance.now() - t0) / 1000).toFixed(2) + 's'; }
+  function log(kind) {
+    var size = innerWidth + '×' + innerHeight;
+    var vv = window.visualViewport ? ' vv ' + px(visualViewport.width) + '×' + px(visualViewport.height) : '';
+    var from = last ? last + ' → ' : '';
+    var line = stamp() + '  ' + kind + '  ' + from + size + vv + '  dpr ' + devicePixelRatio + '  ' + orient();
+    last = size;
+    lines.push(line);
+    if (lines.length > 300) lines.shift();
+    $('log').textContent = lines.join('\n');
+    render();
+  }
+
+  log('load');
+  window.addEventListener('resize', function () { log('resize'); });
+  window.addEventListener('orientationchange', function () { log('orientationchange'); });
+  if (screen.orientation && screen.orientation.addEventListener) screen.orientation.addEventListener('change', function () { log('screen.orientation change'); });
+  if (window.visualViewport) visualViewport.addEventListener('resize', function () { log('visualViewport resize'); });
+  matchMedia('(resolution: ' + devicePixelRatio + 'dppx)').addEventListener('change', function () { log('dpr change'); });
+  document.addEventListener('visibilitychange', function () { log('visibility ' + document.visibilityState); });
+
+  $('mark').addEventListener('click', function () {
+    var name = prompt('Name this step (e.g. "outer, upright")', '');
+    if (name === null) return;
+    lines.push('--- ' + stamp() + '  ' + name + '  (' + innerWidth + '×' + innerHeight + ')');
+    $('log').textContent = lines.join('\n');
+  });
+  $('clear').addEventListener('click', function () { lines = []; last = null; log('cleared'); });
+  $('copy').addEventListener('click', function () {
+    var s = render(), out = ['viewport report — ' + new Date().toISOString()];
+    for (var k in LABELS) out.push(LABELS[k] + ': ' + s[k]);
+    out.push('', 'log:'); out = out.concat(lines);
+    var text = out.join('\n');
+    var done = function (ok) { $('copyNote').textContent = ok ? 'Copied. Paste it into the chat.' : 'Copy was refused; select the log and copy it by hand.'; };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { done(true); }, function () { done(false); });
+    else done(false);
+  });
+})();
+</script>
+</body>
+</html>
