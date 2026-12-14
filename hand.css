@@ -151,6 +151,24 @@ input[type=range] { width: 100%; accent-color: var(--hd-petrol); min-height: 32p
   padding: 6px 10px; pointer-events: none;
 }
 
+/* split: the canvas is one viewport segment (or half the screen), the bar the
+   other — the fold runs between them, never through the ruled lines */
+html.hd-split .hd-drill { padding: 0; }
+html.hd-split .hd-surface {
+  position: fixed; flex: none;
+  left: var(--surf-x); top: var(--surf-y); width: var(--surf-w); height: var(--surf-h);
+}
+.hd-gate {
+  position: fixed; inset: 0; z-index: 20; background: var(--color-ground);
+  display: flex; align-items: center; justify-content: center;
+  padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+}
+.hd-gate-box { max-width: 46ch; }
+.hd-gate-box h2 { margin: 0 0 8px; }
+.hd-gate-box .hd-sub { margin: 0 0 16px; font-size: 13px; }
+.hd-notice--plain { display: block; color: var(--hd-ink); }
+.hd-btn--off { color: var(--hd-dim); cursor: default; }
+
 /* ------------------------------------------------------------ feedback */
 .hd-feedback { max-width: 1100px; }
 .hd-fb-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(280px, 1fr); gap: 28px; align-items: start; }

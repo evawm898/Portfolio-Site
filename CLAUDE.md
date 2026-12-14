@@ -13164,6 +13164,19 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   samples, `pressureInferred`); the full backup stays verbatim. S24 proves the scoring engine never reads pressure (114
   fixtures rescored with it random / 0 / 1). Never write "240 Hz" — that is an iPad figure; S24's fixture answers 200
   so an assumed 240 cannot pass by luck.
+- **THE FOLD NEVER CROSSES A RULED LINE** (Dec 14; `docs/hand-device-plan.md` item 2, `hand-device.js`'s screen block).
+  Writing views are LANDSCAPE ONLY (`drillGate`: upright is refused with a prompt to turn the phone — a page cannot
+  lock orientation on iOS). The canvas is exactly ONE viewport segment (`readSegments` tries `window.viewport.segments`,
+  then the `*-viewport-segments` media features with `env(viewport-segment-*)`, then the legacy APIs) and the bar takes
+  the other; with none reported on a TOUCH screen, `planLayout` splits across the middle (sideways) less
+  `FOLD_MARGIN_MM` either side; a desktop window keeps the whole. The `fold` setting is only which half ('second'
+  default, 'first'); 'auto' and 'off' (the whole screen) are migrated away. **Calibration is per SCREEN**
+  (`settings.calibrations[screenKey]`, key = sorted CSS size + DPR, so rotation keeps it and unfolding or a scale
+  change asks again); `settings.pxPerMm` / `calibrated` are the current screen's PROJECTION. The OUTER screen offers no
+  drills (lesson and capture rows are not links, a drill is refused): told by a /diag mark, by reported segments
+  (inner), or by a calibrated diagonal under 165 mm. Headless Chromium cannot emulate a fold (the CDP display-feature
+  override is accepted and changes nothing), so P9 injects `window.viewport`; screen and DPR changes ARE emulated
+  (CDP device metrics) for P29.
 - **No network calls for application data, logic or persistence; no backend** (Eva's wording, Dec 4). The two typefaces
   are SELF-HOSTED anyway so the page works on a train: Fraunces (one variable woff2) and IBM Plex Mono 400 / 500, latin
   subsets from @fontsource 5.3.0, OFL, in `assets/fonts/hand/` under the same family names `tokens.css` asks for. (The

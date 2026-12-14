@@ -74,18 +74,6 @@ export function drawRules(ctx, widthPx, baselines, xh, colors, unit = 1) {
   ctx.restore();
 }
 
-/* Read the viewport's segments (a foldable's panels), if the browser says. */
-export function viewportSegments() {
-  try {
-    const v = window.viewport && window.viewport.segments;
-    if (v && v.length) return Array.from(v);
-    const vv = window.visualViewport && window.visualViewport.segments;
-    if (vv && vv.length) return Array.from(vv);
-    if (typeof window.getWindowSegments === 'function') { const w = window.getWindowSegments(); if (w && w.length) return Array.from(w); }
-  } catch { /* no segments API */ }
-  return null;
-}
-
 /* The writing surface: two canvases (rules under, ink over) filling `host`.
    opts.settings() → { pxPerMm, xHeightMm, inkWidthMm, allowFinger }
    opts.colors     → { ink, baseline, xline, desc }

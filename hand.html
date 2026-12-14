@@ -65,6 +65,7 @@
       <h1>Specimens</h1>
       <p class="hd-sub">&mdash; write each prompt the number of times it asks. Nothing here is scored. Every stroke is kept as the pen made it, in the order and at the speed you wrote it: that is what the font is built from, and the one thing a scanned page cannot give back.</p>
     </header>
+    <p class="hd-notice hd-notice--plain" id="captureOuter" hidden>This is the outer screen: it is for reviewing. Unfold the phone and turn it sideways to capture.</p>
     <div id="captureSets"></div>
     <div id="capPairs" class="hd-cap-pairs"></div>
     <div class="hd-row">
@@ -81,6 +82,7 @@
       <h1 id="lessonTitle"></h1>
       <p class="hd-sub" id="lessonSub"></p>
     </header>
+    <p class="hd-notice hd-notice--plain" id="lessonOuter" hidden>This is the outer screen: it is for reviewing. Unfold the phone and turn it sideways to write a drill.</p>
     <div class="hd-bakeoff" id="bakeoff" hidden></div>
     <ol class="hd-drills" id="drillList"></ol>
   </section>
@@ -109,6 +111,18 @@
     </div>
     <div class="hd-surface" id="surfaceHost"></div>
     <p class="hd-input-note" id="inputNote" hidden></p>
+    <!-- what stands between the hand and the canvas: the outer screen, upright, a zoom, an uncalibrated screen -->
+    <div class="hd-gate" id="drillGate" role="alertdialog" aria-labelledby="gateTitle" hidden>
+      <div class="hd-gate-box">
+        <h2 id="gateTitle"></h2>
+        <p class="hd-sub" id="gateText"></p>
+        <div class="hd-row">
+          <button class="hd-btn hd-btn--primary" id="gateCal" type="button">calibrate this screen</button>
+          <button class="hd-btn" id="gateAnyway" type="button">write anyway (sizes are a guess)</button>
+          <a class="hd-btn" id="gateBack" href="#/">back</a>
+        </div>
+      </div>
+    </div>
   </section>
 
   <!-- FEEDBACK: every repetition on top of the others -->
@@ -162,6 +176,7 @@
       <p class="hd-sub">&mdash; hold a ruler flat against the screen with its 0 on the left mark. Move the slider (or drag the end mark) until the on-screen mark below lands on the same number on your ruler. Nothing is assumed about this screen&rsquo;s pixels.</p>
     </header>
     <div class="hd-cal">
+      <p class="hd-sub" id="calScreen"></p>
       <div class="hd-ctrl">
         <label for="calLength">length to match</label>
         <select id="calLength">
@@ -171,6 +186,7 @@
         </select>
       </div>
       <canvas id="calCanvas" aria-label="On-screen ruler"></canvas>
+      <p class="hd-notice hd-notice--plain" id="calFold" hidden></p>
       <div class="hd-ctrl">
         <label for="calScale">scale <output id="calScaleOut"></output></label>
         <div class="hd-row">
@@ -182,6 +198,7 @@
       <div class="hd-row">
         <button class="hd-btn hd-btn--primary" id="calSave" type="button">save calibration</button>
         <output id="calStatus"></output>
+        <a class="hd-btn" id="calReturn" href="#/" hidden>back to writing</a>
       </div>
     </div>
   </section>
@@ -200,12 +217,10 @@
       <div class="hd-ctrl"><label for="setDailyTarget">daily target <output id="setDailyTargetOut"></output></label><input type="range" id="setDailyTarget" min="1" max="20" step="1"></div>
       <div class="hd-ctrl"><span class="hd-ctrl-label">signature time limit <output id="setSigLimitOut"></output></span><button class="hd-btn" id="setSigRecal" type="button">calibrate again</button></div>
       <div class="hd-ctrl">
-        <label for="setFold">foldable screen</label>
+        <label for="setFold">writing panel (the fold never crosses the lines)</label>
         <select id="setFold">
-          <option value="auto">auto: one panel if the browser reports a fold</option>
-          <option value="first">always the first panel (left / top half)</option>
-          <option value="second">always the second panel (right / bottom half)</option>
-          <option value="off">whole screen</option>
+          <option value="second">lower half, sideways (the prompt and buttons above)</option>
+          <option value="first">upper half, sideways (the prompt and buttons below)</option>
         </select>
       </div>
       <label class="hd-check"><input type="checkbox" id="setFinger"> allow finger and mouse input (testing only &mdash; the Pencil is the instrument)</label>

@@ -21,8 +21,13 @@ const PROGRESS_KEY = 'hand.progress.v1';
 export const PROGRESS_SCHEMA = 2;
 
 export const DEFAULT_SETTINGS = {
+  /* pxPerMm and calibrated are the CURRENT SCREEN's, projected by the page
+     from `calibrations` (one per screen key: a foldable has two screens, and a
+     display-scale change is a new key). Unset, the px per mm is a guess. */
   pxPerMm: 96 / 25.4,     // a guess until calibrated; never trusted for a real hand
   calibrated: false,
+  // calibrations: { [screenKey]: { pxPerMm, at, screen: { w, h, dpr } } } — absent until the page adopts or saves one
+  screenRoles: {},        // { [screenKey]: 'outer' | 'inner' } — set on /hand#/diag, wins over the measured guess
   xHeightMm: 4,
   inkWidthMm: 0.5,        // the 0.5 mm gel pen: monoline, no contrast
   allowFinger: false,     // testing only: lets touch / mouse write
@@ -30,7 +35,7 @@ export const DEFAULT_SETTINGS = {
   signatureLimitMs: null, // L9: set by calibration (the median of the first session's signatures), never guessed
   signatureCalibratedAt: null,
   dailyTarget: 3,         // scored attempts a day that keep the streak going (Eva's to tune)
-  fold: 'auto',           // 'auto' | 'first' | 'second' | 'off'
+  fold: 'second',         // which viewport segment takes the canvas: 'second' (lower when sideways) | 'first'
   keySeen: false,
 };
 
@@ -42,6 +47,8 @@ function lsSet(key, value) { try { localStorage.setItem(key, JSON.stringify(valu
 export function loadSettings() {
   const s = { ...DEFAULT_SETTINGS, ...lsGet(SETTINGS_KEY, {}) };
   delete s.signatureLimitS;   // the old guessed limit (a slider, 3 s): retired; calibration sets the limit
+  // the fold setting had 'auto' and 'off' (the whole screen): the crease may never cross the lines (Dec 14)
+  if (s.fold !== 'first' && s.fold !== 'second') s.fold = 'second';
   return s;
 }
 export function saveSettings(s) { return lsSet(SETTINGS_KEY, s); }
@@ -226,8 +233,20 @@ export async function importAll(doc, current) {
     if (haveSp.has(sp.id)) { specimensSkipped++; continue; }
     await putSpecimen(sp); haveSp.add(sp.id); specimensAdded++;
   }
+  /* Settings: a calibration belongs to a SCREEN, so calibrations are merged by
+     screen key (one already here is kept). The other settings are taken only
+     where this browser has calibrated nothing yet. A file from before screens
+     were keyed carries one calibration with no screen named: it is not copied,
+     since which screen it measured is unknown. */
   const cur = loadSettings();
-  if (!cur.calibrated && doc.settings && doc.settings.calibrated) saveSettings({ ...cur, ...doc.settings });
+  if (doc.settings && typeof doc.settings === 'object') {
+    const mine = cur.calibrations || {};
+    const theirs = doc.settings.calibrations && typeof doc.settings.calibrations === 'object' ? doc.settings.calibrations : {};
+    const next = Object.keys(mine).length ? { ...cur } : { ...cur, ...doc.settings, pxPerMm: cur.pxPerMm, calibrated: cur.calibrated };
+    next.calibrations = { ...theirs, ...mine };
+    next.screenRoles = { ...(doc.settings.screenRoles || {}), ...(cur.screenRoles || {}) };
+    saveSettings(next);
+  }
   saveProgress(rebuildProgress(await listAttempts(), current));
   return { added, skipped, specimensAdded, specimensSkipped, invalid };
 }
