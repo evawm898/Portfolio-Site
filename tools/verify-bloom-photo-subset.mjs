@@ -28,8 +28,8 @@
          registry's DEFAULTS with the file's own values on top, compared with
          the page's `readUI()` on EVERY control in its own kind
          (`valuesEqual`). It sees what V1 cannot: a value a page-side listener
-         put back silently (the outline's width refusal is one, and it is not
-         gated on a trusted event), and a leftover from the dirty page;
+         put back silently (the outline's width refusal was one until #499
+         gated it on a trusted event), and a leftover from the dirty page;
      V3  every control the file names SHOWS on the page after the load (its
          wrapper is not hidden) — the page's own applyVisibility, a second owner
          of "hidden" beside the reader's evalPredicate;
@@ -383,14 +383,16 @@ const FIXTURES = [
   { id: 'OUTLINE_MODE_OFF', file: { ...ENV, controls: { ...CLEAN, petalOutlineCurve: OUTLINE_STRAP } }, expect: ['V1', 'V2', 'V3', 'V5'] },
   { id: 'LOBES_UNDER_CURVE', file: { ...ENV, controls: { ...CLEAN, petalOutlineMode: 'CURVE', petalOutlineCurve: OUTLINE_STRAP, lobeDepth: 0.3, fringeCount: 3 } }, expect: ['V1', 'V2', 'V3', 'V5'] },
   { id: 'OUTLINE_LIFTED', file: { ...ENV, controls: { ...CLEAN, petalOutlineMode: 'CURVE', petalOutlineCurve: { mode: 'symmetric', points: [[0, 0.05], [0.5, 0.2], [0.95, 0.01], [1, 0]] } } }, expect: [], warn: ['W2'] },
-  /* THE WIDTH-REFUSAL HAZARD (§9.6): the page's Petal width refusal is not
-     gated on a trusted event and reads the PREVIOUS build's petals. Onto a
-     dirty page drawing a NARROW curve, a file that asks the minimum width (and
-     its own broad curve) has the width put back by the refusal — V2 is the
-     only clause that can see it (the reader has no note; the status says
-     clean). A LIVE PAGE DEFECT, pre-existing; the fixture pins that the
-     read-back still catches it with outline curves on. */
-  { id: 'WIDTH_REFUSED_ON_LOAD', dirty: { petalOutlineMode: 'CURVE', petalOutlineCurve: OUTLINE_NARROW }, file: { ...ENV, controls: { ...CLEAN, petalOutlineMode: 'CURVE', petalOutlineCurve: OUTLINE_STRAP, petalWidth: 8 } }, expect: ['V2'] },
+  /* THE WIDTH-REFUSAL HAZARD (§9.6) — FIXED (#499, the small-fix bundle,
+     Dec 14). The page's Petal width refusal used to answer ANY input event and
+     read the PREVIOUS build's petals, so onto a dirty page drawing a NARROW
+     curve, a file asking the minimum width (and its own broad curve) had the
+     width put back silently — V2 was the only clause that could see it. The
+     refusal now answers a hand edit only (`e.isTrusted`, the cup's and the
+     seed's rule), so the file loads clean: expect []. The page mutant
+     `the-width-refusal-answers-a-load` removes that gate and must flip V2 here
+     back on — the fixture is now the fix's witness rather than the defect's. */
+  { id: 'WIDTH_REFUSED_ON_LOAD', dirty: { petalOutlineMode: 'CURVE', petalOutlineCurve: OUTLINE_NARROW }, file: { ...ENV, controls: { ...CLEAN, petalOutlineMode: 'CURVE', petalOutlineCurve: OUTLINE_STRAP, petalWidth: 8 } }, expect: [] },
   /* SCHEMA v4 (S5): per-layer CUP and SPINE CURL, deltas on the global. An
      intended pair passes (effective cups 0.1 / 0.4, under the fold clamp);
      the same entries with Per-layer values OFF load with zero notes and build
@@ -457,7 +459,8 @@ const MUTANTS = [
          so V7 STOPS firing there while V2/V3 see the leftover */
       'SCOPED_RADIAL:V2', 'SCOPED_SPIRAL:V2', 'SCOPED_DELTA:V2', 'SCOPED_OWNED_RANGE:V2', 'SCOPED_INERT:V2', 'SCOPED_INERT:V3', 'SCOPED_INERT:V7',
       /* S4: the outline fixtures, the same two mechanisms */
-      'OUTLINE_CURVE:V2', 'OUTLINE_CURVE:V3', 'OUTLINE_LAYER:V2', 'OUTLINE_LIFTED:V2', 'OUTLINE_LIFTED:V3', 'WIDTH_REFUSED_ON_LOAD:V3',
+      /* WIDTH_REFUSED_ON_LOAD:V2 since #499: the fixed page builds the loaded width, so a page keeping its own value is the one that reads back wrong */
+      'OUTLINE_CURVE:V2', 'OUTLINE_CURVE:V3', 'OUTLINE_LAYER:V2', 'OUTLINE_LIFTED:V2', 'OUTLINE_LIFTED:V3', 'WIDTH_REFUSED_ON_LOAD:V2', 'WIDTH_REFUSED_ON_LOAD:V3',
       /* S5: the cup/curl fixtures, the S3 mechanisms again (SCOPED_CUPCURL_OFF is SCOPED_INERT's shape) */
       'SCOPED_CUPCURL:V2', 'SCOPED_CUPCURL_OFF:V2', 'SCOPED_CUPCURL_OFF:V3', 'SCOPED_CUPCURL_OFF:V7', 'SCOPED_CUP_CLAMPED:V2', 'SCOPED_CUP_AWAY:V2', 'SCOPED_DELTA_RANGE:V2', 'SCOPED_CURL_INERT:V2',
       /* S6: the ring fixtures, the same mechanisms (RING_INERT is SCOPED_INERT's shape) */
@@ -543,9 +546,9 @@ const MUTANTS = [
          V7 stops firing and its CLEAN-like V3 fires */
       'SCOPED_RADIAL:V1', 'SCOPED_RADIAL:V2', 'SCOPED_RADIAL:V5', 'SCOPED_SPIRAL:V1', 'SCOPED_SPIRAL:V2', 'SCOPED_SPIRAL:V5', 'SCOPED_DELTA:V1', 'SCOPED_DELTA:V2', 'SCOPED_DELTA:V5',
       'SCOPED_OWNED_RANGE:V1', 'SCOPED_OWNED_RANGE:V2', 'SCOPED_OWNED_RANGE:V5', 'SCOPED_INERT:V1', 'SCOPED_INERT:V2', 'SCOPED_INERT:V3', 'SCOPED_INERT:V5', 'SCOPED_INERT:V7',
-      /* S4: the outline fixtures, the same mechanism (WIDTH_REFUSED_ON_LOAD's V2 already fires) */
+      /* S4: the outline fixtures, the same mechanism (WIDTH_REFUSED_ON_LOAD's V2 too since #499: it no longer fires on the clean tree) */
       'OUTLINE_CURVE:V1', 'OUTLINE_CURVE:V2', 'OUTLINE_CURVE:V3', 'OUTLINE_CURVE:V5', 'OUTLINE_LAYER:V1', 'OUTLINE_LAYER:V2', 'OUTLINE_LAYER:V5',
-      'OUTLINE_LIFTED:V1', 'OUTLINE_LIFTED:V2', 'OUTLINE_LIFTED:V3', 'OUTLINE_LIFTED:V5', 'WIDTH_REFUSED_ON_LOAD:V1', 'WIDTH_REFUSED_ON_LOAD:V3', 'WIDTH_REFUSED_ON_LOAD:V5',
+      'OUTLINE_LIFTED:V1', 'OUTLINE_LIFTED:V2', 'OUTLINE_LIFTED:V3', 'OUTLINE_LIFTED:V5', 'WIDTH_REFUSED_ON_LOAD:V1', 'WIDTH_REFUSED_ON_LOAD:V2', 'WIDTH_REFUSED_ON_LOAD:V3', 'WIDTH_REFUSED_ON_LOAD:V5',
       /* S5: the scoped cup/curl fixtures as the S3 scoped ones; SCOPED_CUPCURL_OFF as SCOPED_INERT */
       'SCOPED_CUPCURL:V1', 'SCOPED_CUPCURL:V2', 'SCOPED_CUPCURL:V5', 'SCOPED_CUP_CLAMPED:V1', 'SCOPED_CUP_CLAMPED:V2', 'SCOPED_CUP_CLAMPED:V5', 'SCOPED_CUP_AWAY:V1', 'SCOPED_CUP_AWAY:V2', 'SCOPED_CUP_AWAY:V5', 'SCOPED_DELTA_RANGE:V1', 'SCOPED_DELTA_RANGE:V2', 'SCOPED_DELTA_RANGE:V5',
       'SCOPED_CURL_INERT:V1', 'SCOPED_CURL_INERT:V2', 'SCOPED_CURL_INERT:V5', 'SCOPED_CUPCURL_OFF:V1', 'SCOPED_CUPCURL_OFF:V2', 'SCOPED_CUPCURL_OFF:V3', 'SCOPED_CUPCURL_OFF:V5', 'SCOPED_CUPCURL_OFF:V7',
@@ -578,6 +581,15 @@ const MUTANTS = [
     from: '  return { layers, petals, tiers, strands, bounds: scopeBounds() };',
     to: "  return { layers: layers.map((e) => (e.values && 'layerPetalCount' in e.values ? { ...e, values: Object.fromEntries(Object.entries(e.values).filter(([k]) => k !== 'layerPetalCount')) } : e)), petals, tiers, strands, bounds: scopeBounds() };",
     breaks: ['COUNT_OWNED:V10', 'COUNT_ONLY:V7', 'COUNT_ONLY:V10', 'COUNT_PAST:V7', 'COUNT_PAST:V10', 'COUNT_OFFGRID:V7', 'COUNT_OFFGRID:V10'],
+  },
+  {
+    /* #499, reverted: the Petal width refusal answering a LOAD again, so the
+       file's width 8 is asked against the dirty page's narrow curve and put
+       back. Only V2 can see it (no note, the status says clean). */
+    id: 'the-width-refusal-answers-a-load', file: 'bloom.js',
+    from: 'if (e.target !== w || !w || builtPetalWidth === null || !e.isTrusted) return;',
+    to: 'if (e.target !== w || !w || builtPetalWidth === null) return;',
+    breaks: ['WIDTH_REFUSED_ON_LOAD:V2'],
   },
 ];
 

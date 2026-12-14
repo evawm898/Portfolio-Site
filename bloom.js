@@ -4209,7 +4209,14 @@ let builtPetalWidth = null;
    one validator — so a per-scope curve is refused on its own petals. */
 function onWidthEdit(e) {
   const w = inputs.petalWidth;
-  if (e.target !== w || !w || builtPetalWidth === null) return;
+  /* A HAND EDIT ONLY (#499) — the cup's and the seed's own rule. A value
+     written by code (a design file, Load as new, Reset, a scope load, a
+     matrix row a gate applies) is a LOADED state: the build clamps and tells
+     it (the outline's lift). Without this gate a load wrote the width
+     through the same events and was asked against the PREVIOUS build's
+     petals, so loading a broad curve at width 8 over a page drawing a narrow
+     curve at 22 silently put 22 back with a clean status line. */
+  if (e.target !== w || !w || builtPetalWidth === null || !e.isTrusted) return;
   const oc = inputs.petalOutlineCurve, ctl = CONTROLS.find((c) => c.id === 'petalOutlineCurve');
   if (!oc || !ctl) return;
   const picked = scopeView && scopeView.kind !== 'tier' ? scopeView : null;
