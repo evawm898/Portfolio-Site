@@ -197,6 +197,17 @@ export function newestPhase(H) {
   return Object.keys(H.FROZEN_BASE_COMMITS).sort((a, b) => Number(b.replace(/\D/g, '')) - Number(a.replace(/\D/g, '')))[0];
 }
 
+/* DRAIN, THEN EXIT (#220's pattern, the two STL gates'). Writes to a pipe are
+   asynchronous and process.exit() does not wait for them, so a gate that
+   prints a long report and exits can lose its own verdict — which is what
+   happened on #620's CI run. Exported so the control can exercise it. */
+export async function flushAndExit(code) {
+  for (const st of [process.stdout, process.stderr]) {
+    if (st.writableLength) await new Promise((res) => st.write('', res));
+  }
+  process.exit(code);
+}
+
 /* ===================================================================
    CLI
    =================================================================== */
@@ -238,22 +249,32 @@ if (IS_MAIN) {
     const recs = ok.flatMap((c) => c.results).sort((a, b) => a.index - b.index);
     bad.push(...classify(recs));
     for (const d of DECLS) if (!recs.some((r) => r.declaredBy.includes(d.change)) && !ONLY) bad.push(`VACUOUS DECLARATION: ${d.change} predicts no row of ${PHASE}`);
-    for (const c of [...ok].sort((a, b) => a.shard.k - b.shard.k)) console.log(`  shard ${c.shard.k}/${c.shard.n}: ${c.results.length} rows · peak RSS ${c.maxRssMb ?? '?'} MB · ${(c.elapsedS / 60).toFixed(1)} min${timeoutMin ? ` (${(100 * c.elapsedS / 60 / timeoutMin).toFixed(0)}% of ${timeoutMin})` : ''}`);
-    console.log(`SHARD JOBS: ${jobs == null ? 'NOT CHECKED — no --jobs list' : 'checked'} · HEADROOM: ${timeoutMin == null ? 'NOT CHECKED' : 'checked'}`);
-    timingReport(ok.map((c) => ({ ...c, attempted: c.attempted })), { n, labels: LABELS, timeoutMin });
     const moved = recs.filter((r) => r.moved), refused = recs.filter((r) => r.refused);
     const tris = recs.reduce((s, r) => s + (r.head.tris || 0) + (r.base.tris || 0), 0);
+    /* THE VERDICT AND ITS FINDINGS COME FIRST, the per-row timing table after
+       them, and the verdict is repeated as the last line. On #620's own CI run
+       the log stopped mid-line at row 772 of the timing table and the PASS line
+       never printed: a bare process.exit() after a large write to a pipe drops
+       what is still buffered (#220). flushAndExit() drains first; printing the
+       verdict before the 1,685-line table means even a cut log carries it. */
+    for (const c of [...ok].sort((a, b) => a.shard.k - b.shard.k)) console.log(`  shard ${c.shard.k}/${c.shard.n}: ${c.results.length} rows · peak RSS ${c.maxRssMb ?? '?'} MB · ${(c.elapsedS / 60).toFixed(1)} min${timeoutMin ? ` (${(100 * c.elapsedS / 60 / timeoutMin).toFixed(0)}% of ${timeoutMin})` : ''}`);
+    console.log(`SHARD JOBS: ${jobs == null ? 'NOT CHECKED — no --jobs list' : 'checked'} · HEADROOM: ${timeoutMin == null ? 'NOT CHECKED' : 'checked'}`);
     console.log(`\nrows compared  : ${recs.length} of ${ROWS.length}${ONLY ? ` (--only ${ONLY}: a SUBSET)` : ''}, both trees, EXPORT, sha256 over the positions as doubles`);
     console.log(`triangles built: ${tris.toLocaleString()} (base + head)`);
     console.log(`export-refused : ${refused.map((r) => `"${r.label}" ${r.moved ? 'MOVED' : 'held'}`).join(', ') || 'none in this phase'}`);
     console.log(`partition      : ${moved.length} moved (${moved.filter((r) => r.declaredBy.length).length} declared), ${recs.length - moved.length} held; ${DECLS.length} declared change(s) under ${PHASE}`);
-    if (bad.length) { console.log(`\nFAIL — ${bad.length} finding(s):`); for (const b of bad.slice(0, 60)) console.log('  ' + b); if (bad.length > 60) console.log(`  ... and ${bad.length - 60} more`); process.exit(1); }
-    console.log(`\nPASS — every one of the ${recs.length} rows of ${PHASE} built bit-identical to its base, or moved as declared.`);
-    process.exit(0);
+    const verdict = bad.length
+      ? `FAIL — ${bad.length} finding(s) over ${recs.length} rows of ${PHASE}.`
+      : `PASS — every one of the ${recs.length} rows of ${PHASE} built bit-identical to its base, or moved as declared.`;
+    if (bad.length) { console.log(`\n${verdict}`); for (const b of bad.slice(0, 60)) console.log('  ' + b); if (bad.length > 60) console.log(`  ... and ${bad.length - 60} more`); }
+    else console.log(`\n${verdict}`);
+    timingReport(ok.map((c) => ({ ...c, attempted: c.attempted })), { n, labels: LABELS, timeoutMin });
+    console.log(`\nVERDICT (repeated): ${verdict}`);
+    await flushAndExit(bad.length ? 1 : 0);
   }
 
   if (argv.includes('--control')) {
-    process.exit(await runControl({ H, ROWS, REFUSED }));
+    await flushAndExit(await runControl({ H, ROWS, REFUSED }));
   }
 
   /* ---- one shard ---- */
@@ -281,9 +302,9 @@ if (IS_MAIN) {
   if (CENSUS) writeCensus(CENSUS, { shard: SH, matrix: { count: LABELS.length, hash: matrixHash(LABELS) }, only: ONLY || null, phase: PHASE, baseSha, headSha, headModules: modulesDigest(ROOT), maxRssMb: Math.round(process.resourceUsage().maxRSS / 1024), node: process.version, attempted, results, refused: [], validity: [], elapsedS });
   const tris = results.reduce((s, r) => s + (r.head.tris || 0), 0);
   console.log(`shard ${SH.k}/${SH.n}: ${results.length} rows, ${tris.toLocaleString()} head triangles, ${results.filter((r) => r.moved).length} moved, ${(elapsedS / 60).toFixed(1)} min, peak RSS ${Math.round(process.resourceUsage().maxRSS / 1024)} MB`);
-  if (findings.length) { console.log(`FAIL — ${findings.length} finding(s):`); for (const f of findings.slice(0, 40)) console.log('  ' + f); process.exit(1); }
+  if (findings.length) { console.log(`FAIL — ${findings.length} finding(s):`); for (const f of findings.slice(0, 40)) console.log('  ' + f); await flushAndExit(1); }
   console.log('PASS (this shard)');
-  process.exit(0);
+  await flushAndExit(0);
 }
 
 /* ===================================================================
@@ -300,6 +321,13 @@ if (IS_MAIN) {
          ULP is caught and named as refused.
      L5  a declaration under a phase other than the one compared is STALE.
      L6  a census missing one row fails the coverage reconciliation.
+     L7  THE VERDICT SURVIVES A SLOW PIPE. Eight synthetic complete censuses
+         of the whole phase (every row held; then one row moved and
+         undeclared) are merged by this very file in a child process whose
+         stdout is a pipe nobody reads for two seconds — the shape of a CI
+         log. A PASS run must still print its PASS line and exit 0; a FAIL
+         run must print its finding and FAIL line and exit 1. Before the
+         drain, both runs stopped at line ~731 with no verdict (measured).
    =================================================================== */
 export async function runControl({ H, ROWS, REFUSED }) {
   const fails = [], say = (m) => console.log(m);
@@ -361,6 +389,30 @@ export async function runControl({ H, ROWS, REFUSED }) {
   want(reconcile([census(0, 2, -1), census(1, 2, -1)], { n: 2, labels }).length === 0, 'L6a two complete synthetic censuses reconcile clean');
   want(reconcile([census(0, 2, 6), census(1, 2, -1)], { n: 2, labels }).length > 0, 'L6b a census missing one row fails the coverage reconciliation');
   want(reconcile([census(0, 2, -1)], { n: 2, labels }).length > 0, 'L6c a missing shard fails the coverage reconciliation');
+
+  /* L7 */
+  {
+    const { matrixHash: mh, writeCensus: wc, shardOf: so } = await import('./bloom-export-shards.mjs');
+    const PHASE = newestPhase(H), SHA = H.FROZEN_BASE_COMMITS[PHASE], md = modulesDigest(ROOT);
+    const self = fileURLToPath(import.meta.url);
+    for (const fail of [false, true]) {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'frozen-bytes-pipe-'));
+      for (let k = 0; k < 8; k++) {
+        const results = labels.map((l, i) => i).filter((i) => so(i, 8) === k).map((i) => ({ index: i, label: labels[i], ms: 1000 + i, refused: false,
+          base: { tris: 100, digest: 'a' }, head: { tris: 100, digest: fail && i === 7 ? 'b' : 'a' }, moved: fail && i === 7, declaredBy: [] }));
+        wc(path.join(dir, `census-${k}.json`), { shard: { k, n: 8 }, matrix: { count: labels.length, hash: mh(labels) }, only: null, phase: PHASE, baseSha: SHA, headSha: 'synthetic',
+          headModules: md, maxRssMb: 1, node: process.version, attempted: results.map((r) => ({ index: r.index, label: r.label, ms: r.ms })), results, refused: [], validity: [], elapsedS: 60 });
+      }
+      let out = '', code = 0;
+      try { out = execFileSync('bash', ['-c', `set -o pipefail; node "${self}" --merge "${dir}" --shards 8 2>/dev/null | (sleep 2; cat)`], { encoding: 'utf8', maxBuffer: 1 << 26 }); }
+      catch (e) { out = e.stdout || ''; code = e.status; }
+      const lines = out.trimEnd().split('\n'), last = lines[lines.length - 1] || '';
+      const want7 = fail ? /^VERDICT \(repeated\): FAIL/ : /^VERDICT \(repeated\): PASS/;
+      const finding = out.includes('UNDECLARED MOVE: row 7 ');
+      want(want7.test(last) && code === (fail ? 1 : 0) && (fail ? finding : !finding), `L7${fail ? 'b' : 'a'} a ${fail ? 'FAILING' : 'PASSING'} merge through a slow pipe: ${lines.length} lines, exit ${code}, last line "${last.slice(0, 60)}"${fail ? `, finding ${finding ? 'printed' : 'LOST'}` : ''}`);
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }
 
   say(fails.length ? `\nCONTROL FAILED — ${fails.length} leg(s) did not behave` : '\nCONTROL PASS — every leg fired where it must and held where it must');
   return fails.length ? 1 : 0;
