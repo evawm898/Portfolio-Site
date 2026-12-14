@@ -168,7 +168,7 @@ html.hd-split .hd-surface {
 .hd-gate-box .hd-sub { margin: 0 0 16px; font-size: 13px; }
 .hd-notice--plain { display: block; color: var(--hd-ink); }
 .hd-today { color: var(--hd-ink); font-size: 13px; }
-.hd-today a { text-decoration: none; }
+.hd-today a { text-decoration: none; display: block; box-sizing: border-box; min-height: 44px; padding: 14px 0; } /* a whole-line link is a control, not inline text: a 44 px target (site-mobile M3) */
 .hd-btn--off { color: var(--hd-dim); cursor: default; }
 
 /* ------------------------------------------------------------ feedback */
