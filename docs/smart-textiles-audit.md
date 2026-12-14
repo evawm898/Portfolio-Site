@@ -243,3 +243,6 @@ Cost: S is under half a day, M about a day, L several days. "Removes or restruct
 - **Queued, not started:**
   - PR 4: a study chapter for the note's parts 05–07 (§1 P7, §6 rank 16).
 - **Not ruled yet:** the weaker hooks (§1 P6, §6 rank 14), the forward references (rank 15), aligning the diagram keys (rank 17) and the Leitner / progress explainer (§1 P8).
+- **Proposed, 14 Dec:** an "atoms to electrons" layer under the note: a primer (`docs/atoms-to-electrons-primer.md`), a
+  plan (`docs/atoms-to-electrons-plan.md`: Field Note No. 12 plus a study chapter 00, and its effect on P7 and on PR 4)
+  and a claims sheet (`docs/atoms-to-electrons-accuracy.md`). Ruled the same day (plan §8): No. 12 "Shell by Shell" plus study chapter 00, before PR 4.
