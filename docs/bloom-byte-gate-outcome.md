@@ -202,11 +202,42 @@ mismatch hid, the umbel's real budget corner, is §4's.
 
 ### 2c. The local run, phase96 against this tree
 
-RUN_RESULTS_PLACEHOLDER
+**Run:** `node tools/verify-bloom-frozen-bytes.mjs --base <worktree of 0458880> --shard k/8 --census …` for k = 0..7, then
+`--merge <dir> --shards 8`.
+- Node 22.23.5 on this container: 4 cores, 3 shards at a time.
+- Head modules digest `3677b556d19e`. The run's head is this branch; no module file differs from `main`.
+
+**Result: PASS.**
+- **1,685 of 1,685 rows bit-identical**, both trees, EXPORT.
+- 339,364,884 triangles built (base + head).
+- Both export-refused rows held: `ALL MAX` (3,334,106 triangles, 78 s a row on one tree pair) and the texture-cap refusal.
+- 0 moved, 0 declared.
+
+| shard | rows | head triangles | wall-clock | peak RSS |
+|---|---|---|---|---|
+| 0 | 211 | 25,817,264 | 13.3 min | 4,604 MB |
+| 1 | 211 | 24,282,444 | 16.4 min | 5,114 MB |
+| 2 | 211 | 21,819,874 | 10.6 min | 4,137 MB |
+| 3 | 211 | 19,027,336 | 9.2 min | 4,555 MB |
+| 4 | 211 | 20,862,820 | 13.5 min | 4,833 MB |
+| 5 | 210 | 17,975,564 | 11.0 min | 4,280 MB |
+| 6 | 210 | 21,819,594 | 9.5 min | 4,120 MB |
+| 7 | 210 | 18,077,546 | 12.3 min | 4,737 MB |
+
+**Totals:**
+- **95.7 min of Node** over both trees. The verdict's projection from the rows' own ms gives the worst shard as 19.4 / 16.4 / 13.4 min at 6 / 8 / 10 shards.
+- The heaviest rows are BONE (full detail): up to 207 s for the pair.
+- **Peak RSS 5.1 GB** fits a 16 GB `ubuntu-latest` runner with room.
+- The first attempt at this run had a shard **OOM-killed (exit 137)**. That was because I ran the gate's mutants (two `ALL MAX` builds) beside three shards on a 15 GB box, not the gate's own footprint. CI runs one shard per runner.
+
+**The merge's own failure paths,** each run on a copy of these eight censuses with one thing planted:
+- One census deleted: `SHARD COVERAGE … NO CENSUS`, and 211 rows owed by no shard.
+- One census's head digest changed: `HEAD: … 2 different head(s)`.
+- One row's digest changed: `UNDECLARED MOVE: row 86 "sheetThickness max (2.4)"`.
 
 ### 2d. CI
 
-CI_RESULTS_PLACEHOLDER
+The PR's own `bloom-frozen-bytes` run is the CI measurement. Its per-shard wall-clock is read off the run after it completes (the merge prints each shard's minutes and its share of the 60-minute timeout), and is in the PR conversation and the merge commit, not here: this doc was committed before that run existed.
 
 ### 2e. Negative controls
 
@@ -227,7 +258,13 @@ CI_RESULTS_PLACEHOLDER
 **The control is itself mutation-tested.** Five broken copies of the gate are each run through `--control`,
 and each must fail a leg:
 
-TOOL_MUTANTS_PLACEHOLDER
+| mutant of the gate | legs it fails |
+|---|---|
+| the digest hashes float32, not doubles | L1b, L4 (a one-ULP double move survives float32 rounding unseen) |
+| the DECLARED-MOVER-HELD direction dropped | L3b |
+| stale declarations never reported | L5 |
+| "moved" decided by the triangle count alone | L1b, L2, L3a, L3b, L4 |
+| declarations ignored | L3a, L3b |
 
 ---
 
