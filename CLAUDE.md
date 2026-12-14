@@ -7263,7 +7263,7 @@ SHIPS OFF** (the umbel session, Oct 22 — Eva's rulings of Oct 21–22, the spi
 - **The florets of one umbel overlap by construction** (no internode): every row but the two-floret ones reads
   0.0000 mm floret-to-floret — declared by value in `INFLO_APPROACH_XFAIL` and in the combination gate's
   `umbel-florets-x-angle`, never clamped. ST9 names the boss by its own `triRange`.
-- Budget corner (12 x 12 petals x 1.00, head ON): 1,381,266 export tris, 92.1%, measured before building.
+- Budget corner (12 x 12 petals x 1.00, head ON): 1,381,266 export tris, 92.1%, measured before building. **[Dec 14: that was a PRE-BUILD costing and the built row never read it: `UMBEL: SIZE CORNER` reads 495,322 at its own merge (`1931ba4`, its own row definition), 493,402 after #455, 493,306 after #461, **496,474** after #472 (24.8% of the 2.0 M cap), every move inside its PR's predeclared umbel partition. `docs/bloom-byte-gate-outcome.md` §1c]**
 - Gates: UM0–UM4 in both STL gates (UM1/UM2 restated for the boss — UM1 rebuilds `R`, `h` and the underside from the
   controls by a brute disc-rim maximisation, never the geometry's closed form, plus the margin and the crossing); seven witnessed mutants in the apex table
   (`/^an umbel/` rows; `the-boss-radius-is-typed`, `the-boss-height-is-typed`, `the-boss-underside-cones-again`,
