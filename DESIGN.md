@@ -205,7 +205,8 @@ that starts passing every clause fails the run until its row is removed.
 ### Held to a ceiling
 
 The value is the page's worst over every size the gate measures (M1 in px, the rest a count). The reason is the
-audit's evidence, shortened. A reason starting **intermittent:** marks a finding measured both present and absent on one tree (load
+audit's evidence, shortened. An M1 ceiling carries headroom of max(4 px, 10 %) over what was measured: an overflow in px moves by a few px between
+the dev box's and CI's font rendering (cards read 5 px here, 7 px in CI), and only a WORSE page should fail. A reason starting **intermittent:** marks a finding measured both present and absent on one tree (load
 timing); it may not exceed its ceiling, but reading 0 does not fail the run.
 
 | Page | Clause | Ceiling | Why |
@@ -222,7 +223,7 @@ timing); it may not exceed its ceiling, but reading 0 does not fail the run.
 | `bug.html` | `M7` | `4` | form controls under 16 px: (11px) |
 | `cage.html` | `M3` | `12` | controls under 24 px: input#widthMm 336×20; input#heightMm 336×20 |
 | `cage.html` | `M7` | `6` | form controls under 16 px: (11px) |
-| `cards.html` | `M1` | `5` | scrolls sideways: +5px |
+| `cards.html` | `M1` | `9` | scrolls sideways: +5px (measured 5 px; ceiling +max(4 px, 10 %) for font rendering) |
 | `cards.html` | `M2` | `3` | text under 10 px: (min 9px) button.cd-font-cat |
 | `cards.html` | `M3` | `19` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
 | `cards.html` | `M5` | `1` | canvas under the 2× cap: by design: the preview canvases keep the 825 px print backing at any zoom |
@@ -233,7 +234,7 @@ timing); it may not exceed its ceiling, but reading 0 does not fail the run.
 | `defining-durability.html` | `M2` | `3` | text under 10 px: (min 9.5px) b |
 | `defining-durability.html` | `M5` | `1` | intermittent: the snag canvas is drawn before its width settles (600 px backing on 408 px) and redrawn only on a window resize or when it plays |
 | `defining-durability.html` | `M3` | `6` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
-| `dyeing.html` | `M1` | `20` | scrolls sideways: 920:+20 |
+| `dyeing.html` | `M1` | `24` | scrolls sideways: 920:+20 (measured 20 px; ceiling +max(4 px, 10 %) for font rendering) |
 | `dyeing.html` | `M3` | `12` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
 | `field-notes.html` | `M3` | `4` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
 | `frame.html` | `M3` | `13` | controls under 24 px: input#width 336×20; input#height 336×20 |
@@ -243,7 +244,7 @@ timing); it may not exceed its ceiling, but reading 0 does not fail the run.
 | `hanabi.html` | `M7` | `33` | form controls under 16 px: (11px) |
 | `hand.html` | `M3` | `1` | controls under 24 px: a.hd-back 50×19 |
 | `index.html` | `M3` | `4` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
-| `knitting-machines.html` | `M1` | `132` | scrolls sideways: +132px div.km-fig.km-garment > div.km-scroll > svg |
+| `knitting-machines.html` | `M1` | `146` | scrolls sideways: +132px div.km-fig.km-garment > div.km-scroll > svg (measured 132 px; ceiling +max(4 px, 10 %) for font rendering) |
 | `knitting-machines.html` | `M2` | `71` | text under 10 px: (min 8.64px) a; a |
 | `knitting-machines.html` | `M3` | `54` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
 | `knitting-machines.html` | `M7` | `8` | form controls under 16 px: (12px) |
@@ -265,7 +266,7 @@ timing); it may not exceed its ceiling, but reading 0 does not fail the run.
 | `projects/vsm-base-layer-suit.html` | `M3` | `7` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
 | `quantifying-comfort.html` | `M3` | `8` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
 | `scene.html` | `M2` | `1` | text under 10 px: (min 9.504001px) span.scene-nav__arrow |
-| `smart-textiles-atoms.html` | `M1` | `26` | scrolls sideways: 720:+26 760:+6 |
+| `smart-textiles-atoms.html` | `M1` | `30` | scrolls sideways: 720:+26 760:+6 (measured 26 px; ceiling +max(4 px, 10 %) for font rendering) |
 | `smart-textiles-atoms.html` | `M2` | `118` | text under 10 px: (min 9.5px) span.z; span.z |
 | `smart-textiles-atoms.html` | `M3` | `15` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
 | `smart-textiles-study.html` | `M2` | `2` | text under 10 px: (min 6.72px) span.dot |
