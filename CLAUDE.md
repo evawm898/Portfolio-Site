@@ -13156,6 +13156,14 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   captured samples) and `--negative-control` (six beautifying mutants of `hand-ink.js`, sixteen of `hand-score.js` judged
   by S5–S7 and S9–S13, one of `hand-store.js` (S7), three of `hand-capture.js` (S8), five of `hand.js` (P13, P14, P17, P19)). CI:
   `hand-gate.yml` (job timeout 45 min since the v2 sweep). `--checks=P24,P19` runs only those page families (iteration).
+- **THE TARGET IS THE iPHONE DUO with the Apple Pencil (USB-C): NO PRESSURE, and an UNMEASURED sample rate** (Dec 14;
+  read `docs/hand-device-plan.md` before touching `hand-device.js`). `pressureSupport()` calls pressure supported only
+  when a stroke's pen-down samples vary (the 0 a lift reports is not counted); every attempt and capture session stores
+  `pressureSupported` and an `input` record (range, measured `sampleRateHz`, coalesced per move). The SPECIMEN export is
+  schema 2: a specimen's own `fields` drop pressure unless it is supported (a session stored earlier is read from its
+  samples, `pressureInferred`); the full backup stays verbatim. S24 proves the scoring engine never reads pressure (114
+  fixtures rescored with it random / 0 / 1). Never write "240 Hz" — that is an iPad figure; S24's fixture answers 200
+  so an assumed 240 cannot pass by luck.
 - **No network calls for application data, logic or persistence; no backend** (Eva's wording, Dec 4). The two typefaces
   are SELF-HOSTED anyway so the page works on a train: Fraunces (one variable woff2) and IBM Plex Mono 400 / 500, latin
   subsets from @fontsource 5.3.0, OFL, in `assets/fonts/hand/` under the same family names `tokens.css` asks for. (The

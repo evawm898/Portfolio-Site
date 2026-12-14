@@ -10,18 +10,28 @@
    converted to millimetres for a font tool to read.
 
    THE EXPORT SCHEMA is versioned (SPECIMEN_SCHEMA). Readers must refuse a
-   newer version rather than half-read it. Version 1:
+   newer version rather than half-read it. Version 2 (version 1 wrote a
+   pressure column for every specimen, a constant one where the pen has no
+   pressure sensing — the Apple Pencil (USB-C) has none):
 
    {
-     format: 'em-hand-specimens', schemaVersion: 1, exportedAt (ISO),
-     fields: ['x','y','t','pressure','tiltX','tiltY','twist'],
+     format: 'em-hand-specimens', schemaVersion: 2, exportedAt (ISO),
+     fields: ['x','y','t','pressure','tiltX','tiltY','twist'] — every column a
+       specimen MAY carry; each specimen's own `fields` says which it does,
      units: { x, y, t, pressure, tiltX, tiltY, twist, svg } — what each means,
      calibration: { pxPerMm, calibrated, xHeightMm, inkWidthMm },
      specimens: [{
        id, promptId, set, text, createdAt (ms epoch), timeOrigin (ms epoch of t = 0),
+       pressureSupported: true | false | null — did any stroke's pressure vary
+         (hand-device.js); pressureInferred: true when the stored session
+         predates the flag and it was read from its samples,
+       sampleRateHz — measured from this specimen's samples (null if too few),
+       fields — the columns of THIS specimen's samples: pressure is ABSENT
+         unless pressureSupported is true (a dead column that looks like data is
+         worse than an absent one),
        device: { userAgent, dpr, coalescedSupported },
        surface: { xh (px), baselines (px), cssWidth, cssHeight, pxPerMm },
-       strokes: [{ order, pointerType, t0, t1, sampleCount, samples: [[x,y,t,pressure,tiltX,tiltY,twist], …] }],
+       strokes: [{ order, pointerType, t0, t1, sampleCount, samples: [[…one row per sample, as `fields`], …] }],
        repetitions: [{
          index, row, strokes: [order, …]   (drawn order),
          svg: { unit: 'mm', viewBox: 'x y w h', baseline: 0, xHeightMm,
@@ -39,9 +49,12 @@
 
 import { segment, unitsOf, distinguishability } from './hand-score.js';
 import { FIELDS } from './hand-score.js';
+import { pressureSupport, sampleRate, PRESSURE } from './hand-device.js';
 
 export const SPECIMEN_FORMAT = 'em-hand-specimens';
-export const SPECIMEN_SCHEMA = 1;
+export const SPECIMEN_SCHEMA = 2;
+/* The columns a specimen without pressure sensing carries. */
+export const FIELDS_NO_PRESSURE = FIELDS.filter((f) => f !== 'pressure');
 export const SPECIMEN_REPS = 6;
 
 /* The prompt sets. Data: edit freely. A prompt id is stable (it keys the stored
@@ -124,13 +137,19 @@ export function svgPathOf(samples, toLocal) {
 
 /* One stored specimen → its export record. */
 export function specimenRecord(sp) {
+  // the session's own flag; a session stored before the flag existed is read
+  // from its samples, by the same rule, and says so
+  const inferred = typeof sp.pressureSupported !== 'boolean';
+  const pressure = inferred ? pressureSupport(sp.strokes).supported : sp.pressureSupported;
+  const keep = pressure === true;
   const strokes = sp.strokes.map((s, i) => ({
     order: i, pointerType: s.pointerType,
     t0: s.samples.length ? s.samples[0][2] : null,
     t1: s.samples.length ? s.samples[s.samples.length - 1][2] : null,
     sampleCount: s.samples.length,
-    samples: s.samples,
+    samples: keep ? s.samples : s.samples.map((q) => q.filter((_, k) => k !== PRESSURE)),
   }));
+  const rate = sampleRate(sp.strokes).hz;
   const geom = { xh: sp.surface.xh, baselines: sp.surface.baselines };
   const ppm = sp.surface.pxPerMm;
   const drill = promptDrill(findPrompt(sp.promptId) || { text: sp.text, reps: sp.repsAsked });
@@ -159,6 +178,9 @@ export function specimenRecord(sp) {
     });
   return {
     id: sp.id, promptId: sp.promptId, set: sp.set, text: sp.text, createdAt: sp.createdAt, timeOrigin: sp.timeOrigin,
+    pressureSupported: pressure, ...(inferred ? { pressureInferred: true } : {}),
+    sampleRateHz: rate == null ? null : Math.round(rate * 10) / 10,
+    fields: keep ? FIELDS : FIELDS_NO_PRESSURE,
     device: sp.device, surface: { xh: geom.xh, baselines: geom.baselines, cssWidth: sp.surface.cssWidth, cssHeight: sp.surface.cssHeight, pxPerMm: ppm },
     strokes, repetitions: reps,
   };
@@ -172,7 +194,7 @@ export function specimenExport(specimens, settings, now = new Date()) {
     fields: FIELDS,
     units: {
       x: 'CSS px of the writing surface, from its left edge', y: 'CSS px, from its top, DOWN',
-      t: 'ms since timeOrigin (performance.now() at capture)', pressure: '0..1 (0.5 when the device reports none)',
+      t: 'ms since timeOrigin (performance.now() at capture)', pressure: '0..1; only in a specimen whose fields list it (pressureSupported true)',
       tiltX: 'degrees', tiltY: 'degrees', twist: 'degrees',
       svg: 'mm; x from the repetition\'s left edge, y from its row\'s baseline, DOWN; one vertex per raw sample',
     },

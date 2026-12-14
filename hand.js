@@ -16,6 +16,7 @@ import * as store from './hand-store.js';
 import { SPECIMEN_SETS, findPrompt, nextPrompt, promptDrill, specimenExport, pairReadout } from './hand-capture.js';
 import { weeklySeries, chartSvg, versionBreaks, METRICS, METRIC_LABELS, dailyCounts, streak } from './hand-progress.js';
 import { rescoreAll, scoresOf, scoredDrill } from './hand-rescore.js';
+import { inputRecord } from './hand-device.js';
 
 const $ = (id) => document.getElementById(id);
 let settings = store.loadSettings();
@@ -321,12 +322,15 @@ function enterCapture(prompt) {
 async function saveSpecimen() {
   const prompt = current.capture;
   const geom = surfaceGeometry();
+  // measured from this session's own samples (hand-device.js): never assumed
+  const inp = inputRecord(surface.strokes, surface.stats);
   const sp = {
     id: store.newId(), promptId: prompt.id, set: prompt.set, text: prompt.text, repsAsked: prompt.reps,
     createdAt: Date.now(), timeOrigin: performance.timeOrigin,
     surface: { xh: geom.xh, baselines: geom.baselines, pxPerMm: settings.pxPerMm, calibrated: settings.calibrated, xHeightMm: settings.xHeightMm,
       inkWidthMm: settings.inkWidthMm, cssWidth: surface.css.w, cssHeight: surface.css.h, dpr: surface.dpr, rule: RULE },
-    device: { userAgent: navigator.userAgent, dpr: surface.dpr, coalescedSupported: surface.stats.coalescedSupported },
+    device: { userAgent: navigator.userAgent, dpr: surface.dpr, coalescedSupported: surface.stats.coalescedSupported, ...inp },
+    pressureSupported: inp.pressureSupported,
     fields: FIELDS,
     strokes: surface.strokes.map((s) => ({ pointerType: s.pointerType, samples: s.samples })),
   };
@@ -403,6 +407,8 @@ $('btnScore').addEventListener('click', async () => {
   const calibrating = drill.scoring === 'signature' && !settings.signatureLimitMs;
   const scored = scoredDrill(drill, calibrating ? { calibration: true } : {}, settings.signatureLimitMs);
   const result = scoreAttempt(surface.strokes, geom, scored);
+  // measured from this attempt's own samples (hand-device.js): never assumed
+  const inp = inputRecord(surface.strokes, surface.stats);
   const attempt = {
     id: store.newId(),
     drillKey: drillKey(lesson.id, drill.id),
@@ -417,7 +423,8 @@ $('btnScore').addEventListener('click', async () => {
       xHeightMm: settings.xHeightMm, inkWidthMm: settings.inkWidthMm,
       cssWidth: surface.css.w, cssHeight: surface.css.h, dpr: surface.dpr, rule: RULE,
     },
-    input: { coalescedSupported: surface.stats.coalescedSupported, userAgent: navigator.userAgent },
+    pressureSupported: inp.pressureSupported,
+    input: { coalescedSupported: surface.stats.coalescedSupported, userAgent: navigator.userAgent, ...inp },
     fields: FIELDS,
     strokes: surface.strokes.map((s) => ({ pointerType: s.pointerType, samples: s.samples })),
     scores: scoresOf(result),

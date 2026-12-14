@@ -81,6 +81,12 @@
          shape, timing noise moves duration; a repetition over the time limit
          does not count and scales the duration score by the share inside; with
          none inside, no score
+     S24 the device (hand-device.js): pressure is "supported" only when a
+         stroke's pen-down samples vary (the 0 a lift reports is not counted, so
+         a constant pen reads unsupported); the sample rate is measured from the
+         samples' own timestamps (the median over strokes); and the scoring
+         engine never reads pressure: every ready drill, perfect and noisy,
+         scores identically with its pressure column randomised, 0 or 1
    PART 2 (Chromium): the page
      P0  loads, no page errors, lessons listed
      P1  pen strokes (CDP, pointerType 'pen'): every dispatched sample stored
@@ -138,6 +144,11 @@
          version; the candidate's feedback carries the same ranking
      P18 a full L8 drill (-ing): vertices === samples, six words, the width
          note, L7 leads to L8
+     P28 the pressure flag and the measured rate on the page: a pen whose
+         pressure varies writes a specimen flagged pressureSupported true and its
+         export keeps the column (every value as stored); a pen whose pressure
+         never varies writes an attempt flagged false; both record the sample
+         rate, which matches the rate restated here from the stored timestamps
      P17 L7's pairs on the page: an rn drill then an m drill; m's review reads
          itself against the rn (distinct); an rn drill written as m reads as the
          same shape, said plainly
@@ -175,6 +186,17 @@ const NO_BROWSER = args.includes('--no-browser');
    reported as a subset; anchors are still checked for every mutant first. */
 const MUTANT_ONLY = (args.find((a) => a.startsWith('--mutant=')) || '').slice(9).split(',').filter(Boolean);
 const mutantWanted = (m) => !MUTANT_ONLY.length || MUTANT_ONLY.includes(m.id);
+// --shard=k/n: run the k-th of n slices of each mutant list (by index), so CI can run the control as a matrix.
+// Every page mutant's anchor is still checked in every shard; each shard checks its own score mutants' anchors.
+const SHARD = (() => {
+  const a = args.find((x) => x.startsWith('--shard='));
+  if (!a) return null;
+  const m = /^--shard=(\d+)\/(\d+)$/.exec(a);
+  const k = m ? +m[1] : 0, n = m ? +m[2] : 0;
+  if (!m || n < 1 || k < 1 || k > n) { console.error('--shard=k/n with 1 <= k <= n'); process.exit(2); }
+  return { k, n };
+})();
+const inShard = (i) => !SHARD || i % SHARD.n === SHARD.k - 1;
 /* --checks=P24,P19: run only these page families (part two), for iteration; part one always runs. */
 const CHECK_ONLY = (args.find((a) => a.startsWith('--checks=')) || '').slice(9).split(',').filter(Boolean);
 const PIN = args.includes('--pin');
@@ -191,14 +213,15 @@ let QUIET = false;
 
 /* ------------------------------------------------------------- part 1 */
 const here = (f) => pathToFileURL(path.join(REPO, f)).href;
-async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl = here('hand-store.js'), captureUrl = here('hand-capture.js'), progressUrl = here('hand-progress.js'), lessonsUrl = here('hand-lessons.js'), rescoreUrl = here('hand-rescore.js')) {
+async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl = here('hand-store.js'), captureUrl = here('hand-capture.js'), progressUrl = here('hand-progress.js'), lessonsUrl = here('hand-lessons.js'), rescoreUrl = here('hand-rescore.js'), deviceUrl = here('hand-device.js')) {
   const S = await import(scoreUrl || here('hand-score.js'));
   const L = await import(lessonsUrl);
   const ST = await import(storeUrl || here('hand-store.js'));
   const C = await import(captureUrl || here('hand-capture.js'));
   const PG = await import(progressUrl || here('hand-progress.js'));
   const RS = await import(rescoreUrl || here('hand-rescore.js'));
-  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); partFourteen(S, L); partFifteen(PG); partSixteen(PG); await partSeventeen(ST); partEighteen(S, L, scoreUrl); partNineteen(S, L, RS, PG); partTwenty(S, L, RS); partTwentyOne(S, L, RS); partTwentyTwo(C); partTwentyThree(PG); return; }
+  const D = await import(deviceUrl || here('hand-device.js'));
+  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); partFourteen(S, L); partFifteen(PG); partSixteen(PG); await partSeventeen(ST); partEighteen(S, L, scoreUrl); partNineteen(S, L, RS, PG); partTwenty(S, L, RS); partTwentyOne(S, L, RS); partTwentyTwo(C); partTwentyThree(PG); partTwentyFour(S, L, D, only); return; }
   const surf = surfaceFor(3, 21);
   const sc = (text, reps, opts, kind) => S.scoreAttempt(write(text, reps, surf, opts), surf, { kind: kind || (text.length > 1 ? 'word' : 'letter'), text: opts.label || text });
   const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
@@ -280,6 +303,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   partTwentyOne(S, L, RS);
   partTwentyTwo(C);
   partTwentyThree(PG);
+  partTwentyFour(S, L, D);
 
   // S4: source discipline
   const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
@@ -1090,6 +1114,20 @@ function partEight(C) {
     }
   }
   check(`S8 every derived SVG path has one vertex per raw sample (${verts} === ${samples}), M then L only, each at its millimetre position`, !bad && verts === samples && samples > 0, bad || '');
+  // schema 2: pressure is carried only where the pen reported it varying
+  const flat = (sp, flag) => { const o = { ...sp, id: `${sp.id}-flat`, strokes: sp.strokes.map((st) => ({ ...st, samples: st.samples.map((q, k, all) => [q[0], q[1], q[2], k === all.length - 1 ? 0 : 0.5, q[4], q[5], q[6]]) })) }; if (flag !== undefined) o.pressureSupported = flag; return o; };
+  const flagged = flat(t, false), legacy = flat(hand), keptOn = { ...hand, id: 'hand-on', pressureSupported: true };
+  const d2 = JSON.parse(JSON.stringify(C.specimenExport([flagged, legacy, keptOn], { pxPerMm: ppm, calibrated: true, xHeightMm: 4, inkWidthMm: 0.5 }, new Date(0))));
+  const rf = d2.specimens.find((x) => x.id === flagged.id), rl = d2.specimens.find((x) => x.id === legacy.id), ro = d2.specimens.find((x) => x.id === 'hand-on');
+  const dropped = (rec, sp) => rec.fields.join() === 'x,y,t,tiltX,tiltY,twist' && rec.strokes.every((st, i) => st.samples.length === sp.strokes[i].samples.length &&
+    st.samples.every((q, k) => { const o = sp.strokes[i].samples[k]; return q.length === 6 && q[0] === o[0] && q[1] === o[1] && q[2] === o[2] && q[3] === o[4] && q[4] === o[5] && q[5] === o[6]; }));
+  check('S8 a pen with no pressure sensing: the export omits the pressure column (fields say so, six numbers a row, x y t and tilt exact) rather than writing a constant',
+    d2.schemaVersion === 2 && rf.pressureSupported === false && !rf.pressureInferred && dropped(rf, flagged), JSON.stringify({ fields: rf.fields, row: rf.strokes[0].samples[0] }));
+  check('S8 a session stored before the flag existed is read from its own samples (constant → no pressure column), and says it was inferred',
+    rl.pressureSupported === false && rl.pressureInferred === true && dropped(rl, legacy), JSON.stringify({ f: rl.fields, inf: rl.pressureInferred }));
+  check('S8 a pen whose pressure varies keeps the column, every value as stored; the export\'s own fields list every column a specimen may carry',
+    ro.pressureSupported === true && ro.fields.join() === 'x,y,t,pressure,tiltX,tiltY,twist' && ro.strokes.every((st, i) => JSON.stringify(st.samples) === JSON.stringify(hand.strokes[i].samples)) && d2.fields.join() === 'x,y,t,pressure,tiltX,tiltY,twist');
+  check('S8 each specimen carries the sample rate measured from its own timestamps', [rf, rl, ro].every((x) => Number.isFinite(x.sampleRateHz) && x.sampleRateHz > 0), [rf, rl, ro].map((x) => x.sampleRateHz).join(', '));
   let refused = false;
   try { C.readSpecimenExport({ ...doc, schemaVersion: C.SPECIMEN_SCHEMA + 1 }); } catch { refused = true; }
   check('S8 a newer specimen schema is refused whole', refused && C.readSpecimenExport(doc) === doc);
@@ -1097,6 +1135,55 @@ function partEight(C) {
   let walk = 0, cur = C.SPECIMEN_SETS[0].prompts[0];
   while (cur) { walk++; cur = C.nextPrompt(cur.id); }
   check(`S8 the prompt sets: ${ids.length} prompts, unique ids, the next-prompt walk visits every one`, new Set(ids).size === ids.length && walk === ids.length && C.SPECIMEN_SETS.every((x) => x.prompts.length > 0));
+}
+
+/* S24: what /hand knows about the device (hand-device.js). The Apple Pencil
+   (USB-C) has no pressure sensing; the Duo's sample rate is unmeasured. Both
+   are read from the samples, never assumed, and nothing scores pressure. */
+function partTwentyFour(S, Lmod, D, only = null) {
+  const st = (ps, t0 = 0, dt = 4) => ({ samples: ps.map((p, i) => [10 + i, 20 + i, t0 + i * dt, p, 12, -20, 0]) });
+  const vary = D.pressureSupport([st([0.2, 0.35, 0.5, 0.42, 0])]);
+  check('S24 a pen whose pressure varies within a stroke is pressure-supported (range and distinct values read; the lift\'s 0 left out)',
+    vary.supported === true && vary.min === 0.2 && vary.max === 0.5 && vary.distinct === 4 && vary.samples === 4, JSON.stringify(vary));
+  const flat = D.pressureSupport([st([0.5, 0.5, 0.5, 0.5, 0]), st([0.5, 0.5, 0])]);
+  check('S24 a constant pressure is not supported, though the lift reports 0 at the end of every stroke',
+    flat.supported === false && flat.distinct === 1 && flat.min === 0.5 && flat.max === 0.5, JSON.stringify(flat));
+  const across = D.pressureSupport([st([0.5, 0.5]), st([0.7, 0.7])]);
+  check('S24 "varies" is within a stroke: two strokes each constant at a different value is not pressure (a browser constant can change between strokes)', across.supported === false, JSON.stringify(across));
+  check('S24 with no pen-down sample there is nothing to judge from (null, not false)', D.pressureSupport([]).supported === null && D.pressureSupport([st([0])]).supported === null);
+  const r = D.sampleRate([st([0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5], 0, 4), st([0.5, 0.5, 0.5], 0, 10), st([0.5, 0.5, 0.5, 0.5, 0.5], 0, 5), st([0.5, 0.5]), st([0.5, 0.5, 0.5], 5, 0)]);
+  // the answer is 200, deliberately not 240: an assumed "240 Hz" (an iPad figure) must not pass by luck
+  check('S24 the sample rate is measured from each stroke\'s own timestamps and the median taken (250, 100, 200 Hz → 200; strokes of under 3 samples or no duration left out)',
+    Math.abs(r.hz - 200) < 1e-9 && r.strokes === 3, JSON.stringify(r));
+  check('S24 with nothing to measure the rate is null (never a figure)', D.sampleRate([st([0.5, 0.5])]).hz === null);
+  const rec = D.inputRecord([st([0.5, 0.5, 0.5, 0])], { moves: 4, coalesced: 10 });
+  check('S24 the record an attempt carries: the flag, the range, the rate, coalesced samples per move', rec.pressureSupported === false && rec.pressure.distinct === 1 && rec.sampleRateHz === 250 && rec.coalescedPerMove === 2.5, JSON.stringify(rec));
+  // the scoring engine never reads pressure: every ready drill, perfect and noisy, scores the same with the column replaced.
+  // It rescores every fixture three times, so under a score mutant it runs only when the mutant names it (the page
+  // mutants' own rule: a mutant runs the checks it claims) — paid 65 times over, it took the control past CI's limit.
+  if (Array.isArray(only) && !only.some((b) => b.startsWith('S24 the scoring engine never reads pressure'))) return;
+  const surf = surfaceFor(3, 21);
+  let seed = 7;
+  const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const noP = (k, v) => (Array.isArray(v) && v.length === 7 && v.every((x) => typeof x === 'number') ? [v[0], v[1], v[2], v[4], v[5], v[6]] : v);
+  const moved = [];
+  let n = 0;
+  for (const lesson of Lmod.LESSONS.filter((l) => l.ready)) {
+    for (const d of lesson.drills) {
+      const base = d.kind === 'letter' ? { perRow: 4 } : { perRow: d.kind === 'rhythm' ? 2 : 3, fit: 0.3 };
+      for (const extra of [{}, { wobble: 0.01, slantSd: 2, heightSd: 0.05, baselineSd: 0.03, shapeSd: 0.02, seed: 13 }]) {
+        const strokes = write(d.text, d.reps, surf, { ...base, ...(DRILL_OPTS[`${lesson.id}/${d.id}`] || {}), ...extra, models: modelsFor(lesson.id, d.id) });
+        const drill = d.scoring === 'signature' ? { ...d, timeLimitMs: Infinity } : d;
+        const ref = JSON.stringify(S.scoreAttempt(strokes, surf, drill), noP);
+        for (const f of [() => rnd(), () => 0, () => 1]) {
+          const alt = strokes.map((s2) => ({ ...s2, samples: s2.samples.map((q) => { const c = [...q]; c[3] = f(); return c; }) }));
+          if (JSON.stringify(S.scoreAttempt(alt, surf, drill), noP) !== ref) { moved.push(`${lesson.id}/${d.id}`); break; }
+        }
+        n++;
+      }
+    }
+  }
+  check(`S24 the scoring engine never reads pressure: ${n} fixtures (every ready drill, perfect and noisy) score identically with pressure random, 0 or 1`, moved.length === 0 && n > 40, moved.slice(0, 6).join(', '));
 }
 
 /* ------------------------------------------------------------- part 2 */
@@ -1925,6 +2012,64 @@ async function partTwo(overrides = {}, only = null) {
     } });
   }
 
+  if (want('P28')) {
+    await browserRun(overrides, { body: async ({ page, base, cdp, errors }) => {
+      const restated = (strokes) => {   // the rate restated here from the stored timestamps (not hand-device.js)
+        const per = strokes.filter((st) => st.samples.length >= 3).map((st) => (1000 * (st.samples.length - 1)) / (st.samples.at(-1)[2] - st.samples[0][2])).filter(Number.isFinite).sort((a, b) => a - b);
+        const m = per.length >> 1;
+        return per.length % 2 ? per[m] : (per[m - 1] + per[m]) / 2;
+      };
+      const readDb = () => page.evaluate(() => new Promise((res) => {
+        const r = indexedDB.open('em-hand');
+        r.onsuccess = () => {
+          const out = {};
+          const t = r.result.transaction(['attempts', 'specimens']);
+          t.objectStore('specimens').getAll().onsuccess = (e) => { out.specimens = e.target.result; };
+          t.objectStore('attempts').getAll().onsuccess = (e) => { out.attempts = e.target.result; };
+          t.oncomplete = () => res(out);
+        };
+      }));
+      // a pen whose pressure varies, in capture mode
+      await page.goto(`${base}/hand.html#/capture/lower-6c`);
+      await page.waitForFunction(() => window.__hand && __hand.surface && __hand.surface.baselines.length > 0);
+      await page.waitForTimeout(100);
+      const [ox, oy] = await surfaceOrigin(page);
+      const g = await geometry(page);
+      const strokes = write('l', 6, { xh: g.xh, baselines: g.baselines, left: 24 }, { perRow: 3, wobble: 0.006 });
+      for (const st of strokes) await penStroke(cdp, st.samples.map((q) => [ox + q[0], oy + q[1]]), { pressure: (i) => 0.2 + 0.6 * Math.abs(Math.sin(i / 3)) });
+      await page.click('#btnScore');
+      await page.waitForFunction(() => location.hash === '#/capture/lower-6d', null, { timeout: 8000 }).catch(() => {});
+      const db = await readDb();
+      const sp = db.specimens[0];
+      check('P28 a pen whose pressure varies: the capture session is flagged pressureSupported true, with the range it saw',
+        !!sp && sp.pressureSupported === true && sp.device && sp.device.pressure && sp.device.pressure.distinct > 2 && sp.device.pressure.max > sp.device.pressure.min, sp && JSON.stringify({ f: sp.pressureSupported, p: sp.device.pressure }));
+      const rate = sp ? restated(sp.strokes) : NaN;
+      check('P28 the session records the sample rate it measured, the rate restated here from its stored timestamps (to the record\'s 0.1 Hz)',
+        !!sp && Number.isFinite(sp.device.sampleRateHz) && Math.abs(sp.device.sampleRateHz - rate) <= 0.05 + 1e-9, sp && `${sp.device.sampleRateHz} vs ${rate}`);
+      await page.goto(`${base}/hand.html#/capture`);
+      await page.waitForFunction(() => /\d+ specimen/.test(document.getElementById('capStatus').textContent));
+      const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#capExport')]);
+      const doc = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
+      const rec = doc.specimens && doc.specimens[0];
+      check('P28 its export keeps the pressure column, every value as stored',
+        !!rec && rec.pressureSupported === true && rec.fields.join() === 'x,y,t,pressure,tiltX,tiltY,twist' && rec.strokes.every((st, i) => JSON.stringify(st.samples) === JSON.stringify(sp.strokes[i].samples)), rec && rec.fields.join());
+      // a pen whose pressure never varies, in a drill
+      await page.goto(`${base}/hand.html#/drill/L1/l`);
+      await page.waitForFunction(() => window.__hand && __hand.surface && location.hash === '#/drill/L1/l');
+      await page.waitForTimeout(100);
+      await writeFixture(page, cdp, 'l', 8, { perRow: 4, wobble: 0.006 });
+      await page.click('#btnScore');
+      await page.waitForFunction(() => location.hash.startsWith('#/review/'), null, { timeout: 8000 }).catch(() => {});
+      const db2 = await readDb();
+      const a = db2.attempts[0];
+      check('P28 a pen whose pressure never varies: the attempt is flagged pressureSupported false (one value seen)',
+        !!a && a.pressureSupported === false && a.input.pressureSupported === false && a.input.pressure.distinct === 1, a && JSON.stringify({ f: a.pressureSupported, p: a.input.pressure }));
+      check('P28 the attempt records its measured sample rate and coalesced samples per move',
+        !!a && Math.abs(a.input.sampleRateHz - restated(a.strokes)) <= 0.05 + 1e-9 && Number.isFinite(a.input.coalescedPerMove) && a.input.coalescedPerMove >= 1, a && `${a.input.sampleRateHz} Hz, ${a.input.coalescedPerMove}/move`);
+      check('P28 no page errors', errors.length === 0, errors.join(' | '));
+    } });
+  }
+
   if (want('P14')) {
     await browserRun(overrides, { body: async ({ page, base, cdp, errors }) => {
       await page.goto(`${base}/hand.html#/capture`);
@@ -1971,7 +2116,9 @@ async function partTwo(overrides = {}, only = null) {
       const rec = doc.specimens && doc.specimens[0];
       const cmds = rec ? rec.repetitions.flatMap((r) => r.svg.paths.map((p) => p.d.split(/\s+/).filter((x) => /^[ML]$/.test(x)).length)).reduce((a, b) => a + b, 0) : 0;
       check(`P14 the export downloads: schema ${doc.schemaVersion}, six repetitions, one path vertex per sample (${cmds} === ${total})`,
-        doc.format === 'em-hand-specimens' && doc.schemaVersion === 1 && rec && rec.repetitions.length === 6 && cmds === total && /^hand-specimens-/.test(dl.suggestedFilename()), dl.suggestedFilename());
+        doc.format === 'em-hand-specimens' && doc.schemaVersion === 2 && rec && rec.repetitions.length === 6 && cmds === total && /^hand-specimens-/.test(dl.suggestedFilename()), dl.suggestedFilename());
+      check('P14 the pen reported one pressure throughout: the session is flagged pressureSupported false and the export carries no pressure column',
+        sp && sp.pressureSupported === false && rec && rec.pressureSupported === false && rec.fields.join() === 'x,y,t,tiltX,tiltY,twist' && rec.strokes.every((st) => st.samples.every((q) => q.length === 6)), rec && JSON.stringify({ flag: rec.pressureSupported, fields: rec.fields }));
       check('P14 no page errors', errors.length === 0, errors.join(' | '));
     } });
   }
@@ -2002,6 +2149,8 @@ const MUTANTS = [
   { id: 'bakeoff-counts-other-versions', file: 'hand.js', breaks: ['P19'], from: "const mine = list.filter((a) => store.versionOf(a) === SCORING_VERSION);", to: "const mine = list;" },
   { id: 'capture-scores-the-writing', file: 'hand.js', breaks: ['P14'], from: '  if (current.capture) { await saveSpecimen(); return; }\n', to: '' },
   { id: 'daily-target-not-read', file: 'hand.js', breaks: ['P22'], from: "streak(dailyCounts(attempts), settings.dailyTarget, Date.now())", to: "streak(dailyCounts(attempts), 3, Date.now())" },
+  { id: 'attempt-carries-no-pressure-flag', file: 'hand.js', breaks: ['P28'], from: "    pressureSupported: inp.pressureSupported,\n    input: {", to: "    input: {" },
+  { id: 'capture-session-carries-no-rate', file: 'hand.js', breaks: ['P28'], from: "  const inp = inputRecord(surface.strokes, surface.stats);\n  const sp = {", to: "  const inp = { ...inputRecord(surface.strokes, surface.stats), sampleRateHz: 240 };\n  const sp = {" },
   { id: 'progress-ignores-the-lesson-filter', file: 'hand.js', breaks: ['P21'], from: "const series = weeklySeries(attempts, (a) => !sel.value || String(a.drillKey).startsWith(`${sel.value}/`));", to: "const series = weeklySeries(attempts, () => true);" },
 ];
 
@@ -2052,7 +2201,13 @@ const SCORE_MUTANTS = [
   { id: 'signature-prompt-cut-as-letters', file: 'hand-capture.js', breaks: ['S22 her ampersand'], from: "kind: p.text.length > 1 && !p.scoring ? 'word' : 'letter', text: p.text, reps: p.reps, ...(p.scoring ? { scoring: p.scoring } : {}) };", to: "kind: p.text.length > 1 ? 'word' : 'letter', text: p.text, reps: p.reps };" },
   { id: 'svg-path-thinned', file: 'hand-capture.js', breaks: ['S8 every derived SVG path'], from: 'for (let i = 0; i < samples.length; i++) {\n    const [x, y] = toLocal(samples[i]);', to: 'for (let i = 0; i < samples.length; i += 2) {\n    const [x, y] = toLocal(samples[i]);' },
   { id: 'strokes-ordered-by-position', file: 'hand-capture.js', breaks: ['S8 a t'], from: 'const orders = u.strokes.map((s) => s.index).sort((a, b) => a - b);', to: 'const orders = [...u.strokes].sort((a, b) => a.bb.x0 - b.bb.x0).map((s) => s.index);' },
-  { id: 'pressure-and-tilt-dropped', file: 'hand-capture.js', breaks: ['S8 every raw sample'], from: '    samples: s.samples,\n  }));', to: '    samples: s.samples.map((q) => q.slice(0, 3)),\n  }));' },
+  { id: 'pressure-and-tilt-dropped', file: 'hand-capture.js', breaks: ['S8 every raw sample'], from: '    samples: keep ? s.samples : s.samples.map((q) => q.filter((_, k) => k !== PRESSURE)),', to: '    samples: s.samples.map((q) => q.slice(0, 3)),' },
+  { id: 'the-constant-pressure-column-is-exported', file: 'hand-capture.js', breaks: ['S8 a pen with no pressure sensing', 'S8 a session stored before'], from: '  const keep = pressure === true;', to: '  const keep = true;' },
+  { id: 'the-lift-counts-as-pressure', file: 'hand-device.js', breaks: ['S24 a constant pressure is not supported'], from: "      if (!Number.isFinite(p) || p === 0) continue;", to: "      if (!Number.isFinite(p)) continue;" },
+  { id: 'pressure-assumed-supported', file: 'hand-device.js', breaks: ['S24 a constant pressure is not supported', 'S24 "varies" is within a stroke'], from: "    if (seen.size > 1) varies = true;", to: "    varies = true;" },
+  { id: 'pressure-varies-across-the-session', file: 'hand-device.js', breaks: ['S24 "varies" is within a stroke'], from: "    if (seen.size > 1) varies = true;", to: "    if (all.size > 1) varies = true;" },
+  { id: 'the-rate-is-assumed', file: 'hand-device.js', breaks: ['S24 the sample rate is measured'], from: "    per.push((1000 * (q.length - 1)) / dt);", to: "    per.push(240);" },
+  { id: 'scoring-reads-pressure', breaks: ['S24 the scoring engine never reads pressure'], from: "  const raw = stroke.samples.map((s) => [s[0], s[1]]);", to: "  const raw = stroke.samples.map((s) => [s[0], s[1] + 0.2 * ((s[3] ?? 0.5) - 0.5)]);" },
   { id: 'import-restamps-attempts', file: 'hand-store.js', breaks: ['S17 an unstamped attempt'], from: "await putAttempt(a); have.add(a.id); added++;", to: "await putAttempt({ ...a, scoringVersion: current }); have.add(a.id); added++;" },
   { id: 'export-omits-specimens', file: 'hand-store.js', breaks: ['S17 the export is one v2 file'], from: "const specimens = await listSpecimens();\n  return {", to: "const specimens = [];\n  return {" },
   { id: 'import-drops-specimens', file: 'hand-store.js', breaks: ['S17 imported into an empty browser'], from: "await putSpecimen(sp); haveSp.add(sp.id); specimensAdded++;", to: "haveSp.add(sp.id); specimensAdded++;" },
@@ -2072,8 +2227,9 @@ async function scoreNegativeControl() {
     fs.copyFileSync(path.join(REPO, 'hand-lessons.js'), path.join(dir, 'hand-lessons.js'));
     fs.copyFileSync(path.join(REPO, 'hand-score.js'), path.join(dir, 'hand-score.js'));
     fs.copyFileSync(path.join(REPO, 'hand-store.js'), path.join(dir, 'hand-store.js'));
-    for (const m of SCORE_MUTANTS) {
-      if (!mutantWanted(m)) continue;
+    fs.copyFileSync(path.join(REPO, 'hand-device.js'), path.join(dir, 'hand-device.js'));
+    for (const [i, m] of SCORE_MUTANTS.entries()) {
+      if (!mutantWanted(m) || !inShard(i)) continue;
       const file = m.file || 'hand-score.js';
       const src = fs.readFileSync(path.join(REPO, file), 'utf8');
       const n = src.split(m.from).length - 1;
@@ -2083,7 +2239,7 @@ async function scoreNegativeControl() {
       const before = results.length;
       QUIET = true;
       const url = pathToFileURL(f).href;
-      await partOne(file === 'hand-score.js' ? url : undefined, true, file === 'hand-store.js' ? url : undefined, file === 'hand-capture.js' ? url : undefined, file === 'hand-progress.js' ? url : undefined, file === 'hand-lessons.js' ? url : undefined, file === 'hand-rescore.js' ? url : undefined);
+      await partOne(file === 'hand-score.js' ? url : undefined, m.breaks, file === 'hand-store.js' ? url : undefined, file === 'hand-capture.js' ? url : undefined, file === 'hand-progress.js' ? url : undefined, file === 'hand-lessons.js' ? url : undefined, file === 'hand-rescore.js' ? url : undefined, file === 'hand-device.js' ? url : undefined);
       QUIET = false;
       const mine = results.slice(before);
       results.length = before;
@@ -2107,8 +2263,8 @@ async function negativeControl() {
     if (m.also && src.split(m.also.from).length - 1 !== 1) { console.log(`REFUSED ${m.id}: second anchor`); ok = false; }
   }
   if (!ok) return false;
-  for (const m of MUTANTS) {
-    if (!mutantWanted(m)) continue;
+  for (const [i, m] of MUTANTS.entries()) {
+    if (!mutantWanted(m) || !inShard(i)) continue;
     let mutated = srcOf(m).replace(m.from, m.to);
     if (m.also) mutated = mutated.replace(m.also.from, m.also.to);
     const before = results.length;
@@ -2158,7 +2314,7 @@ ${body}
   if (PIN) { await writePins(); process.exit(0); }
   if (NEG) {
     const ok = (await scoreNegativeControl()) & (await negativeControl());
-    console.log(ok ? `\nNEGATIVE CONTROL: every mutant${MUTANT_ONLY.length ? ` RUN (a subset: ${MUTANT_ONLY.join(', ')})` : ''} was caught by the check that names it` : '\nNEGATIVE CONTROL FAILED');
+    console.log(ok ? `\nNEGATIVE CONTROL: every mutant${MUTANT_ONLY.length ? ` RUN (a subset: ${MUTANT_ONLY.join(', ')})` : ''}${SHARD ? ` in shard ${SHARD.k} of ${SHARD.n}` : ''} was caught by the check that names it` : '\nNEGATIVE CONTROL FAILED');
     process.exit(ok ? 0 : 1);
   }
   console.log('— part 1: the scoring engine (Node)');
