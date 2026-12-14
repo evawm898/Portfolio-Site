@@ -8,7 +8,7 @@
    high, indigo = cool / relaxed / low, mint = a signal. Petrol and plum never carry a difference on
    their own (rule 6): every pair also differs in shape, dash or label.
 --------------------------------------------------- */
-#smart {
+#smart, #atoms {
   --st-silver: #C9CED1;       /* silver plating, silver ribbon */
   --st-copper: #C08A62;       /* copper and silver-copper alloy wire */
   --st-steel:  #8E989D;       /* stainless steel fibre */
@@ -90,3 +90,7 @@
 .st-zoom__bar { display: flex; justify-content: space-between; align-items: center; gap: 1rem; padding: 0.6rem 0.8rem; border-bottom: 1px solid var(--line); font-family: var(--mono); font-size: 12px; color: var(--ink-dim); }
 .st-zoom__body { overflow: auto; max-height: calc(100vh - 5rem); padding: 0.6rem; }
 .st-zoom__body svg { display: block; }
+
+/* the "Why?" pointers into part 00 (smart-textiles-atoms.html) */
+.st-why a { color: var(--petrol-bright); text-decoration: none; font-family: var(--mono); font-size: 11.5px; }
+.st-why a:hover { text-decoration: underline; }

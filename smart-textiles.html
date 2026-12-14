@@ -36,7 +36,7 @@
     </div>
     <h1 class="project__title">Smart Textiles</h1>
     <p class="project__lede">A smart textile senses something, reacts to it, or both. Under every one of them is the same short chain: a yarn that conducts, a fabric that carries it, a mechanism that turns pressure, stretch, heat or a muscle&rsquo;s signal into a change in resistance or charge, and a joint where the soft part meets the hard electronics.</p>
-    <p class="st-lede-sub">Each diagram below runs on a loop and shows the mechanism at the scale where it happens &mdash; the fiber, the stitch, the electron. Petrol dots are current wherever it actually flows. Builds on <a href="textile-101.html">Textile 101</a> and <a href="conductive-trace-resistance.html">Conductive Trace Resistance</a>.</p>
+    <p class="st-lede-sub">Each diagram below runs on a loop and shows the mechanism at the scale where it happens &mdash; the fiber, the stitch, the electron. Petrol dots are current wherever it actually flows. Builds on <a href="textile-101.html">Textile 101</a> and <a href="conductive-trace-resistance.html">Conductive Trace Resistance</a>. Why anything here conducts at all is <a href="smart-textiles-atoms.html">part 00, Why Things Conduct</a>.</p>
     <a class="st-study-link" href="smart-textiles-study.html">
       <span class="st-study-link__eyebrow">Study session</span>
       <span class="st-study-link__title">Make it stick &rarr;</span>
@@ -104,7 +104,8 @@
         <div class="st-anim"><svg role="img" aria-label="A yarn dips into a dispersion, is squeezed between two rollers and passes through a drying oven; cut across, the filaments sit inside a blue polymer film."></svg></div>
         <figcaption><span class="label">Conductive-polymer coated</span><span class="state">PEDOT:PSS, polypyrrole &middot; dip, squeeze, cure</span>
           <span class="sub">Dipped in a conductive-polymer dispersion and dried, or soaked in the monomer and polymerised in place by an oxidant. No metal, so the hand stays soft, but it conducts orders of magnitude worse than silver.</span>
-          <dl class="st-facts"><dt>Conducts by</dt><dd>a conjugated polymer film</dd><dt>Stretch</dt><dd>follows the fiber; the film is soft</dd><dt>Washing</dt><dd>sensitive to water, humidity and detergent</dd><dt>Used for</dt><dd>soft electrodes, sensors, research prototypes</dd></dl></figcaption>
+          <dl class="st-facts"><dt>Conducts by</dt><dd>a conjugated polymer film</dd><dt>Stretch</dt><dd>follows the fiber; the film is soft</dd><dt>Washing</dt><dd>sensitive to water, humidity and detergent</dd><dt>Used for</dt><dd>soft electrodes, sensors, research prototypes</dd></dl>
+          <span class="sub st-why"><a href="smart-textiles-atoms.html#bonds">Why? Part 00 &middot; 03: a conjugated polymer, doped &rarr;</a></span></figcaption>
       </figure>
     </div>
 
@@ -126,7 +127,8 @@
         <div class="st-anim"><svg role="img" aria-label="A bundle of steel rods packed in a copper and iron matrix is drawn through successive dies, getting thinner each time; then acid dissolves the matrix away and leaves a free bundle of very fine steel filaments."></svg></div>
         <figcaption><span class="label">Metal filament</span><span class="state">Stainless steel &middot; bundle drawn</span>
           <span class="sub">Thousands of steel rods are packed in a sacrificial metal matrix and drawn through die after die until each rod is only microns across; then the matrix is dissolved away. What&rsquo;s left is a bundle of steel filaments fine enough to spin and knit.</span>
-          <dl class="st-facts"><dt>Conducts by</dt><dd>solid metal all the way through</dd><dt>Washing</dt><dd>tough; steel doesn&rsquo;t wear off</dd><dt>Trade-off</dt><dd>stiffer hand, and steel conducts far worse than silver or copper</dd></dl></figcaption>
+          <dl class="st-facts"><dt>Conducts by</dt><dd>solid metal all the way through</dd><dt>Washing</dt><dd>tough; steel doesn&rsquo;t wear off</dd><dt>Trade-off</dt><dd>stiffer hand, and steel conducts far worse than silver or copper</dd></dl>
+          <span class="sub st-why"><a href="smart-textiles-atoms.html#bands">Why? Part 00 &middot; 04: why an alloy conducts worse &rarr;</a></span></figcaption>
       </figure>
     </div>
 
@@ -231,7 +233,8 @@
       <figure class="st-cell" data-st="capacitive">
         <div class="st-anim"><svg role="img" aria-label="Two conductive electrode fabrics sit either side of a spacer fabric of pile yarns. A fingertip presses, the pile yarns bend and the gap closes; more charge collects on the facing surfaces and the capacitance trace rises."></svg></div>
         <figcaption><span class="label">Capacitive pressure</span><span class="state">Press &rarr; gap closes &rarr; C rises</span>
-          <span class="sub">Two conductive layers separated by a spacer fabric form a capacitor. Capacitance is <i>C = &epsilon;<sub>0</sub>&epsilon;<sub>r</sub>A / d</i>, where &epsilon;<sub>r</sub> is how well the spacer holds a field: press, the gap <i>d</i> shrinks, and the layers hold more charge. A springy spacer comes back to the same gap, so it drifts less than a resistive sensor, whose carbon-polymer layer creeps; and because a hand is a conductor, it can sense one through clothing.</span></figcaption>
+          <span class="sub">Two conductive layers separated by a spacer fabric form a capacitor. Capacitance is <i>C = &epsilon;<sub>0</sub>&epsilon;<sub>r</sub>A / d</i>, where &epsilon;<sub>r</sub> is how well the spacer holds a field: press, the gap <i>d</i> shrinks, and the layers hold more charge. A springy spacer comes back to the same gap, so it drifts less than a resistive sensor, whose carbon-polymer layer creeps; and because a hand is a conductor, it can sense one through clothing.</span>
+          <span class="sub st-why"><a href="smart-textiles-atoms.html#textiles">Why? Part 00 &middot; 07: what &epsilon;<sub>r</sub> measures &rarr;</a></span></figcaption>
       </figure>
       <figure class="st-cell" data-st="matrix">
         <div class="st-anim"><svg role="img" aria-label="Rows and columns of conductive yarn cross in an 8 by 8 grid. The electronics drive one row at a time and read every column; a pressed region lights up, and beside it a heat map of all 64 crossings builds up as the scan runs."></svg></div>
@@ -251,7 +254,8 @@
       <figure class="st-cell" data-st="temperature">
         <div class="st-anim"><svg role="img" aria-label="A close-up of a metal wire: as it warms, its atoms vibrate harder and electrons passing through scatter more. The temperature readout and resistance rise together, and the resistance-versus-temperature plot is a straight line."></svg></div>
         <figcaption><span class="label">Temperature</span><span class="state">Hotter &rarr; atoms shake &rarr; R rises</span>
-          <span class="sub">A fine metal wire knitted or woven into the fabric. Warmer atoms vibrate harder and scatter the electrons moving through them, so resistance rises in a nearly straight line &mdash; platinum by about 0.39 % per degree. Carbon fibre goes slightly the other way and drops; carbon-black composites usually rise steeply near a threshold, which is how self-regulating heaters limit themselves.</span></figcaption>
+          <span class="sub">A fine metal wire knitted or woven into the fabric. Warmer atoms vibrate harder and scatter the electrons moving through them, so resistance rises in a nearly straight line &mdash; platinum by about 0.39 % per degree. Carbon fibre goes slightly the other way and drops; carbon-black composites usually rise steeply near a threshold, which is how self-regulating heaters limit themselves.</span>
+          <span class="sub st-why"><a href="smart-textiles-atoms.html#bands">Why? Part 00 &middot; 04: why metals rise and carbon falls &rarr;</a></span></figcaption>
       </figure>
       <figure class="st-cell" data-st="emg">
         <div class="st-anim"><svg role="img" aria-label="Two textile electrodes on the skin over a muscle, wired to an amplifier. The muscle fibers fire and contract, and the EMG trace bursts with a fast, noisy signal, then goes quiet at rest."></svg></div>
@@ -305,12 +309,14 @@
       <figure class="st-cell" data-st="antenna">
         <div class="st-anim"><svg role="img" aria-label="A conductive ground fabric, a felt layer and a silver patch stack together and the patch radiates. When the felt is pressed thinner, the dip in the return-loss plot slides to a lower frequency."></svg></div>
         <figcaption><span class="label">Textile antenna</span><span class="state">Patch &middot; felt &middot; ground fabric</span>
-          <span class="sub">A conductive patch over a felt spacer over a conductive ground layer: a microstrip patch antenna made of cloth. Its frequency is set mainly by the patch&rsquo;s length and the felt&rsquo;s permittivity (&epsilon;<sub>r</sub>, how well it holds a field); the felt&rsquo;s thickness matters less and mostly sets the bandwidth. Stretching the patch, crushing the felt, or wetting it (water raises &epsilon;<sub>r</sub>) detunes it.</span></figcaption>
+          <span class="sub">A conductive patch over a felt spacer over a conductive ground layer: a microstrip patch antenna made of cloth. Its frequency is set mainly by the patch&rsquo;s length and the felt&rsquo;s permittivity (&epsilon;<sub>r</sub>, how well it holds a field); the felt&rsquo;s thickness matters less and mostly sets the bandwidth. Stretching the patch, crushing the felt, or wetting it (water raises &epsilon;<sub>r</sub>) detunes it.</span>
+          <span class="sub st-why"><a href="smart-textiles-atoms.html#textiles">Why? Part 00 &middot; 07: permittivity, and why water raises it &rarr;</a></span></figcaption>
       </figure>
       <figure class="st-cell" data-st="tribo">
         <div class="st-anim"><svg role="img" aria-label="A nylon layer and a PTFE layer press together and pull apart. On contact, nylon gives up electrons to the PTFE; as they separate, charge flows through a load one way, and back the other way as they touch again."></svg></div>
         <figcaption><span class="label">Triboelectric</span><span class="state">Touch and part</span>
-          <span class="sub">Two materials that sit far apart on the triboelectric series swap charge when they touch. Pulling them apart pushes that charge through a load; touching again pulls it back. Every step or arm swing gives a pulse each way.</span></figcaption>
+          <span class="sub">Two materials that sit far apart on the triboelectric series swap charge when they touch. Pulling them apart pushes that charge through a load; touching again pulls it back. Every step or arm swing gives a pulse each way.</span>
+          <span class="sub st-why"><a href="smart-textiles-atoms.html#textiles">Why? Part 00 &middot; 07: electrons that can&rsquo;t leave &rarr;</a></span></figcaption>
       </figure>
       <figure class="st-cell" data-st="piezo">
         <div class="st-anim"><svg role="img" aria-label="A poled PVDF film between two electrodes bends back and forth; its aligned dipoles push charge onto its surfaces and the voltage trace follows the bend."></svg></div>
@@ -320,7 +326,8 @@
       <figure class="st-cell" data-st="thermoE">
         <div class="st-anim"><svg role="img" aria-label="Alternating n-type and p-type legs connected in series stand between warm skin and cooler air. Heat flows up through them, carriers drift from the warm end to the cool end, and the voltage rises with the temperature difference."></svg></div>
         <figcaption><span class="label">Thermoelectric</span><span class="state">Body heat &rarr; voltage</span>
-          <span class="sub">Legs of p-type and n-type material connected in series, warm skin on one side and cooler air on the other. The temperature difference drives carriers along each leg and adds up to a voltage: tens of microvolts per degree per leg in printed and polymer materials, about 200 in bismuth telluride. Many legs, a few degrees across the fabric, and still microwatts.</span></figcaption>
+          <span class="sub">Legs of p-type and n-type material connected in series, warm skin on one side and cooler air on the other. The temperature difference drives carriers along each leg and adds up to a voltage: tens of microvolts per degree per leg in printed and polymer materials, about 200 in bismuth telluride. Many legs, a few degrees across the fabric, and still microwatts.</span>
+          <span class="sub st-why"><a href="smart-textiles-atoms.html#bands">Why? Part 00 &middot; 04: p-type and n-type &rarr;</a></span></figcaption>
       </figure>
     </div>
   </section>
