@@ -4918,6 +4918,11 @@ export const CONTROLS = [
       const radii = built.length ? ` · built ${built.map((x) => `${x.radiusMm.toFixed(2)} mm`).join(', ')}` : '';
       const sh = R.sinuses.filter((x) => x.shrunk);
       const shrunk = sh.length ? ` — SHRUNK at ${sh.length} sinus${sh.length === 1 ? '' : 'es'} (asked ${sh.map((x) => `${(x.roundAsked).toFixed(2)} -> ${(x.roundBuilt || 0).toFixed(3)}`).join(', ')} of the pitch: the asked radius would not meet its flanks with smooth shoulders; told)` : '';
+      /* (S5c) a broad sinus's fillet adds material, and one that would close
+         the drawn opening under the 1 mm print gap does not fit: told where
+         the opening is what held it */
+      const op = R.sinuses.filter((x) => x.filletOpeningLimited);
+      const opening = op.length ? ` · at ${op.length} broad sinus${op.length === 1 ? '' : 'es'} a larger fillet would close the drawn opening under the ${'1.00'} mm print gap, so ${op.length === 1 ? 'it is' : 'they are'} held to the largest that keeps it open${op.some((x) => x.filletNoRoom) ? ' (none fits at all where NO ROOM: the V is kept)' : ''}` : '';
       /* THE DEAD TRAVEL, TOLD (Eva's ruling 3 of Oct 9, the stamenSpread
          precedent): the roundness above which no sinus of THIS leaf moves —
          each at its largest radius whose walls and shoulders still fit — is
@@ -4933,15 +4938,19 @@ export const CONTROLS = [
          whole travel is said to build the same leaf (LF36 measures it on the
          law: round, not a V that is round between rows). */
       const round = R.sinuses.filter((x) => x.filletDead);
+      /* (S5c) where the largest fillet would move the leaf by under a
+         hundredth of the minimum feature, the sinus is round as far as print
+         can show, and it is said so — not "rests on it" */
+      const sub = round.filter((x) => x.filletSubVisible).length;
       const roundWords = round.length
-        ? ` · ALREADY ROUND at ${round.length === 1 ? `its sinus at ${(100 * round[0].u).toFixed(0)}%` : `${round.length} sinuses (${round.map((x) => `${(100 * x.u).toFixed(0)}%`).join(', ')})`}: ${round.length === 1 ? 'the bottom' : 'each bottom'} is rounder than the largest fillet its arms take (${round.map((x) => `${x.radiusFitMm.toFixed(2)} mm`).join(', ')}), which only rests on it — this slider cannot round ${round.length === 1 ? 'it' : 'them'} further`
+        ? ` · ALREADY ROUND at ${round.length === 1 ? `its sinus at ${(100 * round[0].u).toFixed(0)}%` : `${round.length} sinuses (${round.map((x) => `${(100 * x.u).toFixed(0)}%`).join(', ')})`}: ${round.length === 1 ? 'the bottom' : 'each bottom'} is rounder than the largest fillet its arms take (${round.map((x) => `${x.radiusFitMm.toFixed(2)} mm`).join(', ')}), which ${sub ? (sub === round.length ? 'would move the leaf by under 0.01 mm (a hundredth of the minimum feature)' : 'only rests on it, or would move the leaf by under 0.01 mm') : 'only rests on it'} — this slider cannot round ${round.length === 1 ? 'it' : 'them'} further`
         : '';
       const allRound = round.length && R.sinuses.filter((x) => x.radiusFitMm !== null && x.saturatesAt === 0).every((x) => x.filletDead);
       const dead = at === null || at === undefined ? ' · no dead travel: a larger roundness still moves a sinus up to the top of the range'
         : at === 0 && allRound ? ', so the whole travel builds the same leaf (hatched)'
         : R.saturated ? ` · SATURATED — from ${at.toFixed(3)} up every sinus is at its largest smooth radius, so the travel above ${at.toFixed(3)} builds the same leaf (hatched)`
           : ` · saturates at ${at.toFixed(3)}: above it no sinus moves (the hatched travel)`;
-      return head + radii + shrunk + roundWords + dead;
+      return head + radii + shrunk + opening + roundWords + dead;
     },
     cap: (shown) => {
       const R = shown && shown.leaf && shown.leaf.lobed && shown.leaf.lobed[0] && shown.leaf.lobed[0].roundBottoms;

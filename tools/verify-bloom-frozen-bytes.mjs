@@ -96,10 +96,61 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
    phase96 (0458880, the base of RIBS #547): RIBS's own byte partition
    (`verify-bloom-surface-bytes --movers-predicate ribs`, 0458880 -> 26ea97e)
    moved none of these rows — its 20 movers are all in block 87, appended
-   after the freeze — so nothing is declared.
+   after the freeze. The small-fix bundle (Dec 14) declares the second neck.
    =================================================================== */
+/* THE SECOND NECK (the small-fix bundle, Dec 14; Eva's ruling of Oct 12): the
+   tip-neck walk used to STOP at the first pair under the bar, so a deeper
+   notch below it (the mum's 0.702, 67 % to the midrib) was kept. It no longer
+   stops. A blade moves iff its BASE walk stopped and some untested pair below
+   the stop, past the widest point, cuts past the bar. The base record never
+   tested those pairs, so their fraction is restated from the base record
+   itself: the period's relief times the cut profile (`lobeCutProfile`, the
+   law's own) over the tooth base outline the rows draw (the lobed lamina, or
+   the blade's base), the phase linear in ARC LENGTH along that outline in the
+   planform (a chevron row is tilted: the margin point is (uL + h sin tau,
+   h cos tau)), crest to crest one pitch. Measured against a real comparison of
+   every phase96 row that builds a leaf (251): exactly the 45 movers, none
+   held. No other change in the bundle moves a phase96 row (S5c's fillet
+   opening, sub-visible fillet and the refined fraction: 0 of 251). */
+function secondNeckBlade(q, G, st, plan) {
+  const S = q.serration; if (!S || S.noRoom || !S.tipNeck) return false;
+  const T = S.tipNeck, tested = T.tested || [];
+  if (!tested.length || tested[tested.length - 1].neck) return false;   // the base walk never stopped: nothing below it was skipped
+  const lowest = tested[tested.length - 1].sinusU;
+  const us = q.rowU, hT = q.lobed ? q.lobed.rowHalfLobeMm : q.rowHalfBaseMm, hE = q.lobed ? q.lobed.rowHalfEnvMm : hT;
+  if (!us || !hT) return false;
+  let uPk = us[0], hm = -Infinity; for (let j = 0; j < us.length; j++) if (hE[j] > hm) { hm = hE[j]; uPk = us[j]; }
+  const lin = (arr) => (u) => { const j = us.findIndex((x) => x >= u); if (j <= 0) return arr[Math.max(0, j)]; const t = (u - us[j - 1]) / (us[j] - us[j - 1]); return arr[j - 1] + t * (arr[j] - arr[j - 1]); };
+  const hAt = lin(hT), tauAt = q.lobed && q.lobed.rowTauRad ? lin(q.lobed.rowTauRad) : () => 0;
+  const Lmm = q.lobed ? q.lobed.lengthMm : (q.lengthMm || (plan ? (plan.nodeLengthsMm ? plan.nodeLengthsMm[q.nodeIndex || 0] : plan.lengthMm) : null));
+  if (!(Lmm > 0)) throw new Error('second-neck: no blade length in the base record');
+  const cs = Number(st.leafCrestShape), ns = Number(st.leafNotchShape);
+  for (let k = 0; k < S.sinusU.length; k++) {
+    const su = S.sinusU[k]; if (!(su > uPk) || !(su < lowest) || !(S.reliefMm[k] > 0)) continue;
+    const a = S.crestU[k] === undefined ? 0 : S.crestU[k], b = S.crestU[k + 1] === undefined ? 1 : S.crestU[k + 1];
+    const NI = 4096, arc = new Float64Array(NI + 1), hh = new Float64Array(NI + 1);
+    let px = 0, py = 0;
+    for (let i = 0; i <= NI; i++) {
+      const u = a + ((b - a) * i) / NI, tu = tauAt(u);
+      hh[i] = hAt(u);
+      const x = u * Lmm + hh[i] * Math.sin(tu), y = hh[i] * Math.cos(tu);
+      if (i) arc[i] = arc[i - 1] + Math.hypot(x - px, y - py);
+      px = x; py = y;
+    }
+    for (let i = 0; i <= NI; i++) if (hh[i] > 0 && (S.reliefMm[k] * G.lobeCutProfile(arc[i] / arc[NI], cs, ns)) / hh[i] > T.bar) return true;
+  }
+  return false;
+}
 export const FROZEN_BYTE_MOVERS = Object.freeze({
-  phase96: [],
+  phase96: [
+    { change: 'second-neck', pr: 'the small-fix bundle (item 6)',
+      why: "the tip-neck walk no longer stops at a shallower notch, so a deeper notch below it past the bar is given up too (Eva's ruling of Oct 12) — 45 LOBED / toothed-leaf rows of phase96",
+      movers: (st, row, { built, tree }) => {
+        if (!built || !Array.isArray(built.leavesBuilt)) return false;
+        const blades = []; for (const L of built.leavesBuilt) { if (L.leaflets) blades.push(...L.leaflets); else blades.push(L); }
+        return blades.some((q) => secondNeckBlade(q, tree.G, st, built.leaf));
+      } },
+  ],
 });
 
 /* ---------------------------------------------------------------- */

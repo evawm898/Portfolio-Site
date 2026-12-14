@@ -2612,6 +2612,17 @@ const MUTANTS = [
         let w = 0; for (let j = 0; j < us.length; j++) if (us[j] > a && us[j] < b) w = Math.max(w, hL[j] - hs[j]); return { told: t.pairsGiven, cut: w }; };
       let m, c; try { m = deepest(M); c = deepest(C); } catch (e) { return `the witness threw: ${e.message}`; }
       return (m.told >= 1 && m.cut > 1 && c.told >= 1 && c.cut === 0) ? null : `the mutant tells ${m.told} pair(s) given and cuts ${m.cut} mm in the given period, the clean tree ${c.told} / ${c.cut} — the behaviour did not move`; } },
+  /* THE SECOND NECK (Dec 14, Eva's ruling of Oct 12): the walk used to STOP
+     at the first pair under the bar, so the mum's 0.702 notch (67 %) stood
+     under the shallower 0.779 (43 %). Restoring the stop keeps that neck;
+     LF35's (a) reads it off the emitted rows and its (b) off the record. */
+  { id: 'the-walk-stops-at-the-shallower-notch', why: "the tip-neck walk stops at the first pair under the bar again, so a deeper notch below a shallower one is kept — the mum's 0.702 notch cuts 67 % of the way to the midrib and the terminal head stands on a waist",
+    find: "        if (!neck) continue;",
+    into: '        if (!neck) break;', names: ['LF35'],
+    witness: (M, C) => {
+      const given = (G) => { const f = compoundFacts(G, LOB_WIT); if (f.threw) throw new Error(f.threw); const t = f.rep.serration.tipNeck; return t ? t.pairsGiven : -1; };
+      let gm, gc; try { gm = given(M); gc = given(C); } catch (e) { return `the witness threw: ${e.message}`; }
+      return (gm === 1 && gc === 2) ? null : `the mutant gives ${gm} pair(s) up against the clean tree's ${gc} on the lobed defaults — the behaviour did not move`; } },
   /* S5b — WHERE THE NIB'S ROWS COME FROM. Each reverts one blade type to
      S5's whole-blade re-spread, so every station of the lobe window (or of
      the simple blade above its beaded base) moves by a fraction of a gap —
@@ -2640,7 +2651,8 @@ const MUTANTS = [
      fillets and tells them impossible. Witnessed on the MUTATED module's own
      broad-sinus leaf (FILLET_WIT), never on LF36. */
   { id: 'a-v-is-told-already-round', why: "the largest fitting fillet's touch test is dropped, so every broad sinus is told ALREADY ROUND — the read-out says no roundness can round a sinus the slider does round",
-    find: '      rec.filletDead = RfitF !== null && !touches(RfitF >= RtopF && fitF ? fitF : filletAt(RfitF));',
+    /* re-anchored (the small-fix bundle, item 6): the touch test now reads `largestF` and the sub-visible case beside it */
+    find: '      rec.filletDead = RfitF !== null && (!touches(largestF) || rec.filletSubVisible);',
     into: '      rec.filletDead = RfitF !== null;', names: ['LF36'],
     witness: (M, C) => {
       const dead = (G) => { const st = { ...REGISTRY_DEFAULTS, ...FILLET_WIT }, O = G.lobedOutline(st, Number(st.leafLength), true);
