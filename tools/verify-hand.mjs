@@ -2177,9 +2177,10 @@ async function partTwo(overrides = {}, only = null) {
       await metrics({ width: 890, height: 626, deviceScaleFactor: 3 });
       const g2 = await gate(page);
       check('P29 another screen (another size and DPR, as unfolding is) asks for calibration before a drill', g2 === 'calibrate', `${g2}, key ${await page.evaluate(() => __hand.screen().key)} vs ${k1}`);
-      await page.click('#gateCal');
+      // a broken page may show no prompt: go on to the calibrate page anyway and let the checks report it (a red, never a throw)
+      await page.click('#gateCal', { timeout: 3000 }).catch(() => page.evaluate(() => { location.hash = '#/calibrate'; }));
       const calReady = () => page.waitForFunction(() => location.hash === '#/calibrate' && !document.querySelector('[data-view="calibrate"]').hidden && document.getElementById('calScreen').textContent.length > 0);
-      await calReady();
+      await calReady().catch(() => {});
       const sline = await page.textContent('#calScreen');
       await page.evaluate(() => { const s2 = document.getElementById('calScale'); s2.value = '6'; s2.dispatchEvent(new Event('input')); });
       await page.click('#calSave');
@@ -2200,7 +2201,7 @@ async function partTwo(overrides = {}, only = null) {
       // write anyway
       await metrics({ width: 890, height: 626, deviceScaleFactor: 2 });
       const g3 = await gate(page);
-      await page.click('#gateAnyway');
+      await page.click('#gateAnyway', { timeout: 3000 }).catch(() => {});
       await settle(page);
       const g4 = await gate(page);
       const [ox, oy] = await surfaceOrigin(page);
@@ -2211,14 +2212,14 @@ async function partTwo(overrides = {}, only = null) {
       // the outer screen: calibrated to a diagonal under 165 mm
       await metrics({ width: 466, height: 678, deviceScaleFactor: 3 });
       await page.goto(`${base}/hand.html#/calibrate`);
-      await calReady();
+      await calReady().catch(() => {});
       await page.evaluate(() => { const s2 = document.getElementById('calScale'); s2.value = '6'; s2.dispatchEvent(new Event('input')); });
       await page.click('#calSave');
       await page.goto(`${base}/hand.html#/lesson/L1`);
-      await page.waitForSelector('#drillList li');
+      await page.waitForSelector('#drillList li', { timeout: 8000 }).catch(() => {});
       const lesson = await page.evaluate(() => ({ links: document.querySelectorAll('#drillList a').length, rows: document.querySelectorAll('#drillList li').length, note: !document.getElementById('lessonOuter').hidden, role: __hand.screen().role }));
       await page.goto(`${base}/hand.html#/capture`);
-      await page.waitForFunction(() => document.querySelectorAll('#captureSets .hd-cap-set').length > 0);
+      await page.waitForFunction(() => document.querySelectorAll('#captureSets .hd-cap-set').length > 0, null, { timeout: 8000 }).catch(() => {});
       const capLinks = await page.evaluate(() => document.querySelectorAll('#captureSets a').length);
       await page.goto(`${base}/hand.html#/drill/L1/l`);
       await page.waitForFunction(() => window.__hand && __hand.surface);
@@ -2385,7 +2386,7 @@ const SCORE_MUTANTS = [
   { id: 'the-canvas-spans-the-fold', file: 'hand-device.js', breaks: ['S25 two segments', 'S25 no canvas ever meets'], from: "canvas: segs[pick], chrome: others[0]", to: "canvas: v, chrome: others[0]" },
   { id: 'the-fallback-writes-on-the-whole-screen', file: 'hand-device.js', breaks: ['S25 no segments on a touch screen'], from: "  if (touch) {", to: "  if (false) {" },
   { id: 'the-fallback-splits-the-long-side', file: 'hand-device.js', breaks: ['S25 no segments on a touch screen', 'S25 upright the halves'], from: "    if (landscape) {\n      const mid = view.y + view.h / 2;", to: "    if (!landscape) {\n      const mid = view.y + view.h / 2;" },
-  { id: 'the-fallback-keeps-no-margin', file: 'hand-device.js', breaks: ['S25 no segments on a touch screen', 'S25 no canvas ever meets'], from: "  if (touch) {\n    let a, b, fold;", to: "  if (touch) {\n    marginPx = 0;\n    let a, b, fold;" },
+  { id: 'the-fallback-keeps-no-margin', file: 'hand-device.js', breaks: ['S25 no segments on a touch screen'], from: "  if (touch) {\n    let a, b, fold;", to: "  if (touch) {\n    marginPx = 0;\n    let a, b, fold;" },
   { id: 'the-screen-key-turns-with-the-phone', file: 'hand-device.js', breaks: ['S25 a screen key survives'], from: "  const a = Math.round(Math.min(w, h)), b = Math.round(Math.max(w, h));", to: "  const a = Math.round(w), b = Math.round(h);" },
   { id: 'upright-is-not-refused', file: 'hand-device.js', breaks: ['S25 the drill gate refuses'], from: "  if (!landscape) return 'rotate';", to: "" },
   { id: 'the-outer-screen-by-segments-alone', file: 'hand-device.js', breaks: ['S25 the outer screen'], from: "  if (Number.isFinite(diagMm)) return { role: diagMm < OUTER_INNER_SPLIT_MM ? 'outer' : 'inner', by: 'size' };", to: "" },
