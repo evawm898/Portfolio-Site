@@ -1,0 +1,61 @@
+# ALL MAX's SELF-INTERSECTION CENSUS, HELD TO ITS DECLARED ENTRY IN CI.
+#
+# ALL MAX is EXPORT-REFUSED (3.3 M triangles against the export cap), so the
+# page writes no STL for it and X1 — the clause that holds every declared
+# self-intersection row to its recorded pairs (exactly) and worst span
+# (±5e-5 mm) — never reads it in either STL gate. Its census entry went stale
+# that way: #472 moved it 77,896 -> 77,816 inside a declared byte partition and
+# the written figure stayed behind for two months
+# (docs/bloom-byte-gate-outcome.md §1a). This builds the row whole in Node
+# (EXPORT mode, the builder's doubles, as X0 does), runs the within-shell
+# census and hands the reading to the harness's own X1 clause against
+# SELF_INTERSECTION_XFAIL['ALL MAX'] — in both directions, so a row that got
+# better fails as stale exactly as one that got worse. `--plant` then hands the
+# same clause a record one pair off the reading, each way, and requires it to
+# fire on both, so the run's single ALL MAX build also proves the clause can
+# go red on this row.
+#
+# A NEW workflow file on purpose: adding one costs no frozen tag (CLAUDE.md,
+# "when a frozen tag publishes"); editing an existing one does.
+name: bloom-allmax-census
+
+on:
+  pull_request:
+    paths:
+      - bloom-geometry.js
+      - bloom-registry.js
+      - bloom-curve.js
+      - bloom-file.js
+      - tools/bloom-harness.mjs
+      - tools/bloom-self-intersection.mjs
+      - tools/bloom-xfail-magnitudes.mjs
+      - .github/workflows/bloom-allmax-census.yml
+  push:
+    branches: [main]
+    paths:
+      - bloom-geometry.js
+      - bloom-registry.js
+      - bloom-curve.js
+      - bloom-file.js
+      - tools/bloom-harness.mjs
+      - tools/bloom-self-intersection.mjs
+      - tools/bloom-xfail-magnitudes.mjs
+  workflow_dispatch: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  census:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install the harness's own deps (no browser download)
+        run: npm i --no-save three@0.161.0 playwright-core@1.62.1
+      - name: ALL MAX (export-refused, built in Node) reads its declared census exactly, and a record one pair off the reading fires the clause both ways
+        run: node tools/bloom-xfail-magnitudes.mjs --include-refused --only '^ALL MAX$' --plant
