@@ -32,6 +32,8 @@ on:
       - tools/verify-bloom-design-file.mjs
       - tools/bloom-harness.mjs
       - tools/chromium-harness.mjs
+      - tools/bloom-photo-census.mjs        # its SCHEMA is imported by the photo-subset validator (F16 below)
+      - tools/verify-bloom-photo-subset.mjs # spawned by verify-bloom-design-file.mjs as F16
       - .github/workflows/bloom-panel.yml
   push:
     branches: [main]
@@ -48,6 +50,8 @@ on:
       - tools/verify-bloom-design-file.mjs
       - tools/bloom-harness.mjs
       - tools/chromium-harness.mjs
+      - tools/bloom-photo-census.mjs        # its SCHEMA is imported by the photo-subset validator (F16 below)
+      - tools/verify-bloom-photo-subset.mjs # spawned by verify-bloom-design-file.mjs as F16
   workflow_dispatch: {}
 
 # A SUPERSEDED COMMIT'S GREEN RUN SHOULD NEVER HAVE BEEN QUOTABLE (Eva,
@@ -82,6 +86,13 @@ jobs:
       # bloom-frozen-matrices.yml.
       - name: Install render deps (pinned three + playwright)
         run: npm i --no-save three@0.161.0 playwright@1.62.1
+      # THE PHOTO CENSUS (Dec 14, #523's item). Every registry control must carry a
+      # photo-to-bloom class; RIBS shipped three unclassified (#547) and nothing ran
+      # the census, so it was red on main for a month. 0.1 s, no browser; the run
+      # exits 2 on an unclassified control, a stray class or a schema row that is
+      # not a control.
+      - name: Every control carries a photo-to-bloom class (the census)
+        run: node tools/bloom-photo-census.mjs
       - name: Install headless Chromium
         run: npx playwright install --with-deps chromium
       - name: Every control renders once and reacts from inside a collapsed section

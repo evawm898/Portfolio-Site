@@ -597,6 +597,13 @@ and by nothing else. So **a session that moves frozen bytes must name in its
 outcome doc which tag's bytes no longer reproduce**, with the row count, even
 though that tag's definitions still do; a new phase is NOT owed for a byte move
 alone. The first entry is session 24 — `frozen/phase17`, 8 of 507 rows.
+**[Dec 14: "and by nothing else" is no longer true for the NEWEST phase — `bloom-frozen-bytes` (CI, #523) builds
+every row of the newest registered frozen matrix in EXPORT on a worktree of its base commit and on the PR, one Node
+process, sha256 over the builder's doubles (export-refused rows built whole; the refusal is the page's). A row that moves
+must be predeclared in `FROZEN_BYTE_MOVERS` in `tools/verify-bloom-frozen-bytes.mjs` — the `--movers-predicate` shape,
+keyed by phase, held exactly both ways. **A PR that registers a new phase deletes the old phase's entries in the same
+commit** (the gate fails STALE otherwise). It does not cover live mode, the grid, or rows added since the phase; older
+phases' bytes are still the session's to name. `--control` is the must-fail. `docs/bloom-byte-gate-outcome.md`]**
 Control-panel changes have their own gate: `node tools/verify-bloom-panel.mjs`
 (every registry control renders exactly once in its declared section, a control
 inside a collapsed section still reads, writes and rebuilds, every
@@ -6991,7 +6998,7 @@ today's where still less round; on a CURVED plan it opens in the surface's local
 **the achieved count holds at every step, flat and curved**. Default: **170.7 mm² of hole,
 56.0% solid, 20/20** (floor 179.1 / 53.8%, circle 99.3 / 74.4%), matching the swept 0.60 hole
 for hole within 0.0135 mm; **the budget FALLS — `INFILL: x 40 x 3` 1,226,912 (81.8%) ->
-1,126,592 (75.1%)**, because every re-drawn ring drops its flat vertices. **I12** in
+1,126,592 (75.1%)** **[Dec 14: stale. That was true at `c170500` and reads **1,035,632** (51.8% of the 2.0 M cap) on `26ea97e`: #422 (`971155c`, the infill seam) took it to 1,121,152 and declared so in its doc; #435 (`905c196`, root support, the foot cap) took it to 1,035,632, a predeclared byte mover whose count no doc named. `docs/bloom-byte-gate-outcome.md` §1b]**, because every re-drawn ring drops its flat vertices. **I12** in
 `verify-bloom-infill.mjs` (six mutants), panel route **(aa)**, 31 movers / 926 holders,
 `frozen/phase44` = the 953 rows at `38a4893`. Stretch 1.65 untouched.
 
@@ -7263,7 +7270,7 @@ SHIPS OFF** (the umbel session, Oct 22 — Eva's rulings of Oct 21–22, the spi
 - **The florets of one umbel overlap by construction** (no internode): every row but the two-floret ones reads
   0.0000 mm floret-to-floret — declared by value in `INFLO_APPROACH_XFAIL` and in the combination gate's
   `umbel-florets-x-angle`, never clamped. ST9 names the boss by its own `triRange`.
-- Budget corner (12 x 12 petals x 1.00, head ON): 1,381,266 export tris, 92.1%, measured before building.
+- Budget corner (12 x 12 petals x 1.00, head ON): 1,381,266 export tris, 92.1%, measured before building. **[Dec 14: that was a PRE-BUILD costing and the built row never read it: `UMBEL: SIZE CORNER` reads 495,322 at its own merge (`1931ba4`, its own row definition), 493,402 after #455, 493,306 after #461, **496,474** after #472 (24.8% of the 2.0 M cap), every move inside its PR's predeclared umbel partition. `docs/bloom-byte-gate-outcome.md` §1c]**
 - Gates: UM0–UM4 in both STL gates (UM1/UM2 restated for the boss — UM1 rebuilds `R`, `h` and the underside from the
   controls by a brute disc-rim maximisation, never the geometry's closed form, plus the margin and the crossing); seven witnessed mutants in the apex table
   (`/^an umbel/` rows; `the-boss-radius-is-typed`, `the-boss-height-is-typed`, `the-boss-underside-cones-again`,
