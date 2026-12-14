@@ -17,6 +17,7 @@
 --------------------------------------------------- */
 
 :root {
+  color-scheme: light;   /* a light page (DESIGN.md "Light pages"); tokens.css sets dark for the rest */
   --black:         #faf8f4;
   --black-raised:  #ffffff;
   --line:          #ddd8ce;

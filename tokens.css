@@ -47,3 +47,17 @@
     --color-faint: #8b9494;
   }
 }
+
+/* Native controls — select menus, pickers, scrollbars — are drawn in the dark scheme. Without it WebKit draws a
+   select light grey with the page's near-white text on it. The two light pages (DESIGN.md, "Light pages") set
+   `color-scheme: light` in their own sheet. */
+:root { color-scheme: dark; }
+
+/* On a touch screen iOS Safari zooms the page when a form control under 16 px is focused, and leaves it zoomed.
+   There, every text field and select is at least 16 px. `!important` because page sheets load after this one and
+   set 11-12 px on their controls; this is a platform floor, not a style. (Mobile gate clause M7.) */
+@media (pointer: coarse) {
+  input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=reset]):not([type=file]):not([type=color]):not([type=image]),
+  select,
+  textarea { font-size: max(16px, 1em) !important; }
+}
