@@ -11425,20 +11425,41 @@ function leafBladeClauses(m, ui, L, bad) {
         for (let q = 0; q < hs.length; q++) if (RUi[q] > a && RUi[q] < b && cutRow(q)) bodyRows = Math.max(bodyRows, (hT[q] - hs[q]) / hT[q]);
       }
       const barRows = Math.max(NECK_HALF, bodyRows) + SLACK;
-      let worst = null;
+      /* EVERY cut period past the widest point is judged, not only the
+         tip-most (the second neck) — but on TWO measures, because the rows
+         cannot rank two notches against each other. The rows sample the
+         cut: a notch's deepest row and the body's deepest row each read
+         under their own maximum by however far the nearest row lies from
+         it, and on a 12-tooth blade that is a point or more (CI, Dec 14:
+         90.4% against the body's 89.1% on a pair the law keeps, 90.0
+         against 89.5% on BROAD SINUS 0.49 / 0.50 — the law's own fractions
+         put both under the bar). So:
+           - the TIP-MOST cut period is judged on the rows against the body
+             on the rows (S5b's clause, unchanged — the neck the rows show);
+           - EVERY cut period past the widest point must be one the walk
+             TESTED (the record's sinus, the same double): a walk that stops
+             at the first shallower notch never tests the one below it, and
+             the give-up clause above then judges every tested pair against
+             the bar. The rows' reading of a deeper period is reported in
+             the message, never compared notch against notch. */
+      let worst = null, tipMost = true, untested = null;
       for (let k = Sv.sinusU.length - 1; k >= 0; k--) {
         const a = Sv.crestU[k] === undefined ? 0 : Sv.crestU[k], b = Sv.crestU[k + 1] === undefined ? 1 : Sv.crestU[k + 1];
         const rowsK = [];
         for (let q = 0; q < hs.length; q++) if (RUi[q] > a && RUi[q] < b && cutRow(q)) rowsK.push(q);
         if (!rowsK.length) continue;
-        /* EVERY cut period past the widest point, not only the tip-most (the
-           second neck): a deeper notch kept below a shallower one is a neck */
         if (!(Sv.sinusU[k] > uPkR)) break;
-        for (const q of rowsK) {
+        if (!tested.some((x) => x.sinusU === Sv.sinusU[k]) && !untested) {
+          let fr = 0; for (const q of rowsK) fr = Math.max(fr, (hT[q] - hs[q]) / hT[q]);
+          untested = { k, fr };
+        }
+        if (tipMost) for (const q of rowsK) {
           const f = (hT[q] - hs[q]) / hT[q];
           if (f > barRows && (!worst || f > worst.f)) worst = { j: q, f };
         }
+        tipMost = false;
       }
+      if (untested) { bad.push(`LF35: blade ${i} keeps a cut notch past its widest point (sinus u ${Sv.sinusU[untested.k].toFixed(4)}, cut ${(100 * untested.fr).toFixed(1)}% of the way to the midrib on the rows) that its tip-neck walk never TESTED (tested: ${tested.map((x) => x.sinusU.toFixed(4)).join(', ') || 'none'}) — the walk stopped above it, so whether it necks the tip was decided by nobody`); broke35 = true; break; }
       if (worst) { bad.push(`LF35: blade ${i}'s converging tip keeps a NECK — row ${worst.j} (u ${RUi[worst.j].toFixed(4)}) is drawn ${hs[worst.j].toFixed(4)} mm where the tooth's base outline is ${hT[worst.j].toFixed(4)} mm: ${(100 * worst.f).toFixed(1)}% of the way to the midrib, past half and past the body's own deepest tooth on the rows (${(100 * bodyRows).toFixed(1)}%) — the tip must give that pair up`); broke35 = true; break; }
     }
     }
@@ -12512,12 +12533,15 @@ export function lobedFilletClauses(ui, LB, US, len) {
     };
     if (!x.filletDead && !n.need && n.radiusFitMm !== null && !x.filletNoRoom) {
       const NEAR_ROUND_MM = MIN_FEATURE_MM / 100;
-      const { enters } = entersOf(x.radiusFitMm);
-      if (!(enters > NEAR_ROUND_MM)) bad.push(`LF36: ${where} is told LIVE, but its largest fillet (${x.radiusFitMm.toFixed(4)} mm) resting on the law's own bottom enters the lamina by only ${enters.toExponential(3)} mm (bar ${NEAR_ROUND_MM} mm) — a slider moving the leaf by under a hundredth of the minimum feature is dead travel and must be told ALREADY ROUND`);
+      /* the Node rebuild's radius on BOTH sides of the guard: the page's may
+         be null under a page mutant (CI, Dec 14: a TypeError here took a
+         whole mutant shard down with no census) */
+      const { enters } = entersOf(n.radiusFitMm);
+      if (!(enters > NEAR_ROUND_MM)) bad.push(`LF36: ${where} is told LIVE, but its largest fillet (${n.radiusFitMm.toFixed(4)} mm) resting on the law's own bottom enters the lamina by only ${enters.toExponential(3)} mm (bar ${NEAR_ROUND_MM} mm) — a slider moving the leaf by under a hundredth of the minimum feature is dead travel and must be told ALREADY ROUND`);
     }
     if (x.filletDead && !n.need && n.radiusFitMm !== null) {
       const NEAR_ROUND_MM = MIN_FEATURE_MM / 100;
-      const Rf = x.radiusFitMm, half = (O.law.to - O.law.from) / (2 * O.law.lobes), lamL = (u) => O.profL.laminaHalfAt(u);
+      const Rf = n.radiusFitMm, half = (O.law.to - O.law.from) / (2 * O.law.lobes), lamL = (u) => O.profL.laminaHalfAt(u);
       let ub = n.u, hb = Infinity;
       for (let i = 0; i <= 4096; i++) { const u = n.u - half + (2 * half * i) / 4096, hv = lamL(u); if (hv < hb) { hb = hv; ub = u; } }
       let enters = 0;

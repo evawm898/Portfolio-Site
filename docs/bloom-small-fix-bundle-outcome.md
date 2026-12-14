@@ -151,6 +151,8 @@ The layer ring's PROPOSED marker is untouched (item 7).
 
 ### The second neck (Eva's ruling of Oct 12)
 
+**APPROVED AS BUILT (Eva, Dec 14).**
+
 The tip-neck walk (LF35) stopped at the first pair under its bar. On the mum the shallower 0.779
 notch (43.3 %) therefore shielded the deeper 0.702 notch below it (67.1 %), and the terminal head
 still sat on a waist. The walk now continues: every pair past the widest point that cuts past the
@@ -278,3 +280,29 @@ Triangle counts do not move with the ring (24,688 / 52,246).
   - Fixed in a follow-up commit: each change declared under the phase now gets one synthetic row
     that moved under its declaration. Local `--control` passes every leg.
 - The long gates (export, connectedness, apex mutants, panel) re-run on the fixed head.
+
+**Second push, head `4877165`:**
+
+- **Green:** `bloom-frozen-bytes` (control and verdict: `45 moved (45 declared), 1640 held`, the
+  PASS line at log line 282 before the timing table and repeated as the last line), the
+  `ALL MAX` census, panel, frozen matrices, grid and site palette.
+- **Red, both in item 6's own clauses; the geometry was right:**
+  - **Export and connectedness each dropped the same 3 of 1,708 rows on LF35**:
+    `LEAVES: serration at MAXIMUM`, `BROAD SINUS: roundness 0.49` and `0.50`. None is a smoke row.
+    - The strengthened clause read EVERY cut notch past the widest point on the rows, against the
+      body's deepest tooth on the rows, with a 1e-5 slack.
+    - The rows sample the cut. A kept notch just past the widest point read 90.4 % against the
+      body's 89.1 % (90.0 against 89.5 % on the two BROAD SINUS rows), where the law's own fractions
+      keep it, and the record's give-up clause passed on all three.
+    - **Fixed:** the TIP-MOST cut period keeps S5b's row clause unchanged. Every cut period past the
+      widest point must be one the walk TESTED (the record's sinus, the same double); the give-up
+      clause then judges each tested pair against the bar. A walk that stops at the first shallower
+      notch never tests the one below it, so `the-walk-stops-at-the-shallower-notch` still fires LF35.
+  - **Apex mutants: one of twelve shards crashed and wrote no census** (23 mutants unrun).
+    - LF36's LIVE arm guarded on the Node rebuild's fillet radius and printed the PAGE's, which is
+      null under a page mutant: a TypeError took the shard down.
+    - **Fixed:** both LF36 arms read the Node rebuild's radius.
+- **Local checks of the fix:** the export gate over 86 leaf rows (every `LOBED:` row, roundness,
+  yield, teeth, `BROAD SINUS`, simple-leaf serration and tip shape, compound retune) PASSes with no
+  LF35 line.
+
