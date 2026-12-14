@@ -597,6 +597,13 @@ and by nothing else. So **a session that moves frozen bytes must name in its
 outcome doc which tag's bytes no longer reproduce**, with the row count, even
 though that tag's definitions still do; a new phase is NOT owed for a byte move
 alone. The first entry is session 24 — `frozen/phase17`, 8 of 507 rows.
+**[Dec 14: "and by nothing else" is no longer true for the NEWEST phase — `bloom-frozen-bytes` (CI, #523) builds
+every row of the newest registered frozen matrix in EXPORT on a worktree of its base commit and on the PR, one Node
+process, sha256 over the builder's doubles (export-refused rows built whole; the refusal is the page's). A row that moves
+must be predeclared in `FROZEN_BYTE_MOVERS` in `tools/verify-bloom-frozen-bytes.mjs` — the `--movers-predicate` shape,
+keyed by phase, held exactly both ways. **A PR that registers a new phase deletes the old phase's entries in the same
+commit** (the gate fails STALE otherwise). It does not cover live mode, the grid, or rows added since the phase; older
+phases' bytes are still the session's to name. `--control` is the must-fail. `docs/bloom-byte-gate-outcome.md`]**
 Control-panel changes have their own gate: `node tools/verify-bloom-panel.mjs`
 (every registry control renders exactly once in its declared section, a control
 inside a collapsed section still reads, writes and rebuilds, every

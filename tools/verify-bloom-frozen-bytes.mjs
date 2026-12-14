@@ -1,0 +1,367 @@
+/* ===================================================================
+   verify-bloom-frozen-bytes.mjs — EVERY FROZEN ROW'S EXPORT BYTES, AGAINST
+   THE NEWEST FROZEN BASELINE, IN CI (#523).
+
+     node tools/verify-bloom-frozen-bytes.mjs --plan
+     node tools/verify-bloom-frozen-bytes.mjs --base <worktree> --shard k/n --census <file> [--only <re>]
+     node tools/verify-bloom-frozen-bytes.mjs --merge <dir> --shards n [--jobs jobs.json --timeout-min M]
+     node tools/verify-bloom-frozen-bytes.mjs --control
+
+   WHY IT EXISTS. `bloom-frozen-matrices` deep-compares a frozen matrix's row
+   DEFINITIONS against its base commit's buildMatrix() and has never compared a
+   byte; the export and connectedness gates assert PROPERTIES of each row
+   (watertight, one piece, the declared census magnitudes). So a change that
+   moved an existing row's floats without breaking a property passed CI, and the
+   only byte comparisons were a session's own local tools, run by hand. Three
+   figures moved that way and were found two months later by a snapshot
+   (docs/bloom-byte-gate-outcome.md): `ALL MAX`'s census (export-refused, so X1
+   never reads it), `INFILL: x 40 x 3`'s and `UMBEL: SIZE CORNER`'s counts.
+
+   WHAT IT COMPARES. The rows of the NEWEST registered frozen matrix (the
+   highest phase in `FROZEN_BASE_COMMITS`; `--phase` overrides), each built in
+   EXPORT mode on TWO trees in ONE process: a worktree of that phase's own base
+   commit, and this tree. Each tree builds from ITS OWN registry defaults and
+   its own `rowScopesForBuild`, the row's set coerced by that tree's control
+   kinds, and both builds go through `buildBloomInto` with the gates' options
+   (`below: null`, the row's capability, its scopes). The comparison is a
+   sha256 over the builder's `positions` as IEEE doubles plus the triangle
+   count — so a one-ULP move and a -0 that became +0 both differ. The STL file
+   is those positions rounded to float32 (and normals derived from them), so a
+   change to the file's bytes is a change here; the converse is not true and
+   is not needed.
+
+   WHY BOTH TREES ARE BUILT HERE AND NO DIGEST IS STORED. A stored per-row
+   digest would be half the cost, and it would be a measurement taken under one
+   Node on one machine compared against another: CI runs Node 20, sessions run
+   Node 22, and this project has measured two V8s disagreeing in the last bit
+   (session 38 §B10.7). Built side by side in one process, the base and the head
+   share the engine, so a difference is the trees' and nothing else's — and
+   there is nothing to regenerate when a declared change moves bytes.
+
+   EXPORT-REFUSED ROWS ARE BUILT, BY CONSTRUCTION. The refusal is the PAGE's
+   (bloom.js checks the export budget after the build); `buildBloomInto` in
+   Node has no such check, so `ALL MAX` (3.3 M triangles) and the texture-cap
+   refusal are built whole on both trees and compared like any other row. The
+   census names them (`refused: true`, from `EXPORT_REFUSED_XFAIL`), and
+   `--control` nudges `ALL MAX` by one ULP and requires the gate to name it.
+
+   A ROW THAT MOVES MUST BE DECLARED — THE `--movers-predicate` CONVENTION.
+   `FROZEN_BYTE_MOVERS` below is keyed by frozen phase. Each entry is the
+   shape `verify-bloom-surface-bytes.mjs`'s `PREDICATE_MOVERS` has always had:
+   a change's name, its reason, and a predicate on the row's coerced state
+   (and the BASE tree's own builder record, so the prediction's owner is never
+   the quantity under test) saying which rows it moves. The partition is held
+   EXACTLY, both directions, over the union of a phase's entries: a row that
+   moved and no entry predicts is an UNDECLARED MOVE; a row an entry predicts
+   that held is a DECLARED MOVER THAT HELD (a predicate wider than the change
+   is a claim nobody measured). An entry under any phase but the one being
+   compared is STALE and fails — a new phase is a new baseline, and the
+   declarations against the old one come out in the commit that registers it.
+   An entry that predicts no row of the whole matrix is VACUOUS and fails at
+   the merge.
+
+   WHAT IT DOES NOT COVER, said here because a gate's header is where a label
+   naming a computation nobody performed does the most harm:
+     - LIVE MODE. Export only: the file is what ships. A change that moves the
+       live build alone (the on-screen view) passes.
+     - THE CAPTURED GRID (/plot's .glb) and every telemetry record. Positions
+       only.
+     - THE PAGE. bloom.js's own export path (the STL writer, the budget check)
+       is not run; the builder's doubles are.
+     - ROWS ADDED SINCE THE PHASE. Only the frozen rows are compared; the live
+       matrix's newer blocks have no baseline until the next phase.
+     - A ROW ALREADY DECLARED. Once an entry names a row as a mover, a second
+       change that moves the same row again is not seen until the next phase
+       resets the baseline. The declaration says "moves"; it does not say to
+       what.
+   =================================================================== */
+import { pathToFileURL, fileURLToPath } from 'node:url';
+import path from 'node:path';
+import fs from 'node:fs';
+import os from 'node:os';
+import crypto from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { shardOf, parseShard, matrixHash, reconcile, writeCensus, CENSUS_VERSION } from './bloom-export-shards.mjs';
+import { jobClauses, headroomClauses, timingReport, readCensusDir } from './bloom-connectedness-shards.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+/* ===================================================================
+   THE DECLARATIONS. Keyed by frozen phase; empty means "no row of that
+   phase may move". An entry:
+     { change: 'short-name', pr: '#NNN', why: 'what moves and why',
+       movers: (st, row, { built, tree }) => boolean }
+   `st` is the row's state on the BASE tree, `built` the base tree's own
+   builder record for the row (EXPORT), `tree` the base tree's modules.
+   phase96 (0458880, the base of RIBS #547): RIBS's own byte partition
+   (`verify-bloom-surface-bytes --movers-predicate ribs`, 0458880 -> 26ea97e)
+   moved none of these rows — its 20 movers are all in block 87, appended
+   after the freeze — so nothing is declared.
+   =================================================================== */
+export const FROZEN_BYTE_MOVERS = Object.freeze({
+  phase96: [],
+});
+
+/* ---------------------------------------------------------------- */
+const load = (dir, f) => import(pathToFileURL(path.join(dir, f)).href);
+export async function loadTree(dir, { geometryDir = dir, harness = null } = {}) {
+  const [G, R, H] = await Promise.all([load(geometryDir, 'bloom-geometry.js'), load(dir, 'bloom-registry.js'), harness ? Promise.resolve(harness) : load(dir, 'tools/bloom-harness.mjs')]);
+  return { dir, G, R, H, kinds: new Map(R.CONTROLS.map((c) => [c.id, c])) };
+}
+
+/* The row's state on one tree: that tree's own DEFAULTS, the row's set coerced
+   by that tree's control kinds. A control the tree does not have is an error,
+   never a silent drop — the row cannot be built as declared. */
+export function stateOf(row, tree) {
+  const s = { ...tree.R.DEFAULTS };
+  for (const w of row.set || []) {
+    if (w.id === '@scopes') continue;
+    const c = tree.kinds.get(w.id);
+    if (!c) throw new Error(`no control "${w.id}" on this tree`);
+    s[w.id] = c.kind === 'slider' ? Number(w.value) : c.kind === 'check' ? (w.value === true || w.value === 'true') : w.value;
+  }
+  return s;
+}
+
+/* THE DIGEST: sha256 over the positions as IEEE doubles, prefixed by the
+   triangle count. One owner; `--control` calls this same function. */
+export function digestOf(positions) {
+  const h = crypto.createHash('sha256');
+  h.update(`n=${positions.length};`);
+  const CH = 1 << 20;
+  for (let i = 0; i < positions.length; i += CH) h.update(new Uint8Array(Float64Array.from(positions.slice(i, i + CH)).buffer));
+  return h.digest('hex');
+}
+
+/* One tree's EXPORT build of one row: { tris, digest, built } or { error }. */
+export function buildRow(tree, row, { mutate = null } = {}) {
+  try {
+    const st = stateOf(row, tree);
+    const acc = new tree.G.MeshBuilder({ exportMode: true });
+    const built = tree.G.buildBloomInto(acc, st, { below: null, capability: row.capability ?? null, scopes: tree.H.rowScopesForBuild(row) });
+    if (mutate) mutate(acc.positions);
+    return { st, built, tris: acc.positions.length / 9, digest: digestOf(acc.positions) };
+  } catch (e) {
+    return { error: String((e && e.message) || e).slice(0, 300) };
+  }
+}
+
+/* One row, both trees, plus which declared entries predict it. */
+export function compareRow({ row, index, base, head, decls, refusedLabels, mutateHead = null }) {
+  const t0 = performance.now();
+  const B = buildRow(base, row), Hd = buildRow(head, row, { mutate: mutateHead });
+  const declaredBy = [];
+  if (!B.error) for (const d of decls) { try { if (d.movers(B.st, row, { built: B.built, tree: base })) declaredBy.push(d.change); } catch (e) { declaredBy.push(`${d.change}(threw: ${String(e.message || e).slice(0, 80)})`); } }
+  const moved = !!(B.error || Hd.error) || B.digest !== Hd.digest;
+  return {
+    index, label: row.label, ms: Math.round(performance.now() - t0),
+    refused: refusedLabels.has(row.label),
+    base: B.error ? { error: B.error } : { tris: B.tris, digest: B.digest },
+    head: Hd.error ? { error: Hd.error } : { tris: Hd.tris, digest: Hd.digest },
+    moved, declaredBy,
+  };
+}
+
+/* THE PARTITION, both directions. Returns findings; empty is the only pass. */
+export function classify(records) {
+  const bad = [];
+  for (const r of records) {
+    const what = r.base.error || r.head.error
+      ? `could not be built (${r.base.error ? `base: ${r.base.error}` : ''}${r.head.error ? `head: ${r.head.error}` : ''})`
+      : r.base.tris !== r.head.tris ? `${r.base.tris.toLocaleString()} -> ${r.head.tris.toLocaleString()} triangles` : `the same ${r.head.tris.toLocaleString()} triangles, different doubles`;
+    const tag = `row ${r.index} "${r.label}"${r.refused ? ' [EXPORT-REFUSED]' : ''}`;
+    if (r.moved && !r.declaredBy.length) bad.push(`UNDECLARED MOVE: ${tag}: ${what}. Declare the change in FROZEN_BYTE_MOVERS (a predicate on the row's state) or find what moved it.`);
+    if (!r.moved && r.declaredBy.length) bad.push(`DECLARED MOVER HELD: ${tag}: predicted by ${r.declaredBy.join(', ')} and bit-identical — the declaration is wider than the change.`);
+    for (const d of r.declaredBy) if (/\(threw:/.test(d)) bad.push(`DECLARATION THREW: ${tag}: ${d}`);
+  }
+  return bad;
+}
+
+/* Entries keyed to a phase other than the one compared are stale. */
+export function staleDeclarations(phase, table = FROZEN_BYTE_MOVERS) {
+  return Object.entries(table).filter(([p, list]) => p !== phase && list.length).map(([p, list]) => `STALE DECLARATION: ${list.length} entr${list.length === 1 ? 'y' : 'ies'} under ${p} (${list.map((d) => d.change).join(', ')}), but the gate compares against ${phase} — a new phase is a new baseline; remove them in the commit that registers it.`);
+}
+
+/* THE HEAD'S MODULES, digested: every census records which head it built, so
+   a verdict over censuses taken on different heads is refused rather than
+   merged. The files are the geometry's module graph and the harness (rows and
+   scopes) — the inputs of every build here. */
+export const HEAD_MODULES = ['bloom-geometry.js', 'bloom-registry.js', 'bloom-curve.js', 'bloom-file.js', 'tools/bloom-harness.mjs'];
+export function modulesDigest(dir) {
+  const h = crypto.createHash('sha256');
+  for (const f of HEAD_MODULES) h.update(`${f}\0`).update(fs.readFileSync(path.join(dir, f)));
+  return h.digest('hex');
+}
+
+export function newestPhase(H) {
+  return Object.keys(H.FROZEN_BASE_COMMITS).sort((a, b) => Number(b.replace(/\D/g, '')) - Number(a.replace(/\D/g, '')))[0];
+}
+
+/* ===================================================================
+   CLI
+   =================================================================== */
+const IS_MAIN = !!process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+if (IS_MAIN) {
+  const argv = process.argv.slice(2);
+  const arg = (n) => { const i = argv.indexOf(n); return i < 0 ? null : argv[i + 1]; };
+  const H = await load(ROOT, 'tools/bloom-harness.mjs');
+  const PHASE = arg('--phase') || newestPhase(H);
+  if (!H.FROZEN_MATRICES[PHASE] || !H.FROZEN_BASE_COMMITS[PHASE]) { console.error(`no frozen phase "${PHASE}" in the harness`); process.exit(2); }
+  const ROWS = H.FROZEN_MATRICES[PHASE]();
+  const LABELS = ROWS.map((r) => r.label);
+  const SHA = H.FROZEN_BASE_COMMITS[PHASE];
+  const DECLS = FROZEN_BYTE_MOVERS[PHASE] || [];
+  const REFUSED = new Set(Object.keys(H.EXPORT_REFUSED_XFAIL));
+  const ONLY = arg('--only');
+
+  if (argv.includes('--plan')) {
+    console.log(`phase ${PHASE} · base ${SHA} · ${ROWS.length} rows · ${DECLS.length} declared change(s) · export-refused in it: ${LABELS.filter((l) => REFUSED.has(l)).join(', ') || 'none'}`);
+    process.exit(0);
+  }
+
+  if (argv.includes('--merge')) {
+    const n = Number(arg('--shards'));
+    const { files, censuses } = readCensusDir(arg('--merge'));
+    const jobs = arg('--jobs') ? JSON.parse(fs.readFileSync(arg('--jobs'), 'utf8')) : null;
+    const timeoutMin = arg('--timeout-min') ? Number(arg('--timeout-min')) : null;
+    console.log(`FROZEN BYTE GATE — ${PHASE} (base ${SHA}), ${n} shard(s) over its ${ROWS.length} rows, ${files.length} census file(s)`);
+    const coverage = reconcile(censuses, { n, labels: LABELS, only: ONLY });
+    const ok = censuses.filter((c) => c && c.complete === true && c.shard);
+    const bad = [...coverage.map((c) => `SHARD COVERAGE: ${c}`), ...jobClauses(jobs, n), ...headroomClauses(censuses, timeoutMin), ...staleDeclarations(PHASE)];
+    const heads = new Set(ok.map((c) => c.headModules));
+    if (heads.size > 1 || heads.has(undefined)) bad.push(`HEAD: the censuses were taken on ${heads.size} different head(s) (module digests ${[...heads].map((x) => String(x).slice(0, 12)).join(', ')}) — one verdict is over one tree`);
+    else if (ok.length && [...heads][0] !== modulesDigest(ROOT)) bad.push(`HEAD: the censuses built a head whose modules digest ${String([...heads][0]).slice(0, 12)}, but this checkout's is ${modulesDigest(ROOT).slice(0, 12)}`);
+    for (const c of ok) {
+      if (c.phase !== PHASE) bad.push(`shard ${c.shard.k}/${c.shard.n}: compared ${c.phase}, the merge compares ${PHASE}`);
+      if (!String(c.baseSha || '').startsWith(SHA)) bad.push(`shard ${c.shard.k}/${c.shard.n}: its base worktree is ${c.baseSha}, not ${SHA}`);
+    }
+    const recs = ok.flatMap((c) => c.results).sort((a, b) => a.index - b.index);
+    bad.push(...classify(recs));
+    for (const d of DECLS) if (!recs.some((r) => r.declaredBy.includes(d.change)) && !ONLY) bad.push(`VACUOUS DECLARATION: ${d.change} predicts no row of ${PHASE}`);
+    for (const c of [...ok].sort((a, b) => a.shard.k - b.shard.k)) console.log(`  shard ${c.shard.k}/${c.shard.n}: ${c.results.length} rows · peak RSS ${c.maxRssMb ?? '?'} MB · ${(c.elapsedS / 60).toFixed(1)} min${timeoutMin ? ` (${(100 * c.elapsedS / 60 / timeoutMin).toFixed(0)}% of ${timeoutMin})` : ''}`);
+    console.log(`SHARD JOBS: ${jobs == null ? 'NOT CHECKED — no --jobs list' : 'checked'} · HEADROOM: ${timeoutMin == null ? 'NOT CHECKED' : 'checked'}`);
+    timingReport(ok.map((c) => ({ ...c, attempted: c.attempted })), { n, labels: LABELS, timeoutMin });
+    const moved = recs.filter((r) => r.moved), refused = recs.filter((r) => r.refused);
+    const tris = recs.reduce((s, r) => s + (r.head.tris || 0) + (r.base.tris || 0), 0);
+    console.log(`\nrows compared  : ${recs.length} of ${ROWS.length}${ONLY ? ` (--only ${ONLY}: a SUBSET)` : ''}, both trees, EXPORT, sha256 over the positions as doubles`);
+    console.log(`triangles built: ${tris.toLocaleString()} (base + head)`);
+    console.log(`export-refused : ${refused.map((r) => `"${r.label}" ${r.moved ? 'MOVED' : 'held'}`).join(', ') || 'none in this phase'}`);
+    console.log(`partition      : ${moved.length} moved (${moved.filter((r) => r.declaredBy.length).length} declared), ${recs.length - moved.length} held; ${DECLS.length} declared change(s) under ${PHASE}`);
+    if (bad.length) { console.log(`\nFAIL — ${bad.length} finding(s):`); for (const b of bad.slice(0, 60)) console.log('  ' + b); if (bad.length > 60) console.log(`  ... and ${bad.length - 60} more`); process.exit(1); }
+    console.log(`\nPASS — every one of the ${recs.length} rows of ${PHASE} built bit-identical to its base, or moved as declared.`);
+    process.exit(0);
+  }
+
+  if (argv.includes('--control')) {
+    process.exit(await runControl({ H, ROWS, REFUSED }));
+  }
+
+  /* ---- one shard ---- */
+  const BASE = arg('--base');
+  const SH = parseShard(argv) || { k: 0, n: 1 };
+  const CENSUS = arg('--census');
+  if (!BASE || !fs.existsSync(path.join(BASE, 'bloom-geometry.js'))) { console.error('usage: --base <worktree of the phase\'s base commit> [--shard k/n] [--census file] [--only re]'); process.exit(2); }
+  let baseSha = null;
+  try { baseSha = execFileSync('git', ['-C', BASE, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(); } catch (e) { /* reported below */ }
+  if (!baseSha || !baseSha.startsWith(SHA)) { console.error(`--base ${BASE} is at ${baseSha}, but ${PHASE} was frozen at ${SHA} — the comparison would be against a different tree`); process.exit(2); }
+  let headSha = null; try { headSha = execFileSync('git', ['-C', ROOT, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(); } catch (e) { /* not a checkout */ }
+  const [base, head] = [await loadTree(BASE), await loadTree(ROOT, { harness: H })];
+  const want = ROWS.map((r, i) => i).filter((i) => shardOf(i, SH.n) === SH.k && (!ONLY || new RegExp(ONLY).test(LABELS[i])));
+  console.log(`frozen bytes: ${PHASE} (base ${baseSha.slice(0, 10)}) against ${headSha ? headSha.slice(0, 10) : ROOT}, shard ${SH.k}/${SH.n}: ${want.length} of ${ROWS.length} rows, ${DECLS.length} declared change(s); ${process.version}`);
+  const t0 = performance.now();
+  const results = [], attempted = [];
+  for (const i of want) {
+    const rec = compareRow({ row: ROWS[i], index: i, base, head, decls: DECLS, refusedLabels: REFUSED });
+    results.push(rec); attempted.push({ index: i, label: rec.label, ms: rec.ms });
+    if (rec.moved || rec.refused || rec.ms > 20000) console.log(`  ${String(i).padStart(5)} ${rec.moved ? 'MOVED' : 'held '} ${String(rec.ms).padStart(7)} ms  ${(rec.head.tris ?? '?').toLocaleString()} tris  ${rec.label}${rec.refused ? '  [EXPORT-REFUSED, built in Node]' : ''}${rec.declaredBy.length ? `  (declared: ${rec.declaredBy.join(', ')})` : ''}`);
+  }
+  const elapsedS = (performance.now() - t0) / 1000;
+  const findings = [...classify(results), ...staleDeclarations(PHASE)];
+  if (!results.length) findings.push('VACUOUS: this shard compared no row');
+  if (CENSUS) writeCensus(CENSUS, { shard: SH, matrix: { count: LABELS.length, hash: matrixHash(LABELS) }, only: ONLY || null, phase: PHASE, baseSha, headSha, headModules: modulesDigest(ROOT), maxRssMb: Math.round(process.resourceUsage().maxRSS / 1024), node: process.version, attempted, results, refused: [], validity: [], elapsedS });
+  const tris = results.reduce((s, r) => s + (r.head.tris || 0), 0);
+  console.log(`shard ${SH.k}/${SH.n}: ${results.length} rows, ${tris.toLocaleString()} head triangles, ${results.filter((r) => r.moved).length} moved, ${(elapsedS / 60).toFixed(1)} min, peak RSS ${Math.round(process.resourceUsage().maxRSS / 1024)} MB`);
+  if (findings.length) { console.log(`FAIL — ${findings.length} finding(s):`); for (const f of findings.slice(0, 40)) console.log('  ' + f); process.exit(1); }
+  console.log('PASS (this shard)');
+  process.exit(0);
+}
+
+/* ===================================================================
+   THE NEGATIVE CONTROL — every leg drives the SHIPPED compareRow /
+   classify / digestOf, and needs no worktree: the "base" is this tree and
+   the "head" is this tree nudged, or a COPY of its geometry with one edit.
+     L1  one ULP on one vertex of one small row is an UNDECLARED MOVE.
+     L2  a geometry edit that moves a known set of rows (every built style's
+         stigma lobes, 2^-20 wider) is caught on exactly that set, and every
+         other row holds.
+     L3  the same edit with a declaration whose predicate is that set PASSES;
+         a declaration one row wider fails as a DECLARED MOVER THAT HELD.
+     L4  an EXPORT-REFUSED row (ALL MAX, built whole in Node) nudged by one
+         ULP is caught and named as refused.
+     L5  a declaration under a phase other than the one compared is STALE.
+     L6  a census missing one row fails the coverage reconciliation.
+   =================================================================== */
+export async function runControl({ H, ROWS, REFUSED }) {
+  const fails = [], say = (m) => console.log(m);
+  const here = await loadTree(ROOT, { harness: H });
+  const bump = (positions, k) => { const f = new Float64Array([positions[k]]); const u = new BigInt64Array(f.buffer); u[0] += 1n; positions[k] = f[0]; };   // the next double in magnitude: one ULP
+  const want = (cond, msg) => { if (!cond) fails.push(msg); say(`  ${cond ? 'ok  ' : 'FAIL'} ${msg}`); };
+
+  /* L1 */
+  const r0 = ROWS.findIndex((r) => r.label.startsWith('DEFAULT'));
+  const a = compareRow({ row: ROWS[r0], index: r0, base: here, head: here, decls: [], refusedLabels: REFUSED });
+  want(!a.moved && classify([a]).length === 0, `L1a the same tree twice holds (${a.head.tris} tris, ${a.ms} ms) — the control's floor`);
+  const b = compareRow({ row: ROWS[r0], index: r0, base: here, head: here, decls: [], refusedLabels: REFUSED, mutateHead: (p) => bump(p, 1234) });
+  const fb = classify([b]);
+  want(b.moved && fb.length === 1 && fb[0].startsWith('UNDECLARED MOVE'), `L1b one ULP on one coordinate of "${ROWS[r0].label}" is an UNDECLARED MOVE (${fb.length} finding)`);
+
+  /* L2/L3: a mutated copy of the geometry. */
+  const src = fs.readFileSync(path.join(ROOT, 'bloom-geometry.js'), 'utf8');
+  const find = 'a = G.lobe.diameter / 2, Lc = G.lobe.length - 2 * a;';
+  if (src.split(find).length !== 2) { fails.push('L2 anchor does not match exactly once in bloom-geometry.js — the control is disarmed'); say('  FAIL L2 anchor'); }
+  else {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'frozen-bytes-mutant-'));
+    fs.writeFileSync(path.join(dir, 'bloom-geometry.js'), src.replace(find, 'a = G.lobe.diameter / 2 * (1 + 2 ** -20), Lc = G.lobe.length - 2 * a;'));
+    for (const imp of [...src.matchAll(/from '\.\/([^']+)'/g)].map((m) => m[1])) fs.copyFileSync(path.join(ROOT, imp), path.join(dir, imp));
+    fs.writeFileSync(path.join(dir, 'package.json'), '{"type":"module"}');
+    const mut = await loadTree(ROOT, { geometryDir: dir, harness: H });
+    const styled = ROWS.map((r, i) => i).filter((i) => (ROWS[i].set || []).some((w) => w.id === 'gynoecium' && w.value === 'STYLE'));
+    const sample = [...styled.slice(0, 3), r0, r0 + 1, r0 + 2];
+    const recs = sample.map((i) => compareRow({ row: ROWS[i], index: i, base: here, head: mut, decls: [], refusedLabels: REFUSED }));
+    const builtStyle = (st, row, { built }) => !!(built && built.styles && built.styles.length);
+    const predicted = recs.filter((r, j) => { const B = buildRow(here, ROWS[sample[j]]); return builtStyle(B.st, ROWS[sample[j]], { built: B.built }); }).length;
+    const und = classify(recs);
+    want(predicted >= 1 && und.length === predicted && und.every((f) => f.startsWith('UNDECLARED MOVE')), `L2 the stigma edit, undeclared: ${und.length} UNDECLARED MOVE finding(s) over ${sample.length} rows, on exactly the ${predicted} that build a style`);
+    const decl = [{ change: 'control-stigma', movers: builtStyle }];
+    const recs2 = sample.map((i) => compareRow({ row: ROWS[i], index: i, base: here, head: mut, decls: decl, refusedLabels: REFUSED }));
+    want(classify(recs2).length === 0, `L3a the same edit DECLARED by its predicate passes (${classify(recs2).length} findings)`);
+    const wide = [{ change: 'control-too-wide', movers: (st, row, ctx) => builtStyle(st, row, ctx) || row.label === ROWS[r0].label }];
+    const recs3 = sample.map((i) => compareRow({ row: ROWS[i], index: i, base: here, head: mut, decls: wide, refusedLabels: REFUSED }));
+    const f3 = classify(recs3);
+    want(f3.length === 1 && f3[0].startsWith('DECLARED MOVER HELD'), `L3b a declaration one row wider than the change fails as a DECLARED MOVER THAT HELD (${f3.length} finding)`);
+  }
+
+  /* L4 */
+  const am = ROWS.findIndex((r) => r.label === 'ALL MAX');
+  if (am < 0 || !REFUSED.has('ALL MAX')) { fails.push('L4: ALL MAX is not an export-refused row of this phase — choose the control row again'); say('  FAIL L4 no row'); }
+  else {
+    const c = compareRow({ row: ROWS[am], index: am, base: here, head: here, decls: [], refusedLabels: REFUSED, mutateHead: (p) => bump(p, p.length - 1) });
+    const fc = classify([c]);
+    want(c.refused && c.moved && fc.length === 1 && /UNDECLARED MOVE: .*\[EXPORT-REFUSED\]/.test(fc[0]), `L4 one ULP on the last coordinate of EXPORT-REFUSED "ALL MAX" (${c.head.tris?.toLocaleString()} tris, built whole in Node, ${c.ms} ms) is caught and named refused`);
+  }
+
+  /* L5 */
+  const st = staleDeclarations('phase96', { phase96: [], phase95: [{ change: 'old', movers: () => true }] });
+  want(st.length === 1 && st[0].startsWith('STALE DECLARATION'), 'L5 an entry under an older phase is STALE');
+
+  /* L6 */
+  const labels = ROWS.map((r) => r.label);
+  const census = (k, n, drop) => ({ version: CENSUS_VERSION, complete: true, shard: { k, n }, matrix: { count: labels.length, hash: matrixHash(labels) }, only: null,
+    attempted: labels.map((l, i) => ({ index: i, label: l })).filter((x) => shardOf(x.index, n) === k && x.index !== drop), results: [], refused: [] });
+  want(reconcile([census(0, 2, -1), census(1, 2, -1)], { n: 2, labels }).length === 0, 'L6a two complete synthetic censuses reconcile clean');
+  want(reconcile([census(0, 2, 6), census(1, 2, -1)], { n: 2, labels }).length > 0, 'L6b a census missing one row fails the coverage reconciliation');
+  want(reconcile([census(0, 2, -1)], { n: 2, labels }).length > 0, 'L6c a missing shard fails the coverage reconciliation');
+
+  say(fails.length ? `\nCONTROL FAILED — ${fails.length} leg(s) did not behave` : '\nCONTROL PASS — every leg fired where it must and held where it must');
+  return fails.length ? 1 : 0;
+}

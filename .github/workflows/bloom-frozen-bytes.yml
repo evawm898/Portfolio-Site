@@ -1,0 +1,146 @@
+# EVERY FROZEN ROW'S EXPORT BYTES AGAINST THE NEWEST FROZEN BASELINE (#523).
+#
+# bloom-frozen-matrices proves each frozen matrix's row DEFINITIONS equal its
+# base commit's buildMatrix() and has never compared a byte; the export and
+# connectedness gates assert PROPERTIES. So a change that moved an existing
+# row's floats without breaking a property passed CI — three figures moved that
+# way and were found by a snapshot two months later
+# (docs/bloom-byte-gate-outcome.md). This gate builds every row of the newest
+# registered frozen matrix in EXPORT mode on a worktree of that phase's base
+# commit AND on this tree, in ONE Node process per shard, and compares a sha256
+# of the builder's doubles. A row that moved must be declared in
+# FROZEN_BYTE_MOVERS (tools/verify-bloom-frozen-bytes.mjs), the
+# --movers-predicate convention, held exactly in both directions.
+#
+# No browser: the builder is pure Node. Export-refused rows (ALL MAX, the
+# texture-cap refusal) are built whole — the refusal is the page's — and
+# compared like any other row. What it does not cover (live mode, the grid,
+# the page's own export path, rows added since the phase) is in the tool's
+# header.
+#
+# Sharded the way bloom-connectedness is: membership by shardOf(index, n), one
+# census per shard, a verdict that reconciles coverage against its own matrix,
+# reads the run's job list (a cancelled shard is not a green one) and each
+# shard's headroom. A NEW workflow file on purpose: adding one costs no frozen
+# tag (CLAUDE.md, "when a frozen tag publishes"); editing an existing one does.
+name: bloom-frozen-bytes
+
+on:
+  pull_request:
+    paths:
+      - bloom-geometry.js
+      - bloom-registry.js
+      - bloom-curve.js
+      - bloom-file.js
+      - tools/bloom-harness.mjs
+      - tools/verify-bloom-frozen-bytes.mjs
+      - tools/bloom-export-shards.mjs
+      - tools/bloom-connectedness-shards.mjs
+      - .github/workflows/bloom-frozen-bytes.yml
+  push:
+    branches: [main]
+    paths:
+      - bloom-geometry.js
+      - bloom-registry.js
+      - bloom-curve.js
+      - bloom-file.js
+      - tools/bloom-harness.mjs
+      - tools/verify-bloom-frozen-bytes.mjs
+      - tools/bloom-export-shards.mjs
+      - tools/bloom-connectedness-shards.mjs
+  workflow_dispatch: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1, 2, 3, 4, 5, 6, 7]
+    env:
+      SHARDS: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # a worktree at the phase's base commit needs real history
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install the harness's own deps (no browser download)
+        run: npm i --no-save three@0.161.0 playwright-core@1.62.1
+      - name: A worktree at the newest frozen phase's base commit (read from the harness)
+        run: |
+          set -euo pipefail
+          SHA=$(node -e "import('./tools/bloom-harness.mjs').then(async h=>{const {newestPhase}=await import('./tools/verify-bloom-frozen-bytes.mjs'); console.log(h.FROZEN_BASE_COMMITS[newestPhase(h)])})")
+          if ! git worktree add -f /tmp/frozen-base "$SHA" 2>/dev/null; then
+            echo "::error::the newest frozen phase's base commit $SHA is UNREACHABLE in this clone — dispatch bloom-frozen-tags; never skip the comparison"
+            exit 1
+          fi
+          ln -sfn "$PWD/node_modules" /tmp/frozen-base/node_modules
+      - name: Every frozen row in this shard builds bit-identical to its base, or moved as declared
+        run: node tools/verify-bloom-frozen-bytes.mjs --base /tmp/frozen-base --shard ${{ matrix.shard }}/$SHARDS --census census/census-${{ matrix.shard }}.json
+      - name: Keep this shard's census for the verdict
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frozen-bytes-census-${{ matrix.shard }}
+          path: census/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # THE MUST-FAIL, run on every invocation (no worktree needed): one ULP on one
+  # vertex, an undeclared geometry edit, the same edit declared (passes) and
+  # declared one row too wide (fails), ALL MAX (export-refused) nudged by one
+  # ULP, a stale declaration, and a census missing a row.
+  control:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install the harness's own deps (no browser download)
+        run: npm i --no-save three@0.161.0 playwright-core@1.62.1
+      - name: The byte gate must catch every planted move and pass the declared one
+        run: node tools/verify-bloom-frozen-bytes.mjs --control
+
+  verdict:
+    runs-on: ubuntu-latest
+    needs: [shard]
+    if: always()
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
+    env:
+      SHARDS: 8
+      SHARD_TIMEOUT_MIN: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install the harness's own deps (no browser download)
+        run: npm i --no-save three@0.161.0 playwright-core@1.62.1
+      - name: The phase compared, its base and its declared changes
+        run: node tools/verify-bloom-frozen-bytes.mjs --plan
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: frozen-bytes-census-*
+          path: census/
+          merge-multiple: true
+      - name: The run's own job list, for the verdict (a cancelled shard is not a green one)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          test "$(grep -c "^    timeout-minutes: $SHARD_TIMEOUT_MIN$" .github/workflows/bloom-frozen-bytes.yml)" = 1 || { echo "SHARD_TIMEOUT_MIN ($SHARD_TIMEOUT_MIN) does not match the shard job's timeout-minutes"; exit 1; }
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs?per_page=100" > jobs.json
+          node -e "const j=JSON.parse(require('fs').readFileSync('jobs.json','utf8')).jobs; for (const x of j) console.log(x.name.padEnd(12), x.status, x.conclusion)"
+      - name: Every frozen row compared by exactly one shard, every shard green and under its timeout, and ONE partition over all of them
+        run: node tools/verify-bloom-frozen-bytes.mjs --merge census --shards $SHARDS --jobs jobs.json --timeout-min $SHARD_TIMEOUT_MIN
