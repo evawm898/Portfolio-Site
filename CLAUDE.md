@@ -604,6 +604,11 @@ must be predeclared in `FROZEN_BYTE_MOVERS` in `tools/verify-bloom-frozen-bytes.
 keyed by phase, held exactly both ways. **A PR that registers a new phase deletes the old phase's entries in the same
 commit** (the gate fails STALE otherwise). It does not cover live mode, the grid, or rows added since the phase; older
 phases' bytes are still the session's to name. `--control` is the must-fail. `docs/bloom-byte-gate-outcome.md`]**
+**[Dec 14, the small-fix bundle: its `--merge` drains before exiting (`flushAndExit`) and prints the verdict and findings
+BEFORE the per-row timing table — #620's CI log was cut at row 772 and lost its PASS line; control leg L7 merges through a
+real pipe. And `ALL MAX`, which no STL gate can read (export-refused), has its census held in CI by its own workflow,
+`bloom-allmax-census.yml` (`bloom-xfail-magnitudes --include-refused --only '^ALL MAX$' --plant`, X1 exact both ways).
+`docs/bloom-small-fix-bundle-outcome.md` §1–§2]**
 Control-panel changes have their own gate: `node tools/verify-bloom-panel.mjs`
 (every registry control renders exactly once in its declared section, a control
 inside a collapsed section still reads, writes and rebuilds, every
@@ -735,7 +740,8 @@ PAGE; CONFIDENCES LIVE IN A SIDECAR** (photo-to-bloom S1, Nov 3 — Eva's ruling
     - six fixtures, `--self` 21 of 21;
     - `--self --save` / `--negative-control --base` cache the base, refused on another tree.
   - **The width-refusal hazard is LIVE:** loading as new onto a page drawing a narrow curve silently keeps
-    the old width. 0 notes; only V2 sees it. A page defect, not fixed.
+    the old width. 0 notes; only V2 sees it. A page defect, not fixed. **[Dec 14: FIXED, #499 — `onWidthEdit` answers a
+    hand edit only (`e.isTrusted`); the fixture fires nothing now. `docs/bloom-small-fix-bundle-outcome.md` §3]**
   - v6 / v7: 20 of 20 subsets PASS. The lotus body is still squat (1.05 vs ≈ 1.45): per-layer cup / curl
     is out of every stage. Sheet `docs/img/photo-to-bloom-s4.png`.
   - **[Nov 5: outline PASSED — the v1 staged scope is complete; the hazard is #499. §13.6.]**
@@ -5296,7 +5302,11 @@ the roundness read-out's ALREADY ROUND words, or LF35 / LF36).
   literal test flags every tooth and re-spacing cascades to zero teeth** — do not re-propose either.
 - **The mum's LF31 pins moved for this alone**: 28 laid out, **26 drawn**, split **3/4/4/4** (was
   3/4/4/6); 6,916 tris and saturation 0.175018 unmoved. Its 0.702 sinus (67.1 %) stays — the walk
-  stops below the given pair; Eva's to rule.
+  stops below the given pair; Eva's to rule. **[Dec 14: SUPERSEDED — the walk no longer stops (Eva's Oct 12 ruling, built in
+  the small-fix bundle): the 0.702 pair is given up too, its two teeth JOIN on each margin, and LF31 pins **24 drawn,
+  3/4/4/2** (6,916 tris unmoved). A notch's fraction is the law's refined maximum. The broad fillet may not close a drawn
+  opening under 1 mm, and a fillet under `LOBED_FILLET_VISIBLE_MM` (MIN_FEATURE_MM / 100) is dead travel, told. 45 phase96
+  rows move, declared in `FROZEN_BYTE_MOVERS` (`second-neck`). `docs/bloom-small-fix-bundle-outcome.md` §6]**
 - **The arc's rows come from the stations nearest it**: 6 on a lobed blade, 24 on a simple blade or
   leaflet (never below `RIM_TIP_ROWS`); every station below is the pre-S5 double. Every lobed smoke
   row's E2 is back to its d6d2ab4 figure (the mum 32.876), 0 rows newly over, tip folds LOBED 14 /

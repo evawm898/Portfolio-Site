@@ -1960,9 +1960,9 @@ export const LAYER_RING_STEP = 0.01;
      Eva's ruling; footRing() owns the law and names every inactive pair), and
      the variance field's aliasing bar (the SMALLEST whorl count — the whorl
      that aliases first; a placement made without a ruling, §19).
-   THE RANGE is Petal count's own, 3..40, PROPOSED for Eva's ruling; the
-   registry imports it (Q6) and the harness holds it equal to the petalCount
-   row. A value off the integer grid or past the range is SNAPPED and CLAMPED
+   THE RANGE is Petal count's own, 3..40, RULED (Eva, Nov 8); the registry
+   imports it (Q6) and the harness refuses to load if it moves from the
+   petalCount row. A value off the integer grid or past the range is SNAPPED and CLAMPED
    by the build and told (asked vs built); the file keeps what was asked.
    =================================================================== */
 export const LAYER_PETAL_COUNT_RANGE = Object.freeze([3, 40]);
@@ -4498,6 +4498,10 @@ export const TIP_HALF_MM = 0.8;
    period's own resolution (a sampled maximum reads LOW, so it is fine). */
 export const LEAF_NECK_FRACTION = 0.5;
 export const LEAF_NECK_SAMPLES = 512;
+/* S5c: a broad sinus whose largest fillet enters the lamina by no more than this
+   is already round as far as print can show (LF36's bar, a hundredth of the
+   minimum feature) — its roundness travel is dead, told and hatched. */
+export const LOBED_FILLET_VISIBLE_MM = MIN_FEATURE_MM / 100;
 
 /* THE CARNATION FRINGE'S THREE RANGES, exported so the registry IMPORTS them
    rather than restating them (Q6 — the harness fails at module load if a
@@ -6703,9 +6707,15 @@ function widthProfileOne(state, ring, halfW, cap, acc, length = null, outlineSid
        is not in it, so a cut the print floor holds up (the shaft) reads what
        it asked for. Mode-free: the base and the cut are the lamina's.
 
-       THE RULE IS APPLIED FROM THE APEX DOWN, ONE PAIR AT A TIME, AND STOPS
-       AT THE FIRST PAIR THAT IS NOT A NECK — "if dropping one pair leaves a
-       new, smaller neck one pair down, the rule applies again". A pair given
+       THE RULE IS APPLIED FROM THE APEX DOWN, ONE PAIR AT A TIME, OVER EVERY
+       PAIR PAST THE WIDEST POINT — "if dropping one pair leaves a new,
+       smaller neck one pair down, the rule applies again" — AND IT DOES NOT
+       STOP AT A SHALLOWER NOTCH (the second neck, Eva's ruling of Oct 12,
+       built Dec 14): on the mum the walk used to stop at the 0.779 notch
+       (43.3 %) and keep the 0.702 notch below it, which cuts 67.1 % and left
+       the terminal head standing on a waist. A deeper notch further down is a
+       neck whatever lies between it and the apex, so it is given up too,
+       told like the first. A pair given
        up keeps its STATION (the teeth below are NOT re-spaced): its two
        mirror periods are simply cut at relief 0, exactly as the even count's
        apex notch on the terminal face already is. Re-spacing was measured and
@@ -6718,27 +6728,50 @@ function widthProfileOne(state, ring, halfW, cap, acc, length = null, outlineSid
        given, the teeth they took (a crest is a tooth while either of its two
        flanking notches is cut, so a pair given up on an apex-notch blade
        takes the two terminal crests and on an apex-crest blade the apex
-       crest), the teeth DRAWN, and every tested pair's fraction. The slider
+       crest), the teeth DRAWN, and every tested pair's fraction. A pair given
+       up BETWEEN two kept notches joins the two teeth either side of it into
+       one (both crests keep a cut flank, so the crest rule alone would still
+       count two): each such join takes one tooth a margin. The slider
        keeps its asked value; `countBuilt` stays the LAYOUT's count (the
        periods every station and clause is laid out on). */
     let tipNeck = null;
     if (reliefFloorMm > 0) {
       const toothCount = () => { let n = 0; for (let k = 1; k < periods; k++) if (reliefMm[k - 1] > 0 || reliefMm[k] > 0) n++; return n; };
       const before = toothCount();
-      const given = [], tested = [];
+      const given = [], givenP = [], tested = [];
       const fracOf = (p) => {
         const us = uAtD(sinusD[p]);
         const a = p === 0 ? u0 : uAtD(crestD[p]);
         const b = onMargin(crestD[p + 1]) ? uAtD(crestD[p + 1]) : 1;
-        let frac = 0, atU = us;
-        for (let i = 0; i <= LEAF_NECK_SAMPLES; i++) {
-          const u = a + ((b - a) * i) / LEAF_NECK_SAMPLES;
-          if (apex.active && apex.halfAt(u) !== null) continue;
+        let frac = 0, atU = us, atI = -1;
+        const fAt = (u) => {
+          if (apex.active && apex.halfAt(u) !== null) return -1;
           const base = shapeBaseAt(u);
-          if (!(base > 0)) continue;
-          const cut = reliefMm[p] * lobeCutProfile((treatedHalfMm - dAt(u)) / pitchMm, crestShape, notchShape);
-          const f = cut / base;
-          if (f > frac) { frac = f; atU = u; }
+          if (!(base > 0)) return -1;
+          return (reliefMm[p] * lobeCutProfile((treatedHalfMm - dAt(u)) / pitchMm, crestShape, notchShape)) / base;
+        };
+        for (let i = 0; i <= LEAF_NECK_SAMPLES; i++) {
+          const u = a + ((b - a) * i) / LEAF_NECK_SAMPLES, f = fAt(u);
+          if (f > frac) { frac = f; atU = u; atI = i; }
+        }
+        /* THE TRUE MAXIMUM, NOT THE SAMPLED ONE (S5c, the knife edge): a
+           sampled maximum reads low by up to ~5e-7 of the base, and the
+           decision against the bar is a strict `>` — `LOBED: lobedAngle min`
+           decides at 0.49980, 2e-4 under it. Refined by a golden-section
+           search over the two sample gaps either side (the cut is unimodal
+           there: one notch per period), so the decision is the law's own and
+           does not move with LEAF_NECK_SAMPLES or with an instrument's count.
+           Only ever raises `frac` (the sampled value is a lower bound). */
+        if (atI >= 0) {
+          const step = (b - a) / LEAF_NECK_SAMPLES, g = (Math.sqrt(5) - 1) / 2;
+          let lo = Math.max(a, atU - step), hi = Math.min(b, atU + step);
+          let x1 = hi - g * (hi - lo), x2 = lo + g * (hi - lo), f1 = fAt(x1), f2 = fAt(x2);
+          for (let k = 0; k < 60; k++) {
+            if (f1 < f2) { lo = x1; x1 = x2; f1 = f2; x2 = lo + g * (hi - lo); f2 = fAt(x2); }
+            else { hi = x2; x2 = x1; f2 = f1; x1 = hi - g * (hi - lo); f1 = fAt(x1); }
+          }
+          const xm = f1 > f2 ? x1 : x2, fm = Math.max(f1, f2);
+          if (fm > frac) { frac = fm; atU = xm; }
         }
         return { us, a, b, frac, atU };
       };
@@ -6768,11 +6801,23 @@ function widthProfileOne(state, ring, halfW, cap, acc, length = null, outlineSid
         const { us, a, b, frac, atU } = fracOf(p);
         const neck = frac > bar;
         tested.push({ sinusU: us, spanU: [a, b], fraction: frac, atU, reliefMm: reliefMm[p], neck });
-        if (!neck) break;
-        given.push(us);
+        if (!neck) continue;
+        given.push(us); givenP.push(p);
         reliefMm[p] = 0; reliefMm[periods - 1 - p] = 0;
       }
-      const after = toothCount();
+      /* JOINS: a given period whose two flanking crests are both still teeth
+         (each keeps its OTHER notch) leaves one tooth where there were two —
+         on each margin. Only GIVEN periods join: the even count's apex notch
+         (relief 0 by construction) is the other yields' fact and is counted as
+         it always was. */
+      const isTooth = (k) => k >= 1 && k < periods && (reliefMm[k - 1] > 0 || reliefMm[k] > 0);
+      let joins = 0;
+      const joinedCrestU = [];   // per margin-side join, the crest it merges into the one below (the split's binning drops it)
+      for (const p of givenP) for (const q of p === periods - 1 - p ? [p] : [p, periods - 1 - p]) if (isTooth(q) && isTooth(q + 1)) {
+        joins++;
+        if (q === p && crestD[q + 1] > 0 && onMargin(crestD[q + 1])) joinedCrestU.push(uAtD(crestD[q + 1]));
+      }
+      const after = toothCount() - joins;
       /* the crests the given pairs took, ON THE MARGIN (each is mirrored on
          the other margin), and whether the apex crest went with them */
       const droppedCrestU = [];
@@ -6784,7 +6829,7 @@ function widthProfileOne(state, ring, halfW, cap, acc, length = null, outlineSid
           else if (2 * k === periods) apexCrestDropped = true;
         }
       }
-      tipNeck = { pairsGiven: given.length, teethGiven: before - after, teethDrawn: after, sinusU: given, droppedCrestU, apexCrestDropped, bodyFraction, bar, tested };
+      tipNeck = { pairsGiven: given.length, teethGiven: before - after, teethDrawn: after, joins, joinedCrestU, sinusU: given, droppedCrestU, apexCrestDropped, bodyFraction, bar, tested };
     }
     /* THE APEX NOTCH IS ITS OWN FACT AND NOT A CLAMP. At an EVEN count a
        sinus sits at d = 0, on the terminal mini-face, where the base outline
@@ -22088,7 +22133,7 @@ function emitLeafBladeInto(acc, rowAt, nu, t, prof, Lmm, widthMm, label, free, o
     /* THE TIP-NECK YIELD (S5b): the pairs the converging tip gave up, the
        teeth they took, the teeth DRAWN, and every pair it tested — the
        read-out's told flag and LF35's record side */
-    tipNeck: L0.tipNeck ? { ...L0.tipNeck, sinusU: L0.tipNeck.sinusU.slice(), tested: L0.tipNeck.tested.map((x) => ({ ...x, spanU: x.spanU.slice() })) } : null,
+    tipNeck: L0.tipNeck ? { ...L0.tipNeck, sinusU: L0.tipNeck.sinusU.slice(), joinedCrestU: (L0.tipNeck.joinedCrestU || []).slice(), tested: L0.tipNeck.tested.map((x) => ({ ...x, spanU: x.spanU.slice() })) } : null,
     depthAsked: L0.depthAsked, peakHalfMm: L0.peakHalfMm, reliefAskedMm: L0.reliefAskedMm,
     reliefFloorMm: L0.reliefFloorMm, reliefBuiltMm: L0.reliefBuiltMm, reliefFloored: !!L0.reliefFloored,
     /* the chevron's fold cap on the relief (S4) — null on every other blade */
@@ -22449,8 +22494,10 @@ export function buildLeafInto(acc, plan, state, nodeIndex, az, cap = null) {
         const L0 = prof.lobes;
         if (!L0 || L0.noRoom) return null;
         /* (S5b: a crest the converging tip gave up with its pair is not a
-           tooth — it is not counted, nor the apex crest if it went too) */
-        const TN = L0.tipNeck, gone = TN ? TN.droppedCrestU : [];
+           tooth — it is not counted, nor the apex crest if it went too; and
+           since the second neck, a crest a given notch JOINED to the one below
+           it is one tooth with it, not two) */
+        const TN = L0.tipNeck, gone = TN ? [...TN.droppedCrestU, ...(TN.joinedCrestU || [])] : [];
         const su = S.chevron.sinusU, cr = L0.crestU.slice(1).filter((u) => !gone.includes(u)), out = su.map(() => 0);
         let term = 0;
         for (const u of cr) { const k = su.findIndex((x) => u <= x); if (k < 0) term += 2; else out[k]++; }
@@ -22683,7 +22730,7 @@ export const LOBED_TO_DEFAULT = 0.8;
 export const LOBED_SINUS_RANGE = Object.freeze([0, 0.9]);
 /* THE MUM DEFAULTS (S4b — Eva's ruling of Oct 8: "retune the lobed defaults
    toward mum": broad, rounded lobes, round sinuses, the lobes visibly
-   toothed). PROPOSED from the sheet, Eva's to rule: sinus 0.62 -> 0.55, lobe
+   toothed). RULED (Eva, Oct 9, on the S4b sheet): sinus 0.62 -> 0.55, lobe
    shape 0.70 -> 0.55, lobe angle 38 -> 22 deg, lobe tooth depth 0.08 -> 0.22;
    three lobes a side, the window and the 34 mm envelope KEPT. The reasons are
    in docs/bloom-leaf-lobed-rulings-outcome.md §3. */
@@ -23238,6 +23285,15 @@ export function lobedRoundBottoms(law, lam, tauAt, Lmm, stations, opts = {}) {
     const M = stations.map((u, i) => [u * Lmm + hs[i] * Math.sin(stTau[i]), hs[i] * Math.cos(stTau[i])]);
     return lobedSinusOpeningMm(M, lo, bot, hi);
   };
+  /* the drawn opening with a fillet's FLOOR in place (S5c): the same window
+     and measure as `openingWith`, the rows raised to the fillet where it adds */
+  const openingWithFloor = (F, su) => {
+    const hs = stations.map((u, i) => Math.max(stH[i], F(u)));
+    const { lo, hi, bot } = lobedSinusWindow(stations, hs, su, half);
+    if (bot < 0) return null;
+    const M = stations.map((u, i) => [u * Lmm + hs[i] * Math.sin(stTau[i]), hs[i] * Math.cos(stTau[i])]);
+    return lobedSinusOpeningMm(M, lo, bot, hi);
+  };
   for (const su of law.sinusU) {
     const ua = su - half, ub = su + half;
     const us = new Float64Array(NS + 1), hs = new Float64Array(NS + 1);
@@ -23661,8 +23717,20 @@ export function lobedRoundBottoms(law, lam, tauAt, Lmm, stations, opts = {}) {
           const advV = (du + (stH[i + 1] * Math.sin(stTau[i + 1]) - stH[i] * Math.sin(stTau[i])) * w1F) / du;
           if (adv < LOBED_FOLD_MARGIN && adv < advV) return null;
         }
-        return { rho, C, uB, uF, at: F2 };
+        /* THE OPENING STAYS PRINTABLE (S5c, Eva's to rule on S5b §3.3, built
+           Dec 14): a fillet ADDS material, so it can close a broad sinus's
+           drawn opening under the 1 mm print gap that the V itself cleared —
+           measured on 3 of 500 sampled states (0.955-0.981 mm), with no NO
+           FIT told. A radius that does so does not fit; the bisection below
+           then yields to the largest that keeps the gap, told as shrunk, and
+           where none does the V is kept, told NO ROOM. Checked last, so a
+           radius refused here passed every other clause — that is what
+           `filletOpeningRefused` counts. */
+        const oF = openingWithFloor(F2, su);
+        if (oF !== null && oF < D) { openingRefused++; return null; }
+        return { rho, C, uB, uF, at: F2, openingMm: oF };
       };
+      let openingRefused = 0;
       const w1F = 1 / (NV - 1);
       const floorF = Math.floor(D / 2 / LOBE_RELIEF_GRID) * LOBE_RELIEF_GRID;
       const RtopF = Math.floor((LOBED_ROUND_RANGE[1] * rec.pitchMm) / LOBE_RELIEF_GRID) * LOBE_RELIEF_GRID;
@@ -23685,12 +23753,35 @@ export function lobedRoundBottoms(law, lam, tauAt, Lmm, stations, opts = {}) {
          11.4 mm and every one of them touches no row; reporting its fit as a
          saturation of 0.43 told a dead slider as live.) */
       const touches = (F) => !!F && stations.some((u, i) => F.at(u) > stH[i] + 1e-9);
-      rec.filletDead = RfitF !== null && !touches(RfitF >= RtopF && fitF ? fitF : filletAt(RfitF));
+      /* SUB-VISIBLE IS DEAD TOO (S5c, built Dec 14 — S5b's §3.2 finding: of
+         the broad sinuses told LIVE, 16 per 500 sampled leaves had a largest
+         fillet entering the lamina by 9.6e-5 to 9.8e-3 mm — a slider that is
+         technically live and visibly dead). The measure is LF36's own, so the
+         told flag and its gate agree by construction: a circle of the largest
+         fitting radius resting on the lamina's own bottom (the least
+         half-width over the half-period, 4,096 samples) enters it, over the
+         half-period at 8,192 samples, by at most LOBED_FILLET_VISIBLE_MM, a
+         hundredth of the minimum feature. Such a sinus is round already as far
+         as anything printed can show: the whole travel is dead, hatched and
+         told ALREADY ROUND, and no fillet is built (it would move the leaf by
+         under ten microns). */
+      const entersMm = (Rf) => {
+        let ub0 = su, hb0 = Infinity;
+        for (let i = 0; i <= 4096; i++) { const u = su - half + (2 * half * i) / 4096, hv = lam(u); if (hv < hb0) { hb0 = hv; ub0 = u; } }
+        let e = 0;
+        for (let i = 0; i <= 8192; i++) { const u = su - half + (2 * half * i) / 8192, dx = (u - ub0) * Lmm; if (Math.abs(dx) >= Rf) continue; e = Math.max(e, lam(u) - (hb0 + Rf - Math.sqrt(Rf * Rf - dx * dx))); }
+        return e;
+      };
+      const largestF = RfitF === null ? null : (RfitF >= RtopF && fitF ? fitF : filletAt(RfitF));
+      rec.filletSubVisible = RfitF !== null && touches(largestF) && entersMm(RfitF) <= LOBED_FILLET_VISIBLE_MM;
+      rec.filletDead = RfitF !== null && (!touches(largestF) || rec.filletSubVisible);
       rec.saturatesAt = RfitF === null || rec.filletDead ? 0 : RfitF >= RtopF ? null : RfitF > floorF ? RfitF / rec.pitchMm : 0;
       rec.filletNoRoom = RfitF === null;
+      rec.filletOpeningLimited = openingRefused > 0;   // a larger fillet (or any, where none fits) was refused on the opening alone
       const RaskF = roundness > 0 ? Math.floor((roundness * rec.pitchMm) / LOBE_RELIEF_GRID) * LOBE_RELIEF_GRID : 0;
       rec.saturated = rec.saturatesAt !== null && roundness > 0 && Math.max(RaskF, floorF) >= rec.radiusFitMm;
       if (!(roundness > 0) || RfitF === null) continue;
+      if (rec.filletSubVisible) { rec.alreadyRound = true; rec.radiusMm = 0; rec.roundBuilt = 0; continue; }
       const R = Math.min(Math.max(RaskF, floorF), RfitF);
       const Fb = filletAt(R, true);
       if (!Fb) continue;
@@ -23700,6 +23791,7 @@ export function lobedRoundBottoms(law, lam, tauAt, Lmm, stations, opts = {}) {
          never as built (the drawn rows are what LF34 reads) */
       if (!touches(Fb)) { rec.alreadyRound = true; rec.radiusMm = 0; rec.roundBuilt = 0; continue; }
       rec.fillet = true; rec.radiusMm = R; rec.filletU = [Fb.uB, Fb.uF]; rec.filletCentre = Fb.C.slice();
+      rec.filletOpeningMm = Fb.openingMm; rec.filletOpeningLimited = openingRefused > 0;
       let added = 0;
       for (let i = 0; i <= NS; i++) added = Math.max(added, Fb.at(us[i]) - hs[i]);
       rec.addedMm = added;

@@ -3911,8 +3911,8 @@ export const CONTROLS = [
      picked the page greys it. Its whole-bloom value is never read (the
      geometry reads `values.layerPetalCount` off a layer entry and nothing
      else). RADIAL and SPIRAL only (`scopeLayersLive`): hidden under CONTINUOUS
-     and FAN by ruling. The range is Petals' own 3-40, imported — PROPOSED,
-     for Eva's ruling. */
+     and FAN by ruling. The range is Petals' own 3-40, imported — RULED (Eva,
+     Nov 8). */
   { id: 'layerPetalCount', section: 'arrangement', kind: 'slider', min: LAYER_PETAL_COUNT_RANGE[0], max: LAYER_PETAL_COUNT_RANGE[1], step: 1, default: 8,
     label: 'Layer petals', fmt: layerPetalCountFmt, tier: 'standard', role: 'arrangement',
     visibleWhen: { all: [{ ref: 'scopeLayersLive' }, { ref: 'headPresent' }] } },
@@ -4770,10 +4770,13 @@ export const CONTROLS = [
   /* THE LEAFLETS (leaf/stem build S3) — the compound leaf's own tree, every
      value the leaf-lab's ROSE (its §6b PINNATE_COMPOUND tree, on the
      registry's conventions: millimetres, pair stations as fractions of the
-     rachis). NONE OF THE DEFAULTS IS RULED. The rods are NOT controls: the
-     rachis and stalk radii are derived (the area rule read down from the
-     petiole, floored at the wire) and told on the read-out — rod sizing is an
-     open question for Eva. Every row is hidden AND inert under SIMPLE. */
+     rachis). THE ROSE DEFAULTS ARE RULED (Eva, Oct 8, from
+     docs/img/leaf-compound-rose.png: they stand as merged in #381). The rods
+     are NOT controls, and their sizing is RULED too: the petiole is the area
+     rule read UP (wire x sqrt(leaflets)), capped where its rooted end still
+     fits the stem (Oct 7, on #380); the rachis TAPERS BY LOAD, the area rule
+     over the leaflets still carried beyond each point (S3c, Oct 8); the
+     stalks stay the wire. Every row is hidden AND inert under SIMPLE. */
   { id: 'leafletPairs', section: 'leafLeaflets', kind: 'slider',
     min: LEAFLET_PAIRS_RANGE[0], max: LEAFLET_PAIRS_RANGE[1], step: 1, default: LEAFLET_PAIRS_DEFAULT,
     label: 'Leaflet pairs',
@@ -4847,8 +4850,11 @@ export const CONTROLS = [
   /* THE LOBES (leaf/stem build S4) — the lobed leaf's own chevron, every value
      the leaf-lab's chrysanthemum (its §6b PINNATIFID tree: lobes per side,
      lobes from u, lobes to u, sinus depth, lobe shape, row tilt, tilt eases
-     from u) on the registry's conventions. NONE OF THE DEFAULTS IS RULED —
-     proposed on the sheet. Every row is hidden AND inert unless LOBED. The
+     from u) on the registry's conventions. THE MUM DEFAULTS ARE RULED: S4b's
+     four (sinus 0.55, lobe shape 0.55, lobe angle 22, lobe tooth depth 0.22 —
+     Eva, Oct 9) and S4c's two (roundness 0.12, four teeth a lobe — Oct 10),
+     with three lobes a side, the window and the 34 mm envelope kept as S4
+     proposed them. Every row is hidden AND inert unless LOBED. The
      read-outs tell the SHOWN build's two caps and the sinus gap (the stamen
      spread's precedent: `fmt`'s third argument is the shown build's record). */
   { id: 'lobedLobes', section: 'leafLobes', kind: 'slider',
@@ -4912,6 +4918,11 @@ export const CONTROLS = [
       const radii = built.length ? ` · built ${built.map((x) => `${x.radiusMm.toFixed(2)} mm`).join(', ')}` : '';
       const sh = R.sinuses.filter((x) => x.shrunk);
       const shrunk = sh.length ? ` — SHRUNK at ${sh.length} sinus${sh.length === 1 ? '' : 'es'} (asked ${sh.map((x) => `${(x.roundAsked).toFixed(2)} -> ${(x.roundBuilt || 0).toFixed(3)}`).join(', ')} of the pitch: the asked radius would not meet its flanks with smooth shoulders; told)` : '';
+      /* (S5c) a broad sinus's fillet adds material, and one that would close
+         the drawn opening under the 1 mm print gap does not fit: told where
+         the opening is what held it */
+      const op = R.sinuses.filter((x) => x.filletOpeningLimited);
+      const opening = op.length ? ` · at ${op.length} broad sinus${op.length === 1 ? '' : 'es'} a larger fillet would close the drawn opening under the ${'1.00'} mm print gap, so ${op.length === 1 ? 'it is' : 'they are'} held to the largest that keeps it open${op.some((x) => x.filletNoRoom) ? ' (none fits at all where NO ROOM: the V is kept)' : ''}` : '';
       /* THE DEAD TRAVEL, TOLD (Eva's ruling 3 of Oct 9, the stamenSpread
          precedent): the roundness above which no sinus of THIS leaf moves —
          each at its largest radius whose walls and shoulders still fit — is
@@ -4927,15 +4938,19 @@ export const CONTROLS = [
          whole travel is said to build the same leaf (LF36 measures it on the
          law: round, not a V that is round between rows). */
       const round = R.sinuses.filter((x) => x.filletDead);
+      /* (S5c) where the largest fillet would move the leaf by under a
+         hundredth of the minimum feature, the sinus is round as far as print
+         can show, and it is said so — not "rests on it" */
+      const sub = round.filter((x) => x.filletSubVisible).length;
       const roundWords = round.length
-        ? ` · ALREADY ROUND at ${round.length === 1 ? `its sinus at ${(100 * round[0].u).toFixed(0)}%` : `${round.length} sinuses (${round.map((x) => `${(100 * x.u).toFixed(0)}%`).join(', ')})`}: ${round.length === 1 ? 'the bottom' : 'each bottom'} is rounder than the largest fillet its arms take (${round.map((x) => `${x.radiusFitMm.toFixed(2)} mm`).join(', ')}), which only rests on it — this slider cannot round ${round.length === 1 ? 'it' : 'them'} further`
+        ? ` · ALREADY ROUND at ${round.length === 1 ? `its sinus at ${(100 * round[0].u).toFixed(0)}%` : `${round.length} sinuses (${round.map((x) => `${(100 * x.u).toFixed(0)}%`).join(', ')})`}: ${round.length === 1 ? 'the bottom' : 'each bottom'} is rounder than the largest fillet its arms take (${round.map((x) => `${x.radiusFitMm.toFixed(2)} mm`).join(', ')}), which ${sub ? (sub === round.length ? 'would move the leaf by under 0.01 mm (a hundredth of the minimum feature)' : 'only rests on it, or would move the leaf by under 0.01 mm') : 'only rests on it'} — this slider cannot round ${round.length === 1 ? 'it' : 'them'} further`
         : '';
       const allRound = round.length && R.sinuses.filter((x) => x.radiusFitMm !== null && x.saturatesAt === 0).every((x) => x.filletDead);
       const dead = at === null || at === undefined ? ' · no dead travel: a larger roundness still moves a sinus up to the top of the range'
         : at === 0 && allRound ? ', so the whole travel builds the same leaf (hatched)'
         : R.saturated ? ` · SATURATED — from ${at.toFixed(3)} up every sinus is at its largest smooth radius, so the travel above ${at.toFixed(3)} builds the same leaf (hatched)`
           : ` · saturates at ${at.toFixed(3)}: above it no sinus moves (the hatched travel)`;
-      return head + radii + shrunk + roundWords + dead;
+      return head + radii + shrunk + opening + roundWords + dead;
     },
     cap: (shown) => {
       const R = shown && shown.leaf && shown.leaf.lobed && shown.leaf.lobed[0] && shown.leaf.lobed[0].roundBottoms;

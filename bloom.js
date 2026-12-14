@@ -1913,6 +1913,9 @@ let lastSpacingVariance = null, lastSpacingAbsent = true;
 let lastInfill = null, lastInfillAbsent = true;
 /* THE SURFACE TEXTURE (T3): the builder's whole-bloom record and the guard's own answer */
 let lastTexture = null, lastTextureAbsent = true;
+/* #231: the build on screen's export count and the inputs it was built from (regenerate), and how many
+   refusals were made from it without building (test chrome, __bloomMetrics). */
+let lastExactExport = null, exportRefusedEarly = 0;
 
 /* THE NON-SHIPPING PETAL-MODEL OVERRIDE. null in every reachable state:
    there is no registry row, no DOM input, and no listener that writes it —
@@ -3565,8 +3568,12 @@ function leafLine(leaf, leavesBuilt) {
     const margin = Sr.reliefMm.filter((r, i) => (Sr.apexIsCrest || i !== (Sr.periods - 1) / 2) && r > 0);
     const rowRel = (Sr.rowReliefMm || []).filter((r, i) => keptSinus(i));
     const perLeaflet = cpd && b0 && b0.leaflets ? b0.leaflets.map((q) => (q.serration && !q.serration.noRoom ? drawnOf(q.serration) : 0)) : null;
+    /* (the second neck: every pair past the widest point that cuts past the
+       bar is given, not only a run from the apex — so the given notches are
+       named with their fractions, and the kept ones by their deepest) */
+    const necks = TN ? TN.tested.filter((x) => x.neck) : [], kept = TN ? TN.tested.filter((x) => !x.neck) : [];
     const neckWords = TN && TN.pairsGiven > 0
-      ? ` — the converging TIP gave ${TN.pairsGiven} pair${TN.pairsGiven > 1 ? 's' : ''} up (${TN.teethGiven} teeth of the ${Sr.countBuilt} laid out): its notch at u ${TN.tested[0].sinusU.toFixed(3)} would cut ${(100 * TN.tested[0].fraction).toFixed(0)}% of the way to the midrib, and past halfway a notch parts the blade — a neck; the pair below takes ${TN.tested[TN.tested.length - 1].neck ? 'too much as well' : `${(100 * TN.tested[TN.tested.length - 1].fraction).toFixed(0)}%`}, and the slider keeps its value`
+      ? ` — the converging TIP gave ${TN.pairsGiven} pair${TN.pairsGiven > 1 ? 's' : ''} up (${TN.teethGiven} teeth of the ${Sr.countBuilt} laid out): ${necks.length > 1 ? 'its notches' : 'its notch'} at ${necks.map((x) => `u ${x.sinusU.toFixed(3)} (${(100 * x.fraction).toFixed(0)}%)`).join(' and ')} would cut that far to the midrib, and past halfway a notch parts the blade — a neck${TN.joins ? `; a notch given up between two kept ones joins its two teeth into one` : ''}; ${kept.length ? `the notches kept past the widest point take at most ${(100 * Math.max(...kept.map((x) => x.fraction))).toFixed(0)}%` : 'no notch past the widest point is kept'}, and the slider keeps its value`
       : '';
     teethLine = `\n     TEETH ${drawnOf(Sr)} built${perLeaflet ? ` on the first leaflet (each leaflet its own blade: ${perLeaflet.join(' / ')} of ${Sr.countAsked} asked — the relief floor gives on the small ones, the ruled behaviour)` : ''}${Sr.countBuilt < Sr.countAsked ? ` of ${Sr.countAsked} asked — CLAMPED by ${Sr.clampedBy === 'relief floor' ? `the relief floor: a ${Sr.reliefFloorMm.toFixed(2)} mm notch fits at no more margin sinuses than ${Sr.countBuilt} teeth give${Sr.tipYield ? ` — the converging TIP gave the first up (its notch at u ${Sr.tipYield.atU.toFixed(3)} has no ${Sr.reliefFloorMm.toFixed(2)} mm of material where the blade closes on its nib; a tooth there would fold)` : ''}` : Sr.clampedBy === 'pitch' ? 'the pitch floor' : 'the rows the blade has'}` : (drawnOf(Sr) < Sr.countAsked ? ` of ${Sr.countAsked} asked` : '')}${neckWords}`
       + (margin.length ? ` · relief ${Math.min(...margin).toFixed(2)}${Math.max(...margin) > Math.min(...margin) ? `–${Math.max(...margin).toFixed(2)}` : ''} mm at the sinuses` : '')
@@ -4038,6 +4045,18 @@ function regenerate() {
   const boneDetail = boneFullAsked && !light ? 'full' : 'coarse';
   boneFullAsked = false;
   const { geo, acc, built } = buildGeometry({ exportMode: mode === 'export', record: true, captureNormals: mode === 'export', override: light ? DRAG_LIGHT_OVERRIDE : null, deferReports: light, boneDetail });
+  /* THE EXPORT COUNT, KNOWN BEFORE THE EXPORT BUILD (#231). With print
+     preview on (the page as shipped) a full build on screen IS an export-mode
+     build of the same inputs, so its triangle count is the count the STL
+     handler would build — exactly, not a bound. Recorded with the inputs it
+     was built from; the handler uses it only when the inputs still match
+     (`exportKey`). A drag-light build is not one (it drops the infill) and is
+     never recorded. Under BONE the shown build is COARSE and the export FULL;
+     the full build only adds detail, so the coarse count is a LOWER bound —
+     over the cap means over the cap, under it decides nothing. */
+  lastExactExport = mode === 'export' && !light
+    ? { key: exportKey(ui), tris: acc.triangleCount, lowerBoundOnly: !!(built.texture && built.texture.bone) }
+    : null;
   boneDetailShown = !light && built.texture && built.texture.bone && built.texture.bone.detail ? built.texture.bone.detail : null;
   syncBoneDetailButton();
   lightOnScreen = light;
@@ -4209,7 +4228,14 @@ let builtPetalWidth = null;
    one validator — so a per-scope curve is refused on its own petals. */
 function onWidthEdit(e) {
   const w = inputs.petalWidth;
-  if (e.target !== w || !w || builtPetalWidth === null) return;
+  /* A HAND EDIT ONLY (#499) — the cup's and the seed's own rule. A value
+     written by code (a design file, Load as new, Reset, a scope load, a
+     matrix row a gate applies) is a LOADED state: the build clamps and tells
+     it (the outline's lift). Without this gate a load wrote the width
+     through the same events and was asked against the PREVIOUS build's
+     petals, so loading a broad curve at width 8 over a page drawing a narrow
+     curve at 22 silently put 22 back with a clean status line. */
+  if (e.target !== w || !w || builtPetalWidth === null || !e.isTrusted) return;
   const oc = inputs.petalOutlineCurve, ctl = CONTROLS.find((c) => c.id === 'petalOutlineCurve');
   if (!oc || !ctl) return;
   const picked = scopeView && scopeView.kind !== 'tier' ? scopeView : null;
@@ -4627,8 +4653,25 @@ function recenterFanView() {
 }
 
 /* ---------------- STL export ---------------- */
+/* What an export build depends on besides the code: the controls, the scopes
+   and the capability hook — buildGeometry's own three inputs. */
+function exportKey(ui) { return JSON.stringify([ui, scopesForBuild(scopes), capability]); }
+function refusalLine(tris) {
+  return `<span class="bl-err">export refused: ${tris.toLocaleString('en-US')} tris (export) exceeds the ${EXPORT_TRI_BUDGET.toLocaleString('en-US')} cap (provisional: about 100 MB of STL, the size PreForm treats as safe)</span>`;
+}
 document.getElementById('exportStl').addEventListener('click', () => {
   const ui = readUI();
+  /* #231: REFUSE BEFORE THE BUILD WHEN THE COUNT IS ALREADY KNOWN. The build
+     on screen is an export build of exactly these inputs (see lastExactExport)
+     and it is over the cap, so the export build would be too — refuse now
+     rather than after a minute of building. Anything else (preview off, a
+     drag-light build, a control moved since the build, a count under the cap)
+     builds as it always did, so no design that would fit is ever refused. */
+  if (lastExactExport && lastExactExport.tris > EXPORT_TRI_BUDGET && lastExactExport.key === exportKey(ui)) {
+    exportRefusedEarly++;
+    readout.innerHTML = refusalLine(lastExactExport.tris) + (lastExactExport.lowerBoundOnly ? ' <span class="bl-err">(the coarse build on screen; the full-detail export is at least this)</span>' : '');
+    return;
+  }
   /* ALWAYS EXPORT MODE, NEVER RECORDED, AND shownMode() IS NOT READ HERE —
      the three clauses the print-preview toggle's byte argument rests on
      (see shownMode's note). The panel gate flips the box and requires the
@@ -4637,7 +4680,7 @@ document.getElementById('exportStl').addEventListener('click', () => {
   const exportTris = acc.triangleCount;   // the accumulator owns the count, in both modes
   if (exportTris > EXPORT_TRI_BUDGET) {
     geo.dispose();
-    readout.innerHTML = `<span class="bl-err">export refused: ${exportTris.toLocaleString('en-US')} tris (export) exceeds the ${EXPORT_TRI_BUDGET.toLocaleString('en-US')} cap (provisional: about 100 MB of STL, the size PreForm treats as safe)</span>`;
+    readout.innerHTML = refusalLine(exportTris);
     return;
   }
   const stl = new STLExporter().parse(new THREE.Mesh(geo, material), { binary: true });
@@ -4717,6 +4760,11 @@ document.getElementById('exportGrid').addEventListener('click', () => {
    is exactly the class of instrument error that padded the flower's pixel
    diffs for months. */
 window.__bloomMetrics = () => ({
+  /* #231: how many export refusals were made from the build on screen without
+     an export build, and the count that build recorded (null where it was not
+     an exact export build). tools/verify-bloom-export-refusal.mjs reads both. */
+  exportRefusedEarly,
+  exactExportTris: lastExactExport ? lastExactExport.tris : null,
   ringRadius: lastRing.radius,
   derivedRadius: lastRing.derivedRadius,
   /* NO centerStyle / centerTris / centerSeat (session 20): the designed

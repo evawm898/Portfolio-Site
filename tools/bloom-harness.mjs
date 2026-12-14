@@ -11344,16 +11344,18 @@ function leafBladeClauses(m, ui, L, bad) {
      imported from the geometry's `LEAF_NECK_FRACTION`, so a mutated
      constant cannot move both sides.
      (a) MEASURED, ON THE EMITTED ROWS: from the restated widest point tip-ward
-         (LF32's own restatement), the TIP-MOST run of rows the teeth cut
-         (drawn under the tooth's base outline, off the nib) — the notch the
-         tip kept — leaves every row at least half its base outline. A neck
+         (LF32's own restatement), EVERY run of rows the teeth cut (drawn under
+         the tooth's base outline, off the nib) — each notch the tip kept —
+         leaves every row at least half its base outline. (Every run, since
+         the second neck: it was the tip-most only, which is how the mum's
+         0.702 notch at 67 % stood under a shallower one.) A neck
          the rule failed to give up is that run, and the shaft's rows read
          drawn 0.80 mm against a base of 1.8-2.2.
-     (b) THE RECORD: the rule ran on every toothed leaf blade; every pair it
-         gave up reads past half and the pair it stopped at does not; the
-         given pairs carry relief 0 on BOTH margins; the teeth it says are
-         DRAWN are the crests with a cut flank, restated from the relief
-         record. The slack on (a) is the sampled maximum's own bias bound
+     (b) THE RECORD: the rule ran on every toothed leaf blade; the pairs it
+         gave up are EXACTLY the tested pairs past the bar; the given pairs
+         carry relief 0 on BOTH margins; the teeth it says are DRAWN are the
+         crests with a cut flank, less one for each given notch between two
+         such crests (a join), restated from the relief record. The slack on (a) is the sampled maximum's own bias bound
          (the rule samples each period 512 times, so its maximum reads low
          by at most ~5e-7 of the base; 1e-5 is twenty times that). */
   if (Array.isArray(L.serrationBuilt) && L.serrationBuilt.length === bladesR.length && Array.isArray(L.rowHalfMm) && L.rowHalfMm.length === bladesR.length) {
@@ -11381,18 +11383,26 @@ function leafBladeClauses(m, ui, L, bad) {
          the emitted rows) */
       const barR = Math.max(NECK_HALF, Number(TN.bodyFraction) || 0);
       if (!(Math.abs(TN.bar - barR) <= 0)) { bad.push(`LF35: blade ${i}'s neck bar reads ${TN.bar} where max(1/2, its body's ${TN.bodyFraction}) is ${barR}`); broke35 = true; break; }
-      const stop = tested.findIndex((x) => !(x.fraction > barR));
-      const giveN = stop < 0 ? tested.length : stop;
-      if (TN.pairsGiven !== giveN || TN.sinusU.length !== giveN || tested.slice(0, giveN).some((x, k) => x.sinusU !== TN.sinusU[k])) {
+      /* EVERY tested pair past the bar is given, not only a run from the apex
+         (the second neck, Eva's ruling of Oct 12): a deeper notch below a
+         shallower one is a neck too */
+      const past = tested.filter((x) => x.fraction > barR);
+      const giveN = past.length;
+      if (TN.pairsGiven !== giveN || TN.sinusU.length !== giveN || past.some((x, k) => x.sinusU !== TN.sinusU[k])) {
         bad.push(`LF35: blade ${i} gave ${TN.pairsGiven} pair(s) up where its own tested fractions (${tested.map((x) => x.fraction.toFixed(4)).join(', ')}) put ${giveN} past half — the yield is not the criterion`); break;
       }
       const sIdx = (u) => Sv.sinusU.indexOf(u);
       let relOk = true;
       for (const u of TN.sinusU) { const k = sIdx(u); if (k < 0 || Sv.reliefMm[k] !== 0 || Sv.reliefMm[Sv.periods - 1 - k] !== 0) relOk = false; }
       if (!relOk) { bad.push(`LF35: blade ${i} says it gave the pair(s) at u ${TN.sinusU.map((u) => u.toFixed(4)).join(', ')} up and still cuts them on one margin or both`); broke35 = true; break; }
-      let drawnN = 0;
-      for (let k = 1; k < Sv.periods; k++) if (Sv.reliefMm[k - 1] > 0 || Sv.reliefMm[k] > 0) drawnN++;
-      if (drawnN !== TN.teethDrawn) { bad.push(`LF35: blade ${i} says ${TN.teethDrawn} teeth are drawn where ${drawnN} crests have a cut flank in its relief record`); broke35 = true; break; }
+      /* the teeth drawn: crests with a cut flank, less one for every GIVEN
+         notch that sits between two such crests (a join), on each margin */
+      const toothAt = (k) => k >= 1 && k < Sv.periods && (Sv.reliefMm[k - 1] > 0 || Sv.reliefMm[k] > 0);
+      let drawnN = 0, joinsR = 0;
+      for (let k = 1; k < Sv.periods; k++) if (toothAt(k)) drawnN++;
+      for (const u of TN.sinusU) { const k = sIdx(u); for (const q of k === Sv.periods - 1 - k ? [k] : [k, Sv.periods - 1 - k]) if (toothAt(q) && toothAt(q + 1)) joinsR++; }
+      drawnN -= joinsR;
+      if (drawnN !== TN.teethDrawn) { bad.push(`LF35: blade ${i} says ${TN.teethDrawn} teeth are drawn where its relief record has ${drawnN + joinsR} crests with a cut flank and ${joinsR} join(s) — ${drawnN}`); broke35 = true; break; }
       const hs = hsH, RUi = Array.isArray(L.rowU) ? L.rowU[i0] : null;
       const LBi = lobedR && Array.isArray(L.lobedBuilt) ? L.lobedBuilt[i0] : null;
       const hT = LBi ? LBi.rowHalfLobeMm : hbH || (Array.isArray(L.rowHalfBaseMm) ? L.rowHalfBaseMm[i0] : null);
@@ -11415,19 +11425,42 @@ function leafBladeClauses(m, ui, L, bad) {
         for (let q = 0; q < hs.length; q++) if (RUi[q] > a && RUi[q] < b && cutRow(q)) bodyRows = Math.max(bodyRows, (hT[q] - hs[q]) / hT[q]);
       }
       const barRows = Math.max(NECK_HALF, bodyRows) + SLACK;
-      let worst = null;
+      /* EVERY cut period past the widest point is judged, not only the
+         tip-most (the second neck) — but on TWO measures, because the rows
+         cannot rank two notches against each other. The rows sample the
+         cut: a notch's deepest row and the body's deepest row each read
+         under their own maximum by however far the nearest row lies from
+         it, and on a 12-tooth blade that is a point or more (CI, Dec 14:
+         90.4% against the body's 89.1% on a pair the law keeps, 90.0
+         against 89.5% on BROAD SINUS 0.49 / 0.50 — the law's own fractions
+         put both under the bar). So:
+           - the TIP-MOST cut period is judged on the rows against the body
+             on the rows (S5b's clause, unchanged — the neck the rows show);
+           - EVERY cut period past the widest point must be one the walk
+             TESTED (the record's sinus, the same double): a walk that stops
+             at the first shallower notch never tests the one below it, and
+             the give-up clause above then judges every tested pair against
+             the bar. The rows' reading of a deeper period is reported in
+             the message, never compared notch against notch. */
+      let worst = null, tipMost = true, untested = null;
       for (let k = Sv.sinusU.length - 1; k >= 0; k--) {
         const a = Sv.crestU[k] === undefined ? 0 : Sv.crestU[k], b = Sv.crestU[k + 1] === undefined ? 1 : Sv.crestU[k + 1];
         const rowsK = [];
         for (let q = 0; q < hs.length; q++) if (RUi[q] > a && RUi[q] < b && cutRow(q)) rowsK.push(q);
         if (!rowsK.length) continue;
-        if (Sv.sinusU[k] > uPkR) for (const q of rowsK) {
+        if (!(Sv.sinusU[k] > uPkR)) break;
+        if (!tested.some((x) => x.sinusU === Sv.sinusU[k]) && !untested) {
+          let fr = 0; for (const q of rowsK) fr = Math.max(fr, (hT[q] - hs[q]) / hT[q]);
+          untested = { k, fr };
+        }
+        if (tipMost) for (const q of rowsK) {
           const f = (hT[q] - hs[q]) / hT[q];
           if (f > barRows && (!worst || f > worst.f)) worst = { j: q, f };
         }
-        break;
+        tipMost = false;
       }
-      if (worst) { bad.push(`LF35: blade ${i}'s tip-most notch NECKS the tip — row ${worst.j} (u ${RUi[worst.j].toFixed(4)}) is drawn ${hs[worst.j].toFixed(4)} mm where the tooth's base outline is ${hT[worst.j].toFixed(4)} mm: ${(100 * worst.f).toFixed(1)}% of the way to the midrib, past half and past the body's own deepest tooth on the rows (${(100 * bodyRows).toFixed(1)}%) — the tip must give that pair up`); broke35 = true; break; }
+      if (untested) { bad.push(`LF35: blade ${i} keeps a cut notch past its widest point (sinus u ${Sv.sinusU[untested.k].toFixed(4)}, cut ${(100 * untested.fr).toFixed(1)}% of the way to the midrib on the rows) that its tip-neck walk never TESTED (tested: ${tested.map((x) => x.sinusU.toFixed(4)).join(', ') || 'none'}) — the walk stopped above it, so whether it necks the tip was decided by nobody`); broke35 = true; break; }
+      if (worst) { bad.push(`LF35: blade ${i}'s converging tip keeps a NECK — row ${worst.j} (u ${RUi[worst.j].toFixed(4)}) is drawn ${hs[worst.j].toFixed(4)} mm where the tooth's base outline is ${hT[worst.j].toFixed(4)} mm: ${(100 * worst.f).toFixed(1)}% of the way to the midrib, past half and past the body's own deepest tooth on the rows (${(100 * bodyRows).toFixed(1)}%) — the tip must give that pair up`); broke35 = true; break; }
     }
     }
   }
@@ -12203,9 +12236,11 @@ export function lobedLeafClauses(ui, m, L, builtNodes, bladesR) {
              builder says this sinus needs a round bottom, and a needed sinus
              is either rounded or NO FIT, never both and never neither;
          (c) THE OPENING HOLDS, READ OFF THE EMITTED ROWS: wherever a round
-             bottom is built, the opening of the declared outline at the
-             emitted stations (LF20 ties it to the drawn rows) is at least
-             MIN_FEATURE_MM, by the gate's own statement of the measure;
+             bottom is built — or, since S5c, a broad sinus's FILLET, which adds
+             material and could close the gap the V cleared — the opening of
+             the declared outline at the emitted stations (LF20 ties it to the
+             drawn rows) is at least MIN_FEATURE_MM, by the gate's own
+             statement of the measure;
          (d) THE DEPTH IS UNTOUCHED: no row of a rounded window stands under
              the restated asked outline's own least half-width in that window
              (sampled densely here, so the bar is if anything lower than the
@@ -12244,6 +12279,10 @@ export function lobedLeafClauses(ui, m, L, builtNodes, bladesR) {
              FIT, because the V it keeps is printable) */
           if (!x.need && x.noFit) { fail = `sinus ${k} does not need a round bottom and is declared NO FIT`; break; }
           if (!x.need && x.built && !(roundness > 0)) { fail = `sinus ${k} does not need a round bottom and is declared rounded at roundness 0 — S4b's law rounds only a sinus that does not open`; break; }
+          if (x.fillet) {
+            const o = restatedSinusOpeningMm(Mb, wb.lo, wb.bot, wb.hi);
+            if (o !== null && !(o >= MIN_FEATURE_MM - 1e-9)) { fail = `sinus ${k} is FILLETED and its emitted rows open ${o.toFixed(4)} mm, under the ${MIN_FEATURE_MM} mm print gap its V cleared — a fillet may add material only while the gap stays open (S5c)`; break; }
+          }
           if (x.built) {
             const o = restatedSinusOpeningMm(Mb, wb.lo, wb.bot, wb.hi);
             if (!(o >= MIN_FEATURE_MM - 1e-9)) { fail = `sinus ${k} is ROUNDED and its emitted rows open ${o === null ? 'unmeasured' : o.toFixed(4)} mm, under the ${MIN_FEATURE_MM} mm the ruling builds it to`; break; }
@@ -12297,11 +12336,15 @@ export function lobedLeafClauses(ui, m, L, builtNodes, bladesR) {
        file stops at once if one moves;
      * on every row that builds the RULED DEFAULT LEAF (every control that
        reaches the lobed outline or its teeth at its registry default, a 46
-       mm blade): each leaf asks 28 teeth and lays out 28, DRAWS 26 — 3 / 4 /
-       4 / 4 base to terminal (RE-PINNED, S5b: the converging tip gives up
-       the terminal pair, whose notch cut 81 % of the way to the midrib — Eva
-       accepted the pins moving for that reason and no other; it was 28 drawn,
-       3 / 4 / 4 / 6), 6,916 triangles a leaf, and the roundness saturates at
+       mm blade): each leaf asks 28 teeth and lays out 28, DRAWS 24 — 3 / 4 /
+       4 / 2 base to terminal (RE-PINNED TWICE. S5b: the converging tip gives
+       up the terminal pair, whose notch cut 81 % of the way to the midrib —
+       Eva accepted the pins moving for that reason and no other; it was 28
+       drawn, 3 / 4 / 4 / 6, then 26, 3 / 4 / 4 / 4. THE SECOND NECK, Dec 14
+       (Eva's ruling of Oct 12): the walk no longer stops at the shallower
+       0.779 notch (43.3 %) and gives up the 0.702 pair below it, which cut
+       67.1 % mid-terminal-lobe; the notch's two teeth join into one on each
+       margin, so the terminal lobe draws 2), 6,916 triangles a leaf, and the roundness saturates at
        0.1750 of the pitch (ruling 3's measured point, re-measured
        when the shoulder tangents were held clear of the crest — was 0.1754);
      * on the WHORLED-8 COST CORNER (block 56's row: 8 whorled nodes, arch
@@ -12312,7 +12355,7 @@ export function lobedLeafClauses(ui, m, L, builtNodes, bladesR) {
        moves again with the PreForm ladder test; the TRIANGLE COUNT is what was
        ruled and is still pinned exactly (it reddened on the cap change and
        nothing else, which is the count clause doing its job). */
-export const LOBED_RULED_PINS = Object.freeze({ rows: 130, perLobe: 4, roundness: 0.12, teethAsked: 28, teethBuilt: 28, teethDrawn: 26, split: Object.freeze([3, 4, 4, 4]),
+export const LOBED_RULED_PINS = Object.freeze({ rows: 130, perLobe: 4, roundness: 0.12, teethAsked: 28, teethBuilt: 28, teethDrawn: 24, split: Object.freeze([3, 4, 4, 2]),
   leafTris: 6916, saturatesAt: 0.1750, cornerTris: 192874 });
 if (GEOMETRY.LOBED_BLADE_ROWS !== LOBED_RULED_PINS.rows) throw new Error(`LF31: LOBED_BLADE_ROWS is ${GEOMETRY.LOBED_BLADE_ROWS}, the ruled ${LOBED_RULED_PINS.rows} (Eva, Oct 9) — a row change moves the ruled 28 of 28 teeth; re-rule it, then re-pin`);
 if (Number(DEFAULTS.lobedToothCount) !== LOBED_RULED_PINS.perLobe) throw new Error(`LF31: the lobed tooth default is ${DEFAULTS.lobedToothCount} a lobe, the ruled ${LOBED_RULED_PINS.perLobe}`);
@@ -12327,7 +12370,7 @@ export function lobedRuledPinClauses(ui, m, L, LB) {
     const s = S[i], split = LB[i] && LB[i].teethPerLobe;
     if (!s || s.countAsked !== P.teethAsked || s.countBuilt !== P.teethBuilt) { bad.push(`LF31: leaf ${i} of the ruled default asks ${s ? s.countAsked : 'no'} teeth and lays out ${s ? s.countBuilt : 'none'} (${s && s.clampedBy ? `clamped by ${s.clampedBy}` : 'unclamped'}) — ruled: ${P.teethAsked} of ${P.teethBuilt}, unclamped`); break; }
     const drawn = s.tipNeck ? s.tipNeck.teethDrawn : s.countBuilt;
-    if (drawn !== P.teethDrawn) { bad.push(`LF31: leaf ${i} of the ruled default DRAWS ${drawn} teeth (the converging tip gave ${s.tipNeck ? s.tipNeck.pairsGiven : 0} pair(s) up) — pinned: ${P.teethDrawn} (S5b, one pair given up)`); break; }
+    if (drawn !== P.teethDrawn) { bad.push(`LF31: leaf ${i} of the ruled default DRAWS ${drawn} teeth (the converging tip gave ${s.tipNeck ? s.tipNeck.pairsGiven : 0} pair(s) up) — pinned: ${P.teethDrawn} (S5b and the second neck: two pairs given up)`); break; }
     if (!Array.isArray(split) || split.join('/') !== P.split.join('/')) { bad.push(`LF31: leaf ${i} of the ruled default carries ${split ? split.join(' / ') : 'no'} teeth per lobe — ruled: ${P.split.join(' / ')}`); break; }
   }
   if (m.leafTris !== null && m.leafTris !== LB.length * P.leafTris) bad.push(`LF31: the ruled default's ${LB.length} leaves are ${m.leafTris} triangles — ruled: ${P.leafTris} a leaf (${LB.length * P.leafTris})`);
@@ -12472,10 +12515,33 @@ export function lobedFilletClauses(ui, LB, US, len) {
        entering by 9.6e-5 to 9.8e-3 mm and the rest run on continuously from
        1.08e-2 — no empty band on that side, so no converse: those fillets
        touch a drawn row and do move the leaf, by under ten microns. True,
-       and reported rather than asserted against. */
+       and reported rather than asserted against.
+       BOTH DIRECTIONS SINCE S5c (Dec 14): the geometry now tells a sinus whose
+       largest fillet enters by no more than the bar ALREADY ROUND too (its
+       travel dead, nothing built — `filletSubVisible`), with this clause's own
+       measure. So a sinus told LIVE must enter by MORE than the bar: the
+       converse is asserted, restated here on the Node rebuild (a different
+       owner from the page's flag). A sinus no fillet fits (NO ROOM) is
+       neither and is left out. */
+    const entersOf = (Rf) => {
+      const half = (O.law.to - O.law.from) / (2 * O.law.lobes), lamL = (u) => O.profL.laminaHalfAt(u);
+      let ub = n.u, hb = Infinity;
+      for (let i = 0; i <= 4096; i++) { const u = n.u - half + (2 * half * i) / 4096, hv = lamL(u); if (hv < hb) { hb = hv; ub = u; } }
+      let enters = 0;
+      for (let i = 0; i <= 8192; i++) { const u = n.u - half + (2 * half * i) / 8192, dx = (u - ub) * len; if (Math.abs(dx) >= Rf) continue; enters = Math.max(enters, lamL(u) - (hb + Rf - Math.sqrt(Rf * Rf - dx * dx))); }
+      return { enters, ub };
+    };
+    if (!x.filletDead && !n.need && n.radiusFitMm !== null && !x.filletNoRoom) {
+      const NEAR_ROUND_MM = MIN_FEATURE_MM / 100;
+      /* the Node rebuild's radius on BOTH sides of the guard: the page's may
+         be null under a page mutant (CI, Dec 14: a TypeError here took a
+         whole mutant shard down with no census) */
+      const { enters } = entersOf(n.radiusFitMm);
+      if (!(enters > NEAR_ROUND_MM)) bad.push(`LF36: ${where} is told LIVE, but its largest fillet (${n.radiusFitMm.toFixed(4)} mm) resting on the law's own bottom enters the lamina by only ${enters.toExponential(3)} mm (bar ${NEAR_ROUND_MM} mm) — a slider moving the leaf by under a hundredth of the minimum feature is dead travel and must be told ALREADY ROUND`);
+    }
     if (x.filletDead && !n.need && n.radiusFitMm !== null) {
       const NEAR_ROUND_MM = MIN_FEATURE_MM / 100;
-      const Rf = x.radiusFitMm, half = (O.law.to - O.law.from) / (2 * O.law.lobes), lamL = (u) => O.profL.laminaHalfAt(u);
+      const Rf = n.radiusFitMm, half = (O.law.to - O.law.from) / (2 * O.law.lobes), lamL = (u) => O.profL.laminaHalfAt(u);
       let ub = n.u, hb = Infinity;
       for (let i = 0; i <= 4096; i++) { const u = n.u - half + (2 * half * i) / 4096, hv = lamL(u); if (hv < hb) { hb = hv; ub = u; } }
       let enters = 0;

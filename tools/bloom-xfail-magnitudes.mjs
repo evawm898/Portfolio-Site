@@ -49,6 +49,11 @@
      node tools/bloom-xfail-magnitudes.mjs --emit          print the entries this tree measures, in list form
      node tools/bloom-xfail-magnitudes.mjs --root <tree>   measure ANOTHER tree's geometry against THIS tree's list
      node tools/bloom-xfail-magnitudes.mjs --control       the must-fail: one record perturbed each way, the clause must fire
+     node tools/bloom-xfail-magnitudes.mjs --plant         after the real verdict, hand every measured row's clause a record
+                                                            ONE pair off its reading each way (the same reading, no rebuild); a plant
+                                                            the clause does not fire on fails the run. What CI's
+                                                            bloom-allmax-census runs, so its one ALL MAX build also proves
+                                                            the clause can go red on that very row.
    `--wall` and `--combination` ADD A SECTION; they do not SCOPE the run, so
    either one on its own still sweeps every self-intersection row first. To
    read one section alone, scope the sweep away with a regex that matches no
@@ -73,6 +78,7 @@ const CONTROL = argv.includes('--control');
 const WALL = argv.includes('--wall');
 const COMBINATION = argv.includes('--combination');
 const JSON_OUT = argv.includes('--json');
+const PLANT = argv.includes('--plant');
 
 /* THE LIST AND THE CLAUSE COME FROM THIS TREE'S HARNESS; the GEOMETRY from
    `--root` (this tree by default). That split is what makes `--root` a
@@ -172,9 +178,21 @@ for (const label of labels) {
   if (fixed) bad.push(`"${label}" reads 0 pairs — declared ${H.xfailMagnitudeText(d)}: the self-intersection is FIXED and the entry must come off (X1)`);
   for (const f of fired) bad.push(`"${label}": ${f}`);
   if (!fixed && !fired.length) agreed++;
+  if (PLANT) {
+    /* THE SAME-RUN MUST-FAIL: a record one pair off the READING each way
+       (never off the declared figure, which may itself be the one that is
+       wrong), handed to the same clause with the reading just taken. A clause
+       silent on either cannot see a one-pair move on this row; the run fails. */
+    for (const dp of [-1, +1]) {
+      const planted = H.selfIntersectionMagnitudeClauses(label, r, { ...d, pairs: r.within + dp, worstMm: r.worstSpanMm });
+      const ok = planted.length >= 1 && planted.every((f) => f.startsWith('X1:'));
+      if (!ok) bad.push(`"${label}": PLANT ${dp > 0 ? '+1' : '-1'} pair off the reading fired ${planted.length} X1 clause(s) — the clause cannot see a one-pair move here`);
+      if (!JSON_OUT && !EMIT) console.log(`  plant: a record ${dp > 0 ? '+1' : '-1'} pair off the reading of "${label.slice(0, 40)}": ${ok ? 'fired, as it must' : 'SILENT'} (${planted.length} X1)`);
+    }
+  }
   const mark = fixed ? 'FIXED' : fired.length ? 'MOVED' : 'ok   ';
   out.push({ label, refused, tris: r.tris, within: r.within, worstSpanMm: r.worstSpanMm, worstAt: r.worstAt, declared: { pairs: d.pairs, worstMm: d.worstMm }, verdict: mark.trim(), ms: Date.now() - t0 });
-  if (!JSON_OUT && !EMIT) console.log(`  ${mark} ${String(r.within).padStart(7)} pairs · ${r.worstSpanMm.toFixed(4)} mm   declared ${String(d.pairs).padStart(7)} · ${d.worstMm.toFixed(4)}   ${(Date.now() - t0 + 'ms').padStart(8)}  ${label.slice(0, 90)}${refused ? '  [EXPORT-REFUSED: measured here in Node, ungated in CI]' : ''}`);
+  if (!JSON_OUT && !EMIT) console.log(`  ${mark} ${String(r.within).padStart(7)} pairs · ${r.worstSpanMm.toFixed(4)} mm   declared ${String(d.pairs).padStart(7)} · ${d.worstMm.toFixed(4)}   ${(Date.now() - t0 + 'ms').padStart(8)}  ${label.slice(0, 90)}${refused ? '  [EXPORT-REFUSED: built in Node; CI holds this through bloom-allmax-census]' : ''}`);
 }
 
 if (WALL) {
