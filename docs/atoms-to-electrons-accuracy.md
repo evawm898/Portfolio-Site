@@ -138,9 +138,10 @@ excerpt, not the page read in full. Figures already checked by the Smart Textile
 | Zinc oxide gap ~3.2–3.4 eV (UV-blocking finishes) | film studies, sample-dependent | Sourced (weak); the page gives "about 3.3 eV" |
 | Diamond is an insulator, graphite a conductor, nanotubes metallic or semiconducting | as above (Parts 04, 07) | Sourced |
 
-## R10 — the analogies: verdict
+## R10 — the analogies
 
-Each was reread against the physics after the dance-floor fix. All are kept; none teaches a wrong direction.
+Ruled: built as written, with the dance-floor fix; Eva judges them from the contact sheet. The notes below are this
+session's reading of each, for that review.
 
 | Analogy | Where | Verdict |
 |---|---|---|
@@ -159,6 +160,6 @@ preprint (cut); the room-temperature claims line (kept, cited); signal speed ("t
 static (kept, cited); the metalloid list (R6). What remains:
 
 1. **The material forms behind each marked element** (the table above). They are new since #617; the list on the page
-   is in `shell-by-shell-data.js` and each entry's claim is in this sheet.
+   is in `smart-textiles-atoms-data.js` and each entry's claim is in this sheet.
 2. **Morton and Hearle's static chapter** was cited from its table of contents; if you have the book, the page number
    for "low regain holds charge" would make it a full citation.
