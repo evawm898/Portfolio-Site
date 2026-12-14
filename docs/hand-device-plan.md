@@ -1,0 +1,59 @@
+# /hand on the iPhone Duo — device plan (Dec 14)
+
+The durable memory of this run. A fresh session reads this FIRST and resumes from **NEXT**.
+Target: the iPhone Duo, iOS 27.2+, Apple Pencil (USB-C). Until now /hand was written device-agnostic and
+has never run on the hardware. Nothing in this run can be measured on the device from here: every number
+that depends on the hardware is surfaced in `/hand#/diag` for Eva to read and report back.
+
+Checkpoints ride inside each PR (this session may push only its own branch), not as direct commits to
+`main` as the Dec 3 run did.
+
+**NEXT:** item 2 (the fold).
+
+## Backlog
+
+| # | Item | Status | PR / squash sha | Notes |
+|---|------|--------|-----------------|-------|
+| 1 | Pressure: detect per stroke, `pressureSupported` on every attempt and every capture session; the specimen export omits pressure where unsupported (schema 2); scoring proved not to read pressure. Sample rate measured and stored, never assumed | done | PR 1 | S24, S8 (+4), P14 (+1), P28; 9 mutants |
+| 2 | The fold: writing views landscape only (prompt to rotate), the canvas confined to ONE viewport segment (Viewport Segments API: `window.viewport.segments`, the `*-viewport-segments` media features and `env(viewport-segment-*)`), fallback = half the viewport minus a margin on a touch screen; the outer screen offers no drills; calibration kept per screen, re-prompted when the scale could have changed | todo | | |
+| 3 | `/hand#/diag`: one screen to open on the Duo and screenshot back (pointer types, pressure and tilt ranges, measured rate, coalesced per move, DPR, visual viewport, segments from every source, safe-area insets, orientation, px per mm, and a scribble box that checks stored samples against drawn vertices) | todo | | |
+
+## Decisions made here (not rulings — Eva may overturn any)
+
+- **Pressure "supported"** = some stroke's pen-down samples carry more than one distinct pressure value.
+  A sample with pressure exactly 0 is not counted: a pointerup reports 0 on every device, so counting it
+  would make a constant stream "vary" at every lift.
+- **The full-data backup (`em-hand` v2) stays verbatim**: it round-trips every stored record, pressure column
+  included, and each record now carries `pressureSupported` beside it. Only the CAPTURE export (the one a font
+  tool reads) drops the column.
+- **Which half gets the canvas**: the second segment (the lower half when sideways), with the prompt and
+  buttons on the first; a setting flips it. With no segments reported, the same split on a touch screen;
+  on a desktop browser (no touch, no segments) the whole window, as before.
+- **Fold margin with no segments reported**: 5 mm either side of the middle — an assumption about the crease,
+  shown on /diag so it can be checked on the hardware.
+- **The outer screen** is told apart by its measured size (calibrated diagonal under 165 mm, the midpoint of
+  the stated 5.4 in and 7.6 in), or by a mark Eva sets on /diag, or as the inner screen when segments are
+  reported. Unknown until one of those exists.
+- **A screen** is keyed by its CSS size (sorted, so rotation keeps the key) and devicePixelRatio. A new key, or
+  a visual zoom other than 1, means the physical scale could have changed: drills ask for calibration again.
+
+## Gate
+
+```
+node tools/verify-hand.mjs                    # part 1 (Node) + part 2 (Chromium)
+node tools/verify-hand.mjs --no-browser       # part 1 only
+node tools/verify-hand.mjs --negative-control # every mutant must fail the check that names it
+```
+
+## Invariants — never regress
+
+All of `docs/hand-build-plan.md`'s, and: nothing scores pressure; no number about the hardware is assumed
+where /diag can measure it.
+
+## Log
+
+- Dec 14: plan created. Baseline `a9cf2e4`: part one 235 passed, the whole gate 356.
+- Item 1: scoring reads only x and y (its first step, `prepStroke`, keeps `[s[0], s[1]]`) — S24 holds it to that at
+  run time. Two mutants were blind on their first run and the fixtures were at fault, not the code: the rate fixture's
+  answer was 240 Hz, the very number the "assumed rate" mutant writes, and the scoring mutant read a pressure that the
+  engine had already dropped. Both fixed; every item-1 mutant caught.

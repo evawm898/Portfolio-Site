@@ -11,9 +11,11 @@
    CAPTURE. Pointer Events only. pointerType 'pen' is ink; 'touch' is ignored
    entirely (that IS the palm rejection) unless the page's test toggle allows
    it. Every pointermove is unpacked through getCoalescedEvents(), which carries
-   the Pencil's full rate (~240 Hz) where the event itself arrives at the
-   display's — without it three samples in four are lost. getPredictedEvents()
-   is deliberately NOT used: predicted points are guesses, not ink.
+   the pen's full rate where the event itself arrives at the display's. What
+   that rate is on the target device (the iPhone Duo) is NOT assumed: nobody has
+   measured it. hand-device.js measures it from the stored samples, every
+   attempt records it, and /hand#/diag shows it. getPredictedEvents() is
+   deliberately NOT used: predicted points are guesses, not ink.
 
    A sample is [x, y, t, pressure, tiltX, tiltY, twist]: CSS px from the
    surface's top-left, y down, t = the event's own timeStamp (ms since
@@ -104,7 +106,7 @@ export function createSurface(host, opts) {
     rect: null,
     css: { w: 0, h: 0 }, dpr: 1,
     xh: 20, baselines: [],
-    stats: { moves: 0, coalesced: 0, coalescedSupported: null, ignored: { touch: 0, mouse: 0, other: 0 } },
+    stats: { moves: 0, coalesced: 0, maxCoalesced: 0, coalescedSupported: null, ignored: { touch: 0, mouse: 0, other: 0 } },
   };
 
   function geometry() {
@@ -204,6 +206,7 @@ export function createSurface(host, opts) {
     if (!list || list.length === 0) list = [e];
     state.stats.moves++;
     state.stats.coalesced += list.length;
+    if (list.length > state.stats.maxCoalesced) state.stats.maxCoalesced = list.length;
     const i0 = a.samples.length;
     for (const c of list) a.samples.push(sampleOf(c));
     drawLive(a, i0);
@@ -242,7 +245,8 @@ export function createSurface(host, opts) {
     ink, rules,
     size, redraw, redrawRules,
     undo() { state.strokes.pop(); redraw(); if (opts.onChange) opts.onChange(state.strokes); },
-    clear() { state.strokes = []; state.active = null; redraw(); if (opts.onChange) opts.onChange(state.strokes); },
+    // a clear starts a new attempt: the per-attempt move counters start again
+    clear() { state.strokes = []; state.active = null; Object.assign(state.stats, { moves: 0, coalesced: 0, maxCoalesced: 0 }); redraw(); if (opts.onChange) opts.onChange(state.strokes); },
     load(strokes) { state.strokes = strokes; redraw(); },
   };
 }
