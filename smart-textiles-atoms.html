@@ -1,0 +1,339 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Smart Textiles, part 00: Why Things Conduct — Field Notes — Eva Maskalenko</title>
+<meta name="description" content="Smart Textiles, part 00: why some materials conduct and others don't, from the periodic table and the atom's outer electrons to bonding, band gaps, superconductors and electron flow, tied back to silver, copper, stainless steel, carbon, PEDOT:PSS, liquid metal and polyester.">
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+<link rel="alternate icon" href="favicon.ico">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="textile-101.css">
+<link rel="stylesheet" href="smart-textiles.css">
+<link rel="stylesheet" href="smart-textiles-atoms.css">
+</head>
+<body id="top">
+
+<nav class="site-nav">
+  <a href="index.html" class="site-nav__link">Work</a>
+  <a href="about.html" class="site-nav__link">About</a>
+  <a href="field-notes.html" class="site-nav__link is-active">Field Notes</a>
+</nav>
+
+<header class="project-header">
+  <a href="smart-textiles.html" class="project-header__back">&larr; Smart Textiles</a>
+  <div class="project-header__index">No. 09 &middot; Part 00</div>
+</header>
+
+<main>
+  <div class="project__hero">
+    <div class="project__tag"><span class="project__year">Field Notes &middot; Smart Textiles &middot; Part 00</span></div>
+    <h1 class="project__title">Why Things Conduct</h1>
+    <p class="project__lede">Whether a material conducts comes down to one question: are there electrons free to move, and room for them to move into? A metal has about 10<sup>20</sup> free electrons in every cubic millimetre. A plastic has essentially none. A semiconductor has a few, and heat, light or a trace of impurity changes how many. This page works up to that answer from the atom, then takes it back to the yarns.</p>
+    <p class="st-lede-sub">The part under <a href="smart-textiles.html">No. 09, Smart Textiles</a>: everything there that conducts, senses or insulates does so for a reason explained here. Petrol dots are free electrons, and appear only in drawings of materials; electrons held in an atom or a bond are drawn dim. Every analogy says where it breaks.</p>
+
+    <ul class="st-key" aria-label="Diagram key">
+      <li><svg viewBox="0 0 26 12" aria-hidden="true"><circle cx="5" cy="6" r="2" fill="var(--petrol-bright)"/><circle cx="13" cy="6" r="2" fill="var(--petrol-bright)"/><circle cx="21" cy="6" r="2" fill="var(--petrol-bright)"/></svg>free electrons</li>
+      <li><svg viewBox="0 0 26 12" aria-hidden="true"><circle cx="8" cy="6" r="2.4" fill="none" stroke="var(--petrol-bright)" stroke-width="1.2"/><circle cx="18" cy="6" r="2.4" fill="none" stroke="var(--petrol-bright)" stroke-width="1.2"/></svg>holes</li>
+      <li><svg viewBox="0 0 26 12" aria-hidden="true"><circle cx="5" cy="6" r="1.5" fill="var(--ink-dim)"/><circle cx="9" cy="6" r="1.5" fill="var(--ink-dim)"/><circle cx="17" cy="6" r="1.5" fill="var(--ink-dim)"/><circle cx="21" cy="6" r="1.5" fill="var(--ink-dim)"/></svg>electrons held</li>
+      <li><svg viewBox="0 0 26 12" aria-hidden="true"><path d="M2 6H24" stroke="var(--color-plum)" stroke-width="2.4" stroke-linecap="round"/></svg>hot, high</li>
+      <li><svg viewBox="0 0 26 12" aria-hidden="true"><path d="M2 6H24" stroke="var(--color-indigo)" stroke-width="2.4" stroke-linecap="round" stroke-dasharray="3 3"/></svg>cool, low</li>
+      <li><svg viewBox="0 0 26 12" aria-hidden="true"><path d="M2 8L7 3L12 9L17 2L22 7" fill="none" stroke="var(--color-mint)" stroke-width="1.6"/></svg>a signal</li>
+    </ul>
+
+    <nav class="tx-toc" aria-label="On this page">
+      <div class="tx-toc__label">On This Page</div>
+      <ul class="tx-toc__list">
+        <li><a href="#map"><span class="n">01</span>The Periodic Table as a Map</a></li>
+        <li><a href="#shells"><span class="n">02</span>Atoms and Their Outer Electrons</a></li>
+        <li><a href="#bonds"><span class="n">03</span>Bonding Decides Conduction</a></li>
+        <li><a href="#bands"><span class="n">04</span>Conductors, Semiconductors, Insulators</a></li>
+        <li><a href="#super"><span class="n">05</span>Superconductors</a></li>
+        <li><a href="#current"><span class="n">06</span>Electricity as Electron Movement</a></li>
+        <li><a href="#textiles"><span class="n">07</span>Back to Textiles</a></li>
+        <li><a href="#sources"><span class="n">08</span>Sources</a></li>
+      </ul>
+    </nav>
+  </div>
+
+  <div id="atoms">
+
+  <!-- ================= 01 · THE TABLE ================= -->
+  <section class="tx-topic" id="map">
+    <div class="tx-topic-head">
+      <h2>The Periodic Table as a Map</h2>
+      <div class="tx-topic-copy">
+        <p>The table lists the 118 known elements in order of how many protons each has. <b>Rows are periods</b>: each new row starts a new outer shell of electrons. <b>Columns are groups</b>: elements in a group have the same number of outer electrons, and that is why they behave alike.</p>
+        <p>Metals fill the left and the middle. Nonmetals sit at the top right. The <b>metalloids</b> form a staircase between them, and the semiconductors live on and around it. The further left and down, the more readily an element gives up its outer electrons.</p>
+        <p class="muted">The shading is the <b>element's</b> class. Whether something conducts is a property of a <b>material</b>, and one element makes materials of every kind: pick carbon and compare graphite with diamond. Pick any element for its shells; the marked ones (a thread mark) are the ones a textile reader meets, with the materials they make.</p>
+      </div>
+    </div>
+
+    <figure class="sa-table" id="table">
+      <div class="sa-table__bar">
+        <div class="st-toggles" role="group" aria-label="Show">
+          <button type="button" class="st-btn" data-sa-filter="all" aria-pressed="true">All</button>
+          <button type="button" class="st-btn" data-sa-filter="textile" aria-pressed="false">Textile elements</button>
+          <button type="button" class="st-btn" data-sa-filter="metal" aria-pressed="false">Metals</button>
+          <button type="button" class="st-btn" data-sa-filter="metalloid" aria-pressed="false">Metalloids</button>
+          <button type="button" class="st-btn" data-sa-filter="nonmetal" aria-pressed="false">Nonmetals</button>
+        </div>
+        <div class="st-toggles sa-regions" role="group" aria-label="Part of the table">
+          <button type="button" class="st-btn" data-sa-region="s" aria-pressed="true">Groups 1&ndash;2</button>
+          <button type="button" class="st-btn" data-sa-region="d1" aria-pressed="false">3&ndash;7</button>
+          <button type="button" class="st-btn" data-sa-region="d2" aria-pressed="false">8&ndash;12</button>
+          <button type="button" class="st-btn" data-sa-region="p" aria-pressed="false">13&ndash;18</button>
+          <button type="button" class="st-btn" data-sa-region="f" aria-pressed="false">La&ndash;Lr</button>
+        </div>
+      </div>
+      <div class="sa-grid" role="grid" aria-label="The periodic table. Arrow keys move; Enter picks an element."></div>
+      <p class="sa-groupnote" aria-live="polite"></p>
+      <ul class="sa-legend" aria-label="Table key">
+        <li><span class="sa-sw sa-sw--metal"></span>metal</li>
+        <li><span class="sa-sw sa-sw--metalloid"></span>metalloid</li>
+        <li><span class="sa-sw sa-sw--nonmetal"></span>nonmetal</li>
+        <li><span class="sa-sw sa-sw--predicted"></span>predicted, not measured</li>
+        <li><span class="sa-thread" aria-hidden="true">&#x223F;</span>met in textiles</li>
+      </ul>
+    </figure>
+
+    <figure class="st-cell st-wide sa-fig" data-st="atom" id="atom-panel">
+      <div class="st-anim"><svg role="img" aria-label="The picked element's nucleus with its shells of electrons; the outer shell is drawn in ink and turns. Beside it, a drawing of the material picked below: free electrons as petrol dots where there are any."></svg></div>
+      <figcaption>
+        <div class="sa-facts" aria-live="polite"></div>
+        <div class="st-toggles sa-forms" role="group" aria-label="Materials this element makes"></div>
+        <p class="sa-formnote" aria-live="polite"></p>
+      </figcaption>
+    </figure>
+  </section>
+
+  <!-- ================= 02 · SHELLS ================= -->
+  <section class="tx-topic" id="shells">
+    <div class="tx-topic-head">
+      <h2>Atoms and Their Outer Electrons</h2>
+      <div class="tx-topic-copy">
+        <p>An atom is a tiny, heavy nucleus with electrons around it, and is almost all empty space: the nucleus is about a hundred-thousandth of the atom's width. Electrons sit in <b>shells</b>, energy levels at increasing distance from the nucleus, holding 2, then 8, then 18, then 32 (the rule is 2n&sup2;; school's "2, 8, 8" is a simplification).</p>
+        <p><b>The outer electrons decide everything here.</b> The inner shells are full and tightly held; they take no part in bonding or conduction. The outer ones are shared, traded or set loose.</p>
+        <p class="muted"><b>Analogy: a theatre.</b> The nucleus is the stage, the shells are tiers of seats, each further back with more seats. Only the people in the back row, with empty seats around them, can get up and walk about. <b>Where it breaks:</b> electrons are clouds of probability, not balls in seats or in orbits, and a shell is an energy, not a place. The drawings use the 1913 Bohr picture: right about counting, wrong about shape.</p>
+      </div>
+    </div>
+    <figure class="st-cell st-wide sa-fig" data-st="fill">
+      <div class="st-anim"><svg role="img" aria-label="Protons are added one at a time from hydrogen to argon, and each new electron takes its place in a shell. The count pauses at each full shell (helium, neon, argon) and each element with one electron on its own (lithium, sodium)."></svg></div>
+      <figcaption><span class="label">Filling the shells</span><span class="state">Hydrogen to argon</span>
+        <span class="sub">Each row of the table starts when a new shell starts, which is why every element under lithium has one electron on its own and every element under neon has a full outer shell.</span></figcaption>
+    </figure>
+  </section>
+
+  <!-- ================= 03 · BONDS ================= -->
+  <section class="tx-topic" id="bonds">
+    <div class="tx-topic-head">
+      <h2>Bonding Decides Conduction</h2>
+      <div class="tx-topic-copy">
+        <p><b>Metallic.</b> Metal atoms give their outer electrons to the whole piece of metal: a grid of positive ions in a sea of free electrons, about one per atom in copper. <b>Covalent.</b> Nonmetal atoms share pairs of electrons that stay between their two atoms: no electron is free, so every textile polymer is an insulator. <b>Ionic.</b> One atom hands electrons to another outright and the ions lock in a crystal; dissolved in water, the ions move. Sweat conducts with ions, not electrons.</p>
+        <p>The exception that matters for textiles: in a <b>conjugated</b> polymer the chain alternates single and double bonds, and once it is <b>doped</b> (electrons taken away) the gaps can be passed along it. PEDOT:PSS is that: PEDOT the conducting chain, PSS the negative partner that holds the doping and lets it disperse in water. Iodine raised polyacetylene's conductivity millions of times, and earned the 2000 Nobel Prize in Chemistry.</p>
+        <p class="muted"><b>Analogy: a crowded station concourse.</b> The ions are pillars, the electrons a crowd milling between them in every direction; open the gates at one end (a voltage) and the whole crowd drifts that way while still milling. <b>Where it breaks:</b> most of those electrons can't change what they are doing at all, because every nearby energy is taken; only the ones at the top carry current. For a conjugated chain: <b>a queue passing parcels hand to hand</b>, with doping taking a parcel away so there is an empty hand to pass into. <b>Where it breaks:</b> it passes well along one chain and badly from chain to chain, so PEDOT's conductivity depends on how its chains pack.</p>
+      </div>
+    </div>
+    <figure class="st-cell st-wide sa-fig sa-fig--wide" data-st="bonds">
+      <div class="st-toggles">
+        <button type="button" class="st-btn" data-st-for="bonds" data-st-key="v" aria-pressed="false">Apply a voltage</button>
+        <button type="button" class="st-btn" data-st-for="bonds" data-st-key="conj" aria-pressed="false">Conjugated, doped chain</button>
+        <button type="button" class="st-btn" data-st-for="bonds" data-st-key="wet" aria-pressed="false">Dissolve the salt</button>
+      </div>
+      <div class="st-anim"><svg role="img" aria-label="Three panels. Metallic: a grid of positive ions with petrol free electrons moving between them; with a voltage they drift. Covalent: atoms joined by pairs of dim electrons that stay put; a voltage only strains them. Ionic: a lattice of positive and negative ions that does nothing under a voltage, until dissolved, when the ions move in opposite directions."></svg></div>
+      <figcaption><span class="label">Three bonds, one voltage</span><span class="state">Only free carriers move</span>
+        <span class="sub">Electrons drift toward the positive side, against the conventional current arrow. A covalent pair strains and stays. Solid salt does nothing; dissolved, its positive and negative ions move opposite ways.</span></figcaption>
+    </figure>
+  </section>
+
+  <!-- ================= 04 · BANDS ================= -->
+  <section class="tx-topic" id="bands">
+    <div class="tx-topic-head">
+      <h2>Conductors, Semiconductors, Insulators</h2>
+      <div class="tx-topic-copy">
+        <p>In a solid, the outer electrons' energies smear into <b>bands</b>. The <b>valence band</b> is the electrons doing the bonding; the <b>conduction band</b> is where an electron is free to move. Between them may be a <b>band gap</b>, in electron-volts. A metal has no gap. A semiconductor has a small one (silicon 1.12 eV, germanium 0.66, gallium arsenide 1.42), so heat lifts a few electrons across. An insulator's gap is wide (diamond about 5.5 eV; plastics several), and essentially none get across.</p>
+        <p>Room-temperature heat is worth about 0.025 eV, so pure silicon has about 10<sup>10</sup> free carriers per cubic centimetre against copper's 10<sup>23</sup>. Each electron that crosses leaves a <b>hole</b> that moves like a positive charge. <b>Doping</b> changes the count: an atom with one more outer electron (phosphorus) gives n-type, one fewer (boron) p-type. One dopant per million silicon atoms multiplies the carriers about a millionfold.</p>
+        <p class="muted"><b>Analogy: a packed balcony and an empty dance floor.</b> The valence band is a balcony where every seat is taken, so nobody can move; the conduction band is the nearly empty dance floor above; the gap is the stairs. A metal has no stairs, an insulator a cliff. <b>Where it breaks:</b> bands are energies, not places, and a hole moves and answers a voltage like a positive particle, not just an empty seat.</p>
+      </div>
+    </div>
+    <figure class="st-cell st-wide sa-fig sa-lab" data-st="band" id="band-lab">
+      <div class="st-anim"><svg role="img" aria-label="An energy diagram: the conduction band above, the valence band full of held electrons below, and the gap between. Free electrons are petrol dots in the conduction band and holes are petrol rings in the valence band; their number follows the sliders."></svg></div>
+      <div class="sa-controls">
+        <label class="sa-slider"><span>Gap</span><input type="range" min="0" max="6" step="0.01" value="1.12" data-sa-for="band" data-sa-key="gap"><output data-sa-out="band.gap">1.12 eV</output></label>
+        <label class="sa-slider"><span>Temperature</span><input type="range" min="20" max="600" step="10" value="300" data-sa-for="band" data-sa-key="T"><output data-sa-out="band.T">300 K</output></label>
+        <label class="sa-slider"><span>Dopant</span><input type="range" min="-3" max="2" step="0.5" value="0" data-sa-for="band" data-sa-key="ppmExp"><output data-sa-out="band.ppmExp">1 ppm</output></label>
+        <div class="st-toggles" role="group" aria-label="Presets">
+          <button type="button" class="st-btn" data-sa-preset="0">Metal</button>
+          <button type="button" class="st-btn" data-sa-preset="0.66">Germanium</button>
+          <button type="button" class="st-btn" data-sa-preset="1.12">Silicon</button>
+          <button type="button" class="st-btn" data-sa-preset="1.42">GaAs</button>
+          <button type="button" class="st-btn" data-sa-preset="2.7">Blue LED</button>
+          <button type="button" class="st-btn" data-sa-preset="5.5">Diamond</button>
+        </div>
+        <div class="st-toggles" role="group" aria-label="Doping">
+          <button type="button" class="st-btn" data-st-for="band" data-st-key="dope" data-st-value="none" aria-pressed="true">Undoped</button>
+          <button type="button" class="st-btn" data-st-for="band" data-st-key="dope" data-st-value="n" aria-pressed="false">n-type</button>
+          <button type="button" class="st-btn" data-st-for="band" data-st-key="dope" data-st-value="p" aria-pressed="false">p-type</button>
+          <button type="button" class="st-btn" data-st-for="band" data-st-key="fall" aria-pressed="false">Let it fall back</button>
+        </div>
+      </div>
+      <dl class="sa-readout" data-sa-readout="band"></dl>
+      <figcaption><span class="label">The band-gap lab</span><span class="state">Gap, heat, doping</span>
+        <span class="sub">Carriers follow n &prop; T<sup>1.5</sup> e<sup>&minus;gap/2kT</sup>, scaled so pure silicon at 300 K has 10<sup>10</sup> per cm&sup3;, plus whatever the dopant adds. The dots are on a log scale: one more dot is ten times the carriers. "Let it fall back" drops an electron across the gap: it gives off light of wavelength about 1240 &divide; gap (nm), drawn in its real colour where it is visible.</span></figcaption>
+    </figure>
+
+    <figure class="st-cell st-wide sa-fig sa-lab" data-st="rt" id="rt">
+      <div class="st-toggles">
+        <button type="button" class="st-btn" data-st-for="rt" data-st-key="metal" aria-pressed="true">Metal</button>
+        <button type="button" class="st-btn" data-st-for="rt" data-st-key="thermistor" aria-pressed="true">Semiconductor</button>
+        <button type="button" class="st-btn" data-st-for="rt" data-st-key="super" aria-pressed="true">Superconductor</button>
+        <button type="button" class="st-btn" data-st-for="rt" data-st-key="nichrome" aria-pressed="false">Nichrome</button>
+        <button type="button" class="st-btn" data-st-for="rt" data-st-key="log" aria-pressed="false">Log scale</button>
+      </div>
+      <div class="st-anim"><svg role="img" aria-label="Resistance against temperature from 0 to 400 kelvin, each relative to its own room-temperature value. The metal rises in a nearly straight line. The semiconductor falls steeply. The superconductor falls and then drops to zero at its critical temperature. Nichrome stays nearly flat."></svg></div>
+      <div class="sa-controls">
+        <label class="sa-slider"><span>Temperature</span><input type="range" min="20" max="400" step="5" value="300" data-sa-for="rt" data-sa-key="T"><output data-sa-out="rt.T">300 K</output></label>
+      </div>
+      <dl class="sa-readout" data-sa-readout="rt"></dl>
+      <figcaption><span class="label">Resistance against temperature</span><span class="state">Heat jams a metal and frees a semiconductor</span>
+        <span class="sub">The metal is copper (+0.39% a degree); the semiconductor a thermistor (B = 3380 K, about &minus;3% a degree); the superconductor a copper-oxide ceramic (YBCO, zero below about 93 K; its normal-state line is illustrative); nichrome +0.0125% a degree. The curves differ by dash as well as colour.</span></figcaption>
+    </figure>
+
+    <div class="tx-topic-copy sa-after">
+      <p><b>The key insight: a perfect, perfectly still crystal would not resist at all.</b> Resistance comes from <b>disorder</b> (impurities, alloying atoms, defects) and <b>vibration</b> (heat). That explains why pure silver and copper beat alloys, why stainless steel and nichrome conduct badly, why heat raises a metal's resistance, and why nichrome's barely changes: its disorder already dominates.</p>
+      <p class="muted"><b>Analogy: slubs in a yarn.</b> A smooth filament runs through a guide; a slubby one snags. Alloying atoms are slubs for electrons. <b>Where it breaks:</b> an electron is a wave, and a perfectly regular lattice doesn't snag it at all, however dense.</p>
+    </div>
+  </section>
+
+  <!-- ================= 05 · SUPERCONDUCTORS ================= -->
+  <section class="tx-topic" id="super">
+    <div class="tx-topic-head">
+      <h2>Superconductors</h2>
+      <div class="tx-topic-copy">
+        <p>Cool certain materials below a <b>critical temperature</b> and their resistance doesn't fall: it vanishes. Heike Kamerlingh Onnes saw it in mercury at about 4.2 K in 1911. In 1933 Meissner and Ochsenfeld found the second signature: a superconductor <b>pushes magnetic field out of itself</b>, which is what makes a magnet float above one. Zero resistance alone wouldn't do that. In 1987 a copper-oxide ceramic (YBCO) superconducted at about 93 K, above the 77 K at which liquid nitrogen boils; the record at normal pressure since 1993 is about 133 K.</p>
+        <p><b>Why no garment uses them.</b> Every superconductor known at normal pressure needs cooling to at least &minus;140 &deg;C, the practical wire to liquid-helium temperatures, and the ceramics are brittle. Claims of room-temperature superconductors have repeatedly not held up: two of Ranga Dias's <i>Nature</i> papers were retracted (2022, 2023), and 2023's LK-99 owed its resistance drop to a copper sulfide impurity.</p>
+        <p class="muted"><b>Analogy: a marching band.</b> Below the critical temperature electrons pair up and move as one coordinated state, and a crowd that jostles individuals can't knock a band in lockstep off course. <b>Where it breaks:</b> the pairing is quantum and has no everyday equivalent; the picture explains "nothing to scatter", not why it happens, or why the field is pushed out.</p>
+      </div>
+    </div>
+    <figure class="st-cell st-wide sa-fig" data-st="meissner">
+      <div class="st-anim"><svg role="img" aria-label="Two discs under a magnet, cooled and warmed again. The superconductor pushes the field lines around itself as it cools and the magnet rises. The disc with only zero resistance keeps the field lines through it, trapped, and the magnet doesn't move."></svg></div>
+      <figcaption><span class="label">The Meissner effect</span><span class="state">Two signatures, not one</span>
+        <span class="sub">Cooled in a field, a conductor with only zero resistance traps the field; a superconductor expels it. Resistance against temperature for the superconductor is the dotted curve above.</span></figcaption>
+    </figure>
+  </section>
+
+  <!-- ================= 06 · CURRENT ================= -->
+  <section class="tx-topic" id="current">
+    <div class="tx-topic-head">
+      <h2>Electricity as Electron Movement</h2>
+      <div class="tx-topic-copy">
+        <p><b>Current</b> is charge passing a point per second: 1 A is about 6.2 &times; 10<sup>18</sup> electrons a second. <b>Voltage</b> is the push, the energy given to each unit of charge. <b>Resistance</b> is how hard one object fights the flow (R = V &divide; I); <b>resistivity</b> is how hard a material fights, independent of shape (R = &rho;L/A). Resistivity is like a fibre's density; resistance is like a yarn's tex.</p>
+        <p>In a copper wire the electrons already move at random at about 1.6 million metres a second, going nowhere on average. A voltage adds a tiny drift, about 0.07 mm a second at 1 A per square millimetre. A light still comes on at once, because the field that pushes them travels along the wire at typically 60&ndash;90% of the speed of light in a cable.</p>
+        <p>On the way, drifting electrons collide with the vibrating ions and hand over their energy as vibration: <b>heat</b>. That is P = I&sup2;R, or V&sup2;/R at a fixed battery voltage, and it is No. 09's heater.</p>
+        <p class="muted"><b>Analogy: water in a hose.</b> Voltage is pressure, current the flow, resistance a narrow section. <b>Where it breaks:</b> water moves at the speed the push moves; in a wire the push travels as a field, near light speed, while the electrons crawl.</p>
+      </div>
+    </div>
+    <div class="st-grid st-grid--2">
+      <figure class="st-cell sa-fig" data-st="drift">
+        <div class="st-anim"><svg role="img" aria-label="Electrons in a copper wire jiggle fast in every direction. A switch closes: a signal front sweeps along the wire and the LED at the end lights at once, while one marked electron has drifted only a short way."></svg></div>
+        <figcaption><span class="label">Random motion and drift</span><span class="state">Electrons crawl; the push is fast</span>
+          <dl class="sa-readout sa-readout--static"><dt>Random speed</dt><dd>about 1.6 &times; 10<sup>6</sup> m/s</dd><dt>Drift at 1 A/mm&sup2;</dt><dd>about 0.07 mm/s</dd><dt>Signal in a cable</dt><dd>about 2 &times; 10<sup>8</sup> m/s</dd></dl></figcaption>
+      </figure>
+      <figure class="st-cell sa-fig sa-lab" data-st="heat">
+        <div class="st-toggles"><button type="button" class="st-btn" data-st-for="heat" data-st-key="alloy" aria-pressed="false">Nichrome instead of copper</button></div>
+        <div class="st-anim"><svg role="img" aria-label="Electrons moving through a lattice of vibrating ions; an ion an electron runs into rings plum. Hotter, the ions shake harder and more collisions ring. As an alloy, larger off-grid atoms add collisions at any temperature."></svg></div>
+        <div class="sa-controls"><label class="sa-slider"><span>Temperature</span><input type="range" min="50" max="600" step="10" value="300" data-sa-for="heat" data-sa-key="T"><output data-sa-out="heat.T">300 K</output></label></div>
+        <dl class="sa-readout" data-sa-readout="heat"></dl>
+        <figcaption><span class="label">Collisions make heat</span><span class="state">Disorder plus vibration</span></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ================= 07 · TEXTILES ================= -->
+  <section class="tx-topic" id="textiles">
+    <div class="tx-topic-head">
+      <h2>Back to Textiles</h2>
+      <div class="tx-topic-copy">
+        <p>Every conductor in No. 09 is one of the mechanisms above. Silver, copper and gold are the metallic sea; stainless steel and nichrome are alloys, metals whose mixed atoms scatter; carbon fibre is graphitic, free electrons along its sheets but few; carbon black in a polymer conducts only where its particles touch; PEDOT:PSS is a doped conjugated polymer; liquid metal is the metallic sea without a grid. Polyester and nylon are covalent insulators, more than 20 orders of magnitude above copper.</p>
+        <p>Insulators still matter. Rub two of them and electrons move from one surface to the other; on an insulator they stay where they landed, which is static, and a dry, low-regain fibre holds it longest. And an insulator between two plates <b>polarises</b>: its charges shift or its molecules turn, which is what &epsilon;<sub>r</sub> measures, and what a capacitive sensor and a textile antenna rely on.</p>
+      </div>
+    </div>
+    <figure class="st-cell st-wide sa-fig" data-st="map" id="material-map">
+      <div class="st-toggles sa-mappick" role="group" aria-label="Pick a material"></div>
+      <div class="st-anim"><svg role="img" aria-label="Twelve textile materials on a log scale of resistivity, from silver at 10 to the minus 8 ohm-metres to PET film at 10 to the 16. Petrol dots move along the materials with free carriers; the insulators have none."></svg></div>
+      <figcaption><span class="label">The material map</span><span class="state">Resistivity, by mechanism</span>
+        <p class="sa-formnote" data-sa-mapnote aria-live="polite">Pick a material for its mechanism.</p>
+        <span class="sub">The material in &Omega;&middot;m, not No. 09's ladder in &Omega; per metre of yarn. Bars are ranges that depend on the product: PEDOT:PSS from its best acid-treated film to untreated, carbon black in a polymer as an illustrative band, nylon with its moisture.</span></figcaption>
+    </figure>
+    <div class="st-grid st-grid--2">
+      <figure class="st-cell sa-fig" data-st="stat">
+        <div class="st-toggles">
+          <button type="button" class="st-btn" data-st-for="stat" data-st-key="humid" aria-pressed="false">Humid air</button>
+          <button type="button" class="st-btn" data-st-for="stat" data-st-key="anti" aria-pressed="false">Anti-static fibre</button>
+        </div>
+        <div class="st-anim"><svg role="img" aria-label="A nylon strip rubs on a polyester strip; electrons cross to the polyester at the contact. Pulled apart, the nylon is left positive and the polyester negative, and the charge stays. With humid air a water film lets it leak away; with an anti-static fibre it runs to ground."></svg></div>
+        <figcaption><span class="label">Static</span><span class="state">Electrons that can't leave</span>
+          <span class="sub">Nylon and skin tend to give electrons, polyester to take them, though the order moves with humidity. The note's triboelectric harvester runs on the same transfer.</span></figcaption>
+      </figure>
+      <figure class="st-cell sa-fig sa-lab" data-st="dielectric">
+        <div class="st-toggles">
+          <button type="button" class="st-btn" data-st-for="dielectric" data-st-key="fill" data-st-value="air" aria-pressed="false">Air</button>
+          <button type="button" class="st-btn" data-st-for="dielectric" data-st-key="fill" data-st-value="polyester" aria-pressed="true">Polyester</button>
+          <button type="button" class="st-btn" data-st-for="dielectric" data-st-key="fill" data-st-value="water" aria-pressed="false">Water</button>
+        </div>
+        <div class="st-anim"><svg role="img" aria-label="Two plates whose charge swaps back and forth. Between them, polyester's electron clouds shift slightly with the field; water's molecules turn to line up with it; air has nothing to polarise."></svg></div>
+        <dl class="sa-readout" data-sa-readout="dielectric"></dl>
+        <figcaption><span class="label">A dielectric in a field</span><span class="state">It polarises, it doesn't conduct</span>
+          <span class="sub">For No. 09's capacitive pad: 2 &times; 2 cm plates, 3 mm apart, C = &epsilon;<sub>0</sub>&epsilon;<sub>r</sub>A/d.</span></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <!-- ================= 08 · SOURCES ================= -->
+  <section class="tx-topic" id="sources">
+    <div class="tx-topic-head">
+      <h2>Sources</h2>
+      <div class="tx-topic-copy">
+        <p class="st-credit">Every claim on this page, its source and its status: <cite>docs/atoms-to-electrons-accuracy.md</cite> in this site's repository. The main ones: HyperPhysics (band gaps; copper's Fermi table, after Ashcroft and Mermin); PV Education (silicon); the Nobel Prize in Chemistry 2000 pages; Azman et al., <cite>Materials Advances</cite> 2021 (PEDOT:PSS); Castro Neto et al., <cite>Rev. Mod. Phys.</cite> 81, 109 (2009) (graphene); Schilling et al., <cite>Nature</cite> 363, 56 (1993); the <cite>Nature</cite> retraction note of 2023 and the LK-99 replication studies; Morton and Hearle, <cite>Physical Properties of Textile Fibres</cite> (static); Panasonic and Murata NTC thermistor data; Mylar film data (PET); gallium-alloy reviews (EGaIn).</p>
+        <p class="st-credit muted">Diagrams are drawn for this page and simplified to show the mechanism; counts, spacings and plotted curves are illustrative unless a number is given. Atoms are drawn with Bohr's shells, which count right and are the wrong shape.</p>
+      </div>
+    </div>
+  </section>
+
+  </div>
+
+  <nav class="project__nav">
+    <a href="smart-textiles.html" class="project__nav-link">&larr; Smart Textiles</a>
+    <a href="smart-textiles-study.html" class="project__nav-link">Study session &rarr;</a>
+  </nav>
+</main>
+
+<footer class="footer">
+  <div class="footer__rule"></div>
+  <div class="footer__grid">
+    <div class="footer__block">
+      <span class="footer__label">Contact</span>
+      <a href="mailto:ewmaskalenko@gmail.com" class="footer__link">ewmaskalenko@gmail.com</a>
+    </div>
+    <div class="footer__block">
+      <span class="footer__label">Elsewhere</span>
+      <a href="https://www.linkedin.com/in/eva-maskalenko-91a99113a/" class="footer__link" target="_blank" rel="noopener">LinkedIn</a>
+    </div>
+    <div class="footer__block">
+      <span class="footer__label">&nbsp;</span>
+      <span class="footer__link footer__link--muted">&copy; 2026 Eva Maskalenko</span>
+    </div>
+  </div>
+</footer>
+
+<a href="#top" class="back-to-top"><span class="back-to-top__arrow">&uarr;</span>Top</a>
+
+<script type="module" src="smart-textiles-atoms.js"></script>
+</body>
+</html>

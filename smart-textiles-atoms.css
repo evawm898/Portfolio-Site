@@ -1,0 +1,87 @@
+/* ---------------------------------------------------
+   Smart Textiles, part 00: Why Things Conduct (/smart-textiles-atoms.html). Loaded after smart-textiles.css, whose
+   figure, toggle, key and material-colour rules it shares (#smart, #atoms in that file own the --st-* colours).
+
+   THE TABLE IS SHADED BY ELEMENT CLASS ONLY (Eva's ruling R4): solid neutral fill for a metal, neutral hatching for a
+   metalloid, an outline for a nonmetal, a faint dashed outline for an element whose class is predicted. No colour is
+   spent on class, and petrol never appears on a cell: petrol means free electrons, in drawings of materials.
+--------------------------------------------------- */
+.sa-fig { max-width: 760px; }
+.sa-fig--wide { max-width: 1000px; }
+.sa-after { margin-top: 3rem; }
+.sa-after p { max-width: 62ch; font-size: 14px; line-height: 1.75; color: var(--ink); margin: 0 0 1.1rem; }
+.sa-after .muted { color: var(--ink-dim); }
+
+/* ---------- the table ---------- */
+.sa-table { margin: 3rem 0 0; position: relative; }
+.sa-table__bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.6rem 1.4rem; margin-bottom: 1rem; }
+.sa-regions { display: none; }
+.sa-grid { position: relative; display: grid; grid-template-columns: repeat(18, minmax(0, 1fr)); gap: 3px; max-width: 1100px; }
+.sa-cell, .sa-ghead {
+  position: relative; min-height: 46px; min-width: 0; padding: 3px 0 0; margin: 0;
+  font-family: var(--mono); color: var(--ink); background: transparent; border: 1px solid var(--color-ink-2);
+  border-radius: 3px; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1;
+}
+.sa-cell .s { font-size: 14px; font-weight: 500; }
+.sa-cell .z { font-size: 9.5px; color: var(--ink-dim); }
+.sa-cell--metal { background: var(--color-line-strong); border-color: var(--color-line-strong); }
+.sa-cell--metalloid { background: repeating-linear-gradient(135deg, var(--color-line-strong) 0 3px, transparent 3px 7px); border-color: var(--color-line-strong); }
+.sa-cell--nonmetal { background: transparent; border-color: var(--color-ink-2); }
+.sa-cell--predicted { background: transparent; border: 1px dashed var(--color-faint); }
+.sa-cell--predicted .s, .sa-cell--predicted .z { color: var(--ink-dim); }
+.sa-cell--disputed { border-style: dashed; border-color: var(--color-ink-2); }
+.sa-cell.is-textile { box-shadow: inset 0 0 0 2px var(--color-ink-2); }
+.sa-cell.is-textile::after { content: "\223F"; position: absolute; top: 1px; right: 3px; font-size: 10px; color: var(--ink); }
+.sa-cell.is-faded { opacity: 0.22; }
+.sa-cell.is-col { outline: 1px solid var(--color-ink-2); outline-offset: 1px; }
+.sa-cell[aria-selected="true"] { outline: 2px solid var(--color-ink); outline-offset: 1px; z-index: 1; }
+.sa-cell:focus-visible { outline: 2px solid var(--petrol-bright); outline-offset: 2px; z-index: 2; }
+.sa-ghead { min-height: 30px; border-color: transparent; font-size: 11px; color: var(--ink-dim); }
+.sa-ghead:hover, .sa-ghead[aria-pressed="true"] { color: var(--ink); border-color: var(--color-line-strong); }
+.sa-ghead:focus-visible { outline: 2px solid var(--petrol-bright); outline-offset: 1px; }
+.sa-gap { grid-column: 1 / -1; height: 10px; }
+.sa-cell[hidden], .sa-ghead[hidden], .sa-gap[hidden], .sa-flabel[hidden] { display: none; }
+.sa-flabel { font: 10px var(--mono); color: var(--ink-dim); letter-spacing: 0.08em; align-self: center; text-align: right; padding-right: 4px; }
+.sa-stair { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.sa-stair path { fill: none; stroke: var(--color-ink); stroke-width: 2; }
+.sa-groupnote { font-size: 12.5px; line-height: 1.6; color: var(--ink-dim); min-height: 1.6em; margin: 0.8rem 0 0; max-width: 70ch; }
+.sa-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 0.5rem 1.4rem; margin: 0.8rem 0 0; padding: 0; font-size: 11.5px; color: var(--ink-dim); }
+.sa-legend li { display: flex; align-items: center; gap: 0.45rem; }
+.sa-sw { display: inline-block; width: 18px; height: 14px; border-radius: 2px; border: 1px solid var(--color-ink-2); }
+.sa-sw--metal { background: var(--color-line-strong); border-color: var(--color-line-strong); }
+.sa-sw--metalloid { background: repeating-linear-gradient(135deg, var(--color-line-strong) 0 3px, transparent 3px 7px); border-color: var(--color-line-strong); }
+.sa-sw--predicted { border-style: dashed; border-color: var(--color-faint); }
+.sa-thread { color: var(--ink); font-size: 13px; }
+
+/* ---------- the atom panel's words ---------- */
+.sa-facts { margin: 0.4rem 0 0.9rem; }
+.sa-facts dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.3rem 1rem; margin: 0.5rem 0 0; font-size: 12.5px; line-height: 1.55; }
+.sa-facts dt, .sa-readout dt { font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-dim); padding-top: 0.15rem; }
+.sa-facts dd, .sa-readout dd { margin: 0; color: var(--ink); }
+.sa-facts .sa-name { font-family: var(--serif); font-size: 1.35rem; color: var(--ink); }
+.sa-forms { margin-top: 0.4rem; }
+.sa-formnote { font-size: 12.5px; line-height: 1.6; color: var(--ink-dim); max-width: 62ch; margin: 0.4rem 0 0; }
+.sa-formnote b { color: var(--ink); font-weight: 500; }
+.sa-formnote .muted { color: var(--ink-dim); }
+
+/* ---------- labs ---------- */
+.sa-controls { display: grid; gap: 0.6rem; margin: 1rem 0 0.4rem; }
+.sa-slider { display: grid; grid-template-columns: 7rem minmax(8rem, 22rem) 6.5rem; align-items: center; gap: 0.8rem; font-family: var(--mono); font-size: 11.5px; color: var(--ink-dim); }
+.sa-slider input[type="range"] { width: 100%; height: 32px; margin: 0; accent-color: var(--petrol-bright); }
+.sa-slider output { color: var(--ink); text-align: right; }
+.sa-readout { display: grid; grid-template-columns: max-content 1fr; gap: 0.3rem 1rem; margin: 0.6rem 0 0.4rem; font-size: 12.5px; line-height: 1.55; }
+.sa-readout--static { margin-top: 0.7rem; }
+.sa-mappick { margin-bottom: 0.7rem; }
+
+@media (max-width: 640px), (pointer: coarse) {
+  .sa-slider input[type="range"] { height: 44px; }
+}
+@media (max-width: 600px) {
+  .sa-slider { grid-template-columns: 6rem minmax(0, 1fr) 4.8rem; }
+}
+
+/* ---------- the table at a narrow width: one region at a time (set by smart-textiles-atoms.js) ---------- */
+.sa-table.is-narrow .sa-regions { display: flex; }
+.sa-table.is-narrow .sa-cell .s { font-size: 15px; }
+.sa-table.is-narrow .sa-cell { min-height: 48px; }
+.sa-table.is-narrow .sa-flabel { display: none; }
