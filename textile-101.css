@@ -655,3 +655,9 @@ details.tx-advanced-panel[open] summary .plus {
 .tx-weave .sub { font-size: 13px; line-height: 1.65; }
 @media (max-width: 860px) { .tx-weave { grid-template-columns: 1fr; padding: 1rem 1rem 1.3rem; } }
 .tx-advanced-note { margin: 0 0 1.4rem; font-size: 12.5px; color: var(--ink-dim); max-width: 70ch; }
+
+/* Touch screens: each contents link is a 44 px tall target (the mobile gate's M3). */
+@media (pointer: coarse) {
+  .tx-toc__list { row-gap: 0; }
+  .tx-toc__list a { display: inline-flex; align-items: center; min-height: 44px; }
+}

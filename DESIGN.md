@@ -211,7 +211,6 @@ timing); it may not exceed its ceiling, but reading 0 does not fail the run.
 
 | Page | Clause | Ceiling | Why |
 |---|---|---|---|
-| `about.html` | `M3` | `4` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
 | `artist-tracker.html` | `M3` | `19` | controls under 24 px: a.back-link 115×18; button.chip 106×20 |
 | `bloom.html` | `M2` | `1` | text under 10 px: (min 9.5px) summary |
 | `bloom.html` | `M3` | `4` | controls under 24 px: label 73×14; input#petalCount 216×18 |
@@ -224,55 +223,38 @@ timing); it may not exceed its ceiling, but reading 0 does not fail the run.
 | `cards.html` | `M3` | `19` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
 | `cards.html` | `M5` | `1` | canvas under the 2× cap: by design: the preview canvases keep the 825 px print backing at any zoom |
 | `color-change.html` | `M2` | `2` | text under 10 px: (min 8.333333px) sub; sub |
-| `color-change.html` | `M3` | `8` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
-| `conductive-trace-resistance.html` | `M3` | `7` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
+| `color-change.html` | `M3` | `1` | controls under 24 px: range inputs (22 px tall) after PR B |
 | `defining-durability.html` | `M2` | `3` | text under 10 px: (min 9.5px) b |
 | `defining-durability.html` | `M5` | `1` | intermittent: the snag canvas is drawn before its width settles (600 px backing on 408 px) and redrawn only on a window resize or when it plays |
-| `defining-durability.html` | `M3` | `6` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
 | `dyeing.html` | `M1` | `24` | scrolls sideways: 920:+20 (measured 20 px; ceiling +max(4 px, 10 %) for font rendering) |
-| `dyeing.html` | `M3` | `12` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
-| `field-notes.html` | `M3` | `4` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
 | `frame.html` | `M3` | `13` | controls under 24 px: input#width 336×20; input#height 336×20 |
-| `functional-fibers-e-textiles-wearables.html` | `M3` | `6` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
 | `hanabi.html` | `M3` | `15` | controls under 24 px: a.hb-back 46×17; label.hb-check 316×18 |
 | `hand.html` | `M3` | `1` | controls under 24 px: a.hd-back 50×19 |
-| `index.html` | `M3` | `4` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
 | `knitting-machines.html` | `M1` | `146` | scrolls sideways: +132px div.km-fig.km-garment > div.km-scroll > svg (measured 132 px; ceiling +max(4 px, 10 %) for font rendering) |
 | `knitting-machines.html` | `M2` | `71` | text under 10 px: (min 8.64px) a; a |
-| `knitting-machines.html` | `M3` | `54` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
+| `knitting-machines.html` | `M3` | `26` | controls under 24 px: range inputs (22 px tall) after PR B |
 | `lantern.html` | `M2` | `17` | text under 10 px: (min 9px) button.ln-preset.is-on; button.ln-preset |
 | `lantern.html` | `M3` | `26` | controls under 24 px: button#resetAll.ln-btn.ln-btn--sm 46×19; input#points 352×20 |
 | `marble.html` | `M3` | `19` | controls under 24 px: button.mb-swatch.is-on 22×22; button.mb-swatch 22×22 |
 | `narrow-webbing.html` | `M2` | `6` | text under 10 px: (min 9.36px) span.nw-typ; span.nw-typ |
-| `narrow-webbing.html` | `M3` | `47` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
+| `narrow-webbing.html` | `M3` | `26` | controls under 24 px: range inputs (22 px tall) after PR B |
 | `plot.html` | `M3` | `39` | controls under 24 px: summary 330×18; input#gridFile 235×23 |
 | `plot.html` | `M4` | `2` | a panel over half the screen: div#plot-left 72%×93% |
-| `projects/3d-knit-sensor-system.html` | `M3` | `7` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
-| `projects/integrated-electronics-footwear.html` | `M3` | `7` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
-| `projects/patent-us11890850b2.html` | `M3` | `7` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
-| `projects/thermochromic-collection.html` | `M3` | `7` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
-| `projects/vsm-base-layer-suit.html` | `M3` | `7` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
-| `quantifying-comfort.html` | `M3` | `8` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
+| `quantifying-comfort.html` | `M3` | `2` | controls under 24 px: range inputs (22 px tall) after PR B |
 | `scene.html` | `M2` | `1` | text under 10 px: (min 9.504001px) span.scene-nav__arrow |
 | `smart-textiles-atoms.html` | `M1` | `30` | scrolls sideways: 720:+26 760:+6 (measured 26 px; ceiling +max(4 px, 10 %) for font rendering) |
 | `smart-textiles-atoms.html` | `M2` | `118` | text under 10 px: (min 9.5px) span.z; span.z |
-| `smart-textiles-atoms.html` | `M3` | `15` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
 | `smart-textiles-study.html` | `M2` | `2` | text under 10 px: (min 6.72px) span.dot |
-| `smart-textiles-study.html` | `M3` | `4` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
 | `smart-textiles.html` | `M2` | `1` | text under 10 px: (min 9.583333px) sub |
-| `smart-textiles.html` | `M3` | `15` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
-| `textile-101.html` | `M3` | `17` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
 | `textile-stretch-simulator.html` | `M2` | `7` | text under 10 px: (min 9px) span |
-| `textile-stretch-simulator.html` | `M3` | `10` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
+| `textile-stretch-simulator.html` | `M3` | `3` | controls under 24 px: range inputs (22 px tall) after PR B |
 | `tile.html` | `M3` | `12` | controls under 24 px: button.tl-btn.tl-btn--sm 34×19; button.tl-btn.tl-btn--sm 21×19 |
 | `weave.html` | `M3` | `12` | controls under 24 px: a.wv-back 46×17; input#shafts 340×20 |
-| `yarn-characterization.html` | `M3` | `46` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
+| `yarn-characterization.html` | `M3` | `34` | controls under 24 px: range inputs (22 px tall) after PR B |
 | `zh/dyeing.html` | `M2` | `6` | text under 10 px: (min 8.8px) span.lang-mark; span.lang-mark |
-| `zh/dyeing.html` | `M3` | `13` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
 | `zh/glossary.html` | `M2` | `3` | text under 10 px: (min 8.8px) span.lang-mark; span.lang-mark |
-| `zh/glossary.html` | `M3` | `7` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
+| `zh/glossary.html` | `M3` | `1` | controls under 24 px: one link (a 90×19) after PR B |
 | `zh/textile-101.html` | `M2` | `7` | text under 10 px: (min 8.8px) span.lang-mark; span.lang-mark |
-| `zh/textile-101.html` | `M3` | `18` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
 
 ## Errors and warnings
 
