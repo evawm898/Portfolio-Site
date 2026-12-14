@@ -167,6 +167,8 @@ html.hd-split .hd-surface {
 .hd-gate-box h2 { margin: 0 0 8px; }
 .hd-gate-box .hd-sub { margin: 0 0 16px; font-size: 13px; }
 .hd-notice--plain { display: block; color: var(--hd-ink); }
+.hd-today { color: var(--hd-ink); font-size: 13px; }
+.hd-today a { text-decoration: none; }
 .hd-btn--off { color: var(--hd-dim); cursor: default; }
 
 /* ------------------------------------------------------------ feedback */

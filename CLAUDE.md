@@ -13177,6 +13177,17 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   (inner), or by a calibrated diagonal under 165 mm. Headless Chromium cannot emulate a fold (the CDP display-feature
   override is accepted and changes nothing), so P9 injects `window.viewport`; screen and DPR changes ARE emulated
   (CDP device metrics) for P29.
+- **TWO MODES (Eva's amendment, Dec 14): FOLDED = PHONE, UNFOLDED = TABLET** (`modeOf`, `html.hd-phone` /
+  `hd-tablet`). Phone: today's lesson (`todayDrill`, told not linked), unfinished drills, streak, charts, lesson select,
+  settings, the capture queue ("next in the queue") — no writing. Tablet: drills, capture, the feedback view, replay
+  (folded, the feedback view waits: gate state `review`). **Unsaved writing is never discarded**: every ended stroke
+  is filed in a per-route DRAFT (`hand.drafts.v1`) under the screen it was WRITTEN on (`strokesKey` — a stroke cut by a
+  fold is saved after the page has switched screens, so `scr.key` would be wrong); on another screen the strokes go to
+  the draft and off the surface (`stashIfMoved`), and come back when their screen does, after a reload too; a draft
+  ends on score / save / clear / undo-to-nothing. **A fold mid-stroke** (the surface's rect changes under an open
+  stroke) ENDS the stroke at its last real sample; a pointercancel adds no sample (`cutActive` in hand-ink.js). **The
+  x-height is a scoring input, never a layout variable**: `panelReport` measures the panel against Eva's working target
+  (~135 mm, ~3 rows at 4 mm, judged at 4 mm) and the drill note says the numbers when it is short; nothing shrinks.
 - **No network calls for application data, logic or persistence; no backend** (Eva's wording, Dec 4). The two typefaces
   are SELF-HOSTED anyway so the page works on a train: Fraunces (one variable woff2) and IBM Plex Mono 400 / 500, latin
   subsets from @fontsource 5.3.0, OFL, in `assets/fonts/hand/` under the same family names `tokens.css` asks for. (The
