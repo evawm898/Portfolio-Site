@@ -60,6 +60,7 @@ const CLASS = {
   petalTexture: [D, 'a printed surface texture — decoration; never set (PEBBLE / CELLULAR are hidden options and must never be written)'],
   textureHeight: [D, 'texture'], textureSize: [D, 'texture'], bonePoreSize: [D, 'texture'], bonePoreDensity: [D, 'texture'], boneBandRatio: [D, 'texture'],
   bonePatchCoverage: [D, 'texture'], boneCurvature: [D, 'texture'],
+  ribLaw: [D, 'texture'], ribSpacing: [D, 'texture'], ribHeight: [D, 'texture'],   // RIBS (#547) shipped unclassified; nothing ran the census until bloom-panel.yml did (Dec 14)
   // Tube
   tubeLayer1: [B, 'a fused corolla (bellflower, morning glory) — how far up the petals are joined; from the side'],
   tubeLayer2: [B, 'tube, layer 2'], tubeLayer3: [B, 'tube, layer 3'], tubeLayer4: [B, 'tube, layer 4'], tubeLayer5: [B, 'tube, layer 5'], tubeLayer6: [B, 'tube, layer 6'],
