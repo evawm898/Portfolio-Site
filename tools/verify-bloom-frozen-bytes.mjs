@@ -446,11 +446,15 @@ export async function runControl({ H, ROWS, REFUSED }) {
     const { matrixHash: mh, writeCensus: wc, shardOf: so } = await import('./bloom-export-shards.mjs');
     const PHASE = newestPhase(H), SHA = H.FROZEN_BASE_COMMITS[PHASE], md = modulesDigest(ROOT);
     const self = fileURLToPath(import.meta.url);
+    /* each change declared under the phase compared gets ONE synthetic row that
+       moved under its declaration (rows 10, 11, ...): a declaration no row carries
+       is VACUOUS and would fail the PASSING merge for a reason that is not the pipe */
+    const declared = new Map((FROZEN_BYTE_MOVERS[PHASE] || []).map((d, j) => [10 + j, d.change]));
     for (const fail of [false, true]) {
       const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'frozen-bytes-pipe-'));
       for (let k = 0; k < 8; k++) {
         const results = labels.map((l, i) => i).filter((i) => so(i, 8) === k).map((i) => ({ index: i, label: labels[i], ms: 1000 + i, refused: false,
-          base: { tris: 100, digest: 'a' }, head: { tris: 100, digest: fail && i === 7 ? 'b' : 'a' }, moved: fail && i === 7, declaredBy: [] }));
+          base: { tris: 100, digest: 'a' }, head: { tris: 100, digest: fail && i === 7 ? 'b' : declared.has(i) ? 'c' : 'a' }, moved: (fail && i === 7) || declared.has(i), declaredBy: declared.has(i) ? [declared.get(i)] : [] }));
         wc(path.join(dir, `census-${k}.json`), { shard: { k, n: 8 }, matrix: { count: labels.length, hash: mh(labels) }, only: null, phase: PHASE, baseSha: SHA, headSha: 'synthetic',
           headModules: md, maxRssMb: 1, node: process.version, attempted: results.map((r) => ({ index: r.index, label: r.label, ms: r.ms })), results, refused: [], validity: [], elapsedS: 60 });
       }
