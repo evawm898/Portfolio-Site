@@ -94,7 +94,7 @@ function serve() {
 }
 
 /* ---------- in-page instruments ---------- */
-const INIT = () => {
+export const INIT = () => {
   // tag each canvas with the context type it was asked for
   const g = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (type, ...rest) { const c = g.call(this, type, ...rest); if (c && !this.dataset.auditCtx) this.dataset.auditCtx = type; return c; };
@@ -104,7 +104,7 @@ const INIT = () => {
   window.addEventListener('unhandledrejection', e => window.__auditErrors.push('rejection: ' + String(e.reason && e.reason.message || e.reason)));
 };
 
-const MEASURE = () => {
+export const MEASURE = () => {
   const vw = document.documentElement.clientWidth, vh = window.innerHeight, dpr = window.devicePixelRatio;
   const se = document.scrollingElement || document.documentElement;
   const sel = el => {
@@ -200,7 +200,12 @@ const MEASURE = () => {
     const r = el.getBoundingClientRect();
     const h = Math.min(r.bottom, vh) - Math.max(r.top, 0), w = Math.min(r.right, vw) - Math.max(r.left, 0);
     if (h <= 0 || w <= 0) continue;
-    if (h / vh > 0.2) fixed.push({ sel: sel(el), pos: s.position, top: Math.round(r.top), h: Math.round(h), frac: +(h / vh).toFixed(2), wfrac: +(w / vw).toFixed(2), canvasOnly: el.tagName === 'CANVAS' });
+    // a STAGE is the drawing itself (a canvas, or an element whose canvas / svg fills half of it), not a panel over content
+    const area = r.width * r.height;
+    const stage = el.tagName === 'CANVAS' || [...el.querySelectorAll('canvas, svg')].some(c => { const q = c.getBoundingClientRect(); return q.width * q.height >= 0.5 * area; });
+    // a PANEL holds controls; a tool's fixed drawing area with a view toggle or two is not one
+    const controls = el.querySelectorAll('input:not([type=hidden]), select, textarea, button, summary').length;
+    if (h / vh > 0.2) fixed.push({ sel: sel(el), pos: s.position, top: Math.round(r.top), h: Math.round(h), frac: +(h / vh).toFixed(2), wfrac: +(w / vw).toFixed(2), canvasOnly: el.tagName === 'CANVAS', stage, controls });
   }
 
   /* canvases */
@@ -209,7 +214,8 @@ const MEASURE = () => {
     if (!visible(c)) continue;
     const r = c.getBoundingClientRect(); if (r.width < 24 || r.height < 24) continue;
     const par = c.parentElement ? c.parentElement.getBoundingClientRect() : r;
-    canvases.push({ sel: sel(c), ctx: c.dataset.auditCtx || null, cssW: Math.round(r.width), cssH: Math.round(r.height), bw: c.width, bh: c.height,
+    const inView = r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw;
+    canvases.push({ sel: sel(c), ctx: c.dataset.auditCtx || null, inView, cssW: Math.round(r.width), cssH: Math.round(r.height), bw: c.width, bh: c.height,
       scale: +((c.width / r.width) / dpr).toFixed(2), right: Math.round(r.right + window.scrollX), fillW: par.width ? +(r.width / par.width).toFixed(2) : 1, fillH: par.height ? +(r.height / par.height).toFixed(2) : 1 });
   }
 
@@ -221,19 +227,22 @@ const MEASURE = () => {
   } catch { /* skip */ } } };
   for (const ss of document.styleSheets) { try { walkRules(ss.cssRules); } catch { /* cross-origin */ } }
 
+  /* form controls whose text is under 16 px: iOS Safari zooms the page when one is focused */
+  const FORM = 'input:not([type=hidden]):not([type=range]):not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=reset]):not([type=file]):not([type=color]):not([type=image]), select, textarea';
+  const smallInputs = [...document.querySelectorAll(FORM)].filter(e => visible(e) && parseFloat(style(e).fontSize) < 16).map(e => ({ sel: sel(e), px: parseFloat(style(e).fontSize) }));
   const vm = document.querySelector('meta[name=viewport]');
   return {
     vw, vh, innerW: window.innerWidth, dpr, docW, docH: se.scrollHeight, overflowPx, culprits: culprits.slice(0, 12), clipped: clipped.slice(0, 12), scrollers: scrollers.slice(0, 12),
     text: { nodes: textNodes, min: isFinite(minText) ? minText : null, under10: [...small.values()].reduce((a, o) => a + o.n, 0), samples: [...small.values()].sort((a, b) => a.px - b.px).slice(0, 12) },
     svgText: { nodes: svgText, min: isFinite(minSvg) ? +minSvg.toFixed(1) : null, under10: [...svgSmall.values()].reduce((a, o) => a + o.n, 0), samples: [...svgSmall.values()].sort((a, b) => a.minPx - b.minPx).slice(0, 12).map(o => ({ ...o, minPx: +o.minPx.toFixed(1) })) },
-    taps, fixed, canvases,
+    taps, fixed, canvases, smallInputs: { n: smallInputs.length, samples: smallInputs.slice(0, 8) },
     meta: { viewport: vm ? vm.content : null, textSizeAdjust: getComputedStyle(document.documentElement).getPropertyValue('-webkit-text-size-adjust') || getComputedStyle(document.documentElement).webkitTextSizeAdjust || null, breakpoints: [...bps].sort((a, b) => parseFloat(a.split(' ')[1]) - parseFloat(b.split(' ')[1])) },
     errors: (window.__auditErrors || []).slice(0, 10),
   };
 };
 
 /* fold-test helpers, in page */
-const INTERACT = () => {
+export const INTERACT = () => {
   window.__foldMarker = Math.random();
   const se = document.scrollingElement || document.documentElement;
   const vh = innerHeight;
@@ -256,7 +265,7 @@ const INTERACT = () => {
   if (play) { play.click(); out.play = (play.textContent || play.getAttribute('aria-label') || '').trim().slice(0, 30); }
   return out;
 };
-const ANCHOR = () => {
+export const ANCHOR = () => {
   // the reading position: the first block of text whose top is at or below the viewport top
   const cands = [...document.querySelectorAll('h1,h2,h3,h4,p,li,figure,figcaption,pre,table,section > div')];
   let best = null;
@@ -265,8 +274,8 @@ const ANCHOR = () => {
   const all = [...document.querySelectorAll('*')];
   return { idx: all.indexOf(best), top: best.getBoundingClientRect().top / innerHeight, text: (best.textContent || '').trim().slice(0, 40) };
 };
-const ANCHOR_AT = idx => { const el = document.querySelectorAll('*')[idx]; if (!el) return null; const r = el.getBoundingClientRect(); return { top: r.top / innerHeight }; };
-const STATE = sliderIdx => {
+export const ANCHOR_AT = idx => { const el = document.querySelectorAll('*')[idx]; if (!el) return null; const r = el.getBoundingClientRect(); return { top: r.top / innerHeight }; };
+export const STATE = sliderIdx => {
   const r = sliderIdx == null ? null : document.querySelectorAll('input[type=range]')[sliderIdx];
   const se = document.scrollingElement || document.documentElement;
   return { marker: window.__foldMarker || null, slider: r ? r.value : null, scrollY: window.scrollY, docH: se.scrollHeight };

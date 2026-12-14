@@ -175,6 +175,119 @@ drawing surface: the ground the page sits on is the artwork's, not a token.
 | `plot.html` | the page ground | `#000000` | the drawing's own ground; its polarity setting decides black or white |
 | `scene.html` | the page ground | `#08090B` | the ambient scenes' own ground; the section has its own identity |
 
+## Mobile exceptions
+
+The mobile gate (`tools/verify-site-mobile.mjs`, CI `site-mobile`) reads the two tables in this section. It loads every
+shipped page in WebKit as a phone (390 × 844, and the iPhone Duo's 466 × 678, 626 × 890 and 890 × 626), sweeps
+360–960 px and runs a fold test; its header defines the clauses M1–M7. These tables are the Dec 14 audit's findings
+(`docs/mobile-audit.md`), declared so the gate landed green **before** the fixes (Eva's ruling). Held both ways: a page
+may not get worse than its ceiling, and a row whose clause now reads 0 fails the run, so **every fix PR deletes its own
+rows** and the list only shrinks. A new row is a ruling, not a choice a session makes.
+
+### Not held to the mobile gate
+
+Tier 3: Eva ruled (Dec 14) that these are not fixed for phones. Measured and reported, never failed. A page here
+that starts passing every clause fails the run until its row is removed.
+
+| Page | Why |
+|---|---|
+| `bloom-texture-lab.html` | tier 3 — texture prototype |
+| `dress.html` | tier 3 — dress-shell write-up |
+| `flower-saved.html` | tier 3 |
+| `flower.html` | tier 3 — the flower generator |
+| `knit-lab.html` | tier 3 — simulator spike |
+| `lab.html` | tier 3 |
+| `print.html` | tier 3 — posing stage |
+| `shape-editor.html` | tier 3 |
+| `skirt.html` | tier 3 — skirt-panel write-up |
+| `textile-gauge-reader.html` | tier 3 — a light page with its own backend |
+
+### Held to a ceiling
+
+The value is the page's worst over every size the gate measures (M1 in px, the rest a count). The reason is the
+audit's evidence, shortened. An M1 ceiling carries headroom of max(4 px, 10 %) over what was measured: an overflow in px moves by a few px between
+the dev box's and CI's font rendering (cards read 5 px here, 7 px in CI), and only a WORSE page should fail. A reason starting **intermittent:** marks a finding measured both present and absent on one tree (load
+timing); it may not exceed its ceiling, but reading 0 does not fail the run.
+
+| Page | Clause | Ceiling | Why |
+|---|---|---|---|
+| `about.html` | `M3` | `4` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
+| `artist-tracker.html` | `M3` | `19` | controls under 24 px: a.back-link 115×18; button.chip 106×20 |
+| `artist-tracker.html` | `M7` | `4` | form controls under 16 px: (13px, 11px) |
+| `bloom.html` | `M2` | `1` | text under 10 px: (min 9.5px) summary |
+| `bloom.html` | `M3` | `4` | controls under 24 px: label 73×14; input#petalCount 216×18 |
+| `bloom.html` | `M4` | `1` | a panel over half the screen: aside.bl-panel 96%×64% |
+| `bloom.html` | `M7` | `3` | form controls under 16 px: (11px) |
+| `bug.html` | `M2` | `59` | text under 10 px: (min 8px) span.bg-wl-tag; span.bg-wl-name |
+| `bug.html` | `M3` | `17` | controls under 24 px: input#bodySize 336×20; input#bodyWidth 336×20 |
+| `bug.html` | `M7` | `4` | form controls under 16 px: (11px) |
+| `cage.html` | `M3` | `12` | controls under 24 px: input#widthMm 336×20; input#heightMm 336×20 |
+| `cage.html` | `M7` | `6` | form controls under 16 px: (11px) |
+| `cards.html` | `M1` | `9` | scrolls sideways: +5px (measured 5 px; ceiling +max(4 px, 10 %) for font rendering) |
+| `cards.html` | `M2` | `3` | text under 10 px: (min 9px) button.cd-font-cat |
+| `cards.html` | `M3` | `19` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
+| `cards.html` | `M5` | `1` | canvas under the 2× cap: by design: the preview canvases keep the 825 px print backing at any zoom |
+| `cards.html` | `M7` | `4` | form controls under 16 px: (10px) |
+| `color-change.html` | `M2` | `2` | text under 10 px: (min 8.333333px) sub; sub |
+| `color-change.html` | `M3` | `8` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
+| `conductive-trace-resistance.html` | `M3` | `7` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
+| `defining-durability.html` | `M2` | `3` | text under 10 px: (min 9.5px) b |
+| `defining-durability.html` | `M5` | `1` | intermittent: the snag canvas is drawn before its width settles (600 px backing on 408 px) and redrawn only on a window resize or when it plays |
+| `defining-durability.html` | `M3` | `6` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
+| `dyeing.html` | `M1` | `24` | scrolls sideways: 920:+20 (measured 20 px; ceiling +max(4 px, 10 %) for font rendering) |
+| `dyeing.html` | `M3` | `12` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
+| `field-notes.html` | `M3` | `4` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
+| `frame.html` | `M3` | `13` | controls under 24 px: input#width 336×20; input#height 336×20 |
+| `frame.html` | `M7` | `5` | form controls under 16 px: (11px) |
+| `functional-fibers-e-textiles-wearables.html` | `M3` | `6` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
+| `hanabi.html` | `M3` | `15` | controls under 24 px: a.hb-back 46×17; label.hb-check 316×18 |
+| `hanabi.html` | `M7` | `33` | form controls under 16 px: (11px) |
+| `hand.html` | `M3` | `1` | controls under 24 px: a.hd-back 50×19 |
+| `index.html` | `M3` | `4` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
+| `knitting-machines.html` | `M1` | `146` | scrolls sideways: +132px div.km-fig.km-garment > div.km-scroll > svg (measured 132 px; ceiling +max(4 px, 10 %) for font rendering) |
+| `knitting-machines.html` | `M2` | `71` | text under 10 px: (min 8.64px) a; a |
+| `knitting-machines.html` | `M3` | `54` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
+| `knitting-machines.html` | `M7` | `8` | form controls under 16 px: (12px) |
+| `lantern.html` | `M2` | `17` | text under 10 px: (min 9px) button.ln-preset.is-on; button.ln-preset |
+| `lantern.html` | `M3` | `26` | controls under 24 px: button#resetAll.ln-btn.ln-btn--sm 46×19; input#points 352×20 |
+| `lantern.html` | `M7` | `3` | form controls under 16 px: (11px) |
+| `marble.html` | `M3` | `19` | controls under 24 px: button.mb-swatch.is-on 22×22; button.mb-swatch 22×22 |
+| `marble.html` | `M7` | `4` | form controls under 16 px: (11px) |
+| `narrow-webbing.html` | `M2` | `6` | text under 10 px: (min 9.36px) span.nw-typ; span.nw-typ |
+| `narrow-webbing.html` | `M3` | `47` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
+| `narrow-webbing.html` | `M7` | `1` | form controls under 16 px: (12px) |
+| `plot.html` | `M3` | `39` | controls under 24 px: summary 330×18; input#gridFile 235×23 |
+| `plot.html` | `M4` | `2` | a panel over half the screen: div#plot-left 72%×93% |
+| `plot.html` | `M7` | `12` | form controls under 16 px: (11.52px) |
+| `projects/3d-knit-sensor-system.html` | `M3` | `7` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
+| `projects/integrated-electronics-footwear.html` | `M3` | `7` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
+| `projects/patent-us11890850b2.html` | `M3` | `7` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
+| `projects/thermochromic-collection.html` | `M3` | `7` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
+| `projects/vsm-base-layer-suit.html` | `M3` | `7` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
+| `quantifying-comfort.html` | `M3` | `8` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
+| `scene.html` | `M2` | `1` | text under 10 px: (min 9.504001px) span.scene-nav__arrow |
+| `smart-textiles-atoms.html` | `M1` | `30` | scrolls sideways: 720:+26 760:+6 (measured 26 px; ceiling +max(4 px, 10 %) for font rendering) |
+| `smart-textiles-atoms.html` | `M2` | `118` | text under 10 px: (min 9.5px) span.z; span.z |
+| `smart-textiles-atoms.html` | `M3` | `15` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
+| `smart-textiles-study.html` | `M2` | `2` | text under 10 px: (min 6.72px) span.dot |
+| `smart-textiles-study.html` | `M3` | `4` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
+| `smart-textiles.html` | `M2` | `1` | text under 10 px: (min 9.583333px) sub |
+| `smart-textiles.html` | `M3` | `15` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
+| `textile-101.html` | `M3` | `17` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
+| `textile-stretch-simulator.html` | `M2` | `7` | text under 10 px: (min 9px) span |
+| `textile-stretch-simulator.html` | `M3` | `10` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
+| `tile.html` | `M3` | `12` | controls under 24 px: button.tl-btn.tl-btn--sm 34×19; button.tl-btn.tl-btn--sm 21×19 |
+| `weave.html` | `M3` | `12` | controls under 24 px: a.wv-back 46×17; input#shafts 340×20 |
+| `weave.html` | `M7` | `12` | form controls under 16 px: (11px) |
+| `yarn-characterization.html` | `M3` | `46` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
+| `yarn-characterization.html` | `M7` | `8` | form controls under 16 px: (14px, 13px) |
+| `zh/dyeing.html` | `M2` | `6` | text under 10 px: (min 8.8px) span.lang-mark; span.lang-mark |
+| `zh/dyeing.html` | `M3` | `13` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
+| `zh/glossary.html` | `M2` | `3` | text under 10 px: (min 8.8px) span.lang-mark; span.lang-mark |
+| `zh/glossary.html` | `M3` | `7` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
+| `zh/textile-101.html` | `M2` | `7` | text under 10 px: (min 8.8px) span.lang-mark; span.lang-mark |
+| `zh/textile-101.html` | `M3` | `18` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
+
 ## Errors and warnings
 
 Ink (or dim) text with a glyph: `!` for a warning, `✕` for a refusal or an
