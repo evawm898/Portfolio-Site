@@ -39,30 +39,28 @@ diagram keys (rank 17), and the Leitner and progress explainer (P8). This layer 
 
 ---
 
-## 2. Placement: recommend a separate Field Note, No. 12, plus a study chapter 00
+## 2. Placement: a companion page under Smart Textiles, part 00 of No. 09, plus a study chapter 00
 
-### The three options
+**Ruled (R1 and R2, Eva, 14 Dec, revised):** not a separate Field Note. The layer is a **companion page under Smart
+Textiles, like the study page**: its own page, framed as part 00 of No. 09. No new Field Notes number, no "/ 12"
+counter change, no `/field-notes` card. It is linked from No. 09's lede, from No. 09's seven "Why?" pointers (§6), and
+from the study page's chapter 00.
 
-| | A. Field Note No. 12, linked from No. 09 | B. A new part of No. 09 | C. A section of Textile 101 |
-|---|---|---|---|
-| Fits the page's subject | Yes: a note about why materials conduct | Partly: No. 09 is about textiles that sense and act | No: Textile 101 is fibre, yarn and fabric structure, with no electricity in it |
-| Length | A new page of about 12–15 screens | No. 09 is already 18.5 screens at 1280 and 28 at 390; this adds about 12 | Textile 101 grows by about a half |
-| Page order | Its own order: atoms → bonds → bands → electrons → textiles | Breaks No. 09's order, which follows Schneegass and Amft's book | Fits nowhere in a structure-first page |
-| Interaction | Labs with sliders, like No. 06 | No. 09 has toggles only; its labs live on the study page, and its "nothing is static" ruling would apply to a periodic table | Textile 101 has figures, not labs |
-| Translation | None owed | None owed | Textile 101 has a generated Simplified Chinese edition: every new string needs translating, glossary entries, and a native reader |
-| Reuse | Imports No. 09's player (`smart-textiles-core.js`), its colours and its Enlarge view | Same | A different stroke language (`DRAW`) |
-| Cost of the counters | Every note's "No. 0x / 11" becomes "/ 12" (11 pages) and a card on `/field-notes` | None | None |
+- **File and URL:** `smart-textiles-atoms.html` (`/smart-textiles-atoms`). The file name stays neutral so the title
+  can be chosen without renaming anything.
+- **Header:** "← Smart Textiles" and "No. 09 · Part 00", the study page's pattern ("No. 09 · Study").
+- **Title (R2):** "Smart Textiles, part 00: Why Things Conduct". Two alternatives, for Eva to choose from:
+  "Smart Textiles, part 00: From Atoms to Electrons" and "Smart Textiles, part 00: What Makes a Material Conduct".
 
-**Recommendation: A**, titled **"Shell by Shell"** to sit with No. 10 "Needle by Needle" and No. 11 "Pick by Pick",
-subtitled "Why some materials conduct". Reasons, in order of weight:
+The options considered before the ruling are kept as the record:
 
-1. It is a different subject. No. 09 is engineering (what to build); this is the physics under it (why it works).
-   Keeping them apart keeps No. 09 short enough to read and lets this note have its own order.
-2. It needs labs (the band gap, resistance against temperature, the table). No. 09 deliberately has none; its labs
-   live on the study page.
-3. Textile 101 would put physics in a structure page, and costs a translation round each time it changes.
-4. It is reachable from No. 09 exactly where needed: the lede, plus a short "Why? Shell by Shell §n" pointer at each
-   place No. 09 now names something it doesn't explain (§6).
+| | A. Separate Field Note | B. Inside No. 09 | C. A section of Textile 101 | **Ruled: a companion page, part 00 of No. 09** |
+|---|---|---|---|---|
+| Length of No. 09 | unchanged | +12 screens on 18.5 | unchanged | unchanged |
+| Labs with sliders | yes | no (No. 09 has toggles only) | no | yes |
+| Translation owed | none | none | Textile 101 has a zh-Hans edition | none |
+| Reuse of No. 09's player and colours | yes | yes | no | yes |
+| Field Notes numbering | a new number and every "/ 11" counter | none | none | none |
 
 **And a study chapter in the existing study page, "00 Atoms and Electrons"** (short label "Atoms"), before chapter 01:
 
@@ -72,12 +70,11 @@ subtitled "Why some materials conduct". Reasons, in order of weight:
   applies to a chapter's data (shuffles, why-nots, balanced arrows).
 - Numbering it 00 leaves every existing chapter number and every stored id untouched. Nobody loses progress.
 - **One consequence, your ruling:** the progress percent has a larger denominator, so everyone's percent drops a little
-  the day it ships. The alternative is a separate study page for No. 12, which would keep No. 09's percent but split
-  the mixed round in two.
+  the day it ships (accepted, R8).
 
 ---
 
-## 3. Outline of Field Note No. 12, "Shell by Shell"
+## 3. Outline of the companion page, "Smart Textiles, part 00: Why Things Conduct"
 
 Seven parts, each a few paragraphs, one or two figures, and the textile tie at the end. Figure ids (F1–F12) are used
 below and in the accuracy sheet.
@@ -297,7 +294,7 @@ conducts; what PEDOT's PSS is for; what εᵣ of water does to a capacitive sens
    resistivity itself changes, because the contacts between particles change).
 
 **What it fixes that P7 didn't list.** No. 09 names several things it never explains, and each gets a one-line "Why?
-Shell by Shell §n" pointer (small text edits on No. 09, checked like S9):
+part 00 §n" pointer (small text edits on No. 09, checked like S9):
 
 - "Warmer atoms vibrate harder and scatter the electrons" (Temperature) → part 04, F6, F9;
 - "Carbon fibre goes slightly the other way" → part 04;
@@ -328,13 +325,13 @@ power) goes after chapter 00.
 
 | PR | What | Cost |
 |---|---|---|
-| **A** | Field Note No. 12 (eight parts, F1–F12) with its own gate; a card on `/field-notes`; every note's "/ 11" counter to "/ 12"; No. 09's lede link and its seven "Why?" pointers | L (several days; F1, F5 and F6 are the bulk) |
-| **B** | Study chapter 00 with its scenes, cards, checks, arrows, numbers, orders, challenges and the "Where on the map?" game; gate extensions | M–L |
+| **A** | The companion page `smart-textiles-atoms.html` (eight parts, F1–F12) with its own gate; No. 09's lede link and its seven "Why?" pointers. No Field Notes number, counter or card | L (several days; F1, F5 and F6 are the bulk) |
+| **B** | Study chapter 00 (which links to the companion page) with its scenes, cards, checks, arrows, numbers, orders, challenges and the "Where on the map?" game; gate extensions | M–L |
 | then | PR 4 as above (whole, or 4b only if 4a went first) | L |
 
 **Gates.**
 
-- **A new `tools/shell-by-shell/verify-page.mjs`,** modelled on `tools/smart-textiles/verify-page.mjs`, with a
+- **A new `tools/smart-textiles/verify-atoms.mjs`,** modelled on `tools/smart-textiles/verify-page.mjs`, with a
   `--negative-control`:
   - every figure mounted and animated;
   - labels inside their frames;
@@ -373,13 +370,13 @@ the study page's data.
 
 | # | Question | Ruled |
 |---|---|---|
-| R1 | Placement | **Yes:** Field Note No. 12 plus a study chapter 00 in the existing study page |
-| R2 | Title | **Yes:** "Shell by Shell — Why some materials conduct" |
-| R3 | Does No. 09's "nothing is static" rule carry to No. 12? | **Yes** |
+| R1 | Placement | **Revised:** not a separate Field Note. A companion page under Smart Textiles, framed as part 00 of No. 09 (like the study page), plus a study chapter 00. No new number, counter or card (§2) |
+| R2 | Title | **Revised:** "Shell by Shell" dropped. Built as "Smart Textiles, part 00: Why Things Conduct"; alternatives for Eva: "…: From Atoms to Electrons", "…: What Makes a Material Conduct" |
+| R3 | Does No. 09's "nothing is static" rule carry to part 00? | **Yes** |
 | R4 | Conductor classes drawn as petrol on the table | **No, a correctness fix:** shade the table by element class only; show material behaviour on click; petrol stays "free electrons" in drawings of materials (§4) |
 | R5 | The band lab's emitted light | **Yes, real colour** |
 | R6 | The metalloid list: B, Si, Ge, As, Sb, Te; Po and At "disputed"; past 103 faint as "predicted" | **Yes** |
 | R7 | The eight lines to remember (§5) | **Kept**, except ions → "Sweat conducts with ions, not electrons." |
 | R8 | Everyone's study progress percent drops a little | **Accepted** |
 | R9 | Order | **This layer first, then PR 4 whole** |
-| R10 | The analogies | Verdict in `docs/atoms-to-electrons-accuracy.md` |
+| R10 | The analogies | **Built as written, with the dance-floor fix**; Eva judges them from the contact sheet |
