@@ -260,7 +260,8 @@ export const MUTANTS = [
   { id: 'M5', why: 'a canvas sized once at load and never on resize (fixed, so it stays on screen through the fold test)', html: '<canvas id="nc" style="position:fixed;top:0;left:0;width:100%;height:120px"></canvas><script>(function(){var c=document.getElementById("nc");var d=Math.min(2,devicePixelRatio);c.width=Math.round(c.clientWidth*d);c.height=Math.round(120*d);})();</script>', top: true },
   { id: 'M6', why: 'a resize handler that throws', html: '<script>addEventListener("resize",function(){throw new Error("negative control: resize handler throws")});</script>' },
   { id: 'M6', why: 'a resize handler that resets a slider', html: '<input type="range" id="nr" min="0" max="100" value="10" style="width:200px;height:44px"><script>addEventListener("resize",function(){document.getElementById("nr").value=10});</script>', top: true },
-  { id: 'M7', why: 'an 11 px select', html: '<select style="font-size:11px;min-height:44px"><option>one</option></select>' },
+  // !important inline: tokens.css floors controls at 16 px on touch (PR A), so a regression has to beat that floor
+  { id: 'M7', why: 'an 11 px select that overrides the 16 px floor', html: '<select style="font-size:11px !important;min-height:44px"><option>one</option></select>' },
   { id: 'K0', why: 'a stale ceiling (a passing page declared)', design: md => md.replace(/(### Held to a ceiling[\s\S]*?\n)(\|\s*`[^\n]*\n)/, `$1| \`${NEG_BASE}\` | \`M2\` | \`3\` | negative control |\n$2`) },
 ];
 
