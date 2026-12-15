@@ -2207,7 +2207,7 @@ braid branch, `restatedBraid` / `strandValueRestated`, JS9's braid arm, panel ro
   - Panel route **(an)** with two mutants (THIRTY-ONE routes). The design-file and scopes gates
     carry `strands`.
 - **Cost:** the worst corner (120 on the disc x 12 turns x 120 mm, BRAIDED) is 552,688 export tris
-  (36.8%), reported before building and identical to the INDEPENDENT corner.
+  (36.8%), reported before building **[Dec 15 audit: stale — the count stands; 27.6% of the 2,000,000 cap (#483) on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'braid'`]** and identical to the INDEPENDENT corner.
 - **Bookkeeping:**
   - Block 74 is 20 rows (1,457); smoke block 74 is 5. `frozen/phase80` is the 1,437 rows at `0a48f17`.
   - The byte tool hands the BASE tree only the choice values it knows (`baseState`) and has
