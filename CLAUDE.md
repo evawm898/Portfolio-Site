@@ -586,7 +586,7 @@ milestone (charter, "the iteration loop"). Note two of the six CI jobs on a bloo
 PR are FLOWER gates (`'tools/**'` filtered), so "six verify jobs green" overstates
 the bloom evidence — it is four. **[Oct 5 docs sweep: true of the six-job layout then. Both long gates are SHARDED now (`bloom-export-watertight`: preflight + 8 shards + verdict; `bloom-connectedness`: 4 shards + verdict), and #340 took the flower gates off `'tools/**'`, so count jobs from the PR's own check list. #302 item 21]**
 **Frozen baselines are frozen at commits on `main`, never at a branch head, and
-are tagged at freeze time** — `tools/publish-frozen-tags.sh` pins all sixteen
+are tagged at freeze time** — `tools/publish-frozen-tags.sh` pins all sixteen **[Dec 15 audit: stale — `FROZEN_BASE_COMMITS` holds 95 phases (`frozen/phase2`..`frozen/phase96`), and the ten in `TAG_PUSH_XFAIL` are declared unpublished on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'frozen baselines'`]**
 (`frozen/phase2`..`frozen/phase17`) so a branch delete or a force-push cannot
 orphan one; phase10 is the case that produced the rule (charter, Sep 5).
 **A FROZEN TAG PINS ROW DEFINITIONS, NOT BYTES** (Eva, Sep 6, session 24):
