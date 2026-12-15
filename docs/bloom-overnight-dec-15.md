@@ -21,7 +21,7 @@ this file where they disagree.
 | 5 | Coupon v2 | NOT STARTED | – | – | – | – |
 | 6 | Branching hydrangea discovery | NOT STARTED | – | – | – | – |
 | 7 | Leaf shape discovery | NOT STARTED | – | – | – | – |
-| 8 | Photo-to-bloom runbook | IN PROGRESS (delegated, local worktree; nothing pushed yet) | claude/photo-runbook | – | – | review the doc, push, open docs PR |
+| 8 | Photo-to-bloom runbook | PR OPEN (draft, docs only) | claude/photo-runbook | #632 | 7d0d5ff | read its checks; when green, rebase if main moved CLAUDE.md, mark ready, squash-merge (docs-only standing exception) |
 
 ## Item 1 notes (live)
 
@@ -35,7 +35,9 @@ this file where they disagree.
   6 move (1655, 1656, 1657, 1658, 1660, 1662), 8 hold; triangle counts unchanged.
 - Local gates: layer-ring gate PASS with --control; scopes gate PASS; smoke --check OK.
 - ALSO PASS locally: photo-subset --self, export gate on the 14 `^LAYER RING` rows (14/14), frozen byte gate subset (6 moved, all declared).
-- LEFT: connectedness on ring rows, panel gate, design-file gate, apex mutant run for the LF35
+- ALSO PASS: connectedness on the 14 ring rows, edge profile on them, the LF35 skip mutant fires LF35 (no geometry check needed).
+- TO DO BEFORE PR: in bloom.js make the picked slider show the ASKED value for a FLOORED ring (line `if (r) eff.layerRing = r.ownRing ? r.ownRing.built : r.derivedRingFactor;`, and re-anchor the panel mutant 'a pick shows the whole-bloom value' in tools/verify-bloom-panel.mjs); run panel gate + design-file gate; `--anchors` of the apex table.
+- LEFT: panel gate, design-file gate, apex mutant run for the LF35
   mutant (`--only=<id> --rows='LOBED'`), frozen byte gate on rows 1654-1684 against a worktree of 0458880,
   CLAUDE.md entry, fill §6/§7 of docs/bloom-layer-ring-outcome.md, open PR.
 - Local browser runs need `CHROMIUM_EXECUTABLE=/opt/pw-browsers/chromium` and `npm i --no-save three@0.161.0 playwright-core@1.62.1`.
@@ -59,3 +61,4 @@ this file where they disagree.
 - 01:30 item 1 implemented and gated in Node; browser gates running.
 
 - 00:35 items 2, 3, 8 delegated to local worktrees (if a resume finds no branch on the remote for them, restart the item from its queue brief).
+- 00:55 item 8 PR #632 opened. Item 8's agent found 7 doc/code disagreements (listed in the runbook's last section) — morning list.
