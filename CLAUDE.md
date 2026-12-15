@@ -5481,7 +5481,7 @@ harness guard forbade exactly this** ("a pedicel outside the stem's own range is
 has ever been proved on") — restated on the ruling, with block 49's 250 mm rows as the proof it
 asked for. The corymb solves level to a **197 mm** rachis at the defaults (120 was 81), the
 full 120 mm stem at 20/49/77/106/134 mm, heads spanning 0.000. **`INFLO: ALL MAX` AT 250 IS ONE
-NODE** (a 265 mm reach passes the rachis — 143,352 tris) so it is REDEFINED and the budget
+NODE** (a 265 mm reach passes the rachis — 143,352 tris) **[Dec 15 audit: stale — reads 143,446 (+94, the florist's cut on the rachis, stem session 3) on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'INFLO: ALL MAX'`]** so it is REDEFINED and the budget
 corner is block 49's `THE BUDGET CORNER` at 40 mm, 95.0% (**17.3% at TWO nodes since ruling 1's
 floor; and the NODE LAWS refusal row below holds ONE node and EXPORTS at 10.1% — its refusal
 entry is RETIRED, and no single-whorl raceme reaches the budget any more**); the NODE LAWS refusal row EXPORTS
