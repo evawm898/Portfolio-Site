@@ -21,7 +21,7 @@ this file where they disagree.
 | 5 | Coupon v2 | NOT STARTED | – | – | – | – |
 | 6 | Branching hydrangea discovery | NOT STARTED | – | – | – | – |
 | 7 | Leaf shape discovery | NOT STARTED | – | – | – | – |
-| 8 | Photo-to-bloom runbook | PR OPEN (draft, docs only) | claude/photo-runbook | #632 | 7d0d5ff | read its checks; when green, rebase if main moved CLAUDE.md, mark ready, squash-merge (docs-only standing exception) |
+| 8 | Photo-to-bloom runbook | MERGED a8fdb8a | claude/photo-runbook | #632 | 7d0d5ff | none (branch safe to delete) |
 
 ## Item 1 notes (live)
 
@@ -62,3 +62,9 @@ this file where they disagree.
 
 - 00:35 items 2, 3, 8 delegated to local worktrees (if a resume finds no branch on the remote for them, restart the item from its queue brief).
 - 00:55 item 8 PR #632 opened. Item 8's agent found 7 doc/code disagreements (listed in the runbook's last section) — morning list.
+- 01:05–05:08 **USAGE LIMIT HIT (1)**: the 5-hour limit stopped the session and both sub-tasks (items 2, 3) mid-flight. Nothing lost: work was on disk in the worktrees.
+- 05:10 RESUME 1. Old wake-up fired; new one `trig_017U9exue6wXL4ZTkHfbfkNM` at 10:26 UTC. Auto-subscription to #632 removed.
+- 05:10 site-mobile on main: **green on bec1e5f** (the first completed run since 90e03a8; the runs on 90e03a8 and d2038e3 were cancelled by newer pushes).
+- 05:12 #632 (item 8) green (mobile, palette), base = main head, squash-merged as a8fdb8a; merged tree identical to the tested head (empty diff).
+- 05:15 item 1: local gates all PASS (panel, design-file 21 clauses, connectedness, edge, byte subset, LF35 mutant). Slider now shows the asked value on a floored ring; panel route (as) extended (+2 mutants). main merged into the branch (CLAUDE.md). Panel gate re-running; then PR.
+- 05:15 items 2 and 3 resumed in their worktrees.
