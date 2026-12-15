@@ -1399,7 +1399,7 @@ DOES; SERRATION STAYS ON A DRAWN OUTLINE; AND THE SEED REACHES ITS TOLERANCE OR 
   `petalWidth max (46)` is redefined; `verify-bloom-surface-bytes`' `root-taper` predicate carries the width
   (a COMPOSED width past the base's 30 moves; a bare global does not — the base clamps compositions only) and a
   ROW-DEF guard against the base's own matrix (3 declared, 28 added). `ALL MAX` refusal 3,334,106 tris (all of
-  the width's +641,932 is the FRINGE, measured with it off), census 78,222 / 34.0787. Nine FAN census rows
+  the width's +641,932 is the FRINGE, measured with it off), census 78,222 / 34.0787 **[Dec 15 audit: stale — `SELF_INTERSECTION_XFAIL['ALL MAX']` reads 77,816 / 34.0787 (77,896 after #435, 77,816 after #472; `bloom-allmax-census.yml` holds it in CI since #621); read from the list, not censused on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'ALL MAX census'`]**. Nine FAN census rows
   re-recorded (petal 1's +16 now builds 32). `cup-x-width` and its triple reach 46: seven cells under the bar,
   declared (worst 0.189 mm). The foot's 10 mm clamp now binds over 56% of the slider — reported, unchanged. **[Oct 21: RETIRED —
   the foot cap is the ring's own arc; the root-support block below.]**
