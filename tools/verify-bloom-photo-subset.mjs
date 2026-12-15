@@ -181,7 +181,7 @@ const optVal = (k) => { const i = argv.indexOf(k); if (i < 0) return null; const
 const SAVE = optVal('--save'), BASE_FILE = optVal('--base');
 const FILES = argv.filter((a) => !a.startsWith('--'));
 const DIRTY_MIN = 15;
-const TOLD_KEYS = ['CUP CLAMPED', 'FOLD LIMIT', 'HUB GROWN'];
+const TOLD_KEYS = ['CUP CLAMPED', 'FOLD LIMIT', 'HUB GROWN', 'FLOORED at the smallest ring'];
 const controlOf = new Map(CONTROLS.map((c) => [c.id, c]));
 const SCHEMA_ROW = new Map(SCHEMA.map((r) => [r.id, r]));
 
@@ -421,6 +421,7 @@ const FIXTURES = [
   { id: 'RING_OWNED', file: { ...ENV, controls: { ...SCOPED }, overrides: { layers: [{ layer: 0, offsets: { petalTilt: -10 } }, { layer: 1, offsets: { petalTilt: 15 }, values: { layerRing: 0.6 } }] } }, expect: [] },
   { id: 'RING_ONLY', file: { ...ENV, controls: { ...SCOPED }, overrides: { layers: [{ layer: 1, offsets: {}, values: { layerRing: 0.55 } }] } }, expect: [] },
   { id: 'RING_GROWS', file: { ...ENV, controls: { ...SCOPED }, overrides: { layers: [{ layer: 0, offsets: {}, values: { layerRing: 1.3 } }] } }, expect: [], told: ['HUB GROWN'] },
+  { id: 'RING_FLOORED', file: { ...ENV, controls: { ...SCOPED }, overrides: { layers: [{ layer: 1, offsets: {}, values: { layerRing: 0.1 } }] } }, expect: [], told: ['FLOORED at the smallest ring'] },
   { id: 'RING_INERT', file: { ...ENV, controls: { ...CLEAN }, overrides: { layers: [{ layer: 1, offsets: {}, values: { layerRing: 0.6 } }] } }, expect: ['V7'] },
   { id: 'RING_PAST', file: { ...ENV, controls: { ...SCOPED }, overrides: { layers: [{ layer: 1, offsets: {}, values: { layerRing: 2.6 } }] } }, expect: ['V1', 'V5'], warn: ['W2'], told: ['HUB GROWN'] },
   /* SCHEMA v6 (PR 2): a layer's OWN PETAL COUNT. An intended count loads clean
@@ -666,6 +667,11 @@ async function validate(page, port, text, name, dirtyOver = null) {
         const r = after.rings.find((x) => x.index === layer);
         if (!r) { if (layer < after.rings.length) bad9.push(`layer ${layer}: no ring record`); continue; }
         const want = Math.min(hi, Math.max(lo, v));
+        /* Dec 14: a ring asked under the DERIVED floor (the smallest ring the
+           layer's feet fit) is built AT the floor and told on the read-out
+           (TOLD: FLOORED) — the record says so, and the built ring is then the
+           floor's, above what was asked */
+        if (r.ownRing && r.ownRing.asked === v && r.ownRing.floored === true && r.ownRing.built > want && r.ownRing.built === r.ownRing.floorFactor) continue;
         if (!r.ownRing || r.ownRing.asked !== v || r.ownRing.built !== want) bad9.push(`layer ${layer}: the file asks ${v} (built ${want}), footRing() ${r.ownRing ? `asked ${r.ownRing.asked}, built ${r.ownRing.built}` : 'owns no ring — the derived ring was built'}`);
       }
       for (const r of after.rings) if (r.ownRing && !asked.has(r.index)) bad9.push(`layer ${r.index}: footRing() built an owned ring ${r.ownRing.built} the file does not name`);

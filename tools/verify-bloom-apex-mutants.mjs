@@ -2623,6 +2623,21 @@ const MUTANTS = [
       const given = (G) => { const f = compoundFacts(G, LOB_WIT); if (f.threw) throw new Error(f.threw); const t = f.rep.serration.tipNeck; return t ? t.pairsGiven : -1; };
       let gm, gc; try { gm = given(M); gc = given(C); } catch (e) { return `the witness threw: ${e.message}`; }
       return (gm === 1 && gc === 2) ? null : `the mutant gives ${gm} pair(s) up against the clean tree's ${gc} on the lobed defaults — the behaviour did not move`; } },
+  /* THE WALK SKIPS A DEEPER NOTCH AND LEAVES IT OUT OF THE RECORD (Dec 15, the
+     follow-up #621 named): since the bundle's fix LF35 trusts the record's
+     list of TESTED notches below the tip-most one, so the defect that could
+     hide is a walk that stops testing after its first give-up and says nothing
+     — the 0.702 notch then stands uncut-through AND unrecorded. LF35's clause
+     "every cut period past the widest point is one the walk tested" reads the
+     cut periods off the DRAWN rows, so the skipped notch is a cut period the
+     record does not hold. */
+  { id: 'the-walk-skips-a-deeper-notch-and-does-not-record-it', why: "after its first give-up the walk neither tests nor records the pairs below: the mum's 0.702 notch (67 % to the midrib) is kept and the record lists one tested pair — a record that agrees with itself about a walk that did not happen",
+    find: "        const { us, a, b, frac, atU } = fracOf(p);\n        const neck = frac > bar;",
+    into: "        if (given.length) continue;\n        const { us, a, b, frac, atU } = fracOf(p);\n        const neck = frac > bar;", names: ['LF35'],
+    witness: (M, C) => {
+      const rd = (G) => { const f = compoundFacts(G, LOB_WIT); if (f.threw) throw new Error(f.threw); const t = f.rep.serration.tipNeck; return t ? [t.pairsGiven, t.tested.length] : [-1, -1]; };
+      let gm, gc; try { gm = rd(M); gc = rd(C); } catch (e) { return `the witness threw: ${e.message}`; }
+      return (gm[0] === 1 && gm[1] === 1 && gc[0] === 2 && gc[1] > 2) ? null : `the mutant gives ${gm[0]} pair(s) up over ${gm[1]} tested against the clean tree's ${gc[0]} over ${gc[1]} on the lobed defaults — the behaviour did not move`; } },
   /* S5b — WHERE THE NIB'S ROWS COME FROM. Each reverts one blade type to
      S5's whole-blade re-spread, so every station of the lobe window (or of
      the simple blade above its beaded base) moves by a fraction of a gap —
