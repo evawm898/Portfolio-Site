@@ -332,15 +332,17 @@ export function footCapRadiusRestated(r, ui, { exportMode = false, dome = null, 
    constant has moved, so changing it is a decision made in both places. */
 export const FOOT_CAP_CLEARANCE_RAD_RULED = 2 * 8 * 2 ** -23;
 if (GEOMETRY.FOOT_CAP_CLEARANCE_RAD !== FOOT_CAP_CLEARANCE_RAD_RULED) throw new Error(`bloom-harness: the geometry's FOOT_CAP_CLEARANCE_RAD is ${GEOMETRY.FOOT_CAP_CLEARANCE_RAD}, not the ruled 2 x 8 float32 steps (${FOOT_CAP_CLEARANCE_RAD_RULED} rad)`);
-/* A LAYER'S OWN RING, RESTATED (#495, Eva's rulings of Nov 5). The range is
-   restated here as the PROPOSED one (0.10-2.00 of the hub ring), never
-   imported, and the module refuses to load if the geometry's has moved — a
-   change to it is a ruling made in both places. The ring a layer owns is read
+/* A LAYER'S OWN RING, RESTATED (#495, Eva's rulings of Nov 5 and Dec 14). The
+   range is restated here as the RULED one (0.10-2.00 of the hub ring; the
+   maximum ruled Dec 14, the slider's minimum kept), never imported, and the
+   module refuses to load if the geometry's has moved — a change to it is a
+   ruling made in both places. THE FLOOR AND THE PUSH (Dec 14) are restated in
+   `layerRingPlanRestated` below. The ring a layer owns is read
    off the row's own `@scopes` record (the last layer entry naming the layer,
    under the restated toggle), clamped into that range — never footRing()'s
    `ownRing`, which is read only to be checked. Null where it owns none. */
 export const LAYER_RING_RANGE_RULED = [0.10, 2.00];
-if (GEOMETRY.LAYER_RING_RANGE[0] !== LAYER_RING_RANGE_RULED[0] || GEOMETRY.LAYER_RING_RANGE[1] !== LAYER_RING_RANGE_RULED[1]) throw new Error(`bloom-harness: the geometry's LAYER_RING_RANGE is ${JSON.stringify(GEOMETRY.LAYER_RING_RANGE)}, not the proposed ${JSON.stringify(LAYER_RING_RANGE_RULED)}`);
+if (GEOMETRY.LAYER_RING_RANGE[0] !== LAYER_RING_RANGE_RULED[0] || GEOMETRY.LAYER_RING_RANGE[1] !== LAYER_RING_RANGE_RULED[1]) throw new Error(`bloom-harness: the geometry's LAYER_RING_RANGE is ${JSON.stringify(GEOMETRY.LAYER_RING_RANGE)}, not the ruled ${JSON.stringify(LAYER_RING_RANGE_RULED)}`);
 export function ownedRingRestated(row, ui, L) {
   const rec = scopesOfSet(migrateForServedTree(row.set || [], null));
   if (!rec) return null;
@@ -349,6 +351,89 @@ export function ownedRingRestated(row, ui, L) {
   for (const e of rec.layers || []) if (e.layer === L && e.values && typeof e.values.layerRing === 'number') asked = e.values.layerRing;
   if (asked === null || !layersLive) return null;
   return { asked, built: Math.min(LAYER_RING_RANGE_RULED[1], Math.max(LAYER_RING_RANGE_RULED[0], asked)) };
+}
+/* THE RING FLOOR, RESTATED (Eva's ruling, Dec 14): the smallest ring a layer
+   may own is the larger of the foot's width floor and the floor of a foot's
+   inward overhang — restated as the two numbers, never imported; the module
+   refuses to load if the geometry's floor has moved. */
+export const LAYER_RING_FLOOR_MM_RULED = Math.max(1.6, 1.5);
+if (GEOMETRY.LAYER_RING_FLOOR_MM !== LAYER_RING_FLOOR_MM_RULED) throw new Error(`bloom-harness: the geometry's LAYER_RING_FLOOR_MM is ${GEOMETRY.LAYER_RING_FLOOR_MM}, not the ruled max(foot floor 1.6, overhang floor 1.5) = ${LAYER_RING_FLOOR_MM_RULED}`);
+/* THE WHOLE RING PLAN, RESTATED from the controls, the row's own `@scopes` and
+   the area rule's radius (`m.derivedRadius x spread`, which PC3 and S4 hold) —
+   never from footRing()'s ring records, which are what it is compared with.
+   `widths[L]` is the layer's own width or null (Z3 restates it and hands it
+   in). Per layer: the derived factor, the owned ring (asked, range-clamped,
+   floored), the final factor after THE PUSH, and whether it was pushed / held.
+     FLOOR  an owned ring under `FLOOR / R0live` builds at it; R0live is the
+            area rule at the ASKED sheet (R0 goes as sqrt(sheet), so on an
+            export-floored thin sheet it is R0 x sqrt(asked / built)).
+     GROW   the hub grows to the widest owned ring or owned-width ring past 1.
+     PUSH   where an owned RING grew it, every other layer owning no ring moves
+            out by the growth (factor + g - 1); one owning a ring is HELD. */
+/* A LAYER'S OWN WIDTH, RESTATED from the row's `@scopes` (the global plus the
+   layer's offset, clamped to the control's own bounds) or null — Z3's and the
+   ring plan's one statement of it */
+export function ownedWidthRestated(row, ui, m, L) {
+  const t = scopeOffsetsRestated(row, ui, m, L, 0);
+  if (!(t && t.owns && t.owns.petalWidth)) return null;
+  const bw = new Map(OVERRIDE_BOUNDS).get('petalWidth') || CONTROLS.find((c) => c.id === 'petalWidth');
+  return Math.min(bw.max, Math.max(bw.min, Number(ui.petalWidth) + t.offsets.petalWidth));
+}
+export function layerRingPlanRestated(row, ui, m, widths) {
+  const W = Number(ui.petalWidth), ls = Number(ui.layerSize), n = m.rings.length;
+  const R0 = m.derivedRadius * Number(ui.spread);
+  const tBuilt = m.rings[0].thickness, tAsked = Number(ui.sheetThickness);
+  const floorR0 = tAsked === tBuilt ? R0 : R0 * Math.sqrt(tAsked / tBuilt);
+  const floorFactor = LAYER_RING_FLOOR_MM_RULED / floorR0;
+  const layers = [];
+  for (let L = 0; L < n; L++) {
+    const ownW = widths ? widths[L] : null;
+    const fDerived = L === 0 ? 1 : ownW === null ? Math.pow(ls, L) : ownW / W;
+    const o = ownedRingRestated(row, ui, L);
+    const own = o ? { asked: o.asked, ranged: o.built, floored: o.built < floorFactor, built: o.built < floorFactor ? floorFactor : o.built } : null;
+    layers.push({ ownW, fDerived, own, f: own ? own.built : fDerived, pushed: false, pushHeld: false });
+  }
+  let grow = null;
+  layers.forEach((q, L) => { if ((q.ownW !== null || q.own) && q.f > (grow ? grow.f : 1)) grow = { f: q.f, L, by: q.own ? 'ring' : 'width' }; });
+  if (grow && grow.by === 'ring') layers.forEach((q, L) => {
+    if (L === grow.L) return;
+    if (q.own) { q.pushHeld = true; return; }
+    q.pushed = true; q.f = q.f + (grow.f - 1);
+  });
+  return { R0, floorFactor, floorMm: LAYER_RING_FLOOR_MM_RULED, grow, layers, hub: grow ? R0 * grow.f : R0 };
+}
+/* LR — THE RING PLAN AGAINST THE BUILD (Dec 14; rides in Z3, and
+   tools/verify-bloom-layer-ring.mjs is its must-fail). Pure.
+     LR0  the record: an owned ring's asked / built / floored as restated
+     LR1  THE FLOOR: every owned ring stands at or over the floor, and one
+          asked under it stands AT it (1e-9 mm)
+     LR2  THE PUSH: each layer's `pushed` / `pushHeld` is the restated one, both ways
+     LR3  every ring's radius is R0 x its restated final factor
+     LR4  the hub is R0 x the restated growth, and the record names that layer */
+export function layerRingClauses(m, ui, row, widths) {
+  const bad = [];
+  if (m.continuousMode || m.sphereMode || m.headAbsent) return bad;
+  const P = layerRingPlanRestated(row, ui, m, widths);
+  const near = (got, want, tol = 8 * Number.EPSILON * Math.max(1, P.R0)) => Math.abs(got - want) <= tol;
+  m.rings.forEach((r, L) => {
+    const q = P.layers[L], rec = r.ownRing || null;
+    if ((rec !== null) !== (q.own !== null)) { bad.push(`LR0: ring ${L} reports ${rec ? `owning ring ${rec.built}` : 'no ring of its own'}, the row's entries say ${q.own ? `it owns ${q.own.asked}` : 'none'}`); return; }
+    if (rec) {
+      if (rec.asked !== q.own.asked) bad.push(`LR0: ring ${L} reports its own ring asked ${rec.asked}, the row asks ${q.own.asked}`);
+      if ((rec.floored === true) !== q.own.floored) bad.push(`LR1: ring ${L} asks ${q.own.asked} of the hub ring against a floor of ${P.floorFactor.toFixed(4)} (${P.floorMm} mm on R0 ${P.R0.toFixed(3)}): restated ${q.own.floored ? 'FLOORED' : 'not floored'}, the record says ${rec.floored === true ? 'floored' : 'not floored'}`);
+      if (!q.own.floored && rec.built !== q.own.ranged) bad.push(`LR0: ring ${L} reports its own ring built ${rec.built}, restated ${q.own.ranged} (the range ${LAYER_RING_RANGE_RULED.join('-')})`);
+      if (!(r.radius >= P.floorMm - 1e-9)) bad.push(`LR1: ring ${L} is OWNED and stands at ${r.radius} mm, under the ${P.floorMm} mm floor (its feet cross the axis or the ring is narrower than a foot)`);
+      if (q.own.floored && !(Math.abs(r.radius - P.floorMm * (P.R0 / (P.floorMm / P.floorFactor))) <= 1e-9)) bad.push(`LR1: ring ${L} asked under the floor and stands at ${r.radius} mm, not at the floor's ${P.floorMm * (P.R0 / (P.floorMm / P.floorFactor))}`);
+    }
+    if ((r.pushed != null) !== q.pushed) bad.push(`LR2: ring ${L} ${r.pushed ? 'was PUSHED out with the rim' : 'was not pushed'}, restated ${q.pushed ? `pushed (layer ${P.grow.L + 1}'s owned ring grew the hub ${P.grow.f}x and this layer owns no ring)` : `not pushed (${P.grow ? (P.grow.by === 'width' ? 'the hub grew for an owned WIDTH' : L === P.grow.L ? 'this layer grew the hub' : 'this layer owns its ring') : 'no hub growth'})`}`);
+    if ((r.pushHeld === true) !== q.pushHeld) bad.push(`LR2: ring ${L} reports pushHeld ${r.pushHeld === true}, restated ${q.pushHeld}`);
+    if (!(q.own && q.own.floored) && !near(r.radius, P.R0 * q.f)) bad.push(`LR3: ring ${L} sits at ${r.radius} mm, restated R0 ${P.R0} x ${q.f} = ${P.R0 * q.f}${q.pushed ? ' (pushed with the rim)' : ''}`);
+  });
+  if (!near(m.hubRadius, P.hub)) bad.push(`LR4: the hub's radius is ${m.hubRadius} mm, restated ${P.hub} (${P.grow ? `R0 ${P.R0} x layer ${P.grow.L + 1}'s ${P.grow.f}` : 'R0, nothing past it'})`);
+  const g = m.hubGrowth || null;
+  if ((g !== null) !== (P.grow !== null)) bad.push(`LR4: the hub reports ${g ? `growing for layer ${g.layer + 1}` : 'no growth'}, restated ${P.grow ? `layer ${P.grow.L + 1} grows it ${P.grow.f}x` : 'none'}`);
+  else if (g && (g.layer !== P.grow.L || g.by !== P.grow.by)) bad.push(`LR4: the hub grew for layer ${g.layer + 1} by its ${g.by}, restated layer ${P.grow.L + 1} by its ${P.grow.by}`);
+  return bad;
 }
 /* A LAYER'S OWN PETAL COUNT, RESTATED (Nov 8 — option A of §18): the range is
    Petals' own 3-40, PROPOSED (the geometry's LAYER_PETAL_COUNT_RANGE, held equal
@@ -5023,13 +5108,17 @@ export async function junctionAssertions(page, row) {
        to IT (the clause below, with layer 0 as the layer named) */
     const own0 = L === 0 && !sphere ? ownedRingRestated(row, ui0, 0) : null;
     if (own0 && own0.built < 1 && !(r.radius < hub.radius)) bad.push(`J2: layer 1 owns ring ${own0.built} of the hub ring, yet ring 0 is at ${r.radius} against a hub of ${hub.radius}`);
+    /* Dec 14: where an owned RING grew the hub, an unowned layer 1 is PUSHED
+       out with the rim and sits ON the grown one (LR2 / LR3 restate it) */
+    const pushed0 = !sphere && grownBy && grownBy.by === 'ring' && grownBy.layer !== 0 && !own0;
+    if (L === 0 && pushed0 && r.radius !== hub.radius) bad.push(`J2: an owned ring grew the hub and layer 1 owns none, so it rides the rim — yet ring 0 is at ${r.radius} against a hub of ${hub.radius}`);
     if (L === 0 && !sphere && !grownBy && !own0 && r.radius !== hub.radius) {
       bad.push(`J2: ring 0 radius ${r.radius} is not the hub radius ${hub.radius} — they are one quantity and something has produced a second`);
     }
     if (!sphere && grownBy && L === grownBy.layer && r.radius !== hub.radius) {
       bad.push(`J2: the hub grew for ring ${L} (to ${grownBy.toMm} mm) but that ring sits at ${r.radius} and the hub at ${hub.radius} — two owners for the rim`);
     }
-    if (!sphere && grownBy && grownBy.layer !== 0 && L === 0 && !(r.radius < hub.radius)) {
+    if (!sphere && grownBy && grownBy.layer !== 0 && L === 0 && !pushed0 && !(r.radius < hub.radius)) {
       bad.push(`J2: the hub reports growing for ring ${grownBy.layer}, yet ring 0 is at ${r.radius} against a hub of ${hub.radius} — nothing grew`);
     }
     /* J3 — THE FOOT REACHES THE HUB. THIS IS THE ONE THE VOXEL GATE CANNOT
@@ -7814,16 +7903,14 @@ export async function zygoAssertions(page, row) {
   if (!cont && !m.sphereMode) {
     const W = Number(ui.petalWidth), del = Number(ui.footDelicacy), ls = Number(ui.layerSize);
     const bw = new Map(OVERRIDE_BOUNDS).get('petalWidth') || CONTROLS.find((c) => c.id === 'petalWidth');
-    /* R0 is ring 0 — the area rule places it and J2 pins it — UNLESS layer 1
-       owns its ring (#495), when ring 0 is that fraction of R0: undone here by
-       the restated fraction, never read off the hub's own `ringR0` */
-    const own0 = ownedRingRestated(row, ui, 0);
-    const R0 = own0 ? rings[0].radius / own0.built : rings[0].radius;
-    let grow = { f: 1, L: -1 };
-    if (own0 && own0.built > 1) grow = { f: own0.built, L: 0 };
+    /* R0 IS THE AREA RULE'S (`m.derivedRadius x spread`, PC3 / S4's): ring 0 no
+       longer names it — layer 1 may own its ring (#495), be floored, or be
+       pushed out with a grown rim (Dec 14). The ring plan is restated whole in
+       `layerRingPlanRestated` and held by the LR clauses below. */
+    const widths = [];
     rings.forEach((r, L) => {
-      const t = scopeOffsetsRestated(row, ui, m, L, 0);
-      const ownW = t && t.owns && t.owns.petalWidth ? Math.min(bw.max, Math.max(bw.min, W + t.offsets.petalWidth)) : null;
+      const ownW = ownedWidthRestated(row, ui, m, L);
+      widths.push(ownW);
       const scale = Math.pow(ls, L);
       /* (root support: the asked foot, floored, then capped at the arc it owns
          on its ring — `footCapRestated`, the FC clause's own law) */
@@ -7832,30 +7919,15 @@ export async function zygoAssertions(page, row) {
       const wantW = footCapRestated(askedW, footCapRadiusRestated(r, ui), footSpanRestated(ui, ownC ? ownC.built : null)).width;
       if (!near(r.width, wantW, ownW ?? W)) bad.push(`Z3: ring ${L}'s foot is ${r.width} mm across, restated ${wantW} from ${ownW === null ? `the ramp (Petal width ${W} x ${scale})` : `the layer's own width ${ownW}`} x 0.4 x Foot delicacy ${del}, capped at the ring's own room — the foot did not follow ${ownW === null ? 'the ramp' : 'its own width'}`);
       if ((r.ownWidth ?? null) !== ownW) bad.push(`Z3: ring ${L} reports its own width ${JSON.stringify(r.ownWidth ?? null)}, the row's entries say ${JSON.stringify(ownW)}`);
-      /* #495: A RING THE LAYER OWNS replaces the derived one, layer 1's
-         included; the record must say so both ways */
-      const ownR = ownedRingRestated(row, ui, L);
-      const rec = r.ownRing || null;
-      if ((rec !== null) !== (ownR !== null)) bad.push(`Z3: ring ${L} reports ${rec ? `owning ring ${rec.built}` : 'no ring of its own'}, the row's entries say ${ownR ? `it owns ${ownR.asked}` : 'none'}`);
-      else if (rec && (rec.asked !== ownR.asked || rec.built !== ownR.built)) bad.push(`Z3: ring ${L} reports its own ring asked ${rec.asked} / built ${rec.built}, restated ${ownR.asked} / ${ownR.built} (the range ${LAYER_RING_RANGE_RULED.join('-')})`);
-      if (L === 0 && !ownR) return;
-      const fDerived = L === 0 ? 1 : ownW === null ? scale : ownW / W;
-      const f = ownR ? ownR.built : fDerived;
-      if (r.derivedRingFactor !== undefined && r.derivedRingFactor !== null && !near(r.derivedRingFactor * R0, fDerived * R0, R0)) bad.push(`Z3: ring ${L} reports its derived ring ${r.derivedRingFactor}, restated ${fDerived}`);
-      if (L > 0 && !near(r.radius, R0 * f, R0)) bad.push(`Z3: ring ${L} sits at ${r.radius} mm, restated R0 ${R0} x ${f} = ${R0 * f} — the ring did not follow ${ownR ? 'its own ring' : ownW === null ? 'the ramp' : 'its own width'}`);
-      if (L > 0 && (ownW !== null || ownR) && f > grow.f) grow = { f, L };
     });
-    /* THE HUB GROWS TO THE WIDEST OWNED RING PAST RING 0 (Eva's ruling, Oct 16:
-       "grow the hub instead of holding the ring at the rim"), restated from the
-       same controls and entries: the hub is R0 x that ring's factor, and the
-       record names that layer — a biconditional, so a hub that grew with no
-       owned ring past the rim, or held the ring instead of growing, both fire.
-       R0 here is ring 0, which the area rule places and J2 pins. */
-    const wantHub = grow.L >= 0 ? R0 * grow.f : R0;
-    if (!near(m.hubRadius, wantHub, R0)) bad.push(`Z3: the hub's radius is ${m.hubRadius} mm, restated ${wantHub} (${grow.L >= 0 ? `R0 ${R0} x layer ${grow.L + 1}'s own ${grow.f}` : 'R0, no owned ring past it'}) — ${grow.L >= 0 ? 'the hub did not grow to the widest owned ring' : 'the hub moved with no owned ring past the rim'}`);
-    const g = m.hubGrowth || null;
-    if ((g !== null) !== (grow.L >= 0)) bad.push(`Z3: the hub reports ${g ? `growing for layer ${g.layer + 1}` : 'no growth'}, but the row's own widths say ${grow.L >= 0 ? `layer ${grow.L + 1} owns ${grow.f}x Petal width` : 'no layer owns a width past Petal width'}`);
-    else if (g && g.layer !== grow.L) bad.push(`Z3: the hub grew for layer ${g.layer + 1}, the widest owned ring is layer ${grow.L + 1}'s`);
+    const R0 = m.derivedRadius * Number(ui.spread);
+    const plan = layerRingPlanRestated(row, ui, m, widths);
+    rings.forEach((r, L) => {
+      if (r.derivedRingFactor !== undefined && r.derivedRingFactor !== null && !near(r.derivedRingFactor * R0, plan.layers[L].fDerived * R0, R0)) bad.push(`Z3: ring ${L} reports its derived ring ${r.derivedRingFactor}, restated ${plan.layers[L].fDerived}`);
+    });
+    /* THE RING ITSELF, THE FLOOR, THE PUSH AND THE HUB'S GROWTH (Oct 16, Nov 5,
+       Dec 14) — the LR clauses, reported under Z3 where they ride */
+    for (const x of layerRingClauses(m, ui, row, widths)) bad.push(`Z3 / ${x}`);
   }
 
   /* Z4 — THE MIRROR, on the FAN (the only placement whose scopes are pairs).
