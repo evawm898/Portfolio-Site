@@ -7436,7 +7436,7 @@ the ray-tip comparison sheet; read `docs/bloom-umbel-hubs-outcome.md` §1 and §
   raceme's); **the hold is tested against the DRAWN CHORDS, not the law's curve** (a chord lies
   inside the arc — the geometry's `holds` and `umbelSwellingExpected` both); the two-floret umbel,
   the two-ray mopheads and the SPHERE-floret umbel are declared at 0 (the converging roots); the
-  refused texture-cap row re-records 1,873,730 → 1,873,538.
+  refused texture-cap row re-records 1,873,730 → 1,873,538 **[Dec 15 audit: stale — #483 (`07c2997`) redefined the row to a heavier state under the 2,000,000 cap; `EXPORT_REFUSED_XFAIL` holds 2,224,952, which XR1 holds in CI; read from the list, not built on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'texture-cap'`]**.
 
 **ORGANIC VARIANCE, BUILD 1 OF 3 — THE SIZE FIELD IS A PER-SLOT FACTOR ON THE EMITTED AZIMUTH,
 AMOUNT 0 IS A NULL RECORD, AND THE TOLD FLAG SHIPS ON EVERY BUILD** (Eva's rulings §9 of
