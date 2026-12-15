@@ -53,7 +53,7 @@ const SCOPE = [
   'verify-bloom-hole-rim', 'verify-bloom-infill-budget', 'verify-bloom-infill-margin', 'verify-bloom-leaf-decoupled',
   'verify-bloom-photo-subset', 'verify-bloom-rim-arc', 'verify-bloom-rim-owner', 'verify-bloom-sepal-decoupled',
   'verify-bloom-stem-channel', 'verify-bloom-stem-cut', 'verify-bloom-stem-nodes', 'verify-bloom-surface-offstation',
-  'verify-bloom-tube',
+  'verify-bloom-tube', 'verify-bloom-layer-ring',
   /* had a helper of their own before */
   'verify-bloom-export', 'verify-bloom-connectedness', 'verify-bloom-frozen-bytes', 'bloom-combination-gate',
 ];

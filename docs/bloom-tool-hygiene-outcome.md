@@ -16,7 +16,7 @@ report, and the end is where the verdict is. It happened on #220 and on #620.
 - **One helper: `tools/bloom-exit.mjs`.** `flushAndExit(code)` waits until stdout and stderr have
   handed over everything they hold, then exits. Its header says what it does not cover (a crash, a
   kill, a reader that stops reading, a child's output, the order of stdout against stderr).
-- **37 tools import it.** Every `process.exit(` in them became `await flushAndExit(`. None was left
+- **38 tools import it** (37, plus `verify-bloom-layer-ring` from #633). Every `process.exit(` in them became `await flushAndExit(`. None was left
   bare. The four tools that had a copy of the helper now import the shared one.
   `verify-bloom-frozen-bytes.mjs` still re-exports it.
 - **Verdict last.** Where a FAIL verdict was followed by a list of findings, the verdict is now
@@ -56,7 +56,7 @@ Measured on `main` before this change:
 
 | Check | Result |
 |---|---|
-| E1 static, 37 tools | 164 calls of `flushAndExit`, 0 bare exits, 0 findings. The check's own four fixtures behave. |
+| E1 static, 38 tools | 165 calls of `flushAndExit`, 0 bare exits, 0 findings. The check's own four fixtures behave. |
 | E2 helper, 200,001 lines + verdict through `\| (sleep 2; cat)` | 200,002 of 200,002 lines, 12,488,972 bytes, exit code kept, verdict printed |
 | E3 must-fail, same fixture with a bare `process.exit()` | 1,087 of 200,002 lines, 65,200 bytes, verdict lost |
 

@@ -610,7 +610,7 @@ real pipe. And `ALL MAX`, which no STL gate can read (export-refused), has its c
 `bloom-allmax-census.yml` (`bloom-xfail-magnitudes --include-refused --only '^ALL MAX$' --plant`, X1 exact both ways).
 `docs/bloom-small-fix-bundle-outcome.md` §1–§2]**
 **[Dec 15, tool hygiene: every bloom tool on that bundle's list exits through ONE helper,
-`flushAndExit(code)` in `tools/bloom-exit.mjs` (drain stdout and stderr, then exit). 37 tools import it; none keeps a
+`flushAndExit(code)` in `tools/bloom-exit.mjs` (drain stdout and stderr, then exit). 38 tools import it; none keeps a
 copy or a bare `process.exit(`. A new bloom tool that prints a long report must exit the same way
 (`await flushAndExit(code)`), and should repeat its verdict as its last line. `node tools/verify-bloom-exit.mjs` is the
 check (`--tools` runs ten Node-only tools to a file and through a slow pipe); it is not in CI. A bare exit that must stay
