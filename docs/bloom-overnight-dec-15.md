@@ -14,7 +14,7 @@ this file where they disagree.
 
 | # | item | status | branch | PR | last head | NEXT ACTION |
 |---|------|--------|--------|----|-----------|-------------|
-| 1 | Layer ring (floor, push) | PR OPEN (draft; push 1 of 2 used) | claude/layer-ring-floor-push | #633 | ad15515 | poll CI on ad15515 (`gh api repos/evawm898/portfolio-site/commits/<sha>/check-runs`); when all green read the byte-gate verdict's PASS line in the bloom-frozen-bytes log, check main has not moved (else verify file by file), mark ready, squash-merge. If red: one fix push only. |
+| 1 | Layer ring (floor, push) | PR OPEN (draft; push 1 of 2 used; CI on ad15515 RED on ONE job, all else green) | claude/layer-ring-floor-push | #633 | ad15515 | the red job is bloom-panel `verify`, step "design-file gate must fail": the photo-subset validator's negative control moved the NEW fixture RING_FLOORED on five mutants whose claim lists did not name it (nothing else moved, nothing missing). Fix = add those names in tools/verify-bloom-photo-subset.mjs (done locally, uncommitted unless `git log` shows it), run `node tools/verify-bloom-photo-subset.mjs --negative-control` locally to PASS, commit, push (push 2 of 2, the last). Then poll CI on the new head; all green + byte-gate PASS line read + verify against main (a8fdb8a: CLAUDE.md three-way) → ready, squash-merge. If red again: leave draft with diagnosis, PARK. |
 | 2 | Tool hygiene (flushAndExit) | IN PROGRESS: done locally as 4a3741e in the session worktree, NOT pushed (shares tool files with item 1) | claude/tool-hygiene-flush | – | – (not on remote) | after #633 merges: merge origin/main into the branch, resolve, convert the new tools/verify-bloom-layer-ring.mjs too, run `node tools/verify-bloom-exit.mjs --tools`, push, open PR. If the worktree is gone, redo from the queue brief. |
 | 3 | Written-figure audit | IN PROGRESS (delegated, local worktree; nothing pushed yet) | claude/written-figure-audit | – | – | review commits, push, open PR after item 1/2 merge (CLAUDE.md overlaps) |
 | 4 | Page health audit | IN PROGRESS (delegated, local worktree; nothing pushed yet) | claude/page-health-audit | – | – | review the local commits, push, open PR; if no branch on the remote, restart from the queue brief |
@@ -71,3 +71,6 @@ this file where they disagree.
 - 05:40 item 1 PR #633 opened at ad15515 (auto-subscription removed). Item 2 finished locally (41 files, proof tool PASS), held behind #633.
 - 05:42 items 4, 5, 6 started in local worktrees.
 - 05:58 item 7 started. #633 CI running on ad15515, no failure at 05:55.
+- ~06:00–10:00 **USAGE LIMIT HIT (2)**: stopped the session and the agents for items 3–7 mid-flight; work on disk.
+- 10:28 RESUME 2. New wake-up `trig_018GXFc8eJs24Y9mUtHpmp3E` at 15:44 UTC. Auto-subscription to #633 removed again. Agents for items 3–7 resumed.
+- 10:30 #633 CI on ad15515: everything green (byte gate, export shards, connectedness, apex sweep, mobile, palette) except bloom-panel `verify`: my new fixture RING_FLOORED was missing from five mutants' claim lists in the photo-subset validator (a gate bookkeeping miss, not geometry). Fix in hand; one push left.
