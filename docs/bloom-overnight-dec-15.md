@@ -20,7 +20,7 @@ this file where they disagree.
 | 4 | Page health audit | IN PROGRESS (delegated, local worktree; nothing pushed yet) | claude/page-health-audit | – | – | review the local commits, push, open PR; if no branch on the remote, restart from the queue brief |
 | 5 | Coupon v2 | IN PROGRESS (delegated, local worktree; nothing pushed yet) | claude/print-coupon-v2 | – | – | review the local commits, push, open PR; if no branch on the remote, restart from the queue brief |
 | 6 | Branching hydrangea discovery | IN PROGRESS (delegated, local worktree; nothing pushed yet) | claude/hydrangea-branching-discovery | – | – | review the local commits, push, open PR; if no branch on the remote, restart from the queue brief |
-| 7 | Leaf shape discovery | NOT STARTED | – | – | – | – |
+| 7 | Leaf shape discovery | IN PROGRESS (delegated, local worktree; nothing pushed yet) | claude/leaf-shape-discovery | – | – | review the local commits, push, open PR; if no branch on the remote, restart from the queue brief |
 | 8 | Photo-to-bloom runbook | MERGED a8fdb8a | claude/photo-runbook | #632 | 7d0d5ff | none (branch safe to delete) |
 
 ## Item 1 notes (live)
@@ -70,3 +70,4 @@ this file where they disagree.
 - 05:15 items 2 and 3 resumed in their worktrees.
 - 05:40 item 1 PR #633 opened at ad15515 (auto-subscription removed). Item 2 finished locally (41 files, proof tool PASS), held behind #633.
 - 05:42 items 4, 5, 6 started in local worktrees.
+- 05:58 item 7 started. #633 CI running on ad15515, no failure at 05:55.
