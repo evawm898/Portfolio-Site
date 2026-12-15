@@ -16,7 +16,9 @@ report, and the end is where the verdict is. It happened on #220 and on #620.
 - **One helper: `tools/bloom-exit.mjs`.** `flushAndExit(code)` waits until stdout and stderr have
   handed over everything they hold, then exits. Its header says what it does not cover (a crash, a
   kill, a reader that stops reading, a child's output, the order of stdout against stderr).
-- **38 tools import it** (37, plus `verify-bloom-layer-ring` from #633). Every `process.exit(` in them became `await flushAndExit(`. None was left
+- **37 tools import it** (36, plus `verify-bloom-layer-ring` from #633). `bloom-self-intersection.mjs` was converted and then
+  taken back out: any PR that changes it runs the census gate's CA5 scope check (`bloom-export-watertight.yml`), which fails
+  when the PR changes anything outside the census allowlist. It still has 4 bare exits; convert it in a PR of its own. Every `process.exit(` in them became `await flushAndExit(`. None was left
   bare. The four tools that had a copy of the helper now import the shared one.
   `verify-bloom-frozen-bytes.mjs` still re-exports it.
 - **Verdict last.** Where a FAIL verdict was followed by a list of findings, the verdict is now
@@ -56,7 +58,7 @@ Measured on `main` before this change:
 
 | Check | Result |
 |---|---|
-| E1 static, 38 tools | 165 calls of `flushAndExit`, 0 bare exits, 0 findings. The check's own four fixtures behave. |
+| E1 static, 37 tools | 161 calls of `flushAndExit`, 0 bare exits, 0 findings. The check's own four fixtures behave. |
 | E2 helper, 200,001 lines + verdict through `\| (sleep 2; cat)` | 200,002 of 200,002 lines, 12,488,972 bytes, exit code kept, verdict printed |
 | E3 must-fail, same fixture with a bare `process.exit()` | 1,087 of 200,002 lines, 65,200 bytes, verdict lost |
 
@@ -106,7 +108,7 @@ not show the drain. E2 and E3 show the drain.
 | `bloom-photo-census` | 2 | no, measured | run to a file |
 | `bloom-plan-coverage` | 1 | no, reasoned | static + helper proof; not run: browser |
 | `bloom-sagitta` | 1 | no, reasoned | static + helper proof; not run: browser |
-| `bloom-self-intersection` | 4 | no, measured | run to a file |
+| `bloom-self-intersection` | 4 | no, measured | NOT converted (CA5 scope; see above) |
 | `bloom-solid-angle-coverage` | 3 | no, reasoned | static + helper proof; not run: browser |
 | `verify-bloom-arc-stability` | 4 | no, measured (4,361 B) | slow pipe |
 | `verify-bloom-defaults-bar` | 1 | not measured | started only: still running, exit code not seen, when stopped at 400 s (it spawns other gates); `node --check` |
