@@ -810,9 +810,11 @@ PAGE; CONFIDENCES LIVE IN A SIDECAR** (photo-to-bloom S1, Nov 3 — Eva's ruling
 route (as)).
 - A layer entry's `values.layerRing` REPLACES the derived ring (the ramp's, or an owned width's). It is footRing()'s, never a
   petal's: an entry owning only a ring reaches no petal. Absent, `ringFactor` is the old double by branch.
-- Past 1 the HUB GROWS to it (Oct 16), layer 1 included. Other layers keep the area rule's place: they shift only for an owned
-  WIDTH. Flagged against the brief's "(other layers shift outward)".
-- The range 0.10-2.00 is PROPOSED and flagged. It is clamped and told (asked vs built on the control and on a `LAYER RINGS`
+- Past 1 the HUB GROWS to it (Oct 16), layer 1 included. ~~Other layers keep the area rule's place: they shift only for an owned
+  WIDTH.~~ **[Dec 14: SUPERSEDED where an owned RING grows the hub — the layers owning no ring move out with the rim; the
+  block below.]**
+- The range 0.10-2.00 is **RULED (Eva, Dec 14)**: the maximum stays 2.00, the slider's 0.10 is kept, and the minimum that
+  binds is DERIVED (the block below). It is clamped and told (asked vs built on the control and on a `LAYER RINGS`
   line); a file keeps the asked value.
 - The `Layer ring` control is greyed with no layer picked. Picked, it shows the DERIVED ring until dragged; a drag back to the
   derived step prunes the entry.
@@ -821,6 +823,24 @@ route (as)).
   route (as) with four mutants (THIRTY-SIX routes).
 - Sheet: `node tools/shot-bloom-layer-ring.mjs docs/img/layer-ring-495.png --base <wt>`. The lotus with owned rings 0.64 / 0.51
   reads body h:w 1.161 -> 1.444.
+
+**THE LAYER RING HAS A DERIVED FLOOR, AND AN OWNED RING THAT GROWS THE HUB PUSHES THE OTHER LAYERS OUT WITH THE RIM**
+(Eva's rulings of Dec 14 from `docs/img/layer-ring-extremes.png` — read `docs/bloom-layer-ring-outcome.md` before touching
+`LAYER_RING_FLOOR_MM`, `FOOT_OVERHANG_MIN_MM`, `r0AtThickness`, `ringFloorFactor`, the push block after `hubGrowth`,
+`layerRingPlanRestated`, `layerRingClauses` (LR0–LR4) or `tools/verify-bloom-layer-ring.mjs`).
+- **The floor** is the smallest ring on which the layer's feet do not cross the axis and the ring is not narrower than a
+  foot: `max(FOOT_MIN_WIDTH_MM, FOOT_OVERHANG_MIN_MM)` = 1.60 mm, a length. As a fraction it is 0.181 on the default bloom
+  (R0 8.84 mm) and 0.099 on lotus v12 (R0 16.12). A ring a layer OWNS and asks under it builds AT it, told
+  (`ownRing.floored`, asked vs built; the slider and the file keep the asked value). A DERIVED ring is never floored (the
+  Sep 3 depth ruling stands). The fraction is taken on the LIVE sheet's R0 in both modes, so the modes floor the same rings.
+- **The push:** where an owned RING grew the hub, every other layer that owns no ring moves out by the growth, keeping its
+  spacing from the rim (`f + (g − 1)`, `ring.pushed`). A layer that OWNS its ring is held (`ring.pushHeld`) — **OPEN, Eva's
+  to rule; do not decide it.** A hub grown for an owned WIDTH pushes nothing (Oct 16, unchanged).
+- LR0–LR4 ride in Z3 (both STL gates); the must-fail is the Node tool (13 states in both modes, 7 witnessed mutants),
+  spawned by the defaults bar. Bytes: `FROZEN_BYTE_MOVERS.phase96` `ring-floor-push`, 6 of the 14 phase96 rows naming
+  `layerRing`. No matrix row was added, so no phase is owed; the live label "layers 1 and 2 keep their places" on the
+  1.30 hub-growth row is stale and is renamed with the next phase.
+- Sheet: `node tools/shot-bloom-layer-ring-extremes.mjs docs/img/layer-ring-extremes-built.png`.
 
 **A LAYER OWNS ITS PETAL COUNT UNDER PER-LAYER VALUES — AN OWNED VALUE THAT REPLACES THE GLOBAL, THE LAYER PHASE INACTIVE
 BETWEEN DIFFERING COUNTS, THE SEPALS ON THE OUTER WHORL'S COUNT** (option A of §18, Eva's rulings of Nov 8 — read §18.6

@@ -1914,10 +1914,13 @@ function layerRingFmt(v, ui, shown) {
   let t = `${f.toFixed(2)}x the hub ring = ${(R0 * f).toFixed(2)} mm`;
   if (p.own) {
     t += ` — ${p.name}'s OWN ring`;
-    if (p.own.clamped) t += ` · asked ${Number(p.own.asked).toFixed(2)}x, built ${p.own.built.toFixed(2)}x (CLAMPED to ${LAYER_RING_RANGE[0].toFixed(2)}-${LAYER_RING_RANGE[1].toFixed(2)})`;
+    if (p.own.floored) t += ` · asked ${Number(p.own.asked).toFixed(2)}x, built ${p.own.built.toFixed(3)}x (FLOORED: the smallest ring this layer's feet fit is ${p.own.floorMm.toFixed(2)} mm — under it they cross the axis or the ring is narrower than a foot)`;
+    if (p.own.clamped) t += p.own.floored ? '' : ` · asked ${Number(p.own.asked).toFixed(2)}x, built ${p.own.built.toFixed(2)}x (CLAMPED to ${LAYER_RING_RANGE[0].toFixed(2)}-${LAYER_RING_RANGE[1].toFixed(2)})`;
   } else {
     t += ` — DERIVED (${p.ownWidth ? 'from its own width' : p.layer === 0 ? 'the rim' : 'the Shrink ramp'})${p.derived < LAYER_RING_RANGE[0] ? ` · under the slider's ${LAYER_RING_RANGE[0].toFixed(2)}, which cannot show it` : ''}; drag to give ${p.name} its own`;
+    if (p.pushed) t += ` · moved OUT WITH THE RIM (${p.pushed.from.toFixed(2)}x -> ${p.pushed.to.toFixed(2)}x): another layer's ring grew the hub`;
   }
+  if (p.pushHeld) t += ' · another layer\'s ring grew the hub past this one; it owns its ring, so it stays where it was asked';
   if (p.grew) t += ` · the HUB GREW ${p.grew.fromMm.toFixed(2)} -> ${p.grew.toMm.toFixed(2)} mm to fit it`;
   return t;
 }
@@ -3895,8 +3898,11 @@ export const CONTROLS = [
      layer picked the page greys it and says so. Its whole-bloom value is never
      read (the geometry reads `values.layerRing` off a layer entry and nothing
      else), so it stays at its default and a saved file carries it inert.
-     The range is the geometry's, imported (Q6) — PROPOSED, for Eva's ruling
-     from the sheet. Past 1 the hub grows to the ring (Oct 16). */
+     The range is the geometry's, imported (Q6) — RULED (Eva, Dec 14): the
+     maximum stays 2.00, the slider's 0.10 is kept, and what binds below is the
+     DERIVED floor (the smallest ring the layer's feet fit, told asked vs
+     built). Past 1 the hub grows to the ring (Oct 16) and the layers owning no
+     ring move out with the rim (Dec 14). */
   { id: 'layerRing', section: 'arrangement', kind: 'slider', min: LAYER_RING_RANGE[0], max: LAYER_RING_RANGE[1], step: LAYER_RING_STEP, default: 1,
     label: 'Layer ring', fmt: layerRingFmt, tier: 'standard', role: 'arrangement',
     visibleWhen: { all: [{ ref: 'scopeLayersLive' }, { ref: 'headPresent' }] } },
