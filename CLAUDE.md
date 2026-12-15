@@ -6067,7 +6067,7 @@ EXPORTS matters exactly as much as failing if it refuses wrongly**, because eith
 nobody asked for. The reference has a different owner from the quantity (the fourth durable
 rule): the refusal is read off the APP's own read-out, the count is cross-checked against the
 BUILDER's tally through `__bloomMetrics()`, and neither the budget nor the count is restated
-in the harness. `EXPORT_REFUSED_XFAIL` carries one entry, one row, one number, the
+in the harness. `EXPORT_REFUSED_XFAIL` carries one entry, one row, one number **[Dec 15 audit: stale — it holds 2 entries: `ALL MAX` and the texture-cap refusal row on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'EXPORT_REFUSED'`]**, the
 `SELF_INTERSECTION_XFAIL` shape; like that list it does not gate MAGNITUDE **[Oct 5 docs sweep: #246 answered #213 (the list gating magnitude): X1 now holds every declared self-intersection row to its pair count exactly and its worst span within ±5e-5 mm, and XR1 holds the refused row's triangle count exactly (the xfail-magnitudes block near the top of this file). True when written; #302 item 6]**, and for the same
 reason. **THE THREE OBVIOUS ANSWERS WERE ALL REFUSED AND EACH IS WORTH NOT RE-PROPOSING:**
 raising the budget is a guard tuned to the thing it guards against (and 115 MiB is a file no
