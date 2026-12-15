@@ -14,8 +14,8 @@ this file where they disagree.
 
 | # | item | status | branch | PR | last head | NEXT ACTION |
 |---|------|--------|--------|----|-----------|-------------|
-| 1 | Layer ring (floor, push) | PR OPEN (draft; BOTH pushes used) | claude/layer-ring-floor-push | #633 | 730d0a4 | poll CI on 730d0a4 (`gh api repos/evawm898/portfolio-site/commits/730d0a4/check-runs?per_page=100`). All green + the bloom-frozen-bytes verdict PASS line read on THIS head + main unmoved since the merge (else verify file by file; CLAUDE.md three-way) → ready_for_review, squash-merge. If ANY job is red: no more pushes — leave the draft with a diagnosis comment in this ledger and PARK. |
-| 2 | Tool hygiene (flushAndExit) | IN PROGRESS: done locally (5b16c5a in the session worktree, already merged with #633's branch and re-checked: `verify-bloom-exit` PASS, 38 tools); NOT pushed | claude/tool-hygiene-flush | – | – (not on remote) | when #633 is MERGED: `git merge origin/main` in the worktree, `node tools/verify-bloom-exit.mjs` PASS, push, open draft PR, unsubscribe, poll, read byte-gate PASS, merge. If #633 is PARKED instead: PARK this too (it is built on #633). If the worktree is gone: PARK. |
+| 1 | Layer ring (floor, push) | MERGED 6318bcb | claude/layer-ring-floor-push | #633 | 730d0a4 | none (branch safe to delete) |
+| 2 | Tool hygiene (flushAndExit) | PR OPEN (draft; push 1 of 2 used) | claude/tool-hygiene-flush | #635 | 04673a5 | poll CI on 04673a5; all green + byte-gate PASS line read (expect 0 movers beyond the declared ones) + main unmoved (else verify file by file) → ready_for_review, squash-merge. Red: one fix push only, then PARK as draft with a diagnosis. |
 | 3 | Written-figure audit | IN PROGRESS: done locally (32 commits; already merged with items 1+2 locally; `bloom-written-figures` exits 0); NOT pushed | claude/written-figure-audit | – | – (not on remote) | when item 2 is MERGED: merge origin/main, rerun `node tools/bloom-written-figures.mjs` (exit 0), push, draft PR, poll, merge. If item 2 is parked, rebase the plan onto main without it. If the worktree is gone: PARK. |
 | 4 | Page health audit | PARKED (usage limits: three hits; WIP pushed, unreviewed, ungated, no PR) | claude/page-health-audit | – | 730f929 | none this run. WIP = tools/bloom-page-health.mjs (the audit tool) + one registry wording fix + a panel-gate anchor. Morning question: restart as its own session? |
 | 5 | Coupon v2 | PARKED (usage limits; WIP pushed, unreviewed, no PR) | claude/print-coupon-v2 | – | f125f92 | none this run. WIP = tools/bloom-print-coupon-v2.mjs only (no doc, no results template). |
@@ -92,6 +92,7 @@ Still open from the state of play §4b (numbers are that list's):
 ## Branches safe to delete (nothing deleted)
 
 - `claude/photo-runbook` (merged as a8fdb8a).
+- `claude/layer-ring-floor-push` (merged as 6318bcb).
 - (others are added here as their PRs merge)
 
 ## Usage limits
@@ -123,3 +124,5 @@ Three hits, three resumes so far.
 - 15:45 item 3 finished locally: 108 written figures checked, 79 still true, 29 stale (27 corrected one commit each, 2 already noted Dec 14), 4 classes not measurable in Node. Most stale figures are percentages of the old 1,500,000 budget. No CI-held magnitude was wrong. #106 and #108 are both still live. Infill estimator vs I1 described in docs/bloom-written-figure-audit.md (flat plans agree to 0.04 mm; curved plans differ −4.87..+0.38 mm; tightest kept hole 1.5012 mm).
 - 16:37 item 1: fix verified locally (`verify-bloom-photo-subset --negative-control`: all five previously failing mutants ok), origin/main merged in (clean), pushed as 730d0a4 — the second and last push for #633.
 - 17:00 items 2 and 3 staged locally on top of #633 (clean merges, their own checks pass). #633 CI on 730d0a4 running, no failure so far.
+- 20:05 **item 1 MERGED as 6318bcb** (#633). CI on 730d0a4 all green (53 success, 3 neutral Netlify); byte-gate verdict read on that head: "PASS — every one of the 1685 rows of phase96 built bit-identical to its base, or moved as declared."; main (50bc4df) was already merged into the head, so the merged tree is identical to the tested head (same tree hash af37502).
+- 20:10 item 2: merged main in (one add/add conflict on tools/verify-bloom-layer-ring.mjs: took main's file and re-applied the one-line conversion), `verify-bloom-exit` PASS (38 tools), PR #635 opened at 04673a5, auto-subscription removed. Note: a chained command pushed the branch once at 5b16c5a before the PR existed (no PR, no CI ran on it); the push that opened the PR is counted as push 1.
