@@ -6914,7 +6914,7 @@ SLIDER STEP CLEAR OF A HOLE-COUNT EDGE** (18 holes up to 1.585, 20 from 1.586; t
 reshuffle is nearer than 1.14 / 2.38. **THE LAW LEAVING 1 EXPOSED A PRE-EXISTING DISAGREEMENT** between
 the builder's bar estimator (`infillWidthMm` on the metric field) and I1's on-object width: `ALL FORM
 MAX` keeps a 1.4799 mm hole against the 1.50 bar (1.4034 with the law ALONE moved), declared in
-`I1_XFAIL` both ways — the builder's estimator is the fix and is its own change. **The law at 0.30 also
+`I1_XFAIL` both ways **[Dec 15 audit: stale — `I1_XFAIL` is empty, 0 entries, since the fold limit (#424, `31b89e7`): the row's narrowest kept hole reads 1.5012 mm. The two estimators still disagree: `docs/bloom-written-figure-audit.md` §4 on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'I1_XFAIL'` and `node tools/bloom-infill-width-compare.mjs`]** — the builder's estimator is the fix and is its own change. **The law at 0.30 also
 puts `Math.pow` on every infilled row**, which gamma 1 skipped; X0 in the browser is the witness.
 **A DEFAULTS MOVE NEEDS ITS OWN BYTE INSTRUMENT**: `verify-bloom-surface-bytes` builds both trees from
 THIS tree's DEFAULTS and so reads every row "held" by construction; `node tools/verify-bloom-defaults-bytes.mjs
