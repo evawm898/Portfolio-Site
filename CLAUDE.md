@@ -2162,7 +2162,7 @@ CURVATURE FLOORED ON THE COMPOSITE** (Eva's rulings Q2.3 / Q2.5, Oct 14 — F1.3
 - JS9 restates the helix from the controls and the index against the EMITTED rings; JS4/JS6/JS8 are
   re-derived for the coil. A coil never approaches itself under the bar; coils against neighbours and
   the style do — 29 combination cells declared by value, nothing clamped.
-- Worst corner 120 x 12 turns x 120 mm: 552,688 export tris (36.8%). `frozen/phase67` is the 1316 rows
+- Worst corner 120 x 12 turns x 120 mm: 552,688 export tris (36.8%) **[Dec 15 audit: stale — the count stands; 36.8% was of the 1,500,000 budget, it is 27.6% of the 2,000,000 cap (#483) on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'coil'`]**. `frozen/phase67` is the 1316 rows
   at `037a4a8`; block 23 is 1331 rows. Sheet: `node tools/shot-bloom-stamen-coil.mjs <dir>`.
 - **§7 IS RULED (Eva, Oct 20) — do not re-open any of it:** the default r 1.5 mm x 3 turns stays;
   interpenetration at 3+ stamens is a declared look, never clamped; left-handed only (RULED Oct 21);
