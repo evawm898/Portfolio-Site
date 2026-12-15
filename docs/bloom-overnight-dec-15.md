@@ -45,15 +45,58 @@ this file where they disagree.
 
 ## Byte moves
 
-(none yet)
+| PR | what moves | declaration |
+|----|-----------|-------------|
+| #633 (item 1, layer ring) | 6 of the 14 phase96 rows that name `layerRing`: a ring asked under the derived floor builds at the floor; where an owned ring grows the hub, the layers owning no ring move out with it. No other row moves; the ruled defaults hold. | `FROZEN_BYTE_MOVERS.phase96`, entry `ring-floor-push`, a predicate on the base tree's records. CI on ad15515: "PASS — every one of the 1685 rows of phase96 built bit-identical to its base, or moved as declared." |
+| #632 (item 8) | none (docs) | – |
+| items 2, 3 | none expected (tools and records only); the byte gate on each PR is the check | – |
 
 ## Morning questions
 
-(none yet)
+From item 1 (sheet: `docs/img/layer-ring-extremes-built.png`; doc: `docs/bloom-layer-ring-outcome.md` §8):
+
+1. **A layer that owns its own ring, when another layer's ring grows the hub.** Built: it stays where it was asked, inside the grown hub (lotus cells 1.50 and 2.00: layers 3 and 4). Options: (a) leave it; (b) move it out by the growth like the others; (c) move it only if it would stand inside the old rim's place.
+2. **The ring slider's minimum.** Kept at 0.10 (the derived floor is what binds; 0.099 on the lotus). Options: (a) keep 0.10; (b) another typed minimum.
+3. **"Keeping its own spacing from the rim."** Built: every layer owning no ring moves out by the growth, deeper ones included. Option (b): move only a layer that stood on the old rim.
+4. **Two whorls on one ring.** A pushed outer layer can land on the grower's ring (lotus 1.50). Options: (a) accept; (b) keep the grower a set distance outside.
+
+From item 8 (the runbook's last section lists each with file and line):
+
+5. Seven places where the photo-to-bloom docs and the code disagree (which checks run in CI, fixture and mutant counts, the daisy's count, #499's status, layer numbering, and that `bloom-photo-s2.mjs` cannot render a new flower as shipped). Options: (a) a small records PR correcting them; (b) leave.
+
+From item 3 (doc: `docs/bloom-written-figure-audit.md`, on the item 3 branch until its PR merges):
+
+6. **The infill's hole-width estimator against I1.** They agree on flat plans; on curved plans they differ, and the tightest kept hole is 1.5012 mm against the 1.50 bar. Options: (a) leave and keep the record; (b) a generator session making the builder decide with I1's measure (moves bytes on curved infilled rows).
+7. **Wire `tools/bloom-written-figures.mjs` into CI?** It exits 1 on a stale written figure. It needs a workflow edit. Options: (a) yes, in the preflight; (b) run by hand.
+8. **Issues #106 and #108** (flower: spine-law gate rows, the centre's accidental shoulder) are both still live. Options: (a) schedule; (b) close as won't-fix.
+
+From the parked items:
+
+9. **Items 4–7 did not get done** (page health audit, coupon v2, branching hydrangea discovery, leaf shape discovery). Three usage-limit hits stopped them. Options: (a) one session each, in the order you choose; (b) drop any.
+
+Still open from the state of play §4b (numbers are that list's):
+
+- §4b-1 (layer ring range) is **answered** by #633, apart from questions 1–4 above.
+- §4b-4 (three print floors) and the export cap's final value wait on the coupon print; coupon v2 (item 5) was not built, so they are **not yet answerable**.
+- §4b-2, 3, 5–16 are unchanged and not answerable from this run.
+- The three "PROPOSED" comments that CLAUDE.md records as ruled (layer petal count range, lobed-leaf defaults, compound defaults) are wording drift, not fixed in this run.
 
 ## Surprises
 
-(none yet)
+1. **Usage limits were hit three times.** Running five delegated items at once used a whole 5-hour window in about 15 minutes, twice. Items 4–7 are parked because of it.
+2. **#633's first CI run was red on one job, and it was my bookkeeping**: the new validator fixture `RING_FLOORED` was not named in five mutants' claim lists. Geometry, byte gate, export, connectedness and the apex sweep were green on that head.
+3. **29 of 108 written figures were stale**, most of them percentages of the old 1,500,000 export budget (it has been 2,000,000 since #483). No CI-held number was wrong.
+4. **The LF35 walk-skip mutant** asked for in the brief needed no geometry change: both walk mutants fire LF31 and LF35 (item 1 doc §6).
+5. Item 2's agent could not run two long gates to completion locally (defaults bar, combination gate); CI on its PR is the check.
+
+## Branches safe to delete (nothing deleted)
+
+- `claude/photo-runbook` (merged as a8fdb8a).
+- (others are added here as their PRs merge)
+
+## Usage limits
+
+Three hits, three resumes so far.
 
 ## Log
 
