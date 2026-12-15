@@ -146,7 +146,7 @@ So no geometry-side check was restored. 0 byte movers.
 | Check | Result |
 |---|---|
 | `node tools/verify-bloom-layer-ring.mjs --control` | PASS, 13 states in both modes, 7 of 7 mutants |
-| `node tools/bloom-smoke.mjs --check` | coverage OK, 384 smoke rows; 271 families both ways |
+| `node tools/bloom-smoke.mjs --check` | coverage OK; 266 families both ways |
 | `node tools/verify-bloom-scopes.mjs` | PASS, 13 clauses |
 | `node tools/verify-bloom-photo-subset.mjs --self` | PASS (new fixture `RING_FLOORED`) |
 | `node tools/verify-bloom-export.mjs --only '^LAYER RING'` | PASS, 14 of 14 watertight, Z3 / LR / J2 silent, no fold |
