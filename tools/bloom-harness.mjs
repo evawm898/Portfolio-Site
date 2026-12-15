@@ -17087,7 +17087,8 @@ export function orientationAssertions(positions, row, head) {
    XR1-XR2 — THE EXPORT THE GENERATOR REFUSES, DECLARED AND ASSERTED
    (Eva's ruling, Sep 13, on the carnation fringe's own ALL MAX)
 
-   `bloom.js` refuses to export above `EXPORT_TRI_BUDGET` (1,500,000), and
+   `bloom.js` refuses to export above `EXPORT_TRI_BUDGET` (2,000,000 since
+   BONE v2; 1,500,000 when this was written), and
    its own comment says the budget "exists so the refusal path is real before
    it is ever needed". IT IS NEEDED NOW: the fringe is the first configuration
    ever to reach it, and this is the declaration that makes the first thing to
