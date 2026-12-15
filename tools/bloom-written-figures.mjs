@@ -128,10 +128,10 @@ const FIGURES = [
   { id: 'PEBBLE default bloom', file: C, quote: 'PEBBLE default 151,792 → 158,912', written: 158912, measure: () => tris(/^TEXTURE: PEBBLE at the shipped height/), how: 'row TEXTURE: PEBBLE at the shipped height' },
   { id: 'PEBBLE 40 x 3 at the edge in force', file: C, quote: 'lands on **0.41 mm (1,478,672, 98.6%)**', written: 1478672, heavy: HEAVY, measure: () => tris({ petalTexture: 'PEBBLE', petalCount: 40, layerCount: 3 }), how: 'state PEBBLE x 40 petals x 3 whorls' },
   { id: 'UMBEL: SIZE CORNER', file: C, quote: '1,381,266 export tris, 92.1%, measured before building', written: 1381266, measure: () => tris(/^UMBEL: SIZE CORNER/), how: 'row UMBEL: SIZE CORNER' },
-  { id: 'mophead clamp corner, built', file: C, quote: '  1,297,914 (5 a ray). The export never refuses for it.', written: 1297914, heavy: HEAVY, measure: () => tris(CLAMP), how: 'row MOPHEAD: THE CLAMP CORNER' },
+  { id: 'mophead clamp corner, built', file: C, quote: '  1,297,914 (5 a ray)', written: 1297914, heavy: HEAVY, measure: () => tris(CLAMP), how: 'row MOPHEAD: THE CLAMP CORNER' },
   { id: 'mophead clamp corner, asked', file: C, quote: 'the clamp corner asks 3,105,930 and builds', written: 3105930, heavy: HEAVY, measure: () => clampOf(CLAMP).askedTotal, how: 'that row\'s budgetClamp.askedTotal' },
   { id: 'mophead clamp corner, florets a ray', file: C, quote: '  1,297,914 (5 a ray)', written: 5, heavy: HEAVY, measure: () => clampOf(CLAMP).floretsPerRay, how: 'that row\'s budgetClamp.floretsPerRay' },
-  { id: 'mophead floret on a pedicel', file: C, quote: '(225 fit), 8,580 on a pedicel', written: 8580, heavy: HEAVY, measure: () => clampOf(MOP).floretTris, how: 'row MOPHEAD: THE MOPHEAD, budgetClamp.floretTris' },
+  { id: 'mophead floret on a pedicel', file: C, quote: '8,580 on a pedicel', written: 8580, heavy: HEAVY, measure: () => clampOf(MOP).floretTris, how: 'row MOPHEAD: THE MOPHEAD, budgetClamp.floretTris' },
   { id: 'coil cost corner', file: C, quote: 'Worst corner 120 x 12 turns x 120 mm: 552,688 export tris', written: 552688, measure: () => tris(/^STAMENS: 120 DISC x COILED x turns max/), how: 'row STAMENS: 120 DISC x COILED … the cost corner' },
   { id: 'coil cost corner, share of the cap', file: C, quote: '120 mm: 552,688 export tris (36.8%)', written: 36.8, measure: () => pct(tris(/^STAMENS: 120 DISC x COILED x turns max/)), how: 'that count / EXPORT_TRI_CAP' },
   { id: 'braid cost corner', file: C, quote: 'BRAIDED) is 552,688 export tris', written: 552688, measure: () => tris(/^BRAID: 120 DISC x turns max/), how: 'row BRAID: 120 DISC … the cost corner' },
@@ -233,9 +233,9 @@ const FIGURES = [
   { id: 'layer ring range', file: C, quote: 'The range 0.10-2.00 is PROPOSED and flagged', written: '0.1..2', measure: () => G.LAYER_RING_RANGE.join('..'), how: 'LAYER_RING_RANGE' },
 
   /* ---- notes inside the declared lists and gate headers ---- */
-  { id: 'note: ALL MAX refusal, share of the cap', file: 'tools/bloom-harness.mjs', quote: '222.3%% of the 1,500,000 budget', written: 222.3, measure: () => pct(H.EXPORT_REFUSED_XFAIL['ALL MAX'].tris), how: 'the entry\'s own tris / EXPORT_TRI_CAP' },
-  { id: 'comment: the export budget above EXPORT_REFUSED_XFAIL', file: 'tools/bloom-harness.mjs', quote: '`bloom.js` refuses to export above `EXPORT_TRI_BUDGET` (1,500,000)', written: 1500000, measure: () => G.EXPORT_TRI_BUDGET, how: 'bloom-geometry.js' },
-  { id: 'header: the export budget in the infill budget gate', file: 'tools/verify-bloom-infill-budget.mjs', quote: '`EXPORT_TRI_BUDGET` (1,500,000)', written: 1500000, measure: () => G.EXPORT_TRI_BUDGET, how: 'bloom-geometry.js' },
+  { id: 'note: ALL MAX refusal, share of the cap', file: 'tools/bloom-harness.mjs', quote: '166.7%% of the 2,000,000 cap since BONE v2', written: 166.7, measure: () => pct(H.EXPORT_REFUSED_XFAIL['ALL MAX'].tris), how: 'the entry\'s own tris / EXPORT_TRI_CAP' },
+  { id: 'comment: the export budget above EXPORT_REFUSED_XFAIL', file: 'tools/bloom-harness.mjs', quote: '`bloom.js` refuses to export above `EXPORT_TRI_BUDGET` (2,000,000 since', written: 2000000, measure: () => G.EXPORT_TRI_BUDGET, how: 'bloom-geometry.js' },
+  { id: 'header: the export budget in the infill budget gate', file: 'tools/verify-bloom-infill-budget.mjs', quote: '`EXPORT_TRI_BUDGET` (2,000,000 since BONE v2; 1,500,000 when this was', written: 2000000, measure: () => G.EXPORT_TRI_BUDGET, how: 'bloom-geometry.js' },
 ];
 
 /* ---------------- the run ---------------- */
@@ -243,7 +243,7 @@ const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function notedNear(file, line, m) {             // a dated bracket note after the quote that carries the measured value
   const win = src(file).split('\n').slice(line - 1, line + 11).join('\n');
   const reps = typeof m === 'number' ? [String(m), m.toLocaleString('en-US'), m.toFixed(1)] : [String(m)];
-  const notes = win.match(/\[(?:Oct|Nov|Dec) \d+[^\]]*\]/g) || [];
+  const notes = win.match(/\*\*\[(?:Oct|Nov|Dec) \d+[\s\S]*?\]\*\*/g) || [];
   return notes.some((n) => reps.some((r) => new RegExp(`(?<![\\d.,])${esc(r)}(?!\\d|[.,]\\d)`).test(n)));
 }
 const lineOf = (file, quote) => { const s = src(file); const i = s.indexOf(quote); return i < 0 ? null : s.slice(0, i).split('\n').length; };
