@@ -242,6 +242,7 @@
        nothing. 245 findings, 21 on `--quick` over a subject of 20.
    =================================================================== */
 import fs from 'node:fs';
+import { flushAndExit } from './bloom-exit.mjs';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { firstSlot } from './bloom-first-slot.mjs';
@@ -789,10 +790,10 @@ if (bad.length) {
     const nothingElse = bad.every((b) => b.startsWith('R1') || b.startsWith('R3') || b.startsWith('R5'));
     console.log(`\npositive control: R1a fired ${r1a}; R1b fired ${r1b}; R1c fired ${r1c}; R3 fired on the break-less query ${r3Any}; R5 fired on the break-less query on ${r5Fired} of ${ARMS.length * 2} arm x mode builds; nothing else fired ${nothingElse}`);
     console.log(`   subjects under the control (the perturbation is on each arm's MEASURED value, so these must not collapse): R1a/R1b ${stationsR1.toLocaleString()} stations, R1c ${flatSubjectR1} of ${flatSubjectR1 + flatExcludedR1} side-builds`);
-    process.exit(r1a && r1b && r1c && r3Any && r5Any && r5Fired === ARMS.length * 2 && nothingElse ? 0 : 1);
+    await flushAndExit(r1a && r1b && r1c && r3Any && r5Any && r5Fired === ARMS.length * 2 && nothingElse ? 0 : 1);
   }
-  process.exit(1);
+  await flushAndExit(1);
 }
 if (!CONTROL) for (const name of Object.keys(R3_XFAIL)) if (!r3DeclaredSeen.has(name)) bad.push(`R3_XFAIL declares "${name}" and no state of this run assessed it — a declaration nothing evaluates`);
-if (CONTROL) { console.log('\nCONTROL DID NOT FIRE'); process.exit(1); }
+if (CONTROL) { console.log('\nCONTROL DID NOT FIRE'); await flushAndExit(1); }
 console.log('\nPASS — the rim query is the exported mesh\'s own rim at every station, its arc is never shorter than the emitted chord, and its residual is bounded as stated above.');

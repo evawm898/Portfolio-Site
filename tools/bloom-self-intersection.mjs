@@ -75,6 +75,7 @@
          [--prove-exclusion] [--orientation] [--stl <file> --set k=v,...]
    =================================================================== */
 import fs from 'node:fs';
+import { flushAndExit } from './bloom-exit.mjs';
 import * as G from '../bloom-geometry.js';
 import { DEFAULTS } from '../bloom-registry.js';
 
@@ -658,7 +659,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const pass = r.within === 1 && okShared === 0;
     console.log(pass ? '  PASS — the shared vertex is discarded and a real crossing is not.'
                      : '  FAIL');
-    process.exit(pass ? 0 : 1);
+    await flushAndExit(pass ? 0 : 1);
   }
 
   if (argv.includes('--orientation')) {
@@ -683,7 +684,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.log(`  wound reversed: volume ${bad.perShell[0].volumeMm3.toFixed(4)} (must be -1)  ray ${bad.perShell[0].rayCrossings} (odd)   -> ${bad.perShell[0].outwardByVolume ? 'outward' : 'INWARD'}`);
     console.log(`  the two methods disagree on ${good.disagreements + bad.disagreements} shells (must be 0)`);
     console.log(`  ${okCal ? 'PASS' : 'FAIL'} — the check can tell an outward shell from a reversed one.\n`);
-    if (!okCal) process.exit(1);
+    if (!okCal) await flushAndExit(1);
 
     console.log('THE BLOOM — per-shell orientation of the emitted EXPORT mesh:');
     console.log('  configuration                          shells   INWARD   disagree   total volume');
@@ -714,7 +715,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const moved = a.inward !== b.inward && Math.sign(a.totalVolumeMm3) !== Math.sign(b.totalVolumeMm3);
     console.log(`    ${moved ? 'PASS — the verdict moves, so the check is live.' : 'FAIL — reversing the mesh changed nothing.'}`);
     console.log(`\n  ${anyInward ? 'INWARD SHELLS PRESENT — see docs/bloom-session-35-outcome.md section 8.' : 'all shells outward.'}`);
-    process.exit(moved ? 0 : 1);
+    await flushAndExit(moved ? 0 : 1);
   }
 
   const STATES = [
@@ -762,5 +763,5 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   console.log('\n  CALIBRATION');
   console.log(`    flat build            ${flat[1].within} within-shell pairs   ${flat[1].within === 0 ? 'PASS — exactly zero' : 'FAIL'}`);
   console.log(`    roll 330 (the fold)   ${fold[1].within} within-shell pairs   ${fold[1].within > 0 ? 'PASS — detected' : 'FAIL — a known fold was not detected'}`);
-  if (flat[1].within !== 0 || fold[1].within === 0) process.exit(1);
+  if (flat[1].within !== 0 || fold[1].within === 0) await flushAndExit(1);
 }

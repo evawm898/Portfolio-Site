@@ -90,6 +90,7 @@
    Needs playwright-core and three@0.161.0 (npm i --no-save) for the browser
    part. In CI it rides in bloom-panel.yml. */
 import fs from 'node:fs';
+import { flushAndExit } from './bloom-exit.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
@@ -839,7 +840,7 @@ if (!ONLY.length) {
   const args = [path.join(ROOT, 'tools/verify-bloom-scopes.mjs'), ...(NEGATIVE ? ['--negative-control'] : NO_BROWSER ? [] : ['--browser'])];
   console.log(`F6 — spawning node ${args.map((a) => path.relative(ROOT, a) || a).join(' ')}`);
   const r = spawnSync(process.execPath, args, { stdio: 'inherit' });
-  if (r.status !== 0) { console.log(`\nDESIGN FILE GATE: FAIL — F6: the scope model's gate exited ${r.status}`); process.exit(1); }
+  if (r.status !== 0) { console.log(`\nDESIGN FILE GATE: FAIL — F6: the scope model's gate exited ${r.status}`); await flushAndExit(1); }
   /* F10 — THE OUTLINE WIDTH GATE (F6-sym-2), spawned for F6's reason: a
      browser witness that the Petal width drag asks the outline's validator
      (tools/verify-bloom-outline-width.mjs, WD0-WD2 and its must-fails). */
@@ -847,7 +848,7 @@ if (!ONLY.length) {
     const a10 = [path.join(ROOT, 'tools/verify-bloom-outline-width.mjs'), ...(NEGATIVE ? ['--negative-control'] : [])];
     console.log(`F10 — spawning node ${a10.map((a) => path.relative(ROOT, a) || a).join(' ')}`);
     const r10 = spawnSync(process.execPath, a10, { stdio: 'inherit' });
-    if (r10.status !== 0) { console.log(`\nDESIGN FILE GATE: FAIL — F10: the outline width gate exited ${r10.status}`); process.exit(1); }
+    if (r10.status !== 0) { console.log(`\nDESIGN FILE GATE: FAIL — F10: the outline width gate exited ${r10.status}`); await flushAndExit(1); }
   }
   /* F12 — THE ASYMMETRIC MODE'S EQUAL-HALVES IDENTITY (F6-asym), spawned for
      F6's reason: a file saved Asymmetric with equal halves must build the
@@ -858,7 +859,7 @@ if (!ONLY.length) {
     const a12 = [path.join(ROOT, 'tools/verify-bloom-outline-asym-equal.mjs'), '--control'];
     console.log(`F12 — spawning node ${a12.map((a) => path.relative(ROOT, a) || a).join(' ')}`);
     const r12 = spawnSync(process.execPath, a12, { stdio: 'inherit' });
-    if (r12.status !== 0) { console.log(`\nDESIGN FILE GATE: FAIL — F12: the equal-halves identity exited ${r12.status}`); process.exit(1); }
+    if (r12.status !== 0) { console.log(`\nDESIGN FILE GATE: FAIL — F12: the equal-halves identity exited ${r12.status}`); await flushAndExit(1); }
   }
   /* F16 — LOAD AS A NEW DESIGN and the photo-subset validator (photo-to-bloom
      S1), tools/verify-bloom-photo-subset.mjs, spawned for F6's reason: eight
@@ -869,7 +870,7 @@ if (!ONLY.length) {
     const a16 = [path.join(ROOT, 'tools/verify-bloom-photo-subset.mjs'), NEGATIVE ? '--negative-control' : '--self'];
     console.log(`F16 — spawning node ${a16.map((a) => path.relative(ROOT, a) || a).join(' ')}`);
     const r16 = spawnSync(process.execPath, a16, { stdio: 'inherit' });
-    if (r16.status !== 0) { console.log(`\nDESIGN FILE GATE: FAIL — F16: the photo-subset validator exited ${r16.status}`); process.exit(1); }
+    if (r16.status !== 0) { console.log(`\nDESIGN FILE GATE: FAIL — F16: the photo-subset validator exited ${r16.status}`); await flushAndExit(1); }
   }
 }
 
@@ -911,4 +912,4 @@ try {
 } finally {
   if (server) server.close();
 }
-process.exit(exit);
+await flushAndExit(exit);

@@ -55,6 +55,7 @@
          every one, and to PASS on the unbroken set.
    =================================================================== */
 import fs from 'node:fs';
+import { flushAndExit } from './bloom-exit.mjs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
@@ -374,10 +375,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const argv = process.argv.slice(2);
   const val = (f) => (argv.includes(f) ? argv[argv.indexOf(f) + 1] : undefined);
   const n = val('--shards') ? +val('--shards') : CI_SHARDS;
-  const flush = async (code) => {
-    for (const s of [process.stdout, process.stderr]) if (s.writableLength) await new Promise((res) => s.write('', res));
-    process.exit(code);
-  };
+  const flush = flushAndExit;   // tools/bloom-exit.mjs: drain both streams, then exit
   if (argv.includes('--negative-control')) {
     console.log(`SHARD NEGATIVE CONTROL — ${n} shards over the real matrix, synthetic censuses, the SHIPPED reconcile + summarize:`);
     const ok = negativeControl(n);

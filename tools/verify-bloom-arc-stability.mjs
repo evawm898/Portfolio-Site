@@ -94,6 +94,7 @@
        are not this tool's; see docs/bloom-arc-stability-outcome.md §4.
    =================================================================== */
 import fs from 'node:fs';
+import { flushAndExit } from './bloom-exit.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -153,7 +154,7 @@ async function geometryFor(tag) {
   const n = SRC.split(FIND).length - 1;
   if (n !== 1) {
     console.error(`REFUSED: the control's anchor matches bloom-geometry.js ${n} times, not once — the mutation is DISARMED and a control that mutates nothing proves nothing.`);
-    process.exit(2);
+    await flushAndExit(2);
   }
   const d = fs.mkdtempSync(path.join(os.tmpdir(), 'bloom-arc-'));
   /* bloom-geometry.js imports ./bloom-curve.js (F3-global), so a copy written beside it needs the sampler too */
@@ -270,9 +271,9 @@ for (const r of shipped.ladder) {
 }
 
 if (!CONTROL) {
-  if (shipped.fired.size) { console.error(`\nFAIL — ${shipped.lines.length} finding(s):`); for (const l of shipped.lines) console.error('  ' + l); process.exit(1); }
+  if (shipped.fired.size) { console.error(`\nFAIL — ${shipped.lines.length} finding(s):`); for (const l of shipped.lines) console.error('  ' + l); await flushAndExit(1); }
   console.log('\nAS0 the default reaches no arc · AS1 the ladder is bounded on every rung, both modes · AS2 the census is the flat build\'s · AS3 no triangle moved · AS4 the graded whorl is clean and both near-zero slots land at curl 0 — PASS');
-  process.exit(0);
+  await flushAndExit(0);
 }
 
 /* ---- the negative control ------------------------------------------- */
@@ -310,5 +311,5 @@ for (const [c, why] of Object.entries(DECLARED_SILENT)) {
   if (mutant.fired.has(c)) bad.push(`${c} FIRED on the restored closed form and is declared unreachable by it (${why}) — the declaration is wrong, or the mutation broke something else`);
   else console.log(`  ${c} is SILENT, as declared: ${why}.`);
 }
-if (bad.length) { console.error(`\nCONTROL FAILED — ${bad.length} finding(s):`); for (const b of bad) console.error('  ' + b); process.exit(1); }
+if (bad.length) { console.error(`\nCONTROL FAILED — ${bad.length} finding(s):`); for (const b of bad) console.error('  ' + b); await flushAndExit(1); }
 console.log(`\nCONTROL PASSES — ${MUST_FIRE.join(', ')} each reported the restored closed form, the two declared-silent clauses stayed silent, and the shipped tree is silent on all five.`);

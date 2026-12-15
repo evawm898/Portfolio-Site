@@ -43,6 +43,7 @@
    fail.
    =================================================================== */
 import path from 'node:path';
+import { flushAndExit } from './bloom-exit.mjs';
 import { pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -64,7 +65,7 @@ if (CONTROL) {
   const fs = await import('node:fs');
   const src = fs.readFileSync(path.join(ROOT, 'bloom-geometry.js'), 'utf8');
   const from = 'for (const [petalId, sepalId] of SEPAL_TWINS) s[petalId] = unclamped && !sepalTwinIsValue(sepalId) ? Number(state[sepalId]) : sepalTwinValue(sepalId, state[sepalId]);';
-  if (src.split(from).length !== 2) { console.error(`the control's anchor matches ${src.split(from).length - 1}x — re-anchor it`); process.exit(2); }
+  if (src.split(from).length !== 2) { console.error(`the control's anchor matches ${src.split(from).length - 1}x — re-anchor it`); await flushAndExit(2); }
   const out = path.join(ROOT, '.sepal-decoupled-control.mjs');
   /* The cup twin is skipped: the sepal's cup then reads the petal's. */
   fs.writeFileSync(out, src.replace(from, "for (const [petalId, sepalId] of SEPAL_TWINS) if (petalId !== 'petalCup') s[petalId] = unclamped && !sepalTwinIsValue(sepalId) ? Number(state[sepalId]) : sepalTwinValue(sepalId, state[sepalId]);"));
@@ -77,7 +78,7 @@ const pinned = {};
 for (const mode of [false, true]) {
   const acc = new MUT.MeshBuilder({ exportMode: mode });
   const fr = MUT.footRing(BASE, acc);
-  if (!fr.sepals) { console.error('the base state places no sepals — the sweep would be vacuous'); process.exit(2); }
+  if (!fr.sepals) { console.error('the base state places no sepals — the sweep would be vacuous'); await flushAndExit(2); }
   pinned[mode] = { ring: fr.sepals.ring, slot: { index: 0, azimuth: fr.sepals.azimuths[0], radius: fr.sepals.ring.radius, z: fr.sepals.height, scale: fr.sepals.scale, tiltExtra: 0 } };   // the whorl's own height (0: the base has no stem, so the attachment falls back to the rim)
 }
 function sepalFloats(state, mode) {
@@ -112,7 +113,7 @@ for (const f of findings.slice(0, 14)) console.log(`    - ${f}`);
 if (findings.length > 14) console.log(`    … and ${findings.length - 14} more`);
 if (CONTROL) {
   console.log(moved ? `\nCONTROL OK — the sweep found the neutered twin (${moved} value(s)); it can fail.` : '\nCONTROL FAILED — the sweep stayed silent with a twin neutered.');
-  process.exit(moved ? 0 : 1);
+  await flushAndExit(moved ? 0 : 1);
 }
 console.log(moved ? '\nFAIL — a petal-side control reaches the sepal blade' : '\nPASS — no petal-side control reaches the sepal blade');
-process.exit(moved ? 1 : 0);   // (the first version had these the wrong way round and exited 1 on a PASS — caught the day it was re-run)
+await flushAndExit(moved ? 1 : 0);   // (the first version had these the wrong way round and exited 1 on a PASS — caught the day it was re-run)

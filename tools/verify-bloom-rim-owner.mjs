@@ -49,6 +49,7 @@
    wall emitter of its own beside `emitRimLoop` (O3).
    =================================================================== */
 import fs from 'node:fs';
+import { flushAndExit } from './bloom-exit.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -168,9 +169,9 @@ const MUTANTS = [
 ];
 
 const r = check(SRC);
-if (Array.isArray(r)) { console.error(r.join('\n')); process.exit(1); }
+if (Array.isArray(r)) { console.error(r.join('\n')); await flushAndExit(1); }
 console.log(`rim owner: emitRimLoop reached from ${r.reached.length} functions (${r.reached.join(', ')}); walls outside the owner: ${r.walls}`);
-if (r.bad.length) { console.error('FAIL\n  ' + r.bad.join('\n  ')); process.exit(1); }
+if (r.bad.length) { console.error('FAIL\n  ' + r.bad.join('\n  ')); await flushAndExit(1); }
 console.log('PASS — O1 O2 O3: every rim in bloom-geometry.js is closed by emitRimLoop');
 
 if (process.argv.includes('--negative-control')) {
@@ -185,6 +186,6 @@ if (process.argv.includes('--negative-control')) {
     if (missed.length || extra.length) { ok = false; console.error(`  ${m.id}: MISSED ${missed.join(',') || '-'} / UNCLAIMED ${extra.join(',') || '-'}`); }
     else console.log(`  ${m.id}: fired ${[...fired].join(', ')} as claimed`);
   }
-  if (!ok) { console.error('NEGATIVE CONTROL FAILED'); process.exit(1); }
+  if (!ok) { console.error('NEGATIVE CONTROL FAILED'); await flushAndExit(1); }
   console.log(`NEGATIVE CONTROL PASS — ${MUTANTS.length} of ${MUTANTS.length} mutations fail the clause they name`);
 }

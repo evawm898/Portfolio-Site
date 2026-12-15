@@ -16,7 +16,8 @@ import * as store from './hand-store.js';
 import { SPECIMEN_SETS, findPrompt, nextPrompt, promptDrill, specimenExport, pairReadout } from './hand-capture.js';
 import { weeklySeries, chartSvg, versionBreaks, METRICS, METRIC_LABELS, dailyCounts, streak } from './hand-progress.js';
 import { rescoreAll, scoresOf, scoredDrill } from './hand-rescore.js';
-import { inputRecord, planLayout, drillGate, screenKey, screenRole, screenDiagonalMm, rectsMeet, FOLD_MARGIN_MM, modeOf, panelReport, PANEL_TARGET } from './hand-device.js';
+import { countVertices } from './hand-diag.js';
+import { inputRecord, pressureSupport, sampleRate, planLayout, drillGate, screenKey, screenRole, screenDiagonalMm, rectsMeet, FOLD_MARGIN_MM, OUTER_INNER_SPLIT_MM, modeOf, panelReport, PANEL_TARGET } from './hand-device.js';
 
 const $ = (id) => document.getElementById(id);
 let settings = store.loadSettings();
@@ -212,6 +213,7 @@ function onViewportChange() {
     else if (current.view === 'home') $('calNotice').hidden = !!settings.calibrated;
     if (current.view === 'feedback' && fb.result) drawFeedback();
     if (current.view === 'calibrate') drawRuler();
+    if (current.view === 'diag') { if (dg.surface) dg.surface.size(); renderDiagPage(); }
   });
 }
 window.addEventListener('resize', onViewportChange);
@@ -250,6 +252,7 @@ async function route() {
   else if (head === 'progress') { show('progress'); await renderProgress(a); }
   else if (head === 'calibrate') { show('calibrate'); enterCalibrate(); }
   else if (head === 'settings') { show('settings'); enterSettings(); }
+  else if (head === 'diag') { show('diag'); enterDiag(); }
   else { renderHome(); show('home'); }
   window.scrollTo(0, 0);
 }
@@ -1107,10 +1110,9 @@ function enterSettings() {
   renderSigLimit();
   bind('setDailyTarget', 'dailyTarget', (v) => `${v} attempt${v === 1 ? '' : 's'} a day`);
   $('setFold').value = settings.fold;
-  $('setFold').onchange = () => { settings.fold = $('setFold').value; store.saveSettings(settings); layoutViewport(); renderDiag(); };
+  $('setFold').onchange = () => { settings.fold = $('setFold').value; store.saveSettings(settings); layoutViewport(); };
   $('setFinger').checked = !!settings.allowFinger;
   $('setFinger').onchange = () => { settings.allowFinger = $('setFinger').checked; store.saveSettings(settings); };
-  renderDiag();
 }
 function renderSigLimit() {
   $('setSigLimitOut').textContent = settings.signatureLimitMs
@@ -1123,26 +1125,179 @@ $('setSigRecal').addEventListener('click', () => {
   renderSigLimit();
 });
 $('setKey').addEventListener('click', () => { settings.keySeen = false; store.saveSettings(settings); $('dataStatus').textContent = 'the line key will show on the next drill'; });
-async function renderDiag() {
-  const st = surface ? surface.stats : null;
-  const rows = [
-    ['storage', await store.storageKind()],
-    ['calibration', settings.calibrated ? `${settings.pxPerMm.toFixed(3)} px/mm` : 'not yet'],
-    ['device pixel ratio', String(window.devicePixelRatio || 1)],
-    ['visual viewport', window.visualViewport ? `${Math.round(window.visualViewport.width)} × ${Math.round(window.visualViewport.height)}` : 'n/a'],
-    ['screen segments', segInfo && segInfo.segments ? `${segInfo.segments.length}, from ${segInfo.source}` : 'none reported'],
-    ['writing layout', plan ? `${plan.rule}${plan.panel ? ` (canvas on panel ${plan.panel})` : ''}` : '—'],
-    ['coalesced events', st && st.coalescedSupported != null ? (st.coalescedSupported ? 'supported' : 'NOT supported — samples arrive at display rate') : 'unknown until you write'],
-  ];
-  if (st && st.moves) rows.push(['samples per move', (st.coalesced / st.moves).toFixed(2)]);
-  const last = surface && surface.strokes.length ? surface.strokes[surface.strokes.length - 1].samples : null;
-  if (last && last.length > 1) {
-    const dt = last[last.length - 1][2] - last[0][2];
-    rows.push(['last stroke', `${last.length} samples in ${dt.toFixed(0)} ms (${(1000 * (last.length - 1) / dt).toFixed(0)} Hz)`]);
-  }
-  if (st) rows.push(['ignored pointers', `touch ${st.ignored.touch}, mouse ${st.ignored.mouse}`]);
-  $('diag').innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
+/* ------------------------------------------------------------ diagnostics
+   /hand#/diag: what THIS device reports, to be screenshotted (or copied) and
+   sent back. Nothing is assumed: every figure is measured here. The scribble
+   box is the real capture (createSurface, the drill's own code) and it checks
+   the no-smoothing invariant on the hardware: every vertex drawn on its canvas
+   is counted by a wrapper on that canvas's own context — an owner the renderer
+   does not write — and compared, point for point, with the stored samples. */
+const dg = { surface: null, log: null, ev: null };
+function diagEvents() {
+  return { down: {}, move: {}, up: 0, cancel: 0, hover: 0, pressure: [], tiltX: [], tiltY: [], alt: [], az: [], coalesced: [], firstT: null, lastT: null };
 }
+function ensureDiagSurface() {
+  if (dg.surface) return dg.surface;
+  const host = $('diagPad');
+  dg.surface = createSurface(host, { settings: () => settings, colors, onChange: () => diagCheck() });
+  // count what is drawn on this canvas: wrap ITS context's own methods (not the renderer's return value)
+  dg.log = countVertices(dg.surface.ink.getContext('2d'));
+  // every pointer event over the box, whatever the surface accepts (touch included), read here
+  dg.ev = diagEvents();
+  const seen = (e) => {
+    const t = e.pointerType || '?';
+    if (e.type === 'pointerdown') dg.ev.down[t] = (dg.ev.down[t] || 0) + 1;
+    if (e.type === 'pointermove') {
+      dg.ev.move[t] = (dg.ev.move[t] || 0) + 1;
+      if (t === 'pen' && !e.buttons) dg.ev.hover++;
+      if (e.buttons) {
+        const list = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [];
+        dg.ev.coalesced.push(list.length);
+        if (dg.ev.firstT == null) dg.ev.firstT = e.timeStamp;
+        dg.ev.lastT = e.timeStamp;
+      }
+    }
+    if (e.type === 'pointerup') dg.ev.up++;
+    if (e.type === 'pointercancel') dg.ev.cancel++;
+    if (e.buttons && e.type !== 'pointerup') {
+      dg.ev.pressure.push(e.pressure); dg.ev.tiltX.push(e.tiltX || 0); dg.ev.tiltY.push(e.tiltY || 0);
+      if (typeof e.altitudeAngle === 'number') dg.ev.alt.push(e.altitudeAngle);
+      if (typeof e.azimuthAngle === 'number') dg.ev.az.push(e.azimuthAngle);
+    }
+  };
+  for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) host.addEventListener(type, seen, { capture: true, passive: true });
+  window.__hand.diagSurface = dg.surface;
+  return dg.surface;
+}
+/* the scribble check: a full redraw, recorded, against the stored samples */
+function diagCheck() {
+  const s = dg.surface;
+  dg.log.m = 0; dg.log.l = 0; dg.log.pts = []; dg.log.recording = true;
+  s.redraw();
+  dg.log.recording = false;
+  const samples = s.strokes.reduce((n, st) => n + st.samples.length, 0);
+  const taps = s.strokes.filter((st) => st.samples.length === 1).length;
+  let k = 0, exact = true;
+  for (const st of s.strokes) {
+    const want = st.samples.length === 1 ? [['M', st.samples[0]], ['L', st.samples[0]]] : st.samples.map((q, i) => [i ? 'L' : 'M', q]);
+    for (const [c, q] of want) { const p = dg.log.pts[k++]; if (!p || p[0] !== c || p[1] !== q[0] || p[2] !== q[1]) exact = false; }
+  }
+  if (k !== dg.log.pts.length) exact = false;
+  const drawn = dg.log.m + dg.log.l;
+  dg.result = { strokes: s.strokes.length, samples, drawn, taps, exact, curves: dg.log.curves, live: dg.log.live };
+  const raw = exact && dg.log.curves === 0 && drawn === samples + taps;
+  $('diagPadOut').textContent = !s.strokes.length ? 'Nothing written yet.'
+    : `${raw ? '✓ RAW' : '✕ NOT RAW'}: ${samples} sample${samples === 1 ? '' : 's'} stored in ${s.strokes.length} stroke${s.strokes.length === 1 ? '' : 's'}; ` +
+      `${drawn} vertices drawn (${dg.log.m} moveTo + ${dg.log.l} lineTo${taps ? `, ${taps} dot${taps === 1 ? '' : 's'} drawn as a zero-length line` : ''}); ` +
+      `every vertex ${exact ? 'IS' : 'is NOT'} a stored sample, in order; ${dg.log.curves} curve call${dg.log.curves === 1 ? '' : 's'}; live lineTo ${dg.log.live} for ${samples} samples.`;
+  renderDiagPage();
+}
+const rng = (xs, d = 2) => (xs.length ? `${Math.min(...xs).toFixed(d)} – ${Math.max(...xs).toFixed(d)}` : '—');
+const px = (r) => (r ? `${Math.round(r.x)}, ${Math.round(r.y)}, ${Math.round(r.w)} × ${Math.round(r.h)}` : '—');
+function diagRows() {
+  const s = dg.surface, ev = dg.ev || diagEvents();
+  const pr = pressureSupport(s ? s.strokes : []);
+  const rate = sampleRate(s ? s.strokes : []);
+  const moves = ev.coalesced.length, coal = ev.coalesced.reduce((a, b) => a + b, 0);
+  const evRate = moves > 1 && ev.lastT > ev.firstT ? (1000 * (moves - 1)) / (ev.lastT - ev.firstT) : null;
+  const pen = [
+    ['pointer types seen (down)', Object.keys(ev.down).length ? Object.entries(ev.down).map(([k, v]) => `${k} ${v}`).join(', ') : 'none yet — write in the box'],
+    ['moves / up / cancel', `${Object.entries(ev.move).map(([k, v]) => `${k} ${v}`).join(', ') || '0'} / ${ev.up} / ${ev.cancel}`],
+    ['pen hover moves', String(ev.hover)],
+    ['pressure (pen down, events)', `${rng(ev.pressure, 3)}; distinct ${new Set(ev.pressure).size}`],
+    ['pressure (stored strokes)', pr.supported == null ? 'nothing to judge yet' : `${pr.supported ? 'VARIES — supported' : 'does not vary — NOT supported'} (${rng(ev.pressure.length ? [pr.min, pr.max] : [], 3)}, ${pr.distinct} distinct, the lift's 0 not counted)`],
+    ['tiltX / tiltY (°)', `${rng(ev.tiltX, 1)} / ${rng(ev.tiltY, 1)}`],
+    ['altitude / azimuth (rad)', ev.alt.length ? `${rng(ev.alt)} / ${rng(ev.az)}` : 'not reported'],
+    ['samples per second (stored)', rate.hz == null ? 'write a stroke of 3+ samples' : `${rate.hz.toFixed(1)} median of ${rate.strokes} stroke${rate.strokes === 1 ? '' : 's'} (${rate.perStroke.map((h) => h.toFixed(0)).join(', ')})`],
+    ['pointermove events per second', evRate == null ? '—' : evRate.toFixed(1)],
+    ['coalesced events per move', moves ? `${(coal / moves).toFixed(2)} mean, ${Math.max(...ev.coalesced)} max (${s && s.stats.coalescedSupported === false ? 'getCoalescedEvents NOT supported' : 'getCoalescedEvents supported'})` : '—'],
+    ['ignored by the surface', s ? `touch ${s.stats.ignored.touch}, mouse ${s.stats.ignored.mouse}, other ${s.stats.ignored.other} (pen only${settings.allowFinger ? ' — finger allowed for testing' : ''})` : '—'],
+  ];
+  const vv = window.visualViewport, ins = readInsets(), o = screen.orientation;
+  const screenRows = [
+    ['device pixel ratio', String(window.devicePixelRatio || 1)],
+    ['screen', `${screen.width} × ${screen.height} CSS px`],
+    ['window (inner)', `${window.innerWidth} × ${window.innerHeight}`],
+    ['visual viewport', vv ? `${vv.width.toFixed(1)} × ${vv.height.toFixed(1)} at ${vv.offsetLeft.toFixed(1)}, ${vv.offsetTop.toFixed(1)}, scale ${vv.scale.toFixed(3)}` : 'not provided'],
+    ['safe-area insets (t r b l)', `${ins.top} ${ins.right} ${ins.bottom} ${ins.left}`],
+    ['orientation', `${o ? `${o.type}, ${o.angle}°` : 'screen.orientation not provided'}; media: ${matchMedia('(orientation: landscape)').matches ? 'landscape' : 'portrait'}`],
+    ['touch points / pointer media', `${navigator.maxTouchPoints || 0}; ${['fine', 'coarse'].filter((k) => matchMedia(`(any-pointer: ${k})`).matches).join(' + ') || 'none'} pointer, hover ${matchMedia('(any-hover: hover)').matches ? 'yes' : 'no'}`],
+    ['screen key', scr.key],
+    ['screen role', `${scr.role.role}${scr.role.by ? ` (by ${scr.role.by})` : ''} — ${modeOf(scr.role.role)} mode`],
+    ['user agent', navigator.userAgent],
+  ];
+  const sg = segInfo || {};
+  const fold = [
+    ['window.viewport.segments', Array.isArray(sg.api) ? sg.api.map(px).join(' | ') : String(sg.api)],
+    ['media features', sg.media && typeof sg.media === 'object' ? `horizontal-viewport-segments ${sg.media.horizontal}, vertical-viewport-segments ${sg.media.vertical}` : String(sg.media)],
+    ['env(viewport-segment-*)', sg.env && sg.env.length ? sg.env.map(px).join(' | ') : 'none'],
+    ['legacy segments', Array.isArray(sg.legacy) ? sg.legacy.map(px).join(' | ') : String(sg.legacy)],
+    ['segments used', sg.segments ? `${sg.segments.length}, from ${sg.source}` : 'none reported'],
+    ['writing layout', plan ? `${plan.rule}${plan.panel ? `, canvas on panel ${plan.panel}` : ''} (${plan.landscape ? 'landscape' : 'portrait — drills ask to turn the phone'})` : '—'],
+    ['canvas rect', plan && plan.canvas ? px(plan.canvas) : 'the window below the bar (desktop)'],
+    ['bar rect', plan ? px(plan.chrome) : '—'],
+    ['fold band', plan && plan.fold ? `${px(plan.fold)}${plan.rule === 'half' ? ` (assumed: ${FOLD_MARGIN_MM} mm either side of the middle)` : ''}` : 'none'],
+  ];
+  const ppm = settings.pxPerMm;
+  const cw = plan && plan.canvas ? plan.canvas.w : window.innerWidth, ch = plan && plan.canvas ? plan.canvas.h : Math.max(0, window.innerHeight - 60);
+  const pn = panelReport(cw, ch, ppm, settings.xHeightMm, ruledRows);
+  const others = Object.entries(settings.calibrations || {}).filter(([k]) => k !== scr.key);
+  const panelRows = [
+    ['px per mm (this screen)', settings.calibrated ? `${ppm.toFixed(3)}${scr.cal && scr.cal.adopted ? ' (adopted from before screens were told apart — check it)' : ''}` : `not calibrated (a guess, ${ppm.toFixed(3)})`],
+    ['screen diagonal', settings.calibrated ? `${screenDiagonalMm(scr.w, scr.h, ppm).toFixed(1)} mm (${(screenDiagonalMm(scr.w, scr.h, ppm) / 25.4).toFixed(2)} in) — outer under ${OUTER_INNER_SPLIT_MM.toFixed(1)} mm` : 'calibrate to measure'],
+    ['writing panel', `${cw.toFixed(0)} × ${ch.toFixed(0)} px = ${pn.widthMm.toFixed(1)} × ${pn.heightMm.toFixed(1)} mm${settings.calibrated ? '' : ' (uncalibrated: mm are a guess)'}`],
+    ['ruled rows', `${pn.rows} at ${settings.xHeightMm} mm (x-height ${pn.xhPx.toFixed(1)} px); ${pn.rowsAtTarget} at the target's ${PANEL_TARGET.xHeightMm} mm`],
+    ['against the target', `~${PANEL_TARGET.widthMm} mm wide, ~${PANEL_TARGET.rows} rows at ${PANEL_TARGET.xHeightMm} mm: ${pn.short ? 'SHORT — report these numbers' : 'met'} (the x-height is never shrunk to fit)`],
+    ['other screens calibrated', others.length ? others.map(([k, c]) => `${k}: ${c.pxPerMm.toFixed(3)} px/mm`).join(' | ') : 'none'],
+  ];
+  return { pen, screen: screenRows, fold, panel: panelRows };
+}
+function diagMap() {
+  const vv = window.visualViewport;
+  const W = vv ? vv.width : window.innerWidth, H = vv ? vv.height : window.innerHeight;
+  const k = 400 / Math.max(W, H), w = W * k, h = H * k;
+  const r = (q, cls) => (q ? `<rect class="${cls}" x="${(q.x * k).toFixed(1)}" y="${(q.y * k).toFixed(1)}" width="${(q.w * k).toFixed(1)}" height="${(q.h * k).toFixed(1)}"/>` : '');
+  const segs = (segInfo && segInfo.segments) || [];
+  $('diagMap').setAttribute('viewBox', `-2 -2 ${(w + 4).toFixed(1)} ${(h + 20).toFixed(1)}`);
+  $('diagMap').innerHTML = `<rect class="v" x="0" y="0" width="${w.toFixed(1)}" height="${h.toFixed(1)}"/>` + segs.map((sgm) => r(sgm, 'seg')).join('') +
+    r(plan && plan.fold, 'fold') + r(plan && plan.canvas, 'canvas') + `<text x="0" y="${(h + 14).toFixed(1)}">${esc(`${Math.round(W)} × ${Math.round(H)} · ${plan ? plan.rule : ''} · canvas petrol, fold grey`)}</text>`;
+}
+function renderDiagPage() {
+  if (current.view !== 'diag') return;
+  const rows = diagRows();
+  const dl = (id, list) => { $(id).innerHTML = list.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join(''); };
+  dl('diagPen', rows.pen); dl('diagScreen', rows.screen); dl('diagFold', rows.fold); dl('diagPanel', rows.panel);
+  diagMap();
+}
+function diagReport() {
+  const rows = diagRows();
+  const sec = (t, list) => `${t}\n${list.map(([k, v]) => `  ${k}: ${v}`).join('\n')}`;
+  return [`/hand diagnostics — ${new Date().toISOString()}`, `scribble: ${$('diagPadOut').textContent}`, sec('PEN', rows.pen), sec('SCREEN', rows.screen), sec('FOLD', rows.fold), sec('PANEL', rows.panel),
+    `raw: ${JSON.stringify({ result: dg.result || null, events: dg.ev ? { down: dg.ev.down, move: dg.ev.move, hover: dg.ev.hover, coalescedMax: dg.ev.coalesced.length ? Math.max(...dg.ev.coalesced) : null } : null, segments: segInfo, plan, screen: scr })}`].join('\n\n');
+}
+function enterDiag() {
+  ensureDiagSurface();
+  requestAnimationFrame(() => { dg.surface.size(); diagCheck(); });
+}
+$('diagClear').addEventListener('click', () => { if (!dg.surface) return; dg.surface.clear(); dg.ev = diagEvents(); dg.log.curves = 0; dg.log.live = 0; diagCheck(); });
+$('diagCopy').addEventListener('click', async () => {
+  const text = diagReport();
+  window.__hand.lastDiagReport = text;
+  try { await navigator.clipboard.writeText(text); $('diagStatus').textContent = 'report copied'; }
+  catch {
+    const ta = document.createElement('textarea'); ta.value = text; document.body.append(ta); ta.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch { /* none */ }
+    ta.remove(); $('diagStatus').textContent = ok ? 'report copied' : 'copy refused by the browser: screenshot the page instead';
+  }
+});
+const markScreen = (role) => {
+  settings.screenRoles = { ...(settings.screenRoles || {}) };
+  if (role) settings.screenRoles[scr.key] = role; else delete settings.screenRoles[scr.key];
+  store.saveSettings(settings); layoutViewport(); renderDiagPage();
+};
+$('diagMarkOuter').addEventListener('click', () => markScreen('outer'));
+$('diagMarkInner').addEventListener('click', () => markScreen('inner'));
+$('diagMarkClear').addEventListener('click', () => markScreen(null));
 
 $('dataExport').addEventListener('click', async () => {
   const doc = await store.exportAll(SCORING_VERSION);
