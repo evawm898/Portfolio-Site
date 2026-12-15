@@ -14,12 +14,12 @@ this file where they disagree.
 
 | # | item | status | branch | PR | last head | NEXT ACTION |
 |---|------|--------|--------|----|-----------|-------------|
-| 1 | Layer ring (floor, push, LF35 mutant) | IN PROGRESS | claude/layer-ring-floor-push | – | WIP pushed | see item 1 notes below |
-| 2 | Tool hygiene (flushAndExit) | IN PROGRESS (delegated, local worktree; nothing pushed yet) | claude/tool-hygiene-flush | – | – | review the agent's commit, run `node tools/verify-bloom-exit.mjs --tools`, push, open PR |
+| 1 | Layer ring (floor, push) | PR OPEN (draft; push 1 of 2 used) | claude/layer-ring-floor-push | #633 | ad15515 | poll CI on ad15515 (`gh api repos/evawm898/portfolio-site/commits/<sha>/check-runs`); when all green read the byte-gate verdict's PASS line in the bloom-frozen-bytes log, check main has not moved (else verify file by file), mark ready, squash-merge. If red: one fix push only. |
+| 2 | Tool hygiene (flushAndExit) | IN PROGRESS: done locally as 4a3741e in the session worktree, NOT pushed (shares tool files with item 1) | claude/tool-hygiene-flush | – | – (not on remote) | after #633 merges: merge origin/main into the branch, resolve, convert the new tools/verify-bloom-layer-ring.mjs too, run `node tools/verify-bloom-exit.mjs --tools`, push, open PR. If the worktree is gone, redo from the queue brief. |
 | 3 | Written-figure audit | IN PROGRESS (delegated, local worktree; nothing pushed yet) | claude/written-figure-audit | – | – | review commits, push, open PR after item 1/2 merge (CLAUDE.md overlaps) |
-| 4 | Page health audit | NOT STARTED | – | – | – | – |
-| 5 | Coupon v2 | NOT STARTED | – | – | – | – |
-| 6 | Branching hydrangea discovery | NOT STARTED | – | – | – | – |
+| 4 | Page health audit | IN PROGRESS (delegated, local worktree; nothing pushed yet) | claude/page-health-audit | – | – | review the local commits, push, open PR; if no branch on the remote, restart from the queue brief |
+| 5 | Coupon v2 | IN PROGRESS (delegated, local worktree; nothing pushed yet) | claude/print-coupon-v2 | – | – | review the local commits, push, open PR; if no branch on the remote, restart from the queue brief |
+| 6 | Branching hydrangea discovery | IN PROGRESS (delegated, local worktree; nothing pushed yet) | claude/hydrangea-branching-discovery | – | – | review the local commits, push, open PR; if no branch on the remote, restart from the queue brief |
 | 7 | Leaf shape discovery | NOT STARTED | – | – | – | – |
 | 8 | Photo-to-bloom runbook | MERGED a8fdb8a | claude/photo-runbook | #632 | 7d0d5ff | none (branch safe to delete) |
 
@@ -68,3 +68,5 @@ this file where they disagree.
 - 05:12 #632 (item 8) green (mobile, palette), base = main head, squash-merged as a8fdb8a; merged tree identical to the tested head (empty diff).
 - 05:15 item 1: local gates all PASS (panel, design-file 21 clauses, connectedness, edge, byte subset, LF35 mutant). Slider now shows the asked value on a floored ring; panel route (as) extended (+2 mutants). main merged into the branch (CLAUDE.md). Panel gate re-running; then PR.
 - 05:15 items 2 and 3 resumed in their worktrees.
+- 05:40 item 1 PR #633 opened at ad15515 (auto-subscription removed). Item 2 finished locally (41 files, proof tool PASS), held behind #633.
+- 05:42 items 4, 5, 6 started in local worktrees.
