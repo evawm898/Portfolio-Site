@@ -1542,7 +1542,7 @@ BEHIND A CHOICE GUARD THAT SHIPS OFF — AND THE WORST-CORNER CAP IS EVA'S OPEN 
 `docs/bloom-surface-texture-t3-outcome.md` before touching `textureField`, `textureFor`, `emitPanel`'s
 lattice or relief, `textureContext`, `TEXTURE_*`, `TEXTURE_BAR_XFAIL`, TX0–TX8, panel route (ao) or block 77).
 - `petalTexture` (NONE / PEBBLE / CELLULAR, a CHOICE — out of the blanket sweep, `ALL MAX` untextured),
-  `textureHeight` (0.4–1.5 mm PEAK-TO-VALLEY, default the 0.4 floor — Eva's Q13, UNVALIDATED), `textureSize`
+  `textureHeight` (0.4–1.5 mm PEAK-TO-VALLEY **[Dec 15 audit: stale — the registry range is 0.4..2.5 since #483 (`07c2997`, BONE v2) on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'textureHeight'`]**, default the 0.4 floor — Eva's Q13, UNVALIDATED), `textureSize`
   (1.6–12 mm; four lattice edges is the floor). The field is built from floor / imul / products / sqrt ONLY
   (engine-agreed; TX2 restates it at 2.8e-17). No ribbing (Q6).
 - **THE LATTICE REACHES ONLY WHERE `g > 0`.** The first cut refined the foot rows, put a sub-column at `v = 0`
