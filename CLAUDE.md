@@ -2501,7 +2501,7 @@ word, and quoting "floats differ" over the second is a number that means nothing
 `frozen/phase22` (562 rows at `2a97e96`) is owed and shipped, verified deep-equal.
 Default cost 19,040 tris and 930 KiB; worst reachable 565,632 = 37.7% of budget.
 **SELF-APPROACH IS GATED — V5, barred at `MIN_FEATURE_MM` (the minimum printable GAP), with
-three PRE-EXISTING failures named INDIVIDUALLY in `SELF_XFAIL`** (Eva's ruling, session 34):
+three PRE-EXISTING failures named INDIVIDUALLY in `SELF_XFAIL` **[Dec 15 audit: stale — `SELF_XFAIL` holds 6 entries (`curl-max` and three sepal rows added since, `buckle-on-form` kept) on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'SELF_XFAIL'`]**** (Eva's ruling, session 34):
 `roll-max`, `form-max` and `buckle-on-form`, **measured on `main` at 2a97e96 rather than on
 the branch** so the list is provably pre-existing, and no state that passes on main fails on
 the branch. A new self-approach reddens at once; one of the three starting to pass TRIPS the
