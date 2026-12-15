@@ -13219,6 +13219,15 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   stroke) ENDS the stroke at its last real sample; a pointercancel adds no sample (`cutActive` in hand-ink.js). **The
   x-height is a scoring input, never a layout variable**: `panelReport` measures the panel against Eva's working target
   (~135 mm, ~3 rows at 4 mm, judged at 4 mm) and the drill note says the numbers when it is short; nothing shrinks.
+- **`/hand#/diag` IS HOW THE HARDWARE TALKS BACK** (Dec 14): one page to open on each screen of the Duo and screenshot
+  (or "copy report"): pointer types and phases, pressure range and verdict, tilt, altitude/azimuth, the stored sample
+  rate beside the pointermove rate, coalesced per move, DPR, screen / window / visual viewport, safe-area insets,
+  orientation, the screen key and role (with buttons to MARK a screen outer / inner), every segment source (the JS
+  API, the media features, env(), legacy) with a map of canvas and fold band, the writing panel against its target,
+  and every screen's calibration. Its scribble box is the real `createSurface`, checked by `hand-diag.js`'s
+  `countVertices` (a wrapper on that canvas's own context, like the gate's counter): stored samples against drawn
+  vertices, point for point, curves counted. `hand-diag.js` may name curve methods — it catches them — while S4 keeps
+  hand.js and hand-ink.js from naming any. P31.
 - **No network calls for application data, logic or persistence; no backend** (Eva's wording, Dec 4). The two typefaces
   are SELF-HOSTED anyway so the page works on a train: Fraunces (one variable woff2) and IBM Plex Mono 400 / 500, latin
   subsets from @fontsource 5.3.0, OFL, in `assets/fonts/hand/` under the same family names `tokens.css` asks for. (The

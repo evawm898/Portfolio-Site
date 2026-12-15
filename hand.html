@@ -43,6 +43,8 @@
       <a href="#/settings">settings &amp; data</a>
       <span class="hd-sep">&mdash;</span>
       <a href="#/calibrate">calibrate</a>
+      <span class="hd-sep">&mdash;</span>
+      <a href="#/diag">diagnostics</a>
     </nav>
   </section>
 
@@ -194,6 +196,39 @@
     </div>
   </section>
 
+  <!-- DIAGNOSTICS: what the device reports, for a screenshot back to the desk -->
+  <section class="hd-view hd-page" data-view="diag" hidden>
+    <header class="hd-header">
+      <a class="hd-back" href="#/">&larr; Lessons</a>
+      <div class="hd-eyebrow">Diagnostics</div>
+      <h1>This device</h1>
+      <p class="hd-sub">&mdash; open this on each screen (folded and unfolded, upright and sideways), write a few strokes in the box with the Pencil, then screenshot the page or copy the report. Nothing here is stored or scored; every number is measured here, none assumed.</p>
+    </header>
+    <div class="hd-row">
+      <button class="hd-btn hd-btn--primary" id="diagCopy" type="button">copy report</button>
+      <button class="hd-btn" id="diagClear" type="button">clear the box</button>
+      <output class="hd-status" id="diagStatus"></output>
+    </div>
+    <h2>Scribble box</h2>
+    <p class="hd-sub">Write here with the Pencil: slow, fast, a dot, a long zigzag, tilted and upright. The box checks every stored sample against every vertex drawn.</p>
+    <div class="hd-diag-pad" id="diagPad"></div>
+    <p class="hd-diag-verdict" id="diagPadOut"></p>
+    <h2>Pen</h2>
+    <dl class="hd-diag" id="diagPen"></dl>
+    <h2>Screen</h2>
+    <dl class="hd-diag" id="diagScreen"></dl>
+    <div class="hd-row">
+      <button class="hd-btn" id="diagMarkOuter" type="button">this is the outer screen</button>
+      <button class="hd-btn" id="diagMarkInner" type="button">this is the inner screen</button>
+      <button class="hd-btn" id="diagMarkClear" type="button">clear the mark</button>
+    </div>
+    <h2>Fold</h2>
+    <svg class="hd-diag-map" id="diagMap" role="img" aria-label="The viewport, its segments, the writing canvas and the fold band"></svg>
+    <dl class="hd-diag" id="diagFold"></dl>
+    <h2>Writing panel and calibration</h2>
+    <dl class="hd-diag" id="diagPanel"></dl>
+  </section>
+
   <!-- SETTINGS & DATA -->
   <section class="hd-view hd-page" data-view="settings" hidden>
     <header class="hd-header">
@@ -229,7 +264,7 @@
       </div>
       <output class="hd-status" id="dataStatus"></output>
       <h2>Input</h2>
-      <dl class="hd-diag" id="diag"></dl>
+      <p class="hd-sub">What this device reports — the pen, the screens, the fold — is on <a href="#/diag">diagnostics</a>.</p>
     </div>
   </section>
 
