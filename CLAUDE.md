@@ -7321,7 +7321,7 @@ rulings on the hydrangea discovery; read `docs/bloom-mophead-outcome.md` before 
   the 35 × 16 petal (0.75x / 26 mm on a narrow 35 × 8 one). The head's 20 mm floor does not move.
 - **The reduced lattice** (6 columns, a 2-segment bead, rows at NU 56) is a DECLARED EXCEPTION to the edge-profile
   ruling and the fixed lattice, by branch from ONE call site: a 0.707 mm bead facet against PA12's ~0.35–0.4 mm (it
-  may print as a chamfer), sagitta 0.146 mm. 6,664 tris a sessile floret at the floor (225 fit), 8,580 on a pedicel.
+  may print as a chamfer), sagitta 0.146 mm. 6,664 tris a sessile floret at the floor (225 fit) **[Dec 15 audit: stale — 6,664 and 8,580 stand; at the 2,000,000 cap (#483) 300 fit on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'mophead floret'` (8,580) and floor(2,000,000 / 6,664)`]**, 8,580 on a pedicel.
 - **The clamp** prices a floret from the EMITTED unit and is exact: the clamp corner asks 3,105,930 and builds
   1,297,914 (5 a ray) **[Dec 15 audit: stale — the corner asks 3,129,354 and builds 1,837,914, 7 a ray (1,320,186 after #472, `a77b362`; 1,837,914 after #483, `07c2997`, the 2,000,000 cap) on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'mophead clamp'`]**. The export never refuses for it.
 - **UM5–UM9**: depth's two statements; the lattice read off the EMITTED rim (and every head petal on 10 / 4); the clamp
