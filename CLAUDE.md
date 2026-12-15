@@ -1581,7 +1581,7 @@ block beside `textureFor`, `buildBloomInto`'s outer wrapper, `TEXTURE_EDGE_IN_FO
   nothing — the shipping default is one trial, 151,792, unmoved), and only over `EXPORT_TRI_BUDGET` bisects
   the rungs `(40 + k) / 100` between 0.4 and `TEXTURE_EDGE_CAP_MM` (0.5) with REAL whole-bloom trial builds —
   the cap first, then halving — so the finest fitting rung is derived, never typed per state. The 40 × 3 corner
-  lands on **0.41 mm (1,478,672, 98.6%)**, the whole bloom at that count on 0.43; the corner pays five builds.
+  lands on **0.41 mm (1,478,672, 98.6%)** **[Dec 15 audit: stale — the cap is 2,000,000 since #483 (`07c2997`), so this corner fits at the ruled 0.40 mm and is not coarsened; it reads 1,614,436 (80.7% of the cap) on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'PEBBLE 40'`]**, the whole bloom at that count on 0.43; the corner pays five builds.
 - **ONE EDGE FOR THE WHOLE BLOOM**: `TEXTURE_EDGE_IN_FORCE` is read by every organ and every floret through
   `textureEdgeInForce`; `cap.textureEdgeMm` is a PIN now (every organ, the derivation off) — the corner tool's
   measuring route, the sheet's refused-0.4 cell, and TX9's rebuild of the next finer rung.
