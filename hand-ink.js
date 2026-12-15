@@ -19,7 +19,16 @@
 
    A sample is [x, y, t, pressure, tiltX, tiltY, twist]: CSS px from the
    surface's top-left, y down, t = the event's own timeStamp (ms since
-   performance.timeOrigin). */
+   performance.timeOrigin).
+
+   A FOLD MID-STROKE (the iPhone Duo folds; any screen can rotate). Samples are
+   relative to the surface's rect as it stood at pointerdown. If the surface
+   moves or resizes while a stroke is open, every later sample would be measured
+   from the wrong origin — so the stroke is ENDED at its last real sample (kept,
+   untouched) and that pointer writes nothing more until it lifts. A
+   pointercancel (what a browser sends when the screen changes under the pen)
+   ends a stroke the same way: its coordinates are not a place the pen was, so
+   it adds no sample. */
 
 export const FIELDS = ['x', 'y', 't', 'pressure', 'tiltX', 'tiltY', 'twist'];
 
@@ -94,7 +103,7 @@ export function createSurface(host, opts) {
     rect: null,
     css: { w: 0, h: 0 }, dpr: 1,
     xh: 20, baselines: [],
-    stats: { moves: 0, coalesced: 0, maxCoalesced: 0, coalescedSupported: null, ignored: { touch: 0, mouse: 0, other: 0 } },
+    stats: { moves: 0, coalesced: 0, maxCoalesced: 0, coalescedSupported: null, ignored: { touch: 0, mouse: 0, other: 0 }, cut: 0 },
   };
 
   function geometry() {
@@ -104,8 +113,21 @@ export function createSurface(host, opts) {
     return { xh, width };
   }
 
+  /* End the open stroke where it is: its samples kept exactly, none added. */
+  function cutActive() {
+    const a = state.active;
+    if (!a) return;
+    state.active = null;
+    state.stats.cut++;
+    state.strokes.push(a);
+    if (opts.onChange) opts.onChange(state.strokes);
+  }
+
   function size() {
     const r = host.getBoundingClientRect();
+    // the surface moved or resized under an open stroke: end it (see the header)
+    if (state.active && state.rect && (Math.abs(r.left - state.rect.left) > 0.01 || Math.abs(r.top - state.rect.top) > 0.01 ||
+      Math.abs(r.width - state.rect.width) > 0.01 || Math.abs(r.height - state.rect.height) > 0.01)) cutActive();
     const dpr = window.devicePixelRatio || 1;
     state.css = { w: r.width, h: r.height };
     state.dpr = dpr;
@@ -215,7 +237,7 @@ export function createSurface(host, opts) {
   ink.addEventListener('pointerdown', onDown);
   ink.addEventListener('pointermove', onMove);
   ink.addEventListener('pointerup', onUp);
-  ink.addEventListener('pointercancel', onUp);
+  ink.addEventListener('pointercancel', (e) => { const a = state.active; if (a && e.pointerId === a.pointerId) { e.preventDefault(); cutActive(); } });
   // iOS: no long-press callout, no double-tap zoom, no scroll on the surface
   ink.addEventListener('touchstart', (e) => e.preventDefault(), { passive: false });
   ink.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });

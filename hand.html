@@ -31,6 +31,8 @@
       <p><span class="hd-glyph">!</span> Not calibrated yet. The ruled lines are sized in millimetres, and this screen&rsquo;s millimetre is unknown until you measure it once against a real ruler.</p>
       <a class="hd-btn hd-btn--primary" href="#/calibrate">calibrate</a>
     </div>
+    <p class="hd-trend hd-today" id="todayLine"></p>
+    <p class="hd-trend" id="resumeLine" hidden></p>
     <p class="hd-trend" id="streakLine"></p>
     <ol class="hd-lessons" id="lessonList"></ol>
     <nav class="hd-foot">
@@ -111,17 +113,6 @@
     </div>
     <div class="hd-surface" id="surfaceHost"></div>
     <p class="hd-input-note" id="inputNote" hidden></p>
-    <!-- what stands between the hand and the canvas: the outer screen, upright, a zoom, an uncalibrated screen -->
-    <div class="hd-gate" id="drillGate" role="alertdialog" aria-labelledby="gateTitle" hidden>
-      <div class="hd-gate-box">
-        <h2 id="gateTitle"></h2>
-        <p class="hd-sub" id="gateText"></p>
-        <div class="hd-row">
-          <button class="hd-btn hd-btn--primary" id="gateCal" type="button">calibrate this screen</button>
-          <button class="hd-btn" id="gateAnyway" type="button">write anyway (sizes are a guess)</button>
-          <a class="hd-btn" id="gateBack" href="#/">back</a>
-        </div>
-      </div>
     </div>
   </section>
 
@@ -241,6 +232,19 @@
       <dl class="hd-diag" id="diag"></dl>
     </div>
   </section>
+
+  <!-- what stands between the hand and the canvas (or the feedback view): folded, upright, a zoom, an uncalibrated screen -->
+  <div class="hd-gate" id="drillGate" role="alertdialog" aria-labelledby="gateTitle" hidden>
+    <div class="hd-gate-box">
+      <h2 id="gateTitle"></h2>
+      <p class="hd-sub" id="gateText"></p>
+      <div class="hd-row">
+        <button class="hd-btn hd-btn--primary" id="gateCal" type="button">calibrate this screen</button>
+        <button class="hd-btn" id="gateAnyway" type="button">write anyway (sizes are a guess)</button>
+        <a class="hd-btn" id="gateBack" href="#/">back</a>
+        <a class="hd-btn" id="gateHome" href="#/" hidden>today &amp; progress</a>
+      </div>
+    </div>
 
 </div>
 <script type="module" src="hand.js"></script>
