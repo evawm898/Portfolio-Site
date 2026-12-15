@@ -5483,7 +5483,7 @@ asked for. The corymb solves level to a **197 mm** rachis at the defaults (120 w
 full 120 mm stem at 20/49/77/106/134 mm, heads spanning 0.000. **`INFLO: ALL MAX` AT 250 IS ONE
 NODE** (a 265 mm reach passes the rachis — 143,352 tris) **[Dec 15 audit: stale — reads 143,446 (+94, the florist's cut on the rachis, stem session 3) on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'INFLO: ALL MAX'`]** so it is REDEFINED and the budget
 corner is block 49's `THE BUDGET CORNER` at 40 mm, 95.0% (**17.3% at TWO nodes **[Dec 15 audit: stale — 260,002 tris is 13.0% of the 2,000,000 cap (#483); 17.3% was of 1,500,000. The row's LABEL still says 17.3% and is not changed (labels are frozen-matrix data) on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'raceme budget'`]** since ruling 1's
-floor; and the NODE LAWS refusal row below holds ONE node and EXPORTS at 10.1% — its refusal
+floor; and the NODE LAWS refusal row below holds ONE node and EXPORTS at 10.1% **[Dec 15 audit: stale — 152,578 tris is 7.6% of the 2,000,000 cap (#483); the row's LABEL still says 10.1% and is not changed on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'NODE LAWS'`]** — its refusal
 entry is RETIRED, and no single-whorl raceme reaches the budget any more**); the NODE LAWS refusal row EXPORTS
 at 60 mm now (76.3%) and is redefined to 40 mm, where it still refuses at 101.1%. **ID9 is the
 family** — (d) reads the BUILDER's own `floretsMaxZByNode` and `floretsMaxZ`, never the plan; (f) is mode-freeness
