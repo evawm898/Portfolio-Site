@@ -7291,7 +7291,7 @@ SHIPS OFF** (the umbel session, Oct 22 — Eva's rulings of Oct 21–22, the spi
 
 **THE MOPHEAD HYDRANGEA IS DISCOVERED, NOT BUILT — ~100–120 FLORETS FIT TODAY, THE FLOOD FILL CANNOT SEE
 ROOTING, AND THE STRUCTURE IS EVA'S** (Oct 24 — read `docs/bloom-hydrangea-discovery.md` before any mophead work).
-- **Floret cost (EXPORT = LIVE):** 4 petals x 3,062 + a 192 flat hub = **12,440 (120 fit 1.5 M)**; any pedicel
+- **Floret cost (EXPORT = LIVE):** 4 petals x 3,062 + a 192 flat hub = **12,440 (120 fit 1.5 M)** **[Dec 15 audit: stale — 12,440 stands; the cap is 2,000,000 (#483), so 160 fit, 139 on a pedicel, and the reduced lattices' 225 / 425 become 300 / 566 (floor of cap / count) on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'floret'`]**; any pedicel
   +1,916 (104 fit). Petal tip shape >= 2.50 ramps rows (18,264 at 2.5). The root law is inert at 20 mm petals.
 - **Reduced floret (patched copies, none chosen):** NV 6 + K 2 at NU 56 = 6,664 at the shipped outline chords
   (~225 fit); NU 28 NV 6 K 2 = 3,528 (~425 fit) at a 0.62 mm round apex. A floret-only row count must also pin
