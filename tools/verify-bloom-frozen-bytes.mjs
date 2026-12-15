@@ -151,6 +151,28 @@ export const FROZEN_BYTE_MOVERS = Object.freeze({
         const blades = []; for (const L of built.leavesBuilt) { if (L.leaflets) blades.push(...L.leaflets); else blades.push(L); }
         return blades.some((q) => secondNeckBlade(q, tree.G, st, built.leaf));
       } },
+    /* THE RING FLOOR AND THE PUSH (Eva's rulings of Dec 14, the layer-ring PR):
+       a ring a layer OWNS under the derived floor (1.6 mm: the larger of the
+       foot's width floor and the floor of its inward overhang, on the smaller
+       of the two modes' R0) is built AT the floor; and where an owned RING
+       grew the hub, every other layer owning no ring moves out with the rim.
+       Predicted from the BASE tree's own footRing() record: the base has
+       neither law, so its `ownRing.built`, `hub.ringR0`, `hub.growth` and the
+       built sheet are owners this change does not write. The floor and its
+       1.6 mm are restated here. */
+    { change: 'ring-floor-push', pr: 'the layer-ring PR (Dec 14-15)',
+      why: "an owned ring under the derived floor builds at the floor, and an owned ring that grows the hub pushes the layers owning no ring out with the rim (Eva's rulings of Dec 14) — 6 block-85 rows of phase96",
+      movers: (st, row, { built }) => {
+        const fr = built && built.foot;
+        if (!fr || !fr.hub || !Array.isArray(fr.rings)) return false;
+        const rings = fr.rings;
+        if (!rings.some((r) => r.ownRing)) return false;
+        const R0 = fr.hub.ringR0, tBuilt = rings[0].thickness, tAsked = Number(st.sheetThickness);
+        const floorR0 = tAsked < tBuilt ? R0 * Math.sqrt(tAsked / tBuilt) : R0;
+        if (rings.some((r) => r.ownRing && r.ownRing.built * floorR0 < Math.max(1.6, 1.5))) return true;
+        const g = fr.hub.growth;
+        return !!(g && g.by === 'ring' && rings.some((r, k) => k !== g.layer && !r.ownRing));
+      } },
   ],
 });
 

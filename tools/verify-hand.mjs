@@ -184,6 +184,15 @@
          the setting × px per mm on the half-screen panel and a short panel is
          reported with its numbers, never shrunk to; scoring ends the draft;
          folded, the feedback view waits for the inner screen
+     P31 /hand#/diag (emulated Duo, a stacked fold injected): the scribble box
+         is the real capture and its own RAW verdict (samples stored, vertices
+         drawn, every vertex a sample, no curve) agrees with what the gate counts
+         on that canvas; the pen rows (types, pressure verdict, tilt, the rate
+         restated from the stored timestamps), the screen rows (DPR, visual
+         viewport, insets, orientation, key), the fold (every source, the
+         segments used, canvas and band) and the panel (px per mm, mm, rows,
+         the target) are on the page; copy report carries all of it; a screen
+         can be marked outer and the mark cleared
      P17 L7's pairs on the page: an rn drill then an m drill; m's review reads
          itself against the rn (distinct); an rn drill written as m reads as the
          same shape, said plainly
@@ -2377,6 +2386,48 @@ async function partTwo(overrides = {}, only = null) {
     } });
   }
 
+  if (want('P31')) {
+    const SEG = [{ left: 0, top: 0, width: 890, height: 309, x: 0, y: 0 }, { left: 0, top: 317, width: 890, height: 309, x: 0, y: 317 }];
+    await browserRun(overrides, { touch: true, viewport: { width: 890, height: 626 }, segments: SEG, body: async ({ page, base, cdp, errors }) => {
+      await page.goto(`${base}/hand.html#/diag`);
+      await page.waitForFunction(() => window.__hand && __hand.diagSurface && __hand.diagSurface.css.w > 0, null, { timeout: 8000 }).catch(() => {});
+      await page.waitForTimeout(150);
+      const r = await page.evaluate(() => document.getElementById('diagPad').getBoundingClientRect().toJSON());
+      const strokes = [];
+      for (let s2 = 0; s2 < 3; s2++) { const pts = []; for (let i = 0; i < 25; i++) pts.push([r.left + 40 + s2 * 150 + i * 1.7 + (i % 2) * 1.3, r.top + 30 + i * 4]); strokes.push(pts); }
+      strokes.push([[r.left + 600, r.top + 60]]);   // a dot
+      for (const pts of strokes) await penStroke(cdp, pts);
+      await page.waitForTimeout(150);
+      const st = await page.evaluate(() => { const s = __hand.diagSurface; __inkReset(); s.redraw(); return { n: s.strokes.length, samples: s.strokes.reduce((a, x) => a + x.samples.length, 0), log: { m: __inkLog.moveTo, l: __inkLog.lineTo, c: __inkLog.curves }, verdict: document.getElementById('diagPadOut').textContent, perStroke: s.strokes.map((x) => x.samples.map((q) => q[2])) }; });
+      const want2 = st.samples + 1;   // the dot is drawn as a zero-length line: moveTo + lineTo
+      check('P31 the scribble box is the real capture and checks itself on the device: its verdict (RAW, samples, vertices) matches what the gate counts on that canvas',
+        st.n === 4 && st.log.m + st.log.l === want2 && st.log.c === 0 && new RegExp(`^✓ RAW: ${st.samples} samples stored in 4 strokes; ${want2} vertices drawn`).test(st.verdict), `${st.verdict} | gate ${st.log.m}+${st.log.l}`);
+      const txt = await page.evaluate(() => ({ pen: document.getElementById('diagPen').innerText, screen: document.getElementById('diagScreen').innerText, fold: document.getElementById('diagFold').innerText, panel: document.getElementById('diagPanel').innerText }));
+      const per = st.perStroke.filter((t) => t.length >= 3).map((t) => (1000 * (t.length - 1)) / (t.at(-1) - t[0])).sort((a, b) => a - b);
+      const med = per.length % 2 ? per[per.length >> 1] : (per[per.length / 2 - 1] + per[per.length / 2]) / 2;
+      check('P31 the pen: pointer types seen, the pressure verdict (a constant pen: NOT supported), tilt, and the sample rate measured from the stored timestamps (restated here)',
+        /pointer types seen \(down\)\s+pen 4/.test(txt.pen) && /does not vary — NOT supported/.test(txt.pen) && /tiltX \/ tiltY/.test(txt.pen) && txt.pen.includes(`${med.toFixed(1)} median of 3 strokes`) && /coalesced events per move/.test(txt.pen), txt.pen.slice(0, 400));
+      check('P31 the screen: DPR, visual viewport, safe-area insets, orientation, the screen key and role',
+        /device pixel ratio\s+1/.test(txt.screen) && /visual viewport\s+890\.0 × 626\.0/.test(txt.screen) && /safe-area insets/.test(txt.screen) && /orientation\s+landscape/.test(txt.screen) && /screen key\s+626x890@1/.test(txt.screen), txt.screen.slice(0, 300));
+      check('P31 the fold: every source reported, the segments used, the canvas on the second segment, the fold band between',
+        /window\.viewport\.segments\s+0, 0, 890 × 309 \| 0, 317, 890 × 309/.test(txt.fold) && /media features\s+horizontal-viewport-segments/.test(txt.fold) && /segments used\s+2, from window\.viewport\.segments/.test(txt.fold) &&
+        /canvas rect\s+0, 317, 890 × 309/.test(txt.fold) && /fold band\s+0, 309, 890 × 8/.test(txt.fold), txt.fold);
+      const rowsAt = (H, X) => { let n = 0; for (let b = 2.7 * X; b + 1.25 * X <= H; b += 3.6 * X) n++; return n; };   // the ruling, restated
+      check('P31 the panel: px per mm for this screen, the panel in mm (890 / 5.2 = 171.2), rows at 4 mm (restated from the ruling), against the ~135 mm / ~3 row target',
+        /px per mm \(this screen\)\s+5\.200/.test(txt.panel) && /= 171\.2 × 59\.4 mm/.test(txt.panel) && txt.panel.includes(`${rowsAt(309, 20.8)} at 4 mm (x-height 20.8 px)`) && /against the target\s+~135 mm wide, ~3 rows at 4 mm: met/.test(txt.panel), txt.panel);
+      await page.click('#diagCopy');
+      await page.waitForTimeout(150);
+      const rep = await page.evaluate(() => __hand.lastDiagReport || '');
+      check('P31 copy report: one text with the scribble verdict and every section', /^\/hand diagnostics/.test(rep) && /scribble: ✓ RAW/.test(rep) && ['PEN', 'SCREEN', 'FOLD', 'PANEL'].every((h) => rep.includes(`\n${h}\n`)), rep.slice(0, 200));
+      await page.click('#diagMarkOuter');
+      const marked = await page.evaluate(() => __hand.screen().role);
+      await page.click('#diagMarkClear');
+      const cleared = await page.evaluate(() => __hand.screen().role);
+      check('P31 a screen can be marked as the outer one (phone mode) and the mark cleared', marked.role === 'outer' && marked.by === 'mark' && cleared.role !== 'outer', `${JSON.stringify(marked)} → ${JSON.stringify(cleared)}`);
+      check('P31 no page errors', errors.length === 0, errors.join(' | '));
+    } });
+  }
+
   if (want('P14')) {
     await browserRun(overrides, { body: async ({ page, base, cdp, errors }) => {
       await page.goto(`${base}/hand.html#/capture`);
@@ -2433,9 +2484,9 @@ async function partTwo(overrides = {}, only = null) {
 
 /* ---------------------------------------------------- negative control */
 const MUTANTS = [
-  { id: 'midpoint-quadratic-smoothing', breaks: ['P2', 'P3'], from: 'for (let i = start + 1; i < samples.length; i++) ctx.lineTo(samples[i][0], samples[i][1]);',
+  { id: 'midpoint-quadratic-smoothing', breaks: ['P2', 'P3', 'P31'], from: 'for (let i = start + 1; i < samples.length; i++) ctx.lineTo(samples[i][0], samples[i][1]);',
     to: 'for (let i = start + 1; i < samples.length; i++) { const a = samples[i - 1], b = samples[i]; ctx.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); }' },
-  { id: 'collinear-points-simplified', breaks: ['P2'], from: 'for (let i = start + 1; i < samples.length; i++) ctx.lineTo(samples[i][0], samples[i][1]);',
+  { id: 'collinear-points-simplified', breaks: ['P2', 'P31'], from: 'for (let i = start + 1; i < samples.length; i++) ctx.lineTo(samples[i][0], samples[i][1]);',
     to: 'for (let i = start + 1; i < samples.length; i++) { if (i % 3 === 1 && i < samples.length - 1) continue; ctx.lineTo(samples[i][0], samples[i][1]); }' },
   { id: 'coalesced-samples-dropped', breaks: ['P5'], from: 'let list = typeof e.getCoalescedEvents === \'function\' ? e.getCoalescedEvents() : null;', to: 'let list = null;' },
   { id: 'pressure-modulates-width', breaks: ['P4'], from: 'ctx.lineWidth = widthPx;   // constant: never pressure, never velocity', to: 'ctx.lineWidth = widthPx * (0.5 + (window.__lastPressure || 0.5));' ,
@@ -2470,6 +2521,8 @@ const MUTANTS = [
   { id: 'a-route-change-wipes-the-draft', file: 'hand.js', breaks: ['P30'], from: "  if (entering || current.view !== 'drill' || !surface) return;", to: "  if (current.view !== 'drill' || !surface) return;" },
   { id: 'the-feedback-shows-folded', file: 'hand.js', breaks: ['P30'], from: ": current.view === 'feedback' && scr.role.role === 'outer' ? 'review' : null;", to: ": null;" },
   { id: 'phone-mode-links-the-drill', file: 'hand.js', breaks: ['P30'], from: "  const phone = modeOf(scr.role.role) === 'phone';\n  const t = todayDrill();", to: "  const phone = false;\n  const t = todayDrill();" },
+  { id: 'diag-hides-the-segments', file: 'hand.js', breaks: ['P31'], from: "    ['window.viewport.segments', Array.isArray(sg.api) ? sg.api.map(px).join(' | ') : String(sg.api)],", to: "    ['window.viewport.segments', 'not provided']," },
+  { id: 'diag-states-an-assumed-rate', file: 'hand.js', breaks: ['P31'], from: "`${rate.hz.toFixed(1)} median of", to: "`${(240).toFixed(1)} median of" },
   { id: 'progress-ignores-the-lesson-filter', file: 'hand.js', breaks: ['P21'], from: "const series = weeklySeries(attempts, (a) => !sel.value || String(a.drillKey).startsWith(`${sel.value}/`));", to: "const series = weeklySeries(attempts, () => true);" },
 ];
 

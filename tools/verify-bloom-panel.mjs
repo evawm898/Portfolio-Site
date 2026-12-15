@@ -5271,12 +5271,22 @@ if (screenAgreed) ok.push(`[nesting] the depth-general on-screen walk agrees wit
     if (!r.rings[2].own || r.rings[2].own.asked !== 2.6 || r.rings[2].own.built !== 2 || !r.rings[2].own.clamped) p.push(`a ring asked 2.60: the record reads ${JSON.stringify(r.rings[2].own)}, not asked 2.6 / built 2 / clamped`);
     if (!/asked 2\.60x, built 2\.00x \(CLAMPED/.test(r.said)) p.push(`a ring asked 2.60: the read-out does not say asked vs built: "${r.said.slice(0, 220)}"`);
     if (!/LAYER RINGS[^\n]*asked 2\.60x, CLAMPED/.test(r.readout)) p.push('a ring asked 2.60: the LAYER RINGS line does not say it was CLAMPED');
+    /* Dec 14: a ring asked UNDER the derived floor (a file's 0.10 on three
+       default layers, whose floor is 1.60 mm = 0.121 of R0) builds AT the floor,
+       told asked vs built on both read-outs, and the slider keeps what was asked */
+    await pg.evaluate(() => window.__bloomScopes({ layers: [{ layer: 2, offsets: {}, values: { layerRing: 0.1 } }], petals: [], tiers: [], strands: [] })); await settle(pg);
+    await pg.evaluate(() => window.__bloomScopeView.select({ kind: 'layer', layer: 2, slot: 0 })); await settle(pg);
+    r = await snap(pg);
+    if (!r.rings[2].own || r.rings[2].own.asked !== 0.1 || r.rings[2].own.floored !== true || !(Math.abs(r.rings[2].radius - 1.6) < 1e-9)) p.push(`a ring asked 0.10: the record reads ${JSON.stringify(r.rings[2].own)} at ${r.rings[2].radius} mm, not floored at 1.60 mm`);
+    if (!/asked 0\.10x, built 0\.\d+x \(FLOORED/.test(r.said)) p.push(`a ring asked 0.10: the read-out does not say FLOORED, asked vs built: "${r.said.slice(0, 220)}"`);
+    if (!/LAYER RINGS[^\n]*asked 0\.10x, FLOORED/.test(r.readout)) p.push('a ring asked 0.10: the LAYER RINGS line does not say it was FLOORED');
+    if (Number(r.value) !== 0.1) p.push(`a ring asked 0.10 and floored: the slider shows ${r.value}, not the asked 0.10`);
     await pg.evaluate(() => window.__bloomScopeView.deselect()); await settle(pg);
     r = await snap(pg);
     if (!r.disabled) p.push('deselected, the ring control is enabled again');
     await pg.evaluate(() => window.__bloomScopes(null)); await settle(pg);
     if (p.length) note(`${tag} ${label}: ${p.join('; ')}`);
-    else ok.push(`${tag} ${label}: hidden with per-layer OFF, greyed and told with no layer picked; picked, it shows the layer's DERIVED ring; a drag records an owned number and builds R0 x it; 1.30 grows the hub (told on both read-outs); back at the derived value the entry is pruned and the ring returns to the derived double; a file's 2.60 builds 2.00 and says asked vs built on both read-outs`);
+    else ok.push(`${tag} ${label}: hidden with per-layer OFF, greyed and told with no layer picked; picked, it shows the layer's DERIVED ring; a drag records an owned number and builds R0 x it; 1.30 grows the hub (told on both read-outs); back at the derived value the entry is pruned and the ring returns to the derived double; a file's 2.60 builds 2.00 and says asked vs built on both read-outs; a file's 0.10 builds at the derived floor (1.60 mm), told FLOORED on both, the slider keeping 0.10`);
   };
   const { browser: b1, page: pg1 } = await launchPage();
   await openBloom(pg1, port);
@@ -5287,7 +5297,9 @@ if (screenAgreed) ok.push(`[nesting] the depth-general on-screen walk agrees wit
     const regSrc = fs.readFileSync(new URL('../bloom-registry.js', import.meta.url), 'utf8');
     const MUTANTS = [
       { name: 'the ring is never greyed', file: 'bloom.js', from: "&& (!ringOnly || (!!scopeView && scopeView.kind === 'layer'));", to: "&& true;" },
-      { name: 'a pick shows the whole-bloom value', file: 'bloom.js', from: '    if (r) eff.layerRing = r.ownRing ? r.ownRing.built : r.derivedRingFactor;', to: '' },
+      { name: 'a pick shows the whole-bloom value', file: 'bloom.js', from: '    if (r) eff.layerRing = r.ownRing ? (r.ownRing.floored ? r.ownRing.asked : r.ownRing.built) : r.derivedRingFactor;', to: '' },
+      { name: 'the floor is never told', file: 'bloom-registry.js', from: '    if (p.own.floored) t += ', to: '    if (false) t += ' },
+      { name: 'a floored ring shows the built value on the slider', file: 'bloom.js', from: '(r.ownRing.floored ? r.ownRing.asked : r.ownRing.built)', to: 'r.ownRing.built' },
       { name: 'the clamp is never told', file: 'bloom-registry.js', from: '    if (p.own.clamped) t += ', to: '    if (false) t += ' },
       { name: 'the derived ring is never given back', file: 'bloom.js', from: '    if (derived !== null && Math.abs(val - derived) < LAYER_RING_STEP / 2) {', to: '    if (false) {' },
     ];
