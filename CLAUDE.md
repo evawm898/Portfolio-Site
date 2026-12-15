@@ -4758,7 +4758,7 @@ SP10–SP13 or block 63).
 - A tier's values are `scopes.tiers[{tier, offsets}]` — the design file's third container, applied now;
   the picker lists built tiers and the Sepals section edits the picked one. Whorl-level ids
   (`sepalCount`, `sepalTiers`) are refused as offsets. Sepals within a tier match.
-- The ceiling 4 is the BUDGET's: 40 wings × 4 tiers × 120 mm stem reads 72.0 % (238,960 tris a tier).
+- The ceiling 4 is the BUDGET's: 40 wings × 4 tiers × 120 mm stem reads 72.0 % **[Dec 15 audit: stale — 1,080,714 tris (at `sepalTipShape` 3.00) is 54.0% of the 2,000,000 cap (#483); 72.0% was of 1,500,000 on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'sepal tiers'`]** (238,960 tris a tier).
 - SP10–SP13; five mutants on the mutated module's own tier records; apex-table rows may carry
   `scopes`. **SP12 and SP13 each read their reference off the quantity under test on the first cut
   and only the mutants said so** — the row's own scopes and the PAGE's built angle are the owners now.
