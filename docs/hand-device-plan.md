@@ -8,16 +8,16 @@ that depends on the hardware is surfaced in `/hand#/diag` for Eva to read and re
 Checkpoints ride inside each PR (this session may push only its own branch), not as direct commits to
 `main` as the Dec 3 run did.
 
-**NEXT:** item 3 (/diag).
+**NEXT:** nothing in code: Eva opens `/hand#/diag` on the Duo (both screens, upright and sideways, folding with it open) and sends the screenshots or the copied report. What it measures decides the open numbers below.
 
 ## Backlog
 
 | # | Item | Status | PR / squash sha | Notes |
 |---|------|--------|-----------------|-------|
-| 1 | Pressure: detect per stroke, `pressureSupported` on every attempt and every capture session; the specimen export omits pressure where unsupported (schema 2); scoring proved not to read pressure. Sample rate measured and stored, never assumed | done | PR 1 | S24, S8 (+4), P14 (+1), P28; 9 mutants |
-| 2 | The fold: writing views landscape only (prompt to rotate), the canvas confined to ONE viewport segment (Viewport Segments API: `window.viewport.segments`, the `*-viewport-segments` media features and `env(viewport-segment-*)`), fallback = half the viewport minus a margin on a touch screen; the outer screen offers no drills; calibration kept per screen, re-prompted when the scale could have changed | done | PR 2 | S25, P9 (rewritten for a stacked fold), P29; 12 mutants |
-| 2b | **Eva's amendment (Dec 14): TWO MODES.** Folded (outer, 5.4 in) = phone mode: today's lesson and progress, streak and target, charts, lesson select, settings, the capture queue; no drills. Unfolded (inner, 7.6 in, landscape) = tablet mode: the writing surface in one segment, drills, capture, the superimposition feedback, replay. Switch automatically on fold, unfold and rotation; state survives: a drill interrupted by folding resumes where it was and never discards strokes; a fold mid-stroke must not corrupt the sample array (tested). Working target for the writing panel, to be confirmed on /diag: ~135 mm usable width, ~3 ruled lines at 4 mm x-height — if the device measures materially smaller, REPORT the numbers; never shrink the x-height (the ruling size is a scoring input, not a layout variable) | done | PR 2b | S26, P30; 9 mutants |
-| 3 | `/hand#/diag`: one screen to open on the Duo and screenshot back (pointer types, pressure and tilt ranges, measured rate, coalesced per move, DPR, visual viewport, segments from every source, safe-area insets, orientation, px per mm, and a scribble box that checks stored samples against drawn vertices) | todo | | |
+| 1 | Pressure: detect per stroke, `pressureSupported` on every attempt and every capture session; the specimen export omits pressure where unsupported (schema 2); scoring proved not to read pressure. Sample rate measured and stored, never assumed | done | #624 `4d7c879` | S24, S8 (+4), P14 (+1), P28; 9 mutants |
+| 2 | The fold: writing views landscape only (prompt to rotate), the canvas confined to ONE viewport segment (Viewport Segments API: `window.viewport.segments`, the `*-viewport-segments` media features and `env(viewport-segment-*)`), fallback = half the viewport minus a margin on a touch screen; the outer screen offers no drills; calibration kept per screen, re-prompted when the scale could have changed | done | #627 `5daa62e` | S25, P9 (rewritten for a stacked fold), P29; 12 mutants |
+| 2b | **Eva's amendment (Dec 14): TWO MODES.** Folded (outer, 5.4 in) = phone mode: today's lesson and progress, streak and target, charts, lesson select, settings, the capture queue; no drills. Unfolded (inner, 7.6 in, landscape) = tablet mode: the writing surface in one segment, drills, capture, the superimposition feedback, replay. Switch automatically on fold, unfold and rotation; state survives: a drill interrupted by folding resumes where it was and never discards strokes; a fold mid-stroke must not corrupt the sample array (tested). Working target for the writing panel, to be confirmed on /diag: ~135 mm usable width, ~3 ruled lines at 4 mm x-height — if the device measures materially smaller, REPORT the numbers; never shrink the x-height (the ruling size is a scoring input, not a layout variable) | done | #628 `bec1e5f` | S26, P30; 9 mutants |
+| 3 | `/hand#/diag`: one screen to open on the Duo and screenshot back (pointer types, pressure and tilt ranges, measured rate, coalesced per move, DPR, visual viewport, segments from every source, safe-area insets, orientation, px per mm, and a scribble box that checks stored samples against drawn vertices) | done | this PR | P31; 2 new mutants, 2 ink mutants also caught by the diag |
 
 ## Decisions made here (not rulings — Eva may overturn any)
 
@@ -43,6 +43,17 @@ Checkpoints ride inside each PR (this session may push only its own branch), not
   — moving the reader off a page they chose is not done for them.
 - **"Short of the target"**: more than 10 % under 135 mm wide, or fewer than 3 rows at 4 mm, judged at 4 mm whatever
   the x-height setting. The drill's note then gives the numbers; the attempt stores `surface.panel` either way.
+
+## Waiting on the device (read off /diag)
+
+- Does Safari on the Duo report segments at all, and from which source? If none, the 5 mm fold margin is a guess.
+- Pressure: confirm "does not vary" with the Pencil (USB-C); tilt ranges; altitude/azimuth reported or not.
+- The sample rate (stored) and the pointermove rate; coalesced per move.
+- Each screen's CSS size and DPR (the screen keys), and whether folding changes them (if both screens share a key,
+  calibration cannot tell them apart and the outer screen must be MARKED on /diag).
+- The writing panel in mm against ~135 mm and ~3 rows at 4 mm. If materially smaller, the numbers go to Eva; the
+  x-height is not changed.
+- Safe-area insets sideways (the notch side), and whether the page's toolbars eat height.
 
 ## Gate
 
@@ -79,3 +90,6 @@ where /diag can measure it.
 - Item 2b: the first draft filed a fold-cut stroke under the screen the page had just switched TO (the cut happens inside
   the resize that follows the switch), so a reload found no draft for its screen. Strokes now carry the key of the
   screen they were written on. P30 caught it.
+- Rebuilt each PR on main after the previous squash. #628's first CI run was red on the new site-wide `mobile` gate
+  (merged with #626 meanwhile): tablet mode's whole-line "Today" link was a 468×15 control, over hand.html's declared
+  M3 ceiling of 1. It is a 44 px block link now (M3 back to 1, the declared `a.hd-back`); the PR 3 tree reads the same.
