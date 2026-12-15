@@ -230,7 +230,7 @@ const FIGURES = [
   { id: 'pedicel length ceiling', file: C, quote: 'THE PEDICEL\'S CEILING IS 250', written: 250, measure: () => G.PEDICEL_LENGTH_RANGE[1], how: 'PEDICEL_LENGTH_RANGE' },
   { id: 'varianceSpacing ceiling', file: C, quote: '`varianceSpacing` (0–0.9,', written: 0.9, measure: () => G.VARIANCE_SPACING_RANGE[1], how: 'VARIANCE_SPACING_RANGE' },
   { id: 'layer petal count range', file: C, quote: '**The range 3–40 is RULED**', written: '3..40', measure: () => G.LAYER_PETAL_COUNT_RANGE.join('..'), how: 'LAYER_PETAL_COUNT_RANGE' },
-  { id: 'layer ring range', file: C, quote: 'The range 0.10-2.00 is PROPOSED and flagged', written: '0.1..2', measure: () => G.LAYER_RING_RANGE.join('..'), how: 'LAYER_RING_RANGE' },
+  { id: 'layer ring range', file: C, quote: 'The range 0.10-2.00 is **RULED (Eva, Dec 14)**', written: '0.1..2', measure: () => G.LAYER_RING_RANGE.join('..'), how: 'LAYER_RING_RANGE' },
 
   /* ---- notes inside the declared lists and gate headers ---- */
   { id: 'note: ALL MAX refusal, share of the cap', file: 'tools/bloom-harness.mjs', quote: '166.7%% of the 2,000,000 cap since BONE v2', written: 166.7, measure: () => pct(H.EXPORT_REFUSED_XFAIL['ALL MAX'].tris), how: 'the entry\'s own tris / EXPORT_TRI_CAP' },
