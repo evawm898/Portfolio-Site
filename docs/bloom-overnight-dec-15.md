@@ -14,7 +14,7 @@ this file where they disagree.
 
 | # | item | status | branch | PR | last head | NEXT ACTION |
 |---|------|--------|--------|----|-----------|-------------|
-| 1 | Layer ring (floor, push, LF35 mutant) | NOT STARTED | claude/layer-ring-floor-push | – | – | read docs, measure floor on default + lotus v12 |
+| 1 | Layer ring (floor, push, LF35 mutant) | IN PROGRESS | claude/layer-ring-floor-push | – | WIP pushed | see item 1 notes below |
 | 2 | Tool hygiene (flushAndExit) | NOT STARTED | – | – | – | – |
 | 3 | Written-figure audit | NOT STARTED | – | – | – | – |
 | 4 | Page health audit | NOT STARTED | – | – | – | – |
@@ -22,6 +22,23 @@ this file where they disagree.
 | 6 | Branching hydrangea discovery | NOT STARTED | – | – | – | – |
 | 7 | Leaf shape discovery | NOT STARTED | – | – | – | – |
 | 8 | Photo-to-bloom runbook | NOT STARTED | – | – | – | – |
+
+## Item 1 notes (live)
+
+- DONE and committed on the branch: geometry (floor `LAYER_RING_FLOOR_MM` 1.60 mm, push `f + (g-1)` for layers owning
+  no ring, owned-ring layers HELD), harness (`layerRingPlanRestated`, LR0-LR4 inside Z3, J2), page read-outs,
+  registry text, `tools/verify-bloom-layer-ring.mjs` (13 states, 7 mutants, all behave), spawned from the defaults bar,
+  validator V9 + fixture RING_FLOORED, smoke row, `FROZEN_BYTE_MOVERS.phase96` entry `ring-floor-push`, built sheet
+  `docs/img/layer-ring-extremes-built.png`, outcome doc draft, apex mutant
+  `the-walk-skips-a-deeper-notch-and-does-not-record-it`.
+- MEASURED: floor 0.181 on the default bloom (R0 8.84), 0.099 on lotus v12 (R0 16.12). 14 phase96 rows name layerRing;
+  6 move (1655, 1656, 1657, 1658, 1660, 1662), 8 hold; triangle counts unchanged.
+- Local gates: layer-ring gate PASS with --control; scopes gate PASS; smoke --check OK.
+- LEFT: photo-subset --self, export gate on `^LAYER RING`, panel gate, design-file gate, apex mutant run for the LF35
+  mutant (`--only=<id> --rows='LOBED'`), frozen byte gate on rows 1654-1684 against a worktree of 0458880,
+  CLAUDE.md entry, fill §6/§7 of docs/bloom-layer-ring-outcome.md, open PR.
+- Local browser runs need `CHROMIUM_EXECUTABLE=/opt/pw-browsers/chromium` and `npm i --no-save three@0.161.0 playwright-core@1.62.1`.
+- NEXT ACTION: run the LEFT list in order, then open the PR (first of two pushes).
 
 ## Byte moves
 
@@ -38,3 +55,4 @@ this file where they disagree.
 ## Log
 
 - 23:52 run started; ledger branch created.
+- 01:30 item 1 implemented and gated in Node; browser gates running.
