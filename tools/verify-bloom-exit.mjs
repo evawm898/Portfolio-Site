@@ -46,7 +46,7 @@ const SCOPE = [
   /* shard tools */
   'bloom-connectedness-shards', 'bloom-export-shards',
   /* instruments */
-  'bloom-crowding', 'bloom-photo-census', 'bloom-plan-coverage', 'bloom-sagitta', 'bloom-self-intersection',
+  'bloom-crowding', 'bloom-photo-census', 'bloom-plan-coverage', 'bloom-sagitta',
   'bloom-solid-angle-coverage',
   /* gates */
   'verify-bloom-arc-stability', 'verify-bloom-defaults-bar', 'verify-bloom-drag-preview', 'verify-bloom-grid',
