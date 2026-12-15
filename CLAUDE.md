@@ -7028,7 +7028,7 @@ infill-whorls session, Oct 19 — read `docs/bloom-infill-whorls-outcome.md` bef
   (0.0997 mm deep) and are gone too.
 - **Census:** every declaration first reproduced exactly on `169fd5b` (22 of 22). 17 entries REMOVED (every #286
   row, the 120-petal cost corner, CONTINUOUS, the sphere stem, the scoped mixed flower …), 4 re-recorded,
-  0 undeclared — 231 → 214. The pattern moves where the snap now fires: a few basal cells gain a hole.
+  0 undeclared — 231 → 214 **[Dec 15 audit: stale — `SELF_INTERSECTION_XFAIL` holds 210 entries; not attributed on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'SELF_INTERSECTION'`]**. The pattern moves where the snap now fires: a few basal cells gain a hole.
 - **Problem 2's premise was stale:** the outline-gated controls ALREADY follow the picked scope's mode
   (layer, pair, turn; owned and inherited). Panel route **(ai)** now holds it, with two mutants (TWENTY-SIX
   routes). I13 in the infill gate holds the seam (its mutant restores the raw station).
