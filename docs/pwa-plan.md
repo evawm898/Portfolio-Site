@@ -22,11 +22,11 @@ Resume point for a fresh session: tick items as they land; every decision made w
 
 ## Checklist
 
-- [ ] 1. Icons (`/icons/`: apple-touch-icon, icon-192, icon-512, icon-maskable-512, favicon-32, favicon.svg) + `docs/pwa-icons-preview.png`
-- [ ] 2. `manifest.webmanifest` + Netlify header (`application/manifest+json`)
-- [ ] 3. `tools/pwa/apply-head.mjs` (idempotent, `--dry-run`/`--check`) run over every shipped page; zh pages via the i18n generator
+- [x] 1. Icons (`/icons/`: apple-touch-icon, icon-192, icon-512, icon-maskable-512, favicon-32, favicon.svg) + `docs/pwa-icons-preview.png`
+- [x] 2. `manifest.webmanifest` + Netlify header (`application/manifest+json`)
+- [x] 3. `tools/pwa/apply-head.mjs` (idempotent, `--dry-run`/`--check`) run over every shipped page; zh pages via the i18n generator
 - [ ] 4. Safe-area padding (nav, fixed/sticky bars, tool-page toolbars) — resolves to 0 on desktop
-- [ ] 5. `sw.js`, `pwa.js`, `offline.html`
+- [x] 5. `sw.js`, `pwa.js`, `offline.html`
 - [ ] 6. Verify: manifest, head audit, iPhone 393x852 shots with simulated insets (`docs/pwa-screens/`), desktop unchanged, palette + mobile gates
 - [ ] 7. PR (draft -> ready), checks, merge own PR, report
 

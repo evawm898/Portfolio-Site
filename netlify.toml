@@ -2,8 +2,22 @@
 #
 # The site is a static site published from the repo root (Netlify's existing
 # dashboard settings handle publish/build — intentionally not overridden here so
-# nothing about the current static deploy changes). This file only declares the
-# Functions directory so the shared Flower designs gallery endpoint is picked up.
+# nothing about the current static deploy changes). This file declares the
+# Functions directory (the shared Flower designs gallery endpoint) and a few response headers.
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
+
+# Home-screen app (docs/pwa-plan.md).
+[[headers]]
+  for = "/manifest.webmanifest"
+  [headers.values]
+    Content-Type = "application/manifest+json"
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+# The service worker script itself must never be served stale, or a new deploy cannot take over.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Content-Type = "text/javascript; charset=utf-8"
+    Cache-Control = "no-cache"
