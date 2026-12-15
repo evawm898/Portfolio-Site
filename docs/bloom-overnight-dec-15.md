@@ -15,13 +15,13 @@ this file where they disagree.
 | # | item | status | branch | PR | last head | NEXT ACTION |
 |---|------|--------|--------|----|-----------|-------------|
 | 1 | Layer ring (floor, push, LF35 mutant) | IN PROGRESS | claude/layer-ring-floor-push | – | WIP pushed | see item 1 notes below |
-| 2 | Tool hygiene (flushAndExit) | NOT STARTED | – | – | – | – |
-| 3 | Written-figure audit | NOT STARTED | – | – | – | – |
+| 2 | Tool hygiene (flushAndExit) | IN PROGRESS (delegated, local worktree; nothing pushed yet) | claude/tool-hygiene-flush | – | – | review the agent's commit, run `node tools/verify-bloom-exit.mjs --tools`, push, open PR |
+| 3 | Written-figure audit | IN PROGRESS (delegated, local worktree; nothing pushed yet) | claude/written-figure-audit | – | – | review commits, push, open PR after item 1/2 merge (CLAUDE.md overlaps) |
 | 4 | Page health audit | NOT STARTED | – | – | – | – |
 | 5 | Coupon v2 | NOT STARTED | – | – | – | – |
 | 6 | Branching hydrangea discovery | NOT STARTED | – | – | – | – |
 | 7 | Leaf shape discovery | NOT STARTED | – | – | – | – |
-| 8 | Photo-to-bloom runbook | NOT STARTED | – | – | – | – |
+| 8 | Photo-to-bloom runbook | IN PROGRESS (delegated, local worktree; nothing pushed yet) | claude/photo-runbook | – | – | review the doc, push, open docs PR |
 
 ## Item 1 notes (live)
 
@@ -34,7 +34,8 @@ this file where they disagree.
 - MEASURED: floor 0.181 on the default bloom (R0 8.84), 0.099 on lotus v12 (R0 16.12). 14 phase96 rows name layerRing;
   6 move (1655, 1656, 1657, 1658, 1660, 1662), 8 hold; triangle counts unchanged.
 - Local gates: layer-ring gate PASS with --control; scopes gate PASS; smoke --check OK.
-- LEFT: photo-subset --self, export gate on `^LAYER RING`, panel gate, design-file gate, apex mutant run for the LF35
+- ALSO PASS locally: photo-subset --self, export gate on the 14 `^LAYER RING` rows (14/14), frozen byte gate subset (6 moved, all declared).
+- LEFT: connectedness on ring rows, panel gate, design-file gate, apex mutant run for the LF35
   mutant (`--only=<id> --rows='LOBED'`), frozen byte gate on rows 1654-1684 against a worktree of 0458880,
   CLAUDE.md entry, fill §6/§7 of docs/bloom-layer-ring-outcome.md, open PR.
 - Local browser runs need `CHROMIUM_EXECUTABLE=/opt/pw-browsers/chromium` and `npm i --no-save three@0.161.0 playwright-core@1.62.1`.
@@ -56,3 +57,5 @@ this file where they disagree.
 
 - 23:52 run started; ledger branch created.
 - 01:30 item 1 implemented and gated in Node; browser gates running.
+
+- 00:35 items 2, 3, 8 delegated to local worktrees (if a resume finds no branch on the remote for them, restart the item from its queue brief).
