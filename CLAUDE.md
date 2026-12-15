@@ -5048,7 +5048,7 @@ FLOORED AT `MIN_FEATURE_MM`** (Eva's rulings, Oct 6 — leaf/stem build S2; read
 `petalSurface` shape) and the blade goes through `emitPanel` — row 0 BURIED (the petiole holds it), the
 last row the exposed tip, **columns 11 -> `NV` 10 so the MIDRIB COLUMN IS GONE** (nothing measured
 depends on it), the 1.60 mm stub now beaded (a leaf apex nib is its own ruling). **2,548 -> 3,044
-triangles a leaf, fixed**; the worst leaf corner (24 leaves, whorled x 8) is 99,946 for the bloom, 6.66%
+triangles a leaf, fixed**; the worst leaf corner (24 leaves, whorled x 8) is 99,946 for the bloom, 6.66% **[Dec 15 audit: stale — the count stands; 5.0% of the 2,000,000 cap (#483) on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'simple leaf corner'`]**
 of budget. `leafArch` (Leaves, −90..180°, step 5, default 0 — **POSITIVE ARCHES THE TIP DOWN**, the
 opposite sign to the petal's spine curl, `petalSpineCurl = −leafArch`) is the petal's own uniform arc
 through `arcStep` on the leaf frame; `leafCup` (−0.8..1.2, default `LEAF_CUP` 0.35) is the petal cup's
