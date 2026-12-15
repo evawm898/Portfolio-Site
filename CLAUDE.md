@@ -5231,7 +5231,7 @@ touching `lobedRoundBottoms`' roundness block, the yield loop in `lobedOutlineUn
 FILLETED** (read §8 of `docs/bloom-leaf-lobed-roundness-outcome.md` before touching `LOBED_BLADE_ROWS`,
 `shoulder()` in `lobedRoundBottoms`, `radiusFitMm`/`saturatesAt`, the `lobedRound` cap, LF30, LF31 or route (ac)).
 - **`LOBED_BLADE_ROWS` 112 -> 130 and `lobedToothCount` 3 -> 4, unclamped**: the mum leaf builds 28 of 28
-  (3 / 4 / 4 / 6), 6,916 tris a leaf, the whorled-8 corner 192,874 (12.9 %). **LF31 PINS ALL OF IT**
+  (3 / 4 / 4 / 6), 6,916 tris a leaf, the whorled-8 corner 192,874 (12.9 %) **[Dec 15 audit: stale — the count stands; 9.6% of the 2,000,000 cap (#483) on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'lobed leaf corner'`]**. **LF31 PINS ALL OF IT**
   (`LOBED_RULED_PINS`, and a module-load refusal on the three constants) — moving rows or teeth is a ruling.
 - **"Per lobe" is an AVERAGE** and the label says so ("Teeth per lobe (average)").
 - **THE DEAD TRAVEL IS MEASURED**: `radiusFitMm`, the largest radius whose bottom fits with smooth shoulders,
