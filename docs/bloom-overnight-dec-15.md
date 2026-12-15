@@ -126,3 +126,6 @@ Three hits, three resumes so far.
 - 17:00 items 2 and 3 staged locally on top of #633 (clean merges, their own checks pass). #633 CI on 730d0a4 running, no failure so far.
 - 20:05 **item 1 MERGED as 6318bcb** (#633). CI on 730d0a4 all green (53 success, 3 neutral Netlify); byte-gate verdict read on that head: "PASS — every one of the 1685 rows of phase96 built bit-identical to its base, or moved as declared."; main (50bc4df) was already merged into the head, so the merged tree is identical to the tested head (same tree hash af37502).
 - 20:10 item 2: merged main in (one add/add conflict on tools/verify-bloom-layer-ring.mjs: took main's file and re-applied the one-line conversion), `verify-bloom-exit` PASS (38 tools), PR #635 opened at 04673a5, auto-subscription removed. Note: a chained command pushed the branch once at 5b16c5a before the PR existed (no PR, no CI ran on it); the push that opened the PR is counted as push 1.
+
+
+- 21:30 UTC — item 2 (#635): first CI run failed `preflight-node` on CA5 (census scope check, runs because the PR touched `tools/bloom-self-intersection.mjs`; fails on any non-census file). Fix push 57e0dc0 (the second and last push): that file reverted to main and left out (37 tools / 161 calls). Polling.
