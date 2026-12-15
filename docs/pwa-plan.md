@@ -27,7 +27,7 @@ Resume point for a fresh session: tick items as they land; every decision made w
 - [x] 3. `tools/pwa/apply-head.mjs` (idempotent, `--dry-run`/`--check`) run over every shipped page; zh pages via the i18n generator
 - [x] 4. Safe-area padding (nav, fixed/sticky bars, tool-page toolbars) — resolves to 0 on desktop
 - [x] 5. `sw.js`, `pwa.js`, `offline.html`
-- [~] 6. Verify: manifest, head audit, iPhone 393x852 shots with simulated insets (`docs/pwa-screens/`), desktop unchanged, palette + mobile gates
+- [x] 6. Verify: manifest, head audit, iPhone 393x852 shots with simulated insets (`docs/pwa-screens/`), desktop unchanged, palette + mobile gates
 - [ ] 7. PR (draft -> ready), checks, merge own PR, report
 
 ## Notes / log
@@ -47,3 +47,12 @@ Resume point for a fresh session: tick items as they land; every decision made w
 - Step 6: `tools/pwa/verify-pwa.mjs` (39 checks: manifest, heads, the worker in a real Chromium incl. offline, a version bump,
   the host gate). Six mutants of `sw.js` each turn it red.
 - Follow-ups, not built (out of scope): per-tool manifests/apps (/cards, /flower, artist tracker); a splash screen per device size.
+
+## Verification results (this tree)
+
+- `node tools/pwa/verify-pwa.mjs` — 39 passed (manifest, icons opaque and at their sizes, headers, the worker in Chromium offline and online, version bump, host gate).
+- `node tools/pwa/apply-head.mjs --check --base 50bc4df` — 51 pages, 0 findings (exactly one of each tag; robots and the rest of each viewport meta unchanged).
+- `node tools/pwa/shoot-screens.mjs docs/pwa-screens --base <worktree of 50bc4df>` — no text in the clock zone upright or the notch zones sideways on 51 pages
+  (one declared exception: shape-editor sideways, a desktop-only layout); desktop 1280x800 and 820x1100, 27 pages: 50 of 54 captures identical, the other 4
+  (`lab`, `scene`, both widths) are continuously animated — the BASE tree never draws the same frame twice — and cannot be compared pixel for pixel.
+- `node tools/verify-site-palette.mjs` PASS (51 pages); `node tools/verify-site-mobile.mjs` PASS in WebKit (51 pages, 0 findings); `node tools/i18n/build.mjs --check` in sync.
