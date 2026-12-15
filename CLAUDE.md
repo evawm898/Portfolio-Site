@@ -7323,7 +7323,7 @@ rulings on the hydrangea discovery; read `docs/bloom-mophead-outcome.md` before 
   ruling and the fixed lattice, by branch from ONE call site: a 0.707 mm bead facet against PA12's ~0.35–0.4 mm (it
   may print as a chamfer), sagitta 0.146 mm. 6,664 tris a sessile floret at the floor (225 fit), 8,580 on a pedicel.
 - **The clamp** prices a floret from the EMITTED unit and is exact: the clamp corner asks 3,105,930 and builds
-  1,297,914 (5 a ray). The export never refuses for it.
+  1,297,914 (5 a ray) **[Dec 15 audit: stale — the corner asks 3,129,354 and builds 1,837,914, 7 a ray (1,320,186 after #472, `a77b362`; 1,837,914 after #483, `07c2997`, the 2,000,000 cap) on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'mophead clamp'`]**. The export never refuses for it.
 - **UM5–UM9**: depth's two statements; the lattice read off the EMITTED rim (and every head petal on 10 / 4); the clamp
   exact against the bloom's own count; **every floret's root disc inside its sub-boss and every sub-boss on its ray, in
   the world frame — the flood fill cannot witness rooting here** (fused florets read one region); the floor restated.
