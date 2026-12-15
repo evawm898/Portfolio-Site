@@ -51,6 +51,7 @@
            verdict — read tools/bloom-export-shards.mjs's header.
    =================================================================== */
 import fs from 'node:fs';
+import { flushAndExit } from './bloom-exit.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { serveRepo, launchPage, openBloom, applyConfig, settleMsForRow, fullStateDrift, applyCapability, exportStl, analyzeStl, buildMatrix, CAPABILITY_SCOPE, formAssertions, FORM_SCOPE,
@@ -496,7 +497,7 @@ for (const r of results) {
    outcome — and it is printed on every run with its count so the row can never
    go quiet, which is precisely the coverage loss a skip would have been. */
 for (const rr of refused) console.log(`\n${exportRefusedLine(rr.label, rr)}`);
-/* NODE DOES NOT FLUSH A PIPED stdout ON process.exit(), AND A CI LOG IS A PIPE.
+/* NODE DOES NOT FLUSH A PIPED stdout ON process.exit, AND A CI LOG IS A PIPE.
    Writes to a pipe are asynchronous, so the per-row dump sits in a buffer
    until the process ends — and exit() does not wait for it. On a PASSING run
    the module simply runs off its end and node drains normally, which is why
@@ -510,12 +511,7 @@ for (const rr of refused) console.log(`\n${exportRefusedLine(rr.label, rr)}`);
    drained first. Reproduced and fixed against a written-down control: 200,001
    buffered lines through a pipe, 3,796 survive exit() and 200,001 survive
    this, the summary line among them. */
-async function flushAndExit(code) {
-  for (const s of [process.stdout, process.stderr]) {
-    if (s.writableLength) await new Promise((res) => s.write('', res));
-  }
-  process.exit(code);
-}
+/* flushAndExit is tools/bloom-exit.mjs's: one helper for every bloom tool. */
 
 /* THE SUMMARY AND THE VERDICT live in tools/bloom-export-shards.mjs's
    `summarize()`, which the sharded merge calls too — one function over the

@@ -170,6 +170,7 @@
                                                   validity check named for it
    =================================================================== */
 import path from 'node:path';
+import { flushAndExit } from './bloom-exit.mjs';
 import { fileURLToPath } from 'node:url';
 import { serveRepo, launchPage, openBloom, applyConfig, fullStateDrift } from './bloom-harness.mjs';
 import { measure as planMeasure } from './bloom-plan-coverage.mjs';
@@ -937,7 +938,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   {
     const { bad, cal } = await calibrate(page);
     console.log(`  CALIBRATION (R6)\n    ${calibrationLine(cal)}`);
-    if (bad.length) { await browser.close(); server.close(); console.error(`\nHARNESS INVALID — the calibration failed:`); for (const b of bad) console.error(`  - ${b}`); process.exit(1); }
+    if (bad.length) { await browser.close(); server.close(); console.error(`\nHARNESS INVALID — the calibration failed:`); for (const b of bad) console.error(`  - ${b}`); await flushAndExit(1); }
   }
   if (NEG) {
     /* THE WITNESS TABLE (Eva, session 19: "the negative control needs
@@ -973,7 +974,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     for (const t of table) console.log(`  ${t.mutate.padEnd(10)} | ${t.withR0.padEnd(30)} | ${t.r0Suppressed.padEnd(25)} | ${t.witness}`);
     await browser.close(); server.close();
     console.log(ok ? '\nNEGATIVE CONTROL: PASS — every mutation is caught with every check on AND names its own witness with R0 out of the way.' : '\nNEGATIVE CONTROL: **FAIL**');
-    process.exit(ok ? 0 : 1);
+    await flushAndExit(ok ? 0 : 1);
   }
   for (const [label, cfg] of configs) {
     await openBloom(page, port);
@@ -998,6 +999,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (validity.length) {
     console.error(`\nHARNESS INVALID — ${validity.length} validity assertion(s) failed:`);
     for (const v of validity) console.error(`  - ${v}`);
-    process.exit(1);
+    await flushAndExit(1);
   }
 }

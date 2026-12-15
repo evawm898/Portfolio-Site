@@ -307,6 +307,7 @@
          node tools/diff-bloom-bytes.mjs --compare <twin.json> <new.json> --retirement <plain.json> --expect <movers>/[<inert>/]<holders>
    =================================================================== */
 import crypto from 'node:crypto';
+import { flushAndExit } from './bloom-exit.mjs';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
@@ -440,9 +441,9 @@ const PHASE_NAMES = Object.keys(FROZEN);
 
 if (process.argv.includes('--verify-frozen')) {
   const base = arg('--base');
-  if (!base) { console.error('--verify-frozen needs --base <dir> (a git worktree of the commit the matrix claims to snapshot)'); process.exit(2); }
+  if (!base) { console.error('--verify-frozen needs --base <dir> (a git worktree of the commit the matrix claims to snapshot)'); await flushAndExit(2); }
   const which = PHASE_NAMES.filter((n) => process.argv.includes('--' + n));
-  if (which.length !== 1) { console.error(`--verify-frozen needs exactly one of ${PHASE_NAMES.map((n) => '--' + n).join(' ')}`); process.exit(2); }
+  if (which.length !== 1) { console.error(`--verify-frozen needs exactly one of ${PHASE_NAMES.map((n) => '--' + n).join(' ')}`); await flushAndExit(2); }
   const name = which[0];
   const frozen = FROZEN[name]();
   const baseHarness = await import(pathToFileURL(path.join(path.resolve(base), 'tools', 'bloom-harness.mjs')).href);
@@ -466,10 +467,11 @@ if (process.argv.includes('--verify-frozen')) {
     console.error(`\nFAIL — ${diffs.length} row(s) differ. The frozen matrix is NOT the commit it claims to snapshot:`);
     for (const d of diffs.slice(0, 8)) console.error(d);
     if (diffs.length > 8) console.error(`  ... and ${diffs.length - 8} more`);
-    process.exit(1);
+    console.error(`FAIL (repeated) — ${diffs.length} row(s) differ between ${name}Matrix() and the base commit's buildMatrix()`);
+    await flushAndExit(1);
   }
   console.log(`PASS — ${name}Matrix() is deep-equal to the base commit's own buildMatrix(), row for row.`);
-  process.exit(0);
+  await flushAndExit(0);
 }
 const LEGACY_IDS = ['petalCount', 'petalLength', 'petalWidth', 'petalTilt'];
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml' };
@@ -479,12 +481,12 @@ if (process.argv.includes('--compare')) {
   const before = JSON.parse(fs.readFileSync(process.argv[i + 1], 'utf8'));
   const after = JSON.parse(fs.readFileSync(process.argv[i + 2], 'utf8'));
   for (const [name, cap] of [['before', before], ['after', after]]) {
-    if (cap.complete === false) { console.error(`byte diff: INVALID — the ${name} capture is INCOMPLETE (a --resume checkpoint, ${cap.rows.length} rows so far); finish it before comparing.`); process.exit(1); }
+    if (cap.complete === false) { console.error(`byte diff: INVALID — the ${name} capture is INCOMPLETE (a --resume checkpoint, ${cap.rows.length} rows so far); finish it before comparing.`); await flushAndExit(1); }
   }
   const labels = before.rows.map((r) => r.label);
   if (labels.join('|') !== after.rows.map((r) => r.label).join('|')) {
     console.error('byte diff: INVALID — the two runs do not cover the same rows.');
-    process.exit(1);
+    await flushAndExit(1);
   }
   const pi = process.argv.indexOf('--partition');
   const partition = pi > 0 ? process.argv[pi + 1] : null;
@@ -522,7 +524,7 @@ if (process.argv.includes('--compare')) {
   const rti = process.argv.indexOf('--retirement');
   if (rti > 0) {
     const plain = JSON.parse(fs.readFileSync(process.argv[rti + 1], 'utf8'));
-    if (plain.complete === false) { console.error('byte diff: INVALID — the plain capture is INCOMPLETE'); process.exit(1); }
+    if (plain.complete === false) { console.error('byte diff: INVALID — the plain capture is INCOMPLETE'); await flushAndExit(1); }
     const ei = process.argv.indexOf('--expect');
     const expect = ei > 0 ? process.argv[ei + 1].split('/').map(Number) : null;
     const twin = before, fresh = after;
@@ -560,7 +562,7 @@ if (process.argv.includes('--compare')) {
     for (const id of stripSet) { if (!retired.includes(id)) invalid.push(`stripped id ${id} is not in RETIRED_IDS`); if (!named.has(id)) invalid.push(`stripped id ${id} is retired but no row of ${fresh.matrix} names it — stripping it is a no-op that reads as coverage`); if (CONTROLS.some((c) => c.id === id)) invalid.push(`stripped id ${id} is a LIVE control on this tree — stripping it hides a real control`); }
     const overrides = Array.isArray(twin.override) ? twin.override : [twin.override];
     for (const o of overrides) if (!stripSet.has(o.id)) invalid.push(`the twin overrides ${o.id}, which is not a stripped retired id — the twin must pin the RETIRED control to the new default's image and nothing else`);
-    if (invalid.length) { console.error('byte diff: INVALID — the retirement comparison cannot be made:'); for (const v of invalid) console.error(`  - ${v}`); process.exit(1); }
+    if (invalid.length) { console.error('byte diff: INVALID — the retirement comparison cannot be made:'); for (const v of invalid) console.error(`  - ${v}`); await flushAndExit(1); }
     /* THE TWIN VALUE'S ROLE, by id: session 20's centre-off twin REMOVED a
        solid (fewer triangles is asserted); a re-based control's twin MOVES
        vertices at an identical count. Stated per id rather than dropped. */
@@ -587,19 +589,19 @@ if (process.argv.includes('--compare')) {
     console.log(`  twin === new on ${labels.length - bad.filter((b) => b.startsWith('CLAIM')).length} of ${labels.length} rows; V1 fired ${bad.filter((b) => b.startsWith('V1')).length}, V2 fired ${bad.filter((b) => b.startsWith('V2')).length}`);
     for (const b of bad.slice(0, 40)) console.error(`  ${b}`);
     if (bad.length > 40) console.error(`  … and ${bad.length - 40} more`);
-    if (!expect) { console.error('\nbyte diff: REFUSED — the retirement mode needs the PREDECLARED partition on the command line: --expect <movers>/[<inert>/]<holders> (the doc names it before the run; this tool does not invent it).'); process.exit(1); }
+    if (!expect) { console.error('\nbyte diff: REFUSED — the retirement mode needs the PREDECLARED partition on the command line: --expect <movers>/[<inert>/]<holders> (the doc names it before the run; this tool does not invent it).'); await flushAndExit(1); }
     const want = expect.length === 3 ? expect : [expect[0], 0, expect[1]];
-    if (movers.length !== want[0] || inert.length !== want[1] || holders.length !== want[2]) { console.error(`\nbyte diff: FAIL — V4: measured ${movers.length}/${inert.length}/${holders.length} against the predeclared ${want.join('/')}`); process.exit(1); }
-    if (bad.length) { console.error('\nbyte diff: FAIL — the retirement claim does not hold on every row (see above).'); process.exit(1); }
+    if (movers.length !== want[0] || inert.length !== want[1] || holders.length !== want[2]) { console.error(`\nbyte diff: FAIL — V4: measured ${movers.length}/${inert.length}/${holders.length} against the predeclared ${want.join('/')}`); await flushAndExit(1); }
+    if (bad.length) { console.error('\nbyte diff: FAIL — the retirement claim does not hold on every row (see above).'); await flushAndExit(1); }
     console.log(`\nbyte diff: PASS — every one of the ${movers.length} movers is BIT-IDENTICAL to its twin on the old tree, every one of the ${holders.length} holders is bit-identical outright, the ${inert.length} predeclared inert rows named the control and did not move, and the twin moved exactly the movers (V1–V5 held).`);
-    process.exit(0);
+    await flushAndExit(0);
   }
 
   if (region) {
-    if (region !== 'foot') { console.error(`byte diff: unknown region "${region}" — only "foot" exists.`); process.exit(2); }
+    if (region !== 'foot') { console.error(`byte diff: unknown region "${region}" — only "foot" exists.`); await flushAndExit(2); }
     if (before.rows.some((r) => !r.footHash) || after.rows.some((r) => !r.footHash)) {
       console.error('byte diff: INVALID — one of the runs carries no foot-region hash. Re-run both captures with this version of the tool.');
-      process.exit(1);
+      await flushAndExit(1);
     }
     console.log(`region "foot": ${FOOT_REGION_RULE}\n`);
     const scoped = [], skipped = [], movedFoot = [], mismatched = [];
@@ -628,10 +630,10 @@ if (process.argv.includes('--compare')) {
     console.log(`  whole-export moves on the same rows: ${movedSet.size}/${labels.length} (that is the blade changing, which is the point)`);
     if (movedFoot.length) {
       console.error(`\nbyte diff: FAIL — ${movedFoot.length} row(s) moved bytes INSIDE the foot region. The silhouette reached the foot or the hub; the junction argument no longer holds by construction.`);
-      process.exit(1);
+      await flushAndExit(1);
     }
     console.log('\nbyte diff: PASS — the foot region is bit-identical on every in-scope row.');
-    process.exit(0);
+    await flushAndExit(0);
   }
 
   /* MODE DISPATCH ORDER, stated because getting it wrong is silent. Every
@@ -658,13 +660,13 @@ if (process.argv.includes('--compare')) {
     const id = process.argv[vi + 1], want = process.argv[vi + 2];
     if (before.rows.some((r) => !r.state) || after.rows.some((r) => !r.state)) {
       console.error('byte diff: INVALID — one of the runs carries no per-row state. Re-run both captures with this version of the tool.');
-      process.exit(1);
+      await flushAndExit(1);
     }
     const valueOf = (r) => String(r.state[id]);
     for (let k = 0; k < labels.length; k++) {
       if (valueOf(before.rows[k]) !== valueOf(after.rows[k])) {
         console.error(`byte diff: INVALID — row "${labels[k]}" resolves ${id} to ${valueOf(before.rows[k])} in one run and ${valueOf(after.rows[k])} in the other.`);
-        process.exit(1);
+        await flushAndExit(1);
       }
     }
     const inSet = labels.filter((l, k) => valueOf(before.rows[k]) === String(want));
@@ -686,10 +688,11 @@ if (process.argv.includes('--compare')) {
       console.error(`\nbyte diff: FAIL — ${movedButOut.length} row(s) are OUTSIDE the ruled set and moved anyway; the change leaked past the ruling:`);
       for (const l of movedButOut) console.error(`  - ${l}`);
     }
-    if (heldButIn.length || movedButOut.length) process.exit(1);
+    if (heldButIn.length || movedButOut.length) { console.error(`\nbyte diff: FAIL (repeated) — the moved set is not the ruled set: ${heldButIn.length} in the set held, ${movedButOut.length} outside it moved`); await flushAndExit(1); }
     console.log(`\nbyte diff: PASS — the moved set EQUALS the ruled set exactly.`);
     console.log(`  ${inSet.length} rows have ${id} === ${want} and all ${inSet.length} moved; ${outSet.length} do not and all ${outSet.length} are bit-identical.`);
-    process.exit(0);
+    console.log('byte diff: PASS (repeated)');
+    await flushAndExit(0);
   }
 
   if (!partition) {
@@ -700,10 +703,10 @@ if (process.argv.includes('--compare')) {
     console.log(`${labels.length - movedSet.size}/${labels.length} byte-identical; ${movedSet.size} moved`);
     if (movedSet.size) {
       console.error('\nbyte diff: FAIL — a default-behaviour change is a STOP-AND-REPORT, not a migration.');
-      process.exit(1);
+      await flushAndExit(1);
     }
     console.log('byte diff: PASS — 0 of ' + labels.length + ' configs moved. Defaults are bit-identical.');
-    process.exit(0);
+    await flushAndExit(0);
   }
 
   /* PARTITION: the moved set must EQUAL the set of rows that inherit the named
@@ -712,7 +715,7 @@ if (process.argv.includes('--compare')) {
   for (const r of after.rows) {
     if (pins.get(r.label) !== (r.pins || []).includes(partition)) {
       console.error(`byte diff: INVALID — row "${r.label}" pins ${partition} in one run and not the other.`);
-      process.exit(1);
+      await flushAndExit(1);
     }
   }
   const inherits = labels.filter((l) => !pins.get(l));
@@ -736,16 +739,17 @@ if (process.argv.includes('--compare')) {
     console.error(`\nbyte diff: FAIL — ${heldButInherits.length} row(s) INHERIT ${partition} and did NOT move; the control is not reaching that geometry:`);
     for (const l of heldButInherits) console.error(`  - ${l}`);
   }
-  if (!ok) process.exit(1);
+  if (!ok) { console.error(`\nbyte diff: FAIL (repeated) — the moved set is not the inheriting set: ${movedButPins.length} pinning row(s) moved, ${heldButInherits.length} inheriting row(s) held`); await flushAndExit(1); }
   console.log(`\nbyte diff: PASS — the moved set EQUALS the inheriting set exactly.`);
   console.log(`  ${inherits.length} inherit ${partition} and all ${inherits.length} moved; ${pinning.length} pin it and all ${pinning.length} are bit-identical.`);
-  process.exit(0);
+  console.log('byte diff: PASS (repeated)');
+  await flushAndExit(0);
 }
 
 const root = path.resolve(arg('--root') || '.');
 const out = arg('--out');
-if (!out) { console.error('need --out <file.json>'); process.exit(2); }
-if (!fs.existsSync(path.join(root, 'bloom.html'))) { console.error(`no bloom.html under ${root}`); process.exit(2); }
+if (!out) { console.error('need --out <file.json>'); await flushAndExit(2); }
+if (!fs.existsSync(path.join(root, 'bloom.html'))) { console.error(`no bloom.html under ${root}`); await flushAndExit(2); }
 
 const server = http.createServer((req, res) => {
   let p = decodeURIComponent(req.url.split('?')[0]);
@@ -764,7 +768,7 @@ const FULL = process.argv.includes('--full');
 const MATRIX_FLAGS = [[FULL, 'full'],
   ...[...PHASE_NAMES].reverse().map((n) => [process.argv.includes('--' + n), n])];
 const chosen = MATRIX_FLAGS.filter(([on]) => on);
-if (chosen.length > 1) { console.error(`pick one matrix: ${MATRIX_FLAGS.map(([, n]) => '--' + n).join(' or ')}`); process.exit(2); }
+if (chosen.length > 1) { console.error(`pick one matrix: ${MATRIX_FLAGS.map(([, n]) => '--' + n).join(' or ')}`); await flushAndExit(2); }
 const MATRIX = chosen.length ? chosen[0][1] : 'legacy';
 const validity = [];
 /* The served tree's own control kinds — see kindsOf() in the harness. A base
@@ -799,7 +803,7 @@ const override = overrideList.length === 0 ? null : overrideList.length === 1 ? 
 const strip = arg('--strip') ? arg('--strip').split(',').filter(Boolean) : [];
 if (strip.length) {
   const live = strip.filter((id) => CONTROLS.some((c) => c.id === id));
-  if (live.length) { console.error(`--strip names LIVE control(s) on this tree: ${live.join(', ')} — stripping a live control would hide it, not retire it`); process.exit(2); }
+  if (live.length) { console.error(`--strip names LIVE control(s) on this tree: ${live.join(', ')} — stripping a live control would hide it, not retire it`); await flushAndExit(2); }
 }
 
 /* CHECKPOINTED CAPTURE (session 20). A 527-row capture is ~20 min, and the
@@ -815,7 +819,7 @@ const prior = RESUME && fs.existsSync(out) ? JSON.parse(fs.readFileSync(out, 'ut
 if (prior && (prior.matrix !== undefined)) {
   const same = prior.root === root && String(prior.only || null) === String(onlyRe ? String(onlyRe) : null)
     && JSON.stringify(prior.override || null) === JSON.stringify(override) && JSON.stringify(prior.strip || []) === JSON.stringify(strip);
-  if (!same) { console.error(`--resume: ${out} was captured with different root/only/override/strip — refusing to continue it`); process.exit(2); }
+  if (!same) { console.error(`--resume: ${out} was captured with different root/only/override/strip — refusing to continue it`); await flushAndExit(2); }
 }
 const rows = prior ? prior.rows : [];
 const done = new Set(rows.map((r) => r.label));
@@ -900,7 +904,8 @@ fs.rmSync(tmp, { recursive: true, force: true });
 if (validity.length) {
   console.error(`byte diff: HARNESS INVALID under ${root} — ${validity.length} assertion(s) failed:`);
   for (const v of validity) console.error(`  - ${v}`);
-  process.exit(1);
+  console.error(`byte diff: HARNESS INVALID (repeated) — ${validity.length} assertion(s), listed above`);
+  await flushAndExit(1);
 }
 checkpoint(true);
 console.log(`hashed ${rows.length} configs from ${root} -> ${out}`);

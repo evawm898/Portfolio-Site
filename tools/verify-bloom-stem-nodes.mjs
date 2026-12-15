@@ -30,6 +30,7 @@
    Usage: node tools/verify-bloom-stem-nodes.mjs
    =================================================================== */
 import path from 'node:path';
+import { flushAndExit } from './bloom-exit.mjs';
 import { pathToFileURL } from 'node:url';
 import { ROOT, DEFAULTS, stemNodeClauses, restatedStemNodes, pedicelPinClauses } from './bloom-harness.mjs';
 
@@ -89,17 +90,17 @@ const NLkinkMerged = restatedStemNodes(kinkMerged.state);
   say(`BASELINE (bare): golden-angle stem ${c.length} message(s), merged stem ${d.length} message(s); bare law ${bare.S.nodeLaw ? 'declared' : 'MISSING'} with leaf record ${bare.leaf ? 'PRESENT' : 'absent'}, merged pairs ${merged.S.nodeLaw ? merged.S.nodeLaw.mergedPairs.length : 'n/a'}`);
   if (c.length || d.length) { for (const m of [...c, ...d]) say(`  *** ${m}`); fail = true; }
   if (!NLbare || !bare.S.nodeLaw || bare.leaf || !NLbare.bare || !merged.S.nodeLaw || merged.S.nodeLaw.mergedPairs.length < 2 || on.S.nodeLaw.mergedPairs.length !== 0) {
-    say('VACUOUS: the bare baseline is not a bare noded stem, or the merged one does not merge, or the leafed one does — refusing to report on the plants'); process.exit(1);
+    say('VACUOUS: the bare baseline is not a bare noded stem, or the merged one does not merge, or the leafed one does — refusing to report on the plants'); await flushAndExit(1);
   }
   if (!NLon || !on.S.nodeLaw || !on.S.emittedRings || on.S.emittedRings.length < 10 || resolvable < 3 || NLoff) {
-    say('VACUOUS: the baseline does not carry the noded stem this control needs — refusing to report on the plants'); process.exit(1);
+    say('VACUOUS: the baseline does not carry the noded stem this control needs — refusing to report on the plants'); await flushAndExit(1);
   }
   const e = run(swellOnly, NLswell), f = run(kinkOnly, NLkink), g = run(kinkMerged, NLkinkMerged);
   say(`BASELINE (the split): swelling-only ${e.length} message(s), kink-only ${f.length}, kink-only on eight close nodes ${g.length}; swelling-only law slope ${swellOnly.S.nodeLaw && swellOnly.S.nodeLaw.slope}, kink-only law swell ${kinkOnly.S.nodeLaw && kinkOnly.S.nodeLaw.swell}, kink-only merged pairs ${kinkMerged.S.nodeLaw ? kinkMerged.S.nodeLaw.mergedPairs.length : 'n/a'}`);
   if (e.length || f.length || g.length) { for (const m of [...e, ...f, ...g]) say(`  *** ${m}`); fail = true; }
   if (!swellOnly.S.nodeLaw || swellOnly.S.nodeLaw.slope !== 0 || !(swellOnly.S.nodeLaw.swell > 0) || !kinkOnly.S.nodeLaw || kinkOnly.S.nodeLaw.swell !== 0 || !(kinkOnly.S.nodeLaw.slope > 0)
     || !kinkMerged.S.nodeLaw || kinkMerged.S.nodeLaw.mergedPairs.length !== 0 || !NLswell || !NLkink) {
-    say('VACUOUS: the split baselines are not one half each (or the kink-only close nodes report a merge) — refusing to report on the plants'); process.exit(1);
+    say('VACUOUS: the split baselines are not one half each (or the kink-only close nodes report a merge) — refusing to report on the plants'); await flushAndExit(1);
   }
 }
 
@@ -112,11 +113,14 @@ const NLkinkMerged = restatedStemNodes(kinkMerged.state);
    such ring crashed on a TypeError instead of refusing. Named beside the
    centre plant's own fixed ring 7, and checked. */
 const NAMED_RADIUS_RING = 1;
-const namedRadiusRing = (r) => {
-  const g = r.S.emittedRings[NAMED_RADIUS_RING];
-  if (!g || g.which !== 'outer') { say(`REFUSED: the radius plant's named ring ${NAMED_RADIUS_RING} is ${g ? `a "${g.which}" ring` : 'absent'}, not an OUTER ring — name another`); process.exit(2); }
-  return g;
-};
+/* The refusal is decided ONCE, here at top level, on the record the plant
+   clones (`on`), so the exit can drain its output (tools/bloom-exit.mjs); the
+   lookup the plant calls then cannot refuse. */
+{
+  const g = on.S.emittedRings[NAMED_RADIUS_RING];
+  if (!g || g.which !== 'outer') { say(`REFUSED: the radius plant's named ring ${NAMED_RADIUS_RING} is ${g ? `a "${g.which}" ring` : 'absent'}, not an OUTER ring — name another`); await flushAndExit(2); }
+}
+const namedRadiusRing = (r) => r.S.emittedRings[NAMED_RADIUS_RING];
 const plants = [
   { arm: '(a) the two statements', want: 'stemNodesPresent says', make: () => ({ rec: on, NL: NLon, over: { geoAbsent: true } }) },
   { arm: '(b) identity: a law declared at prominence 0', want: 'must be the identity', make: () => { const r = clone(off); r.S.nodeLaw = on.S.nodeLaw; return { rec: r, NL: NLoff }; } },
@@ -250,4 +254,4 @@ for (const p of plants) {
   }
 }
 say(fail ? '\nSTEM NODES MUST-FAIL: FAILED' : `\nSTEM NODES MUST-FAIL: every one of ST12's six arms fired on its own plant, through stemNodeClauses — ${plants.length} plants, baseline silent — and ID4's pedicel-pin clauses (swelling, kink, the floret's own stem) each fired alone on its own plant`);
-process.exit(fail ? 1 : 0);
+await flushAndExit(fail ? 1 : 0);

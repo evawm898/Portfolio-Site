@@ -69,6 +69,7 @@
    curved one (it moves no topology).
    =================================================================== */
 import fs from 'node:fs';
+import { flushAndExit } from './bloom-exit.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -326,7 +327,7 @@ const MUTANTS = [
 
 const G = await loadGeometry(null);
 const base = await run(G, false);
-if (base.bad.length) { console.error('FAIL\n  ' + base.bad.join('\n  ')); process.exit(1); }
+if (base.bad.length) { console.error('FAIL\n  ' + base.bad.join('\n  ')); await flushAndExit(1); }
 console.log(`PASS — MB0 MB1 MB2 over ${STATES.filter(([n]) => !QUICK || QUICK_RE.test(n)).length} states x 2 modes`);
 if (NEG) {
   let ok = true;
@@ -334,7 +335,7 @@ if (NEG) {
     const hits = SRC.split(m.from).length - 1;
     if (hits !== 1) { console.error(`  ${m.id}: anchor matches ${hits} times — disarmed`); ok = false; }
   }
-  if (!ok) { console.error('NEGATIVE CONTROL FAILED — an anchor is disarmed'); process.exit(1); }
+  if (!ok) { console.error('NEGATIVE CONTROL FAILED — an anchor is disarmed'); await flushAndExit(1); }
   for (const m of MUTANTS) {
     const GM = await loadGeometry(SRC.replace(m.from, m.to));
     let res;
@@ -343,6 +344,6 @@ if (NEG) {
     if (missed.length || extra.length) { ok = false; console.error(`  ${m.id}: MISSED ${missed.join(',') || '-'} / UNCLAIMED ${extra.join(',') || '-'}\n    ${res.bad.slice(0, 3).join('\n    ')}`); }
     else console.log(`  ${m.id}: fired ${[...res.fired].sort().join(', ')} as claimed`);
   }
-  if (!ok) { console.error('NEGATIVE CONTROL FAILED'); process.exit(1); }
+  if (!ok) { console.error('NEGATIVE CONTROL FAILED'); await flushAndExit(1); }
   console.log(`NEGATIVE CONTROL PASS — ${MUTANTS.length} of ${MUTANTS.length}`);
 }

@@ -130,6 +130,7 @@
    a dead one is measuring its own plumbing.
    =================================================================== */
 import fs from 'node:fs';
+import { flushAndExit } from './bloom-exit.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -378,10 +379,10 @@ for (const mu of ST13_MUTS) {
 /* ---- 3. the verdict, on stdout on BOTH branches (#220) --------------- */
 console.log('');
 if (CONTROL) {
-  if (bad.length) { console.log(`CONTROL OK — the neutered mutation was caught (${bad.length} finding(s)):`); for (const b of bad) console.log(`  - ${b}`); process.exit(0); }
+  if (bad.length) { console.log(`CONTROL OK — the neutered mutation was caught (${bad.length} finding(s)):`); for (const b of bad) console.log(`  - ${b}`); await flushAndExit(0); }
   console.log('CONTROL FAILED — an edit that applies and changes nothing was not caught. This tool is measuring its own plumbing.');
-  process.exit(1);
+  await flushAndExit(1);
 }
-if (bad.length) { console.log(`ST9 WITNESS: FAILED — ${bad.length} finding(s)`); for (const b of bad) console.log(`  - ${b}`); process.exit(1); }
+if (bad.length) { console.log(`ST9 WITNESS: FAILED — ${bad.length} finding(s)`); for (const b of bad) console.log(`  - ${b}`); await flushAndExit(1); }
 console.log('ST9/ST13 WITNESS: silent on the clean tree; ST13 FIRES on both stem-top mutations; ST9 FIRES on both mutations at every row declared to separate the bars, and stays silent where a mutation is declared inert. Every separating row is measured LIVE under the typed bar from the two builds\' own tallies, and ST9\'s magnitude is corroborated against the criterion\'s own record.');
-process.exit(0);
+await flushAndExit(0);

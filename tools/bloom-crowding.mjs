@@ -163,6 +163,7 @@
                                                   unruled ones, export mode
    =================================================================== */
 import fs from 'node:fs';
+import { flushAndExit } from './bloom-exit.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -765,6 +766,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   if (validity.length) {
     console.error(`\nHARNESS INVALID — ${validity.length} validity assertion(s) failed:`);
     for (const v of validity) console.error(`  - ${v}`);
-    process.exit(1);
+    await flushAndExit(1);
   }
 }

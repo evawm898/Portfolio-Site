@@ -25,6 +25,7 @@
            geometry's own owned list — it throws, it does not print).
    =================================================================== */
 import { CONTROLS, SECTIONS, DEFAULTS, evalPredicate, predicateDrivers } from '../bloom-registry.js';
+import { flushAndExit } from './bloom-exit.mjs';
 import { SCOPE_LAYER_OWNED, SCOPE_VALUE_GROUPS, SCOPE_LAYER_PLACEMENTS, SCOPE_LAYER_VALUE_IDS } from '../bloom-geometry.js';
 import { SCOPEABLE_IDS } from '../bloom-file.js';
 import path from 'node:path';
@@ -254,7 +255,7 @@ for (const r of SCHEMA) {
 }
 if (CLASS[LAYER_SCHEMA.switch] && CLASS[LAYER_SCHEMA.switch][0] === D) bad.push(`the per-layer switch ${LAYER_SCHEMA.switch} is class d — never set`);
 for (const id of [...LAYER_SCHEMA.offsets, ...LAYER_SCHEMA.deltas, ...LAYER_SCHEMA.values, ...LAYER_SCHEMA.ring, ...LAYER_SCHEMA.count, LAYER_SCHEMA.switch]) if (!byId[id]) bad.push(`per-layer schema row ${id} is not a control`);
-if (bad.length) { console.error('CENSUS INVALID:\n  ' + bad.join('\n  ')); process.exit(2); }
+if (bad.length) { console.error('CENSUS INVALID:\n  ' + bad.join('\n  ')); await flushAndExit(2); }
 
 const secLabel = Object.fromEntries(SECTIONS.map((s) => [s.id, s.label || s.id]));
 const secParent = Object.fromEntries(SECTIONS.map((s) => [s.id, s.parent || null]));
@@ -267,7 +268,7 @@ const counts = { a: 0, b: 0, c: 0, d: 0 };
 for (const c of CONTROLS) counts[CLASS[c.id][0]]++;
 if (!process.argv.includes('--md')) {
   console.log(`CENSUS: ${CONTROLS.length} controls — a ${counts.a} · b ${counts.b} · c ${counts.c} · d ${counts.d}; schema v${SCHEMA_VERSION}: ${SCHEMA.length} global rows (${SCHEMA.filter((r) => !r.since).length} v1 + ${SCHEMA.filter((r) => r.since === 3).length} outline, v3) + per-layer (${LAYER_SCHEMA.switch} ON under ${LAYER_SCHEMA.placements.join('/')}; owned offsets ${LAYER_SCHEMA.offsets.join(', ')}; delta offsets ${LAYER_SCHEMA.deltas.join(', ')} (v4); values ${LAYER_SCHEMA.values.join(', ')}; the ring ${LAYER_SCHEMA.ring.join(', ')} (v5); the petal count ${LAYER_SCHEMA.count.join(', ')} (v6)); every control classified, every class an id`);
-  process.exit(0);
+  await flushAndExit(0);
 }
 console.log(`| control | kind | section | range / options | default | class | why |\n|---|---|---|---|---|---|---|`);
 for (const c of CONTROLS) {

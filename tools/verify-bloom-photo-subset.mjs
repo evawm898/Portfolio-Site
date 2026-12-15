@@ -160,6 +160,7 @@
    whose Chromium lives under chrome-linux64/, set CHROMIUM_EXECUTABLE.
    =================================================================== */
 import fs from 'node:fs';
+import { flushAndExit } from './bloom-exit.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CONTROLS, DEFAULTS, valuesEqual } from '../bloom-registry.js';
@@ -840,7 +841,7 @@ if (SELF || NEGATIVE) {
     }
   }
 }
-if (!FILES.length && !SELF && !NEGATIVE) { console.log('nothing to do — give files, --self or --negative-control'); process.exit(2); }
+if (!FILES.length && !SELF && !NEGATIVE) { console.log('nothing to do — give files, --self or --negative-control'); await flushAndExit(2); }
 if (warnCount) console.log(`\n${warnCount} warning(s) — listed apart from the clauses; warnings do not change the exit code`);
 console.log(failed ? '\nPHOTO-SUBSET VALIDATOR: FAIL' : `\nPHOTO-SUBSET VALIDATOR: PASS${NEGATIVE ? ` — every mutant moved exactly the clauses it names` : ''}`);
-process.exit(failed ? 1 : 0);
+await flushAndExit(failed ? 1 : 0);

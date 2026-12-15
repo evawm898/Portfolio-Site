@@ -55,6 +55,7 @@
    gate: it builds one modest design (the shipping default with Voronoi infill)
    a few dozen times. */
 import fs from 'node:fs';
+import { flushAndExit } from './bloom-exit.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -465,4 +466,4 @@ try {
 } finally {
   server.close();
 }
-process.exit(failed ? 1 : 0);
+await flushAndExit(failed ? 1 : 0);

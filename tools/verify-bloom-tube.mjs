@@ -70,6 +70,7 @@
    (TU0).
    =================================================================== */
 import fs from 'node:fs';
+import { flushAndExit } from './bloom-exit.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -368,7 +369,7 @@ const MUTANTS = [
 ];
 async function control() {
   const src = fs.readFileSync(path.join(ROOT, 'bloom-geometry.js'), 'utf8');
-  for (const m of MUTANTS) { const c = src.split(m.from).length - 1; if (c !== 1) { console.error(`REFUSED: mutant ${m.id}'s anchor matches ${c} times (want 1) — the geometry moved`); process.exit(2); } }
+  for (const m of MUTANTS) { const c = src.split(m.from).length - 1; if (c !== 1) { console.error(`REFUSED: mutant ${m.id}'s anchor matches ${c} times (want 1) — the geometry moved`); await flushAndExit(2); } }
   let bad = 0;
   for (const m of MUTANTS) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tube-mut-'));
@@ -392,11 +393,11 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     console.log('verify-bloom-tube --control: six must-fails on a mutated copy of bloom-geometry.js');
     const bad = await control();
     console.log(bad ? `FAILED — ${bad} mutant(s) not caught by the clause they name` : `PASS — all ${MUTANTS.length} mutants caught by the clause they name (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
-    process.exit(bad ? 1 : 0);
+    await flushAndExit(bad ? 1 : 0);
   }
   const G = await import(pathToFileURL(path.join(ROOT, 'bloom-geometry.js')).href);
   console.log(`verify-bloom-tube: TU0-TU6 over ${buildStates().length} states x both modes${QUICK ? ' (--quick)' : ''}`);
   const { fails } = await run(G);
   console.log(fails.length ? `FAILED — ${fails.length} finding(s)` : `PASS — TU0-TU6 hold (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
-  process.exit(fails.length ? 1 : 0);
+  await flushAndExit(fails.length ? 1 : 0);
 }
