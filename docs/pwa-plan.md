@@ -25,9 +25,25 @@ Resume point for a fresh session: tick items as they land; every decision made w
 - [x] 1. Icons (`/icons/`: apple-touch-icon, icon-192, icon-512, icon-maskable-512, favicon-32, favicon.svg) + `docs/pwa-icons-preview.png`
 - [x] 2. `manifest.webmanifest` + Netlify header (`application/manifest+json`)
 - [x] 3. `tools/pwa/apply-head.mjs` (idempotent, `--dry-run`/`--check`) run over every shipped page; zh pages via the i18n generator
-- [ ] 4. Safe-area padding (nav, fixed/sticky bars, tool-page toolbars) — resolves to 0 on desktop
+- [x] 4. Safe-area padding (nav, fixed/sticky bars, tool-page toolbars) — resolves to 0 on desktop
 - [x] 5. `sw.js`, `pwa.js`, `offline.html`
-- [ ] 6. Verify: manifest, head audit, iPhone 393x852 shots with simulated insets (`docs/pwa-screens/`), desktop unchanged, palette + mobile gates
+- [~] 6. Verify: manifest, head audit, iPhone 393x852 shots with simulated insets (`docs/pwa-screens/`), desktop unchanged, palette + mobile gates
 - [ ] 7. PR (draft -> ready), checks, merge own PR, report
 
 ## Notes / log
+
+- Step 3: `tools/pwa/apply-head.mjs` owns one managed block per page (comments `PWA head` / `/PWA head`); a rerun changes nothing.
+  `--check [--base <ref>]` audits every shipped page independently of the writer (exactly one of each tag, noindex and the
+  rest of the viewport unchanged against the ref). 48 hand-written pages + 3 generated `zh/` pages; `tools/i18n/build.mjs`
+  needed one fix: a root-absolute href (`/pwa.js`) was being rewritten to `..//pwa.js` in a locale folder.
+- Step 4: `tokens.css` carries `--safe-top/right/bottom/left`; each tool page's own stylesheet adds them to its fixed offsets
+  (an appended `SAFE AREAS` block, or an edited rule where an appended one would defeat a media query). A ground strip
+  (`html::before`, height `--safe-top`) sits behind the clock on the flow pages. /hand, /viewport and /scene already used
+  `env()` and are untouched. `tools/pwa/shoot-screens.mjs` is the check (text in the clock zone upright / notch zones
+  sideways, on all 51 pages) and makes the phone pictures in `docs/pwa-screens/`.
+- Step 5 deviations: the brief's "never cache a query string" is applied to this site's own URLs; an allow-listed CDN URL
+  keeps its query (Google Fonts is `css2?family=…`). HTML is network-first with no timeout, as asked: on a very poor
+  connection a page waits for the network rather than showing a stale copy.
+- Step 6: `tools/pwa/verify-pwa.mjs` (39 checks: manifest, heads, the worker in a real Chromium incl. offline, a version bump,
+  the host gate). Six mutants of `sw.js` each turn it red.
+- Follow-ups, not built (out of scope): per-tool manifests/apps (/cards, /flower, artist tracker); a splash screen per device size.
