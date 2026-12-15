@@ -790,6 +790,7 @@ PAGE; CONFIDENCES LIVE IN A SIDECAR** (photo-to-bloom S1, Nov 3 — Eva's ruling
   body measure read layers as equal whorls — it reads `whorlCounts` now. §20.7 is the ranking (splay is #1).
   **[Nov 9: RULED — the count stage PASSES and lotus v12 stands (no v13); merged as `48139fc`. Re-reading the counts
   from the full photos is left open. Next on §20.7's ranking: the outer whorls' splay.]**
+- **Runbook:** `docs/bloom-photo-to-bloom-runbook.md` is the short path from a new photo to a validated subset and sidecar; read it before §7–§20.
 - **#495 (Nov 5): DISCOVERY + PROTOTYPE, NOTHING SHIPPED — §15 of the same doc.** Read it before touching `footRing()`'s
   `ringFactor`, `layerOwnedValues` or `layerSize`'s visibility.
   - Four options are prototyped by `tools/bloom-ring-options.mjs` as anchored edits of TEMPORARY copies:
