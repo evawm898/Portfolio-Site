@@ -191,6 +191,9 @@
               max-width: 520px; max-height: 80vh; overflow-y: auto; padding: 16px; line-height: 1.6; }
   .modalBox .row { padding: 10px 0 0; justify-content: flex-end; }
   .modalBox table { margin: 6px 0; width: 100%; }
+  /* SAFE AREAS (home-screen app) — see tokens.css. The whole app is one fixed layout, so it takes the insets. */
+  #layout { padding: var(--safe-top) var(--safe-right) var(--safe-bottom) var(--safe-left); }
+  #toast { bottom: calc(28px + var(--safe-bottom)); }
 </style>
 </head>
 <body>

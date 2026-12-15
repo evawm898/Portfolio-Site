@@ -661,3 +661,6 @@ details.tx-advanced-panel[open] summary .plus {
   .tx-toc__list { row-gap: 0; }
   .tx-toc__list a { display: inline-flex; align-items: center; min-height: 44px; }
 }
+
+/* SAFE AREAS (home-screen app) — see tokens.css. */
+.tx-topic-head h2 { top: calc(2.5rem + var(--safe-top)); }

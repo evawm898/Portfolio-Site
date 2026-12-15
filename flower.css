@@ -1007,3 +1007,21 @@ body.fl-preview .fl-modal { display: none !important; }
   .fl-header { padding: 1rem 6vw; }
   .sv-main { padding: 5.5rem 6vw 3rem; }
 }
+
+/* SAFE AREAS (home-screen app) — see tokens.css. The canvas stays full-bleed; the bar, the panels and the rail clear
+   the clock, the notch and the home indicator. */
+.fl-header { padding-top: calc(1.25rem + var(--safe-top)); padding-left: max(6vw, var(--safe-left)); padding-right: max(6vw, var(--safe-right)); }
+.fl-panel { right: var(--safe-right); bottom: var(--safe-bottom); padding-top: calc(4.4rem + var(--safe-top)); }
+.fl-viewpanel { top: calc(4.75rem + var(--safe-top)); left: calc(1.5rem + var(--safe-left)); }
+.fl-rail { top: calc(4.4rem + var(--safe-top)); right: var(--safe-right); bottom: var(--safe-bottom); }
+.fl-panel__toggle { right: calc(300px + var(--fl-rail-w) + var(--safe-right)); }
+.fl-hint { bottom: calc(1.4rem + var(--safe-bottom)); }
+@media (max-width: 640px) {
+  .fl-header { padding-top: calc(1rem + var(--safe-top)); }
+  /* the sheet's background runs to the screen edge; its content clears the home indicator */
+  .fl-panel { right: 0; bottom: 0; left: 0; padding: 0 var(--safe-right) var(--safe-bottom) var(--safe-left); }
+  .fl-rail { top: auto; bottom: var(--safe-bottom); height: calc(52vh - var(--safe-bottom)); right: var(--safe-right); }
+  .fl-panel__toggle { right: var(--safe-right); }
+  html.fl-collapsed .fl-panel__toggle { bottom: var(--safe-bottom); }
+  .sv-main { padding-top: calc(5.5rem + var(--safe-top)); padding-bottom: calc(3rem + var(--safe-bottom)); }
+}

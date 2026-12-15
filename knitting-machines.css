@@ -557,3 +557,8 @@ html { scroll-padding-top: 3.5rem; }
 /* the section headings stick too: keep them under the bar */
 #knitting-machines .tx-topic-head h2 { top: 4.75rem; }
 @media print { .km-index { display: none; } }
+
+/* SAFE AREAS (home-screen app) — see tokens.css. Sticky pieces stick below the strip behind the clock (styles.css). */
+html { scroll-padding-top: calc(3.5rem + var(--safe-top)); }
+.km-index { top: var(--safe-top); }
+#knitting-machines .tx-topic-head h2 { top: calc(4.75rem + var(--safe-top)); }

@@ -246,3 +246,21 @@ input[type=range] { accent-color: var(--color-petrol); }
 .hb-s2row.is-own .hb-clear { visibility: visible; color: var(--color-petrol); }
 .hb-s2row .hb-clear[hidden] { display: none; }
 div.hb-s2row:not(.hb-row) { display: flex; align-items: flex-start; gap: 6px; }
+
+/* SAFE AREAS (home-screen app) — see tokens.css. A ground strip sits behind the clock; sticky pieces stick below it. */
+html::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: var(--safe-top); background: var(--color-ground); z-index: 900; pointer-events: none; }
+.hb-header { margin-top: calc(22px + var(--safe-top)); margin-left: calc(44px + var(--safe-left)); }
+.hb-stylebar { top: calc(26px + var(--safe-top)); right: calc(22px + var(--safe-right)); }
+.hb-body { padding-left: calc(22px + var(--safe-left)); padding-right: calc(22px + var(--safe-right)); padding-bottom: calc(40px + var(--safe-bottom)); }
+.hb-toolbar { top: var(--safe-top); }
+@media (min-width: 901px) {
+  .hb-panel { top: calc(14px + var(--safe-top)); max-height: calc(100vh - 28px - var(--safe-top) - var(--safe-bottom)); }
+}
+@media (min-width: 1241px) {
+  .hb-editor { top: calc(52px + var(--safe-top)); max-height: calc(100vh - 64px - var(--safe-top) - var(--safe-bottom)); }
+}
+@media (max-width: 900px) {
+  .hb-header { margin-left: calc(38px + var(--safe-left)); }
+  .hb-stylebar { margin-left: calc(38px + var(--safe-left)); margin-right: calc(22px + var(--safe-right)); }
+  .hb-toolbar { top: auto; }
+}

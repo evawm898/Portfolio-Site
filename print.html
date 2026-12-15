@@ -191,6 +191,9 @@
     margin: 0.65rem 0 0; padding-top: 0.6rem; border-top: 1px solid var(--color-line);
     white-space: pre-wrap; font: inherit; color: var(--color-ink-2);
   }
+  /* SAFE AREAS (home-screen app) — see tokens.css. */
+  #print-left { top: calc(0.9rem + var(--safe-top)); left: calc(0.9rem + var(--safe-left)); }
+  #print-side { top: calc(0.9rem + var(--safe-top)); right: calc(0.9rem + var(--safe-right)); width: min(23rem, calc(100vw - 1.8rem - var(--safe-left) - var(--safe-right))); max-height: calc(100vh - 1.8rem - var(--safe-top) - var(--safe-bottom)); }
 </style>
 </head>
 <body>

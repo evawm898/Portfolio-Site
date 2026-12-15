@@ -275,3 +275,8 @@ body {
 body.bl-preview .bl-panel,
 body.bl-preview .bl-viewpanel,
 body.bl-preview .bl-header { display: none; }
+
+/* SAFE AREAS (home-screen app) — see tokens.css. The canvas stays full-bleed; the chrome clears the clock and the home indicator. */
+.bl-header { top: calc(18px + var(--safe-top)); }
+.bl-viewpanel { top: calc(18px + var(--safe-top)); left: calc(18px + var(--safe-left)); }
+.bl-panel { top: calc(18px + var(--safe-top)); right: calc(18px + var(--safe-right)); max-height: calc(100vh - 36px - var(--safe-top) - var(--safe-bottom)); }

@@ -631,8 +631,8 @@ details:not([open]) > summary.cd-panel__label { margin-bottom: 0; }
    Both are undone at the stacking breakpoint below. */
 .cd-preview {
   position: sticky;
-  top: 2rem;
-  max-height: calc(100vh - 4rem);
+  top: calc(2rem + var(--safe-top));
+  max-height: calc(100vh - 4rem - var(--safe-top));
   overflow-y: auto;
   overscroll-behavior: contain;
 }
@@ -804,3 +804,24 @@ details:not([open]) > summary.cd-panel__label { margin-bottom: 0; }
 .cd-preset-row .cd-export-btn[aria-pressed="true"] { background: var(--petrol); color: var(--paper-raised); }
 .cd-field__check { cursor: pointer; }
 .cd-field__check input { accent-color: var(--petrol-bright); width: 1.1rem; height: 1.1rem; }
+
+/* SAFE AREAS (home-screen app) — see tokens.css. This is a light page: the strip behind the clock is the paper. */
+html {
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
+}
+.site-nav {
+  padding-top: calc(1.75rem + var(--safe-top));
+}
+.footer {
+  padding-bottom: calc(4rem + var(--safe-bottom));
+}
+html::before {
+  content: "";
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: var(--safe-top);
+  background: var(--paper);
+  z-index: 900;
+  pointer-events: none;
+}

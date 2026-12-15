@@ -59,6 +59,8 @@
   #status { position: absolute; bottom: 8px; left: 8px; right: 8px; color: var(--dim); font-size: 11px; pointer-events: none; white-space: pre-wrap; }
   #readout { white-space: pre-wrap; font-size: 11px; color: var(--ink); margin-top: 8px; }
   #divider { position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: var(--line); pointer-events: none; }
+  /* SAFE AREAS (home-screen app) — see tokens.css. */
+  #side { padding: calc(12px + var(--safe-top)) 14px calc(12px + var(--safe-bottom)) calc(14px + var(--safe-left)); }
 </style>
 </head>
 <body>

@@ -129,6 +129,24 @@ things apart without leaving the system.
   `--petrol` is the DEEP fill and `--petrol-bright` is today's petrol — the
   prefixed token names exist so that confusion does not spread.
 
+## Home-screen app (PWA)
+
+The site installs to a phone's home screen (`manifest.webmanifest`, `sw.js`, `pwa.js`, `offline.html`; the head tags are
+written by `tools/pwa/apply-head.mjs` — see `docs/pwa-plan.md`). Rules for pages:
+
+- **The page runs under the clock, the notch and the home indicator.** Every page declares `viewport-fit=cover`, and the
+  installed app draws a translucent status bar. `tokens.css` exposes the four insets as `--safe-top` / `--safe-right` /
+  `--safe-bottom` / `--safe-left` (each `env(safe-area-inset-*, 0px)`, so 0 on a desktop and in an ordinary tab).
+  **Fixed and sticky chrome adds them to its own offset** — `top: calc(18px + var(--safe-top))` — and the nav, a project
+  header and a footer pad with them. Full-bleed canvases and scenes may stay full-bleed; their controls may not.
+- **A strip behind the clock.** On the site's flow pages (`styles.css`, `cards.css`, `hanabi.css`) `html::before` paints
+  `--safe-top` of the page ground behind the status bar, so scrolling text does not run under the time.
+- **Per-page colours** (`theme-color`, and the status bar: `black-translucent` on dark pages, `default` on light ones, whose
+  clock is dark text) are the page's own ground: `#060707` everywhere except the two artwork surfaces (`plot`, `scene`) and
+  the two light pages (`cards`, `textile-gauge-reader`), which take their declared ground. The manifest's colours are the site ground.
+- **The icon** is "EM" in Fraunces, petrol on the ground, no gradient or baked corner (`tools/pwa/make-icons.py`). The
+  brief named Playfair Display; this system retires it, so Fraunces is used.
+
 ## Declared exceptions
 
 The gate (`tools/verify-site-palette.mjs`) reads the tables in this section. A page
