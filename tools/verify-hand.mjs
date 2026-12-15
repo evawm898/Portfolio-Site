@@ -96,6 +96,10 @@
          changes with the display scale; the outer screen is told by a mark, by
          reported segments (inner) or by its calibrated diagonal; the drill gate
          refuses, in order, the outer screen, upright, a zoom, no calibration
+     S26 the two modes (Eva's amendment): folded is phone mode, unfolded
+         tablet mode (the feedback view with it); the writing panel is reported
+         against its working target (~135 mm wide, ~3 rows at 4 mm) and the
+         report never moves the x-height
    PART 2 (Chromium): the page
      P0  loads, no page errors, lessons listed
      P1  pen strokes (CDP, pointerType 'pen'): every dispatched sample stored
@@ -169,6 +173,17 @@
          anyway" lets an uncalibrated screen write; a screen calibrated to
          under 165 mm diagonally is the outer one: its lessons and capture
          prompts are not links and a drill there is refused
+     P30 the two modes, emulated fold and unfold: a fold mid-stroke ends the
+         open stroke at its last real sample (nothing after, nothing at the
+         cancel's place); folded, the drill pauses with its strokes kept and
+         the phone-mode pages (today's lesson told not linked, the unfinished
+         drill, the streak, the capture queue, progress) offer no writing;
+         unfolded, the drill resumes with every stroke, drawn vertex for sample;
+         a reload (unfolded, or folded and then unfolded) brings the strokes back
+         sample for sample; a pointercancel adds no sample; the x-height stays
+         the setting × px per mm on the half-screen panel and a short panel is
+         reported with its numbers, never shrunk to; scoring ends the draft;
+         folded, the feedback view waits for the inner screen
      P17 L7's pairs on the page: an rn drill then an m drill; m's review reads
          itself against the rn (distinct); an rn drill written as m reads as the
          same shape, said plainly
@@ -241,7 +256,8 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   const PG = await import(progressUrl || here('hand-progress.js'));
   const RS = await import(rescoreUrl || here('hand-rescore.js'));
   const D = await import(deviceUrl || here('hand-device.js'));
-  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); partFourteen(S, L); partFifteen(PG); partSixteen(PG); await partSeventeen(ST); partEighteen(S, L, scoreUrl); partNineteen(S, L, RS, PG); partTwenty(S, L, RS); partTwentyOne(S, L, RS); partTwentyTwo(C); partTwentyThree(PG); partTwentyFour(S, L, D, only); partTwentyFive(D); return; }
+  const I = await import(here('hand-ink.js'));
+  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); partFourteen(S, L); partFifteen(PG); partSixteen(PG); await partSeventeen(ST); partEighteen(S, L, scoreUrl); partNineteen(S, L, RS, PG); partTwenty(S, L, RS); partTwentyOne(S, L, RS); partTwentyTwo(C); partTwentyThree(PG); partTwentyFour(S, L, D, only); partTwentyFive(D); partTwentySix(D, I); return; }
   const surf = surfaceFor(3, 21);
   const sc = (text, reps, opts, kind) => S.scoreAttempt(write(text, reps, surf, opts), surf, { kind: kind || (text.length > 1 ? 'word' : 'letter'), text: opts.label || text });
   const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
@@ -325,6 +341,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   partTwentyThree(PG);
   partTwentyFour(S, L, D);
   partTwentyFive(D);
+  partTwentySix(D, I);
 
   // S4: source discipline
   const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
@@ -1238,6 +1255,19 @@ function partTwentyFive(D) {
   const g = (o) => D.drillGate({ landscape: true, role: 'inner', zoom: 1, calibrated: true, ...o });
   check('S25 the drill gate refuses, in order: the outer screen, upright, a zoom, no calibration (unless "write anyway")',
     g({}) === null && g({ role: 'outer', landscape: false }) === 'outer' && g({ landscape: false, zoom: 1.3 }) === 'rotate' && g({ zoom: 1.3, calibrated: false }) === 'zoom' && g({ calibrated: false }) === 'calibrate' && g({ calibrated: false, uncalibratedOk: true }) === null);
+}
+
+/* S26: the two modes and the writing panel (hand-device.js). */
+function partTwentySix(D, I) {
+  check('S26 folded (the outer screen) is phone mode; the inner screen and an unknown one are tablet mode; the feedback view is tablet mode\'s',
+    D.modeOf('outer') === 'phone' && D.modeOf('inner') === 'tablet' && D.modeOf('unknown') === 'tablet' && D.TABLET_VIEWS.includes('drill') && D.TABLET_VIEWS.includes('feedback'));
+  const ok = D.panelReport(135 * 5.67, 11.15 * 4 * 5.67 + 1, 5.67, 4, I.ruledRows);   // three rows need 2.7 + 2 × 3.6 + 1.25 x-heights
+  const narrow = D.panelReport(110 * 5.67, 400, 5.67, 4, I.ruledRows);
+  const low = D.panelReport(150 * 5.67, 2.7 * 4 * 5.67 + 1.25 * 4 * 5.67 + 3.6 * 4 * 5.67, 5.67, 4, I.ruledRows);
+  check('S26 the panel is measured against its working target (~135 mm, ~3 rows at 4 mm, judged at 4 mm whatever the setting): 135 mm and 3 rows meets it; 110 mm, or 2 rows, is short',
+    !ok.short && ok.rows === 3 && !D.panelReport(135 * 5.67, 11.15 * 4 * 5.67 + 1, 5.67, 8, I.ruledRows).short && Math.abs(ok.widthMm - 135) < 1e-9 && narrow.short && low.rows === 2 && low.short, JSON.stringify({ ok, narrow: narrow.widthMm, low: low.rows }));
+  check('S26 the report never moves the x-height: it is the setting × px per mm, whatever the panel',
+    [ok, narrow, low].every((r) => Math.abs(r.xhPx - 4 * 5.67) < 1e-12) && D.PANEL_TARGET.xHeightMm === 4 && D.PANEL_TARGET.widthMm === 135 && D.PANEL_TARGET.rows === 3);
 }
 
 /* ------------------------------------------------------------- part 2 */
@@ -2230,6 +2260,123 @@ async function partTwo(overrides = {}, only = null) {
     } });
   }
 
+  if (want('P30')) {
+    await browserRun(overrides, { touch: true, viewport: { width: 890, height: 626 }, body: async ({ page, base, cdp, errors }) => {
+      const settle = () => page.waitForTimeout(250);
+      // a fold, emulated: CDP metrics fire no event (see P29), so the resize a real fold fires is sent here
+      const metrics = async (m) => {
+        await cdp.send('Emulation.setDeviceMetricsOverride', { mobile: false, ...m, screenWidth: m.width, screenHeight: m.height });
+        await page.evaluate(() => window.dispatchEvent(new Event('resize')));
+        await settle();
+      };
+      const INNER = { width: 890, height: 626, deviceScaleFactor: 1 }, OUTER = { width: 466, height: 678, deviceScaleFactor: 3 };
+      const gate = () => page.evaluate(() => { const g = document.getElementById('drillGate'); return g.hidden ? null : g.dataset.state; });
+      const drillReady = () => page.waitForFunction(() => window.__hand && __hand.surface && __hand.surface.css.w > 0 && location.hash.startsWith('#/drill/'), null, { timeout: 8000 }).catch(() => {});
+      await page.goto(`${base}/hand.html#/drill/L1/l`);
+      await drillReady();
+      await settle();
+      const k1 = await page.evaluate(() => __hand.screen().key);
+      // the outer screen calibrated (6 px/mm on 466 × 678: 137 mm diagonally, the outer one)
+      await page.evaluate((k) => __hand.setSettings({ calibrations: { ...__hand.settings().calibrations, '466x678@3': { pxPerMm: 6, at: 1, screen: { w: 466, h: 678, dpr: 3 } } } }), k1);
+      const [ox, oy] = await surfaceOrigin(page);
+      const g = await geometry(page);
+      const strokes = write('l', 3, { xh: g.xh, baselines: g.baselines, left: 24 }, { perRow: 4, wobble: 0.006 });
+      for (const st of strokes) await penStroke(cdp, st.samples.map((q) => [ox + q[0], oy + q[1]]));
+      // a fourth stroke, and the phone folds in the middle of it
+      const b0 = g.baselines[0];
+      const pre = []; for (let i = 0; i <= 10; i++) pre.push([ox + 300 + 0.4 * i, oy + b0 - 2 * g.xh + i * (0.15 * g.xh)]);
+      const ev = (type, p) => cdp.send('Input.dispatchMouseEvent', { type, x: p[0], y: p[1], button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, pointerType: 'pen', force: 0.5, tiltX: 10, tiltY: -20 });
+      await ev('mousePressed', pre[0]);
+      for (let i = 1; i < pre.length; i++) await ev('mouseMoved', pre[i]);
+      await metrics(OUTER);
+      for (let i = 0; i < 5; i++) await ev('mouseMoved', [20 + 7 * i, 40 + 9 * i]);
+      await ev('mouseReleased', [60, 90]);
+      // folded, the strokes are filed in the draft (under the screen they were written on) and off the surface
+      const after = await page.evaluate((k) => { const d = __hand.drafts()['#/drill/L1/l'] || { strokes: [] }; return { n: d.strokes.length, key: d.screenKey === k, onSurface: __hand.surface.strokes.length, last: d.strokes.length ? d.strokes.at(-1).samples.map((q) => [q[0], q[1]]) : [], cut: __hand.surface.stats.cut }; }, k1);
+      const rel = pre.map(([x, y]) => [x - ox, y - oy]);
+      const exact = after.last.length === rel.length && after.last.every((q, i) => Math.abs(q[0] - rel[i][0]) < 1e-3 && Math.abs(q[1] - rel[i][1]) < 1e-3);
+      check('P30 a fold mid-stroke: the open stroke ends at its last real sample — every sample before the fold kept exactly, none after, none at the cancel\'s place',
+        after.n === 4 && exact && after.cut === 1 && after.key && after.onSurface === 0, `${after.n} strokes filed (under the inner screen: ${after.key}), last ${after.last.length} samples for ${rel.length} before the fold, cut ${after.cut}, ${after.onSurface} on the folded surface`);
+      const folded = await page.evaluate(() => ({ gate: document.getElementById('drillGate').dataset.state, title: document.getElementById('gateTitle').textContent, phone: document.documentElement.classList.contains('hd-phone') }));
+      check('P30 folded, the drill pauses (phone mode): "Drill paused — 4 strokes kept"', (await gate()) === 'outer' && /^Drill paused — 4 strokes kept/.test(folded.title) && folded.phone, JSON.stringify(folded));
+      // phone mode: today, the unfinished drill, the lessons, progress, the capture queue — no drill offered
+      await page.goto(`${base}/hand.html#/`);
+      await page.waitForFunction(() => document.getElementById('todayLine').textContent.length > 0, null, { timeout: 8000 }).catch(() => {});
+      const home = await page.evaluate(() => ({ today: document.getElementById('todayLine').textContent, todayLinks: document.querySelectorAll('#todayLine a').length,
+        resume: document.getElementById('resumeLine').textContent, resumeLinks: document.querySelectorAll('#resumeLine a').length, streak: document.getElementById('streakLine').textContent }));
+      check('P30 phone mode home: today\'s lesson (told, not linked), the unfinished drill with its strokes kept, the streak against the target',
+        /^Today: L1 .* next, /.test(home.today) && /unfold to write it/.test(home.today) && home.todayLinks === 0 && /L1 l \(4 strokes kept\)/.test(home.resume) && home.resumeLinks === 0 && /today \d+ of \d+/.test(home.streak), JSON.stringify(home));
+      await page.goto(`${base}/hand.html#/capture`);
+      await page.waitForFunction(() => /next in the queue/.test(document.getElementById('capStatus').textContent), null, { timeout: 8000 }).catch(() => {});
+      const cap = await page.evaluate(() => ({ s: document.getElementById('capStatus').textContent, links: document.querySelectorAll('#captureSets a').length }));
+      await page.goto(`${base}/hand.html#/progress`);
+      await page.waitForFunction(() => document.getElementById('progSummary').textContent.length > 0, null, { timeout: 8000 }).catch(() => {});
+      check('P30 phone mode: the capture queue names the next prompt and offers no writing; progress shows', /next in the queue: a .*unfold to write it/.test(cap.s) && cap.links === 0, cap.s);
+      // unfold: tablet mode, and the drill comes back from home with every stroke
+      await metrics(INNER);
+      await page.goto(`${base}/hand.html#/`);
+      await page.waitForFunction(() => document.querySelectorAll('#resumeLine a').length > 0, null, { timeout: 8000 }).catch(() => {});
+      await page.click('#resumeLine a', { timeout: 3000 }).catch(() => page.evaluate(() => { location.hash = '#/drill/L1/l'; }));
+      await drillReady();
+      await settle();
+      const back = await page.evaluate(() => { __inkReset(); __hand.surface.redraw(); return { n: __hand.surface.strokes.length, samples: __hand.surface.strokes.reduce((a, s) => a + s.samples.length, 0), ones: __hand.surface.strokes.filter((s) => s.samples.length === 1).length, log: { m: __inkLog.moveTo, l: __inkLog.lineTo }, tablet: document.documentElement.classList.contains('hd-tablet') }; });
+      check('P30 unfolded (tablet mode), the drill resumes where it was: four strokes, drawn vertices === stored samples',
+        back.n === 4 && back.tablet && (await gate()) === null && back.log.m === 4 && back.log.m + back.log.l === back.samples + back.ones, JSON.stringify(back));
+      const kept = await page.evaluate(() => JSON.stringify(__hand.surface.strokes.map((s) => s.samples)));
+      await page.reload();
+      await drillReady();
+      await page.waitForFunction(() => __hand.surface.strokes.length > 0, null, { timeout: 4000 }).catch(() => {});
+      const reloaded = await page.evaluate(() => JSON.stringify(__hand.surface.strokes.map((s) => s.samples)));
+      check('P30 a reload on the drill brings every stroke back from the draft, sample for sample', reloaded === kept, `${reloaded.length} vs ${kept.length} chars`);
+      // a reload while folded keeps the draft; unfolding restores it
+      await metrics(OUTER);
+      await page.reload();
+      await page.waitForFunction(() => window.__hand && __hand.surface, null, { timeout: 8000 }).catch(() => {});
+      await settle();
+      const whileFolded = await page.evaluate(() => ({ n: __hand.surface.strokes.length, d: (__hand.drafts()['#/drill/L1/l'] || { strokes: [] }).strokes.length }));
+      await metrics(INNER);
+      const unfolded = await page.evaluate(() => JSON.stringify(__hand.surface.strokes.map((s) => s.samples)));
+      check('P30 reloaded folded (another screen): the draft is not touched, and unfolding puts every stroke back',
+        (await gate()) === null && whileFolded.d === 4 && unfolded === kept, JSON.stringify(whileFolded));
+      // a pointercancel is not a place the pen was
+      const pc = await page.evaluate(([x0, y0]) => {
+        const ink = document.querySelector('.hd-ink');
+        const mk = (type, x, y) => new PointerEvent(type, { pointerId: 9, pointerType: 'pen', clientX: x, clientY: y, pressure: 0.5, bubbles: true, cancelable: true, isPrimary: true });
+        ink.dispatchEvent(mk('pointerdown', x0, y0));
+        for (let k = 1; k <= 4; k++) ink.dispatchEvent(mk('pointermove', x0 + k, y0 + 3 * k));
+        ink.dispatchEvent(mk('pointercancel', 0, 0));
+        const s = __hand.surface.strokes.at(-1);
+        return { n: __hand.surface.strokes.length, len: s.samples.length, minX: Math.min(...s.samples.map((q) => q[0])) };
+      }, [ox + 420, oy + b0 - g.xh]);
+      check('P30 a pointercancel ends the stroke and adds no sample (its 0,0 is not where the pen was)', pc.n === 5 && pc.len === 5 && pc.minX > 300, JSON.stringify(pc));
+      // the x-height is a scoring input: never shrunk to fit the panel
+      const xh = await page.evaluate(() => ({ xh: __hand.surface.xh, panel: __hand.panel(), h: __hand.surface.css.h, w: __hand.surface.css.w }));
+      const rows = (H, X) => { const pitch = 3.6 * X; let n = 0; for (let b = 2.7 * X; b + 1.25 * X <= H; b += pitch) n++; return n; };
+      check('P30 the x-height is 4 mm × 5.2 px/mm exactly on the half-screen panel, and the panel is reported against its target (width in mm, rows at 4 mm)',
+        Math.abs(xh.xh - 20.8) < 1e-9 && Math.abs(xh.panel.widthMm - xh.w / 5.2) < 1e-9 && xh.panel.rows === rows(xh.h, 20.8), JSON.stringify(xh));
+      // a denser screen (8 px/mm): 111 mm wide, 2 rows at 4 mm — short of the target
+      const setPpm = (v) => page.evaluate(([k, v2]) => { __hand.setSettings({ calibrations: { ...__hand.settings().calibrations, [k]: { pxPerMm: v2, at: 2, screen: {} } } }); window.dispatchEvent(new Event('resize')); }, [k1, v]);
+      await setPpm(8);
+      await settle();
+      const small = await page.evaluate(() => ({ xh: __hand.surface.xh, note: document.getElementById('inputNote').textContent, hidden: document.getElementById('inputNote').hidden, rows: __hand.surface.baselines.length }));
+      check('P30 a panel short of its target is said with its numbers, and the lines are NOT shrunk (4 mm × 8 px/mm stays 32 px; two rows, not three squeezed)',
+        Math.abs(small.xh - 32) < 1e-9 && !small.hidden && /panel 111 × \d+ mm: 2 rows at 4 mm \(target ~135 mm, ~3 rows — the lines are not shrunk to fit\)/.test(small.note) && small.rows === rows(xh.h, 32), JSON.stringify(small));
+      await setPpm(5.2);
+      await settle();
+      // scoring ends the draft; folded, the feedback view waits for the inner screen
+      await page.click('#btnScore', { timeout: 5000 }).catch(() => {});
+      await page.waitForFunction(() => location.hash.startsWith('#/review/'), null, { timeout: 8000 }).catch(() => {});
+      await settle();
+      const gone = await page.evaluate(() => !__hand.drafts()['#/drill/L1/l']);
+      await metrics(OUTER);
+      const rv = await gate();
+      await metrics(INNER);
+      check('P30 scoring ends the draft; folded, the feedback view (superimposition, replay) waits for the inner screen and comes back unfolded',
+        gone && rv === 'review' && (await gate()) === null, `draft gone ${gone}, folded ${rv}`);
+      check('P30 no page errors', errors.length === 0, errors.join(' | '));
+    } });
+  }
+
   if (want('P14')) {
     await browserRun(overrides, { body: async ({ page, base, cdp, errors }) => {
       await page.goto(`${base}/hand.html#/capture`);
@@ -2316,6 +2463,13 @@ const MUTANTS = [
   { id: 'segments-never-read', file: 'hand.js', breaks: ['P9'], from: "  if (Array.isArray(out.api) && out.api.length > 1) {", to: "  if (false) {" },
   { id: 'the-canvas-spans-the-fold-on-a-touch-screen', file: 'hand-device.js', breaks: ['P29'], from: "  if (touch) {", to: "  if (false) {" },
   { id: 'upright-writes', file: 'hand-device.js', breaks: ['P29'], from: "  if (!landscape) return 'rotate';", to: "" },
+  { id: 'a-fold-mid-stroke-keeps-writing', breaks: ['P30'], from: "    if (state.active && state.rect && (Math.abs(r.left - state.rect.left) > 0.01", to: "    if (false && state.active && state.rect && (Math.abs(r.left - state.rect.left) > 0.01" },
+  { id: 'a-pointercancel-is-a-sample', breaks: ['P30'], from: "  ink.addEventListener('pointercancel', (e) => { const a = state.active; if (a && e.pointerId === a.pointerId) { e.preventDefault(); cutActive(); } });", to: "  ink.addEventListener('pointercancel', onUp);" },
+  { id: 'the-lines-shrink-to-fit-the-panel', breaks: ['P30'], from: "    state.xh = g.xh;", to: "    state.xh = Math.min(g.xh, r.height / (3 * 3.6));" },
+  { id: 'drafts-are-not-kept', file: 'hand.js', breaks: ['P30'], from: "  if (entering || current.view !== 'drill' || !surface) return;", to: "  return;" },
+  { id: 'a-route-change-wipes-the-draft', file: 'hand.js', breaks: ['P30'], from: "  if (entering || current.view !== 'drill' || !surface) return;", to: "  if (current.view !== 'drill' || !surface) return;" },
+  { id: 'the-feedback-shows-folded', file: 'hand.js', breaks: ['P30'], from: ": current.view === 'feedback' && scr.role.role === 'outer' ? 'review' : null;", to: ": null;" },
+  { id: 'phone-mode-links-the-drill', file: 'hand.js', breaks: ['P30'], from: "  const phone = modeOf(scr.role.role) === 'phone';\n  const t = todayDrill();", to: "  const phone = false;\n  const t = todayDrill();" },
   { id: 'progress-ignores-the-lesson-filter', file: 'hand.js', breaks: ['P21'], from: "const series = weeklySeries(attempts, (a) => !sel.value || String(a.drillKey).startsWith(`${sel.value}/`));", to: "const series = weeklySeries(attempts, () => true);" },
 ];
 
@@ -2390,6 +2544,8 @@ const SCORE_MUTANTS = [
   { id: 'the-screen-key-turns-with-the-phone', file: 'hand-device.js', breaks: ['S25 a screen key survives'], from: "  const a = Math.round(Math.min(w, h)), b = Math.round(Math.max(w, h));", to: "  const a = Math.round(w), b = Math.round(h);" },
   { id: 'upright-is-not-refused', file: 'hand-device.js', breaks: ['S25 the drill gate refuses'], from: "  if (!landscape) return 'rotate';", to: "" },
   { id: 'the-outer-screen-by-segments-alone', file: 'hand-device.js', breaks: ['S25 the outer screen'], from: "  if (Number.isFinite(diagMm)) return { role: diagMm < OUTER_INNER_SPLIT_MM ? 'outer' : 'inner', by: 'size' };", to: "" },
+  { id: 'a-short-panel-is-never-said', file: 'hand-device.js', breaks: ['S26 the panel is measured'], from: "  const short = widthMm < PANEL_TARGET.widthMm * 0.9 ||", to: "  const short = false && widthMm < PANEL_TARGET.widthMm * 0.9 ||" },
+  { id: 'the-outer-screen-is-a-tablet', file: 'hand-device.js', breaks: ['S26 folded'], from: "export function modeOf(role) { return role === 'outer' ? 'phone' : 'tablet'; }", to: "export function modeOf(role) { return 'tablet'; }" },
   { id: 'best-compared-across-versions', file: 'hand-store.js', breaks: ['S7 this version'], from: "const v = versionOf(attempt);\n  const d = progress.drills[key]", to: "const v = current;\n  const d = progress.drills[key]" },
 ];
 async function scoreNegativeControl() {

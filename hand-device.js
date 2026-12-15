@@ -164,3 +164,29 @@ export function drillGate({ landscape, role = 'unknown', zoom = 1, calibrated = 
 }
 
 export function rectsMeet(a, b) { return !!a && !!b && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h; }
+
+/* ------------------------------------------------------------ two modes
+
+   Eva's amendment (Dec 14): the Duo is a phone and a tablet, and /hand uses it
+   as both. FOLDED (the outer screen) is PHONE mode: today's lesson, progress,
+   streak, charts, lesson select, settings, the capture queue — no drills.
+   UNFOLDED (the inner screen, landscape) is TABLET mode: the writing surface,
+   drills, capture, the feedback view and replay. An unknown screen is treated
+   as a tablet (it is asked for calibration before it can write). */
+export const TABLET_VIEWS = ['drill', 'feedback'];
+export function modeOf(role) { return role === 'outer' ? 'phone' : 'tablet'; }
+
+/* THE WRITING PANEL against its working target (Eva, to be confirmed on the
+   device): about 135 mm wide after margins, about 3 ruled lines at a 4 mm
+   x-height. The x-height is a SCORING INPUT, never a layout variable: this
+   reports how the panel measures and never changes the ruling to fit. */
+export const PANEL_TARGET = { widthMm: 135, rows: 3, xHeightMm: 4 };
+export function panelReport(widthPx, heightPx, pxPerMm, xHeightMm, rowsFor) {
+  const widthMm = widthPx / pxPerMm, heightMm = heightPx / pxPerMm;
+  const rows = rowsFor(heightPx, xHeightMm * pxPerMm).length;
+  // judged at the TARGET's x-height (whatever the setting): "materially smaller"
+  // is more than 10 % short of the width, or fewer rows than the target
+  const rowsAtTarget = rowsFor(heightPx, PANEL_TARGET.xHeightMm * pxPerMm).length;
+  const short = widthMm < PANEL_TARGET.widthMm * 0.9 || rowsAtTarget < PANEL_TARGET.rows;
+  return { widthMm, heightMm, rows, rowsAtTarget, xHeightMm, xhPx: xHeightMm * pxPerMm, short };
+}

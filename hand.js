@@ -16,7 +16,7 @@ import * as store from './hand-store.js';
 import { SPECIMEN_SETS, findPrompt, nextPrompt, promptDrill, specimenExport, pairReadout } from './hand-capture.js';
 import { weeklySeries, chartSvg, versionBreaks, METRICS, METRIC_LABELS, dailyCounts, streak } from './hand-progress.js';
 import { rescoreAll, scoresOf, scoredDrill } from './hand-rescore.js';
-import { inputRecord, planLayout, drillGate, screenKey, screenRole, screenDiagonalMm, rectsMeet, FOLD_MARGIN_MM } from './hand-device.js';
+import { inputRecord, planLayout, drillGate, screenKey, screenRole, screenDiagonalMm, rectsMeet, FOLD_MARGIN_MM, modeOf, panelReport, PANEL_TARGET } from './hand-device.js';
 
 const $ = (id) => document.getElementById(id);
 let settings = store.loadSettings();
@@ -159,6 +159,9 @@ function layoutViewport() {
     r.setProperty('--surf-w', `${k.w}px`); r.setProperty('--surf-h', `${k.h}px`);
   }
   document.documentElement.classList.toggle('hd-split', !!plan.canvas);
+  const mode = modeOf(scr.role.role);
+  document.documentElement.classList.toggle('hd-phone', mode === 'phone');
+  document.documentElement.classList.toggle('hd-tablet', mode === 'tablet');
 }
 /* the screen this drill was refused on for want of calibration, if "write
    anyway" was chosen there (memory only: never across a reload) */
@@ -167,13 +170,20 @@ function updateGate() {
   const g = $('drillGate');
   if (!g) return null;
   const inWriting = current.view === 'drill';
-  const state = inWriting ? drillGate({ landscape: plan ? plan.landscape : true, role: scr.role.role, zoom: scr.zoom, calibrated: settings.calibrated, uncalibratedOk: uncalibratedOk.has(scr.key) }) : null;
+  // the feedback view is tablet mode's too (the superimposition, the replay): folded, it waits
+  const state = inWriting ? drillGate({ landscape: plan ? plan.landscape : true, role: scr.role.role, zoom: scr.zoom, calibrated: settings.calibrated, uncalibratedOk: uncalibratedOk.has(scr.key) })
+    : current.view === 'feedback' && scr.role.role === 'outer' ? 'review' : null;
   g.hidden = !state;
   g.dataset.state = state || '';
   if (!state) return null;
   const sz = `${Math.round(scr.w)} × ${Math.round(scr.h)} px at ${scr.dpr}×`;
+  const dr = loadDrafts()[location.hash];
+  const kept = (surface && surface.strokes.length) || (dr && Array.isArray(dr.strokes) ? dr.strokes.length : 0);
   const msg = {
-    outer: ['This is the outer screen.', 'It is for reviewing: charts and lessons work here, drills do not. Unfold the phone and turn it sideways to write.'],
+    outer: kept
+      ? [`Drill paused — ${kept} stroke${kept === 1 ? '' : 's'} kept.`, 'Unfold the phone and turn it sideways to carry on where you were. Nothing you wrote is lost.']
+      : ['This is the outer screen.', 'Folded, the phone shows today, progress and the lessons; drills are written unfolded. Unfold the phone and turn it sideways to write.'],
+    review: ['The repetitions are on the inner screen.', 'Unfold the phone to see them superimposed and replay them. Today and progress are here.'],
     rotate: ['Turn the phone sideways to write.', 'Upright, the fold runs down the screen and through every ruled line. Sideways it runs across, and the lines stay on one half.'],
     zoom: [`The page is zoomed (×${scr.zoom.toFixed(2)}).`, 'Pinch back out to 100 %: the ruled lines are sized in millimetres measured with no zoom.'],
     calibrate: ['This screen is not calibrated.', `A new screen, or the display scale changed (${sz}). Its millimetre is unknown until you measure it once against a real ruler.`],
@@ -182,7 +192,8 @@ function updateGate() {
   $('gateText').textContent = msg[1];
   $('gateCal').hidden = state !== 'calibrate';
   $('gateAnyway').hidden = state !== 'calibrate';
-  $('gateBack').href = $('drillBack').getAttribute('href') || '#/';
+  $('gateBack').href = state === 'review' ? ($('fbBack').getAttribute('href') || '#/') : ($('drillBack').getAttribute('href') || '#/');
+  $('gateHome').hidden = !(state === 'outer' || state === 'review');
   return state;
 }
 let resizeQueued = false;
@@ -194,10 +205,11 @@ function onViewportChange() {
     const before = scr.role.role;
     layoutViewport();
     updateGate();
-    if (current.view === 'drill' && surface) surface.size();
+    if (current.view === 'drill' && surface) { sizeSurface(); stashIfMoved(); restoreDraft(); updateNote(); updateGate(); }
     if (scr.role.role !== before && current.view === 'lesson' && current.lesson) renderLesson(current.lesson);
     if (scr.role.role !== before && current.view === 'capture') renderCapture();
-    if (current.view === 'home') $('calNotice').hidden = !!settings.calibrated;
+    if (current.view === 'home' && scr.role.role !== before) renderHome();
+    else if (current.view === 'home') $('calNotice').hidden = !!settings.calibrated;
     if (current.view === 'feedback' && fb.result) drawFeedback();
     if (current.view === 'calibrate') drawRuler();
   });
@@ -290,9 +302,42 @@ async function renderStreak() {
   $('streakLine').textContent = `today ${s.today} of ${s.target}${s.metToday ? ' — target met' : ''} · streak ${days(s.current)}` +
     (s.current && !s.metToday ? ' (today not counted yet)' : '') + ` · best ${days(s.best)}`;
 }
+/* Today: the first drill not yet passed, in lesson order — what to do in a
+   spare minute. Folded (phone mode) it is told, not linked: drills are
+   written unfolded. */
+function todayDrill() {
+  for (const l of LESSONS.filter((x) => x.ready)) {
+    if (lessonPassed(l)) continue;
+    const d = l.drills.find((x) => { const p = progress.drills[drillKey(l.id, x.id)]; return !(p && p.best != null && p.best >= settings.threshold); });
+    if (d) return { lesson: l, drill: d, passed: l.drills.filter((x) => { const p = progress.drills[drillKey(l.id, x.id)]; return p && p.best != null && p.best >= settings.threshold; }).length };
+  }
+  return null;
+}
+function renderToday() {
+  const phone = modeOf(scr.role.role) === 'phone';
+  const t = todayDrill();
+  const host = $('todayLine');
+  if (!t) { host.textContent = 'Every built lesson passed.'; }
+  else {
+    const p = progress.drills[drillKey(t.lesson.id, t.drill.id)];
+    const what = `Today: ${t.lesson.id} ${t.lesson.title} — next, ${t.drill.text}${p && p.best != null ? ` (best ${p.best})` : ' (not tried)'} · ${t.passed} of ${t.lesson.drills.length} drills passed`;
+    host.innerHTML = phone ? `${esc(what)} <span class="hd-item-earlier">— unfold to write it</span>` : `<a href="#/drill/${t.lesson.id}/${t.drill.id}">${esc(what)}</a>`;
+  }
+  // writing left unfinished (a fold, a reload, a walk away): never discarded, offered back
+  const drafts = Object.entries(loadDrafts()).filter(([, d]) => d && Array.isArray(d.strokes) && d.strokes.length).sort((a, b) => b[1].at - a[1].at);
+  const r = $('resumeLine');
+  r.hidden = !drafts.length;
+  if (drafts.length) {
+    r.innerHTML = 'Unfinished: ' + drafts.slice(0, 3).map(([hash, d]) => {
+      const lbl = `${esc(draftLabel(hash))} (${d.strokes.length} stroke${d.strokes.length === 1 ? '' : 's'} kept)`;
+      return phone ? lbl : `<a href="${esc(hash)}">${lbl}</a>`;
+    }).join(' · ') + (phone ? ' <span class="hd-item-earlier">— unfold to carry on</span>' : '');
+  }
+}
 function renderHome() {
   $('calNotice').hidden = !!settings.calibrated;
   renderStreak();
+  renderToday();
   const ol = $('lessonList');
   ol.innerHTML = '';
   LESSONS.forEach((l, i) => {
@@ -385,6 +430,72 @@ function renderLesson(lesson) {
   }
 }
 
+/* --------------------------------------------------------------- drafts
+   Unsaved writing is never discarded by folding, rotating or a reload: every
+   stroke that ends is kept in a draft per route (and the screen it was written
+   on, since coordinates are that surface's). A draft comes back when the drill
+   is opened again on the same screen; it goes when the drill is scored or
+   saved, or cleared by hand (clear, or undo to nothing). */
+const DRAFTS_KEY = 'hand.drafts.v1';
+let entering = false;   // a route change empties the surface: that is not the writer clearing it
+/* Strokes are in the coordinates of the surface they were written on, so a
+   draft is filed under THAT screen — not the one the page has just switched
+   to (a stroke cut by a fold is saved after the switch). */
+let surfaceKey = null;  // the screen the surface was last sized for
+let strokesKey = null;  // the screen the strokes in memory were written on
+function sizeSurface() { surface.size(); surfaceKey = scr.key; }
+function loadDrafts() { try { const d = JSON.parse(localStorage.getItem(DRAFTS_KEY)); return d && typeof d === 'object' ? d : {}; } catch { return {}; } }
+function saveDrafts(d) { try { localStorage.setItem(DRAFTS_KEY, JSON.stringify(d)); } catch { /* full: the strokes are still on the page */ } }
+function saveDraft() {
+  if (entering || current.view !== 'drill' || !surface) return;
+  const d = loadDrafts(), k = location.hash;
+  if (surface.strokes.length) { if (!strokesKey) strokesKey = surfaceKey || scr.key; }
+  else strokesKey = null;
+  if (surface.strokes.length) d[k] = { screenKey: strokesKey, cssW: surface.css.w, cssH: surface.css.h, at: Date.now(), strokes: surface.strokes.map((s) => ({ pointerType: s.pointerType, pointerId: s.pointerId, samples: s.samples })) };
+  else delete d[k];
+  saveDrafts(d);
+}
+function dropDraft(hash) { const d = loadDrafts(); if (d[hash]) { delete d[hash]; saveDrafts(d); } }
+function restoreDraft() {
+  if (current.view !== 'drill' || !surface || surface.strokes.length) return false;
+  const dr = loadDrafts()[location.hash];
+  if (!dr || dr.screenKey !== scr.key || !Array.isArray(dr.strokes) || !dr.strokes.length) return false;
+  surface.load(dr.strokes.map((s) => ({ ...s, samples: s.samples })));
+  strokesKey = dr.screenKey;
+  updateCount();
+  return true;
+}
+/* On another screen the strokes in memory would be drawn on the wrong lattice:
+   file them (the draft) and take them off the surface until their screen is back. */
+function stashIfMoved() {
+  if (current.view !== 'drill' || !surface || !surface.strokes.length || !strokesKey || strokesKey === scr.key) return;
+  saveDraft();
+  entering = true; surface.clear(); entering = false;
+  strokesKey = null;
+}
+function draftLabel(hash) {
+  const [, kind, a, b] = hash.split('/');
+  if (kind === 'drill') { const d = findDrill(a, b); return d ? `${a} ${d.text}` : hash; }
+  if (kind === 'capture') { const p = findPrompt(a); return p ? `capture ${p.text}` : hash; }
+  return hash;
+}
+
+/* the note under the surface: testing input, no calibration, and the panel
+   measured against its target — reported, never fixed by shrinking the lines */
+let panel = null;
+function updateNote() {
+  if (!surface) return;
+  panel = surface.css.h > 0 ? panelReport(surface.css.w, surface.css.h, settings.pxPerMm, settings.xHeightMm, ruledRows) : null;
+  const short = panel && panel.short && settings.calibrated;
+  const note = $('inputNote');
+  note.hidden = !(settings.allowFinger || !settings.calibrated || short);
+  note.textContent = [
+    settings.allowFinger ? 'finger & mouse input on (testing)' : '',
+    !settings.calibrated ? (current.capture ? '! not calibrated — millimetres in the export are a guess' : '! not calibrated — line sizes are a guess') : '',
+    short ? `panel ${panel.widthMm.toFixed(0)} × ${panel.heightMm.toFixed(0)} mm: ${panel.rows} row${panel.rows === 1 ? '' : 's'} at ${panel.xHeightMm} mm (target ~${PANEL_TARGET.widthMm} mm, ~${PANEL_TARGET.rows} rows — the lines are not shrunk to fit)` : '',
+  ].filter(Boolean).join(' · ');
+}
+
 /* ---------------------------------------------------------------- drill */
 let surface = null;
 function ensureSurface() {
@@ -392,7 +503,7 @@ function ensureSurface() {
   surface = createSurface($('surfaceHost'), {
     settings: () => settings,
     colors,
-    onChange: () => updateCount(),
+    onChange: () => { updateCount(); saveDraft(); },
   });
   window.__hand.surface = surface;
   return surface;
@@ -403,7 +514,7 @@ function enterDrill(lesson, drill) {
   current.lesson = lesson; current.drill = drill; current.capture = null;
   $('btnScore').textContent = 'score';
   ensureSurface();
-  if (!same) surface.clear();
+  if (!same) { entering = true; surface.clear(); entering = false; }
   $('drillBack').href = `#/lesson/${lesson.id}`;
   $('drillGlyph').textContent = drill.text;
   $('drillAsk').textContent = drill.scoring === 'signature'
@@ -416,14 +527,8 @@ function enterDrill(lesson, drill) {
   $('drillNote').textContent = drill.note || '';
   $('lineKey').hidden = !!settings.keySeen;
   if (!settings.keySeen) drawKey();
-  const note = $('inputNote');
-  note.hidden = !(settings.allowFinger || !settings.calibrated);
-  note.textContent = [
-    settings.allowFinger ? 'finger & mouse input on (testing)' : '',
-    !settings.calibrated ? '! not calibrated — line sizes are a guess' : '',
-  ].filter(Boolean).join(' · ');
   updateGate();
-  requestAnimationFrame(() => { surface.size(); updateCount(); });
+  requestAnimationFrame(() => { sizeSurface(); stashIfMoved(); restoreDraft(); updateCount(); updateNote(); });
 }
 /* Capture mode: the drill surface with a specimen prompt and a save, no score. */
 function enterCapture(prompt) {
@@ -431,7 +536,7 @@ function enterCapture(prompt) {
   const same = current.capture === prompt;
   current.capture = prompt; current.lesson = null; current.drill = promptDrill(prompt);
   ensureSurface();
-  if (!same) surface.clear();
+  if (!same) { entering = true; surface.clear(); entering = false; }
   $('btnScore').textContent = 'save';
   $('drillBack').href = '#/capture';
   $('drillGlyph').textContent = prompt.text;
@@ -439,11 +544,8 @@ function enterCapture(prompt) {
   $('drillNote').textContent = 'Not scored — kept for the font, stroke order and timing included.';
   $('lineKey').hidden = !!settings.keySeen;
   if (!settings.keySeen) drawKey();
-  const note = $('inputNote');
-  note.hidden = !(settings.allowFinger || !settings.calibrated);
-  note.textContent = [settings.allowFinger ? 'finger & mouse input on (testing)' : '', !settings.calibrated ? '! not calibrated — millimetres in the export are a guess' : ''].filter(Boolean).join(' · ');
   updateGate();
-  requestAnimationFrame(() => { surface.size(); updateCount(); });
+  requestAnimationFrame(() => { sizeSurface(); stashIfMoved(); restoreDraft(); updateCount(); updateNote(); });
 }
 async function saveSpecimen() {
   const prompt = current.capture;
@@ -461,7 +563,8 @@ async function saveSpecimen() {
     strokes: surface.strokes.map((s) => ({ pointerType: s.pointerType, samples: s.samples })),
   };
   try { await store.putSpecimen(sp); } catch (e) { console.warn('could not store specimen', e); return; }
-  surface.clear();
+  dropDraft(location.hash);
+  entering = true; surface.clear(); entering = false;
   const next = nextPrompt(prompt.id);
   location.hash = next ? `#/capture/${next.id}` : '#/capture';
 }
@@ -484,7 +587,10 @@ async function renderCapture() {
         : `<li><a class="hd-btn${count.get(p.id) ? ' hd-cap-done' : ''}" href="#/capture/${p.id}" aria-label="${esc(p.text)}, ${count.get(p.id) || 0} saved">${esc(p.text)}<span>${count.get(p.id) || ''}</span></a></li>`).join('')}</ul>`;
     host.append(div);
   }
-  $('capStatus').textContent = `${all.length} specimen${all.length === 1 ? '' : 's'} in this browser`;
+  // the queue: the next prompt with nothing saved yet, in sheet order
+  const nextUp = SPECIMEN_SETS.flatMap((x) => x.prompts).find((p) => !count.get(p.id));
+  $('capStatus').textContent = `${all.length} specimen${all.length === 1 ? '' : 's'} in this browser` +
+    (nextUp ? ` · next in the queue: ${nextUp.text} (${SPECIMEN_SETS.find((x) => x.id === nextUp.set).title.toLowerCase()})${outer ? ' — unfold to write it' : ''}` : ' · every prompt has a specimen');
   // the confusable pairs, read as L7 reads them: latest specimen of each side
   const pairs = pairReadout(all);
   $('capPairs').innerHTML = '<h2>Reading the confusable pairs</h2><p>Your latest specimen of each side, read as L7 reads its pairs.</p>' + pairs.map((p) => {
@@ -524,11 +630,11 @@ function updateCount() {
 $('btnUndo').addEventListener('click', () => surface && surface.undo());
 $('btnClear').addEventListener('click', () => surface && surface.clear());
 $('gateCal').addEventListener('click', () => { cal.returnTo = location.hash; location.hash = '#/calibrate'; });
-$('gateAnyway').addEventListener('click', () => { uncalibratedOk.add(scr.key); updateGate(); requestAnimationFrame(() => surface && surface.size()); });
+$('gateAnyway').addEventListener('click', () => { uncalibratedOk.add(scr.key); updateGate(); requestAnimationFrame(() => surface && sizeSurface()); });
 $('keyDone').addEventListener('click', () => {
   settings.keySeen = true; store.saveSettings(settings);
   $('lineKey').hidden = true;
-  requestAnimationFrame(() => surface && surface.size());
+  requestAnimationFrame(() => surface && sizeSurface());
 });
 $('btnScore').addEventListener('click', async () => {
   if (!surface || surface.strokes.length === 0) return;
@@ -554,6 +660,8 @@ $('btnScore').addEventListener('click', async () => {
       xh: geom.xh, baselines: geom.baselines, pxPerMm: settings.pxPerMm, calibrated: settings.calibrated,
       xHeightMm: settings.xHeightMm, inkWidthMm: settings.inkWidthMm,
       cssWidth: surface.css.w, cssHeight: surface.css.h, dpr: surface.dpr, rule: RULE,
+      screenKey: scr.key, layout: plan ? plan.rule : null,
+      panel: panel ? { widthMm: Math.round(panel.widthMm * 10) / 10, heightMm: Math.round(panel.heightMm * 10) / 10, rows: panel.rows } : null,
     },
     pressureSupported: inp.pressureSupported,
     input: { coalescedSupported: surface.stats.coalescedSupported, userAgent: navigator.userAgent, ...inp },
@@ -570,7 +678,8 @@ $('btnScore').addEventListener('click', async () => {
   progress = store.recordProgress(progress, attempt, SCORING_VERSION);
   store.saveProgress(progress);
   fb.cache.set(attempt.id, attempt);
-  surface.clear();
+  dropDraft(location.hash);
+  entering = true; surface.clear(); entering = false;
   location.hash = `#/review/${attempt.id}`;
 });
 
@@ -1080,6 +1189,8 @@ window.__hand = {
   nextDrill,
   ZONES,
   plan: () => plan,
+  panel: () => panel,
+  drafts: loadDrafts,
   screen: () => scr,
   segments: () => segInfo,
 };
