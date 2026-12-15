@@ -5090,7 +5090,7 @@ wire, and the bloom's petiole IS the 1.2 mm wire (`t/2`), so every rod is the pe
 **A raceme's shared node pins the leaf to SIMPLE in ONE place** (`SHARED_NODE_LEAF_PINS`, told), because
 the seating offset and the floret cap are single-blade laws. ST9, its witness and the combination gate's
 leaf-stem measure excuse the builder's own `rodAxes` (petiole, rachis, stalks) BY NAME. Pairs capped at
-4: the whorled-8 corner is 721,114 tris (48.1%); 5 would be ~57.9%. **At exactly 90° a pair's two stalk
+4: the whorled-8 corner is 721,114 tris (48.1%) **[Dec 15 audit: stale — the count stands; 36.1% of the 2,000,000 cap (#483), and five pairs would be about 43.4% by the same arithmetic on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'compound leaf corner'`]**; 5 would be ~57.9%. **At exactly 90° a pair's two stalk
 rings coincided and WELDED (78 non-manifold edges) — the left side takes the other half step now.** The
 leaf's root base has one owner (`leafRootBase`): the duplicate expression had disarmed an apex mutant.
 Eight compound mutants plus three re-anchored, each firing what it names. Block 54 (36 rows, 1,210),
