@@ -129,13 +129,34 @@ path for that row says so. Rename it when the next phase is registered.
 
 ## 6. LF35 and a walk that skips a notch without recording it (from #621)
 
-Since #621, LF35 trusts the record's list of tested notches below the tip-most one. New apex
-mutant `the-walk-skips-a-deeper-notch-and-does-not-record-it`: after its first give-up the walk
-neither tests nor records the pairs below. Result: see §7.
+Since #621, LF35 trusts the record's list of tested notches below the tip-most one. The defect that
+could hide there is a walk that stops testing after its first give-up and records nothing.
 
-## 7. Checks run
+New apex mutant `the-walk-skips-a-deeper-notch-and-does-not-record-it`: after the first give-up the
+walk neither tests nor records the pairs below. On the mum the mutant gives 1 pair up over 1 tested
+pair (clean: 2 over 8), and the 0.702 notch is kept.
 
-(filled in at close)
+**LF35 fires on it** (run over the 8 LOBED rows, beside `the-walk-stops-at-the-shallower-notch`; both
+fire LF35 and the LF31 pin, the clean tree is silent). The clause that sees it is "every cut period
+past the widest point must be one the walk tested", which reads the cut periods off the drawn rows.
+So no geometry-side check was restored. 0 byte movers.
+
+## 7. Checks run locally (final tree)
+
+| Check | Result |
+|---|---|
+| `node tools/verify-bloom-layer-ring.mjs --control` | PASS, 13 states in both modes, 7 of 7 mutants |
+| `node tools/bloom-smoke.mjs --check` | coverage OK, 384 smoke rows; 271 families both ways |
+| `node tools/verify-bloom-scopes.mjs` | PASS, 13 clauses |
+| `node tools/verify-bloom-photo-subset.mjs --self` | PASS (new fixture `RING_FLOORED`) |
+| `node tools/verify-bloom-export.mjs --only '^LAYER RING'` | PASS, 14 of 14 watertight, Z3 / LR / J2 silent, no fold |
+| `node tools/verify-bloom-connectedness.mjs --only '^LAYER RING'` | PASS, 14 of 14 one piece |
+| `node tools/verify-bloom-edge-profile.mjs --only '^LAYER RING'` | PASS, E0–E7 |
+| `node tools/verify-bloom-frozen-bytes.mjs --base <0458880> --only '^LAYER (RING\|PETALS)'` | 32 rows: 6 moved, all declared; PASS |
+| apex mutants, the two walk mutants over the LOBED rows | both fire LF35 |
+| `node tools/verify-bloom-panel.mjs`, `node tools/verify-bloom-design-file.mjs` | see the PR |
+
+Not run locally: the full matrix on either STL gate, the full apex sweep, the full byte gate (CI).
 
 ## 8. Questions for Eva
 

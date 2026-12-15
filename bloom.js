@@ -1129,7 +1129,8 @@ function scopeEffective(v, ui) {
        range clamp), else the DERIVED ring it stands on (footRing()'s own
        `derivedRingFactor` on the build on screen), so the slider shows the
        ring that is built either way and nothing moves until it is dragged */
-    if (r) eff.layerRing = r.ownRing ? r.ownRing.built : r.derivedRingFactor;
+    /* (a FLOORED ring shows what was ASKED: the slider keeps the asked value, the read-out says what was built) */
+    if (r) eff.layerRing = r.ownRing ? (r.ownRing.floored ? r.ownRing.asked : r.ownRing.built) : r.derivedRingFactor;
     /* NOV 8: THE LAYER'S PETAL COUNT — its own where it owns one (as BUILT),
        else the GLOBAL count it takes, so nothing moves until it is dragged */
     if (r) eff.layerPetalCount = r.ownCount ? r.ownCount.built : Math.round(Number(ui.petalCount));

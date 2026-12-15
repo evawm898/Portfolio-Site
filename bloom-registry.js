@@ -1915,7 +1915,7 @@ function layerRingFmt(v, ui, shown) {
   if (p.own) {
     t += ` — ${p.name}'s OWN ring`;
     if (p.own.floored) t += ` · asked ${Number(p.own.asked).toFixed(2)}x, built ${p.own.built.toFixed(3)}x (FLOORED: the smallest ring this layer's feet fit is ${p.own.floorMm.toFixed(2)} mm — under it they cross the axis or the ring is narrower than a foot)`;
-    else if (p.own.clamped) t += ` · asked ${Number(p.own.asked).toFixed(2)}x, built ${p.own.built.toFixed(2)}x (CLAMPED to ${LAYER_RING_RANGE[0].toFixed(2)}-${LAYER_RING_RANGE[1].toFixed(2)})`;
+    if (p.own.clamped) t += p.own.floored ? '' : ` · asked ${Number(p.own.asked).toFixed(2)}x, built ${p.own.built.toFixed(2)}x (CLAMPED to ${LAYER_RING_RANGE[0].toFixed(2)}-${LAYER_RING_RANGE[1].toFixed(2)})`;
   } else {
     t += ` — DERIVED (${p.ownWidth ? 'from its own width' : p.layer === 0 ? 'the rim' : 'the Shrink ramp'})${p.derived < LAYER_RING_RANGE[0] ? ` · under the slider's ${LAYER_RING_RANGE[0].toFixed(2)}, which cannot show it` : ''}; drag to give ${p.name} its own`;
     if (p.pushed) t += ` · moved OUT WITH THE RIM (${p.pushed.from.toFixed(2)}x -> ${p.pushed.to.toFixed(2)}x): another layer's ring grew the hub`;
