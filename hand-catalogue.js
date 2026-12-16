@@ -585,7 +585,8 @@ export function paperComparison(cat, records, speed) {
   const items = [];
   const pick = (chars, k) => [...chars].flatMap((c) => (L.get(c) ? L.get(c)[k] : [])).filter((x) => x != null);
   const sizes = [...new Set(records.map((r) => r.surface.xHeightMm).filter(Number.isFinite))];
-  const ruled = sizes.length === 1 ? `every record was ruled at ${sizes[0]} mm, so the guide sets the height you aim for` : `ruled at ${sizes.join(', ')} mm`;
+  const ruled = sizes.length === 0 ? 'no record carries a ruled size'
+    : sizes.length === 1 ? `every record was ruled at ${sizes[0]} mm, so the guide sets the height you aim for` : `ruled at ${sizes.join(', ')} mm`;
 
   // 1. x-height on flat-topped letters, and the round overshoot
   {
@@ -633,9 +634,13 @@ export function paperComparison(cat, records, speed) {
     else {
       const w = speed.natural.word, kn = speed.knee;
       const atNatural = kn && w != null && w >= kn.from;
-      items.push({ claim, verdict: speed.verdict === 'faster-worse' ? (atNatural || !kn ? 'match' : 'diverge') : 'diverge',
+      /* "collapses" is a size claim, not a sign: a detectable slope with no fifth standing half a
+         letter-spread above the slowest is a small effect, and calling it a collapse overstates it. */
+      items.push({ claim, verdict: speed.verdict === 'faster-worse' && atNatural ? 'match' : 'diverge',
         evidence: `speed against deviation: Spearman ${speed.rho.toFixed(2)}, p ${speed.p.toFixed(3)}, n ${speed.n}` +
-          (kn ? `; the deviation rises from ${kn.from.toFixed(1)} x-heights/s` : '; no knee found') +
+          (kn ? `; the deviation rises from ${kn.from.toFixed(1)} x-heights/s` + (atNatural ? '' : ', faster than you write words')
+            : speed.verdict === 'faster-worse' ? '; faster is only slightly less consistent: no speed fifth sits half a letter-spread above the slowest, so nothing collapses at these speeds'
+            : '; no knee found') +
           (w != null ? `; in words you write at ${w.toFixed(1)} x-heights/s (median of ${speed.natural.wordN})` : '') });
     }
   }
@@ -705,7 +710,9 @@ export function bakeoffStandings(scored) {
    REPEATABLE the metric is (the rank correlation between one attempt and the
    next on the same drill, floored at 0), so a metric that is mostly noise
    from one attempt to the next counts for less. Applying it is a scoring
-   version bump with its pins and rescore event: Eva's ruling. */
+   version bump with its pins and rescore event: Eva's ruling. Scoring v3
+   (Dec 16) applied the "good" half from her first 68 attempts; the weights
+   stayed. This keeps proposing against whatever the engine now holds. */
 export function proposeCalibration(scored) {
   const keys = Object.keys(GOOD);
   const good = {};
@@ -801,7 +808,8 @@ export function reportText(rep, { generatedAt = null } = {}) {
     const p = e.pairs, ratio = p.across.mean != null && p.attempt.mean ? f2(p.across.mean / p.attempt.mean) : '—';
     L.push(`| ${e.ch} | ${p.attempt.mean != null ? pct(p.attempt.mean) : '—'} (${p.attempt.n}) | ${p.day.mean != null ? pct(p.day.mean) : '—'} (${p.day.n}) | ${p.across.mean != null ? pct(p.across.mean) : (c.days < 2 ? 'one day only' : '—')} (${p.across.n}) | ${ratio} |`);
   }
-  if (c.days < 2) L.push('', 'All of this was written on one day: only within-day scatter can be reported, and it flatters the stability of every form.');
+  if (c.records === 0) L.push('', 'Nothing stored yet.');
+  else if (c.days < 2) L.push('', 'All of this was written on one day: only within-day scatter can be reported, and it flatters the stability of every form.');
   const w = rep.warmUp, fa = rep.fatigue, sp = rep.speed;
   L.push('', '## Warm-up, fatigue, speed', '');
   L.push(`- Warm-up: ${w.verdict === 'insufficient' ? `not enough data (${w.sittings} sittings with two or more scored attempts of a repeated drill; ${w.need} needed)` :
@@ -823,7 +831,10 @@ export function reportText(rep, { generatedAt = null } = {}) {
   for (const [m, g] of Object.entries(k.good)) L.push(`| ${m} | ${g.current} | ${f2(g.median, 4)} (${g.n}) | ${f2(g.p10, 4)}–${f2(g.p90, 4)} | ${g.scoreNow ?? '—'} | ${g.proposed != null ? f2(g.proposed, 4) : 'not enough data'} |`);
   L.push('', '| metric | weight now | repeatability (n pairs) | proposed weight |', '|---|---|---|---|');
   for (const [m, wt] of Object.entries(k.weights)) L.push(`| ${m} | ${wt.current} | ${wt.rho == null ? 'not enough data' : `${f2(wt.rho)}${wt.constant ? ' (never varied)' : ''}`} (${wt.n}) | ${wt.proposed != null ? f2(wt.proposed) : '—'} |`);
-  L.push('', k.ready ? 'Every metric has enough data: the proposal is complete and waits on a ruling (scoring v' + (k.version + 1) + ').' : 'The proposal is incomplete: a metric without enough data keeps its current value until it has.');
+  const thinW = Object.entries(k.weights).filter(([, wt]) => wt.rho == null).map(([m]) => m);
+  L.push('', k.ready ? 'Every metric has enough data: the proposal is complete and waits on a ruling (scoring v' + (k.version + 1) + ').' :
+    'The proposal is incomplete: a metric without enough data keeps its current value until it has.' +
+    (thinW.length ? ` The weights are proposed together or not at all, since they share one total: ${thinW.join(', ')} ${thinW.length === 1 ? 'has' : 'have'} fewer than ${k.minN} pairs of repeated attempts.` : ''));
   const ready = c.letters.filter((e) => e.ready && e.ready.ok).length;
   L.push('', '## How far from choosing canonical forms', '');
   L.push(`${ready} of ${c.letters.length} letters meet their own bar (at least ${READY_N} instances over ${READY_DAYS}+ days, more where the letter's scatter needs it for a ±10% estimate, and five of a rarer form). ` +

@@ -2,8 +2,8 @@
 
 The durable memory of this session. A fresh session reads this FIRST and resumes from **NEXT**.
 
-**NEXT:** item 6, waiting on Eva: run the catalogue on her own data (iPad, `/hand#/catalogue`) or send an
-`em-hand` export, so the report can quote her numbers and the recalibration can be ruled on.
+**NEXT:** nothing in flight. Item 6 is done (scoring v3). The catalogue's numbers settle only after more days of
+writing: rerun it (the page, or the CLI on a new export) after Eva has practised on at least three separate days.
 
 ## The fact that shapes the session
 
@@ -28,7 +28,8 @@ no lesson target moves, the font pipeline is not touched.
 | 3 | One cluster or more: average-linkage on the shape distances, silhouette, a minimum cluster share; a predictor test (previous / next letter, place in the word, drill, day) by permutation; "not enough data" below the minimum | done | |
 | 4 | The other analyses: within-attempt / within-day / across-day scatter; warm-up; fatigue; speed against quality; the paper comparison; the L6 bake-off standings; readiness (n wanted per letter, from the observed variance) | done | |
 | 5 | Recalibration: thresholds and weights PROPOSED from her distribution (the median of each metric; weights by how repeatable each metric is), shown were / would become. NOT applied: no number of hers exists here | done | the version bump waits on item 6 |
-| 6 | Run on her data; report; Eva rules on the recalibration; then a follow-up applies it as scoring v3 (pins, rescore event, labelled break) | open | Eva: the page's "copy report", or an export |
+| 6 | Run on her data; report; Eva rules on the recalibration; then a follow-up applies it as scoring v3 (pins, rescore event, labelled break) | done | her export of Dec 16; RULED: the medians as targets, weights unchanged |
+| 7 | Tool fixes her data showed: days by the writer's time zone (`--tz`, the export's `timeZone`); "collapses at speed" only with a knee; the empty report's wording; why the weights are withheld | done | |
 
 ## Decisions made without a ruling (each named in the report)
 
@@ -65,3 +66,22 @@ node tools/verify-hand.mjs --negative-control --mutant=<catalogue mutant ids>
   checks) and P32 (10) pass in a full gate run (459 / 0); nine catalogue mutants and one page mutant are each caught
   by the check that names it (the page mutant first MISSED: the n check matched the scatter line's "(n 15)" — it reads
   the card's own head line against the report now).
+- Dec 16: PR #637 merged as `492fd2d`.
+- Dec 16: her first real export (69 attempts, 1,551 letters, one evening of 4½ hours in two sittings, a calibrated iPhone
+  screen, the pre-Dec-14 page). Findings, all provisional (one evening):
+  - body height 0.76 of the ruled x-height: 3.0 mm at a 4 mm ruling (m, n 3.02 mm [2.89, 3.15], n 120); round letters
+    do NOT overshoot (−3%, paper +29%); ascenders reach the guide's ascender line, 2.7× the body (paper 1.6×; checked on
+    the raw strokes: l, b, h tops 7–11 mm above the baseline);
+  - steadiest shape w j p v f (13–15%), least i l g h t (20–25%); one form everywhere but h (two, entirely by context =
+    drill: alone vs in "hymn") and l (10 / 50, no predictor); built two ways: o (23 / 20), z (7 / 5), and now and then
+    f c p y q k t;
+  - a later attempt scatters 1.2–1.5× more than repetitions within one attempt;
+  - speed: rho 0.08, p 0.011, n 1,146, no knee — slightly less consistent when faster, not a collapse (the first report
+    said "match"; corrected, item 7);
+  - w at 95% of v and x height, troughs as sharp as v's (the drill prescribes it); both drilled ampersands left the bar
+    outside the body;
+  - against the v2 targets her median attempt scored shape 22, x-height 23, slant 52, baseline 59, spacing 74.
+- Dec 16: RULED (Eva): apply the medians as targets → scoring v3 (slant 5.1, x-height 0.15, baseline 0.092, shape 0.16,
+  spacing 0.14), weights unchanged. v3 pinned (114 records); the isolation checks sized in v3's units.
+- Dec 16: the first CLI run counted her evening as two days (it crossed midnight UTC on a UTC machine): days are now
+  counted in the writer's zone.
