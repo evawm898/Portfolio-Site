@@ -13,7 +13,7 @@ where they disagree; never repeat a push or merge without checking the remote fi
 | # | item | status | branch | PR | last head | NEXT ACTION |
 |---|------|--------|--------|----|-----------|-------------|
 | 1 | Layer ring follow-up | OPEN — push 2 of 2 USED (7ad4559, the route (as) fix). CI running. | claude/layer-ring-follow-up | #640 | 7ad4559 | poll CI on 7ad4559 (~3 h); green + byte-gate PASS line read -> merge (main moved to 518ce54, /hand only: check file by file); red -> NO more pushes: leave draft with a diagnosis, PARK |
-| 2 | Page health audit | QUEUED | claude/page-health-audit | – | 730f929 | after item 1 merges: review WIP, rebase, audit |
+| 2 | Page health audit | LOCAL WORK DONE on health-local (worktree, not pushed): 3 plain defects fixed (umbel knot NaN read-outs; dropped ray-tip clause; Infinity in the vertical-pedicel SHARED NODE line), audit doc drafted, desktop + phone runs clean | claude/page-health-audit | – | 730f929 (remote) / 0379ca5 (local) | after #640 merges: rebase health-local onto main, re-run the no-sweep pass + negative control, push to claude/page-health-audit, open PR |
 
 ## Byte moves
 
@@ -33,3 +33,4 @@ where they disagree; never repeat a push or merge without checking the remote fi
 - 13:55 local panel gate --negative-control on the fixed tree (7ad4559): PASS, every route (as) mutant caught (9). Apex table anchors 275/275. Scopes --negative-control running (22 mutants). CI on c0acea4: 21 green, 1 red (the known route (as) check), export/connectedness shards still running.
 - 13:55 item 2 local: the full desktop sweep (156 sliders min/max + typed in-range/out-of-range/garbage) found one plain defect — a raceme with pedicels at 90 deg printed `Infinity` in the SHARED NODE read-out. Fixed in health-local (4945026) with a negative-control row. Typed values: 156/156 set, 156/156 garbage ignored, 156/156 out-of-range clamped silently.
 - 14:35 scopes --negative-control on the fixed tree: every mutant behaves (incl. the hub-growth ones). Pushed 7ad4559 (push 2 of 2). main is now 518ce54 (#639, /hand only — no bloom file).
+- 15:55 item 2 local: phone pass clean (0 errors, round trips byte-identical, no overflow; small tap targets reported). First phone run lost Chromium mid-run; tool now relaunches. Audit doc drafted with 31 over-long read-outs and draft trims. Negative control (6 fixes) re-running. #640 CI on 7ad4559: 20 green, 17 running, 0 red.
