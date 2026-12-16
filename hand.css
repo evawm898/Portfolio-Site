@@ -240,6 +240,10 @@ path.hd-chart-line { fill: none; stroke: var(--hd-dim); stroke-width: 1.5; strok
 path.hd-chart-line--current { stroke: var(--hd-petrol); stroke-dasharray: none; }
 circle.hd-chart-line { fill: var(--hd-dim); }
 circle.hd-chart-line--current { fill: var(--hd-petrol); }
+.hd-chart-target line { stroke: var(--hd-strong); stroke-width: 1; stroke-dasharray: 6 4; }
+.hd-chart-target text { fill: var(--hd-dim); font-size: 11px; font-family: var(--type-mono); }
+.hd-chart-unit { color: var(--hd-dim); }
+.hd-prog-h { font-size: 15px; margin: 22px 0 4px; }
 
 /* ------------------------------------------------------------ the catalogue */
 .hd-page--wide { max-width: 980px; }

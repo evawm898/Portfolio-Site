@@ -14,7 +14,7 @@ import { scoreAttempt, segment, unitsOf, LABELS, SCORING_VERSION, distinguishabi
 import { LESSONS, findLesson, findDrill, drillKey, ZONES } from './hand-lessons.js';
 import * as store from './hand-store.js';
 import { SPECIMEN_SETS, findPrompt, nextPrompt, promptDrill, specimenExport, pairReadout } from './hand-capture.js';
-import { weeklySeries, chartSvg, versionBreaks, METRICS, METRIC_LABELS, dailyCounts, streak } from './hand-progress.js';
+import { weeklySeries, chartSvg, versionBreaks, METRICS, METRIC_LABELS, dailyCounts, streak, weeklyMeasures, measureChartSvg, readingBreaks, MEASURES, MEASURE_INFO } from './hand-progress.js';
 import { rescoreAll, scoresOf, scoredDrill } from './hand-rescore.js';
 import { countVertices } from './hand-diag.js';
 import { recordsOf, instancesOf, letterEntry, finishCatalogue, analyse, reportText, verdictText, RANK_MIN_N } from './hand-catalogue.js';
@@ -261,8 +261,9 @@ async function route() {
 window.addEventListener('hashchange', route);
 
 /* ------------------------------------------------------------- progress */
-/* Weekly means per metric, one line per scoring version (hand-progress.js).
-   `lessonId` narrows to one lesson; absent, every lesson. */
+/* The raw measurements first (one line per READING — comparable across
+   scoring versions), then the weekly mean scores (one line per scoring
+   version), both from hand-progress.js. `lessonId` narrows to one lesson. */
 async function renderProgress(lessonId) {
   const sel = $('progLesson');
   if (!sel.options.length) {
@@ -272,9 +273,20 @@ async function renderProgress(lessonId) {
   sel.value = lessonId && findLesson(lessonId) ? lessonId : '';
   let attempts = [];
   try { attempts = await store.listAttempts(); } catch { /* none */ }
-  const series = weeklySeries(attempts, (a) => !sel.value || String(a.drillKey).startsWith(`${sel.value}/`));
+  const pick = (a) => !sel.value || String(a.drillKey).startsWith(`${sel.value}/`);
+  const series = weeklySeries(attempts, pick);
+  const meas = weeklyMeasures(attempts, pick);
   const total = Object.values(series.counts).reduce((n, byWeek) => n + Object.values(byWeek).reduce((m, x) => m + x, 0), 0);
   const breaks = versionBreaks(series);
+  const rb = readingBreaks(meas);
+  const vlist = (vs) => vs.map((v) => `v${v}`).join(', ');
+  $('progMeasSummary').textContent = total
+    ? `${total} attempt${total === 1 ? '' : 's'} over ${meas.weeks.length} week${meas.weeks.length === 1 ? '' : 's'}, each measurement in its own unit — lower is better` +
+      (rb.length ? ` · measured differently from the week of ${rb.map((b) => `${b.week} (${vlist(b.versions)})`).join(', ')}: those lines are not joined`
+        : ` · one way of measuring throughout (scoring ${vlist(meas.versions[meas.readings[0]] || [])}), so every week is comparable`) +
+      meas.seams.map((sm) => ` · ${sm.n} first measured under v${sm.from}, re-measured as v${sm.to}`).join('') +
+      ' · construction is a count of builds, not a measurement: it is in the scores'
+    : 'No attempts yet.';
   $('progSummary').textContent = total
     ? `${total} attempt${total === 1 ? '' : 's'} over ${series.weeks.length} week${series.weeks.length === 1 ? '' : 's'}` +
       (breaks.length ? ` · scoring changed: ${breaks.map((b) => `v${b.version} from the week of ${b.week}`).join(', ')} — earlier weeks are not compared with later ones` : ` · all under scoring v${series.versions[0]}`) +
@@ -282,6 +294,8 @@ async function renderProgress(lessonId) {
     : 'No attempts yet.';
   // each chart drawn at the width it is shown at (one unit = one CSS px), at most 640
   const width = Math.max(240, Math.min(640, Math.floor($('progCharts').clientWidth || 560)));
+  $('progMeasures').innerHTML = MEASURES.filter((k) => meas.measures[k]).map((k) =>
+    `<figure class="hd-chart-fig"><figcaption>${esc(MEASURE_INFO[k].label)} <span class="hd-chart-unit">— ${esc(MEASURE_INFO[k].unit)}, lower is better</span></figcaption>${measureChartSvg(meas, k, { width, version: SCORING_VERSION })}</figure>`).join('');
   $('progCharts').innerHTML = METRICS.filter((k) => series.metrics[k]).map((k) =>
     `<figure class="hd-chart-fig"><figcaption>${esc(METRIC_LABELS[k])}</figcaption>${chartSvg(series, k, { current: SCORING_VERSION, width })}</figure>`).join('');
   progWidth = width;

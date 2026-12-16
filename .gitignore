@@ -59,3 +59,6 @@ _frame-mutant-*.js
 tools/.bone2-mutant-*
 # tools/verify-hanabi.mjs --negative-control writes each mutant into .hanabi-mut-<random>/ at the repo root
 .hanabi-mut-*/
+
+# the /hand gate negative control writes its mutated modules here while it runs
+.hand-mutant-*/

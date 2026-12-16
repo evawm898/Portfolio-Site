@@ -705,14 +705,16 @@ export function bakeoffStandings(scored) {
 
 /* --------------------------------------------------------- the recalibration */
 /* PROPOSED, never applied here. The value each metric calls "good" (score 80)
-   becomes the MEDIAN of her own attempts, so 80 means her typical attempt and
-   higher means better than her usual; a weight becomes proportional to how
-   REPEATABLE the metric is (the rank correlation between one attempt and the
-   next on the same drill, floored at 0), so a metric that is mostly noise
-   from one attempt to the next counts for less. Applying it is a scoring
-   version bump with its pins and rescore event: Eva's ruling. Scoring v3
-   (Dec 16) applied the "good" half from her first 68 attempts; the weights
-   stayed. This keeps proposing against whatever the engine now holds. */
+   becomes her BEST DECILE — the 10th percentile of her own attempts' values, a
+   quality she has demonstrably reached that most attempts miss (Eva, Dec 16,
+   second ruling; v3 used the median, which left no headroom); a weight
+   becomes proportional to how REPEATABLE the metric is (the rank correlation
+   between one attempt and the next on the same drill, floored at 0), so a
+   metric that is mostly noise from one attempt to the next counts for less.
+   Applying it is a deliberate scoring version bump with its pins and rescore
+   event: Eva's ruling, never automatic. Scoring v4 applied the "good" half
+   from her first 68 attempts; the weights stayed. This keeps proposing
+   against whatever the engine now holds. */
 export function proposeCalibration(scored) {
   const keys = Object.keys(GOOD);
   const good = {};
@@ -720,7 +722,7 @@ export function proposeCalibration(scored) {
     const vals = scored.map((s) => s.metrics[k] && s.metrics[k].value).filter((x) => Number.isFinite(x));
     const md = median(vals);
     good[k] = { current: GOOD[k], n: vals.length, median: md, p10: quantile(vals, 0.1), p90: quantile(vals, 0.9),
-      proposed: vals.length >= CALIB_MIN && md > 0 ? md : null,
+      proposed: vals.length >= CALIB_MIN && quantile(vals, 0.1) > 0 ? quantile(vals, 0.1) : null,
       scoreNow: md != null ? toScore(md, GOOD[k]) : null };
   }
   // repeatability: consecutive attempts of one drill
@@ -827,7 +829,7 @@ export function reportText(rep, { generatedAt = null } = {}) {
   for (const b of rep.bakeoff) L.push(`- ${b.label}: ${b.result.ranked.map((r) => (r.n ? `${r.label} ${pct(r.mean)} (${r.n} attempt${r.n === 1 ? '' : 's'})` : `${r.label} not tried`)).join(' · ')}${b.result.settled ? ' — settled' : ` — not settled (every candidate needs ${b.min})`}${b.result.ranked.some((r) => r.leftOut) ? `; left out (bar not through): ${b.result.ranked.filter((r) => r.leftOut).map((r) => `${r.label} ${r.leftOut}`).join(', ')}` : ''}.`);
   const k = rep.calibration;
   L.push('', `## Recalibration — PROPOSED, not applied (${k.attempts} attempts rescored by this engine; ${k.minN} needed per metric)`, '');
-  L.push('| metric | "good" now | your median (n) | your 10th–90th % | your median scores now | proposed "good" |', '|---|---|---|---|---|---|');
+  L.push('| metric | "good" now | your median (n) | your 10th–90th % | your median scores now | proposed "good" (your best decile) |', '|---|---|---|---|---|---|');
   for (const [m, g] of Object.entries(k.good)) L.push(`| ${m} | ${g.current} | ${f2(g.median, 4)} (${g.n}) | ${f2(g.p10, 4)}–${f2(g.p90, 4)} | ${g.scoreNow ?? '—'} | ${g.proposed != null ? f2(g.proposed, 4) : 'not enough data'} |`);
   L.push('', '| metric | weight now | repeatability (n pairs) | proposed weight |', '|---|---|---|---|');
   for (const [m, wt] of Object.entries(k.weights)) L.push(`| ${m} | ${wt.current} | ${wt.rho == null ? 'not enough data' : `${f2(wt.rho)}${wt.constant ? ' (never varied)' : ''}`} (${wt.n}) | ${wt.proposed != null ? f2(wt.proposed) : '—'} |`);

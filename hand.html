@@ -50,15 +50,19 @@
     </nav>
   </section>
 
-  <!-- PROGRESS: each metric over time, weekly, per scoring version -->
+  <!-- PROGRESS: the raw measurements first (the record), then the scores (the game), weekly -->
   <section class="hd-view hd-page" data-view="progress" hidden>
     <header class="hd-header">
       <a class="hd-back" href="#/">&larr; Lessons</a>
       <div class="hd-eyebrow">Progress</div>
       <h1>Week by week</h1>
-      <p class="hd-sub">&mdash; each metric&rsquo;s mean score per week (weeks start on Monday). Scores under different scoring versions are never joined or averaged together: each version is its own line, and a dashed break marks where a newer version starts.</p>
+      <p class="hd-sub">&mdash; weeks start on Monday. The measurements are the record: each in its own unit, lower is better, and comparable across every scoring version. The scores below them are the game layer.</p>
     </header>
     <div class="hd-ctrl"><label for="progLesson">lesson</label><select id="progLesson"></select></div>
+    <h2 class="hd-prog-h" id="progMeasuresHead">Measurements</h2>
+    <p class="hd-trend" id="progMeasSummary"></p>
+    <div id="progMeasures"></div>
+    <h2 class="hd-prog-h" id="progScoresHead">Scores</h2>
     <p class="hd-trend" id="progSummary"></p>
     <div id="progCharts"></div>
   </section>

@@ -52,21 +52,40 @@ export const FIELDS = ['x', 'y', 't', 'pressure', 'tiltX', 'tiltY', 'twist'];
         screen, every drill rescored by v2), rounded to two figures, so her
         typical attempt scores about 80. The weights did not move: 12 pairs of
         repeated attempts cannot rank six metrics (docs/hand-catalogue-plan.md).
-        Every metric's DEFINITION is v2's; only the curve's scale changed. */
-export const SCORING_VERSION = 3;
+        Every metric's DEFINITION is v2's; only the curve's scale changed.
+     4  THE TARGETS ARE HER BEST DECILE (Eva, Dec 16, second ruling): each "good"
+        value is her 10th percentile over the same 68 attempts — a quality she
+        has demonstrably reached, which most attempts miss — two figures. Her
+        median attempt scores 62 (v3: 80). The weights did not move, and every
+        definition is still v2's. Eva: this is the last time the scale changes;
+        re-anchoring as she improves is a deliberate bump like this one, never
+        an automatic drift (nothing reads her data to move a target). */
+export const SCORING_VERSION = 4;
+
+/* READING: which measurement DEFINITION each scoring version reads. A bump that
+   only moves a target or a weight keeps the reading, so the raw measurements
+   (slant spread in degrees, x-height spread as a coefficient of variation, …)
+   of two such versions are the same numbers: the progress page charts them
+   across versions without a break. A bump that changes what is measured (a
+   reader, segmentation, a height or turn reading) starts a new reading.
+   tools/verify-hand.mjs holds every pinned value equal across the versions
+   that share a reading (S7). Add the new version here with every bump. */
+export const READING_OF = { 0: 0, 1: 1, 2: 2, 3: 2, 4: 2 };
+export const READING_VERSION = READING_OF[SCORING_VERSION];
 
 /* The value each metric calls "good" — mapped to a score of 80. The map is
    score = 100 · exp(-ln(1.25) · (value/good)²): 0 → 100, good → 80,
    2·good → 41, 3·good → 13. One curve for all six, so "80" means the same
    thing on every bar. */
 export const GOOD = {
-  slant: 5.1,        // degrees, sd of per-repetition slant (her median 5.14, n 68; v2 guessed 3)
-  xheight: 0.15,     // coefficient of variation of body height (her median 0.153, n 68; v2 guessed 0.06)
-  baseline: 0.092,   // RMS of bottoms about the fitted line, in x-heights (her median 0.0923, n 68; v2 0.06)
-  shape: 0.16,       // mean pairwise distance, fraction of the letter's RMS radius (her median 0.157, n 68; v2 0.06)
-  spacing: 0.14,     // coefficient of variation of inter-letter advance (her median 0.139, n 15; v2 0.12)
+  slant: 2.5,        // degrees, sd of per-repetition slant (her best decile 2.548, n 68; v3 5.1, v2 3)
+  xheight: 0.12,     // coefficient of variation of body height (her best decile 0.117, n 68; v3 0.15, v2 0.06)
+  baseline: 0.061,   // RMS of bottoms about the fitted line, in x-heights (her best decile 0.0606, n 68; v3 0.092, v2 0.06)
+  shape: 0.13,       // mean pairwise distance, fraction of the letter's RMS radius (her best decile 0.126, n 68; v3 0.16, v2 0.06)
+  spacing: 0.025,    // coefficient of variation of inter-letter advance (her best decile 0.0247, n 15 — thin; v3 0.14, v2 0.12)
 };
-/* The v2 values, kept so the catalogue and the gate can say what moved. */
+/* The earlier values, kept so the catalogue and the gate can say what moved. */
+export const GOOD_V3 = { slant: 5.1, xheight: 0.15, baseline: 0.092, shape: 0.16, spacing: 0.14 };
 export const GOOD_V2 = { slant: 3, xheight: 0.06, baseline: 0.06, shape: 0.06, spacing: 0.12 };
 
 /* Shape and slant highest (the brief). Renormalised over the metrics that apply. */
