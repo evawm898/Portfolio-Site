@@ -5,7 +5,7 @@ the first item whose status isn't MERGED or PARKED, following its NEXT ACTION. T
 where they disagree; never repeat a push or merge without checking the remote first.
 
 - Run started 2026-12-16 11:10 UTC. Base: `67ad481` (contains `67ad481` and `6318bcb` #633).
-- Pending resume wake-up: `trig_01K8ctpb3VnQqGfYoiDPMeSB`, fires 16:26 UTC Dec 16 (send_later). Re-arm after each resume; cancel at the end.
+- Pending resume wake-up: `trig_01P7GH8qMKKE5he5xTWsxUjU`, fires 21:26 UTC Dec 16 (re-armed 16:10; the first, `trig_01K8ctpb3VnQqGfYoiDPMeSB`, was deleted before it fired). Re-arm after each resume; cancel at the end.
 - No sub-agents, no parallel worktrees (Eva's rule for this run).
 
 ## Queue
