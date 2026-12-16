@@ -66,3 +66,4 @@ From item 2 (doc `docs/bloom-page-health-audit.md`):
 - 15:52 #640 CI on 7ad4559: all 9 workflows green (38 checks + 3 neutral Netlify). Byte gate PASS read. main had moved to 9764db0 (#641, #642, /hand only): only CLAUDE.md shared; three-way merge clean; files differing from the tested merge ref are exactly #641/#642's. 
 - 15:56 **item 1 MERGED as 8f5e0a9** (#640). Merged tree = my local merge of 7ad4559 into 9764db0 (same tree hash).
 - 16:10 item 2: reviewed WIP kept the umbel-knot NaN fix; the ray-tip change reverted (not a defect). Brought the branch forward WITHOUT a force-push: merged main into 730f929, then the reviewed tree on top (tree identical to a rebase). Audit no-sweep pass PASS and --negative-control 5/5 on the final tree. Pushed 75f8a95 (fast-forward), PR #644 opened (draft), auto-subscription removed.
+- 18:07 #644 CI on 75f8a95: 25 green, 12 running, 0 red (runners were shared with main's post-merge runs for #640 from 16:10 to about 16:45).
