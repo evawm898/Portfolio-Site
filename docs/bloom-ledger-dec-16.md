@@ -22,6 +22,9 @@ where they disagree; never repeat a push or merge without checking the remote fi
 
 ## Log
 
+(Log times from 12:25 to 15:55 below were written from an estimate and run up to about 1 h 20 min fast; from 14:55 on they are read off the clock.)
+
+
 - 11:10 run started; ledger branch created; wake-up armed (16:26 UTC).
 - 11:25 #106 and #108 closed as won't-fix (not_planned), each with a one-line comment.
 - 11:20–11:55 item 1 implemented: owned rings pushed (`ownRing.pushed`), grower gap = one ring floor (`ownRing.gapped`, `hub.growth.gapped`), `pushHeld` retired; harness LR6 + LR0/LR2 updates, J2; layer-ring must-fail 10/10 mutants PASS; scopes PASS; smoke --check OK (LR6 claimed); sheet re-rendered.
@@ -34,3 +37,4 @@ where they disagree; never repeat a push or merge without checking the remote fi
 - 13:55 item 2 local: the full desktop sweep (156 sliders min/max + typed in-range/out-of-range/garbage) found one plain defect — a raceme with pedicels at 90 deg printed `Infinity` in the SHARED NODE read-out. Fixed in health-local (4945026) with a negative-control row. Typed values: 156/156 set, 156/156 garbage ignored, 156/156 out-of-range clamped silently.
 - 14:35 scopes --negative-control on the fixed tree: every mutant behaves (incl. the hub-growth ones). Pushed 7ad4559 (push 2 of 2). main is now 518ce54 (#639, /hand only — no bloom file).
 - 15:55 item 2 local: phone pass clean (0 errors, round trips byte-identical, no overflow; small tap targets reported). First phone run lost Chromium mid-run; tool now relaunches. Audit doc drafted with 31 over-long read-outs and draft trims. Negative control (6 fixes) re-running. #640 CI on 7ad4559: 20 green, 17 running, 0 red.
+- 14:55 (clock) item 2: negative control PASS 5 of 5. The WIP's ray-tip change was NOT a defect (the clause reads the built knot, which has `radiusMm`) — reverted to main's text. #640 CI on 7ad4559: 29 green, 8 running (export/connectedness shards, one verify), 0 red.
