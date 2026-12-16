@@ -12,7 +12,7 @@ where they disagree; never repeat a push or merge without checking the remote fi
 
 | # | item | status | branch | PR | last head | NEXT ACTION |
 |---|------|--------|--------|----|-----------|-------------|
-| 1 | Layer ring follow-up (owned rings pushed, gap, #106/#108 closed) | OPEN, CI running (push 1 of 2 used) | claude/layer-ring-follow-up | #640 | c0acea4 | poll CI on c0acea4 (~3 h); read byte-gate PASS line; green -> check main unmoved, merge squash; red -> diagnose, one fix push |
+| 1 | Layer ring follow-up | OPEN — CI on c0acea4: bloom-panel `verify` RED (my route (as) check expected built 2.00 on a clamped 2.60; now 2.12 with the gap). Fix committed locally (not pushed). Push 2 of 2 not yet used. | claude/layer-ring-follow-up | #640 | c0acea4 (remote); fix local | wait for the local panel gate --negative-control on the fixed tree AND the rest of CI on c0acea4; then push the fix (push 2); poll; green + byte-gate PASS -> merge |
 | 2 | Page health audit | QUEUED | claude/page-health-audit | – | 730f929 | after item 1 merges: review WIP, rebase, audit |
 
 ## Byte moves
@@ -28,3 +28,5 @@ where they disagree; never repeat a push or merge without checking the remote fi
 - 11:50 byte gate locally on `^LAYER (RING|PETALS)` against a worktree of 0458880: PASS, 6 moved (1655 1656 1657 1658 1660 1662), all declared; new entry `ring-push-owned-gap` predicts 1656 1657 1658 1662 (each moved).
 - 12:25 local checks on c0acea4: export 14/14, connectedness 14/14, photo-subset --self PASS; main-vs-branch build compare over 84 scoped rows: exactly 1656 1657 1658 1662 move (both modes).
 - 12:30 PR #640 opened (draft) at c0acea4 — push 1. Auto-subscription removed. Local panel gate --negative-control running as early warning.
+- 13:05 #640 CI on c0acea4: bloom-panel `verify` failed in route (as): a file's 2.60 now builds 2.12 (clamped to 2.00, then the gap) and my check still wanted 2.00. Also the read-out repeated asked/built twice. Fixed locally: one asked-vs-built read-out with every reason; the check expects the gap. Local panel gate --negative-control re-running on the fixed tree.
+- 13:05 item 2 (local prep in a separate worktree, health-local): WIP tool runs; no-sweep desktop pass PASS (first build 785 ms; default and lotus v12 round trips byte-identical); added a layer-ring read-out phase (PASS) and 5 negative-control FIX rows for the umbel knot NaN read-outs.
