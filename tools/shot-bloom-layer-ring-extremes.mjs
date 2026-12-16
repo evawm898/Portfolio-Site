@@ -63,24 +63,23 @@ function facts(B, layer) {
     asked: own ? own.asked : null, builtFactor: ring ? ring.ringFactor : null, derivedFactor: ring ? ring.derivedRingFactor : null,
     ringMm: ring ? ring.radius : null, R0: hub.ringR0, hubMm: hub.radius,
     growth: hub.growth ? { layer: hub.growth.layer, byMm: hub.growth.byMm, toMm: hub.growth.toMm, by: hub.growth.by } : null,
-    clamped: own ? own.built !== own.asked : false, tris: B.tris,
+    clamped: !!(own && own.clamped && !own.floored), pushedSelf: !!(own && own.pushed), gappedSelf: own && own.gapped ? own.gapped : null, tris: B.tris,
     /* Dec 14 rulings, as built: the derived floor and the push */
     floored: !!(own && own.floored), floorFactor: ring ? ring.ringFloorFactor ?? null : null, floorMm: G.LAYER_RING_FLOOR_MM ?? null,
-    pushedLayers: fr.rings.map((q, i) => (q.pushed ? { layer: i + 1, from: q.pushed.from * hub.ringR0, to: q.radius } : null)).filter(Boolean),
-    heldLayers: fr.rings.map((q, i) => (q.pushHeld ? i + 1 : 0)).filter(Boolean),
+    pushedLayers: fr.rings.map((q, i) => (q.pushed ? { layer: i + 1, own: !!q.ownRing, from: q.pushed.from * hub.ringR0, to: q.radius } : null)).filter(Boolean),
+    gap: hub.growth && hub.growth.gapped ? { grower: hub.growth.layer + 1, nearest: hub.growth.gapped.nearestLayer + 1, mm: fr.rings[hub.growth.layer].radius - fr.rings[hub.growth.gapped.nearestLayer].radius, floorMm: hub.growth.gapped.gapMm } : null,
     underFootFloor: !!(ring && ring.underFootFloor), crossesAxis: !!(ring && ring.crossesAxis),
-    insideHub: fr.rings.map((q, i) => i).filter((i) => i < layer && fr.rings[i].radius < hub.radius - 1e-9 && hub.growth).map((i) => i + 1),
     rings: fr.rings.map((q) => +q.radius.toFixed(2)),
   };
 }
 
-const C = 220, PAD = 6, CAP = 118;
+const C = 220, PAD = 6, CAP = 130;
 const COLS = ASKS.length, W = COLS * (C + PAD) + PAD;
 const ROWH = 20 + 2 * (C + PAD) + CAP;
 const H = 34 + SUBJECTS.length * ROWH;
 const rgb = Buffer.alloc(W * H * 3, 18);
 const BUILT_LAWS = typeof G.LAYER_RING_FLOOR_MM === 'number';
-R.text(rgb, W, H, PAD, 8, BUILT_LAWS ? 'LAYER RING EXTREMES AS BUILT (DEC 14 RULINGS) - DERIVED FLOOR, PUSH WITH THE RIM, EXPORT MESH' : 'LAYER RING EXTREMES - THE PROPOSED 0.10 TO 2.00 RANGE, ONE LAYER MOVED, EXPORT MESH', [235, 235, 230], 2);
+R.text(rgb, W, H, PAD, 8, BUILT_LAWS ? 'LAYER RING EXTREMES AS BUILT (DEC 16 RULINGS) - DERIVED FLOOR, EVERY LAYER PUSHED, GROWER GAP, EXPORT MESH' : 'LAYER RING EXTREMES - THE PROPOSED 0.10 TO 2.00 RANGE, ONE LAYER MOVED, EXPORT MESH', [235, 235, 230], 2);
 const numbers = {};
 for (let si = 0; si < SUBJECTS.length; si++) {
   const S = SUBJECTS[si];
@@ -102,19 +101,19 @@ for (let si = 0; si < SUBJECTS.length; si++) {
     }
     const yc = y0 + 16 + 2 * (C + PAD) + 2;
     const lines = f.error ? [`ASKED ${ASKS[ci]}`, 'REFUSED BY THE BUILDER:', ...f.error.toUpperCase().match(/.{1,34}/g).slice(0, 3)]
-      : [ASKS[ci] === null ? `NO ENTRY: DERIVED ${f.derivedFactor.toFixed(3)}` : `ASKED ${ASKS[ci].toFixed(2)}${f.floored ? ` FLOORED AT ${f.floorFactor.toFixed(3)}` : f.clamped ? ' CLAMPED' : ''}`,
+      : [ASKS[ci] === null ? `NO ENTRY: DERIVED ${f.derivedFactor.toFixed(3)}` : `ASKED ${ASKS[ci].toFixed(2)}${f.floored ? ` FLOORED AT ${f.floorFactor.toFixed(3)}` : f.clamped ? ' CLAMPED' : ''}${f.gappedSelf ? ' MOVED OUT BY THE GAP' : ''}`,
         `BUILT ${f.builtFactor.toFixed(3)} X ${f.R0.toFixed(2)} MM`,
         `RING ${f.ringMm.toFixed(2)} MM, HUB ${f.hubMm.toFixed(2)} MM`,
         f.growth ? `HUB GROWN ${f.growth.byMm.toFixed(2)} MM BY L${f.growth.layer + 1}` : 'HUB NOT GROWN',
-        [f.crossesAxis ? 'CROSSES THE AXIS' : '', f.underFootFloor ? 'UNDER A FOOT' : '', f.insideHub.length ? `L${f.insideHub.join(' L')} OUTER, INSIDE THE GROWN HUB` : ''].filter(Boolean).join(', ') || 'NO RING FLAG',
+        [f.crossesAxis ? 'CROSSES THE AXIS' : '', f.underFootFloor ? 'UNDER A FOOT' : ''].filter(Boolean).join(', ') || 'NO RING FLAG',
         ...(BUILT_LAWS ? [f.floored ? `FLOOR ${f.floorMm.toFixed(2)} MM APPLIED` : `FLOOR ${f.floorFactor.toFixed(3)} (${f.floorMm.toFixed(2)} MM) NOT BINDING`,
-          f.pushedLayers.length ? `PUSHED ${f.pushedLayers.map((q) => `L${q.layer} ${q.from.toFixed(1)}-${q.to.toFixed(1)}`).join(' ')}` : 'NO LAYER PUSHED',
-          f.heldLayers.length ? `HELD (OWN RING) L${f.heldLayers.join(' L')}` : ''].filter(Boolean) : []),
+          ...(f.pushedLayers.length ? [`PUSHED ${f.pushedLayers.filter((q) => !q.own).map((q) => `L${q.layer} ${q.from.toFixed(1)}-${q.to.toFixed(1)}`).join(' ')}`, f.pushedLayers.some((q) => q.own) ? `OWN RING ${f.pushedLayers.filter((q) => q.own).map((q) => `L${q.layer} ${q.from.toFixed(1)}-${q.to.toFixed(1)}`).join(' ')}` : ''] : ['NO LAYER PUSHED']),
+          f.gap ? `GAP L${f.gap.grower}-L${f.gap.nearest} ${f.gap.mm.toFixed(2)} MM = 1 RING FLOOR` : ''].filter((l) => l && l !== 'PUSHED ') : []),
         `${f.tris.toLocaleString('en-US').replace(/,/g, ' ')} TRIS`];
     lines.forEach((l, i) => R.text(rgb, W, H, x0 + 2, yc + i * 12, l, [235, 220, 120], 1));
   });
   console.log(S.name);
-  for (const n of numbers[S.name]) console.log(`  ask ${n.ask === null ? 'derived' : n.ask.toFixed(2)}: ${n.error ? `ERROR ${n.error}` : `built ${n.builtFactor.toFixed(3)} (derived ${n.derivedFactor.toFixed(3)}), ring ${n.ringMm.toFixed(2)} mm, hub ${n.hubMm.toFixed(2)} mm${n.growth ? ` grown ${n.growth.byMm.toFixed(2)} by L${n.growth.layer + 1}` : ''}${n.crossesAxis ? ', feet cross the axis' : ''}${n.underFootFloor ? ', ring under a foot' : ''}${n.insideHub.length ? `, L${n.insideHub.join(' L')} outer, inside the grown hub` : ''}, rings [${n.rings.join(', ')}], ${n.tris} tris`}`);
+  for (const n of numbers[S.name]) console.log(`  ask ${n.ask === null ? 'derived' : n.ask.toFixed(2)}: ${n.error ? `ERROR ${n.error}` : `built ${n.builtFactor.toFixed(3)} (derived ${n.derivedFactor.toFixed(3)}), ring ${n.ringMm.toFixed(2)} mm, hub ${n.hubMm.toFixed(2)} mm${n.growth ? ` grown ${n.growth.byMm.toFixed(2)} by L${n.growth.layer + 1}` : ''}${n.crossesAxis ? ', feet cross the axis' : ''}${n.underFootFloor ? ', ring under a foot' : ''}${n.gap ? `, gap L${n.gap.grower}-L${n.gap.nearest} ${n.gap.mm.toFixed(3)} mm` : ''}, rings [${n.rings.join(', ')}], ${n.tris} tris`}`);
 }
 R.writePng(OUT, W, H, rgb);
 if (ni >= 0) fs.writeFileSync(argv[ni + 1], JSON.stringify(numbers, null, 2));

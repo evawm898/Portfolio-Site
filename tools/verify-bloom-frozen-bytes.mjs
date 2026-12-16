@@ -173,6 +173,30 @@ export const FROZEN_BYTE_MOVERS = Object.freeze({
         const g = fr.hub.growth;
         return !!(g && g.by === 'ring' && rings.some((r, k) => k !== g.layer && !r.ownRing));
       } },
+    /* THE PUSH, FOLLOWED UP (Eva's rulings of Dec 16, the layer-ring follow-up
+       PR): a layer that OWNS its ring is pushed with the rim too, and the
+       grower keeps one ring floor (1.6 mm, as the floor's fraction of the live
+       R0) outside the outermost pushed layer, moving out to it. Predicted from
+       the BASE tree's own record (it has neither law): a hub grown by a RING,
+       and either another layer owning a ring, or another layer whose base
+       factor (`ringFactor`) pushed by the growth would stand within one floor
+       of the grower. On phase96 every such row is also a `ring-floor-push`
+       mover (the four rows where layer 1 lands on the grower's ring), so this
+       adds no row to the moved set; it names why those rows move again. */
+    { change: 'ring-push-owned-gap', pr: 'the layer-ring follow-up PR (Dec 16)',
+      why: "an owned ring is pushed with a ring-grown hub too, and the grower keeps one ring floor outside the outermost pushed layer (Eva's rulings of Dec 16) — 4 block-85 rows of phase96",
+      movers: (st, row, { built }) => {
+        const fr = built && built.foot;
+        if (!fr || !fr.hub || !Array.isArray(fr.rings)) return false;
+        const g = fr.hub.growth;
+        if (!(g && g.by === 'ring')) return false;
+        const rings = fr.rings;
+        if (rings.some((r, k) => k !== g.layer && r.ownRing)) return true;
+        const R0 = fr.hub.ringR0, tBuilt = rings[0].thickness, tAsked = Number(st.sheetThickness);
+        const floorR0 = tAsked < tBuilt ? R0 * Math.sqrt(tAsked / tBuilt) : R0;
+        const floorF = Math.max(1.6, 1.5) / floorR0, shift = g.factor - 1;
+        return rings.some((r, k) => k !== g.layer && r.ringFactor + shift > g.factor - floorF);
+      } },
   ],
 });
 
