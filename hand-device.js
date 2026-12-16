@@ -152,27 +152,38 @@ export function planLayout({ view, insets = {}, segments = null, touch = false, 
   return { rule: 'whole', landscape, canvas: null, chrome: R(view.x, view.y, view.w, view.h), fold: null, panel: null, count: segments ? segments.length : 0 };
 }
 
-/* What stands between the hand and the canvas, if anything, in order: the
-   outer screen offers no drills; upright, the fold crosses the lines; a visual
-   zoom changes the millimetre; an uncalibrated screen asks first. */
-export function drillGate({ landscape, role = 'unknown', zoom = 1, calibrated = true, uncalibratedOk = false }) {
-  if (role === 'outer') return 'outer';
-  if (!landscape) return 'rotate';
-  if (Math.abs(zoom - 1) > 0.01) return 'zoom';
-  if (!calibrated && !uncalibratedOk) return 'calibrate';
-  return null;
+/* NOTHING STANDS BETWEEN THE HAND AND THE CANVAS (Eva, Dec 16). The drill gate
+   that refused the outer screen, an upright phone, a zoom and an uncalibrated
+   screen is GONE: device detection is a guess, and a page that refuses to let
+   her practise on a wrong guess is worse than a cramped line, every time. It
+   fails OPEN. What is left is two things that never block:
+   - layoutHint: a dismissible note when the line would be short;
+   - configRecord: what the layout was, stamped on every attempt, so the
+     catalogue can check later whether configuration predicts scatter. */
+export const HINT_SHORT_FRACTION = 0.9;   // of PANEL_TARGET.widthMm, as panelReport's "short"
+export function layoutHint({ landscape, widthMm }) {
+  // portrait AND a short line: turning sideways is the only thing the note offers
+  return !landscape && Number.isFinite(widthMm) && widthMm < PANEL_TARGET.widthMm * HINT_SHORT_FRACTION;
+}
+export function configRecord({ role = 'unknown', roleBy = null, key = null, landscape = true, segments = 0, rule = null, panel = null, canvasWidthMm = null, canvasHeightMm = null } = {}) {
+  const r1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : null);
+  return {
+    folded: role === 'outer' ? true : role === 'inner' ? false : null,   // null: not known
+    screen: role, screenBy: roleBy, screenKey: key,
+    orientation: landscape ? 'landscape' : 'portrait',
+    segments, layout: rule, panel,
+    canvasWidthMm: r1(canvasWidthMm), canvasHeightMm: r1(canvasHeightMm),
+  };
 }
 
 export function rectsMeet(a, b) { return !!a && !!b && a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h; }
 
 /* ------------------------------------------------------------ two modes
 
-   Eva's amendment (Dec 14): the Duo is a phone and a tablet, and /hand uses it
-   as both. FOLDED (the outer screen) is PHONE mode: today's lesson, progress,
-   streak, charts, lesson select, settings, the capture queue — no drills.
-   UNFOLDED (the inner screen, landscape) is TABLET mode: the writing surface,
-   drills, capture, the feedback view and replay. An unknown screen is treated
-   as a tablet (it is asked for calibration before it can write). */
+   Eva's amendment (Dec 14), SUPERSEDED Dec 16 for what it blocked: the mode is
+   now only a class on <html> and the diag line. Nothing is refused in either
+   mode — drills, capture and review are open on both screens, in any
+   orientation. */
 export const TABLET_VIEWS = ['drill', 'feedback'];
 export function modeOf(role) { return role === 'outer' ? 'phone' : 'tablet'; }
 

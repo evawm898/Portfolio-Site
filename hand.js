@@ -18,7 +18,7 @@ import { weeklySeries, chartSvg, versionBreaks, METRICS, METRIC_LABELS, dailyCou
 import { rescoreAll, scoresOf, scoredDrill } from './hand-rescore.js';
 import { countVertices } from './hand-diag.js';
 import { recordsOf, instancesOf, letterEntry, finishCatalogue, analyse, reportText, verdictText, RANK_MIN_N } from './hand-catalogue.js';
-import { inputRecord, pressureSupport, sampleRate, planLayout, drillGate, screenKey, screenRole, screenDiagonalMm, rectsMeet, FOLD_MARGIN_MM, OUTER_INNER_SPLIT_MM, modeOf, panelReport, PANEL_TARGET } from './hand-device.js';
+import { inputRecord, pressureSupport, sampleRate, planLayout, layoutHint, configRecord, screenKey, screenRole, screenDiagonalMm, rectsMeet, FOLD_MARGIN_MM, OUTER_INNER_SPLIT_MM, modeOf, panelReport, PANEL_TARGET } from './hand-device.js';
 
 const $ = (id) => document.getElementById(id);
 let settings = store.loadSettings();
@@ -165,38 +165,32 @@ function layoutViewport() {
   document.documentElement.classList.toggle('hd-phone', mode === 'phone');
   document.documentElement.classList.toggle('hd-tablet', mode === 'tablet');
 }
-/* the screen this drill was refused on for want of calibration, if "write
-   anyway" was chosen there (memory only: never across a reload) */
-const uncalibratedOk = new Set();
+/* THE NOTE (Eva, Dec 16): nothing blocks writing. When the layout would give a
+   short line (upright on a narrow canvas) a small dismissible note says that
+   turning sideways gives a longer one. Dismissed, it stays dismissed
+   (settings.hintTurnDismissed). Zoom and an uncalibrated screen are told on
+   the input note under the surface, never refused. */
+function canvasMm() {
+  const w = plan && plan.canvas ? plan.canvas.w : window.innerWidth;
+  const h = plan && plan.canvas ? plan.canvas.h : Math.max(0, window.innerHeight - 60);
+  return { w: w / settings.pxPerMm, h: h / settings.pxPerMm };
+}
 function updateGate() {
-  const g = $('drillGate');
-  if (!g) return null;
-  const inWriting = current.view === 'drill';
-  // the feedback view is tablet mode's too (the superimposition, the replay): folded, it waits
-  const state = inWriting ? drillGate({ landscape: plan ? plan.landscape : true, role: scr.role.role, zoom: scr.zoom, calibrated: settings.calibrated, uncalibratedOk: uncalibratedOk.has(scr.key) })
-    : current.view === 'feedback' && scr.role.role === 'outer' ? 'review' : null;
-  g.hidden = !state;
-  g.dataset.state = state || '';
-  if (!state) return null;
-  const sz = `${Math.round(scr.w)} × ${Math.round(scr.h)} px at ${scr.dpr}×`;
-  const dr = loadDrafts()[location.hash];
-  const kept = (surface && surface.strokes.length) || (dr && Array.isArray(dr.strokes) ? dr.strokes.length : 0);
-  const msg = {
-    outer: kept
-      ? [`Drill paused — ${kept} stroke${kept === 1 ? '' : 's'} kept.`, 'Unfold the phone and turn it sideways to carry on where you were. Nothing you wrote is lost.']
-      : ['This is the outer screen.', 'Folded, the phone shows today, progress and the lessons; drills are written unfolded. Unfold the phone and turn it sideways to write.'],
-    review: ['The repetitions are on the inner screen.', 'Unfold the phone to see them superimposed and replay them. Today and progress are here.'],
-    rotate: ['Turn the phone sideways to write.', 'Upright, the fold runs down the screen and through every ruled line. Sideways it runs across, and the lines stay on one half.'],
-    zoom: [`The page is zoomed (×${scr.zoom.toFixed(2)}).`, 'Pinch back out to 100 %: the ruled lines are sized in millimetres measured with no zoom.'],
-    calibrate: ['This screen is not calibrated.', `A new screen, or the display scale changed (${sz}). Its millimetre is unknown until you measure it once against a real ruler.`],
-  }[state];
-  $('gateTitle').textContent = msg[0];
-  $('gateText').textContent = msg[1];
-  $('gateCal').hidden = state !== 'calibrate';
-  $('gateAnyway').hidden = state !== 'calibrate';
-  $('gateBack').href = state === 'review' ? ($('fbBack').getAttribute('href') || '#/') : ($('drillBack').getAttribute('href') || '#/');
-  $('gateHome').hidden = !(state === 'outer' || state === 'review');
-  return state;
+  const el = $('turnHint');
+  if (!el) return null;
+  const writing = current.view === 'drill';
+  const show = writing && !settings.hintTurnDismissed && layoutHint({ landscape: plan ? plan.landscape : true, widthMm: canvasMm().w });
+  el.hidden = !show;
+  return show ? 'hint' : null;
+}
+/* what the layout was, for every attempt and specimen (never a gate) */
+function configNow() {
+  const mm = canvasMm();
+  return configRecord({
+    role: scr.role.role, roleBy: scr.role.by, key: scr.key, landscape: plan ? plan.landscape : true,
+    segments: segInfo && segInfo.segments ? segInfo.segments.length : 0, rule: plan ? plan.rule : null,
+    panel: plan && plan.panel ? plan.panel : null, canvasWidthMm: mm.w, canvasHeightMm: mm.h,
+  });
 }
 let resizeQueued = false;
 function onViewportChange() {
@@ -462,7 +456,7 @@ function todayDrill() {
   return null;
 }
 function renderToday() {
-  const phone = modeOf(scr.role.role) === 'phone';
+  const phone = false;   // drills are open on every screen (Eva, Dec 16)
   const t = todayDrill();
   const host = $('todayLine');
   if (!t) { host.textContent = 'Every built lesson passed.'; }
@@ -557,8 +551,8 @@ function renderLesson(lesson) {
   $('lessonTitle').textContent = lesson.title;
   $('lessonSub').textContent = '— a warm-up rhythm, then each letter, then the letters in a word. Write the repetitions in a row along the lines, a space between each.';
   // the outer screen is for reviewing: it lists the drills and offers none
-  const outer = scr.role.role === 'outer';
-  $('lessonOuter').hidden = !outer;
+  const outer = false;   // drills are open on every screen (Eva, Dec 16)
+  $('lessonOuter').hidden = true;
   const ol = $('drillList');
   ol.innerHTML = '';
   for (const d of lesson.drills) {
@@ -594,20 +588,42 @@ let strokesKey = null;  // the screen the strokes in memory were written on
 function sizeSurface() { surface.size(); surfaceKey = scr.key; }
 function loadDrafts() { try { const d = JSON.parse(localStorage.getItem(DRAFTS_KEY)); return d && typeof d === 'object' ? d : {}; } catch { return {}; } }
 function saveDrafts(d) { try { localStorage.setItem(DRAFTS_KEY, JSON.stringify(d)); } catch { /* full: the strokes are still on the page */ } }
+/* A draft entry is the writing of ONE screen; where the other screen also has
+   unsaved writing for the same route (writing is open on both screens now),
+   it rides along in `others`, so writing on one screen never overwrites what
+   the other still holds. */
+const draftPool = (e) => (e ? [e, ...(Array.isArray(e.others) ? e.others : [])].filter((x) => x && Array.isArray(x.strokes) && x.strokes.length) : []);
+function draftWith(pool) {
+  if (!pool.length) return null;
+  const [top, ...rest] = pool;
+  return { screenKey: top.screenKey, cssW: top.cssW, cssH: top.cssH, at: top.at, strokes: top.strokes, ...(rest.length ? { others: rest.map(({ others, ...x }) => x) } : {}) };
+}
 function saveDraft() {
   if (entering || current.view !== 'drill' || !surface) return;
   const d = loadDrafts(), k = location.hash;
   if (surface.strokes.length) { if (!strokesKey) strokesKey = surfaceKey || scr.key; }
   else strokesKey = null;
-  if (surface.strokes.length) d[k] = { screenKey: strokesKey, cssW: surface.css.w, cssH: surface.css.h, at: Date.now(), strokes: surface.strokes.map((s) => ({ pointerType: s.pointerType, pointerId: s.pointerId, samples: s.samples })) };
-  else delete d[k];
+  const mine = surface.strokes.length ? strokesKey : scr.key;
+  const kept = draftPool(d[k]).filter((x) => x.screenKey !== mine);
+  const pool = surface.strokes.length
+    ? [{ screenKey: strokesKey, cssW: surface.css.w, cssH: surface.css.h, at: Date.now(), strokes: surface.strokes.map((s) => ({ pointerType: s.pointerType, pointerId: s.pointerId, samples: s.samples })) }, ...kept]
+    : kept;
+  const e = draftWith(pool);
+  if (e) d[k] = e; else delete d[k];
   saveDrafts(d);
 }
-function dropDraft(hash) { const d = loadDrafts(); if (d[hash]) { delete d[hash]; saveDrafts(d); } }
+/* scoring or saving ends THIS screen's writing for the route; the other screen's stays */
+function dropDraft(hash) {
+  const d = loadDrafts();
+  if (!d[hash]) return;
+  const e = draftWith(draftPool(d[hash]).filter((x) => x.screenKey !== (strokesKey || scr.key)));
+  if (e) d[hash] = e; else delete d[hash];
+  saveDrafts(d);
+}
 function restoreDraft() {
   if (current.view !== 'drill' || !surface || surface.strokes.length) return false;
-  const dr = loadDrafts()[location.hash];
-  if (!dr || dr.screenKey !== scr.key || !Array.isArray(dr.strokes) || !dr.strokes.length) return false;
+  const dr = draftPool(loadDrafts()[location.hash]).find((x) => x.screenKey === scr.key);
+  if (!dr) return false;
   surface.load(dr.strokes.map((s) => ({ ...s, samples: s.samples })));
   strokesKey = dr.screenKey;
   updateCount();
@@ -636,10 +652,12 @@ function updateNote() {
   panel = surface.css.h > 0 ? panelReport(surface.css.w, surface.css.h, settings.pxPerMm, settings.xHeightMm, ruledRows) : null;
   const short = panel && panel.short && settings.calibrated;
   const note = $('inputNote');
-  note.hidden = !(settings.allowFinger || !settings.calibrated || short);
+  const zoomed = Math.abs(scr.zoom - 1) > 0.01;
+  note.hidden = !(settings.allowFinger || !settings.calibrated || short || zoomed);
   note.textContent = [
     settings.allowFinger ? 'finger & mouse input on (testing)' : '',
     !settings.calibrated ? (current.capture ? '! not calibrated — millimetres in the export are a guess' : '! not calibrated — line sizes are a guess') : '',
+    zoomed ? `page zoomed ×${scr.zoom.toFixed(2)} — line sizes are off until you pinch back to 100 %` : '',
     short ? `panel ${panel.widthMm.toFixed(0)} × ${panel.heightMm.toFixed(0)} mm: ${panel.rows} row${panel.rows === 1 ? '' : 's'} at ${panel.xHeightMm} mm (target ~${PANEL_TARGET.widthMm} mm, ~${PANEL_TARGET.rows} rows — the lines are not shrunk to fit)` : '',
   ].filter(Boolean).join(' · ');
 }
@@ -707,6 +725,7 @@ async function saveSpecimen() {
       inkWidthMm: settings.inkWidthMm, cssWidth: surface.css.w, cssHeight: surface.css.h, dpr: surface.dpr, rule: RULE },
     device: { userAgent: navigator.userAgent, dpr: surface.dpr, coalescedSupported: surface.stats.coalescedSupported, ...inp },
     pressureSupported: inp.pressureSupported,
+    config: configNow(),
     fields: FIELDS,
     strokes: surface.strokes.map((s) => ({ pointerType: s.pointerType, samples: s.samples })),
   };
@@ -722,8 +741,8 @@ async function renderCapture() {
   const count = new Map();
   for (const sp of all) count.set(sp.promptId, (count.get(sp.promptId) || 0) + 1);
   const host = $('captureSets');
-  const outer = scr.role.role === 'outer';
-  $('captureOuter').hidden = !outer;
+  const outer = false;   // capture is open on every screen (Eva, Dec 16)
+  $('captureOuter').hidden = true;
   host.innerHTML = '';
   for (const set of SPECIMEN_SETS) {
     const done = set.prompts.filter((p) => count.get(p.id)).length;
@@ -777,8 +796,7 @@ function updateCount() {
 }
 $('btnUndo').addEventListener('click', () => surface && surface.undo());
 $('btnClear').addEventListener('click', () => surface && surface.clear());
-$('gateCal').addEventListener('click', () => { cal.returnTo = location.hash; location.hash = '#/calibrate'; });
-$('gateAnyway').addEventListener('click', () => { uncalibratedOk.add(scr.key); updateGate(); requestAnimationFrame(() => surface && sizeSurface()); });
+$('turnHintClose').addEventListener('click', () => { settings.hintTurnDismissed = true; store.saveSettings(settings); updateGate(); });
 $('keyDone').addEventListener('click', () => {
   settings.keySeen = true; store.saveSettings(settings);
   $('lineKey').hidden = true;
@@ -812,6 +830,7 @@ $('btnScore').addEventListener('click', async () => {
       panel: panel ? { widthMm: Math.round(panel.widthMm * 10) / 10, heightMm: Math.round(panel.heightMm * 10) / 10, rows: panel.rows } : null,
     },
     pressureSupported: inp.pressureSupported,
+    config: configNow(),
     input: { coalescedSupported: surface.stats.coalescedSupported, userAgent: navigator.userAgent, ...inp },
     fields: FIELDS,
     strokes: surface.strokes.map((s) => ({ pointerType: s.pointerType, samples: s.samples })),
@@ -1378,10 +1397,29 @@ function diagRows() {
     ['env(viewport-segment-*)', sg.env && sg.env.length ? sg.env.map(px).join(' | ') : 'none'],
     ['legacy segments', Array.isArray(sg.legacy) ? sg.legacy.map(px).join(' | ') : String(sg.legacy)],
     ['segments used', sg.segments ? `${sg.segments.length}, from ${sg.source}` : 'none reported'],
-    ['writing layout', plan ? `${plan.rule}${plan.panel ? `, canvas on panel ${plan.panel}` : ''} (${plan.landscape ? 'landscape' : 'portrait — drills ask to turn the phone'})` : '—'],
+    ['writing layout', plan ? `${plan.rule}${plan.panel ? `, canvas on panel ${plan.panel}` : ''} (${plan.landscape ? 'landscape' : 'portrait'}) — nothing is blocked; the canvas is whatever this says` : '—'],
     ['canvas rect', plan && plan.canvas ? px(plan.canvas) : 'the window below the bar (desktop)'],
     ['bar rect', plan ? px(plan.chrome) : '—'],
     ['fold band', plan && plan.fold ? `${px(plan.fold)}${plan.rule === 'half' ? ` (assumed: ${FOLD_MARGIN_MM} mm either side of the middle)` : ''}` : 'none'],
+  ];
+  // HOW THE PAGE CONCLUDED WHAT IT CONCLUDED — raw readings beside each conclusion
+  const vvp = window.visualViewport;
+  const diagMm = settings.calibrated ? screenDiagonalMm(scr.w, scr.h, settings.pxPerMm) : null;
+  const mql = matchMedia('(orientation: landscape)').matches;
+  const roleWhy = scr.role.by === 'mark' ? `you marked this screen ${scr.role.role}`
+    : scr.role.by === 'segments' ? `${segInfo && segInfo.segments ? segInfo.segments.length : '?'} segments reported`
+    : scr.role.by === 'size' ? `calibrated diagonal ${diagMm.toFixed(1)} mm against the split ${OUTER_INNER_SPLIT_MM.toFixed(1)} mm (under = outer)`
+    : 'no mark, no segments, not calibrated';
+  const cfg = configNow();
+  const detect = [
+    ['segments: count', segInfo && segInfo.segments ? `${segInfo.segments.length} (${segInfo.source})` : '0 / none reported — the page then assumes no fold knowledge'],
+    ['segments: each rect', segInfo && segInfo.segments ? segInfo.segments.map(px).join(' | ') : 'none'],
+    ['path taken', plan ? (plan.rule === 'segment' ? 'canvas = one reported segment' : plan.rule === 'half' ? 'no segments on a touch screen: canvas = one half of the window, fold margin assumed' : 'desktop window: canvas = the whole window') : '—'],
+    ['orientation: used by the layout', plan ? `${plan.landscape ? 'landscape' : 'portrait'} (visual viewport ${vvp ? `${vvp.width.toFixed(0)} × ${vvp.height.toFixed(0)}` : 'n/a'}, width ≥ height?)` : '—'],
+    ['orientation: window / media / screen.orientation', `${window.innerWidth >= window.innerHeight ? 'landscape' : 'portrait'} / ${mql ? 'landscape' : 'portrait'} / ${screen.orientation ? screen.orientation.type : 'n/a'}${plan && (window.innerWidth >= window.innerHeight) !== plan.landscape ? ' — THE SOURCES DISAGREE' : ''}`],
+    ['screen role concluded', `${scr.role.role}${scr.role.by ? ` by ${scr.role.by}` : ''}: ${roleWhy} — this is only a label now; it blocks nothing`],
+    ['configuration stamped on an attempt', JSON.stringify(cfg)],
+    ['turn-sideways note', settings.hintTurnDismissed ? 'dismissed (stays dismissed)' : (layoutHint({ landscape: plan ? plan.landscape : true, widthMm: canvasMm().w }) ? 'showing' : 'not needed')],
   ];
   const ppm = settings.pxPerMm;
   const cw = plan && plan.canvas ? plan.canvas.w : window.innerWidth, ch = plan && plan.canvas ? plan.canvas.h : Math.max(0, window.innerHeight - 60);
@@ -1395,7 +1433,7 @@ function diagRows() {
     ['against the target', `~${PANEL_TARGET.widthMm} mm wide, ~${PANEL_TARGET.rows} rows at ${PANEL_TARGET.xHeightMm} mm: ${pn.short ? 'SHORT — report these numbers' : 'met'} (the x-height is never shrunk to fit)`],
     ['other screens calibrated', others.length ? others.map(([k, c]) => `${k}: ${c.pxPerMm.toFixed(3)} px/mm`).join(' | ') : 'none'],
   ];
-  return { pen, screen: screenRows, fold, panel: panelRows };
+  return { pen, screen: screenRows, fold: fold.concat(detect), panel: panelRows };
 }
 function diagMap() {
   const vv = window.visualViewport;
