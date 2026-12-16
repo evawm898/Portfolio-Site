@@ -2,8 +2,10 @@
 
 The durable memory of this session. A fresh session reads this FIRST and resumes from **NEXT**.
 
-**NEXT:** nothing in flight. Item 6 is done (scoring v3). The catalogue's numbers settle only after more days of
-writing: rerun it (the page, or the CLI on a new export) after Eva has practised on at least three separate days.
+**NEXT:** items 8–11 (Eva, Dec 16, second ruling — the last scale change): scoring v4 anchors every target at her
+BEST DECILE; the progress page leads with RAW MEASUREMENT charts (comparable across scoring versions for good);
+the pass mark stays at 60; the merge report carries the catalogue's findings in plain text. In flight on
+`claude/vibrant-franklin-yssmrq`.
 
 ## The fact that shapes the session
 
@@ -30,6 +32,10 @@ no lesson target moves, the font pipeline is not touched.
 | 5 | Recalibration: thresholds and weights PROPOSED from her distribution (the median of each metric; weights by how repeatable each metric is), shown were / would become. NOT applied: no number of hers exists here | done | the version bump waits on item 6 |
 | 6 | Run on her data; report; Eva rules on the recalibration; then a follow-up applies it as scoring v3 (pins, rescore event, labelled break) | done | her export of Dec 16; RULED: the medians as targets, weights unchanged |
 | 7 | Tool fixes her data showed: days by the writer's time zone (`--tz`, the export's `timeZone`); "collapses at speed" only with a knee; the empty report's wording; why the weights are withheld | done | |
+| 8 | Scoring v4: each target = her 10th percentile (best decile) over the same 68 attempts, two figures; weights unchanged; GOOD_V3 kept; re-anchoring later is a deliberate bump, never automatic; the catalogue proposes the best decile | in progress | spacing's decile rests on n 15 (between her 2nd and 3rd lowest) |
+| 9 | READING: each scoring version names the measurement definition it reads (`READING_OF`); v2–v4 share one, and the gate holds every pinned value equal across versions that share a reading, so raw numbers stay comparable | in progress | |
+| 10 | Progress page leads with measurement charts (each metric in its own unit, lower is better, the current target as a dashed line, segmented by reading not version); score charts follow, still per version | in progress | construction has no raw measurement (a count of builds): scores only |
+| 11 | Pass mark stays 60 (Eva: set it later from the v4 distribution); catalogue findings in the merge report, with n and what one evening cannot support | in progress | |
 
 ## Decisions made without a ruling (each named in the report)
 
