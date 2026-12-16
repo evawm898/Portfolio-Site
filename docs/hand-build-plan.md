@@ -4,7 +4,7 @@ The durable memory of this run. A fresh session reads this FIRST and resumes fro
 Checkpoints are one-line commits made directly to `main`, at the START of an item (claim it) and at
 its END (done + squash sha). Never inside a feature PR.
 
-**NEXT:** Batch closed: the app is done until there is real practice data.
+**NEXT:** Batch closed: the app is done until there is real practice data. Dec 16: real data exists — the diagnostic read is `docs/hand-catalogue-plan.md`.
 
 ## Backlog (build order; in-app lesson order stays L0–L9)
 

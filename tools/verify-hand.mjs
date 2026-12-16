@@ -100,6 +100,17 @@
          tablet mode (the feedback view with it); the writing panel is reported
          against its working target (~135 mm wide, ~3 rows at 4 mm) and the
          report never moves the x-height
+     S27 the catalogue (hand-catalogue.js): letters from the scoring's own
+         segmentation (a joined word kept whole and counted, the bake-off and
+         the signature kept out); the scatter is the shape reader's own answer;
+         ranked best to worst, nothing ranked or given a form verdict under its
+         minimum; one form vs two read right (noise, random forms, forms that
+         follow the context, a drift between days), and the predictor test
+         names what predicts them; across-day vs within-attempt; an outlier
+         needs a size the eye can see; warm-up and speed found where written
+         in; the recalibration is her median, restated, and never applied;
+         the paper comparison reads her own ampersand and says "insufficient"
+         with no capitals
    PART 2 (Chromium): the page
      P0  loads, no page errors, lessons listed
      P1  pen strokes (CDP, pointerType 'pen'): every dispatched sample stored
@@ -193,6 +204,11 @@
          segments used, canvas and band) and the panel (px per mm, mm, rows,
          the target) are on the page; copy report carries all of it; a screen
          can be marked outer and the mark cleared
+     P32 the catalogue (/hand#/catalogue) on seeded attempts: the records,
+         days and letters read; one card per letter with its overlay drawn,
+         its n, its form verdict and its readiness; the copied report is the
+         Node tool's report on the same data, word for word; nothing scrolls
+         sideways at 390 px; no page errors
      P17 L7's pairs on the page: an rn drill then an m drill; m's review reads
          itself against the rn (distinct); an rn drill written as m reads as the
          same shape, said plainly
@@ -219,7 +235,7 @@ import http from 'node:http';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 import { findChromium } from './chromium-harness.mjs';
-import { write, surfaceFor, LESSON_MODELS, MODELS, modelsFor, DRILL_OPTS } from './hand-fixtures.mjs';
+import { write, surfaceFor, LESSON_MODELS, MODELS, modelsFor, DRILL_OPTS, rng } from './hand-fixtures.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -257,8 +273,9 @@ let QUIET = false;
 
 /* ------------------------------------------------------------- part 1 */
 const here = (f) => pathToFileURL(path.join(REPO, f)).href;
-async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl = here('hand-store.js'), captureUrl = here('hand-capture.js'), progressUrl = here('hand-progress.js'), lessonsUrl = here('hand-lessons.js'), rescoreUrl = here('hand-rescore.js'), deviceUrl = here('hand-device.js')) {
+async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl = here('hand-store.js'), captureUrl = here('hand-capture.js'), progressUrl = here('hand-progress.js'), lessonsUrl = here('hand-lessons.js'), rescoreUrl = here('hand-rescore.js'), deviceUrl = here('hand-device.js'), catalogueUrl = here('hand-catalogue.js')) {
   const S = await import(scoreUrl || here('hand-score.js'));
+  const CAT = await import(catalogueUrl || here('hand-catalogue.js'));
   const L = await import(lessonsUrl);
   const ST = await import(storeUrl || here('hand-store.js'));
   const C = await import(captureUrl || here('hand-capture.js'));
@@ -266,7 +283,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   const RS = await import(rescoreUrl || here('hand-rescore.js'));
   const D = await import(deviceUrl || here('hand-device.js'));
   const I = await import(here('hand-ink.js'));
-  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); partFourteen(S, L); partFifteen(PG); partSixteen(PG); await partSeventeen(ST); partEighteen(S, L, scoreUrl); partNineteen(S, L, RS, PG); partTwenty(S, L, RS); partTwentyOne(S, L, RS); partTwentyTwo(C); partTwentyThree(PG); partTwentyFour(S, L, D, only); partTwentyFive(D); partTwentySix(D, I); return; }
+  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); partFourteen(S, L); partFifteen(PG); partSixteen(PG); await partSeventeen(ST); partEighteen(S, L, scoreUrl); partNineteen(S, L, RS, PG); partTwenty(S, L, RS); partTwentyOne(S, L, RS); partTwentyTwo(C); partTwentyThree(PG); partTwentyFour(S, L, D, only); partTwentyFive(D); partTwentySix(D, I); partTwentySeven(CAT, S); return; }
   const surf = surfaceFor(3, 21);
   const sc = (text, reps, opts, kind) => S.scoreAttempt(write(text, reps, surf, opts), surf, { kind: kind || (text.length > 1 ? 'word' : 'letter'), text: opts.label || text });
   const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
@@ -351,6 +368,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   partTwentyFour(S, L, D);
   partTwentyFive(D);
   partTwentySix(D, I);
+  partTwentySeven(CAT, S);
 
   // S4: source discipline
   const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
@@ -646,6 +664,116 @@ function partNineteen(S, Lmod, RS, PG) {
     ser.seams.length === 1 && ser.seams[0].from === V - 1 && ser.seams[0].to === V && ser.seams[0].n === 2 && ser.seams[0].week === '2026-11-23', JSON.stringify(ser.seams));
   check('S19 the chart draws the seam, labelled, on one unbroken line (one ruler: no version break)',
     svg.includes(`data-seam="${V - 1}-${V}"`) && /first recorded under v\d+, rescored up to here/.test(svg) && !svg.includes('data-break') && (svg.match(/<path [^>]*data-version/g) || []).length === 1);
+}
+
+/* S27: the catalogue (hand-catalogue.js) — the diagnostic read, on written-down
+   writing whose answers are known. */
+const CAT_T0 = new Date(2026, 11, 1, 9).getTime(), CAT_DAY = 86400000;
+function catAttempts() {
+  const surf = { ...surfaceFor(4, 21), pxPerMm: 21 / 4, calibrated: true, xHeightMm: 4 };
+  let id = 0;
+  const att = (lessonId, drillId, text, reps, opts, at) => ({ id: `c${id++}`, drillKey: `${lessonId}/${drillId}`, lessonId, drillId, text, kind: text.length > 1 ? 'word' : 'letter',
+    createdAt: at, scoringVersion: 2, surface: surf, strokes: write(text, reps, surf, { perRow: 8, ...opts }) });
+  return { surf, att };
+}
+function partTwentySeven(CAT, S) {
+  const { surf, att } = catAttempts();
+  const T = (d, mins = 0) => CAT_T0 + d * CAT_DAY + mins * 60000;
+  const build = (attempts, specimens = []) => { const rec = CAT.recordsOf({ attempts, specimens }); return { rec, cat: CAT.buildCatalogue(rec) }; };
+  const L = (cat, ch) => cat.letters.find((e) => e.ch === ch);
+  // 1. instances
+  {
+    const A = [
+      att('L4', 'v', 'v', 8, { seed: 1 }, T(0)),
+      att('L2', 'word', 'hymn', 6, { seed: 2, fit: 0.25 }, T(0, 1)),
+      att('L7', 'rn', 'rn', 6, { seed: 3, advance: 0.5 }, T(0, 2)),               // the r and n touch: joined, not split
+      att('L6', 'w-sharp', 'w', 8, { seed: 4, models: { w: 'wsharp' } }, T(0, 3)),
+      { ...att('L9', 'sig', 'signature', 4, { construction: ['sig'], advance: 0.3, gap: 2.2 }, T(0, 4)) },
+    ];
+    const { cat } = build(A);
+    check('S27 a letter drill gives one instance per repetition (v: 8)', L(cat, 'v') && L(cat, 'v').n === 8, String(L(cat, 'v') && L(cat, 'v').n));
+    check('S27 a word is split into its letters by the scoring\'s segmentation (hymn × 6: h y m n, 6 each)', ['h', 'y', 'm'].every((c) => L(cat, c) && L(cat, c).n === 6) && L(cat, 'n').n === 6, ['h', 'y', 'm', 'n'].map((c) => `${c} ${L(cat, c) && L(cat, c).n}`).join(', '));
+    check('S27 a joined word is not split, and is counted (rn × 6 joined)', cat.joined === 6 && !L(cat, 'r'), `joined ${cat.joined}`);
+    check('S27 the L6 bake-off letters are kept out of the natural catalogue (no w), and counted', !L(cat, 'w') && cat.bakeoffInstances === 8, `bake-off ${cat.bakeoffInstances}`);
+    check('S27 the signature is left out (a mark, not letters)', cat.signature === 1 && !L(cat, 's'), `signature ${cat.signature}`);
+    const y = L(cat, 'y');
+    check('S27 a word letter carries its context (y in hymn: after h, before m, medial)', y.instances.every((i) => i.prev === 'h' && i.next === 'm' && i.pos === 'medial'));
+    const frame = L(cat, 'v').overlay.frames[0], unit = L(cat, 'v').instances[0].unit;
+    check('S27 the overlay keeps every raw sample, and a median is drawn over the set built the same way',
+      frame.reduce((n, st) => n + st.pts.length, 0) === unit.strokes.reduce((n, st) => n + st.uv.length, 0) && Array.isArray(L(cat, 'v').overlay.median));
+    const sh = S.READERS.shape({ units: L(cat, 'v').instances.map((i) => i.unit), drill: { kind: 'letter', text: 'v' } });
+    check('S27 the scatter is the shape reader\'s own answer on the pooled instances (one reading per metric)', sh.metric.value === L(cat, 'v').scatter);
+  }
+  // 2. ranking, minimums, the n
+  {
+    const A = [0, 1, 2].flatMap((d) => [att('L4', 'v', 'v', 4, { shapeSd: 0.02, seed: 10 + d }, T(d)), att('L2', 'n', 'n', 4, { shapeSd: 0.07, seed: 20 + d }, T(d, 1)),
+      att('L3', 'o', 'o', 1, { seed: 30 + d }, T(d, 2))]);
+    const { cat } = build(A);
+    const v = L(cat, 'v'), n = L(cat, 'n'), o = L(cat, 'o');
+    check('S27 the ranking is best to worst by shape scatter (v at 0.02 noise before n at 0.07)', v.rank === 1 && n.rank === 2 && cat.ranked[0] === v, `v ${v.rank} n ${n.rank}`);
+    check(`S27 a letter under ${CAT.RANK_MIN_N} instances is not ranked (o: 3)`, o.rank == null && cat.unranked.includes(o));
+    check(`S27 under ${CAT.CLUSTER_MIN_N} instances the verdict is "not enough data", never a form (v: 12 is enough, o: 3 is not)`,
+      o.verdict.kind === 'insufficient' && /3 instances/.test(CAT.verdictText(o)) && v.verdict.kind !== 'insufficient', CAT.verdictText(o));
+    check(`S27 nothing is "ready" under ${CAT.READY_N} over ${CAT.READY_DAYS} days (v: 12 over 3 is provisional)`, v.ready && !v.ready.ok && v.ready.want >= CAT.READY_N);
+  }
+  // 3. one form or more, and the predictor
+  {
+    const r = rng(5);
+    const one = build([0, 1, 2].map((d) => att('L4', 'v', 'v', 8, { shapeSd: 0.06, seed: 40 + d }, T(d)))).cat;
+    check('S27 one form written with noise reads as one form (silhouette under the bar)', L(one, 'v').verdict.kind === 'one', `${CAT.verdictText(L(one, 'v'))}`);
+    const cons = Array.from({ length: 24 }, () => (r() < 0.5 ? 'y' : 'yd'));
+    const rnd = build([0, 1, 2].map((d) => att('L4', 'y', 'y', 8, { shapeSd: 0.02, seed: 50 + d, construction: cons.slice(d * 8, d * 8 + 8) }, T(d)))).cat;
+    check('S27 two forms at random read as two forms with NO predictor', L(rnd, 'y').verdict.kind === 'many-unpredicted', CAT.verdictText(L(rnd, 'y')));
+    check('S27 …and the letter is flagged as built two ways', L(rnd, 'y').build.twoWays, JSON.stringify(L(rnd, 'y').build.groups));
+    const P = [0, 1, 2].flatMap((d) => [att('L2', 'word', 'hymn', 6, { shapeSd: 0.02, seed: 60 + d, fit: 0.25 }, T(d)), att('L4', 'y', 'y', 8, { shapeSd: 0.02, seed: 70 + d, models: { y: 'yd' } }, T(d, 2))]);
+    const pr = build(P).cat;
+    check('S27 two forms that follow the context read as predicted, and the confounded predictors are named together',
+      L(pr, 'y').verdict.kind === 'many-predicted' && L(pr, 'y').verdict.by.length >= 2 && L(pr, 'y').verdict.by.some((b) => /drill/.test(b)), CAT.verdictText(L(pr, 'y')));
+    const D = [0, 1, 2, 3].map((d) => att('L4', 'y', 'y', 8, { shapeSd: 0.02, seed: 80 + d, models: d < 2 ? {} : { y: 'yd' } }, T(d)));
+    const dr = build(D).cat;
+    check('S27 a form that changed between days is predicted by the day (a drift, said as one)', L(dr, 'y').verdict.kind === 'many-predicted' && L(dr, 'y').verdict.by.length === 1 && /day/.test(L(dr, 'y').verdict.by[0]), CAT.verdictText(L(dr, 'y')));
+    const p = L(dr, 'y').pairs;
+    check('S27 across days scatters more than within an attempt when the form drifted', p.across.mean > 1.5 * p.attempt.mean, `${p.across.mean.toFixed(3)} vs ${p.attempt.mean.toFixed(3)}`);
+    const oneDay = build([0, 1].map((k) => att('L4', 'v', 'v', 8, { shapeSd: 0.03, seed: 90 + k }, T(0, k)))).cat;
+    check('S27 written on one day: no across-day pair, and the report says so', L(oneDay, 'v').pairs.across.n === 0 && /one day/.test(CAT.reportText(CAT.analyse(oneDay, CAT.recordsOf({ attempts: [0, 1].map((k) => att('L4', 'v', 'v', 8, { shapeSd: 0.03, seed: 90 + k }, T(0, k))) })))));
+  }
+  // 4. outliers against the overall medians
+  {
+    const A = [['n', 'L2', 'n'], ['m', 'L2', 'm'], ['h', 'L2', 'h'], ['v', 'L4', 'v'], ['l', 'L1', 'l'], ['i', 'L1', 'i']].map(([t, l, d], k) => att(l, d, t, 8, { shapeSd: 0.02, seed: 100 + k }, T(k % 3, k)));
+    A.push(att('L4', 'x', 'x', 8, { shapeSd: 0.02, slantMean: 15, seed: 120 }, T(1, 30)));
+    const { cat } = build(A);
+    check('S27 a letter written 15° off the rest is flagged as leaning, against the overall median', L(cat, 'x').outliers.includes('leans right of the rest') && L(cat, 'n').outliers.length === 0, `${L(cat, 'x').outliers} | ${L(cat, 'x').vs.slant.diff.toFixed(1)}°`);
+  }
+  // 5. warm-up, speed, recalibration
+  {
+    const A = [];
+    for (let k = 0; k < 8; k++) for (let j = 0; j < 4; j++) A.push(att('L4', 'v', 'v', 8, { shapeSd: j === 0 ? 0.09 : 0.02, seed: 200 + 4 * k + j }, T(Math.floor(k / 2), (k % 2) * 120 + j)));
+    const rec = CAT.recordsOf({ attempts: A });
+    const w = CAT.warmUp(CAT.scoredRecords(rec));
+    check('S27 warm-up: a noisy first attempt in each sitting is found (8 sittings)', w.verdict === 'warm-up' && w.sittings === 8 && w.meanDiff < 0, JSON.stringify(w));
+    const few = CAT.warmUp(CAT.scoredRecords(CAT.recordsOf({ attempts: A.slice(0, 8) })));
+    check('S27 warm-up under three sittings is not enough data', few.verdict === 'insufficient');
+    const B = [];
+    for (let k = 0; k < 8; k++) B.push(att('L4', 'v', 'v', 8, k % 2 ? { shapeSd: 0.07, msPerSample: 2, seed: 300 + k } : { shapeSd: 0.015, msPerSample: 8, seed: 300 + k }, T(k % 3, k)));
+    const sp = CAT.speedQuality(CAT.buildCatalogue(CAT.recordsOf({ attempts: B })));
+    check('S27 speed against quality: faster letters written looser read as "faster is less consistent", with its n (64 written, the cap of 60 measured)', sp.verdict === 'faster-worse' && sp.n === CAT.CAP && sp.rho > 0, JSON.stringify({ v: sp.verdict, rho: sp.rho, n: sp.n }));
+    const k = CAT.proposeCalibration(CAT.scoredRecords(rec));
+    const vals = CAT.scoredRecords(rec).map((x) => x.metrics.shape.value);
+    check('S27 recalibration: the proposed "good" is her median, restated here, and nothing is applied', Math.abs(k.good.shape.proposed - CAT.median(vals)) < 1e-12 && k.applied === false && S.GOOD.shape === 0.06, `${k.good.shape.proposed} vs ${CAT.median(vals)}`);
+    check(`S27 recalibration: a metric under ${CAT.CALIB_MIN} attempts proposes nothing (spacing on letter drills: 0)`, k.good.spacing.proposed === null && k.good.spacing.n === 0 && k.ready === false);
+    check('S27 recalibration: a metric that never varied gets weight 0, said (construction always 100)', k.weights.construction.constant === true && k.weights.construction.rho === 0);
+  }
+  // 6. the paper comparison on capture specimens: the ampersand, capitals
+  {
+    const sp = [0, 1, 2].map((d) => ({ id: `s${d}`, promptId: 'punct-26', text: '&', reps: 6, createdAt: T(d), surface: surf, strokes: write('&', 4, surf, { seed: 400 + d, models: { '&': 'amp3ticks' }, perRow: 8 }) }));
+    const rec = CAT.recordsOf({ specimens: sp });
+    const rep = CAT.analyse(CAT.buildCatalogue(rec), rec);
+    const amp = rep.paper.find((x) => /ampersand/.test(x.claim)), caps = rep.paper.find((x) => /Capitals/.test(x.claim));
+    check('S27 paper: her own ampersand (opening left, the bar in two ticks) matches the paper finding, with its n', amp.verdict === 'match' && /in 12 of 12/.test(amp.evidence), amp.verdict + ' ' + amp.evidence);
+    check('S27 paper: no capitals in the data → "insufficient", never a verdict', caps.verdict === 'insufficient');
+    const text = CAT.reportText(rep);
+    check('S27 the report carries every letter and no NaN or undefined', /\| & \|/.test(text) && !/NaN|undefined/.test(text));
+  }
 }
 
 /* S9: L4, the diagonals. */
@@ -1771,6 +1899,52 @@ async function partTwo(overrides = {}, only = null) {
     } });
   }
 
+  if (want('P32')) {
+    const CAT = await import(here('hand-catalogue.js'));
+    const { att } = catAttempts();
+    const T = (d, mins = 0) => CAT_T0 + d * CAT_DAY + mins * 60000;
+    const seeds = [0, 1, 2].flatMap((d) => [att('L4', 'v', 'v', 8, { shapeSd: 0.03, seed: 500 + d }, T(d)), att('L2', 'word', 'hymn', 6, { shapeSd: 0.02, seed: 510 + d, fit: 0.25 }, T(d, 1)),
+      att('L4', 'y', 'y', 8, { shapeSd: 0.02, seed: 520 + d, models: { y: 'yd' } }, T(d, 2))]);
+    for (const vp of [{ width: 1180, height: 820 }, { width: 390, height: 844 }]) {
+      await browserRun(overrides, { viewport: vp, body: async ({ page, base, errors }) => {
+        await page.goto(`${base}/hand.html#/`);
+        await page.waitForFunction(() => window.__hand);
+        await page.evaluate((atts) => new Promise((res) => {
+          const r = indexedDB.open('em-hand');
+          r.onsuccess = () => { const t = r.result.transaction('attempts', 'readwrite'); for (const a of atts) t.objectStore('attempts').put(a); t.oncomplete = res; };
+        }), seeds);
+        await page.goto(`${base}/hand.html#/catalogue`);
+        await page.waitForFunction(() => window.__hand.catalogue().report && document.querySelectorAll('.hd-cat-card').length, null, { timeout: 120000 });
+        await page.waitForTimeout(150);
+        const got = await page.evaluate(() => ({
+          status: document.getElementById('catStatus').textContent,
+          cards: [...document.querySelectorAll('.hd-cat-card')].map((c) => {
+            const cv = c.querySelector('canvas');
+            let inked = 0;
+            if (cv) { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; for (let i = 3; i < d.length; i += 4) if (d[i]) inked++; }
+            const e = window.__hand.catalogue().report.catalogue.letters.find((x) => x.ch === c.dataset.letter);
+            return { ch: c.dataset.letter, canvas: !!cv, inked, text: c.textContent, head: (c.querySelector('p') || {}).textContent || '', n: e ? e.n : null, days: e ? e.days : null };
+          }),
+          rows: [...document.querySelectorAll('#catRank tr')].length,
+          text: window.__hand.catalogue().text,
+          overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        }));
+        const tag = vp.width < 500 ? ' (390 px)' : '';
+        if (!tag) {
+          const node = CAT.reportText(CAT.fullReport({ attempts: seeds }), { generatedAt: (got.text.match(/, (\d{4}-\d\d-\d\d)$/m) || [])[1] });
+          check('P32 the page lists the records, days and letters it read', /9 records over 3 days · 120 letters read · 5 distinct/.test(got.status), got.status);
+          check('P32 one card per letter (h m n v y), each with its overlay drawn', got.cards.map((c) => c.ch).sort().join('') === 'hmnvy' && got.cards.every((c) => c.canvas && c.inked > 50), got.cards.map((c) => `${c.ch}:${c.inked}`).join(' '));
+          check('P32 every card opens with its own n and days (the report\'s), and carries its form verdict and readiness', got.cards.every((c) => c.head.startsWith(`n ${c.n} `) && c.head.includes(` ${c.days} day`) && /forms:/.test(c.text) && /(provisional|meets its bar)/.test(c.text)), got.cards.map((c) => c.head.slice(0, 24)).join(' | '));
+          check('P32 y reads as two forms predicted by context, said on its card', /2 forms of .* predicted by/.test(got.cards.find((c) => c.ch === 'y').text));
+          check('P32 the ranking table has a row per letter', got.rows === 6, String(got.rows));
+          check('P32 the copied report is the Node tool\'s report on the same data, word for word', got.text === node, got.text.split('\n').find((l, i) => l !== node.split('\n')[i]) || '');
+        }
+        check(`P32 nothing scrolls sideways${tag}`, got.overflow <= 0, String(got.overflow));
+        check(`P32 no page errors${tag}`, errors.length === 0, errors.join(' | '));
+      } });
+    }
+  }
+
   if (want('P20')) {
     await browserRun(overrides, { body: async ({ page, base, cdp, errors }) => {
       const sign = async (limitS) => {
@@ -2484,6 +2658,7 @@ async function partTwo(overrides = {}, only = null) {
 
 /* ---------------------------------------------------- negative control */
 const MUTANTS = [
+  { id: 'the-catalogue-card-drops-its-n', file: 'hand.js', breaks: ['P32'], from: '`<span class="hd-cat-v">n ${n}</span>${m < n', to: '`<span class="hd-cat-v"></span>${m < n' },
   { id: 'midpoint-quadratic-smoothing', breaks: ['P2', 'P3', 'P31'], from: 'for (let i = start + 1; i < samples.length; i++) ctx.lineTo(samples[i][0], samples[i][1]);',
     to: 'for (let i = start + 1; i < samples.length; i++) { const a = samples[i - 1], b = samples[i]; ctx.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); }' },
   { id: 'collinear-points-simplified', breaks: ['P2', 'P31'], from: 'for (let i = start + 1; i < samples.length; i++) ctx.lineTo(samples[i][0], samples[i][1]);',
@@ -2528,6 +2703,15 @@ const MUTANTS = [
 
 /* Mutants of hand-score.js, judged by part one's S5. */
 const SCORE_MUTANTS = [
+  { id: 'forms-without-the-silhouette-bar', file: 'hand-catalogue.js', breaks: ['S27 one form written with noise'], from: "  if (best && best.sil >= SIL_MIN) return { verdict: 'many'", to: "  if (best) return { verdict: 'many'" },
+  { id: 'a-verdict-on-four-strokes', file: 'hand-catalogue.js', breaks: ['S27 under 12 instances'], from: "  if (n < CLUSTER_MIN_N) return { verdict: 'insufficient', n, need: CLUSTER_MIN_N };\n", to: "" },
+  { id: 'a-predictor-without-the-permutation', file: 'hand-catalogue.js', breaks: ['S27 two forms at random'], from: "const found = testable.filter((t) => t.p <= bar && t.V >= PRED_V_MIN)", to: "const found = testable.filter((t) => t.V > 0)" },
+  { id: 'the-ranking-reversed', file: 'hand-catalogue.js', breaks: ['S27 the ranking is best to worst'], from: ".sort((a, b) => a.scatter - b.scatter);", to: ".sort((a, b) => b.scatter - a.scatter);" },
+  { id: 'within-day-counted-as-across', file: 'hand-catalogue.js', breaks: ['S27 written on one day'], from: "(a.rec === b.rec ? cls.attempt : a.day === b.day ? cls.day : cls.across)", to: "(a.rec === b.rec ? cls.attempt : cls.across)" },
+  { id: 'the-bake-off-pooled-with-her-own-hand', file: 'hand-catalogue.js', breaks: ['S27 the L6 bake-off letters'], from: "for (const i of r.list) (rec.bakeoff ? bake : natural).push(i);", to: "for (const i of r.list) natural.push(i);" },
+  { id: 'a-joined-word-split-by-guess', file: 'hand-catalogue.js', breaks: ['S27 a joined word'], from: "    } else joined++;", to: "    } else r.letters.forEach((c, j) => add(text[j] || text[text.length - 1], c, 'medial', '', '', ri));" },
+  { id: 'the-recalibration-takes-the-mean', file: 'hand-catalogue.js', breaks: ['S27 recalibration: the proposed'], from: "proposed: vals.length >= CALIB_MIN && md > 0 ? md : null,", to: "proposed: vals.length >= CALIB_MIN && md > 0 ? mean(vals) : null," },
+  { id: 'an-outlier-by-z-alone', file: 'hand-catalogue.js', breaks: ['S27 a letter written 15'], from: " && Math.abs(e.vs.body.ratio - 1) >= OUTLIER_BODY)", to: ")" },
   { id: 'branch-read-at-its-far-point', breaks: ['S5 every branching letter'], from: "if (eu * dir[1] - ev * dir[0] <= BRANCH_ON) break;", to: "break;" },
   { id: 'directions-compared-by-compass-bin', breaks: ['S5 a slant spread moves no h'], from: "if (d > SAME_DIR) return false;", to: "if (a.parts[i] !== b.parts[i]) return false;" },
   { id: 'branch-ignores-the-stem-slant', breaks: ['S5 a slanted stem'], from: "const dir = [Math.sin(a), Math.cos(a)];", to: "const dir = [0, 1];" },
@@ -2609,6 +2793,7 @@ async function scoreNegativeControl() {
     fs.copyFileSync(path.join(REPO, 'hand-score.js'), path.join(dir, 'hand-score.js'));
     fs.copyFileSync(path.join(REPO, 'hand-store.js'), path.join(dir, 'hand-store.js'));
     fs.copyFileSync(path.join(REPO, 'hand-device.js'), path.join(dir, 'hand-device.js'));
+    for (const f of ['hand-rescore.js', 'hand-capture.js', 'hand-progress.js']) fs.copyFileSync(path.join(REPO, f), path.join(dir, f));
     for (const [i, m] of SCORE_MUTANTS.entries()) {
       if (!mutantWanted(m) || !inShard(i)) continue;
       const file = m.file || 'hand-score.js';
@@ -2620,7 +2805,7 @@ async function scoreNegativeControl() {
       const before = results.length;
       QUIET = true;
       const url = pathToFileURL(f).href;
-      await partOne(file === 'hand-score.js' ? url : undefined, m.breaks, file === 'hand-store.js' ? url : undefined, file === 'hand-capture.js' ? url : undefined, file === 'hand-progress.js' ? url : undefined, file === 'hand-lessons.js' ? url : undefined, file === 'hand-rescore.js' ? url : undefined, file === 'hand-device.js' ? url : undefined);
+      await partOne(file === 'hand-score.js' ? url : undefined, m.breaks, file === 'hand-store.js' ? url : undefined, file === 'hand-capture.js' ? url : undefined, file === 'hand-progress.js' ? url : undefined, file === 'hand-lessons.js' ? url : undefined, file === 'hand-rescore.js' ? url : undefined, file === 'hand-device.js' ? url : undefined, file === 'hand-catalogue.js' ? url : undefined);
       QUIET = false;
       const mine = results.slice(before);
       results.length = before;

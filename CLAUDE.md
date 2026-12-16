@@ -13242,6 +13242,25 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   ruling named Playfair Display and Space Mono; the page has always used the site's Fraunces / IBM Plex Mono per
   DESIGN.md, so those are what is hosted.) P25 runs the page with every off-origin request refused, one mutant.
 
+- **THE CATALOGUE (`#/catalogue`, `hand-catalogue.js`, pure) is the diagnostic read of her own letters** (Dec 16; read
+  `docs/hand-catalogue-plan.md` before touching it). It splits every stored attempt and capture specimen into letters
+  with the scoring's own `segment`. A joined word is kept whole and counted. The L6 bake-off and the signature are kept
+  out. Each letter is measured with the engine's own readers (`READERS.shape`, `READERS.construction`, `overlayOf`, the
+  exported `heightsOf` / `slantOf`) on up to 60 instances, evenly spaced in time. Per letter it reports:
+  - rank by scatter (from 8 instances);
+  - the construction summary, and "built two ways";
+  - height, slant and width against the overall medians (an outlier needs robust z ≥ 2 AND 10% of height or 3° of slant);
+  - one form or more: average linkage, silhouette ≥ 0.5, every form ≥ 3 and ≥ 15%, from 12 instances;
+  - a predictor by permutation (previous / next letter, place, drill, day — the day is a drift, said as one);
+  - within-attempt / within-day / across-day scatter;
+  - readiness: 20 over 3 days, raised by the letter's own bootstrap SE and by a rare form.
+
+  Across letters it reports warm-up, fatigue, speed against quality, the paper comparison and the bake-off, all
+  rescored by the current engine. **The recalibration is PROPOSED, never applied**: the median as "good", weights by
+  attempt-to-attempt repeatability. Applying it is a scoring-version bump that waits on Eva and on her data. **Her data
+  is in her browser**: the page's "copy report" and `node tools/hand-catalogue.mjs <export.json>` give the same text
+  (P32 holds them word for word). Gate: S27 (nine mutants) and P32 (one).
+
 ## `/knitting-machines` — Field Notes No. 10, "Needle by Needle" (pointer only)
 
 How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`, `knitting-machines.js` for sections
