@@ -2,10 +2,8 @@
 
 The durable memory of this session. A fresh session reads this FIRST and resumes from **NEXT**.
 
-**NEXT:** items 8–11 (Eva, Dec 16, second ruling — the last scale change): scoring v4 anchors every target at her
-BEST DECILE; the progress page leads with RAW MEASUREMENT charts (comparable across scoring versions for good);
-the pass mark stays at 60; the merge report carries the catalogue's findings in plain text. In flight on
-`claude/vibrant-franklin-yssmrq`.
+**NEXT:** nothing in flight once items 8–11 merge. The pass mark (60) is Eva's to reset from the v4 distribution
+after more practice; the catalogue's numbers settle after three or more days of writing (rerun it then).
 
 ## The fact that shapes the session
 
@@ -32,10 +30,10 @@ no lesson target moves, the font pipeline is not touched.
 | 5 | Recalibration: thresholds and weights PROPOSED from her distribution (the median of each metric; weights by how repeatable each metric is), shown were / would become. NOT applied: no number of hers exists here | done | the version bump waits on item 6 |
 | 6 | Run on her data; report; Eva rules on the recalibration; then a follow-up applies it as scoring v3 (pins, rescore event, labelled break) | done | her export of Dec 16; RULED: the medians as targets, weights unchanged |
 | 7 | Tool fixes her data showed: days by the writer's time zone (`--tz`, the export's `timeZone`); "collapses at speed" only with a knee; the empty report's wording; why the weights are withheld | done | |
-| 8 | Scoring v4: each target = her 10th percentile (best decile) over the same 68 attempts, two figures; weights unchanged; GOOD_V3 kept; re-anchoring later is a deliberate bump, never automatic; the catalogue proposes the best decile | in progress | spacing's decile rests on n 15 (between her 2nd and 3rd lowest) |
-| 9 | READING: each scoring version names the measurement definition it reads (`READING_OF`); v2–v4 share one, and the gate holds every pinned value equal across versions that share a reading, so raw numbers stay comparable | in progress | |
-| 10 | Progress page leads with measurement charts (each metric in its own unit, lower is better, the current target as a dashed line, segmented by reading not version); score charts follow, still per version | in progress | construction has no raw measurement (a count of builds): scores only |
-| 11 | Pass mark stays 60 (Eva: set it later from the v4 distribution); catalogue findings in the merge report, with n and what one evening cannot support | in progress | |
+| 8 | Scoring v4: each target = her 10th percentile (best decile) over the same 68 attempts, two figures; weights unchanged; GOOD_V3 kept; re-anchoring later is a deliberate bump, never automatic; the catalogue proposes the best decile | done | spacing's decile rests on n 15 (between her 2nd and 3rd lowest) |
+| 9 | READING: each scoring version names the measurement definition it reads (`READING_OF`); v2–v4 share one, and the gate holds every pinned value equal across versions that share a reading, so raw numbers stay comparable | done | |
+| 10 | Progress page leads with measurement charts (each metric in its own unit, lower is better, the current target as a dashed line, segmented by reading not version); score charts follow, still per version | done | construction has no raw measurement (a count of builds): scores only |
+| 11 | Pass mark stays 60 (Eva: set it later from the v4 distribution); catalogue findings in the merge report, with n and what one evening cannot support | done | |
 
 ## Decisions made without a ruling (each named in the report)
 
@@ -91,3 +89,9 @@ node tools/verify-hand.mjs --negative-control --mutant=<catalogue mutant ids>
   spacing 0.14), weights unchanged. v3 pinned (114 records); the isolation checks sized in v3's units.
 - Dec 16: the first CLI run counted her evening as two days (it crossed midnight UTC on a UTC machine): days are now
   counted in the writer's zone.
+- Dec 16, second ruling (Eva): the median targets left no headroom (median score 80 on an unpractised evening). v4
+  anchors each at her best decile, measured on the same 68 attempts: slant 2.548° → 2.5, x-height 0.117 → 0.12,
+  baseline 0.0606 → 0.061, shape 0.126 → 0.13, spacing 0.0247 → 0.025 (n 15: the decile sits between her 2nd and 3rd
+  lowest — a v-row at 1.1% and two-letter joins at 2.5% — so her typical 14% spacing scores 0). Median attempt 62;
+  11 of 68 at 70 or over, 43 at 60 or over. The progress page now leads with raw measurement charts segmented by
+  READING. Seen with her export on a desktop and a phone before merge.

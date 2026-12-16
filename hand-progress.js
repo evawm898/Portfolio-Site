@@ -19,9 +19,21 @@
    THE SEAM (Eva, Dec 4): when the engine changed, every attempt that could be
    was RESCORED (hand-rescore.js) — one ruler for the record — and keeps the
    version it was first recorded under. The chart marks the last week holding
-   such an attempt: "first recorded under v1, rescored up to here". */
+   such an attempt: "first recorded under v1, rescored up to here".
+
+   MEASUREMENTS LEAD (Eva, Dec 16, second ruling): the page's real record is the
+   RAW MEASUREMENTS — slant spread in degrees, x-height spread as a coefficient
+   of variation, baseline drift in x-heights, shape scatter as a share of the
+   letter's size, spacing (and the signature's duration) as coefficients of
+   variation — lower is better. A score is a measurement passed through a target,
+   and targets move with the scoring version; a measurement moves only when its
+   DEFINITION does. So weeklyMeasures segments by READING (hand-score.js's
+   READING_OF), not by version: v2, v3 and v4 read alike and are one line, and a
+   later target change can never break the trend. Construction has no raw
+   measurement (it is a count of builds), so it is charted as a score only. */
 
 import { versionOf } from './hand-store.js';
+import { READING_OF, GOOD, SIG_GOOD_DURATION, SCORING_VERSION } from './hand-score.js';
 
 export const METRICS = ['headline', 'shape', 'duration', 'slant', 'xheight', 'baseline', 'spacing', 'construction'];
 export const METRIC_LABELS = {
@@ -143,6 +155,133 @@ export function chartSvg(series, metric, { width = 560, height = 160, current } 
     const d = pts.map((p, i) => `${i ? 'L' : 'M'} ${r1(xAt(p.week))} ${r1(yAt(p.mean))}`).join(' ');
     out += `<path class="${cls}" data-version="${v}" d="${d}"/>`;
     for (const p of pts) out += `<circle class="${cls}" data-version="${v}" cx="${r1(xAt(p.week))}" cy="${r1(yAt(p.mean))}" r="2.5"><title>v${v} · week of ${p.week} · ${Math.round(p.mean)} (${p.n})</title></circle>`;
+  }
+  return out + '</svg>';
+}
+
+/* ------------------------------------------------- raw measurements (Dec 16) */
+export const MEASURES = ['shape', 'slant', 'xheight', 'baseline', 'spacing', 'duration'];
+const pct = (v, d = 0) => `${(100 * v).toFixed(d)}%`;
+export const MEASURE_INFO = {
+  shape: { label: 'shape scatter', unit: "share of the letter's size", fmt: (v) => pct(v, v < 0.1 ? 1 : 0) },
+  slant: { label: 'slant spread', unit: 'degrees', fmt: (v) => `${v.toFixed(1)}°` },
+  xheight: { label: 'x-height spread', unit: 'coefficient of variation', fmt: (v) => pct(v, v < 0.1 ? 1 : 0) },
+  baseline: { label: 'baseline drift', unit: 'x-heights', fmt: (v) => `${v.toFixed(v < 0.1 ? 3 : 2)} xh` },
+  spacing: { label: 'spacing spread', unit: 'coefficient of variation', fmt: (v) => pct(v, v < 0.1 ? 1 : 0) },
+  duration: { label: 'signature duration spread', unit: 'coefficient of variation', fmt: (v) => pct(v, v < 0.1 ? 1 : 0) },
+};
+/* The target each measurement is scored against under the current version. */
+export function targetOf(key) { return key === 'duration' ? SIG_GOOD_DURATION : GOOD[key] ?? null; }
+/* An attempt's reading. A version the table does not name is its own reading
+   (never joined to another), keyed so it cannot collide with a named one. */
+export function readingOf(a, table = READING_OF) {
+  const v = versionOf(a);
+  return Object.prototype.hasOwnProperty.call(table, v) ? String(table[v]) : `v${v}`;
+}
+
+/* attempts → { weeks, readings: [in first-seen order], measures: { key: { [reading]:
+   [{ week, mean, n }] } }, counts: { [reading]: { [week]: attempts } }, versions:
+   { [reading]: [scoring versions in it] }, seams: where attempts were re-measured
+   under another reading }. A week's value is the mean of the measurement (its
+   own unit) over the attempts of that week and reading that carry it. */
+export function weeklyMeasures(attempts, filter = () => true, table = READING_OF) {
+  const acc = {}, counts = {}, vers = {}, first = {};
+  const seen = new Set();
+  const seamAt = {};
+  for (const a of attempts) {
+    if (!filter(a) || !a.scores || !a.scores.metrics) continue;
+    const r = readingOf(a, table), w = weekOf(a.createdAt), v = versionOf(a);
+    seen.add(w);
+    if (!(r in first) || w < first[r]) first[r] = w;
+    (vers[r] ||= new Set()).add(v);
+    if (a.rescored && a.rescored.length) {
+      const from = a.rescored[0].from, fr = readingOf({ scoringVersion: from }, table);
+      if (fr !== r) { const key = `${from}-${v}`; const sm = (seamAt[key] ||= { from, to: v, week: w, n: 0 }); sm.n += 1; if (w > sm.week) sm.week = w; }
+    }
+    (counts[r] ||= {})[w] = ((counts[r] || {})[w] || 0) + 1;
+    for (const k of MEASURES) {
+      const m = a.scores.metrics[k];
+      const x = m && m.value;
+      if (!Number.isFinite(x)) continue;
+      const cell = (((acc[k] ||= {})[r] ||= {})[w] ||= [0, 0]);
+      cell[0] += x; cell[1] += 1;
+    }
+  }
+  const sorted = [...seen].sort();
+  const weeks = [];
+  if (sorted.length) for (let w = sorted[0]; w <= sorted[sorted.length - 1]; w = addWeek(w)) weeks.push(w);
+  const measures = {};
+  for (const k of MEASURES) {
+    if (!acc[k]) continue;
+    measures[k] = {};
+    for (const [r, byWeek] of Object.entries(acc[k])) measures[k][r] = Object.keys(byWeek).sort().map((w) => ({ week: w, mean: byWeek[w][0] / byWeek[w][1], n: byWeek[w][1] }));
+  }
+  const readings = Object.keys(first).sort((a, b) => (first[a] < first[b] ? -1 : first[a] > first[b] ? 1 : 0));
+  const versions = Object.fromEntries(Object.entries(vers).map(([r, set]) => [r, [...set].sort((x, y) => x - y)]));
+  return { weeks, readings, measures, counts, versions, firstWeek: first, seams: Object.values(seamAt).sort((a, b) => a.from - b.from || a.to - b.to) };
+}
+/* Where each later reading starts: [{ reading, week, versions }]. */
+export function readingBreaks(series) {
+  return series.readings.slice(1).map((r) => ({ reading: r, week: series.firstWeek[r], versions: series.versions[r] }));
+}
+/* A round ceiling for the axis: 1, 2, 2.5 or 5 times a power of ten. */
+function niceCeil(x) {
+  if (!(x > 0)) return 1;
+  const e = Math.pow(10, Math.floor(Math.log10(x)));
+  for (const m of [1, 2, 2.5, 5, 10]) if (m * e >= x - 1e-12) return m * e;
+  return 10 * e;
+}
+/* One measurement's chart, in its own unit: 0 at the bottom, lower is better.
+   Each reading is its own line; a later reading's first week carries a dashed
+   break ("measured differently from here"). The current version's target is a
+   dashed reference line, labelled with the version — a reference, not the record. */
+export function measureChartSvg(series, key, { width = 560, height = 160, target = targetOf(key), version = SCORING_VERSION, current } = {}) {
+  const info = MEASURE_INFO[key];
+  const pad = { l: 58, r: 8, t: 14, b: 24 };
+  const W = width - pad.l - pad.r, H = height - pad.t - pad.b;
+  const weeks = series.weeks, byR = series.measures[key] || {};
+  const n = weeks.length;
+  const vals = Object.values(byR).flat().map((p) => p.mean);
+  const top = niceCeil(Math.max(...vals, target || 0) * 1.1);
+  const xAt = (w) => pad.l + (n <= 1 ? W / 2 : (weeks.indexOf(w) / (n - 1)) * W);
+  const yAt = (v) => pad.t + (1 - v / top) * H;
+  let out = `<svg class="hd-chart hd-chart--measure" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="${info.label} by week, in ${info.unit}; lower is better" data-measure="${key}">`;
+  for (const g of [0, top / 2, top]) {
+    out += `<line class="hd-chart-grid" x1="${pad.l}" x2="${pad.l + W}" y1="${r1(yAt(g))}" y2="${r1(yAt(g))}"/><text class="hd-chart-tick" data-tick="${g}" x="${pad.l - 6}" y="${r1(yAt(g)) + 3}" text-anchor="end">${g === 0 ? '0' : info.fmt(g)}</text>`;
+  }
+  if (n) {
+    const every = n <= 1 ? 1 : Math.max(1, Math.ceil(LABEL_PX / (W / (n - 1))));
+    weeks.forEach((w, i) => {
+      if (i !== n - 1 && i % every) return;
+      if (i !== 0 && i !== n - 1 && (n - 1 - i) < every) return;
+      const anchor = n > 1 && i === n - 1 ? 'end' : i === 0 ? 'start' : 'middle';
+      out += `<line class="hd-chart-xtick" x1="${r1(xAt(w))}" x2="${r1(xAt(w))}" y1="${pad.t + H}" y2="${pad.t + H + 3}"/>` +
+        `<text class="hd-chart-tick" data-week="${w}" x="${r1(xAt(w))}" y="${height - 5}" text-anchor="${anchor}">${w.slice(5)}</text>`;
+    });
+  }
+  if (Number.isFinite(target)) {
+    const y = r1(yAt(target));
+    out += `<g class="hd-chart-target" data-target="${target}"><line x1="${pad.l}" x2="${pad.l + W}" y1="${y}" y2="${y}"/><text x="${pad.l + W - 2}" y="${y - 3}" text-anchor="end">target (scoring v${version}) ${info.fmt(target)}</text></g>`;
+  }
+  for (const b of readingBreaks(series)) {
+    const x = r1(xAt(b.week));
+    out += `<g class="hd-chart-break" data-break="${b.reading}"><line x1="${x}" x2="${x}" y1="${pad.t - 4}" y2="${pad.t + H}"/><text x="${x + 3}" y="${pad.t + 6}">measured differently from here</text></g>`;
+  }
+  for (const sm of series.seams || []) {
+    const x = r1(xAt(sm.week));
+    const left = x > pad.l + W / 2;
+    const room = left ? x - pad.l : pad.l + W - x;
+    const words = room >= 290 ? `first measured under v${sm.from}, re-measured up to here` : `v${sm.from}, re-measured up to here`;
+    out += `<g class="hd-chart-seam" data-seam="${sm.from}-${sm.to}"><line x1="${x}" x2="${x}" y1="${pad.t - 4}" y2="${pad.t + H}"/><text x="${left ? x - 3 : x + 3}" y="${pad.t + H - 4}" text-anchor="${left ? 'end' : 'start'}">${left ? '' : '← '}${words}${left ? ' →' : ''}</text></g>`;
+  }
+  const last = series.readings[series.readings.length - 1];
+  for (const r of series.readings) {
+    const pts = byR[r];
+    if (!pts || !pts.length) continue;
+    const cls = r === (current ?? last) ? 'hd-chart-line hd-chart-line--current' : 'hd-chart-line';
+    const d = pts.map((p, i) => `${i ? 'L' : 'M'} ${r1(xAt(p.week))} ${r1(yAt(p.mean))}`).join(' ');
+    out += `<path class="${cls}" data-reading="${r}" d="${d}"/>`;
+    for (const p of pts) out += `<circle class="${cls}" data-reading="${r}" cx="${r1(xAt(p.week))}" cy="${r1(yAt(p.mean))}" r="2.5"><title>week of ${p.week} · ${info.fmt(p.mean)} (${p.n})</title></circle>`;
   }
   return out + '</svg>';
 }

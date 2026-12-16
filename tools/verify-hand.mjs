@@ -74,7 +74,11 @@
          is unfinished; a finished missed day breaks it; best is the longest run
      S15 progress: weeks start Monday at local midnight; weekly means are kept
          per scoring version (a week holding two versions is two points); the
-         chart draws each version as its own line with a labelled break
+         chart draws each version as its own line with a labelled break; the RAW
+         MEASUREMENTS are kept per READING, not per version (v2–v4 one line), in
+         their own unit, with the current target as a labelled dashed line, a
+         "measured differently from here" break and a seam only where the way of
+         measuring changed
      S14 L9 (the signature): scored on shape scatter and duration ONLY (slant,
          x-height, baseline and spacing not computed at all); repetitions cut by
          wide gaps, not by the placeholder text's nine letters; shape noise moves
@@ -146,7 +150,8 @@
          both typefaces load from the repository (Fraunces 500, IBM Plex
          Mono 400 and 500), a drill scores and saves, and not one request
          left the origin
-     P27 seen on a phone (390 px): every progress chart is drawn at scale 1
+     P27 seen on a phone (390 px): every progress chart (measurements and
+         scores) is drawn at scale 1
          (its labels at their own 11 px), and a lesson row's title keeps the
          row's width (the state goes under it)
      P24 the signature's limit is calibrated on the page: a fresh profile asks
@@ -158,7 +163,9 @@
          verbatim, and the status says so
      P22 the streak on the home page: today against the target, the streak
          (today not counted yet), the best; the target is the setting's
-     P21 progress charts on the page: one chart per metric present, each
+     P21 progress charts on the page: the raw measurements lead (above the
+         scores, in their own unit, the target drawn, broken only where the way of
+         measuring changed); one score chart per metric present, each
          scoring version its own line, a labelled break where v1 starts, the
          summary names the change; the lesson filter narrows the series
      P20 the L9 signature on the page: the ask names the time limit, only
@@ -584,12 +591,34 @@ async function partSeven(S, Lmod, ST) {
   }
   check('S7 the fixed writing the pins were taken on has not moved (a fixture change is not a scoring change)', fixtures.length === 0, fixtures.slice(0, 4).join(', '));
   check(`S7 every pinned drill scores exactly as pinned under v${V} — a scoring change needs a SCORING_VERSION bump`, moved.length === 0, moved.slice(0, 2).join(' | '));
-  // v3 (Eva, Dec 16): the targets are her medians over her first 68 attempts, rounded to two figures; the weights did not move
+  // v4 (Eva, Dec 16, second ruling): the targets are her best decile over her first 68 attempts, two figures;
+  // v3's medians are kept as GOOD_V3; the weights did not move
+  const RULED_V4 = { slant: 2.5, xheight: 0.12, baseline: 0.061, shape: 0.13, spacing: 0.025 };
   const RULED_V3 = { slant: 5.1, xheight: 0.15, baseline: 0.092, shape: 0.16, spacing: 0.14 };
   const RULED_W = { shape: 0.30, slant: 0.25, xheight: 0.15, baseline: 0.12, construction: 0.10, spacing: 0.08 };
-  check('S7 scoring v3: every "good" is her ruled median (restated here) and the weights are v2\'s',
-    V >= 3 && Object.entries(RULED_V3).every(([k, v]) => S.GOOD[k] === v) && Object.keys(S.GOOD).length === 5 && Object.entries(RULED_W).every(([k, v]) => S.WEIGHTS[k] === v),
-    JSON.stringify({ good: S.GOOD, weights: S.WEIGHTS }));
+  check('S7 scoring v4: every "good" is her ruled best decile (restated here), v3\'s medians are kept, and the weights are v2\'s',
+    V >= 4 && Object.entries(RULED_V4).every(([k, v]) => S.GOOD[k] === v) && Object.keys(S.GOOD).length === 5 &&
+    Object.entries(RULED_V3).every(([k, v]) => S.GOOD_V3 && S.GOOD_V3[k] === v) && Object.entries(RULED_W).every(([k, v]) => S.WEIGHTS[k] === v),
+    JSON.stringify({ good: S.GOOD, v3: S.GOOD_V3, weights: S.WEIGHTS }));
+  // READING: every version names its measurement definition; v2–v4 share one (restated: v3 and v4 moved targets only)
+  const RO = S.READING_OF || {};
+  check(`S7 every scoring version 0–${V} names the reading it measures with, and v2, v3 and v4 share one`,
+    Array.from({ length: V + 1 }, (_, i) => i).every((i) => Number.isInteger(RO[i])) && RO[2] === RO[3] && RO[3] === RO[4] && RO[1] !== RO[2] && S.READING_VERSION === RO[V],
+    JSON.stringify(RO));
+  // …and the pins say so: versions that share a reading return the same raw measurements on every pinned drill
+  const diffs = []; let compared = 0;
+  const pv = Object.keys(pins || {}).map(Number).sort((a, b) => a - b);
+  for (let i = 0; i < pv.length; i++) for (let j = i + 1; j < pv.length; j++) {
+    if (RO[pv[i]] == null || RO[pv[i]] !== RO[pv[j]]) continue;
+    for (const [k, a] of Object.entries(pins[pv[i]])) {
+      const b = pins[pv[j]][k];
+      if (!b || a.input.samples !== b.input.samples || !close(a.input.sum, b.input.sum)) continue;
+      compared += 1;
+      const same = a.units === b.units && close(a.branch, b.branch) && close(a.bowl, b.bowl) && Object.keys(a.metrics).every((m) => b.metrics[m] && close(a.metrics[m][1], b.metrics[m][1]));
+      if (!same) diffs.push(`v${pv[i]}→v${pv[j]} ${k}`);
+    }
+  }
+  check(`S7 versions that share a reading measure identically on every pinned drill (${compared} pairs compared)`, compared >= 200 && diffs.length === 0, diffs.slice(0, 4).join(', '));
   // progress, kept per version
   const mk = (id, v, h, at) => ({ id, drillKey: 'L1/l', createdAt: at, scores: { headline: h, metrics: {} }, ...(v == null ? {} : { scoringVersion: v }) });
   const p = ST.rebuildProgress([mk('a', null, 99, 1), mk('b', 1, 71, 2), mk('c', 1, 80, 3), mk('d', 0, 95, 4)], 1);
@@ -793,7 +822,8 @@ function partTwentySeven(CAT, S) {
     check('S27 speed against quality: faster letters written looser read as "faster is less consistent", with its n (64 written, the cap of 60 measured)', sp.verdict === 'faster-worse' && sp.n === CAT.CAP && sp.rho > 0, JSON.stringify({ v: sp.verdict, rho: sp.rho, n: sp.n }));
     const k = CAT.proposeCalibration(CAT.scoredRecords(rec));
     const vals = CAT.scoredRecords(rec).map((x) => x.metrics.shape.value);
-    check('S27 recalibration: the proposed "good" is her median, restated here, and nothing is applied', Math.abs(k.good.shape.proposed - CAT.median(vals)) < 1e-12 && k.applied === false && S.GOOD.shape === 0.16 && k.good.shape.current === S.GOOD.shape, `${k.good.shape.proposed} vs ${CAT.median(vals)}`);
+    const p10 = (() => { const a = [...vals].sort((x, y) => x - y), i = (a.length - 1) * 0.1, lo = Math.floor(i); return a[lo] + (a[Math.min(lo + 1, a.length - 1)] - a[lo]) * (i - lo); })();
+    check('S27 recalibration: the proposed "good" is her best decile (10th percentile, restated here), and nothing is applied', Math.abs(k.good.shape.proposed - p10) < 1e-12 && k.good.shape.proposed < k.good.shape.median && k.applied === false && S.GOOD.shape === 0.13 && k.good.shape.current === S.GOOD.shape, `${k.good.shape.proposed} vs ${p10}`);
     check(`S27 recalibration: a metric under ${CAT.CALIB_MIN} attempts proposes nothing (spacing on letter drills: 0)`, k.good.spacing.proposed === null && k.good.spacing.n === 0 && k.ready === false);
     check('S27 recalibration: a metric that never varied gets weight 0, said (construction always 100)', k.weights.construction.constant === true && k.weights.construction.rho === 0);
   }
@@ -1022,8 +1052,10 @@ function partTwelve(S, Lmod) {
   const isolate = (name, opts, key) => {
     name = gname(name); opts = gscale(opts);
     const ms = all(sc(opts));
-    const rest = Object.entries(ms).filter(([k, v]) => k !== key && k !== 'shape' && v !== null);
-    check(`S12 the, ${name}: moves ${key} (${ms[key]}); the rest stay ≥ 92`, ms[key] != null && ms[key] < 90 && rest.every(([, v]) => v >= 92), JSON.stringify(ms));
+    // since v4 spacing's target is 0.025: a word's slant moves its letters' bbox centres a little (2% of the advance
+    // at slant sd 3.3°), which that target reads — so a SLANT distortion is not held to leave spacing alone (k's precedent, S9)
+    const rest = Object.entries(ms).filter(([k, v]) => k !== key && k !== 'shape' && !(key === 'slant' && k === 'spacing') && v !== null);
+    check(`S12 the, ${name}: moves ${key} (${ms[key]}); the rest stay ≥ 92${key === 'slant' ? ' (spacing excepted: centres move with slant)' : ''}`, ms[key] != null && ms[key] < 90 && rest.every(([, v]) => v >= 92), JSON.stringify(ms));
   };
   isolate('slant sd 4°', { slantSd: 4 }, 'slant');
   isolate('height sd 10%', { heightSd: 0.1 }, 'xheight');
@@ -1225,7 +1257,7 @@ function seedAttempts() {
   // local dates: Sun 29 Nov 23:59 is week 23 Nov; Mon 30 Nov 00:00 is week 30 Nov; the week of 7 Dec is empty
   const at = (y, m, d, h = 12, mi = 0) => new Date(y, m - 1, d, h, mi).getTime();
   const A = (id, key, t, v, h, shape) => {
-    const a = { id, drillKey: key, createdAt: t, scores: { headline: h, metrics: { shape: { score: shape } } } };
+    const a = { id, drillKey: key, createdAt: t, scores: { headline: h, metrics: { shape: { score: shape, value: shape / 1000 } } } };
     if (v != null) a.scoringVersion = v;
     return a;
   };
@@ -1254,6 +1286,27 @@ function partFifteen(PG) {
   check('S15 the chart marks where v1 starts, labelled', /data-break="1"/.test(svg) && /scoring v1 from here/.test(svg) && PG.versionBreaks(s)[0]?.week === '2026-11-30', JSON.stringify(PG.versionBreaks(s)));
   const l2 = PG.weeklySeries(atts, (a) => a.drillKey.startsWith('L2/'));
   check('S15 a lesson filter keeps only that lesson\'s attempts', l2.weeks.join() === '2026-11-30' && (l2.metrics.headline[0] || []).length === 1, l2.weeks.join());
+  // the raw measurements (Eva, Dec 16): segmented by READING, not by scoring version
+  const at = (d) => new Date(2026, 11, d, 12).getTime();
+  const M = (id, d, v, val, sc, extra = {}) => ({ id, drillKey: 'L1/l', createdAt: at(d), scoringVersion: v, ...extra,
+    scores: { headline: sc, metrics: { shape: { score: sc, value: val }, slant: { score: sc, value: 10 * val } } } });
+  const same = [M('m1', 1, 2, 0.20, 40), M('m2', 2, 3, 0.10, 90), M('m3', 9, 4, 0.30, 20), M('m4', 10, 4, 0.10, 60, { rescored: [{ from: 3, at: 1, scores: {} }] })];
+  const ms = PG.weeklyMeasures(same), sc = PG.weeklySeries(same);
+  const mpts = (ms.measures.shape || {})['2'] || [];
+  check('S15 measurements: v2, v3 and v4 read alike, so they are ONE line with no break, where the scores split into three versions',
+    ms.readings.join() === '2' && mpts.length === 2 && PG.readingBreaks(ms).length === 0 && sc.versions.join() === '2,3,4' && PG.versionBreaks(sc).length === 2,
+    JSON.stringify({ readings: ms.readings, pts: mpts, versions: sc.versions }));
+  check('S15 measurements are the raw values in their own unit (shape 0.15 then 0.20; slant 1.5° then 2.0°), never the scores',
+    mpts.map((p) => +p.mean.toFixed(6)).join() === '0.15,0.2' && ms.measures.slant['2'].map((p) => +p.mean.toFixed(6)).join() === '1.5,2', JSON.stringify(mpts));
+  const msvg = PG.measureChartSvg(ms, 'shape', { version: 4, target: 0.13 });
+  check('S15 the measurement chart is one line in its own unit, lower is better, with the target as a labelled dashed line and no seam for a re-score that did not re-measure',
+    (msvg.match(/<path[^>]*data-reading=/g) || []).length === 1 && !/data-break=/.test(msvg) && !/data-seam=/.test(msvg) && /data-target="0.13"/.test(msvg) &&
+    /target \(scoring v4\) 13%/.test(msvg) && /lower is better/.test(msvg) && /data-tick="0"[^>]*>0</.test(msvg) && /data-tick="0.25"[^>]*>25%</.test(msvg), msvg.slice(0, 160));
+  const two = PG.weeklyMeasures([...atts, { ...M('m5', 16, 4, 0.1, 60), rescored: [{ from: 1, at: 1, scores: {} }] }]);
+  const tsvg = PG.measureChartSvg(two, 'shape', { version: 4 });
+  check('S15 a different way of measuring is its own line, with a "measured differently from here" break and the re-measured seam',
+    two.readings.join() === '0,1,2' && (tsvg.match(/<path[^>]*data-reading=/g) || []).length === 3 && (tsvg.match(/measured differently from here/g) || []).length === 2 &&
+    /data-seam="1-4"/.test(tsvg) && /re-measured up to here/.test(tsvg), JSON.stringify({ readings: two.readings, breaks: PG.readingBreaks(two) }));
 }
 
 /* S16: streaks and the daily target. */
@@ -1956,9 +2009,19 @@ async function partTwo(overrides = {}, only = null) {
           breaks: [...document.querySelectorAll('#progCharts svg[data-metric="headline"] [data-break]')].map((b) => b.textContent),
           seams: [...document.querySelectorAll('#progCharts svg[data-metric="headline"] [data-seam]')].map((b) => `${b.dataset.seam}: ${b.textContent}`),
           lesson: document.getElementById('progLesson').value,
+          measures: [...document.querySelectorAll('#progMeasures svg.hd-chart')].map((c) => c.dataset.measure),
+          measuresFirst: (() => { const a = document.querySelector('#progMeasures svg'), b = document.querySelector('#progCharts svg'); return !!(a && b && (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)); })(),
+          measLines: [...document.querySelectorAll('#progMeasures svg[data-measure="shape"] path[data-reading]')].map((p) => p.dataset.reading),
+          measBreaks: [...document.querySelectorAll('#progMeasures svg[data-measure="shape"] [data-break]')].map((b) => b.textContent),
+          measTarget: document.querySelector('#progMeasures svg[data-measure="shape"] [data-target]')?.textContent || '',
+          measSummary: document.getElementById('progMeasSummary').textContent,
         }));
       };
       const all = await read('#/progress');
+      check(`P21 the page leads with the raw measurements: a shape-scatter chart in its own unit, above the score charts, with v${V}'s target and its own break where the way of measuring changed`,
+        all.measures.join() === 'shape' && all.measuresFirst && all.measLines.join() === '0,2' && all.measBreaks.join() === 'measured differently from here' &&
+        new RegExp(`target \\(scoring v${V}\\) 13%`).test(all.measTarget) && /lower is better/.test(all.measSummary) && /measured differently from the week of 2026-11-30/.test(all.measSummary),
+        JSON.stringify({ m: all.measures, first: all.measuresFirst, lines: all.measLines, breaks: all.measBreaks, t: all.measTarget, s: all.measSummary }));
       check('P21 one chart per metric present (overall, shape)', all.charts.join() === 'headline,shape', all.charts.join());
       check(`P21 each scoring version is its own line (v0 two points, v${V} two points, v${V} drawn as current)`,
         all.paths.length === 2 && all.paths.every((p) => p.n === 2) && all.paths.find((p) => p.v === String(V))?.current && !all.paths.find((p) => p.v === '0')?.current, JSON.stringify(all.paths));
@@ -2134,13 +2197,13 @@ async function partTwo(overrides = {}, only = null) {
       await page.goto(`${base}/hand.html#/progress`);
       await page.reload();
       await page.waitForFunction(() => document.querySelectorAll('#progCharts svg').length > 0);
-      const charts = await page.evaluate(() => [...document.querySelectorAll('#progCharts svg')].map((svg) => {
+      const charts = await page.evaluate(() => [...document.querySelectorAll('#progMeasures svg, #progCharts svg')].map((svg) => {
         const vb = svg.viewBox.baseVal.width, shown = svg.getBoundingClientRect().width;
         const tick = svg.querySelector('.hd-chart-tick');
         return { vb, shown, px: tick ? tick.getBoundingClientRect().height : 0, host: document.getElementById('progCharts').clientWidth };
       }));
       check('P27 on a phone every chart is drawn at scale 1, as wide as its column (labels at their own size, not shrunk)',
-        charts.length >= 2 && charts.every((c) => Math.abs(c.shown - c.vb) < 1 && c.vb <= c.host && c.vb >= c.host - 1 && c.px >= 9), JSON.stringify(charts[0]));
+        charts.length >= 3 && charts.every((c) => Math.abs(c.shown - c.vb) < 1 && c.vb <= c.host && c.vb >= c.host - 1 && c.px >= 9), JSON.stringify(charts[0]));
       await page.goto(`${base}/hand.html`);
       await page.waitForFunction(() => document.querySelectorAll('.hd-item-title').length > 3);
       const rows = await page.evaluate(() => [...document.querySelectorAll('.hd-lessons .hd-item')].map((a) => ({
@@ -2772,7 +2835,8 @@ const MUTANTS = [
   { id: 'phone-mode-links-the-drill', file: 'hand.js', breaks: ['P30'], from: "  const phone = modeOf(scr.role.role) === 'phone';\n  const t = todayDrill();", to: "  const phone = false;\n  const t = todayDrill();" },
   { id: 'diag-hides-the-segments', file: 'hand.js', breaks: ['P31'], from: "    ['window.viewport.segments', Array.isArray(sg.api) ? sg.api.map(px).join(' | ') : String(sg.api)],", to: "    ['window.viewport.segments', 'not provided']," },
   { id: 'diag-states-an-assumed-rate', file: 'hand.js', breaks: ['P31'], from: "`${rate.hz.toFixed(1)} median of", to: "`${(240).toFixed(1)} median of" },
-  { id: 'progress-ignores-the-lesson-filter', file: 'hand.js', breaks: ['P21'], from: "const series = weeklySeries(attempts, (a) => !sel.value || String(a.drillKey).startsWith(`${sel.value}/`));", to: "const series = weeklySeries(attempts, () => true);" },
+  { id: 'measurements-not-drawn', file: 'hand.js', breaks: ['P21'], from: "MEASURES.filter((k) => meas.measures[k]).map((k) =>", to: "MEASURES.filter(() => false).map((k) =>" },
+  { id: 'progress-ignores-the-lesson-filter', file: 'hand.js', breaks: ['P21'], from: "const pick = (a) => !sel.value || String(a.drillKey).startsWith(`${sel.value}/`);", to: "const pick = () => true;" },
 ];
 
 /* Mutants of hand-score.js, judged by part one's S5. */
@@ -2793,7 +2857,7 @@ const SCORE_MUTANTS = [
   { id: 'turn-read-on-the-whole-stroke', breaks: ['S6 every o-family letter reads one bowl'], from: "const pts = uv.filter((p) => p[1] >= lo && p[1] <= hi);", to: "const pts = uv;" },
   { id: 'bowl-measured-over-the-whole-letter', breaks: ['S6 a g\'s tail'], from: "for (const p of s.uv) if (p[1] >= h.bottom - 0.02 && p[1] <= h.bottom + H + 0.02) {", to: "for (const p of s.uv) {" },
   { id: 'bottom-read-at-every-low-turning-point', breaks: ['S6 e sits on its bottom'], from: "const resting = nearBase.filter((v) => v <= floor + BOTTOM_GROUP);", to: "const resting = nearBase;" },
-  { id: 'scoring-changed-without-a-bump', breaks: ['S7 every pinned drill'], from: "  slant: 5.1,        // degrees", to: "  slant: 5.4,        // degrees" },
+  { id: 'scoring-changed-without-a-bump', breaks: ['S7 every pinned drill'], from: "  slant: 2.5,        // degrees", to: "  slant: 2.7,        // degrees" },
   { id: 'slant-runs-never-split', breaks: ['S9 split runs'], from: "if (dir && sign && sign !== dir) { flush(); run = [pts[i - 1]]; }", to: "" },
   { id: 'slant-corner-is-a-drift', breaks: ['S6 o slant sd'], from: "if (dir && sign && sign !== dir) { flush(); run = [pts[i - 1]]; }", to: "if (run.length > 1 && Math.abs(ang - Math.atan2(Math.abs(run[1][0] - run[0][0]) * Math.sign(run[1][1] - run[0][1] || 1) * Math.sign(run[1][0] - run[0][0] || 1), Math.abs(run[1][1] - run[0][1])) * 180 / Math.PI) > 20) { flush(); run = [pts[i - 1]]; }" },
   { id: 'words-cut-at-every-gap-when-no-break', breaks: ['S11 a noisily spaced tilt'], from: "reps.push(...(asked && Math.abs(a.length - asked) < Math.abs(b.length - asked) ? a : b));", to: "reps.push(...a);" },
@@ -2844,12 +2908,17 @@ const SCORE_MUTANTS = [
   { id: 'import-overwrites-existing', file: 'hand-store.js', breaks: ['S17 re-importing'], from: "if (have.has(a.id)) { skipped++; continue; }", to: "" },
   { id: 'export-names-no-zone', file: 'hand-store.js', breaks: ['S17 the export names the writer'], from: "    timeZone: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch { return null; } })(),\n", to: "" },
   { id: 'a-slope-called-a-collapse', file: 'hand-catalogue.js', breaks: ['S27 paper: a faster-is-worse slope'], from: "verdict: speed.verdict === 'faster-worse' && atNatural ? 'match' : 'diverge',", to: "verdict: speed.verdict === 'faster-worse' ? (atNatural || !kn ? 'match' : 'diverge') : 'diverge'," },
-  { id: 'targets-moved-off-the-ruling', breaks: ['S7 scoring v3'], from: "  baseline: 0.092,   // RMS", to: "  baseline: 0.0923,  // RMS" },
+  { id: 'targets-moved-off-the-ruling', breaks: ['S7 scoring v4'], from: "  baseline: 0.061,   // RMS", to: "  baseline: 0.0606,  // RMS" },
+  { id: 'a-target-bump-starts-a-new-reading', breaks: ['S7 every scoring version 0'], from: "export const READING_OF = { 0: 0, 1: 1, 2: 2, 3: 2, 4: 2 };", to: "export const READING_OF = { 0: 0, 1: 1, 2: 2, 3: 2, 4: 4 };" },
+  { id: 'median-proposed-not-the-best-decile', file: 'hand-catalogue.js', breaks: ['S27 recalibration: the proposed'], from: "proposed: vals.length >= CALIB_MIN && quantile(vals, 0.1) > 0 ? quantile(vals, 0.1) : null,", to: "proposed: vals.length >= CALIB_MIN && md > 0 ? md : null," },
   { id: 'newer-export-read-anyway', file: 'hand-store.js', breaks: ['S17 a newer export'], from: "  if (!(doc.version <= EXPORT_VERSION)) throw new Error(`export version ${doc.version} is newer than this page reads (${EXPORT_VERSION})`);\n", to: "" },
   { id: 'streak-broken-by-an-unfinished-today', file: 'hand-progress.js', breaks: ['S16 today unfinished'], from: "let k = met(today) ? today : dayShift(today, -1);", to: "let k = today;" },
   { id: 'streak-counts-days-below-target', file: 'hand-progress.js', breaks: ['S16 a finished day below'], from: "const met = (k) => (counts[k] || 0) >= target;", to: "const met = (k) => (counts[k] || 0) >= 1;" },
   { id: 'weekly-mean-across-versions', file: 'hand-progress.js', breaks: ['S15 the means are per version'], from: "const v = versionOf(a), w = weekOf(a.createdAt);", to: "const v = 0, w = weekOf(a.createdAt);" },
   { id: 'chart-joins-versions', file: 'hand-progress.js', breaks: ['S15 the chart draws each version'], from: "const pts = byV[v];", to: "const pts = Object.values(byV).flat().sort((p, q) => (p.week < q.week ? -1 : 1));" },
+  { id: 'measures-split-by-version', file: 'hand-progress.js', breaks: ['S15 measurements: v2, v3 and v4'], from: "const r = readingOf(a, table), w = weekOf(a.createdAt), v = versionOf(a);", to: "const r = String(versionOf(a)), w = weekOf(a.createdAt), v = versionOf(a);" },
+  { id: 'measure-chart-plots-scores', file: 'hand-progress.js', breaks: ['S15 measurements are the raw values'], from: "      const x = m && m.value;", to: "      const x = m && m.score;" },
+  { id: 'measure-chart-has-no-target', file: 'hand-progress.js', breaks: ['S15 the measurement chart is one line'], from: "  if (Number.isFinite(target)) {\n    const y = r1(yAt(target));", to: "  if (false) {\n    const y = r1(yAt(target));" },
   { id: 'weeks-start-on-sunday', file: 'hand-progress.js', breaks: ['S15 a week starts on Monday'], from: "const back = (start.getDay() + 6) % 7;", to: "const back = start.getDay();" },
   { id: 'the-canvas-spans-the-fold', file: 'hand-device.js', breaks: ['S25 two segments', 'S25 no canvas ever meets'], from: "canvas: segs[pick], chrome: others[0]", to: "canvas: v, chrome: others[0]" },
   { id: 'the-fallback-writes-on-the-whole-screen', file: 'hand-device.js', breaks: ['S25 no segments on a touch screen'], from: "  if (touch) {", to: "  if (false) {" },

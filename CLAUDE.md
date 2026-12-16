@@ -13262,14 +13262,24 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   counts LOCAL days in `--tz`, else the export's own `timeZone` (exports carry it since Dec 16), else the machine's, and
   says which: on a UTC machine her first evening read as two days. "Collapses at speed" is a match only with a knee at
   or under her word speed. Gate: S27 (eleven mutants) and P32 (one).
-- **SCORING v3 (Eva, Dec 16): the "good" values are HER medians** over her first 68 attempts (one evening, a
-  calibrated iPhone, rescored by v2), rounded to two figures: slant 5.1° (v2 3), x-height 0.15 (0.06), baseline 0.092
-  (0.06), shape 0.16 (0.06), spacing 0.14 (0.12); `GOOD_V2` keeps the old. The WEIGHTS did not move (12 pairs of
-  repeated attempts cannot rank six metrics). Stored v2 attempts are rescored on load (the seam on the charts). S7
-  restates the ruled values (`targets-moved-off-the-ruling`). The isolation checks (S1, S5, S6, S9, S10, S12, S14) size
-  each distortion in v2's units of "good" scaled to v3's (`gscale` / `gname` in the gate; their names give the size
-  written). Her export, the report and the figures: `docs/hand-catalogue-plan.md`.
-
+- **SCORING v4 (Eva, Dec 16, second ruling — "the last time the scale changes"): the "good" values are HER BEST
+  DECILE** (10th percentile) over her first 68 attempts, two figures: slant 2.5° (v3 5.1), x-height 0.12 (0.15),
+  baseline 0.061 (0.092), shape 0.13 (0.16), spacing 0.025 (0.14; rests on n 15). Her median attempt scores 62 (v3 80).
+  `GOOD_V3` / `GOOD_V2` keep the old; the WEIGHTS did not move. **Re-anchoring as she improves is a deliberate bump,
+  never automatic** (the catalogue PROPOSES her best decile; nothing applies it). S7 restates the ruled values
+  (`targets-moved-off-the-ruling`). The isolation checks size each distortion in v2's units of "good" scaled to the
+  current one (`gscale` / `gname`); S12's slant isolation no longer holds spacing (a word's slant moves its letters'
+  centres, which spacing's 0.025 reads — k's precedent). v3 (the medians) is history: its pins stay.
+- **READING: each scoring version names the measurement DEFINITION it reads** (`READING_OF`, `READING_VERSION` in
+  hand-score.js; v2–v4 share reading 2). A bump that only moves a target or a weight keeps the reading; one that changes
+  a reader starts a new one. S7 holds every pinned raw value equal across versions that share a reading (342 pairs);
+  `a-target-bump-starts-a-new-reading` is its mutant. **Add the new version to `READING_OF` with every bump.**
+- **THE PROGRESS PAGE LEADS WITH RAW MEASUREMENTS** (`weeklyMeasures`, `measureChartSvg`): shape scatter, slant
+  spread (°), x-height spread (CV), baseline drift (xh), spacing (CV), signature duration (CV), each in its own unit,
+  lower is better, the current target a labelled dashed line, segmented by READING (so a target change never breaks
+  the line), a break and a seam only where the way of measuring changed. Score charts follow, per version, unchanged.
+  Construction has no raw measurement (a count of builds): scores only. S15 / P21 / P27, four mutants. The pass mark
+  stays 60 (Eva: set it later from the v4 distribution).
 ## `/knitting-machines` — Field Notes No. 10, "Needle by Needle" (pointer only)
 
 How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`, `knitting-machines.js` for sections
