@@ -368,8 +368,12 @@ if (GEOMETRY.LAYER_RING_FLOOR_MM !== LAYER_RING_FLOOR_MM_RULED) throw new Error(
             area rule at the ASKED sheet (R0 goes as sqrt(sheet), so on an
             export-floored thin sheet it is R0 x sqrt(asked / built)).
      GROW   the hub grows to the widest owned ring or owned-width ring past 1.
-     PUSH   where an owned RING grew it, every other layer owning no ring moves
-            out by the growth (factor + g - 1); one owning a ring is HELD. */
+     PUSH   where an owned RING grew it, EVERY other layer moves out by the
+            growth (factor + g - 1), one owning a ring included (Dec 16, a);
+            nothing is held.
+     GAP    the grower stands at least one ring floor (`FLOOR / R0live`, the
+            floor's own fraction) outside the outermost pushed layer, moving
+            out to it if it must (Dec 16, c). */
 /* A LAYER'S OWN WIDTH, RESTATED from the row's `@scopes` (the global plus the
    layer's offset, clamped to the control's own bounds) or null — Z3's and the
    ring plan's one statement of it */
@@ -390,26 +394,43 @@ export function layerRingPlanRestated(row, ui, m, widths) {
     const ownW = widths ? widths[L] : null;
     const fDerived = L === 0 ? 1 : ownW === null ? Math.pow(ls, L) : ownW / W;
     const o = ownedRingRestated(row, ui, L);
-    const own = o ? { asked: o.asked, ranged: o.built, floored: o.built < floorFactor, built: o.built < floorFactor ? floorFactor : o.built } : null;
-    layers.push({ ownW, fDerived, own, f: own ? own.built : fDerived, pushed: false, pushHeld: false });
+    const own = o ? { asked: o.asked, ranged: o.built, floored: o.built < floorFactor, built: o.built < floorFactor ? floorFactor : o.built, pushed: false, gapped: false } : null;
+    layers.push({ ownW, fDerived, own, f: own ? own.built : fDerived, pushed: false });
   }
   let grow = null;
   layers.forEach((q, L) => { if ((q.ownW !== null || q.own) && q.f > (grow ? grow.f : 1)) grow = { f: q.f, L, by: q.own ? 'ring' : 'width' }; });
-  if (grow && grow.by === 'ring') layers.forEach((q, L) => {
-    if (L === grow.L) return;
-    if (q.own) { q.pushHeld = true; return; }
-    q.pushed = true; q.f = q.f + (grow.f - 1);
-  });
-  return { R0, floorFactor, floorMm: LAYER_RING_FLOOR_MM_RULED, grow, layers, hub: grow ? R0 * grow.f : R0 };
+  let gap = null;
+  if (grow && grow.by === 'ring') {
+    const asked = grow.f;
+    let outer = -1;
+    layers.forEach((q, L) => {
+      if (L === grow.L) return;
+      q.pushed = true; q.f = q.f + (asked - 1);
+      if (q.own) { q.own.pushed = true; q.own.built = q.f; }
+      if (outer < 0 || q.f > layers[outer].f) outer = L;
+    });
+    if (outer >= 0 && grow.f < layers[outer].f + floorFactor) {
+      const g = layers[grow.L];
+      gap = { from: asked, to: layers[outer].f + floorFactor, outer };
+      g.f = gap.to; g.own.built = gap.to; g.own.gapped = true; grow.f = gap.to;
+    }
+  }
+  return { R0, floorFactor, floorMm: LAYER_RING_FLOOR_MM_RULED, grow, gap, layers, hub: grow ? R0 * grow.f : R0 };
 }
 /* LR — THE RING PLAN AGAINST THE BUILD (Dec 14; rides in Z3, and
    tools/verify-bloom-layer-ring.mjs is its must-fail). Pure.
      LR0  the record: an owned ring's asked / built / floored as restated
      LR1  THE FLOOR: every owned ring stands at or over the floor, and one
           asked under it stands AT it (1e-9 mm)
-     LR2  THE PUSH: each layer's `pushed` / `pushHeld` is the restated one, both ways
+     LR2  THE PUSH: each layer's `pushed` (and an owned ring's `ownRing.pushed`)
+          is the restated one, both ways — every non-grower layer under a
+          ring-grown hub, owned or not (Dec 16), and none otherwise
      LR3  every ring's radius is R0 x its restated final factor
-     LR4  the hub is R0 x the restated growth, and the record names that layer */
+     LR4  the hub is R0 x the restated growth, and the record names that layer
+     LR6  THE GAP (Dec 16): under a ring-grown hub the grower's ring stands at
+          least one ring floor (the floor's fraction x R0) outside every other
+          ring, read off the RING RADII; and `ownRing.gapped` is told iff the
+          restated plan moved the grower out */
 export function layerRingClauses(m, ui, row, widths) {
   const bad = [];
   if (m.continuousMode || m.sphereMode || m.headAbsent) return bad;
@@ -421,14 +442,20 @@ export function layerRingClauses(m, ui, row, widths) {
     if (rec) {
       if (rec.asked !== q.own.asked) bad.push(`LR0: ring ${L} reports its own ring asked ${rec.asked}, the row asks ${q.own.asked}`);
       if ((rec.floored === true) !== q.own.floored) bad.push(`LR1: ring ${L} asks ${q.own.asked} of the hub ring against a floor of ${P.floorFactor.toFixed(4)} (${P.floorMm} mm on R0 ${P.R0.toFixed(3)}): restated ${q.own.floored ? 'FLOORED' : 'not floored'}, the record says ${rec.floored === true ? 'floored' : 'not floored'}`);
-      if (!q.own.floored && rec.built !== q.own.ranged) bad.push(`LR0: ring ${L} reports its own ring built ${rec.built}, restated ${q.own.ranged} (the range ${LAYER_RING_RANGE_RULED.join('-')})`);
+      if (!q.own.floored && !q.own.pushed && !q.own.gapped && rec.built !== q.own.ranged) bad.push(`LR0: ring ${L} reports its own ring built ${rec.built}, restated ${q.own.ranged} (the range ${LAYER_RING_RANGE_RULED.join('-')})`);
+      if ((q.own.pushed || q.own.gapped) && !near(rec.built * P.R0, q.own.built * P.R0)) bad.push(`LR0: ring ${L} reports its own ring built ${rec.built}, restated ${q.own.built} (${q.own.pushed ? 'pushed with the rim' : 'the grower moved out by the gap'})`);
+      if (!!rec.pushed !== q.own.pushed) bad.push(`LR2: ring ${L} owns its ring and ${rec.pushed ? 'says it was PUSHED' : 'says nothing of a push'}, restated ${q.own.pushed ? 'pushed with the rim (an owned ring is pushed too, Dec 16)' : 'not pushed'}`);
+      if (!!rec.gapped !== q.own.gapped) bad.push(`LR6: ring ${L} ${rec.gapped ? 'says the grower moved out by the gap' : 'says nothing of a gap'}, restated ${q.own.gapped ? `moved out ${P.gap.from} -> ${P.gap.to} to stand one ring floor outside layer ${P.gap.outer + 1}` : 'no gap needed'}`);
       if (!(r.radius >= P.floorMm - 1e-9)) bad.push(`LR1: ring ${L} is OWNED and stands at ${r.radius} mm, under the ${P.floorMm} mm floor (its feet cross the axis or the ring is narrower than a foot)`);
-      if (q.own.floored && !(Math.abs(r.radius - P.floorMm * (P.R0 / (P.floorMm / P.floorFactor))) <= 1e-9)) bad.push(`LR1: ring ${L} asked under the floor and stands at ${r.radius} mm, not at the floor's ${P.floorMm * (P.R0 / (P.floorMm / P.floorFactor))}`);
+      if (q.own.floored && !q.own.pushed && !(Math.abs(r.radius - P.floorMm * (P.R0 / (P.floorMm / P.floorFactor))) <= 1e-9)) bad.push(`LR1: ring ${L} asked under the floor and stands at ${r.radius} mm, not at the floor's ${P.floorMm * (P.R0 / (P.floorMm / P.floorFactor))}`);
     }
-    if ((r.pushed != null) !== q.pushed) bad.push(`LR2: ring ${L} ${r.pushed ? 'was PUSHED out with the rim' : 'was not pushed'}, restated ${q.pushed ? `pushed (layer ${P.grow.L + 1}'s owned ring grew the hub ${P.grow.f}x and this layer owns no ring)` : `not pushed (${P.grow ? (P.grow.by === 'width' ? 'the hub grew for an owned WIDTH' : L === P.grow.L ? 'this layer grew the hub' : 'this layer owns its ring') : 'no hub growth'})`}`);
-    if ((r.pushHeld === true) !== q.pushHeld) bad.push(`LR2: ring ${L} reports pushHeld ${r.pushHeld === true}, restated ${q.pushHeld}`);
-    if (!(q.own && q.own.floored) && !near(r.radius, P.R0 * q.f)) bad.push(`LR3: ring ${L} sits at ${r.radius} mm, restated R0 ${P.R0} x ${q.f} = ${P.R0 * q.f}${q.pushed ? ' (pushed with the rim)' : ''}`);
+    if ((r.pushed != null) !== q.pushed) bad.push(`LR2: ring ${L} ${r.pushed ? 'was PUSHED out with the rim' : 'was not pushed'}, restated ${q.pushed ? `pushed (layer ${P.grow.L + 1}'s owned ring grew the hub)` : `not pushed (${P.grow ? (P.grow.by === 'width' ? 'the hub grew for an owned WIDTH' : 'this layer grew the hub') : 'no hub growth'})`}`);
+    if (!(q.own && q.own.floored && !q.own.pushed) && !near(r.radius, P.R0 * q.f)) bad.push(`LR3: ring ${L} sits at ${r.radius} mm, restated R0 ${P.R0} x ${q.f} = ${P.R0 * q.f}${q.pushed ? ' (pushed with the rim)' : ''}`);
   });
+  if (P.grow && P.grow.by === 'ring') {
+    const rg = m.rings[P.grow.L].radius, gapMm = P.floorFactor * P.R0;
+    m.rings.forEach((r, L) => { if (L !== P.grow.L && !(rg - r.radius >= gapMm - 1e-9)) bad.push(`LR6: ring ${L} stands at ${r.radius} mm, ${(rg - r.radius).toFixed(4)} mm inside the grower's ring ${rg} mm — under the ${gapMm.toFixed(4)} mm gap (one ring floor): two whorls on one ring`); });
+  }
   if (!near(m.hubRadius, P.hub)) bad.push(`LR4: the hub's radius is ${m.hubRadius} mm, restated ${P.hub} (${P.grow ? `R0 ${P.R0} x layer ${P.grow.L + 1}'s ${P.grow.f}` : 'R0, nothing past it'})`);
   const g = m.hubGrowth || null;
   if ((g !== null) !== (P.grow !== null)) bad.push(`LR4: the hub reports ${g ? `growing for layer ${g.layer + 1}` : 'no growth'}, restated ${P.grow ? `layer ${P.grow.L + 1} grows it ${P.grow.f}x` : 'none'}`);
@@ -5108,10 +5135,12 @@ export async function junctionAssertions(page, row) {
        to IT (the clause below, with layer 0 as the layer named) */
     const own0 = L === 0 && !sphere ? ownedRingRestated(row, ui0, 0) : null;
     if (own0 && own0.built < 1 && !(r.radius < hub.radius)) bad.push(`J2: layer 1 owns ring ${own0.built} of the hub ring, yet ring 0 is at ${r.radius} against a hub of ${hub.radius}`);
-    /* Dec 14: where an owned RING grew the hub, an unowned layer 1 is PUSHED
-       out with the rim and sits ON the grown one (LR2 / LR3 restate it) */
-    const pushed0 = !sphere && grownBy && grownBy.by === 'ring' && grownBy.layer !== 0 && !own0;
-    if (L === 0 && pushed0 && r.radius !== hub.radius) bad.push(`J2: an owned ring grew the hub and layer 1 owns none, so it rides the rim — yet ring 0 is at ${r.radius} against a hub of ${hub.radius}`);
+    /* Dec 14 / Dec 16: where an owned RING grew the hub, layer 1 is PUSHED out
+       with the rim (owned or not) and the grower keeps one ring floor outside
+       it, so ring 0 sits strictly INSIDE the grown rim (LR2 / LR3 / LR6
+       restate where) */
+    const pushed0 = !sphere && grownBy && grownBy.by === 'ring' && grownBy.layer !== 0;
+    if (L === 0 && pushed0 && !(r.radius < hub.radius)) bad.push(`J2: an owned ring grew the hub and layer 1 was pushed with the rim, so it stands inside it by the gap — yet ring 0 is at ${r.radius} against a hub of ${hub.radius} (two whorls on one ring)`);
     if (L === 0 && !sphere && !grownBy && !own0 && r.radius !== hub.radius) {
       bad.push(`J2: ring 0 radius ${r.radius} is not the hub radius ${hub.radius} — they are one quantity and something has produced a second`);
     }

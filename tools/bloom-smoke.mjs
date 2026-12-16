@@ -2069,7 +2069,7 @@ export const SMOKE_BLOCKS = [
       { label: 'LAYER RING: RADIAL x 3 — layer 3 owns 0.40 of the hub ring',
         path: "Z3 ring 3 at R0 x its own 0.40, restated from the row's @scopes, the record's asked / built both ways, Z2 an entry owning only a ring reaches no petal" },
       { label: 'LAYER RING: hub growth — layer 3 owns 1.30 (the HUB GROWS to it; layers 1 and 2 keep their places, told)',
-        path: "Z3 the hub grown to layer 3's own 1.30 and the growth record naming it, J2 the rim's identity with ring 3, LR2 layers 1 and 2 PUSHED out with the rim (Dec 14 — the label's 'keep their places' is the superseded ruling's), LR3 each at R0 x its pushed factor, LR4 the hub and the layer the growth names" },
+        path: "Z3 the hub grown to layer 3's own 1.30 and the growth record naming it, J2 the rim's identity with ring 3, LR2 layers 1 and 2 PUSHED out with the rim (Dec 14 — the label's 'keep their places' is the superseded ruling's), LR3 each at R0 x its pushed factor, LR4 the hub and the layer the growth names, LR6 the grower one ring floor (1.6 mm) outside the pushed layer 1, which landed on the asked 1.30 (Dec 16 — the grower moved out, told)" },
       { label: "LAYER RING: the range's minimum — layer 3 owns 0.10",
         path: "LR1 the ring asked 0.10 built AT the derived floor (1.60 mm, 0.121 of this R0) and the record saying FLOORED, LR0 the record's asked value" },
       { label: 'LAYER RING: layer 1 owns 0.80 (the outer whorl inside the rim)',

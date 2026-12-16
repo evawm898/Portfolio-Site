@@ -1916,11 +1916,12 @@ function layerRingFmt(v, ui, shown) {
     t += ` — ${p.name}'s OWN ring`;
     if (p.own.floored) t += ` · asked ${Number(p.own.asked).toFixed(2)}x, built ${p.own.built.toFixed(3)}x (FLOORED: the smallest ring this layer's feet fit is ${p.own.floorMm.toFixed(2)} mm — under it they cross the axis or the ring is narrower than a foot)`;
     if (p.own.clamped) t += p.own.floored ? '' : ` · asked ${Number(p.own.asked).toFixed(2)}x, built ${p.own.built.toFixed(2)}x (CLAMPED to ${LAYER_RING_RANGE[0].toFixed(2)}-${LAYER_RING_RANGE[1].toFixed(2)})`;
+    if (p.own.pushed) t += ` · asked ${Number(p.own.asked).toFixed(2)}x, built ${p.own.built.toFixed(2)}x (PUSHED OUT WITH THE RIM ${p.own.pushed.from.toFixed(2)}x -> ${p.own.pushed.to.toFixed(2)}x: another layer's ring grew the hub)`;
+    if (p.own.gapped) t += ` · asked ${Number(p.own.asked).toFixed(2)}x, built ${p.own.built.toFixed(2)}x (moved out ${p.own.gapped.from.toFixed(2)}x -> ${p.own.gapped.to.toFixed(2)}x to keep a ${p.own.gapped.gapMm.toFixed(2)} mm gap, one ring floor, outside layer ${p.own.gapped.nearestLayer + 1})`;
   } else {
     t += ` — DERIVED (${p.ownWidth ? 'from its own width' : p.layer === 0 ? 'the rim' : 'the Shrink ramp'})${p.derived < LAYER_RING_RANGE[0] ? ` · under the slider's ${LAYER_RING_RANGE[0].toFixed(2)}, which cannot show it` : ''}; drag to give ${p.name} its own`;
     if (p.pushed) t += ` · moved OUT WITH THE RIM (${p.pushed.from.toFixed(2)}x -> ${p.pushed.to.toFixed(2)}x): another layer's ring grew the hub`;
   }
-  if (p.pushHeld) t += ' · another layer\'s ring grew the hub past this one; it owns its ring, so it stays where it was asked';
   if (p.grew) t += ` · the HUB GREW ${p.grew.fromMm.toFixed(2)} -> ${p.grew.toMm.toFixed(2)} mm to fit it`;
   return t;
 }

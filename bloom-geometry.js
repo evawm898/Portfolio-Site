@@ -1946,12 +1946,20 @@ export const SCOPE_LAYER_OWNED = Object.freeze(['petalLength', 'petalWidth', 'pe
      A DERIVED ring (the ramp's, or an owned width's) is NOT floored: the
      depth ruling of Sep 3 stands, those are reported, never clamped.
      OTHER LAYERS ARE PUSHED OUT WITH THE RIM — where an owned RING grows the
-     hub, every other layer that owns no ring of its own moves out by the
-     growth, keeping its own spacing from the rim (`ring.pushed`). This
-     supersedes the Nov 5-6 "no shift" only there. A layer that OWNS its ring
-     is NOT pushed (`ring.pushHeld`): what an owned ring inside a grown hub
-     should do is an open question for Eva, not decided here. A hub grown by
-     an owned WIDTH (Oct 16) pushes nothing: that ruling is unchanged.
+     hub, every other layer moves out by the growth, keeping its own spacing
+     from the rim (`ring.pushed`). This supersedes the Nov 5-6 "no shift" only
+     there. A hub grown by an owned WIDTH (Oct 16) pushes nothing: that ruling
+     is unchanged.
+   RULED (Eva, Dec 16, from docs/img/layer-ring-extremes-built.png):
+     a. A layer that OWNS its ring is pushed too (Dec 14 held it inside the
+        grown hub): its owned value is the asked one, the pushed one is built,
+        both told (`ownRing.pushed`); the slider keeps what was asked.
+     b. Every pushed layer moves by the growth, deeper ones included.
+     c. A pushed layer never lands on the grower's own ring: the grower keeps
+        ONE RING FLOOR (`LAYER_RING_FLOOR_MM`, as the floor's own fraction)
+        outside the nearest pushed layer, moving out to it if it must
+        (`ownRing.gapped`, `hub.growth.gapped`, told).
+     d. The slider's minimum stays 0.10.
    =================================================================== */
 export const LAYER_RING_RANGE = Object.freeze([0.10, 2.00]);
 export const LAYER_RING_STEP = 0.01;
@@ -2801,26 +2809,54 @@ export function footRing(state, acc, opts = {}) {
   /* #495: an OWNED RING past 1 grows the hub too, layer 1's included — the same
      ruling, a second way to ask for a ring past the rim */
   for (let k = 0; k < raw.length; k++) if ((raw[k].ownWidth !== null || raw[k].ownRing !== null) && raw[k].ringFactor > growFactor) { growFactor = raw[k].ringFactor; growLayer = k; }
-  const Rhub = growLayer >= 0 ? R0 * growFactor : R0;
-  const hubGrowth = growLayer >= 0 ? { layer: growLayer, factor: growFactor, fromMm: R0, toMm: Rhub, byMm: Rhub - R0, by: raw[growLayer].ownRing !== null ? 'ring' : 'width' } : null;
-  /* THE PUSH (Eva's ruling, Dec 14): an owned RING that grew the hub carries
-     every other layer out with the rim — each keeps its own spacing from it,
-     `R0 x (1 - f)`, so its factor rises by the growth, `f + (g - 1)`: a layer
-     that stood ON the old rim stands on the new one (`1 + (g - 1)` is `g`
-     exactly for g in [1, 2]), a deeper one the same distance inside. ONLY a
-     layer that owns no ring of its own: one that does is held where it asked
-     (`pushHeld`, told — Eva's open question). A hub grown by an owned WIDTH
-     pushes nothing (the Oct 16 ruling, unchanged). With no ring-grown hub no
-     product is formed and every factor is the double it was. */
-  if (hubGrowth && hubGrowth.by === 'ring') {
+  /* THE PUSH (Eva's rulings of Dec 14 and Dec 16): an owned RING that grew the
+     hub carries EVERY other layer out with the rim — each keeps its own
+     spacing from it, `R0 x (1 - f)`, so its factor rises by the growth,
+     `f + (g - 1)`. A deeper layer moves by the same growth (spacing as built,
+     Dec 16 ruling b). A layer that OWNS its ring is pushed too (Dec 16 ruling
+     a, superseding Dec 14's hold): its owned value is the ASKED one, the
+     pushed one is what is built, both told (`ownRing.pushed`; the slider keeps
+     the asked value). A hub grown by an owned WIDTH pushes nothing (the Oct 16
+     ruling, unchanged). With no ring-grown hub no product is formed and every
+     factor is the double it was. */
+  let gapped = null;
+  if (growLayer >= 0 && raw[growLayer].ownRing !== null) {
     const shift = growFactor - 1;
+    let nearest = -1;
     raw.forEach((p, k) => {
       if (k === growLayer) return;
-      if (p.ownRing !== null) { p.pushHeld = true; return; }
-      p.pushed = { from: p.ringFactor, to: p.ringFactor + shift, byMm: R0 * shift };
-      p.ringFactor = p.ringFactor + shift;
+      const from = p.ringFactor, to = from + shift;
+      p.pushed = { from, to, byMm: R0 * shift };
+      p.ringFactor = to;
+      if (p.ownRing !== null) p.ownRing = { ...p.ownRing, built: to, pushed: { from, to } };
+      if (nearest < 0 || to > raw[nearest].ringFactor) nearest = k;
     });
+    /* THE GROWER KEEPS A GAP (Eva's ruling c, Dec 16): a pushed layer may not
+       land on the grower's own ring (a layer that stood ON the old rim lands
+       exactly on the asked grower ring, `1 + (g - 1)` = g — two whorls on one
+       ring). So the grower stands at least ONE RING FLOOR outside the nearest
+       pushed layer: `LAYER_RING_FLOOR_MM`, the smallest footprint a foot has
+       along the radius (it is at least FOOT_MIN_WIDTH_MM across and runs
+       inward at least FOOT_OVERHANG_MIN_MM — the same length that bounds an
+       owned ring from the axis), taken as the floor's own FRACTION of the
+       live sheet's R0 (`ringFloorFactor`), so the gap is one fraction in both
+       modes and decides the same topology in each. The grower moves out to it
+       and the hub with it, told (`ownRing.gapped`, asked vs built). Where the
+       nearest pushed layer already stands that far inside, nothing moves, by
+       branch. */
+    if (nearest >= 0) {
+      const need = raw[nearest].ringFactor + ringFloorFactor;
+      if (growFactor < need) {
+        const g0 = raw[growLayer];
+        gapped = { askedFactor: growFactor, builtFactor: need, gapFactor: ringFloorFactor, gapMm: LAYER_RING_FLOOR_MM, nearestLayer: nearest };
+        g0.ownRing = { ...g0.ownRing, built: need, gapped: { from: growFactor, to: need, gapFactor: ringFloorFactor, gapMm: LAYER_RING_FLOOR_MM, nearestLayer: nearest } };
+        g0.ringFactor = need;
+        growFactor = need;
+      }
+    }
   }
+  const Rhub = growLayer >= 0 ? R0 * growFactor : R0;
+  const hubGrowth = growLayer >= 0 ? { layer: growLayer, factor: growFactor, fromMm: R0, toMm: Rhub, byMm: Rhub - R0, by: raw[growLayer].ownRing !== null ? 'ring' : 'width', gapped } : null;
   /* ===================================================================
      THE DOME (Sep 4) — a spherical cap through the rim (Rhub, z = 0 — R0
      itself unless the hub grew for an owned ring) rising H = headRise * Rhub
@@ -3103,10 +3139,11 @@ export function footRing(state, acc, opts = {}) {
          or its width's), and the ring it OWNS — `{ asked, built, clamped }`,
          fractions of R0 — or null */
       derivedRingFactor: p.derivedRingFactor, ownRing: p.ownRing,
-      /* Dec 14: where an owned ring grew the hub — this layer carried out with
-         the rim (`{ from, to, byMm }`, factors of R0), or HELD because it owns
-         its own ring; and the floor every owned ring is held to */
-      pushed: p.pushed || null, pushHeld: p.pushHeld === true, ringFloorFactor,
+      /* Dec 14 / Dec 16: where an owned ring grew the hub — this layer carried
+         out with the rim (`{ from, to, byMm }`, factors of R0; an owned ring is
+         carried too and says so on `ownRing.pushed`); and the floor every owned
+         ring is held to (also the gap the grower keeps, `hub.growth.gapped`) */
+      pushed: p.pushed || null, ringFloorFactor,
       authoredWidth: p.authoredWidth,
       widthClamped: p.authoredWidth < FOOT_MIN_WIDTH_MM,
       /* THE CEILING TWIN (Eva, Sep 1). The floor has been reported since the

@@ -1,6 +1,8 @@
 # Bloom: the layer ring's derived floor and the push with the rim (Dec 14–15)
 
 Eva's rulings of Dec 14, from `docs/img/layer-ring-extremes.png`. Base: `d2038e3`.
+**Dec 16: §9–§13 below supersede the hold of owned rings (§1 row c, §3 "Not pushed") and the two-whorls-on-one-ring
+consequence (§3); the sheet now shows the Dec 16 build.**
 The as-built sheet is `docs/img/layer-ring-extremes-built.png`
 (`node tools/shot-bloom-layer-ring-extremes.mjs <png>`), laid out as the Dec 14 sheet.
 
@@ -171,3 +173,96 @@ Not run locally: the full matrix on either STL gate, the full apex sweep, the fu
    growth, deeper ones included. The alternative moves only a layer that stood on the old rim.
 4. **Two whorls on one ring.** A pushed outer layer lands on the grower's ring (lotus 1.50).
    Accept, or keep the grower a set distance outside?
+
+---
+
+# Follow-up (Dec 16): owned rings pushed, the grower's gap
+
+Eva's rulings of Dec 16, from `docs/img/layer-ring-extremes-built.png` (questions 1–4 above). Base: `67ad481`.
+The sheet is re-rendered in the same layout (`node tools/shot-bloom-layer-ring-extremes.mjs <png>`); each cell now
+labels the pushed layers (owned and not) and the gap.
+
+## 9. What was ruled, and what is built
+
+| Ruling | Built |
+|---|---|
+| a. A layer that OWNS its ring is pushed by the growth too, told asked vs built, the slider keeping the asked value | Yes: `f + (g − 1)` on its owned value; `ownRing.pushed { from, to }`; `ownRing.built` is the pushed value; the slider shows `asked` |
+| b. Every pushed layer moves by the growth, deeper ones included | Unchanged (it was already built this way) |
+| c. A pushed layer never lands on the grower's ring; the grower keeps a gap outside the nearest pushed layer, derived | Yes: one ring floor (§10); `ownRing.gapped`, `hub.growth.gapped` |
+| d. The slider minimum stays 0.10 | Unchanged |
+
+`pushHeld` is gone from the record, the read-outs and the tools.
+
+## 10. The gap
+
+**Derived from:** `LAYER_RING_FLOOR_MM` (1.60 mm), taken as the floor's own fraction of the live sheet's R0
+(`ringFloorFactor`, the same number the ring floor uses).
+
+**Why that length:** it is the smallest footprint a foot has along the radius. A foot is at least
+`FOOT_MIN_WIDTH_MM` (1.6 mm) across and runs inward at least `FOOT_OVERHANG_MIN_MM` (1.5 mm). The same length
+already bounds an owned ring from the axis. Two rings closer than one smallest foot cannot be read as two whorls.
+It is the smallest gap the existing geometry names, so it moves the grower as little as the ruling allows.
+Taking it as a fraction of the live R0 makes it one number in both modes, like the floor.
+
+**The alternative it was weighed against:** the layers' own spacing (the grower one more whorl-step outside the
+outermost pushed layer). On the lotus at 1.50 that is 0.34 of R0 (5.5 mm), against the floor's 0.099 (1.6 mm).
+It moves the hub much further, which is a look decision, so it was not taken (question 5).
+
+**How it is placed:** after the push, if the grower stands less than one floor outside the outermost pushed
+layer, the grower moves out to exactly that, and the hub with it. Otherwise nothing moves, by branch.
+A layer that stood on the old rim always lands on the asked grower ring (`1 + (g − 1) = g`), so the gap binds
+whenever an owned ring grows the hub and layer 1 is not the grower.
+
+| State | Dec 15 (mm) | Built (mm) |
+|---|---|---|
+| 3 default layers, layer 3 owns 1.30 | 17.20 / 13.50 / **17.20** | 17.20 / 13.50 / **18.80**, hub 18.80 |
+| 3 default layers, layer 2 owns 2.00 | 26.47 / **26.47** / 20.09 | 26.47 / **28.07** / 20.09, hub 28.07 |
+| 3 default layers, layer 1 owns 1.25 | 16.54 / 12.84 / 10.17 | unchanged (layer 2 is 3.7 mm inside, more than one floor) |
+| Lotus v12, layer 2 asks 1.50 | 24.17 / **24.17** / 10.64 (held) / 8.86 (held) | 24.17 / **25.77** / **18.70** / **16.92** (pushed), hub 25.77 |
+| Lotus v12, layer 2 asks 2.00 | 32.23 / 32.23 / 10.64 / 8.86 | 32.23 / **33.83** / **26.75** / **24.98** |
+
+**A consequence, flagged:** the grower can be built past the slider's 2.00 maximum (2.12 on three default
+layers, 2.10 on the lotus) because the gap is added to an asked 2.00. The read-out says asked vs built.
+Question 6.
+
+## 11. Byte moves
+
+Measured before the change on `main` (`67ad481`), over every phase96 row that names `layerRing`: five rows have a
+ring-grown hub, and in all five the other layers own no ring. So ruling (a) moves no phase96 row. Ruling (c)
+moves four of them (layer 1 lands on the grower in each); `layer 1 owns 1.25` holds.
+
+| Row | Dec 15 | Built |
+|---|---|---|
+| `… the range's maximum — layer 2 owns 2.00 …` | hub 26.47 | hub 28.07 (grower +1.60 mm) |
+| `… hub growth — layer 3 owns 1.30 …` | hub 17.20 | hub 18.80 |
+| `… hub growth on a dome — rise 0.25 x layer 3 owns 1.30 …` | hub 17.20 | hub 18.80 |
+| `… asked PAST the range — layer 3 asks 2.60 …` | hub 26.47 | hub 28.07 |
+
+All four already moved under #633 (`ring-floor-push`), so against the phase96 base (`0458880`) the moved set is
+the same six rows as before. The new entry `ring-push-owned-gap` in `FROZEN_BYTE_MOVERS.phase96` names why the
+four move again; its predicate reads the BASE tree's records (a ring-grown hub with another owned ring, or a layer
+that the push would put within one floor of the grower). Triangle counts are unchanged.
+
+## 12. Gates
+
+- **LR clauses** (harness): the plan pushes every non-grower layer and applies the gap. LR0 checks a pushed or
+  gapped owned ring's built value; LR2 checks `ownRing.pushed` both ways; **LR6** (new) reads the ring RADII: under
+  a ring-grown hub the grower stands at least one floor outside every other ring, and `ownRing.gapped` is told iff
+  the restated plan moved the grower. J2 now wants a pushed layer 1 strictly inside the grown rim.
+- **`tools/verify-bloom-layer-ring.mjs --control`**: 13 states clean in both modes; 10 mutants, each witnessed on
+  its mutated module and firing exactly the clauses it names. New: `an-owned-layer-is-held-inside-the-hub`
+  (LR0, LR2, LR3), `two-whorls-on-one-ring` (LR0, LR3, LR4, LR6), `a-layer-is-pushed-with-no-hub-growth`
+  (LR1, LR2, LR3), `the-gap-is-typed` (LR0, LR3, LR4, LR6). Retired: `a-layer-that-owns-its-ring-is-pushed`
+  (it is now the law).
+- **Panel route (as)**: at 1.30 the hub is R0 × 1.30 + 1.60 mm, told on both read-outs, the slider keeping 1.30;
+  an owned 0.60 under it is pushed to 0.90, told, the slider keeping 0.60. Three new mutants (a pushed / gapped
+  ring showing its built value, an owned push never told, the gap never told), each with a completeness flag.
+  The two Dec 14 floor mutants had no flag; they have one now.
+
+## 13. Questions for Eva
+
+5. **The gap's size.** Built: one ring floor (1.60 mm on a printable sheet). Alternative: the layers' own spacing
+   (5.5 mm on the lotus at 1.50). Look at the lotus cells on the sheet.
+6. **A grower past 2.00.** An asked 2.00 builds 2.10–2.12 once the gap is added. Options: (a) accept, told;
+   (b) hold the grower at 2.00 and stop the pushed layers short by the gap instead (breaks "every layer moves by
+   the growth").

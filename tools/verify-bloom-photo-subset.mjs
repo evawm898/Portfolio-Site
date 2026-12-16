@@ -672,7 +672,13 @@ async function validate(page, port, text, name, dirtyOver = null) {
            layer's feet fit) is built AT the floor and told on the read-out
            (TOLD: FLOORED) — the record says so, and the built ring is then the
            floor's, above what was asked */
-        if (r.ownRing && r.ownRing.asked === v && r.ownRing.floored === true && r.ownRing.built > want && r.ownRing.built === r.ownRing.floorFactor) continue;
+        if (r.ownRing && r.ownRing.asked === v && r.ownRing.floored === true && !r.ownRing.pushed && r.ownRing.built > want && r.ownRing.built === r.ownRing.floorFactor) continue;
+        /* Dec 16: under a hub another owned ring grew, an owned ring is PUSHED
+           with the rim (built = pushed.to, from the ranged — or floored — value),
+           and the grower moves out by the gap (built = gapped.to, from the
+           ranged value) — both told on the LAYER RINGS line */
+        if (r.ownRing && r.ownRing.asked === v && r.ownRing.pushed && r.ownRing.pushed.from === (r.ownRing.floored ? r.ownRing.floorFactor : want) && r.ownRing.built === r.ownRing.pushed.to) continue;
+        if (r.ownRing && r.ownRing.asked === v && r.ownRing.gapped && r.ownRing.gapped.from === want && r.ownRing.built === r.ownRing.gapped.to) continue;
         if (!r.ownRing || r.ownRing.asked !== v || r.ownRing.built !== want) bad9.push(`layer ${layer}: the file asks ${v} (built ${want}), footRing() ${r.ownRing ? `asked ${r.ownRing.asked}, built ${r.ownRing.built}` : 'owns no ring — the derived ring was built'}`);
       }
       for (const r of after.rings) if (r.ownRing && !asked.has(r.index)) bad9.push(`layer ${r.index}: footRing() built an owned ring ${r.ownRing.built} the file does not name`);
