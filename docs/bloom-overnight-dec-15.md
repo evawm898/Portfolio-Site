@@ -129,3 +129,5 @@ Three hits, three resumes so far.
 
 
 - 21:30 UTC — item 2 (#635): first CI run failed `preflight-node` on CA5 (census scope check, runs because the PR touched `tools/bloom-self-intersection.mjs`; fails on any non-census file). Fix push 57e0dc0 (the second and last push): that file reverted to main and left out (37 tools / 161 calls). Polling.
+
+- 01:45 UTC — item 2 MERGED as **d6b1b9f** (#635; all 52 green on 57e0dc0, byte gate PASS read, merged tree = tested head's tree). Item 3 PR **#636** open (draft) at 27519f5 (main merged in, written-figures tool exit 0: 80 true / 26 noted / 0 stale). No byte move predicted (text only). NEXT ACTION: poll #636; green + byte-gate PASS + main unmoved -> merge; red: one fix push, else PARK.
