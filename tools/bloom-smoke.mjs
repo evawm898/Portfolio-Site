@@ -148,6 +148,7 @@
    =================================================================== */
 
 import fs from 'node:fs';
+import { flushAndExit } from './bloom-exit.mjs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -2396,23 +2397,23 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       const after = assertionFamilies(mutated);
       if (after.has('JS5') || !after.has('JS99')) {
         console.error('NEGATIVE CONTROL: the mutation did not apply — JS5 is still in the roster, or JS99 is not. The assertion shape moved and this control is measuring nothing.');
-        process.exit(1);
+        await flushAndExit(1);
       }
       const claimed = familiesClaimed(SMOKE_BLOCKS, after);
       const orphaned = [...after].filter((c) => !claimed.has(c));
       const dangling = [...claimed.keys()].filter((c) => !after.has(c));
       if (!orphaned.includes('JS99') || !dangling.includes('JS5')) {
         console.error(`NEGATIVE CONTROL: FAILED — renaming JS5 to JS99 left the census silent. Uncited: [${orphaned.join(' ')}]; claimed-but-absent: [${dangling.join(' ')}]. Both must name the rename.`);
-        process.exit(1);
+        await flushAndExit(1);
       }
       console.log(`bloom-smoke: NEGATIVE CONTROL PASS — with JS5 renamed to JS99 in the harness source, the census reports JS99 asserted and claimed by nothing, and JS5 claimed by ${claimed.get('JS5').length} row(s) and asserted by nothing. ${before.size} families before, ${after.size} after.`);
     }
-    process.exit(0);
+    await flushAndExit(0);
   }
   if (argv.includes('--list')) {
     banner(false);
     for (const b of SMOKE_BLOCKS) for (const r of b.rows) console.log(`  block ${String(b.n).padStart(2)}  ${r.label}\n            ^ ${r.path}\n`);
-    process.exit(0);
+    await flushAndExit(0);
   }
   const withConn = argv.includes('--conn');
   banner(withConn);
@@ -2427,5 +2428,5 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   console.log(failed
     ? 'SMOKE: FAILED — fix it, then run the full matrix before quoting anything.'
     : `SMOKE: clean. This is NOT a matrix pass — the full ${buildMatrix().length} rows on both gates, in CI, is the merge criterion.`);
-  process.exit(failed ? 1 : 0);
+  await flushAndExit(failed ? 1 : 0);
 }

@@ -171,6 +171,7 @@
    =================================================================== */
 
 import { measureInfillWallMm } from './bloom-infill-wall.mjs';
+import { flushAndExit } from './bloom-exit.mjs';
 import { measureInfloApproachMm, SEARCH_CAP_MM as INFLO_SEARCH_CAP_MM, triGrid, nearest, crosses } from './bloom-inflo-approach.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -3022,9 +3023,9 @@ async function control({ root = HERE } = {}) {
    PROMPTED IT WAS WRONG — recorded that way round on purpose. The apex-nib
    session read a capture of this gate that held the header and TWELVE `FAIL`
    lines where the run had thirty-five, and reached for #220's finding
-   (`process.exit()` does not flush a block-buffered stdout; both STL gates
+   (`process.exit` does not flush a block-buffered stdout; both STL gates
    carry `flushAndExit` for it). MEASURED, IT IS NOT THAT: the same red tree
-   with a bare `process.exit()` prints all 280 lines through a pipe and exits
+   with a bare `process.exit` prints all 280 lines through a pipe and exits
    1, byte-identical to writing to a file, at 39,837 bytes. The twelve lines
    that survived were lines 269-280 — the LAST twelve — which is a `tail`, and
    a pipe that loses data loses the END, never the beginning. The truncation
@@ -3033,12 +3034,7 @@ async function control({ root = HERE } = {}) {
    same, and because #220 measured a real loss at 200,001 lines; it does NOT
    exist because a loss was ever observed here. If you are here because a
    report came back short: check the capture first. */
-async function flushAndExit(code) {
-  for (const st of [process.stdout, process.stderr]) {
-    if (st.writableLength) await new Promise((res) => st.write('', res));
-  }
-  process.exit(code);
-}
+/* flushAndExit is tools/bloom-exit.mjs's: one helper for every bloom tool. */
 
 /* ----------------------------------------------------------------- the CLI */
 

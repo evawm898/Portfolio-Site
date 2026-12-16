@@ -76,6 +76,7 @@
        what.
    =================================================================== */
 import { pathToFileURL, fileURLToPath } from 'node:url';
+import { flushAndExit } from './bloom-exit.mjs';
 import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -271,15 +272,10 @@ export function newestPhase(H) {
 }
 
 /* DRAIN, THEN EXIT (#220's pattern, the two STL gates'). Writes to a pipe are
-   asynchronous and process.exit() does not wait for them, so a gate that
+   asynchronous and process.exit does not wait for them, so a gate that
    prints a long report and exits can lose its own verdict — which is what
    happened on #620's CI run. Exported so the control can exercise it. */
-export async function flushAndExit(code) {
-  for (const st of [process.stdout, process.stderr]) {
-    if (st.writableLength) await new Promise((res) => st.write('', res));
-  }
-  process.exit(code);
-}
+export { flushAndExit };   // tools/bloom-exit.mjs's, re-exported: the one helper for every bloom tool
 
 /* ===================================================================
    CLI
@@ -290,7 +286,7 @@ if (IS_MAIN) {
   const arg = (n) => { const i = argv.indexOf(n); return i < 0 ? null : argv[i + 1]; };
   const H = await load(ROOT, 'tools/bloom-harness.mjs');
   const PHASE = arg('--phase') || newestPhase(H);
-  if (!H.FROZEN_MATRICES[PHASE] || !H.FROZEN_BASE_COMMITS[PHASE]) { console.error(`no frozen phase "${PHASE}" in the harness`); process.exit(2); }
+  if (!H.FROZEN_MATRICES[PHASE] || !H.FROZEN_BASE_COMMITS[PHASE]) { console.error(`no frozen phase "${PHASE}" in the harness`); await flushAndExit(2); }
   const ROWS = H.FROZEN_MATRICES[PHASE]();
   const LABELS = ROWS.map((r) => r.label);
   const SHA = H.FROZEN_BASE_COMMITS[PHASE];
@@ -300,7 +296,7 @@ if (IS_MAIN) {
 
   if (argv.includes('--plan')) {
     console.log(`phase ${PHASE} · base ${SHA} · ${ROWS.length} rows · ${DECLS.length} declared change(s) · export-refused in it: ${LABELS.filter((l) => REFUSED.has(l)).join(', ') || 'none'}`);
-    process.exit(0);
+    await flushAndExit(0);
   }
 
   if (argv.includes('--merge')) {
@@ -327,7 +323,7 @@ if (IS_MAIN) {
     /* THE VERDICT AND ITS FINDINGS COME FIRST, the per-row timing table after
        them, and the verdict is repeated as the last line. On #620's own CI run
        the log stopped mid-line at row 772 of the timing table and the PASS line
-       never printed: a bare process.exit() after a large write to a pipe drops
+       never printed: a bare process.exit after a large write to a pipe drops
        what is still buffered (#220). flushAndExit() drains first; printing the
        verdict before the 1,685-line table means even a cut log carries it. */
     for (const c of [...ok].sort((a, b) => a.shard.k - b.shard.k)) console.log(`  shard ${c.shard.k}/${c.shard.n}: ${c.results.length} rows · peak RSS ${c.maxRssMb ?? '?'} MB · ${(c.elapsedS / 60).toFixed(1)} min${timeoutMin ? ` (${(100 * c.elapsedS / 60 / timeoutMin).toFixed(0)}% of ${timeoutMin})` : ''}`);
@@ -354,10 +350,10 @@ if (IS_MAIN) {
   const BASE = arg('--base');
   const SH = parseShard(argv) || { k: 0, n: 1 };
   const CENSUS = arg('--census');
-  if (!BASE || !fs.existsSync(path.join(BASE, 'bloom-geometry.js'))) { console.error('usage: --base <worktree of the phase\'s base commit> [--shard k/n] [--census file] [--only re]'); process.exit(2); }
+  if (!BASE || !fs.existsSync(path.join(BASE, 'bloom-geometry.js'))) { console.error('usage: --base <worktree of the phase\'s base commit> [--shard k/n] [--census file] [--only re]'); await flushAndExit(2); }
   let baseSha = null;
   try { baseSha = execFileSync('git', ['-C', BASE, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(); } catch (e) { /* reported below */ }
-  if (!baseSha || !baseSha.startsWith(SHA)) { console.error(`--base ${BASE} is at ${baseSha}, but ${PHASE} was frozen at ${SHA} — the comparison would be against a different tree`); process.exit(2); }
+  if (!baseSha || !baseSha.startsWith(SHA)) { console.error(`--base ${BASE} is at ${baseSha}, but ${PHASE} was frozen at ${SHA} — the comparison would be against a different tree`); await flushAndExit(2); }
   let headSha = null; try { headSha = execFileSync('git', ['-C', ROOT, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim(); } catch (e) { /* not a checkout */ }
   const [base, head] = [await loadTree(BASE), await loadTree(ROOT, { harness: H })];
   const want = ROWS.map((r, i) => i).filter((i) => shardOf(i, SH.n) === SH.k && (!ONLY || new RegExp(ONLY).test(LABELS[i])));

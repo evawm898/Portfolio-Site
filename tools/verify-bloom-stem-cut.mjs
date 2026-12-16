@@ -33,6 +33,7 @@
    Usage: node tools/verify-bloom-stem-cut.mjs
    =================================================================== */
 import path from 'node:path';
+import { flushAndExit } from './bloom-exit.mjs';
 import { pathToFileURL } from 'node:url';
 import { ROOT, DEFAULTS, stemCutClauses, restatedStemNodes, pedicelPinClauses, stemCountClause, stemPlugClauses, stemNodeClauses } from './bloom-harness.mjs';
 import { evalPredicate } from '../bloom-registry.js';
@@ -95,7 +96,7 @@ const noded = records({ stemLength: 100, stemNodeSwelling: 1, stemNodeKink: 1 })
   }
   if (!wide.S.cut.made || !wide.S.emittedCut || wide.S.emittedCut.landCount < 3 || !solid.S.cut.made || !noded.S.cut.made || !noded.S.nodeLaw
       || flat.S.cut.on || flat.S.emittedCut || !short.S.cut.on || short.S.cut.made || !short.S.cut.inertShort || !(wide.S.voidMm > 0)) {
-    say('VACUOUS: the baselines do not carry the cuts this control needs — refusing to report on the plants'); process.exit(1);
+    say('VACUOUS: the baselines do not carry the cuts this control needs — refusing to report on the plants'); await flushAndExit(1);
   }
 }
 
@@ -161,4 +162,4 @@ for (const p of plants) {
   }
 }
 say(fail ? '\nSTEM CUT MUST-FAIL: FAILED — a plant stayed silent, fired another clause, or a baseline was red' : '\nSTEM CUT MUST-FAIL: OK — every arm of SC0-SC3, ST10\'s two cut arms, ST1\'s cut band, ST12\'s cut ladder and ID4\'s cut pin fires on its own plant, by its own message and no other, and every baseline is silent');
-process.exit(fail ? 1 : 0);
+await flushAndExit(fail ? 1 : 0);

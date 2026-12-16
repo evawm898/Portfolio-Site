@@ -59,6 +59,7 @@
         it names and no clause it does not.)
    ========================================================================= */
 import fs from 'node:fs';
+import { flushAndExit } from './bloom-exit.mjs';
 import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -1273,7 +1274,7 @@ async function control() {
       if (k !== 1) bad.push(`${m.id}: its second anchor matches ${k} times, not once`);
     }
   }
-  if (bad.length) { console.error('edge-profile control: ANCHORS STALE\n  ' + bad.join('\n  ')); process.exit(1); }
+  if (bad.length) { console.error('edge-profile control: ANCHORS STALE\n  ' + bad.join('\n  ')); await flushAndExit(1); }
 
   /* A SMALL, LIGHT, RIM-DIVERSE SET. The control runs every mutation over
      every row, so it must not carry `ALL MAX` (4.6 million triangles and a
@@ -1300,7 +1301,7 @@ async function control() {
     'ASYM OUTLINE: an orchid LATERAL — one-sided (a wide left half, a 3 mm right half)', // two halves of different widths (F6-asym)
   ];
   const missingRows = CONTROL_ROWS.filter((l) => !MATRIX.some((r) => r.label === l));
-  if (missingRows.length) { console.error(`edge-profile control: the named control row(s) ${missingRows.map((l) => `"${l}"`).join(', ')} are not in the matrix — an arm of the rim law would be exercised by nothing`); process.exit(1); }
+  if (missingRows.length) { console.error(`edge-profile control: the named control row(s) ${missingRows.map((l) => `"${l}"`).join(', ')} are not in the matrix — an arm of the rim law would be exercised by nothing`); await flushAndExit(1); }
   const rows = CONTROL_ROWS.map((l) => MATRIX.find((r) => r.label === l));
   /* AND EACH NAMED ROW MUST STILL EXERCISE THE ARM IT IS NAMED FOR, read off
      the clean builder's own record. A row that keeps its label while the arm
@@ -1323,7 +1324,7 @@ async function control() {
       const b = G0.buildBloomInto(acc, stateFor(row), { below: null, capability: row.capability || null, scopes: scopesFor(row) });
       if (!b.petal || !ok(b.petal, b)) lost.push(`"${l.slice(0, 60)}" no longer has ${what}`);
     }
-    if (lost.length) { console.error(`edge-profile control: a named control row stopped exercising its arm — ${lost.join('; ')}`); process.exit(1); }
+    if (lost.length) { console.error(`edge-profile control: a named control row stopped exercising its arm — ${lost.join('; ')}`); await flushAndExit(1); }
   }
   /* AND AT LEAST ONE DECLARED ROW, OR E2's MAGNITUDE CLAUSE HAS NO MUTANT.
      It did not, and only asking which messages the control actually printed
@@ -1343,7 +1344,7 @@ async function control() {
      extreme is the same class — a scoped petal's curl folding its margin — and declared beside it.) */
   const DECLARED = 'FAN x PER-PETAL: petal 1 extreme x toggle OFF (the same sliders now drive the INNER PAIR)';
   const declaredRow = MATRIX.find((r) => r.label === DECLARED);
-  if (!declaredRow || !Object.prototype.hasOwnProperty.call(E2_TURN_XFAIL, DECLARED)) { console.error(`edge-profile control: "${DECLARED}" is missing from the matrix or from E2_TURN_XFAIL — E2's magnitude clause would be exercised by nothing`); process.exit(1); }
+  if (!declaredRow || !Object.prototype.hasOwnProperty.call(E2_TURN_XFAIL, DECLARED)) { console.error(`edge-profile control: "${DECLARED}" is missing from the matrix or from E2_TURN_XFAIL — E2's magnitude clause would be exercised by nothing`); await flushAndExit(1); }
   if (!rows.some((r) => r.label === declaredRow.label)) rows.push(declaredRow);
   /* AND THE CRAMPED PETAL, OR `the-corner-fan-is-not-gated` HAS NO MUTANT.
      The same shape as the declared row above, and the same lesson one clause
@@ -1357,9 +1358,9 @@ async function control() {
      goes missing must fail LOUDLY rather than quietly empty the clause. */
   const CRAMPED = 'SPHERE: 6 turns x layerSize min (the 0.18 mm blade at the face pole)';
   const crampedRow = MATRIX.find((r) => r.label === CRAMPED);
-  if (!crampedRow) { console.error(`edge-profile control: the matrix has no row "${CRAMPED}" — E3's corner-gate mutant would be exercised by nothing`); process.exit(1); }
+  if (!crampedRow) { console.error(`edge-profile control: the matrix has no row "${CRAMPED}" — E3's corner-gate mutant would be exercised by nothing`); await flushAndExit(1); }
   if (!rows.some((r) => r.label === CRAMPED)) rows.push(crampedRow);
-  if (rows.length < 3) { console.error('edge-profile control: the control row set did not resolve — ' + rows.length + ' rows'); process.exit(1); }
+  if (rows.length < 3) { console.error('edge-profile control: the control row set did not resolve — ' + rows.length + ' rows'); await flushAndExit(1); }
   let failures = 0;
   for (const m of MUTATIONS) {
     let mutated = src.replace(m.from, m.to);
@@ -1381,7 +1382,7 @@ async function control() {
     if (process.argv.includes('--why')) for (const x of f) console.log(`        ${x.slice(0, 200)}`);
   }
   fs.rmSync(dir, { recursive: true, force: true });
-  if (failures) { console.error(`\nedge-profile control: FAILED — ${failures} of ${MUTATIONS.length} mutations did not behave.`); process.exit(1); }
+  if (failures) { console.error(`\nedge-profile control: FAILED — ${failures} of ${MUTATIONS.length} mutations did not behave.`); await flushAndExit(1); }
   console.log(`\nedge-profile control: PASS — ${MUTATIONS.length} of ${MUTATIONS.length} mutations reddened exactly the clauses they name.`);
 }
 
@@ -1401,7 +1402,8 @@ else {
     const LIM = process.argv.includes('--all-fails') ? Infinity : 40;
     for (const f of fails.slice(0, LIM)) console.log('  ' + f);
     if (fails.length > LIM) console.log(`  ... and ${fails.length - LIM} more`);
-    process.exit(1);
+    console.log(`\nedge-profile: FAILED (repeated) — ${fails.length} findings, listed above`);
+    await flushAndExit(1);
   }
   console.log('edge-profile: PASS — E0-E7 clean.');
 }

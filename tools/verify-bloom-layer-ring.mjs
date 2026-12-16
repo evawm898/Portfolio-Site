@@ -37,6 +37,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import * as H from './bloom-harness.mjs';
+import { flushAndExit } from './bloom-exit.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CONTROL = process.argv.includes('--control');
@@ -148,7 +149,7 @@ const MUTANTS = [
 
 const SRC = fs.readFileSync(path.join(ROOT, 'bloom-geometry.js'), 'utf8');
 const stale = MUTANTS.filter((mu) => SRC.split(mu.find).length !== 2);
-if (stale.length) { console.log(`verify-bloom-layer-ring: FAILED — anchor(s) not matching exactly once: ${stale.map((m) => m.id).join(', ')}`); process.exit(1); }
+if (stale.length) { console.log(`verify-bloom-layer-ring: FAILED — anchor(s) not matching exactly once: ${stale.map((m) => m.id).join(', ')}`); await flushAndExit(1); }
 
 const C = await loadGeometry(null);
 let failed = 0;

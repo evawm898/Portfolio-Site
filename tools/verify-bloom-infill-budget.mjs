@@ -37,6 +37,7 @@
    cannot reach — keeps its own declared refusal in both STL gates (XR1).
    =================================================================== */
 import fs from 'node:fs';
+import { flushAndExit } from './bloom-exit.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -87,19 +88,19 @@ function run(G, only = null, quiet = false) {
 
 const G = await loadGeometry(null);
 const res = run(G);
-if (!res.rows.length) { console.error('FAIL — no matrix row engages the infill; the gate would be vacuous'); process.exit(1); }
-if (res.bad.length) { console.error('FAIL\n  ' + res.bad.join('\n  ')); process.exit(1); }
+if (!res.rows.length) { console.error('FAIL — no matrix row engages the infill; the gate would be vacuous'); await flushAndExit(1); }
+if (res.bad.length) { console.error('FAIL\n  ' + res.bad.join('\n  ')); await flushAndExit(1); }
 console.log(`PASS — B0 B1 B2 over ${res.rows.length} infilled rows x 2 modes; worst ${res.rows[0].tris} triangles, ${(100 * res.rows[0].tris / G.EXPORT_TRI_BUDGET).toFixed(1)}% of ${G.EXPORT_TRI_BUDGET}`);
 
 if (NEG) {
   const SRC = fs.readFileSync(path.join(ROOT, 'bloom-geometry.js'), 'utf8');
   const from = '  const K = rimSegments(tAt(rows[mSplit].u));';
   const hits = SRC.split(from).length - 1;
-  if (hits !== 1) { console.error(`NEGATIVE CONTROL: anchor matches ${hits} times — disarmed`); process.exit(1); }
+  if (hits !== 1) { console.error(`NEGATIVE CONTROL: anchor matches ${hits} times — disarmed`); await flushAndExit(1); }
   const GM = await loadGeometry(SRC.replace(from, '  const K = 16;'));
   const m = run(GM, /^INFILL: x 40 petals x 3 whorls/, true);
   const ok = m.fired.has('B1') && !m.fired.has('B0') && !m.fired.has('B2');
   console.log(`  sixteen-segment beads on the cost corner: fired ${[...m.fired].join(', ') || 'nothing'} — ${m.bad[0] || ''}`);
-  if (!ok) { console.error('NEGATIVE CONTROL FAILED — B1 alone must fire'); process.exit(1); }
+  if (!ok) { console.error('NEGATIVE CONTROL FAILED — B1 alone must fire'); await flushAndExit(1); }
   console.log('NEGATIVE CONTROL PASS');
 }

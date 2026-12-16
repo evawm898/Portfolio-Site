@@ -105,6 +105,7 @@
    negative-control mutation that does not redden the checks it names.
    =================================================================== */
 import fs from 'node:fs';
+import { flushAndExit } from './bloom-exit.mjs';
 import path from 'node:path';
 import { execSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
@@ -448,7 +449,7 @@ if (ONLY_SCOPE) {
        remedy instead: fetch-depth 0. */
     console.log(`CA5 scope: could not diff against ${BASE} — ${e.message}`);
     console.log(`CA5 scope: the base has to be IN the clone and share an ancestor with HEAD — on a runner that means fetch-depth: 0, since a PR checkout is the merge ref at depth 1. Refusing rather than skipping: a scope check with no subject would pass on anything.`);
-    process.exit(1);
+    await flushAndExit(1);
   }
   const files = out.split('\n').map((s) => s.trim()).filter(Boolean);
   const stray = files.filter((f) => !SCOPE_ALLOW.includes(f));
@@ -456,12 +457,12 @@ if (ONLY_SCOPE) {
      whose subject excludes the thing it doubts. On a PR the diff is never empty,
      so an empty one means the base is wrong or the work is uncommitted, and
      either way the answer below would be worth nothing. */
-  if (!files.length) { console.log(`CA5 scope: nothing differs from ${BASE} — the check has no subject, so its PASS would be vacuous. Commit the work, or name the right base with --base.`); process.exit(1); }
+  if (!files.length) { console.log(`CA5 scope: nothing differs from ${BASE} — the check has no subject, so its PASS would be vacuous. Commit the work, or name the right base with --base.`); await flushAndExit(1); }
   console.log(`CA5 scope — ${files.length} file(s) changed against ${BASE}:`);
   for (const f of files) console.log(`  ${SCOPE_ALLOW.includes(f) ? 'ok  ' : 'STRAY'} ${f}`);
-  if (stray.length) { console.log(`\nCA5 FAIL — ${stray.length} file(s) outside the predeclared census/instrument allowlist.`); process.exit(1); }
+  if (stray.length) { console.log(`\nCA5 FAIL — ${stray.length} file(s) outside the predeclared census/instrument allowlist.`); await flushAndExit(1); }
   console.log('\nCA5 PASS — only census and instrument files moved; no geometry, no emitter, no flower.*.');
-  process.exit(0);
+  await flushAndExit(0);
 }
 
 /* `--census <file>` scores ANOTHER tree's census against the same fixtures and
@@ -604,7 +605,7 @@ if (!NEG) {
   for (const b of bad) console.log(`FAIL ${b}`);
   const ok = fired.size === 0 && bad.length === 0;
   console.log(`\n${ok ? 'PASS' : 'FAIL'} — ${ok ? 'a shared corner is read as topology and a real fold is still read as a fold.' : `${[...fired].join(', ')}${bad.length ? ' + vacuity' : ''}`}`);
-  process.exit(ok ? 0 : 1);
+  await flushAndExit(ok ? 0 : 1);
 }
 
 /* ------------------------------------------------------- negative control */
@@ -687,12 +688,12 @@ for (const m of MUTANTS) for (const e of editsOf(m)) {
   const n = src.split(e.from).length - 1;
   if (n !== 1) { console.log(`ANCHOR ${m.id}: a find-string matches ${n} time(s), must be exactly 1 — the mutant is disarmed`); anchorBad++; }
 }
-if (anchorBad) { console.log(`\nnegative control FAIL — ${anchorBad} mutant anchor(s) do not match exactly once.`); process.exit(1); }
+if (anchorBad) { console.log(`\nnegative control FAIL — ${anchorBad} mutant anchor(s) do not match exactly once.`); await flushAndExit(1); }
 console.log(`anchors: ${MUTANTS.length}/${MUTANTS.length} match exactly once\n`);
 
 const base = await checkTree(SELF, { quiet: true });
-if (base.fired.size) { console.log(`negative control FAIL — the UNMUTATED tree already reddens ${[...base.fired].join(', ')}; nothing below means anything.`); process.exit(1); }
-if (!base.rows) { console.log('negative control FAIL — the fixture file is absent, so CA3 cannot be exercised.'); process.exit(1); }
+if (base.fired.size) { console.log(`negative control FAIL — the UNMUTATED tree already reddens ${[...base.fired].join(', ')}; nothing below means anything.`); await flushAndExit(1); }
+if (!base.rows) { console.log('negative control FAIL — the fixture file is absent, so CA3 cannot be exercised.'); await flushAndExit(1); }
 
 let fails = 0;
 for (const m of MUTANTS) {
@@ -713,4 +714,4 @@ for (const m of MUTANTS) {
 console.log(fails
   ? `\nnegative control FAIL — ${fails} of ${MUTANTS.length} mutant(s) did not behave.`
   : `\nnegative control PASS — every mutation reddens exactly the families it names, and the clean tree is silent on all of them.`);
-process.exit(fails ? 1 : 0);
+await flushAndExit(fails ? 1 : 0);

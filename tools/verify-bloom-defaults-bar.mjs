@@ -62,6 +62,7 @@
         the defect ruling R6 (Oct 9) fixed
    =================================================================== */
 import fs from 'node:fs';
+import { flushAndExit } from './bloom-exit.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -385,4 +386,4 @@ async function main() {
   if (legs.some((l) => !l.ok)) { console.log('defaults bar --control: FAILED'); process.exitCode = 1; return; }
   console.log(`defaults bar --control: PASS — ${legs.length} of ${legs.length} legs behave (the must-fails redden exactly the clause they name; the must-pass stays green)`);
 }
-main().catch((e) => { console.error(e); process.exit(1); });
+main().catch(async (e) => { console.error(e); await flushAndExit(1); });

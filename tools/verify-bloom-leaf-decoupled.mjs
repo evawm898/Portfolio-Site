@@ -30,6 +30,7 @@
    green light with no demonstrated ability to fail.
    =================================================================== */
 import path from 'node:path';
+import { flushAndExit } from './bloom-exit.mjs';
 import { pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
@@ -90,9 +91,9 @@ if (CONTROL) {
      tip-shape session): the override is now `Number(state.leafTipShape)`, and
      the neutered form reads the PETAL's exponent instead. */
   const from = 'petalTipShape: Number(state.leafTipShape),';
-  if (!src.includes(from)) { console.error('the control\'s anchor is no longer in the source — it would mutate nothing'); process.exit(2); }
+  if (!src.includes(from)) { console.error('the control\'s anchor is no longer in the source — it would mutate nothing'); await flushAndExit(2); }
   const out = path.join(ROOT, '.leaf-decoupled-control.mjs');
-  if (src.split(from).length !== 2) { console.error(`the control's anchor matches ${src.split(from).length - 1}x — re-anchor it`); process.exit(2); }
+  if (src.split(from).length !== 2) { console.error(`the control's anchor matches ${src.split(from).length - 1}x — re-anchor it`); await flushAndExit(2); }
   fs.writeFileSync(out, src.replace(from, 'petalTipShape: Number(state.petalTipShape),'));
   MUT = await import(pathToFileURL(out).href);
   process.on('exit', () => { try { fs.unlinkSync(out); } catch { /* nothing to clean */ } });
@@ -101,7 +102,7 @@ if (CONTROL) {
 let swept = 0, moved = 0;
 const findings = [];
 const ref = { live: leafFloats(BASE, false, MUT), export: leafFloats(BASE, true, MUT) };
-if (!ref.live || !ref.export) { console.error('the base state builds no leaf — the sweep would be vacuous'); process.exit(2); }
+if (!ref.live || !ref.export) { console.error('the base state builds no leaf — the sweep would be vacuous'); await flushAndExit(2); }
 
 for (const c of CONTROLS.filter(isPetalSide)) {
   const values = c.kind === 'choice' ? c.options.map((o) => o.value)
@@ -128,9 +129,9 @@ if (findings.length > 10) console.log(`    … and ${findings.length - 10} more`
 if (CONTROL) {
   console.log(moved ? `\nCONTROL OK — the sweep found the neutered override (${moved} value(s)); it can fail.`
                     : '\nCONTROL FAILED — the sweep stayed silent with an override neutered.');
-  process.exit(moved ? 0 : 1);
+  await flushAndExit(moved ? 0 : 1);
 }
 console.log(moved ? '\nFAIL — a petal control reaches the leaf' : '\nPASS — no petal control reaches the leaf');
 /* A PASS exits 0. It exited 1 until the stem-nodes session found it, the sepal
    decoupling tool's own reversed-branch defect one tool later. */
-process.exit(moved ? 1 : 0);
+await flushAndExit(moved ? 1 : 0);
