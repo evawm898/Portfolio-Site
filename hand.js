@@ -10,7 +10,7 @@
      #/calibrate, #/settings */
 
 import { createSurface, traceStroke, inkStyle, drawRules, ruledRows, FIELDS, RULE } from './hand-ink.js';
-import { scoreAttempt, segment, unitsOf, LABELS, SCORING_VERSION, distinguishability, bakeOff, BAKEOFF_MIN, barCrossesAll, SIG_CALIBRATION_REPS, signatureCalibration } from './hand-score.js';
+import { scoreAttempt, segment, unitsOf, LABELS, SCORING_VERSION, distinguishability, bakeOff, BAKEOFF_MIN, barCrossesAll, SIG_CALIBRATION_REPS, signatureCalibration, HEADLINE_GATE, CALIBRATION_MIN, calibrated } from './hand-score.js';
 import { LESSONS, findLesson, findDrill, drillKey, ZONES } from './hand-lessons.js';
 import * as store from './hand-store.js';
 import { SPECIMEN_SETS, findPrompt, nextPrompt, promptDrill, specimenExport, pairReadout } from './hand-capture.js';
@@ -290,7 +290,8 @@ async function renderProgress(lessonId) {
   $('progSummary').textContent = total
     ? `${total} attempt${total === 1 ? '' : 's'} over ${series.weeks.length} week${series.weeks.length === 1 ? '' : 's'}` +
       (breaks.length ? ` · scoring changed: ${breaks.map((b) => `v${b.version} from the week of ${b.week}`).join(', ')} — earlier weeks are not compared with later ones` : ` · all under scoring v${series.versions[0]}`) +
-      series.seams.map((sm) => ` · ${sm.n} first recorded under v${sm.from}, rescored as v${sm.to} (up to the week of ${sm.week})`).join('')
+      series.seams.map((sm) => ` · ${sm.n} first recorded under v${sm.from}, rescored as v${sm.to} (up to the week of ${sm.week})`).join('') +
+      Object.keys(HEADLINE_GATE).filter((k) => !calibrated(k)).map((k) => ` · overall leaves out ${k} until it has ${CALIBRATION_MIN.attempts} attempts over ${CALIBRATION_MIN.days} or more days (its target rests on ${HEADLINE_GATE[k].attempts})`).join('')
     : 'No attempts yet.';
   // each chart drawn at the width it is shown at (one unit = one CSS px), at most 640
   const width = Math.max(240, Math.min(640, Math.floor($('progCharts').clientWidth || 560)));

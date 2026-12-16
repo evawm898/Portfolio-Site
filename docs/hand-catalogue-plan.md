@@ -34,6 +34,7 @@ no lesson target moves, the font pipeline is not touched.
 | 9 | READING: each scoring version names the measurement definition it reads (`READING_OF`); v2–v4 share one, and the gate holds every pinned value equal across versions that share a reading, so raw numbers stay comparable | done | |
 | 10 | Progress page leads with measurement charts (each metric in its own unit, lower is better, the current target as a dashed line, segmented by reading not version); score charts follow, still per version | done | construction has no raw measurement (a count of builds): scores only |
 | 11 | Pass mark stays 60 (Eva: set it later from the v4 distribution); catalogue findings in the merge report, with n and what one evening cannot support | done | |
+| 12 | Scoring v5: spacing leaves the headline (Eva, Dec 16) — its v4 target rests on n 15, her median spacing score is 0, and it dragged every multi-letter composite. Still measured, scored and charted; the other five reweighted proportionally (shape .326, slant .272, x-height .163, baseline .130, construction .109). `HEADLINE_GATE` lists a metric with the evidence its target rests on; it enters the headline only when that meets `CALIBRATION_MIN` (60 attempts over 3+ days). The progress page says "not yet calibrated (n=15)" for the spacing score chart and in place of its target line. Gate S28 restates the bar, the evidence and the headline, with six mutants | done | evidence raised only by a deliberate bump (re-cut the target, update `HEADLINE_GATE`, bump); the catalogue's proposed-weights table and the feedback page's spacing bar are unchanged (the bar still shows its score) |
 
 ## Decisions made without a ruling (each named in the report)
 
@@ -95,3 +96,6 @@ node tools/verify-hand.mjs --negative-control --mutant=<catalogue mutant ids>
   lowest — a v-row at 1.1% and two-letter joins at 2.5% — so her typical 14% spacing scores 0). Median attempt 62;
   11 of 68 at 70 or over, 43 at 60 or over. The progress page now leads with raw measurement charts segmented by
   READING. Seen with her export on a desktop and a phone before merge.
+- Dec 16, third ruling (Eva): spacing is suspended from the headline (scoring v5) until it has 60 attempts over 3 or more
+  days. Stored attempts rescore on load as for any bump; v4 pins stay as the record, v5 pinned (114 records). Nothing about
+  how spacing is measured or targeted changed: v5 shares v4's reading, so its measurement line is unbroken.
