@@ -8,7 +8,8 @@
    WHY. An infilled petal is overwhelmingly RIM, and S5 puts K = 4 bead
    segments on every hole-rim point where S3 drew one flat quad: the rim goes
    from 2 triangles a point to 8. The export refuses anything above
-   `EXPORT_TRI_BUDGET` (1,500,000), and the one row that can get near it is
+   `EXPORT_TRI_BUDGET` (2,000,000 since BONE v2; 1,500,000 when this was
+   written), and the one row that can get near it is
    the feature's own cost corner, `INFILL: x 40 petals x 3 whorls`. So the
    claim is a number per state, not an estimate.
 
