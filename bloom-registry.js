@@ -5121,11 +5121,11 @@ export const CONTROLS = [
       const per = p.perNode;
       if (p.compound) {
         const sb = b && b.sub, cl = p.budgetClamp;
-        return `a COMPOUND umbel (depth 2) · ${p.umbelCount} rays converging in one knot ${(2 * p.knot.radiusMm).toFixed(2)} mm across, each ending in a sub-umbel of ${p.floretsPerRay} floret${p.floretsPerRay === 1 ? '' : 's'} = ${p.umbelCount * p.floretsPerRay} florets`
+        return `a COMPOUND umbel (depth 2) · ${p.umbelCount} rays converging in one knot ${p.knot.widthMm.toFixed(2)} mm across, each ending in a sub-umbel of ${p.floretsPerRay} floret${p.floretsPerRay === 1 ? '' : 's'} = ${p.umbelCount * p.floretsPerRay} florets`
           + (cl && cl.clamped ? ` — CLAMPED from ${cl.askedFlorets} asked (${cl.askedTotal.toLocaleString('en-US')} tris) to fit the ${cl.budget.toLocaleString('en-US')}-triangle export budget` : '')
           + (sb ? ` · ${sb.floretUnit.tris.toLocaleString('en-US')} tris a floret (the reduced lattice), ${b.unitTris.toLocaleString('en-US')} a sub-umbel, ${b.tris.toLocaleString('en-US')} in all` : '');
       }
-      if (p.umbel) return `an umbel · ${b ? b.count : p.built} floret${(b ? b.count : p.built) === 1 ? '' : 's'} converging in one knot ${(2 * p.knot.radiusMm).toFixed(2)} mm across (a dome ${(p.knot.radiusMm / p.outerR).toFixed(2)}x the ${(2 * p.outerR).toFixed(2)} mm stem, flaring into it below), ${p.headOff ? 'with NO head — the stem ends in the knot' : `${p.nodeDepthsMm[0].toFixed(1)} mm below the head`}`
+      if (p.umbel) return `an umbel · ${b ? b.count : p.built} floret${(b ? b.count : p.built) === 1 ? '' : 's'} converging in one knot ${p.knot.widthMm.toFixed(2)} mm across (a dome ${(p.knot.widthMm / (2 * p.outerR)).toFixed(2)}x the ${(2 * p.outerR).toFixed(2)} mm stem, flaring into it below), ${p.headOff ? 'with NO head — the stem ends in the knot' : `${p.nodeDepthsMm[0].toFixed(1)} mm below the head`}`
         + (b ? ` · ${b.unitTris.toLocaleString('en-US')} tris a floret, ${b.tris.toLocaleString('en-US')} in all` : '');
       return `a raceme · ${p.nodes} node${p.nodes === 1 ? '' : 's'} x ${per} = ${b ? b.count : p.built} floret${(b ? b.count : p.built) === 1 ? '' : 's'}`
         + (b ? ` · ${b.unitTris.toLocaleString('en-US')} tris ${b.units && b.units.length > 1 ? `at the top node (${b.units.length} floret builds, one per distinct pedicel length)` : 'each'}, ${b.tris.toLocaleString('en-US')} in all` : '');
@@ -5155,7 +5155,7 @@ export const CONTROLS = [
       }
       const base = `${n} pedicels from one point, ${(360 / n).toFixed(1)} deg apart`;
       if (!p || !p.present || !p.knot) return base;
-      return `${base} · each rod continues ${p.knot.extendMm.toFixed(2)} mm inward past where it leaves the knot's base plane (${(2 * p.knot.rhoB).toFixed(2)} mm round the axis), its root buried nearest the axis and staggered ${p.knot.staggerMm.toFixed(3)} mm from its neighbours' along its own line (the roots overlap — overlapping closed shells — and share no vertex); the knot a dome ${(2 * p.knot.radiusMm).toFixed(2)} mm across ${p.knot.rodBinds ? 'sized by the stem\'s own end' : 'sized by what holds the roots'}, never by the count`
+      return `${base} · each rod continues ${p.knot.extendMm.toFixed(2)} mm inward past where it leaves the knot's base plane (${(2 * p.knot.rhoB).toFixed(2)} mm round the axis), its root buried nearest the axis and staggered ${p.knot.staggerMm.toFixed(3)} mm from its neighbours' along its own line (the roots overlap — overlapping closed shells — and share no vertex); the knot a dome ${p.knot.widthMm.toFixed(2)} mm across ${p.knot.rodBinds ? 'sized by the stem\'s own end' : 'sized by what holds the roots'}, never by the count`
         + (p.sameNodeMayTouch ? ' · neighbouring florets may touch (measured, declared — two florets fusing is over-connection, never clamped)' : '');
     },
     tier: 'standard', role: 'inflorescence', visibleWhen: { ref: 'umbelPresent' } },
@@ -5205,7 +5205,7 @@ export const CONTROLS = [
       const p = shown && shown.inflorescence;
       const base = `${n} rays from one boss, ${(360 / n).toFixed(1)} deg apart`;
       if (!p || !p.present || !p.compound || !p.knot) return base;
-      return `${base} · each ${(2 * p.pedicelR).toFixed(2)} mm across (the area rule off the ${(2 * p.outerR).toFixed(2)} mm stem${p.pedicelRClamped ? ', FLOORED' : ''}), converging in a knot ${(2 * p.knot.radiusMm).toFixed(2)} mm across`;
+      return `${base} · each ${(2 * p.pedicelR).toFixed(2)} mm across (the area rule off the ${(2 * p.outerR).toFixed(2)} mm stem${p.pedicelRClamped ? ', FLOORED' : ''}), converging in a knot ${p.knot.widthMm.toFixed(2)} mm across`;
     },
     tier: 'standard', role: 'inflorescence', visibleWhen: { ref: 'umbelCompound' } },
   { id: 'umbelRayLength', section: 'inflorescence', kind: 'slider',
