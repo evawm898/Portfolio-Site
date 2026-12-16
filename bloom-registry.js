@@ -5151,7 +5151,7 @@ export const CONTROLS = [
         const k = p.floretsPerRay;
         return `${n} florets a sub-umbel, on pedicels from its own boss at the end of each ray`
           + (cl && cl.clamped ? ` — CLAMPED to ${k} a ray: ${cl.askedFlorets} florets asked, ${cl.builtFlorets} built — one floret is ${cl.floretTris.toLocaleString('en-US')} tris (measured), so ${cl.askedFlorets} would be ${cl.askedTotal.toLocaleString('en-US')} against the ${cl.budget.toLocaleString('en-US')} budget; the export never refuses for this` : ` · ${cl ? cl.builtFlorets : n * p.umbelCount} florets in all, ${cl ? cl.predictedTotal.toLocaleString('en-US') : '?'} tris against the ${cl ? cl.budget.toLocaleString('en-US') : ''} budget`)
-          + (sb && sb.plan && sb.plan.knot ? ` · each ray-tip knot ${sb.plan.knot.widthMm.toFixed(2)} mm across` : '');
+          + (sb && sb.knot ? ` · each ray-tip knot ${(2 * sb.knot.radiusMm).toFixed(2)} mm across` : '');
       }
       const base = `${n} pedicels from one point, ${(360 / n).toFixed(1)} deg apart`;
       if (!p || !p.present || !p.knot) return base;

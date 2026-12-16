@@ -6,7 +6,7 @@
 
      CHROMIUM_EXECUTABLE=/opt/pw-browsers/chromium node tools/bloom-page-health.mjs
        [--only desktop|phone]     one width (default: both, one after the other)
-       [--skip a,b]               skip phases: load, controls, states, sweep, typed, roundtrip, phone
+       [--skip a,b]               skip phases: load, controls, states, sweep, typed, roundtrip, ring, phone
        [--states a,b]             only these named states (see STATES)
        [--json <file>]            write every finding and every read-out seen
        [--negative-control]       serve the page with each shipped fix reverted;
@@ -31,6 +31,12 @@
         v12 (loaded as new from the photo-to-bloom subset): the two saved files
         identical but for `savedAt`, the two exported STLs byte-identical; the
         export's triangle count against the read-out.
+     4b. the LAYER RING read-outs (Eva's Dec 16 rulings): three layers, layer 2
+        owning 0.60 and layer 3 owning 1.30 — layer 2 is PUSHED with the rim
+        and layer 3 (the grower) moves out by the one-ring-floor gap; each
+        picked, its control's read-out and the panel's LAYER RINGS / HUB GROWN
+        lines must say asked vs built, pushed and the gap, the slider keeping
+        what was asked.
      5. phone only, REPORTED and never failed: horizontal overflow, controls
         under 24 px, text under 10 px. tools/verify-site-mobile.mjs gates some
         of this in WebKit; this is Chromium and fixes nothing.
@@ -96,8 +102,11 @@ const STATES = [
   { name: 'texture BONE', sets: S({ petalTexture: 'BONE' }) },
   { name: 'texture RIBS', sets: S({ petalTexture: 'RIBS' }) },
   { name: 'raceme', sets: S({ stemLength: 120, inflorescence: 'RACEME', leafLength: 30 }) },
+  { name: 'raceme with vertical pedicels', sets: S({ stemLength: 120, inflorescence: 'RACEME', leafLength: 30, pedicelAngle: 90 }) },
   { name: 'umbel', sets: S({ stemLength: 60, inflorescence: 'UMBEL' }) },
-  { name: 'umbel depth 2', sets: S({ stemLength: 60, inflorescence: 'UMBEL', umbelDepth: '2', ...UMBEL_DEPTH2_DEFAULTS }) },
+  /* `expect`: a read-out the page's own code means to print in this state (a
+     clause silently dropped is a defect a NaN scan cannot see) */
+  { name: 'umbel depth 2', sets: S({ stemLength: 60, inflorescence: 'UMBEL', umbelDepth: '2', ...UMBEL_DEPTH2_DEFAULTS }), expect: [['umbelFlorets', /each ray-tip knot \d+\.\d+ mm across/]] },
   { name: 'per-layer values, layer picked', sets: S({ layerCount: 3, scopeLayers: 'ON' }), pick: 1 },
   { name: 'FAN, per-petal values, pair picked', sets: S({ placement: 'FAN', scopePetals: 'ON' }), pick: 1 },
 ].filter((s) => !ONLY_STATES || ONLY_STATES.has(s.name));
@@ -107,6 +116,20 @@ const STATES = [
    check id that must fail on the reverted page. Every anchor is checked to
    match exactly once before any run. */
 const FIXES = [
+  /* the umbel's knot read-outs read `knot.radiusMm`, a field the knot record
+     no longer has (it carries `widthMm`), so they printed "NaN mm across" */
+  { id: 'umbel-knot-width', file: 'bloom-registry.js', fixed: "converging in one knot ${p.knot.widthMm.toFixed(2)} mm across (a dome ${(p.knot.widthMm / (2 * p.outerR)).toFixed(2)}x", reverted: "converging in one knot ${(2 * p.knot.radiusMm).toFixed(2)} mm across (a dome ${(p.knot.radiusMm / p.outerR).toFixed(2)}x",
+    check: 'bad-text', match: /NaN/, phases: ['states'], states: ['umbel'] },
+  { id: 'umbel-knot-width-pedicels', file: 'bloom-registry.js', fixed: "the knot a dome ${p.knot.widthMm.toFixed(2)} mm across", reverted: "the knot a dome ${(2 * p.knot.radiusMm).toFixed(2)} mm across",
+    check: 'bad-text', match: /\] umbelFlorets:/, phases: ['states'], states: ['umbel'] },
+  { id: 'umbel-knot-width-compound', file: 'bloom-registry.js', fixed: "rays converging in one knot ${p.knot.widthMm.toFixed(2)} mm across, each ending", reverted: "rays converging in one knot ${(2 * p.knot.radiusMm).toFixed(2)} mm across, each ending",
+    check: 'bad-text', match: /\] inflorescence:/, phases: ['states'], states: ['umbel depth 2'] },
+  { id: 'umbel-knot-width-rays', file: 'bloom-registry.js', fixed: "converging in a knot ${p.knot.widthMm.toFixed(2)} mm across`;", reverted: "converging in a knot ${(2 * p.knot.radiusMm).toFixed(2)} mm across`;",
+    check: 'bad-text', match: /\] umbelRays:/, phases: ['states'], states: ['umbel depth 2'] },
+  /* a vertical pedicel's shared-node offset is infinite (no leaf, by the law),
+     and the read-out printed the rods' offset as the number `Infinity` */
+  { id: 'shared-node-infinite', file: 'bloom.js', fixed: "      : `\\n     SHARED NODE no leaf can be seated under a pedicel:", reverted: "      : `\\n     SHARED NODE one leaf under each pedicel, at the pedicel's own azimuth, seated INFINITELY below it (the pedicel clears the leaf BLADE's own top skin — which binds over the rods' ${sn.offsetRodMm.toFixed(2)} by the ${MIN_FEATURE_MM.toFixed(2)} mm gap) — no leaf:",
+    check: 'bad-text', match: /Infinity/, phases: ['states'], states: ['raceme with vertical pedicels'] },
 ];
 
 /* ------------------------------------------------------------------ helpers */
@@ -114,10 +137,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const fmtMs = (ms) => (ms >= 1000 ? `${(ms / 1000).toFixed(2)} s` : `${Math.round(ms)} ms`);
 const clip = (s, n = 140) => { s = String(s).replace(/\s+/g, ' ').trim(); return s.length > n ? `${s.slice(0, n)}…` : s; };
 
-async function launch(w, port, mutate = null) {
+async function launch(w, port, mutate = null, keep = null) {
   const browser = await chromium.launch({ executablePath: findChromium(), args: ['--no-sandbox'] });
   const ctx = await browser.newContext({ viewport: w.viewport, deviceScaleFactor: w.deviceScaleFactor, hasTouch: w.hasTouch, isMobile: w.isMobile, acceptDownloads: true });
-  const log = { console: [], pageErrors: [], failed: [], http: [], phase: 'load' };
+  const log = keep || { console: [], pageErrors: [], failed: [], http: [], phase: 'load' };
   const newPage = async () => {
     const page = await ctx.newPage();
     page.on('dialog', (d) => d.accept().catch(() => {}));
@@ -226,8 +249,18 @@ async function runWidth(w, port, mutate = null, onlyChecks = null) {
   const fail = (check, text) => R.fails.push({ check, text });
   const find = (check, text) => R.findings.push({ check, text });
   const want = (p) => !SKIP.has(p) && (!onlyChecks || onlyChecks.has(p));
-  const B = await launch(w, port, mutate);
+  let B = await launch(w, port, mutate);
   const { log } = B;
+  /* a browser that died mid-run (seen once on the phone width, DPR 3) is
+     relaunched for the next state and the death is a finding, never a hang */
+  const freshPage = async (where) => {
+    try { return await B.newPage(); } catch (e) {
+      find('browser-relaunched', `[${where}] the browser had closed (${clip(e.message, 80)}); relaunched`);
+      try { await B.browser.close(); } catch {}
+      B = await launch(w, port, mutate, log);
+      return B.newPage();
+    }
+  };
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'bloom-health-'));
   const seen = new Set();            // sliders swept / typed once, in the first state that shows them
   const everVisible = new Set();
@@ -238,8 +271,11 @@ async function runWidth(w, port, mutate = null, onlyChecks = null) {
   };
   const judge = (snap, state, extra = '') => {
     const at = `${state}${extra}`;
-    for (const t of snap.text) fail('bad-text', `[${at}] ${t.where}: "${clip(t.text)}"`);
-    if (BAD.test(snap.readout)) fail('bad-text', `[${at}] #readout: "${clip(snap.readout, 300)}"`);
+    /* quote the text AROUND the bad token, not its start (a long read-out
+       clipped from the start hides the very word the check found) */
+    const around = (t) => { const m = BAD.exec(t); return m ? `…${clip(t.slice(Math.max(0, m.index - 120), m.index + 40), 200)}…` : clip(t); };
+    for (const t of snap.text) fail('bad-text', `[${at}] ${t.where}: "${around(t.text)}"`);
+    if (BAD.test(snap.readout)) fail('bad-text', `[${at}] #readout: "${around(snap.readout)}"`);
     for (const c of snap.controls) {
       if (!c.visible) continue;
       everVisible.add(c.id);
@@ -266,7 +302,7 @@ async function runWidth(w, port, mutate = null, onlyChecks = null) {
       for (const st of STATES) {
         if (st.name !== 'default' && !want('states')) continue;
         log.phase = `state: ${st.name}`;
-        const page = await B.newPage();
+        const page = await freshPage(`state: ${st.name}`);
         const t0 = Date.now();
         try {
           await B.open(page);
@@ -287,6 +323,7 @@ async function runWidth(w, port, mutate = null, onlyChecks = null) {
           const buildMs = await settle(page);
           let snap = await page.evaluate(SNAPSHOT, { bad: BAD.source, openFor: null });
           judge(snap, st.name);
+          for (const [id, re] of st.expect || []) { const c = snap.controls.find((x) => x.id === id); if (!c || !re.test(c.readout)) fail('readout-missing', `[${st.name}] ${id}: the read-out does not say ${re} — "${clip(c ? c.readout : '(no control)', 200)}"`); }
           const visIds = snap.controls.filter((c) => c.visible).map((c) => c.id);
 
           /* every visible section opens by a real click on its summary, and
@@ -397,6 +434,37 @@ async function runWidth(w, port, mutate = null, onlyChecks = null) {
       R.info.neverVisible = CONTROLS.map((c) => c.id).filter((id) => !everVisible.has(id));
       R.info.controlsSeen = everVisible.size;
       R.info.slidersSwept = R.sweep.length / 2;
+    }
+
+    /* ---------- 4b. the layer ring's read-outs (Dec 16) ---------- */
+    if (want('ring')) {
+      log.phase = 'layer ring read-outs';
+      const page = await B.newPage();
+      try {
+        await B.open(page);
+        const bad = await applyConfig(page, S({ layerCount: 3, scopeLayers: 'ON' }), null, { settleMs: SETTLE_MS });
+        for (const b of bad) fail('state-not-applied', `[layer ring] ${b}`);
+        await page.evaluate(() => window.__bloomScopes({ layers: [{ layer: 1, offsets: {}, values: { layerRing: 0.6 } }, { layer: 2, offsets: {}, values: { layerRing: 1.3 } }], petals: [], tiers: [], strands: [] }));
+        await settle(page);
+        const read = async (layer) => {
+          await page.evaluate((L) => window.__bloomScopeView.select({ kind: 'layer', layer: L, slot: 0 }), layer);
+          await settle(page);
+          return page.evaluate(() => { const el = document.getElementById('layerRing'); return { value: el.value, said: el.closest('.bl-ctrl').querySelector('.bl-val').textContent, readout: document.getElementById('readout').textContent }; });
+        };
+        const l2 = await read(1), l3 = await read(2);
+        R.info.ring = { layer2: l2.said, layer3: l3.said, rings: (l3.readout.match(/LAYER RINGS[^\n]*/) || [''])[0], hub: (l3.readout.match(/HUB GROWN[^\n]*/) || [''])[0] };
+        const need = [
+          [Number(l2.value) === 0.6, `layer 2 (owns 0.60, pushed): the slider shows ${l2.value}, not the asked 0.60`],
+          [/asked 0\.60x, built 0\.90x \(PUSHED OUT WITH THE RIM/.test(l2.said), `layer 2's read-out does not say asked 0.60 / built 0.90, PUSHED: "${clip(l2.said, 200)}"`],
+          [Number(l3.value) === 1.3, `layer 3 (the grower, moved out by the gap): the slider shows ${l3.value}, not the asked 1.30`],
+          [/asked 1\.30x, built 1\.\d+x \(moved out 1\.30x -> 1\.\d+x to keep a 1\.60 mm gap/.test(l3.said), `layer 3's read-out does not say the gap, asked vs built: "${clip(l3.said, 220)}"`],
+          [/layer 2 0\.90x[^;]*asked 0\.60x, PUSHED/.test(R.info.ring.rings), `the LAYER RINGS line does not say layer 2 was pushed: "${clip(R.info.ring.rings, 260)}"`],
+          [/1\.60 mm gap \(one ring floor\) outside layer 1/.test(R.info.ring.hub), `the HUB GROWN line does not name the gap: "${clip(R.info.ring.hub, 300)}"`],
+        ];
+        for (const [ok, why] of need) if (!ok) fail('ring-readout', why);
+        for (const t of [l2.said, l3.said, R.info.ring.rings, R.info.ring.hub]) if (BAD.test(t)) fail('bad-text', `[layer ring] "${clip(t, 200)}"`);
+      } catch (e) { fail('state-crashed', `[layer ring] ${clip((e && e.stack) || e, 300)}`); }
+      await page.close();
     }
 
     /* ---------- 4. round trips ---------- */
@@ -540,6 +608,7 @@ function report(Rs) {
       for (const t of R.typed) for (const x of t.tries) if (x.tag === 'out-of-range' && !/^clamped/.test(x.outcome)) L.push(`    ${t.id} [${t.state}]: typed ${x.typed} (max ${t.max}) -> ${x.outcome}${t.disabled ? ' (control disabled)' : ''}`);
       for (const t of R.typed) for (const x of t.tries) if (x.tag === 'in-range' && !/^set/.test(x.outcome)) L.push(`    ${t.id} [${t.state}]: typed ${x.typed} -> ${x.outcome}${t.disabled ? ' (control disabled)' : ''}`);
     }
+    if (R.info.ring) L.push(`layer ring (layer 2 owns 0.60, layer 3 owns 1.30): layer 2 "${clip(R.info.ring.layer2, 150)}" · layer 3 "${clip(R.info.ring.layer3, 170)}"`);
     for (const r of R.roundtrip) L.push(`round trip ${r.label}: design file ${r.jsonBytes} bytes, ${r.jsonSame ? 'identical but for savedAt' : 'DIFFERENT'} · STL ${r.stlBytes} bytes, ${r.tris} tris (read-out ${r.readoutTris}), ${r.stlSame ? 'byte-identical' : 'DIFFERENT'}${r.loadStatus ? ` · loaded as new: ${r.loadStatus.applied} of ${r.loadStatus.named} named controls, ${r.loadStatus.notes.length} note(s)` : ''}`);
     if (R.name === 'desktop') {
       const long = Object.entries(R.readouts).filter(([, v]) => v.text.length > LONG_READOUT_CHARS || v.lines > LONG_READOUT_LINES).sort((a, b) => b[1].text.length - a[1].text.length);

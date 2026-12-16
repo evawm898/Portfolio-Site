@@ -3520,9 +3520,14 @@ function leafLine(leaf, leavesBuilt) {
      the pedicels', and a pedicel whose leaf would run off the stem's end is
      told by count. */
   const sn = leaf.shared && leaf.sharedNode;
+  /* (a vertical pedicel runs up the stem, so no finite offset clears it: the
+     offset is infinite by the law and no leaf is built — said in words, never
+     as the number `Infinity`) */
   const sharedLine = sn
-    ? `\n     SHARED NODE one leaf under each pedicel, at the pedicel's own azimuth, seated ${Number.isFinite(sn.offsetMm) ? `${sn.offsetMm.toFixed(2)} mm` : 'INFINITELY'} below it`
-      + ` (the pedicel clears the ${sn.bindsOn === 'blade' ? `leaf BLADE's own top skin — ${sn.bladeReachMm.toFixed(2)} mm of rise over the leaf's axis — which binds over the rods' ${sn.offsetRodMm.toFixed(2)}` : 'two rod radii, which bind over the blade'} by the ${MIN_FEATURE_MM.toFixed(2)} mm gap, over the steeper rod's cosine) — the leaf's own Nodes and Arrangement are the pedicels'`
+    ? (Number.isFinite(sn.offsetMm)
+      ? `\n     SHARED NODE one leaf under each pedicel, at the pedicel's own azimuth, seated ${sn.offsetMm.toFixed(2)} mm below it`
+        + ` (the pedicel clears the ${sn.bindsOn === 'blade' ? `leaf BLADE's own top skin — ${sn.bladeReachMm.toFixed(2)} mm of rise over the leaf's axis — which binds over the rods' ${sn.offsetRodMm.toFixed(2)}` : 'two rod radii, which bind over the blade'} by the ${MIN_FEATURE_MM.toFixed(2)} mm gap, over the steeper rod's cosine) — the leaf's own Nodes and Arrangement are the pedicels'`
+      : `\n     SHARED NODE no leaf can be seated under a pedicel: at ${sn.pedicelAngleDeg} deg it runs up the stem, so no offset clears it — the leaf's own Nodes and Arrangement are the pedicels'`)
       + (sn.noRoom ? ` — ${sn.noRoom} of ${sn.pedicelNodes} pedicel node${sn.pedicelNodes === 1 ? '' : 's'} carry NO leaf: seated that far below, the leaf would run off the stem's end (told, never refused)` : '')
     : '';
   /* THE LEAF LENGTH AT A FLOWERING NODE (Eva's change 2): the slider keeps
