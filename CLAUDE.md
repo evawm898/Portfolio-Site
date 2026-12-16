@@ -13256,10 +13256,19 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   - readiness: 20 over 3 days, raised by the letter's own bootstrap SE and by a rare form.
 
   Across letters it reports warm-up, fatigue, speed against quality, the paper comparison and the bake-off, all
-  rescored by the current engine. **The recalibration is PROPOSED, never applied**: the median as "good", weights by
-  attempt-to-attempt repeatability. Applying it is a scoring-version bump that waits on Eva and on her data. **Her data
-  is in her browser**: the page's "copy report" and `node tools/hand-catalogue.mjs <export.json>` give the same text
-  (P32 holds them word for word). Gate: S27 (nine mutants) and P32 (one).
+  rescored by the current engine. **The catalogue PROPOSES, never applies**: the median as "good", weights by
+  attempt-to-attempt repeatability. **Her data is in her browser**: the page's "copy report" and
+  `node tools/hand-catalogue.mjs <export.json> [--tz <zone>]` give the same text (P32 holds them word for word). The CLI
+  counts LOCAL days in `--tz`, else the export's own `timeZone` (exports carry it since Dec 16), else the machine's, and
+  says which: on a UTC machine her first evening read as two days. "Collapses at speed" is a match only with a knee at
+  or under her word speed. Gate: S27 (eleven mutants) and P32 (one).
+- **SCORING v3 (Eva, Dec 16): the "good" values are HER medians** over her first 68 attempts (one evening, a
+  calibrated iPhone, rescored by v2), rounded to two figures: slant 5.1° (v2 3), x-height 0.15 (0.06), baseline 0.092
+  (0.06), shape 0.16 (0.06), spacing 0.14 (0.12); `GOOD_V2` keeps the old. The WEIGHTS did not move (12 pairs of
+  repeated attempts cannot rank six metrics). Stored v2 attempts are rescored on load (the seam on the charts). S7
+  restates the ruled values (`targets-moved-off-the-ruling`). The isolation checks (S1, S5, S6, S9, S10, S12, S14) size
+  each distortion in v2's units of "good" scaled to v3's (`gscale` / `gname` in the gate; their names give the size
+  written). Her export, the report and the figures: `docs/hand-catalogue-plan.md`.
 
 ## `/knitting-machines` — Field Notes No. 10, "Needle by Needle" (pointer only)
 

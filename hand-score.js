@@ -46,20 +46,28 @@ export const FIELDS = ['x', 'y', 't', 'pressure', 'tiltX', 'tiltY', 'twist'];
         runs, measures a hanging letter from the ruled line and cuts a word
         drill's repetitions at the writing's own gaps — what L4–L8 did under v1,
         now L1–L3 too; and the signature's shape scatter is the same reader as
-        every drill's. Attempts under v1 are rescored (hand-rescore.js). */
-export const SCORING_VERSION = 2;
+        every drill's. Attempts under v1 are rescored (hand-rescore.js).
+     3  THE TARGETS ARE HER OWN (Eva, Dec 16): each "good" value is her median
+        over her first 68 scored attempts (one evening, a calibrated iPhone
+        screen, every drill rescored by v2), rounded to two figures, so her
+        typical attempt scores about 80. The weights did not move: 12 pairs of
+        repeated attempts cannot rank six metrics (docs/hand-catalogue-plan.md).
+        Every metric's DEFINITION is v2's; only the curve's scale changed. */
+export const SCORING_VERSION = 3;
 
 /* The value each metric calls "good" — mapped to a score of 80. The map is
    score = 100 · exp(-ln(1.25) · (value/good)²): 0 → 100, good → 80,
    2·good → 41, 3·good → 13. One curve for all six, so "80" means the same
    thing on every bar. */
 export const GOOD = {
-  slant: 3,          // degrees, sd of per-repetition slant (the brief: under ~3° is good)
-  xheight: 0.06,     // coefficient of variation of body height
-  baseline: 0.06,    // RMS of bottoms about the fitted line, in x-heights
-  shape: 0.06,       // mean pairwise distance, fraction of the letter's RMS radius
-  spacing: 0.12,     // coefficient of variation of inter-letter advance
+  slant: 5.1,        // degrees, sd of per-repetition slant (her median 5.14, n 68; v2 guessed 3)
+  xheight: 0.15,     // coefficient of variation of body height (her median 0.153, n 68; v2 guessed 0.06)
+  baseline: 0.092,   // RMS of bottoms about the fitted line, in x-heights (her median 0.0923, n 68; v2 0.06)
+  shape: 0.16,       // mean pairwise distance, fraction of the letter's RMS radius (her median 0.157, n 68; v2 0.06)
+  spacing: 0.14,     // coefficient of variation of inter-letter advance (her median 0.139, n 15; v2 0.12)
 };
+/* The v2 values, kept so the catalogue and the gate can say what moved. */
+export const GOOD_V2 = { slant: 3, xheight: 0.06, baseline: 0.06, shape: 0.06, spacing: 0.12 };
 
 /* Shape and slant highest (the brief). Renormalised over the metrics that apply. */
 export const WEIGHTS = { shape: 0.30, slant: 0.25, xheight: 0.15, baseline: 0.12, construction: 0.10, spacing: 0.08 };
