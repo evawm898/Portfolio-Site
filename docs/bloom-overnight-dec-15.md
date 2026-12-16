@@ -137,3 +137,4 @@ Three usage-limit hits, three resumes. Two worker-process restarts as well (no w
 
 - 01:45 UTC — item 2 MERGED as **d6b1b9f** (#635; all 52 green on 57e0dc0, byte gate PASS read, merged tree = tested head's tree). Item 3 PR **#636** open (draft) at 27519f5 (main merged in, written-figures tool exit 0: 80 true / 26 noted / 0 stale). No byte move predicted (text only). NEXT ACTION: poll #636; green + byte-gate PASS + main unmoved -> merge; red: one fix push, else PARK.
 - 03:27 UTC — #636: connectedness shard (4) failed: "The hosted runner lost communication with the server" (no log, job annotation only). Not the diff (text only). One re-run of the failed job when its workflow run completes.
+- 04:48 UTC — #636: the connectedness verdict failed only on shard 4's missing census (1493 of 1493 rows that reached it are one piece). Re-ran the failed jobs once (run 49695314305).
