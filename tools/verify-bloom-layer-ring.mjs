@@ -29,8 +29,8 @@
 
    WHAT IT DOES NOT COVER: the page (the read-out's words and the control are
    panel route (as)'s), the STL (both STL gates carry Z3 on the stored rows),
-   and the size of the gap the grower keeps beyond "one ring floor" (Eva's to
-   judge on the sheet).
+   and whether the layers' own spacing LOOKS right as the gap (Eva's ruling,
+   Dec 16, judged on the sheet; this tool holds the law, not the look).
 
    RUN:  node tools/verify-bloom-layer-ring.mjs [--control]
    =================================================================== */
@@ -67,6 +67,8 @@ const FIX = {
   lotusPush: fx('FIXTURE: lotus v12, layer 2 asks 1.50 (layers 1, 3 and 4 PUSHED, the grower moved out by the gap)', LOTUS.controls, lotusWith(1, 1.5)),
   lotusFloor: fx('FIXTURE: lotus v12, layer 2 asks 0.10 (just over its floor)', LOTUS.controls, lotusWith(1, 0.1)),
   thinFloor: fx('FIXTURE: sheet 0.60 x 3 layers, layer 3 asks 0.10 (FLOORED, one fraction in both modes)', { layerCount: 3, scopeLayers: 'ON', sheetThickness: 0.6 }, [{ layer: 2, offsets: {}, values: { layerRing: 0.1 } }]),
+  twoLayers: fx('FIXTURE: 2 layers, layer 2 owns 1.30 (one other layer: the gap is the two whorls\' derived spacing)', { layerCount: 2, scopeLayers: 'ON' }, [{ layer: 1, offsets: {}, values: { layerRing: 1.3 } }]),
+  floorGap: fx('FIXTURE: 3 layers at layerSize 0.90, layer 3 owns 1.30 (the layers\' spacing is under one ring floor, so the floor binds)', { layerCount: 3, layerSize: 0.9, scopeLayers: 'ON' }, [{ layer: 2, offsets: {}, values: { layerRing: 1.3 } }]),
   widthGrow: fx('FIXTURE: layer 3 owns a width past Petal width (the hub grows for a WIDTH — nothing pushed)', { layerCount: 3, scopeLayers: 'ON' }, [{ layer: 2, offsets: { petalWidth: 6 } }]),
 };
 const ROWS = [...fromMatrix, ...Object.values(FIX)];
@@ -138,7 +140,7 @@ const MUTANTS = [
   { id: 'the-push-is-skipped', names: ['LR0', 'LR2', 'LR3', 'LR4', 'LR6'], why: 'an owned ring grows the hub and the other layers keep their places — the lotus at 1.50, its outer layer left inside the hub (the Dec 14 sheet)',
     find: "  if (growLayer >= 0 && raw[growLayer].ownRing !== null) {\n    const shift", into: "  if (false) {\n    const shift",
     witness: (M) => { const m = liveOf(M, FIX.lotusPush); return m.rings[0].radius < m.hubRadius - 4 ? null : `lotus layer 1 stands at ${m.rings[0].radius} against a hub of ${m.hubRadius}`; } },
-  { id: 'an-owned-layer-is-held-inside-the-hub', names: ['LR0', 'LR2', 'LR3'], why: "a layer that owns its ring stays where it asked inside the grown hub — Dec 14's hold, superseded by Eva's Dec 16 ruling (a)",
+  { id: 'an-owned-layer-is-held-inside-the-hub', names: ['LR0', 'LR2', 'LR3', 'LR4', 'LR6'], why: "a layer that owns its ring stays where it asked inside the grown hub — Dec 14's hold, superseded by Eva's Dec 16 ruling (a); the held layers then set the ladder step, so the grower's gap and the hub are wrong too",
     find: '      if (k === growLayer) return;\n      const from', into: '      if (k === growLayer || p.ownRing !== null) return;\n      const from',
     witness: (M, C) => { const a = liveOf(M, FIX.lotusPush).rings[2].radius, b = liveOf(C, FIX.lotusPush).rings[2].radius; return a < b - 1 ? null : `lotus layer 3 (owns its ring) stands at ${a}, clean ${b}`; } },
   { id: 'two-whorls-on-one-ring', names: ['LR0', 'LR3', 'LR4', 'LR6'], why: 'the grower keeps no gap, so a pushed layer that stood on the old rim lands on the grower\'s own ring (the lotus at 1.50 on the Dec 14 built sheet)',
@@ -153,9 +155,18 @@ const MUTANTS = [
   { id: 'the-pushed-layer-lands-on-the-rim', names: ['LR0', 'LR3', 'LR4', 'LR6'], why: 'every pushed layer is put ON the grown rim instead of keeping its own spacing from it',
     find: '      const from = p.ringFactor, to = from + shift;', into: '      const from = p.ringFactor, to = growFactor;',
     witness: (M) => { const m = liveOf(M, fromMatrix[5]); return Math.abs(m.rings[1].radius - m.rings[2].radius) < 1e-9 ? null : `layers 2 and 3 stand at ${m.rings[1].radius} / ${m.rings[2].radius}`; } },
-  { id: 'the-gap-is-typed', names: ['LR0', 'LR3', 'LR4', 'LR6'], why: 'the grower\'s gap is a typed fraction (0.05 of R0) instead of the ring floor\'s own fraction — 1.21 mm on the lotus, under the 1.6 mm floor',
-    find: '      const need = raw[nearest].ringFactor + ringFloorFactor;', into: '      const need = raw[nearest].ringFactor + 0.05;',
+  { id: 'the-gap-is-typed', names: ['LR0', 'LR3', 'LR4', 'LR6'], why: 'the grower\'s gap is a typed fraction (0.05 of R0) instead of the layers\' own spacing — 0.81 mm on the lotus, under the 1.6 mm floor',
+    find: '      const need = raw[nearest].ringFactor + gapFactor;', into: '      const need = raw[nearest].ringFactor + 0.05;',
     witness: (M, C) => { const a = liveOf(M, FIX.lotusPush).hubRadius, b = liveOf(C, FIX.lotusPush).hubRadius; return a < b - 0.1 ? null : `lotus hub ${a}, clean ${b}`; } },
+  { id: 'the-gap-is-one-ring-floor', names: ['LR0', 'LR3', 'LR4', 'LR6'], why: 'the grower keeps one ring floor (the first Dec 16 build) instead of the layers\' own spacing — 1.60 mm on the lotus where the ladder step is 5.47 mm',
+    find: "      const gapFactor = by === 'spacing' ? step : ringFloorFactor;", into: '      const gapFactor = ringFloorFactor;',
+    witness: (M, C) => { const a = liveOf(M, FIX.lotusPush).hubRadius, b = liveOf(C, FIX.lotusPush).hubRadius; return a < b - 1 ? null : `lotus hub ${a}, clean ${b}`; } },
+  { id: 'the-gap-has-no-floor', names: ['LR0', 'LR3', 'LR4', 'LR6'], why: 'the layers\' spacing is taken even where it is under one ring floor (layerSize 0.90: a step of 0.10 of R0, 1.32 mm)',
+    find: "      const gapFactor = by === 'spacing' ? step : ringFloorFactor;", into: '      const gapFactor = step;',
+    witness: (M, C) => { const a = liveOf(M, FIX.floorGap).hubRadius, b = liveOf(C, FIX.floorGap).hubRadius; return a < b - 0.1 ? null : `hub ${a}, clean ${b}`; } },
+  { id: 'the-lone-layer-keeps-no-spacing', names: ['LR0', 'LR3', 'LR4', 'LR6'], why: 'with one other layer the step is taken as 0, so the grower keeps only the ring floor instead of the two whorls\' derived spacing',
+    find: ' : Math.abs(raw[growLayer].derivedRingFactor - raw[nearest].derivedRingFactor);', into: ' : 0;',
+    witness: (M, C) => { const a = liveOf(M, FIX.twoLayers).hubRadius, b = liveOf(C, FIX.twoLayers).hubRadius; return a < b - 1 ? null : `hub ${a}, clean ${b}`; } },
 ];
 
 const SRC = fs.readFileSync(path.join(ROOT, 'bloom-geometry.js'), 'utf8');
@@ -176,7 +187,9 @@ for (const row of ROWS) {
     [d.ownRing && d.ownRing.floored === true && !d.crossesAxis && !d.underFootFloor, 'the default bloom at 0.10 is floored and carries neither flag'],
     [lp.rings[0].pushed && lp.rings[0].radius < lp.hubRadius && lp.rings[1].ownRing.gapped, 'lotus layer 1 is pushed with the rim and the grower (layer 2) moved out by the gap'],
     [lp.rings[2].pushed && lp.rings[3].pushed && lp.rings[2].ownRing.pushed && lp.rings[3].ownRing.pushed, 'lotus layers 3 and 4 (owning rings) are pushed too'],
-    [lp.hubRadius - lp.rings[0].radius >= 1.6 - 1e-9, 'the gap between the grower and the nearest pushed layer is at least the ring floor'],
+    [Math.abs((lp.hubRadius - lp.rings[0].radius) - (lp.rings[0].radius - lp.rings[2].radius)) < 1e-9 && lp.rings[1].ownRing.gapped.by === 'spacing', 'on the lotus the grower stands outside layer 1 by the step layer 1 stands outside layer 3 (the layers\' own spacing)'],
+    [(() => { const t = liveOf(C, FIX.twoLayers); return t.rings[1].ownRing.gapped && t.rings[1].ownRing.gapped.stepFromLayer === -1 && t.rings[1].ownRing.gapped.by === 'spacing'; })(), 'two layers: the grower is gapped by the two whorls\' derived spacing'],
+    [(() => { const t = liveOf(C, FIX.floorGap); return t.rings[2].ownRing.gapped && t.rings[2].ownRing.gapped.by === 'floor'; })(), 'layerSize 0.90: the layers\' spacing is under the floor, so the floor binds'],
     [lf.ownRing && lf.ownRing.floored !== true, 'the lotus at 0.10 is NOT floored (its floor is under 0.10)'],
     [wg.hubGrowth && wg.hubGrowth.by === 'width' && wg.rings.every((r) => !r.pushed), 'a width-grown hub pushes nothing'],
   ];

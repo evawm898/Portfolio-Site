@@ -1956,9 +1956,11 @@ export const SCOPE_LAYER_OWNED = Object.freeze(['petalLength', 'petalWidth', 'pe
         both told (`ownRing.pushed`); the slider keeps what was asked.
      b. Every pushed layer moves by the growth, deeper ones included.
      c. A pushed layer never lands on the grower's own ring: the grower keeps
-        ONE RING FLOOR (`LAYER_RING_FLOOR_MM`, as the floor's own fraction)
-        outside the nearest pushed layer, moving out to it if it must
-        (`ownRing.gapped`, `hub.growth.gapped`, told).
+        a gap outside the outermost pushed layer, moving out to it if it must
+        (`ownRing.gapped`, `hub.growth.gapped`, told). RULED Dec 16 (second
+        round): THE GAP IS THE LAYERS' OWN SPACING — the step the outermost
+        pushed layer stands outside the next one in (one other layer: the two
+        whorls' derived spacing), never under one ring floor.
      d. The slider's minimum stays 0.10.
    =================================================================== */
 export const LAYER_RING_RANGE = Object.freeze([0.10, 2.00]);
@@ -2834,22 +2836,32 @@ export function footRing(state, acc, opts = {}) {
     /* THE GROWER KEEPS A GAP (Eva's ruling c, Dec 16): a pushed layer may not
        land on the grower's own ring (a layer that stood ON the old rim lands
        exactly on the asked grower ring, `1 + (g - 1)` = g — two whorls on one
-       ring). So the grower stands at least ONE RING FLOOR outside the nearest
-       pushed layer: `LAYER_RING_FLOOR_MM`, the smallest footprint a foot has
-       along the radius (it is at least FOOT_MIN_WIDTH_MM across and runs
-       inward at least FOOT_OVERHANG_MIN_MM — the same length that bounds an
-       owned ring from the axis), taken as the floor's own FRACTION of the
-       live sheet's R0 (`ringFloorFactor`), so the gap is one fraction in both
-       modes and decides the same topology in each. The grower moves out to it
-       and the hub with it, told (`ownRing.gapped`, asked vs built). Where the
-       nearest pushed layer already stands that far inside, nothing moves, by
-       branch. */
+       ring). THE GAP IS THE LAYERS' OWN SPACING (Eva's ruling of Dec 16 on the
+       built sheet, superseding "one ring floor"): the grower stands outside
+       the outermost pushed layer by the step that layer stands outside the
+       NEXT pushed layer in — the grower continues the whorls' own ladder by
+       one step. With one other layer only there is no next one, and the step
+       is the spacing the two whorls had by the area rule's ramp before either
+       owned a ring (their derived factors). Never under ONE RING FLOOR
+       (`ringFloorFactor`, `LAYER_RING_FLOOR_MM` as the floor's own fraction
+       of the live sheet's R0): two rings closer than the smallest footprint a
+       foot has cannot be read as two whorls. Every term is a fraction of R0,
+       so the gap is one number in both modes and decides the same topology in
+       each. The grower moves out to it and the hub with it, told
+       (`ownRing.gapped`, asked vs built). Where the outermost pushed layer
+       already stands that far inside, nothing moves, by branch. */
     if (nearest >= 0) {
-      const need = raw[nearest].ringFactor + ringFloorFactor;
+      let next = -1;
+      raw.forEach((p, k) => { if (k !== growLayer && k !== nearest && (next < 0 || p.ringFactor > raw[next].ringFactor)) next = k; });
+      const step = next >= 0 ? raw[nearest].ringFactor - raw[next].ringFactor : Math.abs(raw[growLayer].derivedRingFactor - raw[nearest].derivedRingFactor);
+      const by = step >= ringFloorFactor ? 'spacing' : 'floor';
+      const gapFactor = by === 'spacing' ? step : ringFloorFactor;
+      const need = raw[nearest].ringFactor + gapFactor;
       if (growFactor < need) {
         const g0 = raw[growLayer];
-        gapped = { askedFactor: growFactor, builtFactor: need, gapFactor: ringFloorFactor, gapMm: LAYER_RING_FLOOR_MM, nearestLayer: nearest };
-        g0.ownRing = { ...g0.ownRing, built: need, gapped: { from: growFactor, to: need, gapFactor: ringFloorFactor, gapMm: LAYER_RING_FLOOR_MM, nearestLayer: nearest } };
+        const gap = { gapFactor, gapMm: R0 * gapFactor, by, nearestLayer: nearest, stepFromLayer: next, stepFactor: step };
+        gapped = { askedFactor: growFactor, builtFactor: need, ...gap };
+        g0.ownRing = { ...g0.ownRing, built: need, gapped: { from: growFactor, to: need, ...gap } };
         g0.ringFactor = need;
         growFactor = need;
       }

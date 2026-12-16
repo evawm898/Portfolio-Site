@@ -197,6 +197,35 @@ export const FROZEN_BYTE_MOVERS = Object.freeze({
         const floorF = Math.max(1.6, 1.5) / floorR0, shift = g.factor - 1;
         return rings.some((r, k) => k !== g.layer && r.ringFactor + shift > g.factor - floorF);
       } },
+    /* THE GAP IS THE LAYERS' OWN SPACING (Eva's ruling of Dec 16 on the built
+       sheet, superseding one ring floor): the grower stands outside the
+       outermost pushed layer by the step that layer stands outside the next
+       pushed layer in (one other layer: the two whorls' derived spacing),
+       never under one ring floor. Predicted from the BASE tree's own record,
+       which has none of the Dec 14 / Dec 16 laws: the floor, the push and the
+       gap are RESTATED here on its `ringFactor`, `derivedRingFactor`,
+       `hub.growth` and `hub.ringR0`. A row moves iff a ring grew the hub and
+       the grower stands short of that gap once the others are pushed. On
+       phase96 these are again the four `ring-push-owned-gap` rows, so the
+       moved set is unchanged; this names why they move a third time. */
+    { change: 'ring-gap-spacing', pr: 'the layer-ring spacing-gap PR (Dec 16)',
+      why: "the grower keeps the layers' own spacing outside the outermost pushed layer, never under one ring floor (Eva's ruling of Dec 16 on the built sheet) — 4 block-85 rows of phase96",
+      movers: (st, row, { built }) => {
+        const fr = built && built.foot;
+        if (!fr || !fr.hub || !Array.isArray(fr.rings)) return false;
+        const g = fr.hub.growth;
+        if (!(g && g.by === 'ring')) return false;
+        const rings = fr.rings;
+        const R0 = fr.hub.ringR0, tBuilt = rings[0].thickness, tAsked = Number(st.sheetThickness);
+        const floorR0 = tAsked < tBuilt ? R0 * Math.sqrt(tAsked / tBuilt) : R0;
+        const floorF = Math.max(1.6, 1.5) / floorR0, shift = g.factor - 1;
+        const f = rings.map((r) => (r.ownRing && r.ringFactor < floorF ? floorF : r.ringFactor));
+        const others = rings.map((r, k) => k).filter((k) => k !== g.layer).sort((a, b) => f[b] - f[a]);
+        if (!others.length) return false;
+        const outer = others[0];
+        const step = others.length >= 2 ? f[outer] - f[others[1]] : Math.abs(rings[g.layer].derivedRingFactor - rings[outer].derivedRingFactor);
+        return g.factor < f[outer] + shift + Math.max(step, floorF);
+      } },
   ],
 });
 

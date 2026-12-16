@@ -67,7 +67,7 @@ function facts(B, layer) {
     /* Dec 14 rulings, as built: the derived floor and the push */
     floored: !!(own && own.floored), floorFactor: ring ? ring.ringFloorFactor ?? null : null, floorMm: G.LAYER_RING_FLOOR_MM ?? null,
     pushedLayers: fr.rings.map((q, i) => (q.pushed ? { layer: i + 1, own: !!q.ownRing, from: q.pushed.from * hub.ringR0, to: q.radius } : null)).filter(Boolean),
-    gap: hub.growth && hub.growth.gapped ? { grower: hub.growth.layer + 1, nearest: hub.growth.gapped.nearestLayer + 1, mm: fr.rings[hub.growth.layer].radius - fr.rings[hub.growth.gapped.nearestLayer].radius, floorMm: hub.growth.gapped.gapMm } : null,
+    gap: hub.growth && hub.growth.gapped ? { grower: hub.growth.layer + 1, nearest: hub.growth.gapped.nearestLayer + 1, mm: fr.rings[hub.growth.layer].radius - fr.rings[hub.growth.gapped.nearestLayer].radius, floorMm: hub.growth.gapped.gapMm, by: hub.growth.gapped.by, from: hub.growth.gapped.stepFromLayer } : null,
     underFootFloor: !!(ring && ring.underFootFloor), crossesAxis: !!(ring && ring.crossesAxis),
     rings: fr.rings.map((q) => +q.radius.toFixed(2)),
   };
@@ -79,7 +79,7 @@ const ROWH = 20 + 2 * (C + PAD) + CAP;
 const H = 34 + SUBJECTS.length * ROWH;
 const rgb = Buffer.alloc(W * H * 3, 18);
 const BUILT_LAWS = typeof G.LAYER_RING_FLOOR_MM === 'number';
-R.text(rgb, W, H, PAD, 8, BUILT_LAWS ? 'LAYER RING EXTREMES AS BUILT (DEC 16 RULINGS) - DERIVED FLOOR, EVERY LAYER PUSHED, GROWER GAP, EXPORT MESH' : 'LAYER RING EXTREMES - THE PROPOSED 0.10 TO 2.00 RANGE, ONE LAYER MOVED, EXPORT MESH', [235, 235, 230], 2);
+R.text(rgb, W, H, PAD, 8, BUILT_LAWS ? 'LAYER RINGS AS BUILT (DEC 16) - FLOOR, PUSH, GAP = LAYERS OWN SPACING, EXPORT' : 'LAYER RING EXTREMES - THE PROPOSED 0.10 TO 2.00 RANGE, ONE LAYER MOVED, EXPORT MESH', [235, 235, 230], 2);
 const numbers = {};
 for (let si = 0; si < SUBJECTS.length; si++) {
   const S = SUBJECTS[si];
@@ -108,7 +108,7 @@ for (let si = 0; si < SUBJECTS.length; si++) {
         [f.crossesAxis ? 'CROSSES THE AXIS' : '', f.underFootFloor ? 'UNDER A FOOT' : ''].filter(Boolean).join(', ') || 'NO RING FLAG',
         ...(BUILT_LAWS ? [f.floored ? `FLOOR ${f.floorMm.toFixed(2)} MM APPLIED` : `FLOOR ${f.floorFactor.toFixed(3)} (${f.floorMm.toFixed(2)} MM) NOT BINDING`,
           ...(f.pushedLayers.length ? [`PUSHED ${f.pushedLayers.filter((q) => !q.own).map((q) => `L${q.layer} ${q.from.toFixed(1)}-${q.to.toFixed(1)}`).join(' ')}`, f.pushedLayers.some((q) => q.own) ? `OWN RING ${f.pushedLayers.filter((q) => q.own).map((q) => `L${q.layer} ${q.from.toFixed(1)}-${q.to.toFixed(1)}`).join(' ')}` : ''] : ['NO LAYER PUSHED']),
-          f.gap ? `GAP L${f.gap.grower}-L${f.gap.nearest} ${f.gap.mm.toFixed(2)} MM = 1 RING FLOOR` : ''].filter((l) => l && l !== 'PUSHED ') : []),
+          f.gap ? `GAP L${f.gap.grower}-L${f.gap.nearest} ${f.gap.mm.toFixed(2)} MM = ${f.gap.by === 'floor' ? '1 RING FLOOR' : f.gap.from >= 0 ? `STEP L${f.gap.nearest}-L${f.gap.from + 1}` : 'DERIVED STEP'}` : ''].filter((l) => l && l !== 'PUSHED ') : []),
         `${f.tris.toLocaleString('en-US').replace(/,/g, ' ')} TRIS`];
     lines.forEach((l, i) => R.text(rgb, W, H, x0 + 2, yc + i * 12, l, [235, 220, 120], 1));
   });
