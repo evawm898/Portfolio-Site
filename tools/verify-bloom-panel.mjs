@@ -5281,8 +5281,10 @@ if (screenAgreed) ok.push(`[nesting] the depth-general on-screen walk agrees wit
     await pg.evaluate(() => window.__bloomScopes({ layers: [{ layer: 2, offsets: {}, values: { layerRing: 2.6 } }], petals: [], tiers: [], strands: [] })); await settle(pg);
     await pg.evaluate(() => window.__bloomScopeView.select({ kind: 'layer', layer: 2, slot: 0 })); await settle(pg);
     r = await snap(pg);
-    if (!r.rings[2].own || r.rings[2].own.asked !== 2.6 || r.rings[2].own.built !== 2 || !r.rings[2].own.clamped) p.push(`a ring asked 2.60: the record reads ${JSON.stringify(r.rings[2].own)}, not asked 2.6 / built 2 / clamped`);
-    if (!/asked 2\.60x, built 2\.00x \(CLAMPED/.test(r.said)) p.push(`a ring asked 2.60: the read-out does not say asked vs built: "${r.said.slice(0, 220)}"`);
+    /* (Dec 16: clamped to 2.00, layer 1 is pushed onto it, so the grower then
+       moves out by the one-ring-floor gap — built 2 + the floor's fraction) */
+    if (!r.rings[2].own || r.rings[2].own.asked !== 2.6 || !r.rings[2].own.clamped || !r.rings[2].own.gapped || r.rings[2].own.gapped.from !== 2 || Math.abs(r.rings[2].own.built - (2 + r.rings[2].own.gapped.gapFactor)) > 1e-12) p.push(`a ring asked 2.60: the record reads ${JSON.stringify(r.rings[2].own)}, not asked 2.6 / clamped to 2 / moved out by the gap`);
+    if (!/asked 2\.60x, built 2\.\d+x \(CLAMPED to the range 0\.10-2\.00; moved out 2\.00x -> 2\.\d+x/.test(r.said)) p.push(`a ring asked 2.60: the read-out does not say asked vs built: "${r.said.slice(0, 260)}"`);
     if (!/LAYER RINGS[^\n]*asked 2\.60x, CLAMPED/.test(r.readout)) p.push('a ring asked 2.60: the LAYER RINGS line does not say it was CLAMPED');
     /* Dec 16: a layer that OWNS its ring is PUSHED with the rim too (layer 2
        owns 0.60, layer 3 owns 1.30): told asked vs built on both read-outs,
@@ -5309,7 +5311,7 @@ if (screenAgreed) ok.push(`[nesting] the depth-general on-screen walk agrees wit
     if (!r.disabled) p.push('deselected, the ring control is enabled again');
     await pg.evaluate(() => window.__bloomScopes(null)); await settle(pg);
     if (p.length) note(`${tag} ${label}: ${p.join('; ')}`);
-    else ok.push(`${tag} ${label}: hidden with per-layer OFF, greyed and told with no layer picked; picked, it shows the layer's DERIVED ring; a drag records an owned number and builds R0 x it; 1.30 grows the hub and the grower keeps the 1.60 mm gap outside the pushed layer 1 (told on both read-outs, the slider keeping 1.30); an owned 0.60 under it is PUSHED to 0.90 (told, the slider keeping 0.60); back at the derived value the entry is pruned and the ring returns to the derived double; a file's 2.60 builds 2.00 and says asked vs built on both read-outs; a file's 0.10 builds at the derived floor (1.60 mm), told FLOORED on both, the slider keeping 0.10`);
+    else ok.push(`${tag} ${label}: hidden with per-layer OFF, greyed and told with no layer picked; picked, it shows the layer's DERIVED ring; a drag records an owned number and builds R0 x it; 1.30 grows the hub and the grower keeps the 1.60 mm gap outside the pushed layer 1 (told on both read-outs, the slider keeping 1.30); an owned 0.60 under it is PUSHED to 0.90 (told, the slider keeping 0.60); back at the derived value the entry is pruned and the ring returns to the derived double; a file's 2.60 is clamped to 2.00 and moved out by the gap, asked vs built on both read-outs; a file's 0.10 builds at the derived floor (1.60 mm), told FLOORED on both, the slider keeping 0.10`);
   };
   const { browser: b1, page: pg1 } = await launchPage();
   await openBloom(pg1, port);
@@ -5321,12 +5323,12 @@ if (screenAgreed) ok.push(`[nesting] the depth-general on-screen walk agrees wit
     const MUTANTS = [
       { name: 'the ring is never greyed', file: 'bloom.js', from: "&& (!ringOnly || (!!scopeView && scopeView.kind === 'layer'));", to: "&& true;" },
       { name: 'a pick shows the whole-bloom value', file: 'bloom.js', from: '    if (r) eff.layerRing = r.ownRing ? (r.ownRing.floored || r.ownRing.pushed || r.ownRing.gapped ? r.ownRing.asked : r.ownRing.built) : r.derivedRingFactor;', to: '' },
-      { name: 'the floor is never told', file: 'bloom-registry.js', from: '    if (p.own.floored) t += ', to: '    if (false) t += ' },
+      { name: 'the floor is never told', file: 'bloom-registry.js', from: '    if (p.own.floored) why.push(', to: '    if (false) why.push(' },
       { name: 'a floored ring shows the built value on the slider', file: 'bloom.js', from: '(r.ownRing.floored || r.ownRing.pushed || r.ownRing.gapped ? r.ownRing.asked : r.ownRing.built)', to: '(r.ownRing.pushed || r.ownRing.gapped ? r.ownRing.asked : r.ownRing.built)' },
       { name: 'a pushed or gapped ring shows the built value on the slider', file: 'bloom.js', from: '(r.ownRing.floored || r.ownRing.pushed || r.ownRing.gapped ? r.ownRing.asked : r.ownRing.built)', to: '(r.ownRing.floored ? r.ownRing.asked : r.ownRing.built)' },
-      { name: 'the push of an owned ring is never told', file: 'bloom-registry.js', from: '    if (p.own.pushed) t += ', to: '    if (false) t += ' },
-      { name: 'the gap is never told', file: 'bloom-registry.js', from: '    if (p.own.gapped) t += ', to: '    if (false) t += ' },
-      { name: 'the clamp is never told', file: 'bloom-registry.js', from: '    if (p.own.clamped) t += ', to: '    if (false) t += ' },
+      { name: 'the push of an owned ring is never told', file: 'bloom-registry.js', from: '    if (p.own.pushed) why.push(', to: '    if (false) why.push(' },
+      { name: 'the gap is never told', file: 'bloom-registry.js', from: '    if (p.own.gapped) why.push(', to: '    if (false) why.push(' },
+      { name: 'the clamp is never told', file: 'bloom-registry.js', from: '    if (p.own.clamped && !p.own.floored) why.push(', to: '    if (false) why.push(' },
       { name: 'the derived ring is never given back', file: 'bloom.js', from: '    if (derived !== null && Math.abs(val - derived) < LAYER_RING_STEP / 2) {', to: '    if (false) {' },
     ];
     for (const m of MUTANTS) { const src = m.file === 'bloom.js' ? pageSrc : regSrc; if (src.split(m.from).length !== 2) note(`${tag} NEGATIVE CONTROL: the anchor of "${m.name}" does not match exactly once in ${m.file} — the mutant cannot be applied`); }
