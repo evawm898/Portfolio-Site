@@ -21,6 +21,30 @@ where they disagree; never repeat a push or merge without checking the remote fi
 |----|-----------|-------------|
 | #640 (item 1) | Against main: 4 rows, both modes (`the range's maximum`, `hub growth 1.30`, `hub growth on a dome`, `asked PAST the range`) — the grower moves out 1.60 mm by the gap. Against the phase96 base: the same 6 rows as #633. Triangle counts unchanged. | `FROZEN_BYTE_MOVERS.phase96` new entry `ring-push-owned-gap` (predicts 1656 1657 1658 1662 from the base tree's records). CI on 7ad4559: "PASS — every one of the 1685 rows of phase96 built bit-identical to its base, or moved as declared." |
 
+## Morning questions
+
+From item 1 (doc `docs/bloom-layer-ring-outcome.md` §9–§13; sheet `docs/img/layer-ring-extremes-built.png`, bottom row = lotus v12):
+
+1. **The gap's size.** Built: one ring floor, 1.60 mm on a printable sheet. It is derived from the smallest footprint a foot has, the same length that bounds an owned ring from the axis. Alternative: the layers' own spacing, which is 5.5 mm on the lotus at 1.50 and moves the hub much further. Look at the lotus 1.50 and 2.00 cells (label `GAP L2-L1 1.60 MM = 1 RING FLOOR`). Options: (a) keep one ring floor; (b) the layers' own spacing.
+2. **A grower past 2.00.** An asked 2.00 builds 2.12 on three default layers and 2.10 on the lotus once the gap is added. It is told on both read-outs. Look at the lotus 2.00 cell (`BUILT 2.099`). Options: (a) accept; (b) hold the grower at 2.00 and stop the pushed layers short by the gap. Option (b) breaks "every layer moves by the growth".
+
+From item 2 (doc `docs/bloom-page-health-audit.md`):
+
+3. **Wire the no-sweep audit into `bloom-panel.yml`?** It takes about 6 minutes, and its checks are ones the panel gate does not make: NaN / Infinity in visible text, the round trips, the console. It needs a workflow edit. Options: (a) yes; (b) keep it by hand.
+4. **The 31 over-long read-outs** (§4 P1, each with a draft trim). Options: (a) a session applying the trims you mark; (b) leave.
+5. **Out-of-range typed values clamp silently** (§4 P2). Options: (a) flash "clamped to N"; (b) leave.
+6. **The umbel's Florets read-out still describes the retired knot** (§4 P3). Options: (a) rewrite from the swelling's record; (b) leave.
+7. **Two read-outs that look inconsistent** (§4 P4): `stamenCoilTurns` ("3.95 laid … 5.93 built"), and `lobedToothCount` (7 numbers for 13 lobes). Options: (a) a session checks each against its law; (b) leave.
+8. **Phone layout** (§4 P5): 18 px sliders, 13 px tap-to-type read-outs, 9–9.5 px nested summaries. Options: (a) a mobile-layout session; (b) leave.
+
+## Branches safe to delete (nothing deleted)
+
+- `claude/layer-ring-follow-up` (merged as 8f5e0a9).
+- `claude/page-health-audit` (once #644 merges).
+- `claude/ledger-dec-16` (once this ledger PR merges).
+- From Dec 15, still listed there: `claude/photo-runbook`, `claude/layer-ring-floor-push`, `claude/tool-hygiene-flush`, `claude/written-figure-audit`, `claude/overnight-ledger-dec-15`.
+- NOT safe: `claude/print-coupon-v2`, `claude/hydrangea-branching-discovery` (Dec 15's parked, unreviewed work).
+
 ## Log
 
 (Log times from 12:25 to 15:55 below were written from an estimate and run up to about 1 h 20 min fast; from 14:55 on they are read off the clock.)
