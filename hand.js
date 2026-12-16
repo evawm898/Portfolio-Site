@@ -17,6 +17,7 @@ import { SPECIMEN_SETS, findPrompt, nextPrompt, promptDrill, specimenExport, pai
 import { weeklySeries, chartSvg, versionBreaks, METRICS, METRIC_LABELS, dailyCounts, streak } from './hand-progress.js';
 import { rescoreAll, scoresOf, scoredDrill } from './hand-rescore.js';
 import { countVertices } from './hand-diag.js';
+import { recordsOf, instancesOf, letterEntry, finishCatalogue, analyse, reportText, verdictText, RANK_MIN_N } from './hand-catalogue.js';
 import { inputRecord, pressureSupport, sampleRate, planLayout, drillGate, screenKey, screenRole, screenDiagonalMm, rectsMeet, FOLD_MARGIN_MM, OUTER_INNER_SPLIT_MM, modeOf, panelReport, PANEL_TARGET } from './hand-device.js';
 
 const $ = (id) => document.getElementById(id);
@@ -250,6 +251,7 @@ async function route() {
   else if (head === 'capture' && a && findPrompt(a)) { show('drill'); enterCapture(findPrompt(a)); }
   else if (head === 'capture') { show('capture'); await renderCapture(); }
   else if (head === 'progress') { show('progress'); await renderProgress(a); }
+  else if (head === 'catalogue') { show('catalogue'); await renderCatalogue(); }
   else if (head === 'calibrate') { show('calibrate'); enterCalibrate(); }
   else if (head === 'settings') { show('settings'); enterSettings(); }
   else if (head === 'diag') { show('diag'); enterDiag(); }
@@ -289,6 +291,134 @@ window.addEventListener('resize', () => {
   if (current.view !== 'progress') return;
   const w = Math.max(240, Math.min(640, Math.floor($('progCharts').clientWidth || 560)));
   if (w !== progWidth) renderProgress(location.hash.split('/')[2]);
+});
+
+/* ------------------------------------------------------------ catalogue */
+/* The diagnostic read (hand-catalogue.js): every stored attempt and specimen,
+   letter by letter. Letters are measured one at a time with a yield between
+   them, so the page answers while it works; the result is kept until the
+   stored data changes (the count of attempts and specimens). */
+let cat = { key: null, report: null, text: '', busy: null };
+function mdToHtml(md) {
+  const out = [];
+  const lines = md.split('\n');
+  const inline = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    if (/^\|/.test(l)) {
+      const rows = [];
+      while (i < lines.length && /^\|/.test(lines[i])) rows.push(lines[i++]);
+      i--;
+      const cells = (r) => r.replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+      const body = rows.filter((r, k) => k !== 1);
+      out.push('<table>' + body.map((r, k) => `<tr>${cells(r).map((c) => (k === 0 ? `<th>${inline(c)}</th>` : `<td>${inline(c)}</td>`)).join('')}</tr>`).join('') + '</table>');
+    } else if (/^- /.test(l)) {
+      const items = [];
+      while (i < lines.length && /^- /.test(lines[i])) items.push(lines[i++].slice(2));
+      i--;
+      out.push('<ul>' + items.map((t) => `<li>${inline(t)}</li>`).join('') + '</ul>');
+    } else if (/^## /.test(l)) out.push(`<h2>${inline(l.slice(3))}</h2>`);
+    else if (/^# /.test(l)) continue;
+    else if (l.trim()) out.push(`<p>${inline(l)}</p>`);
+  }
+  return out.join('');
+}
+function drawCatalogueLetter(canvas, e) {
+  const cv = canvasFor(canvas);
+  const { ctx } = cv;
+  const ov = e.overlay;
+  const all = ov.frames.flat().flatMap((st) => st.pts);
+  let u0 = 0, u1 = 1, v0 = -RULE.desc, v1 = 2;
+  for (const q of all) { if (q[0] < u0) u0 = q[0]; if (q[0] > u1) u1 = q[0]; if (q[1] < v0) v0 = q[1]; if (q[1] > v1) v1 = q[1]; }
+  u0 -= 0.25; u1 += 0.25; v0 -= 0.25; v1 += 0.25;
+  const k = Math.min(cv.w / (u1 - u0), cv.h / (v1 - v0));
+  const ox = (cv.w - (u1 - u0) * k) / 2 - u0 * k, oy = (cv.h - (v1 - v0) * k) / 2 + v1 * k;
+  const X = (u) => ox + u * k, Y = (v) => oy - v * k;
+  const col = colors();
+  ctx.clearRect(0, 0, cv.w, cv.h);
+  ctx.strokeStyle = col.baseline; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, Y(0)); ctx.lineTo(cv.w, Y(0)); ctx.stroke();
+  ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(0, Y(1)); ctx.lineTo(cv.w, Y(1)); ctx.stroke(); ctx.setLineDash([]);
+  // the raw ink, a hairline (every sample a vertex: traceStroke draws the polyline as stored)
+  ctx.globalAlpha = Math.max(0.1, Math.min(0.45, 2 / ov.frames.length));
+  inkStyle(ctx, col.ink, 1);
+  for (const f of ov.frames) for (const st of f) { ctx.beginPath(); traceStroke(ctx, st.pts.map(([u, v]) => [X(u), Y(v)])); ctx.stroke(); }
+  ctx.globalAlpha = 1;
+  if (ov.median) { inkStyle(ctx, col.accent, 2); for (const st of ov.median) { ctx.beginPath(); traceStroke(ctx, st.map(([u, v]) => [X(u), Y(v)])); ctx.stroke(); } }
+}
+function letterCard(e) {
+  const b = e.build, n = e.n, m = e.measured;
+  const lines = [
+    `<span class="hd-cat-v">n ${n}</span>${m < n ? ` (${m} measured, evenly through time)` : ''} · ${e.days} day${e.days === 1 ? '' : 's'} · ${e.records} record${e.records === 1 ? '' : 's'}${e.sources.capture ? ` (${e.sources.capture} from capture)` : ''}`,
+    e.scatter != null ? `scatter <span class="hd-cat-v">${(100 * e.scatter).toFixed(1)}%</span> (n ${m})${e.rank ? ` · rank ${e.rank} of ${cat.report.catalogue.ranked.length}` : ` · not ranked (${RANK_MIN_N} needed)`}` : 'scatter: one instance, nothing to compare',
+    `forms: <span class="hd-cat-v">${esc(verdictText(e))}</span>`,
+  ];
+  if (b) lines.push(`build: ${b.modalCount} stroke${b.modalCount === 1 ? '' : 's'} in ${Math.round(100 * b.countShare)}% · ${esc(b.modalOrder)} in ${Math.round(100 * b.orderShare)}% of ${b.sameCountN}` +
+    (b.dirShare != null ? ` · same turn in ${Math.round(100 * b.dirShare)}% of ${b.dirN}` : '') + (b.twoWays ? ` · <span class="hd-cat-v">built two ways</span>: ${b.groups.slice(0, 2).map((g) => `${esc(g.order)} (${g.n})`).join(' / ')}` : ''));
+  const vs = [];
+  if (e.vs && e.vs.body) vs.push(`body ${e.vs.body.ratio != null ? e.vs.body.ratio.toFixed(2) : '—'}× the overall median (n ${e.vs.body.n})`);
+  if (e.vs && e.vs.slant) vs.push(`slant ${e.vs.slant.diff >= 0 ? '+' : ''}${e.vs.slant.diff != null ? e.vs.slant.diff.toFixed(1) : '—'}° from it (n ${e.vs.slant.n})`);
+  if (e.vs && e.vs.width) vs.push(`width ${e.vs.width.ratio != null ? e.vs.width.ratio.toFixed(2) : '—'}× (n ${e.vs.width.n})`);
+  if (vs.length) lines.push(vs.join(' · ') + (e.outliers && e.outliers.length ? ` · <span class="hd-cat-v">${e.outliers.join(', ')}</span>` : ''));
+  if (e.ready) lines.push(e.ready.ok ? 'meets its bar' : `provisional: wants ${e.ready.want} over ${e.ready.wantDays} days, has ${e.ready.n} over ${e.ready.days}`);
+  return `<figure class="hd-cat-card" data-letter="${esc(e.ch)}"><h3>${esc(e.ch)}</h3>${e.overlay ? '<canvas></canvas>' : ''}${lines.map((t) => `<p>${t}</p>`).join('')}</figure>`;
+}
+async function renderCatalogue() {
+  let attempts = [], specimens = [];
+  try { attempts = await store.listAttempts(); specimens = await store.listSpecimens(); } catch { /* none */ }
+  const key = `${attempts.length}/${specimens.length}/${attempts.reduce((m, a) => Math.max(m, a.createdAt || 0), 0)}`;
+  if (cat.key !== key || !cat.report) {
+    if (!attempts.length && !specimens.length) {
+      cat = { key, report: null, text: '', busy: null };
+      $('catStatus').textContent = 'Nothing stored yet: write a drill or a capture prompt first.';
+      $('catRank').innerHTML = ''; $('catLetters').innerHTML = ''; $('catRest').innerHTML = '';
+      return;
+    }
+    const mine = (cat.busy = {});
+    const records = recordsOf({ attempts, specimens });
+    const inst = instancesOf(records);
+    const byCh = new Map();
+    for (const i of inst.natural) { if (!byCh.has(i.ch)) byCh.set(i.ch, []); byCh.get(i.ch).push(i); }
+    const letters = [];
+    let k = 0;
+    for (const [ch, list] of byCh) {
+      $('catStatus').textContent = `measuring ${++k} of ${byCh.size} letters…`;
+      await new Promise((r) => setTimeout(r, 0));
+      if (cat.busy !== mine) return;           // another render took over
+      letters.push(letterEntry(ch, list));
+    }
+    $('catStatus').textContent = 'scoring every attempt with this engine…';
+    await new Promise((r) => setTimeout(r, 0));
+    if (cat.busy !== mine) return;
+    const report = analyse(finishCatalogue(letters, inst, records), records);
+    cat = { key, report, text: reportText(report, { generatedAt: new Date().toISOString().slice(0, 10) }), busy: null };
+  }
+  if (current.view !== 'catalogue') return;
+  const c = cat.report.catalogue;
+  $('catStatus').textContent = `${c.records} records over ${c.days} day${c.days === 1 ? '' : 's'} · ${c.instances} letters read · ${c.letters.length} distinct · ${c.ranked.length} ranked`;
+  const sections = cat.text.split(/\n(?=## )/);
+  const first = sections.slice(1, 2).join('\n'), rest = sections.slice(2).join('\n');
+  $('catRank').innerHTML = mdToHtml(first);
+  $('catRest').innerHTML = mdToHtml(rest);
+  const ordered = [...c.ranked, ...c.unranked];
+  $('catLetters').innerHTML = ordered.map(letterCard).join('');
+  for (const e of ordered) {
+    if (!e.overlay) continue;
+    const el = document.querySelector(`.hd-cat-card[data-letter="${CSS.escape(e.ch)}"] canvas`);
+    if (el) drawCatalogueLetter(el, e);
+  }
+}
+$('catCopy').addEventListener('click', async () => {
+  if (!cat.text) return;
+  try { await navigator.clipboard.writeText(cat.text); $('catCopied').textContent = 'copied'; } catch { $('catCopied').textContent = 'the clipboard refused: use download'; }
+});
+$('catDownload').addEventListener('click', () => {
+  if (!cat.text) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([cat.text + '\n'], { type: 'text/markdown' }));
+  a.download = `hand-catalogue-${new Date().toISOString().slice(0, 10)}.md`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 });
 
 /* ----------------------------------------------------------------- home */
@@ -1348,6 +1478,7 @@ window.__hand = {
   drafts: loadDrafts,
   screen: () => scr,
   segments: () => segInfo,
+  catalogue: () => cat,
 };
 
 layoutViewport();

@@ -347,7 +347,7 @@ function extrema(uv, p = 0.12) {
    unifying L1–L3 onto this reader, Dec 4: a noisy c's slant read 0). A
    near-vertical step moves at least 0.077 xh in v, so the pen's jitter
    (≈ 0.01 xh) cannot fake a reversal. */
-function slantOf(unit) {
+export function slantOf(unit) {
   let wsum = 0, asum = 0;
   for (const s of unit.strokes) {
     if (isDot(s, unit)) continue;
@@ -395,7 +395,7 @@ function pcaAngle(pts) {
    measure the descender's length. A letter with no low turning point near the
    baseline is measured from the RULED baseline (v = 0) and is left out of
    baseline drift (`resting: false`). */
-function heightsOf(unit) {
+export function heightsOf(unit) {
   const maxima = [], minima = [];
   let vmax = -Infinity, vmin = Infinity;
   for (const s of unit.strokes) {
