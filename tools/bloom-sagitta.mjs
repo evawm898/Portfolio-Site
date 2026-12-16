@@ -91,6 +91,7 @@
    RUN IT STANDALONE:  node tools/bloom-sagitta.mjs --negative-control
    =================================================================== */
 import { footRing, widthProfile, ROOT_BLEND_END, TIP_CAP_FRACTION, MeshBuilder } from '../bloom-geometry.js';
+import { flushAndExit } from './bloom-exit.mjs';
 import { DEFAULTS, CONTROLS } from '../bloom-registry.js';
 import { shownModeOf } from './bloom-harness.mjs';
 
@@ -304,7 +305,7 @@ if (process.argv[1] && process.argv[1].endsWith('bloom-sagitta.mjs')) {
     console.log(bad
       ? `\nNEGATIVE CONTROL FAILED — ${bad} of ${res.length}.`
       : `\nNEGATIVE CONTROL PASS — ${res.length} checks: the instrument matches a closed form on a curve, reads a straight line at the float residue, and the chord-sampler mutation collapses it by 1e9x or more.`);
-    process.exit(bad ? 1 : 0);
+    await flushAndExit(bad ? 1 : 0);
   } else {
     console.log(SAGITTA_SCOPE);
     console.log('\nrun `node tools/bloom-sagitta.mjs --negative-control` to prove it can fail.');

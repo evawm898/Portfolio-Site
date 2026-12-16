@@ -10,13 +10,15 @@
      #/calibrate, #/settings */
 
 import { createSurface, traceStroke, inkStyle, drawRules, ruledRows, FIELDS, RULE } from './hand-ink.js';
-import { scoreAttempt, segment, unitsOf, LABELS, SCORING_VERSION, distinguishability, bakeOff, BAKEOFF_MIN, barCrossesAll, SIG_CALIBRATION_REPS, signatureCalibration } from './hand-score.js';
+import { scoreAttempt, segment, unitsOf, LABELS, SCORING_VERSION, distinguishability, bakeOff, BAKEOFF_MIN, barCrossesAll, SIG_CALIBRATION_REPS, signatureCalibration, HEADLINE_GATE, CALIBRATION_MIN, calibrated } from './hand-score.js';
 import { LESSONS, findLesson, findDrill, drillKey, ZONES } from './hand-lessons.js';
 import * as store from './hand-store.js';
 import { SPECIMEN_SETS, findPrompt, nextPrompt, promptDrill, specimenExport, pairReadout } from './hand-capture.js';
-import { weeklySeries, chartSvg, versionBreaks, METRICS, METRIC_LABELS, dailyCounts, streak } from './hand-progress.js';
+import { weeklySeries, chartSvg, versionBreaks, METRICS, METRIC_LABELS, dailyCounts, streak, weeklyMeasures, measureChartSvg, readingBreaks, MEASURES, MEASURE_INFO } from './hand-progress.js';
 import { rescoreAll, scoresOf, scoredDrill } from './hand-rescore.js';
-import { inputRecord, planLayout, drillGate, screenKey, screenRole, screenDiagonalMm, rectsMeet, FOLD_MARGIN_MM, modeOf, panelReport, PANEL_TARGET } from './hand-device.js';
+import { countVertices } from './hand-diag.js';
+import { recordsOf, instancesOf, letterEntry, finishCatalogue, analyse, reportText, verdictText, RANK_MIN_N } from './hand-catalogue.js';
+import { inputRecord, pressureSupport, sampleRate, planLayout, drillGate, screenKey, screenRole, screenDiagonalMm, rectsMeet, FOLD_MARGIN_MM, OUTER_INNER_SPLIT_MM, modeOf, panelReport, PANEL_TARGET } from './hand-device.js';
 
 const $ = (id) => document.getElementById(id);
 let settings = store.loadSettings();
@@ -212,6 +214,7 @@ function onViewportChange() {
     else if (current.view === 'home') $('calNotice').hidden = !!settings.calibrated;
     if (current.view === 'feedback' && fb.result) drawFeedback();
     if (current.view === 'calibrate') drawRuler();
+    if (current.view === 'diag') { if (dg.surface) dg.surface.size(); renderDiagPage(); }
   });
 }
 window.addEventListener('resize', onViewportChange);
@@ -248,16 +251,19 @@ async function route() {
   else if (head === 'capture' && a && findPrompt(a)) { show('drill'); enterCapture(findPrompt(a)); }
   else if (head === 'capture') { show('capture'); await renderCapture(); }
   else if (head === 'progress') { show('progress'); await renderProgress(a); }
+  else if (head === 'catalogue') { show('catalogue'); await renderCatalogue(); }
   else if (head === 'calibrate') { show('calibrate'); enterCalibrate(); }
   else if (head === 'settings') { show('settings'); enterSettings(); }
+  else if (head === 'diag') { show('diag'); enterDiag(); }
   else { renderHome(); show('home'); }
   window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', route);
 
 /* ------------------------------------------------------------- progress */
-/* Weekly means per metric, one line per scoring version (hand-progress.js).
-   `lessonId` narrows to one lesson; absent, every lesson. */
+/* The raw measurements first (one line per READING — comparable across
+   scoring versions), then the weekly mean scores (one line per scoring
+   version), both from hand-progress.js. `lessonId` narrows to one lesson. */
 async function renderProgress(lessonId) {
   const sel = $('progLesson');
   if (!sel.options.length) {
@@ -267,16 +273,30 @@ async function renderProgress(lessonId) {
   sel.value = lessonId && findLesson(lessonId) ? lessonId : '';
   let attempts = [];
   try { attempts = await store.listAttempts(); } catch { /* none */ }
-  const series = weeklySeries(attempts, (a) => !sel.value || String(a.drillKey).startsWith(`${sel.value}/`));
+  const pick = (a) => !sel.value || String(a.drillKey).startsWith(`${sel.value}/`);
+  const series = weeklySeries(attempts, pick);
+  const meas = weeklyMeasures(attempts, pick);
   const total = Object.values(series.counts).reduce((n, byWeek) => n + Object.values(byWeek).reduce((m, x) => m + x, 0), 0);
   const breaks = versionBreaks(series);
+  const rb = readingBreaks(meas);
+  const vlist = (vs) => vs.map((v) => `v${v}`).join(', ');
+  $('progMeasSummary').textContent = total
+    ? `${total} attempt${total === 1 ? '' : 's'} over ${meas.weeks.length} week${meas.weeks.length === 1 ? '' : 's'}, each measurement in its own unit — lower is better` +
+      (rb.length ? ` · measured differently from the week of ${rb.map((b) => `${b.week} (${vlist(b.versions)})`).join(', ')}: those lines are not joined`
+        : ` · one way of measuring throughout (scoring ${vlist(meas.versions[meas.readings[0]] || [])}), so every week is comparable`) +
+      meas.seams.map((sm) => ` · ${sm.n} first measured under v${sm.from}, re-measured as v${sm.to}`).join('') +
+      ' · construction is a count of builds, not a measurement: it is in the scores'
+    : 'No attempts yet.';
   $('progSummary').textContent = total
     ? `${total} attempt${total === 1 ? '' : 's'} over ${series.weeks.length} week${series.weeks.length === 1 ? '' : 's'}` +
       (breaks.length ? ` · scoring changed: ${breaks.map((b) => `v${b.version} from the week of ${b.week}`).join(', ')} — earlier weeks are not compared with later ones` : ` · all under scoring v${series.versions[0]}`) +
-      series.seams.map((sm) => ` · ${sm.n} first recorded under v${sm.from}, rescored as v${sm.to} (up to the week of ${sm.week})`).join('')
+      series.seams.map((sm) => ` · ${sm.n} first recorded under v${sm.from}, rescored as v${sm.to} (up to the week of ${sm.week})`).join('') +
+      Object.keys(HEADLINE_GATE).filter((k) => !calibrated(k)).map((k) => ` · overall leaves out ${k} until it has ${CALIBRATION_MIN.attempts} attempts over ${CALIBRATION_MIN.days} or more days (its target rests on ${HEADLINE_GATE[k].attempts})`).join('')
     : 'No attempts yet.';
   // each chart drawn at the width it is shown at (one unit = one CSS px), at most 640
   const width = Math.max(240, Math.min(640, Math.floor($('progCharts').clientWidth || 560)));
+  $('progMeasures').innerHTML = MEASURES.filter((k) => meas.measures[k]).map((k) =>
+    `<figure class="hd-chart-fig"><figcaption>${esc(MEASURE_INFO[k].label)} <span class="hd-chart-unit">— ${esc(MEASURE_INFO[k].unit)}, lower is better</span></figcaption>${measureChartSvg(meas, k, { width, version: SCORING_VERSION })}</figure>`).join('');
   $('progCharts').innerHTML = METRICS.filter((k) => series.metrics[k]).map((k) =>
     `<figure class="hd-chart-fig"><figcaption>${esc(METRIC_LABELS[k])}</figcaption>${chartSvg(series, k, { current: SCORING_VERSION, width })}</figure>`).join('');
   progWidth = width;
@@ -286,6 +306,134 @@ window.addEventListener('resize', () => {
   if (current.view !== 'progress') return;
   const w = Math.max(240, Math.min(640, Math.floor($('progCharts').clientWidth || 560)));
   if (w !== progWidth) renderProgress(location.hash.split('/')[2]);
+});
+
+/* ------------------------------------------------------------ catalogue */
+/* The diagnostic read (hand-catalogue.js): every stored attempt and specimen,
+   letter by letter. Letters are measured one at a time with a yield between
+   them, so the page answers while it works; the result is kept until the
+   stored data changes (the count of attempts and specimens). */
+let cat = { key: null, report: null, text: '', busy: null };
+function mdToHtml(md) {
+  const out = [];
+  const lines = md.split('\n');
+  const inline = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    if (/^\|/.test(l)) {
+      const rows = [];
+      while (i < lines.length && /^\|/.test(lines[i])) rows.push(lines[i++]);
+      i--;
+      const cells = (r) => r.replace(/^\||\|$/g, '').split('|').map((c) => c.trim());
+      const body = rows.filter((r, k) => k !== 1);
+      out.push('<table>' + body.map((r, k) => `<tr>${cells(r).map((c) => (k === 0 ? `<th>${inline(c)}</th>` : `<td>${inline(c)}</td>`)).join('')}</tr>`).join('') + '</table>');
+    } else if (/^- /.test(l)) {
+      const items = [];
+      while (i < lines.length && /^- /.test(lines[i])) items.push(lines[i++].slice(2));
+      i--;
+      out.push('<ul>' + items.map((t) => `<li>${inline(t)}</li>`).join('') + '</ul>');
+    } else if (/^## /.test(l)) out.push(`<h2>${inline(l.slice(3))}</h2>`);
+    else if (/^# /.test(l)) continue;
+    else if (l.trim()) out.push(`<p>${inline(l)}</p>`);
+  }
+  return out.join('');
+}
+function drawCatalogueLetter(canvas, e) {
+  const cv = canvasFor(canvas);
+  const { ctx } = cv;
+  const ov = e.overlay;
+  const all = ov.frames.flat().flatMap((st) => st.pts);
+  let u0 = 0, u1 = 1, v0 = -RULE.desc, v1 = 2;
+  for (const q of all) { if (q[0] < u0) u0 = q[0]; if (q[0] > u1) u1 = q[0]; if (q[1] < v0) v0 = q[1]; if (q[1] > v1) v1 = q[1]; }
+  u0 -= 0.25; u1 += 0.25; v0 -= 0.25; v1 += 0.25;
+  const k = Math.min(cv.w / (u1 - u0), cv.h / (v1 - v0));
+  const ox = (cv.w - (u1 - u0) * k) / 2 - u0 * k, oy = (cv.h - (v1 - v0) * k) / 2 + v1 * k;
+  const X = (u) => ox + u * k, Y = (v) => oy - v * k;
+  const col = colors();
+  ctx.clearRect(0, 0, cv.w, cv.h);
+  ctx.strokeStyle = col.baseline; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(0, Y(0)); ctx.lineTo(cv.w, Y(0)); ctx.stroke();
+  ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.moveTo(0, Y(1)); ctx.lineTo(cv.w, Y(1)); ctx.stroke(); ctx.setLineDash([]);
+  // the raw ink, a hairline (every sample a vertex: traceStroke draws the polyline as stored)
+  ctx.globalAlpha = Math.max(0.1, Math.min(0.45, 2 / ov.frames.length));
+  inkStyle(ctx, col.ink, 1);
+  for (const f of ov.frames) for (const st of f) { ctx.beginPath(); traceStroke(ctx, st.pts.map(([u, v]) => [X(u), Y(v)])); ctx.stroke(); }
+  ctx.globalAlpha = 1;
+  if (ov.median) { inkStyle(ctx, col.accent, 2); for (const st of ov.median) { ctx.beginPath(); traceStroke(ctx, st.map(([u, v]) => [X(u), Y(v)])); ctx.stroke(); } }
+}
+function letterCard(e) {
+  const b = e.build, n = e.n, m = e.measured;
+  const lines = [
+    `<span class="hd-cat-v">n ${n}</span>${m < n ? ` (${m} measured, evenly through time)` : ''} · ${e.days} day${e.days === 1 ? '' : 's'} · ${e.records} record${e.records === 1 ? '' : 's'}${e.sources.capture ? ` (${e.sources.capture} from capture)` : ''}`,
+    e.scatter != null ? `scatter <span class="hd-cat-v">${(100 * e.scatter).toFixed(1)}%</span> (n ${m})${e.rank ? ` · rank ${e.rank} of ${cat.report.catalogue.ranked.length}` : ` · not ranked (${RANK_MIN_N} needed)`}` : 'scatter: one instance, nothing to compare',
+    `forms: <span class="hd-cat-v">${esc(verdictText(e))}</span>`,
+  ];
+  if (b) lines.push(`build: ${b.modalCount} stroke${b.modalCount === 1 ? '' : 's'} in ${Math.round(100 * b.countShare)}% · ${esc(b.modalOrder)} in ${Math.round(100 * b.orderShare)}% of ${b.sameCountN}` +
+    (b.dirShare != null ? ` · same turn in ${Math.round(100 * b.dirShare)}% of ${b.dirN}` : '') + (b.twoWays ? ` · <span class="hd-cat-v">built two ways</span>: ${b.groups.slice(0, 2).map((g) => `${esc(g.order)} (${g.n})`).join(' / ')}` : ''));
+  const vs = [];
+  if (e.vs && e.vs.body) vs.push(`body ${e.vs.body.ratio != null ? e.vs.body.ratio.toFixed(2) : '—'}× the overall median (n ${e.vs.body.n})`);
+  if (e.vs && e.vs.slant) vs.push(`slant ${e.vs.slant.diff >= 0 ? '+' : ''}${e.vs.slant.diff != null ? e.vs.slant.diff.toFixed(1) : '—'}° from it (n ${e.vs.slant.n})`);
+  if (e.vs && e.vs.width) vs.push(`width ${e.vs.width.ratio != null ? e.vs.width.ratio.toFixed(2) : '—'}× (n ${e.vs.width.n})`);
+  if (vs.length) lines.push(vs.join(' · ') + (e.outliers && e.outliers.length ? ` · <span class="hd-cat-v">${e.outliers.join(', ')}</span>` : ''));
+  if (e.ready) lines.push(e.ready.ok ? 'meets its bar' : `provisional: wants ${e.ready.want} over ${e.ready.wantDays} days, has ${e.ready.n} over ${e.ready.days}`);
+  return `<figure class="hd-cat-card" data-letter="${esc(e.ch)}"><h3>${esc(e.ch)}</h3>${e.overlay ? '<canvas></canvas>' : ''}${lines.map((t) => `<p>${t}</p>`).join('')}</figure>`;
+}
+async function renderCatalogue() {
+  let attempts = [], specimens = [];
+  try { attempts = await store.listAttempts(); specimens = await store.listSpecimens(); } catch { /* none */ }
+  const key = `${attempts.length}/${specimens.length}/${attempts.reduce((m, a) => Math.max(m, a.createdAt || 0), 0)}`;
+  if (cat.key !== key || !cat.report) {
+    if (!attempts.length && !specimens.length) {
+      cat = { key, report: null, text: '', busy: null };
+      $('catStatus').textContent = 'Nothing stored yet: write a drill or a capture prompt first.';
+      $('catRank').innerHTML = ''; $('catLetters').innerHTML = ''; $('catRest').innerHTML = '';
+      return;
+    }
+    const mine = (cat.busy = {});
+    const records = recordsOf({ attempts, specimens });
+    const inst = instancesOf(records);
+    const byCh = new Map();
+    for (const i of inst.natural) { if (!byCh.has(i.ch)) byCh.set(i.ch, []); byCh.get(i.ch).push(i); }
+    const letters = [];
+    let k = 0;
+    for (const [ch, list] of byCh) {
+      $('catStatus').textContent = `measuring ${++k} of ${byCh.size} letters…`;
+      await new Promise((r) => setTimeout(r, 0));
+      if (cat.busy !== mine) return;           // another render took over
+      letters.push(letterEntry(ch, list));
+    }
+    $('catStatus').textContent = 'scoring every attempt with this engine…';
+    await new Promise((r) => setTimeout(r, 0));
+    if (cat.busy !== mine) return;
+    const report = analyse(finishCatalogue(letters, inst, records), records);
+    cat = { key, report, text: reportText(report, { generatedAt: new Date().toISOString().slice(0, 10) }), busy: null };
+  }
+  if (current.view !== 'catalogue') return;
+  const c = cat.report.catalogue;
+  $('catStatus').textContent = `${c.records} records over ${c.days} day${c.days === 1 ? '' : 's'} · ${c.instances} letters read · ${c.letters.length} distinct · ${c.ranked.length} ranked`;
+  const sections = cat.text.split(/\n(?=## )/);
+  const first = sections.slice(1, 2).join('\n'), rest = sections.slice(2).join('\n');
+  $('catRank').innerHTML = mdToHtml(first);
+  $('catRest').innerHTML = mdToHtml(rest);
+  const ordered = [...c.ranked, ...c.unranked];
+  $('catLetters').innerHTML = ordered.map(letterCard).join('');
+  for (const e of ordered) {
+    if (!e.overlay) continue;
+    const el = document.querySelector(`.hd-cat-card[data-letter="${CSS.escape(e.ch)}"] canvas`);
+    if (el) drawCatalogueLetter(el, e);
+  }
+}
+$('catCopy').addEventListener('click', async () => {
+  if (!cat.text) return;
+  try { await navigator.clipboard.writeText(cat.text); $('catCopied').textContent = 'copied'; } catch { $('catCopied').textContent = 'the clipboard refused: use download'; }
+});
+$('catDownload').addEventListener('click', () => {
+  if (!cat.text) return;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([cat.text + '\n'], { type: 'text/markdown' }));
+  a.download = `hand-catalogue-${new Date().toISOString().slice(0, 10)}.md`;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 });
 
 /* ----------------------------------------------------------------- home */
@@ -1107,10 +1255,9 @@ function enterSettings() {
   renderSigLimit();
   bind('setDailyTarget', 'dailyTarget', (v) => `${v} attempt${v === 1 ? '' : 's'} a day`);
   $('setFold').value = settings.fold;
-  $('setFold').onchange = () => { settings.fold = $('setFold').value; store.saveSettings(settings); layoutViewport(); renderDiag(); };
+  $('setFold').onchange = () => { settings.fold = $('setFold').value; store.saveSettings(settings); layoutViewport(); };
   $('setFinger').checked = !!settings.allowFinger;
   $('setFinger').onchange = () => { settings.allowFinger = $('setFinger').checked; store.saveSettings(settings); };
-  renderDiag();
 }
 function renderSigLimit() {
   $('setSigLimitOut').textContent = settings.signatureLimitMs
@@ -1123,26 +1270,179 @@ $('setSigRecal').addEventListener('click', () => {
   renderSigLimit();
 });
 $('setKey').addEventListener('click', () => { settings.keySeen = false; store.saveSettings(settings); $('dataStatus').textContent = 'the line key will show on the next drill'; });
-async function renderDiag() {
-  const st = surface ? surface.stats : null;
-  const rows = [
-    ['storage', await store.storageKind()],
-    ['calibration', settings.calibrated ? `${settings.pxPerMm.toFixed(3)} px/mm` : 'not yet'],
-    ['device pixel ratio', String(window.devicePixelRatio || 1)],
-    ['visual viewport', window.visualViewport ? `${Math.round(window.visualViewport.width)} × ${Math.round(window.visualViewport.height)}` : 'n/a'],
-    ['screen segments', segInfo && segInfo.segments ? `${segInfo.segments.length}, from ${segInfo.source}` : 'none reported'],
-    ['writing layout', plan ? `${plan.rule}${plan.panel ? ` (canvas on panel ${plan.panel})` : ''}` : '—'],
-    ['coalesced events', st && st.coalescedSupported != null ? (st.coalescedSupported ? 'supported' : 'NOT supported — samples arrive at display rate') : 'unknown until you write'],
-  ];
-  if (st && st.moves) rows.push(['samples per move', (st.coalesced / st.moves).toFixed(2)]);
-  const last = surface && surface.strokes.length ? surface.strokes[surface.strokes.length - 1].samples : null;
-  if (last && last.length > 1) {
-    const dt = last[last.length - 1][2] - last[0][2];
-    rows.push(['last stroke', `${last.length} samples in ${dt.toFixed(0)} ms (${(1000 * (last.length - 1) / dt).toFixed(0)} Hz)`]);
-  }
-  if (st) rows.push(['ignored pointers', `touch ${st.ignored.touch}, mouse ${st.ignored.mouse}`]);
-  $('diag').innerHTML = rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('');
+/* ------------------------------------------------------------ diagnostics
+   /hand#/diag: what THIS device reports, to be screenshotted (or copied) and
+   sent back. Nothing is assumed: every figure is measured here. The scribble
+   box is the real capture (createSurface, the drill's own code) and it checks
+   the no-smoothing invariant on the hardware: every vertex drawn on its canvas
+   is counted by a wrapper on that canvas's own context — an owner the renderer
+   does not write — and compared, point for point, with the stored samples. */
+const dg = { surface: null, log: null, ev: null };
+function diagEvents() {
+  return { down: {}, move: {}, up: 0, cancel: 0, hover: 0, pressure: [], tiltX: [], tiltY: [], alt: [], az: [], coalesced: [], firstT: null, lastT: null };
 }
+function ensureDiagSurface() {
+  if (dg.surface) return dg.surface;
+  const host = $('diagPad');
+  dg.surface = createSurface(host, { settings: () => settings, colors, onChange: () => diagCheck() });
+  // count what is drawn on this canvas: wrap ITS context's own methods (not the renderer's return value)
+  dg.log = countVertices(dg.surface.ink.getContext('2d'));
+  // every pointer event over the box, whatever the surface accepts (touch included), read here
+  dg.ev = diagEvents();
+  const seen = (e) => {
+    const t = e.pointerType || '?';
+    if (e.type === 'pointerdown') dg.ev.down[t] = (dg.ev.down[t] || 0) + 1;
+    if (e.type === 'pointermove') {
+      dg.ev.move[t] = (dg.ev.move[t] || 0) + 1;
+      if (t === 'pen' && !e.buttons) dg.ev.hover++;
+      if (e.buttons) {
+        const list = typeof e.getCoalescedEvents === 'function' ? e.getCoalescedEvents() : [];
+        dg.ev.coalesced.push(list.length);
+        if (dg.ev.firstT == null) dg.ev.firstT = e.timeStamp;
+        dg.ev.lastT = e.timeStamp;
+      }
+    }
+    if (e.type === 'pointerup') dg.ev.up++;
+    if (e.type === 'pointercancel') dg.ev.cancel++;
+    if (e.buttons && e.type !== 'pointerup') {
+      dg.ev.pressure.push(e.pressure); dg.ev.tiltX.push(e.tiltX || 0); dg.ev.tiltY.push(e.tiltY || 0);
+      if (typeof e.altitudeAngle === 'number') dg.ev.alt.push(e.altitudeAngle);
+      if (typeof e.azimuthAngle === 'number') dg.ev.az.push(e.azimuthAngle);
+    }
+  };
+  for (const type of ['pointerdown', 'pointermove', 'pointerup', 'pointercancel']) host.addEventListener(type, seen, { capture: true, passive: true });
+  window.__hand.diagSurface = dg.surface;
+  return dg.surface;
+}
+/* the scribble check: a full redraw, recorded, against the stored samples */
+function diagCheck() {
+  const s = dg.surface;
+  dg.log.m = 0; dg.log.l = 0; dg.log.pts = []; dg.log.recording = true;
+  s.redraw();
+  dg.log.recording = false;
+  const samples = s.strokes.reduce((n, st) => n + st.samples.length, 0);
+  const taps = s.strokes.filter((st) => st.samples.length === 1).length;
+  let k = 0, exact = true;
+  for (const st of s.strokes) {
+    const want = st.samples.length === 1 ? [['M', st.samples[0]], ['L', st.samples[0]]] : st.samples.map((q, i) => [i ? 'L' : 'M', q]);
+    for (const [c, q] of want) { const p = dg.log.pts[k++]; if (!p || p[0] !== c || p[1] !== q[0] || p[2] !== q[1]) exact = false; }
+  }
+  if (k !== dg.log.pts.length) exact = false;
+  const drawn = dg.log.m + dg.log.l;
+  dg.result = { strokes: s.strokes.length, samples, drawn, taps, exact, curves: dg.log.curves, live: dg.log.live };
+  const raw = exact && dg.log.curves === 0 && drawn === samples + taps;
+  $('diagPadOut').textContent = !s.strokes.length ? 'Nothing written yet.'
+    : `${raw ? '✓ RAW' : '✕ NOT RAW'}: ${samples} sample${samples === 1 ? '' : 's'} stored in ${s.strokes.length} stroke${s.strokes.length === 1 ? '' : 's'}; ` +
+      `${drawn} vertices drawn (${dg.log.m} moveTo + ${dg.log.l} lineTo${taps ? `, ${taps} dot${taps === 1 ? '' : 's'} drawn as a zero-length line` : ''}); ` +
+      `every vertex ${exact ? 'IS' : 'is NOT'} a stored sample, in order; ${dg.log.curves} curve call${dg.log.curves === 1 ? '' : 's'}; live lineTo ${dg.log.live} for ${samples} samples.`;
+  renderDiagPage();
+}
+const rng = (xs, d = 2) => (xs.length ? `${Math.min(...xs).toFixed(d)} – ${Math.max(...xs).toFixed(d)}` : '—');
+const px = (r) => (r ? `${Math.round(r.x)}, ${Math.round(r.y)}, ${Math.round(r.w)} × ${Math.round(r.h)}` : '—');
+function diagRows() {
+  const s = dg.surface, ev = dg.ev || diagEvents();
+  const pr = pressureSupport(s ? s.strokes : []);
+  const rate = sampleRate(s ? s.strokes : []);
+  const moves = ev.coalesced.length, coal = ev.coalesced.reduce((a, b) => a + b, 0);
+  const evRate = moves > 1 && ev.lastT > ev.firstT ? (1000 * (moves - 1)) / (ev.lastT - ev.firstT) : null;
+  const pen = [
+    ['pointer types seen (down)', Object.keys(ev.down).length ? Object.entries(ev.down).map(([k, v]) => `${k} ${v}`).join(', ') : 'none yet — write in the box'],
+    ['moves / up / cancel', `${Object.entries(ev.move).map(([k, v]) => `${k} ${v}`).join(', ') || '0'} / ${ev.up} / ${ev.cancel}`],
+    ['pen hover moves', String(ev.hover)],
+    ['pressure (pen down, events)', `${rng(ev.pressure, 3)}; distinct ${new Set(ev.pressure).size}`],
+    ['pressure (stored strokes)', pr.supported == null ? 'nothing to judge yet' : `${pr.supported ? 'VARIES — supported' : 'does not vary — NOT supported'} (${rng(ev.pressure.length ? [pr.min, pr.max] : [], 3)}, ${pr.distinct} distinct, the lift's 0 not counted)`],
+    ['tiltX / tiltY (°)', `${rng(ev.tiltX, 1)} / ${rng(ev.tiltY, 1)}`],
+    ['altitude / azimuth (rad)', ev.alt.length ? `${rng(ev.alt)} / ${rng(ev.az)}` : 'not reported'],
+    ['samples per second (stored)', rate.hz == null ? 'write a stroke of 3+ samples' : `${rate.hz.toFixed(1)} median of ${rate.strokes} stroke${rate.strokes === 1 ? '' : 's'} (${rate.perStroke.map((h) => h.toFixed(0)).join(', ')})`],
+    ['pointermove events per second', evRate == null ? '—' : evRate.toFixed(1)],
+    ['coalesced events per move', moves ? `${(coal / moves).toFixed(2)} mean, ${Math.max(...ev.coalesced)} max (${s && s.stats.coalescedSupported === false ? 'getCoalescedEvents NOT supported' : 'getCoalescedEvents supported'})` : '—'],
+    ['ignored by the surface', s ? `touch ${s.stats.ignored.touch}, mouse ${s.stats.ignored.mouse}, other ${s.stats.ignored.other} (pen only${settings.allowFinger ? ' — finger allowed for testing' : ''})` : '—'],
+  ];
+  const vv = window.visualViewport, ins = readInsets(), o = screen.orientation;
+  const screenRows = [
+    ['device pixel ratio', String(window.devicePixelRatio || 1)],
+    ['screen', `${screen.width} × ${screen.height} CSS px`],
+    ['window (inner)', `${window.innerWidth} × ${window.innerHeight}`],
+    ['visual viewport', vv ? `${vv.width.toFixed(1)} × ${vv.height.toFixed(1)} at ${vv.offsetLeft.toFixed(1)}, ${vv.offsetTop.toFixed(1)}, scale ${vv.scale.toFixed(3)}` : 'not provided'],
+    ['safe-area insets (t r b l)', `${ins.top} ${ins.right} ${ins.bottom} ${ins.left}`],
+    ['orientation', `${o ? `${o.type}, ${o.angle}°` : 'screen.orientation not provided'}; media: ${matchMedia('(orientation: landscape)').matches ? 'landscape' : 'portrait'}`],
+    ['touch points / pointer media', `${navigator.maxTouchPoints || 0}; ${['fine', 'coarse'].filter((k) => matchMedia(`(any-pointer: ${k})`).matches).join(' + ') || 'none'} pointer, hover ${matchMedia('(any-hover: hover)').matches ? 'yes' : 'no'}`],
+    ['screen key', scr.key],
+    ['screen role', `${scr.role.role}${scr.role.by ? ` (by ${scr.role.by})` : ''} — ${modeOf(scr.role.role)} mode`],
+    ['user agent', navigator.userAgent],
+  ];
+  const sg = segInfo || {};
+  const fold = [
+    ['window.viewport.segments', Array.isArray(sg.api) ? sg.api.map(px).join(' | ') : String(sg.api)],
+    ['media features', sg.media && typeof sg.media === 'object' ? `horizontal-viewport-segments ${sg.media.horizontal}, vertical-viewport-segments ${sg.media.vertical}` : String(sg.media)],
+    ['env(viewport-segment-*)', sg.env && sg.env.length ? sg.env.map(px).join(' | ') : 'none'],
+    ['legacy segments', Array.isArray(sg.legacy) ? sg.legacy.map(px).join(' | ') : String(sg.legacy)],
+    ['segments used', sg.segments ? `${sg.segments.length}, from ${sg.source}` : 'none reported'],
+    ['writing layout', plan ? `${plan.rule}${plan.panel ? `, canvas on panel ${plan.panel}` : ''} (${plan.landscape ? 'landscape' : 'portrait — drills ask to turn the phone'})` : '—'],
+    ['canvas rect', plan && plan.canvas ? px(plan.canvas) : 'the window below the bar (desktop)'],
+    ['bar rect', plan ? px(plan.chrome) : '—'],
+    ['fold band', plan && plan.fold ? `${px(plan.fold)}${plan.rule === 'half' ? ` (assumed: ${FOLD_MARGIN_MM} mm either side of the middle)` : ''}` : 'none'],
+  ];
+  const ppm = settings.pxPerMm;
+  const cw = plan && plan.canvas ? plan.canvas.w : window.innerWidth, ch = plan && plan.canvas ? plan.canvas.h : Math.max(0, window.innerHeight - 60);
+  const pn = panelReport(cw, ch, ppm, settings.xHeightMm, ruledRows);
+  const others = Object.entries(settings.calibrations || {}).filter(([k]) => k !== scr.key);
+  const panelRows = [
+    ['px per mm (this screen)', settings.calibrated ? `${ppm.toFixed(3)}${scr.cal && scr.cal.adopted ? ' (adopted from before screens were told apart — check it)' : ''}` : `not calibrated (a guess, ${ppm.toFixed(3)})`],
+    ['screen diagonal', settings.calibrated ? `${screenDiagonalMm(scr.w, scr.h, ppm).toFixed(1)} mm (${(screenDiagonalMm(scr.w, scr.h, ppm) / 25.4).toFixed(2)} in) — outer under ${OUTER_INNER_SPLIT_MM.toFixed(1)} mm` : 'calibrate to measure'],
+    ['writing panel', `${cw.toFixed(0)} × ${ch.toFixed(0)} px = ${pn.widthMm.toFixed(1)} × ${pn.heightMm.toFixed(1)} mm${settings.calibrated ? '' : ' (uncalibrated: mm are a guess)'}`],
+    ['ruled rows', `${pn.rows} at ${settings.xHeightMm} mm (x-height ${pn.xhPx.toFixed(1)} px); ${pn.rowsAtTarget} at the target's ${PANEL_TARGET.xHeightMm} mm`],
+    ['against the target', `~${PANEL_TARGET.widthMm} mm wide, ~${PANEL_TARGET.rows} rows at ${PANEL_TARGET.xHeightMm} mm: ${pn.short ? 'SHORT — report these numbers' : 'met'} (the x-height is never shrunk to fit)`],
+    ['other screens calibrated', others.length ? others.map(([k, c]) => `${k}: ${c.pxPerMm.toFixed(3)} px/mm`).join(' | ') : 'none'],
+  ];
+  return { pen, screen: screenRows, fold, panel: panelRows };
+}
+function diagMap() {
+  const vv = window.visualViewport;
+  const W = vv ? vv.width : window.innerWidth, H = vv ? vv.height : window.innerHeight;
+  const k = 400 / Math.max(W, H), w = W * k, h = H * k;
+  const r = (q, cls) => (q ? `<rect class="${cls}" x="${(q.x * k).toFixed(1)}" y="${(q.y * k).toFixed(1)}" width="${(q.w * k).toFixed(1)}" height="${(q.h * k).toFixed(1)}"/>` : '');
+  const segs = (segInfo && segInfo.segments) || [];
+  $('diagMap').setAttribute('viewBox', `-2 -2 ${(w + 4).toFixed(1)} ${(h + 20).toFixed(1)}`);
+  $('diagMap').innerHTML = `<rect class="v" x="0" y="0" width="${w.toFixed(1)}" height="${h.toFixed(1)}"/>` + segs.map((sgm) => r(sgm, 'seg')).join('') +
+    r(plan && plan.fold, 'fold') + r(plan && plan.canvas, 'canvas') + `<text x="0" y="${(h + 14).toFixed(1)}">${esc(`${Math.round(W)} × ${Math.round(H)} · ${plan ? plan.rule : ''} · canvas petrol, fold grey`)}</text>`;
+}
+function renderDiagPage() {
+  if (current.view !== 'diag') return;
+  const rows = diagRows();
+  const dl = (id, list) => { $(id).innerHTML = list.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join(''); };
+  dl('diagPen', rows.pen); dl('diagScreen', rows.screen); dl('diagFold', rows.fold); dl('diagPanel', rows.panel);
+  diagMap();
+}
+function diagReport() {
+  const rows = diagRows();
+  const sec = (t, list) => `${t}\n${list.map(([k, v]) => `  ${k}: ${v}`).join('\n')}`;
+  return [`/hand diagnostics — ${new Date().toISOString()}`, `scribble: ${$('diagPadOut').textContent}`, sec('PEN', rows.pen), sec('SCREEN', rows.screen), sec('FOLD', rows.fold), sec('PANEL', rows.panel),
+    `raw: ${JSON.stringify({ result: dg.result || null, events: dg.ev ? { down: dg.ev.down, move: dg.ev.move, hover: dg.ev.hover, coalescedMax: dg.ev.coalesced.length ? Math.max(...dg.ev.coalesced) : null } : null, segments: segInfo, plan, screen: scr })}`].join('\n\n');
+}
+function enterDiag() {
+  ensureDiagSurface();
+  requestAnimationFrame(() => { dg.surface.size(); diagCheck(); });
+}
+$('diagClear').addEventListener('click', () => { if (!dg.surface) return; dg.surface.clear(); dg.ev = diagEvents(); dg.log.curves = 0; dg.log.live = 0; diagCheck(); });
+$('diagCopy').addEventListener('click', async () => {
+  const text = diagReport();
+  window.__hand.lastDiagReport = text;
+  try { await navigator.clipboard.writeText(text); $('diagStatus').textContent = 'report copied'; }
+  catch {
+    const ta = document.createElement('textarea'); ta.value = text; document.body.append(ta); ta.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch { /* none */ }
+    ta.remove(); $('diagStatus').textContent = ok ? 'report copied' : 'copy refused by the browser: screenshot the page instead';
+  }
+});
+const markScreen = (role) => {
+  settings.screenRoles = { ...(settings.screenRoles || {}) };
+  if (role) settings.screenRoles[scr.key] = role; else delete settings.screenRoles[scr.key];
+  store.saveSettings(settings); layoutViewport(); renderDiagPage();
+};
+$('diagMarkOuter').addEventListener('click', () => markScreen('outer'));
+$('diagMarkInner').addEventListener('click', () => markScreen('inner'));
+$('diagMarkClear').addEventListener('click', () => markScreen(null));
 
 $('dataExport').addEventListener('click', async () => {
   const doc = await store.exportAll(SCORING_VERSION);
@@ -1193,6 +1493,7 @@ window.__hand = {
   drafts: loadDrafts,
   screen: () => scr,
   segments: () => segInfo,
+  catalogue: () => cat,
 };
 
 layoutViewport();

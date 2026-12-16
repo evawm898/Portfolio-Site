@@ -1928,14 +1928,51 @@ export const SCOPE_LAYER_OWNED = Object.freeze(['petalLength', 'petalWidth', 'pe
    says so: the record keeps the ASKED fraction beside the BUILT one, the
    read-out prints both ("asked vs built"). A ring past 1 GROWS THE HUB to it
    (Eva's Oct 16 ruling, unchanged — the hub's rim moves out to the widest
-   ring past layer 1's and that ring sits ON it). PROPOSED, FOR EVA'S RULING:
-   0.10-2.00 — every derived ring of the default ramp to six layers
-   (0.72^5 = 0.193), the lotus's 0.51-0.64 (§15.2), and a hub grown to twice
-   the area rule's. Deeper layers on a small Layer size derive rings under
-   0.10; the slider cannot show those and the read-out says the derived value.
+   ring past layer 1's and that ring sits ON it).
+
+   RULED (Eva, Dec 14, from docs/img/layer-ring-extremes.png; read
+   docs/bloom-layer-ring-outcome.md):
+     THE MAXIMUM STAYS 2.00. The slider's 0.10 minimum is kept (saved designs
+     and the stored rows name it) and is no longer what binds:
+     THE MINIMUM IS DERIVED — `LAYER_RING_FLOOR_MM`, the smallest ring on which
+     this layer's feet do not cross the axis and the ring is not narrower than
+     a foot: the two conditions footRing() has always REPORTED
+     (`crossesAxis`: the ring inside its own overhang, whose floor is
+     FOOT_OVERHANG_MIN_MM; `underFootFloor`: the ring under FOOT_MIN_WIDTH_MM),
+     now a floor on a ring a layer OWNS. A length from lengths; the fraction
+     it is of R0 differs per bloom (0.181 on the default's 8.84 mm hub ring,
+     0.099 on the lotus's 16.12). Asking under it builds AT the floor and says
+     so (`ownRing.floored`, asked vs built; the control keeps what was asked).
+     A DERIVED ring (the ramp's, or an owned width's) is NOT floored: the
+     depth ruling of Sep 3 stands, those are reported, never clamped.
+     OTHER LAYERS ARE PUSHED OUT WITH THE RIM — where an owned RING grows the
+     hub, every other layer moves out by the growth, keeping its own spacing
+     from the rim (`ring.pushed`). This supersedes the Nov 5-6 "no shift" only
+     there. A hub grown by an owned WIDTH (Oct 16) pushes nothing: that ruling
+     is unchanged.
+   RULED (Eva, Dec 16, from docs/img/layer-ring-extremes-built.png):
+     a. A layer that OWNS its ring is pushed too (Dec 14 held it inside the
+        grown hub): its owned value is the asked one, the pushed one is built,
+        both told (`ownRing.pushed`); the slider keeps what was asked.
+     b. Every pushed layer moves by the growth, deeper ones included.
+     c. A pushed layer never lands on the grower's own ring: the grower keeps
+        ONE RING FLOOR (`LAYER_RING_FLOOR_MM`, as the floor's own fraction)
+        outside the nearest pushed layer, moving out to it if it must
+        (`ownRing.gapped`, `hub.growth.gapped`, told).
+     d. The slider's minimum stays 0.10.
    =================================================================== */
 export const LAYER_RING_RANGE = Object.freeze([0.10, 2.00]);
 export const LAYER_RING_STEP = 0.01;
+/* the floor of a foot's inward overhang (the `Math.max(1.5, radius * 0.4)` in
+   footRing(): a foot runs inward by at least this), named so the ring floor
+   below reads it rather than restating a literal */
+export const FOOT_OVERHANG_MIN_MM = 1.5;
+/* THE SMALLEST RING A LAYER MAY OWN, in millimetres: not under a foot
+   (`radius >= FOOT_MIN_WIDTH_MM`) and not inside its own overhang
+   (`radius >= max(FOOT_OVERHANG_MIN_MM, 0.4 radius)`, i.e. `>= FOOT_OVERHANG_MIN_MM`).
+   On a dome the foot's inward run is measured along the arc, which is never
+   shorter than the plan radius, so the same floor holds there. */
+export const LAYER_RING_FLOOR_MM = Math.max(FOOT_MIN_WIDTH_MM, FOOT_OVERHANG_MIN_MM);
 /* ===================================================================
    A LAYER'S OWN PETAL COUNT (Eva's rulings of Nov 8 — option A of
    docs/bloom-photo-to-bloom-discovery.md §18; read §18.6 and §19 before
@@ -2732,12 +2769,32 @@ export function footRing(state, acc, opts = {}) {
      (a branch, no product formed), so every export build and every live build
      on a printable sheet reads the radius it always read. */
   const capThickness = Math.max(Number(state.sheetThickness), MIN_FEATURE_MM);
-  const capR0 = capThickness === thickness ? R0 : (() => {
+  /* the area rule's ring at another sheet thickness — the cap's (above) and the
+     ring floor's (below); at this build's own thickness it is R0 ITSELF, by
+     branch */
+  const r0AtThickness = (t) => t === thickness ? R0 : (() => {
     let s2 = 0;
-    for (const p of raw) { const rf = Math.sqrt((p.width * capThickness) / Math.PI); s2 += p.footCount * rf * rf; }
-    const d = guarded ? Math.sqrt((raw[0].width * capThickness) / Math.PI) * Math.sqrt(raw[0].footCount) : Math.sqrt(s2);
+    for (const p of raw) { const rf = Math.sqrt((p.width * t) / Math.PI); s2 += p.footCount * rf * rf; }
+    const d = guarded ? Math.sqrt((raw[0].width * t) / Math.PI) * Math.sqrt(raw[0].footCount) : Math.sqrt(s2);
     return d * state.spread;
   })();
+  const capR0 = r0AtThickness(capThickness);
+  /* THE RING FLOOR (Eva's ruling, Dec 14 — see LAYER_RING_FLOOR_MM): a ring a
+     layer OWNS may not stand under the floor. The fraction is taken on the
+     SMALLER of the two modes' R0 — the live sheet's, since R0 goes as the
+     square root of the sheet and the export floors a thin sheet UP — so ONE
+     fraction serves both modes and neither builds a ring under the floor
+     (which rings exist where is not the mode's to decide). Where the sheet is
+     printable the two R0 are one double. A ring at or above the floor is the
+     asked double, by branch. */
+  const ringFloorR0 = r0AtThickness(Number(state.sheetThickness));
+  let ringFloorFactor = LAYER_RING_FLOOR_MM / ringFloorR0;
+  while (ringFloorFactor * ringFloorR0 < LAYER_RING_FLOOR_MM) ringFloorFactor *= 1 + Number.EPSILON;
+  for (const p of raw) {
+    if (p.ownRing === null || !(p.ringFactor < ringFloorFactor)) continue;
+    p.ownRing = { ...p.ownRing, built: ringFloorFactor, clamped: true, floored: true, floorFactor: ringFloorFactor, floorMm: LAYER_RING_FLOOR_MM };
+    p.ringFactor = ringFloorFactor;
+  }
   /* THE HUB GROWS TO THE WIDEST OWNED RING (Eva's ruling, Oct 16, replacing the
      rim hold). A layer that owns a width wider than Petal width asks for a ring
      at `R0 x own / petalWidth`, past layer 1's; the hub's rim moves out to the
@@ -2752,8 +2809,54 @@ export function footRing(state, acc, opts = {}) {
   /* #495: an OWNED RING past 1 grows the hub too, layer 1's included — the same
      ruling, a second way to ask for a ring past the rim */
   for (let k = 0; k < raw.length; k++) if ((raw[k].ownWidth !== null || raw[k].ownRing !== null) && raw[k].ringFactor > growFactor) { growFactor = raw[k].ringFactor; growLayer = k; }
+  /* THE PUSH (Eva's rulings of Dec 14 and Dec 16): an owned RING that grew the
+     hub carries EVERY other layer out with the rim — each keeps its own
+     spacing from it, `R0 x (1 - f)`, so its factor rises by the growth,
+     `f + (g - 1)`. A deeper layer moves by the same growth (spacing as built,
+     Dec 16 ruling b). A layer that OWNS its ring is pushed too (Dec 16 ruling
+     a, superseding Dec 14's hold): its owned value is the ASKED one, the
+     pushed one is what is built, both told (`ownRing.pushed`; the slider keeps
+     the asked value). A hub grown by an owned WIDTH pushes nothing (the Oct 16
+     ruling, unchanged). With no ring-grown hub no product is formed and every
+     factor is the double it was. */
+  let gapped = null;
+  if (growLayer >= 0 && raw[growLayer].ownRing !== null) {
+    const shift = growFactor - 1;
+    let nearest = -1;
+    raw.forEach((p, k) => {
+      if (k === growLayer) return;
+      const from = p.ringFactor, to = from + shift;
+      p.pushed = { from, to, byMm: R0 * shift };
+      p.ringFactor = to;
+      if (p.ownRing !== null) p.ownRing = { ...p.ownRing, built: to, pushed: { from, to } };
+      if (nearest < 0 || to > raw[nearest].ringFactor) nearest = k;
+    });
+    /* THE GROWER KEEPS A GAP (Eva's ruling c, Dec 16): a pushed layer may not
+       land on the grower's own ring (a layer that stood ON the old rim lands
+       exactly on the asked grower ring, `1 + (g - 1)` = g — two whorls on one
+       ring). So the grower stands at least ONE RING FLOOR outside the nearest
+       pushed layer: `LAYER_RING_FLOOR_MM`, the smallest footprint a foot has
+       along the radius (it is at least FOOT_MIN_WIDTH_MM across and runs
+       inward at least FOOT_OVERHANG_MIN_MM — the same length that bounds an
+       owned ring from the axis), taken as the floor's own FRACTION of the
+       live sheet's R0 (`ringFloorFactor`), so the gap is one fraction in both
+       modes and decides the same topology in each. The grower moves out to it
+       and the hub with it, told (`ownRing.gapped`, asked vs built). Where the
+       nearest pushed layer already stands that far inside, nothing moves, by
+       branch. */
+    if (nearest >= 0) {
+      const need = raw[nearest].ringFactor + ringFloorFactor;
+      if (growFactor < need) {
+        const g0 = raw[growLayer];
+        gapped = { askedFactor: growFactor, builtFactor: need, gapFactor: ringFloorFactor, gapMm: LAYER_RING_FLOOR_MM, nearestLayer: nearest };
+        g0.ownRing = { ...g0.ownRing, built: need, gapped: { from: growFactor, to: need, gapFactor: ringFloorFactor, gapMm: LAYER_RING_FLOOR_MM, nearestLayer: nearest } };
+        g0.ringFactor = need;
+        growFactor = need;
+      }
+    }
+  }
   const Rhub = growLayer >= 0 ? R0 * growFactor : R0;
-  const hubGrowth = growLayer >= 0 ? { layer: growLayer, factor: growFactor, fromMm: R0, toMm: Rhub, byMm: Rhub - R0, by: raw[growLayer].ownRing !== null ? 'ring' : 'width' } : null;
+  const hubGrowth = growLayer >= 0 ? { layer: growLayer, factor: growFactor, fromMm: R0, toMm: Rhub, byMm: Rhub - R0, by: raw[growLayer].ownRing !== null ? 'ring' : 'width', gapped } : null;
   /* ===================================================================
      THE DOME (Sep 4) — a spherical cap through the rim (Rhub, z = 0 — R0
      itself unless the hub grew for an owned ring) rising H = headRise * Rhub
@@ -2866,7 +2969,7 @@ export function footRing(state, acc, opts = {}) {
        layer exactly as it was for the single ring. Named once here — the
        same expression on the same double as the field it has always been —
        so the axis-crossing flag below reads it rather than restating it. */
-    const overhang = Math.max(1.5, radius * 0.4);
+    const overhang = Math.max(FOOT_OVERHANG_MIN_MM, radius * 0.4);
     /* ===================================================================
        THE FOOT CAP (root support, Oct 21 — Eva's ruling 2, replacing the fixed
        10 mm clamp): a foot may be no wider than THE ARC IT OWNS AT ITS RING —
@@ -3036,6 +3139,11 @@ export function footRing(state, acc, opts = {}) {
          or its width's), and the ring it OWNS — `{ asked, built, clamped }`,
          fractions of R0 — or null */
       derivedRingFactor: p.derivedRingFactor, ownRing: p.ownRing,
+      /* Dec 14 / Dec 16: where an owned ring grew the hub — this layer carried
+         out with the rim (`{ from, to, byMm }`, factors of R0; an owned ring is
+         carried too and says so on `ownRing.pushed`); and the floor every owned
+         ring is held to (also the gap the grower keeps, `hub.growth.gapped`) */
+      pushed: p.pushed || null, ringFloorFactor,
       authoredWidth: p.authoredWidth,
       widthClamped: p.authoredWidth < FOOT_MIN_WIDTH_MM,
       /* THE CEILING TWIN (Eva, Sep 1). The floor has been reported since the

@@ -172,6 +172,7 @@
    instead; a mutation that genuinely breaks several says several.
    =================================================================== */
 import { mkdtempSync, writeFileSync, copyFileSync, rmSync } from 'node:fs';
+import { flushAndExit } from './bloom-exit.mjs';
 import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
@@ -1262,7 +1263,8 @@ if (NEG) {
   if (problems.length) {
     console.log(`NEGATIVE CONTROL FAILED (${problems.length}):`);
     for (const p of problems) console.log(`  - ${p}`);
-    process.exit(1);
+    console.log(`NEGATIVE CONTROL FAILED (repeated) — ${problems.length}, listed above`);
+    await flushAndExit(1);
   }
   console.log('NEGATIVE CONTROL PASSED — every mutation reddened the clause it named, and nothing else.');
 } else {
@@ -1276,7 +1278,8 @@ if (NEG) {
   if (fails.length) {
     console.log(`FAIL — ${fails.length} of ${checks} checks:`);
     for (const f of fails) console.log(`  - ${f}`);
-    process.exit(1);
+    console.log(`FAIL (repeated) — ${fails.length} of ${checks} checks, listed above`);
+    await flushAndExit(1);
   }
   console.log(`PASS — ${checks} checks over ${ROWS.length} rows, plus the five states clause 2e builds of its own (two of them a fringe, for the buried tip ROWS cannot reach).`);
   console.log('Blind to: the browser path, the base commit (that is diff-bloom-bytes), a spec');

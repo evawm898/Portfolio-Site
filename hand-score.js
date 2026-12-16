@@ -46,23 +46,84 @@ export const FIELDS = ['x', 'y', 't', 'pressure', 'tiltX', 'tiltY', 'twist'];
         runs, measures a hanging letter from the ruled line and cuts a word
         drill's repetitions at the writing's own gaps — what L4–L8 did under v1,
         now L1–L3 too; and the signature's shape scatter is the same reader as
-        every drill's. Attempts under v1 are rescored (hand-rescore.js). */
-export const SCORING_VERSION = 2;
+        every drill's. Attempts under v1 are rescored (hand-rescore.js).
+     3  THE TARGETS ARE HER OWN (Eva, Dec 16): each "good" value is her median
+        over her first 68 scored attempts (one evening, a calibrated iPhone
+        screen, every drill rescored by v2), rounded to two figures, so her
+        typical attempt scores about 80. The weights did not move: 12 pairs of
+        repeated attempts cannot rank six metrics (docs/hand-catalogue-plan.md).
+        Every metric's DEFINITION is v2's; only the curve's scale changed.
+     4  THE TARGETS ARE HER BEST DECILE (Eva, Dec 16, second ruling): each "good"
+        value is her 10th percentile over the same 68 attempts — a quality she
+        has demonstrably reached, which most attempts miss — two figures. Her
+        median attempt scores 62 (v3: 80). The weights did not move, and every
+        definition is still v2's. Eva: this is the last time the scale changes;
+        re-anchoring as she improves is a deliberate bump like this one, never
+        an automatic drift (nothing reads her data to move a target).
+     5  SPACING LEAVES THE HEADLINE (Eva, Dec 16): its v4 target (0.025) rests on
+        15 attempts and the best decile of that is a row of v's and two two-letter
+        joins, so her median spacing score is 0 and it was a constant drag on
+        every multi-letter composite. Spacing is still measured, scored and
+        charted; the headline is the other five metrics, each at its own weight
+        renormalised proportionally. A metric in HEADLINE_GATE enters the
+        headline only when its target's evidence meets CALIBRATION_MIN (60
+        attempts over 3 or more days); raising that evidence is a deliberate
+        bump like this one. Every definition and target is v4's. */
+export const SCORING_VERSION = 5;
+
+/* READING: which measurement DEFINITION each scoring version reads. A bump that
+   only moves a target or a weight keeps the reading, so the raw measurements
+   (slant spread in degrees, x-height spread as a coefficient of variation, …)
+   of two such versions are the same numbers: the progress page charts them
+   across versions without a break. A bump that changes what is measured (a
+   reader, segmentation, a height or turn reading) starts a new reading.
+   tools/verify-hand.mjs holds every pinned value equal across the versions
+   that share a reading (S7). Add the new version here with every bump. */
+export const READING_OF = { 0: 0, 1: 1, 2: 2, 3: 2, 4: 2, 5: 2 };
+export const READING_VERSION = READING_OF[SCORING_VERSION];
 
 /* The value each metric calls "good" — mapped to a score of 80. The map is
    score = 100 · exp(-ln(1.25) · (value/good)²): 0 → 100, good → 80,
    2·good → 41, 3·good → 13. One curve for all six, so "80" means the same
    thing on every bar. */
 export const GOOD = {
-  slant: 3,          // degrees, sd of per-repetition slant (the brief: under ~3° is good)
-  xheight: 0.06,     // coefficient of variation of body height
-  baseline: 0.06,    // RMS of bottoms about the fitted line, in x-heights
-  shape: 0.06,       // mean pairwise distance, fraction of the letter's RMS radius
-  spacing: 0.12,     // coefficient of variation of inter-letter advance
+  slant: 2.5,        // degrees, sd of per-repetition slant (her best decile 2.548, n 68; v3 5.1, v2 3)
+  xheight: 0.12,     // coefficient of variation of body height (her best decile 0.117, n 68; v3 0.15, v2 0.06)
+  baseline: 0.061,   // RMS of bottoms about the fitted line, in x-heights (her best decile 0.0606, n 68; v3 0.092, v2 0.06)
+  shape: 0.13,       // mean pairwise distance, fraction of the letter's RMS radius (her best decile 0.126, n 68; v3 0.16, v2 0.06)
+  spacing: 0.025,    // coefficient of variation of inter-letter advance (her best decile 0.0247, n 15 — thin; v3 0.14, v2 0.12)
 };
+/* The earlier values, kept so the catalogue and the gate can say what moved. */
+export const GOOD_V3 = { slant: 5.1, xheight: 0.15, baseline: 0.092, shape: 0.16, spacing: 0.14 };
+export const GOOD_V2 = { slant: 3, xheight: 0.06, baseline: 0.06, shape: 0.06, spacing: 0.12 };
 
 /* Shape and slant highest (the brief). Renormalised over the metrics that apply. */
 export const WEIGHTS = { shape: 0.30, slant: 0.25, xheight: 0.15, baseline: 0.12, construction: 0.10, spacing: 0.08 };
+
+/* THE HEADLINE GATE (v5). A metric listed here is measured, scored and charted
+   always, but counts toward the headline only once the evidence its target rests
+   on has reached CALIBRATION_MIN. The evidence is what the target was cut from
+   (her attempts that carry the measurement, and the separate local days they
+   were written on); it is changed only by a deliberate bump, never by reading
+   her data. tools/verify-hand.mjs restates both figures (S28). */
+export const CALIBRATION_MIN = { attempts: 60, days: 3 };
+export const HEADLINE_GATE = {
+  spacing: { attempts: 15, days: 1 },   // v4's 0.025: her best decile over 15 attempts, one evening
+};
+export function calibrated(key) {
+  const e = HEADLINE_GATE[key];
+  return !e || (e.attempts >= CALIBRATION_MIN.attempts && e.days >= CALIBRATION_MIN.days);
+}
+/* "not yet calibrated (n=15)", or null where the metric is in the headline. */
+export function uncalibratedLabel(key) {
+  return calibrated(key) ? null : `not yet calibrated (n=${HEADLINE_GATE[key].attempts})`;
+}
+/* The weights the headline uses: the metrics in it, renormalised to 1. */
+export const HEADLINE_WEIGHTS = (() => {
+  const kept = Object.entries(WEIGHTS).filter(([k]) => calibrated(k));
+  const sum = kept.reduce((a, [, w]) => a + w, 0);
+  return Object.fromEntries(kept.map(([k, w]) => [k, w / sum]));
+})();
 
 const K80 = Math.log(1.25);
 export function toScore(value, good) {
@@ -347,7 +408,7 @@ function extrema(uv, p = 0.12) {
    unifying L1–L3 onto this reader, Dec 4: a noisy c's slant read 0). A
    near-vertical step moves at least 0.077 xh in v, so the pen's jitter
    (≈ 0.01 xh) cannot fake a reversal. */
-function slantOf(unit) {
+export function slantOf(unit) {
   let wsum = 0, asum = 0;
   for (const s of unit.strokes) {
     if (isDot(s, unit)) continue;
@@ -395,7 +456,7 @@ function pcaAngle(pts) {
    measure the descender's length. A letter with no low turning point near the
    baseline is measured from the RULED baseline (v = 0) and is left out of
    baseline drift (`resting: false`). */
-function heightsOf(unit) {
+export function heightsOf(unit) {
   const maxima = [], minima = [];
   let vmax = -Infinity, vmin = Infinity;
   for (const s of unit.strokes) {
@@ -1051,6 +1112,7 @@ export function scoreAttempt(strokes, surface, drill) {
   // headline
   let w = 0, s = 0;
   for (const [k, wt] of Object.entries(WEIGHTS)) {
+    if (!calibrated(k)) continue;   // measured and scored, but not in the headline (v5)
     const sc = out.metrics[k] && out.metrics[k].score;
     if (sc == null) continue;
     w += wt; s += wt * sc;

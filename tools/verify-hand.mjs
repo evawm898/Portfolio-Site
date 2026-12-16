@@ -74,7 +74,11 @@
          is unfinished; a finished missed day breaks it; best is the longest run
      S15 progress: weeks start Monday at local midnight; weekly means are kept
          per scoring version (a week holding two versions is two points); the
-         chart draws each version as its own line with a labelled break
+         chart draws each version as its own line with a labelled break; the RAW
+         MEASUREMENTS are kept per READING, not per version (v2–v4 one line), in
+         their own unit, with the current target as a labelled dashed line, a
+         "measured differently from here" break and a seam only where the way of
+         measuring changed
      S14 L9 (the signature): scored on shape scatter and duration ONLY (slant,
          x-height, baseline and spacing not computed at all); repetitions cut by
          wide gaps, not by the placeholder text's nine letters; shape noise moves
@@ -100,6 +104,23 @@
          tablet mode (the feedback view with it); the writing panel is reported
          against its working target (~135 mm wide, ~3 rows at 4 mm) and the
          report never moves the x-height
+     S28 spacing out of the headline (scoring v5, Eva Dec 16): the headline is the
+         other five metrics, renormalised proportionally, on every pinned drill;
+         spacing is still measured; the bar (60 attempts over 3+ days) and the
+         evidence behind spacing's target (15, one day) are restated here, and
+         spacing is in the headline only if the evidence meets the bar; the
+         progress page says "not yet calibrated (n=15)" where it charted zeros
+     S27 the catalogue (hand-catalogue.js): letters from the scoring's own
+         segmentation (a joined word kept whole and counted, the bake-off and
+         the signature kept out); the scatter is the shape reader's own answer;
+         ranked best to worst, nothing ranked or given a form verdict under its
+         minimum; one form vs two read right (noise, random forms, forms that
+         follow the context, a drift between days), and the predictor test
+         names what predicts them; across-day vs within-attempt; an outlier
+         needs a size the eye can see; warm-up and speed found where written
+         in; the recalibration is her median, restated, and never applied;
+         the paper comparison reads her own ampersand and says "insufficient"
+         with no capitals
    PART 2 (Chromium): the page
      P0  loads, no page errors, lessons listed
      P1  pen strokes (CDP, pointerType 'pen'): every dispatched sample stored
@@ -135,7 +156,8 @@
          both typefaces load from the repository (Fraunces 500, IBM Plex
          Mono 400 and 500), a drill scores and saves, and not one request
          left the origin
-     P27 seen on a phone (390 px): every progress chart is drawn at scale 1
+     P27 seen on a phone (390 px): every progress chart (measurements and
+         scores) is drawn at scale 1
          (its labels at their own 11 px), and a lesson row's title keeps the
          row's width (the state goes under it)
      P24 the signature's limit is calibrated on the page: a fresh profile asks
@@ -147,7 +169,9 @@
          verbatim, and the status says so
      P22 the streak on the home page: today against the target, the streak
          (today not counted yet), the best; the target is the setting's
-     P21 progress charts on the page: one chart per metric present, each
+     P21 progress charts on the page: the raw measurements lead (above the
+         scores, in their own unit, the target drawn, broken only where the way of
+         measuring changed); one score chart per metric present, each
          scoring version its own line, a labelled break where v1 starts, the
          summary names the change; the lesson filter narrows the series
      P20 the L9 signature on the page: the ask names the time limit, only
@@ -184,6 +208,20 @@
          the setting × px per mm on the half-screen panel and a short panel is
          reported with its numbers, never shrunk to; scoring ends the draft;
          folded, the feedback view waits for the inner screen
+     P31 /hand#/diag (emulated Duo, a stacked fold injected): the scribble box
+         is the real capture and its own RAW verdict (samples stored, vertices
+         drawn, every vertex a sample, no curve) agrees with what the gate counts
+         on that canvas; the pen rows (types, pressure verdict, tilt, the rate
+         restated from the stored timestamps), the screen rows (DPR, visual
+         viewport, insets, orientation, key), the fold (every source, the
+         segments used, canvas and band) and the panel (px per mm, mm, rows,
+         the target) are on the page; copy report carries all of it; a screen
+         can be marked outer and the mark cleared
+     P32 the catalogue (/hand#/catalogue) on seeded attempts: the records,
+         days and letters read; one card per letter with its overlay drawn,
+         its n, its form verdict and its readiness; the copied report is the
+         Node tool's report on the same data, word for word; nothing scrolls
+         sideways at 390 px; no page errors
      P17 L7's pairs on the page: an rn drill then an m drill; m's review reads
          itself against the rn (distinct); an rn drill written as m reads as the
          same shape, said plainly
@@ -209,8 +247,10 @@ import path from 'node:path';
 import http from 'node:http';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
+import { spawnSync } from 'node:child_process';
+import os from 'node:os';
 import { findChromium } from './chromium-harness.mjs';
-import { write, surfaceFor, LESSON_MODELS, MODELS, modelsFor, DRILL_OPTS } from './hand-fixtures.mjs';
+import { write, surfaceFor, LESSON_MODELS, MODELS, modelsFor, DRILL_OPTS, rng } from './hand-fixtures.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -248,8 +288,32 @@ let QUIET = false;
 
 /* ------------------------------------------------------------- part 1 */
 const here = (f) => pathToFileURL(path.join(REPO, f)).href;
-async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl = here('hand-store.js'), captureUrl = here('hand-capture.js'), progressUrl = here('hand-progress.js'), lessonsUrl = here('hand-lessons.js'), rescoreUrl = here('hand-rescore.js'), deviceUrl = here('hand-device.js')) {
+/* The isolation checks distort ONE quantity and ask that its metric falls under 90 while the rest
+   stay at 92 or more. Their sizes were chosen against v2's "good" values (slant sd 4° against 3°,
+   height 10% against 0.06, baseline 0.1 xh against 0.06, advance 0.15 xh against 0.12), so they are
+   kept in THOSE units: under v3, whose "good" values are Eva's own medians, each distortion is scaled
+   by GOOD now ÷ GOOD in v2, and the check's name says the size it actually wrote. */
+let GV = null;
+const GKEYS = { slantSd: 'slant', heightSd: 'xheight', baselineSd: 'baseline', advanceSd: 'spacing', shapeSd: 'shape' };
+const r3 = (x) => +x.toPrecision(3);
+function gscale(o) {
+  if (!GV || !o) return o;
+  const out = { ...o };
+  for (const [k, m] of Object.entries(GKEYS)) if (typeof out[k] === 'number') out[k] = r3(out[k] * GV[m]);
+  return out;
+}
+function gname(n) {
+  if (!GV) return n;
+  return n.replace(/slant sd ([\d.]+)°/, (_, x) => `slant sd ${r3(x * GV.slant)}°`)
+    .replace(/height sd ([\d.]+)%/, (_, x) => `height sd ${r3(x * GV.xheight)}%`)
+    .replace(/baseline sd ([\d.]+) xh/, (_, x) => `baseline sd ${r3(x * GV.baseline)} xh`)
+    .replace(/(advance|spacing) sd ([\d.]+) xh/, (_, w, x) => `${w} sd ${r3(x * GV.spacing)} xh`);
+}
+
+async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl = here('hand-store.js'), captureUrl = here('hand-capture.js'), progressUrl = here('hand-progress.js'), lessonsUrl = here('hand-lessons.js'), rescoreUrl = here('hand-rescore.js'), deviceUrl = here('hand-device.js'), catalogueUrl = here('hand-catalogue.js')) {
   const S = await import(scoreUrl || here('hand-score.js'));
+  GV = S.GOOD_V2 ? Object.fromEntries(Object.keys(S.GOOD_V2).map((k) => [k, S.GOOD[k] / S.GOOD_V2[k]])) : null;
+  const CAT = await import(catalogueUrl || here('hand-catalogue.js'));
   const L = await import(lessonsUrl);
   const ST = await import(storeUrl || here('hand-store.js'));
   const C = await import(captureUrl || here('hand-capture.js'));
@@ -257,7 +321,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   const RS = await import(rescoreUrl || here('hand-rescore.js'));
   const D = await import(deviceUrl || here('hand-device.js'));
   const I = await import(here('hand-ink.js'));
-  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); partFourteen(S, L); partFifteen(PG); partSixteen(PG); await partSeventeen(ST); partEighteen(S, L, scoreUrl); partNineteen(S, L, RS, PG); partTwenty(S, L, RS); partTwentyOne(S, L, RS); partTwentyTwo(C); partTwentyThree(PG); partTwentyFour(S, L, D, only); partTwentyFive(D); partTwentySix(D, I); return; }
+  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); partFourteen(S, L); partFifteen(PG); partSixteen(PG); await partSeventeen(ST); partEighteen(S, L, scoreUrl); partNineteen(S, L, RS, PG); partTwenty(S, L, RS); partTwentyOne(S, L, RS); partTwentyTwo(C); partTwentyThree(PG); partTwentyFour(S, L, D, only); partTwentyFive(D); partTwentySix(D, I); partTwentySeven(CAT, S); return; }
   const surf = surfaceFor(3, 21);
   const sc = (text, reps, opts, kind) => S.scoreAttempt(write(text, reps, surf, opts), surf, { kind: kind || (text.length > 1 ? 'word' : 'letter'), text: opts.label || text });
   const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
@@ -272,6 +336,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   check('S0 tilt: a perfect word set scores 100, spacing included', t.headline === 100 && t.metrics.spacing.score === 100, JSON.stringify(all(t)));
 
   const isolate = (name, text, opts, key, others = 92) => {
+    name = gname(name); opts = gscale(opts);
     const r = sc(text, 8, opts);
     const ms = all(r);
     const rest = Object.entries(ms).filter(([k, v]) => k !== key && v !== null);
@@ -281,9 +346,9 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   isolate('height sd 10%', 'i', { heightSd: 0.1 }, 'xheight');
   isolate('baseline sd 0.1 xh', 'l', { baselineSd: 0.1 }, 'baseline');
   {
-    const r = S.scoreAttempt(write('tilt', 6, surf, { perRow: 3, advanceSd: 0.15 }), surf, { kind: 'word', text: 'tilt', reps: 6 });
+    const r = S.scoreAttempt(write('tilt', 6, surf, gscale({ perRow: 3, advanceSd: 0.15 })), surf, { kind: 'word', text: 'tilt', reps: 6 });
     const ms = all(r);
-    check(`S1 spacing sd 0.15 xh: moves spacing (${ms.spacing}); slant, height, baseline, construction untouched`, ms.spacing < 85 && ['slant', 'xheight', 'baseline', 'construction'].every((k) => ms[k] === 100), JSON.stringify(ms));
+    check(`${gname('S1 spacing sd 0.15 xh')}: moves spacing (${ms.spacing}); slant, height, baseline, construction untouched`, ms.spacing < 85 && ['slant', 'xheight', 'baseline', 'construction'].every((k) => ms[k] === 100), JSON.stringify(ms));
   }
   {
     const r = sc('t', 8, { construction: ['t', 't', 't1', 't', 't1', 't', 't', 't'] });
@@ -342,6 +407,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   partTwentyFour(S, L, D);
   partTwentyFive(D);
   partTwentySix(D, I);
+  partTwentySeven(CAT, S);
 
   // S4: source discipline
   const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
@@ -374,6 +440,7 @@ async function partFive(S, Lmod) {
   }
   const sc = (text, opts) => S.scoreAttempt(write(text, 8, surf, { perRow: 4, ...opts }), surf, { kind: 'letter', text });
   const isolate = (name, text, opts, key) => {
+    name = gname(name); opts = gscale(opts);
     const ms = all(sc(text, opts));
     const rest = Object.entries(ms).filter(([k, v]) => k !== key && k !== 'shape' && v !== null);
     check(`S5 ${name}: moves ${key} (${ms[key]}); the rest stay ≥ 92`, ms[key] != null && ms[key] < 90 && rest.every(([, v]) => v >= 92), JSON.stringify(ms));
@@ -435,6 +502,7 @@ async function partSix(S, Lmod) {
   }
   const sc = (text, opts) => S.scoreAttempt(write(text, 8, surf, { perRow: 4, ...opts }), surf, { kind: 'letter', text });
   const isolate = (name, text, opts, key) => {
+    name = gname(name); opts = gscale(opts);
     const ms = all(sc(text, opts));
     const rest = Object.entries(ms).filter(([k, v]) => k !== key && k !== 'shape' && v !== null);
     check(`S6 ${name}: moves ${key} (${ms[key]}); the rest stay ≥ 92`, ms[key] != null && ms[key] < 90 && rest.every(([, v]) => v >= 92), JSON.stringify(ms));
@@ -529,6 +597,60 @@ async function partSeven(S, Lmod, ST) {
   }
   check('S7 the fixed writing the pins were taken on has not moved (a fixture change is not a scoring change)', fixtures.length === 0, fixtures.slice(0, 4).join(', '));
   check(`S7 every pinned drill scores exactly as pinned under v${V} — a scoring change needs a SCORING_VERSION bump`, moved.length === 0, moved.slice(0, 2).join(' | '));
+  // v4 (Eva, Dec 16, second ruling): the targets are her best decile over her first 68 attempts, two figures;
+  // v3's medians are kept as GOOD_V3; the weights did not move
+  const RULED_V4 = { slant: 2.5, xheight: 0.12, baseline: 0.061, shape: 0.13, spacing: 0.025 };
+  const RULED_V3 = { slant: 5.1, xheight: 0.15, baseline: 0.092, shape: 0.16, spacing: 0.14 };
+  const RULED_W = { shape: 0.30, slant: 0.25, xheight: 0.15, baseline: 0.12, construction: 0.10, spacing: 0.08 };
+  check('S7 scoring v4: every "good" is her ruled best decile (restated here), v3\'s medians are kept, and the weights are v2\'s',
+    V >= 4 && Object.entries(RULED_V4).every(([k, v]) => S.GOOD[k] === v) && Object.keys(S.GOOD).length === 5 &&
+    Object.entries(RULED_V3).every(([k, v]) => S.GOOD_V3 && S.GOOD_V3[k] === v) && Object.entries(RULED_W).every(([k, v]) => S.WEIGHTS[k] === v),
+    JSON.stringify({ good: S.GOOD, v3: S.GOOD_V3, weights: S.WEIGHTS }));
+  // READING: every version names its measurement definition; v2–v4 share one (restated: v3 and v4 moved targets only)
+  const RO = S.READING_OF || {};
+  check(`S7 every scoring version 0–${V} names the reading it measures with, and v2, v3, v4 and v5 share one`,
+    Array.from({ length: V + 1 }, (_, i) => i).every((i) => Number.isInteger(RO[i])) && RO[2] === RO[3] && RO[3] === RO[4] && RO[4] === RO[5] && RO[1] !== RO[2] && S.READING_VERSION === RO[V],
+    JSON.stringify(RO));
+  // …and the pins say so: versions that share a reading return the same raw measurements on every pinned drill
+  const diffs = []; let compared = 0;
+  const pv = Object.keys(pins || {}).map(Number).sort((a, b) => a - b);
+  for (let i = 0; i < pv.length; i++) for (let j = i + 1; j < pv.length; j++) {
+    if (RO[pv[i]] == null || RO[pv[i]] !== RO[pv[j]]) continue;
+    for (const [k, a] of Object.entries(pins[pv[i]])) {
+      const b = pins[pv[j]][k];
+      if (!b || a.input.samples !== b.input.samples || !close(a.input.sum, b.input.sum)) continue;
+      compared += 1;
+      const same = a.units === b.units && close(a.branch, b.branch) && close(a.bowl, b.bowl) && Object.keys(a.metrics).every((m) => b.metrics[m] && close(a.metrics[m][1], b.metrics[m][1]));
+      if (!same) diffs.push(`v${pv[i]}→v${pv[j]} ${k}`);
+    }
+  }
+  check(`S7 versions that share a reading measure identically on every pinned drill (${compared} pairs compared)`, compared >= 200 && diffs.length === 0, diffs.slice(0, 4).join(', '));
+  // S28 (v5, Eva Dec 16): spacing is measured but not in the headline until 60 attempts over 3+ days.
+  // Everything here is restated: the bar, the evidence behind spacing's target, the weights and the headline.
+  const RULED_BAR = { attempts: 60, days: 3 };
+  const RULED_EVIDENCE = { spacing: { attempts: 15, days: 1 } };
+  const meets = (e) => e.attempts >= RULED_BAR.attempts && e.days >= RULED_BAR.days;
+  check('S28 scoring v5 or later', V >= 5, String(V));
+  check('S28 the threshold is the ruled one (60 attempts over 3 or more days, restated here)',
+    S.CALIBRATION_MIN && S.CALIBRATION_MIN.attempts === RULED_BAR.attempts && S.CALIBRATION_MIN.days === RULED_BAR.days, JSON.stringify(S.CALIBRATION_MIN));
+  check('S28 the evidence behind spacing\'s target is what it was cut from (15 attempts, one day); raising it is a deliberate version bump',
+    S.HEADLINE_GATE && S.HEADLINE_GATE.spacing && S.HEADLINE_GATE.spacing.attempts === RULED_EVIDENCE.spacing.attempts && S.HEADLINE_GATE.spacing.days === RULED_EVIDENCE.spacing.days &&
+    Object.keys(S.HEADLINE_GATE).join() === 'spacing', JSON.stringify(S.HEADLINE_GATE));
+  const inHeadline = 'spacing' in (S.HEADLINE_WEIGHTS || {});
+  check('S28 spacing is in the headline weights only if its evidence meets the bar (the implication, both directions)',
+    inHeadline === meets(S.HEADLINE_GATE.spacing) && (!inHeadline || meets(S.HEADLINE_GATE.spacing)), `in ${inHeadline}, evidence ${JSON.stringify(S.HEADLINE_GATE.spacing)}`);
+  const rest = Object.entries(RULED_W).filter(([k]) => k !== 'spacing'), restSum = rest.reduce((a, [, w]) => a + w, 0);
+  check('S28 the other five are reweighted proportionally (each is its v2 weight over their sum)',
+    Object.keys(S.HEADLINE_WEIGHTS).length === 5 && rest.every(([k, w]) => Math.abs(S.HEADLINE_WEIGHTS[k] - w / restSum) < 1e-12) && Math.abs(Object.values(S.HEADLINE_WEIGHTS).reduce((a, b) => a + b, 0) - 1) < 1e-12, JSON.stringify(S.HEADLINE_WEIGHTS));
+  // the headline of every pinned (non-signature) drill is the five metrics' mean, restated from the metric scores the engine returned
+  const headOf = (m, withSpacing) => { let w = 0, t = 0; for (const [k, wt] of Object.entries(RULED_W)) { if (k === 'spacing' && !withSpacing) continue; const sc = m[k] && m[k][0]; if (sc == null) continue; w += wt; t += wt * sc; } return w > 0 ? Math.round(t / w) : null; };
+  const recs = Object.entries(now).filter(([, c]) => c.metrics.construction);
+  const wrongHead = recs.filter(([, c]) => c.headline !== headOf(c.metrics, false));
+  const measured = recs.filter(([, c]) => c.metrics.spacing && c.metrics.spacing[0] != null);
+  const wouldMove = measured.filter(([, c]) => headOf(c.metrics, true) !== headOf(c.metrics, false));
+  check(`S28 the headline is the other five metrics, renormalised, on every pinned drill (${recs.length} drills)`, recs.length >= 100 && wrongHead.length === 0, wrongHead.slice(0, 3).map(([k, c]) => `${k} ${c.headline} vs ${headOf(c.metrics, false)}`).join(' | '));
+  check(`S28 spacing is still measured and scored where it applies (${measured.length} drills), and including it would have moved the headline on ${wouldMove.length} of them, so the check is not vacuous`,
+    measured.length >= 10 && wouldMove.length >= 3, `${measured.length} measured, ${wouldMove.length} would move`);
   // progress, kept per version
   const mk = (id, v, h, at) => ({ id, drillKey: 'L1/l', createdAt: at, scores: { headline: h, metrics: {} }, ...(v == null ? {} : { scoringVersion: v }) });
   const p = ST.rebuildProgress([mk('a', null, 99, 1), mk('b', 1, 71, 2), mk('c', 1, 80, 3), mk('d', 0, 95, 4)], 1);
@@ -639,6 +761,145 @@ function partNineteen(S, Lmod, RS, PG) {
     svg.includes(`data-seam="${V - 1}-${V}"`) && /first recorded under v\d+, rescored up to here/.test(svg) && !svg.includes('data-break') && (svg.match(/<path [^>]*data-version/g) || []).length === 1);
 }
 
+/* S27: the catalogue (hand-catalogue.js) — the diagnostic read, on written-down
+   writing whose answers are known. */
+const CAT_T0 = new Date(2026, 11, 1, 9).getTime(), CAT_DAY = 86400000;
+function catAttempts() {
+  const surf = { ...surfaceFor(4, 21), pxPerMm: 21 / 4, calibrated: true, xHeightMm: 4 };
+  let id = 0;
+  const att = (lessonId, drillId, text, reps, opts, at) => ({ id: `c${id++}`, drillKey: `${lessonId}/${drillId}`, lessonId, drillId, text, kind: text.length > 1 ? 'word' : 'letter',
+    createdAt: at, scoringVersion: 2, surface: surf, strokes: write(text, reps, surf, { perRow: 8, ...opts }) });
+  return { surf, att };
+}
+function partTwentySeven(CAT, S) {
+  const { surf, att } = catAttempts();
+  const T = (d, mins = 0) => CAT_T0 + d * CAT_DAY + mins * 60000;
+  const build = (attempts, specimens = []) => { const rec = CAT.recordsOf({ attempts, specimens }); return { rec, cat: CAT.buildCatalogue(rec) }; };
+  const L = (cat, ch) => cat.letters.find((e) => e.ch === ch);
+  // 1. instances
+  {
+    const A = [
+      att('L4', 'v', 'v', 8, { seed: 1 }, T(0)),
+      att('L2', 'word', 'hymn', 6, { seed: 2, fit: 0.25 }, T(0, 1)),
+      att('L7', 'rn', 'rn', 6, { seed: 3, advance: 0.5 }, T(0, 2)),               // the r and n touch: joined, not split
+      att('L6', 'w-sharp', 'w', 8, { seed: 4, models: { w: 'wsharp' } }, T(0, 3)),
+      { ...att('L9', 'sig', 'signature', 4, { construction: ['sig'], advance: 0.3, gap: 2.2 }, T(0, 4)) },
+    ];
+    const { cat } = build(A);
+    check('S27 a letter drill gives one instance per repetition (v: 8)', L(cat, 'v') && L(cat, 'v').n === 8, String(L(cat, 'v') && L(cat, 'v').n));
+    check('S27 a word is split into its letters by the scoring\'s segmentation (hymn × 6: h y m n, 6 each)', ['h', 'y', 'm'].every((c) => L(cat, c) && L(cat, c).n === 6) && L(cat, 'n').n === 6, ['h', 'y', 'm', 'n'].map((c) => `${c} ${L(cat, c) && L(cat, c).n}`).join(', '));
+    check('S27 a joined word is not split, and is counted (rn × 6 joined)', cat.joined === 6 && !L(cat, 'r'), `joined ${cat.joined}`);
+    check('S27 the L6 bake-off letters are kept out of the natural catalogue (no w), and counted', !L(cat, 'w') && cat.bakeoffInstances === 8, `bake-off ${cat.bakeoffInstances}`);
+    check('S27 the signature is left out (a mark, not letters)', cat.signature === 1 && !L(cat, 's'), `signature ${cat.signature}`);
+    const y = L(cat, 'y');
+    check('S27 a word letter carries its context (y in hymn: after h, before m, medial)', y.instances.every((i) => i.prev === 'h' && i.next === 'm' && i.pos === 'medial'));
+    const frame = L(cat, 'v').overlay.frames[0], unit = L(cat, 'v').instances[0].unit;
+    check('S27 the overlay keeps every raw sample, and a median is drawn over the set built the same way',
+      frame.reduce((n, st) => n + st.pts.length, 0) === unit.strokes.reduce((n, st) => n + st.uv.length, 0) && Array.isArray(L(cat, 'v').overlay.median));
+    const sh = S.READERS.shape({ units: L(cat, 'v').instances.map((i) => i.unit), drill: { kind: 'letter', text: 'v' } });
+    check('S27 the scatter is the shape reader\'s own answer on the pooled instances (one reading per metric)', sh.metric.value === L(cat, 'v').scatter);
+  }
+  // 2. ranking, minimums, the n
+  {
+    const A = [0, 1, 2].flatMap((d) => [att('L4', 'v', 'v', 4, { shapeSd: 0.02, seed: 10 + d }, T(d)), att('L2', 'n', 'n', 4, { shapeSd: 0.07, seed: 20 + d }, T(d, 1)),
+      att('L3', 'o', 'o', 1, { seed: 30 + d }, T(d, 2))]);
+    const { cat } = build(A);
+    const v = L(cat, 'v'), n = L(cat, 'n'), o = L(cat, 'o');
+    check('S27 the ranking is best to worst by shape scatter (v at 0.02 noise before n at 0.07)', v.rank === 1 && n.rank === 2 && cat.ranked[0] === v, `v ${v.rank} n ${n.rank}`);
+    check(`S27 a letter under ${CAT.RANK_MIN_N} instances is not ranked (o: 3)`, o.rank == null && cat.unranked.includes(o));
+    check(`S27 under ${CAT.CLUSTER_MIN_N} instances the verdict is "not enough data", never a form (v: 12 is enough, o: 3 is not)`,
+      o.verdict.kind === 'insufficient' && /3 instances/.test(CAT.verdictText(o)) && v.verdict.kind !== 'insufficient', CAT.verdictText(o));
+    check(`S27 nothing is "ready" under ${CAT.READY_N} over ${CAT.READY_DAYS} days (v: 12 over 3 is provisional)`, v.ready && !v.ready.ok && v.ready.want >= CAT.READY_N);
+  }
+  // 3. one form or more, and the predictor
+  {
+    const r = rng(5);
+    const one = build([0, 1, 2].map((d) => att('L4', 'v', 'v', 8, { shapeSd: 0.06, seed: 40 + d }, T(d)))).cat;
+    check('S27 one form written with noise reads as one form (silhouette under the bar)', L(one, 'v').verdict.kind === 'one', `${CAT.verdictText(L(one, 'v'))}`);
+    const cons = Array.from({ length: 24 }, () => (r() < 0.5 ? 'y' : 'yd'));
+    const rnd = build([0, 1, 2].map((d) => att('L4', 'y', 'y', 8, { shapeSd: 0.02, seed: 50 + d, construction: cons.slice(d * 8, d * 8 + 8) }, T(d)))).cat;
+    check('S27 two forms at random read as two forms with NO predictor', L(rnd, 'y').verdict.kind === 'many-unpredicted', CAT.verdictText(L(rnd, 'y')));
+    check('S27 …and the letter is flagged as built two ways', L(rnd, 'y').build.twoWays, JSON.stringify(L(rnd, 'y').build.groups));
+    const P = [0, 1, 2].flatMap((d) => [att('L2', 'word', 'hymn', 6, { shapeSd: 0.02, seed: 60 + d, fit: 0.25 }, T(d)), att('L4', 'y', 'y', 8, { shapeSd: 0.02, seed: 70 + d, models: { y: 'yd' } }, T(d, 2))]);
+    const pr = build(P).cat;
+    check('S27 two forms that follow the context read as predicted, and the confounded predictors are named together',
+      L(pr, 'y').verdict.kind === 'many-predicted' && L(pr, 'y').verdict.by.length >= 2 && L(pr, 'y').verdict.by.some((b) => /drill/.test(b)), CAT.verdictText(L(pr, 'y')));
+    const D = [0, 1, 2, 3].map((d) => att('L4', 'y', 'y', 8, { shapeSd: 0.02, seed: 80 + d, models: d < 2 ? {} : { y: 'yd' } }, T(d)));
+    const dr = build(D).cat;
+    check('S27 a form that changed between days is predicted by the day (a drift, said as one)', L(dr, 'y').verdict.kind === 'many-predicted' && L(dr, 'y').verdict.by.length === 1 && /day/.test(L(dr, 'y').verdict.by[0]), CAT.verdictText(L(dr, 'y')));
+    const p = L(dr, 'y').pairs;
+    check('S27 across days scatters more than within an attempt when the form drifted', p.across.mean > 1.5 * p.attempt.mean, `${p.across.mean.toFixed(3)} vs ${p.attempt.mean.toFixed(3)}`);
+    const oneDay = build([0, 1].map((k) => att('L4', 'v', 'v', 8, { shapeSd: 0.03, seed: 90 + k }, T(0, k)))).cat;
+    check('S27 written on one day: no across-day pair, and the report says so', L(oneDay, 'v').pairs.across.n === 0 && /one day/.test(CAT.reportText(CAT.analyse(oneDay, CAT.recordsOf({ attempts: [0, 1].map((k) => att('L4', 'v', 'v', 8, { shapeSd: 0.03, seed: 90 + k }, T(0, k))) })))));
+  }
+  // 4. outliers against the overall medians
+  {
+    const A = [['n', 'L2', 'n'], ['m', 'L2', 'm'], ['h', 'L2', 'h'], ['v', 'L4', 'v'], ['l', 'L1', 'l'], ['i', 'L1', 'i']].map(([t, l, d], k) => att(l, d, t, 8, { shapeSd: 0.02, seed: 100 + k }, T(k % 3, k)));
+    A.push(att('L4', 'x', 'x', 8, { shapeSd: 0.02, slantMean: 15, seed: 120 }, T(1, 30)));
+    const { cat } = build(A);
+    check('S27 a letter written 15° off the rest is flagged as leaning, against the overall median', L(cat, 'x').outliers.includes('leans right of the rest') && L(cat, 'n').outliers.length === 0, `${L(cat, 'x').outliers} | ${L(cat, 'x').vs.slant.diff.toFixed(1)}°`);
+  }
+  // 5. warm-up, speed, recalibration
+  {
+    const A = [];
+    for (let k = 0; k < 8; k++) for (let j = 0; j < 4; j++) A.push(att('L4', 'v', 'v', 8, { shapeSd: j === 0 ? 0.09 : 0.02, seed: 200 + 4 * k + j }, T(Math.floor(k / 2), (k % 2) * 120 + j)));
+    const rec = CAT.recordsOf({ attempts: A });
+    const w = CAT.warmUp(CAT.scoredRecords(rec));
+    check('S27 warm-up: a noisy first attempt in each sitting is found (8 sittings)', w.verdict === 'warm-up' && w.sittings === 8 && w.meanDiff < 0, JSON.stringify(w));
+    const few = CAT.warmUp(CAT.scoredRecords(CAT.recordsOf({ attempts: A.slice(0, 8) })));
+    check('S27 warm-up under three sittings is not enough data', few.verdict === 'insufficient');
+    const B = [];
+    for (let k = 0; k < 8; k++) B.push(att('L4', 'v', 'v', 8, k % 2 ? { shapeSd: 0.07, msPerSample: 2, seed: 300 + k } : { shapeSd: 0.015, msPerSample: 8, seed: 300 + k }, T(k % 3, k)));
+    const sp = CAT.speedQuality(CAT.buildCatalogue(CAT.recordsOf({ attempts: B })));
+    check('S27 speed against quality: faster letters written looser read as "faster is less consistent", with its n (64 written, the cap of 60 measured)', sp.verdict === 'faster-worse' && sp.n === CAT.CAP && sp.rho > 0, JSON.stringify({ v: sp.verdict, rho: sp.rho, n: sp.n }));
+    const k = CAT.proposeCalibration(CAT.scoredRecords(rec));
+    const vals = CAT.scoredRecords(rec).map((x) => x.metrics.shape.value);
+    const p10 = (() => { const a = [...vals].sort((x, y) => x - y), i = (a.length - 1) * 0.1, lo = Math.floor(i); return a[lo] + (a[Math.min(lo + 1, a.length - 1)] - a[lo]) * (i - lo); })();
+    check('S27 recalibration: the proposed "good" is her best decile (10th percentile, restated here), and nothing is applied', Math.abs(k.good.shape.proposed - p10) < 1e-12 && k.good.shape.proposed < k.good.shape.median && k.applied === false && S.GOOD.shape === 0.13 && k.good.shape.current === S.GOOD.shape, `${k.good.shape.proposed} vs ${p10}`);
+    check(`S27 recalibration: a metric under ${CAT.CALIB_MIN} attempts proposes nothing (spacing on letter drills: 0)`, k.good.spacing.proposed === null && k.good.spacing.n === 0 && k.ready === false);
+    check('S27 recalibration: a metric that never varied gets weight 0, said (construction always 100)', k.weights.construction.constant === true && k.weights.construction.rho === 0);
+  }
+  // 6. the paper comparison on capture specimens: the ampersand, capitals
+  {
+    const sp = [0, 1, 2].map((d) => ({ id: `s${d}`, promptId: 'punct-26', text: '&', reps: 6, createdAt: T(d), surface: surf, strokes: write('&', 4, surf, { seed: 400 + d, models: { '&': 'amp3ticks' }, perRow: 8 }) }));
+    const rec = CAT.recordsOf({ specimens: sp });
+    const rep = CAT.analyse(CAT.buildCatalogue(rec), rec);
+    const amp = rep.paper.find((x) => /ampersand/.test(x.claim)), caps = rep.paper.find((x) => /Capitals/.test(x.claim));
+    check('S27 paper: her own ampersand (opening left, the bar in two ticks) matches the paper finding, with its n', amp.verdict === 'match' && /in 12 of 12/.test(amp.evidence), amp.verdict + ' ' + amp.evidence);
+    check('S27 paper: no capitals in the data → "insufficient", never a verdict', caps.verdict === 'insufficient');
+    const text = CAT.reportText(rep);
+    check('S27 the report carries every letter and no NaN or undefined', /\| & \|/.test(text) && !/NaN|undefined/.test(text));
+  }
+  // 7. "collapses" is a size claim: a slope with no knee is not a collapse (her first export: rho 0.08, no knee)
+  {
+    const { rec, cat } = build([]);
+    const sp = (knee, word) => ({ verdict: 'faster-worse', rho: 0.08, p: 0.011, n: 1146, table: [], knee, natural: { word, wordN: 102 } });
+    const claim = (x) => CAT.paperComparison(cat, rec, x).find((i) => /collapses/.test(i.claim));
+    const slope = claim(sp(null, 12.2)), atWords = claim(sp({ from: 10.4, fifth: 2 }, 12.2)), above = claim(sp({ from: 16.9, fifth: 4 }, 12.2));
+    check('S27 paper: a faster-is-worse slope with no knee is "diverge", said as nothing collapsing; a knee at or under her word speed is "match"; a knee above it "diverge"',
+      slope.verdict === 'diverge' && /nothing collapses/.test(slope.evidence) && atWords.verdict === 'match' && above.verdict === 'diverge' && /faster than you write words/.test(above.evidence),
+      [slope, atWords, above].map((i) => i.verdict).join(','));
+  }
+  // 8. nothing stored: the report says so, and no sentence claims a day or a ruling it never saw
+  {
+    const text = CAT.reportText(CAT.fullReport({}));
+    check('S27 an empty export reports "Nothing stored yet" — not "written on one day", not "ruled at  mm"',
+      /Nothing stored yet/.test(text) && !/written on one day/.test(text) && !/ruled at\s+mm/.test(text) && /no record carries a ruled size/.test(text) && !/NaN|undefined/.test(text));
+  }
+  // 9. days are LOCAL days: the CLI counts them in --tz, else the export's own zone, else the machine's
+  {
+    const at = Date.UTC(2026, 11, 15, 23, 40);                 // 23:40 and 00:20 UTC: one evening, across midnight UTC
+    const doc = { format: 'em-hand', version: 2, scoringVersion: 2, attempts: [att('L4', 'v', 'v', 8, { seed: 11 }, at), att('L4', 'v', 'v', 8, { seed: 12 }, at + 40 * 60000)], specimens: [] };
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hand-cat-')), f = path.join(dir, 'export.json');
+    const run = (d, ...extra) => { fs.writeFileSync(f, JSON.stringify(d)); const r = spawnSync(process.execPath, [path.join(REPO, 'tools', 'hand-catalogue.mjs'), f, ...extra], { encoding: 'utf8', env: { ...process.env, TZ: 'UTC' } }); return { days: (/over (\d+) days?/.exec(r.stdout) || [])[1], zone: r.stderr }; };
+    const utc = run(doc), la = run(doc, '--tz', 'America/Los_Angeles'), own = run({ ...doc, timeZone: 'America/Los_Angeles' }), over = run({ ...doc, timeZone: 'America/Los_Angeles' }, '--tz', 'UTC');
+    fs.rmSync(dir, { recursive: true, force: true });
+    check('S27 the CLI counts days in the writer\'s zone: one evening across midnight UTC is 2 days on a UTC machine, 1 in --tz America/Los_Angeles, 1 by the export\'s own timeZone, and --tz wins over it; it says which zone it used',
+      utc.days === '2' && la.days === '1' && own.days === '1' && over.days === '2' && /--tz/.test(la.zone) && /export's own zone/.test(own.zone) && /names none/.test(utc.zone),
+      JSON.stringify({ utc: utc.days, la: la.days, own: own.days, over: over.days }));
+  }
+}
+
 /* S9: L4, the diagonals. */
 function partNine(S, Lmod) {
   const surf = surfaceFor(3, 21);
@@ -657,6 +918,7 @@ function partNine(S, Lmod) {
   const drill = (text) => ({ kind: 'letter', text });
   const sc = (text, opts, d = drill(text)) => S.scoreAttempt(write(text, 8, surf, { perRow: 4, models, ...opts }), surf, d);
   const isolate = (name, text, opts, key) => {
+    name = gname(name); opts = gscale(opts);
     const ms = all(sc(text, opts));
     const rest = Object.entries(ms).filter(([k, v]) => k !== key && k !== 'shape' && v !== null);
     check(`S9 ${name}: moves ${key} (${ms[key]}); the rest stay ≥ 92`, ms[key] != null && ms[key] < 90 && rest.every(([, v]) => v >= 92), JSON.stringify(ms));
@@ -665,7 +927,14 @@ function partNine(S, Lmod) {
   isolate('x slant sd 4°', 'x', { slantSd: 4 }, 'slant');
   isolate('w height sd 10%', 'w', { heightSd: 0.1 }, 'xheight');
   isolate('v height sd 10%', 'v', { heightSd: 0.1 }, 'xheight');
-  isolate('k height sd 10% (an ascender letter: its full height)', 'k', { heightSd: 0.1 }, 'xheight');
+  {
+    // a k's arms are diagonals read for slant, like x's arms and s's spine: their angle follows the letter's
+    // proportions, so a height change tilts them. At v2's 10% that stayed under the bar; v3's targets need
+    // the distortion sized in their units (25%), and at that size the arms visibly tilt too, as on s and x.
+    const ms = all(sc('k', gscale({ heightSd: 0.1 })));
+    check(`${gname('S9 k height sd 10% (an ascender letter: its full height)')}: moves xheight (${ms.xheight}); baseline, shape and construction stay ≥ 92 (slant reads the arms, which a height change tilts)`,
+      ms.xheight < 90 && ms.baseline >= 92 && ms.shape >= 92 && ms.construction >= 92, JSON.stringify(ms));
+  }
   isolate('y baseline sd 0.1 xh (the v sits, the diagonal hangs)', 'y', { baselineSd: 0.1 }, 'baseline');
   isolate('z baseline sd 0.1 xh', 'z', { baselineSd: 0.1 }, 'baseline');
   {
@@ -711,6 +980,7 @@ function partTen(S, Lmod) {
   const D = (text, extra = {}) => ({ kind: 'letter', text, ...extra });
   const sc = (text, opts, d = D(text)) => S.scoreAttempt(write(text, 8, surf, { perRow: 4, ...opts }), surf, d);
   const isolate = (name, text, opts, key) => {
+    name = gname(name); opts = gscale(opts);
     const ms = all(sc(text, opts));
     const rest = Object.entries(ms).filter(([k, v]) => k !== key && k !== 'shape' && v !== null);
     check(`S10 ${name}: moves ${key} (${ms[key]}); the rest stay ≥ 92`, ms[key] != null && ms[key] < 90 && rest.every(([, v]) => v >= 92), JSON.stringify(ms));
@@ -720,8 +990,8 @@ function partTen(S, Lmod) {
   {
     // an s's spine is a diagonal, read for slant like x's arms (v1's L5 reading cut it into pieces and read
     // none); its angle follows the letter's proportions, so a height change moves slant too, as on x
-    const ms = all(sc('s', { heightSd: 0.1 }));
-    check(`S10 s height sd 10%: moves xheight (${ms.xheight}); baseline and construction stay ≥ 92 (slant reads the spine, which a height change tilts)`,
+    const ms = all(sc('s', gscale({ heightSd: 0.1 })));
+    check(`${gname('S10 s height sd 10%')}: moves xheight (${ms.xheight}); baseline and construction stay ≥ 92 (slant reads the spine, which a height change tilts)`,
       ms.xheight < 90 && ms.baseline >= 92 && ms.construction >= 92, JSON.stringify(ms));
   }
   isolate('u height sd 10%', 'u', { heightSd: 0.1 }, 'xheight');
@@ -812,9 +1082,12 @@ function partTwelve(S, Lmod) {
   const the = Lmod.findDrill('L8', 'the');
   const sc = (opts) => S.scoreAttempt(write('the', 6, surf, { perRow: 3, fit: 0.3, ...opts }), surf, the);
   const isolate = (name, opts, key) => {
+    name = gname(name); opts = gscale(opts);
     const ms = all(sc(opts));
-    const rest = Object.entries(ms).filter(([k, v]) => k !== key && k !== 'shape' && v !== null);
-    check(`S12 the, ${name}: moves ${key} (${ms[key]}); the rest stay ≥ 92`, ms[key] != null && ms[key] < 90 && rest.every(([, v]) => v >= 92), JSON.stringify(ms));
+    // since v4 spacing's target is 0.025: a word's slant moves its letters' bbox centres a little (2% of the advance
+    // at slant sd 3.3°), which that target reads — so a SLANT distortion is not held to leave spacing alone (k's precedent, S9)
+    const rest = Object.entries(ms).filter(([k, v]) => k !== key && k !== 'shape' && !(key === 'slant' && k === 'spacing') && v !== null);
+    check(`S12 the, ${name}: moves ${key} (${ms[key]}); the rest stay ≥ 92${key === 'slant' ? ' (spacing excepted: centres move with slant)' : ''}`, ms[key] != null && ms[key] < 90 && rest.every(([, v]) => v >= 92), JSON.stringify(ms));
   };
   isolate('slant sd 4°', { slantSd: 4 }, 'slant');
   isolate('height sd 10%', { heightSd: 0.1 }, 'xheight');
@@ -1000,8 +1273,9 @@ function partFourteen(S, Lmod) {
     Lmod.findLesson('L9').ready && d.scoring === 'signature' && Object.keys(perfect.metrics).sort().join() === 'duration,shape', Object.keys(perfect.metrics).join());
   check('S14 eight signatures are eight repetitions (cut by wide gaps, not by the placeholder text\'s nine letters); a perfect set scores 100',
     perfect.units.length === 8 && perfect.headline === 100 && perfect.metrics.shape?.score === 100 && perfect.metrics.duration?.score === 100, JSON.stringify(ms(perfect)));
-  const sh = ms(run({ shapeSd: 0.04, seed: 3 })), tm = ms(run({ msSd: 0.15, seed: 3 }));
-  check('S14 shape noise moves shape and leaves duration; timing noise moves duration and leaves shape', sh.shape < 85 && sh.duration >= 95 && tm.duration < 85 && tm.shape === 100, JSON.stringify({ sh, tm }));
+  const sh = ms(run(gscale({ shapeSd: 0.05, seed: 3 }))), tm = ms(run({ msSd: 0.15, seed: 3 }));
+  // shape's bar is the isolation checks' own 90 since v3 (its noise sized in v3's units leaves duration alone only up to there)
+  check('S14 shape noise moves shape and leaves duration; timing noise moves duration and leaves shape', sh.shape < 90 && sh.duration >= 95 && tm.duration < 85 && tm.shape === 100, JSON.stringify({ sh, tm }));
   const slow = run({ msSlow: { 1: 5, 4: 5, 6: 5 } }, 3000);   // a calibrated limit of 3 s
   check('S14 three of eight over the time limit: they do not count, the note says so, and duration is scaled by the share inside (5 of 8)',
     slow.units.length === 5 && slow.all.length === 8 && slow.over === 3 && slow.metrics.duration?.score === Math.round(100 * 5 / 8) && slow.headline < 100 &&
@@ -1015,7 +1289,7 @@ function seedAttempts() {
   // local dates: Sun 29 Nov 23:59 is week 23 Nov; Mon 30 Nov 00:00 is week 30 Nov; the week of 7 Dec is empty
   const at = (y, m, d, h = 12, mi = 0) => new Date(y, m - 1, d, h, mi).getTime();
   const A = (id, key, t, v, h, shape) => {
-    const a = { id, drillKey: key, createdAt: t, scores: { headline: h, metrics: { shape: { score: shape } } } };
+    const a = { id, drillKey: key, createdAt: t, scores: { headline: h, metrics: { shape: { score: shape, value: shape / 1000 } } } };
     if (v != null) a.scoringVersion = v;
     return a;
   };
@@ -1044,6 +1318,37 @@ function partFifteen(PG) {
   check('S15 the chart marks where v1 starts, labelled', /data-break="1"/.test(svg) && /scoring v1 from here/.test(svg) && PG.versionBreaks(s)[0]?.week === '2026-11-30', JSON.stringify(PG.versionBreaks(s)));
   const l2 = PG.weeklySeries(atts, (a) => a.drillKey.startsWith('L2/'));
   check('S15 a lesson filter keeps only that lesson\'s attempts', l2.weeks.join() === '2026-11-30' && (l2.metrics.headline[0] || []).length === 1, l2.weeks.join());
+  // the raw measurements (Eva, Dec 16): segmented by READING, not by scoring version
+  const at = (d) => new Date(2026, 11, d, 12).getTime();
+  const M = (id, d, v, val, sc, extra = {}) => ({ id, drillKey: 'L1/l', createdAt: at(d), scoringVersion: v, ...extra,
+    scores: { headline: sc, metrics: { shape: { score: sc, value: val }, slant: { score: sc, value: 10 * val } } } });
+  const same = [M('m1', 1, 2, 0.20, 40), M('m2', 2, 3, 0.10, 90), M('m3', 9, 4, 0.30, 20), M('m4', 10, 4, 0.10, 60, { rescored: [{ from: 3, at: 1, scores: {} }] })];
+  const ms = PG.weeklyMeasures(same), sc = PG.weeklySeries(same);
+  const mpts = (ms.measures.shape || {})['2'] || [];
+  check('S15 measurements: v2, v3 and v4 read alike, so they are ONE line with no break, where the scores split into three versions',
+    ms.readings.join() === '2' && mpts.length === 2 && PG.readingBreaks(ms).length === 0 && sc.versions.join() === '2,3,4' && PG.versionBreaks(sc).length === 2,
+    JSON.stringify({ readings: ms.readings, pts: mpts, versions: sc.versions }));
+  check('S15 measurements are the raw values in their own unit (shape 0.15 then 0.20; slant 1.5° then 2.0°), never the scores',
+    mpts.map((p) => +p.mean.toFixed(6)).join() === '0.15,0.2' && ms.measures.slant['2'].map((p) => +p.mean.toFixed(6)).join() === '1.5,2', JSON.stringify(mpts));
+  const msvg = PG.measureChartSvg(ms, 'shape', { version: 4, target: 0.13 });
+  check('S15 the measurement chart is one line in its own unit, lower is better, with the target as a labelled dashed line and no seam for a re-score that did not re-measure',
+    (msvg.match(/<path[^>]*data-reading=/g) || []).length === 1 && !/data-break=/.test(msvg) && !/data-seam=/.test(msvg) && /data-target="0.13"/.test(msvg) &&
+    /target \(scoring v4\) 13%/.test(msvg) && /lower is better/.test(msvg) && /data-tick="0"[^>]*>0</.test(msvg) && /data-tick="0.25"[^>]*>25%</.test(msvg), msvg.slice(0, 160));
+  // spacing, not yet calibrated (v5): charted, never as a run of zeros; its target is the label
+  const SP = (id, d) => ({ id, drillKey: 'L2/word', createdAt: at(d), scoringVersion: 5, scores: { headline: 80, metrics: { shape: { score: 80, value: 0.1 }, spacing: { score: 0, value: 0.2 } } } });
+  const sp = [SP('s1', 1), SP('s2', 2)];
+  const spS = PG.weeklySeries(sp), spM = PG.weeklyMeasures(sp);
+  const zc = PG.chartSvg(spS, 'spacing', { current: 5 }), zs = PG.chartSvg(spS, 'shape', { current: 5 });
+  const zm = PG.measureChartSvg(spM, 'spacing', { version: 5 }), zh = PG.measureChartSvg(spM, 'shape', { version: 5 });
+  check('S28 the spacing score chart says "not yet calibrated (n=15)" and draws no line of zeros; another metric\'s chart is unchanged',
+    /data-uncalibrated="spacing"/.test(zc) && /not yet calibrated \(n=15\)/.test(zc) && !/<path/.test(zc) && !/<circle/.test(zc) && !/data-uncalibrated/.test(zs) && /<path/.test(zs), zc.slice(0, 200));
+  check('S28 the spacing measurement is still charted in its own unit, with the label in place of a target; shape keeps its target',
+    /not yet calibrated \(n=15\)/.test(zm) && !/data-target=/.test(zm) && /<path[^>]*data-reading=/.test(zm) && /data-target=/.test(zh) && !/not yet calibrated/.test(zh), zm.slice(0, 200));
+  const two = PG.weeklyMeasures([...atts, { ...M('m5', 16, 4, 0.1, 60), rescored: [{ from: 1, at: 1, scores: {} }] }]);
+  const tsvg = PG.measureChartSvg(two, 'shape', { version: 4 });
+  check('S15 a different way of measuring is its own line, with a "measured differently from here" break and the re-measured seam',
+    two.readings.join() === '0,1,2' && (tsvg.match(/<path[^>]*data-reading=/g) || []).length === 3 && (tsvg.match(/measured differently from here/g) || []).length === 2 &&
+    /data-seam="1-4"/.test(tsvg) && /re-measured up to here/.test(tsvg), JSON.stringify({ readings: two.readings, breaks: PG.readingBreaks(two) }));
 }
 
 /* S16: streaks and the daily target. */
@@ -1088,6 +1393,7 @@ async function partSeventeen(ST) {
   const doc = JSON.parse(JSON.stringify(await ST.exportAll(1)));
   check('S17 the export is one v2 file holding every attempt and every specimen, and the engine version',
     doc.format === 'em-hand' && doc.version === 2 && doc.scoringVersion === 1 && doc.attempts.length === 2 && doc.specimens?.length === 1 && doc.specimenCount === 1, JSON.stringify({ v: doc.version, a: doc.attempts.length, s: doc.specimens?.length }));
+  check('S17 the export names the writer\'s time zone (the catalogue counts local days)', typeof doc.timeZone === 'string' && doc.timeZone === Intl.DateTimeFormat().resolvedOptions().timeZone, String(doc.timeZone));
   await wipe();
   const r = await ST.importAll(doc, 1);
   const backA = await ST.listAttempts(), backS = await ST.listSpecimens();
@@ -1745,9 +2051,19 @@ async function partTwo(overrides = {}, only = null) {
           breaks: [...document.querySelectorAll('#progCharts svg[data-metric="headline"] [data-break]')].map((b) => b.textContent),
           seams: [...document.querySelectorAll('#progCharts svg[data-metric="headline"] [data-seam]')].map((b) => `${b.dataset.seam}: ${b.textContent}`),
           lesson: document.getElementById('progLesson').value,
+          measures: [...document.querySelectorAll('#progMeasures svg.hd-chart')].map((c) => c.dataset.measure),
+          measuresFirst: (() => { const a = document.querySelector('#progMeasures svg'), b = document.querySelector('#progCharts svg'); return !!(a && b && (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING)); })(),
+          measLines: [...document.querySelectorAll('#progMeasures svg[data-measure="shape"] path[data-reading]')].map((p) => p.dataset.reading),
+          measBreaks: [...document.querySelectorAll('#progMeasures svg[data-measure="shape"] [data-break]')].map((b) => b.textContent),
+          measTarget: document.querySelector('#progMeasures svg[data-measure="shape"] [data-target]')?.textContent || '',
+          measSummary: document.getElementById('progMeasSummary').textContent,
         }));
       };
       const all = await read('#/progress');
+      check(`P21 the page leads with the raw measurements: a shape-scatter chart in its own unit, above the score charts, with v${V}'s target and its own break where the way of measuring changed`,
+        all.measures.join() === 'shape' && all.measuresFirst && all.measLines.join() === '0,2' && all.measBreaks.join() === 'measured differently from here' &&
+        new RegExp(`target \\(scoring v${V}\\) 13%`).test(all.measTarget) && /lower is better/.test(all.measSummary) && /measured differently from the week of 2026-11-30/.test(all.measSummary),
+        JSON.stringify({ m: all.measures, first: all.measuresFirst, lines: all.measLines, breaks: all.measBreaks, t: all.measTarget, s: all.measSummary }));
       check('P21 one chart per metric present (overall, shape)', all.charts.join() === 'headline,shape', all.charts.join());
       check(`P21 each scoring version is its own line (v0 two points, v${V} two points, v${V} drawn as current)`,
         all.paths.length === 2 && all.paths.every((p) => p.n === 2) && all.paths.find((p) => p.v === String(V))?.current && !all.paths.find((p) => p.v === '0')?.current, JSON.stringify(all.paths));
@@ -1760,6 +2076,52 @@ async function partTwo(overrides = {}, only = null) {
       check('P21 the lesson filter narrows the series (L2: 2 attempts, 1 week)', l2.lesson === 'L2' && /^2 attempts over 1 week/.test(l2.summary), l2.summary);
       check('P21 no page errors', errors.length === 0, errors.join(' | '));
     } });
+  }
+
+  if (want('P32')) {
+    const CAT = await import(here('hand-catalogue.js'));
+    const { att } = catAttempts();
+    const T = (d, mins = 0) => CAT_T0 + d * CAT_DAY + mins * 60000;
+    const seeds = [0, 1, 2].flatMap((d) => [att('L4', 'v', 'v', 8, { shapeSd: 0.03, seed: 500 + d }, T(d)), att('L2', 'word', 'hymn', 6, { shapeSd: 0.02, seed: 510 + d, fit: 0.25 }, T(d, 1)),
+      att('L4', 'y', 'y', 8, { shapeSd: 0.02, seed: 520 + d, models: { y: 'yd' } }, T(d, 2))]);
+    for (const vp of [{ width: 1180, height: 820 }, { width: 390, height: 844 }]) {
+      await browserRun(overrides, { viewport: vp, body: async ({ page, base, errors }) => {
+        await page.goto(`${base}/hand.html#/`);
+        await page.waitForFunction(() => window.__hand);
+        await page.evaluate((atts) => new Promise((res) => {
+          const r = indexedDB.open('em-hand');
+          r.onsuccess = () => { const t = r.result.transaction('attempts', 'readwrite'); for (const a of atts) t.objectStore('attempts').put(a); t.oncomplete = res; };
+        }), seeds);
+        await page.goto(`${base}/hand.html#/catalogue`);
+        await page.waitForFunction(() => window.__hand.catalogue().report && document.querySelectorAll('.hd-cat-card').length, null, { timeout: 120000 });
+        await page.waitForTimeout(150);
+        const got = await page.evaluate(() => ({
+          status: document.getElementById('catStatus').textContent,
+          cards: [...document.querySelectorAll('.hd-cat-card')].map((c) => {
+            const cv = c.querySelector('canvas');
+            let inked = 0;
+            if (cv) { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; for (let i = 3; i < d.length; i += 4) if (d[i]) inked++; }
+            const e = window.__hand.catalogue().report.catalogue.letters.find((x) => x.ch === c.dataset.letter);
+            return { ch: c.dataset.letter, canvas: !!cv, inked, text: c.textContent, head: (c.querySelector('p') || {}).textContent || '', n: e ? e.n : null, days: e ? e.days : null };
+          }),
+          rows: [...document.querySelectorAll('#catRank tr')].length,
+          text: window.__hand.catalogue().text,
+          overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        }));
+        const tag = vp.width < 500 ? ' (390 px)' : '';
+        if (!tag) {
+          const node = CAT.reportText(CAT.fullReport({ attempts: seeds }), { generatedAt: (got.text.match(/, (\d{4}-\d\d-\d\d)$/m) || [])[1] });
+          check('P32 the page lists the records, days and letters it read', /9 records over 3 days · 120 letters read · 5 distinct/.test(got.status), got.status);
+          check('P32 one card per letter (h m n v y), each with its overlay drawn', got.cards.map((c) => c.ch).sort().join('') === 'hmnvy' && got.cards.every((c) => c.canvas && c.inked > 50), got.cards.map((c) => `${c.ch}:${c.inked}`).join(' '));
+          check('P32 every card opens with its own n and days (the report\'s), and carries its form verdict and readiness', got.cards.every((c) => c.head.startsWith(`n ${c.n} `) && c.head.includes(` ${c.days} day`) && /forms:/.test(c.text) && /(provisional|meets its bar)/.test(c.text)), got.cards.map((c) => c.head.slice(0, 24)).join(' | '));
+          check('P32 y reads as two forms predicted by context, said on its card', /2 forms of .* predicted by/.test(got.cards.find((c) => c.ch === 'y').text));
+          check('P32 the ranking table has a row per letter', got.rows === 6, String(got.rows));
+          check('P32 the copied report is the Node tool\'s report on the same data, word for word', got.text === node, got.text.split('\n').find((l, i) => l !== node.split('\n')[i]) || '');
+        }
+        check(`P32 nothing scrolls sideways${tag}`, got.overflow <= 0, String(got.overflow));
+        check(`P32 no page errors${tag}`, errors.length === 0, errors.join(' | '));
+      } });
+    }
   }
 
   if (want('P20')) {
@@ -1877,13 +2239,13 @@ async function partTwo(overrides = {}, only = null) {
       await page.goto(`${base}/hand.html#/progress`);
       await page.reload();
       await page.waitForFunction(() => document.querySelectorAll('#progCharts svg').length > 0);
-      const charts = await page.evaluate(() => [...document.querySelectorAll('#progCharts svg')].map((svg) => {
+      const charts = await page.evaluate(() => [...document.querySelectorAll('#progMeasures svg, #progCharts svg')].map((svg) => {
         const vb = svg.viewBox.baseVal.width, shown = svg.getBoundingClientRect().width;
         const tick = svg.querySelector('.hd-chart-tick');
         return { vb, shown, px: tick ? tick.getBoundingClientRect().height : 0, host: document.getElementById('progCharts').clientWidth };
       }));
       check('P27 on a phone every chart is drawn at scale 1, as wide as its column (labels at their own size, not shrunk)',
-        charts.length >= 2 && charts.every((c) => Math.abs(c.shown - c.vb) < 1 && c.vb <= c.host && c.vb >= c.host - 1 && c.px >= 9), JSON.stringify(charts[0]));
+        charts.length >= 3 && charts.every((c) => Math.abs(c.shown - c.vb) < 1 && c.vb <= c.host && c.vb >= c.host - 1 && c.px >= 9), JSON.stringify(charts[0]));
       await page.goto(`${base}/hand.html`);
       await page.waitForFunction(() => document.querySelectorAll('.hd-item-title').length > 3);
       const rows = await page.evaluate(() => [...document.querySelectorAll('.hd-lessons .hd-item')].map((a) => ({
@@ -2377,6 +2739,48 @@ async function partTwo(overrides = {}, only = null) {
     } });
   }
 
+  if (want('P31')) {
+    const SEG = [{ left: 0, top: 0, width: 890, height: 309, x: 0, y: 0 }, { left: 0, top: 317, width: 890, height: 309, x: 0, y: 317 }];
+    await browserRun(overrides, { touch: true, viewport: { width: 890, height: 626 }, segments: SEG, body: async ({ page, base, cdp, errors }) => {
+      await page.goto(`${base}/hand.html#/diag`);
+      await page.waitForFunction(() => window.__hand && __hand.diagSurface && __hand.diagSurface.css.w > 0, null, { timeout: 8000 }).catch(() => {});
+      await page.waitForTimeout(150);
+      const r = await page.evaluate(() => document.getElementById('diagPad').getBoundingClientRect().toJSON());
+      const strokes = [];
+      for (let s2 = 0; s2 < 3; s2++) { const pts = []; for (let i = 0; i < 25; i++) pts.push([r.left + 40 + s2 * 150 + i * 1.7 + (i % 2) * 1.3, r.top + 30 + i * 4]); strokes.push(pts); }
+      strokes.push([[r.left + 600, r.top + 60]]);   // a dot
+      for (const pts of strokes) await penStroke(cdp, pts);
+      await page.waitForTimeout(150);
+      const st = await page.evaluate(() => { const s = __hand.diagSurface; __inkReset(); s.redraw(); return { n: s.strokes.length, samples: s.strokes.reduce((a, x) => a + x.samples.length, 0), log: { m: __inkLog.moveTo, l: __inkLog.lineTo, c: __inkLog.curves }, verdict: document.getElementById('diagPadOut').textContent, perStroke: s.strokes.map((x) => x.samples.map((q) => q[2])) }; });
+      const want2 = st.samples + 1;   // the dot is drawn as a zero-length line: moveTo + lineTo
+      check('P31 the scribble box is the real capture and checks itself on the device: its verdict (RAW, samples, vertices) matches what the gate counts on that canvas',
+        st.n === 4 && st.log.m + st.log.l === want2 && st.log.c === 0 && new RegExp(`^✓ RAW: ${st.samples} samples stored in 4 strokes; ${want2} vertices drawn`).test(st.verdict), `${st.verdict} | gate ${st.log.m}+${st.log.l}`);
+      const txt = await page.evaluate(() => ({ pen: document.getElementById('diagPen').innerText, screen: document.getElementById('diagScreen').innerText, fold: document.getElementById('diagFold').innerText, panel: document.getElementById('diagPanel').innerText }));
+      const per = st.perStroke.filter((t) => t.length >= 3).map((t) => (1000 * (t.length - 1)) / (t.at(-1) - t[0])).sort((a, b) => a - b);
+      const med = per.length % 2 ? per[per.length >> 1] : (per[per.length / 2 - 1] + per[per.length / 2]) / 2;
+      check('P31 the pen: pointer types seen, the pressure verdict (a constant pen: NOT supported), tilt, and the sample rate measured from the stored timestamps (restated here)',
+        /pointer types seen \(down\)\s+pen 4/.test(txt.pen) && /does not vary — NOT supported/.test(txt.pen) && /tiltX \/ tiltY/.test(txt.pen) && txt.pen.includes(`${med.toFixed(1)} median of 3 strokes`) && /coalesced events per move/.test(txt.pen), txt.pen.slice(0, 400));
+      check('P31 the screen: DPR, visual viewport, safe-area insets, orientation, the screen key and role',
+        /device pixel ratio\s+1/.test(txt.screen) && /visual viewport\s+890\.0 × 626\.0/.test(txt.screen) && /safe-area insets/.test(txt.screen) && /orientation\s+landscape/.test(txt.screen) && /screen key\s+626x890@1/.test(txt.screen), txt.screen.slice(0, 300));
+      check('P31 the fold: every source reported, the segments used, the canvas on the second segment, the fold band between',
+        /window\.viewport\.segments\s+0, 0, 890 × 309 \| 0, 317, 890 × 309/.test(txt.fold) && /media features\s+horizontal-viewport-segments/.test(txt.fold) && /segments used\s+2, from window\.viewport\.segments/.test(txt.fold) &&
+        /canvas rect\s+0, 317, 890 × 309/.test(txt.fold) && /fold band\s+0, 309, 890 × 8/.test(txt.fold), txt.fold);
+      const rowsAt = (H, X) => { let n = 0; for (let b = 2.7 * X; b + 1.25 * X <= H; b += 3.6 * X) n++; return n; };   // the ruling, restated
+      check('P31 the panel: px per mm for this screen, the panel in mm (890 / 5.2 = 171.2), rows at 4 mm (restated from the ruling), against the ~135 mm / ~3 row target',
+        /px per mm \(this screen\)\s+5\.200/.test(txt.panel) && /= 171\.2 × 59\.4 mm/.test(txt.panel) && txt.panel.includes(`${rowsAt(309, 20.8)} at 4 mm (x-height 20.8 px)`) && /against the target\s+~135 mm wide, ~3 rows at 4 mm: met/.test(txt.panel), txt.panel);
+      await page.click('#diagCopy');
+      await page.waitForTimeout(150);
+      const rep = await page.evaluate(() => __hand.lastDiagReport || '');
+      check('P31 copy report: one text with the scribble verdict and every section', /^\/hand diagnostics/.test(rep) && /scribble: ✓ RAW/.test(rep) && ['PEN', 'SCREEN', 'FOLD', 'PANEL'].every((h) => rep.includes(`\n${h}\n`)), rep.slice(0, 200));
+      await page.click('#diagMarkOuter');
+      const marked = await page.evaluate(() => __hand.screen().role);
+      await page.click('#diagMarkClear');
+      const cleared = await page.evaluate(() => __hand.screen().role);
+      check('P31 a screen can be marked as the outer one (phone mode) and the mark cleared', marked.role === 'outer' && marked.by === 'mark' && cleared.role !== 'outer', `${JSON.stringify(marked)} → ${JSON.stringify(cleared)}`);
+      check('P31 no page errors', errors.length === 0, errors.join(' | '));
+    } });
+  }
+
   if (want('P14')) {
     await browserRun(overrides, { body: async ({ page, base, cdp, errors }) => {
       await page.goto(`${base}/hand.html#/capture`);
@@ -2433,9 +2837,10 @@ async function partTwo(overrides = {}, only = null) {
 
 /* ---------------------------------------------------- negative control */
 const MUTANTS = [
-  { id: 'midpoint-quadratic-smoothing', breaks: ['P2', 'P3'], from: 'for (let i = start + 1; i < samples.length; i++) ctx.lineTo(samples[i][0], samples[i][1]);',
+  { id: 'the-catalogue-card-drops-its-n', file: 'hand.js', breaks: ['P32'], from: '`<span class="hd-cat-v">n ${n}</span>${m < n', to: '`<span class="hd-cat-v"></span>${m < n' },
+  { id: 'midpoint-quadratic-smoothing', breaks: ['P2', 'P3', 'P31'], from: 'for (let i = start + 1; i < samples.length; i++) ctx.lineTo(samples[i][0], samples[i][1]);',
     to: 'for (let i = start + 1; i < samples.length; i++) { const a = samples[i - 1], b = samples[i]; ctx.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); }' },
-  { id: 'collinear-points-simplified', breaks: ['P2'], from: 'for (let i = start + 1; i < samples.length; i++) ctx.lineTo(samples[i][0], samples[i][1]);',
+  { id: 'collinear-points-simplified', breaks: ['P2', 'P31'], from: 'for (let i = start + 1; i < samples.length; i++) ctx.lineTo(samples[i][0], samples[i][1]);',
     to: 'for (let i = start + 1; i < samples.length; i++) { if (i % 3 === 1 && i < samples.length - 1) continue; ctx.lineTo(samples[i][0], samples[i][1]); }' },
   { id: 'coalesced-samples-dropped', breaks: ['P5'], from: 'let list = typeof e.getCoalescedEvents === \'function\' ? e.getCoalescedEvents() : null;', to: 'let list = null;' },
   { id: 'pressure-modulates-width', breaks: ['P4'], from: 'ctx.lineWidth = widthPx;   // constant: never pressure, never velocity', to: 'ctx.lineWidth = widthPx * (0.5 + (window.__lastPressure || 0.5));' ,
@@ -2470,11 +2875,23 @@ const MUTANTS = [
   { id: 'a-route-change-wipes-the-draft', file: 'hand.js', breaks: ['P30'], from: "  if (entering || current.view !== 'drill' || !surface) return;", to: "  if (current.view !== 'drill' || !surface) return;" },
   { id: 'the-feedback-shows-folded', file: 'hand.js', breaks: ['P30'], from: ": current.view === 'feedback' && scr.role.role === 'outer' ? 'review' : null;", to: ": null;" },
   { id: 'phone-mode-links-the-drill', file: 'hand.js', breaks: ['P30'], from: "  const phone = modeOf(scr.role.role) === 'phone';\n  const t = todayDrill();", to: "  const phone = false;\n  const t = todayDrill();" },
-  { id: 'progress-ignores-the-lesson-filter', file: 'hand.js', breaks: ['P21'], from: "const series = weeklySeries(attempts, (a) => !sel.value || String(a.drillKey).startsWith(`${sel.value}/`));", to: "const series = weeklySeries(attempts, () => true);" },
+  { id: 'diag-hides-the-segments', file: 'hand.js', breaks: ['P31'], from: "    ['window.viewport.segments', Array.isArray(sg.api) ? sg.api.map(px).join(' | ') : String(sg.api)],", to: "    ['window.viewport.segments', 'not provided']," },
+  { id: 'diag-states-an-assumed-rate', file: 'hand.js', breaks: ['P31'], from: "`${rate.hz.toFixed(1)} median of", to: "`${(240).toFixed(1)} median of" },
+  { id: 'measurements-not-drawn', file: 'hand.js', breaks: ['P21'], from: "MEASURES.filter((k) => meas.measures[k]).map((k) =>", to: "MEASURES.filter(() => false).map((k) =>" },
+  { id: 'progress-ignores-the-lesson-filter', file: 'hand.js', breaks: ['P21'], from: "const pick = (a) => !sel.value || String(a.drillKey).startsWith(`${sel.value}/`);", to: "const pick = () => true;" },
 ];
 
 /* Mutants of hand-score.js, judged by part one's S5. */
 const SCORE_MUTANTS = [
+  { id: 'forms-without-the-silhouette-bar', file: 'hand-catalogue.js', breaks: ['S27 one form written with noise'], from: "  if (best && best.sil >= SIL_MIN) return { verdict: 'many'", to: "  if (best) return { verdict: 'many'" },
+  { id: 'a-verdict-on-four-strokes', file: 'hand-catalogue.js', breaks: ['S27 under 12 instances'], from: "  if (n < CLUSTER_MIN_N) return { verdict: 'insufficient', n, need: CLUSTER_MIN_N };\n", to: "" },
+  { id: 'a-predictor-without-the-permutation', file: 'hand-catalogue.js', breaks: ['S27 two forms at random'], from: "const found = testable.filter((t) => t.p <= bar && t.V >= PRED_V_MIN)", to: "const found = testable.filter((t) => t.V > 0)" },
+  { id: 'the-ranking-reversed', file: 'hand-catalogue.js', breaks: ['S27 the ranking is best to worst'], from: ".sort((a, b) => a.scatter - b.scatter);", to: ".sort((a, b) => b.scatter - a.scatter);" },
+  { id: 'within-day-counted-as-across', file: 'hand-catalogue.js', breaks: ['S27 written on one day'], from: "(a.rec === b.rec ? cls.attempt : a.day === b.day ? cls.day : cls.across)", to: "(a.rec === b.rec ? cls.attempt : cls.across)" },
+  { id: 'the-bake-off-pooled-with-her-own-hand', file: 'hand-catalogue.js', breaks: ['S27 the L6 bake-off letters'], from: "for (const i of r.list) (rec.bakeoff ? bake : natural).push(i);", to: "for (const i of r.list) natural.push(i);" },
+  { id: 'a-joined-word-split-by-guess', file: 'hand-catalogue.js', breaks: ['S27 a joined word'], from: "    } else joined++;", to: "    } else r.letters.forEach((c, j) => add(text[j] || text[text.length - 1], c, 'medial', '', '', ri));" },
+  { id: 'the-recalibration-takes-the-mean', file: 'hand-catalogue.js', breaks: ['S27 recalibration: the proposed'], from: "proposed: vals.length >= CALIB_MIN && quantile(vals, 0.1) > 0 ? quantile(vals, 0.1) : null,", to: "proposed: vals.length >= CALIB_MIN && quantile(vals, 0.1) > 0 ? mean(vals) : null," },
+  { id: 'an-outlier-by-z-alone', file: 'hand-catalogue.js', breaks: ['S27 a letter written 15'], from: " && Math.abs(e.vs.body.ratio - 1) >= OUTLIER_BODY)", to: ")" },
   { id: 'branch-read-at-its-far-point', breaks: ['S5 every branching letter'], from: "if (eu * dir[1] - ev * dir[0] <= BRANCH_ON) break;", to: "break;" },
   { id: 'directions-compared-by-compass-bin', breaks: ['S5 a slant spread moves no h'], from: "if (d > SAME_DIR) return false;", to: "if (a.parts[i] !== b.parts[i]) return false;" },
   { id: 'branch-ignores-the-stem-slant', breaks: ['S5 a slanted stem'], from: "const dir = [Math.sin(a), Math.cos(a)];", to: "const dir = [0, 1];" },
@@ -2482,7 +2899,7 @@ const SCORE_MUTANTS = [
   { id: 'turn-read-on-the-whole-stroke', breaks: ['S6 every o-family letter reads one bowl'], from: "const pts = uv.filter((p) => p[1] >= lo && p[1] <= hi);", to: "const pts = uv;" },
   { id: 'bowl-measured-over-the-whole-letter', breaks: ['S6 a g\'s tail'], from: "for (const p of s.uv) if (p[1] >= h.bottom - 0.02 && p[1] <= h.bottom + H + 0.02) {", to: "for (const p of s.uv) {" },
   { id: 'bottom-read-at-every-low-turning-point', breaks: ['S6 e sits on its bottom'], from: "const resting = nearBase.filter((v) => v <= floor + BOTTOM_GROUP);", to: "const resting = nearBase;" },
-  { id: 'scoring-changed-without-a-bump', breaks: ['S7 every pinned drill'], from: "  slant: 3,          // degrees", to: "  slant: 3.3,        // degrees" },
+  { id: 'scoring-changed-without-a-bump', breaks: ['S7 every pinned drill'], from: "  slant: 2.5,        // degrees", to: "  slant: 2.7,        // degrees" },
   { id: 'slant-runs-never-split', breaks: ['S9 split runs'], from: "if (dir && sign && sign !== dir) { flush(); run = [pts[i - 1]]; }", to: "" },
   { id: 'slant-corner-is-a-drift', breaks: ['S6 o slant sd'], from: "if (dir && sign && sign !== dir) { flush(); run = [pts[i - 1]]; }", to: "if (run.length > 1 && Math.abs(ang - Math.atan2(Math.abs(run[1][0] - run[0][0]) * Math.sign(run[1][1] - run[0][1] || 1) * Math.sign(run[1][0] - run[0][0] || 1), Math.abs(run[1][1] - run[0][1])) * 180 / Math.PI) > 20) { flush(); run = [pts[i - 1]]; }" },
   { id: 'words-cut-at-every-gap-when-no-break', breaks: ['S11 a noisily spaced tilt'], from: "reps.push(...(asked && Math.abs(a.length - asked) < Math.abs(b.length - asked) ? a : b));", to: "reps.push(...a);" },
@@ -2514,7 +2931,7 @@ const SCORE_MUTANTS = [
   { id: 'every-week-labelled-however-narrow', file: 'hand-progress.js', breaks: ['S23 week labels never crowd'], from: "const every = n <= 1 ? 1 : Math.max(1, Math.ceil(LABEL_PX / (W / (n - 1))));", to: "const every = 1;" },
   { id: 'chart-scaled-to-its-box', file: 'hand-progress.js', breaks: ['S23 the chart is drawn at the width'], from: 'width="${width}" height="${height}" role="img"', to: 'width="100%" role="img"' },
   { id: 'seam-label-always-long', file: 'hand-progress.js', breaks: ['S23 the seam'], from: "const words = room >= 290 ?", to: "const words = true ?" },
-  { id: 'seam-not-drawn', file: 'hand-progress.js', breaks: ['S19 the chart draws the seam'], from: "  for (const sm of series.seams || []) {", to: "  for (const sm of []) {" },
+  { id: 'seam-not-drawn', file: 'hand-progress.js', breaks: ['S19 the chart draws the seam', 'S15 a different way of measuring'], from: "  for (const sm of seams || []) {", to: "  for (const sm of []) {" },
   { id: 'pairs-read-against-themselves', file: 'hand-capture.js', breaks: ['S22 each confusable pair'], from: "    const r = distinguishability(specimenUnits(A), specimenUnits(B));", to: "    const r = distinguishability(specimenUnits(A), specimenUnits(A));" },
   { id: 'pairs-read-the-first-specimen', file: 'hand-capture.js', breaks: ['S22 the readout reads the LATEST'], from: "if (!cur || sp.createdAt > cur.createdAt) latest.set(sp.promptId, sp);", to: "if (!cur) latest.set(sp.promptId, sp);" },
   { id: 'signature-prompt-cut-as-letters', file: 'hand-capture.js', breaks: ['S22 her ampersand'], from: "kind: p.text.length > 1 && !p.scoring ? 'word' : 'letter', text: p.text, reps: p.reps, ...(p.scoring ? { scoring: p.scoring } : {}) };", to: "kind: p.text.length > 1 ? 'word' : 'letter', text: p.text, reps: p.reps };" },
@@ -2531,11 +2948,25 @@ const SCORE_MUTANTS = [
   { id: 'export-omits-specimens', file: 'hand-store.js', breaks: ['S17 the export is one v2 file'], from: "const specimens = await listSpecimens();\n  return {", to: "const specimens = [];\n  return {" },
   { id: 'import-drops-specimens', file: 'hand-store.js', breaks: ['S17 imported into an empty browser'], from: "await putSpecimen(sp); haveSp.add(sp.id); specimensAdded++;", to: "haveSp.add(sp.id); specimensAdded++;" },
   { id: 'import-overwrites-existing', file: 'hand-store.js', breaks: ['S17 re-importing'], from: "if (have.has(a.id)) { skipped++; continue; }", to: "" },
+  { id: 'export-names-no-zone', file: 'hand-store.js', breaks: ['S17 the export names the writer'], from: "    timeZone: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch { return null; } })(),\n", to: "" },
+  { id: 'a-slope-called-a-collapse', file: 'hand-catalogue.js', breaks: ['S27 paper: a faster-is-worse slope'], from: "verdict: speed.verdict === 'faster-worse' && atNatural ? 'match' : 'diverge',", to: "verdict: speed.verdict === 'faster-worse' ? (atNatural || !kn ? 'match' : 'diverge') : 'diverge'," },
+  { id: 'spacing-back-in-the-headline', breaks: ['S28 the headline is the other five', 'S7 every pinned drill scores exactly as pinned'], from: "    if (!calibrated(k)) continue;   // measured and scored, but not in the headline (v5)\n", to: "" },
+  { id: 'spacing-bar-lowered', breaks: ['S28 the threshold is the ruled one', 'S28 the headline is the other five'], from: "export const CALIBRATION_MIN = { attempts: 60, days: 3 };", to: "export const CALIBRATION_MIN = { attempts: 15, days: 1 };" },
+  { id: 'spacing-evidence-inflated', breaks: ['S28 the evidence behind spacing', 'S28 the headline is the other five'], from: "  spacing: { attempts: 15, days: 1 },   // v4's 0.025", to: "  spacing: { attempts: 60, days: 3 },   // v4's 0.025" },
+  { id: 'spacing-dropped-without-a-version-bump', breaks: ['S7 every pinned drill scores exactly as pinned', 'S28 scoring v5'], from: "export const SCORING_VERSION = 5;", to: "export const SCORING_VERSION = 4;" },
+  { id: 'the-uncalibrated-score-chart-draws-zeros', file: 'hand-progress.js', breaks: ['S28 the spacing score chart'], from: "  const na = uncalibratedLabel(metric);", to: "  const na = null;" },
+  { id: 'the-uncalibrated-measure-keeps-its-target', file: 'hand-progress.js', breaks: ['S28 the spacing measurement'], from: "  const na = uncalibratedLabel(key);", to: "  const na = null;" },
+  { id: 'targets-moved-off-the-ruling', breaks: ['S7 scoring v4'], from: "  baseline: 0.061,   // RMS", to: "  baseline: 0.0606,  // RMS" },
+  { id: 'a-target-bump-starts-a-new-reading', breaks: ['S7 every scoring version 0'], from: "export const READING_OF = { 0: 0, 1: 1, 2: 2, 3: 2, 4: 2, 5: 2 };", to: "export const READING_OF = { 0: 0, 1: 1, 2: 2, 3: 2, 4: 2, 5: 5 };" },
+  { id: 'median-proposed-not-the-best-decile', file: 'hand-catalogue.js', breaks: ['S27 recalibration: the proposed'], from: "proposed: vals.length >= CALIB_MIN && quantile(vals, 0.1) > 0 ? quantile(vals, 0.1) : null,", to: "proposed: vals.length >= CALIB_MIN && md > 0 ? md : null," },
   { id: 'newer-export-read-anyway', file: 'hand-store.js', breaks: ['S17 a newer export'], from: "  if (!(doc.version <= EXPORT_VERSION)) throw new Error(`export version ${doc.version} is newer than this page reads (${EXPORT_VERSION})`);\n", to: "" },
   { id: 'streak-broken-by-an-unfinished-today', file: 'hand-progress.js', breaks: ['S16 today unfinished'], from: "let k = met(today) ? today : dayShift(today, -1);", to: "let k = today;" },
   { id: 'streak-counts-days-below-target', file: 'hand-progress.js', breaks: ['S16 a finished day below'], from: "const met = (k) => (counts[k] || 0) >= target;", to: "const met = (k) => (counts[k] || 0) >= 1;" },
   { id: 'weekly-mean-across-versions', file: 'hand-progress.js', breaks: ['S15 the means are per version'], from: "const v = versionOf(a), w = weekOf(a.createdAt);", to: "const v = 0, w = weekOf(a.createdAt);" },
   { id: 'chart-joins-versions', file: 'hand-progress.js', breaks: ['S15 the chart draws each version'], from: "const pts = byV[v];", to: "const pts = Object.values(byV).flat().sort((p, q) => (p.week < q.week ? -1 : 1));" },
+  { id: 'measures-split-by-version', file: 'hand-progress.js', breaks: ['S15 measurements: v2, v3 and v4'], from: "const r = readingOf(a, table), w = weekOf(a.createdAt), v = versionOf(a);", to: "const r = String(versionOf(a)), w = weekOf(a.createdAt), v = versionOf(a);" },
+  { id: 'measure-chart-plots-scores', file: 'hand-progress.js', breaks: ['S15 measurements are the raw values'], from: "      const x = m && m.value;", to: "      const x = m && m.score;" },
+  { id: 'measure-chart-has-no-target', file: 'hand-progress.js', breaks: ['S15 the measurement chart is one line'], from: "  else if (Number.isFinite(target)) {\n    const y = r1(yAt(target));", to: "  else if (false) {\n    const y = r1(yAt(target));" },
   { id: 'weeks-start-on-sunday', file: 'hand-progress.js', breaks: ['S15 a week starts on Monday'], from: "const back = (start.getDay() + 6) % 7;", to: "const back = start.getDay();" },
   { id: 'the-canvas-spans-the-fold', file: 'hand-device.js', breaks: ['S25 two segments', 'S25 no canvas ever meets'], from: "canvas: segs[pick], chrome: others[0]", to: "canvas: v, chrome: others[0]" },
   { id: 'the-fallback-writes-on-the-whole-screen', file: 'hand-device.js', breaks: ['S25 no segments on a touch screen'], from: "  if (touch) {", to: "  if (false) {" },
@@ -2556,6 +2987,7 @@ async function scoreNegativeControl() {
     fs.copyFileSync(path.join(REPO, 'hand-score.js'), path.join(dir, 'hand-score.js'));
     fs.copyFileSync(path.join(REPO, 'hand-store.js'), path.join(dir, 'hand-store.js'));
     fs.copyFileSync(path.join(REPO, 'hand-device.js'), path.join(dir, 'hand-device.js'));
+    for (const f of ['hand-rescore.js', 'hand-capture.js', 'hand-progress.js']) fs.copyFileSync(path.join(REPO, f), path.join(dir, f));
     for (const [i, m] of SCORE_MUTANTS.entries()) {
       if (!mutantWanted(m) || !inShard(i)) continue;
       const file = m.file || 'hand-score.js';
@@ -2567,7 +2999,7 @@ async function scoreNegativeControl() {
       const before = results.length;
       QUIET = true;
       const url = pathToFileURL(f).href;
-      await partOne(file === 'hand-score.js' ? url : undefined, m.breaks, file === 'hand-store.js' ? url : undefined, file === 'hand-capture.js' ? url : undefined, file === 'hand-progress.js' ? url : undefined, file === 'hand-lessons.js' ? url : undefined, file === 'hand-rescore.js' ? url : undefined, file === 'hand-device.js' ? url : undefined);
+      await partOne(file === 'hand-score.js' ? url : undefined, m.breaks, file === 'hand-store.js' ? url : undefined, file === 'hand-capture.js' ? url : undefined, file === 'hand-progress.js' ? url : undefined, file === 'hand-lessons.js' ? url : undefined, file === 'hand-rescore.js' ? url : undefined, file === 'hand-device.js' ? url : undefined, file === 'hand-catalogue.js' ? url : undefined);
       QUIET = false;
       const mine = results.slice(before);
       results.length = before;

@@ -199,6 +199,8 @@ export async function exportAll(scoringVersion = null) {
     format: EXPORT_FORMAT,
     version: EXPORT_VERSION,
     exportedAt: new Date().toISOString(),
+    // where "a day" is: the catalogue counts days by local midnight, and a file read elsewhere needs the writer's zone
+    timeZone: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch { return null; } })(),
     scoringVersion,
     note: 'Raw pen samples. Each stroke: samples as rows of `fields`; x/y in CSS px of the writing surface (y down), t in ms since the page\'s timeOrigin, pressure 0-1 (a record whose pressureSupported is false came from a pen with no pressure sensing: its pressure column is the browser\'s constant, not data), tilt in degrees. surface.pxPerMm converts to millimetres. attempts are scored drills (scoringVersion absent = before the stamp, v0); specimens are capture-mode writing, never scored.',
     settings: loadSettings(),

@@ -160,6 +160,7 @@
    whose Chromium lives under chrome-linux64/, set CHROMIUM_EXECUTABLE.
    =================================================================== */
 import fs from 'node:fs';
+import { flushAndExit } from './bloom-exit.mjs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CONTROLS, DEFAULTS, valuesEqual } from '../bloom-registry.js';
@@ -181,7 +182,7 @@ const optVal = (k) => { const i = argv.indexOf(k); if (i < 0) return null; const
 const SAVE = optVal('--save'), BASE_FILE = optVal('--base');
 const FILES = argv.filter((a) => !a.startsWith('--'));
 const DIRTY_MIN = 15;
-const TOLD_KEYS = ['CUP CLAMPED', 'FOLD LIMIT', 'HUB GROWN'];
+const TOLD_KEYS = ['CUP CLAMPED', 'FOLD LIMIT', 'HUB GROWN', 'FLOORED at the smallest ring'];
 const controlOf = new Map(CONTROLS.map((c) => [c.id, c]));
 const SCHEMA_ROW = new Map(SCHEMA.map((r) => [r.id, r]));
 
@@ -421,6 +422,7 @@ const FIXTURES = [
   { id: 'RING_OWNED', file: { ...ENV, controls: { ...SCOPED }, overrides: { layers: [{ layer: 0, offsets: { petalTilt: -10 } }, { layer: 1, offsets: { petalTilt: 15 }, values: { layerRing: 0.6 } }] } }, expect: [] },
   { id: 'RING_ONLY', file: { ...ENV, controls: { ...SCOPED }, overrides: { layers: [{ layer: 1, offsets: {}, values: { layerRing: 0.55 } }] } }, expect: [] },
   { id: 'RING_GROWS', file: { ...ENV, controls: { ...SCOPED }, overrides: { layers: [{ layer: 0, offsets: {}, values: { layerRing: 1.3 } }] } }, expect: [], told: ['HUB GROWN'] },
+  { id: 'RING_FLOORED', file: { ...ENV, controls: { ...SCOPED }, overrides: { layers: [{ layer: 1, offsets: {}, values: { layerRing: 0.1 } }] } }, expect: [], told: ['FLOORED at the smallest ring'] },
   { id: 'RING_INERT', file: { ...ENV, controls: { ...CLEAN }, overrides: { layers: [{ layer: 1, offsets: {}, values: { layerRing: 0.6 } }] } }, expect: ['V7'] },
   { id: 'RING_PAST', file: { ...ENV, controls: { ...SCOPED }, overrides: { layers: [{ layer: 1, offsets: {}, values: { layerRing: 2.6 } }] } }, expect: ['V1', 'V5'], warn: ['W2'], told: ['HUB GROWN'] },
   /* SCHEMA v6 (PR 2): a layer's OWN PETAL COUNT. An intended count loads clean
@@ -464,7 +466,7 @@ const MUTANTS = [
       /* S5: the cup/curl fixtures, the S3 mechanisms again (SCOPED_CUPCURL_OFF is SCOPED_INERT's shape) */
       'SCOPED_CUPCURL:V2', 'SCOPED_CUPCURL_OFF:V2', 'SCOPED_CUPCURL_OFF:V3', 'SCOPED_CUPCURL_OFF:V7', 'SCOPED_CUP_CLAMPED:V2', 'SCOPED_CUP_AWAY:V2', 'SCOPED_DELTA_RANGE:V2', 'SCOPED_CURL_INERT:V2',
       /* S6: the ring fixtures, the same mechanisms (RING_INERT is SCOPED_INERT's shape) */
-      'RING_OWNED:V2', 'RING_ONLY:V2', 'RING_GROWS:V2', 'RING_PAST:V2', 'RING_INERT:V2', 'RING_INERT:V3', 'RING_INERT:V7',
+      'RING_OWNED:V2', 'RING_ONLY:V2', 'RING_GROWS:V2', 'RING_FLOORED:V2', 'RING_PAST:V2', 'RING_INERT:V2', 'RING_INERT:V3', 'RING_INERT:V7',
       /* PR 2: the count fixtures, the same mechanisms (COUNT_INERT is SCOPED_INERT's
          shape; FAN / CONTINUOUS already fire V2 / V3 / V7) */
       'COUNT_OWNED:V2', 'COUNT_ONLY:V2', 'COUNT_PAST:V2', 'COUNT_OFFGRID:V2', 'COUNT_INERT:V2', 'COUNT_INERT:V3', 'COUNT_INERT:V7'],
@@ -482,7 +484,7 @@ const MUTANTS = [
       'SCOPED_CUPCURL:V4', 'SCOPED_CUPCURL:V7', 'SCOPED_CUPCURL_OFF:V4', 'SCOPED_CUP_CLAMPED:V4', 'SCOPED_CUP_AWAY:V4', 'SCOPED_DELTA_RANGE:V4', 'SCOPED_CURL_INERT:V4',
       /* S6: V4 on every ring fixture; V7 where the file's layers are not [1]; V9 wherever the
          file's ring is replaced by the leftover entry, which owns none (RING_INERT builds no layer) */
-      'RING_OWNED:V4', 'RING_OWNED:V7', 'RING_OWNED:V9', 'RING_ONLY:V4', 'RING_ONLY:V9', 'RING_GROWS:V4', 'RING_GROWS:V7', 'RING_GROWS:V9', 'RING_PAST:V4', 'RING_PAST:V9', 'RING_INERT:V4',
+      'RING_OWNED:V4', 'RING_OWNED:V7', 'RING_OWNED:V9', 'RING_ONLY:V4', 'RING_ONLY:V9', 'RING_GROWS:V4', 'RING_GROWS:V7', 'RING_GROWS:V9', 'RING_FLOORED:V4', 'RING_FLOORED:V9', 'RING_PAST:V4', 'RING_PAST:V9', 'RING_INERT:V4',
       /* PR 2: the count fixtures as the ring ones — V4 on every one; V7 on COUNT_OWNED
          (layers [0, 1]); V10 wherever the file's count is replaced by the leftover,
          which owns none (the three inert ones build no live layer) */
@@ -504,7 +506,7 @@ const MUTANTS = [
       'SCOPED_CUPCURL:V4', 'SCOPED_CUPCURL_OFF:V4', 'SCOPED_CUP_CLAMPED:V4', 'SCOPED_CUP_AWAY:V4', 'SCOPED_DELTA_RANGE:V4', 'SCOPED_CURL_INERT:V4',
       /* S6: V4 on every ring fixture; V7 on RING_GROWS, whose own layers are [0]. No V9: the
          merged leftover owns no ring, and every ring the file names is still built */
-      'RING_OWNED:V4', 'RING_ONLY:V4', 'RING_GROWS:V4', 'RING_GROWS:V7', 'RING_PAST:V4', 'RING_INERT:V4',
+      'RING_OWNED:V4', 'RING_ONLY:V4', 'RING_GROWS:V4', 'RING_GROWS:V7', 'RING_FLOORED:V4', 'RING_PAST:V4', 'RING_INERT:V4',
       /* PR 2: V4 on every count fixture (each names layer 1, or [0, 1]). No V10: the
          merged leftover owns no count, and every count the file names is still built */
       'COUNT_OWNED:V4', 'COUNT_ONLY:V4', 'COUNT_PAST:V4', 'COUNT_OFFGRID:V4', 'COUNT_INERT:V4', 'COUNT_FAN:V4', 'COUNT_CONTINUOUS:V4'],
@@ -553,7 +555,7 @@ const MUTANTS = [
       'SCOPED_CUPCURL:V1', 'SCOPED_CUPCURL:V2', 'SCOPED_CUPCURL:V5', 'SCOPED_CUP_CLAMPED:V1', 'SCOPED_CUP_CLAMPED:V2', 'SCOPED_CUP_CLAMPED:V5', 'SCOPED_CUP_AWAY:V1', 'SCOPED_CUP_AWAY:V2', 'SCOPED_CUP_AWAY:V5', 'SCOPED_DELTA_RANGE:V1', 'SCOPED_DELTA_RANGE:V2', 'SCOPED_DELTA_RANGE:V5',
       'SCOPED_CURL_INERT:V1', 'SCOPED_CURL_INERT:V2', 'SCOPED_CURL_INERT:V5', 'SCOPED_CUPCURL_OFF:V1', 'SCOPED_CUPCURL_OFF:V2', 'SCOPED_CUPCURL_OFF:V3', 'SCOPED_CUPCURL_OFF:V5', 'SCOPED_CUPCURL_OFF:V7',
       /* S6: the ring fixtures as the scoped ones (RING_PAST's V1/V5 already fire); RING_INERT as SCOPED_INERT */
-      'RING_OWNED:V1', 'RING_OWNED:V2', 'RING_OWNED:V5', 'RING_ONLY:V1', 'RING_ONLY:V2', 'RING_ONLY:V5', 'RING_GROWS:V1', 'RING_GROWS:V2', 'RING_GROWS:V5', 'RING_PAST:V2',
+      'RING_OWNED:V1', 'RING_OWNED:V2', 'RING_OWNED:V5', 'RING_ONLY:V1', 'RING_ONLY:V2', 'RING_ONLY:V5', 'RING_GROWS:V1', 'RING_GROWS:V2', 'RING_GROWS:V5', 'RING_FLOORED:V1', 'RING_FLOORED:V2', 'RING_FLOORED:V5', 'RING_PAST:V2',
       'RING_INERT:V1', 'RING_INERT:V2', 'RING_INERT:V3', 'RING_INERT:V5', 'RING_INERT:V7',
       /* PR 2: the count fixtures as the ring ones (PAST / OFFGRID's V1/V5 already fire);
          COUNT_INERT as SCOPED_INERT; FAN / CONTINUOUS already fire V1 V2 V3 V5 V7 */
@@ -569,7 +571,7 @@ const MUTANTS = [
     id: 'the-build-drops-the-layer-ring', file: 'bloom-file.js',
     from: '  return { layers, petals, tiers, strands, bounds: scopeBounds() };',
     to: "  return { layers: layers.map((e) => (e.values && 'layerRing' in e.values ? { ...e, values: Object.fromEntries(Object.entries(e.values).filter(([k]) => k !== 'layerRing')) } : e)), petals, tiers, strands, bounds: scopeBounds() };",
-    breaks: ['RING_OWNED:V9', 'RING_ONLY:V7', 'RING_ONLY:V9', 'RING_GROWS:V7', 'RING_GROWS:V9', 'RING_PAST:V7', 'RING_PAST:V9'],
+    breaks: ['RING_OWNED:V9', 'RING_ONLY:V7', 'RING_ONLY:V9', 'RING_GROWS:V7', 'RING_GROWS:V9', 'RING_FLOORED:V7', 'RING_FLOORED:V9', 'RING_PAST:V7', 'RING_PAST:V9'],
   },
   {
     /* PR 2 (schema v6): the page builds WITHOUT the layer petal counts it holds
@@ -666,6 +668,17 @@ async function validate(page, port, text, name, dirtyOver = null) {
         const r = after.rings.find((x) => x.index === layer);
         if (!r) { if (layer < after.rings.length) bad9.push(`layer ${layer}: no ring record`); continue; }
         const want = Math.min(hi, Math.max(lo, v));
+        /* Dec 14: a ring asked under the DERIVED floor (the smallest ring the
+           layer's feet fit) is built AT the floor and told on the read-out
+           (TOLD: FLOORED) — the record says so, and the built ring is then the
+           floor's, above what was asked */
+        if (r.ownRing && r.ownRing.asked === v && r.ownRing.floored === true && !r.ownRing.pushed && r.ownRing.built > want && r.ownRing.built === r.ownRing.floorFactor) continue;
+        /* Dec 16: under a hub another owned ring grew, an owned ring is PUSHED
+           with the rim (built = pushed.to, from the ranged — or floored — value),
+           and the grower moves out by the gap (built = gapped.to, from the
+           ranged value) — both told on the LAYER RINGS line */
+        if (r.ownRing && r.ownRing.asked === v && r.ownRing.pushed && r.ownRing.pushed.from === (r.ownRing.floored ? r.ownRing.floorFactor : want) && r.ownRing.built === r.ownRing.pushed.to) continue;
+        if (r.ownRing && r.ownRing.asked === v && r.ownRing.gapped && r.ownRing.gapped.from === want && r.ownRing.built === r.ownRing.gapped.to) continue;
         if (!r.ownRing || r.ownRing.asked !== v || r.ownRing.built !== want) bad9.push(`layer ${layer}: the file asks ${v} (built ${want}), footRing() ${r.ownRing ? `asked ${r.ownRing.asked}, built ${r.ownRing.built}` : 'owns no ring — the derived ring was built'}`);
       }
       for (const r of after.rings) if (r.ownRing && !asked.has(r.index)) bad9.push(`layer ${r.index}: footRing() built an owned ring ${r.ownRing.built} the file does not name`);
@@ -840,7 +853,7 @@ if (SELF || NEGATIVE) {
     }
   }
 }
-if (!FILES.length && !SELF && !NEGATIVE) { console.log('nothing to do — give files, --self or --negative-control'); process.exit(2); }
+if (!FILES.length && !SELF && !NEGATIVE) { console.log('nothing to do — give files, --self or --negative-control'); await flushAndExit(2); }
 if (warnCount) console.log(`\n${warnCount} warning(s) — listed apart from the clauses; warnings do not change the exit code`);
 console.log(failed ? '\nPHOTO-SUBSET VALIDATOR: FAIL' : `\nPHOTO-SUBSET VALIDATOR: PASS${NEGATIVE ? ` — every mutant moved exactly the clauses it names` : ''}`);
-process.exit(failed ? 1 : 0);
+await flushAndExit(failed ? 1 : 0);

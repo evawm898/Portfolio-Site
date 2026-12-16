@@ -1129,7 +1129,8 @@ function scopeEffective(v, ui) {
        range clamp), else the DERIVED ring it stands on (footRing()'s own
        `derivedRingFactor` on the build on screen), so the slider shows the
        ring that is built either way and nothing moves until it is dragged */
-    if (r) eff.layerRing = r.ownRing ? r.ownRing.built : r.derivedRingFactor;
+    /* (a FLOORED, PUSHED or GAPPED ring shows what was ASKED: the slider keeps the asked value, the read-out says what was built) */
+    if (r) eff.layerRing = r.ownRing ? (r.ownRing.floored || r.ownRing.pushed || r.ownRing.gapped ? r.ownRing.asked : r.ownRing.built) : r.derivedRingFactor;
     /* NOV 8: THE LAYER'S PETAL COUNT — its own where it owns one (as BUILT),
        else the GLOBAL count it takes, so nothing moves until it is dragged */
     if (r) eff.layerPetalCount = r.ownCount ? r.ownCount.built : Math.round(Number(ui.petalCount));
@@ -1191,6 +1192,7 @@ function pickedRingOf(ui) {
   return {
     layer: scopeView.layer, name: `${String(ui.placement) === 'SPIRAL' ? 'Turn' : 'Layer'} ${scopeView.layer + 1}`,
     R0: lastHub.ringR0, derived: r.derivedRingFactor, own: r.ownRing || null, ownWidth: r.ownWidth !== null && r.ownWidth !== undefined,
+    pushed: r.pushed || null, floorFactor: r.ringFloorFactor ?? null,
     grew: g && g.layer === scopeView.layer ? g : null,
   };
 }
@@ -2378,10 +2380,23 @@ function sphereLine(rings, fr, mode) {
    for a ring past layer 1's, and the hub's rim moves out to it rather than the
    ring being held. footRing()'s own record, `hub.growth`, never re-derived:
    which layer, by how much, from what. Empty where the hub is the area rule's. */
+/* Dec 14 / Dec 16 (Eva's rulings): where an owned RING grew the hub, every other
+   layer moved out with the rim (footRing()'s `pushed`, owned rings included),
+   and the grower kept one ring floor outside the nearest of them where it had
+   to (`hub.growth.gapped`) — said by layer. */
+function pushedSaid(fr) {
+  const rings = fr.rings || [];
+  const moved = rings.filter((r) => r.pushed);
+  const nameOf = (r) => `layer ${Math.round(r.lambda) + 1}`;
+  const a = moved.length ? `${moved.map((r) => `${nameOf(r)}${r.ownRing ? ' (own ring)' : ''} ${r.pushed.from.toFixed(2)}x -> ${r.pushed.to.toFixed(2)}x`).join(', ')} moved OUT WITH THE RIM, keeping ${moved.length === 1 ? 'its' : 'their'} spacing` : 'no other layer moved';
+  const gp = fr.hub && fr.hub.growth && fr.hub.growth.gapped;
+  const b = gp ? `; the grower moved ${gp.askedFactor.toFixed(2)}x -> ${gp.builtFactor.toFixed(2)}x to keep a ${gp.gapMm.toFixed(2)} mm gap (one ring floor) outside layer ${gp.nearestLayer + 1}` : '';
+  return a + b;
+}
 function hubGrowthLine(fr, mode) {
   const g = fr.hub && fr.hub.growth;
   if (!g) return '';
-  return `HUB GROWN (${mode}) ${g.fromMm.toFixed(2)} -> ${g.toMm.toFixed(2)} mm (+${g.byMm.toFixed(2)} mm, ${g.factor.toFixed(3)}x) to fit layer ${g.layer + 1}'s ring — ${g.by === 'ring' ? 'it owns a ring past the rim, so it' : 'it owns a width past Petal width, so its ring'} sits ON the grown rim and every other layer keeps its own place\n`;
+  return `HUB GROWN (${mode}) ${g.fromMm.toFixed(2)} -> ${g.toMm.toFixed(2)} mm (+${g.byMm.toFixed(2)} mm, ${g.factor.toFixed(3)}x) to fit layer ${g.layer + 1}'s ring — ${g.by === 'ring' ? 'it owns a ring past the rim, so it' : 'it owns a width past Petal width, so its ring'} sits ON the grown rim and ${g.by === 'ring' ? pushedSaid(fr) : 'every other layer keeps its own place'}\n`;
 }
 /* #495: THE OWNED RINGS — every layer that owns its ring, footRing()'s own
    record: the fraction BUILT, in mm, and ASKED vs BUILT where the build
@@ -2390,7 +2405,14 @@ function layerRingLine(fr, mode) {
   const own = (fr.rings || []).filter((r) => r.ownRing);
   if (!own.length) return '';
   const R0 = fr.hub ? fr.hub.ringR0 : null;
-  const said = own.map((r) => `layer ${Math.round(r.lambda) + 1} ${r.ownRing.built.toFixed(2)}x = ${r.radius.toFixed(2)} mm${r.ownRing.clamped ? ` (asked ${Number(r.ownRing.asked).toFixed(2)}x, CLAMPED)` : ''} (derived ${r.derivedRingFactor.toFixed(2)}x)`);
+  const said = own.map((r) => {
+    const o = r.ownRing, why = [];
+    if (o.floored) why.push(`FLOORED at the smallest ring its feet fit, ${o.floorFactor.toFixed(3)}x = ${o.floorMm.toFixed(2)} mm`);
+    else if (o.clamped) why.push('CLAMPED');
+    if (o.pushed) why.push(`PUSHED with the grown rim ${o.pushed.from.toFixed(2)}x -> ${o.pushed.to.toFixed(2)}x`);
+    if (o.gapped) why.push(`moved out ${o.gapped.from.toFixed(2)}x -> ${o.gapped.to.toFixed(2)}x to keep a ${o.gapped.gapMm.toFixed(2)} mm gap outside layer ${o.gapped.nearestLayer + 1}`);
+    return `layer ${Math.round(r.lambda) + 1} ${o.built.toFixed(2)}x = ${r.radius.toFixed(2)} mm${why.length ? ` (asked ${Number(o.asked).toFixed(2)}x, ${why.join('; ')})` : ''} (derived ${r.derivedRingFactor.toFixed(2)}x)`;
+  });
   return `LAYER RINGS (${mode}, own, x the hub ring ${R0 !== null ? R0.toFixed(2) : '?'} mm): ${said.join('; ')}\n`;
 }
 
@@ -5586,6 +5608,8 @@ window.__bloomMetrics = () => ({
     /* #495: the ring the layer would take without its own, and its own ring
        `{ asked, built, clamped }` or null — footRing()'s own */
     derivedRingFactor: r.derivedRingFactor ?? null, ownRing: r.ownRing ? { ...r.ownRing } : null,
+    /* Dec 14: pushed out with a ring-grown rim, or held (it owns its ring); the ring floor */
+    pushed: r.pushed ? { ...r.pushed } : null, ringFloorFactor: r.ringFloorFactor ?? null,
     /* NOV 8: the whorl's petal count and its own count `{ asked, built,
        snapped }` or null — footRing()'s own */
     whorlCount: r.whorlCount ?? null, ownCount: r.ownCount ? { ...r.ownCount } : null,

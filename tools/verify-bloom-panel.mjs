@@ -598,11 +598,18 @@
          read-out and the HUB GROWN line say so; set back to the derived value
          the entry is PRUNED and ring 3 returns to the derived double, bit for
          bit; a record asking 2.60 builds 2.00 and both read-outs say asked vs
-         built (CLAMPED); deselecting greys it again. Four mutants (bloom.js
-         and bloom-registry.js): the ring never greyed, a pick showing the
-         whole-bloom value, the clamp never told, the derived ring never given
-         back. Three edits: this entry, the block, the negative control's flags
-         and banner (THIRTY-SIX routes).
+         built (CLAMPED); deselecting greys it again. Dec 14: a record under the
+         floor builds at it, told FLOORED, the slider keeping the asked value.
+         Dec 16: at 1.30 the grower keeps one ring floor (1.60 mm) outside the
+         pushed layer 1, told on both read-outs, the slider keeping 1.30; an
+         owned 0.60 under it is PUSHED to 0.90, told, the slider keeping 0.60.
+         Nine mutants (bloom.js and bloom-registry.js), each a flag: the ring
+         never greyed, a pick showing the whole-bloom value, the clamp never
+         told, the derived ring never given back, the floor never told, a
+         floored ring showing its built value, a pushed / gapped ring showing
+         its built value, an owned push never told, the gap never told. Three
+         edits: this entry, the block, the negative control's flags and banner
+         (THIRTY-SIX routes).
      (at) A LAYER'S OWN PETAL COUNT (Eva's rulings of Nov 8 — option A of §18;
          §19 of docs/bloom-photo-to-bloom-discovery.md). RADIAL x 3: the Layer
          petals control HIDES with per-layer values OFF, under FAN and under
@@ -631,6 +638,7 @@
          banner (THIRTY-SEVEN routes).
    =================================================================== */
 import fs from 'node:fs';
+import { flushAndExit } from './bloom-exit.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { serveRepo, launchPage, openBloom, applyConfig, fullStateDrift, CONTROLS, SECTIONS,
@@ -5256,9 +5264,15 @@ if (screenAgreed) ok.push(`[nesting] the depth-general on-screen walk agrees wit
     if (!/OWN ring/.test(r.said)) p.push(`a drag to 0.40: the read-out does not say OWN: "${r.said.slice(0, 160)}"`);
     await edit(pg, 1.3);
     r = await snap(pg);
-    if (!r.grew || r.grew.layer !== 2 || r.grew.by !== 'ring' || Math.abs(r.hub - r0 * 1.3) > 1e-9 * r0) p.push(`ring 1.30 on layer 3 did not grow the hub to it (${JSON.stringify(r.grew)}, hub ${r.hub})`);
+    /* Dec 16: layer 1 is pushed onto the asked 1.30, so the grower keeps one
+       ring floor (1.60 mm on this printable sheet) outside it: the hub is
+       R0 x 1.30 + 1.60 mm, told asked vs built, the slider keeping 1.30 */
+    if (!r.grew || r.grew.layer !== 2 || r.grew.by !== 'ring' || Math.abs(r.hub - (r0 * 1.3 + 1.6)) > 1e-6) p.push(`ring 1.30 on layer 3 did not grow the hub to it plus the 1.60 mm gap (${JSON.stringify(r.grew)}, hub ${r.hub}, want ${r0 * 1.3 + 1.6})`);
     if (!/HUB GREW/.test(r.said)) p.push(`ring 1.30: the read-out does not say the HUB GREW: "${r.said.slice(0, 200)}"`);
     if (!/HUB GROWN[^\n]*owns a ring past the rim/.test(r.readout)) p.push('ring 1.30: the HUB GROWN line does not say an owned ring grew it');
+    if (!/asked 1\.30x, built 1\.\d+x \(moved out 1\.30x -> [^)]*gap/.test(r.said)) p.push(`ring 1.30: the read-out does not say the grower moved out by the gap, asked vs built: "${r.said.slice(0, 260)}"`);
+    if (!/HUB GROWN[^\n]*1\.60 mm gap/.test(r.readout)) p.push('ring 1.30: the HUB GROWN line does not say the grower kept a 1.60 mm gap');
+    if (Number(r.value) !== 1.3) p.push(`ring 1.30, moved out by the gap: the slider shows ${r.value}, not the asked 1.30`);
     await edit(pg, Number(d.toFixed(2)));
     r = await snap(pg);
     if (ownOf(r.rec, 2) !== undefined) p.push(`set back to the derived ${d.toFixed(2)}, layer 3 still OWNS ${ownOf(r.rec, 2)} — the entry must be pruned and the layer given back to its derived ring`);
@@ -5267,15 +5281,37 @@ if (screenAgreed) ok.push(`[nesting] the depth-general on-screen walk agrees wit
     await pg.evaluate(() => window.__bloomScopes({ layers: [{ layer: 2, offsets: {}, values: { layerRing: 2.6 } }], petals: [], tiers: [], strands: [] })); await settle(pg);
     await pg.evaluate(() => window.__bloomScopeView.select({ kind: 'layer', layer: 2, slot: 0 })); await settle(pg);
     r = await snap(pg);
-    if (!r.rings[2].own || r.rings[2].own.asked !== 2.6 || r.rings[2].own.built !== 2 || !r.rings[2].own.clamped) p.push(`a ring asked 2.60: the record reads ${JSON.stringify(r.rings[2].own)}, not asked 2.6 / built 2 / clamped`);
-    if (!/asked 2\.60x, built 2\.00x \(CLAMPED/.test(r.said)) p.push(`a ring asked 2.60: the read-out does not say asked vs built: "${r.said.slice(0, 220)}"`);
+    /* (Dec 16: clamped to 2.00, layer 1 is pushed onto it, so the grower then
+       moves out by the one-ring-floor gap — built 2 + the floor's fraction) */
+    if (!r.rings[2].own || r.rings[2].own.asked !== 2.6 || !r.rings[2].own.clamped || !r.rings[2].own.gapped || r.rings[2].own.gapped.from !== 2 || Math.abs(r.rings[2].own.built - (2 + r.rings[2].own.gapped.gapFactor)) > 1e-12) p.push(`a ring asked 2.60: the record reads ${JSON.stringify(r.rings[2].own)}, not asked 2.6 / clamped to 2 / moved out by the gap`);
+    if (!/asked 2\.60x, built 2\.\d+x \(CLAMPED to the range 0\.10-2\.00; moved out 2\.00x -> 2\.\d+x/.test(r.said)) p.push(`a ring asked 2.60: the read-out does not say asked vs built: "${r.said.slice(0, 260)}"`);
     if (!/LAYER RINGS[^\n]*asked 2\.60x, CLAMPED/.test(r.readout)) p.push('a ring asked 2.60: the LAYER RINGS line does not say it was CLAMPED');
+    /* Dec 16: a layer that OWNS its ring is PUSHED with the rim too (layer 2
+       owns 0.60, layer 3 owns 1.30): told asked vs built on both read-outs,
+       the slider keeping the asked 0.60 */
+    await pg.evaluate(() => window.__bloomScopes({ layers: [{ layer: 1, offsets: {}, values: { layerRing: 0.6 } }, { layer: 2, offsets: {}, values: { layerRing: 1.3 } }], petals: [], tiers: [], strands: [] })); await settle(pg);
+    await pg.evaluate(() => window.__bloomScopeView.select({ kind: 'layer', layer: 1, slot: 0 })); await settle(pg);
+    r = await snap(pg);
+    if (!r.rings[1].own || r.rings[1].own.asked !== 0.6 || !r.rings[1].own.pushed || Math.abs(r.rings[1].own.built - 0.9) > 1e-9) p.push(`layer 2 owning 0.60 under layer 3's 1.30: the record reads ${JSON.stringify(r.rings[1].own)}, not asked 0.6 / pushed to 0.90`);
+    if (!/asked 0\.60x, built 0\.90x \(PUSHED OUT WITH THE RIM/.test(r.said)) p.push(`an owned ring pushed with the rim: the read-out does not say PUSHED, asked vs built: "${r.said.slice(0, 220)}"`);
+    if (!/LAYER RINGS[^\n]*asked 0\.60x, PUSHED/.test(r.readout)) p.push('an owned ring pushed with the rim: the LAYER RINGS line does not say PUSHED');
+    if (Number(r.value) !== 0.6) p.push(`an owned ring pushed with the rim: the slider shows ${r.value}, not the asked 0.60`);
+    /* Dec 14: a ring asked UNDER the derived floor (a file's 0.10 on three
+       default layers, whose floor is 1.60 mm = 0.121 of R0) builds AT the floor,
+       told asked vs built on both read-outs, and the slider keeps what was asked */
+    await pg.evaluate(() => window.__bloomScopes({ layers: [{ layer: 2, offsets: {}, values: { layerRing: 0.1 } }], petals: [], tiers: [], strands: [] })); await settle(pg);
+    await pg.evaluate(() => window.__bloomScopeView.select({ kind: 'layer', layer: 2, slot: 0 })); await settle(pg);
+    r = await snap(pg);
+    if (!r.rings[2].own || r.rings[2].own.asked !== 0.1 || r.rings[2].own.floored !== true || !(Math.abs(r.rings[2].radius - 1.6) < 1e-9)) p.push(`a ring asked 0.10: the record reads ${JSON.stringify(r.rings[2].own)} at ${r.rings[2].radius} mm, not floored at 1.60 mm`);
+    if (!/asked 0\.10x, built 0\.\d+x \(FLOORED/.test(r.said)) p.push(`a ring asked 0.10: the read-out does not say FLOORED, asked vs built: "${r.said.slice(0, 220)}"`);
+    if (!/LAYER RINGS[^\n]*asked 0\.10x, FLOORED/.test(r.readout)) p.push('a ring asked 0.10: the LAYER RINGS line does not say it was FLOORED');
+    if (Number(r.value) !== 0.1) p.push(`a ring asked 0.10 and floored: the slider shows ${r.value}, not the asked 0.10`);
     await pg.evaluate(() => window.__bloomScopeView.deselect()); await settle(pg);
     r = await snap(pg);
     if (!r.disabled) p.push('deselected, the ring control is enabled again');
     await pg.evaluate(() => window.__bloomScopes(null)); await settle(pg);
     if (p.length) note(`${tag} ${label}: ${p.join('; ')}`);
-    else ok.push(`${tag} ${label}: hidden with per-layer OFF, greyed and told with no layer picked; picked, it shows the layer's DERIVED ring; a drag records an owned number and builds R0 x it; 1.30 grows the hub (told on both read-outs); back at the derived value the entry is pruned and the ring returns to the derived double; a file's 2.60 builds 2.00 and says asked vs built on both read-outs`);
+    else ok.push(`${tag} ${label}: hidden with per-layer OFF, greyed and told with no layer picked; picked, it shows the layer's DERIVED ring; a drag records an owned number and builds R0 x it; 1.30 grows the hub and the grower keeps the 1.60 mm gap outside the pushed layer 1 (told on both read-outs, the slider keeping 1.30); an owned 0.60 under it is PUSHED to 0.90 (told, the slider keeping 0.60); back at the derived value the entry is pruned and the ring returns to the derived double; a file's 2.60 is clamped to 2.00 and moved out by the gap, asked vs built on both read-outs; a file's 0.10 builds at the derived floor (1.60 mm), told FLOORED on both, the slider keeping 0.10`);
   };
   const { browser: b1, page: pg1 } = await launchPage();
   await openBloom(pg1, port);
@@ -5286,8 +5322,13 @@ if (screenAgreed) ok.push(`[nesting] the depth-general on-screen walk agrees wit
     const regSrc = fs.readFileSync(new URL('../bloom-registry.js', import.meta.url), 'utf8');
     const MUTANTS = [
       { name: 'the ring is never greyed', file: 'bloom.js', from: "&& (!ringOnly || (!!scopeView && scopeView.kind === 'layer'));", to: "&& true;" },
-      { name: 'a pick shows the whole-bloom value', file: 'bloom.js', from: '    if (r) eff.layerRing = r.ownRing ? r.ownRing.built : r.derivedRingFactor;', to: '' },
-      { name: 'the clamp is never told', file: 'bloom-registry.js', from: '    if (p.own.clamped) t += ', to: '    if (false) t += ' },
+      { name: 'a pick shows the whole-bloom value', file: 'bloom.js', from: '    if (r) eff.layerRing = r.ownRing ? (r.ownRing.floored || r.ownRing.pushed || r.ownRing.gapped ? r.ownRing.asked : r.ownRing.built) : r.derivedRingFactor;', to: '' },
+      { name: 'the floor is never told', file: 'bloom-registry.js', from: '    if (p.own.floored) why.push(', to: '    if (false) why.push(' },
+      { name: 'a floored ring shows the built value on the slider', file: 'bloom.js', from: '(r.ownRing.floored || r.ownRing.pushed || r.ownRing.gapped ? r.ownRing.asked : r.ownRing.built)', to: '(r.ownRing.pushed || r.ownRing.gapped ? r.ownRing.asked : r.ownRing.built)' },
+      { name: 'a pushed or gapped ring shows the built value on the slider', file: 'bloom.js', from: '(r.ownRing.floored || r.ownRing.pushed || r.ownRing.gapped ? r.ownRing.asked : r.ownRing.built)', to: '(r.ownRing.floored ? r.ownRing.asked : r.ownRing.built)' },
+      { name: 'the push of an owned ring is never told', file: 'bloom-registry.js', from: '    if (p.own.pushed) why.push(', to: '    if (false) why.push(' },
+      { name: 'the gap is never told', file: 'bloom-registry.js', from: '    if (p.own.gapped) why.push(', to: '    if (false) why.push(' },
+      { name: 'the clamp is never told', file: 'bloom-registry.js', from: '    if (p.own.clamped && !p.own.floored) why.push(', to: '    if (false) why.push(' },
       { name: 'the derived ring is never given back', file: 'bloom.js', from: '    if (derived !== null && Math.abs(val - derived) < LAYER_RING_STEP / 2) {', to: '    if (false) {' },
     ];
     for (const m of MUTANTS) { const src = m.file === 'bloom.js' ? pageSrc : regSrc; if (src.split(m.from).length !== 2) note(`${tag} NEGATIVE CONTROL: the anchor of "${m.name}" does not match exactly once in ${m.file} — the mutant cannot be applied`); }
@@ -5581,6 +5622,12 @@ if (NEGATIVE_CONTROL) {
     const sawRingPick = fail.some((f) => /^\[layer ring\] MUTANT \(a pick shows the whole-bloom value\).*not layer 3's derived ring/.test(f));
     const sawRingClamp = fail.some((f) => /^\[layer ring\] MUTANT \(the clamp is never told\).*does not say asked vs built/.test(f));
     const sawRingBack = fail.some((f) => /^\[layer ring\] MUTANT \(the derived ring is never given back\).*must be pruned/.test(f));
+    /* (the two floor mutants of Dec 14 had no flag — the route could have gone silent on them — and Dec 16's three are added with them) */
+    const sawRingFloorTold = fail.some((f) => /^\[layer ring\] MUTANT \(the floor is never told\).*does not say FLOORED/.test(f));
+    const sawRingFloorSlider = fail.some((f) => /^\[layer ring\] MUTANT \(a floored ring shows the built value on the slider\).*not the asked 0\.10/.test(f));
+    const sawRingPushSlider = fail.some((f) => /^\[layer ring\] MUTANT \(a pushed or gapped ring shows the built value on the slider\).*not the asked (0\.60|1\.30)/.test(f));
+    const sawRingPushTold = fail.some((f) => /^\[layer ring\] MUTANT \(the push of an owned ring is never told\).*does not say PUSHED/.test(f));
+    const sawRingGapTold = fail.some((f) => /^\[layer ring\] MUTANT \(the gap is never told\).*moved out by the gap/.test(f));
     /* ROUTE (at), A LAYER'S OWN PETAL COUNT — one flag per mutant */
     const sawCountGrey = fail.some((f) => /^\[layer petals\] MUTANT \(the count is never greyed\).*must be greyed/.test(f));
     const sawCountPick = fail.some((f) => /^\[layer petals\] MUTANT \(a pick shows the whole-bloom value\).*not the global 8 layer 2 takes/.test(f));
@@ -5589,24 +5636,25 @@ if (NEGATIVE_CONTROL) {
     const sawCountPhase = fail.some((f) => /^\[layer petals\] MUTANT \(the inactive phase is never told\).*does not say the phase is INACTIVE/.test(f));
     const sawCountHalf = fail.some((f) => /^\[layer petals\] MUTANT \(the inactive phase is aligned\).*not half its own pitch/.test(f));
     const sawCountSpiral = fail.some((f) => /^\[layer petals\] MUTANT \(the spiral flag reads the global\).*legibility flag is ABSENT, want SHOWN/.test(f));
-    if (sawCountGrey && sawCountPick && sawCountBack && sawCountSnap && sawCountPhase && sawCountHalf && sawCountSpiral && sawRingGrey && sawRingPick && sawRingClamp && sawRingBack && sawRunRaceme && sawRunCrowd && sawRunPast && sawMopheadRays && sawMopheadClamp && sawDepthWrites && sawDepthKeeps && sawDepthLoad && sawUmbelLabel && sawUmbelCount && sawStrandList && sawStrandBind && sawLeafSeedIgnored && sawLeafSeedSign && sawSeedIgnored && sawSeedFollows && sawFoldCup && sawFoldWords && sawSpinePick && sawSpineReset && sawSpineFrozen && sawSpineGroup && sawSpineVis && sawVisMode && sawVisPick && sawOutlinePick && sawOutlineReset && sawOutlineFrozen && sawCensus && sawPath && sawAccordion && sawVisibility && sawPreview && sawInner && sawDome && sawCurl && sawSphere && sawRetired && sawStamens && sawStyle && sawFlag && sawChannel && sawPacking && sawInfill
+    if (sawCountGrey && sawCountPick && sawCountBack && sawCountSnap && sawCountPhase && sawCountHalf && sawCountSpiral && sawRingGrey && sawRingPick && sawRingClamp && sawRingBack && sawRingFloorTold && sawRingFloorSlider && sawRingPushSlider && sawRingPushTold && sawRingGapTold && sawRunRaceme && sawRunCrowd && sawRunPast && sawMopheadRays && sawMopheadClamp && sawDepthWrites && sawDepthKeeps && sawDepthLoad && sawUmbelLabel && sawUmbelCount && sawStrandList && sawStrandBind && sawLeafSeedIgnored && sawLeafSeedSign && sawSeedIgnored && sawSeedFollows && sawFoldCup && sawFoldWords && sawSpinePick && sawSpineReset && sawSpineFrozen && sawSpineGroup && sawSpineVis && sawVisMode && sawVisPick && sawOutlinePick && sawOutlineReset && sawOutlineFrozen && sawCensus && sawPath && sawAccordion && sawVisibility && sawPreview && sawInner && sawDome && sawCurl && sawSphere && sawRetired && sawStamens && sawStyle && sawFlag && sawChannel && sawPacking && sawInfill
         && sawPlug && sawThrough && sawVariance && sawNeighbour && sawLevers && sawRound && sawLeafCup && sawHatchLive && sawDeadUnhatched && sawDesign
         && sawScopeStamp && sawScopeEvery && sawScopeDeselect && sawScopePair
         && sawScopeLabels && sawScopeExact && sawScopeLoad && sawScopeReset && sawScopeTold && sawScopeKeep && sawScopeFold
         && sawCurveValidator && sawCurveClamp && sawCurveMirror && sawCurveWindow && sawCurveUnits && sawCurveFile
         && sawSpiralRadialOnly && sawSpiralFoot && sawSpiralRing && sawSpiralHold
         && sawTextureGrey && sawTextureLine
-        && sawContainer && sawKeptStamens && sawKeptStyle && sawCap) { console.log('\nALL THIRTY-SEVEN ROUTES, AND SESSION 23\u2019S FOUR CLAUSES, OBSERVED THE FAILURE they exist to catch.'); process.exit(0); }
-    console.error(`\nNEGATIVE CONTROL: INCOMPLETE — census route fired: ${sawCensus}, path route fired: ${sawPath}, accordion route fired: ${sawAccordion}, visibility route fired: ${sawVisibility}, print-preview route fired: ${sawPreview}, inner-ring route fired: ${sawInner}, dome route fired: ${sawDome}, curl route fired: ${sawCurl}, sphere route fired: ${sawSphere}, retirement route fired: ${sawRetired}, androecium route fired: ${sawStamens}, gynoecium route fired: ${sawStyle}, flag route fired: ${sawFlag}, stem-channel route fired: ${sawChannel}, meridian-packing clause fired: ${sawPacking}, tip-plug clause fired: ${sawPlug}, crossover clause fired: ${sawThrough}, size-variance line fired: ${sawVariance}, infill line fired: ${sawInfill}, neighbours line fired: ${sawNeighbour}, infill levers line fired: ${sawLevers}, roundness telling fired: ${sawRound}, leaf cup read-out fired: ${sawLeafCup}, roundness hatch over live travel fired: ${sawHatchLive}, roundness dead travel unhatched fired: ${sawDeadUnhatched}, design-file route fired: ${sawDesign}, scope selection — a pick stamps: ${sawScopeStamp}, an edit on every scope: ${sawScopeEvery}, deselect drops: ${sawScopeDeselect}, a pair split: ${sawScopePair}, whole-bloom read-outs: ${sawScopeLabels}, the exact offset: ${sawScopeExact}, a load ends the pick: ${sawScopeLoad}, a reset ends the pick: ${sawScopeReset}, a pre-retirement file told: ${sawScopeTold}, missing overrides kept: ${sawScopeKeep}, a member index re-keyed: ${sawScopeFold}, curve editor — validator ignored: ${sawCurveValidator}, clamped: ${sawCurveClamp}, mirror keeps right: ${sawCurveMirror}, a wall-clock double press: ${sawCurveWindow}, absolute units: ${sawCurveUnits}, file drops the curve: ${sawCurveFile}, spiral layers — RADIAL only: ${sawSpiralRadialOnly}, foot keeps the ramp: ${sawSpiralFoot}, ring keeps the ramp: ${sawSpiralRing}, ring held at the rim again: ${sawSpiralHold}, outline scopes — a pick applies: ${sawOutlinePick}, the reset leaves the curve: ${sawOutlineReset}, inherited frozen: ${sawOutlineFrozen}, outline visibility — reads the global mode: ${sawVisMode}, ignores the pick: ${sawVisPick}, spine scopes — a pick applies: ${sawSpinePick}, the reset leaves the curve: ${sawSpineReset}, inherited frozen: ${sawSpineFrozen}, the reset drops the outline: ${sawSpineGroup}, curl visibility reads the global mode: ${sawSpineVis}, fold limit — the cup never refused: ${sawFoldCup}, the read-out silent: ${sawFoldWords}, seed — never written: ${sawSeedIgnored}, follows later sliders: ${sawSeedFollows}, leaf seed — never seeded: ${sawLeafSeedIgnored}, the mirrored arch: ${sawLeafSeedSign}, strand picker — no strands: ${sawStrandList}, every pick binds strand 1: ${sawStrandBind}, texture — greying never applied: ${sawTextureGrey}, line never printed: ${sawTextureLine}, umbel head — the label never derived: ${sawUmbelLabel}, the petal count shown: ${sawUmbelCount}, mophead — the rays at depth 1: ${sawMopheadRays}, the clamp untold: ${sawMopheadClamp}, depth 2's defaults — never written: ${sawDepthWrites}, a set control overwritten: ${sawDepthKeeps}, a load writes: ${sawDepthLoad}, node run — live under a raceme: ${sawRunRaceme}, the crowd backwards: ${sawRunCrowd}, a start past the end untold: ${sawRunPast}, layer ring — never greyed: ${sawRingGrey}, pick shows the whole bloom: ${sawRingPick}, clamp untold: ${sawRingClamp}, never given back: ${sawRingBack}, layer petals — never greyed: ${sawCountGrey}, pick shows the whole bloom: ${sawCountPick}, never given back: ${sawCountBack}, snap untold: ${sawCountSnap}, inactive phase untold: ${sawCountPhase}, inactive phase aligned: ${sawCountHalf}, spiral flag on the global: ${sawCountSpiral}; session 23 clauses — container: ${sawContainer}, kept (stamens): ${sawKeptStamens}, kept (style): ${sawKeptStyle}, cap mark: ${sawCap}. All must.`);
-    process.exit(1);
+        && sawContainer && sawKeptStamens && sawKeptStyle && sawCap) { console.log('\nALL THIRTY-SEVEN ROUTES, AND SESSION 23\u2019S FOUR CLAUSES, OBSERVED THE FAILURE they exist to catch.'); await flushAndExit(0); }
+    console.error(`\nNEGATIVE CONTROL: INCOMPLETE — census route fired: ${sawCensus}, path route fired: ${sawPath}, accordion route fired: ${sawAccordion}, visibility route fired: ${sawVisibility}, print-preview route fired: ${sawPreview}, inner-ring route fired: ${sawInner}, dome route fired: ${sawDome}, curl route fired: ${sawCurl}, sphere route fired: ${sawSphere}, retirement route fired: ${sawRetired}, androecium route fired: ${sawStamens}, gynoecium route fired: ${sawStyle}, flag route fired: ${sawFlag}, stem-channel route fired: ${sawChannel}, meridian-packing clause fired: ${sawPacking}, tip-plug clause fired: ${sawPlug}, crossover clause fired: ${sawThrough}, size-variance line fired: ${sawVariance}, infill line fired: ${sawInfill}, neighbours line fired: ${sawNeighbour}, infill levers line fired: ${sawLevers}, roundness telling fired: ${sawRound}, leaf cup read-out fired: ${sawLeafCup}, roundness hatch over live travel fired: ${sawHatchLive}, roundness dead travel unhatched fired: ${sawDeadUnhatched}, design-file route fired: ${sawDesign}, scope selection — a pick stamps: ${sawScopeStamp}, an edit on every scope: ${sawScopeEvery}, deselect drops: ${sawScopeDeselect}, a pair split: ${sawScopePair}, whole-bloom read-outs: ${sawScopeLabels}, the exact offset: ${sawScopeExact}, a load ends the pick: ${sawScopeLoad}, a reset ends the pick: ${sawScopeReset}, a pre-retirement file told: ${sawScopeTold}, missing overrides kept: ${sawScopeKeep}, a member index re-keyed: ${sawScopeFold}, curve editor — validator ignored: ${sawCurveValidator}, clamped: ${sawCurveClamp}, mirror keeps right: ${sawCurveMirror}, a wall-clock double press: ${sawCurveWindow}, absolute units: ${sawCurveUnits}, file drops the curve: ${sawCurveFile}, spiral layers — RADIAL only: ${sawSpiralRadialOnly}, foot keeps the ramp: ${sawSpiralFoot}, ring keeps the ramp: ${sawSpiralRing}, ring held at the rim again: ${sawSpiralHold}, outline scopes — a pick applies: ${sawOutlinePick}, the reset leaves the curve: ${sawOutlineReset}, inherited frozen: ${sawOutlineFrozen}, outline visibility — reads the global mode: ${sawVisMode}, ignores the pick: ${sawVisPick}, spine scopes — a pick applies: ${sawSpinePick}, the reset leaves the curve: ${sawSpineReset}, inherited frozen: ${sawSpineFrozen}, the reset drops the outline: ${sawSpineGroup}, curl visibility reads the global mode: ${sawSpineVis}, fold limit — the cup never refused: ${sawFoldCup}, the read-out silent: ${sawFoldWords}, seed — never written: ${sawSeedIgnored}, follows later sliders: ${sawSeedFollows}, leaf seed — never seeded: ${sawLeafSeedIgnored}, the mirrored arch: ${sawLeafSeedSign}, strand picker — no strands: ${sawStrandList}, every pick binds strand 1: ${sawStrandBind}, texture — greying never applied: ${sawTextureGrey}, line never printed: ${sawTextureLine}, umbel head — the label never derived: ${sawUmbelLabel}, the petal count shown: ${sawUmbelCount}, mophead — the rays at depth 1: ${sawMopheadRays}, the clamp untold: ${sawMopheadClamp}, depth 2's defaults — never written: ${sawDepthWrites}, a set control overwritten: ${sawDepthKeeps}, a load writes: ${sawDepthLoad}, node run — live under a raceme: ${sawRunRaceme}, the crowd backwards: ${sawRunCrowd}, a start past the end untold: ${sawRunPast}, layer ring — never greyed: ${sawRingGrey}, pick shows the whole bloom: ${sawRingPick}, clamp untold: ${sawRingClamp}, never given back: ${sawRingBack}, floor untold: ${sawRingFloorTold}, floored slider built: ${sawRingFloorSlider}, pushed slider built: ${sawRingPushSlider}, owned push untold: ${sawRingPushTold}, gap untold: ${sawRingGapTold}, layer petals — never greyed: ${sawCountGrey}, pick shows the whole bloom: ${sawCountPick}, never given back: ${sawCountBack}, snap untold: ${sawCountSnap}, inactive phase untold: ${sawCountPhase}, inactive phase aligned: ${sawCountHalf}, spiral flag on the global: ${sawCountSpiral}; session 23 clauses — container: ${sawContainer}, kept (stamens): ${sawKeptStamens}, kept (style): ${sawKeptStyle}, cap mark: ${sawCap}. All must.`);
+    await flushAndExit(1);
   }
   console.error('\nNEGATIVE CONTROL: FAILED — the gate passed a panel with a deleted control, a listener-less input, an unreachable accordion handler, a listener-less print-preview box, a frozen read-out, a frozen dome line, a frozen sphere line, a rig control inside the Center container, a frozen STAMENS line, a frozen STYLE line, a frozen container, two frozen read-out spans, a frozen cap mark, a frozen STEM CHANNEL line, a frozen MERIDIAN PACKING line, a frozen tip-plug clause, a frozen crossover clause, a frozen SIZE VARIANCE line, a frozen NEIGHBOURS line and a flag rewritten away. It is not measuring anything.');
-  process.exit(1);
+  await flushAndExit(1);
 }
 
 if (fail.length) {
   console.error(`\npanel gate: FAIL — ${fail.length} assertion(s):`);
   for (const f of fail) console.error(`  - ${f}`);
-  process.exit(1);
+  console.error(`\npanel gate: FAIL (repeated) — ${fail.length} assertion(s), listed above`);
+  await flushAndExit(1);
 }
 console.log('\npanel gate: PASS — every control is declared once, rendered once, and reachable through the real UI from inside a collapsed section.');

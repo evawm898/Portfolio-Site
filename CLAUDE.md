@@ -586,7 +586,7 @@ milestone (charter, "the iteration loop"). Note two of the six CI jobs on a bloo
 PR are FLOWER gates (`'tools/**'` filtered), so "six verify jobs green" overstates
 the bloom evidence — it is four. **[Oct 5 docs sweep: true of the six-job layout then. Both long gates are SHARDED now (`bloom-export-watertight`: preflight + 8 shards + verdict; `bloom-connectedness`: 4 shards + verdict), and #340 took the flower gates off `'tools/**'`, so count jobs from the PR's own check list. #302 item 21]**
 **Frozen baselines are frozen at commits on `main`, never at a branch head, and
-are tagged at freeze time** — `tools/publish-frozen-tags.sh` pins all sixteen
+are tagged at freeze time** — `tools/publish-frozen-tags.sh` pins all sixteen **[Dec 15 audit: stale — `FROZEN_BASE_COMMITS` holds 95 phases (`frozen/phase2`..`frozen/phase96`), and the ten in `TAG_PUSH_XFAIL` are declared unpublished on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'frozen baselines'`]**
 (`frozen/phase2`..`frozen/phase17`) so a branch delete or a force-push cannot
 orphan one; phase10 is the case that produced the rule (charter, Sep 5).
 **A FROZEN TAG PINS ROW DEFINITIONS, NOT BYTES** (Eva, Sep 6, session 24):
@@ -609,6 +609,14 @@ BEFORE the per-row timing table — #620's CI log was cut at row 772 and lost it
 real pipe. And `ALL MAX`, which no STL gate can read (export-refused), has its census held in CI by its own workflow,
 `bloom-allmax-census.yml` (`bloom-xfail-magnitudes --include-refused --only '^ALL MAX$' --plant`, X1 exact both ways).
 `docs/bloom-small-fix-bundle-outcome.md` §1–§2]**
+**[Dec 15, tool hygiene: every bloom tool on that bundle's list exits through ONE helper,
+`flushAndExit(code)` in `tools/bloom-exit.mjs` (drain stdout and stderr, then exit). 37 tools import it; none keeps a
+copy or a bare `process.exit(`. `bloom-self-intersection.mjs` is NOT converted: touching it runs the census gate's CA5
+scope check, which fails any PR that changes other files too — convert it in a PR of its own. A new bloom tool that prints a long report must exit the same way
+(`await flushAndExit(code)`), and should repeat its verdict as its last line. `node tools/verify-bloom-exit.mjs` is the
+check (`--tools` runs ten Node-only tools to a file and through a slow pipe); it is not in CI. A bare exit that must stay
+carries the comment `bare exit:` on its line. Measured: a bare exit delivered 1,087 of 200,002 lines through a slow pipe,
+the helper all of them. `docs/bloom-tool-hygiene-outcome.md`]**
 Control-panel changes have their own gate: `node tools/verify-bloom-panel.mjs`
 (every registry control renders exactly once in its declared section, a control
 inside a collapsed section still reads, writes and rebuilds, every
@@ -810,9 +818,11 @@ PAGE; CONFIDENCES LIVE IN A SIDECAR** (photo-to-bloom S1, Nov 3 — Eva's ruling
 route (as)).
 - A layer entry's `values.layerRing` REPLACES the derived ring (the ramp's, or an owned width's). It is footRing()'s, never a
   petal's: an entry owning only a ring reaches no petal. Absent, `ringFactor` is the old double by branch.
-- Past 1 the HUB GROWS to it (Oct 16), layer 1 included. Other layers keep the area rule's place: they shift only for an owned
-  WIDTH. Flagged against the brief's "(other layers shift outward)".
-- The range 0.10-2.00 is PROPOSED and flagged. It is clamped and told (asked vs built on the control and on a `LAYER RINGS`
+- Past 1 the HUB GROWS to it (Oct 16), layer 1 included. ~~Other layers keep the area rule's place: they shift only for an owned
+  WIDTH.~~ **[Dec 14: SUPERSEDED where an owned RING grows the hub — the layers owning no ring move out with the rim; the
+  block below.]**
+- The range 0.10-2.00 is **RULED (Eva, Dec 14)**: the maximum stays 2.00, the slider's 0.10 is kept, and the minimum that
+  binds is DERIVED (the block below). It is clamped and told (asked vs built on the control and on a `LAYER RINGS`
   line); a file keeps the asked value.
 - The `Layer ring` control is greyed with no layer picked. Picked, it shows the DERIVED ring until dragged; a drag back to the
   derived step prunes the entry.
@@ -821,6 +831,29 @@ route (as)).
   route (as) with four mutants (THIRTY-SIX routes).
 - Sheet: `node tools/shot-bloom-layer-ring.mjs docs/img/layer-ring-495.png --base <wt>`. The lotus with owned rings 0.64 / 0.51
   reads body h:w 1.161 -> 1.444.
+
+**THE LAYER RING HAS A DERIVED FLOOR, AND AN OWNED RING THAT GROWS THE HUB PUSHES THE OTHER LAYERS OUT WITH THE RIM**
+(Eva's rulings of Dec 14 from `docs/img/layer-ring-extremes.png`, and of Dec 16 from the built sheet — read
+`docs/bloom-layer-ring-outcome.md` before touching
+`LAYER_RING_FLOOR_MM`, `FOOT_OVERHANG_MIN_MM`, `r0AtThickness`, `ringFloorFactor`, the push block after `hubGrowth`,
+`layerRingPlanRestated`, `layerRingClauses` (LR0–LR6) or `tools/verify-bloom-layer-ring.mjs`).
+- **The floor** is the smallest ring on which the layer's feet do not cross the axis and the ring is not narrower than a
+  foot: `max(FOOT_MIN_WIDTH_MM, FOOT_OVERHANG_MIN_MM)` = 1.60 mm, a length. As a fraction it is 0.181 on the default bloom
+  (R0 8.84 mm) and 0.099 on lotus v12 (R0 16.12). A ring a layer OWNS and asks under it builds AT it, told
+  (`ownRing.floored`, asked vs built; the slider and the file keep the asked value). A DERIVED ring is never floored (the
+  Sep 3 depth ruling stands). The fraction is taken on the LIVE sheet's R0 in both modes, so the modes floor the same rings.
+- **The push:** where an owned RING grew the hub, every other layer moves out by the growth, keeping its spacing from the
+  rim (`f + (g − 1)`, `ring.pushed`). **RULED Dec 16: a layer that OWNS its ring is pushed too** (`ownRing.pushed`, asked vs
+  built, the slider keeping the asked value; `pushHeld` is gone). **The grower keeps ONE RING FLOOR outside the outermost
+  pushed layer** (`LAYER_RING_FLOOR_MM` as `ringFloorFactor`, mode-free), moving out to it and the hub with it
+  (`ownRing.gapped`, `hub.growth.gapped`, told): a layer on the old rim otherwise lands on the grower's ring. An asked 2.00
+  can so build 2.10–2.12 (told; Eva's question). A hub grown for an owned WIDTH pushes nothing (Oct 16, unchanged).
+- LR0–LR4 and LR6 (the gap, off the ring radii) ride in Z3 (both STL gates); the must-fail is the Node tool (13 states in
+  both modes, 10 witnessed mutants), spawned by the defaults bar. Bytes: `FROZEN_BYTE_MOVERS.phase96` `ring-floor-push`,
+  6 of the 14 phase96 rows naming `layerRing`, and `ring-push-owned-gap` (Dec 16), 4 of those 6 moving again (the grower's
+  gap). Read §9–§13 of `docs/bloom-layer-ring-outcome.md`. No matrix row was added, so no phase is owed; the live label "layers 1 and 2 keep their places" on the
+  1.30 hub-growth row is stale and is renamed with the next phase.
+- Sheet: `node tools/shot-bloom-layer-ring-extremes.mjs docs/img/layer-ring-extremes-built.png`.
 
 **A LAYER OWNS ITS PETAL COUNT UNDER PER-LAYER VALUES — AN OWNED VALUE THAT REPLACES THE GLOBAL, THE LAYER PHASE INACTIVE
 BETWEEN DIFFERING COUNTS, THE SEPALS ON THE OUTER WHORL'S COUNT** (option A of §18, Eva's rulings of Nov 8 — read §18.6
@@ -1400,7 +1433,7 @@ DOES; SERRATION STAYS ON A DRAWN OUTLINE; AND THE SEED REACHES ITS TOLERANCE OR 
   `petalWidth max (46)` is redefined; `verify-bloom-surface-bytes`' `root-taper` predicate carries the width
   (a COMPOSED width past the base's 30 moves; a bare global does not — the base clamps compositions only) and a
   ROW-DEF guard against the base's own matrix (3 declared, 28 added). `ALL MAX` refusal 3,334,106 tris (all of
-  the width's +641,932 is the FRINGE, measured with it off), census 78,222 / 34.0787. Nine FAN census rows
+  the width's +641,932 is the FRINGE, measured with it off), census 78,222 / 34.0787 **[Dec 15 audit: stale — `SELF_INTERSECTION_XFAIL['ALL MAX']` reads 77,816 / 34.0787 (77,896 after #435, 77,816 after #472; `bloom-allmax-census.yml` holds it in CI since #621); read from the list, not censused on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'ALL MAX census'`]**. Nine FAN census rows
   re-recorded (petal 1's +16 now builds 32). `cup-x-width` and its triple reach 46: seven cells under the bar,
   declared (worst 0.189 mm). The foot's 10 mm clamp now binds over 56% of the slider — reported, unchanged. **[Oct 21: RETIRED —
   the foot cap is the ring's own arc; the root-support block below.]**
@@ -1543,7 +1576,7 @@ BEHIND A CHOICE GUARD THAT SHIPS OFF — AND THE WORST-CORNER CAP IS EVA'S OPEN 
 `docs/bloom-surface-texture-t3-outcome.md` before touching `textureField`, `textureFor`, `emitPanel`'s
 lattice or relief, `textureContext`, `TEXTURE_*`, `TEXTURE_BAR_XFAIL`, TX0–TX8, panel route (ao) or block 77).
 - `petalTexture` (NONE / PEBBLE / CELLULAR, a CHOICE — out of the blanket sweep, `ALL MAX` untextured),
-  `textureHeight` (0.4–1.5 mm PEAK-TO-VALLEY, default the 0.4 floor — Eva's Q13, UNVALIDATED), `textureSize`
+  `textureHeight` (0.4–1.5 mm PEAK-TO-VALLEY **[Dec 15 audit: stale — the registry range is 0.4..2.5 since #483 (`07c2997`, BONE v2) on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'textureHeight'`]**, default the 0.4 floor — Eva's Q13, UNVALIDATED), `textureSize`
   (1.6–12 mm; four lattice edges is the floor). The field is built from floor / imul / products / sqrt ONLY
   (engine-agreed; TX2 restates it at 2.8e-17). No ribbing (Q6).
 - **THE LATTICE REACHES ONLY WHERE `g > 0`.** The first cut refined the foot rows, put a sub-column at `v = 0`
@@ -1582,7 +1615,7 @@ block beside `textureFor`, `buildBloomInto`'s outer wrapper, `TEXTURE_EDGE_IN_FO
   nothing — the shipping default is one trial, 151,792, unmoved), and only over `EXPORT_TRI_BUDGET` bisects
   the rungs `(40 + k) / 100` between 0.4 and `TEXTURE_EDGE_CAP_MM` (0.5) with REAL whole-bloom trial builds —
   the cap first, then halving — so the finest fitting rung is derived, never typed per state. The 40 × 3 corner
-  lands on **0.41 mm (1,478,672, 98.6%)**, the whole bloom at that count on 0.43; the corner pays five builds.
+  lands on **0.41 mm (1,478,672, 98.6%)** **[Dec 15 audit: stale — the cap is 2,000,000 since #483 (`07c2997`), so this corner fits at the ruled 0.40 mm and is not coarsened; it reads 1,614,436 (80.7% of the cap) on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'PEBBLE 40'`]**, the whole bloom at that count on 0.43; the corner pays five builds.
 - **ONE EDGE FOR THE WHOLE BLOOM**: `TEXTURE_EDGE_IN_FORCE` is read by every organ and every floret through
   `textureEdgeInForce`; `cap.textureEdgeMm` is a PIN now (every organ, the derivation off) — the corner tool's
   measuring route, the sheet's refused-0.4 cell, and TX9's rebuild of the next finer rung.
@@ -2163,7 +2196,7 @@ CURVATURE FLOORED ON THE COMPOSITE** (Eva's rulings Q2.3 / Q2.5, Oct 14 — F1.3
 - JS9 restates the helix from the controls and the index against the EMITTED rings; JS4/JS6/JS8 are
   re-derived for the coil. A coil never approaches itself under the bar; coils against neighbours and
   the style do — 29 combination cells declared by value, nothing clamped.
-- Worst corner 120 x 12 turns x 120 mm: 552,688 export tris (36.8%). `frozen/phase67` is the 1316 rows
+- Worst corner 120 x 12 turns x 120 mm: 552,688 export tris (36.8%) **[Dec 15 audit: stale — the count stands; 36.8% was of the 1,500,000 budget, it is 27.6% of the 2,000,000 cap (#483) on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'coil'`]**. `frozen/phase67` is the 1316 rows
   at `037a4a8`; block 23 is 1331 rows. Sheet: `node tools/shot-bloom-stamen-coil.mjs <dir>`.
 - **§7 IS RULED (Eva, Oct 20) — do not re-open any of it:** the default r 1.5 mm x 3 turns stays;
   interpenetration at 3+ stamens is a declared look, never clamped; left-handed only (RULED Oct 21);
@@ -2208,7 +2241,7 @@ braid branch, `restatedBraid` / `strandValueRestated`, JS9's braid arm, panel ro
   - Panel route **(an)** with two mutants (THIRTY-ONE routes). The design-file and scopes gates
     carry `strands`.
 - **Cost:** the worst corner (120 on the disc x 12 turns x 120 mm, BRAIDED) is 552,688 export tris
-  (36.8%), reported before building and identical to the INDEPENDENT corner.
+  (36.8%), reported before building **[Dec 15 audit: stale — the count stands; 27.6% of the 2,000,000 cap (#483) on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'braid'`]** and identical to the INDEPENDENT corner.
 - **Bookkeeping:**
   - Block 74 is 20 rows (1,457); smoke block 74 is 5. `frozen/phase80` is the 1,437 rows at `0a48f17`.
   - The byte tool hands the BASE tree only the choice values it knows (`baseState`) and has
@@ -2502,7 +2535,7 @@ word, and quoting "floats differ" over the second is a number that means nothing
 `frozen/phase22` (562 rows at `2a97e96`) is owed and shipped, verified deep-equal.
 Default cost 19,040 tris and 930 KiB; worst reachable 565,632 = 37.7% of budget.
 **SELF-APPROACH IS GATED — V5, barred at `MIN_FEATURE_MM` (the minimum printable GAP), with
-three PRE-EXISTING failures named INDIVIDUALLY in `SELF_XFAIL`** (Eva's ruling, session 34):
+three PRE-EXISTING failures named INDIVIDUALLY in `SELF_XFAIL` **[Dec 15 audit: stale — `SELF_XFAIL` holds 6 entries (`curl-max` and three sepal rows added since, `buckle-on-form` kept) on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'SELF_XFAIL'`]**** (Eva's ruling, session 34):
 `roll-max`, `form-max` and `buckle-on-form`, **measured on `main` at 2a97e96 rather than on
 the branch** so the list is provably pre-existing, and no state that passes on main fails on
 the branch. A new self-approach reddens at once; one of the three starting to pass TRIPS the
@@ -3293,7 +3326,7 @@ from a base that predates the edit.** That is exactly the `phase42/43/45` shape.
 session-side push is still a flat 403 on every tag ref (measured again Sep 29, on a tag at a
 commit already on `main`), so the dispatch is the only route, and it is the session's to fire
 after its own merge (the ruling above). `TAG_PUSH_XFAIL` in `tools/publish-frozen-tags.sh`
-declares them by name with the file GitHub named (EIGHT since F1.2 added `phase65` on Oct 13 — refused on `bloom-panel.yml`, which the parallel design-file session #403 edited and merged while #402 was in CI: two sessions in flight against one base make a refusal nobody could declare in advance); a declared entry that starts publishing is
+declares them by name with the file GitHub named (EIGHT since F1.2 added `phase65` on Oct 13 **[Dec 15 audit: stale — `TAG_PUSH_XFAIL` holds 10 entries (phase83 and phase92 added since) on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'TAG_PUSH'`]** — refused on `bloom-panel.yml`, which the parallel design-file session #403 edited and merged while #402 was in CI: two sessions in flight against one base make a refusal nobody could declare in advance); a declared entry that starts publishing is
 called out as stale, and a re-dispatch after `main`'s workflow files have moved again does not
 recover one — the rule says why.
 
@@ -4759,7 +4792,7 @@ SP10–SP13 or block 63).
 - A tier's values are `scopes.tiers[{tier, offsets}]` — the design file's third container, applied now;
   the picker lists built tiers and the Sepals section edits the picked one. Whorl-level ids
   (`sepalCount`, `sepalTiers`) are refused as offsets. Sepals within a tier match.
-- The ceiling 4 is the BUDGET's: 40 wings × 4 tiers × 120 mm stem reads 72.0 % (238,960 tris a tier).
+- The ceiling 4 is the BUDGET's: 40 wings × 4 tiers × 120 mm stem reads 72.0 % **[Dec 15 audit: stale — 1,080,714 tris (at `sepalTipShape` 3.00) is 54.0% of the 2,000,000 cap (#483); 72.0% was of 1,500,000 on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'sepal tiers'`]** (238,960 tris a tier).
 - SP10–SP13; five mutants on the mutated module's own tier records; apex-table rows may carry
   `scopes`. **SP12 and SP13 each read their reference off the quantity under test on the first cut
   and only the mutants said so** — the row's own scopes and the PAGE's built angle are the owners now.
@@ -5049,7 +5082,7 @@ FLOORED AT `MIN_FEATURE_MM`** (Eva's rulings, Oct 6 — leaf/stem build S2; read
 `petalSurface` shape) and the blade goes through `emitPanel` — row 0 BURIED (the petiole holds it), the
 last row the exposed tip, **columns 11 -> `NV` 10 so the MIDRIB COLUMN IS GONE** (nothing measured
 depends on it), the 1.60 mm stub now beaded (a leaf apex nib is its own ruling). **2,548 -> 3,044
-triangles a leaf, fixed**; the worst leaf corner (24 leaves, whorled x 8) is 99,946 for the bloom, 6.66%
+triangles a leaf, fixed**; the worst leaf corner (24 leaves, whorled x 8) is 99,946 for the bloom, 6.66% **[Dec 15 audit: stale — the count stands; 5.0% of the 2,000,000 cap (#483) on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'simple leaf corner'`]**
 of budget. `leafArch` (Leaves, −90..180°, step 5, default 0 — **POSITIVE ARCHES THE TIP DOWN**, the
 opposite sign to the petal's spine curl, `petalSpineCurl = −leafArch`) is the petal's own uniform arc
 through `arcStep` on the leaf frame; `leafCup` (−0.8..1.2, default `LEAF_CUP` 0.35) is the petal cup's
@@ -5091,7 +5124,7 @@ wire, and the bloom's petiole IS the 1.2 mm wire (`t/2`), so every rod is the pe
 **A raceme's shared node pins the leaf to SIMPLE in ONE place** (`SHARED_NODE_LEAF_PINS`, told), because
 the seating offset and the floret cap are single-blade laws. ST9, its witness and the combination gate's
 leaf-stem measure excuse the builder's own `rodAxes` (petiole, rachis, stalks) BY NAME. Pairs capped at
-4: the whorled-8 corner is 721,114 tris (48.1%); 5 would be ~57.9%. **At exactly 90° a pair's two stalk
+4: the whorled-8 corner is 721,114 tris (48.1%) **[Dec 15 audit: stale — the count stands; 36.1% of the 2,000,000 cap (#483), and five pairs would be about 43.4% by the same arithmetic on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'compound leaf corner'`]**; 5 would be ~57.9%. **At exactly 90° a pair's two stalk
 rings coincided and WELDED (78 non-manifold edges) — the left side takes the other half step now.** The
 leaf's root base has one owner (`leafRootBase`): the duplicate expression had disarmed an apex mutant.
 Eight compound mutants plus three re-anchored, each firing what it names. Block 54 (36 rows, 1,210),
@@ -5232,7 +5265,7 @@ touching `lobedRoundBottoms`' roundness block, the yield loop in `lobedOutlineUn
 FILLETED** (read §8 of `docs/bloom-leaf-lobed-roundness-outcome.md` before touching `LOBED_BLADE_ROWS`,
 `shoulder()` in `lobedRoundBottoms`, `radiusFitMm`/`saturatesAt`, the `lobedRound` cap, LF30, LF31 or route (ac)).
 - **`LOBED_BLADE_ROWS` 112 -> 130 and `lobedToothCount` 3 -> 4, unclamped**: the mum leaf builds 28 of 28
-  (3 / 4 / 4 / 6), 6,916 tris a leaf, the whorled-8 corner 192,874 (12.9 %). **LF31 PINS ALL OF IT**
+  (3 / 4 / 4 / 6), 6,916 tris a leaf, the whorled-8 corner 192,874 (12.9 %) **[Dec 15 audit: stale — the count stands; 9.6% of the 2,000,000 cap (#483) on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'lobed leaf corner'`]**. **LF31 PINS ALL OF IT**
   (`LOBED_RULED_PINS`, and a module-load refusal on the three constants) — moving rows or teeth is a ruling.
 - **"Per lobe" is an AVERAGE** and the label says so ("Teeth per lobe (average)").
 - **THE DEAD TRAVEL IS MEASURED**: `radiusFitMm`, the largest radius whose bottom fits with smooth shoulders,
@@ -5482,9 +5515,9 @@ harness guard forbade exactly this** ("a pedicel outside the stem's own range is
 has ever been proved on") — restated on the ruling, with block 49's 250 mm rows as the proof it
 asked for. The corymb solves level to a **197 mm** rachis at the defaults (120 was 81), the
 full 120 mm stem at 20/49/77/106/134 mm, heads spanning 0.000. **`INFLO: ALL MAX` AT 250 IS ONE
-NODE** (a 265 mm reach passes the rachis — 143,352 tris) so it is REDEFINED and the budget
-corner is block 49's `THE BUDGET CORNER` at 40 mm, 95.0% (**17.3% at TWO nodes since ruling 1's
-floor; and the NODE LAWS refusal row below holds ONE node and EXPORTS at 10.1% — its refusal
+NODE** (a 265 mm reach passes the rachis — 143,352 tris) **[Dec 15 audit: stale — reads 143,446 (+94, the florist's cut on the rachis, stem session 3) on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'INFLO: ALL MAX'`]** so it is REDEFINED and the budget
+corner is block 49's `THE BUDGET CORNER` at 40 mm, 95.0% (**17.3% at TWO nodes **[Dec 15 audit: stale — 260,002 tris is 13.0% of the 2,000,000 cap (#483); 17.3% was of 1,500,000. The row's LABEL still says 17.3% and is not changed (labels are frozen-matrix data) on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'raceme budget'`]** since ruling 1's
+floor; and the NODE LAWS refusal row below holds ONE node and EXPORTS at 10.1% **[Dec 15 audit: stale — 152,578 tris is 7.6% of the 2,000,000 cap (#483); the row's LABEL still says 10.1% and is not changed on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'NODE LAWS'`]** — its refusal
 entry is RETIRED, and no single-whorl raceme reaches the budget any more**); the NODE LAWS refusal row EXPORTS
 at 60 mm now (76.3%) and is redefined to 40 mm, where it still refuses at 101.1%. **ID9 is the
 family** — (d) reads the BUILDER's own `floretsMaxZByNode` and `floretsMaxZ`, never the plan; (f) is mode-freeness
@@ -6068,7 +6101,7 @@ EXPORTS matters exactly as much as failing if it refuses wrongly**, because eith
 nobody asked for. The reference has a different owner from the quantity (the fourth durable
 rule): the refusal is read off the APP's own read-out, the count is cross-checked against the
 BUILDER's tally through `__bloomMetrics()`, and neither the budget nor the count is restated
-in the harness. `EXPORT_REFUSED_XFAIL` carries one entry, one row, one number, the
+in the harness. `EXPORT_REFUSED_XFAIL` carries one entry, one row, one number **[Dec 15 audit: stale — it holds 2 entries: `ALL MAX` and the texture-cap refusal row on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'EXPORT_REFUSED'`]**, the
 `SELF_INTERSECTION_XFAIL` shape; like that list it does not gate MAGNITUDE **[Oct 5 docs sweep: #246 answered #213 (the list gating magnitude): X1 now holds every declared self-intersection row to its pair count exactly and its worst span within ±5e-5 mm, and XR1 holds the refused row's triangle count exactly (the xfail-magnitudes block near the top of this file). True when written; #302 item 6]**, and for the same
 reason. **THE THREE OBVIOUS ANSWERS WERE ALL REFUSED AND EACH IS WORTH NOT RE-PROPOSING:**
 raising the budget is a guard tuned to the thing it guards against (and 115 MiB is a file no
@@ -6915,7 +6948,7 @@ SLIDER STEP CLEAR OF A HOLE-COUNT EDGE** (18 holes up to 1.585, 20 from 1.586; t
 reshuffle is nearer than 1.14 / 2.38. **THE LAW LEAVING 1 EXPOSED A PRE-EXISTING DISAGREEMENT** between
 the builder's bar estimator (`infillWidthMm` on the metric field) and I1's on-object width: `ALL FORM
 MAX` keeps a 1.4799 mm hole against the 1.50 bar (1.4034 with the law ALONE moved), declared in
-`I1_XFAIL` both ways — the builder's estimator is the fix and is its own change. **The law at 0.30 also
+`I1_XFAIL` both ways **[Dec 15 audit: stale — `I1_XFAIL` is empty, 0 entries, since the fold limit (#424, `31b89e7`): the row's narrowest kept hole reads 1.5012 mm. The two estimators still disagree: `docs/bloom-written-figure-audit.md` §4 on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'I1_XFAIL'` and `node tools/bloom-infill-width-compare.mjs`]** — the builder's estimator is the fix and is its own change. **The law at 0.30 also
 puts `Math.pow` on every infilled row**, which gamma 1 skipped; X0 in the browser is the witness.
 **A DEFAULTS MOVE NEEDS ITS OWN BYTE INSTRUMENT**: `verify-bloom-surface-bytes` builds both trees from
 THIS tree's DEFAULTS and so reads every row "held" by construction; `node tools/verify-bloom-defaults-bytes.mjs
@@ -6981,7 +7014,7 @@ read 151° on sheet 2.40 — it fights the first hole's bead for the same 1.00 m
 ONE expression (#278's three arms, room = the 1.00 mm wall, so r = 0.45 on every treated point; the
 width arm at the tip); the buried end ramps from the step profile over `RIM_TAPER_MM` from the seam.
 Margin body turns 44.96° at the defaults against 90.00° before; four fold states declared in
-`MB1_XFAIL` by value. **Cost: infilled bloom 113,424 -> 118,480; `INFILL: x 40 x 3` 81.8% of budget;
+`MB1_XFAIL` by value. **Cost: infilled bloom 113,424 -> 118,480 **[Dec 15 audit: stale — reads 108,928 (109,104 after #300, `c170500`, the roundness; 108,928 after #422, `971155c`, the seam) on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'infilled default'`]**; `INFILL: x 40 x 3` 81.8% of budget;
 shipping default untouched.** 29 byte movers predeclared from the BASE record, every holder held.
 **The 1,872 triangles >60° off their face in print preview are `rimProfile`'s closed-form normal
 omitting the along-sweep term at the petal ENDS — pre-existing, plain petal, recorded, NOT fixed.**
@@ -7029,7 +7062,7 @@ infill-whorls session, Oct 19 — read `docs/bloom-infill-whorls-outcome.md` bef
   (0.0997 mm deep) and are gone too.
 - **Census:** every declaration first reproduced exactly on `169fd5b` (22 of 22). 17 entries REMOVED (every #286
   row, the 120-petal cost corner, CONTINUOUS, the sphere stem, the scoped mixed flower …), 4 re-recorded,
-  0 undeclared — 231 → 214. The pattern moves where the snap now fires: a few basal cells gain a hole.
+  0 undeclared — 231 → 214 **[Dec 15 audit: stale — `SELF_INTERSECTION_XFAIL` holds 210 entries; not attributed on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'SELF_INTERSECTION'`]**. The pattern moves where the snap now fires: a few basal cells gain a hole.
 - **Problem 2's premise was stale:** the outline-gated controls ALREADY follow the picked scope's mode
   (layer, pair, turn; owned and inherited). Panel route **(ai)** now holds it, with two mutants (TWENTY-SIX
   routes). I13 in the infill gate holds the seam (its mutant restores the raw station).
@@ -7292,7 +7325,7 @@ SHIPS OFF** (the umbel session, Oct 22 — Eva's rulings of Oct 21–22, the spi
 
 **THE MOPHEAD HYDRANGEA IS DISCOVERED, NOT BUILT — ~100–120 FLORETS FIT TODAY, THE FLOOD FILL CANNOT SEE
 ROOTING, AND THE STRUCTURE IS EVA'S** (Oct 24 — read `docs/bloom-hydrangea-discovery.md` before any mophead work).
-- **Floret cost (EXPORT = LIVE):** 4 petals x 3,062 + a 192 flat hub = **12,440 (120 fit 1.5 M)**; any pedicel
+- **Floret cost (EXPORT = LIVE):** 4 petals x 3,062 + a 192 flat hub = **12,440 (120 fit 1.5 M)** **[Dec 15 audit: stale — 12,440 stands; the cap is 2,000,000 (#483), so 160 fit, 139 on a pedicel, and the reduced lattices' 225 / 425 become 300 / 566 (floor of cap / count) on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'floret'`]**; any pedicel
   +1,916 (104 fit). Petal tip shape >= 2.50 ramps rows (18,264 at 2.5). The root law is inert at 20 mm petals.
 - **Reduced floret (patched copies, none chosen):** NV 6 + K 2 at NU 56 = 6,664 at the shipped outline chords
   (~225 fit); NU 28 NV 6 K 2 = 3,528 (~425 fit) at a 0.62 mm round apex. A floret-only row count must also pin
@@ -7322,9 +7355,9 @@ rulings on the hydrangea discovery; read `docs/bloom-mophead-outcome.md` before 
   the 35 × 16 petal (0.75x / 26 mm on a narrow 35 × 8 one). The head's 20 mm floor does not move.
 - **The reduced lattice** (6 columns, a 2-segment bead, rows at NU 56) is a DECLARED EXCEPTION to the edge-profile
   ruling and the fixed lattice, by branch from ONE call site: a 0.707 mm bead facet against PA12's ~0.35–0.4 mm (it
-  may print as a chamfer), sagitta 0.146 mm. 6,664 tris a sessile floret at the floor (225 fit), 8,580 on a pedicel.
+  may print as a chamfer), sagitta 0.146 mm. 6,664 tris a sessile floret at the floor (225 fit) **[Dec 15 audit: stale — 6,664 and 8,580 stand; at the 2,000,000 cap (#483) 300 fit on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'mophead floret'` (8,580) and floor(2,000,000 / 6,664)`]**, 8,580 on a pedicel.
 - **The clamp** prices a floret from the EMITTED unit and is exact: the clamp corner asks 3,105,930 and builds
-  1,297,914 (5 a ray). The export never refuses for it.
+  1,297,914 (5 a ray) **[Dec 15 audit: stale — the corner asks 3,129,354 and builds 1,837,914, 7 a ray (1,320,186 after #472, `a77b362`; 1,837,914 after #483, `07c2997`, the 2,000,000 cap) on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'mophead clamp'`]**. The export never refuses for it.
 - **UM5–UM9**: depth's two statements; the lattice read off the EMITTED rim (and every head petal on 10 / 4); the clamp
   exact against the bloom's own count; **every floret's root disc inside its sub-boss and every sub-boss on its ray, in
   the world frame — the flood fill cannot witness rooting here** (fused florets read one region); the floor restated.
@@ -7437,7 +7470,7 @@ the ray-tip comparison sheet; read `docs/bloom-umbel-hubs-outcome.md` §1 and §
   raceme's); **the hold is tested against the DRAWN CHORDS, not the law's curve** (a chord lies
   inside the arc — the geometry's `holds` and `umbelSwellingExpected` both); the two-floret umbel,
   the two-ray mopheads and the SPHERE-floret umbel are declared at 0 (the converging roots); the
-  refused texture-cap row re-records 1,873,730 → 1,873,538.
+  refused texture-cap row re-records 1,873,730 → 1,873,538 **[Dec 15 audit: stale — #483 (`07c2997`) redefined the row to a heavier state under the 2,000,000 cap; `EXPORT_REFUSED_XFAIL` holds 2,224,952, which XR1 holds in CI; read from the list, not built on `bec1e5f`; measured with `node tools/bloom-written-figures.mjs --only 'texture-cap'`]**.
 
 **ORGANIC VARIANCE, BUILD 1 OF 3 — THE SIZE FIELD IS A PER-SLOT FACTOR ON THE EMITTED AZIMUTH,
 AMOUNT 0 IS A NULL RECORD, AND THE TOLD FLAG SHIPS ON EVERY BUILD** (Eva's rulings §9 of
@@ -7559,7 +7592,7 @@ grid-bytes on the sphere stem, seam-bytes `--control` under `nib`) and two more 
 naming session's own re-records before it named them — `docs/bloom-gate-hygiene-outcome.md` §2. AND
 `measureWall` SEES THE FOOT NOW (as a SELF target only, never a query, never inside the seam window, so
 `wall` is unchanged by construction): the composed state reads 0.199 mm and curl 360 alone 0.676; 43 of
-513 combination cells moved, 145 -> 179 declared, seven verdicts flipped. BLOCK 44 KEPT (Eva, Oct 6) on the DIFFERENT-OWNER rule, not as cover: the triple's cell IS its control set, but it reads nearest approach in Node while the row reads the exported file's census in the browser, and `measureWall` was blind to this class until that PR. Curl 360 ALONE is now the wall instrument's `curl-max` row (0.676 mm), the single-control guard the ten pair/triple cells reaching it at their defaults point to. §1, §1c]**
+513 combination cells moved, 145 -> 179 declared **[Dec 15 audit: stale — the gate reads 856 cells (126 in triples) over 55 pairs + 5 triples, 302 under the bar, all declared on `bec1e5f`; measured with `node tools/bloom-combination-gate.mjs`]**, seven verdicts flipped. BLOCK 44 KEPT (Eva, Oct 6) on the DIFFERENT-OWNER rule, not as cover: the triple's cell IS its control set, but it reads nearest approach in Node while the row reads the exported file's census in the browser, and `measureWall` was blind to this class until that PR. Curl 360 ALONE is now the wall instrument's `curl-max` row (0.676 mm), the single-control guard the ten pair/triple cells reaching it at their defaults point to. §1, §1c]**
 
 **ORGANIC VARIANCE, BUILD 3 — SPACING IS A PITCH DENSITY WHOSE INTEGRAL MAPS THE AZIMUTH, AND IT
 NEVER BINDS AS A PROPERTY** (Eva's ruling on the settlement — read `docs/bloom-organic-variance-spacing-law.md`,
@@ -13199,12 +13232,59 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   stroke) ENDS the stroke at its last real sample; a pointercancel adds no sample (`cutActive` in hand-ink.js). **The
   x-height is a scoring input, never a layout variable**: `panelReport` measures the panel against Eva's working target
   (~135 mm, ~3 rows at 4 mm, judged at 4 mm) and the drill note says the numbers when it is short; nothing shrinks.
+- **`/hand#/diag` IS HOW THE HARDWARE TALKS BACK** (Dec 14): one page to open on each screen of the Duo and screenshot
+  (or "copy report"): pointer types and phases, pressure range and verdict, tilt, altitude/azimuth, the stored sample
+  rate beside the pointermove rate, coalesced per move, DPR, screen / window / visual viewport, safe-area insets,
+  orientation, the screen key and role (with buttons to MARK a screen outer / inner), every segment source (the JS
+  API, the media features, env(), legacy) with a map of canvas and fold band, the writing panel against its target,
+  and every screen's calibration. Its scribble box is the real `createSurface`, checked by `hand-diag.js`'s
+  `countVertices` (a wrapper on that canvas's own context, like the gate's counter): stored samples against drawn
+  vertices, point for point, curves counted. `hand-diag.js` may name curve methods — it catches them — while S4 keeps
+  hand.js and hand-ink.js from naming any. P31.
 - **No network calls for application data, logic or persistence; no backend** (Eva's wording, Dec 4). The two typefaces
   are SELF-HOSTED anyway so the page works on a train: Fraunces (one variable woff2) and IBM Plex Mono 400 / 500, latin
   subsets from @fontsource 5.3.0, OFL, in `assets/fonts/hand/` under the same family names `tokens.css` asks for. (The
   ruling named Playfair Display and Space Mono; the page has always used the site's Fraunces / IBM Plex Mono per
   DESIGN.md, so those are what is hosted.) P25 runs the page with every off-origin request refused, one mutant.
 
+- **THE CATALOGUE (`#/catalogue`, `hand-catalogue.js`, pure) is the diagnostic read of her own letters** (Dec 16; read
+  `docs/hand-catalogue-plan.md` before touching it). It splits every stored attempt and capture specimen into letters
+  with the scoring's own `segment`. A joined word is kept whole and counted. The L6 bake-off and the signature are kept
+  out. Each letter is measured with the engine's own readers (`READERS.shape`, `READERS.construction`, `overlayOf`, the
+  exported `heightsOf` / `slantOf`) on up to 60 instances, evenly spaced in time. Per letter it reports:
+  - rank by scatter (from 8 instances);
+  - the construction summary, and "built two ways";
+  - height, slant and width against the overall medians (an outlier needs robust z ≥ 2 AND 10% of height or 3° of slant);
+  - one form or more: average linkage, silhouette ≥ 0.5, every form ≥ 3 and ≥ 15%, from 12 instances;
+  - a predictor by permutation (previous / next letter, place, drill, day — the day is a drift, said as one);
+  - within-attempt / within-day / across-day scatter;
+  - readiness: 20 over 3 days, raised by the letter's own bootstrap SE and by a rare form.
+
+  Across letters it reports warm-up, fatigue, speed against quality, the paper comparison and the bake-off, all
+  rescored by the current engine. **The catalogue PROPOSES, never applies**: the median as "good", weights by
+  attempt-to-attempt repeatability. **Her data is in her browser**: the page's "copy report" and
+  `node tools/hand-catalogue.mjs <export.json> [--tz <zone>]` give the same text (P32 holds them word for word). The CLI
+  counts LOCAL days in `--tz`, else the export's own `timeZone` (exports carry it since Dec 16), else the machine's, and
+  says which: on a UTC machine her first evening read as two days. "Collapses at speed" is a match only with a knee at
+  or under her word speed. Gate: S27 (eleven mutants) and P32 (one).
+- **SCORING v4 (Eva, Dec 16, second ruling — "the last time the scale changes"): the "good" values are HER BEST
+  DECILE** (10th percentile) over her first 68 attempts, two figures: slant 2.5° (v3 5.1), x-height 0.12 (0.15),
+  baseline 0.061 (0.092), shape 0.13 (0.16), spacing 0.025 (0.14; rests on n 15). Her median attempt scores 62 (v3 80).
+  `GOOD_V3` / `GOOD_V2` keep the old; the WEIGHTS did not move. **Re-anchoring as she improves is a deliberate bump,
+  never automatic** (the catalogue PROPOSES her best decile; nothing applies it). S7 restates the ruled values
+  (`targets-moved-off-the-ruling`). The isolation checks size each distortion in v2's units of "good" scaled to the
+  current one (`gscale` / `gname`); S12's slant isolation no longer holds spacing (a word's slant moves its letters'
+  centres, which spacing's 0.025 reads — k's precedent). v3 (the medians) is history: its pins stay.
+- **READING: each scoring version names the measurement DEFINITION it reads** (`READING_OF`, `READING_VERSION` in
+  hand-score.js; v2–v4 share reading 2). A bump that only moves a target or a weight keeps the reading; one that changes
+  a reader starts a new one. S7 holds every pinned raw value equal across versions that share a reading (342 pairs);
+  `a-target-bump-starts-a-new-reading` is its mutant. **Add the new version to `READING_OF` with every bump.**
+- **THE PROGRESS PAGE LEADS WITH RAW MEASUREMENTS** (`weeklyMeasures`, `measureChartSvg`): shape scatter, slant
+  spread (°), x-height spread (CV), baseline drift (xh), spacing (CV), signature duration (CV), each in its own unit,
+  lower is better, the current target a labelled dashed line, segmented by READING (so a target change never breaks
+  the line), a break and a seam only where the way of measuring changed. Score charts follow, per version, unchanged.
+  Construction has no raw measurement (a count of builds): scores only. S15 / P21 / P27, four mutants. The pass mark
+  stays 60 (Eva: set it later from the v4 distribution).
 ## `/knitting-machines` — Field Notes No. 10, "Needle by Needle" (pointer only)
 
 How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`, `knitting-machines.js` for sections

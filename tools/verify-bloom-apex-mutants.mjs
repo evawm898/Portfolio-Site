@@ -36,6 +36,7 @@
    project's own rule, and hole 5 of the smoke gate says to re-run this table
    whenever a family is added. */
 import fs from 'node:fs';
+import { flushAndExit } from './bloom-exit.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -2623,6 +2624,21 @@ const MUTANTS = [
       const given = (G) => { const f = compoundFacts(G, LOB_WIT); if (f.threw) throw new Error(f.threw); const t = f.rep.serration.tipNeck; return t ? t.pairsGiven : -1; };
       let gm, gc; try { gm = given(M); gc = given(C); } catch (e) { return `the witness threw: ${e.message}`; }
       return (gm === 1 && gc === 2) ? null : `the mutant gives ${gm} pair(s) up against the clean tree's ${gc} on the lobed defaults — the behaviour did not move`; } },
+  /* THE WALK SKIPS A DEEPER NOTCH AND LEAVES IT OUT OF THE RECORD (Dec 15, the
+     follow-up #621 named): since the bundle's fix LF35 trusts the record's
+     list of TESTED notches below the tip-most one, so the defect that could
+     hide is a walk that stops testing after its first give-up and says nothing
+     — the 0.702 notch then stands uncut-through AND unrecorded. LF35's clause
+     "every cut period past the widest point is one the walk tested" reads the
+     cut periods off the DRAWN rows, so the skipped notch is a cut period the
+     record does not hold. */
+  { id: 'the-walk-skips-a-deeper-notch-and-does-not-record-it', why: "after its first give-up the walk neither tests nor records the pairs below: the mum's 0.702 notch (67 % to the midrib) is kept and the record lists one tested pair — a record that agrees with itself about a walk that did not happen",
+    find: "        const { us, a, b, frac, atU } = fracOf(p);\n        const neck = frac > bar;",
+    into: "        if (given.length) continue;\n        const { us, a, b, frac, atU } = fracOf(p);\n        const neck = frac > bar;", names: ['LF35'],
+    witness: (M, C) => {
+      const rd = (G) => { const f = compoundFacts(G, LOB_WIT); if (f.threw) throw new Error(f.threw); const t = f.rep.serration.tipNeck; return t ? [t.pairsGiven, t.tested.length] : [-1, -1]; };
+      let gm, gc; try { gm = rd(M); gc = rd(C); } catch (e) { return `the witness threw: ${e.message}`; }
+      return (gm[0] === 1 && gm[1] === 1 && gc[0] === 2 && gc[1] > 2) ? null : `the mutant gives ${gm[0]} pair(s) up over ${gm[1]} tested against the clean tree's ${gc[0]} over ${gc[1]} on the lobed defaults — the behaviour did not move`; } },
   /* S5b — WHERE THE NIB'S ROWS COME FROM. Each reverts one blade type to
      S5's whole-blade re-spread, so every station of the lobe window (or of
      the simple blade above its beaded base) moves by a fraction of a gap —
@@ -4656,8 +4672,8 @@ function censusFor(k, n, ids, select = shardOf) {
   const RECONCILE = (process.argv.find((a) => a.startsWith('--reconcile=')) || '').split('=')[1];
   if (RECONCILE || process.argv.includes('--census-control')) {
     const n = +nArg;
-    if (!Number.isInteger(n) || n < 1) { console.log(`--shards=N is required (a positive integer), got "${nArg}"`); process.exit(1); }
-    if (new Set(ids).size !== ids.length) { console.log('the table has duplicate mutant ids — a census keyed on them is ambiguous'); process.exit(1); }
+    if (!Number.isInteger(n) || n < 1) { console.log(`--shards=N is required (a positive integer), got "${nArg}"`); await flushAndExit(1); }
+    if (new Set(ids).size !== ids.length) { console.log('the table has duplicate mutant ids — a census keyed on them is ambiguous'); await flushAndExit(1); }
     if (RECONCILE) {
       const files = fs.existsSync(RECONCILE) ? fs.readdirSync(RECONCILE).filter((f) => f.endsWith('.json')).sort() : [];
       const censuses = files.map((f) => JSON.parse(fs.readFileSync(path.join(RECONCILE, f), 'utf8')));
@@ -4666,7 +4682,7 @@ function censusFor(k, n, ids, select = shardOf) {
       for (const b of bad) console.log(`  *** ${b}`);
       console.log(bad.length ? `\nSHARD CENSUS: FAILED — ${bad.length} finding(s) over ${censuses.length} census file(s)`
                              : `\nSHARD CENSUS: every one of the ${ids.length} mutants was reached by exactly one of the ${n} shards`);
-      process.exit(bad.length ? 1 : 0);
+      await flushAndExit(bad.length ? 1 : 0);
     }
     /* THE MUST-FAIL. Each break is a copy of the unbroken set. */
     const base = () => Array.from({ length: n }, (_, k) => censusFor(k, n, ids));
@@ -4695,7 +4711,7 @@ function censusFor(k, n, ids, select = shardOf) {
     console.log(`  per-shard mutant counts at ${n} shards: ${sizes.join(' ')} (max ${Math.max(...sizes)})`);
     console.log(ok ? `\nCENSUS CONTROL: the reconciliation passes the unbroken set and FAILS on every one of ${legs.length - 1} breaks`
                    : '\nCENSUS CONTROL: FAILED');
-    process.exit(ok ? 0 : 1);
+    await flushAndExit(ok ? 0 : 1);
   }
 }
 
@@ -4836,12 +4852,12 @@ async function famsOn(rows) {
   const stale = MUTANTS.map((mu) => [mu.id, SRC.split(mu.find).length - 1]).filter(([, n]) => n !== 1);
   console.log(`ANCHORS: ${MUTANTS.length} mutants, ${MUTANTS.length - stale.length} matching their find-string exactly once`);
   for (const [id, n] of stale) console.log(`  *** ${id}: anchor matches ${n}x — disarmed`);
-  if (stale.length) { await browser.close(); server.close(); console.log('\nAPEX MUTANT TABLE: FAILED (disarmed anchors)'); process.exit(1); }
+  if (stale.length) { await browser.close(); server.close(); console.log('\nAPEX MUTANT TABLE: FAILED (disarmed anchors)'); await flushAndExit(1); }
   /* `--anchors`: the pre-check alone, on every push that touches the geometry
      or the harness (the gate-coverage session) — seconds, no mutant run. A
      refactor that moves a mutant's find-string is caught the day it lands
      rather than on the next sweep. */
-  if (process.argv.includes('--anchors')) { await browser.close(); server.close(); console.log(`\nANCHORS ONLY: every one of the ${MUTANTS.length} mutants matches its find-string exactly once; no mutant was run.`); process.exit(0); }
+  if (process.argv.includes('--anchors')) { await browser.close(); server.close(); console.log(`\nANCHORS ONLY: every one of the ${MUTANTS.length} mutants matches its find-string exactly once; no mutant was run.`); await flushAndExit(0); }
 }
 
 /* `--only=<id>[,<id>...]` runs a subset. A full sweep is every mutant over
@@ -4859,14 +4875,14 @@ let SELECTED = ONLY ? ONLY.split(',').map((x) => x.trim()).filter(Boolean) : nul
 const SHARD_ARG = (process.argv.find((a) => a.startsWith('--shard=')) || '').split('=')[1];
 if (SHARD_ARG) {
   const m = /^(\d+)\/(\d+)$/.exec(SHARD_ARG);
-  if (!m || +m[2] < 1 || +m[1] >= +m[2]) { await browser.close(); server.close(); console.log(`--shard wants k/n with 0 <= k < n, got "${SHARD_ARG}"`); process.exit(1); }
-  if (SELECTED) { await browser.close(); server.close(); console.log('--shard and --only do not combine'); process.exit(1); }
+  if (!m || +m[2] < 1 || +m[1] >= +m[2]) { await browser.close(); server.close(); console.log(`--shard wants k/n with 0 <= k < n, got "${SHARD_ARG}"`); await flushAndExit(1); }
+  if (SELECTED) { await browser.close(); server.close(); console.log('--shard and --only do not combine'); await flushAndExit(1); }
   SELECTED = MUTANTS.filter((mu, i) => shardOf(i, +m[2]) === +m[1]).map((mu) => mu.id);
   console.log(`SHARD ${m[1]}/${m[2]}: ${SELECTED.length} of ${MUTANTS.length} mutants (by table index)`);
 }
 if (SELECTED) {
   const unknown = SELECTED.filter((id) => !MUTANTS.some((m) => m.id === id));
-  if (unknown.length) { await browser.close(); server.close(); console.log(`--only names no such mutant: ${unknown.join(', ')}`); process.exit(1); }
+  if (unknown.length) { await browser.close(); server.close(); console.log(`--only names no such mutant: ${unknown.join(', ')}`); await flushAndExit(1); }
 }
 
 /* `--witnesses-only` (S4b): every selected mutant's WITNESS on the mutated
@@ -4884,7 +4900,7 @@ const WITNESS_ONLY = process.argv.includes('--witnesses-only');
 const ROWS_ARG = (process.argv.find((a) => a.startsWith('--rows=')) || '').slice('--rows='.length);
 const RUN_ROWS = ROWS_ARG ? ROWS.filter((r) => new RegExp(ROWS_ARG).test(r.label)) : ROWS;
 if (ROWS_ARG) {
-  if (!RUN_ROWS.length) { await browser.close(); server.close(); console.log(`--rows=${ROWS_ARG} matches no row`); process.exit(1); }
+  if (!RUN_ROWS.length) { await browser.close(); server.close(); console.log(`--rows=${ROWS_ARG} matches no row`); await flushAndExit(1); }
   console.log(`ROW SUBSET: ${RUN_ROWS.length} of ${ROWS.length} rows (--rows=${ROWS_ARG}) — not a pass of this table`);
 }
 /* A ROW MAY BE SCOPED TO THE MUTANTS IT EXISTS FOR, AND A MUTANT TO ITS ROWS
@@ -4923,8 +4939,8 @@ const NEUTER = (process.argv.find((a) => a.startsWith('--neuter=')) || '').split
    that includes the thing it exists to doubt (the fifth durable rule). It runs
    the neutered mutant alone now (`--only=<id> --neuter=<id>`), and passes only
    if THAT mutant's witness reported. */
-if (NEUTER && !MUTANTS.some((m) => m.id === NEUTER)) { await browser.close(); server.close(); console.log(`--neuter names no such mutant: ${NEUTER}`); process.exit(1); }
-if (NEUTER && SELECTED && !SELECTED.includes(NEUTER)) { await browser.close(); server.close(); console.log(`--neuter=${NEUTER} is not in the --only subset, so it would never run`); process.exit(1); }
+if (NEUTER && !MUTANTS.some((m) => m.id === NEUTER)) { await browser.close(); server.close(); console.log(`--neuter names no such mutant: ${NEUTER}`); await flushAndExit(1); }
+if (NEUTER && SELECTED && !SELECTED.includes(NEUTER)) { await browser.close(); server.close(); console.log(`--neuter=${NEUTER} is not in the --only subset, so it would never run`); await flushAndExit(1); }
 let neuterReported = false;
 REGISTRY_DEFAULTS = (await import(pathToFileURL(path.join(ROOT, 'bloom-registry.js')).href)).DEFAULTS;
 const CLEAN = await mutatedModule('__clean', SRC);
@@ -4962,7 +4978,7 @@ await browser.close(); server.close();
   const CENSUS = (process.argv.find((a) => a.startsWith('--census=')) || '').split('=')[1];
   if (CENSUS) {
     const sm = /^(\d+)\/(\d+)$/.exec(SHARD_ARG || '');
-    if (!sm) { console.log('--census needs --shard=k/n'); process.exit(1); }
+    if (!sm) { console.log('--census needs --shard=k/n'); await flushAndExit(1); }
     const ids = MUTANTS.map((m) => m.id);
     fs.mkdirSync(path.dirname(path.resolve(CENSUS)), { recursive: true });
     fs.writeFileSync(CENSUS, JSON.stringify({ version: CENSUS_VERSION, shard: { k: +sm[1], n: +sm[2] }, table: { count: ids.length, hash: tableHash(ids) },
@@ -4972,18 +4988,18 @@ await browser.close(); server.close();
 }
 if (WITNESS_ONLY) {
   console.log(fail ? '\nWITNESSES ONLY: FAILED — a selected mutant did not move its behaviour' : '\nWITNESSES ONLY: every selected mutant moved its behaviour. NO FAMILY WAS ASKED — this is not a pass of the mutant table.');
-  process.exit(fail ? 1 : 0);
+  await flushAndExit(fail ? 1 : 0);
 }
 if (NEUTER) {
   console.log(neuterReported ? `\nguard check: the sweep REPORTED the neutered mutant "${NEUTER}" — its witness clause fires.`
                              : `\nguard check: FAIL — "${NEUTER}" was neutered and its witness stayed silent${fail ? ' (something ELSE in the run failed, which is not this control)' : ''}.`);
-  process.exit(neuterReported ? 0 : 1);
+  await flushAndExit(neuterReported ? 0 : 1);
 }
 if (ROWS_ARG) console.log(`\nROW SUBSET: these results are over ${RUN_ROWS.length} of ${ROWS.length} rows only — a family silent here may fire on a row not run.`);
 if (SELECTED) {
   console.log(fail ? `\nAPEX MUTANT TABLE (SUBSET of ${SELECTED.length}/${MUTANTS.length}): FAILED`
                    : `\nAPEX MUTANT TABLE (SUBSET of ${SELECTED.length}/${MUTANTS.length}): each selected family fires on a mutation that names it, and is silent on the clean tree. THIS IS NOT A SWEEP — ${MUTANTS.length - SELECTED.length} mutants were not run.`);
-  process.exit(fail ? 1 : 0);
+  await flushAndExit(fail ? 1 : 0);
 }
 console.log(fail ? '\nAPEX MUTANT TABLE: FAILED' : '\nAPEX MUTANT TABLE: every family fires on a mutation that names it, and is silent on the clean tree');
-process.exit(fail ? 1 : 0);
+await flushAndExit(fail ? 1 : 0);

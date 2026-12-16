@@ -84,6 +84,7 @@
    =================================================================== */
 
 import fs from 'node:fs';
+import { flushAndExit } from './bloom-exit.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -1241,10 +1242,11 @@ async function maskControl() {
 
 if (IS_MAIN) {
   if (process.argv.includes('--mask-control')) {
-    process.exit(await maskControl());
+    await flushAndExit(await maskControl());
   } else if (process.argv.includes('--controls')) {
     const { fails } = await sweepControls({});
-    process.exit(fails.length ? 1 : 0);
+    console.log(fails.length ? `\nwall thickness --controls: FAIL — ${fails.length} finding(s), listed above` : '\nwall thickness --controls: PASS');
+    await flushAndExit(fails.length ? 1 : 0);
   } else if (process.argv.includes('--negative-control')) {
     /* `--disarm=<id>` breaks ONE mutant's anchor on purpose and requires the
        run to report it. A positive control on the positive control: without
@@ -1300,12 +1302,15 @@ if (IS_MAIN) {
       const what = d ? `disarmed ("${d}", stale anchor)` : `neutered ("${nu}", edit applies but changes nothing)`;
       console.log(bad ? `\nguard check: the sweep REPORTED the ${what} mutant — the guard fires.`
                       : `\nguard check: FAIL — the ${what} mutant was not reported and the sweep stayed green.`);
-      process.exit(bad ? 0 : 1);
+      await flushAndExit(bad ? 0 : 1);
     }
     console.log(bad ? `\nnegative control: FAIL — ${bad} mutant(s) did not behave` : '\nnegative control: all mutants behaved.');
-    process.exit(bad ? 1 : 0);
+    await flushAndExit(bad ? 1 : 0);
   } else {
     const { fails } = await verify({});
-    process.exit(fails.length ? 1 : 0);
+    /* the verdict, as the LAST line: on a failure the findings above went to
+       stderr and nothing on stdout said how the run ended */
+    console.log(fails.length ? `\nwall thickness: FAIL — ${fails.length} finding(s), listed above` : '\nwall thickness: PASS');
+    await flushAndExit(fails.length ? 1 : 0);
   }
 }

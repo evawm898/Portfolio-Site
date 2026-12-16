@@ -166,6 +166,7 @@
    against another checkout and reports what it scores there.
    =================================================================== */
 import { pathToFileURL } from 'node:url';
+import { flushAndExit } from './bloom-exit.mjs';
 import path from 'node:path';
 /* ONE OWNER OF THE SLOT PAYLOAD — buildWhorlInto's own callback, never a
    synthesised `{ index, azimuth, ... }`; the helper lives in
@@ -604,6 +605,6 @@ if (bad.length) {
   const expected = (b) => /^clause A[1234]:/.test(b) || b.startsWith('VACUOUS: clause A');
   console.log(`\n${CONTROL ? 'CONTROL RESULT' : 'FAIL'} — ${bad.length} finding(s):`);
   for (const b of bad) console.log('  ' + b);
-  process.exit(CONTROL && bad.every(expected) ? 0 : 1);
+  await flushAndExit(CONTROL && bad.every(expected) ? 0 : 1);
 }
 console.log('\nPASS — the evaluator is the builder\'s own surface at every station, its silhouette is on the mesh, and it is continuous between them.');
