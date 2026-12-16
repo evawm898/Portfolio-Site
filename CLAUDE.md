@@ -13208,6 +13208,7 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   samples, `pressureInferred`); the full backup stays verbatim. S24 proves the scoring engine never reads pressure (114
   fixtures rescored with it random / 0 / 1). Never write "240 Hz" — that is an iPad figure; S24's fixture answers 200
   so an assumed 240 cannot pass by luck.
+- **[Dec 16: SUPERSEDED — NOTHING BLOCKS WRITING ON DEVICE DETECTION (Eva). The drill gate, the outer-screen refusal and the two modes' refusals are gone; orientation is a dismissible hint; every attempt and specimen records its `config`. Read `docs/hand-no-hard-block-plan.md`. The canvas is still one segment where segments are reported; the next two bullets describe the tree before this.]**
 - **THE FOLD NEVER CROSSES A RULED LINE** (Dec 14; `docs/hand-device-plan.md` item 2, `hand-device.js`'s screen block).
   Writing views are LANDSCAPE ONLY (`drillGate`: upright is refused with a prompt to turn the phone — a page cannot
   lock orientation on iOS). The canvas is exactly ONE viewport segment (`readSegments` tries `window.viewport.segments`,

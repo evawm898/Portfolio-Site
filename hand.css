@@ -167,14 +167,9 @@ html.hd-split .hd-surface {
   position: fixed; flex: none;
   left: var(--surf-x); top: var(--surf-y); width: var(--surf-w); height: var(--surf-h);
 }
-.hd-gate {
-  position: fixed; inset: 0; z-index: 20; background: var(--color-ground);
-  display: flex; align-items: center; justify-content: center;
-  padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
-}
-.hd-gate-box { max-width: 46ch; }
-.hd-gate-box h2 { margin: 0 0 8px; }
-.hd-gate-box .hd-sub { margin: 0 0 16px; font-size: 13px; }
+/* the one note that may appear over a short line: never a gate, dismissible, stays dismissed */
+.hd-hint { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font-size: 13px; color: var(--hd-dim); }
+.hd-hint[hidden] { display: none; }
 .hd-notice--plain { display: block; color: var(--hd-ink); }
 .hd-today { color: var(--hd-ink); font-size: 13px; }
 .hd-today a { text-decoration: none; display: block; box-sizing: border-box; min-height: 44px; padding: 14px 0; } /* a whole-line link is a control, not inline text: a 44 px target (site-mobile M3) */

@@ -136,6 +136,7 @@
         <button class="hd-btn" id="keyDone" type="button">got it</button>
       </div>
     </div>
+    <p class="hd-hint" id="turnHint" hidden><span>Turning sideways gives you a longer line.</span> <button class="hd-btn" id="turnHintClose" type="button">dismiss</button></p>
     <div class="hd-surface" id="surfaceHost"></div>
     <p class="hd-input-note" id="inputNote" hidden></p>
     </div>
@@ -291,18 +292,6 @@
     </div>
   </section>
 
-  <!-- what stands between the hand and the canvas (or the feedback view): folded, upright, a zoom, an uncalibrated screen -->
-  <div class="hd-gate" id="drillGate" role="alertdialog" aria-labelledby="gateTitle" hidden>
-    <div class="hd-gate-box">
-      <h2 id="gateTitle"></h2>
-      <p class="hd-sub" id="gateText"></p>
-      <div class="hd-row">
-        <button class="hd-btn hd-btn--primary" id="gateCal" type="button">calibrate this screen</button>
-        <button class="hd-btn" id="gateAnyway" type="button">write anyway (sizes are a guess)</button>
-        <a class="hd-btn" id="gateBack" href="#/">back</a>
-        <a class="hd-btn" id="gateHome" href="#/" hidden>today &amp; progress</a>
-      </div>
-    </div>
 
 </div>
 <script type="module" src="hand.js"></script>
