@@ -1,11 +1,15 @@
-# Bloom run — Dec 16 (live ledger, becomes the morning report)
+# Bloom run — Dec 16 (morning report)
+
+**Both items are merged.** Item 1, the layer-ring follow-up, is #640 (`8f5e0a9`). Item 2, the page health audit, is #644 (`f3e7b4c`).
+Byte moves: #640 moves 4 rows against main, all declared, with the byte gate reading PASS. #644 moves none: its byte-gate
+partition is main's to the row. Eight questions for Eva are below. Nothing was parked, and no branch was deleted.
 
 **Resume instruction for a cold session:** fetch origin, read THIS file on `claude/ledger-dec-16`, continue from
 the first item whose status isn't MERGED or PARKED, following its NEXT ACTION. Trust the remote over this file
 where they disagree; never repeat a push or merge without checking the remote first.
 
 - Run started 2026-12-16 11:10 UTC. Base: `67ad481` (contains `67ad481` and `6318bcb` #633).
-- Pending resume wake-up: `trig_01P7GH8qMKKE5he5xTWsxUjU`, fires 21:26 UTC Dec 16 (re-armed 16:10; the first, `trig_01K8ctpb3VnQqGfYoiDPMeSB`, was deleted before it fired). Re-arm after each resume; cancel at the end.
+- Resume wake-ups: `trig_01K8ctpb3VnQqGfYoiDPMeSB` was deleted before it fired. `trig_01P7GH8qMKKE5he5xTWsxUjU` was deleted at the end of the run. None is pending.
 - No sub-agents, no parallel worktrees (Eva's rule for this run).
 
 ## Queue
@@ -13,13 +17,14 @@ where they disagree; never repeat a push or merge without checking the remote fi
 | # | item | status | branch | PR | last head | NEXT ACTION |
 |---|------|--------|--------|----|-----------|-------------|
 | 1 | Layer ring follow-up (owned rings pushed, gap, #106/#108 closed) | MERGED 8f5e0a9 | claude/layer-ring-follow-up | #640 | 7ad4559 | none (branch safe to delete) |
-| 2 | Page health audit | OPEN, CI running (push 1 of 2 used) | claude/page-health-audit | #644 | 75f8a95 | poll CI on 75f8a95; green + byte-gate PASS (no move predicted) + main unmoved/checked -> merge; red -> diagnose, one fix push |
+| 2 | Page health audit (tool, two read-out defects fixed, proposals) | MERGED f3e7b4c | claude/page-health-audit | #644 | 75f8a95 | none (branch safe to delete) |
 
 ## Byte moves
 
 | PR | what moves | declaration |
 |----|-----------|-------------|
 | #640 (item 1) | Against main: 4 rows, both modes (`the range's maximum`, `hub growth 1.30`, `hub growth on a dome`, `asked PAST the range`) — the grower moves out 1.60 mm by the gap. Against the phase96 base: the same 6 rows as #633. Triangle counts unchanged. | `FROZEN_BYTE_MOVERS.phase96` new entry `ring-push-owned-gap` (predicts 1656 1657 1658 1662 from the base tree's records). CI on 7ad4559: "PASS — every one of the 1685 rows of phase96 built bit-identical to its base, or moved as declared." |
+| #644 (item 2) | Nothing. The fixes are read-out text only (bloom-registry.js `fmt`, bloom.js's SHARED NODE line). | None needed. CI on 75f8a95 printed "partition: 51 moved (51 declared), 1634 held", the same line as main's own run on 8f5e0a9, then "PASS — every one of the 1685 rows of phase96 built bit-identical to its base, or moved as declared." |
 
 ## Morning questions
 
@@ -40,7 +45,7 @@ From item 2 (doc `docs/bloom-page-health-audit.md`):
 ## Branches safe to delete (nothing deleted)
 
 - `claude/layer-ring-follow-up` (merged as 8f5e0a9).
-- `claude/page-health-audit` (once #644 merges).
+- `claude/page-health-audit` (merged as f3e7b4c).
 - `claude/ledger-dec-16` (once this ledger PR merges).
 - From Dec 15, still listed there: `claude/photo-runbook`, `claude/layer-ring-floor-push`, `claude/tool-hygiene-flush`, `claude/written-figure-audit`, `claude/overnight-ledger-dec-15`.
 - NOT safe: `claude/print-coupon-v2`, `claude/hydrangea-branching-discovery` (Dec 15's parked, unreviewed work).
@@ -67,3 +72,6 @@ From item 2 (doc `docs/bloom-page-health-audit.md`):
 - 15:56 **item 1 MERGED as 8f5e0a9** (#640). Merged tree = my local merge of 7ad4559 into 9764db0 (same tree hash).
 - 16:10 item 2: reviewed WIP kept the umbel-knot NaN fix; the ray-tip change reverted (not a defect). Brought the branch forward WITHOUT a force-push: merged main into 730f929, then the reviewed tree on top (tree identical to a rebase). Audit no-sweep pass PASS and --negative-control 5/5 on the final tree. Pushed 75f8a95 (fast-forward), PR #644 opened (draft), auto-subscription removed.
 - 18:07 #644 CI on 75f8a95: 25 green, 12 running, 0 red (runners were shared with main's post-merge runs for #640 from 16:10 to about 16:45).
+- 19:25 #644 CI on 75f8a95: all green (39 checks + 3 neutral Netlify). Byte gate partition identical to main's (51/51 declared, 1634 held), PASS read. main had moved to bee304e (#643, /hand only): no file shared with #644.
+- 19:30 **item 2 MERGED as f3e7b4c** (#644). Checked file by file: f3e7b4c differs from bee304e in exactly #644's five files, each identical to the branch head.
+- 19:35 morning report: this ledger opened as a docs-only PR; wake-up deleted.
