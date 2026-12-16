@@ -104,6 +104,12 @@
          tablet mode (the feedback view with it); the writing panel is reported
          against its working target (~135 mm wide, ~3 rows at 4 mm) and the
          report never moves the x-height
+     S28 spacing out of the headline (scoring v5, Eva Dec 16): the headline is the
+         other five metrics, renormalised proportionally, on every pinned drill;
+         spacing is still measured; the bar (60 attempts over 3+ days) and the
+         evidence behind spacing's target (15, one day) are restated here, and
+         spacing is in the headline only if the evidence meets the bar; the
+         progress page says "not yet calibrated (n=15)" where it charted zeros
      S27 the catalogue (hand-catalogue.js): letters from the scoring's own
          segmentation (a joined word kept whole and counted, the bake-off and
          the signature kept out); the scatter is the shape reader's own answer;
@@ -602,8 +608,8 @@ async function partSeven(S, Lmod, ST) {
     JSON.stringify({ good: S.GOOD, v3: S.GOOD_V3, weights: S.WEIGHTS }));
   // READING: every version names its measurement definition; v2–v4 share one (restated: v3 and v4 moved targets only)
   const RO = S.READING_OF || {};
-  check(`S7 every scoring version 0–${V} names the reading it measures with, and v2, v3 and v4 share one`,
-    Array.from({ length: V + 1 }, (_, i) => i).every((i) => Number.isInteger(RO[i])) && RO[2] === RO[3] && RO[3] === RO[4] && RO[1] !== RO[2] && S.READING_VERSION === RO[V],
+  check(`S7 every scoring version 0–${V} names the reading it measures with, and v2, v3, v4 and v5 share one`,
+    Array.from({ length: V + 1 }, (_, i) => i).every((i) => Number.isInteger(RO[i])) && RO[2] === RO[3] && RO[3] === RO[4] && RO[4] === RO[5] && RO[1] !== RO[2] && S.READING_VERSION === RO[V],
     JSON.stringify(RO));
   // …and the pins say so: versions that share a reading return the same raw measurements on every pinned drill
   const diffs = []; let compared = 0;
@@ -619,6 +625,32 @@ async function partSeven(S, Lmod, ST) {
     }
   }
   check(`S7 versions that share a reading measure identically on every pinned drill (${compared} pairs compared)`, compared >= 200 && diffs.length === 0, diffs.slice(0, 4).join(', '));
+  // S28 (v5, Eva Dec 16): spacing is measured but not in the headline until 60 attempts over 3+ days.
+  // Everything here is restated: the bar, the evidence behind spacing's target, the weights and the headline.
+  const RULED_BAR = { attempts: 60, days: 3 };
+  const RULED_EVIDENCE = { spacing: { attempts: 15, days: 1 } };
+  const meets = (e) => e.attempts >= RULED_BAR.attempts && e.days >= RULED_BAR.days;
+  check('S28 scoring v5 or later', V >= 5, String(V));
+  check('S28 the threshold is the ruled one (60 attempts over 3 or more days, restated here)',
+    S.CALIBRATION_MIN && S.CALIBRATION_MIN.attempts === RULED_BAR.attempts && S.CALIBRATION_MIN.days === RULED_BAR.days, JSON.stringify(S.CALIBRATION_MIN));
+  check('S28 the evidence behind spacing\'s target is what it was cut from (15 attempts, one day); raising it is a deliberate version bump',
+    S.HEADLINE_GATE && S.HEADLINE_GATE.spacing && S.HEADLINE_GATE.spacing.attempts === RULED_EVIDENCE.spacing.attempts && S.HEADLINE_GATE.spacing.days === RULED_EVIDENCE.spacing.days &&
+    Object.keys(S.HEADLINE_GATE).join() === 'spacing', JSON.stringify(S.HEADLINE_GATE));
+  const inHeadline = 'spacing' in (S.HEADLINE_WEIGHTS || {});
+  check('S28 spacing is in the headline weights only if its evidence meets the bar (the implication, both directions)',
+    inHeadline === meets(S.HEADLINE_GATE.spacing) && (!inHeadline || meets(S.HEADLINE_GATE.spacing)), `in ${inHeadline}, evidence ${JSON.stringify(S.HEADLINE_GATE.spacing)}`);
+  const rest = Object.entries(RULED_W).filter(([k]) => k !== 'spacing'), restSum = rest.reduce((a, [, w]) => a + w, 0);
+  check('S28 the other five are reweighted proportionally (each is its v2 weight over their sum)',
+    Object.keys(S.HEADLINE_WEIGHTS).length === 5 && rest.every(([k, w]) => Math.abs(S.HEADLINE_WEIGHTS[k] - w / restSum) < 1e-12) && Math.abs(Object.values(S.HEADLINE_WEIGHTS).reduce((a, b) => a + b, 0) - 1) < 1e-12, JSON.stringify(S.HEADLINE_WEIGHTS));
+  // the headline of every pinned (non-signature) drill is the five metrics' mean, restated from the metric scores the engine returned
+  const headOf = (m, withSpacing) => { let w = 0, t = 0; for (const [k, wt] of Object.entries(RULED_W)) { if (k === 'spacing' && !withSpacing) continue; const sc = m[k] && m[k][0]; if (sc == null) continue; w += wt; t += wt * sc; } return w > 0 ? Math.round(t / w) : null; };
+  const recs = Object.entries(now).filter(([, c]) => c.metrics.construction);
+  const wrongHead = recs.filter(([, c]) => c.headline !== headOf(c.metrics, false));
+  const measured = recs.filter(([, c]) => c.metrics.spacing && c.metrics.spacing[0] != null);
+  const wouldMove = measured.filter(([, c]) => headOf(c.metrics, true) !== headOf(c.metrics, false));
+  check(`S28 the headline is the other five metrics, renormalised, on every pinned drill (${recs.length} drills)`, recs.length >= 100 && wrongHead.length === 0, wrongHead.slice(0, 3).map(([k, c]) => `${k} ${c.headline} vs ${headOf(c.metrics, false)}`).join(' | '));
+  check(`S28 spacing is still measured and scored where it applies (${measured.length} drills), and including it would have moved the headline on ${wouldMove.length} of them, so the check is not vacuous`,
+    measured.length >= 10 && wouldMove.length >= 3, `${measured.length} measured, ${wouldMove.length} would move`);
   // progress, kept per version
   const mk = (id, v, h, at) => ({ id, drillKey: 'L1/l', createdAt: at, scores: { headline: h, metrics: {} }, ...(v == null ? {} : { scoringVersion: v }) });
   const p = ST.rebuildProgress([mk('a', null, 99, 1), mk('b', 1, 71, 2), mk('c', 1, 80, 3), mk('d', 0, 95, 4)], 1);
@@ -1302,6 +1334,16 @@ function partFifteen(PG) {
   check('S15 the measurement chart is one line in its own unit, lower is better, with the target as a labelled dashed line and no seam for a re-score that did not re-measure',
     (msvg.match(/<path[^>]*data-reading=/g) || []).length === 1 && !/data-break=/.test(msvg) && !/data-seam=/.test(msvg) && /data-target="0.13"/.test(msvg) &&
     /target \(scoring v4\) 13%/.test(msvg) && /lower is better/.test(msvg) && /data-tick="0"[^>]*>0</.test(msvg) && /data-tick="0.25"[^>]*>25%</.test(msvg), msvg.slice(0, 160));
+  // spacing, not yet calibrated (v5): charted, never as a run of zeros; its target is the label
+  const SP = (id, d) => ({ id, drillKey: 'L2/word', createdAt: at(d), scoringVersion: 5, scores: { headline: 80, metrics: { shape: { score: 80, value: 0.1 }, spacing: { score: 0, value: 0.2 } } } });
+  const sp = [SP('s1', 1), SP('s2', 2)];
+  const spS = PG.weeklySeries(sp), spM = PG.weeklyMeasures(sp);
+  const zc = PG.chartSvg(spS, 'spacing', { current: 5 }), zs = PG.chartSvg(spS, 'shape', { current: 5 });
+  const zm = PG.measureChartSvg(spM, 'spacing', { version: 5 }), zh = PG.measureChartSvg(spM, 'shape', { version: 5 });
+  check('S28 the spacing score chart says "not yet calibrated (n=15)" and draws no line of zeros; another metric\'s chart is unchanged',
+    /data-uncalibrated="spacing"/.test(zc) && /not yet calibrated \(n=15\)/.test(zc) && !/<path/.test(zc) && !/<circle/.test(zc) && !/data-uncalibrated/.test(zs) && /<path/.test(zs), zc.slice(0, 200));
+  check('S28 the spacing measurement is still charted in its own unit, with the label in place of a target; shape keeps its target',
+    /not yet calibrated \(n=15\)/.test(zm) && !/data-target=/.test(zm) && /<path[^>]*data-reading=/.test(zm) && /data-target=/.test(zh) && !/not yet calibrated/.test(zh), zm.slice(0, 200));
   const two = PG.weeklyMeasures([...atts, { ...M('m5', 16, 4, 0.1, 60), rescored: [{ from: 1, at: 1, scores: {} }] }]);
   const tsvg = PG.measureChartSvg(two, 'shape', { version: 4 });
   check('S15 a different way of measuring is its own line, with a "measured differently from here" break and the re-measured seam',
@@ -2908,8 +2950,14 @@ const SCORE_MUTANTS = [
   { id: 'import-overwrites-existing', file: 'hand-store.js', breaks: ['S17 re-importing'], from: "if (have.has(a.id)) { skipped++; continue; }", to: "" },
   { id: 'export-names-no-zone', file: 'hand-store.js', breaks: ['S17 the export names the writer'], from: "    timeZone: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch { return null; } })(),\n", to: "" },
   { id: 'a-slope-called-a-collapse', file: 'hand-catalogue.js', breaks: ['S27 paper: a faster-is-worse slope'], from: "verdict: speed.verdict === 'faster-worse' && atNatural ? 'match' : 'diverge',", to: "verdict: speed.verdict === 'faster-worse' ? (atNatural || !kn ? 'match' : 'diverge') : 'diverge'," },
+  { id: 'spacing-back-in-the-headline', breaks: ['S28 the headline is the other five', 'S7 every pinned drill scores exactly as pinned'], from: "    if (!calibrated(k)) continue;   // measured and scored, but not in the headline (v5)\n", to: "" },
+  { id: 'spacing-bar-lowered', breaks: ['S28 the threshold is the ruled one', 'S28 the headline is the other five'], from: "export const CALIBRATION_MIN = { attempts: 60, days: 3 };", to: "export const CALIBRATION_MIN = { attempts: 15, days: 1 };" },
+  { id: 'spacing-evidence-inflated', breaks: ['S28 the evidence behind spacing', 'S28 the headline is the other five'], from: "  spacing: { attempts: 15, days: 1 },   // v4's 0.025", to: "  spacing: { attempts: 60, days: 3 },   // v4's 0.025" },
+  { id: 'spacing-dropped-without-a-version-bump', breaks: ['S7 every pinned drill scores exactly as pinned', 'S28 scoring v5'], from: "export const SCORING_VERSION = 5;", to: "export const SCORING_VERSION = 4;" },
+  { id: 'the-uncalibrated-score-chart-draws-zeros', file: 'hand-progress.js', breaks: ['S28 the spacing score chart'], from: "  const na = uncalibratedLabel(metric);", to: "  const na = null;" },
+  { id: 'the-uncalibrated-measure-keeps-its-target', file: 'hand-progress.js', breaks: ['S28 the spacing measurement'], from: "  const na = uncalibratedLabel(key);", to: "  const na = null;" },
   { id: 'targets-moved-off-the-ruling', breaks: ['S7 scoring v4'], from: "  baseline: 0.061,   // RMS", to: "  baseline: 0.0606,  // RMS" },
-  { id: 'a-target-bump-starts-a-new-reading', breaks: ['S7 every scoring version 0'], from: "export const READING_OF = { 0: 0, 1: 1, 2: 2, 3: 2, 4: 2 };", to: "export const READING_OF = { 0: 0, 1: 1, 2: 2, 3: 2, 4: 4 };" },
+  { id: 'a-target-bump-starts-a-new-reading', breaks: ['S7 every scoring version 0'], from: "export const READING_OF = { 0: 0, 1: 1, 2: 2, 3: 2, 4: 2, 5: 2 };", to: "export const READING_OF = { 0: 0, 1: 1, 2: 2, 3: 2, 4: 2, 5: 5 };" },
   { id: 'median-proposed-not-the-best-decile', file: 'hand-catalogue.js', breaks: ['S27 recalibration: the proposed'], from: "proposed: vals.length >= CALIB_MIN && quantile(vals, 0.1) > 0 ? quantile(vals, 0.1) : null,", to: "proposed: vals.length >= CALIB_MIN && md > 0 ? md : null," },
   { id: 'newer-export-read-anyway', file: 'hand-store.js', breaks: ['S17 a newer export'], from: "  if (!(doc.version <= EXPORT_VERSION)) throw new Error(`export version ${doc.version} is newer than this page reads (${EXPORT_VERSION})`);\n", to: "" },
   { id: 'streak-broken-by-an-unfinished-today', file: 'hand-progress.js', breaks: ['S16 today unfinished'], from: "let k = met(today) ? today : dayShift(today, -1);", to: "let k = today;" },
@@ -2918,7 +2966,7 @@ const SCORE_MUTANTS = [
   { id: 'chart-joins-versions', file: 'hand-progress.js', breaks: ['S15 the chart draws each version'], from: "const pts = byV[v];", to: "const pts = Object.values(byV).flat().sort((p, q) => (p.week < q.week ? -1 : 1));" },
   { id: 'measures-split-by-version', file: 'hand-progress.js', breaks: ['S15 measurements: v2, v3 and v4'], from: "const r = readingOf(a, table), w = weekOf(a.createdAt), v = versionOf(a);", to: "const r = String(versionOf(a)), w = weekOf(a.createdAt), v = versionOf(a);" },
   { id: 'measure-chart-plots-scores', file: 'hand-progress.js', breaks: ['S15 measurements are the raw values'], from: "      const x = m && m.value;", to: "      const x = m && m.score;" },
-  { id: 'measure-chart-has-no-target', file: 'hand-progress.js', breaks: ['S15 the measurement chart is one line'], from: "  if (Number.isFinite(target)) {\n    const y = r1(yAt(target));", to: "  if (false) {\n    const y = r1(yAt(target));" },
+  { id: 'measure-chart-has-no-target', file: 'hand-progress.js', breaks: ['S15 the measurement chart is one line'], from: "  else if (Number.isFinite(target)) {\n    const y = r1(yAt(target));", to: "  else if (false) {\n    const y = r1(yAt(target));" },
   { id: 'weeks-start-on-sunday', file: 'hand-progress.js', breaks: ['S15 a week starts on Monday'], from: "const back = (start.getDay() + 6) % 7;", to: "const back = start.getDay();" },
   { id: 'the-canvas-spans-the-fold', file: 'hand-device.js', breaks: ['S25 two segments', 'S25 no canvas ever meets'], from: "canvas: segs[pick], chrome: others[0]", to: "canvas: v, chrome: others[0]" },
   { id: 'the-fallback-writes-on-the-whole-screen', file: 'hand-device.js', breaks: ['S25 no segments on a touch screen'], from: "  if (touch) {", to: "  if (false) {" },

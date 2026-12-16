@@ -33,7 +33,7 @@
    measurement (it is a count of builds), so it is charted as a score only. */
 
 import { versionOf } from './hand-store.js';
-import { READING_OF, GOOD, SIG_GOOD_DURATION, SCORING_VERSION } from './hand-score.js';
+import { READING_OF, GOOD, SIG_GOOD_DURATION, SCORING_VERSION, uncalibratedLabel } from './hand-score.js';
 
 export const METRICS = ['headline', 'shape', 'duration', 'slant', 'xheight', 'baseline', 'spacing', 'construction'];
 export const METRIC_LABELS = {
@@ -149,6 +149,11 @@ function seamMarks(seams, xAt, pad, W, H, [lead, tail]) {
 }
 
 export function chartSvg(series, metric, { width = 560, height = 160, current } = {}) {
+  const na = uncalibratedLabel(metric);
+  if (na) {   // a metric kept out of the headline is told, not drawn as a run of zeros
+    return svgOpen('hd-chart hd-chart--na', width, 40, `${METRIC_LABELS[metric] || metric}: ${na}`, `data-metric="${metric}" data-uncalibrated="${metric}"`) +
+      `<text class="hd-chart-tick" x="6" y="24">${na}</text></svg>`;
+  }
   const pad = { l: 30, r: 8, t: 14, b: 24 };
   const W = width - pad.l - pad.r, H = height - pad.t - pad.b;
   const weeks = series.weeks, byV = series.metrics[metric] || {};
@@ -267,7 +272,9 @@ export function measureChartSvg(series, key, { width = 560, height = 160, target
     out += `<line class="hd-chart-grid" x1="${pad.l}" x2="${pad.l + W}" y1="${r1(yAt(g))}" y2="${r1(yAt(g))}"/><text class="hd-chart-tick" data-tick="${g}" x="${pad.l - 6}" y="${r1(yAt(g)) + 3}" text-anchor="end">${g === 0 ? '0' : info.fmt(g)}</text>`;
   }
   out += weekTicks(weeks, xAt, pad, W, H, height);
-  if (Number.isFinite(target)) {
+  const na = uncalibratedLabel(key);
+  if (na) out += `<g class="hd-chart-target hd-chart-target--na" data-uncalibrated="${key}"><text x="${pad.l + W - 2}" y="${pad.t + 10}" text-anchor="end">${na}</text></g>`;
+  else if (Number.isFinite(target)) {
     const y = r1(yAt(target));
     out += `<g class="hd-chart-target" data-target="${target}"><line x1="${pad.l}" x2="${pad.l + W}" y1="${y}" y2="${y}"/><text x="${pad.l + W - 2}" y="${y - 3}" text-anchor="end">target (scoring v${version}) ${info.fmt(target)}</text></g>`;
   }

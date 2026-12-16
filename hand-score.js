@@ -59,8 +59,17 @@ export const FIELDS = ['x', 'y', 't', 'pressure', 'tiltX', 'tiltY', 'twist'];
         median attempt scores 62 (v3: 80). The weights did not move, and every
         definition is still v2's. Eva: this is the last time the scale changes;
         re-anchoring as she improves is a deliberate bump like this one, never
-        an automatic drift (nothing reads her data to move a target). */
-export const SCORING_VERSION = 4;
+        an automatic drift (nothing reads her data to move a target).
+     5  SPACING LEAVES THE HEADLINE (Eva, Dec 16): its v4 target (0.025) rests on
+        15 attempts and the best decile of that is a row of v's and two two-letter
+        joins, so her median spacing score is 0 and it was a constant drag on
+        every multi-letter composite. Spacing is still measured, scored and
+        charted; the headline is the other five metrics, each at its own weight
+        renormalised proportionally. A metric in HEADLINE_GATE enters the
+        headline only when its target's evidence meets CALIBRATION_MIN (60
+        attempts over 3 or more days); raising that evidence is a deliberate
+        bump like this one. Every definition and target is v4's. */
+export const SCORING_VERSION = 5;
 
 /* READING: which measurement DEFINITION each scoring version reads. A bump that
    only moves a target or a weight keeps the reading, so the raw measurements
@@ -70,7 +79,7 @@ export const SCORING_VERSION = 4;
    reader, segmentation, a height or turn reading) starts a new reading.
    tools/verify-hand.mjs holds every pinned value equal across the versions
    that share a reading (S7). Add the new version here with every bump. */
-export const READING_OF = { 0: 0, 1: 1, 2: 2, 3: 2, 4: 2 };
+export const READING_OF = { 0: 0, 1: 1, 2: 2, 3: 2, 4: 2, 5: 2 };
 export const READING_VERSION = READING_OF[SCORING_VERSION];
 
 /* The value each metric calls "good" — mapped to a score of 80. The map is
@@ -90,6 +99,31 @@ export const GOOD_V2 = { slant: 3, xheight: 0.06, baseline: 0.06, shape: 0.06, s
 
 /* Shape and slant highest (the brief). Renormalised over the metrics that apply. */
 export const WEIGHTS = { shape: 0.30, slant: 0.25, xheight: 0.15, baseline: 0.12, construction: 0.10, spacing: 0.08 };
+
+/* THE HEADLINE GATE (v5). A metric listed here is measured, scored and charted
+   always, but counts toward the headline only once the evidence its target rests
+   on has reached CALIBRATION_MIN. The evidence is what the target was cut from
+   (her attempts that carry the measurement, and the separate local days they
+   were written on); it is changed only by a deliberate bump, never by reading
+   her data. tools/verify-hand.mjs restates both figures (S28). */
+export const CALIBRATION_MIN = { attempts: 60, days: 3 };
+export const HEADLINE_GATE = {
+  spacing: { attempts: 15, days: 1 },   // v4's 0.025: her best decile over 15 attempts, one evening
+};
+export function calibrated(key) {
+  const e = HEADLINE_GATE[key];
+  return !e || (e.attempts >= CALIBRATION_MIN.attempts && e.days >= CALIBRATION_MIN.days);
+}
+/* "not yet calibrated (n=15)", or null where the metric is in the headline. */
+export function uncalibratedLabel(key) {
+  return calibrated(key) ? null : `not yet calibrated (n=${HEADLINE_GATE[key].attempts})`;
+}
+/* The weights the headline uses: the metrics in it, renormalised to 1. */
+export const HEADLINE_WEIGHTS = (() => {
+  const kept = Object.entries(WEIGHTS).filter(([k]) => calibrated(k));
+  const sum = kept.reduce((a, [, w]) => a + w, 0);
+  return Object.fromEntries(kept.map(([k, w]) => [k, w / sum]));
+})();
 
 const K80 = Math.log(1.25);
 export function toScore(value, good) {
@@ -1078,6 +1112,7 @@ export function scoreAttempt(strokes, surface, drill) {
   // headline
   let w = 0, s = 0;
   for (const [k, wt] of Object.entries(WEIGHTS)) {
+    if (!calibrated(k)) continue;   // measured and scored, but not in the headline (v5)
     const sc = out.metrics[k] && out.metrics[k].score;
     if (sc == null) continue;
     w += wt; s += wt * sc;
