@@ -62,4 +62,6 @@ node tools/verify-hand.mjs --negative-control --mutant=<catalogue mutant ids>
 - Dec 16: plan created on branch `claude/vibrant-franklin-yssmrq`.
 - Dec 16: items 1–5 built. The thresholds were checked on fixtures: one form with noise reads silhouette 0.29–0.39,
   two forms 0.77–0.78; the predictor test names context, a drift between days, or nothing, as written. S27 (29
-  checks) and P32 (8) pass; nine catalogue mutants are each caught by the check that names them.
+  checks) and P32 (10) pass in a full gate run (459 / 0); nine catalogue mutants and one page mutant are each caught
+  by the check that names it (the page mutant first MISSED: the n check matched the scatter line's "(n 15)" — it reads
+  the card's own head line against the report now).

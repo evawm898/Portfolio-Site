@@ -1922,7 +1922,8 @@ async function partTwo(overrides = {}, only = null) {
             const cv = c.querySelector('canvas');
             let inked = 0;
             if (cv) { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; for (let i = 3; i < d.length; i += 4) if (d[i]) inked++; }
-            return { ch: c.dataset.letter, canvas: !!cv, inked, text: c.textContent };
+            const e = window.__hand.catalogue().report.catalogue.letters.find((x) => x.ch === c.dataset.letter);
+            return { ch: c.dataset.letter, canvas: !!cv, inked, text: c.textContent, head: (c.querySelector('p') || {}).textContent || '', n: e ? e.n : null, days: e ? e.days : null };
           }),
           rows: [...document.querySelectorAll('#catRank tr')].length,
           text: window.__hand.catalogue().text,
@@ -1933,7 +1934,7 @@ async function partTwo(overrides = {}, only = null) {
           const node = CAT.reportText(CAT.fullReport({ attempts: seeds }), { generatedAt: (got.text.match(/, (\d{4}-\d\d-\d\d)$/m) || [])[1] });
           check('P32 the page lists the records, days and letters it read', /9 records over 3 days · 120 letters read · 5 distinct/.test(got.status), got.status);
           check('P32 one card per letter (h m n v y), each with its overlay drawn', got.cards.map((c) => c.ch).sort().join('') === 'hmnvy' && got.cards.every((c) => c.canvas && c.inked > 50), got.cards.map((c) => `${c.ch}:${c.inked}`).join(' '));
-          check('P32 every card carries its n, its form verdict and its readiness', got.cards.every((c) => /n \d+/.test(c.text) && /forms:/.test(c.text) && /(provisional|meets its bar)/.test(c.text)));
+          check('P32 every card opens with its own n and days (the report\'s), and carries its form verdict and readiness', got.cards.every((c) => c.head.startsWith(`n ${c.n} `) && c.head.includes(` ${c.days} day`) && /forms:/.test(c.text) && /(provisional|meets its bar)/.test(c.text)), got.cards.map((c) => c.head.slice(0, 24)).join(' | '));
           check('P32 y reads as two forms predicted by context, said on its card', /2 forms of .* predicted by/.test(got.cards.find((c) => c.ch === 'y').text));
           check('P32 the ranking table has a row per letter', got.rows === 6, String(got.rows));
           check('P32 the copied report is the Node tool\'s report on the same data, word for word', got.text === node, got.text.split('\n').find((l, i) => l !== node.split('\n')[i]) || '');
