@@ -16,7 +16,7 @@ this file where they disagree.
 |---|------|--------|--------|----|-----------|-------------|
 | 1 | Layer ring (floor, push) | MERGED 6318bcb | claude/layer-ring-floor-push | #633 | 730d0a4 | none (branch safe to delete) |
 | 2 | Tool hygiene (flushAndExit) | MERGED d6b1b9f | claude/tool-hygiene-flush | #635 | 57e0dc0 | none (branch safe to delete). `bloom-self-intersection.mjs` left out (CA5); see question 10. |
-| 3 | Written-figure audit | PR OPEN (draft; push 1 of 2 used) | claude/written-figure-audit | #636 | 27519f5 | poll CI on 27519f5; all green + byte-gate PASS read + main unmoved (else verify file by file) → ready_for_review, squash-merge. Red: one fix push only, then PARK as draft with a diagnosis. |
+| 3 | Written-figure audit | MERGED de8da66 | claude/written-figure-audit | #636 | 27519f5 | none (branch safe to delete) |
 | 4 | Page health audit | PARKED (usage limits: three hits; WIP pushed, unreviewed, ungated, no PR) | claude/page-health-audit | – | 730f929 | none this run. WIP = tools/bloom-page-health.mjs (the audit tool) + one registry wording fix + a panel-gate anchor. Morning question: restart as its own session? |
 | 5 | Coupon v2 | PARKED (usage limits; WIP pushed, unreviewed, no PR) | claude/print-coupon-v2 | – | f125f92 | none this run. WIP = tools/bloom-print-coupon-v2.mjs only (no doc, no results template). |
 | 6 | Branching hydrangea discovery | PARKED (usage limits; WIP pushed, unreviewed, no PR) | claude/hydrangea-branching-discovery | – | 8afe5f1 | none this run. WIP = tools/bloom-hydrangea-branching-lib.mjs only (no doc, no sheet). |
@@ -50,7 +50,7 @@ this file where they disagree.
 | #633 (item 1, layer ring) | 6 of the 14 phase96 rows that name `layerRing`: a ring asked under the derived floor builds at the floor; where an owned ring grows the hub, the layers owning no ring move out with it. No other row moves; the ruled defaults hold. | `FROZEN_BYTE_MOVERS.phase96`, entry `ring-floor-push`, a predicate on the base tree's records. CI on ad15515: "PASS — every one of the 1685 rows of phase96 built bit-identical to its base, or moved as declared." |
 | #632 (item 8) | none (docs) | – |
 | #635 (item 2, tool hygiene) | none. CI on 57e0dc0: "PASS — every one of the 1685 rows of phase96 built bit-identical to its base, or moved as declared." | – (nothing to declare) |
-| #636 (item 3) | none expected (docs, comments, one xfail note string); the byte gate on the PR is the check | – |
+| #636 (item 3, written-figure audit) | none. CI on 27519f5: "PASS — every one of the 1685 rows of phase96 built bit-identical to its base, or moved as declared." | – (nothing to declare) |
 
 ## Morning questions
 
@@ -65,7 +65,7 @@ From item 8 (the runbook's last section lists each with file and line):
 
 5. Seven places where the photo-to-bloom docs and the code disagree (which checks run in CI, fixture and mutant counts, the daisy's count, #499's status, layer numbering, and that `bloom-photo-s2.mjs` cannot render a new flower as shipped). Options: (a) a small records PR correcting them; (b) leave.
 
-From item 3 (doc: `docs/bloom-written-figure-audit.md`, on the item 3 branch until its PR merges):
+From item 3 (doc: `docs/bloom-written-figure-audit.md`):
 
 6. **The infill's hole-width estimator against I1.** They agree on flat plans; on curved plans they differ, and the tightest kept hole is 1.5012 mm against the 1.50 bar. Options: (a) leave and keep the record; (b) a generator session making the builder decide with I1's measure (moves bytes on curved infilled rows).
 7. **Wire `tools/bloom-written-figures.mjs` into CI?** It exits 1 on a stale written figure. It needs a workflow edit. Options: (a) yes, in the preflight; (b) run by hand.
@@ -90,6 +90,7 @@ Still open from the state of play §4b (numbers are that list's):
 2. **#633's first CI run was red on one job, and it was my bookkeeping**: the new validator fixture `RING_FLOORED` was not named in five mutants' claim lists. Geometry, byte gate, export, connectedness and the apex sweep were green on that head.
 3. **29 of 108 written figures were stale**, most of them percentages of the old 1,500,000 export budget (it has been 2,000,000 since #483). No CI-held number was wrong.
 4. **The LF35 walk-skip mutant** asked for in the brief needed no geometry change: both walk mutants fire LF31 and LF35 (item 1 doc §6).
+7. **A hosted runner was lost** on one connectedness shard of #636 ("lost communication with the server"); one re-run of the failed jobs went green, 1706 of 1706 rows one piece.
 6. **#635's first CI run failed on CA5**, the census gate's scope check: touching `tools/bloom-self-intersection.mjs` makes it require a census-only PR. The second push left that file out.
 5. Item 2's agent could not run two long gates to completion locally (defaults bar, combination gate); CI on its PR is the check.
 
@@ -98,7 +99,9 @@ Still open from the state of play §4b (numbers are that list's):
 - `claude/photo-runbook` (merged as a8fdb8a).
 - `claude/layer-ring-floor-push` (merged as 6318bcb).
 - `claude/tool-hygiene-flush` (merged as d6b1b9f).
-- (others are added here as their PRs merge)
+- `claude/written-figure-audit` (merged as de8da66).
+- `claude/overnight-ledger-dec-15` (once this ledger PR merges).
+- NOT safe: `claude/page-health-audit`, `claude/print-coupon-v2`, `claude/hydrangea-branching-discovery` hold the parked items' unreviewed work.
 
 ## Usage limits
 
@@ -138,3 +141,4 @@ Three usage-limit hits, three resumes. Two worker-process restarts as well (no w
 - 01:45 UTC — item 2 MERGED as **d6b1b9f** (#635; all 52 green on 57e0dc0, byte gate PASS read, merged tree = tested head's tree). Item 3 PR **#636** open (draft) at 27519f5 (main merged in, written-figures tool exit 0: 80 true / 26 noted / 0 stale). No byte move predicted (text only). NEXT ACTION: poll #636; green + byte-gate PASS + main unmoved -> merge; red: one fix push, else PARK.
 - 03:27 UTC — #636: connectedness shard (4) failed: "The hosted runner lost communication with the server" (no log, job annotation only). Not the diff (text only). One re-run of the failed job when its workflow run completes.
 - 04:48 UTC — #636: the connectedness verdict failed only on shard 4's missing census (1493 of 1493 rows that reached it are one piece). Re-ran the failed jobs once (run 49695314305).
+- 05:47 UTC — **item 3 MERGED as de8da66** (#636). All green after the one re-run; byte gate PASS read on 27519f5. Main had moved to 492fd2d (#637, /hand only): checked file by file — every #636 file identical on main to the tested head except CLAUDE.md, whose three-way merge is clean (#637's 16 lines, /hand section). The run is done: items 1, 2, 3, 8 merged; 4–7 parked. Opening this ledger as the morning-report PR.
