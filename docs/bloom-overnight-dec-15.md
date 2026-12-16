@@ -5,7 +5,7 @@ continue from the first item whose status isn't MERGED or PARKED, following its 
 this file where they disagree.
 
 - Run started 2026-12-14 23:52 UTC. First base: `d2038e3` (contains `90e03a8`, #621).
-- Resume wake-up: one pending, trigger `trig_015ynyr77iRC7nm11hVtzwYq`, fires 02:24 UTC Dec 16 (later ones are in the log).
+- Resume wake-up: one pending, trigger `trig_013Aqn1QaSzJe7Q9TVw7HU1a`, fires 07:43 UTC Dec 16 (later ones are in the log).
 - Usage-limit hits / resumes: three hits, three resumes (plus two worker restarts, which lost nothing).
 - site-mobile on main since `90e03a8`: the run ON `90e03a8` was CANCELLED (superseded by the push of `d2038e3`,
   #629); the run on `d2038e3` was in progress at 23:52. To re-read.
