@@ -12,13 +12,14 @@ where they disagree; never repeat a push or merge without checking the remote fi
 
 | # | item | status | branch | PR | last head | NEXT ACTION |
 |---|------|--------|--------|----|-----------|-------------|
-| 1 | Layer ring follow-up | OPEN — push 2 of 2 USED (7ad4559, the route (as) fix). CI running. | claude/layer-ring-follow-up | #640 | 7ad4559 | poll CI on 7ad4559 (~3 h); green + byte-gate PASS line read -> merge (main moved to 518ce54, /hand only: check file by file); red -> NO more pushes: leave draft with a diagnosis, PARK |
+| 1 | Layer ring follow-up (owned rings pushed, gap, #106/#108 closed) | MERGED 8f5e0a9 | claude/layer-ring-follow-up | #640 | 7ad4559 | none (branch safe to delete) |
 | 2 | Page health audit | LOCAL WORK DONE on health-local (worktree, not pushed): 3 plain defects fixed (umbel knot NaN read-outs; dropped ray-tip clause; Infinity in the vertical-pedicel SHARED NODE line), audit doc drafted, desktop + phone runs clean | claude/page-health-audit | – | 730f929 (remote) / 0379ca5 (local) | after #640 merges: rebase health-local onto main, re-run the no-sweep pass + negative control, push to claude/page-health-audit, open PR |
 
 ## Byte moves
 
 | PR | what moves | declaration |
 |----|-----------|-------------|
+| #640 (item 1) | Against main: 4 rows, both modes (`the range's maximum`, `hub growth 1.30`, `hub growth on a dome`, `asked PAST the range`) — the grower moves out 1.60 mm by the gap. Against the phase96 base: the same 6 rows as #633. Triangle counts unchanged. | `FROZEN_BYTE_MOVERS.phase96` new entry `ring-push-owned-gap` (predicts 1656 1657 1658 1662 from the base tree's records). CI on 7ad4559: "PASS — every one of the 1685 rows of phase96 built bit-identical to its base, or moved as declared." |
 
 ## Log
 
@@ -38,3 +39,5 @@ where they disagree; never repeat a push or merge without checking the remote fi
 - 14:35 scopes --negative-control on the fixed tree: every mutant behaves (incl. the hub-growth ones). Pushed 7ad4559 (push 2 of 2). main is now 518ce54 (#639, /hand only — no bloom file).
 - 15:55 item 2 local: phone pass clean (0 errors, round trips byte-identical, no overflow; small tap targets reported). First phone run lost Chromium mid-run; tool now relaunches. Audit doc drafted with 31 over-long read-outs and draft trims. Negative control (6 fixes) re-running. #640 CI on 7ad4559: 20 green, 17 running, 0 red.
 - 14:55 (clock) item 2: negative control PASS 5 of 5. The WIP's ray-tip change was NOT a defect (the clause reads the built knot, which has `radiusMm`) — reverted to main's text. #640 CI on 7ad4559: 29 green, 8 running (export/connectedness shards, one verify), 0 red.
+- 15:52 #640 CI on 7ad4559: all 9 workflows green (38 checks + 3 neutral Netlify). Byte gate PASS read. main had moved to 9764db0 (#641, #642, /hand only): only CLAUDE.md shared; three-way merge clean; files differing from the tested merge ref are exactly #641/#642's. 
+- 15:56 **item 1 MERGED as 8f5e0a9** (#640). Merged tree = my local merge of 7ad4559 into 9764db0 (same tree hash).
