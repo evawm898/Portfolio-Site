@@ -114,18 +114,14 @@ const r1 = (x) => Math.round(x * 10) / 10;
 /* Drawn at the width it is shown at (hand.js passes the figure's own width), so
    one viewBox unit is one CSS pixel and the 11 px labels are 11 px on a phone. */
 const LABEL_PX = 64;
-export function chartSvg(series, metric, { width = 560, height = 160, current } = {}) {
-  const pad = { l: 30, r: 8, t: 14, b: 24 };
-  const W = width - pad.l - pad.r, H = height - pad.t - pad.b;
-  const weeks = series.weeks, byV = series.metrics[metric] || {};
+/* The pieces both charts draw, written once. */
+function svgOpen(cls, width, height, label, data) {
+  return `<svg class="${cls}" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="${label}" ${data}>`;
+}
+/* Week labels: as many as fit (LABEL_PX each), always the first and the last. */
+function weekTicks(weeks, xAt, pad, W, H, height) {
   const n = weeks.length;
-  const xAt = (w) => pad.l + (n <= 1 ? W / 2 : (weeks.indexOf(w) / (n - 1)) * W);
-  const yAt = (s) => pad.t + (1 - s / 100) * H;
-  let out = `<svg class="hd-chart" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="${METRIC_LABELS[metric] || metric} by week" data-metric="${metric}">`;
-  for (const g of [0, 50, 100]) {
-    out += `<line class="hd-chart-grid" x1="${pad.l}" x2="${pad.l + W}" y1="${r1(yAt(g))}" y2="${r1(yAt(g))}"/><text class="hd-chart-tick" x="${pad.l - 6}" y="${r1(yAt(g)) + 3}" text-anchor="end">${g}</text>`;
-  }
-  // week labels: as many as fit (LABEL_PX each), always the first and the last
+  let out = '';
   if (n) {
     const every = n <= 1 ? 1 : Math.max(1, Math.ceil(LABEL_PX / (W / (n - 1))));
     weeks.forEach((w, i) => {
@@ -136,18 +132,39 @@ export function chartSvg(series, metric, { width = 560, height = 160, current } 
         `<text class="hd-chart-tick" data-week="${w}" x="${r1(xAt(w))}" y="${height - 5}" text-anchor="${anchor}">${w.slice(5)}</text>`;
     });
   }
-  for (const b of versionBreaks(series)) {
-    const x = r1(xAt(b.week));
-    out += `<g class="hd-chart-break" data-break="${b.version}"><line x1="${x}" x2="${x}" y1="${pad.t - 4}" y2="${pad.t + H}"/><text x="${x + 3}" y="${pad.t + 6}">scoring v${b.version} from here</text></g>`;
-  }
-  for (const sm of series.seams || []) {
+  return out;
+}
+/* The seams: [long lead, tail] words, e.g. "first recorded under v1, rescored up to here". */
+function seamMarks(seams, xAt, pad, W, H, [lead, tail]) {
+  let out = '';
+  for (const sm of seams || []) {
     const x = r1(xAt(sm.week));
     const left = x > pad.l + W / 2;
     // the label goes on the side with room; narrow charts take the short form
     const room = left ? x - pad.l : pad.l + W - x;
-    const words = room >= 290 ? `first recorded under v${sm.from}, rescored up to here` : `v${sm.from}, rescored up to here`;
+    const words = room >= 290 ? `${lead} v${sm.from}, ${tail}` : `v${sm.from}, ${tail}`;
     out += `<g class="hd-chart-seam" data-seam="${sm.from}-${sm.to}"><line x1="${x}" x2="${x}" y1="${pad.t - 4}" y2="${pad.t + H}"/><text x="${left ? x - 3 : x + 3}" y="${pad.t + H - 4}" text-anchor="${left ? 'end' : 'start'}">${left ? '' : '← '}${words}${left ? ' →' : ''}</text></g>`;
   }
+  return out;
+}
+
+export function chartSvg(series, metric, { width = 560, height = 160, current } = {}) {
+  const pad = { l: 30, r: 8, t: 14, b: 24 };
+  const W = width - pad.l - pad.r, H = height - pad.t - pad.b;
+  const weeks = series.weeks, byV = series.metrics[metric] || {};
+  const n = weeks.length;
+  const xAt = (w) => pad.l + (n <= 1 ? W / 2 : (weeks.indexOf(w) / (n - 1)) * W);
+  const yAt = (s) => pad.t + (1 - s / 100) * H;
+  let out = svgOpen('hd-chart', width, height, `${METRIC_LABELS[metric] || metric} by week`, `data-metric="${metric}"`);
+  for (const g of [0, 50, 100]) {
+    out += `<line class="hd-chart-grid" x1="${pad.l}" x2="${pad.l + W}" y1="${r1(yAt(g))}" y2="${r1(yAt(g))}"/><text class="hd-chart-tick" x="${pad.l - 6}" y="${r1(yAt(g)) + 3}" text-anchor="end">${g}</text>`;
+  }
+  out += weekTicks(weeks, xAt, pad, W, H, height);
+  for (const b of versionBreaks(series)) {
+    const x = r1(xAt(b.week));
+    out += `<g class="hd-chart-break" data-break="${b.version}"><line x1="${x}" x2="${x}" y1="${pad.t - 4}" y2="${pad.t + H}"/><text x="${x + 3}" y="${pad.t + 6}">scoring v${b.version} from here</text></g>`;
+  }
+  out += seamMarks(series.seams, xAt, pad, W, H, ['first recorded under', 'rescored up to here']);
   for (const v of series.versions) {
     const pts = byV[v];
     if (!pts || !pts.length) continue;
@@ -245,20 +262,11 @@ export function measureChartSvg(series, key, { width = 560, height = 160, target
   const top = niceCeil(Math.max(...vals, target || 0) * 1.1);
   const xAt = (w) => pad.l + (n <= 1 ? W / 2 : (weeks.indexOf(w) / (n - 1)) * W);
   const yAt = (v) => pad.t + (1 - v / top) * H;
-  let out = `<svg class="hd-chart hd-chart--measure" viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" role="img" aria-label="${info.label} by week, in ${info.unit}; lower is better" data-measure="${key}">`;
+  let out = svgOpen('hd-chart hd-chart--measure', width, height, `${info.label} by week, in ${info.unit}; lower is better`, `data-measure="${key}"`);
   for (const g of [0, top / 2, top]) {
     out += `<line class="hd-chart-grid" x1="${pad.l}" x2="${pad.l + W}" y1="${r1(yAt(g))}" y2="${r1(yAt(g))}"/><text class="hd-chart-tick" data-tick="${g}" x="${pad.l - 6}" y="${r1(yAt(g)) + 3}" text-anchor="end">${g === 0 ? '0' : info.fmt(g)}</text>`;
   }
-  if (n) {
-    const every = n <= 1 ? 1 : Math.max(1, Math.ceil(LABEL_PX / (W / (n - 1))));
-    weeks.forEach((w, i) => {
-      if (i !== n - 1 && i % every) return;
-      if (i !== 0 && i !== n - 1 && (n - 1 - i) < every) return;
-      const anchor = n > 1 && i === n - 1 ? 'end' : i === 0 ? 'start' : 'middle';
-      out += `<line class="hd-chart-xtick" x1="${r1(xAt(w))}" x2="${r1(xAt(w))}" y1="${pad.t + H}" y2="${pad.t + H + 3}"/>` +
-        `<text class="hd-chart-tick" data-week="${w}" x="${r1(xAt(w))}" y="${height - 5}" text-anchor="${anchor}">${w.slice(5)}</text>`;
-    });
-  }
+  out += weekTicks(weeks, xAt, pad, W, H, height);
   if (Number.isFinite(target)) {
     const y = r1(yAt(target));
     out += `<g class="hd-chart-target" data-target="${target}"><line x1="${pad.l}" x2="${pad.l + W}" y1="${y}" y2="${y}"/><text x="${pad.l + W - 2}" y="${y - 3}" text-anchor="end">target (scoring v${version}) ${info.fmt(target)}</text></g>`;
@@ -267,13 +275,7 @@ export function measureChartSvg(series, key, { width = 560, height = 160, target
     const x = r1(xAt(b.week));
     out += `<g class="hd-chart-break" data-break="${b.reading}"><line x1="${x}" x2="${x}" y1="${pad.t - 4}" y2="${pad.t + H}"/><text x="${x + 3}" y="${pad.t + 6}">measured differently from here</text></g>`;
   }
-  for (const sm of series.seams || []) {
-    const x = r1(xAt(sm.week));
-    const left = x > pad.l + W / 2;
-    const room = left ? x - pad.l : pad.l + W - x;
-    const words = room >= 290 ? `first measured under v${sm.from}, re-measured up to here` : `v${sm.from}, re-measured up to here`;
-    out += `<g class="hd-chart-seam" data-seam="${sm.from}-${sm.to}"><line x1="${x}" x2="${x}" y1="${pad.t - 4}" y2="${pad.t + H}"/><text x="${left ? x - 3 : x + 3}" y="${pad.t + H - 4}" text-anchor="${left ? 'end' : 'start'}">${left ? '' : '← '}${words}${left ? ' →' : ''}</text></g>`;
-  }
+  out += seamMarks(series.seams, xAt, pad, W, H, ['first measured under', 're-measured up to here']);
   const last = series.readings[series.readings.length - 1];
   for (const r of series.readings) {
     const pts = byR[r];
