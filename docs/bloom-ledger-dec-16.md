@@ -13,7 +13,7 @@ where they disagree; never repeat a push or merge without checking the remote fi
 | # | item | status | branch | PR | last head | NEXT ACTION |
 |---|------|--------|--------|----|-----------|-------------|
 | 1 | Layer ring follow-up (owned rings pushed, gap, #106/#108 closed) | MERGED 8f5e0a9 | claude/layer-ring-follow-up | #640 | 7ad4559 | none (branch safe to delete) |
-| 2 | Page health audit | LOCAL WORK DONE on health-local (worktree, not pushed): 3 plain defects fixed (umbel knot NaN read-outs; dropped ray-tip clause; Infinity in the vertical-pedicel SHARED NODE line), audit doc drafted, desktop + phone runs clean | claude/page-health-audit | – | 730f929 (remote) / 0379ca5 (local) | after #640 merges: rebase health-local onto main, re-run the no-sweep pass + negative control, push to claude/page-health-audit, open PR |
+| 2 | Page health audit | OPEN, CI running (push 1 of 2 used) | claude/page-health-audit | #644 | 75f8a95 | poll CI on 75f8a95; green + byte-gate PASS (no move predicted) + main unmoved/checked -> merge; red -> diagnose, one fix push |
 
 ## Byte moves
 
@@ -41,3 +41,4 @@ where they disagree; never repeat a push or merge without checking the remote fi
 - 14:55 (clock) item 2: negative control PASS 5 of 5. The WIP's ray-tip change was NOT a defect (the clause reads the built knot, which has `radiusMm`) — reverted to main's text. #640 CI on 7ad4559: 29 green, 8 running (export/connectedness shards, one verify), 0 red.
 - 15:52 #640 CI on 7ad4559: all 9 workflows green (38 checks + 3 neutral Netlify). Byte gate PASS read. main had moved to 9764db0 (#641, #642, /hand only): only CLAUDE.md shared; three-way merge clean; files differing from the tested merge ref are exactly #641/#642's. 
 - 15:56 **item 1 MERGED as 8f5e0a9** (#640). Merged tree = my local merge of 7ad4559 into 9764db0 (same tree hash).
+- 16:10 item 2: reviewed WIP kept the umbel-knot NaN fix; the ray-tip change reverted (not a defect). Brought the branch forward WITHOUT a force-push: merged main into 730f929, then the reviewed tree on top (tree identical to a rebase). Audit no-sweep pass PASS and --negative-control 5/5 on the final tree. Pushed 75f8a95 (fast-forward), PR #644 opened (draft), auto-subscription removed.
