@@ -5,8 +5,8 @@ continue from the first item whose status isn't MERGED or PARKED, following its 
 this file where they disagree.
 
 - Run started 2026-12-14 23:52 UTC. First base: `d2038e3` (contains `90e03a8`, #621).
-- Resume wake-up: scheduled (one pending, trigger `trig_016tMwyD1S48UV8wjg2dA8pT`, fires 05:08 UTC).
-- Usage-limit hits / resumes so far: 0.
+- Resume wake-up: one pending, trigger `trig_015ynyr77iRC7nm11hVtzwYq`, fires 02:24 UTC Dec 16 (later ones are in the log).
+- Usage-limit hits / resumes: three hits, three resumes (plus two worker restarts, which lost nothing).
 - site-mobile on main since `90e03a8`: the run ON `90e03a8` was CANCELLED (superseded by the push of `d2038e3`,
   #629); the run on `d2038e3` was in progress at 23:52. To re-read.
 
@@ -15,15 +15,15 @@ this file where they disagree.
 | # | item | status | branch | PR | last head | NEXT ACTION |
 |---|------|--------|--------|----|-----------|-------------|
 | 1 | Layer ring (floor, push) | MERGED 6318bcb | claude/layer-ring-floor-push | #633 | 730d0a4 | none (branch safe to delete) |
-| 2 | Tool hygiene (flushAndExit) | PR OPEN (draft; push 1 of 2 used) | claude/tool-hygiene-flush | #635 | 04673a5 | poll CI on 04673a5; all green + byte-gate PASS line read (expect 0 movers beyond the declared ones) + main unmoved (else verify file by file) → ready_for_review, squash-merge. Red: one fix push only, then PARK as draft with a diagnosis. |
-| 3 | Written-figure audit | IN PROGRESS: done locally (32 commits; already merged with items 1+2 locally; `bloom-written-figures` exits 0); NOT pushed | claude/written-figure-audit | – | – (not on remote) | when item 2 is MERGED: merge origin/main, rerun `node tools/bloom-written-figures.mjs` (exit 0), push, draft PR, poll, merge. If item 2 is parked, rebase the plan onto main without it. If the worktree is gone: PARK. |
+| 2 | Tool hygiene (flushAndExit) | MERGED d6b1b9f | claude/tool-hygiene-flush | #635 | 57e0dc0 | none (branch safe to delete). `bloom-self-intersection.mjs` left out (CA5); see question 10. |
+| 3 | Written-figure audit | PR OPEN (draft; push 1 of 2 used) | claude/written-figure-audit | #636 | 27519f5 | poll CI on 27519f5; all green + byte-gate PASS read + main unmoved (else verify file by file) → ready_for_review, squash-merge. Red: one fix push only, then PARK as draft with a diagnosis. |
 | 4 | Page health audit | PARKED (usage limits: three hits; WIP pushed, unreviewed, ungated, no PR) | claude/page-health-audit | – | 730f929 | none this run. WIP = tools/bloom-page-health.mjs (the audit tool) + one registry wording fix + a panel-gate anchor. Morning question: restart as its own session? |
 | 5 | Coupon v2 | PARKED (usage limits; WIP pushed, unreviewed, no PR) | claude/print-coupon-v2 | – | f125f92 | none this run. WIP = tools/bloom-print-coupon-v2.mjs only (no doc, no results template). |
 | 6 | Branching hydrangea discovery | PARKED (usage limits; WIP pushed, unreviewed, no PR) | claude/hydrangea-branching-discovery | – | 8afe5f1 | none this run. WIP = tools/bloom-hydrangea-branching-lib.mjs only (no doc, no sheet). |
 | 7 | Leaf shape discovery | PARKED (usage limits; nothing written to disk) | claude/leaf-shape-discovery | – | – | none this run. |
 | 8 | Photo-to-bloom runbook | MERGED a8fdb8a | claude/photo-runbook | #632 | 7d0d5ff | none (branch safe to delete) |
 
-## Item 1 notes (live)
+## Item 1 notes (historical — item 1 is merged)
 
 - DONE and committed on the branch: geometry (floor `LAYER_RING_FLOOR_MM` 1.60 mm, push `f + (g-1)` for layers owning
   no ring, owned-ring layers HELD), harness (`layerRingPlanRestated`, LR0-LR4 inside Z3, J2), page read-outs,
@@ -49,7 +49,8 @@ this file where they disagree.
 |----|-----------|-------------|
 | #633 (item 1, layer ring) | 6 of the 14 phase96 rows that name `layerRing`: a ring asked under the derived floor builds at the floor; where an owned ring grows the hub, the layers owning no ring move out with it. No other row moves; the ruled defaults hold. | `FROZEN_BYTE_MOVERS.phase96`, entry `ring-floor-push`, a predicate on the base tree's records. CI on ad15515: "PASS — every one of the 1685 rows of phase96 built bit-identical to its base, or moved as declared." |
 | #632 (item 8) | none (docs) | – |
-| items 2, 3 | none expected (tools and records only); the byte gate on each PR is the check | – |
+| #635 (item 2, tool hygiene) | none. CI on 57e0dc0: "PASS — every one of the 1685 rows of phase96 built bit-identical to its base, or moved as declared." | – (nothing to declare) |
+| #636 (item 3) | none expected (docs, comments, one xfail note string); the byte gate on the PR is the check | – |
 
 ## Morning questions
 
@@ -70,6 +71,8 @@ From item 3 (doc: `docs/bloom-written-figure-audit.md`, on the item 3 branch unt
 7. **Wire `tools/bloom-written-figures.mjs` into CI?** It exits 1 on a stale written figure. It needs a workflow edit. Options: (a) yes, in the preflight; (b) run by hand.
 8. **Issues #106 and #108** (flower: spine-law gate rows, the centre's accidental shoulder) are both still live. Options: (a) schedule; (b) close as won't-fix.
 
+10. **`tools/bloom-self-intersection.mjs` still has 4 bare exits.** Item 2 converted it and then took it back out: any PR that touches that file runs the census gate's CA5 scope check, which fails if the PR changes anything outside the census allowlist. Options: (a) a one-file PR converting it alone; (b) leave it.
+
 From the parked items:
 
 9. **Items 4–7 did not get done** (page health audit, coupon v2, branching hydrangea discovery, leaf shape discovery). Three usage-limit hits stopped them. Options: (a) one session each, in the order you choose; (b) drop any.
@@ -87,17 +90,19 @@ Still open from the state of play §4b (numbers are that list's):
 2. **#633's first CI run was red on one job, and it was my bookkeeping**: the new validator fixture `RING_FLOORED` was not named in five mutants' claim lists. Geometry, byte gate, export, connectedness and the apex sweep were green on that head.
 3. **29 of 108 written figures were stale**, most of them percentages of the old 1,500,000 export budget (it has been 2,000,000 since #483). No CI-held number was wrong.
 4. **The LF35 walk-skip mutant** asked for in the brief needed no geometry change: both walk mutants fire LF31 and LF35 (item 1 doc §6).
+6. **#635's first CI run failed on CA5**, the census gate's scope check: touching `tools/bloom-self-intersection.mjs` makes it require a census-only PR. The second push left that file out.
 5. Item 2's agent could not run two long gates to completion locally (defaults bar, combination gate); CI on its PR is the check.
 
 ## Branches safe to delete (nothing deleted)
 
 - `claude/photo-runbook` (merged as a8fdb8a).
 - `claude/layer-ring-floor-push` (merged as 6318bcb).
+- `claude/tool-hygiene-flush` (merged as d6b1b9f).
 - (others are added here as their PRs merge)
 
 ## Usage limits
 
-Three hits, three resumes so far.
+Three usage-limit hits, three resumes. Two worker-process restarts as well (no work lost; the ledger and the remote were current both times).
 
 ## Log
 
