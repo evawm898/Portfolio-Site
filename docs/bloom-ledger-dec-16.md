@@ -12,7 +12,7 @@ where they disagree; never repeat a push or merge without checking the remote fi
 
 | # | item | status | branch | PR | last head | NEXT ACTION |
 |---|------|--------|--------|----|-----------|-------------|
-| 1 | Layer ring follow-up | OPEN — CI on c0acea4: bloom-panel `verify` RED (my route (as) check expected built 2.00 on a clamped 2.60; now 2.12 with the gap). Fix committed locally (not pushed). Push 2 of 2 not yet used. | claude/layer-ring-follow-up | #640 | c0acea4 (remote); fix local | wait for the local panel gate --negative-control on the fixed tree AND the rest of CI on c0acea4; then push the fix (push 2); poll; green + byte-gate PASS -> merge |
+| 1 | Layer ring follow-up | OPEN — push 2 of 2 USED (7ad4559, the route (as) fix). CI running. | claude/layer-ring-follow-up | #640 | 7ad4559 | poll CI on 7ad4559 (~3 h); green + byte-gate PASS line read -> merge (main moved to 518ce54, /hand only: check file by file); red -> NO more pushes: leave draft with a diagnosis, PARK |
 | 2 | Page health audit | QUEUED | claude/page-health-audit | – | 730f929 | after item 1 merges: review WIP, rebase, audit |
 
 ## Byte moves
@@ -32,3 +32,4 @@ where they disagree; never repeat a push or merge without checking the remote fi
 - 13:05 item 2 (local prep in a separate worktree, health-local): WIP tool runs; no-sweep desktop pass PASS (first build 785 ms; default and lotus v12 round trips byte-identical); added a layer-ring read-out phase (PASS) and 5 negative-control FIX rows for the umbel knot NaN read-outs.
 - 13:55 local panel gate --negative-control on the fixed tree (7ad4559): PASS, every route (as) mutant caught (9). Apex table anchors 275/275. Scopes --negative-control running (22 mutants). CI on c0acea4: 21 green, 1 red (the known route (as) check), export/connectedness shards still running.
 - 13:55 item 2 local: the full desktop sweep (156 sliders min/max + typed in-range/out-of-range/garbage) found one plain defect — a raceme with pedicels at 90 deg printed `Infinity` in the SHARED NODE read-out. Fixed in health-local (4945026) with a negative-control row. Typed values: 156/156 set, 156/156 garbage ignored, 156/156 out-of-range clamped silently.
+- 14:35 scopes --negative-control on the fixed tree: every mutant behaves (incl. the hub-growth ones). Pushed 7ad4559 (push 2 of 2). main is now 518ce54 (#639, /hand only — no bloom file).
