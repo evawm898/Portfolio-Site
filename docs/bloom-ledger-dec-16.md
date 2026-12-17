@@ -31,7 +31,7 @@ where they disagree; never repeat a push or merge without checking the remote fi
 From item 1 (doc `docs/bloom-layer-ring-outcome.md` §9–§13; sheet `docs/img/layer-ring-extremes-built.png`, bottom row = lotus v12):
 
 1. **The gap's size.** Built: one ring floor, 1.60 mm on a printable sheet. It is derived from the smallest footprint a foot has, the same length that bounds an owned ring from the axis. Alternative: the layers' own spacing, which is 5.5 mm on the lotus at 1.50 and moves the hub much further. Look at the lotus 1.50 and 2.00 cells (label `GAP L2-L1 1.60 MM = 1 RING FLOOR`). Options: (a) keep one ring floor; (b) the layers' own spacing.
-2. **A grower past 2.00.** An asked 2.00 builds 2.12 on three default layers and 2.10 on the lotus once the gap is added. It is told on both read-outs. Look at the lotus 2.00 cell (`BUILT 2.099`). Options: (a) accept; (b) hold the grower at 2.00 and stop the pushed layers short by the gap. Option (b) breaks "every layer moves by the growth".
+2. **A grower past 2.00.** An asked 2.00 builds 2.12 on three default layers and 2.10 on the lotus once the gap is added. It is told on both read-outs. Look at the lotus 2.00 cell (`BUILT 2.099`). Options: (a) accept; (b) hold the grower at 2.00 and stop the pushed layers short by the gap. Option (b) breaks "every layer moves by the growth". **[Dec 17: RULED (a), accept past 2.00, told. Since #646 an asked 2.00 builds 2.48 on three default layers and 2.34 on the lotus. `docs/bloom-layer-ring-outcome.md` §15.]**
 
 From item 2 (doc `docs/bloom-page-health-audit.md`):
 

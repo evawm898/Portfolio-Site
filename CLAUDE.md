@@ -848,8 +848,8 @@ route (as)).
   outermost pushed layer** (RULED Dec 16, second round, superseding one ring floor): the step that layer stands outside
   the next pushed layer in; with one other layer, the two whorls' derived spacing; never under one ring floor
   (`gapped.by` says which bound). It moves out to it and the hub with it (`ownRing.gapped`, `hub.growth.gapped`, told).
-  A layer on the old rim otherwise lands on the grower's ring. An asked 2.00 can so build 2.34–2.48 (told; Eva's open
-  question). A hub grown for an owned WIDTH pushes nothing (Oct 16, unchanged).
+  A layer on the old rim otherwise lands on the grower's ring. An asked 2.00 can so build 2.34–2.48, told:
+  RULED Dec 17, accepted past 2.00 (Eva). A hub grown for an owned WIDTH pushes nothing (Oct 16, unchanged).
 - LR0–LR4 and LR6 (the gap, read off the ring radii) ride in Z3 (both STL gates). The must-fail is the Node tool (15
   states in both modes, 13 witnessed mutants), spawned by the defaults bar. Bytes: `FROZEN_BYTE_MOVERS.phase96` has three
   entries. `ring-floor-push` covers 6 of the 14 phase96 rows naming `layerRing`. `ring-push-owned-gap` and
