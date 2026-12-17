@@ -2,7 +2,9 @@
 /* PAGE HEALTH AUDIT of /bloom (bloom.html, bloom.js, bloom-registry.js,
    bloom-file.js, bloom.css). Read docs/bloom-page-health-audit.md.
 
-   NOT IN CI. No workflow names this file. Run it by hand:
+   IN CI (Eva, Dec 17): bloom-panel.yml runs the no-sweep desktop pass
+   (--only desktop --skip sweep,typed) and --negative-control. The sweep, the
+   typed values and the phone pass stay by hand. Run it by hand:
 
      CHROMIUM_EXECUTABLE=/opt/pw-browsers/chromium node tools/bloom-page-health.mjs
        [--only desktop|phone]     one width (default: both, one after the other)
@@ -33,7 +35,8 @@
         export's triangle count against the read-out.
      4b. the LAYER RING read-outs (Eva's Dec 16 rulings): three layers, layer 2
         owning 0.60 and layer 3 owning 1.30 — layer 2 is PUSHED with the rim
-        and layer 3 (the grower) moves out by the one-ring-floor gap; each
+        and layer 3 (the grower) moves out to keep the layers' own spacing
+        outside layer 1 (Dec 16, second ruling; #646); each
         picked, its control's read-out and the panel's LAYER RINGS / HUB GROWN
         lines must say asked vs built, pushed and the gap, the slider keeping
         what was asked.
@@ -75,6 +78,7 @@ const WIDTHS = [
 const SETTLE_MS = 240000;          // one build, worst case (a mophead at a slider maximum)
 const STATE_SWEEP_BUDGET_MS = 420000;   // per state, for the sweep and the typed values together
 const LOAD_SAMPLES = 3;
+const CLICK_MS = 30000;            // a real click's wait for its target (a slow runner, a heavy state)
 const LONG_READOUT_CHARS = 160;
 const LONG_READOUT_LINES = 3;
 const BAD = /NaN|undefined|\bnull\b|\[object|Infinity/;
@@ -130,6 +134,15 @@ const FIXES = [
      and the read-out printed the rods' offset as the number `Infinity` */
   { id: 'shared-node-infinite', file: 'bloom.js', fixed: "      : `\\n     SHARED NODE no leaf can be seated under a pedicel:", reverted: "      : `\\n     SHARED NODE one leaf under each pedicel, at the pedicel's own azimuth, seated INFINITELY below it (the pedicel clears the leaf BLADE's own top skin — which binds over the rods' ${sn.offsetRodMm.toFixed(2)} by the ${MIN_FEATURE_MM.toFixed(2)} mm gap) — no leaf:",
     check: 'bad-text', match: /Infinity/, phases: ['states'], states: ['raceme with vertical pedicels'] },
+  /* not past fixes but the two read-outs Eva's Dec 16 rulings ask for (#646):
+     the grower's control and the HUB GROWN line must say it moved out to keep
+     the layers' own spacing. Each plant drops one clause; the ring phase must
+     name it. Added when the audit went into CI (Dec 17), because the ring
+     check had gone stale on main with nothing to say so. */
+  { id: 'ring-gap-unsaid-on-the-control', file: 'bloom-registry.js', fixed: "    if (p.own.gapped) {\n      const gp = p.own.gapped,", reverted: "    if (false && p.own.gapped) {\n      const gp = p.own.gapped,",
+    check: 'ring-readout', match: /layer 3's read-out does not say the gap/, phases: ['ring'] },
+  { id: 'ring-gap-unsaid-on-the-hub-line', file: 'bloom.js', fixed: "  const b = gp ? `; the grower moved", reverted: "  const b = false ? `; the grower moved",
+    check: 'ring-readout', match: /HUB GROWN line does not name the gap/, phases: ['ring'] },
 ];
 
 /* ------------------------------------------------------------------ helpers */
@@ -170,6 +183,12 @@ async function launch(w, port, mutate = null, keep = null) {
       const el = document.getElementById('readout');
       return st && st.count >= 1 && st.pending === false && el && /tris/.test(el.textContent) ? performance.now() : false;
     }, null, { timeout: 120000 }).then((h) => h.jsonValue());
+    /* Auto-rotate OFF, through the page's own checkbox, once the first build is
+       timed. It is view chrome this audit does not judge (it reads no canvas),
+       and left on the page redraws every frame: on a CI runner's software GL a
+       mophead frame takes long enough that a click's wait for its target to
+       hold still ran past 8 s (Dec 17, the first CI run, "umbel depth 2"). */
+    await page.evaluate(() => { const el = document.getElementById('autoRotate'); if (el && el.checked) { el.checked = false; el.dispatchEvent(new Event('change', { bubbles: true })); } });
     return ms;
   };
   return { browser, ctx, log, newPage, open };
@@ -341,7 +360,7 @@ async function runWidth(w, port, mutate = null, onlyChecks = null) {
             }, sec.id);
             await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r())));
             const sum = page.locator(`#sec-${sec.id} > summary`);
-            try { if (w.hasTouch) await sum.tap({ timeout: 8000 }); else await sum.click({ timeout: 8000 }); } catch (e) { fail('section-open', `[${st.name}] section "${sec.id}": the summary could not be clicked — ${clip(e.message, 100)}`); continue; }
+            try { if (w.hasTouch) await sum.tap({ timeout: CLICK_MS }); else await sum.click({ timeout: CLICK_MS }); } catch (e) { fail('section-open', `[${st.name}] section "${sec.id}": the summary could not be clicked — ${clip(e.message, 400)}`); continue; }
             await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
             const s2 = await page.evaluate(SNAPSHOT, { bad: BAD.source, openFor: null });
             const now = s2.sections.find((x) => x.id === sec.id);
@@ -397,8 +416,8 @@ async function runWidth(w, port, mutate = null, onlyChecks = null) {
                 const span = page.locator(`.bl-ctrl:has(#${c.id}) .bl-val`).first();
                 let entered = false, err = null;
                 try {
-                  await span.scrollIntoViewIfNeeded({ timeout: 5000 });
-                  if (w.hasTouch) await span.tap({ timeout: 5000 }); else await span.click({ timeout: 5000 });
+                  await span.scrollIntoViewIfNeeded({ timeout: CLICK_MS });
+                  if (w.hasTouch) await span.tap({ timeout: CLICK_MS }); else await span.click({ timeout: CLICK_MS });
                   entered = await page.evaluate((id) => { const v = document.getElementById(id).closest('.bl-ctrl').querySelector('.bl-val'); return v.hasAttribute('contenteditable') && document.activeElement === v; }, c.id);
                   if (entered) { await page.keyboard.type(text); await page.keyboard.press('Enter'); }
                 } catch (e) { err = clip(e.message, 100); }
@@ -457,9 +476,9 @@ async function runWidth(w, port, mutate = null, onlyChecks = null) {
           [Number(l2.value) === 0.6, `layer 2 (owns 0.60, pushed): the slider shows ${l2.value}, not the asked 0.60`],
           [/asked 0\.60x, built 0\.90x \(PUSHED OUT WITH THE RIM/.test(l2.said), `layer 2's read-out does not say asked 0.60 / built 0.90, PUSHED: "${clip(l2.said, 200)}"`],
           [Number(l3.value) === 1.3, `layer 3 (the grower, moved out by the gap): the slider shows ${l3.value}, not the asked 1.30`],
-          [/asked 1\.30x, built 1\.\d+x \(moved out 1\.30x -> 1\.\d+x to keep a 1\.60 mm gap/.test(l3.said), `layer 3's read-out does not say the gap, asked vs built: "${clip(l3.said, 220)}"`],
+          [/asked 1\.30x, built 1\.\d+x \(moved out 1\.30x -> 1\.\d+x to keep the layers' own spacing, \d+\.\d\d mm outside layer 1\)/.test(l3.said), `layer 3's read-out does not say the gap, asked vs built: "${clip(l3.said, 220)}"`],
           [/layer 2 0\.90x[^;]*asked 0\.60x, PUSHED/.test(R.info.ring.rings), `the LAYER RINGS line does not say layer 2 was pushed: "${clip(R.info.ring.rings, 260)}"`],
-          [/1\.60 mm gap \(one ring floor\) outside layer 1/.test(R.info.ring.hub), `the HUB GROWN line does not name the gap: "${clip(R.info.ring.hub, 300)}"`],
+          [/the grower moved 1\.30x -> 1\.\d+x to keep the layers' own spacing, \d+\.\d\d mm \([^)]*\) outside layer 1/.test(R.info.ring.hub), `the HUB GROWN line does not name the gap: "${clip(R.info.ring.hub, 300)}"`],
         ];
         for (const [ok, why] of need) if (!ok) fail('ring-readout', why);
         for (const t of [l2.said, l3.said, R.info.ring.rings, R.info.ring.hub]) if (BAD.test(t)) fail('bad-text', `[layer ring] "${clip(t, 200)}"`);
