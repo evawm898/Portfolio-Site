@@ -623,7 +623,10 @@ inside a collapsed section still reads, writes and rebuilds, every
 predicate-gated control is asserted to APPEAR as well as to hide, a DERIVED
 section label is read back against the slots the builder emitted, and no two
 sections on screen share a name), with `--negative-control` required to fail on
-all five routes. Its companion sheet is
+all five routes. **[Dec 17: `bloom-panel.yml` also runs the page health audit's no-sweep desktop pass and its
+negative control (`tools/bloom-page-health.mjs`, NaN/Infinity in visible text, lost read-outs, round trips, the
+console; `docs/bloom-page-health-audit.md` §5). A read-out whose wording a ruling changes may owe its regex there.]**
+Its companion sheet is
 `node tools/shot-bloom-panel.mjs <dir>` — the panel, not the canvas.
 Arrangement changes have their own sheet too:
 `node tools/shot-bloom-arrangement.mjs <dir>` — layers, placement and the

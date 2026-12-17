@@ -2,7 +2,9 @@
 /* PAGE HEALTH AUDIT of /bloom (bloom.html, bloom.js, bloom-registry.js,
    bloom-file.js, bloom.css). Read docs/bloom-page-health-audit.md.
 
-   NOT IN CI. No workflow names this file. Run it by hand:
+   IN CI (Eva, Dec 17): bloom-panel.yml runs the no-sweep desktop pass
+   (--only desktop --skip sweep,typed) and --negative-control. The sweep, the
+   typed values and the phone pass stay by hand. Run it by hand:
 
      CHROMIUM_EXECUTABLE=/opt/pw-browsers/chromium node tools/bloom-page-health.mjs
        [--only desktop|phone]     one width (default: both, one after the other)
@@ -33,7 +35,8 @@
         export's triangle count against the read-out.
      4b. the LAYER RING read-outs (Eva's Dec 16 rulings): three layers, layer 2
         owning 0.60 and layer 3 owning 1.30 — layer 2 is PUSHED with the rim
-        and layer 3 (the grower) moves out by the one-ring-floor gap; each
+        and layer 3 (the grower) moves out to keep the layers' own spacing
+        outside layer 1 (Dec 16, second ruling; #646); each
         picked, its control's read-out and the panel's LAYER RINGS / HUB GROWN
         lines must say asked vs built, pushed and the gap, the slider keeping
         what was asked.
@@ -130,6 +133,15 @@ const FIXES = [
      and the read-out printed the rods' offset as the number `Infinity` */
   { id: 'shared-node-infinite', file: 'bloom.js', fixed: "      : `\\n     SHARED NODE no leaf can be seated under a pedicel:", reverted: "      : `\\n     SHARED NODE one leaf under each pedicel, at the pedicel's own azimuth, seated INFINITELY below it (the pedicel clears the leaf BLADE's own top skin — which binds over the rods' ${sn.offsetRodMm.toFixed(2)} by the ${MIN_FEATURE_MM.toFixed(2)} mm gap) — no leaf:",
     check: 'bad-text', match: /Infinity/, phases: ['states'], states: ['raceme with vertical pedicels'] },
+  /* not past fixes but the two read-outs Eva's Dec 16 rulings ask for (#646):
+     the grower's control and the HUB GROWN line must say it moved out to keep
+     the layers' own spacing. Each plant drops one clause; the ring phase must
+     name it. Added when the audit went into CI (Dec 17), because the ring
+     check had gone stale on main with nothing to say so. */
+  { id: 'ring-gap-unsaid-on-the-control', file: 'bloom-registry.js', fixed: "    if (p.own.gapped) {\n      const gp = p.own.gapped,", reverted: "    if (false && p.own.gapped) {\n      const gp = p.own.gapped,",
+    check: 'ring-readout', match: /layer 3's read-out does not say the gap/, phases: ['ring'] },
+  { id: 'ring-gap-unsaid-on-the-hub-line', file: 'bloom.js', fixed: "  const b = gp ? `; the grower moved", reverted: "  const b = false ? `; the grower moved",
+    check: 'ring-readout', match: /HUB GROWN line does not name the gap/, phases: ['ring'] },
 ];
 
 /* ------------------------------------------------------------------ helpers */
@@ -457,9 +469,9 @@ async function runWidth(w, port, mutate = null, onlyChecks = null) {
           [Number(l2.value) === 0.6, `layer 2 (owns 0.60, pushed): the slider shows ${l2.value}, not the asked 0.60`],
           [/asked 0\.60x, built 0\.90x \(PUSHED OUT WITH THE RIM/.test(l2.said), `layer 2's read-out does not say asked 0.60 / built 0.90, PUSHED: "${clip(l2.said, 200)}"`],
           [Number(l3.value) === 1.3, `layer 3 (the grower, moved out by the gap): the slider shows ${l3.value}, not the asked 1.30`],
-          [/asked 1\.30x, built 1\.\d+x \(moved out 1\.30x -> 1\.\d+x to keep a 1\.60 mm gap/.test(l3.said), `layer 3's read-out does not say the gap, asked vs built: "${clip(l3.said, 220)}"`],
+          [/asked 1\.30x, built 1\.\d+x \(moved out 1\.30x -> 1\.\d+x to keep the layers' own spacing, \d+\.\d\d mm outside layer 1\)/.test(l3.said), `layer 3's read-out does not say the gap, asked vs built: "${clip(l3.said, 220)}"`],
           [/layer 2 0\.90x[^;]*asked 0\.60x, PUSHED/.test(R.info.ring.rings), `the LAYER RINGS line does not say layer 2 was pushed: "${clip(R.info.ring.rings, 260)}"`],
-          [/1\.60 mm gap \(one ring floor\) outside layer 1/.test(R.info.ring.hub), `the HUB GROWN line does not name the gap: "${clip(R.info.ring.hub, 300)}"`],
+          [/the grower moved 1\.30x -> 1\.\d+x to keep the layers' own spacing, \d+\.\d\d mm \([^)]*\) outside layer 1/.test(R.info.ring.hub), `the HUB GROWN line does not name the gap: "${clip(R.info.ring.hub, 300)}"`],
         ];
         for (const [ok, why] of need) if (!ok) fail('ring-readout', why);
         for (const t of [l2.said, l3.said, R.info.ring.rings, R.info.ring.hub]) if (BAD.test(t)) fail('bad-text', `[layer ring] "${clip(t, 200)}"`);

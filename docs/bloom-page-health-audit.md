@@ -136,3 +136,9 @@ Measured on this container (headless Chromium, software GL):
 are all page defects the panel gate does not look for: NaN / Infinity / undefined in any visible text, a dropped
 expected read-out, the round trips, and the console. The sweep is too slow for every PR and is a by-hand tool. Not
 wired in: that needs a workflow edit, which is Eva's call.
+
+**RULED Dec 17 (Eva): (a), wired in.** `bloom-panel.yml` runs `--only desktop --skip sweep,typed` (measured 6.0 min
+here) and `--only desktop --negative-control` (4.0 min, 7 plants). The tool was red on `main` when this was done: its
+layer-ring check still expected "a 1.60 mm gap (one ring floor)", and #646 had made the gap the layers' own spacing.
+The two ring regexes now read the spacing wording, and two plants (the clause dropped from the grower's control, and
+from the HUB GROWN line) make the ring check a must-fail too.

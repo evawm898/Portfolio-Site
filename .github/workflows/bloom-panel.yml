@@ -34,6 +34,7 @@ on:
       - tools/chromium-harness.mjs
       - tools/bloom-photo-census.mjs        # its SCHEMA is imported by the photo-subset validator (F16 below)
       - tools/verify-bloom-photo-subset.mjs # spawned by verify-bloom-design-file.mjs as F16
+      - tools/bloom-page-health.mjs         # the page health audit's no-sweep pass (Eva, Dec 17)
       - .github/workflows/bloom-panel.yml
   push:
     branches: [main]
@@ -52,6 +53,7 @@ on:
       - tools/chromium-harness.mjs
       - tools/bloom-photo-census.mjs        # its SCHEMA is imported by the photo-subset validator (F16 below)
       - tools/verify-bloom-photo-subset.mjs # spawned by verify-bloom-design-file.mjs as F16
+      - tools/bloom-page-health.mjs         # the page health audit's no-sweep pass (Eva, Dec 17)
   workflow_dispatch: {}
 
 # A SUPERSEDED COMMIT'S GREEN RUN SHOULD NEVER HAVE BEEN QUOTABLE (Eva,
@@ -121,3 +123,15 @@ jobs:
         run: node tools/verify-bloom-design-file.mjs
       - name: The design-file gate must fail on six broken copies of bloom-file.js
         run: node tools/verify-bloom-design-file.mjs --negative-control
+      # THE PAGE HEALTH AUDIT (Eva, Dec 17; docs/bloom-page-health-audit.md). The
+      # desktop pass without the min/max sweep and the typed values, about 6
+      # minutes: NaN / Infinity / undefined in any visible text, a dropped
+      # expected read-out (the layer ring's included), every section opened by a
+      # click, the save -> reload -> load round trips and the console. None of
+      # that is the panel gate's. It was red on main for a day before this step
+      # existed (its ring check still expected the retired one-ring-floor gap).
+      # The sweep, the typed values and the phone pass stay by hand.
+      - name: The page has no NaN, no lost read-out, no console error, and round-trips (page health)
+        run: node tools/bloom-page-health.mjs --only desktop --skip sweep,typed
+      - name: The page-health audit must catch its seven planted defects
+        run: node tools/bloom-page-health.mjs --only desktop --negative-control
