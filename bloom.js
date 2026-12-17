@@ -2382,15 +2382,20 @@ function sphereLine(rings, fr, mode) {
    which layer, by how much, from what. Empty where the hub is the area rule's. */
 /* Dec 14 / Dec 16 (Eva's rulings): where an owned RING grew the hub, every other
    layer moved out with the rim (footRing()'s `pushed`, owned rings included),
-   and the grower kept one ring floor outside the nearest of them where it had
-   to (`hub.growth.gapped`) — said by layer. */
+   and the grower kept the layers' own spacing outside the outermost of them
+   where it had to (`hub.growth.gapped`) — said by layer. */
+function gapSaid(g) {
+  const mm = `${g.gapMm.toFixed(2)} mm`;
+  const how = g.by === 'floor' ? `one ring floor, ${mm} (the layers' own spacing is tighter)` : `the layers' own spacing, ${mm} (${g.stepFromLayer >= 0 ? `the step from layer ${g.stepFromLayer + 1}` : 'the two whorls\' own spacing'})`;
+  return `to keep ${how} outside layer ${g.nearestLayer + 1}`;
+}
 function pushedSaid(fr) {
   const rings = fr.rings || [];
   const moved = rings.filter((r) => r.pushed);
   const nameOf = (r) => `layer ${Math.round(r.lambda) + 1}`;
   const a = moved.length ? `${moved.map((r) => `${nameOf(r)}${r.ownRing ? ' (own ring)' : ''} ${r.pushed.from.toFixed(2)}x -> ${r.pushed.to.toFixed(2)}x`).join(', ')} moved OUT WITH THE RIM, keeping ${moved.length === 1 ? 'its' : 'their'} spacing` : 'no other layer moved';
   const gp = fr.hub && fr.hub.growth && fr.hub.growth.gapped;
-  const b = gp ? `; the grower moved ${gp.askedFactor.toFixed(2)}x -> ${gp.builtFactor.toFixed(2)}x to keep a ${gp.gapMm.toFixed(2)} mm gap (one ring floor) outside layer ${gp.nearestLayer + 1}` : '';
+  const b = gp ? `; the grower moved ${gp.askedFactor.toFixed(2)}x -> ${gp.builtFactor.toFixed(2)}x ${gapSaid(gp)}` : '';
   return a + b;
 }
 function hubGrowthLine(fr, mode) {
@@ -2410,7 +2415,7 @@ function layerRingLine(fr, mode) {
     if (o.floored) why.push(`FLOORED at the smallest ring its feet fit, ${o.floorFactor.toFixed(3)}x = ${o.floorMm.toFixed(2)} mm`);
     else if (o.clamped) why.push('CLAMPED');
     if (o.pushed) why.push(`PUSHED with the grown rim ${o.pushed.from.toFixed(2)}x -> ${o.pushed.to.toFixed(2)}x`);
-    if (o.gapped) why.push(`moved out ${o.gapped.from.toFixed(2)}x -> ${o.gapped.to.toFixed(2)}x to keep a ${o.gapped.gapMm.toFixed(2)} mm gap outside layer ${o.gapped.nearestLayer + 1}`);
+    if (o.gapped) why.push(`moved out ${o.gapped.from.toFixed(2)}x -> ${o.gapped.to.toFixed(2)}x ${gapSaid(o.gapped)}`);
     return `layer ${Math.round(r.lambda) + 1} ${o.built.toFixed(2)}x = ${r.radius.toFixed(2)} mm${why.length ? ` (asked ${Number(o.asked).toFixed(2)}x, ${why.join('; ')})` : ''} (derived ${r.derivedRingFactor.toFixed(2)}x)`;
   });
   return `LAYER RINGS (${mode}, own, x the hub ring ${R0 !== null ? R0.toFixed(2) : '?'} mm): ${said.join('; ')}\n`;

@@ -844,14 +844,17 @@ route (as)).
   Sep 3 depth ruling stands). The fraction is taken on the LIVE sheet's R0 in both modes, so the modes floor the same rings.
 - **The push:** where an owned RING grew the hub, every other layer moves out by the growth, keeping its spacing from the
   rim (`f + (g − 1)`, `ring.pushed`). **RULED Dec 16: a layer that OWNS its ring is pushed too** (`ownRing.pushed`, asked vs
-  built, the slider keeping the asked value; `pushHeld` is gone). **The grower keeps ONE RING FLOOR outside the outermost
-  pushed layer** (`LAYER_RING_FLOOR_MM` as `ringFloorFactor`, mode-free), moving out to it and the hub with it
-  (`ownRing.gapped`, `hub.growth.gapped`, told): a layer on the old rim otherwise lands on the grower's ring. An asked 2.00
-  can so build 2.10–2.12 (told; Eva's question). A hub grown for an owned WIDTH pushes nothing (Oct 16, unchanged).
-- LR0–LR4 and LR6 (the gap, off the ring radii) ride in Z3 (both STL gates); the must-fail is the Node tool (13 states in
-  both modes, 10 witnessed mutants), spawned by the defaults bar. Bytes: `FROZEN_BYTE_MOVERS.phase96` `ring-floor-push`,
-  6 of the 14 phase96 rows naming `layerRing`, and `ring-push-owned-gap` (Dec 16), 4 of those 6 moving again (the grower's
-  gap). Read §9–§13 of `docs/bloom-layer-ring-outcome.md`. No matrix row was added, so no phase is owed; the live label "layers 1 and 2 keep their places" on the
+  built, the slider keeping the asked value; `pushHeld` is gone). **The grower keeps THE LAYERS' OWN SPACING outside the
+  outermost pushed layer** (RULED Dec 16, second round, superseding one ring floor): the step that layer stands outside
+  the next pushed layer in; with one other layer, the two whorls' derived spacing; never under one ring floor
+  (`gapped.by` says which bound). It moves out to it and the hub with it (`ownRing.gapped`, `hub.growth.gapped`, told).
+  A layer on the old rim otherwise lands on the grower's ring. An asked 2.00 can so build 2.34–2.48 (told; Eva's open
+  question). A hub grown for an owned WIDTH pushes nothing (Oct 16, unchanged).
+- LR0–LR4 and LR6 (the gap, read off the ring radii) ride in Z3 (both STL gates). The must-fail is the Node tool (15
+  states in both modes, 13 witnessed mutants), spawned by the defaults bar. Bytes: `FROZEN_BYTE_MOVERS.phase96` has three
+  entries. `ring-floor-push` covers 6 of the 14 phase96 rows naming `layerRing`. `ring-push-owned-gap` and
+  `ring-gap-spacing` (Dec 16) cover 4 of those 6 moving again (the grower's gap). Read §9–§14 of
+  `docs/bloom-layer-ring-outcome.md`. No matrix row was added, so no phase is owed; the live label "layers 1 and 2 keep their places" on the
   1.30 hub-growth row is stale and is renamed with the next phase.
 - Sheet: `node tools/shot-bloom-layer-ring-extremes.mjs docs/img/layer-ring-extremes-built.png`.
 

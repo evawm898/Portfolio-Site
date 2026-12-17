@@ -2,7 +2,8 @@
 
 Eva's rulings of Dec 14, from `docs/img/layer-ring-extremes.png`. Base: `d2038e3`.
 **Dec 16: §9–§13 below supersede the hold of owned rings (§1 row c, §3 "Not pushed") and the two-whorls-on-one-ring
-consequence (§3); the sheet now shows the Dec 16 build.**
+consequence (§3); the sheet now shows the Dec 16 build.** **Dec 16, second round: §14 supersedes §10's gap of one ring
+floor — the grower keeps the layers' own spacing (Eva's ruling on question 5).**
 The as-built sheet is `docs/img/layer-ring-extremes-built.png`
 (`node tools/shot-bloom-layer-ring-extremes.mjs <png>`), laid out as the Dec 14 sheet.
 
@@ -193,7 +194,7 @@ labels the pushed layers (owned and not) and the gap.
 
 `pushHeld` is gone from the record, the read-outs and the tools.
 
-## 10. The gap
+## 10. The gap (superseded by §14: the gap is the layers' own spacing now)
 
 **Derived from:** `LAYER_RING_FLOOR_MM` (1.60 mm), taken as the floor's own fraction of the live sheet's R0
 (`ringFloorFactor`, the same number the ring floor uses).
@@ -266,3 +267,52 @@ that the push would put within one floor of the grower). Triangle counts are unc
 6. **A grower past 2.00.** An asked 2.00 builds 2.10–2.12 once the gap is added. Options: (a) accept, told;
    (b) hold the grower at 2.00 and stop the pushed layers short by the gap instead (breaks "every layer moves by
    the growth").
+
+## 14. The gap is the layers' own spacing (Eva's ruling of Dec 16, second round)
+
+Eva answered question 5 with **"use layer spacing"**. §10's one ring floor is superseded. What was built:
+
+**The law.** After the push, the grower stands outside the outermost pushed layer by the step that layer stands outside
+the NEXT pushed layer in: the grower continues the whorls' own ladder by one step. Two cases have no plain step:
+
+- **One other layer only** (a two-layer bloom). There is no next layer, so the step is the spacing the two whorls had by
+  the area rule's ramp before either owned a ring: the difference of their derived factors (`derivedRingFactor`). This
+  reading was made without a ruling.
+- **A step under one ring floor** (tight layers, for example `layerSize` 0.90). The step is raised to one ring floor
+  (1.60 mm), because two rings closer than the smallest footprint a foot has cannot be read as two whorls. The record
+  says which one bound (`gapped.by`: `spacing` or `floor`).
+
+Every term is a fraction of R0, so the gap is one number in both modes. Where the outermost pushed layer already stands
+that far inside, nothing moves, by branch. The record adds `stepFromLayer` (the next layer, or −1) and `stepFactor`
+(the step before the floor). `gapMm` is now R0 × the gap fraction rather than a constant.
+
+| State | One ring floor (§10) | Built now |
+|---|---|---|
+| 3 default layers, layer 3 owns 1.30 | grower 18.80 mm | **20.91 mm** (3.70 mm outside layer 1, the step from layer 2) |
+| 3 default layers, layer 2 owns 2.00 | 28.07 mm | **32.84 mm** (built 2.48; 6.37 mm, the step from layer 3) |
+| 3 default layers, layer 1 owns 1.25 | unchanged | unchanged (layer 1 is the grower and keeps its own step) |
+| Lotus v12, layer 2 asks 1.50 | 25.77 mm | **29.65 mm** (built 1.84; 5.48 mm, the step from layer 3) |
+| Lotus v12, layer 2 asks 2.00 | 33.83 mm | **37.71 mm** (built 2.34) |
+| 2 default layers, layer 2 owns 1.30 | — | 18.33 mm (the two whorls' derived spacing) |
+| 3 layers at `layerSize` 0.90, layer 3 owns 1.30 | — | 20.53 mm (the step is 1.46 mm, so the floor binds) |
+
+**A consequence (question 6 is still open):** the grower now goes further past the slider's 2.00: an asked 2.00 builds
+2.48 on three default layers and 2.34 on the lotus. Both read-outs say asked vs built.
+
+**Gates.** LR6 now reads the ladder step off the RING RADII (the two outermost other rings, or the restated derived
+spacing with one), raises it to the floor, and checks the grower stands at least that far outside every other ring. It
+also checks the record's gap (`by`, `nearestLayer`, the fraction) against the restated plan. The must-fail tool has 15
+states (two new fixtures: two layers, and `layerSize` 0.90) and 13 mutants. Three are new: `the-gap-is-one-ring-floor`
+(the first Dec 16 build), `the-gap-has-no-floor`, and `the-lone-layer-keeps-no-spacing`. `an-owned-layer-is-held-inside-
+the-hub` now also names LR4 and LR6, because held layers set the ladder step. Panel route (as) restates the 1.30 hub from
+the page's own derived factor for layer 2 (R0 × (1.30 + 1 − d₂)) and reads "the layers' own spacing … (the step from
+layer 2) outside layer 1" on both read-outs.
+
+**Bytes.** Against main the same four rows move as under §11, in both modes: `the range's maximum`, `hub growth`, `hub
+growth on a dome`, and `asked PAST the range`. Measured by building every row that names `layerRing` or `scopeLayers`
+(84) on both trees. `FROZEN_BYTE_MOVERS.phase96` gains `ring-gap-spacing`, predicted from the base tree's records (the
+floor, the push and the gap restated on `ringFactor`, `derivedRingFactor` and `hub.growth`). It predicts those four rows,
+which were already movers, so the phase96 moved set is unchanged (six rows). Triangle counts are unchanged.
+
+**Sheet.** `docs/img/layer-ring-extremes-built.png` is re-rendered; each gap is labelled with its step
+(`GAP L2-L1 5.48 MM = STEP L1-L3`).

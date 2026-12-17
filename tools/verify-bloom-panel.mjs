@@ -600,8 +600,9 @@
          bit; a record asking 2.60 builds 2.00 and both read-outs say asked vs
          built (CLAMPED); deselecting greys it again. Dec 14: a record under the
          floor builds at it, told FLOORED, the slider keeping the asked value.
-         Dec 16: at 1.30 the grower keeps one ring floor (1.60 mm) outside the
-         pushed layer 1, told on both read-outs, the slider keeping 1.30; an
+         Dec 16: at 1.30 the grower keeps the layers' own spacing (the step
+         layer 1 stands outside layer 2, 3.70 mm) outside the pushed layer 1,
+         told on both read-outs, the slider keeping 1.30; an
          owned 0.60 under it is PUSHED to 0.90, told, the slider keeping 0.60.
          Nine mutants (bloom.js and bloom-registry.js), each a flag: the ring
          never greyed, a pick showing the whole-bloom value, the clamp never
@@ -5264,14 +5265,18 @@ if (screenAgreed) ok.push(`[nesting] the depth-general on-screen walk agrees wit
     if (!/OWN ring/.test(r.said)) p.push(`a drag to 0.40: the read-out does not say OWN: "${r.said.slice(0, 160)}"`);
     await edit(pg, 1.3);
     r = await snap(pg);
-    /* Dec 16: layer 1 is pushed onto the asked 1.30, so the grower keeps one
-       ring floor (1.60 mm on this printable sheet) outside it: the hub is
-       R0 x 1.30 + 1.60 mm, told asked vs built, the slider keeping 1.30 */
-    if (!r.grew || r.grew.layer !== 2 || r.grew.by !== 'ring' || Math.abs(r.hub - (r0 * 1.3 + 1.6)) > 1e-6) p.push(`ring 1.30 on layer 3 did not grow the hub to it plus the 1.60 mm gap (${JSON.stringify(r.grew)}, hub ${r.hub}, want ${r0 * 1.3 + 1.6})`);
+    /* Dec 16 (second round): layer 1 is pushed onto the asked 1.30 and layer 2
+       to its own ring + 0.30, so the grower keeps THE LAYERS' OWN SPACING
+       outside layer 1 — the step layer 1 stands outside layer 2, 1 - layer
+       2's derived ring (restated off the page's own derived factor, 3.70 mm on
+       three default layers, over one ring floor): the hub is
+       R0 x (1.30 + 1 - d2), told asked vs built, the slider keeping 1.30 */
+    const wantHub = r0 * (1.3 + 1 - r.rings[1].derived);
+    if (!r.grew || r.grew.layer !== 2 || r.grew.by !== 'ring' || Math.abs(r.hub - wantHub) > 1e-6) p.push(`ring 1.30 on layer 3 did not grow the hub to it plus the layers' own spacing (${JSON.stringify(r.grew)}, hub ${r.hub}, want ${wantHub})`);
     if (!/HUB GREW/.test(r.said)) p.push(`ring 1.30: the read-out does not say the HUB GREW: "${r.said.slice(0, 200)}"`);
     if (!/HUB GROWN[^\n]*owns a ring past the rim/.test(r.readout)) p.push('ring 1.30: the HUB GROWN line does not say an owned ring grew it');
-    if (!/asked 1\.30x, built 1\.\d+x \(moved out 1\.30x -> [^)]*gap/.test(r.said)) p.push(`ring 1.30: the read-out does not say the grower moved out by the gap, asked vs built: "${r.said.slice(0, 260)}"`);
-    if (!/HUB GROWN[^\n]*1\.60 mm gap/.test(r.readout)) p.push('ring 1.30: the HUB GROWN line does not say the grower kept a 1.60 mm gap');
+    if (!/asked 1\.30x, built 1\.\d+x \(moved out 1\.30x -> 1\.\d+x to keep the layers' own spacing, \d+\.\d\d mm outside layer 1/.test(r.said)) p.push(`ring 1.30: the read-out does not say the grower moved out by the gap, asked vs built: "${r.said.slice(0, 260)}"`);
+    if (!/HUB GROWN[^\n]*the layers' own spacing, \d+\.\d\d mm \(the step from layer 2\) outside layer 1/.test(r.readout)) p.push('ring 1.30: the HUB GROWN line does not say the grower kept the layers\' own spacing (the step from layer 2) outside layer 1');
     if (Number(r.value) !== 1.3) p.push(`ring 1.30, moved out by the gap: the slider shows ${r.value}, not the asked 1.30`);
     await edit(pg, Number(d.toFixed(2)));
     r = await snap(pg);
@@ -5282,7 +5287,7 @@ if (screenAgreed) ok.push(`[nesting] the depth-general on-screen walk agrees wit
     await pg.evaluate(() => window.__bloomScopeView.select({ kind: 'layer', layer: 2, slot: 0 })); await settle(pg);
     r = await snap(pg);
     /* (Dec 16: clamped to 2.00, layer 1 is pushed onto it, so the grower then
-       moves out by the one-ring-floor gap — built 2 + the floor's fraction) */
+       moves out by the layers' own spacing — built 2 + the gap's fraction) */
     if (!r.rings[2].own || r.rings[2].own.asked !== 2.6 || !r.rings[2].own.clamped || !r.rings[2].own.gapped || r.rings[2].own.gapped.from !== 2 || Math.abs(r.rings[2].own.built - (2 + r.rings[2].own.gapped.gapFactor)) > 1e-12) p.push(`a ring asked 2.60: the record reads ${JSON.stringify(r.rings[2].own)}, not asked 2.6 / clamped to 2 / moved out by the gap`);
     if (!/asked 2\.60x, built 2\.\d+x \(CLAMPED to the range 0\.10-2\.00; moved out 2\.00x -> 2\.\d+x/.test(r.said)) p.push(`a ring asked 2.60: the read-out does not say asked vs built: "${r.said.slice(0, 260)}"`);
     if (!/LAYER RINGS[^\n]*asked 2\.60x, CLAMPED/.test(r.readout)) p.push('a ring asked 2.60: the LAYER RINGS line does not say it was CLAMPED');
@@ -5311,7 +5316,7 @@ if (screenAgreed) ok.push(`[nesting] the depth-general on-screen walk agrees wit
     if (!r.disabled) p.push('deselected, the ring control is enabled again');
     await pg.evaluate(() => window.__bloomScopes(null)); await settle(pg);
     if (p.length) note(`${tag} ${label}: ${p.join('; ')}`);
-    else ok.push(`${tag} ${label}: hidden with per-layer OFF, greyed and told with no layer picked; picked, it shows the layer's DERIVED ring; a drag records an owned number and builds R0 x it; 1.30 grows the hub and the grower keeps the 1.60 mm gap outside the pushed layer 1 (told on both read-outs, the slider keeping 1.30); an owned 0.60 under it is PUSHED to 0.90 (told, the slider keeping 0.60); back at the derived value the entry is pruned and the ring returns to the derived double; a file's 2.60 is clamped to 2.00 and moved out by the gap, asked vs built on both read-outs; a file's 0.10 builds at the derived floor (1.60 mm), told FLOORED on both, the slider keeping 0.10`);
+    else ok.push(`${tag} ${label}: hidden with per-layer OFF, greyed and told with no layer picked; picked, it shows the layer's DERIVED ring; a drag records an owned number and builds R0 x it; 1.30 grows the hub and the grower keeps the layers' own spacing outside the pushed layer 1 (told on both read-outs, the slider keeping 1.30); an owned 0.60 under it is PUSHED to 0.90 (told, the slider keeping 0.60); back at the derived value the entry is pruned and the ring returns to the derived double; a file's 2.60 is clamped to 2.00 and moved out by the gap, asked vs built on both read-outs; a file's 0.10 builds at the derived floor (1.60 mm), told FLOORED on both, the slider keeping 0.10`);
   };
   const { browser: b1, page: pg1 } = await launchPage();
   await openBloom(pg1, port);
@@ -5327,7 +5332,7 @@ if (screenAgreed) ok.push(`[nesting] the depth-general on-screen walk agrees wit
       { name: 'a floored ring shows the built value on the slider', file: 'bloom.js', from: '(r.ownRing.floored || r.ownRing.pushed || r.ownRing.gapped ? r.ownRing.asked : r.ownRing.built)', to: '(r.ownRing.pushed || r.ownRing.gapped ? r.ownRing.asked : r.ownRing.built)' },
       { name: 'a pushed or gapped ring shows the built value on the slider', file: 'bloom.js', from: '(r.ownRing.floored || r.ownRing.pushed || r.ownRing.gapped ? r.ownRing.asked : r.ownRing.built)', to: '(r.ownRing.floored ? r.ownRing.asked : r.ownRing.built)' },
       { name: 'the push of an owned ring is never told', file: 'bloom-registry.js', from: '    if (p.own.pushed) why.push(', to: '    if (false) why.push(' },
-      { name: 'the gap is never told', file: 'bloom-registry.js', from: '    if (p.own.gapped) why.push(', to: '    if (false) why.push(' },
+      { name: 'the gap is never told', file: 'bloom-registry.js', from: '    if (p.own.gapped) {\n', to: '    if (false) {\n' },
       { name: 'the clamp is never told', file: 'bloom-registry.js', from: '    if (p.own.clamped && !p.own.floored) why.push(', to: '    if (false) why.push(' },
       { name: 'the derived ring is never given back', file: 'bloom.js', from: '    if (derived !== null && Math.abs(val - derived) < LAYER_RING_STEP / 2) {', to: '    if (false) {' },
     ];

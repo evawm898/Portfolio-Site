@@ -1921,7 +1921,10 @@ function layerRingFmt(v, ui, shown) {
     if (p.own.floored) why.push(`FLOORED: the smallest ring this layer's feet fit is ${p.own.floorMm.toFixed(2)} mm — under it they cross the axis or the ring is narrower than a foot`);
     if (p.own.clamped && !p.own.floored) why.push(`CLAMPED to the range ${LAYER_RING_RANGE[0].toFixed(2)}-${LAYER_RING_RANGE[1].toFixed(2)}`);
     if (p.own.pushed) why.push(`PUSHED OUT WITH THE RIM ${p.own.pushed.from.toFixed(2)}x -> ${p.own.pushed.to.toFixed(2)}x: another layer's ring grew the hub`);
-    if (p.own.gapped) why.push(`moved out ${p.own.gapped.from.toFixed(2)}x -> ${p.own.gapped.to.toFixed(2)}x to keep a ${p.own.gapped.gapMm.toFixed(2)} mm gap, one ring floor, outside layer ${p.own.gapped.nearestLayer + 1}`);
+    if (p.own.gapped) {
+      const gp = p.own.gapped, mm = `${gp.gapMm.toFixed(2)} mm`;
+      why.push(`moved out ${gp.from.toFixed(2)}x -> ${gp.to.toFixed(2)}x to keep ${gp.by === 'floor' ? `one ring floor, ${mm} (the layers' own spacing is tighter)` : `the layers' own spacing, ${mm}`} outside layer ${gp.nearestLayer + 1}`);
+    }
     if (why.length) t += ` · asked ${Number(p.own.asked).toFixed(2)}x, built ${p.own.built.toFixed(p.own.floored && !p.own.pushed ? 3 : 2)}x (${why.join('; ')})`;
   } else {
     t += ` — DERIVED (${p.ownWidth ? 'from its own width' : p.layer === 0 ? 'the rim' : 'the Shrink ramp'})${p.derived < LAYER_RING_RANGE[0] ? ` · under the slider's ${LAYER_RING_RANGE[0].toFixed(2)}, which cannot show it` : ''}; drag to give ${p.name} its own`;
