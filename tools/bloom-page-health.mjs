@@ -78,6 +78,7 @@ const WIDTHS = [
 const SETTLE_MS = 240000;          // one build, worst case (a mophead at a slider maximum)
 const STATE_SWEEP_BUDGET_MS = 420000;   // per state, for the sweep and the typed values together
 const LOAD_SAMPLES = 3;
+const CLICK_MS = 30000;            // a real click's wait for its target (a slow runner, a heavy state)
 const LONG_READOUT_CHARS = 160;
 const LONG_READOUT_LINES = 3;
 const BAD = /NaN|undefined|\bnull\b|\[object|Infinity/;
@@ -182,6 +183,12 @@ async function launch(w, port, mutate = null, keep = null) {
       const el = document.getElementById('readout');
       return st && st.count >= 1 && st.pending === false && el && /tris/.test(el.textContent) ? performance.now() : false;
     }, null, { timeout: 120000 }).then((h) => h.jsonValue());
+    /* Auto-rotate OFF, through the page's own checkbox, once the first build is
+       timed. It is view chrome this audit does not judge (it reads no canvas),
+       and left on the page redraws every frame: on a CI runner's software GL a
+       mophead frame takes long enough that a click's wait for its target to
+       hold still ran past 8 s (Dec 17, the first CI run, "umbel depth 2"). */
+    await page.evaluate(() => { const el = document.getElementById('autoRotate'); if (el && el.checked) { el.checked = false; el.dispatchEvent(new Event('change', { bubbles: true })); } });
     return ms;
   };
   return { browser, ctx, log, newPage, open };
@@ -353,7 +360,7 @@ async function runWidth(w, port, mutate = null, onlyChecks = null) {
             }, sec.id);
             await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r())));
             const sum = page.locator(`#sec-${sec.id} > summary`);
-            try { if (w.hasTouch) await sum.tap({ timeout: 8000 }); else await sum.click({ timeout: 8000 }); } catch (e) { fail('section-open', `[${st.name}] section "${sec.id}": the summary could not be clicked — ${clip(e.message, 100)}`); continue; }
+            try { if (w.hasTouch) await sum.tap({ timeout: CLICK_MS }); else await sum.click({ timeout: CLICK_MS }); } catch (e) { fail('section-open', `[${st.name}] section "${sec.id}": the summary could not be clicked — ${clip(e.message, 400)}`); continue; }
             await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r()))));
             const s2 = await page.evaluate(SNAPSHOT, { bad: BAD.source, openFor: null });
             const now = s2.sections.find((x) => x.id === sec.id);
@@ -409,8 +416,8 @@ async function runWidth(w, port, mutate = null, onlyChecks = null) {
                 const span = page.locator(`.bl-ctrl:has(#${c.id}) .bl-val`).first();
                 let entered = false, err = null;
                 try {
-                  await span.scrollIntoViewIfNeeded({ timeout: 5000 });
-                  if (w.hasTouch) await span.tap({ timeout: 5000 }); else await span.click({ timeout: 5000 });
+                  await span.scrollIntoViewIfNeeded({ timeout: CLICK_MS });
+                  if (w.hasTouch) await span.tap({ timeout: CLICK_MS }); else await span.click({ timeout: CLICK_MS });
                   entered = await page.evaluate((id) => { const v = document.getElementById(id).closest('.bl-ctrl').querySelector('.bl-val'); return v.hasAttribute('contenteditable') && document.activeElement === v; }, c.id);
                   if (entered) { await page.keyboard.type(text); await page.keyboard.press('Enter'); }
                 } catch (e) { err = clip(e.message, 100); }
