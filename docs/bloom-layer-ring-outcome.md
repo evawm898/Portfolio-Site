@@ -267,6 +267,7 @@ that the push would put within one floor of the grower). Triangle counts are unc
 6. **A grower past 2.00.** An asked 2.00 builds 2.10–2.12 once the gap is added. Options: (a) accept, told;
    (b) hold the grower at 2.00 and stop the pushed layers short by the gap instead (breaks "every layer moves by
    the growth").
+   **RULED Dec 17 (Eva): (a), accept past 2.00, told.** See §15.
 
 ## 14. The gap is the layers' own spacing (Eva's ruling of Dec 16, second round)
 
@@ -296,7 +297,7 @@ that far inside, nothing moves, by branch. The record adds `stepFromLayer` (the 
 | 2 default layers, layer 2 owns 1.30 | — | 18.33 mm (the two whorls' derived spacing) |
 | 3 layers at `layerSize` 0.90, layer 3 owns 1.30 | — | 20.53 mm (the step is 1.46 mm, so the floor binds) |
 
-**A consequence (question 6 is still open):** the grower now goes further past the slider's 2.00: an asked 2.00 builds
+**A consequence (question 6, RULED Dec 17: accepted, §15):** the grower now goes further past the slider's 2.00: an asked 2.00 builds
 2.48 on three default layers and 2.34 on the lotus. Both read-outs say asked vs built.
 
 **Gates.** LR6 now reads the ladder step off the RING RADII (the two outermost other rings, or the restated derived
@@ -316,3 +317,15 @@ which were already movers, so the phase96 moved set is unchanged (six rows). Tri
 
 **Sheet.** `docs/img/layer-ring-extremes-built.png` is re-rendered; each gap is labelled with its step
 (`GAP L2-L1 5.48 MM = STEP L1-L3`).
+
+## 15. A grower past the slider's 2.00 is accepted (Eva's ruling of Dec 17)
+
+Question 6, ruled (a): a grower ring may be built past the slider's 2.00 maximum, and that is told, not held.
+Nothing in the geometry changed: the tree already built it this way (#646, `507d397`). An asked 2.00 builds 2.48
+on three default layers and 2.34 on the lotus. The slider and a saved file keep the asked value; the control and
+the `LAYER RINGS` line say asked vs built and why (the layers' own spacing outside the outermost pushed layer).
+
+Option (b), holding the grower at 2.00 and stopping the pushed layers short, is not built. It would break "every
+layer moves by the growth".
+
+No code, byte or frozen phase moved for this ruling.
