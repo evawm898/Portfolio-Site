@@ -122,13 +122,13 @@ const STATES = [
 const FIXES = [
   /* the umbel's knot read-outs read `knot.radiusMm`, a field the knot record
      no longer has (it carries `widthMm`), so they printed "NaN mm across" */
-  { id: 'umbel-knot-width', file: 'bloom-registry.js', fixed: "converging in one knot ${p.knot.widthMm.toFixed(2)} mm across (a dome ${(p.knot.widthMm / (2 * p.outerR)).toFixed(2)}x", reverted: "converging in one knot ${(2 * p.knot.radiusMm).toFixed(2)} mm across (a dome ${(p.knot.radiusMm / p.outerR).toFixed(2)}x",
+  { id: 'umbel-knot-width', file: 'bloom-registry.js', fixed: "from one swelling ${p.knot.widthMm.toFixed(2)} mm across (${(p.knot.widthMm / (2 * p.outerR)).toFixed(2)}x", reverted: "from one swelling ${(2 * p.knot.radiusMm).toFixed(2)} mm across (${(p.knot.radiusMm / p.outerR).toFixed(2)}x",
     check: 'bad-text', match: /NaN/, phases: ['states'], states: ['umbel'] },
-  { id: 'umbel-knot-width-pedicels', file: 'bloom-registry.js', fixed: "swelling ${p.knot.widthMm.toFixed(2)} mm across", reverted: "swelling ${(2 * p.knot.radiusMm).toFixed(2)} mm across",
+  { id: 'umbel-knot-width-pedicels', file: 'bloom-registry.js', fixed: "· swelling ${p.knot.widthMm.toFixed(2)} mm across", reverted: "· swelling ${(2 * p.knot.radiusMm).toFixed(2)} mm across",
     check: 'bad-text', match: /\] umbelFlorets:/, phases: ['states'], states: ['umbel'] },
-  { id: 'umbel-knot-width-compound', file: 'bloom-registry.js', fixed: "rays converging in one knot ${p.knot.widthMm.toFixed(2)} mm across, each ending", reverted: "rays converging in one knot ${(2 * p.knot.radiusMm).toFixed(2)} mm across, each ending",
+  { id: 'umbel-knot-width-compound', file: 'bloom-registry.js', fixed: "rays from one swelling ${p.knot.widthMm.toFixed(2)} mm across, each ending", reverted: "rays from one swelling ${(2 * p.knot.radiusMm).toFixed(2)} mm across, each ending",
     check: 'bad-text', match: /\] inflorescence:/, phases: ['states'], states: ['umbel depth 2'] },
-  { id: 'umbel-knot-width-rays', file: 'bloom-registry.js', fixed: "converging in a knot ${p.knot.widthMm.toFixed(2)} mm across`;", reverted: "converging in a knot ${(2 * p.knot.radiusMm).toFixed(2)} mm across`;",
+  { id: 'umbel-knot-width-rays', file: 'bloom-registry.js', fixed: "from a swelling ${p.knot.widthMm.toFixed(2)} mm across`;", reverted: "from a swelling ${(2 * p.knot.radiusMm).toFixed(2)} mm across`;",
     check: 'bad-text', match: /\] umbelRays:/, phases: ['states'], states: ['umbel depth 2'] },
   /* a vertical pedicel's shared-node offset is infinite (no leaf, by the law),
      and the read-out printed the rods' offset as the number `Infinity` */
