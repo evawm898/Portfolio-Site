@@ -2441,7 +2441,7 @@ export const CONTROLS = [
       const pitch = `pitch ${L.pitchMm.toFixed(2)} mm (floor ${L.pitchFloorMm.toFixed(2)})`;
       const rows = `${L.rowsPerPeriod.join('/')} stations a period (${L.samplesPerLobe} asked)`;
       if (L.countClamped) {
-        return `${n} asked, ${L.countBuilt} built (${L.clampedBy === 'pitch' ? `the pitch floor: ${(2 * L.treatedHalfMm).toFixed(1)} mm of rim` : `the ladder holds ${L.countBuilt}: ${L.rowsCapacity} free rows`}) · ${parity} · ${pitch} · ${rows}`;
+        return `${n} asked, ${L.countBuilt} built (${L.clampedBy === 'pitch' ? `the pitch floor: ${(2 * L.treatedHalfMm).toFixed(1)} mm of rim` : `ladder: ${L.rowsCapacity} free rows`}) · ${parity} · ${pitch} · ${rows}`;
       }
       return `${n} teeth · ${parity} · ${pitch} · ${rows}`
            + (L.countCap < LOBE_COUNT_RANGE[1] ? ` · clamps at ${L.countCap} (ladder ${L.countRowsCap}, pitch floor ${L.countFloorCap})` : '');
@@ -2652,7 +2652,7 @@ export const CONTROLS = [
       const shape = `median roundness ${r.medianRoundness.toFixed(3)} · holes ${r.holeAreaMm2.toFixed(1)} ${unit}, ${(100 * r.solidFrac).toFixed(1)}% solid`;
       if (s === 0 || r.onsetMin === null) return `${head} · ${shape}`;
       const split = r.atFillet ? ` · ${r.rounded} rounded, ${r.atFillet} already rounder` : ` · all ${r.rounded} rounded`;
-      return `${head}${split} · ${shape} · fillets start moving at ${r.onsetMin.toFixed(3)}–${r.onsetMax.toFixed(3)}`;
+      return `${head}${split} · ${shape} · fillets move at ${r.onsetMin.toFixed(3)}–${r.onsetMax.toFixed(3)}`;
     },
     tier: 'standard', role: 'petal', visibleWhen: { ref: 'infillPresent' } },
   { id: 'infillBase', section: 'infill', kind: 'slider',
@@ -5156,8 +5156,8 @@ export const CONTROLS = [
       }
       const base = `${n} pedicels, ${(360 / n).toFixed(1)}° apart`;
       if (!p || !p.present || !p.knot) return base;
-      return `${base} · roots run ${p.knot.extendMm.toFixed(2)} mm past the base plane (${(2 * p.knot.rhoB).toFixed(2)} mm round the axis), staggered ${p.knot.staggerMm.toFixed(3)} mm, overlapping · swelling ${p.knot.widthMm.toFixed(2)} mm across`
-        + (p.sameNodeMayTouch ? ' · florets may touch (declared)' : '');
+      return `${base} · roots ${p.knot.extendMm.toFixed(2)} mm past the base plane (${(2 * p.knot.rhoB).toFixed(2)} mm round the axis), staggered ${p.knot.staggerMm.toFixed(3)} mm · swelling ${p.knot.widthMm.toFixed(2)} mm across`
+        + (p.sameNodeMayTouch ? ' · florets may touch' : '');
     },
     tier: 'standard', role: 'inflorescence', visibleWhen: { ref: 'umbelPresent' } },
   { id: 'umbelHead', section: 'inflorescence', kind: 'choice', default: UMBEL_HEAD_VALUES[0],
@@ -5354,7 +5354,7 @@ export const CONTROLS = [
       if (p.umbel) return `${base} · from the boss (also sets its band height)`;
       return `${base} · top node ${p.insetMm.toFixed(1)} mm below the head`
         + (p.insetClamped ? ` (PUSHED DOWN from ${p.insetAskedMm.toFixed(1)} mm: florets reach ${p.reachMm.toFixed(1)} mm, clear by ${p.insetGapMm.toFixed(2)} mm)` : '')
-        + (p.insetSatisfied ? '' : ' · still does not clear the head: the florets reach past the stem (told)');
+        + (p.insetSatisfied ? '' : ' · still does not clear the head (told)');
     },
     tier: 'standard', role: 'inflorescence', visibleWhen: { ref: 'inflorescencePresent' } },
 

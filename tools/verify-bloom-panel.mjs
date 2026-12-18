@@ -3334,7 +3334,7 @@ if (screenAgreed) ok.push(`[nesting] the depth-general on-screen walk agrees wit
       } else {
         const split = R.atFillet ? `${R.rounded} rounded, ${R.atFillet} already rounder` : `all ${R.rounded} rounded`;
         if (!res.said.includes(split)) p.push(`the control does not carry the builder's split "${split}": "${res.said.slice(0, 200)}"`);
-        if (R.onsetMin !== null && !res.said.includes(`at ${R.onsetMin.toFixed(3)}\u2013${R.onsetMax.toFixed(3)}`)) p.push(`the control does not carry the builder's onset range ${R.onsetMin.toFixed(3)}..${R.onsetMax.toFixed(3)}`);
+        if (R.onsetMin !== null && !res.said.includes(`move at ${R.onsetMin.toFixed(3)}\u2013${R.onsetMax.toFixed(3)}`)) p.push(`the control does not carry the builder's onset range ${R.onsetMin.toFixed(3)}..${R.onsetMax.toFixed(3)}`);
       }
     }
     if (p.length) note(`${tag} ${label}: ${p.join('; ')}`);

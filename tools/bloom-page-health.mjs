@@ -110,7 +110,7 @@ const STATES = [
   { name: 'umbel', sets: S({ stemLength: 60, inflorescence: 'UMBEL' }) },
   /* `expect`: a read-out the page's own code means to print in this state (a
      clause silently dropped is a defect a NaN scan cannot see) */
-  { name: 'umbel depth 2', sets: S({ stemLength: 60, inflorescence: 'UMBEL', umbelDepth: '2', ...UMBEL_DEPTH2_DEFAULTS }), expect: [['umbelFlorets', /each ray-tip knot \d+\.\d+ mm across/]] },
+  { name: 'umbel depth 2', sets: S({ stemLength: 60, inflorescence: 'UMBEL', umbelDepth: '2', ...UMBEL_DEPTH2_DEFAULTS }), expect: [['umbelFlorets', /ray-tip swelling \d+\.\d+ mm across/]] },
   { name: 'per-layer values, layer picked', sets: S({ layerCount: 3, scopeLayers: 'ON' }), pick: 1 },
   { name: 'FAN, per-petal values, pair picked', sets: S({ placement: 'FAN', scopePetals: 'ON' }), pick: 1 },
 ].filter((s) => !ONLY_STATES || ONLY_STATES.has(s.name));
