@@ -26,7 +26,9 @@
    whole otherwise (JOINED letters cannot be told apart, and are counted, not
    guessed); a rhythm row's every letter is one. Kept out of the natural
    catalogue: the signature (a mark, not letters) and the L6 bake-off drills
-   (prescribed constructions, not her own hand — they have their own section).
+   (prescribed constructions, not her own hand — they have their own section),
+   and the variant captures (/hand#/variants: forms written on request, which
+   say nothing about how often she writes them — the chooser reads those).
    Capture specimens ARE included (they are where the capitals are), tagged by
    source, and source is one of the context predictors. */
 
@@ -35,6 +37,7 @@ import { segment, rowOf, READERS, overlayOf, heightsOf, slantOf, constructionOf,
 import { LESSONS } from './hand-lessons.js';
 import { drillOf, scoredDrill } from './hand-rescore.js';
 import { promptDrill } from './hand-capture.js';
+import { isVariantSpecimen } from './hand-variants.js';
 import { dayOf } from './hand-progress.js';
 
 /* The minimums and bars. Each is a decision made without a ruling, named in
@@ -137,7 +140,9 @@ export function recordsOf({ attempts = [], specimens = [] } = {}) {
     if (!ok(sp) || typeof sp.text !== 'string') { unreadable++; continue; }
     const p = { text: sp.text, reps: sp.reps || 6, ...(sp.scoring ? { scoring: sp.scoring } : {}) };
     if (/^sig/.test(String(sp.promptId))) p.scoring = 'signature';
-    out.push({ id: sp.id, source: 'capture', key: `capture/${sp.promptId}`, at: sp.createdAt, strokes: sp.strokes, surface: sp.surface, drill: promptDrill(p), specimen: sp, bakeoff: null });
+    out.push({ id: sp.id, source: 'capture', key: `capture/${sp.promptId}`, at: sp.createdAt, strokes: sp.strokes, surface: sp.surface, drill: promptDrill(p), specimen: sp, bakeoff: null,
+      // a variant written on request (/hand#/variants) is not evidence of how she writes: kept apart, like the bake-off
+      variant: isVariantSpecimen(sp) });
   }
   out.sort((a, b) => a.at - b.at);
   // sittings: a gap of SITTING_GAP_MS or more starts the next one
@@ -180,14 +185,14 @@ function instancesOfRecord(rec) {
 }
 
 export function instancesOf(records) {
-  const natural = [], bake = [];
+  const natural = [], bake = [], variants = [];
   let joined = 0, signature = 0;
   for (const rec of records) {
     const r = instancesOfRecord(rec);
     joined += r.joined; signature += r.signature;
-    for (const i of r.list) (rec.bakeoff ? bake : natural).push(i);
+    for (const i of r.list) (rec.variant ? variants : rec.bakeoff ? bake : natural).push(i);
   }
-  return { natural, bakeoff: bake, joined, signature };
+  return { natural, bakeoff: bake, variants, joined, signature };
 }
 
 /* At most CAP, evenly spaced in time (deterministic), so every day keeps its share. */
@@ -482,7 +487,7 @@ export function finishCatalogue(letters, inst, records) {
   const sittings = new Set(records.map((r) => r.sitting)).size;
   return {
     version: SCORING_VERSION, records: records.length, unreadable: records.unreadable || 0,
-    instances: inst.natural.length, bakeoffInstances: inst.bakeoff.length, joined: inst.joined, signature: inst.signature,
+    instances: inst.natural.length, bakeoffInstances: inst.bakeoff.length, variantInstances: (inst.variants || []).length, joined: inst.joined, signature: inst.signature,
     days: days.length, dayList: days, sittings, letters, ranked, unranked, overall,
     calibratedRecords: records.filter((r) => r.surface.calibrated).length,
     rows: rowAudit(records, letters),
@@ -890,7 +895,7 @@ export function reportText(rep, { generatedAt = null } = {}) {
   const c = rep.catalogue, L = [];
   L.push(`# /hand catalogue — scoring v${c.version}${generatedAt ? `, ${generatedAt}` : ''}`, '');
   L.push(`${c.records} records (${c.calibratedRecords} on a calibrated screen) over ${c.days} day${c.days === 1 ? '' : 's'} and ${c.sittings} sitting${c.sittings === 1 ? '' : 's'}; ` +
-    `${c.instances} letters read; ${c.joined} joined word${c.joined === 1 ? '' : 's'} not split; ${c.bakeoffInstances} L6 bake-off letters kept apart; ${c.signature} signature record${c.signature === 1 ? '' : 's'} left out; ${c.unreadable} unreadable.`, '');
+    `${c.instances} letters read; ${c.joined} joined word${c.joined === 1 ? '' : 's'} not split; ${c.bakeoffInstances} L6 bake-off letters kept apart;${c.variantInstances ? ` ${c.variantInstances} letters written as requested variants (/hand#/variants) kept apart;` : ''} ${c.signature} signature record${c.signature === 1 ? '' : 's'} left out; ${c.unreadable} unreadable.`, '');
   L.push('## Letters, best to worst (shape scatter, ranked at ' + RANK_MIN_N + '+ measured)', '');
   L.push('| rank | letter | n (measured) | days | scatter | form verdict | build | vs overall | ready? |', '|---|---|---|---|---|---|---|---|---|');
   const row = (e) => {

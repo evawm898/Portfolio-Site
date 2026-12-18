@@ -18,6 +18,8 @@ import { weeklySeries, chartSvg, versionBreaks, METRICS, METRIC_LABELS, dailyCou
 import { rescoreAll, scoresOf, scoredDrill } from './hand-rescore.js';
 import { countVertices } from './hand-diag.js';
 import { recordsOf, instancesOf, letterEntry, finishCatalogue, analyse, reportText, verdictText, RANK_MIN_N } from './hand-catalogue.js';
+import { variantQueue, variantPrompt, parseVariantId, declare, declarationAfter, variantCoverage, setCoverage, JUDGE_TEXT, VARIANT_LETTERS, VARIANT_IDS, isVariantSpecimen } from './hand-variants.js';
+import { systemFromStore, variantUnitsOf, pairUnitsOf, chooseLetter, specEntry, mergeSpec, emptySpec, validateSpec, classOf, RANK_WEIGHTS } from './hand-choose.js';
 import { inputRecord, pressureSupport, sampleRate, planLayout, layoutHint, configRecord, screenKey, screenRole, screenDiagonalMm, rectsMeet, FOLD_MARGIN_MM, OUTER_INNER_SPLIT_MM, modeOf, panelReport, PANEL_TARGET } from './hand-device.js';
 
 const $ = (id) => document.getElementById(id);
@@ -244,6 +246,9 @@ async function route() {
   else if (head === 'review' && a) { show('feedback'); await enterReview(a); }
   else if (head === 'capture' && a && findPrompt(a)) { show('drill'); enterCapture(findPrompt(a)); }
   else if (head === 'capture') { show('capture'); await renderCapture(); }
+  else if (head === 'variants' && a && parseVariantId(a)) { const p = parseVariantId(a); show('drill'); enterCapture(variantPrompt(p.ch, p.v)); }
+  else if (head === 'variants') { show('variants'); await renderVariants(); }
+  else if (head === 'choose') { show('choose'); await renderChoose(a ? decodeURIComponent(a) : null); }
   else if (head === 'progress') { show('progress'); await renderProgress(a); }
   else if (head === 'catalogue') { show('catalogue'); await renderCatalogue(); }
   else if (head === 'calibrate') { show('calibrate'); enterCalibrate(); }
@@ -701,15 +706,18 @@ function enterDrill(lesson, drill) {
 /* Capture mode: the drill surface with a specimen prompt and a save, no score. */
 function enterCapture(prompt) {
   layoutViewport();
-  const same = current.capture === prompt;
+  // a variant prompt object is rebuilt on every route: compare by id
+  const same = current.capture && current.capture.id === prompt.id;
   current.capture = prompt; current.lesson = null; current.drill = promptDrill(prompt);
   ensureSurface();
   if (!same) { entering = true; surface.clear(); entering = false; }
   $('btnScore').textContent = 'save';
-  $('drillBack').href = '#/capture';
-  $('drillGlyph').textContent = prompt.text;
-  $('drillAsk').textContent = `write ${prompt.text} × ${prompt.reps}, in a row, a space between each`;
-  $('drillNote').textContent = 'Not scored — kept for the font, stroke order and timing included.';
+  $('drillBack').href = prompt.variant ? '#/variants' : '#/capture';
+  $('drillGlyph').textContent = prompt.variant ? `${prompt.text} ${prompt.variant}` : prompt.text;
+  $('drillAsk').textContent = prompt.variant ? `${prompt.ask} × ${prompt.reps}, in a row, a space between each` : `write ${prompt.text} × ${prompt.reps}, in a row, a space between each`;
+  $('drillNote').textContent = prompt.variant
+    ? `Variant ${prompt.variant} of ${prompt.text}: every rep is labelled ${prompt.variant} as you write it. Not scored, and kept apart from your natural writing.`
+    : 'Not scored — kept for the font, stroke order and timing included.';
   $('lineKey').hidden = !!settings.keySeen;
   if (!settings.keySeen) drawKey();
   updateGate();
@@ -722,6 +730,7 @@ async function saveSpecimen() {
   const inp = inputRecord(surface.strokes, surface.stats);
   const sp = {
     id: store.newId(), promptId: prompt.id, set: prompt.set, text: prompt.text, repsAsked: prompt.reps,
+    ...(prompt.variant ? { variant: prompt.variant } : {}),
     createdAt: Date.now(), timeOrigin: performance.timeOrigin,
     surface: { xh: geom.xh, baselines: geom.baselines, pxPerMm: settings.pxPerMm, calibrated: settings.calibrated, xHeightMm: settings.xHeightMm,
       inkWidthMm: settings.inkWidthMm, cssWidth: surface.css.w, cssHeight: surface.css.h, dpr: surface.dpr, rule: RULE },
@@ -734,6 +743,7 @@ async function saveSpecimen() {
   try { await store.putSpecimen(sp); } catch (e) { console.warn('could not store specimen', e); return; }
   dropDraft(location.hash);
   entering = true; surface.clear(); entering = false;
+  if (prompt.variant) { lastVariant = { ch: prompt.text, v: prompt.variant }; location.hash = '#/variants'; return; }
   const next = nextPrompt(prompt.id);
   location.hash = next ? `#/capture/${next.id}` : '#/capture';
 }
@@ -779,6 +789,165 @@ $('capExport').addEventListener('click', async () => {
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   $('capStatus').textContent = `exported ${doc.count} specimen${doc.count === 1 ? '' : 's'} (schema ${doc.schemaVersion})`;
+});
+
+/* -------------------------------------------------------------- variants */
+/* /hand#/variants: the queue (the next letter and variant in sheet order), the
+   declaration the step just written makes possible, and every letter's state.
+   Resumable: the state is the stored specimens plus settings.variantForms. */
+let lastVariant = null;
+function declareVariant(ch, kind) {
+  settings.variantForms = declare(settings.variantForms, ch, kind);
+  store.saveSettings(settings);
+  renderVariants();
+}
+async function renderVariants() {
+  let all = [];
+  try { all = await store.listSpecimens(); } catch { /* none */ }
+  const forms = settings.variantForms || {};
+  const q = variantQueue(all, forms);
+  const cov = variantCoverage(all, forms);
+  $('varStatus').textContent = `lowercase ${q.lowerDone} of 26 done · capitals ${q.upperDone} of 26 done` +
+    (cov.counts.thin + cov.counts.provisional + cov.counts.judgeable ? ` · variants: ${cov.counts.judgeable} judgeable, ${cov.counts.provisional} provisional, ${cov.counts.thin} too thin` : '');
+  const host = $('varNext');
+  host.innerHTML = '';
+  if (!q.next) host.innerHTML = '<p>Every letter is done: each has its forms, or you have said it has no more. Go to <a href="#/choose">choose the target hand</a>.</p>';
+  else {
+    const { ch, v, prompt } = q.next;
+    const said = lastVariant ? `Saved variant ${lastVariant.v} of ${lastVariant.ch}. ` : '';
+    const p = document.createElement('p');
+    p.textContent = `${said}Next: ${prompt.ask} — variant ${v}, ${prompt.reps} reps.`;
+    host.append(p);
+    const go = document.createElement('a');
+    go.className = 'hd-btn hd-btn--primary'; go.href = `#/variants/${prompt.id}`; go.id = 'varGo'; go.textContent = `write ${ch} ${v}`;
+    host.append(go);
+    // after A: "only one form"; after B: "no third form" — offered for the letter the next step belongs to
+    const kind = v === 'B' ? 'single' : v === 'C' ? 'noThird' : null;
+    if (kind) {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'hd-btn'; b.id = 'varDeclare';
+      b.textContent = kind === 'single' ? `${ch} has only one form` : `${ch} has no third form`;
+      b.addEventListener('click', () => { lastVariant = null; declareVariant(ch, kind); });
+      host.append(b);
+    }
+  }
+  const rows = cov.rows.filter((r) => r.variants.length || r.state.declared);
+  const cell = (r, v) => { const x = r.variants.find((y) => y.v === v); return x ? `${x.reps} rep${x.reps === 1 ? '' : 's'} / ${x.sessions} session${x.sessions === 1 ? '' : 's'} — ${x.judge}` : '—'; };
+  $('varTable').innerHTML = rows.length ? `<table class="hd-var-table"><tr><th>letter</th>${VARIANT_IDS.map((v) => `<th>${v}</th>`).join('')}<th>forms</th><th></th></tr>` +
+    rows.map((r) => `<tr data-letter="${esc(r.ch)}"><td>${esc(r.ch)}</td>${VARIANT_IDS.map((v) => `<td>${esc(cell(r, v))}</td>`).join('')}` +
+      `<td>${r.state.declared ? `${r.state.declared} (said)` : r.state.done ? r.state.captured.length : `${r.state.captured.length} so far`}</td>` +
+      `<td>${VARIANT_IDS.map((v) => `<a href="#/variants/${variantPrompt(r.ch, v).id}">more ${v}</a>`).join(' ')}${r.state.declared ? ` <button type="button" class="hd-btn hd-btn--quiet" data-undo="${esc(r.ch)}">undo “no more forms”</button>` : ''}</td></tr>`).join('') + '</table>'
+    : '<p>Nothing captured yet.</p>';
+  for (const b of document.querySelectorAll('#varTable [data-undo]')) b.addEventListener('click', () => declareVariant(b.dataset.undo, 'undo'));
+}
+
+/* ---------------------------------------------------------------- choose */
+/* /hand#/choose: one letter at a time, every variant side by side. The system
+   is measured from her natural writing once per data change; a letter's
+   measurements are computed when it is shown. Nothing is preselected. */
+let choose = { key: null, sys: null, vu: null, pu: null, all: [], letters: new Map() };
+function chooseCard(ch, x, place, rankRow) {
+  const m = x.m, d = x.dist;
+  const sgn = (v, k = 1) => (v == null ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(k)}`);
+  const lines = [
+    `rank <span class="hd-cat-v">${place}</span> of ${choose.letters.get(ch).variants.length} — fit ${rankRow.ranks.fit}, distinct ${rankRow.ranks.distinct}, repeat ${rankRow.ranks.repeat}, join ${rankRow.ranks.join} (weights ${RANK_WEIGHTS.join('/')}; economy ${rankRow.economy} breaks ties)`,
+    `<b>1 system fit</b> <span class="hd-cat-v">${m.fit != null ? m.fit.toFixed(1) : '—'}</span> spreads off · top ${m.top != null ? m.top.toFixed(2) : '—'} against ${m.target != null ? m.target.toFixed(2) : '—'} (${classOf(ch) === 'cap' ? 'your cap height' : classOf(ch) === 'asc' ? 'your ascenders' : classOf(ch) === 'xh' ? 'your x-height' : `your own ${ch}`}; ${m.heightRatio != null ? m.heightRatio.toFixed(2) : '—'}×) · slant ${sgn(m.slantDev)}° from your stem letters` +
+      (m.lowConfidence ? ' <span class="hd-cat-v">low confidence: no stem, left out of the fit</span>' : '') + (m.depthRatio != null ? ` · descends ${m.depthRatio.toFixed(2)}× your descenders` : ''),
+    `<b>2 distinguishability</b> ${d ? `nearest <span class="hd-cat-v">${esc(d.nearest.label)}</span>: ${d.nearest.r.ratio.toFixed(1)}× your own spread — ${d.nearest.r.distinct ? 'distinct (2× needed)' : '<span class="hd-cat-v">collides</span> (under 2×)'}` : 'nothing comparable stored yet'}`,
+    `<b>3 repeatability</b> scatter <span class="hd-cat-v">${m.scatter != null ? (100 * m.scatter).toFixed(1) + '%' : '—'}</span> (n ${m.n}) · against speed ${m.slope != null ? `${m.slope >= 0 ? '+' : ''}${(100 * m.slope).toFixed(2)}% per x-height/s (n ${m.slopeN})` : `not computed (under ${6} reps)`}`,
+    `<b>4 join</b> exit runs ${m.exitDir != null ? `${Math.round(m.exitDir)}°` : '—'} (0 right, 90 up), ends at ${m.exitHeight != null ? m.exitHeight.toFixed(2) : '—'} x-heights · entry ${m.entryDir != null ? `${Math.round(m.entryDir)}°` : '—'}`,
+    `<b>5 economy</b> ${m.strokes} stroke${m.strokes === 1 ? '' : 's'} · ${m.lifts} lift${m.lifts === 1 ? '' : 's'} · ${m.reversals} reversal${m.reversals === 1 ? '' : 's'}`,
+  ];
+  const picked = settings.targetPicks && settings.targetPicks[ch] && settings.targetPicks[ch].variant === x.v;
+  return `<figure class="hd-choose-card" data-variant="${x.v}"><h3>${esc(ch)} · variant ${x.v}</h3>
+    <div class="hd-choose-pair"><div><canvas data-draw="ink"></canvas><figcaption>your ${m.n} reps + their median</figcaption></div>
+    <div><canvas data-draw="reg"></canvas><figcaption>${m.reg ? `regularised: ×${m.reg.scaleY.toFixed(2)} high${m.reg.sheared ? `, ${sgn(m.reg.shearDeg)}° slant` : ', slant not changed (no stem)'}` : 'no median: builds differ'}</figcaption></div></div>
+    ${lines.map((t) => `<p>${t}</p>`).join('')}
+    <label><input type="radio" name="pick" value="${x.v}"${picked ? ' checked' : ''}> pick variant ${x.v}</label></figure>`;
+}
+async function renderChoose(want) {
+  let attempts = [], specimens = [];
+  try { attempts = await store.listAttempts(); specimens = await store.listSpecimens(); } catch { /* none */ }
+  const key = `${attempts.length}/${specimens.length}/${specimens.reduce((m, x) => Math.max(m, x.createdAt || 0), 0)}/${attempts.reduce((m, x) => Math.max(m, x.createdAt || 0), 0)}`;
+  if (choose.key !== key) {
+    $('chooseStatus').textContent = 'measuring your system…';
+    await new Promise((r) => setTimeout(r, 0));
+    const sys = systemFromStore({ attempts, specimens });
+    choose = { key, sys, vu: variantUnitsOf(specimens), pu: pairUnitsOf(specimens), all: specimens, letters: new Map() };
+  }
+  if (current.view !== 'choose') return;
+  const { sys } = choose;
+  const f = (x, d = 2) => (x == null ? '—' : x.toFixed(d));
+  $('chooseSystem').textContent = sys.instances
+    ? `Your system, from ${sys.instances} letters of natural writing: slant ${f(sys.slant, 1)}° (stem letters, n ${sys.n.slant}) · x-height ${f(sys.xh)} ruled (letter top, n ${sys.n.xh}) · ascenders ${f(sys.asc)} (n ${sys.n.asc}) · capitals ${f(sys.cap)} (n ${sys.n.cap}) · descenders ${f(sys.desc)} below (n ${sys.n.desc}). A fit is counted in your own letter-to-letter spread: ${f(sys.slantTol, 1)}° of slant, ${(100 * sys.heightTol).toFixed(0)}% of height.`
+    : 'No natural writing stored yet: the system cannot be measured, so system fit reads —.';
+  const have = VARIANT_LETTERS.filter((ch) => choose.vu.has(ch));
+  const sel = $('chooseLetter');
+  sel.innerHTML = have.length ? have.map((ch) => `<option value="${esc(ch)}">${esc(ch)}${settings.targetPicks && settings.targetPicks[ch] ? ` — picked ${settings.targetPicks[ch].variant}` : ''}</option>`).join('') : '<option value="">no variants captured yet</option>';
+  const ch = want && have.includes(want) ? want : have[0] || null;
+  sel.value = ch || '';
+  renderCoverage();
+  if (!ch) { $('chooseVariants').innerHTML = '<p class="hd-sub">Capture variants first: <a href="#/variants">capture variants</a>.</p>'; $('chooseStatus').textContent = ''; return; }
+  if (!choose.letters.has(ch)) {
+    $('chooseStatus').textContent = `measuring ${ch}…`;
+    await new Promise((r) => setTimeout(r, 0));
+    choose.letters.set(ch, chooseLetter(ch, sys, choose.vu, choose.pu));
+  }
+  if (current.view !== 'choose' || $('chooseLetter').value !== ch) return;
+  const L = choose.letters.get(ch);
+  $('chooseStatus').textContent = L.variants.length < 2 ? `only one variant of ${ch} captured: nothing to rank against` : 'ranked by the measurable criteria — the pick is yours';
+  const order = L.ranking.order;
+  $('chooseVariants').innerHTML = L.variants.map((x) => chooseCard(ch, x, order.indexOf(x.v) + 1, L.ranking.rows.find((r) => r.v === x.v))).join('') +
+    (settings.targetPicks && settings.targetPicks[ch] ? `<p><button type="button" class="hd-btn hd-btn--quiet" id="pickClear">clear the pick for ${esc(ch)}</button></p>` : '');
+  for (const x of L.variants) {
+    const card = document.querySelector(`.hd-choose-card[data-variant="${x.v}"]`);
+    if (!card) continue;
+    if (x.m.overlay) drawCatalogueLetter(card.querySelector('canvas[data-draw="ink"]'), { overlay: x.m.overlay });
+    if (x.m.reg) drawCatalogueLetter(card.querySelector('canvas[data-draw="reg"]'), { overlay: { frames: [], median: x.m.reg.strokes } });
+    card.querySelector('input[name="pick"]').addEventListener('change', () => {
+      settings.targetPicks = { ...(settings.targetPicks || {}), [ch]: specEntry(ch, x.v, x.m, new Date().toISOString().slice(0, 10)) };
+      store.saveSettings(settings);
+      $('specStatus').textContent = `picked ${ch} ${x.v} — ${Object.keys(settings.targetPicks).length} letter${Object.keys(settings.targetPicks).length === 1 ? '' : 's'} picked in this browser`;
+      renderChoose(ch);
+    });
+  }
+  if ($('pickClear')) $('pickClear').addEventListener('click', () => { const p = { ...settings.targetPicks }; delete p[ch]; settings.targetPicks = p; store.saveSettings(settings); renderChoose(ch); });
+}
+function renderCoverage() {
+  const forms = settings.variantForms || {};
+  const cov = variantCoverage(choose.all, forms);
+  const sets = setCoverage(choose.all, SPECIMEN_SETS);
+  const natural = new Map();
+  for (const [ch, list] of choose.sys.natural) natural.set(ch, list.length);
+  const rows = cov.rows.filter((r) => r.variants.length);
+  const thinLetters = VARIANT_LETTERS.map((ch) => [ch, natural.get(ch) || 0]).sort((a, b) => a[1] - b[1]).slice(0, 10);
+  const L = [];
+  L.push(`<p><b>Variants:</b> ${cov.counts.judgeable} judgeable, ${cov.counts.provisional} provisional, ${cov.counts.thin} too thin to judge. The bars: under 6 reps is too thin (a scatter from three samples means nothing); 12 reps over 2 sessions is judgeable; between is provisional. ${cov.untouched.length ? `${cov.untouched.length} letter${cov.untouched.length === 1 ? ' has' : 's have'} no variant captured: ${cov.untouched.join(' ')}.` : 'Every letter has at least one variant.'}</p>`);
+  if (rows.length) L.push(`<table><tr><th>letter</th>${VARIANT_IDS.map((v) => `<th>${v}</th>`).join('')}</tr>` + rows.map((r) => `<tr><td>${esc(r.ch)}</td>${VARIANT_IDS.map((v) => { const x = r.variants.find((y) => y.v === v); return `<td>${x ? `${x.reps} reps / ${x.sessions} session${x.sessions === 1 ? '' : 's'} — ${esc(JUDGE_TEXT[x.judge])}` : '—'}</td>`; }).join('')}</tr>`).join('') + '</table>');
+  L.push(`<p><b>The whole specimen set</b> (variants aside), thinnest first — specimens per prompt:</p>`);
+  L.push('<table><tr><th>set</th><th>specimens</th><th>prompts touched</th><th>reps read</th><th>per prompt</th></tr>' + sets.map((x) => `<tr data-set="${esc(x.id)}"><td>${esc(x.title)}</td><td>${x.specimens}</td><td>${x.touched} of ${x.prompts}</td><td>${x.reps}</td><td>${x.perPrompt.toFixed(1)}</td></tr>`).join('') + '</table>');
+  L.push(`<p><b>Fewest natural instances</b> (attempts and specimens, variants aside): ${thinLetters.map(([ch, n]) => `${esc(ch)} ${n}`).join(' · ')}.</p>`);
+  $('chooseCoverage').innerHTML = L.join('');
+}
+$('chooseLetter').addEventListener('change', () => { location.hash = `#/choose/${encodeURIComponent($('chooseLetter').value)}`; });
+async function specText() {
+  let repo = null;
+  try { const r = await fetch('hand-target-hand.json', { cache: 'no-store' }); if (r.ok) repo = await r.json(); } catch { /* offline: start from empty */ }
+  const doc = mergeSpec(repo && !validateSpec(repo).length ? repo : emptySpec(), settings.targetPicks || {}, choose.sys, Date.now());
+  return JSON.stringify(doc, null, 2) + '\n';
+}
+$('specDownload').addEventListener('click', async () => {
+  const text = await specText();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  a.download = 'hand-target-hand.json';
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  $('specStatus').textContent = `downloaded: ${JSON.parse(text).letters.length} letter${JSON.parse(text).letters.length === 1 ? '' : 's'}, revision ${JSON.parse(text).revision}`;
+});
+$('specCopy').addEventListener('click', async () => {
+  const text = await specText();
+  try { await navigator.clipboard.writeText(text); $('specStatus').textContent = 'copied'; } catch { $('specStatus').textContent = 'the clipboard refused: use download'; }
 });
 
 function surfaceGeometry() { return { xh: surface.xh, baselines: surface.baselines }; }
@@ -1534,6 +1703,8 @@ window.__hand = {
   screen: () => scr,
   segments: () => segInfo,
   catalogue: () => cat,
+  choose: () => choose,
+  specText: () => specText(),
 };
 
 layoutViewport();

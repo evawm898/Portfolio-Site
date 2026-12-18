@@ -22,6 +22,8 @@
      calibration: { pxPerMm, calibrated, xHeightMm, inkWidthMm },
      specimens: [{
        id, promptId, set, text, createdAt (ms epoch), timeOrigin (ms epoch of t = 0),
+       variant: 'A' | 'B' | 'C' — only on a variant capture (set 'variants', /hand#/variants;
+         an additive field, so the schema stays 2),
        pressureSupported: true | false | null — did any stroke's pressure vary
          (hand-device.js); pressureInferred: true when the stored session
          predates the flag and it was read from its samples,
@@ -177,7 +179,7 @@ export function specimenRecord(sp) {
       };
     });
   return {
-    id: sp.id, promptId: sp.promptId, set: sp.set, text: sp.text, createdAt: sp.createdAt, timeOrigin: sp.timeOrigin,
+    id: sp.id, promptId: sp.promptId, set: sp.set, text: sp.text, ...(sp.variant ? { variant: sp.variant } : {}), createdAt: sp.createdAt, timeOrigin: sp.timeOrigin,
     pressureSupported: pressure, ...(inferred ? { pressureInferred: true } : {}),
     sampleRateHz: rate == null ? null : Math.round(rate * 10) / 10,
     fields: keep ? FIELDS : FIELDS_NO_PRESSURE,
