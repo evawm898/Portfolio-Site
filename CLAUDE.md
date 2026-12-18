@@ -13824,3 +13824,18 @@ argument) it imports, never copies.
   calculator, glossary, speed / step / zoom / names, and in 3D the clearance over a cycle and picking a part; it scrolls
   instantly, since a smooth scroll down this long page outlasts its settle).
   Screenshots: `node tools/narrow-webbing-proto/shoot.mjs <dir>` (each hero at start / beat-up / shed change). Not in CI.
+
+## Home-screen app (PWA) — pointer only
+
+`manifest.webmanifest`, `icons/` (the "EM" monogram outlined from Fraunces, `tools/pwa/make-icons.mjs`), `sw.js`, `pwa.js` and
+`offline.html`. Read `docs/pwa-plan.md` (decisions, what is and is not covered) before touching any of it.
+- **Every deployed page's head carries the tags, and `node tools/pwa/apply-head.mjs` owns them** (apply / `--dry-run` / `--check`;
+  idempotent; the deployed list is `NOT_DEPLOYED` from `verify-site-palette.mjs`, inverted). A NEW page needs a run of it.
+  `zh/*` are generated: apply to the English page, then `node tools/i18n/build.mjs --build`.
+- **The service worker registers on `eva-maskalenko.com` / `www.` only** (`pwa.js`), never on deploy previews or localhost, so the
+  offline behaviour can only be tried after a merge. HTML is network-first; same-origin style/script/worker/image/font and a
+  named CDN allowlist are stale-while-revalidate; `artist-tracker`, `/.netlify/functions/*`, non-GET, ranges and any same-origin
+  query string are never cached. `tools/pwa/verify-pwa.mjs` tests all of it in Chromium on localhost.
+- **Safe areas are additive** (`calc(18px + env(safe-area-inset-top))`), so a desktop browser, where the insets are 0, resolves to the old
+  value; a new fixed panel or bar needs the same. `tools/pwa/shoot.mjs` photographs it with the clock/home-indicator bands drawn on.
+- Colours and type are DESIGN.md's (ground `#060707`, Fraunces + IBM Plex Mono); Playfair Display and Space Mono are retired there.

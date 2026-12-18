@@ -2,7 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="EM">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#060707">
 <title>EM / Ledger</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -807,8 +814,8 @@
 
   .top-btn{
     position:fixed;
-    right:24px;
-    bottom:24px;
+    right:calc(24px + env(safe-area-inset-right));
+    bottom:calc(24px + env(safe-area-inset-bottom));
     border:1px solid var(--line-strong);
     background:var(--ink);
     color:var(--dim);
@@ -941,6 +948,8 @@
     max-width:100%;
     background:var(--ink-soft);
     border-left:1px solid var(--line-strong);
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) 0;
+    box-sizing:border-box;
     display:flex;
     flex-direction:column;
     transform:translateX(100%);
@@ -1227,6 +1236,7 @@
   #gateBody{ visibility:hidden; }
   #gateBody[data-visible="true"]{ visibility:visible; }
 </style>
+<script src="/pwa.js" defer></script>
 </head>
 <body>
 

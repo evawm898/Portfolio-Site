@@ -2,7 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="EM">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#060707">
 <meta name="robots" content="noindex, nofollow">
 <title>Bloom Texture Lab</title>
 <!-- DISCOVERY PROTOTYPE, NOT SHIPPED. Unlinked, noindex. Renders the shipped
@@ -50,6 +57,7 @@
   #readout { white-space: pre-wrap; font-size: 11px; color: var(--ink); margin-top: 8px; }
   #divider { position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: var(--line); pointer-events: none; }
 </style>
+<script src="/pwa.js" defer></script>
 </head>
 <body>
 <div id="wrap">

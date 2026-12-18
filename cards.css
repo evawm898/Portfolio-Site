@@ -42,6 +42,9 @@ html {
   background: var(--paper);
 }
 
+/* Home-screen app: see styles.css. Light page, so the scrim is paper. */
+body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+body::before { content: ""; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top); background: var(--paper); z-index: 900; pointer-events: none; }
 body {
   background: var(--paper);
   color: var(--ink);
@@ -631,7 +634,7 @@ details:not([open]) > summary.cd-panel__label { margin-bottom: 0; }
    Both are undone at the stacking breakpoint below. */
 .cd-preview {
   position: sticky;
-  top: 2rem;
+  top: calc(2rem + env(safe-area-inset-top));
   max-height: calc(100vh - 4rem);
   overflow-y: auto;
   overscroll-behavior: contain;

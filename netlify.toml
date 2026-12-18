@@ -7,3 +7,23 @@
 [functions]
   directory = "netlify/functions"
   node_bundler = "esbuild"
+
+# Home-screen app (PWA). The manifest needs its own media type; the service worker and its registration snippet must
+# always be revalidated so a deploy reaches an installed copy at the next launch (the worker's own CACHE_VERSION then
+# retires old caches). See docs/pwa-plan.md.
+[[headers]]
+  for = "/manifest.webmanifest"
+  [headers.values]
+    Content-Type = "application/manifest+json; charset=utf-8"
+    Cache-Control = "public, max-age=0, must-revalidate"
+
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Content-Type = "text/javascript; charset=utf-8"
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/pwa.js"
+  [headers.values]
+    Cache-Control = "no-cache"

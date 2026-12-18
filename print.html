@@ -2,13 +2,19 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="EM">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#060707">
 <title>Print Line Art — Eva Maskalenko</title>
 <meta name="description" content="Line-art stage for the print pipeline: silhouette and crease edges pulled live off the posed geometry.">
 <meta name="robots" content="noindex, nofollow">
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="alternate icon" href="favicon.ico">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -42,9 +48,9 @@
      out to be — and each folds on its own. The column scrolls, not the panels,
      so a collapsed LOAD BUNDLE actually gives its space back to the read-out. */
   #print-left {
-    position: fixed; top: 0.9rem; left: 0.9rem;
+    position: fixed; top: calc(0.9rem + env(safe-area-inset-top)); left: calc(0.9rem + env(safe-area-inset-left));
     max-width: min(30rem, calc(100vw - 1.8rem));
-    max-height: calc(100vh - 1.8rem); overflow: auto;
+    max-height: calc(100vh - 1.8rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow: auto;
     display: flex; flex-direction: column; gap: 0.7rem;
   }
   #print-debug, #print-bundle-load {
@@ -112,9 +118,9 @@
      full viewport height, so a bottom-left pose box collided with its marker
      toggle and swallowed the clicks (caught by the gate, not by eye). */
   #print-side {
-    position: fixed; right: 0.9rem; top: 0.9rem;
+    position: fixed; right: calc(0.9rem + env(safe-area-inset-right)); top: calc(0.9rem + env(safe-area-inset-top));
     width: min(23rem, calc(100vw - 1.8rem));
-    max-height: calc(100vh - 1.8rem); overflow: auto;
+    max-height: calc(100vh - 1.8rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow: auto;
     display: flex; flex-direction: column; gap: 0.7rem;
   }
   #print-pose, #print-stylize {
@@ -183,6 +189,7 @@
     white-space: pre-wrap; font: inherit; color: var(--color-ink-2);
   }
 </style>
+<script src="/pwa.js" defer></script>
 </head>
 <body>
 

@@ -86,7 +86,7 @@
   text-transform: uppercase;
   color: var(--ink);
   position: sticky;
-  top: 2.5rem;
+  top: calc(2.5rem + env(safe-area-inset-top));
 }
 
 .tx-topic-copy p {
