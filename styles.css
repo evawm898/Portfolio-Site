@@ -831,3 +831,36 @@ a {
   }
   .back-to-top__arrow { font-size: 15px; }
 }
+
+/* ---------------------------------------------------
+   SAFE AREAS (home-screen app; every value is unchanged where the insets are 0)
+   The nav and the project header are the top of the page, so they clear the clock; the footer is the end of it,
+   so it clears the home indicator. A strip in the ground colour sits behind the clock so text scrolling under the
+   translucent status bar does not collide with it. In landscape the notch side takes the left or right inset as page
+   margin (html padding: fixed chrome ignores it and sets its own offsets).
+--------------------------------------------------- */
+html {
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
+}
+.site-nav {
+  padding-top: calc(1.75rem + var(--safe-top));
+}
+.project-header {
+  padding-top: calc(2rem + var(--safe-top));
+}
+.footer {
+  padding-bottom: calc(3rem + var(--safe-bottom));
+}
+@media (max-width: 600px) {
+  .site-nav { padding-top: calc(1.5rem + var(--safe-top)); }
+}
+html::before {
+  content: "";
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: var(--safe-top);
+  background: var(--black);
+  z-index: 900;
+  pointer-events: none;
+}

@@ -12276,6 +12276,25 @@ the geometry passed all sixteen rows every time; none of the five failures was a
 Cut the row arrays to a reference cell and one other, prove the tool in four minutes, then run
 the grid once. The same reflex applies to the matrix gates: `--only` and `--smoke` exist for it.
 
+## Home-screen app (PWA) — pointer only
+
+The site installs to a phone's home screen. Read `docs/pwa-plan.md` (decisions, what was verified) and DESIGN.md "Home-screen
+app (PWA)" before touching any of it. `manifest.webmanifest`, `/icons/*` (made by `tools/pwa/make-icons.py`: "EM" in Fraunces,
+petrol on `#060707`; the brief said Playfair, which DESIGN.md retires), `sw.js`, `pwa.js`, `offline.html`.
+- **Every shipped page's head carries ONE managed block** written by `node tools/pwa/apply-head.mjs` (idempotent; `--check
+  [--base <ref>]` audits all 51 pages and that noindex is unchanged). **A NEW PAGE needs `apply-head.mjs` run on it**; the
+  `zh/` pages are generated, so run `node tools/i18n/build.mjs --build` after, never edit them by hand. `docs/`, `tools/` and the
+  gauge reader's dev copy are not site pages and are skipped. Light pages and the two artwork pages take their own `theme-color`
+  (a table in the script).
+- **Safe areas:** `tokens.css` has `--safe-top/right/bottom/left`; fixed and sticky chrome adds them to its offsets
+  (`calc(18px + var(--safe-top))`), each page's stylesheet in a `SAFE AREAS` block. A NEW fixed or sticky bar owes the same.
+  `node tools/pwa/shoot-screens.mjs <dir> [--base <worktree of the base commit>]` checks every page for text in the clock and
+  notch zones (CDP `Emulation.setSafeAreaInsetsOverride`) and makes the phone pictures; `--base` also compares desktop pixels.
+- **The service worker** (`sw.js`, registered by `pwa.js` on eva-maskalenko.com and www only — never a deploy preview): HTML
+  network-first, own files and four CDNs stale-while-revalidate, never `/.netlify/`, POSTs, other query strings, map tiles or
+  `/artist-tracker`. Bump `CACHE_VERSION` to drop old caches. `node tools/pwa/verify-pwa.mjs` tests it in a real Chromium,
+  offline included. **None of this is in CI**; the offline behaviour can only be tried for real on the production domain after a merge.
+
 ## Maintainability & performance (working agreement)
 
 As the project grows, keep it maintainable and performant. Flag these proactively —

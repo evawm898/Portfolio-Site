@@ -61,3 +61,14 @@
   select,
   textarea { font-size: max(16px, 1em) !important; }
 }
+
+/* SAFE AREAS — the home-screen app (docs/pwa-plan.md). Pages declare viewport-fit=cover and, in the installed app, a
+   translucent status bar, so the page runs under the clock, the notch and the home indicator. These four are the
+   sizes of those areas; every one is 0 on a desktop and in an ordinary browser tab. Fixed and sticky chrome adds them
+   to its own offsets: calc(18px + var(--safe-top)). */
+:root {
+  --safe-top:    env(safe-area-inset-top, 0px);
+  --safe-right:  env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left:   env(safe-area-inset-left, 0px);
+}

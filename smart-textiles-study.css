@@ -346,3 +346,6 @@ div.sx-why > p:first-child { margin-top: 0; }
   .sx-table tbody th { width: auto; }
   .sx-table td::before { content: attr(data-label) ": "; color: var(--ink); }
 }
+
+/* SAFE AREAS (home-screen app) — see tokens.css. */
+.sx-jump { top: var(--safe-top); }

@@ -140,3 +140,11 @@ label.ln-file input{display:none;}
 .ln-build table{border-collapse:collapse;font-size:11.5px;margin:0 0 16px;} .ln-build td,.ln-build th{border-bottom:1px solid var(--line);padding:5px 14px 5px 0;text-align:left;vertical-align:top;} .ln-build th{color:var(--dim);font-weight:400;letter-spacing:.1em;text-transform:uppercase;font-size:10px;}
 .ln-build .ln-warn{color:var(--paper);} .ln-build .ln-warn::before{content:'! ';}
 .ln-swatch{display:inline-block;width:18px;height:18px;border-radius:50%;border:1px solid var(--line);margin-right:4px;vertical-align:middle;}
+
+/* SAFE AREAS (home-screen app) — see tokens.css. */
+.ln-panel{padding:calc(16px + var(--safe-top)) 18px calc(28px + var(--safe-bottom)) calc(20px + var(--safe-left));}
+.ln-main{padding:calc(16px + var(--safe-top)) calc(16px + var(--safe-right)) calc(16px + var(--safe-bottom)) 16px;}
+@media (max-width:900px){
+  .ln-main{padding:calc(12px + var(--safe-top)) calc(12px + var(--safe-right)) 12px calc(12px + var(--safe-left));}
+  .ln-panel{padding:16px calc(18px + var(--safe-right)) calc(28px + var(--safe-bottom)) calc(20px + var(--safe-left));}
+}

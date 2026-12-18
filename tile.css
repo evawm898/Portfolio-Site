@@ -126,3 +126,11 @@ label.tl-file input{display:none;}
   .tl-rollers{height:70vw;max-height:440px;}
   .tl-panel{position:static;width:auto;border-left:0;border-top:1px solid var(--line-strong);overflow:visible;}
 }
+
+/* SAFE AREAS (home-screen app) — see tokens.css. */
+.tl-main{padding:calc(18px + var(--safe-top)) calc(16px + var(--safe-right)) calc(16px + var(--safe-bottom)) calc(20px + var(--safe-left));}
+.tl-panel{padding:calc(14px + var(--safe-top)) calc(16px + var(--safe-right)) calc(24px + var(--safe-bottom)) 16px;}
+@media (max-width:900px){
+  .tl-main{padding:calc(14px + var(--safe-top)) calc(14px + var(--safe-right)) 14px calc(14px + var(--safe-left));}
+  .tl-panel{padding:14px calc(16px + var(--safe-right)) calc(24px + var(--safe-bottom)) calc(16px + var(--safe-left));}
+}

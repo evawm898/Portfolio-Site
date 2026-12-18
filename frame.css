@@ -85,3 +85,14 @@ button.fr-btn--solid:hover{color:var(--paper);border-color:var(--teal);}
   .fr-panel{top:auto;height:46vh;left:10px;right:10px;width:auto;bottom:10px;}
   .fr-header h1{font-size:28px;}
 }
+
+/* SAFE AREAS (home-screen app) — see tokens.css. */
+.fr-stage{right:calc(330px + var(--safe-right));padding:calc(180px + var(--safe-top)) calc(24px + var(--safe-right)) calc(24px + var(--safe-bottom)) calc(24px + var(--safe-left));}
+.fr-viewtoggle{top:calc(18px + var(--safe-top));right:calc(328px + var(--safe-right));}
+.fr-header{top:calc(20px + var(--safe-top));left:calc(22px + var(--safe-left));}
+.fr-panel{top:calc(18px + var(--safe-top));right:calc(18px + var(--safe-right));bottom:calc(18px + var(--safe-bottom));}
+@media (max-width:760px){
+  .fr-stage{right:0;padding:calc(110px + var(--safe-top)) calc(10px + var(--safe-right)) calc(48vh + var(--safe-bottom)) calc(10px + var(--safe-left));}
+  .fr-viewtoggle{right:calc(10px + var(--safe-right));top:calc(10px + var(--safe-top));}
+  .fr-panel{top:auto;left:calc(10px + var(--safe-left));right:calc(10px + var(--safe-right));bottom:calc(10px + var(--safe-bottom));}
+}

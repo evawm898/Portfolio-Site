@@ -169,3 +169,8 @@ html, body { margin: 0; height: 100%; background: #000; color: var(--color-ink);
 }
 #plot-dropzone-hint[hidden] { display: none; }
 #plot-canvas.dragging { cursor: grabbing; }
+
+/* SAFE AREAS (home-screen app) — see tokens.css. The drawing stays full-bleed; the two columns clear the insets. */
+#plot-left, #plot-side { top: calc(0.9rem + var(--safe-top)); max-height: calc(100vh - 1.8rem - var(--safe-top) - var(--safe-bottom)); }
+#plot-left { left: calc(0.9rem + var(--safe-left)); max-width: min(28rem, calc(100vw - 1.8rem - var(--safe-left) - var(--safe-right))); }
+#plot-side { right: calc(0.9rem + var(--safe-right)); width: min(23rem, calc(100vw - 1.8rem - var(--safe-left) - var(--safe-right))); }

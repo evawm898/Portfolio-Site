@@ -245,3 +245,6 @@
 .yx-slot--line { padding: 0.7rem 1rem; }
 .yx-slot--line p { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--color-ink-2); }
 .yx-slot--line .yx-slot__label { margin-right: 0.5rem; }
+
+/* SAFE AREAS (home-screen app) — see tokens.css. */
+.yx-head { top: calc(2.5rem + var(--safe-top)); }

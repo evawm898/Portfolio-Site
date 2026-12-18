@@ -1195,3 +1195,8 @@
   }
   .tgr-results-grid { grid-template-columns: 1fr; }
 }
+
+/* SAFE AREAS (home-screen app) — see tokens.css. (styles.css's strip behind the clock follows this page's own --black, the paper.) */
+.tgr-topbar {
+  padding-top: calc(1.5rem + var(--safe-top));
+}
