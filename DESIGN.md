@@ -240,8 +240,6 @@ timing); it may not exceed its ceiling, but reading 0 does not fail the run.
 | `plot.html` | `M4` | `2` | a panel over half the screen: div#plot-left 72%×93% |
 | `quantifying-comfort.html` | `M3` | `2` | controls under 24 px: range inputs (22 px tall) after PR B |
 | `scene.html` | `M2` | `1` | text under 10 px: (min 9.504001px) span.scene-nav__arrow |
-| `smart-textiles-atoms.html` | `M1` | `30` | scrolls sideways: 720:+26 760:+6 (measured 26 px; ceiling +max(4 px, 10 %) for font rendering) |
-| `smart-textiles-atoms.html` | `M2` | `118` | text under 10 px: (min 9.5px) span.z; span.z |
 | `smart-textiles-study.html` | `M2` | `2` | text under 10 px: (min 6.72px) span.dot |
 | `smart-textiles.html` | `M2` | `1` | text under 10 px: (min 9.583333px) sub |
 | `textile-stretch-simulator.html` | `M2` | `7` | text under 10 px: (min 9px) span |

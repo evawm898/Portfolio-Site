@@ -45,6 +45,8 @@
     <p class="project__lede">The note shows how each part works. This page is for making it stick: the electricity under all of it, why one metal beats another for a given job, and the difference between resistive and capacitive sensing, until you can explain each one without looking.</p>
     <p class="st-lede-sub">Each chapter runs the same way: <b>watch</b> it move, <b>play</b> with a lab, learn the <b>line to remember</b>, then <b>check</b> yourself, first with options and then without them. Your progress stays in this browser. When the chapters are done, run a mixed round: it pulls from everything and comes back to what you missed.</p>
 
+    <p class="sx-part00"><a href="smart-textiles-atoms.html"><span class="sx-eyebrow">New &middot; Part 00</span><b>Why Things Conduct</b><span>The atoms, bonds and bands under every chapter here: why silver beats steel, why a thermistor runs backwards, why sweat conducts. Read it, then study it in <span class="sx-nowrap">chapter 00</span>. &rarr;</span></a></p>
+
     <section class="sx-progress" id="progress" aria-label="Your progress">
       <div class="sx-progress__head">
         <span class="sx-eyebrow">Your progress</span>
@@ -69,8 +71,82 @@
 
   <div id="smart">
 
-  <!-- ================= 01 · FLOW ================= -->
   <nav class="sx-jump" aria-label="Jump to a chapter" data-sx-jump></nav>
+
+  <!-- ================= 00 · ATOMS ================= -->
+  <section class="tx-topic" id="atoms" data-sx-chapter="atoms">
+    <div class="tx-topic-head">
+      <h2><span class="sx-n">00</span>Atoms and Electrons</h2>
+      <div class="tx-topic-copy">
+        <p>Before the push and the fight, the question underneath them: why does anything conduct at all? It comes down to an atom&rsquo;s <b>outer electrons</b> and what bonding does with them. In a metal they belong to the whole crystal and drift when pushed. In silicon and every polymer they are held in pairs, and only heat or a dopant frees a few. In salt they are handed over, and the ions carry the charge once water lets them move. This chapter studies <a href="smart-textiles-atoms.html">part 00, Why Things Conduct</a>; read that first if the words are new.</p>
+        <p class="muted">Two pictures carry most of it. The <b>band gap</b> is the step an electron must climb to be free: none for a metal, a short one for a semiconductor, a cliff for an insulator. And <b>disorder</b> is what resists: heat shaking the atoms, or the odd atoms of an alloy, which is why stainless resists forty times more than copper and why heat pushes a metal&rsquo;s resistance up but a semiconductor&rsquo;s down.</p>
+      </div>
+    </div>
+
+    <h3 class="st-sub">Watch</h3>
+    <figure class="st-cell sx-wide" data-st="bonds">
+      <div class="st-toggles" role="group" aria-label="Show">
+        <button type="button" class="st-btn" data-st-for="bonds" data-st-key="v" aria-pressed="false">Apply a voltage</button>
+        <button type="button" class="st-btn" data-st-for="bonds" data-st-key="conj" aria-pressed="false">A conjugated chain (PEDOT)</button>
+        <button type="button" class="st-btn" data-st-for="bonds" data-st-key="wet" aria-pressed="false">Dissolve the salt (sweat)</button>
+      </div>
+      <div class="st-anim"><svg role="img" aria-label="Three panels: a metal, a grid of ions in a sea of free electrons; a covalent solid, atoms joined by pairs of held electrons; an ionic solid, a lattice of plus and minus ions. With a voltage applied only the metal&rsquo;s sea drifts, the covalent pairs strain and stay, and the solid salt does nothing until it is dissolved, when its ions move both ways."></svg></div>
+      <figcaption><span class="label">Three bonds, one voltage</span><span class="state">Only free carriers move</span><span class="sub">Turn the voltage on, then try each of the other two switches. Petrol dots are free electrons, rings are holes; dim dots are electrons held in place. The same panels are on part 00.</span></figcaption>
+    </figure>
+
+    <figure class="st-cell sx-wide sx-fig360" data-st="rt">
+      <div class="st-toggles" role="group" aria-label="Curves">
+        <button type="button" class="st-btn" data-st-for="rt" data-st-key="metal" aria-pressed="true">Metal</button>
+        <button type="button" class="st-btn" data-st-for="rt" data-st-key="thermistor" aria-pressed="true">Semiconductor</button>
+        <button type="button" class="st-btn" data-st-for="rt" data-st-key="super" aria-pressed="true">Superconductor</button>
+        <button type="button" class="st-btn" data-st-for="rt" data-st-key="nichrome" aria-pressed="false">Nichrome</button>
+        <button type="button" class="st-btn" data-st-for="rt" data-st-key="log" aria-pressed="false">Log scale</button>
+      </div>
+      <div class="st-anim"><svg role="img" aria-label="Resistance against temperature from 0 to 400 kelvin, each relative to its own room-temperature value. The metal rises in a nearly straight line, the semiconductor falls steeply, the superconductor drops to zero at its critical temperature, and nichrome stays nearly flat. A dot runs along each curve as the temperature sweeps."></svg></div>
+      <figcaption><span class="label">Resistance against temperature</span><span class="state">Heat jams a metal and frees a semiconductor</span><span class="sub">Copper rises about 0.39% a degree; the thermistor falls about 3% a degree; the copper-oxide superconductor reads zero below about 93 K (its normal-state line is illustrative); nichrome barely moves. The curves differ by dash as well as colour.</span></figcaption>
+    </figure>
+
+    <h3 class="st-sub">Play</h3>
+    <figure class="st-cell sx-wide sx-lab sx-fig360" data-st="band">
+      <div class="st-anim"><svg role="img" aria-label="An energy diagram: the conduction band above, the valence band full of held electrons below, and the gap between. Free electrons are petrol dots in the conduction band and holes are petrol rings in the valence band; their number follows the sliders."></svg></div>
+      <div class="sx-controls">
+        <label class="sx-slider"><span>Gap</span><input type="range" min="0" max="6" step="0.01" value="1.12" data-sx-for="band" data-sx-key="gap"><output data-sx-out="band.gap">1.12 eV</output></label>
+        <label class="sx-slider"><span>Heat, T</span><input type="range" min="20" max="600" step="10" value="300" data-sx-for="band" data-sx-key="T"><output data-sx-out="band.T">300 K</output></label>
+        <label class="sx-slider"><span>Dopant</span><input type="range" min="-3" max="2" step="0.5" value="0" data-sx-for="band" data-sx-key="ppmExp"><output data-sx-out="band.ppmExp">1 ppm</output></label>
+      </div>
+      <div class="st-toggles" role="group" aria-label="Presets">
+        <button type="button" class="st-btn" data-sx-preset="0">Metal</button>
+        <button type="button" class="st-btn" data-sx-preset="0.66">Germanium</button>
+        <button type="button" class="st-btn" data-sx-preset="1.12">Silicon</button>
+        <button type="button" class="st-btn" data-sx-preset="1.42">GaAs</button>
+        <button type="button" class="st-btn" data-sx-preset="2.7">Blue LED</button>
+        <button type="button" class="st-btn" data-sx-preset="5.5">Diamond</button>
+      </div>
+      <div class="st-toggles" role="group" aria-label="Doping and light">
+        <button type="button" class="st-btn" data-st-for="band" data-st-key="dope" data-st-value="none" aria-pressed="true">Undoped</button>
+        <button type="button" class="st-btn" data-st-for="band" data-st-key="dope" data-st-value="n" aria-pressed="false">n-type</button>
+        <button type="button" class="st-btn" data-st-for="band" data-st-key="dope" data-st-value="p" aria-pressed="false">p-type</button>
+        <button type="button" class="st-btn" data-st-for="band" data-st-key="fall" aria-pressed="false">Let it fall back</button>
+      </div>
+      <dl class="sx-bandout" data-sx-bandout aria-live="polite"></dl>
+      <figcaption><span class="label">The band-gap lab</span><span class="state">Predict first, then move it</span><span class="sub">Carriers follow n &prop; T<sup>1.5</sup> e<sup>&minus;gap/2kT</sup>, scaled so pure silicon at 300 K has 10<sup>10</sup> per cm&sup3;, plus whatever the dopant adds; the dopant slider only counts once a dopant is chosen. One more dot is ten times the carriers. &ldquo;Let it fall back&rdquo; drops an electron across the gap: its light has a wavelength of about 1240 &divide; gap (nm), drawn in its real colour.</span></figcaption>
+    </figure>
+    <div class="sx-chal" data-sx-chal="band"></div>
+
+    <h3 class="st-sub">Play: where on the map?</h3>
+    <p class="sx-intro">A material from the note is named. Tap the elements it is made of on this small piece of the table: shading is element class, as on part 00 (solid a metal, hatched a metalloid, outlined a nonmetal). A wrong tap says what that element would have added.</p>
+    <div class="sx-game" data-sx-where></div>
+
+    <h3 class="st-sub">Remember</h3>
+    <div class="sx-cards" data-sx-cards="atoms"></div>
+    <h3 class="st-sub">Check</h3>
+    <div class="sx-quiz" data-sx-quiz="atoms"></div>
+    <h3 class="st-sub">Harder: no options to pick from</h3>
+    <p class="sx-sub-note" data-sx-harder-help>Every chapter ends with a set like this one. There&rsquo;s nothing to recognise, so you have to produce the answer. <b>Up, down or same?</b> gives you a change and three quantities: pick &uarr;, &darr; or = (stays the same) for each row, then check. <b>Work it out</b> wants a number: within 3% counts, a wrong one tells you whether you were high or low, and Hint gives the formula, then the numbers. <b>Put it in order</b>: tap two items to swap them, and each check locks whatever is already in place. <b>Spot the fault</b> (chapter 05): tap the layer that&rsquo;s in the wrong place, or the gap where one is missing.</p>
+    <div class="sx-hard" data-sx-hard="atoms"></div>
+  </section>
+
+  <!-- ================= 01 · FLOW ================= -->
 
   <section class="tx-topic" id="flow" data-sx-chapter="flow">
     <div class="tx-topic-head">
@@ -125,7 +201,6 @@
     <h3 class="st-sub">Check</h3>
     <div class="sx-quiz" data-sx-quiz="flow"></div>
     <h3 class="st-sub">Harder: no options to pick from</h3>
-    <p class="sx-sub-note" data-sx-harder-help>Every chapter ends with a set like this one. There&rsquo;s nothing to recognise, so you have to produce the answer. <b>Up, down or same?</b> gives you a change and three quantities: pick &uarr;, &darr; or = (stays the same) for each row, then check. <b>Work it out</b> wants a number: within 3% counts, a wrong one tells you whether you were high or low, and Hint gives the formula, then the numbers. <b>Put it in order</b>: tap two items to swap them, and each check locks whatever is already in place. <b>Spot the fault</b> (chapter 05): tap the layer that&rsquo;s in the wrong place, or the gap where one is missing.</p>
     <div class="sx-hard" data-sx-hard="flow"></div>
   </section>
 

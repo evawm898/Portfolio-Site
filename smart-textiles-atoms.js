@@ -2,6 +2,7 @@
 // Mounts the animated figures on No. 09's player, builds the periodic table (a DOM control, shaded by element class
 // only), and wires the sliders and read-outs. window.__sa exposes what tools/smart-textiles/verify-atoms.mjs reads.
 import { mount } from './smart-textiles-core.js';
+import { enlarge } from './smart-textiles-zoom.js';
 import { ATOM_SCENES } from './smart-textiles-atoms-scenes.js';
 import { ELEMENTS, bySym, TEXTILE, KIND_LABEL, GROUP_NOTES, PREDICTED_FROM } from './smart-textiles-atoms-data.js';
 import { bandCalc, wavelengthNm, bandOf, RT, rhoAt, capPF, EPS_R, MATERIALS, MECH } from './smart-textiles-atoms-physics.js';
@@ -57,6 +58,9 @@ function update(name) {
 }
 
 const players = mount(ATOM_SCENES, root, { textFloor: true, onState: p => { update(p.name); if (!p.running) p.draw(0.55); } });
+// Enlarge (smart-textiles-zoom.js, No. 09's button): where the floor had to lift a label to 10 px, the figure is
+// crowded at that width, so the button opens it drawn at its own proportions at a size its labels read.
+enlarge(players, { raw: true });
 
 for (const input of $$('input[data-sa-for]', root)) {
   const name = input.dataset.saFor, key = input.dataset.saKey, id = `${name}.${key}`, out = $(`[data-sa-out="${id}"]`);

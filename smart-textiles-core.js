@@ -214,6 +214,7 @@ export function mount(SCENES, root = document, opts = {}) {
       try {
         if (opts.textFloor) p.state._narrow = p.narrow;
         let m = scene.draw(t, p.state);
+        const own = m;
         if (p.narrow) {
           let html = '';
           if (scene.narrow.readout) ({ rest: m, html } = splitReadout(m, scene.narrow.readout));
@@ -222,7 +223,7 @@ export function mount(SCENES, root = document, opts = {}) {
           svg.innerHTML = n.out;
           if (p.readout && p.readout.innerHTML !== html) p.readout.innerHTML = html;
         } else { if (svg.getAttribute('viewBox') !== scene.vb) svg.setAttribute('viewBox', scene.vb); svg.innerHTML = p.px ? floorText(m, vw, p.px) : m; }
-        if (p.mirror) p.mirror.innerHTML = svg.innerHTML;
+        if (p.mirror) p.mirror.innerHTML = p.mirrorRaw ? own : svg.innerHTML;   // mirrorRaw: smart-textiles-zoom.js's raw mode
         p.lastT = t;
       } catch (e) { console.error('[smart-textiles]', name, e); p.running = false; }
     };

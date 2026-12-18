@@ -4,13 +4,16 @@
 // and runs the games: mnemonic cards (Leitner boxes), the chapter checks, the metal cards, Pick the
 // Metal, Which Sensor, Build the Stack and the mixed round. Then the games with no options to pick from
 // (smart-textiles-study-hard.js): Type the line on the cards, Up/down/same, Work it out, Put it in order,
-// Spot the fault, the lab challenges and the Hard round. Progress lives in localStorage under
+// Spot the fault, the lab challenges and the Hard round. Chapter 00 adds the band-gap lab's read-out and presets
+// and Where on the map? (a material named, its elements tapped on a small table). Progress lives in localStorage under
 // st-study.v1 (the harder games under S.hard), guarded so a blocked storage simply means a session with
 // no memory.
 
 import { mount } from './smart-textiles-core.js';
 import { STUDY_SCENES, FILS } from './smart-textiles-study-scenes.js';
-import { CHAPTERS, CARDS, CARD_MORE, QUIZ, STATS, METALS, PICK_METAL, WHICH_SENSOR, STACKS, CONTACT } from './smart-textiles-study-data.js';
+import { CHAPTERS, CARDS, CARD_MORE, QUIZ, STATS, METALS, PICK_METAL, WHICH_SENSOR, STACKS, CONTACT, WHERE_ADDS, WHERE_ROUNDS } from './smart-textiles-study-data.js';
+import { bySym } from './smart-textiles-atoms-data.js';
+import { bandCalc, wavelengthNm, bandOf } from './smart-textiles-atoms-physics.js';
 import { ARROWS, PROBLEMS, ORDERS, CHALLENGES, renderArrow, renderProblem, renderOrder, renderFault, renderCloze, altsHTML, mountChallenge } from './smart-textiles-study-hard.js';
 
 const KEY = 'st-study.v1';
@@ -80,11 +83,15 @@ for (const el of $$('[data-sx-line="contact"]')) el.textContent = CONTACT.hook;
 const stackPick = $('[data-sx-stackpick]');
 stackPick.innerHTML = STACKS.map((s, i) => `<button type="button" class="st-btn" data-st-for="stack" data-st-key="id" data-st-value="${s.id}" aria-pressed="${i === 0}">${esc(s.name)}</button>`).join('');
 
-const players = mount(STUDY_SCENES, document, { textFloor: true, onState: p => { if (p.name === 'stack') { p.state.sel = -1; paintStackLayers(); } } });
+const players = mount(STUDY_SCENES, document, { textFloor: true, onState: p => { if (p.name === 'stack') { p.state.sel = -1; paintStackLayers(); } if (p.name === 'band') paintBand(); } });
 const player = name => players.find(p => p.name === name);
 window.__sxPlayers = players;   // test hook, read by tools/smart-textiles/verify-study.mjs
 
+const fmtPpm = e => { const v = 10 ** e; return v >= 1 ? `${+v.toPrecision(2)} ppm` : `${+(v * 1000).toPrecision(2)} ppb`; };
 const READOUT = {
+  'band.gap': v => +v <= 0 ? 'overlap' : `${(+v).toFixed(2)} eV`,
+  'band.T': v => `${v} K`,
+  'band.ppmExp': v => fmtPpm(+v),
   'ohm.V': v => `${(+v).toFixed(1)} V`,
   'ohm.R': v => `${v} Ω`,
   'yarnR.len': v => `${(+v).toFixed(2)} m`,
@@ -105,6 +112,33 @@ for (const input of $$('input[data-sx-for]')) {
   };
   input.addEventListener('input', apply);
   apply();
+}
+
+// the band-gap lab's read-out, from the scene's own state and part 00's physics (never from the sliders)
+const SUP = { '-': '⁻', 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹' };
+const sci10 = v => { if (!isFinite(v) || v <= 0) return '0'; const e = Math.floor(Math.log10(v)), m = v / 10 ** e; return `${m.toFixed(1)} × 10${[...String(e)].map(c => SUP[c]).join('')}`; };
+function paintBand() {
+  const p = player('band'), box = $('[data-sx-bandout]'); if (!p || !box) return;
+  const st = p.state, r = bandCalc(+st.gap, +st.T, st.dope, 10 ** +st.ppmExp), rows = [];
+  if (r.metal) rows.push(['Bands', 'overlap: a metal'], ['Free electrons', `about ${sci10(r.n)} per cm³, whatever the heat`]);
+  else {
+    rows.push(['Free electrons', `${sci10(r.n)} per cm³`], ['Holes', `${sci10(r.p)} per cm³`]);
+    if (st.dope !== 'none') rows.push(['Dopant', `${sci10(r.N)} atoms per cm³ (${fmtPpm(+st.ppmExp)})`]);
+    rows.push(['Against pure silicon', `${r.rel >= 0.1 && r.rel < 1000 ? +r.rel.toPrecision(2) : sci10(r.rel)} × the carriers`]);
+  }
+  rows.push(['Verdict', r.verdict]);
+  if (st.fall && +st.gap > 0) { const nm = wavelengthNm(+st.gap); rows.push(['Light given off', `${Math.round(nm)} nm, ${bandOf(nm)}`]); }
+  const html = rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
+  if (box.innerHTML !== html) box.innerHTML = html;
+}
+{
+  const fig = $('[data-st="band"]');
+  fig?.addEventListener('input', paintBand);
+  for (const b of $$('[data-sx-preset]')) b.addEventListener('click', () => {
+    const input = $('input[data-sx-for="band"][data-sx-key="gap"]'); input.value = b.dataset.sxPreset;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  paintBand();
 }
 
 // the stack viewer's layer buttons and detail panel
@@ -332,6 +366,47 @@ paintMetals();
     if (!picked) for (const b of $$('.sx-chip', host)) b.addEventListener('click', () => { pts += sc.o.find(o => o[0] === b.dataset.id)[1]; paint(b.dataset.id); });
     else $('[data-a="next"]', host).addEventListener('click', () => { at++; paint(); });
   };
+  start();
+})();
+
+// ---------------------------------------------------------------------------------------------
+// Where on the map? (chapter 00): a material is named; tap its elements on a small table laid out by group and
+// period (one region, wrapped by atomic number on a narrow screen). A wrong tap is refused and says what that
+// element would add; a minor ingredient is accepted and said so. A round counts as clean with no wrong tap.
+// ---------------------------------------------------------------------------------------------
+(function whereOnMap() {
+  const host = $('[data-sx-where]'); if (!host) return;
+  const els = Object.keys(WHERE_ADDS).map(s => bySym[s]).sort((a, b) => a.Z - b.Z);
+  const groups = [...new Set(els.map(e => e.group))].sort((a, b) => a - b), periods = [...new Set(els.map(e => e.period))].sort((a, b) => a - b);
+  const clean = () => WHERE_ROUNDS.filter(r => rankOf('where', r.id) === 2).length;
+  let round, at, picks, msg, wrongs;
+  const start = () => { round = shuffle(WHERE_ROUNDS).sort((a, b) => rankOf('where', a.id) - rankOf('where', b.id)); at = 0; next(); };
+  const next = () => { picks = {}; msg = ''; wrongs = 0; paint(); };
+  const paint = () => {
+    const r = round[at % round.length], found = r.need.filter(s => picks[s] === 'need').length, done = found === r.need.length;
+    host.innerHTML = `<div class="sx-game__bar"><span>Where on the map?</span><span>clean <b>${clean()}</b> / ${WHERE_ROUNDS.length}</span></div>
+      <p class="sx-prompt" data-where="${r.id}">${esc(r.name)}: tap the elements it is made of.</p>
+      <div class="sx-where" role="group" aria-label="Elements" style="--cols:${groups.length}">${els.map(e => {
+        const st = picks[e.sym] || '';
+        return `<button type="button" class="sx-el sx-el--${e.cls}" data-sym="${e.sym}" data-state="${st}" style="grid-column:${groups.indexOf(e.group) + 1};grid-row:${periods.indexOf(e.period) + 1}" aria-label="${esc(e.name)}, ${e.Z}, ${e.cls}${st ? `, ${st === 'wrong' ? 'not in it' : 'in it'}` : ''}"${done || st ? ' disabled' : ''}><span class="s">${e.sym}</span><span class="z">${e.Z}</span></button>`;
+      }).join('')}</div>
+      <p class="sx-where__count">${found} of ${r.need.length} found${wrongs ? ` · ${wrongs} wrong tap${wrongs === 1 ? '' : 's'}` : ''}</p>
+      <p class="sx-why" aria-live="polite"${msg || done ? '' : ' hidden'}>${done ? `<b>✓ ${esc(r.name)}: ${r.need.map(s => bySym[s].name).join(', ').toLowerCase()}.</b> ${esc(r.why)}` : msg}</p>
+      ${done ? `<div class="sx-next"><button type="button" class="sx-btn sx-btn--go" data-a="next">Next material</button></div>` : ''}`;
+    for (const b of $$('.sx-el', host)) b.addEventListener('click', () => tap(r, b.dataset.sym));
+    $('[data-a="next"]', host)?.addEventListener('click', () => { at++; if (at >= round.length) start(); else next(); });
+  };
+  const tap = (r, sym) => {
+    const e = bySym[sym];
+    if (r.need.includes(sym)) { picks[sym] = 'need'; msg = `<b>✓ ${esc(e.name)}.</b> It’s in it.`; }
+    else if (r.also.includes(sym)) { picks[sym] = 'also'; msg = `<b>≈ ${esc(e.name)}:</b> a minor ingredient, yes. Keep looking for the main ones.`; }
+    else { picks[sym] = 'wrong'; wrongs++; msg = `<b>✕ Not ${esc(e.name)}.</b> ${esc(WHERE_ADDS[sym])}`; }
+    if (r.need.every(s => picks[s] === 'need')) record('where', r.id, wrongs === 0);
+    paint();
+    $(`.sx-el[data-sym="${sym}"]`, host)?.focus({ preventScroll: true });
+    if (r.need.every(s => picks[s] === 'need')) $('[data-a="next"]', host)?.focus({ preventScroll: true });
+  };
+  host._repaint = start;
   start();
 })();
 
@@ -585,6 +660,7 @@ $('[data-sx-reset]').addEventListener('click', () => {
   S = blank(); save();
   decks.forEach(d => d._repaint?.());
   $$('[data-sx-hard]').forEach(h => h._repaint?.());
+  $('[data-sx-where]')?._repaint?.();
   $$('[data-sx-chal]').forEach(h => h.dispatchEvent(new CustomEvent('sx-reset')));
 });
 

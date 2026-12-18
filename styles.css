@@ -335,6 +335,49 @@ a {
   color: var(--petrol-bright);
 }
 
+/* A card that carries a second link (No. 09 and its part 00) is a div,
+   not an <a>: links cannot nest. Its title link is stretched over the
+   whole card so the card still opens on a click anywhere, and the
+   part-00 line sits above that stretch as its own link. */
+.note-card__link {
+  color: inherit;
+}
+.note-card__link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.note-card__link:focus-visible {
+  outline: none;
+}
+.note-card--split:focus-within {
+  outline: 1px solid var(--petrol-bright);
+  outline-offset: -1px;
+}
+.note-card__sub {
+  position: relative;
+  z-index: 1;
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  margin-top: 0.4rem;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--petrol-bright);
+}
+.note-card__sub span {
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-seafoam);
+  margin-right: 0.4em;
+}
+.note-card__sub:hover,
+.note-card__sub:focus-visible {
+  text-decoration: underline;
+}
+
 /* ---------------------------------------------------
    Footer
 --------------------------------------------------- */
