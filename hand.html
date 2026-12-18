@@ -46,6 +46,10 @@
       <span class="hd-sep">&mdash;</span>
       <a href="#/capture">capture specimens</a>
       <span class="hd-sep">&mdash;</span>
+      <a href="#/variants">capture variants</a>
+      <span class="hd-sep">&mdash;</span>
+      <a href="#/choose">choose the target hand</a>
+      <span class="hd-sep">&mdash;</span>
       <a href="#/settings">settings &amp; data</a>
       <span class="hd-sep">&mdash;</span>
       <a href="#/calibrate">calibrate</a>
@@ -103,6 +107,35 @@
       <button class="hd-btn hd-btn--primary" id="capExport" type="button">export specimens (.json)</button>
       <output class="hd-status" id="capStatus"></output>
     </div>
+  </section>
+
+  <!-- VARIANTS: each letter's forms, produced on purpose (hand-variants.js) -->
+  <section class="hd-view hd-page" data-view="variants" hidden>
+    <header class="hd-header">
+      <a class="hd-back" href="#/">&larr; Lessons</a>
+      <div class="hd-eyebrow">Variants</div>
+      <h1>Every way you write it</h1>
+      <p class="hd-sub">&mdash; per letter: your usual form six times, then a different way you sometimes write it, then a third if you have one. Lowercase first, then capitals. Say when a letter has no more forms. Each rep is labelled with its variant as you write it; nothing is scored, and these are kept apart from your natural writing in the catalogue. You can stop anywhere and come back.</p>
+    </header>
+    <p class="hd-trend" id="varStatus"></p>
+    <div class="hd-var-next" id="varNext"></div>
+    <div class="hd-cat-md" id="varTable"></div>
+  </section>
+
+  <!-- CHOOSE: the target hand, letter by letter (hand-choose.js) -->
+  <section class="hd-view hd-page hd-page--wide" data-view="choose" hidden>
+    <header class="hd-header">
+      <a class="hd-back" href="#/">&larr; Lessons</a>
+      <div class="hd-eyebrow">Target hand</div>
+      <h1>Choose each letter</h1>
+      <p class="hd-sub">&mdash; every variant you captured, side by side: your own reps superimposed with their median, and that median regularised onto your system. The measurable criteria rank them, in your order (system fit, distinguishability, repeatability, join); the ranking is information, and the pick is yours. Character is not scored.</p>
+    </header>
+    <p class="hd-trend" id="chooseSystem"></p>
+    <div class="hd-ctrl"><label for="chooseLetter">letter</label><select id="chooseLetter"></select><span class="hd-trend" id="chooseStatus"></span></div>
+    <div id="chooseVariants" class="hd-choose-grid"></div>
+    <div class="hd-ctrl hd-cat-actions"><button class="hd-btn hd-btn--primary" id="specDownload" type="button">download target hand (.json)</button><button class="hd-btn" id="specCopy" type="button">copy</button><span class="hd-trend" id="specStatus"></span></div>
+    <h2>Coverage</h2>
+    <div id="chooseCoverage" class="hd-cat-md"></div>
   </section>
 
   <!-- LESSON: its drills -->

@@ -35,6 +35,8 @@ export const DEFAULT_SETTINGS = {
   signatureLimitMs: null, // L9: set by calibration (the median of the first session's signatures), never guessed
   signatureCalibratedAt: null,
   dailyTarget: 3,         // scored attempts a day that keep the streak going (Eva's to tune)
+  variantForms: {},       // /hand#/variants: { [letter]: total forms } — set when she says a letter has no more forms
+  targetPicks: {},        // /hand#/choose: { [letter]: spec entry } — the pick and its regularised parameters
   fold: 'second',         // which viewport segment takes the canvas: 'second' (lower when sideways) | 'first'
   keySeen: false,
 };
@@ -247,6 +249,9 @@ export async function importAll(doc, current) {
     const next = Object.keys(mine).length ? { ...cur } : { ...cur, ...doc.settings, pxPerMm: cur.pxPerMm, calibrated: cur.calibrated };
     next.calibrations = { ...theirs, ...mine };
     next.screenRoles = { ...(doc.settings.screenRoles || {}), ...(cur.screenRoles || {}) };
+    // the variant declarations and the target-hand picks are hers, not a screen's: merged by letter, this browser's kept
+    next.variantForms = { ...(doc.settings.variantForms || {}), ...(cur.variantForms || {}) };
+    next.targetPicks = { ...(doc.settings.targetPicks || {}), ...(cur.targetPicks || {}) };
     saveSettings(next);
   }
   saveProgress(rebuildProgress(await listAttempts(), current));

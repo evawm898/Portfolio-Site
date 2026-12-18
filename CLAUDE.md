@@ -13304,6 +13304,27 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   the line), a break and a seam only where the way of measuring changed. Score charts follow, per version, unchanged.
   Construction has no raw measurement (a count of builds): scores only. S15 / P21 / P27, four mutants. The pass mark
   stays 60 (Eva: set it later from the v4 distribution).
+- **THE TARGET HAND (Dec 18, Phase B; read `docs/hand-target-hand.md` before touching `hand-variants.js`,
+  `hand-choose.js`, `#/variants`, `#/choose` or `hand-target-hand.json`).** Eva picks what each letter SHOULD look like.
+  - **Variant capture (`#/variants`).** Per letter, lowercase then capitals: A "write your a", B "a different way you
+    sometimes write a", optionally C, 6 reps each. Each is a specimen with `set: 'variants'` and `variant`. "Only one
+    form" / "no third form" go in `settings.variantForms`. The queue is the first unfinished letter, so it resumes.
+  - **Kept out of the catalogue's natural pool** (`recordsOf` marks `variant`; counted apart like the bake-off): a form
+    written on request is not evidence of how often she writes it.
+  - **The chooser (`#/choose`).** Each variant's own reps and their median, and that median regularised onto her
+    system: scaled to the class top, then sheared. **The shear is computed after the scale** (`tan s / k`).
+  - What each variant gets measured on:
+    - fit, in her own letter-to-letter spread (diagonals leave slant out);
+    - L7 distinguishability within one case, the nearest letter named;
+    - scatter, and its slope against speed (6 reps minimum);
+    - exit and entry;
+    - lifts and reversals.
+  - **Ranked 8/4/2/1, economy breaking ties, NEVER preselected.** The page has no default pick.
+  - **The spec.** Picks go in `settings.targetPicks`. The download merges them into the repo's `hand-target-hand.json`,
+    keeping each replaced pick in history and bumping the revision only on change. Nothing reads it yet.
+  - **Coverage bars.** Under 6 reps is too thin; 12 reps over 2 sessions is judgeable. These are placements, Eva's to
+    rule.
+  - Gate: S30–S32 / P33, fourteen mutants.
 ## `/knitting-machines` — Field Notes No. 10, "Needle by Needle" (pointer only)
 
 How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`, `knitting-machines.js` for sections
