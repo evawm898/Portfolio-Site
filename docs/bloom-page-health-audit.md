@@ -88,6 +88,20 @@ the 30-minute background limit). The tool now relaunches a dead browser for the 
 
 ### P1: the over-long read-outs, with draft trims
 
+**RULED Dec 18 (Eva): apply the trims. Applied** (`bloom-registry.js` only; the geometry and `bloom.js` are untouched).
+Where a draft dropped a number the read-out carried, the number was kept in a short form: the infill onset range, the
+leaf stub's share of the width, the braid's laid turns, the lobe count on the rim, the coverage in hours, the sepal
+index at contact, the hub extent and arc reading, the floret floor's size. Every state word a gate reads stays
+(CLAMPED, FLOORED, BUILT, SATURATED, NO ROOM, ALREADY ROUND, START PAST END, INACTIVE). Notes:
+- `umbelFlorets` says "swelling" where it said "knot": the record it reads is the swelling's (P3 is otherwise open).
+- `sepalTiers` (the NOT-built reason) and `sepalHeight` (the INERT reason) end on a sentence the geometry writes; it is
+  not trimmed here.
+- `layerRing`: only the FLOORED reason is shorter. The gap and push wordings are Eva's Dec 16 rulings and stay.
+- P4's two read-outs keep the numbers that show the inconsistency.
+- One panel-gate route changed with its read-out: route (aa)'s split and onset now read "N rounded, M already rounder"
+  and "at a–b". The page-health plant `umbel-knot-width-pedicels` now anchors on "swelling … mm across".
+MEASURED_AFTER
+
 | control | chars | draft trim |
 |---|---|---|
 | `umbelFlorets` | 504 | 2 pedicels, 180° apart · roots run 1.74 mm past the base plane (4.24 mm round the axis), staggered 0.28 mm, overlapping · knot 7.20 mm across · florets may touch (declared) |

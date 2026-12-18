@@ -36,7 +36,7 @@ From item 1 (doc `docs/bloom-layer-ring-outcome.md` §9–§13; sheet `docs/img/
 From item 2 (doc `docs/bloom-page-health-audit.md`):
 
 3. **Wire the no-sweep audit into `bloom-panel.yml`?** It takes about 6 minutes, and its checks are ones the panel gate does not make: NaN / Infinity in visible text, the round trips, the console. It needs a workflow edit. Options: (a) yes; (b) keep it by hand. [Dec 17: RULED (a), wired in; the audit was red on main (a stale ring check) and is fixed in the same PR. `docs/bloom-page-health-audit.md` §5.]
-4. **The 31 over-long read-outs** (§4 P1, each with a draft trim). Options: (a) a session applying the trims you mark; (b) leave.
+4. **The 31 over-long read-outs** (§4 P1, each with a draft trim). Options: (a) a session applying the trims you mark; (b) leave. [Dec 18: RULED (a), applied as drafted, with the numbers a draft dropped kept. `docs/bloom-page-health-audit.md` §4 P1.]
 5. **Out-of-range typed values clamp silently** (§4 P2). Options: (a) flash "clamped to N"; (b) leave.
 6. **The umbel's Florets read-out still describes the retired knot** (§4 P3). Options: (a) rewrite from the swelling's record; (b) leave.
 7. **Two read-outs that look inconsistent** (§4 P4): `stamenCoilTurns` ("3.95 laid … 5.93 built"), and `lobedToothCount` (7 numbers for 13 lobes). Options: (a) a session checks each against its law; (b) leave.

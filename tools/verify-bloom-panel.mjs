@@ -3330,11 +3330,11 @@ if (screenAgreed) ok.push(`[nesting] the depth-general on-screen walk agrees wit
       if (!res.said.includes(`holes ${R.holeAreaMm2.toFixed(1)} `)) p.push(`the control does not carry the builder's hole area ${R.holeAreaMm2.toFixed(1)}`);
       if (!res.said.includes(`${(100 * R.solidFrac).toFixed(1)}% solid`)) p.push(`the control does not carry the builder's solid fraction ${(100 * R.solidFrac).toFixed(1)}%`);
       if (want.round === 0) {
-        if (!/today\u2019s holes/.test(res.said) || /rounded past the fillet/.test(res.said)) p.push(`at roundness 0 the control does not say today's holes with no split: "${res.said.slice(0, 160)}"`);
+        if (!/today\u2019s holes/.test(res.said) || /\d+ rounded\b/.test(res.said)) p.push(`at roundness 0 the control does not say today's holes with no split: "${res.said.slice(0, 160)}"`);
       } else {
-        const split = R.atFillet ? `${R.rounded} hole${R.rounded === 1 ? '' : 's'} rounded past the fillet, ${R.atFillet} still at it` : `all ${R.rounded} holes rounded past the fillet`;
+        const split = R.atFillet ? `${R.rounded} rounded, ${R.atFillet} already rounder` : `all ${R.rounded} rounded`;
         if (!res.said.includes(split)) p.push(`the control does not carry the builder's split "${split}": "${res.said.slice(0, 200)}"`);
-        if (R.onsetMin !== null && !res.said.includes(`between ${R.onsetMin.toFixed(3)} and ${R.onsetMax.toFixed(3)}`)) p.push(`the control does not carry the builder's onset range ${R.onsetMin.toFixed(3)}..${R.onsetMax.toFixed(3)}`);
+        if (R.onsetMin !== null && !res.said.includes(`at ${R.onsetMin.toFixed(3)}\u2013${R.onsetMax.toFixed(3)}`)) p.push(`the control does not carry the builder's onset range ${R.onsetMin.toFixed(3)}..${R.onsetMax.toFixed(3)}`);
       }
     }
     if (p.length) note(`${tag} ${label}: ${p.join('; ')}`);

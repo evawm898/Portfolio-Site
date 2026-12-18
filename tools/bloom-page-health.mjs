@@ -124,7 +124,7 @@ const FIXES = [
      no longer has (it carries `widthMm`), so they printed "NaN mm across" */
   { id: 'umbel-knot-width', file: 'bloom-registry.js', fixed: "converging in one knot ${p.knot.widthMm.toFixed(2)} mm across (a dome ${(p.knot.widthMm / (2 * p.outerR)).toFixed(2)}x", reverted: "converging in one knot ${(2 * p.knot.radiusMm).toFixed(2)} mm across (a dome ${(p.knot.radiusMm / p.outerR).toFixed(2)}x",
     check: 'bad-text', match: /NaN/, phases: ['states'], states: ['umbel'] },
-  { id: 'umbel-knot-width-pedicels', file: 'bloom-registry.js', fixed: "the knot a dome ${p.knot.widthMm.toFixed(2)} mm across", reverted: "the knot a dome ${(2 * p.knot.radiusMm).toFixed(2)} mm across",
+  { id: 'umbel-knot-width-pedicels', file: 'bloom-registry.js', fixed: "swelling ${p.knot.widthMm.toFixed(2)} mm across", reverted: "swelling ${(2 * p.knot.radiusMm).toFixed(2)} mm across",
     check: 'bad-text', match: /\] umbelFlorets:/, phases: ['states'], states: ['umbel'] },
   { id: 'umbel-knot-width-compound', file: 'bloom-registry.js', fixed: "rays converging in one knot ${p.knot.widthMm.toFixed(2)} mm across, each ending", reverted: "rays converging in one knot ${(2 * p.knot.radiusMm).toFixed(2)} mm across, each ending",
     check: 'bad-text', match: /\] inflorescence:/, phases: ['states'], states: ['umbel depth 2'] },

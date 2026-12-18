@@ -1918,7 +1918,7 @@ function layerRingFmt(v, ui, shown) {
        floor and the range; Dec 16: the push with a grown rim, and the gap the
        grower keeps outside the pushed layers) */
     const why = [];
-    if (p.own.floored) why.push(`FLOORED: the smallest ring this layer's feet fit is ${p.own.floorMm.toFixed(2)} mm — under it they cross the axis or the ring is narrower than a foot`);
+    if (p.own.floored) why.push(`FLOORED at ${p.own.floorMm.toFixed(2)} mm, the smallest ring its feet fit`);
     if (p.own.clamped && !p.own.floored) why.push(`CLAMPED to the range ${LAYER_RING_RANGE[0].toFixed(2)}-${LAYER_RING_RANGE[1].toFixed(2)}`);
     if (p.own.pushed) why.push(`PUSHED OUT WITH THE RIM ${p.own.pushed.from.toFixed(2)}x -> ${p.own.pushed.to.toFixed(2)}x: another layer's ring grew the hub`);
     if (p.own.gapped) {
@@ -2076,7 +2076,7 @@ export function umbelJunctionNote(ui) {
   if (!ui || String(ui.inflorescence) !== 'UMBEL' || !(Number(ui.stemLength) >= 1)) return '';
   const headOff = String(ui.umbelHead ?? 'OFF') !== 'ON';
   const mop = String(ui.umbelDepth ?? '1') === '2';
-  return ` · shapes the UMBEL SWELLING${mop ? 'S (the stem top and every ray tip)' : ' (the stem top)'}${headOff ? ' — the head is OFF, so that is all it shapes' : ' as well as the head\'s own hub'}`;
+  return ` · shapes the umbel swelling${mop ? 's (stem top and ray tips)' : ''}${headOff ? ' only (head off)' : ' and the head\'s hub'}`;
 }
 export const CONTROLS = [
   { id: 'petalCount', section: 'arrangement', kind: 'slider', min: 3, max: 40, step: 1, default: 8,
@@ -2401,16 +2401,16 @@ export const CONTROLS = [
       const d = Number(v);
       if (d === 0) return 'plain — no lobes';
       const L = shown && shown.lobes;
-      if (L && L.noRoom) return `${d.toFixed(2)}x asked — NO ROOM (${L.noRoomWhy === 'region' ? 'the margin has no arc at all' : L.noRoomWhy === 'rows' ? `the ladder can place ${L.rowsCapacity} rows here and one period needs ${L.samplesPerLobe}` : L.noRoomWhy === 'relief' ? 'the whole treated arc lies where the outline is already at the print floor — there is nothing to remove' : `${(2 * L.treatedHalfMm).toFixed(1)} mm of treated rim is under the ${L.pitchFloorMm.toFixed(2)} mm pitch floor`}); nothing cut, told`;
-      if (!L) return `${d.toFixed(2)}x the petal's widest half-width, cut in at each sinus`;
-      const asked = `${d.toFixed(2)}x the widest half-width — ${L.reliefAskedMm.toFixed(2)} mm of relief asked`;
-      const apex = L.apexIsCrest ? '' : ` · the apex sinus is on the terminal face, already at the print floor, so it cuts 0.00 mm — an EVEN count flattens at twelve`;
+      if (L && L.noRoom) return `${d.toFixed(2)}x asked — NO ROOM (${L.noRoomWhy === 'region' ? 'no margin arc' : L.noRoomWhy === 'rows' ? `${L.rowsCapacity} rows here, a period needs ${L.samplesPerLobe}` : L.noRoomWhy === 'relief' ? 'the whole arc is at the print floor' : `${(2 * L.treatedHalfMm).toFixed(1)} mm of rim under the ${L.pitchFloorMm.toFixed(2)} mm pitch floor`}); nothing cut`;
+      if (!L) return `${d.toFixed(2)}x the petal's widest half-width`;
+      const asked = `${d.toFixed(2)}x · ${L.reliefAskedMm.toFixed(2)} mm asked`;
+      const apex = L.apexIsCrest ? '' : ' · apex sinus 0.00 mm (even count)';
       if (L.depthClamped) {
-        return `${asked}, and ${L.reliefLimited} of the teeth on the margin cannot take it — the apex-most gets ${Math.min(...L.reliefMm.filter((r, i) => L.apexIsCrest || i !== (L.periods - 1) / 2)).toFixed(2)} mm`
-             + ` · every period saturates above ${L.depthCap.toFixed(2)}x, the mark on the slider${apex}`;
+        return `${asked}; ${L.reliefLimited} teeth can't take it (apex-most ${Math.min(...L.reliefMm.filter((r, i) => L.apexIsCrest || i !== (L.periods - 1) / 2)).toFixed(2)} mm)`
+             + ` · saturates above ${L.depthCap.toFixed(2)}x${apex}`;
       }
-      return `${asked}, and every tooth on the margin gets it`
-           + (L.depthCap < LOBE_DEPTH_RANGE[1] ? ` · the first one saturates at ${L.depthCap.toFixed(2)}x, the mark on the slider` : '')
+      return `${asked}, every tooth`
+           + (L.depthCap < LOBE_DEPTH_RANGE[1] ? ` · first saturates at ${L.depthCap.toFixed(2)}x` : '')
            + apex;
     },
     cap: (shown) => (shown && shown.lobes ? shown.lobes.depthCap : null),
@@ -2427,28 +2427,24 @@ export const CONTROLS = [
       const L = shown && shown.lobes;
       if (!L) return `${n} teeth around the rim`;
       if (L.noRoom) {
-        return L.noRoomWhy === 'region' ? `${n} asked — NO ROOM: the margin has no arc at all`
-          : L.noRoomWhy === 'rows' ? `${n} asked — NO ROOM: the ladder can place ${L.rowsCapacity} rows in this window and one period needs ${L.samplesPerLobe}; nothing cut, told`
-          : L.noRoomWhy === 'relief' ? `${n} asked — NO ROOM: every period's sinus sits where the outline has already converged to the print floor, so there is nothing to remove anywhere in the arc; nothing cut, told`
-          : `${n} asked — NO ROOM: ${(2 * L.treatedHalfMm).toFixed(1)} mm of treated rim is under the ${L.pitchFloorMm.toFixed(2)} mm pitch floor; nothing cut, told`;
+        return L.noRoomWhy === 'region' ? `${n} asked — NO ROOM: no margin arc`
+          : L.noRoomWhy === 'rows' ? `${n} asked — NO ROOM: ${L.rowsCapacity} rows here, a period needs ${L.samplesPerLobe}; nothing cut`
+          : L.noRoomWhy === 'relief' ? `${n} asked — NO ROOM: the whole arc is at the print floor; nothing cut`
+          : `${n} asked — NO ROOM: ${(2 * L.treatedHalfMm).toFixed(1)} mm of rim under the ${L.pitchFloorMm.toFixed(2)} mm pitch floor; nothing cut`;
       }
       /* THE PARITY IS THE FIRST THING SAID, because it decides whether the
          apex gets a tooth or a flat: an ODD count puts a crest at twelve and
          an EVEN one puts a notch there, on a terminal face that is already at
          the print floor. Derived from the law (periods = count + 1, and the
          rim's midpoint is a crest iff periods is even), never asserted. */
-      const parity = L.apexIsCrest
-        ? `a CREST at twelve (odd count — the apex carries a tooth)`
-        : `a NOTCH at twelve (even count — it lands on the terminal face, already at the print floor, so it is FLATTENED rather than cut)`;
-      const pitch = `pitch ${L.pitchMm.toFixed(2)} mm (floor ${L.pitchFloorMm.toFixed(2)} mm)`;
-      const rows = `${L.rowsPerPeriod.join('/')} stations per period base to apex (${L.samplesPerLobe} demanded of each)`;
-      const caps = `the ladder holds ${L.countRowsCap} here (${L.rowsCapacity} free rows at ${L.samplesPerLobe} a period), the pitch floor ${L.countFloorCap}`;
+      const parity = L.apexIsCrest ? 'odd: a tooth at twelve' : 'even: the notch at twelve is flattened';
+      const pitch = `pitch ${L.pitchMm.toFixed(2)} mm (floor ${L.pitchFloorMm.toFixed(2)})`;
+      const rows = `${L.rowsPerPeriod.join('/')} stations a period (${L.samplesPerLobe} asked)`;
       if (L.countClamped) {
-        return `${n} asked — CLAMPED at ${L.countBuilt} by ${L.clampedBy === 'pitch' ? `the pitch floor (${(2 * L.treatedHalfMm).toFixed(1)} mm of treated rim holds ${L.countBuilt + 1} periods at ${L.pitchFloorMm.toFixed(2)} mm)` : `the rows the ladder has (${L.rowsCapacity} free rows in this window at ${L.samplesPerLobe} stations a period)`}`
-             + ` · ${parity} · ${pitch} · ${rows}; the travel above the mark is dead`;
+        return `${n} asked, ${L.countBuilt} built (${L.clampedBy === 'pitch' ? `the pitch floor: ${(2 * L.treatedHalfMm).toFixed(1)} mm of rim` : `the ladder holds ${L.countBuilt}: ${L.rowsCapacity} free rows`}) · ${parity} · ${pitch} · ${rows}`;
       }
       return `${n} teeth · ${parity} · ${pitch} · ${rows}`
-           + (L.countCap < LOBE_COUNT_RANGE[1] ? ` · clamps at ${L.countCap}, the mark on the slider — ${caps}` : '');
+           + (L.countCap < LOBE_COUNT_RANGE[1] ? ` · clamps at ${L.countCap} (ladder ${L.countRowsCap}, pitch floor ${L.countFloorCap})` : '');
     },
     cap: (shown) => (shown && shown.lobes ? shown.lobes.countCap : null),
     visibleWhen: { all: [{ ref: 'lobesEligible' }, { ref: 'lobesEngaged' }] } },
@@ -2464,9 +2460,9 @@ export const CONTROLS = [
       const c = Number(v);
       const L = shown && shown.lobes;
       const hrs = c * 12;
-      return `${(c * 100).toFixed(0)}% of the rim — ${hrs.toFixed(1)} hours of the clock, centred on twelve`
-           + (L ? ` (${(2 * L.treatedHalfMm).toFixed(1)} mm of ${(2 * L.halfRimMm).toFixed(1)} mm of rim, from u ${L.windowU[0].toFixed(3)} over the apex and back)` : '')
-           + (L && !L.noRoom ? ` · the ladder holds ${L.countRowsCap} ${L.countRowsCap === 1 ? 'tooth' : 'teeth'} here (${L.rowsCapacity} free rows at ${L.samplesPerLobe} stations a period), the pitch floor ${L.countFloorCap}` : '');
+      return `${(c * 100).toFixed(0)}% of the rim, ${hrs.toFixed(1)} h about twelve`
+           + (L ? ` (${(2 * L.treatedHalfMm).toFixed(1)} of ${(2 * L.halfRimMm).toFixed(1)} mm, from u ${L.windowU[0].toFixed(3)})` : '')
+           + (L && !L.noRoom ? ` · holds ${L.countRowsCap} ${L.countRowsCap === 1 ? 'tooth' : 'teeth'} (${L.rowsCapacity} rows at ${L.samplesPerLobe}; pitch floor ${L.countFloorCap})` : '');
     },
     visibleWhen: { all: [{ ref: 'lobesEligible' }, { ref: 'lobesEngaged' }] } },
   /* THE TWO SHAPE EXPONENTS (session 41). Eva's model names the tooth's two
@@ -2558,8 +2554,8 @@ export const CONTROLS = [
       const f = shown && shown.infill;
       const base = `${n} cell${n === 1 ? '' : 's'} asked`;
       if (!f || f.refused) return `${base} · nothing cut`;
-      const tail = `${f.achieved} hole${f.achieved === 1 ? '' : 's'} at or over ${f.bar.toFixed(2)} mm across`
-        + (f.solid ? `, ${f.solid} cell${f.solid === 1 ? '' : 's'} left solid` : '');
+      const tail = `${f.achieved} hole${f.achieved === 1 ? '' : 's'} \u2265 ${f.bar.toFixed(2)} mm`
+        + (f.solid ? `, ${f.solid} solid` : '');
       const body = f.achieved === n ? `${base} · ${tail}` : `${base} — BUILT ${f.cells} · ${tail}`;
       /* THE DEAD TRAVEL, MEASURED ON THIS BLADE AND TOLD (S4). `densityCap` is
          the lowest swept density reaching the sweep's own best count; above
@@ -2568,8 +2564,8 @@ export const CONTROLS = [
          not monotone and a reader deserves to know how coarse the grid is. */
       if (f.densityCap === null || f.densityCap === undefined) return body;
       const n0 = INFILL_DENSITY_SWEEP[0], n1 = INFILL_DENSITY_SWEEP[INFILL_DENSITY_SWEEP.length - 1];
-      if (f.densityCap >= INFILL_DENSITY_RANGE[1]) return `${body} · still gaining holes at the top of the range (swept ${n0}..${n1} every ${INFILL_DENSITY_SWEEP[1] - n0})`;
-      return `${body} · most holes (${f.densityBest}) reached by ${f.densityCap} cells — the travel above the mark adds none on this blade (swept ${n0}..${n1} every ${INFILL_DENSITY_SWEEP[1] - n0})`;
+      if (f.densityCap >= INFILL_DENSITY_RANGE[1]) return `${body} · still gaining at the top (swept ${n0}–${n1} by ${INFILL_DENSITY_SWEEP[1] - n0})`;
+      return `${body} · most holes (${f.densityBest}) at ${f.densityCap} cells (swept ${n0}–${n1} by ${INFILL_DENSITY_SWEEP[1] - n0})`;
     },
     cap: (shown) => (shown && shown.infill && shown.infill.built && shown.infill.densityCap !== null && shown.infill.densityCap !== undefined ? shown.infill.densityCap : null),
     tier: 'standard', role: 'petal', visibleWhen: { ref: 'infillPresent' } },
@@ -2646,17 +2642,17 @@ export const CONTROLS = [
     label: 'Roundness',
     fmt: (v, ui, shown) => {
       const s = Number(v);
-      const head = s === 0 ? 'today\u2019s holes — polygons with 0.8 mm filleted corners (the floor: no setting is less round)'
-        : s === 1 ? 'every hole opened to its inscribed circle (a stadium where two sides bind)'
-        : `every hole opened by ${s.toFixed(2)} x its own inradius`;
+      const head = s === 0 ? 'today\u2019s holes: 0.8 mm fillets (the floor)'
+        : s === 1 ? 'holes opened to their inscribed circle'
+        : `holes opened by ${s.toFixed(2)}x their inradius`;
       const f = shown && shown.infill;
       const r = f && f.roundShape;
       if (!f || f.refused || !f.built || !r || r.medianRoundness === null) return head;
       const unit = r.planFlat ? 'mm\u00b2' : 'plan mm\u00b2';
-      const shape = `median roundness ${r.medianRoundness.toFixed(3)} (1 = a circle), holes ${r.holeAreaMm2.toFixed(1)} ${unit}, ${(100 * r.solidFrac).toFixed(1)}% solid`;
+      const shape = `median roundness ${r.medianRoundness.toFixed(3)} · holes ${r.holeAreaMm2.toFixed(1)} ${unit}, ${(100 * r.solidFrac).toFixed(1)}% solid`;
       if (s === 0 || r.onsetMin === null) return `${head} · ${shape}`;
-      const split = r.atFillet ? ` — ${r.rounded} hole${r.rounded === 1 ? '' : 's'} rounded past the fillet, ${r.atFillet} still at it (their fillet is already rounder than asked)` : ` — all ${r.rounded} holes rounded past the fillet`;
-      return `${head}${split} · ${shape} · on this blade a hole's fillet corners start moving between ${r.onsetMin.toFixed(3)} and ${r.onsetMax.toFixed(3)}; below that only its clamped corners round`;
+      const split = r.atFillet ? ` · ${r.rounded} rounded, ${r.atFillet} already rounder` : ` · all ${r.rounded} rounded`;
+      return `${head}${split} · ${shape} · fillets start moving at ${r.onsetMin.toFixed(3)}–${r.onsetMax.toFixed(3)}`;
     },
     tier: 'standard', role: 'petal', visibleWhen: { ref: 'infillPresent' } },
   { id: 'infillBase', section: 'infill', kind: 'slider',
@@ -2758,13 +2754,13 @@ export const CONTROLS = [
     fmt: (v, ui, shown) => {
       const h = Number(v);
       const T = shown && shown.texture;
-      const floor = h <= TEXTURE_HEIGHT_RANGE[0] + 1e-9 ? ' — the floor, an unvalidated guess at what SLS resolves' : '';
+      const floor = h <= TEXTURE_HEIGHT_RANGE[0] + 1e-9 ? ' — the floor, UNVALIDATED for SLS' : '';
       /* the help text's own warning (BONE v2, ruled Nov 1): past 1.5 mm the
          smallest pores are deep blind wells, UNVALIDATED for powder removal */
-      const deep = h > 1.5 + 1e-9 ? ' — DEEP: the smallest pores are blind wells up to ~4.8x deeper than wide at 2.5 mm, UNVALIDATED for powder removal' : '';
-      if (!T || T.refused) return `${h.toFixed(2)} mm peak to valley${floor}${deep}`;
+      const deep = h > 1.5 + 1e-9 ? ' — DEEP: blind pores up to ~4.8x deeper than wide, UNVALIDATED for powder' : '';
+      if (!T || T.refused) return `${h.toFixed(2)} mm${floor}${deep}`;
       const mx = Math.max(0, ...Object.values(T.organs || {}).map((q) => q.reliefMaxMm));
-      return `${h.toFixed(2)} mm peak to valley${floor}${deep} · the sheet stands up to ${mx.toFixed(3)} mm proud, never thinner`;
+      return `${h.toFixed(2)} mm${floor}${deep} · stands up to ${mx.toFixed(3)} mm proud`;
     },
     help: TEXTURE_HEIGHT_HELP,
     tier: 'standard', role: 'petal', visibleWhen: { ref: 'textureHeightLive' } },
@@ -2795,11 +2791,11 @@ export const CONTROLS = [
     label: 'Rib height',
     fmt: (v, ui, shown) => {
       const h = Number(v);
-      const floor = h <= RIB_HEIGHT_RANGE[0] + 1e-9 ? ' — the floor, UNVALIDATED for SLS (under the ~0.35-0.4 mm detail it is assumed to resolve)' : '';
+      const floor = h <= RIB_HEIGHT_RANGE[0] + 1e-9 ? ' — the floor, UNVALIDATED for SLS' : '';
       const T = shown && shown.texture;
-      if (!T || T.refused || T.type !== 'RIBS') return `${h.toFixed(2)} mm peak to valley${floor}`;
+      if (!T || T.refused || T.type !== 'RIBS') return `${h.toFixed(2)} mm${floor}`;
       const mx = Math.max(0, ...Object.values(T.organs || {}).map((q) => q.reliefMaxMm));
-      return `${h.toFixed(2)} mm peak to valley${floor} · the sheet stands up to ${mx.toFixed(3)} mm proud, never thinner`;
+      return `${h.toFixed(2)} mm${floor} · stands up to ${mx.toFixed(3)} mm proud`;
     },
     help: RIB_HEIGHT_HELP,
     tier: 'standard', role: 'petal', visibleWhen: { ref: 'textureRibs' } },
@@ -2819,10 +2815,10 @@ export const CONTROLS = [
     min: BONE_PORE_RANGE[0], max: BONE_PORE_RANGE[1], step: BONE_PORE_STEP, default: BONE_PORE_DEFAULT,
     label: 'Pore size',
     fmt: (v, ui, shown) => {
-      const floor = Number(v) <= BONE_PORE_RANGE[0] + 1e-9 ? ' — the minimum, UNVALIDATED (a blind pore this small may trap SLS powder)' : '';
+      const floor = Number(v) <= BONE_PORE_RANGE[0] + 1e-9 ? ' · the minimum, UNVALIDATED (may trap powder)' : '';
       const B = shown && shown.texture && shown.texture.bone;
-      const how = B && B.detail === 'full' ? ' · FULL detail: pores drawn with their own rings where they show' : ' · the coarse preview draws them on the 0.4 mm lattice (unround); "full detail" and the export draw them round';
-      return `${Number(v).toFixed(2)} mm smallest pores (up to ${(Number(v) * Number(ui && ui.boneBandRatio || BONE_RATIO_DEFAULT)).toFixed(2)} mm)${floor}${how}`;
+      const how = B && B.detail === 'full' ? ' · FULL detail: round' : ' · round in full detail and export';
+      return `${Number(v).toFixed(2)}–${(Number(v) * Number(ui && ui.boneBandRatio || BONE_RATIO_DEFAULT)).toFixed(2)} mm pores${floor}${how}`;
     },
     tier: 'standard', role: 'petal', visibleWhen: { ref: 'textureBone' } },
   { id: 'bonePoreDensity', section: 'texture', kind: 'slider',
@@ -3834,7 +3830,7 @@ export const CONTROLS = [
     label: 'Layer offset', fmt: (v, ui, shown) => {
       const pc = shown && shown.counts;
       const off = pc && pc.phaseInactive && pc.phaseInactive.length
-        ? ` — INACTIVE between ${pc.phaseInactive.map((L) => `${pc.name.toLowerCase()} ${L} and ${L + 1} (${pc.whorlCounts[L - 1]} vs ${pc.whorlCounts[L]} petals)`).join(', ')}: their counts differ, so there is no one pitch to offset by — the inner whorl starts half its own pitch over`
+        ? ` — INACTIVE between ${pc.phaseInactive.map((L) => `${pc.name.toLowerCase()} ${L} and ${L + 1} (${pc.whorlCounts[L - 1]} vs ${pc.whorlCounts[L]} petals)`).join(', ')} · the inner whorl starts half its own pitch over`
         : '';
       return `${Number(v).toFixed(2)} slot${off}`;
     }, tier: 'standard', role: 'arrangement',
@@ -3969,7 +3965,7 @@ export const CONTROLS = [
     fmt: (v) => {
       const a = Number(v);
       if (!(a > 0)) return 'off — every petal at its whorl\'s curl, cup and twist';
-      return `${(a * 100).toFixed(0)}% — per petal, up to ±${(a * 270).toFixed(0)}° curl, ±${(a * 1).toFixed(2)} cup, ±${(a * 180).toFixed(0)}° twist, by azimuth, the three a third of a cycle apart so no petal takes all three crests (clamped to each control's own range)`;
+      return `${(a * 100).toFixed(0)}% · up to ±${(a * 270).toFixed(0)}° curl, ±${(a * 1).toFixed(2)} cup, ±${(a * 180).toFixed(0)}° twist, a third of a cycle apart`;
     },
     visibleWhen: { all: [] } },
   /* ===================================================================
@@ -4123,11 +4119,11 @@ export const CONTROLS = [
     label: 'Length variance',
     fmt: (v, ui, shown) => {
       const a = Number(v);
-      if (a === 0) return 'none — every filament at the length above (seeded per stamen when raised; a design reproduces)';
+      if (a === 0) return 'none (seeded per stamen when raised)';
       const A = shown && shown.androecium;
-      const head = `±${Math.round(a * 100)}% of the length, random per stamen from its own index (seeded — the same design builds the same filaments)`;
+      const head = `±${Math.round(a * 100)}%, seeded per stamen`;
       if (!A) return head;
-      return `${head} → ${A.lengthMinMm.toFixed(1)}–${A.lengthMaxMm.toFixed(1)} mm built (${shown.mode})${A.lengthsClamped ? ` — ${A.lengthsClamped} of ${A.count} CLAMPED to the ${A.lengthRange[0]}–${A.lengthRange[1]} mm range, told` : ''}`;
+      return `${head} · ${A.lengthMinMm.toFixed(1)}–${A.lengthMaxMm.toFixed(1)} mm built (${shown.mode})${A.lengthsClamped ? ` · ${A.lengthsClamped} of ${A.count} CLAMPED to ${A.lengthRange[0]}–${A.lengthRange[1]} mm` : ''}`;
     },
     tier: 'standard', role: 'center', visibleWhen: { ref: 'androeciumPresent' } },
   { id: 'stamenCurl', section: 'androecium', kind: 'slider', min: -180, max: 180, step: 5, default: 0,
@@ -4190,11 +4186,12 @@ export const CONTROLS = [
     fmt: (v, ui, shown) => {
       const n = Number(v);
       const C = shown && shown.androecium && shown.androecium.coil;
+      const rng = (a, b) => (a.toFixed(2) === b.toFixed(2) ? a.toFixed(2) : `${a.toFixed(2)}–${b.toFixed(2)}`);
       const head = ui.stamenCoil === 'BRAIDED'
-        ? `${n} turn${n === 1 ? '' : 's'} of the bundle over the filament length, every strand the same hand as a coil (clockwise seen from above as it rises)${C && C.revolutionsMax !== undefined ? ` — ${C.revolutionsMin.toFixed(2)}–${C.revolutionsMax.toFixed(2)} laid after each strand gathers` : ''}`
-        : `${n} turn${n === 1 ? '' : 's'} over each filament's length (clockwise seen from above as it rises)`;
+        ? `${n} turn${n === 1 ? '' : 's'} of the bundle, left-handed${C && C.revolutionsMax !== undefined ? ` · ${rng(C.revolutionsMin, C.revolutionsMax)} laid after the gather` : ''}`
+        : `${n} turn${n === 1 ? '' : 's'} a filament, left-handed`;
       if (!C || !C.turnsClampedCount) return head;
-      return `${head} — ${C.turnsClampedCount} of ${shown.androecium.count} CLAMPED by the curvature floor (one sheet thickness of radius) to ${C.turnsMin.toFixed(2)}–${C.turnsMax.toFixed(2)} turns built (${shown.mode}), told`;
+      return `${head} · ${rng(C.turnsMin, C.turnsMax)} built (${shown.mode}): ${C.turnsClampedCount} of ${shown.androecium.count} CLAMPED by the curvature floor`;
     },
     tier: 'standard', role: 'center', visibleWhen: { ref: 'stamenCoilBuilt' } },
 
@@ -4302,14 +4299,14 @@ export const CONTROLS = [
     label: 'Sepal tiers',
     fmt: (v, ui, shown) => {
       const n = Math.round(Number(v));
-      if (n <= 1) return 'one — the whorl above; more step down the hub-to-stem join (needs a stem)';
+      if (n <= 1) return 'one — more step down the hub-to-stem join (needs a stem)';
       const S = shown && shown.sepals;
       if (!S || S.unavailable) return `${n} asked`;
       const tiers = S.tiers || [];
       const built = tiers.filter((T) => T.present);
       const notBuilt = tiers.filter((T) => !T.present);
-      const where = built.map((T) => `tier ${T.tier + 1} at ${T.attachment.frac.toFixed(2)}${T.order && T.order.orderClamped ? ' (ORDER-CLAMPED under the tier above)' : ''}`).join(', ');
-      return `${built.length} of ${n} built — ${where}` + (notBuilt.length ? `; tier${notBuilt.length === 1 ? '' : 's'} ${notBuilt.map((T) => T.tier + 1).join(', ')} NOT built: ${notBuilt[0].why}` : '') + '; pick a tier above the panel to give it its own values';
+      const where = built.map((T) => `tier ${T.tier + 1} at ${T.attachment.frac.toFixed(2)}${T.order && T.order.orderClamped ? ' (ORDER-CLAMPED)' : ''}`).join(', ');
+      return `${built.length} of ${n} built — ${where}` + (notBuilt.length ? `; tier${notBuilt.length === 1 ? '' : 's'} ${notBuilt.map((T) => T.tier + 1).join(', ')} NOT built: ${notBuilt[0].why}` : '') + ' · pick a tier to edit it';
     },
     tier: 'standard', role: 'sepal', visibleWhen: { ref: 'sepalTiersLive' } },
   { id: 'sepalScale', section: 'sepals', kind: 'slider',
@@ -4362,11 +4359,11 @@ export const CONTROLS = [
        to attach partway down — that the sepals sit at the rim and why. */
     fmt: (v, ui, shown) => {
       const f = Number(v);
-      const base = `${f.toFixed(2)} of the way up the hub from the stem end${f === 1 ? ' — at the head' : f === 0 ? ' — at the stem end' : ''}`;
+      const base = `${f.toFixed(2)} up the hub${f === 1 ? ' — at the head' : f === 0 ? ' — at the stem end' : ''}`;
       const S = shown && shown.sepals, A = S && !S.unavailable && S.attachment;
       if (!A) return base;
-      if (A.mode !== 'HUB') return `${base} — INERT here, the sepals sit at the rim: ${A.why}`;
-      return `${base}: the foot lands on the flare at r ${A.rAttach.toFixed(2)} mm, ${A.belowHeadMm.toFixed(2)} mm below the head's underside (the hub hangs ${A.extentMm.toFixed(2)} mm; the same fraction of its surface ARC would land ${A.arc.deltaMm.toFixed(2)} mm away — the AXIAL reading is built)`;
+      if (A.mode !== 'HUB') return `${base} — INERT, at the rim: ${A.why}`;
+      return `${base} · foot at r ${A.rAttach.toFixed(2)} mm, ${A.belowHeadMm.toFixed(2)} mm below the head (hub ${A.extentMm.toFixed(2)} mm; arc reading ${A.arc.deltaMm.toFixed(2)} mm away)`;
     },
     tier: 'standard', role: 'sepal', visibleWhen: { ref: 'sepalsPresent' } },
   { id: 'sepalPhase', section: 'sepals', kind: 'slider',
@@ -4402,11 +4399,11 @@ export const CONTROLS = [
       const S = shown && shown.sepals, L = S && S.limit;
       const base = `${a}° from the hub plane${a > 0 ? ', toward the petals' : a < 0 ? ', reflexed below' : ' — flat'}`;
       if (!L) return base;
-      if (L.everywhere) return `${base} — CLAMPED to ${L.angleBuiltDeg}°: the sepals clip the petals at EVERY angle here (${L.kind} on petal ${L.petal}), so the range floor is built`;
-      const reason = L.contactDeg === null ? 'no contact anywhere in the range' : `at ${L.contactDeg}° sepal ${L.sepal} ${L.kind === 'crossing' ? 'crosses' : L.kind === 'coincident' ? 'lies in' : 'stands on top of'} petal ${L.petal}`;
+      if (L.everywhere) return `${a}° asked — CLAMPED at ${L.angleBuiltDeg}°: clips petal ${L.petal} at EVERY angle (${L.kind}), the range floor is built`;
+      const reason = L.contactDeg === null ? 'no contact in the range' : `${L.contactDeg}°: sepal ${L.sepal} ${L.kind === 'crossing' ? 'crosses' : L.kind === 'coincident' ? 'lies in' : 'stands on'} petal ${L.petal}`;
       return L.clamped
-        ? `${base} — CLAMPED to ${L.angleBuiltDeg}°, the last angle clear of the petals (${reason}); the travel above the mark is dead`
-        : `${base} — clear of the petals up to ${L.limitDeg}° (${reason}; measured on the built rows in both modes)`;
+        ? `${a}° asked — CLAMPED at ${L.angleBuiltDeg}° (${reason}) · the travel above the mark is dead`
+        : `${base} — clear up to ${L.limitDeg}° (${reason}; both modes)`;
     },
     cap: (shown) => (shown && shown.sepals && shown.sepals.limit && !shown.sepals.unavailable ? (shown.sepals.limit.limitDeg === null ? SEPAL_ANGLE_RANGE[0] : shown.sepals.limit.limitDeg) : null),
     tier: 'standard', role: 'sepal', visibleWhen: { ref: 'sepalsPresent' } },
@@ -4605,7 +4602,7 @@ export const CONTROLS = [
        on today's shape at one slider value, and GOBLET does — at exactly 1.00,
        where `x * 1 === x` reproduces today. 0 is a straight join (no flare) for
        all three styles; above 1 exaggerates. One-sided by ruling — no waist. */
-    fmt: (v, ui) => (Number(v) === 0 ? 'straight — no flare' : Number(v) === HUB_SHAPE_AMOUNT_DEFAULT ? `${Number(v).toFixed(2)}x — the default (RULED Oct 27; the head's own default too, RULED Oct 28)` : Number(v) === 1 ? '1.00x (GOBLET 1.00 is the pre-Oct-27 head join)' : `${Number(v).toFixed(2)}x pronounced`) + (umbelJunctionNote(ui) ? umbelJunctionNote(ui) + ` — its WIDTH, ${(1 + UMBEL_SWELL_PER_AMOUNT * Number(v)).toFixed(2)}x the rod` : ''),
+    fmt: (v, ui) => (Number(v) === 0 ? 'straight — no flare' : Number(v) === HUB_SHAPE_AMOUNT_DEFAULT ? `${Number(v).toFixed(2)}x (default)` : Number(v) === 1 ? '1.00x (GOBLET: the pre-Oct-27 head join)' : `${Number(v).toFixed(2)}x`) + (umbelJunctionNote(ui) ? umbelJunctionNote(ui) + ` · width ${(1 + UMBEL_SWELL_PER_AMOUNT * Number(v)).toFixed(2)}x the rod` : ''),
     tier: 'standard', role: 'stem', visibleWhen: { ref: 'stemPresent' } },
   { id: 'hubLength', section: 'hub', kind: 'slider',
     min: HUB_LENGTH_RANGE[0], max: HUB_LENGTH_RANGE[1], step: 0.5, default: 0,
@@ -4615,7 +4612,7 @@ export const CONTROLS = [
        reproduce today on every state. Above 0 it is that reach in millimetres,
        floored at the sheet. hubLength ADDS to the object's height; the read-out
        states the total (Eva's ruling). */
-    fmt: (v, ui) => (Number(v) === 0 ? 'auto — the derived reach (the read-out says the mm)' : `${Number(v).toFixed(1)} mm below the head`) + (umbelJunctionNote(ui) ? umbelJunctionNote(ui) + ' — its REACH below the base plane' : ''),
+    fmt: (v, ui) => (Number(v) === 0 ? 'auto (the read-out says the mm)' : `${Number(v).toFixed(1)} mm below the head`) + (umbelJunctionNote(ui) ? umbelJunctionNote(ui) + ' · reach below the base plane' : ''),
     tier: 'standard', role: 'stem', visibleWhen: { ref: 'stemPresent' } },
 
   /* ===================================================================
@@ -4735,12 +4732,12 @@ export const CONTROLS = [
         const lat = lay.lateral;
         const cls = lat.length > 1 ? [['basal pair', lat[0].widthMm], ['top pair', lat[lat.length - 1].widthMm]] : [['pair', lat[0].widthMm]];
         cls.push(['terminal', lay.terminal.widthMm]);
-        base = `${c.toFixed(2)} — the margins ${verb} ${cls.map(([n, w]) => `${Math.abs((c * w) / 2).toFixed(2)} mm (${n}, ${w.toFixed(1)} mm wide)`).join(' · ')} at each leaflet's widest point`;
+        base = `${c.toFixed(2)} · ${verb} ${cls.map(([n, w]) => `${Math.abs((c * w) / 2).toFixed(2)} mm (${n}, ${w.toFixed(1)} wide)`).join(' · ')}`;
       } else if (evalPredicate({ ref: 'leafLobed' }, ui)) {
         /* (a lobed leaf's lift is on its ENVELOPE's widest point — S4) */
         base = `${c.toFixed(2)} — the lobes' crests ${verb} ${Math.abs((c * Number(ui.lobedWidth)) / 2).toFixed(2)} mm at the widest point`;
       } else base = `${c.toFixed(2)} — the margins ${verb} ${Math.abs((c * Number(ui.leafWidth)) / 2).toFixed(2)} mm at the widest point`;
-      return base + (cl && cl.u !== null ? ` · CLAMPED at u ${Number(cl.u).toFixed(3)}, where the blade narrows (the section may not fold through its own skins)` : '');
+      return base + (cl && cl.u !== null ? ` · CLAMPED at u ${Number(cl.u).toFixed(3)}, where the blade narrows` : '');
     },
     tier: 'standard', role: 'stem', visibleWhen: { ref: 'leafPresent' } },
 
@@ -4771,9 +4768,8 @@ export const CONTROLS = [
       const name = leafTipName(n, 'pointed (the shipped leaf)');
       const cl = shown && shown.leaf && shown.leaf.tipClamp && shown.leaf.tipClamp[0];
       if (!cl) return `${n.toFixed(2)} · ${name}`;
-      return `${n.toFixed(2)} · ${name} · ends ${cl.terminalMm.toFixed(2)} mm across, the print terminal, in both modes`
-        + ` — the last ${cl.mm.toFixed(2)} mm (${(100 * cl.fraction).toFixed(1)}% of the length) is that stub, ${(100 * cl.ofWidth).toFixed(1)}% of the width`
-        + (cl.fraction > 0.05 ? ` — CLAMPED: a point below ${cl.terminalMm.toFixed(2)} mm cannot be printed, and a pointier shape only LENGTHENS the stub; a WIDER leaf shortens it (the share is set by the width, never the length)` : '');
+      return `${n.toFixed(2)} · ${name} · ends ${cl.terminalMm.toFixed(2)} mm across · the last ${cl.mm.toFixed(2)} mm (${(100 * cl.fraction).toFixed(1)}%, ${(100 * cl.ofWidth).toFixed(1)}% of the width) is the stub`
+        + (cl.fraction > 0.05 ? ' — CLAMPED; a wider leaf shortens it' : '');
     },
     /* A SIMPLE BLADE'S OWN (Eva's ruling on #380): under COMPOUND every
        leaflet reads `leafletTipShape`, so this one is hidden AND inert there.
@@ -4829,7 +4825,7 @@ export const CONTROLS = [
        precedent): a scaled leaflet under the leaf's own minimum size */
     fmt: (v, ui, shown) => {
       const c = shown && shown.leaf && shown.leaf.compound;
-      return `${Number(v).toFixed(2)}x — the basal pair against the apical, ramping between${c && c.clamped ? ` · CLAMPED: ${c.clamped} pair${c.clamped === 1 ? '' : 's'} would fall under the leaf's own ${LEAF_WIDTH_RANGE[0]} mm x ${LEAFLET_LENGTH_RANGE[0]} mm minimum and are built at it (told, never refused)` : ''}`;
+      return `${Number(v).toFixed(2)}x basal : apical${c && c.clamped ? ` · ${c.clamped} pair${c.clamped === 1 ? '' : 's'} CLAMPED at the ${LEAF_WIDTH_RANGE[0]} x ${LEAFLET_LENGTH_RANGE[0]} mm minimum` : ''}`;
     },
     tier: 'standard', role: 'stem', visibleWhen: { ref: 'leafCompoundPairs' } },
   { id: 'leafletTerminalLength', section: 'leafLeaflets', kind: 'slider',
@@ -4925,19 +4921,19 @@ export const CONTROLS = [
     label: 'Sinus roundness',
     fmt: (v, ui, shown) => {
       const r = Number(v);
-      const head = r === 0 ? '0 — the print minimum only: a 1 mm disc where a V would not open, the V elsewhere' : `${r.toFixed(2)}x the lobe pitch — the sinus bottom's radius`;
+      const head = r === 0 ? '0 — the 1 mm print minimum only' : `${r.toFixed(2)}x the pitch`;
       const L = shown && shown.leaf && shown.leaf.lobed && shown.leaf.lobed[0];
       const R = L && L.roundBottoms;
       if (!R) return head;
       const built = R.sinuses.filter((x) => x.built && x.radiusMm > 0);
-      const radii = built.length ? ` · built ${built.map((x) => `${x.radiusMm.toFixed(2)} mm`).join(', ')}` : '';
+      const radii = built.length ? ` · built ${built.map((x) => x.radiusMm.toFixed(2)).join(' / ')} mm` : '';
       const sh = R.sinuses.filter((x) => x.shrunk);
-      const shrunk = sh.length ? ` — SHRUNK at ${sh.length} sinus${sh.length === 1 ? '' : 'es'} (asked ${sh.map((x) => `${(x.roundAsked).toFixed(2)} -> ${(x.roundBuilt || 0).toFixed(3)}`).join(', ')} of the pitch: the asked radius would not meet its flanks with smooth shoulders; told)` : '';
+      const shrunk = sh.length ? ` · ${sh.length} sinus${sh.length === 1 ? '' : 'es'} SHRUNK (${sh.map((x) => `${(x.roundAsked).toFixed(2)}->${(x.roundBuilt || 0).toFixed(3)}`).join(', ')})` : '';
       /* (S5c) a broad sinus's fillet adds material, and one that would close
          the drawn opening under the 1 mm print gap does not fit: told where
          the opening is what held it */
       const op = R.sinuses.filter((x) => x.filletOpeningLimited);
-      const opening = op.length ? ` · at ${op.length} broad sinus${op.length === 1 ? '' : 'es'} a larger fillet would close the drawn opening under the ${'1.00'} mm print gap, so ${op.length === 1 ? 'it is' : 'they are'} held to the largest that keeps it open${op.some((x) => x.filletNoRoom) ? ' (none fits at all where NO ROOM: the V is kept)' : ''}` : '';
+      const opening = op.length ? ` · ${op.length} broad sinus${op.length === 1 ? '' : 'es'} held open at the ${'1.00'} mm gap${op.some((x) => x.filletNoRoom) ? ' (NO ROOM: the V kept)' : ''}` : '';
       /* THE DEAD TRAVEL, TOLD (Eva's ruling 3 of Oct 9, the stamenSpread
          precedent): the roundness above which no sinus of THIS leaf moves —
          each at its largest radius whose walls and shoulders still fit — is
@@ -4958,13 +4954,13 @@ export const CONTROLS = [
          can show, and it is said so — not "rests on it" */
       const sub = round.filter((x) => x.filletSubVisible).length;
       const roundWords = round.length
-        ? ` · ALREADY ROUND at ${round.length === 1 ? `its sinus at ${(100 * round[0].u).toFixed(0)}%` : `${round.length} sinuses (${round.map((x) => `${(100 * x.u).toFixed(0)}%`).join(', ')})`}: ${round.length === 1 ? 'the bottom' : 'each bottom'} is rounder than the largest fillet its arms take (${round.map((x) => `${x.radiusFitMm.toFixed(2)} mm`).join(', ')}), which ${sub ? (sub === round.length ? 'would move the leaf by under 0.01 mm (a hundredth of the minimum feature)' : 'only rests on it, or would move the leaf by under 0.01 mm') : 'only rests on it'} — this slider cannot round ${round.length === 1 ? 'it' : 'them'} further`
+        ? ` · ALREADY ROUND at ${round.map((x) => `${(100 * x.u).toFixed(0)}%`).join(', ')} (largest fillet ${round.map((x) => x.radiusFitMm.toFixed(2)).join(', ')} mm${sub ? ', moves under 0.01 mm' : ''})`
         : '';
       const allRound = round.length && R.sinuses.filter((x) => x.radiusFitMm !== null && x.saturatesAt === 0).every((x) => x.filletDead);
-      const dead = at === null || at === undefined ? ' · no dead travel: a larger roundness still moves a sinus up to the top of the range'
-        : at === 0 && allRound ? ', so the whole travel builds the same leaf (hatched)'
-        : R.saturated ? ` · SATURATED — from ${at.toFixed(3)} up every sinus is at its largest smooth radius, so the travel above ${at.toFixed(3)} builds the same leaf (hatched)`
-          : ` · saturates at ${at.toFixed(3)}: above it no sinus moves (the hatched travel)`;
+      const dead = at === null || at === undefined ? ' · no dead travel'
+        : at === 0 && allRound ? ' · the whole travel builds the same leaf'
+        : R.saturated ? ` · SATURATED from ${at.toFixed(3)}`
+          : ` · no effect above ${at.toFixed(3)}`;
       return head + radii + shrunk + opening + roundWords + dead;
     },
     cap: (shown) => {
@@ -4986,7 +4982,7 @@ export const CONTROLS = [
       const a = Number(v);
       const L = shown && shown.leaf && shown.leaf.lobed && shown.leaf.lobed[0];
       const head = `${a}° forward of square — every row a V leaning toward the tip`;
-      return L && L.tiltClamped ? `${head} · CLAMPED: built at ${L.tiltBuiltDeg.toFixed(2)}° — steeper, these lobes would fold the blade's lattice across its midrib (told, never refused)` : head;
+      return L && L.tiltClamped ? `${a}° asked — CLAMPED at ${L.tiltBuiltDeg.toFixed(2)}° (steeper folds the lattice)` : head;
     },
     tier: 'standard', role: 'stem', visibleWhen: { ref: 'leafLobed' } },
   { id: 'lobedEase', section: 'leafLobes', kind: 'slider',
@@ -5036,9 +5032,10 @@ export const CONTROLS = [
       const S = shown && shown.leaf && shown.leaf.lobed && shown.leaf.lobed[0] && shown.leaf.lobed[0].teeth;
       const head = `${d.toFixed(2)}x the envelope's half-width`;
       if (!S) return head;
-      if (S.noRoomWhy === 'fold cap') return `${head} · lobe teeth: NONE FIT — the fold cap is ${S.foldCapMm.toFixed(2)} mm, under the ${'1.00'} mm floor (a notch the floor deep would fold the lattice across its midrib; told, never refused)`;
-      if (S.noRoom) return `${head} · no room for teeth (${S.noRoomWhy})`;
-      return `${head} · ${S.countBuilt} teeth at ${S.reliefBuiltMm.toFixed(2)} mm` + (S.foldClamped ? ` — CLAMPED: asked ${S.reliefFlooredMm.toFixed(2)} mm, built at the fold cap ${S.foldCapMm.toFixed(2)} mm (steeper teeth fold the lattice across its midrib)` : '');
+      const h = `${d.toFixed(2)}x`;
+      if (S.noRoomWhy === 'fold cap') return `${h} · NONE FIT: fold cap ${S.foldCapMm.toFixed(2)} mm, under the ${'1.00'} mm floor`;
+      if (S.noRoom) return `${h} · no room for teeth (${S.noRoomWhy})`;
+      return `${h} · ${S.countBuilt} teeth at ${S.reliefBuiltMm.toFixed(2)} mm` + (S.foldClamped ? ` — CLAMPED from ${S.reliefFlooredMm.toFixed(2)} mm (fold cap)` : '');
     },
     tier: 'standard', role: 'stem', visibleWhen: { ref: 'leafLobed' } },
   /* THE LOBED BLADE'S OWN TOOTH COUNT (S4c — Eva's ruling of Oct 9, the S3b
@@ -5060,12 +5057,12 @@ export const CONTROLS = [
     fmt: (v, ui, shown) => {
       const n = Math.round(Number(v));
       const L = shown && shown.leaf && shown.leaf.lobed && shown.leaf.lobed[0];
-      const head = `${n} a lobe ON AVERAGE along the rim, not on every lobe`;
+      const head = `${n} a lobe on average`;
       if (!L || !L.teeth) return head;
       const S = L.teeth, rim = L.toothRimAsked, lobesOnRim = 2 * L.lobes + 1;
-      const per = L.teethPerLobe ? ` — ${L.teethPerLobe.join(' / ')} on the ${lobesOnRim} lobes, base to terminal (evenly spaced along the rim, so a longer lobe carries one more)` : '';
+      const per = L.teethPerLobe ? ` · ${L.teethPerLobe.join('/')} base to tip` : '';
       if (S.noRoom) return `${head} · ${rim} asked over ${lobesOnRim} lobes, none built (${S.noRoomWhy})`;
-      return `${head} · ${rim} asked over ${lobesOnRim} lobes` + (S.countBuilt < rim ? `, ${S.countBuilt} BUILT (${S.clampedBy || 'clamped'} — fewer, told)` : `, ${S.countBuilt} built`) + per;
+      return `${head} · ${rim} asked over ${lobesOnRim} lobes` + (S.countBuilt < rim ? `, ${S.countBuilt} BUILT (${S.clampedBy || 'clamped'})` : `, ${S.countBuilt} built`) + per;
     },
     tier: 'standard', role: 'stem', visibleWhen: { ref: 'leafLobedToothed' } },
   { id: 'leafToothCount', section: 'leafSerration', kind: 'slider',
@@ -5152,14 +5149,15 @@ export const CONTROLS = [
       if (p && p.present && p.compound) {
         const cl = p.budgetClamp, sb = shown.inflorescenceBuilt && shown.inflorescenceBuilt.sub;
         const k = p.floretsPerRay;
-        return `${n} florets a sub-umbel, on pedicels from its own boss at the end of each ray`
-          + (cl && cl.clamped ? ` — CLAMPED to ${k} a ray: ${cl.askedFlorets} florets asked, ${cl.builtFlorets} built — one floret is ${cl.floretTris.toLocaleString('en-US')} tris (measured), so ${cl.askedFlorets} would be ${cl.askedTotal.toLocaleString('en-US')} against the ${cl.budget.toLocaleString('en-US')} budget; the export never refuses for this` : ` · ${cl ? cl.builtFlorets : n * p.umbelCount} florets in all, ${cl ? cl.predictedTotal.toLocaleString('en-US') : '?'} tris against the ${cl ? cl.budget.toLocaleString('en-US') : ''} budget`)
-          + (sb && sb.knot ? ` · each ray-tip knot ${(2 * sb.knot.radiusMm).toFixed(2)} mm across` : '');
+        const t = (x) => x.toLocaleString('en-US');
+        return `${n} florets a sub-umbel`
+          + (cl && cl.clamped ? ` — CLAMPED to ${k} a ray: ${cl.askedFlorets} asked, ${cl.builtFlorets} built (${t(cl.floretTris)} tris a floret; ${t(cl.askedTotal)} would pass the ${t(cl.budget)} budget)` : ` · ${cl ? cl.builtFlorets : n * p.umbelCount} florets, ${cl ? t(cl.predictedTotal) : '?'} tris of ${cl ? t(cl.budget) : ''}`)
+          + (sb && sb.knot ? ` · ray-tip swelling ${(2 * sb.knot.radiusMm).toFixed(2)} mm across` : '');
       }
-      const base = `${n} pedicels from one point, ${(360 / n).toFixed(1)} deg apart`;
+      const base = `${n} pedicels, ${(360 / n).toFixed(1)}° apart`;
       if (!p || !p.present || !p.knot) return base;
-      return `${base} · each rod continues ${p.knot.extendMm.toFixed(2)} mm inward past where it leaves the knot's base plane (${(2 * p.knot.rhoB).toFixed(2)} mm round the axis), its root buried nearest the axis and staggered ${p.knot.staggerMm.toFixed(3)} mm from its neighbours' along its own line (the roots overlap — overlapping closed shells — and share no vertex); the knot a dome ${p.knot.widthMm.toFixed(2)} mm across ${p.knot.rodBinds ? 'sized by the stem\'s own end' : 'sized by what holds the roots'}, never by the count`
-        + (p.sameNodeMayTouch ? ' · neighbouring florets may touch (measured, declared — two florets fusing is over-connection, never clamped)' : '');
+      return `${base} · roots run ${p.knot.extendMm.toFixed(2)} mm past the base plane (${(2 * p.knot.rhoB).toFixed(2)} mm round the axis), staggered ${p.knot.staggerMm.toFixed(3)} mm, overlapping · swelling ${p.knot.widthMm.toFixed(2)} mm across`
+        + (p.sameNodeMayTouch ? ' · florets may touch (declared)' : '');
     },
     tier: 'standard', role: 'inflorescence', visibleWhen: { ref: 'umbelPresent' } },
   { id: 'umbelHead', section: 'inflorescence', kind: 'choice', default: UMBEL_HEAD_VALUES[0],
@@ -5273,16 +5271,16 @@ export const CONTROLS = [
     fmt: (v, ui, shown) => {
       const p = shown && shown.inflorescence;
       const base = Number(v) === 0
-        ? 'SESSILE at the top — the floret\'s own hub is rooted into the stem\'s wall, one wall deep'
-        : `${Number(v).toFixed(0)} mm from the stem to the topmost floret`;
+        ? 'SESSILE — the floret\'s hub rooted one wall deep in the stem'
+        : `${Number(v).toFixed(0)} mm to the topmost floret`;
       if (!p || !p.present) return base;
       const sb = p.compound && shown.inflorescenceBuilt && shown.inflorescenceBuilt.sub;
-      if (p.compound) return `${Number(v).toFixed(0)} mm from each sub-umbel's boss to its florets` + (sb ? ` · ${(2 * sb.plan.pedicelR).toFixed(2)} mm across (the area rule off the ${(2 * sb.plan.outerR).toFixed(2)} mm ray)` : '');
+      if (p.compound) return `${Number(v).toFixed(0)} mm from each sub-umbel's boss` + (sb ? ` · ${(2 * sb.plan.pedicelR).toFixed(2)} mm across (area rule off the ${(2 * sb.plan.outerR).toFixed(2)} mm ray)` : '');
       if (p.crossesSolidMm === null) return base;
       return `${base} · ${(2 * p.pedicelR).toFixed(2)} mm across`
-        + (p.pedicelRClamped ? ` — FLOORED: the area rule asks ${(2 * p.areaRuleR).toFixed(2)} mm for ${p.built} pedicels off a ${(2 * p.outerR).toFixed(2)} mm stem, and no rod here prints thinner than ${(2 * p.pedicelRFloor).toFixed(2)} mm`
-          : ` — the area rule's own answer for ${p.built} pedicels off a ${(2 * p.outerR).toFixed(2)} mm stem`)
-        + (p.umbel ? ` · crosses ${p.crossesSolidMm.toFixed(2)} mm of the umbel's boss` : ` · crosses ${p.crossesSolidMm.toFixed(2)} mm of the stem's wall`);
+        + (p.pedicelRClamped ? ` (FLOORED from ${(2 * p.areaRuleR).toFixed(2)}: ${p.built} off a ${(2 * p.outerR).toFixed(2)} mm stem)`
+          : ` (area rule: ${p.built} off a ${(2 * p.outerR).toFixed(2)} mm stem)`)
+        + ` · crosses ${p.crossesSolidMm.toFixed(2)} mm of the ${p.umbel ? 'boss' : 'stem wall'}`;
     },
     tier: 'standard', role: 'inflorescence', visibleWhen: { ref: 'inflorescencePresent' } },
 
@@ -5350,13 +5348,13 @@ export const CONTROLS = [
     fmt: (v, ui, shown) => {
       const a = Number(v);
       const p = shown && shown.inflorescence;
-      const base = `${a.toFixed(0)} deg from horizontal · ${a > 0 ? 'ascending' : a < 0 ? 'descending' : 'level'}`;
+      const base = `${a.toFixed(0)}° ${a > 0 ? 'ascending' : a < 0 ? 'descending' : 'level'}`;
       if (!p || !p.present) return base;
-      if (p.compound) return `${base} · every floret's pedicel leaves its sub-umbel's boss at this angle, measured from the plane square to its RAY`;
-      if (p.umbel) return `${base} · every pedicel leaves the boss at this angle (the angle also sets the boss's band height)`;
-      return `${base} · the top node sits ${p.insetMm.toFixed(1)} mm below the head`
-        + (p.insetClamped ? ` — PUSHED DOWN from ${p.insetAskedMm.toFixed(1)} mm so the top floret's own petals (reaching ${p.reachMm.toFixed(1)} mm above its node) clear it by ${p.insetGapMm.toFixed(2)} mm` : '')
-        + (p.insetSatisfied ? '' : ' — and it still does not clear the head: the florets reach further than the stem is long, so they stand among the petals (told, never refused)');
+      if (p.compound) return `${base} · from each sub-umbel's boss, square to its ray`;
+      if (p.umbel) return `${base} · from the boss (also sets its band height)`;
+      return `${base} · top node ${p.insetMm.toFixed(1)} mm below the head`
+        + (p.insetClamped ? ` (PUSHED DOWN from ${p.insetAskedMm.toFixed(1)} mm: florets reach ${p.reachMm.toFixed(1)} mm, clear by ${p.insetGapMm.toFixed(2)} mm)` : '')
+        + (p.insetSatisfied ? '' : ' · still does not clear the head: the florets reach past the stem (told)');
     },
     tier: 'standard', role: 'inflorescence', visibleWhen: { ref: 'inflorescencePresent' } },
 
@@ -5382,7 +5380,7 @@ export const CONTROLS = [
     fmt: (v, ui, shown) => {
       const k = Number(v);
       const p = shown && shown.inflorescence;
-      const base = `${k.toFixed(2)}x the head's own petal`;
+      const base = `${k.toFixed(2)}x the head's petal`;
       if (!p || !p.present) return base;
       /* A COMPOUND UMBEL'S FLORETS are its sub-umbels' (the mophead): their
          floor is the DERIVED floret floor, not the petal sliders' own */
@@ -5390,7 +5388,7 @@ export const CONTROLS = [
       if (sb) {
         const F = sb.plan, bf = F.bodyFloor;
         return `${base} · ${F.petalLength.toFixed(2)} x ${F.petalWidth.toFixed(2)} mm`
-          + (bf && k < bf.scale ? ` — FLOORED at ${bf.scale.toFixed(3)}x: the florets of a depth-2 umbel go down to the FLORET FLOOR, ${bf.lengthMm.toFixed(2)} x ${bf.widthMm.toFixed(2)} mm, where a petal last keeps its full sheet body ${bf.taperMm.toFixed(1)} mm in from every rim (derived from the rim taper, the nib and the root blend; the head's own 20 mm floor does not apply here)` : '');
+          + (bf && k < bf.scale ? ` — FLOORED at ${bf.scale.toFixed(3)}x, the depth-2 floret floor (${bf.lengthMm.toFixed(2)} x ${bf.widthMm.toFixed(2)} mm, full sheet ${bf.taperMm.toFixed(1)} mm in from every rim)` : '');
       }
       /* THE DEAD TRAVEL IS TOLD WITH ITS NUMBER AND THE RANGE IS NOT
          NARROWED (`stamenSpread`'s ruling); no hatch is drawn because the
@@ -5398,10 +5396,10 @@ export const CONTROLS = [
          own case). `sizeDeadBelow` is the PLAN's, derived from the HEAD's two
          sliders, so this reads it and computes nothing. */
       const dead = p.sizeDeadBelow > FLORET_SCALE_RANGE[0]
-        ? ` — below ${Math.min(p.sizeDeadBelow, FLORET_SCALE_RANGE[1]).toFixed(2)}x this slider draws the same floret (the petal sliders' own floors)`
+        ? ` · no change below ${Math.min(p.sizeDeadBelow, FLORET_SCALE_RANGE[1]).toFixed(2)}x`
         : '';
       return `${base} · ${p.petalLength.toFixed(1)} x ${p.petalWidth.toFixed(1)} mm`
-        + (p.sizeClamped ? ` — CLAMPED: ${p.lengthAsked.toFixed(1)} x ${p.widthAsked.toFixed(1)} mm asked, and a petal here is never smaller than the petal slider's own floor` : '')
+        + (p.sizeClamped ? ` — CLAMPED from ${p.lengthAsked.toFixed(1)} x ${p.widthAsked.toFixed(1)} mm (the petal sliders' floor)` : '')
         + dead;
     },
     /* NO `cap` ROW, DELIBERATELY — `lobeCoverage`'s own reasoning, one
@@ -5745,15 +5743,15 @@ function nodeRunFmt(which, v, ui, shown) {
     return head + said + cl;
   }
   const L = N ? N.stemLengthMm : Number(ui.stemLength);
-  const head = `${x.toFixed(2)} of the stem from the head${L > 0 ? ` — ${mm(x * L)} on this ${L} mm stem` : ''}`;
+  const head = `${x.toFixed(2)} from the head${L > 0 ? ` (${mm(x * L)})` : ''}`;
   if (!N) return head;
   const d = N.depthsMm;
-  if (N.run.inverted) return `${head} · START PAST END (${N.run.start.toFixed(2)} > ${N.run.end.toFixed(2)}): the span is EMPTY, so the nodes collapse to ONE at the end, ${mm(d[d.length - 1])} (told, never swapped — the sliders keep their values)`;
+  if (N.run.inverted) return `${head} · START PAST END (${N.run.start.toFixed(2)} > ${N.run.end.toFixed(2)}): one node, at ${mm(d[d.length - 1])} (told)`;
   if (which === 'start') {
-    if (N.insetClamped) return `${head} · RAISED to ${mm(N.insetMm)}: the TOP leaf${N.topScale !== 1 ? ` (${(100 * N.topScale).toFixed(0)}% of the asked size)` : ''} rises ${mm(N.insetNeededMm)} and must clear the head (the slider keeps ${x.toFixed(2)})`;
-    return `${head} · the top node at ${mm(d[0])}`;
+    if (N.insetClamped) return `${head} · RAISED to ${mm(N.insetMm)}: the top leaf${N.topScale !== 1 ? ` (${(100 * N.topScale).toFixed(0)}% size)` : ''} rises ${mm(N.insetNeededMm)}`;
+    return `${head} · top node at ${mm(d[0])}`;
   }
-  return `${head} · the lowest node at ${mm(d[d.length - 1])}${N.nodesBuilt < N.nodesAsked ? ` · ${N.nodesBuilt} of ${N.nodesAsked} nodes fit — the pitch floor gives the COUNT (told)` : ''}`;
+  return `${head} · lowest node at ${mm(d[d.length - 1])}${N.nodesBuilt < N.nodesAsked ? ` · ${N.nodesBuilt} of ${N.nodesAsked} nodes fit (pitch floor)` : ''}`;
 }
 function leafTaperFmt(v, ui, shown) {
   const x = Number(v);
