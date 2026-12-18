@@ -137,7 +137,7 @@ const MUTANTS = [
   { id: 'the-svg-view-shows-a-stale-drawing', from: "if (svg) svgStage.innerHTML = exportSvg(model).replace(/ width=\"[^\"]*mm\" height=\"[^\"]*mm\"/, '');", to: "if (svg && !svgStage.innerHTML) svgStage.innerHTML = exportSvg({ ...model, wires: model.wires.filter((w) => w.kind !== 'door') });", breaks: /^P5 / },
   { id: 'the-canvas-keeps-its-own-ground', from: "scene.background = new THREE.Color(getComputedStyle(document.documentElement).getPropertyValue('--color-ground').trim() || '#060707');", to: "scene.background = new THREE.Color(0x0a0a0c);", breaks: /^P5d / },
   { id: 'the-readout-separators-are-dots-again', from: "const SEP = '<span class=\"cg-sep\"> — </span>';", to: "const SEP = ' · ';", breaks: /^P5d / },
-  { id: 'the-svg-stage-is-paper-again', file: 'cage.css', from: "#svgStage{position:fixed;inset:0;right:330px;z-index:2;background:var(--color-ground);", to: "body.is-svg .cg-sub,body.is-svg .cg-back{color:#55554f;}\n#svgStage{position:fixed;inset:0;right:330px;z-index:2;background:#EDEDE8;", breaks: /^P5c / },
+  { id: 'the-svg-stage-is-paper-again', file: 'cage.css', from: "#svgStage{position:fixed;inset:0;right:calc(330px + env(safe-area-inset-right));z-index:2;background:var(--color-ground);", to: "body.is-svg .cg-sub,body.is-svg .cg-back{color:#55554f;}\n#svgStage{position:fixed;inset:0;right:calc(330px + env(safe-area-inset-right));z-index:2;background:#EDEDE8;", breaks: /^P5c / },
   { id: 'the-readout-hides-the-band', from: "    bandLine(i.bands),\n", to: "", breaks: /^P11 / },
   { id: 'a-refused-drag-is-clamped-instead', from: "if (!r.accepted) { refusal = r.reason; counts.refused++; render(); return false; }", to: "if (!r.accepted) { render(); return false; }", breaks: /^P7b / },
 ];
