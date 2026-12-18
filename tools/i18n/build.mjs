@@ -257,7 +257,8 @@ ${G.terms.filter(t => t.group === g).map(entry).join('\n')}
 const feedback = G => `${G.page.feedback} <a href="mailto:${CONFIG.contactEmail}?subject=${encodeURIComponent(G.page.feedbackSubject)}">${G.page.feedbackLink}</a>`;
 
 // ---------------------------------------------------------------- --build
-const isLocal = u => u && !/^(#|[a-z][a-z0-9+.-]*:|\/\/)/i.test(u);
+// a root-absolute path ("/manifest.webmanifest") is the same file from every directory: not rewritten
+const isLocal = u => u && !/^(#|[a-z][a-z0-9+.-]*:|\/)/i.test(u);
 export function buildPage(page, locale, L, table, G = null, problems = []) {
   const src0 = read(page.src), { units: us } = units(src0, page), strings = [];
   const t = k => table[k]?.[locale] || '';
