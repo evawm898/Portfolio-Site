@@ -5185,14 +5185,14 @@ export const CONTROLS = [
      there and is not offered here (UM5 holds the two statements). */
   { id: 'umbelDepth', section: 'inflorescence', kind: 'choice', default: UMBEL_DEPTH_VALUES[0],
     options: [
-      { value: UMBEL_DEPTH_VALUES[0], label: '1 — florets on pedicels from one boss' },
-      { value: UMBEL_DEPTH_VALUES[1], label: '2 — rays from one boss, each ending in a sub-umbel of florets (a mophead)' },
+      { value: UMBEL_DEPTH_VALUES[0], label: '1 — florets on pedicels from one swelling' },
+      { value: UMBEL_DEPTH_VALUES[1], label: '2 — rays from one swelling, each ending in a sub-umbel of florets (a mophead)' },
     ],
     label: 'Depth',
     fmt: (v, ui, shown) => {
-      if (String(v) !== '2') return 'one level — the florets on pedicels from the boss';
+      if (String(v) !== '2') return 'one level — the florets on pedicels from the swelling';
       const p = shown && shown.inflorescence, sb = shown && shown.inflorescenceBuilt && shown.inflorescenceBuilt.sub;
-      const base = 'two levels — rays from the boss, a sub-umbel of florets on each (a dome, open below)';
+      const base = 'two levels — rays from the swelling, a sub-umbel of florets on each (a dome, open below)';
       if (!p || !p.present || !sb) return base;
       const F = sb.plan, bf = F.bodyFloor;
       return `${base} · the florets are built on the REDUCED lattice (${sb.floretUnit.lattice && sb.floretUnit.lattice[0] && sb.floretUnit.lattice[0].lattice ? `${sb.floretUnit.lattice[0].lattice.columns} columns, a ${sb.floretUnit.lattice[0].lattice.beadCap}-segment bead` : 'reduced'}) and may be as small as the FLORET FLOOR, ${bf ? `${bf.lengthMm.toFixed(2)} x ${bf.widthMm.toFixed(2)} mm (${bf.scale.toFixed(3)}x the head's petal — where a petal last keeps its full sheet body ${bf.taperMm.toFixed(1)} mm in from every rim)` : 'derived'}`;
@@ -5204,7 +5204,7 @@ export const CONTROLS = [
     fmt: (v, ui, shown) => {
       const n = Math.round(Number(v));
       const p = shown && shown.inflorescence;
-      const base = `${n} rays from one boss, ${(360 / n).toFixed(1)} deg apart`;
+      const base = `${n} rays, ${(360 / n).toFixed(1)} deg apart`;
       if (!p || !p.present || !p.compound || !p.knot) return base;
       return `${base} · each ${(2 * p.pedicelR).toFixed(2)} mm across (the area rule off the ${(2 * p.outerR).toFixed(2)} mm stem${p.pedicelRClamped ? ', FLOORED' : ''}), from a swelling ${p.knot.widthMm.toFixed(2)} mm across`;
     },
@@ -5214,15 +5214,15 @@ export const CONTROLS = [
     label: 'Ray length',
     fmt: (v, ui, shown) => {
       const p = shown && shown.inflorescence;
-      const base = `${Number(v).toFixed(0)} mm from the boss to each sub-umbel`;
+      const base = `${Number(v).toFixed(0)} mm from the swelling to each sub-umbel`;
       if (!p || !p.present || !p.compound || p.crossesSolidMm === null) return base;
-      return `${base} · crosses ${p.crossesSolidMm.toFixed(2)} mm of the boss`;
+      return `${base} · crosses ${p.crossesSolidMm.toFixed(2)} mm of the swelling`;
     },
     tier: 'standard', role: 'inflorescence', visibleWhen: { ref: 'umbelCompound' } },
   { id: 'umbelRayAngle', section: 'inflorescence', kind: 'slider',
     min: PEDICEL_ANGLE_RANGE[0], max: PEDICEL_ANGLE_RANGE[1], step: 1, default: 50,
     label: 'Ray angle',
-    fmt: (v) => { const a = Number(v); return `${a.toFixed(0)} deg from horizontal · every ray leaves the boss at this angle (it also sets the boss's band height)`; },
+    fmt: (v) => { const a = Number(v); return `${a.toFixed(0)} deg from horizontal · every ray leaves the swelling at this angle (it also sets where the rays root in it)`; },
     tier: 'standard', role: 'inflorescence', visibleWhen: { ref: 'umbelCompound' } },
 
   { id: 'floretNodes', section: 'inflorescence', kind: 'slider',
@@ -5275,12 +5275,12 @@ export const CONTROLS = [
         : `${Number(v).toFixed(0)} mm to the topmost floret`;
       if (!p || !p.present) return base;
       const sb = p.compound && shown.inflorescenceBuilt && shown.inflorescenceBuilt.sub;
-      if (p.compound) return `${Number(v).toFixed(0)} mm from each sub-umbel's boss` + (sb ? ` · ${(2 * sb.plan.pedicelR).toFixed(2)} mm across (area rule off the ${(2 * sb.plan.outerR).toFixed(2)} mm ray)` : '');
+      if (p.compound) return `${Number(v).toFixed(0)} mm from each ray-tip swelling` + (sb ? ` · ${(2 * sb.plan.pedicelR).toFixed(2)} mm across (area rule off the ${(2 * sb.plan.outerR).toFixed(2)} mm ray)` : '');
       if (p.crossesSolidMm === null) return base;
       return `${base} · ${(2 * p.pedicelR).toFixed(2)} mm across`
         + (p.pedicelRClamped ? ` (FLOORED from ${(2 * p.areaRuleR).toFixed(2)}: ${p.built} off a ${(2 * p.outerR).toFixed(2)} mm stem)`
           : ` (area rule: ${p.built} off a ${(2 * p.outerR).toFixed(2)} mm stem)`)
-        + ` · crosses ${p.crossesSolidMm.toFixed(2)} mm of the ${p.umbel ? 'boss' : 'stem wall'}`;
+        + ` · crosses ${p.crossesSolidMm.toFixed(2)} mm of the ${p.umbel ? 'swelling' : 'stem wall'}`;
     },
     tier: 'standard', role: 'inflorescence', visibleWhen: { ref: 'inflorescencePresent' } },
 
@@ -5350,8 +5350,8 @@ export const CONTROLS = [
       const p = shown && shown.inflorescence;
       const base = `${a.toFixed(0)}° ${a > 0 ? 'ascending' : a < 0 ? 'descending' : 'level'}`;
       if (!p || !p.present) return base;
-      if (p.compound) return `${base} · from each sub-umbel's boss, square to its ray`;
-      if (p.umbel) return `${base} · from the boss (also sets its band height)`;
+      if (p.compound) return `${base} · from each ray-tip swelling, square to its ray`;
+      if (p.umbel) return `${base} · from the swelling (also sets where the pedicels root in it)`;
       return `${base} · top node ${p.insetMm.toFixed(1)} mm below the head`
         + (p.insetClamped ? ` (PUSHED DOWN from ${p.insetAskedMm.toFixed(1)} mm: florets reach ${p.reachMm.toFixed(1)} mm, clear by ${p.insetGapMm.toFixed(2)} mm)` : '')
         + (p.insetSatisfied ? '' : ' · still does not clear the head (told)');
