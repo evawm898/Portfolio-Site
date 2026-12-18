@@ -110,7 +110,7 @@ const STATES = [
   { name: 'umbel', sets: S({ stemLength: 60, inflorescence: 'UMBEL' }) },
   /* `expect`: a read-out the page's own code means to print in this state (a
      clause silently dropped is a defect a NaN scan cannot see) */
-  { name: 'umbel depth 2', sets: S({ stemLength: 60, inflorescence: 'UMBEL', umbelDepth: '2', ...UMBEL_DEPTH2_DEFAULTS }), expect: [['umbelFlorets', /each ray-tip knot \d+\.\d+ mm across/]] },
+  { name: 'umbel depth 2', sets: S({ stemLength: 60, inflorescence: 'UMBEL', umbelDepth: '2', ...UMBEL_DEPTH2_DEFAULTS }), expect: [['umbelFlorets', /ray-tip swelling \d+\.\d+ mm across/]] },
   { name: 'per-layer values, layer picked', sets: S({ layerCount: 3, scopeLayers: 'ON' }), pick: 1 },
   { name: 'FAN, per-petal values, pair picked', sets: S({ placement: 'FAN', scopePetals: 'ON' }), pick: 1 },
 ].filter((s) => !ONLY_STATES || ONLY_STATES.has(s.name));
@@ -124,7 +124,7 @@ const FIXES = [
      no longer has (it carries `widthMm`), so they printed "NaN mm across" */
   { id: 'umbel-knot-width', file: 'bloom-registry.js', fixed: "converging in one knot ${p.knot.widthMm.toFixed(2)} mm across (a dome ${(p.knot.widthMm / (2 * p.outerR)).toFixed(2)}x", reverted: "converging in one knot ${(2 * p.knot.radiusMm).toFixed(2)} mm across (a dome ${(p.knot.radiusMm / p.outerR).toFixed(2)}x",
     check: 'bad-text', match: /NaN/, phases: ['states'], states: ['umbel'] },
-  { id: 'umbel-knot-width-pedicels', file: 'bloom-registry.js', fixed: "the knot a dome ${p.knot.widthMm.toFixed(2)} mm across", reverted: "the knot a dome ${(2 * p.knot.radiusMm).toFixed(2)} mm across",
+  { id: 'umbel-knot-width-pedicels', file: 'bloom-registry.js', fixed: "swelling ${p.knot.widthMm.toFixed(2)} mm across", reverted: "swelling ${(2 * p.knot.radiusMm).toFixed(2)} mm across",
     check: 'bad-text', match: /\] umbelFlorets:/, phases: ['states'], states: ['umbel'] },
   { id: 'umbel-knot-width-compound', file: 'bloom-registry.js', fixed: "rays converging in one knot ${p.knot.widthMm.toFixed(2)} mm across, each ending", reverted: "rays converging in one knot ${(2 * p.knot.radiusMm).toFixed(2)} mm across, each ending",
     check: 'bad-text', match: /\] inflorescence:/, phases: ['states'], states: ['umbel depth 2'] },

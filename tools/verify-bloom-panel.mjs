@@ -3330,11 +3330,11 @@ if (screenAgreed) ok.push(`[nesting] the depth-general on-screen walk agrees wit
       if (!res.said.includes(`holes ${R.holeAreaMm2.toFixed(1)} `)) p.push(`the control does not carry the builder's hole area ${R.holeAreaMm2.toFixed(1)}`);
       if (!res.said.includes(`${(100 * R.solidFrac).toFixed(1)}% solid`)) p.push(`the control does not carry the builder's solid fraction ${(100 * R.solidFrac).toFixed(1)}%`);
       if (want.round === 0) {
-        if (!/today\u2019s holes/.test(res.said) || /rounded past the fillet/.test(res.said)) p.push(`at roundness 0 the control does not say today's holes with no split: "${res.said.slice(0, 160)}"`);
+        if (!/today\u2019s holes/.test(res.said) || /\d+ rounded\b/.test(res.said)) p.push(`at roundness 0 the control does not say today's holes with no split: "${res.said.slice(0, 160)}"`);
       } else {
-        const split = R.atFillet ? `${R.rounded} hole${R.rounded === 1 ? '' : 's'} rounded past the fillet, ${R.atFillet} still at it` : `all ${R.rounded} holes rounded past the fillet`;
+        const split = R.atFillet ? `${R.rounded} rounded, ${R.atFillet} already rounder` : `all ${R.rounded} rounded`;
         if (!res.said.includes(split)) p.push(`the control does not carry the builder's split "${split}": "${res.said.slice(0, 200)}"`);
-        if (R.onsetMin !== null && !res.said.includes(`between ${R.onsetMin.toFixed(3)} and ${R.onsetMax.toFixed(3)}`)) p.push(`the control does not carry the builder's onset range ${R.onsetMin.toFixed(3)}..${R.onsetMax.toFixed(3)}`);
+        if (R.onsetMin !== null && !res.said.includes(`move at ${R.onsetMin.toFixed(3)}\u2013${R.onsetMax.toFixed(3)}`)) p.push(`the control does not carry the builder's onset range ${R.onsetMin.toFixed(3)}..${R.onsetMax.toFixed(3)}`);
       }
     }
     if (p.length) note(`${tag} ${label}: ${p.join('; ')}`);
@@ -5033,13 +5033,13 @@ if (screenAgreed) ok.push(`[nesting] the depth-general on-screen walk agrees wit
     if (bad.length || r.compound !== true) p.push(`depth 2 did not build a compound umbel (${bad.join('; ')})`);
     if (!r.rays || !r.rayLength || !r.rayAngle) p.push(`at depth 2 the ray controls are not all shown (rays ${r.rays}, length ${r.rayLength}, angle ${r.rayAngle})`);
     if (!/REDUCED lattice/.test(r.depthText) || !/FLORET FLOOR/.test(r.depthText)) p.push(`at depth 2 the depth's read-out does not name the REDUCED lattice and the FLORET FLOOR: "${r.depthText.slice(0, 160)}"`);
-    if (!r.clamp || !new RegExp(`\\b${r.clamp.built} florets in all`).test(r.countText)) p.push(`at depth 2 the count's read-out does not say the ${r.clamp ? r.clamp.built : '?'} florets built: "${r.countText.slice(0, 200)}"`);
+    if (!r.clamp || !new RegExp(`\\b${r.clamp.built} florets, `).test(r.countText)) p.push(`at depth 2 the count's read-out does not say the ${r.clamp ? r.clamp.built : '?'} florets built: "${r.countText.slice(0, 200)}"`);
     if (corner) {
       bad = await applyConfig(pg, [{ id: 'umbelRays', value: '12' }, { id: 'umbelFlorets', value: '12' }, { id: 'floretPetals', value: '12' }, { id: 'floretScale', value: '0.6' }, { id: 'pedicelLength', value: '12' }, { id: 'pedicelAngle', value: '20' }]);
       r = await snap(pg);
       if (bad.length || !r.clamp || !r.clamp.clamped) p.push(`the clamp corner did not clamp (${bad.join('; ')}; record ${JSON.stringify(r.clamp)})`);
       else {
-        const want = new RegExp(`CLAMPED to \\d+ a ray: ${r.clamp.asked} florets asked, ${r.clamp.built} built`);
+        const want = new RegExp(`CLAMPED to \\d+ a ray: ${r.clamp.asked} asked, ${r.clamp.built} built`);
         if (!want.test(r.countText)) p.push(`at the clamp corner the count's read-out does not say ${r.clamp.asked} asked and ${r.clamp.built} built: "${r.countText.slice(0, 220)}"`);
       }
     }
