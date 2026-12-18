@@ -100,7 +100,11 @@ index at contact, the hub extent and arc reading, the floret floor's size. Every
 - P4's two read-outs keep the numbers that show the inconsistency.
 - One panel-gate route changed with its read-out: route (aa)'s split and onset now read "N rounded, M already rounder"
   and "at a–b". The page-health plant `umbel-knot-width-pedicels` now anchors on "swelling … mm across".
-MEASURED_AFTER
+- Measured after (the full desktop pass with the sweep and typed values, this container): **30 of the 31 are now at
+  or under 160 characters**; `sepalTiers` reads 279, almost all of it the geometry's NOT-built sentence. The audit
+  passes (0 defects, 0 findings) and its negative control catches 7 of 7; the panel gate passes. The page-health
+  state "umbel depth 2" now expects "ray-tip swelling … mm across", and the panel gate's mophead route reads the
+  shorter Florets wording ("N florets, …", "CLAMPED to k a ray: A asked, B built").
 
 | control | chars | draft trim |
 |---|---|---|
