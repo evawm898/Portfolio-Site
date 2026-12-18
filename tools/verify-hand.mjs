@@ -3188,7 +3188,7 @@ const SCORE_MUTANTS = [
   { id: 'a-predictor-without-the-permutation', file: 'hand-catalogue.js', breaks: ['S27 two forms at random'], from: "const found = testable.filter((t) => t.p <= bar && t.V >= PRED_V_MIN)", to: "const found = testable.filter((t) => t.V > 0)" },
   { id: 'the-ranking-reversed', file: 'hand-catalogue.js', breaks: ['S27 the ranking is best to worst'], from: ".sort((a, b) => a.scatter - b.scatter);", to: ".sort((a, b) => b.scatter - a.scatter);" },
   { id: 'within-day-counted-as-across', file: 'hand-catalogue.js', breaks: ['S27 written on one day'], from: "(a.rec === b.rec ? cls.attempt : a.day === b.day ? cls.day : cls.across)", to: "(a.rec === b.rec ? cls.attempt : cls.across)" },
-  { id: 'the-bake-off-pooled-with-her-own-hand', file: 'hand-catalogue.js', breaks: ['S27 the L6 bake-off letters'], from: "for (const i of r.list) (rec.bakeoff ? bake : natural).push(i);", to: "for (const i of r.list) natural.push(i);" },
+  { id: 'the-bake-off-pooled-with-her-own-hand', file: 'hand-catalogue.js', breaks: ['S27 the L6 bake-off letters'], from: "for (const i of r.list) (rec.variant ? variants : rec.bakeoff ? bake : natural).push(i);", to: "for (const i of r.list) (rec.variant ? variants : natural).push(i);" },
   { id: 'a-joined-word-split-by-guess', file: 'hand-catalogue.js', breaks: ['S27 a joined word'], from: "    } else joined++;", to: "    } else r.letters.forEach((c, j) => add(text[j] || text[text.length - 1], c, 'medial', '', '', ri));" },
   { id: 'the-recalibration-takes-the-mean', file: 'hand-catalogue.js', breaks: ['S27 recalibration: the proposed'], from: "proposed: vals.length >= CALIB_MIN && quantile(vals, 0.1) > 0 ? quantile(vals, 0.1) : null,", to: "proposed: vals.length >= CALIB_MIN && quantile(vals, 0.1) > 0 ? mean(vals) : null," },
   { id: 'an-outlier-by-z-alone', file: 'hand-catalogue.js', breaks: ['S27 a letter written 15'], from: " && Math.abs(e.vs.height.ratio - 1) >= OUTLIER_BODY)", to: ")" },
@@ -3293,6 +3293,12 @@ async function scoreNegativeControl() {
     fs.copyFileSync(path.join(REPO, 'hand-store.js'), path.join(dir, 'hand-store.js'));
     fs.copyFileSync(path.join(REPO, 'hand-device.js'), path.join(dir, 'hand-device.js'));
     for (const f of ['hand-rescore.js', 'hand-capture.js', 'hand-progress.js', 'hand-variants.js', 'hand-choose.js', 'hand-catalogue.js']) fs.copyFileSync(path.join(REPO, f), path.join(dir, f));
+    // every anchor checked before any mutant runs, in every shard: a refactor that moves one is found by the
+    // first shard that starts, not only by the shard the mutant happens to fall in
+    for (const m of SCORE_MUTANTS) {
+      const n = fs.readFileSync(path.join(REPO, m.file || 'hand-score.js'), 'utf8').split(m.from).length - 1;
+      if (n !== 1) { console.log(`REFUSED ${m.id}: anchor matches ${n} times`); ok = false; }
+    }
     for (const [i, m] of SCORE_MUTANTS.entries()) {
       if (!mutantWanted(m) || !inShard(i)) continue;
       const file = m.file || 'hand-score.js';
