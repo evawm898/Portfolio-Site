@@ -14,7 +14,7 @@ html,body{height:100%;}
 body{margin:0;background:var(--ink);color:var(--paper);font-family:var(--font-mono);font-size:12px;overflow:hidden;-webkit-font-smoothing:antialiased;}
 #cage-canvas{position:fixed;inset:0;width:100%;height:100%;display:block;}
 
-.cg-header{position:fixed;top:20px;left:22px;z-index:4;pointer-events:none;}
+.cg-header{position:fixed;top:calc(20px + env(safe-area-inset-top));left:calc(22px + env(safe-area-inset-left));z-index:4;pointer-events:none;}
 .cg-eyebrow{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--teal);}
 .cg-header h1{font-family:var(--font-display);font-weight:600;font-size:38px;margin:6px 0 4px;color:var(--paper);}
 .cg-sub{margin:0;color:var(--dim);font-size:11px;max-width:360px;line-height:1.5;}
@@ -22,7 +22,7 @@ body{margin:0;background:var(--ink);color:var(--paper);font-family:var(--font-mo
 .cg-back:hover{color:var(--paper);}
 
 .cg-box{background:color-mix(in srgb, var(--color-ground) 86%, transparent);border:1px solid var(--line-strong);backdrop-filter:blur(6px);}
-.cg-panel{position:fixed;top:18px;right:18px;bottom:18px;z-index:4;width:300px;overflow-y:auto;padding:14px 16px;}
+.cg-panel{position:fixed;top:calc(18px + env(safe-area-inset-top));right:calc(18px + env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));z-index:4;width:300px;overflow-y:auto;padding:14px 16px;}
 .cg-label{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim);margin:0 0 8px;}
 
 details.cg-sec{border-top:1px solid var(--line);}
@@ -57,14 +57,14 @@ button.cg-btn--solid:hover{color:var(--paper);border-color:var(--teal);}
 .cg-note{font-size:10px;color:var(--dim-2);line-height:1.5;margin:0 0 8px;}
 .cg-told{font-size:10px;color:var(--color-ink-2);line-height:1.5;margin:0 0 8px;}
 
-.cg-view{position:fixed;left:18px;bottom:18px;z-index:5;padding:12px 14px;width:300px;}
-.cg-viewtoggle{position:fixed;top:18px;right:336px;z-index:5;display:flex;gap:0;}
+.cg-view{position:fixed;left:calc(18px + env(safe-area-inset-left));bottom:calc(18px + env(safe-area-inset-bottom));z-index:5;padding:12px 14px;width:300px;}
+.cg-viewtoggle{position:fixed;top:calc(18px + env(safe-area-inset-top));right:calc(336px + env(safe-area-inset-right));z-index:5;display:flex;gap:0;}
 .cg-viewtoggle button{background:color-mix(in srgb, var(--color-ground) 86%, transparent);}
 .cg-viewtoggle button + button{border-left:0;}
 
 /* the SVG view: the export's own front elevation on paper, fitted left of the panel */
 /* the page around the sheet stays ground; only the SVG's own paper rect is artwork (rule 9) */
-#svgStage{position:fixed;inset:0;right:330px;z-index:2;background:var(--color-ground);display:flex;align-items:center;justify-content:center;padding:140px 24px 90px 404px;}   /* left padding clears the header column, so the light sheet never sits under chrome text */
+#svgStage{position:fixed;inset:0;right:calc(330px + env(safe-area-inset-right));z-index:2;background:var(--color-ground);display:flex;align-items:center;justify-content:center;padding:calc(140px + env(safe-area-inset-top)) 24px calc(90px + env(safe-area-inset-bottom)) calc(404px + env(safe-area-inset-left));}   /* left padding clears the header column, so the light sheet never sits under chrome text */
 #svgStage svg{max-width:100%;max-height:100%;width:auto;height:auto;box-shadow:0 0 0 1px var(--line-strong), 0 30px 80px rgba(0,0,0,.5);}
 
 /* the profile editor: the side profile, drawn mirrored, points draggable */
@@ -82,9 +82,9 @@ button.cg-btn--solid:hover{color:var(--paper);border-color:var(--teal);}
 .cg-curve-status{font-size:10px;color:var(--paper);margin:0 0 6px;min-height:1.2em;}
 
 @media (max-width:760px){
-  .cg-viewtoggle{right:12px;top:12px;}
-  .cg-panel{top:auto;height:46vh;left:10px;right:10px;width:auto;bottom:10px;}
+  .cg-viewtoggle{right:calc(12px + env(safe-area-inset-right));top:calc(12px + env(safe-area-inset-top));}
+  .cg-panel{top:auto;height:46vh;left:calc(10px + env(safe-area-inset-left));right:calc(10px + env(safe-area-inset-right));width:auto;bottom:calc(10px + env(safe-area-inset-bottom));}
   .cg-view{display:none;}
   .cg-header h1{font-size:28px;}
-  #svgStage{right:0;padding:160px 12px 50vh 12px;}   /* clears the header block at phone width */
+  #svgStage{right:0;padding:calc(160px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) calc(50vh + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));}   /* clears the header block at phone width */
 }

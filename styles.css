@@ -46,6 +46,15 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Home-screen app: with the status bar translucent and viewport-fit=cover the page runs under the clock, the home
+   indicator and (landscape) the notch. The insets are 0 in an ordinary browser tab, so none of this moves a pixel
+   there. The scrim is a ground-coloured strip behind the status bar, so scrolled text never shows through the clock. */
+body { padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+body::before {
+  content: ""; position: fixed; top: 0; left: 0; right: 0; height: env(safe-area-inset-top);
+  background: var(--black); z-index: 900; pointer-events: none;
+}
+
 a {
   color: var(--ink);
   text-decoration: none;
@@ -711,8 +720,8 @@ a {
 
 .back-to-top {
   position: fixed;
-  right: 6vw;
-  bottom: 2rem;
+  right: max(6vw, env(safe-area-inset-right));
+  bottom: calc(2rem + env(safe-area-inset-bottom));
   z-index: 20;
   display: flex;
   align-items: center;

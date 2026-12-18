@@ -38,7 +38,7 @@
   html, body { background: var(--bg); color: var(--ink); font-family: var(--mono);
                font-size: 12px; height: 100%; }
   body { overflow: hidden; }
-  #layout { position: fixed; inset: 0; display: flex; }
+  #layout { position: fixed; inset: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); display: flex; }
   #curvePane { width: 720px; flex: none; border-right: 1px solid var(--line);
                overflow-y: auto; }
   #view { flex: 1; position: relative; min-width: 0; }
@@ -77,7 +77,7 @@
   .primaryBtn { transition: transform 0.15s ease, box-shadow 0.15s ease; }
   .primaryBtn.pulsed { transform: scale(1.05);
                         box-shadow: 0 0 0 3px color-mix(in srgb, var(--petrol) 45%, transparent); }
-  #toast { position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%) translateY(12px);
+  #toast { position: fixed; left: 50%; bottom: calc(28px + env(safe-area-inset-bottom)); transform: translateX(-50%) translateY(12px);
            background: var(--panel); border: 1px solid var(--petrol); color: var(--ink);
            padding: 8px 16px; border-radius: 4px; font-size: 12px; z-index: 60;
            opacity: 0; pointer-events: none; transition: opacity 0.25s ease, transform 0.25s ease; }

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Offline — Eva Maskalenko</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="EM">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#060707">
+<link rel="icon" type="image/svg+xml" href="/icons/favicon.svg">
+<link rel="stylesheet" href="/tokens.css">
+<!-- Self-hosted type, so the page is itself when there is no network; the same family names tokens.css asks for. -->
+<link rel="stylesheet" href="/assets/fonts/hand/hand-fonts.css">
+<style>
+  html, body { margin: 0; min-height: 100%; background: var(--color-ground); color: var(--color-ink); }
+  body {
+    min-height: 100vh; min-height: 100dvh; box-sizing: border-box;
+    display: flex; flex-direction: column; justify-content: center;
+    padding: max(32px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(32px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+    font-family: var(--type-mono); line-height: 1.6;
+  }
+  main { max-width: 34rem; margin: 0 auto; width: 100%; }
+  .eyebrow { margin: 0 0 1.25rem; font-size: 0.8125rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-petrol); }
+  h1 { margin: 0 0 1.5rem; font-family: var(--type-serif); font-weight: 300; font-size: clamp(2rem, 8vw, 3rem); line-height: 1.15; color: var(--color-ink); }
+  .home { font-size: 0.9375rem; color: var(--color-petrol); text-decoration: none; border-bottom: 1px solid var(--color-deep); padding-bottom: 2px; }
+  .home:hover, .home:focus-visible { color: var(--color-seafoam); border-bottom-color: var(--color-seafoam); }
+  .note { margin: 2.5rem 0 0; font-size: 0.8125rem; color: var(--color-dim); }
+</style>
+<script src="/pwa.js" defer></script>
+</head>
+<body>
+<main>
+  <p class="eyebrow">EM / offline</p>
+  <h1>— offline. come back when you have signal.</h1>
+  <a class="home" href="/">Back to the front page &rarr;</a>
+  <p class="note">Pages you have already opened on this device stay available.</p>
+</main>
+</body>
+</html>

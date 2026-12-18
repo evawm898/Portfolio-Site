@@ -814,8 +814,8 @@
 
   .top-btn{
     position:fixed;
-    right:24px;
-    bottom:24px;
+    right:calc(24px + env(safe-area-inset-right));
+    bottom:calc(24px + env(safe-area-inset-bottom));
     border:1px solid var(--line-strong);
     background:var(--ink);
     color:var(--dim);
@@ -948,6 +948,8 @@
     max-width:100%;
     background:var(--ink-soft);
     border-left:1px solid var(--line-strong);
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) 0;
+    box-sizing:border-box;
     display:flex;
     flex-direction:column;
     transform:translateX(100%);

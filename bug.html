@@ -46,7 +46,7 @@
   body{margin:0;background:var(--ink);color:var(--paper);font-family:var(--font-mono);font-size:12px;overflow:hidden;-webkit-font-smoothing:antialiased;}
   #bug-canvas{position:fixed;inset:0;width:100%;height:100%;display:block;}
 
-  .bg-header{position:fixed;top:20px;left:22px;z-index:4;pointer-events:none;}
+  .bg-header{position:fixed;top:calc(20px + env(safe-area-inset-top));left:calc(22px + env(safe-area-inset-left));z-index:4;pointer-events:none;}
   .bg-eyebrow{font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--teal);}
   .bg-header h1{font-family:var(--font-display);font-weight:600;font-size:38px;margin:6px 0 4px;color:var(--paper);}
   .bg-sub{margin:0;color:var(--dim);font-size:11px;max-width:340px;line-height:1.5;}
@@ -54,7 +54,7 @@
   .bg-back:hover{color:var(--paper);}
 
   .bg-box{background:color-mix(in srgb, var(--color-ground) 86%, transparent);border:1px solid var(--line-strong);backdrop-filter:blur(6px);}
-  .bg-panel{position:fixed;top:18px;right:18px;bottom:18px;z-index:4;width:292px;overflow-y:auto;padding:14px 16px;}
+  .bg-panel{position:fixed;top:calc(18px + env(safe-area-inset-top));right:calc(18px + env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));z-index:4;width:292px;overflow-y:auto;padding:14px 16px;}
   .bg-label{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim);margin:0 0 8px;}
 
   details.bg-sec{border-top:1px solid var(--line);}
@@ -86,7 +86,7 @@
   .bg-readout{font-size:10.5px;line-height:1.6;color:var(--dim);border-top:1px solid var(--line);padding-top:10px;margin-top:6px;white-space:pre-wrap;}
   .bg-readout b{color:var(--paper);font-weight:400;}
 
-  .bg-view{position:fixed;left:18px;bottom:18px;z-index:5;padding:12px 14px;width:300px;}
+  .bg-view{position:fixed;left:calc(18px + env(safe-area-inset-left));bottom:calc(18px + env(safe-area-inset-bottom));z-index:5;padding:12px 14px;width:300px;}
   .bg-note{font-size:10px;color:var(--dim-2);line-height:1.5;margin:0;}
 
   /* The main viewport's SVG mode (Top view only): the export's own projection,
@@ -105,11 +105,11 @@
   #mainSvg .pt.tail{stroke:#c98a2a;}
   #mainSvg .pt.tail.is-sel{fill:#e2a74c;}
   #mainSvg .wing-hit{fill:transparent;cursor:pointer;}
-  .bg-viewtoggle{position:fixed;top:18px;right:328px;z-index:5;display:flex;gap:0;}
+  .bg-viewtoggle{position:fixed;top:calc(18px + env(safe-area-inset-top));right:calc(328px + env(safe-area-inset-right));z-index:5;display:flex;gap:0;}
   .bg-viewtoggle button{background:color-mix(in srgb, var(--color-ground) 86%, transparent);}
   .bg-viewtoggle button + button{border-left:0;}
   body.is-svg .bg-header h1{color:var(--ink);} body.is-svg .bg-sub,body.is-svg .bg-back{color:#55554f;}
-  .bg-edbar{position:fixed;left:340px;bottom:18px;z-index:5;padding:10px 12px;width:min(620px, calc(100vw - 690px));}
+  .bg-edbar{position:fixed;left:calc(340px + env(safe-area-inset-left));bottom:calc(18px + env(safe-area-inset-bottom));z-index:5;padding:10px 12px;width:min(620px, calc(100vw - 690px));}
   .bg-edbar .bg-row{margin-bottom:6px;align-items:center;}
   .bg-edbar .bg-bd{grid-template-columns:repeat(4,1fr);}
   .bg-ed-title{font-size:11px;color:var(--paper);letter-spacing:.06em;}
@@ -154,10 +154,10 @@
   .bg-bd{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;}
   .bg-bd .bg-ctrl{margin:0;}
 
-  @media (max-width:1100px){ .bg-edbar{left:18px;bottom:auto;top:150px;width:300px;} .bg-edbar .bg-bd{grid-template-columns:1fr 1fr;} }
+  @media (max-width:1100px){ .bg-edbar{left:calc(18px + env(safe-area-inset-left));bottom:auto;top:calc(150px + env(safe-area-inset-top));width:300px;} .bg-edbar .bg-bd{grid-template-columns:1fr 1fr;} }
   @media (max-width:760px){
-    .bg-edbar{display:none;} .bg-viewtoggle{right:12px;top:12px;}
-    .bg-panel{top:auto;height:46vh;left:10px;right:10px;width:auto;bottom:10px;}
+    .bg-edbar{display:none;} .bg-viewtoggle{right:calc(12px + env(safe-area-inset-right));top:calc(12px + env(safe-area-inset-top));}
+    .bg-panel{top:auto;height:46vh;left:calc(10px + env(safe-area-inset-left));right:calc(10px + env(safe-area-inset-right));width:auto;bottom:calc(10px + env(safe-area-inset-bottom));}
     .bg-view{display:none;}
     .bg-header h1{font-size:28px;}
   }

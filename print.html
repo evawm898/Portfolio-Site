@@ -48,9 +48,9 @@
      out to be — and each folds on its own. The column scrolls, not the panels,
      so a collapsed LOAD BUNDLE actually gives its space back to the read-out. */
   #print-left {
-    position: fixed; top: 0.9rem; left: 0.9rem;
+    position: fixed; top: calc(0.9rem + env(safe-area-inset-top)); left: calc(0.9rem + env(safe-area-inset-left));
     max-width: min(30rem, calc(100vw - 1.8rem));
-    max-height: calc(100vh - 1.8rem); overflow: auto;
+    max-height: calc(100vh - 1.8rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow: auto;
     display: flex; flex-direction: column; gap: 0.7rem;
   }
   #print-debug, #print-bundle-load {
@@ -118,9 +118,9 @@
      full viewport height, so a bottom-left pose box collided with its marker
      toggle and swallowed the clicks (caught by the gate, not by eye). */
   #print-side {
-    position: fixed; right: 0.9rem; top: 0.9rem;
+    position: fixed; right: calc(0.9rem + env(safe-area-inset-right)); top: calc(0.9rem + env(safe-area-inset-top));
     width: min(23rem, calc(100vw - 1.8rem));
-    max-height: calc(100vh - 1.8rem); overflow: auto;
+    max-height: calc(100vh - 1.8rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)); overflow: auto;
     display: flex; flex-direction: column; gap: 0.7rem;
   }
   #print-pose, #print-stylize {

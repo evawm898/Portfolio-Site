@@ -9,7 +9,7 @@
 .yx { --yc-gap: clamp(1rem, 2.5vw, 1.75rem); }
 
 /* ---------- head: EM / eyebrow + em-dash tagline ---------- */
-.yx-head { position: sticky; top: 2.5rem; }
+.yx-head { position: sticky; top: calc(2.5rem + env(safe-area-inset-top)); }
 .yx-head h2 { position: static; }
 .yx-eyebrow {
   margin: 0 0 0.9rem;

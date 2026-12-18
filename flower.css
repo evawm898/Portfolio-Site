@@ -47,7 +47,7 @@ html, body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 1.25rem 6vw;
+  padding: calc(1.25rem + env(safe-area-inset-top)) max(6vw, env(safe-area-inset-right)) 1.25rem max(6vw, env(safe-area-inset-left));
   pointer-events: none;             /* only the links inside are clickable */
 }
 
@@ -92,7 +92,7 @@ html, body {
   max-width: 100vw;
   display: flex;
   flex-direction: column;
-  padding-top: 4.4rem;              /* clear the fixed site header; does NOT scroll away */
+  padding-top: calc(4.4rem + env(safe-area-inset-top));   /* clear the fixed site header (and the status bar); does NOT scroll away */
   padding-right: var(--fl-rail-w);  /* the rail's gutter — keeps the scrollbar clear of it */
   background: color-mix(in srgb, var(--color-raised) 86%, transparent);
   backdrop-filter: blur(9px);
@@ -112,7 +112,7 @@ html, body {
   min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
-  padding: 1.4rem 0.9rem 1.2rem 1.4rem;
+  padding: 1.4rem 0.9rem calc(1.2rem + env(safe-area-inset-bottom)) 1.4rem;
   scrollbar-width: thin;
   scrollbar-color: var(--line-strong) transparent;
 }
@@ -147,8 +147,8 @@ html, body {
 /* VIEW panel — a compact fixed panel top-left, mirroring .fl-panel on the right. */
 .fl-viewpanel {
   position: fixed;
-  top: 4.75rem;
-  left: 1.5rem;
+  top: calc(4.75rem + env(safe-area-inset-top));
+  left: calc(1.5rem + env(safe-area-inset-left));
   z-index: 10;
   width: 190px;
   max-width: calc(100vw - 3rem);
@@ -576,8 +576,8 @@ input[type="checkbox"]:checked::after {
 
 .fl-rail {
   position: fixed;
-  top: 4.4rem;
-  bottom: 0;
+  top: calc(4.4rem + env(safe-area-inset-top));
+  bottom: env(safe-area-inset-bottom);
   right: 0;
   z-index: 11;                      /* above the panel's background, below the arrows */
   width: var(--fl-rail-w);
@@ -864,7 +864,7 @@ body.fl-preview .fl-modal { display: none !important; }
 .fl-hint {
   position: fixed;
   left: 50%;
-  bottom: 1.4rem;
+  bottom: calc(1.4rem + env(safe-area-inset-bottom));
   transform: translateX(-50%);
   z-index: 10;
   font-family: var(--mono);
@@ -1002,7 +1002,7 @@ body.fl-preview .fl-modal { display: none !important; }
     transition: bottom 0.18s ease, color 0.15s ease, border-color 0.15s ease;
   }
   .fl-panel__toggle-arrows { transform: rotate(90deg); }
-  html.fl-collapsed .fl-panel__toggle { bottom: 0; }
+  html.fl-collapsed .fl-panel__toggle { bottom: env(safe-area-inset-bottom); }
   .fl-hint { display: none; }
   .fl-header { padding: 1rem 6vw; }
   .sv-main { padding: 5.5rem 6vw 3rem; }
