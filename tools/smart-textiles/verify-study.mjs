@@ -3,13 +3,14 @@
 // and 390.
 //   NODE_PATH=/opt/node22/lib/node_modules node tools/smart-textiles/verify-study.mjs [--negative-control]
 // Per width:
-//   V1  every [data-st] host has a scene; 23 mounted
+//   V1  every [data-st] host has a scene; 26 mounted
 //   V2  every scene, scrolled to, draws different markup 400 ms apart, and no stretch of any loop longer than
 //       300 ms draws the same frame twice (nothing is static)
 //   V3  every <text> of every scene lies inside its viewBox, at 12 points in the loop, with every lab slider
 //       at its minimum and at its maximum and every lab toggle in each position
 //   V4  no NaN / undefined in any scene's markup, and no hex colour (colour has one owner)
-//   V5  each lab slider writes its scene's state, its read-out, and changes the drawing
+//   V5  each lab slider writes its scene's state, its read-out, and changes the drawing (13 sliders; the band lab's
+//       dopant slider with a dopant chosen, since the page says it counts only once one is)
 //   V6  a mnemonic card: "Show the line" reveals the hook; "Got it" raises its box in storage
 //   V7  a chapter check: Next is hidden until the question is answered; the answer marks right and wrong and
 //       shows the explanation
@@ -26,12 +27,16 @@
 //       renderer says too high / too low, accepts within 3% and refuses 3.3% off
 //   V16 Put it in order: a check locks exactly the items in place; swaps then solve it and the best is stored
 //   V17 Spot the fault: the right tap reads right and is stored; a wrong layer tap and a wrong gap tap read wrong
-//   V18 lab challenges advance when the lab's own state meets the target, and the progress is stored
+//   V18 lab challenges advance when the lab's own state meets the target, and the progress is stored (chapter 00's
+//       band lab included: n-type at 1 ppm meets "a thousand times better without heating it")
 //   V19 the Hard round is 8 items, interleaved, and an arrow grid missed last time comes first
 //   V20 chapter 06's lab formulas (Poisson width and volume, the stretched conductor's R, its gauge factor, copper's
-//       yield) against the physics restated in the gate, and every stretch challenge reachable on the sliders
+//       yield) against the physics restated in the gate, and every stretch challenge reachable on the sliders; chapter
+//       00's band lab (n_i ∝ T^1.5 e^(−Eg/2kT), 10¹⁰ per cm³ for silicon at 300 K; a dopant's carriers N/2 + √((N/2)² +
+//       n_i²); a metal 8.5 × 10²² whatever the heat; light at 1240 ÷ gap nm) restated the same way, every band challenge
+//       reachable on the slider steps, and the first one not reachable by heating alone
 //   V21 chapter-check options are shuffled once per question per visit: over 12 fresh loads the right answer of each
-//       chapter's first question lands on every letter (each letter 6 to 34 times of 72) and moves in every chapter;
+//       chapter's first question lands on every letter (each letter 6 to 34 times of 72, that share of the samples) and moves in every chapter;
 //       a question shown again in the same visit keeps its order; the "It's X" letter is the right answer's letter as
 //       shown, never its position in the data, and the right answer is the option marked right (six questions, so a
 //       mapping mixed up between shown and data order can't pass by luck)
@@ -43,7 +48,7 @@
 //       390 (the sliders' hit area included)
 //   V25 the corrected copy, as served: none of the audit's wrong statements anywhere in the page text, the scenes'
 //       drawings or the three study modules; permittivity written εᵣ; the contact line read from one place (card,
-//       caption, drawing, cloze); one explanation of the harder games, in chapter 01; PEDOT:PSS's best figure and the
+//       caption, drawing, cloze); one explanation of the harder games, in chapter 00 (the first with a harder set); PEDOT:PSS's best figure and the
 //       heater yarns' labels
 //   V26 wrong-answer feedback, as served: every wrong option of every check question and Which Sensor item has its
 //       own why-not (one or two sentences), none repeats the right answer's reason, another option's why-not or a
@@ -60,6 +65,10 @@
 //   V30 the jump bar: sticks to the top while the chapters scroll, one link per chapter whose bar is that
 //       chapter's progress as the panel reports it, plus the two rounds; a link lands its chapter just below the
 //       bar and marks it current; links 44 px tall at 390; and a back-to-top link that returns to the top
+//   V31 Where on the map? (chapter 00): its elements are exactly the ones it has a line for, each shaded by its element
+//       class only (from part 00's data); every round's elements are on it; a wrong tap is counted and says what that
+//       element would have added; a minor ingredient is marked and not counted wrong; finding every main element ends
+//       the round and records it (clean only with no wrong tap); a round missed comes first on the next visit
 // --negative-control [--mutant=a,b] re-serves the page with a defect planted, one at a time, and requires the named check
 // to fail: storage never written (V6, V11), the Next button shown early (V7), Build the Stack accepting any
 // layer (V9), a slider that writes nothing (V5), the mixed round unranked (V10), Type the line accepting
@@ -73,7 +82,8 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const { chromium } = createRequire('/opt/node22/lib/node_modules/')('playwright');
 const DATA = await import(pathToFileURL(path.join(REPO, 'smart-textiles-study-data.js')).href);
 const HARD = await import(pathToFileURL(path.join(REPO, 'smart-textiles-study-hard.js')).href);
-const N_SCENES = 23;
+const ATOMS = await import(pathToFileURL(path.join(REPO, 'smart-textiles-atoms-data.js')).href);
+const N_SCENES = 26;
 
 function serve(patch = {}) {
   const server = http.createServer((q, r) => {
@@ -168,16 +178,19 @@ async function run(patch = {}, quiet = false) {
         for (const input of document.querySelectorAll('input[data-sx-for]')) {
           const p = window.__sxPlayers.find(q => q.name === input.dataset.sxFor), key = input.dataset.sxKey;
           const out = document.querySelector(`[data-sx-out="${input.dataset.sxFor}.${key}"]`);
+          const dopeWas = p.state.dope;
+          if (input.dataset.sxFor === 'band' && key === 'ppmExp') p.state.dope = 'n';
           p.running = false; input.value = input.min; input.dispatchEvent(new Event('input')); p.draw(0.4);
           const a = p.svg.innerHTML, ra = out.textContent;
           input.value = input.max; input.dispatchEvent(new Event('input')); p.draw(0.4);
           const m = p.svg.innerHTML, rb = out.textContent;
           if (+p.state[key] !== +input.max || a === m || ra === rb) bad.push(`${input.dataset.sxFor}.${key}`);
           input.value = input.defaultValue; input.dispatchEvent(new Event('input')); p.running = true;
+          if (dopeWas !== undefined) p.state.dope = dopeWas;
         }
         return { n: document.querySelectorAll('input[data-sx-for]').length, bad };
       });
-      ok('V5', sl.n === 10 && !sl.bad.length, `${w}px ${sl.n} sliders${sl.bad.length ? ', dead: ' + sl.bad.join(', ') : ', each writes state, read-out and drawing'}`);
+      ok('V5', sl.n === 13 && !sl.bad.length, `${w}px ${sl.n} sliders${sl.bad.length ? ', dead: ' + sl.bad.join(', ') : ', each writes state, read-out and drawing'}`);
 
       if (w === 1280) {
         // V6 cards
@@ -366,8 +379,11 @@ async function run(patch = {}, quiet = false) {
           await tap('[data-st-for="gauge"][data-st-value="liquid"]'); await setSlider('gauge', 'strain', 0.095); await page.waitForTimeout(60);
           const doneCount = async n => page.$$eval(`[data-sx-chal="${n}"] li[data-state="done"]`, e => e.length);
           const c18 = { ohm: await doneCount('ohm'), divider: await doneCount('divider'), heater: await doneCount('heater'), bucket: await doneCount('bucket'), poisson: await doneCount('poisson'), gauge: await doneCount('gauge') };
+          await page.evaluate(() => document.querySelector('[data-sx-chal="band"]').scrollIntoView({ block: 'center', behavior: 'instant' }));
+          await tap('[data-st-for="band"][data-st-key="dope"][data-st-value="n"]'); await setSlider('band', 'ppmExp', 0); await page.waitForTimeout(60);
+          c18.band = await doneCount('band');
           const chalRec = (await store()).hard?.chal || {};
-          ok('V18', c18.ohm === 1 && c18.divider === 1 && c18.heater === 1 && c18.bucket === 0 && c18.poisson === 1 && c18.gauge === 1 && chalRec.ohm === 1 && chalRec.heater === 1 && chalRec.poisson === 1, `targets met: ${JSON.stringify(c18)} (bucket untouched); stored ${JSON.stringify(chalRec)}`);
+          ok('V18', c18.band === 1 && chalRec.band === 1 && c18.ohm === 1 && c18.divider === 1 && c18.heater === 1 && c18.bucket === 0 && c18.poisson === 1 && c18.gauge === 1 && chalRec.ohm === 1 && chalRec.heater === 1 && chalRec.poisson === 1, `targets met: ${JSON.stringify(c18)} (bucket untouched); stored ${JSON.stringify(chalRec)}`);
         } catch (e) { ok('V18', false, 'threw: ' + String(e.message).split('\n')[0]); }
         try {
           // V20 chapter 06: the lab formulas against the physics restated here, as the page serves them
@@ -387,12 +403,42 @@ async function run(patch = {}, quiet = false) {
             if (S.gaugeCalc('metal', 0.0021).yielded !== true || S.gaugeCalc('metal', 0.002).yielded !== false) bad.push('copper yield at 0.2%');
             return bad;
           });
+          const r20b = await page.evaluate(async () => {
+            const P = await import('/smart-textiles-atoms-physics.js'), bad = [];
+            const k = 8.617e-5, ni = (g, T) => 1e10 * (T / 300) ** 1.5 * Math.exp(-g / (2 * k * T) + 1.12 / (2 * k * 300));
+            const close = (a, b) => Math.abs(a - b) <= 1e-9 * Math.max(Math.abs(a), Math.abs(b), 1e-30);
+            for (const g of [0.66, 1.12, 1.42, 2.7, 5.5]) for (const T of [20, 150, 300, 450, 600]) for (const dope of ['none', 'n', 'p']) for (const e of [-3, 0, 2]) {
+              const N = dope === 'none' ? 0 : 10 ** e * 1e-6 * 5e22, n0 = ni(g, T), maj = N / 2 + Math.sqrt((N / 2) ** 2 + n0 * n0), min = maj > 0 ? n0 * n0 / maj : 0;   // a wide gap at 20 K underflows to no carriers at all
+              const want = dope === 'p' ? { n: min, p: maj } : { n: maj, p: min }, got = P.bandCalc(g, T, dope, 10 ** e);
+              if (!close(got.n, want.n) || !close(got.p, want.p)) bad.push(`${g} eV ${T} K ${dope} ${e}: n ${got.n} vs ${want.n}`);
+              if (!close(got.rel, (want.n + want.p) / 2e10)) bad.push(`${g} eV ${T} K ${dope}: against silicon ${got.rel}`);
+            }
+            for (const T of [20, 300, 600]) { const m = P.bandCalc(0, T); if (!m.metal || m.n !== 8.5e22) bad.push(`metal at ${T} K: ${m.n}`); }
+            for (const g of [1.12, 2.7, 3.4]) if (!close(P.wavelengthNm(g), 1240 / g)) bad.push(`light at ${g} eV: ${P.wavelengthNm(g)}`);
+            return bad;
+          });
+          r20.push(...r20b);
           const unreach = [];
+          {
+            const spec = HARD.CHALLENGES.band, gaps = [], Ts = [], es = [];
+            for (let i = 0; i <= 600; i++) gaps.push(+(i * 0.01).toFixed(2));
+            for (let T = 20; T <= 600; T += 10) Ts.push(T);
+            for (let e = -3; e <= 2; e += 0.5) es.push(e);
+            spec.targets.forEach(([text, f]) => {
+              let hit = false;
+              for (const dope of ['none', 'n', 'p']) for (const fall of [false, true]) for (const gap of gaps) for (const T of Ts) for (const ppmExp of (dope === 'none' ? [0] : es)) {
+                if (hit) break; if (f(spec.read({ gap, T, dope, ppmExp, fall }))) hit = true;
+              }
+              if (!hit) unreach.push(`band: ${text}`);
+            });
+            // the first target says "without heating it": undoped silicon at any temperature must not meet it
+            if (Ts.some(T => spec.targets[0][1](spec.read({ gap: 1.12, T, dope: 'none', ppmExp: 0, fall: false })))) unreach.push('band: the first target is met by heating alone');
+          }
           for (const [name, mats, max, step] of [['poisson', ['cork', 'metal', 'rubber', 'aux', 'bias'], 0.2, 0.01], ['gauge', ['metal', 'liquid'], 0.3, 0.001]]) {
             const spec = HARD.CHALLENGES[name];
             spec.targets.forEach(([text, f]) => { let hit = false; for (const mat of mats) for (let k = 0; k * step <= max + 1e-9 && !hit; k++) if (f(spec.read({ mat, strain: +(k * step).toFixed(4) }))) hit = true; if (!hit) unreach.push(`${name}: ${text}`); });
           }
-          ok('V20', !r20.length && !unreach.length, `${r20.length ? r20.slice(0, 3).join(' | ') : 'Poisson width −νε and volume (1−2ν)ε, R × (1+ε)^(1+2ν), GF → 1+2ν, copper yield at 0.2%'}; ${unreach.length ? 'unreachable: ' + unreach.join(' | ') : 'every stretch challenge reachable on the sliders'}`);
+          ok('V20', !r20.length && !unreach.length, `${r20.length ? r20.slice(0, 3).join(' | ') : 'Poisson width −νε and volume (1−2ν)ε, R × (1+ε)^(1+2ν), GF → 1+2ν, copper yield at 0.2%, the band lab’s carriers, metal and light'}; ${unreach.length ? 'unreachable: ' + unreach.join(' | ') : 'every stretch and band challenge reachable on the sliders'}`);
         } catch (e) { ok('V20', false, 'threw: ' + String(e.message).split('\n')[0]); }
         try {
           // V19 hard round
@@ -413,13 +459,16 @@ async function run(patch = {}, quiet = false) {
           // V21 option order: spread over fresh loads, stable within one, and the feedback letter as shown
           await page.evaluate(() => localStorage.clear());
           const letters = { A: 0, B: 0, C: 0, D: 0 }, perCh = {}, LOADS = 12;
+          const NCH = DATA.CHAPTERS.filter(c => DATA.QUIZ.some(q => q.ch === c.id)).length;
           for (let k = 0; k < LOADS; k++) {
             await page.reload(); await page.waitForTimeout(250);
             const got = await page.$$eval('[data-sx-quiz] .sx-q', qs => qs.map(q => ({ id: q.dataset.q, ch: q.closest('[data-sx-quiz]').dataset.sxQuiz, opts: [...q.querySelectorAll('.sx-opt')].map(o => ({ key: o.dataset.key, i: +o.dataset.i })) })));
             for (const g of got) { const it = DATA.QUIZ.find(x => x.id === g.id), key = g.opts.find(o => o.i === it.a)?.key; if (key) letters[key]++; (perCh[g.ch] ||= new Set()).add(key); }
           }
           const nSamples = Object.values(letters).reduce((a, b) => a + b, 0);
-          const spread = Object.values(letters).every(n => n >= 6 && n <= 34);
+          // 6 to 34 of 72 at six chapters: the same share of however many samples there are
+          const lo = Math.round(nSamples * 6 / 72), hi = Math.round(nSamples * 34 / 72);
+          const spread = Object.values(letters).every(n => n >= lo && n <= hi);
           const moved = Object.values(perCh).every(set => set.size >= 2);
           // stable within the visit, and the feedback letter: answer every flow question wrong, then start over
           const Q = '[data-sx-quiz="flow"]', order = () => page.$$eval(`${Q} .sx-opt`, os => os.map(o => o.dataset.i).join(''));
@@ -435,8 +484,8 @@ async function run(patch = {}, quiet = false) {
           }
           await tap(`${Q} [data-a="all"]`);
           const order1 = await order();
-          ok('V21', nSamples === 6 * LOADS && spread && moved && order0 === order1 && !letterBad.length,
-            `right answer over ${LOADS} loads × 6 chapters: ${Object.entries(letters).map(([k, n]) => `${k} ${n}`).join(', ')}; moved in every chapter ${moved}; same order after starting over ${order0 === order1}; feedback letter ${letterBad.length ? 'wrong: ' + letterBad.slice(0, 2).join(' | ') : 'is the shown letter, and the right answer is marked right'}`);
+          ok('V21', nSamples === NCH * LOADS && spread && moved && order0 === order1 && !letterBad.length,
+            `right answer over ${LOADS} loads × ${NCH} chapters (each letter ${lo} to ${hi}): ${Object.entries(letters).map(([k, n]) => `${k} ${n}`).join(', ')}; moved in every chapter ${moved}; same order after starting over ${order0 === order1}; feedback letter ${letterBad.length ? 'wrong: ' + letterBad.slice(0, 2).join(' | ') : 'is the shown letter, and the right answer is marked right'}`);
         } catch (e) { ok('V21', false, 'threw: ' + String(e.message).split('\n')[0]); }
         try {
           // V22 the question set, as served
@@ -479,12 +528,12 @@ async function run(patch = {}, quiet = false) {
             const whole = w => new RegExp(`(^|[^\\p{L}])${w}([^\\p{L}]|$)`, 'u').test(D.CONTACT.hook);
             const contact = D.CONTACT_LINES.length >= 2 && D.CONTACT_LINES.includes(D.CONTACT) && cap === D.CONTACT.hook && card.hook === D.CONTACT.hook && drawn.includes(D.CONTACT.hook) && more.cloze.join() === D.CONTACT.cloze.join() && D.CONTACT.cloze.every(whole);
             const help = document.querySelectorAll('[data-sx-harder-help]'), notes = document.querySelectorAll('.sx-sub-note');
-            const harder = help.length === 1 && notes.length === 1 && !!help[0].closest('#flow');
+            const harder = help.length === 1 && notes.length === 1 && !!help[0].closest('#atoms');
             const pedot = D.METALS.find(m => m.id === 'pedot').rho, yarn = S.HEATER_YARNS[10];
             return { hits, contact, cap, harder, nHelp: help.length, nNotes: notes.length, pedot, yarn };
           });
           ok('V25', !r25.hits.length && r25.contact && r25.harder && r25.pedot <= 3e-6 && !/silver/i.test(r25.yarn),
-            `wrong statements found: ${r25.hits.join(' ') || 'none'}; contact line "${r25.cap}" in card, caption, drawing and blanks ${r25.contact}; harder-games help ${r25.nHelp}, notes ${r25.nNotes}, in chapter 01 ${r25.harder}; PEDOT best ρ ${r25.pedot}; 10 Ω/m yarn "${r25.yarn}"`);
+            `wrong statements found: ${r25.hits.join(' ') || 'none'}; contact line "${r25.cap}" in card, caption, drawing and blanks ${r25.contact}; harder-games help ${r25.nHelp}, notes ${r25.nNotes}, in chapter 00 ${r25.harder}; PEDOT best ρ ${r25.pedot}; 10 Ω/m yarn "${r25.yarn}"`);
         } catch (e) { ok('V25', false, 'threw: ' + String(e.message).split('\n')[0]); }
         try {
           // V26 the why-nots and reasons, as served
@@ -525,11 +574,13 @@ async function run(patch = {}, quiet = false) {
             }
             return { bad, n, rows: H.ARROWS.reduce((t, a) => t + a.rows.length, 0) };
           });
-          ok('V26', !r26.bad.length && r26.n === 188 && r26.rows === 108, `${r26.n} why-nots, ${r26.rows} arrow-row reasons; ${r26.bad.length ? r26.bad.slice(0, 4).join(' | ') : 'each its own, none the reason, the line or another option’s; the 21 short explanations say why'}`);
+          ok('V26', !r26.bad.length && r26.n === 212 && r26.rows === 126, `${r26.n} why-nots, ${r26.rows} arrow-row reasons; ${r26.bad.length ? r26.bad.slice(0, 4).join(' | ') : 'each its own, none the reason, the line or another option’s; the 21 short explanations say why'}`);
         } catch (e) { ok('V26', false, 'threw: ' + String(e.message).split('\n')[0]); }
         try {
-          // V27 the feedback on screen, after the shuffle
+          // V27 the feedback on screen, after the shuffle. A reload restores the scroll position and the site scrolls
+          // smoothly, so start at the top: a smooth scroll back to chapter 00 outlasts a tap's 2 s timeout
           await page.evaluate(() => localStorage.clear()); await page.reload(); await page.waitForTimeout(400);
+          await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
           const K = ['R', 'C', 'E'], LABEL = { R: 'Resistive', C: 'Capacitive', E: 'Either works' };
           const ALLQ = DATA.QUIZ.concat(DATA.WHICH_SENSOR.map(w => ({ id: `w-${w.id}`, o: K.map(k => LABEL[k]), a: K.indexOf(w.a), why: w.why, no: K.map(k => w.no[k] ?? null) })));
           const norm = t => String(t).replace(/\s+/g, ' ').trim(), has = (t, x) => norm(t).includes(norm(x));
@@ -576,8 +627,41 @@ async function run(patch = {}, quiet = false) {
           await tap(`${W} [data-a="others"]`);
           const wt2 = await page.$eval(`${W} .sx-why`, e => e.innerText);
           if (!rest.every(k => has(wt2, `Not ${LABEL[k]}. ${ws.no[k]}`))) bad27.push(`${ws.id}: the other why-not missing after giving up`);
-          ok('V27', !bad27.length && nWrong >= 8 && nRight >= 8, `${nWrong} wrong and ${nRight} right answers across 6 chapter checks, the mixed round and Which Sensor; ${bad27.length ? bad27.slice(0, 3).join(' | ') : 'the picked option’s own why-not, then the right answer, its reason and the line; the others only once given up on or answered right'}`);
+          ok('V27', !bad27.length && nWrong >= 8 && nRight >= 8, `${nWrong} wrong and ${nRight} right answers across ${DATA.CHAPTERS.length} chapter checks, the mixed round and Which Sensor; ${bad27.length ? bad27.slice(0, 3).join(' | ') : 'the picked option’s own why-not, then the right answer, its reason and the line; the others only once given up on or answered right'}`);
         } catch (e) { ok('V27', false, 'threw: ' + String(e.message).split('\n')[0]); }
+        try {
+          // V31 Where on the map?
+          await page.evaluate(() => localStorage.clear()); await page.reload(); await page.waitForTimeout(400);
+          await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+          const W = '[data-sx-where]', bad31 = [], wantSyms = Object.keys(DATA.WHERE_ADDS).sort();
+          const chips = await page.$$eval(`${W} .sx-el`, es => es.map(e => ({ sym: e.dataset.sym, cls: [...e.classList].find(c => c.startsWith('sx-el--'))?.slice(7) })));
+          if (chips.map(c => c.sym).sort().join() !== wantSyms.join()) bad31.push(`elements ${chips.map(c => c.sym).join(' ')} not the ${wantSyms.length} with a line`);
+          for (const c of chips) if (c.cls !== ATOMS.bySym[c.sym]?.cls) bad31.push(`${c.sym} shaded ${c.cls}, its class ${ATOMS.bySym[c.sym]?.cls}`);
+          for (const r of DATA.WHERE_ROUNDS) for (const sym of [...r.need, ...r.also]) if (!DATA.WHERE_ADDS[sym]) bad31.push(`${r.id}: ${sym} not on the map`);
+          const roundNow = async () => { const id = await page.$eval(`${W} .sx-prompt`, e => e.dataset.where); return DATA.WHERE_ROUNDS.find(r => r.id === id); };
+          const r1 = await roundNow(), wrongSym = wantSyms.find(x => !r1.need.includes(x) && !r1.also.includes(x));
+          await tap(`${W} .sx-el[data-sym="${wrongSym}"]`);
+          const afterWrong = await page.$eval(W, e => ({ count: e.querySelector('.sx-where__count').textContent, why: e.querySelector('.sx-why').innerText, st: e.querySelector(`.sx-el[data-sym]`) && e.querySelector('.sx-el[data-state="wrong"]')?.dataset.sym }));
+          if (!/1 wrong tap/.test(afterWrong.count) || !afterWrong.why.includes(DATA.WHERE_ADDS[wrongSym]) || afterWrong.st !== wrongSym) bad31.push(`wrong tap on ${wrongSym}: "${afterWrong.count}", why "${afterWrong.why.slice(0, 50)}"`);
+          if (r1.also.length) {
+            await tap(`${W} .sx-el[data-sym="${r1.also[0]}"]`);
+            const a = await page.$eval(W, e => ({ count: e.querySelector('.sx-where__count').textContent, st: e.querySelector('.sx-el[data-state="also"]')?.dataset.sym }));
+            if (!/1 wrong tap/.test(a.count) || a.st !== r1.also[0]) bad31.push(`minor ingredient ${r1.also[0]}: "${a.count}"`);
+          }
+          for (const sym of r1.need) await tap(`${W} .sx-el[data-sym="${sym}"]`);
+          const rec1 = (await store()).hard?.where?.[r1.id];
+          if (!rec1 || rec1.last !== false || rec1.wrong !== 1) bad31.push(`${r1.id} with a wrong tap stored ${JSON.stringify(rec1)}`);
+          if (!await tap(`${W} [data-a="next"]`)) bad31.push('no Next material after finding them all');
+          const r2 = await roundNow();
+          if (r2.id === r1.id) bad31.push('Next showed the same material');
+          for (const sym of r2.need) await tap(`${W} .sx-el[data-sym="${sym}"]`);
+          const rec2 = (await store()).hard?.where?.[r2.id], clean = await page.$eval(`${W} .sx-game__bar b`, e => +e.textContent);
+          if (!rec2 || rec2.last !== true || clean !== 1) bad31.push(`${r2.id} found cleanly stored ${JSON.stringify(rec2)}, clean ${clean}`);
+          await page.reload(); await page.waitForTimeout(400);
+          const first = (await roundNow()).id;
+          if (first !== r1.id) bad31.push(`after a reload ${first} came first, not the missed ${r1.id}`);
+          ok('V31', !bad31.length, `${chips.length} elements, ${DATA.WHERE_ROUNDS.length} materials; ${bad31.length ? bad31.slice(0, 3).join(' | ') : `a wrong tap counted and explained, a minor ingredient marked, a round recorded (clean only with no wrong tap), the missed ${r1.id} first after a reload`}`);
+        } catch (e) { ok('V31', false, 'threw: ' + String(e.message).split('\n')[0]); }
         try {
           // V28 arrow grids: a reason under each row answered wrong, none under a row answered right
           await page.evaluate(() => localStorage.clear()); await page.reload(); await page.waitForTimeout(400);
@@ -655,9 +739,10 @@ async function run(patch = {}, quiet = false) {
           if (!bar) return { missing: true };
           const links = [...bar.querySelectorAll('a[data-ch]')];
           const panel = [...document.querySelectorAll('[data-sx-chapters] a')].map(a => +a.querySelector('.pct').textContent.replace('%', ''));
-          const pcts = links.slice(0, 6).map(a => +a.querySelector('[data-pct]')?.dataset.pct);
-          const widths = links.slice(0, 6).map(a => parseFloat(a.querySelector('.sx-jump__bar > span')?.style.width));
-          return { n: links.length, panel, targets: links.every(a => document.querySelector(a.getAttribute('href'))), distinct: new Set(panel).size === 6, pctOk: panel.length === 6 && pcts.every((v, i) => v === panel[i] && widths[i] === v), h: Math.min(...links.map(a => a.getBoundingClientRect().height)), pos: getComputedStyle(bar).position };
+          const nch = links.length - 2;
+          const pcts = links.slice(0, nch).map(a => +a.querySelector('[data-pct]')?.dataset.pct);
+          const widths = links.slice(0, nch).map(a => parseFloat(a.querySelector('.sx-jump__bar > span')?.style.width));
+          return { n: links.length, panel, targets: links.every(a => document.querySelector(a.getAttribute('href'))), distinct: new Set(panel).size === nch, pctOk: panel.length === nch && pcts.every((v, i) => v === panel[i] && widths[i] === v), h: Math.min(...links.map(a => a.getBoundingClientRect().height)), pos: getComputedStyle(bar).position };
         });
         const tapj = sel => page.click(sel, { timeout: 2000 }).then(() => true, () => false);
         // the page scrolls smoothly: wait until it has stopped, not a fixed time
@@ -671,12 +756,12 @@ async function run(patch = {}, quiet = false) {
             return { ch, barTop: Math.round(bar.top), secTop: Math.round(sec.top), barBottom: Math.round(bar.bottom), cur: document.querySelector('[data-sx-jump] a[aria-current="true"]')?.dataset.ch };
           }, ch));
         }
-        // the bar sits in the page above chapter 01 and sticks once that has scrolled past, so it is at the top or above
+        // the bar sits in the page above chapter 00 and sticks once that has scrolled past, so it is at the top or above
         const landed = jumps.every(j => j.barTop >= -1 && j.barTop <= 16 && j.secTop >= j.barBottom - 1 && j.secTop < j.barBottom + 120 && j.cur === j.ch) && jumps.some(j => j.barTop <= 1);
         const top = await page.evaluate(() => { const a = document.querySelector('a.back-to-top[href="#top"]'); if (!a) return null; const r = a.getBoundingClientRect(); return { vis: r.height > 0 && r.bottom <= innerHeight }; });
         await tapj('a.back-to-top'); await settled();
         const y = await page.evaluate(() => scrollY);
-        ok('V30', !r30a.missing && r30a.n === 8 && r30a.targets && r30a.distinct && r30a.pctOk && r30a.pos === 'sticky' && r30a.h >= minH30 - 0.5 && landed && top?.vis && y < 20,
+        ok('V30', !r30a.missing && r30a.n === DATA.CHAPTERS.length + 2 && r30a.targets && r30a.distinct && r30a.pctOk && r30a.pos === 'sticky' && r30a.h >= minH30 - 0.5 && landed && top?.vis && y < 20,
           `${w}px ${r30a.n} links, every target exists ${r30a.targets}, bars match the panel ${r30a.pctOk} (seeded ${r30a.panel?.join('/')}%, all different ${r30a.distinct}), ${r30a.pos}, shortest link ${Math.round(r30a.h)} px; jumps ${jumps.map(j => `${j.ch}: bar ${j.barTop}..${j.barBottom}, section at ${j.secTop}, current ${j.cur}`).join('; ')}; back to top visible ${top?.vis}, lands at ${y}`);
       } catch (e) { ok('V30', false, 'threw: ' + String(e.message).split('\n')[0]); }
 
@@ -735,6 +820,13 @@ if (process.argv.includes('--negative-control')) {
     ['harder-help-repeated', { 'smart-textiles-study.html': ['<div class="sx-hard" data-sx-hard="resist"></div>', '<p class="sx-sub-note" data-sx-harder-help>Again.</p>\n    <div class="sx-hard" data-sx-hard="resist"></div>'] }, ['V25']],
     // PR 2: wrong-answer feedback
     ['whynot-by-shown-position', { 'smart-textiles-study.js': ['opts.map(o => +o.dataset.i), i)', 'opts.map(o => +o.dataset.i), opts.indexOf(b))'] }, ['V27']],
+    ['band-law-exponent', { 'smart-textiles-atoms-physics.js': ['A * T ** 1.5 * Math.exp', 'A * T ** 3 * Math.exp'] }, ['V20', 'V18']],
+    ['band-challenge-never-dopes', { 'smart-textiles-study-hard.js': ['const r = bandCalc(+st.gap, +st.T, st.dope, 10 ** +st.ppmExp); return { gap', "const r = bandCalc(+st.gap, +st.T, 'none', 10 ** +st.ppmExp); return { gap"] }, ['V18', 'V20']],
+    ['chapter-00-whynot-missing', { 'smart-textiles-study-data.js': ["'Two and eight are the sizes of the first two full shells. Sodium has one electron past a full shell, and chlorine is one short of a full one.'] },", "null] },"] }, ['V26']],
+    ['atoms-arrow-points-one-way', { 'smart-textiles-study-hard.js': ["[['Free electrons in the wire', 'same', 'Copper’s outer electrons", "[['Free electrons in the wire', 'up', 'Copper’s outer electrons"] }, ['V23']],
+    ['chapter-00-duplicate-question', { 'smart-textiles-study-data.js': ["{ id: 'q-pss', ch: 'atoms'", "{ id: 'q-outer', ch: 'atoms'"] }, ['V22']],
+    ['where-any-tap-counts', { 'smart-textiles-study.js': ["if (r.need.includes(sym)) { picks[sym] = 'need';", "if (true) { picks[sym] = 'need';"] }, ['V31']],
+    ['where-unranked', { 'smart-textiles-study.js': ["round = shuffle(WHERE_ROUNDS).sort((a, b) => rankOf('where', a.id) - rankOf('where', b.id));", 'round = shuffle(WHERE_ROUNDS);'] }, ['V31']],
     ['whynot-not-shown', { 'smart-textiles-study.js': ['<b>✕ Not ${keyOf(i)}.</b> ${esc(q.no?.[i] || \'\')}</p>', '<b>✕ Not ${keyOf(i)}.</b></p>'] }, ['V27']],
     ['others-shown-on-a-wrong-answer', { 'smart-textiles-study.js': ['${list(true)}', '${list(false)}'] }, ['V27']],
     ['others-hidden-on-a-right-answer', { 'smart-textiles-study.js': ['<p class="sx-why__sub">Why not the others</p>${list(false)}', '<p class="sx-why__sub">Why not the others</p>${list(true)}'] }, ['V27']],
