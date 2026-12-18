@@ -29,7 +29,7 @@ Resume point for a fresh session: tick items below as they land. Branch: `claude
 - [x] 4. Safe areas (nav, fixed bottom bars, floating panels on tool pages)
 - [x] 5. `/sw.js`, `/pwa.js`, `/offline.html`
 - [x] 6. Verify: manifest, head check, iPhone screenshots with simulated insets (`docs/pwa-screens/`), desktop unchanged
-- [ ] 7. PR, CI, merge own PR, final report
+- [ ] 7. PR (#649, draft, subscribed to its events), CI, mark ready, merge own PR once green, final report
 
 ## Log
 
