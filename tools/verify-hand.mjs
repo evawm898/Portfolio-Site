@@ -110,6 +110,11 @@
          evidence behind spacing's target (15, one day) are restated here, and
          spacing is in the headline only if the evidence meets the bar; the
          progress page says "not yet calibrated (n=15)" where it charted zeros
+     S29 the measurement check (Dec 18): on the page's own ruled rows at a portrait
+         height, every repetition sits on its own baseline (a long descender drawn
+         as its own stroke too); the x-height is the letter top; ascender, cap
+         height and descender as multiples of it; upright stem capitals read 0°
+         in a 25° hand; diagonal letters flagged and kept out of the overall slant
      S27 the catalogue (hand-catalogue.js): letters from the scoring's own
          segmentation (a joined word kept whole and counted, the bake-off and
          the signature kept out); the scatter is the shape reader's own answer;
@@ -321,7 +326,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   const RS = await import(rescoreUrl || here('hand-rescore.js'));
   const D = await import(deviceUrl || here('hand-device.js'));
   const I = await import(here('hand-ink.js'));
-  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); partFourteen(S, L); partFifteen(PG); partSixteen(PG); await partSeventeen(ST); partEighteen(S, L, scoreUrl); partNineteen(S, L, RS, PG); partTwenty(S, L, RS); partTwentyOne(S, L, RS); partTwentyTwo(C); partTwentyThree(PG); partTwentyFour(S, L, D, only); partTwentyFive(D); partTwentySix(D, I); partTwentySeven(CAT, S); return; }
+  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); partFourteen(S, L); partFifteen(PG); partSixteen(PG); await partSeventeen(ST); partEighteen(S, L, scoreUrl); partNineteen(S, L, RS, PG); partTwenty(S, L, RS); partTwentyOne(S, L, RS); partTwentyTwo(C); partTwentyThree(PG); partTwentyFour(S, L, D, only); partTwentyFive(D); partTwentySix(D, I); partTwentySeven(CAT, S); await partTwentyNine(CAT, S); return; }
   const surf = surfaceFor(3, 21);
   const sc = (text, reps, opts, kind) => S.scoreAttempt(write(text, reps, surf, opts), surf, { kind: kind || (text.length > 1 ? 'word' : 'letter'), text: opts.label || text });
   const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
@@ -408,6 +413,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   partTwentyFive(D);
   partTwentySix(D, I);
   partTwentySeven(CAT, S);
+  await partTwentyNine(CAT, S);
 
   // S4: source discipline
   const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
@@ -771,6 +777,56 @@ function catAttempts() {
     createdAt: at, scoringVersion: 2, surface: surf, strokes: write(text, reps, surf, { perRow: 8, ...opts }) });
   return { surf, att };
 }
+/* S29: the measurement check (Eva, Dec 18; docs/hand-measurement-check.md). Written on the page's own
+   ruled rows (ruledRows: 3.6 x-heights apart) at a portrait surface's height — nine rows, two repetitions
+   a row — in her proportions: a 25° hand, ascenders to 2.75, a descender of the same reach drawn as its
+   own stroke, upright capitals with stems. Every expected value is the FIXTURE's geometry, written down
+   here, never read back from the engine. */
+const DIAG_RESTATED = 'vwxyzkAKMNVWXYZ', XH_RESTATED = 'acemnorsuvwxz';
+async function partTwentyNine(CAT, S) {
+  const { ruledRows } = await import(here('hand-ink.js'));
+  const xh = 9, surf = { xh, baselines: ruledRows(304, xh), left: 6, pxPerMm: 9 / 4, calibrated: true, xHeightMm: 4 };
+  const rows = surf.baselines.length, reps = 2 * rows;
+  const T0 = new Date(2026, 11, 1, 9).getTime();
+  let id = 0;
+  const LET = [['n', 'n', 25], ['l', 'lasc', 25], ['y', 'ylong', 25], ['D', 'D', 0], ['I', 'I', 0], ['m', 'mlow', 25], ['x', 'x', 25], ['w', 'w', 25]];
+  const specimens = [];
+  for (let d = 0; d < 3; d++) for (const [ch, model, slantMean] of LET) specimens.push({ id: `m${id++}`, promptId: `p-${ch}`, text: ch, reps, createdAt: T0 + d * 86400000 + id * 60000,
+    surface: surf, strokes: write(ch, reps, surf, { perRow: 2, seed: 600 + id, slantMean, shapeSd: 0.02, models: { [ch]: model } }) });
+  // 1. rows, through the scoring's own segmentation (a hand-score mutant reaches this)
+  const perRep = specimens.flatMap((sp) => S.segment(sp.strokes, surf, { kind: 'letter', text: sp.text }).reps.map((r) => ({ ch: sp.text, h: S.heightsOf({ row: r.row, strokes: r.letters.flatMap((c) => c.strokes) }) })));
+  const resting = perRep.filter((p) => p.ch !== 'y');
+  const unseated = resting.filter((p) => !p.h.resting || Math.abs(p.h.bottom) > 0.15);
+  const ys = perRep.filter((p) => p.ch === 'y');
+  check(`S29 portrait rows (${rows} of them, the page's own 3.6-x-height pitch, two repetitions a row): every repetition is its own unit and every resting letter sits on the baseline it was given`,
+    rows >= 8 && Math.abs((surf.baselines[1] - surf.baselines[0]) / xh - 3.6) < 1e-9 && perRep.length === 3 * LET.length * reps && unseated.length === 0,
+    `${perRep.length} units, ${unseated.length} unseated: ${unseated.slice(0, 4).map((p) => `${p.ch} ${p.h.bottom?.toFixed(2)}`).join(', ')}`);
+  check('S29 a descender as long as the ascenders (2.0 x-heights) drawn as its own stroke stays with its letter: every y is 1.0 tall and descends 2.0',
+    ys.length === 3 * reps && ys.every((p) => Math.abs(p.h.top - 1) < 0.15 && Math.abs(p.h.depth - 2) < 0.15), ys.slice(0, 3).map((p) => `${p.h.top?.toFixed(2)}/${p.h.depth?.toFixed(2)}`).join(' '));
+  // 2. the catalogue
+  const rep = CAT.fullReport({ specimens }), cat = rep.catalogue, L = (ch) => cat.letters.find((e) => e.ch === ch);
+  const near = (a, b, tol) => a != null && Math.abs(a - b) <= tol;
+  check('S29 every instance is measured for height and slant (n = every repetition, not the shape cap)', LET.every(([ch]) => L(ch).vs.height?.n === 3 * reps && L(ch).vs.slant?.n === 3 * reps), LET.map(([ch]) => `${ch} ${L(ch).vs.height?.n}`).join(' '));
+  check('S29 the row audit: every stroke assigned on its own; a bottom anchor would move exactly the long tails off every row but the last; no resting letter off its baseline',
+    cat.rows.disagree === 3 * 2 * (rows - 1) && cat.rows.sitOff === 0 && cat.rows.sitN === 3 * reps * LET.filter(([ch]) => ch !== 'y').length, JSON.stringify({ d: cat.rows.disagree, off: cat.rows.sitOff, n: cat.rows.sitN }));
+  check('S29 the x-height is the LETTER TOP over the x-height letters: 1.00 ruled, and an m whose arches stop at 0.75 is 1.00 tall (its high turning points read 0.75)',
+    near(cat.overall.xh, 1, 0.03) && near(L('m').vs.height?.median, 1, 0.04) && CAT.median(L('m').bodies.filter((x) => x != null)) < 0.8 && CAT.XH_LETTERS === XH_RESTATED,
+    `xh ${cat.overall.xh} m top ${L('m').vs.height?.median} m body ${CAT.median(L('m').bodies.filter((x) => x != null))}`);
+  check('S29 ascender, cap height and descender as multiples of the x-height: l 2.75, D and I 1.75, y descends 2.00',
+    near(L('l').vs.height?.ratio, 2.75, 0.06) && near(L('D').vs.height?.ratio, 1.75, 0.05) && near(L('I').vs.height?.ratio, 1.75, 0.05) && near(L('y').vs.depth?.ratio, 2, 0.06),
+    ['l', 'D', 'I'].map((c) => `${c} ${L(c).vs.height?.ratio?.toFixed(2)}`).join(' ') + ` y ${L('y').vs.depth && L('y').vs.depth?.ratio?.toFixed(2)}`);
+  check('S29 stem letters measure cleanly: upright D and I within 2° of 0 in a hand whose l reads within 2° of 25',
+    near(L('D').vs.slant?.median, 0, 2) && near(L('I').vs.slant?.median, 0, 2) && near(L('l').vs.slant?.median, 25, 2), ['D', 'I', 'l'].map((c) => `${c} ${L(c).vs.slant?.median?.toFixed(1)}`).join(' '));
+  const stemSl = cat.letters.filter((e) => !DIAG_RESTATED.includes(e.ch)).flatMap((e) => e.slants).filter((x) => x != null);
+  check('S29 diagonal letters (x, w, y) are flagged low confidence and kept out of the overall slant and the "leans" test',
+    ['x', 'w', 'y'].every((c) => L(c).vs.slant?.lowConfidence && !L(c).outliers.some((o) => /lean/.test(o))) && !L('l').vs.slant?.lowConfidence && cat.overall.slant === CAT.median(stemSl) && cat.overall.slantN === stemSl.length,
+    `x ${L('x').vs.slant?.median?.toFixed(1)}° ${L('x').outliers} overall ${cat.overall.slant?.toFixed(1)}`);
+  const text = CAT.reportText(rep);
+  check('S29 the report gives every letter top, the cap heights, ascenders and descenders with their n, flags the diagonals, and states the row audit',
+    /LETTER TOP/.test(text) && /Cap height \(× x-height\): D 1\.7\d \(n 54\), I 1\.7\d \(n 54\)/.test(text) && /Descenders.*y (1\.9|2\.0)\d \(n 54\)/.test(text) && /\| x \| 54 \|.*LOW CONFIDENCE \|/.test(text) && /A bottom anchor would move 48 of/.test(text) && !/NaN|undefined/.test(text),
+    (text.split('\n').find((l) => /Cap height/.test(l)) || '').slice(0, 120));
+}
+
 function partTwentySeven(CAT, S) {
   const { surf, att } = catAttempts();
   const T = (d, mins = 0) => CAT_T0 + d * CAT_DAY + mins * 60000;
@@ -834,10 +890,11 @@ function partTwentySeven(CAT, S) {
   }
   // 4. outliers against the overall medians
   {
-    const A = [['n', 'L2', 'n'], ['m', 'L2', 'm'], ['h', 'L2', 'h'], ['v', 'L4', 'v'], ['l', 'L1', 'l'], ['i', 'L1', 'i']].map(([t, l, d], k) => att(l, d, t, 8, { shapeSd: 0.02, seed: 100 + k }, T(k % 3, k)));
-    A.push(att('L4', 'x', 'x', 8, { shapeSd: 0.02, slantMean: 15, seed: 120 }, T(1, 30)));
+    const A = [['n', 'L2', 'n'], ['m', 'L2', 'm'], ['h', 'L2', 'h'], ['v', 'L4', 'v'], ['l', 'L1', 'l'], ['i', 'L1', 'i'], ['o', 'L3', 'o'], ['u', 'L5', 'u'], ['c', 'L3', 'c']].map(([t, l, d], k) => att(l, d, t, 8, { shapeSd: 0.02, seed: 100 + k }, T(k % 3, k)));
+    A.push(att('L4', 'x', 'x', 8, { shapeSd: 0.02, seed: 119, models: { x: 'x106' } }, T(2, 31)));   // 6% tall: far by z, under the size floor (and diagonal: outside the slant test)
+    A.push(att('L2', 'b', 'b', 8, { shapeSd: 0.02, slantMean: 15, seed: 120 }, T(1, 30)));
     const { cat } = build(A);
-    check('S27 a letter written 15° off the rest is flagged as leaning, against the overall median', L(cat, 'x').outliers.includes('leans right of the rest') && L(cat, 'n').outliers.length === 0, `${L(cat, 'x').outliers} | ${L(cat, 'x').vs.slant.diff.toFixed(1)}°`);
+    check('S27 a letter written 15° off the rest is flagged as leaning, against the overall median, and nothing else is flagged', L(cat, 'b').outliers.includes('leans right of the rest') && cat.letters.every((e) => e.ch === 'b' || e.outliers.length === 0), `${L(cat, 'b').outliers} | ${L(cat, 'b').vs.slant.diff.toFixed(1)}°`);
   }
   // 5. warm-up, speed, recalibration
   {
@@ -2913,7 +2970,11 @@ const SCORE_MUTANTS = [
   { id: 'the-bake-off-pooled-with-her-own-hand', file: 'hand-catalogue.js', breaks: ['S27 the L6 bake-off letters'], from: "for (const i of r.list) (rec.bakeoff ? bake : natural).push(i);", to: "for (const i of r.list) natural.push(i);" },
   { id: 'a-joined-word-split-by-guess', file: 'hand-catalogue.js', breaks: ['S27 a joined word'], from: "    } else joined++;", to: "    } else r.letters.forEach((c, j) => add(text[j] || text[text.length - 1], c, 'medial', '', '', ri));" },
   { id: 'the-recalibration-takes-the-mean', file: 'hand-catalogue.js', breaks: ['S27 recalibration: the proposed'], from: "proposed: vals.length >= CALIB_MIN && quantile(vals, 0.1) > 0 ? quantile(vals, 0.1) : null,", to: "proposed: vals.length >= CALIB_MIN && quantile(vals, 0.1) > 0 ? mean(vals) : null," },
-  { id: 'an-outlier-by-z-alone', file: 'hand-catalogue.js', breaks: ['S27 a letter written 15'], from: " && Math.abs(e.vs.body.ratio - 1) >= OUTLIER_BODY)", to: ")" },
+  { id: 'an-outlier-by-z-alone', file: 'hand-catalogue.js', breaks: ['S27 a letter written 15'], from: " && Math.abs(e.vs.height.ratio - 1) >= OUTLIER_BODY)", to: ")" },
+  { id: 'rows-anchored-at-the-bottom', breaks: ['S29 a descender as long as the ascenders'], from: "export function rowOf(bb, surface, anchor = 'centre') {", to: "export function rowOf(bb, surface, anchor = 'bottom') {" },
+  { id: 'the-x-height-is-the-median-turning-point', file: 'hand-catalogue.js', breaks: ['S29 the x-height is the LETTER TOP'], from: "  e.tops = allHs.map((h) => h.top); ", to: "  e.tops = allHs.map((h) => h.body); " },
+  { id: 'diagonals-read-for-the-overall-slant', file: 'hand-catalogue.js', breaks: ['S29 diagonal letters'], from: "export const DIAGONAL = 'vwxyzkAKMNVWXYZ';", to: "export const DIAGONAL = '';" },
+  { id: 'the-row-audit-reads-one-anchor', file: 'hand-catalogue.js', breaks: ['S29 the row audit'], from: "if (rowOf(bb, r.surface, 'centre') !== rowOf(bb, r.surface, 'bottom')) disagree++;", to: "if (rowOf(bb, r.surface, 'centre') !== rowOf(bb, r.surface, 'centre')) disagree++;" },
   { id: 'branch-read-at-its-far-point', breaks: ['S5 every branching letter'], from: "if (eu * dir[1] - ev * dir[0] <= BRANCH_ON) break;", to: "break;" },
   { id: 'directions-compared-by-compass-bin', breaks: ['S5 a slant spread moves no h'], from: "if (d > SAME_DIR) return false;", to: "if (a.parts[i] !== b.parts[i]) return false;" },
   { id: 'branch-ignores-the-stem-slant', breaks: ['S5 a slanted stem'], from: "const dir = [Math.sin(a), Math.cos(a)];", to: "const dir = [0, 1];" },

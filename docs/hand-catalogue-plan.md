@@ -99,3 +99,7 @@ node tools/verify-hand.mjs --negative-control --mutant=<catalogue mutant ids>
 - Dec 16, third ruling (Eva): spacing is suspended from the headline (scoring v5) until it has 60 attempts over 3 or more
   days. Stored attempts rescore on load as for any bump; v4 pins stay as the record, v5 pinned (114 records). Nothing about
   how spacing is measured or targeted changed: v5 shares v4's reading, so its measurement line is unbroken.
+- Dec 18: the measurement check (Eva) — `docs/hand-measurement-check.md`. The catalogue's height is now the letter top, not
+  the median of the high turning points; diagonal letters' slant is flagged and kept out of the overall slant; rows were
+  already per stroke (by centre) and are now audited in the report. The Dec 16 "body 0.76" and "ascenders 2.7× the body"
+  above were read on the old quantity: the ascender ratio was divided by it, so it overstated the ratio.

@@ -30,7 +30,7 @@
    Capture specimens ARE included (they are where the capitals are), tagged by
    source, and source is one of the context predictors. */
 
-import { segment, READERS, overlayOf, heightsOf, slantOf, constructionOf, sameConstruction, scoreAttempt,
+import { segment, rowOf, READERS, overlayOf, heightsOf, slantOf, constructionOf, sameConstruction, scoreAttempt,
   SCORING_VERSION, GOOD, WEIGHTS, toScore, barOf, bakeOff, BAKEOFF_MIN, barCrossesAll } from './hand-score.js';
 import { LESSONS } from './hand-lessons.js';
 import { drillOf, scoredDrill } from './hand-rescore.js';
@@ -54,7 +54,27 @@ export const PERMS = 999;
 export const SITTING_GAP_MS = 30 * 60 * 1000;
 export const CALIB_MIN = 10;           // a metric is recalibrated from this many attempts
 export const SPEED_MIN = 60;
-export const OUTLIER_BODY = 0.1;      // a letter's body 10% off the overall median, at least, to be called small or large           // instances before speed against quality is read
+export const OUTLIER_BODY = 0.1;      // a letter's height 10% off the x-height, at least, to be called small or large
+/* HEIGHTS (Eva, Dec 18; docs/hand-measurement-check.md). The x-height is the
+   LETTER TOP — heightsOf().top: the highest ink (dots left out) above where the
+   letter sits — medianed over the x-height letters below. Every other letter's
+   top (an ascender, a capital's cap height) and every descender's depth is a
+   multiple of it. Until Dec 18 the catalogue used heightsOf().body, the median
+   of the high turning points, which sits below the top on any letter with
+   several tops: it is printed once beside the letter top, labelled, so the two
+   can be reconciled. */
+export const XH_LETTERS = 'acemnorsuvwxz';
+export const ASC_LETTERS = 'bdfhkl';
+export const DESC_LETTERS = 'gjpqy';
+/* SLANT ON DIAGONAL LETTERS (Eva, Dec 18). slantOf reads near-vertical runs;
+   a letter with no stem has only arms, and which arms fall inside its 40° cut
+   decides the sign (w read −12° against an overall +21°). Their slant is
+   reported with a LOW CONFIDENCE flag and kept out of the overall slant and
+   the "leans" test. The capitals are this session's addition, for the same
+   reason. */
+export const DIAGONAL = 'vwxyzkAKMNVWXYZ';
+export const SIT_TOL = 0.5;            // a letter sits on its baseline when its resting bottom is within this (xh)
+const RESTS = (ch) => /[a-zA-Z0-9]/.test(ch) && !DESC_LETTERS.includes(ch);   // letters that should rest on the baseline
 const ROUND = 'oceadgq', FLAT = 'mn', ASC = 'bdhkl';
 
 /* ----------------------------------------------------------------- helpers */
@@ -325,13 +345,19 @@ export function letterEntry(ch, all) {
   const units = measured.map((i) => i.unit);
   const hs = units.map((u) => heightsOf(u));
   const e = { ch, n, measured: m, days: days.length, dayList: days, records, sources, instances: measured };
-  e.slants = units.map((u) => slantOf(u));
-  e.bodies = hs.map((h) => h.body);
-  e.tops = hs.map((h) => h.top);
-  e.widths = units.map(widthOf);
-  const mm = (xs) => xs.map((x, i) => (x != null && measured[i].mmPerXh ? x * measured[i].mmPerXh : null)).filter((x) => x != null);
+  // heights, slant and width on EVERY instance (cheap); shape scatter keeps its cap
+  const allHs = list.map((i) => heightsOf(i.unit));
+  e.diagonal = DIAGONAL.includes(ch);
+  e.slants = list.map((i) => slantOf(i.unit));
+  e.bodies = allHs.map((h) => h.body);          // the pre-Dec-18 quantity, kept for the one reconciling line
+  e.tops = allHs.map((h) => h.top);             // the letter top: the x-height on an x-height letter
+  e.depths = allHs.map((h) => h.depth);         // below where it sits: a descender's depth
+  e.widths = list.map((i) => widthOf(i.unit));
+  // does every instance sit on the baseline it was given? (a stroke given the wrong row sits 3.6 xh off)
+  e.sit = RESTS(ch) ? { n: allHs.length, off: allHs.filter((h) => !h.resting || Math.abs(h.bottom) > SIT_TOL).length } : null;
+  const mm = (xs) => xs.map((x, i) => (x != null && list[i].mmPerXh ? x * list[i].mmPerXh : null)).filter((x) => x != null);
   e.bodyMm = mm(e.bodies); e.widthMm = mm(e.widths); e.topMm = mm(e.tops);
-  e.calibrated = measured.filter((i) => i.calibrated).length;
+  e.calibrated = list.filter((i) => i.calibrated).length;
   if (m < 2) { e.verdict = { kind: 'insufficient', why: 'one instance' }; return e; }
   const drill = { kind: 'letter', text: ch };
   const sh = READERS.shape({ units, drill });
@@ -414,28 +440,38 @@ export function buildCatalogue(records) {
 /* Split so the page can build letters one at a time and yield between them. */
 export function finishCatalogue(letters, inst, records) {
   // overall medians over every measured instance of every letter
-  const pool = (k) => letters.flatMap((e) => e[k] || []).filter((x) => x != null);
+  const pool = (k, keep = () => true) => letters.filter(keep).flatMap((e) => e[k] || []).filter((x) => x != null);
+  const isXh = (e) => XH_LETTERS.includes(e.ch), stem = (e) => !e.diagonal;
+  const xhLetters = letters.filter(isXh);
+  const xhMeds = xhLetters.map((e) => ({ ch: e.ch, median: median(e.tops.filter((x) => x != null)), n: e.tops.filter((x) => x != null).length })).filter((x) => x.median != null);
   const overall = {
-    body: median(pool('bodies')), bodyN: pool('bodies').length,
-    bodyMm: median(pool('bodyMm')), bodyMmN: pool('bodyMm').length,
-    slant: median(pool('slants')), slantN: pool('slants').length,
+    // the x-height: the letter top over every instance of the x-height letters
+    xh: median(pool('tops', isXh)), xhN: pool('tops', isXh).length, xhLetters: xhMeds.length,
+    xhMm: median(pool('topMm', isXh)), xhMmN: pool('topMm', isXh).length,
+    xhSpread: xhMeds.length ? { min: xhMeds.reduce((a, b) => (b.median < a.median ? b : a)), max: xhMeds.reduce((a, b) => (b.median > a.median ? b : a)),
+      iqr: [quantile(xhMeds.map((x) => x.median), 0.25), quantile(xhMeds.map((x) => x.median), 0.75)] } : null,
+    // the pre-Dec-18 quantity on the same letters, for the reconciling line only
+    bodyOld: median(pool('bodies', isXh)), bodyOldN: pool('bodies', isXh).length,
+    slant: median(pool('slants', stem)), slantN: pool('slants', stem).length,
     width: median(pool('widths')), widthN: pool('widths').length,
   };
   for (const e of letters) {
-    const b = e.bodies.filter((x) => x != null), s = e.slants.filter((x) => x != null), w = e.widths;
+    const t = e.tops.filter((x) => x != null), s = e.slants.filter((x) => x != null), w = e.widths, d = e.depths.filter((x) => x != null);
     e.vs = {
-      body: b.length ? { median: median(b), n: b.length, ratio: overall.body ? median(b) / overall.body : null } : null,
-      slant: s.length ? { median: median(s), n: s.length, diff: overall.slant != null ? median(s) - overall.slant : null } : null,
+      height: t.length ? { median: median(t), n: t.length, ratio: overall.xh ? median(t) / overall.xh : null } : null,
+      depth: d.length && DESC_LETTERS.includes(e.ch) ? { median: median(d), n: d.length, ratio: overall.xh ? median(d) / overall.xh : null } : null,
+      slant: s.length ? { median: median(s), n: s.length, diff: overall.slant != null ? median(s) - overall.slant : null, lowConfidence: e.diagonal } : null,
       width: w.length ? { median: median(w), n: w.length, ratio: overall.width ? median(w) / overall.width : null } : null,
     };
   }
-  const zb = robustZ(letters.map((e) => (e.vs.body ? e.vs.body.median : null)));
-  const zs = robustZ(letters.map((e) => (e.vs.slant ? e.vs.slant.median : null)));
+  // "runs small / large" among the x-height letters (an ascender is tall by design); "leans" among stem letters
+  const zb = robustZ(letters.map((e) => (isXh(e) && e.vs.height ? e.vs.height.median : null)));
+  const zs = robustZ(letters.map((e) => (stem(e) && e.vs.slant ? e.vs.slant.median : null)));
   letters.forEach((e, i) => {
     e.outliers = [];
     // far from the other letters (robust z ≥ 2) AND by a size the eye can see: 10% of height, or the
-    // engine's own "good" slant spread (GOOD.slant, 3°) — a tight set of letters makes a tiny MAD
-    if (zb[i] != null && Math.abs(zb[i]) >= 2 && Math.abs(e.vs.body.ratio - 1) >= OUTLIER_BODY) e.outliers.push(zb[i] < 0 ? 'runs small' : 'runs large');
+    // engine's own "good" slant spread (GOOD.slant) — a tight set of letters makes a tiny MAD
+    if (zb[i] != null && Math.abs(zb[i]) >= 2 && Math.abs(e.vs.height.ratio - 1) >= OUTLIER_BODY) e.outliers.push(zb[i] < 0 ? 'runs small' : 'runs large');
     if (zs[i] != null && Math.abs(zs[i]) >= 2 && Math.abs(e.vs.slant.diff) >= GOOD.slant) e.outliers.push(zs[i] < 0 ? 'leans left of the rest' : 'leans right of the rest');
   });
   // the ranking: best (lowest scatter) to worst, ranked letters only
@@ -449,7 +485,34 @@ export function finishCatalogue(letters, inst, records) {
     instances: inst.natural.length, bakeoffInstances: inst.bakeoff.length, joined: inst.joined, signature: inst.signature,
     days: days.length, dayList: days, sittings, letters, ranked, unranked, overall,
     calibratedRecords: records.filter((r) => r.surface.calibrated).length,
+    rows: rowAudit(records, letters),
   };
+}
+
+/* Is every stroke on the row it belongs to? The scoring assigns each stroke on
+   its own, by its centre (rowOf). Audited two ways on the writing itself: the
+   strokes a BOTTOM anchor would put on another row (a disagreement is not an
+   error by itself — a long descender stroke is exactly where the bottom anchor
+   goes wrong — but it is where to look), and the letters that do not sit within
+   SIT_TOL of the baseline they were given (a letter whose strokes were given a
+   neighbouring row sits 3.6 x-heights off, or not on any baseline at all). */
+export function rowAudit(records, letters) {
+  let strokes = 0, disagree = 0, multiRow = 0;
+  for (const r of records) {
+    if (!r.surface.baselines.length || r.drill.scoring === 'signature') continue;
+    if (r.surface.baselines.length > 1) multiRow++;
+    for (const st of r.strokes) {
+      if (!st || !st.samples || !st.samples.length) continue;
+      let y0 = Infinity, y1 = -Infinity;
+      for (const q of st.samples) { if (q[1] < y0) y0 = q[1]; if (q[1] > y1) y1 = q[1]; }
+      const bb = { x0: 0, x1: 0, y0, y1 };
+      strokes++;
+      if (rowOf(bb, r.surface, 'centre') !== rowOf(bb, r.surface, 'bottom')) disagree++;
+    }
+  }
+  const sit = letters.filter((e) => e.sit);
+  const off = sit.filter((e) => e.sit.off).map((e) => ({ ch: e.ch, off: e.sit.off, n: e.sit.n })).sort((a, b) => b.off - a.off);
+  return { strokes, disagree, multiRow, sitN: sit.reduce((s, e) => s + e.sit.n, 0), sitOff: off.reduce((s, x) => s + x.off, 0), off };
 }
 
 /* ----------------------------------------------------- scored attempts (one ruler) */
@@ -590,7 +653,7 @@ export function paperComparison(cat, records, speed) {
 
   // 1. x-height on flat-topped letters, and the round overshoot
   {
-    const flat = pick(FLAT, 'bodyMm'), round = pick(ROUND, 'bodyMm');
+    const flat = pick(FLAT, 'topMm'), round = pick(ROUND, 'topMm');
     const claim = 'Natural x-height 3.5 mm on flat-topped letters (m, n); round letters overshoot to about 4.5 mm';
     if (flat.length < 8 || round.length < 8) items.push({ claim, verdict: 'insufficient', evidence: `m, n: ${flat.length} measured in mm; round letters: ${round.length} (each needs 8, from calibrated screens)` });
     else {
@@ -603,7 +666,7 @@ export function paperComparison(cat, records, speed) {
       const oci = [quantile(ov, 0.025), quantile(ov, 0.975)];
       const flatMatch = ciHas(fci, 3.5), overMatch = ciHas(oci, 4.5 / 3.5 - 1);
       items.push({ claim, verdict: flatMatch && overMatch ? 'match' : 'diverge',
-        evidence: `m, n body ${f.toFixed(2)} mm ${fmtCI(fci)} (n ${flat.length}); round ${r.toFixed(2)} mm (n ${round.length}); overshoot ${(100 * over).toFixed(0)}% ${fmtCI(oci.map((x) => 100 * x), 0)} against the paper's 29%. ${ruled}.` });
+        evidence: `m, n letter top ${f.toFixed(2)} mm ${fmtCI(fci)} (n ${flat.length}); round letters' top ${r.toFixed(2)} mm (n ${round.length}); overshoot ${(100 * over).toFixed(0)}% ${fmtCI(oci.map((x) => 100 * x), 0)} against the paper's 29%. ${ruled}.` });
     }
   }
   // 2. the legible band
@@ -617,11 +680,11 @@ export function paperComparison(cat, records, speed) {
   {
     const claim = 'Ascender height about 1.6 × the x-height';
     const tops = pick(ASC, 'tops').filter((x) => x > 1.2);
-    if (tops.length < 8 || !cat.overall.body) items.push({ claim, verdict: 'insufficient', evidence: `${tops.length} ascenders measured (b d h k l; 8 needed)` });
+    if (tops.length < 8 || !cat.overall.xh) items.push({ claim, verdict: 'insufficient', evidence: `${tops.length} ascenders measured (b d h k l; 8 needed)` });
     else {
-      const ratios = tops.map((t) => t / cat.overall.body);
+      const ratios = tops.map((t) => t / cat.overall.xh);
       const md = median(ratios), ci = bootCI(ratios, median, 17);
-      items.push({ claim, verdict: ciHas(ci, 1.6) ? 'match' : 'diverge', evidence: `${md.toFixed(2)} × your median body height ${fmtCI(ci)} (n ${ratios.length})` });
+      items.push({ claim, verdict: ciHas(ci, 1.6) ? 'match' : 'diverge', evidence: `${md.toFixed(2)} × your x-height (the letter top of ${XH_LETTERS.split('').join(' ')}) ${fmtCI(ci)} (n ${ratios.length})` });
     }
   }
   // 4. joining with size
@@ -774,6 +837,42 @@ export function analyse(cat, records) {
 }
 
 /* ------------------------------------------------------------ the text report */
+/* The heights and slant section: every letter's top as a multiple of the
+   x-height (the letter top of the x-height letters), cap heights, ascenders and
+   descenders, slant with diagonals flagged, and the row-assignment audit. Every
+   number on every instance, with its n. */
+export function heightsText(c) {
+  const o = c.overall, L = [];
+  const sgn = (x, d = 1) => (x == null ? '—' : `${x >= 0 ? '+' : ''}${x.toFixed(d)}`);
+  L.push('## Heights and slant per letter (every instance)', '');
+  L.push(`The x-height is the LETTER TOP — the highest ink, dots left out, above where the letter sits — medianed over ${XH_LETTERS.split('').join(' ')}: ` +
+    `**${f2(o.xh)} ruled x-heights** (n ${o.xhN}, ${o.xhLetters} letters)${o.xhMm != null ? `, ${f2(o.xhMm)} mm (n ${o.xhMmN})` : ''}.` +
+    (o.xhSpread ? ` Across those letters the medians run from ${f2(o.xhSpread.min.median)} (${o.xhSpread.min.ch}, n ${o.xhSpread.min.n}) to ${f2(o.xhSpread.max.median)} (${o.xhSpread.max.ch}, n ${o.xhSpread.max.n}); middle half ${f2(o.xhSpread.iqr[0])}–${f2(o.xhSpread.iqr[1])}.` : '') +
+    (o.bodyOld != null ? ` (Before Dec 18 the catalogue read the median of each letter's high turning points instead, which sits below the top on a letter with several tops: ${f2(o.bodyOld)} on the same letters, n ${o.bodyOldN}.)` : ''));
+  L.push('', `Slant: the median over the stem letters is ${sgn(o.slant)}° (n ${o.slantN}). Letters with no stem (${DIAGONAL.split('').join(' ')}) are LOW CONFIDENCE — their arms, not a stem, decide the number — and are left out of that median and of the "leans" test.`, '');
+  L.push('| letter | n | top × x-height | top, ruled x-heights | top, mm | below the baseline × x-height | slant (n) |', '|---|---|---|---|---|---|---|');
+  const order = (e) => (/[a-z]/.test(e.ch) ? 0 : /[A-Z]/.test(e.ch) ? 1 : /[0-9]/.test(e.ch) ? 2 : 3);
+  const byCh = [...c.letters].sort((a, b) => order(a) - order(b) || (a.ch < b.ch ? -1 : 1));
+  for (const e of byCh) {
+    const h = e.vs.height, d = e.vs.depth, sl = e.vs.slant;
+    const mm = e.topMm.length ? `${f2(median(e.topMm))} (${e.topMm.length})` : '—';
+    L.push(`| ${e.ch} | ${e.n} | ${h ? f2(h.ratio) : '—'} | ${h ? `${f2(h.median)} (${h.n})` : '—'} | ${mm} | ${d ? `${f2(d.ratio)} (${d.n})` : '—'} | ${sl ? `${sgn(sl.median)}° (${sl.n})${sl.lowConfidence ? ' LOW CONFIDENCE' : ''}` : '—'} |`);
+  }
+  const ratios = (keep) => byCh.filter(keep).filter((e) => e.vs.height).map((e) => `${e.ch} ${f2(e.vs.height.ratio)} (n ${e.vs.height.n})`);
+  const caps = ratios((e) => /[A-Z]/.test(e.ch)), asc = ratios((e) => ASC_LETTERS.includes(e.ch) || e.ch === 't');
+  const desc = byCh.filter((e) => e.vs.depth).map((e) => `${e.ch} ${f2(e.vs.depth.ratio)} (n ${e.vs.depth.n})`);
+  L.push('', `- Cap height (× x-height): ${caps.length ? caps.join(', ') : 'no capitals (they come from capture mode)'}.`);
+  L.push(`- Ascenders, top × x-height: ${asc.length ? asc.join(', ') : 'none written'}.`);
+  L.push(`- Descenders, depth below the baseline × x-height: ${desc.length ? desc.join(', ') : 'none written'}.`);
+  const r = c.rows;
+  if (r) L.push(`- Rows: every stroke is assigned to its ruled row on its own, by its centre (${r.multiRow} record${r.multiRow === 1 ? '' : 's'} with more than one row). ` +
+    `A bottom anchor would move ${r.disagree} of ${r.strokes} strokes to another row. ` +
+    `${r.sitN - r.sitOff} of ${r.sitN} letters that should rest on the baseline sit within ${SIT_TOL} x-heights of the baseline they were given` +
+    (r.off.length ? `; not: ${r.off.slice(0, 12).map((x) => `${x.ch} ${x.off} of ${x.n}`).join(', ')}.` : '.'));
+  L.push('', `Width: the median over every letter is ${f2(o.width)} x-heights (n ${o.widthN}).`);
+  return L;
+}
+
 /* One plain-text report (Markdown), the same from the page's "copy report"
    and from tools/hand-catalogue.mjs. Every number with its n. */
 const pct = (x, d = 1) => (x == null ? '—' : `${(100 * x).toFixed(d)}%`);
@@ -797,13 +896,13 @@ export function reportText(rep, { generatedAt = null } = {}) {
   const row = (e) => {
     const b = e.build;
     const build = b ? `${b.modalCount} stroke${b.modalCount === 1 ? '' : 's'} ${pct(b.countShare, 0)}; ${b.modalOrder} ${pct(b.orderShare, 0)} of ${b.sameCountN}${b.twoWays ? '; BUILT TWO WAYS: ' + b.groups.slice(0, 2).map((g) => `${g.order} (${g.n})`).join(' / ') : ''}` : '—';
-    const vs = [e.vs && e.vs.body ? `body ${f2(e.vs.body.ratio)}× (n ${e.vs.body.n})` : null, e.vs && e.vs.slant ? `slant ${e.vs.slant.diff >= 0 ? '+' : ''}${f2(e.vs.slant.diff, 1)}° (n ${e.vs.slant.n})` : null,
+    const vs = [e.vs && e.vs.height ? `top ${f2(e.vs.height.ratio)}× x-height (n ${e.vs.height.n})` : null, e.vs && e.vs.slant ? `slant ${e.vs.slant.diff >= 0 ? '+' : ''}${f2(e.vs.slant.diff, 1)}° (n ${e.vs.slant.n})${e.vs.slant.lowConfidence ? ' LOW CONFIDENCE (diagonal)' : ''}` : null,
       e.vs && e.vs.width ? `width ${f2(e.vs.width.ratio)}×` : null, ...(e.outliers || []).map((o) => o.toUpperCase())].filter(Boolean).join('; ');
     const ready = e.ready ? (e.ready.ok ? 'yes' : `provisional: wants ${e.ready.want} over ${e.ready.wantDays} days, has ${e.ready.n} over ${e.ready.days}`) : `provisional: wants ${READY_N} over ${READY_DAYS} days, has ${e.n} over ${e.days}`;
     return `| ${e.rank || '—'} | ${e.ch} | ${e.n}${e.measured < e.n ? ` (${e.measured})` : ''} | ${e.days} | ${e.scatter != null ? pct(e.scatter) : '—'} | ${verdictText(e)} | ${build} | ${vs || '—'} | ${ready} |`;
   };
   for (const e of [...c.ranked, ...c.unranked]) L.push(row(e));
-  L.push('', `Overall medians: body ${f2(c.overall.body)} ruled x-heights (n ${c.overall.bodyN})${c.overall.bodyMm != null ? `, ${f2(c.overall.bodyMm)} mm (n ${c.overall.bodyMmN})` : ''}; slant ${f2(c.overall.slant, 1)}° (n ${c.overall.slantN}); width ${f2(c.overall.width)} x-heights (n ${c.overall.widthN}).`, '');
+  L.push('', ...heightsText(c), '');
   L.push('## Within an attempt, within a day, across days (mean shape distance between pairs)', '');
   L.push('| letter | same attempt | same day, another attempt | different days | across ÷ same attempt |', '|---|---|---|---|---|');
   for (const e of c.letters.filter((x) => x.pairs)) {

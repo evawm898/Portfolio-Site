@@ -72,6 +72,17 @@ MODELS.sig = [
   [[-0.1, -0.3], [0.9, -0.15], [2.0, -0.35]],
 ];
 
+// The measurement check (Dec 18, S29): her proportions — ascenders to ~2.75 x-heights, a descender of the same
+// reach drawn as its own stroke, capitals with stems — and an m whose arches stop under its stem's top, where the
+// median of the high turning points (0.75) and the letter top (1.0) part company.
+MODELS.lasc = [[[0, 2.75], [0, 0]]];
+MODELS.ylong = [[[0, 1], [0.3, 0]], [[0.62, 1], [0, -2.0]]];
+MODELS.mlow = [[[0, 1], [0, 0], [0, 0.5], [0.15, 0.72], [0.32, 0.75], [0.45, 0.6], [0.46, 0], [0.46, 0.5], [0.62, 0.72], [0.8, 0.75], [0.93, 0.6], [0.94, 0]]];
+MODELS.D = [[[0, 1.75], [0, 0]], [[0, 1.75], [0.45, 1.65], [0.72, 1.2], [0.75, 0.6], [0.5, 0.1], [0, 0]]];
+MODELS.I = [[[0, 1.75], [0, 0]]];
+// an x 6% taller than the ruling: far from the other x-height letters by z, under the catalogue's 10% size floor
+MODELS.x106 = MODELS.x.map((st) => st.map(([u, v]) => [u, v * 1.06]));
+
 /* A drill whose letter is one of several constructions (L6's bake-off). */
 export const DRILL_MODELS = {
   'L6/w-sharp': { w: 'wsharp' }, 'L6/w-round': { w: 'wround' }, 'L6/w-rise': { w: 'wrise' },
