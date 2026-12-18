@@ -13272,7 +13272,19 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   attempt-to-attempt repeatability. **Her data is in her browser**: the page's "copy report" and
   `node tools/hand-catalogue.mjs <export.json> [--tz <zone>]` give the same text (P32 holds them word for word). The CLI
   counts LOCAL days in `--tz`, else the export's own `timeZone` (exports carry it since Dec 16), else the machine's, and
-  says which: on a UTC machine her first evening read as two days. "Collapses at speed" is a match only with a knee at
+  says which: on a UTC machine her first evening read as two days.
+  **MEASUREMENT CHECK (Eva, Dec 18; read `docs/hand-measurement-check.md` before touching heights, slant or rows).**
+  - The catalogue's x-height is the LETTER TOP (`heightsOf().top`), medianed over a c e m n o r s u v w x z. Cap heights,
+    ascenders and descenders are multiples of it.
+  - Before Dec 18 it read `body`, the median of the high turning points; that is printed once beside it, labelled.
+  - The scoring engine's x-height spread still reads `body`; changing that is a scoring bump and is Eva's call.
+  - Diagonal letters (v w x y z k; capitals A K M N V W X Y Z) report slant flagged LOW CONFIDENCE. They are kept out of
+    the overall slant and the "leans" test.
+  - Every stroke is assigned its row on its own, by its CENTRE (`rowOf`, the one owner).
+  - A BOTTOM anchor was asked for and NOT adopted: on the page's 3.6-x-height rows it moves a 2-x-height descender
+    stroke to the row below, and the y then reads 4.6 tall with no descent (S29, mutant `rows-anchored-at-the-bottom`).
+  - The report audits rows instead: the strokes the two anchors disagree on, and the letters not sitting on their own
+    baseline. "Collapses at speed" is a match only with a knee at
   or under her word speed. Gate: S27 (eleven mutants) and P32 (one).
 - **SCORING v4 (Eva, Dec 16, second ruling — "the last time the scale changes"): the "good" values are HER BEST
   DECILE** (10th percentile) over her first 68 attempts, two figures: slant 2.5° (v3 5.1), x-height 0.12 (0.15),

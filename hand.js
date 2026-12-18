@@ -365,8 +365,10 @@ function letterCard(e) {
   if (b) lines.push(`build: ${b.modalCount} stroke${b.modalCount === 1 ? '' : 's'} in ${Math.round(100 * b.countShare)}% · ${esc(b.modalOrder)} in ${Math.round(100 * b.orderShare)}% of ${b.sameCountN}` +
     (b.dirShare != null ? ` · same turn in ${Math.round(100 * b.dirShare)}% of ${b.dirN}` : '') + (b.twoWays ? ` · <span class="hd-cat-v">built two ways</span>: ${b.groups.slice(0, 2).map((g) => `${esc(g.order)} (${g.n})`).join(' / ')}` : ''));
   const vs = [];
-  if (e.vs && e.vs.body) vs.push(`body ${e.vs.body.ratio != null ? e.vs.body.ratio.toFixed(2) : '—'}× the overall median (n ${e.vs.body.n})`);
-  if (e.vs && e.vs.slant) vs.push(`slant ${e.vs.slant.diff >= 0 ? '+' : ''}${e.vs.slant.diff != null ? e.vs.slant.diff.toFixed(1) : '—'}° from it (n ${e.vs.slant.n})`);
+  if (e.vs && e.vs.height) vs.push(`top ${e.vs.height.ratio != null ? e.vs.height.ratio.toFixed(2) : '—'}× the x-height (n ${e.vs.height.n})`);
+  if (e.vs && e.vs.depth) vs.push(`descends ${e.vs.depth.ratio != null ? e.vs.depth.ratio.toFixed(2) : '—'}× (n ${e.vs.depth.n})`);
+  if (e.vs && e.vs.slant) vs.push(`slant ${e.vs.slant.diff >= 0 ? '+' : ''}${e.vs.slant.diff != null ? e.vs.slant.diff.toFixed(1) : '—'}° from the stem letters (n ${e.vs.slant.n})` +
+    (e.vs.slant.lowConfidence ? ' <span class="hd-cat-v">low confidence: no stem</span>' : ''));
   if (e.vs && e.vs.width) vs.push(`width ${e.vs.width.ratio != null ? e.vs.width.ratio.toFixed(2) : '—'}× (n ${e.vs.width.n})`);
   if (vs.length) lines.push(vs.join(' · ') + (e.outliers && e.outliers.length ? ` · <span class="hd-cat-v">${e.outliers.join(', ')}</span>` : ''));
   if (e.ready) lines.push(e.ready.ok ? 'meets its bar' : `provisional: wants ${e.ready.want} over ${e.ready.wantDays} days, has ${e.ready.n} over ${e.ready.days}`);

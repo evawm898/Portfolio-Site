@@ -210,15 +210,35 @@ function mode(arr) {
 
 /* ------------------------------------------------------------- segmentation */
 
+/* Which ruled row a stroke belongs to, from its bounding box in surface px (y
+   down). EVERY STROKE IS ASSIGNED ON ITS OWN — never one row per record — to
+   the row whose writing band's centre (baseline − 0.5 xh) is nearest the
+   stroke's own centre: the anchor the scoring uses ('centre').
+
+   WHY THE CENTRE AND NOT THE BOTTOM (Eva asked, Dec 18; docs/hand-measurement-
+   check.md). Rows are 3.6 x-heights apart (RULE in hand-ink.js), so the centre
+   anchor mis-assigns only a stroke whose centre is more than 1.8 xh from its
+   band's centre. A bottom anchor (the baseline nearest the stroke's lowest
+   point, 'bottom') mis-assigns any stroke reaching more than 1.8 xh below its
+   baseline — a long descender drawn as its own stroke — and any mark sitting
+   more than 1.8 xh above it. 'bottom' exists so the catalogue can AUDIT the
+   assignment (how often the two disagree on real writing); the scoring reads
+   'centre'. */
+export function rowOf(bb, surface, anchor = 'centre') {
+  const { xh, baselines } = surface;
+  const y = anchor === 'bottom' ? bb.y1 : (bb.y0 + bb.y1) / 2;
+  const off = anchor === 'bottom' ? 0 : 0.5 * xh;
+  let row = 0, best = Infinity;
+  baselines.forEach((b, i) => { const d = Math.abs(y - (b - off)); if (d < best) { best = d; row = i; } });
+  return row;
+}
+
 /* Normalise one stroke into row coordinates: u = x / xh, v = (baseline − y) / xh. */
 function prepStroke(stroke, index, surface) {
   const raw = stroke.samples.map((s) => [s[0], s[1]]);
   const bb = bboxOf(raw);
-  const cy = (bb.y0 + bb.y1) / 2;
   const { xh, baselines } = surface;
-  // nearest row by the centre of its writing band (baseline − 0.5 xh)
-  let row = 0, best = Infinity;
-  baselines.forEach((b, i) => { const d = Math.abs(cy - (b - 0.5 * xh)); if (d < best) { best = d; row = i; } });
+  const row = rowOf(bb, surface);
   const base = baselines[row];
   const uv = raw.map((p) => [p[0] / xh, (base - p[1]) / xh]);
   const b = bboxOf(uv);
