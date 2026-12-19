@@ -46,10 +46,14 @@ same way (the catalogue's `overlayOf`). Only her strokes are drawn.
   catalogue's definitions;
 - the target top by class: x-height letters to her x-height (the letter top), ascenders to her ascender median,
   capitals to her cap-height median;
+- **capitals get their own slant (Eva, Dec 19).** A lowercase letter is held to the median slant of her lowercase stem
+  letters, a capital to the median slant of her capital stem letters, each fit counted in its own letter-to-letter
+  spread. Her Dec 18 export reads about 24° lowercase and 16° capitals by length. With no capital stem letter written
+  yet, the capitals fall back to the lowercase slant, and the page says so;
 - a slant deviation on a diagonal letter is flagged low confidence and left out of the fit (Dec 18's ruling).
 
 Beside the ink, a PREVIEW of the variant regularised onto the system. It is her median, scaled about the baseline to
-the target top and sheared to the system slant. The shear is skipped on a diagonal letter, and the page says so.
+the target top and sheared to the system slant (a capital's: the capitals' slant). The shear is skipped on a diagonal letter, and the page says so.
 
 **Distinguishability.**
 - `distinguishability()` (L7's own) against every other letter of the same case. The candidates are the other
@@ -141,3 +145,11 @@ Nothing is preselected. The pick control starts empty.
   - The score negative control wrote a mutated module under another file name, so a module that IMPORTS it (the
     chooser imports the catalogue) never saw the mutation. Each mutant now gets its own directory of every module,
     under the real names.
+- Dec 19: Eva ruled that capitals get their own slant. `systemOf` measures `slant` over the lowercase stem letters
+  only and `capSlant` over the capital stem letters, each with its own tolerance; `slantTarget()` is the one owner of
+  which a letter is held to (fit, the preview's shear, the spec's target slant). The spec's `system` record carries
+  `capSlant`. Gate: two S31 checks and a fallback check; mutants `capitals-held-to-the-lowercase-slant` and
+  `the-lowercase-slant-pools-the-capitals`. The second was MISSED at first: six capitals pooled into 78 lowercase
+  stems barely move a median, so the check now also holds each pool's size to a count restated from the catalogue's
+  instances. The fixture's D model reads its slant non-linearly in the shear (6.6° at a
+  written 8°, 14.6° at 20°), so the capital check uses H, whose stem reads cleanly.

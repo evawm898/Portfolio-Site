@@ -10,7 +10,9 @@
 
    THE SYSTEM is measured from her NATURAL writing (every attempt and every
    specimen except the variants), by the catalogue's definitions: the slant
-   over stem letters (diagonals carry no stem), the x-height as the letter top
+   over stem letters (diagonals carry no stem) — LOWERCASE AND CAPITALS EACH
+   THEIR OWN (Eva, Dec 19: "capitals get their own slant"; her capitals lean
+   about 15.6° against her lowercase's 24.3°), the x-height as the letter top
    over a c e m n o r s u v w x z, the ascender and cap tops, the descender
    depth. */
 
@@ -47,7 +49,10 @@ export function classOf(ch) {
 
 /* ------------------------------------------------------------- the system */
 
-/* records → { slant, xh, asc, cap, desc, slantTol, heightTol, own: Map ch → top, n: {…}, natural }
+/* records → { slant, capSlant, xh, asc, cap, desc, slantTol, capSlantTol, heightTol, own: Map ch → top, n: {…}, natural }
+   `slant` is the lowercase stem letters' median, `capSlant` the capital stem
+   letters'. With no capital stem letter written yet, capSlant falls back to
+   the lowercase slant and `capSlantFallback` says so.
    `natural` is the per-letter instance lists (Map ch → [instance]) for the
    distinguishability candidates. */
 export function systemOf(records) {
@@ -62,14 +67,15 @@ export function systemOf(records) {
   }
   const pool = (keep, k) => [...perLetter].filter(([ch]) => keep(ch)).flatMap(([, v]) => v[k]).filter((x) => x != null);
   const meds = (keep, k) => [...perLetter].filter(([ch]) => keep(ch)).map(([, v]) => median(v[k].filter((x) => x != null))).filter((x) => x != null);
-  const stem = (ch) => !DIAGONAL.includes(ch);
+  const stem = (ch) => !DIAGONAL.includes(ch) && !isCap(ch);
+  const capStem = (ch) => !DIAGONAL.includes(ch) && isCap(ch);
   const xhL = (ch) => XH_LETTERS.includes(ch);
   const sys = {
-    slant: median(pool(stem, 'slants')), xh: median(pool(xhL, 'tops')),
+    slant: median(pool(stem, 'slants')), capSlant: median(pool(capStem, 'slants')), xh: median(pool(xhL, 'tops')),
     asc: median(pool((ch) => ASC_LETTERS.includes(ch), 'tops')),
     cap: median(pool(isCap, 'tops')),
     desc: median(pool((ch) => DESC_LETTERS.includes(ch), 'depths')),
-    n: { slant: pool(stem, 'slants').length, xh: pool(xhL, 'tops').length, asc: pool((ch) => ASC_LETTERS.includes(ch), 'tops').length,
+    n: { slant: pool(stem, 'slants').length, capSlant: pool(capStem, 'slants').length, xh: pool(xhL, 'tops').length, asc: pool((ch) => ASC_LETTERS.includes(ch), 'tops').length,
       cap: pool(isCap, 'tops').length, desc: pool((ch) => DESC_LETTERS.includes(ch), 'depths').length },
     own: new Map([...perLetter].map(([ch, v]) => [ch, median(v.tops.filter((x) => x != null))])),
     natural: by,
@@ -79,6 +85,10 @@ export function systemOf(records) {
   const sm = mad(meds(stem, 'slants'));
   const hm = mad(meds(xhL, 'tops'));
   sys.slantTol = Math.max(SLANT_TOL_FLOOR, sm || 0);
+  sys.capSlantFallback = sys.capSlant == null;
+  if (sys.capSlantFallback) sys.capSlant = sys.slant;
+  const cm = mad(meds(capStem, 'slants'));
+  sys.capSlantTol = sys.capSlantFallback ? sys.slantTol : Math.max(SLANT_TOL_FLOOR, cm || 0);
   sys.heightTol = Math.max(HEIGHT_TOL_FLOOR, sys.xh && hm ? hm / sys.xh : 0);   // a fraction of the target top
   return sys;
 }
@@ -86,6 +96,12 @@ export function systemOf(records) {
 export function targetTop(ch, sys) {
   const c = classOf(ch);
   return c === 'cap' ? sys.cap : c === 'asc' ? sys.asc : c === 'xh' ? sys.xh : (sys.own.get(ch) ?? sys.xh);
+}
+
+/* The slant a letter is held to, and the spread a fit counts it in: a capital
+   the capitals' own, a lowercase letter the lowercase's. */
+export function slantTarget(ch, sys) {
+  return isCap(ch) ? { slant: sys.capSlant, tol: sys.capSlantTol } : { slant: sys.slant, tol: sys.slantTol };
 }
 
 /* ------------------------------------------------------- one variant measured */
@@ -138,13 +154,14 @@ export function measureVariant(ch, units, sys) {
   const slant = median(units.map((u) => slantOf(u)).filter((x) => x != null));
   const tgt = targetTop(ch, sys);
   const lowConfidence = DIAGONAL.includes(ch);
-  const out = { ch, n, top, depth, slant, target: tgt, cls: classOf(ch), lowConfidence };
+  const st = slantTarget(ch, sys);
+  const out = { ch, n, top, depth, slant, target: tgt, targetSlant: st.slant, cls: classOf(ch), lowConfidence };
   out.heightRatio = top != null && tgt ? top / tgt : null;
-  out.slantDev = slant != null && sys.slant != null ? slant - sys.slant : null;
+  out.slantDev = slant != null && st.slant != null ? slant - st.slant : null;
   out.depthRatio = DESC_LETTERS.includes(ch) && depth != null && sys.desc ? depth / sys.desc : null;
   // the fit: in units of her own letter-to-letter spread; a diagonal's slant is left out
   const hTerm = out.heightRatio != null ? (out.heightRatio - 1) / sys.heightTol : null;
-  const sTerm = !lowConfidence && out.slantDev != null ? out.slantDev / sys.slantTol : null;
+  const sTerm = !lowConfidence && out.slantDev != null ? out.slantDev / st.tol : null;
   const terms = [hTerm, sTerm].filter((x) => x != null);
   out.fit = terms.length ? Math.sqrt(terms.reduce((a, t) => a + t * t, 0)) : null;
   out.fitTerms = { height: hTerm, slant: sTerm };
@@ -193,7 +210,7 @@ export function measureVariant(ch, units, sys) {
 
 /* The variant's median strokes regularised onto the system: scaled about the
    baseline (v = 0) so its top is the target top, then sheared so its slant is
-   the system's. The scale changes the slant too (a stroke u = v tan s scaled
+   the system's (a capital's: the capitals' slant). The scale changes the slant too (a stroke u = v tan s scaled
    to v' = k v leans at tan s / k), so the shear is computed AFTER it:
    u' = u + v' (tan s_sys − tan s_var / k). A diagonal letter is not sheared
    (its slant is unreliable: Dec 18). Her median, moved. */
@@ -201,10 +218,11 @@ export function regularise(m, sys) {
   const base = m.overlay && m.overlay.median;
   if (!base) return null;
   const scaleY = m.top && m.target ? m.target / m.top : 1;
-  const shear = !m.lowConfidence && m.slant != null && sys.slant != null;
-  const k = shear ? Math.tan(rad(sys.slant)) - Math.tan(rad(m.slant)) / scaleY : 0;
+  const to = slantTarget(m.ch, sys).slant;
+  const shear = !m.lowConfidence && m.slant != null && to != null;
+  const k = shear ? Math.tan(rad(to)) - Math.tan(rad(m.slant)) / scaleY : 0;
   const strokes = base.map((st) => st.map(([u, v]) => { const vv = v * scaleY; return [u + vv * k, vv]; }));
-  return { strokes, scaleY, shearDeg: shear ? sys.slant - m.slant : 0, sheared: shear, targetTop: m.target, targetSlant: shear ? sys.slant : null };
+  return { strokes, scaleY, shearDeg: shear ? to - m.slant : 0, sheared: shear, targetTop: m.target, targetSlant: shear ? to : null };
 }
 
 /* A hand-score unit built from polylines (x-height units, v up): what the
@@ -359,7 +377,7 @@ export function emptySpec() {
     note: 'The target hand: per letter, the variant Eva picked on /hand#/choose and its parameters regularised onto her system. Units: x-heights, v up from the baseline; slants in degrees from vertical, + leaning right. Nothing reads this file yet.',
     system: null, letters: [] };
 }
-const sysRecord = (sys) => (sys ? { slant: r3(sys.slant), xh: r3(sys.xh), asc: r3(sys.asc), cap: r3(sys.cap), desc: r3(sys.desc), n: sys.n } : null);
+const sysRecord = (sys) => (sys ? { slant: r3(sys.slant), capSlant: r3(sys.capSlant), capSlantFallback: !!sys.capSlantFallback, xh: r3(sys.xh), asc: r3(sys.asc), cap: r3(sys.cap), desc: r3(sys.desc), n: sys.n } : null);
 /* Merge picks (Map/obj letter → entry) into the repo's file: a pick made here
    wins; a replaced entry moves into history; everything else is kept. The
    revision is bumped only when something changed. */

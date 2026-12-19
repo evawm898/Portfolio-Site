@@ -13313,6 +13313,8 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
     written on request is not evidence of how often she writes it.
   - **The chooser (`#/choose`).** Each variant's own reps and their median, and that median regularised onto her
     system: scaled to the class top, then sheared. **The shear is computed after the scale** (`tan s / k`).
+    **Capitals get their own slant (Eva, Dec 19)**: `slant` is the lowercase stem letters', `capSlant` the capitals'
+    (falling back to the lowercase, told); `slantTarget()` is the one owner.
   - What each variant gets measured on:
     - fit, in her own letter-to-letter spread (diagonals leave slant out);
     - L7 distinguishability within one case, the nearest letter named;
