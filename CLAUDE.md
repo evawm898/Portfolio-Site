@@ -13281,6 +13281,9 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   - Diagonal letters (v w x y z k; capitals A K M N V W X Y Z) report slant flagged LOW CONFIDENCE. They are kept out of
     the overall slant and the "leans" test.
   - Every stroke is assigned its row on its own, by its CENTRE (`rowOf`, the one owner).
+  - **[Dec 19] The zero is where each letter SITS, not the ruled line** (`docs/hand-xheight-reconciliation.md`): her
+    independent 0.89 is the same per-instance letter top read from the ruled line (0.924 here; she floats 0.09 above it,
+    0.815 from where it sits). The catalogue and the chooser print both, labelled; only the first is fitted. Gate S33.
   - A BOTTOM anchor was asked for and NOT adopted: on the page's 3.6-x-height rows it moves a 2-x-height descender
     stroke to the row below, and the y then reads 4.6 tall with no descent (S29, mutant `rows-anchored-at-the-bottom`).
   - The report audits rows instead: the strokes the two anchors disagree on, and the letters not sitting on their own

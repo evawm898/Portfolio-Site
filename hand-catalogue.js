@@ -65,7 +65,10 @@ export const OUTLIER_BODY = 0.1;      // a letter's height 10% off the x-height,
    multiple of it. Until Dec 18 the catalogue used heightsOf().body, the median
    of the high turning points, which sits below the top on any letter with
    several tops: it is printed once beside the letter top, labelled, so the two
-   can be reconciled. */
+   can be reconciled. The same tops read from the RULED LINE (the letter top
+   plus how far the writing floats above the line) are printed beside it too,
+   labelled (Dec 19): an independent pass that measures from the line reads
+   that figure, and the float is its own fact, not part of the letter. */
 export const XH_LETTERS = 'acemnorsuvwxz';
 export const ASC_LETTERS = 'bdfhkl';
 export const DESC_LETTERS = 'gjpqy';
@@ -357,6 +360,11 @@ export function letterEntry(ch, all) {
   e.bodies = allHs.map((h) => h.body);          // the pre-Dec-18 quantity, kept for the one reconciling line
   e.tops = allHs.map((h) => h.top);             // the letter top: the x-height on an x-height letter
   e.depths = allHs.map((h) => h.depth);         // below where it sits: a descender's depth
+  // the same tops read from the RULED LINE (v = 0) instead of from where the letter sits: the top
+  // plus how far the letter floats. Reported beside the letter top, never used for it (Dec 19).
+  e.lineTops = allHs.map((h) => (h.top != null ? h.bottom + h.top : null));
+  e.lineLows = allHs.map((h) => (h.depth != null ? h.depth - h.bottom : null));   // lowest ink below the ruled line
+  e.floats = allHs.map((h) => (h.resting ? h.bottom : null));                      // where it sits, above the line
   e.widths = list.map((i) => widthOf(i.unit));
   // does every instance sit on the baseline it was given? (a stroke given the wrong row sits 3.6 xh off)
   e.sit = RESTS(ch) ? { n: allHs.length, off: allHs.filter((h) => !h.resting || Math.abs(h.bottom) > SIT_TOL).length } : null;
@@ -455,6 +463,11 @@ export function finishCatalogue(letters, inst, records) {
     xhMm: median(pool('topMm', isXh)), xhMmN: pool('topMm', isXh).length,
     xhSpread: xhMeds.length ? { min: xhMeds.reduce((a, b) => (b.median < a.median ? b : a)), max: xhMeds.reduce((a, b) => (b.median > a.median ? b : a)),
       iqr: [quantile(xhMeds.map((x) => x.median), 0.25), quantile(xhMeds.map((x) => x.median), 0.75)] } : null,
+    // the same letters' tops read from the ruled line, and how far they float: the reconciling line only (Dec 19)
+    xhLine: median(pool('lineTops', isXh)), xhLineN: pool('lineTops', isXh).length,
+    float: median(pool('floats', isXh)), floatN: pool('floats', isXh).length,
+    ascLine: median(pool('lineTops', (e) => ASC_LETTERS.includes(e.ch))), ascLineN: pool('lineTops', (e) => ASC_LETTERS.includes(e.ch)).length,
+    descLine: median(pool('lineLows', (e) => DESC_LETTERS.includes(e.ch))), descLineN: pool('lineLows', (e) => DESC_LETTERS.includes(e.ch)).length,
     // the pre-Dec-18 quantity on the same letters, for the reconciling line only
     bodyOld: median(pool('bodies', isXh)), bodyOldN: pool('bodies', isXh).length,
     slant: median(pool('slants', stem)), slantN: pool('slants', stem).length,
@@ -854,6 +867,9 @@ export function heightsText(c) {
     `**${f2(o.xh)} ruled x-heights** (n ${o.xhN}, ${o.xhLetters} letters)${o.xhMm != null ? `, ${f2(o.xhMm)} mm (n ${o.xhMmN})` : ''}.` +
     (o.xhSpread ? ` Across those letters the medians run from ${f2(o.xhSpread.min.median)} (${o.xhSpread.min.ch}, n ${o.xhSpread.min.n}) to ${f2(o.xhSpread.max.median)} (${o.xhSpread.max.ch}, n ${o.xhSpread.max.n}); middle half ${f2(o.xhSpread.iqr[0])}–${f2(o.xhSpread.iqr[1])}.` : '') +
     (o.bodyOld != null ? ` (Before Dec 18 the catalogue read the median of each letter's high turning points instead, which sits below the top on a letter with several tops: ${f2(o.bodyOld)} on the same letters, n ${o.bodyOldN}.)` : ''));
+  if (o.xhLine != null) L.push('', `Read from the RULED LINE instead — the highest ink above the line, which adds how far the writing floats — the same letters read ${f2(o.xhLine)} ruled x-heights (n ${o.xhLineN}), ` +
+    `the ascenders (${ASC_LETTERS.split('').join(' ')}) ${f2(o.ascLine)} (n ${o.ascLineN}), and the descenders' (${DESC_LETTERS.split('').join(' ')}) lowest ink ${f2(o.descLine)} below the line (n ${o.descLineN}). ` +
+    `The x-height letters sit a median ${f2(o.float)} ruled x-heights above the line (n ${o.floatN}): that float, not the letter, is the difference between ${f2(o.xhLine)} and ${f2(o.xh)}.`);
   L.push('', `Slant: the median over the stem letters is ${sgn(o.slant)}° (n ${o.slantN}). Letters with no stem (${DIAGONAL.split('').join(' ')}) are LOW CONFIDENCE — their arms, not a stem, decide the number — and are left out of that median and of the "leans" test.`, '');
   L.push('| letter | n | top × x-height | top, ruled x-heights | top, mm | below the baseline × x-height | slant (n) |', '|---|---|---|---|---|---|---|');
   const order = (e) => (/[a-z]/.test(e.ch) ? 0 : /[A-Z]/.test(e.ch) ? 1 : /[0-9]/.test(e.ch) ? 2 : 3);

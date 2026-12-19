@@ -125,6 +125,12 @@
          is a lift, an exit running right counts as join-ready, capitals are not
          compared with lowercase, the spec merges, keeps history and validates
      S32 the repo's hand-target-hand.json validates
+     S33 the x-height reconciliation (Dec 19): a line of six a's is six letters
+         in the catalogue and the chooser; the x-height is the median of
+         per-instance letter tops (the per-line maximum reads higher); written
+         0.10 above the ruled line, the letter top does not move, the
+         ruled-line reading and the float move by 0.10, and the report names
+         both references
      S29 the measurement check (Dec 18): on the page's own ruled rows at a portrait
          height, every repetition sits on its own baseline (a long descender drawn
          as its own stroke too); the x-height is the letter top; ascender, cap
@@ -337,6 +343,12 @@ function gname(n) {
     .replace(/(advance|spacing) sd ([\d.]+) xh/, (_, w, x) => `${w} sd ${r3(x * GV.spacing)} xh`);
 }
 
+/* A part that THROWS under a mutant is a failed check named after it, not the end of the sweep: a severe
+   mutant (a line pooled into one letter) breaks the catalogue part's premises before its own claims run.
+   A claimed check after the throw is then honestly MISSED. */
+async function guarded(tag, fn) {
+  try { await fn(); } catch (e) { check(`${tag} part threw: ${String(e && e.message).slice(0, 120)}`, false); }
+}
 async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl = here('hand-store.js'), captureUrl = here('hand-capture.js'), progressUrl = here('hand-progress.js'), lessonsUrl = here('hand-lessons.js'), rescoreUrl = here('hand-rescore.js'), deviceUrl = here('hand-device.js'), catalogueUrl = here('hand-catalogue.js')) {
   const S = await import(scoreUrl || here('hand-score.js'));
   GV = S.GOOD_V2 ? Object.fromEntries(Object.keys(S.GOOD_V2).map((k) => [k, S.GOOD[k] / S.GOOD_V2[k]])) : null;
@@ -348,7 +360,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   const RS = await import(rescoreUrl || here('hand-rescore.js'));
   const D = await import(deviceUrl || here('hand-device.js'));
   const I = await import(here('hand-ink.js'));
-  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); partFourteen(S, L); partFifteen(PG); partSixteen(PG); await partSeventeen(ST); partEighteen(S, L, scoreUrl); partNineteen(S, L, RS, PG); partTwenty(S, L, RS); partTwentyOne(S, L, RS); partTwentyTwo(C); partTwentyThree(PG); partTwentyFour(S, L, D, only); partTwentyFive(D); partTwentySix(D, I); partTwentySeven(CAT, S); await partTwentyNine(CAT, S); await partThirty(CAT, C); return; }
+  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); partFourteen(S, L); partFifteen(PG); partSixteen(PG); await partSeventeen(ST); partEighteen(S, L, scoreUrl); partNineteen(S, L, RS, PG); partTwenty(S, L, RS); partTwentyOne(S, L, RS); partTwentyTwo(C); partTwentyThree(PG); partTwentyFour(S, L, D, only); partTwentyFive(D); partTwentySix(D, I); await guarded('S27', () => partTwentySeven(CAT, S)); await guarded('S29', () => partTwentyNine(CAT, S)); await guarded('S30', () => partThirty(CAT, C)); await guarded('S33', () => partThirtyThree(CAT)); return; }
   const surf = surfaceFor(3, 21);
   const sc = (text, reps, opts, kind) => S.scoreAttempt(write(text, reps, surf, opts), surf, { kind: kind || (text.length > 1 ? 'word' : 'letter'), text: opts.label || text });
   const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
@@ -437,6 +449,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   partTwentySeven(CAT, S);
   await partTwentyNine(CAT, S);
   await partThirty(CAT, C);
+  await partThirtyThree(CAT);
 
   // S4: source discipline
   const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
@@ -936,6 +949,55 @@ async function partThirty(CAT, C) {
   check('S32 the repo carries hand-target-hand.json and it validates', repo && CH.validateSpec(repo).length === 0 && repo.version === CH.SPEC_VERSION, repo ? JSON.stringify(CH.validateSpec(repo)) : 'missing or not JSON');
 }
 
+/* S33: the x-height reconciliation (Eva, Dec 19; docs/hand-xheight-reconciliation.md). A line of six a's,
+   six to a ruled row, each a different height (heightSd 0.1), written once on the ruled line and once
+   floating 0.10 x-heights above it. Every expected value is computed from the FIXTURE's own samples (each
+   a is one stroke), never read back from the engine. */
+async function partThirtyThree(CAT) {
+  const CH = await import(NODE_MOD['hand-choose.js'] || here('hand-choose.js'));
+  const { ruledRows } = await import(here('hand-ink.js'));
+  const xh = 9, surf = { xh, baselines: ruledRows(304, xh), left: 6, pxPerMm: 9 / 4, calibrated: true, xHeightMm: 4 };
+  const rows = surf.baselines.length, perRow = 6, reps = perRow * rows, FLOAT = 0.1;
+  const T0 = new Date(2026, 11, 1, 9).getTime();
+  const make = (float) => {
+    const written = { ...surf, baselines: surf.baselines.map((b) => b - float * xh) };   // y down: up the page
+    const specimens = [0, 1, 2].map((d) => ({ id: `xr${float}-${d}`, promptId: 'p-a', text: 'a', reps, createdAt: T0 + d * 86400000, surface: surf,
+      strokes: write('a', reps, written, { perRow, seed: 900 + d, heightSd: 0.1 }) }));
+    // the fixture's own geometry: per instance, its top above the ruled line and where it sits
+    const inst = specimens.flatMap((sp) => sp.strokes.map((st, k) => {
+      const base = surf.baselines[Math.floor(k / perRow)], ys = st.samples.map((q) => q[1]);
+      return { row: `${sp.id}/${Math.floor(k / perRow)}`, line: (base - Math.min(...ys)) / xh, sits: (base - Math.max(...ys)) / xh };
+    }));
+    const rep = CAT.fullReport({ specimens });
+    return { specimens, inst, rep, cat: rep.catalogue, sys: CH.systemOf(CAT.recordsOf({ specimens })) };
+  };
+  const on = make(0), up = make(FLOAT);
+  const total = 3 * reps;
+  const La = (c) => c.letters.find((e) => e.ch === 'a');
+  check(`S33 a line of six a's is six letters: the catalogue and the chooser's system each count every repetition (${total}), not every line (${3 * rows})`,
+    [on, up].every((x) => La(x.cat)?.vs.height?.n === total && x.cat.overall.xhN === total && x.sys.n.xh === total && x.sys.instances === total),
+    [on, up].map((x) => `cat ${La(x.cat)?.vs.height?.n} sys ${x.sys.n.xh}/${x.sys.instances}`).join(' | '));
+  const med = CAT.median;
+  const perInst = med(on.inst.map((i) => i.line - i.sits));
+  const rowsMax = new Map(); for (const i of on.inst) rowsMax.set(i.row, Math.max(rowsMax.get(i.row) ?? -Infinity, i.line - i.sits));
+  const perLine = med([...rowsMax.values()]);
+  check('S33 the x-height is the median of per-instance letter tops, not of each line\'s tallest: catalogue and chooser read the fixture\'s per-instance median within 0.02, and the per-line maximum stands more than 0.05 above it',
+    Math.abs(on.cat.overall.xh - perInst) <= 0.02 && Math.abs(on.sys.xh - perInst) <= 0.02 && perLine - perInst > 0.05,
+    `fixture ${perInst.toFixed(3)} (per-line max ${perLine.toFixed(3)}), catalogue ${on.cat.overall.xh?.toFixed(3)}, chooser ${on.sys.xh?.toFixed(3)}`);
+  const lineUp = med(up.inst.map((i) => i.line)), sitsUp = med(up.inst.map((i) => i.sits));
+  check('S33 written 0.10 above the ruled line, the letter top does not move (under 0.01, catalogue and chooser); the ruled-line reading moves 0.10 ± 0.01 and lands on the fixture\'s own; the float reads 0.10 ± 0.01',
+    Math.abs(up.cat.overall.xh - on.cat.overall.xh) < 0.01 && Math.abs(up.sys.xh - on.sys.xh) < 0.01 &&
+    Math.abs(up.cat.overall.xhLine - on.cat.overall.xhLine - FLOAT) <= 0.01 && Math.abs(up.sys.xhLine - on.sys.xhLine - FLOAT) <= 0.01 &&
+    Math.abs(up.cat.overall.xhLine - lineUp) <= 0.02 && Math.abs(up.cat.overall.float - sitsUp) <= 0.01 && Math.abs(up.sys.float - sitsUp) <= 0.01 && Math.abs(sitsUp - FLOAT) < 1e-9,
+    `top ${on.cat.overall.xh?.toFixed(3)} → ${up.cat.overall.xh?.toFixed(3)} (chooser ${on.sys.xh?.toFixed(3)} → ${up.sys.xh?.toFixed(3)}); from the line ${on.cat.overall.xhLine?.toFixed(3)} → ${up.cat.overall.xhLine?.toFixed(3)} (fixture ${lineUp.toFixed(3)}); float ${up.cat.overall.float?.toFixed(3)} / ${up.sys.float?.toFixed(3)}`);
+  const text = CAT.reportText(up.rep);
+  const o = up.cat.overall;
+  check('S33 the report names both references: the letter top, and the ruled-line reading with the float that separates them',
+    /LETTER TOP/.test(text) && text.includes(`Read from the RULED LINE instead`) && text.includes(`the same letters read ${o.xhLine.toFixed(2)} ruled x-heights (n ${total})`) &&
+    text.includes(`sit a median ${o.float.toFixed(2)} ruled x-heights above the line`) && !/NaN|undefined/.test(text),
+    (text.split('\n').find((l) => /RULED LINE/.test(l)) || 'missing').slice(0, 160));
+}
+
 async function partTwentyNine(CAT, S) {
   const { ruledRows } = await import(here('hand-ink.js'));
   const xh = 9, surf = { xh, baselines: ruledRows(304, xh), left: 6, pxPerMm: 9 / 4, calibrated: true, xHeightMm: 4 };
@@ -1001,7 +1063,7 @@ function partTwentySeven(CAT, S) {
     check('S27 the L6 bake-off letters are kept out of the natural catalogue (no w), and counted', !L(cat, 'w') && cat.bakeoffInstances === 8, `bake-off ${cat.bakeoffInstances}`);
     check('S27 the signature is left out (a mark, not letters)', cat.signature === 1 && !L(cat, 's'), `signature ${cat.signature}`);
     const y = L(cat, 'y');
-    check('S27 a word letter carries its context (y in hymn: after h, before m, medial)', y.instances.every((i) => i.prev === 'h' && i.next === 'm' && i.pos === 'medial'));
+    check('S27 a word letter carries its context (y in hymn: after h, before m, medial)', !!y && y.instances.every((i) => i.prev === 'h' && i.next === 'm' && i.pos === 'medial'));
     const frame = L(cat, 'v').overlay.frames[0], unit = L(cat, 'v').instances[0].unit;
     check('S27 the overlay keeps every raw sample, and a median is drawn over the set built the same way',
       frame.reduce((n, st) => n + st.pts.length, 0) === unit.strokes.reduce((n, st) => n + st.uv.length, 0) && Array.isArray(L(cat, 'v').overlay.median));
@@ -3194,6 +3256,11 @@ const SCORE_MUTANTS = [
   { id: 'capitals-compared-with-lowercase', file: 'hand-choose.js', breaks: ['S31 a capital is compared'], from: "    if (other === ch || caseOf(other) !== caseOf(ch) || other.length !== 1", to: "    if (other === ch || other.length !== 1" },
   { id: 'a-new-pick-forgets-the-old', file: 'hand-choose.js', breaks: ['S31 the same picks again'], from: "const history = cur ? [...(cur.history || []), { variant: curBare.variant, date: curBare.date, params: curBare.params }] : [];", to: "const history = [];" },
   { id: 'the-slope-on-five-reps', file: 'hand-choose.js', breaks: ['S31 scatter\'s slope'], from: "export const SLOPE_MIN = 6;", to: "export const SLOPE_MIN = 5;" },
+  { id: 'a-line-pooled-into-one-letter', file: 'hand-catalogue.js', breaks: ['S33 a line of six', 'S33 the x-height is the median of per-instance'],
+    from: "  const seg = segment(rec.strokes, { xh: rec.surface.xh, baselines: rec.surface.baselines }, d);",
+    to: "  const seg0 = segment(rec.strokes, { xh: rec.surface.xh, baselines: rec.surface.baselines }, d); const byRow = new Map(); for (const r of seg0.reps) { if (!byRow.has(r.row)) byRow.set(r.row, { row: r.row, letters: [{ row: r.row, strokes: [] }] }); byRow.get(r.row).letters[0].strokes.push(...r.letters.flatMap((c) => c.strokes)); } const seg = { reps: [...byRow.values()] };" },
+  { id: 'the-line-reading-is-the-letter-top', file: 'hand-catalogue.js', breaks: ['S33 written 0.10 above'], from: "  e.lineTops = allHs.map((h) => (h.top != null ? h.bottom + h.top : null));", to: "  e.lineTops = allHs.map((h) => h.top);" },
+  { id: 'the-chooser-reads-from-the-ruled-line', file: 'hand-choose.js', breaks: ['S33 written 0.10 above'], from: "perLetter.set(ch, { tops: hs.map((h) => h.top),", to: "perLetter.set(ch, { tops: hs.map((h) => (h.top != null ? h.bottom + h.top : null))," },
   { id: 'the-catalogue-pools-the-variants', file: 'hand-catalogue.js', breaks: ['S30 the catalogue keeps', 'S31 the system is measured'], from: "(rec.variant ? variants : rec.bakeoff ? bake : natural).push(i);", to: "(rec.bakeoff ? bake : natural).push(i);" },
   { id: 'a-declaration-ignored', file: 'hand-variants.js', breaks: ['S30 "a has only one form"'], from: "  else if (declared === 1) next = null;\n", to: "" },
   { id: 'capitals-before-lowercase', file: 'hand-variants.js', breaks: ['S30 lowercase before capitals', 'S30 the queue starts at a'], from: "'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')", to: "'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'.split('')" },
