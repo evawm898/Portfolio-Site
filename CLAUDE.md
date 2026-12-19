@@ -13092,6 +13092,16 @@ pen reports (`getCoalescedEvents()` on every pointermove; `getPredictedEvents()`
 raw polyline — `moveTo` the first sample, `lineTo` every other, round join and cap, ONE constant width (the pen's
 0.5 mm, never pressure or speed). No curve, no simplification, no snapping. Pen only; touch is ignored (palm
 rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before touching capture or rendering.
+- **NAVIGATION (Dec 19; read `docs/hand-navigation.md` before touching `route()`, `renderHome`, `hand-nav.js`, a `data-up`
+  link or `chooserProgress`).** Home (`#/`) is today's practice (next drill, streak against the target, ONE start
+  button) and then every other route in four labelled groups (practice, review, decisions, technical); the lessons
+  list is `#/lessons`. Every back link is an UP link (`data-up`) to its parent: `hand-nav.js` keeps the document's
+  history entries as a stack (index in `history.state`, hashes in sessionStorage) and goes BACK when the parent is an
+  earlier entry, REPLACES otherwise; code moves after an action (scoring → review, saving, the selects) replace
+  (`goTo(…, { replace: true })`), never `location.hash =`. The chooser shows `chooserProgress()` (n of 26 per case,
+  the next undecided letter one tap away) on home and at its top, and opened bare resumes there. /hand installs as its
+  OWN app: `hand.webmanifest` (start_url / scope `/hand`, name Hand), held by `OWN_APP` in `tools/pwa/apply-head.mjs`.
+  A new route needs a menu entry or a parent's link, an up link, and P34's route list. Gate S34 / P34.
 - **Scoring is self-consistency, no target** (`hand-score.js`, pure, runs in Node): slant spread, x-height spread,
   baseline drift, shape scatter (order-invariant mean pairwise distance, ±15° rotation), spacing rhythm (multi-letter
   only), construction consistency; one `exp` curve maps each to 0–100 with its "good" value at 80. Analysis resamples a
@@ -13877,3 +13887,5 @@ argument) it imports, never copies.
 - **Safe areas are additive** (`calc(18px + env(safe-area-inset-top))`), so a desktop browser, where the insets are 0, resolves to the old
   value; a new fixed panel or bar needs the same. `tools/pwa/shoot.mjs` photographs it with the clock/home-indicator bands drawn on.
 - Colours and type are DESIGN.md's (ground `#060707`, Fraunces + IBM Plex Mono); Playfair Display and Space Mono are retired there.
+- **`/hand` is its own app** (`hand.webmanifest`, start_url and scope `/hand`, title Hand): `OWN_APP` in `tools/pwa/apply-head.mjs` is the one
+  table of pages with their own manifest; `--check` and verify-pwa (A10–A13) hold it.

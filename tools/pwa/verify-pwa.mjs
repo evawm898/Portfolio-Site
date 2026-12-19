@@ -44,6 +44,12 @@ const at = pngInfo('icons/apple-touch-icon.png'); ok(at.w === 180 && at.h === 18
 const toml = read('netlify.toml');
 ok(/for = "\/manifest\.webmanifest"[\s\S]*?Content-Type = "application\/manifest\+json/.test(toml), 'A7 netlify.toml serves the manifest as application/manifest+json');
 ok(/for = "\/sw\.js"[\s\S]*?Cache-Control = "no-cache"/.test(toml), 'A8 /sw.js is served no-cache');
+/* /hand installs as its own app (docs/hand-navigation.md): start_url and scope the page, its own name, the site's icons */
+const hman = JSON.parse(read('hand.webmanifest'));
+ok(hman.name === 'Hand' && hman.short_name === 'Hand' && hman.id === '/hand' && hman.start_url === '/hand' && hman.scope === '/hand' && hman.display === 'standalone', 'A10 hand.webmanifest: name Hand, id / start_url / scope /hand, standalone');
+ok(hman.background_color.toLowerCase() === ground && hman.theme_color.toLowerCase() === ground && JSON.stringify(hman.icons) === JSON.stringify(man.icons), 'A11 hand.webmanifest: DESIGN.md ground, the site manifest\'s own icons');
+ok(/for = "\/hand\.webmanifest"[\s\S]*?Content-Type = "application\/manifest\+json/.test(toml), 'A12 netlify.toml serves hand.webmanifest as application/manifest+json');
+ok(/<link rel="manifest" href="\/hand\.webmanifest">/.test(read('hand.html')) && /apple-mobile-web-app-title" content="Hand"/.test(read('hand.html')) && /apple-mobile-web-app-capable" content="yes"/.test(read('hand.html')), 'A13 hand.html links its own manifest, is titled Hand and declares itself standalone-capable');
 
 /* ---------- B ---------- */
 try { const o = execFileSync('node', ['tools/pwa/apply-head.mjs', '--check'], { cwd: REPO, encoding: 'utf8' }); ok(true, 'B1 ' + o.trim().split('\n').pop()); }

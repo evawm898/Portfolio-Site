@@ -14,10 +14,10 @@
 
    THE TAGS. Per page (see PAGE_KIND for the three kinds):
      viewport            existing content kept, `viewport-fit=cover` added if absent
-     manifest            <link rel="manifest" href="/manifest.webmanifest">
+     manifest            <link rel="manifest" href="/manifest.webmanifest">  (a page in OWN_APP: its own manifest)
      apple-touch-icon    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">  (REPLACES a page's old link)
      apple-mobile-web-app-capable / mobile-web-app-capable   yes
-     apple-mobile-web-app-title   EM
+     apple-mobile-web-app-title   EM  (a page in OWN_APP: its own name)
      apple-mobile-web-app-status-bar-style   black-translucent (dark pages) | default (light pages)
      theme-color         the page's own ground: DESIGN.md's ground; the Light set's paper on a light page; an artwork
                          surface's own hex. A theme-color the page ALREADY carries is kept as it is.
@@ -73,6 +73,12 @@ const T = { viewport: META('viewport'), robots: META('robots'), theme: META('the
   bar: META('apple-mobile-web-app-status-bar-style'), manifest: LINK('manifest'), touch: LINK('apple-touch-icon(?:-precomposed)?'),
   pwa: /<script\b[^>]*\bsrc\s*=\s*["']\/pwa\.js["'][^>]*>\s*<\/script>/gi };
 
+/* Pages that install as an app of their own (docs/hand-navigation.md): their own manifest (start_url and scope the
+   page itself, so a Home Screen icon opens the page and not the site) and their own Home Screen name. */
+export const OWN_APP = { 'hand.html': { manifest: '/hand.webmanifest', title: 'Hand' } };
+const manifestFor = (rel) => (OWN_APP[rel] ? OWN_APP[rel].manifest : '/manifest.webmanifest');
+const titleFor = (rel) => (OWN_APP[rel] ? OWN_APP[rel].title : 'EM');
+
 export function wanted(rel) {
   const light = pageKind(rel) === 'light';
   return { bar: light ? 'default' : 'black-translucent', theme: themeFor(rel) };
@@ -96,7 +102,7 @@ export function transform(rel, html) {
 
   // 2. replace-in-place tags: the first live one is rewritten, duplicates removed.
   const wantTag = {
-    manifest: '<link rel="manifest" href="/manifest.webmanifest">',
+    manifest: `<link rel="manifest" href="${manifestFor(rel)}">`,
     touch: '<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">',
   };
   const meta = (n, c) => `<meta name="${n}" content="${c}">`;
@@ -111,7 +117,7 @@ export function transform(rel, html) {
   fix('touch', wantTag.touch);
   fix('capable', meta('apple-mobile-web-app-capable', 'yes'), { keepExisting: true });
   fix('mcapable', meta('mobile-web-app-capable', 'yes'), { keepExisting: true });
-  fix('title', meta('apple-mobile-web-app-title', 'EM'), { keepExisting: true });
+  fix('title', meta('apple-mobile-web-app-title', titleFor(rel)), { keepExisting: !OWN_APP[rel] });
   fix('bar', meta('apple-mobile-web-app-status-bar-style', w.bar), { keepExisting: true });
   fix('theme', meta('theme-color', w.theme), { keepExisting: true });
 
@@ -148,11 +154,11 @@ export function conformance(rel, html) {
   const bad = [], w = wanted(rel);
   const one = (key, label, test) => { const f = tags(html, T[key]); if (f.length !== 1) bad.push(`${label}: ${f.length} (want exactly 1)`); else if (test && !test(f[0].text)) bad.push(`${label}: wrong — ${f[0].text}`); };
   one('viewport', 'viewport', t => /viewport-fit\s*=\s*cover/.test(attr(t, 'content') || ''));
-  one('manifest', 'manifest', t => attr(t, 'href') === '/manifest.webmanifest');
+  one('manifest', 'manifest', t => attr(t, 'href') === manifestFor(rel));
   one('touch', 'apple-touch-icon', t => attr(t, 'href') === '/icons/apple-touch-icon.png');
   one('capable', 'apple-mobile-web-app-capable', t => attr(t, 'content') === 'yes');
   one('mcapable', 'mobile-web-app-capable', t => attr(t, 'content') === 'yes');
-  one('title', 'apple-mobile-web-app-title', t => attr(t, 'content') === 'EM');
+  one('title', 'apple-mobile-web-app-title', t => attr(t, 'content') === titleFor(rel));
   one('bar', 'status-bar-style', t => attr(t, 'content') === w.bar);
   one('theme', 'theme-color', t => /^#[0-9a-f]{6}$/i.test(attr(t, 'content') || '') && (pageKind(rel) === 'light' ? attr(t, 'content').toLowerCase() === w.theme : true));
   one('pwa', 'pwa.js');

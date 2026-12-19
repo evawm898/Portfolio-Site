@@ -17,6 +17,13 @@
     Content-Type = "application/manifest+json; charset=utf-8"
     Cache-Control = "public, max-age=0, must-revalidate"
 
+# /hand installs as its own app (docs/hand-navigation.md): its own manifest, same media type.
+[[headers]]
+  for = "/hand.webmanifest"
+  [headers.values]
+    Content-Type = "application/manifest+json; charset=utf-8"
+    Cache-Control = "public, max-age=0, must-revalidate"
+
 [[headers]]
   for = "/sw.js"
   [headers.values]

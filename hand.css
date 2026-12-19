@@ -38,11 +38,40 @@ h2 { font-size: 20px; margin: 28px 0 8px; }
 .hd-eyebrow { font-size: 11px; letter-spacing: .22em; text-transform: uppercase; color: var(--hd-petrol); }
 .hd-eyebrow--case { text-transform: none; letter-spacing: .08em; }
 .hd-sub { margin: 0; color: var(--hd-dim); font-size: 12px; line-height: 1.6; }
-.hd-back { color: var(--hd-dim); text-decoration: none; font-size: 12px; display: inline-block; margin-bottom: 10px; }
+/* an up link is a control, and on a phone in standalone mode it is the only way back: a 44 px target */
+.hd-back { color: var(--hd-dim); text-decoration: none; font-size: 12px; display: inline-flex; align-items: center; min-height: 44px; margin: -12px 0 -2px; }
 .hd-back:hover { color: var(--hd-ink); }
 .hd-sep { color: var(--color-faint); margin: 0 8px; }
-.hd-foot { margin-top: 32px; font-size: 12px; }
-.hd-foot a { text-decoration: none; }
+
+/* home (docs/hand-navigation.md): the practice block, then the rest by purpose */
+.hd-header--home { margin-bottom: 18px; }
+.hd-practice { border: 1px solid var(--hd-strong); background: var(--color-raised); padding: 14px 16px 16px; margin: 0 0 26px; }
+.hd-practice-h { margin: 0 0 4px; font-size: 18px; }
+.hd-practice .hd-today { margin: 0 0 6px; }
+.hd-practice .hd-trend { margin: 0 0 12px; }
+.hd-btn.hd-start { display: flex; width: 100%; box-sizing: border-box; min-height: 52px; font-size: 15px; }
+.hd-practice #resumeLine { margin: 12px 0 0; }
+.hd-menu-h { font-family: var(--type-mono); font-size: 11px; font-weight: 400; letter-spacing: .22em; text-transform: uppercase; color: var(--hd-petrol); margin: 22px 0 6px; }
+.hd-menu ul { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--hd-line); }
+.hd-menu li { border-bottom: 1px solid var(--hd-line); }
+.hd-menu li[hidden] { display: none; }
+.hd-menu-a { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 14px; min-height: 48px; box-sizing: border-box; padding: 13px 4px; color: var(--hd-ink); text-decoration: none; }
+.hd-menu-a + .hd-menu-a { border-top: 1px solid var(--hd-line); }
+a.hd-menu-a:hover { background: var(--color-raised); }
+.hd-menu-name { font-family: var(--type-serif); font-size: 17px; font-weight: 500; }
+.hd-menu-state { color: var(--hd-dim); font-size: 12px; text-align: right; }
+.hd-menu-a--next { padding-left: 18px; }
+.hd-menu-a--next .hd-menu-name { font-family: var(--type-mono); font-size: 13px; font-weight: 400; color: var(--hd-petrol); }
+.hd-site-link { margin: 30px 0 0; font-size: 12px; }
+.hd-site-link a { color: var(--hd-dim); text-decoration: none; display: inline-flex; align-items: center; min-height: 44px; }
+/* launched from the Home Screen, /hand is the app: the one link that leaves it goes */
+@media (display-mode: standalone) { .hd-site-link { display: none; } }
+.hd-choose-progress { margin: 4px 0 14px; font-size: 13px; color: var(--hd-ink); }
+.hd-choose-progress b { font-weight: 500; display: block; margin-bottom: 8px; }
+.hd-choose-next { display: flex; flex-wrap: wrap; gap: 8px; }
+.hd-choose-next .hd-btn { gap: 10px; }
+.hd-choose-next .hd-menu-name { font-size: 13px; }
+.hd-choose-next .hd-menu-state { color: var(--hd-dim); font-size: 11px; }
 
 .hd-notice {
   display: flex; gap: 16px; align-items: center; justify-content: space-between; flex-wrap: wrap;
@@ -172,7 +201,6 @@ html.hd-split .hd-surface {
 .hd-hint[hidden] { display: none; }
 .hd-notice--plain { display: block; color: var(--hd-ink); }
 .hd-today { color: var(--hd-ink); font-size: 13px; }
-.hd-today a { text-decoration: none; display: block; box-sizing: border-box; min-height: 44px; padding: 14px 0; } /* a whole-line link is a control, not inline text: a 44 px target (site-mobile M3) */
 .hd-btn--off { color: var(--hd-dim); cursor: default; }
 
 /* ------------------------------------------------------------ feedback */

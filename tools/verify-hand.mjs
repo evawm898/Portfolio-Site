@@ -131,6 +131,11 @@
          0.10 above the ruled line, the letter top does not move, the
          ruled-line reading and the float move by 0.10, and the report names
          both references
+     S34 navigation (docs/hand-navigation.md): an up link goes back when its
+         parent is an earlier history entry and replaces otherwise; a link after
+         going back drops the forward entries; the chooser's progress counts
+         picks per case, names the next undecided letter and where one tap takes
+         it (its capture when nothing is captured), and the first choosable one
      S29 the measurement check (Dec 18): on the page's own ruled rows at a portrait
          height, every repetition sits on its own baseline (a long descender drawn
          as its own stroke too); the x-height is the letter top; ascender, cap
@@ -255,6 +260,13 @@
          regularised median drawn, nothing picked until she picks, a pick lands
          in settings and in the downloaded spec; the coverage report is there;
          nothing scrolls sideways at 390 px
+     P34 navigation, at the Duo's inner screen sideways and outer screen upright:
+         home's first screen is today's practice with a 44 px start button; the
+         rest in four labelled groups; every route reachable by visible links;
+         from every route the up link leads home; the in-app back and the browser
+         back agree; scoring replaces the drill, so back from a review is the
+         lesson; the chooser says where it stands, one tap to the next undecided
+         letter, and opened bare resumes there
      P17 L7's pairs on the page: an rn drill then an m drill; m's review reads
          itself against the rn (distinct); an rn drill written as m reads as the
          same shape, said plainly
@@ -360,7 +372,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   const RS = await import(rescoreUrl || here('hand-rescore.js'));
   const D = await import(deviceUrl || here('hand-device.js'));
   const I = await import(here('hand-ink.js'));
-  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); partFourteen(S, L); partFifteen(PG); partSixteen(PG); await partSeventeen(ST); partEighteen(S, L, scoreUrl); partNineteen(S, L, RS, PG); partTwenty(S, L, RS); partTwentyOne(S, L, RS); partTwentyTwo(C); partTwentyThree(PG); partTwentyFour(S, L, D, only); partTwentyFive(D); partTwentySix(D, I); await guarded('S27', () => partTwentySeven(CAT, S)); await guarded('S29', () => partTwentyNine(CAT, S)); await guarded('S30', () => partThirty(CAT, C)); await guarded('S33', () => partThirtyThree(CAT)); return; }
+  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); partFourteen(S, L); partFifteen(PG); partSixteen(PG); await partSeventeen(ST); partEighteen(S, L, scoreUrl); partNineteen(S, L, RS, PG); partTwenty(S, L, RS); partTwentyOne(S, L, RS); partTwentyTwo(C); partTwentyThree(PG); partTwentyFour(S, L, D, only); partTwentyFive(D); partTwentySix(D, I); await guarded('S27', () => partTwentySeven(CAT, S)); await guarded('S29', () => partTwentyNine(CAT, S)); await guarded('S30', () => partThirty(CAT, C)); await guarded('S33', () => partThirtyThree(CAT)); await guarded('S34', () => partThirtyFour()); return; }
   const surf = surfaceFor(3, 21);
   const sc = (text, reps, opts, kind) => S.scoreAttempt(write(text, reps, surf, opts), surf, { kind: kind || (text.length > 1 ? 'word' : 'letter'), text: opts.label || text });
   const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
@@ -450,6 +462,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   await partTwentyNine(CAT, S);
   await partThirty(CAT, C);
   await partThirtyThree(CAT);
+  await partThirtyFour();
 
   // S4: source discipline
   const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
@@ -953,6 +966,43 @@ async function partThirty(CAT, C) {
    six to a ruled row, each a different height (heightSd 0.1), written once on the ruled line and once
    floating 0.10 x-heights above it. Every expected value is computed from the FIXTURE's own samples (each
    a is one stroke), never read back from the engine. */
+/* S34: navigation (docs/hand-navigation.md). The up link's history step and the
+   stack it reads (hand-nav.js), and the chooser as a resumable task
+   (chooserProgress in hand-choose.js). Every expected value is written down here. */
+async function partThirtyFour() {
+  const N = await import(NODE_MOD['hand-nav.js'] || here('hand-nav.js'));
+  const CH = await import(NODE_MOD['hand-choose.js'] || here('hand-choose.js'));
+  // the stack a visit builds: home → lessons → L2 → drill, then scoring replaces the drill with its review
+  let nav = { stack: [], i: -1 };
+  for (const h of ['', '#/lessons', '#/lesson/L2', '#/drill/L2/n']) nav = N.recordEntry(nav, h, 'push');
+  nav = N.recordEntry(nav, '#/review/x1', 'replace');
+  check('S34 the stack after home → lessons → L2 → drill, scoring replacing the drill with its review',
+    JSON.stringify(nav) === JSON.stringify({ stack: ['#/', '#/lessons', '#/lesson/L2', '#/review/x1'], i: 3 }), JSON.stringify(nav));
+  const up = N.upStep(nav.stack, nav.i, '#/lesson/L2');
+  check('S34 an up link to a parent that is an earlier entry goes back to it (history.go), never pushes',
+    up.go === -1 && N.upStep(nav.stack, nav.i, '#/').go === -3 && N.upStep(nav.stack, 1, '').go === -1, JSON.stringify(up));
+  const deep = N.upStep(['#/choose/e'], 0, '#/');
+  check('S34 an up link whose parent is not behind it (a deep link, a launch from the icon) replaces the current entry',
+    deep.replace === '#/' && deep.go === undefined && N.upStep(nav.stack, 1, '#/lesson/L2').replace === '#/lesson/L2', JSON.stringify(deep));
+  let back = N.recordEntry(nav, '#/lessons', 'pop', 1);
+  back = N.recordEntry(back, '#/lesson/L3', 'push');
+  check('S34 going back then following a link drops the forward entries; a pop takes the entry\'s own index',
+    JSON.stringify(back) === JSON.stringify({ stack: ['#/', '#/lessons', '#/lesson/L3'], i: 2 }), JSON.stringify(back));
+  check('S34 a hole left by a pop is never taken for home', N.upStep([, '#/x'], 1, '#/').replace === '#/', JSON.stringify(N.upStep([, '#/x'], 1, '#/')));
+  // the chooser's progress: picks per case, the next undecided letter, where one tap takes it
+  const V = await import(NODE_MOD['hand-variants.js'] || here('hand-variants.js'));
+  const sp = (ch, v) => ({ id: `${ch}${v}`, promptId: V.variantPromptId(ch, v), set: V.VARIANT_SET, text: ch, variant: v });
+  const picks = { a: { variant: 'A' }, b: { variant: 'B' }, c: { variant: 'A' }, A: { variant: 'A' } };
+  const p1 = CH.chooserProgress([sp('d', 'A'), sp('d', 'B'), sp('f', 'A')], picks);
+  check('S34 the chooser\'s progress: 3 of 26 lowercase decided, 1 of 26 capitals; next undecided d, which has variants, one tap to #/choose/d',
+    p1.lower.decided === 3 && p1.lower.total === 26 && p1.upper.decided === 1 && p1.upper.total === 26 && p1.next === 'd' && p1.nextHasVariants && p1.nextHref === '#/choose/d' && p1.nextReady === 'd', JSON.stringify(p1));
+  const p2 = CH.chooserProgress([sp('f', 'A')], picks);
+  check('S34 a next letter with no variant captured goes to its capture (#/variants/<its A>), and the first letter that CAN be chosen is offered (f)',
+    p2.next === 'd' && !p2.nextHasVariants && p2.nextHref === `#/variants/${V.variantPromptId('d', 'A')}` && p2.nextReady === 'f', JSON.stringify(p2));
+  const all = Object.fromEntries(V.VARIANT_LETTERS.map((ch) => [ch, { variant: 'A' }]));
+  const p3 = CH.chooserProgress([], all);
+  check('S34 every letter picked: 26 and 26 decided, nothing next', p3.decided === 52 && p3.next === null && p3.nextHref === null && p3.nextReady === null, JSON.stringify(p3));
+}
 async function partThirtyThree(CAT) {
   const CH = await import(NODE_MOD['hand-choose.js'] || here('hand-choose.js'));
   const { ruledRows } = await import(here('hand-ink.js'));
@@ -1933,11 +1983,11 @@ async function writeFixture(page, cdp, text, reps, opts) {
 async function partTwo(overrides = {}, only = null) {
   const want = (id) => !only || only.some((o) => id.startsWith(o));
   await browserRun(overrides, { body: async ({ page, base, cdp, errors }) => {
-    await page.goto(`${base}/hand.html`);
+    await page.goto(`${base}/hand.html#/lessons`);
     await page.waitForSelector('#lessonList li');
     if (want('P0')) {
       const n = await page.locator('#lessonList li').count();
-      check('P0 the page loads with the ten lessons listed', n === 10, `${n} lessons`);
+      check('P0 the page loads, and /hand#/lessons lists the ten lessons', n === 10, `${n} lessons`);
     }
 
     await page.goto(`${base}/hand.html#/drill/L1/l`);
@@ -2469,6 +2519,134 @@ async function partTwo(overrides = {}, only = null) {
     }
   }
 
+  if (want('P34')) {
+    /* Navigation (docs/hand-navigation.md), on the Duo's two layouts: the inner screen sideways and the outer
+       screen upright. Every route reachable from home by visible links (no typed URL); home's first screen is
+       the practice block with its start button; every route's up link chain reaches home; the in-app back and
+       the browser back agree (no growth, no return to the page left); a review's browser back skips the emptied
+       drill; the chooser says where it stands and resumes at the next undecided letter. */
+    const ROUTE_HEADS = ['lessons', 'lesson', 'drill', 'capture', 'capture/<id>', 'variants', 'variants/<id>', 'choose', 'progress', 'catalogue', 'calibrate', 'settings', 'settings/data', 'diag'];
+    const headOf = (h) => { const [a, b] = (h || '#/').slice(2).split('/'); if (!a) return 'home'; if ((a === 'capture' || a === 'variants') && b) return `${a}/<id>`; if (a === 'settings' && b === 'data') return 'settings/data'; return a; };
+    for (const [tag, vp, dsf] of [['inner, sideways', { width: 890, height: 626 }, 1], ['outer, upright', { width: 466, height: 678 }, 3]]) {
+      await browserRun(overrides, { touch: true, viewport: vp, body: async ({ page, base, cdp, errors }) => {
+        await cdp.send('Emulation.setDeviceMetricsOverride', { mobile: true, width: vp.width, height: vp.height, deviceScaleFactor: dsf, screenWidth: vp.width, screenHeight: vp.height });
+        // a tap or click on something a mutant removed must fail a check, never abort the run
+        const tap = (sel) => page.tap(sel, { timeout: 4000 }).catch(() => {});
+        const click = (sel) => page.click(sel, { timeout: 4000 }).catch(() => {});
+        const links = () => page.evaluate(() => [...document.querySelectorAll('.hd-view:not([hidden]) a[href^="#/"]')]
+          .filter((a) => { const r = a.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(a).visibility !== 'hidden'; }).map((a) => a.getAttribute('href')));
+        await page.goto(`${base}/hand.html`);
+        await page.waitForFunction(() => window.__hand && document.getElementById('menuVariants').textContent.length > 0, null, { timeout: 8000 }).catch(() => {});
+        // home's first screen
+        const first = await page.evaluate(() => {
+          const r = (id) => document.getElementById(id).getBoundingClientRect();
+          const prac = r('practice'), start = r('startWriting');
+          return { pracTop: prac.top, startBottom: start.bottom, startH: start.height, vh: innerHeight, start: document.getElementById('startWriting').getAttribute('href'), today: document.getElementById('todayLine').textContent, streak: document.getElementById('streakLine').textContent,
+            groups: [...document.querySelectorAll('#homeMenu .hd-menu-h')].map((h) => h.textContent) };
+        });
+        check(`P34 home's first screen is today's practice: the next drill, the streak against the target, and the start button whole on screen and 44 px or taller (${tag})`,
+          first.startBottom <= first.vh && first.startH >= 44 && /^#\/drill\//.test(first.start) && /next, /.test(first.today) && /today \d+ of \d+/.test(first.streak), JSON.stringify(first));
+        check(`P34 below it, the rest in four labelled groups: practice, review, decisions, technical (${tag})`, first.groups.join() === 'practice,review,decisions,technical', first.groups.join());
+        // every route reachable by visible links from home (no typed URL)
+        const seen = new Set(['home']), queue = [['#/', 0]], visited = new Set(['#/']);
+        while (queue.length) {
+          const [h, d] = queue.shift();
+          if (d > 3) continue;
+          await page.evaluate((x) => { location.hash = x; }, h);
+          await page.waitForTimeout(h.startsWith('#/catalogue') || h.startsWith('#/choose') ? 600 : 150);
+          for (const l of await links()) {
+            seen.add(headOf(l));
+            if (!visited.has(l) && !/^#\/(drill|capture\/|variants\/|review)/.test(l) && visited.size < 40) { visited.add(l); queue.push([l, d + 1]); }
+          }
+        }
+        const missing = ROUTE_HEADS.filter((r) => !seen.has(r));
+        check(`P34 every route is reachable from home by visible links, no typed URL (${tag})`, missing.length === 0, missing.length ? `not reached: ${missing.join(', ')}` : [...seen].join(', '));
+        // up from every route reaches home, one visible up link at a time
+        const chains = [];
+        for (const start of ['#/lessons', '#/lesson/L2', '#/drill/L2/n', '#/capture', '#/capture/lower-61', '#/variants', '#/variants/variants-61-A', '#/choose', '#/progress', '#/catalogue', '#/calibrate', '#/settings', '#/settings/data', '#/diag']) {
+          await page.goto(`${base}/hand.html${start}`);
+          await page.waitForTimeout(250);
+          const chain = [start];
+          for (let k = 0; k < 5; k++) {
+            const h = await page.evaluate(() => location.hash || '#/');
+            if (h === '#/') break;
+            const up = await page.evaluate(() => { const a = document.querySelector('.hd-view:not([hidden]) a[data-up]'); if (!a) return null; const r = a.getBoundingClientRect(); return { href: a.getAttribute('href'), h: r.height, x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+            if (!up) { chain.push('NO UP LINK'); break; }
+            if (up.h < 40) chain.push(`(up link ${Math.round(up.h)} px tall)`);
+            await tap(`.hd-view:not([hidden]) a[data-up]`);
+            await page.waitForTimeout(200);
+            chain.push(await page.evaluate(() => location.hash || '#/'));
+          }
+          chains.push(chain);
+        }
+        const bad = chains.filter((c) => c[c.length - 1] !== '#/' || c.some((x) => /^\(|NO UP/.test(x)) || c.length > 5);
+        check(`P34 from every route, the up link (40 px or taller) leads home in at most four steps (${tag})`, bad.length === 0, (bad.length ? bad : chains.slice(0, 4)).map((c) => c.join(' → ')).join(' | '));
+        // the in-app back and the browser back agree
+        await page.goto(`${base}/hand.html#/`);
+        await page.waitForTimeout(200);
+        const len0 = await page.evaluate(() => history.length);
+        await tap('#homeMenu a[href="#/choose"]'); await page.waitForTimeout(400);
+        await tap('.hd-view:not([hidden]) a[data-up]'); await page.waitForTimeout(250);
+        const afterUp = await page.evaluate(() => ({ h: location.hash || '#/', len: history.length }));
+        await page.goBack().catch(() => {}); await page.waitForTimeout(250);
+        const afterBack = await page.evaluate(() => location.hash || '#/');
+        check(`P34 home → chooser → its up link goes back (history does not grow), and browser back from home does not return to the chooser (${tag})`,
+          afterUp.h === '#/' && afterUp.len === len0 + 1 && afterBack !== '#/choose', JSON.stringify({ len0, afterUp, afterBack }));
+        // a review's browser back skips the emptied drill
+        await page.goto(`${base}/hand.html#/`);
+        await page.waitForTimeout(200);
+        await tap('#homeMenu a[href="#/lessons"]'); await page.waitForTimeout(200);
+        await tap('a[href="#/lesson/L1"]'); await page.waitForTimeout(200);
+        await tap('#drillList a[href="#/drill/L1/l"]');
+        await page.waitForFunction(() => window.__hand && __hand.surface && __hand.surface.css.w > 0 && location.hash === '#/drill/L1/l', null, { timeout: 8000 }).catch(() => {});
+        await page.waitForTimeout(150);
+        await writeFixture(page, cdp, 'l', 6, { perRow: 6, seed: 34 });
+        await page.waitForFunction(() => !document.getElementById('btnScore').disabled, null, { timeout: 5000 }).catch(() => {});
+        await click('#btnScore');
+        await page.waitForFunction(() => location.hash.startsWith('#/review/') && __hand.feedback().result, null, { timeout: 15000 }).catch(() => {});
+        const atReview = await page.evaluate(() => location.hash);
+        await page.goBack().catch(() => {}); await page.waitForTimeout(300);
+        const fromReview = await page.evaluate(() => location.hash || '#/');
+        await page.goForward().catch(() => {}); await page.waitForTimeout(300);
+        await page.waitForFunction(() => location.hash.startsWith('#/review/') && __hand.feedback().rendered, null, { timeout: 8000 }).catch(() => {});
+        await tap('#fbBack'); await page.waitForTimeout(300);
+        const upFromReview = await page.evaluate(() => location.hash || '#/');
+        await page.goBack().catch(() => {}); await page.waitForTimeout(300);
+        const backFromLesson = await page.evaluate(() => location.hash || '#/');
+        check(`P34 scoring REPLACES the drill: browser back from the review goes to the lesson, not to the emptied surface; the review's up link goes to the lesson, and browser back from there to the lessons (${tag})`,
+          /^#\/review\//.test(atReview) && fromReview === '#/lesson/L1' && upFromReview === '#/lesson/L1' && backFromLesson === '#/lessons', JSON.stringify({ atReview, fromReview, upFromReview, backFromLesson }));
+        // the chooser as a resumable task: three picks seeded, variants for d and e
+        const surf = { ...surfaceFor(3, 21), pxPerMm: 5.2 };
+        let t0 = new Date(2026, 11, 12, 9).getTime();
+        const seed = (ch, v, sd) => ({ id: `p34-${ch}${v}`, promptId: `variants-${ch.codePointAt(0).toString(16)}-${v}`, set: 'variants', text: ch, variant: v, repsAsked: 6, createdAt: (t0 += 3600e3),
+          surface: { ...surf, cssWidth: 900, cssHeight: 700 }, strokes: write(ch, 6, surf, { perRow: 6, shapeSd: 0.01, seed: sd }).map((st) => ({ pointerType: 'pen', samples: st.samples })) });
+        await page.evaluate((items) => new Promise((res) => {
+          const r = indexedDB.open('em-hand');
+          r.onsuccess = () => { const t = r.result.transaction('specimens', 'readwrite'); for (const x of items) t.objectStore('specimens').put(x); t.oncomplete = res; };
+        }), [seed('d', 'A', 341), seed('e', 'A', 342)]);
+        await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('hand.settings.v1') || '{}'); s.targetPicks = { a: { letter: 'a', variant: 'A' }, b: { letter: 'b', variant: 'A' }, c: { letter: 'c', variant: 'B' } }; localStorage.setItem('hand.settings.v1', JSON.stringify(s)); });
+        await page.goto(`${base}/hand.html#/`);
+        await page.reload();
+        await page.waitForFunction(() => /lowercase decided/.test(document.getElementById('menuChoose').textContent), null, { timeout: 8000 }).catch(() => {});
+        const homeChoose = await page.evaluate(() => ({ line: document.getElementById('menuChoose').textContent, next: [...document.querySelectorAll('#menuChooseNextRow a')].map((a) => [a.getAttribute('href'), a.textContent]) }));
+        await tap('#menuChooseNextRow a[data-next-letter]');
+        await page.waitForFunction(() => document.querySelectorAll('.hd-choose-card').length >= 1 && /lowercase decided/.test(document.getElementById('chooseProgress').textContent), null, { timeout: 60000 }).catch(() => {});
+        const atChoose = await page.evaluate(() => ({ h: location.hash, line: document.getElementById('chooseProgress').textContent, letter: document.getElementById('chooseLetter').value }));
+        await click('.hd-choose-card input[name="pick"]');
+        await page.waitForFunction(() => __hand.settings().targetPicks && __hand.settings().targetPicks.d && /4 of 26/.test(document.getElementById('chooseProgress').textContent), null, { timeout: 30000 }).catch(() => {});
+        const afterPick = await page.evaluate(() => ({ line: document.getElementById('chooseProgress').textContent, next: document.querySelector('#chooseProgress a[data-next-letter]') && document.querySelector('#chooseProgress a[data-next-letter]').getAttribute('href') }));
+        await page.goto(`${base}/hand.html#/choose`);
+        await page.waitForFunction(() => document.querySelectorAll('.hd-choose-card').length >= 1, null, { timeout: 60000 }).catch(() => {});
+        const resumed = await page.evaluate(() => document.getElementById('chooseLetter').value);
+        check(`P34 home says where the chooser stands ("3 of 26 lowercase decided · 0 of 26 capitals") with the next undecided letter, d, one tap away (${tag})`,
+          /^3 of 26 lowercase decided · 0 of 26 capitals/.test(homeChoose.line) && homeChoose.next.length === 1 && homeChoose.next[0][0] === '#/choose/d', JSON.stringify(homeChoose));
+        check(`P34 the chooser opens on d with the same line at its top; a pick moves it to 4 of 26 and the next undecided, e, one tap away; opened bare, it resumes at e (${tag})`,
+          atChoose.h === '#/choose/d' && atChoose.letter === 'd' && /^3 of 26 lowercase decided/.test(atChoose.line) && /^4 of 26 lowercase decided/.test(afterPick.line) && afterPick.next === '#/choose/e' && resumed === 'e', JSON.stringify({ atChoose, afterPick, resumed }));
+        check(`P34 no page errors (${tag})`, errors.length === 0, errors.join(' | '));
+      } });
+    }
+  }
+
   if (want('P20')) {
     await browserRun(overrides, { body: async ({ page, base, cdp, errors }) => {
       const sign = async (limitS) => {
@@ -2591,7 +2769,7 @@ async function partTwo(overrides = {}, only = null) {
       }));
       check('P27 on a phone every chart is drawn at scale 1, as wide as its column (labels at their own size, not shrunk)',
         charts.length >= 3 && charts.every((c) => Math.abs(c.shown - c.vb) < 1 && c.vb <= c.host && c.vb >= c.host - 1 && c.px >= 9), JSON.stringify(charts[0]));
-      await page.goto(`${base}/hand.html`);
+      await page.goto(`${base}/hand.html#/lessons`);
       await page.waitForFunction(() => document.querySelectorAll('.hd-item-title').length > 3);
       const rows = await page.evaluate(() => [...document.querySelectorAll('.hd-lessons .hd-item')].map((a) => ({
         row: a.getBoundingClientRect().width, title: a.querySelector('.hd-item-title').getBoundingClientRect().width,
@@ -3025,10 +3203,10 @@ async function partTwo(overrides = {}, only = null) {
       // phone mode: today, the unfinished drill, the lessons, progress, the capture queue — no drill offered
       await page.goto(`${base}/hand.html#/`);
       await page.waitForFunction(() => document.getElementById('todayLine').textContent.length > 0, null, { timeout: 8000 }).catch(() => {});
-      const home = await page.evaluate(() => ({ today: document.getElementById('todayLine').textContent, todayLinks: document.querySelectorAll('#todayLine a').length,
+      const home = await page.evaluate(() => ({ today: document.getElementById('todayLine').textContent, start: document.getElementById('startWriting').getAttribute('href'),
         resume: document.getElementById('resumeLine').textContent, resumeLinks: document.querySelectorAll('#resumeLine a').length, streak: document.getElementById('streakLine').textContent }));
-      check('P30 folded home: today\'s lesson LINKED, the unfinished drill LINKED with its strokes kept, the streak against the target',
-        /^Today: L1 .* next, /.test(home.today) && !/unfold/.test(home.today) && home.todayLinks === 1 && /L1 l \(4 strokes kept\)/.test(home.resume) && home.resumeLinks === 1 && /today \d+ of \d+/.test(home.streak), JSON.stringify(home));
+      check('P30 folded home: today\'s lesson with its start button LINKED, the unfinished drill LINKED with its strokes kept, the streak against the target',
+        /^L1 .* next, /.test(home.today) && !/unfold/.test(home.today) && /^#\/drill\/L1\//.test(home.start) && /L1 l \(4 strokes kept\)/.test(home.resume) && home.resumeLinks === 1 && /today \d+ of \d+/.test(home.streak), JSON.stringify(home));
       await page.goto(`${base}/hand.html#/capture`);
       await page.waitForFunction(() => /next in the queue/.test(document.getElementById('capStatus').textContent), null, { timeout: 8000 }).catch(() => {});
       const cap = await page.evaluate(() => ({ s: document.getElementById('capStatus').textContent, links: document.querySelectorAll('#captureSets a').length }));
@@ -3198,6 +3376,10 @@ async function partTwo(overrides = {}, only = null) {
 
 /* ---------------------------------------------------- negative control */
 const MUTANTS = [
+  { id: 'the-up-link-pushes', file: 'hand.js', breaks: ['P34'], from: "  e.preventDefault();\n  upTo(a.getAttribute('href'));", to: "  return;" },
+  { id: 'scoring-pushes-the-review', file: 'hand.js', breaks: ['P34'], from: "goTo(`#/review/${attempt.id}`, { replace: true });", to: "goTo(`#/review/${attempt.id}`);" },
+  { id: 'the-chooser-is-off-the-home-list', file: 'hand.html', breaks: ['P34'], from: '        <li><a class="hd-menu-a" href="#/choose"><span class="hd-menu-name">choose the target hand</span><span class="hd-menu-state" id="menuChoose"></span></a></li>\n', to: '        <li hidden><span id="menuChoose"></span></li>\n' },
+  { id: 'the-chooser-opens-at-the-first-letter', file: 'hand.js', breaks: ['P34'], from: "(cp.nextReady || have[0] || null)", to: "(have[0] || null)" },
   { id: 'the-chooser-preselects-the-leader', file: 'hand.js', breaks: ['P33'], from: "<input type=\"radio\" name=\"pick\" value=\"${x.v}\"${picked ? ' checked' : ''}>", to: "<input type=\"radio\" name=\"pick\" value=\"${x.v}\"${picked || place === 1 ? ' checked' : ''}>" },
   { id: 'the-saved-variant-loses-its-id', file: 'hand.js', breaks: ['P33'], from: "    ...(prompt.variant ? { variant: prompt.variant } : {}),\n", to: "" },
   { id: 'the-catalogue-card-drops-its-n', file: 'hand.js', breaks: ['P32'], from: '`<span class="hd-cat-v">n ${n}</span>${m < n', to: '`<span class="hd-cat-v"></span>${m < n' },
@@ -3238,7 +3420,7 @@ const MUTANTS = [
   { id: 'drafts-are-not-kept', file: 'hand.js', breaks: ['P30'], from: "  if (entering || current.view !== 'drill' || !surface) return;", to: "  return;" },
   { id: 'a-route-change-wipes-the-draft', file: 'hand.js', breaks: ['P30'], from: "  if (entering || current.view !== 'drill' || !surface) return;", to: "  if (current.view !== 'drill' || !surface) return;" },
   { id: 'the-feedback-waits-when-folded', file: 'hand.js', breaks: ['P30'], from: "  const writing = current.view === 'drill';", to: "  const writing = current.view === 'drill';\n  if (current.view === 'feedback' && scr.role.role === 'outer' && !document.getElementById('drillGate')) document.body.insertAdjacentHTML('beforeend', '<i id=drillGate></i>');" },
-  { id: 'folded-home-is-told-not-linked', file: 'hand.js', breaks: ['P30'], from: "  const phone = false;   // drills are open on every screen (Eva, Dec 16)", to: "  const phone = modeOf(scr.role.role) === 'phone';" },
+  { id: 'folded-home-is-told-not-linked', file: 'hand.js', breaks: ['P30'], from: "    btn.href = `#/drill/${t.lesson.id}/${t.drill.id}`;", to: "    btn.href = modeOf(scr.role.role) === 'phone' ? '#/lessons' : `#/drill/${t.lesson.id}/${t.drill.id}`;" },
   { id: 'diag-hides-the-segments', file: 'hand.js', breaks: ['P31'], from: "    ['window.viewport.segments', Array.isArray(sg.api) ? sg.api.map(px).join(' | ') : String(sg.api)],", to: "    ['window.viewport.segments', 'not provided']," },
   { id: 'diag-states-an-assumed-rate', file: 'hand.js', breaks: ['P31'], from: "`${rate.hz.toFixed(1)} median of", to: "`${(240).toFixed(1)} median of" },
   { id: 'measurements-not-drawn', file: 'hand.js', breaks: ['P21'], from: "MEASURES.filter((k) => meas.measures[k]).map((k) =>", to: "MEASURES.filter(() => false).map((k) =>" },
@@ -3247,6 +3429,11 @@ const MUTANTS = [
 
 /* Mutants of hand-score.js, judged by part one's S5. */
 const SCORE_MUTANTS = [
+  { id: 'an-up-link-always-replaces', file: 'hand-nav.js', breaks: ['S34 an up link to a parent that is an earlier entry'], from: "if (typeof stack[j] === 'string' && normHash(stack[j]) === t) return { go: j - i };", to: "if (false) return { go: j - i };" },
+  { id: 'a-push-keeps-the-forward-entries', file: 'hand-nav.js', breaks: ['S34 going back then following'], from: "  else { stack.length = i + 1; stack.push(h);", to: "  else { stack.push(h);" },
+  { id: 'a-hole-reads-as-home', file: 'hand-nav.js', breaks: ['S34 a hole'], from: "typeof stack[j] === 'string' && ", to: "" },
+  { id: 'the-chooser-offers-a-letter-with-nothing-to-choose', file: 'hand-choose.js', breaks: ['S34 a next letter with no variant'], from: "const nextReady = VARIANT_LETTERS.find((ch) => !p[ch] && has(ch)) || null;", to: "const nextReady = next;" },
+  { id: 'capitals-counted-with-lowercase', file: 'hand-choose.js', breaks: ["S34 the chooser's progress"], from: "const lower = part(VARIANT_LETTERS.filter(isLower))", to: "const lower = part(VARIANT_LETTERS)" },
   { id: 'the-shear-ignores-the-scale', file: 'hand-choose.js', breaks: ['S31 the regularised median lands'], from: "Math.tan(rad(m.slant)) / scaleY : 0;", to: "Math.tan(rad(m.slant)) : 0;" },
   { id: 'capitals-held-to-the-lowercase-slant', file: 'hand-choose.js', breaks: ['S31 a capital is held to the capitals'], from: "return isCap(ch) ? { slant: sys.capSlant, tol: sys.capSlantTol } : { slant: sys.slant, tol: sys.slantTol };", to: "return { slant: sys.slant, tol: sys.slantTol };" },
   { id: 'the-lowercase-slant-pools-the-capitals', file: 'hand-choose.js', breaks: ['S31 capitals get their own slant'], from: "const stem = (ch) => !DIAGONAL.includes(ch) && !isCap(ch);", to: "const stem = (ch) => !DIAGONAL.includes(ch);" },
@@ -3398,7 +3585,7 @@ async function scoreNegativeControl() {
       const before = results.length;
       QUIET = true;
       const url = pathToFileURL(f).href;
-      NODE_MOD = { 'hand-variants.js': pathToFileURL(path.join(sub, 'hand-variants.js')).href, 'hand-choose.js': pathToFileURL(path.join(sub, 'hand-choose.js')).href };
+      NODE_MOD = { 'hand-variants.js': pathToFileURL(path.join(sub, 'hand-variants.js')).href, 'hand-choose.js': pathToFileURL(path.join(sub, 'hand-choose.js')).href, 'hand-nav.js': pathToFileURL(path.join(sub, 'hand-nav.js')).href };
       await partOne(file === 'hand-score.js' ? url : undefined, m.breaks, file === 'hand-store.js' ? url : undefined, file === 'hand-capture.js' ? url : undefined, file === 'hand-progress.js' ? url : undefined, file === 'hand-lessons.js' ? url : undefined, file === 'hand-rescore.js' ? url : undefined, file === 'hand-device.js' ? url : undefined, file === 'hand-catalogue.js' ? url : undefined);
       QUIET = false;
       NODE_MOD = {};
