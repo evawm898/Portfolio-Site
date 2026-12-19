@@ -857,13 +857,14 @@ async function partThirty(CAT, C) {
   const sp = (promptId, set, text, opts, extra = {}) => ({ id: `${promptId}-${t0}`, promptId, set, text, repsAsked: 6, createdAt: (t0 += 3600e3), surface: surf,
     strokes: write(text, opts.reps || 6, surf, { slantMean: 20, perRow: 6, shapeSd: 0.01, ...opts }), ...extra });
   const natural = [...'nmhlocuevadbxzpq'].map((ch, i) => sp(`lower-${ch.codePointAt(0).toString(16)}`, 'lower', ch, { seed: 40 + i }));
-  natural.push(...[['O', 'o'], ['D', 'D'], ['H', 'h']].map(([ch, model], i) => sp(`upper-${ch.codePointAt(0).toString(16)}`, 'upper', ch, { seed: 70 + i, models: { [ch]: model } })));
+  // the capitals lean 8° where the lowercase leans 20°: capitals get their own slant (Eva, Dec 19)
+  natural.push(...[['O', 'o'], ['D', 'D'], ['H', 'h']].map(([ch, model], i) => sp(`upper-${ch.codePointAt(0).toString(16)}`, 'upper', ch, { seed: 70 + i, slantMean: 8, models: { [ch]: model } })));
   const vsp = (ch, v, opts) => sp(V.variantPromptId(ch, v), V.VARIANT_SET, ch, opts, { variant: v });
   const variants = [vsp('n', 'A', { seed: 3 }), vsp('n', 'B', { seed: 4, slantMean: 28 }), vsp('n', 'C', { seed: 5, models: { n: 'n80' } }),
     vsp('h', 'A', { seed: 6 }), vsp('h', 'B', { seed: 7, models: { h: 'n' } }),
     vsp('v', 'A', { seed: 8 }), vsp('r', 'A', { seed: 9 }), vsp('r', 'B', { seed: 10, models: { r: 'r2' } }),
     vsp('u', 'A', { seed: 11 }), vsp('u', 'B', { seed: 12, models: { u: 'uexit' } }), vsp('u', 'C', { seed: 13, reps: 5 }),
-    vsp('O', 'A', { seed: 14, models: { O: 'o' } })];
+    vsp('O', 'A', { seed: 14, models: { O: 'o' } }), vsp('H', 'A', { seed: 15, slantMean: 8, models: { H: 'h' } }), vsp('H', 'B', { seed: 16, slantMean: 20, models: { H: 'h' } })];
   const all = [...natural, ...variants];
   {
     const recs = CAT.recordsOf({ specimens: all });
@@ -879,7 +880,7 @@ async function partThirty(CAT, C) {
   const sys = CH.systemFromStore({ specimens: all });
   const vu = CH.variantUnitsOf(all), pu = CH.pairUnitsOf(all);
   const L = (ch) => CH.chooseLetter(ch, sys, vu, pu);
-  const n = L('n'), h = L('h'), v = L('v'), r = L('r'), u = L('u'), O = L('O');
+  const n = L('n'), h = L('h'), v = L('v'), r = L('r'), u = L('u'), O = L('O'), Hc = L('H');
   const vn = (Lx, k) => Lx.variants.find((x) => x.v === k);
   const nA = vn(n, 'A'), nB = vn(n, 'B'), nC = vn(n, 'C');
   check('S31 the system is measured from the natural writing only (the variants aside)', sys.instances === natural.reduce((k, x) => k + S.segment(x.strokes, surf, { kind: 'letter', text: x.text }).reps.length, 0), `${sys.instances}`);
@@ -902,6 +903,19 @@ async function partThirty(CAT, C) {
   check('S31 an exit that runs on to the right is join-ready (u with its exit stroke) and ranks first on join; one that ends going down (n) is not', uA && uB && uB.m.join > 0.5 && uB.m.join > uA.m.join && nA.m.join < 0 && uB.m.exitDir > -45 && uB.m.exitDir < 60 && u.ranking.rows.find((x) => x.v === 'B').ranks.join === 1,
     uA && uB ? `exit ${uA.m.exitDir.toFixed(0)}° / ${uB.m.exitDir.toFixed(0)}°` : 'missing');
   check(`S31 scatter's slope against speed needs ${CH.SLOPE_MIN} reps: computed at 6, not at 5`, uA && uC && uA.m.slope != null && uC.m.slope === null && uC.m.n === 5, uC ? `${uC.m.n} reps, slope ${uC.m.slope}` : 'missing');
+  // the two pools restated from the catalogue's own instances and the scoring's slant reader (not the chooser's)
+  const stemPool = (cap) => CAT.instancesOf(CAT.recordsOf({ specimens: all })).natural.filter((i) => !DIAG_RESTATED.includes(i.ch) && (i.ch !== i.ch.toLowerCase()) === cap && S.slantOf(i.unit) != null).length;
+  const lowerStemN = stemPool(false), capStemN = stemPool(true);
+  check('S31 capitals get their own slant (Eva, Dec 19): written 12° more upright than the lowercase, the capitals\' stems read 12° ± 1.5 under the lowercase stems, and each pool holds only its own case\'s stem letters',
+    !sys.capSlantFallback && Math.abs(sys.slant - sys.capSlant - 12) <= 1.5 && sys.n.capSlant > 0 && sys.n.slant === lowerStemN && sys.n.capSlant === capStemN, `lowercase ${sys.slant.toFixed(2)}° (n ${sys.n.slant} of ${lowerStemN}), capitals ${sys.capSlant.toFixed(2)}° (n ${sys.n.capSlant} of ${capStemN})`);
+  const DA = vn(Hc, 'A'), DB = vn(Hc, 'B');
+  const dReg = DB && DB.m.reg ? S.slantOf(CH.unitFrom(DB.m.reg.strokes)) : null;
+  check('S31 a capital is held to the capitals\' slant: H written at the capitals\' 8° sits within 2° of it and ranks first, H at 20° reads 12° ± 1.5 further off, and its regularised median lands on the capitals\' slant ± 1.5, not on the lowercase',
+    DA && DB && Math.abs(DA.m.slantDev) <= 2 && Math.abs(DB.m.slantDev - DA.m.slantDev - 12) <= 1.5 && Hc.ranking.order[0] === 'A' && dReg != null && Math.abs(dReg - sys.capSlant) <= 1.5 && Math.abs(DB.m.targetSlant - sys.capSlant) < 1e-9,
+    DA && DB ? `H A ${DA.m.slantDev.toFixed(2)}°, H B ${DB.m.slantDev.toFixed(2)}°, H B regularised ${dReg != null ? dReg.toFixed(2) : '—'}°, order ${Hc.ranking.order.join('')}` : 'missing');
+  const sysLower = CH.systemOf(CAT.recordsOf({ specimens: natural.filter((x) => x.set === 'lower') }));
+  check('S31 with no capital stem letter written, the capitals\' slant falls back to the lowercase slant and says so', sysLower.capSlantFallback && sysLower.capSlant === sysLower.slant && sysLower.capSlantTol === sysLower.slantTol,
+    `${sysLower.capSlantFallback} ${sysLower.capSlant} ${sysLower.slant}`);
   const cands = CH.candidatesFor('O', sys, vu, pu);
   check('S31 a capital is compared with capitals only (O against D and H, never the lowercase o)', cands.length > 0 && cands.every((c) => c.ch === c.ch.toUpperCase()), cands.map((c) => c.label).join(', '));
   check('S31 capitals are held to the cap height, ascenders to the ascenders, the rest to the x-height', CH.classOf('O') === 'cap' && CH.classOf('h') === 'asc' && CH.classOf('n') === 'xh' && CH.classOf('g') === 'xh' && CH.classOf('t') === 'own' &&
@@ -3172,6 +3186,8 @@ const MUTANTS = [
 /* Mutants of hand-score.js, judged by part one's S5. */
 const SCORE_MUTANTS = [
   { id: 'the-shear-ignores-the-scale', file: 'hand-choose.js', breaks: ['S31 the regularised median lands'], from: "Math.tan(rad(m.slant)) / scaleY : 0;", to: "Math.tan(rad(m.slant)) : 0;" },
+  { id: 'capitals-held-to-the-lowercase-slant', file: 'hand-choose.js', breaks: ['S31 a capital is held to the capitals'], from: "return isCap(ch) ? { slant: sys.capSlant, tol: sys.capSlantTol } : { slant: sys.slant, tol: sys.slantTol };", to: "return { slant: sys.slant, tol: sys.slantTol };" },
+  { id: 'the-lowercase-slant-pools-the-capitals', file: 'hand-choose.js', breaks: ['S31 capitals get their own slant'], from: "const stem = (ch) => !DIAGONAL.includes(ch) && !isCap(ch);", to: "const stem = (ch) => !DIAGONAL.includes(ch);" },
   { id: 'a-diagonal-is-sheared', file: 'hand-choose.js', breaks: ['S31 a diagonal (v)'], from: "const shear = !m.lowConfidence && m.slant != null", to: "const shear = m.slant != null" },
   { id: 'the-fit-ranked-backwards', file: 'hand-choose.js', breaks: ['S31 the coherent variant ranks first'], from: "['fit', vs.map((x) => x.m.fit), 'low'],", to: "['fit', vs.map((x) => x.m.fit), 'high']," },
   { id: 'the-join-ranked-backwards', file: 'hand-choose.js', breaks: ['S31 an exit that runs on'], from: "['join', vs.map((x) => x.m.join), 'high'],", to: "['join', vs.map((x) => x.m.join), 'low']," },
