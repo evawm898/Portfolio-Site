@@ -80,6 +80,10 @@ the 30-minute background limit). The tool now relaunches a dead browser for the 
   the Type read-out's umbel and compound lines). The Type line no longer calls it "a dome … flaring into it below": it
   gives the swelling's width against the stem's, the figure the JUNCTION line already prints. Text only; the record's
   field is still called `knot`, and the four page-health plants anchor on the new wording.
+  **And "boss" (RULED Dec 18, Eva: retire it too).** The boss went with the knot on Oct 28; Depth, Rays, Ray length,
+  Ray angle, Pedicel and Angle now say "swelling" (a sub-umbel's is "each ray-tip swelling"). The crossing figure is
+  the swelling's (`knot.crossMm`), and the angle's note says it sets where the rods root in the swelling, where it
+  said the boss's band height. Text only; no gate anchors on this wording.
 - **P4. Two read-outs that look inconsistent and should be checked by someone who knows the law**, not changed here:
   - `stamenCoilTurns` at 12 turns: "3.95–3.95 laid after each strand gathers — 12 of 12 CLAMPED … to 5.93–5.93 turns
     built". The laid and built figures differ with no word on why.
