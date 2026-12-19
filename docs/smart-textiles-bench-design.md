@@ -375,6 +375,8 @@ Also:
 
 ## 8. Eva to verify
 
+**RULED (Eva, Dec 19): all eight stand as built.** A measured source would still replace any of them.
+
 1. **Long-contact burn threshold:** 43 °C over 8 h, from ISO 13732-1 §4.2.3, as the over-42 °C line says. (What
    was seen: 48 °C for contact over 1 min, IEC 62368-1.)
 2. **The thermal model's three conductances** (0.25 W/K to the hand; 0.03 / 0.10 / 0.12 W/K outward) and 30 °C at
