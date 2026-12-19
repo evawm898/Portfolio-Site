@@ -2,6 +2,8 @@
 
 The durable memory of this session. A fresh session reads this FIRST and resumes from **NEXT**.
 
+**[Dec 19: the reference question is settled as a measurement in `docs/hand-xheight-reconciliation.md` — her 0.89 is a ruled-line reading; read that first.]**
+
 **NEXT:** item 4 is DONE on Eva's Dec 18 specimen export (section "Item 4 on her export" below). What is left is hers:
 which reference she means by x-height (from where a letter sits, or from the ruled line), and what her independent
 pass counts as a repetition (700 there, 2,132 here).

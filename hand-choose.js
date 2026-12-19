@@ -14,7 +14,10 @@
    THEIR OWN (Eva, Dec 19: "capitals get their own slant"; her capitals lean
    about 15.6° against her lowercase's 24.3°), the x-height as the letter top
    over a c e m n o r s u v w x z, the ascender and cap tops, the descender
-   depth. */
+   depth. Every height is read PER INSTANCE (the catalogue's instancesOf: a
+   line of six a's is six letters) from WHERE THE LETTER SITS, not from the
+   ruled line: the float above the line is shown beside the x-height (xhLine,
+   float) and is never fitted or ranked on (Dec 19). */
 
 import { heightsOf, slantOf, READERS, overlayOf, distinguishability, shapePoints, shapeDistance, resampleStep } from './hand-score.js';
 import { recordsOf, instancesOf, median, XH_LETTERS, ASC_LETTERS, DESC_LETTERS, DIAGONAL, evenlySpaced } from './hand-catalogue.js';
@@ -63,7 +66,8 @@ export function systemOf(records) {
   for (const [ch, list] of by) {
     const hs = list.map((i) => heightsOf(i.unit));
     const slants = list.map((i) => slantOf(i.unit)).filter((x) => x != null);
-    perLetter.set(ch, { tops: hs.map((h) => h.top), depths: hs.map((h) => h.depth), slants });
+    perLetter.set(ch, { tops: hs.map((h) => h.top), depths: hs.map((h) => h.depth), slants,
+      lineTops: hs.map((h) => (h.top != null ? h.bottom + h.top : null)), floats: hs.map((h) => (h.resting ? h.bottom : null)) });
   }
   const pool = (keep, k) => [...perLetter].filter(([ch]) => keep(ch)).flatMap(([, v]) => v[k]).filter((x) => x != null);
   const meds = (keep, k) => [...perLetter].filter(([ch]) => keep(ch)).map(([, v]) => median(v[k].filter((x) => x != null))).filter((x) => x != null);
@@ -77,6 +81,9 @@ export function systemOf(records) {
     desc: median(pool((ch) => DESC_LETTERS.includes(ch), 'depths')),
     n: { slant: pool(stem, 'slants').length, capSlant: pool(capStem, 'slants').length, xh: pool(xhL, 'tops').length, asc: pool((ch) => ASC_LETTERS.includes(ch), 'tops').length,
       cap: pool(isCap, 'tops').length, desc: pool((ch) => DESC_LETTERS.includes(ch), 'depths').length },
+    // shown beside the x-height, never fitted or ranked on (Dec 19): the same tops read from the ruled
+    // line, and how far the x-height letters sit above it
+    xhLine: median(pool(xhL, 'lineTops')), float: median(pool(xhL, 'floats')),
     own: new Map([...perLetter].map(([ch, v]) => [ch, median(v.tops.filter((x) => x != null))])),
     natural: by,
     instances: inst.natural.length,
