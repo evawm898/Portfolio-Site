@@ -2,12 +2,17 @@
    Capture and the raw renderer are hand-ink.js; scoring is hand-score.js (pure);
    storage is hand-store.js; the curriculum is hand-lessons.js (data).
 
-   Routes (the hash):
-     #/                    lessons
+   Routes (the hash) — the full inventory, and how each is reached, is
+   docs/hand-navigation.md §1:
+     #/                    home: today's practice, then every other route by group
+     #/lessons             the lessons
      #/lesson/L1           a lesson's drills
      #/drill/L1/i          the writing surface
      #/review/<attemptId>  the feedback view for a stored attempt
-     #/calibrate, #/settings */
+     #/capture[/<id>], #/variants[/<id>], #/choose[/<ch>], #/progress[/<L>],
+     #/catalogue, #/calibrate, #/settings[/data], #/diag
+   Every page's back link is an UP link (`data-up`) to its parent; hand-nav.js
+   decides whether that is history.go back or a replace. */
 
 import { createSurface, traceStroke, inkStyle, drawRules, ruledRows, FIELDS, RULE } from './hand-ink.js';
 import { scoreAttempt, segment, unitsOf, LABELS, SCORING_VERSION, distinguishability, bakeOff, BAKEOFF_MIN, barCrossesAll, SIG_CALIBRATION_REPS, signatureCalibration, HEADLINE_GATE, CALIBRATION_MIN, calibrated } from './hand-score.js';
@@ -19,7 +24,8 @@ import { rescoreAll, scoresOf, scoredDrill } from './hand-rescore.js';
 import { countVertices } from './hand-diag.js';
 import { recordsOf, instancesOf, letterEntry, finishCatalogue, analyse, reportText, verdictText, RANK_MIN_N } from './hand-catalogue.js';
 import { variantQueue, variantPrompt, parseVariantId, declare, declarationAfter, variantCoverage, setCoverage, JUDGE_TEXT, VARIANT_LETTERS, VARIANT_IDS, isVariantSpecimen } from './hand-variants.js';
-import { systemFromStore, variantUnitsOf, pairUnitsOf, chooseLetter, specEntry, mergeSpec, emptySpec, validateSpec, classOf, RANK_WEIGHTS } from './hand-choose.js';
+import { systemFromStore, variantUnitsOf, pairUnitsOf, chooseLetter, specEntry, mergeSpec, emptySpec, validateSpec, classOf, RANK_WEIGHTS, chooserProgress } from './hand-choose.js';
+import { upStep, recordEntry, normHash } from './hand-nav.js';
 import { inputRecord, pressureSupport, sampleRate, planLayout, layoutHint, configRecord, screenKey, screenRole, screenDiagonalMm, rectsMeet, FOLD_MARGIN_MM, OUTER_INNER_SPLIT_MM, modeOf, panelReport, PANEL_TARGET } from './hand-device.js';
 
 const $ = (id) => document.getElementById(id);
@@ -238,10 +244,46 @@ function show(view) {
   if (view !== 'feedback') stopReplay();
   updateGate();
 }
+/* History (docs/hand-navigation.md): each entry this document makes carries its
+   index in history.state; the entries' hashes are a stack in sessionStorage.
+   An up link goes BACK to its parent when the parent is an earlier entry (so the
+   in-app back and the browser back agree and history does not grow), and
+   REPLACES the current entry otherwise. Code-driven moves after an action
+   (scoring, saving, the selects) replace too. */
+const NAV_KEY = 'hand.nav.v1';
+const navDoc = (history.state && history.state.handDoc) || `d${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
+let nav = (() => { try { const all = JSON.parse(sessionStorage.getItem(NAV_KEY) || '{}'); return all[navDoc] || { stack: [], i: -1 }; } catch { return { stack: [], i: -1 }; } })();
+let navReplacing = false;
+function noteHistory() {
+  const st = history.state;
+  const own = st && st.handDoc === navDoc && Number.isInteger(st.handNav);
+  nav = recordEntry(nav, location.hash, own ? 'pop' : navReplacing ? 'replace' : 'push', own ? st.handNav : undefined);
+  navReplacing = false;
+  if (!own || st.handNav !== nav.i) history.replaceState({ ...(st && typeof st === 'object' ? st : {}), handDoc: navDoc, handNav: nav.i }, '');
+  try { sessionStorage.setItem(NAV_KEY, JSON.stringify({ [navDoc]: nav })); } catch { /* private mode: the stack lives for this page only */ }
+}
+function goTo(hash, { replace = false } = {}) {
+  const h = normHash(hash);
+  if (normHash(location.hash) === h) { route(); return; }
+  if (replace) { navReplacing = true; location.replace(h); } else location.hash = h;
+}
+function upTo(target) {
+  const step = upStep(nav.stack, nav.i, target);
+  if (step.go) history.go(step.go);
+  else goTo(step.replace, { replace: true });
+}
+document.addEventListener('click', (e) => {
+  const a = e.target && e.target.closest ? e.target.closest('a[data-up]') : null;
+  if (!a || e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  upTo(a.getAttribute('href'));
+});
 async function route() {
+  noteHistory();
   const parts = (location.hash || '#/').slice(2).split('/').filter(Boolean);
   const [head, a, b] = parts;
-  if (head === 'lesson' && findLesson(a)) { renderLesson(findLesson(a)); show('lesson'); }
+  if (head === 'lessons') { renderLessons(); show('lessons'); }
+  else if (head === 'lesson' && findLesson(a)) { renderLesson(findLesson(a)); show('lesson'); }
   else if (head === 'drill' && findDrill(a, b)) { show('drill'); enterDrill(findLesson(a), findDrill(a, b)); }
   else if (head === 'review' && a) { show('feedback'); await enterReview(a); }
   else if (head === 'capture' && a && findPrompt(a)) { show('drill'); enterCapture(findPrompt(a)); }
@@ -256,6 +298,7 @@ async function route() {
   else if (head === 'diag') { show('diag'); enterDiag(); }
   else { renderHome(); show('home'); }
   window.scrollTo(0, 0);
+  if (head === 'settings' && a === 'data') $('settingsData').scrollIntoView();
 }
 window.addEventListener('hashchange', route);
 
@@ -267,7 +310,7 @@ async function renderProgress(lessonId) {
   const sel = $('progLesson');
   if (!sel.options.length) {
     sel.innerHTML = `<option value="">every lesson</option>` + LESSONS.filter((l) => l.ready).map((l) => `<option value="${l.id}">${l.id} — ${esc(l.title)}</option>`).join('');
-    sel.addEventListener('change', () => { location.hash = sel.value ? `#/progress/${sel.value}` : '#/progress'; });
+    sel.addEventListener('change', () => { goTo(sel.value ? `#/progress/${sel.value}` : '#/progress', { replace: true }); });
   }
   sel.value = lessonId && findLesson(lessonId) ? lessonId : '';
   let attempts = [];
@@ -463,30 +506,67 @@ function todayDrill() {
   return null;
 }
 function renderToday() {
-  const phone = false;   // drills are open on every screen (Eva, Dec 16)
   const t = todayDrill();
-  const host = $('todayLine');
-  if (!t) { host.textContent = 'Every built lesson passed.'; }
-  else {
+  const host = $('todayLine'), btn = $('startWriting');
+  if (!t) {
+    host.textContent = 'Every built lesson passed.';
+    btn.href = '#/lessons'; btn.textContent = 'pick a lesson to write';
+  } else {
     const p = progress.drills[drillKey(t.lesson.id, t.drill.id)];
-    const what = `Today: ${t.lesson.id} ${t.lesson.title} — next, ${t.drill.text}${p && p.best != null ? ` (best ${p.best})` : ' (not tried)'} · ${t.passed} of ${t.lesson.drills.length} drills passed`;
-    host.innerHTML = phone ? `${esc(what)} <span class="hd-item-earlier">— unfold to write it</span>` : `<a href="#/drill/${t.lesson.id}/${t.drill.id}">${esc(what)}</a>`;
+    host.textContent = `${t.lesson.id} ${t.lesson.title} — next, ${t.drill.text}${p && p.best != null ? ` (best ${p.best})` : ' (not tried)'} · ${t.passed} of ${t.lesson.drills.length} drills passed`;
+    btn.href = `#/drill/${t.lesson.id}/${t.drill.id}`;
+    btn.textContent = `start writing — ${t.drill.text}`;
   }
   // writing left unfinished (a fold, a reload, a walk away): never discarded, offered back
   const drafts = Object.entries(loadDrafts()).filter(([, d]) => d && Array.isArray(d.strokes) && d.strokes.length).sort((a, b) => b[1].at - a[1].at);
   const r = $('resumeLine');
   r.hidden = !drafts.length;
   if (drafts.length) {
-    r.innerHTML = 'Unfinished: ' + drafts.slice(0, 3).map(([hash, d]) => {
-      const lbl = `${esc(draftLabel(hash))} (${d.strokes.length} stroke${d.strokes.length === 1 ? '' : 's'} kept)`;
-      return phone ? lbl : `<a href="${esc(hash)}">${lbl}</a>`;
-    }).join(' · ') + (phone ? ' <span class="hd-item-earlier">— unfold to carry on</span>' : '');
+    r.innerHTML = 'Unfinished: ' + drafts.slice(0, 3).map(([hash, d]) =>
+      `<a href="${esc(hash)}">${esc(draftLabel(hash))} (${d.strokes.length} stroke${d.strokes.length === 1 ? '' : 's'} kept)</a>`).join(' · ');
   }
 }
+/* Home: today's practice first, then the rest of /hand by what it is for, each
+   entry with one line of state (docs/hand-navigation.md). */
 function renderHome() {
   $('calNotice').hidden = !!settings.calibrated;
   renderStreak();
   renderToday();
+  const ready = LESSONS.filter((l) => l.ready);
+  const passed = ready.filter(lessonPassed).length;
+  const t = todayDrill();
+  $('menuLessons').textContent = `${passed} of ${ready.length} passed${t ? ` · ${t.lesson.id} ${t.lesson.title} next` : ''}`;
+  $('menuCalibrate').textContent = settings.calibrated ? 'this screen is measured' : 'not measured yet';
+  renderMenuTasks();
+}
+/* The two resumable tasks on home: the variant queue and the chooser. */
+async function renderMenuTasks() {
+  let specimens = [];
+  try { specimens = await store.listSpecimens(); } catch { /* none */ }
+  if (current.view !== 'home') return;
+  const q = variantQueue(specimens, settings.variantForms || {});
+  $('menuVariants').textContent = `${q.done} of ${VARIANT_LETTERS.length} letters done${q.next ? ` · next: ${q.next.ch} ${q.next.v}` : ''}`;
+  const cp = chooserProgress(specimens, settings.targetPicks || {});
+  $('menuChoose').textContent = progressLine(cp);
+  const row = $('menuChooseNextRow');
+  row.hidden = !cp.next;
+  if (cp.next) row.innerHTML = nextLetterLinks(cp, 'hd-menu-a hd-menu-a--next');
+}
+/* "3 of 26 lowercase decided · 0 of 26 capitals" — the one wording, home and chooser. */
+function progressLine(cp) {
+  return `${cp.lower.decided} of ${cp.lower.total} lowercase decided · ${cp.upper.decided} of ${cp.upper.total} capitals` + (cp.next ? '' : ' — every letter decided');
+}
+function nextLetterLinks(cp, cls, showing = null) {
+  if (!cp.next) return '';
+  const main = cp.nextHasVariants
+    ? `<a class="${cls}" data-next-letter="${esc(cp.next)}" href="${cp.nextHref}"><span class="hd-menu-name">next undecided: ${esc(cp.next)}</span><span class="hd-menu-state">${showing === cp.next ? 'this one' : 'choose it'}</span></a>`
+    : `<a class="${cls}" data-next-letter="${esc(cp.next)}" href="${cp.nextHref}"><span class="hd-menu-name">next undecided: ${esc(cp.next)}</span><span class="hd-menu-state">no variant captured yet — capture it</span></a>`;
+  const ready = !cp.nextHasVariants && cp.nextReady
+    ? `<a class="${cls}" data-next-ready="${esc(cp.nextReady)}" href="#/choose/${encodeURIComponent(cp.nextReady)}"><span class="hd-menu-name">or choose ${esc(cp.nextReady)}</span><span class="hd-menu-state">${showing === cp.nextReady ? 'this one' : 'the next with variants'}</span></a>`
+    : '';
+  return main + ready;
+}
+function renderLessons() {
   const ol = $('lessonList');
   ol.innerHTML = '';
   LESSONS.forEach((l, i) => {
@@ -743,9 +823,9 @@ async function saveSpecimen() {
   try { await store.putSpecimen(sp); } catch (e) { console.warn('could not store specimen', e); return; }
   dropDraft(location.hash);
   entering = true; surface.clear(); entering = false;
-  if (prompt.variant) { lastVariant = { ch: prompt.text, v: prompt.variant }; location.hash = '#/variants'; return; }
+  if (prompt.variant) { lastVariant = { ch: prompt.text, v: prompt.variant }; goTo('#/variants', { replace: true }); return; }
   const next = nextPrompt(prompt.id);
-  location.hash = next ? `#/capture/${next.id}` : '#/capture';
+  goTo(next ? `#/capture/${next.id}` : '#/capture', { replace: true });
 }
 async function renderCapture() {
   let all = [];
@@ -882,10 +962,14 @@ async function renderChoose(want) {
     ? `Your system, from ${sys.instances} letters of natural writing: slant ${f(sys.slant, 1)}° lowercase (stem letters, n ${sys.n.slant}), ${f(sys.capSlant, 1)}° capitals (${sys.capSlantFallback ? 'no capital stem letter yet: the lowercase slant stands in' : `stem letters, n ${sys.n.capSlant}`}) · x-height ${f(sys.xh)} ruled (letter top above where each letter sits, n ${sys.n.xh}; read from the ruled line ${f(sys.xhLine)}, because your x-height letters sit ${f(sys.float)} above it) · ascenders ${f(sys.asc)} (n ${sys.n.asc}) · capitals ${f(sys.cap)} (n ${sys.n.cap}) · descenders ${f(sys.desc)} below (n ${sys.n.desc}). A fit is counted in your own letter-to-letter spread: ${f(sys.slantTol, 1)}° of slant (${f(sys.capSlantTol, 1)}° for capitals), ${(100 * sys.heightTol).toFixed(0)}% of height.`
     : 'No natural writing stored yet: the system cannot be measured, so system fit reads —.';
   const have = VARIANT_LETTERS.filter((ch) => choose.vu.has(ch));
+  // the chooser is a resumable task: where it stands, and the next undecided letter one tap away
+  const cp = chooserProgress(choose.all, settings.targetPicks || {});
   const sel = $('chooseLetter');
   sel.innerHTML = have.length ? have.map((ch) => `<option value="${esc(ch)}">${esc(ch)}${settings.targetPicks && settings.targetPicks[ch] ? ` — picked ${settings.targetPicks[ch].variant}` : ''}</option>`).join('') : '<option value="">no variants captured yet</option>';
-  const ch = want && have.includes(want) ? want : have[0] || null;
+  // opened with no letter, it resumes at the next undecided letter that has variants
+  const ch = want && have.includes(want) ? want : (cp.nextReady || have[0] || null);
   sel.value = ch || '';
+  $('chooseProgress').innerHTML = `<b>${esc(progressLine(cp))}</b>` + (cp.next ? `<span class="hd-choose-next">${nextLetterLinks(cp, 'hd-btn', ch)}</span>` : '');
   renderCoverage();
   if (!ch) { $('chooseVariants').innerHTML = '<p class="hd-sub">Capture variants first: <a href="#/variants">capture variants</a>.</p>'; $('chooseStatus').textContent = ''; return; }
   if (!choose.letters.has(ch)) {
@@ -929,7 +1013,7 @@ function renderCoverage() {
   L.push(`<p><b>Fewest natural instances</b> (attempts and specimens, variants aside): ${thinLetters.map(([ch, n]) => `${esc(ch)} ${n}`).join(' · ')}.</p>`);
   $('chooseCoverage').innerHTML = L.join('');
 }
-$('chooseLetter').addEventListener('change', () => { location.hash = `#/choose/${encodeURIComponent($('chooseLetter').value)}`; });
+$('chooseLetter').addEventListener('change', () => { goTo(`#/choose/${encodeURIComponent($('chooseLetter').value)}`, { replace: true }); });
 async function specText() {
   let repo = null;
   try { const r = await fetch('hand-target-hand.json', { cache: 'no-store' }); if (r.ok) repo = await r.json(); } catch { /* offline: start from empty */ }
@@ -1018,7 +1102,7 @@ $('btnScore').addEventListener('click', async () => {
   fb.cache.set(attempt.id, attempt);
   dropDraft(location.hash);
   entering = true; surface.clear(); entering = false;
-  location.hash = `#/review/${attempt.id}`;
+  goTo(`#/review/${attempt.id}`, { replace: true });
 });
 
 /* The line key: n h g on one ruled row, drawn as monoline polylines. */

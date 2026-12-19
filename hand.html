@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<link rel="manifest" href="/manifest.webmanifest">
-<meta name="apple-mobile-web-app-title" content="EM">
+<link rel="manifest" href="/hand.webmanifest">
+<meta name="apple-mobile-web-app-title" content="Hand">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Hand — Eva Maskalenko</title>
 <meta name="description" content="Hand — a handwriting practice surface for the Apple Pencil. Raw, unsmoothed ink on ruled lines, and a consistency score that shows the spread across repetitions.">
@@ -23,45 +23,66 @@
 <body>
 <div class="hd-app" id="app">
 
-  <!-- HOME: the lessons, in stroke-family order -->
+  <!-- HOME: the daily surface — today's practice first, then everything else (docs/hand-navigation.md) -->
   <section class="hd-view hd-page" data-view="home" hidden>
-    <header class="hd-header">
-      <a class="hd-back" href="index.html">&larr; Index</a>
+    <header class="hd-header hd-header--home">
       <div class="hd-eyebrow">EM / HAND</div>
       <h1>Hand</h1>
-      <p class="hd-sub">&mdash; handwriting practice for the Apple Pencil. The ink is exactly what the pen did: no smoothing, no tidying, constant width. Each drill compares your repetitions with each other, so the score is about consistency, not about matching a model.</p>
     </header>
+    <div class="hd-practice" id="practice">
+      <h2 class="hd-practice-h">Today</h2>
+      <p class="hd-today" id="todayLine"></p>
+      <p class="hd-trend" id="streakLine"></p>
+      <a class="hd-btn hd-btn--primary hd-start" id="startWriting" href="#/lessons">start writing</a>
+      <p class="hd-trend" id="resumeLine" hidden></p>
+    </div>
     <div class="hd-notice" id="calNotice" hidden>
       <p><span class="hd-glyph">!</span> Not calibrated yet. The ruled lines are sized in millimetres, and this screen&rsquo;s millimetre is unknown until you measure it once against a real ruler.</p>
       <a class="hd-btn hd-btn--primary" href="#/calibrate">calibrate</a>
     </div>
-    <p class="hd-trend hd-today" id="todayLine"></p>
-    <p class="hd-trend" id="resumeLine" hidden></p>
-    <p class="hd-trend" id="streakLine"></p>
-    <ol class="hd-lessons" id="lessonList"></ol>
-    <nav class="hd-foot">
-      <a href="#/progress">progress</a>
-      <span class="hd-sep">&mdash;</span>
-      <a href="#/catalogue">catalogue</a>
-      <span class="hd-sep">&mdash;</span>
-      <a href="#/capture">capture specimens</a>
-      <span class="hd-sep">&mdash;</span>
-      <a href="#/variants">capture variants</a>
-      <span class="hd-sep">&mdash;</span>
-      <a href="#/choose">choose the target hand</a>
-      <span class="hd-sep">&mdash;</span>
-      <a href="#/settings">settings &amp; data</a>
-      <span class="hd-sep">&mdash;</span>
-      <a href="#/calibrate">calibrate</a>
-      <span class="hd-sep">&mdash;</span>
-      <a href="#/diag">diagnostics</a>
+    <nav class="hd-menu" id="homeMenu" aria-label="Everything else in Hand">
+      <h2 class="hd-menu-h">practice</h2>
+      <ul>
+        <li><a class="hd-menu-a" href="#/lessons"><span class="hd-menu-name">lessons</span><span class="hd-menu-state" id="menuLessons"></span></a></li>
+        <li><a class="hd-menu-a" href="#/capture"><span class="hd-menu-name">capture specimens</span><span class="hd-menu-state">prompts for the font, never scored</span></a></li>
+        <li><a class="hd-menu-a" href="#/variants"><span class="hd-menu-name">capture variants</span><span class="hd-menu-state" id="menuVariants"></span></a></li>
+      </ul>
+      <h2 class="hd-menu-h">review</h2>
+      <ul>
+        <li><a class="hd-menu-a" href="#/progress"><span class="hd-menu-name">progress</span><span class="hd-menu-state">week by week</span></a></li>
+        <li><a class="hd-menu-a" href="#/catalogue"><span class="hd-menu-name">catalogue</span><span class="hd-menu-state">letter by letter</span></a></li>
+      </ul>
+      <h2 class="hd-menu-h">decisions</h2>
+      <ul>
+        <li><a class="hd-menu-a" href="#/choose"><span class="hd-menu-name">choose the target hand</span><span class="hd-menu-state" id="menuChoose"></span></a></li>
+        <li id="menuChooseNextRow" hidden><a class="hd-menu-a hd-menu-a--next" id="menuChooseNext" href="#/choose"></a></li>
+      </ul>
+      <h2 class="hd-menu-h">technical</h2>
+      <ul>
+        <li><a class="hd-menu-a" href="#/diag"><span class="hd-menu-name">diagnostics</span><span class="hd-menu-state">what this device reports</span></a></li>
+        <li><a class="hd-menu-a" href="#/settings"><span class="hd-menu-name">settings</span><span class="hd-menu-state">size, pen, targets</span></a></li>
+        <li><a class="hd-menu-a" href="#/settings/data"><span class="hd-menu-name">export / import</span><span class="hd-menu-state">every attempt and specimen, one file</span></a></li>
+        <li><a class="hd-menu-a" href="#/calibrate"><span class="hd-menu-name">calibrate</span><span class="hd-menu-state" id="menuCalibrate"></span></a></li>
+      </ul>
     </nav>
+    <p class="hd-site-link"><a href="index.html">&larr; the site index</a></p>
+  </section>
+
+  <!-- LESSONS: the curriculum, in stroke-family order -->
+  <section class="hd-view hd-page" data-view="lessons" hidden>
+    <header class="hd-header">
+      <a class="hd-back" data-up href="#/">&larr; Home</a>
+      <div class="hd-eyebrow">Lessons</div>
+      <h1>The lessons</h1>
+      <p class="hd-sub">&mdash; handwriting practice for the Apple Pencil. The ink is exactly what the pen did: no smoothing, no tidying, constant width. Each drill compares your repetitions with each other, so the score is about consistency, not about matching a model.</p>
+    </header>
+    <ol class="hd-lessons" id="lessonList"></ol>
   </section>
 
   <!-- PROGRESS: the raw measurements first (the record), then the scores (the game), weekly -->
   <section class="hd-view hd-page" data-view="progress" hidden>
     <header class="hd-header">
-      <a class="hd-back" href="#/">&larr; Lessons</a>
+      <a class="hd-back" data-up href="#/">&larr; Home</a>
       <div class="hd-eyebrow">Progress</div>
       <h1>Week by week</h1>
       <p class="hd-sub">&mdash; weeks start on Monday. The measurements are the record: each in its own unit, lower is better, and comparable across every scoring version. The scores below them are the game layer.</p>
@@ -78,7 +99,7 @@
   <!-- CATALOGUE: the diagnostic read of her own letters (hand-catalogue.js) -->
   <section class="hd-view hd-page hd-page--wide" data-view="catalogue" hidden>
     <header class="hd-header">
-      <a class="hd-back" href="#/">&larr; Lessons</a>
+      <a class="hd-back" data-up href="#/">&larr; Home</a>
       <div class="hd-eyebrow">Catalogue</div>
       <h1>Letter by letter</h1>
       <p class="hd-sub">&mdash; every letter you have written in /hand, from the stored attempts and capture specimens, measured with the scoring engine&rsquo;s own readers and re-scored by this version. It measures and reports; it chooses no form. Every number carries its n, and below its minimum a verdict reads &ldquo;not enough data&rdquo;.</p>
@@ -95,7 +116,7 @@
   <!-- CAPTURE: specimen prompts, never scored, kept for the font -->
   <section class="hd-view hd-page" data-view="capture" hidden>
     <header class="hd-header">
-      <a class="hd-back" href="#/">&larr; Lessons</a>
+      <a class="hd-back" data-up href="#/">&larr; Home</a>
       <div class="hd-eyebrow">Capture</div>
       <h1>Specimens</h1>
       <p class="hd-sub">&mdash; write each prompt the number of times it asks. Nothing here is scored. Every stroke is kept as the pen made it, in the order and at the speed you wrote it: that is what the font is built from, and the one thing a scanned page cannot give back.</p>
@@ -112,7 +133,7 @@
   <!-- VARIANTS: each letter's forms, produced on purpose (hand-variants.js) -->
   <section class="hd-view hd-page" data-view="variants" hidden>
     <header class="hd-header">
-      <a class="hd-back" href="#/">&larr; Lessons</a>
+      <a class="hd-back" data-up href="#/">&larr; Home</a>
       <div class="hd-eyebrow">Variants</div>
       <h1>Every way you write it</h1>
       <p class="hd-sub">&mdash; per letter: your usual form six times, then a different way you sometimes write it, then a third if you have one. Lowercase first, then capitals. Say when a letter has no more forms. Each rep is labelled with its variant as you write it; nothing is scored, and these are kept apart from your natural writing in the catalogue. You can stop anywhere and come back.</p>
@@ -125,9 +146,10 @@
   <!-- CHOOSE: the target hand, letter by letter (hand-choose.js) -->
   <section class="hd-view hd-page hd-page--wide" data-view="choose" hidden>
     <header class="hd-header">
-      <a class="hd-back" href="#/">&larr; Lessons</a>
+      <a class="hd-back" data-up href="#/">&larr; Home</a>
       <div class="hd-eyebrow">Target hand</div>
       <h1>Choose each letter</h1>
+      <p class="hd-choose-progress" id="chooseProgress"></p>
       <p class="hd-sub">&mdash; every variant you captured, side by side: your own reps superimposed with their median, and that median regularised onto your system. The measurable criteria rank them, in your order (system fit, distinguishability, repeatability, join); the ranking is information, and the pick is yours. Character is not scored.</p>
     </header>
     <p class="hd-trend" id="chooseSystem"></p>
@@ -141,7 +163,7 @@
   <!-- LESSON: its drills -->
   <section class="hd-view hd-page" data-view="lesson" hidden>
     <header class="hd-header">
-      <a class="hd-back" href="#/">&larr; Lessons</a>
+      <a class="hd-back" data-up href="#/lessons">&larr; Lessons</a>
       <div class="hd-eyebrow hd-eyebrow--case" id="lessonEyebrow"></div>
       <h1 id="lessonTitle"></h1>
       <p class="hd-sub" id="lessonSub"></p>
@@ -154,7 +176,7 @@
   <!-- DRILL: the writing surface -->
   <section class="hd-view hd-drill" data-view="drill" hidden>
     <div class="hd-bar">
-      <a class="hd-btn hd-btn--quiet" id="drillBack" href="#/">&larr;</a>
+      <a class="hd-btn hd-btn--quiet" id="drillBack" data-up href="#/" aria-label="Back">&larr;</a>
       <div class="hd-prompt">
         <span class="hd-prompt-glyph" id="drillGlyph"></span>
         <span class="hd-prompt-meta"><span id="drillAsk"></span><span class="hd-prompt-note" id="drillNote"></span></span>
@@ -182,7 +204,7 @@
   <!-- FEEDBACK: every repetition on top of the others -->
   <section class="hd-view hd-page hd-feedback" data-view="feedback" hidden>
     <header class="hd-header hd-header--tight">
-      <a class="hd-back" id="fbBack" href="#/">&larr; Lesson</a>
+      <a class="hd-back" id="fbBack" data-up href="#/">&larr; Lesson</a>
       <div class="hd-eyebrow hd-eyebrow--case" id="fbEyebrow"></div>
     </header>
     <div class="hd-fb-grid">
@@ -224,7 +246,7 @@
   <!-- CALIBRATE: this screen's millimetre, measured against a real ruler -->
   <section class="hd-view hd-page" data-view="calibrate" hidden>
     <header class="hd-header">
-      <a class="hd-back" href="#/">&larr; Lessons</a>
+      <a class="hd-back" data-up href="#/">&larr; Home</a>
       <div class="hd-eyebrow">Calibrate</div>
       <h1>A real millimetre</h1>
       <p class="hd-sub">&mdash; hold a ruler flat against the screen with its 0 on the left mark. Move the slider (or drag the end mark) until the on-screen mark below lands on the same number on your ruler. Nothing is assumed about this screen&rsquo;s pixels.</p>
@@ -260,7 +282,7 @@
   <!-- DIAGNOSTICS: what the device reports, for a screenshot back to the desk -->
   <section class="hd-view hd-page" data-view="diag" hidden>
     <header class="hd-header">
-      <a class="hd-back" href="#/">&larr; Lessons</a>
+      <a class="hd-back" data-up href="#/">&larr; Home</a>
       <div class="hd-eyebrow">Diagnostics</div>
       <h1>This device</h1>
       <p class="hd-sub">&mdash; open this on each screen (folded and unfolded, upright and sideways), write a few strokes in the box with the Pencil, then screenshot the page or copy the report. Nothing here is stored or scored; every number is measured here, none assumed.</p>
@@ -293,7 +315,7 @@
   <!-- SETTINGS & DATA -->
   <section class="hd-view hd-page" data-view="settings" hidden>
     <header class="hd-header">
-      <a class="hd-back" href="#/">&larr; Lessons</a>
+      <a class="hd-back" data-up href="#/">&larr; Home</a>
       <div class="hd-eyebrow">Settings</div>
       <h1>Settings &amp; data</h1>
     </header>
@@ -315,7 +337,7 @@
         <a class="hd-btn" href="#/calibrate">recalibrate</a>
         <button class="hd-btn" id="setKey" type="button">show the line key again</button>
       </div>
-      <h2>Data</h2>
+      <h2 id="settingsData">Data</h2>
       <p class="hd-sub">Everything stays in this browser. Export writes ONE file with every attempt and every captured specimen, raw samples included; import merges such a file in (anything already here is kept as it is). Use it to move devices or keep a copy.</p>
       <div class="hd-row">
         <button class="hd-btn" id="dataExport" type="button">export all (.json)</button>

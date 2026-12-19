@@ -22,7 +22,7 @@
 import { heightsOf, slantOf, READERS, overlayOf, distinguishability, shapePoints, shapeDistance, resampleStep } from './hand-score.js';
 import { recordsOf, instancesOf, median, XH_LETTERS, ASC_LETTERS, DESC_LETTERS, DIAGONAL, evenlySpaced } from './hand-catalogue.js';
 import { specimenUnits } from './hand-capture.js';
-import { byVariant, VARIANT_IDS } from './hand-variants.js';
+import { byVariant, VARIANT_IDS, VARIANT_LETTERS, variantPromptId } from './hand-variants.js';
 
 export const SPEC_FORMAT = 'em-hand-target';
 export const SPEC_VERSION = 1;
@@ -357,6 +357,24 @@ export function pairUnitsOf(specimens, unitsOf = specimenUnits) {
 /* The system from stored data: natural records only. ONE owner keeps the
    variants out — hand-catalogue's recordsOf / instancesOf (a second filter here
    would leave either one untestable: S31 could never see a mutation of it). */
+/* The chooser as a resumable task (docs/hand-navigation.md): picks counted per case, the next undecided letter in
+   sheet order (lowercase a–z, then A–Z) and where one tap takes it — the chooser when it has a variant captured, the
+   variant capture of its first missing form when it has none — and the first undecided letter that CAN be chosen.
+   A letter is decided when this browser holds a pick for it (settings.targetPicks). Home and the chooser print it. */
+export function chooserProgress(specimens, picks = {}) {
+  const bv = byVariant(specimens || []);
+  const p = picks || {};
+  const isLower = (ch) => ch === ch.toLowerCase();
+  const part = (letters) => ({ decided: letters.filter((ch) => p[ch]).length, total: letters.length });
+  const lower = part(VARIANT_LETTERS.filter(isLower)), upper = part(VARIANT_LETTERS.filter((ch) => !isLower(ch)));
+  const next = VARIANT_LETTERS.find((ch) => !p[ch]) || null;
+  const has = (ch) => !!(bv.get(ch) && [...bv.get(ch).values()].some((list) => list.length));
+  const nextHasVariants = next ? has(next) : false;
+  const nextReady = VARIANT_LETTERS.find((ch) => !p[ch] && has(ch)) || null;
+  const nextHref = !next ? null : nextHasVariants ? `#/choose/${encodeURIComponent(next)}` : `#/variants/${variantPromptId(next, 'A')}`;
+  return { lower, upper, decided: lower.decided + upper.decided, total: lower.total + upper.total, next, nextHasVariants, nextHref, nextReady };
+}
+
 export function systemFromStore({ attempts = [], specimens = [] }) {
   return systemOf(recordsOf({ attempts, specimens }));
 }
