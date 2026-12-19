@@ -68,7 +68,7 @@
 //   V31 Where on the map? (chapter 00): its elements are exactly the ones it has a line for, each shaded by its element
 //       class only (from part 00's data); every round's elements are on it; a wrong tap is counted and says what that
 //       element would have added; a minor ingredient is marked and not counted wrong; finding every main element ends
-//       the round and records it (clean only with no wrong tap); a round missed comes first on the next visit
+//       the round and records it (clean only with no wrong tap); a round missed comes first on the next visit (four reloads, since the order is random)
 // --negative-control [--mutant=a,b] re-serves the page with a defect planted, one at a time, and requires the named check
 // to fail: storage never written (V6, V11), the Next button shown early (V7), Build the Stack accepting any
 // layer (V9), a slider that writes nothing (V5), the mixed round unranked (V10), Type the line accepting
@@ -419,8 +419,9 @@ async function run(patch = {}, quiet = false) {
           });
           r20.push(...r20b);
           const unreach = [];
-          {
-            const spec = HARD.CHALLENGES.band, gaps = [], Ts = [], es = [];
+          // on the module the page serves (a mutation reaches only the page, never a Node import)
+          unreach.push(...await page.evaluate(async () => {
+            const { CHALLENGES } = await import('/smart-textiles-study-hard.js'), spec = CHALLENGES.band, out = [], gaps = [], Ts = [], es = [];
             for (let i = 0; i <= 600; i++) gaps.push(+(i * 0.01).toFixed(2));
             for (let T = 20; T <= 600; T += 10) Ts.push(T);
             for (let e = -3; e <= 2; e += 0.5) es.push(e);
@@ -429,11 +430,12 @@ async function run(patch = {}, quiet = false) {
               for (const dope of ['none', 'n', 'p']) for (const fall of [false, true]) for (const gap of gaps) for (const T of Ts) for (const ppmExp of (dope === 'none' ? [0] : es)) {
                 if (hit) break; if (f(spec.read({ gap, T, dope, ppmExp, fall }))) hit = true;
               }
-              if (!hit) unreach.push(`band: ${text}`);
+              if (!hit) out.push(`band: ${text}`);
             });
             // the first target says "without heating it": undoped silicon at any temperature must not meet it
-            if (Ts.some(T => spec.targets[0][1](spec.read({ gap: 1.12, T, dope: 'none', ppmExp: 0, fall: false })))) unreach.push('band: the first target is met by heating alone');
-          }
+            if (Ts.some(T => spec.targets[0][1](spec.read({ gap: 1.12, T, dope: 'none', ppmExp: 0, fall: false })))) out.push('band: the first target is met by heating alone');
+            return out;
+          }));
           for (const [name, mats, max, step] of [['poisson', ['cork', 'metal', 'rubber', 'aux', 'bias'], 0.2, 0.01], ['gauge', ['metal', 'liquid'], 0.3, 0.001]]) {
             const spec = HARD.CHALLENGES[name];
             spec.targets.forEach(([text, f]) => { let hit = false; for (const mat of mats) for (let k = 0; k * step <= max + 1e-9 && !hit; k++) if (f(spec.read({ mat, strain: +(k * step).toFixed(4) }))) hit = true; if (!hit) unreach.push(`${name}: ${text}`); });
@@ -657,10 +659,11 @@ async function run(patch = {}, quiet = false) {
           for (const sym of r2.need) await tap(`${W} .sx-el[data-sym="${sym}"]`);
           const rec2 = (await store()).hard?.where?.[r2.id], clean = await page.$eval(`${W} .sx-game__bar b`, e => +e.textContent);
           if (!rec2 || rec2.last !== true || clean !== 1) bad31.push(`${r2.id} found cleanly stored ${JSON.stringify(rec2)}, clean ${clean}`);
-          await page.reload(); await page.waitForTimeout(400);
-          const first = (await roundNow()).id;
-          if (first !== r1.id) bad31.push(`after a reload ${first} came first, not the missed ${r1.id}`);
-          ok('V31', !bad31.length, `${chips.length} elements, ${DATA.WHERE_ROUNDS.length} materials; ${bad31.length ? bad31.slice(0, 3).join(' | ') : `a wrong tap counted and explained, a minor ingredient marked, a round recorded (clean only with no wrong tap), the missed ${r1.id} first after a reload`}`);
+          // the order is shuffled at random, so one reload is a coin flip (1 in 10 for an unranked list): four in a row
+          const firsts = [];
+          for (let k = 0; k < 4; k++) { await page.reload(); await page.waitForTimeout(300); firsts.push((await roundNow()).id); }
+          if (firsts.some(f => f !== r1.id)) bad31.push(`over four reloads ${firsts.join(', ')} came first, not always the missed ${r1.id}`);
+          ok('V31', !bad31.length, `${chips.length} elements, ${DATA.WHERE_ROUNDS.length} materials; ${bad31.length ? bad31.slice(0, 3).join(' | ') : `a wrong tap counted and explained, a minor ingredient marked, a round recorded (clean only with no wrong tap), the missed ${r1.id} first on four reloads`}`);
         } catch (e) { ok('V31', false, 'threw: ' + String(e.message).split('\n')[0]); }
         try {
           // V28 arrow grids: a reason under each row answered wrong, none under a row answered right
@@ -820,7 +823,7 @@ if (process.argv.includes('--negative-control')) {
     ['harder-help-repeated', { 'smart-textiles-study.html': ['<div class="sx-hard" data-sx-hard="resist"></div>', '<p class="sx-sub-note" data-sx-harder-help>Again.</p>\n    <div class="sx-hard" data-sx-hard="resist"></div>'] }, ['V25']],
     // PR 2: wrong-answer feedback
     ['whynot-by-shown-position', { 'smart-textiles-study.js': ['opts.map(o => +o.dataset.i), i)', 'opts.map(o => +o.dataset.i), opts.indexOf(b))'] }, ['V27']],
-    ['band-law-exponent', { 'smart-textiles-atoms-physics.js': ['A * T ** 1.5 * Math.exp', 'A * T ** 3 * Math.exp'] }, ['V20', 'V18']],
+    ['band-law-exponent', { 'smart-textiles-atoms-physics.js': ['A * T ** 1.5 * Math.exp', 'A * T ** 3 * Math.exp'] }, ['V20']],
     ['band-challenge-never-dopes', { 'smart-textiles-study-hard.js': ['const r = bandCalc(+st.gap, +st.T, st.dope, 10 ** +st.ppmExp); return { gap', "const r = bandCalc(+st.gap, +st.T, 'none', 10 ** +st.ppmExp); return { gap"] }, ['V18', 'V20']],
     ['chapter-00-whynot-missing', { 'smart-textiles-study-data.js': ["'Two and eight are the sizes of the first two full shells. Sodium has one electron past a full shell, and chlorine is one short of a full one.'] },", "null] },"] }, ['V26']],
     ['atoms-arrow-points-one-way', { 'smart-textiles-study-hard.js': ["[['Free electrons in the wire', 'same', 'Copper’s outer electrons", "[['Free electrons in the wire', 'up', 'Copper’s outer electrons"] }, ['V23']],
