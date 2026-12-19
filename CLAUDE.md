@@ -13008,6 +13008,24 @@ cross-sections, plain / twill / satin each beside its draft). Read `docs/textile
   textile-101.html` (1280 and 390). Shots and recordings: `node tools/textile-101-proto/shoot.mjs <dir> [--video]`.
   Not in CI.
 
+## `/smart-textiles-bench` — The Bench, a game for No. 09 (pointer only)
+
+Hidden page (`smart-textiles-bench.html`, `.css`, `.js`, `-physics.js`, `-targets.js`, `-rig.js`; `noindex`, unlinked; the
+study page is untouched). Read `docs/smart-textiles-bench-design.md` before touching it: missions, every formula, every number
+with its source (`docs/smart-textiles-bench-sources.md`) and the "Eva to verify" list. Phase 1 (Dec 18) ships the virtual
+multimeter (meter practice on four targets) and Mission 1, the heated glove panel; it STOPPED for Eva's ruling.
+- `smart-textiles-bench-physics.js` is pure and the one owner: a nodal solver (one 0 V reference per connected piece — a
+  ground leak skewed MΩ readings and faked voltages on floating nodes), the meter put INTO the circuit per mode (10 MΩ, 1.8 Ω
+  mA shunt, 0.02 Ω 10 A jack whatever the dial says, a constant test current on Ω), the heater (R = Ω/m·L/N², the bank, the
+  thermal balance), and the Leitner scheduler counted in missions.
+- Every passing glove build needs fleece outward, by design ("heat flows both ways"); it rests on the thermal model's three
+  MODEL conductances, Eva to verify.
+- The rig's wide layout puts the gap between bench and meter on the centre line (the Duo's fold). Explanations come after the
+  act (`explain()`); every reading gets a scale line (`scaleLine()`).
+- Gate: `NODE_PATH=/opt/node22/lib/node_modules node tools/smart-textiles/verify-bench.mjs` (B1–B9 Node, physics restated;
+  W1–W10 real drags at 1280/390; `--negative-control` eight mutants; scroll with `behavior: 'instant'`, the site scrolls
+  smoothly). Sheet: `node tools/smart-textiles/shoot-bench.mjs <png>`. Not in CI.
+
 ## `/hanabi` — the Hanabi deck designer (pointer only)
 
 Hidden page (`hanabi.html`, `hanabi.css`, `hanabi.js`, `hanabi/*.js`; `noindex`, unlinked). Read
