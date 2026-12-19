@@ -390,7 +390,7 @@ Also:
 ## 9. Decisions made without a ruling (Eva's to rule)
 
 1. **The name** (§0). RULED Dec 19: The Bench.
-2. **Unlinked and `noindex`.** A card on No. 09 beside the study link is the obvious entry point. Eva's call.
+2. **Unlinked and `noindex`.** A card on No. 09 beside the study link is the obvious entry point. RULED Dec 19: keep it unlinked (and `noindex`).
 3. **Probe colours** are a muted red and near-black on the leads and handles: the real convention, kept as content
    colour (DESIGN.md rules 10 and 11). Each probe is also labelled + / COM, so colour is never the only cue.
 4. **Mission 01 is open from the start;** practice is recommended, not required.
