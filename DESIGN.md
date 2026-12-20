@@ -196,7 +196,6 @@ that starts passing every clause fails the run until its row is removed.
 | `flower-saved.html` | tier 3 |
 | `flower.html` | tier 3 — the flower generator |
 | `knit-lab.html` | tier 3 — simulator spike |
-| `lab.html` | tier 3 |
 | `print.html` | tier 3 — posing stage |
 | `shape-editor.html` | tier 3 |
 | `skirt.html` | tier 3 — skirt-panel write-up |
