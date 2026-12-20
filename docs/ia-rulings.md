@@ -1,12 +1,35 @@
 # Site structure — rulings sheet
 
-Dec 20, 2026. **A proposal: nothing on the site has changed.** The evidence behind every row (titles, inbound links,
+Dec 20, 2026. **Ruled the same day (next section); nothing on the site has changed yet.** The evidence behind every row (titles, inbound links,
 edit dates, maturity) is in `docs/ia-audit.md`. Answer the twelve questions at the bottom, by number, with one word
 each. Rows that carry no question are my recommendation, and stand unless you say otherwise. Rows with a question number are
 the NEEDS EVA bucket.
 
 **Visibility** means: **public** (indexed, reachable from the nav or a section page), **notebook** (unlisted, reached
 only from one footer link), **hidden** (noindex, linked from nothing, reached by URL; this is where every tool is today).
+
+## Rulings (Eva, Dec 20)
+
+Answered by number: **1 workshop · 2 yes · 3 no · 4 no · 5 yes · 6 workshop · 7 yes · 8 blank · 9 yes · 10 blank ·
+11 generative · 12 yes.** Where a ruling and the table below disagree, the ruling wins.
+
+| # | Ruling | What it means for the site |
+|---|---|---|
+| 1 | **Workshop** | The section formerly called "Lab" is the Workshop. It needs an index page. |
+| 2 | Retire `/lab`: **yes** | `lab.html` goes. "Three Ways to Build a Textile Circuit" and "Embedded Wire", the two components published nowhere else, go to On the bench first. |
+| 3 | Show Flower: **no** | `flower.html` and `flower-saved.html` stay hidden. |
+| 4 | Show the dress project: **no** | `dress.html`, `skirt.html` and `shape-editor.html` stay hidden. |
+| 5 | Take No. 04 off the index: **yes** | The No. 04 card leaves `field-notes.html` until the note is written; the page stays, hidden. |
+| 6 | Knit Lab: **workshop** | Workshop › Textile tools, hidden (rough). Its title and site nav call it a Field Note today. |
+| 7 | Lift noindex on part 00 and the study: **yes** | `smart-textiles-atoms.html` and `smart-textiles-study.html` become public. |
+| 8 | *(blank)* | **Measured instead:** the backend answered `GET /health` with `{"status":"ok"}` (HTTP 200), after a **42 s** cold start (Render's free tier sleeps when idle). By the row's own rule the gauge reader is public. Its first analysis after a quiet spell takes most of a minute, and the page is rough and desktop only. Say "hide" to overrule. |
+| 9 | noindex the artist tracker: **yes** | `artist-tracker.html` gains noindex. The password gate stays. |
+| 10 | *(blank)* | No chess-set photos yet. About › Objects is left out until they exist. |
+| 11 | **generative** | Cage, Lantern and Tile sit under Generative art. |
+| 12 | Draft a bio: **yes** | Drafted in `docs/about-bio-draft.md`, from the case studies only, for you to edit. Not on the site. |
+
+**Not done yet:** none of the above has been applied to a page. Applying it is one change to the nav, the footer,
+noindex on several pages, a new Workshop index and the Field Notes index, and waits on your go-ahead.
 
 ## The proposed structure
 
