@@ -6,13 +6,17 @@
       "en": "Work",
       "zh-Hans": "作品"
     },
-    "chrome.about": {
-      "en": "About",
-      "zh-Hans": "关于"
-    },
     "chrome.field-notes": {
       "en": "Field Notes",
       "zh-Hans": "札记"
+    },
+    "chrome.workshop": {
+      "en": "Workshop",
+      "zh-Hans": "工坊"
+    },
+    "chrome.about": {
+      "en": "About",
+      "zh-Hans": "关于"
     },
     "chrome.contact": {
       "en": "Contact",
@@ -29,6 +33,10 @@
     "chrome.linkedin": {
       "en": "LinkedIn",
       "zh-Hans": "LinkedIn"
+    },
+    "chrome.notebook": {
+      "en": "Notebook",
+      "zh-Hans": "笔记本"
     },
     "chrome.2026-eva-maskalenko": {
       "en": "© 2026 Eva Maskalenko",

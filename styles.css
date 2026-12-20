@@ -422,6 +422,11 @@ a {
   color: var(--ink-faint);
 }
 
+/* Notebook: an unlisted page, reached only from here. Same weight as the other footer links. */
+.footer__link--notebook {
+  margin-right: 1.25rem;
+}
+
 /* ---------------------------------------------------
    Responsive
 --------------------------------------------------- */
