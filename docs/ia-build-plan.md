@@ -19,8 +19,18 @@ here and closed as superseded.
 - [x] 6. `/lab` archived to `docs/lab-archive/`, `lab.html` deleted, 301 `/lab` → `/workshop`.
 - [x] 7. `robots.txt`, `sitemap.xml` from `tools/build-sitemap.mjs`, CI check.
 - [x] 8. PWA head tags, zh rebuild (+ fonts), offline manifest.
-- [ ] 9. Verify: links, orphans, noindex table, gates run locally, screenshots in `docs/ia-screens/`.
+- [x] 9. Verify: links, orphans, noindex table, gates run locally, screenshots in `docs/ia-screens/`.
 - [ ] 10. Update `docs/ia-rulings.md` with the final answers; PR; CI; merge.
+
+## Verification (Dec 20, on the branch head)
+
+- Links: `node tools/verify-site-links.mjs` — 52 deployed pages, 37 public, 0 broken, 0 public orphans (must-fail checked).
+- noindex: every page matches the rulings (table in the PR description), 0 mismatches.
+- Gates run locally: site-palette PASS (64 pages); site-mobile PASS on every page this touched (WebKit 1.63.0). The first
+  full run found 4 findings, all from the new nav link: `cards.html` (its own nav links were 22 px on touch) and the three
+  zh pages (each new link's "(EN)" mark at 8.8 px). Fixed at the cause, so three zh M2 rows retire and cards' M3 ceiling
+  falls 19 → 16. i18n, fonts, PWA head tags, sitemap, About and the offline manifest all report in sync.
+- Screenshots: `docs/ia-screens/` (`node tools/shot-ia-screens.mjs`).
 
 ## Adding photos to About
 
