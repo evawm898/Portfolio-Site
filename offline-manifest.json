@@ -1,18 +1,18 @@
 {
   "generated": "tools/pwa/build-offline-manifest.mjs — do not edit by hand",
-  "version": "c9c5c5670cf5",
-  "core": { "bytes": 870252, "entries": [
+  "version": "19f0346a22ef",
+  "core": { "bytes": 870947, "entries": [
     {"url":"/","hash":"0149be32a7bd28ff","bytes":5818,"type":"page","title":"Eva Maskalenko — Wearable Tech & Materials Design","file":"index.html"},
     {"url":"/about","hash":"0b110000b830180f","bytes":4638,"type":"page","title":"About — Eva Maskalenko","file":"about.html"},
     {"url":"/field-notes","hash":"a0ed5531cc645e98","bytes":8268,"type":"page","title":"Field Notes — Eva Maskalenko","file":"field-notes.html"},
     {"url":"/offline","hash":"aa4a44a707acfe4d","bytes":5152,"type":"page","title":"Offline — Eva Maskalenko","file":"offline.html"},
-    {"url":"/workshop","hash":"2f07c2302171af59","bytes":11661,"type":"page","title":"Workshop — Eva Maskalenko","file":"workshop.html"},
+    {"url":"/workshop","hash":"5deb8270abc2c7f2","bytes":11701,"type":"page","title":"Workshop — Eva Maskalenko","file":"workshop.html"},
     {"url":"/assets/fonts/hand/fraunces-latin-opsz-normal.woff2","hash":"7234ed860a9cc830","bytes":67304,"type":"asset"},
     {"url":"/assets/fonts/hand/hand-fonts.css","hash":"a8730db9477eacaa","bytes":1201,"type":"asset"},
     {"url":"/assets/fonts/hand/ibm-plex-mono-latin-400-normal.woff2","hash":"08949f728dc52d52","bytes":14708,"type":"asset"},
     {"url":"/assets/fonts/hand/ibm-plex-mono-latin-500-normal.woff2","hash":"01d285447409c8a5","bytes":14888,"type":"asset"},
     {"url":"/assets/workshop/bloom.webp","hash":"4d0988927e98b3c6","bytes":7560,"type":"asset"},
-    {"url":"/assets/workshop/bug.webp","hash":"0738540a6c5d5ff0","bytes":8438,"type":"asset"},
+    {"url":"/assets/workshop/bug.webp","hash":"a8152305d196ca0b","bytes":8828,"type":"asset"},
     {"url":"/assets/workshop/cage.webp","hash":"9491d0738ada3e8a","bytes":17624,"type":"asset"},
     {"url":"/assets/workshop/cards.webp","hash":"2ba98931b1e60f1c","bytes":14440,"type":"asset"},
     {"url":"/assets/workshop/frame.webp","hash":"6315d41de3f725cc","bytes":21030,"type":"asset"},
@@ -32,7 +32,7 @@
     {"url":"/manifest.webmanifest","hash":"e7792996200f61a9","bytes":621,"type":"asset"},
     {"url":"/pwa.js","hash":"62dc077bd53bf706","bytes":9298,"type":"asset"},
     {"url":"/site-resize.js","hash":"0b74a2cb28989576","bytes":3871,"type":"asset"},
-    {"url":"/styles.css","hash":"72c590e3f24821dd","bytes":23429,"type":"asset"},
+    {"url":"/styles.css","hash":"5b13df234bd19dd8","bytes":23694,"type":"asset"},
     {"url":"/tokens.css","hash":"737ba98458f630c9","bytes":2994,"type":"asset"},
     {"url":"https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap","hash":"cb6ea267222ef264","bytes":425866,"type":"fontcss"}
   ] },
