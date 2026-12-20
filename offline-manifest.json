@@ -1,6 +1,6 @@
 {
   "generated": "tools/pwa/build-offline-manifest.mjs — do not edit by hand",
-  "version": "19f0346a22ef",
+  "version": "daed3db46b46",
   "core": { "bytes": 870947, "entries": [
     {"url":"/","hash":"0149be32a7bd28ff","bytes":5818,"type":"page","title":"Eva Maskalenko — Wearable Tech & Materials Design","file":"index.html"},
     {"url":"/about","hash":"0b110000b830180f","bytes":4638,"type":"page","title":"About — Eva Maskalenko","file":"about.html"},
@@ -36,7 +36,7 @@
     {"url":"/tokens.css","hash":"737ba98458f630c9","bytes":2994,"type":"asset"},
     {"url":"https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap","hash":"cb6ea267222ef264","bytes":425866,"type":"fontcss"}
   ] },
-  "full": { "bytes": 27409686, "entries": [
+  "full": { "bytes": 27410531, "entries": [
     {"url":"/bloom","hash":"b29963fbbd26cc5d","bytes":8671,"type":"page","title":"Parametric Bloom — Eva Maskalenko","file":"bloom.html"},
     {"url":"/bloom-texture-lab","hash":"e79d1607a3f83465","bytes":7404,"type":"page","title":"Bloom Texture Lab","file":"bloom-texture-lab.html"},
     {"url":"/bug","hash":"d2e0a51cb20db935","bytes":20290,"type":"page","title":"Parametric Bug — Eva Maskalenko","file":"bug.html"},
@@ -59,8 +59,8 @@
     {"url":"/marble","hash":"99c38ee3cd1ca077","bytes":7003,"type":"page","title":"Marble — Eva Maskalenko","file":"marble.html"},
     {"url":"/narrow-webbing","hash":"4abb42c03ee35336","bytes":90975,"type":"page","title":"Pick by Pick — Field Notes — Eva Maskalenko","file":"narrow-webbing.html"},
     {"url":"/notebook","hash":"90085ad1ca6bdb7f","bytes":3586,"type":"page","title":"Notebook — Eva Maskalenko","file":"notebook.html"},
-    {"url":"/plot","hash":"8a622d333ea1f9cb","bytes":27683,"type":"page","title":"Grid Plot — Eva Maskalenko","file":"plot.html"},
-    {"url":"/print","hash":"86166da2724194a0","bytes":21384,"type":"page","title":"Print Line Art — Eva Maskalenko","file":"print.html"},
+    {"url":"/plot","hash":"5e2b89c485c44ff3","bytes":27683,"type":"page","title":"Grid Plot — Eva Maskalenko","file":"plot.html"},
+    {"url":"/print","hash":"05cb7e31db05d5d5","bytes":21384,"type":"page","title":"Print Line Art — Eva Maskalenko","file":"print.html"},
     {"url":"/projects/3d-knit-sensor-system","hash":"cb1253e3f2c3940b","bytes":9956,"type":"page","title":"3D Knit Sensor System — Eva Maskalenko","file":"projects/3d-knit-sensor-system.html"},
     {"url":"/projects/integrated-electronics-footwear","hash":"d7fe1c207f949aaf","bytes":8306,"type":"page","title":"Integrated Electronics Footwear — Eva Maskalenko","file":"projects/integrated-electronics-footwear.html"},
     {"url":"/projects/patent-us11890850b2","hash":"42e7724ea78924c4","bytes":5534,"type":"page","title":"Patent US11890850B2 — Eva Maskalenko","file":"projects/patent-us11890850b2.html"},
@@ -133,7 +133,7 @@
     {"url":"/cage-geometry.js","hash":"23cba32d2d92779d","bytes":64348,"type":"asset"},
     {"url":"/cage.css","hash":"3b18998823b271f3","bytes":7094,"type":"asset"},
     {"url":"/cage.js","hash":"8c1f4d9b0840d4eb","bytes":19614,"type":"asset"},
-    {"url":"/cards.css","hash":"8bc49f784d8bd597","bytes":20417,"type":"asset"},
+    {"url":"/cards.css","hash":"ef92cc2d99af3df6","bytes":20877,"type":"asset"},
     {"url":"/cards.js","hash":"c189e5a26016ac36","bytes":33618,"type":"asset"},
     {"url":"/cards/card-template.js","hash":"04c869f23057fcff","bytes":24875,"type":"asset"},
     {"url":"/cards/deck-builder.js","hash":"6bdc586afd879a5b","bytes":3111,"type":"asset"},
@@ -324,7 +324,7 @@
     {"url":"/textile-dyeing.js","hash":"4a9a9222547f5413","bytes":41928,"type":"asset"},
     {"url":"/textile-gauge-reader.css","hash":"f8f396126ea5bab0","bytes":32061,"type":"asset"},
     {"url":"/textile-gauge-reader.js","hash":"1023865ae3027397","bytes":155837,"type":"asset"},
-    {"url":"/textile-i18n.css","hash":"f2d873349ec8b741","bytes":3337,"type":"asset"},
+    {"url":"/textile-i18n.css","hash":"5f00e5c05985cb14","bytes":3348,"type":"asset"},
     {"url":"/textile-i18n.js","hash":"ff668b7e79954247","bytes":1298,"type":"asset"},
     {"url":"/textile-knit-loops.js","hash":"f31f6b56fe83d905","bytes":10816,"type":"asset"},
     {"url":"/textile-stretch-simulator.css","hash":"4c0b79096ea2117d","bytes":9841,"type":"asset"},
@@ -341,7 +341,7 @@
     {"url":"/weave-render.js","hash":"ae1b6a5391ab4409","bytes":17923,"type":"asset"},
     {"url":"/weave.css","hash":"c9376f4046eef797","bytes":11509,"type":"asset"},
     {"url":"/weave.js","hash":"c6152cce46f7d26f","bytes":34225,"type":"asset"},
-    {"url":"/workshop-back.css","hash":"213a4471a2010516","bytes":783,"type":"asset"},
+    {"url":"/workshop-back.css","hash":"053b8475a74f5b86","bytes":1157,"type":"asset"},
     {"url":"/yarn-characterization.css","hash":"04bf32fcb76277ca","bytes":26712,"type":"asset"},
     {"url":"/yarn-count.js","hash":"805783cbcebd3f2a","bytes":10784,"type":"asset"},
     {"url":"/yarn-diagrams.css","hash":"f446a9c14174b07e","bytes":6585,"type":"asset"},

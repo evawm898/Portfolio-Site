@@ -7,7 +7,8 @@
    phone    393 x 852 @2x with iPhone-like safe-area insets (top 59, bottom 34) set through CDP, so env(safe-area-*)
             resolves as on the phone; the two bands the OS owns are drawn in translucent red. First screen, plus the
             whole About page (to show it reads cleanly with no photos in assets/about/).
-   Lazy images are scrolled into view before a whole-page shot. External hosts are blocked; JPEG, quality 78. */
+   Before a whole-page shot every image is made eager and scrolled into view (a full-page capture does not paint
+   lazy, async-decoded images far below the first screen, though a browser shows them). External hosts are blocked; JPEG, quality 78. */
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -35,7 +36,7 @@ async function shot(name, vp, dpr, insets, full, file) {
   if (insets) await (await ctx.newCDPSession(page)).send('Emulation.setSafeAreaInsetsOverride', { insets });
   await page.goto(`http://127.0.0.1:${port}/${name}.html`, { waitUntil: 'load' }).catch(() => {});
   await page.waitForTimeout(TOOLS.includes(name) ? 6000 : 800);
-  if (full) { await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 500) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)); } window.scrollTo(0, 0); }); await page.waitForFunction(() => [...document.images].every((i) => i.complete && i.naturalWidth > 0), null, { timeout: 15000 }).catch(() => {}); await page.waitForTimeout(500); }
+  if (full) { await page.evaluate(() => { for (const i of document.images) { i.loading = 'eager'; i.decoding = 'sync'; } }); await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 500) { window.scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)); } window.scrollTo(0, 0); }); await page.waitForFunction(() => [...document.images].every((i) => i.complete && i.naturalWidth > 0), null, { timeout: 15000 }).catch(() => {}); await page.waitForTimeout(500); }
   if (insets) await page.evaluate(({ top, bottom }) => { for (const [pos, h] of [['top', top], ['bottom', bottom]]) { const d = document.createElement('div'); d.style.cssText = `position:fixed;left:0;right:0;${pos}:0;height:${h}px;background:rgba(255,40,40,.35);z-index:2147483647;pointer-events:none`; document.body.appendChild(d); } }, insets);
   await page.screenshot({ path: path.join(out, file), fullPage: full, type: 'jpeg', quality: 78 });
   await ctx.close(); console.log(file);

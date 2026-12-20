@@ -219,7 +219,7 @@ timing); it may not exceed its ceiling, but reading 0 does not fail the run.
 | `cage.html` | `M3` | `12` | controls under 24 px: input#widthMm 336×20; input#heightMm 336×20 |
 | `cards.html` | `M1` | `9` | scrolls sideways: +5px (measured 5 px; ceiling +max(4 px, 10 %) for font rendering) |
 | `cards.html` | `M2` | `3` | text under 10 px: (min 9px) button.cd-font-cat |
-| `cards.html` | `M3` | `19` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
+| `cards.html` | `M3` | `16` | controls under 24 px: summary.cd-panel__label 285×18; button.cd-font-cat 60×23 (the nav links are 44 px since the IA build) |
 | `cards.html` | `M5` | `1` | canvas under the 2× cap: by design: the preview canvases keep the 825 px print backing at any zoom |
 | `color-change.html` | `M2` | `2` | text under 10 px: (min 8.333333px) sub; sub |
 | `color-change.html` | `M3` | `1` | controls under 24 px: range inputs (22 px tall) after PR B |
@@ -245,10 +245,7 @@ timing); it may not exceed its ceiling, but reading 0 does not fail the run.
 | `tile.html` | `M3` | `12` | controls under 24 px: button.tl-btn.tl-btn--sm 34×19; button.tl-btn.tl-btn--sm 21×19 |
 | `weave.html` | `M3` | `12` | controls under 24 px: a.wv-back 46×17; input#shafts 340×20 |
 | `yarn-characterization.html` | `M3` | `34` | controls under 24 px: range inputs (22 px tall) after PR B |
-| `zh/dyeing.html` | `M2` | `6` | text under 10 px: (min 8.8px) span.lang-mark; span.lang-mark |
-| `zh/glossary.html` | `M2` | `3` | text under 10 px: (min 8.8px) span.lang-mark; span.lang-mark |
 | `zh/glossary.html` | `M3` | `1` | controls under 24 px: one link (a 90×19) after PR B |
-| `zh/textile-101.html` | `M2` | `7` | text under 10 px: (min 8.8px) span.lang-mark; span.lang-mark |
 
 ## Errors and warnings
 

@@ -1,6 +1,7 @@
 /* workshop-back.css — the "← Workshop" link on tool pages that have no site nav and no other way back
-   (docs/ia-build-plan.md). It sits at the top of the page's own side column, so it moves with the tool's
-   layout and never floats over a canvas. Chrome, so tokens only (DESIGN.md rule 9). At least 24 px tall:
+   (docs/ia-build-plan.md). It sits at the top of one of the page's own side columns (on Plot and Print the right-hand
+   one, which stays on top when the two columns overlap on a phone), so it moves with the tool's layout and never
+   floats over a canvas. Chrome, so tokens only (DESIGN.md rule 9). At least 24 px tall:
    the mobile gate's M3 counts a smaller control. */
 .ws-back {
   display: inline-flex;
@@ -14,6 +15,12 @@
   text-transform: uppercase;
   color: var(--color-ink-2);
   text-decoration: none;
+  align-self: flex-start;
+  padding: 0 0.5rem;
+  border-radius: 2px;
+  /* Solid ground: where a tool's two side columns overlap (Plot and Print on a phone), the column underneath must
+     not show through the link's letters. */
+  background: var(--color-ground);
 }
 .ws-back:hover,
 .ws-back:focus-visible { color: var(--color-petrol); }
