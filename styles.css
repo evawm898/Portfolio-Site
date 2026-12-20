@@ -379,6 +379,49 @@ a {
 }
 
 /* ---------------------------------------------------
+   Workshop — the tool cards are note cards with a thumbnail captured from
+   the tool itself (assets/workshop/, 1040 × 650, 16:10), and On the bench
+   is a plain list: ideas with no page yet, so nothing in it is a link.
+--------------------------------------------------- */
+
+.tool-card__thumb {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  margin-bottom: 1.75rem;
+  border: 1px solid var(--line);
+  background: var(--black-raised);
+}
+
+.bench-intro {
+  padding: 2rem 6vw 0;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--ink-dim);
+}
+
+.bench-list {
+  list-style: none;
+  margin: 0;
+  padding: 1.25rem 6vw 4rem;
+  max-width: 46rem;
+}
+
+.bench-list li {
+  padding: 0.85rem 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--color-ink-2);
+}
+
+.bench-list li:last-child {
+  border-bottom: none;
+}
+
+/* ---------------------------------------------------
    Footer
 --------------------------------------------------- */
 
