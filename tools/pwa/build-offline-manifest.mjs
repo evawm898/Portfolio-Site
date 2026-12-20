@@ -8,7 +8,7 @@
      node tools/pwa/build-offline-manifest.mjs --list     print every entry with its size and who referenced it
 
    TWO LISTS
-     core   precached when the worker installs: the front door (index, about, field-notes, offline.html), everything
+     core   precached when the worker installs: the front door (index, about, field-notes, workshop, offline.html), everything
             those four pages load, the web manifest and its icons, and this manifest itself is fetched separately.
             Kept under CORE_BUDGET; images over CORE_IMAGE_MAX move to `full` (they are not needed for the page to be
             itself, only to be complete).
@@ -48,7 +48,7 @@ const CDN_CACHE = path.join(REPO, 'tools/pwa/cdn-cache.json');
 const args = process.argv.slice(2);
 const CHECK = args.includes('--check'), LIST = args.includes('--list');
 
-export const CORE_PAGES = ['index.html', 'about.html', 'field-notes.html', 'offline.html'];
+export const CORE_PAGES = ['index.html', 'about.html', 'field-notes.html', 'workshop.html', 'offline.html'];
 export const NEVER = [/^artist-tracker\.html$/, /^offline-manifest\.json$/, /^sw\.js$/,
   /\.(mp4|webm|mov|mp3|wav|ogg|m4a)$/];   // media is fetched by RANGE requests, which the worker never answers: saving it would buy nothing
 const CORE_BUDGET = 1.5 * 1024 * 1024;
