@@ -13889,3 +13889,10 @@ argument) it imports, never copies.
 - Colours and type are DESIGN.md's (ground `#060707`, Fraunces + IBM Plex Mono); Playfair Display and Space Mono are retired there.
 - **`/hand` is its own app** (`hand.webmanifest`, start_url and scope `/hand`, title Hand): `OWN_APP` in `tools/pwa/apply-head.mjs` is the one
   table of pages with their own manifest; `--check` and verify-pwa (A10–A13) hold it.
+- **OFFLINE PRE-CACHE: `/offline-manifest.json` is GENERATED and CI fails when it is stale** (`offline-manifest.yml`, no path filter;
+  read `docs/offline-precache-plan.md`). **After changing ANY deployed file (a page, its CSS/JS, an image it loads) run
+  `node tools/pwa/build-offline-manifest.mjs` and commit `offline-manifest.json` (and `tools/pwa/cdn-cache.json` if it moved).** A merge
+  conflict in it is resolved the same way: re-run, never hand-edit. `core` (front door, < 1.5 MB) is precached on install; `full` (every
+  other deployed page and what it loads, video excluded) is saved by the footer's "Save site for offline" into `em-offline-<version>`,
+  refreshed by hash. A reference built at runtime (`'dir/' + x`) is invisible to the scan unless it is a template `dir/${x}.ext`;
+  `node tools/pwa/verify-offline.mjs` opens every page with the network down and names any request that failed.

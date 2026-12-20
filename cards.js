@@ -24,6 +24,7 @@ import {
   forgetFontFailure,
   registerCustomFont,
   resolveFont,
+  savedGoogleFamilies,
   searchFonts,
 } from './cards/font-manager.js';
 import { GLYPH_FAMILIES, isGlyphFamily, loadPresetFamily, loadPresetGlyph } from './cards/glyph-presets.js';
@@ -209,6 +210,15 @@ const GROUP_LABELS = {
 
 let fontQuery = '';
 let fontCategory = ''; // '' = all
+// Offline: the Google families saved on this device (the only ones that can
+// load), or null while online. Refreshed on load and on every online/offline.
+let offlineFamilies = null;
+async function refreshOfflineFonts() {
+  offlineFamilies = navigator.onLine === false ? await savedGoogleFamilies() : null;
+  if (document.getElementById('fontList')) renderFontList();
+}
+window.addEventListener('online', refreshOfflineFonts);
+window.addEventListener('offline', refreshOfflineFonts);
 
 function buildCategoryChips() {
   const box = document.getElementById('fontCategories');
@@ -260,7 +270,9 @@ const rowObserver = ('IntersectionObserver' in window)
 function renderFontList() {
   const list = document.getElementById('fontList');
   const countEl = document.getElementById('fontCount');
-  const matches = searchFonts(fontQuery, fontCategory);
+  const matches = searchFonts(fontQuery, fontCategory)
+    .filter((row) => !offlineFamilies || row.group !== 'google' || offlineFamilies.has(row.label));
+  const offlineNote = offlineFamilies ? ' Offline: only fonts already saved on this device are listed.' : '';
 
   list.innerHTML = '';
   if (!matches.length) {
@@ -268,7 +280,7 @@ function renderFontList() {
     empty.className = 'cd-font-empty';
     empty.textContent = 'No font matches that search.';
     list.appendChild(empty);
-    countEl.textContent = `0 of ${GOOGLE_FONT_COUNT} Google fonts`;
+    countEl.textContent = `0 of ${GOOGLE_FONT_COUNT} Google fonts.${offlineNote}`;
     return;
   }
 
@@ -312,6 +324,7 @@ function renderFontList() {
   countEl.textContent = matches.length > shown.length
     ? `Showing ${shown.length} of ${matches.length} matches — refine the search to see more.`
     : `${matches.length} font${matches.length === 1 ? '' : 's'}.`;
+  countEl.textContent += offlineNote;
 }
 
 function setFontStatus(text, isError) {
@@ -377,6 +390,7 @@ async function onFontUpload(file, inputEl) {
 function buildFontPicker() {
   buildCategoryChips();
   renderFontList();
+  if (navigator.onLine === false) refreshOfflineFonts();
   markSelectedRow();
 
   const search = document.getElementById('fontSearch');

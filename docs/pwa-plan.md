@@ -1,5 +1,7 @@
 # PWA / home-screen install plan
 
+**Offline pre-caching (core on install, the whole site on demand) is `docs/offline-precache-plan.md`.**
+
 Resume point for a fresh session: tick items below as they land. Branch: `claude/hopeful-mayer-awsyvq`, PR base `main`.
 
 ## Decisions made without asking (reasons)
