@@ -422,6 +422,151 @@ a {
 }
 
 /* ---------------------------------------------------
+   About. The photo and the two galleries are written by
+   tools/build-about.mjs from assets/about/ and are absent when those
+   folders hold no images, so every rule here must read cleanly with or
+   without them (docs/ia-build-plan.md, "Adding photos to About").
+--------------------------------------------------- */
+
+.hero--short {
+  min-height: 0;
+  padding-top: 8vw;
+  padding-bottom: 4vw;
+}
+
+.about {
+  padding: 0 6vw 2rem;
+}
+
+.about__section {
+  max-width: 46rem;
+  padding: 3rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.about__section:last-child {
+  border-bottom: none;
+}
+
+.about__section--wide {
+  max-width: none;
+}
+
+.about__photo {
+  margin: 3rem 0 0;
+}
+
+.about__photo img {
+  display: block;
+  width: 100%;
+  max-width: 26rem;
+  height: auto;
+  border: 1px solid var(--line);
+}
+
+.about__bio p {
+  font-size: 15px;
+  line-height: 1.85;
+  color: var(--color-ink-2);
+}
+
+.about__bio p + p {
+  margin-top: 1.25rem;
+}
+
+.about__label {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--color-petrol);
+  margin-bottom: 1.5rem;
+}
+
+.about__path,
+.about__contact {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.about__path li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  padding: 0.7rem 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink);
+}
+
+.about__path li span:last-child {
+  color: var(--ink-dim);
+}
+
+.about__path .dot {
+  color: var(--color-faint);
+}
+
+.about__contact li + li {
+  margin-top: 0.4rem;
+}
+
+.about__contact a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  font-size: 13px;
+  color: var(--ink-dim);
+  border-bottom: 1px solid transparent;
+}
+
+.about__contact a:hover {
+  color: var(--petrol-bright);
+  border-bottom-color: var(--petrol-bright);
+}
+
+.about__gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 1.25rem;
+  max-width: none;
+}
+
+.about__strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1rem;
+}
+
+.about__figure {
+  margin: 0;
+}
+
+.about__figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+}
+
+.about__figure figcaption {
+  margin-top: 0.6rem;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-dim);
+}
+
+@media (max-width: 600px) {
+  .about__strip { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (pointer: coarse) {
+  .about__contact a { min-height: 44px; }
+}
+
+/* ---------------------------------------------------
    Footer
 --------------------------------------------------- */
 
