@@ -384,6 +384,13 @@ a {
    is a plain list: ideas with no page yet, so nothing in it is a link.
 --------------------------------------------------- */
 
+/* A lone card in a group keeps its column (the Field Notes rule spans it across both, which
+   would blow its thumbnail up to the full page width). */
+.tool-grid .note-card:last-child:nth-child(odd) {
+  grid-column: auto;
+  border-right: 1px solid var(--line);
+}
+
 .tool-card__thumb {
   display: block;
   width: 100%;

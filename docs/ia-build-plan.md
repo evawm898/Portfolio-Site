@@ -10,14 +10,50 @@ here and closed as superseded.
 ## Checklist
 
 - [x] Branch from `main`; carry #663's `DESIGN.md` fix (the study page's M2 row is intermittent).
-- [ ] 1. Nav (Work · Field Notes · Workshop · About) on every page with the site nav, zh included; Notebook in the footer.
-- [ ] 1b. "← Workshop" on tool pages with no site nav and no way back (Plot, Print, Bloom Texture Lab, Shape Editor).
-- [ ] 2. `workshop.html`, thumbnails in `assets/workshop/`, noindex lifted on the public tools, Bloom's subtitle.
-- [ ] 3. Field Notes: No. 04 off the index and noindex; noindex lifted on part 00 and the study.
-- [ ] 4. `about.html` rewrite; galleries generated from `assets/about/` by `tools/build-about.mjs`.
-- [ ] 5. `notebook.html`; noindex on `artist-tracker.html` (gate untouched).
-- [ ] 6. `/lab` archived to `docs/lab-archive/`, `lab.html` deleted, 301 `/lab` → `/workshop`.
-- [ ] 7. `robots.txt`, `sitemap.xml` from `tools/build-sitemap.mjs`, CI check.
-- [ ] 8. PWA head tags, zh rebuild (+ fonts), offline manifest.
+- [x] 1. Nav (Work · Field Notes · Workshop · About) on every page with the site nav, zh included; Notebook in the footer.
+- [x] 1b. "← Workshop" on tool pages with no site nav and no way back (Plot, Print, Bloom Texture Lab, Shape Editor).
+- [x] 2. `workshop.html`, thumbnails in `assets/workshop/`, noindex lifted on the public tools, Bloom's subtitle.
+- [x] 3. Field Notes: No. 04 off the index and noindex; noindex lifted on part 00 and the study.
+- [x] 4. `about.html` rewrite; galleries generated from `assets/about/` by `tools/build-about.mjs`.
+- [x] 5. `notebook.html`; noindex on `artist-tracker.html` (gate untouched).
+- [x] 6. `/lab` archived to `docs/lab-archive/`, `lab.html` deleted, 301 `/lab` → `/workshop`.
+- [x] 7. `robots.txt`, `sitemap.xml` from `tools/build-sitemap.mjs`, CI check.
+- [x] 8. PWA head tags, zh rebuild (+ fonts), offline manifest.
 - [ ] 9. Verify: links, orphans, noindex table, gates run locally, screenshots in `docs/ia-screens/`.
 - [ ] 10. Update `docs/ia-rulings.md` with the final answers; PR; CI; merge.
+
+## Adding photos to About
+
+About's photo and its two galleries are static HTML written by a script, not looked up by the page (the site has no
+build step, and a missing image would be a 404 the palette gate fails on). With no images in the folders, About shows
+the bio, the path and contact, and nothing else: no heading, no empty grid, no placeholder.
+
+| What | Where | Name | Size |
+|---|---|---|---|
+| The photo at the top | `assets/about/` | exactly `eva.jpg` (or `eva.png` / `eva.webp`) | portrait, about 1200 × 1500 px, under 400 KB |
+| Objects (the chess sets) | `assets/about/objects/` | anything; shown in filename order, so `01-walnut.jpg`, `02-acrylic.jpg` … | 1600 px on the long edge, JPEG quality ~80, under 400 KB each |
+| Off the clock (the cat paintings) | `assets/about/paintings/` | anything; the **first four** by filename are shown | 1000–1400 px on the long edge, under 300 KB each |
+
+JPEG, PNG and WebP all work. Width and height are read from the file, so any shape is fine.
+
+**Captions** (optional) go in a `captions.txt` in the same folder, one line per image:
+
+```
+01-walnut.jpg | Walnut and maple, 2025
+02-acrylic.jpg | Acrylic, cut and stacked
+```
+
+An image with no line gets no caption (its alt text is "Laser-cut chess set" or "Cat painting").
+
+**Then run, in this order, and commit what they change:**
+
+```bash
+node tools/build-about.mjs
+```
+
+```bash
+node tools/pwa/build-offline-manifest.mjs
+```
+
+CI (`site-structure.yml` and `offline-manifest.yml`) fails until both have been run, and the failure names the
+command. Removing a photo works the same way: delete the file, run both.
