@@ -1,0 +1,20 @@
+/* workshop-back.css — the "← Workshop" link on tool pages that have no site nav and no other way back
+   (docs/ia-build-plan.md). It sits at the top of the page's own side column, so it moves with the tool's
+   layout and never floats over a canvas. Chrome, so tokens only (DESIGN.md rule 9). At least 24 px tall:
+   the mobile gate's M3 counts a smaller control. */
+.ws-back {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  margin: 0 0 6px;
+  font-family: var(--type-mono);
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-ink-2);
+  text-decoration: none;
+}
+.ws-back:hover,
+.ws-back:focus-visible { color: var(--color-petrol); }
+@media (pointer: coarse) { .ws-back { min-height: 44px; } }
