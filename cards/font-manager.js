@@ -362,3 +362,23 @@ export function searchFonts(query, category) {
 }
 
 export const GOOGLE_FONT_COUNT = GOOGLE_FONTS.length;
+
+// Offline, the only Google families that can load are the ones whose stylesheet
+// the site's service worker already holds (sw.js keeps every Google Fonts CSS it
+// has served in its em-* caches). Returns their names; an empty set when there is
+// no Cache API or nothing saved. Read from the caches, never guessed.
+export async function savedGoogleFamilies() {
+  const out = new Set();
+  if (typeof caches === 'undefined') return out;
+  try {
+    for (const name of await caches.keys()) {
+      if (!name.startsWith('em-')) continue;
+      for (const req of await (await caches.open(name)).keys()) {
+        const u = new URL(req.url);
+        if (u.hostname !== 'fonts.googleapis.com') continue;
+        for (const fam of u.searchParams.getAll('family')) out.add(fam.split(':')[0].trim());
+      }
+    }
+  } catch { /* no saved fonts: the set stays empty */ }
+  return out;
+}
