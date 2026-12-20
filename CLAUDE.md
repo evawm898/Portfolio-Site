@@ -13875,9 +13875,10 @@ argument) it imports, never copies.
 
 ## Home-screen app (PWA) — pointer only
 
-`manifest.webmanifest`, `icons/` (the "EM" monogram outlined from Fraunces, `tools/pwa/make-icons.mjs`), `sw.js`, `pwa.js` and
+`manifest.webmanifest`, the root icon set (`favicon.svg` is the master — the pinned butterfly mark; `favicon.ico`,
+`apple-touch-icon.png`, `icon-192/512.png`, `icon-maskable-512.png` are rendered from it by `tools/pwa/make-icons.mjs`), `sw.js`, `pwa.js` and
 `offline.html`. Read `docs/pwa-plan.md` (decisions, what is and is not covered) before touching any of it.
-- **Every deployed page's head carries the tags, and `node tools/pwa/apply-head.mjs` owns them** (apply / `--dry-run` / `--check`;
+- **Every deployed page's head carries the tags, the three icon links included (`/favicon.ico`, `/favicon.svg`, `/apple-touch-icon.png`; every other icon link is removed), and `node tools/pwa/apply-head.mjs` owns them** (apply / `--dry-run` / `--check`;
   idempotent; the deployed list is `NOT_DEPLOYED` from `verify-site-palette.mjs`, inverted). A NEW page needs a run of it.
   `zh/*` are generated: apply to the English page, then `node tools/i18n/build.mjs --build`.
 - **The service worker registers on `eva-maskalenko.com` / `www.` only** (`pwa.js`), never on deploy previews or localhost, so the
