@@ -229,7 +229,6 @@ timing); it may not exceed its ceiling, but reading 0 does not fail the run.
 | `dyeing.html` | `M1` | `24` | scrolls sideways: 920:+20 (measured 20 px; ceiling +max(4 px, 10 %) for font rendering) |
 | `frame.html` | `M3` | `13` | controls under 24 px: input#width 336×20; input#height 336×20 |
 | `hanabi.html` | `M3` | `15` | controls under 24 px: a.hb-back 46×17; label.hb-check 316×18 |
-| `hand.html` | `M3` | `1` | controls under 24 px: a.hd-back 50×19 |
 | `knitting-machines.html` | `M3` | `26` | controls under 24 px: range inputs (22 px tall) after PR B |
 | `lantern.html` | `M2` | `17` | text under 10 px: (min 9px) button.ln-preset.is-on; button.ln-preset |
 | `lantern.html` | `M3` | `26` | controls under 24 px: button#resetAll.ln-btn.ln-btn--sm 46×19; input#points 352×20 |
@@ -240,8 +239,6 @@ timing); it may not exceed its ceiling, but reading 0 does not fail the run.
 | `plot.html` | `M4` | `2` | a panel over half the screen: div#plot-left 72%×93% |
 | `quantifying-comfort.html` | `M3` | `2` | controls under 24 px: range inputs (22 px tall) after PR B |
 | `scene.html` | `M2` | `1` | text under 10 px: (min 9.504001px) span.scene-nav__arrow |
-| `smart-textiles-atoms.html` | `M1` | `30` | scrolls sideways: 720:+26 760:+6 (measured 26 px; ceiling +max(4 px, 10 %) for font rendering) |
-| `smart-textiles-atoms.html` | `M2` | `118` | text under 10 px: (min 9.5px) span.z; span.z |
 | `smart-textiles-study.html` | `M2` | `2` | text under 10 px: (min 6.72px) span.dot |
 | `smart-textiles.html` | `M2` | `1` | text under 10 px: (min 9.583333px) sub |
 | `textile-stretch-simulator.html` | `M2` | `7` | text under 10 px: (min 9px) span |

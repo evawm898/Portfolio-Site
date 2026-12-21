@@ -4586,7 +4586,7 @@ export const CONTROLS = [
     ],
     label: 'Hub style',
     /* ON AN UMBEL (Oct 27, Eva's ruling) the three Hub controls shape the UMBEL
-       JUNCTIONS too — the stem-top knot and every ray tip on a mophead — the
+       JUNCTIONS too — the stem-top swelling and every ray tip on a mophead — the
        hub-to-stem join run in reverse; with the head OFF that is all they shape,
        and the read-out says so rather than reading inert. */
     /* RULED Oct 28: the umbel junction is the stem node's SPINDLE, a Gaussian,
@@ -5121,11 +5121,11 @@ export const CONTROLS = [
       const per = p.perNode;
       if (p.compound) {
         const sb = b && b.sub, cl = p.budgetClamp;
-        return `a COMPOUND umbel (depth 2) · ${p.umbelCount} rays converging in one knot ${p.knot.widthMm.toFixed(2)} mm across, each ending in a sub-umbel of ${p.floretsPerRay} floret${p.floretsPerRay === 1 ? '' : 's'} = ${p.umbelCount * p.floretsPerRay} florets`
+        return `a COMPOUND umbel (depth 2) · ${p.umbelCount} rays from one swelling ${p.knot.widthMm.toFixed(2)} mm across, each ending in a sub-umbel of ${p.floretsPerRay} floret${p.floretsPerRay === 1 ? '' : 's'} = ${p.umbelCount * p.floretsPerRay} florets`
           + (cl && cl.clamped ? ` — CLAMPED from ${cl.askedFlorets} asked (${cl.askedTotal.toLocaleString('en-US')} tris) to fit the ${cl.budget.toLocaleString('en-US')}-triangle export budget` : '')
           + (sb ? ` · ${sb.floretUnit.tris.toLocaleString('en-US')} tris a floret (the reduced lattice), ${b.unitTris.toLocaleString('en-US')} a sub-umbel, ${b.tris.toLocaleString('en-US')} in all` : '');
       }
-      if (p.umbel) return `an umbel · ${b ? b.count : p.built} floret${(b ? b.count : p.built) === 1 ? '' : 's'} converging in one knot ${p.knot.widthMm.toFixed(2)} mm across (a dome ${(p.knot.widthMm / (2 * p.outerR)).toFixed(2)}x the ${(2 * p.outerR).toFixed(2)} mm stem, flaring into it below), ${p.headOff ? 'with NO head — the stem ends in the knot' : `${p.nodeDepthsMm[0].toFixed(1)} mm below the head`}`
+      if (p.umbel) return `an umbel · ${b ? b.count : p.built} floret${(b ? b.count : p.built) === 1 ? '' : 's'} from one swelling ${p.knot.widthMm.toFixed(2)} mm across (${(p.knot.widthMm / (2 * p.outerR)).toFixed(2)}x the ${(2 * p.outerR).toFixed(2)} mm stem), ${p.headOff ? 'with NO head — the stem ends at the swelling' : `${p.nodeDepthsMm[0].toFixed(1)} mm below the head`}`
         + (b ? ` · ${b.unitTris.toLocaleString('en-US')} tris a floret, ${b.tris.toLocaleString('en-US')} in all` : '');
       return `a raceme · ${p.nodes} node${p.nodes === 1 ? '' : 's'} x ${per} = ${b ? b.count : p.built} floret${(b ? b.count : p.built) === 1 ? '' : 's'}`
         + (b ? ` · ${b.unitTris.toLocaleString('en-US')} tris ${b.units && b.units.length > 1 ? `at the top node (${b.units.length} floret builds, one per distinct pedicel length)` : 'each'}, ${b.tris.toLocaleString('en-US')} in all` : '');
@@ -5138,7 +5138,7 @@ export const CONTROLS = [
      — a count with a third meaning is a third control. The range is the
      geometry's (`UMBEL_FLORET_RANGE`, imported). The HEAD toggle is OFF by
      default under UMBEL (the spider lily): OFF builds no head at all and the
-     stem ends at the junction knot; ON keeps the head at the stem's top and
+     stem ends at the junction swelling; ON keeps the head at the stem's top and
      roots the pedicels below it by the raceme's own reach-inset law. */
   { id: 'umbelFlorets', section: 'inflorescence', kind: 'slider',
     min: UMBEL_FLORET_RANGE[0], max: UMBEL_FLORET_RANGE[1], step: 1, default: 6,
@@ -5170,7 +5170,7 @@ export const CONTROLS = [
       const p = shown && shown.inflorescence;
       if (String(v) !== 'ON') return 'off — no head is built; the PETAL controls shape the florets, and the head\'s own petal count and per-layer / per-petal values are hidden and inert';
       if (!p || !p.present) return 'on — the head at the top';
-      return `on — the head at the top, the umbel ${p.nodeDepthsMm[0].toFixed(1)} mm below it so the florets' own petals (reaching ${p.reachMm.toFixed(1)} mm above their knot) clear it by ${p.insetGapMm.toFixed(2)} mm`
+      return `on — the head at the top, the umbel ${p.nodeDepthsMm[0].toFixed(1)} mm below it so the florets' own petals (reaching ${p.reachMm.toFixed(1)} mm above the swelling) clear it by ${p.insetGapMm.toFixed(2)} mm`
         + (p.insetNeededMm > p.nodeDepthsMm[0] ? ' — CLAMPED: the florets reach further than the stem is long, so they stand among the head\'s petals (told, never refused)' : '');
     },
     tier: 'standard', role: 'inflorescence', visibleWhen: { ref: 'umbelPresent' } },
@@ -5206,7 +5206,7 @@ export const CONTROLS = [
       const p = shown && shown.inflorescence;
       const base = `${n} rays from one boss, ${(360 / n).toFixed(1)} deg apart`;
       if (!p || !p.present || !p.compound || !p.knot) return base;
-      return `${base} · each ${(2 * p.pedicelR).toFixed(2)} mm across (the area rule off the ${(2 * p.outerR).toFixed(2)} mm stem${p.pedicelRClamped ? ', FLOORED' : ''}), converging in a knot ${p.knot.widthMm.toFixed(2)} mm across`;
+      return `${base} · each ${(2 * p.pedicelR).toFixed(2)} mm across (the area rule off the ${(2 * p.outerR).toFixed(2)} mm stem${p.pedicelRClamped ? ', FLOORED' : ''}), from a swelling ${p.knot.widthMm.toFixed(2)} mm across`;
     },
     tier: 'standard', role: 'inflorescence', visibleWhen: { ref: 'umbelCompound' } },
   { id: 'umbelRayLength', section: 'inflorescence', kind: 'slider',

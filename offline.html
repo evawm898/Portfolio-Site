@@ -30,6 +30,12 @@
   .home { font-size: 0.9375rem; color: var(--color-petrol); text-decoration: none; border-bottom: 1px solid var(--color-deep); padding-bottom: 2px; }
   .home:hover, .home:focus-visible { color: var(--color-seafoam); border-bottom-color: var(--color-seafoam); }
   .note { margin: 2.5rem 0 0; font-size: 0.8125rem; color: var(--color-dim); }
+  .saved { margin: 2.5rem 0 0; }
+  .saved h2 { margin: 0 0 0.75rem; font-family: var(--type-mono); font-weight: 400; font-size: 0.75rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--color-dim); }
+  .saved ul { list-style: none; margin: 0; padding: 0; columns: 2 14rem; column-gap: 2rem; }
+  .saved li { break-inside: avoid; margin: 0 0 0.4rem; font-size: 0.8125rem; }
+  .saved a { color: var(--color-ink-2); text-decoration: none; }
+  .saved a:hover, .saved a:focus-visible { color: var(--color-seafoam); }
 </style>
 <script src="/pwa.js" defer></script>
 </head>
@@ -38,7 +44,51 @@
   <p class="eyebrow">EM / offline</p>
   <h1>— offline. come back when you have signal.</h1>
   <a class="home" href="/">Back to the front page &rarr;</a>
-  <p class="note">Pages you have already opened on this device stay available.</p>
+  <p class="note" id="note">Pages you have already opened on this device stay available.</p>
+  <section class="saved" id="saved" hidden>
+    <h2 id="savedHead">Available offline</h2>
+    <ul id="savedList"></ul>
+  </section>
 </main>
+<script>
+/* Which pages are on this device: read straight from the worker's caches (em-pages-* for pages opened, em-core-* and
+   em-offline-* for the saved copies), titled from the copy of /offline-manifest.json the worker keeps. */
+(async function () {
+  if (!('caches' in window)) return;
+  try {
+    var keys = await caches.keys(), titles = {}, have = new Set();
+    var clean = function (p) { return p.replace(/\/index(\.html)?$/, '/').replace(/\.html$/, ''); };
+    for (var k of keys) {
+      if (!/^em-(core|offline|pages)-/.test(k)) continue;
+      var c = await caches.open(k);
+      if (/^em-core-/.test(k)) {
+        var mr = await c.match('/offline-manifest.json');
+        if (mr) { var m = await mr.json(); m.core.entries.concat(m.full.entries).forEach(function (e) { if (e.type === 'page') titles[e.url] = e.title; }); }
+      }
+      for (var r of await c.keys()) {
+        var u = new URL(r.url);
+        if (u.origin !== location.origin) continue;
+        var p = clean(u.pathname);
+        if (/^em-pages-/.test(k) || !/\.[a-z0-9]+$/i.test(p)) have.add(p);
+      }
+    }
+    have.delete('/offline');
+    var pages = Array.from(have).filter(function (p) { return !/\.[a-z0-9]+$/i.test(p); }).sort(function (a, b) {
+      return (titles[a] || a).localeCompare(titles[b] || b);
+    });
+    if (!pages.length) return;
+    var list = document.getElementById('savedList');
+    pages.forEach(function (p) {
+      var li = document.createElement('li'), a = document.createElement('a');
+      a.href = p; a.textContent = (titles[p] || p).replace(/\s*[—|-]\s*Eva Maskalenko$/, '');
+      li.appendChild(a); list.appendChild(li);
+    });
+    document.getElementById('savedHead').textContent = 'Available offline · ' + pages.length;
+    document.getElementById('note').textContent = clean(location.pathname) === '/offline'
+      ? 'These pages are on this device:' : 'This page is not saved on this device. These are:';
+    document.getElementById('saved').hidden = false;
+  } catch (e) { /* the list is an extra */ }
+}());
+</script>
 </body>
 </html>

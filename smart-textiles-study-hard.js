@@ -15,6 +15,7 @@
 
 import { CARDS, CARD_MORE, STACKS, CHAPTERS } from './smart-textiles-study-data.js';
 import { yarnCalc, heaterCalc, capCalc, FILS, poissonCalc, gaugeCalc } from './smart-textiles-study-scenes.js';
+import { bandCalc, wavelengthNm } from './smart-textiles-atoms-physics.js';
 
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
@@ -30,6 +31,13 @@ export const sig = (v, n = 3) => { if (!isFinite(v)) return '—'; if (v === 0) 
 // one direction everywhere scores 33% of rows and no item at all (tools/smart-textiles/verify-study.mjs, V23).
 // ---------------------------------------------------------------------------------------------
 export const ARROWS = [
+  // 00 atoms (six items, eighteen rows: six up, six down, six same)
+  { id: 'a-cuheat', ch: 'atoms', q: 'A copper wire warms from 20 °C to 80 °C.', rows: [['Free electrons in the wire', 'same', 'Copper’s outer electrons are already all free; heat adds none.'], ['Collisions between electrons and atoms', 'up', 'Warmer atoms shake harder, so the drifting electrons hit them more often.'], ['Resistance', 'up', 'More collisions, more fight: copper’s resistance rises about 0.39% a degree.']], why: 'A metal’s carrier count is fixed; heat only adds scattering. Heat jams a metal.' },
+  { id: 'a-siheat', ch: 'atoms', q: 'A silicon temperature sensor warms from 20 °C to 80 °C.', rows: [['Free carriers', 'up', 'Heat lifts more electrons across the gap, and their number climbs steeply.'], ['Resistance', 'down', 'Far more carriers outweigh the extra shaking, so the resistance falls.'], ['Band gap', 'same', 'The gap is a property of silicon; over this range it barely moves.']], why: 'In a semiconductor heat makes carriers faster than it adds scattering. Heat frees a semiconductor.' },
+  { id: 'a-phos', ch: 'atoms', q: 'You dope pure silicon with a part per million of phosphorus.', rows: [['Free electrons', 'up', 'Each phosphorus atom brings a fifth outer electron that comes free easily.'], ['Resistance', 'down', 'About a million times more carriers carry the same current with far less push.'], ['The silicon’s band gap', 'same', 'Doping adds a level just under the conduction band; the silicon’s own gap is unchanged.']], why: 'A tiny number of donors swamps silicon’s few native carriers. Dope a little, change a lot.' },
+  { id: 'a-alloy', ch: 'atoms', q: 'You alloy nickel into copper (a cupronickel) and draw it to the same wire size.', rows: [['Resistivity', 'up', 'Nickel atoms scattered through the copper grid scatter the electrons.'], ['Free electrons per atom', 'same', 'Both are metals with roughly one free electron each; the alloy keeps its sea.'], ['Current from the same battery', 'down', 'Same size wire, higher resistivity, more resistance: less current flows.']], why: 'An alloy keeps its free electrons but breaks up the grid that let them pass. Slubs and shaking resist.' },
+  { id: 'a-supercool', ch: 'atoms', q: 'You cool a superconducting wire past its critical temperature.', rows: [['Resistance', 'down', 'Below the critical temperature the resistance falls to zero.'], ['Magnetic field inside the wire', 'down', 'A superconductor pushes field out of itself: the Meissner effect.'], ['Free electrons in the wire', 'same', 'Cooling pairs the electrons up; it doesn’t add any.']], why: 'Zero resistance and pushing out field are the two signs of a superconductor. Cold enough, no fight at all.' },
+  { id: 'a-wetpet', ch: 'atoms', q: 'A polyester fabric gets damp on a humid day.', rows: [['Charge leaking away along the surface', 'up', 'A film of water with dissolved ions gives charge a path across the fibres.'], ['Static it holds after rubbing', 'down', 'Charge that can leak away doesn’t build up, so the crackle goes.'], ['Resistivity of the polyester itself', 'same', 'Polyester takes up almost no water; the path is the film on the surface.']], why: 'The water does the conducting, not the fibre: polyester stays an insulator inside a damp skin.' },
   // 01 flow
   { id: 'a-volts', ch: 'flow', q: 'You double the battery voltage across the same loop of conductive thread.', rows: [['Current', 'up', 'I = V ÷ R with R unchanged, so twice the push drives twice the current.'], ['Resistance of the thread', 'same', 'Resistance belongs to the thread, and the thread hasn’t changed.'], ['Time an electron takes to drift round the loop', 'down', 'Twice the current means the electrons drift twice as fast, so a lap takes half the time.']], why: 'The thread hasn’t changed, so R stays put. I = V ÷ R: double V, double I, and the electrons drift twice as fast, so a lap takes half the time (still hours).' },
   { id: 'a-switch', ch: 'flow', q: 'You open the switch in a working circuit.', rows: [['Current', 'down', 'An open switch breaks the loop, so no current can flow.'], ['Number of electrons in the thread', 'same', 'Opening the switch stops the electrons moving; none of them leave the thread.'], ['LED brightness', 'down', 'With no current, the LED has nothing to turn into light.']], why: 'Current falls to zero, but no electrons leave: they’re all still in the thread, jiggling with heat. Nothing pushes them round any more.' },
@@ -79,6 +87,12 @@ export const ARROWS = [
 // ---------------------------------------------------------------------------------------------
 const rnd = a => pick(a);
 export const PROBLEMS = {
+  'led-nm': { ch: 'atoms', make() { const E = rnd([1.42, 1.9, 2.0, 2.3, 2.5, 2.7, 3.1]), nm = 1240 / E;
+    return { q: `An electron falls across a ${E} eV band gap and gives off light. What wavelength is it?`, ans: nm, unit: 'nm', hints: ['The light carries the gap’s energy: wavelength (nm) ≈ 1240 ÷ gap (eV).', `1240 ÷ ${E} = ?`], work: `1240 ÷ ${E} eV = ${sig(nm)} nm` }; } },
+  'e-per-s': { ch: 'atoms', make() { const I = rnd([0.5, 1, 1.5, 2, 3, 5]), n = I / 1.602e-19 / 1e18;
+    return { q: `${I} A flows through a heater line. How many electrons pass any point each second? (One electron carries 1.6 × 10⁻¹⁹ C.)`, ans: n, unit: '× 10¹⁸ per second', hints: ['An amp is a coulomb a second, so electrons per second = I ÷ the charge on one.', `${I} ÷ 1.6 × 10⁻¹⁹ = ? Then divide by 10¹⁸.`], work: `${I} ÷ 1.602 × 10⁻¹⁹ = ${sig(n)} × 10¹⁸ per second` }; } },
+  'drift-v': { ch: 'atoms', make() { const I = rnd([0.5, 1, 2, 3]), A = rnd([0.25, 0.5, 1, 2]), v = I / (8.5e28 * 1.602e-19 * A * 1e-6) * 1e6;
+    return { q: `${I} A flows through a copper wire of ${A} mm² cross-section. Copper has 8.5 × 10²⁸ free electrons per m³. How fast do they drift?`, ans: v, unit: 'µm/s', hints: ['I = n · e · A · v, so v = I ÷ (n · e · A), with A in m² (1 mm² = 10⁻⁶ m²).', `v = ${I} ÷ (8.5 × 10²⁸ × 1.6 × 10⁻¹⁹ × ${A} × 10⁻⁶) m/s; × 10⁶ for µm/s.`], work: `${I} ÷ (8.5e28 × 1.602e-19 × ${A}e-6) = ${sig(v / 1e6)} m/s = ${sig(v)} µm/s` }; } },
   'ohm-I': { ch: 'flow', make() { const V = rnd([1.5, 3, 3.7, 5, 9]), R = rnd([47, 100, 150, 220, 330, 470, 680]), I = V / R * 1000;
     return { q: `A ${V} V battery drives a loop of conductive thread with ${R} Ω of resistance. What current flows?`, ans: I, unit: 'mA', hints: ['Push = Flow × Fight, so Flow = Push ÷ Fight: I = V ÷ R.', `I = ${V} ÷ ${R} = ${sig(I / 1000)} A. Multiply by 1000 for mA.`], work: `${V} V ÷ ${R} Ω = ${sig(I)} mA` }; } },
   'ohm-R': { ch: 'flow', make() { const V = rnd([3, 3.3, 5]), I = rnd([10, 15, 20, 25, 30, 40, 50]), R = V / (I / 1000);
@@ -132,6 +146,8 @@ export const PROBLEMS = {
 // PUT IT IN ORDER. items are in the right order here; the game shuffles them.
 // ---------------------------------------------------------------------------------------------
 export const ORDERS = [
+  { id: 'o-rho', ch: 'atoms', q: 'Rank these by resistivity, best conductor first.', items: ['Silver', 'Copper', 'Stainless steel', 'Carbon fibre', 'PEDOT:PSS, as coated', 'PET (polyester)'], why: 'About 1.6 and 1.7 × 10⁻⁸ Ω·m (a metal’s sea), 7 × 10⁻⁷ (an alloy’s disorder), 1.5 × 10⁻⁵ (graphite’s few carriers), 10⁻³ to 10⁻² untreated (holes on a chain), and over 10¹⁶ for PET, which has no free carriers at all.' },
+  { id: 'o-gap', ch: 'atoms', q: 'Rank these by band gap, smallest first.', items: ['Copper', 'Germanium', 'Silicon', 'Gallium arsenide', 'Diamond'], why: 'Copper has none (its bands overlap), then 0.66, 1.12, 1.42 and 5.5 eV. No stairs, short stairs, a cliff.' },
   { id: 'o-yarns', ch: 'resist', q: 'Rank these by resistance, lowest first.', items: ['0.5 m of 10 Ω/m yarn', '0.5 m of 30 Ω/m yarn', '1 m of 30 Ω/m yarn', 'Two 1 m lines of 100 Ω/m yarn, side by side', '1 m of 100 Ω/m yarn'], why: '5 Ω, 15 Ω, 30 Ω, 50 Ω (100 ÷ 2), 100 Ω.' },
   { id: 'o-ladder', ch: 'metals', q: 'Rank these by resistivity, best conductor first.', items: ['Silver', 'Copper', 'Gold', 'Aluminium', 'Nickel', 'Stainless steel', 'Nichrome', 'Carbon fibre'], why: 'Some Cats Get Angry first (1.59, 1.68, 2.44, 2.65 × 10⁻⁸ Ω·m), then nickel 6.99, stainless 72, nichrome 110, carbon fibre about 1,500.' },
   { id: 'o-capread', ch: 'sense', q: 'Put the steps of reading a capacitive pad (by timing a charge) in order.', items: ['Discharge the electrode to 0 V', 'Start a timer and charge it through a resistor', 'The voltage rises, slower if C is bigger', 'Stop the timer when the voltage crosses the threshold', 'Compare the time with the untouched baseline'], why: 'Empty the bucket, open the tap, watch it fill, note when it reaches the line, compare with an empty-hand reading.' },
@@ -309,6 +325,11 @@ export function renderFault(host, stack, done) {
 // ---------------------------------------------------------------------------------------------
 const within = (x, t, tol = 0.03) => Math.abs(x - t) <= Math.abs(t) * tol;
 export const CHALLENGES = {
+  band: { read: st => { const r = bandCalc(+st.gap, +st.T, st.dope, 10 ** +st.ppmExp); return { gap: +st.gap, T: +st.T, dope: st.dope, rel: r.rel, total: r.total, fall: !!st.fall, nm: wavelengthNm(+st.gap) }; },
+    now: v => `now ${v.gap <= 0 ? 'a metal' : `a ${sig(v.gap)} eV gap`} at ${sig(v.T)} K: ${sig(v.rel)} × pure silicon’s carriers${v.fall && v.gap > 0 ? `, light at ${sig(v.nm)} nm` : ''}`, targets: [
+    ['Make silicon conduct a thousand times better without heating it.', v => Math.abs(v.gap - 1.12) < 0.006 && v.T <= 300 && v.rel >= 1000],
+    ['Make an LED glow blue (450 to 495 nm).', v => v.fall && v.gap > 0 && v.nm >= 450 && v.nm <= 495],
+    ['Find a gap that stays an insulator at 600 K.', v => v.gap > 0 && v.T >= 600 && v.total < 1e8]] },
   ohm: { read: st => ({ I: +st.V / +st.R * 1000, V: +st.V, R: +st.R }), now: v => `now ${sig(v.I)} mA from ${sig(v.V)} V through ${sig(v.R)} Ω`, targets: [
     ['Get 50 mA flowing.', v => within(v.I, 50)],
     ['Get 20 mA with a push of at least 6 V.', v => within(v.I, 20) && v.V >= 6],

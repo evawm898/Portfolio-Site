@@ -1,0 +1,31 @@
+# Offline manifest — /offline-manifest.json must be what the repo gives today.
+#
+# The service worker saves the site for offline from that file (docs/offline-precache-plan.md): every deployed page and
+# every file it loads, each with a content hash. A page added, or any deployed file changed, without regenerating it
+# would be missing from the offline copy, or saved at an old hash and never refreshed — silently.
+#
+# NO PATH FILTER, on purpose: any html / css / js / image a page loads can make it stale. Node only, no install,
+# a few seconds. To fix a red run:  node tools/pwa/build-offline-manifest.mjs  and commit the two files it writes.
+name: offline-manifest
+
+on:
+  pull_request: {}
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  manifest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: offline-manifest.json is current
+        run: node tools/pwa/build-offline-manifest.mjs --check

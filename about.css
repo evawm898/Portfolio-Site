@@ -1,0 +1,30 @@
+/* ---------------------------------------------------
+   About — page-specific styles (the headshot)
+
+   Loaded after styles.css. It is its own file on purpose: the service worker serves same-origin CSS
+   stale-while-revalidate (sw.js), so a returning visitor's first load after a deploy pairs the new HTML with the
+   OLD cached styles.css. Portrait rules added there would be missing on that load and the 800 px image would
+   render at full size. A new URL has no stale copy anywhere.
+
+   Reads tokens only (DESIGN.md). The photo is black and white and stays untouched: no filter, no tint, no shadow.
+--------------------------------------------------- */
+
+.hero__portrait {
+  display: block;
+  /* Sits in the hero's column like its siblings (.hero__name / .hero__statement: 1.5rem in from the rule). */
+  margin: 2.5rem 0 0 1.5rem;
+  width: clamp(9rem, 24vw, 17.5rem);   /* 144 px on a phone, 280 px at the top; the 800 px file stays sharp at 2x */
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 1 / 1;                 /* the width/height attributes reserve the box; this keeps it square if CSS resizes it */
+  object-fit: cover;
+  border: 1px solid var(--line);       /* the site's hairline; sharp corners like every other edge on the page */
+  background: var(--black-raised);     /* the panel tone shows for the instant before the image decodes */
+}
+
+@media (max-width: 600px) {
+  /* styles.css drops the hero's 1.5rem inset on a phone (the rule that carried it is hidden), so align with the name. */
+  .hero__portrait {
+    margin-left: 0;
+  }
+}

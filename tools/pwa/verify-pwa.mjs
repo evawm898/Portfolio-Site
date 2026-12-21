@@ -44,6 +44,12 @@ const at = pngInfo('icons/apple-touch-icon.png'); ok(at.w === 180 && at.h === 18
 const toml = read('netlify.toml');
 ok(/for = "\/manifest\.webmanifest"[\s\S]*?Content-Type = "application\/manifest\+json/.test(toml), 'A7 netlify.toml serves the manifest as application/manifest+json');
 ok(/for = "\/sw\.js"[\s\S]*?Cache-Control = "no-cache"/.test(toml), 'A8 /sw.js is served no-cache');
+/* /hand installs as its own app (docs/hand-navigation.md): start_url and scope the page, its own name, the site's icons */
+const hman = JSON.parse(read('hand.webmanifest'));
+ok(hman.name === 'Hand' && hman.short_name === 'Hand' && hman.id === '/hand' && hman.start_url === '/hand' && hman.scope === '/hand' && hman.display === 'standalone', 'A10 hand.webmanifest: name Hand, id / start_url / scope /hand, standalone');
+ok(hman.background_color.toLowerCase() === ground && hman.theme_color.toLowerCase() === ground && JSON.stringify(hman.icons) === JSON.stringify(man.icons), 'A11 hand.webmanifest: DESIGN.md ground, the site manifest\'s own icons');
+ok(/for = "\/hand\.webmanifest"[\s\S]*?Content-Type = "application\/manifest\+json/.test(toml), 'A12 netlify.toml serves hand.webmanifest as application/manifest+json');
+ok(/<link rel="manifest" href="\/hand\.webmanifest">/.test(read('hand.html')) && /apple-mobile-web-app-title" content="Hand"/.test(read('hand.html')) && /apple-mobile-web-app-capable" content="yes"/.test(read('hand.html')), 'A13 hand.html links its own manifest, is titled Hand and declares itself standalone-capable');
 
 /* ---------- B ---------- */
 try { const o = execFileSync('node', ['tools/pwa/apply-head.mjs', '--check'], { cwd: REPO, encoding: 'utf8' }); ok(true, 'B1 ' + o.trim().split('\n').pop()); }
@@ -69,7 +75,9 @@ const table = [
   [`${O}/artist-tracker.html`, { mode: 'navigate', destination: 'document' }, null, 'artist-tracker.html'],
   [`${O}/artist-tracker`, { mode: 'navigate', destination: 'document' }, null, 'artist-tracker (pretty URL)'],
   [`${O}/artist-tracker/`, { mode: 'navigate', destination: 'document' }, null, 'artist-tracker/'],
-  [`${O}/assets/print-test/flower-test-bundle.glb`, { mode: 'cors' }, null, 'a fetch()ed model'],
+  [`${O}/assets/print-test/flower-test-bundle.glb`, { mode: 'cors' }, 'data', 'a fetch()ed model (network-first, the saved copy offline)'],
+  [`${O}/offline-manifest.json`, { mode: 'cors' }, 'data', 'fetch()ed JSON'],
+  [`${O}/assets/v.mp4`, { destination: 'video' }, null, 'a video (media destination)'],
   [`${O}/assets/v.mp4`, { destination: 'video', headers: { range: 'bytes=0-1' } }, null, 'a range request'],
   [`${O}/about`, { mode: 'navigate', method: 'POST' }, null, 'a POST navigation'],
   ['https://fonts.googleapis.com/css2?family=Fraunces', { destination: 'style', mode: 'cors' }, 'cdn', 'Google Fonts CSS'],
@@ -119,7 +127,8 @@ await page.reload({ waitUntil: 'load' }); await settle(800);
 ok(await page.evaluate(() => !!navigator.serviceWorker.controller), 'D3 the worker controls the page after install (skipWaiting + claim)');
 let ck = await cacheKeys();
 ok(!('em-pages-v0' in ck) && 'unrelated-cache' in ck, 'D4 activate deletes old em-* caches and leaves others alone');
-ok(['/offline.html', '/tokens.css'].every(p => (ck['em-assets-v1'] || []).includes(p)), 'D5 offline.html and its styles are precached');
+const coreName = Object.keys(ck).find(k => k.startsWith('em-core-'));
+ok(coreName && ['/offline', '/tokens.css', '/offline-manifest.json'].every(p => ck[coreName].includes(p)), `D5 core (${coreName}) holds /offline, its styles and the manifest copy`);
 
 // network-first
 await page.goto(`${base}/__probe.html`, { waitUntil: 'load' }); await settle(500);
@@ -127,7 +136,7 @@ ok((await page.textContent('#v')) === 'one', 'D6 first visit served from the net
 version = 'two'; await page.goto(`${base}/__probe.html`, { waitUntil: 'load' });
 ok((await page.textContent('#v')) === 'two', 'D7 a new deploy is seen at once: HTML is network-first, not stale while online');
 await settle(400);
-ck = await cacheKeys(); ok((ck['em-pages-v1'] || []).includes('/__probe.html'), 'D8 the visited page is stored');
+ck = await cacheKeys(); ok((ck['em-pages-v2'] || []).includes('/__probe'), 'D8 the visited page is stored, under its clean path (/__probe.html is /__probe)');
 await page.goto(`${base}/about.html`, { waitUntil: 'load' }); await settle(400);
 
 // offline
@@ -135,8 +144,8 @@ down = true; version = 'three';
 await page.goto(`${base}/__probe.html`, { waitUntil: 'load' });
 ok((await page.textContent('#v')) === 'two', 'D9 offline: a visited page comes back from the cache (the last copy the network gave, "two")');
 await page.goto(`${base}/about.html`, { waitUntil: 'load' }); ok(/Maskalenko/.test(await page.title()) && (await page.textContent('body')).length > 200, 'D10 offline: another visited page too');
-await page.goto(`${base}/field-notes.html`, { waitUntil: 'load' });
-ok(/offline/i.test(await page.title()) && /come back when you have signal/.test(await page.textContent('body')), 'D11 offline: a page never visited gets /offline.html');
+await page.goto(`${base}/weave.html`, { waitUntil: 'load' });
+ok(/offline/i.test(await page.title()) && /come back when you have signal/.test(await page.textContent('body')), 'D11 offline: a page never visited and not in core (/weave) gets /offline');
 ok(await page.evaluate(() => getComputedStyle(document.body).backgroundColor) === 'rgb(6, 7, 7)', 'D12 the offline page renders in the site ground with the network down');
 let threw = false; await page.goto(`${base}/artist-tracker.html`, { waitUntil: 'load' }).catch(() => { threw = true; });
 ok(threw, 'D13 offline: artist-tracker is NOT served from anywhere (it always hits the network)');
@@ -151,18 +160,18 @@ ck = await cacheKeys(); const all = Object.values(ck).flat();
 ok(!all.some(p => /artist-tracker/.test(p)), 'D14 artist-tracker never stored');
 ok(!all.some(p => /\?/.test(p) && !/source=homescreen/.test(p)), 'D15 no URL with a query string is stored');
 ok(!all.some(p => /\.netlify/.test(p)), 'D16 functions never stored');
-ok((ck['em-pages-v1'] || []).includes('/') && !(ck['em-pages-v1'] || []).some(p => /homescreen/.test(p)), 'D17 the start_url is stored as "/" (one entry, no query)');
+ok((ck['em-pages-v2'] || []).includes('/') && !(ck['em-pages-v2'] || []).some(p => /homescreen/.test(p)), 'D17 the start_url is stored as "/" (one entry, no query)');
 
 // stale-while-revalidate on an asset
 await page.goto(`${base}/__probe.html`, { waitUntil: 'load' }); version = 'a';
 const css = () => page.evaluate(async () => (await (await fetch('/__probe.css')).text())); // fetch() is not an asset destination: passes through
 const link = async () => { await page.evaluate(() => { document.querySelectorAll('link[data-p]').forEach(l => l.remove()); const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/__probe.css'; l.dataset.p = 1; document.head.append(l); return new Promise(r => { l.onload = l.onerror = r; }); }); await settle(300);
-  return page.evaluate(async () => { const c = await caches.open('em-assets-v1'); const r = await c.match('/__probe.css'); return r ? r.text() : null; }); };
+  return page.evaluate(async () => { const c = await caches.open('em-assets-v2'); const r = await c.match('/__probe.css'); return r ? r.text() : null; }); };
 const s1 = await link(); version = 'b'; hits.length = 0;
 await page.evaluate(() => new Promise(r => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/__probe.css'; l.onload = l.onerror = r; document.head.append(l); })); await settle(500);
-const s2 = await page.evaluate(async () => { const c = await caches.open('em-assets-v1'); return (await c.match('/__probe.css')).text(); });
+const s2 = await page.evaluate(async () => { const c = await caches.open('em-assets-v2'); return (await c.match('/__probe.css')).text(); });
 ok(/a/.test(s1) && /b/.test(s2), `D18 same-origin CSS is stale-while-revalidate (cached "${s1.trim()}", refreshed to "${s2.trim()}")`);
-ok((await css()) === '/* b */', 'D19 fetch()ed data passes straight through to the network');
+ok((await css()) === '/* b */', 'D19 fetch()ed data is network-first: online it is the network\'s answer');
 
 ok(errors.length === 0, 'D20 no page errors' + (errors.length ? ': ' + errors[0] : ''));
 

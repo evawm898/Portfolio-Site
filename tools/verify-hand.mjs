@@ -110,6 +110,32 @@
          evidence behind spacing's target (15, one day) are restated here, and
          spacing is in the headline only if the evidence meets the bar; the
          progress page says "not yet calibrated (n=15)" where it charted zeros
+     S30 variant capture (hand-variants.js): the queue resumes in sheet order,
+         lowercase before capitals, A then B then C, and a declaration ends a
+         letter; ids round-trip; the coverage bars at their edges; the whole
+         specimen set read thinnest first with the variants aside; the catalogue
+         keeps variant captures out of the natural writing; the export carries
+         the variant
+     S31 the chooser (hand-choose.js) on written-down variants: a variant 8°
+         off its twin reads 8° off, one at 0.8 of the height reads 0.8, a
+         variant written as another letter is named as colliding with it, the
+         coherent variant ranks first, the regularised median lands on the
+         system's slant and top (the scale's effect on slant included), a
+         diagonal is not sheared and its slant leaves the fit, a second stroke
+         is a lift, an exit running right counts as join-ready, capitals are not
+         compared with lowercase, the spec merges, keeps history and validates
+     S32 the repo's hand-target-hand.json validates
+     S33 the x-height reconciliation (Dec 19): a line of six a's is six letters
+         in the catalogue and the chooser; the x-height is the median of
+         per-instance letter tops (the per-line maximum reads higher); written
+         0.10 above the ruled line, the letter top does not move, the
+         ruled-line reading and the float move by 0.10, and the report names
+         both references
+     S34 navigation (docs/hand-navigation.md): an up link goes back when its
+         parent is an earlier history entry and replaces otherwise; a link after
+         going back drops the forward entries; the chooser's progress counts
+         picks per case, names the next undecided letter and where one tap takes
+         it (its capture when nothing is captured), and the first choosable one
      S29 the measurement check (Dec 18): on the page's own ruled rows at a portrait
          height, every repetition sits on its own baseline (a long descender drawn
          as its own stroke too); the x-height is the letter top; ascender, cap
@@ -227,6 +253,20 @@
          its n, its form verdict and its readiness; the copied report is the
          Node tool's report on the same data, word for word; nothing scrolls
          sideways at 390 px; no page errors
+     P33 the target hand (docs/hand-target-hand.md): /hand#/variants offers
+         the first letter's variant A, the capture asks for it by name, the saved
+         specimen carries its variant, "only one form" moves the queue on; the
+         chooser shows a letter's variants side by side with her ink and the
+         regularised median drawn, nothing picked until she picks, a pick lands
+         in settings and in the downloaded spec; the coverage report is there;
+         nothing scrolls sideways at 390 px
+     P34 navigation, at the Duo's inner screen sideways and outer screen upright:
+         home's first screen is today's practice with a 44 px start button; the
+         rest in four labelled groups; every route reachable by visible links;
+         from every route the up link leads home; the in-app back and the browser
+         back agree; scoring replaces the drill, so back from a review is the
+         lesson; the chooser says where it stands, one tap to the next undecided
+         letter, and opened bare resumes there
      P17 L7's pairs on the page: an rn drill then an m drill; m's review reads
          itself against the rn (distinct); an rn drill written as m reads as the
          same shape, said plainly
@@ -315,6 +355,12 @@ function gname(n) {
     .replace(/(advance|spacing) sd ([\d.]+) xh/, (_, w, x) => `${w} sd ${r3(x * GV.spacing)} xh`);
 }
 
+/* A part that THROWS under a mutant is a failed check named after it, not the end of the sweep: a severe
+   mutant (a line pooled into one letter) breaks the catalogue part's premises before its own claims run.
+   A claimed check after the throw is then honestly MISSED. */
+async function guarded(tag, fn) {
+  try { await fn(); } catch (e) { check(`${tag} part threw: ${String(e && e.message).slice(0, 120)}`, false); }
+}
 async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl = here('hand-store.js'), captureUrl = here('hand-capture.js'), progressUrl = here('hand-progress.js'), lessonsUrl = here('hand-lessons.js'), rescoreUrl = here('hand-rescore.js'), deviceUrl = here('hand-device.js'), catalogueUrl = here('hand-catalogue.js')) {
   const S = await import(scoreUrl || here('hand-score.js'));
   GV = S.GOOD_V2 ? Object.fromEntries(Object.keys(S.GOOD_V2).map((k) => [k, S.GOOD[k] / S.GOOD_V2[k]])) : null;
@@ -326,7 +372,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   const RS = await import(rescoreUrl || here('hand-rescore.js'));
   const D = await import(deviceUrl || here('hand-device.js'));
   const I = await import(here('hand-ink.js'));
-  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); partFourteen(S, L); partFifteen(PG); partSixteen(PG); await partSeventeen(ST); partEighteen(S, L, scoreUrl); partNineteen(S, L, RS, PG); partTwenty(S, L, RS); partTwentyOne(S, L, RS); partTwentyTwo(C); partTwentyThree(PG); partTwentyFour(S, L, D, only); partTwentyFive(D); partTwentySix(D, I); partTwentySeven(CAT, S); await partTwentyNine(CAT, S); return; }
+  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); partFourteen(S, L); partFifteen(PG); partSixteen(PG); await partSeventeen(ST); partEighteen(S, L, scoreUrl); partNineteen(S, L, RS, PG); partTwenty(S, L, RS); partTwentyOne(S, L, RS); partTwentyTwo(C); partTwentyThree(PG); partTwentyFour(S, L, D, only); partTwentyFive(D); partTwentySix(D, I); await guarded('S27', () => partTwentySeven(CAT, S)); await guarded('S29', () => partTwentyNine(CAT, S)); await guarded('S30', () => partThirty(CAT, C)); await guarded('S33', () => partThirtyThree(CAT)); await guarded('S34', () => partThirtyFour()); return; }
   const surf = surfaceFor(3, 21);
   const sc = (text, reps, opts, kind) => S.scoreAttempt(write(text, reps, surf, opts), surf, { kind: kind || (text.length > 1 ? 'word' : 'letter'), text: opts.label || text });
   const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
@@ -414,6 +460,9 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   partTwentySix(D, I);
   partTwentySeven(CAT, S);
   await partTwentyNine(CAT, S);
+  await partThirty(CAT, C);
+  await partThirtyThree(CAT);
+  await partThirtyFour();
 
   // S4: source discipline
   const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
@@ -783,6 +832,222 @@ function catAttempts() {
    own stroke, upright capitals with stems. Every expected value is the FIXTURE's geometry, written down
    here, never read back from the engine. */
 const DIAG_RESTATED = 'vwxyzkAKMNVWXYZ', XH_RESTATED = 'acemnorsuvwxz';
+/* S30–S32: the target hand (docs/hand-target-hand.md). NODE_MOD lets the score
+   negative control hand a mutated hand-variants.js or hand-choose.js in. */
+let NODE_MOD = {};
+async function partThirty(CAT, C) {
+  const V = await import(NODE_MOD['hand-variants.js'] || here('hand-variants.js'));
+  const CH = await import(NODE_MOD['hand-choose.js'] || here('hand-choose.js'));
+  const S = await import(here('hand-score.js'));
+  // ---- S30: the queue
+  const fake = (ch, v) => ({ id: `${ch}${v}`, promptId: V.variantPromptId(ch, v), set: V.VARIANT_SET, text: ch, variant: v });
+  {
+    const q0 = V.variantQueue([], {});
+    check('S30 the queue starts at a, variant A, asked as "write your a"', q0.next && q0.next.ch === 'a' && q0.next.v === 'A' && q0.next.prompt.ask === 'write your a', JSON.stringify(q0.next));
+    const q1 = V.variantQueue([fake('a', 'A')], {});
+    check('S30 after a A comes a B, "a different way you sometimes write a", and the offer after A is "only one form"',
+      q1.next && q1.next.ch === 'a' && q1.next.v === 'B' && /different way you sometimes write a/.test(q1.next.prompt.ask) && V.declarationAfter('A') === 'single' && V.declarationAfter('B') === 'noThird', JSON.stringify(q1.next));
+    const q2 = V.variantQueue([fake('a', 'A')], V.declare({}, 'a', 'single'));
+    check('S30 "a has only one form" ends a: the queue moves to b A', q2.next && q2.next.ch === 'b' && q2.next.v === 'A' && q2.letters[0].done, JSON.stringify(q2.next));
+    const q3 = V.variantQueue([fake('a', 'A'), fake('a', 'B')], {});
+    const q4 = V.variantQueue([fake('a', 'A'), fake('a', 'B')], { a: 2 });
+    const q5 = V.variantQueue([fake('a', 'A'), fake('a', 'B'), fake('a', 'C')], {});
+    check('S30 after a B comes a C unless "no third form" was said; three forms end a by themselves', q3.next.v === 'C' && q4.next.ch === 'b' && q5.next.ch === 'b', `${q3.next.ch}${q3.next.v} ${q4.next.ch}${q4.next.v} ${q5.next.ch}${q5.next.v}`);
+    // every letter done but b and B: lowercase first means b (a capitals-first order would answer B)
+    const most = V.VARIANT_LETTERS.filter((ch) => ch !== 'b' && ch !== 'B');
+    const q6 = V.variantQueue(most.map((ch) => fake(ch, 'A')), Object.fromEntries(most.map((ch) => [ch, 1])));
+    check('S30 lowercase before capitals: with only b and B unfinished, the queue is at b, variant A', q6.next && q6.next.ch === 'b' && q6.next.v === 'A' && q6.lowerDone === 25 && q6.upperDone === 25, JSON.stringify(q6.next));
+    const q7 = V.variantQueue([fake('b', 'A')], {});
+    check('S30 resumable: the queue is the FIRST unfinished letter, so a letter skipped comes back first', q7.next.ch === 'a' && q7.next.v === 'A', JSON.stringify(q7.next));
+    const ids = V.VARIANT_LETTERS.flatMap((ch) => V.VARIANT_IDS.map((v) => [ch, v]));
+    check('S30 every letter and variant id round-trips; other prompts are not variants', ids.every(([ch, v]) => { const p = V.parseVariantId(V.variantPromptId(ch, v)); return p && p.ch === ch && p.v === v; }) &&
+      !V.parseVariantId('variants-61-D') && !V.parseVariantId('lower-61') && !V.isVariantSpecimen({ promptId: 'lower-61', set: 'lower' }));
+    const J = [[5, 1], [6, 1], [11, 3], [12, 1], [12, 2], [30, 1]].map(([n, s]) => V.judge(n, s));
+    check('S30 the bars: under 6 too thin; 6–11 or one session provisional; 12 over 2 sessions judgeable', J.join() === 'thin,provisional,provisional,provisional,judgeable,provisional', J.join());
+    const cov = V.variantCoverage([{ ...fake('a', 'A'), n: 6 }, { ...fake('a', 'A'), id: 'aA2', n: 6 }, { ...fake('a', 'B'), n: 3 }], {}, (sp) => new Array(sp.n));
+    const a = cov.rows.find((r) => r.ch === 'a');
+    check('S30 coverage counts the reps the segmentation found, per variant, and the sessions', a.variants.map((x) => `${x.v}:${x.reps}/${x.sessions}/${x.judge}`).join() === 'A:12/2/judgeable,B:3/1/thin' && cov.untouched.length === 51, a.variants.map((x) => `${x.v}:${x.reps}/${x.sessions}/${x.judge}`).join());
+    const mk = (set, k) => Array.from({ length: k }, (_, i) => ({ id: `${set}${i}`, set, promptId: `${set}-${i % 9}`, n: 4 }));
+    const sets = V.setCoverage([...mk('lower', 52), ...mk('joins', 14), { ...fake('a', 'A'), n: 6 }], C.SPECIMEN_SETS, (sp) => new Array(sp.n));
+    const order = sets.map((x) => x.id);
+    check('S30 the whole specimen set, thinnest first: an untouched set leads, joins (14) before lowercase (52), the variants not counted',
+      sets[0].specimens === 0 && order.indexOf('joins') < order.indexOf('lower') && sets.find((x) => x.id === 'lower').specimens === 52 && sets.find((x) => x.id === 'joins').perPrompt < sets.find((x) => x.id === 'lower').perPrompt && !order.includes('variants'),
+      sets.map((x) => `${x.id}:${x.specimens}`).join(' '));
+  }
+  // ---- the fixture hand: natural writing at 20°, and deliberate variants
+  MODELS.n80 = MODELS.n.map((st) => st.map(([u, v]) => [u, v * 0.8]));
+  MODELS.uexit = [[...MODELS.u[0], [0.8, 0.06], [0.98, 0.16]]];
+  MODELS.r2 = [[[0, 1], [0, 0]], [[0, 0.7], [0.15, 0.93], [0.32, 1], [0.48, 0.94]]];   // r lifted: stem, then the arm
+  const surf = { ...surfaceFor(3, 21), pxPerMm: 5.25 };
+  let t0 = Date.UTC(2026, 11, 10);
+  const sp = (promptId, set, text, opts, extra = {}) => ({ id: `${promptId}-${t0}`, promptId, set, text, repsAsked: 6, createdAt: (t0 += 3600e3), surface: surf,
+    strokes: write(text, opts.reps || 6, surf, { slantMean: 20, perRow: 6, shapeSd: 0.01, ...opts }), ...extra });
+  const natural = [...'nmhlocuevadbxzpq'].map((ch, i) => sp(`lower-${ch.codePointAt(0).toString(16)}`, 'lower', ch, { seed: 40 + i }));
+  // the capitals lean 8° where the lowercase leans 20°: capitals get their own slant (Eva, Dec 19)
+  natural.push(...[['O', 'o'], ['D', 'D'], ['H', 'h']].map(([ch, model], i) => sp(`upper-${ch.codePointAt(0).toString(16)}`, 'upper', ch, { seed: 70 + i, slantMean: 8, models: { [ch]: model } })));
+  const vsp = (ch, v, opts) => sp(V.variantPromptId(ch, v), V.VARIANT_SET, ch, opts, { variant: v });
+  const variants = [vsp('n', 'A', { seed: 3 }), vsp('n', 'B', { seed: 4, slantMean: 28 }), vsp('n', 'C', { seed: 5, models: { n: 'n80' } }),
+    vsp('h', 'A', { seed: 6 }), vsp('h', 'B', { seed: 7, models: { h: 'n' } }),
+    vsp('v', 'A', { seed: 8 }), vsp('r', 'A', { seed: 9 }), vsp('r', 'B', { seed: 10, models: { r: 'r2' } }),
+    vsp('u', 'A', { seed: 11 }), vsp('u', 'B', { seed: 12, models: { u: 'uexit' } }), vsp('u', 'C', { seed: 13, reps: 5 }),
+    vsp('O', 'A', { seed: 14, models: { O: 'o' } }), vsp('H', 'A', { seed: 15, slantMean: 8, models: { H: 'h' } }), vsp('H', 'B', { seed: 16, slantMean: 20, models: { H: 'h' } })];
+  const all = [...natural, ...variants];
+  {
+    const recs = CAT.recordsOf({ specimens: all });
+    const inst = CAT.instancesOf(recs);
+    const rep = CAT.reportText(CAT.analyse(CAT.buildCatalogue(recs), recs));
+    check('S30 the catalogue keeps the variant captures out of the natural writing, counted and said',
+      inst.variants && inst.variants.length === variants.reduce((n, x) => n + S.segment(x.strokes, surf, { kind: 'letter', text: x.text }).reps.length, 0) && inst.natural.every((i) => !String(i.key).includes('variants-')) && /letters written as requested variants \(\/hand#\/variants\) kept apart/.test(rep),
+      `${inst.variants && inst.variants.length} variant letters; ${inst.natural.length} natural`);
+    const rec = C.specimenRecord(variants[1]);
+    check('S30 the specimen export carries each variant capture\'s variant id', rec.variant === 'B' && C.specimenRecord(natural[0]).variant === undefined && C.SPECIMEN_SCHEMA === 2, String(rec.variant));
+  }
+  // ---- S31: the chooser
+  const sys = CH.systemFromStore({ specimens: all });
+  const vu = CH.variantUnitsOf(all), pu = CH.pairUnitsOf(all);
+  const L = (ch) => CH.chooseLetter(ch, sys, vu, pu);
+  const n = L('n'), h = L('h'), v = L('v'), r = L('r'), u = L('u'), O = L('O'), Hc = L('H');
+  const vn = (Lx, k) => Lx.variants.find((x) => x.v === k);
+  const nA = vn(n, 'A'), nB = vn(n, 'B'), nC = vn(n, 'C');
+  check('S31 the system is measured from the natural writing only (the variants aside)', sys.instances === natural.reduce((k, x) => k + S.segment(x.strokes, surf, { kind: 'letter', text: x.text }).reps.length, 0), `${sys.instances}`);
+  check('S31 a variant written 8° off its twin reads 8° ± 1 off the system relative to it', nA && nB && Math.abs((nB.m.slantDev - nA.m.slantDev) - 8) <= 1, nA && nB ? `${nA.m.slantDev.toFixed(2)} → ${nB.m.slantDev.toFixed(2)}` : 'missing');
+  check('S31 a variant written at 0.8 of the height reads 0.8 ± 0.03 of the x-height', nC && Math.abs(nC.m.heightRatio - 0.8) <= 0.03, nC ? nC.m.heightRatio.toFixed(3) : 'missing');
+  check('S31 the coherent variant ranks first; the slanted and the short one follow', n.ranking && n.ranking.order[0] === 'A', n.ranking ? n.ranking.order.join('') : 'none');
+  const hB = vn(h, 'B');
+  check('S31 a variant written as another letter is named as colliding with it (h written as an n: nearest n, under 2×)',
+    hB && hB.dist && hB.dist.nearest.ch === 'n' && !hB.dist.nearest.r.distinct, hB && hB.dist ? `${hB.dist.nearest.label} ${hB.dist.nearest.r.ratio.toFixed(2)}` : 'none');
+  const reg = [nA, nB, nC].map((x) => { const ru = CH.unitFrom(x.m.reg.strokes); return { s: S.slantOf(ru), t: S.heightsOf(ru).top, target: x.m.target }; });
+  check('S31 the regularised median lands on the system: slant within 1.5°, top within 3% of the target, for the slanted and the short variant alike',
+    reg.every((x) => Math.abs(x.s - sys.slant) <= 1.5 && Math.abs(x.t - x.target) <= 0.03 * x.target), reg.map((x) => `${x.s.toFixed(2)}° ${x.t.toFixed(3)}`).join(' | ') + ` (system ${sys.slant.toFixed(2)}°)`);
+  check('S31 the regularised median is her median moved: one polyline per stroke, the same point count', [nA, nB, nC].every((x) => x.m.reg.strokes.length === x.m.overlay.median.length && x.m.reg.strokes.every((st, k) => st.length === x.m.overlay.median[k].length)));
+  const vA = vn(v, 'A');
+  check('S31 a diagonal (v): slant flagged low confidence, left out of the fit, and not sheared', vA && vA.m.lowConfidence && vA.m.fitTerms.slant === null && vA.m.reg && !vA.m.reg.sheared && vA.m.reg.shearDeg === 0, vA ? JSON.stringify(vA.m.fitTerms) : 'missing');
+  const rA = vn(r, 'A'), rB = vn(r, 'B');
+  check('S31 economy: a second stroke is a lift and the turn at the foot of the stem a reversal (r in one stroke: 0 lifts, 1 reversal; lifted: 1 lift, 0 reversals)',
+    rA && rB && rA.m.lifts === 0 && rB.m.lifts === 1 && rA.m.reversals === 1 && rB.m.reversals === 0, rA && rB ? `lifts ${rA.m.lifts}/${rB.m.lifts}, reversals ${rA.m.reversals}/${rB.m.reversals}` : 'missing');
+  const uA = vn(u, 'A'), uB = vn(u, 'B'), uC = vn(u, 'C');
+  check('S31 an exit that runs on to the right is join-ready (u with its exit stroke) and ranks first on join; one that ends going down (n) is not', uA && uB && uB.m.join > 0.5 && uB.m.join > uA.m.join && nA.m.join < 0 && uB.m.exitDir > -45 && uB.m.exitDir < 60 && u.ranking.rows.find((x) => x.v === 'B').ranks.join === 1,
+    uA && uB ? `exit ${uA.m.exitDir.toFixed(0)}° / ${uB.m.exitDir.toFixed(0)}°` : 'missing');
+  check(`S31 scatter's slope against speed needs ${CH.SLOPE_MIN} reps: computed at 6, not at 5`, uA && uC && uA.m.slope != null && uC.m.slope === null && uC.m.n === 5, uC ? `${uC.m.n} reps, slope ${uC.m.slope}` : 'missing');
+  // the two pools restated from the catalogue's own instances and the scoring's slant reader (not the chooser's)
+  const stemPool = (cap) => CAT.instancesOf(CAT.recordsOf({ specimens: all })).natural.filter((i) => !DIAG_RESTATED.includes(i.ch) && (i.ch !== i.ch.toLowerCase()) === cap && S.slantOf(i.unit) != null).length;
+  const lowerStemN = stemPool(false), capStemN = stemPool(true);
+  check('S31 capitals get their own slant (Eva, Dec 19): written 12° more upright than the lowercase, the capitals\' stems read 12° ± 1.5 under the lowercase stems, and each pool holds only its own case\'s stem letters',
+    !sys.capSlantFallback && Math.abs(sys.slant - sys.capSlant - 12) <= 1.5 && sys.n.capSlant > 0 && sys.n.slant === lowerStemN && sys.n.capSlant === capStemN, `lowercase ${sys.slant.toFixed(2)}° (n ${sys.n.slant} of ${lowerStemN}), capitals ${sys.capSlant.toFixed(2)}° (n ${sys.n.capSlant} of ${capStemN})`);
+  const DA = vn(Hc, 'A'), DB = vn(Hc, 'B');
+  const dReg = DB && DB.m.reg ? S.slantOf(CH.unitFrom(DB.m.reg.strokes)) : null;
+  check('S31 a capital is held to the capitals\' slant: H written at the capitals\' 8° sits within 2° of it and ranks first, H at 20° reads 12° ± 1.5 further off, and its regularised median lands on the capitals\' slant ± 1.5, not on the lowercase',
+    DA && DB && Math.abs(DA.m.slantDev) <= 2 && Math.abs(DB.m.slantDev - DA.m.slantDev - 12) <= 1.5 && Hc.ranking.order[0] === 'A' && dReg != null && Math.abs(dReg - sys.capSlant) <= 1.5 && Math.abs(DB.m.targetSlant - sys.capSlant) < 1e-9,
+    DA && DB ? `H A ${DA.m.slantDev.toFixed(2)}°, H B ${DB.m.slantDev.toFixed(2)}°, H B regularised ${dReg != null ? dReg.toFixed(2) : '—'}°, order ${Hc.ranking.order.join('')}` : 'missing');
+  const sysLower = CH.systemOf(CAT.recordsOf({ specimens: natural.filter((x) => x.set === 'lower') }));
+  check('S31 with no capital stem letter written, the capitals\' slant falls back to the lowercase slant and says so', sysLower.capSlantFallback && sysLower.capSlant === sysLower.slant && sysLower.capSlantTol === sysLower.slantTol,
+    `${sysLower.capSlantFallback} ${sysLower.capSlant} ${sysLower.slant}`);
+  const cands = CH.candidatesFor('O', sys, vu, pu);
+  check('S31 a capital is compared with capitals only (O against D and H, never the lowercase o)', cands.length > 0 && cands.every((c) => c.ch === c.ch.toUpperCase()), cands.map((c) => c.label).join(', '));
+  check('S31 capitals are held to the cap height, ascenders to the ascenders, the rest to the x-height', CH.classOf('O') === 'cap' && CH.classOf('h') === 'asc' && CH.classOf('n') === 'xh' && CH.classOf('g') === 'xh' && CH.classOf('t') === 'own' &&
+    vn(h, 'A') && Math.abs(vn(h, 'A').m.target - sys.asc) < 1e-9 && vn(O, 'A') && Math.abs(vn(O, 'A').m.target - sys.cap) < 1e-9);
+  // the spec
+  const e1 = CH.specEntry('n', 'A', nA.m, '2026-12-18');
+  const d1 = CH.mergeSpec(CH.emptySpec(), { n: e1, h: CH.specEntry('h', 'A', vn(h, 'A').m, '2026-12-18') }, sys, Date.UTC(2026, 11, 18));
+  const d2 = CH.mergeSpec(d1, { n: e1 }, sys, Date.UTC(2026, 11, 19));
+  const d3 = CH.mergeSpec(d1, { n: CH.specEntry('n', 'B', nB.m, '2026-12-19') }, sys, Date.UTC(2026, 11, 19));
+  check('S31 the spec: two picks make revision 1 in letter order, each with its variant, date and regularised parameters',
+    d1.revision === 1 && d1.letters.map((x) => x.letter).join('') === 'hn' && e1.params.scaleY > 0 && e1.params.sheared && Array.isArray(e1.median) && CH.validateSpec(d1).length === 0, JSON.stringify(CH.validateSpec(d1)));
+  check('S31 the same picks again change nothing (no new revision); a new pick for a letter keeps the old one in its history',
+    d2.revision === 1 && d3.revision === 2 && d3.letters.find((x) => x.letter === 'n').variant === 'B' && d3.letters.find((x) => x.letter === 'n').history.length === 1 && d3.letters.find((x) => x.letter === 'n').history[0].variant === 'A' && d3.letters.find((x) => x.letter === 'h').variant === 'A');
+  let refused = false; try { CH.mergeSpec({ ...d1, version: 99 }, {}, sys, 0); } catch { refused = true; }
+  check('S31 a newer spec is refused, and a broken one is listed', refused && CH.validateSpec({ ...d1, letters: [{ letter: 'n', variant: 'D', date: 'x' }] }).length >= 3);
+  // ---- S32: the repo's file
+  let repo = null; try { repo = JSON.parse(fs.readFileSync(path.join(REPO, 'hand-target-hand.json'), 'utf8')); } catch { /* missing */ }
+  check('S32 the repo carries hand-target-hand.json and it validates', repo && CH.validateSpec(repo).length === 0 && repo.version === CH.SPEC_VERSION, repo ? JSON.stringify(CH.validateSpec(repo)) : 'missing or not JSON');
+}
+
+/* S33: the x-height reconciliation (Eva, Dec 19; docs/hand-xheight-reconciliation.md). A line of six a's,
+   six to a ruled row, each a different height (heightSd 0.1), written once on the ruled line and once
+   floating 0.10 x-heights above it. Every expected value is computed from the FIXTURE's own samples (each
+   a is one stroke), never read back from the engine. */
+/* S34: navigation (docs/hand-navigation.md). The up link's history step and the
+   stack it reads (hand-nav.js), and the chooser as a resumable task
+   (chooserProgress in hand-choose.js). Every expected value is written down here. */
+async function partThirtyFour() {
+  const N = await import(NODE_MOD['hand-nav.js'] || here('hand-nav.js'));
+  const CH = await import(NODE_MOD['hand-choose.js'] || here('hand-choose.js'));
+  // the stack a visit builds: home → lessons → L2 → drill, then scoring replaces the drill with its review
+  let nav = { stack: [], i: -1 };
+  for (const h of ['', '#/lessons', '#/lesson/L2', '#/drill/L2/n']) nav = N.recordEntry(nav, h, 'push');
+  nav = N.recordEntry(nav, '#/review/x1', 'replace');
+  check('S34 the stack after home → lessons → L2 → drill, scoring replacing the drill with its review',
+    JSON.stringify(nav) === JSON.stringify({ stack: ['#/', '#/lessons', '#/lesson/L2', '#/review/x1'], i: 3 }), JSON.stringify(nav));
+  const up = N.upStep(nav.stack, nav.i, '#/lesson/L2');
+  check('S34 an up link to a parent that is an earlier entry goes back to it (history.go), never pushes',
+    up.go === -1 && N.upStep(nav.stack, nav.i, '#/').go === -3 && N.upStep(nav.stack, 1, '').go === -1, JSON.stringify(up));
+  const deep = N.upStep(['#/choose/e'], 0, '#/');
+  check('S34 an up link whose parent is not behind it (a deep link, a launch from the icon) replaces the current entry',
+    deep.replace === '#/' && deep.go === undefined && N.upStep(nav.stack, 1, '#/lesson/L2').replace === '#/lesson/L2', JSON.stringify(deep));
+  let back = N.recordEntry(nav, '#/lessons', 'pop', 1);
+  back = N.recordEntry(back, '#/lesson/L3', 'push');
+  check('S34 going back then following a link drops the forward entries; a pop takes the entry\'s own index',
+    JSON.stringify(back) === JSON.stringify({ stack: ['#/', '#/lessons', '#/lesson/L3'], i: 2 }), JSON.stringify(back));
+  check('S34 a hole left by a pop is never taken for home', N.upStep([, '#/x'], 1, '#/').replace === '#/', JSON.stringify(N.upStep([, '#/x'], 1, '#/')));
+  // the chooser's progress: picks per case, the next undecided letter, where one tap takes it
+  const V = await import(NODE_MOD['hand-variants.js'] || here('hand-variants.js'));
+  const sp = (ch, v) => ({ id: `${ch}${v}`, promptId: V.variantPromptId(ch, v), set: V.VARIANT_SET, text: ch, variant: v });
+  const picks = { a: { variant: 'A' }, b: { variant: 'B' }, c: { variant: 'A' }, A: { variant: 'A' } };
+  const p1 = CH.chooserProgress([sp('d', 'A'), sp('d', 'B'), sp('f', 'A')], picks);
+  check('S34 the chooser\'s progress: 3 of 26 lowercase decided, 1 of 26 capitals; next undecided d, which has variants, one tap to #/choose/d',
+    p1.lower.decided === 3 && p1.lower.total === 26 && p1.upper.decided === 1 && p1.upper.total === 26 && p1.next === 'd' && p1.nextHasVariants && p1.nextHref === '#/choose/d' && p1.nextReady === 'd', JSON.stringify(p1));
+  const p2 = CH.chooserProgress([sp('f', 'A')], picks);
+  check('S34 a next letter with no variant captured goes to its capture (#/variants/<its A>), and the first letter that CAN be chosen is offered (f)',
+    p2.next === 'd' && !p2.nextHasVariants && p2.nextHref === `#/variants/${V.variantPromptId('d', 'A')}` && p2.nextReady === 'f', JSON.stringify(p2));
+  const all = Object.fromEntries(V.VARIANT_LETTERS.map((ch) => [ch, { variant: 'A' }]));
+  const p3 = CH.chooserProgress([], all);
+  check('S34 every letter picked: 26 and 26 decided, nothing next', p3.decided === 52 && p3.next === null && p3.nextHref === null && p3.nextReady === null, JSON.stringify(p3));
+}
+async function partThirtyThree(CAT) {
+  const CH = await import(NODE_MOD['hand-choose.js'] || here('hand-choose.js'));
+  const { ruledRows } = await import(here('hand-ink.js'));
+  const xh = 9, surf = { xh, baselines: ruledRows(304, xh), left: 6, pxPerMm: 9 / 4, calibrated: true, xHeightMm: 4 };
+  const rows = surf.baselines.length, perRow = 6, reps = perRow * rows, FLOAT = 0.1;
+  const T0 = new Date(2026, 11, 1, 9).getTime();
+  const make = (float) => {
+    const written = { ...surf, baselines: surf.baselines.map((b) => b - float * xh) };   // y down: up the page
+    const specimens = [0, 1, 2].map((d) => ({ id: `xr${float}-${d}`, promptId: 'p-a', text: 'a', reps, createdAt: T0 + d * 86400000, surface: surf,
+      strokes: write('a', reps, written, { perRow, seed: 900 + d, heightSd: 0.1 }) }));
+    // the fixture's own geometry: per instance, its top above the ruled line and where it sits
+    const inst = specimens.flatMap((sp) => sp.strokes.map((st, k) => {
+      const base = surf.baselines[Math.floor(k / perRow)], ys = st.samples.map((q) => q[1]);
+      return { row: `${sp.id}/${Math.floor(k / perRow)}`, line: (base - Math.min(...ys)) / xh, sits: (base - Math.max(...ys)) / xh };
+    }));
+    const rep = CAT.fullReport({ specimens });
+    return { specimens, inst, rep, cat: rep.catalogue, sys: CH.systemOf(CAT.recordsOf({ specimens })) };
+  };
+  const on = make(0), up = make(FLOAT);
+  const total = 3 * reps;
+  const La = (c) => c.letters.find((e) => e.ch === 'a');
+  check(`S33 a line of six a's is six letters: the catalogue and the chooser's system each count every repetition (${total}), not every line (${3 * rows})`,
+    [on, up].every((x) => La(x.cat)?.vs.height?.n === total && x.cat.overall.xhN === total && x.sys.n.xh === total && x.sys.instances === total),
+    [on, up].map((x) => `cat ${La(x.cat)?.vs.height?.n} sys ${x.sys.n.xh}/${x.sys.instances}`).join(' | '));
+  const med = CAT.median;
+  const perInst = med(on.inst.map((i) => i.line - i.sits));
+  const rowsMax = new Map(); for (const i of on.inst) rowsMax.set(i.row, Math.max(rowsMax.get(i.row) ?? -Infinity, i.line - i.sits));
+  const perLine = med([...rowsMax.values()]);
+  check('S33 the x-height is the median of per-instance letter tops, not of each line\'s tallest: catalogue and chooser read the fixture\'s per-instance median within 0.02, and the per-line maximum stands more than 0.05 above it',
+    Math.abs(on.cat.overall.xh - perInst) <= 0.02 && Math.abs(on.sys.xh - perInst) <= 0.02 && perLine - perInst > 0.05,
+    `fixture ${perInst.toFixed(3)} (per-line max ${perLine.toFixed(3)}), catalogue ${on.cat.overall.xh?.toFixed(3)}, chooser ${on.sys.xh?.toFixed(3)}`);
+  const lineUp = med(up.inst.map((i) => i.line)), sitsUp = med(up.inst.map((i) => i.sits));
+  check('S33 written 0.10 above the ruled line, the letter top does not move (under 0.01, catalogue and chooser); the ruled-line reading moves 0.10 ± 0.01 and lands on the fixture\'s own; the float reads 0.10 ± 0.01',
+    Math.abs(up.cat.overall.xh - on.cat.overall.xh) < 0.01 && Math.abs(up.sys.xh - on.sys.xh) < 0.01 &&
+    Math.abs(up.cat.overall.xhLine - on.cat.overall.xhLine - FLOAT) <= 0.01 && Math.abs(up.sys.xhLine - on.sys.xhLine - FLOAT) <= 0.01 &&
+    Math.abs(up.cat.overall.xhLine - lineUp) <= 0.02 && Math.abs(up.cat.overall.float - sitsUp) <= 0.01 && Math.abs(up.sys.float - sitsUp) <= 0.01 && Math.abs(sitsUp - FLOAT) < 1e-9,
+    `top ${on.cat.overall.xh?.toFixed(3)} → ${up.cat.overall.xh?.toFixed(3)} (chooser ${on.sys.xh?.toFixed(3)} → ${up.sys.xh?.toFixed(3)}); from the line ${on.cat.overall.xhLine?.toFixed(3)} → ${up.cat.overall.xhLine?.toFixed(3)} (fixture ${lineUp.toFixed(3)}); float ${up.cat.overall.float?.toFixed(3)} / ${up.sys.float?.toFixed(3)}`);
+  const text = CAT.reportText(up.rep);
+  const o = up.cat.overall;
+  check('S33 the report names both references: the letter top, and the ruled-line reading with the float that separates them',
+    /LETTER TOP/.test(text) && text.includes(`Read from the RULED LINE instead`) && text.includes(`the same letters read ${o.xhLine.toFixed(2)} ruled x-heights (n ${total})`) &&
+    text.includes(`sit a median ${o.float.toFixed(2)} ruled x-heights above the line`) && !/NaN|undefined/.test(text),
+    (text.split('\n').find((l) => /RULED LINE/.test(l)) || 'missing').slice(0, 160));
+}
+
 async function partTwentyNine(CAT, S) {
   const { ruledRows } = await import(here('hand-ink.js'));
   const xh = 9, surf = { xh, baselines: ruledRows(304, xh), left: 6, pxPerMm: 9 / 4, calibrated: true, xHeightMm: 4 };
@@ -848,7 +1113,7 @@ function partTwentySeven(CAT, S) {
     check('S27 the L6 bake-off letters are kept out of the natural catalogue (no w), and counted', !L(cat, 'w') && cat.bakeoffInstances === 8, `bake-off ${cat.bakeoffInstances}`);
     check('S27 the signature is left out (a mark, not letters)', cat.signature === 1 && !L(cat, 's'), `signature ${cat.signature}`);
     const y = L(cat, 'y');
-    check('S27 a word letter carries its context (y in hymn: after h, before m, medial)', y.instances.every((i) => i.prev === 'h' && i.next === 'm' && i.pos === 'medial'));
+    check('S27 a word letter carries its context (y in hymn: after h, before m, medial)', !!y && y.instances.every((i) => i.prev === 'h' && i.next === 'm' && i.pos === 'medial'));
     const frame = L(cat, 'v').overlay.frames[0], unit = L(cat, 'v').instances[0].unit;
     check('S27 the overlay keeps every raw sample, and a median is drawn over the set built the same way',
       frame.reduce((n, st) => n + st.pts.length, 0) === unit.strokes.reduce((n, st) => n + st.uv.length, 0) && Array.isArray(L(cat, 'v').overlay.median));
@@ -1718,11 +1983,11 @@ async function writeFixture(page, cdp, text, reps, opts) {
 async function partTwo(overrides = {}, only = null) {
   const want = (id) => !only || only.some((o) => id.startsWith(o));
   await browserRun(overrides, { body: async ({ page, base, cdp, errors }) => {
-    await page.goto(`${base}/hand.html`);
+    await page.goto(`${base}/hand.html#/lessons`);
     await page.waitForSelector('#lessonList li');
     if (want('P0')) {
       const n = await page.locator('#lessonList li').count();
-      check('P0 the page loads with the ten lessons listed', n === 10, `${n} lessons`);
+      check('P0 the page loads, and /hand#/lessons lists the ten lessons', n === 10, `${n} lessons`);
     }
 
     await page.goto(`${base}/hand.html#/drill/L1/l`);
@@ -2186,6 +2451,202 @@ async function partTwo(overrides = {}, only = null) {
     }
   }
 
+  if (want('P33')) {
+    // the target hand: capture a variant by hand, then the chooser on seeded variants
+    const surf = { ...surfaceFor(3, 21), pxPerMm: 5.2 };
+    let t0 = new Date(2026, 11, 10, 9).getTime();
+    const seed = (promptId, set, text, opts, extra = {}) => ({ id: `p33-${promptId}-${t0}`, promptId, set, text, repsAsked: 6, createdAt: (t0 += 3600e3),
+      surface: { ...surf, cssWidth: 900, cssHeight: 700 }, strokes: write(text, 6, surf, { slantMean: 20, perRow: 6, shapeSd: 0.01, ...opts }).map((st) => ({ pointerType: 'pen', samples: st.samples })), ...extra });
+    const seeds = [...'nmhlocuevadb'].map((ch, i) => seed(`lower-${ch.codePointAt(0).toString(16)}`, 'lower', ch, { seed: 80 + i }));
+    seeds.push(seed('variants-6e-A', 'variants', 'n', { seed: 91 }, { variant: 'A' }), seed('variants-6e-B', 'variants', 'n', { seed: 92, slantMean: 28 }, { variant: 'B' }));
+    for (const vp of [{ width: 1180, height: 820 }, { width: 390, height: 844 }]) {
+      const tag = vp.width < 500 ? ' (390 px)' : '';
+      await browserRun(overrides, { viewport: vp, body: async ({ page, base, cdp, errors }) => {
+        if (!tag) {
+          await page.goto(`${base}/hand.html#/variants`);
+          await page.waitForFunction(() => window.__hand && document.getElementById('varGo'));
+          const go = await page.getAttribute('#varGo', 'href');
+          check('P33 /hand#/variants offers the first letter\'s usual form: a, variant A', go === '#/variants/variants-61-A', go);
+          await page.goto(`${base}/hand.html#/variants/variants-61-A`);
+          await page.waitForFunction(() => window.__hand && __hand.surface && __hand.surface.baselines.length > 0);
+          await page.waitForTimeout(100);
+          const ask = await page.textContent('#drillAsk');
+          check('P33 the capture asks for it by name ("write your a × 6") and the button saves', /^write your a × 6/.test(ask) && (await page.textContent('#btnScore')) === 'save', ask);
+          await writeFixture(page, cdp, 'a', 6, { perRow: 3, shapeSd: 0.01, seed: 33 });
+          await page.waitForFunction(() => !document.getElementById('btnScore').disabled);
+          await page.click('#btnScore');
+          await page.waitForFunction(() => document.getElementById('varDeclare'));
+          const after = await page.evaluate(async () => {
+            const sp = await new Promise((res) => { const r = indexedDB.open('em-hand'); r.onsuccess = () => { const q = r.result.transaction('specimens').objectStore('specimens').getAll(); q.onsuccess = () => res(q.result); }; });
+            return { next: document.getElementById('varNext').textContent, declare: document.getElementById('varDeclare').textContent, sp: sp.map((x) => ({ promptId: x.promptId, set: x.set, variant: x.variant, strokes: x.strokes.length })) };
+          });
+          check('P33 the saved specimen carries its variant (set variants, variant A) and the page offers "a has only one form"',
+            after.sp.length === 1 && after.sp[0].promptId === 'variants-61-A' && after.sp[0].set === 'variants' && after.sp[0].variant === 'A' && /Saved variant A of a/.test(after.next) && after.declare === 'a has only one form', JSON.stringify(after));
+          await page.click('#varDeclare');
+          await page.waitForFunction(() => document.getElementById('varGo') && document.getElementById('varGo').getAttribute('href') !== '#/variants/variants-61-B');
+          const moved = await page.evaluate(() => ({ go: document.getElementById('varGo').getAttribute('href'), forms: __hand.settings().variantForms }));
+          check('P33 "only one form" moves the queue on to b and is kept in settings', moved.go === '#/variants/variants-62-A' && moved.forms.a === 1, JSON.stringify(moved));
+        } else await page.goto(`${base}/hand.html#/`);
+        await page.waitForFunction(() => window.__hand);
+        await page.evaluate((items) => new Promise((res) => {
+          const r = indexedDB.open('em-hand');
+          r.onsuccess = () => { const t = r.result.transaction('specimens', 'readwrite'); for (const x of items) t.objectStore('specimens').put(x); t.oncomplete = res; };
+        }), seeds);
+        await page.goto(`${base}/hand.html#/choose/n`);
+        await page.waitForFunction(() => document.querySelectorAll('.hd-choose-card').length >= 2, null, { timeout: 60000 });
+        await page.waitForTimeout(150);
+        const got = await page.evaluate(() => ({
+          cards: [...document.querySelectorAll('.hd-choose-card')].map((c) => ({ v: c.dataset.variant, inked: [...c.querySelectorAll('canvas')].map((cv) => { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let k = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) k++; return k; }), text: c.textContent, checked: c.querySelector('input[name="pick"]').checked })),
+          system: document.getElementById('chooseSystem').textContent,
+          coverage: document.getElementById('chooseCoverage').textContent,
+          overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        }));
+        if (!tag) {
+          check('P33 the chooser shows n\'s two variants side by side, each with her ink and the regularised median drawn', got.cards.map((c) => c.v).join('') === 'AB' && got.cards.every((c) => c.inked.length === 2 && c.inked.every((k) => k > 50)), JSON.stringify(got.cards.map((c) => [c.v, c.inked])));
+          check('P33 each card carries the five measured criteria and its rank; the system line names her medians', got.cards.every((c) => /rank \d of 2/.test(c.text) && /1 system fit/.test(c.text) && /2 distinguishability/.test(c.text) && /3 repeatability/.test(c.text) && /4 join/.test(c.text) && /5 economy/.test(c.text)) && /Your system, from \d+ letters of natural writing/.test(got.system), got.system);
+          check('P33 nothing is preselected: no variant picked until she picks', got.cards.every((c) => !c.checked));
+          check('P33 the coverage report says what is too thin to judge and reads the whole specimen set', /too thin|provisional|judgeable/.test(got.coverage) && /The whole specimen set/.test(got.coverage) && /Fewest natural instances/.test(got.coverage), got.coverage.slice(0, 160));
+          await page.click('.hd-choose-card[data-variant="B"] input[name="pick"]');
+          await page.waitForFunction(() => __hand.settings().targetPicks && __hand.settings().targetPicks.n);
+          const spec = await page.evaluate(async () => JSON.parse(await __hand.specText()));
+          const entry = spec.letters.find((e) => e.letter === 'n');
+          check('P33 a pick lands in settings and in the downloaded spec (n, variant B, its date and regularised parameters, revision 1)',
+            entry && entry.variant === 'B' && /^\d{4}-\d\d-\d\d$/.test(entry.date) && entry.params && Array.isArray(entry.median) && spec.revision === 1 && spec.format === 'em-hand-target', JSON.stringify({ revision: spec.revision, entry: entry && { v: entry.variant, d: entry.date } }));
+        }
+        check(`P33 nothing scrolls sideways${tag}`, got.overflow <= 0, String(got.overflow));
+        check(`P33 no page errors${tag}`, errors.length === 0, errors.join(' | '));
+      } });
+    }
+  }
+
+  if (want('P34')) {
+    /* Navigation (docs/hand-navigation.md), on the Duo's two layouts: the inner screen sideways and the outer
+       screen upright. Every route reachable from home by visible links (no typed URL); home's first screen is
+       the practice block with its start button; every route's up link chain reaches home; the in-app back and
+       the browser back agree (no growth, no return to the page left); a review's browser back skips the emptied
+       drill; the chooser says where it stands and resumes at the next undecided letter. */
+    const ROUTE_HEADS = ['lessons', 'lesson', 'drill', 'capture', 'capture/<id>', 'variants', 'variants/<id>', 'choose', 'progress', 'catalogue', 'calibrate', 'settings', 'settings/data', 'diag'];
+    const headOf = (h) => { const [a, b] = (h || '#/').slice(2).split('/'); if (!a) return 'home'; if ((a === 'capture' || a === 'variants') && b) return `${a}/<id>`; if (a === 'settings' && b === 'data') return 'settings/data'; return a; };
+    for (const [tag, vp, dsf] of [['inner, sideways', { width: 890, height: 626 }, 1], ['outer, upright', { width: 466, height: 678 }, 3]]) {
+      await browserRun(overrides, { touch: true, viewport: vp, body: async ({ page, base, cdp, errors }) => {
+        await cdp.send('Emulation.setDeviceMetricsOverride', { mobile: true, width: vp.width, height: vp.height, deviceScaleFactor: dsf, screenWidth: vp.width, screenHeight: vp.height });
+        // a tap or click on something a mutant removed must fail a check, never abort the run
+        const tap = (sel) => page.tap(sel, { timeout: 4000 }).catch(() => {});
+        const click = (sel) => page.click(sel, { timeout: 4000 }).catch(() => {});
+        const links = () => page.evaluate(() => [...document.querySelectorAll('.hd-view:not([hidden]) a[href^="#/"]')]
+          .filter((a) => { const r = a.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(a).visibility !== 'hidden'; }).map((a) => a.getAttribute('href')));
+        await page.goto(`${base}/hand.html`);
+        await page.waitForFunction(() => window.__hand && document.getElementById('menuVariants').textContent.length > 0, null, { timeout: 8000 }).catch(() => {});
+        // home's first screen
+        const first = await page.evaluate(() => {
+          const r = (id) => document.getElementById(id).getBoundingClientRect();
+          const prac = r('practice'), start = r('startWriting');
+          return { pracTop: prac.top, startBottom: start.bottom, startH: start.height, vh: innerHeight, start: document.getElementById('startWriting').getAttribute('href'), today: document.getElementById('todayLine').textContent, streak: document.getElementById('streakLine').textContent,
+            groups: [...document.querySelectorAll('#homeMenu .hd-menu-h')].map((h) => h.textContent) };
+        });
+        check(`P34 home's first screen is today's practice: the next drill, the streak against the target, and the start button whole on screen and 44 px or taller (${tag})`,
+          first.startBottom <= first.vh && first.startH >= 44 && /^#\/drill\//.test(first.start) && /next, /.test(first.today) && /today \d+ of \d+/.test(first.streak), JSON.stringify(first));
+        check(`P34 below it, the rest in four labelled groups: practice, review, decisions, technical (${tag})`, first.groups.join() === 'practice,review,decisions,technical', first.groups.join());
+        // every route reachable by visible links from home (no typed URL)
+        const seen = new Set(['home']), queue = [['#/', 0]], visited = new Set(['#/']);
+        while (queue.length) {
+          const [h, d] = queue.shift();
+          if (d > 3) continue;
+          await page.evaluate((x) => { location.hash = x; }, h);
+          await page.waitForTimeout(h.startsWith('#/catalogue') || h.startsWith('#/choose') ? 600 : 150);
+          for (const l of await links()) {
+            seen.add(headOf(l));
+            if (!visited.has(l) && !/^#\/(drill|capture\/|variants\/|review)/.test(l) && visited.size < 40) { visited.add(l); queue.push([l, d + 1]); }
+          }
+        }
+        const missing = ROUTE_HEADS.filter((r) => !seen.has(r));
+        check(`P34 every route is reachable from home by visible links, no typed URL (${tag})`, missing.length === 0, missing.length ? `not reached: ${missing.join(', ')}` : [...seen].join(', '));
+        // up from every route reaches home, one visible up link at a time
+        const chains = [];
+        for (const start of ['#/lessons', '#/lesson/L2', '#/drill/L2/n', '#/capture', '#/capture/lower-61', '#/variants', '#/variants/variants-61-A', '#/choose', '#/progress', '#/catalogue', '#/calibrate', '#/settings', '#/settings/data', '#/diag']) {
+          await page.goto(`${base}/hand.html${start}`);
+          await page.waitForTimeout(250);
+          const chain = [start];
+          for (let k = 0; k < 5; k++) {
+            const h = await page.evaluate(() => location.hash || '#/');
+            if (h === '#/') break;
+            const up = await page.evaluate(() => { const a = document.querySelector('.hd-view:not([hidden]) a[data-up]'); if (!a) return null; const r = a.getBoundingClientRect(); return { href: a.getAttribute('href'), h: r.height, x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+            if (!up) { chain.push('NO UP LINK'); break; }
+            if (up.h < 40) chain.push(`(up link ${Math.round(up.h)} px tall)`);
+            await tap(`.hd-view:not([hidden]) a[data-up]`);
+            await page.waitForTimeout(200);
+            chain.push(await page.evaluate(() => location.hash || '#/'));
+          }
+          chains.push(chain);
+        }
+        const bad = chains.filter((c) => c[c.length - 1] !== '#/' || c.some((x) => /^\(|NO UP/.test(x)) || c.length > 5);
+        check(`P34 from every route, the up link (40 px or taller) leads home in at most four steps (${tag})`, bad.length === 0, (bad.length ? bad : chains.slice(0, 4)).map((c) => c.join(' → ')).join(' | '));
+        // the in-app back and the browser back agree
+        await page.goto(`${base}/hand.html#/`);
+        await page.waitForTimeout(200);
+        const len0 = await page.evaluate(() => history.length);
+        await tap('#homeMenu a[href="#/choose"]'); await page.waitForTimeout(400);
+        await tap('.hd-view:not([hidden]) a[data-up]'); await page.waitForTimeout(250);
+        const afterUp = await page.evaluate(() => ({ h: location.hash || '#/', len: history.length }));
+        await page.goBack().catch(() => {}); await page.waitForTimeout(250);
+        const afterBack = await page.evaluate(() => location.hash || '#/');
+        check(`P34 home → chooser → its up link goes back (history does not grow), and browser back from home does not return to the chooser (${tag})`,
+          afterUp.h === '#/' && afterUp.len === len0 + 1 && afterBack !== '#/choose', JSON.stringify({ len0, afterUp, afterBack }));
+        // a review's browser back skips the emptied drill
+        await page.goto(`${base}/hand.html#/`);
+        await page.waitForTimeout(200);
+        await tap('#homeMenu a[href="#/lessons"]'); await page.waitForTimeout(200);
+        await tap('a[href="#/lesson/L1"]'); await page.waitForTimeout(200);
+        await tap('#drillList a[href="#/drill/L1/l"]');
+        await page.waitForFunction(() => window.__hand && __hand.surface && __hand.surface.css.w > 0 && location.hash === '#/drill/L1/l', null, { timeout: 8000 }).catch(() => {});
+        await page.waitForTimeout(150);
+        await writeFixture(page, cdp, 'l', 6, { perRow: 6, seed: 34 });
+        await page.waitForFunction(() => !document.getElementById('btnScore').disabled, null, { timeout: 5000 }).catch(() => {});
+        await click('#btnScore');
+        await page.waitForFunction(() => location.hash.startsWith('#/review/') && __hand.feedback().result, null, { timeout: 15000 }).catch(() => {});
+        const atReview = await page.evaluate(() => location.hash);
+        await page.goBack().catch(() => {}); await page.waitForTimeout(300);
+        const fromReview = await page.evaluate(() => location.hash || '#/');
+        await page.goForward().catch(() => {}); await page.waitForTimeout(300);
+        await page.waitForFunction(() => location.hash.startsWith('#/review/') && __hand.feedback().rendered, null, { timeout: 8000 }).catch(() => {});
+        await tap('#fbBack'); await page.waitForTimeout(300);
+        const upFromReview = await page.evaluate(() => location.hash || '#/');
+        await page.goBack().catch(() => {}); await page.waitForTimeout(300);
+        const backFromLesson = await page.evaluate(() => location.hash || '#/');
+        check(`P34 scoring REPLACES the drill: browser back from the review goes to the lesson, not to the emptied surface; the review's up link goes to the lesson, and browser back from there to the lessons (${tag})`,
+          /^#\/review\//.test(atReview) && fromReview === '#/lesson/L1' && upFromReview === '#/lesson/L1' && backFromLesson === '#/lessons', JSON.stringify({ atReview, fromReview, upFromReview, backFromLesson }));
+        // the chooser as a resumable task: three picks seeded, variants for d and e
+        const surf = { ...surfaceFor(3, 21), pxPerMm: 5.2 };
+        let t0 = new Date(2026, 11, 12, 9).getTime();
+        const seed = (ch, v, sd) => ({ id: `p34-${ch}${v}`, promptId: `variants-${ch.codePointAt(0).toString(16)}-${v}`, set: 'variants', text: ch, variant: v, repsAsked: 6, createdAt: (t0 += 3600e3),
+          surface: { ...surf, cssWidth: 900, cssHeight: 700 }, strokes: write(ch, 6, surf, { perRow: 6, shapeSd: 0.01, seed: sd }).map((st) => ({ pointerType: 'pen', samples: st.samples })) });
+        await page.evaluate((items) => new Promise((res) => {
+          const r = indexedDB.open('em-hand');
+          r.onsuccess = () => { const t = r.result.transaction('specimens', 'readwrite'); for (const x of items) t.objectStore('specimens').put(x); t.oncomplete = res; };
+        }), [seed('d', 'A', 341), seed('e', 'A', 342)]);
+        await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('hand.settings.v1') || '{}'); s.targetPicks = { a: { letter: 'a', variant: 'A' }, b: { letter: 'b', variant: 'A' }, c: { letter: 'c', variant: 'B' } }; localStorage.setItem('hand.settings.v1', JSON.stringify(s)); });
+        await page.goto(`${base}/hand.html#/`);
+        await page.reload();
+        await page.waitForFunction(() => /lowercase decided/.test(document.getElementById('menuChoose').textContent), null, { timeout: 8000 }).catch(() => {});
+        const homeChoose = await page.evaluate(() => ({ line: document.getElementById('menuChoose').textContent, next: [...document.querySelectorAll('#menuChooseNextRow a')].map((a) => [a.getAttribute('href'), a.textContent]) }));
+        await tap('#menuChooseNextRow a[data-next-letter]');
+        await page.waitForFunction(() => document.querySelectorAll('.hd-choose-card').length >= 1 && /lowercase decided/.test(document.getElementById('chooseProgress').textContent), null, { timeout: 60000 }).catch(() => {});
+        const atChoose = await page.evaluate(() => ({ h: location.hash, line: document.getElementById('chooseProgress').textContent, letter: document.getElementById('chooseLetter').value }));
+        await click('.hd-choose-card input[name="pick"]');
+        await page.waitForFunction(() => __hand.settings().targetPicks && __hand.settings().targetPicks.d && /4 of 26/.test(document.getElementById('chooseProgress').textContent), null, { timeout: 30000 }).catch(() => {});
+        const afterPick = await page.evaluate(() => ({ line: document.getElementById('chooseProgress').textContent, next: document.querySelector('#chooseProgress a[data-next-letter]') && document.querySelector('#chooseProgress a[data-next-letter]').getAttribute('href') }));
+        await page.goto(`${base}/hand.html#/choose`);
+        await page.waitForFunction(() => document.querySelectorAll('.hd-choose-card').length >= 1, null, { timeout: 60000 }).catch(() => {});
+        const resumed = await page.evaluate(() => document.getElementById('chooseLetter').value);
+        check(`P34 home says where the chooser stands ("3 of 26 lowercase decided · 0 of 26 capitals") with the next undecided letter, d, one tap away (${tag})`,
+          /^3 of 26 lowercase decided · 0 of 26 capitals/.test(homeChoose.line) && homeChoose.next.length === 1 && homeChoose.next[0][0] === '#/choose/d', JSON.stringify(homeChoose));
+        check(`P34 the chooser opens on d with the same line at its top; a pick moves it to 4 of 26 and the next undecided, e, one tap away; opened bare, it resumes at e (${tag})`,
+          atChoose.h === '#/choose/d' && atChoose.letter === 'd' && /^3 of 26 lowercase decided/.test(atChoose.line) && /^4 of 26 lowercase decided/.test(afterPick.line) && afterPick.next === '#/choose/e' && resumed === 'e', JSON.stringify({ atChoose, afterPick, resumed }));
+        check(`P34 no page errors (${tag})`, errors.length === 0, errors.join(' | '));
+      } });
+    }
+  }
+
   if (want('P20')) {
     await browserRun(overrides, { body: async ({ page, base, cdp, errors }) => {
       const sign = async (limitS) => {
@@ -2308,7 +2769,7 @@ async function partTwo(overrides = {}, only = null) {
       }));
       check('P27 on a phone every chart is drawn at scale 1, as wide as its column (labels at their own size, not shrunk)',
         charts.length >= 3 && charts.every((c) => Math.abs(c.shown - c.vb) < 1 && c.vb <= c.host && c.vb >= c.host - 1 && c.px >= 9), JSON.stringify(charts[0]));
-      await page.goto(`${base}/hand.html`);
+      await page.goto(`${base}/hand.html#/lessons`);
       await page.waitForFunction(() => document.querySelectorAll('.hd-item-title').length > 3);
       const rows = await page.evaluate(() => [...document.querySelectorAll('.hd-lessons .hd-item')].map((a) => ({
         row: a.getBoundingClientRect().width, title: a.querySelector('.hd-item-title').getBoundingClientRect().width,
@@ -2742,10 +3203,10 @@ async function partTwo(overrides = {}, only = null) {
       // phone mode: today, the unfinished drill, the lessons, progress, the capture queue — no drill offered
       await page.goto(`${base}/hand.html#/`);
       await page.waitForFunction(() => document.getElementById('todayLine').textContent.length > 0, null, { timeout: 8000 }).catch(() => {});
-      const home = await page.evaluate(() => ({ today: document.getElementById('todayLine').textContent, todayLinks: document.querySelectorAll('#todayLine a').length,
+      const home = await page.evaluate(() => ({ today: document.getElementById('todayLine').textContent, start: document.getElementById('startWriting').getAttribute('href'),
         resume: document.getElementById('resumeLine').textContent, resumeLinks: document.querySelectorAll('#resumeLine a').length, streak: document.getElementById('streakLine').textContent }));
-      check('P30 folded home: today\'s lesson LINKED, the unfinished drill LINKED with its strokes kept, the streak against the target',
-        /^Today: L1 .* next, /.test(home.today) && !/unfold/.test(home.today) && home.todayLinks === 1 && /L1 l \(4 strokes kept\)/.test(home.resume) && home.resumeLinks === 1 && /today \d+ of \d+/.test(home.streak), JSON.stringify(home));
+      check('P30 folded home: today\'s lesson with its start button LINKED, the unfinished drill LINKED with its strokes kept, the streak against the target',
+        /^L1 .* next, /.test(home.today) && !/unfold/.test(home.today) && /^#\/drill\/L1\//.test(home.start) && /L1 l \(4 strokes kept\)/.test(home.resume) && home.resumeLinks === 1 && /today \d+ of \d+/.test(home.streak), JSON.stringify(home));
       await page.goto(`${base}/hand.html#/capture`);
       await page.waitForFunction(() => /next in the queue/.test(document.getElementById('capStatus').textContent), null, { timeout: 8000 }).catch(() => {});
       const cap = await page.evaluate(() => ({ s: document.getElementById('capStatus').textContent, links: document.querySelectorAll('#captureSets a').length }));
@@ -2915,6 +3376,12 @@ async function partTwo(overrides = {}, only = null) {
 
 /* ---------------------------------------------------- negative control */
 const MUTANTS = [
+  { id: 'the-up-link-pushes', file: 'hand.js', breaks: ['P34'], from: "  e.preventDefault();\n  upTo(a.getAttribute('href'));", to: "  return;" },
+  { id: 'scoring-pushes-the-review', file: 'hand.js', breaks: ['P34'], from: "goTo(`#/review/${attempt.id}`, { replace: true });", to: "goTo(`#/review/${attempt.id}`);" },
+  { id: 'the-chooser-is-off-the-home-list', file: 'hand.html', breaks: ['P34'], from: '        <li><a class="hd-menu-a" href="#/choose"><span class="hd-menu-name">choose the target hand</span><span class="hd-menu-state" id="menuChoose"></span></a></li>\n', to: '        <li hidden><span id="menuChoose"></span></li>\n' },
+  { id: 'the-chooser-opens-at-the-first-letter', file: 'hand.js', breaks: ['P34'], from: "(cp.nextReady || have[0] || null)", to: "(have[0] || null)" },
+  { id: 'the-chooser-preselects-the-leader', file: 'hand.js', breaks: ['P33'], from: "<input type=\"radio\" name=\"pick\" value=\"${x.v}\"${picked ? ' checked' : ''}>", to: "<input type=\"radio\" name=\"pick\" value=\"${x.v}\"${picked || place === 1 ? ' checked' : ''}>" },
+  { id: 'the-saved-variant-loses-its-id', file: 'hand.js', breaks: ['P33'], from: "    ...(prompt.variant ? { variant: prompt.variant } : {}),\n", to: "" },
   { id: 'the-catalogue-card-drops-its-n', file: 'hand.js', breaks: ['P32'], from: '`<span class="hd-cat-v">n ${n}</span>${m < n', to: '`<span class="hd-cat-v"></span>${m < n' },
   { id: 'midpoint-quadratic-smoothing', breaks: ['P2', 'P3', 'P31'], from: 'for (let i = start + 1; i < samples.length; i++) ctx.lineTo(samples[i][0], samples[i][1]);',
     to: 'for (let i = start + 1; i < samples.length; i++) { const a = samples[i - 1], b = samples[i]; ctx.quadraticCurveTo(a[0], a[1], (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); }' },
@@ -2953,7 +3420,7 @@ const MUTANTS = [
   { id: 'drafts-are-not-kept', file: 'hand.js', breaks: ['P30'], from: "  if (entering || current.view !== 'drill' || !surface) return;", to: "  return;" },
   { id: 'a-route-change-wipes-the-draft', file: 'hand.js', breaks: ['P30'], from: "  if (entering || current.view !== 'drill' || !surface) return;", to: "  if (current.view !== 'drill' || !surface) return;" },
   { id: 'the-feedback-waits-when-folded', file: 'hand.js', breaks: ['P30'], from: "  const writing = current.view === 'drill';", to: "  const writing = current.view === 'drill';\n  if (current.view === 'feedback' && scr.role.role === 'outer' && !document.getElementById('drillGate')) document.body.insertAdjacentHTML('beforeend', '<i id=drillGate></i>');" },
-  { id: 'folded-home-is-told-not-linked', file: 'hand.js', breaks: ['P30'], from: "  const phone = false;   // drills are open on every screen (Eva, Dec 16)", to: "  const phone = modeOf(scr.role.role) === 'phone';" },
+  { id: 'folded-home-is-told-not-linked', file: 'hand.js', breaks: ['P30'], from: "    btn.href = `#/drill/${t.lesson.id}/${t.drill.id}`;", to: "    btn.href = modeOf(scr.role.role) === 'phone' ? '#/lessons' : `#/drill/${t.lesson.id}/${t.drill.id}`;" },
   { id: 'diag-hides-the-segments', file: 'hand.js', breaks: ['P31'], from: "    ['window.viewport.segments', Array.isArray(sg.api) ? sg.api.map(px).join(' | ') : String(sg.api)],", to: "    ['window.viewport.segments', 'not provided']," },
   { id: 'diag-states-an-assumed-rate', file: 'hand.js', breaks: ['P31'], from: "`${rate.hz.toFixed(1)} median of", to: "`${(240).toFixed(1)} median of" },
   { id: 'measurements-not-drawn', file: 'hand.js', breaks: ['P21'], from: "MEASURES.filter((k) => meas.measures[k]).map((k) =>", to: "MEASURES.filter(() => false).map((k) =>" },
@@ -2962,12 +3429,36 @@ const MUTANTS = [
 
 /* Mutants of hand-score.js, judged by part one's S5. */
 const SCORE_MUTANTS = [
+  { id: 'an-up-link-always-replaces', file: 'hand-nav.js', breaks: ['S34 an up link to a parent that is an earlier entry'], from: "if (typeof stack[j] === 'string' && normHash(stack[j]) === t) return { go: j - i };", to: "if (false) return { go: j - i };" },
+  { id: 'a-push-keeps-the-forward-entries', file: 'hand-nav.js', breaks: ['S34 going back then following'], from: "  else { stack.length = i + 1; stack.push(h);", to: "  else { stack.push(h);" },
+  { id: 'a-hole-reads-as-home', file: 'hand-nav.js', breaks: ['S34 a hole'], from: "typeof stack[j] === 'string' && ", to: "" },
+  { id: 'the-chooser-offers-a-letter-with-nothing-to-choose', file: 'hand-choose.js', breaks: ['S34 a next letter with no variant'], from: "const nextReady = VARIANT_LETTERS.find((ch) => !p[ch] && has(ch)) || null;", to: "const nextReady = next;" },
+  { id: 'capitals-counted-with-lowercase', file: 'hand-choose.js', breaks: ["S34 the chooser's progress"], from: "const lower = part(VARIANT_LETTERS.filter(isLower))", to: "const lower = part(VARIANT_LETTERS)" },
+  { id: 'the-shear-ignores-the-scale', file: 'hand-choose.js', breaks: ['S31 the regularised median lands'], from: "Math.tan(rad(m.slant)) / scaleY : 0;", to: "Math.tan(rad(m.slant)) : 0;" },
+  { id: 'capitals-held-to-the-lowercase-slant', file: 'hand-choose.js', breaks: ['S31 a capital is held to the capitals'], from: "return isCap(ch) ? { slant: sys.capSlant, tol: sys.capSlantTol } : { slant: sys.slant, tol: sys.slantTol };", to: "return { slant: sys.slant, tol: sys.slantTol };" },
+  { id: 'the-lowercase-slant-pools-the-capitals', file: 'hand-choose.js', breaks: ['S31 capitals get their own slant'], from: "const stem = (ch) => !DIAGONAL.includes(ch) && !isCap(ch);", to: "const stem = (ch) => !DIAGONAL.includes(ch);" },
+  { id: 'a-diagonal-is-sheared', file: 'hand-choose.js', breaks: ['S31 a diagonal (v)'], from: "const shear = !m.lowConfidence && m.slant != null", to: "const shear = m.slant != null" },
+  { id: 'the-fit-ranked-backwards', file: 'hand-choose.js', breaks: ['S31 the coherent variant ranks first'], from: "['fit', vs.map((x) => x.m.fit), 'low'],", to: "['fit', vs.map((x) => x.m.fit), 'high']," },
+  { id: 'the-join-ranked-backwards', file: 'hand-choose.js', breaks: ['S31 an exit that runs on'], from: "['join', vs.map((x) => x.m.join), 'high'],", to: "['join', vs.map((x) => x.m.join), 'low']," },
+  { id: 'capitals-compared-with-lowercase', file: 'hand-choose.js', breaks: ['S31 a capital is compared'], from: "    if (other === ch || caseOf(other) !== caseOf(ch) || other.length !== 1", to: "    if (other === ch || other.length !== 1" },
+  { id: 'a-new-pick-forgets-the-old', file: 'hand-choose.js', breaks: ['S31 the same picks again'], from: "const history = cur ? [...(cur.history || []), { variant: curBare.variant, date: curBare.date, params: curBare.params }] : [];", to: "const history = [];" },
+  { id: 'the-slope-on-five-reps', file: 'hand-choose.js', breaks: ['S31 scatter\'s slope'], from: "export const SLOPE_MIN = 6;", to: "export const SLOPE_MIN = 5;" },
+  { id: 'a-line-pooled-into-one-letter', file: 'hand-catalogue.js', breaks: ['S33 a line of six', 'S33 the x-height is the median of per-instance'],
+    from: "  const seg = segment(rec.strokes, { xh: rec.surface.xh, baselines: rec.surface.baselines }, d);",
+    to: "  const seg0 = segment(rec.strokes, { xh: rec.surface.xh, baselines: rec.surface.baselines }, d); const byRow = new Map(); for (const r of seg0.reps) { if (!byRow.has(r.row)) byRow.set(r.row, { row: r.row, letters: [{ row: r.row, strokes: [] }] }); byRow.get(r.row).letters[0].strokes.push(...r.letters.flatMap((c) => c.strokes)); } const seg = { reps: [...byRow.values()] };" },
+  { id: 'the-line-reading-is-the-letter-top', file: 'hand-catalogue.js', breaks: ['S33 written 0.10 above'], from: "  e.lineTops = allHs.map((h) => (h.top != null ? h.bottom + h.top : null));", to: "  e.lineTops = allHs.map((h) => h.top);" },
+  { id: 'the-chooser-reads-from-the-ruled-line', file: 'hand-choose.js', breaks: ['S33 written 0.10 above'], from: "perLetter.set(ch, { tops: hs.map((h) => h.top),", to: "perLetter.set(ch, { tops: hs.map((h) => (h.top != null ? h.bottom + h.top : null))," },
+  { id: 'the-catalogue-pools-the-variants', file: 'hand-catalogue.js', breaks: ['S30 the catalogue keeps', 'S31 the system is measured'], from: "(rec.variant ? variants : rec.bakeoff ? bake : natural).push(i);", to: "(rec.bakeoff ? bake : natural).push(i);" },
+  { id: 'a-declaration-ignored', file: 'hand-variants.js', breaks: ['S30 "a has only one form"'], from: "  else if (declared === 1) next = null;\n", to: "" },
+  { id: 'capitals-before-lowercase', file: 'hand-variants.js', breaks: ['S30 lowercase before capitals', 'S30 the queue starts at a'], from: "'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')", to: "'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'.split('')" },
+  { id: 'judgeable-on-one-session', file: 'hand-variants.js', breaks: ['S30 the bars'], from: "if (n >= JUDGE_REPS && sessions >= JUDGE_SESSIONS) return 'judgeable';", to: "if (n >= JUDGE_REPS) return 'judgeable';" },
+  { id: 'the-export-drops-the-variant', file: 'hand-capture.js', breaks: ['S30 the specimen export'], from: "...(sp.variant ? { variant: sp.variant } : {}), createdAt", to: "createdAt" },
   { id: 'forms-without-the-silhouette-bar', file: 'hand-catalogue.js', breaks: ['S27 one form written with noise'], from: "  if (best && best.sil >= SIL_MIN) return { verdict: 'many'", to: "  if (best) return { verdict: 'many'" },
   { id: 'a-verdict-on-four-strokes', file: 'hand-catalogue.js', breaks: ['S27 under 12 instances'], from: "  if (n < CLUSTER_MIN_N) return { verdict: 'insufficient', n, need: CLUSTER_MIN_N };\n", to: "" },
   { id: 'a-predictor-without-the-permutation', file: 'hand-catalogue.js', breaks: ['S27 two forms at random'], from: "const found = testable.filter((t) => t.p <= bar && t.V >= PRED_V_MIN)", to: "const found = testable.filter((t) => t.V > 0)" },
   { id: 'the-ranking-reversed', file: 'hand-catalogue.js', breaks: ['S27 the ranking is best to worst'], from: ".sort((a, b) => a.scatter - b.scatter);", to: ".sort((a, b) => b.scatter - a.scatter);" },
   { id: 'within-day-counted-as-across', file: 'hand-catalogue.js', breaks: ['S27 written on one day'], from: "(a.rec === b.rec ? cls.attempt : a.day === b.day ? cls.day : cls.across)", to: "(a.rec === b.rec ? cls.attempt : cls.across)" },
-  { id: 'the-bake-off-pooled-with-her-own-hand', file: 'hand-catalogue.js', breaks: ['S27 the L6 bake-off letters'], from: "for (const i of r.list) (rec.bakeoff ? bake : natural).push(i);", to: "for (const i of r.list) natural.push(i);" },
+  { id: 'the-bake-off-pooled-with-her-own-hand', file: 'hand-catalogue.js', breaks: ['S27 the L6 bake-off letters'], from: "for (const i of r.list) (rec.variant ? variants : rec.bakeoff ? bake : natural).push(i);", to: "for (const i of r.list) (rec.variant ? variants : natural).push(i);" },
   { id: 'a-joined-word-split-by-guess', file: 'hand-catalogue.js', breaks: ['S27 a joined word'], from: "    } else joined++;", to: "    } else r.letters.forEach((c, j) => add(text[j] || text[text.length - 1], c, 'medial', '', '', ri));" },
   { id: 'the-recalibration-takes-the-mean', file: 'hand-catalogue.js', breaks: ['S27 recalibration: the proposed'], from: "proposed: vals.length >= CALIB_MIN && quantile(vals, 0.1) > 0 ? quantile(vals, 0.1) : null,", to: "proposed: vals.length >= CALIB_MIN && quantile(vals, 0.1) > 0 ? mean(vals) : null," },
   { id: 'an-outlier-by-z-alone', file: 'hand-catalogue.js', breaks: ['S27 a letter written 15'], from: " && Math.abs(e.vs.height.ratio - 1) >= OUTLIER_BODY)", to: ")" },
@@ -3071,20 +3562,33 @@ async function scoreNegativeControl() {
     fs.copyFileSync(path.join(REPO, 'hand-score.js'), path.join(dir, 'hand-score.js'));
     fs.copyFileSync(path.join(REPO, 'hand-store.js'), path.join(dir, 'hand-store.js'));
     fs.copyFileSync(path.join(REPO, 'hand-device.js'), path.join(dir, 'hand-device.js'));
-    for (const f of ['hand-rescore.js', 'hand-capture.js', 'hand-progress.js']) fs.copyFileSync(path.join(REPO, f), path.join(dir, f));
+    for (const f of ['hand-rescore.js', 'hand-capture.js', 'hand-progress.js', 'hand-variants.js', 'hand-choose.js', 'hand-catalogue.js']) fs.copyFileSync(path.join(REPO, f), path.join(dir, f));
+    // every anchor checked before any mutant runs, in every shard: a refactor that moves one is found by the
+    // first shard that starts, not only by the shard the mutant happens to fall in
+    for (const m of SCORE_MUTANTS) {
+      const n = fs.readFileSync(path.join(REPO, m.file || 'hand-score.js'), 'utf8').split(m.from).length - 1;
+      if (n !== 1) { console.log(`REFUSED ${m.id}: anchor matches ${n} times`); ok = false; }
+    }
     for (const [i, m] of SCORE_MUTANTS.entries()) {
       if (!mutantWanted(m) || !inShard(i)) continue;
       const file = m.file || 'hand-score.js';
       const src = fs.readFileSync(path.join(REPO, file), 'utf8');
       const n = src.split(m.from).length - 1;
       if (n !== 1) { console.log(`REFUSED ${m.id}: anchor matches ${n} times`); ok = false; continue; }
-      const f = path.join(dir, `${file.replace('.js', '')}-${m.id}.js`);
+      // each mutant gets its own directory of every module, the mutated one under its real name: a module
+      // that IMPORTS the mutated one (the chooser imports the catalogue) then sees the mutation too
+      const sub = path.join(dir, m.id);
+      fs.mkdirSync(sub);
+      for (const g of fs.readdirSync(REPO)) if (/^hand-.*\.js$/.test(g)) fs.copyFileSync(path.join(REPO, g), path.join(sub, g));
+      const f = path.join(sub, file);
       fs.writeFileSync(f, src.replace(m.from, m.to));
       const before = results.length;
       QUIET = true;
       const url = pathToFileURL(f).href;
+      NODE_MOD = { 'hand-variants.js': pathToFileURL(path.join(sub, 'hand-variants.js')).href, 'hand-choose.js': pathToFileURL(path.join(sub, 'hand-choose.js')).href, 'hand-nav.js': pathToFileURL(path.join(sub, 'hand-nav.js')).href };
       await partOne(file === 'hand-score.js' ? url : undefined, m.breaks, file === 'hand-store.js' ? url : undefined, file === 'hand-capture.js' ? url : undefined, file === 'hand-progress.js' ? url : undefined, file === 'hand-lessons.js' ? url : undefined, file === 'hand-rescore.js' ? url : undefined, file === 'hand-device.js' ? url : undefined, file === 'hand-catalogue.js' ? url : undefined);
       QUIET = false;
+      NODE_MOD = {};
       const mine = results.slice(before);
       results.length = before;
       const failed = mine.filter((r) => !r.ok).map((r) => r.id);

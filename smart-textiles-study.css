@@ -324,7 +324,7 @@ div.sx-why > p:first-child { margin-top: 0; }
 /* the chapter jump bar: sticks to the top while the chapters scroll past; one link per chapter with its
    progress, then the two rounds. Section anchors land below it. */
 .sx-jump { position: sticky; top: env(safe-area-inset-top); z-index: 15; margin-top: 2rem; background: var(--black); border-bottom: 1px solid var(--line); }
-.sx-jump ol { list-style: none; margin: 0; padding: 0.3rem 0.2rem; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 0.2rem; max-width: 52rem; }
+.sx-jump ol { /* one column per chapter (00-06) and the two rounds */ list-style: none; margin: 0; padding: 0.3rem 0.2rem; display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); gap: 0.2rem; max-width: 58rem; }
 .sx-jump a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.25rem; min-height: 40px; padding: 0 0.15rem; font-family: var(--mono); font-size: 11px; letter-spacing: 0.04em; color: var(--ink-dim); text-decoration: none; border-radius: 4px; }
 .sx-jump a:hover { color: var(--ink); }
 .sx-jump a[aria-current="true"] { color: var(--ink); background: var(--black-raised); }
@@ -346,3 +346,44 @@ div.sx-why > p:first-child { margin-top: 0; }
   .sx-table tbody th { width: auto; }
   .sx-table td::before { content: attr(data-label) ": "; color: var(--ink); }
 }
+
+/* ---------- chapter 00: part 00 link, the band lab's read-out, Where on the map? ---------- */
+.sx-part00 { margin: 1.6rem 0 0; max-width: 46rem; }
+.sx-part00 a { display: grid; gap: 0.3rem; padding: 0.9rem 1.1rem; border: 1px solid var(--color-line-strong); border-radius: 6px; background: var(--black-raised); color: var(--ink); text-decoration: none; min-height: 44px; }
+.sx-part00 a:hover { border-color: var(--ink-dim); }
+.sx-part00 a:focus-visible { outline: 2px solid var(--petrol-bright); outline-offset: 2px; }
+.sx-part00 b { font-family: var(--serif); font-size: 1.25rem; font-weight: 500; }
+.sx-part00 a > span:last-child { font-size: 13px; line-height: 1.6; color: var(--ink-dim); }
+.sx-nowrap { white-space: nowrap; }
+.sx-intro { font-size: 12.5px; line-height: 1.7; color: var(--ink-dim); max-width: 66ch; margin: 0.6rem 0 1rem; }
+.sx-bandout { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.25rem 1rem; margin: 0.8rem 0 0.4rem; font-size: 12.5px; line-height: 1.55; }
+.sx-bandout dt { font-family: var(--mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-dim); padding-top: 0.15rem; }
+.sx-bandout dd { margin: 0; color: var(--ink); }
+.sx-lab > .st-toggles { margin-top: 0.6rem; }
+.sx-where { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 3.6rem)); gap: 4px; margin: 1rem 0 0; }
+.sx-el { position: relative; min-height: 46px; min-width: 0; padding: 2px 0 0; margin: 0; font-family: var(--mono); color: var(--ink); background: transparent;
+  border: 1px solid var(--color-ink-2); border-radius: 3px; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
+.sx-el .s { font-size: 14px; font-weight: 500; }
+.sx-el .z { font-size: 10px; color: var(--ink-dim); }
+.sx-el--metal { background: var(--color-line-strong); border-color: var(--color-line-strong); }
+.sx-el--metalloid { background: repeating-linear-gradient(135deg, var(--color-line-strong) 0 3px, transparent 3px 7px); border-color: var(--color-line-strong); }
+.sx-el--nonmetal { background: transparent; border-color: var(--color-ink-2); }
+.sx-el:hover:not(:disabled) { border-color: var(--ink); }
+.sx-el:focus-visible { outline: 2px solid var(--petrol-bright); outline-offset: 2px; z-index: 1; }
+.sx-el:disabled { cursor: default; }
+.sx-el[data-state="need"] { outline: 2px solid var(--color-ink); outline-offset: 1px; }
+.sx-el[data-state="need"]::after, .sx-el[data-state="also"]::after, .sx-el[data-state="wrong"]::after { position: absolute; top: 1px; right: 3px; font-size: 10px; color: var(--ink); }
+.sx-el[data-state="need"]::after { content: "\2713"; }
+.sx-el[data-state="also"] { outline: 2px dashed var(--color-ink-2); outline-offset: 1px; }
+.sx-el[data-state="also"]::after { content: "\2248"; }
+.sx-el[data-state="wrong"] { opacity: 0.4; }
+.sx-el[data-state="wrong"] .s { text-decoration: line-through; }
+.sx-el[data-state="wrong"]::after { content: "\2715"; }
+.sx-where__count { font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; color: var(--ink-dim); margin: 0.8rem 0 0; }
+@media (max-width: 600px) {
+  .sx-where { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .sx-where .sx-el { grid-column: auto !important; grid-row: auto !important; min-height: 48px; }
+}
+/* part 00's figures are drawn 360 units wide (the bonds 540): shown at part 00's own size, not the column's */
+.sx-fig360 { max-width: 760px; }
+[data-st="bonds"] { max-width: 1000px; }

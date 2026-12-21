@@ -186,7 +186,9 @@ async function load() {
     const data = await res.json();
     designs = Array.isArray(data.designs) ? data.designs : [];
   } catch {
-    statusEl.textContent = 'Could not load saved designs. The gallery service may be unavailable.';
+    statusEl.textContent = navigator.onLine === false
+      ? 'Needs connection — saved designs live on the server. Reconnect to browse them.'
+      : 'Could not load saved designs. The gallery service may be unavailable.';
     return;
   }
   designs.sort((a, b) => (b.ts || 0) - (a.ts || 0));   // newest first
