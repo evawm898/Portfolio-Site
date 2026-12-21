@@ -50,6 +50,7 @@ const CHECK = args.includes('--check'), LIST = args.includes('--list');
 
 export const CORE_PAGES = ['index.html', 'about.html', 'field-notes.html', 'workshop.html', 'offline.html'];
 export const NEVER = [/^artist-tracker\.html$/, /^offline-manifest\.json$/, /^sw\.js$/,
+  /^404\.html$/,   // the host's not-found page (Cloudflare Pages needs one, or it answers every unknown path with the home page): never a saved page
   /\.(mp4|webm|mov|mp3|wav|ogg|m4a)$/];   // media is fetched by RANGE requests, which the worker never answers: saving it would buy nothing
 const CORE_BUDGET = 1.5 * 1024 * 1024;
 const CORE_IMAGE_MAX = 60 * 1024;

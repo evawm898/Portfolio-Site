@@ -41,6 +41,7 @@ const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (
 /* Requests that cannot work offline, by design, with the reason. Anything else failing is a defect. */
 const ALLOWED = [
   [/\/\.netlify\/functions\//, 'a Netlify function (the flower gallery, the gauge reader): needs the server'],
+  [/\/api\/designs/, 'the flower gallery endpoint (a Pages Function on Cloudflare): needs the server'],
   [/tile\.openstreetmap\.org|nominatim/, 'map tiles and geocoding: never cached'],
   [/^http:\/\/localhost:\d+\/[^?]*\?(?!source=homescreen)/, 'a same-origin URL with a query string (preview iframes, ?load=): never cached'],
   [/\.(mp4|webm|mov|mp3|wav|ogg|m4a)$/, 'video and audio: fetched in byte ranges, never saved'],

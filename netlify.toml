@@ -47,3 +47,14 @@
   to = "/workshop"
   status = 301
   force = true
+
+# The Flower gallery endpoint. The page calls /api/designs on every host. Cloudflare Pages answers it with
+# functions/api/designs.js (production); here the same path is rewritten (status 200: the URL does not change, and the
+# method, body, query string and x-owner-token header are passed through) to the Netlify function, so deploy previews
+# keep working. Both run the one set of rules in api-lib/designs-core.mjs. This rule is Netlify-only on purpose:
+# _redirects cannot express a rewrite to a function and must stay valid for Cloudflare. See docs/cloudflare-move.md.
+[[redirects]]
+  from = "/api/designs"
+  to = "/.netlify/functions/designs"
+  status = 200
+  force = true

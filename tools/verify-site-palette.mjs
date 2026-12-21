@@ -91,6 +91,9 @@ export const REDIRECTS = {
 };
 const DEPLOYED_HOSTS = ['eva-maskalenko.com', 'www.eva-maskalenko.com', 'deploy-preview-522--eva-maskalenko.netlify.app'];
 const LOCAL_HOSTS = ['localhost', '127.0.0.1', '[::1]'];
+/* Server-side endpoints a static server cannot answer: Netlify's function path, and /api/ (the gallery: a Pages Function on
+   Cloudflare, a rewrite to the Netlify function there). A 4xx from either is the missing server, not a missing file. */
+const isFunctionPath = (p) => p.startsWith('/.netlify/functions/') || p.startsWith('/api/');
 
 const VIEWPORTS = [{ w: 1280, h: 800 }, { w: 390, h: 844 }];
 const DARK_SURFACE_LUM = 0.25;   // a composited background darker than this is a dark surface, wherever it sits
@@ -308,8 +311,8 @@ export async function renderCheck(browser, port, pages, palette, ex) {
       const findings = [];
       const page = await ctx.newPage();
       const bad = [];
-      page.on('response', r => { const u = new URL(r.url()); if (u.hostname === '127.0.0.1' && !u.pathname.startsWith('/.netlify/functions/') && r.status() >= 400) bad.push(`${r.status()} ${u.pathname}`); });
-      page.on('requestfailed', r => { const u = new URL(r.url()); if (u.hostname === '127.0.0.1' && !u.pathname.startsWith('/.netlify/functions/')) bad.push(`failed ${u.pathname}`); });
+      page.on('response', r => { const u = new URL(r.url()); if (u.hostname === '127.0.0.1' && !isFunctionPath(u.pathname) && r.status() >= 400) bad.push(`${r.status()} ${u.pathname}`); });
+      page.on('requestfailed', r => { const u = new URL(r.url()); if (u.hostname === '127.0.0.1' && !isFunctionPath(u.pathname)) bad.push(`failed ${u.pathname}`); });
       let jsErrors = 0; page.on('pageerror', () => jsErrors++);
       let data = null;
       try {

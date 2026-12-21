@@ -2,20 +2,39 @@
 
 Guidance for Claude Code sessions working in this repository.
 
-## Git + Netlify Workflow
+## Git + hosting workflow (production: Cloudflare Pages · previews: Netlify)
 
+- **Hosting (read `docs/cloudflare-move.md`).** Production is **Cloudflare Pages (free plan), built from `main` only** (preview
+  builds are off there). **Netlify keeps building the pull-request Deploy Previews.** Both hosts serve the same files from the
+  same `main`, so nothing may be written for one host only:
+  - Headers and redirects are in `_headers` / `_redirects` (both hosts read them) and in `netlify.toml` (Netlify). The three
+    are held equal by `node tools/cloudflare/verify-parity.mjs`; **a new redirect or header goes in all of them**. A rewrite
+    to a function is Netlify-only and lives in `netlify.toml` alone.
+  - The gallery endpoint is **`/api/designs` on both hosts**: a Pages Function on Workers KV (`functions/api/designs.js`,
+    binding `FLOWER_DESIGNS`) in production; on Netlify `netlify.toml` rewrites it to `netlify/functions/designs.mjs`. **Every
+    rule is in `api-lib/designs-core.mjs`; an adapter adds none.** Pages code may not use `Buffer`, `process` or any Node
+    global (no Node-compat flag is set). `node tools/cloudflare/verify-designs.mjs` drives both adapters through one script.
+  - **No tracked file may pass 25 MiB** (Cloudflare Pages refuses the deploy); the gate warns at 22 and fails at 24. The
+    largest, `tools/bloom-harness.mjs`, was 23.38 MiB on Dec 21 and grows every bloom session: split it before it fails.
+  - A `404.html` must stay at the root (without one Cloudflare Pages answers every unknown path with the home page, status 200).
+  - Anything that must never be cached by the service worker under `/api/` stays in `sw.js`'s `NEVER_SAME_ORIGIN`.
+  - Cloudflare's dashboard settings (build command `exit 0`, output directory `/`, `SKIP_DEPENDENCY_INSTALL=1`, the KV binding, the
+    domain) are Eva's, set by hand from `docs/cloudflare-move.md`. **A session never changes DNS, Netlify settings or any hosting
+    account**, and never asks for an API token in chat.
+  - **Until Eva has done the last step of that document (the nameservers at Namecheap), `eva-maskalenko.com` is still served by
+    Netlify.** Say which host a URL you quote is on.
 - `main` is the stable production branch.
 - Never develop directly on `main`.
 - Before beginning new work, fetch the latest `main` and create/use a dedicated feature branch.
 - Each project or experiment should remain isolated on its own feature branch.
-- Open pull requests targeting `main` so Netlify can generate Deploy Previews.
+- Open pull requests targeting `main` so Netlify can generate Deploy Previews (Cloudflare does not build PRs).
 - Do not merge any PR unless explicitly instructed to merge it.
 - **Standing exception (Eva, Oct 1):** a PR that touches ONLY README/docs files may be self-merged after green CI without asking, whatever the outcome of the work it records (gate failed, acceptance failed, or passed).
 - Do not push experimental work directly to `main`.
-- Do not manually publish or trigger a production deployment unless explicitly requested.
+- Do not manually publish or trigger a production deployment unless explicitly requested. Merging to `main` IS the production deploy on Cloudflare Pages (automatic).
 - During iteration, changes are reviewed through the Netlify Deploy Preview associated with the PR.
 - When a page has a dedicated route such as `/flower.html` or `/textile-gauge-reader.html`, provide the exact Deploy Preview page URL when possible.
-- Production publishing may be locked in Netlify while work is being reviewed.
+- Production publishing may be locked in Netlify while work is being reviewed (that applies to Netlify's own production site; Cloudflare Pages deploys every push to `main`).
 - If multiple finished feature branches are intended for one portfolio update, do not independently merge them to `main` — check first. A combined release branch / release PR may be wanted so the entire site updates in one production deployment.
 - Never delete old branches without explicit approval.
 - **Some squash-merge messages on `main` are WRONG and CANNOT be corrected** (#302 item 26). A commit
