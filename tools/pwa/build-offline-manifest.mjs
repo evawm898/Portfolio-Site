@@ -250,7 +250,7 @@ export async function build() {
   };
   let core = [...coreSet].map(entry), moved = [];
   // core budget: big images go to full; what stays must fit
-  core = core.filter(e => { if (e.type === 'asset' && /\.(png|jpe?g|webp|gif|avif|svg)$/.test(e.url) && e.bytes > CORE_IMAGE_MAX && !/^\/icons\//.test(e.url)) { moved.push(e); return false; } return true; });
+  core = core.filter(e => { if (e.type === 'asset' && /\.(png|jpe?g|webp|gif|avif|svg)$/.test(e.url) && e.bytes > CORE_IMAGE_MAX && !/^\/(icon-[\w-]+\.png|apple-touch-icon\.png|favicon\.(svg|ico))$/.test(e.url)) { moved.push(e); return false; } return true; });
   const coreUrls = new Set(core.map(e => e.url));
   const full = [...[...fullSet].map(entry), ...moved].filter((e, i, a) => !coreUrls.has(e.url) && a.findIndex(x => x.url === e.url) === i);
   const sort = a => a.sort((x, y) => (y.type === 'page') - (x.type === 'page') || x.url.localeCompare(y.url));

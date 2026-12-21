@@ -15,7 +15,13 @@
    THE TAGS. Per page (see PAGE_KIND for the three kinds):
      viewport            existing content kept, `viewport-fit=cover` added if absent
      manifest            <link rel="manifest" href="/manifest.webmanifest">  (a page in OWN_APP: its own manifest)
-     apple-touch-icon    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">  (REPLACES a page's old link)
+     the icon set        <link rel="icon" href="/favicon.ico" sizes="48x48">
+                         <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+                         <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+                         as one block, in this order, where the page's first icon link stood (else after the viewport).
+                         EVERY other icon link (rel icon / shortcut icon / alternate icon / mask-icon /
+                         apple-touch-icon[-precomposed]) is removed. The files are rendered from /favicon.svg by
+                         tools/pwa/make-icons.mjs.
      apple-mobile-web-app-capable / mobile-web-app-capable   yes
      apple-mobile-web-app-title   EM  (a page in OWN_APP: its own name)
      apple-mobile-web-app-status-bar-style   black-translucent (dark pages) | default (light pages)
@@ -71,6 +77,7 @@ const LINK = r => new RegExp(`<link\\b[^>]*\\brel\\s*=\\s*["']${r}["'][^>]*>`, '
 const T = { viewport: META('viewport'), robots: META('robots'), theme: META('theme-color'),
   capable: META('apple-mobile-web-app-capable'), mcapable: META('mobile-web-app-capable'), title: META('apple-mobile-web-app-title'),
   bar: META('apple-mobile-web-app-status-bar-style'), manifest: LINK('manifest'), touch: LINK('apple-touch-icon(?:-precomposed)?'),
+  link: /<link\b[^>]*>/gi,
   pwa: /<script\b[^>]*\bsrc\s*=\s*["']\/pwa\.js["'][^>]*>\s*<\/script>/gi };
 
 /* Pages that install as an app of their own (docs/hand-navigation.md): their own manifest (start_url and scope the
@@ -79,6 +86,39 @@ export const OWN_APP = { 'hand.html': { manifest: '/hand.webmanifest', title: 'H
 const manifestFor = (rel) => (OWN_APP[rel] ? OWN_APP[rel].manifest : '/manifest.webmanifest');
 const titleFor = (rel) => (OWN_APP[rel] ? OWN_APP[rel].title : 'EM');
 
+/* The icon set: one owner of the three links, in order. An "icon link" is any <link> whose rel names an icon. */
+export const ICON_LINKS = [
+  '<link rel="icon" href="/favicon.ico" sizes="48x48">',
+  '<link rel="icon" href="/favicon.svg" type="image/svg+xml">',
+  '<link rel="apple-touch-icon" href="/apple-touch-icon.png">',
+];
+const isIconLink = t => (attr(t, 'rel') || '').toLowerCase().split(/\s+/).some(r => r === 'icon' || r === 'mask-icon' || r.startsWith('apple-touch-icon'));
+const iconTags = html => tags(html, T.link).filter(t => isIconLink(t.text));
+
+/* Remove every icon link and put the set in, as one block where the first one stood. A page already carrying exactly the
+   set, consecutively and in order, is left byte for byte. Returns { out, changed, inserted } — inserted false means
+   there was no icon link to stand in for, and the caller adds the block after the viewport. */
+function iconPass(html) {
+  const found = iconTags(html);
+  if (found.length === ICON_LINKS.length && found.every((t, i) => t.text === ICON_LINKS[i])
+    && found.slice(1).every((t, i) => /^\s*$/.test(html.slice(found[i].end, t.start)) && html.slice(found[i].end, t.start).split('\n').length === 2))
+    return { out: html, changed: false, inserted: true };
+  if (!found.length) return { out: html, changed: true, inserted: false };
+  const first = found[0], ls = html.lastIndexOf('\n', first.start - 1) + 1;
+  const alone = /^\s*$/.test(html.slice(ls, first.start));
+  const indent = alone ? html.slice(ls, first.start) : '';
+  let out = html;
+  for (const t of found.slice().reverse()) {          // a tag alone on its line takes its line with it
+    const l0 = out.lastIndexOf('\n', t.start - 1) + 1, nl = out.indexOf('\n', t.end);
+    const own = nl >= 0 && /^\s*$/.test(out.slice(l0, t.start)) && /^\s*$/.test(out.slice(t.end, nl));
+    out = own ? out.slice(0, l0) + out.slice(nl + 1) : out.slice(0, t.start) + out.slice(t.end);
+  }
+  const at = alone ? ls : first.start;
+  const block = alone ? ICON_LINKS.map(l => indent + l + '\n').join('') : ICON_LINKS.join(' ') + ' ';
+  out = out.slice(0, at) + block + out.slice(at);
+  return { out, changed: true, inserted: true };
+}
+
 export function wanted(rel) {
   const light = pageKind(rel) === 'light';
   return { bar: light ? 'default' : 'black-translucent', theme: themeFor(rel) };
@@ -86,8 +126,11 @@ export function wanted(rel) {
 
 /* ---------- apply ---------- */
 export function transform(rel, html) {
-  const w = wanted(rel); let out = html; const notes = [];
+  const w = wanted(rel); const notes = [];
   const robotsBefore = tags(html, T.robots).map(t => t.text).join('\n');
+  // 0. the icon set, first: it removes and inserts lines, so the offsets below are taken after it
+  const ip = iconPass(html); let out = ip.out;
+  if (ip.changed) notes.push(ip.inserted ? 'icons' : 'icons (added)');
   // Edits are applied last-to-first so earlier offsets stay valid.
   const edits = [];                         // {start, end, text}
 
@@ -103,10 +146,9 @@ export function transform(rel, html) {
   // 2. replace-in-place tags: the first live one is rewritten, duplicates removed.
   const wantTag = {
     manifest: `<link rel="manifest" href="${manifestFor(rel)}">`,
-    touch: '<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">',
   };
   const meta = (n, c) => `<meta name="${n}" content="${c}">`;
-  const blockWant = [];                      // tags to INSERT as a block when absent
+  const blockWant = ip.inserted ? [] : [...ICON_LINKS];   // tags to INSERT as a block when absent
   const fix = (key, text, { keepExisting = false } = {}) => {
     const f = tags(out, T[key]);
     if (!f.length) { blockWant.push(text); notes.push(key); return; }
@@ -114,7 +156,6 @@ export function transform(rel, html) {
     for (const extra of f.slice(1)) { edits.push({ start: extra.start, end: lineEnd(out, extra.end, extra.start), text: '' , drop: true }); notes.push(key + ' (duplicate removed)'); }
   };
   fix('manifest', wantTag.manifest);
-  fix('touch', wantTag.touch);
   fix('capable', meta('apple-mobile-web-app-capable', 'yes'), { keepExisting: true });
   fix('mcapable', meta('mobile-web-app-capable', 'yes'), { keepExisting: true });
   fix('title', meta('apple-mobile-web-app-title', titleFor(rel)), { keepExisting: !OWN_APP[rel] });
@@ -155,7 +196,8 @@ export function conformance(rel, html) {
   const one = (key, label, test) => { const f = tags(html, T[key]); if (f.length !== 1) bad.push(`${label}: ${f.length} (want exactly 1)`); else if (test && !test(f[0].text)) bad.push(`${label}: wrong — ${f[0].text}`); };
   one('viewport', 'viewport', t => /viewport-fit\s*=\s*cover/.test(attr(t, 'content') || ''));
   one('manifest', 'manifest', t => attr(t, 'href') === manifestFor(rel));
-  one('touch', 'apple-touch-icon', t => attr(t, 'href') === '/icons/apple-touch-icon.png');
+  const icons = iconTags(html).map(t => t.text);
+  if (icons.length !== ICON_LINKS.length || icons.some((t, i) => t !== ICON_LINKS[i])) bad.push(`icon links: want exactly the set ${ICON_LINKS.join(' ')} — found ${icons.length ? icons.join(' ') : 'none'}`);
   one('capable', 'apple-mobile-web-app-capable', t => attr(t, 'content') === 'yes');
   one('mcapable', 'mobile-web-app-capable', t => attr(t, 'content') === 'yes');
   one('title', 'apple-mobile-web-app-title', t => attr(t, 'content') === titleFor(rel));
