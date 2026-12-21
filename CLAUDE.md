@@ -13010,21 +13010,32 @@ cross-sections, plain / twill / satin each beside its draft). Read `docs/textile
 
 ## `/smart-textiles-bench` — The Bench, a game for No. 09 (pointer only)
 
-Hidden page (`smart-textiles-bench.html`, `.css`, `.js`, `-physics.js`, `-targets.js`, `-rig.js`; `noindex`, unlinked; the
-study page is untouched). Read `docs/smart-textiles-bench-design.md` before touching it: missions, every formula, every number
-with its source (`docs/smart-textiles-bench-sources.md`) and the "Eva to verify" list. Phase 1 (Dec 18) ships the virtual
-multimeter (meter practice on four targets) and Mission 1, the heated glove panel; it STOPPED for Eva's ruling.
-- `smart-textiles-bench-physics.js` is pure and the one owner: a nodal solver (one 0 V reference per connected piece — a
-  ground leak skewed MΩ readings and faked voltages on floating nodes), the meter put INTO the circuit per mode (10 MΩ, 1.8 Ω
-  mA shunt, 0.02 Ω 10 A jack whatever the dial says, a constant test current on Ω), the heater (R = Ω/m·L/N², the bank, the
-  thermal balance), and the Leitner scheduler counted in missions.
-- Every passing glove build needs fleece outward, by design ("heat flows both ways"); it rests on the thermal model's three
-  MODEL conductances, Eva to verify.
-- The rig's wide layout puts the gap between bench and meter on the centre line (the Duo's fold). Explanations come after the
-  act (`explain()`); every reading gets a scale line (`scaleLine()`).
-- Gate: `NODE_PATH=/opt/node22/lib/node_modules node tools/smart-textiles/verify-bench.mjs` (B1–B9 Node, physics restated;
-  W1–W10 real drags at 1280/390; `--negative-control` eight mutants; scroll with `behavior: 'instant'`, the site scrolls
-  smoothly). Sheet: `node tools/smart-textiles/shoot-bench.mjs <png>`. Not in CI.
+Hidden page (`smart-textiles-bench.html`, `.css`, `.js`, `-physics.js`, `-targets.js`, `-rig.js`, `-missions.js`, `-scenes.js`;
+`noindex`, unlinked by ruling; the study page is untouched). Read `docs/smart-textiles-bench-design.md` before touching it:
+missions, every formula, every number with its source (`docs/smart-textiles-bench-sources.md`) and the "Eva to verify" lists.
+Phase 1 (Dec 18, ruled Dec 19: name, unlinked, probe colours and the eight numbers all stand) built the virtual multimeter and
+Mission 01, the heated glove panel. Phase 2 (Dec 21) builds missions 02–06 (find the break, a stretch sensor, electrodes on a
+sweaty arm, thirty washes, an LED in thread), the "Ohms to megohms" rounds and the spaced-return twists; it STOPPED for Eva's
+ruling on §8.2 and §9.2.
+- `smart-textiles-bench-physics.js` is pure and the one owner of the solver and the meter: a nodal solver (one 0 V reference
+  per connected piece — a ground leak skewed MΩ readings and faked voltages on floating nodes), the meter put INTO the
+  circuit per mode (10 MΩ, 1.8 Ω mA shunt, 0.02 Ω 10 A jack whatever the dial says, a constant test current on Ω), the heater
+  (R = Ω/m·L/N², the bank, the thermal balance), and the Leitner scheduler counted in missions.
+- `smart-textiles-bench-missions.js` is pure and owns missions 02–06's models, the twists (`twistFor`) and the magnitude
+  rounds; `smart-textiles-bench-scenes.js` owns the five mission benches (pads, surfaces, circuits, a scene's own
+  `explain()`). The controller's `DESIGNS` table gives every design mission one shape (choices, cost, run, prediction,
+  habit). Missions open in order: passed, or three tries at the one before.
+- **A probe node name must never collide with a bench node name**: the meter's probes are `PR` / `PB`, and a sleeve pad
+  called `PB` was silently the black probe (B14 found it).
+- **A probe grabs by its body**: with the tips close one probe's body covers the other's handle, so pointerdown picks the
+  probe whose body passes nearest the pointer (W11 found the wrong probe being picked up).
+- Every passing glove build needs fleece outward, by design ("heat flows both ways"); every passing stretch build is carbon
+  interlock, resting on its MODEL 9 % hysteresis; every passing electrode build needs compression. Explanations come after
+  the act (`explain()`); every reading gets a scale line (`scaleLine()`).
+- Gate: `NODE_PATH=/opt/node22/lib/node_modules node tools/smart-textiles/verify-bench.mjs` (B1–B16 Node, physics restated;
+  W1–W19 real drags at 1280/390; `--negative-control` 18 mutants, each a full run, so batch them with `--mutant=a,b`;
+  scroll with `behavior: 'instant'`, the site scrolls smoothly). Sheet: `node tools/smart-textiles/shoot-bench.mjs <png>`.
+  Not in CI.
 
 ## `/hanabi` — the Hanabi deck designer (pointer only)
 

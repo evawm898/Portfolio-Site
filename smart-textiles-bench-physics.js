@@ -116,6 +116,7 @@ export const CONTACT = {
   metal:  { k: 0.005, n: 0.5 },     // a snap, a pad, a bus bar, a battery terminal
   thread: { k: 0.8,   n: 1 },       // stitched conductive thread
   fabric: { k: 1.5,   n: 1 },       // silver-plated ripstop
+  print:  { k: 0.3,   n: 1 },       // MODEL: printed silver ink on fabric (mission 02's trace B)
   skin:   { dry: { k: 600e3, n: 1 }, sweaty: { k: 40e3, n: 1 } },
 };
 export const PRESS = { light: 0.25, firm: 1 };

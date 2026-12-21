@@ -184,12 +184,222 @@ async function partOne(dir, ok) {
   // B9 journal reachability and scale
   const block = CTRL.slice(CTRL.indexOf('export const LINES = {'), CTRL.indexOf('};', CTRL.indexOf('export const LINES = {')));
   const lines = [...block.matchAll(/^\s+'?([a-z0-9-]+)'?: '/gm)].map(m => m[1]);
-  const exIds = new Set([...fs.readFileSync(path.join(dir, 'smart-textiles-bench-rig.js'), 'utf8').matchAll(/id: '([a-z0-9-]+)'/g)].map(m => m[1]));
-  const reachable = new Set([...exIds, ...concepts]);
+  const srcOf = f => fs.readFileSync(path.join(dir, f), 'utf8');
+  const exIds = new Set([...srcOf('smart-textiles-bench-rig.js').matchAll(/id: '([a-z0-9-]+)'/g), ...srcOf('smart-textiles-bench-scenes.js').matchAll(/id: '([a-z0-9-]+)'/g)].map(m => m[1]));
+  const mConcepts = [...srcOf('smart-textiles-bench-missions.js').matchAll(/concept: '([a-z0-9-]+)'/g)].map(m => m[1]);
+  const ctrlCalls = [...CTRL.matchAll(/(?:learn|concept)\('([a-z0-9-]+)'/g), ...CTRL.matchAll(/kindConcept = \{([^}]*)\}/g)].flatMap(m => m[1].includes(':') ? [...m[1].matchAll(/'([a-z0-9-]+)'/g)].map(x => x[1]) : [m[1]]);
+  const reachable = new Set([...exIds, ...concepts, ...mConcepts, ...ctrlCalls]);
   const orphan = lines.filter(id => !reachable.has(id));
   const sc = [Rig.scaleLine({ ohms: 20 }), Rig.scaleLine({ ohms: 3e5 }), Rig.scaleLine({ amps: 0.66, value: 0.66 }), Rig.scaleLine({ volts: 5.1 })];
   const scOK = /between 30 cm of stainless thread .* and the LED’s resistor/.test(sc[0]) && /between sweaty hands .* and dry hands/.test(sc[1]) && /between the mA jack’s fuse .* and a glove heater/.test(sc[2]) && /above a USB power bank/.test(sc[3]);
   ok('B9', !orphan.length && scOK, orphan.length ? `journal lines nothing can write: ${orphan.join(', ')}` : `${lines.length} journal lines, each reachable; scale: "${sc[0]}"`);
+}
+
+// ---------------------------------------------------------------------------------------------
+// PART ONE, missions 02–06 (design doc §3.5–§3.10), restated
+// ---------------------------------------------------------------------------------------------
+const R2 = {
+  st: { vs: 3.3, E: 0.3, swing: 0.3, tail: 0.06, hyst: 10, iMax: 0.005, budget: 6, ohmPerCm: { silver: 5, carbon: 3000, steel: 0.8 }, cost: { silver: 1, carbon: 1.5, steel: 1 }, knitCost: { jersey: 0, interlock: 1, rib: 0.5 },
+    fit: { silver: { jersey: [2.0, 5], interlock: [0.75, 3], rib: [2.5, 6] }, carbon: { jersey: [6.7, 14], interlock: [2.0, 9], rib: [10, 16] }, steel: { jersey: [[0.3, 0.06], 8], interlock: [[0.2, 0.06], 6], rib: [[0.066, 0.06], 8] } } },
+  ecg: { sig: 1e-3, zcm: 1e9, mis: 0.3, vcm: 1, rld: 30, sweat: 0.5, body: 400, hum: 50e-6, motion: 100e-6, snr: 20, budget: 10, shunt: 50e3,
+    z: { silver: 1e6, steel: 2e6, gel: 100e3 }, mo: { silver: 0.4e-3, steel: 0.6e-3, gel: 0.05e-3 }, dry: { silver: 1, steel: 1, gel: 0 }, ecost: { silver: 1.5, steel: 1, gel: 0.5 },
+    fz: { loose: 3, snug: 1, compression: 0.7 }, fm: { loose: 4, snug: 1, compression: 0.4 }, fcost: { loose: 0, snug: 0.5, compression: 2 }, pick: { bare: 50e-6, insulated: 30e-6, shielded: 2e-6 }, lcost: { bare: 0, insulated: 1, shielded: 2.5 }, rcost: { none: 0, ref: 1, rld: 2 } },
+  wash: { L: 0.3, n: 30, grow: 3, budget: 7, ohm: { silver: 150, steel: 30, print: 25, agcu: 10 }, rate: { silver: Math.log10(19.3) / 30, steel: 0.004, print: 0.05, agcu: 0.003 }, cost: { silver: 1, steel: 1, print: 1.5, agcu: 2 },
+    enc: { none: 1, tpu: 0.15, silicone: 0.25 }, ecost: { none: 0, tpu: 2, silicone: 1.5 }, stk: { straight: 1, meander: 0.8, couched: 0.7 }, slen: { straight: 1, meander: 1.3, couched: 1 }, scost: { straight: 0, meander: 0.5, couched: 1 },
+    ccost: { snap: 1, crimp: 1, epoxy: 0.5, solder: 0.5 }, cfail: { epoxy: 10, solder: 15 } },
+  led: { lit: 0.005, max: 0.02, hours: 8, budget: 5, rled: 10, cell: { coin: [3.0, 15, 225, 0.02, 0.5], aaa: [3.0, 0.5, 1000, 0.5, 1.5], lipo: [3.7, 0.1, 110, 0.3, 2] }, vf: { red: 1.9, yellow: 2.0, green: 2.0, blue: 3.3, white: 3.1 }, th: { steel: [30, 1], silver: [150, 0.8] } },
+  brk: { seg: 0.15, thread: 30, print: 25, crack: 2e6, sensor: 100e3, snap: 0.02, loose: 0.3, closeAt: 0.7 },
+};
+const area = s => Math.PI * s * s / 4;
+function restStretch(d) {
+  const c = R2.st, f = c.fit[d.yarn][d.knit], R0 = c.ohmPerCm[d.yarn] * d.len, sat = Array.isArray(f[0]);
+  const R = e => sat ? R0 * (1 - f[0][0] * (1 - Math.exp(-e / f[0][1]))) : R0 * (1 + f[0] * e);
+  const V = e => c.vs * d.divider / (R(e) + d.divider), R1 = R(c.E);
+  const swing = Math.abs(V(c.E) - V(0)), tail = Math.abs(V(c.E) - V(0.2)), i = c.vs / (Math.min(R0, R1) + d.divider);
+  const cost = c.cost[d.yarn] * d.len / 10 + c.knitCost[d.knit] + 0.5;
+  const ok = { swing: swing >= c.swing, range: tail >= c.tail, hyst: f[1] <= c.hyst, current: i <= c.iMax, budget: cost <= c.budget + 1e-9 };
+  return { R0, R1, V, swing, tail, i, h: f[1], cost, ok, pass: Object.values(ok).every(Boolean) };
+}
+function restEcg(d, sweaty, moving) {
+  const c = R2.ecg, Z = c.z[d.electrode] * c.fz[d.fit] * (sweaty && c.dry[d.electrode] ? c.sweat : 1) / area(d.size);
+  const vcm = d.ref === 'none' ? Infinity : d.ref === 'rld' ? c.vcm / c.rld : c.vcm, hum = d.ref === 'none' ? Infinity : vcm * c.mis * Z / c.zcm;
+  const motion = moving ? c.mo[d.electrode] * c.fm[d.fit] * (sweaty && c.dry[d.electrode] ? 0.6 : 1) * Math.sqrt(area(2) / area(d.size)) : 0;
+  const atten = d.lead === 'bare' && sweaty ? c.shunt / (c.shunt + 2 * Z) : 1, sig = c.sig * atten;
+  const noise = Math.sqrt(hum * hum + c.pick[d.lead] ** 2 + motion * motion), snr = Number.isFinite(noise) ? 20 * Math.log10(sig / noise) : -Infinity;
+  const cost = 2 * c.ecost[d.electrode] + c.fcost[d.fit] + c.lcost[d.lead] + c.rcost[d.ref] + (d.ref !== 'none' ? c.ecost[d.electrode] : 0);
+  return { Z, hum, pick: c.pick[d.lead], motion, atten, snr, cost };
+}
+function restEcgChecks(d) {
+  const s = restEcg(d, false, false), w = restEcg(d, true, true), c = R2.ecg, worstHum = s.hum >= w.hum ? s : w;
+  const ok = { ref: d.ref !== 'none', hum: d.ref !== 'none' && Math.hypot(worstHum.hum, worstHum.pick) <= c.hum, motion: w.motion <= c.motion, sweat: !(d.lead === 'bare'), snr: Math.min(s.snr, w.snr) >= c.snr, reuse: d.electrode !== 'gel', budget: w.cost <= c.budget + 1e-9 };
+  return { s, w, ok, pass: Object.values(ok).every(Boolean) };
+}
+function restWash(d) {
+  const c = R2.wash, stitched = d.trace !== 'print', sk = stitched ? d.stitch : 'straight';
+  const R0 = c.ohm[d.trace] * c.L * c.slen[sk], rate = c.rate[d.trace] * c.enc[d.encap] * c.stk[sk], sealed = d.encap !== 'none';
+  let open = Infinity;
+  if (d.trace === 'print' && !sealed) open = 20;
+  if (d.trace === 'agcu' && !(sk === 'meander' || sk === 'couched')) open = Math.min(open, 20);
+  if (d.connector === 'solder' && d.trace !== 'agcu') open = 0;
+  else if (c.cfail[d.connector] && !sealed) open = Math.min(open, c.cfail[d.connector]);
+  const R = n => n >= open ? Infinity : R0 * Math.pow(10, rate * n), cost = c.cost[d.trace] + c.ecost[d.encap] + (stitched ? c.scost[sk] : 0) + c.ccost[d.connector];
+  const g = R(c.n) / R0, jointOK = !(d.connector === 'solder' && d.trace !== 'agcu') && !(c.cfail[d.connector] && !sealed);
+  const ok = { joint: jointOK, trace: Number.isFinite(g) ? g <= c.grow : (jointOK ? false : !((d.trace === 'print' && !sealed) || (d.trace === 'agcu' && sk === 'straight')) && true), budget: cost <= c.budget + 1e-9 };
+  // the trace check judges the trace itself: an open joint doesn't fail the trace if the trace would have survived
+  const traceOpen = (d.trace === 'print' && !sealed) || (d.trace === 'agcu' && sk === 'straight');
+  ok.trace = !traceOpen && R0 * Math.pow(10, rate * c.n) / R0 <= c.grow;
+  return { R0, rate, open, R, cost, ok, pass: Object.values(ok).every(Boolean) };
+}
+function restLed(d) {
+  const c = R2.led, [V, ri, mAh, iRef, cc] = c.cell[d.cell], [opm, tc] = c.th[d.thread];
+  const rT = opm * d.len, I = Math.max(0, (V - c.vf[d.colour]) / (ri + rT + d.resistor + c.rled));
+  const cap = mAh / (1 + I / iRef), hours = I > 0 ? cap / 1000 / I : Infinity, cost = cc + tc * d.len + (d.resistor ? 0.2 : 0) + 0.3;
+  const ok = { lit: I >= c.lit, safe: I <= c.max, runtime: I > 0 && hours >= c.hours, budget: cost <= c.budget + 1e-9 };
+  return { rT, I, cap, hours, cost, ok, pass: Object.values(ok).every(Boolean) };
+}
+async function partOneMissions(dir, ok) {
+  const P = await import(pathToFileURL(path.join(dir, 'smart-textiles-bench-physics.js')).href + '?v=' + Math.random());
+  const MM = await import(pathToFileURL(path.join(dir, 'smart-textiles-bench-missions.js')).href + '?v=' + Math.random());
+  const SC = await import(pathToFileURL(path.join(dir, 'smart-textiles-bench-scenes.js')).href + '?v=' + Math.random());
+  const M = (mode, redJack = 'VΩmA') => ({ mode, redJack, rel: 0, fuseOK: true });
+  const pr = (node, surface = 'metal', press = 0.25) => ({ node, surface, press });
+  const cm = p => contact('metal', p);
+  const seen = new Set();
+  // B10 stretch
+  {
+    const bad = []; let n = 0; const passBy = {};
+    for (const yarn of ['silver', 'carbon', 'steel']) for (const knit of ['jersey', 'interlock', 'rib']) for (let len = 4; len <= 20; len++) for (const divider of [100, 330, 1e3, 3.3e3, 10e3, 33e3, 100e3, 330e3]) {
+      const d = { yarn, knit, len, divider }; n++;
+      const w = restStretch(d), g = MM.stretchModel(d), c = MM.stretchChecks(d);
+      if (!near(g.R0, w.R0) || !near(g.R1, w.R1) || !near(g.swing, w.swing) || !near(g.tail, w.tail) || !near(g.iMax, w.i) || !near(g.cost, w.cost) || g.h !== w.h) bad.push(`${JSON.stringify(d)} model`);
+      for (const ch of c.checks) { if (ch.pass !== w.ok[ch.id]) bad.push(`${JSON.stringify(d)} ${ch.id} ${ch.pass} vs ${w.ok[ch.id]}`); if (!ch.pass) seen.add(ch.concept); }
+      if (c.pass !== w.pass) bad.push(`${JSON.stringify(d)} pass`);
+      if (c.pass) passBy[`${yarn}/${knit}`] = (passBy[`${yarn}/${knit}`] || 0) + 1;
+    }
+    const steelSat = restStretch({ yarn: 'steel', knit: 'jersey', len: 10, divider: 10 }).tail < R2.st.tail;
+    ok('B10', !bad.length && Object.keys(passBy).length > 0 && steelSat, bad.length ? `${bad.length} of ${n}: ${bad[0]}` : `${n} builds: R = R₀(1 + GF·ε) or R₀(1 − D(1 − e^(−ε/ε₀))), V = 3.3·R_d/(R + R_d), swing, last-third, current, hysteresis, cost all match; passing: ${JSON.stringify(passBy)}; stainless saturates`);
+  }
+  // B11 electrodes
+  {
+    const bad = []; let n = 0, pass = 0, rldOnly = 0;
+    for (const electrode of ['silver', 'steel', 'gel']) for (const size of [1, 2, 3, 4]) for (const fit of ['loose', 'snug', 'compression']) for (const lead of ['bare', 'insulated', 'shielded']) for (const ref of ['none', 'ref', 'rld']) {
+      const d = { electrode, size, fit, lead, ref }; n++;
+      const w = restEcgChecks(d), c = MM.ecgChecks(d);
+      const gs = MM.ecgModel(d, { sweaty: false, moving: false }), gw = MM.ecgModel(d, { sweaty: true, moving: true });
+      for (const [g, r] of [[gs, w.s], [gw, w.w]]) if (!near(g.Z, r.Z) || !near(g.hum, r.hum) || !near(g.motion, r.motion) || !near(g.atten, r.atten) || !near(g.snr, r.snr, 1e-9) || !near(g.cost, r.cost)) bad.push(`${JSON.stringify(d)} model`);
+      for (const ch of c.checks) { if (ch.pass !== w.ok[ch.id]) bad.push(`${JSON.stringify(d)} ${ch.id} ${ch.pass} vs ${w.ok[ch.id]}`); if (!ch.pass) seen.add(ch.concept); }
+      if (c.pass !== w.pass) bad.push(`${JSON.stringify(d)} pass`);
+      if (c.pass) { pass++; if (fit !== 'compression') bad.push(`${JSON.stringify(d)} passes without compression`); }
+      if (ref === 'rld' && c.pass && !MM.ecgChecks({ ...d, ref: 'ref' }).pass) rldOnly++;
+    }
+    ok('B11', !bad.length && pass > 0 && rldOnly > 0, bad.length ? `${bad.length}: ${bad[0]}` : `${n} builds in two conditions: Z = z·fit·sweat/area, hum = Vcm·0.3·Z/1 GΩ, motion, sweat shunt, SNR, cost all match; ${pass} pass, all with compression; ${rldOnly} pass only with a driven right leg`);
+  }
+  // B12 washes
+  {
+    const bad = []; let n = 0, pass = 0;
+    for (const trace of ['silver', 'steel', 'print', 'agcu']) for (const encap of ['none', 'tpu', 'silicone']) for (const stitch of ['straight', 'meander', 'couched']) for (const connector of ['snap', 'crimp', 'epoxy', 'solder']) {
+      const d = { trace, encap, stitch, connector }; n++;
+      const w = restWash(d), g = MM.washModel(d), c = MM.washChecks(d);
+      if (!near(g.R0, w.R0) || !near(g.rate, w.rate) || g.openAt !== w.open || !near(g.cost, w.cost)) bad.push(`${JSON.stringify(d)} model R0 ${g.R0}/${w.R0} open ${g.openAt}/${w.open}`);
+      for (const k of [0, 5, 10, 20, 30]) if (!near(g.R(k), w.R(k))) bad.push(`${JSON.stringify(d)} R(${k})`);
+      for (const ch of c.checks) { if (ch.pass !== w.ok[ch.id]) bad.push(`${JSON.stringify(d)} ${ch.id} ${ch.pass} vs ${w.ok[ch.id]}`); if (!ch.pass) seen.add(ch.concept); }
+      if (c.pass !== w.pass) bad.push(`${JSON.stringify(d)} pass`); if (c.pass) pass++;
+    }
+    const silver = MM.washModel({ trace: 'silver', encap: 'none', stitch: 'straight', connector: 'snap' }).growth;
+    ok('B12', !bad.length && near(silver, 19.3, 1e-9), bad.length ? `${bad.length}: ${bad[0]}` : `${n} builds: R(n) = R₀·10^(rate·n), opens (print unsealed at 20, straight-stitched wire at 20, epoxy 10, solder 15 or never takes), cost; ${pass} pass; bare silver ×${silver.toFixed(1)} after 30`);
+  }
+  // B13 LED
+  {
+    const bad = []; let n = 0, pass = 0, darkBlue = true;
+    for (const cell of ['coin', 'aaa', 'lipo']) for (const colour of ['red', 'yellow', 'green', 'blue', 'white']) for (const thread of ['steel', 'silver']) for (let k = 0; k <= 28; k++) for (const resistor of [0, 22, 47, 100, 220, 470]) {
+      const d = { cell, colour, thread, len: +(0.1 + 0.05 * k).toFixed(2), resistor }; n++;
+      const w = restLed(d), g = MM.ledModel(d), c = MM.ledChecks(d);
+      if (!near(g.I, w.I) || !near(g.rThread, w.rT) || !near(g.capEff, w.cap) || !near(g.hours, w.hours) || !near(g.cost, w.cost)) bad.push(`${JSON.stringify(d)} model`);
+      for (const ch of c.checks) { if (ch.pass !== w.ok[ch.id]) bad.push(`${JSON.stringify(d)} ${ch.id} ${ch.pass} vs ${w.ok[ch.id]}`); if (!ch.pass) seen.add(ch.concept); }
+      if (c.pass !== w.pass) bad.push(`${JSON.stringify(d)} pass`); if (c.pass) pass++;
+      if (cell === 'coin' && (colour === 'blue' || colour === 'white') && w.I > 0) darkBlue = false;
+    }
+    ok('B13', !bad.length && darkBlue && pass > 0, bad.length ? `${bad.length}: ${bad[0]}` : `${n} builds: I = (V − Vf)/(R_cell + Ω/m·L + R + 10 Ω), capacity ÷ (1 + I/I_ref), hours, cost; ${pass} pass; blue and white never light on a coin cell`);
+  }
+  // B14 find the break: the sleeve's circuit, measured with the meter, for 60 seeded faults
+  {
+    const bad = []; const kinds = {};
+    const S = SC.SCENES.break, ends = { a1: ['CA', 'A1'], a2: ['A1', 'A2'], a3: ['A2', 'SA'], b1: ['CB', 'B1'], b2: ['B1', 'B2'], b3: ['B2', 'SB'] };
+    const meas = (st, red, black, mode = 'beep') => { const hits = { red, black }, { circ, map } = S.circuit(st, hits); return P.measure({ nodes: [...circ.nodes, 'TIPS'], parts: circ.parts }, M(mode), { red: { node: map.red, surface: red.surface, press: red.press }, black: { node: map.black, surface: black.surface, press: black.press } }); };
+    const padH = (id, press = 0.25) => ({ pad: id, surface: 'metal', press });
+    const segH = (seg, u, press = 0.25) => ({ surf: seg, s: u, surface: seg[0] === 'a' ? 'thread' : 'print', press });
+    for (let seed = 1; seed <= 60; seed++) {
+      const f = MM.newFault(seed), st = { fault: f, ctrlOn: false }; kinds[f.kind] = (kinds[f.kind] || 0) + 1;
+      for (const [seg, [a, b]] of Object.entries(ends)) {
+        // end to end across each stretch (snap cap to snap cap): it beeps unless the fault is in it
+        const r = meas(st, padH(a), padH(b));
+        const faultHere = f.site === seg || (f.kind === 'loose' && f.site === b);
+        const want = seg[0] === 'a' ? R2.brk.thread : R2.brk.print;
+        const healthy = want * R2.brk.seg + R_.leads + 2 * cm(0.25) + R2.brk.snap * (b === 'SA' || b === 'SB' ? 0 : 1);
+        if (!faultHere && !(r.beep && near(r.ohms, healthy, 1e-6))) bad.push(`seed ${seed} ${seg} healthy reads ${r.display}, want ${healthy.toFixed(3)}`);
+        if (faultHere && f.kind !== 'loose' && r.beep) bad.push(`seed ${seed} ${seg} beeps across a ${f.kind}`);
+        if (faultHere && f.kind === 'crack') { const o = meas(st, padH(a), padH(b), 'ohm'); if (!(o.ohms > 1e6 && o.ohms < 3e6)) bad.push(`seed ${seed} crack reads ${o.display}`); }
+        if (faultHere && f.kind === 'cut') { const o = meas(st, padH(a), padH(b), 'ohm'); if (o.display !== 'OL') bad.push(`seed ${seed} cut reads ${o.display}`); }
+      }
+      if (f.kind === 'loose') {
+        const [s0] = Object.entries(ends).find(([, [, b]]) => b === f.site) || [];
+        const up = f.site === 'CA' ? 'KA' : f.site === 'CB' ? 'KB' : ends[s0][0];
+        const light = meas(st, padH(up), padH(f.site)), firm = meas(st, padH(up), padH(f.site, 1));
+        if (light.beep || !firm.beep) bad.push(`seed ${seed} loose ${f.site}: light ${light.display} firm ${firm.display}`);
+      }
+      if (f.kind === 'cut') { // a probe ON the trace either side of the cut: OL across it, a beep on each side
+        const u1 = f.s / 2, u2 = (1 + f.s) / 2, across = meas(st, segH(f.site, u1), segH(f.site, u2)), left = meas(st, padH(ends[f.site][0]), segH(f.site, u1));
+        if (across.beep || !left.beep) bad.push(`seed ${seed} cut ${f.site}: across ${across.display}, left ${left.display}`);
+      }
+      const j = MM.judgeMark(f, { site: f.site, kind: f.kind }), w = MM.judgeMark(f, { site: f.site === 'a1' ? 'b2' : 'a1', kind: f.kind });
+      if (!j.kindOK || w.siteOK) bad.push(`seed ${seed} judge`);
+    }
+    const pw = meas({ fault: { site: 'a2', kind: 'cut', s: 0.5 }, ctrlOn: true }, padH('CA'), padH('CB'), 'ohm');
+    ok('B14', !bad.length && kinds.cut && kinds.crack && kinds.loose && pw.events.includes('powered-ohm'), bad.length ? `${bad.length}: ${bad.slice(0, 2).join(' | ')}` : `60 faults (${JSON.stringify(kinds)}): every healthy stretch beeps at Ω/m·15 cm + snap + leads + contacts; a cut reads OL, a crack 1–3 MΩ, a loose snap only beeps pressed; the controller left on raises 'powered-ohm'`);
+  }
+  // B15 scenes under the meter: the stretch rig in circuit and out, the electrodes, the wash, the LED in series
+  {
+    const bad = [];
+    const run = (sc, st, red, black, mode) => { const S = SC.SCENES[sc], hits = { red, black }, { circ, map } = S.circuit(st, hits); return P.measure({ nodes: [...circ.nodes, 'TIPS'], parts: circ.parts }, M(mode), { red: { node: map.red || red.node, surface: 'metal', press: 0.25 }, black: { node: map.black || black.node, surface: 'metal', press: 0.25 } }); };
+    const N = n => ({ node: n });
+    const d = { yarn: 'carbon', knit: 'interlock', len: 10, divider: 33e3 }, w = restStretch(d), C2 = R_.leads + 2 * cm(0.25);
+    const inC = run('stretch', { design: d, eps: 0, on: false, jumper: true }, N('S1'), N('OUT'), 'ohm');
+    const par = 1 / (1 / w.R0 + 1 / (d.divider + 0.5 + 0.01));
+    if (!near(inC.ohms, par + C2, 1e-6)) bad.push(`stretch in circuit ${inC.ohms} vs ${par + C2}`);
+    const out = run('stretch', { design: d, eps: 0.3, on: false, jumper: false }, N('S1'), N('OUT'), 'ohm');
+    if (!near(out.ohms, w.R1 + C2, 1e-6)) bad.push(`stretch alone ${out.ohms} vs ${w.R1 + C2}`);
+    const v = run('stretch', { design: d, eps: 0.3, on: true, jumper: true }, N('OUT'), N('GND'), 'V');
+    const rTh = 1 / (1 / d.divider + 1 / (w.R1 + 0.51)), vTh = 3.3 * d.divider / (w.R1 + 0.51 + d.divider);
+    if (!near(v.volts, vTh * R_.vIn / (R_.vIn + rTh + C2 - R_.leads), 1e-9)) bad.push(`divider V ${v.volts} vs ${vTh}`);
+    const ed = { electrode: 'silver', size: 3, fit: 'compression', lead: 'insulated', ref: 'ref' }, Zs = restEcg(ed, true, true).Z;
+    const eo = run('ecg', { design: ed, sweaty: true }, N('E1'), N('E2'), 'ohm');
+    if (!near(eo.ohms, 2 * Zs + R2.ecg.body + C2, 1e-6)) bad.push(`electrodes ${eo.ohms} vs ${2 * Zs + 400 + C2}`);
+    const wd = { trace: 'silver', encap: 'none', stitch: 'straight', connector: 'snap' }, wr = restWash(wd);
+    const wo = run('wash', { design: wd, n: 10 }, N('W1'), N('W2'), 'ohm');
+    if (!near(wo.ohms, wr.R(10) + C2, 1e-6)) bad.push(`wash ${wo.ohms} vs ${wr.R(10) + C2}`);
+    const ld = { cell: 'coin', colour: 'red', thread: 'steel', len: 0.4, resistor: 47 }, lr = restLed(ld);
+    const lo = run('ledm', { design: ld, sw: false }, N('n1b'), N('n2'), 'mA');
+    const wantI = (3.0 - 1.9) / (15 + lr.rT + 47 + 10 + R_.mA + C2);
+    if (!near(lo.amps, wantI, 1e-9)) bad.push(`LED in series ${lo.amps} vs ${wantI}`);
+    ok('B15', !bad.length, bad.length ? bad.join(' | ') : `the strip in circuit reads R ∥ (R_d + supply) + leads + contacts, out of circuit R₁; the divider through 10 MΩ; electrodes 2Z + 400 Ω; the washed trace R(10); the LED in series (V − Vf)/(R_cell + thread + R + R_led + 1.8 Ω + leads + contacts) = ${(wantI * 1000).toFixed(2)} mA`);
+  }
+  // B16 twists and magnitude
+  {
+    const bad = [];
+    if (MM.twistFor('break', ['outward', 'powered-ohm'])?.id !== 'powered-ohm' || MM.twistFor('break', ['outward']) !== null || MM.twistFor('ecg', ['sweat-bridge'])?.id !== 'sweat-bridge' || MM.twistFor('wash', ['joint-solder'])?.id !== 'joint-solder') bad.push('twistFor');
+    const want = { steel50: 15, silver2: 300, par4: 10, heat: 6.25, ledi: 11, gel: 100e3 / Math.PI };
+    for (const q of MM.ESTIMATES) if (want[q.id] != null && !near(q.a, want[q.id], 1e-9)) bad.push(`estimate ${q.id} ${q.a}`);
+    if (MM.scoreEstimate(10, 12) !== 2 || MM.scoreEstimate(10, 19) !== 1 || MM.scoreEstimate(10, 21) !== 0 || MM.scoreEstimate(10, 4) !== 0) bad.push('scoreEstimate');
+    for (let seed = 1; seed < 30; seed++) {
+      const items = MM.ladderRound(seed), sorted = items.slice().sort((a, b) => a[1] - b[1]).map(x => x[0]);
+      if (!MM.ladderCorrect(items, sorted) || MM.ladderCorrect(items, sorted.slice().reverse())) bad.push(`ladder ${seed}`);
+      for (const q of MM.convertRound(seed)) if (q.opts.length !== 4 || q.opts.filter(o => o === q.right).length !== 1) bad.push(`convert ${q.q}`);
+    }
+    const conv = MM.convertRound(3).find(q => q.q.startsWith('0.47 A'));
+    if (conv && conv.right !== 470) bad.push(`0.47 A = ${conv.right} mA`);
+    ok('B16', !bad.length, bad.length ? bad.join(' | ') : 'a mission takes the first due concept it has a twist for; estimates restated (15 Ω, 300 Ω, 10 Ω, 6.25 Ω, 11 mA, 32 kΩ); spot on ≤ 1.25×, right order ≤ 2×; ladders and conversions well formed');
+  }
+  return seen;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -276,7 +486,7 @@ async function partTwo(dir, ok) {
       if (await page.isVisible('[data-fuse]')) { await page.evaluate(() => { __bench.rig.place('red', ''); __bench.rig.place('black', ''); }); await click('[data-fuse]'); }
       // W6..W8 the glove panel
       await click('[data-go="heater"]'); await page.waitForTimeout(300);
-      const setD = async d => { for (const [k, v] of Object.entries(d)) { if (k === 'len') await page.$eval('[data-len]', (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, v); else await click(`[data-key="${k}"][data-val="${v}"]`); } await page.waitForTimeout(150); };
+      const setD = async d => { for (const [k, v] of Object.entries(d)) { if (k === 'len') await page.$eval('[data-slider="len"]', (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, v); else await click(`[data-key="${k}"][data-val="${v}"]`); } await page.waitForTimeout(150); };
       const runIt = async () => { await click('[data-run]'); await page.waitForFunction(() => document.querySelector('.sb-verdict'), null, { timeout: 15000 }); return page.evaluate(() => ({ v: document.querySelector('.sb-verdict__mark').textContent, fails: [...document.querySelectorAll('.sb-checks li.is-fail')].map(l => [l.dataset.check, l.querySelector('.sb-checks__why').textContent]) })); };
       const wrongD = { yarn: 'steel', lines: '1', len: 1.5, insulation: 'tpu', joint: 'snap' };
       await setD(wrongD);
@@ -288,10 +498,10 @@ async function partTwo(dir, ok) {
       await drag('red', pad('P+')); await drag('black', pad('P-'));
       const pr = await page.evaluate(() => __bench.rig.reading()?.reading?.ohms);
       const want = restatedHeater({ ...goodD, lines: 2 }).rH + R_.leads + 2 * contact('metal', 0.25);   // the joints are outside the pads
-      const tipNote = await page.$eval('[data-runpanel] .sb-group__note', e => e.textContent);
+      const tipNote = await page.$eval('[data-habit]', e => e.textContent);
       ok('W7', near(pr, want, 1e-6) && /measured the panel first/.test(tipNote), `${tag} Ω across the panel ${pr?.toFixed(4)} = R + leads + contacts (${want.toFixed(4)}); "${tipNote.slice(0, 40)}"`);
       const r2 = await runIt();
-      const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('st-bench.v1')).heater);
+      const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('st-bench.v1')).m.heater);
       ok('W6', /Not yet/.test(r1.v) && r1.fails.some(([id, why]) => id === 'temp' && /flows both ways/.test(why)) && /Passed/.test(r2.v) && stored.attempts.length >= 2 && stored.stars >= 2, `${tag} wrong build: "${r1.v}" failing ${r1.fails.map(x => x[0]).join(', ')}; right build: "${r2.v}"; stored ${stored.attempts.length} runs, best ${stored.stars} stars`);
       // W8 amps in series at the open snap, 10 A jack
       await page.evaluate(() => { const ts = __bench.state.ts.heater; ts.snapped = false; ts.on = true; __bench.rig.refreshControls(); __bench.rig.kick(true); });
@@ -314,7 +524,149 @@ async function partTwo(dir, ok) {
       if (perr.length) ok('W1', false, `${tag} page error: ${perr[0]}`);
       await ctx.close();
     }
+    await partTwoMissions(b, base, ok);
   } finally { await b.close(); server.close(); }
+}
+
+// PART TWO, missions 02–06, the magnitude rounds, the twists and the unlocks (1280 × 900; find the break at 390 too)
+async function partTwoMissions(b, base, ok) {
+  const C2 = R_.leads + 2 * contact('metal', 0.25);
+  const open = async (q, w = 1280, h = 900, seed = null) => {
+    const ctx = await b.newContext({ viewport: { width: w, height: h }, hasTouch: w < 500 });
+    if (seed) await ctx.addInitScript(s => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('st-bench.v1', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(seed));
+    const page = await ctx.newPage(), errs = []; page.on('pageerror', e => errs.push(e.message)); page.on('dialog', d => d.accept());
+    await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
+    await page.goto(base + q); await page.waitForTimeout(500);
+    const drag = async (k, to) => {
+      await page.evaluate(() => document.querySelector('.sb-rig__stage').scrollIntoView({ block: 'center', behavior: 'instant' })); await page.waitForTimeout(150);
+      const g = await page.evaluate(k => __bench.rig.probeGrab(k), k), dest = await to();
+      await page.mouse.move(g.grab.x, g.grab.y); await page.mouse.down();
+      await page.mouse.move(dest.x + (g.grab.x - g.tip.x), dest.y + (g.grab.y - g.tip.y), { steps: 12 });
+      await page.mouse.up(); await page.waitForTimeout(420);
+    };
+    const pad = id => () => page.evaluate(id => __bench.rig.padScreen(id), id);
+    const surf = (id, u) => () => page.evaluate(([id, u]) => __bench.rig.surfScreen(id, u), [id, u]);
+    const rd = () => page.evaluate(() => __bench.rig.reading()?.reading);
+    const rest = () => page.evaluate(() => { __bench.rig.place('red', ''); __bench.rig.place('black', ''); });
+    const tctl = async id => { await page.click(`[data-tctl="${id}"]`); await page.waitForTimeout(250); };
+    const design = async d => { for (const [k, v] of Object.entries(d)) { const sl = await page.$(`[data-slider="${k}"]`); if (sl) await page.$eval(`[data-slider="${k}"]`, (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, v); else await page.click(`[data-key="${k}"][data-val="${v}"]`); } await page.waitForTimeout(150); };
+    const runIt = async () => { await page.click('[data-run]'); await page.waitForFunction(() => document.querySelector('[data-result] .sb-verdict'), null, { timeout: 15000 }); return page.evaluate(() => ({ v: document.querySelector('[data-result] .sb-verdict__mark').textContent, fails: [...document.querySelectorAll('[data-result] .sb-checks li.is-fail')].map(l => [l.dataset.check, l.querySelector('.sb-checks__why').textContent]), chart: !!document.querySelector('[data-result] .sb-chart'), habit: document.querySelector('[data-habit]')?.textContent || '', note: [...document.querySelectorAll('[data-result] .sb-group__note')].map(n => n.textContent).join(' ') })); };
+    return { ctx, page, errs, drag, pad, surf, rd, rest, tctl, design, runIt };
+  };
+  // W11 find the break, by real drags, at 1280 and at 390 (touch)
+  for (const [w, h] of [[1280, 900], [390, 844]]) {
+    const t = await open('?m=break', w, h), { page } = t;
+    await page.evaluate(() => { __bench.state.ts.break.fault = { site: 'a2', kind: 'cut', s: 0.5 }; __bench.rig.kick(true); });
+    await page.click('[data-mode="beep"]');
+    await t.drag('red', t.pad('CA')); await t.drag('black', t.pad('A1'));
+    const r1 = await t.rd();
+    await t.drag('black', t.pad('A2')); const r2 = await t.rd();
+    await t.drag('red', t.pad('A1')); await t.drag('black', t.surf('a2', 0.25)); const r3 = await t.rd();
+    await t.drag('black', t.surf('a2', 0.75)); const r4 = await t.rd();
+    const count = await page.$eval('[data-breakcount]', e => e.textContent);
+    await page.selectOption('[data-mark-site]', 'a2'); await page.selectOption('[data-mark-kind]', 'cut'); await page.click('[data-mark]'); await page.waitForTimeout(300);
+    const v = await page.$eval('[data-breakresult] .sb-verdict__mark', e => e.textContent), st = await page.evaluate(() => JSON.parse(localStorage.getItem('st-bench.v1')).m.break);
+    const okk = r1.beep && !r2.beep && r2.display === 'OL' && r3.beep && !r4.beep && /Readings so far: 5/.test(count) && /Found it/.test(v) && st.stars === 3;
+    ok('W11', okk && !t.errs.length, `${w}px CA→A1 ${r1.display} (beep ${r1.beep}), CA→A2 ${r2.display}, A1→a2@¼ ${r3.display}, A1→a2@¾ ${r4.display}; "${count.slice(0, 22)}"; marked: "${v}", ${st.stars} stars${t.errs[0] ? ' · ' + t.errs[0] : ''}`);
+    await t.ctx.close();
+  }
+  // W12 the stretch sensor: measure the strip out of circuit relaxed and at 30 %, then pass
+  {
+    const t = await open('?m=stretch'), { page } = t, d = { yarn: 'carbon', knit: 'interlock', len: 10, divider: 33000 };
+    await t.design(d); await t.tctl('jumper'); await page.click('[data-mode="ohm"]');
+    await t.drag('red', t.pad('S1')); await t.drag('black', t.pad('OUT'));
+    const r0 = (await t.rd()).ohms;
+    for (let i = 0; i < 3; i++) await t.tctl('stretch');
+    await page.waitForTimeout(450); const r30 = (await t.rd()).ohms;
+    const w = restStretch(d), res = await t.runIt();
+    const bad = await (async () => { await t.design({ yarn: 'silver', knit: 'jersey', len: 20, divider: 330 }); return t.runIt(); })();
+    ok('W12', near(r0, w.R0 + C2, 1e-6) && near(r30, w.R1 + C2, 1e-6) && /Passed/.test(res.v) && /relaxed and stretched/.test(res.habit) && /★ for measuring the sensor/.test(res.note) && res.chart && bad.fails.some(([id]) => id === 'current') && !t.errs.length,
+      `strip alone ${r0?.toFixed(2)} → ${r30?.toFixed(2)} Ω = R₀, R₁ + leads + contacts (${(w.R0 + C2).toFixed(2)}, ${(w.R1 + C2).toFixed(2)}); carbon interlock 33 kΩ "${res.v}" with chart; silver 20 cm fails ${bad.fails.map(x => x[0]).join(', ')}`);
+    await t.ctx.close();
+  }
+  // W13 electrodes: the meter across them on a sweaty arm, a floating build fails, a good one passes
+  {
+    const t = await open('?m=ecg'), { page } = t, d = { electrode: 'silver', size: '3', fit: 'compression', lead: 'insulated', ref: 'ref' };
+    const r0 = await t.runIt();
+    await t.design(d); await t.tctl('sweat'); await page.click('[data-mode="ohm"]');
+    await t.drag('red', t.pad('E1')); await t.drag('black', t.pad('E2'));
+    const ro = (await t.rd()).ohms, want = 2 * restEcg({ ...d, size: 3 }, true, true).Z + R2.ecg.body + C2;
+    const r1 = await t.runIt();
+    ok('W13', r0.fails.some(([id, why]) => id === 'ref' && /third electrode/.test(why)) && near(ro, want, 1e-6) && /Passed/.test(r1.v) && !t.errs.length, `the kit as given: fails ${r0.fails.map(x => x[0]).join(', ')}; electrodes on the sweaty arm ${ro?.toFixed(0)} Ω = 2Z + 400 + leads + contacts (${want.toFixed(0)}); silver 3 cm, compression, insulated, reference: "${r1.v}"`);
+    await t.ctx.close();
+  }
+  // W14 washes: measure before, run 30, see the curve
+  {
+    const t = await open('?m=wash'), { page } = t, d = { trace: 'silver', encap: 'tpu', stitch: 'straight', connector: 'snap' };
+    await t.design(d); await page.click('[data-mode="ohm"]');
+    await t.drag('red', t.pad('W1')); await t.drag('black', t.pad('W2'));
+    const r0 = (await t.rd()).ohms, w = restWash(d), res = await t.runIt();
+    await page.waitForTimeout(420); // the display samples about 3 times a second
+    const n = await page.evaluate(() => __bench.state.ts.wash.n), r30 = (await t.rd()).ohms;
+    ok('W14', near(r0, w.R0 + C2, 1e-6) && /Passed/.test(res.v) && res.chart && n === 30 && near(r30, w.R(30) + C2, 1e-6) && /before washing/.test(res.habit) && !t.errs.length, `before: ${r0?.toFixed(2)} Ω (${(w.R0 + C2).toFixed(2)}); "${res.v}", chart ${res.chart}; after 30 washes the meter reads ${r30?.toFixed(2)} Ω (${(w.R(30) + C2).toFixed(2)})`);
+    await t.ctx.close();
+  }
+  // W15 the LED: current in series through the open switch, then pass
+  {
+    const t = await open('?m=led'), { page } = t, d = { cell: 'coin', colour: 'red', thread: 'steel', len: 0.4, resistor: '47' };
+    await t.design(d); await t.tctl('sw'); await page.click('[data-mode="mA"]');
+    await t.drag('red', t.pad('s1')); await t.drag('black', t.pad('s2'));
+    const ia = (await t.rd()).amps, lr = restLed({ ...d, resistor: 47 }), want = (3 - 1.9) / (15 + lr.rT + 47 + 10 + R_.mA + C2);
+    const res = await t.runIt();
+    const blue = await (async () => { await t.design({ colour: 'blue' }); return t.runIt(); })();
+    ok('W15', near(ia, want, 1e-6) && /Passed/.test(res.v) && /in series/.test(res.habit) && blue.fails.some(([id, why]) => id === 'lit' && /3.3 V/.test(why)) && !t.errs.length, `${(ia * 1000).toFixed(2)} mA through the meter in series (${(want * 1000).toFixed(2)}); "${res.v}"; blue on a coin cell: ${blue.fails.map(x => x[0]).join(', ')}`);
+    await t.ctx.close();
+  }
+  // W16 the magnitude rounds, played through
+  {
+    const t = await open('?m=scale'), { page } = t;
+    await page.click('[data-round="convert"]');
+    for (let i = 0; i < 6; i++) { const right = await page.evaluate(() => __bench.scale.items[__bench.scale.i].right); await page.click(`[data-conv="${right}"]`); await page.waitForTimeout(1000); }
+    const conv = await page.$eval('[data-scalebody] .sb-verdict__mark', e => e.textContent);
+    await page.click('[data-round="ladder"]');
+    const order = await page.evaluate(() => __bench.scale.items.slice().sort((a, b) => a[1] - b[1]).map(x => x[0]));
+    for (const name of order) await page.click(`[data-rung="${name.replace(/"/g, '\\"')}"]`);
+    const lad = await page.$eval('[data-scalebody] .sb-verdict__mark', e => e.textContent);
+    await page.click('[data-round="estimate"]');
+    for (let i = 0; i < 8; i++) { await page.click('[data-estgo]'); await page.click('[data-estgo]'); }
+    const est = await page.$eval('[data-scalebody] .sb-verdict__mark', e => e.textContent), stored = await page.evaluate(() => JSON.parse(localStorage.getItem('st-bench.v1')).scale);
+    ok('W16', conv === '6 of 6' && lad === '1 of 1' && /^0 of 16/.test(est) && stored.played === 3 && !t.errs.length, `convert "${conv}", ladder "${lad}", estimate answered with the slider untouched "${est}" (must be 0: the track never opens near the answer); ${stored.played} rounds stored`);
+    await t.ctx.close();
+  }
+  // W17 a missed concept comes back as a twist, in a different mission
+  {
+    const due = { box: 0, wrong: 1, right: 0, due: 0 };
+    const t = await open('?m=break', 1280, 900, { tasks: {}, journal: [], concepts: { 'powered-ohm': due }, m: {}, runs: 0, breakSeed: 4, scale: { best: {}, played: 0 } }), { page } = t;
+    const tw = await page.$eval('[data-twist]', e => e.textContent).catch(() => '');
+    const ctrl = await page.$eval('[data-tctl="ctrl"]', e => e.textContent);
+    await page.click('[data-mode="ohm"]'); await t.drag('red', t.pad('CA')); await t.drag('black', t.pad('CB'));
+    const hint = await page.$eval('[data-hint]', e => e.textContent), c = await page.evaluate(() => JSON.parse(localStorage.getItem('st-bench.v1')).concepts['powered-ohm']);
+    const t2 = await open('?m=ecg', 1280, 900, { tasks: {}, journal: [], concepts: { 'sweat-bridge': due }, m: {}, runs: 0, breakSeed: 1, scale: { best: {}, played: 0 } });
+    const lead = await t2.page.$eval('[data-key="lead"][aria-pressed="true"]', e => e.dataset.val), tw2 = await t2.page.$eval('[data-twist]', e => e.textContent).catch(() => '');
+    ok('W17', /still plugged in/.test(tw) && /off/.test(ctrl) && /wrong/.test(hint) && c.wrong >= 2 && lead === 'bare' && /bare stitched leads/.test(tw2) && !t.errs.length && !t2.errs.length, `powered-ohm due: "${tw}" and the controller is on ("${ctrl}"); Ω on it: "${hint.slice(0, 40)}…", missed again (${c.wrong}); sweat-bridge due: the electrodes mission starts with ${lead} leads ("${tw2}")`);
+    await t.ctx.close(); await t2.ctx.close();
+  }
+  // W18 unlocks: a mission opens when the one before has passed, or after three tries
+  {
+    const fresh = await open('');
+    const lock0 = await fresh.page.evaluate(() => ['heater', 'break', 'stretch', 'scale'].map(id => !document.querySelector(`[data-go="${id}"]`).disabled));
+    await fresh.ctx.close();
+    const tried = await open('', 1280, 900, { tasks: {}, journal: [], concepts: {}, m: { heater: { attempts: [{}, {}, {}], stars: 0 }, break: { attempts: [{}], stars: 2 } }, runs: 3, breakSeed: 1, scale: { best: {}, played: 0 } });
+    const lock1 = await tried.page.evaluate(() => ['break', 'stretch', 'ecg', 'scale'].map(id => !document.querySelector(`[data-go="${id}"]`).disabled));
+    await tried.ctx.close();
+    ok('W18', JSON.stringify(lock0) === '[true,false,false,false]' && JSON.stringify(lock1) === '[true,true,false,true]', `fresh: heater/break/stretch/scale open ${lock0.join('/')}; after 3 heater tries and a passed break: break/stretch/ecg/scale ${lock1.join('/')}`);
+  }
+  // W19 every mission page: no sideways scroll at the fold sizes, tap targets
+  {
+    const over = [], small = [], errs = [];
+    for (const m of ['break', 'stretch', 'ecg', 'wash', 'led', 'scale']) for (const [w, h] of [[890, 626], [466, 678], [390, 844]]) {
+      const t = await open('?m=' + m, w, h); errs.push(...t.errs);
+      const sw = await t.page.evaluate(() => document.documentElement.scrollWidth); if (sw > w + 1) over.push(`${m}@${w} ${sw}`);
+      if (w === 390) small.push(...(await t.page.evaluate(() => [...document.querySelectorAll('main button:not([disabled]), main select, main summary, main input[type=range]')].filter(e => e.offsetParent).map(e => [e.textContent.trim().slice(0, 20) || e.tagName, e.getBoundingClientRect().height]).filter(([, h]) => h < 43.5))).map(x => `${m}: ${x.join(' ')}`));
+      await t.ctx.close();
+    }
+    ok('W19', !over.length && !small.length && !errs.length, `${over.length ? 'sideways: ' + over.join(', ') : 'no sideways scroll at 890, 466, 390 on six mission pages'}; ${small.length ? 'under 44 px: ' + small.slice(0, 3).join(', ') : 'every control ≥ 44 px at 390'}${errs[0] ? '; ' + errs[0] : ''}`);
+  }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -322,6 +674,7 @@ async function run(dir, quiet) {
   const fails = new Set();
   const ok = (id, c, m) => { if (!quiet) console.log((c ? 'ok   ' : 'FAIL ') + id + ' ' + m); if (!c) fails.add(id); };
   try { await partOne(dir, ok); } catch (e) { ok('B*', false, 'threw: ' + e.message); }
+  try { await partOneMissions(dir, ok); } catch (e) { ok('B1x', false, 'threw: ' + e.stack.split('\n').slice(0, 2).join(' ')); }
   if (!NO_BROWSER) { try { await partTwo(dir, ok); } catch (e) { ok('W*', false, 'threw: ' + String(e.message).split('\n')[0]); } }
   return fails;
 }
@@ -329,12 +682,23 @@ async function run(dir, quiet) {
 const MUTANTS = [
   { id: 'parallel-is-1-over-N', file: 'smart-textiles-bench-physics.js', from: 'const rHeater = rLine / N;', to: 'const rHeater = rLine;', breaks: ['B1', 'B2', 'W6', 'W7', 'W8', 'W9'] },
   { id: 'insulation-is-inert', file: 'smart-textiles-bench-physics.js', from: 'const gTot = THERMAL.gSkin + ins.gOut;', to: 'const gTot = THERMAL.gSkin + 0.03;', breaks: ['B1', 'B2'] },
-  { id: 'the-leads-are-free', file: 'smart-textiles-bench-physics.js', from: 'const leads = METER.leadsOhm;', to: 'const leads = 0;', breaks: ['B3', 'B4', 'B5', 'B6', 'B7', 'W3', 'W7', 'W8'] },
+  { id: 'the-leads-are-free', file: 'smart-textiles-bench-physics.js', from: 'const leads = METER.leadsOhm;', to: 'const leads = 0;', breaks: ['B3', 'B4', 'B5', 'B6', 'B7', 'B14', 'B15', 'W3', 'W7', 'W8', 'W12', 'W13', 'W14', 'W15'] },
   { id: 'the-fuse-never-blows', file: 'smart-textiles-bench-physics.js', from: 'if (Math.abs(I) > METER.mAFuseA) {', to: 'if (false) {', breaks: ['B3', 'W5'] },
-  { id: 'ohms-ignore-the-circuit', file: 'smart-textiles-bench-physics.js', from: "if (Math.abs(vth) > 0.01) out.events.push('powered-ohm');", to: '', breaks: ['B5'] },
-  { id: 'pressure-is-inert', file: 'smart-textiles-bench-physics.js', from: 'return c.k * Math.pow(Math.max(press, 0.05), -c.n);', to: 'return c.k;', breaks: ['B3', 'B4', 'B5', 'B6', 'B7', 'W4', 'W7', 'W8'] },
+  { id: 'ohms-ignore-the-circuit', file: 'smart-textiles-bench-physics.js', from: "if (Math.abs(vth) > 0.01) out.events.push('powered-ohm');", to: '', breaks: ['B5', 'B14', 'W17'] },
+  { id: 'pressure-is-inert', file: 'smart-textiles-bench-physics.js', from: 'return c.k * Math.pow(Math.max(press, 0.05), -c.n);', to: 'return c.k;', breaks: ['B3', 'B4', 'B5', 'B6', 'B7', 'B14', 'B15', 'W4', 'W7', 'W8', 'W14', 'W15'] },
   { id: 'a-miss-does-not-reset', file: 'smart-textiles-bench-physics.js', from: 'const box = correct ? Math.min((rec?.box ?? 0) + (rec ? 1 : 2), BOX_GAP.length - 1) : 0;', to: 'const box = Math.min((rec?.box ?? 0) + 1, BOX_GAP.length - 1);', breaks: ['B8'] },
   { id: 'solder-takes-anything', file: 'smart-textiles-bench-physics.js', from: 'if (y.solder === \'poor\') return 2; return Infinity;', to: 'return JOINTS.solder.ohm;', breaks: ['B1', 'B2'] },
+  { id: 'stainless-never-saturates', file: 'smart-textiles-bench-missions.js', from: 'const R = f.D ? (e => R0 * (1 - f.D * (1 - Math.exp(-e / f.e0)))) : (e => R0 * (1 + f.gf * e));', to: 'const R = e => R0 * (1 + (f.gf ?? -f.D / f.e0) * e);', breaks: ['B10'] },
+  { id: 'divider-current-at-the-high-end', file: 'smart-textiles-bench-missions.js', from: 'const iMax = STRETCH.vs / (Math.min(R0, R1) + Rd);', to: 'const iMax = STRETCH.vs / (Math.max(R0, R1) + Rd);', breaks: ['B10'] },
+  { id: 'hum-ignores-the-mismatch', file: 'smart-textiles-bench-missions.js', from: 'vcm * ECG.mismatch * Z / ECG.zcm;', to: 'vcm * Z / ECG.zcm;', breaks: ['B11', 'W13'] },
+  { id: 'sweat-never-shorts-the-leads', file: 'smart-textiles-bench-missions.js', from: "const shunted = d.lead === 'bare' && sweaty;", to: 'const shunted = false;', breaks: ['B11'] },
+  { id: 'encapsulation-is-inert', file: 'smart-textiles-bench-missions.js', from: 'const rate = t.rate * e.k * s.k;', to: 'const rate = t.rate * s.k;', breaks: ['B12', 'W14'] },
+  { id: 'the-thread-is-not-in-the-loop', file: 'smart-textiles-bench-missions.js', from: 'rTot = c.ohm + rThread + +d.resistor + LEDM.ledOhm;', to: 'rTot = c.ohm + +d.resistor + LEDM.ledOhm;', breaks: ['B13'] },
+  { id: 'a-loose-snap-never-closes', file: 'smart-textiles-bench-missions.js', from: "const pressOn = id => ['red', 'black'].some(", to: "const pressOn = id => false && ['red', 'black'].some(", breaks: ['B14'] },
+  { id: 'a-crack-is-a-cut', file: 'smart-textiles-bench-missions.js', from: "if (fault.kind === 'cut') { prev", to: "if (fault.kind === 'cut' || fault.kind === 'crack') { prev", breaks: ['B14'] },
+  { id: 'the-top-probe-takes-the-grab', file: 'smart-textiles-bench-rig.js', from: "const k = seg('red') <= seg('black') ? 'red' : 'black', p = S.probes[k];", to: 'const k = pg.dataset.probe, p = S.probes[k];', breaks: ['W11'] },
+  { id: 'the-estimate-opens-near-the-answer', file: 'smart-textiles-bench.js', from: 'const lo = q.a / Math.pow(10, 4 * pos), hi = lo * 1e4;', to: 'const lo = q.a / Math.pow(10, 1.5 + ((scale.seed + scale.i * 7) % 10) / 10), hi = lo * 1e4;', breaks: ['W16'] },
+  { id: 'the-twist-never-comes', file: 'smart-textiles-bench-missions.js', from: 'const id = (due || []).find(c => t[c]);', to: 'const id = null;', breaks: ['B16', 'W17'] },
 ];
 async function negative() {
   const only = (args.find(a => a.startsWith('--mutant=')) || '').slice(9).split(',').filter(Boolean);

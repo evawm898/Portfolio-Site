@@ -49,6 +49,7 @@ export function explain(x) {
     return { id: 'current-none', text: 'No current: nothing is pushing round a loop through the meter.' };
   }
   if (ev.has('powered-ohm')) return { id: 'powered-ohm', text: `That number is wrong. The circuit’s own ${Math.abs(rd.th.vth).toFixed(2)} V adds to the meter’s tiny test current, and the meter can’t tell its own push from the circuit’s. Switch it off before measuring ohms.` };
+  if (x.targetObj?.explain) { const own = x.targetObj.explain(x); if (own) return own; }
   if (meter.mode === 'V') {
     if (ev.has('negative')) return { id: 'negative', text: `Minus ${Math.abs(rd.value).toFixed(2)} V: the leads are the wrong way round. The meter shows red minus black, so red goes to +.` };
     if (Math.abs(rd.value) > 0.05) return { id: 'volts', text: `${rd.value.toFixed(2)} V across the two points: the push between them. Voltage is measured across a part, in parallel, without breaking anything.` };
@@ -152,7 +153,8 @@ export function createRig(host, opts = {}) {
 
   // ---------- the measurement ----------
   function compute() {
-    const hits = { red: S.probes.red.hit, black: S.probes.black.hit };
+    const withPress = k => S.probes[k].hit && { ...S.probes[k].hit, press: S.probes[k].press };
+    const hits = { red: withPress('red'), black: withPress('black') };
     const { circ, map } = S.target.circuit(S.ts, hits);
     const c = { nodes: [...circ.nodes, 'TIPS'], parts: circ.parts };
     const probe = k => hits[k] ? { node: map[k] || hits[k].node, surface: hits[k].surface, press: S.probes[k].press } : null;
@@ -280,7 +282,10 @@ export function createRig(host, opts = {}) {
     ensureAudio();
     const pg = e.target.closest('[data-probe]');
     if (pg) {
-      const k = pg.dataset.probe, p = S.probes[k], r = clientToRoot(e);
+      // the probe drawn on top is not always the one meant: with the tips close, one body can cover the other's
+      // handle. Take the probe whose body (tip to tail) passes nearest the pointer.
+      const r = clientToRoot(e), seg = q => { const p = S.probes[q], t = tailOf(q), dx = t.x - p.x, dy = t.y - p.y, u = clamp(((r.x - p.x) * dx + (r.y - p.y) * dy) / (dx * dx + dy * dy)); return Math.hypot(r.x - p.x - dx * u, r.y - p.y - dy * u); };
+      const k = seg('red') <= seg('black') ? 'red' : 'black', p = S.probes[k];
       p.drag = { id: e.pointerId, ox: p.x - r.x, oy: p.y - r.y, still: performance.now(), sx: r.x, sy: r.y };
       try { pg.setPointerCapture(e.pointerId); } catch { /* old Safari */ }
       if (p.hit?.node === 'TIPS') { const o = S.probes[k === 'red' ? 'black' : 'red']; if (o.hit?.node === 'TIPS') o.hit = null; }
@@ -351,12 +356,12 @@ export function createRig(host, opts = {}) {
         const both = live.hits.red && live.hits.black;
         if (both && live.reading.ohms != null && S.probes.red.press <= LIGHT + 0.01 && S.probes.black.press <= LIGHT + 0.01) S.lightOhm = live.reading.ohms;
         const pressDelta = S.lightOhm && live.reading.ohms ? S.lightOhm / live.reading.ohms : null;
-        const ex = explain({ reading: live.reading, meter: S.meter, hits: live.hits, target: S.target.id, ts: S.ts, flowBefore: live.flowBefore, events: evs, pressDelta, lightOhm: S.lightOhm });
+        const ex = explain({ reading: live.reading, meter: S.meter, hits: live.hits, target: S.target.id, targetObj: S.target, ts: S.ts, flowBefore: live.flowBefore, events: evs, pressDelta, lightOhm: S.lightOhm });
         if (ex) ui.hint.textContent = ex.text;
         setBeep(S.meter.mode === 'beep' && live.reading.beep);
         S.last = { ...live, explain: ex, pressDelta };
         onRead(S.last, evs);
-      } else if (evs.length) onRead({ ...S.last, ...live, explain: explain({ reading: live.reading, meter: S.meter, hits: live.hits, target: S.target.id, ts: S.ts, flowBefore: live.flowBefore, events: evs }) }, evs);
+      } else if (evs.length) onRead({ ...S.last, ...live, explain: explain({ reading: live.reading, meter: S.meter, hits: live.hits, target: S.target.id, targetObj: S.target, ts: S.ts, flowBefore: live.flowBefore, events: evs }) }, evs);
       render(live); syncUI(live);
     }
     // keep running while something moves, a target is animating, or the bank's idle timer is counting

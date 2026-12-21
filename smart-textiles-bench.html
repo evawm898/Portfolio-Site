@@ -43,7 +43,7 @@
     <div class="project__tag"><span class="project__year">Field Notes &middot; A game</span></div>
     <h1 class="project__title">The Bench</h1>
     <p class="project__lede">Pick the materials, put the meter on it, run it, and see why it works or fails.</p>
-    <p class="st-lede-sub">Start with the meter: drag the probes onto things and see what it says. Then build a heated glove panel that has to pass the bench. The physics is <a href="smart-textiles.html">No. 09</a>; why anything conducts is <a href="smart-textiles-atoms.html">part 00</a>.</p>
+    <p class="st-lede-sub">Start with the meter: drag the probes onto things and see what it says. Then the missions: a heated glove, a broken sensor to find, a stretch sensor, electrodes on a sweaty arm, a trace that survives the wash and an LED sewn in thread. Each has to pass the bench. The physics is <a href="smart-textiles.html">No. 09</a>; why anything conducts is <a href="smart-textiles-atoms.html">part 00</a>.</p>
     <ol class="sb-map" data-map aria-label="Missions"></ol>
   </div>
 
@@ -55,17 +55,18 @@
       <div data-tasks></div>
     </div>
 
-    <div class="sb-mission1" data-mission1 hidden>
-      <div class="sb-brief">
-        <span class="sx-eyebrow">The brief</span>
-        <p>A heated panel, 9 × 9 cm, on the back of a glove liner. It runs from a 5 V USB power bank (5000 mAh, 2 A port) and has to reach about <b>40 °C</b> (38 to 42) on a windy 0 °C day, run for <b>3 hours</b>, cope with sweat, and cost no more than <b>8 credits</b>.</p>
-      </div>
-      <div class="sb-design" data-design></div>
+    <div class="sb-missionpanel" data-mission hidden>
+      <div class="sb-brief" data-brief></div>
+      <div data-designwrap><div class="sb-design" data-design></div></div>
     </div>
+
+    <div class="sb-scalewrap" data-scalegame hidden></div>
 
     <div class="sb-rig-host" data-rig></div>
 
-    <div class="sb-runpanel" data-mission1-run>
+    <div class="sb-breakpanel" data-break hidden></div>
+
+    <div class="sb-runpanel" data-runwrap hidden>
       <div data-runpanel></div>
     </div>
   </section>

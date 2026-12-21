@@ -1,14 +1,18 @@
-# The Bench — design doc (phase 1)
+# The Bench — design doc (phases 1 and 2)
 
 A game for Field Notes No. 09, Smart Textiles. It is separate from the study page (`smart-textiles-study.html`,
 untouched). It lives at `/smart-textiles-bench.html` (`noindex`, not yet linked from anywhere).
 
-**Phase 1 ships** this doc, a virtual multimeter, meter practice on four bench targets, and Mission 1, the heated
-glove panel. Everything else here is designed, not built. Phase 1 stops here for Eva's ruling.
+**Phase 1 shipped** this doc, a virtual multimeter, meter practice on four bench targets, and Mission 1, the heated
+glove panel (Eva's rulings of Dec 19 are recorded in §0, §8 and §9). **Phase 2 (Dec 21) builds missions 02–06, the
+"Ohms to megohms" magnitude rounds and the spaced-return twists.** Atoms up stays a choice inside missions; nothing
+else here is still unbuilt. Phase 2 stops for Eva's ruling on the new numbers (§8.2) and decisions (§9.2).
 
 - Files: `smart-textiles-bench.html` / `.css` / `.js`, plus `smart-textiles-bench-physics.js` (pure: solver,
   meter, heater, scheduling), `smart-textiles-bench-targets.js` (what the probes touch) and
-  `smart-textiles-bench-rig.js` (the meter drawing, the probes, the explanations).
+  `smart-textiles-bench-rig.js` (the meter drawing, the probes, the explanations). Phase 2 adds
+  `smart-textiles-bench-missions.js` (pure: the models of missions 02–06, the twists, the magnitude rounds) and
+  `smart-textiles-bench-scenes.js` (the five mission benches the probes touch).
 - Gate: `tools/smart-textiles/verify-bench.mjs`. Sheet: `tools/smart-textiles/shoot-bench.mjs` →
   `docs/img/smart-textiles-bench-slice.png`.
 
@@ -50,15 +54,16 @@ work or fail. So every screen here is a **decision with a consequence**:
 |---|---|---|---|---|
 | 00 | Meter practice | **built** | the meter's behaviours (§5) on four targets, 11 tasks | the REL habit; the series-current habit |
 | 01 | Heated glove panel | **built** | P = V²/R at fixed voltage, parallel lines, losses, insulation, bank limits, joints, sweat | carbon tow and pogo pads for later missions; the thermal camera view |
-| 02 | Find the break | designed | continuity, divide and conquer, contact vs break | the stretch-test rig |
-| 03 | A stretch sensor you can read | designed | gauge factor, contact resistance, the divider, signal range | the oscilloscope view |
-| 04 | Electrodes on a sweaty arm | designed | skin impedance, sweat, motion artefact, mains hum, shielding | shielded thread, gel |
-| 05 | Thirty washes | designed | plating wear, encapsulation, strain relief, snaps | the wash machine on the bench |
-| 06 | An LED sewn in thread | designed | thread resistance in series, the LED drop, the current-limiting resistor | — |
-| ·· | Ohms to megohms | designed | magnitude: estimation, a log ladder, speed rounds | runs between missions |
+| 02 | Find the break | **built** | continuity, divide and conquer, a clean break vs a crack vs a loose contact | — |
+| 03 | A stretch sensor you can read | **built** | gauge factor, saturation, hysteresis, the divider, measuring out of circuit | — |
+| 04 | Electrodes on a sweaty arm | **built** | skin impedance, sweat, motion artefact, mains hum, the reference and the driven right leg | — |
+| 05 | Thirty washes | **built** | plating wear, encapsulation, stitch, the weakest joint | — |
+| 06 | An LED sewn in thread | **built** | thread resistance in series, the LED drop, the resistor, the cell's own limit | — |
+| ·· | Ohms to megohms | **built** | magnitude: estimation, a log ladder, unit conversions | opens after one heater attempt |
 
-Missions 02 to 06 open in order. Phase 1 leaves 01 open from the start, even before practice, so Eva can try it
-at once; "meter first" is a recommendation on the card.
+01 is open from the start, even before practice, so Eva can try it at once; "meter first" is a recommendation on
+the card. **02 to 06 open in order: a mission opens once the one before it has passed, or after three tries at it**
+(a decision made without a ruling, §9.2). `?m=<id>` opens any mission directly, for review.
 
 ### 2.1 Mission 01, the heated glove panel (built)
 
@@ -121,38 +126,45 @@ The same yarn and layout in TPU without fleece settles at 31.8 °C.
 
 Failures cost nothing; the attempt log keeps the last six runs.
 
-### 2.2 Missions 02–06 and the magnitude rounds (designed, not built)
+### 2.2 Missions 02–06 and the magnitude rounds (built, phase 2)
 
-- **02 Find the break.** A sleeve sensor reads OL. It has six snaps, two traces and a hidden break (a cut filament,
-  a cracked print, or a snap whose spring lost contact). Tools: continuity, plus probes placed anywhere along a
-  trace (the garment target's `trace` surface already does this). Scored on how many probe placements it took,
-  against log₂ of the trace's length in stitches. A "break" that is really a light contact is the trap: pressing
-  harder makes it beep. Concepts: `open`, `beep`, `pressure`, contact vs continuity.
-- **03 Stretch sensor.** Pick a knit (single jersey, interlock), a yarn (silver, carbon-loaded, stainless blend), a
-  length and a divider resistor. The bench stretches it 0–30 % and plots the divider's output. Pass: a swing ≥ 0.3 V
-  on 3.3 V, monotonic over the range, hysteresis under a threshold. Draws on the study page's chapter 06 laws
-  (gauge factor 1 + 2ν for a solid conductor; contact-dominated for knits).
-- **04 Electrodes on a sweaty arm.** Pick an electrode (dry silver knit, dry stainless, hydrogel), a size, a
-  compression level, a lead (bare trace, insulated, shielded twisted pair) and a ground. The bench plays an
-  ECG/EMG trace with noise added: 50/60 Hz hum ∝ lead loop area × electrode impedance imbalance; motion artefact
-  ∝ impedance change × movement. Sweat lowers skin impedance (helps contact) but bridges bare traces, corrodes
-  silver and drifts the baseline. Score: SNR in dB against a threshold.
-- **05 Thirty washes.** Pick a trace (silver yarn, stainless, printed silver ink), an encapsulation (none, TPU,
-  silicone), strain relief and a connector. The bench washes it and plots R against wash count, using the sourced
-  order of magnitude for silver (about 10× after 17 washes). Pass: R under its limit at 30.
-- **06 An LED in thread.** A coin cell, thread traces, an LED and a resistor. The thread's own Ω/m becomes part of
-  the current-limiting resistance; a long silver trace can dim the LED. The LED circuit target already models the
-  cell's internal resistance and the LED drop.
-- **Ohms to megohms.** Between missions:
-  - estimation ("how many ohms is 50 cm of stainless thread?", answered on a log slider);
-  - a ladder: drag real things (a copper wire, a snap, a thread, a heater, wet skin, dry skin, polyester) onto a
-    log axis;
-  - speed rounds converting mA↔A and kΩ↔MΩ.
+Every design mission has the same shape as 01: a brief, a few choices (chips or a slider) with a budget, the bench
+to measure on, a prediction before the run, a run that plays out on the bench, then one line of physics per check.
+Each awards ★ pass, ★ a bench habit, ★ a prediction within its tolerance.
 
-  The same `SCALE` references (`smart-textiles-bench-rig.js`) seed it.
-- **Atoms up.** Conductor, semiconductor or insulator is a *choice* inside missions, not a lesson. In 03 you pick
-  carbon because it changes with strain; in 05 you pick stainless because its oxide heals. Each choice links to
-  part 00 (`smart-textiles-atoms.html#bands`, `#bonds`).
+- **02 Find the break.** A sensor sleeve: a controller on the cuff, two traces (A stitched in stainless thread, B a
+  printed silver track) with three snaps each, and a sensor at the far end. One fault is hidden, seeded per sleeve
+  (`newFault`): a clean break in trace A, a crack in trace B, or a loose snap. Probes go on any snap or anywhere
+  along a trace. A cut reads OL; a crack reads megohms (2 MΩ); a loose snap reads OL resting and closes only when
+  that probe is pressed (press ≥ 0.7). Mark the place and the kind. ★ found it, ★ the right kind first time,
+  ★ six readings or fewer (a reading is a distinct pair of probe places on ♪ or Ω, counted once the probes are
+  put down). "Try another sleeve" seeds a new one.
+- **03 A stretch sensor you can read.** Pick a yarn (silver-plated, carbon-loaded, stainless), a knit (single
+  jersey, interlock, 1×1 rib), a length (4–20 cm) and a divider resistor (100 Ω–330 kΩ); budget 6. The strip sits
+  on top of a divider on 3.3 V; the bench stretches it 0–30 % and plots the output out and back. Checks: swing
+  ≥ 0.3 V; still moving in the last third (≥ 60 mV); hysteresis under 10 %; under 5 mA through the strip; budget.
+  The jumper takes the strip out of circuit so Ω reads the strip alone (with it in, the divider is in parallel and
+  the explanation says so). Only carbon interlock passes: silver draws too much current, stainless saturates,
+  carbon jersey and rib fail hysteresis.
+- **04 Electrodes on a sweaty arm.** Pick an electrode (dry silver knit, dry stainless, hydrogel), a size (1–4 cm),
+  a fit (loose, snug, compression), a lead (bare stitched, insulated, shielded) and a reference (none, a reference
+  electrode, a driven right leg); budget 10. The bench plays an ECG with hum, pickup and motion added, judged in
+  two conditions: at the start (dry, still) and in a workout (sweaty, moving). Checks: a reference exists; hum
+  under 50 µV; motion under 100 µV; no sweat bridge between bare leads; SNR ≥ 20 dB; reusable (gel is not);
+  budget. Every passing build needs compression; one needs the driven right leg.
+- **05 Thirty washes.** Pick a trace (silver-plated yarn, stainless, printed silver ink, Ag–Cu wrapped), an
+  encapsulation (none, TPU, silicone), a stitch (straight, meander, couched) and a connector (snap, crimp, epoxy,
+  solder); budget 7. The bench washes it in steps of five and plots R against washes. Checks: the joint holds; the
+  trace is under 3× its start after 30 and has not opened; budget.
+- **06 An LED sewn in thread.** Pick a cell (CR2032, 2×AAA, LiPo), an LED colour, a thread (stainless,
+  silver-plated), a run length (0.1–1.5 m) and a resistor (0–470 Ω); budget 5. Checks: at least 5 mA (lit); at most
+  20 mA; 8 hours on the cell; budget. Blue and white never light on a coin cell.
+- **Ohms to megohms.** Three rounds, each its own score: estimation on a log slider (spot on within ×1.25, right
+  order within ×2), a ladder of five real things to put in order, and six unit conversions. Opens after one heater
+  attempt. The estimate's log track never opens near the answer (it sits 15–35 % or 65–85 % along), so an untouched
+  slider is always at least ×4 off.
+- **Atoms up** stays a choice inside missions: carbon because it changes with strain (03), stainless because its
+  oxide heals (05), hydrogel because it is an ionic conductor (04).
 
 ## 3. The bench's physics
 
@@ -214,6 +226,63 @@ cost     = cost/m × L + (1 if N > 1, bus bars) + insulation + joint
 | Garment swatch | A stainless trace, 30 Ω/m × 0.3 m, from a snap to a silver-plated patch. The patch is 0.1 Ω/sq; spreading resistance (R_s/2π) ln(d/a) from each probe to the trace's end, a = 0.5 mm. MODEL: a star approximation of a sheet. |
 | Hands | Two skin contacts + 1 kΩ inside. Dry: k = 600 kΩ; sweaty: k = 40 kΩ, n = 1. Resting, dry: 4.8 MΩ; firm, dry: 1.2 MΩ; resting, sweaty: 321 kΩ. |
 | LED circuit | Coin cell 3.0 V with 12 Ω inside, a switch, 68 Ω, an LED (V_f 1.9 V, 10 Ω). Lit: 12.2 mA. With the meter in series on mA: 11.95 mA (the burden shows). |
+
+### 3.5 Find the break (02)
+
+The sleeve is a resistor network: each trace segment is 0.15 m (thread 30 Ω/m, print 25 Ω/m), each snap two halves
+joined by 0.02 Ω, the sensor 100 kΩ. A probe on a segment splits it at its position. A cut leaves the two sides
+unjoined; a crack joins them through 2 MΩ; a loose snap joins its halves through 0.3 Ω only while a probe on it is
+pressed. A probe on a snap touches its cap. With the controller plugged in and on, a 3 V source with 10 kΩ inside
+sits across the cuff (the powered-ohm twist). Contact on the print is k = 0.3 Ω, n = 1 (MODEL).
+
+### 3.6 The stretch sensor (03)
+
+- Silver and carbon knits: R(ε) = R₀(1 + GF·ε). Stainless knits fall and level off: R(ε) = R₀(1 − D(1 − e^(−ε/ε₀))).
+- R₀ = Ω/cm × length. The divider output is V = 3.3·R_d/(R + R_d); it swings most when R_d = √(R₀·R₁).
+- Hysteresis is a fraction of the swing between the way out and the way back.
+- The current check reads the larger of 3.3/(R₀ + R_d) and 3.3/(R₁ + R_d).
+
+### 3.7 Electrodes (04)
+
+- Contact impedance: Z = Z_spec·fit/area, halved for a dry electrode on sweaty skin. Electrode to electrode on the
+  arm: 2Z + 400 Ω.
+- Hum = V_cm·0.3·Z/1 GΩ (the divider effect of a mismatched contact against the amplifier's common-mode input).
+  V_cm is 1 V with a reference electrode and 1/30 of that with a driven right leg; with no reference the input
+  floats and the check fails.
+- Pickup is the lead's own (bare 50 µV, insulated 30 µV, shielded 2 µV).
+- Motion = base·fit·√(2 cm area/area), × 0.6 for a dry electrode on sweat. Bare leads on a sweaty arm are a 50 kΩ
+  shunt: the signal is divided by 50k/(50k + 2Z).
+- SNR = 20 log(signal / √(hum² + pickup² + motion²)), signal 1 mV, taken at the worse of the two conditions.
+
+### 3.8 Washing (05)
+
+- R(n) = R₀·10^(rate·n), with rate = trace rate × encapsulation factor × stitch factor. R₀ = Ω/m × 0.3 m × the
+  stitch's length factor (a meander is 1.3× longer).
+- Silver's rate gives ×19.3 after 30 unprotected washes.
+- A print opens at 20 washes unless sealed. Ag–Cu straight-stitched opens at 20 (fatigue).
+- Solder on any trace but Ag–Cu is open from the start. Epoxy opens at 10 washes and solder at 15, unless sealed.
+- The trace and the joint are judged separately, so an open joint never fails a trace that would have survived.
+
+### 3.9 The LED in thread (06)
+
+- I = (V − V_f)/(R_cell + Ω/m·L + R + 10 Ω for the LED). The thread's own resistance is part of the limit.
+- Runtime: effective capacity mAh/(1 + I/I_ref), so a coin cell gives less at high current; hours = capacity/I.
+
+### 3.10 Coming back (the twists)
+
+`twistFor(mission, due)` takes the first concept due that the mission has a twist for:
+
+| Mission | Concept due | What changes |
+|---|---|---|
+| 02 | powered-ohm | the controller starts plugged in and switched on |
+| 03 | current-parallel, current-bypass, current-series | measure the sensor's current before the run |
+| 04 | sweat-bridge | the kit starts with bare stitched leads |
+| 05 | joint-solder | the sample starts with a soldered wire on it |
+| 06 | current-parallel, fuse-blows | measure the LED's current before you go |
+| 06 | runtime | it has to last a whole night out (8 hours) |
+
+A twist that is handled moves its concept up a box; one that is missed again resets it. It is never the same
+question: the concept comes back on a different bench, in a different form.
 
 ## 4. Every number, its source, its status
 
@@ -287,6 +356,71 @@ rest are search excerpts. The working table, with every quote and URL, is `docs/
 | Silver in sweat | tarnishes, migrates | Frontiers Chem 2023: AgCl detaches; RSC Adv. 2017 on electrochemical migration | Sourced |
 | Credits | — | game money, not prices | — |
 
+### Phase 2: stretch sensor (03)
+
+The phase 2 sources were read the same way: a few documents in full, the rest through search excerpts or fetch
+summaries. Each row is in `docs/smart-textiles-bench-sources.md` with its quote and URL.
+
+| Number | Value used | Source | Status |
+|---|---|---|---|
+| Silver knit gauge factor | +2 jersey, +0.75 interlock, +2.5 rib (positive) | Atalay 2013 (Sensors 13:11114): silver-plated nylon on elastomer, R rises with strain, GF 0.75–3.75; Jansen 2020 review: positive on an elastic base | Sourced; the per-knit split is MODEL |
+| Carbon knit gauge factor | +6.7 jersey, +2.0 interlock, +10 rib | Jansen 2020 review table: 0.75 (Pacelli), 6.7 (Tognetti), 14 (Bickerton); one negative (Zhang 2006) | Sourced range; the choice per knit is MODEL, **Eva to verify** |
+| Stainless knit | falls and levels: D 0.3 / 0.2 / 0.066, ε₀ 0.06 | Jansen review: Zhang 2005 "about −10 over the first 10 % stretch", "nearly dropped to zero after 20 %"; Yang 2009 rib −1.1 | Sourced shape; D and ε₀ are MODEL |
+| Hysteresis | silver 5 / 3 / 6 %, carbon 14 / 9 / 16 %, stainless 8 / 6 / 8 % (jersey / interlock / rib) | Atalay 2013: 3 %, 5.8 %, 3.4 %; Jansen: carbon 0.14 (Pacelli, Tognetti), 0.08 (Zhang) | Sourced for silver and carbon; **carbon interlock 9 % is MODEL and decides the only passing builds**; stainless not found (MODEL) |
+| Yarn Ω/cm | silver 5, carbon 3000, stainless 0.8 | Li 2022: silver-coated nylon 14 Ω/cm; carbon sensors R₀ 15–90 kΩ (lengths not read) | Sourced (weak); MODEL within it |
+| The 10 % hysteresis and 0.3 V swing limits | — | the mission's own pass marks | MODEL |
+
+### Phase 2: electrodes (04)
+
+| Number | Value used | Source | Status |
+|---|---|---|---|
+| ECG amplitude | 1 mV | URI BME360 notes: ECG 0.1–5 mV | Sourced (weak) |
+| Contact impedance per cm² at 50 Hz | dry silver 1 MΩ·cm², dry stainless 2 MΩ·cm², hydrogel 100 kΩ·cm² | Not found per cm² at 10–100 Hz. Anchors: IEC 60601-2-27's test load 51 kΩ ∥ 47 nF (via Guermandi 2016); "dry … at least a factor 10" higher | MODEL, **Eva to verify** |
+| Sweat on a dry electrode | Z × 0.5 | Kusche 2018 (arXiv 1910.05033): dry metal electrodes "decrease by half" in 5 min, at kHz | Sourced (at kHz, not 50 Hz) |
+| Amplifier common-mode input | 1 GΩ | TI ADS1292R datasheet: DC input impedance 1000 MΩ | Sourced |
+| Hum mechanism | V_cm × mismatch × Z / Z_cm | Guermandi 2016 (IEEE TBioCAS 10:507): the divider effect of contact mismatch against Z_cm | Sourced |
+| Contact mismatch | 30 % | — | MODEL |
+| Body common-mode voltage | 1 V | Not found | MODEL, **Eva to verify** |
+| Driven right leg | ÷30 | Guermandi 2016: DRL reduction "generally no more than 10 to 100", "hardly higher than 40 dB" | Sourced range; ÷30 MODEL |
+| Fit factors | loose Z×3, motion×4; snug ×1, ×1; compression ×0.7, ×0.4 | Kusche: force "can help … significantly"; Alizadeh-Meghrazi 2021: pressure "insignificant" on agar | Mixed sources; MODEL |
+| Motion artefact | silver 0.4 mV, stainless 0.6 mV, gel 0.05 mV (at 2 cm, snug) | Not found | MODEL, **Eva to verify** |
+| Lead pickup | bare 50 µV, insulated 30 µV, shielded 2 µV | Not found | MODEL, **Eva to verify** |
+| Bare leads on sweat | 50 kΩ shunt | — | MODEL |
+
+### Phase 2: washing (05)
+
+| Number | Value used | Source | Status |
+|---|---|---|---|
+| Silver-plated yarn | ×19.3 after 30 washes, unprotected | Gaubert 2020 (Sensors 20:1739): liquid detergent, R30/R0 = 2.4 / 19.3 / 43.5 for three yarns; detergent dominates | Sourced (the middle yarn) |
+| Stainless yarn | rate 0.004 / wash (×1.3 at 30) | Cal Poly senior project: stainless "not affected" over 10 washes | Sourced (weak); 30 not found |
+| Printed silver | opens at 20 washes unsealed | Kazani dissertation: "nearly half of the samples lost their conductivity after 20 washing cycles when not protected", TPU-covered washable to 60 | Sourced (weak, snippet) |
+| Ag–Cu straight stitch | opens at 20 (fatigue) | — | MODEL |
+| Encapsulation | rate × 0.15 TPU, × 0.25 silicone | Kazani: 20 → 60 cycles with TPU (only a statement) | MODEL, **Eva to verify** |
+| Stitch | meander × 0.8 (1.3× longer), couched × 0.7 | Not found | MODEL, **Eva to verify** |
+| Joints | epoxy opens at 10, solder at 15, unless sealed | Not found | MODEL |
+| The 3× limit | — | the mission's own pass mark | MODEL |
+
+### Phase 2: LED in thread (06)
+
+| Number | Value used | Source | Status |
+|---|---|---|---|
+| LED forward voltage | red 1.9 V, green 2.0 V, blue 3.3 V | Kingbright WP7113 datasheets (typ., 10–20 mA) | Sourced |
+| LED forward voltage | yellow 2.0 V, white 3.1 V | not fetched | MODEL |
+| LED limit | 20 mA | Kingbright: DC 25–30 mA absolute; 20 mA is the usual working figure | Sourced, rounded down |
+| CR2032 | 3.0 V, 15 Ω, 225 mAh, derated by 1/(1 + I/20 mA) | RS-hosted datasheet: 225 mAh min, <15 Ω fresh; Energizer: high draw "can reduce usable capacity" | Sourced; the derating law is MODEL, **Eva to verify** |
+| 2×AAA | 3.0 V, 0.5 Ω, 1000 mAh | E92 datasheet copies: 150–300 mΩ a cell, 1250 mAh at 25 mA | Sourced (weak) |
+| LiPo | 3.7 V, 0.1 Ω, 110 mAh | Wikipedia: nominal 3.6–3.7 V | Sourced (weak); size MODEL |
+| Thread | stainless 30 Ω/m, silver-plated 150 Ω/m | Adafruit 640: 1.3 Ω/inch (51 Ω/m), 641: 0.83 Ω/inch (33 Ω/m); silver thread not found | Sourced (weak) / MODEL |
+
+### Phase 2: the sleeve and the ladder
+
+| Number | Value used | Source | Status |
+|---|---|---|---|
+| Snap, closed | 0.02 Ω (0.005 Ω on the ladder) | Not found | MODEL |
+| Crack | 2 MΩ | — | MODEL |
+| 24 AWG copper | 0.084 Ω/m | Wikipedia AWG table: 84.22 mΩ/m | Sourced (weak) |
+| Polyester thread | 10¹³ Ω | PET volume resistivity >10¹⁴ Ω·cm (AZoM, Ertalyte datasheet) | Sourced (weak, bulk resin) |
+
 ## 5. The multimeter's behaviours
 
 | Behaviour | Where you meet it | Line in the journal |
@@ -321,14 +455,25 @@ pad without a drag, for the keyboard.
 
 Per mission, best kept:
 - ★ pass;
-- ★ a bench habit (Mission 01: measure before you power);
-- ★ a magnitude call (Mission 01: watts within 25 %).
+- ★ a bench habit;
+- ★ a magnitude call before the run.
+
+| Mission | The habit | The prediction |
+|---|---|---|
+| 01 | Ω across the panel before powering | the panel's watts, within 25 % |
+| 02 | (scored differently: ★ found, ★ the right kind first time, ★ six readings or fewer) | — |
+| 03 | the strip on Ω out of circuit, relaxed and at 30 % | the output's swing, within 25 % |
+| 04 | Ω across the two electrodes on the arm | ohms electrode to electrode, within 25 % |
+| 05 | Ω end to end before the first wash | ohms after 30 washes, within 50 % |
+| 06 | the LED's current, in series | the LED's milliamps, within 25 % |
 
 ### 6.2 Progress
 
 Stored in `localStorage['st-bench.v1']`:
 - `tasks` (practice);
-- `heater` (attempts, best stars, the design last used);
+- `m`, one record per mission (attempts, best stars, the design last used). A phase 1 `heater` record moves into
+  `m.heater` on load;
+- `breakSeed` (the sleeve in play) and `scale` (each magnitude round's best and play count);
 - `journal`;
 - `concepts`;
 - `runs`, the mission clock.
@@ -344,10 +489,11 @@ Stored in `localStorage['st-bench.v1']`:
 - **How it comes back.** `dueConcepts()` hands the next mission its twists. Mission 02 starts with a powered sensor
   if `powered-ohm` is due. Mission 03 asks for current in series if `current-parallel` is due. Mission 04's lead is
   a bare zig-zag if `sweat-bridge` is due. It is never the same question again.
-- **Phase 1** builds the store and the scheduler (gate B8) and shows the queue in the journal ("comes back in your
-  next mission"). The twists themselves arrive with Mission 02.
+- **Phase 1** built the store and the scheduler (gate B8) and shows the queue in the journal ("comes back in your
+  next mission"). **Phase 2 builds the twists** (§3.10). A mission opened with a concept due starts already changed,
+  and says so in one line ("Comes back: …").
 
-## 7. What phase 1 verifies
+## 7. What the gate verifies
 
 `NODE_PATH=/opt/node22/lib/node_modules node tools/smart-textiles/verify-bench.mjs` (`--no-browser` for part one,
 `--negative-control` for the planted defects). Not in CI: no workflow names these files.
@@ -365,6 +511,22 @@ Stored in `localStorage['st-bench.v1']`:
 | B9 | every journal line is reachable, and the scale line places readings correctly |
 | W1 | no sideways scroll at 1280, 890, 626, 466 and 390 |
 | W2–W10 | real pointer drags at 1280 and 390: bank volts, tips and REL, pressure, the fuse, the panel wrong then right, measure-first, amps in series through the 10 A jack (burden included), reload, tap targets |
+| B10 | the stretch sensor restated over 1,224 builds (32 pass, all carbon interlock) |
+| B11 | the electrodes restated over 324 builds in both conditions (11 pass, all with compression) |
+| B12 | washing restated over 144 builds (80 pass); trace and joint judged apart |
+| B13 | the LED in thread restated over 5,220 builds (1,465 pass; blue and white never light on a coin cell) |
+| B14 | 60 seeded sleeves measured with the meter: a cut reads OL, a crack megohms, a loose snap closes only pressed; the sensor reads from the controller |
+| B15 | every mission bench under the meter matches its own model |
+| B16 | the twists, the estimates (restated), the ladder and the conversions |
+| W11 | find the break by real drags at 1280 and 390: the cut found in five readings, three stars |
+| W12–W15 | stretch, electrodes, washing and the LED by real drags: the meter matches the model plus leads and contacts; a failing build then a passing one |
+| W16 | the three magnitude rounds, scored and stored; an estimate answered with the slider untouched scores 0 |
+| W17 | the twists arrive on the page when their concept is due |
+| W18 | the unlocks |
+| W19 | no sideways scroll at 890, 466 and 390 on the mission pages; every control ≥ 44 px at 390 |
+
+The negative control plants 18 defects one at a time (7 from phase 1, 11 for phase 2), each required to redden
+the checks it names and nothing else.
 
 Also:
 - `node tools/verify-site-palette.mjs` passes.
@@ -374,6 +536,8 @@ Also:
   so a book-style fold falls in the gap. Below 720 px the meter is on top and the bench below.
 
 ## 8. Eva to verify
+
+### 8.1 Phase 1 (ruled)
 
 **RULED (Eva, Dec 19): all eight stand as built.** A measured source would still replace any of them.
 
@@ -389,7 +553,25 @@ Also:
    it). Bare parallel lines of stainless pass the sweat check (neighbours at equal voltage).
 8. **Stainless yarn stable through washing** (Mission 05; only weak support found).
 
+### 8.2 Phase 2 (open)
+
+None of these is measured; each decides which builds pass. A measured source would replace any of them.
+
+1. **Carbon interlock's 9 % hysteresis** (MODEL). The only passing stretch builds rest on it: jersey (14 %) and rib
+   (16 %) fail.
+2. **Carbon gauge factors per knit** (6.7 / 2.0 / 10) chosen inside the sourced 0.75–14.
+3. **Electrode impedance per cm² at 50 Hz** (dry silver 1 MΩ·cm², stainless 2 MΩ·cm², gel 100 kΩ·cm²). Nothing
+   usable was found at 10–100 Hz.
+4. **The body's common-mode voltage, 1 V**, and the 30 % contact mismatch.
+5. **Motion artefact amplitudes** (0.4 / 0.6 / 0.05 mV) and the fit factors.
+6. **Lead pickup** (bare 50 µV, insulated 30 µV, shielded 2 µV).
+7. **Wash slowdowns:** encapsulation (TPU × 0.15, silicone × 0.25) and stitch (meander × 0.8, couched × 0.7).
+8. **The coin cell's derating,** capacity/(1 + I/20 mA).
+9. **Snap contact,** 0.02 Ω closed.
+
 ## 9. Decisions made without a ruling (Eva's to rule)
+
+### 9.1 Phase 1
 
 1. **The name** (§0). RULED Dec 19: The Bench.
 2. **Unlinked and `noindex`.** A card on No. 09 beside the study link is the obvious entry point. RULED Dec 19: keep it unlinked (and `noindex`).
@@ -402,3 +584,22 @@ Also:
    overflows with volts across the tips. The line under it says the reading is wrong and why.
 7. **Every passing glove build needs fleece outward.** This is deliberate (heat flows both ways), and it rests on
    the thermal model in item 2 of §8.
+
+### 9.2 Phase 2
+
+1. **Unlocks.** A mission opens once the one before has passed, or after three tries at it, so a stuck player is
+   never locked out. `?m=` opens any mission directly.
+2. **The electrodes are judged in two conditions,** the start (dry, still) and a workout (sweaty, moving), so the
+   driven right leg and compression matter. One condition left almost every build passing or failing together.
+3. **Silver cannot pass the stretch mission:** 5 Ω/cm draws more than the 5 mA limit through any divider that still
+   swings 0.3 V. The limit is the lesson (a low-ohm sensor wastes current), not an accident.
+4. **The in-circuit reading is real:** with the jumper in, Ω across the strip reads the strip in parallel with the
+   divider, and the explanation says to pull the jumper. The habit star needs the jumper out.
+5. **Find the break counts readings, not probe moves:** a distinct pair of places, once both probes are put down,
+   on ♪ or Ω. Dragging along a trace is free.
+6. **A probe grabs by its body:** when the tips are close and one body covers the other's handle, the probe whose
+   body passes nearest the pointer is the one picked up (the gate's W11 found the old behaviour picking up the
+   wrong probe).
+7. **The estimate for sweaty hands says "about tenfold"**, matching the bench's own hands target (dry 4.8 MΩ,
+   sweaty 321 kΩ resting). The electrode mission uses the sourced ×0.5 for a dry electrode on sweat; the two are
+   different contacts (fingertips on probes vs a pressed textile electrode).

@@ -107,6 +107,22 @@
 .sb-log { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.3rem; font-family: var(--type-mono); font-size: 12px; color: var(--color-dim); }
 .sb-log li.is-pass { color: var(--color-ink-2); }
 
+/* phase 2: missions 02–06 and the magnitude rounds */
+.sb-twist { border-left: 2px solid var(--color-petrol); padding-left: 0.7rem; }
+.sb-twist b { color: var(--color-ink); }
+.sb-chart { margin: 1rem 0 0; max-width: 40rem; }
+.sb-chart svg { display: block; width: 100%; height: auto; }
+.sb-chart figcaption { font-family: var(--type-mono); font-size: 12px; color: var(--color-dim); margin-top: 0.3rem; }
+.sb-breakpanel { margin-top: 1.2rem; max-width: 52rem; }
+.sb-row--mark label, .sb-scale label { display: flex; flex-direction: column; gap: 0.25rem; font-family: var(--type-mono); font-size: 12px; color: var(--color-dim); }
+.sb-row--mark select { font: 13px var(--type-mono); color: var(--color-ink); background: var(--color-raised); border: 1px solid var(--color-line-strong); border-radius: 6px; padding: 0.35rem 0.5rem; min-height: 40px; max-width: 100%; }
+.sb-row--mark { align-items: flex-end; }
+.sb-scalewrap { max-width: 52rem; }
+.sb-scale { margin-top: 1rem; display: grid; gap: 0.8rem; }
+.sb-q { font-size: 16px; line-height: 1.55; color: var(--color-ink); margin: 0; }
+.sb-ladder { margin: 0; padding-left: 1.4rem; font-size: 14px; color: var(--color-ink-2); display: grid; gap: 0.2rem; }
+.sb-opt:disabled { cursor: default; opacity: 0.7; }
+
 /* journal */
 .sb-journal-wrap { margin-bottom: 5rem; }
 .sb-journal { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.5rem; max-width: 46rem; }
@@ -118,7 +134,7 @@
 
 @media (max-width: 640px), (pointer: coarse) {
   .sb-chip, .sb-btn, .sb-opt { min-height: 44px; }
-  .sb-place select { min-height: 44px; }
+  .sb-place select, .sb-row--mark select { min-height: 44px; }
   .sb-slider input[type="range"] { height: 44px; }
   .sb-place summary { min-height: 44px; }
 }

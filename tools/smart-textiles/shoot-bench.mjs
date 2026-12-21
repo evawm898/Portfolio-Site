@@ -15,11 +15,11 @@ const base = `http://localhost:${srv.address().port}/smart-textiles-bench.html`;
 const b = await chromium.launch();
 const frames = [];
 
-async function session(w, h, dpr, script) {
+async function session(w, h, dpr, script, q = '') {
   const page = await (await b.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: dpr, hasTouch: w < 700 })).newPage();
   page.on('dialog', d => d.accept());
   await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.continue());
-  await page.goto(base); await page.evaluate(() => localStorage.clear()); await page.reload(); await page.waitForTimeout(900);
+  await page.goto(base + q); await page.evaluate(() => localStorage.clear()); await page.reload(); await page.waitForTimeout(900);
   const api = {
     page,
     async drag(k, to, hold = 0) {
@@ -34,11 +34,13 @@ async function session(w, h, dpr, script) {
     tipOf: k => async () => (await page.evaluate(k => __bench.rig.probeGrab(k), k)).tip,
     rest: () => page.evaluate(() => { __bench.rig.place('red', ''); __bench.rig.place('black', ''); }),
     click: async sel => { await page.click(sel); await page.waitForTimeout(250); },
-    async design(d) { for (const [k, v] of Object.entries(d)) { if (k === 'len') await page.$eval('[data-len]', (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, v); else await page.click(`[data-key="${k}"][data-val="${v}"]`); } await page.waitForTimeout(200); },
-    async run() { await page.click('[data-run]'); await page.waitForTimeout(2600); await shot('rig', `${w}×${h}`, 'mid-run: the panel warming'); await page.waitForFunction(() => document.querySelector('.sb-verdict'), null, { timeout: 15000 }); await page.waitForTimeout(300); },
+    async design(d) { for (const [k, v] of Object.entries(d)) { if (await page.$(`[data-slider="${k}"]`)) await page.$eval(`[data-slider="${k}"]`, (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, v); else await page.click(`[data-key="${k}"][data-val="${v}"]`); } await page.waitForTimeout(200); },
+    surf: (id, u) => () => page.evaluate(([id, u]) => __bench.rig.surfScreen(id, u), [id, u]),
+    async predict(v, lo, hi) { await page.$eval('[data-pred]', (e, x) => { e.value = x; e.dispatchEvent(new Event('input', { bubbles: true })); }, Math.log10(v / lo) / Math.log10(hi / lo)); },
+    async run(mid = 'mid-run: the panel warming') { await page.click('[data-run]'); await page.waitForTimeout(2600); if (mid) await shot('rig', `${w}×${h}`, mid); await page.waitForFunction(() => document.querySelector('[data-result] .sb-verdict'), null, { timeout: 15000 }); await page.waitForTimeout(300); },
   };
   async function shot(kind, size, caption) {
-    const sel = { rig: '[data-rig]', result: '.sb-runpanel', journal: '.sb-journal-wrap', map: '.sb-map', page: null }[kind];
+    const sel = { rig: '[data-rig]', result: '.sb-runpanel', journal: '.sb-journal-wrap', map: '.sb-map', brk: '[data-break]', scale: '[data-scalegame]', mission: '[data-mission]', page: null }[kind];
     let buf;
     if (sel) { await page.evaluate(s => document.querySelector(s).scrollIntoView({ block: 'start', behavior: 'instant' }), sel); await page.waitForTimeout(150); buf = await (await page.$(sel)).screenshot(); }
     else buf = await page.screenshot();
@@ -98,9 +100,62 @@ await session(890, 626, 2, async (a, size) => {
   await a.shot('rig', size, 'Duo inner screen, sideways: the gap between bench and meter sits on the fold line');
 });
 
+// phase 2: missions 02–06 and the magnitude rounds, wrong then right (each opened by ?m=, so no unlock is needed)
+await session(1280, 900, 1, async (a, size) => {
+  await a.page.evaluate(() => { __bench.state.ts.break.fault = { site: 'a2', kind: 'cut', s: 0.5 }; __bench.rig.kick(true); });
+  await a.click('[data-mode="beep"]');
+  await a.drag('red', a.pad('CA')); await a.drag('black', a.pad('A2'));
+  await a.shot('rig', size, '02 ✕ controller snap to the second snap: OL, the break is between them');
+  await a.drag('red', a.pad('A1')); await a.drag('black', a.surf('a2', 0.25));
+  await a.shot('rig', size, '02 halving: a quarter of the way along stretch 2 still beeps');
+  await a.drag('black', a.surf('a2', 0.75));
+  await a.shot('rig', size, '02 three quarters along: OL. The break is in between');
+  await a.page.selectOption('[data-mark-site]', 'a2'); await a.page.selectOption('[data-mark-kind]', 'cut'); await a.click('[data-mark]');
+  await a.shot('brk', size, '02 ✓ marked: a clean break in stretch A2, found in four readings');
+}, '?m=break');
+await session(1280, 900, 1, async (a, size) => {
+  await a.design({ yarn: 'silver', knit: 'jersey', len: 10, divider: 330 });
+  await a.run(null); await a.shot('result', size, '03 ✕ silver jersey: it draws too much current, and the swing is tiny');
+  await a.design({ yarn: 'carbon', knit: 'interlock', len: 10, divider: 33000 });
+  await a.click('[data-tctl="jumper"]'); await a.click('[data-mode="ohm"]'); await a.drag('red', a.pad('S1')); await a.drag('black', a.pad('OUT'));
+  await a.shot('rig', size, '03 the jumper pulled: the carbon strip alone, relaxed, 30 kΩ');
+  for (let i = 0; i < 3; i++) await a.click('[data-tctl="stretch"]');
+  await a.shot('rig', size, '03 stretched 30 %: 48 kΩ. Both ends measured');
+  await a.predict(0.4, 0.005, 3.3);
+  await a.run(null); await a.shot('result', size, '03 ✓ carbon interlock on a 33 kΩ divider: passed, with the curve out and back');
+}, '?m=stretch');
+await session(1280, 900, 1, async (a, size) => {
+  await a.run(null); await a.shot('result', size, '04 ✕ the kit as given: no reference, hum, motion, a sweat bridge');
+  await a.design({ electrode: 'silver', size: 3, fit: 'compression', lead: 'insulated', ref: 'ref' });
+  await a.click('[data-mode="ohm"]'); await a.drag('red', a.pad('E1')); await a.drag('black', a.pad('E2'));
+  await a.shot('rig', size, '04 the electrodes measured on the arm first');
+  await a.run(null); await a.shot('result', size, '04 ✓ silver 3 cm, compression, insulated, a reference: passed');
+}, '?m=ecg');
+await session(1280, 900, 1, async (a, size) => {
+  await a.design({ trace: 'print', encap: 'none', stitch: 'straight', connector: 'snap' });
+  await a.run(null); await a.shot('result', size, '05 ✕ printed silver, unsealed: it opens at 20 washes');
+  await a.design({ trace: 'silver', encap: 'tpu', stitch: 'straight', connector: 'snap' });
+  await a.click('[data-mode="ohm"]'); await a.drag('red', a.pad('W1')); await a.drag('black', a.pad('W2'));
+  await a.run('05 mid-run: the swatch in the machine'); await a.page.waitForTimeout(450);
+  await a.shot('rig', size, '05 after 30 washes: 70 Ω, up from 45');
+  await a.shot('result', size, '05 ✓ silver yarn in TPU on a snap: passed, R against washes');
+}, '?m=wash');
+await session(1280, 900, 1, async (a, size) => {
+  await a.design({ cell: 'coin', colour: 'blue', thread: 'steel', len: 0.5, resistor: 0 });
+  await a.run(null); await a.shot('result', size, '06 ✕ blue on a coin cell: 3.3 V will not light on 3 V');
+  await a.design({ cell: 'coin', colour: 'red', thread: 'steel', len: 0.5, resistor: 47 });
+  await a.click('[data-tctl="sw"]'); await a.click('[data-mode="mA"]'); await a.drag('red', a.pad('s1')); await a.drag('black', a.pad('s2'));
+  await a.shot('rig', size, '06 current in series: the thread is part of the resistor');
+  await a.run(null); await a.shot('result', size, '06 ✓ red, stainless thread, 47 Ω: passed');
+}, '?m=led');
+await session(390, 844, 2, async (a, size) => {
+  await a.click('[data-round="estimate"]'); await a.page.waitForTimeout(300);
+  await a.shot('scale', size, 'phone: Ohms to megohms, the estimation round');
+}, '?m=scale');
+
 const html = `<!doctype html><meta charset="utf-8"><style>body{background:#060707;color:#e9ecec;font:13px "IBM Plex Mono",monospace;margin:28px;width:1680px}h1{font:500 26px Fraunces,Georgia,serif;margin:0 0 4px}p{color:#8b9494;margin:0 0 20px}
 .g{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}.f{background:#0c0e0e;border:1px solid #232727;border-radius:6px;padding:10px}.f img{width:100%;display:block;border-radius:4px}.f.n img{max-height:620px;width:auto;max-width:100%;margin:0 auto}.c{margin-top:8px;color:#a7afaf}.s{color:#6fb7ae}</style>
-<h1>The Bench — phase 1, played wrong then right</h1><p>Every frame is a real drag or click on the shipped page. Desktop 1280 px, phone 390 px, iPhone Duo outer 466 px and inner 890 px sideways.</p>
+<h1>The Bench — phases 1 and 2, played wrong then right</h1><p>Every frame is a real drag or click on the shipped page. Desktop 1280 px, phone 390 px, iPhone Duo outer 466 px and inner 890 px sideways.</p>
 <div class="g">${frames.map((f, i) => `<div class="f${f.wide ? '' : ' n'}"><img src="data:image/png;base64,${f.png}"><div class="c"><span class="s">${String(i + 1).padStart(2, '0')} · ${f.size}</span> ${f.caption}</div></div>`).join('')}</div>`;
 const sp = await (await b.newContext({ viewport: { width: 1740, height: 1000 } })).newPage();
 await sp.setContent(html); await sp.waitForTimeout(400);
