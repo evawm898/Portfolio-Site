@@ -1,6 +1,6 @@
 {
   "generated": "tools/pwa/build-offline-manifest.mjs — do not edit by hand",
-  "version": "33446b5c5bec",
+  "version": "f636fcc0253b",
   "core": { "bytes": 900117, "entries": [
     {"url":"/","hash":"29ef751c42aff21c","bytes":5818,"type":"page","title":"Eva Maskalenko — Wearable Tech & Materials Design","file":"index.html"},
     {"url":"/about","hash":"b6841c4dd77dcd69","bytes":4697,"type":"page","title":"About — Eva Maskalenko","file":"about.html"},
@@ -37,7 +37,7 @@
     {"url":"/tokens.css","hash":"737ba98458f630c9","bytes":2994,"type":"asset"},
     {"url":"https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap","hash":"cb6ea267222ef264","bytes":425866,"type":"fontcss"}
   ] },
-  "full": { "bytes": 27410664, "entries": [
+  "full": { "bytes": 27636620, "entries": [
     {"url":"/bloom","hash":"1fa23ede89dbaa3e","bytes":8671,"type":"page","title":"Parametric Bloom — Eva Maskalenko","file":"bloom.html"},
     {"url":"/bloom-texture-lab","hash":"9cb7f2488ce17ac9","bytes":7509,"type":"page","title":"Bloom Texture Lab","file":"bloom-texture-lab.html"},
     {"url":"/bug","hash":"44f245d535619af3","bytes":20290,"type":"page","title":"Parametric Bug — Eva Maskalenko","file":"bug.html"},
@@ -73,6 +73,7 @@
     {"url":"/skirt","hash":"60be75b85da490a0","bytes":9579,"type":"page","title":"E-Ink Skirt Panelizer — Eva Maskalenko","file":"skirt.html"},
     {"url":"/smart-textiles","hash":"2fd69a50b4ce588e","bytes":45452,"type":"page","title":"Smart Textiles — Field Notes — Eva Maskalenko","file":"smart-textiles.html"},
     {"url":"/smart-textiles-atoms","hash":"08ba2faca9d812c9","bytes":34198,"type":"page","title":"Smart Textiles, part 00: Why Things Conduct — Field Notes — Eva Maskalenko","file":"smart-textiles-atoms.html"},
+    {"url":"/smart-textiles-bench","hash":"f1faa18ef202db9b","bytes":4125,"type":"page","title":"Smart Textiles: The Bench — Field Notes — Eva Maskalenko","file":"smart-textiles-bench.html"},
     {"url":"/smart-textiles-study","hash":"ae99dcfcfdb31104","bytes":53879,"type":"page","title":"Smart Textiles: Study Session — Field Notes — Eva Maskalenko","file":"smart-textiles-study.html"},
     {"url":"/textile-101","hash":"0cb7f88cec903da2","bytes":125358,"type":"page","title":"/textile-101","file":"textile-101.html"},
     {"url":"/textile-gauge-reader","hash":"bdca07787d5c1f39","bytes":19659,"type":"page","title":"Automatic Textile Gauge Reader (Experimental) — Eva Maskalenko","file":"textile-gauge-reader.html"},
@@ -305,6 +306,13 @@
     {"url":"/smart-textiles-atoms-scenes.js","hash":"b627dc8102c9fd77","bytes":32958,"type":"asset"},
     {"url":"/smart-textiles-atoms.css","hash":"995079166e9873b5","bytes":6543,"type":"asset"},
     {"url":"/smart-textiles-atoms.js","hash":"4324dc4d50c5f1d7","bytes":14724,"type":"asset"},
+    {"url":"/smart-textiles-bench-missions.js","hash":"5b27fe3c9d51933b","bytes":43845,"type":"asset"},
+    {"url":"/smart-textiles-bench-physics.js","hash":"c59ae64769249b35","bytes":30368,"type":"asset"},
+    {"url":"/smart-textiles-bench-rig.js","hash":"67d3ceb6526ccd28","bytes":34948,"type":"asset"},
+    {"url":"/smart-textiles-bench-scenes.js","hash":"d011dc9267938b6f","bytes":23303,"type":"asset"},
+    {"url":"/smart-textiles-bench-targets.js","hash":"93a9803632448a67","bytes":21180,"type":"asset"},
+    {"url":"/smart-textiles-bench.css","hash":"47b0153cc5a59a75","bytes":13049,"type":"asset"},
+    {"url":"/smart-textiles-bench.js","hash":"ec5589faf65c5463","bytes":55138,"type":"asset"},
     {"url":"/smart-textiles-connect.js","hash":"2519460545fc4946","bytes":20926,"type":"asset"},
     {"url":"/smart-textiles-core.js","hash":"d9a7eb626eb77291","bytes":17219,"type":"asset"},
     {"url":"/smart-textiles-fabric.js","hash":"07df27a597b2d983","bytes":17554,"type":"asset"},
