@@ -33,7 +33,7 @@
                         at most every CHECK_EVERY_MS unless { force: true })
      download-full   -> progress events { type: 'progress', done, total, bytes }, then a status
      clear-offline   -> deletes the full copy, then a status */
-const CACHE_VERSION = 'v2';
+const CACHE_VERSION = 'v3';
 const PAGES = `em-pages-${CACHE_VERSION}`;
 const ASSETS = `em-assets-${CACHE_VERSION}`;
 const CDN = `em-cdn-${CACHE_VERSION}`;
@@ -46,7 +46,7 @@ const OFFLINE_KEY = '/offline';
 /* If the manifest cannot be read at install, this is the least that makes /offline look like itself. */
 const FALLBACK_CORE = ['/offline', '/tokens.css', '/assets/fonts/hand/hand-fonts.css',
   '/assets/fonts/hand/fraunces-latin-opsz-normal.woff2', '/assets/fonts/hand/ibm-plex-mono-latin-400-normal.woff2',
-  '/assets/fonts/hand/ibm-plex-mono-latin-500-normal.woff2', '/icons/favicon.svg', '/icons/icon-192.png'];
+  '/assets/fonts/hand/ibm-plex-mono-latin-500-normal.woff2', '/favicon.svg', '/favicon.ico', '/apple-touch-icon.png', '/icon-192.png'];
 
 const PAGES_MAX = 80, ASSETS_MAX = 300, CDN_MAX = 40;
 const CDN_ITEM_MAX_BYTES = 4 * 1024 * 1024;

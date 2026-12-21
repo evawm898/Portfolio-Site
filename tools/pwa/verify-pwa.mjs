@@ -27,6 +27,7 @@ const { chromium } = require('playwright');
 
 let fails = 0; const ok = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} ${m}`); if (!c) fails++; };
 const read = f => fs.readFileSync(path.join(REPO, f), 'utf8');
+const CV = /const CACHE_VERSION = '([^']+)'/.exec(read('sw.js'))[1];       // the worker's runtime cache names carry it
 
 /* ---------- A ---------- */
 const man = JSON.parse(read('manifest.webmanifest'));
@@ -37,10 +38,16 @@ ok(man.background_color.toLowerCase() === ground && man.theme_color.toLowerCase(
 const pngInfo = f => { const b = fs.readFileSync(path.join(REPO, f)); return { w: b.readUInt32BE(16), h: b.readUInt32BE(20), colorType: b[25] }; };
 for (const i of man.icons) {
   const f = i.src.replace(/^\//, ''), inf = pngInfo(f), [w, h] = i.sizes.split('x').map(Number);
-  ok(inf.w === w && inf.h === h && inf.colorType === 2, `A4 ${i.src} is ${i.sizes}, RGB (color type ${inf.colorType}), purpose ${i.purpose}`);
+  // a maskable icon is cropped by the OS and must be opaque edge to edge; an "any" icon is the rounded tile, alpha allowed
+  const typeOk = i.purpose === 'maskable' ? inf.colorType === 2 : (inf.colorType === 2 || inf.colorType === 6);
+  ok(inf.w === w && inf.h === h && typeOk, `A4 ${i.src} is ${i.sizes}, color type ${inf.colorType}${i.purpose === 'maskable' ? ' (RGB, opaque)' : ''}, purpose ${i.purpose}`);
 }
 ok(man.icons.some(i => i.purpose === 'maskable') && man.icons.some(i => i.sizes === '192x192') && man.icons.some(i => i.sizes === '512x512' && i.purpose === 'any'), 'A5 192, 512 and a maskable 512');
-const at = pngInfo('icons/apple-touch-icon.png'); ok(at.w === 180 && at.h === 180 && at.colorType === 2, 'A6 apple-touch-icon 180x180, RGB (no transparency)');
+const at = pngInfo('apple-touch-icon.png'); ok(at.w === 180 && at.h === 180 && at.colorType === 2, 'A6 apple-touch-icon 180x180, RGB (no transparency)');
+{ const ico = fs.readFileSync(path.join(REPO, 'favicon.ico')), n = ico.readUInt16LE(4);
+  const sizes = Array.from({ length: n }, (_, i) => ico[6 + 16 * i] || 256).sort((x, y) => x - y);
+  ok(ico.readUInt16LE(2) === 1 && sizes.join() === '16,32,48', `A14 favicon.ico holds 16, 32 and 48 px (${sizes.join(', ')})`);
+  ok(/^<svg\b[^>]*viewBox="0 0 100 100"/.test(read('favicon.svg')), 'A15 favicon.svg is the master, a 100-unit tile'); }
 const toml = read('netlify.toml');
 ok(/for = "\/manifest\.webmanifest"[\s\S]*?Content-Type = "application\/manifest\+json/.test(toml), 'A7 netlify.toml serves the manifest as application/manifest+json');
 ok(/for = "\/sw\.js"[\s\S]*?Cache-Control = "no-cache"/.test(toml), 'A8 /sw.js is served no-cache');
@@ -136,7 +143,7 @@ ok((await page.textContent('#v')) === 'one', 'D6 first visit served from the net
 version = 'two'; await page.goto(`${base}/__probe.html`, { waitUntil: 'load' });
 ok((await page.textContent('#v')) === 'two', 'D7 a new deploy is seen at once: HTML is network-first, not stale while online');
 await settle(400);
-ck = await cacheKeys(); ok((ck['em-pages-v2'] || []).includes('/__probe'), 'D8 the visited page is stored, under its clean path (/__probe.html is /__probe)');
+ck = await cacheKeys(); ok((ck[`em-pages-${CV}`] || []).includes('/__probe'), 'D8 the visited page is stored, under its clean path (/__probe.html is /__probe)');
 await page.goto(`${base}/about.html`, { waitUntil: 'load' }); await settle(400);
 
 // offline
@@ -160,16 +167,16 @@ ck = await cacheKeys(); const all = Object.values(ck).flat();
 ok(!all.some(p => /artist-tracker/.test(p)), 'D14 artist-tracker never stored');
 ok(!all.some(p => /\?/.test(p) && !/source=homescreen/.test(p)), 'D15 no URL with a query string is stored');
 ok(!all.some(p => /\.netlify/.test(p)), 'D16 functions never stored');
-ok((ck['em-pages-v2'] || []).includes('/') && !(ck['em-pages-v2'] || []).some(p => /homescreen/.test(p)), 'D17 the start_url is stored as "/" (one entry, no query)');
+ok((ck[`em-pages-${CV}`] || []).includes('/') && !(ck[`em-pages-${CV}`] || []).some(p => /homescreen/.test(p)), 'D17 the start_url is stored as "/" (one entry, no query)');
 
 // stale-while-revalidate on an asset
 await page.goto(`${base}/__probe.html`, { waitUntil: 'load' }); version = 'a';
 const css = () => page.evaluate(async () => (await (await fetch('/__probe.css')).text())); // fetch() is not an asset destination: passes through
 const link = async () => { await page.evaluate(() => { document.querySelectorAll('link[data-p]').forEach(l => l.remove()); const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/__probe.css'; l.dataset.p = 1; document.head.append(l); return new Promise(r => { l.onload = l.onerror = r; }); }); await settle(300);
-  return page.evaluate(async () => { const c = await caches.open('em-assets-v2'); const r = await c.match('/__probe.css'); return r ? r.text() : null; }); };
+  return page.evaluate(async (cv) => { const c = await caches.open(`em-assets-${cv}`); const r = await c.match('/__probe.css'); return r ? r.text() : null; }, CV); };
 const s1 = await link(); version = 'b'; hits.length = 0;
 await page.evaluate(() => new Promise(r => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/__probe.css'; l.onload = l.onerror = r; document.head.append(l); })); await settle(500);
-const s2 = await page.evaluate(async () => { const c = await caches.open('em-assets-v2'); return (await c.match('/__probe.css')).text(); });
+const s2 = await page.evaluate(async (cv) => { const c = await caches.open(`em-assets-${cv}`); return (await c.match('/__probe.css')).text(); }, CV);
 ok(/a/.test(s1) && /b/.test(s2), `D18 same-origin CSS is stale-while-revalidate (cached "${s1.trim()}", refreshed to "${s2.trim()}")`);
 ok((await css()) === '/* b */', 'D19 fetch()ed data is network-first: online it is the network\'s answer');
 
