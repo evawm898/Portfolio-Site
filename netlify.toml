@@ -34,3 +34,16 @@
   for = "/pwa.js"
   [headers.values]
     Cache-Control = "no-cache"
+
+# /lab was an unlisted sandbox, retired by the IA rulings (docs/ia-rulings.md, ruling 2; archive in docs/lab-archive/).
+[[redirects]]
+  from = "/lab"
+  to = "/workshop"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/lab.html"
+  to = "/workshop"
+  status = 301
+  force = true

@@ -379,6 +379,189 @@ a {
 }
 
 /* ---------------------------------------------------
+   Workshop — the tool cards are note cards with a thumbnail captured from
+   the tool itself (assets/workshop/, 1040 × 650, 16:10), and On the bench
+   is a plain list: ideas with no page yet, so nothing in it is a link.
+--------------------------------------------------- */
+
+/* A lone card in a group keeps its column (the Field Notes rule spans it across both, which
+   would blow its thumbnail up to the full page width). */
+.tool-grid .note-card:last-child:nth-child(odd) {
+  grid-column: auto;
+  border-right: 1px solid var(--line);
+}
+
+.tool-card__thumb {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  margin-bottom: 1.75rem;
+  border: 1px solid var(--line);
+  background: var(--black-raised);
+}
+
+.bench-intro {
+  padding: 2rem 6vw 0;
+  font-size: 13px;
+  line-height: 1.7;
+  color: var(--ink-dim);
+}
+
+.bench-list {
+  list-style: none;
+  margin: 0;
+  padding: 1.25rem 6vw 4rem;
+  max-width: 46rem;
+}
+
+.bench-list li {
+  padding: 0.85rem 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--color-ink-2);
+}
+
+.bench-list li:last-child {
+  border-bottom: none;
+}
+
+/* ---------------------------------------------------
+   About. The photo and the two galleries are written by
+   tools/build-about.mjs from assets/about/ and are absent when those
+   folders hold no images, so every rule here must read cleanly with or
+   without them (docs/ia-build-plan.md, "Adding photos to About").
+--------------------------------------------------- */
+
+.hero--short {
+  min-height: 0;
+  padding-top: 8vw;
+  padding-bottom: 4vw;
+}
+
+.about {
+  padding: 0 6vw 2rem;
+}
+
+.about__section {
+  max-width: 46rem;
+  padding: 3rem 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.about__section:last-child {
+  border-bottom: none;
+}
+
+.about__section--wide {
+  max-width: none;
+}
+
+.about__bio p {
+  font-size: 15px;
+  line-height: 1.85;
+  color: var(--color-ink-2);
+}
+
+.about__bio p + p {
+  margin-top: 1.25rem;
+}
+
+.about__label {
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--color-petrol);
+  margin-bottom: 1.5rem;
+}
+
+.about__path,
+.about__contact {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.about__path li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  padding: 0.7rem 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink);
+}
+
+.about__path li span:last-child {
+  color: var(--ink-dim);
+}
+
+.about__path .dot {
+  color: var(--color-faint);
+}
+
+.about__contact li + li {
+  margin-top: 0.4rem;
+}
+
+.about__contact a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  font-size: 13px;
+  color: var(--ink-dim);
+  border-bottom: 1px solid transparent;
+}
+
+.about__contact a:hover {
+  color: var(--petrol-bright);
+  border-bottom-color: var(--petrol-bright);
+}
+
+.about__gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 1.25rem;
+  max-width: none;
+}
+
+.about__strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1rem;
+}
+
+.about__figure {
+  margin: 0;
+}
+
+.about__figure img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+}
+
+.about__figure figcaption {
+  margin-top: 0.6rem;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-dim);
+}
+
+@media (max-width: 600px) {
+  .about__strip { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (pointer: coarse) {
+  .about__contact a { min-height: 44px; }
+}
+
+/* ---------------------------------------------------
    Footer
 --------------------------------------------------- */
 
@@ -420,6 +603,11 @@ a {
 
 .footer__link--muted {
   color: var(--ink-faint);
+}
+
+/* Notebook: an unlisted page, reached only from here. Same weight as the other footer links. */
+.footer__link--notebook {
+  margin-right: 1.25rem;
 }
 
 /* ---------------------------------------------------

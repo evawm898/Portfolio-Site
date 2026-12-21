@@ -93,6 +93,21 @@ a { color: var(--ink); text-decoration: none; }
 
 .site-nav__link:hover::after { transform: scaleX(1); }
 
+/* Touch screens: the nav links are at least 44 px tall, as on every page that loads styles.css (its "shared
+   chrome" rule; the mobile gate's M3). Padding, not bigger type: the desktop page does not change. */
+@media (pointer: coarse) {
+  .site-nav { row-gap: 0; }
+  .site-nav__link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    min-width: 44px;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+}
+
 .cd-header {
   padding: 6vw 6vw 3.5vw;
   border-bottom: 1px solid var(--line);

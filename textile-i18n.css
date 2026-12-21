@@ -16,7 +16,7 @@
 .site-nav__lang [aria-current] { color: var(--ink); }
 
 /* A link that leaves the translation for an English-only page says so. */
-.lang-mark { font-family: var(--mono); font-size: 0.8em; letter-spacing: 0.06em; color: var(--ink-dim); white-space: nowrap; }
+.lang-mark { font-family: var(--mono); font-size: max(0.8em, 10px); letter-spacing: 0.06em; color: var(--ink-dim); white-space: nowrap; }
 
 /* ---- Simplified Chinese ----
    The Latin faces stay first, so numerals, units and codes (75D/72F, dtex, FDY) keep the look of

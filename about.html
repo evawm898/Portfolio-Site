@@ -26,16 +26,44 @@
 
 <nav class="site-nav">
   <a href="index.html" class="site-nav__link">Work</a>
-  <a href="about.html" class="site-nav__link is-active">About</a>
   <a href="field-notes.html" class="site-nav__link">Field Notes</a>
+  <a href="workshop.html" class="site-nav__link">Workshop</a>
+  <a href="about.html" class="site-nav__link is-active">About</a>
 </nav>
 
-<header class="hero">
+<header class="hero hero--short">
   <div class="hero__index">EM / 002</div>
   <h1 class="hero__name">About</h1>
   <img class="hero__portrait" src="assets/about/eva-maskalenko-headshot-800.webp" width="800" height="800" alt="Eva Maskalenko, black-and-white portrait">
-  <p class="hero__statement">More soon.</p>
 </header>
+
+<main class="about">
+  <section class="about__section about__bio" aria-label="Bio">
+    <p>I grew up between Santa Fe, New Mexico and New Hampshire, came to Boston at eighteen for fashion design, and got into wearable tech through costume design rather than engineering. Since then I've worked on smart textiles and sensor integration at Flex in Boston and Austin, on gloves at Meta Reality Labs in Seattle, and now on materials at WHOOP.</p>
+    <p>At home, most of my time goes to my three black cats and whatever I'm making that week. Lately that's chess sets, cat portraits, and the tools on this site. The through line, at work and at home, is pairing technology with art until the result is better than either half.</p>
+  </section>
+
+  <section class="about__section" aria-labelledby="path-heading">
+    <h2 id="path-heading" class="about__label">Path</h2>
+    <ul class="about__path">
+      <li><span>Fashion design</span><span class="dot">&mdash;</span><span>Boston</span></li>
+      <li><span>Flex, innovation team</span><span class="dot">&mdash;</span><span>Boston &amp; Austin</span></li>
+      <li><span>Meta Reality Labs</span><span class="dot">&mdash;</span><span>Seattle</span></li>
+      <li><span>WHOOP, Senior Materials Manager</span><span class="dot">&mdash;</span><span>Boston</span></li>
+    </ul>
+  </section>
+
+<!-- about:galleries — written by tools/build-about.mjs from assets/about/objects/ and assets/about/paintings/; empty when they hold no images -->
+<!-- /about:galleries -->
+
+  <section class="about__section" aria-labelledby="contact-heading">
+    <h2 id="contact-heading" class="about__label">Contact</h2>
+    <ul class="about__contact">
+      <li><a href="mailto:ewmaskalenko@gmail.com">ewmaskalenko@gmail.com</a></li>
+      <li><a href="https://www.linkedin.com/in/eva-maskalenko-91a99113a/" target="_blank" rel="noopener">LinkedIn</a></li>
+    </ul>
+  </section>
+</main>
 
 <footer class="footer">
   <div class="footer__rule"></div>
@@ -50,6 +78,7 @@
     </div>
     <div class="footer__block">
       <span class="footer__label">&nbsp;</span>
+      <a href="notebook.html" class="footer__link footer__link--notebook">Notebook</a>
       <span class="footer__link footer__link--muted">&copy; 2026 Eva Maskalenko</span>
     </div>
   </div>

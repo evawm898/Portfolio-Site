@@ -1,12 +1,32 @@
 # Site structure — rulings sheet
 
-Dec 20, 2026. **A proposal: nothing on the site has changed.** The evidence behind every row (titles, inbound links,
-edit dates, maturity) is in `docs/ia-audit.md`. Answer the twelve questions at the bottom, by number, with one word
-each. Rows that carry no question are my recommendation, and stand unless you say otherwise. Rows with a question number are
-the NEEDS EVA bucket.
+Dec 20, 2026. **Ruled and built the same day (next section).** The evidence behind every row (titles, inbound links,
+edit dates, maturity) is in `docs/ia-audit.md`. The twelve questions at the bottom were answered as below; rows that
+carry no question stood as recommended.
 
 **Visibility** means: **public** (indexed, reachable from the nav or a section page), **notebook** (unlisted, reached
 only from one footer link), **hidden** (noindex, linked from nothing, reached by URL; this is where every tool is today).
+
+## Rulings (Eva, Dec 20) — final, and built
+
+Answered by number: **1 workshop · 2 yes · 3 no · 4 no · 5 yes · 6 workshop · 7 yes · 8 no · 9 yes · 10 no ·
+11 generative · 12 yes** (the bio is Eva's own text, in `about.html`). Every row below without a question stands as
+recommended. Where a ruling and the table disagree, the ruling wins. Built by the IA build (`docs/ia-build-plan.md`).
+
+| # | Ruling | What was built |
+|---|---|---|
+| 1 | **Workshop** | `workshop.html`, in the nav on every page that carries it (zh: 工坊). |
+| 2 | Retire `/lab`: **yes** | `lab.html` deleted; `/lab` and `/lab.html` 301 to `/workshop`; whole page archived in `docs/lab-archive/`. Its two unique components are on the Workshop's On the bench list. The archive found a **third** unique component the audit missed (the Venn diagram); it is preserved there too. |
+| 3 | Show Flower: **no** | Flower and its saved gallery stay hidden. |
+| 4 | Show the dress project: **no** | Dress, Skirt and Shape Editor stay hidden. |
+| 5 | No. 04 off the index: **yes** | Removed from `field-notes.html`, noindexed; the Previous/Next chain now runs 03 → 05. Nothing renumbered. |
+| 6 | Knit Lab: **workshop** | Its title, eyebrow and back links say Workshop; hidden. |
+| 7 | Lift noindex on part 00 and the study: **yes** | Both public. |
+| 8 | Gauge reader public: **no** | Hidden. |
+| 9 | noindex the artist tracker: **yes** | Added; the password gate is untouched. |
+| 10 | Chess-set photos now: **no** | About's Objects section appears only once photos are added (see the build plan). |
+| 11 | **generative** | Cage, Lantern and Tile under Generative art. |
+| 12 | Bio: **yes** | Eva's final text, on `about.html`. |
 
 ## The proposed structure
 
