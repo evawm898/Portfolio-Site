@@ -13015,8 +13015,8 @@ Hidden page (`smart-textiles-bench.html`, `.css`, `.js`, `-physics.js`, `-target
 missions, every formula, every number with its source (`docs/smart-textiles-bench-sources.md`) and the "Eva to verify" lists.
 Phase 1 (Dec 18, ruled Dec 19: name, unlinked, probe colours and the eight numbers all stand) built the virtual multimeter and
 Mission 01, the heated glove panel. Phase 2 (Dec 21) builds missions 02–06 (find the break, a stretch sensor, electrodes on a
-sweaty arm, thirty washes, an LED in thread), the "Ohms to megohms" rounds and the spaced-return twists; it STOPPED for Eva's
-ruling on §8.2 and §9.2.
+sweaty arm, thirty washes, an LED in thread), the "Ohms to megohms" rounds and the spaced-return twists; ruled Dec 21: its
+numbers (§8.2) and decisions (§9.2) all stand as built.
 - `smart-textiles-bench-physics.js` is pure and the one owner of the solver and the meter: a nodal solver (one 0 V reference
   per connected piece — a ground leak skewed MΩ readings and faked voltages on floating nodes), the meter put INTO the
   circuit per mode (10 MΩ, 1.8 Ω mA shunt, 0.02 Ω 10 A jack whatever the dial says, a constant test current on Ω), the heater

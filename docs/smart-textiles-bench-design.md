@@ -6,7 +6,7 @@ untouched). It lives at `/smart-textiles-bench.html` (`noindex`, not yet linked 
 **Phase 1 shipped** this doc, a virtual multimeter, meter practice on four bench targets, and Mission 1, the heated
 glove panel (Eva's rulings of Dec 19 are recorded in §0, §8 and §9). **Phase 2 (Dec 21) builds missions 02–06, the
 "Ohms to megohms" magnitude rounds and the spaced-return twists.** Atoms up stays a choice inside missions; nothing
-else here is still unbuilt. Phase 2 stops for Eva's ruling on the new numbers (§8.2) and decisions (§9.2).
+else here is still unbuilt. **RULED (Eva, Dec 21): phase 2's numbers (§8.2) and decisions (§9.2) stand as built.**
 
 - Files: `smart-textiles-bench.html` / `.css` / `.js`, plus `smart-textiles-bench-physics.js` (pure: solver,
   meter, heater, scheduling), `smart-textiles-bench-targets.js` (what the probes touch) and
@@ -553,9 +553,10 @@ Also:
    it). Bare parallel lines of stainless pass the sweat check (neighbours at equal voltage).
 8. **Stainless yarn stable through washing** (Mission 05; only weak support found).
 
-### 8.2 Phase 2 (open)
+### 8.2 Phase 2 (ruled)
 
-None of these is measured; each decides which builds pass. A measured source would replace any of them.
+**RULED (Eva, Dec 21): all nine stand as built.** None of them is measured, and each decides which builds pass, so a
+measured source would still replace any of them.
 
 1. **Carbon interlock's 9 % hysteresis** (MODEL). The only passing stretch builds rest on it: jersey (14 %) and rib
    (16 %) fail.
@@ -586,6 +587,8 @@ None of these is measured; each decides which builds pass. A measured source wou
    the thermal model in item 2 of §8.
 
 ### 9.2 Phase 2
+
+**RULED (Eva, Dec 21): all seven stand as built.**
 
 1. **Unlocks.** A mission opens once the one before has passed, or after three tries at it, so a stuck player is
    never locked out. `?m=` opens any mission directly.
