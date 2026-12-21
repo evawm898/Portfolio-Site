@@ -4,20 +4,22 @@
      npm i --no-save --prefix <scratch dir> @resvg/resvg-js@2.6.2
      NODE_PATH=<scratch dir>/node_modules node tools/pwa/make-icons.mjs
 
-   The master is /favicon.svg (the pinned butterfly mark on a rounded #060707 tile). Everything else is RENDERED from it
-   by resvg — the mark is never redrawn, restyled or recoloured here:
+   /favicon.svg is the TAB icon: transparent, edge-to-edge, and it switches colours with prefers-color-scheme (an SVG can;
+   an ICO/PNG cannot). Everything else is RENDERED by resvg from tools/icon-tile-master.svg, the same mark tight on a
+   rounded #060707 tile (viewBox 117.24 square, rx 21.10) — the mark is never redrawn, restyled or recoloured here:
 
      /favicon.ico            16, 32, 48 px, the tile as drawn (PNG entries inside the ICO, transparent corners)
      /icon-192.png           the tile as drawn, RGBA (transparent outside the rounded corners)
      /icon-512.png           the tile as drawn, RGBA
      /apple-touch-icon.png   180 px, the tile flattened onto its own #060707 (RGB, no alpha): iOS draws transparency as
                              black and rounds the icon itself, so the corners carry the tile colour
-     /icon-maskable-512.png  full-bleed #060707 square (no corner radius), RGB; the mark's outer group is rescaled about
-                             the centre so every point of the mark lies inside the central 80% safe circle (radius 40 of
-                             100), with MASK_MARGIN of room. The scale is measured from the master's own path points.
+     /icon-maskable-512.png  full-bleed #060707 square (no corner radius), RGB; the tile's mark (everything but the rounded
+                             rect) is placed on a larger square canvas so every point of it lies inside the central 80%
+                             safe circle (radius 40 of 100), with MASK_MARGIN of room. The scale is measured from the
+                             master's own path points (stroke halos included).
      docs/pwa-icons-preview.png   a sheet of every output, for looking at before committing
 
-   Re-run after any change to /favicon.svg, then run tools/pwa/build-offline-manifest.mjs (the files are listed there). */
+   Re-run after any change to tools/icon-tile-master.svg, then run tools/pwa/build-offline-manifest.mjs (the files are listed there). */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -30,12 +32,11 @@ const { Resvg } = require('@resvg/resvg-js');
 const GROUND = '#060707';
 const MASK_SAFE_R = 40;           // the maskable safe zone: a circle of 80% diameter about the centre
 const MASK_MARGIN = 1.5;          // room left inside it, in the 100-unit tile
-const master = fs.readFileSync(path.join(REPO, 'favicon.svg'), 'utf8');
-
-const OUTER = 'translate(8 8) scale(0.84)';
-const GROUPS = [...master.matchAll(/<g transform="translate\(([-\d.]+) ([-\d.]+)\) scale\(([-\d.]+)\)">/g)];
-if (GROUPS.length !== 2 || GROUPS[0][0] !== `<g transform="${OUTER}">`) throw new Error('favicon.svg: the two group transforms are not where this tool expects them');
-const INNER = GROUPS[1];               // the mark's own placement inside the outer group's 100-unit frame
+const master = fs.readFileSync(path.join(REPO, 'tools', 'icon-tile-master.svg'), 'utf8');
+const VB = /^<svg\b[^>]*viewBox="([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+)"[^>]*>/.exec(master);
+const TILE = /<rect [^>]*rx="[\d.]+"[^>]*\/>/.exec(master);
+if (!VB || !TILE) throw new Error('icon-tile-master.svg: the viewBox or the rounded rect is not where this tool expects it');
+const MARK = master.slice(TILE.index + TILE[0].length, master.lastIndexOf('</svg>'));   // everything drawn over the tile
 
 /* ---------- render ---------- */
 function render(svg, size, background) {
@@ -48,23 +49,19 @@ function flattenToRgb(png) {
   return PNG.encodeRgb(PNG.decodeRgba(png));
 }
 
-/* ---------- the maskable scale: the farthest point of the mark from the tile centre ---------- */
-function markRadius() {
-  const [itx, ity, isc] = INNER.slice(1).map(Number);
+/* ---------- the maskable scale: the farthest point of the mark from the centre of its own bounding box ---------- */
+function markExtent() {
   const pts = [];
-  for (const m of master.matchAll(/<path d="([^"]+)"([^>]*)>/g)) {
+  for (const m of MARK.matchAll(/<path d="([^"]+)"([^>]*)>/g)) {
     const d = m[1], stroke = /stroke-width="([\d.]+)"/.exec(m[2]); const half = stroke ? Number(stroke[1]) / 2 : 0;
     const arc = /^M([-\d.]+) ([-\d.]+)a([\d.]+) /.exec(d);
-    if (arc) { const r = Number(arc[3]); const cx = Number(arc[1]) + r, cy = Number(arc[2]); pts.push({ x: cx, y: cy, pad: r + half }); continue; }
+    if (arc) { const r = Number(arc[3]); pts.push({ x: Number(arc[1]) + r, y: Number(arc[2]), pad: r + half }); continue; }
     for (const p of d.matchAll(/[ML]([-\d.]+) ([-\d.]+)/g)) pts.push({ x: Number(p[1]), y: Number(p[2]), pad: half });
   }
-  // inner group -> the outer group's own frame (100 units, before the outer translate/scale)
-  let max = 0;
-  for (const p of pts) {
-    const x = itx + isc * p.x, y = ity + isc * p.y, pad = isc * p.pad;
-    max = Math.max(max, Math.hypot(x - 50, y - 50) + pad);
-  }
-  return max;                      // in the outer group's frame; drawn at scale k about (50, 50) it is k * max
+  const x0 = Math.min(...pts.map(p => p.x - p.pad)), x1 = Math.max(...pts.map(p => p.x + p.pad));
+  const y0 = Math.min(...pts.map(p => p.y - p.pad)), y1 = Math.max(...pts.map(p => p.y + p.pad));
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  return { cx, cy, R: Math.max(...pts.map(p => Math.hypot(p.x - cx, p.y - cy) + p.pad)) };
 }
 
 /* ---------- ICO (PNG entries) ---------- */
@@ -118,12 +115,12 @@ write('icon-192.png', render(master, 192));
 write('icon-512.png', render(master, 512));
 write('apple-touch-icon.png', flattenToRgb(render(master, 180, GROUND)));
 
-const R = markRadius(), k = (MASK_SAFE_R - MASK_MARGIN) / R, t = 50 - 50 * k;
-const maskSvg = master.replace('<rect width="100" height="100" rx="22" fill="#060707"/>', `<rect width="100" height="100" fill="${GROUND}"/>`)
-  .replace(`<g transform="${OUTER}">`, `<g transform="translate(${t.toFixed(4)} ${t.toFixed(4)}) scale(${k.toFixed(6)})">`);
-if (maskSvg === master || /rx="22"/.test(maskSvg)) throw new Error('maskable: the tile was not rewritten');
+const { cx, cy, R } = markExtent();
+const side = R / ((MASK_SAFE_R - MASK_MARGIN) / 100);          // the square canvas whose safe circle just holds the mark
+const maskSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${(cx - side / 2).toFixed(4)} ${(cy - side / 2).toFixed(4)} ${side.toFixed(4)} ${side.toFixed(4)}">`
+  + `<rect x="${(cx - side / 2).toFixed(4)}" y="${(cy - side / 2).toFixed(4)}" width="${side.toFixed(4)}" height="${side.toFixed(4)}" fill="${GROUND}"/>${MARK}</svg>`;
 write('icon-maskable-512.png', flattenToRgb(render(maskSvg, 512, GROUND)));
-console.log(`maskable: the mark's farthest point is ${R.toFixed(2)} units from the centre of the outer group's frame; drawn at scale ${k.toFixed(4)} it reaches ${(k * R).toFixed(2)} (safe zone ${MASK_SAFE_R}); in the master tile it reaches ${(0.84 * R).toFixed(2)}`);
+console.log(`maskable: the mark's farthest point is ${R.toFixed(2)} units from its centre; the canvas is ${side.toFixed(2)} units, so it reaches ${(100 * R / side).toFixed(1)}% of it (safe zone ${MASK_SAFE_R}%)`);
 
 /* ---------- preview sheet ---------- */
 const uri = rel => 'data:image/png;base64,' + fs.readFileSync(path.join(REPO, rel)).toString('base64');
