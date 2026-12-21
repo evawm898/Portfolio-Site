@@ -27,7 +27,7 @@ Branch: `claude/beautiful-shannon-cqlpyo`. Base: `main` at `c313643`.
 - [x] 4. manifests -> root icons; sw.js CACHE_VERSION bump + FALLBACK_CORE paths
 - [x] 5. verify-pwa updated; old icons deleted; offline-manifest rebuilt; docs/CLAUDE.md pointers updated
 - [x] 6. checks: apply-head --check, verify-pwa, verify-offline, build-offline-manifest --check, site-palette, head-only diff
-- [ ] 7. PR, deploy preview 200s + tab spot checks, merge
+- [x] 7. PR #665; CI green on f77c315 (74 checks); preview is behind Netlify login, so the 200s and tab checks ran on a local server and are re-run on production after the merge; merged main (#666) in, offline manifest regenerated
 
 ## Log
 - resvg-js 2.6.2 from a scratch dir. Maskable: the mark's farthest point is 44.40 units from the centre of the outer

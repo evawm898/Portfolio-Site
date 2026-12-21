@@ -1,12 +1,14 @@
 {
   "generated": "tools/pwa/build-offline-manifest.mjs — do not edit by hand",
-  "version": "5d2efe4be8db",
-  "core": { "bytes": 613938, "entries": [
+  "version": "4e9f457fef4d",
+  "core": { "bytes": 641896, "entries": [
     {"url":"/","hash":"c8fbe3fe6a439bec","bytes":5669,"type":"page","title":"Eva Maskalenko — Wearable Tech & Materials Design","file":"index.html"},
-    {"url":"/about","hash":"4d9b486c0793eeb8","bytes":2474,"type":"page","title":"About — Eva Maskalenko","file":"about.html"},
+    {"url":"/about","hash":"1a380f95e4c5fb37","bytes":2670,"type":"page","title":"About — Eva Maskalenko","file":"about.html"},
     {"url":"/field-notes","hash":"88ecd37833ad7923","bytes":8577,"type":"page","title":"Field Notes — Eva Maskalenko","file":"field-notes.html"},
     {"url":"/offline","hash":"33c6e8d2c870100c","bytes":5192,"type":"page","title":"Offline — Eva Maskalenko","file":"offline.html"},
+    {"url":"/about.css","hash":"4d5c14a5b8fa4cdb","bytes":1562,"type":"asset"},
     {"url":"/apple-touch-icon.png","hash":"9c8714f0b7674ccb","bytes":2064,"type":"asset"},
+    {"url":"/assets/about/eva-maskalenko-headshot-800.webp","hash":"17ff1f5e3e58609c","bytes":26200,"type":"asset"},
     {"url":"/assets/fonts/hand/fraunces-latin-opsz-normal.woff2","hash":"7234ed860a9cc830","bytes":67304,"type":"asset"},
     {"url":"/assets/fonts/hand/hand-fonts.css","hash":"a8730db9477eacaa","bytes":1201,"type":"asset"},
     {"url":"/assets/fonts/hand/ibm-plex-mono-latin-400-normal.woff2","hash":"08949f728dc52d52","bytes":14708,"type":"asset"},
