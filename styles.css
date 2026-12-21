@@ -459,18 +459,6 @@ a {
   max-width: none;
 }
 
-.about__photo {
-  margin: 3rem 0 0;
-}
-
-.about__photo img {
-  display: block;
-  width: 100%;
-  max-width: 26rem;
-  height: auto;
-  border: 1px solid var(--line);
-}
-
 .about__bio p {
   font-size: 15px;
   line-height: 1.85;

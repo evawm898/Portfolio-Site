@@ -34,15 +34,19 @@ here and closed as superseded.
 
 ## Adding photos to About
 
-About's photo and its two galleries are static HTML written by a script, not looked up by the page (the site has no
+About's two galleries are static HTML written by a script, not looked up by the page (the site has no
 build step, and a missing image would be a 404 the palette gate fails on). With no images in the folders, About shows
 the bio, the path and contact, and nothing else: no heading, no empty grid, no placeholder.
 
 | What | Where | Name | Size |
 |---|---|---|---|
-| The photo at the top | `assets/about/` | exactly `eva.jpg` (or `eva.png` / `eva.webp`) | portrait, about 1200 × 1500 px, under 400 KB |
 | Objects (the chess sets) | `assets/about/objects/` | anything; shown in filename order, so `01-walnut.jpg`, `02-acrylic.jpg` … | 1600 px on the long edge, JPEG quality ~80, under 400 KB each |
 | Off the clock (the cat paintings) | `assets/about/paintings/` | anything; the **first four** by filename are shown | 1000–1400 px on the long edge, under 300 KB each |
+
+The portrait at the top is already in place: Eva added it in #666 (`assets/about/eva-maskalenko-headshot-800.webp`, styled
+by `about.css`), and it is plain HTML in the hero, not written by the script. This build's empty `eva.jpg` slot was
+retired when the two met, so the page cannot show two photos. To change the portrait, replace that file (same name,
+square) and run the offline manifest command below.
 
 JPEG, PNG and WebP all work. Width and height are read from the file, so any shape is fine.
 

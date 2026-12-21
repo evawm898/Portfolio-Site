@@ -1,14 +1,13 @@
 #!/usr/bin/env node
-/* build-about.mjs — write About's photo and its two galleries from the images in assets/about/.
+/* build-about.mjs — write About's two galleries from the images in assets/about/.
 
      node tools/build-about.mjs           write about.html
      node tools/build-about.mjs --check   exit 1 if about.html does not match the folders (CI: site-structure.yml)
 
    The site has no build step and no server listing, and a missing image is a 404 the palette gate fails on, so the
-   page cannot look for photos itself. This script looks instead, and writes static markup between two marker pairs
+   page cannot look for photos itself. This script looks instead, and writes static markup between one marker pair
    in about.html. A folder with no images writes nothing at all: no heading, no empty grid, no placeholder.
 
-     assets/about/eva.jpg                    the photo at the top (also .jpeg / .png / .webp)
      assets/about/objects/*.jpg              Objects: every image, in filename order
      assets/about/paintings/*.jpg            Off the clock: the first four, in filename order
      assets/about/<folder>/captions.txt      optional, one line per image:  filename.jpg | Caption text
@@ -16,6 +15,8 @@
    An image with no caption line gets a plain alt text ("Laser-cut chess set", "Cat painting") and no caption.
    Width and height are read from the file itself, so the page does not jump while images load.
    After adding images, also run `node tools/pwa/build-offline-manifest.mjs` (its CI check fails otherwise).
+   The portrait in the hero (assets/about/eva-maskalenko-headshot-800.webp, styled by about.css) is static markup,
+   added by hand in #666; this script does not touch it.
    How Eva adds photos: docs/ia-build-plan.md, "Adding photos to About". */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -78,12 +79,6 @@ const figure = (im, alt) => `      <figure class="about__figure">
       </figure>`;
 
 export function render() {
-  const photoFile = ['eva.jpg', 'eva.jpeg', 'eva.png', 'eva.webp'].find((f) => fs.existsSync(path.join(DIR, f)));
-  const photo = photoFile
-    ? `  <figure class="about__photo">
-    <img src="/assets/about/${photoFile}"${sizeAttrs(imageSize(fs.readFileSync(path.join(DIR, photoFile))))} alt="Eva Maskalenko">
-  </figure>
-` : '';
   const objects = images('objects'), paintings = images('paintings').slice(0, MAX_PAINTINGS);
   let galleries = '';
   if (objects.length) galleries += `  <section class="about__section about__section--wide" aria-labelledby="objects-heading">
@@ -100,7 +95,7 @@ ${paintings.map((im) => figure(im, 'Cat painting')).join('\n')}
     </div>
   </section>
 `;
-  return { photo, galleries, counts: { photo: photoFile ? 1 : 0, objects: objects.length, paintings: paintings.length } };
+  return { galleries, counts: { objects: objects.length, paintings: paintings.length } };
 }
 
 function splice(html, name, body) {
@@ -110,10 +105,10 @@ function splice(html, name, body) {
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
-  const { photo, galleries, counts } = render();
+  const { galleries, counts } = render();
   const was = fs.readFileSync(PAGE, 'utf8');
-  const now = splice(splice(was, 'photo', photo), 'galleries', galleries);
-  const what = `photo ${counts.photo} · objects ${counts.objects} · paintings ${counts.paintings}`;
+  const now = splice(was, 'galleries', galleries);
+  const what = `objects ${counts.objects} · paintings ${counts.paintings}`;
   if (process.argv.includes('--check')) {
     if (now !== was) { console.error(`FAIL about.html does not match assets/about/ (${what}) — run: node tools/build-about.mjs`); process.exit(1); }
     console.log(`ok about.html matches assets/about/ (${what})`);
