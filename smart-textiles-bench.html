@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="EM">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#060707">
+<title>Smart Textiles: The Bench — Field Notes — Eva Maskalenko</title>
+<meta name="description" content="A test-bench game for Field Notes No. 09, Smart Textiles: a virtual multimeter you can drag onto fabric, thread, a power bank, an LED circuit or your own hands, and missions where you pick the materials and the bench shows why your design works or fails.">
+<meta name="robots" content="noindex">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="textile-101.css">
+<link rel="stylesheet" href="smart-textiles.css">
+<link rel="stylesheet" href="smart-textiles-bench.css">
+<script src="/pwa.js" defer></script>
+</head>
+<body id="top">
+
+<nav class="site-nav">
+  <a href="index.html" class="site-nav__link">Work</a>
+  <a href="about.html" class="site-nav__link">About</a>
+  <a href="field-notes.html" class="site-nav__link is-active">Field Notes</a>
+</nav>
+
+<header class="project-header">
+  <a href="smart-textiles.html" class="project-header__back">&larr; Smart Textiles</a>
+  <div class="project-header__index">No. 09 &middot; Bench</div>
+</header>
+
+<main id="smart">
+  <div class="project__hero sb-hero">
+    <div class="project__tag"><span class="project__year">Field Notes &middot; A game</span></div>
+    <h1 class="project__title">The Bench</h1>
+    <p class="project__lede">Pick the materials, put the meter on it, run it, and see why it works or fails.</p>
+    <p class="st-lede-sub">Start with the meter: drag the probes onto things and see what it says. Then the missions: a heated glove, a broken sensor to find, a stretch sensor, electrodes on a sweaty arm, a trace that survives the wash and an LED sewn in thread. Each has to pass the bench. The physics is <a href="smart-textiles.html">No. 09</a>; why anything conducts is <a href="smart-textiles-atoms.html">part 00</a>.</p>
+    <ol class="sb-map" data-map aria-label="Missions"></ol>
+  </div>
+
+  <section class="sb-play" aria-labelledby="sb-title">
+    <h2 class="sb-title" id="sb-title" data-title>Meter practice</h2>
+
+    <div class="sb-practice" data-practice>
+      <div class="sb-row sb-row--tabs" role="tablist" aria-label="What's on the bench" data-ttabs></div>
+      <div data-tasks></div>
+    </div>
+
+    <div class="sb-missionpanel" data-mission hidden>
+      <div class="sb-brief" data-brief></div>
+      <div data-designwrap><div class="sb-design" data-design></div></div>
+    </div>
+
+    <div class="sb-scalewrap" data-scalegame hidden></div>
+
+    <div class="sb-rig-host" data-rig></div>
+
+    <div class="sb-breakpanel" data-break hidden></div>
+
+    <div class="sb-runpanel" data-runwrap hidden>
+      <div data-runpanel></div>
+    </div>
+  </section>
+
+  <section class="sb-journal-wrap" aria-labelledby="sb-journal-h">
+    <h2 class="sb-title" id="sb-journal-h">Bench journal</h2>
+    <div data-journal></div>
+    <button type="button" class="sb-btn" data-reset>Clear progress</button>
+  </section>
+
+  <p class="sb-flash" data-flash hidden role="status"></p>
+</main>
+
+<script type="module" src="smart-textiles-bench.js"></script>
+</body>
+</html>
