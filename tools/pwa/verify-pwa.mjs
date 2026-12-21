@@ -47,7 +47,7 @@ const at = pngInfo('apple-touch-icon.png'); ok(at.w === 180 && at.h === 180 && a
 { const ico = fs.readFileSync(path.join(REPO, 'favicon.ico')), n = ico.readUInt16LE(4);
   const sizes = Array.from({ length: n }, (_, i) => ico[6 + 16 * i] || 256).sort((x, y) => x - y);
   ok(ico.readUInt16LE(2) === 1 && sizes.join() === '16,32,48', `A14 favicon.ico holds 16, 32 and 48 px (${sizes.join(', ')})`);
-  ok(/^<svg\b[^>]*viewBox="0 0 100 100"/.test(read('favicon.svg')), 'A15 favicon.svg is the master, a 100-unit tile'); }
+  ok(/^<svg\b[^>]*viewBox="-53.67 -62.45 106.77 106.77"/.test(read('favicon.svg')) && /prefers-color-scheme:dark/.test(read('favicon.svg')) && !/<rect\b/.test(read('favicon.svg')), 'A15 favicon.svg is the tab icon: transparent, tight viewBox, light/dark colours');  }
 const toml = read('netlify.toml');
 ok(/for = "\/manifest\.webmanifest"[\s\S]*?Content-Type = "application\/manifest\+json/.test(toml), 'A7 netlify.toml serves the manifest as application/manifest+json');
 ok(/for = "\/sw\.js"[\s\S]*?Cache-Control = "no-cache"/.test(toml), 'A8 /sw.js is served no-cache');
