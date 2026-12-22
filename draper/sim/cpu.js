@@ -74,7 +74,7 @@ export class CpuCloth {
       if (w[i] === 0) for (let k = 0; k < 3; k++) dx[a + k] = this.move ? this.move[a + k] * h : 0; else for (let k = 0; k < 3; k++) dx[a + k] = h * v[a + k];
     }
     this.linear(); this.triangles();
-    if (this.collider || this.self) { this.b0.set(b); this.pre0.set(this.pre); if (this.collider) { this.sample(); this.choose(false); } if (this.self) { this.self.start(this.x, dx); this.self.choose(dx, false); } this.contacts(h); }
+    if (this.collider || this.self) { this.b0.set(b); this.pre0.set(this.pre); if (this.collider) { this.sample(); this.choose(false); } if (this.self) { this.self.start(this.x, dx); this.self.choose(dx, false, this.b0, this.pre0); } this.contacts(h); }
     this.invert();
   }
 

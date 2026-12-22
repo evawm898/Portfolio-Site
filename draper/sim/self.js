@@ -27,6 +27,8 @@ export const SELF = { gap: 2e-3,            // m: layers begin to push at this d
   least: 5e-4,                              // m: and the guard keeps them this far apart, or at half of what they had
   rise: 5e-4,                               // m: a squeezed pair opens at most this much in one substep, so nothing springs
   push: 8e5,                                // N/m per m²: how hard a layer is to squeeze, as cloth on a thickness gauge
+  cushion: 1,                               // and how much harder while it is being squeezed, as a share of that: takes the bounce out, changes nothing at rest
+  near: 2e-4,                               // m past the gap at which layers count as touching if they are being pressed together
   give: 5e-6,                               // m of slip in one substep before friction between layers is fully developed
   pad: 1e-3, ahead: 2 };                    // m a point may stray from its expected path, and how many substeps ahead that path goes
 const { max, min, sqrt } = Math;
@@ -99,13 +101,17 @@ export class SelfContact {
     this.stats.near = F.n;
   }
   start(x, dx) { if (this.age < 0) this.find(x, dx); this.measure(x, dx); }
-  /* Which of them press, given the step as it stands, and how hard: friction follows from that. Returns how many. */
-  choose(dx, solved) {
-    const { F } = this; let count = 0;
+  /* Which of them press, given the step as it stands, and how hard: friction follows from that. Returns how many. Before the
+     first solve the step only carries the last speed on, so layers a hair apart are also judged by the forces on them (b, pre:
+     the step's right side and diagonal blocks, without contact), as cpu.js judges a point near the body. Going by speed
+     alone, a pair that has come to rest is let go in one substep and caught in the next, for ever. */
+  choose(dx, solved, b = null, pre = null) {
+    const { F } = this; let count = 0; const pressed = (w, i, nx, ny, nz) => { if (w === 0) return 0; const o = 2 * i, stiff = nx * nx * pre[o] + ny * ny * pre[o + 3] + nz * nz * pre[o + 5] + 2 * (nx * ny * pre[o + 1] + nx * nz * pre[o + 2] + ny * nz * pre[o + 4]); return (w * (nx * b[i] + ny * b[i + 1] + nz * b[i + 2])) / stiff; };
     for (let q = 0; q < F.n; q++) {
-      const o = 4 * q, m = 3 * q, i = 3 * F.id[o], j = 3 * F.id[o + 1], k = 3 * F.id[o + 2], l = 3 * F.id[o + 3], a = F.share[o], b = F.share[o + 1], c = F.share[o + 2], d = F.share[o + 3], nx = F.nrm[m], ny = F.nrm[m + 1], nz = F.nrm[m + 2];
-      const rx = a * dx[i] + b * dx[j] + c * dx[k] + d * dx[l], ry = a * dx[i + 1] + b * dx[j + 1] + c * dx[k + 1] + d * dx[l + 1], rz = a * dx[i + 2] + b * dx[j + 2] + c * dx[k + 2] + d * dx[l + 2], rn = rx * nx + ry * ny + rz * nz, end = F.d[q] + rn, want = F.want[q];
-      if (!(end < want)) { F.on[q] = 0; F.t[q] = 0; continue; } const tx = rx - rn * nx, ty = ry - rn * ny, tz = rz - rn * nz, press = F.k[q] * max(0, want - (solved ? end : F.d[q]));
+      const o = 4 * q, m = 3 * q, i = 3 * F.id[o], j = 3 * F.id[o + 1], k = 3 * F.id[o + 2], l = 3 * F.id[o + 3], a = F.share[o], b1 = F.share[o + 1], c = F.share[o + 2], d = F.share[o + 3], nx = F.nrm[m], ny = F.nrm[m + 1], nz = F.nrm[m + 2];
+      const rx = a * dx[i] + b1 * dx[j] + c * dx[k] + d * dx[l], ry = a * dx[i + 1] + b1 * dx[j + 1] + c * dx[k + 1] + d * dx[l + 1], rz = a * dx[i + 2] + b1 * dx[j + 2] + c * dx[k + 2] + d * dx[l + 2], rn = rx * nx + ry * ny + rz * nz, end = F.d[q] + rn, want = F.want[q]; let on = end < want;
+      if (!on && !solved && F.d[q] < this.gap + SELF.near) on = F.d[q] + pressed(a, i, nx, ny, nz) + pressed(b1, j, nx, ny, nz) + pressed(c, k, nx, ny, nz) + pressed(d, l, nx, ny, nz) < want;
+      if (!on) { F.on[q] = 0; F.t[q] = 0; continue; } const tx = rx - rn * nx, ty = ry - rn * ny, tz = rz - rn * nz, press = F.k[q] * max(0, want - F.d[q] - (solved ? (1 + SELF.cushion) * rn : 0));
       F.on[q] = 1; F.t[q] = (F.mu[q] * press) / max(SELF.give, sqrt(tx * tx + ty * ty + tz * tz)); count++;
     }
     this.stats.pushing = count; return count;
@@ -113,7 +119,7 @@ export class SelfContact {
   load(b, pre) {
     const { F } = this;
     for (let q = 0; q < F.n; q++) if (F.on[q]) {
-      const m = 3 * q, nx = F.nrm[m], ny = F.nrm[m + 1], nz = F.nrm[m + 2], t = F.t[q], s = F.k[q] - t, f = F.k[q] * (F.want[q] - F.d[q]);
+      const m = 3 * q, nx = F.nrm[m], ny = F.nrm[m + 1], nz = F.nrm[m + 2], t = F.t[q], s = (1 + SELF.cushion) * F.k[q] - t, f = F.k[q] * (F.want[q] - F.d[q]);
       for (let e = 4 * q; e < 4 * q + 4; e++) { const w = F.share[e], a = 3 * F.id[e], o = 2 * a, g = w * f, u = w * w; if (w === 0) continue; b[a] += g * nx; b[a + 1] += g * ny; b[a + 2] += g * nz;
         pre[o] += u * (t + s * nx * nx); pre[o + 1] += u * s * nx * ny; pre[o + 2] += u * s * nx * nz; pre[o + 3] += u * (t + s * ny * ny); pre[o + 4] += u * s * ny * nz; pre[o + 5] += u * (t + s * nz * nz); }
     }
@@ -122,7 +128,7 @@ export class SelfContact {
     const { F } = this, { id, share, nrm } = F;
     for (let q = 0; q < F.n; q++) if (F.on[q]) {
       const o = 4 * q, m = 3 * q, i = 3 * id[o], j = 3 * id[o + 1], k = 3 * id[o + 2], l = 3 * id[o + 3], a = share[o], b = share[o + 1], c = share[o + 2], d = share[o + 3], nx = nrm[m], ny = nrm[m + 1], nz = nrm[m + 2], t = F.t[q];
-      const rx = a * p[i] + b * p[j] + c * p[k] + d * p[l], ry = a * p[i + 1] + b * p[j + 1] + c * p[k + 1] + d * p[l + 1], rz = a * p[i + 2] + b * p[j + 2] + c * p[k + 2] + d * p[l + 2], s = (F.k[q] - t) * (rx * nx + ry * ny + rz * nz), fx = t * rx + s * nx, fy = t * ry + s * ny, fz = t * rz + s * nz;
+      const rx = a * p[i] + b * p[j] + c * p[k] + d * p[l], ry = a * p[i + 1] + b * p[j + 1] + c * p[k + 1] + d * p[l + 1], rz = a * p[i + 2] + b * p[j + 2] + c * p[k + 2] + d * p[l + 2], s = ((1 + SELF.cushion) * F.k[q] - t) * (rx * nx + ry * ny + rz * nz), fx = t * rx + s * nx, fy = t * ry + s * ny, fz = t * rz + s * nz;
       y[i] += a * fx; y[i + 1] += a * fy; y[i + 2] += a * fz; y[j] += b * fx; y[j + 1] += b * fy; y[j + 2] += b * fz; y[k] += c * fx; y[k + 1] += c * fy; y[k + 2] += c * fz; y[l] += d * fx; y[l + 1] += d * fy; y[l + 2] += d * fz;
     }
   }
@@ -130,7 +136,7 @@ export class SelfContact {
   couple(patch, put) {
     const { F } = this;
     for (let q = 0; q < F.n; q++) if (F.on[q]) {
-      const o = 4 * q, m = 3 * q, t = F.t[q], s = F.k[q] - t, n = [F.nrm[m], F.nrm[m + 1], F.nrm[m + 2]], g0 = patch[F.id[o]], g1 = patch[F.id[o + 1]], g2 = patch[F.id[o + 2]], g3 = patch[F.id[o + 3]]; if (g0 === g1 && g1 === g2 && g2 === g3) continue;
+      const o = 4 * q, m = 3 * q, t = F.t[q], s = (1 + SELF.cushion) * F.k[q] - t, n = [F.nrm[m], F.nrm[m + 1], F.nrm[m + 2]], g0 = patch[F.id[o]], g1 = patch[F.id[o + 1]], g2 = patch[F.id[o + 2]], g3 = patch[F.id[o + 3]]; if (g0 === g1 && g1 === g2 && g2 === g3) continue;
       for (let e = 0; e < 4; e++) { const g = patch[F.id[o + e]]; if (g === 255) continue; for (let r = 0; r < 4; r++) { const h = patch[F.id[o + r]]; if (h === 255 || h > g) continue; const w = F.share[o + e] * F.share[o + r]; for (let a = 0; a < 3; a++) for (let b = 0; b < 3; b++) put(g, h, a, b, w * (s * n[a] * n[b] + (a === b ? t : 0))); } }
     }
   }
