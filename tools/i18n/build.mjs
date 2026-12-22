@@ -224,8 +224,10 @@ export function buildGlossary(builtPage, G) {
   walk(root, el => {
     if (el.name === 'header' && classes(el).includes('project-header')) header = el;
     if (el.name === 'main') main = el;
-    if (el.name === 'title') title = el;
-    if (el.name === 'meta' && attr(el, 'name') === 'description') desc = el;
+    // the FIRST <title> is the document's; later ones are inline SVG captions inside <main>, whose edit would land inside the
+    // body replacement and shift every offset after it (a stray `ooter">` before the footer, and the head title left untouched)
+    if (el.name === 'title' && !title) title = el;
+    if (el.name === 'meta' && attr(el, 'name') === 'description' && !desc) desc = el;
     if (el.name === 'script' && attr(el, 'type') === 'module') drop.push(el);
     if (el.name === 'link' && attr(el, 'rel') === 'alternate' && attr(el, 'hreflang')) drop.push(el);
   });
@@ -248,7 +250,7 @@ ${G.terms.filter(t => t.group === g).map(entry).join('\n')}
     </dl>
   </section>`).join('\n')}
 </main>`;
-  const edits = [{ a: header.openStart, b: main.closeEnd, text: body }, { a: title.openEnd, b: title.closeStart, text: P.title },
+  const edits = [{ a: header.openStart, b: main.closeEnd, text: body }, { a: title.openEnd, b: title.closeStart, text: `${P.title} — Eva Maskalenko` },
     { a: desc.attrs.get('content').vs, b: desc.attrs.get('content').ve, text: esc(P.lede) }, ...drop.map(el => ({ a: el.openStart, b: el.closeEnd, text: '' }))];
   edits.sort((x, y) => y.a - x.a);
   let out = builtPage; for (const e of edits) out = out.slice(0, e.a) + e.text + out.slice(e.b);

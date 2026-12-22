@@ -379,27 +379,19 @@ a {
 }
 
 /* ---------------------------------------------------
-   Workshop — the tool cards are note cards with a thumbnail captured from
-   the tool itself (assets/workshop/, 1040 × 650, 16:10), and On the bench
-   is a plain list: ideas with no page yet, so nothing in it is a link.
+   Workshop — the tool cards are text-only note cards, and On the bench is a plain
+   list: ideas with no page yet, so nothing in it is a link.
 --------------------------------------------------- */
 
-/* A lone card in a group keeps its column (the Field Notes rule spans it across both, which
-   would blow its thumbnail up to the full page width). */
-.tool-grid .note-card:last-child:nth-child(odd) {
-  grid-column: auto;
-  border-right: 1px solid var(--line);
+/* Without a thumbnail a card is a short block of text, so a card is not as tall as the Field Notes ones, and a lone
+   last card in a group spans both columns (the Field Notes rule) rather than leaving an empty cell beside it. Its
+   description keeps a reading width instead of running the whole page. */
+.tool-card {
+  min-height: 190px;
 }
 
-.tool-card__thumb {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 16 / 10;
-  object-fit: cover;
-  margin-bottom: 1.75rem;
-  border: 1px solid var(--line);
-  background: var(--black-raised);
+.tool-grid .note-card__desc {
+  max-width: 40rem;
 }
 
 .bench-intro {
@@ -479,8 +471,7 @@ a {
   margin-bottom: 1.5rem;
 }
 
-.about__path,
-.about__contact {
+.about__path {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -502,24 +493,6 @@ a {
 
 .about__path .dot {
   color: var(--color-faint);
-}
-
-.about__contact li + li {
-  margin-top: 0.4rem;
-}
-
-.about__contact a {
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
-  font-size: 13px;
-  color: var(--ink-dim);
-  border-bottom: 1px solid transparent;
-}
-
-.about__contact a:hover {
-  color: var(--petrol-bright);
-  border-bottom-color: var(--petrol-bright);
 }
 
 .about__gallery {
@@ -555,10 +528,6 @@ a {
 
 @media (max-width: 600px) {
   .about__strip { grid-template-columns: repeat(2, 1fr); }
-}
-
-@media (pointer: coarse) {
-  .about__contact a { min-height: 44px; }
 }
 
 /* ---------------------------------------------------
@@ -603,11 +572,6 @@ a {
 
 .footer__link--muted {
   color: var(--ink-faint);
-}
-
-/* Notebook: an unlisted page, reached only from here. Same weight as the other footer links. */
-.footer__link--notebook {
-  margin-right: 1.25rem;
 }
 
 /* ---------------------------------------------------

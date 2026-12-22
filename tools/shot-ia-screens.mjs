@@ -19,7 +19,7 @@ const { chromium } = require('playwright');
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const out = path.resolve(REPO, process.argv[2] || 'docs/ia-screens');
 fs.mkdirSync(out, { recursive: true });
-const SECTION = ['index', 'field-notes', 'workshop', 'about', 'notebook'];
+const SECTION = ['index', 'field-notes', 'workshop', 'about', 'more-links'];
 const TOOLS = ['plot', 'print', 'shape-editor'];
 const MIME = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript', '.mjs': 'text/javascript', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.glb': 'model/gltf-binary', '.webmanifest': 'application/manifest+json' };
 const server = await new Promise((res) => { const s = http.createServer((q, r) => {

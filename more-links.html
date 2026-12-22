@@ -9,9 +9,9 @@
 <meta name="apple-mobile-web-app-title" content="EM">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#060707">
-<meta name="robots" content="noindex">
-<title>Notebook — Eva Maskalenko</title>
-<meta name="description" content="Notebook — personal tools, unlisted.">
+<meta name="robots" content="noindex, nofollow">
+<title>More links — Eva Maskalenko</title>
+<meta name="description" content="More links — personal tools, unlisted.">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -20,9 +20,10 @@
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="more.css">
 <script src="/pwa.js" defer></script>
 </head>
-<body id="top">
+<body id="top" class="more-page">
 
 <nav class="site-nav">
   <a href="index.html" class="site-nav__link">Work</a>
@@ -32,31 +33,45 @@
 </nav>
 
 <header class="hero hero--short">
-  <div class="hero__index">EM / NOTEBOOK</div>
-  <h1 class="hero__name">Notebook</h1>
+  <div class="hero__index">EM / MORE</div>
+  <h1 class="hero__name">More links</h1>
   <p class="hero__statement">Personal tools. Unlisted, and kept out of search.</p>
 </header>
 
-<main>
-  <section class="notes" id="notebook" aria-label="Notebook">
-    <div class="notes-grid">
+<main class="more">
+  <ul class="more__list">
 
-      <a class="note-card" href="hand.html">
-        <div class="note-card__index">Apple Pencil</div>
-        <h3 class="note-card__title">Hand</h3>
-        <p class="note-card__desc">Handwriting practice: raw, unsmoothed ink on ruled lines, lessons letter by letter, and a score for how consistent each repetition is.</p>
-        <span class="note-card__cta">Open &rarr;</span>
-      </a>
+    <li class="more__item">
+      <div class="more__kind">Apple Pencil</div>
+      <a class="more__title" href="hand.html">Hand</a>
+      <p class="more__desc">Handwriting practice: raw, unsmoothed ink on ruled lines, lessons letter by letter, and a score for how consistent each repetition is.</p>
+    </li>
 
-      <a class="note-card" href="artist-tracker.html">
-        <div class="note-card__index">Password</div>
-        <h3 class="note-card__title">Artist tracker</h3>
-        <p class="note-card__desc">A private shortlist of artists to follow, behind a password. Everything in it stays in this browser.</p>
-        <span class="note-card__cta">Open &rarr;</span>
-      </a>
+    <li class="more__item">
+      <div class="more__kind">E-ink dress</div>
+      <ul class="more__sub">
+        <li>
+          <a class="more__title" href="dress.html">Dress</a>
+          <p class="more__desc">The dress shell: a bell skirt built from measurements, with curvature analysis and a panel layout, in a 3D viewer.</p>
+        </li>
+        <li>
+          <a class="more__title" href="skirt.html">Skirt</a>
+          <p class="more__desc">The skirt panelizer: unrolls the bell skirt to a flat ring and places a course of rigid e-ink panels, checking the gaps.</p>
+        </li>
+        <li>
+          <a class="more__title" href="shape-editor.html">Shape Editor</a>
+          <p class="more__desc">Upload calibrated photos and shape the dress shell live. It keeps a library of shells and layouts in this browser.</p>
+        </li>
+      </ul>
+    </li>
 
-    </div>
-  </section>
+    <li class="more__item">
+      <div class="more__kind">Password</div>
+      <a class="more__title" href="artist-tracker.html">Artist tracker</a>
+      <p class="more__desc">A private shortlist of tattoo artists, with a map. Behind a password; everything in it stays in this browser.</p>
+    </li>
+
+  </ul>
 </main>
 
 <footer class="footer">
@@ -72,7 +87,6 @@
     </div>
     <div class="footer__block">
       <span class="footer__label">&nbsp;</span>
-      <a href="notebook.html" class="footer__link footer__link--notebook">Notebook</a>
       <span class="footer__link footer__link--muted">&copy; 2026 Eva Maskalenko</span>
     </div>
   </div>

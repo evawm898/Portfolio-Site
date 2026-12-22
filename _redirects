@@ -7,3 +7,7 @@
 # /lab was an unlisted sandbox, retired by the IA rulings (docs/ia-rulings.md, ruling 2; archive in docs/lab-archive/).
 /lab        /workshop  301
 /lab.html   /workshop  301
+
+# The Notebook page became /more-links (unlisted). The old addresses still land there.
+/notebook        /more-links  301
+/notebook.html   /more-links  301

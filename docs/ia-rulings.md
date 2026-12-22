@@ -180,3 +180,10 @@ Not in the IA: offline.html (system), viewport.html (diagnostic), lab.html (reti
 ```
 
 Proposed nav: **Work · Field Notes · Workshop · About**. Footer: add **Notebook**.
+
+---
+
+**Dec 22 (Eva): the Notebook is retired.** Its footer link is gone from every page. `/more-links` replaces `notebook.html`
+(Hand, the e-ink dress project, the artist tracker) and `/notebook` and `/notebook.html` redirect to it. It and `/more`
+are unlisted: noindex, not in the sitemap, not in `robots.txt`, linked from nowhere on the site. The only way in is a tap
+or click on the About headshot (`about.js`), which goes to `/more`, whose one link goes to `/more-links`.
