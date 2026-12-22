@@ -43,7 +43,7 @@ export function bedSection(o) {
     let g = `<path d="M${p(3, 0)} L${p(3, BED_LEN)} L${p(-T, BED_LEN)} L${p(-T, upper ? 0 : T)} Z" fill="${COL.raised}" stroke="${stroke}" stroke-width="${hi[k] ? 1.8 : 1}" stroke-linejoin="round"/>`;
     g += `<g transform="matrix(${[n[0] * s, n[1] * s, -u[0] * s, -u[1] * s].map(v => v.toFixed(3)).join(',')},${p(0, -off)})">${needleMarkup({ latch: o.latch ?? 0.92, stroke: hi[k] ? COL.petrol : dimmed[k] ? COL.faint : COL.ink2 })}</g>`;
     b += `<g${dimmed[k] ? ' opacity="0.45"' : ''}>${g}</g>`;
-    if (o.label !== false) { const q = bedWorld(k, o, upper ? 14 : -T, upper ? BED_LEN - 34 : BED_LEN - 8); b += txt(q.x, q.y + (upper ? -6 : 14), o.beds === 'x' ? BEDS[k].nameX : BEDS[k].name, { anchor: 'middle', size: fs, fill: hi[k] ? COL.petrol : COL.dim }); }
+    if (o.label !== false) { const q = bedWorld(k, o, upper ? 14 : -T, upper ? BED_LEN - 34 : BED_LEN - 8); b += txt(q.x, q.y + (upper ? -6 : 18), o.beds === 'x' ? BEDS[k].nameX : BEDS[k].name, { anchor: 'middle', size: fs, fill: hi[k] ? COL.petrol : COL.dim }); }
   }
   if (o.presser) {
     // above the back upper bed (MACH2X specification), its wire reaching down into the gap

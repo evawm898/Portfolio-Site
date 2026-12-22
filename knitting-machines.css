@@ -624,6 +624,7 @@ html { scroll-padding-top: calc(3.5rem + env(safe-area-inset-top)); }
 .km-beds__band { fill: #8f9b9e; fill-opacity: 0.09; stroke: var(--line-strong); }
 .km-beds__sys rect { fill: #3e4648; }
 .km-beds__sys text { fill: var(--ink-dim); font-family: var(--mono); font-size: 9.5px; }
+.km-beds__sys--s text { font-size: 8.5px; }
 .km-beds__sys.is-used rect { fill: #e9ece9; }
 .km-beds__sys.is-used text { fill: var(--black); font-weight: 600; }
 .km-beds__arrow { fill: none; stroke: var(--ink); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }

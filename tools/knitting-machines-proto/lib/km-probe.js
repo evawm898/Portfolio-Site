@@ -460,7 +460,13 @@
   const GROUND = () => { const c = document.createElement('canvas').getContext('2d'); c.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--color-ground').trim() || '#060707'; c.fillRect(0, 0, 1, 1); return c.getImageData(0, 0, 1, 1).data; };
   const seen = el => { const r = el.getBoundingClientRect(); if (!r.width || !r.height) return false; const c = getComputedStyle(el); return c.visibility !== 'hidden' && c.display !== 'none' && +c.opacity > 0.05; };
   // the words' own box: their line box less the leading above the capitals and below the baseline
-  const words = t => { const r = t.getBoundingClientRect(), k = r.height; return { l: r.left, r: r.right, t: r.top + k * 0.2, b: r.bottom - k * 0.18, s: t.textContent.trim().slice(0, 60) }; };
+  // the box of a label's ink, not of its line: from the tallest letter's top to the lowest one's foot, by the font's own measures
+  let pen = null;
+  const words = t => {
+    const r = t.getBoundingClientRect(), k = r.height, box = { l: r.left, r: r.right, t: r.top + k * 0.2, b: r.bottom - k * 0.18, s: t.textContent.trim().slice(0, 60) }, M = t.getScreenCTM && t.getScreenCTM(), n = M && t.getNumberOfChars(); if (!n || Math.abs(M.b) > 1e-6) return box;
+    const cs = getComputedStyle(t), y = i => t.getStartPositionOfChar(i).matrixTransform(M).y; pen ??= document.createElement('canvas').getContext('2d'); pen.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`; const m = pen.measureText(t.textContent);
+    return { ...box, t: y(0) - m.actualBoundingBoxAscent * M.d, b: y(n - 1) + m.actualBoundingBoxDescent * M.d };
+  };
   const cross = (a, b) => Math.min(Math.min(a.r, b.r) - Math.max(a.l, b.l), Math.min(a.b, b.b) - Math.max(a.t, b.t));
   K.layout3D = async ({ player, t }) => {
     const mod = await import('/knitting-machines-3d.js'), p = window.__km[player], views = [];
@@ -659,7 +665,7 @@
     const edges = [...svg.querySelectorAll('.km-map__edge')].map(l => ({ y: num(l, 'y1'), dx: shift(l.parentNode)[0] })).sort((a, b) => b.y - a.y), words = [...svg.querySelectorAll('.km-map__t')].map(t => ({ y: num(t, 'y') - 3.5, s: t.textContent })), levels = [...svg.querySelectorAll('.km-map__level')].map(l => { const y = num(l, 'y1'), t = words.filter(w => Math.abs(w.y - y) < 1); return { y: edges[0].y - y, s: t.map(w => w.s).join(' ') }; });
     const labels = [...svg.querySelectorAll('.km-map__n')].filter(on).map(t => ({ x: num(t, 'x'), y: num(t, 'y'), s: t.textContent }));
     const needles = [...svg.querySelectorAll('.km-map__needle')].filter(on).map(g => { const l = g.querySelector('line'), x = num(l, 'x1'), y1 = num(l, 'y1'), y2 = num(l, 'y2'), front = y1 > y2, y = y2 + (front ? -4 : 4), e = edges[front ? 0 : 1].y, t = labels.filter(q => Math.abs(q.x - x) < 1 && (front ? q.y > e : q.y < e))[0]; return { bed: front ? 'F' : 'B', x, y, u: front ? e - y : y - e, no: t && t.s }; });
-    const loops = [...svg.querySelectorAll('.km-map__loop')].filter(on).map(g => { const [x, y] = shift(g); return { id: g.dataset.loop, x, y, off: g.style.opacity !== '' && +g.style.opacity < 0.999 }; }), car = svg.querySelector('.km-map__carrier');
+    const loops = [...svg.querySelectorAll('.km-map__loop')].filter(on).map(g => { const [x, y] = shift(g), f = g.querySelector('g').style.opacity; return { id: g.dataset.loop, x, y, off: f !== '' && +f < 0.999 }; }), car = svg.querySelector('.km-map__carrier');
     return { needles, loops, levels, rack: edges[1] ? edges[1].dx : 0, eyelets: car && on(car) ? [{ x: shift(car)[0] }] : [] };
   };
   // both, at every one of the player's times ts. floats: [[needle's place in the front bed, the float's yarn, the loop's yarn], ...]
