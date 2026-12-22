@@ -2,11 +2,8 @@
 #
 # The site is a static site published from the repo root (Netlify's existing
 # dashboard settings handle publish/build — intentionally not overridden here so
-# nothing about the current static deploy changes). This file only declares the
-# Functions directory so the shared Flower designs gallery endpoint is picked up.
-[functions]
-  directory = "netlify/functions"
-  node_bundler = "esbuild"
+# nothing about the current static deploy changes). It serves no Function: the
+# Flower designs gallery was the only one and went with the Flower generator.
 
 # Home-screen app (PWA). The manifest needs its own media type; the service worker and its registration snippet must
 # always be revalidated so a deploy reaches an installed copy at the next launch (the worker's own CACHE_VERSION then
@@ -48,17 +45,6 @@
   status = 301
   force = true
 
-# The Flower gallery endpoint. The page calls /api/designs on every host. Cloudflare Pages answers it with
-# functions/api/designs.js (production); here the same path is rewritten (status 200: the URL does not change, and the
-# method, body, query string and x-owner-token header are passed through) to the Netlify function, so deploy previews
-# keep working. Both run the one set of rules in api-lib/designs-core.mjs. This rule is Netlify-only on purpose:
-# _redirects cannot express a rewrite to a function and must stay valid for Cloudflare. See docs/cloudflare-move.md.
-[[redirects]]
-  from = "/api/designs"
-  to = "/.netlify/functions/designs"
-  status = 200
-  force = true
-
 # The Notebook page became /more-links (unlisted). The old addresses still land there. Same two rules as _redirects.
 [[redirects]]
   from = "/notebook"
@@ -69,5 +55,31 @@
 [[redirects]]
   from = "/notebook.html"
   to = "/more-links"
+  status = 301
+  force = true
+
+# The Flower generator and its saved-designs page are retired (Dec 22); both addresses, with and without .html, land on
+# Bloom. Same four rules as _redirects.
+[[redirects]]
+  from = "/flower"
+  to = "/bloom"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/flower.html"
+  to = "/bloom"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/flower-saved"
+  to = "/bloom"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/flower-saved.html"
+  to = "/bloom"
   status = 301
   force = true

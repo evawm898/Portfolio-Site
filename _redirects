@@ -1,8 +1,6 @@
 # Redirects for Cloudflare Pages. Netlify reads this file too (it is processed before netlify.toml), so every rule
 # here is the same rule as in netlify.toml and the two agree. tools/cloudflare/verify-parity.mjs holds them equal.
 # No "!" force flag: Cloudflare redirects always win over a file at the path, and Netlify's "!" is not valid there.
-# The /api/designs rewrite is NOT here: Cloudflare answers that path with a Pages Function, Netlify rewrites it in
-# netlify.toml.
 
 # /lab was an unlisted sandbox, retired by the IA rulings (docs/ia-rulings.md, ruling 2; archive in docs/lab-archive/).
 /lab        /workshop  301
@@ -11,3 +9,9 @@
 # The Notebook page became /more-links (unlisted). The old addresses still land there.
 /notebook        /more-links  301
 /notebook.html   /more-links  301
+
+# The Flower generator and its saved-designs page are retired; both addresses land on Bloom.
+/flower              /bloom  301
+/flower.html         /bloom  301
+/flower-saved        /bloom  301
+/flower-saved.html   /bloom  301

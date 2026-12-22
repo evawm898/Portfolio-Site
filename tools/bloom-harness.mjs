@@ -8966,11 +8966,14 @@ const boreExpected = (outerR) => Math.max(0, outerR - STEM_MIN_WALL_MM);
        leaves' nodes" survives as its own clause, ST12(e), against the leaf
        record — a relational claim keeps the other party as its reference.
    =================================================================== */
-const FLOWER_REG = await import(pathToFileURL(path.join(ROOT, 'flower-registry.js')).href);
+/* THE FLOWER GENERATOR IS RETIRED (Dec 22) and its registry was deleted with it. This file used to import
+   flower-registry.js for three DEFAULTS; they are written here as the values that registry carried at its last commit
+   (stemLength 4, tube 0.4, stemThickness 1, in the flower's own world units), so the restated spindle-to-radius ratio
+   below is the same double it always was. */
+const FLOWER_DEFAULTS = { stemLength: 4, tube: 0.4, stemThickness: 1 };
 const flowerDefault = (id) => {
-  const c = FLOWER_REG.CONTROLS.find((q) => q.id === id);
-  if (!c) throw new Error(`bloom-harness: the flower registry has no '${id}' — the node law cannot be restated from the flower's own defaults`);
-  return Number(c.default);
+  if (!Object.prototype.hasOwnProperty.call(FLOWER_DEFAULTS, id)) throw new Error(`bloom-harness: no retired-flower default '${id}' — the node law cannot be restated from the flower's own defaults`);
+  return FLOWER_DEFAULTS[id];
 };
 const FLOWER_NODE = { spread: 0.055, ramp: 0.12, slope: 0.13, swell: 0.6 };
 const RESTATED_SPREAD_RADII = FLOWER_NODE.spread * flowerDefault('stemLength')

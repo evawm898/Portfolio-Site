@@ -7,7 +7,7 @@
    tools) has no control; the copy is site-wide, so saving from any page with a footer saves those tools too.
 
    Also: any element carrying data-needs-net="<note>" is disabled while the browser is offline, with the note beside it
-   (the /flower gallery's Save button; see docs/offline-precache-plan.md). */
+   (no page uses it since the Flower gallery's Save button went; see docs/offline-precache-plan.md). */
 (function () {
   'use strict';
 

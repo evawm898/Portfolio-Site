@@ -2,8 +2,8 @@
 # read the same files. This holds them to the same site (docs/cloudflare-move.md).
 #
 #   verify-parity.mjs   _headers / _redirects equal netlify.toml, no tracked file near Cloudflare's 25 MiB limit (the
-#                       biggest, tools/bloom-harness.mjs, grows every session), 404.html, the /api/designs wiring, the seed.
-#   verify-designs.mjs  the gallery endpoint answers the same on the Cloudflare adapter and the Netlify adapter.
+#                       biggest, tools/bloom-harness.mjs, grows every session), 404.html, and that no Function is left
+#                       deployed (the gallery went with the Flower generator).
 #
 # NO PATH FILTER, on purpose: any file in the repo can grow past the deploy limit. Node only, no install, a few seconds.
 # The local-server check (wrangler) is tools/cloudflare/verify-local.mjs, run by hand.
@@ -30,5 +30,3 @@ jobs:
           node-version: '20'
       - name: Cloudflare and Netlify read the same rules
         run: node tools/cloudflare/verify-parity.mjs
-      - name: the gallery endpoint behaves the same on both hosts
-        run: node tools/cloudflare/verify-designs.mjs
