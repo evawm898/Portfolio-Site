@@ -421,10 +421,7 @@ a {
 }
 
 /* ---------------------------------------------------
-   About. The photo and the two galleries are written by
-   tools/build-about.mjs from assets/about/ and are absent when those
-   folders hold no images, so every rule here must read cleanly with or
-   without them (docs/ia-build-plan.md, "Adding photos to About").
+   About. The photo and its layout are in about.css; the photo pages it links to are styled by gallery.css.
 --------------------------------------------------- */
 
 .hero--short {
@@ -445,10 +442,6 @@ a {
 
 .about__section:last-child {
   border-bottom: none;
-}
-
-.about__section--wide {
-  max-width: none;
 }
 
 .about__bio p {
@@ -493,41 +486,6 @@ a {
 
 .about__path .dot {
   color: var(--color-faint);
-}
-
-.about__gallery {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-  gap: 1.25rem;
-  max-width: none;
-}
-
-.about__strip {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 1rem;
-}
-
-.about__figure {
-  margin: 0;
-}
-
-.about__figure img {
-  display: block;
-  width: 100%;
-  height: auto;
-  border: 1px solid var(--line);
-}
-
-.about__figure figcaption {
-  margin-top: 0.6rem;
-  font-size: 12px;
-  line-height: 1.5;
-  color: var(--ink-dim);
-}
-
-@media (max-width: 600px) {
-  .about__strip { grid-template-columns: repeat(2, 1fr); }
 }
 
 /* ---------------------------------------------------

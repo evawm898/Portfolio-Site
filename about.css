@@ -39,6 +39,17 @@
   margin-top: -0.55rem;
 }
 
+/* Links inside the bio: the text's own ink, with a petrol underline. */
+.about__bio a {
+  color: var(--color-ink);
+  border-bottom: 1px solid var(--color-petrol);
+}
+
+.about__bio a:hover,
+.about__bio a:focus-visible {
+  color: var(--color-petrol);
+}
+
 @media (max-width: 600px) {
   /* A phone: the photo first, the text below it. */
   .about__intro {

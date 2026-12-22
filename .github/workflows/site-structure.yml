@@ -1,12 +1,10 @@
-# Site structure — the sitemap, About's photos and the internal links must match what the repo gives today.
+# Site structure — the sitemap and the internal links must match what the repo gives today.
 #
 #   sitemap.xml        every deployed page without noindex (tools/build-sitemap.mjs). A page whose noindex is added or
 #                      lifted without regenerating it would be missing from, or wrongly in, the sitemap.
-#   about.html         its photo and galleries are written from assets/about/ (tools/build-about.mjs). Photos dropped
-#                      into those folders without running it would not appear.
 #   links              no broken internal link, no public page that nothing links to (tools/verify-site-links.mjs).
 #
-# NO PATH FILTER, on purpose: any page can change any of the three. Node only, no install, a few seconds.
+# NO PATH FILTER, on purpose: any page can change either. Node only, no install, a few seconds.
 # To fix a red run: run the command the failing step names and commit what it writes (docs/ia-build-plan.md).
 name: site-structure
 
@@ -31,7 +29,5 @@ jobs:
           node-version: '20'
       - name: sitemap.xml is current
         run: node tools/build-sitemap.mjs --check
-      - name: about.html matches assets/about/
-        run: node tools/build-about.mjs --check
       - name: internal links and public orphans
         run: node tools/verify-site-links.mjs
