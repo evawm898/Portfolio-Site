@@ -17,7 +17,7 @@
    vertex's mirror is itself. mirrorDiff() checks the identity on the emitted
    triangles as exact doubles. */
 
-import { planVenation, bridgeHoles, MIN_CELL_MM_DEFAULT } from './bug-venation.js';
+import { polyArea, planVenation, bridgeHoles, MIN_CELL_MM_DEFAULT } from './bug-venation.js';
 import { planCutouts } from './bug-cutouts.js';
 import { cdt } from './bug-cdt.js';
 import { WING_LIBRARY } from './bug-wing-library.js';
@@ -2629,13 +2629,14 @@ function buildWingPair(acc, p, L, spec, hingeInfo, isLast, N) {
   const aRound = J ? (q, P) => { const b = bury(q[0], q[1], edge.h(q[0], q[1])); return radius(q[0], q[1]) * clamp(1 + exactOut(P[0], P[1]) / ROUND_ROOT_RAMP_MM, 0, 1) * (b ? b[0] : 1); }
     : (q, P) => radius(q[0], q[1]) * clamp((P[0] - r0) / ROUND_ROOT_RAMP_MM, 0, 1);
   let tri, pts, apex = null, movedOf = null, roundReduced = 0;
-  if (plan && mode === 'cutouts') {
+  if (plan && (mode === 'cutouts' || (mode === 'holes' && spec.finish === 2))) {
     // the outline (blended or with its root tab) and every hole as loops, their
     // skins' edges moved in by the bead FIRST and the moved loops triangulated,
     // as on a solid wing — so no triangle can flip and no bead has to shrink
-    // for one (moving the frame's own triangulation, as HOLES does, left rim
-    // points square on two library shapes)
-    const loops = [denseLoop(poly, CUT_RIM_STEP_MM), ...plan.cells[0].holes.map((h) => denseLoop(h.slice().reverse(), CUT_RIM_STEP_MM))];
+    // for one (moving the frame's own triangulation, as HOLES did before §20 and
+    // still does on a design saved then, left rim points square on two library
+    // shapes, and a whole scallop's edge square beside a fine one)
+    const loops = [denseLoop(poly, CUT_RIM_STEP_MM), ...plan.cells.flatMap((c) => c.holes).map((h) => denseLoop(polyArea(h) > 0 ? h.slice().reverse() : h, CUT_RIM_STEP_MM))];
     const cap = round > 0 ? wallCap(loops, ROUND_ROOM_FRAC) : null;
     const moved = round > 0 ? insetLoops(loops, wantRound, aRound, null, (l, i) => cap[l][i], !!J) : loops.map((L) => ({ pts: L, apex: null, reduced: 0 }));
     const idOf = new Map(); pts = []; if (round > 0) { apex = []; movedOf = new Map(); }

@@ -3389,6 +3389,10 @@ A wing with cutouts is triangulated from its edges alone, so the slope where it 
 long triangles and showed as dents. `buryGrid()` hands the triangulator interior points every 0.6 mm where the
 burial moves the wing. The largest crease on the skin beside the body went from 38 to 18 degrees on the default.
 
+A finished wing in Mesh (HOLES) has its edges moved in first and is triangulated after, as a wing with cutouts
+is. Moving the points of its finished triangulation left a whole scallop with a square edge beside the finer
+notches (E7 found it, 0.028 mm).
+
 ### 20.3 The library's leading edges
 
 `tools/bug-wing-costa.mjs` took a hump and dip off the leading edge of 13 library forewings (#2, #4, #5, #7, #9,
