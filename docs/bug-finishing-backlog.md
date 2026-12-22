@@ -10,7 +10,7 @@ both. Moving it is one default, open for Eva.
 
 ## The four cutout directions (built as a prototype, measured)
 
-The code is `tools/bug-cutout-proto/`. All four go through the one model and both exporters. Floor 1.0 mm, smallest hole
+The prototype's code was `tools/bug-cutout-proto/` (PR #682; removed once `bug-cutouts.js` shipped). All four go through the one model and both exporters. Floor 1.0 mm, smallest hole
 1.5 mm, default bug at a 72 mm wingspan. "Walls" is the narrowest wall measured between two holes, then between a hole and
 the wing's edge.
 
@@ -36,9 +36,9 @@ negative control green, before/after renders in the PR, this file updated after 
 
 | # | Item | What changes | Why | Verified by | Size | Status |
 |---|---|---|---|---|---|---|
-| 1 | Cutouts: the chosen direction in the builder | `bug-cutouts.js` and the triangulator move into the site; the plan reads the other wings' outlines through a real argument; walls held at the floor everywhere; hole edges sampled finely enough to read as curves; the rim defect on #9 fixed | The current holes read as a maze | New gate family: walls and holes measured off the emitted model, every hole corner at least 0.75 mm radius, spot row even and inside the margin band, no hole over or under another wing. A mutant for each. Rows: default, 6 library shapes, a 3-pair entry, tail, 4 pairs | L | |
-| 2 | Cutouts: speed | Plan time from 0.4–1.5 s a bug to under 0.3 s; a dragged slider draws the plan at a coarser step, the full plan on release | The prototype is too slow to drag | Timed before/after; the released model equals a fresh build | M | |
-| 3 | Cutouts: controls and default | One choice: Solid / the new direction / Mesh (the current HOLES) / Ridges. Sliders: openness, web width, spot size, smallest hole. The default bug gets the new cutouts. Old designs load as saved | One finished look on load; the wing now has 12 vein sliders | Saved v8 designs build bit-identically; design version 9 round trip; mutant | M | |
+| 1 | Cutouts: the chosen direction in the builder | `bug-cutouts.js` and the triangulator move into the site; the plan reads the other wings' outlines through a real argument; walls held at the floor everywhere; hole edges sampled finely enough to read as curves; the rim defect on #9 fixed | The current holes read as a maze | New gate family: walls and holes measured off the emitted model, every hole corner at least 0.75 mm radius, spot row even and inside the margin band, no hole over or under another wing. A mutant for each. Rows: default, 6 library shapes, a 3-pair entry, tail, 4 pairs | L | in PR |
+| 2 | Cutouts: speed | Plan time from 0.4–1.5 s a bug to under 0.3 s; a dragged slider draws the plan at a coarser step, the full plan on release | The prototype is too slow to drag | Timed before/after; the released model equals a fresh build | M | in PR |
+| 3 | Cutouts: controls and default | One choice: Solid / the new direction / Mesh (the current HOLES) / Ridges. Sliders: openness, web width, spot size, smallest hole. The default bug gets the new cutouts. Old designs load as saved | One finished look on load; the wing now has 12 vein sliders | Saved v8 designs build bit-identically; design version 9 round trip; mutant | M | in PR |
 | 4 | Scallops drawn as curves | The scallop is sampled finely with round lobes, and fades in and out at its ends | Each lobe is 3 or 4 straight chords, visible in the SVG and the print | Turn per vertex on a scalloped margin; saved designs keep the old scallop | S | |
 | 5 | Antenna tips | A smooth club that closes in a round tip, no spike; 20 sides instead of 10; a thinner shaft where the floor allows | A 10-sided bulb with a cone stuck on it; in the SVG the spike separates into loose specks | Turn along the club's profile; SVG antenna is one loop with no speck; mutant | S | |
 | 6 | Wing-over-wing seam and root shading | Remove the stepped blocks along the forewing's trailing edge near the body, and the dents where the wing sinks into the body | Visible in every 3/4 view | Curvature of the skin across the blend; junction clauses JB1–JB3 unchanged | M | |

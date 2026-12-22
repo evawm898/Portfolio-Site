@@ -169,7 +169,8 @@ export function compareToKnown(img, fit) {
 /* The default specimen's own wingspan (the gate measures it; the importer's
    fallback is not the reference). */
 let DSPAN = null;
-const DEFAULT_SPAN = () => { if (DSPAN == null) { const m = G.buildBug(G.defaultParams()); let x = 0; for (const q of m.parts.filter(rightWings)) for (let v = q.v0; v < q.v1; v++) x = Math.max(x, m.positions[3 * v]); DSPAN = 2 * x; } return DSPAN; };
+const solid = () => ({ ...G.defaultParams(), venation: 'none' });   // the fits are judged on a solid wing; the default's cutouts are the CU family's
+const DEFAULT_SPAN = () => { if (DSPAN == null) { const m = G.buildBug(solid()); let x = 0; for (const q of m.parts.filter(rightWings)) for (let v = q.v0; v < q.v1; v++) x = Math.max(x, m.positions[3 * v]); DSPAN = 2 * x; } return DSPAN; };
 /* How far every right-wing point of the built bug stays outside the BODY's own
    built surface beside the abdomen and the head: per 0.5 mm band of y, the
    body part's widest point; wing points within 1 mm of the thorax's span are
@@ -197,7 +198,7 @@ export function imageChecks(I) {
   const F = fixtures();
   // a fit that THROWS is a failure of the clause that asked, never a crash of the gate
   const safe = (fn) => { try { return fn(); } catch (e) { return { ok: false, reason: `threw: ${e.message}` }; } };
-  const fitOf = (name, extra = {}) => safe(() => I.imageToBug(F[name], G.defaultParams(), { wingspanMm: F[name].truth.wingspanMm, toleranceMm: TOL, ...((EXPECT[name] || {}).fit || {}), ...extra }));
+  const fitOf = (name, extra = {}) => safe(() => I.imageToBug(F[name], solid(), { wingspanMm: F[name].truth.wingspanMm, toleranceMm: TOL, ...((EXPECT[name] || {}).fit || {}), ...extra }));
   const results = {};
   for (const [name, ex] of Object.entries(EXPECT)) {
     const img = F[name], r = fitOf(name);
@@ -233,7 +234,7 @@ export function imageChecks(I) {
     const src = r.body.source, wantSrc = ex.body || 'measured';
     ok(src === wantSrc, `IM11: ${name}: the body is ${src} (expected ${wantSrc})${r.body.why ? ' — ' + r.body.why : ''}`);
     if (src === 'estimated') {
-      const d = G.defaultParams(), k = img.truth.wingspanMm / DEFAULT_SPAN();
+      const d = solid(), k = img.truth.wingspanMm / DEFAULT_SPAN();
       const nar = ['abdomenWidth', 'thoraxWidth', 'headSize'].filter((f) => r.params[f] < d[f] * k - 0.02);
       ok(!nar.length, `IM11: ${name}: the estimated body is no narrower than the default proportions at a ${img.truth.wingspanMm.toFixed(1)} mm wingspan (abdomen ${r.params.abdomenWidth} >= ${(d.abdomenWidth * k).toFixed(2)}, thorax ${r.params.thoraxWidth} >= ${(d.thoraxWidth * k).toFixed(2)}, head ${r.params.headSize} >= ${(d.headSize * k).toFixed(2)})${nar.length ? ' — NARROWER: ' + nar.join(', ') : ''}`);
     }
@@ -247,7 +248,7 @@ export function imageChecks(I) {
     }
   }
   // IM6 — busy
-  const busy = safe(() => I.imageToBug(F.busy, G.defaultParams(), { wingspanMm: F.busy.truth.wingspanMm }));
+  const busy = safe(() => I.imageToBug(F.busy, solid(), { wingspanMm: F.busy.truth.wingspanMm }));
   ok(!busy.ok && /busy|symmetric|no clear/.test(busy.reason || '') && !busy.params, `IM6: the busy background is REFUSED: "${busy.reason}"${busy.params ? ' — and returned params' : ''}`);
   // IM14 — a refusal NAMES the step that failed, and hands back what was found
   ok(busy.step === 1 && /^step 1 of 5 \(finding the bug in the picture\)/.test(busy.reason || '') && busy.seg && busy.seg.mask, `IM14: the busy refusal names its step: "${(busy.reason || '').slice(0, 70)}…" (step ${busy.step}), and returns the shape it found for the page to show`);
@@ -255,7 +256,7 @@ export function imageChecks(I) {
     // the LEFT FOREWING erased: the shape is not symmetric
     const b = F.butterfly, t = b.truth, W = b.width, H = b.height, er = new Uint8Array(W * H);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const w = t.fromPx([x + 0.5, y + 0.5]); if (w[0] < -3 && w[1] > -1) er[y * W + x] = 1; }
-    const lop = safe(() => I.imageToBug(b, G.defaultParams(), { wingspanMm: t.wingspanMm, erase: er }));
+    const lop = safe(() => I.imageToBug(b, solid(), { wingspanMm: t.wingspanMm, erase: er }));
     ok(!lop.ok && lop.step === 2 && /^step 2 of 5 \(finding the mirror axis\)/.test(lop.reason || '') && /outlined on the picture/.test(lop.reason || '') && lop.seg && lop.seg.mask && !lop.params, `IM14: a one-sided shape is refused at the mirror-axis step: "${(lop.reason || '').slice(0, 90)}…" (step ${lop.step})`);
   }
   // IM7 — the tolerance at both ends
@@ -317,8 +318,8 @@ export function imageChecks(I) {
   }
   // IM9 — the erase brush
   const st = F.stray;
-  const dirty = safe(() => I.imageToBug(st, G.defaultParams(), { wingspanMm: st.truth.wingspanMm, toleranceMm: TOL }));
-  const clean = safe(() => I.imageToBug(st, G.defaultParams(), { wingspanMm: st.truth.wingspanMm, toleranceMm: TOL, erase: st.erase }));
+  const dirty = safe(() => I.imageToBug(st, solid(), { wingspanMm: st.truth.wingspanMm, toleranceMm: TOL }));
+  const clean = safe(() => I.imageToBug(st, solid(), { wingspanMm: st.truth.wingspanMm, toleranceMm: TOL, erase: st.erase }));
   const cd = dirty.ok ? compareToKnown(st, dirty).hausMm : Infinity, cc = clean.ok ? compareToKnown(st, clean).hausMm : Infinity, bs = boundMm(st, TOL);
   ok(cd > bs && cc <= bs, `IM9: a stray blob spoils the fit (${Number.isFinite(cd) ? cd.toFixed(3) : 'refused'} mm, must exceed ${bs.toFixed(3)}) and the erase mask restores it (${Number.isFinite(cc) ? cc.toFixed(3) : 'refused'} mm)`);
   return { checks: out, results };

@@ -3297,3 +3297,69 @@ they are attached in that session**; the dev tools (`tools/bug-wing-three-pair.m
 siblings) read whatever is placed in `tools/bug-wing-sources/` for that run. The fitter redesign
 in §18.7 is such a session: its four test cases are `4.png` subjects 1, 5, 6 and 9, and that
 sheet has to be attached again when the session opens.
+
+## 19. Cutouts — rounded cells, a dark tip and a row of spots
+
+Eva's ruling of Dec 22 on four directions drawn on the real model: **HYBRID**. The list of work is
+`docs/bug-finishing-backlog.md`.
+
+### 19.1 The look
+
+Long rounded cells fan out from the root; the web between them is widest at the root. A row of round
+spots follows the outer margin. The front pair keeps a dark tip with a few ovals. There are no
+outlines and no other ornament. The old HOLES net stays as a choice.
+
+### 19.2 One cell, many holes
+
+`planCutouts()` (`bug-cutouts.js`) returns the record HOLES returns: ONE cell, the whole drawn outline,
+with every hole in it. Both exporters read the one solid built from it. In order:
+
+1. **The web is drawn.** Stems leave the root spread across the wing's height (as many as fit 38% of
+   the way out), fork at a little over half way, and end on the outer margin; cross-ties join
+   neighbouring stems.
+2. **A raster field** (0.12 mm) holds the distance to the nearest solid: the web, the margin band, the
+   dark tip, the body with what is buried in it, and **every other wing** (`cutoutRoom` in
+   bug-geometry.js; a hole over another wing is half filled from above).
+3. **Two openings by a disc** make the holes: first half the smallest hole, so no hole is smaller and
+   no corner sharper; then, hole by hole, a disc that grows with the hole.
+4. **`holdWalls()` measures every wall exactly** — vertex to edge, both ways round — and moves the
+   hole's edge until each is at least the floor. The raster promises nothing in millimetres: without
+   this step library #47 has a 0.969 mm wall (the CU1 mutant).
+
+### 19.3 The solid
+
+The outline and the holes are loops; their skins' edges move in by the bead FIRST and the moved loops
+are triangulated (`bug-cdt.js`, constrained Delaunay), as on a solid wing. HOLES moves an existing
+triangulation instead and shrinks a bead where a triangle would flip; on a wing-sized cell that left
+rim points square on #9 and #25 (E3) and moved the silhouette by up to 0.05 mm (E7).
+
+- **`wallCap`**: a bead takes at most 0.45 of the thinnest wall along its point's two EDGES. The inset's
+  own room is one ray from the point, and the two rims of a 1 mm web crossed beside it.
+- **The triangulation inserts by splitting and flipping, not by cavities.** Bowyer–Watson lost edges:
+  spots and rounded rims are full of points on common circles, where the circle test is only rounding.
+
+### 19.4 Gate — the CU family (`tools/verify-bug-cutouts.mjs`)
+
+`node tools/verify-bug.mjs --cutouts`: 41 rows through every clause of the gate, plus CU1 walls, CU2
+smallest hole and corner radius, CU3 edges that read as curves, CU4 the spot row, CU5 no hole over
+another wing or the body, CU6 the solid has the holes that were planned, CU7 old designs and drafts. On a flat wing CU reads the
+EMITTED solid's silhouette. Seven code mutants. A CI job of its own.
+
+A bug without cutouts is byte-identical to before (21 of 21: none, HOLES and RIDGES on the default and
+six random bugs).
+
+### 19.5 Controls, the default, and drafts
+
+- `venation: 'cutouts'` with three sliders and the smallest hole: **Openness** (how far the cells reach
+  toward the root and the tip), **Web width** and **Spot size** (both multiples of a width derived from
+  the wing's own size, so a larger bug keeps its look; 0 spots removes the row).
+- **The page opens on cutouts** (design version 9). A design saved before it that names no veins loads
+  solid (`PRE_CUTOUT_STYLE`). Randomize uses them too; the random DRAWS did not move, and whether a
+  random outline is acceptable is still judged on the solid wing.
+- **A slider being held shows a draft** (`buildBug(p, { draft: true })`): the same plan on a coarser
+  raster with square edges, as fast as a solid wing (0.36 s against 0.64 s for the full bug here). The
+  full model follows on release and before any export; the STL exporter refuses a draft.
+- A wing the cutouts cannot be cut in (an outline that crosses or pinches, already refused) is built
+  solid and said in a note.
+- The gate's older rows keep the solid default they were written for (`solidBase` in verify-bug.mjs).
+- Default wingspan: the ruling left 72 or 105 mm open, so 72 mm stands. Both are gate rows.
