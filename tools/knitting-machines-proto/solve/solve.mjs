@@ -42,7 +42,7 @@ export class World {
   constructor({ dYY = 0.88, dYS = 0.52, bed = 'F' } = {}) { this.dYY = dYY; this.dYS = dYS; this.bed = bed; this.strands = []; this.needles = []; this.eyelets = []; this.rho = +(process.env.RHO || 1.05); this.more = 60; this.tol = 0.012; this.extra = 0; this.kB = 0.35; this.kT = 0.5; this.vmax = 0.14; }
   gather() {
     let n = 0; for (const s of this.strands) n += s.n;
-    this.N = n; const X = this.X = new Float64Array(n * 3), W = this.W = new Float64Array(n); this.X0 = null;
+    this.N = n; const X = this.X = this.shared || new Float64Array(n * 3), W = this.W = new Float64Array(n); this.X0 = null;
     const SA = [], SS = []; let o = 0; this.off = [];
     this.strands.forEach((s, k) => {
       X.set(s.p.subarray(0, s.n * 3), o * 3); this.off.push(o);
@@ -76,7 +76,7 @@ export class World {
     this.PR = Int32Array.from(out);
   }
   yarnYarn(om = 1) {
-    const { X, SA, W, PR, dYY } = this; let worst = 0;
+    const { X, SA, W, PR, dYY, win } = this; let worst = 0;
     for (let k = 0; k < PR.length; k += 2) {
       const a = SA[PR[k]], b = SA[PR[k + 1]], A = a * 3, B = b * 3;
       const ux = X[A + 3] - X[A], uy = X[A + 4] - X[A + 1], uz = X[A + 5] - X[A + 2], vx = X[B + 3] - X[B], vy = X[B + 4] - X[B + 1], vz = X[B + 5] - X[B + 2];
@@ -86,7 +86,7 @@ export class World {
       if (t < 0) { t = 0; s = clamp01(-c / aa); } else if (t > 1) { t = 1; s = clamp01((bb - c) / aa); }
       let nx = wx + ux * s - vx * t, ny = wy + uy * s - vy * t, nz = wz + uz * s - vz * t; const d2 = nx * nx + ny * ny + nz * nz;
       if (d2 >= dYY * dYY) continue;
-      const d = Math.sqrt(d2) || 1e-6, pen = dYY - d; if (pen > worst) worst = pen;
+      const d = Math.sqrt(d2) || 1e-6, pen = dYY - d; if (pen > worst && (!win || (X[A] > win[0] && X[A] < win[1]))) worst = pen;
       const w0 = W[a] * (1 - s), w1 = W[a + 1] * s, w2 = W[b] * (1 - t), w3 = W[b + 1] * t, den2 = w0 * (1 - s) + w1 * s + w2 * (1 - t) + w3 * t; if (den2 < 1e-9) continue;
       const l = om * pen / Math.max(den2, 0.3) / d;       // (bounded: next to a given point a free one would otherwise be thrown)
        nx *= l; ny *= l; nz *= l;
@@ -120,12 +120,12 @@ export class World {
     this.SL = Int32Array.from(out);
   }
   yarnSteel() {
-    const { X, W, SL, dYS } = this, e = 1e-3; let worst = 0;
+    const { X, W, SL, dYS, win } = this, e = 1e-3; let worst = 0;      // (win: only touches between these two places count)
     for (let k = 0; k < SL.length; k += 2) {
       const a = SL[k], A = a * 3, mid = SL[k + 1];
       const x = mid ? (X[A] + X[A + 3]) / 2 : X[A], y = mid ? (X[A + 1] + X[A + 4]) / 2 : X[A + 1], z = mid ? (X[A + 2] + X[A + 5]) / 2 : X[A + 2];
       const d = this.steel(x, y, z); if (d >= dYS) continue;
-      const pen = dYS - d; if (pen > worst) worst = pen;
+      const pen = dYS - d; if (pen > worst && (!win || (x > win[0] && x < win[1]))) worst = pen;
       let gx = this.steel(x + e, y, z) - this.steel(x - e, y, z), gy = this.steel(x, y + e, z) - this.steel(x, y - e, z), gz = this.steel(x, y, z + e) - this.steel(x, y, z - e);
       const g = Math.hypot(gx, gy, gz); if (g < 1e-7) continue; const l = pen / g; gx *= l; gy *= l; gz *= l;
       if (!mid) { if (W[a]) { X[A] += gx; X[A + 1] += gy; X[A + 2] += gz; } }

@@ -95,9 +95,20 @@ export class Scene {
     const y = this.sim.yarns.find(v => v.c === c), m = y && y.marks.find(v => v.id === id); if (!m) return; const sd = q.bed === 'F' ? 1 : -1;
     for (let i = m.a; i <= m.b; i++) { const [X, Y, Z0] = y.at(i), dx = (X - q.x) * sd, Z = q.bed === 'F' ? Z0 : -GAP - Z0, a = (Y - Z) * S45, b = (Y + Z) * S45; if (dx < reach[0] || dx > reach[1] || b < -0.2 || (a >= min && a <= max)) continue; const d = ((a < min ? min : max) - a) * S45; g.push([y, i, w, null, Y + d, q.bed === 'F' ? Z0 - d : Z0 + d]); }
   }
+  // where a solved stretch meets the plain neighbour's, its first few points leave the joint the way they do in plain
+  // knitting: [yarn, node, weight, x, y, z]
+  ports(t, D = 3.4, K = 0.5) {
+    const out = [], n = this.n; this.sim.yarns.forEach((y, s) => {
+      if (y.hold) return; const ends = [], { p } = this.now, cur = y.eye;
+      for (const m of y.marks) for (const [k, side] of [[1, -1], [n - 2, 1]]) if (m.k === k && m.id === 'F' + k && (!m.op || m.op === 'K')) ends.push([m.c, k, (side < 0) !== !!m.back ? m.a : m.b, (side < 0) !== !!m.back ? 1 : -1, side]);
+      if (cur && y.lock < y.n - 3 && y.todo[0] && y.lock === SEG) { const k = p.d > 0 ? 1 : n - 2; if (y.todo[0].id === 'F' + k && this.op(y.todo[0], p) === 'K') ends.push([y.c, k, y.lock, 1, -p.d]); }
+      for (const [c, k, a, d, side] of ends) { let q = this.given(c, k, t); if (!q) continue; if (side > 0) q = rev(q); const o = [0, 1, 2].map(i => y.p[a * 3 + i] - q[i]); let l = 0, j = 0, acc = 0; const sg = i => Math.hypot(q[i * 3 + 3] - q[i * 3], q[i * 3 + 4] - q[i * 3 + 1], q[i * 3 + 5] - q[i * 3 + 2]);
+        for (let h = 1; h < 12; h++) { const i = a + d * h; if (i < 0 || i >= y.n) break; l += y.seg(d > 0 ? i - 1 : i); if (l > D) break; while (j < q.length / 3 - 2 && acc + sg(j) < l) acc += sg(j++); const f = (l - acc) / (sg(j) || 1), u = 1 - l / D; out.push([s, i, K * u * u, ...[0, 1, 2].map(e => o[e] + q[j * 3 + e] + (q[j * 3 + 3 + e] - q[j * 3 + e]) * f)]); } }
+    }); return out;
+  }
   run({ log = null, until = Infinity } = {}) {
     const s = this.sim, frames = [], T0 = Date.now(); for (let i = 0; i < 80; i++) { for (const [y, m, L] of this.more || []) y.span(m.a, m.b, this.L0 + (L - this.L0) * Math.min(1, i / 40)); s.step(0); } s.worst = { yy: 0, ys: 0 }; let c = 0;
-    const snap = () => { const f = s.snap(), { p, X } = this.now; f.pass = { p: this.passes.indexOf(p), d: p.d, X }; f.eye = s.eyeAt; f.yarns.forEach((y, i) => { const o = s.yarns[i]; y.c = o.c; y.fixed = !!o.hold; }); f.needles.forEach((q, i) => { q.k = this.needles[i].k; q.given = this.isGiven(this.needles[i]); }); return f; };
+    const snap = () => { const f = s.snap(), { p, X } = this.now; f.pass = { p: this.passes.indexOf(p), d: p.d, X }; f.eye = s.eyeAt; f.ports = this.ports(s.t); f.yarns.forEach((y, i) => { const o = s.yarns[i]; y.c = o.c; y.fixed = !!o.hold; y.cut = !!o.cut; y.todo = o.eye ? o.todo.map(q => ({ id: q.id, op: this.op(q, p), xi: this.xi(q, p, X), x: q.x })) : null; }); f.needles.forEach((q, i) => { q.k = this.needles[i].k; q.given = this.isGiven(this.needles[i]); }); return f; };
     s.due(0, this.rec); frames.push(snap());
     while (s.t < Math.min(until, this.end) - 1e-9) { s.step(this.dt); if (s.due(++c, this.rec)) frames.push(snap()); if (log && c % 200 === 0) { log('t', s.t.toFixed(2), 'pass', this.passes.indexOf(this.now.p) + 1, 'X', this.now.X.toFixed(2), 'worst', s.worst.yy.toFixed(3), s.worst.ys.toFixed(3), 'nodes', s.w.N, ((Date.now() - T0) / 1000).toFixed(0) + 's', this.needles.map(q => q.th.toFixed(1)).join(' ')); s.worst = { yy: 0, ys: 0 }; } }
     return frames;
