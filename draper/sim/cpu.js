@@ -20,6 +20,8 @@
    a tenth of a millimetre (fibres bend that far before they slip). Pulled further, the grip point is dragged along
    behind at that distance and the pull stays at friction × pressure (Coulomb). */
 
+import { SelfContact } from './self.js';
+
 export const CONTACT = { k: 2e4,            // N/m per mesh point, out of the body: under 0.1 mm of give at any load here
   give: 1e-4,                               // m of slip before friction is fully developed
   near: 2e-4,                               // m: closer than this counts as on the body if it is being pressed on
@@ -41,7 +43,7 @@ export function threads({ ti, tD, tK, tSet, tc }, x, q, fr) {
 }
 
 export class CpuCloth {
-  constructor(cloth, { gravity = [0, -9.81, 0], damping = 1, collider = null, iterations = 10 } = {}) {
+  constructor(cloth, { gravity = [0, -9.81, 0], damping = 1, collider = null, iterations = 10, self = false } = {}) {
     this.c = cloth; this.kind = 'cpu'; this.gravity = gravity; this.damping = damping; this.collider = collider; this.iterations = iterations;
     const { n, nt } = cloth, vec = () => new Float64Array(3 * n);
     this.x = cloth.x0.slice(); this.v = vec(); this.f = vec();      // f: outside loads, N
@@ -53,10 +55,11 @@ export class CpuCloth {
     this.b0 = vec(); this.pre0 = new Float64Array(6 * n);          // the same without contact
     this.touch = new Uint8Array(n); this.dist = new Float64Array(n); this.nrm = vec(); this.kt = new Float64Array(n); this.press = new Float64Array(n); this.grip = vec(); this.gripped = new Uint8Array(n);
     this.patches = new Patches(cloth);
+    this.self = self ? new SelfContact(cloth, self === true ? {} : self) : null;
     this.time = 0; this.creep = 0;                                  // creep: seconds for a stretch to set; 0 = recovery not modelled
   }
 
-  reset(x = this.c.x0) { this.x.set(x); this.v.fill(0); this.dv.fill(0); this.gripped.fill(0); this.touch.fill(0); this.press.fill(0); this.c.tSet.fill(0); this.time = 0; }
+  reset(x = this.c.x0) { this.x.set(x); this.v.fill(0); this.dv.fill(0); this.gripped.fill(0); this.touch.fill(0); this.press.fill(0); this.c.tSet.fill(0); this.self?.reset(); this.time = 0; }
 
   step(dt, substeps) { const h = dt / substeps; for (let s = 0; s < substeps; s++) this.substep(h); this.time += dt; if (this.creep) this.set(dt); }
 
@@ -71,16 +74,17 @@ export class CpuCloth {
       if (w[i] === 0) for (let k = 0; k < 3; k++) dx[a + k] = this.move ? this.move[a + k] * h : 0; else for (let k = 0; k < 3; k++) dx[a + k] = h * v[a + k];
     }
     this.linear(); this.triangles();
-    if (this.collider) { this.b0.set(b); this.pre0.set(this.pre); this.sample(); this.choose(false); this.contacts(h); }
+    if (this.collider || this.self) { this.b0.set(b); this.pre0.set(this.pre); if (this.collider) { this.sample(); this.choose(false); } if (this.self) { this.self.start(this.x, dx); this.self.choose(dx, false, { b: this.b0, pre: this.pre0, md, touch: this.collider && this.touch }); } this.contacts(h); }
     this.invert();
   }
 
   substep(h) {
     this.prepare(h); this.begin();
-    const { x, v, dv, dx } = this, ih = 1 / h, N = 3 * this.c.n, half = this.collider ? Math.ceil(this.iterations / 2) : this.iterations;
+    const { x, v, dv, dx, self } = this, ih = 1 / h, N = 3 * this.c.n, half = this.collider || self ? Math.ceil(this.iterations / 2) : this.iterations;
     this.iterate(half);
-    if (this.collider) { if (this.choose(true)) { this.contacts(0); this.invert(); this.begin(); } this.iterate(this.iterations - half); this.stop(); }
+    if (this.collider || self) { let touching = this.collider ? this.choose(true) : 0; if (self) touching += self.choose(dx, true, this); if (touching) { this.contacts(0); this.invert(); this.begin(); } this.iterate(this.iterations - half); if (this.collider) this.stop(); }
     for (let a = 0, far = FASTEST * h; a < N; a += 3) { const l = Math.sqrt(dx[a] * dx[a] + dx[a + 1] * dx[a + 1] + dx[a + 2] * dx[a + 2]); if (l > far && this.c.w[a / 3] > 0) { const s = far / l; dx[a] *= s; dx[a + 1] *= s; dx[a + 2] *= s; } }
+    if (self) self.guard(x, dx, this.collider ? { dist: this.dist, nrm: this.nrm, deepest: CONTACT.deepest } : null);
     for (let a = 0; a < N; a++) { const was = v[a]; v[a] = dx[a] * ih; dv[a] = v[a] - was; x[a] += dx[a]; }
   }
 
@@ -120,7 +124,7 @@ export class CpuCloth {
      substep's change of speed forward when judging how far a point will slide; 0 once a solve has said. */
   contacts(h) {
     const { n, mu } = this.c, { x, dx, dv, b, b0, pre, pre0, touch, dist, nrm, kt, press, grip, gripped } = this, K = CONTACT.k, give = CONTACT.give;
-    b.set(b0); pre.set(pre0);
+    b.set(b0); pre.set(pre0); this.self?.push(b, pre); if (!this.collider) return;
     for (let i = 0; i < n; i++) {
       kt[i] = 0; if (!touch[i]) { gripped[i] = 0; continue; }
       const a = 3 * i, o = 6 * i, nx = nrm[a], ny = nrm[a + 1], nz = nrm[a + 2], d = dist[i];
@@ -205,6 +209,7 @@ export class CpuCloth {
       const f1x = a * px + c * rx, f1y = a * py + c * ry, f1z = a * pz + c * rz, f2x = b * px + d * rx, f2y = b * py + d * ry, f2z = b * pz + d * rz;
       y[a0] -= f1x + f2x; y[a0 + 1] -= f1y + f2y; y[a0 + 2] -= f1z + f2z; y[a1] += f1x; y[a1 + 1] += f1y; y[a1 + 2] += f1z; y[a2] += f2x; y[a2 + 1] += f2y; y[a2 + 2] += f2z;
     }
+    if (this.self) this.self.apply(q, y);
     if (this.c.nHeld) for (const i of this.c.heldIds) { y[3 * i] = 0; y[3 * i + 1] = 0; y[3 * i + 2] = 0; }
   }
 
@@ -253,7 +258,7 @@ export class CpuCloth {
 /* The coarse level: the same system as it looks when every patch can only shift as one. Small enough to solve exactly. */
 export class Patches {
   constructor(cloth) { const N = 3 * cloth.nPatch; this.c = cloth; this.N = N; this.L = new Float64Array(N * N); this.y = new Float64Array(N); }
-  factor({ md, fr, touch, nrm, kt }) {
+  factor({ md, fr, touch, nrm, kt, self }) {
     const { n, nPatch, patch, patchQ, rim, rimP, rimD } = this.c, { L, N } = this, K = CONTACT.k, { min, max } = Math;
     const put = (g, e, x, y, v) => { L[(3 * g + x) * N + 3 * e + y] += v; };
     for (let g = 0; g < nPatch; g++) for (let e = 0; e <= g; e++) for (let x = 0; x < 3; x++) for (let y = 0; y < 3; y++) L[(3 * g + x) * N + 3 * e + y] = x === y ? patchQ[g * nPatch + e] : 0;
@@ -271,6 +276,7 @@ export class Patches {
         put(g, e, 2, 0, k * uz * ux + l * vz * vx + wz * px); put(g, e, 2, 1, k * uz * uy + l * vz * vy + wz * py); put(g, e, 2, 2, iso + k * uz * uz + l * vz * vz + wz * pz);
       } }
     }
+    if (self) self.couple(patch, put);
     for (let j = 0; j < N; j++) {                                   // Cholesky, lower half, in place
       let d = L[j * N + j]; for (let k = 0; k < j; k++) d -= L[j * N + k] * L[j * N + k]; d = Math.sqrt(d); L[j * N + j] = d;
       for (let i = j + 1; i < N; i++) { let s = L[i * N + j]; for (let k = 0; k < j; k++) s -= L[i * N + k] * L[j * N + k]; L[i * N + j] = s / d; }

@@ -15,6 +15,7 @@
 .dr__notice { position: absolute; inset: 0; display: grid; place-content: center; padding: 1.5rem; font-size: 13px; line-height: 1.6; color: var(--color-ink); text-align: center; margin: 0; }
 .dr__notice[hidden] { display: none; }
 .dr__under { display: flex; gap: 1.5rem; align-items: end; justify-content: space-between; padding: 0.6rem 1.25rem 0.8rem; border-top: 1px solid var(--color-line); font-size: 12px; color: var(--color-dim); }
+.dr__under.is-bare { padding-top: 0; padding-bottom: 0; border-top: 0; }
 .dr__scale { flex: 0 1 20rem; min-width: 0; }
 .dr__scale.is-off { visibility: hidden; }
 .dr__ramp { height: 8px; margin: 0.35rem 0 0.2rem; }
@@ -59,7 +60,7 @@
   .dr { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
   .dr__head { grid-area: auto; padding: 1.25rem 1.25rem 1rem; border-left: 0; }
   .dr__stage { grid-area: auto; height: 48vh; height: 48svh; min-height: 0; z-index: 2; border-bottom: 1px solid var(--color-line); padding-left: 0; padding-bottom: 0; }
-  .dr__under { padding: 0.4rem 1.25rem 0.5rem; gap: 1rem; }
+  .dr__under:not(.is-bare) { padding: 0.4rem 1.25rem 0.5rem; gap: 1rem; }
   .dr__panel { grid-area: auto; border-left: 0; padding: 0 1.25rem 3rem; }
 }
 /* a phone on its side, or folded open: little height, so less furniture round the picture */

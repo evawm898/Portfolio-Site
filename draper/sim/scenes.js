@@ -1,5 +1,6 @@
-/* draper/sim/scenes.js — the mixed-material demo and the benchmark cloth. Pure: no DOM. Units: metres. */
-import { meshPiece, rectOutline } from './mesh.js';
+/* draper/sim/scenes.js — what the page drapes: the mixed-material demo, a circle, a flounce, and the benchmark cloth.
+   Pure: no DOM. Units: metres. */
+import { meshPiece, rectOutline, circleLoop } from './mesh.js';
 import { buildCloth } from './model.js';
 import { buildCollider, cylinderMesh } from './collider.js';
 import { strainOf, tensionOf } from './cpu.js';
@@ -44,10 +45,31 @@ function lengthOf(c, x, k) {
   return sum / n;
 }
 
+/* A circle of cloth laid flat on the demo's cylinder and let go: it falls into folds that lie on each other. */
+export const CIRCLE = { radius: 0.28 };
+export function circleScene({ material, h = DEMO.h, radius = CIRCLE.radius }) {
+  const body = buildCollider(cylinderMesh({ radius: DEMO.radius, length: DEMO.bar })), y0 = DEMO.radius + body.skin + 0.001, mesh = meshPiece({ outline: circleLoop(radius, h), sampled: true, h });
+  return { cloth: buildCloth({ pieces: [{ mesh, material, place: (x, y) => [x, y0, y] }] }), body, seams: [] };
+}
+
+/* A flounce: a flat ring cut open, `turns` full circles long, its inner edge held round an upright limb. The more turns, the
+   more cloth there is at the hem and the deeper it folds. Cut from half circles sewn end to end, as it would be, since a
+   ring of more than one turn does not lie flat. It starts spread out level, a little wavy so that it has a way to fall. */
+export const FLOUNCE = { limb: 0.05, depth: 0.16, turns: 2 };
+export function flounceScene({ material, h = DEMO.h, limb = FLOUNCE.limb, depth = FLOUNCE.depth, turns = FLOUNCE.turns }) {
+  const inner = limb / turns, outer = inner + depth, count = Math.ceil(2 * turns), each = (2 * Math.PI * turns) / count, body = buildCollider(cylinderMesh({ radius: limb - 0.002, length: 0.5, axis: 1 })), top = 0.1;
+  const around = (r) => Math.max(2, Math.round((r * each) / h)), rows = Math.round(depth / h), arc = (r, from, to, n) => Array.from({ length: n }, (_, i) => { const a = from + ((to - from) * i) / n; return [r * Math.cos(a), r * Math.sin(a)]; }), end = (a, from, to) => Array.from({ length: rows }, (_, i) => { const r = from + ((to - from) * i) / rows; return [r * Math.cos(a), r * Math.sin(a)]; });
+  const outline = [...arc(outer, 0, each, around(outer)), ...end(each, outer, inner), ...arc(inner, each, 0, around(inner)), ...end(0, inner, outer)], mesh = meshPiece({ outline, sampled: true, h }), N = outline.length, ids = (from) => Array.from({ length: rows + 1 }, (_, i) => (from + i) % N);
+  const pieces = Array.from({ length: count }, (_, k) => ({ mesh, material, held: (i, x, y) => Math.hypot(x, y) < inner + 1e-6,
+    place: (x, y) => { let a = Math.atan2(y, x); if (a < -1e-9) a += 2 * Math.PI; a = (k * each + a) / turns; const out = Math.hypot(x, y) - inner; return [(limb + out) * Math.cos(a), top + 0.004 * Math.sin(9 * a) * (out / depth), (limb + out) * Math.sin(a)]; } }));
+  const far = ids(around(outer)), near = ids(around(outer) + rows + around(inner)), seams = pieces.map((_, k) => ({ a: { piece: k, ids: far }, b: { piece: (k + 1) % count, ids: near.slice().reverse() } }));
+  return { cloth: buildCloth({ pieces, seams }), body, seams };
+}
+
 /* One square metre, half woven and half knit, dropped over a cylinder about the size of a body. */
 export const BENCH_EDGES = [0.03, 0.02, 0.015, 0.012, 0.01];
 export function benchScene({ materials, h }) {
-  const body = buildCollider(cylinderMesh({ radius: 0.15, length: 1.2, segments: 128 }), { cell: 0.01 }), y0 = 0.15 + body.skin + 0.02, mesh = meshPiece({ outline: rectOutline(0.5, 1), h });
-  const cloth = buildCloth({ pieces: [{ mesh, material: materials[0], place: (x, y) => [x - 0.5, y0, y - 0.5] }, { mesh, material: materials[1], place: (x, y) => [x, y0, y - 0.5] }], seams: [{ a: { piece: 0, ids: run(mesh, 1) }, b: { piece: 1, ids: run(mesh, 3, true) } }] });
-  return { cloth, body };
+  const body = buildCollider(cylinderMesh({ radius: 0.15, length: 1.2, segments: 128 }), { cell: 0.01 }), y0 = 0.15 + body.skin + 0.02, mesh = meshPiece({ outline: rectOutline(0.5, 1), h }), seams = [{ a: { piece: 0, ids: run(mesh, 1) }, b: { piece: 1, ids: run(mesh, 3, true) } }];
+  const cloth = buildCloth({ pieces: [{ mesh, material: materials[0], place: (x, y) => [x - 0.5, y0, y - 0.5] }, { mesh, material: materials[1], place: (x, y) => [x, y0, y - 0.5] }], seams });
+  return { cloth, body, seams };
 }

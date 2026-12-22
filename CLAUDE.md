@@ -13345,8 +13345,12 @@ anything ran, results, limits, what joining the pattern core takes), then `cpu.j
 - Units are SI. A material comes from a **fabric card** (`docs/fabric-card.md`) through the tuner (`calibrate.js`). The drape
   coefficient sets `twist` (bending on the bias), not shear, and `twist` holds for one mesh edge, with the lattice along the
   grain. After changing the solver run `node tools/draper/calibrate.mjs --write`.
-- Gates: `node tools/draper/verify-sim.mjs` (Node, CI `draper-sim-gate.yml`, 19 mutants) and `verify-sim-page.mjs` (Chromium
-  with software WebGPU, by hand, 5 mutants). **Speed on a phone is unmeasured until SIM-PLAN.md's phone table has a row.**
+- **Self-collision is JavaScript only**: `search.js` lists the pairs that could meet, `self.js` pushes and guards them, and
+  `crossings.js` is the judge, so it shares no code with them. It keeps cloth uncrossed; it cannot undo a crossing.
+- **Privacy: nothing the user enters (fabric cards, body meshes, measurements) is uploaded, committed or deployed.** It stays
+  on the device and in files the user exports. Every card, body and number in the repository is invented.
+- Gates: `node tools/draper/verify-sim.mjs` (Node, CI `draper-sim-gate.yml`, 32 mutants) and `verify-sim-page.mjs` (Chromium
+  with software WebGPU, by hand, 7 mutants; it turns smooth scrolling off, or its clicks miss). The phone's speed is in SIM-PLAN.md.
 
 ## `/knitting-machines` — Field Notes No. 05, "Needle by Needle" (pointer only)
 

@@ -64,8 +64,23 @@
 
     <div class="dr__panel">
       <section class="dr__group" aria-labelledby="demoTitle">
-        <h2 class="dr__name" id="demoTitle">Knit sewn to woven</h2>
-        <p class="dr__text">Two 30 &times; 40&nbsp;cm rectangles over a 16&nbsp;cm cylinder, with a weight in each hem.</p>
+        <h2 class="dr__name" id="demoTitle">Drape</h2>
+        <div class="dr__choices" role="group" aria-labelledby="demoTitle">
+          <button type="button" class="dr__choice" data-scene="mixed" aria-pressed="true">Knit sewn to woven</button>
+          <button type="button" class="dr__choice" data-scene="circle" aria-pressed="false">Circle</button>
+          <button type="button" class="dr__choice" data-scene="flounce" aria-pressed="false">Flounce</button>
+        </div>
+        <p class="dr__text" data-for="mixed">Two 30 &times; 40&nbsp;cm rectangles over a 16&nbsp;cm cylinder, with a weight in each hem.</p>
+        <p class="dr__text" data-for="circle" hidden>A circle 56&nbsp;cm across, laid on a 16&nbsp;cm cylinder and let go.</p>
+        <p class="dr__text" data-for="flounce" hidden>A flounce 16&nbsp;cm deep, cut from two full circles and held round a 10&nbsp;cm limb.</p>
+        <div data-for="circle flounce" hidden>
+        <p class="dr__label" id="fabricLabel">Fabric</p>
+        <div class="dr__choices" role="group" aria-labelledby="fabricLabel">
+          <button type="button" class="dr__choice" data-fabric="0" aria-pressed="false">Stiff woven</button>
+          <button type="button" class="dr__choice" data-fabric="1" aria-pressed="true">Soft knit</button>
+        </div>
+        </div>
+        <div data-for="mixed">
         <p class="dr__label" id="layoutLabel">Seam</p>
         <div class="dr__choices" role="group" aria-labelledby="layoutLabel">
           <button type="button" class="dr__choice" data-layout="end" aria-pressed="true">Across the top</button>
@@ -79,7 +94,6 @@
         </div>
         <label class="dr__label dr__label--row" for="hem"><span>Weight in each hem</span><output id="hemOut" for="hem">0.6 kg</output></label>
         <input class="dr__range" type="range" id="hem" min="0" max="2" step="0.1" value="0.6">
-        <button type="button" class="dr__button" id="drop">Drop again</button>
         <table class="dr__table" aria-label="What each side is doing">
           <thead><tr><th scope="col">Along the length</th><th scope="col">Woven</th><th scope="col">Knit</th></tr></thead>
           <tbody>
@@ -89,6 +103,14 @@
           </tbody>
         </table>
         <p class="dr__text" id="reading"></p>
+        </div>
+        <button type="button" class="dr__button" id="drop">Drop again</button>
+        <p class="dr__label" id="selfLabel">Self-collision</p>
+        <div class="dr__choices" role="group" aria-labelledby="selfLabel">
+          <button type="button" class="dr__choice" data-self="on" aria-pressed="true">On</button>
+          <button type="button" class="dr__choice" data-self="off" aria-pressed="false">Off</button>
+        </div>
+        <p class="dr__text" id="crossNote"></p>
         <p class="dr__label" id="solverLabel">Solver</p>
         <div class="dr__choices" role="group" aria-labelledby="solverLabel">
           <button type="button" class="dr__choice" data-solver="gpu" aria-pressed="false" disabled>WebGPU</button>
@@ -115,12 +137,12 @@
 
       <section class="dr__group" aria-labelledby="benchTitle">
         <h2 class="dr__name" id="benchTitle">Benchmark</h2>
-        <p class="dr__text">One square metre of cloth at five mesh sizes, on both solvers. About a minute. Turn Low Power Mode off first: it holds Safari to 30 frames a second.</p>
+        <p class="dr__text">One square metre of cloth at five mesh sizes, on both solvers and with self-collision; then the flounce. About a minute and a half. Turn Low Power Mode off first: it holds Safari to 30 frames a second.</p>
         <button type="button" class="dr__button dr__button--main" id="bench">Run benchmark</button>
         <p class="dr__text" id="benchNote" aria-live="polite"></p>
         <div class="dr__scroll" id="benchScroll" hidden>
           <table class="dr__table" aria-label="Benchmark results">
-            <thead><tr><th scope="col">Mesh edge</th><th scope="col">Points</th><th scope="col">Solver</th><th scope="col">Solve</th><th scope="col">Draw</th><th scope="col">Frames/s</th></tr></thead>
+            <thead><tr><th scope="col">Cloth</th><th scope="col">Mesh</th><th scope="col">Points</th><th scope="col">Solver</th><th scope="col">Solve</th><th scope="col">Draw</th><th scope="col">Frames/s</th></tr></thead>
             <tbody id="benchRows"></tbody>
           </table>
         </div>
@@ -131,7 +153,7 @@
       <section class="dr__group" aria-labelledby="limitTitle">
         <h2 class="dr__name" id="limitTitle">What it leaves out</h2>
         <ul class="dr__list">
-          <li>Cloth passes through itself. Only the body stops it.</li>
+          <li>Self-collision runs on the JavaScript solver only.</li>
           <li>Stretch is a straight line through the card's one load. Real knits stiffen as they stretch.</li>
           <li>Stretch on the bias is assumed unless the card has a bias test.</li>
           <li>How the cloth bends on the bias is tuned for one mesh size. Another size needs its own calibration.</li>
