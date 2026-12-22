@@ -13343,14 +13343,18 @@ anything ran, results, limits, what joining the pattern core takes), then `cpu.j
   cloth 90 %. `cpu.js` is the reference and `gpu.js` repeats it, so a change goes in both; the page trusts a device's WebGPU
   only after `checkGpu()` agrees with `cpu.js` to 2 %.
 - Units are SI. A material comes from a **fabric card** (`docs/fabric-card.md`) through the tuner (`calibrate.js`). The drape
-  coefficient sets `twist` (bending on the bias), not shear, and `twist` holds for one mesh edge, with the lattice along the
-  grain. After changing the solver run `node tools/draper/calibrate.mjs --write`.
+  coefficient sets one **dial** (`card.js`) that moves shear, bending on the bias and `rub` together. A material belongs to a
+  card AND a mesh edge: get it from `Fitter` (`fit.js`), which has the stored ones, the device's own, or tunes in a worker.
+  After changing the solver, the lab tests or a card run `node tools/draper/calibrate.mjs --write`.
+- Light wovens need twenty iterations or they can slide off the body; the page gives 10 to 40 by the clock (`pace.js`). The
+  cure is measured and is the next job: SIM-PLAN.md, Limits, first point.
 - **Self-collision is JavaScript only**: `search.js` lists the pairs that could meet, `self.js` pushes and guards them, and
   `crossings.js` is the judge, so it shares no code with them. It keeps cloth uncrossed; it cannot undo a crossing.
 - **Privacy: nothing the user enters (fabric cards, body meshes, measurements) is uploaded, committed or deployed.** It stays
-  on the device and in files the user exports. Every card, body and number in the repository is invented.
-- Gates: `node tools/draper/verify-sim.mjs` (Node, CI `draper-sim-gate.yml`, 32 mutants) and `verify-sim-page.mjs` (Chromium
-  with software WebGPU, by hand, 7 mutants; it turns smooth scrolling off, or its clicks miss). The phone's speed is in SIM-PLAN.md.
+  on the device (`library.js`, IndexedDB) and in files the user exports. Every card, body and number in the repository is
+  invented. The page's own policy forbids it to connect, and check V in the gate reads every script for a way out.
+- Gates: `node tools/draper/verify-sim.mjs` (Node, CI `draper-sim-gate.yml`, 47 mutants) and `verify-sim-page.mjs` (Chromium
+  with software WebGPU, by hand, 12 mutants; it turns smooth scrolling off, or its clicks miss). The phone's speed is in SIM-PLAN.md.
 
 ## `/knitting-machines` — Field Notes No. 05, "Needle by Needle" (pointer only)
 

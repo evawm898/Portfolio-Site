@@ -144,8 +144,8 @@ export class GpuCloth {
      a knit laid along a sloping cylinder, let go       the body, friction, air
      a knit, half of it held, folded back on itself      what sharp folds add to bending
    Returns the largest disagreement: of places, as a share of how far the cloth moved; of stretch, as a share of the most
-   there is. This solver is 0.13 % out, from its 32-bit numbers; a force a fifth out shows as 5 % or more (the table is
-   in tools/draper/SIM-PLAN.md). */
+   there is. This solver is 0.10 % out, from its 32-bit numbers; a force a fifth out shows as 13 % or more, and what sharp folds
+   add, a fifth out, as 2.8 % (the table is in tools/draper/SIM-PLAN.md). */
 export async function checkGpu(materials) {
   const side = 0.12, r = 0.05, slope = 0.6, mesh = meshPiece({ outline: rectOutline(side, side), h: 0.012 }), body = buildCollider(cylinderMesh({ radius: r, length: 0.5, segments: 64 }), { cell: 0.006 });
   const out = () => buildCloth({ pieces: [{ mesh, material: materials[0], place: (x, y) => [x, 0, y], held: (i, x, y) => y < side / 2 + 1e-4 }] });
