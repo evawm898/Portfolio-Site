@@ -312,7 +312,7 @@ export class WarpDrawing {
       const f = pts.map((p, i) => this.light(p[0]) * (from[i] < end ? gone : 1) * (from[i] > top ? clamp((n - 1 - i) / 8) : 1)), out = i => i >= 0 && i < n && this.light(pts[i][0]) <= 0; let run = 0; y.drawn = pts;
       for (let i = 0; i < n; i++) {
         if (f[i] <= 0) continue; let k = i; for (let q = i + 1; q < n && q - k <= 8; q++) if (f[q] > 0) k = q;   // (out of the picture for less than 3 mm: it is drawn on)
-        if (k - i > 2) { const a = i, t = this.tube(y.j, run++); live.add(t); t.set(pts.slice(i, k + 1), q => { const l = f[a + q]; return [c[0] * l, c[1] * l, c[2] * l]; }); t.mesh.userData.cut = out(i - 1) || out(k + 1); } i = k;
+        if (k - i > 2) { const a = i, t = this.tube(y.j, run++); live.add(t); t.set(pts.slice(i, k + 1), q => { const l = f[a + q]; return [c[0] * l, c[1] * l, c[2] * l]; }); t.mesh.userData.cut = out(i - 1) || out(k + 1) || pts.slice(i, k + 1).some(p => this.light(p[0]) < 1); } i = k;
       }
     }
     for (const t of this.tubes.values()) if (!live.has(t)) t.hide();

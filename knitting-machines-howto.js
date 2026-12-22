@@ -185,10 +185,12 @@ const arrowHead = (x, y, a, c, sz = 4) => `<path d="M${f1(x + sz * Math.cos(a))}
 export const PN = { X0: 34, P: 22, BY: 30, FY: 84, H: 116 };
 // the yarn round one needle, entering at x - 5·s (s = carriage direction): a knit wraps the dot and
 // crosses itself at the base (a closed loop); a tuck arcs over the dot, open
-// (from: where the yarn comes from; to another bed it goes in a wide curve, not round a sharp corner)
+// (from: where the yarn comes from; to another bed it goes in a wide curve, not round a sharp corner. FOOT: how far from the needle's
+// middle a knit begins and ends)
+export const FOOT = 6.5;
 export function stitchPath(kind, x, s, bed, from) {
-  const { BY, FY } = PN, up = bed === 'B' ? 1 : -1, ny = bed === 'B' ? BY : FY, y = ny - 8 * up, over = from && Math.abs(from[1] - y) > 1, r = kind === 'tuck' ? 8 : 5, go = over ? ` C${f1(from[0] + 13 * s)},${f1(from[1])} ${f1(x - (r + 13) * s)},${y} ${f1(x - r * s)},${y}` : ` L${f1(x - r * s)},${y}`;
-  if (kind === 'knit') return `${go} C${f1(x + 3 * s)},${f1(y + 3 * up)} ${f1(x + 8 * s)},${f1(ny + 8 * up)} ${f1(x)},${f1(ny + 6.5 * up)} C${f1(x - 8 * s)},${f1(ny + 8 * up)} ${f1(x - 3 * s)},${f1(y + 3 * up)} ${f1(x + 5 * s)},${y}`;
+  const { BY, FY } = PN, up = bed === 'B' ? 1 : -1, ny = bed === 'B' ? BY : FY, y = ny - 8 * up, over = from && Math.abs(from[1] - y) > 1, r = kind === 'tuck' ? 8 : FOOT, go = over ? ` C${f1(from[0] + 13 * s)},${f1(from[1])} ${f1(x - (r + 13) * s)},${y} ${f1(x - r * s)},${y}` : ` L${f1(x - r * s)},${y}`;
+  if (kind === 'knit') { const top = f1(ny + 6.5 * up); return `${go} C${f1(x + 4.5 * s)},${y} ${f1(x + 12.5 * s)},${top} ${f1(x)},${top} C${f1(x - 12.5 * s)},${top} ${f1(x - 4.5 * s)},${y} ${f1(x + r * s)},${y}`; }
   // (an arc over the needle, open below, its corners as round as yarn bends)
   if (kind === 'tuck') { const c = (s > 0) === (up < 0) ? 0 : 1, to = (r, w, dx, Y) => ` A${r},${r} 0 0 ${w} ${f1(x + dx * s)},${f1(Y)}`; return go + to(3, c, -5, y + 3 * up) + ` L${f1(x - 5 * s)},${f1(ny + 1.5 * up)}` + to(5, 1 - c, 5, ny + 1.5 * up) + ` L${f1(x + 5 * s)},${y + 3 * up}` + to(3, c, 8, y); }
   return '';
@@ -241,13 +243,13 @@ export function passSvg(p, n, { hi = null, yarn = COL.ink, t = null } = {}) {
         // comes from)
         if (ACTS[a].kick) {
           const Y0 = FY + 8, Y1 = FY + 17, Y2 = FY + 26, r = -s, q = dx => f1(x + s * dx), turn = s > 0 ? 0 : 1, half = (rr, X, Y) => ` A${rr},${rr} 0 0 ${turn} ${q(X)},${Y}`;
-          d += ` L${q(-15)},${Y0} C${q(-10)},${Y0} ${q(-11)},${Y1} ${q(-6)},${Y1} L${q(6)},${Y1}` + half((Y1 - Y0) / 2, 6, Y0)
+          d += ` L${q(-15)},${Y0} C${q(-10)},${Y0} ${q(-11)},${Y1} ${q(-6)},${Y1} L${q(7)},${Y1}` + half((Y1 - Y0) / 2, 7, Y0)
             + stitchPath('knit', x, r, 'F')
-            + ` L${q(-7)},${Y0}` + half((Y2 - Y0) / 2, -7, Y2) + ` L${q(10)},${Y2}` + half(3.5, 13.5, Y2 - 3.5) + ` L${q(13.5)},${Y0 + 3.5} A3.5,3.5 0 0 ${1 - turn} ${q(17)},${Y0}`;
+            + ` L${q(-7)},${Y0}` + half((Y2 - Y0) / 2, -7, Y2) + ` L${q(8)},${Y2}` + half(3.5, 11.5, Y2 - 3.5) + ` L${q(11.5)},${Y0 + 3.5} A3.5,3.5 0 0 ${1 - turn} ${q(15)},${Y0}`;
           kicks.push([x - r * 2, Y2]);
         }
         else d += stitchPath(ACTS[a].tuck ? 'tuck' : 'knit', x, s, ACTS[a].bed, from);
-        from = [x + (ACTS[a].tuck ? 8 : ACTS[a].kick ? 17 : 5) * s, lvl(a)];
+        from = [x + (ACTS[a].tuck ? 8 : ACTS[a].kick ? 15 : FOOT) * s, lvl(a)];
       }
       const yl = lvl(p.row[act[act.length - 1]]);
       d += ` L${ex},${yl}`;

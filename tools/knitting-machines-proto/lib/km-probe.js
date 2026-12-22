@@ -537,6 +537,27 @@
   const YARN_CSS = ['--ink', '--color-plum', '--color-indigo', '--color-mint'];
   const rgb = c => { const x = document.createElement('canvas').getContext('2d'); x.fillStyle = '#000'; x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3).join(); };
   let YC = null;
+  // the sharpest corner of a path: how far its direction turns, in degrees, where one piece of it meets the next (each piece is a line or a
+  // smooth curve). Short pieces of a line are taken together until they are 1.5 long: rounded to a tenth, a shorter one has no direction to speak of
+  const SIZE = { M: 2, L: 2, H: 1, V: 1, C: 6, Q: 4, A: 7, Z: 0 };
+  K.corner = d => {
+    const sub = (a, b) => [a[0] - b[0], a[1] - b[1]], len = v => Math.hypot(v[0], v[1]), first = (...l) => l.find(v => len(v) > 1e-3) || [0, 0], w = { v: 0, at: null }; let p = [0, 0], from = p, was = null, run = null;
+    const meet = (dir, at) => { if (was && len(dir) > 1e-3) { const v = Math.abs(Math.atan2(was[0] * dir[1] - was[1] * dir[0], was[0] * dir[0] + was[1] * dir[1])) * 180 / Math.PI; if (v > w.v) { w.v = v; w.at = at; } } }, end = () => { if (run && len(sub(p, run)) > 0.5) { const q = sub(p, run); meet(q, run); was = q; } run = null; };
+    for (const c of d.match(/[a-zA-Z][^a-zA-Z]*/g) || []) {
+      let k = c[0].toUpperCase(); const rel = c[0] !== k, n = (c.slice(1).match(/-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?/g) || []).map(Number), by = SIZE[k]; if (by === undefined) return null;
+      for (let i = 0; i < Math.max(1, by ? n.length / by : 1); i++) {
+        const q = n.slice(i * by, (i + 1) * by), at = j => [q[j] + (rel ? p[0] : 0), q[j + 1] + (rel ? p[1] : 0)];
+        if (k === 'M') { end(); p = from = at(0); was = null; k = 'L'; continue; }
+        if ('LHVZ'.includes(k)) { const e = k === 'L' ? at(0) : k === 'H' ? [q[0] + (rel ? p[0] : 0), p[1]] : k === 'V' ? [p[0], q[0] + (rel ? p[1] : 0)] : from; run ||= p; p = e; if (len(sub(p, run)) >= 1.5) { const v = sub(p, run); meet(v, run); was = v; run = null; } continue; }
+        end(); let a, b, e;
+        if (k === 'C') { const x = at(0), y = at(2); e = at(4); a = first(sub(x, p), sub(y, p), sub(e, p)); b = first(sub(e, y), sub(e, x), sub(e, p)); }
+        else if (k === 'Q') { const x = at(0); e = at(2); a = first(sub(x, p), sub(e, p)); b = first(sub(e, x), sub(e, p)); }
+        else { e = at(5); let [rx, ry] = q; const f = q[2] * Math.PI / 180, C = Math.cos(f), S = Math.sin(f), h = [(p[0] - e[0]) / 2, (p[1] - e[1]) / 2], x = C * h[0] + S * h[1], y = -S * h[0] + C * h[1], g = Math.sqrt(x * x / (rx * rx) + y * y / (ry * ry)); if (g > 1) { rx *= g; ry *= g; } const m = (q[3] === q[4] ? -1 : 1) * Math.sqrt(Math.max(0, (rx * rx * ry * ry - rx * rx * y * y - ry * ry * x * x) / (rx * rx * y * y + ry * ry * x * x))), cx = m * rx * y / ry, cy = -m * ry * x / rx, s = q[4] ? 1 : -1, tan = (X, Y) => { const u = -s * (Y - cy) * rx / ry, v = s * (X - cx) * ry / rx; return [C * u - S * v, S * u + C * v]; }; a = tan(x, y); b = tan(-x, -y); }
+        meet(a, p); was = b; p = e;
+      }
+    }
+    end(); return w;
+  };
   K.yarn2D = ({ ids }) => {
     YC ??= YARN_CSS.map(v => rgb(getComputedStyle(document.documentElement).getPropertyValue(v).trim()));
     const res = {};
@@ -556,13 +577,16 @@
         // the tightest bend, over a stretch of the stroke's own width
         let bend = 1e9, at = null; const r = w / 2, st = L / N, K1 = Math.max(1, Math.round(r / st));
         for (const c1 of P) for (let k = K1; k < c1.length - K1; k++) { const a = c1[k - K1], b = c1[k], q = c1[k + K1], u = [b[0] - a[0], b[1] - a[1]], v = [q[0] - b[0], q[1] - b[1]], th = Math.abs(Math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1])); if (th > 0.05) { const R = (Math.hypot(...u) + Math.hypot(...v)) / 2 / (2 * Math.tan(Math.min(th, 3.1) / 2)) * 1 / r; if (R < bend) { bend = R; at = b; } } }
-        list.push({ n, tag: e.tagName, w, bend, at, L, P: P.flat(), loop: loop && loop.dataset.loop, faint: o < 0.25 || L < 5 * w, x0, x1 });
+        const turn = e.tagName === 'path' ? K.corner(e.getAttribute('d')) : null;
+        list.push({ n, tag: e.tagName, w, bend, at, turn, L, P: P.flat(), loop: loop && loop.dataset.loop, faint: o < 0.25 || L < 5 * w, x0, x1 });
       });
       res[i] = list;
     }
     return res;
   };
-  // a 2D animation's yarn through time: bends tighter than the stroke's own half width, and strokes that jump
+  K.TURN = 15;
+  // a 2D animation's yarn through time: bends tighter than the stroke's own half width, corners of more than K.TURN degrees, and
+  // strokes that jump
   K.run2D = ({ player, ids, ts, hop = 6, deep = 3 }) => {
     const p = window.__km[player]; p.userPaused = true; p.pause(); const rec = [];
     const at = t => { p.seek(t); const y = K.yarn2D({ ids }), o = { t, y }; return o; };
@@ -575,7 +599,7 @@
       const all = [a.y[i] || [], b.y[i] || []], was = new Map(all[0].filter(l => l.loop).map(l => [l.loop, l])), now = new Set(all[1].map(l => l.loop)), odd = all[0].filter(l => l.faint || l.loop && !now.has(l.loop)).concat(all[1].filter(l => l.faint || l.loop && !was.has(l.loop))).flatMap(l => l.P); let w = far(all[0].flatMap(l => l.P), all[1].flatMap(l => l.P), odd, all.flat().map(l => [l.x0, l.x1]).find(q => q[0] > -1e9)), who = 'yarn';
       for (const l of all[1]) if (l.loop && was.has(l.loop) && l.P.length && was.get(l.loop).P.length) { const p = mid(l.P), q = mid(was.get(l.loop).P), d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d > w) { w = d; who = 'loop ' + l.loop; } } if (w > hop) o[i] = { v: w, who };
     } return o; };
-    const keep = (f, h) => rec.push({ t: f.t, bend: Object.fromEntries(ids.map(i => [i, (f.y[i] || []).filter(l => l.bend < 1).map(l => ({ n: l.n, tag: l.tag, v: l.bend, at: l.at }))])), hop: h });
+    const keep = (f, h) => rec.push({ t: f.t, bend: Object.fromEntries(ids.map(i => [i, (f.y[i] || []).filter(l => l.bend < 1).map(l => ({ n: l.n, tag: l.tag, v: l.bend, at: l.at }))])), turn: Object.fromEntries(ids.map(i => [i, (f.y[i] || []).filter(l => l.turn && l.turn.v > K.TURN).map(l => ({ n: l.n, ...l.turn }))])), hop: h });
     // (at the finest step: is it a jump, or does it only go fast? A jump stays, however short the time; a move gets shorter)
     const top = h => Math.max(0, ...Object.values(h).map(q => q.v)), jump = (a, b, h) => { for (let i = 0; i < 9 && top(h); i++) { const m = at((a.t + b.t) / 2), l = hops(a, m), r = hops(m, b); if (top(l) >= top(r)) { b = m; h = l; } else { a = m; h = r; } } return h; };
     const step = (a, b, d) => { const h = hops(a, b); if (d > 0 && Object.keys(h).length) { const m = at((a.t + b.t) / 2); step(a, m, d - 1); step(m, b, d - 1); } else keep(b, Object.keys(h).length ? jump(a, b, h) : h); };
@@ -587,54 +611,91 @@
   // ---------------------------------------------------------------------------------------------
   // which loops are on which needles, read off the drawn meshes (check-logic.mjs)
   //
-  // A needle's stem runs from its hook back into the bed. A yarn is ON the needle when it passes over that
-  // line: it crosses the plane down the needle's middle on the hook's side of the stem, behind the hook's
-  // front. (A yarn that only lies near a needle, in the gap past its hook, does not.) Crossings one way and
-  // back again cancel, so a yarn that doubles over a needle counts by the turns that hold.
+  // A needle's stem runs from its hook back into the bed. A yarn is ON the needle when it passes over that line: it crosses the
+  // plane down the needle's middle on the hook's side of the stem, behind the hook's front. (A yarn that only lies near a needle,
+  // in the gap past its hook, does not.) Crossings one way and back again cancel, so a yarn that doubles over a needle counts by
+  // the turns that hold.
+  // How high a needle stands is said by its own parts: half way, its rivet is out of the bed and the latch's spoon is not (a loop
+  // on it lies on the open latch); at clearing height the spoon is out too (the loop is behind the latch); at transfer height
+  // the whole transfer spring is out. u: how far its head is out, over the bed's edge
   // ---------------------------------------------------------------------------------------------
+  const BED_OF = { front: 'F', back: 'B', 'back upper': 'U', 'front upper': 'O' }, bedId = (name, what) => name.endsWith(' ' + what) ? BED_OF[name.slice(0, -what.length - 1)] : undefined;
+  const reach = m => (m.userData.kmpR ??= (() => { const P = m.geometry.attributes.position, b = [1e9, -1e9]; for (let i = 0; i < P.count; i++) { b[0] = Math.min(b[0], P.getY(i)); b[1] = Math.max(b[1], P.getY(i)); } return b; })());
   K.state = scene => {
-    const S = K.read(scene), out = { F: [], B: [], eyelets: [] }, V = scene.position.constructor;
-    const groups = []; scene.traverse(g => { if (/^(front|back) needle$/.test(g.name) && shown(g)) groups.push(g); });
+    const S = K.read(scene), out = { needles: [], eyelets: [], guides: [], beds: {} }, V = scene.position.constructor, groups = [], from = {};
+    scene.traverse(g => { const b = bedId(g.name, 'bed'); if (b) { const e = g.matrixWorld.elements; from[b] = [e[12], e[13], e[14]]; if (shown(g)) out.beds[b] = from[b]; } else if (bedId(g.name, 'needle') && shown(g)) groups.push(g); });
     const bb = S.yarn.map(y => { const { X, n } = y.line, b = [1e9, -1e9]; for (let i = 0; i < n; i++) { const x = X[i * 3]; if (x < b[0]) b[0] = x; if (x > b[1]) b[1] = x; } return b; });
     for (const g of groups) {
-      const e = g.matrixWorld.elements, ax = [e[0], e[1], e[2]], au = [e[4], e[5], e[6]], an = [e[8], e[9], e[10]], t = [e[12], e[13], e[14]];
-      const body = g.children.find(c => c.name === 'stem and hook'), riv = g.children.find(c => c.name === 'rivet'), latch = g.children.find(c => c.isGroup || c.type === 'Group');
-      body.userData.kmpA ??= (() => { const P = body.geometry.attributes.position; let hi = -1e9; for (let i = 0; i < P.count; i++) hi = Math.max(hi, P.getY(i)); return hi; })();
-      const tip = body.userData.kmpA, piv = riv ? riv.position.y : -7, on = [];
+      const e = g.matrixWorld.elements, ax = [e[0], e[1], e[2]], au = [e[4], e[5], e[6]], an = [e[8], e[9], e[10]], t = [e[12], e[13], e[14]], bed = bedId(g.name, 'needle'), o = from[bed] || [0, 0, 0];
+      const part = n => g.children.find(c => c.name === n), latch = g.children.find(c => c.isGroup || c.type === 'Group'), tip = reach(part('stem and hook'))[1], piv = part('rivet').position.y, spoon = piv - Math.max(...latch.children.map(c => reach(c)[1])), spring = reach(part('transfer spring'))[0], on = [];
       S.yarn.forEach((y, yi) => {
         if (bb[yi][1] < t[0] - 1 || bb[yi][0] > t[0] + 1) return;
-        const { X, n, closed } = y.line, m = closed ? n : n - 1; let net = 0, sa = 0, sb = 0, c = 0;
-        let px = (X[0] - t[0]) * ax[0] + (X[1] - t[1]) * ax[1] + (X[2] - t[2]) * ax[2];
+        const { X, n, closed } = y.line, m = closed ? n : n - 1; let net = 0, sa = 0, c = 0, px = (X[0] - t[0]) * ax[0] + (X[1] - t[1]) * ax[1] + (X[2] - t[2]) * ax[2];
         for (let i = 0; i < m; i++) {
           const q = ((i + 1) % n) * 3, qx = (X[q] - t[0]) * ax[0] + (X[q + 1] - t[1]) * ax[1] + (X[q + 2] - t[2]) * ax[2];
           if (px < 0 !== qx < 0) {
-            const f = px / (px - qx), o = i * 3, x = X[o] + (X[q] - X[o]) * f - t[0], v = X[o + 1] + (X[q + 1] - X[o + 1]) * f - t[1], w = X[o + 2] + (X[q + 2] - X[o + 2]) * f - t[2];
-            const a = x * au[0] + v * au[1] + w * au[2], b = x * an[0] + v * an[1] + w * an[2];
-            if (a < tip && a > -60 && b > -0.35 && b < 7) { net += qx > px ? 1 : -1; sa += a; sb += b; c++; }
+            const f = px / (px - qx), o = i * 3, x = X[o] + (X[q] - X[o]) * f - t[0], v = X[o + 1] + (X[q + 1] - X[o + 1]) * f - t[1], w = X[o + 2] + (X[q + 2] - X[o + 2]) * f - t[2], a = x * au[0] + v * au[1] + w * au[2], b = x * an[0] + v * an[1] + w * an[2];
+            if (a < tip && a > -60 && b > -0.35 && b < 7) { net += qx > px ? 1 : -1; sa += a; c++; }
           }
           px = qx;
         }
-        if (net) on.push({ y: y.name, n: Math.abs(net), a: sa / c, b: sb / c });
+        if (net) on.push({ y: y.name, n: Math.abs(net), a: sa / c });
       });
       on.sort((p, q) => p.a - q.a);                       // (the furthest from the hook first: the oldest)
-      out[g.name[0] === 'f' ? 'F' : 'B'].push({ x: t[0], y: t[1], z: t[2], h: t[1] * au[1] + t[2] * au[2], latch: latch ? latch.rotation.x : null, tip, piv, on });
+      out.needles.push({ bed, x: t[0], z: t[2], u: (t[0] - o[0]) * au[0] + (t[1] - o[1]) * au[1] + (t[2] - o[2]) * au[2], piv, spoon, spring, on });
     }
-    scene.traverse(m => {
-      if (m.name !== 'carrier eyelet' || !shown(m)) return;
-      const p = new V().setFromMatrixPosition(m.matrixWorld); let feeds = null;
-      for (const y of S.yarn) { const { X, n } = y.line; for (let i = 0; i < n; i++) if (Math.hypot(X[i * 3] - p.x, X[i * 3 + 1] - p.y, X[i * 3 + 2] - p.z) < 1.3) { feeds = y.name; break; } if (feeds) break; }
-      out.eyelets.push({ x: p.x, y: p.y, z: p.z, feeds });
-    });
-    const beds = {}; scene.traverse(g => { if (/^(front|back) bed$/.test(g.name) && shown(g)) beds[g.name[0] === 'f' ? 'F' : 'B'] = [g.matrixWorld.elements[12], g.matrixWorld.elements[13], g.matrixWorld.elements[14]]; });
-    out.beds = beds;
-    return out;
+    scene.traverse(m => { if (!shown(m) || (m.name !== 'carrier eyelet' && m.name !== 'guide eyelet')) return; const p = new V().setFromMatrixPosition(m.matrixWorld), z = m.name === 'guide eyelet' ? out.guides : out.eyelets; z.push({ x: p.x, y: p.y, z: p.z }); });
+    out.lines = S.yarn.map(y => ({ y: y.name, X: y.line.X, n: y.line.n })); return out;
   };
-  K.states = async ({ player, ts, views = null }) => {
-    const mod = await import('/knitting-machines-3d.js'), p = window.__km[player], rec = []; p.userPaused = true; p.pause();
-    let f = null;
-    mod.PROBE.view = (v, scene) => { const id = v.host.dataset.km3d; if (views && !views.includes(id)) return false; if (!f.s.has(scene)) { f.s.add(scene); const st = K.state(scene); if (st.F.length || st.B.length) f.v[id] = st; } return false; };
-    for (const t of ts) { f = { t, v: {}, s: new Set() }; p.seek(t); f.s = null; rec.push(f); }
-    mod.PROBE.view = null; return rec;
+  // a float: where the yarn `fresh` lies past the needle at x, and where the loop `held` that this needle keeps hangs beside it.
+  // Which of them is nearer the front (+z)? Asked once the float has come down past the loop's head, to where its legs are
+  const floatOf = (st, x, fresh, held) => {
+    const A = st.lines.find(l => l.y === fresh), B = st.lines.find(l => l.y === held); if (!A || !B) return null; let y = 0, z = 0, n = 0; for (let i = 0; i < A.n; i++) if (Math.abs(A.X[i * 3] - x) < 0.6) { y += A.X[i * 3 + 1]; z += A.X[i * 3 + 2]; n++; } if (!n) return null; y /= n; z /= n; let top = -1e9; for (let i = 0; i < B.n; i++) if (Math.abs(B.X[i * 3] - x) < 2.3) top = Math.max(top, B.X[i * 3 + 1]); if (y > top - 1.5) return null;
+    let w = 0, m = 0; for (let i = 0; i < B.n; i++) { const d = Math.abs(B.X[i * 3] - x); if (d > 0.5 && d < 2.3 && Math.abs(B.X[i * 3 + 1] - y) < 2.5) { w += B.X[i * 3 + 2]; m++; } } return m ? z - w / m : null;
+  };
+  // the same off a loop map: needles (their hooks' heights over the bed's edge, in pixels), rings, the carrier's mark, the names of the heights
+  K.mapState = host => {
+    const svg = host.querySelector('svg'), num = (e, a) => +e.getAttribute(a), shift = e => { const m = /translate\((-?[\d.]+)[ ,]+(-?[\d.]+)\)/.exec(e.getAttribute('transform') || ''); return m ? [+m[1], +m[2]] : [0, 0]; }, on = e => { for (let q = e; q && q !== svg; q = q.parentNode) if (q.style && q.style.display === 'none') return false; return true; };
+    const edges = [...svg.querySelectorAll('.km-map__edge')].map(l => ({ y: num(l, 'y1'), dx: shift(l.parentNode)[0] })).sort((a, b) => b.y - a.y), words = [...svg.querySelectorAll('.km-map__t')].map(t => ({ y: num(t, 'y') - 3.5, s: t.textContent })), levels = [...svg.querySelectorAll('.km-map__level')].map(l => { const y = num(l, 'y1'), t = words.filter(w => Math.abs(w.y - y) < 1); return { y: edges[0].y - y, s: t.map(w => w.s).join(' ') }; });
+    const labels = [...svg.querySelectorAll('.km-map__n')].filter(on).map(t => ({ x: num(t, 'x'), y: num(t, 'y'), s: t.textContent }));
+    const needles = [...svg.querySelectorAll('.km-map__needle')].filter(on).map(g => { const l = g.querySelector('line'), x = num(l, 'x1'), y1 = num(l, 'y1'), y2 = num(l, 'y2'), front = y1 > y2, y = y2 + (front ? -4 : 4), e = edges[front ? 0 : 1].y, t = labels.filter(q => Math.abs(q.x - x) < 1 && (front ? q.y > e : q.y < e))[0]; return { bed: front ? 'F' : 'B', x, y, u: front ? e - y : y - e, no: t && t.s }; });
+    const loops = [...svg.querySelectorAll('.km-map__loop')].filter(on).map(g => { const [x, y] = shift(g); return { id: g.dataset.loop, x, y, off: g.style.opacity !== '' && +g.style.opacity < 0.999 }; }), car = svg.querySelector('.km-map__carrier');
+    return { needles, loops, levels, rack: edges[1] ? edges[1].dx : 0, eyelets: car && on(car) ? [{ x: shift(car)[0] }] : [] };
+  };
+  // both, at every one of the player's times ts. floats: [[needle's place in the front bed, the float's yarn, the loop's yarn], ...]
+  K.states = async ({ player, ts, view = null, map = false, floats = [] }) => {
+    const mod = view && await import('/knitting-machines-3d.js'), p = window.__km[player], rec = [], host = map && document.querySelector(`[data-km="${player}"] .km-an__map`); p.userPaused = true; p.pause(); let f = null;
+    if (view) mod.PROBE.view = (v, scene) => { if (v.host.dataset.km3d === view && !f.solid) { f.solid = K.state(scene); if (floats.length) { const F = f.solid.needles.filter(q => q.bed === 'F').sort((a, b) => a.x - b.x); f.floats = floats.map(([k, a, b]) => floatOf(f.solid, F[k].x, a, b)); } delete f.solid.lines; } return false; };
+    for (const T of ts) { f = { T, t: 0 }; p.seek(T); f.t = p.scene.now.t; if (host) f.map = K.mapState(host); rec.push(f); }
+    if (view) mod.PROBE.view = null; return rec;
+  };
+  // ---------------------------------------------------------------------------------------------
+  // the sweater's two drawings, at rest between two passes: the loops on the bed map and on the machine, each on the needle nearest to it
+  // ---------------------------------------------------------------------------------------------
+  K.sweater = async ({ ts }) => {
+    const mod = await import('/knitting-machines-3d.js'), p = window.__km.garment, rec = [], host = document.querySelector('[data-km="garment"] .km-an__map'); p.userPaused = true; p.pause(); let f = null;
+    const solid = scene => {
+      let bars = null; const cars = []; scene.traverse(m => { if (m.name === 'needles and loops') bars = m; if (m.name === 'carrier' && !m.isMesh) cars.push(m.position.x); }); const P = bars.geometry.attributes.position, C = bars.geometry.attributes.color, n = bars.geometry.drawRange.count, stems = [], loops = [];
+      for (let i = 0; i + 36 <= n; i += 36) { const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9]; for (let j = i; j < i + 36; j++) for (let k = 0; k < 3; k++) { const v = P.array[j * 3 + k]; lo[k] = Math.min(lo[k], v); hi[k] = Math.max(hi[k], v); } const mid = lo.map((v, k) => (v + hi[k]) / 2), size = hi.map((v, k) => v - lo[k]); if (Math.abs(size[0] - 3.4) < 0.05 && Math.abs(size[1] - 3) < 0.05) loops.push({ at: mid }); else stems.push({ x: mid[0], y: [lo[1], hi[1]], z: [lo[2], hi[2]] }); } void C;
+      // a stem's bed: which side of the gap it lies on, and whether it is steep (a lower bed) or nearly level (an upper one). Its head is its upper end, at the gap
+      for (const q of stems) { const front = q.z[0] + q.z[1] > -5, steep = q.y[1] - q.y[0] > 8; q.bed = front ? (steep ? 'F' : 'O') : steep ? 'B' : 'U'; q.head = [q.y[1], front ? q.z[0] : q.z[1]]; }
+      const by = {}; for (const q of stems) (by[q.bed] ||= []).push(q); for (const b in by) by[b].sort((a, c) => a.x - c.x).forEach((q, k) => { q.k = k; });
+      return { loops: loops.map(({ at }) => { let w = null; for (const q of stems) { const d = Math.hypot(q.x - at[0], q.head[0] - at[1], q.head[1] - at[2]); if (!w || d < w.d) w = { d, id: q.bed + q.k }; } return w; }), cars, x: Object.fromEntries(Object.entries(by).map(([b, l]) => [b, l[0].x])) };
+    };
+    const flat = () => {
+      const svg = host.querySelector('svg'), rows = {}, all = [...svg.querySelectorAll('.km-beds__needle')].map(e => { const m = /M(-?[\d.]+),(-?[\d.]+) V(-?[\d.]+)/.exec(e.getAttribute('d')); return { x: +m[1], y: +m[2], y2: +m[3] }; }); for (const q of all) (rows[Math.round(q.y)] ||= []).push(q); const ys = Object.keys(rows).map(Number).sort((a, b) => a - b), names = ys.length === 4 ? 'UFBO' : 'BF'; ys.forEach((y, i) => rows[y].sort((a, b) => a.x - b.x).forEach((q, k) => { q.id = names[i] + k; }));
+      const loops = [...svg.querySelectorAll('.km-beds__loop')].filter(e => e.style.display !== 'none').map(e => { const x = +e.getAttribute('cx'), y = +e.getAttribute('cy'); let w = null; for (const q of all) { const d = Math.hypot(q.x - x, (y - q.y2) * 0.5); if (!w || d < w.d) w = { d, id: q.id }; } return { ...w, name: e.dataset.loop }; });
+      return { loops };
+    };
+    mod.PROBE.view = (v, scene) => { if (v.host.dataset.km3d === 'garment-main' && !f.solid) f.solid = solid(scene); return false; };
+    for (const T of ts) { f = { T }; p.seek(T); f.t = p.scene.now.t; f.map = flat(); rec.push(f); } mod.PROBE.view = null; return rec;
+  };
+  // the two needles of section 02: which loop is where on each, read off the meshes. in the hook: between the rivet (or the slider's step) and the hook
+  K.compound = async ({ ts }) => {
+    const mod = await import('/knitting-machines-3d.js'), p = window.__km.compound, rec = []; p.userPaused = true; p.pause(); let f = null;
+    mod.PROBE.view = (v, scene) => { if (v.host.dataset.km3d !== 'compound' || f.on) return false; const S = K.read(scene); f.on = {}; for (const [k, name] of [['latch', 'latch needle'], ['compound', 'compound needle']]) { let g = null, sl = null; scene.traverse(o => { if (o.name === name) g = o; }); const e = g.matrixWorld.elements, au = [e[4], e[5], e[6]], an = [e[8], e[9], e[10]], ax = [e[0], e[1], e[2]], t = [e[12], e[13], e[14]]; g.traverse(o => { if (o.name === 'slider') sl = o; }); const l = f.on[k] = [];
+      for (const y of S.yarn) { const { X, n, closed } = y.line; let net = 0, a = 0, c = 0; for (let i = 0; i < (closed ? n : n - 1); i++) { const P = [i, (i + 1) % n].map(j => [X[j * 3] - t[0], X[j * 3 + 1] - t[1], X[j * 3 + 2] - t[2]]), d = P.map(q => q[0] * ax[0] + q[1] * ax[1] + q[2] * ax[2]); if (d[0] < 0 === d[1] < 0) continue; const w = d[0] / (d[0] - d[1]), q = P[0].map((v, j) => v + (P[1][j] - v) * w), b = q[0] * an[0] + q[1] * an[1] + q[2] * an[2], h = q[0] * au[0] + q[1] * au[1] + q[2] * au[2]; if (b > 0 && b < 6 && h < 1.5 && h > -30) { net += d[1] > d[0] ? 1 : -1; a += h; c++; } } if (net) l.push({ y: y.name, a: a / c }); } if (sl) f.slide = sl.position.y; } return false; };
+    for (const T of ts) { f = { T }; p.seek(T); f.t = p.scene.now.t; f.i = p.scene.now.i; rec.push(f); } mod.PROBE.view = null; return rec;
   };
   // ---------------------------------------------------------------------------------------------
   // a notation panel read back off its drawing: two rows of dots (needles), a yarn, arrows
@@ -660,7 +721,7 @@
           const near = (x, y) => { let w = null; for (const b of ['F', 'B']) row[b].forEach((q, k) => { const r = Math.hypot(q.x - x, q.y - y); if (!w || r < w.r) w = { r, id: b + (k + 1) }; }); return w.id; };
           moves.push([near(xa, ya), near(xb, yb)]); continue;
         }
-        if (!/[CQ]/.test(d) && !/H/.test(d)) continue;
+        if (!/[CQAH]/.test(d)) continue;
         const L = e.getTotalLength(), N = Math.ceil(L / 0.5); if (L < pitch) continue; let p = e.getPointAtLength(0); const p0 = p;
         for (let i = 1; i <= N; i++) { const q = e.getPointAtLength(L * i / N); for (const o of dots) { if (Math.abs(p.x - o.x) > pitch * 0.46 || Math.abs(p.y - o.y) > 14) continue; const a = Math.atan2(p.y - o.y, p.x - o.x), b = Math.atan2(q.y - o.y, q.x - o.x); let t = b - a; while (t > Math.PI) t -= 2 * Math.PI; while (t < -Math.PI) t += 2 * Math.PI; o.sweep += t; } p = q; }
         if (Math.abs(p.x - p0.x) > pitch) dir = Math.sign(p.x - p0.x);
@@ -669,6 +730,23 @@
       return { F: out('F'), B: out('B'), moves, dir, rack: row.F.length && row.B.length ? Math.round((row.B[0].x - row.F[0].x) / pitch) : 0 };
     });
   };
+  // ---------------------------------------------------------------------------------------------
+  // the three rule cards of section 10, read back: a lower and an upper bed, the loops on their needles (oldest first; one with
+  // no letter is a 'loop'), and an arrow from one needle to another
+  // ---------------------------------------------------------------------------------------------
+  K.cards = () => Object.fromEntries([...document.querySelectorAll('[data-km="rules"] [data-rule]')].map(card => {
+    const svg = card.querySelector('svg'), num = (e, a) => +e.getAttribute(a), near = (l, f) => l.reduce((w, q) => { const d = f(q); return !w || d < w.d ? { q, d } : w; }, null);
+    const beds = [...svg.querySelectorAll('rect')].map(r => ({ x: num(r, 'x'), y: num(r, 'y'), w: num(r, 'width') })), y0 = Math.min(...beds.map(b => b.y)), rows = [beds.filter(b => b.y > y0 + 1), beds.filter(b => b.y <= y0 + 1)].map(l => l.sort((a, b) => a.x - b.x));
+    const paths = [...svg.querySelectorAll('path')].map(e => e.getAttribute('d')), hooks = paths.map(d => /^M(-?[\d.]+),(-?[\d.]+) V(-?[\d.]+)/.exec(d)).filter(Boolean).map(m => ({ x: +m[1], y: +m[3], up: +m[3] > +m[2] }));
+    const words = [...svg.querySelectorAll('text')].map(t => ({ x: num(t, 'x'), y: num(t, 'y'), s: t.textContent })), rings = [...svg.querySelectorAll('ellipse')].map(e => { const x = num(e, 'cx'), y = num(e, 'cy'), t = words.find(t => Math.abs(t.x - x) < 1 && Math.abs(t.y - y) < 6); return { x, y, s: t ? t.s : 'loop' }; });
+    const arrows = paths.map(d => /^M(-?[\d.]+),(-?[\d.]+) L(-?[\d.]+),(-?[\d.]+)$/.exec(d)).filter(Boolean).map(m => m.slice(1).map(Number));
+    return [card.dataset.rule, rows[0].map((low, i) => {
+      const up = rows[1][i], N = [low, up].map((b, j) => hooks.filter(h => h.up === !!j && h.x > b.x - 0.5 && h.x < b.x + b.w + 0.5).sort((a, c) => a.x - c.x).map((h, k) => ({ ...h, bed: j ? 'up' : 'low', k: k + 1, on: [] }))), all = N.flat(), x1 = Math.min(low.x, up.x), x2 = Math.max(low.x + low.w, up.x + up.w), mid = (N[0][0].y + N[1][0].y) / 2, here = x => x > x1 && x < x2;
+      for (const r of rings) if (here(r.x)) near(all.filter(n => (n.bed === 'up') === r.y < mid), n => Math.abs(n.x - r.x)).q.on.push(r); for (const n of all) n.on.sort((a, b) => Math.abs(b.y - n.y) - Math.abs(a.y - n.y));
+      const a = arrows.find(a => here(a[0])), at = (x, y) => near(all.filter(n => (n.bed === 'up') === y < mid), n => Math.abs(n.x - x)).q, from = a && at(a[0], a[1]), to = a && at(a[2], a[3]);
+      return { low: N[0].map(n => n.on.map(r => r.s)), up: N[1].map(n => n.on.map(r => r.s)), go: a ? [from.bed, from.k, to.k] : null, apart: a ? Math.abs(from.x - to.x) / (low.w / N[0].length) : 0, rack: Math.round((N[1][0].x - N[0][0].x) / (low.w / N[0].length)) };
+    })];
+  }));
   // the faults the negative control plants in a drawn frame: each must be found, by its own rule
   K.faults = {
     // a stretch of yarn carried into the nearest needle's stem

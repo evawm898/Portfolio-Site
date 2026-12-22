@@ -14,7 +14,7 @@
 import {
   COL, YARNS, NEEDLE, needleMarkup, registry, REDUCE, cite, f1, txt, dashAttr, ring, fit, inside,
 } from './knitting-machines.js';
-import { stitchPath } from './knitting-machines-howto.js';
+import { stitchPath, FOOT } from './knitting-machines-howto.js';
 
 const Y = Object.fromEntries(YARNS.map(y => [y.id, y]));
 const tri = (x, y, a, c = COL.dim, sz = 4) => `<path d="M${f1(x + sz * Math.cos(a))},${f1(y + sz * Math.sin(a))} L${f1(x + sz * Math.cos(a + 2.5))},${f1(y + sz * Math.sin(a + 2.5))} L${f1(x + sz * Math.cos(a - 2.5))},${f1(y + sz * Math.sin(a - 2.5))} Z" fill="${c}"/>`;
@@ -94,17 +94,17 @@ function unlockSvg(kind) {
   } else if (kind === 'rib') {
     b += needles(BY, k => k % 2 === 1) + needles(FY, k => k % 2 === 0);
     let d = `M${X0 - 14},${(BY + FY) / 2}`;
-    for (let k = 0, from = [X0 - 14, (BY + FY) / 2]; k < n; k++) { const f = k % 2 === 0; d += loopAt(X0 + k * P, 0, f, from); from = [X0 + k * P + 5, f ? low : high]; }
-    b += yarn(d + ` C${X0 + (n - 1) * P + 17},${high} ${X0 + n * P - 4},${high + 10} ${X0 + n * P},${(BY + FY) / 2}`, 'A');
+    for (let k = 0, from = [X0 - 14, (BY + FY) / 2]; k < n; k++) { const f = k % 2 === 0; d += loopAt(X0 + k * P, 0, f, from); from = [X0 + k * P + FOOT, f ? low : high]; }
+    b += yarn(d + ` C${X0 + (n - 1) * P + 16},${high} ${X0 + n * P - 4},${high + 10} ${X0 + n * P},${(BY + FY) / 2}`, 'A');
   } else if (round) {
     const half = kind === 'half';
     const fU = k => !half || k % 2 === 0, bU = k => !half || k % 2 === 1;
     b += needles(BY, bU) + needles(FY, fU);
-    let d = `M${X0 - 6},${FY + 8}`;
+    let d = `M${X0 - FOOT},${FY + 8}`;
     for (let k = 0; k < n; k++) if (fU(k)) d += loopAt(X0 + k * P, FY + 8, true);
-    { const a = X0 + (half ? n - 2 : n - 1) * P + 5, z = X0 + (n - 1) * P + 5; d += ` L${a},${low} C${z + 26},${low} ${z + 26},${high} ${z},${high}`; }
+    { const a = X0 + (half ? n - 2 : n - 1) * P + FOOT, z = X0 + (n - 1) * P + FOOT; d += ` L${a},${low} C${z + 26},${low} ${z + 26},${high} ${z},${high}`; }
     for (let k = n - 1; k >= 0; k--) if (bU(k)) d += stitchPath('knit', X0 + k * P, -1, 'B');
-    { const a = X0 + (half ? P : 0) - 5; d += ` L${a},${high} C${X0 - 31},${high} ${X0 - 31},${low} ${X0 - 5},${low}`; }
+    { const a = X0 + (half ? P : 0) - FOOT; d += ` L${a},${high} C${X0 - 31},${high} ${X0 - 31},${low} ${X0 - FOOT},${low}`; }
     b += yarn(d, 'A') + tri(X0 + n * P / 2, FY + 8, 0, COL.ink) + tri(X0 + n * P / 2 - 10, BY - 8, Math.PI, COL.ink);
     if (half) b += `<path d="M${X0 + P},${FY - 6} V${BY + 6}" stroke="${COL.petrol}" stroke-width="1" stroke-dasharray="2 2"/>` + txt(X0 + P + 4, (BY + FY) / 2 + 3, 'empty partner', { ...Z, fill: COL.petrol });
   } else if (kind === 'spacer') {
@@ -230,7 +230,7 @@ const ICONS = {
 function mountExamples(root) {
   root.querySelectorAll('[data-km="examples"] [data-ex]').forEach(card => {
     const svg = card.querySelector('svg'); if (!svg) return;
-    svg.setAttribute('viewBox', '0 0 120 96');
+    svg.setAttribute('viewBox', '0 0 120 96'); svg.setAttribute('data-mark', '');     // (outlines of things, no yarn)
     svg.innerHTML = (ICONS[card.dataset.ex] || (() => ''))();
   });
 }

@@ -47,7 +47,7 @@ export const offBed = (bed, y, z) => { const b = BEDS[bed], Y = y - b.y, Z = z -
 // the operator's right, on a back needle on the operator's left
 export const leafOpen = u => slope((u + NEEDLE.LEAF.a[2] - 0.4) / 3);
 // how far a needle is pushed out of its trick (the hook's centre from the verge)
-export const HEIGHT = { REST: -1.5, TUCK: 10.4, CLEAR: 15.3, TRANSFER: 23.2, RECEIVE: 10, KNOCK: -8.9 };
+export const HEIGHT = { REST: -1.5, TUCK: 10.4, CLEAR: 15.3, TRANSFER: 23.2, UP: 26.4, RECEIVE: 10, KNOCK: -8.9 };
 
 // ------------------------------------------------------------------------------------------------
 // THE CAMS. xi: how far the carriage has gone past a needle, in needle pitches (negative: still to come)
@@ -78,7 +78,7 @@ export const DO = {
 };
 // with an upper bed the needle that has the loop goes further: an upper needle comes in level, so the loop has to be held
 // higher for its hook to pass under it. An upper needle that knits is drawn back less far: its loop has the gap to cross
-const HIGH = { GIVEF: give(HEIGHT.TRANSFER + 3.2), GIVEU: give(HEIGHT.TRANSFER + 2.8), TAKEF: take(HEIGHT.RECEIVE + 1.1), KU: stroke({ ...CAM, knock: -4.5 }) };
+const HIGH = { GIVEF: give(HEIGHT.UP), GIVEU: give(HEIGHT.UP - 0.4), TAKEF: take(HEIGHT.RECEIVE + 1.1), KU: stroke({ ...CAM, knock: -4.5 }) };
 export const heightAt = (op, id, xi, upper = false) => (upper && HIGH[op + id[0]] || DO[op])(xi);
 // when things happen to the loops on a needle, by its stage (read off the solved yarn; tools/.../solve/stages.mjs checks it)
 export const STAGE = {

@@ -201,6 +201,8 @@ export async function run2D(edits = {}, { quiet = false, players = PLAYERS2D } =
     }
     await page.evaluate(() => document.documentElement.classList.remove('kmp-notext'));
   };
+  // the yarn of still drawings: no bend tighter than half the stroke, no corner
+  const yarns = async (page, ids, tag, w) => { const y = await page.evaluate(ids => window.__kmp.yarn2D({ ids }), ids), lim = await page.evaluate(() => window.__kmp.TURN); for (const i in y) for (const l of y[i]) { if (l.bend < 1) out.push({ ...tag(+i), width: w, rule: 'bend', a: 'yarn ' + l.n, b: '', v: 1 - l.bend }); if (l.turn && l.turn.v > lim) out.push({ ...tag(+i), width: w, rule: 'corner', a: 'yarn ' + l.n, b: '', v: l.turn.v }); } };
   const jobs = [];
   for (const [w, h] of WIDTHS) { jobs.push({ w, h, still: true }); for (const p of players) if (chosen(p)) jobs.push({ w, h, p }); }
   let done = 0;
@@ -209,14 +211,14 @@ export async function run2D(edits = {}, { quiet = false, players = PLAYERS2D } =
       const page = await ctx.get(j.w, j.h), all = await page.evaluate(() => window.__kmp.svgs()), names = Object.fromEntries(all.map(s => [s.i, s.name]));
       if (j.still) {
         if (only) return;
-        await words(page, all.map(s => s.i), false, i => ({ task: 'still · ' + names[i] }), j.w);
+        await words(page, all.map(s => s.i), false, i => ({ task: 'still · ' + names[i] }), j.w); await yarns(page, all.map(s => s.i), i => ({ task: 'still · ' + names[i] }), j.w);
         // the drawings with choices, in every state
         for (const fig of ['notation', 'minichart', 'xbed']) {
           const n = await page.evaluate(f => document.querySelectorAll(`[data-km="${f}"] button`).length, fig);
           for (let k = 0; k < n; k++) {
             const lab = await page.evaluate(([f, k]) => { const b = document.querySelectorAll(`[data-km="${f}"] button`)[k]; if (!b || b.disabled || !b.getBoundingClientRect().width) return null; b.click(); return b.textContent.trim().slice(0, 24); }, [fig, k]); if (lab == null) continue;
             const ids = await page.evaluate(f => { window.__kmp.svgs(); return [...document.querySelectorAll(`[data-km="${f}"] svg[data-kmp]`)].map(s => +s.dataset.kmp); }, fig);
-            await words(page, ids, false, () => ({ task: `still · ${fig} · ${lab}` }), j.w);
+            await words(page, ids, false, () => ({ task: `still · ${fig} · ${lab}` }), j.w); await yarns(page, ids, () => ({ task: `still · ${fig} · ${lab}` }), j.w);
           }
         }
         return;
@@ -226,14 +228,14 @@ export async function run2D(edits = {}, { quiet = false, players = PLAYERS2D } =
       for (const t of range(0, 1, QUICK ? 6 : 24)) { await page.evaluate(a => window.__kmp.seek(a), { player, t }); await words(page, ids, true, i => ({ task: '2D · ' + j.p, view: names[i], t }), j.w); }
       if (j.w !== WIDTHS[0][0]) return;             // (the drawing's own units: the same at every width)
       const rec = await page.evaluate(a => window.__kmp.run2D(a), { player, ids, ts: range(0, 1, per(200)) });
-      for (const f of rec) { for (const i of ids) for (const b of f.bend[i] || []) out.push({ task: '2D · ' + j.p, view: names[i], width: j.w, rule: 'bend', a: 'yarn ' + b.n, b: '', v: 1 - b.v, t: f.t }); for (const i in f.hop) out.push({ task: '2D · ' + j.p, view: names[i], width: j.w, rule: 'snap', a: f.hop[i].who, b: '', v: f.hop[i].v, t: f.t }); }
+      for (const f of rec) { for (const i of ids) for (const b of f.bend[i] || []) out.push({ task: '2D · ' + j.p, view: names[i], width: j.w, rule: 'bend', a: 'yarn ' + b.n, b: '', v: 1 - b.v, t: f.t }); for (const i of ids) for (const c of f.turn[i] || []) out.push({ task: '2D · ' + j.p, view: names[i], width: j.w, rule: 'corner', a: 'yarn ' + c.n, b: '', v: c.v, t: f.t }); for (const i in f.hop) out.push({ task: '2D · ' + j.p, view: names[i], width: j.w, rule: 'snap', a: f.hop[i].who, b: '', v: f.hop[i].v, t: f.t }); }
     }, (j) => { done++; if (j.error) failed.push(`${j.p || 'still'} at ${j.w}: ${j.error}`); if (!quiet) console.log(`  [2D ${done}/${jobs.length}] ${j.p || 'still drawings'} at ${j.w}${j.error ? ': ERROR ' + j.error.split('\n')[0] : ''}`); });
   S.close();
   const m = new Map();
   for (const o of out) { const key = [o.task, o.view, o.width, o.rule, plain(o.a), plain(o.b || '')].join('|'), e = m.get(key); if (!e) m.set(key, { ...o, n: 1 }); else { e.n++; if (o.v > e.v) { e.v = o.v; e.t = o.t; } } }
   return { ev: [...m.values()], failed, errs };
 }
-const LRULES = ['label on part', 'label on label', 'label cut', 'part cut', 'drawing cut', 'bend', 'snap'];
+const LRULES = ['label on part', 'label on label', 'label cut', 'part cut', 'drawing cut', 'bend', 'corner', 'snap'];
 const table2 = ev => {
   const names = [...new Set(ev.map(e => e.task))], w = Math.max(9, ...names.map(n => n.length)), cols = LRULES.filter(r => ev.some(e => e.rule === r));
   return [['drawing'.padEnd(w), ...cols.map(c => c.padStart(16)), '   total'].join(''), ...names.map(n => [n.padEnd(w), ...cols.map(c => String(ev.filter(e => e.task === n && e.rule === c).length || '·').padStart(16)), String(ev.filter(e => e.task === n).length).padStart(8)].join('')), ['all'.padEnd(w), ...cols.map(c => String(ev.filter(e => e.rule === c).length).padStart(16)), String(ev.length).padStart(8)].join('')].join('\n');
@@ -254,7 +256,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(im
   const t0 = Date.now(), want = k => !(arg['3d'] || arg['2d'] || arg.layout) || !!arg[k];
   let bad = 0; const all = {};
   const shots = arg.shots ? path.resolve(String(arg.shots)) : null; if (shots) fs.mkdirSync(shots, { recursive: true });
-  if (arg['negative-control']) { const m = await import('./lib/km-negative.mjs'); process.exitCode = await m.geometry({ events, TASKS }); }
+  if (arg['negative-control']) { const m = await import('./lib/km-negative.mjs'); process.exitCode = await m.geometry({ events, TASKS, run2D, run3D }); }
   else {
     if (want('3d')) {
       const R = await run3D({}, { shots }); all.d3 = R.ev;
