@@ -331,11 +331,11 @@ export function miniLoop(cx, cy, w, h, color, o = {}) {
 // §5 · DIAGRAMS D and D2 — the yarn path, station by station. A station button (or its number in
 // the drawing) zooms the drawing to it and opens its card.
 // ------------------------------------------------------------------------------------------------
-function mountPath(root, key, { draw, stations, vb, player }) {
+// plan(W): { vb, draw(t), at: [each station's mark], zoom: [the piece of the drawing each station shows] }, for a drawing W px wide
+function mountPath(root, key, { plan, stations, player }) {
   const el = root.querySelector(`[data-km="${key}"]`); if (!el) return;
   const svg = el.querySelector('svg.km-path__svg'), card = el.querySelector('[data-km-card]'), list = el.querySelector('[data-km-stations]');
-  const full = vb.slice();
-  let cur = full.slice(), target = full.slice(), raf = 0, sel = -1;
+  let now = plan(svg.clientWidth || 640), W = svg.clientWidth, cur = now.vb.slice(), target = cur.slice(), raf = 0, sel = -1;
   const setVB = v => svg.setAttribute('viewBox', v.map(f1).join(' '));
   const go = to => {
     target = to; cancelAnimationFrame(raf);
@@ -348,136 +348,121 @@ function mountPath(root, key, { draw, stations, vb, player }) {
   const choose = i => {
     sel = i;
     list.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(+b.dataset.i === i && i >= 0)));
-    if (i < 0) { go(full); card.innerHTML = el.dataset.intro || ''; }
-    else { const st = stations[i]; go(st.zoom); card.innerHTML = `<p class="km-card__h"><span class="n">${i + 1}</span>${st.name}</p><p>${cite(st.text)}</p>`; }
+    if (i < 0) { go(now.vb); card.innerHTML = el.dataset.intro || ''; }
+    else { const st = stations[i]; go(now.zoom[i]); card.innerHTML = `<p class="km-card__h"><span class="n">${i + 1}</span>${st.name}</p><p>${cite(st.text)}</p>`; }
     if (player) player.redraw();
   };
   list.addEventListener('click', e => { const b = e.target.closest('button'); if (b) choose(+b.dataset.i); });
   svg.addEventListener('click', e => { const g = e.target.closest('[data-st]'); if (g) choose(+g.dataset.st); });
-  setVB(full);
-  const render = t => { svg.innerHTML = draw(t, sel) + stations.map((st, i) => `<g data-st="${i}" class="km-st${i === sel ? ' is-on' : ''}" style="cursor:pointer"><circle cx="${st.at[0]}" cy="${st.at[1]}" r="9" fill="${i === sel ? COL.petrol : COL.bg}" stroke="${COL.petrol}" stroke-width="1.4"/>${txt(st.at[0], st.at[1] + 3.5, String(i + 1), { anchor: 'middle', size: 10, fill: i === sel ? COL.bg : COL.petrol, weight: 500 })}</g>`).join(''); };
+  setVB(cur);
+  if (typeof ResizeObserver === 'function') new ResizeObserver(() => { const w = svg.clientWidth; if (!w || Math.abs(w - W) < 2) return; W = w; now = plan(w); cancelAnimationFrame(raf); cur = (sel < 0 ? now.vb : now.zoom[sel]).slice(); setVB(cur); if (player) player.redraw(); }).observe(svg);
+  const render = t => { svg.innerHTML = now.draw(t) + stations.map((st, i) => `<g data-st="${i}" class="km-st${i === sel ? ' is-on' : ''}" style="cursor:pointer"><circle cx="${f1(now.at[i][0])}" cy="${f1(now.at[i][1])}" r="9" fill="${i === sel ? COL.ink : COL.bg}" stroke="${COL.ink2}" stroke-width="1.4"/>${txt(now.at[i][0], now.at[i][1] + 3.5, String(i + 1), { anchor: 'middle', size: 10, fill: i === sel ? COL.bg : COL.ink, weight: 500 })}</g>`).join(''); };
   card.innerHTML = el.dataset.intro || '';
   return { render, el, svg, choose };
 }
 
-function flatPathDraw(t) {
-  // side elevation (seen from the machine's end): beds in a V, the yarn from the cone at the back
-  // over the top tension unit, down to the side tension, onto the carrier and into the hooks.
-  const Y = COL.plum, D = '7 3';
-  let b = '';
-  // machine body and the V of the two beds
-  b += `<path d="M300,250 L420,218 L540,250 V330 H300 Z" fill="${COL.raised}" stroke="${COL.lineStrong}"/>`;
-  b += `<path d="M330,252 L414,226 M510,252 L426,226" stroke="${COL.dim}" stroke-width="5" stroke-linecap="round"/>`;
-  b += txt(330, 270, 'front bed', { size: 9 }) + txt(510, 270, 'back bed', { size: 9, anchor: 'end' });
-  // cone stand at the back, with two cones
-  b += `<path d="M60,120 H140 M70,120 V330 M130,120 V330" stroke="${COL.lineStrong}" stroke-width="2" fill="none"/>`;
-  for (const cx of [84, 116]) b += `<path d="M${cx - 12},118 L${cx - 6},74 H${cx + 6} L${cx + 12},118 Z" fill="${COL.raised}" stroke="${COL.ink2}" stroke-width="1.2"/>`;
-  b += txt(100, 140, 'cone stand', { anchor: 'middle', size: 9 });
-  // mast and top tension unit
-  b += `<path d="M260,330 V36 H360" stroke="${COL.lineStrong}" stroke-width="2" fill="none"/>`;
-  b += `<path d="M150,52 H260" stroke="${COL.lineStrong}" stroke-width="1"/>`;
-  // brake discs, knot catcher, take-up arm (on the top unit)
-  b += `<circle cx="196" cy="52" r="7" fill="none" stroke="${COL.ink2}" stroke-width="1.4"/><circle cx="196" cy="52" r="2" fill="${COL.ink2}"/>`;
-  b += `<rect x="222" y="45" width="14" height="14" fill="none" stroke="${COL.ink2}" stroke-width="1.2"/><path d="M229,45 v14" stroke="${COL.ink2}" stroke-width="0.8"/>`;
-  const armA = -0.55 + 0.12 * Math.sin(t * Math.PI * 2 * 3);
-  const ax = 300, ay = 36, al = 46, ex = ax + al * Math.cos(armA), ey = ay + al * Math.sin(armA);
-  b += `<path d="M${ax},${ay} L${f1(ex)},${f1(ey)}" stroke="${COL.ink2}" stroke-width="2"/><circle cx="${f1(ex)}" cy="${f1(ey)}" r="3" fill="none" stroke="${COL.ink2}" stroke-width="1.2"/>`;
-  b += txt(250, 22, 'top tension unit', { anchor: 'middle', size: 9 });
-  // side tension at the bed end
-  const sA = -2.2 + 0.35 * Math.sin(t * Math.PI * 2);
-  const sx = 560, sy2 = 200, sex = sx + 40 * Math.cos(sA), sey = sy2 + 40 * Math.sin(sA);
-  b += `<path d="M560,330 V200" stroke="${COL.lineStrong}" stroke-width="2"/><path d="M${sx},${sy2} L${f1(sex)},${f1(sey)}" stroke="${COL.ink2}" stroke-width="2"/><circle cx="${f1(sex)}" cy="${f1(sey)}" r="3" fill="none" stroke="${COL.ink2}" stroke-width="1.2"/>`;
-  b += txt(596, 214, 'side tension', { anchor: 'end', size: 9 });
-  // carrier rail, carrier, sinkers, fabric, take-down rollers
-  b += `<path d="M360,196 H500" stroke="${COL.lineStrong}" stroke-width="3"/>` + txt(360, 190, 'carrier rail', { size: 9 });
-  b += `<path d="M414,190 h12 l-3,30 h-6 Z" fill="${COL.raised}" stroke="${COL.ink2}" stroke-width="1.2"/>`;
-  b += `<path d="M420,232 V300" stroke="${COL.ink}" stroke-width="5" opacity="0.5"/><path d="M420,232 V300" stroke="${COL.ink}" stroke-width="1.2"/>`;
-  b += `<circle cx="408" cy="352" r="12" fill="none" stroke="${COL.lineStrong}" stroke-width="2"/><circle cx="432" cy="352" r="12" fill="none" stroke="${COL.lineStrong}" stroke-width="2"/>`;
-  b += `<path d="M420,300 V352" stroke="${COL.ink}" stroke-width="1.2"/>` + txt(452, 356, 'take-down rollers', { size: 9 });
-  // a hook at the gap (the needle, small)
-  b += `<g transform="translate(414,226) rotate(-20) scale(0.32)">${needleMarkup({ latch: 1, butt: false, spring: false })}</g>`;
-  // the yarn path
-  const path = `M100,76 C100,58 140,52 150,52 H189 M203,52 H222 M236,52 H${f1(ex - 3)} L${f1(ex)},${f1(ey)} L${f1(sex)},${f1(sey)} L420,192 V230`;
-  b += `<path d="${path}" stroke="${Y}" stroke-width="1.8" fill="none" stroke-dasharray="${D}" stroke-linejoin="round"/>`;
-  return b;
+// a yarn led through points, round each corner
+const through = (pts, r = 5) => pts.map((p, i) => { if (!i) return `M${f1(p[0])},${f1(p[1])}`; const q = pts[i + 1]; if (!q) return `L${f1(p[0])},${f1(p[1])}`; const o = pts[i - 1], cut = e => { const l = Math.hypot(e[0] - p[0], e[1] - p[1]) || 1, k = Math.min(r, l / 2) / l; return `${f1(p[0] + (e[0] - p[0]) * k)},${f1(p[1] + (e[1] - p[1]) * k)}`; }; return `L${cut(o)} Q${f1(p[0])},${f1(p[1])} ${cut(q)}`; }).join(' ');
+const YARN = '#5ff0dc';                        // yarn on its way to the needles, as in the animations
+// The flat machine from the front, where the operator stands: the cones on top, at the back; the yarn over the top tension unit,
+// down to the arm at the end of the bed, along to the carrier, into the hooks. The carrier knits to and fro, going a little past
+// the fabric's edge before it turns.
+function flatPlan(W) {
+  const small = W < 520, H = small ? 420 : 430, b0 = small ? 78 : 112, b1 = W - (small ? 14 : 24), over = small ? 20 : 30, f0 = b0 + over, f1x = b1 - over;
+  const top = 34, shelf = 126, rail = 206, bed = 262, n = Math.round((b1 - b0) / 12), cones = [0.62, 0.77, 0.92].map(k => k * W), unit = small ? 92 : 170, disc = unit + (small ? 58 : 84), knot = unit + (small ? 30 : 46), px = small ? 30 : 46, py = 296, arm = 74;
+  // what the yarn has to give, all along one round (there and back, twice): the way from the arm to the carrier, and what the needles
+  // take, three widths of yarn for one of fabric. Where it needs less than before, the arm has taken the rest
+  const N = 480, P = []; { let store = 0, used = 0, before = null; for (let r = 0; r < 2; r++) for (let i = 0; i <= N; i++) { const u = (i / N) * 2, d = u < 1 ? 1 : -1, x = d > 0 ? lerp(b0, b1, ease(u)) : lerp(b1, b0, ease(u - 1)), knits = x > f0 && x < f1x, dx = before == null ? 0 : x - before; before = x; const need = dx + (knits ? 3 * Math.abs(dx) : 0); store -= need; if (store < 0) { used -= store; store = 0; } P[i] = { x, d, knits, store, used }; } }
+  const at = t => { const u = ((t * 2) % 1) * N, i = Math.min(N - 1, Math.floor(u)), f = u - i, a = P[i], b = P[i + 1]; return { x: lerp(a.x, b.x, f), d: a.d, knits: a.knits, store: lerp(a.store, b.store, f), used: lerp(a.used, b.used, f) }; };
+  const back = (b, o, c, fill = 'none') => `<path d="${b}" fill="${fill}" stroke="${c}" stroke-width="${o}"/>`, label = (x, y, t, a = 'middle', fill) => txt(x, y, t, { anchor: a, size: small ? 9.5 : 10.5, ...(fill && { fill }) });
+  const still = (() => {
+    let s = back(`M${f1(cones[0] - 26)},${shelf} H${W - 8} M${f1(cones[0] - 14)},${shelf} V${bed} M${W - 20},${shelf} V${bed}`, 1.6, COL.lineStrong) + back(`M${unit - 26},${top - 8} H${W - 8} M${unit - 26},${top - 8} V${bed}`, 1.6, COL.lineStrong);
+    cones.forEach((x, i) => { s += back(`M${f1(x - 12)},${shelf - 1} L${f1(x - 5)},${shelf - 46} H${f1(x + 5)} L${f1(x + 12)},${shelf - 1} Z`, 1.2, COL.ink2, i ? COL.raised : '#14403d'); });
+    for (const x of [cones[0], (cones[0] + disc) / 2]) s += `<circle cx="${f1(x)}" cy="${top}" r="4" fill="${COL.bg}" stroke="${COL.ink2}" stroke-width="1.6"/>`;
+    s += back(`M${disc - 4},${top - 9} V${top + 9} M${disc + 4},${top - 9} V${top + 9}`, 2.4, COL.ink2) + back(`M${knot - 6},${top - 8} h12 M${knot - 6},${top + 8} h12 M${knot},${top - 8} v6 M${knot},${top + 8} v-6`, 1.6, COL.ink2);
+    s += back(`M${px},${py} V${py + 40}`, 2, COL.lineStrong) + back(`M${b0 - 8},${rail} H${b1 + 8}`, 3, COL.lineStrong);
+    s += `<rect x="${b0 - 8}" y="${bed}" width="${b1 - b0 + 16}" height="50" fill="${COL.raised}" stroke="${COL.lineStrong}"/><rect x="${f0}" y="${bed + 50}" width="${f1x - f0}" height="40" fill="#1c6464"/><rect x="${b0}" y="${bed + 90}" width="${b1 - b0}" height="12" rx="6" fill="${COL.raised}" stroke="${COL.ink2}" stroke-width="1.4"/>`;
+    s += label((cones[0] + W - 34) / 2, shelf + 16, 'cones on a stand') + label((cones[0] + cones[2]) / 2 + 8, top - 16, 'yarn guides') + label(knot, top - 16, 'top tension unit') + label(small ? 4 : px, py + 56, 'side tension', small ? 'start' : 'middle') + label(W - 30, rail - 20, 'carrier rail', 'end') + label((b0 + b1) / 2, bed + 40, small ? 'front bed' : 'front bed; the back bed stands behind it') + label((b0 + b1) / 2, bed + 74, 'fabric', 'middle', COL.ink) + label((b0 + b1) / 2, bed + 118, 'take-down rollers');
+    return s;
+  })();
+  const draw = t => {
+    const m = at(t), k = clamp(m.store / (over * 0.9)), a = lerp(-1.02, -1.86, k), tip = [px + arm * Math.cos(a), py + arm * Math.sin(a)], spring = 0.12 * Math.sin(m.used * 0.05), ta = [unit + 6, top + 30], te = [ta[0] - 34 * Math.cos(0.5 + spring), ta[1] - 34 * Math.sin(0.5 + spring)]; let s = still;
+    for (let i = 0; i < n; i++) { const x = b0 + (i + 0.5) * (b1 - b0) / n, q = (m.x - x) * m.d, up = m.knits || Math.abs(q) < 60 ? 13 * clamp(1.5 - Math.abs(q + 14) / 26) : 0, inside = x > f0 && x < f1x; s += `<path d="M${f1(x)},${bed + 14} V${f1(bed - 2 - (inside ? up : 0))} q0,-4 3,-4 t3,3" fill="none" stroke="${COL.ink2}" stroke-width="1.3"/>`; }
+    s += back(`M${ta[0]},${ta[1]} L${f1(te[0])},${f1(te[1])} M${px},${py} L${f1(tip[0])},${f1(tip[1])}`, 2.2, COL.ink2) + [te, tip].map(q => `<circle cx="${f1(q[0])}" cy="${f1(q[1])}" r="3.4" fill="${COL.bg}" stroke="${COL.ink2}" stroke-width="1.4"/>`).join('');
+    s += `<path d="M${f1(m.x - 8)},${rail - 7} h16 v12 h-5 l-1.4,30 h-3.2 l-1.4,-30 h-5 Z" fill="${COL.raised}" stroke="${COL.ink2}" stroke-width="1.3"/>`;
+    // (the slack hangs a little before the arm has it)
+    s += `<path d="${through([[cones[0], shelf - 48], [cones[0], top], [te[0], top], te, tip, [m.x, rail], [m.x, rail + 36]])}" fill="none" stroke="${YARN}" stroke-width="1.8" stroke-dasharray="9 3" stroke-dashoffset="${f1(-(m.used % 12))}"/>`;
+    s += `<path d="M${f1(clamp(m.x, f0, f1x))},${bed - 4} L${f1(m.x)},${rail + 36}" fill="none" stroke="${YARN}" stroke-width="1.8"/>`;
+    return s + txt(W / 2, H - 8, m.knits ? (m.d > 0 ? 'Away from the arm: yarn comes off the cone' : 'Back towards the arm: less yarn is needed') : 'The turn: the arm takes up the slack', { anchor: 'middle', size: small ? 10 : 11, fill: COL.ink });
+  };
+  const z = (x, y, k) => [x - W / k / 2, y - H / k / 2, W / k, H / k];
+  return { vb: [0, 0, W, H], draw, at: [[cones[0] - 26, shelf - 26], [(cones[0] + disc) / 2, top + 24], [knot, top + 28], [px + (small ? 30 : 44), py + 6], [(f0 + f1x) / 2, rail - 22], [b1 - 8, bed + 34], [f0 - 14, bed + 70]], zoom: [z(cones[0] + 14, shelf - 30, 2.4), z((cones[0] + disc) / 2, top + 30, 2.2), z(knot, top + 30, 2.4), z(px + 40, py - 40, 2.2), z((b0 + b1) / 2, rail + 20, 1.5), z((b0 + b1) / 2, bed, 1.5), z((b0 + b1) / 2, bed + 60, 1.5)] };
 }
 const FLAT_STATIONS = [
-  { name: 'Cone on the stand', at: [100, 96], zoom: [40, 40, 140, 120], text: 'Cones sit on a stand at the back or the top of the machine, and the yarn pays off over the end of the cone (US 5,544,503). The cone should stand so the yarn unwinds without tangling (Kniterate manual).' },
-  { name: 'Yarn guides', at: [160, 40], zoom: [130, 20, 120, 70], text: 'Ceramic or wire eyelets set the yarn&rsquo;s path and the angle it arrives at each device (US 5,544,503).' },
-  { name: 'Top tension unit', at: [214, 76], zoom: [170, 8, 200, 96], text: 'In order: <b>brake discs</b>, two spring-loaded plates the yarn runs between, whose friction adds steady tension (US 4,535,609; Kniterate); a <b>knot catcher</b>, a narrow slot or sensor that stops the machine when a knot or slub comes through, before it jams in a hook (Kniterate manual); and the <b>take-up arm</b>, a spring-loaded lever with an eyelet that absorbs small slack. If the yarn breaks or runs out, tension is lost, the arm swings, and a sensor on it stops the machine (US 5,544,503; Kniterate).' },
-  { name: 'Side tension', at: [586, 176], zoom: [460, 120, 150, 120], text: 'A second spring arm at the end of the needle bed (US 5,544,503; Kniterate). This is the one that matters for flat knitting: every time the carriage reverses, the carrier turns round and suddenly needs <em>less</em> yarn. The side tension pulls the extra back so it cannot loop up into the needles. The front-view drawing below shows it swing at each reversal.' },
-  { name: 'Carrier rail &rarr; carrier', at: [470, 178], zoom: [350, 150, 170, 100], text: 'The yarn runs through the carrier, riding on its rail above the gap between the beds, and out of the carrier tip just above the hooks (section 04).' },
-  { name: 'Needle hook', at: [394, 228], zoom: [370, 200, 100, 70], text: 'The carrier lays the yarn into each hook that has just risen to clear (section 02).' },
-  { name: 'Fabric, sinkers, take-down', at: [392, 300], zoom: [350, 220, 150, 150], text: 'The fabric hangs down between the beds. Sinkers hold it at the knock-over line and the take-down rollers pull it down and away from the hooks (Kniterate).' },
+  { name: 'Cone on the stand', text: 'Cones sit on a stand at the back or the top of the machine, and the yarn pays off over the end of the cone (US 5,544,503). The cone should stand so the yarn unwinds without tangling (Kniterate manual).' },
+  { name: 'Yarn guides', text: 'Ceramic or wire eyelets set the yarn&rsquo;s path and the angle it arrives at each device (US 5,544,503).' },
+  { name: 'Top tension unit', text: 'In order: <b>brake discs</b>, two spring-loaded plates the yarn runs between, whose friction adds steady tension (US 4,535,609; Kniterate); a <b>knot catcher</b>, a narrow slot or sensor that stops the machine when a knot or slub comes through, before it jams in a hook (Kniterate manual); and the <b>take-up arm</b>, a spring-loaded lever with an eyelet that absorbs small slack. If the yarn breaks or runs out, tension is lost, the arm swings, and a sensor on it stops the machine (US 5,544,503; Kniterate).' },
+  { name: 'Side tension', text: 'A second spring arm at the end of the needle bed (US 5,544,503; Kniterate). This is the one that matters for flat knitting: every time the carriage reverses, the carrier turns round and suddenly needs <em>less</em> yarn. The side tension pulls the extra back so it cannot loop up into the needles. Press Play: the arm swings back at every turn.' },
+  { name: 'Carrier rail &rarr; carrier', text: 'The yarn runs through the carrier, riding on its rail above the gap between the beds, and out of the carrier tip just above the hooks (section 06).' },
+  { name: 'Needle hook', text: 'The carrier lays the yarn into each hook that has just risen to clear (section 02).' },
+  { name: 'Fabric, sinkers, take-down', text: 'The fabric hangs down between the beds. Sinkers hold it at the knock-over line and the take-down rollers pull it down and away from the hooks (Kniterate).' },
 ];
-function circPathDraw(t) {
-  const Y = COL.plum, D = '7 3';
-  let b = '';
-  // creel
-  b += `<path d="M20,90 H90 M20,150 H90 M20,210 H90 M20,80 V250 M90,80 V250" stroke="${COL.lineStrong}" stroke-width="1.6" fill="none"/>`;
-  for (const y of [86, 146, 206]) for (const x of [36, 70]) b += `<path d="M${x - 9},${y} L${x - 5},${y - 28} H${x + 5} L${x + 9},${y} Z" fill="${COL.raised}" stroke="${COL.ink2}" stroke-width="1"/>`;
-  b += txt(55, 268, 'creel', { anchor: 'middle', size: 9 });
-  // positive feeder drum, turning
-  const cx = 230, cy = 70, r = 18, a = t * Math.PI * 2 * 4;
-  b += `<circle cx="${cx}" cy="${cy}" r="${r}" fill="${COL.raised}" stroke="${COL.ink2}" stroke-width="1.4"/>`;
-  for (let k = 0; k < 6; k++) { const q = a + k * Math.PI / 3; b += `<path d="M${cx},${cy} L${f1(cx + r * Math.cos(q))},${f1(cy + r * Math.sin(q))}" stroke="${COL.dim}" stroke-width="1"/>`; }
-  b += txt(cx - r - 6, cy + 4, 'positive feeder', { anchor: 'end', size: 9 });
-  // the cylinder and dial, in a 3/4 view
-  b += `<ellipse cx="230" cy="214" rx="74" ry="18" fill="none" stroke="${COL.lineStrong}" stroke-width="2"/><path d="M156,214 V270 M304,214 V270" stroke="${COL.lineStrong}" stroke-width="2"/><ellipse cx="230" cy="270" rx="74" ry="18" fill="none" stroke="${COL.lineStrong}" stroke-width="1" stroke-dasharray="3 3"/>`;
-  for (let k = 0; k < 24; k++) { const q = k / 24 * Math.PI * 2 + t * Math.PI * 2; const x = 230 + 74 * Math.cos(q), y = 214 + 18 * Math.sin(q); if (Math.sin(q) > -0.2) b += `<path d="M${f1(x)},${f1(y)} v-9" stroke="${COL.ink2}" stroke-width="1.4"/>`; }
-  b += `<ellipse cx="230" cy="188" rx="40" ry="9" fill="none" stroke="${COL.dim}" stroke-width="1.2"/>` + txt(186, 186, 'dial', { size: 9, anchor: 'end' }) + txt(312, 248, 'cylinder', { size: 9, anchor: 'end' });
-  // feeder plate
-  b += `<path d="M262,170 L284,196 L278,200 L256,174 Z" fill="${COL.raised}" stroke="${COL.ink2}" stroke-width="1.1"/>`;
-  // the yarn
-  b += `<path d="M70,60 C120,20 180,40 ${cx - 6},${cy - r} M${cx + r},${cy + 2} C262,120 270,150 270,182 L281,206" stroke="${Y}" stroke-width="1.8" fill="none" stroke-dasharray="${D}"/>`;
-  b += `<path d="M${cx - 6},${cy - r} A${r},${r} 0 1 1 ${cx + r},${cy + 2}" stroke="${Y}" stroke-width="1.8" fill="none" stroke-dasharray="${D}"/>`;
-  return b;
+// The circular machine: a creel of cones, the yarn over the top to a driven drum, down to a feeder that stands still, into the hooks
+// of a cylinder that turns; the fabric comes out below as a tube.
+function circPlan(W) {
+  const H = 340, cx = W * 0.67, rx = Math.min(100, W * 0.27), ry = 17, cy = 218, cr = 14, cw = Math.max(72, W * 0.23), dx = cx + 6, dy = 62, fx = cx + rx * 0.5, fy = cy + ry * 0.87, n = 24, laps = Math.round(3 * Math.PI * rx / 12);
+  const back = (b, o, c, fill = 'none') => `<path d="${b}" fill="${fill}" stroke="${c}" stroke-width="${o}"/>`, label = (x, y, t, a = 'middle', fill) => txt(x, y, t, { anchor: a, size: 9.5, ...(fill && { fill }) }), c1 = cr + cw * 0.74;
+  const still = (() => {
+    let s = back(`M${cr},96 H${f1(cr + cw)} M${cr},162 H${f1(cr + cw)} M${cr},228 H${f1(cr + cw)} M${cr},84 V256 M${f1(cr + cw)},84 V256`, 1.6, COL.lineStrong);
+    for (const y of [95, 161, 227]) for (const x of [cr + cw * 0.26, c1]) s += back(`M${f1(x - 10)},${y} L${f1(x - 4)},${y - 34} H${f1(x + 4)} L${f1(x + 10)},${y} Z`, 1.2, COL.ink2, y === 95 && x === c1 ? '#14403d' : COL.raised);
+    s += label(cr + cw / 2, 274, 'creel');
+    for (const x of [c1, (c1 + dx) / 2]) s += `<circle cx="${f1(x)}" cy="26" r="4" fill="${COL.bg}" stroke="${COL.ink2}" stroke-width="1.6"/>`;
+    s += label((c1 + dx) / 2, 14, 'guide tube') + label(dx + 24, dy + 6, 'positive', 'start') + label(dx + 24, dy + 18, 'feeder', 'start');
+    // the tube of fabric below the cylinder, and the cylinder's far edge
+    s += `<path d="M${f1(cx - rx + 9)},${cy + 40} V${H - 34} A${f1(rx - 9)},${ry - 2} 0 0 0 ${f1(cx + rx - 9)},${H - 34} V${cy + 40} Z" fill="#1c6464"/>`;
+    s += `<path d="M${f1(cx - rx)},${cy} V${cy + 48} A${f1(rx)},${ry} 0 0 0 ${f1(cx + rx)},${cy + 48} V${cy} A${f1(rx)},${ry} 0 0 1 ${f1(cx - rx)},${cy} Z" fill="${COL.raised}" stroke="${COL.lineStrong}" stroke-width="1.6"/>`;
+    s += label(cx, cy + 46, 'cylinder') + label(cx, H - 32, 'tube of fabric', 'middle', COL.ink);
+    return s;
+  })();
+  const ring = (t, front) => { let s = ''; for (let k = 0; k < n; k++) { const q = (k + 0.5) / n * Math.PI * 2 - t * Math.PI, y = Math.sin(q); if ((y > 0) !== front) continue; const a = ((q - Math.PI / 3) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI, up = 9 * clamp(1.5 - Math.abs(a - 0.16) / 0.34), x = cx + rx * Math.cos(q), y0 = cy + ry * y; s += `<path d="M${f1(x)},${f1(y0 + 10)} V${f1(y0 - 9 - up)} q0,-4 ${x < cx ? 3 : -3},-4 t${x < cx ? 3 : -3},3" fill="none" stroke="${front ? COL.ink2 : COL.dim}" stroke-width="1.3"${front ? '' : ' opacity="0.6"'}/>`; } return s; };
+  const draw = t => {
+    let s = still + ring(t, false);
+    s += `<ellipse cx="${f1(cx)}" cy="${cy - 26}" rx="${f1(rx * 0.56)}" ry="9" fill="${COL.bg}" stroke="${COL.ink2}" stroke-width="1.2"/>` + label(cx, cy - 22, 'dial') + ring(t, true);
+    // the drum: a wheel on top, driven by the machine's belt, and the yarn wound round below it
+    s += `<rect x="${f1(dx - 13)}" y="${dy}" width="26" height="30" fill="${COL.raised}" stroke="${COL.ink2}" stroke-width="1.2"/><ellipse cx="${f1(dx)}" cy="${dy - 2}" rx="18" ry="6" fill="${COL.raised}" stroke="${COL.ink2}" stroke-width="1.4"/>`;
+    for (let k = 0; k < 6; k++) { const q = k * Math.PI / 3 + t * Math.PI * 10; s += `<path d="M${f1(dx)},${dy - 2} L${f1(dx + 18 * Math.cos(q))},${f1(dy - 2 + 6 * Math.sin(q))}" stroke="${COL.dim}" stroke-width="1"/>`; }
+    const yarn = d => `<path d="${d}" fill="none" stroke="${YARN}" stroke-width="1.8" stroke-dasharray="9 3" stroke-dashoffset="${f1(-((t * laps * 12) % 12))}"/>`;
+    s += yarn(through([[c1, 60], [c1, 26], [dx - 26, 26], [dx - 26, dy + 8], [dx - 13, dy + 8]]));
+    for (let k = 0; k < 4; k++) s += `<path d="M${f1(dx - 13)},${dy + 8 + k * 5} q13,4 26,1" fill="none" stroke="${YARN}" stroke-width="1.6"/>`;
+    s += yarn(`M${f1(dx + 13)},${dy + 24} C${f1(dx + 22)},${dy + 60} ${f1(fx + 22)},${f1(fy - 76)} ${f1(fx + 12)},${f1(fy - 40)} L${f1(fx)},${f1(fy - 18)}`);
+    s += `<path d="M${f1(fx + 17)},${f1(fy - 50)} l9,5 l-15,28 l-9,-5 Z" fill="${COL.raised}" fill-opacity="0.55" stroke="${COL.ink2}" stroke-width="1.2"/>`;
+    return s;
+  };
+  const z = (x, y, k) => [x - W / k / 2, y - H / k / 2, W / k, H / k];
+  return { vb: [0, 0, W, H], draw, at: [[cr + cw + 14, 140], [(c1 + dx) / 2, 48], [dx - 40, dy + 26], [W - 14, fy - 54], [cx - rx - 14, cy + 20]], zoom: [z(cr + cw * 0.6, 120, 1.6), z((c1 + dx) / 2, 74, 1.7), z(dx, dy + 24, 1.9), z(fx, fy - 20, 1.9), z(cx, cy + 26, 1.4)] };
 }
 const CIRC_STATIONS = [
-  { name: 'Creel', at: [100, 118], zoom: [10, 50, 100, 220], text: 'A rack holding one cone per feeder. A large machine has dozens.' },
-  { name: 'Guide tubes', at: [140, 40], zoom: [60, 10, 170, 90], text: 'Guide tubes and eyelets carry each yarn from the creel to its feeder.' },
-  { name: 'Positive feeder', at: [262, 58], zoom: [190, 30, 110, 90], text: 'A driven drum winds a few turns of yarn and pays it out at a fixed speed, synced to the machine. Every revolution of the cylinder uses the same length of yarn, which keeps stitch length and pattern repeat even (Memminger-IRO MPF; US 3,709,444). It carries a stop-motion sensor too.' },
-  { name: 'Feeder', at: [300, 176], zoom: [220, 150, 100, 80], text: 'A yarn-guide plate at a fixed station on the ring. The needles travel past it; it does not move.' },
-  { name: 'Needles in the cylinder (and dial)', at: [140, 236], zoom: [140, 170, 180, 120], text: 'The needles stand in grooves round the cylinder (and, on a double-jersey machine, lie in a dial above it). More in section 06.' },
+  { name: 'Creel', text: 'A rack holding one cone per feeder. A large machine has dozens.' },
+  { name: 'Guide tubes', text: 'Tubes and eyelets carry each yarn from the creel to its feeder.' },
+  { name: 'Positive feeder', text: 'A driven drum winds a few turns of yarn and pays it out at a fixed speed, synced to the machine. Every revolution of the cylinder uses the same length of yarn, which keeps stitch length and pattern repeat even (Memminger-IRO MPF; US 3,709,444). It carries a stop-motion sensor too.' },
+  { name: 'Feeder', text: 'A yarn-guide plate at a fixed station on the ring. The needles travel past it; it does not move.' },
+  { name: 'Needles in the cylinder (and dial)', text: 'The needles stand in grooves round the cylinder (and, on a double-jersey machine, lie in a dial above it). More in section 08.' },
 ];
-// the side tension at work, seen from the front: the carrier goes back and forth, the arm reels in slack
-function sideTensionDraw(t) {
-  const P = (t * 2) % 2, dir = P < 1 ? -1 : 1, f = P < 1 ? P : P - 1;
-  const x = dir < 0 ? lerp(520, 80, ease(f)) : lerp(80, 520, ease(f));
-  const v = dir * Math.sin(Math.PI * f);                           // carrier speed, signed (+ = toward the arm)
-  const arm = -0.45 - 0.85 * clamp(v) + 0.25 * clamp(-v);         // toward the arm: slack -> the arm swings up to take it
-  let b = `<rect x="60" y="96" width="480" height="20" fill="${COL.raised}" stroke="${COL.lineStrong}"/>` + txt(300, 132, 'needle bed (front view)', { anchor: 'middle', size: 9 });
-  b += `<path d="M60,70 H540" stroke="${COL.lineStrong}" stroke-width="2"/>`;
-  const ax = 572, ay = 64, ex = ax + 34 * Math.cos(Math.PI + arm), ey = ay + 34 * Math.sin(Math.PI + arm);
-  b += `<path d="M${ax},${ay} V118" stroke="${COL.lineStrong}" stroke-width="2"/><path d="M${ax},${ay} L${f1(ex)},${f1(ey)}" stroke="${COL.ink2}" stroke-width="2.2"/><circle cx="${f1(ex)}" cy="${f1(ey)}" r="3" fill="none" stroke="${COL.ink2}" stroke-width="1.2"/>`;
-  b += `<path d="M${f1(x - 6)},62 h12 l-3,24 h-6 Z" fill="${COL.raised}" stroke="${COL.ink2}" stroke-width="1.2"/>`;
-  const sag = 4 + 10 * clamp(v);
-  b += `<path d="M${ax},14 V${ay - 8} L${f1(ex)},${f1(ey)} Q${f1((ex + x) / 2)},${f1(Math.max(ey, 62) + sag)} ${f1(x)},64" stroke="${COL.plum}" stroke-width="1.8" fill="none" stroke-dasharray="7 3"/>`;
-  b += txt(300, 152, v > 0.15 ? 'carrier coming back: the arm takes up the slack' : v < -0.15 ? 'carrier moving away: the arm pays yarn out' : 'reversal', { anchor: 'middle', size: 9.5, fill: COL.ink });
-  b += txt(ax - 10, 30, 'side tension', { anchor: 'end', size: 9 });
-  return b;
-}
 
 function mountYarnPaths(root) {
   const flatEl = root.querySelector('[data-km="path-flat"]');
   if (flatEl) {
     let api;
     const pl = makePlayer('pathFlat', flatEl, { duration: 12, render: t => api && api.render(t), still: 0 });
-    api = mountPath(root, 'path-flat', { draw: flatPathDraw, stations: FLAT_STATIONS, vb: [0, 0, 620, 380], player: pl });
+    api = mountPath(root, 'path-flat', { plan: flatPlan, stations: FLAT_STATIONS, player: pl });
     bindPlay(flatEl.querySelector('[data-km-play]'), pl); pl.redraw();
   }
   const circEl = root.querySelector('[data-km="path-circ"]');
   if (circEl) {
     let api;
     const pl = makePlayer('pathCirc', circEl, { duration: 10, render: t => api && api.render(t), still: 0 });
-    api = mountPath(root, 'path-circ', { draw: circPathDraw, stations: CIRC_STATIONS, vb: [0, 0, 330, 290], player: pl });
+    api = mountPath(root, 'path-circ', { plan: circPlan, stations: CIRC_STATIONS, player: pl });
     bindPlay(circEl.querySelector('[data-km-play]'), pl); pl.redraw();
-  }
-  const sideEl = root.querySelector('[data-km="side-tension"]');
-  if (sideEl) {
-    const svg = sideEl.querySelector('svg'); svg.setAttribute('viewBox', '0 0 620 160');
-    const pl = makePlayer('sideTension', sideEl, { duration: 6, render: t => { svg.innerHTML = sideTensionDraw(t); }, still: 0.38 });
-    bindPlay(sideEl.querySelector('[data-km-play]'), pl);
   }
 }
 

@@ -160,7 +160,6 @@ p.km-dim { font-size: 12.5px; }
 .km-card b { font-weight: 500; }
 .km-card__h { font-family: var(--serif); font-size: 1.15rem !important; font-weight: 500; }
 .km-card__h .n { font-family: var(--mono); font-size: 12px; color: var(--color-seafoam); margin-right: 0.6em; }
-.km-side { max-width: 760px; margin-top: 2.6rem; }
 
 /* on a phone the wide drawings keep a readable size and scroll sideways inside their own box.
    The box scrolls up to 780 px, not 600: the garment map keeps a 720 px minimum, and between
@@ -170,7 +169,6 @@ p.km-dim { font-size: 12.5px; }
 }
 @media (max-width: 600px) {
   .km-scroll svg { min-width: 540px; }
-  .km-path .km-scroll svg { min-width: 520px; }
 }
 
 
@@ -583,7 +581,9 @@ html { scroll-padding-top: calc(3.5rem + env(safe-area-inset-top)); }
 .km-map__needle line { stroke: #8f9b9e; stroke-width: 2.6; }
 .km-map__needle path { fill: none; stroke: #cfd5d6; stroke-width: 1.8; stroke-linecap: round; }
 .km-map__loop ellipse { stroke-width: 2.4; }
-.km-map__loop text { fill: var(--black); font-family: var(--mono); font-size: 10.5px; font-weight: 600; }
+.km-map__loop:not(.is-open) text { fill: var(--black); }
+.km-map__loop text { font-family: var(--mono); font-size: 10.5px; font-weight: 600; }
+.km-map__plate { fill: #0c0e0f; }
 .km-map__yarn { fill: none; stroke-width: 2; }
 .km-map__grip { fill: #cfd5d6; }
 .km-map__carrier path { fill: #b9c0c1; }
