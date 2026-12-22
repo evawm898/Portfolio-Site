@@ -434,16 +434,6 @@ a {
   padding: 0 6vw 2rem;
 }
 
-.about__section {
-  max-width: 46rem;
-  padding: 3rem 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.about__section:last-child {
-  border-bottom: none;
-}
-
 .about__bio p {
   font-size: 15px;
   line-height: 1.85;
@@ -452,40 +442,6 @@ a {
 
 .about__bio p + p {
   margin-top: 1.25rem;
-}
-
-.about__label {
-  font-family: var(--mono);
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--color-petrol);
-  margin-bottom: 1.5rem;
-}
-
-.about__path {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.about__path li {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  padding: 0.7rem 0;
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--ink);
-}
-
-.about__path li span:last-child {
-  color: var(--ink-dim);
-}
-
-.about__path .dot {
-  color: var(--color-faint);
 }
 
 /* ---------------------------------------------------
