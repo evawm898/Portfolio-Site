@@ -6,7 +6,8 @@
 and reproduce them, and (b) run at a usable speed on an iPhone Duo in Safari. A spike: feasibility and calibration, not UI.
 
 **Answer so far:** (a) yes, for both invented cards, with one limit on which drape coefficients can be reached. (b) yes:
-1 m² of cloth runs at 60 fps on the phone at every mesh size tried, down to 10 mm, on WebGPU and on plain JavaScript.
+1 m² of cloth runs at 60 fps on the phone at every mesh size tried, down to 10 mm, on WebGPU and on plain JavaScript. With
+self-collision it is JavaScript only, and about 45 fps at 10 mm by estimate.
 
 ## Privacy: the rule for every session
 
@@ -27,6 +28,10 @@ deployed. They live in the browser (IndexedDB) and in files the user exports, no
 | 3 | Calibration: strip, cantilever and drape-circle tests, auto-tuner, residuals | done, both cards converge |
 | 4 | Mixed demo: knit seamed to woven over a cylinder, strain heat map | done |
 | 5 | Benchmark: vertex count against fps | done, on the phone |
+| 6 | Self-collision at an interactive rate | done |
+| 7 | The drapey end of the range: silk satin, chiffon, viscose jersey, lace | next |
+| 8 | The same drape at any mesh size, calibrated without being asked | |
+| 9 | Privacy: the rule below held by a check | rule written |
 
 ## Bars, set before anything has run (Dec 22)
 
@@ -50,6 +55,14 @@ These are not to be moved to fit a result. If one is missed, the result says so.
 
 **Useful resolution** means a mesh edge of 1.5 cm or finer on 1 m² of cloth, which is about 5,100 vertices.
 
+**Second round,** set in its brief:
+
+| | Check | Bar |
+|---|---|---|
+| X1 | A circle and a flounce draped over a cylinder: how often the cloth passes through itself | 0 |
+| S1 | Silk satin's drape coefficient, 50 on its card | within 2 points |
+| M1 | The knit's drape coefficient at 10, 15 and 20 mm | within 2 points of its card |
+
 ## Results against the bars
 
 | | Result | |
@@ -67,8 +80,9 @@ These are not to be moved to fit a result. If one is missed, the result says so.
 | D1 | Sewn end to end 29 ×, side by side 17 × | met |
 | D2 | Woven 0.16 % and 0.17 % longer than cut | met |
 | B1 | 60 fps at 5,206 points (15 mm), and at 11,653 (10 mm), on both solvers | met |
+| X1 | 0 in every frame, at 15 and at 10 mm, stiff, soft and as limp as chiffon | met |
 
-`node tools/draper/verify-sim.mjs` runs all of these again in under a minute.
+`node tools/draper/verify-sim.mjs` runs all of these again in about a minute.
 
 ### Calibration
 
@@ -149,6 +163,56 @@ JavaScriptCore here from 15 mm down, and 0.3 times as long as Node, so a speed m
 | 12 mm | 8,110 | 34.8 ms | 24.2 ms | 21 fps |
 | 10 mm | 11,653 | 48.0 ms | 34.3 ms | 15 fps |
 
+**With self-collision** (JavaScript only). Measured here in Safari's engine and turned into the phone's by the ratios above, so
+these are estimates until the benchmark is run on the phone again. It now has rows for them.
+
+| | Points | Here, without | Here, with | On the phone, with |
+|---|---|---|---|---|
+| 1 m² at 15 mm | 5,206 | 16.2 ms | 22.3 ms | 11 ms, 80 fps |
+| 1 m² at 12 mm | 8,110 | 25.3 | 39.4 | 18 ms, 53 fps |
+| **1 m² at 10 mm** | **11,653** | 37.7 | 54.3 | 21 ms, 45 fps |
+| Flounce at 10 mm, landing | 2,428 | 8.8 | 26.5 | 16 ms, 59 fps |
+
+- **Recommended mesh with self-collision: still 10 mm** for up to 1 m². A whole garment of 4 m² at 15 mm comes to about 28 fps.
+- **The worst moment is a flounce opening up,** when every layer moves past every other: 62 ms here, about 38 ms or 26 fps on the
+  phone, for less than half a second.
+
+## Self-collision
+
+Two parts of a cloth can only pass through each other at a point meeting a triangle or an edge meeting an edge. Three files,
+each with its reasoning in the header:
+
+- **`search.js` finds the pairs that could meet.** Nine tenths of the time went on neighbours in one layer, so the cloth is cut
+  into tiles of twelve triangles, and a stretch of tiles that can be shown not to be folded is skipped whole. The list is
+  kept until a point strays a millimetre from where it was going.
+- **`self.js` keeps them apart, twice.** Inside the solve, pairs nearer than 2 mm push and rub, so folds rest on each other,
+  slide and carry weight. After the solve, a guard holds every pair to its own side of a plane between the two. Only the
+  guard has to be right: a step that starts with nothing crossed ends with nothing crossed, however little of the solve was
+  finished.
+- **`crossings.js` is the judge.** It counts edges through triangles and shares no code with the other two. The page runs it
+  all the time, in a worker, and marks what it finds.
+
+| Every frame counted, page settings | Crossings, on | Off, at worst |
+|---|---|---|
+| Circle 56 cm across over a 16 cm cylinder, 15 mm mesh, knit | 0 | 123 |
+| The same, stiff woven | 0 | |
+| Flounce, two full circles round a 10 cm limb, 15 mm, knit | 0 | 1,642 |
+| The same, as limp as chiffon | 0 | |
+| Circle and flounce at 10 mm, knit | 0 | about 120 and 3,800 |
+| Circle thrown together from all sides at up to 5 m/s, limp and stiff | 0 | |
+
+**What it took for layers to behave like cloth, and not only to stay apart:**
+
+- **They come to rest.** Judged by speed alone, a pair at rest was let go in one step and caught in the next, for ever. Pairs are
+  also judged by the forces on them. The knit circle now rests after 6.9 s, the flounce after 10.1.
+- **They slide as friction says.** At first a sheet on a slope 3° past the friction angle crept at 15 mm/s for ever. Pairs are now
+  measured where the step ends and not where it starts, and friction is drawn from what each point has to carry and not from
+  springs halfway through a solve. Half a second on that slope: 68.8 mm where theory says 68.0, and 64.1 where it says 64.5.
+
+**What it does not do.** Every cloth is 2 mm thick to itself. It runs on the JavaScript solver only. And it keeps cloth from
+crossing, it does not undo a crossing: the cloth has to start out uncrossed, which a garment put together from its pattern has
+to be made to do.
+
 ## Design, and what changed from the plan
 
 - **Units are SI throughout.** Stiffnesses are N/m, bending is N·m, so a calibrated number can be checked against a
@@ -224,7 +288,7 @@ both solvers. The page refuses the GPU at 2 % disagreement. Faults planted on pu
 
 - **One phone.** WebGPU has run on the iPhone Duo and on two software adapters, Chrome's and Firefox's (wgpu, through Deno).
   All three agree with JavaScript to 0.13 % or better.
-- **No self-collision.** Cloth passes through itself. Only a static body stops it.
+- **Self-collision runs on JavaScript only,** with one thickness of 2 mm for every cloth.
 - **Some drape coefficients are out of reach** for a given bending length. The range is in `docs/fabric-card.md`. Cusick's
   1965 regression ([as quoted here](https://www.sciencedirect.com/topics/engineering/drapemeters), not checked against a
   second source) puts a 2.3 cm cloth that shears easily near 43 %; this model stops at 66 %. Likely cause: real cloth gets
@@ -256,13 +320,14 @@ own and shares nothing with it yet. To drape its patterns, something has to turn
 | | |
 |---|---|
 | `draper/sim/cpu.js`, `draper/sim/gpu.js` | the two solvers |
+| `draper/sim/self.js`, `draper/sim/search.js`, `draper/sim/crossings.js` | self-collision, its search, and the count that judges it |
 | `draper/sim/model.js`, `draper/sim/mesh.js`, `draper/sim/collider.js` | cloth from pieces and seams, outlines to triangles, the body |
 | `draper/sim/card.js`, `draper/sim/tests.js`, `draper/sim/calibrate.js`, `draper/sim/calibrated.js` | the card, the virtual lab tests, the tuner, its stored results |
 | `draper/sim/scenes.js`, `draper/sim/bench.js`, `draper/sim/view.js`, `draper/sim/worker.js`, `draper-sim.html/.css/.js` | the page |
 | `tools/draper/calibrate.mjs` | tune a card from the command line |
 | `tools/draper/bench.mjs` | the solver's speed without a screen |
-| `tools/draper/verify-sim.mjs` | the bars; `--negative-control` breaks the engine 19 ways and wants each one noticed |
-| `tools/draper/verify-sim-page.mjs` | the page in Chromium, WebGPU included; `--negative-control` breaks it 5 ways |
+| `tools/draper/verify-sim.mjs` | the bars; `--negative-control` breaks the engine 32 ways and wants each one noticed |
+| `tools/draper/verify-sim-page.mjs` | the page in Chromium, WebGPU included; `--negative-control` breaks it 7 ways |
 
 `verify-sim.mjs` runs in CI (`draper-sim-gate.yml`). The page check wants a browser with WebGPU and is run by hand.
 
@@ -285,3 +350,6 @@ Sources: [drape coefficient](https://eprints.whiterose.ac.uk/id/eprint/82935/1/F
 - **Dec 22** Six more fabrics through the tuner: four converge, two ask for a drape this model cannot reach.
 - **Dec 22** Second round: the phone's benchmark is in, and self-collision, softer drapes, a calibration that holds at any mesh
   and the privacy rule are next, in that order.
+- **Dec 22** Self-collision. The first search took longer than the solve; asking whole tiles first brought it down to a fifth
+  to two fifths of a frame. A slope test written for the gate showed that layers hardly slid at all, which no count of
+  crossings would ever have said.
