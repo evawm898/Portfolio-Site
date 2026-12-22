@@ -1,6 +1,8 @@
 // Field Notes No. 05, "Needle by Needle": what each animation shows. The frame is knitting-machines-scene.js.
 import { Cloth, Ring, P, RACK0, HC, EYE, XA } from './knitting-machines-yarn.js';
 import { mountScene, HUE } from './knitting-machines-scene.js';
+import { Sweater, N } from './knitting-machines-sweater.js';
+import { BedMap, SoFar } from './knitting-machines-sweater-map.js';
 
 // yarn being laid is light teal, yarn already knitted petrol; the loop to follow is plum. Tagged loops keep their letter.
 const look = tags => Object.assign((l, m) => { const tag = tags[l.id]; return { tag, c: tag && tag === 'A' ? HUE.follow : m.p.yarn && l.c === m.p.c0 + 1 ? HUE.active : HUE.passive }; }, { tags });
@@ -159,5 +161,23 @@ function fourbed(root) {
   });
 }
 
-export const ANIMATIONS = { cycle, actions, hold, carrier: carriers, circ: circular, twobed: sideways, fourbed };
+// ------------------------------------------------------------------------------------------------
+// ANIMATION 8: a sweater, on four beds or on two. The whole machine, every loop on its needle, and the sweater so far
+// ------------------------------------------------------------------------------------------------
+function sweater(root) {
+  const hue = { b: HUE.b, a: HUE.a, c: HUE.c }, program = beds => { const s = new Sweater(beds); return { cloth: s, steps: s.steps, data: [], attach() {}, drawing: K => new K.MachineDrawing(K.newScene(), s, { needles: N, hue }) }; };
+  return mountScene(root, {
+    name: 'garment', still: 0.14, variants: { four: program(4), two: program(2) }, map: (h, c) => new BedMap(h, c, { hue }), strip: (h, c) => new SoFar(h, c, { hue }),
+    views: (K, S, host) => {
+      const a = host('garment-main'), v = a && K.makeView(a, { at: [13, -41, 0], wide: 272, tall: 206, az: -20, el: 30, redraw: () => S.player.redraw() }), W = N / 2 * P; if (v) v.onTurn = S.turned;
+      return { views: v ? [v] : [], draw(m, now, D) {
+        D.draw(m); if (!v) return; const { four } = S.cloth, still = !v.turned, names = still && v.cw > 560, L = D.lab, at = (x, y, z) => [x, y, z]; v.lab('car', m.p.kind === 'stroke' ? 'carriage' : '', at(D.X(m.X ?? 0), 43, 0), -1, still && m.p.kind === 'stroke'); v.lab('carr', 'carriers', at(D.X(m.at[2]), 37, 0), -1, still);
+        v.lab('bl', four ? 'back lower bed' : 'back bed', at(W + 4, -3, -13), 'r', names); v.lab('bu', 'back upper bed', at(W + 4, 10, -30), 'r', names && four); v.lab('fu', 'front upper bed', at(W + 4, 12, 15), 'r', names && four); v.lab('fl', four ? 'front lower bed' : 'front bed', at(W + 4, -14, 24), 'r', names);
+        for (const [p, t] of [['b', 'sleeve'], ['a', 'body'], ['c', 'sleeve']]) v.lab(p, t, L[p] || [0, 0, 0], 1, still && !!L[p]); v.render(D.scene);
+      } };
+    },
+  });
+}
+
+export const ANIMATIONS = { cycle, actions, hold, carrier: carriers, circ: circular, twobed: sideways, fourbed, garment: sweater };
 export function mountAnimations(root = document) { for (const name in ANIMATIONS) { const r = root.querySelector(`[data-km="${name}"]`); if (r && r.classList.contains('km-an')) ANIMATIONS[name](r); } }

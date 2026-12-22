@@ -15,23 +15,46 @@ const frame = (f, t) => { const m = f.when(t); return { t, needles: f.needles(m)
 // (a little stricter than the page's own check, which looks at other moments than these)
 const BARS = { yy: 0.81, ys: 0.46, bend: 0.4, latch: -1.5 };
 export function scan(f, times) { const out = []; let low = null; for (let i = 0; i < times.length; i += 200) { const r = measure(times.slice(i, i + 200).map(t => frame(f, t)), { bed: bedsOf(f), bars: BARS }); out.push(...r.list); if (!low) low = r.low; else for (const k in r.low) if (r.low[k][0] < low[k][0]) low[k] = r.low[k]; } return { list: out, low }; }
-// at time t: the drawn yarns pushed clear, and how far each kept stretch's points moved
-function clear(f, w, t, { dYY = 0.86, dYS = 0.5, rho = 0.8 } = {}) {
-  const m = f.when(t), W = new World({ bed: bedsOf(f), dYY, dYS }), all = []; W.rho = rho; W.kB = 0.25; W.slack = 20; W.needles = f.needles(m).concat(rest(f)); const c1 = m.p.c0 + (m.p.yarn ? 1 : 0);
+// the yarns as they are drawn at a moment, each with the places where its points come from the window's own tracks
+function lay(f, w, m) {
+  const all = [], c1 = m.p.c0 + (m.p.yarn ? 1 : 0);
   for (let c = c1; c > m.p.c0 + 1 - f.courses; c--) {
     const pts = f.course(c, m); if (!pts || pts.length < 3) continue; const from = [], q = smooth(pts, 0.42, from), s = new Strand('c' + c, q.flat()), mine = pts.marks.map(([id, a, b]) => { const [cc, n] = id.split('.'), name = cc + '.' + n[0] + (+n.slice(1) - w.k); return [name, a, b]; }).concat(pts.tail ? [pts.tail] : []).filter(([name]) => w.clip.t[name]);
     s.given = Uint8Array.from(from, v => mine.some(([, a, b]) => v > a + 1e-6 && v < b - 1e-6) || mine.some(([, , b], i) => Math.abs(v - b) < 1e-6 && mine.some(([, a]) => a === b)) ? 0 : 1); all.push({ s, from, mine, was: Float64Array.from(s.p) });
   }
-  W.strands = all.map(q => q.s); let a = 1, b = 1;
-  for (let r = 0; r < 10 && (a > 0.004 || b > 0.004); r++) { W.gather(); W.pairs(0.25); W.steelList(0.25); a = b = 1; for (let i = 0; i < 40 && (a > 0.004 || b > 0.004); i++) { if (i % 3 === 2) { W.smooth(); W.lengths(); } W.bends(); a = W.yarnYarn(); b = W.yarnSteel(); } W.scatter(); }
-  const move = new Map(); for (const { s, from, mine, was } of all) for (const [name, i0, i1] of mine) { const d = new Float64Array((i1 - i0 + 1) * 3); let far = 0, j = 0; for (let i = i0; i <= i1; i++) { while (j < from.length - 1 && from[j + 1] <= i) j++; const g = j < from.length - 1 ? (i - from[j]) / (from[j + 1] - from[j] || 1) : 0; for (let k = 0; k < 3; k++) { const u = s.p[j * 3 + k] - was[j * 3 + k], v = j < from.length - 1 ? s.p[j * 3 + 3 + k] - was[j * 3 + 3 + k] : u; d[(i - i0) * 3 + k] = u + (v - u) * g; far = Math.max(far, Math.abs(d[(i - i0) * 3 + k])); } } if (far > 0.004) move.set(name, d); }
-  return { move, left: [a, b] };
+  return all;
 }
+// how far each kept stretch's points moved, once the yarns have
+function moved(all) {
+  const move = new Map(); for (const { s, from, mine, was } of all) for (const [name, i0, i1] of mine) { const d = new Float64Array((i1 - i0 + 1) * 3); let far = 0, j = 0; for (let i = i0; i <= i1; i++) { while (j < from.length - 1 && from[j + 1] <= i) j++; const g = j < from.length - 1 ? (i - from[j]) / (from[j + 1] - from[j] || 1) : 0; for (let k = 0; k < 3; k++) { const u = s.p[j * 3 + k] - was[j * 3 + k], v = j < from.length - 1 ? s.p[j * 3 + 3 + k] - was[j * 3 + 3 + k] : u; d[(i - i0) * 3 + k] = u + (v - u) * g; far = Math.max(far, Math.abs(d[(i - i0) * 3 + k])); } } if (far > 0.002) move.set(name, d); }
+  return move;
+}
+// at time t: the drawn yarns pushed clear of steel and of each other, by the solver (gently at first: in a crowded place a
+// harder push moves everything round it)
+function clear(f, w, t, { dYY = 0.86, dYS = 0.5, rho = 0.8 } = {}) {
+  const m = f.when(t), W = new World({ bed: bedsOf(f), dYY, dYS }), all = lay(f, w, m); W.rho = rho; W.kB = 0.25; W.slack = 20; W.needles = f.needles(m).concat(rest(f)); W.strands = all.map(q => q.s); let a = 1, b = 1;
+  for (let r = 0; r < 10 && (a > 0.004 || b > 0.004); r++) { W.gather(); W.pairs(0.25); W.steelList(0.25); a = b = 1; for (let i = 0; i < 40 && (a > 0.004 || b > 0.004); i++) { if (i % 3 === 2) { W.smooth(); W.lengths(); } W.bends(); a = W.yarnYarn(); b = W.yarnSteel(); } W.scatter(); }
+  return { move: moved(all) };
+}
+// a near miss between two yarns: the two places that are too close move apart, by a hair, and the yarn on either side with
+// them, less and less within a few millimetres
+function nudge(f, w, t, who, want) {
+  const all = lay(f, w, f.when(t)), [A, B] = who.split('/').map(id => all.find(q => q.s.id === id || q.s.name === id)); if (!A || !B || A === B) return null; const p = A.s.p, q = B.s.p, na = p.length / 3, nb = q.length / 3;
+  for (let r = 0; r < 12; r++) {
+    let best = [9]; for (let i = 0; i < na; i++) for (let j = 0; j < nb; j++) { const x = q[j * 3] - p[i * 3], y = q[j * 3 + 1] - p[i * 3 + 1], z = q[j * 3 + 2] - p[i * 3 + 2], d = x * x + y * y + z * z; if (d < best[0]) best = [d, i, j]; }
+    // (between the points: the nearest place on the stretch either side)
+    let near = [9]; for (let u = -8; u <= 8; u++) for (let v = -8; v <= 8; v++) { const P = on(p, na, best[1] + u / 8), Q = on(q, nb, best[2] + v / 8), d = Math.hypot(Q[0] - P[0], Q[1] - P[1], Q[2] - P[2]); if (d < near[0]) near = [d, best[1] + u / 8, best[2] + v / 8, [Q[0] - P[0], Q[1] - P[1], Q[2] - P[2]]]; }
+    const [d, i, j, n] = near; if (d >= want) break; const ga = A.s.given[Math.round(i)], gb = B.s.given[Math.round(j)], need = (want - d) * 1.03, sa = ga ? 0 : gb ? 1 : 0.5, sb = gb ? 0 : 1 - sa;
+    for (const [P, N, S, at, k] of [[p, na, A.s, i, -sa * need / d], [q, nb, B.s, j, sb * need / d]]) for (let e = 0; e < N; e++) { if (S.given[e] || !k) continue; const g = Math.exp(-(((e - at) * 0.42 / 1.3) ** 2)); if (g < 0.002) continue; for (let c = 0; c < 3; c++) P[e * 3 + c] += n[c] * k * g; }
+  }
+  return { move: moved(all) };
+}
+const on = (p, n, v) => { const i = Math.max(0, Math.min(n - 2, Math.floor(v))), g = Math.max(0, Math.min(1, v - i)); return [0, 1, 2].map(k => p[i * 3 + k] + (p[i * 3 + 3 + k] - p[i * 3 + k]) * g); };
 export function repair(clip, knit, { step = 0.02, from = 0, rounds = 14, log = null } = {}) {
   const f = clothFor(clip, knit), w = f.windows[0], all = []; for (let t = from; t <= f.length; t += step) all.push(+t.toFixed(5)); let { list, low } = scan(f, all), bad = [...new Set(list.map(q => q[2]))]; const first = bad.length; let kept = 0; log?.(`${all.length} moments, ${first} to put right`, summary(list));
   for (let r = 0; r < rounds && bad.length; r++) {
     for (const t of bad) {
-      const m = f.when(t), tl = f.local(w, m), { move } = clear(f, w, t, { rho: 0.8 + 0.05 * r, dYY: 0.86 + 0.01 * r, dYS: 0.5 + 0.006 * r });
+      const m = f.when(t), tl = f.local(w, m), mine = list.filter(q => q[2] === t), close = mine.length === 1 && mine[0][0] === 'yy' && mine[0][1] > 0.7 && nudge(f, w, t, mine[0][3], 0.822 + 0.003 * r), { move } = close || clear(f, w, t, { rho: 0.8 + 0.05 * r, dYY: 0.825 + 0.01 * r, dYS: 0.47 + 0.007 * r });
       for (const [name, d] of move) { const tr = clip.t[name]; if (tl < tr.k[0]) continue; const v = at(tr, tl); if (v.length !== d.length) throw new Error('points do not match: ' + name); for (let i = 0; i < v.length; i++) v[i] += d[i]; const k = Array.from(tr.k), j = k.findIndex(x => x >= tl - 5e-4), n = tr.w, V = Array.from(tr.v); if (j >= 0 && Math.abs(k[j] - tl) < 5e-4) V.splice(j * n, n, ...v); else { const i = j < 0 ? k.length : j; k.splice(i, 0, tl); V.splice(i * n, 0, ...v); kept++; } tr.k = Float32Array.from(k); tr.v = Float32Array.from(V); }
     }
     const near = new Set(); for (const t of bad) for (let e = -6; e <= 6; e++) near.add(+(t + e * step / 2).toFixed(4)); const s = scan(f, [...near].filter(t => t >= 0 && t <= f.length).sort((a, b) => a - b)); list = s.list; bad = [...new Set(list.map(q => q[2]))]; log?.(`round ${r + 1}: ${bad.length} left`, summary(list));

@@ -104,7 +104,8 @@ export class BedStrip {
 
 // ------------------------------------------------------------------------------------------------
 // THE FRAME: mountScene(el, def) sets an animation up. def: {
-//   name, map (options for LoopMap), strip (options for BedStrip, where the whole bed is shown too), views(K, S, host): { views, draw(m, now, D) }, still: the moment shown at first,
+//   name, map (options for LoopMap), strip (options for BedStrip, where the whole bed is shown too; map and strip can also be
+//   functions that make another drawing: (host, cloth) => { draw(m) }), views(K, S, host): { views, draw(m, now, D) }, still: the moment shown at first,
 //   and either one program or, under `variants`, several to choose from (the page has one list of steps for each):
 //   { cloth, steps, data: clip names, attach(cloth, clips), drawing(K, cloth) }
 // }
@@ -123,7 +124,7 @@ export function mountScene(root, def) {
   };
   // choose a program
   const use = (key, first) => {
-    S.key = key; S.now_ = variants[key]; S.cloth = S.now_.cloth; S.i = -1; lists.forEach((l, i) => { l.hidden = keys[i] !== key; }); if (mapHost) S.map = new LoopMap(mapHost, S.cloth, { ...def.map, ...S.now_.map }); if (stripHost) S.strip = new BedStrip(stripHost, S.cloth, def.strip); if (first) return;
+    S.key = key; S.now_ = variants[key]; S.cloth = S.now_.cloth; S.i = -1; lists.forEach((l, i) => { l.hidden = keys[i] !== key; }); if (mapHost) S.map = typeof def.map === 'function' ? def.map(mapHost, S.cloth) : new LoopMap(mapHost, S.cloth, { ...def.map, ...S.now_.map }); if (stripHost) S.strip = typeof def.strip === 'function' ? def.strip(stripHost, S.cloth) : new BedStrip(stripHost, S.cloth, def.strip); if (first) return;
     player.duration = S.now_.time.total; pick && [...pick.querySelectorAll('button')].forEach(b => b.setAttribute('aria-pressed', String(b.dataset.variant === key))); S.K && prepare(); player.seek(0); if (!player.userPaused && !REDUCE) player.play();
   };
   const pick = root.querySelector('.km-an__pick'); pick && pick.addEventListener('click', e => { const b = e.target.closest('button[data-variant]'); if (b && b.dataset.variant !== S.key) use(b.dataset.variant); });
