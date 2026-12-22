@@ -12,10 +12,10 @@ of each bed, and when and why loops have to be transferred.
 
 | Item | State | Merge |
 |---|---|---|
-| 1a `check-geometry.mjs` (yarn/steel, yarn/yarn, bunching, length, snaps, layout; 3D and 2D) | done | PR 1 |
-| 1b `check-logic.mjs` (per-needle state model, machine rules, drawn = model) | done | PR 1 |
-| 1c front bed against ≥ 2 sources, mismatches listed (F1 to F11; corrected with the rebuild in item 2) | done | PR 1 |
-| 1d starting counts recorded below | done | PR 1 |
+| 1a `check-geometry.mjs` (yarn/steel, yarn/yarn, bunching, length, snaps, layout; 3D and 2D) | done | `e77f886` (#680) |
+| 1b `check-logic.mjs` (per-needle state model, machine rules, drawn = model) | done | `e77f886` (#680) |
+| 1c front bed against ≥ 2 sources, mismatches listed (F1 to F11; corrected with the rebuild in item 2) | done | `e77f886` (#680) |
+| 1d starting counts recorded below | done | `e77f886` (#680) |
 | 2 every violation fixed, both checks at zero, 0.25x visual pass | claimed | |
 | 3 teaching clarity, fresh-eyes loop | open | |
 | 4 facts, captions, cross-references, order, concision; word count | open | |

@@ -1,0 +1,7 @@
+// a whole plain fabric as the page puts it together, edges and all, over a pass each way
+import fs from 'node:fs'; import { P } from './rig.mjs'; import { readClip, readTrack, Fabric, smooth, XI0, XI1 } from '../../../knitting-machines-yarn.js'; import { measure } from './measure.mjs';
+const read = f => { const q = JSON.parse(fs.readFileSync(f)), t = {}; for (const k in q.t) t[k] = readTrack(q.t[k], q.t[k].M || q.M); return { ...q, t }; };
+const [, , knitFile, edgeFile, stepArg] = process.argv, f = new Fabric({ knit: read(knitFile), edge: read(edgeFile), n: 7, courses: 7 }), F = [], step = +(stepArg || 0.05);
+for (const d of [1, -1]) { const a = f.start(d), b = f.end(d); for (let s = 0; s <= Math.abs(b - a); s += step) { const X = a + d * s, { yarns } = f.yarns(X, d); F.push({ t: (d > 0 ? 0 : 100) + s, needles: Array.from({ length: 7 }, (_, k) => ({ x: k * P, bed: 'F', u: f.height(k, X, d), n: 0, th: f.latch(k, X, d) })), yarns: yarns.map(y => ({ id: 'c' + y.id, q: smooth(y.pts), ends: ['c' + (y.id - 1), 'c' + (y.id + 1)] })) }); } }
+if (process.env.OUT) fs.writeFileSync(process.env.OUT, JSON.stringify(F.map(g => ({ t: g.t, needles: g.needles, yarns: g.yarns.map(y => ({ id: y.id, p: y.q.flat().map(v => +v.toFixed(3)) })) }))));
+const m = measure(F); m.print(); const by = {}; for (const [k, v, t, who, at] of m.list) { const key = k + ' ' + who; (by[key] ||= []).push([+t.toFixed(2), +v.toFixed(3), at]); } for (const k in by) { const w = by[k].reduce((a, b) => b[1] < a[1] ? b : a); console.log('  ', k, by[k].length, 'worst', w.join(' ')); }
