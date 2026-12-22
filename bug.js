@@ -37,17 +37,27 @@ scene.background = new THREE.Color(0x0a0a0c);
 const camera = new THREE.PerspectiveCamera(32, 1, 0.5, 5000);
 const controls = new OrbitControls(camera, canvas);
 controls.enableDamping = false;
-scene.add(new THREE.HemisphereLight(0xffffff, 0x2a2a30, 1.6));
-const key = new THREE.DirectionalLight(0xffffff, 1.8); key.position.set(-1, 2, 1.5); scene.add(key);
-const rim = new THREE.DirectionalLight(0x9fd0d0, 0.7); rim.position.set(1.5, -0.5, -1.5); scene.add(rim);
+/* Light: a key from the upper left that casts a soft shadow (so the body and one wing
+   shade the next), a weak sky, a cool fill from below and behind. */
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
+scene.add(new THREE.HemisphereLight(0xf4f7ff, 0x1c2426, 0.95));
+const key = new THREE.DirectionalLight(0xfff6e8, 2.3); key.castShadow = true; key.shadow.mapSize.set(2048, 2048); key.shadow.radius = 5; scene.add(key, key.target);
+const KEY_DIR = new THREE.Vector3(-1.1, 1.5, -0.7).normalize();
+const under = new THREE.DirectionalLight(0x8fc4c4, 0.7); under.position.set(0.9, -1, 0.8); scene.add(under);
+const back = new THREE.DirectionalLight(0xbfe0e0, 0.5); back.position.set(1.4, 0.35, 0.9); scene.add(back);
+function aimKey(c, r) {
+  key.target.position.copy(c); key.position.copy(c).addScaledVector(KEY_DIR, 3 * r);
+  const q = key.shadow.camera; q.left = q.bottom = -r; q.right = q.top = r; q.near = r; q.far = 5 * r; q.updateProjectionMatrix();
+  key.shadow.bias = -0.0006; key.shadow.normalBias = 0.03 * (r / 40);
+}
 
 // The model is Z-up (x right, y = head). One rotation lays it into three's Y-up.
 const root = new THREE.Group();
 root.rotation.x = -Math.PI / 2;
 scene.add(root);
 const MAT = {
-  body: new THREE.MeshStandardMaterial({ color: 0xedede8, roughness: 0.62, metalness: 0 }),
-  wing: new THREE.MeshStandardMaterial({ color: 0xc9d8d6, roughness: 0.5, metalness: 0, flatShading: true, side: THREE.FrontSide }),
+  body: new THREE.MeshStandardMaterial({ color: 0xe6dccb, roughness: 0.7, metalness: 0 }),
+  wing: new THREE.MeshStandardMaterial({ color: 0xb4c9c6, roughness: 0.62, metalness: 0, flatShading: true, side: THREE.FrontSide }),
 };
 let viewName = 'top';               // the page opens looking straight down (edges pass, §10)
 const WING_KINDS = ['tail', ...Array.from({ length: MAX_WING_PAIRS }, (_, k) => `wing${k + 1}`), 'vein'];   // 'vein': Phase 2 ridge strips and stigma plates
@@ -77,12 +87,12 @@ function partGeometry(kinds, flat) {
 // narrow runs (model.wingPairs[k].thinSegments, the builder's own) are drawn
 // on top. Both are view chrome — nothing here reaches either export.
 MAT.thinWing = new THREE.MeshStandardMaterial({ color: 0xe0a3a3, roughness: 0.5, metalness: 0, flatShading: true, side: THREE.FrontSide });
-MAT.wingSmooth = new THREE.MeshStandardMaterial({ color: 0xc9d8d6, roughness: 0.5, metalness: 0, side: THREE.FrontSide });
+MAT.wingSmooth = new THREE.MeshStandardMaterial({ color: 0xb4c9c6, roughness: 0.62, metalness: 0, side: THREE.FrontSide });
 MAT.thinWingSmooth = new THREE.MeshStandardMaterial({ color: 0xe0a3a3, roughness: 0.5, metalness: 0, side: THREE.FrontSide });
 MAT.thinLine = new THREE.LineBasicMaterial({ color: 0xe5484d, depthTest: false, transparent: true });
 function rebuildMesh() {
   for (const c of [...root.children]) { root.remove(c); c.geometry.dispose(); }
-  for (const g of partGeometry(['body', 'leg', 'antenna'], false)) root.add(new THREE.Mesh(g, MAT.body));
+  for (const k of ['body', 'leg', 'antenna']) for (const g of partGeometry([k], false)) { const m = new THREE.Mesh(g, MAT.body); m.userData.noShadow = k === 'antenna'; root.add(m); }
   const thinKinds = new Set(model.floorViolations.filter((v) => v.kind !== 'vein').map((v) => `wing${v.pair + 1}`));
   const thinVeinPairs = new Set(model.floorViolations.filter((v) => v.kind === 'vein').map((v) => v.pair));
   for (const kind of WING_KINDS) {
@@ -103,6 +113,9 @@ function rebuildMesh() {
     const lines = new THREE.LineSegments(g, MAT.thinLine); lines.renderOrder = 10;
     root.add(lines);
   }
+  for (const c of root.children) if (c.isMesh) { c.receiveShadow = true; c.castShadow = !c.userData.noShadow; }   // an antenna's shadow on the wing beside it reads as a dent
+  const b = modelBox(); aimKey(new THREE.Vector3((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, -(b.y0 + b.y1) / 2), 0.52 * Math.hypot(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0));
+  renderer.shadowMap.needsUpdate = true;
 }
 
 function modelBox() {
@@ -116,45 +129,73 @@ function modelBox() {
   return b;
 }
 
-/* Views are framed to the bug's own box: model (x, y, z) -> three (x, z, -y). */
+/* The part of the window the bug may fill, in CSS px: left of the control panel (or
+   above it on a phone), below the title, clear of the view bar and the outline editor. */
+function freeArea() {
+  const W = window.innerWidth, H = window.innerHeight, box = (q) => document.querySelector(q).getBoundingClientRect();
+  const P = box('.bg-panel'), T = box('.bg-header'), V = box('.bg-viewbar'), E = document.getElementById('edBar').hidden ? null : box('.bg-edbar');
+  if (W <= 760) return { l: 8, r: W - 8, t: Math.min(T.bottom + 4, V.top - 80), b: V.top - 6 };
+  const a = { l: 16, r: P.left - 16, t: Math.max(V.bottom, H > 640 ? T.bottom : 0) + 10, b: H - 16 };
+  if (E && E.width) { if (E.top > H / 2) a.b = E.top - 10; else a.l = E.right + 10; }
+  return a;
+}
+/* Views are fitted to the bug's own vertices, seen along `dir`, inside freeArea().
+   Model (x, y, z) -> three (x, z, -y). */
+const VIEW_DIRS = {
+  three: [0.2, 1.05, 0.8],      // 3/4: from above and behind the tail, a little to the right, so the body stands upright
+  top: [0, 1, 0.0001], front: [0, 0.05, -1], side: [1, 0.05, 0],
+};
+const VIEW_FILL = 0.94;
+let orbited = false;             // the reader has turned the view: a resize keeps their angle
+function fitCamera(name) {
+  const w = window.innerWidth, h = window.innerHeight, A = freeArea(), fw = VIEW_FILL * (A.r - A.l), fh = VIEW_FILL * (A.b - A.t);
+  const dir = new THREE.Vector3(...VIEW_DIRS[name]).normalize(), up = name === 'top' ? new THREE.Vector3(0, 0, -1) : new THREE.Vector3(0, 1, 0);
+  const X = new THREE.Vector3().crossVectors(up, dir).normalize(), Y = new THREE.Vector3().crossVectors(dir, X);
+  const P = model.positions, f = h / 2 / Math.tan((camera.fov * Math.PI) / 360), b = modelBox();
+  const c = new THREE.Vector3((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, -(b.y0 + b.y1) / 2), r = 0.5 * Math.hypot(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0);
+  let d = 4 * r;
+  const step = 3 * Math.max(1, Math.floor(P.length / 3 / 12000));
+  for (let it = 0; it < 7; it++) {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (let i = 0; i < P.length; i += step) {
+      const px = P[i] - c.x, py = P[i + 2] - c.y, pz = -P[i + 1] - c.z, k = f / (d - (px * dir.x + py * dir.y + pz * dir.z));
+      const sx = k * (px * X.x + py * X.y + pz * X.z), sy = k * (px * Y.x + py * Y.y + pz * Y.z);
+      if (sx < x0) x0 = sx; if (sx > x1) x1 = sx; if (sy < y0) y0 = sy; if (sy > y1) y1 = sy;
+    }
+    c.addScaledVector(X, ((x0 + x1) / 2) * (d / f)).addScaledVector(Y, ((y0 + y1) / 2) * (d / f));
+    d = Math.max(1.3 * r, d * Math.max((x1 - x0) / fw, (y1 - y0) / fh));
+  }
+  camera.position.copy(c).addScaledVector(dir, d); camera.up.copy(up);
+  camera.setViewOffset(w, h, w / 2 - (A.l + A.r) / 2, h / 2 - (A.t + A.b) / 2, w, h);
+  camera.near = d / 50; camera.far = d * 10; camera.updateProjectionMatrix();
+  controls.target.copy(c); controls.update(); orbited = false;
+}
 function setView(name) {
   viewName = name;
-  document.querySelectorAll('#viewButtons button').forEach((b) => b.classList.toggle('is-on', b.dataset.view === name));
-  // the Render / SVG toggle belongs to the TOP view only; leaving it ends an edit
-  document.getElementById('viewToggle').hidden = name !== 'top';
   if (name !== 'top' && editing) { editing = false; selectedPoint = -1; edStatus = ''; viewModel = model; }
-  const b = modelBox();
-  const c = new THREE.Vector3((b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2, -(b.y0 + b.y1) / 2);
-  const r = 0.5 * Math.hypot(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0);
-  const d = r / Math.sin((camera.fov * Math.PI) / 360) * 1.05;
-  const dirs = {
-    three: new THREE.Vector3(0.62, 0.62, 0.48),   // 3/4: from front-right, above
-    top: new THREE.Vector3(0, 1, 0.0001),
-    front: new THREE.Vector3(0, 0.05, -1),
-    side: new THREE.Vector3(1, 0.05, 0),
-  };
-  const dir = dirs[name].clone().normalize();
-  camera.position.copy(c).addScaledVector(dir, d);
-  camera.up.set(0, name === 'top' ? 0 : 1, name === 'top' ? -1 : 0);
-  controls.target.copy(c);
-  camera.near = d / 50; camera.far = d * 10; camera.updateProjectionMatrix();
-  controls.update();
+  drawViewBar();
+  fitCamera(name);
   render();
   drawMain();
+}
+/* One bar: 3/4, Top, Front, Side, SVG. SVG is the Top view drawn as the file. */
+function drawViewBar() {
+  document.querySelectorAll('#viewButtons button').forEach((b) => b.classList.toggle('is-on', b.dataset.view === viewName && !svgMode()));
+  document.querySelector('#viewToggle [data-main="svg"]').classList.toggle('is-on', svgMode());
 }
 
 function resize() {
   const w = window.innerWidth, h = window.innerHeight;
   renderer.setSize(w, h, false);
   camera.aspect = w / h;
-  // centre the picture in the space LEFT of the control panel, not under it
-  if (w > 760) camera.setViewOffset(w, h, 164, 0, w, h); else camera.clearViewOffset();
-  camera.updateProjectionMatrix();
+  if (model && !orbited) fitCamera(viewName);
+  else { const A = freeArea(); camera.setViewOffset(w, h, w / 2 - (A.l + A.r) / 2, h / 2 - (A.t + A.b) / 2, w, h); camera.updateProjectionMatrix(); }
   render();
   if (model) { vbox = null; drawMain(); }
 }
 function render() { renderer.render(scene, camera); }
 controls.addEventListener('change', render);
+controls.addEventListener('start', () => { orbited = true; });
 window.addEventListener('resize', resize);
 
 /* ---------------- panel (generated) ---------------- */
@@ -203,9 +244,7 @@ for (const s of PARAM_SPEC) {
     writeOutputs(); applyVisibility(); drawPairUi(); scheduleBuild();   // drawPairUi re-reads each pair field's visibleWhen(spec, params)
   });
   const body = secEl[s.section].querySelector('.bg-sec-body');
-  // controls sit BEFORE a section's nested drop-downs: the wings' per-pair
-  // block after the Pairs slider, Body's type and two sliders above its fine controls
-  const sub = [...body.children].find((c) => c.tagName === 'DETAILS');
+  const sub = [...body.children].find((c) => c.tagName === 'DETAILS');   // (a section's own controls come before its drop-downs)
   if (sub) body.insertBefore(w, sub); else body.appendChild(w);
   ctrlEl[s.id] = w;
 }
@@ -227,9 +266,9 @@ function chooseBodyType(v) {
   editPair = Math.min(editPair, Math.max(0, params.wingPairs - 1));
   writeControls(); scheduleBuild();
   const name = ctrlEl.bodyType.querySelector(`option[value="${v}"]`).textContent;
-  wlMsg(before === params.wingPairs ? `${name} body applied — the wings are as they were. Undo to go back.`
-    : params.wingPairs ? `${name} body: the wings are back (${params.wingPairs} pair${params.wingPairs > 1 ? 's' : ''}, as they were stored) — Undo to go back.`
-    : `${name} body: wing pairs set to 0 (a spider has none) — choosing a winged type brings them back, or Undo.`);
+  wlMsg(before === params.wingPairs ? `${name} body. The wings did not change.`
+    : params.wingPairs ? `${name} body. The ${params.wingPairs} wing pair${params.wingPairs > 1 ? 's are' : ' is'} back.`
+    : `${name} body, without wings. Another type brings them back.`);
 }
 /* The body follows the wingspan while it has proportions: every build first
    fits the body (one owner, fitBody) and writes back only the body fields. */
@@ -246,9 +285,7 @@ function syncBody() {
 }
 function writeBodyNote() {
   const B = bodyLengthMm(params), S = wingspanOf(params), wingless = !(params.wingPairs > 0);
-  const t = params.bodyType === 'custom' ? (params.bodyRatios ? 'Custom proportions' : 'Custom') : ctrlEl.bodyType.querySelector(`option[value="${params.bodyType}"]`).textContent;
-  bodyNote.textContent = `${t}: body ${B.toFixed(1)} mm long (front to abdomen tip) = ${(B / S).toFixed(2)} × ${wingless ? `the ${S} mm reference span — this bug has no wings` : `the ${S.toFixed(1)} mm wingspan`}`
-    + (params.bodyRatios ? (wingless ? '.' : '; it follows the wingspan.') : '; fixed in mm until SIZE or WIDTH moves.')
+  bodyNote.textContent = `Body ${B.toFixed(1)} mm long${wingless ? '' : `, ${(B / S).toFixed(2)} of the ${S.toFixed(1)} mm wingspan`}.${params.bodyRatios ? '' : ' Its size is fixed until Body length or Body width moves.'}`
     + (bodyFitNotes.length ? ` ${bodyFitNotes.join(' ')}` : '');
 }
 
@@ -257,10 +294,16 @@ const pairBlock = document.createElement('div');
 pairBlock.className = 'bg-pairs';
 pairBlock.innerHTML = `<div class="bg-row bg-tabs" id="pairTabs"></div><p class="bg-note" id="pairNote"></p>
   <div class="bg-row" id="linkRow"><button class="bg-btn" id="linkBtn"></button></div>
-  <div class="bg-ctrl bg-bool" id="tailRow"><label><input type="checkbox" id="tailToggle"> Tail — part of this outline (bottom pair only)</label></div>
-  <div class="bg-ctrl" id="angleRow"><label for="wingAngle"><span>Wing angle — the blade turned about its hinge, root kept square to the body</span><output id="wingAngle-out"></output></label><input type="range" id="wingAngle" step="0.5"></div>
+  <div class="bg-ctrl bg-bool" id="tailRow"><label><input type="checkbox" id="tailToggle"> Tail</label></div>
+  <div class="bg-ctrl" id="angleRow"><label for="wingAngle"><span>Wing angle</span><output id="wingAngle-out"></output></label><input type="range" id="wingAngle" step="0.5"></div>
   <div id="pairFields"></div>`;
-secEl.wings.querySelector('.bg-sec-body').insertBefore(pairBlock, secEl.wings.querySelector('.bg-sec-body details'));
+secEl.pairs.querySelector('.bg-sec-body').appendChild(pairBlock);
+/* The sections written in the page itself take their places among the generated ones:
+   Wings (shapes first) · Body · Legs · Antennae · From a picture · Print · My designs. */
+secEl.wings.querySelector('.bg-sec-body').prepend(document.getElementById('wlSec'));
+host.insertBefore(document.getElementById('imSec'), secEl.print);
+secEl.print.querySelector('.bg-sec-body').append(document.getElementById('printExtra'));
+host.appendChild(document.getElementById('designSec'));
 const pairFieldEl = {};
 for (const f of WING_FIELDS) {
   const w = makeCtrl(f, `wf-${f.id}`, (v) => {
@@ -291,8 +334,8 @@ function writeAngleRow() {
   const ref = angleRef[key], R = angleRange[key] || WING_ANGLE_RANGE, input = document.getElementById('wingAngle');
   input.min = (ref + R[0]).toFixed(1); input.max = (ref + R[1]).toFixed(1); input.value = a.toFixed(1);
   const off = a - ref;
-  document.getElementById('wingAngle-out').textContent = `${a.toFixed(1)}° ${Math.abs(off) < 0.05 ? (angleRange[key] ? '(as found)' : '(as loaded)') : `(${off > 0 ? '+' : ''}${off.toFixed(1)}° from ${ref.toFixed(1)}°)`}`;
-  row.title = angleRange[key] ? `this shape's measured range: ${R[0]}° to +${R[1]}° from the angle it was found at (a hindwing turned further back reaches into the body)` : `range ±${WING_ANGLE_RANGE[1]}° — not measured for this outline; a turn the outline rule refuses is told and not made`;
+  document.getElementById('wingAngle-out').textContent = `${a.toFixed(1)}° ${Math.abs(off) < 0.05 ? '' : `(${off > 0 ? '+' : ''}${off.toFixed(1)}°)`}`.trim();
+  row.title = 'Turns the wing about its root.';
 }
 document.getElementById('wingAngle').addEventListener('pointerdown', () => { angleUndoArmed = true; });
 document.getElementById('wingAngle').addEventListener('keydown', () => { angleUndoArmed = true; });
@@ -327,7 +370,7 @@ function drawPairUi() {
     const role = roleOf(k);
     const linked = role === 'mid' && !params.wings.unlinked[k];
     b.className = 'bg-btn' + (k === editPair ? ' is-on' : '') + (linked ? ' bg-linked' : '');
-    b.textContent = N === 1 ? 'pair 1' : `${k + 1} ${role === 'first' ? 'first' : role === 'last' ? 'last' : linked ? 'linked' : 'drawn'}`;
+    b.textContent = N === 1 ? 'Pair 1' : `${k + 1} ${role === 'first' ? 'front' : role === 'last' ? 'back' : linked ? 'blended' : 'own'}`;
     b.addEventListener('click', () => { if (editing) startEditing(k); else { editPair = k; selectedPoint = -1; drawPairUi(); drawMain(); } });
     tabs.appendChild(b);
   }
@@ -339,13 +382,11 @@ function drawPairUi() {
   // TAIL: only on the BOTTOM pair (the last, or the only pair of one)
   document.getElementById('tailRow').hidden = editPair !== N - 1;
   document.getElementById('tailToggle').checked = !!params.wings.tail.on;
-  if (N === 1) note.textContent = 'One pair: draw it in the outline editor.';
-  else if (role === 'mid') {
-    note.textContent = linked
-      ? `Pair ${editPair + 1} is LINKED: its outline and every value below interpolate between the first and last pair (${(editPair / (N - 1)).toFixed(2)} of the way). Unlink to draw it by hand.`
-      : `Pair ${editPair + 1} is UNLINKED: drawn by hand. Relink to interpolate it again (its drawing is discarded).`;
-    lb.textContent = linked ? 'Unlink this pair' : 'Relink (interpolate)';
-  } else note.textContent = `The ${role} pair is always drawn by hand; pairs between it and the ${role === 'first' ? 'last' : 'first'} interpolate unless unlinked.`;
+  if (role === 'mid') {
+    note.textContent = linked ? 'This pair is a blend of the front and back pairs.' : 'This pair has its own outline.';
+    lb.textContent = linked ? 'Give it its own outline' : 'Blend it again';
+    lb.title = linked ? '' : 'Its own outline is discarded.';
+  } else note.textContent = 'Draw its outline in the SVG view: click the wing.';
   writePairFields(); writeAngleRow();
 }
 document.getElementById('tailToggle').addEventListener('input', (e) => {
@@ -405,7 +446,7 @@ function applyVisibility() {
   for (const s of PARAM_SPEC) ctrlEl[s.id].hidden = !!(s.visibleWhen && !s.visibleWhen(params));
   for (const s of [...SECTIONS].reverse()) {
     const d = secEl[s.id];
-    const own = PARAM_SPEC.filter((p) => p.section === s.id).some((p) => !ctrlEl[p.id].hidden);
+    const own = s.id === 'pairs' ? params.wingPairs > 0 : PARAM_SPEC.filter((p) => p.section === s.id).some((p) => !ctrlEl[p.id].hidden);
     const kids = SECTIONS.filter((c) => c.parent === s.id).some((c) => !secEl[c.id].hidden);
     d.hidden = !(own || kids);
   }
@@ -417,7 +458,7 @@ document.getElementById('randomBtn').addEventListener('click', () => {
   designName = '';
   const r = randomParamsWithBlend((Date.now() ^ (randomSeed++ * 2654435761)) >>> 0);
   pushUndo(); loadParams(r.params); wlApplied = r.blend ? { id: null, label: r.label } : null; drawLibrary();
-  wlMsg(r.blend ? `Randomize — the wings are a ${r.label}.` : 'Randomize — this bug has no wings.');
+  wlMsg(r.blend ? `Wings: ${r.label}.` : 'This bug has no wings.');
 });
 document.getElementById('resetBtn').addEventListener('click', () => { designName = ''; loadParams(defaultParams()); });
 /* SET SPECIMEN: one click writes the pose's slider values (forewing sweep from
@@ -426,7 +467,7 @@ document.getElementById('resetBtn').addEventListener('click', () => { designName
 function setSpecimen() {
   const r = specimenPose(params), k = editPair;
   loadParams(r.params); editPair = Math.min(k, Math.max(0, params.wingPairs - 1)); drawPairUi(); drawMain();
-  designMsg(r.notes.length ? `Specimen set, with notes: ${r.notes.join('; ')}.` : 'Specimen set: forewings square to the body, wings flat, legs tucked, antennae in a V. Adjust any slider after.', r.notes.length > 0);
+  wlMsg(r.notes.length ? `Pinned pose. ${r.notes.join('; ')}.` : 'Pinned pose: wings flat, legs tucked under.', r.notes.length > 0);
   return r;
 }
 document.getElementById('specimenBtn').addEventListener('click', setSpecimen);
@@ -470,19 +511,19 @@ function applyShapeId(id) {
   editPair = Math.min(k, Math.max(0, params.wingPairs - 1)); drawPairUi(); drawMain();
   wlApplied = { id, label: `#${id}` };
   drawLibrary();
-  const count = multi ? ` Wing pairs set to ${params.wingPairs}, each pair its own outline${hadPairs > params.wingPairs ? ` (${hadPairs} pairs → ${params.wingPairs}: the shape has no ${hadPairs}th pair)` : hadPairs && hadPairs < params.wingPairs ? ` (${hadPairs} pair${hadPairs > 1 ? 's' : ''} → ${params.wingPairs})` : ''}.` : '';
-  wlMsg(params.wingPairs ? `Applied ${multi ? 'three-pair ' : ''}shape #${id}${s.tail ? ' (with its tail)' : ''}.${count} Undo to go back.` : `Shape #${id} is stored, but this bug has no wings — add a wing pair to see it.`, !params.wingPairs);
+  const count = multi && hadPairs !== params.wingPairs ? ` Wing pairs set to ${params.wingPairs}.` : '';
+  wlMsg(params.wingPairs ? `Shape #${id}.${count}` : `Shape #${id} is stored. This bug has no wings.`, !params.wingPairs);
   return true;
 }
 function randomizeWings(seed) {
   const r = randomWingBlend(params, seed ?? ((Date.now() ^ (randomSeed++ * 2654435761)) >>> 0));
-  if (!r.blend) { wlMsg(`Randomize wings: ${r.label}.`, true); return r; }
+  if (!r.blend) { wlMsg(`Wings not changed: ${r.label}.`, true); return r; }
   pushUndo();
   const k = editPair;
   loadParams(r.params); editPair = Math.min(k, Math.max(0, params.wingPairs - 1)); drawPairUi(); drawMain();
   wlApplied = { id: null, label: r.label };
   drawLibrary();
-  wlMsg(`Wings: ${r.label}${r.blend.tries > 1 ? ` (${r.blend.tries - 1} blend${r.blend.tries > 2 ? 's' : ''} re-rolled: crossing or under the floor)` : ''}.${params.wingPairs ? '' : ' This bug has no wings — add a wing pair to see it.'}`);
+  wlMsg(`Wings: ${r.label}.${params.wingPairs ? '' : ' This bug has no wings.'}`);
   return r;
 }
 /* A thumbnail is the shape's two right wings and their mirror, placed as on the
@@ -501,13 +542,17 @@ function shapeSilhouette(s) {
   return `<svg viewBox="0 0 ${(x1 - x0 + 2 * m).toFixed(2)} ${(y1 - y0 + 2 * m).toFixed(2)}" aria-hidden="true"><path d="${d}"/></svg>`;
 }
 const thumbCache = {};
+/* The gallery opens on eight unlike shapes; Show all opens the rest. */
+const WL_SHORT = [1, 9, 15, 24, 29, 43, 47, 58];
+let wlAll = false;
+document.getElementById('wlAll').addEventListener('click', () => { wlAll = !wlAll; drawLibrary(); });
 function drawLibrary() {
   const grid = document.getElementById('wlGrid'), names = readNames();
   if (!grid.children.length) {
     for (const s of WING_LIBRARY) {
       const b = document.createElement('button');
       b.type = 'button'; b.dataset.id = s.id;
-      b.innerHTML = (thumbCache[s.id] ||= shapeSilhouette(s)) + `<span class="bg-wl-name"></span>` + (isMultiShape(s) ? `<span class="bg-wl-tag">${shapePairs(s).length} pairs</span>` : '');
+      b.innerHTML = (thumbCache[s.id] ||= shapeSilhouette(s)) + `<span class="bg-wl-name"></span>`;
       b.classList.toggle('is-three', isMultiShape(s));
       b.addEventListener('click', () => applyShapeId(s.id));
       grid.appendChild(b);
@@ -516,12 +561,14 @@ function drawLibrary() {
   for (const b of grid.children) {
     const id = +b.dataset.id, nm = names[id] || '';
     b.querySelector('.bg-wl-name').textContent = nm ? `#${id} ${nm}` : `#${id}`;
-    b.title = (nm ? `#${id} — ${nm}` : `shape #${id}`) + (b.classList.contains('is-three') ? ' — a THREE-PAIR shape: applying it sets the wing pairs to 3, each pair its own outline' : '');
+    b.title = (nm ? `#${id} ${nm}` : `Shape #${id}`) + (b.classList.contains('is-three') ? ', three wing pairs' : '');
     b.classList.toggle('is-on', !!(wlApplied && wlApplied.id === id));
+    b.hidden = !(wlAll || WL_SHORT.includes(id) || (wlApplied && wlApplied.id === id));
   }
   const nameEl = document.getElementById('wlName'), id = wlApplied && wlApplied.id;
   nameEl.disabled = !id; nameEl.value = id ? names[id] || '' : '';
-  nameEl.placeholder = id ? `name shape #${id} (optional)` : 'apply a shape to name it (optional)';
+  nameEl.placeholder = `Name shape #${id || ''}`; nameEl.hidden = !id;
+  document.getElementById('wlAll').textContent = wlAll ? 'Show fewer' : `Show all ${WING_LIBRARY.length}`;
 }
 document.getElementById('wlName').addEventListener('input', (e) => {
   const id = wlApplied && wlApplied.id; if (!id) return;
@@ -558,7 +605,7 @@ document.getElementById('saveDesign').addEventListener('click', () => {
   const name = document.getElementById('designName').value.trim();
   if (!name) return designMsg('Name the design first.', true);
   const st = readStore(); st[name] = designFromParams(params, name);
-  if (!writeStore(st)) return designMsg('Could not save — browser storage is unavailable or full. Use Export file.', true);
+  if (!writeStore(st)) return designMsg('Not saved: browser storage is full or blocked. Use Export file.', true);
   designName = name; refreshDesignList(); document.getElementById('designList').value = name;
   designMsg(`Saved “${name}” in this browser.`);
 });
@@ -568,7 +615,7 @@ function applyDesign(doc, from) {
   designName = doc.name || '';
   document.getElementById('designName').value = designName;
   loadParams(r.params);
-  designMsg(r.notes.length ? `Loaded ${from} with notes: ${r.notes.join('; ')}.` : `Loaded ${from}.`, r.notes.length > 0);
+  designMsg(r.notes.length ? `Loaded ${from}. ${r.notes.join('; ')}.` : `Loaded ${from}.`, r.notes.length > 0);
 }
 document.getElementById('loadDesign').addEventListener('click', () => {
   const name = document.getElementById('designList').value; const doc = readStore()[name];
@@ -639,7 +686,7 @@ const pxPerMm = () => { const m = msvg.getScreenCTM(); return m ? Math.hypot(m.a
 function fitBox(m, keep) {
   const P = m.positions; let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (let i = 0; i < P.length; i += 3) { x0 = Math.min(x0, P[i]); x1 = Math.max(x1, P[i]); y0 = Math.min(y0, P[i + 1]); y1 = Math.max(y1, P[i + 1]); }
-  const pad = 0.12 * Math.max(x1 - x0, y1 - y0, 10);
+  const pad = 0.03 * Math.max(x1 - x0, y1 - y0, 10);
   const b = { x0: x0 - pad, y0: y0 - pad, x1: x1 + pad, y1: y1 + pad };
   // while a pair is edited the frame is FROZEN: a frame that grew with the
   // wing would rescale the picture under the pointer mid-drag, and the drag
@@ -648,16 +695,14 @@ function fitBox(m, keep) {
   return b;
 }
 function layoutStage() {
-  // the free area: right of nothing, left of the control panel (and on a
-  // narrow screen, the whole width above it)
-  const W = window.innerWidth, H = window.innerHeight, wide = W > 760;
-  const area = wide ? { l: 12, t: H > 700 ? 120 : 12, r: W - 328, b: H - (W > 1100 ? 196 : 12) } : { l: 0, t: 0, r: W, b: H * 0.54 };
+  const area = freeArea();
   msvg.style.left = area.l + 'px'; msvg.style.top = area.t + 'px';
   msvg.style.width = (area.r - area.l) + 'px'; msvg.style.height = (area.b - area.t) + 'px';
 }
 function drawMain() {
   if (!svgMode()) { stage.hidden = true; edBar.hidden = true; document.body.classList.remove('is-svg'); return; }
   stage.hidden = false; edBar.hidden = false; document.body.classList.add('is-svg');
+  document.getElementById('bdCtrls').hidden = !backdrop.href;   // the picture's sliders, once there is one
   layoutStage();
   const m = viewModel || model;
   vbox = fitBox(m, editing);
@@ -731,12 +776,9 @@ function drawEdBar() {
   if (!N) title.textContent = 'No wings to edit';
   else if (!editing) title.textContent = 'Click a wing to edit its outline';
   else {
-    const shown = own ? shownOutline() : null, nt = shown ? shown.tags.filter((t) => t[0] === 'tail').length : 0;
-    const r = resolvedPair(editPair), flat = editedIsTilted() ? ` · shown FLAT while edited (its dihedral ${(+r.dihedral).toFixed(0)}° / pitch ${(+r.pitch).toFixed(0)}° stay in the model and the exports)` : '';
-    const wp = viewModel && viewModel.wingPairs[editPair], thin = wp && wp.thin && wp.thin.thin ? ' · RED: narrower than the floor' : '';
-    title.textContent = linked
-      ? `Pair ${editPair + 1} is LINKED — blended from pairs 1 and ${N}. Unlink it to draw it by hand.`
-      : `Editing pair ${editPair + 1} — right wing · ${shown.points.length} points${nt ? ` (${nt} tail)` : ''}${flat}${thin}`;
+    const wp = viewModel && viewModel.wingPairs[editPair], thin = wp && wp.thin && wp.thin.thin;
+    title.textContent = linked ? `Pair ${editPair + 1} is a blend of pairs 1 and ${N}`
+      : `Pair ${editPair + 1}${editedIsTilted() ? ', shown flat' : ''}${thin ? '. The red parts are too thin to print' : ''}`;
   }
   document.getElementById('edStatus').textContent = edStatus;
 }
@@ -785,7 +827,7 @@ msvg.addEventListener('pointermove', (ev) => {
   if (!drag || ev.pointerId !== drag.id) return;
   const r = applyEdit('move', drag.i, outlinePointAt(ev));
   if (r.ok) { edStatus = ''; committed(); }
-  else { edStatus = `Blocked: ${r.reason}.`; stats.blocked++; drawEdBar(); }
+  else { edStatus = `Not changed: ${r.reason}.`; stats.blocked++; drawEdBar(); }
 });
 const endDrag = (ev) => { importPointerUp(ev); if (drag && ev.pointerId === drag.id) drag = null; };
 msvg.addEventListener('pointerup', endDrag); msvg.addEventListener('pointercancel', endDrag);
@@ -794,13 +836,13 @@ msvg.addEventListener('dblclick', (ev) => {
   const own = editableSpec(editPair); if (!own) return;
   const r = applyEdit('insert', outlinePointAt(ev));
   if (r.ok) { selectedPoint = r.index; edStatus = ''; committed(); }
-  else { edStatus = `Blocked: ${r.reason}.`; drawEdBar(); }
+  else { edStatus = `Not changed: ${r.reason}.`; drawEdBar(); }
 });
 function deleteSelected() {
   const own = editableSpec(editPair); if (!editing || !own || selectedPoint < 0) return;
   const r = applyEdit('del', selectedPoint);
   if (r.ok) { selectedPoint = -1; edStatus = ''; committed(); }
-  else { edStatus = `Blocked: ${r.reason}.`; drawEdBar(); }
+  else { edStatus = `Not changed: ${r.reason}.`; drawEdBar(); }
 }
 msvg.addEventListener('contextmenu', (ev) => { const i = ev.target.dataset?.i; if (i === undefined || !editing) return; ev.preventDefault(); selectedPoint = +i; deleteSelected(); });
 document.getElementById('delPoint').addEventListener('click', deleteSelected);
@@ -815,8 +857,8 @@ window.addEventListener('keydown', (ev) => {
 document.getElementById('viewToggle').addEventListener('click', (e) => {
   const v = e.target.dataset?.main; if (!v) return;
   mainMode = v;
-  document.querySelectorAll('#viewToggle button').forEach((b) => b.classList.toggle('is-on', b.dataset.main === v));
   if (v !== 'svg') stopEditing();
+  if (v === 'svg' && viewName !== 'top') setView('top'); else drawViewBar();
   vbox = null; buildNow(false);
 });
 
@@ -881,7 +923,7 @@ function importOpts() {
   };
 }
 async function loadPicture(file) {
-  if (!file || !/^image\//.test(file.type)) { imMsg('Not a picture: paste, drop or load an image file.', true); return; }
+  if (!file || !/^image\//.test(file.type)) { imMsg('That file is not a picture.', true); return; }
   const href = await new Promise((res, rej) => { const rd = new FileReader(); rd.onload = () => res(rd.result); rd.onerror = rej; rd.readAsDataURL(file); });
   const img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('unreadable')); im.src = href; }).catch(() => null);
   if (!img) { imMsg('That picture could not be read.', true); return; }
@@ -939,7 +981,7 @@ function refit({ reframe = false, live = false } = {}) {
     imEl('imSeg').checked = true;
     writeImportOutputs();
     drawMain();
-    imMsg(`Not fitted — ${r.reason}.${imp.lastGood ? ' The bug on screen is the last good fit.' : ' The bug on screen is unchanged.'}`, true);
+    imMsg(`Not fitted: ${r.reason}.${imp.lastGood ? ' The last good fit is on screen.' : ' The bug did not change.'}`, true);
   }
   return r;
 }
@@ -949,17 +991,16 @@ function placeImportBackdrop() {
   imEl('bdScale').value = 1; imEl('bdX').value = 0; imEl('bdY').value = 0;
 }
 function importSummary(r) {
-  const pairs = r.pairs.map((q) => `pair ${q.pair + 1}: ${q.points} control points, the fit within ${q.maxDevMm.toFixed(2)} mm of the picture${q.tail && !q.tail.inline ? ` — a TAIL of ${q.tail.points} points (${q.tail.lengthMm.toFixed(1)} mm), TAIL on` : ''}`).join(' · ');
-  const how = r.mode === 'separate' ? `${r.pairs.length} separate wing${r.pairs.length > 1 ? 's' : ''} a side` : r.mode === 'split' ? 'one wing mass a side, split into 2 pairs at its notch (drag the pink split line in Top → SVG); the hindwing under the forewing is a GUESS — its hidden leading edge lies up to 8% of the wing ahead of the split line, tapering to nothing at the notch'
-    : r.mode === 'split3' ? `one wing mass a side, split into 3 pairs at two notches${r.splits && r.splits.some((q) => !q.confident) ? ` — ${r.splits.filter((q) => !q.confident).length === 2 ? 'NEITHER notch' : 'ONE notch'} was found with a wing on each side, so that line is a DEFAULT` : ''} (drag the two pink split lines in Top → SVG, front line first); each pair's hidden leading edge under the pair ahead is a GUESS — up to 8% of the wing ahead of its split line, tapering to nothing at the notch` : 'one pair';
-  const floor = model && model.floorViolations.length ? ' · RED: part of a fitted outline is narrower than the floor — widen it in the editor, or lower the floor in Print (the STL is blocked until then).' : '';
-  const b = r.body, st = r.seg.stats, op = st.otherPolarity || {};
-  const body = b.source === 'measured'
-    ? `Body measured from the picture: ${b.bodyLengthMm.toFixed(1)} mm long, abdomen ${r.params.abdomenWidth.toFixed(1)} mm wide${b.headSeen ? '' : ' (no head showed in front of the wings: its size is the column\'s)'}`
-    : `Body ESTIMATED from the wingspan — ${b.why}; so the body is the default proportions at this wingspan (${b.bodyLengthMm.toFixed(1)} mm long, abdomen ${r.params.abdomenWidth.toFixed(1)} mm wide), and the wings are clipped at its edge`;
-  const ground = st.groundDropped + (op.groundDropped || 0), frames = st.framesDropped + (op.framesDropped || 0);
-  const clutter = [st.marksIgnored ? `${st.marksIgnored} detached mark${st.marksIgnored > 1 ? 's' : ''} (a scale bar, text, specks)` : '', ground ? `${ground} shape${ground > 1 ? 's' : ''} along the picture's edge (a table, a paper edge)` : '', frames ? 'a sheet around the bug' : ''].filter(Boolean);
-  return `Fitted ${how}. ${pairs}. ${body}.${clutter.length ? ` Ignored as clutter: ${clutter.join(', ')} — amber in "show what was found".` : ''} Mirror axis at ${r.transform.axisDeg.toFixed(1)}°, ${Math.round(100 * r.transform.symmetry)}% symmetric — the two halves are averaged, the bug is mirror-exact. ${r.notes.length ? 'Notes: ' + r.notes.join('; ') + '. ' : ''}${floor} (${r.ms.toFixed(0)} ms)`;
+  const n = r.pairs.length, b = r.body, st = r.seg.stats, op = st.otherPolarity || {};
+  const out = [`Fitted ${n} wing pair${n > 1 ? 's' : ''}, within ${Math.max(...r.pairs.map((q) => q.maxDevMm)).toFixed(1)} mm of the picture.`];
+  if (r.mode === 'split') out.push('The wings are one shape in the picture. Drag the pink line in the SVG view to set where they divide.');
+  if (r.mode === 'split3') out.push(`The wings are one shape in the picture. Drag the two pink lines in the SVG view to set where they divide.${r.splits && r.splits.some((q) => !q.confident) ? ' Not every line has a notch behind it.' : ''}`);
+  if (r.pairs.some((q) => q.tail && !q.tail.inline)) out.push('A tail was found.');
+  out.push(b.source === 'measured' ? `Body measured: ${b.bodyLengthMm.toFixed(1)} mm long.` : `Body estimated from the wingspan: ${b.bodyLengthMm.toFixed(1)} mm long.`);
+  const left = st.marksIgnored + st.groundDropped + (op.groundDropped || 0) + st.framesDropped + (op.framesDropped || 0);
+  if (left) out.push(`${left} other shape${left > 1 ? 's' : ''} left out, amber in the SVG view.`);
+  if (model && model.floorViolations.length) out.push('The red parts are too thin to print. Widen them, or lower Thinnest part under Print.');
+  return out.join(' ');
 }
 function writeImportOutputs() {
   imEl('imThr-out').textContent = imEl('imThr').value;
@@ -967,8 +1008,7 @@ function writeImportOutputs() {
   // the bug on screen is not that wide — a refused refit leaves the last good
   // fit on screen, and editing the wings afterwards changes the span
   const asked = +imEl('imSpan').value, shown = model ? bugWingspan() : asked;
-  const refused = imp && imp.result && !imp.result.ok;
-  imEl('imSpan-out').textContent = Math.abs(shown - asked) > 0.5 ? `${asked.toFixed(1)} mm — the bug on screen is ${shown.toFixed(1)} mm${refused ? ' (this wingspan was not fitted)' : ''}` : `${asked.toFixed(1)} mm`;
+  imEl('imSpan-out').textContent = Math.abs(shown - asked) > 0.5 ? `${asked.toFixed(1)} mm (now ${shown.toFixed(1)})` : `${asked.toFixed(1)} mm`;
   imEl('imTol-out').textContent = `${(+imEl('imTol').value).toFixed(2)} mm`;
   imEl('imBrush-out').textContent = `${imEl('imBrush').value} px`;
 }
@@ -1150,48 +1190,31 @@ function withThinPreview(out) {
 }
 function writeSvgNote() {
   const out = exportSvg(model, { cutSafe: false });
-  const cutNote = cutSafeEl.checked ? (cutReady ? (() => { const r = exportSvg(model, { cutSafe: true }).regions; stats.cutRegions = r; return ` Cut-safe: the union of every part — ${r} connected region${r === 1 ? '' : 's'}.`; })() : ' Cut-safe: computing the union…') : '';
-  document.getElementById('svgNote').textContent = `SVG ${out.widthMm.toFixed(1)} × ${out.heightMm.toFixed(1)} mm (the file: the whole bug, legs and antennae and margin included; the wingspan alone is ${bugWingspan().toFixed(1)} mm) — Top → SVG shows exactly the file Get SVG writes.${cutNote}`;
+  if (cutSafeEl.checked && cutReady) stats.cutRegions = exportSvg(model, { cutSafe: true }).regions;
+  document.getElementById('svgNote').textContent = `SVG ${out.widthMm.toFixed(1)} × ${out.heightMm.toFixed(1)} mm.${cutSafeEl.checked && cutReady ? ` ${stats.cutRegions} piece${stats.cutRegions === 1 ? '' : 's'}.` : ''}`;
 }
 
+/* The builder's notes, said plainly. A note with no line here is shown as it is. */
+const NOTES = [
+  [/^pair (\d+): scallop depth reduced/, (k) => `Scallops on wing pair ${k} are shallower than asked: deeper ones would cross`],
+  [/^pair (\d+): the cutouts could not be cut/, (k) => `Wing pair ${k} is solid: its cutouts could not be made`],
+  [/^pair (\d+): (?:the junction blend could not|the blended root would|the rounded edge could not)/, (k) => `Wing pair ${k} keeps its drawn root`],
+  [/^pair (\d+): the TAIL does not fit/, (k) => `The tail does not fit wing pair ${k} and is not drawn`],
+  [/^pair (\d+): the interpolated outline crossed/, (k) => `Wing pair ${k} is blended a little nearer to its neighbour, so it does not cross itself`],
+  [/^pair (\d+): its drawn root is narrow/, (k) => `The root of wing pair ${k} is already narrow, so the pinch is smaller`],
+];
+const plainNote = (t) => { for (const [re, f] of NOTES) { const m = re.exec(t); if (m) return f(m[1]); } return t[0].toUpperCase() + t.slice(1); };
+const thinText = () => [...new Set(model.floorViolations.map((v) => v.pair + 1))].map((k) => `Wing pair ${k} is thinner than ${params.minDiameter.toFixed(1)} mm.`).join(' ');
+/* Under the export buttons: size, triangles, and anything wrong. (mirrorDiff, part
+   counts and build times stay in __bug.stats, for the tools.) */
 function writeReadout() {
-  const b = modelBox();
-  const n = model.triangleCount;
-  const m = stats.mirror === null ? 'checking…' : stats.mirror === 0 ? '0 (exact)' : `${stats.mirror} — NOT SYMMETRIC`;
-  const L = model.layout;
-  document.getElementById('readout').innerHTML =
-    `triangles <b>${n.toLocaleString()}</b>   STL <b>${((84 + 50 * n) / 1024).toFixed(0)} KiB</b>\n`
-    + `size <b>${(b.x1 - b.x0).toFixed(1)} × ${(b.y1 - b.y0).toFixed(1)} × ${(b.z1 - b.z0).toFixed(1)} mm</b> (w × l × h)\n`
-    + (params.wingPairs > 2 ? `thorax <b>${L.Lt.toFixed(1)} mm</b> (lengthened for ${params.wingPairs} wing pairs)\n` : '')
-    + `parts <b>${model.parts.length}</b> closed shells, overlapping\n`
-    + `mirror diff <b>${m}</b>\n`
-    + `min feature floor <b>${params.minDiameter.toFixed(2)} mm</b> (tubes, wing thickness, drawn wing widths, vein widths)\n`
-    + venationLines()
-    + (model.floorViolations.length ? `STL <b class="bad">BLOCKED</b> — ${model.floorViolations.map((v) => `pair ${v.pair + 1}${v.blendedFrom ? ` (blended from ${v.blendedFrom.map((i) => i + 1).join(' and ')})` : ''} narrower than the floor`).join(', ')} (red in the view; Get STL says what to widen)\n` : '')
-    + (model.notes.length ? `notes <b>${model.notes.join('; ')}</b>\n` : '')
-    + `build <b>${stats.buildMs.toFixed(0)} ms</b>`;
-}
-
-/* Phase 2 read-out: per pair, what the venation record holds — cells, veins,
-   holes cut / merged / kept solid against the smallest-hole threshold, the
-   discal cell and the pterostigma, and the vein floor. */
-function venationLines() {
-  if (params.venation === 'none' || !params.wingPairs) return '';
-  if (params.venation === 'cutouts') return `cutouts <b>${model.wingPairs.map((w) => (w.venation ? w.venation.stats.holes : 0)).join(' + ')}</b> holes a side · thinnest wall <b>${Math.min(...model.wingPairs.map((w) => (w.venation ? w.venation.cutouts.wall : Infinity))).toFixed(2)} mm</b>\n`;
-  const lines = [`venation <b>${params.venation.toUpperCase()}</b>${params.venation === 'holes' ? ` · smallest hole ${params.minDiameter <= params.minCellMm ? '' : ''}<b>${params.minCellMm.toFixed(1)} mm</b> across (smaller cells merge with a neighbour)` : ` · ridge height <b>${params.ridgeHeight.toFixed(2)} mm</b>`}`];
-  for (const w of model.wingPairs) {
-    const V = w.venation; if (!V) continue;
-    const st = V.stats;
-    const parts = [`${st.cells} cells from ${st.mainMade} veins${st.crossMade ? ` + ${st.crossMade} cross-veins` : ''}`];
-    if (params.venation === 'holes') parts.push(`${st.holes} hole${st.holes === 1 ? '' : 's'} cut${st.merged ? `, ${st.merged} small cell${st.merged === 1 ? '' : 's'} merged` : ''}${st.solidCells ? `, ${st.solidCells} solid` : ''}`);
-    if (st.discal) parts.push('discal cell'); if (st.stigma) parts.push('pterostigma'); if (st.tailTargeted) parts.push('a vein runs into the tail');
-    const dr = st.dropped.main + st.dropped.cross + st.dropped.discal + st.dropped.stigma;
-    if (dr) parts.push(`${dr} vein${dr === 1 ? '' : 's'} could not be routed and ${dr === 1 ? 'was' : 'were'} dropped`);
-    const vf = w.veinFloor;
-    const floor = vf ? (vf.under ? `<b class="bad">veins ${vf.veinMin.toFixed(2)} mm${Number.isFinite(vf.border) ? ` / border ${vf.border.toFixed(2)} mm` : ''} — UNDER the floor</b>` : `veins ≥ ${vf.veinMin.toFixed(2)} mm`) : '';
-    lines.push(`  pair ${w.index + 1}: ${parts.join(' · ')}${floor ? ' · ' + floor : ''}`);
-  }
-  return lines.join('\n') + '\n';
+  const b = modelBox(), n = model.triangleCount, bad = [];
+  if (stats.mirror) bad.push('The two sides are not mirror images');
+  if (model.floorViolations.length) bad.push(`${thinText()} It cannot be saved as an STL`);
+  for (const t of new Set(model.notes.map(plainNote))) bad.push(t);
+  const el = document.getElementById('readout');
+  el.innerHTML = `<b>${(b.x1 - b.x0).toFixed(1)} × ${(b.y1 - b.y0).toFixed(1)} × ${(b.z1 - b.z0).toFixed(1)} mm</b> · ${n.toLocaleString('en')} triangles · ${((84 + 50 * n) / 1048576).toFixed(1)} MB STL`;
+  for (const t of bad) { const p = document.createElement('p'); p.className = 'bg-bad'; p.textContent = `${t}.`; el.appendChild(p); }
 }
 
 /* ---------------- exports ---------------- */
@@ -1209,10 +1232,10 @@ document.getElementById('exportStl').addEventListener('click', () => {
   const r = tryExportStl();
   const msg = document.getElementById('exportMsg');
   if (r.ok) { msg.textContent = ''; download(`${stem()}.stl`, r.bytes, 'model/stl'); }
-  else msg.textContent = r.reason;
+  else msg.textContent = `STL not saved. ${thinText()} Widen the red parts, or lower Thinnest part.`;
 });
 document.getElementById('exportSvg').addEventListener('click', () => download(`${stem()}${cutSafeEl.checked ? '-cutsafe' : ''}.svg`, exportSvg(realModel(), { cutSafe: cutSafeEl.checked }).svg, 'image/svg+xml'));
-document.getElementById('viewButtons').addEventListener('click', (e) => { const v = e.target.dataset?.view; if (v) setView(v); });
+document.getElementById('viewButtons').addEventListener('click', (e) => { const v = e.target.dataset?.view; if (!v) return; if (v === 'top' && mainMode === 'svg') document.querySelector('#viewToggle [data-main="render"]').click(); setView(v); });
 
 /* ---------------- test chrome (read by tools/shot-bug-sheet.mjs) ---------------- */
 window.__bug = {
@@ -1229,6 +1252,7 @@ window.__bug = {
   svg: (cutSafe = false) => exportSvg(model, { cutSafe }),
   stl: () => Array.from(exportStl(model, { allowBelowFloor: true })),   // the sheet compares bytes; the page's own button refuses
   tryStl: () => { const r = tryExportStl(); return r.ok ? { ok: true, bytes: r.bytes.length } : r; },
+  modelInfo: () => { let h = 0; for (const x of model.positions) h = (Math.imul(h, 31) + Math.round(x * 1e6)) | 0; return { triangles: model.triangleCount, draft: !!model.draft, hash: h }; },
   thinView: () => ({ svgRed: document.querySelectorAll('#mainSvg .thin-preview').length, tinted: root.children.filter((c) => c.material === MAT.thinWing || c.material === MAT.thinWingSmooth).length, redSegments: root.children.filter((c) => c.isLineSegments).reduce((n, c) => n + c.geometry.attributes.position.count / 2, 0) }),
   floor: () => ({ violations: model.floorViolations.map((v) => ({ ...v })), pairs: model.wingPairs.map((w) => ({ hasTail: w.hasTail, thin: w.thin })) }),
   venation: () => model.wingPairs.map((w) => (w.venation ? { stats: w.venation.stats, veinFloor: w.veinFloor } : null)),

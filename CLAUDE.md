@@ -12461,6 +12461,10 @@ winged type chosen on a wingless bug gives them back (Eva, on the sheet). The BP
 (`tools/verify-bug-body.mjs`) gates it. Two venation rows keep main's 5 mm thorax because HOLES
 under the junction blend flickers with the thorax on main too (§17.8, open). Sheet:
 `node tools/shot-bug-body.mjs <dir> --base <worktree>`.
+**§19–§20 (cutouts and the finish, Dec 22)**: `venation: 'cutouts'` is the default (`bug-cutouts.js`, the CU family); `finish`
+is a hidden field, 2 = finished scallops / antennae / legs / roots, absent or 1 = the old shapes by branch, so a saved design
+does not move. The gate runs `--cutouts` as its own job, its rows as `--shard k/3`, and `tools/verify-bug-page.mjs` (Chromium, six
+mutants) holds framing, labels (28 characters) and the panel. Read `docs/bug-finishing-backlog.md` for what was done and when.
 **§18 (three-pair wing shapes)**: a library entry may carry `pairs` (N wing records front to back,
 each in the hind's form) and `shapePairs()` is the ONE reader of the two forms; applying one SETS
 the pair count to N with every middle UNLINKED (4 pairs → 3, told), the random draws never see
