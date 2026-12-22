@@ -13201,6 +13201,11 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   fixtures rescored with it random / 0 / 1). Never write "240 Hz" — that is an iPad figure; S24's fixture answers 200
   so an assumed 240 cannot pass by luck.
 - **[Dec 16: SUPERSEDED — NOTHING BLOCKS WRITING ON DEVICE DETECTION (Eva). The drill gate, the outer-screen refusal and the two modes' refusals are gone; orientation is a dismissible hint; every attempt and specimen records its `config`. Read `docs/hand-no-hard-block-plan.md`. The canvas is still one segment where segments are reported; the next two bullets describe the tree before this.]**
+- **[Dec 22: SUPERSEDES the next bullets where they disagree — read `docs/hand-panel-and-calibration-plan.md` before touching `resolveScreen`, `calibrationFor`, `layoutView`, `sizeSurface`, drafts or P35.]**
+  - Safari reports the OUTER screen (466 × 678) with the Duo open: `resolveScreen` keys the screen by what the window fits in. Never key on `screen.*` alone, never size from `visualViewport`.
+  - The crease halves the LONG side (sideways it runs DOWN the middle). The canvas takes the whole window under the bar, by CSS; `fold` 'first' / 'second' keeps it to one side.
+  - An unmeasured screen asks before writing, with one tap to write anyway (still never a block). Every attempt, specimen and draft carries `scale` (measured / borrowed / guess); an attempt's `calibration: true` is the SIGNATURE session, a different thing.
+  - Drafts are filed per screen AND orientation and keep the scale they were written at. P35 drives every layout and transition with the lies told and no event sent.
 - **THE FOLD NEVER CROSSES A RULED LINE** (Dec 14; `docs/hand-device-plan.md` item 2, `hand-device.js`'s screen block).
   Writing views are LANDSCAPE ONLY (`drillGate`: upright is refused with a prompt to turn the phone — a page cannot
   lock orientation on iOS). The canvas is exactly ONE viewport segment (`readSegments` tries `window.viewport.segments`,

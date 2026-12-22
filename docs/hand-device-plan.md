@@ -10,6 +10,9 @@ Checkpoints ride inside each PR (this session may push only its own branch), not
 
 **NEXT:** nothing in code: Eva opens `/hand#/diag` on the Duo (both screens, upright and sideways, folding with it open) and sends the screenshots or the copied report. What it measures decides the open numbers below.
 
+**[Dec 22: SUPERSEDED in part by `docs/hand-panel-and-calibration-plan.md` — the crease runs DOWN the middle sideways, not across;
+the canvas takes the whole window by default; Safari's reported screen is not trusted.]**
+
 ## Backlog
 
 | # | Item | Status | PR / squash sha | Notes |

@@ -19,7 +19,8 @@
      fields: ['x','y','t','pressure','tiltX','tiltY','twist'] — every column a
        specimen MAY carry; each specimen's own `fields` says which it does,
      units: { x, y, t, pressure, tiltX, tiltY, twist, svg } — what each means,
-     calibration: { pxPerMm, calibrated, xHeightMm, inkWidthMm },
+     calibration: { pxPerMm, calibrated, xHeightMm, inkWidthMm, screenKey, screens } — the page's
+       own at the export (`screens`: every screen measured, by key); NOT each specimen's,
      specimens: [{
        id, promptId, set, text, createdAt (ms epoch), timeOrigin (ms epoch of t = 0),
        variant: 'A' | 'B' | 'C' — only on a variant capture (set 'variants', /hand#/variants;
@@ -33,6 +34,11 @@
          worse than an absent one),
        device: { userAgent, dpr, coalescedSupported },
        surface: { xh (px), baselines (px), cssWidth, cssHeight, pxPerMm },
+       scale: { key, pxPerMm, source, from, at } — the screen it was written on and where its
+         scale came from: 'measured' there, 'borrowed' from another (`from`), a 'guess', or 'unknown';
+         `inferred: true` when an older record was worked out (hand-device.js calibrationOf). The
+         millimetres below are pxPerMm's: only as good as that source,
+       config — the layout it was written in, as stored,
        strokes: [{ order, pointerType, t0, t1, sampleCount, samples: [[…one row per sample, as `fields`], …] }],
        repetitions: [{
          index, row, strokes: [order, …]   (drawn order),
@@ -51,7 +57,7 @@
 
 import { segment, unitsOf, distinguishability } from './hand-score.js';
 import { FIELDS } from './hand-score.js';
-import { pressureSupport, sampleRate, PRESSURE } from './hand-device.js';
+import { pressureSupport, sampleRate, PRESSURE, calibrationOf } from './hand-device.js';
 
 export const SPECIMEN_FORMAT = 'em-hand-specimens';
 export const SPECIMEN_SCHEMA = 2;
@@ -138,7 +144,7 @@ export function svgPathOf(samples, toLocal) {
 }
 
 /* One stored specimen → its export record. */
-export function specimenRecord(sp) {
+export function specimenRecord(sp, calibrations = {}) {
   // the session's own flag; a session stored before the flag existed is read
   // from its samples, by the same rule, and says so
   const inferred = typeof sp.pressureSupported !== 'boolean';
@@ -183,6 +189,7 @@ export function specimenRecord(sp) {
     pressureSupported: pressure, ...(inferred ? { pressureInferred: true } : {}),
     sampleRateHz: rate == null ? null : Math.round(rate * 10) / 10,
     fields: keep ? FIELDS : FIELDS_NO_PRESSURE,
+    scale: calibrationOf(sp, calibrations), ...(sp.config ? { config: sp.config } : {}),
     device: sp.device, surface: { xh: geom.xh, baselines: geom.baselines, cssWidth: sp.surface.cssWidth, cssHeight: sp.surface.cssHeight, pxPerMm: ppm },
     strokes, repetitions: reps,
   };
@@ -200,9 +207,10 @@ export function specimenExport(specimens, settings, now = new Date()) {
       tiltX: 'degrees', tiltY: 'degrees', twist: 'degrees',
       svg: 'mm; x from the repetition\'s left edge, y from its row\'s baseline, DOWN; one vertex per raw sample',
     },
-    calibration: { pxPerMm: settings.pxPerMm, calibrated: !!settings.calibrated, xHeightMm: settings.xHeightMm, inkWidthMm: settings.inkWidthMm },
+    calibration: { pxPerMm: settings.pxPerMm, calibrated: !!settings.calibrated, xHeightMm: settings.xHeightMm, inkWidthMm: settings.inkWidthMm,
+      screenKey: settings.screenKey || null, screens: settings.calibrations || {} },
     count: specimens.length,
-    specimens: [...specimens].sort((a, b) => a.createdAt - b.createdAt).map(specimenRecord),
+    specimens: [...specimens].sort((a, b) => a.createdAt - b.createdAt).map((sp) => specimenRecord(sp, settings.calibrations || {})),
   };
 }
 
