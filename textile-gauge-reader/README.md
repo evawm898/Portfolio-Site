@@ -2298,10 +2298,10 @@ the block is still caught under CI.
 |---|---|---|---|---|---|---|
 | `exact` | 63 | **28** | 44% | 5 | 23 / 33 (8%) | 5 / 30 (21%) |
 | `sloppy -20%` | 63 | **25** | 40% | 5 | 22 / 33 (8%) | 3 / 30 (21%) |
-| `sloppy +20%` | 63 | **27** | 43% | 5 | 22 / 33 (8%) | 5 / 30 (17%) |
+| `sloppy +20%` | 63 | **28** | 44% | 5 | 23 / 33 (8%) | 5 / 30 (17%) |
 | `miscount +1 (2x box)` | 63 | **3** | 5% | 12 | 3 / 33 (48%) | 0 / 30 (46%) |
 | `half-stitch (0.5x box)` | 63 | **0** | 0% | 40 | 0 / 33 (200%) | 0 / 30 (186%) |
-| **all cases** | 315 | **83** | 26% | | | |
+| **all cases** | 315 | **84** | 27% | | | |
 
 **(e) Tilted photos** (the `rot<deg>` / `rot<deg>_detected` rows, auto path, 11 fixtures each; the truth is "vertical" on every one, and an unsure pre-selection is scored as the user picking it)
 
@@ -4644,8 +4644,10 @@ audit, #678), Eva-ruled*. The old values are kept in the comments beside the con
 | knit_09 W | 5.1 WPI | **4.59 WPI** | 14 whole columns |
 | knit_09 C | 7.6 CPI | **6.85 CPI** | counted over the widest clean span |
 
-`knit_08` is the jersey photograph enlarged 2.083×, and its recorded 4.5 WPI (inside 5% of the count) was not
-disputed and is unchanged, so one fabric now has two recorded wale truths, 4.69 and 4.5.
+`knit_08` is the jersey photograph enlarged 2.083×. Its recorded 4.5 WPI was inside 5% of the count and was not
+disputed, but Eva ruled it set to **4.69** too, so one fabric has one wale truth. Its app-path W goes +4.8% → +0.6%,
+the pinned crop +2.0% → −2.2%, and verify-by-counting `sloppy +20%` 27 → 28. Its courses (6.9) are unchanged. The
+table below is the five disputed corrections alone.
 
 **knit_06 and knit_09 changed the calibration the app is given**, not only the truth they are scored against, so their
 areas and working copies moved too.

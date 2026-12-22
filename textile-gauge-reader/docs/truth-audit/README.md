@@ -5,7 +5,8 @@ with no call into `analysis/`. **No truth, pin or analyzer was changed here**; e
 separate ruling per fixture. Reproduce with `python tools/truth_audit.py`.
 
 **Ruled 2026-12-22: all five DISPUTED rows were corrected** (jersey wales 4.69; `knit_06` wales 3.52 at 171.6 px/cm;
-`knit_07` 287 px/in; `knit_09` 4.59 wales and 6.85 courses at 170.5 px/in). The table below is the audit as run, so
+`knit_07` 287 px/in; `knit_09` 4.59 wales and 6.85 courses at 170.5 px/in), and `knit_08` wales, the jersey's
+photograph, was set to 4.69 as well. The table below is the audit as run, so
 "recorded" means the value before that ruling. What the corrections moved is in `README.md`, "Second truth audit".
 
 ## Result
