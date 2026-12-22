@@ -14,7 +14,7 @@ For every PR: `node tools/pwa/apply-head.mjs`, `node tools/i18n/build.mjs --buil
 - [x] 0. Files checked: 6 chess, 4 cat, 6 fashion images, JPEG + WebP each. Waited 5 h: #656 merged, #671 still in CI, so PR 1 started without it.
 - [x] 1. Favicon: `favicon.svg` replaced, `favicon.ico` from it, home-screen icons byte-identical, `?v=3`, copy rule in DESIGN.md.
 - [x] 2. Field Notes order: Textile 101 first, four groups, numbers 01 to 10, prev/next, cross-references, checks.
-- [ ] 3. Gallery pages: `/chess-sets`, `/cat-portraits`, `/early-fashion`; `tools/build-about.mjs` retired or repointed.
+- [x] 3. Gallery pages: `/chess-sets`, `/cat-portraits`, `/early-fashion`; `tools/build-about.mjs` retired or repointed.
 - [ ] 4. About and `/more-links`.
 - [ ] 5. Workshop, The Bench and Textile Gauge Reader made public.
 - [ ] 5b. `bloom.html`'s versioned icon link (held out of PR 1, see below).
@@ -33,9 +33,13 @@ For every PR: `node tools/pwa/apply-head.mjs`, `node tools/i18n/build.mjs --buil
   Those pages keep the unversioned icon links, which serve the same new icon. `apply-head.mjs --check` names them until then.
 - PR 2: the "· Interactive" tags, the "Part 00" link on Smart Textiles and the "EM / 003" line on the index are kept.
   Textile 101 has no number but starts the chain: its Next goes to note 01, and note 01's Previous goes back to it.
+- PR 3: `tools/build-about.mjs` and its CI step are retired, because the gallery pages are plain HTML. The About bio links
+  to the three pages already in this PR, since a public page nothing links to fails the site-links check. The lightbox is
+  a native `<dialog>` that opens the picture in the format the page already loaded.
 
 ## Merged
 
 | PR | Merge | Live |
 |---|---|---|
 | #672 Favicon | `6f3f86c` | 08:26 UTC Dec 22, checked |
+| #673 Field Notes | `a628aef` | 08:57 UTC Dec 22, checked |
