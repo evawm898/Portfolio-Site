@@ -164,7 +164,7 @@
   const mul = (e, x, y, z) => [e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]];
   // a tube's centreline in the scene's space, read off the tube itself: each ring of its corners is averaged, so what is
   // measured is where the drawn tube is, whatever path it says it was swept along. (Two rings at each end close it.)
-  // vis: how bright each point is drawn, 0 to 1 (a yarn that runs on out of the picture fades out)
+  // vis: how bright each point is drawn, 0 to 1; own: the same against the brightest place of this yarn
   function centreline(m) {
     const { sides, r } = m.userData.tube, g = m.geometry, P = g.attributes.position.array, C = g.attributes.color && g.attributes.color.array, s = sides + 1, n = g.drawRange.count / (sides * 6) - 3, e = m.matrixWorld.elements;
     const X = new Float64Array(n * 3), vis = new Float64Array(n); let top = 1e-6, off = 0;
@@ -173,8 +173,8 @@
       for (let j = 0; j < sides; j++) off = Math.max(off, Math.abs(Math.hypot(P[o + j * 3] - x, P[o + j * 3 + 1] - y, P[o + j * 3 + 2] - z) - r));
       X.set(mul(e, x, y, z), i * 3); vis[i] = C ? Math.max(C[o], C[o + 1], C[o + 2]) : 1; top = Math.max(top, vis[i]);
     }
-    const seen = vis.map(v => v / 0.35); for (let i = 0; i < n; i++) vis[i] = Math.min(1, vis[i] / (0.6 * top));
-    return { X, n, closed: false, r, vis, seen, off, dark: top < 0.007 || !!m.userData.cut };          // (seen: against petrol, the darkest yarn there is; cut: the picture's edge goes through this yarn, so the part inside it has no fixed length)
+    const seen = vis.map(v => v / 0.35), own = vis.map(v => v / top); for (let i = 0; i < n; i++) vis[i] = Math.min(1, vis[i] / (0.6 * top));
+    return { X, n, closed: false, r, vis, seen, own, off, dark: top < 0.007 };          // (seen: against petrol, the darkest yarn there is)
   }
   const lineOf = m => centreline(m);
   K.read = scene => {
@@ -236,6 +236,7 @@
     segMin: 0.1,         // shortest piece of a drawn centreline, in yarn radii
     corner: 0.12,        // how far a drawn corner may stand off the smooth curve through it, in yarn radii (piece x turn / 8)
     step: 0.3,           // sampling along a centreline for the steel test, in yarn radii
+    dark: 0.5,           // how bright a yarn must be drawn while it is among the needles, against its own brightest place
   });
   const segseg = (X, a, b, Y, c, d) => {
     // closest distance between two segments (squared), and where on the first
@@ -260,8 +261,11 @@
   };
   const STEEL_CACHE = new WeakMap();
   // out: every breach on this frame, the worst place of each pair
-  K.measure = scene => {
-    const S = K.read(scene), out = [], ys = S.yarn;
+  // clip: the planes the view is cut open with. Where it is cut off at its sides (a piece of a wider fabric), what lies outside is not
+  // seen, and a yarn that goes out has no length of its own in the picture
+  K.measure = (scene, clip = []) => {
+    const S = K.read(scene), out = [], ys = S.yarn, sides = clip.filter(p => Math.abs(p.normal.x) > 0.5);
+    if (sides.length) for (const y of ys) { const { X, n, vis, seen, own } = y.line; if (!vis) continue; for (let i = 0; i < n; i++) if (sides.some(p => p.normal.x * X[i * 3] + p.normal.y * X[i * 3 + 1] + p.normal.z * X[i * 3 + 2] + p.constant < 0)) { vis[i] = seen[i] = 0; own[i] = 1; y.line.dark = true; } }
     if (K.plant) K.plant(S);                              // (the negative control: a fault put into the frame)
     const push = (rule, a, b, v, bar, at) => out.push({ rule, a, b, v, bar, at });
     // -- each yarn on its own: bunching
@@ -308,6 +312,17 @@
         for (let i = 0; i < m; i += RUN) { const b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; const e = Math.min(m, i + RUN); for (let k = i; k <= e; k++) { const o = (k % n) * 3; for (let a = 0; a < 3; a++) { b[a] = Math.min(b[a], X[o + a]); b[a + 3] = Math.max(b[a + 3], X[o + a]); } } B.push({ b, i, e }); }
         y.line.boxes = B; y.line.acc = acc; y.line.self = mine; y.line.L = L;
         for (const o of mine) push(o.rule, y.name, '', o.v, o.bar, o.at);
+      }
+    }
+    // -- a yarn that goes dark in the middle of the picture. (Below the beds the oldest row may go out as a new one
+    // is made; a warp yarn goes out at the top of its guide)
+    const xs = S.steel.filter(s => /^front needle \d+ stem and hook$/.test(s.name)).map(s => s.t[0]).sort((a, b) => a - b);
+    if (xs.length > 2) {
+      const pitch = (xs[xs.length - 1] - xs[0]) / (xs.length - 1), x0 = xs[0] - 0.5 * pitch, x1 = xs[xs.length - 1] + 0.5 * pitch;
+      for (const y of ys) {
+        const { X, n, own } = y.line; if (!own || /^yarn from the/.test(y.name)) continue; let v = CFG.dark, at = null;
+        for (let i = 0; i < n; i++) { const o = i * 3; if (own[i] >= v || X[o] < x0 || X[o] > x1 || X[o + 1] < -8 || (X[o + 1] > 6 && Math.min(i, n - 1 - i) < 14)) continue; v = own[i]; at = [X[o], X[o + 1], X[o + 2]]; }
+        if (at) push('dark', y.name, '', v, CFG.dark, at);
       }
     }
     // -- yarn against steel
@@ -413,7 +428,7 @@
     mod.PROBE.view = (v, scene) => {
       const id = v.host.dataset.km3d;
       if (only && !only.includes(id)) return false;
-      if (!frame.scenes.has(scene)) { frame.scenes.add(scene); const M = K.measure(scene); frame.v[id] = { out: M.out, ys: K.freeze(fedOf(M.S.yarn)) }; }
+      if (!frame.scenes.has(scene)) { frame.scenes.add(scene); const M = K.measure(scene, v.clip); frame.v[id] = { out: M.out, ys: K.freeze(fedOf(M.S.yarn)) }; }
       return false;
     };
     const at = t => { frame = { t, v: {}, scenes: new Set() }; p.seek(t); const f = frame; f.scenes = null; return f; };
@@ -763,6 +778,8 @@
     bend: S => { const y = S.yarn.find(y => y.line.n > 30), X = y.line.X.slice(), n = y.line.n, m = n >> 1, r = y.line.r; for (let i = m; i < n; i++) { const o = i * 3; X[o] = y.line.X[(2 * m - i > 0 ? 2 * m - i : 0) * 3]; X[o + 1] = y.line.X[(2 * m - i > 0 ? 2 * m - i : 0) * 3 + 1] + 0.5 * r; X[o + 2] = y.line.X[(2 * m - i > 0 ? 2 * m - i : 0) * 3 + 2]; } y.line = { key: 'plant', X, n, closed: false, r }; },
     // one point pulled out of line
     corner: S => { const y = S.yarn.find(y => y.line.n > 30), X = y.line.X.slice(), m = (y.line.n >> 1) * 3; X[m + 1] += 0.9 * y.line.r; y.line = { ...y.line, key: 'plant', X, self: null, yy: undefined, boxes: null }; },
+    // a yarn gone black over the needles
+    dark: S => { const y = S.yarn.find(y => y.line.n > 30 && y.line.own && !/^yarn from the/.test(y.name)), own = Float64Array.from(y.line.own), m = y.line.n >> 1; for (let i = m - 4; i < m + 4; i++) own[i] = 0.05; y.line = { ...y.line, key: 'plant', own, self: null, yy: undefined, boxes: null }; },
     // two points run together
     segment: S => { const y = S.yarn.find(y => y.line.n > 30), X = y.line.X.slice(), m = (y.line.n >> 1) * 3; for (let a = 0; a < 3; a++) X[m + a] = X[m - 3 + a] + 0.02 * (X[m + a] - X[m - 3 + a]); y.line = { ...y.line, key: 'plant', X, self: null, yy: undefined, boxes: null }; },
   };

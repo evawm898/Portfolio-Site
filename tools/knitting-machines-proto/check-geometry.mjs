@@ -14,20 +14,22 @@
 //   bend     no bend tighter than the yarn's own radius (tighter, the tube folds through itself)
 //   corner   no drawn corner standing more than 0.12 radii off the smooth curve through it
 //   segment  no piece of a centreline shorter than 0.1 radii (bunched points)
+//   dark     among the needles a yarn is drawn at no less than half its own brightness
 //   snap     between two samples no yarn has moved more than HOP: where it has, the time between them is halved
 //            until it has not, down to 1/64 of a step (still moving, it jumped)
 //   length   a yarn no carrier is feeding keeps its length: no more than 2 % between two samples, no more
 //            than 12 % over the time it is on screen
 //   layout   (--layout) at 1280 and 390 px: no label over steel, yarn or another label; no label cut off;
 //            the parts a view is about (hooks, latches, loops on needles, carrier eyelets) inside its panel
-//   2D       (--2d) the drawings a browser without WebGL shows, and the drawings that are always 2D: the same
-//            text rules, yarn strokes without corners or jumps, nothing outside its viewBox
+//   2D       (--2d) the loop maps, the strips and the drawings that are always flat, at both widths: the same text rules
+//            (no word on a line, a part or another word); a yarn's bend no tighter than its stroke, no corner over 15
+//            degrees, no jump over 6 px; nothing outside its viewBox
 // A violation is one of these holding for one pair of parts over one unbroken stretch of time.
 //
 // options: --only='cycle;hold' (a player, or part of an animation's name; ; between them)   --quick (60 samples a cycle, halved once at most)   --jobs=4   --limit=420 (seconds before a page that does not answer is
 // reported as not measured)   --shots=DIR (a crop of
 // the worst moment of each kind)   --json=FILE   --3d | --2d | --layout (default: all three)
-// --all-actions (Animation 2 with all 256 choices)   --negative-control (planted faults must be caught)
+// --list (what there is to measure)   --negative-control (planted faults must be caught)
 import fs from 'node:fs'; import path from 'node:path';
 import { serve, launch, openPage, setVariant } from './lib/km-harness.mjs';
 const arg = Object.fromEntries(process.argv.slice(2).map(a => { const m = a.match(/^--([^=]+)(?:=(.*))?$/); return [m[1], m[2] ?? true]; }));
@@ -61,7 +63,7 @@ export const TASKS = [
 // Animation 8 draws loops as collars and fabric as surfaces, no single yarn: its layout is checked, there is no yarn to measure
 const LAYOUT = [...TASKS, ...['four', 'two'].map(use => ({ player: 'garment', name: `Animation 8 · ${use} beds`, v: { use } }))];
 const JUMP = 0.02, STRETCH = 0.12;
-const RULES = ['steel', 'yarn', 'bend', 'corner', 'segment', 'snap', 'length'];
+const RULES = ['steel', 'yarn', 'bend', 'corner', 'segment', 'dark', 'snap', 'length'];
 const plain = s => s.replace(/ #\d+/g, '').replace(/^tube course \d+$/, 'tube course');
 const worse = (rule, a, b) => (rule === 'corner' || rule === 'snap' || rule === 'length' ? a > b : a < b);
 

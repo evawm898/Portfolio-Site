@@ -15,7 +15,7 @@ const several = async (n, jobs) => { const q = jobs.slice(); await Promise.all(A
 
 export async function geometry({ events, TASKS, run2D, run3D }) {
   const S = await serve(), b = await launch('soft'), { page } = await openPage(b, S.url), out = [];
-  for (const [player, t] of [['cycle', 0.35], ['actions', 0.5], ['twobed', 0.45]]) for (const fault of ['steel', 'yarn', 'bend', 'corner', 'segment']) {
+  for (const [player, t] of [['cycle', 0.35], ['actions', 0.5], ['twobed', 0.45]]) for (const fault of ['steel', 'yarn', 'bend', 'corner', 'segment', 'dark']) {
     const got = await page.evaluate(a => window.__kmp.control(a), { player, t, fault }); out.push([`${fault} fault in ${player}`, got.some(k => k.startsWith(fault + '|')), got.slice(0, 3).join('; ') || 'nothing new']);
   }
   // through time: a yarn that shrinks between two samples, one that stretches slowly, one that jumps

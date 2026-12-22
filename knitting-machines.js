@@ -48,7 +48,7 @@ let uid = 0; export const nextId = p => `${p}${++uid}`;
 // a drawing laid out for the width it has, one unit a pixel, so its words keep their size on a phone: draw(W) gives { h, b, done }
 export function fit(svg, draw) {
   if (!svg) return () => {}; let W = 0;
-  const go = again => { const w = Math.round(svg.clientWidth); if (!w || (w === W && !again)) return; W = w; const r = draw(w); svg.setAttribute('viewBox', `0 0 ${w} ${Math.round(r.h)}`); svg.innerHTML = r.b; r.done && r.done(); };
+  const go = again => { const w = Math.round(svg.clientWidth); if (w < 60 || (w === W && !again)) return; W = w; const r = draw(w); svg.setAttribute('viewBox', `0 0 ${w} ${Math.round(r.h)}`); svg.innerHTML = r.b; r.done && r.done(); };
   go(); if (typeof ResizeObserver === 'function') new ResizeObserver(() => go()).observe(svg); return () => go(true);
 }
 // words centred on x, but never past the edges of a drawing W wide (font size z; a letter is 0.6 of it)

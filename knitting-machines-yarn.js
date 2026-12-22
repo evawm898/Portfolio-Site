@@ -289,13 +289,16 @@ export class Cloth {
   made(c, k) { if (c <= 0) return !this.bare; const p = this.passes.find(p => p.yarn && p.c0 === c - 1); return !!p && !(p.part && this.holds(p, k)); }
   // how many rows down course c hangs at needle k (0: the one being laid): one for each row that needle has made since
   age(c, k, m) { let a = m.p.c0 + 1 - c; for (const p of this.passes) { if (p.i >= m.p.i) break; if (p.part && p.c0 + 1 > c && this.holds(p, k)) a--; } return a; }
+  // which way the yarn goes when it next comes to edge needle k: while that needle gets none, the edge hangs as it will when
+  // the next row that reaches it begins
+  next(k, m) { const l = this.passes.filter(q => q.yarn && !this.holds(q, k)), q = l.find(q => q.i >= m.p.i); return q ? q.d : l.length ? -l[l.length - 1].d : 1; }
   // plain knitting: the stretch of the course `age` passes old (0: the one being laid) at needle k, left to right
   plain(age, k, m) {
     const { edge, n } = this; if (!edge || (k !== n - 1 && k !== 0)) return this.row(age, k, m, this.xi(k, m));
     // at an edge: solved at the right-hand edge, mirrored for the left one
-    const x = this.xi(k, m), d = m.p.yarn ? m.d : 1, last = d > 0 ? n - 1 : 0, role = k === last ? 'A' : 'B', side = k === n - 1 ? 1 : -1, old = role === 'A' ? (age + 1) >> 1 : age >> 1, half = role === 'A' ? (age === 0 ? '' : age & 1 ? 'b' : 'a') : age & 1 ? 'a' : 'b';
+    const x = this.xi(k, m), d = this.next(k, m), last = d > 0 ? n - 1 : 0, role = k === last ? 'A' : 'B', side = k === n - 1 ? 1 : -1, old = role === 'A' ? (age + 1) >> 1 : age >> 1, half = role === 'A' ? (age === 0 ? '' : age & 1 ? 'b' : 'a') : age & 1 ? 'a' : 'b';
     let name = role + old + half, sink = null; if (age === 0 && role === 'A' && x < edge.t[name].k[0]) return null;     // (from the edge where the row starts the yarn runs to the eyelet all along)
-    if (old > 2) { name = 'B2' + half; const more = (old - 3) * 2 * HC + (role === 'B' ? HC : 0); sink = XX => more + drop(d * (m.X - place(XX / P, n))); }
+    if (old > 2) { name = 'B2' + half; const more = (old - 3) * 2 * HC + (role === 'B' ? HC : 0); sink = XX => more + (x === XA ? 0 : drop(d * (m.X - place(XX / P, n)))); }
     const tr = edge.t[name], v = at(tr, old > 2 ? tr.k[tr.k.length - 1] : x), q = lay(v, k * P, side, sink); return half === 'b' ? q.reverse() : q;     // (that half is stored from the turn inwards)
   }
   // course c at needle k, as it hangs in plain fabric. Where some rows were not made by every needle, the courses below
@@ -336,6 +339,8 @@ export class Cloth {
   // every course as one yarn, left to right (one knitted to the left is made the other way, but drawn the same)
   yarns(m) {
     const out = [], c0 = m.p.c0 + (m.p.yarn ? 1 : 0); for (let c = c0; c > m.p.c0 + 1 - this.courses; c--) { const pts = this.course(c, m); if (pts && pts.length > 2) out.push({ c, by: this.by(c), age: m.p.c0 + 1 - c, pts }); }
+    // (while a pass lays no yarn the carrier waits beside the edge, its yarn on the last loop of the row before)
+    if (this.edge && !m.p.yarn) { const pts = this.plain(0, this.next(0, m) > 0 ? 0 : this.n - 1, m); pts.marks = []; out.unshift({ c: m.p.c0 + 1, by: this.by(m.p.c0 + 1), age: 0, pts }); }
     // where the yarn turned from one row into the next, the two meet
     for (let i = 1; i < out.length; i++) { const a = out[i - 1].pts, b = out[i].pts; for (const e of [0, 1]) { const u = e ? a.length - 1 : 0, v = e ? b.length - 1 : 0, w = [0, 1, 2].map(k => (b[v][k] - a[u][k]) / 2), l = Math.hypot(...w); if (l > 0.25 || l < 1e-9) continue; NEAR.forEach((f, j) => { const s = e ? -j : j, p = a[u + s], q = b[v + s]; for (let k = 0; k < 3; k++) { if (p) p[k] += w[k] * f; if (q) q[k] -= w[k] * f; } }); } }
     return out;
