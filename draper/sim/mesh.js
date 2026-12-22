@@ -4,11 +4,13 @@
 
    A piece is an outline in pattern space: x runs across the cloth (weft / courses), y runs up it (warp / wales), before
    the grain angle is applied. Boundary points are placed along each side at the mesh edge length, so two sides that are
-   to be sewn get matching points; the inside is a triangular lattice, relaxed a little and triangulated (Delaunay).
+   to be sewn get matching points. The inside is a square grid along the threads, every square cut the same way, relaxed a
+   little where it meets an edge, and triangulated (Delaunay).
 
-   The solver reads warp and weft from the pattern coordinates, not from the mesh, so any outline and any grainline works.
-   The lattice should still lie along the grain (`spin`): that is how a material's bending on the bias is tuned, and
-   turning the lattice 15° against it moved the woven's drape coefficient by 5 points. */
+   ALONG THE THREADS, because threads hardly stretch. Squares of a grid that runs with them can still slide into diamonds,
+   as cloth does. Equal-sided triangles cannot, and a silk made of them would not hang lower than 50 % on the drape test
+   where this one gets to 45. So give `spin` the piece's grain angle. The solver reads warp and weft from the pattern
+   coordinates, never from the mesh, and works on any mesh; a mesh against the grain is only stiffer than it should be. */
 
 /* ---------- Delaunay (Bowyer–Watson, points located by walking) ---------- */
 const orient = (ax, ay, bx, by, cx, cy) => (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
@@ -106,10 +108,11 @@ export const rectOutline = (w, l, x = 0, y = 0) => [[x, y], [x + w, y], [x + w, 
      sampled   true: the outline's points ARE the boundary points (a circle)
      loops     closed lines inside the piece that must carry mesh points (the edge of a support disc)
      h         mesh edge length
-     spin      rotation of the inside lattice, radians. Give it the piece's grain angle (see the top of this file)
+     spin      rotation of the inside grid, radians. Give it the piece's grain angle (see the top of this file)
+     shift     slides the inside grid by a share of an edge, [across, along]: another mesh of the same piece
    Returns { n, X (flat xy), tris, loop (boundary vertex ids in order), sides (per outline side, ids corner to corner),
              loops (ids per inner loop), h }. */
-export function meshPiece({ outline, sampled = false, loops = [], h, spin = 0.0, relax = 6 }) {
+export function meshPiece({ outline, sampled = false, loops = [], h, spin = 0, shift = [0, 0] }) {
   const ccw = polygonArea(outline) > 0 ? outline : outline.slice().reverse();
   const pts = [], sides = [];
   if (sampled) { for (const p of ccw) pts.push(p); sides.push(ccw.map((_, i) => i).concat(0)); }
@@ -124,23 +127,20 @@ export function meshPiece({ outline, sampled = false, loops = [], h, spin = 0.0,
   const nLoop = pts.length, boundary = pts.slice();
   const inner = loops.map((line) => line.map((p) => { pts.push(p); return pts.length - 1; }));
   const fixed = pts.length;
-  // the inside: a triangular lattice, kept clear of every line that already has points on it
-  const xs = ccw.map((p) => p[0]), ys = ccw.map((p) => p[1]);
-  const mx = (Math.min(...xs) + Math.max(...xs)) / 2, my = (Math.min(...ys) + Math.max(...ys)) / 2;
-  const R = Math.hypot(Math.max(...xs) - mx, Math.max(...ys) - my) + h, dy = (h * Math.sqrt(3)) / 2, c = Math.cos(spin), s = Math.sin(spin);
-  const rows = Math.ceil(R / dy), cols = Math.ceil(R / h) + 1;
-  for (let j = -rows; j <= rows; j++) for (let i = -cols; i <= cols; i++) {
-    const u = (i + (j & 1 ? 0.5 : 0)) * h, v = j * dy, x = mx + c * u - s * v, y = my + s * u + c * v;
-    if (!insidePolygon(boundary, x, y) || distToLoop(boundary, x, y) < 0.62 * h) continue;
-    if (loops.some((line) => distToLoop(line, x, y) < 0.62 * h)) continue;
-    pts.push([x, y]);
+  // the inside: a square grid, kept clear of every line that already has points on it
+  const xs = ccw.map((p) => p[0]), ys = ccw.map((p) => p[1]), mx = (Math.min(...xs) + Math.max(...xs)) / 2, my = (Math.min(...ys) + Math.max(...ys)) / 2;
+  const c = Math.cos(spin), s = Math.sin(spin), reach = Math.ceil(Math.hypot(Math.max(...xs) - mx, Math.max(...ys) - my) / h) + 2, loose = [];
+  for (let j = -reach; j <= reach; j++) for (let i = -reach; i <= reach; i++) {
+    const u = (i + shift[0]) * h, v = (j + shift[1]) * h, x = mx + c * u - s * v, y = my + s * u + c * v; if (!insidePolygon(boundary, x, y)) continue;
+    const gap = Math.min(distToLoop(boundary, x, y), ...loops.map((line) => distToLoop(line, x, y))); if (gap < 0.62 * h) continue;
+    pts.push([x, y]); loose.push(gap < 2 * h);
   }
   const n = pts.length, X = new Float64Array(2 * n);
   pts.forEach(([x, y], i) => { X[2 * i] = x; X[2 * i + 1] = y; });
-  // A lattice has many four-point circles. A ten-thousandth of an edge of fixed jitter picks a diagonal; the drawn mesh keeps X.
+  // Each square has its four corners on one circle, so either diagonal would do. Leaning the sheet a thousandth picks the same one in all of them; the mesh keeps X.
+  const lean = [-1e-3 * Math.sin(2 * spin), 1e-3 * Math.cos(2 * spin)];
   const triangulate = () => {
-    const J = X.slice();
-    for (let i = fixed; i < n; i++) { const a = Math.sin(i * 12.9898) * 43758.5453, b = Math.sin(i * 78.233) * 24634.6345; J[2 * i] += (a - Math.floor(a) - 0.5) * 2e-4 * h; J[2 * i + 1] += (b - Math.floor(b) - 0.5) * 2e-4 * h; }
+    const J = new Float64Array(2 * n); for (let i = 0; i < n; i++) { const x = X[2 * i], y = X[2 * i + 1]; J[2 * i] = x + lean[0] * x + lean[1] * y; J[2 * i + 1] = y + lean[1] * x - lean[0] * y; }
     const all = delaunay(J), keep = [];
     for (let t = 0; t < all.length; t += 3) {
       const [i, j, k] = [all[t], all[t + 1], all[t + 2]];
@@ -151,11 +151,11 @@ export function meshPiece({ outline, sampled = false, loops = [], h, spin = 0.0,
     return keep;
   };
   let tris = triangulate();
-  for (let r = 0; r < relax; r++) {       // move each free point to the middle of its neighbours: evens out the ring next to the edge
+  for (let r = 0; r < 6; r++) {           // move the points near an edge to the middle of their neighbours: evens out the ring there and leaves the grid alone
     const sx = new Float64Array(n), sy = new Float64Array(n), w = new Float64Array(n);
     for (let t = 0; t < tris.length; t += 3) for (let k = 0; k < 3; k++) { const a = tris[t + k], b = tris[t + (k + 1) % 3]; sx[a] += X[2 * b]; sy[a] += X[2 * b + 1]; w[a]++; sx[b] += X[2 * a]; sy[b] += X[2 * a + 1]; w[b]++; }
-    for (let i = fixed; i < n; i++) if (w[i]) { X[2 * i] = sx[i] / w[i]; X[2 * i + 1] = sy[i] / w[i]; }
-    if (r % 2 === 1 || r === relax - 1) tris = triangulate();
+    for (let i = fixed; i < n; i++) if (loose[i - fixed] && w[i]) { X[2 * i] = sx[i] / w[i]; X[2 * i + 1] = sy[i] / w[i]; }
+    if (r % 2 === 1) tris = triangulate();
   }
   return { n, X, tris: Uint32Array.from(tris), loop: Uint32Array.from({ length: nLoop }, (_, i) => i), sides, loops: inner, h };
 }

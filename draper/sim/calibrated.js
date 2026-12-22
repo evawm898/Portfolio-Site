@@ -1,208 +1,24 @@
-/* draper/sim/calibrated.js — the two example cards, tuned. Made by `node tools/draper/calibrate.mjs --write`; do not edit.
-   The gate (tools/draper/verify-sim.mjs) runs the tuner again and checks that it still lands here. */
+/* draper/sim/calibrated.js — the example cards, tuned at every mesh the page offers. Made by
+   `node tools/draper/calibrate.mjs --write`; do not edit. The gate (tools/draper/verify-sim.mjs) runs the tuner again and checks
+   that it still lands here. */
+export const ENGINE = '38a96bce';
 export const CALIBRATED = [
- {
-  "name": "Stiff woven",
-  "h": 0.01,
-  "material": {
-   "kWarp": 12907.894736842105,
-   "kWeft": 6884.21052631579,
-   "shear": 42,
-   "bWarp": 0.0001047992154815053,
-   "bWeft": 0.00004655355120000001,
-   "twist": 0.14857026397593415,
-   "gsm": 270,
-   "mu": 0.35,
-   "setWarp": 0.050000000000000044,
-   "setWeft": 0.050000000000000044
-  },
-  "converged": true,
-  "outOfReach": null,
-  "trials": 8,
-  "residuals": [
-   {
-    "name": "Stretch, warp",
-    "wants": 0.8,
-    "reads": 0.7999,
-    "unit": "%",
-    "off": -0.009,
-    "offUnit": "%",
-    "within": 2,
-    "ok": true
-   },
-   {
-    "name": "Recovery, warp",
-    "wants": 95,
-    "reads": 95.0064,
-    "unit": "%",
-    "off": 0.006,
-    "offUnit": "points",
-    "within": 1,
-    "ok": true
-   },
-   {
-    "name": "Stretch, weft",
-    "wants": 1.5,
-    "reads": 1.4999,
-    "unit": "%",
-    "off": -0.005,
-    "offUnit": "%",
-    "within": 2,
-    "ok": true
-   },
-   {
-    "name": "Recovery, weft",
-    "wants": 95,
-    "reads": 95.0034,
-    "unit": "%",
-    "off": 0.003,
-    "offUnit": "points",
-    "within": 1,
-    "ok": true
-   },
-   {
-    "name": "Bending length, warp",
-    "wants": 3.4,
-    "reads": 3.3991,
-    "unit": "cm",
-    "off": -0.025,
-    "offUnit": "%",
-    "within": 2,
-    "ok": true
-   },
-   {
-    "name": "Bending length, weft",
-    "wants": 2.6,
-    "reads": 2.598,
-    "unit": "cm",
-    "off": -0.076,
-    "offUnit": "%",
-    "within": 2,
-    "ok": true
-   },
-   {
-    "name": "Drape coefficient",
-    "wants": 78,
-    "reads": 78.018,
-    "unit": "%",
-    "off": 0.018,
-    "offUnit": "points",
-    "within": 2,
-    "ok": true
-   }
-  ],
-  "drape": {
-   "placements": [
-    78.01,
-    78.01,
-    78.03,
-    78.04,
-    78
-   ],
-   "spread": 0.02,
-   "nodes": 4
-  }
- },
- {
-  "name": "Soft knit",
-  "h": 0.01,
-  "material": {
-   "kWarp": 445.9090909090909,
-   "kWeft": 247.7272727272727,
-   "shear": 42,
-   "bWarp": 0.0000057300785413568935,
-   "bWeft": 0.0000022619464543580002,
-   "twist": 0.6037031295691472,
-   "gsm": 170,
-   "mu": 0.4,
-   "setWarp": 0.12,
-   "setWeft": 0.12
-  },
-  "converged": true,
-  "outOfReach": null,
-  "trials": 10,
-  "residuals": [
-   {
-    "name": "Stretch, warp",
-    "wants": 25,
-    "reads": 24.9999,
-    "unit": "%",
-    "off": 0,
-    "offUnit": "%",
-    "within": 2,
-    "ok": true
-   },
-   {
-    "name": "Recovery, warp",
-    "wants": 88,
-    "reads": 88.0002,
-    "unit": "%",
-    "off": 0,
-    "offUnit": "points",
-    "within": 1,
-    "ok": true
-   },
-   {
-    "name": "Stretch, weft",
-    "wants": 45,
-    "reads": 44.9999,
-    "unit": "%",
-    "off": 0,
-    "offUnit": "%",
-    "within": 2,
-    "ok": true
-   },
-   {
-    "name": "Recovery, weft",
-    "wants": 88,
-    "reads": 88.0001,
-    "unit": "%",
-    "off": 0,
-    "offUnit": "points",
-    "within": 1,
-    "ok": true
-   },
-   {
-    "name": "Bending length, warp",
-    "wants": 1.5,
-    "reads": 1.5004,
-    "unit": "cm",
-    "off": 0.026,
-    "offUnit": "%",
-    "within": 2,
-    "ok": true
-   },
-   {
-    "name": "Bending length, weft",
-    "wants": 1.1,
-    "reads": 1.1,
-    "unit": "cm",
-    "off": -0.003,
-    "offUnit": "%",
-    "within": 2,
-    "ok": true
-   },
-   {
-    "name": "Drape coefficient",
-    "wants": 28,
-    "reads": 27.3629,
-    "unit": "%",
-    "off": -0.637,
-    "offUnit": "points",
-    "within": 2,
-    "ok": true
-   }
-  ],
-  "drape": {
-   "placements": [
-    26.77,
-    26.82,
-    26.09,
-    29.55,
-    27.58
-   ],
-   "spread": 1.33,
-   "nodes": 7.6
-  }
- }
+ {"name":"Stiff woven","key":"270 98.1 0.8 1.5 95 95 3.4 2.6 78 30 18 0.35","h":0.01,"material":{"kWarp":12907.89,"kWeft":6884.211,"bWarp":0.0001058422,"bWeft":0.00004726543,"shear":26.26967,"twist":0.4497704,"rub":0.3301377,"gsm":270,"mu":0.35,"setWarp":0.05,"setWeft":0.05},"dial":-0.10046,"converged":true,"outOfReach":null,"trials":9,"residuals":[{"name":"Stretch, warp","wants":0.8,"reads":0.7999,"unit":"%","off":-0.009,"offUnit":"%","within":2,"ok":true},{"name":"Recovery, warp","wants":95,"reads":95.0065,"unit":"%","off":0.007,"offUnit":"points","within":1,"ok":true},{"name":"Stretch, weft","wants":1.5,"reads":1.4999,"unit":"%","off":-0.005,"offUnit":"%","within":2,"ok":true},{"name":"Recovery, weft","wants":95,"reads":95.0036,"unit":"%","off":0.004,"offUnit":"points","within":1,"ok":true},{"name":"Bending length, warp","wants":3.4,"reads":3.4,"unit":"cm","off":-0.001,"offUnit":"%","within":2,"ok":true},{"name":"Bending length, weft","wants":2.6,"reads":2.6006,"unit":"cm","off":0.022,"offUnit":"%","within":2,"ok":true},{"name":"Drape coefficient","wants":78,"reads":78.2652,"unit":"%","off":0.265,"offUnit":"points","within":2,"ok":true}],"drape":{"placements":[77.07,79,79.72,77.7,77.6,80.1,77.42,77.51],"spread":1.16,"nodes":4.4}},
+ {"name":"Soft knit","key":"170 98.1 25 45 88 88 1.5 1.1 28 30 18 0.4","h":0.01,"material":{"kWarp":445.9091,"kWeft":247.7273,"bWarp":0.000005726474,"bWeft":0.000002249248,"shear":42.5521,"twist":0.8257645,"rub":0.2348471,"gsm":170,"mu":0.4,"setWarp":0.12,"setWeft":0.12},"dial":0.21718,"converged":true,"outOfReach":null,"trials":10,"residuals":[{"name":"Stretch, warp","wants":25,"reads":24.9999,"unit":"%","off":0,"offUnit":"%","within":2,"ok":true},{"name":"Recovery, warp","wants":88,"reads":88.1002,"unit":"%","off":0.1,"offUnit":"points","within":1,"ok":true},{"name":"Stretch, weft","wants":45,"reads":44.9999,"unit":"%","off":0,"offUnit":"%","within":2,"ok":true},{"name":"Recovery, weft","wants":88,"reads":88.0569,"unit":"%","off":0.057,"offUnit":"points","within":1,"ok":true},{"name":"Bending length, warp","wants":1.5,"reads":1.5,"unit":"cm","off":0.001,"offUnit":"%","within":2,"ok":true},{"name":"Bending length, weft","wants":1.1,"reads":1.1,"unit":"cm","off":-0.005,"offUnit":"%","within":2,"ok":true},{"name":"Drape coefficient","wants":28,"reads":28.327,"unit":"%","off":0.327,"offUnit":"points","within":2,"ok":true}],"drape":{"placements":[28.55,28.11,27.4,29.25,28.82,28.73,28.01,27.75],"spread":0.61,"nodes":8.5}},
+ {"name":"Silk satin","key":"90 98.1 1 2 90 90 2.2 1.6 50 30 18 0.25","h":0.01,"material":{"kWarp":10900,"kWeft":5450,"bWarp":0.000009564048,"bWeft":0.000003657962,"shear":31.19948,"twist":0.5365382,"rub":0.2926924,"gsm":90,"mu":0.25,"setWarp":0.1,"setWeft":0.1},"dial":0.02436,"converged":true,"outOfReach":null,"trials":12,"residuals":[{"name":"Stretch, warp","wants":1,"reads":0.9999,"unit":"%","off":-0.009,"offUnit":"%","within":2,"ok":true},{"name":"Recovery, warp","wants":90,"reads":90.0109,"unit":"%","off":0.011,"offUnit":"points","within":1,"ok":true},{"name":"Stretch, weft","wants":2,"reads":1.9999,"unit":"%","off":-0.005,"offUnit":"%","within":2,"ok":true},{"name":"Recovery, weft","wants":90,"reads":90.0059,"unit":"%","off":0.006,"offUnit":"points","within":1,"ok":true},{"name":"Bending length, warp","wants":2.2,"reads":2.2,"unit":"cm","off":0.002,"offUnit":"%","within":2,"ok":true},{"name":"Bending length, weft","wants":1.6,"reads":1.6003,"unit":"cm","off":0.02,"offUnit":"%","within":2,"ok":true},{"name":"Drape coefficient","wants":50,"reads":50.1731,"unit":"%","off":0.173,"offUnit":"points","within":2,"ok":true}],"drape":{"placements":[49.68,49.81,50.59,49.17,51.45,50.04,48.86,51.79],"spread":1.04,"nodes":6}},
+ {"name":"Chiffon","key":"50 98.1 1.5 2.5 88 88 1.7 1.4 40 30 18 0.25","h":0.01,"material":{"kWarp":7431.818,"kWeft":4479.611,"bWarp":0.00000244928,"bWeft":0.000001364059,"shear":40.04638,"twist":0.7692004,"rub":0.2461599,"gsm":50,"mu":0.25,"setWarp":0.12,"setWeft":0.1236084},"dial":0.17947,"converged":true,"outOfReach":null,"trials":12,"residuals":[{"name":"Stretch, warp","wants":1.5,"reads":1.4999,"unit":"%","off":-0.007,"offUnit":"%","within":2,"ok":true},{"name":"Recovery, warp","wants":88,"reads":88.02,"unit":"%","off":0.02,"offUnit":"points","within":1,"ok":true},{"name":"Stretch, weft","wants":2.5,"reads":2.4987,"unit":"%","off":-0.052,"offUnit":"%","within":2,"ok":true},{"name":"Recovery, weft","wants":88,"reads":87.8823,"unit":"%","off":-0.118,"offUnit":"points","within":1,"ok":true},{"name":"Bending length, warp","wants":1.7,"reads":1.7001,"unit":"cm","off":0.006,"offUnit":"%","within":2,"ok":true},{"name":"Bending length, weft","wants":1.4,"reads":1.4002,"unit":"cm","off":0.011,"offUnit":"%","within":2,"ok":true},{"name":"Drape coefficient","wants":40,"reads":41.0932,"unit":"%","off":1.093,"offUnit":"points","within":2,"ok":true}],"drape":{"placements":[40.11,40.06,42.08,41.18,42.47,41.55,38.78,42.52],"spread":1.34,"nodes":7.6}},
+ {"name":"Viscose jersey","key":"190 98.1 30 60 85 85 1.2 0.9 18 30 18 0.35","h":0.01,"material":{"kWarp":384.7059,"kWeft":192.3529,"bWarp":0.000003277032,"bWeft":0.000001378688,"shear":30,"twist":0.5,"rub":0.3,"gsm":190,"mu":0.35,"setWarp":0.15,"setWeft":0.15},"dial":0,"converged":true,"outOfReach":null,"trials":7,"residuals":[{"name":"Stretch, warp","wants":30,"reads":29.9999,"unit":"%","off":0,"offUnit":"%","within":2,"ok":true},{"name":"Recovery, warp","wants":85,"reads":85.0509,"unit":"%","off":0.051,"offUnit":"points","within":1,"ok":true},{"name":"Stretch, weft","wants":60,"reads":59.9999,"unit":"%","off":0,"offUnit":"%","within":2,"ok":true},{"name":"Recovery, weft","wants":85,"reads":85.0162,"unit":"%","off":0.016,"offUnit":"points","within":1,"ok":true},{"name":"Bending length, warp","wants":1.2,"reads":1.2,"unit":"cm","off":0,"offUnit":"%","within":2,"ok":true},{"name":"Bending length, weft","wants":0.9,"reads":0.9001,"unit":"cm","off":0.012,"offUnit":"%","within":2,"ok":true},{"name":"Drape coefficient","wants":18,"reads":17.9537,"unit":"%","off":-0.046,"offUnit":"points","within":2,"ok":true}],"drape":{"placements":[17.63,17.49,18.39,17.92,17.76,17.88,18.12,18.43],"spread":0.34,"nodes":9.6}},
+ {"name":"Stretch lace","key":"110 98.1 12 35 90 90 1.6 1.2 32 30 18 0.3","h":0.01,"material":{"kWarp":908.3333,"kWeft":312.271,"bWarp":0.0000044971,"bWeft":0.000001897067,"shear":40.40784,"twist":0.7775749,"rub":0.244485,"gsm":110,"mu":0.3,"setWarp":0.1,"setWeft":0.1024336},"dial":0.18505,"converged":true,"outOfReach":null,"trials":11,"residuals":[{"name":"Stretch, warp","wants":12,"reads":11.9999,"unit":"%","off":-0.001,"offUnit":"%","within":2,"ok":true},{"name":"Recovery, warp","wants":90,"reads":90.0503,"unit":"%","off":0.05,"offUnit":"points","within":1,"ok":true},{"name":"Stretch, weft","wants":35,"reads":35.0001,"unit":"%","off":0,"offUnit":"%","within":2,"ok":true},{"name":"Recovery, weft","wants":90,"reads":90.114,"unit":"%","off":0.114,"offUnit":"points","within":1,"ok":true},{"name":"Bending length, warp","wants":1.6,"reads":1.6018,"unit":"cm","off":0.114,"offUnit":"%","within":2,"ok":true},{"name":"Bending length, weft","wants":1.2,"reads":1.2,"unit":"cm","off":0,"offUnit":"%","within":2,"ok":true},{"name":"Drape coefficient","wants":32,"reads":32.638,"unit":"%","off":0.638,"offUnit":"points","within":2,"ok":true}],"drape":{"placements":[32.39,32.88,31.93,33.55,32.97,32.44,32.32,32.61],"spread":0.49,"nodes":8.1}},
+ {"name":"Stiff woven","key":"270 98.1 0.8 1.5 95 95 3.4 2.6 78 30 18 0.35","h":0.015,"material":{"kWarp":12907.89,"kWeft":6884.211,"bWarp":0.0001058422,"bWeft":0.00004726543,"shear":18.03572,"twist":0.3075123,"rub":0.4154926,"gsm":270,"mu":0.35,"setWarp":0.05,"setWeft":0.05},"dial":-0.38498,"converged":true,"outOfReach":null,"trials":9,"residuals":[{"name":"Stretch, warp","wants":0.8,"reads":0.7999,"unit":"%","off":-0.009,"offUnit":"%","within":2,"ok":true},{"name":"Recovery, warp","wants":95,"reads":95.0073,"unit":"%","off":0.007,"offUnit":"points","within":1,"ok":true},{"name":"Stretch, weft","wants":1.5,"reads":1.4999,"unit":"%","off":-0.005,"offUnit":"%","within":2,"ok":true},{"name":"Recovery, weft","wants":95,"reads":95.0045,"unit":"%","off":0.004,"offUnit":"points","within":1,"ok":true},{"name":"Bending length, warp","wants":3.4,"reads":3.3998,"unit":"cm","off":-0.006,"offUnit":"%","within":2,"ok":true},{"name":"Bending length, weft","wants":2.6,"reads":2.6004,"unit":"cm","off":0.015,"offUnit":"%","within":2,"ok":true},{"name":"Drape coefficient","wants":78,"reads":76.9882,"unit":"%","off":-1.012,"offUnit":"points","within":2,"ok":true}],"drape":{"placements":[77.63,76.38,76.49,77.23,77.01,77.47,76.93,76.76],"spread":0.45,"nodes":4}},
+ {"name":"Soft knit","key":"170 98.1 25 45 88 88 1.5 1.1 28 30 18 0.4","h":0.015,"material":{"kWarp":445.9091,"kWeft":247.7273,"bWarp":0.000005726474,"bWeft":0.000002249248,"shear":38.02174,"twist":0.7208479,"rub":0.2558304,"gsm":170,"mu":0.4,"setWarp":0.12,"setWeft":0.12},"dial":0.14723,"converged":true,"outOfReach":null,"trials":9,"residuals":[{"name":"Stretch, warp","wants":25,"reads":24.9999,"unit":"%","off":0,"offUnit":"%","within":2,"ok":true},{"name":"Recovery, warp","wants":88,"reads":88.0092,"unit":"%","off":0.009,"offUnit":"points","within":1,"ok":true},{"name":"Stretch, weft","wants":45,"reads":44.9999,"unit":"%","off":0,"offUnit":"%","within":2,"ok":true},{"name":"Recovery, weft","wants":88,"reads":88.0064,"unit":"%","off":0.006,"offUnit":"points","within":1,"ok":true},{"name":"Bending length, warp","wants":1.5,"reads":1.5,"unit":"cm","off":0.001,"offUnit":"%","within":2,"ok":true},{"name":"Bending length, weft","wants":1.1,"reads":1.0999,"unit":"cm","off":-0.009,"offUnit":"%","within":2,"ok":true},{"name":"Drape coefficient","wants":28,"reads":28.205,"unit":"%","off":0.205,"offUnit":"points","within":2,"ok":true}],"drape":{"placements":[28.54,28.45,29.08,28.79,27.67,27.89,27.77,27.44],"spread":0.59,"nodes":7.9}},
+ {"name":"Silk satin","key":"90 98.1 1 2 90 90 2.2 1.6 50 30 18 0.25","h":0.015,"material":{"kWarp":10899.07,"kWeft":5449.743,"bWarp":0.000009564346,"bWeft":0.0000036793,"shear":27.14392,"twist":0.4621547,"rub":0.3227072,"gsm":90,"mu":0.25,"setWarp":0.1012808,"setWeft":0.1013127},"dial":-0.07569,"converged":true,"outOfReach":null,"trials":10,"residuals":[{"name":"Stretch, warp","wants":1,"reads":1.0014,"unit":"%","off":0.142,"offUnit":"%","within":2,"ok":true},{"name":"Recovery, warp","wants":90,"reads":89.9786,"unit":"%","off":-0.021,"offUnit":"points","within":1,"ok":true},{"name":"Stretch, weft","wants":2,"reads":2.0029,"unit":"%","off":0.146,"offUnit":"%","within":2,"ok":true},{"name":"Recovery, weft","wants":90,"reads":90.0152,"unit":"%","off":0.015,"offUnit":"points","within":1,"ok":true},{"name":"Bending length, warp","wants":2.2,"reads":2.2001,"unit":"cm","off":0.003,"offUnit":"%","within":2,"ok":true},{"name":"Bending length, weft","wants":1.6,"reads":1.6032,"unit":"cm","off":0.203,"offUnit":"%","within":2,"ok":true},{"name":"Drape coefficient","wants":50,"reads":49.6708,"unit":"%","off":-0.329,"offUnit":"points","within":2,"ok":true}],"drape":{"placements":[50.77,48.28,48.74,51.3,49.45,50.5,48.65,49.68],"spread":1.1,"nodes":6.1}},
+ {"name":"Chiffon","key":"50 98.1 1.5 2.5 88 88 1.7 1.4 40 30 18 0.25","h":0.015,"material":{"kWarp":7560.862,"kWeft":4490.408,"bWarp":0.000002449346,"bWeft":0.00000136433,"shear":33.9903,"twist":0.6163865,"rub":0.2767227,"gsm":50,"mu":0.25,"setWarp":0.1346774,"setWeft":0.1262168},"dial":0.07759,"converged":true,"outOfReach":null,"trials":16,"residuals":[{"name":"Stretch, warp","wants":1.5,"reads":1.4993,"unit":"%","off":-0.046,"offUnit":"%","within":2,"ok":true},{"name":"Recovery, warp","wants":88,"reads":88.3122,"unit":"%","off":0.312,"offUnit":"points","within":1,"ok":true},{"name":"Stretch, weft","wants":2.5,"reads":2.5001,"unit":"%","off":0.005,"offUnit":"%","within":2,"ok":true},{"name":"Recovery, weft","wants":88,"reads":88.0144,"unit":"%","off":0.014,"offUnit":"points","within":1,"ok":true},{"name":"Bending length, warp","wants":1.7,"reads":1.7,"unit":"cm","off":0.001,"offUnit":"%","within":2,"ok":true},{"name":"Bending length, weft","wants":1.4,"reads":1.4001,"unit":"cm","off":0.01,"offUnit":"%","within":2,"ok":true},{"name":"Drape coefficient","wants":40,"reads":40.8052,"unit":"%","off":0.805,"offUnit":"points","within":2,"ok":true}],"drape":{"placements":[40.83,40.77,38.66,42.07,39.46,41.01,39.71,43.93],"spread":1.65,"nodes":7.8}},
+ {"name":"Viscose jersey","key":"190 98.1 30 60 85 85 1.2 0.9 18 30 18 0.35","h":0.015,"material":{"kWarp":384.7059,"kWeft":192.3529,"bWarp":0.000003277032,"bWeft":0.000001378688,"shear":28.03944,"twist":0.4744335,"rub":0.3153399,"gsm":190,"mu":0.35,"setWarp":0.15,"setWeft":0.15},"dial":-0.05113,"converged":true,"outOfReach":null,"trials":9,"residuals":[{"name":"Stretch, warp","wants":30,"reads":29.9999,"unit":"%","off":0,"offUnit":"%","within":2,"ok":true},{"name":"Recovery, warp","wants":85,"reads":85.0021,"unit":"%","off":0.002,"offUnit":"points","within":1,"ok":true},{"name":"Stretch, weft","wants":60,"reads":59.9999,"unit":"%","off":0,"offUnit":"%","within":2,"ok":true},{"name":"Recovery, weft","wants":85,"reads":85.0028,"unit":"%","off":0.003,"offUnit":"points","within":1,"ok":true},{"name":"Bending length, warp","wants":1.2,"reads":1.2,"unit":"cm","off":0,"offUnit":"%","within":2,"ok":true},{"name":"Bending length, weft","wants":0.9,"reads":0.9001,"unit":"cm","off":0.011,"offUnit":"%","within":2,"ok":true},{"name":"Drape coefficient","wants":18,"reads":18.1047,"unit":"%","off":0.105,"offUnit":"points","within":2,"ok":true}],"drape":{"placements":[18.79,17.84,18.29,18.77,17.41,18.12,17.76,17.86],"spread":0.49,"nodes":9.5}},
+ {"name":"Stretch lace","key":"110 98.1 12 35 90 90 1.6 1.2 32 30 18 0.3","h":0.015,"material":{"kWarp":908.3333,"kWeft":311.4286,"bWarp":0.0000044971,"bWeft":0.000001897067,"shear":34.22159,"twist":0.6227068,"rub":0.2754586,"gsm":110,"mu":0.3,"setWarp":0.1,"setWeft":0.1},"dial":0.0818,"converged":true,"outOfReach":null,"trials":9,"residuals":[{"name":"Stretch, warp","wants":12,"reads":11.9999,"unit":"%","off":-0.001,"offUnit":"%","within":2,"ok":true},{"name":"Recovery, warp","wants":90,"reads":90.0572,"unit":"%","off":0.057,"offUnit":"points","within":1,"ok":true},{"name":"Stretch, weft","wants":35,"reads":34.9999,"unit":"%","off":0,"offUnit":"%","within":2,"ok":true},{"name":"Recovery, weft","wants":90,"reads":90.053,"unit":"%","off":0.053,"offUnit":"points","within":1,"ok":true},{"name":"Bending length, warp","wants":1.6,"reads":1.6016,"unit":"cm","off":0.1,"offUnit":"%","within":2,"ok":true},{"name":"Bending length, weft","wants":1.2,"reads":1.2,"unit":"cm","off":0,"offUnit":"%","within":2,"ok":true},{"name":"Drape coefficient","wants":32,"reads":32.2528,"unit":"%","off":0.253,"offUnit":"points","within":2,"ok":true}],"drape":{"placements":[33.58,32.53,31.68,32.97,32.39,31.73,31.69,31.45],"spread":0.75,"nodes":7.8}},
+ {"name":"Stiff woven","key":"270 98.1 0.8 1.5 95 95 3.4 2.6 78 30 18 0.35","h":0.02,"material":{"kWarp":12907.89,"kWeft":6884.211,"bWarp":0.0001058422,"bWeft":0.00004726543,"shear":15.42753,"twist":0.2484241,"rub":0.4509455,"gsm":270,"mu":0.35,"setWarp":0.05,"setWeft":0.05},"dial":-0.50315,"converged":true,"outOfReach":null,"trials":10,"residuals":[{"name":"Stretch, warp","wants":0.8,"reads":0.7999,"unit":"%","off":-0.009,"offUnit":"%","within":2,"ok":true},{"name":"Recovery, warp","wants":95,"reads":95.0064,"unit":"%","off":0.006,"offUnit":"points","within":1,"ok":true},{"name":"Stretch, weft","wants":1.5,"reads":1.4999,"unit":"%","off":-0.005,"offUnit":"%","within":2,"ok":true},{"name":"Recovery, weft","wants":95,"reads":95.0042,"unit":"%","off":0.004,"offUnit":"points","within":1,"ok":true},{"name":"Bending length, warp","wants":3.4,"reads":3.3998,"unit":"cm","off":-0.007,"offUnit":"%","within":2,"ok":true},{"name":"Bending length, weft","wants":2.6,"reads":2.6003,"unit":"cm","off":0.013,"offUnit":"%","within":2,"ok":true},{"name":"Drape coefficient","wants":78,"reads":78.4965,"unit":"%","off":0.497,"offUnit":"points","within":2,"ok":true}],"drape":{"placements":[78.28,79.65,78,78.12,78.3,77.28,78.64,79.7],"spread":0.82,"nodes":4.3}},
+ {"name":"Soft knit","key":"170 98.1 25 45 88 88 1.5 1.1 28 30 18 0.4","h":0.02,"material":{"kWarp":445.9091,"kWeft":247.7273,"bWarp":0.000005726474,"bWeft":0.000002249248,"shear":29.17294,"twist":0.4894248,"rub":0.3063451,"gsm":170,"mu":0.4,"setWarp":0.12,"setWeft":0.12},"dial":-0.02115,"converged":true,"outOfReach":null,"trials":10,"residuals":[{"name":"Stretch, warp","wants":25,"reads":24.9999,"unit":"%","off":0,"offUnit":"%","within":2,"ok":true},{"name":"Recovery, warp","wants":88,"reads":88.0042,"unit":"%","off":0.004,"offUnit":"points","within":1,"ok":true},{"name":"Stretch, weft","wants":45,"reads":44.9999,"unit":"%","off":0,"offUnit":"%","within":2,"ok":true},{"name":"Recovery, weft","wants":88,"reads":88.0055,"unit":"%","off":0.005,"offUnit":"points","within":1,"ok":true},{"name":"Bending length, warp","wants":1.5,"reads":1.5,"unit":"cm","off":0,"offUnit":"%","within":2,"ok":true},{"name":"Bending length, weft","wants":1.1,"reads":1.0998,"unit":"cm","off":-0.019,"offUnit":"%","within":2,"ok":true},{"name":"Drape coefficient","wants":28,"reads":27.0652,"unit":"%","off":-0.935,"offUnit":"points","within":2,"ok":true}],"drape":{"placements":[26.45,29.02,27.86,28.39,25.25,26.9,26.5,26.15],"spread":1.26,"nodes":7.9}},
+ {"name":"Silk satin","key":"90 98.1 1 2 90 90 2.2 1.6 50 30 18 0.25","h":0.02,"material":{"kWarp":10900,"kWeft":5450,"bWarp":0.000009564048,"bWeft":0.000003657962,"shear":25.83004,"twist":0.4433861,"rub":0.3339683,"gsm":90,"mu":0.25,"setWarp":0.1,"setWeft":0.1},"dial":-0.11323,"converged":true,"outOfReach":null,"trials":12,"residuals":[{"name":"Stretch, warp","wants":1,"reads":0.9999,"unit":"%","off":-0.009,"offUnit":"%","within":2,"ok":true},{"name":"Recovery, warp","wants":90,"reads":90.0161,"unit":"%","off":0.016,"offUnit":"points","within":1,"ok":true},{"name":"Stretch, weft","wants":2,"reads":1.9999,"unit":"%","off":-0.005,"offUnit":"%","within":2,"ok":true},{"name":"Recovery, weft","wants":90,"reads":90.0031,"unit":"%","off":0.003,"offUnit":"points","within":1,"ok":true},{"name":"Bending length, warp","wants":2.2,"reads":2.2,"unit":"cm","off":0,"offUnit":"%","within":2,"ok":true},{"name":"Bending length, weft","wants":1.6,"reads":1.6002,"unit":"cm","off":0.011,"offUnit":"%","within":2,"ok":true},{"name":"Drape coefficient","wants":50,"reads":49.5278,"unit":"%","off":-0.472,"offUnit":"points","within":2,"ok":true}],"drape":{"placements":[49.85,52.9,48.78,49.63,47.51,48.33,49.47,49.75],"spread":1.59,"nodes":5.6}},
+ {"name":"Chiffon","key":"50 98.1 1.5 2.5 88 88 1.7 1.4 40 30 18 0.25","h":0.02,"material":{"kWarp":7431.818,"kWeft":4459.091,"bWarp":0.000002450053,"bWeft":0.00000136411,"shear":32.19967,"twist":0.5659474,"rub":0.2868105,"gsm":50,"mu":0.25,"setWarp":0.12,"setWeft":0.12},"dial":0.04396,"converged":true,"outOfReach":null,"trials":10,"residuals":[{"name":"Stretch, warp","wants":1.5,"reads":1.4999,"unit":"%","off":-0.007,"offUnit":"%","within":2,"ok":true},{"name":"Recovery, warp","wants":88,"reads":88.0322,"unit":"%","off":0.032,"offUnit":"points","within":1,"ok":true},{"name":"Stretch, weft","wants":2.5,"reads":2.4999,"unit":"%","off":-0.004,"offUnit":"%","within":2,"ok":true},{"name":"Recovery, weft","wants":88,"reads":88.0541,"unit":"%","off":0.054,"offUnit":"points","within":1,"ok":true},{"name":"Bending length, warp","wants":1.7,"reads":1.7002,"unit":"cm","off":0.011,"offUnit":"%","within":2,"ok":true},{"name":"Bending length, weft","wants":1.4,"reads":1.4002,"unit":"cm","off":0.015,"offUnit":"%","within":2,"ok":true},{"name":"Drape coefficient","wants":40,"reads":39.0147,"unit":"%","off":-0.985,"offUnit":"points","within":2,"ok":true}],"drape":{"placements":[41.07,40.49,41.65,37.42,36.99,39.07,36.74,38.69],"spread":1.9,"nodes":6.9}},
+ {"name":"Viscose jersey","key":"190 98.1 30 60 85 85 1.2 0.9 18 30 18 0.35","h":0.02,"material":{"kWarp":384.7059,"kWeft":192.3529,"bWarp":0.000003277032,"bWeft":0.000001378688,"shear":21.69924,"twist":0.3774659,"rub":0.3735204,"gsm":190,"mu":0.35,"setWarp":0.15,"setWeft":0.15},"dial":-0.24507,"converged":true,"outOfReach":null,"trials":9,"residuals":[{"name":"Stretch, warp","wants":30,"reads":29.9999,"unit":"%","off":0,"offUnit":"%","within":2,"ok":true},{"name":"Recovery, warp","wants":85,"reads":85.0043,"unit":"%","off":0.004,"offUnit":"points","within":1,"ok":true},{"name":"Stretch, weft","wants":60,"reads":59.9999,"unit":"%","off":0,"offUnit":"%","within":2,"ok":true},{"name":"Recovery, weft","wants":85,"reads":85.0054,"unit":"%","off":0.005,"offUnit":"points","within":1,"ok":true},{"name":"Bending length, warp","wants":1.2,"reads":1.2,"unit":"cm","off":0,"offUnit":"%","within":2,"ok":true},{"name":"Bending length, weft","wants":0.9,"reads":0.9001,"unit":"cm","off":0.006,"offUnit":"%","within":2,"ok":true},{"name":"Drape coefficient","wants":18,"reads":17.8036,"unit":"%","off":-0.196,"offUnit":"points","within":2,"ok":true}],"drape":{"placements":[18.4,17.84,18.83,18.33,16.45,17.14,17.27,18.18],"spread":0.79,"nodes":9.5}},
+ {"name":"Stretch lace","key":"110 98.1 12 35 90 90 1.6 1.2 32 30 18 0.3","h":0.02,"material":{"kWarp":908.3333,"kWeft":311.4286,"bWarp":0.0000044971,"bWeft":0.000001897067,"shear":29.0247,"twist":0.4874976,"rub":0.3075014,"gsm":110,"mu":0.3,"setWarp":0.1,"setWeft":0.1},"dial":-0.025,"converged":true,"outOfReach":null,"trials":9,"residuals":[{"name":"Stretch, warp","wants":12,"reads":11.9999,"unit":"%","off":-0.001,"offUnit":"%","within":2,"ok":true},{"name":"Recovery, warp","wants":90,"reads":90.0031,"unit":"%","off":0.003,"offUnit":"points","within":1,"ok":true},{"name":"Stretch, weft","wants":35,"reads":34.9999,"unit":"%","off":0,"offUnit":"%","within":2,"ok":true},{"name":"Recovery, weft","wants":90,"reads":90.0054,"unit":"%","off":0.005,"offUnit":"points","within":1,"ok":true},{"name":"Bending length, warp","wants":1.6,"reads":1.6015,"unit":"cm","off":0.096,"offUnit":"%","within":2,"ok":true},{"name":"Bending length, weft","wants":1.2,"reads":1.2,"unit":"cm","off":0,"offUnit":"%","within":2,"ok":true},{"name":"Drape coefficient","wants":32,"reads":31.3424,"unit":"%","off":-0.658,"offUnit":"points","within":2,"ok":true}],"drape":{"placements":[31.18,32.05,31.99,30.48,31.65,32.25,31.06,30.08],"spread":0.78,"nodes":7.3}},
 ];

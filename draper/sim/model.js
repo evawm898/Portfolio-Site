@@ -7,26 +7,35 @@
                bWarp, bWeft   bending stiffness, N·m: moment per metre of width per unit curvature
                twist          how the cloth bends on the bias: twisting stiffness as a share of √(bWarp bWeft). 1 bends
                               alike in every direction; near 0, yarns turn past each other and the bias is soft
+               rub            the share of bWarp and bWeft that is only threads rubbing on each other (0 if left out). A strip
+                              pushed out over an edge is bent one way from flat and feels all of it. Cloth that has been
+                              shaken into place does not: there the rubbing is as likely to help as to hinder
                gsm            weight, g/m²
                mu             friction against the body
                setWarp, setWeft   the share of a stretch that does not come back (1 − recovery) }
    Pushed along its threads, cloth does not shorten, it wrinkles. Wrinkles finer than the mesh cannot be drawn, so their
    effect is put in as a ceiling on compression: the load at which a strip one mesh edge long buckles, π² B / h².
 
-   ENERGIES are physical, so a stiffness means the same at any mesh size.
+   ENERGIES are physical, so a stiffness means the same at any mesh size, but for one correction (COARSE, below).
      stretch   per triangle, from its flat coordinates: the weft thread vector wu and the warp thread vector wv
                (Baraff & Witkin 1998). ½ A (kWeft (|wu| − 1)² + kWarp (|wv| − 1)² + shear (wu·wv)²).
      bending   per triangle, a curvature tensor built from the bend across its three edges:
-               κ = Σ θ_e l_e / (2 A) n_e ⊗ n_e  (Grinspun et al. 2006), θ_e l_e taken as the linear form K_e x of Bergou et
+               κ = Σ θ_e l_e / (2 A) n_e ⊗ n_e  (Grinspun et al. 2006), θ_e l_e taken as the linear form b = K_e x of Bergou et
                al. 2006. ½ A (bWarp κ_pp² + bWeft κ_ww² + 2 twist √(bWarp bWeft) κ_wp²): exact for a constant curvature in any
-               direction of a regular lattice, and warp and weft stay separate. (The usual sum over hinges is three times
-               too stiff on such a lattice and mixes the two.) A free edge carries no moment: its bend is solved out.
+               direction of a regular grid, and warp and weft stay separate. (The usual sum over hinges is three times
+               too stiff on such a grid and mixes the two.) A free edge carries no moment: its bend is solved out.
                An edge against held cloth bends on the free side only.
+     folding   that linear form is 2 l sin(θ/2) long, so cloth folded square would resist a third less than it should, and
+               drapey cloth on a 1 cm mesh is folded that sharply all over. Each edge therefore gets a little more, growing with
+               the fold: N (1 + y / 5) b in place of N b, where y = |b|² / l² = 4 sin²(θ/2). That is within 1 % of N θ l up
+               to 60° and 11 % short at 90°. More terms would be nearer still, but would leave sharp folds swinging back and
+               forth for ever: a step works with a fold's stiffness as it was, and that must be over half of what it is.
      seam      where the two sides' points match, a stitched pair IS one point: no gap can open, both pieces pull on it, and
                the cloth bends across it as if it were whole. Where they do not (one side eased into a longer one with
                its own spacing), each is held to its place on the other edge by a spring: ½ k |x_a − Σ β x_b|².
-   Bending and seams are both "a fixed combination of points", so they add up to ONE constant matrix Q (a number per pair
-   of points, the same for x, y and z) whose rows sum to zero. Both solvers use it as it stands.
+   Bending and seams are both "a fixed combination of points", so they add up to ONE matrix Q (a number per pair of points,
+   the same for x, y and z) whose rows sum to zero. The folding term adds to it for the folds there are, afresh every
+   substep (refold): a frame old, it fed the sharpest folds more than they lost, and a few points trembled for ever.
 
    PATCHES. The solvers pass news from point to neighbour, one mesh edge per iteration, so with the few iterations a phone
    can afford a stiff cloth would fall and swing far too slowly. The cloth is therefore also cut into up to 40 patches that
@@ -36,9 +45,16 @@ export const BIAS = { stiffness: ({ kWarp, kWeft, shear }) => 4 / (1 / kWarp + 1
   shearFor: ({ kWarp, kWeft, bias }) => 1 / (4 / bias - 1 / kWarp - 1 / kWeft) };
 const BUCKLE = (Math.PI ** 2 * Math.sqrt(3)) / 4;                  // π² / h² times the area of a triangle of edge h: the ceiling is this × B, whatever the mesh
 export const SEAM = { k: 2e4 };             // N/m per point of an unmatched seam: a tenth of a millimetre of gap at 2 N
+const FOLDED = 1 / 5;                       // the folding term, see above
+/* A fold can only turn at a mesh edge, so the coarser the mesh the more easily cloth folds and the lower it hangs. Bending
+   stiffness times 1 + (h / 19 mm)² makes up for it. Found by matching a 7 mm mesh at 10, 15 and 20 mm with five cloths; with
+   the same material the drape coefficient then stays within 2.5 points for drapey cloth (tools/draper/SIM-PLAN.md). */
+export const COARSE = 0.019;
+/* what a mesh of edge h has to work with, as a share of the material's bending stiffness. `pushed`: bent one way from flat, slowly, on a mesh made for it, as on the cantilever */
+const share = (m, h, pushed) => (pushed ? 1 : (1 - (m.rub ?? 0)) * (1 + (h / COARSE) ** 2));
 
 /* pieces  [{ mesh, material, place(x, y) → [X, Y, Z], grain (radians, warp turned from pattern y), held(i, x, y) → bool,
-              addMass(i, x, y) → kg }]
+              addMass(i, x, y) → kg, pushed (see share) }]
    seams   [{ a: { piece, ids }, b: { piece, ids } }]   ids run along each side in the direction they are sewn
 
    Two numberings: a SPOT is a mesh point of one piece (spot = start[piece] + i); a POINT is what moves, shared by every spot
@@ -94,8 +110,8 @@ function bends(T, flat, twin, key) {
       const i = t.v[e], j = t.v[(e + 1) % 3], dw = flat[2 * j] - flat[2 * i], dp = flat[2 * j + 1] - flat[2 * i + 1], l = Math.hypot(dw, dp), nw = dp / l, np = -dw / l;
       let other = (side.get(key(i, j)) || []).find(([s]) => s !== q);
       if (!other && twin.has(key(i, j))) other = (side.get(twin.get(key(i, j))) || [])[0];
-      const row = { nn: [np * np, nw * nw, np * nw], pts: null };
-      if (other) { const o = T[other[0]], m = o.held ? 2 : 1; row.pts = [...half(t, e), ...half(o, other[1])].map(([p, c]) => [p, m * c]); }
+      const row = { nn: [np * np, nw * nw, np * nw], pts: null, l };
+      if (other) { const o = T[other[0]], m = o.held ? 2 : 1; row.l = m * l; row.pts = [...half(t, e), ...half(o, other[1])].map(([p, c]) => [p, m * c]); }
       edges.push(row);
     }
     if (edges.some((e) => e.pts)) out.push({ edges, area: t.area, k: t.k });
@@ -103,8 +119,8 @@ function bends(T, flat, twin, key) {
   return out;
 }
 /* the 3 × 3 coupling of a triangle's three bends, free edges solved out (Schur complement) */
-function bendMatrix(b, m) {
-  const c = (m.twist ?? 1) * Math.sqrt(m.bWarp * m.bWeft), M = [0, 1, 2].map((i) => [0, 1, 2].map((j) => { const p = b.edges[i].nn, q = b.edges[j].nn; return (m.bWarp * p[0] * q[0] + m.bWeft * p[1] * q[1] + 2 * c * p[2] * q[2]) / (4 * b.area); }));
+function bendMatrix(b, m, s) {
+  const c = (m.twist ?? 1) * Math.sqrt(m.bWarp * m.bWeft), M = [0, 1, 2].map((i) => [0, 1, 2].map((j) => { const p = b.edges[i].nn, q = b.edges[j].nn; return s * (m.bWarp * p[0] * q[0] + m.bWeft * p[1] * q[1] + 2 * c * p[2] * q[2]) / (4 * b.area); }));
   for (let e = 0; e < 3; e++) if (!b.edges[e].pts) { const d = M[e][e]; if (d > 0) for (let i = 0; i < 3; i++) if (i !== e) for (let j = 0; j < 3; j++) if (j !== e) M[i][j] -= (M[i][e] * M[e][j]) / d; for (let i = 0; i < 3; i++) M[i][e] = M[e][i] = 0; }
   return M;
 }
@@ -137,10 +153,33 @@ function pack(m) {
   out.qp = new Uint32Array(n + 1); rows.forEach((r, i) => { out.qp[i + 1] = out.qp[i] + r.size; });
   out.qj = new Uint32Array(out.qp[n]); out.qv = new Float64Array(out.qp[n]); out.qd = new Float64Array(n);
   rows.forEach((r, i) => { [...r.keys()].sort((a, b) => a - b).forEach((j, k) => { out.qj[out.qp[i] + k] = j; r.set(j, out.qp[i] + k); }); });
-  out.slot = (i, j) => rows[i].get(j);
-  cutPatches(out, m.patches);
+  out.slot = (i, j) => rows[i].get(j); out.qv0 = out.qv.slice(); out.qd0 = out.qd.slice();
+  listFolds(out); cutPatches(out, m.patches);
   applyMaterials(out);
   return out;
+}
+
+/* Every mesh edge that can fold: its four points, the weights that add up to its bend b, the squared length that makes y of
+   |b|², which triangles it takes its stiffness from, and where its six pairs are in Q. (An edge with fewer than four points
+   round it, on a tube only a triangle or two about, goes without the folding term.) */
+function listFolds(c) {
+  const at = new Map(); c.B.forEach((b, t) => b.edges.forEach((e, k) => {
+    if (!e.pts) return; const sum = new Map(); for (const [p, v] of e.pts) sum.set(p, (sum.get(p) ?? 0) + v); if (sum.size !== 4) return;
+    const P = [...sum].sort((a, b) => a[0] - b[0]), key = P.map((q) => q[0]).join(); if (!at.has(key)) at.set(key, { P, l2: e.l * e.l, from: [] }); at.get(key).from.push([t, k]);
+  }));
+  const L = [...at.values()], n = L.length; c.nFold = n; c.foldFrom = L.map((f) => f.from); c.fl = Float64Array.from(L, (f) => f.l2); c.fk = new Float64Array(n);
+  c.fp = Uint32Array.from(L.flatMap((f) => f.P.map((q) => q[0]))); c.fw = Float64Array.from(L.flatMap((f) => f.P.map((q) => q[1])));
+  c.fs = Uint32Array.from(L.flatMap(({ P }) => [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]].map(([a, b]) => c.slot(P[a][0], P[b][0]))));
+}
+/* Q for the cloth as it is folded at x: a substep's, no older. gpu.js does the same on the GPU (folds, refold). */
+export function refold({ nFold, fp, fw, fk, fs, qv, qd, qv0, qd0 }, x) {
+  qv.set(qv0); qd.set(qd0);
+  for (let f = 0; f < nFold; f++) {
+    const o = 4 * f, e = 6 * f, i = fp[o], j = fp[o + 1], k = fp[o + 2], l = fp[o + 3], a = fw[o], b = fw[o + 1], c = fw[o + 2], d = fw[o + 3], i3 = 3 * i, j3 = 3 * j, k3 = 3 * k, l3 = 3 * l;
+    const bx = a * x[i3] + b * x[j3] + c * x[k3] + d * x[l3], by = a * x[i3 + 1] + b * x[j3 + 1] + c * x[k3 + 1] + d * x[l3 + 1], bz = a * x[i3 + 2] + b * x[j3 + 2] + c * x[k3 + 2] + d * x[l3 + 2];
+    const s = fk[f] * (bx * bx + by * by + bz * bz), sa = s * a, sb = s * b, sc = s * c; qd[i] += sa * a; qd[j] += sb * b; qd[k] += sc * c; qd[l] += s * d * d;
+    qv[fs[e]] += sa * b; qv[fs[e + 1]] += sa * c; qv[fs[e + 2]] += sa * d; qv[fs[e + 3]] += sb * c; qv[fs[e + 4]] += sb * d; qv[fs[e + 5]] += sc * d;
+  }
 }
 
 /* patch[i]: the patch a free point belongs to (255 for a held one). Patches are even in size and never span two pieces.
@@ -148,7 +187,7 @@ function pack(m) {
    the patches at their corners (rimP) and how far a shift of each stretches the weft and warp threads (rimD). */
 function cutPatches(c, wanted) {
   const { n, w, pieceOf, pattern, ti, tD, nt } = c, free = []; for (let i = 0; i < n; i++) if (w[i] > 0) free.push(i);
-  const total = Math.max(1, Math.min(wanted, Math.round(free.length / 40))), centre = [], home = []; c.patch = new Uint8Array(n).fill(255);
+  const total = Math.max(1, Math.min(wanted, Math.round(free.length / 12))), centre = [], home = []; c.patch = new Uint8Array(n).fill(255);
   c.pieces.forEach((_, k) => {
     const mine = free.filter((i) => pieceOf[i] === k); if (!mine.length) return;
     const count = Math.max(1, Math.round((total * mine.length) / free.length)), far = new Float64Array(n).fill(Infinity), C = [[pattern[2 * mine[0]], pattern[2 * mine[0] + 1]]];
@@ -170,20 +209,22 @@ function cutPatches(c, wanted) {
 /* Material numbers into per-triangle stiffness and Q. Called again whenever a material changes; the mesh does not. */
 export function applyMaterials(c, materials = c.pieces.map((p) => p.material)) {
   c.pieces.forEach((p, k) => { p.material = materials[k]; });
+  const has = c.pieces.map((p, k) => share(materials[k], p.mesh.h, p.pushed)), Ms = [];
   for (let q = 0; q < c.nt; q++) {
-    const m = materials[c.tk[q]], A = c.tA[q];
+    const m = materials[c.tk[q]], A = c.tA[q], s = has[c.tk[q]] * BUCKLE;
     c.tK[3 * q] = A * m.kWeft; c.tK[3 * q + 1] = A * m.kWarp; c.tK[3 * q + 2] = A * m.shear;
-    c.tc[2 * q] = 1 / (BUCKLE * m.bWeft); c.tc[2 * q + 1] = 1 / (BUCKLE * m.bWarp);
+    c.tc[2 * q] = 1 / (s * m.bWeft); c.tc[2 * q + 1] = 1 / (s * m.bWarp);
   }
   c.qv.fill(0); c.qd.fill(0);
   for (const b of c.B) {
-    const M = bendMatrix(b, materials[b.k]);
+    const M = bendMatrix(b, materials[b.k], has[b.k]); Ms.push(M);
     for (let e = 0; e < 3; e++) for (let g = 0; g < 3; g++) if (M[e][g] && b.edges[e].pts && b.edges[g].pts)
       for (const [i, ci] of b.edges[e].pts) for (const [j, cj] of b.edges[g].pts) if (i < j) c.qv[c.slot(i, j)] += M[e][g] * ci * cj;
   }
   for (const s of c.S) for (let a = 0; a < s.v.length; a++) for (let b = 0; b < s.v.length; b++) if (s.v[a] < s.v[b]) c.qv[c.slot(s.v[a], s.v[b])] += SEAM.k * s.c[a] * s.c[b];
   for (let i = 0; i < c.n; i++) for (let k = c.qp[i]; k < c.qp[i + 1]; k++) { c.qd[i] -= c.qv[k]; c.qd[c.qj[k]] -= c.qv[k]; }   // rows sum to zero
-  const N = c.nPatch, { patch, patchQ } = c; patchQ.fill(0);        // Q as the patches feel it
+  c.foldFrom.forEach((from, f) => { let N = 0; for (const [t, e] of from) N += Ms[t][e][e]; c.fk[f] = (FOLDED * N) / c.fl[f]; }); c.qv0.set(c.qv); c.qd0.set(c.qd);
+  const N = c.nPatch, { patch, patchQ } = c; patchQ.fill(0);        // Q as the patches feel it, flat: they only steer the solve
   for (let i = 0; i < c.n; i++) { const g = patch[i]; if (g !== 255) patchQ[g * N + g] += c.qd[i]; for (let k = c.qp[i]; k < c.qp[i + 1]; k++) { const e = patch[c.qj[k]]; if (g !== 255 && e !== 255) { patchQ[g * N + e] += c.qv[k]; patchQ[e * N + g] += c.qv[k]; } } }
   return c;
 }

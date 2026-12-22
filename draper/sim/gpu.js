@@ -38,21 +38,25 @@ export class GpuCloth {
     this.tables(); await this.pipelines(); this.reset();
   }
 
-  /* index tables: triangles round each point, edges round each point, Q as full rows, points of each patch */
+  /* index tables: triangles round each point, edges round each point, Q as full rows, the folds that add to each pair of
+     points in it, points of each patch */
   tables() {
-    const { c, device } = this, { n, nt, ti, qp, qj, nPatch, patch } = c, round = Array.from({ length: n }, () => []), edge = Array.from({ length: n }, () => []), slot = (i, j) => { let k = edge[i].indexOf(j); if (k < 0) k = edge[i].push(j) - 1; return k; };
+    const { c, device } = this, { n, nt, ti, qp, qj, nPatch, patch, nFold, fp, fw, fs } = c, round = Array.from({ length: n }, () => []), edge = Array.from({ length: n }, () => []), slot = (i, j) => { let k = edge[i].indexOf(j); if (k < 0) k = edge[i].push(j) - 1; return k; };
     for (let q = 0; q < nt; q++) for (let k = 0; k < 3; k++) { const i = ti[3 * q + k]; round[i].push([q, k, slot(i, ti[3 * q + (k + 1) % 3]), slot(i, ti[3 * q + (k + 2) % 3])]); }
     if (edge.some((e) => e.length > MAX_ROUND)) throw new Error('a mesh point has too many neighbours for the GPU solver');
     const row = Array.from({ length: n }, () => []); for (let i = 0; i < n; i++) for (let k = qp[i]; k < qp[i + 1]; k++) { row[i].push([qj[k], k]); row[qj[k]].push([i, k]); }
     const members = Array.from({ length: nPatch }, () => []); for (let i = 0; i < n; i++) if (patch[i] !== 255) members[patch[i]].push(i);
+    const shares = Array.from({ length: qj.length }, () => []); for (let f = 0; f < nFold; f++) [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]].forEach(([a, b], k) => shares[fs[6 * f + k]].push([f, fw[4 * f + a] * fw[4 * f + b]]));
     const ints = [], put = (list) => { const at = ints.length; for (const v of list) ints.push(v); return at; }, starts = (rows) => { let s = 0; return put([0, ...rows.map((r) => (s += r.length))]); };
-    const at = this.at = { tri: put(ti), roundStart: starts(round), round: put(round.flat(2)), edgeStart: starts(edge), edge: put(edge.flat()), rowStart: starts(row), row: put(row.flat().map((e) => e[0])), memberStart: starts(members), member: put(members.flat()), patch: put(patch) };
-    this.rowFrom = row.flat().map((e) => e[1]); this.nE = edge.reduce((s, e) => s + e.length, 0);
+    const at = this.at = { tri: put(ti), roundStart: starts(round), round: put(round.flat(2)), edgeStart: starts(edge), edge: put(edge.flat()), rowStart: starts(row), row: put(row.flat().map((e) => e[0])), rowPair: put(row.flat().map((e) => e[1])), shareStart: starts(shares), share: put(shares.flat().map((e) => e[0])), foldPoint: put(fp), memberStart: starts(members), member: put(members.flat()), patch: put(patch) };
+    this.shareOf = shares.flat().map((e) => e[1]); this.nE = edge.reduce((s, e) => s + e.length, 0);
     this.segments = ['X', 'VEL', 'DV', 'GRIP', 'NRM', 'B', 'DX', 'R', 'Z', 'P', 'S', 'W', 'LOAD', 'A0', 'A1', 'M0', 'M1'];
     const usage = GPUBufferUsage, buf = (size, use) => device.createBuffer({ size: Math.max(16, Math.ceil(size / 16) * 16), usage: use });
     this.V = buf(16 * (this.segments.length * n + 2 * nPatch), usage.STORAGE | usage.COPY_DST | usage.COPY_SRC);
     this.E = buf(48 * this.nE, usage.STORAGE); this.I = buf(4 * ints.length, usage.STORAGE | usage.COPY_DST); device.queue.writeBuffer(this.I, 0, Uint32Array.from(ints));
-    this.F = buf(4 * (12 * nt + this.rowFrom.length + n), usage.STORAGE | usage.COPY_DST); at.rowV = 12 * nt; at.rowD = at.rowV + this.rowFrom.length;
+    // F: numbers per triangle, then per pair of points, per share of a fold in a pair, and per fold. G: Q, made afresh every substep
+    at.pair = 12 * nt; at.shareOf = at.pair + qj.length; at.foldWeight = at.shareOf + 6 * nFold; at.foldK = at.foldWeight + 4 * nFold; this.nF = at.foldK + nFold; this.F = buf(4 * this.nF, usage.STORAGE | usage.COPY_DST);
+    at.rowV = 0; at.rowD = 2 * qj.length; at.foldMore = at.rowD + n; at.folds = nFold; this.G = buf(4 * (at.foldMore + nFold), usage.STORAGE);
     const field = this.collider ? this.collider.field : new Float32Array(4); this.D = buf(field.byteLength, usage.STORAGE | usage.COPY_DST); device.queue.writeBuffer(this.D, 0, field);
     this.groups = Math.ceil(n / GROUP); this.T = buf(4 * (16 + 2 * this.groups), usage.STORAGE | usage.COPY_DST | usage.COPY_SRC);
     this.C = buf(4 * 9 * nPatch * nPatch, usage.STORAGE | usage.COPY_DST); this.U = buf(96, usage.UNIFORM | usage.COPY_DST);
@@ -61,10 +65,9 @@ export class GpuCloth {
   }
   /* call after applyMaterials(cloth, …) */
   setMaterials() {
-    const { c, device } = this, F = new Float32Array(12 * c.nt + this.rowFrom.length + c.n);
+    const { c, device, at } = this, F = new Float32Array(this.nF);
     for (let q = 0; q < c.nt; q++) F.set([c.tD[4 * q], c.tD[4 * q + 1], c.tD[4 * q + 2], c.tD[4 * q + 3], c.tK[3 * q], c.tK[3 * q + 1], c.tK[3 * q + 2], c.tSet[2 * q], c.tSet[2 * q + 1], c.tc[2 * q], c.tc[2 * q + 1], 0], 12 * q);
-    this.rowFrom.forEach((k, e) => { F[this.at.rowV + e] = c.qv[k]; }); for (let i = 0; i < c.n; i++) F[this.at.rowD + i] = c.qd[i];
-    device.queue.writeBuffer(this.F, 0, F);
+    F.set(c.qv0, at.pair); F.set(this.shareOf, at.shareOf); F.set(c.fw, at.foldWeight); F.set(c.fk, at.foldK); device.queue.writeBuffer(this.F, 0, F);
   }
 
   reset(x = this.c.x0) {
@@ -105,12 +108,12 @@ export class GpuCloth {
     const { device, c, collider: col } = this, { n, nPatch } = c, h = dt / substeps, u = new ArrayBuffer(96), f = new Float32Array(u), i = new Uint32Array(u);
     f.set([...this.gravity, h, 1 / h, 1 + this.damping * h, CONTACT.k, CONTACT.give, CONTACT.deepest, col ? 1 / col.cell : 1, col ? col.skin : 0, col ? 1 : 0, ...(col ? col.origin : [0, 0, 0]), CONTACT.near]); i.set([...(col ? col.dims : [2, 2, 2]), n, nPatch, this.groups, 0, 0], 16);
     device.queue.writeBuffer(this.U, 0, u); this.steer(h, dt);
-    const enc = device.createCommandEncoder(), pass = enc.beginComputePass(), P = this.pipe, points = this.groups, patches = Math.ceil(nPatch / 8);
+    const enc = device.createCommandEncoder(), pass = enc.beginComputePass(), P = this.pipe, points = this.groups, patches = Math.ceil(nPatch / 8), folds = Math.max(1, Math.ceil(c.nFold / GROUP));
     const run = (name, groups = points) => { pass.setPipeline(P[name]); pass.dispatchWorkgroups(groups); };
     const guess = (first) => { run('gather', patches); run('spread', patches); run('precondition'); run('multiply'); run(first ? 'open' : 'reduce', 1); };
     const solve = (count) => { run('multiplyDX'); run('residual'); guess(true); for (let k = 0; k < count; k++) { run('advance'); if (k < count - 1) guess(false); } };
     pass.setBindGroup(0, this.bind); const half = col ? Math.ceil(this.iterations / 2) : this.iterations;
-    for (let s = 0; s < substeps; s++) { run('assemble'); solve(half); if (col && this.iterations > half) { run('again'); solve(this.iterations - half); } run('finish'); }
+    for (let s = 0; s < substeps; s++) { run('folds', folds); run('refold'); run('assemble'); solve(half); if (col && this.iterations > half) { run('again'); solve(this.iterations - half); } run('finish'); }
     pass.end();
     const back = this.back[this.turn]; this.turn ^= 1; enc.copyBufferToBuffer(this.V, 0, back, 0, 32 * n); device.queue.submit([enc.finish()]);
     await back.mapAsync(GPUMapMode.READ); const d = new Float32Array(back.getMappedRange()), { x, v } = this;
@@ -122,23 +125,24 @@ export class GpuCloth {
     const { device, at, segments } = this, { n, nPatch } = this.c, consts = [...segments.map((s, k) => `const ${s} = ${k * n}u;`), `const CC = ${segments.length * n}u;`, `const YY = ${segments.length * n + nPatch}u;`, ...Object.entries(at).map(([k, v]) => `const at_${k} = ${v}u;`)].join('\n');
     const module = device.createShaderModule({ code: consts + WGSL }), info = await module.getCompilationInfo?.(), bad = (info?.messages ?? []).filter((m) => m.type === 'error'); if (bad.length) throw new Error('shader: ' + bad.map((m) => `${m.lineNum}: ${m.message}`).join('; '));
     const S = GPUShaderStage.COMPUTE, entry = (binding, type) => ({ binding, visibility: S, buffer: { type } });
-    const layout = device.createBindGroupLayout({ entries: [entry(0, 'uniform'), entry(1, 'storage'), entry(2, 'storage'), entry(3, 'read-only-storage'), entry(4, 'read-only-storage'), entry(5, 'read-only-storage'), entry(6, 'storage'), entry(7, 'read-only-storage')] });
-    const whole = device.createPipelineLayout({ bindGroupLayouts: [layout] }), names = ['assemble', 'again', 'multiplyDX', 'residual', 'gather', 'spread', 'precondition', 'multiply', 'open', 'reduce', 'advance', 'finish'];
+    const layout = device.createBindGroupLayout({ entries: [entry(0, 'uniform'), entry(1, 'storage'), entry(2, 'storage'), entry(3, 'read-only-storage'), entry(4, 'read-only-storage'), entry(5, 'read-only-storage'), entry(6, 'storage'), entry(7, 'read-only-storage'), entry(8, 'storage')] });
+    const whole = device.createPipelineLayout({ bindGroupLayouts: [layout] }), names = ['folds', 'refold', 'assemble', 'again', 'multiplyDX', 'residual', 'gather', 'spread', 'precondition', 'multiply', 'open', 'reduce', 'advance', 'finish'];
     const made = await Promise.all(names.map((entryPoint) => device.createComputePipelineAsync({ layout: whole, compute: { module, entryPoint } }))); this.pipe = Object.fromEntries(names.map((k, q) => [k, made[q]]));
-    this.bind = device.createBindGroup({ layout, entries: [this.U, this.V, this.E, this.I, this.F, this.D, this.T, this.C].map((buffer, binding) => ({ binding, resource: { buffer } })) });
+    this.bind = device.createBindGroup({ layout, entries: [this.U, this.V, this.E, this.I, this.F, this.D, this.T, this.C, this.G].map((buffer, binding) => ({ binding, resource: { buffer } })) });
   }
 
   strain(out) { return strainOf(this.c, this.x, out); }
   tension(out) { return tensionOf(this.c, this.x, out); }
   speed() { let m = 0; const { v } = this; for (let a = 0; a < v.length; a += 3) m = Math.max(m, v[a] * v[a] + v[a + 1] * v[a + 1] + v[a + 2] * v[a + 2]); return Math.sqrt(m); }
-  destroy() { for (const b of [this.V, this.E, this.I, this.F, this.D, this.T, this.C, this.U, ...this.back]) b.destroy(); }
+  destroy() { for (const b of [this.V, this.E, this.I, this.F, this.D, this.T, this.C, this.G, this.U, ...this.back]) b.destroy(); }
 }
 
-/* Three short scenes run by both solvers, each solved fully so that rounding is all that can differ. Between them every
+/* Four short scenes run by both solvers, each solved fully so that rounding is all that can differ. Between them every
    force decides the outcome somewhere:
      a woven, half of it held, sticking out             bending, gravity
      a woven sewn to a knit, on the bias, weighted      warp, weft and shear, read as stretch; the seam
      a knit laid along a sloping cylinder, let go       the body, friction, air
+     a knit, half of it held, folded back on itself      what sharp folds add to bending
    Returns the largest disagreement: of places, as a share of how far the cloth moved; of stretch, as a share of the most
    there is. This solver is 0.13 % out, from its 32-bit numbers; a force a fifth out shows as 5 % or more (the table is
    in tools/draper/SIM-PLAN.md). */
@@ -147,8 +151,9 @@ export async function checkGpu(materials) {
   const out = () => buildCloth({ pieces: [{ mesh, material: materials[0], place: (x, y) => [x, 0, y], held: (i, x, y) => y < side / 2 + 1e-4 }] });
   const sewn = () => buildCloth({ pieces: [{ mesh, material: materials[0], grain: Math.PI / 4, place: (x, y) => [x, -y, 0], held: (i, x, y) => y < 1e-9 }, { mesh, material: materials[1], grain: Math.PI / 4, place: (x, y) => [x, -y - side, 0], addMass: (i, x, y) => (y > side - 1e-9 ? 0.1 / 11 : 0) }], seams: [{ a: { piece: 0, ids: mesh.sides[2].slice() }, b: { piece: 1, ids: mesh.sides[0].slice().reverse() } }] });
   const laid = () => buildCloth({ pieces: [{ mesh, material: materials[1], place: (x, y) => { const R = r + body.skin, a = (y - side / 2) / R; return [x - 0.16, R * Math.cos(a), R * Math.sin(a)]; } }] });
+  const folded = () => buildCloth({ pieces: [{ mesh, material: materials[1], held: (i, x, y) => y < side / 2 + 1e-4, place: (x, y) => { const R = 0.006, s = Math.max(0, y - side / 2), a = Math.min(s / R, 2.6), on = s - a * R; return [x, R * (1 - Math.cos(a)) + on * Math.sin(a), Math.min(y, side / 2) + R * Math.sin(a) + on * Math.cos(a)]; } }] });
   let worst = 0; const each = [];
-  for (const [name, build, frames, opt] of [['sticking out', out, 14, { damping: 6 }], ['on the bias, weighted', sewn, 8, { damping: 6 }], ['sliding', laid, 14, { damping: 1, collider: body, gravity: [9.81 * Math.sin(slope), -9.81 * Math.cos(slope), 0] }]]) {
+  for (const [name, build, frames, opt] of [['sticking out', out, 14, { damping: 6 }], ['on the bias, weighted', sewn, 8, { damping: 6 }], ['sliding', laid, 14, { damping: 1, collider: body, gravity: [9.81 * Math.sin(slope), -9.81 * Math.cos(slope), 0] }], ['folded back', folded, 4, { damping: 4, gravity: [0, 0, 0] }]]) {
     const a = new CpuCloth(build(), { iterations: 60, ...opt }), b = await GpuCloth.create(build(), { iterations: 60, ...opt });
     for (let k = 0; k < frames; k++) { a.step(1 / 60, 2); await b.step(1 / 60, 2); }
     let apart = 0, moved = 0; for (let i = 0; i < a.x.length; i++) { const d = Math.abs(a.x[i] - b.x[i]); apart = Math.max(apart, d === d ? d : Infinity); moved = Math.max(moved, Math.abs(a.x[i] - a.c.x0[i])); }
@@ -169,6 +174,7 @@ struct Settings { gravity: vec3f, h: f32, ih: f32, drag: f32, K: f32, give: f32,
 @group(0) @binding(5) var<storage, read> D: array<vec4f>;
 @group(0) @binding(6) var<storage, read_write> T: array<f32>;
 @group(0) @binding(7) var<storage, read> C: array<f32>;
+@group(0) @binding(8) var<storage, read_write> G: array<f32>;
 var<workgroup> part: array<vec2f, ${GROUP}>;
 
 /* distance to the body and the way out of it: collider.js, distance() */
@@ -198,12 +204,28 @@ fn contact(i: u32, solved: bool) {
   V[M0 + i] = vec4f(A, Bb, Cc, d0.x * d1.y - d0.z * d0.z) * k; V[M1 + i] = vec4f(d0.y * d0.z - d0.x * d1.x, d0.x * d0.w - d0.y * d0.y, 0.0, 0.0) * k;
 }
 
+/* Q for the cloth as it is folded: refold() of model.js. First what each fold adds, then every row with that in it; the rows
+   sum to zero, which gives a point's own number */
+@compute @workgroup_size(${GROUP}) fn folds(@builtin(global_invocation_id) id: vec3u) {
+  let f = id.x; if (f >= at_folds) { return; } let first = V[X + I[at_foldPoint + 4u * f]].xyz; var b = vec3f(0.0);
+  for (var k = 1u; k < 4u; k++) { b += F[at_foldWeight + 4u * f + k] * (V[X + I[at_foldPoint + 4u * f + k]].xyz - first); }
+  G[at_foldMore + f] = F[at_foldK + f] * dot(b, b);
+}
+@compute @workgroup_size(${GROUP}) fn refold(@builtin(global_invocation_id) id: vec3u) {
+  let i = id.x; if (i >= U.n) { return; } var own = 0.0;
+  for (var k = I[at_rowStart + i]; k < I[at_rowStart + i + 1u]; k++) {
+    let q = I[at_rowPair + k]; var s = F[at_pair + q]; for (var e = I[at_shareStart + q]; e < I[at_shareStart + q + 1u]; e++) { s += F[at_shareOf + e] * G[at_foldMore + I[at_share + e]]; }
+    G[at_rowV + k] = s; own -= s;
+  }
+  G[at_rowD + i] = own;
+}
+
 /* forces and stiffness at p: linear() and triangles() of cpu.js, gathered point by point */
 @compute @workgroup_size(${GROUP}) fn assemble(@builtin(global_invocation_id) id: vec3u) {
   let i = id.x; if (i >= U.n) { return; }
   let xi = V[X + i]; let vel = V[VEL + i]; let m = vel.w; let md = m * U.drag * U.ih * U.ih;
   if (xi.w == 0.0) { V[DX + i] = vec4f(0.0); V[R + i] = vec4f(0.0); V[Z + i] = vec4f(0.0); V[P + i] = vec4f(0.0); V[S + i] = vec4f(0.0); return; }
-  var f = vec3f(0.0); let own = md + F[at_rowD + i]; var d0 = vec4f(own, 0.0, 0.0, own); var d1 = vec2f(0.0, own); var block: array<mat3x3f, ${MAX_ROUND}>;
+  var f = vec3f(0.0); let own = md + G[at_rowD + i]; var d0 = vec4f(own, 0.0, 0.0, own); var d1 = vec2f(0.0, own); var block: array<mat3x3f, ${MAX_ROUND}>;
   let e0 = I[at_edgeStart + i]; let ne = I[at_edgeStart + i + 1u] - e0; for (var k = 0u; k < ne; k++) { block[k] = mat3x3f(vec3f(0.0), vec3f(0.0), vec3f(0.0)); }
   for (var r = I[at_roundStart + i]; r < I[at_roundStart + i + 1u]; r++) {
     let q = I[at_round + 4u * r]; let k = I[at_round + 4u * r + 1u]; let o = 12u * q;
@@ -223,7 +245,7 @@ fn contact(i: u32, solved: bool) {
     }
   }
   for (var k = 0u; k < ne; k++) { let e = 3u * (e0 + k); E[e] = vec4f(block[k][0], 0.0); E[e + 1u] = vec4f(block[k][1], 0.0); E[e + 2u] = vec4f(block[k][2], 0.0); }
-  for (var k = I[at_rowStart + i]; k < I[at_rowStart + i + 1u]; k++) { f -= F[at_rowV + k] * (V[X + I[at_row + k]].xyz - xi.xyz); }
+  for (var k = I[at_rowStart + i]; k < I[at_rowStart + i + 1u]; k++) { f -= G[at_rowV + k] * (V[X + I[at_row + k]].xyz - xi.xyz); }
   V[A0 + i] = d0; V[A1 + i] = vec4f(d1, 0.0, md); V[DX + i] = vec4f(U.h * vel.xyz, 0.0); V[NRM + i] = bodyAt(xi.xyz);
   V[B + i] = vec4f(m * (vel.xyz * U.ih + U.gravity) + V[LOAD + i].xyz + f, V[B + i].w); contact(i, false);
 }
@@ -232,7 +254,7 @@ fn contact(i: u32, solved: bool) {
 fn product(i: u32, seg: u32) -> vec3f {
   let z = V[seg + i].xyz; var y = V[A1 + i].w * z; let e0 = I[at_edgeStart + i]; let ne = I[at_edgeStart + i + 1u] - e0;
   for (var k = 0u; k < ne; k++) { let d = V[seg + I[at_edge + e0 + k]].xyz - z; let e = 3u * (e0 + k); y += E[e].xyz * d.x + E[e + 1u].xyz * d.y + E[e + 2u].xyz * d.z; }
-  for (var k = I[at_rowStart + i]; k < I[at_rowStart + i + 1u]; k++) { y += F[at_rowV + k] * (V[seg + I[at_row + k]].xyz - z); }
+  for (var k = I[at_rowStart + i]; k < I[at_rowStart + i + 1u]; k++) { y += G[at_rowV + k] * (V[seg + I[at_row + k]].xyz - z); }
   if (V[B + i].w > 0.0) { let kt = V[DX + i].w; let nrm = V[NRM + i].xyz; y += kt * z + (U.K - kt) * dot(nrm, z) * nrm; }
   return y;
 }
