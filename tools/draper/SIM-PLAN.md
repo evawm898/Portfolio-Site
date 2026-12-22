@@ -103,6 +103,9 @@ Stretch, recovery and bending length came within 0.3 % on all six.
 Two layouts, because one cannot show both things asked for. Sewn end to end, the two sides are in series and must carry the
 same load, so the map shows who stretches. Sewn side by side they share the load, and the woven takes 1.7 times as much.
 
+These are the JavaScript solver's. WebGPU gives 4.81 % and 0.164 % across the top. Friction lets the cloth rest anywhere in
+a small range, and JavaScript moves about as far when given forty iterations instead of ten (4.63 %).
+
 ### Speed
 
 1 m² of cloth, half woven, half knit, dropped over a 30 cm cylinder. Two substeps of ten iterations a frame.
