@@ -1,0 +1,375 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Needle and yarn: animation proposal — Field Notes No. 10 (working sheet)</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../tokens.css">
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: var(--color-ground); color: var(--color-ink-2); font-family: var(--type-mono); font-size: 14px; line-height: 1.6; }
+  main { max-width: 1160px; margin: 0 auto; padding: 32px 20px 80px; }
+  h1, h2, h3 { font-family: var(--type-serif); color: var(--color-ink); font-weight: 500; line-height: 1.2; }
+  h1 { font-size: 34px; margin: 8px 0 6px; }
+  h2 { font-size: 26px; margin: 56px 0 10px; padding-top: 18px; border-top: 1px solid var(--color-line); }
+  h3 { font-size: 19px; margin: 32px 0 8px; }
+  p, li { max-width: 78ch; }
+  a { color: var(--color-petrol); }
+  b, strong { color: var(--color-ink); font-weight: 500; }
+  .eyebrow { color: var(--color-petrol); letter-spacing: 0.1em; text-transform: uppercase; font-size: 12px; }
+  .n { color: var(--color-seafoam); margin-right: 10px; }
+  .dim { color: var(--color-dim); }
+  .box { border: 1px solid var(--color-line-strong); background: var(--color-raised); padding: 14px 18px; margin: 18px 0; }
+  .box--decide { border-color: var(--color-deep); }
+  .toc { columns: 2; column-gap: 32px; padding-left: 18px; }
+  @media (max-width: 700px) { .toc { columns: 1; } }
+  /* audit */
+  .au { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 18px; margin: 14px 0; }
+  .au figure { margin: 0; background: var(--color-raised); border: 1px solid var(--color-line); }
+  .au img { display: block; width: 100%; height: auto; }
+  .au figcaption { padding: 8px 12px 10px; font-size: 12.5px; }
+  .au .meant, .au .shows { display: block; }
+  .au .meant::before { content: "meant  "; color: var(--color-petrol); }
+  .au .shows::before { content: "shows  "; color: var(--color-dim); }
+  .au .shows { color: var(--color-ink); }
+  .au h4 { margin: 0 0 4px; font-size: 12px; color: var(--color-dim); font-weight: 400; letter-spacing: 0.06em; }
+  .au--phone { grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); }
+  table { border-collapse: collapse; width: 100%; font-size: 12.5px; margin: 12px 0; }
+  th, td { text-align: left; vertical-align: top; border-bottom: 1px solid var(--color-line); padding: 7px 8px; }
+  th { color: var(--color-ink); font-weight: 500; }
+  .tw { overflow-x: auto; }
+  /* storyboards */
+  .sb-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border: 1px solid var(--color-line); margin: 18px 0 4px; }
+  .sb-pair svg { display: block; width: 100%; height: auto; }
+  .sb-pair svg + svg { border-left: 1px solid var(--color-line); }
+  .sb-one { border: 1px solid var(--color-line); margin: 18px 0 4px; }
+  .sb-one svg { display: block; width: 100%; height: auto; }
+  .sb-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+  .sb-row figure, .sb-row .sb-one { margin: 0; }
+  .sb-cap { font-size: 12.5px; color: var(--color-ink-2); margin: 6px 0 0; }
+  .sb-cap b { color: var(--color-ink); }
+  .sb-grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  @media (max-width: 900px) { .sb-grid3 { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 700px) { .sb-pair { grid-template-columns: 1fr; } .sb-pair svg + svg { border-left: 0; border-top: 1px solid var(--color-line); } .sb-grid3 { grid-template-columns: 1fr; } }
+  .tradeoffs { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 700px) { .tradeoffs { grid-template-columns: 1fr; } }
+  .tradeoffs h4 { margin: 0 0 4px; color: var(--color-ink); font-weight: 500; font-size: 13px; }
+  .tradeoffs ul { margin: 0; padding-left: 18px; }
+  .sb-missing { color: var(--color-ink); }
+  .scroll-x { overflow-x: auto; }
+  .scroll-x svg { min-width: 640px; }
+</style>
+</head>
+<body>
+<main>
+  <p class="eyebrow">Field Notes No. 10 &middot; working sheet &middot; not part of the site</p>
+  <h1>Needle and yarn: what the animations show, and three ways to fix them</h1>
+  <p>A study and proposal for every needle-and-yarn animation on <a href="../../knitting-machines.html">/knitting-machines</a>: Animation&nbsp;1 (the knit cycle) first, then 2 (four actions), 3 (hold vs transfer), 6 (transfer and rack) and the join in&nbsp;7. <b>Nothing on the live page has changed.</b> The storyboards below are still frames drawn with the page&rsquo;s own needle and its own cycle model, so whichever one is picked can be built on the same code.</p>
+
+  <div class="box box--decide">
+    <p class="eyebrow">Update, after Eva&rsquo;s first look</p>
+    <p>The storyboards below still didn&rsquo;t read. Animation&nbsp;1 now has a working <b>3D prototype</b> on its own page: <a href="knit3d.html">knit3d.html</a>. The fresh-eyes reader described the whole knit cycle from its stills, with no captions. This sheet stays as the record of the audit, the sources and the 2D attempt.</p>
+    <p class="eyebrow">Waiting on Eva (first round)</p>
+    <p><b>Which storyboard to build: A, B, C, or which parts of each.</b> My recommendation is <b>A</b> (front view beside side section, three needles, a ruler of named heights, the cam track on the same axis). Add <b>C</b>&rsquo;s wave as the bridge into Animation&nbsp;2, and <b>B</b>&rsquo;s &ldquo;crochet hook with a door&rdquo; as an optional first frame. Then carry A&rsquo;s visual language into 2, 3, 6 and&nbsp;7 as shown in <a href="#language">section&nbsp;5</a>. Three smaller rulings are listed in <a href="#decide">section&nbsp;7</a>.</p>
+  </div>
+
+  <ol class="toc">
+    <li><a href="#audit">Audit: every stage, meant vs shown</a></li>
+    <li><a href="#fresh">Fresh-eyes test of the live animations</a></li>
+    <li><a href="#sources">How others explain it</a></li>
+    <li><a href="#boards">Three storyboards for Animation&nbsp;1</a></li>
+    <li><a href="#language">One visual language for 2, 3, 6 and 7</a></li>
+    <li><a href="#retest">Fresh-eyes re-test of the storyboards</a></li>
+    <li><a href="#decide">What needs Eva&rsquo;s ruling</a></li>
+  </ol>
+
+  <!-- ============================================================ 1 AUDIT -->
+  <h2 id="audit"><span class="n">1</span>Audit: every stage, meant vs shown</h2>
+  <p>Screenshots were taken at 1280&nbsp;px with the player paused at each stage. Every stage was also shot at 390&nbsp;px; a few of those are shown at the end. For each frame, <span style="color:var(--color-petrol)">meant</span> is what it is supposed to teach and <b>shows</b> is what it actually shows. The verdicts are blunt.</p>
+
+  <h3>Animation 1 &middot; the knit cycle</h3>
+  <div class="au">
+    <figure><img src="storyboard-audit/a1-1-rest.jpg" alt="Animation 1 at rest" loading="lazy"><figcaption><h4>1 REST</h4><span class="meant">One old loop sits in the hook; the fabric hangs below.</span><span class="shows">A 27 &times; 9&nbsp;px white ring at the top of a column of stacked &ldquo;cups&rdquo; at the apex of a tilted V. The hook is about 33&nbsp;px across. Nothing says the column is knitted fabric.</span></figcaption></figure>
+    <figure><img src="storyboard-audit/a1-2a-clearing.jpg" alt="Animation 1 clearing" loading="lazy"><figcaption><h4>2 CLEARING (rising)</h4><span class="meant">The cam pushes the needle up; the old loop slides down the stem and flips the latch open.</span><span class="shows">The needle slides up a 40&deg; bed through a ring that stays put. The latch is a hairline. Nothing shows the loop acting on it.</span></figcaption></figure>
+    <figure><img src="storyboard-audit/a1-2b-clearing-top.jpg" alt="Animation 1 at clearing height" loading="lazy"><figcaption><h4>2 CLEARING (top)</h4><span class="meant">The needle is at clearing height and the loop is below the latch.</span><span class="shows">This one reads: the latch is visibly open with the loop under it. But the needle&rsquo;s tail runs off the panel, and the butt square covers the &ldquo;front bed&rdquo; label.</span></figcaption></figure>
+    <figure><img src="storyboard-audit/a1-3-feeding.jpg" alt="Animation 1 yarn feeding" loading="lazy"><figcaption><h4>3 FEEDING</h4><span class="meant">The carrier lays new yarn into the open hook.</span><span class="shows">A 9&nbsp;px purple dot in the hook with a dashed line up to a funnel. In section the yarn runs straight out of the page, so a first-time viewer sees a dot, not a strand. The carrier&rsquo;s motion along the bed is invisible.</span></figcaption></figure>
+    <figure><img src="storyboard-audit/a1-4-latch-closing.jpg" alt="Animation 1 latch closing" loading="lazy"><figcaption><h4>4 LATCH CLOSING</h4><span class="meant">On the way down, the old loop pushes the latch shut and traps the new yarn.</span><span class="shows">The latch still hangs wide open and the loop sits 20&nbsp;px below it, untouched. Fresh eyes: &ldquo;the picture shows the latch open and nothing touching it.&rdquo;</span></figcaption></figure>
+    <figure><img src="storyboard-audit/a1-5-knockover.jpg" alt="Animation 1 knock-over" loading="lazy"><figcaption><h4>5 KNOCK-OVER</h4><span class="meant">The old loop slides over the shut latch and off the hook.</span><span class="shows">Hook, old loop, new yarn and two labels all sit in about 30&nbsp;px; &ldquo;knock-over line&rdquo; and &ldquo;new yarn&rdquo; print on top of each other. The key moment of the whole page can&rsquo;t be read.</span></figcaption></figure>
+    <figure><img src="storyboard-audit/a1-6a-stitch.jpg" alt="Animation 1 stitch formation" loading="lazy"><figcaption><h4>6 STITCH FORMATION</h4><span class="meant">The new yarn is drawn down through the old loop, which sets its length.</span><span class="shows">The clearest frame: a dashed purple loop pulled down through the white ring. Still small, and the &ldquo;new yarn&rdquo; label sits on the hook.</span></figcaption></figure>
+    <figure><img src="storyboard-audit/a1-6b-takedown.jpg" alt="Animation 1 take-down" loading="lazy"><figcaption><h4>6 TAKE-DOWN (end)</h4><span class="meant">The fabric moves down one course, and the new loop becomes the next old loop.</span><span class="shows">The column shifts down; the purple disappears and a white ring labelled &ldquo;old loop&rdquo; appears in the hook. The hand-off from new to old is never drawn. Fresh eyes: &ldquo;nothing shows the purple turning white.&rdquo;</span></figcaption></figure>
+    <figure><img src="storyboard-audit/a1-x-takedown-off.jpg" alt="Animation 1 with take-down off" loading="lazy"><figcaption><h4>TAKE-DOWN OFF</h4><span class="meant">With no take-down, the loop rides up and no stitch forms.</span><span class="shows">This reads well, and fresh eyes got it. The label is cut off: &ldquo;old loop: riding u&hellip;&rdquo;.</span></figcaption></figure>
+  </div>
+  <p><b>Around the drawing:</b></p>
+  <ul>
+    <li>The cam track is a separate panel to the right, and on a phone it sits a screen below, so needle and cam are never watched together.</li>
+    <li>The stitch-length swatch never changes as the cycle runs, so the motion never connects to the fabric it makes.</li>
+    <li>The 40&deg; tilt, the grey arc on the stem (the transfer spring) and the column of rings are never named.</li>
+    <li>Stages 2 and 6 each span two different-looking frames under one label.</li>
+  </ul>
+
+  <h3>Animation 2 &middot; knit, tuck, miss, transfer</h3>
+  <div class="au">
+    <figure><img src="storyboard-audit/a2-1.jpg" alt="Animation 2 start" loading="lazy"><figcaption><h4>START</h4><span class="meant">Four needles, each set to an action, wait for the carrier.</span><span class="shows">Four hooks about 15&nbsp;px tall sit on a bar. An unlabelled upside-down needle hangs from the top edge; fresh eyes took it for a stray hook.</span></figcaption></figure>
+    <figure><img src="storyboard-audit/a2-2.jpg" alt="Animation 2 knit" loading="lazy"><figcaption><h4>KNIT FED</h4><span class="meant">The knit needle rises to clearing height and takes the yarn.</span><span class="shows">Reads: one needle up, yarn into its hook.</span></figcaption></figure>
+    <figure><img src="storyboard-audit/a2-3.jpg" alt="Animation 2 tuck" loading="lazy"><figcaption><h4>TUCK RISING</h4><span class="meant">The tuck needle rises only part-way, lower than knit.</span><span class="shows">Knit and tuck are never up at the same time and there is no height scale, so &ldquo;lower&rdquo; can&rsquo;t be seen. At knit, the old and new loops are one mixed ellipse.</span></figcaption></figure>
+    <figure><img src="storyboard-audit/a2-4.jpg" alt="Animation 2 miss" loading="lazy"><figcaption><h4>MISS</h4><span class="meant">The miss needle stays down and the yarn floats behind it.</span><span class="shows">The yarn climbs straight up to the carrier right at the miss hook, so miss looks fed. &ldquo;Behind&rdquo; is never drawn; nothing is occluded.</span></figcaption></figure>
+    <figure><img src="storyboard-audit/a2-5.jpg" alt="Animation 2 transfer" loading="lazy"><figcaption><h4>TRANSFER</h4><span class="meant">The needle rises to transfer height and hands its loop to the back needle.</span><span class="shows">The loop stays at the bottom of the stem while the carrier sits beside the hook as if feeding it. The hand-over happens between frames.</span></figcaption></figure>
+    <figure><img src="storyboard-audit/a2-6.jpg" alt="Animation 2 end" loading="lazy"><figcaption><h4>END OF PASS</h4><span class="meant">Four different results.</span><span class="shows">The needles end up looking the same; only the small icons under the bed differ. At 390&nbsp;px a third of the drawing is off-screen to the right.</span></figcaption></figure>
+  </div>
+
+  <h3>Animation 3 &middot; hold vs transfer</h3>
+  <div class="au">
+    <figure><img src="storyboard-audit/a3-hold-3.jpg" alt="Animation 3 hold" loading="lazy"><figcaption><h4>HOLD, PASS 3</h4><span class="meant">Needles 1&ndash;4 hold their loops while 5&ndash;8 knit, and a wedge grows.</span><span class="shows">The wedge reads. But the held needles are plum, the colour that means &ldquo;new yarn&rdquo; one screen earlier. No yarn joins the carrier to the new rows. The carrier creeps right and vanishes instead of going back and forth. Numbers 5&ndash;8, the active ones, are dimmer.</span></figcaption></figure>
+    <figure><img src="storyboard-audit/a3-xfer-0.jpg" alt="Animation 3 transfer start" loading="lazy"><figcaption><h4>TRANSFER 0</h4><span class="meant">Eight wales on eight front needles.</span><span class="shows">The fabric floats, detached, below needles that hold no loops.</span></figcaption></figure>
+    <figure><img src="storyboard-audit/a3-xfer-1.jpg" alt="Animation 3 transfer step 1" loading="lazy"><figcaption><h4>TRANSFER 1</h4><span class="meant">Needle 4 hands its loop up to the back bed.</span><span class="shows">A plum ring floats in mid-air between the beds, held by no needle.</span></figcaption></figure>
+    <figure><img src="storyboard-audit/a3-xfer-3.jpg" alt="Animation 3 transfer step 3" loading="lazy"><figcaption><h4>TRANSFER 3</h4><span class="meant">The loop lands on needle 5, which now holds two.</span><span class="shows">A plum ring above needle 5 and a grey ring on it. &ldquo;Two loops&rdquo; doesn&rsquo;t read.</span></figcaption></figure>
+    <figure><img src="storyboard-audit/a3-xfer-4.jpg" alt="Animation 3 transfer step 4" loading="lazy"><figcaption><h4>TRANSFER 4</h4><span class="meant">The next row knits, and the fabric is one wale narrower.</span><span class="shows">An unexplained diagonal stroke from wale 4 to wale 5. The new row is indigo dotted: a third colour for &ldquo;new&rdquo;.</span></figcaption></figure>
+  </div>
+
+  <h3>Animation 6 &middot; transfer, rack, transfer back</h3>
+  <div class="au">
+    <figure><img src="storyboard-audit/a6-1.jpg" alt="Animation 6 step 1" loading="lazy"><figcaption><h4>1 FRONT RISES</h4><span class="meant">The front needle rises to transfer height and its loop spreads over the spring.</span><span class="shows">A plum ring at the crossing of two needles. Plum here means an <em>old</em> loop that is moving. The letter &ldquo;B&rdquo; is never explained.</span></figcaption></figure>
+    <figure><img src="storyboard-audit/a6-2.jpg" alt="Animation 6 step 2" loading="lazy"><figcaption><h4>2 BACK ENTERS</h4><span class="meant">The back needle enters the spread loop.</span><span class="shows">The two needles cross in a tangle at the apex. Entry can&rsquo;t be seen.</span></figcaption></figure>
+    <figure><img src="storyboard-audit/a6-4.jpg" alt="Animation 6 rack" loading="lazy"><figcaption><h4>4 RACK</h4><span class="meant">The back bed shifts one needle sideways.</span><span class="shows">A section can&rsquo;t show sideways motion, so there is only a floating arrow. In the top view a half-done rack reads as misalignment.</span></figcaption></figure>
+    <figure><img src="storyboard-audit/a6-5b.jpg" alt="Animation 6 transfer back" loading="lazy"><figcaption><h4>5 TRANSFER BACK</h4><span class="meant">The loop goes back down onto the next front needle.</span><span class="shows">The back needle is still higher after the caption says the loop is on the front.</span></figcaption></figure>
+    <figure><img src="storyboard-audit/a6-6.jpg" alt="Animation 6 fully fashioned" loading="lazy"><figcaption><h4>FULLY FASHIONED</h4><span class="meant">The same move at the edge, row after row.</span><span class="shows">&ldquo;)&rdquo; marks are unexplained. The move was shown mid-bed (4&nbsp;&rarr;&nbsp;5), but the fabric steps in at the right edge.</span></figcaption></figure>
+  </div>
+
+  <h3>Animation 7 &middot; the join</h3>
+  <div class="au">
+    <figure><img src="storyboard-audit/a7-4bed-2-join.jpg" alt="Animation 7 join" loading="lazy"><figcaption><h4>JOIN</h4><span class="meant">The sleeve loops move sideways by way of the upper beds.</span><span class="shows">A few tiny tokens appear on the upper beds. The caption says the move happens; the drawing doesn&rsquo;t show it. There are no needles and no yarn.</span></figcaption></figure>
+    <figure><img src="storyboard-audit/a7-4bed-3-merge.jpg" alt="Animation 7 merge" loading="lazy"><figcaption><h4>MERGE</h4><span class="meant">Three rings become one.</span><span class="shows">&ldquo;one tube: the yoke&rdquo; prints over &ldquo;A &middot; body&rdquo;, so fresh eyes read &ldquo;one tAbe:bdy yoke&rdquo;.</span></figcaption></figure>
+    <figure><img src="storyboard-audit/a7-2bed-3-merge.jpg" alt="Animation 7 two-bed merge" loading="lazy"><figcaption><h4>2-BED MERGE</h4><span class="meant">The same join, in half gauge.</span><span class="shows">The same label collision. The solid and dotted needle circles are too small to tell apart.</span></figcaption></figure>
+  </div>
+
+  <h3>At 390 px</h3>
+  <div class="au au--phone">
+    <figure><img src="storyboard-audit/phone-a1-3-feeding.jpg" alt="Animation 1 on a phone" loading="lazy"><figcaption><span class="shows">The needle and bed are clipped at the left edge; the cam track is a screen below.</span></figcaption></figure>
+    <figure><img src="storyboard-audit/phone-a1-5-knockover.jpg" alt="Animation 1 knock-over on a phone" loading="lazy"><figcaption><span class="shows">The same label collision. The &uarr;&nbsp;TOP button covers the slider text.</span></figcaption></figure>
+    <figure><img src="storyboard-audit/phone-a2-3.jpg" alt="Animation 2 on a phone" loading="lazy"><figcaption><span class="shows">35% of the drawing is off-screen; labels are 8.6&nbsp;px.</span></figcaption></figure>
+    <figure><img src="storyboard-audit/phone-a6-2.jpg" alt="Animation 6 on a phone" loading="lazy"><figcaption><span class="shows">The synced top view is off-screen; text is 7.3&nbsp;px.</span></figcaption></figure>
+  </div>
+
+  <h3>Root causes</h3>
+  <ol>
+    <li><b>Scale.</b> At 1280&nbsp;px the action happens in about 30&nbsp;px: the hook is about 33&nbsp;px across, the old loop is a 27&nbsp;&times;&nbsp;9&nbsp;px ring and the yarn is a 9&nbsp;px dot. Animations 2, 6 and 7 scroll sideways on a phone, with 35% hidden and text at 7&ndash;9&nbsp;px.</li>
+    <li><b>The view.</b> Animation 1 is a side section only. In section the yarn runs perpendicular to the page, so it can only be a dot, and a loop can only be an edge-on ellipse. <em>Loop through loop</em>, the thing to understand, cannot be seen in a section.</li>
+    <li><b>One needle.</b> With no neighbours, the yarn can never be one continuous strand, and needle loops and sinker loops never appear. The fabric becomes a stack of rings.</li>
+    <li><b>Colour means four things.</b> Plum is new yarn (1, 2), a held needle (3), a moving old loop (3, 6) and sleeve B (7). Indigo is new rows (3, 6). The new loop&rsquo;s identity is dropped at take-down.</li>
+    <li><b>Cause is hidden.</b> Latch closing and knock-over are contact events, but the drawing never shows contact. The hand-offs (knock-over, transfer, new&nbsp;&rarr;&nbsp;old) happen between frames.</li>
+    <li><b>Layout.</b> Views meant to be watched together are a panel apart, or off-screen on a phone. Five label collisions and one truncation.</li>
+  </ol>
+  <p><b>The needle component survives.</b> <code>needleMarkup()</code> is an accurate profile of a latch needle (hook, latch, spoon, rivet, spring, butt), and <code>cycleState()</code> is a sound model of heights and latch angle. The failures are the scale, the tilt and what is drawn around the needle. Every storyboard below reuses both unchanged.</p>
+
+  <!-- ============================================================ 2 FRESH EYES -->
+  <h2 id="fresh"><span class="n">2</span>Fresh-eyes test of the live animations</h2>
+  <p>A separate agent was given only the screenshots: drawings without the page captions, under neutral file names (<code>seqA-frame01.png</code>&hellip;), with no brief and no code. It was asked to describe, frame by frame, what the needle and the yarn are doing and how they relate. Each mismatch below is a finding.</p>
+  <div class="tw"><table>
+    <thead><tr><th>Moment</th><th>Meant</th><th>What the reader said</th><th>Verdict</th></tr></thead>
+    <tbody>
+      <tr><td>A1 rest</td><td>loop in the hook</td><td>&ldquo;whether the old loop is inside the hook or around the closed latch&rdquo;: unsure</td><td>partial</td></tr>
+      <tr><td>A1 clearing</td><td>needle rises out of a held loop</td><td>&ldquo;the needle rising out of a stationary loop&rdquo;</td><td>match</td></tr>
+      <tr><td>A1 feeding</td><td>new yarn into the hook</td><td>read the purple dot as yarn seen end-on: &ldquo;a guess, but a plausible one&rdquo;</td><td>match, by guessing</td></tr>
+      <tr><td>A1 latch closing</td><td>old loop pushes latch shut</td><td>&ldquo;the latch open and nothing touching it&hellip; I can&rsquo;t see what would close it&rdquo;; low confidence</td><td><b>mismatch</b></td></tr>
+      <tr><td>A1 knock-over</td><td>old loop off over the latch</td><td>&ldquo;Both are drawn in the same few pixels&rdquo;; labels overprinted</td><td><b>mismatch</b></td></tr>
+      <tr><td>A1 stitch</td><td>new drawn through old</td><td>&ldquo;the clearest frame of the set&rdquo;</td><td>match</td></tr>
+      <tr><td>A1 take-down</td><td>new loop becomes the next old loop</td><td>&ldquo;nothing shows the purple turning white&rdquo;</td><td><b>mismatch</b></td></tr>
+      <tr><td>A1 overall</td><td>the cycle</td><td>got the cycle, partly &ldquo;from prior knowledge&rdquo;; named two unidentified marks (the spring arc, a chevron)</td><td>partial</td></tr>
+      <tr><td>A2 miss</td><td>yarn floats behind</td><td>&ldquo;the vertical rise&hellip; made me briefly think MISS was being fed&rdquo;</td><td><b>mismatch</b></td></tr>
+      <tr><td>A2 transfer</td><td>loop handed to the back needle</td><td>&ldquo;the hand-off itself is never shown&rdquo;; the back needle read as a stray hook</td><td><b>mismatch</b></td></tr>
+      <tr><td>A3 hold</td><td>held needles keep their loops</td><td>the purple needles &ldquo;read as purple yarn strands&rdquo;</td><td><b>mismatch</b></td></tr>
+      <tr><td>A3 transfer</td><td>4 &rarr; back &rarr; rack &rarr; 5</td><td>&ldquo;the loop is in mid-air&hellip; no needle shown taking it&rdquo;; &ldquo;the fabric is drawn detached&rdquo;</td><td>partial</td></tr>
+      <tr><td>A6</td><td>the same move, in section and from above</td><td>followed the loop; asked what &ldquo;B&rdquo; is; mid-bed transfer vs edge decrease didn&rsquo;t correspond</td><td>partial</td></tr>
+      <tr><td>A7 join</td><td>sleeves move via the upper beds</td><td>&ldquo;no visible needles or yarn&rdquo;; garbled label</td><td>partial</td></tr>
+      <tr><td>Across all</td><td>one colour language</td><td>&ldquo;The meaning of purple changes between sequences.&rdquo;</td><td><b>mismatch</b></td></tr>
+    </tbody>
+  </table></div>
+
+  <!-- ============================================================ 3 SOURCES -->
+  <h2 id="sources"><span class="n">3</span>How others explain it</h2>
+  <p>The research pass read figures and text from the sources below. No art was copied, and nothing on this sheet is traced. Only the <em>explanatory devices</em> were recorded. &ldquo;Read&rdquo; says what was actually seen.</p>
+  <div class="tw"><table>
+    <thead><tr><th>#</th><th>Source</th><th>Read</th><th>Devices</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>D. J. Spencer, <em>Knitting Technology</em>, 3rd ed., Woodhead, 2001: Figs 3.1, 3.4, 7.5, 9.1, 9.4, 9.10&ndash;9.12, 15.4, 18.2</td><td>figures and text</td><td><b>Fig 3.4: five needles in a row stand for five moments</b>: each is at the height its butt has reached on the drawn cam, numbered to the text. The yarn is continuous. &ldquo;New yarn&rdquo; and &ldquo;old loop&rdquo; are labelled. A dashed arc traces the path of the hook. Figs 9.1/9.4: the current course <b>heavy black</b>, older loops in outline; needles lettered K/T/M. Fig 9.11: three needles on one cam at <b>clearing, tucking and miss heights</b>. Fig 15.4: transfer in V-bed section, four steps.</td></tr>
+      <tr><td>2</td><td>J. McCann et al., &ldquo;A Compiler for 3D Machine Knitting&rdquo;, <em>ACM TOG</em> 35(4), 2016 (<a href="https://homes.cs.washington.edu/~ztatlock/599z-17sp/papers/knitting-mccann-siggraph16.pdf">pdf</a>)</td><td>pp. 3&ndash;4</td><td>Six-frame strips in 3/4 view <b>paired frame for frame with a top view</b>. Old loops teal, new yarn orange. One needle. No heights named, no sinker drawn. Racking shown as top views at rack 0 and rack &minus;1.</td></tr>
+      <tr><td>3</td><td>A. Kaspar, &ldquo;Introduction to Machine Knitting&rdquo;, MIT CBA (<a href="https://akaspar.pages.cba.mit.edu/machine-knitting/">page</a>)</td><td>page and figures</td><td>One needle in 3/4 view, six frames. New yarn orange, coming out of a drawn feeder. Old loops white, fabric hanging below. Transfer as a five-frame section. A Shima cam diagram. The move &ldquo;transfer, rack, transfer back&rdquo; in steps a&ndash;d.</td></tr>
+      <tr><td>4</td><td>Knitout specification, CMU Textiles Lab (<a href="https://textiles-lab.github.io/knitout/knitout.html">page</a>)</td><td>text</td><td>Operations defined abstractly. <b>&ldquo;Miss&rdquo; means moving the carrier</b>, not a stitch. Racking is the bed offset.</td></tr>
+      <tr><td>5</td><td>V. Narayanan et al., &ldquo;Visual Knitting Machine Programming&rdquo;, <em>ACM TOG</em> 38(4), 2019 (<a href="https://people.csail.mit.edu/kuiwu/visualknit/visualknit.pdf">pdf</a>)</td><td>text</td><td>No mechanism figures; stitch-level abstraction only.</td></tr>
+      <tr><td>6</td><td>Groz-Beckert, &ldquo;Flat knitting&rdquo; brochure (<a href="https://gbf.groz-beckert.com/mm/media/en/web/pdf/Flat_knitting.pdf">pdf</a>)</td><td>pp. 9, 11</td><td>Five numbered panels in V-bed section, one needle per bed. Direction arrows; fabric and feeder each in their own colour. Transfer designs compared side by side (spring, back slot, compound).</td></tr>
+      <tr><td>7</td><td>NPTEL / IIT Delhi 116102005, knitting lecture (<a href="https://archive.nptel.ac.in/content/storage2/courses/116102005/m1-introduction/l2-knitting.htm">page</a>)</td><td>text and Fig 1.17</td><td>One needle repeated six times with up/down arrows. Old loop, neighbour loop and new yarn in three colours; yarn drawn as a shaded tube. Loops drawn as closed rings.</td></tr>
+      <tr><td>8</td><td>H. Stoll GmbH, &ldquo;Training of Manual Flat Knitting Machine&rdquo;, 2013 (<a href="https://nfc.stoll.com/faq/223788_01_train_learner_en.pdf">pdf</a>)</td><td>pp. 14, 17</td><td><b>Five needles in a row above a hatched cam</b>, numbered Home, Tuck, Raising, Yarn inserting, Knock-over. The knock-over edge is a dash-dot line. Brushes are labelled &ldquo;for opening the latches&rdquo;.</td></tr>
+      <tr><td>9</td><td>US 4,550,577 (Memminger), 1985</td><td>drawing sheets</td><td>Cam profile with the needle-head path. Positions labelled KNOCKOVER / TUCK / CLEARING / CASTING OFF.</td></tr>
+      <tr><td>10</td><td>US 2,953,914, Zeruneith, 1960 (<a href="https://patents.google.com/patent/US2953914A/en">text</a>)</td><td>text and sheet 2</td><td>Front view of five lettered transfer positions; loop dashed. The spreading flange is on the <b>delivering</b> needle.</td></tr>
+      <tr><td>11</td><td>US 6,085,554, Lonati, 2000 (<a href="https://patents.google.com/patent/US6085554A/en">text</a>)</td><td>text only</td><td>The delivering needle&rsquo;s deflector widens the loop; the receiving hook&rsquo;s point helps it enter.</td></tr>
+      <tr><td>12</td><td><em>Encyclopaedia Britannica</em>, 1893, &ldquo;Tumbler needle&rdquo;, via ClipArt ETC, Univ. of South Florida (<a href="https://etc.usf.edu/clipart/27100/27126/tumbler_need_27126.htm">image</a>)</td><td>image and caption</td><td>Four needles in a row at different heights; the yarn continuous across them.</td></tr>
+    </tbody>
+  </table></div>
+  <p class="dim">Tried but not reached: Kniterate&rsquo;s support pages (403; search snippets only, so they are not used here), Shima Seiki technical pages, and the Ray, Au and Iyer/Mammel/Sch&auml;ch textbooks. Spencer was read from a scan that looks unauthorised; it is cited by book and figure, not linked.</p>
+
+  <h3>The devices that recur</h3>
+  <ol>
+    <li><b>Numbered steps with short captions</b>: nearly every source.</li>
+    <li><b>Old loop and new yarn told apart</b> by colour or weight: orange vs white/teal (CMU, MIT); heavy black vs outline (Spencer); three colours (NPTEL).</li>
+    <li><b>A row of needles standing for successive moments</b>, with the yarn continuous across them: Spencer 3.4, Stoll, Britannica 1893, US 2,953,914.</li>
+    <li><b>Heights tied to the cam</b>, with the knock-over line as a dashed or dash-dot rule: Spencer 9.11, Stoll, US 4,550,577.</li>
+    <li><b>Two-needle V-bed section for transfer</b>: Spencer, McCann, MIT, Groz-Beckert.</li>
+    <li><b>Paired synchronised views</b> (3/4 + top): McCann only. Ghosting is rare (Spencer&rsquo;s dashed hook path). <b>No source used a crochet-hook or &ldquo;door&rdquo; analogy</b>; that would be ours.</li>
+  </ol>
+
+  <h3>Where sources disagree or simplify</h3>
+  <ul>
+    <li><b>Stage count:</b> five (Spencer 3.4 and 7.5, Stoll), six (NPTEL, McCann, MIT, this page), seven (Spencer 3.1). &ldquo;Rest&rdquo; is used inconsistently. <em>Safe:</em> any count, if each stage is a visible event.</li>
+    <li><b>What opens the latch:</b> the old loop (Spencer, NPTEL), brushes (Stoll, Spencer&rsquo;s hand machine), or a spring (Groz-Beckert&rsquo;s spring-loaded needles). <em>Safe:</em> &ldquo;the old loop pushes it&rdquo;, with a footnote that machines also use brushes or springs. <em>Misleading:</em> implying a spring on every machine.</li>
+    <li><b>When yarn is fed:</b> Spencer and Stoll feed it after clearing, as the needle starts down. Spencer warns that yarn fed before the old loop is below the latch makes a tuck or a drop. <em>Safe:</em> feeding at the top of the rise. <em>Misleading:</em> drawing it in the hook before the loop has cleared the latch.</li>
+    <li><b>Tuck height:</b> &ldquo;on the latch&rdquo; (NPTEL, Textile Learner) vs &ldquo;in the hook&rdquo; (a Kniterate snippet); Spencer describes both methods. <em>Misleading:</em> drawing tuck and knit at the same height.</li>
+    <li><b>Miss:</b> Spencer&rsquo;s miss is a slightly raised &ldquo;low-run&rdquo;; elsewhere the needle &ldquo;does not rise&rdquo;. Knitout&rsquo;s &ldquo;miss&rdquo; is a carrier move. &ldquo;Welt&rdquo; also names a fabric edge. <em>Safe:</em> &ldquo;miss = stays at rest&rdquo;, named once.</li>
+    <li><b>Knock-over:</b> Spencer has drawing-through and knock-over happen together; NPTEL splits them; McCann&rsquo;s text has the loops lifted over. <em>Misleading:</em> drawing the old loop lifted.</li>
+    <li><b>Transfer:</b> in every source read, the loop is spread on the <b>delivering</b> needle, and the receiving needle goes to about tuck height (Spencer). Spencer racks a fraction of a pitch during the transfer itself. <em>Safe:</em> whole-pitch racking to explain which needle receives.</li>
+    <li><b>Leaving out what holds the fabric down</b> (sinkers, take-down) is unsafe in every source. This page already has the &ldquo;take-down off&rdquo; control, and it is the one frame fresh eyes read best.</li>
+  </ul>
+
+  <!-- ============================================================ 4 STORYBOARDS -->
+  <h2 id="boards"><span class="n">4</span>Three storyboards for Animation 1</h2>
+  <p>All three use the same drawing rules:</p>
+  <ul>
+    <li><b>Old loop</b> is mint, solid and heavy. <b>New yarn</b> is plum and dashed. Fabric already made is thin ink. Every frame carries a legend, so neither colour is ever the only cue.</li>
+    <li>The needle is the page&rsquo;s own <code>needleMarkup()</code>, drawn upright.</li>
+    <li>Heights come from the page&rsquo;s own <code>cycleState()</code>.</li>
+    <li><b>Stitch depth is exaggerated</b> so the loop-through-loop moment has room. The real pull below the knock-over line is a few millimetres.</li>
+  </ul>
+
+  <h3>A &middot; Two windows: front view beside side section (recommended)</h3>
+  <p><b>Left, the front view:</b> three neighbouring needles, as a hand-knitter would see the fabric, so the yarn is one strand making needle loops in the hooks and sinker loops over the sinkers. The carrier is seen travelling and laying the yarn in. <b>Right, the side section:</b> the middle needle against a ruler of named heights. The ruler <em>is</em> the cam track&rsquo;s vertical axis, so the needle&rsquo;s crown, the ruler mark and the butt on the cam sit on one dotted line. Below that, the fabric swatch gains one course per cycle.</p>
+  <div class="sb-pair"><svg data-sb="A1-front" role="img" aria-label="Front view, rest: three needles, each with the old loop (mint) in its hook; fabric below."></svg><svg data-sb="A1-section" role="img" aria-label="Side section, rest: the middle needle at the rest mark on the height ruler."></svg></div>
+  <p class="sb-cap"><b>1 &middot; Rest.</b> The old loop sits in every hook. The section&rsquo;s petrol marker is at <em>rest</em> on the ruler and at the start of the cam track.</p>
+  <div class="sb-pair"><svg data-sb="A2-front" role="img" aria-label="Front view, clearing: needles up, latches open, old loops held down below the latches."></svg><svg data-sb="A2-section" role="img" aria-label="Side section, clearing: the needle at the clear mark, the old loop below the open latch."></svg></div>
+  <p class="sb-cap"><b>2 &middot; Clearing.</b> The needles rise; the old loop is held at the knock-over line, so it ends up below the open latch. Ruler: <em>clear (knit)</em>.</p>
+  <div class="sb-pair"><svg data-sb="A3-front" role="img" aria-label="Front view, feeding: the carrier passing, the new yarn (plum dashed) laid into the open hooks it has passed."></svg><svg data-sb="A3-section" role="img" aria-label="Side section, feeding: the new yarn seen end-on in the hook."></svg></div>
+  <p class="sb-cap"><b>3 &middot; Yarn feeding.</b> The carrier moves along the bed and lays the new yarn into each open hook it passes. The section shows the same yarn end-on, labelled so.</p>
+  <div class="sb-pair"><svg data-sb="A4-front" role="img" aria-label="Front view, latch closing: needles coming down, the old loop meeting the latch."></svg><svg data-sb="A4-section" role="img" aria-label="Side section, latch closing: the old loop under the latch, pushing it shut."></svg></div>
+  <p class="sb-cap"><b>4 &middot; Latch closing.</b> On the way down, the old loop reaches the latch from below and pushes it shut over the new yarn. The callout names the contact.</p>
+  <div class="sb-pair"><svg data-sb="A5-front" role="img" aria-label="Front view, knock-over: hooks just below the old loops, the new yarn still in the hooks."></svg><svg data-sb="A5-section" role="img" aria-label="Side section, knock-over: the old loop above the hook, off the needle."></svg></div>
+  <p class="sb-cap"><b>5 &middot; Knock-over.</b> The hook passes down through the old loop, so the old loop slides over the shut latch and off the end.</p>
+  <div class="sb-pair"><svg data-sb="A6-front" role="img" aria-label="Front view, stitch formation: the new yarn pulled down in a U through each old loop, its sinker loops arched over the sinkers."></svg><svg data-sb="A6-section" role="img" aria-label="Side section, stitch formation: the needle at stitch depth."></svg></div>
+  <p class="sb-cap"><b>6 &middot; Stitch formation.</b> Each needle pulls the new yarn down through its old loop to the stitch depth, the low point of the cam track. Between needles the yarn rides over the sinkers: the sinker loops.</p>
+  <div class="sb-pair"><svg data-sb="A7-front" role="img" aria-label="Front view, back at rest: the new course (plum) in the hooks, the old course (mint) one row down, interlooped."></svg><svg data-sb="A7-section" role="img" aria-label="Side section, back at rest; the swatch now has one more course, drawn plum."></svg></div>
+  <p class="sb-cap"><b>7 &middot; Take-down, back to rest.</b> The fabric is pulled down one course. The plum course now sits in the hooks and becomes the old loop of the next cycle. In the build, this hand-off is a half-second where plum fades to mint while the label moves with it. The swatch gains its plum course.</p>
+  <div class="tradeoffs">
+    <div><h4>For</h4><ul><li>Uses every must-consider device except the analogy and ghosting.</li><li>The front view shows loop through loop; the section shows latch and heights. Each view does the job the other can&rsquo;t.</li><li>The yarn is one strand, so sinker loops and the fabric&rsquo;s structure appear without extra explanation.</li><li>Ruler, cam and needle on one axis: &ldquo;the cam is the program&rdquo; becomes visible.</li></ul></div>
+    <div><h4>Against</h4><ul><li>Two panels to watch. Mitigated by a shared stage title and shared petrol markers.</li><li>The front view shows needles in profile next to loops seen face-on: a drafting cheat, needed so the hook reads as a hook. The sheet should say so in one line.</li><li>The most work of the three: a new front-view renderer and a new section layout (the needle and the model are reused).</li><li>On a phone the views stack, about one screen tall.</li></ul></div>
+  </div>
+
+  <h3>B &middot; One needle, magnified, with a ghost trail</h3>
+  <p>One needle fills the frame. The front view is all there is, plus faint ghosts of where the needle was a moment ago. The neighbours are off-frame, so the yarn still runs on at both edges. It opens on the analogy.</p>
+  <div class="sb-grid3">
+    <div class="sb-one"><svg data-sb="B0" role="img" aria-label="Analogy: a crochet hook beside a latch needle with its latch open and shut, called a door."></svg></div>
+    <div class="sb-one"><svg data-sb="B1" role="img" aria-label="One large needle at rest with the old loop in its hook."></svg></div>
+    <div class="sb-one"><svg data-sb="B2" role="img" aria-label="One large needle at clearing, with ghosts of its lower positions."></svg></div>
+    <div class="sb-one"><svg data-sb="B3" role="img" aria-label="One large needle being fed new yarn by the carrier."></svg></div>
+    <div class="sb-one"><svg data-sb="B4" role="img" aria-label="One large needle coming down, the latch closing, with ghosts."></svg></div>
+    <div class="sb-one"><svg data-sb="B5" role="img" aria-label="One large needle at knock-over, with ghosts."></svg></div>
+  </div>
+  <p class="sb-cap"><b>B0&ndash;B5.</b> The analogy, then rest, clearing, feeding, latch closing, knock-over (stitch formation would follow).</p>
+  <div class="tradeoffs">
+    <div><h4>For</h4><ul><li>Biggest, simplest picture: nothing competes with the hook and latch.</li><li>The ghost trail shows direction of travel in a still frame and under reduced motion.</li><li>The analogy frame gives a non-knitter a handle before any motion starts.</li><li>Least build work: one renderer, one needle.</li></ul></div>
+    <div><h4>Against</h4><ul><li>No neighbours, so no sinker loops; the strand&rsquo;s continuity is only implied by the edges.</li><li>No cam and no named heights, so the link to Animation&nbsp;2&rsquo;s heights is lost.</li><li>Ghosts add clutter at the busiest moments (latch closing, knock-over).</li><li>The machine context (bed, sinker, take-down) shrinks to almost nothing.</li></ul></div>
+  </div>
+
+  <h3>C &middot; The wave: every stage at once along the bed</h3>
+  <p>Spencer&rsquo;s and Stoll&rsquo;s device. Nine needles in front view; the carriage&rsquo;s cam passes underneath, so each needle is at a different stage at the same moment. Below the bed, each butt rides the cam track, joined to its needle by a faint line. The carrier lays the yarn into the risen hooks just behind the top of the cam. In one still, the old course (mint, right) turns into the new course (plum, left).</p>
+  <div class="sb-one scroll-x"><svg data-sb="C1" role="img" aria-label="Wave: the carriage arriving at the left; most needles at rest holding the old course."></svg></div>
+  <div class="sb-one scroll-x"><svg data-sb="C2" role="img" aria-label="Wave mid-pass: from right to left the needles are at rest, rising, at the top being fed, coming down, knocking over, at stitch depth; the butts below ride the cam."></svg></div>
+  <div class="sb-one scroll-x"><svg data-sb="C3" role="img" aria-label="Wave: the carriage leaving at the right; the new course in plum on most needles."></svg></div>
+  <p class="sb-cap"><b>C1&ndash;C3.</b> The number under each needle is its stage. Follow one needle by eye, or let the build spotlight one.</p>
+  <div class="tradeoffs">
+    <div><h4>For</h4><ul><li>True to the machine: needles really do move in a wave as the cam passes, which is what Animation&nbsp;4 shows from further away.</li><li>One still holds the whole cycle, so it works without motion and in print.</li><li>The butts on the cam make &ldquo;the cam is the program&rdquo; literal.</li><li>The strongest bridge to Animation&nbsp;2 (set any needle&rsquo;s butt to a different track).</li></ul></div>
+    <div><h4>Against</h4><ul><li>Each needle is small: on a phone it needs sideways scrolling, or about six needles.</li><li>Following one needle&rsquo;s story takes effort; first-time viewers may read the stages as different needles doing different things.</li><li>The latch and knock-over details are too small to see. It needs A or B for the close-up.</li></ul></div>
+  </div>
+
+  <!-- ============================================================ 5 LANGUAGE -->
+  <h2 id="language"><span class="n">5</span>One visual language for Animations 2, 3, 6 and 7</h2>
+  <div class="box">
+    <p><b>The rules, page-wide:</b></p>
+    <ol>
+      <li><b>Colour means the loop&rsquo;s role, everywhere.</b> Mint solid = an old loop (one that was on a needle when the move began, including a loop being transferred). Plum dashed = yarn fed in this pass. Thin ink = fabric already made. Every figure carries the two-line legend.</li>
+      <li><b>Identity is carried by letter and line style, never by a companion colour.</b> In Animation&nbsp;7 the tubes become A ink solid, B ink-2 long-dash and C ink-2 dotted. The B/C styles are an Eva ruling (section&nbsp;7).</li>
+      <li><b>Petrol is the interface only:</b> the knock-over line, the height marker, route arrows for a moving loop, and which needle or bed is acting. Never a yarn, never a needle&rsquo;s colour.</li>
+      <li><b>Heights by name</b> (rest/miss, tuck, clear/knit, transfer, stitch depth) on one ruler, used the same way in 1, 2 and 6.</li>
+      <li><b>Front view = rows of needles</b> holding the fabric&rsquo;s top course in their hooks, with the fabric attached below. Two beds = two rows (back row above, hooks pointing down), the convention Animation&nbsp;3 already uses.</li>
+      <li><b>No hand-off between frames:</b> any frame where a loop changes needle shows it on both, stretched between them.</li>
+    </ol>
+  </div>
+
+  <h3>Animation 2 &middot; four actions</h3>
+  <p>The needles are set knit / tuck / miss / knit; the outer knits anchor the strand. All four are drawn at the feeding moment against the shared ruler, so tuck is visibly lower than knit and miss stays at rest. The yarn passes <em>behind</em> the miss needle, so the needle&rsquo;s stem covers it. At the end, ghosts keep each needle&rsquo;s peak height. Transfer moves to its own pass (next figure), since it takes no yarn.</p>
+  <div class="sb-row">
+    <div class="sb-one"><svg data-sb="X2a" role="img" aria-label="Animation 2 proposal, feeding moment: four needles at knit, tuck, rest and knit heights against a named ruler."></svg></div>
+    <div class="sb-one"><svg data-sb="X2b" role="img" aria-label="Animation 2 proposal, result: knit loops through old loops, a tuck loop in the hook with the old loop, the yarn floating behind the miss needle, ghosts showing each peak height."></svg></div>
+  </div>
+
+  <h3>Animation 3 &middot; transfer, in front view (and hold, by the same rule)</h3>
+  <p>The fabric hangs from the needles&rsquo; hooks. Needle&nbsp;4&rsquo;s mint loop stretches up to the back needle; it never floats free. A petrol arrow marks each move, and needle&nbsp;5 visibly ends up with two loops. For <b>hold</b>, the same rows apply: held needles keep their mint loops for three passes, stretching as the plum rows grow on 5&ndash;8. The needles stay ink (not plum), with a petrol &ldquo;held&rdquo; bracket.</p>
+  <div class="sb-row">
+    <div class="sb-one"><svg data-sb="X3-0" role="img" aria-label="Transfer proposal, start: every front needle holds a mint loop."></svg></div>
+    <div class="sb-one"><svg data-sb="X3-1" role="img" aria-label="Transfer proposal, step 1: needle 4's loop stretched up onto the back needle."></svg></div>
+    <div class="sb-one"><svg data-sb="X3-2" role="img" aria-label="Transfer proposal, step 2: the back bed racked one needle right, the loop with it."></svg></div>
+    <div class="sb-one"><svg data-sb="X3-3" role="img" aria-label="Transfer proposal, step 3: the loop down on needle 5, which holds two."></svg></div>
+    <div class="sb-one"><svg data-sb="X3-4" role="img" aria-label="Transfer proposal, step 4: the next row knit in plum, skipping needle 4."></svg></div>
+  </div>
+
+  <h3>Animation 6 &middot; the same move in section</h3>
+  <p>This is the page&rsquo;s own <code>bedSection()</code> and <code>sectionAt()</code>, unchanged, drawn with the new rules. The loop is mint (it is an old loop) and carries no unexplained letter. Each needle&rsquo;s height is named in a fixed place. Following Spencer, the receiving needle stops at <em>tuck height</em>. The proposal pairs the section with Animation&nbsp;3&rsquo;s front rows (above) in place of the top view, so one picture language covers both, and the rack is shown where it can be seen.</p>
+  <div class="sb-row">
+    <div class="sb-one"><svg data-sb="X6-0" role="img" aria-label="Animation 6 proposal, front needle rising."></svg></div>
+    <div class="sb-one"><svg data-sb="X6-1" role="img" aria-label="Animation 6 proposal, front at transfer height, back needle entering at tuck height."></svg></div>
+    <div class="sb-one"><svg data-sb="X6-2" role="img" aria-label="Animation 6 proposal, the loop on the back needle."></svg></div>
+    <div class="sb-one"><svg data-sb="X6-3" role="img" aria-label="Animation 6 proposal, the loop going back down onto the front needle."></svg></div>
+  </div>
+
+  <h3>Animation 7 &middot; the join, zoomed in</h3>
+  <p>A zoom inset at the underarm, in Animation&nbsp;3/6&rsquo;s language: one sleeve-edge loop parks on an upper bed, racks across and lands beside the body. The tube outlines keep their identity styles; the moving loop is mint. The label collision is fixed by a rule: once the rings merge, only &ldquo;one tube: the yoke&rdquo; is drawn.</p>
+  <div class="sb-one"><svg data-sb="X7" role="img" aria-label="Animation 7 proposal: four bed rows; a sleeve-edge loop moves from front lower to front upper, racks across and comes down beside the body edge."></svg></div>
+
+  <!-- ============================================================ 6 RETEST -->
+  <h2 id="retest"><span class="n">6</span>Fresh-eyes re-test of the storyboards</h2>
+  <div data-retest>
+    <p>Same method as section&nbsp;2, with a new agent and no context. It got 16 frames under neutral names: A as seven paired frames (seqP), B as six single-needle frames (seqQ) and C as three wave frames (seqR). Stage titles and callouts were taken off. The legend (&ldquo;old loop&rdquo; solid mint, &ldquo;new yarn&rdquo; dashed plum) and the ruler&rsquo;s height names stayed on, because they are part of the proposed design, not captions. The agent was asked to say what the needle and the yarn are doing and how they relate, frame by frame.</p>
+    <div class="tw"><table>
+      <thead><tr><th>Moment</th><th>Meant</th><th>What the reader said</th><th>Verdict</th></tr></thead>
+      <tbody>
+        <tr><td>A1 rest</td><td>loop in the hook</td><td>&ldquo;a green ring (the old loop, labelled) circles the stem just under the hook&rdquo;</td><td>match</td></tr>
+        <tr><td>A2 clearing</td><td>needle rises out of a held loop</td><td>&ldquo;the green old loop now circles each stem&hellip; below the open latch, so the needle has pushed up through the loop&rdquo;</td><td>match</td></tr>
+        <tr><td>A3 feeding</td><td>carrier lays yarn into the hooks</td><td>&ldquo;Purple yarn comes down through it&hellip; the third needle has no yarn yet&rdquo;; the dot read as &ldquo;new yarn (seen end-on)&rdquo; inside the hook</td><td>match</td></tr>
+        <tr><td>A4 latch closing</td><td>old loop pushes latch shut</td><td>latches &ldquo;as if swinging closed&rdquo;; &ldquo;I can&rsquo;t tell&hellip; whether the old loop is pushing the latch up, though the positions suggest it&rdquo;</td><td>partial (was a mismatch)</td></tr>
+        <tr><td>A5 knock-over</td><td>old loop off over the shut latch</td><td>&ldquo;the green loops lie over the tops of the hooks&rdquo;; &ldquo;unsure whether the green loop is still on the hook here or has just been pushed off&rdquo;</td><td>partial (was a mismatch)</td></tr>
+        <tr><td>A6 stitch</td><td>new drawn through old</td><td>&ldquo;The purple yarn has been drawn down through the green loops&rdquo;; asked what holds up the tops of the purple loops</td><td>match</td></tr>
+        <tr><td>A7 take-down</td><td>new loop becomes the next old loop</td><td>&ldquo;the purple yarn is the top course held in the hooks, and the green course is one row lower. The inset now reads &lsquo;4 courses&rsquo;&rdquo;</td><td>match (was a mismatch)</td></tr>
+        <tr><td>A overall</td><td>the cycle</td><td>&ldquo;one full knitting cycle&hellip; the old loops drop off and the new yarn becomes the top course&rdquo;</td><td>match</td></tr>
+        <tr><td>B (one needle, ghosts)</td><td>the same cycle, magnified</td><td>followed it, but &ldquo;the overlapping ghosts&hellip; make the latch and loop positions hard to read&rdquo;; in the last frame it could not confirm the yarn was in the hook</td><td>partial</td></tr>
+        <tr><td>C (the wave)</td><td>every stage at once, travelling</td><td>&ldquo;The new course gets laid in like a travelling wave&rdquo;; puzzled that two needles both read &ldquo;2&rdquo; and that one back at rest read &ldquo;6&rdquo;</td><td>match; labels partial</td></tr>
+        <tr><td>Across all</td><td>one colour language</td><td>used &ldquo;green&rdquo; = old loop and &ldquo;purple&rdquo; = new yarn consistently in all 16 frames; no change of meaning reported</td><td>match (was a mismatch)</td></tr>
+      </tbody>
+    </table></div>
+    <p><b>Result.</b> Of the five Animation&nbsp;1 mismatches in section&nbsp;2, three are now matches (take-down, the colour language and, on its own, feeding without guessing). Latch closing and knock-over moved from mismatch to partial. In both, the reader saw the right positions but couldn&rsquo;t be sure of the contact: what pushes what. Still frames can&rsquo;t show a push; motion can. A build should slow these two stages and draw the contact (the loop riding up the latch). B is weaker than A on exactly these frames, because its ghosts pile up where the action is.</p>
+    <p><b>Fixed after the re-test, already in the frames above:</b> the sinkers were unlabelled, so the knock-over line now reads &ldquo;tops of the sinkers&rdquo; (this answers &ldquo;what holds up the purple loops&rdquo;). In A7 the side section still drew the old loop as a ring on the stem; it is gone once the new loop is held. In C a needle back at rest now reads &ldquo;done&rdquo;, not &ldquo;6&rdquo;. Two needles can share a stage number because a stage, such as the rise in stage&nbsp;2, takes several needle-widths of carriage travel. If C is built, that needs one line of caption.</p>
+  </div>
+
+  <!-- ============================================================ 7 DECIDE -->
+  <h2 id="decide"><span class="n">7</span>What needs Eva&rsquo;s ruling</h2>
+  <ol>
+    <li><b>Which storyboard</b>: A, B, C, or parts of each. My recommendation: A as Animation&nbsp;1; B0 (the analogy) as an optional first frame; C as a short intro to Animation&nbsp;2 (the same wave with one needle&rsquo;s butt on a different track).</li>
+    <li><b>Colour = role, page-wide</b> (section&nbsp;5, rule 1). This changes Animations 3, 6 and 7, not only 1. In 7 the tubes lose their companion colours and keep letters and line styles.</li>
+    <li><b>Exaggerated stitch depth</b> in the drawings, with a one-line note. The alternative is a magnifier inset at knock-over.</li>
+    <li><b>Profile needles beside face-on loops</b> in the front view: keep the cheat and name it in one line, or draw needles face-on (the latch would then show only as the spoon sliding up and down the stem).</li>
+  </ol>
+  <div class="box box--decide"><p class="eyebrow">Waiting on Eva</p><p>Which storyboard, or which parts of each, to build. Nothing will be built until you rule.</p></div>
+  <p class="dim">Drawn by <code>tools/knitting-machines-proto/storyboards.js</code> (which imports <code>needleMarkup</code>, <code>cycleState</code>, <code>bedSection</code> and <code>sectionAt</code> from the live page) and <code>storyboards-page.js</code>. Audit screenshots are in <code>storyboard-audit/</code>.</p>
+</main>
+<script type="module" src="storyboards-page.js"></script>
+</body>
+</html>

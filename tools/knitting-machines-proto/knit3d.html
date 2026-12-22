@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The knit cycle in 3D: prototype — Field Notes No. 10 (working sheet)</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../../tokens.css">
+<!-- three pinned to the version every other 3D page on the site uses -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.161.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.161.0/examples/jsm/"
+  }
+}
+</script>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: var(--color-ground); color: var(--color-ink-2); font-family: var(--type-mono); font-size: 14px; line-height: 1.6; }
+  main { max-width: 1160px; margin: 0 auto; padding: 28px 20px 80px; }
+  h1, h2 { font-family: var(--type-serif); color: var(--color-ink); font-weight: 500; line-height: 1.2; }
+  h1 { font-size: 32px; margin: 6px 0 6px; }
+  h2 { font-size: 22px; margin: 40px 0 8px; padding-top: 16px; border-top: 1px solid var(--color-line); }
+  p, li { max-width: 80ch; }
+  a { color: var(--color-petrol); }
+  b, strong { color: var(--color-ink); font-weight: 500; }
+  .eyebrow { color: var(--color-petrol); letter-spacing: 0.1em; text-transform: uppercase; font-size: 12px; margin: 0; }
+  .dim { color: var(--color-dim); }
+  .k3 { border: 1px solid var(--color-line-strong); background: var(--color-raised); margin: 20px 0; }
+  .k3__views { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 1px; background: var(--color-line); }
+  @media (max-width: 820px) { .k3__views { grid-template-columns: 1fr; } }
+  .k3__stage { position: relative; aspect-ratio: 4 / 3; background: var(--color-ground); min-width: 0; overflow: hidden; }
+  .k3__stage canvas { position: absolute; inset: 0; }
+  .k3__stage--sec { aspect-ratio: auto; min-height: 360px; }
+  .k3__stage--strip { aspect-ratio: 16 / 4.6; border-top: 1px solid var(--color-line); }
+  @media (max-width: 820px) { .k3__stage--strip { aspect-ratio: 16 / 7; } }
+  .k3__vt { position: absolute; left: 12px; top: 8px; margin: 0; font-size: 11px; letter-spacing: 0.08em; color: var(--color-dim); pointer-events: none; z-index: 1; }
+  .k3__stage canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  .k3-labels { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+  .k3-lab line { stroke: var(--color-dim); stroke-width: 1; }
+  .k3-lab circle { fill: var(--color-ink); }
+  @media (max-width: 600px) { .k3-lab text { font-size: 11px !important; } }
+  .k3-lab text { fill: var(--color-ink); font-family: var(--type-mono); font-size: 13px; paint-order: stroke; stroke: var(--color-ground); stroke-width: 4px; stroke-linejoin: round; }
+  .k3__bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; padding: 12px 14px; border-top: 1px solid var(--color-line); }
+  .k3__bar--stages { gap: 6px; }
+  button, select { font: inherit; font-size: 13px; color: var(--color-ink); background: var(--color-ground); border: 1px solid var(--color-line-strong); padding: 6px 10px; cursor: pointer; }
+  button:hover, select:hover { border-color: var(--color-ink-2); }
+  button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--color-petrol); outline-offset: 2px; }
+  button[aria-pressed="true"] { border-color: var(--color-petrol); color: var(--color-ink); }
+  [data-k3-stage] { font-size: 12px; padding: 5px 8px; color: var(--color-ink-2); }
+  [data-k3-stage].is-on { border-color: var(--color-petrol); color: var(--color-ink); }
+  label { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; }
+  input[type=range] { flex: 1 1 200px; accent-color: var(--color-petrol); }
+  .k3__cap { padding: 14px 16px 16px; border-top: 1px solid var(--color-line); min-height: 6.4em; }
+  .k3__cap p { margin: 0; max-width: 92ch; }
+  .k3__legend { display: flex; flex-wrap: wrap; gap: 6px 18px; padding: 10px 14px 0; font-size: 13px; }
+  .sw { display: inline-block; width: 26px; height: 6px; border-radius: 3px; vertical-align: middle; margin-right: 6px; }
+  .sw--old { background: var(--color-mint); }
+  .sw--new { background: repeating-linear-gradient(90deg, var(--color-plum) 0 8px, transparent 8px 11px); }
+  .sw--fab { background: #8d9594; }
+  .k3-old { border-bottom: 3px solid var(--color-mint); }
+  .k3-new { border-bottom: 3px dashed var(--color-plum); }
+  .grp { display: inline-flex; gap: 6px; align-items: center; }
+  .grp > span { color: var(--color-dim); font-size: 12px; margin-right: 2px; }
+  .para { margin: 1em 0; max-width: 80ch; }
+  .box { border: 1px solid var(--color-line-strong); background: var(--color-raised); padding: 14px 18px; margin: 18px 0; }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  th, td { text-align: left; vertical-align: top; padding: 8px 10px; border-top: 1px solid var(--color-line); }
+  th { color: var(--color-ink); font-weight: 500; }
+  .tw { overflow-x: auto; }
+  .shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; }
+  .shots figure { margin: 0; }
+  .shots img { width: 100%; display: block; border: 1px solid var(--color-line); }
+  .shots figcaption { font-size: 12px; color: var(--color-dim); padding-top: 4px; }
+</style>
+</head>
+<body>
+<main>
+  <p class="eyebrow">Field Notes No. 10 &middot; working sheet &middot; not shipped</p>
+  <h1>The knit cycle in 3D: a working prototype</h1>
+  <p>Eva&rsquo;s note on the storyboards: still too hard to understand, and 3D forms are fine if they make it clearer. This is Animation&nbsp;1 rebuilt as a real 3D scene. It is a <b>working prototype to judge</b>, not a change to the live page. Drag to turn it, scroll or pinch to zoom, and use the stage buttons to stop at each step.</p>
+
+  <section class="k3" data-k3 aria-label="The knit cycle in 3D">
+    <div class="k3__legend" aria-hidden="true">
+      <span><i class="sw sw--old"></i>old loop (the stitch already on the needle)</span>
+      <span><i class="sw sw--new"></i>new yarn (from the carrier)</span>
+      <span><i class="sw sw--fab"></i>fabric already knit</span>
+    </div>
+    <div class="k3__views">
+      <div class="k3__stage" data-k3-main>
+        <p class="k3__vt">3/4 VIEW &middot; drag to turn, scroll to zoom</p>
+        <canvas role="img" aria-label="3D view from above the needle bed: latch needles in their grooves, the yarn as a tube, a carrier laying new yarn. The middle needle is labelled."></canvas>
+        <svg class="k3-labels" aria-hidden="true"></svg>
+      </div>
+      <div class="k3__stage k3__stage--sec" data-k3-sec>
+        <p class="k3__vt">CUT THROUGH THE MIDDLE NEEDLE</p>
+        <canvas role="img" aria-label="The same moment cut through the middle needle and seen from the side: the needle sliding in its groove, its latch swinging, the old loop and the new yarn, and the fabric hanging down the gap."></canvas>
+        <svg class="k3-labels" aria-hidden="true"></svg>
+      </div>
+    </div>
+    <div class="k3__stage k3__stage--strip" data-k3-under>
+      <p class="k3__vt">THE SAME MOMENT FROM UNDER THE GAP &middot; looking up at the knock-over edge</p>
+      <canvas role="img" aria-label="The same moment seen from under the gap, looking up at the knock-over edge: the old loops hanging in the fabric and the new yarn being pulled through them."></canvas>
+      <svg class="k3-labels" aria-hidden="true"></svg>
+    </div>
+    <div class="k3__bar k3__bar--stages" role="group" aria-label="Stages">
+      <button data-k3-prev aria-label="Previous stage">&larr;</button>
+      <button data-k3-stage>1 Rest</button><button data-k3-stage>2 Clearing</button><button data-k3-stage>3 Yarn feeding</button>
+      <button data-k3-stage>4 Latch closing</button><button data-k3-stage>5 Knock-over</button><button data-k3-stage>6 Stitch formation</button>
+      <button data-k3-next aria-label="Next stage">&rarr;</button>
+    </div>
+    <div class="k3__cap" aria-live="polite"><p data-k3-caption></p></div>
+    <div class="k3__bar">
+      <button data-k3-play aria-pressed="true">Pause</button>
+      <input type="range" min="0" max="1000" step="1" value="30" data-k3-scrub aria-label="Position in the course">
+      <label>Speed <select data-k3-speed><option value="0.5">slow</option><option value="1" selected>normal</option><option value="2">fast</option></select></label>
+    </div>
+    <div class="k3__bar">
+      <span class="grp" role="group" aria-label="Camera"><span>3/4 view</span>
+        <button data-k3-view="three">close</button><button data-k3-view="wide">wide</button><button data-k3-view="below">from under the gap</button></span>
+      <label><input type="checkbox" data-k3-labels checked> labels</label>
+      <label><input type="checkbox" data-k3-stagger> needles one after another, as on the machine</label>
+      <label><input type="checkbox" data-k3-back> show the back bed</label>
+    </div>
+  </section>
+
+  <div data-k3-notes>
+    <h2>Why 3D, and what is real here</h2>
+    <p>The SVG storyboards failed in one way above all: a reader couldn&rsquo;t tell what was <em>touching</em> what. In 3D the yarn is a solid tube, and the needle is a solid part with a hook, a latch on a rivet and a stem in its groove. So &ldquo;the loop is around the stem&rdquo;, &ldquo;the yarn is inside the hook&rdquo; and &ldquo;the loop rides over the latch&rdquo; are things you can see, not things a caption has to say.</p>
+    <ul>
+      <li><b>Real:</b>
+        <ul>
+          <li>The front bed of a V-bed flat machine, tilted 45&deg; as on the machine.</li>
+          <li>The fabric hangs straight down the gap.</li>
+          <li>The needles slide only along their grooves (tricks).</li>
+          <li>The yarn is one continuous strand, making needle loops in the hooks and sinker loops over the knock-over edge between them.</li>
+          <li>The carrier lays the yarn in.</li>
+          <li>&ldquo;Needles one after another&rdquo; shows the cam passing the needles in turn, as on the machine.</li>
+          <li>Proportions are 5&nbsp;gauge: a 5.08&nbsp;mm pitch and a 0.9&nbsp;mm yarn.</li>
+        </ul></li>
+      <li><b>Driven by contact, not keyframes:</b>
+        <ul>
+          <li>The take-down holds each loop at the knock-over edge, so when the needle moves, the loop slides along it.</li>
+          <li>The latch angle is set by where that loop is: the loop pushes the latch open on the way up and shut on the way down.</li>
+          <li>The loop is knocked over when the front of the hook passes below it.</li>
+        </ul>
+        The needle&rsquo;s height through the cycle uses the live page&rsquo;s own timing (<code>STAGES</code> and the <code>cycleState</code> profile in <code>knitting-machines.js</code>).</li>
+      <li><b>Simplified:</b>
+        <ul>
+          <li>The back bed is a ghost (toggle).</li>
+          <li>Holding-down sinkers aren&rsquo;t drawn: here the take-down alone holds the loop at the edge.</li>
+          <li>Only the loop moves the latch; real machines also use brushes or springs (see the sheet&rsquo;s sources, section&nbsp;3).</li>
+          <li>The yarn is a smooth tube, with no twist and no squash.</li>
+          <li>The loop shapes in the fabric are a geometric jersey model, not a simulation.</li>
+          <li>The stitch depth is 3.4&nbsp;mm.</li>
+        </ul></li>
+    </ul>
+
+    <h2>The seven stages, as stills</h2>
+    <div class="shots">
+      <figure><img src="knit3d-shots/stage-1.jpg" alt="Rest" loading="lazy"><figcaption>1 rest</figcaption></figure>
+      <figure><img src="knit3d-shots/stage-2.jpg" alt="Clearing" loading="lazy"><figcaption>2 clearing</figcaption></figure>
+      <figure><img src="knit3d-shots/stage-3.jpg" alt="Yarn feeding" loading="lazy"><figcaption>3 yarn feeding</figcaption></figure>
+      <figure><img src="knit3d-shots/stage-4.jpg" alt="Latch closing" loading="lazy"><figcaption>4 latch closing</figcaption></figure>
+      <figure><img src="knit3d-shots/stage-5.jpg" alt="Knock-over" loading="lazy"><figcaption>5 knock-over</figcaption></figure>
+      <figure><img src="knit3d-shots/stage-6.jpg" alt="Stitch formation" loading="lazy"><figcaption>6 stitch formation</figcaption></figure>
+      <figure><img src="knit3d-shots/stage-7.jpg" alt="Take-down, back to rest" loading="lazy"><figcaption>7 take-down, back to rest</figcaption></figure>
+    </div>
+
+    <h2>Fresh-eyes test on the 3D frames</h2>
+    <div class="para">Same method as the storyboard sheet:
+      <ul>
+        <li>A new agent with no context was shown the seven stills in order.</li>
+        <li>Each still showed all three views, with the on-scene labels and the legend. The stage names and captions were left off.</li>
+        <li>It was asked what the needle and the yarn are doing, and how they relate.</li>
+      </ul>
+    </div>
+    <div class="tw"><table>
+      <thead><tr><th>Stage</th><th>What the reader said</th><th>Verdict</th></tr></thead>
+      <tbody>
+        <tr><td>1 rest</td><td>&ldquo;Each green old loop sits inside the hook&rdquo;; in the cut view it &ldquo;runs from the hook over the edge and down the gap into the grey fabric&rdquo;</td><td>match</td></tr>
+        <tr><td>2 clearing</td><td>&ldquo;The green old loops have stayed down near the knock-over edge, so they have slid down the stem and now sit below the latch&rdquo;; the latches &ldquo;look open&rdquo;</td><td>match</td></tr>
+        <tr><td>3 feeding</td><td>new yarn &ldquo;lying across the row of raised needles near their hooks&rdquo;; unsure whether the latch was open</td><td>match; latch partial</td></tr>
+        <tr><td>4 latch closing</td><td>&ldquo;The new yarn now sits inside each hook&hellip; the needle holds two pieces of yarn at once&rdquo;</td><td>match</td></tr>
+        <tr><td>5 knock-over</td><td>&ldquo;It looks as if the old loop is pushing the latch closed over the hook, but I can&rsquo;t see that clearly&rdquo;</td><td>match, low confidence</td></tr>
+        <tr><td>6 stitch formation</td><td>purple loops hang from the hooks and the green lies over them: &ldquo;the old loop being pushed over the closed hook and off the needle, onto the new yarn&rdquo; (&ldquo;an inference&rdquo;)</td><td>match</td></tr>
+        <tr><td>7 take-down</td><td>&ldquo;The green loops are off the needles completely. They now hang in the gap as part of the fabric, and the new purple loops pass through their heads&rdquo;</td><td>match</td></tr>
+        <tr><td>Whole</td><td>&ldquo;As they go down, the old loops close the latches and are pushed off over the knock-over edge, so the new yarn is drawn through them as a fresh row of loops while the old loops join the fabric.&rdquo;</td><td><b>match</b></td></tr>
+      </tbody>
+    </table></div>
+    <div class="para"><b>Compared with the earlier tests:</b>
+      <ul>
+        <li>The live animation had 5 mismatches in Animation&nbsp;1; the SVG storyboards had 2 partials; the 3D version has 0 mismatches.</li>
+        <li>For the first time, the reader&rsquo;s own summary of the whole sequence is the knit cycle, with no captions.</li>
+        <li>It found the cut through the middle needle most useful. The view from under the gap was least useful for stages 2&ndash;4 (it barely changes) but clearest for the finished stitch.</li>
+      </ul>
+    </div>
+    <div class="para"><b>Fixed after the test, already in the prototype above:</b>
+      <ul>
+        <li>The latch is now drawn brighter than the needle, and its label says its state: open, opening, closing or shut.</li>
+        <li>The &ldquo;old loop&rdquo; pointers now come from the loop&rsquo;s own geometry. One had landed on the purple yarn.</li>
+        <li>The pointer to the fabric seen through the bed is gone; it landed on a needle.</li>
+        <li>Clipped and overlapping labels in the cut view are fixed.</li>
+        <li>The flat white end of each needle stem (&ldquo;looks like a rendering glitch&rdquo;) is now a tapered neck.</li>
+      </ul>
+    </div>
+    <div class="para"><b>Still open:</b>
+      <ul>
+        <li>The moment the latch shuts is clearer moving than in stills.</li>
+        <li>The view from under the gap barely changes for stages 2&ndash;4.</li>
+        <li>Three live 3D views cost about 45&nbsp;ms a frame in this test machine&rsquo;s <em>software</em> renderer. A real graphics card should hold full speed, but I haven&rsquo;t timed one, nor a phone. The views stop when they&rsquo;re scrolled off screen.</li>
+      </ul>
+    </div>
+
+    <h2>How the same scene carries to Animations 2, 3, 6 and 7</h2>
+    <ul>
+      <li><b>2 &middot; knit, tuck, miss, transfer.</b> The same row of needles, each given a different cam height. <b>Tuck</b> stops the needle with the loop still on the latch, so both yarns end up in the hook. <b>Miss</b> stays at rest, and the carrier&rsquo;s yarn passes behind it as a float. <b>Transfer</b> rises higher, onto the spring. The contact model already covers tuck; miss needs nothing new.</li>
+      <li><b>3 and 6 &middot; hold vs transfer, and racking.</b> Turn on the back bed (already modelled; here a ghost) and give the front needle its transfer spring. The loop spreads on the spring, the back needle enters it, and the front needle withdraws. Racking is the back bed sliding one pitch. A 3D scene shows directly what a reader of the SVG version couldn&rsquo;t see: which needle holds the loop.</li>
+      <li><b>7 &middot; the underarm join.</b> Four beds and three tubes are a lot of 3D. I&rsquo;d keep 7&rsquo;s top-down diagram and use this scene only for its zoom: one loop parked on an upper bed, racked and set down.</li>
+    </ul>
+
+    <div class="box"><p class="eyebrow">Waiting on Eva</p>
+      <ol>
+        <li><b>Direction:</b> should this 3D scene replace the SVG Animation&nbsp;1 on the live page?</li>
+        <li><b>Views:</b> all three (3/4, cut, from under the gap), or the 3/4 and the cut only?</li>
+        <li><b>Default timing:</b> needles in step (easiest to follow, the default here), or one after another (as on the machine)?</li>
+        <li><b>Sinkers:</b> model the holding-down sinkers (a Shima feature), or leave the take-down as the only hold?</li>
+        <li><b>Scope:</b> rebuild Animations 2, 3 and 6 in the same scene, as above?</li>
+      </ol>
+      <p class="dim">The storyboards and the audit: <a href="storyboards.html">storyboards.html</a>.</p>
+    </div>
+  </div>
+</main>
+<script type="module">
+  import { mount } from './knit3d.js';
+  const p = new URLSearchParams(location.search);
+  mount(document.querySelector('[data-k3]'), { shots: p.has('shots'), view: p.get('view') || undefined });
+</script>
+</body>
+</html>
