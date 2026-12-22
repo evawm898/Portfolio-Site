@@ -101,6 +101,17 @@ provenance is now "re-counted from the photo against its own ruler, Eva-
 verified", which is still not a hand count of the physical swatch (nobody
 on this project has it).
 
+SECOND TRUTH AUDIT (#678, ruled 2026-12-22) -- every other recorded truth was
+re-measured from its photo (docs/truth-audit/). Corrected on Eva's ruling:
+knit_sample_06's cm ruler (184.4 -> 171.6 px/cm) and wales (3.8 -> 3.52),
+knit_sample_07's scale (423 -> 287 px/inch), and knit_sample_09's scale
+(187 -> 170.5 px/inch), wales (5.1 -> 4.59) and courses (7.6 -> 6.85); plus the
+jersey's wales (5.0 -> 4.69), which is recorded in the tests that use it.
+knit_sample_08 is the SAME PHOTOGRAPH as real_jersey_sample.jpg (enlarged
+2.083x) and knit_sample_06 is a crop of sarahmaker-knitting-gauge.jpg, so they
+are not independent fixtures. knit_sample_08's own truths were within 5% and
+were left alone.
+
 ROI_01 / ROI_02 / ROI_05 / ROI_06 / ROI_08 / ROI_09 below fix that: one
 ROI per fixture, chosen by ONE stated rule applied uniformly and
 mechanically, with no per-fixture visual judgment and no re-picking after
@@ -180,21 +191,25 @@ TRUE_COURSES_PER_INCH_05 = 6.7  # AI-estimated, human-verified (not hand-counted
 # Pinned ROI (see FOURTH PASS above) -- image is 1875x1946.
 ROI_05 = (469, 504, 937, 937)
 
-# knit_sample_06.jpg -- teal/blue textured knit. TWO rulers, different units
-# and different physical scales: the wale (horizontal) ruler is in cm, the
-# course (vertical, left-edge) ruler is in inches -- easy to miss, and was
-# missed on the first pass. Do not assume one calibration serves both axes
-# on this fixture.
-PX_PER_CM_06_WALE = 184.4       # horizontal ruler, cm
+# knit_sample_06.jpg -- teal/blue textured knit, a crop of the teal photo
+# enlarged 1.614x. TWO rulers in different UNITS: the wale (horizontal) ruler
+# is in cm, the course (vertical, left-edge) ruler is in inches. They are at
+# the same physical scale (171.6 px/cm = 435.9 px/inch against 433.5-434.3).
+# Truth audit #678: the cm figure was recorded as 184.4 (7.5% high, which this
+# comment used to read as two different scales), and the 3.8 wales came from
+# it. Old values, kept for the record: PX_PER_CM_06_WALE = 184.4,
+# TRUE_WALES_PER_INCH_06 = 3.8.
+PX_PER_CM_06_WALE = 171.6       # horizontal ruler, cm (truth audit #678)
 PX_PER_INCH_06_COURSE = 433.5   # vertical ruler, inches
-TRUE_WALES_PER_INCH_06 = 3.8    # AI-estimated, human-verified (not hand-counted)
+TRUE_WALES_PER_INCH_06 = 3.52   # re-counted from the photo against its own ruler (truth audit #678)
 TRUE_COURSES_PER_INCH_06 = 5.2  # AI-estimated, human-verified (not hand-counted)
 # Pinned ROI (see FOURTH PASS above) -- image is 1875x1312.
 ROI_06 = (609, 328, 656, 656)
 
 # knit_sample_07.jpg -- purple/lavender stockinette, still on the needles.
 # One horizontal tape measure only (confirmed inches, "60in" printed on tape).
-PX_PER_INCH_07 = 423.0
+# Truth audit #678: the tape's inch lines 1 to 5 are 1147 px apart. Was 423.0.
+PX_PER_INCH_07 = 287.0
 # THIRD PASS -- wale excluded too, not just course. Six independent,
 # non-overlapping crops (different distances from the needle, from the pin
 # row, from the ruler) agreed with EACH OTHER to within ~9% (60-64px) while
@@ -230,11 +245,16 @@ ROI_08 = (502, 252, 504, 504)
 # knit_sample_09.jpg -- light gray stockinette. One vertical tape measure
 # only (confirmed inches, "60in" printed on tape) -- measures courses, not
 # wales; the mirror-image situation to 02/07/08.
-PX_PER_INCH_09 = 187.0
+# Truth audit #678: the tape's 1/16 in ticks fit to 170.5 px/inch. The recorded
+# pitches in PIXELS were about right; the scale was not, so both per-inch
+# figures were about 10% high. Old values, kept for the record:
+# PX_PER_INCH_09 = 187.0, TRUE_WALES_PER_INCH_09 = 5.1,
+# TRUE_COURSES_PER_INCH_09 = 7.6.
+PX_PER_INCH_09 = 170.5
 # Second pass: square/flatness checks passed; transposed PX_PER_INCH_09 to
 # the wale direction (fabric is sharp here, confirmed at native zoom).
-# AI-estimated, human-verified, AND transposed calibration.
-TRUE_WALES_PER_INCH_09 = 5.1
-TRUE_COURSES_PER_INCH_09 = 7.6   # AI-estimated, human-verified (not hand-counted)
+# Transposed calibration.
+TRUE_WALES_PER_INCH_09 = 4.59    # re-counted from the photo against its own tape (truth audit #678)
+TRUE_COURSES_PER_INCH_09 = 6.85  # re-counted from the photo against its own tape (truth audit #678)
 # Pinned ROI (see FOURTH PASS above) -- image is 1288x1079.
 ROI_09 = (374, 270, 539, 539)

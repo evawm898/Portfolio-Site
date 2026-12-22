@@ -42,6 +42,12 @@ import bad_input_sweep as bis
 
 SUBSET_MODE = bis.subset_requested()
 
+# RE-PINNED 2026-12-22 for the SECOND TRUTH AUDIT (#678, README "Second truth audit"): recorded truths were corrected
+# from the photos; no analyzer change. Against main, only jersey, knit_06 and knit_09 cells moved. Per mode five course
+# cells are NEW confident-and-wrong (knit_06 box_small, rot-20, rot-20_detected; knit_09 rot-5, rot-5_detected) and one
+# comes off (knit_09 box_ruler, now no result), so silent 27 -> 31 / 30 -> 34. The knit_09 -5 degree runs are also
+# card-silent (1 -> 3). knit_06 and knit_09 are calibrated differently now, so their areas and readings moved: each new
+# cell was "uncertain" on main and is "confident" here. The old totals were measured against the wrong values.
 # RE-PINNED 2026-12-11 for the TRUTH AUDIT (#606, README "Truth audit: teal W and knit_02 W"): teal's wale truth is 3.5
 # (was 4.0) and knit_02 is 3.66 WPI at 1073 px/in (was 4.0 at 1187). No analyzer change. Every teal wale reading that
 # was 11-14% "low" is within 2.1% (one, the hand box over the ruler, is -9.7%), so the six silent teal wale cells per mode come off (blur4, blur4+box, rot-10,
@@ -71,7 +77,6 @@ KNOWN_SILENT = {
         ],
         'COURSE | contaminated hand-drawn box (ruler / pins / swatch edge)': [
             ('knit_08', 'box_ruler', 'course'),
-            ('knit_09', 'box_ruler', 'course'),
             ('teal', 'box_pins', 'course'),
             ('teal', 'box_ruler', 'course'),
         ],
@@ -86,6 +91,7 @@ KNOWN_SILENT = {
         ],
         'COURSE | small hand-drawn box': [
             ('knit_05', 'box_small', 'course'),
+            ('knit_06', 'box_small', 'course'),
             ('teal', 'box_small', 'course'),
         ],
         'COURSE | stretched photo (one calibration cannot serve both axes)': [
@@ -103,11 +109,15 @@ KNOWN_SILENT = {
             ('jersey', 'rot-15_detected', 'course'),
             ('jersey', 'rot15_detected', 'course'),
             ('knit_01', 'rot-10_detected', 'course'),
+            ('knit_06', 'rot-20_detected', 'course'),
+            ('knit_09', 'rot-5_detected', 'course'),
         ],
         'COURSE | tilted photo, orientation set correctly': [
             ('jersey', 'rot-10', 'course'),
             ('jersey', 'rot-15', 'course'),
             ('knit_01', 'rot-10', 'course'),
+            ('knit_06', 'rot-20', 'course'),
+            ('knit_09', 'rot-5', 'course'),
         ],
     },
     'ruler': {
@@ -116,7 +126,6 @@ KNOWN_SILENT = {
         ],
         'COURSE | contaminated hand-drawn box (ruler / pins / swatch edge)': [
             ('knit_08', 'box_ruler', 'course'),
-            ('knit_09', 'box_ruler', 'course'),
             ('teal', 'box_pins', 'course'),
             ('teal', 'box_ruler', 'course'),
         ],
@@ -131,6 +140,7 @@ KNOWN_SILENT = {
         ],
         'COURSE | small hand-drawn box': [
             ('knit_05', 'box_small', 'course'),
+            ('knit_06', 'box_small', 'course'),
             ('teal', 'box_small', 'course'),
         ],
         'COURSE | stretched photo (one calibration cannot serve both axes)': [
@@ -147,6 +157,8 @@ KNOWN_SILENT = {
             ('jersey', 'rot-15_detected', 'course'),
             ('jersey', 'rot15_detected', 'course'),
             ('knit_01', 'rot-10_detected', 'course'),
+            ('knit_06', 'rot-20_detected', 'course'),
+            ('knit_09', 'rot-5_detected', 'course'),
             ('synth_jersey', 'rot10_detected', 'course'),
             ('synth_jersey', 'rot5_detected', 'course'),
         ],
@@ -154,6 +166,8 @@ KNOWN_SILENT = {
             ('jersey', 'rot-10', 'course'),
             ('jersey', 'rot-15', 'course'),
             ('knit_01', 'rot-10', 'course'),
+            ('knit_06', 'rot-20', 'course'),
+            ('knit_09', 'rot-5', 'course'),
             ('synth_jersey', 'rot10', 'course'),
             ('synth_jersey', 'rot5', 'course'),
         ],
@@ -175,11 +189,13 @@ STRAIGHTENING_NEW_SILENT = {
 
 # Runs whose CARD says Confident while some scored axis is more than 10% off. Both calibration modes agree.
 KNOWN_CARD_SILENT = {
-    "truth": [('knit_09', 'stretch13')],
-    "ruler": [('knit_09', 'stretch13')],
+    "truth": [('knit_09', 'rot-5'), ('knit_09', 'rot-5_detected'), ('knit_09', 'stretch13')],
+    "ruler": [('knit_09', 'rot-5'), ('knit_09', 'rot-5_detected'), ('knit_09', 'stretch13')],
 }
 CARD_SILENT_WHY = {
     ("knit_09", "stretch13"): "stretched 1.3x: wale is right and confident, the course axis (+30%) is confident too",
+    ("knit_09", "rot-5"): "tilted -5 degrees: the course axis reads 7.75/in, confident, against the corrected 6.85 (+13%)",
+    ("knit_09", "rot-5_detected"): "the same run with the orientation as the page pre-selects it",
     # Six teal runs were here until the truth audit (#606): blur4 and blur4+box ("teal's wale, -13.7%, flips to
     # confident") and the four tilt runs straightening added (rot-10, rot15, each also as pre-selected). The wale
     # reading on each was right all along (-0.6% to -2.0% against the corrected 3.5); the cards are Confident and right.
@@ -226,8 +242,8 @@ KNOWN_NONKNIT_CARD_CONFIDENT = [("gingham_woven", "box")]
 
 # The headline totals of the full sweep, per calibration mode.
 PINNED_TOTALS = {
-    "truth": {"n": 762, "runs": 399, "silent": 27, "card_silent": 1, "no-result": 98, "uncertain-right": 255},
-    "ruler": {"n": 762, "runs": 399, "silent": 30, "card_silent": 1, "no-result": 96, "uncertain-right": 253},
+    "truth": {"n": 762, "runs": 399, "silent": 31, "card_silent": 3, "no-result": 100, "uncertain-right": 242},
+    "ruler": {"n": 762, "runs": 399, "silent": 34, "card_silent": 3, "no-result": 98, "uncertain-right": 240},
 }
 PINNED_NONKNIT = {"runs": 26, "no_result": 16, "confident_axes": 11, "card_confident": 1}
 
