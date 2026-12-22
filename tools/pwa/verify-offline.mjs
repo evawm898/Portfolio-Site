@@ -18,8 +18,8 @@
    O4  every page with the server down: EVERY page in the manifest loads (not /offline), with no failed request,
                   no HTTP error and no page error. The few requests that cannot work offline by design (Netlify
                   functions, map tiles, query-string previews) are listed and must be on ALLOWED.
-   O5  limits     offline: /flower's Save button is disabled with "Needs connection"; /cards' font list says it shows
-                  saved fonts only.
+   O5  limits     offline: /cards' font list says it shows saved fonts only. (The /flower Save button, the one control that
+                  was disabled offline, went with the Flower generator.)
    O6  redeploy   one changed file and a new manifest: the quiet refresh refetches exactly that file (and the
                   manifest), copies the rest, deletes the old em-offline-* cache; status goes back to saved.
    O7  remove     "Remove offline copy" deletes the full copy; core stays. */
@@ -40,8 +40,7 @@ const manifest = JSON.parse(fs.readFileSync(path.join(REPO, 'offline-manifest.js
 const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
 /* Requests that cannot work offline, by design, with the reason. Anything else failing is a defect. */
 const ALLOWED = [
-  [/\/\.netlify\/functions\//, 'a Netlify function (the flower gallery, the gauge reader): needs the server'],
-  [/\/api\/designs/, 'the flower gallery endpoint (a Pages Function on Cloudflare): needs the server'],
+  [/\/\.netlify\/functions\//, 'a Netlify function (none ships now): needs the server'],
   [/tile\.openstreetmap\.org|nominatim/, 'map tiles and geocoding: never cached'],
   [/^http:\/\/localhost:\d+\/[^?]*\?(?!source=homescreen)/, 'a same-origin URL with a query string (preview iframes, ?load=): never cached'],
   [/\.(mp4|webm|mov|mp3|wav|ogg|m4a)$/, 'video and audio: fetched in byte ranges, never saved'],
@@ -176,10 +175,6 @@ console.log(`     ${pages.length - pageFails}/${pages.length} pages clean offlin
 
 /* ---------- O5 limits ---------- */
 {
-  const pg = await ctx.newPage(); await pg.goto(`${base}/flower`, { waitUntil: 'load' }).catch(() => {});
-  const r = await pg.evaluate(() => { const b = document.getElementById('saveDesign'); return b && { disabled: b.disabled, note: b.nextElementSibling && b.nextElementSibling.textContent }; });
-  ok(r && r.disabled && r.note === 'Needs connection', `O5a /flower offline: Save is disabled with "${r && r.note}"`);
-  await pg.close();
   const pc = await ctx.newPage(); await pc.goto(`${base}/cards`, { waitUntil: 'load' }).catch(() => {});
   await pc.waitForTimeout(800);
   const c = await pc.evaluate(() => (document.getElementById('fontCount') || {}).textContent || '');

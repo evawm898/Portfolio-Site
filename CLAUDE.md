@@ -8,18 +8,17 @@ Guidance for Claude Code sessions working in this repository.
   builds are off there). **Netlify keeps building the pull-request Deploy Previews.** Both hosts serve the same files from the
   same `main`, so nothing may be written for one host only:
   - Headers and redirects are in `_headers` / `_redirects` (both hosts read them) and in `netlify.toml` (Netlify). The three
-    are held equal by `node tools/cloudflare/verify-parity.mjs`; **a new redirect or header goes in all of them**. A rewrite
-    to a function is Netlify-only and lives in `netlify.toml` alone.
-  - The gallery endpoint is **`/api/designs` on both hosts**: a Pages Function on Workers KV (`functions/api/designs.js`,
-    binding `FLOWER_DESIGNS`) in production; on Netlify `netlify.toml` rewrites it to `netlify/functions/designs.mjs`. **Every
-    rule is in `api-lib/designs-core.mjs`; an adapter adds none.** Pages code may not use `Buffer`, `process` or any Node
-    global (no Node-compat flag is set). `node tools/cloudflare/verify-designs.mjs` drives both adapters through one script.
+    are held equal by `node tools/cloudflare/verify-parity.mjs`; **a new redirect or header goes in all of them**.
+  - **No Function is deployed on either host** (Dec 22): the saved-designs gallery (`/api/designs`, a Pages Function on Workers KV
+    and a Netlify function) went with the Flower generator. The gate fails if `functions/`, `_routes.json`, `netlify/functions/`,
+    a `[functions]` block, a rewrite or a `package.json` comes back. If a Function is ever added again, both hosts need it, with
+    its rules in one shared module and a gate that drives both adapters (what `api-lib/` and `verify-designs.mjs` were; see git
+    history before `Delete Flower`). Pages code may not use `Buffer`, `process` or any Node global (no Node-compat flag is set).
   - **No tracked file may pass 25 MiB** (Cloudflare Pages refuses the deploy); the gate warns at 22 and fails at 24. The
     largest, `tools/bloom-harness.mjs`, was 23.38 MiB on Dec 21 and grows every bloom session: split it before it fails.
   - A `404.html` must stay at the root (without one Cloudflare Pages answers every unknown path with the home page, status 200).
   - Anything that must never be cached by the service worker under `/api/` stays in `sw.js`'s `NEVER_SAME_ORIGIN`.
-  - Cloudflare's dashboard settings (build command `exit 0`, output directory `/`, `SKIP_DEPENDENCY_INSTALL=1`, the KV binding, the
-    domain) are Eva's, set by hand from `docs/cloudflare-move.md`. **A session never changes DNS, Netlify settings or any hosting
+  - Cloudflare's dashboard settings (build command `exit 0`, output directory `/`, `SKIP_DEPENDENCY_INSTALL=1`, the domain) are Eva's, set by hand from `docs/cloudflare-move.md`. **A session never changes DNS, Netlify settings or any hosting
     account**, and never asks for an API token in chat.
   - **Until Eva has done the last step of that document (the nameservers at Namecheap), `eva-maskalenko.com` is still served by
     Netlify.** Say which host a URL you quote is on.
@@ -7752,93 +7751,20 @@ overlap as a fold. The tangents are analytic, because a 1e-6 finite difference p
 engine noise into X0. **Rows 0-992 move 0 floats**; `frozen/phase49` is the 993 rows at `f266606`.
 `node tools/verify-bloom-tube.mjs` (+ `--control`, six mutants) runs in the export preflight.
 
-## Flower generator — print-safety is a hard invariant
+## The Flower generator is retired (Dec 22) — Bloom is the one generator
 
-The Flower Bloom generator (`flower.html`, `flower.js`, `flower-geometry.js`) is a
-3D-printing tool, not only an on-screen visual. STL export and watertight /
-manifold geometry are **permanent, non-negotiable requirements** — never treat
-them as optional or experimental.
+`flower.html`, `flower-saved.html`, their JS/CSS, the presets and thumbnails, the saved-designs gallery (Cloudflare and Netlify
+functions, `api-lib/`, the seed, `@netlify/blobs`) and every Flower-only tool and CI workflow were deleted (PR "Delete Flower").
+`/flower`, `/flower.html`, `/flower-saved` and `/flower-saved.html` redirect to `/bloom`. **The print-safety invariant the old section
+stated is Bloom's own and is gated by `tools/verify-bloom-export.mjs` and `tools/verify-bloom-connectedness.mjs`** (the Bloom section
+above): every primitive is an individually closed solid, so the exported STL has zero boundary edges; overlapping closed shells
+are fine; export floors every feature to the printable minimum. A change that cannot be built watertight stops and is flagged.
 
-- Every geometry change — new parameters, new petal/spiral logic, sepals, stem,
-  leaves, receptacle, anything that adds or alters mesh — MUST preserve valid,
-  printable STL export.
-- **Export contract:** every primitive is an individually closed solid, so the
-  exported STL has **zero boundary edges**. Open shells are never acceptable.
-  Overlapping closed shells are fine — the slicer unions them. Build new geometry
-  the way the existing code does: closed tubes with end caps, watertight beads,
-  sealed slabs/ribbons, and sealed solid blades (top face + bottom face + rim).
-  Never add a bare single-sided surface or zero-thickness membrane to the export
-  mesh.
-- Respect `exportMode`: at export, tube/bead radii and slab/blade thickness are
-  floored to the printable minimum (`MIN_FEATURE_MM = 0.8` **[Oct 5 docs sweep: 0.8 is the FALLBACK; the live floor is process-dependent, `PROCESS_FLOOR_MM = { sls: 1.0, sla: 0.4, fdm: 0.8 }` in `flower.js:330`. #302 item 28]**). Any new solid
-  primitive must honor the same floor.
-- **Verify before calling a geometry change done:** run
-  `node tools/verify-flower-export.mjs`. It renders the page headless, exports an
-  STL across a range of configurations (add yours to it), and fails if any export
-  has boundary edges > 0. A change is not finished until this passes.
-- **Watertight is necessary, not sufficient — also run the geometry-quality gate:**
-  `node tools/verify-geometry-quality.mjs`. The export gate only proves manifoldness; a
-  petal can be watertight and the WRONG SHAPE (e.g. the un-clefted continuous-margin rim
-  skipping a Lobed sinus). This gate measures correctness — margin fidelity (does the
-  rendered rim trace the material boundary?), contour smoothness, and uncapped infill
-  ends — across the shape × pattern matrix. Known, tracked defects are marked xfail so
-  the gate is hard for everything that ships. Add new shape/pattern configs to it.
-- **Watertight is not connected either — also run the connectedness gate:**
-  `node tools/verify-connectedness.mjs` (issue #43). Two entirely separate closed solids
-  also have zero boundary edges, so the export gate would pass a bloom that prints
-  detached from its stem. This one voxelises the export below the minimum feature (0.6 mm)
-  and flood-fills; more than one region is a FAIL. Read its header before quoting a pass:
-  it is a surface-occupancy test over hand-picked configs, not the export matrix. It covers
-  the junction corners, the Voronoi region seams, the BARE BLOOM (no stem, no sepals, no
-  receptacle override — the shipped defaults, and what every preset is) and every preset by
-  name. A row with a known, tracked defect carries `xfail: <issue>`: the gate stays green
-  for it, FAILS on any unmarked row, and FAILS HARD when an xfail row starts passing —
-  that is the fix landing and the marker must come off in the same commit. Its three
-  validity assertions (fresh page per row + whole-state read-back, the tail probe, the
-  pairwise sepal comparison) are never covered by an xfail and abort the run.
-  `node tools/verify-connectedness.mjs --negative-control` mislabels one row on purpose and
-  requires the run to fail — use it before quoting a pass from a changed harness.
-- **Control visibility is declared in the registry, and only there.** Every reason a
-  control can be hidden is a `visibleWhen` predicate in `flower-registry.js`;
-  `applyVisibility()` in `flower.js` evaluates it and is the only thing that sets a
-  control wrapper's `hidden`. There are no gating data-attributes on control wrappers, no
-  `permanentHidden`/`imperativeGate` flags, and no hardcoded id lists —
-  `verify-registry-sync.mjs` fails the build if any of them come back. To change when a
-  control shows, edit its predicate; never add imperative code.
-  `node tools/dump-visibility.mjs` records every control x the matrix x both tiers, so
-  a change that claims not to move visibility is diffed rather than asserted;
-  `node tools/shot-panel-matrix.mjs <dir>` is the contact-sheet companion.
-- **A deleted control's id is retired forever, and the reservation is enforced.** When a
-  control goes, its value stops mattering and its NAME starts: saved designs and shared
-  links carry the old key indefinitely, so reclaiming the name later feeds a stale number
-  into a control that means something else — silently. Retiring an id is therefore four
-  things, not one: delete the registry row and the markup, add an entry to `RETIRED_IDS`
-  in `flower-registry.js` (id + the schema version + why), bump `CURRENT_SCHEMA`, and add
-  a migration that **deletes the key**. That last step is not optional —
-  `migrateDesign()` sweeps keys with no control into `extras` and preserves them verbatim
-  on re-save, so a retired id with no delete is carried forward forever by the mechanism
-  meant to protect forward compatibility. `verify-registry-sync.mjs` fails the build if a
-  retired id collides with a live control id, a live option value or a DEFAULTS key, or if
-  no migration deletes it. Never remove an entry from `RETIRED_IDS`.
-- **Presets are permanent, named fixtures in ALL THREE geometry gates.** Every shipped
-  preset in `flower-presets.js` is loaded by name in `verify-flower-export.mjs` (must export
-  watertight), `verify-geometry-quality.mjs` (its petal must trace, stay smooth, cap
-  its ends) and `verify-connectedness.mjs` (must export as one piece) — so a preset
-  regression reads "preset: thistle", not "config N". A preset is
-  authored data (taste), so it is a readable DELTA over DEFAULTS and loads through the
-  normal `applyDesign` path; it can never desync from the control set. When you add or
-  change a preset, all three gates cover it automatically — just re-run them.
-- **Preset thumbnails are a build-time artifact, never rendered at runtime.** Regenerate
-  them (and the drift manifest) with `node tools/gen-preset-thumbs.mjs` and commit
-  `assets/presets/`; the `preset-thumbs` CI job runs `--check` (a deterministic tris + bbox
-  diff, GPU-independent) and fails if a preset's shape drifted without the thumbnails being
-  regenerated. The shipped gallery is read-only for visitors; the `?dev` authoring row
-  (save-as / export paste-ready source / import) is the tool for editing the set.
-- **A correct-looking screen render is not proof.** Geometry can look right live
-  and still export broken. Never rely on the visual alone.
-- **If a feature cannot be built in a watertight way, STOP and flag it to the user
-  before implementing** — explain the conflict and the options. Never ship a change
-  that silently breaks export.
+What stayed, on purpose: `assets/print-test/flower-test-bundle.glb` (`/print` loads it by default; the name is history),
+`tools/chromium-harness.mjs` (shared by Bloom, Hanabi, Tile, Cage, Lantern and /hand), the `flower-project` skill (Bloom uses it),
+and every mention of "the flower" inside Bloom's own comments and docs, which record where a law came from. The retired registry's
+three node-law defaults the Bloom harness used to import are written into `tools/bloom-harness.mjs` as `FLOWER_DEFAULTS`.
+The git history before that PR has all of it, including Eva's seven saved designs (`tools/cloudflare/flower-designs-2026-12-21.json`).
 
 ## `/print` — the posing and stylizing stage
 
@@ -12306,7 +12232,7 @@ don't wait to be asked, and don't surface them only after the fact.
 2. **Report the numbers on every geometry change.** Any change that touches
    geometry must report the actual triangle count (live + export) and export STL
    file size in its summary, so creeping bloat stays visible over time.
-   `node tools/verify-flower-export.mjs` prints per-config triangle counts.
+   `node tools/verify-bloom-export.mjs` prints per-row triangle counts.
 3. **Keep features isolated.** Each part lives in its own builder — petals
    (`buildPetalInto`), whorls (`buildLayerInto`), sepals (`buildSepalsInto`),
    receptacle, stem, core, future leaves. Reuse shared primitives (`surfacePoint`,
@@ -12328,10 +12254,8 @@ don't wait to be asked, and don't surface them only after the fact.
 - Report whether anything was pushed to `main`.
 - Provide the Deploy Preview URL if one exists.
 - For geometry changes, report the triangle count (live + export) and export STL
-  file size (watch for bloat), and confirm `tools/verify-flower-export.mjs` passes.
-- For control-panel changes, confirm `tools/verify-registry-sync.mjs` and
-  `tools/verify-tier-visibility.mjs` pass, and diff `tools/dump-visibility.mjs` against
-  the pre-change dump when the change is meant to be visibility-neutral.
+  file size (watch for bloat), and confirm `tools/verify-bloom-export.mjs` passes (iterate on `tools/bloom-smoke.mjs`).
+- For control-panel changes, confirm `tools/verify-bloom-panel.mjs` passes.
 
 ## Site palette gate (pointer only)
 

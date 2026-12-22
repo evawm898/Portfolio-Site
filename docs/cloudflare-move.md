@@ -3,6 +3,16 @@
 **The plan.** `eva-maskalenko.com` is served by Cloudflare Pages (free plan), built from `main` only. Netlify keeps building the
 pull-request Deploy Previews. Both hosts read the same `main`, and the same page code runs on both.
 
+> **Dec 22 update: the saved-designs gallery is gone.** The Flower generator and its `/flower-saved` page were deleted, and the
+> gallery went with them: `functions/`, `netlify/functions/`, `api-lib/`, `_routes.json`, `package.json` (its only dependency,
+> `@netlify/blobs`, was the gallery's), the `/api/designs` rewrite, the seed and the 21 Dec export. Nothing on the site is served by a
+> Function now. `/flower`, `/flower.html`, `/flower-saved` and `/flower-saved.html` redirect to `/bloom`. **Steps 3 and 4 below (the
+> KV namespace and the seed import) are void and kept only as the record**; where the rest of this page still says "gallery",
+> "KV" or `FLOWER_DESIGNS`, read it as history. **If you already created them in Cloudflare**, they can go: Pages project →
+> **Settings** → **Bindings** → delete `FLOWER_DESIGNS`, then **Storage & databases** → **KV** → delete the `flower-designs`
+> namespace. The build command `exit 0` and the output directory `/` stay. `SKIP_DEPENDENCY_INSTALL=1` is no longer needed (there is
+> no `package.json`) and is harmless. The designs themselves are in the git history (`tools/cloudflare/flower-designs-2026-12-21.json`).
+
 **Status: the code is ready; nothing has been switched.** Until you finish step 9 the domain is still on Netlify. Nothing in this
 document needs an API token, and none should ever be pasted into a chat: every sign-in below happens in your own browser.
 
@@ -16,20 +26,16 @@ Read it top to bottom once. Steps 1–8 can all be done before the domain moves,
 | | Cloudflare Pages (production) | Netlify (previews) |
 |---|---|---|
 | Static files | the repo root, as it is | the repo root, as it is |
-| Redirects | `_redirects` (`/lab`, `/lab.html` → `/workshop`) | `_redirects` and `netlify.toml` (same rules) |
+| Redirects | `_redirects` (`/lab` → `/workshop`; `/notebook` → `/more-links`; `/flower`, `/flower-saved` → `/bloom`) | `_redirects` and `netlify.toml` (same rules) |
 | Headers | `_headers` | `_headers` and `netlify.toml` |
-| Gallery endpoint `/api/designs` | `functions/api/designs.js` on Workers KV | `netlify.toml` rewrites it to `netlify/functions/designs.mjs` on Netlify Blobs |
+| Functions | none (the gallery was the only one, and is retired) | none |
 | Unknown address | `404.html` (new) | `404.html` (Netlify's own page before) |
 
-- **One set of rules for the gallery.** Validation, the 8 KB record limit, the 500-design cap, the 10-saves-an-hour limit and the
-  owner-token delete rule are in `api-lib/designs-core.mjs`, used by both adapters. `node tools/cloudflare/verify-designs.mjs` runs
-  one script of requests through both and fails if they ever answer differently.
-- **The page calls `/api/designs` everywhere** (`flower.js`, `flower-saved.js`). The old path `/.netlify/functions/designs` still
-  answers on Netlify, so a cached old page keeps working.
-- **The service worker never caches `/api/`** and its cache version moved `v4 → v5`, which retires anything an older worker stored.
+- **No Function is deployed.** `verify-parity.mjs` fails if a `functions/` folder, `_routes.json`, `netlify/functions/`, a `[functions]` block, a rewrite or a `package.json` comes back.
+- **The service worker still never caches `/api/`** (kept on purpose; nothing is served there now). Its cache version moved `v4 → v5 → v6 → v7`.
 - **`404.html` is new and needed.** Without one, Cloudflare Pages answers *every* unknown address with the home page and status 200.
 - **A gate in CI** (`cloudflare-gate.yml`, runs on every PR): `_headers`/`_redirects` equal `netlify.toml`, no file is near
-  Cloudflare's 25 MiB limit, the endpoint behaves the same on both hosts.
+  Cloudflare's 25 MiB limit, no Function is left behind.
 
 ### Two things that are deliberately not identical
 
@@ -38,20 +44,13 @@ Read it top to bottom once. Steps 1–8 can all be done before the domain moves,
    `sw.js` would break the service worker, so the safe choice was to leave it out of `_headers`. Cloudflare serves these files with
    the right type anyway (`application/manifest+json`, `application/javascript`); the only thing lost is `; charset=utf-8`. The
    `Cache-Control` rules are in both files with identical values, which any way of merging reads the same.
-2. **The rewrite to the Netlify function** is in `netlify.toml` only. `_redirects` cannot express it and Cloudflare must not see it.
+2. (There used to be a second: the gallery rewrite to a Netlify function, in `netlify.toml` only. It is gone, so the two files now hold exactly the same rules.)
 
 ### The one number to watch
 
 Cloudflare Pages refuses a deploy if any file is over **25 MiB**. The largest file in the repo is `tools/bloom-harness.mjs` at
 **23.38 MiB**, and it grows every bloom session. The CI gate warns from 22 MiB and fails from 24 MiB, so a session gets warning
 before a deploy would break. When it warns, the harness needs splitting (the matrix data out of the code) before the next feature.
-
-### What a design saved on Cloudflare can and cannot do
-
-Workers KV is *eventually consistent*: a save is visible straight away where it was made and can take up to a minute to appear
-elsewhere in the world. Two saves in the same instant can overwrite one another's gallery entry (KV has no compare-and-set). For a
-small gallery both are acceptable; they are the price of the free plan. Free-plan limits: 100,000 reads and **1,000 writes a day**; a
-save is three writes, so about 330 saves a day before saving fails for the rest of that day (viewing keeps working).
 
 ---
 
@@ -61,7 +60,7 @@ save is three writes, so about 330 saves a day before saving fails for the rest 
 - Your GitHub login (Cloudflare asks to read the repository).
 - Your Namecheap login.
 - Your Netlify login (only to *read* the DNS records, step 8).
-- **Merge the pull request first.** Cloudflare builds `main`, and `main` has to contain `functions/`, `_headers`, `_redirects` and
+- **Merge the pull request first.** Cloudflare builds `main`, and `main` has to contain `_headers`, `_redirects` and
   `404.html`.
 
 ---
@@ -85,15 +84,14 @@ save is three writes, so about 330 saves a day before saving fails for the rest 
    | Build command | `exit 0` |
    | Build output directory | `/` |
 
-   `exit 0` is not a typo: Cloudflare says to give a no-build site a build command that does nothing, because a *blank* build
-   command can skip Pages Functions, and the gallery is a Function.
+   `exit 0` is not a typo: Cloudflare says to give a no-build site a build command that does nothing (the gallery, which needed Functions, is retired, so a blank command would also work now; keep `exit 0`).
 7. Open **Environment variables (advanced)** → **Add variable**:
    - Variable name `SKIP_DEPENDENCY_INSTALL`, value `1`.
 
-   (The repo's `package.json` lists a Netlify-only dependency. This stops Cloudflare installing it for nothing.)
+   (Retired: the repo has no `package.json` now, so there is nothing to skip. Harmless if set.)
 8. Click **Save and Deploy**. The first build takes a minute or two. When it says **Success**, click **Continue to project**.
 
-You now have `https://<project name>.pages.dev`. The gallery will say its storage is not connected until step 3.
+You now have `https://<project name>.pages.dev`. 
 
 ## 2. Turn previews off
 
@@ -107,84 +105,10 @@ You want Cloudflare to build `main` only; Netlify keeps the previews.
 
 Check it worked: open a branch on GitHub; no Cloudflare check should appear on the pull request, only Netlify's.
 
-## 3. Create the KV namespace and bind it
+## 3. and 4. (void) The KV namespace and the gallery import
 
-1. Left menu → **Storage & databases** → **KV** (Workers KV).
-2. **Create** (or **Create a namespace**) → name it `flower-designs` → **Add**.
-3. Go back to **Workers & Pages** → your project → **Settings** → **Bindings** → **Add** → **KV namespace**.
-4. **Variable name**: `FLOWER_DESIGNS` — exactly this, capital letters and underscore. The Function reads that name.
-5. **KV namespace**: `flower-designs`. Choose **Production** (previews are off, so you do not need Preview). **Save**.
-6. A binding only takes effect on the next deploy. **Deployments** → the top one → **⋯** → **Retry deployment**. Wait for **Success**.
-
-Check: open `https://<project name>.pages.dev/api/designs`. You should see `{"designs":[]}`. If you see "The gallery storage is not
-connected yet", the variable name or the redeploy is the problem.
-
-## 4. Import the gallery (all 7 designs)
-
-The seed is committed: `tools/cloudflare/seed/`. It was made from the `flower-designs.json` you exported on 21 Dec 2026 and holds
-all 7 designs, with every parameter, id and date unchanged. **Do this before anyone saves anything on the new site**: the import
-*replaces* the gallery's index. (If something has been saved already, see "If the gallery is not empty" below.)
-
-### Option A: in the browser, no command line
-
-1. On GitHub open `tools/cloudflare/seed/index.value.json` and click **Raw**. Select all (Ctrl/⌘ A) and copy.
-2. Cloudflare → **Storage & databases** → **KV** → `flower-designs` → the **KV Pairs** tab → **Add entry**.
-3. **Key**: `index`  **Value**: paste. → **Add**.
-
-### Option B: the command line (also signs in through the browser)
-
-```bash
-git clone https://github.com/evawm898/Portfolio-Site.git && cd Portfolio-Site
-npx wrangler login                       # opens a browser tab; click Allow. No token is typed anywhere.
-npx wrangler kv namespace list           # find the "id" of flower-designs
-npx wrangler kv bulk put tools/cloudflare/seed/kv-bulk.json --namespace-id <that id> --remote
-```
-
-### Check
-
-Reload `https://<project name>.pages.dev/api/designs`: seven designs. Open `/flower-saved`: seven cards. Click one: it opens in the
-viewer.
-
-### Owner tokens: what the old designs can and cannot do
-
-The export has each design's *public* record only. The secret that lets a browser delete a design (the **owner token**) is stored
-beside it in Netlify and was never in the export. So **the 7 imported designs have no owner on file, and nobody — you included — can
-delete them with the page's delete button.** Everything else about them is normal: they list, load and open in the viewer. New
-designs saved after the move work as before: the browser that saves one can delete it.
-
-If you want to delete or tidy the old ones, either:
-
-- **Edit the list** (simplest): KV → `flower-designs` → **KV Pairs** → `index` → edit the JSON value and remove the design's `{…}`
-  object, then save. (Check the JSON is still valid; the gallery shows nothing if it is not.)
-- **Claim them for your browser** (so the delete button appears on them). Your browser's token is in `localStorage`. On the *old*
-  site, in the browser you saved from: open DevTools (F12) → **Console** → type `localStorage.getItem('flowerOwnerToken')` and copy the
-  value. Then, in a terminal on your own computer:
-
-  ```bash
-  export CLAIM_TOKEN='<paste the value here>'        # stays in your terminal; never put it in chat or in git
-  node tools/cloudflare/make-seed.mjs tools/cloudflare/flower-designs-2026-12-21.json --claim-token-env CLAIM_TOKEN
-  npx wrangler kv bulk put tools/cloudflare/out/kv-bulk.json --namespace-id <id> --remote
-  ```
-
-  This only helps in the browser (and profile) that created them, and only for designs created from that browser; designs saved from
-  another device have that device's token.
-
-### If the gallery is not empty
-
-If anything was saved on the new site before the import, do not overwrite it. Get the current list and merge:
-
-```bash
-npx wrangler kv key get index --namespace-id <id> --remote > current-index.json
-node tools/cloudflare/make-seed.mjs tools/cloudflare/flower-designs-2026-12-21.json --merge current-index.json
-npx wrangler kv bulk put tools/cloudflare/out/kv-bulk.json --namespace-id <id> --remote
-```
-
-### Optional: re-export just before the switch (step 9)
-
-Visitors may save designs on the old (Netlify) site between today and the day you switch. To carry those over: open
-`https://eva-maskalenko.com/.netlify/functions/designs` in a browser, **Save as** `latest.json`, then run
-`node tools/cloudflare/make-seed.mjs latest.json --merge current-index.json` as above (the merge keeps what is on Cloudflare and
-adds what is new).
+These two steps created `flower-designs` KV storage, bound it as `FLOWER_DESIGNS`, and imported the seven saved designs. The gallery is
+retired (see the note at the top), so **skip both**. Step numbers are kept so the rest of the page still matches.
 
 ## 5. Check the pages.dev address
 
@@ -197,8 +121,9 @@ Open each of these on `https://<project name>.pages.dev`. The expected result is
 | `/lab` and `/lab.html` | both land on `/workshop` |
 | `/zh/textile-101`, `/zh/dyeing`, `/zh/glossary` | the Chinese pages |
 | `/textile-gauge-reader` | the gauge reader page |
-| `/flower-saved` | seven design cards |
-| `/flower` → save a design named `test` → open `/flower-saved` | it appears; the **delete** button is on it; delete it |
+| `/flower` and `/flower-saved` | both land on `/bloom` |
+| `/notebook` | lands on `/more-links` |
+| `/api/designs` | a 404 (the gallery is gone) |
 | `/no-such-page` | the "nothing here" page, and the browser tab shows a 404 (DevTools → Network → status 404) |
 | `/manifest.webmanifest`, `/sw.js` | text, not a download or an error |
 
@@ -270,9 +195,8 @@ Netlify** for at least a week.
 - The table in step 5, on the real domain.
 - Offline: open the site, DevTools → **Application** → **Service Workers** shows `sw.js` activated; the footer's **Save site for
   offline** works.
-- `/flower-saved` still shows the designs; save one, delete one.
-- Netlify keeps doing what it did: open a pull request and its Deploy Preview appears. The preview's gallery is Netlify's own
-  separate preview store, as before, and does not touch the real gallery.
+- `/flower` and `/flower-saved` land on `/bloom`.
+- Netlify keeps doing what it did: open a pull request and its Deploy Preview appears. 
 
 ---
 
@@ -297,28 +221,19 @@ leave them.
 This works only if you **did not delete the Netlify site, its domain setting, or its DNS zone**. Leave all three in place for at least a
 week after the switch. Netlify's DNS records stay as they were, so the site comes straight back.
 
-**What undo does not bring back:** designs saved on Cloudflare after the switch live in Cloudflare's KV, not in Netlify's store. If
-you want them, copy `https://eva-maskalenko.com/api/designs` to a file *before* you undo, and tell me; they can be added to the
-Netlify gallery then.
-
 ## If something looks wrong on the new site
 
 | Symptom | Cause | Fix |
 |---|---|---|
 | Every unknown address shows the home page | `404.html` missing from the deploy | check the deploy list; it should be in `main` |
-| `/api/designs` says "storage is not connected yet" | binding name or no redeploy | step 3: name `FLOWER_DESIGNS`, then **Retry deployment** |
-| `/api/designs` gives a 404 or HTML | Functions were not built | the build command must be `exit 0`, not blank; **Retry deployment** |
 | Build fails, "file too large" | a file passed 25 MiB | the CI gate warns first; split the largest file |
-| Saves fail late in the day | KV free plan: 1,000 writes a day | wait for the next day, or upgrade Workers (paid) |
-| A saved design is missing for a minute | KV is eventually consistent | reload; it is there |
-| Netlify previews: gallery empty or an error | the rewrite in `netlify.toml` | check `/api/designs` on the preview; `/.netlify/functions/designs` should answer too |
 | Padlock error on the domain for a while | certificate still being issued | wait 15 minutes; Cloudflare → **SSL/TLS** → **Edge Certificates** shows its state |
 
 ## Notes for later
 
 - Cloudflare now recommends **Workers with static assets** over Pages for new projects, and says so on every Pages page. Pages is
-  still supported, and this setup uses plain files plus one standard Function, so moving it later is a small change. It is not needed
+  still supported, and this setup is plain files only now, so moving it later is a small change. It is not needed
   now.
-- Everything in `tools/cloudflare/`: `verify-parity.mjs` and `verify-designs.mjs` run in CI; `verify-local.mjs` serves the site with
-  `wrangler pages dev` (the same runtime as production) and checks clean URLs, redirects, headers, the gallery against a local KV,
-  the seed, and the service worker. Run it with `npm i --no-save wrangler playwright-core` first.
+- Everything in `tools/cloudflare/`: `verify-parity.mjs` runs in CI; `verify-local.mjs` serves the site with
+  `wrangler pages dev` (the same runtime as production) and checks clean URLs, redirects, headers, the two hidden pages and the
+  service worker. Run it with `npm i --no-save wrangler playwright-core` first.
