@@ -73,5 +73,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: Gate (40 random seeds + every fixture row)
-        run: node tools/verify-bug.mjs --seeds 40
+      - name: Gate (40 random seeds + every fixture row, in three shards side by side)
+        run: |
+          fail=0; pids=()
+          for k in 1 2 3; do node tools/verify-bug.mjs --seeds 40 --shard $k/3 > shard$k.txt 2>&1 & pids+=($!); done
+          for p in "${pids[@]}"; do wait $p || fail=1; done
+          cat shard1.txt shard2.txt shard3.txt; exit $fail

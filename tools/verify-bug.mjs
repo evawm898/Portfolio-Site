@@ -185,6 +185,11 @@ const NSEEDS = seedsArg >= 0 ? +args[seedsArg + 1] : 40;
 const onlyArg = args.indexOf('--only');                   // iteration only: rows whose label matches; reported as a SUBSET, never a pass of the gate
 const CUTS = args.includes('--cutouts');                  // the CU family alone (design doc §19): its rows, or with --negative-control its mutants; a job of its own in CI
 const ONLY = onlyArg >= 0 ? new RegExp(args[onlyArg + 1]) : null;
+/* --shard k/n: every n-th built row from the k-th, so CI runs the rows in n processes. The function checks run in
+   shard 1 (the image checks in every shard: the image rows are built from their fits). The gate passes when every
+   shard does. */
+const shardArg = args.indexOf('--shard'), [SHARD, SHARDS] = shardArg >= 0 ? args[shardArg + 1].split('/').map(Number) : [1, 1];
+if (!(SHARD >= 1 && SHARD <= SHARDS)) throw new Error('--shard k/n, k from 1 to n');
 
 
 /* ---------- W: STL edge census on welded float32 bytes ---------- */
@@ -1939,18 +1944,18 @@ if (rowsArg >= 0) {
 }
 
 let failed = 0;
-const fc = functionChecks();
+const fc = SHARD === 1 ? functionChecks() : [];
 for (const [c, msg] of fc) { console.log(`${c ? 'ok  ' : 'FAIL'} ${msg}`); if (!c) failed++; }
 const im = imageChecks(IMG);
 for (const [c, msg] of im.checks) { console.log(`${c ? 'ok  ' : 'FAIL'} ${msg}`); if (!c) failed++; }
 fc.push(...im.checks);
-const lb = [...libraryChecks(G), ...angleChecks(G)];
+const lb = SHARD === 1 ? [...libraryChecks(G), ...angleChecks(G)] : [];
 for (const [c, msg] of lb) { console.log(`${c ? 'ok  ' : 'FAIL'} ${msg}`); if (!c) failed++; }
 fc.push(...lb);
-const bp = bodyChecks(G);
+const bp = SHARD === 1 ? bodyChecks(G) : [];
 for (const [c, msg] of bp) { console.log(`${c ? 'ok  ' : 'FAIL'} ${msg}`); if (!c) failed++; }
 fc.push(...bp);
-const rows = [...rowsFor(NSEEDS), ...imageRows(im.results), ...libraryRows(G), ...angleRows(G), ...bodyRows(G)].filter(([label]) => !ONLY || ONLY.test(label));
+const rows = [...rowsFor(NSEEDS), ...imageRows(im.results), ...libraryRows(G), ...angleRows(G), ...bodyRows(G)].filter(([label]) => !ONLY || ONLY.test(label)).filter((row, i) => i % SHARDS === SHARD - 1);
 const support = [];
 for (const [label, params, opts] of rows) {
   const model = G.buildBug(params);
@@ -1961,7 +1966,7 @@ for (const [label, params, opts] of rows) {
   if (label === 'default' || label.startsWith('default ') || label.startsWith('drawn: swallow')) support.push([label, overhang(model)]);
 }
 console.log('\nTUCKED-LEG EXPOSURE (reported, not gated) — random seeds 1-12 forced to reach 0 (and 8, whose own draw is tucked), leg area outside the body from above:');
-for (let s = 1; s <= 12; s++) { const p = G.randomParams(s); p.legReach = 0; const e = legExposure(G.buildBug(p)); console.log(`  random:${String(s).padEnd(3)} ${p.bodyParts}-part  ${e.outside.toFixed(2).padStart(6)} of ${e.area.toFixed(2).padStart(6)} mm²  (${(100 * e.outside / Math.max(e.area, 1e-9)).toFixed(1)}%)`); }
+if (SHARD === 1) for (let s = 1; s <= 12; s++) { const p = G.randomParams(s); p.legReach = 0; const e = legExposure(G.buildBug(p)); console.log(`  random:${String(s).padEnd(3)} ${p.bodyParts}-part  ${e.outside.toFixed(2).padStart(6)} of ${e.area.toFixed(2).padStart(6)} mm²  (${(100 * e.outside / Math.max(e.area, 1e-9)).toFixed(1)}%)`); }
 console.log('\nSUPPORTS — downward area steeper than 45 deg, off the plate, at the model\'s own orientation (FDM/resin; SLS needs none):');
 for (const [label, k] of support) {
   const tot = Object.values(k).reduce((a, b) => a + b, 0);
@@ -1969,5 +1974,5 @@ for (const [label, k] of support) {
 }
 const total = rows.length + fc.length;
 console.log(`\n${total - failed}/${total} pass (${fc.length} function checks + ${rows.length} built rows: ${NSEEDS} random).`);
-console.log(failed ? 'VERDICT: FAIL' : ONLY ? `VERDICT: SUBSET PASS (--only ${ONLY}) — not a gate pass` : 'VERDICT: PASS');
+console.log(failed ? 'VERDICT: FAIL' : ONLY ? `VERDICT: SUBSET PASS (--only ${ONLY}) — not a gate pass` : SHARDS > 1 ? `VERDICT: PASS, shard ${SHARD} of ${SHARDS}` : 'VERDICT: PASS');
 process.exit(failed ? 1 : 0);

@@ -2636,7 +2636,10 @@ function buildWingPair(acc, p, L, spec, hingeInfo, isLast, N) {
     // for one (moving the frame's own triangulation, as HOLES did before §20 and
     // still does on a design saved then, left rim points square on two library
     // shapes, and a whole scallop's edge square beside a fine one)
-    const loops = [denseLoop(poly, CUT_RIM_STEP_MM), ...plan.cells.flatMap((c) => c.holes).map((h) => denseLoop(polyArea(h) > 0 ? h.slice().reverse() : h, CUT_RIM_STEP_MM))];
+    // (a mesh hole is straight-edged and keeps its own points: cut to the step, a
+    // three-pair bug was 584,000 triangles)
+    const step = mode === 'holes' ? Infinity : CUT_RIM_STEP_MM;
+    const loops = [denseLoop(poly, step), ...plan.cells.flatMap((c) => c.holes).map((h) => denseLoop(polyArea(h) > 0 ? h.slice().reverse() : h, step))];
     const cap = round > 0 ? wallCap(loops, ROUND_ROOM_FRAC) : null;
     const moved = round > 0 ? insetLoops(loops, wantRound, aRound, null, (l, i) => cap[l][i], !!J) : loops.map((L) => ({ pts: L, apex: null, reduced: 0 }));
     const idOf = new Map(); pts = []; if (round > 0) { apex = []; movedOf = new Map(); }
