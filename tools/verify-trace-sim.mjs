@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // verify-trace-sim.mjs — behaviour gate for conductive-trace-resistance.html
-// (Field Notes No. 06).
+// (Field Notes No. 10).
 //
 // Nothing in CI covers this page (every Actions workflow is path-filtered to
 // flower*/bloom*). What can silently break is the physics it teaches: a
@@ -86,7 +86,7 @@ const moved = (a, b) => a.electrons.some((p, i) => p && b.electrons[i] && Math.h
 
 section('Page');
 check('no page errors on load', errors.length === 0, errors.join(' | '));
-check('index reads No. 06 / NN', /^No\. 06 \/ \d\d$/.test((await page.textContent('.project-header__index')).trim()));
+check('index reads No. 10 / NN', /^No\. 10 \/ \d\d$/.test((await page.textContent('.project-header__index')).trim()));
 await shot('01-printed-rest');
 
 section('Printed');

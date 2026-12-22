@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // verify-color-change.mjs — behaviour gate for color-change.html (Field
-// Notes No. 07). Nothing in CI covers this page. What can silently break is
+// Notes No. 08). Nothing in CI covers this page. What can silently break is
 // the physics each block teaches: a photochromic lens that stops clearing,
 // an e-paper pixel that forgets when the field is off, a chameleon whose
 // reflected wavelength no longer follows its lattice. This drives a real
@@ -70,7 +70,7 @@ const painted = id => page.evaluate(id => { const c = document.getElementById('c
 
 section('Page');
 check('no page errors on load', errors.length === 0, errors.join(' | '));
-check('index reads No. 07 / NN', /^No\. 07 \/ \d\d$/.test((await page.textContent('.project-header__index')).trim()));
+check('index reads No. 08 / NN', /^No\. 08 \/ \d\d$/.test((await page.textContent('.project-header__index')).trim()));
 check('seven mechanism blocks', (await page.locator('.cc__mech').count()) === 7);
 for (const id of ['ephoretic', 'chromatophore', 'thermo', 'echromic', 'photo', 'chameleon', 'morpho']) { await scrollTo(id); check(`${id} canvas is painted`, (await painted(id)) > 0.003); }
 

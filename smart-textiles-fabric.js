@@ -246,7 +246,7 @@ const printed = {
     }
     s += txt(20, 30, 'Silver-flake or carbon ink, stretchable binder.', { size: 8, fill: C.faint });
     s += txt(20, 41, 'Fast and cheap; sits ON the fabric, so it can', { size: 8, fill: C.faint });
-    s += txt(20, 52, 'crack when stretched (see No. 06).', { size: 8, fill: C.faint });
+    s += txt(20, 52, 'crack when stretched (see No. 10).', { size: 8, fill: C.faint });
     return s;
   },
 };

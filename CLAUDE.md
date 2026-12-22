@@ -12997,7 +12997,7 @@ in the design file; Folded restores every phase-1 value (`setLit(null)`).**
 
 ## `/dyeing` — the Dyeing field note (pointer only)
 
-Field Notes No. 08 (`dyeing.html`, `dyeing.css`, `textile-dyeing.js`, `textile-dyeing-draw.js`; tools in
+Field Notes No. 07 (`dyeing.html`, `dyeing.css`, `textile-dyeing.js`, `textile-dyeing-draw.js`; tools in
 `tools/dyeing-proto/` — read its README before touching any of it). Four parts, thirteen animations, drawn
 in `/textile-basics.js`'s `DRAW` stroke language: where colour enters the chain (a stage picker; a row of
 four, a 2 × 2 grid under 560 px), pigment vs dye, the three dye classes, and cross dyeing with Reserve and
@@ -13388,7 +13388,7 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   - **Coverage bars.** Under 6 reps is too thin; 12 reps over 2 sessions is judgeable. These are placements, Eva's to
     rule.
   - Gate: S30–S32 / P33, fourteen mutants.
-## `/knitting-machines` — Field Notes No. 10, "Needle by Needle" (pointer only)
+## `/knitting-machines` — Field Notes No. 05, "Needle by Needle" (pointer only)
 
 How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`, `knitting-machines.js` for sections
 01–03 and 06–07, `knitting-machines-howto.js` for the how-to layer (§04–05, §12–15), `knitting-machines-families.js` for 08–11 and 16–19).
@@ -13763,11 +13763,11 @@ resume from it. Built from Eva's content brief (the claude.ai project doc
   i.e. the 2D fallback; then a software-WebGL pass over the 3D views, including the yarn's frame-to-frame step).
   Not in CI.
 
-## `/narrow-webbing` — Field Notes No. 11, "Pick by Pick" (pointer only)
+## `/narrow-webbing` — Field Notes No. 06, "Pick by Pick" (pointer only)
 
 How narrow-fabric needle looms make webbing (`narrow-webbing.html`, `narrow-webbing.css`, `narrow-webbing.js`,
 `narrow-webbing-engine.js`, `narrow-webbing-band.js` for §07–§10, `narrow-webbing-3d.js` for the 3D views). Built from Eva's content brief (the claude.ai project doc
-`claude/narrow-webbing-field-note-brief.md`); the companion to No. 10, whose stylesheet it loads and whose latch needle
+`claude/narrow-webbing-field-note-brief.md`); the companion to No. 05, whose stylesheet it loads and whose latch needle
 (`needleMarkup`), player (`makePlayer`/`bindPlay`) and glossary (`mountGlossary`, now exported with an extra-skip
 argument) it imports, never copies.
 - **One model, three views.** `cycleState(T)` (engine) is the one owner of a weaving cycle: 7 stages over 0–360° (shed

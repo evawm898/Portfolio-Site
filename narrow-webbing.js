@@ -1,10 +1,10 @@
-// narrow-webbing.js — the drawings and animations of Field Notes No. 11, "Pick by Pick"
+// narrow-webbing.js — the drawings and animations of Field Notes No. 06, "Pick by Pick"
 // (/narrow-webbing.html). The weaving model and its three views live in narrow-webbing-engine.js;
-// the latch needle, the player, the drawing helpers and the glossary are No. 10's
+// the latch needle, the player, the drawing helpers and the glossary are No. 05's
 // (knitting-machines.js, knitting-machines-families.js), imported, never copied, so the two notes
 // share one needle and one way of playing.
 //
-// PLAYBACK is No. 10's makePlayer: one requestAnimationFrame loop per drawing, running only while
+// PLAYBACK is No. 05's makePlayer: one requestAnimationFrame loop per drawing, running only while
 // the drawing is on screen, never on its own under prefers-reduced-motion, every frame a pure
 // function of the player's time, so a scrubber can set any moment exactly.
 import { COL, f1, clamp, lerp, ease, seg, txt, dashAttr, makePlayer, bindPlay, registry, REDUCE, needleMarkup } from './knitting-machines.js';

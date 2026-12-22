@@ -1,4 +1,4 @@
-/* conductive-trace-resistance.js — Field Notes No. 06
+/* conductive-trace-resistance.js — Field Notes No. 10
    Drag to stretch a conductive trace and watch its resistance change, with
    the electrons drawn on the path they actually have to take.
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// shoot.mjs — screenshots of Field Notes No. 11, "Pick by Pick" (/narrow-webbing.html).
+// shoot.mjs — screenshots of Field Notes No. 06, "Pick by Pick" (/narrow-webbing.html).
 //   NODE_PATH=/opt/node22/lib/node_modules node tools/narrow-webbing-proto/shoot.mjs <dir>
 // Each hero animation (Animation 1, and Animation 2 in mode 1) at three scrubber positions — the start of
 // a cycle, beat-up and shed change — set through the page's own stage buttons, so each shot is a state a

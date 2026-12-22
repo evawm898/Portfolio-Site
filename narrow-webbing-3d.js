@@ -1,4 +1,4 @@
-// narrow-webbing-3d.js — the 3D views of Field Notes No. 11, "Pick by Pick" (/narrow-webbing.html).
+// narrow-webbing-3d.js — the 3D views of Field Notes No. 06, "Pick by Pick" (/narrow-webbing.html).
 // Loaded on demand by narrow-webbing.js, only when the browser has WebGL; without it every figure
 // keeps its 2D drawing and nothing is logged. three.js comes from the repo's vendored copy through
 // the page's import map, as on the knitting page.

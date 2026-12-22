@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // verify-stretch-sim.mjs — behaviour gate for textile-stretch-simulator.html
-// (Field Notes No. 05).
+// (Field Notes No. 04).
 //
 // Nothing in CI covers this page (every Actions workflow is path-filtered to
 // flower*/bloom*), and nothing here is geometry for a printer, so there is no
@@ -165,7 +165,7 @@ const shot = async name => { if (shotsDir) await page.locator('.sim').screenshot
 section('Page');
 check('no page errors on load', errors.length === 0, errors.join(' | '));
 check('canvas present and sized', await page.evaluate(() => { const c = document.getElementById('swatchCanvas'); return c.width > 300 && c.height > 300; }));
-check('index reads No. 05 / NN', /^No\. 05 \/ \d\d$/.test((await page.textContent('.project-header__index')).trim()));
+check('index reads No. 04 / NN', /^No\. 04 \/ \d\d$/.test((await page.textContent('.project-header__index')).trim()));
 await shot('01-knit-rest');
 
 // 1b. over/under is painted, and no yarn is cut --------------------------------

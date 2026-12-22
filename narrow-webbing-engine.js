@@ -1,4 +1,4 @@
-// narrow-webbing-engine.js — the one weaving model of Field Notes No. 11, "Pick by Pick"
+// narrow-webbing-engine.js — the one weaving model of Field Notes No. 06, "Pick by Pick"
 // (/narrow-webbing.html). Every drawing on the page that shows warp, weft, shed, reed, weft needle
 // or latch needle is drawn from cycleState() by topView(), sliceView() or frontView() below, so the
 // top view and the side slice of one scrubber are two pictures of one state, never two animations.
