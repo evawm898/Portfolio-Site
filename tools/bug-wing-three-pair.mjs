@@ -405,7 +405,7 @@ async function captures3d(cands) {
   await page.route('**cdn.jsdelivr.net/**', (route) => { const rel = new URL(route.request().url()).pathname.replace('/npm/three@0.161.0/', ''); try { route.fulfill({ status: 200, contentType: 'text/javascript', body: fs.readFileSync(path.join(ROOT, 'node_modules/three', rel)) }); } catch { route.abort(); } });
   await page.route('**fonts.googleapis.com/**', (r) => r.abort()); await page.route('**fonts.gstatic.com/**', (r) => r.abort());
   await page.goto(`${base}/bug.html`); await page.waitForFunction(() => !!window.__bug);
-  await page.addStyleTag({ content: '.bg-panel,.bg-view,.bg-header,.bg-edbar,.bg-viewtoggle{visibility:hidden!important}' });
+  await page.addStyleTag({ content: '.bg-panel,.bg-header,.bg-edbar,.bg-viewbar{visibility:hidden!important}' });
   for (const c of cands) {
     if (!c.ok) continue;
     const p = G.applyWingShape(G.defaultParams(), c.rec);

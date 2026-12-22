@@ -53,7 +53,11 @@
   .bg-back:hover{color:var(--paper);}
 
   .bg-box{background:color-mix(in srgb, var(--color-ground) 86%, transparent);border:1px solid var(--line-strong);backdrop-filter:blur(6px);}
-  .bg-panel{position:fixed;top:calc(18px + env(safe-area-inset-top));right:calc(18px + env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));z-index:4;width:292px;overflow-y:auto;padding:14px 16px;}
+  .bg-panel{position:fixed;top:calc(18px + env(safe-area-inset-top));right:calc(18px + env(safe-area-inset-right));bottom:calc(18px + env(safe-area-inset-bottom));z-index:4;width:292px;overflow-y:auto;padding:14px 16px 0;display:flex;flex-direction:column;}
+  .bg-panel>*{flex:none;} .bg-panel>#controls{flex:1 0 auto;}
+  .bg-foot{position:sticky;bottom:0;margin:8px -16px 0;padding:10px 16px 12px;background:var(--color-ground);border-top:1px solid var(--line-strong);}
+  .bg-foot .bg-row{margin:0;} .bg-foot .bg-row button{flex:1;}
+  .bg-readout .bg-bad{margin:4px 0 0;color:var(--paper);}
   .bg-label{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--dim);margin:0 0 8px;}
 
   details.bg-sec{border-top:1px solid var(--line);}
@@ -71,7 +75,7 @@
   .bg-ctrl[hidden]{display:none;}
   .bg-ctrl label{display:flex;justify-content:space-between;color:var(--dim);font-size:11px;margin-bottom:3px;}
   .bg-ctrl output{color:var(--paper);}
-  .bg-ctrl input[type=range]{width:100%;accent-color:var(--teal);}
+  .bg-ctrl input[type=range]{width:100%;min-height:24px;margin:0;accent-color:var(--teal);} .bg-ctrl input[type=checkbox]{width:16px;height:16px;margin:0;accent-color:var(--teal);} @media (max-width:960px),(pointer:coarse){.bg-ctrl input[type=checkbox]{width:24px;height:24px;}} button.bg-btn,label.bg-btn{min-height:28px;}
   .bg-ctrl select{width:100%;background:var(--ink-soft);color:var(--paper);border:1px solid var(--line-strong);font-family:var(--font-mono);font-size:11px;padding:4px;}
   .bg-ctrl.bg-bool label{justify-content:flex-start;gap:8px;align-items:center;}
 
@@ -82,10 +86,9 @@
   button.bg-btn--solid{background:var(--color-deep);color:var(--paper);border-color:var(--color-deep);}
   button.bg-btn--solid:hover{color:var(--paper);border-color:var(--teal);}
 
-  .bg-readout{font-size:10.5px;line-height:1.6;color:var(--dim);border-top:1px solid var(--line);padding-top:10px;margin-top:6px;white-space:pre-wrap;}
+  .bg-readout{font-size:10.5px;line-height:1.6;color:var(--dim);margin:0 0 8px;}
   .bg-readout b{color:var(--paper);font-weight:400;}
 
-  .bg-view{position:fixed;left:calc(18px + env(safe-area-inset-left));bottom:calc(18px + env(safe-area-inset-bottom));z-index:5;padding:12px 14px;width:300px;}
   .bg-note{font-size:10px;color:var(--dim-2);line-height:1.5;margin:0;}
 
   /* The main viewport's SVG mode (Top view only): the export's own projection,
@@ -104,11 +107,12 @@
   #mainSvg .pt.tail{stroke:#c98a2a;}
   #mainSvg .pt.tail.is-sel{fill:#e2a74c;}
   #mainSvg .wing-hit{fill:transparent;cursor:pointer;}
-  .bg-viewtoggle{position:fixed;top:calc(18px + env(safe-area-inset-top));right:calc(328px + env(safe-area-inset-right));z-index:5;display:flex;gap:0;}
-  .bg-viewtoggle button{background:color-mix(in srgb, var(--color-ground) 86%, transparent);}
-  .bg-viewtoggle button + button{border-left:0;}
+  .bg-viewbar{position:fixed;top:calc(18px + env(safe-area-inset-top));right:calc(328px + env(safe-area-inset-right));z-index:5;display:flex;}
+  .bg-viewbar span{display:flex;}
+  .bg-viewbar button{background:color-mix(in srgb, var(--color-ground) 86%, transparent);margin-left:-1px;}
+  .bg-viewbar button.is-on{position:relative;z-index:1;}
   body.is-svg .bg-header h1{color:var(--ink);} body.is-svg .bg-sub,body.is-svg .bg-back{color:#55554f;}
-  .bg-edbar{position:fixed;left:calc(340px + env(safe-area-inset-left));bottom:calc(18px + env(safe-area-inset-bottom));z-index:5;padding:10px 12px;width:min(620px, calc(100vw - 690px));}
+  .bg-edbar{position:fixed;left:calc(18px + env(safe-area-inset-left));bottom:calc(18px + env(safe-area-inset-bottom));z-index:5;padding:10px 12px;width:min(620px, calc(100vw - 364px));}
   .bg-edbar .bg-row{margin-bottom:6px;align-items:center;}
   .bg-edbar .bg-bd{grid-template-columns:repeat(4,1fr);}
   .bg-ed-title{font-size:11px;color:var(--paper);letter-spacing:.06em;}
@@ -116,7 +120,6 @@
   .bg-ctrl.is-linked output{color:var(--dim);}
   .bg-ctrl input:disabled{opacity:.45;}
   .bg-tabs button.bg-linked{border-style:dashed;color:var(--dim);}
-  .bg-pairs{border-top:1px dashed var(--line);border-bottom:1px dashed var(--line);padding:8px 0 4px;margin:4px 0 10px;}
   .bg-pairs .bg-note{margin:0 0 8px;}
   .bg-design input[type=text], .bg-design select{width:100%;background:var(--ink-soft);color:var(--paper);border:1px solid var(--line-strong);font-family:var(--font-mono);font-size:11px;padding:4px;margin-bottom:6px;}
   .bg-msg{font-size:10px;color:var(--dim);line-height:1.5;margin:0 0 8px;min-height:1em;}
@@ -125,7 +128,7 @@
   label.bg-file input{display:none;}
 
   .bg-wl-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:0 0 8px;}
-  .bg-wl-grid button{background:var(--ink-soft);border:1px solid var(--line);padding:3px 2px 1px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;color:var(--dim);font-family:var(--font-mono);font-size:9px;line-height:1.2;min-width:0;}
+  .bg-wl-grid button{background:var(--ink-soft);border:1px solid var(--line);padding:3px 2px 1px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;color:var(--dim);font-family:var(--font-mono);font-size:10px;line-height:1.2;min-width:0;}
   .bg-wl-grid button:hover{border-color:var(--teal);color:var(--teal);}
   .bg-wl-grid button.is-on{border-color:var(--teal);color:var(--teal);}
   .bg-wl-grid svg{width:100%;height:auto;display:block;}
@@ -133,31 +136,27 @@
   .bg-wl-grid button:hover svg path,.bg-wl-grid button.is-on svg path{fill:var(--teal);}
   .bg-wl-grid .bg-wl-name{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .bg-wl-grid button.is-three{border-style:dashed;position:relative;}
-  .bg-wl-grid .bg-wl-tag{position:absolute;top:1px;right:2px;font-size:8px;color:var(--teal);letter-spacing:.02em;}
   .bg-library input[type=text]{width:100%;background:var(--ink-soft);color:var(--paper);border:1px solid var(--line-strong);font-family:var(--font-mono);font-size:11px;padding:4px;margin:0 0 6px;}
   .bg-library input[type=text]:disabled{opacity:.45;}
-  .bg-readout b.bad{color:var(--paper);} .bg-readout b.bad::before{content:'\2715\00a0';}
   .bg-dim{color:var(--dim-2);}
-  details.bg-import{border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-bottom:8px;}
   .bg-msg.is-ok{color:var(--paper);}
   #mainSvg .im-seg{fill:none;stroke:#2d8a8a;stroke-width:1.4px;vector-effect:non-scaling-stroke;pointer-events:none;}
   #mainSvg .im-split{stroke:#c93f8f;stroke-width:1.6px;vector-effect:non-scaling-stroke;stroke-dasharray:6 3;}
   #mainSvg .im-split.mirror{opacity:.5;}
   #mainSvg .im-h{fill:#c93f8f;stroke:#fff;stroke-width:1.5px;vector-effect:non-scaling-stroke;cursor:grab;}
   #mainSvg.is-erasing{cursor:crosshair;}
-  body.is-dropping::after{content:'drop the picture to fit a bug to it';position:fixed;inset:12px;border:2px dashed var(--teal);display:flex;align-items:center;justify-content:center;color:var(--teal);font-size:14px;z-index:20;background:color-mix(in srgb, var(--color-ground) 60%, transparent);pointer-events:none;}
+  body.is-dropping::after{content:'Drop the picture';position:fixed;inset:12px;border:2px dashed var(--teal);display:flex;align-items:center;justify-content:center;color:var(--teal);font-size:14px;z-index:20;background:color-mix(in srgb, var(--color-ground) 60%, transparent);pointer-events:none;}
   .bg-export-msg:not(:empty)::before{content:'\2715\00a0';}
   .bg-export-msg{font-size:10px;color:var(--paper);line-height:1.5;margin:0 0 8px;min-height:0;}
   .bg-ed-status:not(:empty)::before{content:'! ';}
-  .bg-ed-status{font-size:10px;color:var(--paper);min-height:1.2em;margin:0 0 6px;}
+  .bg-ed-status{font-size:10px;color:var(--paper);margin:0 0 6px;} .bg-ed-status:empty{display:none;}
   .bg-bd{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;}
   .bg-bd .bg-ctrl{margin:0;}
 
-  @media (max-width:1100px){ .bg-edbar{left:calc(18px + env(safe-area-inset-left));bottom:auto;top:calc(150px + env(safe-area-inset-top));width:300px;} .bg-edbar .bg-bd{grid-template-columns:1fr 1fr;} }
+  @media (max-width:1100px){ .bg-edbar .bg-bd{grid-template-columns:1fr 1fr;} }
   @media (max-width:760px){
-    .bg-edbar{display:none;} .bg-viewtoggle{right:calc(12px + env(safe-area-inset-right));top:calc(12px + env(safe-area-inset-top));}
+    .bg-edbar{display:none;} .bg-viewbar{left:calc(10px + env(safe-area-inset-left));right:calc(10px + env(safe-area-inset-right));top:auto;bottom:calc(46vh + 18px + env(safe-area-inset-bottom));justify-content:center;} .bg-viewbar button{min-height:32px;padding:5px 12px;}
     .bg-panel{top:auto;height:46vh;left:calc(10px + env(safe-area-inset-left));right:calc(10px + env(safe-area-inset-right));width:auto;bottom:calc(10px + env(safe-area-inset-bottom));}
-    .bg-view{display:none;}
     .bg-header h1{font-size:28px;}
   }
 </style>
@@ -170,99 +169,95 @@
   <a class="bg-back" href="index.html">&larr; Index</a>
   <div class="bg-eyebrow" style="margin-top:10px">EM / BUG</div>
   <h1>Parametric Bug</h1>
-  <p class="bg-sub">Phase 2 — body, legs, antennae, drawn wings with rounded edges, and venation. One 3D model; the SVG is its top-down projection, the STL is the solid. Top view → SVG to draw a wing's outline on the wing itself — or paste a top-down picture to fit a bug to it.</p>
+  <p class="bg-sub">Makes an insect or spider and exports it as an SVG or a printable STL.</p>
 </header>
 
 <div id="svgStage" hidden><svg id="mainSvg" xmlns="http://www.w3.org/2000/svg"></svg></div>
 
-<div class="bg-viewtoggle" id="viewToggle" aria-label="Top view: 3D render or SVG">
-  <button class="bg-btn is-on" data-main="render" title="The 3D model, seen from straight above">Render</button>
-  <button class="bg-btn" data-main="svg" title="The SVG projection — exactly what Get SVG exports. Click a wing to edit its outline here.">SVG</button>
-</div>
-
-<aside class="bg-view bg-box" aria-label="View">
-  <div class="bg-label">View</div>
-  <div class="bg-row" id="viewButtons">
+<div class="bg-viewbar" role="group" aria-label="View">
+  <span id="viewButtons">
     <button class="bg-btn" data-view="three">3/4</button>
     <button class="bg-btn is-on" data-view="top">Top</button>
     <button class="bg-btn" data-view="front">Front</button>
     <button class="bg-btn" data-view="side">Side</button>
-  </div>
-  <div class="bg-ctrl bg-bool"><label><input type="checkbox" id="cutSafe"> Cut-safe SVG (one connected region)</label></div>
-  <p class="bg-note" id="svgNote"></p>
-</aside>
+  </span><span id="viewToggle"><button class="bg-btn" data-main="render" hidden>Render</button><button class="bg-btn" data-main="svg" title="The drawing Get SVG saves. Click a wing to edit its outline.">SVG</button></span>
+</div>
 
-<aside class="bg-edbar bg-box" id="edBar" aria-label="Wing outline editor and reference backdrop" hidden>
+<aside class="bg-edbar bg-box" id="edBar" aria-label="Wing outline" hidden>
   <div class="bg-row"><span class="bg-ed-title" id="edTitle">Click a wing to edit its outline</span></div>
   <p class="bg-ed-status" id="edStatus"></p>
   <div class="bg-row" id="edActions">
-    <button class="bg-btn" id="unlinkPair" hidden>Unlink this pair to edit it</button>
+    <button class="bg-btn" id="unlinkPair" hidden>Give it its own outline</button>
     <button class="bg-btn" id="delPoint">Delete point</button>
     <label class="bg-btn bg-file" id="edTailWrap"><input type="checkbox" id="edTail" style="display:inline;margin:0 6px 0 0"> Tail</label>
     <button class="bg-btn" id="edDone">Done</button>
-    <span class="bg-note" id="edHelp">drag a point · double-click the curve to add · right-click a point to delete · Esc to finish</span>
+    <span class="bg-note" id="edHelp">Drag a point. Double-click the curve to add one.</span>
   </div>
-  <div class="bg-row" style="margin-top:4px">
-    <span class="bg-label" style="margin:0">Reference backdrop</span>
-    <label class="bg-btn bg-file">Load image<input type="file" id="bdFile" accept="image/*"></label>
-    <button class="bg-btn" id="bdClear">Clear</button>
+  <div class="bg-row">
+    <label class="bg-btn bg-file">Trace a picture<input type="file" id="bdFile" accept="image/*"></label>
+    <button class="bg-btn" id="bdClear">Remove picture</button>
   </div>
-  <div class="bg-bd">
+  <div class="bg-bd" id="bdCtrls" hidden>
     <div class="bg-ctrl"><label for="bdOpacity"><span>Opacity</span></label><input type="range" id="bdOpacity" min="0" max="1" step="0.01" value="0.6"></div>
     <div class="bg-ctrl"><label for="bdScale"><span>Scale</span></label><input type="range" id="bdScale" min="0.2" max="3" step="0.01" value="1"></div>
-    <div class="bg-ctrl"><label for="bdX"><span>Offset x</span></label><input type="range" id="bdX" min="-1" max="1" step="0.005" value="0"></div>
-    <div class="bg-ctrl"><label for="bdY"><span>Offset y</span></label><input type="range" id="bdY" min="-1" max="1" step="0.005" value="0"></div>
+    <div class="bg-ctrl"><label for="bdX"><span>Left / right</span></label><input type="range" id="bdX" min="-1" max="1" step="0.005" value="0"></div>
+    <div class="bg-ctrl"><label for="bdY"><span>Up / down</span></label><input type="range" id="bdY" min="-1" max="1" step="0.005" value="0"></div>
   </div>
 </aside>
 
-<aside class="bg-panel bg-box" aria-label="Bug controls">
-  <div class="bg-row"><button class="bg-btn" id="randomBtn">Randomize</button><button class="bg-btn" id="resetBtn">Default bug</button><button class="bg-btn" id="specimenBtn" title="Forewings forward until their inner margins are one line square to the body; wings flat; legs tucked; antennae in a V. Sets slider values — adjust after.">Set specimen</button></div>
-  <div class="bg-design">
-    <div class="bg-label">My designs</div>
-    <input type="text" id="designName" placeholder="name this design">
-    <div class="bg-row"><button class="bg-btn" id="saveDesign">Save</button><button class="bg-btn" id="exportDesign">Export file</button><label class="bg-btn bg-file">Import file<input type="file" id="importDesign" accept=".json,application/json"></label></div>
-    <select id="designList"></select>
-    <div class="bg-row"><button class="bg-btn" id="loadDesign">Load</button><button class="bg-btn" id="deleteDesign">Delete</button></div>
-    <p class="bg-msg" id="designMsg"></p>
-  </div>
-  <details class="bg-sec bg-library" id="wlSec" open>
-    <summary>Wing shapes</summary>
-    <div class="bg-sec-body">
-      <p class="bg-note">Click a shape to give the wings its outline — outlines only: the body, legs, antennae, venation and every other setting stay as they are. It sets the fore- and hindwing (with its tail); with 3–4 pairs it sets the first and last pairs and the middles blend.</p>
-      <div class="bg-wl-grid" id="wlGrid"></div>
-      <div class="bg-row"><button class="bg-btn" id="wlRandom" title="Blend two library shapes at a random mix">Randomize wings</button><button class="bg-btn" id="wlUndo" disabled>Undo</button></div>
-      <input type="text" id="wlName" placeholder="name this shape (optional)" disabled>
-      <p class="bg-msg" id="wlMsg"></p>
+<aside class="bg-panel bg-box" aria-label="Controls">
+  <div class="bg-row"><button class="bg-btn" id="randomBtn">Random bug</button><button class="bg-btn" id="resetBtn">Default bug</button><button class="bg-btn" id="wlUndo" disabled>Undo</button></div>
+  <p class="bg-msg" id="wlMsg"></p>
+  <div id="controls">
+    <!-- moved into their places by bug.js: the shapes into Wings, the picture before Print, the designs last -->
+    <div class="bg-library" id="wlSec">
+      <div class="bg-wl-grid" id="wlGrid" title="Sets the wing outlines."></div>
+      <div class="bg-row"><button class="bg-btn" id="wlAll">Show all</button><button class="bg-btn" id="wlRandom" title="A blend of two shapes">Random wings</button></div>
+      <input type="text" id="wlName" aria-label="Shape name" hidden disabled>
     </div>
-  </details>
-  <details class="bg-sec bg-import" id="imSec">
-    <summary>From an image</summary>
-    <div class="bg-sec-body">
-      <p class="bg-note">Paste (Ctrl/⌘ V), drop, or load a TOP-DOWN picture of a butterfly, moth or dragonfly: the page fits an editable bug to it — outline and proportions only (veins, spots and pattern are ignored). The picture is placed behind the bug in Top → SVG.</p>
-      <div class="bg-row"><label class="bg-btn bg-file">Load picture<input type="file" id="imFile" accept="image/*"></label><button class="bg-btn" id="imClose" hidden>Close picture</button></div>
-      <div id="imCtrls" hidden>
-        <div class="bg-ctrl"><label for="imThr"><span>Threshold <span class="bg-dim">(auto: Otsu)</span></span><output id="imThr-out"></output></label><input type="range" id="imThr" min="1" max="254" step="1" value="128"></div>
-        <div class="bg-ctrl bg-bool"><label><input type="checkbox" id="imThrAuto" checked> threshold automatic</label></div>
-        <div class="bg-ctrl bg-bool"><label><input type="checkbox" id="imInvert"> invert — a light bug on a dark ground</label></div>
-        <div class="bg-ctrl"><label for="imSpan"><span>Wingspan, tip to tip (sets the fit's scale)</span><output id="imSpan-out"></output></label><input type="range" id="imSpan" min="20" max="130" step="0.5" value="72"></div>
-        <div class="bg-ctrl"><label for="imTol"><span>Fit tolerance — fewer points ↔ closer fit</span><output id="imTol-out"></output></label><input type="range" id="imTol" min="0.1" max="3" step="0.05" value="0.6"></div>
-        <div class="bg-ctrl"><label for="imPairs"><span>Wing pairs</span></label><select id="imPairs"><option value="auto">auto — separate wings, or a notch</option><option value="1">1 pair</option><option value="2">2 pairs (split at the notch)</option><option value="3">3 pairs (split at two notches)</option></select></div>
-        <div class="bg-ctrl bg-bool"><label><input type="checkbox" id="imTail" checked> find a hindwing tail (TAIL group, on)</label></div>
-        <div class="bg-row"><button class="bg-btn" id="imFlip" title="The head is taken to be the end nearer the top of the picture; flip it">Flip head ↔ tail</button><button class="bg-btn" id="imErase" title="Paint over stray regions in Top → SVG to remove them">Erase brush</button><button class="bg-btn" id="imEraseClear">Clear erasing</button></div>
-        <div class="bg-ctrl" id="imBrushRow" hidden><label for="imBrush"><span>Brush size</span><output id="imBrush-out"></output></label><input type="range" id="imBrush" min="2" max="40" step="1" value="10"></div>
-        <div class="bg-ctrl bg-bool"><label><input type="checkbox" id="imSeg" checked> show what was found (teal: the bug's outline; amber: ignored as clutter; red: erased)</label></div>
+    <details class="bg-sec bg-import" id="imSec">
+      <summary>From a picture</summary>
+      <div class="bg-sec-body">
+        <p class="bg-note">Paste, drop or load a picture of a butterfly, moth or dragonfly seen from above. Its outline and proportions are used, not its pattern.</p>
+        <div class="bg-row"><label class="bg-btn bg-file">Load picture<input type="file" id="imFile" accept="image/*"></label><button class="bg-btn" id="imClose" hidden>Close picture</button></div>
+        <div id="imCtrls" hidden>
+          <div class="bg-ctrl"><label for="imSpan"><span>Wingspan</span><output id="imSpan-out"></output></label><input type="range" id="imSpan" min="20" max="130" step="0.5" value="72"></div>
+          <div class="bg-ctrl"><label for="imPairs"><span>Wing pairs</span></label><select id="imPairs"><option value="auto">Automatic</option><option value="1">1 pair</option><option value="2">2 pairs</option><option value="3">3 pairs</option></select></div>
+          <div class="bg-ctrl bg-bool"><label><input type="checkbox" id="imInvert"> Light bug, dark ground</label></div>
+          <details class="bg-sec"><summary>More</summary><div class="bg-sec-body">
+            <div class="bg-ctrl bg-bool"><label><input type="checkbox" id="imThrAuto" checked> Automatic threshold</label></div>
+            <div class="bg-ctrl"><label for="imThr"><span>Threshold</span><output id="imThr-out"></output></label><input type="range" id="imThr" min="1" max="254" step="1" value="128"></div>
+            <div class="bg-ctrl"><label for="imTol"><span>Tolerance</span><output id="imTol-out"></output></label><input type="range" id="imTol" min="0.1" max="3" step="0.05" value="0.6"></div>
+            <div class="bg-ctrl bg-bool"><label><input type="checkbox" id="imTail" checked> Look for a tail</label></div>
+            <div class="bg-ctrl bg-bool"><label><input type="checkbox" id="imSeg" checked> Show what was found</label></div>
+            <div class="bg-row"><button class="bg-btn" id="imFlip" title="Turns the bug end for end">Swap head and tail</button><button class="bg-btn" id="imErase" title="Paint over a stray part in the SVG view">Erase</button><button class="bg-btn" id="imEraseClear">Undo erasing</button></div>
+            <div class="bg-ctrl" id="imBrushRow" hidden><label for="imBrush"><span>Brush size</span><output id="imBrush-out"></output></label><input type="range" id="imBrush" min="2" max="40" step="1" value="10"></div>
+          </div></details>
+        </div>
+        <p class="bg-msg" id="imMsg"></p>
       </div>
-      <p class="bg-msg" id="imMsg"></p>
+    </details>
+    <div id="printExtra">
+      <div class="bg-ctrl bg-bool"><label title="Every part joined into one outline, for cutting"><input type="checkbox" id="cutSafe"> One-piece SVG</label></div>
+      <p class="bg-note" id="svgNote"></p>
+      <div class="bg-row"><button class="bg-btn" id="specimenBtn" title="Wings flat, legs tucked under, antennae in a V">Pinned pose</button></div>
     </div>
-  </details>
-  <div id="controls"></div>
-  <div class="bg-label" style="margin-top:12px">Export</div>
-  <div class="bg-row">
-    <button class="bg-btn bg-btn--solid" id="exportSvg">Get SVG &darr;</button>
-    <button class="bg-btn bg-btn--solid" id="exportStl">Get STL &darr;</button>
+    <details class="bg-sec bg-design" id="designSec">
+      <summary>My designs</summary>
+      <div class="bg-sec-body">
+        <input type="text" id="designName" placeholder="Name" aria-label="Design name">
+        <div class="bg-row"><button class="bg-btn" id="saveDesign">Save</button><button class="bg-btn" id="exportDesign">Export file</button><label class="bg-btn bg-file">Import file<input type="file" id="importDesign" accept=".json,application/json"></label></div>
+        <select id="designList" aria-label="Saved designs"></select>
+        <div class="bg-row"><button class="bg-btn" id="loadDesign">Load</button><button class="bg-btn" id="deleteDesign">Delete</button></div>
+        <p class="bg-msg" id="designMsg"></p>
+      </div>
+    </details>
   </div>
-  <p class="bg-export-msg" id="exportMsg"></p>
-  <div class="bg-readout" id="readout"></div>
+  <div class="bg-foot">
+    <div class="bg-readout" id="readout"></div>
+    <p class="bg-export-msg" id="exportMsg"></p>
+    <div class="bg-row"><button class="bg-btn bg-btn--solid" id="exportSvg">Get SVG &darr;</button><button class="bg-btn bg-btn--solid" id="exportStl">Get STL &darr;</button></div>
+  </div>
 </aside>
 
 <script type="module" src="bug.js"></script>

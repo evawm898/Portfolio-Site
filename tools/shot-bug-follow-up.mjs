@@ -80,7 +80,7 @@ async function shootTree(dir, label) {
   const gallery = lib.map((sh) => { const Lf = 40, Lh = 40 * sh.hind.lengthRatio;
     const paths = [1, -1].map((sx) => `<path d="${wingPath(sh.fore, Lf, -2, sx)}"/><path d="${wingPath(sh.hind, Lh, 6, sx)}"/>`).join('');
     return `<div class="gc" style="${HL[sh.id] ? `outline:3px solid ${HL[sh.id]}` : ''}"><svg viewBox="-62 -30 124 82" width="100%">${paths}<rect x="-3" y="-8" width="6" height="22" rx="3"/></svg><div>#${sh.id}</div></div>`; }).join('');
-  await page.addStyleTag({ content: '.bg-panel,.bg-view,.bg-header,.bg-edbar,.bg-viewtoggle{visibility:hidden!important}' });
+  await page.addStyleTag({ content: '.bg-panel,.bg-header,.bg-edbar,.bg-viewbar{visibility:hidden!important}' });
   const out = { gallery, nShapes, cases: [] };
   for (const [name, fx, closeup] of [['#20/#31 at 0.62 — hindwing root under the floor', rootUnderFloor, true], ['#55/#27 at 0.37 — pitched, HOLES', pitchedBeadHoles, false]]) {
     const p = fx(), m = G.buildBug(p), ex = G.exportSvg(m), fr = ex.frame, info = readModel(G, m);

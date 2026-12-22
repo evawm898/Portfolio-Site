@@ -92,7 +92,7 @@ async function treeShooter(dir, label) {
     const row = await page.$('#wingJunction');
     if (row) { await row.scrollIntoViewIfNeeded(); const sec = await row.evaluateHandle((e) => e.closest('details') || e.parentElement.parentElement); panel = (await sec.screenshot({ type: 'jpeg', quality: 90 })).toString('base64'); }
   }
-  await page.addStyleTag({ content: '.bg-panel,.bg-view,.bg-header,.bg-edbar,.bg-viewtoggle{visibility:hidden!important}' });
+  await page.addStyleTag({ content: '.bg-panel,.bg-header,.bg-edbar,.bg-viewbar{visibility:hidden!important}' });
   const shoot = async (p) => {
     const m = G.buildBug(p), ex = G.exportSvg(m), fr = ex.frame, info = readModel(G, JM, m);
     const svgFull = ex.svg.replace(/<\?xml[^>]*>/, '').replace(/width="[^"]*"/, 'width="100%"').replace(/height="[^"]*"/, '');

@@ -62,7 +62,7 @@ const afterUndo = await page.evaluate(() => JSON.stringify(window.__bug.getParam
 const undoOk = afterApply !== beforeUndo && afterUndo === beforeUndo;
 const undoLine = `undo: apply #7 to a randomized bug then Undo — ${undoOk ? 'params restored byte for byte' : 'NOT restored'}`;
 
-const hide = await page.addStyleTag({ content: '.bg-panel,.bg-view,.bg-header,.bg-edbar,.bg-viewtoggle{visibility:hidden!important}' });
+const hide = await page.addStyleTag({ content: '.bg-panel,.bg-header,.bg-edbar,.bg-viewbar{visibility:hidden!important}' });
 async function capture() {
   const p = await page.evaluate(() => window.__bug.getParams());
   const m = G.buildBug(p), ex = G.exportSvg(m);
