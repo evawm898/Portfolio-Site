@@ -22,8 +22,9 @@
                direction of a regular lattice, and warp and weft stay separate. (The usual sum over hinges is three times
                too stiff on such a lattice and mixes the two.) A free edge carries no moment: its bend is solved out.
                An edge against held cloth bends on the free side only.
-     seam      a point of one piece held to a point on the other piece's edge: ½ k |x_a − Σ β x_b|². Where the two sides'
-               points match, the cloth also bends across the seam as if it were whole.
+     seam      where the two sides' points match, a stitched pair IS one point: no gap can open, both pieces pull on it, and
+               the cloth bends across it as if it were whole. Where they do not (one side eased into a longer one with
+               its own spacing), each is held to its place on the other edge by a spring: ½ k |x_a − Σ β x_b|².
    Bending and seams are both "a fixed combination of points", so they add up to ONE constant matrix Q (a number per pair
    of points, the same for x, y and z) whose rows sum to zero. Both solvers use it as it stands.
 
@@ -34,45 +35,54 @@
 export const BIAS = { stiffness: ({ kWarp, kWeft, shear }) => 4 / (1 / kWarp + 1 / kWeft + 1 / shear),
   shearFor: ({ kWarp, kWeft, bias }) => 1 / (4 / bias - 1 / kWarp - 1 / kWeft) };
 const BUCKLE = (Math.PI ** 2 * Math.sqrt(3)) / 4;                  // π² / h² times the area of a triangle of edge h: the ceiling is this × B, whatever the mesh
-export const SEAM = { k: 4e4 };             // N/m per stitched point: a tenth of a millimetre of gap at 4 N
+export const SEAM = { k: 2e4 };             // N/m per point of an unmatched seam: a tenth of a millimetre of gap at 2 N
 
 /* pieces  [{ mesh, material, place(x, y) → [X, Y, Z], grain (radians, warp turned from pattern y), held(i, x, y) → bool,
               addMass(i, x, y) → kg }]
-   seams   [{ a: { piece, ids }, b: { piece, ids } }]   ids run along each side in the direction they are sewn */
+   seams   [{ a: { piece, ids }, b: { piece, ids } }]   ids run along each side in the direction they are sewn
+
+   Two numberings: a SPOT is a mesh point of one piece (spot = start[piece] + i); a POINT is what moves, shared by every spot
+   stitched together there. point[spot] gives one from the other. Solvers know only points. Drawing uses spots, so that
+   two pieces can have different colours either side of a seam. */
 export function buildCloth({ pieces, seams = [], patches = 40 }) {
-  const start = []; let n = 0;
-  for (const p of pieces) { start.push(n); n += p.mesh.n; }
-  const x0 = new Float64Array(3 * n), mass = new Float64Array(n), w = new Float64Array(n), mu = new Float64Array(n), flat = new Float64Array(2 * n);
-  const pieceOf = new Uint8Array(n), held = new Uint8Array(n), pattern = new Float64Array(2 * n), T = [];
+  const start = []; let spots = 0;
+  for (const p of pieces) { start.push(spots); spots += p.mesh.n; }
+  const S = [], twin = new Map(), same = Uint32Array.from({ length: spots }, (_, v) => v), root = (v) => { while (same[v] !== v) v = same[v] = same[same[v]]; return v; };
+  const key = (i, j) => (i < j ? i * spots + j : j * spots + i);            // twin: an edge of one side → the matching edge of the other
+  for (const s of seams) sew(pieces, start, s, S, twin, key, (a, b) => { const p = root(a), q = root(b); same[Math.max(p, q)] = Math.min(p, q); });
+  const point = new Uint32Array(spots); let n = 0; for (let v = 0; v < spots; v++) point[v] = root(v) === v ? n++ : point[root(v)];
+
+  const x0 = new Float64Array(3 * n), mass = new Float64Array(n), w = new Float64Array(n), mu = new Float64Array(n), count = new Uint8Array(n);
+  const pieceOf = new Uint8Array(n), held = new Uint8Array(n), pattern = new Float64Array(2 * n), flat = new Float64Array(2 * spots), T = [];
   pieces.forEach((p, k) => {
     const { mesh, material: m, grain = 0 } = p, o = start[k], X = mesh.X, cg = Math.cos(grain), sg = Math.sin(grain);
     for (let i = 0; i < mesh.n; i++) {
-      const x = X[2 * i], y = X[2 * i + 1], v = o + i;
+      const x = X[2 * i], y = X[2 * i + 1], v = o + i, q = point[v];
       flat[2 * v] = cg * x + sg * y; flat[2 * v + 1] = -sg * x + cg * y;        // (weft, warp)
-      x0.set(p.place(x, y), 3 * v); pattern[2 * v] = x; pattern[2 * v + 1] = y;
-      pieceOf[v] = k; mu[v] = m.mu ?? 0.3; held[v] = p.held && p.held(i, x, y) ? 1 : 0;
-      if (p.addMass) mass[v] += p.addMass(i, x, y);
+      if (!count[q]++) { pieceOf[q] = k; pattern[2 * q] = x; pattern[2 * q + 1] = y; }
+      p.place(x, y).forEach((c, e) => { x0[3 * q + e] += (c - x0[3 * q + e]) / count[q]; }); mu[q] += ((m.mu ?? 0.3) - mu[q]) / count[q];
+      if (p.held && p.held(i, x, y)) held[q] = 1; if (p.addMass) mass[q] += p.addMass(i, x, y);
     }
     for (let t = 0; t < mesh.tris.length; t += 3) {
       const v = [o + mesh.tris[t], o + mesh.tris[t + 1], o + mesh.tris[t + 2]], [i, j, l] = v;
       const e1u = flat[2 * j] - flat[2 * i], e1v = flat[2 * j + 1] - flat[2 * i + 1], e2u = flat[2 * l] - flat[2 * i], e2v = flat[2 * l + 1] - flat[2 * i + 1];
       const det = e1u * e2v - e2u * e1v, area = det / 2;
-      for (const q of v) mass[q] += (area * m.gsm) / 1000 / 3;
-      T.push({ v, a: e2v / det, b: -e1v / det, c: -e2u / det, d: e1u / det, area, k, held: v.every((q) => held[q]) });
+      for (const q of v) mass[point[q]] += (area * m.gsm) / 1000 / 3;
+      T.push({ v, a: e2v / det, b: -e1v / det, c: -e2u / det, d: e1u / det, area, k });
     }
   });
+  for (const t of T) t.held = t.v.every((q) => held[point[q]]);
   for (let i = 0; i < n; i++) w[i] = held[i] ? 0 : 1 / mass[i];
-  const S = [], twin = new Map();           // twin: "a-b" of one side → the matching edge of the other
-  for (const s of seams) sew(pieces, start, s, S, twin, n);
-  const B = bends(T, flat, twin, n);
-  return pack({ n, patches, x0, mass, w, mu, pieceOf, held, pattern, pieces, start, T: T.filter((t) => !t.held), B, S: S.filter((s) => s.v.some((i) => w[i] > 0)),
+  for (const s of S) s.v = s.v.map((v) => point[v]);
+  const B = bends(T, flat, twin, key); for (const b of B) for (const e of b.edges) if (e.pts) e.pts = e.pts.map(([v, c]) => [point[v], c]);
+  return pack({ n, spots, point, patches, x0, mass, w, mu, pieceOf, held, pattern, pieces, start, T: T.filter((t) => !t.held).map((t) => ({ ...t, v: t.v.map((v) => point[v]) })), B, S: S.filter((s) => s.v.some((i) => w[i] > 0)),
     faces: Uint32Array.from(T.flatMap((t) => t.v)) });
 }
 
 /* For every free triangle: its bend rows (one per edge that can carry a moment) and the numbers that turn material into
    their 3 × 3 coupling. A row is a list of points and weights whose sum is θ_e l_e, the bend across the edge times its length. */
-function bends(T, flat, twin, n) {
-  const key = (i, j) => (i < j ? i * n + j : j * n + i), side = new Map();
+function bends(T, flat, twin, key) {
+  const side = new Map();
   T.forEach((t, q) => { for (let e = 0; e < 3; e++) { const i = t.v[e], j = t.v[(e + 1) % 3], k = key(i, j); if (side.has(k)) side.get(k).push([q, e]); else side.set(k, [[q, e]]); } });
   const cotAt = (p, q, r) => { const ax = flat[2 * q] - flat[2 * p], ay = flat[2 * q + 1] - flat[2 * p + 1], bx = flat[2 * r] - flat[2 * p], by = flat[2 * r + 1] - flat[2 * p + 1]; return (ax * bx + ay * by) / Math.abs(ax * by - ay * bx); };
   const half = (t, e) => { const i = t.v[e], j = t.v[(e + 1) % 3], o = t.v[(e + 2) % 3], ci = cotAt(i, j, o), cj = cotAt(j, i, o); return [[i, cj], [j, ci], [o, -ci - cj]]; };
@@ -99,17 +109,13 @@ function bendMatrix(b, m) {
   return M;
 }
 
-/* Every boundary point of each side is held to the matching place, by share of length, on the other side. */
-function sew(pieces, start, { a, b }, out, twin, n) {
+/* Joins the two sides by share of length: matching points become one (weld), others are tied to the edge across from them. */
+function sew(pieces, start, { a, b }, out, twin, key, weld) {
   const run = (s) => { const { mesh } = pieces[s.piece]; let L = 0; const at = [0];
     for (let q = 1; q < s.ids.length; q++) { const i = s.ids[q - 1], j = s.ids[q]; L += Math.hypot(mesh.X[2 * j] - mesh.X[2 * i], mesh.X[2 * j + 1] - mesh.X[2 * i + 1]); at.push(L); }
     return { ids: s.ids.map((i) => i + start[s.piece]), at: at.map((d) => d / L) }; };
   const A = run(a), B = run(b), same = A.ids.length === B.ids.length && A.at.every((t, q) => Math.abs(t - B.at[q]) < 1e-6);
-  if (same) {
-    const key = (i, j) => (i < j ? i * n + j : j * n + i);
-    A.ids.forEach((i, q) => { out.push({ v: [i, B.ids[q]], c: [1, -1] }); if (q) { const ka = key(A.ids[q - 1], i), kb = key(B.ids[q - 1], B.ids[q]); twin.set(ka, kb); twin.set(kb, ka); } });
-    return;
-  }
+  if (same) { A.ids.forEach((i, q) => { weld(i, B.ids[q]); if (q) { const ka = key(A.ids[q - 1], i), kb = key(B.ids[q - 1], B.ids[q]); twin.set(ka, kb); twin.set(kb, ka); } }); return; }
   const tie = (P, Q, q) => {
     const t = P.at[q]; let s = 0; while (s < Q.at.length - 2 && Q.at[s + 1] < t) s++;
     const f = Math.min(1, Math.max(0, (t - Q.at[s]) / (Q.at[s + 1] - Q.at[s])));
@@ -121,7 +127,7 @@ function sew(pieces, start, { a, b }, out, twin, n) {
 function pack(m) {
   const { n, w, T, B, S, pieces } = m, nt = T.length;
   const heldIds = []; for (let i = 0; i < n; i++) if (w[i] === 0) heldIds.push(i);
-  const out = { n, x0: m.x0, mass: m.mass, w, mu: m.mu, pieceOf: m.pieceOf, held: m.held, heldIds, nHeld: heldIds.length, pattern: m.pattern, start: m.start, pieces, faces: m.faces, S, B,
+  const out = { n, spots: m.spots, point: m.point, x0: m.x0, mass: m.mass, w, mu: m.mu, pieceOf: m.pieceOf, held: m.held, heldIds, nHeld: heldIds.length, pattern: m.pattern, start: m.start, pieces, faces: m.faces, S, B,
     nt, ti: new Uint32Array(3 * nt), tD: new Float64Array(4 * nt), tA: new Float64Array(nt), tk: new Uint8Array(nt), tK: new Float64Array(3 * nt), tSet: new Float64Array(2 * nt), tc: new Float64Array(2 * nt) };
   T.forEach((t, q) => { out.ti.set(t.v, 3 * q); out.tD.set([t.a, t.b, t.c, t.d], 4 * q); out.tA[q] = t.area; out.tk[q] = t.k; });
   // the pattern of Q: for each point, the higher-numbered points it shares a bend or a seam with

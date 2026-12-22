@@ -22,7 +22,22 @@
 
 export const CONTACT = { k: 2e4,            // N/m per mesh point, out of the body: under 0.1 mm of give at any load here
   give: 1e-4,                               // m of slip before friction is fully developed
+  near: 2e-4,                               // m: closer than this counts as resting on the body
   deepest: 5e-4 };                          // m: a step never ends further in than this
+
+/* One triangle's threads at x, into fr: the weft vector u and warp vector v (length 1 at rest), then its stiffness:
+   across u and v, along them on top of that, and in shear; then the pull along u, along v and in shear. */
+export const FR = 14;
+export function threads({ ti, tD, tK, tSet, tc }, x, q, fr) {
+  const q3 = 3 * q, q4 = 4 * q, o = FR * q, i = 3 * ti[q3], j = 3 * ti[q3 + 1], l = 3 * ti[q3 + 2], a = tD[q4], b = tD[q4 + 1], c = tD[q4 + 2], d = tD[q4 + 3];
+  const e1x = x[j] - x[i], e1y = x[j + 1] - x[i + 1], e1z = x[j + 2] - x[i + 2], e2x = x[l] - x[i], e2y = x[l + 1] - x[i + 1], e2z = x[l + 2] - x[i + 2];
+  const ux = a * e1x + b * e2x, uy = a * e1y + b * e2y, uz = a * e1z + b * e2z, vx = c * e1x + d * e2x, vy = c * e1y + d * e2y, vz = c * e1z + d * e2z;
+  const lu = Math.sqrt(ux * ux + uy * uy + uz * uz) || 1e-9, lv = Math.sqrt(vx * vx + vy * vy + vz * vz) || 1e-9, su = lu - 1 - tSet[2 * q], sv = lv - 1 - tSet[2 * q + 1];
+  let ku = tK[q3], kv = tK[q3 + 1]; if (su < 0) ku /= 1 - ku * su * tc[2 * q]; if (sv < 0) kv /= 1 - kv * sv * tc[2 * q + 1];      // compression levels off at the buckling load
+  const Tu = (ku * su) / lu, Tv = (kv * sv) / lv, gu = Tu > 0 ? Tu : 0, gv = Tv > 0 ? Tv : 0, G = tK[q3 + 2];
+  fr[o] = ux; fr[o + 1] = uy; fr[o + 2] = uz; fr[o + 3] = vx; fr[o + 4] = vy; fr[o + 5] = vz; fr[o + 6] = gu; fr[o + 7] = gv;
+  fr[o + 8] = (ku - gu) / (lu * lu); fr[o + 9] = (kv - gv) / (lv * lv); fr[o + 10] = G; fr[o + 11] = Tu; fr[o + 12] = Tv; fr[o + 13] = G * (ux * vx + uy * vy + uz * vz);
+}
 
 export class CpuCloth {
   constructor(cloth, { gravity = [0, -9.81, 0], damping = 1, collider = null, iterations = 10 } = {}) {
@@ -33,7 +48,7 @@ export class CpuCloth {
     this.dv = vec();                                               // how much each velocity changed in the last substep
     this.b = vec(); this.dx = vec(); this.r = vec(); this.z = vec(); this.q = vec(); this.Aq = vec();
     this.md = new Float64Array(n); this.pre = new Float64Array(6 * n);
-    this.fr = new Float64Array(11 * nt);                            // per triangle: thread directions and stiffnesses at p
+    this.fr = new Float64Array(FR * nt);                            // per triangle: thread directions and stiffnesses at p
     this.b0 = vec(); this.pre0 = new Float64Array(6 * n);          // the same without contact
     this.touch = new Uint8Array(n); this.dist = new Float64Array(n); this.nrm = vec(); this.kt = new Float64Array(n); this.press = new Float64Array(n); this.grip = vec(); this.gripped = new Uint8Array(n);
     this.patches = new Patches(cloth);
@@ -43,6 +58,8 @@ export class CpuCloth {
   reset(x = this.c.x0) { this.x.set(x); this.v.fill(0); this.dv.fill(0); this.gripped.fill(0); this.touch.fill(0); this.c.tSet.fill(0); this.time = 0; }
 
   step(dt, substeps) { const h = dt / substeps; for (let s = 0; s < substeps; s++) this.substep(h); this.time += dt; if (this.creep) this.set(dt); }
+
+  setMass() {}                                                      // read afresh every step; the GPU solver has to be told
 
   /* everything the solve needs, at p */
   prepare(h) {
@@ -73,12 +90,14 @@ export class CpuCloth {
       dist[i] = out[0]; nrm[a] = out[1]; nrm[a + 1] = out[2]; nrm[a + 2] = out[3];
     }
   }
-  /* the points that would be inside after the step as it stands, and how hard each presses. Returns how many. */
+  /* The points that would be inside after the step as it stands, and how hard each presses. Returns how many.
+     Before the first solve the step only carries the last speed on, so a point resting on the body is also judged by the
+     force on it: one that is being pulled in is touching, even if it happens to be drifting out by a hair. */
   choose(solved) {
-    const { n } = this.c, { dx, dist, nrm, touch, press } = this, K = CONTACT.k; let count = 0;
+    const { n } = this.c, { dx, dist, nrm, touch, press, b0, md } = this, K = CONTACT.k; let count = 0;
     for (let i = 0; i < n; i++) {
       const a = 3 * i, d = dist[i], end = d + nrm[a] * dx[a] + nrm[a + 1] * dx[a + 1] + nrm[a + 2] * dx[a + 2], was = touch[i];
-      touch[i] = end < 0 ? 1 : 0; if (touch[i]) count++;
+      touch[i] = end < 0 || (!solved && d < CONTACT.near && d * md[i] + nrm[a] * b0[a] + nrm[a + 1] * b0[a + 1] + nrm[a + 2] * b0[a + 2] < 0) ? 1 : 0; if (touch[i]) count++;
       press[i] = touch[i] ? K * Math.max(0, -(solved && was ? end : d)) : 0;      // a point first met halfway has no pressure yet, only a wall
     }
     return count;
@@ -122,21 +141,15 @@ export class CpuCloth {
 
   /* stretch and shear forces at p into b, their stiffness into fr, and the diagonal blocks into pre */
   triangles() {
-    const { n, nt, ti, tD, tK, tSet, tc, qd } = this.c, { x, b, fr, pre, md } = this;
+    const { n, nt, ti, tD, qd } = this.c, { x, b, fr, pre, md } = this;
     for (let i = 0; i < n; i++) { const a = 6 * i; pre[a] = pre[a + 3] = pre[a + 5] = md[i] + qd[i]; pre[a + 1] = pre[a + 2] = pre[a + 4] = 0; }
     for (let q = 0; q < nt; q++) {
-      const q3 = 3 * q, q4 = 4 * q, o = 11 * q, a0 = 3 * ti[q3], a1 = 3 * ti[q3 + 1], a2 = 3 * ti[q3 + 2], a = tD[q4], bb = tD[q4 + 1], c = tD[q4 + 2], d = tD[q4 + 3];
-      const e1x = x[a1] - x[a0], e1y = x[a1 + 1] - x[a0 + 1], e1z = x[a1 + 2] - x[a0 + 2], e2x = x[a2] - x[a0], e2y = x[a2 + 1] - x[a0 + 1], e2z = x[a2 + 2] - x[a0 + 2];
-      const ux = a * e1x + bb * e2x, uy = a * e1y + bb * e2y, uz = a * e1z + bb * e2z, vx = c * e1x + d * e2x, vy = c * e1y + d * e2y, vz = c * e1z + d * e2z;
-      const lu = Math.sqrt(ux * ux + uy * uy + uz * uz) || 1e-9, lv = Math.sqrt(vx * vx + vy * vy + vz * vz) || 1e-9;
-      const su = lu - 1 - tSet[2 * q], sv = lv - 1 - tSet[2 * q + 1];
-      let ku = tK[q3], kv = tK[q3 + 1]; if (su < 0) ku /= 1 - ku * su * tc[2 * q]; if (sv < 0) kv /= 1 - kv * sv * tc[2 * q + 1];      // compression levels off at the buckling load
-      const Tu = (ku * su) / lu, Tv = (kv * sv) / lv, gu = Tu > 0 ? Tu : 0, gv = Tv > 0 ? Tv : 0, G = tK[q3 + 2], S = G * (ux * vx + uy * vy + uz * vz);
+      const q3 = 3 * q, q4 = 4 * q, o = FR * q, a0 = 3 * ti[q3], a1 = 3 * ti[q3 + 1], a2 = 3 * ti[q3 + 2], a = tD[q4], bb = tD[q4 + 1], c = tD[q4 + 2], d = tD[q4 + 3];
+      threads(this.c, x, q, fr);
+      const ux = fr[o], uy = fr[o + 1], uz = fr[o + 2], vx = fr[o + 3], vy = fr[o + 4], vz = fr[o + 5], gu = fr[o + 6], gv = fr[o + 7], cu = fr[o + 8], cv = fr[o + 9], G = fr[o + 10], Tu = fr[o + 11], Tv = fr[o + 12], S = fr[o + 13];
       const pux = Tu * ux + S * vx, puy = Tu * uy + S * vy, puz = Tu * uz + S * vz, pvx = Tv * vx + S * ux, pvy = Tv * vy + S * uy, pvz = Tv * vz + S * uz;
       const f1x = a * pux + c * pvx, f1y = a * puy + c * pvy, f1z = a * puz + c * pvz, f2x = bb * pux + d * pvx, f2y = bb * puy + d * pvy, f2z = bb * puz + d * pvz;
       b[a0] += f1x + f2x; b[a0 + 1] += f1y + f2y; b[a0 + 2] += f1z + f2z; b[a1] -= f1x; b[a1 + 1] -= f1y; b[a1 + 2] -= f1z; b[a2] -= f2x; b[a2 + 1] -= f2y; b[a2 + 2] -= f2z;
-      const cu = (ku - gu) / (lu * lu), cv = (kv - gv) / (lv * lv);   // along the thread, on top of gu, gv across it
-      fr[o] = ux; fr[o + 1] = uy; fr[o + 2] = uz; fr[o + 3] = vx; fr[o + 4] = vy; fr[o + 5] = vz; fr[o + 6] = gu; fr[o + 7] = gv; fr[o + 8] = cu; fr[o + 9] = cv; fr[o + 10] = G;
       for (let k = 0; k < 3; k++) {
         const s = k === 0 ? -a - bb : k === 1 ? a : bb, t = k === 0 ? -c - d : k === 1 ? c : d, e = 6 * ti[q3 + k];
         const iso = s * s * gu + t * t * gv, su2 = s * s * cu, sv2 = t * t * cv, wx = s * vx + t * ux, wy = s * vy + t * uy, wz = s * vz + t * uz;
@@ -174,7 +187,7 @@ export class CpuCloth {
       y[a] += fx; y[a + 1] += fy; y[a + 2] += fz;
     }
     for (let t = 0; t < nt; t++) {
-      const t3 = 3 * t, t4 = 4 * t, o = 11 * t, a0 = 3 * ti[t3], a1 = 3 * ti[t3 + 1], a2 = 3 * ti[t3 + 2], a = tD[t4], b = tD[t4 + 1], c = tD[t4 + 2], d = tD[t4 + 3];
+      const t3 = 3 * t, t4 = 4 * t, o = FR * t, a0 = 3 * ti[t3], a1 = 3 * ti[t3 + 1], a2 = 3 * ti[t3 + 2], a = tD[t4], b = tD[t4 + 1], c = tD[t4 + 2], d = tD[t4 + 3];
       const q0 = q[a0], q1 = q[a0 + 1], q2 = q[a0 + 2], e1x = q[a1] - q0, e1y = q[a1 + 1] - q1, e1z = q[a1 + 2] - q2, e2x = q[a2] - q0, e2y = q[a2 + 1] - q1, e2z = q[a2 + 2] - q2;
       const dux = a * e1x + b * e2x, duy = a * e1y + b * e2y, duz = a * e1z + b * e2z, dvx = c * e1x + d * e2x, dvy = c * e1y + d * e2y, dvz = c * e1z + d * e2z;
       const ux = fr[o], uy = fr[o + 1], uz = fr[o + 2], vx = fr[o + 3], vy = fr[o + 4], vz = fr[o + 5], gu = fr[o + 6], gv = fr[o + 7];
@@ -240,7 +253,7 @@ export class Patches {
       if (touch[i]) { const a = 3 * i, s = K - kt[i], x = nrm[a], y = nrm[a + 1], z = nrm[a + 2]; L[o] += s * x * x; L[o + N] += s * x * y; L[o + N + 1] += s * y * y; L[o + 2 * N] += s * x * z; L[o + 2 * N + 1] += s * y * z; L[o + 2 * N + 2] += s * z * z; }
     }
     for (let r = 0; r < rim.length; r++) {
-      const o = 11 * rim[r], ux = fr[o], uy = fr[o + 1], uz = fr[o + 2], vx = fr[o + 3], vy = fr[o + 4], vz = fr[o + 5], gu = fr[o + 6], gv = fr[o + 7], cu = fr[o + 8], cv = fr[o + 9], G = fr[o + 10];
+      const o = FR * rim[r], ux = fr[o], uy = fr[o + 1], uz = fr[o + 2], vx = fr[o + 3], vy = fr[o + 4], vz = fr[o + 5], gu = fr[o + 6], gv = fr[o + 7], cu = fr[o + 8], cv = fr[o + 9], G = fr[o + 10];
       for (let a = 0; a < 3; a++) { const pa = rimP[3 * r + a]; if (pa === 255) break; for (let b = 0; b <= a; b++) {
         const pb = rimP[3 * r + b], g = max(pa, pb), e = min(pa, pb), A = pa >= pb ? a : b, B = pa >= pb ? b : a, s = rimD[6 * r + 2 * A], t = rimD[6 * r + 2 * A + 1], S = rimD[6 * r + 2 * B], T = rimD[6 * r + 2 * B + 1];
         const iso = s * S * gu + t * T * gv, k = s * S * cu, l = t * T * cv, wx = G * (s * vx + t * ux), wy = G * (s * vy + t * uy), wz = G * (s * vz + t * uz), px = S * vx + T * ux, py = S * vy + T * uy, pz = S * vz + T * uz;

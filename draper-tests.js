@@ -1,6 +1,7 @@
 /* draper-tests.js — the lab tests behind a fabric card, run on simulated cloth. Pure: no DOM.
 
    Each test builds the specimen the way the lab cuts it, runs it to rest, and reads the number the lab would write down.
+   A specimen has no seams, so its mesh points and the points that move are numbered alike.
    docs/fabric-card.md describes the real procedures. `watch(sim, info)` is called every few steps so a page can draw. */
 import { meshPiece, circleLoop, rectOutline } from './draper-mesh.js';
 import { buildCloth } from './draper-model.js';
