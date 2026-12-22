@@ -6,8 +6,9 @@
    the grain angle is applied. Boundary points are placed along each side at the mesh edge length, so two sides that are
    to be sewn get matching points; the inside is a triangular lattice, relaxed a little and triangulated (Delaunay).
 
-   Triangles are never lined up with the grain on purpose: the solver reads warp and weft from the pattern coordinates,
-   not from the mesh, so any outline and any grainline works. */
+   The solver reads warp and weft from the pattern coordinates, not from the mesh, so any outline and any grainline works.
+   The lattice should still lie along the grain (`spin`): that is how a material's bending on the bias is tuned, and
+   turning the lattice 15° against it moved the woven's drape coefficient by 5 points. */
 
 /* ---------- Delaunay (Bowyer–Watson, points located by walking) ---------- */
 const orient = (ax, ay, bx, by, cx, cy) => (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
@@ -105,7 +106,7 @@ export const rectOutline = (w, l, x = 0, y = 0) => [[x, y], [x + w, y], [x + w, 
      sampled   true: the outline's points ARE the boundary points (a circle)
      loops     closed lines inside the piece that must carry mesh points (the edge of a support disc)
      h         mesh edge length
-     spin      rotation of the inside lattice, radians: only a test of mesh independence turns it
+     spin      rotation of the inside lattice, radians. Give it the piece's grain angle (see the top of this file)
    Returns { n, X (flat xy), tris, loop (boundary vertex ids in order), sides (per outline side, ids corner to corner),
              loops (ids per inner loop), h }. */
 export function meshPiece({ outline, sampled = false, loops = [], h, spin = 0.0, relax = 6 }) {

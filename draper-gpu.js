@@ -74,6 +74,7 @@ export class GpuCloth {
     seg('VEL', (i, a) => { d[a] = d[a + 1] = d[a + 2] = 0; d[a + 3] = c.mass[i]; }); seg('DV', (i, a) => { d[a + 3] = c.mu[i]; }); seg('GRIP', (i, a) => { d[a + 3] = 0; }); seg('B', () => {}); seg('R', () => {});
     this.setLoads();
   }
+  /* call after changing masses or speeds */
   setMass() { const { n, mass } = this.c, d = new Float32Array(4 * n); for (let i = 0; i < n; i++) { for (let k = 0; k < 3; k++) d[4 * i + k] = this.v[3 * i + k]; d[4 * i + 3] = mass[i]; } this.device.queue.writeBuffer(this.V, 16 * n * this.segments.indexOf('VEL'), d); }
   setLoads() { const { n } = this.c, d = new Float32Array(4 * n); for (let i = 0; i < n; i++) for (let k = 0; k < 3; k++) d[4 * i + k] = this.f[3 * i + k]; this.device.queue.writeBuffer(this.V, 16 * n * this.segments.indexOf('LOAD'), d); }
 
@@ -133,18 +134,26 @@ export class GpuCloth {
   destroy() { for (const b of [this.V, this.E, this.I, this.F, this.D, this.T, this.C, this.U, ...this.back]) b.destroy(); }
 }
 
-/* Two short scenes run by both solvers, each solved fully so that rounding is all that can differ: a knit sewn to a woven,
-   held along one edge and let go; and a woven landing on a cylinder. Between them they use every force in the model.
-   Returns the largest distance between the two solvers as a share of how far the cloth moved. */
+/* Three short scenes run by both solvers, each solved fully so that rounding is all that can differ. Between them every
+   force decides the outcome somewhere:
+     a woven, half of it held, sticking out             bending, gravity
+     a woven sewn to a knit, on the bias, weighted      warp, weft and shear, read as stretch; the seam
+     a knit laid along a sloping cylinder, let go       the body, friction, air
+   Returns the largest disagreement: of places, as a share of how far the cloth moved; of stretch, as a share of the most
+   there is. This solver is 0.13 % out, from its 32-bit numbers; a force a fifth out shows as 5 % or more (the table is
+   in tools/draper/SIM-PLAN.md). */
 export async function checkGpu(materials) {
-  const mesh = meshPiece({ outline: rectOutline(0.12, 0.12), h: 0.012 }), body = buildCollider(cylinderMesh({ radius: 0.05, length: 0.2, segments: 64 }), { cell: 0.006 });
-  const sewn = () => buildCloth({ pieces: [{ mesh, material: materials[0], place: (x, y) => [x, 0, y], held: (i, x, y) => y < 1e-9 }, { mesh, material: materials[1], place: (x, y) => [x, 0, y + 0.12] }], seams: [{ a: { piece: 0, ids: mesh.sides[2].slice() }, b: { piece: 1, ids: mesh.sides[0].slice().reverse() } }] });
-  const landing = () => buildCloth({ pieces: [{ mesh, material: materials[0], place: (x, y) => [x - 0.06, 0.053, y - 0.06] }] });
+  const side = 0.12, r = 0.05, slope = 0.6, mesh = meshPiece({ outline: rectOutline(side, side), h: 0.012 }), body = buildCollider(cylinderMesh({ radius: r, length: 0.5, segments: 64 }), { cell: 0.006 });
+  const out = () => buildCloth({ pieces: [{ mesh, material: materials[0], place: (x, y) => [x, 0, y], held: (i, x, y) => y < side / 2 + 1e-4 }] });
+  const sewn = () => buildCloth({ pieces: [{ mesh, material: materials[0], grain: Math.PI / 4, place: (x, y) => [x, -y, 0], held: (i, x, y) => y < 1e-9 }, { mesh, material: materials[1], grain: Math.PI / 4, place: (x, y) => [x, -y - side, 0], addMass: (i, x, y) => (y > side - 1e-9 ? 0.1 / 11 : 0) }], seams: [{ a: { piece: 0, ids: mesh.sides[2].slice() }, b: { piece: 1, ids: mesh.sides[0].slice().reverse() } }] });
+  const laid = () => buildCloth({ pieces: [{ mesh, material: materials[1], place: (x, y) => { const R = r + body.skin, a = (y - side / 2) / R; return [x - 0.16, R * Math.cos(a), R * Math.sin(a)]; } }] });
   let worst = 0; const each = [];
-  for (const [name, build, opt] of [['sewn and swinging', sewn, { iterations: 60 }], ['landing on the body', landing, { iterations: 120, collider: body, damping: 6 }]]) {
-    const a = new CpuCloth(build(), opt), b = await GpuCloth.create(build(), opt); for (let k = 0; k < 10; k++) { a.step(1 / 60, 2); await b.step(1 / 60, 2); }
+  for (const [name, build, frames, opt] of [['sticking out', out, 14, { damping: 6 }], ['on the bias, weighted', sewn, 8, { damping: 6 }], ['sliding', laid, 14, { damping: 1, collider: body, gravity: [9.81 * Math.sin(slope), -9.81 * Math.cos(slope), 0] }]]) {
+    const a = new CpuCloth(build(), { iterations: 60, ...opt }), b = await GpuCloth.create(build(), { iterations: 60, ...opt });
+    for (let k = 0; k < frames; k++) { a.step(1 / 60, 2); await b.step(1 / 60, 2); }
     let apart = 0, moved = 0; for (let i = 0; i < a.x.length; i++) { const d = Math.abs(a.x[i] - b.x[i]); apart = Math.max(apart, d === d ? d : Infinity); moved = Math.max(moved, Math.abs(a.x[i] - a.c.x0[i])); }
-    b.destroy(); each.push({ name, apart_mm: apart * 1000, moved_mm: moved * 1000 }); worst = Math.max(worst, apart / moved);
+    const p = a.strain(), q = b.strain(), off = [0, 0, 0], most = [0, 0, 0]; for (let i = 0; i < p.length; i++) { const d = Math.abs(p[i] - q[i]); off[i % 3] = Math.max(off[i % 3], d === d ? d : Infinity); most[i % 3] = Math.max(most[i % 3], Math.abs(p[i])); }
+    const stretch = off.map((d, k) => (most[k] > 0.005 ? d / most[k] : 0)); b.destroy(); each.push({ name, apart_mm: apart * 1000, moved_mm: moved * 1000, weft: stretch[0], warp: stretch[1], shear: stretch[2] }); worst = Math.max(worst, apart / moved, ...stretch);
   }
   return { ok: worst < 0.02, worst, each };
 }
@@ -174,16 +183,16 @@ fn bodyAt(p: vec3f) -> vec4f {
 /* contact, friction and each point's own block, inverted: choose(), contacts() and invert() of draper-cpu.js */
 fn contact(i: u32, solved: bool) {
   var dx = V[DX + i].xyz; let nd = V[NRM + i]; let nrm = nd.xyz; let d = nd.w; let end = d + dot(nrm, dx); let was = V[B + i].w;
-  var kt = 0.0; var press = 0.0; var b = V[B + i].xyz; var d0 = V[A0 + i]; var d1 = V[A1 + i].xy; let x = V[X + i].xyz; var grip = V[GRIP + i];
+  var kt = 0.0; let left = V[R + i]; var press = left.w; var b = V[B + i].xyz; var d0 = V[A0 + i]; var d1 = V[A1 + i].xy; let x = V[X + i].xyz; var grip = V[GRIP + i];
   let stiff = dot(nrm * nrm, vec3f(d0.x, d0.w, d1.y)) + 2.0 * dot(nrm.xxy * nrm.yzz, vec3f(d0.y, d0.z, d1.x));
   let touch = end < 0.0 || (!solved && d < U.near && d * stiff + dot(nrm, b) < 0.0);
   if (touch) {
-    press = U.K * max(0.0, -select(d, end, solved && was > 0.0)); if (grip.w == 0.0) { grip = vec4f(x, 1.0); }
+    if (solved && was > 0.0) { press = max(0.0, -U.K * end - dot(nrm, left.xyz)); } if (grip.w == 0.0) { grip = vec4f(x, 1.0); }
     var t = x - grip.xyz; t -= dot(t, nrm) * nrm; let l = length(t); if (l > U.give) { t *= U.give / l; } grip = vec4f(x - t, 1.0);
     var e = dx; if (!solved) { e += U.h * V[DV + i].xyz; } let u = t + e - dot(e, nrm) * nrm;
     kt = V[DV + i].w * press / max(U.give, length(u)); let s = U.K - kt; b -= U.K * d * nrm + kt * t;
     d0 += vec4f(kt + s * nrm.x * nrm.x, s * nrm.x * nrm.y, s * nrm.x * nrm.z, kt + s * nrm.y * nrm.y); d1 += vec2f(s * nrm.y * nrm.z, kt + s * nrm.z * nrm.z);
-  } else { grip.w = 0.0; }
+  } else { grip.w = 0.0; press = 0.0; }
   V[GRIP + i] = grip; V[B + i].w = select(0.0, 1.0, touch); V[DX + i].w = kt; V[R + i] = vec4f(b, press);
   let A = d0.w * d1.y - d1.x * d1.x; let Bb = d0.z * d1.x - d0.y * d1.y; let Cc = d0.y * d1.x - d0.z * d0.w; let k = 1.0 / (d0.x * A + d0.y * Bb + d0.z * Cc);
   V[M0 + i] = vec4f(A, Bb, Cc, d0.x * d1.y - d0.z * d0.z) * k; V[M1 + i] = vec4f(d0.y * d0.z - d0.x * d1.x, d0.x * d0.w - d0.y * d0.y, 0.0, 0.0) * k;

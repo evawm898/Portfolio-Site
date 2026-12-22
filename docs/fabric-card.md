@@ -114,8 +114,8 @@ board has risen divided by the distance along the floor. Skip it and the draper 
 ## What this card cannot tell the simulator
 
 **Without the bias stretch, shear is assumed, not measured.** It was meant to come from the drape coefficient. It cannot:
-making the cloth four times stiffer in shear moves the coefficient by about two points, which is inside the scatter of the
-test. What the coefficient does pin down is how the cloth bends on the bias, so that is what it is used for. Shear then
+making the cloth twenty times stiffer in shear moves the coefficient by three or four points, not much more than the
+scatter of the test. What the coefficient does pin down is how the cloth bends on the bias, so that is what it is used for. Shear then
 gets a middling value for clothing (42 N/m, or 0.75 gf/cm·degree on a Kawabata tester). Anything cut on the bias, and how
 a skirt drops at its bias seams, depends on it. A 45° strip and a 25 g weight fix that.
 
@@ -124,6 +124,25 @@ the card is most accurate near the load you measured at. For a cloth that will b
 that gives about 10 %.
 
 **Recovery is one hold.** The part that stays is set by the largest stretch, not by how long it was held or how often.
+
+**Some cards are out of reach.** Once the bending lengths are matched, only the bending on the bias is left to move the
+drape coefficient, and it moves it only so far:
+
+| Bending length, mean of warp and weft | Drape coefficients the draper can reach (30 cm on 18 cm) |
+|---|---|
+| 1.3 cm | 26–34 % |
+| 1.8 cm | 46–60 % |
+| 2.3 cm | 66–79 % |
+| 3.0 cm | 79–92 % |
+| 3.8 cm | 88–96 % |
+
+A real cloth that shears easily can hang lower than this. The likely reason is that real cloth gets softer the further it
+is bent, and the simulated one does not. If your card falls outside, calibration says so, gives the nearest coefficient it
+found, and still matches everything else.
+
+**The bending on the bias belongs to one mesh.** The page and the command-line tool tune at a 10 mm mesh edge. At another
+size, tune again (`node tools/draper/calibrate.mjs --h 0.0075`). The knit below, tuned at 10 mm, reads 27 % there, 30 % at
+7.5 mm and 23 % at 15 mm. Stretch, recovery and the two bending lengths carry over.
 
 ## The two example cards
 

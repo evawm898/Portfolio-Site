@@ -56,7 +56,7 @@ export class CpuCloth {
     this.time = 0; this.creep = 0;                                  // creep: seconds for a stretch to set; 0 = recovery not modelled
   }
 
-  reset(x = this.c.x0) { this.x.set(x); this.v.fill(0); this.dv.fill(0); this.gripped.fill(0); this.touch.fill(0); this.c.tSet.fill(0); this.time = 0; }
+  reset(x = this.c.x0) { this.x.set(x); this.v.fill(0); this.dv.fill(0); this.gripped.fill(0); this.touch.fill(0); this.press.fill(0); this.c.tSet.fill(0); this.time = 0; }
 
   step(dt, substeps) { const h = dt / substeps; for (let s = 0; s < substeps; s++) this.substep(h); this.time += dt; if (this.creep) this.set(dt); }
 
@@ -92,18 +92,22 @@ export class CpuCloth {
       dist[i] = out[0]; nrm[a] = out[1]; nrm[a + 1] = out[2]; nrm[a + 2] = out[3];
     }
   }
-  /* The points that would be inside after the step as it stands, and how hard each presses. Returns how many.
+  /* The points that would be inside after the step as it stands, and how hard each presses. Returns how many touch, or did.
      Before the first solve the step only carries the last speed on, so a point near the body is also judged by the force
      on it: would that push it through, against its own stiffness? Going by its mass alone, as if nothing held it, is wrong
      by a factor of a hundred here. It called points touching that only hovered, dragged them to the wall, let go of them
-     at the next substep, and never came to rest. */
+     at the next substep, and never came to rest.
+     PRESSURE is the push that would balance the point: the wall's spring as solved so far, less what the solve still has
+     over (r). The spring alone is right only once the solve is finished; after five iterations it is mostly noise, and
+     friction drawn from it stopped sliding cloth in half the distance. Until this substep has been solved the last one's
+     pressure stands, and a point first met halfway has none yet, only a wall. */
   choose(solved) {
-    const { n } = this.c, { dx, dist, nrm, touch, press, b0, pre0 } = this, K = CONTACT.k; let count = 0;
+    const { n } = this.c, { dx, dist, nrm, touch, press, b0, pre0, r } = this, K = CONTACT.k; let count = 0;
     for (let i = 0; i < n; i++) {
       const a = 3 * i, d = dist[i], x = nrm[a], y = nrm[a + 1], z = nrm[a + 2], end = d + x * dx[a] + y * dx[a + 1] + z * dx[a + 2], was = touch[i]; let on = end < 0;
       if (!on && !solved && d < CONTACT.near) { const o = 6 * i, stiff = x * x * pre0[o] + y * y * pre0[o + 3] + z * z * pre0[o + 5] + 2 * (x * y * pre0[o + 1] + x * z * pre0[o + 2] + y * z * pre0[o + 4]); on = d * stiff + x * b0[a] + y * b0[a + 1] + z * b0[a + 2] < 0; }
-      touch[i] = on ? 1 : 0; if (on) count++;
-      press[i] = on ? K * Math.max(0, -(solved && was ? end : d)) : 0;      // a point first met halfway has no pressure yet, only a wall
+      touch[i] = on ? 1 : 0; if (on || was) count++;
+      if (!on) press[i] = 0; else if (solved && was) press[i] = Math.max(0, -K * end - x * r[a] - y * r[a + 1] - z * r[a + 2]);
     }
     return count;
   }
@@ -118,7 +122,7 @@ export class CpuCloth {
     const { n, mu } = this.c, { x, dx, dv, b, b0, pre, pre0, touch, dist, nrm, kt, press, grip, gripped } = this, K = CONTACT.k, give = CONTACT.give;
     b.set(b0); pre.set(pre0);
     for (let i = 0; i < n; i++) {
-      kt[i] = 0; if (!touch[i]) { gripped[i] = 0; press[i] = 0; continue; }
+      kt[i] = 0; if (!touch[i]) { gripped[i] = 0; continue; }
       const a = 3 * i, o = 6 * i, nx = nrm[a], ny = nrm[a + 1], nz = nrm[a + 2], d = dist[i];
       if (!gripped[i]) { gripped[i] = 1; grip[a] = x[a]; grip[a + 1] = x[a + 1]; grip[a + 2] = x[a + 2]; }
       let tx = x[a] - grip[a], ty = x[a + 1] - grip[a + 1], tz = x[a + 2] - grip[a + 2]; const tn = tx * nx + ty * ny + tz * nz; tx -= tn * nx; ty -= tn * ny; tz -= tn * nz;
@@ -134,7 +138,7 @@ export class CpuCloth {
   /* bending and seams: one constant matrix, rows that sum to zero, so only differences enter. b −= Q x */
   linear() {
     const { n, qp, qj, qv } = this.c, { x, b } = this;
-        for (let i = 0; i < n; i++) {
+    for (let i = 0; i < n; i++) {
       const a = 3 * i, xi = x[a], yi = x[a + 1], zi = x[a + 2]; let fx = 0, fy = 0, fz = 0;
       for (let k = qp[i]; k < qp[i + 1]; k++) {
         const e = 3 * qj[k], s = qv[k], dx = s * (x[e] - xi), dy = s * (x[e + 1] - yi), dz = s * (x[e + 2] - zi);

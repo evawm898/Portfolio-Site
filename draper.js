@@ -61,7 +61,8 @@ let field = null;
 function colour() {
   if (!demo || !sim || !view) return; $('scale').classList.toggle('is-off', state.map === 'cloth' || state.mode !== 'demo'); if (state.map === 'cloth') return view.paint(null);
   const strain = state.map === 'strain'; field = strain ? strainOf(demo.cloth, sim.x, field ?? undefined) : tensionOf(demo.cloth, sim.x, field ?? undefined); const v = spread(field, 1, strain ? 100 : 1);
-  { const s = Float32Array.from(v).sort(), high = s[Math.floor(0.985 * s.length)], want = NICE.find((n) => n >= high) ?? 500; if (want > top || want < 0.7 * top) top = want; $('scaleName').textContent = strain ? 'Stretch along the length' : 'Load along the length'; $('scaleTop').textContent = strain ? `${top} %` : `${top} N/m`; }
+  const sorted = Float32Array.from(v).sort(), want = NICE.find((n) => n >= sorted[Math.floor(0.985 * sorted.length)]) ?? 500; if (want > top || want < 0.7 * top) top = want;      // the scale ends where all but 1.5 % of the cloth is on it
+  $('scaleName').textContent = strain ? 'Stretch along the length' : 'Load along the length'; $('scaleTop').textContent = strain ? `${top} %` : `${top} N/m`;
   for (let i = 0; i < v.length; i++) v[i] /= top; view.paint(v);
 }
 const pct = (v) => `${v.toFixed(Math.abs(v) < 1 ? 2 : 1)} %`.replace('-', '−');
