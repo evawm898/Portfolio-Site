@@ -1,0 +1,44 @@
+// the last word on a packed scene: it is put together as the page does it and measured at small steps; where something is
+// still too close or too sharp (between two kept moments, or where the window meets its plain neighbour), the yarn is
+// pushed clear there and that moment is kept as well. node repair.mjs scene-clip.json [step]
+import fs from 'node:fs'; import { readClip, readScene, writeTrack, at, smooth, Cloth, SCENE_QUANTUM } from '../../../knitting-machines-yarn.js'; import { measure } from './measure.mjs'; import { World, Strand } from './solve.mjs';
+const D = new URL('.', import.meta.url).pathname;
+export function clothFor(clip, knit, pad = 1) {
+  const op = q => Object.fromEntries(Object.entries(q.op).filter(([id, o]) => o !== (id[0] === 'F' && q.yarn ? 'K' : '-')).map(([id, o]) => [id[0] + (+id.slice(1) + pad), o])), on = q => q == null ? undefined : q + pad;
+  return new Cloth({ knit, n: clip.n + 2 * pad, courses: 7, back: Array.from({ length: clip.n + 2 * pad }, (_, k) => k), windows: [{ clip, k: pad }], passes: clip.passes.map(q => ({ ...q, op: op(q), from: on(q.from), to: on(q.to), span: undefined, t0: undefined })) });
+}
+const frame = (f, t) => { const m = f.when(t); return { t, needles: f.needles(m), yarns: f.yarns(m).map(y => ({ id: 'c' + y.c, q: smooth(y.pts), ends: [] })) }; };
+export function scan(f, times) { const out = []; let low = null; for (let i = 0; i < times.length; i += 200) { const r = measure(times.slice(i, i + 200).map(t => frame(f, t)), { bed: 'FB' }); out.push(...r.list); if (!low) low = r.low; else for (const k in r.low) if (r.low[k][0] < low[k][0]) low[k] = r.low[k]; } return { list: out, low }; }
+// at time t: the drawn yarns pushed clear, and how far each kept stretch's points moved
+function clear(f, w, t, { dYY = 0.86, dYS = 0.5, rho = 0.8 } = {}) {
+  const m = f.when(t), W = new World({ bed: 'FB', dYY, dYS }), all = []; W.rho = rho; W.kB = 0.25; W.slack = 20; W.needles = f.needles(m); const c1 = m.p.c0 + (m.p.yarn ? 1 : 0);
+  for (let c = c1; c > m.p.c0 + 1 - f.courses; c--) {
+    const pts = f.course(c, m); if (!pts || pts.length < 3) continue; const from = [], q = smooth(pts, 0.42, from), s = new Strand('c' + c, q.flat()), mine = pts.marks.map(([id, a, b]) => { const [cc, n] = id.split('.'), name = cc + '.' + n[0] + (+n.slice(1) - w.k); return [name, a, b]; }).concat(pts.tail ? [pts.tail] : []).filter(([name]) => w.clip.t[name]);
+    s.given = Uint8Array.from(from, v => mine.some(([, a, b]) => v > a + 1e-6 && v < b - 1e-6) || mine.some(([, , b], i) => Math.abs(v - b) < 1e-6 && mine.some(([, a]) => a === b)) ? 0 : 1); all.push({ s, from, mine, was: Float64Array.from(s.p) });
+  }
+  W.strands = all.map(q => q.s); let a = 1, b = 1;
+  for (let r = 0; r < 10 && (a > 0.004 || b > 0.004); r++) { W.gather(); W.pairs(0.25); W.steelList(0.25); a = b = 1; for (let i = 0; i < 40 && (a > 0.004 || b > 0.004); i++) { if (i % 3 === 2) { W.smooth(); W.lengths(); } W.bends(); a = W.yarnYarn(); b = W.yarnSteel(); } W.scatter(); }
+  const move = new Map(); for (const { s, from, mine, was } of all) for (const [name, i0, i1] of mine) { const d = new Float64Array((i1 - i0 + 1) * 3); let far = 0, j = 0; for (let i = i0; i <= i1; i++) { while (j < from.length - 1 && from[j + 1] <= i) j++; const g = j < from.length - 1 ? (i - from[j]) / (from[j + 1] - from[j] || 1) : 0; for (let k = 0; k < 3; k++) { const u = s.p[j * 3 + k] - was[j * 3 + k], v = j < from.length - 1 ? s.p[j * 3 + 3 + k] - was[j * 3 + 3 + k] : u; d[(i - i0) * 3 + k] = u + (v - u) * g; far = Math.max(far, Math.abs(d[(i - i0) * 3 + k])); } } if (far > 0.004) move.set(name, d); }
+  return { move, left: [a, b] };
+}
+export function repair(clip, knit, { step = 0.02, from = 0, rounds = 14, log = null } = {}) {
+  const f = clothFor(clip, knit), w = f.windows[0], all = []; for (let t = from; t <= f.length; t += step) all.push(+t.toFixed(5)); let { list, low } = scan(f, all), bad = [...new Set(list.map(q => q[2]))]; const first = bad.length; let kept = 0; log?.(`${all.length} moments, ${first} to put right`, summary(list));
+  for (let r = 0; r < rounds && bad.length; r++) {
+    for (const t of bad) {
+      const m = f.when(t), tl = f.local(w, m), { move } = clear(f, w, t, { rho: 0.8 + 0.05 * r, dYY: 0.86 + 0.01 * r, dYS: 0.5 + 0.006 * r });
+      for (const [name, d] of move) { const tr = clip.t[name]; if (tl < tr.k[0]) continue; const v = at(tr, tl); if (v.length !== d.length) throw new Error('points do not match: ' + name); for (let i = 0; i < v.length; i++) v[i] += d[i]; const k = Array.from(tr.k), j = k.findIndex(x => x >= tl - 5e-4), n = tr.w, V = Array.from(tr.v); if (j >= 0 && Math.abs(k[j] - tl) < 5e-4) V.splice(j * n, n, ...v); else { const i = j < 0 ? k.length : j; k.splice(i, 0, tl); V.splice(i * n, 0, ...v); kept++; } tr.k = Float32Array.from(k); tr.v = Float32Array.from(V); }
+    }
+    const near = new Set(); for (const t of bad) for (let e = -6; e <= 6; e++) near.add(+(t + e * step / 2).toFixed(4)); const s = scan(f, [...near].filter(t => t >= 0 && t <= f.length).sort((a, b) => a - b)); list = s.list; bad = [...new Set(list.map(q => q[2]))]; log?.(`round ${r + 1}: ${bad.length} left`, summary(list));
+  }
+  return { first, left: bad.length, kept, low };
+}
+const summary = l => { const by = {}; for (const [k, v, t, who, at] of l) { const q = by[k + ' ' + who] ||= [0, 9]; q[0]++; if (v < q[1]) { q[1] = v; q[2] = t; q[3] = at; } } return Object.entries(by).map(([k, q]) => `${k} x${q[0]} ${q[1].toFixed(3)} at ${q[2].toFixed(2)} (${q[3]})`).slice(0, 8).join(' | '); };
+if (process.argv[1] === new URL(import.meta.url).pathname) {
+  // over and over, each time at other moments, until two rounds running find nothing
+  const [, , file, step = 0.02] = process.argv, raw = JSON.parse(fs.readFileSync(file)), knit = readClip(JSON.parse(fs.readFileSync(D + 'clip-knit.json'))), T0 = Date.now(), { gzipSync } = await import('node:zlib'); let clean = 0, r;
+  for (let g = 0; g < 9 && clean < 2; g++) {
+    const clip = readScene(raw); r = repair(clip, knit, { step: +step, from: +step * [0, 0.5, 0.25, 0.75, 0.125, 0.625, 0.375, 0.875, 0.06][g], log: console.log }); if (!r.first) { clean++; continue; } clean = 0;
+    for (const name in clip.t) { const { k, v, w, off } = clip.t[name], M = w / 3; raw.t[name] = { ...writeTrack(Array.from(k), Array.from(v), M, SCENE_QUANTUM), M, ...(off ? { off } : {}) }; }
+  }
+  fs.writeFileSync(file, JSON.stringify(raw)); console.log(clean < 2 ? 'NOT CLEAN' : 'clean', gzipSync(fs.readFileSync(file)).length, 'bytes gzipped', Object.entries(r.low).map(([k, q]) => `${k} ${q[0].toFixed(3)}`).join(' '), ((Date.now() - T0) / 1000).toFixed(0) + 's');
+}

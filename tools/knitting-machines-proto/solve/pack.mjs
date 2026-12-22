@@ -15,6 +15,6 @@ export function thin(s, frames, tol) {            // s: the moments (ascending);
     K = [...K, ...add].sort((a, b) => a - b);
   }
 }
-export function track(s, frames, tol = 0.02) { const K = thin(s, frames, tol); return writeTrack(K.map(j => s[j]), K.flatMap(j => Array.from(frames[j])), frames[0].length / 3); }
+export function track(s, frames, tol = 0.02, Q) { const K = thin(s, frames, tol); return writeTrack(K.map(j => s[j]), K.flatMap(j => Array.from(frames[j])), frames[0].length / 3, Q); }
 export function curve(s, v, tol) { const K = thin(s, v.map(x => [x]), tol); return { k: K.map(j => +s[j].toFixed(4)), v: K.map(j => +v[j].toFixed(4)) }; }
 export { readTrack };

@@ -1,11 +1,6 @@
-// a few needles of a row that do something else than knit plainly, solved between neighbours that do. The neighbours'
-// yarn is given (the plain clip), so what is solved here meets the plain fabric exactly.
-//
-// Time is the carriage's place, in needle pitches, counted on from pass to pass. Course names are the pass that made
-// them: 1, 2, ... are knitted here; 0, -1, -2, ... hang from the start.
-import { P, R, GAP, S45, N, EYE, HC, lift, drop } from './rig.mjs';
-import { Sim, Yarn, SEG } from './sim.mjs';
-import { H0 } from './solve.mjs';
+// plain knitting at any needle and stage, from the clip: what a solved window stands between
+import { P, HC, drop } from './rig.mjs';
+import { SEG } from './sim.mjs';
 import { evenN } from './knit.mjs';
 import { at, smooth, num } from '../../../knitting-machines-yarn.js';
 export class Plain {
@@ -21,16 +16,4 @@ export class Plain {
   }
   th(xi) { return num(this.clip.th, xi); }
 }
-export const XA = -3.7, XB = 5.55;                                 // a needle's stages in one pass, with a little rest each side
-export class Row {
-  // passes: [{ dir, op: k => 'K' | 'T' | 'M' }]; n needles; free: [first, last] needle solved here
-  constructor({ plain, n, free, passes, down = 4, old = null }) {
-    Object.assign(this, { plain, n, free, passes, down }); this.T = []; let t = 0;
-    for (const p of passes) { this.T.push(t); t += n - 1 + XB - XA; } this.end = t;
-  }
-  // the pass going on at time t, and the carriage's place in it
-  pass(t) { let p = 0; while (p < this.passes.length - 1 && t >= this.T[p + 1]) p++; const s = t - this.T[p] + XA, d = this.passes[p].dir; return { p, d, X: d > 0 ? s : this.n - 1 - s }; }
-  xi(t, k) { const { d, X } = this.pass(t); return d * (X - k); }
-  // plain fabric at time t: course c at needle k (c counted by pass, 1 first)
-  at(c, k, t) { const { p, d } = this.pass(t), xi = this.xi(t, k), age = p + 1 - c; if (age < 0) return null; const q = this.plain.piece(age, xi, d); if (!q) return null; const o = Float64Array.from(q); for (let i = 0; i < o.length; i += 3) o[i] += k * P; return o; }
-}
+export { XA, XB } from '../../../knitting-machines-yarn.js';                                 // a needle's stages in one pass, with a little rest each side

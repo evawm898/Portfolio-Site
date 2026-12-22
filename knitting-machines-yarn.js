@@ -64,6 +64,14 @@ export const DO = {
   GIVE: path([[-3.4, HEIGHT.REST], [-0.9, HEIGHT.TRANSFER], [1, HEIGHT.TRANSFER], [4.8, HEIGHT.REST]]),
   TAKE: path([[-0.6, HEIGHT.REST], [0.8, HEIGHT.RECEIVE], [4.7, HEIGHT.RECEIVE], [6.3, HEIGHT.REST]]),
 };
+// when things happen to the loops on a needle, by its stage (read off the solved yarn; tools/.../solve/stages.mjs checks it)
+export const STAGE = {
+  LEAVE: -2.65, BEHIND: -1.75,                // rising: the old loop leaves the hook; it is behind the open latch
+  LAID: 0.5,                                  // the hook has the new yarn
+  BACK: 0.62, SHUT: 0.95, OFF: 1.62,          // sinking: the old loop meets the latch again; has shut it; is off the needle
+  LOW: 2.4, HOME: 3.5,                        // the stitch is drawn; the needle is back at rest
+  INSIDE: 0.75, FREE: 3.3, HOOKED: 5.4,       // a hand-over: the receiving needle is in the loop; the giving one lets go; it lies in the new hook
+};
 export const drop = xi => HC * slope((xi - 3.1) / 1.8, 0.3);       // the take-down: one course a pass
 // the take-down comes along with the carriage, so a point is lowered when the carriage has passed its place in the row
 // (a, in pitches). Past the last joint of a row (e) that place hardly changes: the turn at the edge goes down as one.
@@ -73,7 +81,7 @@ export const place = (a, n) => a > (n - 1) / 2 ? beyond(a, n - 1.5) : n - 1 - be
 // ------------------------------------------------------------------------------------------------
 // TRACKS: a stretch of yarn (M points) or a number, at a few moments; between them, a cubic
 // ------------------------------------------------------------------------------------------------
-const QUANTUM = 0.01;
+const QUANTUM = 0.01, COARSE = 0.02;          // (scenes are kept a little coarser)
 // packed: each value is stored as its difference from what its neighbours in time and along the yarn suggest,
 // in hundredths of a millimetre, one byte when small
 export function unpack(b64, count) {
@@ -82,15 +90,15 @@ export function unpack(b64, count) {
   return out;
 }
 export function readTrack(q, M) {
-  const n = q.k.length, w = M * 3, r = unpack(q.d, n * w), v = new Float32Array(n * w), a = new Int32Array(n * w);
+  const Q = q.q || QUANTUM, n = q.k.length, w = M * 3, r = unpack(q.d, n * w), v = new Float32Array(n * w), a = new Int32Array(n * w);
   for (let j = 0; j < n; j++) for (let i = 0; i < w; i++) {
     const o = j * w + i, up = j ? a[o - w] : 0, left = i >= 3 ? a[o - 3] : 0, both = j && i >= 3 ? a[o - w - 3] : 0;
-    a[o] = r[o] + up + left - both; v[o] = a[o] * QUANTUM;
+    a[o] = r[o] + up + left - both; v[o] = a[o] * Q;
   }
   return { k: Float32Array.from(q.k), v, w };
 }
-export function writeTrack(knots, values, M) {     // (used by the solver)
-  const w = M * 3, a = Int32Array.from(values, x => Math.round(x / QUANTUM)), b = [];
+export function writeTrack(knots, values, M, Q = QUANTUM) {     // (used by the solver)
+  const w = M * 3, a = Int32Array.from(values, x => Math.round(x / Q)), b = [];
   for (let j = 0; j < knots.length; j++) for (let i = 0; i < w; i++) {
     const o = j * w + i, up = j ? a[o - w] : 0, left = i >= 3 ? a[o - 3] : 0, both = j && i >= 3 ? a[o - w - 3] : 0;
     let r = a[o] - up - left + both; r = (r << 1) ^ (r >> 31); do { const c = r & 127; r >>>= 7; b.push(r ? c | 128 : c); } while (r);
@@ -98,7 +106,9 @@ export function writeTrack(knots, values, M) {     // (used by the solver)
   let s = ''; for (const c of b) s += String.fromCharCode(c);
   return { k: knots.map(x => +x.toFixed(4)), d: btoa(s) };
 }
-export function readClip(q) { const t = {}; for (const name in q.t) t[name] = readTrack(q.t[name], q.M); return { ...q, t }; }
+export function readClip(q) { const t = {}; for (const name in q.t) t[name] = readTrack(q.t[name], q.t[name].M || q.M); return { ...q, t }; }
+export function readScene(q) { const t = {}; for (const name in q.t) t[name] = Object.assign(readTrack({ ...q.t[name], q: COARSE }, q.t[name].M), { off: q.t[name].off }); return { ...q, t }; }
+export const SCENE_QUANTUM = COARSE;
 const seek = (k, s) => { let a = 0, b = k.length - 2; while (a < b) { const m = (a + b + 1) >> 1; if (k[m] <= s) a = m; else b = m - 1; } return Math.max(0, a); };
 export function at(tr, s, out = new Float64Array(tr.w)) {
   const { k, v, w } = tr, n = k.length;
@@ -118,12 +128,13 @@ export function at(tr, s, out = new Float64Array(tr.w)) {
 // ------------------------------------------------------------------------------------------------
 // JOINING: an even, smooth run through control points, h apart
 // ------------------------------------------------------------------------------------------------
-export function smooth(c, h = 0.42) {
-  const q = [], far = (p, l) => Math.hypot(p[0] - l[0], p[1] - l[1], p[2] - l[2]);
-  for (const p of c) { const l = q[q.length - 1]; if (!l || far(p, l) > 0.3) q.push(p); }
-  { const e = c[c.length - 1]; while (q.length > 2 && far(q[q.length - 1], e) < 0.3) q.pop(); q.push(e); }
-  const n = q.length; if (n < 3) return q;
-  const out = [q[0]];
+// (from: a list that is given, for each point put out, the control point it lies on or after)
+export function smooth(c, h = 0.42, from = null) {
+  const q = [], src = [], far = (p, l) => Math.hypot(p[0] - l[0], p[1] - l[1], p[2] - l[2]);
+  c.forEach((p, i) => { const l = q[q.length - 1]; if (!l || far(p, l) > 0.3) { q.push(p); src.push(i); } });
+  { const e = c[c.length - 1]; while (q.length > 2 && far(q[q.length - 1], e) < 0.3) { q.pop(); src.pop(); } q.push(e); src.push(c.length - 1); }
+  const n = q.length; if (n < 3) { from && from.push(...src); return q; }
+  const out = [q[0]]; from && from.push(src[0]);
   for (let i = 0; i < n - 1; i++) {
     const a = q[Math.max(0, i - 1)], b = q[i], e = q[i + 1], d = q[Math.min(n - 1, i + 2)], L = far(e, b), m = Math.max(1, Math.ceil(L / h));
     const la = far(b, a) || L, ld = far(d, e) || L, T0 = [0, 0, 0], T1 = [0, 0, 0];
@@ -134,6 +145,7 @@ export function smooth(c, h = 0.42) {
     }
     for (let j = 1; j <= m; j++) {
       const t = j / m, t2 = t * t, t3 = t2 * t, h0 = 2 * t3 - 3 * t2 + 1, h1 = (t3 - 2 * t2 + t) * L, h2 = 3 * t2 - 2 * t3, h3 = (t3 - t2) * L;
+      from && from.push(src[i] + (src[i + 1] - src[i]) * t);
       out.push([h0 * b[0] + h1 * T0[0] + h2 * e[0] + h3 * T1[0], h0 * b[1] + h1 * T0[1] + h2 * e[1] + h3 * T1[1], h0 * b[2] + h1 * T0[2] + h2 * e[2] + h3 * T1[2]]);
     }
   }
@@ -142,12 +154,19 @@ export function smooth(c, h = 0.42) {
 // the last touch: a bend tighter than RHO is opened a little (points h apart cannot show it any tighter)
 const RHO = 0.5;
 function open(q) {
-  for (let r = 0; r < 2; r++) for (let i = 1; i < q.length - 1; i++) {
+  for (let r = 0; r < 4; r++) for (let i = 1; i < q.length - 1; i++) {
     const a = q[i - 1], p = q[i], b = q[i + 1], ux = p[0] - a[0], uy = p[1] - a[1], uz = p[2] - a[2], vx = b[0] - p[0], vy = b[1] - p[1], vz = b[2] - p[2], l = Math.hypot(ux, uy, uz), m = Math.hypot(vx, vy, vz), c = (ux * vx + uy * vy + uz * vz) / (l * m || 1);
     if (Math.sqrt(Math.max(0, (1 + c) / 2)) * (l + m) / 4 >= RHO * Math.sqrt(Math.max(0, (1 - c) / 2))) continue;
     for (let k = 0; k < 3; k++) p[k] += ((a[k] + b[k]) / 2 - p[k]) * 0.3;
   }
   return q;
+}
+// n points along a stretch, evenly spaced
+export function evenly(p, n) {
+  const l = [0]; for (let i = 1; i < p.length; i++) l.push(l[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1], p[i][2] - p[i - 1][2]));
+  const L = l[l.length - 1], out = new Array(n); let j = 0;
+  for (let i = 0; i < n; i++) { const s = L * i / (n - 1); while (j < p.length - 2 && l[j + 1] < s) j++; const f = Math.min(1, (s - l[j]) / (l[j + 1] - l[j] || 1)), a = p[j], b = p[j + 1]; out[i] = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f]; }
+  return out;
 }
 // a stretch of yarn as points, at needle x; dir -1 is the same motion seen from the other side. Always left to right.
 export function lay(p, x, dir = 1, dy = null) {
@@ -166,51 +185,105 @@ export function join(yarn, piece) {
 }
 
 // ------------------------------------------------------------------------------------------------
-// A PLAIN FABRIC: n needles, one yarn, row after row, back and forth. Pass 1 goes to the right.
+// THE FABRIC ON THE MACHINE: n needles on the front bed, some on the back bed, and a list of passes of the carriage.
+// Most needles knit plainly (the clip `knit`, and `edge` at the ends of the row). Where a few do something else, a
+// window takes over: a stretch solved between plain neighbours (its first and last needle are plain ones).
+// Time is the carriage's place, in needle pitches, counted on from pass to pass. Course c is made by the c-th pass that
+// lays yarn; 0, -1, -2, ... hang from the start.
 // ------------------------------------------------------------------------------------------------
 export const num = (c, x) => at({ k: c.k, v: c.v, w: 1 }, x, [0])[0];     // a number that changes with the stage
 export const PARK = 1.6;                      // a carrier waits this many pitches past the edge needle
-export class Fabric {
-  // knit, edge: clips read with readClip. courses: how many hang below the needles
-  constructor({ knit, edge, n = 7, courses = 6 }) { Object.assign(this, { knit, edge, n, courses }); }
-  // the carriage's stage at needle k, in a pass going d (+1 right, -1 left) with the carriage at X (in needle pitches)
-  xi(k, X, d) { return d * (X - k); }
-  start(d) { return d > 0 ? XI0 - 0.1 : this.n - 1 - XI0 + 0.1; }
-  end(d) { return d > 0 ? this.n - 1 + XI1 + 0.1 : -XI1 - 0.1; }
-  height(k, X, d) { return lift(this.xi(k, X, d)); }
-  latch(k, X, d) {
-    const out = d > 0 ? this.n - 1 : 0, back = d > 0 ? 0 : this.n - 1, x = this.xi(k, X, d);
-    return k === out ? num(this.edge.th.A, x) : k === back ? num(this.edge.th.B, x) : num(this.knit.th, x);
+export const XA = -3.7, XB = 5.55;            // a pass: every needle's stages, with a little rest each side
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+// where the back bed stands during a pass that shifts it: [from, to] in pitches
+export const racked = (p, s) => p.rack[0] + (p.rack[1] - p.rack[0]) * slope(clamp((s - 0.2) / (p.span - 0.4), 0, 1), 0.4);
+export class Cloth {
+  // knit, edge: clips read with readClip (edged: the row has its edges; without, it is the middle of a wider one). courses: how many hang below the needles. windows: [{ clip, k }], k: the front
+  // needle its first one is. back: the back needles there are. passes: [{ d: 1 right, -1 left; yarn: false for a pass
+  // that lays none; op: { F3: 'T' }, for needles that do not just knit; xb: the last needle's stage at the end;
+  // rack: [from, to] instead of a pass: the back bed shifts }]. Without clips it still knows what every needle does.
+  constructor({ knit = null, edge = null, edged = !!edge, n = 7, courses = 6, windows = [], back = [], passes = [{ d: 1 }, { d: -1 }] }) {
+    Object.assign(this, { knit, edge, edged, n, courses, back }); let t = 0, c = 0, r = 0;
+    this.passes = passes.map((q, i) => { const p = { ...q, d: q.d ?? 1, yarn: q.yarn ?? !q.rack, xb: q.xb ?? XB, i, t0: t, c0: c, r0: r }; p.span = q.span ?? (p.rack ? 2.4 : n - 1 + p.xb - XA); t += p.span; if (p.yarn) c++; if (p.rack) r = p.rack[1]; return p; }); this.length = t;
+    this.lay(windows);
+  }
+  lay(windows) { this.windows = windows; this.over = new Array(this.n).fill(null); for (const w of windows) for (let k = 1; k < w.clip.n - 1; k++) this.over[w.k + k] = w; return this; }
+  // the moment t: which pass, how far into it, the carriage's place X
+  when(t) { const { passes, n } = this; t = clamp(t, 0, this.length); let i = 0; while (i < passes.length - 1 && t >= passes[i + 1].t0) i++; const p = passes[i], s = t - p.t0; return { t, p, s, d: p.d, X: p.rack ? null : p.d > 0 ? s + XA : n - 1 - XA - s }; }
+  xi(k, { p, X, d }) { return p.rack || !p.yarn ? XA : d * (X - k); }     // a plain needle's stage: it rests while no yarn is laid
+  stage(k, { p, X, d }) { return p.rack ? XA : d * (X - k); }              // how far the carriage has gone past it, yarn or not
+  rack(m) { return m.p.rack ? racked(m.p, m.s) : m.p.r0; }
+  // a window's own time
+  local(w, { p, s, X, d }) { const q = w.clip.passes[p.i], span = q.span; return q.t0 + (p.rack ? s * span / p.span : clamp(d > 0 ? X - w.k - XA : w.clip.n - 1 - XA - (X - w.k), 0, span)); }
+  op(id, m) { return m.p.op?.[id] || (id[0] === 'F' && m.p.yarn ? 'K' : '-'); }
+  // every needle: how far out it is, its latch, its leaf
+  needles(m) {
+    const { n, over } = this, out = [], r = this.rack(m), one = (bed, k) => {
+      const id = bed + k, w = over[k], x = k * P + (bed === 'B' ? RACK0 + r * P : 0), in_ = w && w.clip.th[bed + (k - w.k)], op = this.op(id, m), u = DO[op](m.p.rack ? XA : m.d * (m.X - (bed === 'B' ? x / P : k)));
+      return { id, bed, k, x, u, op, leaf: leafOpen(u), th: !this.knit ? 0 : in_ ? num(in_, this.local(w, m)) : bed === 'B' ? NEEDLE.OPEN : this.latch(k, m) };
+    };
+    for (let k = 0; k < n; k++) out.push(one('F', k)); for (const k of this.back) out.push(one('B', k)); return out;
+  }
+  // which loops each needle has: { F3: [{ id: '0.F3', c, at }] }, the oldest first. A loop is named by its course and the
+  // needle that made it, for good. at: 'hook', 'latch' (sliding over it), 'stem' (behind the latch), 'spread' (held wide,
+  // ready to be handed over), 'over' (slipping off over the hook)
+  loops(m) {
+    const on = {}, S = STAGE, F = id => (on[id] ||= []); if (!this.bare) for (let k = 0; k < this.n; k++) F('F' + k).push({ id: '0.F' + k, c: 0, at: 'hook' });
+    for (const p of this.passes) {
+      if (p.i > m.p.i) break; if (p.rack) continue; const c = p.c0 + 1, ids = [...Array(this.n).keys()].map(k => 'F' + k).concat(this.back.map(k => 'B' + k)), moved = [];
+      for (const id of ids) {
+        const op = this.op(id, { p }), k = +id.slice(1), x = p === m.p ? this.stage(id[0] === 'B' ? k + 0.25 + p.r0 : k, m) : 99, l = F(id), set = at => l.forEach(o => { o.at = at; }); if (op === '-' || op === 'M') continue;
+        if (op === 'K') { set(x < S.LEAVE ? 'hook' : x < S.BEHIND ? 'latch' : x < S.BACK ? 'stem' : x < S.SHUT ? 'latch' : 'over'); if (x >= S.LAID) l.push({ id: c + '.' + id, c, at: 'hook' }); if (x >= S.OFF) on[id] = l.filter(o => o.c === c && o.id === c + '.' + id); }
+        else if (op === 'T') { set(x < S.LEAVE ? 'hook' : x < S.SHUT ? 'latch' : 'hook'); if (x >= S.LAID) l.push({ id: c + '.' + id, c, at: 'hook', tuck: true }); }
+        else if (op === 'GIVE') { set(x < S.LEAVE - 0.45 ? 'hook' : x < S.BEHIND - 0.45 ? 'latch' : x < S.BEHIND + 0.4 ? 'stem' : x < S.FREE - 1.2 ? 'spread' : 'over'); if (x >= S.INSIDE) moved.push([id, (id[0] === 'F' ? 'B' : 'F') + (id[0] === 'F' ? k - p.r0 : k + p.r0), x]); }
+        else if (op === 'TAKE') set(x < S.INSIDE - 0.5 ? 'hook' : x < S.HOOKED ? 'latch' : 'hook');
+      }
+      // handed over: both needles are inside the loop until the first lets go
+      for (const [a, b, x] of moved) { const l = F(a); F(b).push(...l.map(o => ({ ...o, at: x < S.HOOKED ? 'stem' : 'hook', shared: x < S.FREE }))); if (x >= S.FREE) on[a] = []; else l.forEach(o => { o.shared = true; }); }
+    }
+    return on;
+  }
+  latch(k, m) {
+    const { n, edge, knit } = this, x = this.xi(k, m), out = m.d > 0 ? n - 1 : 0, back = n - 1 - out;
+    return edge && k === out ? num(edge.th.A, x) : edge && k === back ? num(edge.th.B, x) : num(knit.th, x);
   }
   // the eyelet: parked beside the edge until the carriage takes it along, dropped past the other edge
-  eye(X, d) { return [Math.min(this.n - 1 + PARK, Math.max(-PARK, X)) * P, EYE.y, EYE.z]; }
-  // the stretch of course c (0: the one being knitted now) at needle k, left to right; null where it is not there yet
-  piece(c, k, X, d) {
-    const { knit, edge, n } = this, x = this.xi(k, X, d), last = d > 0 ? n - 1 : 0, first = d > 0 ? 0 : n - 1;
-    if (k !== last && k !== first) {
-      if (c === 0 && x < knit.t.S0.k[0]) return null;
-      return lay(at(c <= 3 ? knit.t['S' + c] : knit.t.rest, c <= 3 ? x : 0), k * P, d, c > 3 ? XX => HC * (c - 4) + drop(d * (X - XX / P)) : null);
+  eye({ p, X, d }) { const e = this.edged ? PARK : 5; return p.yarn ? [clamp(X, -e, this.n - 1 + e) * P, EYE.y, EYE.z] : null; }
+  // plain knitting: the stretch of the course `age` passes old (0: the one being laid) at needle k, left to right
+  plain(age, k, m) {
+    const { knit, edge, n } = this, x = this.xi(k, m), d = m.p.yarn ? m.d : 1, last = d > 0 ? n - 1 : 0, first = n - 1 - last;
+    if (!edge || (k !== last && k !== first)) {
+      if (age === 0 && x < knit.t.S0.k[0]) return null;
+      return lay(at(age <= 3 ? knit.t['S' + age] : knit.t.rest, age <= 3 ? x : 0), k * P, d, age > 3 ? XX => HC * (age - 4) + (m.p.yarn ? drop(d * (m.X - XX / P)) : 0) : null);
     }
     // at an edge: solved at the right-hand edge, mirrored for the left one
-    const role = k === last ? 'A' : 'B', side = k === n - 1 ? 1 : -1, age = role === 'A' ? (c + 1) >> 1 : c >> 1, half = role === 'A' ? (c === 0 ? '' : c & 1 ? 'b' : 'a') : c & 1 ? 'a' : 'b';
-    let name = role + age + half, sink = null; if (c === 0 && x < edge.t[name].k[0]) return null;
-    if (age > 2) { name = 'B2' + half; const more = (age - 3) * 2 * HC + (role === 'B' ? HC : 0); sink = XX => more + drop(d * (X - place(XX / P, n))); }
-    const tr = edge.t[name], v = at(tr, age > 2 ? tr.k[tr.k.length - 1] : x), q = lay(v, k * P, side, sink); return half === 'b' ? q.reverse() : q;     // (that half is stored from the turn inwards)
+    const role = k === last ? 'A' : 'B', side = k === n - 1 ? 1 : -1, old = role === 'A' ? (age + 1) >> 1 : age >> 1, half = role === 'A' ? (age === 0 ? '' : age & 1 ? 'b' : 'a') : age & 1 ? 'a' : 'b';
+    let name = role + old + half, sink = null; if (age === 0 && x < edge.t[name].k[0]) return null;
+    if (old > 2) { name = 'B2' + half; const more = (old - 3) * 2 * HC + (role === 'B' ? HC : 0); sink = XX => more + drop(d * (m.X - place(XX / P, n))); }
+    const tr = edge.t[name], v = at(tr, old > 2 ? tr.k[tr.k.length - 1] : x), q = lay(v, k * P, side, sink); return half === 'b' ? q.reverse() : q;     // (that half is stored from the turn inwards)
   }
-  // every course as one yarn, left to right (a course knitted to the left is made the other way, but drawn the same)
-  yarns(X, d) {
-    const { n, edge } = this, out = [], eye = this.eye(X, d);
-    for (let c = 0; c < this.courses; c++) {
-      let q = [];
-      if (c > 0) for (let k = 0; k < n; k++) join(q, this.piece(c, k, X, d));
-      else {                                  // the one being laid: from the edge it starts at to the eyelet
-        const ks = d > 0 ? [...Array(n).keys()] : [...Array(n).keys()].reverse(); let done = false;
-        for (const k of ks) { const p = this.piece(0, k, X, d); if (!p) break; if (d < 0) p.reverse(); join(q, p); if (this.xi(k, X, d) < 0.5) { done = true; break; } }
-        if (!q.length) q = null; else if (!done) { const k = d > 0 ? n - 1 : 0, x = this.xi(k, X, d); if (this.piece(0, k, X, d)) { const t = lay(at(edge.t.At, x), k * P, d); if (d < 0) t.reverse(); join(q, t); } else q.push([...eye]); }
-        if (q && d < 0) q.reverse();
-      }
-      if (q && q.length > 2) out.push({ id: c, pts: q });
+  // a window's stretch: name 'course.needle'. Kept as it lies, or (off) as how far it lies from plain knitting there
+  solved(w, name, tl, age = 0, m = null) {
+    const tr = w.clip.t[name]; if (!tr || tl < tr.k[0]) return null; const v = at(tr, tl), n = v.length / 3, q = new Array(n), b = tr.off ? evenly(this.plain(age, w.k + tr.off, m), n) : null;
+    for (let i = 0; i < n; i++) q[i] = b ? [b[i][0] + v[i * 3], b[i][1] + v[i * 3 + 1], b[i][2] + v[i * 3 + 2]] : [v[i * 3] + w.k * P, v[i * 3 + 1], v[i * 3 + 2]]; return q;
+  }
+  // course c (as made: 1 is the first pass's) left to right, or null when there is none yet. marks: [loop, from, to], the
+  // stretch of points that is each needle's loop; tail: the stretch still on its way to the eyelet
+  course(c, m) {
+    const { n, over, edge } = this, age = m.p.c0 + 1 - c, d = m.d; if (age < 0 || (age === 0 && !m.p.yarn)) return null; const q = [], marks = q.marks = [], add = (p, id) => { const a = Math.max(0, q.length - 1); join(q, p); marks.push([c + '.' + id, a, q.length - 1]); };
+    if (age > 0) { for (let k = 0; k < n; k++) { const w = over[k]; if (!w) { add(this.plain(age, k, m), 'F' + k); continue; } const tl = this.local(w, m); for (const id of w.clip.rows[c] || w.clip.rows[0]) { const j = w.k + +id.slice(1); add(this.solved(w, c + '.' + id, tl, age, m) || this.plain(age, j, m), id[0] + j); } k = w.k + w.clip.n - 2; } return q; }
+    // the one being laid: from the edge it starts at to the eyelet
+    const put = (p, id) => { if (d < 0) p.reverse(); if (id) add(p, id); else join(q, p); }, eye = this.eye(m); let k = d > 0 ? 0 : n - 1, done = false;
+    while (k >= 0 && k < n && !done) {
+      const w = over[k];
+      if (!w) { const p = this.plain(0, k, m); if (!p) break; put(p, 'F' + k); if (this.xi(k, m) < 0.5) done = true; k += d; continue; }
+      const tl = this.local(w, m), ids = d > 0 ? w.clip.rows[c] : [...w.clip.rows[c]].reverse(); let j = 0; for (const id of ids) { const p = this.solved(w, c + '.' + id, tl, 0, m); if (!p) break; put(p, id[0] + (w.k + +id.slice(1))); j++; }
+      if (j < ids.length) { const p = this.solved(w, c + '~' + j, tl), a = Math.max(0, q.length - 1); if (p) { put(p); q.tail = [c + '~' + j, a, q.length - 1]; } else if (q.length) q.push([...eye]); done = true; } else k = d > 0 ? w.k + w.clip.n - 1 : w.k;
     }
-    return { yarns: out, eye };
+    if (!q.length) return null;
+    if (!done) { const e = d > 0 ? n - 1 : 0; if (edge && this.plain(0, e, m)) put(lay(at(edge.t.At, this.xi(e, m)), e * P, d)); else q.push([...eye]); }
+    if (d < 0) { const l = q.length - 1, turn = ([id, a, b]) => [id, l - b, l - a]; q.reverse(); q.marks = marks.map(turn).reverse(); if (q.tail) q.tail = turn(q.tail); } return q;
   }
+  // every course as one yarn, left to right (one knitted to the left is made the other way, but drawn the same)
+  yarns(m) { const out = [], c0 = m.p.c0 + (m.p.yarn ? 1 : 0); for (let c = c0; c > m.p.c0 + 1 - this.courses; c--) { const pts = this.course(c, m); if (pts && pts.length > 2) out.push({ c, age: m.p.c0 + 1 - c, pts }); } return out; }
 }

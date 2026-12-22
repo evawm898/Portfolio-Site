@@ -138,7 +138,8 @@ export function makePlayer(name, el, { duration, render, loop = true, still = 0,
 // and the 2D drawing stays in place
 let K3 = null;
 export function load3D() {
-  if (!K3) K3 = import('./knitting-machines-3d.js').then(m => (m.webglOK() ? m : null)).catch(e => { console.warn('3D drawings unavailable:', e && e.message); return null; });
+  if (!K3) K3 = Promise.resolve(null) // (TEMP while the scenes are rebuilt) import('./knitting-machines-3d.js').then(m => (m.webglOK() ? m : null))
+   .catch(e => { console.warn('3D drawings unavailable:', e && e.message); return null; });
   return K3;
 }
 // show a figure's 3D hosts and controls, hide its 2D fallback
@@ -1122,9 +1123,7 @@ export function mountKnittingMachines(root = document) {
   mountAnatomy(root);
   mountGauge(root);
   mountNeedleAnatomy(root);
-  mountKnitCycle(root);
   mountCompound(root);
-  mountActions(root);
   mountHoldTransfer(root);
   mountCarrier(root);
   mountYarnPaths(root);

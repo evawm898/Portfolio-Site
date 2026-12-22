@@ -5,6 +5,9 @@
 import { P, R, GAP, S45, N, EYE } from './rig.mjs';
 import { World, Strand, H0 } from './solve.mjs';
 import { evenN } from './knit.mjs';
+// the yarn of a crossing where it passes over the latch, from one edge of the blade to the other, in the needle's frame
+export const across = (c, q, w = 0.36) => { const p = c.y.p, out = [[c.a, c.b]], put = i => { const Y = p[i * 3 + 1], z = p[i * 3 + 2], Z = q.bed === 'F' ? z : -GAP - z; out.push([(Y - Z) * S45 - q.u, (Y + Z) * S45]); };
+  for (let i = c.i; i >= 0 && Math.abs(p[i * 3] - q.x) < w; i--) put(i); for (let i = c.i + 1; i < c.y.n && Math.abs(p[i * 3] - q.x) < w; i++) put(i); return out; };
 export const SEG = 43;                                             // links in one loop
 export class Yarn extends Strand {
   constructor(id, pts, o = {}) { super(id, pts, o); this.marks = []; this.given = new Uint8Array(this.n); this.eye = o.eye || null; if (o.lock == null) this.lock = this.n - 1; }
@@ -46,8 +49,10 @@ export class Sim {
         const da = c.a - N.PIV.a, db = c.b - N.PIV.b, r = Math.hypot(da, db), f = Math.atan2(db, da); let best = null, d = 7;
         for (const o of was) if (o.y === c.y && Math.abs(o.i - c.i) < d && (o.up === c.up)) { d = Math.abs(o.i - c.i); best = o; }
         c.side = c.a < N.PIV.a - N.L - 0.15 ? 'stem' : best ? best.side : f < q.th ? 'hook' : 'stem';
-        if (r > N.L + 1.3 || c.a > N.RO + 0.2) continue; const m = Math.asin(Math.min(1, C / r));
-        if (c.side === 'hook') { lo = Math.max(lo, f + m); if (da < -0.5) fall ||= 1; } else { hi = Math.min(hi, f - m); if (da > -0.8) fall = -1; }
+        if (r > N.L + 1.3 || c.a > N.RO + 0.2) continue;
+        // a loop that crosses at a slant meets the latch's edge before its middle
+        for (const [ra, rb] of across(c, q)) { const u = ra - N.PIV.a, v = rb - N.PIV.b, m = Math.asin(Math.min(1, C / Math.hypot(u, v))), g = Math.atan2(v, u); if (c.side === 'hook') lo = Math.max(lo, g + m); else hi = Math.min(hi, g - m); }
+        if (c.side === 'hook') { if (da < -0.5) fall ||= 1; } else if (da > -0.8) fall = -1;
       }
       lo = Math.min(lo, N.OPEN); hi = Math.max(hi, N.SHUT); let want = lo > hi ? hi : Math.min(hi, Math.max(lo, q.th));
       // it swings freely: once a loop has carried it past upright it falls the rest of the way
