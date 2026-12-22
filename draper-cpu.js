@@ -44,8 +44,9 @@ export class CpuCloth {
 
   step(dt, substeps) { const h = dt / substeps; for (let s = 0; s < substeps; s++) this.substep(h); this.time += dt; if (this.creep) this.set(dt); }
 
-  substep(h) {
-    const { n, w, mass } = this.c, { x, v, dv, b, dx, md, gravity: g, f } = this, ih = 1 / h, drag = 1 + this.damping * h, N = 3 * n;
+  /* everything the solve needs, at p */
+  prepare(h) {
+    const { n, w, mass } = this.c, { v, b, dx, md, gravity: g, f } = this, ih = 1 / h, drag = 1 + this.damping * h;
     for (let i = 0; i < n; i++) {
       const a = 3 * i, m = mass[i]; md[i] = m * drag * ih * ih;
       for (let k = 0; k < 3; k++) b[a + k] = m * (v[a + k] * ih + g[k]) + f[a + k];
@@ -53,8 +54,12 @@ export class CpuCloth {
     }
     this.linear(); this.triangles();
     if (this.collider) { this.b0.set(b); this.pre0.set(this.pre); this.sample(); this.choose(false); this.contacts(h); }
-    this.invert(); this.begin();
-    const half = this.collider ? Math.ceil(this.iterations / 2) : this.iterations;
+    this.invert();
+  }
+
+  substep(h) {
+    this.prepare(h); this.begin();
+    const { x, v, dv, dx } = this, ih = 1 / h, N = 3 * this.c.n, half = this.collider ? Math.ceil(this.iterations / 2) : this.iterations;
     this.iterate(half);
     if (this.collider) { if (this.choose(true)) { this.contacts(0); this.invert(); this.begin(); } this.iterate(this.iterations - half); this.stop(); }
     for (let a = 0; a < N; a++) { const was = v[a]; v[a] = dx[a] * ih; dv[a] = v[a] - was; x[a] += dx[a]; }

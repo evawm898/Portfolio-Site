@@ -18,7 +18,8 @@ export function settle(sim, { sub = 1, tol = 2e-4, max = 20, patience = 8, watch
 }
 
 /* ---------- strip: stretch % at a load, then recovery % ----------
-   A 5 × 20 cm strip along warp or weft, pulled evenly across its ends to the card's load, read, let go, read again. */
+   A 5 × 20 cm strip along warp, weft or the bias, pulled evenly across its ends to the card's load, read, let go, read
+   again. */
 export function stripTest(material, { load, along = 'warp', h = 0.0075, spin = 0, width = 0.05, length = 0.2, watch = null } = {}) {
   const mesh = meshPiece({ outline: rectOutline(width, length), h, spin }), X = mesh.X;
   const cloth = buildCloth({ pieces: [{ mesh, material, grain: along === 'warp' ? 0 : along === 'weft' ? Math.PI / 2 : Math.PI / 4, place: (x, y) => [x - width / 2, y - length / 2, 0] }] });
@@ -67,7 +68,7 @@ export function flutter(cloth, seed, size = 1e-4) {
   for (let i = 0; i < cloth.n; i++) if (cloth.w[i]) { const a = Math.sin((i + 1) * 12.9898 + seed * 78.233) * 43758.5453; x[3 * i + 1] += (a - Math.floor(a) - 0.5) * 2 * size; }
   return x;
 }
-export function drapeTest(material, { sample = 0.3, disc = 0.18, h = 0.0075, spin = 0, seed = 1, sub = 1, iterations = 40, damping = 12, tol = 2e-4, max = 20, watch = null, specimen = null, ...rest } = {}) {
+export function drapeTest(material, { sample = 0.3, disc = 0.18, h = 0.0075, spin = 0, seed = 1, sub = 1, iterations = 20, damping = 12, tol = 2e-4, max = 20, watch = null, specimen = null, ...rest } = {}) {
   const { cloth } = specimen || drapeSpecimen(material, { sample, disc, h, spin });
   const sim = new CpuCloth(cloth, { damping, iterations, ...rest }); sim.reset(flutter(cloth, seed));
   const run = settle(sim, { sub, tol, max, watch, info: { test: 'drape', seed } });
