@@ -199,7 +199,8 @@ both solvers. The page refuses the GPU at 2 % disagreement. Faults planted on pu
 
 ## Limits
 
-- **The phone has not been measured,** and WebGPU has never run on a real GPU or in Safari.
+- **The phone has not been measured,** and WebGPU has never run on a real GPU or in Safari. It has run on software adapters
+  in two separate implementations, Chrome's and Firefox's (wgpu, through Deno), and both agree with JavaScript to 0.13 %.
 - **No self-collision.** Cloth passes through itself. Only a static body stops it.
 - **Some drape coefficients are out of reach** for a given bending length. The range is in `docs/fabric-card.md`. Cusick's
   1965 regression ([as quoted here](https://www.sciencedirect.com/topics/engineering/drapemeters), not checked against a
