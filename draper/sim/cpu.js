@@ -1,4 +1,4 @@
-/* draper-cpu.js — the cloth solver in plain JavaScript. The fallback where there is no WebGPU, and the reference the GPU
+/* draper/sim/cpu.js — the cloth solver in plain JavaScript. The fallback where there is no WebGPU, and the reference the GPU
    version is checked against. Pure: runs in Node, a worker and the page.
 
    METHOD. Each substep looks for the positions that minimise  ½|x − (p + h v)|² M / h² + energy(x),  the same step
@@ -12,7 +12,7 @@
    ONE SUBSTEP (h seconds), unknown δ = x − p
      (M (1 + c h) / h² + K) δ = M v / h + f(p)      c: air drag, K: stiffness at p, kept positive definite
      start from δ = h v, a few iterations; then x = p + δ, v = δ / h
-     preconditioner: each point's own 3 × 3 block, plus the patches (draper-model.js) solved exactly as shifting wholes
+     preconditioner: each point's own 3 × 3 block, plus the patches (model.js) solved exactly as shifting wholes
    CONTACT is part of the same system: a stiff spring out of the body at every point that would end up inside it. Which
    points those are is asked twice, before the first iteration and halfway through, so cloth that is snatched against a
    body in a single step still stops at it.

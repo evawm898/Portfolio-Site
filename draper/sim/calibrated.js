@@ -1,5 +1,5 @@
-/* draper-calibrated.js — the two example cards, tuned. Made by `node tools/draper/calibrate.mjs --write`; do not edit.
-   The gate (tools/draper/verify-draper.mjs) runs the tuner again and checks that it still lands here. */
+/* draper/sim/calibrated.js — the two example cards, tuned. Made by `node tools/draper/calibrate.mjs --write`; do not edit.
+   The gate (tools/draper/verify-sim.mjs) runs the tuner again and checks that it still lands here. */
 export const CALIBRATED = [
  {
   "name": "Stiff woven",

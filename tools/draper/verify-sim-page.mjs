@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-/* verify-draper-page.mjs — opens /draper in headless Chromium and uses it the way a hand would.
+/* verify-sim-page.mjs — opens /draper-sim in headless Chromium and uses it the way a hand would.
 
-     NODE_PATH=/opt/node22/lib/node_modules node tools/draper/verify-draper-page.mjs
+     NODE_PATH=/opt/node22/lib/node_modules node tools/draper/verify-sim-page.mjs
      … --only demo,tune          some of the visits
      … --negative-control        serves broken copies of the page's files and requires the visit that owns each to notice
 
@@ -14,7 +14,7 @@
      nogpu    a browser without WebGPU says so and runs on JavaScript; the weight and the other seam work; nothing
               overflows sideways at any width a folding phone has, and the canvas stays sharp
      nogl     a browser without WebGL says so and still gives the numbers
-   The solver itself has its own check, verify-draper.mjs. */
+   The solver itself has its own check, verify-sim.mjs. */
 import { createServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { existsSync, readFileSync } from 'node:fs';
@@ -68,23 +68,23 @@ const VISITS = {
 
 /* name, file, the text that is there, what replaces it, the visit that has to notice */
 const MUTANTS = [
-  ['gpu-stretch-is-off', 'draper-gpu.js', 'let Tu = ku * su / lu;', 'let Tu = 1.2 * ku * su / lu;', 'demo'],
-  ['ramp-upside-down', 'draper-view.js', "'#1b3537', '#1c6b6b', '#2fa3a3', '#86cdc6', '#f3fbf9'", "'#f3fbf9', '#86cdc6', '#2fa3a3', '#1c6b6b', '#1b3537'", 'demo'],
-  ['too-wide-for-a-phone', 'draper.css', '.dr__table { width: 100%;', '.dr__table { min-width: 34rem;', 'nogpu'],
-  ['tuning-goes-nowhere', 'draper.js', "state.materials[card.kind === 'knit' ? 1 : 0] = r.material;", '', 'tune'],
-  ['report-forgets-rows', 'draper.js', 'benchText(rows, about(say))', 'benchText(rows.slice(1), about(say))', 'bench'],
+  ['gpu-stretch-is-off', 'draper/sim/gpu.js', 'let Tu = ku * su / lu;', 'let Tu = 1.2 * ku * su / lu;', 'demo'],
+  ['ramp-upside-down', 'draper/sim/view.js', "'#1b3537', '#1c6b6b', '#2fa3a3', '#86cdc6', '#f3fbf9'", "'#f3fbf9', '#86cdc6', '#2fa3a3', '#1c6b6b', '#1b3537'", 'demo'],
+  ['too-wide-for-a-phone', 'draper-sim.css', '.dr__table { width: 100%;', '.dr__table { min-width: 34rem;', 'nogpu'],
+  ['tuning-goes-nowhere', 'draper-sim.js', "state.materials[card.kind === 'knit' ? 1 : 0] = r.material;", '', 'tune'],
+  ['report-forgets-rows', 'draper-sim.js', 'benchText(rows, about(say))', 'benchText(rows.slice(1), about(say))', 'bench'],
 ];
 
 const LAUNCH = {};
 const browser = (flags) => (LAUNCH[flags.join()] ??= chromium.launch({ args: flags }));
 async function visit(name, mutant = null) {
   const { flags, size, go } = VISITS[name], lines = [], ok = (good, text) => lines.push([!!good, text]), t0 = Date.now();
-  const server = createServer((q, r) => { let path = decodeURIComponent(q.url.split('?')[0]); if (path === '/draper') path = '/draper.html'; const file = HOME + path.slice(1); if (path.includes('..') || !existsSync(file)) { r.statusCode = 404; return r.end(); } r.setHeader('content-type', TYPES[file.split('.').pop()] ?? 'application/octet-stream'); let body = readFileSync(file); if (mutant && path === `/${mutant[1]}`) body = String(body).replace(mutant[2], () => mutant[3]); r.end(body); }).listen(0);
+  const server = createServer((q, r) => { let path = decodeURIComponent(q.url.split('?')[0]); if (path === '/draper-sim') path = '/draper-sim.html'; const file = HOME + path.slice(1); if (path.includes('..') || !existsSync(file)) { r.statusCode = 404; return r.end(); } r.setHeader('content-type', TYPES[file.split('.').pop()] ?? 'application/octet-stream'); let body = readFileSync(file); if (mutant && path === `/${mutant[1]}`) body = String(body).replace(mutant[2], () => mutant[3]); r.end(body); }).listen(0);
   await new Promise((y) => server.once('listening', y)); const ctx = await (await browser(flags)).newContext({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: 2 }), p = await ctx.newPage(), wrong = [];
   await ctx.route(/^https?:\/\/(?!localhost)/, (r) => r.abort());                                      // fonts and the like: not what is being checked
   p.on('pageerror', (e) => wrong.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && !/ERR_FAILED|net::/.test(m.text())) wrong.push(m.text().slice(0, 200)); });
   const until = (f, timeout = 90000) => p.waitForFunction(f, null, { timeout, polling: 150 });
-  try { await p.goto(`http://localhost:${server.address().port}/draper`); await until(() => window.draper); await go(p, ok, until, ctx); } catch (e) { ok(false, `stopped: ${e.message.split('\n')[0]}`); }
+  try { await p.goto(`http://localhost:${server.address().port}/draper-sim`); await until(() => window.draper); await go(p, ok, until, ctx); } catch (e) { ok(false, `stopped: ${e.message.split('\n')[0]}`); }
   ok(!wrong.length, wrong.length ? `errors on the page: ${wrong.slice(0, 3).join(' | ')}` : 'no errors on the page'); await ctx.close(); server.close(); return { lines, seconds: (Date.now() - t0) / 1000 };
 }
 

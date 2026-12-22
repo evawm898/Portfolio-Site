@@ -1,5 +1,5 @@
-/* draper-worker.js — runs a calibration off the main thread, and sends the cloth being tested back to be drawn. */
-import { calibrate, summary } from './draper-calibrate.js';
+/* draper/sim/worker.js — runs a calibration off the main thread, and sends the cloth being tested back to be drawn. */
+import { calibrate, summary } from './calibrate.js';
 
 let shown = null, last = 0;
 onmessage = ({ data: { card, h } }) => {

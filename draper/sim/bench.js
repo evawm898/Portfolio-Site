@@ -1,5 +1,5 @@
-/* draper-bench.js — times the solver. Pure: the page adds drawing, tools/draper/bench.mjs runs it without a screen. */
-import { benchScene, BENCH_EDGES } from './draper-scenes.js';
+/* draper/sim/bench.js — times the solver. Pure: the page adds drawing, tools/draper/bench.mjs runs it without a screen. */
+import { benchScene, BENCH_EDGES } from './scenes.js';
 
 export const BENCH = { substeps: 2, iterations: 10, damping: 4, warm: 8, frames: 40, enough: 20 };
 const median = (v) => { const s = v.slice().sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };

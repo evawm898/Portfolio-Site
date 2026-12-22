@@ -1,8 +1,8 @@
-/* draper-scenes.js — the mixed-material demo and the benchmark cloth. Pure: no DOM. Units: metres. */
-import { meshPiece, rectOutline } from './draper-mesh.js';
-import { buildCloth } from './draper-model.js';
-import { buildCollider, cylinderMesh } from './draper-collider.js';
-import { strainOf, tensionOf } from './draper-cpu.js';
+/* draper/sim/scenes.js — the mixed-material demo and the benchmark cloth. Pure: no DOM. Units: metres. */
+import { meshPiece, rectOutline } from './mesh.js';
+import { buildCloth } from './model.js';
+import { buildCollider, cylinderMesh } from './collider.js';
+import { strainOf, tensionOf } from './cpu.js';
 
 const run = (mesh, side, back = false) => { const ids = mesh.sides[side].slice(); return back ? ids.reverse() : ids; };
 

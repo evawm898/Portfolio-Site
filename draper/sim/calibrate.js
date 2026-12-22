@@ -1,4 +1,4 @@
-/* draper-calibrate.js — finds the material numbers that make the simulated lab tests read what the fabric card says.
+/* draper/sim/calibrate.js — finds the material numbers that make the simulated lab tests read what the fabric card says.
 
    Pure and synchronous: runs in Node and in the page's worker. One material number is tuned against one card number, in
    the order in which they stop affecting each other:
@@ -7,9 +7,9 @@
      drape coefficient      drape circle → twist, how stiffly the cloth bends on the bias
    Then everything is measured again from scratch with the finished material, the drape on placements the tuner never saw,
    and that second reading is what is reported. */
-import { readCard, firstGuess, SHEAR } from './draper-card.js';
-import { stripTest, cantileverTest, drapeTest, drapeSpecimen } from './draper-tests.js';
-import { applyMaterials } from './draper-model.js';
+import { readCard, firstGuess, SHEAR } from './card.js';
+import { stripTest, cantileverTest, drapeTest, drapeSpecimen } from './tests.js';
+import { applyMaterials } from './model.js';
 
 /* How close is close enough: the bars in tools/draper/SIM-PLAN.md. The tuner aims five to ten times closer. */
 export const BARS = { stretch: { within: 2, of: 'card' }, recovery: { within: 1, of: 'points' }, bending: { within: 2, of: 'card' }, drape: { within: 2, of: 'points' } };

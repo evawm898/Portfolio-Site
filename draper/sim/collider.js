@@ -1,4 +1,4 @@
-/* draper-collider.js — the body the cloth falls on: any closed triangle mesh, turned once into a field of distances.
+/* draper/sim/collider.js — the body the cloth falls on: any closed triangle mesh, turned once into a field of distances.
 
    Pure: no DOM. Units: metres. Both solvers read the same field, so they touch the same body.
 

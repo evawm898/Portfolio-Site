@@ -3,11 +3,11 @@
      node tools/draper/bench.mjs                      in Node (V8, Chrome's engine)
      cd tools/draper && jsc -m bench.mjs              in JavaScriptCore, Safari's engine, where that shell is installed
 
-   This is the machine it runs on, not a phone. For a phone, open /draper on it and press Run benchmark: that times both
+   This is the machine it runs on, not a phone. For a phone, open /draper-sim on it and press Run benchmark: that times both
    solvers and the drawing, and gives a report to copy. */
-import { runBench, benchText, finest, NAMES } from '../../draper-bench.js';
-import { CpuCloth } from '../../draper-cpu.js';
-import { CALIBRATED } from '../../draper-calibrated.js';
+import { runBench, benchText, finest, NAMES } from '../../draper/sim/bench.js';
+import { CpuCloth } from '../../draper/sim/cpu.js';
+import { CALIBRATED } from '../../draper/sim/calibrated.js';
 
 const say = typeof console !== 'undefined' && console.log ? (t) => console.log(t) : (t) => print(t);
 const engine = typeof process !== 'undefined' ? `Node ${process.version}, V8 ${process.versions.v8}, ${process.arch}` : 'JavaScriptCore shell';

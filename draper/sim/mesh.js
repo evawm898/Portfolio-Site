@@ -1,4 +1,4 @@
-/* draper-mesh.js — flat pattern pieces into triangles.
+/* draper/sim/mesh.js — flat pattern pieces into triangles.
 
    Pure: no DOM, no randomness, runs in Node, a worker and the page. Units are metres.
 

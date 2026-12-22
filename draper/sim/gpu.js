@@ -1,4 +1,4 @@
-/* draper-gpu.js — the cloth solver on WebGPU. The same steps as draper-cpu.js, written for many points at once.
+/* draper/sim/gpu.js — the cloth solver on WebGPU. The same steps as cpu.js, written for many points at once.
 
    What differs, and why it does not change where the cloth comes to rest:
      - 32-bit numbers instead of 64-bit
@@ -9,10 +9,10 @@
    Not here: recovery (the permanent set of a stretch), which only the strip test needs, and moving held points.
 
    checkGpu() runs a small cloth both ways and compares. The page calls it before trusting a device it has never met. */
-import { CpuCloth, CONTACT, FASTEST, FR, Patches, threads, strainOf, tensionOf } from './draper-cpu.js';
-import { meshPiece, rectOutline } from './draper-mesh.js';
-import { buildCloth } from './draper-model.js';
-import { buildCollider, cylinderMesh } from './draper-collider.js';
+import { CpuCloth, CONTACT, FASTEST, FR, Patches, threads, strainOf, tensionOf } from './cpu.js';
+import { meshPiece, rectOutline } from './mesh.js';
+import { buildCloth } from './model.js';
+import { buildCollider, cylinderMesh } from './collider.js';
 
 const GROUP = 64, MAX_ROUND = 16;             // points per workgroup; most neighbours a point may share an edge with
 let shared = null;
@@ -171,7 +171,7 @@ struct Settings { gravity: vec3f, h: f32, ih: f32, drag: f32, K: f32, give: f32,
 @group(0) @binding(7) var<storage, read> C: array<f32>;
 var<workgroup> part: array<vec2f, ${GROUP}>;
 
-/* distance to the body and the way out of it: draper-collider.js, distance() */
+/* distance to the body and the way out of it: collider.js, distance() */
 fn bodyAt(p: vec3f) -> vec4f {
   let none = vec4f(0.0, 0.0, 0.0, 1e9); if (U.body == 0.0) { return none; }
   let g = (p - U.origin) * U.icell; let c = floor(g); if (any(c < vec3f(0.0)) || any(c >= vec3f(U.dims) - 1.0)) { return none; }
@@ -180,7 +180,7 @@ fn bodyAt(p: vec3f) -> vec4f {
   return vec4f(m.xyz / max(length(m.xyz), 1e-6), m.w - U.skin);
 }
 
-/* contact, friction and each point's own block, inverted: choose(), contacts() and invert() of draper-cpu.js */
+/* contact, friction and each point's own block, inverted: choose(), contacts() and invert() of cpu.js */
 fn contact(i: u32, solved: bool) {
   var dx = V[DX + i].xyz; let nd = V[NRM + i]; let nrm = nd.xyz; let d = nd.w; let end = d + dot(nrm, dx); let was = V[B + i].w;
   var kt = 0.0; let left = V[R + i]; var press = left.w; var b = V[B + i].xyz; var d0 = V[A0 + i]; var d1 = V[A1 + i].xy; let x = V[X + i].xyz; var grip = V[GRIP + i];
@@ -198,7 +198,7 @@ fn contact(i: u32, solved: bool) {
   V[M0 + i] = vec4f(A, Bb, Cc, d0.x * d1.y - d0.z * d0.z) * k; V[M1 + i] = vec4f(d0.y * d0.z - d0.x * d1.x, d0.x * d0.w - d0.y * d0.y, 0.0, 0.0) * k;
 }
 
-/* forces and stiffness at p: linear() and triangles() of draper-cpu.js, gathered point by point */
+/* forces and stiffness at p: linear() and triangles() of cpu.js, gathered point by point */
 @compute @workgroup_size(${GROUP}) fn assemble(@builtin(global_invocation_id) id: vec3u) {
   let i = id.x; if (i >= U.n) { return; }
   let xi = V[X + i]; let vel = V[VEL + i]; let m = vel.w; let md = m * U.drag * U.ih * U.ih;

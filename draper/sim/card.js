@@ -1,4 +1,4 @@
-/* draper-card.js — the fabric card: what is measured on a real cloth, and what the solver first makes of it.
+/* draper/sim/card.js — the fabric card: what is measured on a real cloth, and what the solver first makes of it.
    docs/fabric-card.md defines every field and how to measure it. Pure: no DOM. */
 
 export const CARD_FORMAT = 'em-fabric-card', CARD_VERSION = 1;

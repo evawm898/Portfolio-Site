@@ -1,6 +1,6 @@
 # Draper: cloth simulation spike
 
-**Page:** `/draper` (noindex, unlinked). **Branch:** `claude/admiring-fermi-hhnc4a`. **Started:** Dec 22, 2026.
+**Page:** `/draper-sim` (noindex, unlinked). **Branch:** `claude/admiring-fermi-hhnc4a`. **Started:** Dec 22, 2026.
 
 **Goal:** prove that a cloth engine for a personal pattern-and-drape tool can (a) take numbers measured on a real fabric
 and reproduce them, and (b) run at a usable speed on an iPhone Duo in Safari. A spike: feasibility and calibration, not UI.
@@ -58,7 +58,7 @@ These are not to be moved to fit a result. If one is missed, the result says so.
 | D2 | Woven 0.16 % and 0.17 % longer than cut | met |
 | B1 | | **not measured** |
 
-`node tools/draper/verify-draper.mjs` runs all of these again in half a minute.
+`node tools/draper/verify-sim.mjs` runs all of these again in half a minute.
 
 ### Calibration
 
@@ -108,7 +108,7 @@ same load, so the map shows who stretches. Sewn side by side they share the load
 So the plain-JavaScript fallback alone clears 20 fps at the useful resolution on this machine. WebGPU has only run on a
 software adapter here, which checks its answers and says nothing about its speed.
 
-**Phone:** open `/draper`, press Run benchmark, then Copy report. Results go here.
+**Phone:** open `/draper-sim`, press Run benchmark, then Copy report. Results go here.
 
 | Device | Solver | Vertices | fps |
 |---|---|---|---|
@@ -136,7 +136,7 @@ than on the material. A 50 cm strip that should stretch **1.10 %** under the car
 The solver now minimises the same thing XPBD does each substep (positions, inertia and material energy) but across the
 whole cloth at once, with a few conjugate-gradient iterations that start from the cloth's real forces. At rest those forces
 balance and there is nothing left to solve, so the resting shape is the material's own whatever the number of iterations.
-That is what makes calibration possible. The header of `draper-cpu.js` has the equations.
+That is what makes calibration possible. The header of `draper/sim/cpu.js` has the equations.
 
 **Patches.** Ten iterations carry a correction ten vertices far, so on their own they make a stiff sheet fall in slow
 motion. Up to 40 patches, each able to shift as one, are solved exactly beside them:
@@ -201,18 +201,30 @@ both solvers. The page refuses the GPU at 2 % disagreement. Faults planted on pu
 - **Recovery** is modelled in the strip test only, not in the demo or on the GPU.
 - **A seam has no stretch or stiffness of its own.**
 
+## Joining the pattern core
+
+The pattern tool at `/draper` (`tools/draper/PLAN.md`) was built in a parallel session, so this spike moved to a page of its
+own and shares nothing with it yet. To drape its patterns, something has to turn `docs/draper-format.md` into what
+`buildCloth` takes:
+
+- pieces are in centimetres with y down; the engine wants metres, y along the warp, corners counter-clockwise
+- edges are Bézier curves, to be sampled at the mesh edge length, with the same number of points on both sides of a seam
+- a seam side is a list of runs over several pieces; here a seam joins one side of one piece to one side of another
+- darts have to be cut and sewn shut, and pieces on a fold or cut as mirrored pairs need their other half
+- the pieces need a starting place round the body
+
 ## Where things are
 
 | | |
 |---|---|
-| `draper-cpu.js`, `draper-gpu.js` | the two solvers |
-| `draper-model.js`, `draper-mesh.js`, `draper-collider.js` | cloth from pieces and seams, outlines to triangles, the body |
-| `draper-card.js`, `draper-tests.js`, `draper-calibrate.js`, `draper-calibrated.js` | the card, the virtual lab tests, the tuner, its stored results |
-| `draper-scenes.js`, `draper-bench.js`, `draper-view.js`, `draper-worker.js`, `draper.html/.css/.js` | the page |
+| `draper/sim/cpu.js`, `draper/sim/gpu.js` | the two solvers |
+| `draper/sim/model.js`, `draper/sim/mesh.js`, `draper/sim/collider.js` | cloth from pieces and seams, outlines to triangles, the body |
+| `draper/sim/card.js`, `draper/sim/tests.js`, `draper/sim/calibrate.js`, `draper/sim/calibrated.js` | the card, the virtual lab tests, the tuner, its stored results |
+| `draper/sim/scenes.js`, `draper/sim/bench.js`, `draper/sim/view.js`, `draper/sim/worker.js`, `draper-sim.html/.css/.js` | the page |
 | `tools/draper/calibrate.mjs` | tune a card from the command line |
 | `tools/draper/bench.mjs` | the solver's speed without a screen |
-| `tools/draper/verify-draper.mjs` | the bars; `--negative-control` breaks the solver 17 ways and wants each one noticed |
-| `tools/draper/verify-draper-page.mjs` | the page in Chromium, WebGPU included; `--negative-control` breaks it 5 ways |
+| `tools/draper/verify-sim.mjs` | the bars; `--negative-control` breaks the solver 17 ways and wants each one noticed |
+| `tools/draper/verify-sim-page.mjs` | the page in Chromium, WebGPU included; `--negative-control` breaks it 5 ways |
 
 None of it runs in CI.
 
@@ -231,4 +243,5 @@ Sources: [drape coefficient](https://eprints.whiterose.ac.uk/id/eprint/82935/1/F
   mass. Fixed in both solvers.
 - **Dec 22** The GPU self-check turned out blind to weft, shear and friction. Rebuilding it showed that sliding cloth stopped
   too soon; the friction pressure was changed in both solvers.
+- **Dec 22** Moved from `/draper` to `/draper-sim`: the pattern core had taken that page.
 - **Next** Benchmark on the iPhone Duo.

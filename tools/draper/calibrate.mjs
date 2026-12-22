@@ -4,15 +4,15 @@
      node tools/draper/calibrate.mjs                       both example cards at the demo's mesh
      node tools/draper/calibrate.mjs --h 0.0075            … at another mesh edge, metres
      node tools/draper/calibrate.mjs --card my-cloth.json  one card of your own
-     node tools/draper/calibrate.mjs --write               also store the example cards' result in draper-calibrated.js
+     node tools/draper/calibrate.mjs --write               also store the example cards' result in draper/sim/calibrated.js
 
    Needs nothing but Node. Each card runs on its own thread. */
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { calibrate, summary } from '../../draper-calibrate.js';
-import { CARDS } from '../../draper-card.js';
-import { DEMO } from '../../draper-scenes.js';
+import { calibrate, summary } from '../../draper/sim/calibrate.js';
+import { CARDS } from '../../draper/sim/card.js';
+import { DEMO } from '../../draper/sim/scenes.js';
 
 export function table(r) {
   const out = [`${r.name}, mesh edge ${+(r.h * 1000).toFixed(2)} mm: ${r.converged ? 'converged' : 'NOT CONVERGED'} after ${r.trials} trials${r.outOfReach && !r.converged ? `; ${r.outOfReach.toFixed(1)} points is as near as this model gets to the drape coefficient at these bending lengths` : ''}`];
@@ -27,8 +27,8 @@ else if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (const r of results) console.log(table(r) + '\n');
   console.log(`${((Date.now() - t0) / 1000).toFixed(0)} s`);
   if (process.argv.includes('--write') && cards === CARDS) {
-    const text = `/* draper-calibrated.js — the two example cards, tuned. Made by \`node tools/draper/calibrate.mjs --write\`; do not edit.\n   The gate (tools/draper/verify-draper.mjs) runs the tuner again and checks that it still lands here. */\nexport const CALIBRATED = ${JSON.stringify(results, null, 1)};\n`;
-    writeFileSync(new URL('../../draper-calibrated.js', import.meta.url), text); console.log('wrote draper-calibrated.js');
+    const text = `/* draper/sim/calibrated.js — the two example cards, tuned. Made by \`node tools/draper/calibrate.mjs --write\`; do not edit.\n   The gate (tools/draper/verify-sim.mjs) runs the tuner again and checks that it still lands here. */\nexport const CALIBRATED = ${JSON.stringify(results, null, 1)};\n`;
+    writeFileSync(new URL('../../draper/sim/calibrated.js', import.meta.url), text); console.log('wrote draper/sim/calibrated.js');
   }
   process.exitCode = results.every((r) => r.converged) ? 0 : 1;
 }

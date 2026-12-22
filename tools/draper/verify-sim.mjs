@@ -1,14 +1,14 @@
 #!/usr/bin/env node
-/* verify-draper.mjs — runs the bars of tools/draper/SIM-PLAN.md again, on the tree as it is.
+/* verify-sim.mjs — runs the bars of tools/draper/SIM-PLAN.md again, on the tree as it is.
 
-     node tools/draper/verify-draper.mjs                      everything
-     node tools/draper/verify-draper.mjs --only P4,D          some of it
-     node tools/draper/verify-draper.mjs --negative-control   breaks a copy of the solver in one place at a time and
+     node tools/draper/verify-sim.mjs                      everything
+     node tools/draper/verify-sim.mjs --only P4,D          some of it
+     node tools/draper/verify-sim.mjs --negative-control   breaks a copy of the solver in one place at a time and
                                                               requires the check that owns that place to notice
      … --mutant loose-seam,soft-wall                          some of those
 
    Needs nothing but Node; the checks run side by side, one thread each. The page, WebGPU and the drawing have their own
-   check, verify-draper-page.mjs.
+   check, verify-sim-page.mjs.
 
    Where each expected number comes from: a formula written out here, or the fabric card. Never the solver. */
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
@@ -17,9 +17,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { availableParallelism, tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-const HOME = fileURLToPath(new URL('../../', import.meta.url)), H = 0.01, LOAD = 98.1;      // the demo's mesh edge, and 500 g on 5 cm: the load on both example cards
-const FILES = readdirSync(HOME).filter((f) => /^draper-.*\.js$/.test(f)), PURE = ['card', 'mesh', 'model', 'collider', 'cpu', 'tests', 'calibrate', 'calibrated', 'scenes'];
-async function modules(root) { const M = {}; for (const f of PURE) Object.assign(M, await import(pathToFileURL(join(root, `draper-${f}.js`)).href)); return M; }
+const HOME = fileURLToPath(new URL('../../draper/sim/', import.meta.url)), H = 0.01, LOAD = 98.1;      // the demo's mesh edge, and 500 g on 5 cm: the load on both example cards
+const FILES = readdirSync(HOME).filter((f) => f.endsWith('.js')), PURE = ['card', 'mesh', 'model', 'collider', 'cpu', 'tests', 'calibrate', 'calibrated', 'scenes'];
+async function modules(root) { const M = {}; for (const f of PURE) Object.assign(M, await import(pathToFileURL(join(root, `${f}.js`)).href)); return M; }
 
 /* ---------- helpers ---------- */
 const near = (name, got, want, pct, unit = '') => [Math.abs(got / want - 1) * 100 <= pct, `${name}: ${got.toFixed(3)}${unit}, should be ${want.toFixed(3)}${unit} (${signed((got / want - 1) * 100, 2)} %, bar ${pct} %)`];
@@ -185,8 +185,8 @@ const MUTANTS = [
 
 /* ---------- running ---------- */
 function copy(mutant) {
-  const dir = mkdtempSync(join(tmpdir(), 'draper-')); writeFileSync(join(dir, 'package.json'), '{"type":"module"}');
-  for (const f of FILES) { let s = readFileSync(join(HOME, f), 'utf8'); if (mutant && f === `draper-${mutant[1]}.js`) s = s.replace(mutant[2], () => mutant[3]) ; writeFileSync(join(dir, f), s); }
+  const dir = mkdtempSync(join(tmpdir(), 'draper-sim-')); writeFileSync(join(dir, 'package.json'), '{"type":"module"}');
+  for (const f of FILES) { let s = readFileSync(join(HOME, f), 'utf8'); if (mutant && f === `${mutant[1]}.js`) s = s.replace(mutant[2], () => mutant[3]) ; writeFileSync(join(dir, f), s); }
   return dir;
 }
 const thread = (root, id) => new Promise((yes) => { const t0 = Date.now(), w = new Worker(fileURLToPath(import.meta.url), { workerData: { draperGate: true, root, id } }); w.once('message', (lines) => yes({ lines, seconds: (Date.now() - t0) / 1000 })); w.once('error', (e) => yes({ lines: [[false, `stopped: ${e.message}`]], seconds: (Date.now() - t0) / 1000 })); });
@@ -199,7 +199,7 @@ else if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     if (process.argv.includes('--negative-control') || arg('--mutant')) {
       const chosen = MUTANTS.filter((m) => !arg('--mutant') || arg('--mutant').includes(m[0]));
-      for (const m of MUTANTS) { const n = readFileSync(join(HOME, `draper-${m[1]}.js`), 'utf8').split(m[2]).length - 1; if (n !== 1) { bad++; console.log(`✕ ${m[0]}: the line it changes is there ${n} times, not once`); } }
+      for (const m of MUTANTS) { const n = readFileSync(join(HOME, `${m[1]}.js`), 'utf8').split(m[2]).length - 1; if (n !== 1) { bad++; console.log(`✕ ${m[0]}: the line it changes is there ${n} times, not once`); } }
       const jobs = chosen.flatMap((m) => { const root = copy(m); dirs.push(root); return m[4].map((id) => ({ m, root, id })); }).sort((a, b) => order(a.id, b.id));
       if (!bad) await pool(jobs, (j) => thread(j.root, j.id), (j, r) => {
         const red = r.lines.filter((l) => !l[0]), crash = red.find((l) => l[1].startsWith('stopped:')), ok = red.length && !crash;      // a copy that cannot run proves nothing about the check

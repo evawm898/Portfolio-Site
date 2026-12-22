@@ -1,7 +1,7 @@
 # Fabric card
 
 A fabric card is what you measure on a real cloth and what the draper reads. One JSON file per fabric. The simulator is
-tuned until its own versions of these tests give the numbers on the card (`draper-calibrate.js`), so a card has to hold
+tuned until its own versions of these tests give the numbers on the card (`draper/sim/calibrate.js`), so a card has to hold
 test results, not guesses at stiffness.
 
 You need a strip cutter or rotary blade, a scale, a ruler, a few weights, and a printed 41.5° slope. No lab machine.
@@ -146,7 +146,7 @@ size, tune again (`node tools/draper/calibrate.mjs --h 0.0075`). The knit below,
 
 ## The two example cards
 
-Both are invented, written before the calibration was ever run and not changed since. They are in `draper-card.js`.
+Both are invented, written before the calibration was ever run and not changed since. They are in `draper/sim/card.js`.
 
 | | Stiff woven | Soft knit |
 |---|---|---|

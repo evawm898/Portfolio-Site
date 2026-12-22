@@ -1,4 +1,4 @@
-/* Draper — Workshop spike. Loads after tokens.css and styles.css; the page colours and type are theirs. */
+/* Draper cloth engine, a spike. Loads after tokens.css and styles.css; the page colours and type are theirs. */
 
 .dr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 25rem); grid-template-rows: auto 1fr; border-top: 1px solid var(--color-line); }
 .dr__head { grid-area: 1 / 2; padding: 1.6rem 1.5rem 1.5rem; border-left: 1px solid var(--color-line); border-bottom: 1px solid var(--color-line); }

@@ -1,12 +1,12 @@
-/* draper.js — the page: the mixed-material demo, calibration to a card, and the benchmark. The simulation itself is in
-   draper-cpu.js and draper-gpu.js; everything it needs to know about cloth is in draper-model.js. */
-import { CARDS, readCard } from './draper-card.js';
-import { CALIBRATED } from './draper-calibrated.js';
-import { mixedDemo, DEMO } from './draper-scenes.js';
-import { CpuCloth, strainOf, tensionOf } from './draper-cpu.js';
-import { GpuCloth, checkGpu, gpuDevice } from './draper-gpu.js';
-import { ClothView, rampCss, hasWebGL } from './draper-view.js';
-import { runBench, benchText, finest, NAMES, BENCH } from './draper-bench.js';
+/* draper-sim.js — the page: the mixed-material demo, calibration to a card, and the benchmark. The simulation itself is in
+   draper/sim/cpu.js and draper/sim/gpu.js; everything it needs to know about cloth is in draper/sim/model.js. */
+import { CARDS, readCard } from './draper/sim/card.js';
+import { CALIBRATED } from './draper/sim/calibrated.js';
+import { mixedDemo, DEMO } from './draper/sim/scenes.js';
+import { CpuCloth, strainOf, tensionOf } from './draper/sim/cpu.js';
+import { GpuCloth, checkGpu, gpuDevice } from './draper/sim/gpu.js';
+import { ClothView, rampCss, hasWebGL } from './draper/sim/view.js';
+import { runBench, benchText, finest, NAMES, BENCH } from './draper/sim/bench.js';
 
 const $ = (id) => document.getElementById(id), pick = (name) => [...document.querySelectorAll(`[data-${name}]`)];
 const press = (name, value) => { for (const b of pick(name)) b.setAttribute('aria-pressed', String(b.dataset[name] === value)); };
@@ -103,7 +103,7 @@ function calibrateNow() {
   if (worker) { worker.terminate(); worker = null; $('calibrate').textContent = 'Calibrate'; $('calNote').textContent = 'Stopped.'; return startDemo(); }
   let card; try { card = $('card').value === 'own' ? JSON.parse($('own').value) : CARDS[+$('card').value]; readCard(card); } catch (e) { $('calNote').textContent = `! ${e.message}`; return; }
   run++; state.mode = 'calibrate'; $('scale').classList.add('is-off'); $('calibrate').textContent = 'Stop'; const t0 = performance.now(); let framed = '', trials = 0;
-  worker = new Worker(new URL('./draper-worker.js', import.meta.url), { type: 'module' });
+  worker = new Worker(new URL('./draper/sim/worker.js', import.meta.url), { type: 'module' });
   worker.onmessage = ({ data }) => {
     if (data.type === 'specimen') { framed = ''; view?.set({ spots: data.spots, point: data.point, index: data.faces, pieceOf: () => (card.kind === 'knit' ? 1 : 0) }); }
     else if (data.type === 'frame') { if (!view) return; view.move(data.x); if (framed !== data.info.test) { framed = data.info.test; view.look(...(framed === 'drape' ? [[0, -0.035, 0], 0.15, [0.35, 1, 0.75]] : framed === 'strip' ? [[0, 0, 0], 0.15, [0, 0, 1]] : [[0, -0.02, 0.02], 0.06, [1, 0.25, 0.2]])); } view.draw(); $('status').textContent = `${SAY[data.info.test]}${data.info.along ? `, ${data.info.along}` : ''}${data.info.seed ? `, placement ${data.info.seed}` : ''}`; }

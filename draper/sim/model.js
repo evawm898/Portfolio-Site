@@ -1,4 +1,4 @@
-/* draper-model.js — cut pieces, sewn and given materials, as the flat arrays both solvers run on.
+/* draper/sim/model.js — cut pieces, sewn and given materials, as the flat arrays both solvers run on.
 
    Pure: no DOM. Units: metres, kilograms, newtons, seconds.
 

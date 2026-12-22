@@ -1,4 +1,4 @@
-/* draper-view.js — draws the cloth. three.js, one canvas, redrawn only when something moved. */
+/* draper/sim/view.js — draws the cloth. three.js, one canvas, redrawn only when something moved. */
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
