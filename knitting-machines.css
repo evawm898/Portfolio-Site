@@ -553,7 +553,11 @@ html { scroll-padding-top: calc(3.5rem + env(safe-area-inset-top)); }
 .km-an__h b { color: var(--ink); font-weight: 500; margin-right: 0.5em; }
 .km-an__grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 0.5rem; align-items: stretch; }
 .km-an__grid--one { grid-template-columns: minmax(0, 1fr); }
-.km-3d--main { aspect-ratio: 4 / 3; }
+/* (tall: needles that reach the other bed; low: a row that needs little height) */
+.km-3d--main { aspect-ratio: 10 / 7; }
+.km-3d--tall { aspect-ratio: 5 / 4; }
+.km-3d--four { aspect-ratio: 8 / 7; }
+.km-3d--low { aspect-ratio: 9 / 5; }
 .km-3d--side { aspect-ratio: auto; }
 /* (a view's title has a strip of its own above the drawing) */
 .km-an .km-3d canvas, .km-an .km-3d .km3-labels { inset: 26px 0 0; height: calc(100% - 26px); }
@@ -607,7 +611,7 @@ html { scroll-padding-top: calc(3.5rem + env(safe-area-inset-top)); }
   .km-3d--side { aspect-ratio: 4 / 3; order: 3; }
   .km-an__say { min-height: 6.8em; margin-top: 0.4rem; }
 }
-@media (max-width: 600px) { .km-an .km-3d--main, .km-an .km-3d--side { aspect-ratio: 8 / 7; } }
+@media (max-width: 600px) { .km-an .km-3d--main { aspect-ratio: 4 / 3; } .km-an .km-3d--tall { aspect-ratio: 9 / 8; } .km-an .km-3d--four { aspect-ratio: 13 / 12; } .km-an .km-3d--low { aspect-ratio: 3 / 2; } .km-an .km-3d--side { aspect-ratio: 14 / 15; } }
 .km-an__pick { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 0.6rem; }
 .km-an__steps[hidden] { display: none !important; }
 /* Animation 8: every bed as a row, the sweater so far */
@@ -634,6 +638,6 @@ html { scroll-padding-top: calc(3.5rem + env(safe-area-inset-top)); }
 .km-an__grid--pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .km-an .km-3d--pair { aspect-ratio: 1; }
 .km-an__grid--pair > .km-an__say { grid-column: 1 / -1; margin: 0.6rem 0 0; min-height: 5.1em; max-width: 52rem; }
-@media (max-width: 700px) { .km-an__grid--pair { grid-template-columns: minmax(0, 1fr); } .km-an .km-3d--pair { aspect-ratio: 6 / 5; } }
+@media (max-width: 700px) { .km-an__grid--pair { grid-template-columns: minmax(0, 1fr); } }
 /* one drawing with its caption below it, at every width */
 .km-an .km-an__grid--one > .km-an__say { grid-column: 1; margin: 0.6rem 0 0; min-height: 3.4em; max-width: 52rem; }

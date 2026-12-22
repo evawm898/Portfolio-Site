@@ -483,7 +483,7 @@
       T.forEach((a, i) => {
         const off = Math.max(box.left - a.l, a.r - box.right, box.top - a.t, a.b - box.bottom); if (off > 0.5) push('label cut', a.s, '', off);
         for (const b of T.slice(i + 1)) { const c = cross(a, b); if (c > 0.5) push('label on label', a.s, b.s, c); }
-        const x = Math.max(0, Math.floor((a.l - hb.left) * k)), y = Math.max(0, Math.floor((a.t - hb.top) * k)), w = Math.min(v.canvas.width - x, Math.ceil((a.r - a.l) * k)), h = Math.min(v.canvas.height - y, Math.ceil((a.b - a.t) * k));
+        const x = Math.max(0, Math.floor((a.l - hb.left) * k)), y = Math.max(0, Math.floor((a.t - hb.top) * k)), w = Math.min(v.canvas.width, Math.ceil((a.r - hb.left) * k)) - x, h = Math.min(v.canvas.height, Math.ceil((a.b - hb.top) * k)) - y;      // (a title stands above the canvas, not on it)
         if (w < 1 || h < 1) return;
         const D = ctx.getImageData(x, y, w, h).data; let n = 0; for (let q = 0; q < D.length; q += 4) if (D[q + 3] > 8 && Math.max(Math.abs(D[q] - G[0]), Math.abs(D[q + 1] - G[1]), Math.abs(D[q + 2] - G[2])) > 14) n++;
         const f = n / (D.length / 4); if (f > 0.01) push('label on part', a.s, '', f);

@@ -45,10 +45,11 @@ export function webglOK() {
 export async function ready() { if (!webglOK() && !SOFT) SOFT = await import('./knitting-machines-soft.js'); return SOFT ? 'soft' : 'webgl'; }
 export const ground = () => getComputedStyle(document.documentElement).getPropertyValue('--color-ground').trim() || '#060707';
 
-// host: an element, given a <canvas> and an <svg>. o.at: the point looked at; o.v: how far down the view it sits (0 top, 1
-// bottom); o.wide: the mm across that fill the view's width; o.tall: at least this many mm from top to bottom; o.az, o.el:
-// where it is seen from, in degrees (0, 0: straight on, from the operator's side; 90: from the right); clip: planes that
-// cut it open; before, after: run round every drawing (to hide what this view does not show)
+// host: an element, given a <canvas> and an <svg>. o.at: the point looked at; o.az, o.el: where it is seen from, in degrees (0, 0: straight on,
+// from the operator's side; 90: from the right). o.box: what has to be in the picture, in mm right of and above that point: [left, right, bottom,
+// top]; o.pad(v): the room its labels need round that, in pixels: [left, right, top, bottom]; o.fit 'x': the box takes up the view's whole width,
+// whatever its height (a view that lines up with a loop map); o.low: how far down the drawing goes on, for a view with height to spare. clip: planes
+// that cut it open; before, after: run round every drawing (to hide what this view does not show)
 export function makeView(host, o = {}) {
   if (!host.querySelector('canvas')) host.insertAdjacentHTML('afterbegin', '<canvas></canvas><svg class="km3-labels" aria-hidden="true"></svg>');
   const canvas = host.querySelector('canvas'), svg = host.querySelector('svg'), ctx = canvas.getContext('2d'), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 600);
@@ -57,7 +58,8 @@ export function makeView(host, o = {}) {
     const az = (o.az || 0) * D2R, el = (o.el || 0) * D2R, t = V(...o.at); cam.position.set(t.x + 200 * Math.sin(az) * Math.cos(el), t.y + 200 * Math.sin(el), t.z + 200 * Math.cos(az) * Math.cos(el)); cam.up.set(0, 1, 0); cam.lookAt(t); cam.zoom = 1; v.turned = false;
   };
   v.frame = () => {
-    const a = v.cw / v.ch, hw = Math.max(o.wide / 2, (o.tall || 0) / 2 * a), hh = hw / a, c = o.v ?? 0.5; cam.left = -hw; cam.right = hw; cam.top = hh * 2 * c; cam.bottom = -hh * 2 * (1 - c); cam.updateProjectionMatrix();
+    const [x0, x1, y0, y1] = o.box, [l, r, t, b] = o.pad ? o.pad(v) : [0, 0, 0, 0], kx = (v.cw - l - r) / (x1 - x0), k = o.fit === 'x' ? kx : Math.min(kx, (v.ch - t - b) / (y1 - y0)), w = v.cw / k, h = v.ch / k, more = h - (y1 - y0) - (t + b) / k, down = clamp(more, 0, y0 - (o.low ?? y0));
+    cam.left = x0 - l / k - (w - (x1 - x0) - (l + r) / k) / 2; cam.right = cam.left + w; cam.top = y1 + t / k + (more - down) / 2; cam.bottom = cam.top - h; cam.updateProjectionMatrix();
   };
   v.resize = () => {
     const r = canvas.getBoundingClientRect(); if (!r.width || !r.height) return; const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -76,27 +78,31 @@ export function makeView(host, o = {}) {
   v.px = p => { if (!v.w) v.resize(); cam.updateMatrixWorld(); const q = (p.isVector3 ? p.clone() : V(...p)).project(cam); return [(q.x + 1) / 2 * v.cw, (1 - q.y) / 2 * v.ch]; };
   const LAB = {}, NSV = 'http://www.w3.org/2000/svg';
   // a label in the empty strip above or below the drawing, over the thing it names, with a line to it.
-  // side: -1 the strip above, 1 the one below, 'l' and 'r' the empty margins left and right of it; line: false for only
-  // the words
+  // side: -1 the strip above, 1 the one below, 'l' and 'r' the empty margins left and right of it, or the point of the scene the words are
+  // centred on; line: false for only the words. A \n in the text starts a second line
   v.lab = (id, text, p, side = 1, show = true, cls = '', line = true) => {
     let L = LAB[id]; if (!L) { const g = document.createElementNS(NSV, 'g'); g.innerHTML = '<line/><circle r="2.4"/><text></text>'; svg.appendChild(g); L = LAB[id] = { g, line: g.children[0], dot: g.children[1], t: g.children[2] }; }
-    L.on = show && v.labels; L.g.style.display = L.on ? '' : 'none'; if (!L.on) return; L.g.setAttribute('class', 'km3-lab ' + cls); if (L.text !== text) L.t.textContent = L.text = text;
+    L.on = show && v.labels; L.g.style.display = L.on ? '' : 'none'; if (!L.on) return; L.g.setAttribute('class', 'km3-lab ' + cls); if (L.text !== text) { L.text = text; L.t.textContent = ''; L.rows = text.split('\n').map((w, i) => { const q = document.createElementNS(NSV, 'tspan'); q.textContent = w; if (i) q.setAttribute('dy', 12); L.t.appendChild(q); return q; }); }
     const [x, y] = v.px(p); L.x = x; L.y = y; L.side = side; L.line.style.display = L.dot.style.display = line ? '' : 'none'; if (!settling) { settling = true; queueMicrotask(settle); }
   };
-  let settling = false;
+  let settling = false; const wide = L => Math.max(...L.rows.map(q => q.getComputedTextLength())), put_ = (L, x, y) => { L.t.setAttribute('y', y.toFixed(1)); for (const q of L.rows) q.setAttribute('x', x.toFixed(1)); };
   const settle = () => {
-    settling = false; for (const side of [-1, 1]) {
-      const row = Object.values(LAB).filter(L => L.on && L.side === side).sort((a, b) => a.x - b.x); if (!row.length) continue; const gap = 10, w = row.map(L => L.t.getComputedTextLength()), h = 13;
+    settling = false; for (const L of Object.values(LAB)) if (L.on && typeof L.side === 'object') {
+      const w = wide(L), [cx, cy] = v.px(L.side), x = clamp(cx - w / 2, 4, v.cw - 4 - w), y = clamp(cy + 4, 12, v.ch - 5), to = L.x < x - 4 ? [x - 4, y - 4] : L.x > x + w + 4 ? [x + w + 4, y - 4] : [clamp(L.x, x, x + w), L.y < y ? y - 12 : y + 4];
+      put_(L, x, y); L.line.setAttribute('x1', L.x); L.line.setAttribute('y1', L.y); L.line.setAttribute('x2', to[0]); L.line.setAttribute('y2', to[1]); L.dot.setAttribute('cx', L.x); L.dot.setAttribute('cy', L.y);
+    }
+    for (const side of [-1, 1]) {
+      const row = Object.values(LAB).filter(L => L.on && L.side === side).sort((a, b) => a.x - b.x); if (!row.length) continue; const gap = 10, w = row.map(wide), h = 13;
       // side by side in one row if they fit, in two rows if not
       const total = w.reduce((a, b) => a + b + gap, -gap), rows = total <= v.cw - 12 ? 1 : 2, put = (list, line) => {
         let q = list.map(i => clamp(row[i].x - w[i] / 2, 6, v.cw - 6 - w[i])); for (let r = 0; r < 60; r++) { let moved = false; for (let j = 0; j < q.length - 1; j++) { const o = q[j] + w[list[j]] + gap - q[j + 1]; if (o > 0.1) { q[j] -= o / 2; q[j + 1] += o / 2; moved = true; } } for (let j = 0; j < q.length; j++) q[j] = clamp(q[j], 6, v.cw - 6 - w[list[j]]); if (!moved) break; }
-        list.forEach((i, j) => { const L = row[i], y = side < 0 ? 5 + h * (line + 0.8) : v.ch - 6 - h * line, tx = q[j]; L.t.setAttribute('x', tx.toFixed(1)); L.t.setAttribute('y', y.toFixed(1)); const cx = clamp(L.x, tx + 3, tx + w[i] - 3); L.line.setAttribute('x1', L.x); L.line.setAttribute('y1', L.y); L.line.setAttribute('x2', cx); L.line.setAttribute('y2', side < 0 ? y + 4 : y - h + 1); L.dot.setAttribute('cx', L.x); L.dot.setAttribute('cy', L.y); });
+        list.forEach((i, j) => { const L = row[i], y = side < 0 ? 5 + h * (line + 0.8) : v.ch - 6 - h * line, tx = q[j]; put_(L, tx, y); const cx = clamp(L.x, tx + 3, tx + w[i] - 3); L.line.setAttribute('x1', L.x); L.line.setAttribute('y1', L.y); L.line.setAttribute('x2', cx); L.line.setAttribute('y2', side < 0 ? y + 4 : y - h + 1); L.dot.setAttribute('cx', L.x); L.dot.setAttribute('cy', L.y); });
       };
       const all = row.map((_, i) => i); if (rows === 1) put(all, 0); else { put(all.filter(i => i % 2 === 0), 0); put(all.filter(i => i % 2), 1); }
     }
     for (const side of ['l', 'r']) {
       const col = Object.values(LAB).filter(L => L.on && L.side === side).sort((a, b) => a.y - b.y); let last = -99; for (const L of col) {
-        const w = L.t.getComputedTextLength(), y = clamp(Math.max(L.y + 4, last + 15), 30, v.ch - 8), x = side === 'l' ? 8 : v.cw - 8 - w; if (L.line.style.display === 'none' && (side === 'l' ? x + w > L.x - 4 : x < L.x + 4)) { L.g.style.display = 'none'; continue; } last = y; L.t.setAttribute('x', x.toFixed(1)); L.t.setAttribute('y', y.toFixed(1)); L.line.setAttribute('x1', L.x); L.line.setAttribute('y1', L.y); L.line.setAttribute('x2', side === 'l' ? x + w + 4 : x - 4); L.line.setAttribute('y2', y - 4); L.dot.setAttribute('cx', L.x); L.dot.setAttribute('cy', L.y);
+        const w = wide(L), y = clamp(Math.max(L.y + 4, last + 15), 30, v.ch - 8), x = side === 'l' ? 8 : v.cw - 8 - w; if (L.line.style.display === 'none' && (side === 'l' ? x + w > L.x - 4 : x < L.x + 4)) { L.g.style.display = 'none'; continue; } last = y; put_(L, x, y); L.line.setAttribute('x1', L.x); L.line.setAttribute('y1', L.y); L.line.setAttribute('x2', side === 'l' ? x + w + 4 : x - 4); L.line.setAttribute('y2', y - 4); L.dot.setAttribute('cx', L.x); L.dot.setAttribute('cy', L.y);
       }
     }
   };
@@ -373,7 +379,7 @@ export class MachineDrawing {
     for (const b in this.bed) for (let k = 0; k < this.needles; k++) { const id = b + k, u = out[id] || 0, c = u > 0.3 ? this.lit : this.steel; this.block(V3, [x(id) - 0.65, x(id) + 0.65], [u - Math.min(26, FLAT[b].len - 1), u], [-1.6, -0.3], (a, p, n) => inBed(b, a, p, n), C, c); (m.on[id] || []).forEach((l, j, a) => { const h = hook(id), d = inBed(b, x(id), (out[id] || 0) - 2.5 - (a.length - 1 - j) * 3.4, 0); loop(a.length > 1 ? d : h, l); }); }
     for (const g of m.going) { const a = hook(g.from), b = hook(g.to), f = g.u * g.u * (3 - 2 * g.u); g.loops.forEach(l => loop(mix(a, b, f), l)); } this.fill(this.bars, V3, C); this.carriage.visible = m.p.kind === 'stroke'; if (m.X !== null) this.carriage.position.x = X(m.X); for (const c in this.car) this.car[c].position.x = X(m.at[c]);
     // the fabric: for each tube and layer the top and the bottom of every column
-    const F = [], K = [], g = m.grown, H = 2.7, ARM = 30, NECK = 16, all = 39, { pitch } = S, col = (c, f) => c.map(v => v * f), xs = (part, l) => { const q = []; for (const id in m.on) for (const o of m.on[id]) if (o.part === part && o.layer === l) q.push(S.place(id, m)); for (const w of m.going) for (const o of w.loops) if (o.part === part && o.layer === l) q.push(S.place(w.from, m) + (S.place(w.to, m) - S.place(w.from, m)) * w.u); return q.sort((a, b) => a - b); };
+    const F = [], K = [], g = m.grown, H = 2.3, ARM = 30, NECK = 16, all = 39, { pitch } = S, col = (c, f) => c.map(v => v * f), xs = (part, l) => { const q = []; for (const id in m.on) for (const o of m.on[id]) if (o.part === part && o.layer === l) q.push(S.place(id, m)); for (const w of m.going) for (const o of w.loops) if (o.part === part && o.layer === l) q.push(S.place(w.from, m) + (S.place(w.to, m) - S.place(w.from, m)) * w.u); return q.sort((a, b) => a - b); };
     const sheet = (part, layer) => {
       const s = layer ? -1 : 1, n = (part === 'a' ? 16 : 8) / pitch, top = [], low = [], neck = clamp(g.neck) * NECK, arm = clamp(g.join) * ARM, len = Math.min(g[part], all) * H; if (len <= 0) return null;
       if (part === 'a') { const gone = Math.floor(g.neck * 4 / pitch + 1e-6); for (let i = 0; i < n; i++) { const e = Math.min(i, n - 1 - i), h = e < gone ? -(gone - e - 0.5) * NECK * pitch / 4 : 0, q = X(12 + layer * (pitch - 1) + i * pitch); top.push([q, h, h === 0]); low.push([q, -len - arm - neck]); } }
