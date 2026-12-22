@@ -32,6 +32,9 @@ function inPlane(x, p, q, a, b, c) {
   return within(p) || within(q) || meet(a, b) || meet(b, c) || meet(c, a);
 }
 
+/* where on the edge the two meet */
+export function meetingPoint(x, [p, q], [a, b, c]) { const s = volume(x, 3 * a, 3 * b, 3 * c, 3 * p), t = volume(x, 3 * a, 3 * b, 3 * c, 3 * q), f = s === t ? 0.5 : s / (s - t); return [0, 1, 2].map((d) => (1 - f) * x[3 * p + d] + f * x[3 * q + d]); }
+
 /* The number of edge–triangle crossings at x. where: an array to fill with [edge's points, triangle's points]. */
 export function crossings(surface, x, where = null) {
   const { tri, edge, tied, far } = surface, nt = tri.length / 3, ne = edge.length / 2; let long = 0; for (let e = 0; e < ne; e++) { const a = 3 * edge[2 * e], b = 3 * edge[2 * e + 1]; long += Math.hypot(x[a] - x[b], x[a + 1] - x[b + 1], x[a + 2] - x[b + 2]) / ne; }

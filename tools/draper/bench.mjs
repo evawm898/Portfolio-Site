@@ -11,5 +11,5 @@ import { CALIBRATED } from '../../draper/sim/calibrated.js';
 
 const say = typeof console !== 'undefined' && console.log ? (t) => console.log(t) : (t) => print(t);
 const engine = typeof process !== 'undefined' ? `Node ${process.version}, V8 ${process.versions.v8}, ${process.arch}` : 'JavaScriptCore shell';
-const { rows } = await runBench({ materials: CALIBRATED.map((c) => c.material), kinds: ['cpu'], make: async (kind, scene, opt) => new CpuCloth(scene.cloth, opt) }), top = finest(rows, 'cpu');
-say(benchText(rows, [`Draper benchmark without a screen, ${engine}`, top ? `${NAMES.cpu}: over 20 steps a second up to ${top.points.toLocaleString('en')} points (${top.edge_mm.toFixed(0)} mm)` : 'not over 20 steps a second at any size', '']));
+const { rows } = await runBench({ materials: CALIBRATED.map((c) => c.material), kinds: ['cpu', 'self'], make: async (kind, scene, opt) => new CpuCloth(scene.cloth, { ...opt, self: kind === 'self' }) });
+say(benchText(rows, [`Draper benchmark without a screen, ${engine}`, ...['cpu', 'self'].map((k) => { const top = finest(rows, k); return top ? `${NAMES[k]}: over 20 steps a second up to ${top.points.toLocaleString('en')} points (${top.edge_mm.toFixed(0)} mm)` : `${NAMES[k]}: not over 20 steps a second at any size`; }), '']));

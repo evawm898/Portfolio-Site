@@ -74,7 +74,7 @@ export class CpuCloth {
       if (w[i] === 0) for (let k = 0; k < 3; k++) dx[a + k] = this.move ? this.move[a + k] * h : 0; else for (let k = 0; k < 3; k++) dx[a + k] = h * v[a + k];
     }
     this.linear(); this.triangles();
-    if (this.collider || this.self) { this.b0.set(b); this.pre0.set(this.pre); if (this.collider) { this.sample(); this.choose(false); } if (this.self) { this.self.start(this.x, dx); this.self.choose(dx, false, this.b0, this.pre0); } this.contacts(h); }
+    if (this.collider || this.self) { this.b0.set(b); this.pre0.set(this.pre); if (this.collider) { this.sample(); this.choose(false); } if (this.self) { this.self.start(this.x, dx); this.self.choose(dx, false, { b: this.b0, pre: this.pre0, md, touch: this.collider && this.touch }); } this.contacts(h); }
     this.invert();
   }
 
@@ -82,7 +82,7 @@ export class CpuCloth {
     this.prepare(h); this.begin();
     const { x, v, dv, dx, self } = this, ih = 1 / h, N = 3 * this.c.n, half = this.collider || self ? Math.ceil(this.iterations / 2) : this.iterations;
     this.iterate(half);
-    if (this.collider || self) { let touching = this.collider ? this.choose(true) : 0; if (self) touching += self.choose(dx, true); if (touching) { this.contacts(0); this.invert(); this.begin(); } this.iterate(this.iterations - half); if (this.collider) this.stop(); }
+    if (this.collider || self) { let touching = this.collider ? this.choose(true) : 0; if (self) touching += self.choose(dx, true, this); if (touching) { this.contacts(0); this.invert(); this.begin(); } this.iterate(this.iterations - half); if (this.collider) this.stop(); }
     for (let a = 0, far = FASTEST * h; a < N; a += 3) { const l = Math.sqrt(dx[a] * dx[a] + dx[a + 1] * dx[a + 1] + dx[a + 2] * dx[a + 2]); if (l > far && this.c.w[a / 3] > 0) { const s = far / l; dx[a] *= s; dx[a + 1] *= s; dx[a + 2] *= s; } }
     if (self) self.guard(x, dx, this.collider ? { dist: this.dist, nrm: this.nrm, deepest: CONTACT.deepest } : null);
     for (let a = 0; a < N; a++) { const was = v[a]; v[a] = dx[a] * ih; dv[a] = v[a] - was; x[a] += dx[a]; }
@@ -124,7 +124,7 @@ export class CpuCloth {
      substep's change of speed forward when judging how far a point will slide; 0 once a solve has said. */
   contacts(h) {
     const { n, mu } = this.c, { x, dx, dv, b, b0, pre, pre0, touch, dist, nrm, kt, press, grip, gripped } = this, K = CONTACT.k, give = CONTACT.give;
-    b.set(b0); pre.set(pre0); this.self?.load(b, pre); if (!this.collider) return;
+    b.set(b0); pre.set(pre0); this.self?.push(b, pre); if (!this.collider) return;
     for (let i = 0; i < n; i++) {
       kt[i] = 0; if (!touch[i]) { gripped[i] = 0; continue; }
       const a = 3 * i, o = 6 * i, nx = nrm[a], ny = nrm[a + 1], nz = nrm[a + 2], d = dist[i];
