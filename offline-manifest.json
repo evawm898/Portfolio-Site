@@ -1,6 +1,6 @@
 {
   "generated": "tools/pwa/build-offline-manifest.mjs — do not edit by hand",
-  "version": "7e1e66936092",
+  "version": "4d2a61089e0c",
   "core": { "bytes": 657782, "entries": [
     {"url":"/","hash":"b1b17e4dc6fd477f","bytes":5731,"type":"page","title":"Eva Maskalenko — Wearable Tech & Materials Design","file":"index.html"},
     {"url":"/about","hash":"7aff343ace051dee","bytes":4319,"type":"page","title":"About — Eva Maskalenko","file":"about.html"},
@@ -27,7 +27,7 @@
     {"url":"/tokens.css","hash":"737ba98458f630c9","bytes":2994,"type":"asset"},
     {"url":"https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap","hash":"cb6ea267222ef264","bytes":425866,"type":"fontcss"}
   ] },
-  "full": { "bytes": 27638367, "entries": [
+  "full": { "bytes": 27638406, "entries": [
     {"url":"/bloom","hash":"1fa23ede89dbaa3e","bytes":8671,"type":"page","title":"Parametric Bloom — Eva Maskalenko","file":"bloom.html"},
     {"url":"/bloom-texture-lab","hash":"9cb7f2488ce17ac9","bytes":7509,"type":"page","title":"Bloom Texture Lab","file":"bloom-texture-lab.html"},
     {"url":"/bug","hash":"44f245d535619af3","bytes":20290,"type":"page","title":"Parametric Bug — Eva Maskalenko","file":"bug.html"},
@@ -109,7 +109,7 @@
     {"url":"/bloom-file.js","hash":"bdafc81c85916716","bytes":43546,"type":"asset"},
     {"url":"/bloom-geometry.js","hash":"591fa197b40e774e","bytes":1926042,"type":"asset"},
     {"url":"/bloom-grid-gltf.js","hash":"07b2a54d01b5116d","bytes":23019,"type":"asset"},
-    {"url":"/bloom-registry.js","hash":"a5612c949044f357","bytes":432256,"type":"asset"},
+    {"url":"/bloom-registry.js","hash":"d6d03e3be6375ad9","bytes":432295,"type":"asset"},
     {"url":"/bloom-texture-lab-core.js","hash":"def03bcd1126c936","bytes":50700,"type":"asset"},
     {"url":"/bloom-texture-lab-lattice.js","hash":"7f0cc76a5681f69f","bytes":29604,"type":"asset"},
     {"url":"/bloom-texture-lab.js","hash":"7b546845bdd8d9bc","bytes":10456,"type":"asset"},
