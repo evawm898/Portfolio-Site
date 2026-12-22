@@ -16,7 +16,7 @@ For every PR: `node tools/pwa/apply-head.mjs`, `node tools/i18n/build.mjs --buil
 - [x] 2. Field Notes order: Textile 101 first, four groups, numbers 01 to 10, prev/next, cross-references, checks.
 - [x] 3. Gallery pages: `/chess-sets`, `/cat-portraits`, `/early-fashion`; `tools/build-about.mjs` retired or repointed.
 - [x] 4. About and `/more-links`.
-- [ ] 5. Workshop, The Bench and Textile Gauge Reader made public.
+- [x] 5. Workshop, The Bench and Textile Gauge Reader made public.
 - [ ] 5b. `bloom.html`'s versioned icon link (held out of PR 1, see below).
 - [ ] 6. Live check at 1280, 390 and 700 px; links; numbers; headshot route; gauge reader; report.
 
@@ -37,6 +37,8 @@ For every PR: `node tools/pwa/apply-head.mjs`, `node tools/i18n/build.mjs --buil
   to the three pages already in this PR, since a public page nothing links to fails the site-links check. The lightbox is
   a native `<dialog>` that opens the picture in the format the page already loaded.
 - PR 4: photo and text stack at 900 px and below, so also on an unfolded phone.
+- PR 5: the gauge reader's development copy in `textile-gauge-reader/frontend/` gets the same text. On phones the page
+  statement no longer has the desktop's left indent. The Bench card on Smart Textiles is labelled "Game".
 
 ## Merged
 
@@ -45,3 +47,4 @@ For every PR: `node tools/pwa/apply-head.mjs`, `node tools/i18n/build.mjs --buil
 | #672 Favicon | `6f3f86c` | 08:26 UTC Dec 22, checked |
 | #673 Field Notes | `a628aef` | 08:57 UTC Dec 22, checked |
 | #674 Galleries | `2f87819` | 09:14 UTC Dec 22, checked |
+| #675 About, More links | `3511bc3` | 09:34 UTC Dec 22, checked |

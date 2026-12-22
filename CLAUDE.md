@@ -13029,8 +13029,8 @@ cross-sections, plain / twill / satin each beside its draft). Read `docs/textile
 
 ## `/smart-textiles-bench` — The Bench, a game for No. 09 (pointer only)
 
-Hidden page (`smart-textiles-bench.html`, `.css`, `.js`, `-physics.js`, `-targets.js`, `-rig.js`, `-missions.js`, `-scenes.js`;
-`noindex`, unlinked by ruling; the study page is untouched). Read `docs/smart-textiles-bench-design.md` before touching it:
+Public page since Dec 2026, linked from Workshop and Smart Textiles (`smart-textiles-bench.html`, `.css`, `.js`, `-physics.js`, `-targets.js`, `-rig.js`, `-missions.js`, `-scenes.js`;
+the study page is untouched). Read `docs/smart-textiles-bench-design.md` before touching it:
 missions, every formula, every number with its source (`docs/smart-textiles-bench-sources.md`) and the "Eva to verify" lists.
 Phase 1 (Dec 18, ruled Dec 19: name, unlinked, probe colours and the eight numbers all stand) built the virtual multimeter and
 Mission 01, the heated glove panel. Phase 2 (Dec 21) builds missions 02–06 (find the break, a stretch sensor, electrodes on a

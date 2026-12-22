@@ -10,8 +10,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#faf8f4">
 <title>Automatic Textile Gauge Reader (Experimental) — Eva Maskalenko</title>
-<meta name="description" content="Experimental computer-vision lab tool for estimating knitted-textile gauge (wales/courses per inch) from a photograph.">
-<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="Estimates knit gauge, in wales and courses per inch, from a single photo. Experimental.">
 <link rel="icon" href="/favicon.ico?v=3" sizes="48x48">
 <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -26,20 +25,12 @@
 <body>
 
 <header class="tgr-topbar">
-  <a href="index.html" class="tgr-topbar__back">&larr; Portfolio</a>
-  <span class="tgr-topbar__tag">Experimental &middot; Unlisted &middot; V0</span>
+  <a href="workshop.html" class="tgr-topbar__back">&larr; Workshop</a>
 </header>
 
 <div class="tgr-intro">
-  <p class="tgr-intro__eyebrow">Computer-Vision Lab</p>
   <h1 class="tgr-intro__title">Automatic Textile Gauge Reader</h1>
-  <p class="tgr-intro__desc">
-    An experimental tool for estimating knitted-textile gauge — wales and courses per inch —
-    from a single photograph. This version (V0) uses only traditional computer vision
-    (local contrast normalization, edge/texture enhancement, 1D signal projection,
-    autocorrelation, and peak detection) &mdash; no AI/ML model. It is not linked from the
-    main portfolio; you're seeing it because you have the direct URL.
-  </p>
+  <p class="tgr-intro__desc">Estimates knit gauge, in wales and courses per inch, from a single photo. Experimental.</p>
   <div class="tgr-service-status" id="serviceStatus">
     <span class="tgr-service-status__dot" id="serviceStatusDot"></span>
     <span id="serviceStatusText">Checking analysis service&hellip;</span>
@@ -374,7 +365,7 @@
 </main>
 
 <footer class="tgr-footer">
-  <p>V0 &middot; traditional computer vision only, no AI/ML model &middot; images are processed in memory and never stored unless you explicitly opt in when saving a correction &middot; not indexed, not linked from the main site</p>
+  <p>Traditional computer vision only, no AI/ML model &middot; images are processed in memory and never stored unless you explicitly opt in when saving a correction</p>
   <p id="correctionExportRow" class="tgr-footer__export" hidden>
     Ground-truth correction data:
     <a id="exportCsvLink" href="#" target="_blank" rel="noopener">Export CSV</a>
