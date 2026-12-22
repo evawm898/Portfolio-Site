@@ -35,11 +35,26 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# TWO JOBS, run side by side: the negative control and the gate were one job
+# THREE JOBS, run side by side. The first two: the negative control and the gate were one job
 # of two steps at ~25 of its 30 minutes, and the junction blend (design doc
 # §16) adds its three measures to every row and its mutants to the control —
 # split rather than a longer timeout, so each half keeps its own 30 minutes.
 jobs:
+  # the CUTOUTS and FINISH families (design doc §19, §20): its own rows and its own mutants, in a
+  # third job rather than on top of the two that are near their limit
+  cutouts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Cutout rows and their negative control
+        run: |
+          node tools/verify-bug.mjs --cutouts --negative-control & a=$!
+          node tools/verify-bug.mjs --cutouts & b=$!
+          wait $a; ra=$?; wait $b; rb=$?; exit $((ra + rb))
   negative-control:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -58,5 +73,9 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - name: Gate (40 random seeds + every fixture row)
-        run: node tools/verify-bug.mjs --seeds 40
+      - name: Gate (40 random seeds + every fixture row, in three shards side by side)
+        run: |
+          fail=0; pids=()
+          for k in 1 2 3; do node tools/verify-bug.mjs --seeds 40 --shard $k/3 > shard$k.txt 2>&1 & pids+=($!); done
+          for p in "${pids[@]}"; do wait $p || fail=1; done
+          cat shard1.txt shard2.txt shard3.txt; exit $fail

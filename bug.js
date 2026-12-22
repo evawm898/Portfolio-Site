@@ -1101,13 +1101,18 @@ function scheduleBuild() {
    buildBug's flatPair) and the real model is rebuilt when the hand rests — and
    always before an export (realModel()). */
 let modelStale = false;
-function realModel() { if (modelStale) { model = buildBug(params); modelStale = false; rebuildMesh(); } return model; }
+function realModel() { if (modelStale) { const shown = viewModel === model; model = buildBug(params); if (shown) viewModel = model; modelStale = false; rebuildMesh(); } return model; }
+/* While a slider or an outline point is HELD, a bug with cutouts is built as a draft (buildBug's
+   opts.draft: square edges, a coarser cut); the full model follows on release. */
+let sliding = false;
+addEventListener('pointerdown', (e) => { sliding = !!(e.target.matches && e.target.matches('input[type=range]')); }, true);
+for (const t of ['pointerup', 'pointercancel', 'blur']) addEventListener(t, (e) => { if (t === 'blur' && e.target !== window) return; sliding = false; setTimeout(() => { if (model && model.draft) scheduleBuild(); }); }, true);
 function buildNow(reframe) {
   syncBody(); writeBodyNote();
   const t = performance.now();
-  const flat = editing && svgMode() && editedIsTilted();
+  const flat = editing && svgMode() && editedIsTilted(), draft = (sliding || !!drag) && params.venation === 'cutouts' && !reframe;
   if (flat) { viewModel = buildBug(params, { flatPair: editPair }); modelStale = true; if (!model) model = viewModel; }
-  else { model = buildBug(params); viewModel = model; modelStale = false; }
+  else { model = buildBug(params, { draft }); viewModel = model; modelStale = draft; }
   stats.buildMs = performance.now() - t;
   // a refusal message describes the model it was shown for; once that model is
   // gone, so is the message (the readout's STL BLOCKED line stays live)
@@ -1120,7 +1125,7 @@ function buildNow(reframe) {
   if (imp) writeImportOutputs();   // the wingspan readout names the bug on screen
   clearTimeout(idleTimer);
   idleTimer = setTimeout(() => {
-    if (modelStale) { realModel(); render(); }
+    if (modelStale) { const draft = model.draft; realModel(); render(); if (draft) drawMain(); }
     stats.mirror = mirrorDiff(model);
     if (cutSafeEl.checked) { cutReady = true; drawMain(); }
     writeSvgNote(); writeReadout();
@@ -1172,6 +1177,7 @@ function writeReadout() {
    discal cell and the pterostigma, and the vein floor. */
 function venationLines() {
   if (params.venation === 'none' || !params.wingPairs) return '';
+  if (params.venation === 'cutouts') return `cutouts <b>${model.wingPairs.map((w) => (w.venation ? w.venation.stats.holes : 0)).join(' + ')}</b> holes a side · thinnest wall <b>${Math.min(...model.wingPairs.map((w) => (w.venation ? w.venation.cutouts.wall : Infinity))).toFixed(2)} mm</b>\n`;
   const lines = [`venation <b>${params.venation.toUpperCase()}</b>${params.venation === 'holes' ? ` · smallest hole ${params.minDiameter <= params.minCellMm ? '' : ''}<b>${params.minCellMm.toFixed(1)} mm</b> across (smaller cells merge with a neighbour)` : ` · ridge height <b>${params.ridgeHeight.toFixed(2)} mm</b>`}`];
   for (const w of model.wingPairs) {
     const V = w.venation; if (!V) continue;
