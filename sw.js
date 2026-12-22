@@ -24,6 +24,7 @@
                         is padded to several MB of quota by Chrome); a response that comes back opaque is passed
                         through and not stored. Capped at CDN_MAX entries.
    WHAT IS NEVER CACHED (and never intercepted: the request goes straight to the network)
+     /api/* (the flower gallery: Cloudflare Pages Function, or the Netlify function on previews),
      /.netlify/functions/*, any non-GET, any same-origin URL with a query string other than ?source=homescreen,
      artist-tracker (private; always hits the network), range requests (audio / video), and every host not named
      above — map tiles included.
@@ -33,7 +34,7 @@
                         at most every CHECK_EVERY_MS unless { force: true })
      download-full   -> progress events { type: 'progress', done, total, bytes }, then a status
      clear-offline   -> deletes the full copy, then a status */
-const CACHE_VERSION = 'v4';
+const CACHE_VERSION = 'v5';
 const PAGES = `em-pages-${CACHE_VERSION}`;
 const ASSETS = `em-assets-${CACHE_VERSION}`;
 const CDN = `em-cdn-${CACHE_VERSION}`;
@@ -55,7 +56,7 @@ const CHECK_EVERY_MS = 60 * 1000;                       // a quiet manifest chec
 const PARALLEL = 6;
 const FONT_SUBSETS = ['latin', 'latin-ext'];
 const CDN_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net', 'unpkg.com', 'cdnjs.cloudflare.com'];
-const NEVER_SAME_ORIGIN = [/^\/\.netlify\/functions\//, /^\/artist-tracker(\.html)?\/?$/];
+const NEVER_SAME_ORIGIN = [/^\/api\//, /^\/\.netlify\/functions\//, /^\/artist-tracker(\.html)?\/?$/];
 const ASSET_DESTINATIONS = ['style', 'script', 'worker', 'image', 'font', 'manifest'];
 
 /* ---------- request judging ---------- */

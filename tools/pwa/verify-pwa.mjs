@@ -77,6 +77,8 @@ const table = [
   [`${O}/assets/x.png`, { destination: 'image' }, 'asset', 'same-origin image'],
   [`${O}/assets/f.woff2`, { destination: 'font', mode: 'cors' }, 'asset', 'same-origin font'],
   [`${O}/styles.css?v=2`, { destination: 'style' }, null, 'an asset with a query string'],
+  [`${O}/api/designs`, { mode: 'cors' }, null, 'the gallery endpoint (a Pages Function, or the rewrite to the Netlify one)'],
+  [`${O}/api/designs`, { mode: 'cors', method: 'DELETE' }, null, 'a DELETE to the gallery endpoint'],
   [`${O}/.netlify/functions/designs`, { mode: 'cors' }, null, 'a Netlify function'],
   [`${O}/.netlify/functions/designs`, { mode: 'cors', method: 'POST' }, null, 'a POST to a function'],
   [`${O}/artist-tracker.html`, { mode: 'navigate', destination: 'document' }, null, 'artist-tracker.html'],
@@ -162,11 +164,12 @@ down = false; await page.close(); page = await ctx.newPage(); page.on('pageerror
 await page.goto(`${base}/artist-tracker.html`, { waitUntil: 'load' }); await settle(500);
 await page.goto(`${base}/about.html?utm=1`, { waitUntil: 'load' }); await settle(500);
 await page.goto(`${base}/.netlify/functions/designs`, { waitUntil: 'load' }).catch(() => {}); await settle(300);
+await page.goto(`${base}/api/designs`, { waitUntil: 'load' }).catch(() => {}); await settle(300);
 await page.goto(`${base}/?source=homescreen`, { waitUntil: 'load' }); await settle(500);
 ck = await cacheKeys(); const all = Object.values(ck).flat();
 ok(!all.some(p => /artist-tracker/.test(p)), 'D14 artist-tracker never stored');
 ok(!all.some(p => /\?/.test(p) && !/source=homescreen/.test(p)), 'D15 no URL with a query string is stored');
-ok(!all.some(p => /\.netlify/.test(p)), 'D16 functions never stored');
+ok(!all.some(p => /\.netlify|\/api\//.test(p)), 'D16 functions (Netlify, and /api/ on Cloudflare) never stored');
 ok((ck[`em-pages-${CV}`] || []).includes('/') && !(ck[`em-pages-${CV}`] || []).some(p => /homescreen/.test(p)), 'D17 the start_url is stored as "/" (one entry, no query)');
 
 // stale-while-revalidate on an asset

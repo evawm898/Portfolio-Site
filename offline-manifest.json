@@ -1,6 +1,6 @@
 {
   "generated": "tools/pwa/build-offline-manifest.mjs — do not edit by hand",
-  "version": "46be889e2f5d",
+  "version": "59bbe6028eaa",
   "core": { "bytes": 900177, "entries": [
     {"url":"/","hash":"29ef751c42aff21c","bytes":5818,"type":"page","title":"Eva Maskalenko — Wearable Tech & Materials Design","file":"index.html"},
     {"url":"/about","hash":"b6841c4dd77dcd69","bytes":4697,"type":"page","title":"About — Eva Maskalenko","file":"about.html"},
@@ -37,7 +37,7 @@
     {"url":"/tokens.css","hash":"737ba98458f630c9","bytes":2994,"type":"asset"},
     {"url":"https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap","hash":"cb6ea267222ef264","bytes":425866,"type":"fontcss"}
   ] },
-  "full": { "bytes": 27636620, "entries": [
+  "full": { "bytes": 27636690, "entries": [
     {"url":"/bloom","hash":"1fa23ede89dbaa3e","bytes":8671,"type":"page","title":"Parametric Bloom — Eva Maskalenko","file":"bloom.html"},
     {"url":"/bloom-texture-lab","hash":"9cb7f2488ce17ac9","bytes":7509,"type":"page","title":"Bloom Texture Lab","file":"bloom-texture-lab.html"},
     {"url":"/bug","hash":"44f245d535619af3","bytes":20290,"type":"page","title":"Parametric Bug — Eva Maskalenko","file":"bug.html"},
@@ -163,12 +163,12 @@
     {"url":"/flower-geometry.js","hash":"e23dc01e3bd6ef83","bytes":208551,"type":"asset"},
     {"url":"/flower-presets.js","hash":"151e8325a4220204","bytes":6697,"type":"asset"},
     {"url":"/flower-registry.js","hash":"7578f5b220ba0e77","bytes":51324,"type":"asset"},
-    {"url":"/flower-saved.js","hash":"4f382d737332dda7","bytes":7557,"type":"asset"},
+    {"url":"/flower-saved.js","hash":"376a0f511792eb10","bytes":7564,"type":"asset"},
     {"url":"/flower-sdf.js","hash":"118aac107684bbf0","bytes":25220,"type":"asset"},
     {"url":"/flower-shapes.js","hash":"b4e71a9e31ba10a3","bytes":3127,"type":"asset"},
     {"url":"/flower-view-presets.js","hash":"4db23679fa8f7774","bytes":2093,"type":"asset"},
     {"url":"/flower.css","hash":"d740049fdf6288e4","bytes":30453,"type":"asset"},
-    {"url":"/flower.js","hash":"b4d6aceb2fdf2dfe","bytes":267746,"type":"asset"},
+    {"url":"/flower.js","hash":"8a423a9107ce0e3f","bytes":267809,"type":"asset"},
     {"url":"/frame-compose.js","hash":"1c57f83b1cd1099e","bytes":49527,"type":"asset"},
     {"url":"/frame-drawn-placeholders.js","hash":"f54d6ee626572773","bytes":168083,"type":"asset"},
     {"url":"/frame-drawn.js","hash":"66b488b576bd4b1b","bytes":21628,"type":"asset"},
