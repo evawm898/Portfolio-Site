@@ -40,7 +40,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { NOT_DEPLOYED } from '../verify-site-palette.mjs';
-import { deployed } from './apply-head.mjs';
+import { deployed, ICON_LINKS } from './apply-head.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = path.join(REPO, 'offline-manifest.json');
@@ -236,6 +236,8 @@ export async function build() {
   // the web manifest's icons belong to the front door
   for (const i of JSON.parse(readText('manifest.webmanifest')).icons || []) { const r = resolveLocal(i.src, ''); if (r && isDeployedFile(r)) coreSet.add('file:' + r); }
   coreSet.add('file:manifest.webmanifest');
+  // the tab icons, under the versioned URLs every page links them by (the scanners skip a path with a query string)
+  for (const l of ICON_LINKS) { const h = /href="\/([^"]+\?v=\d+)"/.exec(l); if (h) coreSet.add('file:' + h[1]); }
 
   const entry = key => {
     const [kind, ref] = [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)];
@@ -244,14 +246,14 @@ export async function build() {
       if (new URL(ref).hostname === 'fonts.googleapis.com') return { url: ref, hash: sha(ref).slice(0, 16), bytes: (info.bytes || 0) + (info.fonts || []).reduce((s, f) => s + f.bytes, 0), type: 'fontcss' };
       return { url: ref, hash: info.sha || '0'.repeat(16), bytes: info.bytes || 0, type: 'cdn' };
     }
-    const buf = fs.readFileSync(path.join(REPO, ref));
+    const buf = fs.readFileSync(path.join(REPO, ref.split('?')[0]));
     const e = { url: kind === 'page' ? canon(ref) : '/' + ref, hash: sha(buf).slice(0, 16), bytes: buf.length, type: kind === 'page' ? 'page' : 'asset' };
     if (kind === 'page') { const t = /<title>([^<]*)<\/title>/i.exec(buf.toString('utf8')); e.title = t ? t[1].replace(/&mdash;/g, '—').replace(/&amp;/g, '&').replace(/&middot;/g, '·').trim() : e.url; e.file = ref; }
     return e;
   };
   let core = [...coreSet].map(entry), moved = [];
   // core budget: big images go to full; what stays must fit
-  core = core.filter(e => { if (e.type === 'asset' && /\.(png|jpe?g|webp|gif|avif|svg)$/.test(e.url) && e.bytes > CORE_IMAGE_MAX && !/^\/(icon-[\w-]+\.png|apple-touch-icon\.png|favicon\.(svg|ico))$/.test(e.url)) { moved.push(e); return false; } return true; });
+  core = core.filter(e => { if (e.type === 'asset' && /\.(png|jpe?g|webp|gif|avif|svg)$/.test(e.url) && e.bytes > CORE_IMAGE_MAX && !/^\/(icon-[\w-]+\.png|apple-touch-icon\.png|favicon\.(svg|ico)\?v=\d+)$/.test(e.url)) { moved.push(e); return false; } return true; });
   const coreUrls = new Set(core.map(e => e.url));
   const full = [...[...fullSet].map(entry), ...moved].filter((e, i, a) => !coreUrls.has(e.url) && a.findIndex(x => x.url === e.url) === i);
   const sort = a => a.sort((x, y) => (y.type === 'page') - (x.type === 'page') || x.url.localeCompare(y.url));

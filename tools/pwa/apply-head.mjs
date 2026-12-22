@@ -15,13 +15,14 @@
    THE TAGS. Per page (see PAGE_KIND for the three kinds):
      viewport            existing content kept, `viewport-fit=cover` added if absent
      manifest            <link rel="manifest" href="/manifest.webmanifest">  (a page in OWN_APP: its own manifest)
-     the icon set        <link rel="icon" href="/favicon.ico" sizes="48x48">
-                         <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+     the icon set        <link rel="icon" href="/favicon.ico?v=ICON_V" sizes="48x48">
+                         <link rel="icon" href="/favicon.svg?v=ICON_V" type="image/svg+xml">
                          <link rel="apple-touch-icon" href="/apple-touch-icon.png">
                          as one block, in this order, where the page's first icon link stood (else after the viewport).
                          EVERY other icon link (rel icon / shortcut icon / alternate icon / mask-icon /
-                         apple-touch-icon[-precomposed]) is removed. The files are rendered from /favicon.svg by
-                         tools/pwa/make-icons.mjs.
+                         apple-touch-icon[-precomposed]) is removed. The files are rendered by
+                         tools/pwa/make-icons.mjs. ICON_V is raised when the tab icon changes: browsers hold on to a
+                         tab icon long past its cache headers, and a new URL is the one thing they all refetch.
      apple-mobile-web-app-capable / mobile-web-app-capable   yes
      apple-mobile-web-app-title   EM  (a page in OWN_APP: its own name)
      apple-mobile-web-app-status-bar-style   black-translucent (dark pages) | default (light pages)
@@ -86,10 +87,12 @@ export const OWN_APP = { 'hand.html': { manifest: '/hand.webmanifest', title: 'H
 const manifestFor = (rel) => (OWN_APP[rel] ? OWN_APP[rel].manifest : '/manifest.webmanifest');
 const titleFor = (rel) => (OWN_APP[rel] ? OWN_APP[rel].title : 'EM');
 
-/* The icon set: one owner of the three links, in order. An "icon link" is any <link> whose rel names an icon. */
+/* The icon set: one owner of the three links, in order. An "icon link" is any <link> whose rel names an icon.
+   ICON_V versions the two TAB icons only (sw.js serves /favicon.ico|svg?v=N from its caches like any other asset). */
+export const ICON_V = 3;
 export const ICON_LINKS = [
-  '<link rel="icon" href="/favicon.ico" sizes="48x48">',
-  '<link rel="icon" href="/favicon.svg" type="image/svg+xml">',
+  `<link rel="icon" href="/favicon.ico?v=${ICON_V}" sizes="48x48">`,
+  `<link rel="icon" href="/favicon.svg?v=${ICON_V}" type="image/svg+xml">`,
   '<link rel="apple-touch-icon" href="/apple-touch-icon.png">',
 ];
 const isIconLink = t => (attr(t, 'rel') || '').toLowerCase().split(/\s+/).some(r => r === 'icon' || r === 'mask-icon' || r.startsWith('apple-touch-icon'));
