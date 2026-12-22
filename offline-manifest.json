@@ -1,6 +1,6 @@
 {
   "generated": "tools/pwa/build-offline-manifest.mjs — do not edit by hand",
-  "version": "ab30ab0687f9",
+  "version": "84ba65080776",
   "core": { "bytes": 652785, "entries": [
     {"url":"/","hash":"406fd1be9641ccc1","bytes":5739,"type":"page","title":"Eva Maskalenko — Wearable Tech & Materials Design","file":"index.html"},
     {"url":"/about","hash":"a8174fbb42e3e5e8","bytes":3506,"type":"page","title":"About — Eva Maskalenko","file":"about.html"},
@@ -27,7 +27,7 @@
     {"url":"/tokens.css","hash":"737ba98458f630c9","bytes":2994,"type":"asset"},
     {"url":"https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap","hash":"cb6ea267222ef264","bytes":425866,"type":"fontcss"}
   ] },
-  "full": { "bytes": 34349419, "entries": [
+  "full": { "bytes": 34351156, "entries": [
     {"url":"/bloom","hash":"1fa23ede89dbaa3e","bytes":8671,"type":"page","title":"Parametric Bloom — Eva Maskalenko","file":"bloom.html"},
     {"url":"/bloom-texture-lab","hash":"64d8fa3f81b8a12d","bytes":7517,"type":"page","title":"Bloom Texture Lab","file":"bloom-texture-lab.html"},
     {"url":"/bug","hash":"40bbd8b2347c2a1c","bytes":20298,"type":"page","title":"Parametric Bug — Eva Maskalenko","file":"bug.html"},
@@ -252,7 +252,7 @@
     {"url":"/knit-lab-worker.js","hash":"3ce12e20cd1fc67f","bytes":256,"type":"asset"},
     {"url":"/knit-lab.css","hash":"b93db1b24e38fa6b","bytes":3318,"type":"asset"},
     {"url":"/knit-lab.js","hash":"baf7382a4252b70d","bytes":20326,"type":"asset"},
-    {"url":"/knitting-machines-3d.js","hash":"12cad6c59465c956","bytes":232178,"type":"asset"},
+    {"url":"/knitting-machines-3d.js","hash":"b7251678c4f485b8","bytes":233915,"type":"asset"},
     {"url":"/knitting-machines-families.js","hash":"6cffce68066e155a","bytes":71528,"type":"asset"},
     {"url":"/knitting-machines-howto.js","hash":"e0f67487fbf68dc7","bytes":68374,"type":"asset"},
     {"url":"/knitting-machines-sweater.js","hash":"5fd942d915eb29e7","bytes":20956,"type":"asset"},
