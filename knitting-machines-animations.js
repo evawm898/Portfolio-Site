@@ -3,6 +3,7 @@ import { Cloth, Ring, P, RACK0, HC, EYE, XA } from './knitting-machines-yarn.js'
 import { mountScene, HUE } from './knitting-machines-scene.js';
 import { Sweater, N } from './knitting-machines-sweater.js';
 import { BedMap, SoFar } from './knitting-machines-sweater-map.js';
+import { WarpKnit } from './knitting-machines-warp.js';
 
 // yarn being laid is light teal, yarn already knitted petrol; the loop to follow is plum. Tagged loops keep their letter.
 const look = tags => Object.assign((l, m) => { const tag = tags[l.id]; return { tag, c: tag && tag === 'A' ? HUE.follow : m.p.yarn && l.c === m.p.c0 + 1 ? HUE.active : HUE.passive }; }, { tags });
@@ -179,5 +180,26 @@ function sweater(root) {
   });
 }
 
-export const ANIMATIONS = { cycle, actions, hold, carrier: carriers, circ: circular, twobed: sideways, fourbed, garment: sweater };
+// ------------------------------------------------------------------------------------------------
+// ANIMATION 9: weft and warp on the same needles, side by side. While the warp needles make four rows the carrier makes two
+// ------------------------------------------------------------------------------------------------
+function weftWarp(root) {
+  const n = 7, courses = 5, weft = new Cloth({ n, courses, passes: [{ d: 1 }, { d: -1 }] }), warp = new WarpKnit({ n, courses }), two = 2 * PASS(n), cloth = { weft, warp, when: t => ({ t, weft: weft.when(Math.min(two - 1e-6, t / 4 * two)), warp: warp.when(Math.min(4 - 1e-6, t)) }) };
+  return mountScene(root, {
+    name: 'weftwarp', still: 0.2, cloth, data: ['plain', 'warp'], attach: (c, [p, w]) => { weft.knit = p.knit; warp.warp = w; },
+    steps: [{ t: [0, 0.2], s: 3 }, { t: [0.2, 0.53], s: 5 }, { t: [0.53, 1], s: 5 }, { t: [1, 4], s: 16 }],
+    drawing: K => ({ weft: new K.ClothDrawing(K.newScene(), weft, { look: look({}), len: BED, fade: [0.4, 3.4], backBed: false }), warp: new K.WarpDrawing(K.newScene(), warp, { colours: [HUE.a, HUE.b, HUE.c, HUE.d] }) }),
+    views: (K, S, host) => {
+      const { THREE } = K, cut = [new THREE.Plane(new THREE.Vector3(0, 0, -1), 3.4)], o = { at: [(n - 1) * P / 2, -2.8, -2], v: 0.5, wide: (n + 1.6) * P, tall: 46.6, az: 0, el: 12, clip: cut, redraw: () => S.player.redraw() }, V = {};
+      for (const k of ['weft', 'warp']) { const h = host(k); if (h) { V[k] = K.makeView(h, { ...o }); V[k].onTurn = S.turned; } }
+      return { views: Object.values(V), draw(m, now, D) {
+        const a = D.weft.draw(m.weft), b = D.warp.draw(m.warp), e = a.eye, g = b.guides[3]; D.weft.front.g.visible = false; for (const q of D.weft.byId.values()) q.plain();
+        if (V.weft) { V.weft.lab('c', 'carrier', e ? [e[0], e[1] + 7.6, e[2]] : [0, 0, 0], -1, !!e && e[0] > -P && e[0] < n * P && !V.weft.turned); V.weft.render(D.weft.scene); }
+        if (V.warp) { V.warp.lab('g', 'a guide for each yarn', K.onBed('F', g.x, g.u + 5, g.n), -1, !V.warp.turned); V.warp.render(D.warp.scene); } return { weft: a, warp: b };
+      } };
+    },
+  });
+}
+
+export const ANIMATIONS = { cycle, actions, hold, carrier: carriers, circ: circular, twobed: sideways, fourbed, garment: sweater, weftwarp: weftWarp };
 export function mountAnimations(root = document) { for (const name in ANIMATIONS) { const r = root.querySelector(`[data-km="${name}"]`); if (r && r.classList.contains('km-an')) ANIMATIONS[name](r); } }

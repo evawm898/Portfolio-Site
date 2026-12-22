@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { P, R, S45, HC, VERGE, BEDS, HEIGHT, RACK0, NEEDLE as N, EYE, onBed as at3, smooth, lift, drop } from './knitting-machines-yarn.js';
+import { GUIDE } from './knitting-machines-warp.js';
 
 export { THREE };
 export const PAL = {
@@ -142,7 +143,7 @@ export const onBed = (bed, x, u, n) => V(...at3(bed, x, u, n));
 export function makeNeedle(scene, bed) {
   const K = parts(), g = named(short(bed) + ' needle', new THREE.Group()), latch = new THREE.Group(), leaf = named('transfer spring', new THREE.Mesh(K.leafAt(0), K.leafMat)), rivet = named('rivet', new THREE.Mesh(K.rivet, K.steel)); g.matrixAutoUpdate = false;
   rivet.position.set(0, N.PIV.a, N.PIV.b); latch.position.copy(rivet.position); latch.add(named('latch blade', new THREE.Mesh(K.blade, K.latch)), named('latch spoon', new THREE.Mesh(K.spoon, K.latch))); g.add(named('stem and hook', new THREE.Mesh(K.body, K.steel)), rivet, latch, leaf); scene.add(g);
-  const q = { g, bed, x: 0, body: g.children[0], set({ x, u, th, leaf: open = 0 }) { q.x = x; g.matrix.copy(BASIS[bed]).setPosition(onBed(bed, x, u, 0)); latch.rotation.x = th; leaf.geometry = K.leafAt(open); g.matrixWorldNeedsUpdate = true; },
+  const q = { g, bed, x: 0, body: g.children[0], plain() { leaf.visible = false; }, set({ x, u, th, leaf: open = 0 }) { q.x = x; g.matrix.copy(BASIS[bed]).setPosition(onBed(bed, x, u, 0)); latch.rotation.x = th; leaf.geometry = K.leafAt(open); g.matrixWorldNeedsUpdate = true; },
     ring(r, { x, u, th }) { q.x = x; upright(g.matrix, x / r, r, u); latch.rotation.x = th; g.matrixWorldNeedsUpdate = true; } }; return q;
 }
 const SLOT = N.T + 0.3, FLOOR = -N.H - 0.25;                     // a trick: its width, how deep its floor lies
@@ -282,6 +283,36 @@ export class RingDrawing {
     const X = [], Y = [], F = ring.every; let a1 = 0; for (let k = 0; k < ring.N; k++) { const q = m.t - ring.lead + k, x = ((q + F / 2) % F + F) % F - F / 2, a = q * P / r; bar(k === mark ? Y : X, a, lift(x)); if (k === mark) a1 = a; }
     const put = (o, X) => { const n = X.length / 3; let g = o.geometry; if (!g.attributes.position || g.attributes.position.count !== n) { g = o.geometry = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); o.frustumCulled = false; } g.attributes.position.array.set(X); g.attributes.position.needsUpdate = true; g.computeVertexNormals(); }; put(this.bars, X); put(this.one, Y);
     this.wale.set(Array.from({ length: 42 }, (_, i) => { const [n, u] = this.hang(i * 3.4); return [(r + n) * Math.sin(a1), u, (r + n) * Math.cos(a1)]; }), i => { const f = clamp((42 - i) / 12); return [f, f, f]; }); this.at = V((r + 2) * Math.sin(a1), 6, (r + 2) * Math.cos(a1));
+  }
+}
+
+// ------------------------------------------------------------------------------------------------
+// WARP KNITTING (WarpKnit, knitting-machines-warp.js): the needles, a guide for every yarn, and the yarns
+// ------------------------------------------------------------------------------------------------
+export class WarpDrawing {
+  // colours: yarn j has colour j, over and over; fade: as for a cloth; rod: how much of each guide is drawn above its ring
+  constructor(scene, knit, { colours, fade = [0.4, 3.4], sides = 10, rod = 4.2 }) {
+    Object.assign(this, { scene, knit, colours, fade }); this.needles = Array.from({ length: knit.n }, () => makeNeedle(scene, 'F')); for (const q of this.needles) q.plain(); this.byId = new Map(this.needles.map((q, k) => ['F' + k, q])); this.tubes = new Map(); this.sides = sides;
+    const ring = new THREE.TorusGeometry(GUIDE.r, GUIDE.w, 8, 24), bar = new THREE.CylinderGeometry(GUIDE.rod, GUIDE.rod, rod, 10); bar.translate(0, GUIDE.r + rod / 2, 0);
+    this.guides = Array.from({ length: knit.n + 1 }, () => { const m = new THREE.MeshStandardMaterial({ color: PAL.carrier, metalness: 0.5, roughness: 0.38 }), g = named('guide', new THREE.Group()); g.matrixAutoUpdate = false; g.add(named('guide eyelet', new THREE.Mesh(ring, m)), named('guide rod', new THREE.Mesh(bar, m))); g.userData.own = m.color.clone(); g.userData.m = m; scene.add(g); return g; });
+  }
+  tube(j, run) { const k = j + '/' + run; let t = this.tubes.get(k); if (!t) this.tubes.set(k, t = new Tube(this.scene, 'yarn ' + (j + 2), { sides: this.sides })); return t; }
+  colour(j) { const n = this.colours.length; return this.colours[((j % n) + n) % n]; }
+  light(x) { const { fade, knit } = this, a = P / 2 - fade[0], x1 = (knit.n - 1) * P; return clamp(Math.min(x + a, x1 + a - x) / fade[1]); }
+  draw(m) {
+    const { knit } = this, needles = knit.needles(m), guides = knit.guides(m), yarns = knit.yarns(m), loops = new Map(), live = new Set(), gone = 1 - clamp(m.s);
+    needles.forEach((q, k) => this.needles[k].set(q));
+    guides.forEach((g, i) => { const o = this.guides[i], f = clamp(this.light(g.x) * 3); o.visible = f > 0.02; o.matrix.copy(BASIS.F).setPosition(V(...at3('F', g.x, g.u, g.n))); o.matrixWorldNeedsUpdate = true; o.userData.m.color.copy(o.userData.own).multiplyScalar(f); });
+    for (const y of yarns) {
+      const from = [], pts = smooth(y.pts, 0.42, from), c = rgb(this.colour(y.j)), n = pts.length, end = y.pts.marks[0][2], top = y.pts.length - 6;
+      for (const [id, a, b] of y.pts.marks) { const h = (a + b) / 2, i = from.findIndex(q => q >= h); if (i >= 0) loops.set(id, pts[i]); }
+      // (the oldest row goes out as the new one is made; above its guide the yarn fades into the dark; and where a yarn leaves
+      // the drawn needles it is left out until it comes back)
+      const f = pts.map((p, i) => this.light(p[0]) * (from[i] < end ? gone : 1) * (from[i] > top ? clamp((n - 1 - i) / 8) : 1)); let run = 0; y.drawn = pts;
+      for (let i = 0; i < n; i++) { if (f[i] <= 0) continue; let k = i; while (k < n - 1 && f[k + 1] > 0) k++; if (k - i > 2) { const a = i; live.add(this.tube(y.j, run)); this.tube(y.j, run++).set(pts.slice(i, k + 1), q => { const l = f[a + q]; return [c[0] * l, c[1] * l, c[2] * l]; }); } i = k; }
+    }
+    for (const t of this.tubes.values()) if (!live.has(t)) t.hide();
+    return { needles, yarns, guides, loops };
   }
 }
 

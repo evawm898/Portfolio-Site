@@ -12,21 +12,13 @@
 // petrol only. PLAYBACK is Part 1's makePlayer: one rAF loop per drawing, on screen only, never
 // on its own under prefers-reduced-motion, every frame a pure function of time.
 import {
-  COL, YARNS, NEEDLE, needleMarkup, makePlayer, registry, bindPlay, REDUCE, load3D, reveal3D, cite,
-  f1, clamp, lerp, ease, seg, txt, dashAttr, ring, miniLoop, WW, weftWarpAt, WARP_STEPS,
+  COL, YARNS, NEEDLE, needleMarkup, registry, REDUCE, cite, f1, txt, dashAttr, ring,
 } from './knitting-machines.js';
 import { stitchPath } from './knitting-machines-howto.js';
 
 const Y = Object.fromEntries(YARNS.map(y => [y.id, y]));
 const tri = (x, y, a, c = COL.dim, sz = 4) => `<path d="M${f1(x + sz * Math.cos(a))},${f1(y + sz * Math.sin(a))} L${f1(x + sz * Math.cos(a + 2.5))},${f1(y + sz * Math.sin(a + 2.5))} L${f1(x + sz * Math.cos(a - 2.5))},${f1(y + sz * Math.sin(a - 2.5))} Z" fill="${c}"/>`;
 const yarnStroke = (id, w = 2) => `stroke="${Y[id].color}" stroke-width="${w}"${dashAttr(Y[id].dash)}`;
-const stepsBar = (ol, labels, onPick) => {
-  if (!ol) return () => {};
-  ol.innerHTML = labels.map((l, i) => `<li><button type="button" data-step="${i}">${l}</button></li>`).join('');
-  const bs = [...ol.querySelectorAll('button')];
-  bs.forEach(b => b.addEventListener('click', () => onPick(+b.dataset.step)));
-  return cur => bs.forEach((b, i) => b.setAttribute('aria-current', String(i === cur)));
-};
 
 // ------------------------------------------------------------------------------------------------
 // BEDS IN SECTION. A bed is drawn in its needle's own frame (x across the needle, y along the stem,
@@ -430,83 +422,6 @@ export function mountGlossary(root, extraSkip = '') {
 }
 
 // ------------------------------------------------------------------------------------------------
-// §10 · ANIMATION 8 — weft and warp side by side (Eva, Dec 9). The 2D drawing is the fallback with
-// no WebGL; both draw from weftWarpAt(t). Rows: the newest on the needles at the top.
-// ------------------------------------------------------------------------------------------------
-function mountWeftWarp(root) {
-  const el = root.querySelector('[data-km="weftwarp"]'); if (!el) return;
-  const svg = el.querySelector('[data-km-ww-2d] svg'), capW = el.querySelector('[data-km-cap-weft]'), capR = el.querySelector('[data-km-cap-warp]');
-  let three = null;
-  const VW = 700, VH = 340, N = WW.N, PX = 46, TY = 92, RH = 34;
-  svg.setAttribute('viewBox', `0 0 ${VW} ${VH}`);
-  const uLoop = (x, y, a) => `C${f1(x - 13)},${f1(y - a)} ${f1(x + 13)},${f1(y - a)} ${f1(x + 15)},${f1(y)}`;
-  const render = t => {
-    const S = weftWarpAt(t), W = S.weft, R = S.warp;
-    if (three) three.draw(t);
-    else {
-      let b = '';
-      // ---- weft (left; the panel captions above name the two sides)
-      const X0 = 60;
-      for (let k = 0; k < N; k++) { const x = X0 + k * PX, up = W.rise(k) * 10; b += `<path d="M${x},${TY - 30 - up} V${TY - up}" stroke="${COL.ink2}" stroke-width="2.4" stroke-linecap="round"/>`; }
-      const nRows = W.c, fedAny = [...Array(N).keys()].some(k => W.fed(k));
-      for (let c = 0; c < nRows; c++) {
-        const y = TY + (nRows - 1 - c) * RH + (fedAny ? RH * 0.6 : 0) + 22;
-        let d = `M${X0 - 22},${f1(y)} L${X0 - 15},${f1(y)} `;
-        for (let k = 0; k < N; k++) d += uLoop(X0 + k * PX, y, 34) + ` L${f1(X0 + k * PX + PX - 15)},${f1(y)} `;
-        b += `<path d="${d}" fill="none" ${yarnStroke('A', 1.8)}/>`;
-      }
-      // (the carrier runs on past the last needle; in the drawing it stops at the edge of the weft side)
-      const cx = clamp(X0 + W.p * PX, X0 - 34, X0 + (N - 1) * PX + 34);
-      if (fedAny) {
-        const ks = [...Array(N).keys()].filter(k => W.fed(k)).sort((a, z) => (a - z) * W.dir);
-        const y = TY + 18;
-        let d = `M${f1(X0 + ks[0] * PX - W.dir * 22)},${f1(y)} `;
-        for (const k of ks) { const x = X0 + k * PX; d += `L${f1(x - W.dir * 15)},${f1(y)} C${f1(x - W.dir * 13)},${f1(y - 6 - 26 * W.g(k))} ${f1(x + W.dir * 13)},${f1(y - 6 - 26 * W.g(k))} ${f1(x + W.dir * 15)},${f1(y)} `; }
-        d += `L${f1(cx)},${f1(TY - 52)}`;
-        b += `<path d="${d}" fill="none" ${yarnStroke('B', 2)}/>`;
-      }
-      b += `<rect x="${f1(cx - 8)}" y="${TY - 72}" width="16" height="20" rx="2" fill="${COL.raised}" stroke="${COL.ink2}"/>` + txt(cx, TY - 78, 'carrier', { anchor: 'middle', size: 9.5 });
-      // ---- warp (right)
-      // (its own, narrower pitch, so the guides' full shog stays inside the drawing)
-      const X1 = 410, PW = 40;
-      for (let k = 0; k < N; k++) { const x = X1 + k * PW, up = -R.reach * 10; b += `<path d="M${x},${TY - 30 - up} V${TY - up}" stroke="${COL.ink2}" stroke-width="2.4" stroke-linecap="round"/>`; }
-      const eyeY = TY - 44 + 14 * R.swing;
-      // (the bar carries the guides: it sits where they are, whichever way this course shogs)
-      b += `<rect x="${f1(X1 + (R.guides[0] + 0.5 - 0.8) * PW)}" y="${f1(eyeY - 22)}" width="${f1((N + 0.6) * PW)}" height="8" fill="${COL.raised}" stroke="${COL.ink2}"/>`;
-      const F = R.fab, nC = F.n + (F.lap != null ? 1 : 0);
-      R.guides.forEach((g, gi) => {
-        const j = gi - 1, gx = X1 + g * PW, tr = j === 2;
-        b += `<path d="M${f1(gx)},${f1(eyeY - 14)} V${f1(eyeY)}" stroke="${COL.ink2}" stroke-width="2"/>`;
-        // the yarn's loops, newest first, from its guide down
-        let d = `M${f1(gx)},${f1(eyeY)} `;
-        for (let c = nC - 1; c >= 0; c--) {
-          const k = j + (c % 2), x = X1 + k * PW, y = TY + 18 + (nC - 1 - c) * RH, a = c === F.n && F.lap != null ? 6 + 26 * (F.g ?? 0) : 32;
-          if (k < 0 || k >= N) { d += `L${f1(X1 + (j + 0.5) * PW)},${f1(y)} `; continue; }
-          const s = c % 2 === 0 ? 1 : -1;
-          d += `L${f1(x + s * 15)},${f1(y)} C${f1(x + s * 13)},${f1(y - a)} ${f1(x - s * 13)},${f1(y - a)} ${f1(x - s * 15)},${f1(y)} L${f1(x + s * 10)},${f1(y + 8)} `;
-        }
-        b += `<path d="${d}" fill="none" ${yarnStroke(tr ? 'B' : 'A', tr ? 2 : 1.4)}/>`;
-      });
-      b += txt(410 + 2.5 * 40, VH - 10, 'one yarn per needle, all knit at once', { anchor: 'middle', size: 9.5 });
-      b += txt(X0 + 2.5 * PX, VH - 10, 'one yarn makes the whole row', { anchor: 'middle', size: 9.5 });
-      svg.innerHTML = b;
-    }
-    if (capW) capW.textContent = W.fed(W.dir > 0 ? N - 1 : 0) ? 'Row done: the carrier turns, and the next row comes back the other way.' : 'The carrier lays its one yarn across the needles; each needle knits as it passes, one after another.';
-    if (capR) capR.textContent = WARP_STEPS[R.step];
-  };
-  const p = makePlayer('weftwarp', el, { duration: 27, render, still: 0.62 });
-  bindPlay(el.querySelector('[data-km-play]'), p);
-  load3D().then(m => {
-    if (!m) return;
-    three = m.mountWeftWarp3D(el, { redraw: () => p.redraw() });
-    if (!three) return;
-    p.three = three;
-    reveal3D(el, [el.querySelector('[data-km-ww-2d]')], m);
-    p.redraw();
-  });
-}
-
-// ------------------------------------------------------------------------------------------------
 export function mountFamilies(root = document) {
   mountJerseys(root);
   mountUnlock(root);
@@ -514,7 +429,6 @@ export function mountFamilies(root = document) {
   mountXbed(root);
   mountRules(root);
   mountThree(root);
-  mountWeftWarp(root);
   mountExamples(root);
   mountCalc(root);
   mountGlossary(root);

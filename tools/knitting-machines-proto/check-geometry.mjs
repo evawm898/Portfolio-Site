@@ -53,6 +53,8 @@ export const TASKS = [
   { player: 'circ', name: 'Animation 5', v: {}, parts: [[0, 13, DT], [60, 61.1, DT], [144.4, 1e6, DT]], apart: true, jobs: 3 },
   { player: 'twobed', name: 'Animation 6', v: {}, parts: ALL, jobs: 3 },
   { player: 'fourbed', name: 'Animation 7', v: {}, parts: ALL, jobs: 3 },
+  // (time in rows here: 0.005 of a row is 200 samples a cycle)
+  { player: 'weftwarp', name: 'Animation 9', v: {}, parts: [[0, 1e6, 0.005]], jobs: 4 },
 ];
 const JUMP = 0.02, STRETCH = 0.12;
 const RULES = ['steel', 'yarn', 'bend', 'corner', 'segment', 'snap', 'length'];
