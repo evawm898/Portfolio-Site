@@ -1,4 +1,4 @@
-// narrow-webbing-view.js — the viewing tools every drawing on Field Notes No. 11 (/narrow-webbing.html)
+// narrow-webbing-view.js — the viewing tools every drawing on Field Notes No. 06 (/narrow-webbing.html)
 // shares: SLOW IT DOWN, ZOOM IN, NAME WHAT YOU ARE LOOKING AT. Nothing here draws a yarn; it wraps the
 // drawings the page already makes.
 //  · speed and step: next to every Play button, ¼× ½× 1× (the player's own duration, scaled) and a step

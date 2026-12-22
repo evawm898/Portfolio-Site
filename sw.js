@@ -35,7 +35,7 @@
                         at most every CHECK_EVERY_MS unless { force: true })
      download-full   -> progress events { type: 'progress', done, total, bytes }, then a status
      clear-offline   -> deletes the full copy, then a status */
-const CACHE_VERSION = 'v8';
+const CACHE_VERSION = 'v9';
 const PAGES = `em-pages-${CACHE_VERSION}`;
 const ASSETS = `em-assets-${CACHE_VERSION}`;
 const CDN = `em-cdn-${CACHE_VERSION}`;

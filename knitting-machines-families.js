@@ -1,4 +1,4 @@
-// knitting-machines-families.js — sections 06–12 of Field Notes No. 10, "Needle by Needle"
+// knitting-machines-families.js — sections 06–12 of Field Notes No. 05, "Needle by Needle"
 // (/knitting-machines.html): the three machine families, side by side, examples, the spec reader
 // and the glossary.
 //
@@ -785,7 +785,7 @@ function mountCalc(root) {
 // §13 · GLOSSARY. The definitions live once, in the §13 list (<dt data-term data-match>). On mount
 // the first mention of each term in each section is wrapped in a .km-term that shows its definition
 // in one shared tooltip on hover, focus or tap. Headings, controls, links, captions inside drawings
-// and the glossary itself are left alone. Exported: Field Notes No. 11 (narrow-webbing.js) mounts the
+// and the glossary itself are left alone. Exported: Field Notes No. 06 (narrow-webbing.js) mounts the
 // same glossary, passing its own extra selectors to leave alone.
 // ------------------------------------------------------------------------------------------------
 export function mountGlossary(root, extraSkip = '') {

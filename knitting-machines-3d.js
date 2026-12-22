@@ -1,4 +1,4 @@
-// knitting-machines-3d.js — the 3D drawings of Field Notes No. 10, "Needle by Needle".
+// knitting-machines-3d.js — the 3D drawings of Field Notes No. 05, "Needle by Needle".
 // Loaded on demand by knitting-machines.js (dynamic import), so the page's text and its 2D
 // drawings never wait for three.js; if WebGL is not available the 2D animations stay in place.
 //

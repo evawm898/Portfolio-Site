@@ -1,6 +1,6 @@
 # Dyeing field note — tools
 
-`/dyeing.html` is Field Notes No. 08, "Dyeing". It has four parts and thirteen animations:
+`/dyeing.html` is Field Notes No. 07, "Dyeing". It has four parts and thirteen animations:
 
 * **01 Where Color Enters.** A stage picker over the polymer → fiber → yarn → fabric chain. It is a row of four on wide screens, and under 560 px a 2 × 2 grid that draws its own labels. Then the three ways to dye yarn (skein, package, warp beam), and how far the dye gets into a yarn.
 * **02 Inside, On, or Into.** Solution-dyed, pigment printed, and dyed, each shown as a fiber cross-section.

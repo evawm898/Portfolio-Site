@@ -1,4 +1,4 @@
-/* color-change.js — Field Notes No. 07
+/* color-change.js — Field Notes No. 08
    Eight colour-change mechanisms, each animated at the level where the change
    actually happens, grouped by what moves: pigment (electrophoretic ink,
    cephalopod chromatophores), the pigment's chemistry (thermochromic leuco

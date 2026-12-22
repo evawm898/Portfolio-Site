@@ -1,4 +1,4 @@
-// narrow-webbing-band.js — the elastic-band sections of Field Notes No. 11, "Pick by Pick"
+// narrow-webbing-band.js — the elastic-band sections of Field Notes No. 06, "Pick by Pick"
 // (/narrow-webbing.html §07–§10): single against double weft on a band, where each yarn goes, the
 // pick grid (density) and what tension does (relief, taper). Mounted by narrow-webbing.js.
 //

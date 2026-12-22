@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// verify-page.mjs — Field Notes No. 10, "Needle by Needle" (/knitting-machines.html), in a real
+// verify-page.mjs — Field Notes No. 05, "Needle by Needle" (/knitting-machines.html), in a real
 // browser at 1280 and 390. Not in CI (no workflow names these files): run it by hand.
 //   NODE_PATH=/opt/node22/lib/node_modules node tools/knitting-machines-proto/verify-page.mjs
 // Per width:

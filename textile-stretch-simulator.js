@@ -1,4 +1,4 @@
-/* textile-stretch-simulator.js — Field Notes No. 05
+/* textile-stretch-simulator.js — Field Notes No. 04
    An interactive, quasi-static model of how a knitted and a woven fabric
    stretch, drawn at the yarn level.
 
