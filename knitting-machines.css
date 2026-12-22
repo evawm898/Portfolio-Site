@@ -77,7 +77,7 @@ p.km-dim { font-size: 12.5px; }
 .km-anatomy { --km-turq: #5ff0dc; }
 .km-loop.is-course { stroke: var(--color-petrol); stroke-dasharray: 2 4.5; }
 .km-loop.is-wale { stroke: var(--km-turq); stroke-dasharray: 9 4; }
-.km-loop.is-both { stroke: var(--color-indigo); stroke-width: 6.5; }
+.km-loop.is-both { stroke: var(--color-indigo); stroke-width: calc(var(--sw, 5) * 1.3px); }
 .km-swatch { display: inline-block; width: 1.6em; height: 0; vertical-align: middle; margin: 0 0.35em 0 0.1em; border-top: 2px dashed; }
 .km-swatch--course { border-top: 2px dotted var(--color-petrol); }
 .km-swatch--wale { border-top-color: var(--km-turq); }
@@ -160,17 +160,6 @@ p.km-dim { font-size: 12.5px; }
 .km-card b { font-weight: 500; }
 .km-card__h { font-family: var(--serif); font-size: 1.15rem !important; font-weight: 500; }
 .km-card__h .n { font-family: var(--mono); font-size: 12px; color: var(--color-seafoam); margin-right: 0.6em; }
-
-/* on a phone the wide drawings keep a readable size and scroll sideways inside their own box.
-   The box scrolls up to 780 px, not 600: the garment map keeps a 720 px minimum, and between
-   601 and 780 px (the iPhone Duo's inner screen, upright) it pushed the whole page sideways. */
-@media (max-width: 780px) {
-  .km-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin-right: -6vw; padding-right: 6vw; }
-}
-@media (max-width: 600px) {
-  .km-scroll svg { min-width: 540px; }
-}
-
 
 /* ---------- part 2: sections 06–12 ---------- */
 .km-readout--inline { margin: 0; min-height: 0; }
@@ -450,7 +439,8 @@ p.km-dim { font-size: 12.5px; }
   .km-sf__anim { grid-template-columns: minmax(0, 1fr); }
   .km-sf__anim .km-passes { grid-template-columns: repeat(auto-fill, minmax(11rem, 16rem)); }
 }
-.km-sf__step .km-controls + .km-sf__text { margin-top: 1.4rem; }
+.km-sf__step .km-an { margin-top: 1.2rem; }
+.km-sf__step .km-an + *, .km-sf__step .km-passes + .km-sf__text { margin-top: 1.8rem; }
 .km-sf__pair { display: grid; grid-template-columns: repeat(auto-fit, minmax(17rem, 1fr)); gap: 0.6rem 1.2rem; }
 
 /* §13 increases and floats */

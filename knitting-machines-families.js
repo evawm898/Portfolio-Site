@@ -12,7 +12,7 @@
 // petrol only. PLAYBACK is Part 1's makePlayer: one rAF loop per drawing, on screen only, never
 // on its own under prefers-reduced-motion, every frame a pure function of time.
 import {
-  COL, YARNS, NEEDLE, needleMarkup, registry, REDUCE, cite, f1, txt, dashAttr, ring,
+  COL, YARNS, NEEDLE, needleMarkup, registry, REDUCE, cite, f1, txt, dashAttr, ring, fit, inside,
 } from './knitting-machines.js';
 import { stitchPath } from './knitting-machines-howto.js';
 
@@ -21,55 +21,35 @@ const tri = (x, y, a, c = COL.dim, sz = 4) => `<path d="M${f1(x + sz * Math.cos(
 const yarnStroke = (id, w = 2) => `stroke="${Y[id].color}" stroke-width="${w}"${dashAttr(Y[id].dash)}`;
 
 // ------------------------------------------------------------------------------------------------
-// BEDS IN SECTION. A bed is drawn in its needle's own frame (x across the needle, y along the stem,
-// the knock-over line at y = 0) inside one group rotated to the bed's angle; a back bed is the front
-// bed mirrored. The lower beds meet at 90 degrees, each 45 from horizontal (US 4,905,483; a US customs
-// ruling on V-bed machines gives the same). The upper beds (Eva, Dec 10: "I feel like the top beds
-// aren't really angled up that way") follow Shima Seiki's four-bed patent, US 4,905,483, FIG. 1: a
-// flattened inverted V, each only 5-10 degrees below horizontal (drawn at 8), lying on top of the
-// lower beds with their heads just above the gap and their needles pointing in and slightly up. Not
-// an X: crossing them was the older German design the patent improves on.
-//   o = { gx, gy, s, beds: 'v' | 'x', presser, hi: { fl, bl, fu, bu, lp }, tip: { fl: y, ... },
-//         label: true, dim: { ... } }
+// BEDS IN SECTION, as the 3D views have them (knitting-machines-yarn.js, BEDS). The lower beds meet at 90 degrees, each 45 from
+// level (US 4,905,483; a US customs ruling on V-bed machines). The upper beds (Eva, Dec 10: "I feel like the top beds aren't
+// really angled up that way") follow Shima Seiki's four-bed patent, US 4,905,483, FIG. 1: a flattened inverted V, each 5 to 10
+// degrees below level (drawn at 8), lying on top of the lower beds, their heads just above the gap. Not an X: crossing them was
+// the older German design the patent improves on. Every hook opens upward, away from the gap, and at rest its head is level
+// with the bed's edge (Spencer; Stoll's training manual).
+//   o = { gx, gy: the middle of the gap, at the lower beds' edges; s; beds: 'v' | 'x'; presser; hi: { fl, bl, fu, bu, lp };
+//         out: { fl: how far a needle has come out, ... }; dim: { ... }; label: true; fs }
 // ------------------------------------------------------------------------------------------------
-const BEDS = {
-  fl: { ang: 45, mirror: false, off: [-7, 0], name: 'front bed', nameX: 'front lower' },
-  bl: { ang: 45, mirror: true, off: [7, 0], name: 'back bed', nameX: 'back lower' },
-  fu: { ang: 82, mirror: false, off: [-12, -10], name: 'front upper', nameX: 'front upper' },
-  bu: { ang: 82, mirror: true, off: [12, -10], name: 'back upper', nameX: 'back upper' },
-};
-export function bedWorld(key, o, x, y) {
-  const B = BEDS[key], a = B.ang * Math.PI / 180, s = o.s;
-  const rx = x * Math.cos(a) - y * Math.sin(a), ry = x * Math.sin(a) + y * Math.cos(a);
-  return { x: o.gx + B.off[0] * s * 2 + (B.mirror ? -rx : rx), y: o.gy + B.off[1] * s * 2 + ry };
-}
+const BEDS = { fl: { ang: 45, at: [-10, 0], name: 'front bed', nameX: 'front lower' }, bl: { ang: 45, back: true, at: [10, 0], name: 'back bed', nameX: 'back lower' }, fu: { ang: 8, at: [-15, -13], name: 'front upper', nameX: 'front upper' }, bu: { ang: 8, back: true, at: [15, -13], name: 'back upper', nameX: 'back upper' } }, BED_LEN = 168;
+// a bed's own directions: u the way its needles point, n the way their hooks open
+const bedAxes = k => { const B = BEDS[k], a = B.ang * Math.PI / 180, q = B.back ? -1 : 1; return { u: [q * Math.cos(a), -Math.sin(a)], n: [-q * Math.sin(a), -Math.cos(a)] }; };
+// where a point of a needle is: x on the hook's side of its stem, y down from its head
+export function bedWorld(k, o, x, y) { const { u, n } = bedAxes(k), B = BEDS[k], s = o.s; return { x: o.gx + (B.at[0] - y * u[0] + x * n[0]) * s, y: o.gy + (B.at[1] - y * u[1] + x * n[1]) * s }; }
 export function bedSection(o) {
-  const s = o.s, keys = o.beds === 'x' ? ['fu', 'bu', 'fl', 'bl'] : ['fl', 'bl'];
-  const hi = o.hi || {}, dimmed = o.dim || {}, tip = o.tip || {};
-  let b = '';
-  const L = 168 * s, Lu = 168 * s;
+  const s = o.s, keys = o.beds === 'x' ? ['fl', 'bl', 'fu', 'bu'] : ['fl', 'bl'], hi = o.hi || {}, dimmed = o.dim || {}, out = o.out || {}, fs = o.fs || 10; let b = '';
   for (const k of keys) {
-    const B = BEDS[k], upper = k[1] === 'u', len = upper ? Lu : L;
-    const tf = `translate(${f1(o.gx + B.off[0] * s * 2)},${f1(o.gy + B.off[1] * s * 2)})${B.mirror ? ' scale(-1,1)' : ''} rotate(${B.ang})`;
-    const stroke = hi[k] ? COL.petrol : COL.lineStrong;
-    const ty = tip[k] ?? -8 * s;
-    // (an upper bed's needles lie on its top face, as the lower beds' do: its slab sits under them)
-    const sx = upper ? -1 : 1;
-    let g = `<path d="M${f1(-15 * s * sx)},${f1(6 * s)} H${f1(9 * s * sx)} V${f1(len)} H${f1(-15 * s * sx)} Z" fill="${COL.raised}" stroke="${stroke}" stroke-width="${hi[k] ? 1.8 : 1}"/>`;
-    g += `<path d="M${f1(-4 * s)},${f1(14 * s)} V${f1(len)} M${f1(4 * s)},${f1(14 * s)} V${f1(len)}" stroke="${COL.line}" stroke-width="1"/>`;
-    g += `<g transform="translate(0,${f1(ty)}) scale(${s})">${needleMarkup({ latch: o.latch ?? 0.2, stroke: hi[k] ? COL.petrol : dimmed[k] ? COL.faint : COL.ink2 })}</g>`;
-    b += `<g transform="${tf}"${dimmed[k] ? ' opacity="0.45"' : ''}>${g}</g>`;
-    if (o.label !== false) {
-      const p = bedWorld(k, o, -3 * s, len + 6 * s);
-      b += txt(p.x + (upper ? (B.mirror ? -30 : 30) * Math.min(1, s) : 0), p.y + (upper ? -16 : 16), o.beds === 'x' ? B.nameX : B.name, { anchor: 'middle', size: o.fs || 10, fill: hi[k] ? COL.petrol : COL.dim });
-    }
+    const { u, n } = bedAxes(k), upper = k[1] === 'u', stroke = hi[k] ? COL.petrol : COL.lineStrong, p = (x, y) => { const q = bedWorld(k, o, x, y); return `${f1(q.x)},${f1(q.y)}`; }, T = upper ? 13 : 22, off = out[k] || 0;
+    // the bed: the needles lie on its top; at the gap it is cut off upright, so the gap stays clear
+    let g = `<path d="M${p(3, 0)} L${p(3, BED_LEN)} L${p(-T, BED_LEN)} L${p(-T, upper ? 0 : T)} Z" fill="${COL.raised}" stroke="${stroke}" stroke-width="${hi[k] ? 1.8 : 1}" stroke-linejoin="round"/>`;
+    g += `<g transform="matrix(${[n[0] * s, n[1] * s, -u[0] * s, -u[1] * s].map(v => v.toFixed(3)).join(',')},${p(0, -off)})">${needleMarkup({ latch: o.latch ?? 0.92, stroke: hi[k] ? COL.petrol : dimmed[k] ? COL.faint : COL.ink2 })}</g>`;
+    b += `<g${dimmed[k] ? ' opacity="0.45"' : ''}>${g}</g>`;
+    if (o.label !== false) { const q = bedWorld(k, o, upper ? 14 : -T, upper ? BED_LEN - 34 : BED_LEN - 8); b += txt(q.x, q.y + (upper ? -6 : 14), o.beds === 'x' ? BEDS[k].nameX : BEDS[k].name, { anchor: 'middle', size: fs, fill: hi[k] ? COL.petrol : COL.dim }); }
   }
   if (o.presser) {
     // above the back upper bed (MACH2X specification), its wire reaching down into the gap
-    const py = o.gy - 62 * s, x0 = o.gx + 30 * s, x1 = o.gx + 120 * s, c = hi.lp ? COL.petrol : COL.dim;
-    b += `<path d="M${f1(x0)},${f1(py)} L${f1(x1)},${f1(py + 12 * s)}" stroke="${c}" stroke-width="${f1(Math.max(2, 7 * s))}" stroke-linecap="round"/>`;
-    b += `<path d="M${f1(x0)},${f1(py)} L${f1(o.gx + 4 * s)},${f1(o.gy - 24 * s)}" stroke="${c}" stroke-width="${f1(Math.max(1, 2.4 * s))}" fill="none"/>`;
-    if (o.label !== false) b += txt((x0 + x1) / 2 + 8 * s, py - 10, 'loop presser', { anchor: 'middle', size: o.fs || 10, fill: hi.lp ? COL.petrol : COL.dim });
+    const y = o.gy - 62 * s, x0 = o.gx + 34 * s, x1 = o.gx + 118 * s, c = hi.lp ? COL.petrol : COL.dim;
+    b += `<path d="M${f1(x0)},${f1(y)} L${f1(x1)},${f1(y + 12 * s)}" stroke="${c}" stroke-width="${f1(Math.max(2, 7 * s))}" stroke-linecap="round"/><path d="M${f1(x0)},${f1(y)} L${f1(o.gx + 5 * s)},${f1(o.gy - 24 * s)}" stroke="${c}" stroke-width="${f1(Math.max(1, 2.4 * s))}" fill="none"/>`;
+    if (o.label !== false) b += txt((x0 + x1) / 2 + 8 * s, y - 9, 'loop presser', { anchor: 'middle', size: fs, fill: hi.lp ? COL.petrol : COL.dim });
   }
   return b;
 }
@@ -86,31 +66,13 @@ function sinker(x, y, s, dir = 1) {
   return `<path d="M${p(0, 0)} L${p(22, 0)} L${p(22, -6)} L${p(30, -6)} L${p(30, 4)} L${p(66, 4)} L${p(66, 16)} L${p(0, 16)} Z" fill="${COL.raised}" stroke="${COL.ink2}" stroke-width="1.2"/>`;
 }
 function mountJerseys(root) {
-  const el = root.querySelector('[data-km="jerseys"]'); if (!el) return;
-  const svg = el.querySelector('svg'); svg.setAttribute('viewBox', '0 0 660 300');
-  const s = 1.1;
-  let b = '';
-  // single jersey
-  b += `<path d="M110,90 V300 M160,90 V300" stroke="${COL.lineStrong}"/><rect x="110" y="90" width="50" height="210" fill="${COL.raised}" opacity="0.5"/>`;
-  b += cylNeedle(132, 70, s);
-  b += sinker(140, 96, s * 0.8, 1) + txt(176, 128, 'sinker', { size: 10 });
-  b += txt(98, 210, 'cylinder', { anchor: 'end', size: 10 }) + txt(98, 224, 'needle', { anchor: 'end', size: 10 });
-  b += txt(135, 30, 'SINGLE JERSEY', { anchor: 'middle', size: 10.5, fill: COL.ink, ls: '0.1em' });
-  b += txt(135, 46, 'cylinder + sinkers', { anchor: 'middle', size: 9.5 });
-  // double jersey
-  const cx = 560;
-  b += `<path d="M${cx - 25},150 V300 M${cx + 25},150 V300" stroke="${COL.lineStrong}"/><rect x="${cx - 25}" y="150" width="50" height="150" fill="${COL.raised}" opacity="0.5"/>`;
-  b += cylNeedle(cx - 3, 122, s);
-  // the dial: a flat plate above and inside the cylinder, its needle lying flat and pointing out
-  b += `<path d="M${cx - 200},104 H${cx - 30} V118 H${cx - 200} Z" fill="${COL.raised}" stroke="${COL.lineStrong}"/>`;
-  b += dialNeedle(cx - 22, 104, s, { side: 'r' });
-  b += txt(cx - 130, 142, 'dial needle (lying flat, pointing out)', { anchor: 'middle', size: 10 });
-  b += txt(cx + 34, 230, 'cylinder', { size: 10 }) + txt(cx + 34, 244, 'needle', { size: 10 });
-  b += txt(cx - 100, 30, 'DOUBLE JERSEY', { anchor: 'middle', size: 10.5, fill: COL.ink, ls: '0.1em' });
-  b += txt(cx - 100, 46, 'cylinder + dial, needles at right angles', { anchor: 'middle', size: 9.5 });
-  b += `<path d="M${cx - 60},76 L${cx - 18},98" stroke="${COL.petrol}" stroke-width="1" stroke-dasharray="2 2"/>`;
-  b += txt(cx - 64, 74, 'the two hooks meet here', { anchor: 'end', size: 9.5, fill: COL.petrol });
-  svg.innerHTML = b;
+  const el = root.querySelector('[data-km="jerseys"]'); if (!el) return; const s = 1.1;
+  const head = (x, y, a, b) => txt(x, y, a, { anchor: 'middle', size: 10.5, fill: COL.ink, ls: '0.1em' }) + txt(x, y + 16, b, { anchor: 'middle', size: 10 });
+  const wall = (x, y0, y1) => `<rect x="${f1(x - 25)}" y="${y0}" width="50" height="${y1 - y0}" fill="${COL.raised}" opacity="0.5"/><path d="M${f1(x - 25)},${y0} V${y1} M${f1(x + 25)},${y0} V${y1}" stroke="${COL.lineStrong}"/>`;
+  const single = (x, y) => head(x, y + 14, 'SINGLE JERSEY', 'cylinder + sinkers') + wall(x, y + 74, y + 270) + cylNeedle(x - 3, y + 54, s) + sinker(x + 5, y + 80, s * 0.8, 1) + txt(x + 42, y + 112, 'sinker', { size: 10 }) + txt(x - 34, y + 190, 'cylinder', { anchor: 'end', size: 10 }) + txt(x - 34, y + 203, 'needle', { anchor: 'end', size: 10 });
+  // (the dial: a flat plate above and inside the cylinder, its needle lying flat and pointing out)
+  const double = (x, y) => { const c = x + 72; return head(x, y + 14, 'DOUBLE JERSEY', 'cylinder + dial') + wall(c, y + 134, y + 270) + cylNeedle(c - 3, y + 106, s) + `<path d="M${f1(c - 206)},${y + 88} H${f1(c - 30)} V${y + 102} H${f1(c - 206)} Z" fill="${COL.raised}" stroke="${COL.lineStrong}"/>` + dialNeedle(c - 22, y + 88, s, { side: 'r' }) + txt(c - 118, y + 126, 'dial needle, pointing out', { anchor: 'middle', size: 10 }) + txt(c - 34, y + 214, 'cylinder', { size: 10, anchor: 'end' }) + txt(c - 34, y + 227, 'needle', { size: 10, anchor: 'end' }); };
+  fit(el.querySelector('svg'), W => W > 560 ? { h: 270, b: single(W * 0.2, 0) + double(W * 0.68, 0) } : { h: 566, b: single(W / 2, 0) + double(W / 2 + 14, 296) });
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -118,13 +80,13 @@ function mountJerseys(root) {
 // bed's in the bottom row, from above; a knit loop is drawn closed round the needle's dot (§04).
 // ------------------------------------------------------------------------------------------------
 function unlockSvg(kind) {
-  const X0 = 26, P = 22, BY = 30, FY = 84, n = 8;
+  const round = kind === 'tube' || kind === 'half', X0 = round ? 40 : 28, P = kind === 'spacer' ? 20 : 22, BY = 30, FY = 84, n = 8, Z = { size: 9.5 };
   let b = '';
   const needles = (y, used) => Array.from({ length: n }, (_, k) => `<circle cx="${X0 + k * P}" cy="${y}" r="3.4" fill="${used(k) ? COL.raised : 'none'}" stroke="${used(k) ? COL.ink2 : COL.faint}" stroke-width="1"${used(k) ? '' : ' stroke-dasharray="1.5 1.5"'}/>`).join('');
   // the needle notation of §04: a knit closes a loop round the needle's dot
-  const loopAt = (x, y, up) => stitchPath('knit', x, 1, up ? 'F' : 'B');
+  const loopAt = (x, y, up, from) => stitchPath('knit', x, 1, up ? 'F' : 'B', from), low = FY + 8, high = BY - 8;
   const yarn = (d, id) => `<path d="${d}" fill="none" ${yarnStroke(id, 1.8)} stroke-linejoin="round"/>`;
-  b += txt(4, BY + 3, 'B', { size: 8.5 }) + txt(4, FY + 3, 'F', { size: 8.5 });
+  b += txt(3, BY + 3, 'B', Z) + txt(3, FY + 3, 'F', Z);
   if (kind === 'jersey') {
     b += needles(BY, () => false) + needles(FY, () => true);
     let d = `M${X0 - 14},${FY + 8}`; for (let k = 0; k < n; k++) d += loopAt(X0 + k * P, FY + 8, true);
@@ -132,28 +94,29 @@ function unlockSvg(kind) {
   } else if (kind === 'rib') {
     b += needles(BY, k => k % 2 === 1) + needles(FY, k => k % 2 === 0);
     let d = `M${X0 - 14},${(BY + FY) / 2}`;
-    for (let k = 0; k < n; k++) { const f = k % 2 === 0; d += loopAt(X0 + k * P, f ? FY + 8 : BY - 8, f); }
-    b += yarn(d + ` L${X0 + n * P},${(BY + FY) / 2}`, 'A');
-  } else if (kind === 'tube' || kind === 'half') {
+    for (let k = 0, from = [X0 - 14, (BY + FY) / 2]; k < n; k++) { const f = k % 2 === 0; d += loopAt(X0 + k * P, 0, f, from); from = [X0 + k * P + 5, f ? low : high]; }
+    b += yarn(d + ` C${X0 + (n - 1) * P + 17},${high} ${X0 + n * P - 4},${high + 10} ${X0 + n * P},${(BY + FY) / 2}`, 'A');
+  } else if (round) {
     const half = kind === 'half';
     const fU = k => !half || k % 2 === 0, bU = k => !half || k % 2 === 1;
     b += needles(BY, bU) + needles(FY, fU);
     let d = `M${X0 - 6},${FY + 8}`;
     for (let k = 0; k < n; k++) if (fU(k)) d += loopAt(X0 + k * P, FY + 8, true);
-    d += ` Q${X0 + n * P + 10},${(BY + FY) / 2} ${X0 + (n - 1) * P + 6},${BY - 8}`;
+    { const a = X0 + (half ? n - 2 : n - 1) * P + 5, z = X0 + (n - 1) * P + 5; d += ` L${a},${low} C${z + 26},${low} ${z + 26},${high} ${z},${high}`; }
     for (let k = n - 1; k >= 0; k--) if (bU(k)) d += stitchPath('knit', X0 + k * P, -1, 'B');
-    d += ` Q${X0 - 16},${(BY + FY) / 2} ${X0 - 6},${FY + 8}`;
+    { const a = X0 + (half ? P : 0) - 5; d += ` L${a},${high} C${X0 - 31},${high} ${X0 - 31},${low} ${X0 - 5},${low}`; }
     b += yarn(d, 'A') + tri(X0 + n * P / 2, FY + 8, 0, COL.ink) + tri(X0 + n * P / 2 - 10, BY - 8, Math.PI, COL.ink);
-    if (half) b += `<path d="M${X0 + P},${FY - 6} V${BY + 6}" stroke="${COL.petrol}" stroke-width="1" stroke-dasharray="2 2"/>` + txt(X0 + P + 4, (BY + FY) / 2 + 3, 'empty partner', { size: 8.5, fill: COL.petrol });
+    if (half) b += `<path d="M${X0 + P},${FY - 6} V${BY + 6}" stroke="${COL.petrol}" stroke-width="1" stroke-dasharray="2 2"/>` + txt(X0 + P + 4, (BY + FY) / 2 + 3, 'empty partner', { ...Z, fill: COL.petrol });
   } else if (kind === 'spacer') {
     b += needles(BY, () => true) + needles(FY, () => true);
     let d = `M${X0 - 14},${FY + 8}`; for (let k = 0; k < n; k++) d += loopAt(X0 + k * P, FY + 8, true);
     b += yarn(d, 'A');
     let e = `M${X0 - 14},${BY - 8}`; for (let k = 0; k < n; k++) e += loopAt(X0 + k * P, BY - 8, false);
     b += yarn(e, 'C');
-    let z = `M${X0},${FY - 4}`; for (let k = 1; k < n; k++) z += ` L${X0 + k * P},${k % 2 ? BY + 4 : FY - 4}`;
+    // the yarn in between tucks on both beds in turn: an open arc round the outside of the needle
+    let z = `M${X0 - 9},${FY - 12} C${X0 - 8},${FY + 2} ${X0 - 5},${FY + 5} ${X0},${FY + 5}`; for (let k = 1; k < n; k++) { const x = X0 + k * P, y = k % 2 ? BY - 5 : FY + 5; z += ` C${x - P + 8},${k % 2 ? FY + 5 : BY - 5} ${x - 8},${y} ${x},${y}`; }
     b += yarn(z, 'B');
-    b += txt(X0 + n * P + 2, FY + 12, 'A', { size: 8.5, fill: COL.ink }) + txt(X0 + n * P + 2, BY - 4, 'C', { size: 8.5, fill: COL.ink }) + txt(X0 + n * P + 2, (BY + FY) / 2 + 3, 'B', { size: 8.5, fill: COL.ink });
+    for (const [y, t] of [[BY - 4, 'C'], [(BY + FY) / 2 + 3, 'B'], [FY + 11, 'A']]) b += txt(X0 + n * P - 5, y, `yarn ${t}`, { ...Z, fill: COL.ink });
   }
   return b;
 }
@@ -167,96 +130,65 @@ function mountUnlock(root) {
 // §7 · stacked loops on one needle: 1, 2, 3, 4
 function mountStack(root) {
   const el = root.querySelector('[data-km="stack"]'); if (!el) return;
-  const svg = el.querySelector('svg'); svg.setAttribute('viewBox', '0 0 330 230');
-  const words = [['1', 'safe'], ['2', 'safe'], ['3', 'can work'], ['4', 'likely to fail']];
-  let b = '';
-  words.forEach(([n, w], i) => {
-    const x = 42 + i * 80, s = 0.95;
-    b += `<path d="M${x - 30},${168} H${x + 30}" stroke="${COL.lineStrong}"/>`;
-    b += `<g transform="translate(${x},28) scale(${s})">${needleMarkup({ latch: 1, stroke: i === 3 ? COL.dim : COL.ink2 })}</g>`;
-    for (let k = 0; k <= i; k++) b += ring(x + 2, 66 + k * 8, 9.5, k === 0 ? COL.ink : Y.B.color, { w: 2, dash: k === 0 ? '' : Y.B.dash });
-    b += txt(x, 196, `${n} loop${i ? 's' : ''}`, { anchor: 'middle', size: 10, fill: COL.ink }) + txt(x, 212, w, { anchor: 'middle', size: 9.5 });
+  // needles and loops as in the loop maps: each loop taken over lies on the stem below the needle's own
+  fit(el.querySelector('svg'), W => {
+    let b = ''; const p = W / 4;
+    [['1 loop', 'safe'], ['2 loops', 'safe'], ['3 loops', 'can work'], ['4 loops', 'may fail']].forEach(([n, w], i) => {
+      const x = (i + 0.5) * p; b += `<path d="M${f1(x)},112 V18 q0,-7 5.5,-7 t5.5,6" fill="none" stroke="#8f9b9e" stroke-width="3.4"/>`;
+      for (let k = 0; k <= i; k++) b += `<ellipse cx="${f1(x)}" cy="${38 + k * 16.5}" rx="11" ry="6.4" fill="none" stroke="${k ? '#A98CC8' : '#2fa3a3'}" stroke-width="3"/>`;
+      b += txt(x, 134, n, { anchor: 'middle', size: 10.5, fill: COL.ink }) + txt(x, 150, w, { anchor: 'middle', size: 10.5 });
+    });
+    return { h: 158, b };
   });
-  svg.innerHTML = b;
 }
 
 // ------------------------------------------------------------------------------------------------
 // §8 · DIAGRAM F — the four beds in section, with the pairings and the racking groups
 // ------------------------------------------------------------------------------------------------
+const YARN = '#5ff0dc';                       // yarn on its way to the needles, as in the animations
 export const XBED_MODES = {
   beds: { hi: {}, say: 'Drawn as in Shima Seiki&rsquo;s four-bed patent. The lower beds meet at 90&deg;. The two upper beds lie almost flat on top of them, only 5&ndash;10&deg; below horizontal, with their needle heads just above the gap (US 4,905,483, FIG. 1). The yarn carrier hangs from its rail into the gap, and the fabric leaves downward between the lower beds (US 11,713,525; Stoll).' },
-  face1: { hi: { fl: 1, bu: 1 }, dim: { bl: 1, fu: 1 }, say: '<b>One layer of the tube:</b> the front lower bed knits its face loops. The <b>back upper</b> bed, facing it across the gap, takes its back stitches and any loop that has to move. So this layer can be rib on every needle (US 4,905,483).' },
-  face2: { hi: { bl: 1, fu: 1 }, dim: { fl: 1, bu: 1 }, say: '<b>The other layer:</b> the back lower bed with the <b>front upper</b> bed. Each layer of the tube has a pair of its own, which is why each layer gets full gauge (US 4,905,483).' },
-  rack: { hi: { bl: 1, bu: 1, lp: 1 }, say: '<b>Racking:</b> the two back beds and the loop presser rack together as one (MACH2X specification). The front beds stay put, except on one model where the two front beds also rack together. In the patent&rsquo;s own design only the lower beds rack (US 4,905,483).' },
+  face1: { hi: { fl: 1, bu: 1 }, dim: { bl: 1, fu: 1 }, pair: ['fl', 'bu'], note: ['front layer:', 'front lower + back upper'], say: '<b>One layer of the tube:</b> the front lower bed knits its face loops. The <b>back upper</b> bed, facing it across the gap, takes its back stitches and any loop that has to move. So this layer can be rib on every needle (US 4,905,483).' },
+  face2: { hi: { bl: 1, fu: 1 }, dim: { fl: 1, bu: 1 }, pair: ['bl', 'fu'], note: ['back layer:', 'back lower + front upper'], say: '<b>The other layer:</b> the back lower bed with the <b>front upper</b> bed. Each layer of the tube has a pair of its own, which is why each layer gets full gauge (US 4,905,483).' },
+  rack: { hi: { bl: 1, bu: 1, lp: 1 }, note: ['the back beds shift sideways together;', 'the front beds stay put'], say: '<b>Racking:</b> the two back beds and the loop presser rack together as one (MACH2X specification). The front beds stay put, except on one model where the two front beds also rack together. In the patent&rsquo;s own design only the lower beds rack (US 4,905,483).' },
 };
 function mountXbed(root) {
   const el = root.querySelector('[data-km="xbed"]'); if (!el) return;
-  const svg = el.querySelector('svg'), out = el.querySelector('[data-km-xbed-out]'), bs = [...el.querySelectorAll('[data-km-xbed]')];
-  svg.setAttribute('viewBox', '0 52 560 400');
-  const O = { gx: 280, gy: 226, s: 1.05, beds: 'x', presser: true, latch: 0.25 };
-  const draw = mode => {
-    const M = XBED_MODES[mode];
-    let b = '';
-    // the yarn carriers' rails above the gap, one carrier down into it; the fabric leaving below
-    const gx = O.gx, gy = O.gy, ry = gy - 132;
-    for (const dx of [-26, 0, 26]) b += `<path d="M${gx + dx - 7},${ry - 6} h14 M${gx + dx},${ry - 6} v12 M${gx + dx - 7},${ry + 6} h14" stroke="${COL.lineStrong}" stroke-width="2"/>`;
-    b += `<path d="M${gx - 3},${ry + 6} V${gy - 34} l3,10 l3,-10 V${ry + 6} Z" fill="${COL.raised}" stroke="${COL.ink2}" stroke-width="1.2"/>`;
-    b += `<path d="M${gx - 60},${ry - 34} Q${gx - 6},${ry - 30} ${gx},${ry + 10} V${gy - 22}" stroke="${Y.A.color}" stroke-width="1.4" fill="none"/>`;
-    b += txt(gx - 36, ry - 14, 'yarn carrier on its rail', { anchor: 'end', size: 10 });
-    const fb = gy + 210;
-    b += `<path d="M${gx - 3},${gy + 8} V${fb} M${gx + 3},${gy + 8} V${fb}" stroke="${Y.A.color}" stroke-width="1.4" stroke-dasharray="4 2" opacity="0.8"/>`;
-    b += `<circle cx="${gx - 11}" cy="${fb + 4}" r="8" fill="${COL.raised}" stroke="${COL.ink2}"/><circle cx="${gx + 11}" cy="${fb + 4}" r="8" fill="${COL.raised}" stroke="${COL.ink2}"/>`;
-    b += txt(gx + 26, fb - 10, 'fabric, pulled down', { size: 10 }) + txt(gx + 26, fb + 4, 'by the take-down rollers', { size: 10 });
-    b += bedSection({ ...O, hi: M.hi, dim: M.dim, tip: { fl: -8, bl: -8, fu: -10, bu: -10 } });
-    if (mode === 'face1' || mode === 'face2') {
-      const a = mode === 'face1' ? ['fl', 'bu'] : ['bl', 'fu'];
-      const p1 = bedWorld(a[0], O, 0, -14), p2 = bedWorld(a[1], O, 0, -14);
-      b += `<path d="M${f1(p1.x)},${f1(p1.y)} L${f1(p2.x)},${f1(p2.y)}" stroke="${COL.petrol}" stroke-width="1.6" stroke-dasharray="3 3"/>`;
-      b += txt(gx - 150, gy + 176, mode === 'face1' ? 'one layer: front lower + back upper' : 'other layer: back lower + front upper', { anchor: 'middle', size: 10.5, fill: COL.petrol });
-    }
-    if (mode === 'rack') {
-      const bx = gx + 222, fx = gx - 222;
-      b += `<path d="M${bx - 8},${gy - 82} h8 V${gy + 140} h-8" stroke="${COL.petrol}" stroke-width="1.4" fill="none"/>` + txt(bx - 4, gy + 160, 'rack', { anchor: 'middle', size: 10, fill: COL.petrol }) + txt(bx - 4, gy + 174, 'together', { anchor: 'middle', size: 10, fill: COL.petrol });
-      b += `<path d="M${bx - 30},${gy + 190} h40" stroke="${COL.petrol}" stroke-width="1.4"/>` + tri(bx + 12, gy + 190, 0, COL.petrol) + tri(bx - 32, gy + 190, Math.PI, COL.petrol);
-      b += txt(fx + 4, gy + 160, 'front beds:', { anchor: 'middle', size: 10 }) + txt(fx + 4, gy + 174, 'stay put', { anchor: 'middle', size: 10 });
-    }
-    svg.innerHTML = b;
-    if (out) out.innerHTML = cite(M.say);
-    bs.forEach(x => x.setAttribute('aria-pressed', String(x.dataset.kmXbed === mode)));
-    registry.xbed = { mode };
-  };
-  bs.forEach(x => x.addEventListener('click', () => draw(x.dataset.kmXbed)));
-  draw('beds');
+  const svg = el.querySelector('svg'), out = el.querySelector('[data-km-xbed-out]'), bs = [...el.querySelectorAll('[data-km-xbed]')]; let mode = 'beds';
+  const redraw = fit(svg, W => {
+    const M = XBED_MODES[mode], small = W < 520, s = small ? 0.82 : 1.4, gx = W / 2, gy = small ? 150 : 176, O = { gx, gy, s, beds: 'x', presser: true, fs: 10 }, rail = gy - (small ? 122 : 146), end = gy + (small ? 176 : 238); let b = '';
+    // the carriers' rails above the gap, one carrier down into it; the fabric leaves below
+    for (const dx of [-26, 0, 26]) b += `<path d="M${gx + dx - 7},${rail - 6} h14 M${gx + dx},${rail - 6} v12 M${gx + dx - 7},${rail + 6} h14" stroke="${COL.lineStrong}" stroke-width="2"/>`;
+    b += `<path d="M${gx - 3},${rail + 6} V${gy - 36} l3,10 l3,-10 V${rail + 6} Z" fill="${COL.raised}" stroke="${COL.ink2}" stroke-width="1.2"/><path d="M${gx},${rail - 16} V${gy - 24}" stroke="${YARN}" stroke-width="1.6" fill="none"/>`;
+    b += txt(gx - 40, rail + 4, 'yarn carrier', { anchor: 'end', size: 10 }) + txt(gx - 40, rail + 17, 'on its rail', { anchor: 'end', size: 10 });
+    b += `<rect x="${gx - 3}" y="${gy + 8}" width="6" height="${end - gy - 8}" fill="#1c6464"/>` + [-11, 11].map(d => `<circle cx="${gx + d}" cy="${end + 4}" r="8" fill="${COL.raised}" stroke="${COL.ink2}"/>`).join('') + txt(gx + 28, end - 4, 'fabric, pulled down', { size: 10 }) + txt(gx + 28, end + 9, 'by the rollers', { size: 10 });
+    b += bedSection({ ...O, hi: M.hi, dim: M.dim });
+    if (M.pair) { const [p, q] = M.pair.map(k => bedWorld(k, O, 6, 4)); b += `<path d="M${f1(p.x)},${f1(p.y)} L${f1(q.x)},${f1(q.y)}" stroke="${COL.petrol}" stroke-width="1.6" stroke-dasharray="3 3"/>`; }
+    if (M.note) M.note.forEach((t, i) => { b += txt(W / 2, end + 34 + i * 14, t, { anchor: 'middle', size: 10.5, fill: COL.petrol }); });
+    return { h: end + 56, b };
+  });
+  const draw = m => { mode = m; redraw(); if (out) out.innerHTML = cite(XBED_MODES[m].say); bs.forEach(x => x.setAttribute('aria-pressed', String(x.dataset.kmXbed === m))); registry.xbed = { mode: m }; };
+  bs.forEach(x => x.addEventListener('click', () => draw(x.dataset.kmXbed))); draw('beds');
 }
 
-// §8 · rule cards: the X-bed in miniature
+// §8 · rule cards, drawn like the loop maps: the upper bed's needles above, the lower bed's below, a ring for every loop
 function mountRules(root) {
-  root.querySelectorAll('[data-km="rules"] [data-rule]').forEach(card => {
-    const svg = card.querySelector('svg'), kind = card.dataset.rule;
-    const one = (gx, hi, arrow, lab) => {
-      const O = { gx, gy: 118, s: 0.42, beds: 'x', presser: false, label: false, latch: 0.2 };
-      let b = bedSection({ ...O, hi });
-      if (arrow) {
-        const a = bedWorld(arrow[0], O, 5, 0), c = bedWorld(arrow[1], O, 5, 0);
-        b += `<path d="M${f1(a.x)},${f1(a.y)} Q${f1((a.x + c.x) / 2 + (arrow[2] || 0))},${f1(Math.min(a.y, c.y) - 22)} ${f1(c.x)},${f1(c.y)}" stroke="${COL.petrol}" stroke-width="1.4" fill="none"/>` + `<circle cx="${f1(c.x)}" cy="${f1(c.y)}" r="2.6" fill="${COL.petrol}"/>`;
-      }
-      if (lab) b += txt(gx, 186, lab, { anchor: 'middle', size: 9.5, fill: COL.ink });
-      return b;
-    };
-    let b = '';
-    if (kind === 'park') {
-      svg.setAttribute('viewBox', '0 0 240 196');
-      b = one(120, { fl: 1, bu: 1 }, ['fl', 'bu']) + `<circle cx="${f1(bedWorld('bu', { gx: 120, gy: 118, s: 0.42 }, 5, 0).x)}" cy="${f1(bedWorld('bu', { gx: 120, gy: 118, s: 0.42 }, 5, 0).y)}" r="5" fill="none" ${yarnStroke('B', 2)}/>` + txt(120, 186, 'parked above; the lower needle is free', { anchor: 'middle', size: 9.5, fill: COL.ink });
-    } else if (kind === 'next') {
-      svg.setAttribute('viewBox', '0 0 240 196');
-      b = one(62, { fl: 1, bu: 1 }, ['fl', 'bu'], 'pass 1 &rarr;') + one(178, { bu: 1, bl: 1 }, ['bu', 'bl'], 'pass 2 &rarr;');
-      b += txt(120, 20, 'the very next pass, same direction', { anchor: 'middle', size: 9.5, fill: COL.petrol });
-    } else {
-      svg.setAttribute('viewBox', '0 0 240 196');
-      b = one(120, { fl: 1, bl: 1 }, ['fl', 'bl', 0]) + txt(120, 186, 'knit new loop, old loop goes across', { anchor: 'middle', size: 9.5, fill: COL.ink });
-    }
-    svg.innerHTML = b;
-  });
+  const loop = (x, y, tag, c) => tag ? `<ellipse cx="${f1(x)}" cy="${f1(y)}" rx="8" ry="7" fill="${c}"/>` + txt(x, y + 3.6, tag, { anchor: 'middle', size: 10.5, weight: 600, fill: 'var(--black)' }) : `<ellipse cx="${f1(x)}" cy="${f1(y)}" rx="7" ry="4.6" fill="none" stroke="${c}" stroke-width="2.4"/>`;
+  // n needles a bed, the upper one shifted by `rack`; what[k]: the loops on lower needle k; up[k]: on upper needle k
+  const beds = (x0, y0, w, n, { rack = 0, low = {}, up = {}, go, tag }) => {
+    const p = w / n, X = k => x0 + (k + 0.5) * p, yU = y0 + 26, yL = y0 + 76; let b = `<rect x="${f1(x0 + rack * p)}" y="${y0}" width="${f1(w)}" height="26" fill="#3e4648" opacity="0.42"/><rect x="${f1(x0)}" y="${yL}" width="${f1(w)}" height="26" fill="#3e4648" opacity="0.42"/>`;
+    for (let k = 0; k < n; k++) b += `<path d="M${f1(X(k + rack))},${y0 + 2} V${yU + 4} q0,4 3,4 t3,-3" fill="none" stroke="#8f9b9e" stroke-width="2"/><path d="M${f1(X(k))},${yL + 24} V${yL - 4} q0,-4 3,-4 t3,3" fill="none" stroke="#8f9b9e" stroke-width="2"/>`;
+    if (go) { const [f, a, t, c] = go, down = f === 'up', ya = down ? yU + 17 : yL - 16, yb = down ? yL - 18 : yU + 20; b += `<path d="M${f1(X(a))},${ya} L${f1(X(t))},${yb}" stroke="${c}" stroke-width="1.8"/>` + tri(X(t), yb + (down ? 1 : -1), down ? Math.PI / 2 : -Math.PI / 2, c, 5); }
+    for (const k in low) low[k].forEach(([g, c], i) => { b += loop(X(+k), yL + 6 + i * 15, g, c); }); for (const k in up) up[k].forEach(([g, c]) => { b += loop(X(+k + rack), yU + 6, g, c); });
+    return b + (tag ? txt(x0 + w / 2 + rack * p / 2, yL + 42, tag, { anchor: 'middle', size: 10.5, fill: COL.ink }) : '');
+  };
+  const own = ['', '#2fa3a3'], A = ['A', '#A98CC8'], B = ['B', '#5ff0dc'], C = ['C', '#2fa3a3'];
+  const CARD = {
+    park: W => ({ h: 126, b: beds(6, 4, W - 12, 5, { low: { 0: [own], 1: [own], 3: [own], 4: [own] }, up: { 2: [A] }, go: ['low', 2, 2, '#A98CC8'], tag: 'A waits above; the needle below is free' }) }),
+    next: W => { const w = (W - 12 - 16) / (2 + 1 / 3), g = 16; return { h: 126, b: beds(6, 4, w, 3, { low: { 0: [], 1: [own], 2: [own] }, up: { 0: [A] }, go: ['low', 0, 0, '#A98CC8'], tag: 'one pass: up' }) + beds(6 + w + g, 4, w, 3, { rack: 1, low: { 1: [A, own], 2: [own] }, go: ['up', 1, 1, '#A98CC8'], tag: 'the next: down' }) }; },
+    split: W => ({ h: 126, b: beds(6, 4, W - 12, 5, { low: { 0: [own], 1: [own], 2: [B], 3: [own], 4: [own] }, up: { 2: [A] }, go: ['low', 2, 2, '#A98CC8'], tag: 'new loop B stays, old loop A goes up' }) }),
+  };
+  root.querySelectorAll('[data-km="rules"] [data-rule]').forEach(card => fit(card.querySelector('svg'), CARD[card.dataset.rule]));
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -264,34 +196,19 @@ function mountRules(root) {
 // ------------------------------------------------------------------------------------------------
 function mountThree(root) {
   const el = root.querySelector('[data-km="three"]'); if (!el) return;
-  const svg = el.querySelector('svg'), btn = el.querySelector('[data-km-dial]');
-  svg.setAttribute('viewBox', '0 0 780 330');
-  const s = 0.62, state = { dial: true };
-  const draw = () => {
-    let b = '';
-    // circular: a section through the ring, broken in the middle (the diameter is not to scale)
-    const cx = 140, top = 118;
-    for (const x of [cx - 108, cx + 108]) {
-      b += `<rect x="${x - 10}" y="${top + 14}" width="20" height="130" fill="${COL.raised}" stroke="${COL.lineStrong}"/>`;
-      b += cylNeedle(x - 3, top - 4, s);
-    }
-    b += `<path d="M${cx - 96},${top + 150} h81 l6,-8 l6,16 l6,-8 h83" stroke="${COL.lineStrong}" fill="none"/>` + txt(cx, top + 172, 'cylinder, cut through', { anchor: 'middle', size: 10 });
-    b += txt(cx, top + 186, '(the diameter is not to scale)', { anchor: 'middle', size: 9 });
-    if (state.dial) {
-      b += `<rect x="${cx - 92}" y="${top - 30}" width="184" height="12" fill="${COL.raised}" stroke="${COL.lineStrong}"/>`;
-      b += dialNeedle(cx - 96, top - 30, s, { side: 'l' }) + dialNeedle(cx + 96, top - 30, s, { side: 'r' });
-      b += txt(cx, top - 54, 'dial', { anchor: 'middle', size: 10 });
-    }
-    b += txt(cx, 30, 'CIRCULAR', { anchor: 'middle', size: 10.5, fill: COL.ink, ls: '0.1em' });
-    // V-bed and X-bed
-    b += bedSection({ gx: 400, gy: 150, s, beds: 'v', fs: 9.5 }) + txt(400, 30, 'V-BED (2 BEDS)', { anchor: 'middle', size: 10.5, fill: COL.ink, ls: '0.1em' });
-    b += bedSection({ gx: 650, gy: 168, s, beds: 'x', presser: true, fs: 9.5 }) + txt(650, 30, 'X-BED (4 BEDS)', { anchor: 'middle', size: 10.5, fill: COL.ink, ls: '0.1em' });
-    svg.innerHTML = b;
-    if (btn) btn.setAttribute('aria-pressed', String(state.dial));
-    registry.three = { dial: state.dial };
+  const btn = el.querySelector('[data-km-dial]'), s = 0.7, state = { dial: true }, head = (x, y, t) => txt(x, y, t, { anchor: 'middle', size: 10.5, fill: COL.ink, ls: '0.1em' });
+  // circular: a section through the ring, broken in the middle
+  const circ = (cx, y) => {
+    const top = y + 92, w = 104; let b = head(cx, y + 14, 'CIRCULAR');
+    for (const x of [cx - w, cx + w]) b += `<rect x="${f1(x - 10)}" y="${top + 14}" width="20" height="122" fill="${COL.raised}" stroke="${COL.lineStrong}"/>` + (x < cx ? `<g transform="translate(${f1(2 * x)},0) scale(-1,1)">${cylNeedle(x - 3, top - 2, s)}</g>` : cylNeedle(x - 3, top - 2, s));
+    b += `<path d="M${f1(cx - w + 12)},${top + 142} H${f1(cx - 14)} l6,-8 l8,16 l6,-8 H${f1(cx + w - 12)}" stroke="${COL.lineStrong}" fill="none"/>` + txt(cx, top + 164, 'cylinder, cut through', { anchor: 'middle', size: 10 }) + txt(cx, top + 177, '(its diameter not to scale)', { anchor: 'middle', size: 10 });
+    if (state.dial) b += `<rect x="${f1(cx - w + 16)}" y="${top - 22}" width="${2 * w - 32}" height="12" fill="${COL.raised}" stroke="${COL.lineStrong}"/>` + dialNeedle(cx - w + 12, top - 22, s * 0.6, { side: 'l' }) + dialNeedle(cx + w - 12, top - 22, s * 0.6, { side: 'r' }) + txt(cx, top + 6, 'dial', { anchor: 'middle', size: 10 });
+    return b;
   };
-  btn && btn.addEventListener('click', () => { state.dial = !state.dial; draw(); });
-  draw();
+  const v = (x, y, d = 92) => head(x, y + 14, 'V-BED (2 BEDS)') + bedSection({ gx: x, gy: y + d, s, beds: 'v' }), four = (x, y) => head(x, y + 14, 'X-BED (4 BEDS)') + bedSection({ gx: x, gy: y + 100, s, beds: 'x', presser: true });
+  const redraw = fit(el.querySelector('svg'), W => W > 700 ? { h: 284, b: circ(W * 0.155, 0) + v(W * 0.47, 0) + four(W * 0.815, 0) } : { h: 716, b: circ(W / 2, 0) + v(W / 2, 290, 56) + four(W / 2, 486) });
+  const draw = () => { redraw(); if (btn) btn.setAttribute('aria-pressed', String(state.dial)); registry.three = { dial: state.dial }; };
+  btn && btn.addEventListener('click', () => { state.dial = !state.dial; draw(); }); draw();
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -326,17 +243,16 @@ function mountCalc(root) {
   const el = root.querySelector('[data-km="calc"]'); if (!el) return;
   const g = el.querySelector('[data-km-gauge]'), bd = el.querySelector('[data-km-beds]'), w = el.querySelector('[data-km-width]');
   const wOut = el.querySelector('[data-km-width-out]'), out = el.querySelector('[data-km-calc-out]'), svg = el.querySelector('svg.km-calc__svg');
-  svg.setAttribute('viewBox', '0 0 640 110');
+  let G = 12, W = 60;
+  const redraw = fit(svg, w => {
+    const inch = Math.min(200, w - 110); let b = txt(0, 12, 'ONE INCH OF BED', { size: 10, ls: '0.08em' }) + `<rect x="0.5" y="20" width="${inch}" height="26" fill="${COL.raised}" stroke="${COL.lineStrong}"/>`;
+    for (let i = 0; i < G; i++) b += `<path d="M${f1((i + 0.5) * inch / G)},24 V42" stroke="${COL.ink2}" stroke-width="${f1(Math.max(1, 3.4 - G * 0.12))}"/>`;
+    b += txt(inch + 10, 37, `${G} needles`, { size: 11, fill: COL.ink }) + txt(0, 70, w > 420 ? 'THE WHOLE BED, TO SCALE (100 IN = FULL WIDTH)' : 'THE WHOLE BED (100 IN = FULL WIDTH)', { size: 10, ls: w > 420 ? '0.08em' : '' });
+    return { h: 92, b: b + `<rect x="0.5" y="78" width="${f1((w - 1) * W / 100)}" height="12" fill="${COL.raised}" stroke="${COL.petrol}"/>` };
+  });
   const draw = () => {
-    const G = +g.value, W = +w.value, B = +bd.value, r = needleCount(G, W, B);
+    G = +g.value; W = +w.value; const B = +bd.value, r = needleCount(G, W, B); redraw();
     if (wOut) wOut.textContent = `${W} in (${Math.round(W * 2.54)} cm)`;
-    let b = txt(10, 16, 'ONE INCH OF BED', { size: 9, ls: '0.08em' });
-    b += `<rect x="10" y="26" width="200" height="26" fill="${COL.raised}" stroke="${COL.lineStrong}"/>`;
-    for (let i = 0; i < G; i++) { const x = 10 + (i + 0.5) * 200 / G; b += `<path d="M${f1(x)},30 V48" stroke="${COL.ink2}" stroke-width="${f1(Math.max(1, 3.4 - G * 0.12))}"/>`; }
-    b += txt(220, 44, `${G} needles`, { size: 10.5, fill: COL.ink });
-    b += txt(10, 78, 'THE WHOLE BED, TO SCALE (100 IN = FULL WIDTH)', { size: 9, ls: '0.08em' });
-    b += `<rect x="10" y="86" width="${f1(620 * W / 100)}" height="12" fill="${COL.raised}" stroke="${COL.petrol}"/>`;
-    svg.innerHTML = b;
     out.innerHTML = `Needles per bed &asymp; ${G} &times; ${W} = <b>${r.perBed.toLocaleString('en-US')}</b> &middot; across all ${B} beds: <b>${r.total.toLocaleString('en-US')}</b>`;
     registry.calc = { gauge: G, width: W, beds: B, ...r };
   };

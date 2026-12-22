@@ -178,7 +178,7 @@ export async function runLayout(edits = {}, { tasks = LAYOUT, quiet = false } = 
 // the 2D drawings at both widths: the loop maps, bed strips and outlines that go with the 3D views, and the drawings that are
 // always flat. A player, and which of its programs
 // ------------------------------------------------------------------------------------------------
-const PLAYERS2D = ['cycle', 'actions:knit', 'actions:tuck', 'actions:miss', 'actions:transfer', 'hold', 'carrier', 'circ', 'twobed', 'fourbed', 'garment:four', 'garment:two', 'caston', 'bindoff', 'increase', 'pathFlat', 'pathCirc', 'sideTension'];
+const PLAYERS2D = ['cycle', 'actions:knit', 'actions:tuck', 'actions:miss', 'actions:transfer', 'hold', 'carrier', 'circ', 'twobed', 'fourbed', 'garment:four', 'garment:two', 'caston', 'bindoff', 'increase', 'pathFlat', 'pathCirc'];
 export async function run2D(edits = {}, { quiet = false, players = PLAYERS2D } = {}) {
   const { decodePNG } = await import('../pngdec.mjs');
   const S = await serve(edits), out = [], errs = [], failed = [];

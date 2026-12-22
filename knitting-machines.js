@@ -45,6 +45,14 @@ const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
 export const txt = (x, y, s, o = {}) => `<text x="${f1(x)}" y="${f1(y)}" fill="${o.fill || COL.dim}" font-family="var(--mono)" font-size="${o.size || 10}"${o.anchor ? ` text-anchor="${o.anchor}"` : ''}${o.weight ? ` font-weight="${o.weight}"` : ''}${o.ls ? ` letter-spacing="${o.ls}"` : ''}${o.cls ? ` class="${o.cls}"` : ''}>${s}</text>`;
 export const dashAttr = d => d ? ` stroke-dasharray="${d}"` : '';
 let uid = 0; export const nextId = p => `${p}${++uid}`;
+// a drawing laid out for the width it has, one unit a pixel, so its words keep their size on a phone: draw(W) gives { h, b, done }
+export function fit(svg, draw) {
+  if (!svg) return () => {}; let W = 0;
+  const go = again => { const w = Math.round(svg.clientWidth); if (!w || (w === W && !again)) return; W = w; const r = draw(w); svg.setAttribute('viewBox', `0 0 ${w} ${Math.round(r.h)}`); svg.innerHTML = r.b; r.done && r.done(); };
+  go(); if (typeof ResizeObserver === 'function') new ResizeObserver(() => go()).observe(svg); return () => go(true);
+}
+// words centred on x, but never past the edges of a drawing W wide (font size z; a letter is 0.6 of it)
+export const inside = (x, y, t, W, o = {}) => { const half = String(t).replace(/&[a-z#0-9]+;/gi, '-').length * (o.size || 10) * 0.3 + 4; return txt(Math.max(half, Math.min(W - half, x)), y, t, { anchor: 'middle', ...o }); };
 
 // ------------------------------------------------------------------------------------------------
 // THE NEEDLE (local frame: stem centre x = 0, hook crown at y = 0, y down; length 150)
@@ -75,7 +83,8 @@ export function needleMarkup(o = {}) {
   s += `<path d="M0,8 V${NEEDLE.len}" stroke="${S}" stroke-width="${W}" stroke-linecap="round" fill="none"/>`;
   // hook: up from the stem, over, and down to its point
   s += `<path d="M0,10 V5 Q0,-1 6,-1 Q12,-1 12,5 L12,${NEEDLE.hookTip.y}" stroke="${S}" stroke-width="${W * 0.82}" stroke-linecap="round" fill="none"/>`;
-  if (o.spring !== false) s += `<path d="M-1.6,${NEEDLE.spring[0]} Q-6.4,${(NEEDLE.spring[0] + NEEDLE.spring[1]) / 2} -1.6,${NEEDLE.spring[1]}" stroke="${S}" stroke-width="1.1" fill="none"/>`;
+  // the transfer spring: a thin leaf on the side of the stem that is turned to us, and behind it the shoulder that stops a loop
+  if (o.spring !== false) { const [a, b] = NEEDLE.spring; s += `<path d="M0,${b + 3} V${NEEDLE.len}" stroke="${S}" stroke-width="${W * 1.7}" stroke-linecap="butt" fill="none"/><path d="M0,${a} C4.4,${a + 7} 4.4,${b - 7} 0,${b} C-4.4,${b - 7} -4.4,${a + 7} 0,${a} Z" fill="${COL.bg}" stroke="${S}" stroke-width="1.1"/>`; }
   if (o.butt !== false) s += `<rect x="1.4" y="${NEEDLE.butt[0]}" width="10" height="${NEEDLE.butt[1] - NEEDLE.butt[0]}" rx="1" fill="${COL.raised}" stroke="${S}" stroke-width="1.1"/>`;
   if (type === 'latch') {
     const e = latchEnd(o.latch ?? 0), P = NEEDLE.pivot;
@@ -198,33 +207,31 @@ export function jersey({ x0, yBase, W, C, wales, courses, sw = 4.2, halo = 1.6, 
 function mountAnatomy(root) {
   const el = root.querySelector('[data-km="anatomy"]'); if (!el) return;
   const svg = el.querySelector('svg.km-face'), backSvg = el.querySelector('svg.km-back'), out = el.querySelector('[data-km-out]');
-  const WALES = 6, COURSES = 5, W = 54, C = 40, x0 = 78, yBase = 296;
-  const J = jersey({ x0, yBase, W, C, wales: WALES, courses: COURSES, sw: 5, halo: 2, prefix: 'kma' });
-  const loopEls = J.loops.map(l => `<path class="km-loop" data-c="${l.c}" data-k="${l.k}" d="${l.d}" mask="url(#kma-m${l.c})"/>`).join('');
-  const hits = J.loops.map(l => `<path class="km-hit" data-c="${l.c}" data-k="${l.k}" d="${l.d}"/>`).join('');
-  // callouts: one needle loop (head) and one sinker loop (the arc joining two neighbours, at the bottom)
-  const head = { x: x0 + 3 * W, y: yBase - 4 * C - J.L / 2 };        // top course, wale 3 head
-  const sink = { x: x0 + 1.5 * W, y: yBase + J.L / 2 };              // bottom course, between wales 1 and 2
-  const right = x0 + WALES * W - W / 2 + 12, top = yBase - (COURSES - 1) * C - J.L / 2 - 16;
-  const call = (x1, y1, x2, y2, label, anchor) => `<path d="M${f1(x1)},${f1(y1)} L${f1(x2)},${f1(y2)}" stroke="${COL.dim}" stroke-width="0.8" fill="none"/><circle cx="${f1(x1)}" cy="${f1(y1)}" r="2" fill="${COL.petrol}"/>` + txt(x2 + (anchor === 'end' ? -4 : 4), y2 + 3.5, label, { anchor, fill: COL.ink, size: 10.5 });
-  svg.setAttribute('viewBox', '0 0 560 400');
-  svg.innerHTML = `<defs>${J.defs}</defs>
-    <g class="km-loops" fill="none" stroke-linecap="round" stroke-width="5">${loopEls}</g>
-    <g class="km-hits" fill="none" stroke="transparent" stroke-width="16">${hits}</g>
-    ${call(head.x, head.y + 2, head.x + 60, top - 8, 'needle loop (head)', 'start')}
-    ${call(sink.x, sink.y - 2, sink.x - 12, sink.y + 40, 'sinker loop', 'end')}
-    <g class="km-counts">${Array.from({ length: WALES }, (_, k) => `<g data-wn="${k}">${txt(x0 + k * W, yBase + J.L / 2 + 16, String(k + 1), { anchor: 'middle', fill: COL.dim, size: 10 })}</g>`).join('')}${Array.from({ length: COURSES }, (_, c) => `<g data-cn="${c}">${txt(x0 - W / 2 - 14, yBase - c * C + 3.5, String(COURSES - c), { anchor: 'middle', fill: COL.dim, size: 10 })}</g>`).join('')}</g>
+  const WALES = 6, COURSES = 5; let G = null, sel = null;
+  const layout = w => {
+    const small = w < 480, left = 30, W = Math.min(64, (w - left - (small ? 6 : 104)) / WALES), C = W * 0.74, sw = W * 0.092, L = JERSEY_REST.loopPerCourse * C, x0 = left + W / 2, yBase = 34 + 4 * C + L / 2, low = yBase + L / 2, z = { size: 10.5 };
+    const J = jersey({ x0, yBase, W, C, wales: WALES, courses: COURSES, sw, halo: sw * 0.4, prefix: 'kma' });
+    G = { W, C, L, x0, yBase, low, right: x0 + (WALES - 0.5) * W + 4, sw };
+    // callouts: one needle loop (its head) and one sinker loop (the arc joining two neighbours, at the bottom)
+    const hx = x0 + 3 * W, sx = x0 + 1.5 * W, call = (x1, y1, x2, y2) => `<path d="M${f1(x1)},${f1(y1)} L${f1(x2)},${f1(y2)}" stroke="${COL.dim}" stroke-width="0.8" fill="none"/><circle cx="${f1(x1)}" cy="${f1(y1)}" r="2.4" fill="${COL.petrol}"/>`;
+    const b = `<defs>${J.defs}</defs>
+    <g class="km-loops" fill="none" stroke-linecap="round" stroke-width="${f1(sw)}" style="--sw:${f1(sw)}">${J.loops.map(l => `<path class="km-loop" data-c="${l.c}" data-k="${l.k}" d="${l.d}" mask="url(#kma-m${l.c})"/>`).join('')}</g>
+    <g class="km-hits" fill="none" stroke="transparent" stroke-width="16">${J.loops.map(l => `<path class="km-hit" data-c="${l.c}" data-k="${l.k}" d="${l.d}"/>`).join('')}</g>
+    ${call(hx, 34 + sw / 2, hx + 14, 18)}${inside(hx + 20, 13, 'needle loop (head)', w, { ...z, fill: COL.ink })}
+    ${call(sx, low - sw / 2, sx + 6, low + 34)}${inside(sx + 10, low + 46, 'sinker loop', w, { ...z, fill: COL.ink })}
+    <g class="km-counts">${Array.from({ length: WALES }, (_, k) => `<g data-wn="${k}">${txt(x0 + k * W, low + 17, String(k + 1), { anchor: 'middle', ...z })}</g>`).join('')}${Array.from({ length: COURSES }, (_, c) => `<g data-cn="${c}">${txt(8, yBase - c * C + 3.5, String(COURSES - c), { anchor: 'middle', ...z })}</g>`).join('')}</g>
     <g class="km-bracket" data-bracket="course"></g><g class="km-bracket" data-bracket="wale"></g>
-    ${txt(right + 8, yBase - 2 * C + 4, 'COURSE &rarr;', { fill: COL.dim, size: 10, ls: '0.12em' })}
-    ${txt(x0 - 30, top - 6, 'WALE &uarr;', { fill: COL.dim, size: 10, ls: '0.12em' })}
-    ${txt(280, 392, 'technical face &middot; the V&rsquo;s', { anchor: 'middle', fill: COL.dim, size: 10 })}`;
+    ${txt(0, 13, 'WALE &uarr;', { ...z, ls: '0.1em' })}
+    ${small ? txt(w - 2, low + 46, 'COURSE &rarr;', { ...z, anchor: 'end', ls: '0.1em' }) : txt(G.right + 14, yBase - 2 * C + 4, 'COURSE &rarr;', { ...z, ls: '0.1em' })}
+    ${txt(Math.min(w / 2, x0 + 2.5 * W), low + 70, 'technical face &middot; the V&rsquo;s', { anchor: 'middle', ...z })}`;
+    return { h: low + 78, b, done: () => paint() };
+  };
   // the technical back: the same loops with their depth inverted (heads and sinkers in front)
   if (backSvg) {
     const B = jersey({ x0: 30, yBase: 150, W: 34, C: 26, wales: 4, courses: 4, sw: 3.6, halo: 1.5, back: true, prefix: 'kmb' });
     backSvg.setAttribute('viewBox', '0 0 196 196');
     backSvg.innerHTML = `<defs>${B.defs}</defs><g fill="none" stroke-linecap="round" stroke-width="3.6" stroke="${COL.ink2}">${B.loops.map(l => `<path d="${l.d}" mask="url(#kmb-m${l.c})"/>`).join('')}</g>` + txt(98, 190, 'technical back &middot; bumps', { anchor: 'middle', size: 10 });
   }
-  let sel = null;
   const paint = () => {
     svg.querySelectorAll('.km-loop').forEach(p => {
       const c = +p.dataset.c, k = +p.dataset.k;
@@ -236,10 +243,10 @@ function mountAnatomy(root) {
     svg.querySelectorAll('[data-wn] text').forEach(t => t.setAttribute('fill', sel && +t.parentNode.dataset.wn === sel.k ? COL.petrol : COL.dim));
     svg.querySelectorAll('[data-cn] text').forEach(t => t.setAttribute('fill', sel && +t.parentNode.dataset.cn === sel.c ? COL.petrol : COL.dim));
     if (!sel) { bc.innerHTML = bw.innerHTML = ''; out.innerHTML = 'Hover or tap any loop (or use the arrow keys). Its <b>course</b> (the row one pass of yarn made) and its <b>wale</b> (the column of loops pulled through each other) light up, and its place is counted out here.'; return; }
-    const cy = yBase - sel.c * C, cx = x0 + sel.k * W;
-    bc.innerHTML = `<path d="M${right},${f1(cy - J.L / 2)} h6 V${f1(cy + J.L / 2)} h-6" fill="none" stroke="${COL.petrol}" stroke-width="1.4" stroke-dasharray="2 2.5"/>`;
+    const cy = G.yBase - sel.c * G.C, cx = G.x0 + sel.k * G.W;
+    bc.innerHTML = `<path d="M${f1(G.right)},${f1(cy - G.L / 2)} h5 V${f1(cy + G.L / 2)} h-5" fill="none" stroke="${COL.petrol}" stroke-width="1.4" stroke-dasharray="2 2.5"/>`;
     // (the wale's mark sits under its number, clear of the head callout at the top)
-    bw.innerHTML = `<path class="km-wale-mark" d="M${f1(cx - 9)},${f1(yBase + J.L / 2 + 22)} H${f1(cx + 9)}" fill="none" stroke-width="1.6" stroke-dasharray="4 2"/>`;
+    bw.innerHTML = `<path class="km-wale-mark" d="M${f1(cx - 9)},${f1(G.low + 23)} H${f1(cx + 9)}" fill="none" stroke-width="1.6" stroke-dasharray="4 2"/>`;
     const cn = COURSES - sel.c, wn = sel.k + 1, nth = n => n + (['th', 'st', 'nd', 'rd'][n] || 'th');
     out.innerHTML = `<span class="km-count"><i class="km-swatch km-swatch--loop"></i>This loop sits at <b>wale ${wn}, course ${cn}</b>. ` +
       `<i class="km-swatch km-swatch--wale"></i>Count wales across, from the left: each column of V&rsquo;s is one wale, so it is the ${nth(wn)} column. ` +
@@ -256,23 +263,21 @@ function mountAnatomy(root) {
     pick(clamp(s.c + d[0], 0, COURSES - 1), clamp(s.k + d[1], 0, WALES - 1));
   });
   svg.addEventListener('blur', () => pick(null));
-  paint();
+  fit(svg, layout);
   registry.anatomy = { pick: (c, k) => pick(c, k), get selected() { return sel; } };
 }
 
 // gauge: three one-inch strips of needles
 function mountGauge(root) {
-  const svg = root.querySelector('[data-km="gauge"] svg'); if (!svg) return;
-  const INCH = 168, rows = [[5, 'E5 · coarse'], [12, 'E12'], [18, 'E18 · fine']];
-  let s = '';
-  rows.forEach(([n, label], i) => {
-    const y = 34 + i * 40, p = INCH / n;
-    s += `<path d="M24,${y} H${24 + INCH}" stroke="${COL.lineStrong}" stroke-width="1"/>`;
-    for (let k = 0; k < n; k++) { const x = 24 + p * (k + 0.5); s += `<path d="M${f1(x)},${y} v-14" stroke="${COL.ink2}" stroke-width="${f1(Math.max(1, 2.6 * 5 / n))}" stroke-linecap="round"/><path d="M${f1(x - 1.2)},${y - 14} q${f1(1.2)},-2.4 ${f1(2.6)},0" stroke="${COL.ink2}" stroke-width="1" fill="none"/>`; }
-    s += txt(24 + INCH + 14, y - 3, `${label} &middot; ${n} needles`, { fill: COL.ink, size: 10.5 });
+  fit(root.querySelector('[data-km="gauge"] svg'), W => {
+    const inch = W < 400 ? 140 : 200, x0 = 6, z = { size: 10.5 }; let b = '';
+    [[5, 'E5, coarse: 5 needles'], [12, 'E12: 12 needles'], [18, 'E18, fine: 18 needles']].forEach(([n, label], i) => {
+      const y = 34 + i * 44, p = inch / n; b += `<path d="M${x0},${y} H${x0 + inch}" stroke="${COL.lineStrong}"/>`;
+      for (let k = 0; k < n; k++) b += `<path d="M${f1(x0 + p * (k + 0.5))},${y} v-15 q0,-3 2.6,-3 t2,2.6" fill="none" stroke="${COL.ink2}" stroke-width="${f1(Math.max(1.1, 13 / n))}"/>`;
+      b += txt(x0 + inch + 14, y - 4, label, { ...z, fill: COL.ink });
+    });
+    return { h: 172, b: b + `<path d="M${x0},142 v6 H${x0 + inch} v-6" fill="none" stroke="${COL.dim}" stroke-width="0.8"/>` + txt(x0, 164, '1 inch (25.4 mm) of needle bed', z) };
   });
-  s += `<path d="M24,146 v6 H${24 + INCH} v-6" fill="none" stroke="${COL.dim}" stroke-width="0.8"/>` + txt(24 + INCH / 2, 166, '1 inch (25.4 mm) of needle bed', { anchor: 'middle', size: 10 });
-  svg.setAttribute('viewBox', '0 0 400 176'); svg.innerHTML = s;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -280,39 +285,25 @@ function mountGauge(root) {
 // ------------------------------------------------------------------------------------------------
 function mountNeedleAnatomy(root) {
   const svg = root.querySelector('[data-km="needle-b"] svg'); if (!svg) return;
-  // the needle lies on its side at 2.6x, hook to the right: rotate(90) maps local (x, y) to (-y, x)
-  const S = 2.6, ox = 540, oy = 128;                          // the hook crown sits at (ox, oy)
-  const n = `<g transform="translate(${ox},${oy}) rotate(90) scale(${S})">${needleMarkup({ latch: 1, stroke: COL.ink })}</g>`;
-  const lab = (pt, dx, dy, text, anchor = 'middle') => {
-    const ex = pt.x + dx, ey = pt.y + dy;
-    return `<path d="M${f1(pt.x)},${f1(pt.y)} L${f1(ex)},${f1(ey)}" stroke="${COL.dim}" stroke-width="0.8"/><circle cx="${f1(pt.x)}" cy="${f1(pt.y)}" r="2.2" fill="${COL.petrol}"/>` + txt(ex, ey + (dy < 0 ? -6 : 13), text, { anchor, fill: COL.ink, size: 11 });
-  };
-  const R = (lx, ly) => ({ x: ox - ly * S, y: oy + lx * S });
-  const e = latchEnd(1);
-  svg.setAttribute('viewBox', '0 0 620 250');
-  svg.innerHTML = n
-    + lab(R(6, -1), 0, -46, 'hook')
-    + lab(R((NEEDLE.pivot.x + e.x) / 2, (NEEDLE.pivot.y + e.y) / 2), 6, 54, 'latch')
-    + lab(R(e.x, e.y), -10, -50, 'latch spoon')
-    + lab(R(NEEDLE.pivot.x, NEEDLE.pivot.y), 0, -76, 'rivet (latch pivot)')
-    + lab(R(-3.8, (NEEDLE.spring[0] + NEEDLE.spring[1]) / 2), 30, -78, 'transfer spring (spread)')
-    + lab(R(0, 104), 0, -46, 'stem')
-    + lab(R(11, (NEEDLE.butt[0] + NEEDLE.butt[1]) / 2), 0, 44, 'butt: the cam pushes here')
-    + txt(310, 238, 'latch needle, side view, hook to the right &middot; the latch drawn open', { anchor: 'middle', size: 10 });
+  // the needle lies on its side as it does in a bed: hook to the right, and the hook, the latch and the butt on its upper side
+  fit(svg, W => {
+    const small = W < 560, S = Math.min(3.4, (W - 24) / (NEEDLE.len + 4)), ox = (W + NEEDLE.len * S) / 2, up = 17 * S, oy = 62 + up, z = small ? 10.5 : 12, e = latchEnd(1), R = (x, y) => [ox - y * S, oy - x * S];
+    let b = `<g transform="matrix(0,${f1(-S)},${f1(-S)},0,${f1(ox)},${oy})">${needleMarkup({ latch: 1, stroke: COL.ink })}</g>`;
+    // (a label stands above or below its part, on a line of its own)
+    const lab = ([x, y], line, text, dx = 0) => { const Y = line > 0 ? oy + 5 * S + 8 + line * 18 : oy - up + line * 19, X = x + dx; b += `<path d="M${f1(x)},${f1(y)} L${f1(X)},${Y + (line > 0 ? -11 : 5)}" stroke="${COL.dim}" stroke-width="0.8"/><circle cx="${f1(x)}" cy="${f1(y)}" r="2.2" fill="${COL.petrol}"/>` + inside(X, Y, text, W, { size: z, fill: COL.ink }); };
+    lab(R(11, 6), 0, 'hook'); lab(R(NEEDLE.pivot.x, NEEDLE.pivot.y), -1, 'rivet'); lab(R((NEEDLE.pivot.x + e.x) / 2, (NEEDLE.pivot.y + e.y) / 2), 0, 'latch'); lab(R(e.x, e.y), -2, 'spoon');
+    lab(R(11, (NEEDLE.butt[0] + NEEDLE.butt[1]) / 2), 0, 'butt: the cam pushes here', 10);
+    lab(R(0, (NEEDLE.spring[0] + NEEDLE.spring[1]) / 2), 1, 'transfer spring'); lab(R(0, NEEDLE.spring[1] + 4), 2, 'shoulder', -10); lab(R(0, 40), 1, 'stem', 10);
+    return { h: oy + 5 * S + 54, b };
+  });
   // the trick: the needle bed in section, grooves with needles in them
-  const t = root.querySelector('[data-km="trick"] svg');
-  if (t) {
-    let s = `<path d="M20,40 H300 V120 H20 Z" fill="${COL.raised}" stroke="${COL.lineStrong}" stroke-width="1"/>`;
-    for (let k = 0; k < 7; k++) {
-      const x = 44 + k * 38;
-      s += `<rect x="${x - 6}" y="40" width="12" height="44" fill="${COL.bg}" stroke="${COL.lineStrong}" stroke-width="1"/>`;
-      s += `<circle cx="${x}" cy="48" r="3" fill="${COL.ink2}"/>`;
-    }
-    s += `<circle cx="158" cy="62" r="2.2" fill="${COL.petrol}"/><path d="M158,62 L130,140" stroke="${COL.dim}" stroke-width="0.8"/>`;
-    s += txt(130, 154, 'trick: the groove a needle slides in', { anchor: 'middle', fill: COL.ink, size: 10.5 });
-    s += txt(160, 24, 'needle bed, cut across (needles seen end-on)', { anchor: 'middle', size: 10 });
-    t.setAttribute('viewBox', '0 0 320 164'); t.innerHTML = s;
-  }
+  fit(root.querySelector('[data-km="trick"] svg'), W => {
+    const w = Math.min(W, 340) - 4, p = (w - 20) / 7, z = { size: 10.5, fill: COL.ink }; let b = `<path d="M2,30 H${f1(w)} V104 H2 Z" fill="${COL.raised}" stroke="${COL.lineStrong}"/>`;
+    // (the needle's stem lies on the floor of its groove and slides along it, toward you and away)
+    for (let k = 0; k < 7; k++) { const x = 12 + p * (k + 0.5); b += `<path d="M${f1(x - 6)},30 V76 H${f1(x + 6)} V30" fill="${COL.bg}" stroke="${COL.lineStrong}"/><rect x="${f1(x - 3.4)}" y="52" width="6.8" height="23" rx="1" fill="${COL.ink2}"/>`; }
+    const at = k => 12 + p * (k + 0.5), lab = (x, y, X, Y, t) => `<circle cx="${f1(x)}" cy="${y}" r="2.4" fill="${COL.petrol}"/><path d="M${f1(x)},${y} L${f1(X)},${Y > y ? Y - 11 : Y + 5}" stroke="${COL.dim}" stroke-width="0.8"/>` + inside(X, Y, t, W, z);
+    return { h: 134, b: b + lab(at(1), 41, at(1), 14, 'trick, the groove') + lab(at(5), 63, at(5), 126, 'needle, end-on') + txt(2, 126, 'needle bed, cut across', { size: 10.5 }) };
+  });
 }
 
 // a loop seen side-on around a vertical axis: a ring; legs join it to the ring below
