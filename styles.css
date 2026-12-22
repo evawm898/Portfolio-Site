@@ -379,8 +379,7 @@ a {
 }
 
 /* ---------------------------------------------------
-   Workshop — the tool cards are text-only note cards, and On the bench is a plain
-   list: ideas with no page yet, so nothing in it is a link.
+   Workshop — the tool cards are text-only note cards.
 --------------------------------------------------- */
 
 /* Without a thumbnail a card is a short block of text, so a card is not as tall as the Field Notes ones, and a lone
@@ -392,32 +391,6 @@ a {
 
 .tool-grid .note-card__desc {
   max-width: 40rem;
-}
-
-.bench-intro {
-  padding: 2rem 6vw 0;
-  font-size: 13px;
-  line-height: 1.7;
-  color: var(--ink-dim);
-}
-
-.bench-list {
-  list-style: none;
-  margin: 0;
-  padding: 1.25rem 6vw 4rem;
-  max-width: 46rem;
-}
-
-.bench-list li {
-  padding: 0.85rem 0;
-  border-bottom: 1px solid var(--line);
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--color-ink-2);
-}
-
-.bench-list li:last-child {
-  border-bottom: none;
 }
 
 /* ---------------------------------------------------
@@ -535,6 +508,10 @@ a {
   .hero__statement,
   .hero__meta {
     padding-left: 0;
+  }
+  .hero__statement,
+  .hero__meta {
+    margin-left: 0;
   }
   .grid {
     grid-template-columns: 1fr;

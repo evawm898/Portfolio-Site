@@ -406,11 +406,11 @@
     const generation = ++healthCheckGeneration;
     setServiceStatus("checking", "Checking analysis service…");
 
-    const reachable = await waitForServiceToWake((kind, delay) => {
+    const reachable = await waitForServiceToWake((kind) => {
       if (kind === "waking") {
         setServiceStatus(
           "checking",
-          `Waking up analysis service (Render free-tier cold start can take up to a minute)… retrying in ${Math.round(delay / 1000)}s.`
+          "Starting the analysis server. This can take up to a minute."
         );
       }
       // "offline" is handled below via the return value, not here, so it
@@ -2693,11 +2693,11 @@
         // actually back (reusing the exact same retry/backoff the status
         // banner uses), then retry this SAME request once automatically.
         // Only after that also fails do we call it a real failure.
-        analyzeStatus.textContent = "Waking up the analysis service — this can take about a minute…";
-        const reachable = await waitForServiceToWake((kind, delay) => {
+        analyzeStatus.textContent = "Starting the analysis server. This can take up to a minute.";
+        const reachable = await waitForServiceToWake((kind) => {
           if (kind === "waking") {
             analyzeStatus.textContent =
-              `Waking up the analysis service (Render free-tier cold start can take up to a minute)… retrying in ${Math.round(delay / 1000)}s.`;
+              "Starting the analysis server. This can take up to a minute.";
           }
         });
 
