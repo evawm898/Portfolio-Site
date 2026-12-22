@@ -82,14 +82,14 @@ export function makeView(host, o = {}) {
     L.on = show && v.labels; L.g.style.display = L.on ? '' : 'none'; if (!L.on) return; L.g.setAttribute('class', 'km3-lab ' + cls); if (L.text !== text) L.t.textContent = L.text = text;
     const [x, y] = v.px(p); L.x = x; L.y = y; L.side = side; L.line.style.display = L.dot.style.display = line ? '' : 'none'; if (!settling) { settling = true; queueMicrotask(settle); }
   };
-  let settling = false;
+  let settling = false; const head = host.querySelector('.km-3d__vt') ? 20 : 0;            // (the view's own title is up there)
   const settle = () => {
     settling = false; for (const side of [-1, 1]) {
       const row = Object.values(LAB).filter(L => L.on && L.side === side).sort((a, b) => a.x - b.x); if (!row.length) continue; const gap = 10, w = row.map(L => L.t.getComputedTextLength()), h = 13;
       // side by side in one row if they fit, in two rows if not
       const total = w.reduce((a, b) => a + b + gap, -gap), rows = total <= v.cw - 12 ? 1 : 2, put = (list, line) => {
         let q = list.map(i => clamp(row[i].x - w[i] / 2, 6, v.cw - 6 - w[i])); for (let r = 0; r < 60; r++) { let moved = false; for (let j = 0; j < q.length - 1; j++) { const o = q[j] + w[list[j]] + gap - q[j + 1]; if (o > 0.1) { q[j] -= o / 2; q[j + 1] += o / 2; moved = true; } } for (let j = 0; j < q.length; j++) q[j] = clamp(q[j], 6, v.cw - 6 - w[list[j]]); if (!moved) break; }
-        list.forEach((i, j) => { const L = row[i], y = side < 0 ? 5 + h * (line + 0.8) : v.ch - 6 - h * line, tx = q[j]; L.t.setAttribute('x', tx.toFixed(1)); L.t.setAttribute('y', y.toFixed(1)); const cx = clamp(L.x, tx + 3, tx + w[i] - 3); L.line.setAttribute('x1', L.x); L.line.setAttribute('y1', L.y); L.line.setAttribute('x2', cx); L.line.setAttribute('y2', side < 0 ? y + 4 : y - h + 1); L.dot.setAttribute('cx', L.x); L.dot.setAttribute('cy', L.y); });
+        list.forEach((i, j) => { const L = row[i], y = side < 0 ? head + 5 + h * (line + 0.8) : v.ch - 6 - h * line, tx = q[j]; L.t.setAttribute('x', tx.toFixed(1)); L.t.setAttribute('y', y.toFixed(1)); const cx = clamp(L.x, tx + 3, tx + w[i] - 3); L.line.setAttribute('x1', L.x); L.line.setAttribute('y1', L.y); L.line.setAttribute('x2', cx); L.line.setAttribute('y2', side < 0 ? y + 4 : y - h + 1); L.dot.setAttribute('cx', L.x); L.dot.setAttribute('cy', L.y); });
       };
       const all = row.map((_, i) => i); if (rows === 1) put(all, 0); else { put(all.filter(i => i % 2 === 0), 0); put(all.filter(i => i % 2), 1); }
     }
@@ -140,7 +140,7 @@ export const onBed = (bed, x, u, n) => V(...at3(bed, x, u, n));
 export function makeNeedle(scene, bed) {
   const K = parts(), g = named(short(bed) + ' needle', new THREE.Group()), latch = new THREE.Group(), leaf = named('transfer spring', new THREE.Mesh(K.leafAt(0), K.leafMat)), rivet = named('rivet', new THREE.Mesh(K.rivet, K.steel)); g.matrixAutoUpdate = false;
   rivet.position.set(0, N.PIV.a, N.PIV.b); latch.position.copy(rivet.position); latch.add(named('latch blade', new THREE.Mesh(K.blade, K.latch)), named('latch spoon', new THREE.Mesh(K.spoon, K.latch))); g.add(named('stem and hook', new THREE.Mesh(K.body, K.steel)), rivet, latch, leaf); scene.add(g);
-  return { g, bed, set({ x, u, th, leaf: open = 0 }) { g.matrix.copy(BASIS[bed]).setPosition(onBed(bed, x, u, 0)); latch.rotation.x = th; leaf.geometry = K.leafAt(open); g.matrixWorldNeedsUpdate = true; } };
+  const q = { g, bed, x: 0, set({ x, u, th, leaf: open = 0 }) { q.x = x; g.matrix.copy(BASIS[bed]).setPosition(onBed(bed, x, u, 0)); latch.rotation.x = th; leaf.geometry = K.leafAt(open); g.matrixWorldNeedsUpdate = true; } }; return q;
 }
 // a needle bed round needles at xs: walls between the tricks, a floor under them; its edge at the gap rounded
 export function makeBed(scene, bed, xs, { len = -DRAWN_TAIL - 4, ext = P / 2 + 0.6, mat = null } = {}) {
@@ -194,8 +194,8 @@ export class ClothDrawing {
     Object.assign(this, { scene, cloth, look, fade, supply, sides }); const { n, back } = cloth; this.byId = new Map(); this.tubes = new Map();
     for (let k = 0; k < n; k++) this.byId.set('F' + k, makeNeedle(scene, 'F')); for (const k of back) this.byId.set(cloth.bb + k, makeNeedle(scene, cloth.bb));
     const xs = Array.from({ length: n }, (_, k) => k * P), xb = xs.map(x => x + RACK0); this.front = makeBed(scene, 'F', xs, { len }); if (backBed) this.back = makeBed(scene, cloth.bb, xb, { len: cloth.upper ? 14 : len });
-    // the two beds of a four-bed machine that have nothing to do here stand by, their needles at rest
-    this.idle = {}; if (cloth.upper) for (const bed of ['B', 'O']) { const g = [makeBed(scene, bed, bed === 'B' ? xb : xs, { len: bed === 'B' ? len : 14 }).g]; for (const x of bed === 'B' ? xb : xs) { const q = makeNeedle(scene, bed); q.set({ x, u: HEIGHT.REST, th: N.SHUT }); g.push(q.g); } this.idle[bed] = { show(on) { g.forEach(o => { o.visible = on; }); } }; }
+    // the two beds of a four-bed machine that have nothing to do here stand by, their needles at rest: { B: [bed, needles by place], O: ... }
+    this.idle = {}; if (cloth.upper) for (const bed of ['B', 'O']) { const at = bed === 'B' ? xb : xs; this.idle[bed] = [makeBed(scene, bed, at, { len: bed === 'B' ? len : 14 }).g, at.map(x => { const q = makeNeedle(scene, bed); q.set({ x, u: HEIGHT.REST, th: N.SHUT }); return q.g; })]; }
     this.carrier = makeCarrier(scene); this.feed = new Tube(scene, 'yarn from the carrier', { sides });
   }
   tube(name, r) { let t = this.tubes.get(name); if (!t) this.tubes.set(name, t = new Tube(this.scene, name, { sides: this.sides, r })); return t; }
@@ -209,7 +209,7 @@ export class ClothDrawing {
   draw(m) {
     const { cloth, look, fade } = this, needles = cloth.needles(m), yarns = cloth.yarns(m), rk = cloth.rack(m), x1 = (cloth.n - 1) * P, dim = x => fade ? clamp(Math.min(x + P / 2 - fade[0], x1 + P / 2 - fade[0] - x) / fade[1]) : 1;
     for (const q of needles) this.byId.get(q.id).set(q); this.back && this.back.move(rk * P);
-    const loops = new Map(), live = new Set(); for (const y of yarns) { const t = this.tube('c' + (y.c % 40 + 40) % 40), from = [], pts = smooth(y.pts, 0.42, from), col = this.dye(y, from, m); live.add(t); for (const [id, a, b] of y.pts.marks) { const h = (a + b) / 2, i = from.findIndex(q => q >= h); if (i >= 0) loops.set(id, pts[i]); } t.set(pts, i => { const c = col[i], f = dim(pts[i][0]); return f < 1 ? [c[0] * f, c[1] * f, c[2] * f] : c; }); y.drawn = pts; }
+    const loops = new Map(), live = new Set(); for (const y of yarns) { const t = this.tube('c' + (y.c % 40 + 40) % 40), from = [], pts = smooth(y.pts, 0.42, from), col = this.dye(y, from, m); live.add(t); for (const [id, a, b] of y.pts.marks) { const h = (a + b) / 2, i = from.findIndex(q => q >= h); if (i >= 0) loops.set(id, pts[i]); } let a = 0, b = pts.length; if (fade) { while (a < b && dim(pts[a][0]) <= 0) a++; while (b > a && dim(pts[b - 1][0]) <= 0) b--; } const q = a || b < pts.length ? pts.slice(a, b) : pts; t.set(q, i => { const c = col[a + i], f = dim(q[i][0]); return f < 1 ? [c[0] * f, c[1] * f, c[2] * f] : c; }); y.drawn = q; }
     for (const t of this.tubes.values()) if (!live.has(t)) t.hide();
     const e = cloth.eye(m); this.carrier.visible = !!e; if (e) { this.carrier.position.set(...e); const c = rgb(look({ id: '', c: m.p.c0 + 1 }, m).c), pts = []; for (let i = 0; i <= 12; i++) pts.push([e[0], e[1] + this.supply * i / 12, e[2]]); this.feed.set(pts, i => i > 7 ? mix(c, [0, 0, 0], (i - 7) / 5) : c); } else this.feed.hide();
     return { needles, yarns, eye: e, loops };          // (loops: a point on each loop, its middle)

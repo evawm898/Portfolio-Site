@@ -1,7 +1,7 @@
 <!doctype html><html><body style="margin:0;background:#101314"><script type="importmap">{"imports":{"three":"/dress/vendor/three.module.js","three/addons/":"/dress/vendor/"}}</script>
 <canvas id="c"></canvas><script type="module">
 import * as THREE from 'three';
-import { N, P, S45, GAP } from '/y/rig.mjs';
+import { N, P, S45, GAP } from '/y/rig.mjs'; import { BEDS } from '/knitting-machines-yarn.js';
 const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true, preserveDrawingBuffer: true });
 const steel = new THREE.MeshStandardMaterial({ color: 0xaab4bb, metalness: .3, roughness: .5, side: 2 }), latch = new THREE.MeshStandardMaterial({ color: 0xe0c070, side: 2 }), bed = new THREE.MeshStandardMaterial({ color: 0x47535c, transparent: true, opacity: .55, side: 2, depthWrite: false });
 const cols = [0x5ff0dc, 0x2fa3a3, 0xd98cc0, 0x8f97e0, 0x9a8f6a, 0x777777, 0x555555];
@@ -15,10 +15,10 @@ function needleGeo(leaf = 0, side = 1) {
 }
 window.draw = (f, o = {}) => {
   const W = o.w || 460, H = o.h || 380; r.setSize(W, H, false); const sc = new THREE.Scene(); sc.background = new THREE.Color(0x101314); sc.add(new THREE.HemisphereLight(0xffffff, 0x445566, 2.2)); const dl = new THREE.DirectionalLight(0xffffff, 2.2); dl.position.set(20, 40, -30); sc.add(dl); const d2 = new THREE.DirectionalLight(0xffffff, 1.2); d2.position.set(-20, 20, 30); sc.add(d2);
-  for (const q of f.needles) { const g = needleGeo(q.leaf || 0, q.bed === 'B' ? 1 : 1), m = new THREE.Matrix4(), back = q.bed === 'B'; // local x -> along u, y -> n, z -> x
-    const U = new THREE.Vector3(0, S45, back ? S45 : -S45), NN = new THREE.Vector3(0, S45, back ? -S45 : S45), XX = new THREE.Vector3(1, 0, 0); m.makeBasis(U, NN, new THREE.Vector3().crossVectors(U, NN)); g.setRotationFromMatrix(m); g.position.set(q.x, 0, back ? -GAP : 0).addScaledVector(U, q.u); g.userData.latch.rotation.z = q.th; sc.add(g); }
+  for (const q of f.needles) { const g = needleGeo(q.leaf || 0, q.bed === 'B' ? 1 : 1), m = new THREE.Matrix4(), B = BEDS[q.bed]; // local x -> along u, y -> n, z -> x
+    const U = new THREE.Vector3(0, ...B.u), NN = new THREE.Vector3(0, ...B.n); m.makeBasis(U, NN, new THREE.Vector3().crossVectors(U, NN)); g.setRotationFromMatrix(m); g.position.set(q.x, B.y, B.z).addScaledVector(U, q.u); g.userData.latch.rotation.z = q.th; sc.add(g); }
   f.yarns.forEach((y, i) => { const P3 = []; for (let k = 0; k < y.p.length; k += 3) P3.push(new THREE.Vector3(y.p[k], y.p[k + 1], y.p[k + 2])); if (P3.length < 3) return; const c = new THREE.CatmullRomCurve3(P3); const t = new THREE.Mesh(new THREE.TubeGeometry(c, P3.length * 2, .4, 9), new THREE.MeshStandardMaterial({ color: cols[y.id === 'new' ? 0 : 1 + ((i - (f.yarns[0].id === 'new' ? 1 : 0)) % 6)], roughness: .8 })); sc.add(t); });
-  if (!o.nobed) { const x0 = -P, x1 = Math.max(...f.needles.map(q => q.x)) + P; for (const back of (o.beds || ['F'])) { const s = new THREE.Shape([[0, -.5], [18, -18.5], [18, -26], [0, -26]].map(q => new THREE.Vector2(...q))); const g = new THREE.ExtrudeGeometry(s, { depth: x1 - x0, bevelEnabled: false }); const m = new THREE.Mesh(g, bed); m.rotation.y = -Math.PI / 2; m.position.x = x1; if (back === 'B') { m.scale.x = -1; m.position.z = -GAP; } sc.add(m); } }
+  if (!o.nobed) { const x0 = -P, x1 = Math.max(...f.needles.map(q => q.x)) + P; for (const id of (o.beds || ['F'])) { const B = BEDS[id], upper = id === 'U' || id === 'O', s = new THREE.Shape((upper ? [[0, 0], [-26, 0], [-26, -2.4], [0, -2.4]] : [[0, 0], [-26, 0], [-26, -5], [-5, -5]]).map(q => new THREE.Vector2(...q))), g = new THREE.ExtrudeGeometry(s, { depth: x1 - x0, bevelEnabled: false }); const u = new THREE.Vector3(0, ...B.u), n = new THREE.Vector3(0, ...B.n), z = new THREE.Vector3().crossVectors(u, n), m = new THREE.Mesh(g, bed); m.matrixAutoUpdate = false; m.matrix.makeBasis(u, n, z).setPosition(z.x > 0 ? x0 : x1, B.y, B.z); sc.add(m); } }
   if (f.eye) { const e = new THREE.Mesh(new THREE.TorusGeometry(.95, .28, 10, 24), steel); e.rotation.x = Math.PI / 2; e.position.set(f.eye[0], f.eye[1] + .6, f.eye[2]); sc.add(e); }
   const cam = new THREE.PerspectiveCamera(o.fov || 28, W / H, 1, 400), t = o.at || [f.needles[Math.floor(f.needles.length / 2)].x, 0, -1], a = (o.az ?? 180) * Math.PI / 180, e = (o.el ?? 20) * Math.PI / 180, d = o.dist || 60; cam.position.set(t[0] + d * Math.sin(a) * Math.cos(e), t[1] + d * Math.sin(e), t[2] + d * Math.cos(a) * Math.cos(e)); cam.lookAt(...t); r.render(sc, cam); return r.domElement.toDataURL('image/png');
 };

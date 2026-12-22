@@ -227,114 +227,6 @@ function mountCirc(root) {
 }
 
 // ------------------------------------------------------------------------------------------------
-// §7 · ANIMATION 6 — transfer, rack, transfer back, then a fully fashioned edge.
-// Left: the V-bed in section (bedSection), one needle per bed. Right: the same eight needles from
-// above, the travelling loop marked. t in [0, 0.6]: the five steps once, slowly; [0.60, 1]: the same
-// move four more times at the edge, quickly, while the edge of the fabric steps in.
-// ------------------------------------------------------------------------------------------------
-export const TWOBED_STEPS = [
-  { b: 0.12, label: '1 Front rises', say: 'The front needle rises to transfer height. Its loop slides down the stem and spreads open over the transfer spring.' },
-  { b: 0.24, label: '2 Back enters', say: 'The opposite back needle slides out, into the spread loop.' },
-  { b: 0.36, label: '3 Front withdraws', say: 'The front needle withdraws. The loop stays behind, on the back needle.' },
-  { b: 0.48, label: '4 Rack', say: 'The back bed racks one needle sideways. The loop goes with it.' },
-  { b: 0.60, label: '5 Transfer back', say: 'The loop is transferred back to the front, onto the needle one over. That needle now holds two loops.' },
-  { b: 1.01, label: 'Fully fashioned edge', say: 'The same move on the edge loop, row after row: each row is one needle narrower and the edge steps in. Nothing is cut away.' },
-];
-const stepOf = t => TWOBED_STEPS.findIndex(s => t < s.b);
-// the section at local time tau in [0, 0.6]: tip positions (needle frame y) and where the loop is
-function sectionAt(tau, s) {
-  const rest = -8 * s, high = -100 * s, enter = -34 * s;
-  let fl = rest, bl = rest, on = 'f', rack = 0;
-  const k = (a, b) => ease(seg(tau, a, b));
-  if (tau < 0.12) fl = lerp(rest, high, k(0.0, 0.12));
-  else if (tau < 0.24) { fl = high; bl = lerp(rest, enter, k(0.12, 0.24)); }
-  else if (tau < 0.36) { fl = lerp(high, rest, k(0.24, 0.31)); bl = lerp(enter, rest, k(0.31, 0.36)); on = 'b'; }
-  else if (tau < 0.48) { on = 'b'; rack = k(0.36, 0.48); }
-  else {
-    on = 'b'; rack = 1;
-    const u = seg(tau, 0.48, 0.60);
-    if (u < 0.4) bl = lerp(rest, high, ease(u / 0.4));
-    else if (u < 0.7) { bl = high; fl = lerp(rest, enter, ease((u - 0.4) / 0.3)); }
-    else { on = 'f'; bl = lerp(high, rest, ease((u - 0.7) / 0.3)); fl = lerp(enter, rest, ease((u - 0.7) / 0.3)); }
-  }
-  return { fl, bl, on, rack };
-}
-function mountTwoBed(root) {
-  const el = root.querySelector('[data-km="twobed"]'); if (!el) return;
-  const svg = el.querySelector('[data-km-twobed-2d] svg') || el.querySelector('svg'), scrub = el.querySelector('[data-km-twobed-scrub]'), out = el.querySelector('[data-km-twobed-out]');
-  let three = null;
-  const VW = 700, VH = 360; svg.setAttribute('viewBox', `0 0 ${VW} ${VH}`);
-  const S = 1.0, O = { gx: 190, gy: 150, s: S, beds: 'v', latch: 1 };
-  let p;
-  const setCur = stepsBar(el.querySelector('[data-km-twobed-steps]'), TWOBED_STEPS.map(s => s.label), i => { p.pause(); p.userPaused = true; p.seek(i === 0 ? 0.001 : TWOBED_STEPS[i - 1].b + 0.004); });
-  const render = t => {
-    const si = stepOf(t), phase2 = t >= 0.60;
-    const nDec = phase2 ? Math.min(4, Math.floor(seg(t, 0.60, 0.98) * 4)) : 0;
-    const tau = phase2 ? ((seg(t, 0.60, 0.98) * 4) % 1) * 0.6 : Math.min(t, 0.6);
-    const st = sectionAt(tau, S);
-    let b = '';
-    // ---- left: section
-    b += txt(O.gx, 22, 'IN SECTION', { anchor: 'middle', size: 9.5, ls: '0.08em' });
-    b += bedSection({ ...O, tip: { fl: st.fl, bl: st.bl }, hi: { fl: st.on === 'f', bl: st.on === 'b' } });
-    // the loop: on its needle's spring while spread, otherwise just under the hook
-    const holder = st.on === 'f' ? 'fl' : 'bl', ty = st.on === 'f' ? st.fl : st.bl, spread = ty < -60 * S;
-    // spread over the spring, the loop sits where the two needles' axes cross (22 above the gap)
-    const ly = spread ? -22 * S : ty + 20 * S, lp = bedWorld(holder, O, 0, ly);
-    b += `<ellipse cx="${f1(lp.x)}" cy="${f1(lp.y)}" rx="${spread ? 13 : 8}" ry="${spread ? 6 : 4}" fill="none" ${yarnStroke('B', 2.4)}/>`;
-    b += txt(O.gx, VH - 40, st.rack > 0 && st.rack < 1 ? 'back bed racking 1 needle &rarr;' : st.on === 'b' ? 'loop on the back needle' : 'loop on the front needle', { anchor: 'middle', size: 9.5, fill: COL.ink });
-    b += `<path d="M${O.gx + 60},${O.gy - 92} h18 m-5,-4 l5,4 l-5,4" stroke="${st.rack > 0 && st.rack < 1 ? COL.petrol : 'none'}" stroke-width="1.4" fill="none"/>`;
-    // ---- right: eight needles from above, or (phase 2) the fabric edge
-    const X0 = 400, P = 34;
-    if (!phase2) {
-      b += txt(X0 + 3.5 * P, 22, 'FROM ABOVE', { anchor: 'middle', size: 9.5, ls: '0.08em' });
-      const fy = 210, by = 110;
-      b += `<path d="M${X0 - 18},${fy + 14} H${X0 + 7 * P + 18}" stroke="${COL.lineStrong}"/>` + txt(X0 - 18, fy + 30, 'front bed', { size: 9.5 });
-      b += `<path d="M${f1(X0 - 18 + st.rack * P)},${by - 14} H${f1(X0 + 7 * P + 18 + st.rack * P)}" stroke="${COL.lineStrong}"/>` + txt(f1(X0 - 18 + st.rack * P), by - 22, 'back bed', { size: 9.5 });
-      for (let k = 0; k < 8; k++) {
-        b += `<circle cx="${X0 + k * P}" cy="${fy}" r="5" fill="${COL.raised}" stroke="${COL.ink2}" stroke-width="1.2"/>` + txt(X0 + k * P, fy + 48, String(k + 1), { anchor: 'middle', size: 9 });
-        b += `<circle cx="${f1(X0 + (k + st.rack) * P)}" cy="${by}" r="5" fill="${COL.raised}" stroke="${COL.dim}" stroke-width="1.2"/>`;
-        if (k !== 3) b += ring(X0 + k * P, fy - 12, 8, COL.ink2, { w: 1.6 });
-      }
-      // the travelling loop (needle 4's), plum dashed
-      const lx = st.on === 'f' ? X0 + (st.rack >= 1 ? 4 : 3) * P : X0 + (3 + st.rack) * P, ly2 = st.on === 'f' ? fy - 12 : by + 12;
-      if (st.on === 'f' && st.rack >= 1) b += ring(X0 + 4 * P, fy - 6, 8, COL.ink2, { w: 1.6 });
-      b += ring(lx, ly2, 9, Y.B.color, { w: 2.4, dash: Y.B.dash });
-      b += txt(lx, ly2 - 14, 'B', { anchor: 'middle', size: 9.5, fill: COL.ink });
-      b += txt(X0 + 3.5 * P, VH - 40, st.on === 'f' && st.rack >= 1 ? 'needle 5 now holds two loops' : 'the loop of needle 4', { anchor: 'middle', size: 9.5, fill: COL.ink });
-    } else {
-      b += txt(X0 + 3.5 * P, 22, 'THE FABRIC, EDGE STEPPING IN', { anchor: 'middle', size: 9.5, ls: '0.08em' });
-      const RH = 30, base = 300;
-      for (let r = 0; r < 2 + nDec + 1; r++) {
-        const w = r < 2 ? 8 : 8 - (r - 1), yy = base - r * RH;
-        if (r > 1 + nDec) break;
-        for (let k = 0; k < w; k++) b += miniLoop(X0 + k * P, yy, P, RH * 1.7, r >= 2 ? Y.C.color : COL.ink2, { dash: r >= 2 ? Y.C.dash : '' });
-        if (r >= 2) b += `<path d="M${X0 + (w - 0.5) * P + 4},${yy - 10} q8,-6 0,-16" stroke="${COL.ink2}" stroke-width="1.6" fill="none"/>`;
-      }
-      // the staircase edge, marked
-      let d = `M${X0 + 7.5 * P},${base + 12}`;
-      for (let r = 0; r <= nDec; r++) d += ` V${base - (r + 1.5) * RH} h${r < nDec ? -P : 0}`;
-      b += `<path d="${d}" stroke="${COL.petrol}" stroke-width="1.4" fill="none"/>`;
-      b += txt(X0 + 7.5 * P + 8, base - RH, 'edge', { size: 9.5, fill: COL.petrol });
-      b += txt(X0 + 3.5 * P, VH - 18, `decreases so far: ${nDec}`, { anchor: 'middle', size: 9.5, fill: COL.ink });
-    }
-    if (three) three.draw(t); else svg.innerHTML = b;
-    setCur(si);
-    if (out) out.innerHTML = `<b>${TWOBED_STEPS[si].label.replace(/^\d /, '')}.</b> ${TWOBED_STEPS[si].say}`;
-    if (scrub && document.activeElement !== scrub) scrub.value = String(Math.round(t * 1000));
-  };
-  p = makePlayer('twobed', el, { duration: 22, render, still: 0.3 });
-  scrub && scrub.addEventListener('input', () => { p.pause(); p.userPaused = true; p.seek(+scrub.value / 1000); });
-  bindPlay(el.querySelector('[data-km-play]'), p);
-  load3D().then(m => {
-    if (!m) return;
-    three = m.mountTwoBed3D(el, { redraw: () => p.redraw() });
-    if (!three) return;
-    reveal3D(el, [el.querySelector('[data-km-twobed-2d]')], m);
-    p.three = three; p.redraw();
-  });
-}
-
-// ------------------------------------------------------------------------------------------------
 // §7 · what two beds unlock: five small bed diagrams. Back bed's needles in the top row, front
 // bed's in the bottom row, from above; a knit loop is drawn closed round the needle's dot (§04).
 // ------------------------------------------------------------------------------------------------
@@ -938,7 +830,7 @@ function mountWeftWarp(root) {
 export function mountFamilies(root = document) {
   mountJerseys(root);
   mountCirc(root);
-  mountTwoBed(root);
+  
   mountUnlock(root);
   mountStack(root);
   mountXbed(root);
@@ -951,4 +843,4 @@ export function mountFamilies(root = document) {
   mountGlossary(root);
   return registry;
 }
-export const _test2 = { circState, garmentState, needleCount, TWOBED_STEPS, sectionAt, REDUCE, NEEDLE };
+export const _test2 = { circState, garmentState, needleCount, REDUCE, NEEDLE };

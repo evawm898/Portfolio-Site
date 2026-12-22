@@ -23,8 +23,10 @@ for (const f of frames) for (const y of f.yarns) {
   const done = y.cut && cuts[cuts.length - 1][0] === y.n - 1; if (!done) { tails.push([c + '~' + j, f, part(y, cuts[cuts.length - 1], end), false]); before.set(y.id, [j, cuts[cuts.length - 1][0]]); } else before.delete(y.id);
 }
 // plain knitting there at that moment, as the page would draw it
+// (where a carrier stops, the last needle's whole loop is on that stretch until it is made)
+const long = name => { const [c, j] = name.split('~').map(Number), p = meta.passes.find(p => p.yarn && p.c0 === c - 1); return p.to != null && j === Object.entries(p.op).filter(([id, o]) => inn(id) && (o === 'K' || o === 'T')).length - 1; };
 const given = (c, k, t, M) => { const m = plain.when(t), q = plain.hang(c, k, m); return q && evenly(q, M).flat(); };
-for (const [name, f, q, cutOff] of tails) { const back = f.pass.d < 0, c = +name.split('~')[0]; if (cutOff) { const g = given(c, back ? 0 : G, f.t, 40); if (g) q.push(...(back ? rev(g) : g).slice(3)); } put(name, f.t, back ? rev(q) : q, 12); }
+for (const [name, f, q, cutOff] of tails) { const back = f.pass.d < 0, c = +name.split('~')[0]; if (cutOff) { const g = given(c, back ? 0 : G, f.t, 40); if (g) q.push(...(back ? rev(g) : g).slice(3)); } put(name, f.t, back ? rev(q) : q, long(name) ? 40 : 12); }
 const clip = { n, needles: meta.needles, passes: meta.passes, t: {}, rows: {}, th: {} }; let bytes = 0; const left = [];
 for (const [name, g] of tr) {
   // only from when it is there for good

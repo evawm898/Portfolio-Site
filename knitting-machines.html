@@ -285,25 +285,18 @@
       </dl>
     </aside>
 
-    <div class="km-fig km-hold" data-km="hold">
-      <div class="km-hold__grid">
-        <figure>
-          <figcaption class="km-figcap"><span class="km-figcap__t">Hold</span> needles 1&ndash;4 for three passes</figcaption>
-          <div class="km-3d km-3d--panel" data-km3d="hold" role="img" aria-label="Animation in 3D: eight needles on the front bed. Needles 1 to 4 stay down and keep their loops; the carrier turns over needles 5 to 8, which knit three rows. Drag to turn the view." hidden><canvas></canvas><svg class="km3-labels" aria-hidden="true"></svg><p class="km-3d__vt">Drag to turn</p></div>
-          <div class="km-3d km-3d--fab" data-km3d="hold-fab" role="img" aria-label="The fabric face on: three full rows, then three short rows on wales 5 to 8 only, a wedge on one side." hidden><canvas></canvas><svg class="km3-labels" aria-hidden="true"></svg></div>
-          <div data-km-hold-2d><svg class="km-hold__hold" role="img" aria-label="Animation: eight needles. Needles 1 to 4 hold their loops while 5 to 8 knit three rows, so the fabric grows a wedge on one side."></svg></div>
-          <p class="km-cap" data-km-cap-hold aria-live="polite"></p>
-        </figure>
-        <figure>
-          <figcaption class="km-figcap"><span class="km-figcap__t">Transfer</span> needle 4 onto needle 5</figcaption>
-          <div class="km-3d km-3d--panel" data-km3d="xfer" role="img" aria-label="Animation in 3D: needle 4 rises and hands its loop to the back needle opposite; the back bed racks one needle to the right, and the loop comes back down onto front needle 5. Drag to turn the view." hidden><canvas></canvas><svg class="km3-labels" aria-hidden="true"></svg><p class="km-3d__vt">Drag to turn</p></div>
-          <div class="km-3d km-3d--fab" data-km3d="xfer-fab" role="img" aria-label="The fabric face on: the loop of wale 4 stacked on wale 5, then a new row on seven needles, one wale narrower." hidden><canvas></canvas><svg class="km3-labels" aria-hidden="true"></svg></div>
-          <div data-km-hold-2d><svg class="km-hold__xfer" role="img" aria-label="Animation: needle 4 hands its loop up to the back bed, the back bed racks one needle to the right, and the loop comes back down onto needle 5. The next row is one wale narrower."></svg></div>
-          <p class="km-cap" data-km-cap-xfer aria-live="polite"></p>
-        </figure>
+    <div class="km-fig km-an" data-km="hold">
+      <p class="km-an__h"><b>Animation 3</b> Holding: needles 1 to 4 sit out two rows. Follow loop A on needle 4.</p>
+      <div class="km-an__grid">
+        <div class="km-3d km-3d--main" data-km3d="hold-main" role="img" aria-label="Eight needles on the front bed, seen from the operator's side and above. The carriage comes from the right: needles 8 to 5 rise and knit, needles 4 to 1 stay down with their loops. The carrier turns round just past needle 5 and needles 5 to 8 knit again. Then all eight knit."><p class="km-3d__vt">From above</p></div>
+        <div class="km-3d km-3d--side" data-km3d="hold-fabric" role="img" aria-label="The fabric hanging from the eight needles, the beds left out. On the right two new rows appear; on the left the old loops stay on the needles and are stretched, so the rows run down to the right."><p class="km-3d__vt">The fabric, beds left out</p></div>
+        <div class="km-an__map" role="img" aria-label="Loop map: eight needles, the height of each, and the loop each one holds."></div>
       </div>
-      <p class="km-3d-legend" data-km3d-legend hidden><span><i class="km-sw" data-km3d-sw="active"></i>active yarn: the new rows, the moving loop</span><span><i class="km-sw" data-km3d-sw="passive"></i>passive yarn: loops already made</span></p>
-      <div class="km-controls"><button type="button" class="km-btn" data-km-play aria-pressed="false">Play</button><span class="km-dim" data-km-hold-note>Drawn in the fabric&rsquo;s own rows: cast-on at the bottom, the newest row on the needles. New rows are dotted.</span><span class="km-3d-ctl" data-km3d-ctl hidden><button type="button" class="km-btn" data-km3d-reset>Reset views</button></span></div>
+      <ol class="km-an__steps">
+        <li><b>Row 1, half the bed.</b> Needles 8 to 5 knit. The cams leave needles 1 to 4 down, so each keeps the loop it has: A stays in the hook of needle 4. The carrier stops a little past needle 5.</li>
+        <li><b>Row 2, back again.</b> The yarn turns round there and needles 5 to 8 knit a second row. No yarn has reached needles 1 to 4. A is still the same loop on the same needle.</li>
+        <li><b>All eight knit.</b> Now needle 4 knits too and pulls a new loop through A. The right half of the fabric is two rows longer than the left half: a short row.</li>
+      </ol>
     </div>
   </section>
 
@@ -609,22 +602,20 @@
       <p><b>Racking.</b> One bed, usually the back, shifts sideways against the other, by whole needle pitches or by fractions<sup class="km-fn"><a href="#n-2">2</a></sup>. On one small industrial machine the front bed stays still and the back bed shifts up to 4 positions each way<sup class="km-fn"><a href="#n-5">5</a></sup>; one four-bed machine racks up to 1.5 inches each way<sup class="km-fn"><a href="#n-7">7</a></sup>. At a half-pitch rack the needles interleave and miss each other. At a whole-pitch rack they line up for a transfer<sup class="km-fn"><a href="#n-5">5</a></sup>.</p>
     </div>
 
-    <div class="km-fig km-twobed" data-km="twobed">
-      <p class="km-figcap"><span class="km-figcap__t">Animation 6</span> Transfer, rack, transfer back &mdash; slowed down</p>
-      <div class="km-3d km-3d--hero" data-km3d="twobed" role="img" aria-label="Animation in 3D: eight needles on the front bed and eight on the back bed, across the gap. Needle 4 rises, its loop spreads over the transfer spring, the back needle opposite slides into the loop and takes it; the back bed racks one needle sideways, and the loop is handed back down onto front needle 5. Then the same move at the edge, row after row. Drag to turn the view." hidden><canvas></canvas><svg class="km3-labels" aria-hidden="true"></svg><p class="km-3d__vt">Both beds &middot; drag to turn</p></div>
-      <div class="km-3d-pair" data-km3d hidden>
-        <div class="km-3d km-3d--cut" data-km3d="twobed-cut" role="img" aria-label="The same moment from the side, cut through the moving loop: the front needle, the back needle and the loop passing between them."><canvas></canvas><svg class="km3-labels" aria-hidden="true"></svg><p class="km-3d__vt">From the side, following the loop</p></div>
-        <div class="km-3d km-3d--cut" data-km3d="twobed-fab" role="img" aria-label="The fabric seen face on: the moved loop stacked on its neighbour, and in the second half the edge stepping in one wale per row."><canvas></canvas><svg class="km3-labels" aria-hidden="true"></svg><p class="km-3d__vt">The fabric, face on</p></div>
+    <div class="km-fig km-an" data-km="twobed">
+      <p class="km-an__h"><b>Animation 6</b> A loop moves one needle to the side. Follow loop A from needle 4 to needle 5.</p>
+      <div class="km-an__grid">
+        <div class="km-3d km-3d--main" data-km3d="twobed-main" role="img" aria-label="Seven needles on the front bed and seven on the back bed, seen from above. Front needle 4 hands loop A to back needle 4; the back bed shifts one needle to the right with the loop; back needle 4 hands it down to front needle 5; the back bed shifts home; then the front bed knits a row."><p class="km-3d__vt">From above</p></div>
+        <div class="km-3d km-3d--side" data-km3d="twobed-side" role="img" aria-label="The same from the side, cut through where loop A is: the loop held wide by the spring of the needle that has it, the other bed's needle coming up inside it, the first needle going down and letting go."><p class="km-3d__vt">Needle 4, from the side</p></div>
+        <div class="km-an__map" role="img" aria-label="Loop map: the back bed's needles above, the front bed's below, and the loop each one holds."></div>
       </div>
-      <p class="km-3d-legend" data-km3d-legend hidden><span><i class="km-sw" data-km3d-sw="active"></i>active yarn: the loop being moved</span><span><i class="km-sw" data-km3d-sw="passive"></i>passive yarn: every other loop</span></p>
-      <div class="km-scroll" data-km-twobed-2d><svg role="img" aria-label="Animation in two views. Left, a section through the two beds: a front needle rises, its loop spreads over the transfer spring, the opposite back needle slides into the spread loop, the front needle withdraws, the back bed racks one needle, and the loop is transferred back to the front one needle over. Right, the same eight needles seen from above, with the travelling loop marked. Then the move repeats on a stack of edge loops, and the edge of the fabric narrows."></svg></div>
-      <div class="km-controls">
-        <button type="button" class="km-btn" data-km-play aria-pressed="false">Play</button>
-        <label class="km-label km-label--inline km-range--wide">Step <input type="range" class="km-range" min="0" max="1000" value="0" data-km-twobed-scrub aria-label="Animation 6 time"></label>
-      </div>
-      <ol class="km-stagebar" data-km-twobed-steps></ol>
-      <p class="km-readout" data-km-twobed-out aria-live="polite"></p>
-      <p class="km-key">Net effect: the loop moved sideways by one needle. That is how a decrease happens: &ldquo;a sideways move transfers, racks, then transfers back&rdquo;<sup class="km-fn"><a href="#n-1">1</a></sup>.</p>
+      <ol class="km-an__steps">
+        <li><b>Across.</b> A needle cannot move sideways, but the back bed can. So loop A has to ride on the back bed. Front needle 4 rises, its spring holds A wide, back needle 4 comes up inside it, and needle 4 goes down and lets go.</li>
+        <li><b>Rack.</b> The back bed shifts one needle to the right and takes A with it. Back needle 4 now stands opposite front needle 5.</li>
+        <li><b>Back.</b> The same move the other way: back needle 4 holds A wide, front needle 5 comes up inside it. Front needle 5 now has two loops, its own, B, and A.</li>
+        <li><b>Rack home.</b> The back bed is empty again and goes back to its place.</li>
+        <li><b>The next row.</b> Needle 5 pulls one new loop, C, through both A and B, so two columns of stitches become one. Needle 4 is empty: it catches the yarn and starts a new column, with a hole under it. At the edge of a fabric the empty needle is left out instead, and the fabric is one needle narrower.</li>
+      </ol>
     </div>
 
     <h3 class="km-h3">What two beds unlock</h3>
@@ -678,6 +669,21 @@
       <p><b>Racking.</b> The upper and lower back beds and the loop presser rack together as one<sup class="km-fn"><a href="#n-79">79</a></sup>. On one model the two front beds also rack together<sup class="km-fn"><a href="#n-79">79</a></sup>; &ldquo;double racking&rdquo; means both sides can rack<sup class="km-fn"><a href="#n-7">7</a></sup>. In the patent&rsquo;s own design only the lower beds rack<sup class="km-fn"><a href="#n-74">74</a></sup>.</p>
       <p><b>A working rule of thumb.</b> Two lower beds for knitting, two upper beds for transfers. A needle can&rsquo;t knit while its partner on the transfer bed is busy, the same way a V-bed with sliders works<sup class="km-fn"><a href="#n-1">1</a></sup>.</p>
       <p><b>Do the upper beds knit?</b> Sources differ. MIT&rsquo;s notes treat them as transfer beds; Shima&rsquo;s patent knits the back stitches of a tube&rsquo;s rib on an upper bed and then hands them back down to the lower bed<sup class="km-fn"><a href="#n-84">84</a></sup>. Animation 7 follows the patent.</p>
+    </div>
+
+    <div class="km-fig km-an" data-km="fourbed">
+      <p class="km-an__h"><b>Animation 7</b> One reverse stitch on four beds: loop A goes up, is knitted, and the new loop comes down, in one stroke of the carriage.</p>
+      <div class="km-an__grid">
+        <div class="km-3d km-3d--main" data-km3d="fourbed-main" role="img" aria-label="Seven needles on the front lower bed and, almost level above the gap, seven on the back upper bed. Lower needle 4 hands loop A to upper needle 4; the row is knitted, that one stitch by the upper needle; the upper needle hands the new loop back down."><p class="km-3d__vt">From above</p></div>
+        <div class="km-3d km-3d--side" data-km3d="fourbed-side" role="img" aria-label="Needle 4 from the side with all four beds in section: the two lower beds in a V, the two upper beds almost level above them. The loop goes from the front lower needle to the back upper needle and comes back."><p class="km-3d__vt">Needle 4, from the side</p></div>
+        <div class="km-an__map" role="img" aria-label="Loop map: the back upper bed's needles above, the front lower bed's below, and the loop each one holds."></div>
+      </div>
+      <ol class="km-an__steps">
+        <li><b>Up.</b> The first cam system on the carriage. Lower needle 4 rises and the back upper needle opposite takes loop A from it, the same move as in Animation 6.</li>
+        <li><b>Knit.</b> The second system, with the yarn. The lower needles pull their new loops to the front. Upper needle 4 pulls its new loop, B, through A to the back: a reverse stitch in a row of plain ones.</li>
+        <li><b>Down.</b> The third system. The upper needle hands B to lower needle 4. The upper bed is free again, and the whole row is back on one bed.</li>
+      </ol>
+      <p class="km-dim km-an__note">The three systems follow each other along the carriage; here they are shown one after another. The view from above leaves out the front upper bed, and both views leave out the tube&rsquo;s other layer, which hangs on the back lower bed.</p>
     </div>
 
     <h3 class="km-h3">Why it matters: full gauge on every layer</h3>
