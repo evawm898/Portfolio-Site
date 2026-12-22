@@ -1,0 +1,60 @@
+# /draper gate — the pattern core.
+#
+# Part 1 (Node): the format, the geometry operations on known shapes, the seam
+# walk, the construction order, the tiled PDF (the test square's size is read
+# back out of the file) and the Seamly2D reader and writer.
+# Part 2 (Chromium): the page, with pen, finger and fold.
+# The negative control breaks a copy of each module 24 ways and needs the check
+# that names each defect to go red.
+name: draper-gate
+
+on:
+  pull_request:
+    paths:
+      - 'draper.html'
+      - 'draper.css'
+      - 'draper.js'
+      - 'draper/**'
+      - 'tools/draper/**'
+      - 'docs/draper-format.md'
+      - 'tokens.css'
+      - '.github/workflows/draper-gate.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'draper.html'
+      - 'draper.css'
+      - 'draper.js'
+      - 'draper/**'
+      - 'tools/draper/**'
+      - 'docs/draper-format.md'
+      - 'tokens.css'
+      - '.github/workflows/draper-gate.yml'
+  workflow_dispatch: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  draper:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: The bodice example is the one its generator makes
+        run: node tools/draper/make-bodice.mjs --check
+      - name: Negative control
+        run: node tools/draper/verify-draper.mjs --negative-control
+      - name: Install render deps
+        run: npm i --no-save playwright@1.62.1
+      - name: Drop Google's Chrome apt source (it is not used, and it broke CI)
+        run: |
+          sudo rm -fv /etc/apt/sources.list.d/google-chrome* || true
+      - name: Install headless Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Draper gate
+        run: node tools/draper/verify-draper.mjs

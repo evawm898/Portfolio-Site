@@ -1,0 +1,294 @@
+#!/usr/bin/env node
+/* verify-draper.mjs — the gate for /draper.
+
+     node tools/draper/verify-draper.mjs                    part one (Node) and part two (Chromium)
+     node tools/draper/verify-draper.mjs --no-browser       part one only, about two seconds
+     node tools/draper/verify-draper.mjs --negative-control every mutant below must turn a check it names red
+
+   Expected values are written down here or worked out from the shape in hand (a square, a triangle, a quarter circle), never
+   read from the function under test. Part one covers: F format, G plane geometry, O operations, W seam walk, C construction
+   order, P print, S Seamly2D. Part two (B) drives the real page: pencil through CDP pen events, fingers through touch. */
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import http from 'node:http';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { createRequire } from 'node:module';
+import { spawnSync } from 'node:child_process';
+
+const HERE = path.dirname(fileURLToPath(import.meta.url)), REPO = path.resolve(HERE, '../..'), args = process.argv.slice(2);
+const SRC = process.env.DRAPER_SRC || path.join(REPO, 'draper');      // the negative control points this at a mutated copy
+const results = [];
+const ok = (cond, name, more = '') => { results.push({ name, ok: !!cond }); if (!cond || !process.env.DRAPER_QUIET) console.log(`${cond ? 'ok  ' : 'FAIL'} ${name}${more !== '' && !cond ? `  [${more}]` : ''}`); return !!cond; };
+const near = (a, b, tol = 1e-6) => Math.abs(a - b) <= tol;
+const nearP = (p, q, tol = 1e-6) => p && q && Math.hypot(p[0] - q[0], p[1] - q[1]) <= tol;
+const throws = (f, re) => { try { f(); return false; } catch (e) { return e.name === 'DraperError' && (!re || re.test(e.message)); } };
+
+async function partOne() {
+  const load = (n) => import(pathToFileURL(path.join(SRC, n)).href);
+  const [G, M, O, W, C, P, S, F] = await Promise.all(['geom.js', 'model.js', 'ops.js', 'walk.js', 'order.js', 'print.js', 'seamly.js', 'formula.js'].map(load));
+  const text = fs.readFileSync(path.join(REPO, 'draper/examples/bodice.json'), 'utf8'), bodice = () => M.parse(text);
+  const passes = (p) => W.walkAll(p).every((w) => w.ok), lengths = (p) => Object.fromEntries(W.walkAll(p).map((w) => [w.id, [w.lengthA, w.lengthB]]));
+  const area = (p, id) => M.pieceArea(p.pieces[id]), cloth = (pc) => M.pieceArea(pc) - (pc.darts || []).reduce((s, d) => { const f = M.dartInfo(pc, d); return s + Math.abs(G.cross(G.sub(f.from, f.apex), G.sub(f.to, f.apex))) / 2; }, 0);
+  const seam = (id, a, b, o = {}) => ({ id, a: [a], b: [b], ...o }), run = (piece, edges, start) => ({ piece, edges, start });
+  const square = (x = {}) => ({ name: 'Square', cut: 1, sa: 1, points: { nw: [0, 0], ne: [10, 0], se: [10, 10], sw: [0, 10] }, edges: [{ id: 'top', from: 'nw', to: 'ne' }, { id: 'right', from: 'ne', to: 'se' }, { id: 'bottom', from: 'se', to: 'sw' }, { id: 'left', from: 'sw', to: 'nw' }], grain: [[2, 8], [2, 2]], ...x });
+  const pat = (pieces, seams = [], finishes = []) => ({ format: 'draper', version: 1, name: 'T', units: 'cm', measurements: {}, pieces, seams, finishes });
+  const two = () => pat({ p: square(), q: square({ name: 'Partner', place: [20, 0] }) }, [seam('side', run('p', ['right'], 'ne'), run('q', ['left'], 'nw')), seam('hem', run('p', ['bottom'], 'se'), run('q', ['top'], 'nw'))]);
+
+  /* ---- F: the format */
+  ok(M.validate(bodice()).errors.length === 0 && M.validate(bodice()).warnings.length === 0, 'F1 the bodice is a valid pattern, with nothing to warn about');
+  ok(M.stringify(bodice()) === text && M.stringify(M.parse(M.stringify(bodice()))) === text, 'F2 writing a pattern and reading it back gives the same text');
+  ok(text.split('\n').every((l) => l.length <= 160), 'F3 the text is laid out for reading: no line over 160 characters');
+  const broke = (f, re) => { const p = bodice(); f(p); const { errors } = M.validate(p); return errors.some((e) => re.test(e)); };
+  ok(broke((p) => { delete p.pieces.front.points.underarm; }, /"underarm" is not a point/), 'F4 a missing point is named');
+  ok(broke((p) => { p.pieces.front.edges.splice(2, 1); }, /ends at "shoulder_tip" but the next edge "side" starts at "underarm"/), 'F5 a gap in the outline is named');
+  ok(broke((p) => { p.seams[1].a[0].start = 'cf_neck'; }, /not an end of its first edge/), 'F6 a run that starts at the wrong point is named');
+  ok(broke((p) => { p.finishes[2].runs[0].edges = ['waist_centre', 'side']; }, /does not follow/), 'F7 a run that jumps an edge is refused');
+  ok(!broke(() => {}, /./) && M.runSteps(bodice(), bodice().finishes[2].runs[0]).length === 2, 'F8 a run steps over a dart mouth');
+  ok(broke((p) => { p.seams[0].a[0].edges = ['waist_mouth']; p.seams[0].a[0].start = 'dart_side'; }, /mouth of a dart/), 'F9 a dart mouth may not be sewn into a seam');
+  ok(broke((p) => { p.version = 2; }, /version 2; this page reads version 1/) && throws(() => M.parse('{ nope'), /not valid JSON/), 'F10 a newer file and a damaged one are refused');
+  ok(broke((p) => { p.pieces.back.edges[1].id = 'neck'; }, /two edges are called "neck"/) && broke((p) => { p.pieces.back.edges[0].curve.push([1, 1]); }, /curve must list/), 'F11 doubled edge names and half a curve are refused');
+
+  /* ---- G: plane geometry */
+  const quarter = G.arcChain([0, 0], 10, 0, Math.PI / 2);
+  ok(near(G.chainLength(quarter), 5 * Math.PI, 0.005) && near(G.segLength([[0, 0], [3, 4]]), 5), 'G1 lengths: a 3-4-5 line and a quarter circle');
+  const [q1, q2] = G.chainSplit(quarter, 4); ok(near(G.chainLength(q1), 4, 1e-8) && near(G.chainLength(q2), G.chainLength(quarter) - 4, 1e-8), 'G2 a curve cut at 4 cm gives a 4 cm part and the rest');
+  ok(near(G.chainNearest(quarter, [20, 20]).at, G.chainLength(quarter) / 2, 1e-5), 'G3 the nearest place on a quarter circle to its diagonal is its middle');
+  ok(near(G.polyArea([[0, 0], [10, 0], [10, 10], [0, 10]]), 100) && nearP(G.rotate([1, 0], [0, 0], Math.PI / 2), [0, 1]), 'G4 area and rotation have the documented sense');
+
+  /* ---- O: operations */
+  const all = {};
+  const go = (name, f, p, a) => { const before = JSON.stringify(p), r = f(p, a); all[name] = JSON.stringify(p) === before && M.validate(r.pattern).errors.length === 0; return r; };
+  { // slash and spread
+    const r = go('spread', O.slashSpread, two(), { piece: 'p', line: [[-5, 5], [15, 5]], amount: 3 }), b = G.bounds(M.outlinePoly(r.pattern.pieces.p));
+    ok(near(area(r.pattern, 'p'), 130) && near(b.h, 13) && near(b.w, 10), 'O1 a 10 cm square spread 3 cm across the middle is 10 by 13');
+    ok(r.pattern.pieces.p.edges.length === 4, 'O2 straight sides stay one edge each');
+    ok(!r.report.ok && r.report.broken.length === 1 && r.report.broken[0].seam === 'side' && /30\.0 mm/.test(r.report.broken[0].what), 'O3 the side that got 3 cm longer is reported, the hem is not', JSON.stringify(r.report.broken));
+    const s = O.slashSpread(two(), { piece: 'p', from: { edge: 'top', at: 3 }, to: { edge: 'bottom', at: 2 }, amount: 2 }), cut = Math.hypot(10, 5);
+    ok(near(area(s.pattern, 'p'), 100 + 2 * cut, 1e-6), 'O4 a slanted slash adds the length of the cut times the spread');
+    const t = O.slashSpread(two(), { piece: 'p', line: [[-5, 5], [15, 5]], amount: -2 }); ok(near(area(t.pattern, 'p'), 80), 'O5 a negative spread overlaps: 10 by 8');
+    const f = O.slashSpread(pat({ p: square({ fold: 'left' }) }), { piece: 'p', line: [[-5, 5], [15, 5]], amount: 3 }).pattern.pieces.p; ok(f.fold === 'left' && near(M.edgeLength(f, M.edgeOf(f, 'left')), 13), 'O6 a fold that is lengthened is still one fold');
+  }
+  { // slash and pivot about a hinge
+    const r = go('hinge', O.slashPivot, two(), { piece: 'p', open: { edge: 'top', at: 5 }, hinge: { edge: 'bottom', at: 5 }, opening: 2 }), w = lengths(r.pattern), ang = 2 * Math.asin(1 / 10);
+    ok(near(w.hem[0], 10, 1e-9) && near(r.report.opening, 2, 1e-9), 'O7 pivoting at the hem opens the top 2 cm and keeps the hem at 10');
+    ok(near(area(r.pattern, 'p'), 100 + 50 * Math.sin(ang), 1e-6), 'O8 the piece grows by the triangle that opened');
+    ok(r.report.ok && r.report.broken.length === 0, 'O9 the side and the hem still match their partners');
+    ok(throws(() => O.slashPivot(two(), { piece: 'p', open: { edge: 'top', at: 5 }, hinge: { edge: 'top', at: 5 }, opening: 2 }), /same point/), 'O10 a slash with no length is refused');
+  }
+  { // the dart transfer
+    const p = bodice(), was = lengths(p), cl = cloth(p.pieces.front), a0 = M.dartInfo(p.pieces.front, p.pieces.front.darts[0]).angle;
+    for (const [i, to] of [{ edge: 'side', at: 5 }, { edge: 'shoulder', at: 6 }, { edge: 'armhole', at: 8 }, { edge: 'neck', at: 4 }].entries()) {
+      const r = go(`transfer${i}`, O.slashPivot, p, { piece: 'front', dart: 'waist_dart', to }), f = r.pattern.pieces.front, now = lengths(r.pattern), d = f.darts[0], inf = M.dartInfo(f, d);
+      ok(r.report.ok && passes(r.pattern) && Object.keys(was).every((k) => near(now[k][0], was[k][0], 1e-9) && near(now[k][1], was[k][1], 1e-9)), `O11.${i} waist dart to the ${to.edge}: every seam keeps its length and the walk passes`);
+      ok(f.darts.length === 1 && near(Math.abs(inf.angle), Math.abs(a0), 1e-9) && near(inf.legFrom, inf.legTo, 1e-9) && near(cloth(f), cl, 1e-6), `O12.${i} … the dart has the same angle, equal legs, and the cloth has the same area`);
+      ok(nearP(f.points.cf_neck, [0, 7.5]) && nearP(f.points.cf_waist, [0, 43]), `O13.${i} … the fold did not move`);
+      const back = O.slashPivot(r.pattern, { piece: 'front', dart: d.id, to: { point: f.points.dart_centre ? 'dart_centre' : 'dart_side' } }).pattern.pieces.front;
+      ok(back.darts.length === 1 && near(M.pieceArea(back), M.pieceArea(p.pieces.front), 1e-6) && nearP(back.points.side_waist, p.pieces.front.points.side_waist, 1e-6), `O14.${i} … and moving it back restores the piece`);
+    }
+    const h = O.slashPivot(p, { piece: 'front', dart: 'waist_dart', to: { edge: 'side', at: 5 }, fraction: 0.4 }).pattern.pieces.front, sum = h.darts.map((d) => Math.abs(M.dartInfo(h, d).angle));
+    ok(h.darts.length === 2 && near(sum[0] + sum[1], Math.abs(a0), 1e-9) && sum.some((x) => near(x, 0.4 * Math.abs(a0), 1e-9)), 'O15 moving 40 % leaves two darts whose angles add up to the old one');
+    const o = O.closeDart(p, { piece: 'front', dart: 'waist_dart', into: { edge: 'side', at: 5 } }); ok(!o.pattern.pieces.front.darts.length && !o.report.ok && o.report.broken.some((b) => b.seam === 'side'), 'O16 folding the dart out into an open side seam says that the side seam no longer matches');
+    ok(throws(() => O.slashPivot(p, { piece: 'front', dart: 'waist_dart', to: { edge: 'waist_mouth', at: 1 } }), /mouth of a dart/), 'O17 a dart cannot be moved onto its own mouth');
+    const n = O.slashPivot(p, { piece: 'front', dart: 'waist_dart', to: { edge: 'side', at: 5 } }).pattern.pieces.front.edges.flatMap((e) => (e.notches || []).map((k) => [k.id, e.id, k.at])); ok(n.some(([i, e, at]) => i === 'fs1' && e === 'side_2' && near(at, 5)), 'O18 a notch past the slash is carried to the second part of the edge');
+  }
+  { // darts
+    const p = two(), r = go('open', O.openDart, p, { piece: 'p', at: { edge: 'bottom', at: 5 }, apex: [5, 4], width: 2 }), f = r.pattern.pieces.p;
+    ok(near(lengths(r.pattern).hem[0], 8, 1e-9) && near(M.pieceArea(f), 100, 1e-9) && r.report.broken.some((b) => b.seam === 'hem' && /20\.0 mm too long/.test(b.what)), 'O19 a 2 cm dart in the hem makes the hem sew 2 cm shorter, and says so', JSON.stringify(r.report.broken));
+    const c = go('close', O.closeDart, r.pattern, { piece: 'p', dart: f.darts[0].id }); ok(near(lengths(c.pattern).hem[0], 10, 1e-9) && passes(c.pattern) && !c.pattern.pieces.p.darts, 'O20 letting it out again gives the 10 cm hem back');
+    const u = JSON.parse(JSON.stringify(r.pattern)); u.pieces.p.points[f.darts[0].apex] = [4, 4]; const t = go('trueDart', O.trueDart, u, { piece: 'p', dart: f.darts[0].id }), i = M.dartInfo(t.pattern.pieces.p, t.pattern.pieces.p.darts[0]); ok(near(i.legFrom, i.legTo, 1e-9) && !near(M.dartInfo(u.pieces.p, u.pieces.p.darts[0]).legFrom, i.legFrom, 0.01), 'O21 truing a dart makes its legs equal');
+    ok(throws(() => O.openDart(p, { piece: 'p', at: { edge: 'bottom', at: 0.5 }, apex: [5, 4], width: 2 }), /does not fit/) && throws(() => O.openDart(p, { piece: 'p', at: { edge: 'bottom', at: 5 }, apex: [50, 4], width: 2 }), /outside/), 'O22 a dart that does not fit, or points outside, is refused');
+  }
+  { // split and merge
+    const p = bodice(), r = go('split', O.splitPiece, p, { piece: 'front', from: { edge: 'armhole', at: 9 }, to: { dart: 'waist_dart' }, seam: 'princess' }), [a, b] = r.report.pieces, w = W.walkSeam(r.pattern, M.seamOf(r.pattern, 'princess'));
+    ok(r.report.ok && near(w.mismatch, 0, 1e-9) && w.notches.length === 1 && w.notches[0].ok, 'O23 a cut from the armhole into the dart makes a seam whose sides match, dart legs included');
+    ok(near(area(r.pattern, a) + area(r.pattern, b), cloth(p.pieces.front), 1e-3) && near(w.lengthA, Math.hypot(2.5, 16) + G.dist(p.pieces.front.points.bust_point, O.placePoint(p.pieces.front, { edge: 'armhole', at: 9 })), 1e-6), 'O24 the two parts add up to the cloth of the whole, and the seam is a leg plus the cut');
+    ok(!r.pattern.pieces[a].darts && !r.pattern.pieces[b].darts && [a, b].filter((x) => M.foldEdges(r.pattern.pieces[x]).length).length === 1, 'O25 the dart is gone into the seam and only one part keeps the fold');
+    ok(passes(r.pattern) && r.pattern.finishes.find((f) => f.id === 'armhole').runs.length === 3, 'O26 the armhole now runs over three pieces and every seam still walks');
+    const s = O.splitPiece(two(), { piece: 'p', line: [[-1, 4], [11, 4]], seam: 'yoke' }), m = go('merge', O.mergePieces, s.pattern, { seam: 'yoke' }), id = m.report.piece;
+    ok(passes(s.pattern) && s.pattern.seams[0].a.length === 2, 'O27 a yoke cut leaves the side seam whole on its partner: one side now runs over two pieces');
+    ok(near(area(m.pattern, id), 100, 1e-9) && m.pattern.pieces[id].edges.length === 4 && passes(m.pattern) && m.pattern.seams[0].a.length === 1 && Object.keys(m.pattern.pieces).length === 2, 'O28 merging along the cut gives the square back, edges, seams and all', JSON.stringify(m.pattern.pieces[id].edges.map((e) => e.id)));
+    const sh = go('mergeFlip', O.mergePieces, bodice(), { seam: 'side' }); ok(near(area(sh.pattern, 'front'), area(p, 'front') + area(p, 'back'), 1e-6) && sh.report.notes.some((n) => /turned over/.test(n)) && M.validate(sh.pattern).warnings.length === 0, 'O29 front and back merge at the side without overlapping: the areas add up', JSON.stringify([area(sh.pattern, 'front'), M.validate(sh.pattern)]));
+    ok(passes(sh.pattern) && sh.pattern.finishes[2].runs.length === 1 && sh.pattern.seams[0].a[0].piece === sh.pattern.seams[0].b[0].piece, 'O30 … the shoulder now joins the piece to itself and the waist is one run');
+    const cb = go('mergeMirror', O.mergePieces, bodice(), { seam: 'centre_back' }).pattern.pieces.back; ok(cb.fold === 'centre_back' && cb.cut === 1 && !cb.mirror, 'O31 a centre back seam merged is a centre back fold');
+    ok(throws(() => O.splitPiece(p, { piece: 'front', from: { edge: 'side', at: 17 }, to: { edge: 'centre_front', at: 5 } }), /through the dart/), 'O32 a cut across a dart is refused');
+    ok(throws(() => O.mergePieces(p, { seam: 'nope' }), /No seam/), 'O33 an unknown seam is refused by name');
+  }
+  { // true a seam
+    const p = bodice(); p.pieces.back.points.side_waist = [22.4, 41.4]; ok(!W.walkSeam(p, p.seams[1]).lengthOk, 'O34 (the side seam is pulled 9 mm out)');
+    const r = go('trueSeam', O.trueSeam, p, { seam: 'side', match: 'a' }), w = W.walkSeam(r.pattern, r.pattern.seams[1]), cs = W.cornerSums(r.pattern, r.pattern.seams[1]);
+    ok(near(w.mismatch, 0, 1e-6) && near(w.lengthA, lengths(bodice()).side[0], 1e-9), 'O35 truing makes side b the length of side a, which does not change');
+    ok(near(cs.start, 180, 0.6) && near(cs.end, 180, 0.6), 'O36 the armhole and the waist run straight on across the seam', JSON.stringify(cs));
+    const c = bodice(); c.seams.push(seam('arm', run('front', ['armhole'], 'shoulder_tip'), run('back', ['armhole'], 'shoulder_tip'))); const t = O.trueSeam(c, { seam: 'arm', match: 'average', blend: false }), k = W.walkSeam(t.pattern, M.seamOf(t.pattern, 'arm')), k0 = W.walkSeam(c, M.seamOf(c, 'arm')); ok(near(k.mismatch, 0, 1e-6) && near(k.lengthA, (k0.lengthA + k0.lengthB) / 2, 1e-6), 'O37 two curves meet half-way');
+  }
+  { // seam allowance
+    const sq = square(); ok(near(G.polyArea(O.cutLine(sq)), 144, 1e-9) && O.cutLine(sq).length === 4, 'O38 a 10 cm square with 1 cm all round is cut as a 12 cm square');
+    ok(near(G.polyArea(O.cutLine(square({ fold: 'left' }))), 132, 1e-9), 'O39 a fold has no allowance: 11 by 12');
+    const r = go('allowance', O.addSeamAllowance, two(), { piece: 'p', edge: 'bottom', width: 3 }); ok(near(G.polyArea(O.cutLine(r.pattern.pieces.p)), 12 * 14, 1e-9), 'O40 3 cm on the hem alone: 12 by 14');
+    const L = square(); L.points = { nw: [0, 0], ne: [10, 0], se: [10, 10], a: [5, 10], b: [5, 5], c: [0, 5] }; L.edges = ['nw-ne', 'ne-se', 'se-a', 'a-b', 'b-c', 'c-nw'].map((k) => { const [f, t] = k.split('-'); return { id: k, from: f, to: t }; }); ok(near(G.polyArea(O.cutLine(L)), 75 + 40 + 4, 1e-9), 'O41 an L shape: the inside corner closes up, the outside ones are square');
+    const curved = square(); curved.edges[1].curve = [[7, 3], [7, 7]]; const cut = O.cutLine(curved, 0.001), chain = M.edgeChain(curved, curved.edges[1]), mids = cut.filter((q) => q[1] > 1 && q[1] < 9 && q[0] > 6); ok(mids.length > 5 && mids.every((q) => near(G.chainNearest(chain, q).d, 1, 0.003)), 'O42 along a curve the cutting line stays 1 cm away');
+    const f = bodice().pieces.front, d = f.darts[0], i = M.dartInfo(f, d), k = O.dartCap(f, d), leg = G.unit(G.sub(i.from, i.apex)), v = G.sub(k, i.from), folded = G.add(i.from, G.sub(G.mul(leg, 2 * G.dot(v, leg)), v)); ok(G.chainNearest(M.edgeChain(f, M.edgeOf(f, 'waist_side')), folded).d < 0.02, 'O43 with the dart folded, the peak of its mouth lies on the waist seam');
+  }
+  { const p = two(), r = go('addSeam', O.addSeam, pat({ p: p.pieces.p, q: p.pieces.q }), { a: { piece: 'p', edge: 'right' }, b: { piece: 'q', edge: 'left' } }), s = r.pattern.seams[0]; ok(s.a[0].start === 'ne' && s.b[0].start === 'nw', 'O44 two upright edges are paired top to top'); const x = O.addSeam(bodice(), { id: 'again', a: { piece: 'front', edge: 'shoulder' }, b: { piece: 'back', edge: 'shoulder' }, ease: 0.4 }).pattern.seams.pop(); ok(x.a[0].start === 'neck_point' && x.b[0].start === 'neck_point', 'O45 two shoulders are paired neck to neck'); }
+  go('movePoint', O.movePoint, bodice(), { piece: 'front', point: 'underarm', to: [25, 22] }); go('curve', O.toggleCurve, bodice(), { piece: 'front', edge: 'side' }); go('removeSeam', O.removeSeam, bodice(), { seam: 'side' });
+  ok(Object.values(all).every(Boolean), `O46 every operation leaves its input untouched and its output valid (${Object.keys(all).length} runs)`, Object.keys(all).filter((k) => !all[k]).join());
+  { const mv = O.movePoint(bodice(), { piece: 'front', point: 'shoulder_tip', to: [19.2, 4.4] }); ok(mv.report.broken.length === 1 && mv.report.broken[0].seam === 'shoulder', 'O47 a point dragged 5 mm along the shoulder reports the shoulder'); }
+
+  /* ---- W: the seam walk */
+  const pull = (d, o = {}) => { const p = two(); p.pieces.q.points.sw = [0, 10 + d]; p.pieces.q.points.se = [10, 10 + d]; Object.assign(p.seams[0], o); return W.walkSeam(p, p.seams[0]); };
+  ok(pull(0.3).ok && !pull(0.301).ok && !pull(-0.301).ok && near(pull(0.5).mismatch, 0.5), 'W1 3 mm passes; just over 3 mm, either way, is flagged');
+  ok(pull(0.5, { ease: 0.5 }).ok && !pull(0, { ease: 0.5 }).ok, 'W2 ease is expected: 5 mm of it present passes, missing is flagged');
+  { const p = two(); p.pieces.p.edges[1].notches = [{ id: 'n1', at: 4 }]; p.pieces.q.edges[3].notches = [{ id: 'm1', at: 6 }]; p.seams[0].notches = [['n1', 'm1']]; const w = W.walkSeam(p, p.seams[0]); ok(w.ok && near(w.notches[0].posA, 4) && near(w.notches[0].posB, 4), 'W3 a notch is measured from the start of the walk, whichever way the outline runs');
+    p.pieces.q.edges[3].notches[0].at = 5.6; const x = W.walkSeam(p, p.seams[0]); ok(!x.ok && x.lengthOk && near(x.notches[0].off, 0.4), 'W4 notches 4 mm apart are flagged though the lengths match'); p.seams[0].notches = [['n1', 'gone']]; ok(W.walkSeam(p, p.seams[0]).problems.some((t) => /"gone" is not on side b/.test(t)), 'W5 a missing notch is named'); }
+  ok(near(W.insideAngle(square(), 'ne'), 90) && near(W.insideAngle({ ...square(), edges: square().edges.map((e) => ({ id: e.id, from: e.to, to: e.from })).reverse() }, 'ne'), 90), 'W6 a corner of a square is 90 degrees whichever way round it is drawn');
+
+  /* ---- D: the format document */
+  { const doc = fs.readFileSync(path.join(REPO, 'docs/draper-format.md'), 'utf8'), all = [...doc.matchAll(/```json\n([\s\S]*?)\n```/g)].map((m) => m[1]);
+    ok(all.length === 2 && all.every((t) => M.validate(M.parse(t)).warnings.length === 0), 'D1 both patterns in the format document open without a warning'); ok(all[1] + '\n' === fs.readFileSync(path.join(REPO, 'draper/examples/bodice.json'), 'utf8'), 'D2 the worked example is the bodice file, word for word'); }
+
+  /* ---- C: construction order */
+  const at = (p) => C.sewingOrder(p).steps.map((s) => s.id), first = (o, a, b) => o.indexOf(a) >= 0 && o.indexOf(b) >= 0 && o.indexOf(a) < o.indexOf(b);
+  { const o = at(bodice()); ok(o.length === 8 && first(o, 'dart:front:waist_dart', 'waist') && first(o, 'dart:back:waist_dart', 'waist') && first(o, 'shoulder', 'neckline') && first(o, 'side', 'armhole') && first(o, 'side', 'waist'), 'C1 darts before the waist, shoulders before the neckline, side seams before armhole and waist', o.join());
+    const m = O.slashPivot(bodice(), { piece: 'front', dart: 'waist_dart', to: { edge: 'side', at: 5 } }).pattern; ok(first(at(m), 'dart:front:side_dart', 'side') && /mouth/.test(C.buildGraph(m).get('side').needs.get('dart:front:side_dart') || ''), 'C2 a dart moved into the side seam comes before the side seam'); }
+  { // a sleeve in two armholes, a yoke, and seams listed backwards
+    const p = bodice(); p.pieces.sleeve = { name: 'Sleeve', cut: 2, mirror: true, sa: 1, points: { a: [0, 14], top: [16, 0], b: [32, 14], d: [28, 50], c: [4, 50] }, edges: [{ id: 'cap_front', from: 'a', to: 'top', curve: [[8, 13], [8, 0]] }, { id: 'cap_back', from: 'top', to: 'b', curve: [[24, 0], [24, 13]] }, { id: 'under_b', from: 'b', to: 'd' }, { id: 'wrist', from: 'd', to: 'c' }, { id: 'under_a', from: 'c', to: 'a' }], grain: [[16, 45], [16, 5]] };
+    p.seams.unshift({ id: 'armhole_seam', a: [run('front', ['armhole'], 'underarm'), run('back', ['armhole'], 'shoulder_tip')], b: [run('sleeve', ['cap_front', 'cap_back'], 'a')] }, seam('underarm', run('sleeve', ['under_a'], 'a'), run('sleeve', ['under_b'], 'b'))); p.finishes = p.finishes.filter((f) => f.id !== 'armhole');
+    const o = at(p); ok(first(o, 'shoulder', 'armhole_seam') && first(o, 'side', 'armhole_seam') && first(o, 'underarm', 'armhole_seam'), 'C3 shoulder, side and underarm come before the sleeve that is set into them', o.join());
+    const y = O.splitPiece(bodice(), { piece: 'back', line: [[-5, 10], [40, 10]], seam: 'yoke' }).pattern; ok(first(at(y), 'yoke', 'centre_back') && first(at(y), 'yoke', 'armhole'), 'C4 a yoke seam comes before the seams that run over its ends');
+    const g = two(); g.seams[0].after = ['hem']; g.seams[1].after = ['side']; const l = C.sewingOrder(g); ok(l.steps.length === 2 && l.loops.length === 1 && /each wait for the other/.test(C.orderText(g)), 'C5 two steps that wait for each other are both kept, and it says so'); }
+  { const t = C.orderText(bodice()); ok(/\n1\. Front: sew the waist dart\./.test(t) && /\n8\. /.test(t) && !/\n9\. /.test(t) && /Ease in 0\.4 cm on Back/.test(t) && /Seam allowance 1\.5 cm/.test(t), 'C6 the steps are numbered plain text with the lengths, ease and allowances of the pattern'); }
+
+  /* ---- P: the tiled PDF, read back out of its own bytes */
+  for (const [paper, w, h] of [['a4', 595.276, 841.89], ['letter', 612, 792]]) {
+    const { bytes, layout: L } = P.tiledPdf(bodice(), { paper }), raw = Buffer.from(bytes).toString('latin1'), boxes = [...raw.matchAll(/\/MediaBox \[0 0 ([\d.]+) ([\d.]+)\]/g)].map((m) => [Number(m[1]), Number(m[2])]);
+    ok(boxes.length === L.pages.length && boxes.every((b) => near(b[0], w, 0.01) && near(b[1], h, 0.01)), `P1.${paper} every page is ${paper} (${w} x ${h} points)`);
+    const sq = [...raw.matchAll(/([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+) re S % test square/g)]; ok(sq.length === 1 && near(Number(sq[0][3]), 141.732, 0.001) && near(Number(sq[0][4]), 141.732, 0.001), `P2.${paper} the test square is 141.732 points, which is 5 cm, both ways`, sq.map((m) => m[0]).join());
+    ok(/\/PrintScaling \/None/.test(raw), `P3.${paper} the file asks the printer not to scale it`);
+    const xref = Number(/startxref\n(\d+)/.exec(raw)[1]), offs = [...raw.slice(xref).matchAll(/^(\d{10}) 00000 n /gm)].map((m) => Number(m[1])); ok(raw.startsWith('xref', xref) && offs.every((o, i) => raw.startsWith(`${i + 1} 0 obj`, o)), `P4.${paper} the file's own index is right`);
+    // the same sheet place, on every page that shows it: marks on two pages must be the same mark
+    const pages = [...raw.matchAll(/stream\n([\s\S]*?)\nendstream/g)].map((m) => m[1]), K = 72 / 2.54, toSheet = (pg, x, y) => [x / K - L.margin + pg.c * L.step.w, (h - y) / K - L.margin + pg.r * L.step.h];
+    const seen = pages.map((t, i) => [...t.matchAll(/0\.6 w \[\] 0 d 0 G\n(\S+) (\S+) m (\S+) (\S+) l (\S+) (\S+) l (\S+) (\S+) l s/g)].map((m) => { const n = m.slice(1).map(Number); return toSheet(L.pages[i], (n[0] + n[4]) / 2, (n[1] + n[5]) / 2); }));
+    let joins = 0, good = 0; L.pages.forEach((a, i) => L.pages.forEach((b, j) => { if (j <= i || Math.abs(a.r - b.r) + Math.abs(a.c - b.c) !== 1) return; joins++; const shared = seen[i].filter((q) => seen[j].some((k) => nearP(q, k, 0.002))); if (shared.length >= 2) good++; }));
+    ok(joins > 0 && good === joins, `P5.${paper} every two neighbouring pages share at least two diamonds, in the same place on the sheet (${joins} joins)`, `${good}/${joins}`);
+    const vis = (q) => L.pages.some((g) => q[0] >= g.c * L.step.w - 1e-6 && q[0] <= g.c * L.step.w + L.win.w + 1e-6 && q[1] >= g.r * L.step.h - 1e-6 && q[1] <= g.r * L.step.h + L.win.h + 1e-6); ok(L.placed.length === 2 && L.placed.every((q) => q.d.cut.every((k) => vis([k[0] + q.dx, k[1] + q.dy]))), `P6.${paper} every point of every cutting line is on some page`);
+    const bx = L.placed.map((q) => ({ x0: q.d.box.x0 + q.dx, y0: q.d.box.y0 + q.dy, x1: q.d.box.x1 + q.dx, y1: q.d.box.y1 + q.dy })), clear = (a, b) => a.x1 <= b.x0 || b.x1 <= a.x0 || a.y1 <= b.y0 || b.y1 <= a.y0; ok(clear(bx[0], bx[1]) && bx.every((b) => clear(b, { x0: L.pad, y0: L.pad, x1: L.pad + 5, y1: L.pad + 5 })) && L.pad + 5 < L.step.w, `P7.${paper} pieces keep clear of each other and of the test square, which is whole on page A1`);
+    // a known length on paper: the front shoulder's stitching line
+    const s = pages.join('\n'), d = [...s.matchAll(/(\S+) (\S+) m (\S+) (\S+) l S/g)].map((m) => Math.hypot(m[3] - m[1], m[4] - m[2]) / K); ok(d.some((x) => near(x, lengths(bodice()).side[0], 0.001)), `P8.${paper} the side seam is drawn at its real length`);
+  }
+  ok(throws(() => P.layout(pat({}), {}), /no piece to print/), 'P9 an empty pattern says that there is nothing to print');
+
+  /* ---- S: Seamly2D */
+  const fx = (n) => fs.readFileSync(path.join(HERE, 'fixtures', n), 'utf8'), meas = S.readMeasurements(fx('skirt.smis')), sk = S.readSeamly(fx('skirt.sm2d'), { measurements: meas }), sp = sk.pattern.pieces.skirt_front;
+  ok(meas.values.hip_circ === 96 && meas.values['@skirt_length'] === 50 && sk.pattern.measurements.waist_circ === 72, 'S1 measurements are read, one of them a formula on another');
+  const dr = Object.fromEntries(sk.drafts[0].points.map((q) => [q.name, q.at])); const want = { A: [10, 20], B: [10, 70], C: [35, 20], D: [35, 70], E: [28, 20], F: [28, 19], H: [35, 40], K: [10 + 9 * Math.SQRT1_2, 20 + 9 * Math.SQRT1_2], M: [20, 30], A_m: [110, 20], E_m: [128, 20], E_f: [-8, 20] };
+  for (const [n, q] of Object.entries(want)) ok(nearP(dr[n], q, 0.004), `S2 drafted point ${n} is at ${q.map((x) => x.toFixed(2))}`, String(dr[n]));
+  ok(sp && sp.edges.map((e) => e.id).join() === 'A-F,F-H,H-D,D-B,B-A' && sp.edges[1].curve.length === 2 && nearP(sp.edges[1].curve[0], [31, 19 + 6 * Math.sin(Math.PI / 3)], 1e-9) && nearP(sp.edges[1].curve[1], [35, 32], 1e-9), 'S3 the outline: five edges, the hip curve with its own handles');
+  ok(sp.cut === 2 && sp.sa === 1 && sp.edges[3].sa === 4 && sp.edges[4].sa === 0 && sp.edges[1].notches[0].at === 0 && nearP(sp.grain[0], [20, 60]) && nearP(sp.grain[1], [20, 40]) && nearP(sp.place, [3, 4]), 'S4 cut number, allowances per edge, the notch, the grainline and the place');
+  const disc = sk.pattern.pieces.quarter_disc; ok(near(M.pieceArea(disc), (Math.PI * 81) / 4, 0.05), 'S5 an arc, moved and reversed, closes a quarter disc of the right area');
+  { const turned = fx('skirt.sm2d').replace('point1="6" point4="7" angle1="300" length1="6" angle2="90" length2="8"', 'point1="7" point4="6" angle1="90" length1="8" angle2="300" length2="6"').replace('type="NodeSpline" reverse="0"', 'type="NodeSpline" reverse="1"');
+    ok(JSON.stringify(S.readSeamly(turned, { measurements: meas }).pattern.pieces.skirt_front) === JSON.stringify(sk.pattern.pieces.skirt_front), 'S5r a curve drawn the other way and marked reversed gives the same piece'); }
+  ok(M.validate(sk.pattern).errors.length === 0 && sk.notes.some((n) => /which edges are sewn/.test(n)) && sk.notes.some((n) => /cut on a fold/.test(n)), 'S6 the import is a valid pattern and says what the file could not tell it');
+  { const n = S.readSeamly(fx('skirt.sm2d')); ok(n.missing.includes('hip_circ') && n.missing.includes('@skirt_length') && !n.pattern.pieces.skirt_front && n.notes.some((t) => /was left out/.test(t)), 'S7 without its measurements the file names the ones it needs and leaves the piece out'); }
+  { const old = fx('skirt.sm2d').replace(/draftBlock/g, 'draw').replace(/<(\/?)pieces>/g, '<$1details>').replace(/<(\/?)piece([ >])/g, '<$1detail$2').replace(/variables>/g, 'increments>').replace(/<variable /g, '<increment ').replace(/ notch=/g, ' passmark='); ok(JSON.stringify(S.readSeamly(old, { measurements: meas }).pattern) === JSON.stringify(sk.pattern), 'S8 the older names for the same parts read the same');
+    const inch = fx('skirt.sm2d').replace('<unit>cm</unit>', '<unit>inch</unit>'), q = S.readSeamly(inch, { measurements: { ...meas, unit: 'inch' } }).pattern.pieces.skirt_front; ok(nearP(q.points.D, [35 * 2.54, 70 * 2.54], 1e-9) && near(q.sa, 2.54), 'S9 a pattern in inches arrives in cm'); }
+  { const p = bodice(), w = S.writeSeamly(p), b = S.readSeamly(w.text).pattern; ok(['front', 'back'].every((id) => { const a = p.pieces[id], c = b.pieces[id], pl = a.place; return c && c.edges.length === a.edges.length && a.edges.every((e, i) => nearP(G.add(a.points[e.from], pl), c.points[c.edges[i].from], 1e-4) && near(M.edgeLength(a, e), M.edgeLength(c, c.edges[i]), 1e-4) && near(M.allowanceOf(a, e), M.allowanceOf(c, c.edges[i]), 1e-6)); }), 'S10 the bodice written for Seamly2D and read back has the same corners, lengths and allowances'); ok(w.notes.some((t) => /Seam pairs are not written/.test(t)), 'S11 … and says that the seam pairs were left behind'); }
+  { const m = S.readMeasurements(S.writeMeasurements(bodice())); ok(m.values.bust === 88 && m.values.shoulder === 12.6, 'S12 measurements written out read back'); }
+  const ev = (t, v = {}) => F.evaluate(t, (n) => v[n]); ok(ev('2+3*4^2/8-1') === 7 && near(ev('sinD(30)+cos(0)'), 1.5) && ev('max(1;2;a_b)', { a_b: 9 }) === 9 && ev('a > 3 ? 10 : 20', { a: 4 }) === 10 && ev('-(2)^2') === -4 && ev('rint(2.5)') === 2, 'S13 formulas: precedence, degrees, lists, choices');
+  let bad = 0; for (const t of ['alert(1)', '1/0', '2 +', 'constructor', '__proto__', '1 2']) { try { ev(t); } catch (e) { if (e.name === 'Error' || e.constructor.name === 'FormulaError') bad++; } } ok(bad === 6, 'S14 a formula that is broken, unknown or infinite is refused, never run');
+  { let e = ''; try { S.readSeamly('<pattern><unit>cm</unit>'); } catch (x) { e = x.message; } ok(/not complete|damaged/.test(e), 'S15 a file cut short is refused'); }
+}
+
+/* ------------------------------------------------------------ part two: the page */
+async function partTwo() {
+  const require = createRequire(import.meta.url); let pw; for (const p of ['playwright', 'playwright-core', '/opt/node22/lib/node_modules/playwright']) { try { pw = require(p); break; } catch { /* next */ } } if (!pw) throw new Error('playwright not found');
+  const TYPE = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', woff2: 'font/woff2', svg: 'image/svg+xml', ico: 'image/x-icon', png: 'image/png', webmanifest: 'application/manifest+json' };
+  const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p === '/draper') p = '/draper.html'; const f = path.join(REPO, p); if (!f.startsWith(REPO) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': TYPE[f.split('.').pop()] || 'application/octet-stream' }); return r.end(fs.readFileSync(f)); });
+  await new Promise((r) => srv.listen(0, r)); const url = `http://localhost:${srv.address().port}/draper`, br = await pw.chromium.launch(), errors = [], off = [];
+  const open = async (w, h, o = {}) => { const c = await br.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, acceptDownloads: true, ...o }), p = await c.newPage(); p.on('pageerror', (e) => errors.push(e.message)); p.on('request', (q) => { if (!q.url().startsWith(url.slice(0, -7)) && !/^(blob|data):/.test(q.url())) off.push(q.url()); }); await p.goto(url); await p.waitForSelector('html[data-ready]', { timeout: 10000 }); return { c, p, cdp: await c.newCDPSession(p) }; };
+  const walk = (p) => p.evaluate(() => window.__draper.walk().map((w) => ({ id: w.id, ok: w.ok, a: w.lengthA }))), json = (p) => p.evaluate(() => JSON.stringify(window.__draper.pattern));
+  const spot = (p, piece, point) => p.evaluate(([a, b]) => { const v = window.__draper.view, r = v.cv.getBoundingClientRect(), pl = v.place(a), q = v.pat.pieces[a].points[b], s = v.px([q[0] + pl[0], q[1] + pl[1]]); return [s[0] + r.left, s[1] + r.top]; }, [piece, point]);
+  const pen = async (cdp, type, x, y) => cdp.send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'left' : 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, pointerType: 'pen' });
+  const penDrag = async (cdp, a, b) => { await pen(cdp, 'mousePressed', ...a); for (let i = 1; i <= 6; i++) await pen(cdp, 'mouseMoved', a[0] + ((b[0] - a[0]) * i) / 6, a[1] + ((b[1] - a[1]) * i) / 6); await pen(cdp, 'mouseReleased', ...b); };
+  const touch = (cdp, type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
+  const camera = (p) => p.evaluate(() => { const v = window.__draper.view; return { s: v.s, o: v.o.slice(), mid: v.world([v.w / 2, v.hgt / 2]) }; });
+
+  const { c, p, cdp } = await open(626, 890);
+  { const w = await walk(p); ok(w.length === 3 && w.every((x) => x.ok) && /All 3 seams match/.test(await p.textContent('#walkSummary')), 'B1 the bodice loads and the page says that its three seams match'); }
+  // the dart transfer, through the page's own form
+  await p.click('#tab-change'); await p.selectOption('#op', 'move-dart'); await p.selectOption('#f-to', 'side'); await p.fill('#f-to-at', '5'); const before = await json(p);
+  ok(/Every seam that matched still matches/.test(await p.textContent('#trial')) && (await json(p)) === before, 'B2 the change is shown and judged before anything moves'); await p.click('#apply');
+  { const d = await p.evaluate(() => window.__draper.pattern.pieces.front.darts.map((k) => k.id)), w = await walk(p); ok(d.join() === 'side_dart' && w.every((x) => x.ok), 'B3 applied: the dart is in the side seam and the seam walk still passes'); }
+  await p.click('#undo'); ok((await json(p)) === before, 'B4 undo gives the pattern back exactly'); await p.click('#redo'); ok((await json(p)) !== before, 'B5 redo does it again'); await p.click('#undo');
+  // hands
+  await p.click('#tab-check'); { const a = await spot(p, 'front', 'shoulder_tip'), s0 = await camera(p); await penDrag(cdp, a, [a[0] + 20, a[1] + 6]); const q = await p.evaluate(() => window.__draper.pattern.pieces.front.points.shoulder_tip), w = await walk(p);
+    ok(Math.abs(q[0] - (18.682 + 20 / s0.s)) < 0.02 && Math.abs(q[1] - (4.194 + 6 / s0.s)) < 0.02, 'B6 the pencil drags a point by exactly as far as it moves', String(q)); ok(!w.find((x) => x.id === 'shoulder').ok && /! 1 of 3 seams do not match/.test(await p.textContent('#walkSummary')), 'B7 … and the shoulder is flagged at once'); await p.click('#undo'); }
+  { const a = await spot(p, 'front', 'shoulder_tip'), was = await json(p), k = await camera(p); await p.waitForTimeout(700); await touch(cdp, 'touchStart', [a]); for (let i = 1; i <= 5; i++) await touch(cdp, 'touchMove', [[a[0] + i * 8, a[1] + i * 5]]); await touch(cdp, 'touchEnd', []); const n = await camera(p); ok((await json(p)) === was && Math.abs(n.o[0] - k.o[0] - 40) < 10 && Math.abs(n.o[1] - k.o[1] - 25) < 10, 'B8 a finger on the same point pans the drawing and moves nothing', JSON.stringify([k.o, n.o])); }
+  { const k = await camera(p), x = 300, y = 250; await touch(cdp, 'touchStart', [[x - 40, y], [x + 40, y]]); for (let i = 1; i <= 5; i++) await touch(cdp, 'touchMove', [[x - 40 - i * 8, y], [x + 40 + i * 8, y]]); await touch(cdp, 'touchEnd', []); const n = await camera(p); ok(Math.abs(n.s / k.s - 2) < 0.02, 'B9 two fingers spread to twice the distance zoom in twice', String(n.s / k.s)); await p.click('#fit'); }
+  { const a = await spot(p, 'back', 'underarm'), k = await camera(p); await pen(cdp, 'mousePressed', ...a); await touch(cdp, 'touchStart', [[200, 300]]); await touch(cdp, 'touchMove', [[260, 340]]); await touch(cdp, 'touchEnd', []); await pen(cdp, 'mouseReleased', ...a); await touch(cdp, 'touchStart', [[200, 300]]); await touch(cdp, 'touchMove', [[260, 340]]); await touch(cdp, 'touchEnd', []); const n = await camera(p); ok(n.s === k.s && n.o[0] === k.o[0] && n.o[1] === k.o[1], 'B10 a palm resting while the pencil works moves nothing'); }
+  { await p.waitForTimeout(700); const m = await p.evaluate(() => { const v = window.__draper.view, r = v.cv.getBoundingClientRect(), s = v.px([24, 32]); return [s[0] + r.left, s[1] + r.top]; }); await p.touchscreen.tap(...m); ok(/Front, side: 19\.5 cm/.test(await p.textContent('#status')), 'B11 a tap on an edge names it and gives its length', await p.textContent('#status')); }
+  // folding with the page open
+  { await p.click('#tab-change'); await p.fill('#f-to-at', '3.5'); const k = await camera(p), was = await json(p); await p.evaluate(() => { window.__draper.view.zoomAt([200, 200], 1.5); }); const z = await camera(p);
+    for (const [w, h, n] of [[466, 678, 'folded'], [890, 626, 'unfolded, sideways'], [626, 890, 'unfolded, upright']]) { await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(150); const x = await camera(p), r = await p.evaluate(() => { const b = document.getElementById('cv'), q = b.getBoundingClientRect(); return { over: document.documentElement.scrollWidth - innerWidth, w: q.width, h: q.height, bw: b.width, tab: document.getElementById('body').getBoundingClientRect(), at: document.getElementById('f-to-at').value }; });
+      ok(x.s === z.s && Math.hypot(x.mid[0] - z.mid[0], x.mid[1] - z.mid[1]) < 0.1 && r.over <= 0 && r.w > 200 && r.h > 180 && Math.abs(r.bw - 2 * r.w) <= 2 && r.at === '3.5' && r.tab.height > 150, `B12 ${n}: the same place stays in the middle, the drawing is sharp, nothing overflows, the form keeps its value`, JSON.stringify({ x, z, r })); }
+    ok((await json(p)) === was && k.s > 0, 'B13 folding changed nothing in the pattern'); }
+  // order, print
+  await p.click('#tab-order'); ok(/1\. Front: sew the waist dart/.test(await p.textContent('#orderText')), 'B14 the sewing order is on the page');
+  await p.click('#tab-print'); await p.evaluate(() => { navigator.canShare = undefined; }); { const [d] = await Promise.all([p.waitForEvent('download'), p.click('#makePdf')]), b = fs.readFileSync(await d.path()).toString('latin1'), m = /([\d.]+) ([\d.]+) re S % test square/.exec(b); ok(d.suggestedFilename() === 'basic-bodice-a4.pdf' && m && near(Number(m[1]), 141.732, 0.001) && near(Number(m[2]), 141.732, 0.001), 'B15 the PDF comes down with a 5 cm test square'); }
+  // files and text
+  await p.click('#tab-file'); { const t = await p.evaluate(() => { const o = JSON.parse(JSON.stringify(window.__draper.pattern)); o.name = 'From chat'; return JSON.stringify(o); }); await p.fill('#paste', `\`\`\`json\n${t}\n\`\`\``); await p.click('#usePaste'); ok((await p.textContent('#title')) === 'From chat', 'B16 a pattern pasted from a chat, fence and all, is read'); await p.click('#undo'); ok((await p.textContent('#title')) === 'Basic bodice', 'B17 … and can be undone'); await p.fill('#paste', '{ "format": "draper" }'); await p.click('#usePaste'); ok(/^!/.test(await p.textContent('#status')) && (await p.textContent('#title')) === 'Basic bodice', 'B18 a bad one is refused and the pattern stays'); }
+  { await p.setInputFiles('#open', path.join(HERE, 'fixtures/skirt.sm2d')); await p.waitForFunction(() => document.getElementById('fileSay'), null, { timeout: 5000 }); const s = await p.textContent('#fileSay'); await p.setInputFiles('#open', path.join(HERE, 'fixtures/skirt.smis')); await p.waitForFunction(() => window.__draper.pattern.pieces.skirt_front, null, { timeout: 5000 }); ok(/needs measurements/.test(s), 'B19 a Seamly2D file without its measurements asks for them, and opens when they come'); }
+  { const was = await json(p); await p.reload(); await p.waitForSelector('html[data-ready]'); ok((await json(p)) === was, 'B20 a reload brings the same pattern back'); }
+  { await p.evaluate(() => { const o = JSON.parse(JSON.stringify(window.__draper.pattern)); o.name = '<img src=x onerror=window.__hit=1>'; window.__draper.open([{ name: 'x', text: JSON.stringify(o) }]); }); await p.waitForTimeout(100); ok(!(await p.evaluate(() => window.__hit)) && (await p.textContent('#title')).startsWith('<img'), 'B21 a name in a file is words, never markup'); }
+  await c.close();
+  // every operation, on its own defaults, in the page
+  { const { c: c2, p: q } = await open(890, 626); await q.click('#tab-change'); const ops = await q.$$eval('#op option', (o) => o.map((x) => x.value)), bad = []; for (const o of ops) { await q.selectOption('#op', o); const t = await q.textContent('#trial'); if (!t || (/^! /.test(t) && !/^! Seams/.test(t))) bad.push(`${o}: ${t}`); } ok(ops.length === 11 && !bad.length, 'B22 every operation has a form whose first suggestion works', bad.join(' | ')); await c2.close(); }
+  ok(errors.length === 0, 'B23 no script errors', errors.join(' | ')); ok(off.length === 0, 'B24 nothing is asked of any other server', off.join()); await br.close(); srv.close();
+}
+
+/* ------------------------------------------------------------ the negative control */
+const MUTANTS = [
+  ['ops.js', "ang = info.angle * fr * (isA ? 1 : -1)", "ang = info.angle * fr * (isA ? 0.9 : -0.9)", ['O12.0', 'O15']],
+  ['ops.js', 'if (fa !== fb) return fa ? B : A;', 'if (fa !== fb) return fa ? A : B;', ['O13.0']],
+  ['ops.js', '{ ...n, at: n.at - l.at }', '{ ...n }', ['O18']],
+  ['ops.js', 'M.setCurve(e, a); M.setCurve(e2, b);', 'M.setCurve(e, a); M.setCurve(e2, a);', ['O12.2', 'O24']],
+  ['ops.js', 'return { ...r, edges: [...r.edges.slice(0, at), id, ...r.edges.slice(at)] };', 'return r;', ['CRASH']],
+  ['ops.js', "for (const q of w.problems) broken.push", "for (const q of []) broken.push", ['O3', 'O47']],
+  ['ops.js', 'const flip = oa * (sa[0].fwd ? 1 : -1) ===', 'const flip = oa * (sa[0].fwd ? 1 : -1) !==', ['CRASH']],
+  ['ops.js', 'M.edgeLength(piece, e) - want; if', 'M.edgeLength(piece, e) - L; if', ['O35']],
+  ['ops.js', '), -o));   // outward', '), o));   // outward', ['O38', 'O39']],
+  ['ops.js', 'const r = over(q, f.apex, leg); if', 'const r = over(q, f.apex, mid); if', ['O43']],
+  ['walk.js', 'export const TOLERANCE = 0.3;', 'export const TOLERANCE = 0.5;', ['W1']],
+  ['walk.js', 'pos + (fwd ? n.at : L - n.at)', 'pos + n.at', ['W3']],
+  ['walk.js', 'b.length - a.length - out.ease', 'b.length - a.length', ['W2']],
+  ['model.js', 'while (i !== want && isMouth(piece, piece.edges[i].id) && guard <= n);', 'while (i !== want && guard <= n);', ['F7']],
+  ['order.js', "if (crosses) { need(id, other, 'it ends part-way along this line'); continue; }", '', ['C3', 'C4']],
+  ['order.js', "need(id, st.id, 'its mouth is on this line')", 'void 0', ['C2']],
+  ['order.js', "if (ring) need(id, other, 'it closes this line into a ring');", '', ['C3']],
+  ['print.js', 'export const PT = 72 / 2.54;', 'export const PT = 72 / 2.5;', ['P2.a4', 'P2.letter']],
+  ['print.js', 'const ox = L.margin - pg.c * L.step.w,', 'const ox = L.margin - pg.c * L.win.w,', ['P5.a4']],
+  ['print.js', '/ViewerPreferences << /PrintScaling /None >> ', '', ['P3.a4']],
+  ['seamly.js', 'p[1] - L * Math.sin(rad(a))', 'p[1] + L * Math.sin(rad(a))', ['S2']],
+  ['seamly.js', 'angleTo(p, q) + 90 +', 'angleTo(p, q) - 90 +', ['S2']],
+  ['seamly.js', "n.attrs.reverse === '1'", "n.attrs.reverse === 'yes'", ['S5r']],
+  ['formula.js', "return op('^') ? a ** sign() : a;", "return op('^') ? a * sign() : a;", ['S13']],
+];
+function negativeControl() {
+  // every anchor first: a mutation that no longer applies proves nothing
+  for (const [f, from] of MUTANTS) { const n = fs.readFileSync(path.join(REPO, 'draper', f), 'utf8').split(from).length - 1; if (n !== 1) { console.log(`FAIL anchor in ${f} matches ${n} times: ${from.slice(0, 70)}`); process.exitCode = 1; return; } }
+  let caught = 0; const list = MUTANTS;
+  for (const [f, from, to, names] of list) {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'draper-')); fs.writeFileSync(path.join(dir, 'package.json'), '{"type":"module"}'); for (const n of fs.readdirSync(path.join(REPO, 'draper')).filter((x) => x.endsWith('.js'))) fs.copyFileSync(path.join(REPO, 'draper', n), path.join(dir, n));
+    const t = fs.readFileSync(path.join(dir, f), 'utf8'); fs.writeFileSync(path.join(dir, f), t.replace(from, () => to));
+    const r = spawnSync(process.execPath, ['--no-warnings', fileURLToPath(import.meta.url), '--no-browser'], { env: { ...process.env, DRAPER_SRC: dir, DRAPER_QUIET: '1' }, encoding: 'utf8', timeout: 60000 }); fs.rmSync(dir, { recursive: true, force: true });
+    const red = [...r.stdout.matchAll(/^FAIL (\S+)/gm)].map((m) => m[1]), good = names.every((n) => red.includes(n)); if (good) caught++;
+    console.log(`${good ? 'caught' : 'MISSED'} ${f}: ${from.slice(0, 60)}  -> ${red.join(' ') || (r.stdout + r.stderr).split('\n').find((l) => /CRASH|Error/.test(l)) || 'nothing red'}${good ? '' : `  (wanted ${names.join()})`}`);
+  }
+  console.log(`${caught} of ${list.length} mutants caught`); if (caught !== list.length) process.exitCode = 1;
+}
+
+if (args.includes('--negative-control')) negativeControl();
+else {
+  try { await partOne(); if (!args.includes('--no-browser')) await partTwo(); } catch (e) { console.log(`FAIL CRASH ${e.stack}`); results.push({ name: 'CRASH', ok: false }); }
+  const bad = results.filter((r) => !r.ok); console.log(`\n${results.length - bad.length} passed, ${bad.length} failed`); if (bad.length) { console.log(bad.map((b) => `  ${b.name}`).join('\n')); }
+  process.exitCode = bad.length ? 1 : 0; if (!args.includes('--no-browser')) setTimeout(() => process.exit(process.exitCode), 200);
+}
