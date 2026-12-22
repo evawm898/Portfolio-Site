@@ -4659,6 +4659,20 @@ areas and working copies moved too.
 | pinned crop, knit_06 W | −3.3% | **−2.9%** |
 | pinned crop, knit_09 W / C | −2.9 / +7.6% | **−1.6 / +8.8%** |
 | verify-by-counting, sloppy −20% | 26 of 63 within 10% | **25** (knit_09's lower-right wale box, +7.8% → +10.9%) |
+| sweep, confident-and-wrong axes (perfect / current calibration) | 27 / 30 | **31 / 34** |
+| sweep, card-silent runs (both) | 1 | **3** |
+
+**The sweep got worse, and that is the finding.** Only jersey, `knit_06` and `knit_09` cells moved. Per calibration
+mode, five course readings are newly confident and more than 10% off, each "uncertain" on main:
+
+| input | reading | recorded | error |
+|---|---|---|---|
+| `knit_06`, very small hand box | 6.64 CPI | 5.2 | +28% |
+| `knit_06`, tilted −20° (and as pre-selected) | 4.65 CPI | 5.2 | −11% |
+| `knit_09`, tilted −5° (and as pre-selected) | 7.75 CPI | 6.85 | +13% |
+
+One comes off (`knit_09`, box over the ruler, now no result). The two `knit_09` −5° runs are also the two new
+card-silent ones: the card says Confident. They are pinned as strict xfails in `tests/test_bad_input_sweep.py`.
 
 ### Why the health banner can lie (and the cold-start-aware retry this led to)
 
