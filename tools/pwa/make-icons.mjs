@@ -1,93 +1,146 @@
 #!/usr/bin/env node
-/* make-icons.mjs — one-off icon generator. Commit its OUTPUTS (icons/*, docs/pwa-icons-preview.png), not node_modules.
+/* make-icons.mjs — one-off icon generator. Commit its OUTPUTS, never its dependency.
 
-     NODE_PATH=$(npm root -g) node tools/pwa/make-icons.mjs
+     npm i --no-save --prefix <scratch dir> @resvg/resvg-js@2.6.2
+     NODE_PATH=<scratch dir>/node_modules node tools/pwa/make-icons.mjs
 
-   The "EM" monogram is outlined from the site's own Fraunces by tools/pwa/monogram-path.py (committed as
-   monogram.json), so every size is the SAME vector drawn by Chromium and nothing depends on a font at render time.
-   Ground and ink come from tokens.css: --color-ground #060707, --color-petrol #2fa3a3. No gradients, no shadows, and
-   no corner radius baked in (iOS rounds the apple-touch-icon itself; a maskable icon is cropped by the OS).
+   /favicon.svg is the TAB icon: transparent, edge-to-edge, and it switches colours with prefers-color-scheme (an SVG can;
+   an ICO/PNG cannot). Everything else is RENDERED by resvg from tools/icon-tile-master.svg, the same mark tight on a
+   rounded #060707 tile (viewBox 117.24 square, rx 21.10) — the mark is never redrawn, restyled or recoloured here:
 
-   Every PNG is flattened to RGB (no alpha channel at all): iOS draws transparency as black, and a flat file cannot
-   regress to it. */
+     /favicon.ico            16, 32, 48 px, the tile as drawn (PNG entries inside the ICO, transparent corners)
+     /icon-192.png           the tile as drawn, RGBA (transparent outside the rounded corners)
+     /icon-512.png           the tile as drawn, RGBA
+     /apple-touch-icon.png   180 px, the tile flattened onto its own #060707 (RGB, no alpha): iOS draws transparency as
+                             black and rounds the icon itself, so the corners carry the tile colour
+     /icon-maskable-512.png  full-bleed #060707 square (no corner radius), RGB; the tile's mark (everything but the rounded
+                             rect) is placed on a larger square canvas so every point of it lies inside the central 80%
+                             safe circle (radius 40 of 100), with MASK_MARGIN of room. The scale is measured from the
+                             master's own path points (stroke halos included).
+     docs/pwa-icons-preview.png   a sheet of every output, for looking at before committing
+
+   Re-run after any change to tools/icon-tile-master.svg, then run tools/pwa/build-offline-manifest.mjs (the files are listed there). */
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const require = createRequire(import.meta.url);
-const { chromium } = require('playwright');
+const { Resvg } = require('@resvg/resvg-js');
 
-const GROUND = '#060707', PETROL = '#2fa3a3';
-const mono = JSON.parse(fs.readFileSync(path.join(REPO, 'tools/pwa/monogram.json'), 'utf8'));
-const [bx0, by0, bx1, by1] = mono.bounds;
-const bw = bx1 - bx0, bh = by1 - by0;
+const GROUND = '#060707';
+const MASK_SAFE_R = 40;           // the maskable safe zone: a circle of 80% diameter about the centre
+const MASK_MARGIN = 1.5;          // room left inside it, in the 100-unit tile
+const master = fs.readFileSync(path.join(REPO, 'tools', 'icon-tile-master.svg'), 'utf8');
+const VB = /^<svg\b[^>]*viewBox="([-\d.]+) ([-\d.]+) ([-\d.]+) ([-\d.]+)"[^>]*>/.exec(master);
+const TILE = /<rect [^>]*rx="[\d.]+"[^>]*\/>/.exec(master);
+if (!VB || !TILE) throw new Error('icon-tile-master.svg: the viewBox or the rounded rect is not where this tool expects it');
+const MARK = master.slice(TILE.index + TILE[0].length, master.lastIndexOf('</svg>'));   // everything drawn over the tile
 
-/* The monogram as an <svg> of `size` px: `width` is the share of the tile the ink spans, centred on its ink box. */
-export function iconSvg(size, width) {
-  const k = (size * width) / bw;
-  const tx = size / 2 - ((bx0 + bx1) / 2) * k;
-  const ty = size / 2 - ((by0 + by1) / 2) * k;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">` +
-    `<rect width="${size}" height="${size}" fill="${GROUND}"/>` +
-    `<path transform="translate(${tx.toFixed(3)} ${ty.toFixed(3)}) scale(${k.toFixed(6)})" fill="${PETROL}" d="${mono.d}"/></svg>`;
+/* ---------- render ---------- */
+function render(svg, size, background) {
+  const r = new Resvg(svg, { fitTo: { mode: 'width', value: size }, background, shapeRendering: 2 });
+  return r.render().asPng();
+}
+/* PNG with its alpha channel dropped (colour type 2): only for a render made on an opaque background. */
+function flattenToRgb(png) {
+  const { PNG } = minimalPng();
+  return PNG.encodeRgb(PNG.decodeRgba(png));
 }
 
-/* name, size, share of the tile the monogram's width takes. Maskable: the OS may crop to a circle of 80% diameter, so
-   the ink box's corners must stay inside radius 0.4 — at 0.50 wide (and 1.84:1) they sit at ~0.285. */
-const OUT = [
-  ['apple-touch-icon.png', 180, 0.58],
-  ['icon-192.png', 192, 0.58],
-  ['icon-512.png', 512, 0.58],
-  ['icon-maskable-512.png', 512, 0.50],
-  ['favicon-32.png', 32, 0.72],
+/* ---------- the maskable scale: the farthest point of the mark from the centre of its own bounding box ---------- */
+function markExtent() {
+  const pts = [];
+  for (const m of MARK.matchAll(/<path d="([^"]+)"([^>]*)>/g)) {
+    const d = m[1], stroke = /stroke-width="([\d.]+)"/.exec(m[2]); const half = stroke ? Number(stroke[1]) / 2 : 0;
+    const arc = /^M([-\d.]+) ([-\d.]+)a([\d.]+) /.exec(d);
+    if (arc) { const r = Number(arc[3]); pts.push({ x: Number(arc[1]) + r, y: Number(arc[2]), pad: r + half }); continue; }
+    for (const p of d.matchAll(/[ML]([-\d.]+) ([-\d.]+)/g)) pts.push({ x: Number(p[1]), y: Number(p[2]), pad: half });
+  }
+  const x0 = Math.min(...pts.map(p => p.x - p.pad)), x1 = Math.max(...pts.map(p => p.x + p.pad));
+  const y0 = Math.min(...pts.map(p => p.y - p.pad)), y1 = Math.max(...pts.map(p => p.y + p.pad));
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  return { cx, cy, R: Math.max(...pts.map(p => Math.hypot(p.x - cx, p.y - cy) + p.pad)) };
+}
+
+/* ---------- ICO (PNG entries) ---------- */
+function ico(images) {
+  const head = Buffer.alloc(6 + 16 * images.length);
+  head.writeUInt16LE(0, 0); head.writeUInt16LE(1, 2); head.writeUInt16LE(images.length, 4);
+  let off = head.length; const bodies = [];
+  images.forEach(({ size, png }, i) => {
+    const e = 6 + 16 * i;
+    head[e] = size >= 256 ? 0 : size; head[e + 1] = size >= 256 ? 0 : size; head[e + 2] = 0; head[e + 3] = 0;
+    head.writeUInt16LE(1, e + 4); head.writeUInt16LE(32, e + 6); head.writeUInt32LE(png.length, e + 8); head.writeUInt32LE(off, e + 12);
+    off += png.length; bodies.push(png);
+  });
+  return Buffer.concat([head, ...bodies]);
+}
+
+/* ---------- a minimal PNG decoder/encoder (8-bit RGBA in, RGB out), node:zlib only ---------- */
+function minimalPng() {
+  const zlib = require('node:zlib');
+  const crcTable = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
+  const crc = b => { let c = 0xffffffff; for (const x of b) c = crcTable[(c ^ x) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
+  const chunk = (type, data) => { const len = Buffer.alloc(4); len.writeUInt32BE(data.length); const td = Buffer.concat([Buffer.from(type), data]); const c = Buffer.alloc(4); c.writeUInt32BE(crc(td)); return Buffer.concat([len, td, c]); };
+  return { PNG: {
+    decodeRgba(buf) {
+      let o = 8, w, h, ct, idat = [];
+      while (o < buf.length) { const len = buf.readUInt32BE(o), type = buf.toString('ascii', o + 4, o + 8), data = buf.subarray(o + 8, o + 8 + len);
+        if (type === 'IHDR') { w = data.readUInt32BE(0); h = data.readUInt32BE(4); ct = data[9]; if (data[8] !== 8 || ct !== 6) throw new Error('expected 8-bit RGBA'); }
+        if (type === 'IDAT') idat.push(data); o += 12 + len; }
+      const raw = zlib.inflateSync(Buffer.concat(idat)), bpp = 4, stride = w * bpp, out = Buffer.alloc(h * stride);
+      for (let y = 0; y < h; y++) { const f = raw[y * (stride + 1)], line = raw.subarray(y * (stride + 1) + 1, (y + 1) * (stride + 1));
+        for (let x = 0; x < stride; x++) { const a = x >= bpp ? out[y * stride + x - bpp] : 0, b = y ? out[(y - 1) * stride + x] : 0, c = x >= bpp && y ? out[(y - 1) * stride + x - bpp] : 0;
+          let v = line[x]; if (f === 1) v += a; else if (f === 2) v += b; else if (f === 3) v += (a + b) >> 1; else if (f === 4) { const p = a + b - c, pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c); v += pa <= pb && pa <= pc ? a : pb <= pc ? b : c; }
+          out[y * stride + x] = v & 255; } }
+      return { w, h, data: out };
+    },
+    encodeRgb({ w, h, data }) {
+      const raw = Buffer.alloc(h * (w * 3 + 1));
+      for (let y = 0; y < h; y++) { raw[y * (w * 3 + 1)] = 0; for (let x = 0; x < w; x++) { const s = (y * w + x) * 4, d = y * (w * 3 + 1) + 1 + x * 3;
+        if (data[s + 3] !== 255) throw new Error('flattenToRgb: a pixel is not opaque'); raw[d] = data[s]; raw[d + 1] = data[s + 1]; raw[d + 2] = data[s + 2]; } }
+      const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(w, 0); ihdr.writeUInt32BE(h, 4); ihdr[8] = 8; ihdr[9] = 2;
+      return Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
+    },
+  } };
+}
+
+/* ---------- outputs ---------- */
+const write = (rel, buf) => { fs.writeFileSync(path.join(REPO, rel), buf); console.log(`${rel.padEnd(28)} ${buf.length} bytes`); };
+
+write('favicon.ico', ico([16, 32, 48].map(size => ({ size, png: render(master, size) }))));
+write('icon-192.png', render(master, 192));
+write('icon-512.png', render(master, 512));
+write('apple-touch-icon.png', flattenToRgb(render(master, 180, GROUND)));
+
+const { cx, cy, R } = markExtent();
+const side = R / ((MASK_SAFE_R - MASK_MARGIN) / 100);          // the square canvas whose safe circle just holds the mark
+const maskSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${(cx - side / 2).toFixed(4)} ${(cy - side / 2).toFixed(4)} ${side.toFixed(4)} ${side.toFixed(4)}">`
+  + `<rect x="${(cx - side / 2).toFixed(4)}" y="${(cy - side / 2).toFixed(4)}" width="${side.toFixed(4)}" height="${side.toFixed(4)}" fill="${GROUND}"/>${MARK}</svg>`;
+write('icon-maskable-512.png', flattenToRgb(render(maskSvg, 512, GROUND)));
+console.log(`maskable: the mark's farthest point is ${R.toFixed(2)} units from its centre; the canvas is ${side.toFixed(2)} units, so it reaches ${(100 * R / side).toFixed(1)}% of it (safe zone ${MASK_SAFE_R}%)`);
+
+/* ---------- preview sheet ---------- */
+const uri = rel => 'data:image/png;base64,' + fs.readFileSync(path.join(REPO, rel)).toString('base64');
+const icoPngs = [16, 32, 48].map(s => render(master, s));
+const cells = [
+  ['favicon.ico 16', 16, 'data:image/png;base64,' + icoPngs[0].toString('base64')],
+  ['favicon.ico 32', 32, 'data:image/png;base64,' + icoPngs[1].toString('base64')],
+  ['favicon.ico 48', 48, 'data:image/png;base64,' + icoPngs[2].toString('base64')],
+  ['apple-touch-icon 180', 180, uri('apple-touch-icon.png')],
+  ['icon-192', 192, uri('icon-192.png')],
+  ['icon-512', 512, uri('icon-512.png')],
+  ['icon-maskable-512 (dashed: 80% safe circle)', 512, uri('icon-maskable-512.png'), true],
 ];
-
-const outDir = path.join(REPO, 'icons');
-fs.mkdirSync(outDir, { recursive: true });
-
-const browser = await chromium.launch();
-async function png(svg, size) {
-  const page = await browser.newPage({ viewport: { width: size, height: size }, deviceScaleFactor: 1 });
-  await page.setContent(`<!doctype html><body style="margin:0;background:${GROUND}">${svg}</body>`);
-  const buf = await page.screenshot({ type: 'png', clip: { x: 0, y: 0, width: size, height: size } });
-  await page.close();
-  return buf;
+let x = 24, svg = '';
+for (const [label, s, href, safe] of cells) {
+  const y = 60;
+  svg += `<image x="${x}" y="${y}" width="${s}" height="${s}" href="${href}"/>`;
+  if (safe) svg += `<circle cx="${x + s / 2}" cy="${y + s / 2}" r="${s * 0.4}" fill="none" stroke="#2fa3a3" stroke-dasharray="6 6" stroke-width="2"/>`;
+  svg += `<text x="${x}" y="${y - 14}" font-family="monospace" font-size="13" fill="#e9ecec">${label}</text>`;
+  x += Math.max(s, 150) + 32;
 }
-for (const [name, size, share] of OUT) {
-  const file = path.join(outDir, name);
-  fs.writeFileSync(file, await png(iconSvg(size, share), size));
-  // Flatten to RGB: no alpha channel in the file at all.
-  execFileSync('convert', [file, '-background', GROUND, '-alpha', 'remove', '-alpha', 'off', '-define', 'png:color-type=2', file]);
-}
-fs.writeFileSync(path.join(outDir, 'favicon.svg'), iconSvg(64, 0.72).replace(/ width="64" height="64"/, '') + '\n');
-
-/* The contact sheet: every icon at its ACTUAL pixel size (DPR 1) on a mid-grey so the near-black tile's edge reads.
-   The maskable one carries its 80% safe-zone circle; the apple-touch one is also shown with iOS's rounding. */
-const font = fs.readFileSync(path.join(REPO, 'assets/fonts/hand/ibm-plex-mono-latin-400-normal.woff2')).toString('base64');
-const img = n => 'data:image/png;base64,' + fs.readFileSync(path.join(outDir, n)).toString('base64');
-const cell = (label, inner, w) => `<figure style="margin:0;width:${w}px"><div style="position:relative;width:${w}px">${inner}</div><figcaption>${label}</figcaption></figure>`;
-const html = `<!doctype html><meta charset=utf-8><style>
-@font-face{font-family:Plex;src:url(data:font/woff2;base64,${font})}
-body{margin:0;padding:32px;background:#3a4040;color:#e9ecec;font:12px/1.5 Plex,monospace;width:1096px}
-h1{font:500 13px Plex,monospace;margin:0 0 24px;color:#a7afaf}
-.row{display:flex;gap:32px;align-items:flex-end;flex-wrap:wrap;margin-bottom:28px}
-figcaption{margin-top:8px;color:#d0d6d6}img{display:block}
-.safe{position:absolute;left:50%;top:50%;width:80%;height:80%;transform:translate(-50%,-50%);border:1px dashed #e9ecec;border-radius:50%}
-</style><h1>EM — icons at actual pixel size (tile ground #060707, monogram #2fa3a3). Grey is the sheet, not the icon.</h1>
-<div class=row>
-${cell('apple-touch-icon.png 180×180 (as the file)', `<img src="${img('apple-touch-icon.png')}" width=180 height=180>`, 180)}
-${cell('…as iOS draws it (rounded by the OS)', `<img src="${img('apple-touch-icon.png')}" width=180 height=180 style="border-radius:40px">`, 180)}
-${cell('icon-192.png', `<img src="${img('icon-192.png')}" width=192 height=192>`, 192)}
-${cell('favicon-32.png 32×32', `<img src="${img('favicon-32.png')}" width=32 height=32>`, 32)}
-</div><div class=row>
-${cell('icon-512.png 512×512', `<img src="${img('icon-512.png')}" width=512 height=512>`, 512)}
-${cell('icon-maskable-512.png + 80% safe zone (dashed)', `<img src="${img('icon-maskable-512.png')}" width=512 height=512><div class=safe></div>`, 512)}
-</div>`;
-const sheet = await browser.newPage({ viewport: { width: 1160, height: 400 }, deviceScaleFactor: 1 });
-await sheet.setContent(html);
-await sheet.screenshot({ path: path.join(REPO, 'docs/pwa-icons-preview.png'), fullPage: true });
-await browser.close();
-console.log('icons written to', path.relative(REPO, outDir));
+const sheet = `<svg xmlns="http://www.w3.org/2000/svg" width="${x}" height="${60 + 512 + 40}"><rect width="100%" height="100%" fill="#3a3f3f"/>${svg}</svg>`;
+write('docs/pwa-icons-preview.png', new Resvg(sheet, { font: { loadSystemFonts: true } }).render().asPng());

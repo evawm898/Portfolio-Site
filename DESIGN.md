@@ -196,7 +196,6 @@ that starts passing every clause fails the run until its row is removed.
 | `flower-saved.html` | tier 3 |
 | `flower.html` | tier 3 — the flower generator |
 | `knit-lab.html` | tier 3 — simulator spike |
-| `lab.html` | tier 3 |
 | `print.html` | tier 3 — posing stage |
 | `shape-editor.html` | tier 3 |
 | `skirt.html` | tier 3 — skirt-panel write-up |
@@ -220,7 +219,7 @@ timing); it may not exceed its ceiling, but reading 0 does not fail the run.
 | `cage.html` | `M3` | `12` | controls under 24 px: input#widthMm 336×20; input#heightMm 336×20 |
 | `cards.html` | `M1` | `9` | scrolls sideways: +5px (measured 5 px; ceiling +max(4 px, 10 %) for font rendering) |
 | `cards.html` | `M2` | `3` | text under 10 px: (min 9px) button.cd-font-cat |
-| `cards.html` | `M3` | `19` | controls under 24 px: site nav links 33×22 (shared chrome, PR B) |
+| `cards.html` | `M3` | `16` | controls under 24 px: summary.cd-panel__label 285×18; button.cd-font-cat 60×23 (the nav links are 44 px since the IA build) |
 | `cards.html` | `M5` | `1` | canvas under the 2× cap: by design: the preview canvases keep the 825 px print backing at any zoom |
 | `color-change.html` | `M2` | `2` | text under 10 px: (min 8.333333px) sub; sub |
 | `color-change.html` | `M3` | `1` | controls under 24 px: range inputs (22 px tall) after PR B |
@@ -229,7 +228,6 @@ timing); it may not exceed its ceiling, but reading 0 does not fail the run.
 | `dyeing.html` | `M1` | `24` | scrolls sideways: 920:+20 (measured 20 px; ceiling +max(4 px, 10 %) for font rendering) |
 | `frame.html` | `M3` | `13` | controls under 24 px: input#width 336×20; input#height 336×20 |
 | `hanabi.html` | `M3` | `15` | controls under 24 px: a.hb-back 46×17; label.hb-check 316×18 |
-| `hand.html` | `M3` | `1` | controls under 24 px: a.hd-back 50×19 |
 | `knitting-machines.html` | `M3` | `26` | controls under 24 px: range inputs (22 px tall) after PR B |
 | `lantern.html` | `M2` | `17` | text under 10 px: (min 9px) button.ln-preset.is-on; button.ln-preset |
 | `lantern.html` | `M3` | `26` | controls under 24 px: button#resetAll.ln-btn.ln-btn--sm 46×19; input#points 352×20 |
@@ -240,19 +238,14 @@ timing); it may not exceed its ceiling, but reading 0 does not fail the run.
 | `plot.html` | `M4` | `2` | a panel over half the screen: div#plot-left 72%×93% |
 | `quantifying-comfort.html` | `M3` | `2` | controls under 24 px: range inputs (22 px tall) after PR B |
 | `scene.html` | `M2` | `1` | text under 10 px: (min 9.504001px) span.scene-nav__arrow |
-| `smart-textiles-atoms.html` | `M1` | `30` | scrolls sideways: 720:+26 760:+6 (measured 26 px; ceiling +max(4 px, 10 %) for font rendering) |
-| `smart-textiles-atoms.html` | `M2` | `118` | text under 10 px: (min 9.5px) span.z; span.z |
-| `smart-textiles-study.html` | `M2` | `2` | text under 10 px: (min 6.72px) span.dot |
+| `smart-textiles-study.html` | `M2` | `2` | intermittent: text under 10 px: (min 6.72px) span.dot — the pick-the-metal round shuffles its options, and only a symbol longer than two letters draws at 0.42rem (read 2 and 0 on one tree, Dec 20) |
 | `smart-textiles.html` | `M2` | `1` | text under 10 px: (min 9.583333px) sub |
 | `textile-stretch-simulator.html` | `M2` | `7` | text under 10 px: (min 9px) span |
 | `textile-stretch-simulator.html` | `M3` | `3` | controls under 24 px: range inputs (22 px tall) after PR B |
 | `tile.html` | `M3` | `12` | controls under 24 px: button.tl-btn.tl-btn--sm 34×19; button.tl-btn.tl-btn--sm 21×19 |
 | `weave.html` | `M3` | `12` | controls under 24 px: a.wv-back 46×17; input#shafts 340×20 |
 | `yarn-characterization.html` | `M3` | `34` | controls under 24 px: range inputs (22 px tall) after PR B |
-| `zh/dyeing.html` | `M2` | `6` | text under 10 px: (min 8.8px) span.lang-mark; span.lang-mark |
-| `zh/glossary.html` | `M2` | `3` | text under 10 px: (min 8.8px) span.lang-mark; span.lang-mark |
 | `zh/glossary.html` | `M3` | `1` | controls under 24 px: one link (a 90×19) after PR B |
-| `zh/textile-101.html` | `M2` | `7` | text under 10 px: (min 8.8px) span.lang-mark; span.lang-mark |
 
 ## Errors and warnings
 

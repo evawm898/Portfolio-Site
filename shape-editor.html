@@ -4,7 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="EM">
@@ -13,7 +15,6 @@
 <title>Dress Shape Editor — Eva Maskalenko</title>
 <meta name="description" content="Browser-only dress-shell workflow: upload calibrated photos, shape the shell live, and build a library of shells and the layouts placed on them — no server.">
 <meta name="robots" content="noindex, nofollow">
-<link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -190,10 +191,12 @@
   .modalBox table { margin: 6px 0; width: 100%; }
 </style>
 <script src="/pwa.js" defer></script>
+<link rel="stylesheet" href="workshop-back.css">
 </head>
 <body>
 <div id="layout">
   <div id="curvePane">
+    <a class="ws-back" href="workshop.html">&larr; Workshop</a>
     <div id="tabBar">
       <button class="tabBtn" data-tab="upload"><span class="tabDot" id="dotUpload"></span>1 · Upload</button>
       <button class="tabBtn" data-tab="shape"><span class="tabDot" id="dotShape"></span>2 · Shape</button>

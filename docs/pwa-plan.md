@@ -1,5 +1,7 @@
 # PWA / home-screen install plan
 
+**Offline pre-caching (core on install, the whole site on demand) is `docs/offline-precache-plan.md`.**
+
 Resume point for a fresh session: tick items below as they land. Branch: `claude/hopeful-mayer-awsyvq`, PR base `main`.
 
 ## Decisions made without asking (reasons)
@@ -20,6 +22,10 @@ Resume point for a fresh session: tick items below as they land. Branch: `claude
 - Root-level `apple-touch-icon.png` and `favicon.*` already exist (Helvetica "EM", RGBA). Pages that link them keep
   `favicon.svg`/`favicon.ico`; the new `/icons/` set is what the manifest and apple-touch-icon use. Old root files are
   left in place (browsers still request `/apple-touch-icon.png` by default).
+  **[Dec 20: SUPERSEDED by the pinned-butterfly rollout (`tools/favicon-rollout-plan.md`).** One icon set at the root:
+  `/favicon.svg` is the master, and `/favicon.ico` (16/32/48), `/apple-touch-icon.png`, `/icon-192.png`, `/icon-512.png`
+  and `/icon-maskable-512.png` are rendered from it by `tools/pwa/make-icons.mjs` (resvg). `apply-head.mjs` owns the three
+  icon links on every page. `/icons/` and the EM monogram generator inputs are gone.]**
 
 ## Checklist
 

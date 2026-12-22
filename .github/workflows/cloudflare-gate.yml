@@ -1,0 +1,34 @@
+# Cloudflare Pages parity — production is served by Cloudflare Pages from main, Netlify builds the PR previews, and both
+# read the same files. This holds them to the same site (docs/cloudflare-move.md).
+#
+#   verify-parity.mjs   _headers / _redirects equal netlify.toml, no tracked file near Cloudflare's 25 MiB limit (the
+#                       biggest, tools/bloom-harness.mjs, grows every session), 404.html, the /api/designs wiring, the seed.
+#   verify-designs.mjs  the gallery endpoint answers the same on the Cloudflare adapter and the Netlify adapter.
+#
+# NO PATH FILTER, on purpose: any file in the repo can grow past the deploy limit. Node only, no install, a few seconds.
+# The local-server check (wrangler) is tools/cloudflare/verify-local.mjs, run by hand.
+name: cloudflare-gate
+
+on:
+  pull_request: {}
+  push:
+    branches: [main]
+  workflow_dispatch: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Cloudflare and Netlify read the same rules
+        run: node tools/cloudflare/verify-parity.mjs
+      - name: the gallery endpoint behaves the same on both hosts
+        run: node tools/cloudflare/verify-designs.mjs

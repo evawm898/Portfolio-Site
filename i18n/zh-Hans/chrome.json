@@ -6,13 +6,17 @@
       "en": "Work",
       "zh-Hans": "作品"
     },
-    "chrome.about": {
-      "en": "About",
-      "zh-Hans": "关于"
-    },
     "chrome.field-notes": {
       "en": "Field Notes",
       "zh-Hans": "札记"
+    },
+    "chrome.workshop": {
+      "en": "Workshop",
+      "zh-Hans": "工坊"
+    },
+    "chrome.about": {
+      "en": "About",
+      "zh-Hans": "关于"
     },
     "chrome.contact": {
       "en": "Contact",

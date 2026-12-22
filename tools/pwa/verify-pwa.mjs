@@ -27,6 +27,7 @@ const { chromium } = require('playwright');
 
 let fails = 0; const ok = (c, m) => { console.log(`${c ? 'ok  ' : 'FAIL'} ${m}`); if (!c) fails++; };
 const read = f => fs.readFileSync(path.join(REPO, f), 'utf8');
+const CV = /const CACHE_VERSION = '([^']+)'/.exec(read('sw.js'))[1];       // the worker's runtime cache names carry it
 
 /* ---------- A ---------- */
 const man = JSON.parse(read('manifest.webmanifest'));
@@ -37,13 +38,25 @@ ok(man.background_color.toLowerCase() === ground && man.theme_color.toLowerCase(
 const pngInfo = f => { const b = fs.readFileSync(path.join(REPO, f)); return { w: b.readUInt32BE(16), h: b.readUInt32BE(20), colorType: b[25] }; };
 for (const i of man.icons) {
   const f = i.src.replace(/^\//, ''), inf = pngInfo(f), [w, h] = i.sizes.split('x').map(Number);
-  ok(inf.w === w && inf.h === h && inf.colorType === 2, `A4 ${i.src} is ${i.sizes}, RGB (color type ${inf.colorType}), purpose ${i.purpose}`);
+  // a maskable icon is cropped by the OS and must be opaque edge to edge; an "any" icon is the rounded tile, alpha allowed
+  const typeOk = i.purpose === 'maskable' ? inf.colorType === 2 : (inf.colorType === 2 || inf.colorType === 6);
+  ok(inf.w === w && inf.h === h && typeOk, `A4 ${i.src} is ${i.sizes}, color type ${inf.colorType}${i.purpose === 'maskable' ? ' (RGB, opaque)' : ''}, purpose ${i.purpose}`);
 }
 ok(man.icons.some(i => i.purpose === 'maskable') && man.icons.some(i => i.sizes === '192x192') && man.icons.some(i => i.sizes === '512x512' && i.purpose === 'any'), 'A5 192, 512 and a maskable 512');
-const at = pngInfo('icons/apple-touch-icon.png'); ok(at.w === 180 && at.h === 180 && at.colorType === 2, 'A6 apple-touch-icon 180x180, RGB (no transparency)');
+const at = pngInfo('apple-touch-icon.png'); ok(at.w === 180 && at.h === 180 && at.colorType === 2, 'A6 apple-touch-icon 180x180, RGB (no transparency)');
+{ const ico = fs.readFileSync(path.join(REPO, 'favicon.ico')), n = ico.readUInt16LE(4);
+  const sizes = Array.from({ length: n }, (_, i) => ico[6 + 16 * i] || 256).sort((x, y) => x - y);
+  ok(ico.readUInt16LE(2) === 1 && sizes.join() === '16,32,48', `A14 favicon.ico holds 16, 32 and 48 px (${sizes.join(', ')})`);
+  ok(/^<svg\b[^>]*viewBox="-53.67 -62.45 106.77 106.77"/.test(read('favicon.svg')) && /prefers-color-scheme:dark/.test(read('favicon.svg')) && !/<rect\b/.test(read('favicon.svg')), 'A15 favicon.svg is the tab icon: transparent, tight viewBox, light/dark colours');  }
 const toml = read('netlify.toml');
 ok(/for = "\/manifest\.webmanifest"[\s\S]*?Content-Type = "application\/manifest\+json/.test(toml), 'A7 netlify.toml serves the manifest as application/manifest+json');
 ok(/for = "\/sw\.js"[\s\S]*?Cache-Control = "no-cache"/.test(toml), 'A8 /sw.js is served no-cache');
+/* /hand installs as its own app (docs/hand-navigation.md): start_url and scope the page, its own name, the site's icons */
+const hman = JSON.parse(read('hand.webmanifest'));
+ok(hman.name === 'Hand' && hman.short_name === 'Hand' && hman.id === '/hand' && hman.start_url === '/hand' && hman.scope === '/hand' && hman.display === 'standalone', 'A10 hand.webmanifest: name Hand, id / start_url / scope /hand, standalone');
+ok(hman.background_color.toLowerCase() === ground && hman.theme_color.toLowerCase() === ground && JSON.stringify(hman.icons) === JSON.stringify(man.icons), 'A11 hand.webmanifest: DESIGN.md ground, the site manifest\'s own icons');
+ok(/for = "\/hand\.webmanifest"[\s\S]*?Content-Type = "application\/manifest\+json/.test(toml), 'A12 netlify.toml serves hand.webmanifest as application/manifest+json');
+ok(/<link rel="manifest" href="\/hand\.webmanifest">/.test(read('hand.html')) && /apple-mobile-web-app-title" content="Hand"/.test(read('hand.html')) && /apple-mobile-web-app-capable" content="yes"/.test(read('hand.html')), 'A13 hand.html links its own manifest, is titled Hand and declares itself standalone-capable');
 
 /* ---------- B ---------- */
 try { const o = execFileSync('node', ['tools/pwa/apply-head.mjs', '--check'], { cwd: REPO, encoding: 'utf8' }); ok(true, 'B1 ' + o.trim().split('\n').pop()); }
@@ -64,12 +77,16 @@ const table = [
   [`${O}/assets/x.png`, { destination: 'image' }, 'asset', 'same-origin image'],
   [`${O}/assets/f.woff2`, { destination: 'font', mode: 'cors' }, 'asset', 'same-origin font'],
   [`${O}/styles.css?v=2`, { destination: 'style' }, null, 'an asset with a query string'],
+  [`${O}/api/designs`, { mode: 'cors' }, null, 'the gallery endpoint (a Pages Function, or the rewrite to the Netlify one)'],
+  [`${O}/api/designs`, { mode: 'cors', method: 'DELETE' }, null, 'a DELETE to the gallery endpoint'],
   [`${O}/.netlify/functions/designs`, { mode: 'cors' }, null, 'a Netlify function'],
   [`${O}/.netlify/functions/designs`, { mode: 'cors', method: 'POST' }, null, 'a POST to a function'],
   [`${O}/artist-tracker.html`, { mode: 'navigate', destination: 'document' }, null, 'artist-tracker.html'],
   [`${O}/artist-tracker`, { mode: 'navigate', destination: 'document' }, null, 'artist-tracker (pretty URL)'],
   [`${O}/artist-tracker/`, { mode: 'navigate', destination: 'document' }, null, 'artist-tracker/'],
-  [`${O}/assets/print-test/flower-test-bundle.glb`, { mode: 'cors' }, null, 'a fetch()ed model'],
+  [`${O}/assets/print-test/flower-test-bundle.glb`, { mode: 'cors' }, 'data', 'a fetch()ed model (network-first, the saved copy offline)'],
+  [`${O}/offline-manifest.json`, { mode: 'cors' }, 'data', 'fetch()ed JSON'],
+  [`${O}/assets/v.mp4`, { destination: 'video' }, null, 'a video (media destination)'],
   [`${O}/assets/v.mp4`, { destination: 'video', headers: { range: 'bytes=0-1' } }, null, 'a range request'],
   [`${O}/about`, { mode: 'navigate', method: 'POST' }, null, 'a POST navigation'],
   ['https://fonts.googleapis.com/css2?family=Fraunces', { destination: 'style', mode: 'cors' }, 'cdn', 'Google Fonts CSS'],
@@ -119,7 +136,8 @@ await page.reload({ waitUntil: 'load' }); await settle(800);
 ok(await page.evaluate(() => !!navigator.serviceWorker.controller), 'D3 the worker controls the page after install (skipWaiting + claim)');
 let ck = await cacheKeys();
 ok(!('em-pages-v0' in ck) && 'unrelated-cache' in ck, 'D4 activate deletes old em-* caches and leaves others alone');
-ok(['/offline.html', '/tokens.css'].every(p => (ck['em-assets-v1'] || []).includes(p)), 'D5 offline.html and its styles are precached');
+const coreName = Object.keys(ck).find(k => k.startsWith('em-core-'));
+ok(coreName && ['/offline', '/tokens.css', '/offline-manifest.json'].every(p => ck[coreName].includes(p)), `D5 core (${coreName}) holds /offline, its styles and the manifest copy`);
 
 // network-first
 await page.goto(`${base}/__probe.html`, { waitUntil: 'load' }); await settle(500);
@@ -127,7 +145,7 @@ ok((await page.textContent('#v')) === 'one', 'D6 first visit served from the net
 version = 'two'; await page.goto(`${base}/__probe.html`, { waitUntil: 'load' });
 ok((await page.textContent('#v')) === 'two', 'D7 a new deploy is seen at once: HTML is network-first, not stale while online');
 await settle(400);
-ck = await cacheKeys(); ok((ck['em-pages-v1'] || []).includes('/__probe.html'), 'D8 the visited page is stored');
+ck = await cacheKeys(); ok((ck[`em-pages-${CV}`] || []).includes('/__probe'), 'D8 the visited page is stored, under its clean path (/__probe.html is /__probe)');
 await page.goto(`${base}/about.html`, { waitUntil: 'load' }); await settle(400);
 
 // offline
@@ -135,8 +153,8 @@ down = true; version = 'three';
 await page.goto(`${base}/__probe.html`, { waitUntil: 'load' });
 ok((await page.textContent('#v')) === 'two', 'D9 offline: a visited page comes back from the cache (the last copy the network gave, "two")');
 await page.goto(`${base}/about.html`, { waitUntil: 'load' }); ok(/Maskalenko/.test(await page.title()) && (await page.textContent('body')).length > 200, 'D10 offline: another visited page too');
-await page.goto(`${base}/field-notes.html`, { waitUntil: 'load' });
-ok(/offline/i.test(await page.title()) && /come back when you have signal/.test(await page.textContent('body')), 'D11 offline: a page never visited gets /offline.html');
+await page.goto(`${base}/weave.html`, { waitUntil: 'load' });
+ok(/offline/i.test(await page.title()) && /come back when you have signal/.test(await page.textContent('body')), 'D11 offline: a page never visited and not in core (/weave) gets /offline');
 ok(await page.evaluate(() => getComputedStyle(document.body).backgroundColor) === 'rgb(6, 7, 7)', 'D12 the offline page renders in the site ground with the network down');
 let threw = false; await page.goto(`${base}/artist-tracker.html`, { waitUntil: 'load' }).catch(() => { threw = true; });
 ok(threw, 'D13 offline: artist-tracker is NOT served from anywhere (it always hits the network)');
@@ -146,23 +164,24 @@ down = false; await page.close(); page = await ctx.newPage(); page.on('pageerror
 await page.goto(`${base}/artist-tracker.html`, { waitUntil: 'load' }); await settle(500);
 await page.goto(`${base}/about.html?utm=1`, { waitUntil: 'load' }); await settle(500);
 await page.goto(`${base}/.netlify/functions/designs`, { waitUntil: 'load' }).catch(() => {}); await settle(300);
+await page.goto(`${base}/api/designs`, { waitUntil: 'load' }).catch(() => {}); await settle(300);
 await page.goto(`${base}/?source=homescreen`, { waitUntil: 'load' }); await settle(500);
 ck = await cacheKeys(); const all = Object.values(ck).flat();
 ok(!all.some(p => /artist-tracker/.test(p)), 'D14 artist-tracker never stored');
 ok(!all.some(p => /\?/.test(p) && !/source=homescreen/.test(p)), 'D15 no URL with a query string is stored');
-ok(!all.some(p => /\.netlify/.test(p)), 'D16 functions never stored');
-ok((ck['em-pages-v1'] || []).includes('/') && !(ck['em-pages-v1'] || []).some(p => /homescreen/.test(p)), 'D17 the start_url is stored as "/" (one entry, no query)');
+ok(!all.some(p => /\.netlify|\/api\//.test(p)), 'D16 functions (Netlify, and /api/ on Cloudflare) never stored');
+ok((ck[`em-pages-${CV}`] || []).includes('/') && !(ck[`em-pages-${CV}`] || []).some(p => /homescreen/.test(p)), 'D17 the start_url is stored as "/" (one entry, no query)');
 
 // stale-while-revalidate on an asset
 await page.goto(`${base}/__probe.html`, { waitUntil: 'load' }); version = 'a';
 const css = () => page.evaluate(async () => (await (await fetch('/__probe.css')).text())); // fetch() is not an asset destination: passes through
 const link = async () => { await page.evaluate(() => { document.querySelectorAll('link[data-p]').forEach(l => l.remove()); const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/__probe.css'; l.dataset.p = 1; document.head.append(l); return new Promise(r => { l.onload = l.onerror = r; }); }); await settle(300);
-  return page.evaluate(async () => { const c = await caches.open('em-assets-v1'); const r = await c.match('/__probe.css'); return r ? r.text() : null; }); };
+  return page.evaluate(async (cv) => { const c = await caches.open(`em-assets-${cv}`); const r = await c.match('/__probe.css'); return r ? r.text() : null; }, CV); };
 const s1 = await link(); version = 'b'; hits.length = 0;
 await page.evaluate(() => new Promise(r => { const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = '/__probe.css'; l.onload = l.onerror = r; document.head.append(l); })); await settle(500);
-const s2 = await page.evaluate(async () => { const c = await caches.open('em-assets-v1'); return (await c.match('/__probe.css')).text(); });
+const s2 = await page.evaluate(async (cv) => { const c = await caches.open(`em-assets-${cv}`); return (await c.match('/__probe.css')).text(); }, CV);
 ok(/a/.test(s1) && /b/.test(s2), `D18 same-origin CSS is stale-while-revalidate (cached "${s1.trim()}", refreshed to "${s2.trim()}")`);
-ok((await css()) === '/* b */', 'D19 fetch()ed data passes straight through to the network');
+ok((await css()) === '/* b */', 'D19 fetch()ed data is network-first: online it is the network\'s answer');
 
 ok(errors.length === 0, 'D20 no page errors' + (errors.length ? ': ' + errors[0] : ''));
 

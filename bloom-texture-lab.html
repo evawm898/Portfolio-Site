@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="/manifest.webmanifest">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="EM">
@@ -58,10 +60,12 @@
   #divider { position: absolute; top: 0; bottom: 0; left: 50%; width: 1px; background: var(--line); pointer-events: none; }
 </style>
 <script src="/pwa.js" defer></script>
+<link rel="stylesheet" href="workshop-back.css">
 </head>
 <body>
 <div id="wrap">
   <div id="side">
+    <a class="ws-back" href="workshop.html">&larr; Workshop</a>
     <h1>Bloom texture lab</h1>
     <p class="note">Discovery prototype — not shipped. Left: A, a post-pass on the finished solid. Right: B, the same world-space field applied by each emitter (emulated).</p>
     <label for="state">Bloom</label>

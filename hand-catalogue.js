@@ -26,7 +26,9 @@
    whole otherwise (JOINED letters cannot be told apart, and are counted, not
    guessed); a rhythm row's every letter is one. Kept out of the natural
    catalogue: the signature (a mark, not letters) and the L6 bake-off drills
-   (prescribed constructions, not her own hand — they have their own section).
+   (prescribed constructions, not her own hand — they have their own section),
+   and the variant captures (/hand#/variants: forms written on request, which
+   say nothing about how often she writes them — the chooser reads those).
    Capture specimens ARE included (they are where the capitals are), tagged by
    source, and source is one of the context predictors. */
 
@@ -35,6 +37,7 @@ import { segment, rowOf, READERS, overlayOf, heightsOf, slantOf, constructionOf,
 import { LESSONS } from './hand-lessons.js';
 import { drillOf, scoredDrill } from './hand-rescore.js';
 import { promptDrill } from './hand-capture.js';
+import { isVariantSpecimen } from './hand-variants.js';
 import { dayOf } from './hand-progress.js';
 
 /* The minimums and bars. Each is a decision made without a ruling, named in
@@ -62,7 +65,10 @@ export const OUTLIER_BODY = 0.1;      // a letter's height 10% off the x-height,
    multiple of it. Until Dec 18 the catalogue used heightsOf().body, the median
    of the high turning points, which sits below the top on any letter with
    several tops: it is printed once beside the letter top, labelled, so the two
-   can be reconciled. */
+   can be reconciled. The same tops read from the RULED LINE (the letter top
+   plus how far the writing floats above the line) are printed beside it too,
+   labelled (Dec 19): an independent pass that measures from the line reads
+   that figure, and the float is its own fact, not part of the letter. */
 export const XH_LETTERS = 'acemnorsuvwxz';
 export const ASC_LETTERS = 'bdfhkl';
 export const DESC_LETTERS = 'gjpqy';
@@ -137,7 +143,9 @@ export function recordsOf({ attempts = [], specimens = [] } = {}) {
     if (!ok(sp) || typeof sp.text !== 'string') { unreadable++; continue; }
     const p = { text: sp.text, reps: sp.reps || 6, ...(sp.scoring ? { scoring: sp.scoring } : {}) };
     if (/^sig/.test(String(sp.promptId))) p.scoring = 'signature';
-    out.push({ id: sp.id, source: 'capture', key: `capture/${sp.promptId}`, at: sp.createdAt, strokes: sp.strokes, surface: sp.surface, drill: promptDrill(p), specimen: sp, bakeoff: null });
+    out.push({ id: sp.id, source: 'capture', key: `capture/${sp.promptId}`, at: sp.createdAt, strokes: sp.strokes, surface: sp.surface, drill: promptDrill(p), specimen: sp, bakeoff: null,
+      // a variant written on request (/hand#/variants) is not evidence of how she writes: kept apart, like the bake-off
+      variant: isVariantSpecimen(sp) });
   }
   out.sort((a, b) => a.at - b.at);
   // sittings: a gap of SITTING_GAP_MS or more starts the next one
@@ -180,14 +188,14 @@ function instancesOfRecord(rec) {
 }
 
 export function instancesOf(records) {
-  const natural = [], bake = [];
+  const natural = [], bake = [], variants = [];
   let joined = 0, signature = 0;
   for (const rec of records) {
     const r = instancesOfRecord(rec);
     joined += r.joined; signature += r.signature;
-    for (const i of r.list) (rec.bakeoff ? bake : natural).push(i);
+    for (const i of r.list) (rec.variant ? variants : rec.bakeoff ? bake : natural).push(i);
   }
-  return { natural, bakeoff: bake, joined, signature };
+  return { natural, bakeoff: bake, variants, joined, signature };
 }
 
 /* At most CAP, evenly spaced in time (deterministic), so every day keeps its share. */
@@ -352,6 +360,11 @@ export function letterEntry(ch, all) {
   e.bodies = allHs.map((h) => h.body);          // the pre-Dec-18 quantity, kept for the one reconciling line
   e.tops = allHs.map((h) => h.top);             // the letter top: the x-height on an x-height letter
   e.depths = allHs.map((h) => h.depth);         // below where it sits: a descender's depth
+  // the same tops read from the RULED LINE (v = 0) instead of from where the letter sits: the top
+  // plus how far the letter floats. Reported beside the letter top, never used for it (Dec 19).
+  e.lineTops = allHs.map((h) => (h.top != null ? h.bottom + h.top : null));
+  e.lineLows = allHs.map((h) => (h.depth != null ? h.depth - h.bottom : null));   // lowest ink below the ruled line
+  e.floats = allHs.map((h) => (h.resting ? h.bottom : null));                      // where it sits, above the line
   e.widths = list.map((i) => widthOf(i.unit));
   // does every instance sit on the baseline it was given? (a stroke given the wrong row sits 3.6 xh off)
   e.sit = RESTS(ch) ? { n: allHs.length, off: allHs.filter((h) => !h.resting || Math.abs(h.bottom) > SIT_TOL).length } : null;
@@ -450,6 +463,11 @@ export function finishCatalogue(letters, inst, records) {
     xhMm: median(pool('topMm', isXh)), xhMmN: pool('topMm', isXh).length,
     xhSpread: xhMeds.length ? { min: xhMeds.reduce((a, b) => (b.median < a.median ? b : a)), max: xhMeds.reduce((a, b) => (b.median > a.median ? b : a)),
       iqr: [quantile(xhMeds.map((x) => x.median), 0.25), quantile(xhMeds.map((x) => x.median), 0.75)] } : null,
+    // the same letters' tops read from the ruled line, and how far they float: the reconciling line only (Dec 19)
+    xhLine: median(pool('lineTops', isXh)), xhLineN: pool('lineTops', isXh).length,
+    float: median(pool('floats', isXh)), floatN: pool('floats', isXh).length,
+    ascLine: median(pool('lineTops', (e) => ASC_LETTERS.includes(e.ch))), ascLineN: pool('lineTops', (e) => ASC_LETTERS.includes(e.ch)).length,
+    descLine: median(pool('lineLows', (e) => DESC_LETTERS.includes(e.ch))), descLineN: pool('lineLows', (e) => DESC_LETTERS.includes(e.ch)).length,
     // the pre-Dec-18 quantity on the same letters, for the reconciling line only
     bodyOld: median(pool('bodies', isXh)), bodyOldN: pool('bodies', isXh).length,
     slant: median(pool('slants', stem)), slantN: pool('slants', stem).length,
@@ -482,7 +500,7 @@ export function finishCatalogue(letters, inst, records) {
   const sittings = new Set(records.map((r) => r.sitting)).size;
   return {
     version: SCORING_VERSION, records: records.length, unreadable: records.unreadable || 0,
-    instances: inst.natural.length, bakeoffInstances: inst.bakeoff.length, joined: inst.joined, signature: inst.signature,
+    instances: inst.natural.length, bakeoffInstances: inst.bakeoff.length, variantInstances: (inst.variants || []).length, joined: inst.joined, signature: inst.signature,
     days: days.length, dayList: days, sittings, letters, ranked, unranked, overall,
     calibratedRecords: records.filter((r) => r.surface.calibrated).length,
     rows: rowAudit(records, letters),
@@ -849,6 +867,9 @@ export function heightsText(c) {
     `**${f2(o.xh)} ruled x-heights** (n ${o.xhN}, ${o.xhLetters} letters)${o.xhMm != null ? `, ${f2(o.xhMm)} mm (n ${o.xhMmN})` : ''}.` +
     (o.xhSpread ? ` Across those letters the medians run from ${f2(o.xhSpread.min.median)} (${o.xhSpread.min.ch}, n ${o.xhSpread.min.n}) to ${f2(o.xhSpread.max.median)} (${o.xhSpread.max.ch}, n ${o.xhSpread.max.n}); middle half ${f2(o.xhSpread.iqr[0])}–${f2(o.xhSpread.iqr[1])}.` : '') +
     (o.bodyOld != null ? ` (Before Dec 18 the catalogue read the median of each letter's high turning points instead, which sits below the top on a letter with several tops: ${f2(o.bodyOld)} on the same letters, n ${o.bodyOldN}.)` : ''));
+  if (o.xhLine != null) L.push('', `Read from the RULED LINE instead — the highest ink above the line, which adds how far the writing floats — the same letters read ${f2(o.xhLine)} ruled x-heights (n ${o.xhLineN}), ` +
+    `the ascenders (${ASC_LETTERS.split('').join(' ')}) ${f2(o.ascLine)} (n ${o.ascLineN}), and the descenders' (${DESC_LETTERS.split('').join(' ')}) lowest ink ${f2(o.descLine)} below the line (n ${o.descLineN}). ` +
+    `The x-height letters sit a median ${f2(o.float)} ruled x-heights above the line (n ${o.floatN}): that float, not the letter, is the difference between ${f2(o.xhLine)} and ${f2(o.xh)}.`);
   L.push('', `Slant: the median over the stem letters is ${sgn(o.slant)}° (n ${o.slantN}). Letters with no stem (${DIAGONAL.split('').join(' ')}) are LOW CONFIDENCE — their arms, not a stem, decide the number — and are left out of that median and of the "leans" test.`, '');
   L.push('| letter | n | top × x-height | top, ruled x-heights | top, mm | below the baseline × x-height | slant (n) |', '|---|---|---|---|---|---|---|');
   const order = (e) => (/[a-z]/.test(e.ch) ? 0 : /[A-Z]/.test(e.ch) ? 1 : /[0-9]/.test(e.ch) ? 2 : 3);
@@ -890,7 +911,7 @@ export function reportText(rep, { generatedAt = null } = {}) {
   const c = rep.catalogue, L = [];
   L.push(`# /hand catalogue — scoring v${c.version}${generatedAt ? `, ${generatedAt}` : ''}`, '');
   L.push(`${c.records} records (${c.calibratedRecords} on a calibrated screen) over ${c.days} day${c.days === 1 ? '' : 's'} and ${c.sittings} sitting${c.sittings === 1 ? '' : 's'}; ` +
-    `${c.instances} letters read; ${c.joined} joined word${c.joined === 1 ? '' : 's'} not split; ${c.bakeoffInstances} L6 bake-off letters kept apart; ${c.signature} signature record${c.signature === 1 ? '' : 's'} left out; ${c.unreadable} unreadable.`, '');
+    `${c.instances} letters read; ${c.joined} joined word${c.joined === 1 ? '' : 's'} not split; ${c.bakeoffInstances} L6 bake-off letters kept apart;${c.variantInstances ? ` ${c.variantInstances} letters written as requested variants (/hand#/variants) kept apart;` : ''} ${c.signature} signature record${c.signature === 1 ? '' : 's'} left out; ${c.unreadable} unreadable.`, '');
   L.push('## Letters, best to worst (shape scatter, ranked at ' + RANK_MIN_N + '+ measured)', '');
   L.push('| rank | letter | n (measured) | days | scatter | form verdict | build | vs overall | ready? |', '|---|---|---|---|---|---|---|---|---|');
   const row = (e) => {

@@ -37,7 +37,12 @@
 //   A14 the drift figure's three speeds (1.57e6, 7.4e-5, 2e8 m/s) in the physics module and in the page text
 //   A16 links: No. 09's lede links to part 00; No. 09 carries exactly seven "Why?" pointers and each one's anchor exists
 //       on part 00; part 00's header returns to No. 09
-// --negative-control re-serves the page with ten mutations, each of which must fail the check it names.
+//   A17 Enlarge (smart-textiles-zoom.js in raw mode): a figure carries a visible Enlarge button exactly when its scene's
+//       OWN smallest label, at the scale it is shown (a narrow panel is NARROW_W = 340 units wide, restated here), is
+//       under 10 px — restated from the scene's markup, not read from the page's floor. At 390 at least one does, and
+//       each dialog opens on the scene's whole viewBox, drawn from its own markup (its smallest label the scene's own size, not
+//       the floor's), with every label at 10 px or more
+// --negative-control re-serves the page with twelve mutations, each of which must fail the check it names.
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -347,6 +352,36 @@ async function run(patch = {}, quiet = false, only = null) {
           ok('A16', lede && why.length === 7 && !missing.length && back, `lede link ${lede}; ${why.length} Why? pointers (want 7)${missing.length ? ', anchors missing: ' + missing.join(', ') : ''}; header back to No. 09 ${back}`);
         }
       }
+      // ---------- A17 ----------
+      if (want('A17')) {
+        const r = await page.evaluate(async () => {
+          const MIN = 10, NARROW_W = 340, out = { want: [], shown: [], problems: [] };
+          const minOf = m => Math.min(...[...m.matchAll(/font-size="([\d.]+)"/g)].map(x => +x[1]));
+          for (const p of window.__sa.players) {
+            const m = p.svg.getScreenCTM(); if (!m) continue;
+            const k = p.narrow && p.scene.narrow?.panels ? m.a * NARROW_W / p.scene.narrow.panels[0][2] : m.a;
+            const own = minOf(p.scene.draw(p.lastT ?? 0.55, { ...p.state, _narrow: false }));
+            if (own * k < MIN) out.want.push(p.name);
+            const b = document.querySelector(`.st-zoom-btn[data-zoom-for="${p.name}"]`);
+            if (b && !b.hidden) out.shown.push(p.name);
+          }
+          for (const name of out.shown) {
+            const b = document.querySelector(`.st-zoom-btn[data-zoom-for="${name}"]`), p = window.__sa.players.find(q => q.name === name);
+            b.scrollIntoView({ block: 'center' }); b.click(); await new Promise(res => setTimeout(res, 250));
+            const d = document.querySelector('.st-zoom'), svg = d?.querySelector('.st-zoom__body svg');
+            if (!d?.open || !svg) { out.problems.push(`${name}: no dialog`); continue; }
+            if (svg.getAttribute('viewBox') !== p.scene.vb) out.problems.push(`${name}: dialog viewBox ${svg.getAttribute('viewBox')} not the scene's ${p.scene.vb}`);
+            const own = minOf(p.scene.draw(p.lastT ?? 0.55, { ...p.state, _narrow: false })), drawn = minOf(svg.innerHTML);
+            if (Math.abs(drawn - own) > 1e-6) out.problems.push(`${name}: dialog's smallest label ${drawn} units, the scene's own ${own} (a floored copy)`);
+            const px = [...svg.querySelectorAll('text')].map(t => (+t.getAttribute('font-size')) * t.getScreenCTM().a);
+            const lo = Math.min(...px); if (!(lo >= MIN - 0.01)) out.problems.push(`${name}: smallest label ${lo.toFixed(2)} px`);
+            d.querySelector('[data-zoom-close]').click(); await new Promise(res => setTimeout(res, 80));
+          }
+          return out;
+        });
+        const same = r.want.length === r.shown.length && r.want.every(n => r.shown.includes(n));
+        ok('A17', same && !r.problems.length && (!phone || r.shown.length > 0), `${w}px Enlarge on [${r.shown.join(', ')}], restated [${r.want.join(', ')}]${r.problems.length ? '; ' + r.problems.slice(0, 4).join(' | ') : phone ? '; every dialog on the whole viewBox, labels ≥ 10 px' : ''}`);
+      }
       await page.close();
     }
     // ---------- A5: reduced motion ----------
@@ -375,6 +410,8 @@ const MUTANTS = [
   { id: 'metal-tcr-flipped', breaks: ['A12'], edits: [['smart-textiles-atoms-physics.js', 'metal: T => Math.max(0.02, 1 + TCR_COPPER * (T - 293)),', 'metal: T => Math.max(0.02, 1 - TCR_COPPER * (T - 293)),']] },
   { id: 'insulator-gets-electrons', breaks: ['A10'], edits: [['smart-textiles-atoms-scenes.js', "    if (kind === 'semiconductor') {\n      const u = fr(t)", "    if (true) {\n      const u = fr(t)"]] },
   { id: 'hidden-cells-shown', breaks: ['A15'], edits: [['smart-textiles-atoms.css', '.sa-cell[hidden], .sa-ghead[hidden], .sa-gap[hidden], .sa-flabel[hidden] { display: none; }', '']] },
+  { id: 'enlarge-judges-the-floored-labels', breaks: ['A17'], edits: [['smart-textiles-atoms.js', 'enlarge(players, { raw: true });', 'enlarge(players);']] },
+  { id: 'enlarge-dialog-shows-the-floored-copy', breaks: ['A17'], edits: [['smart-textiles-zoom.js', "    if (raw) { big.setAttribute('viewBox', p.scene.vb); big.removeAttribute('data-narrow'); big.innerHTML = sceneMarkup(p); }\n", ''], ['smart-textiles-zoom.js', 'p.mirrorRaw = raw; zoom.showModal();', 'p.mirrorRaw = false; zoom.showModal();']] },
   { id: 'why-anchor-broken', breaks: ['A16'], edits: [['smart-textiles.html', 'href="smart-textiles-atoms.html#textiles">Why? Part 00 &middot; 07: electrons', 'href="smart-textiles-atoms.html#static">Why? Part 00 &middot; 07: electrons']] },
 ];
 

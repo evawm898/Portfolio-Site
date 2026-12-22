@@ -770,7 +770,7 @@ function clockText(c) {
 
 /* Shape: each unit's ink as one ordered point set (strokes in drawn order, the
    points shared out by length), centred and scaled to unit RMS radius. */
-function shapePoints(unit, n) {
+export function shapePoints(unit, n) {
   const strokes = unit.strokes.filter((s) => s.len > 0 || s.uv.length);
   const L = strokes.reduce((a, s) => a + s.len, 0) || 1;
   const pts = [];

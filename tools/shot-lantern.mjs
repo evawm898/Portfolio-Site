@@ -100,6 +100,10 @@ save('clamp.png', await shotOf('.ln-panel'), 'an infeasible target (slender 0.38
 // The Lit cells come LAST in this session, after Build, the grid and the clamp cell: once the Lit view has rendered,
 // every later frame on the runner's software GL costs 55-120 s and a screenshot after it hangs past its budget whatever
 // view is showing (runs 39777729024, 39780364382, 39789531435, 39795357136). Nothing after them touches the canvas.
+// Every Playwright wait from here on gets the lit budget, not only the screenshot: shotOf's locator.evaluate and
+// boundingBox (and the #secLit locator calls) wait on the same slow frames and timed out at the 30 s default after
+// lit.png (runs 49625324462, 50722231901).
+page.setDefaultTimeout(LIT_SHOT_MS);
 await T((snap) => window.__lantern.setState(snap), before); await T(() => window.__lantern.set('backing', true));
 await T(() => window.__lantern.view('lit')); await T(() => window.__lantern.fold.fit()); await page.waitForTimeout(800);
 save('lit.png', await shotOf('.ln-preview', LIT_SHOT_MS), 'the Lit view, the page\'s opening view: a warm LED inside the star, the paper glowing, the cuts bright, the pattern thrown onto the wall and floor behind (the backing\'s tissue tinting the glow)');

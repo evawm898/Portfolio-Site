@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // verify-page.mjs — the Smart Textiles field note (/smart-textiles.html) in a real browser, at 1280 and 390.
-//   NODE_PATH=/opt/node22/lib/node_modules node tools/smart-textiles/verify-page.mjs [--negative-control]
+//   NODE_PATH=/opt/node22/lib/node_modules node tools/smart-textiles/verify-page.mjs [--negative-control [--mutant=7,8,…]]  (legs by number; every anchor is checked first)
 // Per width:
 //   S1  every [data-st] host has a scene, and the page has the expected number of them
 //   S2  NOTHING IS STATIC (Eva's ruling): each scene, scrolled to, draws different markup 400 ms apart, and
@@ -183,21 +183,28 @@ if (process.argv.includes('--negative-control')) {
     ['the capacitance formula loses εᵣ in a drawing', { 'smart-textiles-sense.js': ["'C = ε₀εᵣA / d'", "'C = εA / d'"] }, 'S9'],
     ['the antenna caption goes back to the felt thickness', { 'smart-textiles-act.js': ["['Frequency: patch length and', 'the felt’s permittivity (εᵣ).',", "['Its frequency is set by the', 'patch size and felt thickness.',"] }, 'S9'],
     ['the heater copy goes back to "in proportion to its resistance"', { 'smart-textiles.html': ['Current through a resistive yarn turns into heat: P = I&sup2;R.', 'Current through a resistive yarn turns into heat, in proportion to its resistance and the square of the current.'] }, 'S9'],
-    ['the Enlarge button is never shown', { 'smart-textiles.js': ['const fit = () => { btn.hidden = !(minPx(p) < MIN_TEXT_PX); };', 'const fit = () => { btn.hidden = true; };'] }, 'S11'],
-    ['the enlarged view is drawn at the fitted size', { 'smart-textiles.js': ['k = MIN_TEXT_PX * 1.02 / minUnits(p);', 'k = p.svg.getBoundingClientRect().width / vw;'] }, 'S11'],
-    ['the enlarged view is titled by a cut caption', { 'smart-textiles.js': ["return (own || (prev?.classList.contains('st-sub') ? prev : null) || h2)?.textContent.trim() || 'Diagram';", "return p.host.querySelector('figcaption')?.textContent.trim().slice(0, 70) || 'Diagram';"] }, 'S11'],
+    ['the Enlarge button is never shown', { 'smart-textiles-zoom.js': ['const fit = () => { btn.hidden = !(minPx(p) < MIN_TEXT_PX); };', 'const fit = () => { btn.hidden = true; };'] }, 'S11'],
+    ['the enlarged view is drawn at the fitted size', { 'smart-textiles-zoom.js': ['k = MIN_TEXT_PX * 1.02 / minUnits(p);', 'k = p.svg.getBoundingClientRect().width / vw;'] }, 'S11'],
+    ['the enlarged view is titled by a cut caption', { 'smart-textiles-zoom.js': ["return (own || (prev?.classList.contains('st-sub') ? prev : null) || h2)?.textContent.trim() || 'Diagram';", "return p.host.querySelector('figcaption')?.textContent.trim().slice(0, 70) || 'Diagram';"] }, 'S11'],
     ['the enlarged view does not pan', { 'smart-textiles.css': ['.st-zoom__body { overflow: auto;', '.st-zoom__body { overflow: hidden;'] }, 'S11'],
-    ['the enlarged view is a still copy', { 'smart-textiles-core.js': ['        if (p.mirror) p.mirror.innerHTML = svg.innerHTML;\n', ''] }, 'S11'],
+    ['the enlarged view is a still copy', { 'smart-textiles-core.js': ['        if (p.mirror) p.mirror.innerHTML = p.mirrorRaw ? own : svg.innerHTML;   // mirrorRaw: smart-textiles-zoom.js\'s raw mode\n', ''] }, 'S11'],
     ['the toggles lose their touch size', { 'smart-textiles.css': ['  .st-btn { min-height: 44px; padding-top: 0.5rem; padding-bottom: 0.5rem; }\n', ''] }, 'S10'],
   ];
-  for (const [name, patch, want] of legs) {
+  // every anchor, before any leg runs: a refactor that moves a line disarms a leg, and the serve-time throw
+  // crashed the run instead of saying which (the Enlarge code moved into smart-textiles-zoom.js)
+  const stale = legs.flatMap(([name, patch]) => Object.entries(patch).filter(([f, [from]]) => fs.readFileSync(path.join(REPO, f), 'utf8').split(from).length - 1 !== 1).map(([f]) => `${name} (${f})`));
+  if (stale.length) { console.log('FAIL anchors that do not match exactly once: ' + stale.join(' | ')); process.exit(1); }
+  const pick = (process.argv.find(a => a.startsWith('--mutant=')) || '').slice(9).split(',').filter(Boolean).map(Number);
+  const run_legs = pick.length ? legs.filter((_, i) => pick.includes(i + 1)) : legs;
+  for (const [name, patch, want] of run_legs) {
     const { fails } = await run(patch, true);
     const hit = fails.has(want);
     console.log((hit ? 'ok   ' : 'MISS ') + `negative control — ${name}: ${want} ${hit ? 'fired' : 'stayed green'} (failed: ${[...fails].join(' ') || 'nothing'})`);
     if (hit) good++;
   }
-  console.log(good === legs.length ? `NEGATIVE CONTROL PASS (${good}/${legs.length})` : `NEGATIVE CONTROL FAIL (${good}/${legs.length})`);
-  process.exit(good === legs.length ? 0 : 1);
+  const n = run_legs.length, tag = pick.length ? ` — legs ${pick.join(', ')} of ${legs.length} only` : '';
+  console.log(good === n ? `NEGATIVE CONTROL PASS (${good}/${n})${tag}` : `NEGATIVE CONTROL FAIL (${good}/${n})${tag}`);
+  process.exit(good === n ? 0 : 1);
 } else {
   const { bad } = await run();
   console.log(bad ? `FAIL: ${bad} check(s)` : 'PASS');

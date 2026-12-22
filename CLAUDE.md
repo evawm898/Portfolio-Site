@@ -2,20 +2,39 @@
 
 Guidance for Claude Code sessions working in this repository.
 
-## Git + Netlify Workflow
+## Git + hosting workflow (production: Cloudflare Pages · previews: Netlify)
 
+- **Hosting (read `docs/cloudflare-move.md`).** Production is **Cloudflare Pages (free plan), built from `main` only** (preview
+  builds are off there). **Netlify keeps building the pull-request Deploy Previews.** Both hosts serve the same files from the
+  same `main`, so nothing may be written for one host only:
+  - Headers and redirects are in `_headers` / `_redirects` (both hosts read them) and in `netlify.toml` (Netlify). The three
+    are held equal by `node tools/cloudflare/verify-parity.mjs`; **a new redirect or header goes in all of them**. A rewrite
+    to a function is Netlify-only and lives in `netlify.toml` alone.
+  - The gallery endpoint is **`/api/designs` on both hosts**: a Pages Function on Workers KV (`functions/api/designs.js`,
+    binding `FLOWER_DESIGNS`) in production; on Netlify `netlify.toml` rewrites it to `netlify/functions/designs.mjs`. **Every
+    rule is in `api-lib/designs-core.mjs`; an adapter adds none.** Pages code may not use `Buffer`, `process` or any Node
+    global (no Node-compat flag is set). `node tools/cloudflare/verify-designs.mjs` drives both adapters through one script.
+  - **No tracked file may pass 25 MiB** (Cloudflare Pages refuses the deploy); the gate warns at 22 and fails at 24. The
+    largest, `tools/bloom-harness.mjs`, was 23.38 MiB on Dec 21 and grows every bloom session: split it before it fails.
+  - A `404.html` must stay at the root (without one Cloudflare Pages answers every unknown path with the home page, status 200).
+  - Anything that must never be cached by the service worker under `/api/` stays in `sw.js`'s `NEVER_SAME_ORIGIN`.
+  - Cloudflare's dashboard settings (build command `exit 0`, output directory `/`, `SKIP_DEPENDENCY_INSTALL=1`, the KV binding, the
+    domain) are Eva's, set by hand from `docs/cloudflare-move.md`. **A session never changes DNS, Netlify settings or any hosting
+    account**, and never asks for an API token in chat.
+  - **Until Eva has done the last step of that document (the nameservers at Namecheap), `eva-maskalenko.com` is still served by
+    Netlify.** Say which host a URL you quote is on.
 - `main` is the stable production branch.
 - Never develop directly on `main`.
 - Before beginning new work, fetch the latest `main` and create/use a dedicated feature branch.
 - Each project or experiment should remain isolated on its own feature branch.
-- Open pull requests targeting `main` so Netlify can generate Deploy Previews.
+- Open pull requests targeting `main` so Netlify can generate Deploy Previews (Cloudflare does not build PRs).
 - Do not merge any PR unless explicitly instructed to merge it.
 - **Standing exception (Eva, Oct 1):** a PR that touches ONLY README/docs files may be self-merged after green CI without asking, whatever the outcome of the work it records (gate failed, acceptance failed, or passed).
 - Do not push experimental work directly to `main`.
-- Do not manually publish or trigger a production deployment unless explicitly requested.
+- Do not manually publish or trigger a production deployment unless explicitly requested. Merging to `main` IS the production deploy on Cloudflare Pages (automatic).
 - During iteration, changes are reviewed through the Netlify Deploy Preview associated with the PR.
 - When a page has a dedicated route such as `/flower.html` or `/textile-gauge-reader.html`, provide the exact Deploy Preview page URL when possible.
-- Production publishing may be locked in Netlify while work is being reviewed.
+- Production publishing may be locked in Netlify while work is being reviewed (that applies to Netlify's own production site; Cloudflare Pages deploys every push to `main`).
 - If multiple finished feature branches are intended for one portfolio update, do not independently merge them to `main` — check first. A combined release branch / release PR may be wanted so the entire site updates in one production deployment.
 - Never delete old branches without explicit approval.
 - **Some squash-merge messages on `main` are WRONG and CANNOT be corrected** (#302 item 26). A commit
@@ -13008,6 +13027,35 @@ cross-sections, plain / twill / satin each beside its draft). Read `docs/textile
   textile-101.html` (1280 and 390). Shots and recordings: `node tools/textile-101-proto/shoot.mjs <dir> [--video]`.
   Not in CI.
 
+## `/smart-textiles-bench` — The Bench, a game for No. 09 (pointer only)
+
+Hidden page (`smart-textiles-bench.html`, `.css`, `.js`, `-physics.js`, `-targets.js`, `-rig.js`, `-missions.js`, `-scenes.js`;
+`noindex`, unlinked by ruling; the study page is untouched). Read `docs/smart-textiles-bench-design.md` before touching it:
+missions, every formula, every number with its source (`docs/smart-textiles-bench-sources.md`) and the "Eva to verify" lists.
+Phase 1 (Dec 18, ruled Dec 19: name, unlinked, probe colours and the eight numbers all stand) built the virtual multimeter and
+Mission 01, the heated glove panel. Phase 2 (Dec 21) builds missions 02–06 (find the break, a stretch sensor, electrodes on a
+sweaty arm, thirty washes, an LED in thread), the "Ohms to megohms" rounds and the spaced-return twists; ruled Dec 21: its
+numbers (§8.2) and decisions (§9.2) all stand as built.
+- `smart-textiles-bench-physics.js` is pure and the one owner of the solver and the meter: a nodal solver (one 0 V reference
+  per connected piece — a ground leak skewed MΩ readings and faked voltages on floating nodes), the meter put INTO the
+  circuit per mode (10 MΩ, 1.8 Ω mA shunt, 0.02 Ω 10 A jack whatever the dial says, a constant test current on Ω), the heater
+  (R = Ω/m·L/N², the bank, the thermal balance), and the Leitner scheduler counted in missions.
+- `smart-textiles-bench-missions.js` is pure and owns missions 02–06's models, the twists (`twistFor`) and the magnitude
+  rounds; `smart-textiles-bench-scenes.js` owns the five mission benches (pads, surfaces, circuits, a scene's own
+  `explain()`). The controller's `DESIGNS` table gives every design mission one shape (choices, cost, run, prediction,
+  habit). Missions open in order: passed, or three tries at the one before.
+- **A probe node name must never collide with a bench node name**: the meter's probes are `PR` / `PB`, and a sleeve pad
+  called `PB` was silently the black probe (B14 found it).
+- **A probe grabs by its body**: with the tips close one probe's body covers the other's handle, so pointerdown picks the
+  probe whose body passes nearest the pointer (W11 found the wrong probe being picked up).
+- Every passing glove build needs fleece outward, by design ("heat flows both ways"); every passing stretch build is carbon
+  interlock, resting on its MODEL 9 % hysteresis; every passing electrode build needs compression. Explanations come after
+  the act (`explain()`); every reading gets a scale line (`scaleLine()`).
+- Gate: `NODE_PATH=/opt/node22/lib/node_modules node tools/smart-textiles/verify-bench.mjs` (B1–B16 Node, physics restated;
+  W1–W19 real drags at 1280/390; `--negative-control` 18 mutants, each a full run, so batch them with `--mutant=a,b`;
+  scroll with `behavior: 'instant'`, the site scrolls smoothly). Sheet: `node tools/smart-textiles/shoot-bench.mjs <png>`.
+  Not in CI.
+
 ## `/hanabi` — the Hanabi deck designer (pointer only)
 
 Hidden page (`hanabi.html`, `hanabi.css`, `hanabi.js`, `hanabi/*.js`; `noindex`, unlinked). Read
@@ -13092,6 +13140,16 @@ pen reports (`getCoalescedEvents()` on every pointermove; `getPredictedEvents()`
 raw polyline — `moveTo` the first sample, `lineTo` every other, round join and cap, ONE constant width (the pen's
 0.5 mm, never pressure or speed). No curve, no simplification, no snapping. Pen only; touch is ignored (palm
 rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before touching capture or rendering.
+- **NAVIGATION (Dec 19; read `docs/hand-navigation.md` before touching `route()`, `renderHome`, `hand-nav.js`, a `data-up`
+  link or `chooserProgress`).** Home (`#/`) is today's practice (next drill, streak against the target, ONE start
+  button) and then every other route in four labelled groups (practice, review, decisions, technical); the lessons
+  list is `#/lessons`. Every back link is an UP link (`data-up`) to its parent: `hand-nav.js` keeps the document's
+  history entries as a stack (index in `history.state`, hashes in sessionStorage) and goes BACK when the parent is an
+  earlier entry, REPLACES otherwise; code moves after an action (scoring → review, saving, the selects) replace
+  (`goTo(…, { replace: true })`), never `location.hash =`. The chooser shows `chooserProgress()` (n of 26 per case,
+  the next undecided letter one tap away) on home and at its top, and opened bare resumes there. /hand installs as its
+  OWN app: `hand.webmanifest` (start_url / scope `/hand`, name Hand), held by `OWN_APP` in `tools/pwa/apply-head.mjs`.
+  A new route needs a menu entry or a parent's link, an up link, and P34's route list. Gate S34 / P34.
 - **Scoring is self-consistency, no target** (`hand-score.js`, pure, runs in Node): slant spread, x-height spread,
   baseline drift, shape scatter (order-invariant mean pairwise distance, ±15° rotation), spacing rhythm (multi-letter
   only), construction consistency; one `exp` curve maps each to 0–100 with its "good" value at 80. Analysis resamples a
@@ -13281,6 +13339,9 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   - Diagonal letters (v w x y z k; capitals A K M N V W X Y Z) report slant flagged LOW CONFIDENCE. They are kept out of
     the overall slant and the "leans" test.
   - Every stroke is assigned its row on its own, by its CENTRE (`rowOf`, the one owner).
+  - **[Dec 19] The zero is where each letter SITS, not the ruled line** (`docs/hand-xheight-reconciliation.md`): her
+    independent 0.89 is the same per-instance letter top read from the ruled line (0.924 here; she floats 0.09 above it,
+    0.815 from where it sits). The catalogue and the chooser print both, labelled; only the first is fitted. Gate S33.
   - A BOTTOM anchor was asked for and NOT adopted: on the page's 3.6-x-height rows it moves a 2-x-height descender
     stroke to the row below, and the y then reads 4.6 tall with no descent (S29, mutant `rows-anchored-at-the-bottom`).
   - The report audits rows instead: the strokes the two anchors disagree on, and the letters not sitting on their own
@@ -13304,6 +13365,29 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   the line), a break and a seam only where the way of measuring changed. Score charts follow, per version, unchanged.
   Construction has no raw measurement (a count of builds): scores only. S15 / P21 / P27, four mutants. The pass mark
   stays 60 (Eva: set it later from the v4 distribution).
+- **THE TARGET HAND (Dec 18, Phase B; read `docs/hand-target-hand.md` before touching `hand-variants.js`,
+  `hand-choose.js`, `#/variants`, `#/choose` or `hand-target-hand.json`).** Eva picks what each letter SHOULD look like.
+  - **Variant capture (`#/variants`).** Per letter, lowercase then capitals: A "write your a", B "a different way you
+    sometimes write a", optionally C, 6 reps each. Each is a specimen with `set: 'variants'` and `variant`. "Only one
+    form" / "no third form" go in `settings.variantForms`. The queue is the first unfinished letter, so it resumes.
+  - **Kept out of the catalogue's natural pool** (`recordsOf` marks `variant`; counted apart like the bake-off): a form
+    written on request is not evidence of how often she writes it.
+  - **The chooser (`#/choose`).** Each variant's own reps and their median, and that median regularised onto her
+    system: scaled to the class top, then sheared. **The shear is computed after the scale** (`tan s / k`).
+    **Capitals get their own slant (Eva, Dec 19)**: `slant` is the lowercase stem letters', `capSlant` the capitals'
+    (falling back to the lowercase, told); `slantTarget()` is the one owner.
+  - What each variant gets measured on:
+    - fit, in her own letter-to-letter spread (diagonals leave slant out);
+    - L7 distinguishability within one case, the nearest letter named;
+    - scatter, and its slope against speed (6 reps minimum);
+    - exit and entry;
+    - lifts and reversals.
+  - **Ranked 8/4/2/1, economy breaking ties, NEVER preselected.** The page has no default pick.
+  - **The spec.** Picks go in `settings.targetPicks`. The download merges them into the repo's `hand-target-hand.json`,
+    keeping each replaced pick in history and bumping the revision only on change. Nothing reads it yet.
+  - **Coverage bars.** Under 6 reps is too thin; 12 reps over 2 sessions is judgeable. These are placements, Eva's to
+    rule.
+  - Gate: S30–S32 / P33, fourteen mutants.
 ## `/knitting-machines` — Field Notes No. 10, "Needle by Needle" (pointer only)
 
 How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`, `knitting-machines.js` for sections
@@ -13839,9 +13923,10 @@ argument) it imports, never copies.
 
 ## Home-screen app (PWA) — pointer only
 
-`manifest.webmanifest`, `icons/` (the "EM" monogram outlined from Fraunces, `tools/pwa/make-icons.mjs`), `sw.js`, `pwa.js` and
+`manifest.webmanifest`, the root icon set (`favicon.svg` is the master — the pinned butterfly mark; `favicon.ico`,
+`apple-touch-icon.png`, `icon-192/512.png`, `icon-maskable-512.png` are rendered from it by `tools/pwa/make-icons.mjs`), `sw.js`, `pwa.js` and
 `offline.html`. Read `docs/pwa-plan.md` (decisions, what is and is not covered) before touching any of it.
-- **Every deployed page's head carries the tags, and `node tools/pwa/apply-head.mjs` owns them** (apply / `--dry-run` / `--check`;
+- **Every deployed page's head carries the tags, the three icon links included (`/favicon.ico`, `/favicon.svg`, `/apple-touch-icon.png`; every other icon link is removed), and `node tools/pwa/apply-head.mjs` owns them** (apply / `--dry-run` / `--check`;
   idempotent; the deployed list is `NOT_DEPLOYED` from `verify-site-palette.mjs`, inverted). A NEW page needs a run of it.
   `zh/*` are generated: apply to the English page, then `node tools/i18n/build.mjs --build`.
 - **The service worker registers on `eva-maskalenko.com` / `www.` only** (`pwa.js`), never on deploy previews or localhost, so the
@@ -13851,3 +13936,12 @@ argument) it imports, never copies.
 - **Safe areas are additive** (`calc(18px + env(safe-area-inset-top))`), so a desktop browser, where the insets are 0, resolves to the old
   value; a new fixed panel or bar needs the same. `tools/pwa/shoot.mjs` photographs it with the clock/home-indicator bands drawn on.
 - Colours and type are DESIGN.md's (ground `#060707`, Fraunces + IBM Plex Mono); Playfair Display and Space Mono are retired there.
+- **`/hand` is its own app** (`hand.webmanifest`, start_url and scope `/hand`, title Hand): `OWN_APP` in `tools/pwa/apply-head.mjs` is the one
+  table of pages with their own manifest; `--check` and verify-pwa (A10–A13) hold it.
+- **OFFLINE PRE-CACHE: `/offline-manifest.json` is GENERATED and CI fails when it is stale** (`offline-manifest.yml`, no path filter;
+  read `docs/offline-precache-plan.md`). **After changing ANY deployed file (a page, its CSS/JS, an image it loads) run
+  `node tools/pwa/build-offline-manifest.mjs` and commit `offline-manifest.json` (and `tools/pwa/cdn-cache.json` if it moved).** A merge
+  conflict in it is resolved the same way: re-run, never hand-edit. `core` (front door, < 1.5 MB) is precached on install; `full` (every
+  other deployed page and what it loads, video excluded) is saved by the footer's "Save site for offline" into `em-offline-<version>`,
+  refreshed by hash. A reference built at runtime (`'dir/' + x`) is invisible to the scan unless it is a template `dir/${x}.ext`;
+  `node tools/pwa/verify-offline.mjs` opens every page with the network down and names any request that failed.

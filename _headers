@@ -1,0 +1,25 @@
+# Response headers for Cloudflare Pages. Netlify reads this file too, alongside netlify.toml. See
+# tools/cloudflare/verify-parity.mjs, which holds this file equal to netlify.toml.
+#
+# ONE DELIBERATE GAP: netlify.toml also sets Content-Type on the two manifests and on /sw.js. It is left out here.
+# Netlify's documentation does not say what it does when the same header is set in both _headers and netlify.toml
+# (concatenate, or let one win), and a doubled Content-Type would be an invalid value on the service worker. Cloudflare
+# serves .webmanifest and .js with the right type by itself (checked in docs/cloudflare-move.md); only the charset
+# parameter is lost, and a script and a manifest are read as UTF-8 regardless. Cache-Control is safe to repeat: the two
+# files hold identical values, so any way of merging them reads the same.
+#
+# Home-screen app (PWA). The manifest needs its own media type; the service worker and its registration snippet must
+# always be revalidated so a deploy reaches an installed copy at the next launch (the worker's own CACHE_VERSION then
+# retires old caches). See docs/pwa-plan.md.
+/manifest.webmanifest
+  Cache-Control: public, max-age=0, must-revalidate
+
+# /hand installs as its own app (docs/hand-navigation.md): its own manifest, same media type.
+/hand.webmanifest
+  Cache-Control: public, max-age=0, must-revalidate
+
+/sw.js
+  Cache-Control: no-cache
+
+/pwa.js
+  Cache-Control: no-cache

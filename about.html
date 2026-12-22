@@ -11,29 +11,53 @@
 <meta name="theme-color" content="#060707">
 <title>About — Eva Maskalenko</title>
 <meta name="description" content="About Eva Maskalenko — wearable tech and materials designer.">
-<link rel="icon" type="image/svg+xml" href="favicon.svg">
-<link rel="alternate icon" href="favicon.ico">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="about.css">
 <script src="/pwa.js" defer></script>
 </head>
 <body id="top">
 
 <nav class="site-nav">
   <a href="index.html" class="site-nav__link">Work</a>
-  <a href="about.html" class="site-nav__link is-active">About</a>
   <a href="field-notes.html" class="site-nav__link">Field Notes</a>
+  <a href="workshop.html" class="site-nav__link">Workshop</a>
+  <a href="about.html" class="site-nav__link is-active">About</a>
 </nav>
 
-<header class="hero">
+<header class="hero hero--short">
   <div class="hero__index">EM / 002</div>
   <h1 class="hero__name">About</h1>
-  <p class="hero__statement">More soon.</p>
 </header>
+
+<main class="about">
+  <section class="about__section about__intro" aria-label="Bio">
+    <img class="about__portrait" id="portrait" src="assets/about/eva-maskalenko-headshot-800.webp" width="800" height="800" alt="Eva Maskalenko, black-and-white portrait">
+    <div class="about__bio">
+      <p>I grew up between Santa Fe, New Mexico and New Hampshire, came to Boston at eighteen for fashion design, and got into wearable tech through costume design rather than engineering. Since then I've worked on smart textiles and sensor integration at Flex in Boston and Austin, on gloves at Meta Reality Labs in Seattle, and now on materials at WHOOP.</p>
+      <p>At home, most of my time goes to my three black cats and whatever I'm making that week. Lately that's chess sets, cat portraits, and the tools on this site. The through line, at work and at home, is pairing technology with art until the result is better than either half.</p>
+    </div>
+  </section>
+
+  <section class="about__section" aria-labelledby="path-heading">
+    <h2 id="path-heading" class="about__label">Path</h2>
+    <ul class="about__path">
+      <li><span>Fashion design</span><span class="dot">&mdash;</span><span>Boston</span></li>
+      <li><span>Flex, innovation team</span><span class="dot">&mdash;</span><span>Boston &amp; Austin</span></li>
+      <li><span>Meta Reality Labs</span><span class="dot">&mdash;</span><span>Seattle</span></li>
+      <li><span>WHOOP, Senior Materials Manager</span><span class="dot">&mdash;</span><span>Boston</span></li>
+    </ul>
+  </section>
+
+<!-- about:galleries — written by tools/build-about.mjs from assets/about/objects/ and assets/about/paintings/; empty when they hold no images -->
+<!-- /about:galleries -->
+</main>
 
 <footer class="footer">
   <div class="footer__rule"></div>
@@ -56,5 +80,6 @@
 <a href="#top" class="back-to-top"><span class="back-to-top__arrow">&uarr;</span>Top</a>
 
 <script src="site-resize.js" defer></script>
+<script src="about.js" defer></script>
 </body>
 </html>

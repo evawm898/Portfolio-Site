@@ -13,6 +13,9 @@ import {
 } from './smart-textiles-core.js';
 import { STACKS, CONTACT } from './smart-textiles-study-data.js';
 import { JERSEY_REST, weftCourse } from './textile-knit-loops.js';
+// chapter 00 shows three of part 00's figures, imported whole (one owner): three bonds, resistance against
+// temperature, and the band-gap lab, whose challenges read the same physics (smart-textiles-atoms-physics.js)
+import { ATOM_SCENES } from './smart-textiles-atoms-scenes.js';
 
 // bigger type than the note: this page is read closely and on phones
 const T = (x, y, s, o = {}) => txt(x, y, s, { size: 10, ...o });
@@ -1041,6 +1044,7 @@ serpentine.narrow = { panels: [[22, 8, 482, 264]], readout: [[505, 10, 215, 250]
 const stackScene = makeStackScene(STACKS);
 stackScene.narrow = { panels: [[20, 20, 440, 300]], readout: [[455, 30, 265, 215], [430, 285, 290, 35]] };
 export const STUDY_SCENES = {
+  bonds: ATOM_SCENES.bonds, rt: ATOM_SCENES.rt, band: ATOM_SCENES.band,
   circuit, marbles, ohm, yarnR, lanes, contacts, heater, ladder, galvanic, tcr, migration,
   roadcanyon, divider, bucket, selfmutual, water, crossing, stack: stackScene,
   curves, poisson, gauge, serpentine, capstretch,

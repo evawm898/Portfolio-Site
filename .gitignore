@@ -62,3 +62,7 @@ tools/.bone2-mutant-*
 
 # the /hand gate negative control writes its mutated modules here while it runs
 .hand-mutant-*/
+
+# Cloudflare move: make-seed.mjs writes the KV import here, and with --claim-token-env it holds an owner token.
+tools/cloudflare/out/
+.wrangler/

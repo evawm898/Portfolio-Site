@@ -12,9 +12,9 @@
 <title>Flower Bloom Generator — Eva Maskalenko</title>
 <meta name="description" content="Parametric 3D flower-bloom generator — petals on a phyllotactic spiral, each veined like a skeletonized leaf, rendered live in the browser.">
 <meta name="robots" content="noindex, nofollow">
-<link rel="icon" type="image/svg+xml" href="favicon.svg">
-<link rel="alternate icon" href="favicon.ico">
-<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -1694,7 +1694,7 @@ try { if (localStorage.getItem('flowerPanelCollapsed') === '1') document.documen
         <div id="exportSizeInfo" class="fl-fit" hidden></div>
 
         <div class="fl-make__actions">
-          <button id="saveDesign" class="fl-btn" type="button" title="Save this design to the shared gallery">Save&hellip;</button>
+          <button id="saveDesign" class="fl-btn" type="button" title="Save this design to the shared gallery" data-needs-net="Needs connection">Save&hellip;</button>
           <button id="shareLink" class="fl-btn" type="button" title="Copy a link that encodes this whole design">Share link</button>
           <button id="exportStl" class="fl-btn fl-btn--primary" type="button" title="Download a 3D-printable STL, scaled to millimetres">Get STL &darr;</button>
         </div>

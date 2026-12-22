@@ -1,6 +1,6 @@
 /* Saved Flower Designs gallery.
  *
- * Lists every shared save from the Netlify Function and shows each as a LIVE,
+ * Lists every shared save from the shared gallery endpoint (/api/designs) and shows each as a LIVE,
  * rotating 3D preview. The generator is a single monolithic page tightly coupled
  * to its own DOM/scene, so rather than refactor a reusable geometry core (a large,
  * print-safety-sensitive change), each preview embeds the real generator as a
@@ -14,7 +14,7 @@
  *     freed slot is handed to the next visible card.
  *   - Preview iframes render at lower detail + pixelRatio 1 (see PREVIEW in flower.js).
  */
-const ENDPOINT = '/.netlify/functions/designs';
+const ENDPOINT = '/api/designs';
 const MAX_LIVE = 6;                 // simultaneous live previews cap
 
 const gallery = document.getElementById('gallery');
@@ -186,7 +186,9 @@ async function load() {
     const data = await res.json();
     designs = Array.isArray(data.designs) ? data.designs : [];
   } catch {
-    statusEl.textContent = 'Could not load saved designs. The gallery service may be unavailable.';
+    statusEl.textContent = navigator.onLine === false
+      ? 'Needs connection — saved designs live on the server. Reconnect to browse them.'
+      : 'Could not load saved designs. The gallery service may be unavailable.';
     return;
   }
   designs.sort((a, b) => (b.ts || 0) - (a.ts || 0));   // newest first

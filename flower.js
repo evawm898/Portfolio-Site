@@ -4340,10 +4340,11 @@ placeholderControls.forEach(({ id, fmt }) => {
 
 /* ===================================================================
    7c. SHARED SAVED DESIGNS — save the current control-panel state to a public
-   gallery (Netlify Blobs via /.netlify/functions/designs), load one back, and
+   gallery (/api/designs: a Cloudflare Pages Function on Workers KV in production, the
+   same rules on a Netlify function for previews), load one back, and
    the preview handshake used by the gallery's live thumbnail iframes.
    =================================================================== */
-const DESIGNS_ENDPOINT = '/.netlify/functions/designs';
+const DESIGNS_ENDPOINT = '/api/designs';
 
 // Per-device owner token: the only secret that authorizes deleting this device's
 // own saves. Random, persisted in localStorage.
