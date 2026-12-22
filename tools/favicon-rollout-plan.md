@@ -27,7 +27,12 @@ Branch: `claude/beautiful-shannon-cqlpyo`. Base: `main` at `c313643`.
 - [x] 4. manifests -> root icons; sw.js CACHE_VERSION bump + FALLBACK_CORE paths
 - [x] 5. verify-pwa updated; old icons deleted; offline-manifest rebuilt; docs/CLAUDE.md pointers updated
 - [x] 6. checks: apply-head --check, verify-pwa, verify-offline, build-offline-manifest --check, site-palette, head-only diff
-- [x] 7. PR #665; CI green on f77c315 (74 checks); preview is behind Netlify login, so the 200s and tab checks ran on a local server and are re-run on production after the merge; merged main (#666) in, offline manifest regenerated
+- [x] 7. PR #665 squash-merged as `c7ce1be398dac93f2e7b693dedbc5b4736b5a115` (Dec 21). Main (#666) merged in first, offline
+  manifest regenerated; all 74 checks green on the final head f4407ff (72 passed, 2 neutral). One bloom-connectedness
+  shard failed before running any rows (the runner's apt got a 403 from packages.microsoft.com), was re-run once and passed.
+  The preview is behind Netlify's login, so the 200s and tab checks ran on a local server.
+- [ ] 8. Production: publishing is locked in Netlify (production still serves a build from before #649), so the icons are not
+  live yet. Eva publishes it herself; nothing is left for a session.
 
 ## Log
 - resvg-js 2.6.2 from a scratch dir. Maskable: the mark's farthest point is 44.40 units from the centre of the outer
