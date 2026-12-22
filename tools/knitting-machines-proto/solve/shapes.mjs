@@ -46,4 +46,5 @@ export function sdBedF(y, z) {
   }
   return d - VERGE;
 }
-export const sdBedB = (y, z) => sdBedF(y, -GAP - z);
+// any other bed is the same shape, stood somewhere else
+export const sdBed = (b, y, z) => { const Y = y - b.y, Z = z - b.z, u = Y * b.u[0] + Z * b.u[1], n = Y * b.n[0] + Z * b.n[1]; return sdBedF((u + n) * S45, (n - u) * S45); };

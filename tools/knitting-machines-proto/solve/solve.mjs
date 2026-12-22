@@ -1,7 +1,7 @@
 // quasi-static yarn: nodes on polylines, unstretchable once locked, taut while being fed, pushed out
 // of the steel and out of each other. Everything in mm.
-import { P, R, GAP, S45, N } from './rig.mjs';
-import { sdNeedle, sdBedF, sdBedB, sdHook, sdStem, sdLatch, sdRivet } from './shapes.mjs';
+import { P, R, S45, N, BEDS } from './rig.mjs';
+import { sdNeedle, sdBed, sdHook, sdStem, sdLatch, sdRivet } from './shapes.mjs';
 export const H0 = 0.45;                         // node spacing
 export class Strand {
   constructor(id, pts, opt = {}) {
@@ -39,7 +39,7 @@ Strand.prototype.even = function () {
 };
 const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
 export class World {
-  constructor({ dYY = 0.88, dYS = 0.52, bed = 'F' } = {}) { this.dYY = dYY; this.dYS = dYS; this.bed = bed; this.strands = []; this.needles = []; this.eyelets = []; this.rho = +(process.env.RHO || 1.05); this.more = 60; this.tol = 0.012; this.extra = 0; this.kB = 0.35; this.kT = 0.5; this.vmax = 0.14; }
+  constructor({ dYY = 0.88, dYS = 0.52, bed = 'F' } = {}) { this.dYY = dYY; this.dYS = dYS; this.bed = bed; this.beds = bed === 'none' ? [] : [...bed].map(k => BEDS[k]); this.strands = []; this.needles = []; this.eyelets = []; this.rho = +(process.env.RHO || 1.05); this.more = 60; this.tol = 0.012; this.extra = 0; this.kB = 0.35; this.kT = 0.5; this.vmax = 0.14; }
   gather() {
     let n = 0; for (const s of this.strands) n += s.n;
     this.N = n; const X = this.X = this.shared || new Float64Array(n * 3), W = this.W = new Float64Array(n); this.X0 = null;
@@ -98,12 +98,12 @@ export class World {
   // the distance from a scene point to the steel near it
   steel(x, y, z) {
     let d = 9; const lim = 1.6;
-    if (this.bed !== 'none') { d = Math.min(d, sdBedF(y, z)); if (this.bed === 'FB') d = Math.min(d, sdBedB(y, z)); }
+    for (const b of this.beds) d = Math.min(d, sdBed(b, y, z));
     for (const q of this.near(x)) {
       const dx = x - q.x, far = q.leaf ? 3.4 : lim; if (dx > far || dx < -far) continue;
-      let a, b; if (q.bed === 'F') { a = (y - z) * S45 - q.u; b = (y + z) * S45 - q.n; } else { const zz = -GAP - z; a = (y - zz) * S45 - q.u; b = (y + zz) * S45 - q.n; }
+      const B = BEDS[q.bed], Y = y - B.y, Z = z - B.z, a = Y * B.u[0] + Z * B.u[1] - q.u, b = Y * B.n[0] + Z * B.n[1] - q.n;
       if (a > 3 || b > 4.6 + (q.th != null ? 3.4 : 0) || b < -4) continue;
-      const e = sdNeedle(dx, a, b, q.th, q.leaf, q.bed === 'F' ? 1 : -1); if (e < d) d = e;
+      const e = sdNeedle(dx, a, b, q.th, q.leaf, B.side); if (e < d) d = e;
     }
     for (const q of this.eyelets) { const e = q(x, y, z); if (e < d) d = e; }
     return d;
@@ -190,6 +190,6 @@ export class World {
 // where it still touches: the worst yarn-steel and yarn-yarn spots, for looking into
 World.prototype.spots = function () {
   this.gather(); this.pairs(); this.steelList(); const { X, SA, SS, PR, SL, dYS, dYY } = this, out = [];
-  for (let k = 0; k < SL.length; k += 2) { const A = SL[k] * 3, m = SL[k + 1], p = [0, 1, 2].map(c => m ? (X[A + c] + X[A + 3 + c]) / 2 : X[A + c]), d = this.steel(...p); if (d < dYS - 0.015) { let q = 'bed'; for (const nd of this.near(p[0])) { const a = (p[1] - p[2]) * S45 - nd.u, b = (p[1] + p[2]) * S45, dx = p[0] - nd.x; for (const [n, f] of [['stem', () => sdStem(dx, a, b)], ['hook', () => sdHook(dx, a, b)], ['latch', () => sdLatch(dx, a, b, nd.th)], ['rivet', () => sdRivet(dx, a, b)]]) if (Math.abs(f() - d) < 1e-6) q = `${n} a ${a.toFixed(1)} b ${b.toFixed(1)} dx ${dx.toFixed(1)} u ${nd.u.toFixed(1)}`; } let s = 0; while (s < this.off.length - 1 && this.off[s + 1] <= SL[k]) s++; out.push(['steel', +(dYS - d).toFixed(3), this.strands[s].id, q]); } }
+  for (let k = 0; k < SL.length; k += 2) { const A = SL[k] * 3, m = SL[k + 1], p = [0, 1, 2].map(c => m ? (X[A + c] + X[A + 3 + c]) / 2 : X[A + c]), d = this.steel(...p); if (d < dYS - 0.015) { let q = 'bed'; for (const nd of this.near(p[0])) { const B = BEDS[nd.bed], Y = p[1] - B.y, Z = p[2] - B.z, a = Y * B.u[0] + Z * B.u[1] - nd.u, b = Y * B.n[0] + Z * B.n[1], dx = p[0] - nd.x; for (const [n, f] of [['stem', () => sdStem(dx, a, b)], ['hook', () => sdHook(dx, a, b)], ['latch', () => sdLatch(dx, a, b, nd.th)], ['rivet', () => sdRivet(dx, a, b)]]) if (Math.abs(f() - d) < 1e-6) q = `${n} a ${a.toFixed(1)} b ${b.toFixed(1)} dx ${dx.toFixed(1)} u ${nd.u.toFixed(1)}`; } let s = 0; while (s < this.off.length - 1 && this.off[s + 1] <= SL[k]) s++; out.push(['steel', +(dYS - d).toFixed(3), this.strands[s].id, q]); } }
   return out.sort((a, b) => b[1] - a[1]).slice(0, 4);
 };

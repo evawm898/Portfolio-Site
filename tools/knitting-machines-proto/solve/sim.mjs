@@ -2,11 +2,11 @@
 // The script moves the steel; the yarn follows by itself: taut where it is being fed, unstretchable where it is not,
 // pushed out of the steel and of itself. Stretches that knit plainly are drawn towards the plain clip, so every
 // needle that does the same thing looks the same; everything else is left to the solver.
-import { P, R, GAP, S45, N, EYE } from './rig.mjs';
+import { P, R, N, EYE, offBed } from './rig.mjs';
 import { World, Strand, H0 } from './solve.mjs';
 import { evenN } from './knit.mjs';
 // the yarn of a crossing where it passes over the latch, from one edge of the blade to the other, in the needle's frame
-export const across = (c, q, w = 0.36) => { const p = c.y.p, out = [[c.a, c.b]], put = i => { const Y = p[i * 3 + 1], z = p[i * 3 + 2], Z = q.bed === 'F' ? z : -GAP - z; out.push([(Y - Z) * S45 - q.u, (Y + Z) * S45]); };
+export const across = (c, q, w = 0.36) => { const p = c.y.p, out = [[c.a, c.b]], put = i => { const [u, n] = offBed(q.bed, p[i * 3 + 1], p[i * 3 + 2]); out.push([u - q.u, n]); };
   for (let i = c.i; i >= 0 && Math.abs(p[i * 3] - q.x) < w; i--) put(i); for (let i = c.i + 1; i < c.y.n && Math.abs(p[i * 3] - q.x) < w; i++) put(i); return out; };
 export const SEG = 43;                                             // links in one loop
 export class Yarn extends Strand {
@@ -36,7 +36,7 @@ export class Sim {
   }
   // where yarns cross each needle's middle plane, in the needle's own frame
   crossings(q, reach = 24) {
-    const out = []; for (const y of this.yarns) { const p = y.p; for (let i = 0; i < y.n - 1; i++) { const a = p[i * 3] - q.x, b = p[i * 3 + 3] - q.x; if ((a <= 0) === (b <= 0) || Math.abs(a) > 2) continue; const f = a / (a - b), Y = p[i * 3 + 1] + (p[i * 3 + 4] - p[i * 3 + 1]) * f, z = p[i * 3 + 2] + (p[i * 3 + 5] - p[i * 3 + 2]) * f, Z = q.bed === 'F' ? z : -GAP - z, u = (Y - Z) * S45 - q.u, n = (Y + Z) * S45; if (u > -reach && u < 4 && n > -0.3 && n < 9) out.push({ y, i, a: u, b: n, up: b > a }); } }
+    const out = []; for (const y of this.yarns) { const p = y.p; for (let i = 0; i < y.n - 1; i++) { const a = p[i * 3] - q.x, b = p[i * 3 + 3] - q.x; if ((a <= 0) === (b <= 0) || Math.abs(a) > 2) continue; const f = a / (a - b), Y = p[i * 3 + 1] + (p[i * 3 + 4] - p[i * 3 + 1]) * f, z = p[i * 3 + 2] + (p[i * 3 + 5] - p[i * 3 + 2]) * f, [v, n] = offBed(q.bed, Y, z), u = v - q.u; if (u > -reach && u < 4 && n > -0.3 && n < 9) out.push({ y, i, a: u, b: n, up: b > a }); } }
     return out;
   }
   // a latch turns only when a yarn pushes it: open ahead of a loop sliding back over it, shut ahead of one coming from

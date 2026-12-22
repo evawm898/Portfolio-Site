@@ -13,7 +13,7 @@
 // Where there are several yarns, each has its own colour. Every loop to follow also carries a letter.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { P, R, GAP, S45, VERGE, NEEDLE as N, smooth } from './knitting-machines-yarn.js';
+import { P, R, S45, VERGE, BEDS, HEIGHT, RACK0, NEEDLE as N, onBed as at3, smooth } from './knitting-machines-yarn.js';
 
 export { THREE };
 export const PAL = {
@@ -134,22 +134,21 @@ function parts() {
   const leaf = new Map(), leafAt = f => { const k = Math.round(f * 24) / 24; let g = leaf.get(k); if (!g) { const A = N.LEAF.a, x = N.LEAF.x.map(q => 0.5 + (q - 0.5) * k), [b0, b1] = N.LEAF.b, t = N.LEAF.t / 2, out = A.map((a, i) => [a, x[i] + t]), inn = A.map((a, i) => [a, x[i] - t]).reverse(), sh = new THREE.Shape([...out, ...inn].map(q => new THREE.Vector2(...q))); g = new THREE.ExtrudeGeometry(sh, { depth: b1 - b0, bevelEnabled: false }); g.translate(0, 0, b0); g.applyMatrix4(new THREE.Matrix4().set(0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)); g.computeVertexNormals(); leaf.set(k, g); } return g; };
   const leafMat = latch.clone(); leafMat.side = THREE.DoubleSide; return PARTS = { steel, latch, leafMat, body, blade, spoon, rivet, leafAt };
 }
-const UF = V(0, S45, -S45), NF = V(0, S45, S45), UB = V(0, S45, S45), NB = V(0, S45, -S45);
-const BASIS = { F: new THREE.Matrix4().makeBasis(V(1, 0, 0), UF, NF), B: new THREE.Matrix4().makeBasis(V(-1, 0, 0), UB, NB) };
-export const onBed = (bed, x, u, n) => bed === 'B' ? V(x, (u + n) * S45, -GAP - (n - u) * S45) : V(x, (u + n) * S45, (n - u) * S45);
+// a needle's frame as it stands in its bed (seen from the operator's side, a back bed's own right is on the left)
+const BASIS = Object.fromEntries(Object.entries(BEDS).map(([k, b]) => [k, new THREE.Matrix4().makeBasis(V(b.side, 0, 0), V(0, ...b.u), V(0, ...b.n))])), short = bed => BEDS[bed].name.replace(' bed', '');
+export const onBed = (bed, x, u, n) => V(...at3(bed, x, u, n));
 export function makeNeedle(scene, bed) {
-  const K = parts(), g = named((bed === 'B' ? 'back' : 'front') + ' needle', new THREE.Group()), latch = new THREE.Group(), leaf = named('transfer spring', new THREE.Mesh(K.leafAt(0), K.leafMat)), rivet = named('rivet', new THREE.Mesh(K.rivet, K.steel)); g.matrixAutoUpdate = false;
+  const K = parts(), g = named(short(bed) + ' needle', new THREE.Group()), latch = new THREE.Group(), leaf = named('transfer spring', new THREE.Mesh(K.leafAt(0), K.leafMat)), rivet = named('rivet', new THREE.Mesh(K.rivet, K.steel)); g.matrixAutoUpdate = false;
   rivet.position.set(0, N.PIV.a, N.PIV.b); latch.position.copy(rivet.position); latch.add(named('latch blade', new THREE.Mesh(K.blade, K.latch)), named('latch spoon', new THREE.Mesh(K.spoon, K.latch))); g.add(named('stem and hook', new THREE.Mesh(K.body, K.steel)), rivet, latch, leaf); scene.add(g);
-  if (bed === 'B') leaf.scale.x = 1;                              // (its frame is turned round, so its own right is the operator's left)
   return { g, bed, set({ x, u, th, leaf: open = 0 }) { g.matrix.copy(BASIS[bed]).setPosition(onBed(bed, x, u, 0)); latch.rotation.x = th; leaf.geometry = K.leafAt(open); g.matrixWorldNeedsUpdate = true; } };
 }
 // a needle bed round needles at xs: walls between the tricks, a floor under them; its edge at the gap rounded
 export function makeBed(scene, bed, xs, { len = -DRAWN_TAIL - 4, ext = P / 2 + 0.6, mat = null } = {}) {
-  const g = named((bed === 'B' ? 'back' : 'front') + ' bed', new THREE.Group()), m = mat || new THREE.MeshStandardMaterial({ color: PAL.bed, metalness: 0.3, roughness: 0.62 }), slot = N.T + 0.3, lo = xs[0] - ext, hi = xs[xs.length - 1] + ext, floor = -N.H - 0.25; g.matrixAutoUpdate = false; g.matrix.copy(BASIS[bed]).setPosition(onBed(bed, 0, 0, 0));
+  const g = named(BEDS[bed].name, new THREE.Group()), m = mat || new THREE.MeshStandardMaterial({ color: PAL.bed, metalness: 0.3, roughness: 0.62 }), slot = N.T + 0.3, lo = xs[0] - ext, hi = xs[xs.length - 1] + ext, floor = -N.H - 0.25; g.matrixAutoUpdate = false; g.matrix.copy(BASIS[bed]).setPosition(onBed(bed, 0, 0, 0));
   // the section, in (u, n): the trick top along n = 0, the face of the gap below the edge
   const arc = []; const c = [-VERGE / S45 * 0.5 - VERGE * 0.5, -VERGE]; { const cy = -VERGE / S45 - VERGE, y = cy * S45, z = VERGE * S45; for (let i = 0; i <= 5; i++) { const a = Math.PI / 4 * i / 5; const u0 = (cy - VERGE) * S45, n0 = (cy + VERGE) * S45; arc.push([u0 + VERGE * Math.sin(a), n0 + VERGE * Math.cos(a)]); } }
   const D = 6.5, face = [arc[5][0] - D * S45 * Math.SQRT2 * 0.5, arc[5][1] - D * S45 * Math.SQRT2 * 0.5], wall = [...arc, face, [-len, face[1]], [-len, 0]], base = [[floor + (arc[5][0] - arc[5][1]), floor], face, [-len, face[1]], [-len, floor]];
-  const sx = bed === 'B' ? -1 : 1, edges = [lo, ...xs, hi], W = []; for (let i = 0; i < edges.length - 1; i++) { const a = edges[i] + (i ? slot / 2 : 0), b = edges[i + 1] - (i < edges.length - 2 ? slot / 2 : 0); if (b > a) W.push([a, b]); }
+  const sx = BEDS[bed].side, edges = [lo, ...xs, hi], W = []; for (let i = 0; i < edges.length - 1; i++) { const a = edges[i] + (i ? slot / 2 : 0), b = edges[i + 1] - (i < edges.length - 2 ? slot / 2 : 0); if (b > a) W.push([a, b]); }
   for (const [a, b] of W) g.add(named('trick wall', new THREE.Mesh(prism(wall, sx > 0 ? a : -b, b - a), m))); g.add(named('trick floor', new THREE.Mesh(prism(base, sx > 0 ? lo : -hi, hi - lo), m))); scene.add(g);
   return { g, mat: m, move(dx) { g.position.x = dx; g.matrix.setPosition(onBed(bed, dx, 0, 0)); g.matrixWorldNeedsUpdate = true; }, section: { wall, base } };
 }
@@ -193,8 +192,10 @@ const mix = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[
 export class ClothDrawing {
   constructor(scene, cloth, { look, fade = null, backBed = true, sides = 10, supply = 9, len } = {}) {
     Object.assign(this, { scene, cloth, look, fade, supply, sides }); const { n, back } = cloth; this.byId = new Map(); this.tubes = new Map();
-    for (let k = 0; k < n; k++) this.byId.set('F' + k, makeNeedle(scene, 'F')); for (const k of back) this.byId.set('B' + k, makeNeedle(scene, 'B'));
-    const xs = Array.from({ length: n }, (_, k) => k * P); this.front = makeBed(scene, 'F', xs, { len }); if (backBed) this.back = makeBed(scene, 'B', xs.map(x => x + P / 4), { len });
+    for (let k = 0; k < n; k++) this.byId.set('F' + k, makeNeedle(scene, 'F')); for (const k of back) this.byId.set(cloth.bb + k, makeNeedle(scene, cloth.bb));
+    const xs = Array.from({ length: n }, (_, k) => k * P), xb = xs.map(x => x + RACK0); this.front = makeBed(scene, 'F', xs, { len }); if (backBed) this.back = makeBed(scene, cloth.bb, xb, { len: cloth.upper ? 14 : len });
+    // the two beds of a four-bed machine that have nothing to do here stand by, their needles at rest
+    this.idle = {}; if (cloth.upper) for (const bed of ['B', 'O']) { const g = [makeBed(scene, bed, bed === 'B' ? xb : xs, { len: bed === 'B' ? len : 14 }).g]; for (const x of bed === 'B' ? xb : xs) { const q = makeNeedle(scene, bed); q.set({ x, u: HEIGHT.REST, th: N.SHUT }); g.push(q.g); } this.idle[bed] = { show(on) { g.forEach(o => { o.visible = on; }); } }; }
     this.carrier = makeCarrier(scene); this.feed = new Tube(scene, 'yarn from the carrier', { sides });
   }
   tube(name, r) { let t = this.tubes.get(name); if (!t) this.tubes.set(name, t = new Tube(this.scene, name, { sides: this.sides, r })); return t; }

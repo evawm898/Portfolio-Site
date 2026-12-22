@@ -1,7 +1,7 @@
 // the last step for a scene: all its moments at once. Each moment is held clear of the steel and of itself; each point
 // of yarn is drawn towards the mean of where it was a moment before and will be a moment after, so the motion comes out
 // smooth and stays clear. Given stretches (plain fabric beside the window) do not move.
-import { World, Strand } from './solve.mjs'; import { R, GAP, S45, N } from './rig.mjs'; import { across } from './sim.mjs';
+import { World, Strand } from './solve.mjs'; import { R, N, offBed } from './rig.mjs'; import { across } from './sim.mjs';
 export class Film {
   // frames: [{ t, needles, yarns: [{ id, p, n, lock, rest, given, eye }] }]; loop: the last moment is followed by the first,
   // with yarn ids renamed by next(id) going forward (and back by prev(id))
@@ -38,7 +38,7 @@ export class Film {
   // solved here (the others are the plain clip's)
   relatch(own = this.own) {
     if (!own) return; const C = R + 0.3, f = this.f, B = f.map((q, i) => { this.w[i].scatter(); return q.needles.map(n => {
-      if (!own(n)) return null; let lo = N.SHUT, hi = N.OPEN; for (const s of this.w[i].strands) { const p = s.p; for (let k = 0; k < s.n - 1; k++) { const a = p[k * 3] - n.x, b = p[k * 3 + 3] - n.x; if ((a <= 0) === (b <= 0) || Math.abs(a) > 2) continue; const t = a / (a - b), Y = p[k * 3 + 1] + (p[k * 3 + 4] - p[k * 3 + 1]) * t, z = p[k * 3 + 2] + (p[k * 3 + 5] - p[k * 3 + 2]) * t, Z = n.bed === 'F' ? z : -GAP - z, da = (Y - Z) * S45 - n.u - N.PIV.a, db = (Y + Z) * S45 - N.PIV.b, r = Math.hypot(da, db); if (r > N.L + 0.75 || db < -0.3 || da + N.PIV.a > N.RO + 0.2) continue; const hook = Math.atan2(db, da) < n.th; for (const [ra, rb] of across({ y: s, i: k, a: da + N.PIV.a, b: db + N.PIV.b }, n)) { const u = ra - N.PIV.a, v = rb - N.PIV.b, g = Math.atan2(v, u), m = Math.asin(Math.min(1, C / Math.hypot(u, v))); if (hook) lo = Math.max(lo, g + m); else hi = Math.min(hi, g - m); } } } return [Math.min(lo, N.OPEN), Math.max(hi, N.SHUT)]; }); });
+      if (!own(n)) return null; let lo = N.SHUT, hi = N.OPEN; for (const s of this.w[i].strands) { const p = s.p; for (let k = 0; k < s.n - 1; k++) { const a = p[k * 3] - n.x, b = p[k * 3 + 3] - n.x; if ((a <= 0) === (b <= 0) || Math.abs(a) > 2) continue; const t = a / (a - b), Y = p[k * 3 + 1] + (p[k * 3 + 4] - p[k * 3 + 1]) * t, z = p[k * 3 + 2] + (p[k * 3 + 5] - p[k * 3 + 2]) * t, [v, w] = offBed(n.bed, Y, z), da = v - n.u - N.PIV.a, db = w - N.PIV.b, r = Math.hypot(da, db); if (r > N.L + 0.75 || db < -0.3 || da + N.PIV.a > N.RO + 0.2) continue; const hook = Math.atan2(db, da) < n.th; for (const [ra, rb] of across({ y: s, i: k, a: da + N.PIV.a, b: db + N.PIV.b }, n)) { const u = ra - N.PIV.a, v = rb - N.PIV.b, g = Math.atan2(v, u), m = Math.asin(Math.min(1, C / Math.hypot(u, v))); if (hook) lo = Math.max(lo, g + m); else hi = Math.min(hi, g - m); } } } return [Math.min(lo, N.OPEN), Math.max(hi, N.SHUT)]; }); });
     const put = () => f.forEach((q, i) => q.needles.forEach((n, k) => { const b = B[i][k]; if (b) n.th = b[0] > b[1] ? (b[0] + b[1]) / 2 : Math.min(b[1], Math.max(b[0], n.th)); })); put();
     for (let r = 0; r < 2; r++) { const old = f.map(q => q.needles.map(n => n.th)); f.forEach((q, i) => { if (i && i < f.length - 1) q.needles.forEach((n, k) => { if (B[i][k]) n.th += 0.3 * ((old[i - 1][k] + old[i + 1][k]) / 2 - n.th); }); }); put(); }
   }

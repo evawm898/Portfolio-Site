@@ -1,17 +1,21 @@
 // the last word on a packed scene: it is put together as the page does it and measured at small steps; where something is
 // still too close or too sharp (between two kept moments, or where the window meets its plain neighbour), the yarn is
 // pushed clear there and that moment is kept as well. node repair.mjs scene-clip.json [step]
-import fs from 'node:fs'; import { readClip, readScene, writeTrack, at, smooth, Cloth, SCENE_QUANTUM } from '../../../knitting-machines-yarn.js'; import { measure } from './measure.mjs'; import { World, Strand } from './solve.mjs';
+import fs from 'node:fs'; import { readClip, readScene, writeTrack, at, smooth, Cloth, SCENE_QUANTUM, P, RACK0, HEIGHT, NEEDLE } from '../../../knitting-machines-yarn.js'; import { measure } from './measure.mjs'; import { World, Strand } from './solve.mjs';
 const D = new URL('.', import.meta.url).pathname;
 export function clothFor(clip, knit, pad = 1) {
-  const op = q => Object.fromEntries(Object.entries(q.op).filter(([id, o]) => o !== (id[0] === 'F' && q.yarn ? 'K' : '-')).map(([id, o]) => [id[0] + (+id.slice(1) + pad), o])), on = q => q == null ? undefined : q + pad;
-  return new Cloth({ knit, n: clip.n + 2 * pad, courses: 7, back: Array.from({ length: clip.n + 2 * pad }, (_, k) => k), windows: [{ clip, k: pad }], passes: clip.passes.map(q => ({ ...q, op: op(q), from: on(q.from), to: on(q.to), span: undefined, t0: undefined })) });
+  const up = clip.needles.some(q => q.bed === 'U'), n = clip.n + 2 * pad, on = q => q == null ? undefined : q + pad, op = q => {
+    const o = {}; for (const [id, v] of Object.entries(q.op)) if (v !== (id[0] === 'F' && q.yarn ? 'K' : '-')) o[id[0] + (+id.slice(1) + pad)] = v;
+    for (let k = 0; k < pad; k++) { if (q.op.F0 === 'H') o['F' + k] = 'H'; if (q.op['F' + (clip.n - 1)] === 'H') o['F' + (n - 1 - k)] = 'H'; } return o; };
+  return new Cloth({ knit, n, courses: 7, upper: up, back: Array.from({ length: n }, (_, k) => k), windows: [{ clip, k: pad }], passes: clip.passes.map(({ d, yarn, xb, rack, by, from, to, sag, ...q }) => ({ d, yarn, xb, rack, by, from: on(from), to: on(to), sag: sag && { ...sag, from: sag.from + pad, to: sag.to + pad }, op: op(q) })) });
 }
-const frame = (f, t) => { const m = f.when(t); return { t, needles: f.needles(m), yarns: f.yarns(m).map(y => ({ id: 'c' + y.c, q: smooth(y.pts), ends: [] })) }; };
-export function scan(f, times) { const out = []; let low = null; for (let i = 0; i < times.length; i += 200) { const r = measure(times.slice(i, i + 200).map(t => frame(f, t)), { bed: 'FB' }); out.push(...r.list); if (!low) low = r.low; else for (const k in r.low) if (r.low[k][0] < low[k][0]) low[k] = r.low[k]; } return { list: out, low }; }
+// (the back lower bed of a four-bed machine is there too, its needles at rest)
+export const bedsOf = f => f.upper ? 'FBU' : 'FB', rest = f => f.upper ? Array.from({ length: f.n }, (_, k) => ({ id: 'B' + k, bed: 'B', k, x: k * P + RACK0, u: HEIGHT.REST, th: NEEDLE.SHUT + 0.05, leaf: 0 })) : [];
+const frame = (f, t) => { const m = f.when(t); return { t, needles: f.needles(m).concat(rest(f)), yarns: f.yarns(m).map(y => ({ id: 'c' + y.c, q: smooth(y.pts), ends: ['c' + (y.c - 1), 'c' + (y.c + 1)] })) }; };
+export function scan(f, times) { const out = []; let low = null; for (let i = 0; i < times.length; i += 200) { const r = measure(times.slice(i, i + 200).map(t => frame(f, t)), { bed: bedsOf(f) }); out.push(...r.list); if (!low) low = r.low; else for (const k in r.low) if (r.low[k][0] < low[k][0]) low[k] = r.low[k]; } return { list: out, low }; }
 // at time t: the drawn yarns pushed clear, and how far each kept stretch's points moved
 function clear(f, w, t, { dYY = 0.86, dYS = 0.5, rho = 0.8 } = {}) {
-  const m = f.when(t), W = new World({ bed: 'FB', dYY, dYS }), all = []; W.rho = rho; W.kB = 0.25; W.slack = 20; W.needles = f.needles(m); const c1 = m.p.c0 + (m.p.yarn ? 1 : 0);
+  const m = f.when(t), W = new World({ bed: bedsOf(f), dYY, dYS }), all = []; W.rho = rho; W.kB = 0.25; W.slack = 20; W.needles = f.needles(m).concat(rest(f)); const c1 = m.p.c0 + (m.p.yarn ? 1 : 0);
   for (let c = c1; c > m.p.c0 + 1 - f.courses; c--) {
     const pts = f.course(c, m); if (!pts || pts.length < 3) continue; const from = [], q = smooth(pts, 0.42, from), s = new Strand('c' + c, q.flat()), mine = pts.marks.map(([id, a, b]) => { const [cc, n] = id.split('.'), name = cc + '.' + n[0] + (+n.slice(1) - w.k); return [name, a, b]; }).concat(pts.tail ? [pts.tail] : []).filter(([name]) => w.clip.t[name]);
     s.given = Uint8Array.from(from, v => mine.some(([, a, b]) => v > a + 1e-6 && v < b - 1e-6) || mine.some(([, , b], i) => Math.abs(v - b) < 1e-6 && mine.some(([, a]) => a === b)) ? 0 : 1); all.push({ s, from, mine, was: Float64Array.from(s.p) });
