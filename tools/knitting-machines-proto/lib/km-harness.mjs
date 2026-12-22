@@ -35,8 +35,9 @@ export async function openPage(b, url, { w = 1280, h = 900, gl = 'soft', scale =
   page.on('console', m => { if (m.type() === 'error' && !/ERR_FAILED/.test(m.text())) errs.push(m.text()); });
   await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.abort());
   await page.goto(url);
-  await page.addStyleTag({ content: 'html { scroll-behavior: auto !important; }' });
-  await page.waitForFunction(() => window.__km && window.__km.weftwarp && window.__km.howto, null, { timeout: 60000 });
+  // (the page's own floating button and sticky index would lie over the drawings in the pictures the checks look at)
+  await page.addStyleTag({ content: 'html { scroll-behavior: auto !important; } .back-to-top, .km-index { visibility: hidden !important; }' });
+  await page.waitForFunction(() => window.__km && window.__km.weftwarp && window.__km.howto, null, { timeout: 60000 }).catch(e => { throw new Error('the page did not get ready: ' + (errs.join(' | ') || e.message)); });
   // no drawing plays while it is being measured
   await page.evaluate(() => { for (const p of Object.values(window.__km)) if (p && p.pause && p.seek) { p.userPaused = true; p.pause(); } });
   // (the 3D part of an animation is loaded when it comes near the screen: here, all of them at once)

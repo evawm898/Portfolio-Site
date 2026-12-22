@@ -116,10 +116,10 @@ function carriers(root) {
 // needle 1 for one turn
 // ------------------------------------------------------------------------------------------------
 function circular(root) {
-  const ring = new Ring({ N: 144, every: 36 }), F = 'ABCD', n = ring.n, h = n / 2 * P, at = q => ring.lead + q, of = c => ((c % 4) + 4) % 4, colours = [HUE.a, HUE.b, HUE.c, HUE.d], lk = l => ({ c: colours[of(l.c)], tag: l.id && l.id.endsWith('.F0') ? F[of(l.c)] : undefined }), wide = (n + 3) * P;
+  const ring = new Ring({ N: 144, every: 36 }), F = 'ABCD', n = ring.n, h = n / 2 * P, at = q => ring.lead + q, of = c => ((c % 4) + 4) % 4, colours = [HUE.a, HUE.b, HUE.c, HUE.d], lk = l => ({ c: colours[of(l.c)], tag: l.id && l.id.endsWith('.F0') ? F[of(l.c)] : undefined }), wide = (n + 4) * P;
   return mountScene(root, {
     name: 'circ', still: 0.24, cloth: ring, data: ['plain'], attach: (c, [p]) => { c.knit = p.knit; },
-    steps: [{ t: [at(-5.5), at(-3.4)], s: 2.4 }, { t: [at(-3.4), at(-0.9)], s: 3.4 }, { t: [at(-0.9), at(0.6)], s: 3 }, { t: [at(0.6), at(3.6)], s: 4 }, { t: [at(3.6), at(ring.N - 5.5)], s: 14 }],
+    steps: [{ t: [at(-4.9), at(-3.4)], s: 1.8 }, { t: [at(-3.4), at(-0.9)], s: 3.4 }, { t: [at(-0.9), at(0.6)], s: 3 }, { t: [at(0.6), at(3.6)], s: 4 }, { t: [at(3.6), at(ring.N - 4.9)], s: 14 }],
     map: { span: [-wide / 2, wide / 2], levels: ['clear', 'rest', 'knock'], look: lk, eye: 'feeder B' }, drawing: (K, cloth) => new K.RingDrawing(K.newScene(), K.newScene(), cloth, { look: lk, colours, len: BED + 8 }),
     views: (K, S, host) => {
       const { THREE } = K, r = ring.radius, e = h / r, redraw = () => S.player.redraw(), cut = s => new THREE.Plane(new THREE.Vector3(s * Math.cos(e), 0, Math.sin(e)), 0), views = [];
@@ -215,7 +215,7 @@ function castOn(root) {
 function bindOff(root) {
   // one stitch of it: the loop goes to the back bed, one needle over, and down again; then the needle that has two loops knits
   const n = 8, only = k => Object.fromEntries([...Array(n).keys()].map(j => ['F' + j, j === k ? 'K' : 'M'])), passes = [], add = p => { passes.push(p); }; let d = -1; const turn = () => (d = -d);
-  for (let k = 0; k < n - 1; k++) { add({ d: turn(), yarn: false, xb: 7.3, op: { ['F' + k]: 'GIVE', ['B' + k]: 'TAKE' } }); add({ rack: [0, 1] }); add({ d: turn(), yarn: false, xb: 7.3, op: { ['B' + k]: 'GIVE', ['F' + (k + 1)]: 'TAKE' } }); add({ rack: [1, 0] }); add({ d: turn(), op: only(k + 1) }); }
+  for (let k = 0; k < n - 1; k++) { add({ d: turn(), yarn: false, xb: 7.3, op: { ['F' + k]: 'GIVE', ['B' + k]: 'TAKE' } }); add({ rack: [0, 1] }); add({ d: turn(), yarn: false, xb: 7.3, op: { ['B' + k]: 'GIVE', ['F' + (k + 1)]: 'TAKE' } }); add({ rack: [1, 0] }); { const q = k + 1, to = turn(); add({ d: to, op: only(q), ...(to > 0 ? { from: q - 2, to: q + 2 } : { from: q + 1, to: q - 1 }) }); } }     // (the carrier stays by the stitch: past the next needle, then back)
   const cloth = new Cloth({ n, back: [...Array(n).keys()], edged: true, passes }), P5 = cloth.passes, end = i => P5[i].t0 + P5[i].span;
   // a pass, slow only while the carriage is at the needle that moves (s seconds) and quick (q) on either side of it
   const pass = (i, k, s, q) => { const p = P5[i], at = xi => p.t0 + (p.d > 0 ? k + xi - p.xa : n - 1 - k + xi - p.xa), a = Math.max(p.t0, at(-3.4)), b = Math.min(end(i), at(p.yarn ? 4.6 : 6.5)); return { t: [a, b, end(i)], s: [q, s, q] }; };

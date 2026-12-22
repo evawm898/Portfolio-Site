@@ -18,6 +18,7 @@ export const TUBES = { b: { lo: 2, hi: 9, by: 1 }, a: { lo: 12, hi: 27, by: 2 },
 export const ROUNDS = { rib: 8, plain: 30 };
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), ease = f => f * f * (3 - 2 * f), num = id => +id.slice(1), copy = q => JSON.parse(JSON.stringify(q)), last = l => l[l.length - 1];
 export const isBack = id => id[0] === 'B' || id[0] === 'U';
+export const column = l => `${l.part}${l.layer}.${l.w}`;            // a loop's name: its tube, its layer, its column. The loop knitted through it carries it on
 
 // ------------------------------------------------------------------------------------------------
 // THE PROGRAM. Beds: F front lower, B back lower, U back upper, O front upper (with two beds, F and B). A needle: 'F12'.
@@ -27,7 +28,7 @@ export const isBack = id => id[0] === 'B' || id[0] === 'U';
 export class Sweater {
   constructor(beds = 4) {
     this.four = beds === 4; this.pitch = this.four ? 1 : 2; this.facing = this.four ? { F: 'U', U: 'F', B: 'O', O: 'B' } : { F: 'B', B: 'F' }; this.span = copy(TUBES);
-    this.on = {}; this.rack = 0; this.at = { 1: 1, 2: 11, 3: 29 }; this.grown = { b: 0, a: 0, c: 0, join: 0, neck: 0 }; this.passes = []; this.steps = []; this.build(); this.length = this.passes.length;
+    this.on = {}; this.rack = 0; this.at = { 1: 1, 2: 11, 3: 29 }; this.tie = { 1: null, 2: null, 3: null }; this.grown = { b: 0, a: 0, c: 0, join: 0, neck: 0 }; this.passes = []; this.steps = []; this.build(); this.length = this.passes.length;
   }
   // the needles of a tube's layer, left to right
   row(part, layer) { const { lo, hi } = this.span[part], l = []; for (let n = lo; n <= hi; n++) if (this.four || n % 2 === layer) l.push(n); return l; }
@@ -35,17 +36,18 @@ export class Sweater {
   x(id) { return num(id) + (isBack(id) ? this.rack : 0); }
   // the needle that faces this one on the opposite bed, as the beds stand now
   across(id) { const to = this.facing[id[0]]; return to + (this.x(id) - (isBack(to) ? this.rack : 0)); }
-  key(id) { const l = this.on[id][0]; return `${l.part}${l.layer}.${l.w}`; }
-  snap() { return { on: Object.fromEntries(Object.entries(this.on).map(([k, l]) => [k, l.slice()])), rack: this.rack, at: { ...this.at }, grown: { ...this.grown } }; }
-  // what one op does to the loops: they change needle, or all of them are knitted into one new loop
-  static apply(on, o) { if (o.go) { const [a, b] = o.go; (on[b] ||= []).push(...(on[a] || [])); delete on[a]; } else on[o.on] = [on[o.on] ? { ...on[o.on][0] } : { part: o.part, layer: o.layer, w: o.w }]; }
+  key(id) { return column(this.on[id][0]); }
+  snap() { return { on: Object.fromEntries(Object.entries(this.on).map(([k, l]) => [k, l.slice()])), rack: this.rack, at: { ...this.at }, tie: { ...this.tie }, grown: { ...this.grown } }; }
+  // what one op does to the loops: they change needle, or all of them are knitted into one new loop. tie: the needle each
+  // carrier's yarn comes from, the one that has its last loop
+  static apply(on, o, tie) { if (o.go) { const [a, b] = o.go; (on[b] ||= []).push(...(on[a] || [])); delete on[a]; for (const c in tie) if (tie[c] === a) tie[c] = b; return; } tie[o.by] = o.on; on[o.on] = [on[o.on] ? { ...on[o.on][0] } : { part: o.part, layer: o.layer, w: o.w }]; }
   add(p, s) { p.i = this.passes.length; p.s = s; p.after = this.snap(); this.passes.push(p); }
   // a stroke of the carriage, d: to the right or left. feeds: { carrier: [where it is picked up, where it is left] }; s: seconds;
   // follow: the loop the caption is about
   stroke(d, ops, s, { feeds = {}, grow = {}, follow } = {}) {
     const off = { lead: LEAD, knit: 0, trail: -LEAD }, before = this.snap(); for (const o of ops) o.X = o.x - off[o.sys] * d; ops.sort((a, b) => (a.X - b.X) * d);
-    for (const o of ops) Sweater.apply(this.on, o); for (const c in feeds) this.at[c] = feeds[c][1]; for (const k in grow) this.grown[k] += grow[k]; this.d = d;
-    this.add({ kind: 'stroke', d, ops, X: [ops[0].X - 2 * d, last(ops).X + 2 * d], feeds, follow, before }, s);
+    for (const o of ops) Sweater.apply(this.on, o, this.tie); for (const c in feeds) this.at[c] = feeds[c][1]; for (const k in grow) this.grown[k] += grow[k]; this.d = d;
+    this.add({ kind: 'stroke', d, ops, X: [d * Math.min(ops[0].X * d - 2, ...Object.values(feeds).map(q => q[0] * d)), d * Math.max(last(ops).X * d + 2, ...Object.values(feeds).map(q => q[1] * d))], feeds, follow, before }, s);
   }
   // between strokes: the back beds rack; carriers are set down somewhere else
   shift(to, s, follow) { const before = this.snap(); this.rack = to; this.add({ kind: 'rack', ops: [], follow, before }, s); }
@@ -83,7 +85,7 @@ export class Sweater {
     // BIND OFF: the edge loop goes onto its neighbour, both are knitted as one, and that loop is the next to go: along the
     // front, over to the back layer at the far edge, and along the back. The carrier waits behind, over needles already empty
     const F = this.ids('a', 0), B = this.ids('a', 1).reverse(), sew = id => ({ sys: 'knit', x: this.x(id), on: id, by: 2, part: 'a', layer: id[0] === 'B' ? 1 : 0 });
-    const tie = (l, i, d, [r, b, q, k, p] = []) => { const from = l[i - 1], to = l[i], f = this.up[0]; this.shift(this.rack + pitch, r, f); this.stroke(-d, this.over([this.up[1]]), b, { follow: f }); this.shift(0, q, f); const ops = [sew(to)], next = i < l.length - 1; if (next) ops.push(...this.over([to], 'trail')); this.up = [`a${d > 0 ? 0 : 1}.${this.on[to][0].w}`, next && this.across(to)]; this.stroke(d, ops, k, { feeds: { 2: [this.x(from), this.x(to) + d] }, follow: this.up[0] }); if (next) this.park({ 2: this.x(to) }, p); };
+    const tie = (l, i, d, [r, b, q, k, p] = []) => { const to = l[i], f = this.up[0]; this.shift(this.rack + pitch, r, f); this.stroke(-d, this.over([this.up[1]]), b, { follow: f }); this.shift(0, q, f); const ops = [sew(to)], next = i < l.length - 1; if (next) ops.push(...this.over([to], 'trail')); this.up = [`a${d > 0 ? 0 : 1}.${this.on[to][0].w}`, next && this.across(to)]; this.stroke(d, ops, k, { feeds: { 2: [this.at[2], this.x(to) + d] }, follow: this.up[0] }); if (next) this.park({ 2: this.x(to) }, p); };
     const turn = () => { const from = last(F), to = B[0]; if (!this.four) this.shift(-1); const x = this.x(from), f = this.key(from), k = `a1.${this.on[to][0].w}`, up = this.across(to); this.stroke(-1, [{ sys: 'lead', x, go: [from, to] }, sew(to), { sys: 'trail', x, go: [to, up] }], undefined, { feeds: { 2: [this.at[2], x - 1] }, follow: f }); this.up = [k, up]; this.park({ 2: x }); };
     this.step(() => { const f = this.key(F[0]), up = this.across(F[0]); this.stroke(1, this.over([F[0]]), 3.6, { follow: f }); this.up = [f, up]; tie(F, 1, 1, [1.6, 3.6, 1, 4.4, 0.4]); const m = F.length; this.again(2 * m - 2, i => i < m - 2 ? tie(F, i + 2, 1) : i === m - 2 ? turn() : tie(B, i - m + 2, -1), 6); });
   }
@@ -91,21 +93,27 @@ export class Sweater {
   // ----------------------------------------------------------------------------------------------
   // THE MOMENT t: pass i and how far through it (f); X: where the carriage is, in needles; on: needle -> loops; busy: needle ->
   // how far it is out of its bed (0..1); going: loops on their way from needle to needle; by, fed: the carrier that feeds, and the
-  // needle that has its yarn last
+  // needle that has its yarn last; yarn: for each carrier, where its yarn's end is: { a, b, w }, from needle a to needle b (null: hanging loose); push: needle -> how
+  // far (0..1) the loops on it have made room for one that is coming, or still have after two were knitted into one
   // ----------------------------------------------------------------------------------------------
   when(t) {
-    const i = Math.min(this.length - 1, Math.floor(t)), f = clamp(t - i), p = this.passes[i], A = p.before, Z = p.after, mix = (a, b, g) => Object.fromEntries(Object.keys(a).map(k => [k, a[k] + (b[k] - a[k]) * g])), m = { t, i, f, p, d: p.d || 0, X: null, on: A.on, rack: A.rack, at: A.at, grown: A.grown, busy: {}, going: [], by: null, fed: null, follow: p.follow };
+    const i = Math.min(this.length - 1, Math.floor(t)), f = clamp(t - i), p = this.passes[i], A = p.before, Z = p.after, mix = (a, b, g) => Object.fromEntries(Object.keys(a).map(k => [k, a[k] + (b[k] - a[k]) * g])), m = { t, i, f, p, d: p.d || 0, X: null, on: A.on, rack: A.rack, at: A.at, grown: A.grown, busy: {}, going: [], push: {}, by: null, fed: null, follow: p.follow, yarn: Object.fromEntries([1, 2, 3].map(c => [c, { a: A.tie[c], b: A.tie[c], w: 0 }])) }, tie = { ...A.tie };
     if (p.kind === 'rack') m.rack = A.rack + (Z.rack - A.rack) * ease(f);
     else if (p.kind === 'park') m.at = mix(A.at, Z.at, ease(f));
-    else if (p.kind === 'again') { const q = f * p.times, k = Math.min(p.times - 1, Math.floor(q)), a = p.shots[k], b = p.shots[k + 1]; Object.assign(m, { on: q - k < 0.5 ? a.on : b.on, at: b.at, grown: mix(a.grown, b.grown, q - k) }); }
+    else if (p.kind === 'again') {
+      // (a round is not shown stroke by stroke: each loop glides from where it was to where the round leaves it)
+      const q = f * p.times, k = Math.min(p.times - 1, Math.floor(q)), a = p.shots[k], b = p.shots[k + 1], to = new Map(Object.entries(b.on).flatMap(([id, l]) => l.map(o => [column(o), id])));
+      m.on = {}; for (const id in a.on) for (const o of a.on[id]) { const w = to.get(column(o)); if (w && w !== id) m.going.push({ from: id, to: w, u: q - k, loops: [o] }); else (m.on[id] ||= []).push(o); }
+      m.at = mix(a.at, b.at, ease(q - k)); m.grown = mix(a.grown, b.grown, q - k); for (const c in tie) m.yarn[c] = { a: a.tie[c], b: b.tie[c], w: ease(q - k) };
+    }
     else {
       const X = m.X = p.X[0] + (p.X[1] - p.X[0]) * f, { d } = p, on = m.on = Object.fromEntries(Object.entries(A.on).map(([k, l]) => [k, l.slice()]));
-      for (const o of p.ops) { const u = (X - o.X) * d; if (u <= -1) break; const out = clamp(1.35 * (1 - Math.abs(u))); if (o.go) { if (u >= 1) Sweater.apply(on, o); else { const [a, b] = o.go; m.busy[a] = m.busy[b] = out; m.going.push({ from: a, to: b, u: (u + 1) / 2, loops: on[a] || [] }); delete on[a]; } } else { if (u < 1) m.busy[o.on] = out; if (u >= 0) { Sweater.apply(on, o); m.fed = o; } } }
-      m.grown = mix(A.grown, Z.grown, f); m.at = { ...A.at }; for (const c in p.feeds) { const [a, b] = p.feeds[c]; m.at[c] = (X - a) * d <= 0 ? a : (X - b) * d >= 0 ? b : X; }
+      for (const o of p.ops) { const u = (X - o.X) * d; if (u <= -1) break; if (!o.go && u > -0.5 && u < 0) { m.yarn[o.by].b = o.on; m.yarn[o.by].w = ease(2 * u + 1); } const out = clamp(1.35 * (1 - Math.abs(u))); if (o.go) { if (u >= 1) { Sweater.apply(on, o, tie); for (const c in tie) for (const e of ['a', 'b']) if (m.yarn[c][e] === o.go[0]) m.yarn[c][e] = o.go[1]; } else { const [a, b] = o.go; m.busy[a] = m.busy[b] = out; m.going.push({ from: a, to: b, u: (u + 1) / 2, loops: on[a] || [] }); delete on[a]; } } else { if (u < 1) m.busy[o.on] = out; if (u >= 0) { if (u < 1 && on[o.on]?.length > 1) m.push[o.on] = 1 - ease(u); Sweater.apply(on, o, tie); m.fed = o; m.yarn[o.by] = { a: o.on, b: o.on, w: 0 }; } } }
+      for (const g of m.going) if (on[g.to]?.length) m.push[g.to] = ease(g.u); m.grown = mix(A.grown, Z.grown, f); m.at = { ...A.at }; for (const c in p.feeds) { const [a, b] = p.feeds[c]; m.at[c] = (X - a) * d <= 0 ? a : (X - b) * d >= 0 ? b : X; }
       const o = m.fed, w = o && p.feeds[o.by]; m.by = w && (X - w[1]) * d < 0 ? o.by : null; m.fed = m.by ? o.on : null;
     }
     return m;
   }
-  follows(l, m) { return m.follow === `${l.part}${l.layer}.${l.w}`; }
+  follows(l, m) { return m.follow === column(l); }
   place(id, m) { return num(id) + (isBack(id) ? m.rack : 0); }
 }

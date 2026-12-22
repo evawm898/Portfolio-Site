@@ -254,20 +254,22 @@ export class Cloth {
   }
   // which loops each needle has: { F3: [{ id: '0.F3', c, at }] }, the oldest first. A loop is named by its course and the
   // needle that made it, for good. at: 'hook', 'latch' (sliding over it), 'stem' (behind the latch), 'spread' (held wide,
-  // ready to be handed over), 'over' (slipping off over the hook)
+  // ready to be handed over), 'over' (slipping off over the hook). A loop on its way to another needle is listed on both
+  // until the first lets go (shared); from, way: which needle gives it, and how far the hand-over is (0..1). on.off: loops
+  // that have just been knocked over, and how far down they are (gone, 0..1)
   loops(m) {
-    const on = {}, S = STAGE, { bb } = this, F = id => (on[id] ||= []); if (!this.bare) for (let k = 0; k < this.n; k++) F('F' + k).push({ id: '0.F' + k, c: 0, at: 'hook' });
+    const on = {}, off = [], S = STAGE, { bb } = this, F = id => (on[id] ||= []); Object.defineProperty(on, 'off', { value: off }); if (!this.bare) for (let k = 0; k < this.n; k++) F('F' + k).push({ id: '0.F' + k, c: 0, at: 'hook' });
     for (const p of this.passes) {
       if (p.i > m.p.i) break; if (p.rack) continue; const c = p.c0 + 1, ids = [...Array(this.n).keys()].map(k => 'F' + k).concat(this.back.map(k => bb + k)), moved = [], q = p === m.p ? m : { p, s: 0 };
       for (const id of ids) {
         const op = this.op(id, { p }), k = +id.slice(1), x = p === m.p ? this.stage(this.place(id, q), m) : 99, l = F(id), set = at => l.forEach(o => { o.at = at; }); if (op === '-' || op === 'M' || op === 'H') continue;
-        if (op === 'K') { set(x < S.LEAVE ? 'hook' : x < S.BEHIND ? 'latch' : x < S.BACK ? 'stem' : x < S.SHUT ? 'latch' : 'over'); if (x >= S.LAID) l.push({ id: c + '.' + id, c, at: 'hook' }); if (x >= S.OFF) on[id] = l.filter(o => o.c === c && o.id === c + '.' + id); }
+        if (op === 'K') { set(x < S.LEAVE ? 'hook' : x < S.BEHIND ? 'latch' : x < S.BACK ? 'stem' : x < S.SHUT ? 'latch' : 'over'); if (x >= S.LAID) l.push({ id: c + '.' + id, c, at: 'hook' }); if (x >= S.OFF) { if (x < S.LOW) off.push(...l.filter(o => o.id !== c + '.' + id).map(o => ({ ...o, on: id, gone: (x - S.OFF) / (S.LOW - S.OFF) }))); on[id] = l.filter(o => o.c === c && o.id === c + '.' + id); } }
         else if (op === 'T') { set(x < S.LEAVE ? 'hook' : x < S.SHUT ? 'latch' : 'hook'); if (x >= S.LAID) l.push({ id: c + '.' + id, c, at: 'hook', tuck: true }); }
         else if (op === 'GIVE') { set(x < S.LEAVE - 0.45 ? 'hook' : x < S.BEHIND - 0.45 ? 'latch' : x < S.BEHIND + 0.4 ? 'stem' : x < S.FREE - 1.2 ? 'spread' : 'over'); if (x >= S.INSIDE) moved.push([id, id[0] === 'F' ? bb + (k - p.r0) : 'F' + (k + p.r0), x]); }
         else if (op === 'TAKE') set(x < S.INSIDE - 0.5 ? 'hook' : x < S.HOOKED ? 'latch' : 'hook');
       }
       // handed over: both needles are inside the loop until the first lets go
-      for (const [a, b, x] of moved) { const l = F(a); F(b).push(...l.map(o => ({ ...o, at: x < S.HOOKED ? 'stem' : 'hook', shared: x < S.FREE }))); if (x >= S.FREE) on[a] = []; else l.forEach(o => { o.shared = true; }); }
+      for (const [a, b, x] of moved) { const l = F(a); F(b).push(...l.map(o => ({ ...o, at: x < S.HOOKED ? 'stem' : 'hook', shared: x < S.FREE, ...(x < S.HOOKED ? { from: a, way: (x - S.INSIDE) / (S.HOOKED - S.INSIDE) } : {}) }))); if (x >= S.FREE) on[a] = []; else l.forEach(o => { o.shared = true; }); }
     }
     return on;
   }
@@ -276,7 +278,10 @@ export class Cloth {
     return edge && k === out ? num(edge.th.A, x) : edge && k === back ? num(edge.th.B, x) : num(knit.th, x);
   }
   // the eyelet: parked beside the edge (or where it was left) until the carriage takes it along, dropped where it stops
-  eye({ p, X, d }) { const e = this.edged ? PARK : 5, l = -e, r = this.n - 1 + e, a = p.from ?? (d > 0 ? l : r), b = p.to ?? (d > 0 ? r : l); return p.yarn ? [(d > 0 ? clamp(X, a, b) : clamp(X, b, a)) * P, EYE.y, EYE.z] : null; }
+  eye({ p, X, d }) { const [a, b] = this.way(p); return p.yarn ? [(d > 0 ? clamp(X, a, b) : clamp(X, b, a)) * P, EYE.y, EYE.z] : null; }
+  way(p) { const e = this.edged ? PARK : 5, l = -e, r = this.n - 1 + e; return [p.from ?? (p.d > 0 ? l : r), p.to ?? (p.d > 0 ? r : l)]; }
+  // where it stands meanwhile, in a pass that lays no yarn: where the last one left it, or where the next one starts
+  parked({ p }) { const last = this.passes.filter(q => q.yarn && q.i < p.i).pop(), next = this.passes.find(q => q.yarn && q.i > p.i); return last ? [this.way(last)[1] * P, EYE.y, EYE.z] : next ? [this.way(next)[0] * P, EYE.y, EYE.z] : null; }
   // the needle the carrier's yarn comes from while this pass has not laid any yet: the last one of the row before, or null
   // where that needle is not one of these
   start({ p, d }) { if (!p.yarn) return null; const a = p.from ?? (this.edged ? (d > 0 ? -1 : this.n) : NaN); for (let k = d > 0 ? 0 : this.n - 1; k >= 0 && k < this.n; k += d) if (d * (k - a) > 0 && p.op?.['F' + k] !== 'H') return a > -0.5 && a < this.n - 0.5 || this.edged ? 'F' + k : null; return null; }
@@ -363,8 +368,8 @@ export class Ring {
   fresh(l) { return mod(l.c, this.feeders) === this.feeder; }
   needles(m) { return Array.from({ length: this.line.n }, (_, k) => { const { no, place } = this.who(k, m); return { id: 'F' + no, bed: 'F', k: no, no: no + 1, slot: 'Fs' + k, x: place * P, u: lift(place), op: 'K', leaf: 0, th: this.knit ? this.line.latch(k, m.flat) : 0, out: Math.abs(place) > this.n / 2 }; }); }
   loops(m) {
-    const on = {}, S = STAGE; for (let k = 0; k < this.line.n; k++) {
-      const { no, place: x, turn } = this.who(k, m), c = turn * this.feeders + this.feeder, id = 'F' + no, l = on[id] = []; if (x < S.OFF) l.push({ id: `${c - 1}.${id}`, c: c - 1, at: x < S.LEAVE ? 'hook' : x < S.BEHIND ? 'latch' : x < S.BACK ? 'stem' : x < S.SHUT ? 'latch' : 'over' }); if (x >= S.LAID) l.push({ id: `${c}.${id}`, c, at: 'hook' });
+    const on = {}, off = [], S = STAGE; Object.defineProperty(on, 'off', { value: off }); for (let k = 0; k < this.line.n; k++) {
+      const { no, place: x, turn } = this.who(k, m), c = turn * this.feeders + this.feeder, id = 'F' + no, l = on[id] = []; if (x < S.OFF) l.push({ id: `${c - 1}.${id}`, c: c - 1, at: x < S.LEAVE ? 'hook' : x < S.BEHIND ? 'latch' : x < S.BACK ? 'stem' : x < S.SHUT ? 'latch' : 'over' }); if (x >= S.LAID) l.push({ id: `${c}.${id}`, c, at: 'hook' }); if (x >= S.OFF && x < S.LOW) off.push({ id: `${c - 1}.${id}`, c: c - 1, at: 'over', on: id, gone: (x - S.OFF) / (S.LOW - S.OFF) });
     } return on;
   }
   eye() { return [0, EYE.y, EYE.z]; }

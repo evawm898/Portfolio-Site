@@ -579,13 +579,13 @@ html { scroll-padding-top: calc(3.5rem + env(safe-area-inset-top)); }
 .km-map__edge { stroke: var(--ink-dim); stroke-width: 1; }
 .km-map__t { fill: var(--ink-dim); font-family: var(--mono); font-size: 10.5px; }
 .km-map__t--s { font-size: 9px; }
-.km-map__plate { fill: var(--color-raised); }
 .km-map__n { fill: var(--ink-dim); font-family: var(--mono); font-size: 11px; }
 .km-map__needle line { stroke: #8f9b9e; stroke-width: 2.6; }
 .km-map__needle path { fill: none; stroke: #cfd5d6; stroke-width: 1.8; stroke-linecap: round; }
 .km-map__loop ellipse { stroke-width: 2.4; }
 .km-map__loop text { fill: var(--black); font-family: var(--mono); font-size: 10.5px; font-weight: 600; }
 .km-map__yarn { fill: none; stroke-width: 2; }
+.km-map__grip { fill: #cfd5d6; }
 .km-map__carrier path { fill: #b9c0c1; }
 .km-an__strip { border: 1px solid var(--line); background: var(--color-raised); margin: 0 0 0.5rem; }
 .km-an__strip svg { display: block; width: 100%; height: auto; overflow: hidden; }

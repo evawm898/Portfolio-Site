@@ -544,32 +544,41 @@
       const s = document.querySelector(`svg[data-kmp="${i}"]`); if (!s) continue;
       const list = [];
       s.querySelectorAll('path, polyline, line, circle, ellipse').forEach((e, n) => {
-        if (e.closest('[data-steel], defs, clipPath, mask, marker, .km-legend')) return;
-        const c = getComputedStyle(e); if (c.stroke === 'none' || !seen(e) && e.tagName !== 'line') return;
+        if (e.closest('[data-steel], [data-mark], defs, clipPath, mask, marker, .km-legend')) return;
+        const c = getComputedStyle(e), mine = !!e.closest('[data-yarn]'), loop = e.closest('[data-loop]'); const box = e.getBoundingClientRect(); if (c.stroke === 'none' || c.display === 'none' || c.visibility === 'hidden' || !(box.width || box.height)) return; let o = 1; for (let q = e; q && q !== s; q = q.parentElement) o *= +getComputedStyle(q).opacity; if (o < 0.12) return;
         const w = parseFloat(c.strokeWidth); if (!(w >= 1.6)) return;
-        const m = c.stroke.match(/[\d.]+/g); if (!m || !YC.includes(m.slice(0, 3).map(Math.round).join())) return;
+        const m = c.stroke.match(/[\d.]+/g); if (!m || !mine && !YC.includes(m.slice(0, 3).map(Math.round).join())) return;
         const L = e.getTotalLength ? e.getTotalLength() : 0; if (L < 3 * w) return;
         // points along it, a new one at every M (a path may hold several pieces of yarn)
-        const d = Math.max(0.35, w / 4), N = Math.min(2400, Math.ceil(L / d)), P = []; let prev = null, cur = [];
-        for (let k = 0; k <= N; k++) { const q = e.getPointAtLength(L * k / N); if (prev && Math.hypot(q.x - prev.x, q.y - prev.y) > 2.5 * L / N) { P.push(cur); cur = []; } cur.push([q.x, q.y]); prev = q; } P.push(cur);
+        const d = Math.max(0.35, w / 4), N = Math.min(2400, Math.ceil(L / d)), P = [], T = s.getScreenCTM().inverse().multiply(e.getScreenCTM()); let prev = null, cur = [];
+        const cl = e.closest('[clip-path]'), cr = cl && document.querySelector(cl.getAttribute('clip-path').slice(4, -1) + ' rect'), x0 = cr ? +cr.getAttribute('x') : -1e9, x1 = cr ? x0 + +cr.getAttribute('width') : 1e9;      // (what a clip path hides is not there)
+        for (let k = 0; k <= N; k++) { const q = e.getPointAtLength(L * k / N).matrixTransform(T); if (q.x < x0 || q.x > x1) { if (cur.length) { P.push(cur); cur = []; } prev = null; continue; } if (prev && Math.hypot(q.x - prev.x, q.y - prev.y) > 2.5 * L / N) { P.push(cur); cur = []; } cur.push([q.x, q.y]); prev = q; } P.push(cur);
         // the tightest bend, over a stretch of the stroke's own width
         let bend = 1e9, at = null; const r = w / 2, st = L / N, K1 = Math.max(1, Math.round(r / st));
         for (const c1 of P) for (let k = K1; k < c1.length - K1; k++) { const a = c1[k - K1], b = c1[k], q = c1[k + K1], u = [b[0] - a[0], b[1] - a[1]], v = [q[0] - b[0], q[1] - b[1]], th = Math.abs(Math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1])); if (th > 0.05) { const R = (Math.hypot(...u) + Math.hypot(...v)) / 2 / (2 * Math.tan(Math.min(th, 3.1) / 2)) * 1 / r; if (R < bend) { bend = R; at = b; } } }
-        list.push({ n, tag: e.tagName, w, bend, at, L, P: P.flat() });
+        list.push({ n, tag: e.tagName, w, bend, at, L, P: P.flat(), loop: loop && loop.dataset.loop, faint: o < 0.25 || L < 5 * w, x0, x1 });
       });
       res[i] = list;
     }
     return res;
   };
   // a 2D animation's yarn through time: bends tighter than the stroke's own half width, and strokes that jump
-  K.run2D = ({ player, ids, ts, hop = 6, deep = 5 }) => {
+  K.run2D = ({ player, ids, ts, hop = 6, deep = 3 }) => {
     const p = window.__km[player]; p.userPaused = true; p.pause(); const rec = [];
     const at = t => { p.seek(t); const y = K.yarn2D({ ids }), o = { t, y }; return o; };
     // how far a drawing's yarn moved, in its own units: furthest point of either frame from the other
-    const far = (A, B) => { let w = 0; if (!A.length || !B.length) return 0; for (const [X, Y] of [[A, B], [B, A]]) for (let i = 0; i < X.length; i += 3) { let b = 1e9; for (let j = 0; j < Y.length; j += 2) { const d = (X[i][0] - Y[j][0]) ** 2 + (X[i][1] - Y[j][1]) ** 2; if (d < b) b = d; } if (b > w) w = b; } return Math.sqrt(w); };
-    const hops = (a, b) => { const o = {}; for (const i of ids) { const A = (a.y[i] || []).flatMap(l => l.P), B = (b.y[i] || []).flatMap(l => l.P), d = far(A, B); if (d > hop) o[i] = d; } return o; };
+    const far = (A, B, odd = [], [x0, x1] = [-1e9, 1e9]) => { let w = 0; if (!A.length || !B.length) return 0; const skip = new Set(odd); for (const [X, Y] of [[A, B], [B, A]]) for (let i = 0; i < X.length; i += 3) { if (skip.has(X[i])) continue; let b = Math.min(X[i][0] - x0, x1 - X[i][0]) ** 2; for (let j = 0; j < Y.length; j += 2) { const d = (X[i][0] - Y[j][0]) ** 2 + (X[i][1] - Y[j][1]) ** 2; if (d < b) b = d; } if (b > w) w = b; } return Math.sqrt(w); };
+    // (a loop map's loops are followed one by one: a loop that is there in both moments may not have jumped. A new one
+    // appears on the yarn, an old one fades as it leaves its needle; what is all but faded is gone)
+    const mid = P => P.reduce((a, q) => [a[0] + q[0] / P.length, a[1] + q[1] / P.length], [0, 0]);
+    const hops = (a, b) => { const o = {}; for (const i of ids) {
+      const all = [a.y[i] || [], b.y[i] || []], was = new Map(all[0].filter(l => l.loop).map(l => [l.loop, l])), now = new Set(all[1].map(l => l.loop)), odd = all[0].filter(l => l.faint || l.loop && !now.has(l.loop)).concat(all[1].filter(l => l.faint || l.loop && !was.has(l.loop))).flatMap(l => l.P); let w = far(all[0].flatMap(l => l.P), all[1].flatMap(l => l.P), odd, all.flat().map(l => [l.x0, l.x1]).find(q => q[0] > -1e9)), who = 'yarn';
+      for (const l of all[1]) if (l.loop && was.has(l.loop) && l.P.length && was.get(l.loop).P.length) { const p = mid(l.P), q = mid(was.get(l.loop).P), d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d > w) { w = d; who = 'loop ' + l.loop; } } if (w > hop) o[i] = { v: w, who };
+    } return o; };
     const keep = (f, h) => rec.push({ t: f.t, bend: Object.fromEntries(ids.map(i => [i, (f.y[i] || []).filter(l => l.bend < 1).map(l => ({ n: l.n, tag: l.tag, v: l.bend, at: l.at }))])), hop: h });
-    const step = (a, b, d) => { const h = hops(a, b); if (d > 0 && Object.keys(h).length) { const m = at((a.t + b.t) / 2); step(a, m, d - 1); step(m, b, d - 1); } else keep(b, h); };
+    // (at the finest step: is it a jump, or does it only go fast? A jump stays, however short the time; a move gets shorter)
+    const top = h => Math.max(0, ...Object.values(h).map(q => q.v)), jump = (a, b, h) => { for (let i = 0; i < 9 && top(h); i++) { const m = at((a.t + b.t) / 2), l = hops(a, m), r = hops(m, b); if (top(l) >= top(r)) { b = m; h = l; } else { a = m; h = r; } } return h; };
+    const step = (a, b, d) => { const h = hops(a, b); if (d > 0 && Object.keys(h).length) { const m = at((a.t + b.t) / 2); step(a, m, d - 1); step(m, b, d - 1); } else keep(b, Object.keys(h).length ? jump(a, b, h) : h); };
     let last = at(ts[0]); keep(last, {});
     for (let i = 1; i < ts.length; i++) { const f = at(ts[i]); step(last, f, deep); last = f; }
     return rec;

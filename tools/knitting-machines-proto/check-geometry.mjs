@@ -116,7 +116,7 @@ async function pool(items, n, make, work, done) {
 }
 // --only: players or parts of an animation's name, separated by ; (a name may hold a comma)
 const only = arg.only ? String(arg.only).split(';').map(o => o.trim().toLowerCase()) : null;
-const chosen = t => !only || only.some(o => (t.player || t).toLowerCase() === o || (t.name || '').toLowerCase().includes(o));
+const chosen = t => !only || only.some(o => [t.player || t, String(t.player || t).split(':')[0]].some(n => n.toLowerCase() === o) || (t.name || '').toLowerCase().includes(o));
 
 export async function run3D(edits = {}, { tasks = TASKS, quiet = false, shots = null } = {}) {
   const S = await serve(edits);
@@ -226,7 +226,7 @@ export async function run2D(edits = {}, { quiet = false, players = PLAYERS2D } =
       for (const t of range(0, 1, QUICK ? 6 : 24)) { await page.evaluate(a => window.__kmp.seek(a), { player, t }); await words(page, ids, true, i => ({ task: '2D · ' + j.p, view: names[i], t }), j.w); }
       if (j.w !== WIDTHS[0][0]) return;             // (the drawing's own units: the same at every width)
       const rec = await page.evaluate(a => window.__kmp.run2D(a), { player, ids, ts: range(0, 1, per(200)) });
-      for (const f of rec) { for (const i of ids) for (const b of f.bend[i] || []) out.push({ task: '2D · ' + j.p, view: names[i], width: j.w, rule: 'bend', a: 'yarn ' + b.n, b: '', v: 1 - b.v, t: f.t }); for (const i in f.hop) out.push({ task: '2D · ' + j.p, view: names[i], width: j.w, rule: 'snap', a: 'yarn', b: '', v: f.hop[i], t: f.t }); }
+      for (const f of rec) { for (const i of ids) for (const b of f.bend[i] || []) out.push({ task: '2D · ' + j.p, view: names[i], width: j.w, rule: 'bend', a: 'yarn ' + b.n, b: '', v: 1 - b.v, t: f.t }); for (const i in f.hop) out.push({ task: '2D · ' + j.p, view: names[i], width: j.w, rule: 'snap', a: f.hop[i].who, b: '', v: f.hop[i].v, t: f.t }); }
     }, (j) => { done++; if (j.error) failed.push(`${j.p || 'still'} at ${j.w}: ${j.error}`); if (!quiet) console.log(`  [2D ${done}/${jobs.length}] ${j.p || 'still drawings'} at ${j.w}${j.error ? ': ERROR ' + j.error.split('\n')[0] : ''}`); });
   S.close();
   const m = new Map();
