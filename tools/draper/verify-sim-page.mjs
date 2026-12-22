@@ -10,9 +10,11 @@
      demo     WebGPU's answers match JavaScript's; the knit stretches and the woven holds, in the numbers and in the
               colours; all three colourings and both solvers work
      tune     a wrong card is refused by name; a tuning can be stopped; one that finishes reaches the demo
-     bench    the benchmark finishes, and its report has every row it showed and can be copied
+     bench    pressed at once, the benchmark waits for the WebGPU check and times both solvers; its report has every row it
+              showed and can be copied
      nogpu    a browser without WebGPU says so and runs on JavaScript; the weight and the other seam work; nothing
               overflows sideways at any width a folding phone has, and the canvas stays sharp
+     gpudies  WebGPU that passes the check and then fails on the real cloth is dropped for JavaScript
      nogl     a browser without WebGL says so and still gives the numbers
    The solver itself has its own check, verify-sim.mjs. */
 import { createServer } from 'node:http';
@@ -48,7 +50,7 @@ const VISITS = {
     ok((await p.$$('#calTable tbody tr')).length === 7, 'seven numbers against the card'); await until(() => draper.state.mode === 'demo' && draper.sim);
   } },
   bench: { flags: GPU, size: [466, 678], async go(p, ok, until, ctx) {
-    await until(() => document.querySelector('[data-solver="gpu"]').getAttribute('aria-pressed') === 'true'); await p.click('#bench'); await until(() => !document.getElementById('report').hidden, 110000);
+    ok(await p.evaluate(() => draper.state.gpu === null), 'pressed before the WebGPU check is through'); await p.click('#bench'); await until(() => !document.getElementById('report').hidden, 110000);
     const report = await p.inputValue('#report'), rows = await p.$$eval('#benchRows tr', (r) => r.map((t) => [...t.children].map((c) => c.textContent))); ok(rows.some((r) => r[2] === 'WebGPU') && rows.some((r) => r[2] === 'JavaScript'), `${rows.length} rows, both solvers`);
     const lines = report.split('\n'), table = lines.slice(lines.findIndex((l) => /edge mm +points/.test(l)) + 1).map((l) => l.trim().split(/ +/)), same = (r, t) => t && `${t[0]} mm` === r[0] && t[1] === r[1].replace(/,/g, '') && t[3] === r[2] && t[4] === String(parseFloat(r[3]).toFixed(1));
     ok(table.length === rows.length && rows.every((r, i) => same(r, table[i])), `the report repeats the table line for line (${table.length} of ${rows.length})`); ok(report.includes('1 m²') && /WebGPU .*agrees/.test(report), 'and says what was run and that WebGPU was checked'); ok(rows.every((r) => +r[5] > 0 && parseFloat(r[3]) > 0), `largest cloth run: ${rows[rows.length - 1][1]} points on ${rows[rows.length - 1][2]}`);
@@ -61,6 +63,11 @@ const VISITS = {
     await p.click('[data-layout="beside"]'); await until(() => draper.demo.layout === 'beside' && draper.sim); await rest(); const [w, k] = await read(); ok(w.load_N_per_m > 1.2 * k.load_N_per_m && /woven carries/.test(await p.textContent('#reading')), `side by side: “${await p.textContent('#reading')}”`);
     for (const [x, y] of [[360, 740], [466, 678], [626, 890], [760, 900], [761, 900], [890, 626], [960, 700]]) { await p.setViewportSize({ width: x, height: y }); await p.waitForTimeout(120); const wide = await p.evaluate(() => document.scrollingElement.scrollWidth - innerWidth), sharp = await p.evaluate(() => { const v = document.getElementById('view'); return Math.min(v.width / v.clientWidth, v.height / v.clientHeight) / Math.min(devicePixelRatio, 2); }); ok(wide <= 0 && sharp > 0.95, `${x} × ${y}: ${wide > 0 ? `${wide} px too wide` : 'fits'}, canvas ${sharp > 0.95 ? 'sharp' : `at ${sharp.toFixed(2)} of the screen's sharpness`}`); }
   } },
+  /* the check's small cloths fit on the GPU, the demo's does not */
+  gpudies: { flags: GPU, size: [466, 678], fault: ['', 'draper/sim/gpu.js', 'static async create(cloth, opt) {', "static async create(cloth, opt) { if (cloth.n > 1000) throw new Error('out of memory');"], async go(p, ok, until) {
+    await until(() => /WebGPU stopped/.test(document.getElementById('solverNote').textContent)); ok(/out of memory/.test(await p.textContent('#solverNote')) && (await p.isDisabled('[data-solver="gpu"]')), `“${await p.textContent('#solverNote')}”`);
+    await until(() => draper.still && /JavaScript · at rest/.test(document.getElementById('status').textContent)); ok(true, `the demo goes on: ${await p.textContent('#status')}`);
+  } },
   nogl: { flags: ['--disable-gpu', '--disable-software-rasterizer', '--disable-3d-apis'], size: [466, 678], async go(p, ok, until) {
     await until(() => draper.still && document.getElementById('reading').textContent !== ''); ok(/no WebGL/.test(await p.textContent('#notice')) && (await p.isVisible('#notice')), `“${await p.textContent('#notice')}”`); ok(/the same load/.test(await p.textContent('#reading')), `“${await p.textContent('#reading')}”`);
   } },
@@ -72,14 +79,14 @@ const MUTANTS = [
   ['ramp-upside-down', 'draper/sim/view.js', "'#1b3537', '#1c6b6b', '#2fa3a3', '#86cdc6', '#f3fbf9'", "'#f3fbf9', '#86cdc6', '#2fa3a3', '#1c6b6b', '#1b3537'", 'demo'],
   ['too-wide-for-a-phone', 'draper-sim.css', '.dr__table { width: 100%;', '.dr__table { min-width: 34rem;', 'nogpu'],
   ['tuning-goes-nowhere', 'draper-sim.js', "state.materials[card.kind === 'knit' ? 1 : 0] = r.material;", '', 'tune'],
-  ['report-forgets-rows', 'draper-sim.js', 'benchText(rows, about(say))', 'benchText(rows.slice(1), about(say))', 'bench'],
+  ['report-forgets-rows', 'draper-sim.js', 'benchText(rows, about(', 'benchText(rows.slice(1), about(', 'bench'],
 ];
 
 const LAUNCH = {};
 const browser = (flags) => (LAUNCH[flags.join()] ??= chromium.launch({ args: flags }));
 async function visit(name, mutant = null) {
-  const { flags, size, go } = VISITS[name], lines = [], ok = (good, text) => lines.push([!!good, text]), t0 = Date.now();
-  const server = createServer((q, r) => { let path = decodeURIComponent(q.url.split('?')[0]); if (path === '/draper-sim') path = '/draper-sim.html'; const file = HOME + path.slice(1); if (path.includes('..') || !existsSync(file)) { r.statusCode = 404; return r.end(); } r.setHeader('content-type', TYPES[file.split('.').pop()] ?? 'application/octet-stream'); let body = readFileSync(file); if (mutant && path === `/${mutant[1]}`) body = String(body).replace(mutant[2], () => mutant[3]); r.end(body); }).listen(0);
+  const { flags, size, go, fault } = VISITS[name], lines = [], ok = (good, text) => lines.push([!!good, text]), t0 = Date.now();
+  const server = createServer((q, r) => { let path = decodeURIComponent(q.url.split('?')[0]); if (path === '/draper-sim') path = '/draper-sim.html'; const file = HOME + path.slice(1); if (path.includes('..') || !existsSync(file)) { r.statusCode = 404; return r.end(); } r.setHeader('content-type', TYPES[file.split('.').pop()] ?? 'application/octet-stream'); let body = readFileSync(file); for (const m of [mutant, fault]) if (m && path === `/${m[1]}`) { if (!String(body).includes(m[2])) wrong.push(`${m[1]} no longer has the text to break`); body = String(body).replace(m[2], () => m[3]); } r.end(body); }).listen(0);
   await new Promise((y) => server.once('listening', y)); const ctx = await (await browser(flags)).newContext({ viewport: { width: size[0], height: size[1] }, deviceScaleFactor: 2 }), p = await ctx.newPage(), wrong = [];
   await ctx.route(/^https?:\/\/(?!localhost)/, (r) => r.abort());                                      // fonts and the like: not what is being checked
   p.on('pageerror', (e) => wrong.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && !/ERR_FAILED|net::/.test(m.text())) wrong.push(m.text().slice(0, 200)); });

@@ -23,7 +23,9 @@ let demo = null, sim = null, run = 0, still = 0, top = 0;           // run: whic
 const make = (kind, scene, opt) => (kind === 'gpu' ? GpuCloth.create(scene.cloth, opt) : new CpuCloth(scene.cloth, opt));
 async function startDemo() {
   const mine = ++run; state.mode = 'demo'; if (sim?.destroy) sim.destroy(); sim = null; still = 0; top = 0;
-  const scene = mixedDemo({ materials: state.materials, layout: state.layout, hem: state.hem }), next = await make(state.solver, scene, { ...SOLVE, collider: scene.body }); if (mine !== run) return next.destroy?.();
+  const scene = mixedDemo({ materials: state.materials, layout: state.layout, hem: state.hem }); let next;
+  try { next = await make(state.solver, scene, { ...SOLVE, collider: scene.body }); } catch (e) { if (mine !== run) return; if (state.solver === 'gpu') return fallBack(e); throw e; }
+  if (mine !== run) return next.destroy?.();
   demo = scene; sim = next; scene.setHem(state.hem); sim.setMass(); spread = spreader(scene.cloth);            // the weight may have moved while the solver was starting
   if (view) { showCloth(scene); view.move(sim.x); view.look(...LOOK[state.layout]); }
   colour(); report(); loop(mine);
@@ -122,19 +124,20 @@ $('card').onchange = stored;
 /* ---------- benchmark ---------- */
 let stopBench = null;
 $('bench').onclick = async () => {
-  if (stopBench) return stopBench(); let stopped = false; stopBench = () => { stopped = true; };
-  const mine = ++run; state.mode = 'bench'; $('scale').classList.add('is-off'); $('bench').textContent = 'Stop'; $('benchRows').replaceChildren(); $('benchScroll').hidden = false; $('copy').hidden = $('report').hidden = true; if (sim?.destroy) sim.destroy(); sim = null;
-  const kinds = state.gpu ? ['gpu', 'cpu'] : ['cpu'], rows = []; let framed = false, failed = null;
+  if (stopBench) return stopBench(); let stopped = false; stopBench = () => { stopped = true; }; $('bench').textContent = 'Stop';
+  if (state.gpu === null) { $('benchNote').textContent = 'Waiting for the WebGPU check to finish.'; await Promise.race([checked, new Promise((r) => setTimeout(r, 30000))]); }
+  const mine = ++run; state.mode = 'bench'; $('scale').classList.add('is-off'); $('benchNote').textContent = ''; $('benchRows').replaceChildren(); $('benchScroll').hidden = false; $('copy').hidden = $('report').hidden = true; if (sim?.destroy) sim.destroy(); sim = null;
+  const kinds = state.gpu ? ['gpu', 'cpu'] : ['cpu'], rows = []; let framed = false, failed = [];
   const row = (r) => { rows.push(r); const t = document.createElement('tr'); for (const v of [`${r.edge_mm.toFixed(0)} mm`, r.points.toLocaleString('en'), NAMES[r.kind], `${r.solve_ms.toFixed(1)} ms`, `${r.draw_ms.toFixed(1)} ms`, r.fps.toFixed(0)]) { const c = document.createElement('td'); c.textContent = v; t.append(c); } $('benchRows').append(t); $('benchNote').textContent = `${r.edge_mm.toFixed(0)} mm on ${NAMES[r.kind]}: ${r.fps.toFixed(0)} frames a second.`; };
   try {
-    await runBench({ materials: state.materials, kinds, make, pause: wait, onRow: row, stop: () => stopped || mine !== run,
-      show: (scene) => { if (view) { showCloth({ ...scene, seams: [{ a: { piece: 0, ids: scene.cloth.pieces[0].mesh.sides[1] } }] }); if (!framed) view.look([0, -0.12, 0], 0.62, [1, 0.55, 1]); framed = true; } }, draw: (s) => { if (view) { view.move(s.x); view.draw(); } } });
-  } catch (e) { failed = e; }
+    ({ failed } = await runBench({ materials: state.materials, kinds, make, pause: wait, onRow: row, stop: () => stopped || mine !== run,
+      show: (scene) => { if (view) { showCloth({ ...scene, seams: [{ a: { piece: 0, ids: scene.cloth.pieces[0].mesh.sides[1] } }] }); if (!framed) view.look([0, -0.12, 0], 0.62, [1, 0.55, 1]); framed = true; } }, draw: (s) => { if (view) { view.move(s.x); view.draw(); } } }));
+  } catch (e) { failed = [e.message]; }
   stopBench = null; $('bench').textContent = 'Run benchmark';
   if (rows.length) {
     const say = kinds.map((k) => { const f = finest(rows, k); return f ? `${NAMES[k]}: over ${BENCH.enough} fps up to ${f.points.toLocaleString('en')} points (${f.edge_mm.toFixed(0)} mm)` : `${NAMES[k]}: not over ${BENCH.enough} fps at any size`; });
-    $('benchNote').textContent = `${failed ? `! Stopped early: ${failed.message}. ` : ''}${say.join('. ')}.`; $('report').value = benchText(rows, about(say)); $('copy').hidden = $('report').hidden = false;
-  } else $('benchNote').textContent = failed ? `! ${failed.message}` : 'Stopped.';
+    $('benchNote').textContent = `${failed.map((f) => `! ${f}. `).join('')}${say.join('. ')}.`; $('report').value = benchText(rows, about([...failed, ...say])); $('copy').hidden = $('report').hidden = false;
+  } else $('benchNote').textContent = failed.length ? `! ${failed.join('. ')}.` : 'Stopped.';
   if (mine === run) startDemo();
 };
 const about = (say) => [`Draper benchmark, ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC`, navigator.userAgent, `Screen ${screen.width} × ${screen.height}, window ${innerWidth} × ${innerHeight}, pixel ratio ${devicePixelRatio}, ${navigator.hardwareConcurrency ?? '?'} cores`, state.gpuNote || 'WebGPU not checked', ...(state.lastCalibration ? [`Calibration of ${state.lastCalibration.name}: ${state.lastCalibration.converged ? 'converged' : 'did not converge'}, ${state.lastCalibration.trials} trials, ${state.lastCalibration.seconds.toFixed(0)} s`] : []), ...say, ''];
@@ -143,4 +146,4 @@ $('copy').onclick = async () => { const t = $('report'); try { await navigator.c
 /* for the page check in tools/draper */
 window.draper = { state, get sim() { return sim; }, get demo() { return demo; }, get still() { return still > 20; }, view };
 
-stored(); startDemo().then(tryGpu);
+stored(); const checked = startDemo().then(tryGpu);

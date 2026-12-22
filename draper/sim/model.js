@@ -29,8 +29,8 @@
    of points, the same for x, y and z) whose rows sum to zero. Both solvers use it as it stands.
 
    PATCHES. The solvers pass news from point to neighbour, one mesh edge per iteration, so with the few iterations a phone
-   can afford a stiff cloth would fall and swing as if through treacle. The cloth is therefore also cut into a couple of
-   dozen patches that can each shift as one; solving for those exactly, alongside, carries the large movements. */
+   can afford a stiff cloth would fall and swing far too slowly. The cloth is therefore also cut into up to 40 patches that
+   can each shift as one; solving for those exactly, alongside, carries the large movements. */
 
 export const BIAS = { stiffness: ({ kWarp, kWeft, shear }) => 4 / (1 / kWarp + 1 / kWeft + 1 / shear),
   shearFor: ({ kWarp, kWeft, bias }) => 1 / (4 / bias - 1 / kWarp - 1 / kWeft) };

@@ -223,7 +223,7 @@ own and shares nothing with it yet. To drape its patterns, something has to turn
 | `draper/sim/scenes.js`, `draper/sim/bench.js`, `draper/sim/view.js`, `draper/sim/worker.js`, `draper-sim.html/.css/.js` | the page |
 | `tools/draper/calibrate.mjs` | tune a card from the command line |
 | `tools/draper/bench.mjs` | the solver's speed without a screen |
-| `tools/draper/verify-sim.mjs` | the bars; `--negative-control` breaks the solver 17 ways and wants each one noticed |
+| `tools/draper/verify-sim.mjs` | the bars; `--negative-control` breaks the engine 18 ways and wants each one noticed |
 | `tools/draper/verify-sim-page.mjs` | the page in Chromium, WebGPU included; `--negative-control` breaks it 5 ways |
 
 `verify-sim.mjs` runs in CI (`draper-sim-gate.yml`). The page check wants a browser with WebGPU and is run by hand.

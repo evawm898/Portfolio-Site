@@ -5,7 +5,7 @@ export const CARD_FORMAT = 'em-fabric-card', CARD_VERSION = 1;
 export const G = 9.81;                         // m/s²
 
 /* The two invented cards. Written before the calibration was ever run and never changed to suit it. The numbers are
-   ordinary for their kind; the one cross-check is Cusick's 1965 regression over 130 fabrics,
+   ordinary for their kind; the one cross-check is Cusick's 1965 regression (quoted at the link in SIM-PLAN.md, limits),
    DC = 35.6 c − 3.61 c² − 2.59 A + 0.0461 A² + 17 (c: bending length, cm; A: the angle a cloth shears before it buckles):
    78 % at c = 3.0 needs A ≈ 6°, a firm woven, and 28 % at c = 1.3 needs A ≈ 15°, a loose one. */
 export const CARDS = [
@@ -52,7 +52,7 @@ export function readCard(card) {
   const bad = [];
   if (!card || typeof card !== 'object') throw new Error('not a fabric card');
   if (card.format !== CARD_FORMAT) bad.push(`format is "${card.format}", expected "${CARD_FORMAT}"`);
-  if (!(card.version <= CARD_VERSION)) bad.push(`version ${card.version} is newer than this page reads (${CARD_VERSION})`);
+  if (typeof card.version !== 'number') bad.push('version is missing'); else if (card.version > CARD_VERSION) bad.push(`version ${card.version} is newer than this page reads (${CARD_VERSION})`);
   for (const [name, get, lo, hi, unit] of [...RANGES, ...OPTIONAL.filter((o) => o[5](card))]) { const v = get(card); if (typeof v !== 'number' || !Number.isFinite(v)) bad.push(`${name} is missing`); else if (v < lo || v > hi) bad.push(`${name} is ${v} ${unit}, outside ${lo}–${hi}`); }
   const drape = { sample_cm: 30, disc_cm: 18, ...card.drape };
   if (!(drape.sample_cm > drape.disc_cm && drape.disc_cm > 0)) bad.push('drape.sample_cm must be larger than drape.disc_cm');

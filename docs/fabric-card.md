@@ -47,7 +47,8 @@ both if you can. A cloth that bends differently along and across hangs in fewer,
 | `bias.load_N_per_m`, `bias.stretch_pct` | N/m, % | 0.5–200, 0.1–40 | **no, but worth it** | Shear stiffness, which is stretch on the bias |
 | `friction` | | 0–2 | no, 0.35 | Grip on the body |
 
-A card with a missing or impossible number is refused, with every bad field named. Nothing is filled in quietly.
+A card with a missing or impossible number is refused, with every bad field named. Only the defaults in the table are ever
+filled in.
 
 ## How to measure each one
 
