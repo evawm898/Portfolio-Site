@@ -87,7 +87,7 @@ async function renders(jobs) {
   await page.route('**fonts.googleapis.com/**', (r) => r.abort()); await page.route('**fonts.gstatic.com/**', (r) => r.abort());
   await page.goto(`http://127.0.0.1:${server.address().port}/bug.html`);
   await page.waitForFunction(() => !!window.__bug);
-  await page.addStyleTag({ content: '.bg-panel,.bg-view,.bg-header,.bg-edbar,.bg-viewtoggle{visibility:hidden!important}' });
+  await page.addStyleTag({ content: '.bg-panel,.bg-header,.bg-edbar,.bg-viewbar{visibility:hidden!important}' });
   const png = async () => (await page.screenshot({ type: 'png' })).toString('base64');
   for (const j of jobs) {
     await page.evaluate((q) => window.__bug.setParams(q), j.params); await page.evaluate(() => window.__bug.flushBuild());

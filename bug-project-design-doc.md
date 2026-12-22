@@ -3400,3 +3400,24 @@ notches (E7 found it, 0.028 mm).
 is unchanged; the leading edge moved by at most 2.31 mm on a 41 mm wing. #31, #42 and #60 keep theirs: that
 hollow is the root itself. Saved designs carry their own outlines and do not move. LC in the library gate holds
 every leading edge to 12 degrees of wrong-way bend.
+
+### 20.4 Light and views
+
+- One key light casts shadows and is aimed from the camera, with a weak fill from below and a back light. The body
+  is a warm grey and the wings a grey green, both matt.
+- The bug is framed in the part of the window the title, panel, view bar and outline editor leave free, at every
+  size. The camera keeps its aim and shifts the picture (`setViewOffset`), so the page and the 3D stay in step. The
+  3/4 view looks from behind and above the tail, so the body reads upright.
+- One bar holds the views and SVG. SVG is one click from any view.
+
+### 20.5 The panel and its words
+
+- Order: Wings, Body, Legs, Antennae, From a picture, Print, My designs. A section opens on at most five controls;
+  the rest are under More inside it. The gallery opens on eight shapes, and Show all shows the library.
+- The export buttons and the read-out stay at the foot of the panel.
+- Labels name the part and the property, 28 characters at most. Messages say what happened and what to do. The
+  build time, the mirror check and the junction figures are off the page; the gate reports them.
+- Control ids and saved designs are unchanged.
+
+Gate: `tools/verify-bug-page.mjs` (Chromium, PG1 to PG7, six mutants), the `page` job of `bug-gate.yml`.
+Sheet: `node tools/shot-bug-finish.mjs <out.png> --base <a tree from before the pass, 84ead79>`.

@@ -138,16 +138,20 @@ export const JUNCTION_FUSED_FRAC = 0.5;     // blended wing material within this
 /* Parameter declaration — the ONE place a control is defined          */
 /* ------------------------------------------------------------------ */
 
+/* The panel (design doc §20.5): each section opens on two to four controls, the
+   rest are in its More. `parent`: a drop-down inside that section. */
 export const SECTIONS = [
-  { id: 'plan', label: 'Body', open: true },
-  /* the FINE body controls (Eva's ruling, §17): every head / thorax / abdomen /
-     cross-section / segment control, in ONE collapsed drop-down inside Body,
-     closed by default. Editing any of them makes the body type Custom. */
-  { id: 'bodyFine', label: 'Fine controls — head, thorax, abdomen, cross-section, segments', parent: 'plan' },
-  { id: 'legs', label: 'Legs' },
-  { id: 'antennae', label: 'Antennae' },
   { id: 'wings', label: 'Wings', open: true },
-  { id: 'venation', label: 'Venation (Phase 2)' },
+  { id: 'wingsMore', label: 'More', parent: 'wings' },
+  { id: 'pairs', label: 'Each pair', parent: 'wings' },
+  { id: 'plan', label: 'Body' },
+  /* the FINE body controls (Eva's ruling, §17), in ONE collapsed drop-down inside
+     Body. Editing any of them makes the body type Custom. */
+  { id: 'bodyFine', label: 'More', parent: 'plan' },
+  { id: 'legs', label: 'Legs' },
+  { id: 'legsMore', label: 'More', parent: 'legs' },
+  { id: 'antennae', label: 'Antennae' },
+  { id: 'antennaeMore', label: 'More', parent: 'antennae' },
   { id: 'print', label: 'Print' },
 ];
 
@@ -166,73 +170,73 @@ export const PARAM_SPEC = [
   /* BODY TYPE + the two primary sliders (§17). The builder reads none of the
      three: a preset is a set of PROPORTIONS that fitBody() turns into the fine
      fields below (one owner), so a model is always built from the fine fields. */
-  { id: 'bodyType', section: 'plan', label: 'Body type', kind: 'choice', default: 'butterfly', meta: true,
+  { id: 'bodyType', section: 'plan', label: 'Type', kind: 'choice', default: 'butterfly', meta: true,
     options: [['butterfly', 'Butterfly'], ['moth', 'Moth'], ['bee', 'Bee'], ['dragonfly', 'Dragonfly'], ['spider', 'Spider'], ['custom', 'Custom']] },
-  R('bodySize', 'plan', 'Size — body length as a proportion of the wingspan', BODY_SIZE_RANGE[0], BODY_SIZE_RANGE[1], 0.01, 0.32, '× span'),
-  R('bodyWidth', 'plan', 'Width — slender ↔ stout (head, thorax and abdomen together)', BODY_WIDTH_RANGE[0], BODY_WIDTH_RANGE[1], 0.01, 1, '×'),
+  R('bodySize', 'plan', 'Body length', BODY_SIZE_RANGE[0], BODY_SIZE_RANGE[1], 0.01, 0.32, '× span'),
+  R('bodyWidth', 'plan', 'Body width', BODY_WIDTH_RANGE[0], BODY_WIDTH_RANGE[1], 0.01, 1, '×'),
 
   { id: 'bodyParts', section: 'bodyFine', label: 'Body parts', kind: 'choice', default: '3',
-    options: [['3', '3 — head, thorax, abdomen'], ['2', '2 — cephalothorax, abdomen']] },
-  R('roundness', 'bodyFine', 'Cross-section roundness', 1.5, 6, 0.1, 2.0, '', null),
-  { id: 'pointedTips', section: 'bodyFine', label: 'Terminations pointed — abdomen, tarsi, antennae (off: rounded ends)', kind: 'bool', default: true },
+    options: [['3', 'Head, thorax, abdomen'], ['2', 'Head and thorax as one']] },
+  R('roundness', 'bodyFine', 'Squareness', 1.5, 6, 0.1, 2.0, '', null),
+  { id: 'pointedTips', section: 'bodyFine', label: 'Pointed tips', kind: 'bool', default: true },
 
   R('headSize', 'bodyFine', 'Head size', 2, 16, 0.1, 2.4, 'mm', isThree),
 
-  R('thoraxLength', 'bodyFine', 'Thorax — length', 3, 30, 0.1, 5, 'mm'),
-  R('thoraxWidth', 'bodyFine', 'Thorax — width', 2.5, 24, 0.1, 2.9, 'mm'),
-  R('thoraxDepth', 'bodyFine', 'Thorax — depth', 2.5, 24, 0.1, 2.9, 'mm'),
+  R('thoraxLength', 'bodyFine', 'Thorax length', 3, 30, 0.1, 5, 'mm'),
+  R('thoraxWidth', 'bodyFine', 'Thorax width', 2.5, 24, 0.1, 2.9, 'mm'),
+  R('thoraxDepth', 'bodyFine', 'Thorax depth', 2.5, 24, 0.1, 2.9, 'mm'),
 
-  R('abdomenLength', 'bodyFine', 'Abdomen — length', 2, 90, 0.5, 15, 'mm'),
-  R('abdomenWidth', 'bodyFine', 'Abdomen — width', 1.5, 30, 0.1, 2.2, 'mm'),
-  R('abdomenTaper', 'bodyFine', 'Abdomen — taper', 0, 1, 0.01, 0.75),
-  R('abdomenSegments', 'bodyFine', 'Abdomen — segment count', 1, 12, 1, 7),
-  { id: 'banding', section: 'bodyFine', label: 'Abdomen — segments marked', kind: 'bool', default: true },
-  R('segmentStyle', 'bodyFine', 'Segments — groove (incised lines) ↔ bulge (beaded)', 0, 1, 0.01, 0, '', (p) => p.banding && p.abdomenSegments > 1),
+  R('abdomenLength', 'bodyFine', 'Abdomen length', 2, 90, 0.5, 15, 'mm'),
+  R('abdomenWidth', 'bodyFine', 'Abdomen width', 1.5, 30, 0.1, 2.2, 'mm'),
+  R('abdomenTaper', 'bodyFine', 'Abdomen taper', 0, 1, 0.01, 0.75),
+  R('abdomenSegments', 'bodyFine', 'Abdomen segments', 1, 12, 1, 7),
+  { id: 'banding', section: 'bodyFine', label: 'Show segments', kind: 'bool', default: true },
+  R('segmentStyle', 'bodyFine', 'Segment style', 0, 1, 0.01, 0, '', (p) => p.banding && p.abdomenSegments > 1),
 
-  R('legPairs', 'legs', 'Pairs', 0, 4, 1, 3),
-  { id: 'legsVisible', section: 'legs', label: 'Visible', kind: 'bool', default: true },
-  R('legReach', 'legs', 'Reach — tucked under ↔ splayed out', 0, 1, 0.01, 0, '', hasLegs),
-  R('coxa', 'legs', 'Coxa', 0.5, 8, 0.1, 0.9, 'mm', hasLegs),
-  R('femur', 'legs', 'Femur', 1, 45, 0.1, 4, 'mm', hasLegs),
-  R('tibia', 'legs', 'Tibia', 1, 35, 0.1, 4.2, 'mm', hasLegs),
-  R('tarsus', 'legs', 'Tarsus', 0.5, 35, 0.1, 3.4, 'mm', hasLegs),
-  R('legSplay', 'legs', 'Splay — fan forward / back', 0, 70, 1, 35, '°', hasLegs),
-  R('legBend', 'legs', 'Joint bend', 0, 90, 1, 45, '°', hasLegs),
-  R('legTaper', 'legs', 'Taper', 0, 0.9, 0.01, 0.5, '', hasLegs),
+  R('legPairs', 'legs', 'Leg pairs', 0, 4, 1, 3),
+  { id: 'legsVisible', section: 'legs', label: 'Show legs', kind: 'bool', default: true },
+  R('legReach', 'legs', 'Reach', 0, 1, 0.01, 0, '', hasLegs),
+  R('coxa', 'legsMore', 'Coxa length', 0.5, 8, 0.1, 0.9, 'mm', hasLegs),
+  R('femur', 'legsMore', 'Femur length', 1, 45, 0.1, 4, 'mm', hasLegs),
+  R('tibia', 'legsMore', 'Tibia length', 1, 35, 0.1, 4.2, 'mm', hasLegs),
+  R('tarsus', 'legsMore', 'Tarsus length', 0.5, 35, 0.1, 3.4, 'mm', hasLegs),
+  R('legSplay', 'legsMore', 'Splay', 0, 70, 1, 35, '°', hasLegs),
+  R('legBend', 'legsMore', 'Joint bend', 0, 90, 1, 45, '°', hasLegs),
+  R('legTaper', 'legsMore', 'Leg taper', 0, 0.9, 0.01, 0.5, '', hasLegs),
 
   { id: 'antennaType', section: 'antennae', label: 'Type', kind: 'choice', default: 'clubbed',
-    options: [['clubbed', 'Clubbed'], ['feathered', 'Feathered'], ['filiform', 'Filiform'], ['bristle', 'Bristle'], ['elbowed', 'Elbowed (geniculate)'], ['none', 'None']] },
+    options: [['clubbed', 'Clubbed'], ['feathered', 'Feathered'], ['filiform', 'Filiform'], ['bristle', 'Bristle'], ['elbowed', 'Elbowed'], ['none', 'None']] },
   R('antennaLength', 'antennae', 'Length', 1, 50, 0.5, 17, 'mm', hasAnt),
-  R('antennaCurl', 'antennae', 'Curl', -120, 180, 1, 0, '°', hasAnt),
+  R('antennaCurl', 'antennaeMore', 'Curl', -120, 180, 1, 0, '°', hasAnt),
   R('antennaSpread', 'antennae', 'Spread', 0, 80, 1, 22, '°', hasAnt),
-  R('antennaLift', 'antennae', 'Lift — raised above the body', 0, 80, 0.5, ANT_LIFT_LEGACY, '°', hasAnt),
-  R('clubLength', 'antennae', 'Club length — of the antenna (0: a round knob)', 0, 0.5, 0.01, 0.22, '', isClubbed),
-  R('clubWidth', 'antennae', 'Club width — × the shaft', 1, 4, 0.05, 1.8, '', (p) => isClubbed(p) && p.clubLength > 0),
-  R('clubTaper', 'antennae', 'Club taper — rounded end ↔ drawn back to the tip', 0, 1, 0.01, 0.35, '', (p) => isClubbed(p) && p.clubLength > 0),
+  R('antennaLift', 'antennaeMore', 'Lift', 0, 80, 0.5, ANT_LIFT_LEGACY, '°', hasAnt),
+  R('clubLength', 'antennaeMore', 'Club length', 0, 0.5, 0.01, 0.22, '', isClubbed),
+  R('clubWidth', 'antennaeMore', 'Club width', 1, 4, 0.05, 1.8, '', (p) => isClubbed(p) && p.clubLength > 0),
+  R('clubTaper', 'antennaeMore', 'Club taper', 0, 1, 0.01, 0.35, '', (p) => isClubbed(p) && p.clubLength > 0),
 
-  R('wingPairs', 'wings', 'Pairs', 0, MAX_WING_PAIRS, 1, DEFAULT_WING_PAIRS),
-  R('wingEdgeTaper', 'wings', 'Edge — thickness tapers root → margin (0: even slab)', 0, 0.9, 0.01, 0.5, '', hasWings),
-  R('wingEdgeBevel', 'wings', 'Edge — chamfer width to the floor at the margin (0: none)', 0, 4, 0.05, 0, 'mm', hasWings),
-  R('wingEdgeRound', 'wings', 'Edge — round radius, × half the local thickness (1: full half-round bead; 0: square wall)', 0, 1, 0.01, 1, '', hasWings),
-  R('wingRootPinch', 'wings', 'Root — pinch where the wing meets the body (0: the straight root chord, 1: a neck at ROOT_NECK_AT_FULL of the drawn root)', 0, 1, 0.05, 0, '', hasWings),
-  R('wingRootLength', 'wings', 'Root — length: how far out from the body the narrowing reaches (1: as derived from the wing)', 0.5, 2, 0.05, 1, '×', (p) => hasWings(p) && p.wingRootPinch > 0),
-  R('wingJunction', 'wings', 'Junction blend — fills gaps between wing and body narrower than about 2× this, and rounds the corners where they meet (0: off)', 0, 3, 0.05, JUNCTION_DEFAULT_MM, 'mm', hasWings),
+  R('wingPairs', 'wings', 'Wing pairs', 0, MAX_WING_PAIRS, 1, DEFAULT_WING_PAIRS),
+  R('wingEdgeTaper', 'wingsMore', 'Thickness taper', 0, 0.9, 0.01, 0.5, '', hasWings),
+  R('wingEdgeBevel', 'wingsMore', 'Edge chamfer', 0, 4, 0.05, 0, 'mm', hasWings),
+  R('wingEdgeRound', 'wingsMore', 'Edge rounding', 0, 1, 0.01, 1, '', hasWings),
+  R('wingRootPinch', 'wingsMore', 'Root pinch', 0, 1, 0.05, 0, '', hasWings),
+  R('wingRootLength', 'wingsMore', 'Pinch length', 0.5, 2, 0.05, 1, '×', (p) => hasWings(p) && p.wingRootPinch > 0),
+  R('wingJunction', 'wingsMore', 'Body blend', 0, 3, 0.05, JUNCTION_DEFAULT_MM, 'mm', hasWings),
 
   /* Phase 2 — venation. ONE model: the mode decides how the SAME cell record
      becomes geometry (HOLES: the cells are cut through and the veins plus the
      margin border are the frame; RIDGES: a solid wing with the veins raised).
      Per-pair vein settings live in WING_FIELDS, blended like everything else. */
-  { id: 'venation', section: 'venation', label: 'Veins', kind: 'choice', default: 'none',
-    options: [['none', 'None (Phase 1 wings)'], ['cutouts', 'Cutouts — rounded cells and a row of spots'], ['holes', 'HOLES — cells cut through, veins are the frame'], ['ridges', 'RIDGES — solid wing, veins raised']] },
+  { id: 'venation', section: 'wings', label: 'Cutouts', kind: 'choice', default: 'none',
+    options: [['cutouts', 'Cells and spots'], ['none', 'Solid'], ['holes', 'Mesh'], ['ridges', 'Raised veins']] },
   // cutouts (§19): one owner each — how much of the wing is given to cells, how
   // wide the web between them is, how big the spots are (0: none)
-  R('cutOpen', 'venation', 'Openness', 0, 1, 0.01, 0.5, '', hasCutouts),
-  R('cutWeb', 'venation', 'Web width', 0.6, 2.5, 0.05, 1, '×', hasCutouts),
-  R('cutSpot', 'venation', 'Spot size (0: no spots)', 0, 2, 0.05, 1, '×', hasCutouts),
-  R('ridgeHeight', 'venation', 'Ridge height (STL)', 0.2, 2, 0.05, 0.6, 'mm', (p) => hasVeins(p) && p.venation === 'ridges'),
-  R('minCellMm', 'venation', 'Smallest hole across — smaller cells merge', 0.5, 5, 0.1, MIN_CELL_MM_DEFAULT, 'mm', (p) => hasCutouts(p) || (hasVeins(p) && p.venation === 'holes')),
+  R('cutOpen', 'wings', 'Openness', 0, 1, 0.01, 0.5, '', hasCutouts),
+  R('cutWeb', 'wingsMore', 'Web width', 0.6, 2.5, 0.05, 1, '×', hasCutouts),
+  R('cutSpot', 'wings', 'Spot size', 0, 2, 0.05, 1, '×', hasCutouts),
+  R('ridgeHeight', 'wings', 'Ridge height', 0.2, 2, 0.05, 0.6, 'mm', (p) => hasVeins(p) && p.venation === 'ridges'),
+  R('minCellMm', 'wingsMore', 'Smallest hole', 0.5, 5, 0.1, MIN_CELL_MM_DEFAULT, 'mm', (p) => hasCutouts(p) || (hasVeins(p) && p.venation === 'holes')),
 
-  R('minDiameter', 'print', 'Min feature diameter (STL floor)', 0.6, 2, 0.05, MIN_DIAMETER_DEFAULT, 'mm'),
+  R('minDiameter', 'print', 'Thinnest part', 0.6, 2, 0.05, MIN_DIAMETER_DEFAULT, 'mm'),
 ];
 
 /* Per-pair wing fields. The drawn OUTLINE is the base shape; these are applied
@@ -240,27 +244,27 @@ export const PARAM_SPEC = [
    the drawn curve, scallop / thickness / tilt are as before. */
 const WR = (id, label, min, max, step, def, unit = '', visibleWhen = null) => ({ id, label, kind: 'range', min, max, step, default: def, unit, visibleWhen });
 export const WING_FIELDS = [
-  WR('length', 'Length (span)', 5, 60, 0.5, 26, 'mm'),
-  WR('stretch', 'Stretch — chord scale of the drawn curve', 0.3, 3, 0.01, 1),
-  WR('sweep', 'Sweep — rotation of the drawn curve', -90, 90, 1, 0, '°'),
+  WR('length', 'Length', 5, 60, 0.5, 26, 'mm'),
+  WR('stretch', 'Wing width', 0.3, 3, 0.01, 1),
+  WR('sweep', 'Sweep', -90, 90, 1, 0, '°'),
   WR('scallop', 'Scallop depth', 0, 0.4, 0.01, 0),
-  WR('scallopCount', 'Scallop count', 2, 12, 1, 6, '', (w) => w.scallop > 0),
-  WR('thickness', 'Thickness (STL)', 0.6, 4, 0.05, 1.2, 'mm'),
-  WR('dihedral', 'Tilt — dihedral', -60, 80, 1, 12, '°'),
-  WR('pitch', 'Tilt — pitch', -45, 45, 1, 0, '°'),
+  WR('scallopCount', 'Scallops', 2, 12, 1, 6, '', (w) => w.scallop > 0),
+  WR('thickness', 'Thickness', 0.6, 4, 0.05, 1.2, 'mm'),
+  WR('dihedral', 'Raise', -60, 80, 1, 12, '°'),
+  WR('pitch', 'Twist', -45, 45, 1, 0, '°'),
   /* venation (Phase 2) — visibleWhen receives (pairSpec, params) */
-  WR('veinCount', 'Main veins from the root', 1, 10, 1, 4, '', (w, p) => hasVeins(p)),
-  WR('veinBranch', 'Branching — forks per main vein', 0, 2, 1, 1, '', (w, p) => hasVeins(p)),
-  WR('discal', 'Discal cell (0 off, 1 on)', 0, 1, 1, 1, '', (w, p) => hasVeins(p)),
-  WR('discalSize', 'Discal — closes at this fraction of the vein', 0.15, 0.95, 0.01, 0.55, '', (w, p) => hasVeins(p) && w.discal >= 0.5),
-  WR('discalPos', 'Discal — position across the wing', 0, 1, 0.01, 0.5, '', (w, p) => hasVeins(p) && w.discal >= 0.5),
-  WR('crossDensity', 'Cross-veins — open ↔ segmented', 0, 1, 0.01, 0.1, '', (w, p) => hasVeins(p)),
-  WR('cellRegularity', 'Cells — irregular ↔ grid-like', 0, 1, 0.01, 0.6, '', (w, p) => hasVeins(p)),
-  WR('veinWidth', 'Vein width at the root', 0.4, 3, 0.05, 1.2, 'mm', (w, p) => hasVeins(p)),
-  WR('veinTaper', 'Vein taper root → tip', 0, 0.8, 0.01, 0.15, '', (w, p) => hasVeins(p)),
-  WR('stigma', 'Pterostigma (0 off, 1 on)', 0, 1, 1, 0, '', (w, p) => hasVeins(p)),
-  WR('stigmaSize', 'Pterostigma size', 0.03, 0.4, 0.01, 0.12, '', (w, p) => hasVeins(p) && w.stigma >= 0.5),
-  WR('marginBorder', 'Margin border width', 0.4, 4, 0.05, 1.0, 'mm', (w, p) => hasVeins(p)),
+  WR('veinCount', 'Main veins', 1, 10, 1, 4, '', (w, p) => hasVeins(p)),
+  WR('veinBranch', 'Branching', 0, 2, 1, 1, '', (w, p) => hasVeins(p)),
+  WR('discal', 'Central cell (0 or 1)', 0, 1, 1, 1, '', (w, p) => hasVeins(p)),
+  WR('discalSize', 'Central cell size', 0.15, 0.95, 0.01, 0.55, '', (w, p) => hasVeins(p) && w.discal >= 0.5),
+  WR('discalPos', 'Central cell position', 0, 1, 0.01, 0.5, '', (w, p) => hasVeins(p) && w.discal >= 0.5),
+  WR('crossDensity', 'Cross-veins', 0, 1, 0.01, 0.1, '', (w, p) => hasVeins(p)),
+  WR('cellRegularity', 'Cell regularity', 0, 1, 0.01, 0.6, '', (w, p) => hasVeins(p)),
+  WR('veinWidth', 'Vein width', 0.4, 3, 0.05, 1.2, 'mm', (w, p) => hasVeins(p)),
+  WR('veinTaper', 'Vein taper', 0, 0.8, 0.01, 0.15, '', (w, p) => hasVeins(p)),
+  WR('stigma', 'Wing spot (0 or 1)', 0, 1, 1, 0, '', (w, p) => hasVeins(p)),
+  WR('stigmaSize', 'Wing spot size', 0.03, 0.4, 0.01, 0.12, '', (w, p) => hasVeins(p) && w.stigma >= 0.5),
+  WR('marginBorder', 'Margin width', 0.4, 4, 0.05, 1.0, 'mm', (w, p) => hasVeins(p)),
 ];
 export const VENATION_FIELD_IDS = ['veinCount', 'veinBranch', 'discal', 'discalSize', 'discalPos', 'crossDensity', 'cellRegularity', 'veinWidth', 'veinTaper', 'stigma', 'stigmaSize', 'marginBorder'];
 const VEIN_DEFAULTS = Object.fromEntries(WING_FIELDS.filter((f) => VENATION_FIELD_IDS.includes(f.id)).map((f) => [f.id, f.default]));

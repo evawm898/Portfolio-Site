@@ -1,6 +1,6 @@
 {
   "generated": "tools/pwa/build-offline-manifest.mjs — do not edit by hand",
-  "version": "6f74f16d726a",
+  "version": "b241dc825460",
   "core": { "bytes": 652785, "entries": [
     {"url":"/","hash":"406fd1be9641ccc1","bytes":5739,"type":"page","title":"Eva Maskalenko — Wearable Tech & Materials Design","file":"index.html"},
     {"url":"/about","hash":"a8174fbb42e3e5e8","bytes":3506,"type":"page","title":"About — Eva Maskalenko","file":"about.html"},
@@ -27,10 +27,10 @@
     {"url":"/tokens.css","hash":"737ba98458f630c9","bytes":2994,"type":"asset"},
     {"url":"https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap","hash":"cb6ea267222ef264","bytes":425866,"type":"fontcss"}
   ] },
-  "full": { "bytes": 34621064, "entries": [
+  "full": { "bytes": 34617665, "entries": [
     {"url":"/bloom","hash":"1fa23ede89dbaa3e","bytes":8671,"type":"page","title":"Parametric Bloom — Eva Maskalenko","file":"bloom.html"},
     {"url":"/bloom-texture-lab","hash":"64d8fa3f81b8a12d","bytes":7517,"type":"page","title":"Bloom Texture Lab","file":"bloom-texture-lab.html"},
-    {"url":"/bug","hash":"40bbd8b2347c2a1c","bytes":20298,"type":"page","title":"Parametric Bug — Eva Maskalenko","file":"bug.html"},
+    {"url":"/bug","hash":"34f9a497d4235a77","bytes":19351,"type":"page","title":"Parametric Bug — Eva Maskalenko","file":"bug.html"},
     {"url":"/cage","hash":"45531b77673c4d75","bytes":3551,"type":"page","title":"Parametric Cage — Eva Maskalenko","file":"cage.html"},
     {"url":"/cards","hash":"eabbc35bb69dffea","bytes":16366,"type":"page","title":"Cards — Eva Maskalenko","file":"cards.html"},
     {"url":"/cat-portraits","hash":"767ac90dc3e184d4","bytes":4756,"type":"page","title":"Cat portraits — Eva Maskalenko","file":"cat-portraits.html"},
@@ -155,12 +155,12 @@
     {"url":"/bloom.js","hash":"3b51b8cfdfcac45b","bytes":443577,"type":"asset"},
     {"url":"/bug-cdt.js","hash":"84e1bafe06a2c34f","bytes":8308,"type":"asset"},
     {"url":"/bug-cutouts.js","hash":"2cbe58a6bfaee810","bytes":26889,"type":"asset"},
-    {"url":"/bug-geometry.js","hash":"02d208beea2d85f1","bytes":275353,"type":"asset"},
+    {"url":"/bug-geometry.js","hash":"4bc1b31c2ca7141b","bytes":274234,"type":"asset"},
     {"url":"/bug-image.js","hash":"1ea6b1805c731df4","bytes":88570,"type":"asset"},
     {"url":"/bug-junction.js","hash":"7f25468bc2bf912f","bytes":41599,"type":"asset"},
     {"url":"/bug-venation.js","hash":"19f1e615bc782534","bytes":52335,"type":"asset"},
     {"url":"/bug-wing-library.js","hash":"9c012073626f935a","bytes":51482,"type":"asset"},
-    {"url":"/bug.js","hash":"4c54b65ef99fd272","bytes":85415,"type":"asset"},
+    {"url":"/bug.js","hash":"edbdca222740456c","bytes":84082,"type":"asset"},
     {"url":"/cage-geometry.js","hash":"23cba32d2d92779d","bytes":64348,"type":"asset"},
     {"url":"/cage.css","hash":"3b18998823b271f3","bytes":7094,"type":"asset"},
     {"url":"/cage.js","hash":"8c1f4d9b0840d4eb","bytes":19614,"type":"asset"},
