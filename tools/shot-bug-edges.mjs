@@ -66,7 +66,7 @@ await page.waitForTimeout(400);
 out.page.push({ label: 'the page as it loads — the TOP view (3/4, Front and Side are one click away)', img: await png(), note: `view on load: ${await page.evaluate(() => document.querySelector('#viewButtons .is-on').dataset.view)} · main viewport: ${await page.evaluate(() => window.__bug.mainMode())}` });
 
 /* ---------- edge close-ups (3D) ---------- */
-const HIDE = '.bg-panel,.bg-view,.bg-header,.bg-edbar,.bg-viewtoggle{visibility:hidden!important}';
+const HIDE = '.bg-panel,.bg-header,.bg-edbar,.bg-viewbar{visibility:hidden!important}';
 const hide = await page.addStyleTag({ content: HIDE });
 const show = (css) => hide.evaluate((n, c) => { n.textContent = c; }, css);
 async function setParams(p) { await page.evaluate((q) => window.__bug.setParams(q), p); await page.evaluate(() => window.__bug.flushBuild()); }
