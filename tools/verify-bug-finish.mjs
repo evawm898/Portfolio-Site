@@ -24,7 +24,7 @@ const sub = (a, b) => a.map((x, i) => x - b[i]), dot = (a, b) => a.reduce((s, x,
 const turn2 = (a, b, c) => { const p = [b[0] - a[0], b[1] - a[1]], q = [c[0] - b[0], c[1] - b[1]]; return (Math.atan2(p[0] * q[1] - p[1] * q[0], p[0] * q[0] + p[1] * q[1]) * 180) / Math.PI; };
 const area = (L) => { let s = 0; for (let i = 0, j = L.length - 1; i < L.length; j = i++) s += L[j][0] * L[i][1] - L[i][0] * L[j][1]; return s / 2; };
 
-export function finishChecks(model, svg, bodyDist = null) {
+export function finishChecks(model, svg, bodyDist = null, build = null) {
   const bad = [], out = { turn: 0, notches: [], club: null, bend: 0, balls: 0 }, p = model.params, P = model.positions;
   if (p.finish !== 2) return { bad, out };
   const V = (v) => [P[3 * v], P[3 * v + 1], P[3 * v + 2]];
@@ -35,11 +35,21 @@ export function finishChecks(model, svg, bodyDist = null) {
     const k = +w.kind.slice(4) - 1, N = p.wingPairs, spec = k === 0 ? p.wings.first : k === N - 1 ? p.wings.last : null;
     if (!spec || !(spec.scallop > 0) || model.wingPairs[k].hasTail) continue;
     const L = w.meta.planform.filter((q, i, A) => i === 0 || Math.hypot(q[0] - A[i - 1][0], q[1] - A[i - 1][1]) > 1e-9); if (area(L) > 0) L.reverse(); const sgn = -1;   // clockwise, so the trailing margin runs from the apex on
-    let apex = 0; L.forEach((q, i) => { if (q[0] > L[apex][0]) apex = i; });
-    const at = [], n = L.length; let worst = 0;
-    for (let i = apex + 1; i + 1 < n && L[i + 1][0] > 0.3 * L[apex][0]; i++) {
-      const t = turn2(L[i - 1], L[i], L[i + 1]) * sgn;
-      if (t < -25) at.push(L[i]); else worst = Math.max(worst, Math.abs(t));
+    const margin = (L, f) => { let apex = 0; L.forEach((q, i) => { if (q[0] > L[apex][0]) apex = i; }); for (let i = apex + 1; i + 1 < L.length && L[i + 1][0] > 0.3 * L[apex][0]; i++) f(L[i], turn2(L[i - 1], L[i], L[i + 1]) * sgn); };
+    const at = []; let worst = 0, big = 0;
+    margin(L, (q, t) => { if (t < -25) at.push(q); else worst = Math.max(worst, Math.abs(t)); big = Math.max(big, Math.abs(t)); });
+    // a margin that turns back on itself by over 60 degrees with its scallops off (the crossing-blend fixture)
+    // has a corner of its own: it is no notch, and distances across it say nothing, so only the count is judged
+    let own = [];
+    if (big > 60 && build) {
+      const q = JSON.parse(JSON.stringify(p)); q.venation = 'none'; q.wings.first.scallop = q.wings.last.scallop = 0;
+      const B = build(q).parts.find((x) => x.kind === w.kind && x.side === 'R').meta.planform.filter((a, i, A) => i === 0 || Math.hypot(a[0] - A[i - 1][0], a[1] - A[i - 1][1]) > 1e-9); if (area(B) > 0) B.reverse();
+      margin(B, (a, t) => { if (Math.abs(t) > 60) own.push(a); });
+    }
+    if (own.length) {
+      const notches = at.filter((q) => !own.some((c) => Math.hypot(q[0] - c[0], q[1] - c[1]) < 0.5)), want = Math.round(spec.scallopCount) - 1;
+      if (notches.length !== want) bad.push(`FN1: pair ${k + 1} has ${notches.length} scallop notches beside its own ${own.length} sharp corner(s), ${want} asked`);
+      continue;
     }
     const want = Math.round(spec.scallopCount) - 1;
     out.notches.push(at.length); out.turn = Math.max(out.turn, worst);

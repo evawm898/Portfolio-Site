@@ -1230,7 +1230,7 @@ function check(label, model, opts = {}) {
   const gc = segmentChecks(model); for (const b of gc.bad) fails.push(b);
   if (opts.expectGrooves && !gc.seen) fails.push('G: the segment row measured no boundary (vacuous)');
   if (opts.specimen) for (const b of specimenChecks(model).bad) fails.push(b);
-  for (const b of finishChecks(model, opts.finish ? G.exportSvg(model).svg : null, opts.finish ? bodyView(model).sd : null).bad) fails.push(b);
+  for (const b of finishChecks(model, opts.finish ? G.exportSvg(model).svg : null, opts.finish ? bodyView(model).sd : null, G.buildBug).bad) fails.push(b);
   const vn = venationChecks(model, opts);
   for (const b of vn.bad) fails.push(/^(V|CU)/.test(b) ? b : `V: ${b}`);
   if (opts.expectVeinThin && !gateVein(model).under) fails.push('V4: the deliberately thin-vein row is not under the floor by this file\'s reading (vacuous)');
