@@ -5,6 +5,8 @@ The durable memory of this session. A fresh session reads this FIRST and resumes
 **NEXT:** Eva's ruling on the reference (below, "The one question"). Until she rules, the chooser and the catalogue keep
 measuring the letter top from where each letter sits, and both now print the ruled-line reading beside it.
 
+**[Dec 22: the millimetres here (3.26, 0.36, 3.56) rest on a borrowed calibration; the ratios stand. `docs/hand-panel-and-calibration-plan.md`.]**
+
 ## The brief (Eva, Dec 19)
 
 Three x-height figures were in play: 0.76 (the catalogue), 0.89 (her independent pass: the median of per-instance letter

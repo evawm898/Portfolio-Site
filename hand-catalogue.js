@@ -39,6 +39,7 @@ import { drillOf, scoredDrill } from './hand-rescore.js';
 import { promptDrill } from './hand-capture.js';
 import { isVariantSpecimen } from './hand-variants.js';
 import { dayOf } from './hand-progress.js';
+import { calibrationOf } from './hand-device.js';
 
 /* The minimums and bars. Each is a decision made without a ruling, named in
    docs/hand-catalogue-plan.md and on the page. */
@@ -128,7 +129,7 @@ for (const l of LESSONS) for (const g of l.bakeoff || []) for (const id of g.dri
 const SKIP_CHARS = new Set(['"', ' ']);   // a double quote is two side-by-side marks: the segmentation cannot keep it whole
 
 /* attempts + specimens → one list of readable records, oldest first. */
-export function recordsOf({ attempts = [], specimens = [] } = {}) {
+export function recordsOf({ attempts = [], specimens = [], calibrations = {} } = {}) {
   const out = [];
   const ok = (r) => r && Array.isArray(r.strokes) && r.strokes.some((s) => s && s.samples && s.samples.length) &&
     r.surface && Array.isArray(r.surface.baselines) && Number.isFinite(r.surface.xh) && Number.isFinite(r.createdAt);
@@ -151,8 +152,28 @@ export function recordsOf({ attempts = [], specimens = [] } = {}) {
   // sittings: a gap of SITTING_GAP_MS or more starts the next one
   let s = -1, last = -Infinity;
   for (const r of out) { if (r.at - last >= SITTING_GAP_MS) s++; r.sitting = s; r.day = dayOf(r.at); last = r.at; }
+  for (const r of out) r.scale = calibrationOf(r.attempt || r.specimen, calibrations);
   out.unreadable = unreadable;
   return out;
+}
+
+/* Whose millimetre each record's scale is: measured on its own screen, borrowed
+   from another, a guess, or not told (hand-device.js calibrationOf). */
+function scaleCounts(records) {
+  const out = { measured: 0, borrowed: 0, guess: 0, unknown: 0, from: {} };
+  for (const r of records) {
+    const c = r.scale;
+    if (!c) { out.unknown++; continue; }
+    out[c.source]++;
+    if (c.source === 'borrowed') { const k = c.from || 'a calibration with no screen named'; out.from[k] = (out.from[k] || 0) + 1; }
+  }
+  return out;
+}
+export function scaleText(s) {
+  const n = s.measured + s.borrowed + s.guess + s.unknown;
+  if (!n) return null;
+  const parts = [`${s.measured} measured on the screen they were written on`, `${s.borrowed} borrowed${s.borrowed ? ` (${Object.entries(s.from).map(([k, v]) => `${v} from ${k}`).join(', ')})` : ''}`, `${s.guess} a guess`, ...(s.unknown ? [`${s.unknown} not recorded`] : [])];
+  return `Scale (px per mm): ${parts.join(', ')}.` + (s.measured < n ? ' Every ratio here (multiples of the x-height or of the ruling, slants, scatter) is free of the scale; a figure in mm is only as good as it.' : '');
 }
 
 /* One record's letters. */
@@ -502,7 +523,8 @@ export function finishCatalogue(letters, inst, records) {
     version: SCORING_VERSION, records: records.length, unreadable: records.unreadable || 0,
     instances: inst.natural.length, bakeoffInstances: inst.bakeoff.length, variantInstances: (inst.variants || []).length, joined: inst.joined, signature: inst.signature,
     days: days.length, dayList: days, sittings, letters, ranked, unranked, overall,
-    calibratedRecords: records.filter((r) => r.surface.calibrated).length,
+    calibratedRecords: records.filter((r) => r.scale && r.scale.source === 'measured').length,
+    scales: scaleCounts(records),
     rows: rowAudit(records, letters),
   };
 }
@@ -834,8 +856,8 @@ export function proposeCalibration(scored) {
 }
 
 /* ------------------------------------------------------------ everything */
-export function fullReport({ attempts = [], specimens = [] } = {}) {
-  const records = recordsOf({ attempts, specimens });
+export function fullReport({ attempts = [], specimens = [], calibrations = {} } = {}) {
+  const records = recordsOf({ attempts, specimens, calibrations });
   const cat = buildCatalogue(records);
   return analyse(cat, records);
 }
@@ -910,8 +932,9 @@ export function verdictText(e) {
 export function reportText(rep, { generatedAt = null } = {}) {
   const c = rep.catalogue, L = [];
   L.push(`# /hand catalogue — scoring v${c.version}${generatedAt ? `, ${generatedAt}` : ''}`, '');
-  L.push(`${c.records} records (${c.calibratedRecords} on a calibrated screen) over ${c.days} day${c.days === 1 ? '' : 's'} and ${c.sittings} sitting${c.sittings === 1 ? '' : 's'}; ` +
+  L.push(`${c.records} records (${c.calibratedRecords} on a screen measured for itself) over ${c.days} day${c.days === 1 ? '' : 's'} and ${c.sittings} sitting${c.sittings === 1 ? '' : 's'}; ` +
     `${c.instances} letters read; ${c.joined} joined word${c.joined === 1 ? '' : 's'} not split; ${c.bakeoffInstances} L6 bake-off letters kept apart;${c.variantInstances ? ` ${c.variantInstances} letters written as requested variants (/hand#/variants) kept apart;` : ''} ${c.signature} signature record${c.signature === 1 ? '' : 's'} left out; ${c.unreadable} unreadable.`, '');
+  if (c.scales && scaleText(c.scales)) L.push(scaleText(c.scales), '');
   L.push('## Letters, best to worst (shape scatter, ranked at ' + RANK_MIN_N + '+ measured)', '');
   L.push('| rank | letter | n (measured) | days | scatter | form verdict | build | vs overall | ready? |', '|---|---|---|---|---|---|---|---|---|');
   const row = (e) => {

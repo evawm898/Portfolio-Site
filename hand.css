@@ -8,8 +8,9 @@
   --hd-strong: var(--color-line-strong);
   --hd-petrol: var(--color-petrol);
   /* the visual viewport and the panel the app sits in (a foldable's half);
-     hand.js writes these from visualViewport and the Viewport Segments API */
-  --app-x: 0px; --app-y: 0px; --app-w: 100vw; --app-h: 100vh;
+     hand.js writes these ONLY when the canvas is kept to one side of the crease;
+     otherwise the window itself is the measure and nothing can go stale */
+  --app-x: 0px; --app-y: 0px; --app-w: 100%; --app-h: 100%;
 }
 
 * { box-sizing: border-box; }
@@ -178,11 +179,15 @@ input[type=range] { width: 100%; accent-color: var(--hd-petrol); min-height: 32p
 .hd-key-text p { margin: 0 0 8px; }
 .hd-key-text b { font-weight: 500; }
 .hd-surface {
-  position: relative; flex: 1; min-height: 0; overflow: hidden;
+  position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden;
   touch-action: none; overscroll-behavior: none;
 }
 .hd-surface canvas { position: absolute; left: 0; top: 0; display: block; touch-action: none; }
 .hd-ink { cursor: crosshair; }
+/* an unmeasured screen asks before the first stroke; one tap writes anyway */
+.hd-cal-prompt { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 12px; padding: 16px; background: var(--color-raised); overflow: auto; }
+.hd-cal-prompt p { margin: 0; max-width: 52ch; font-size: 14px; color: var(--hd-ink); }
+.hd-cal-prompt .hd-cal-prompt-small { font-size: 12px; color: var(--hd-dim); }
 .hd-input-note {
   position: absolute; left: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); margin: 0;
   font-size: 11px; color: var(--hd-dim); background: var(--color-raised); border: 1px solid var(--hd-strong);
@@ -197,7 +202,7 @@ html.hd-split .hd-surface {
   left: var(--surf-x); top: var(--surf-y); width: var(--surf-w); height: var(--surf-h);
 }
 /* the one note that may appear over a short line: never a gate, dismissible, stays dismissed */
-.hd-hint { display: flex; align-items: center; gap: 10px; margin: 0 0 8px; font-size: 13px; color: var(--hd-dim); }
+.hd-hint { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 10px; margin: 0; padding: 6px 12px; font-size: 13px; color: var(--hd-dim); }
 .hd-hint[hidden] { display: none; }
 .hd-notice--plain { display: block; color: var(--hd-ink); }
 .hd-today { color: var(--hd-ink); font-size: 13px; }

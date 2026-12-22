@@ -37,7 +37,7 @@
       <p class="hd-trend" id="resumeLine" hidden></p>
     </div>
     <div class="hd-notice" id="calNotice" hidden>
-      <p><span class="hd-glyph">!</span> Not calibrated yet. The ruled lines are sized in millimetres, and this screen&rsquo;s millimetre is unknown until you measure it once against a real ruler.</p>
+      <p><span class="hd-glyph">!</span> This screen is not calibrated. The ruled lines are sized in millimetres, and each screen of a folding phone has to be measured once against a real ruler.</p>
       <a class="hd-btn hd-btn--primary" href="#/calibrate">calibrate</a>
     </div>
     <nav class="hd-menu" id="homeMenu" aria-label="Everything else in Hand">
@@ -196,7 +196,16 @@
       </div>
     </div>
     <p class="hd-hint" id="turnHint" hidden><span>Turning sideways gives you a longer line.</span> <button class="hd-btn" id="turnHintClose" type="button">dismiss</button></p>
-    <div class="hd-surface" id="surfaceHost"></div>
+    <div class="hd-surface" id="surfaceHost">
+      <div class="hd-cal-prompt" id="calPrompt" hidden>
+        <p><span class="hd-glyph">!</span> <span id="calPromptText"></span></p>
+        <div class="hd-row">
+          <button class="hd-btn hd-btn--primary" id="calPromptGo" type="button">calibrate this screen</button>
+          <button class="hd-btn" id="calPromptSkip" type="button">write anyway</button>
+        </div>
+        <p class="hd-cal-prompt-small">Writing anyway is fine: it is recorded as not measured here.</p>
+      </div>
+    </div>
     <p class="hd-input-note" id="inputNote" hidden></p>
     </div>
   </section>
@@ -253,6 +262,7 @@
     </header>
     <div class="hd-cal">
       <p class="hd-sub" id="calScreen"></p>
+      <p class="hd-sub" id="calHelp"></p>
       <div class="hd-ctrl">
         <label for="calLength">length to match</label>
         <select id="calLength">
@@ -274,7 +284,7 @@
       <div class="hd-row">
         <button class="hd-btn hd-btn--primary" id="calSave" type="button">save calibration</button>
         <output id="calStatus"></output>
-        <a class="hd-btn" id="calReturn" href="#/" hidden>back to writing</a>
+        <a class="hd-btn" id="calReturn" data-up href="#/" hidden>back to writing</a>
       </div>
     </div>
   </section>
@@ -326,10 +336,11 @@
       <div class="hd-ctrl"><label for="setDailyTarget">daily target <output id="setDailyTargetOut"></output></label><input type="range" id="setDailyTarget" min="1" max="20" step="1"></div>
       <div class="hd-ctrl"><span class="hd-ctrl-label">signature time limit <output id="setSigLimitOut"></output></span><button class="hd-btn" id="setSigRecal" type="button">calibrate again</button></div>
       <div class="hd-ctrl">
-        <label for="setFold">writing panel (the fold never crosses the lines)</label>
+        <label for="setFold">writing panel</label>
         <select id="setFold">
-          <option value="second">lower half, sideways (the prompt and buttons above)</option>
-          <option value="first">upper half, sideways (the prompt and buttons below)</option>
+          <option value="whole">the whole screen (sideways, the lines cross the crease)</option>
+          <option value="second">one side of the crease: right, or lower when upright</option>
+          <option value="first">one side of the crease: left, or upper when upright</option>
         </select>
       </div>
       <label class="hd-check"><input type="checkbox" id="setFinger"> allow finger and mouse input (testing only &mdash; the Pencil is the instrument)</label>

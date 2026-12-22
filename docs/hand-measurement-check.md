@@ -8,6 +8,9 @@ The durable memory of this session. A fresh session reads this FIRST and resumes
 which reference she means by x-height (from where a letter sits, or from the ruled line), and what her independent
 pass counts as a repetition (700 there, 2,132 here).
 
+**[Dec 22: every specimen in the Dec 18 export was written on the inner screen at the OUTER screen's scale. Ratios and slants
+stand; the millimetres (3.26, 0.36) rest on a borrowed 6.03 px per mm. `docs/hand-panel-and-calibration-plan.md`.]**
+
 ## The brief (Eva, Dec 18)
 
 Measurement correctness only, no new features. Four items:

@@ -219,15 +219,19 @@
          export keeps the column (every value as stored); a pen whose pressure
          never varies writes an attempt flagged false; both record the sample
          rate, which matches the rate restated here from the stored timestamps
-     P29 the Duo's screens, emulated: on a touch screen with no segments the
-         canvas is the lower half less the fold margin; upright the drill is
-         refused with a prompt to turn the phone and a pen stroke writes
-         nothing; a new screen (another size or DPR, as unfolding is) asks for
-         calibration, keeps its own, and the first screen's comes back when the
-         phone folds back; turning the phone keeps the calibration; "write
-         anyway" lets an uncalibrated screen write; a screen calibrated to
-         under 165 mm diagonally is the outer one: its lessons and capture
-         prompts are not links and a drill there is refused
+     P29 the Duo's screens, emulated: the canvas is the whole window under one
+         short bar, or one side of the crease by the setting; upright is hinted
+         at, never refused; a new screen (another size or DPR, as unfolding is)
+         asks to be calibrated, one tap writes anyway and is told; each screen
+         keeps its own calibration; the outer screen is labelled, never refused
+     P35 the Duo as Safari presents it — the reported screen stays the outer
+         one, visualViewport is stale and NO event is sent: folded, inner
+         upright, inner sideways and every transition between them, the canvas
+         that takes the pen and the ruled area drawn are one rectangle inside
+         the window, the panel and rows are that layout's own, the hint shows
+         only upright, and the pen writes in the far corners; a fold mid-stroke;
+         a lift never delivered; and whose millimetre every specimen and attempt
+         was written at (measured, borrowed)
      P30 the two modes, emulated fold and unfold: a fold mid-stroke ends the
          open stroke at its last real sample (nothing after, nothing at the
          cancel's place); folded, the drill pauses with its strokes kept and
@@ -372,7 +376,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   const RS = await import(rescoreUrl || here('hand-rescore.js'));
   const D = await import(deviceUrl || here('hand-device.js'));
   const I = await import(here('hand-ink.js'));
-  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); partFourteen(S, L); partFifteen(PG); partSixteen(PG); await partSeventeen(ST); partEighteen(S, L, scoreUrl); partNineteen(S, L, RS, PG); partTwenty(S, L, RS); partTwentyOne(S, L, RS); partTwentyTwo(C); partTwentyThree(PG); partTwentyFour(S, L, D, only); partTwentyFive(D); partTwentySix(D, I); await guarded('S27', () => partTwentySeven(CAT, S)); await guarded('S29', () => partTwentyNine(CAT, S)); await guarded('S30', () => partThirty(CAT, C)); await guarded('S33', () => partThirtyThree(CAT)); await guarded('S34', () => partThirtyFour()); return; }
+  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); partFourteen(S, L); partFifteen(PG); partSixteen(PG); await partSeventeen(ST); partEighteen(S, L, scoreUrl); partNineteen(S, L, RS, PG); partTwenty(S, L, RS); partTwentyOne(S, L, RS); partTwentyTwo(C); partTwentyThree(PG); partTwentyFour(S, L, D, only); partTwentyFive(D); partThirtyFive(D, C); partTwentySix(D, I); await guarded('S27', () => partTwentySeven(CAT, S)); await guarded('S29', () => partTwentyNine(CAT, S)); await guarded('S30', () => partThirty(CAT, C)); await guarded('S33', () => partThirtyThree(CAT)); await guarded('S34', () => partThirtyFour()); return; }
   const surf = surfaceFor(3, 21);
   const sc = (text, reps, opts, kind) => S.scoreAttempt(write(text, reps, surf, opts), surf, { kind: kind || (text.length > 1 ? 'word' : 'letter'), text: opts.label || text });
   const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
@@ -456,7 +460,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   partTwentyTwo(C);
   partTwentyThree(PG);
   partTwentyFour(S, L, D);
-  partTwentyFive(D);
+  partTwentyFive(D); partThirtyFive(D, C);
   partTwentySix(D, I);
   partTwentySeven(CAT, S);
   await partTwentyNine(CAT, S);
@@ -1861,17 +1865,20 @@ function partTwentyFive(D) {
   const p1 = D.planLayout({ view, segments: segs, touch: true, panel: 'first', marginPx: 26 });
   check('S25 two segments (stacked, the fold across): the canvas IS the second segment, the bar the first; the setting flips them',
     p2.rule === 'segment' && near(p2.canvas, segs[1]) && near(p2.chrome, segs[0]) && near(p1.canvas, segs[0]) && near(p1.chrome, segs[1]) && near(p2.fold, { x: 0, y: 309, w: 890, h: 8 }), JSON.stringify(p2));
-  const ins = D.planLayout({ view, segments: segs, insets: { left: 44, right: 44, bottom: 21 }, touch: true });
+  const ins = D.planLayout({ view, segments: segs, insets: { left: 44, right: 44, bottom: 21 }, touch: true, panel: 'second' });
   check('S25 the canvas is clipped to the safe area (a notch and a home indicator), never extended past its segment',
     near(ins.canvas, { x: 44, y: 317, w: 802, h: 288 }), JSON.stringify(ins.canvas));
-  const half = D.planLayout({ view, touch: true, marginPx: 26 });
-  check('S25 no segments on a touch screen, sideways: split ACROSS the middle (the Duo\'s fold), the canvas the lower half less the margin',
-    half.rule === 'half' && near(half.canvas, { x: 0, y: 339, w: 890, h: 287 }) && near(half.chrome, { x: 0, y: 0, w: 890, h: 287 }) && near(half.fold, { x: 0, y: 287, w: 890, h: 52 }), JSON.stringify(half));
-  const up = D.planLayout({ view: { x: 0, y: 0, w: 626, h: 890 }, touch: true, marginPx: 26 });
-  check('S25 upright the halves are split DOWN the middle (the fold runs down the screen)', up.rule === 'half' && !up.landscape && near(up.canvas, { x: 339, y: 0, w: 287, h: 890 }), JSON.stringify(up.canvas));
+  const half = D.planLayout({ view, touch: true, marginPx: 26, panel: 'second' });
+  check('S25 no segments, one side of the crease chosen, sideways: the crease halves the LONG side (it runs DOWN the middle), the canvas the right half less the margin',
+    half.rule === 'half' && near(half.canvas, { x: 471, y: 0, w: 419, h: 626 }) && near(half.chrome, { x: 0, y: 0, w: 419, h: 626 }) && near(half.fold, { x: 419, y: 0, w: 52, h: 626 }), JSON.stringify(half));
+  const up = D.planLayout({ view: { x: 0, y: 0, w: 626, h: 890 }, touch: true, marginPx: 26, panel: 'second' });
+  check('S25 upright the crease runs ACROSS (it still halves the long side): the canvas is the lower half', up.rule === 'half' && !up.landscape && near(up.canvas, { x: 0, y: 471, w: 626, h: 419 }), JSON.stringify(up.canvas));
+  const wh = [D.planLayout({ view, touch: true, marginPx: 26 }), D.planLayout({ view, touch: true, segments: segs }), D.planLayout({ view: { x: 0, y: 0, w: 466, h: 678 }, touch: true, marginPx: 26 })];
+  check('S25 by default the canvas takes the whole window under the bar, segments reported or not (no rectangle is written: CSS fills it), and the crease band is still told',
+    wh.every((q) => q.rule === 'whole' && q.canvas === null && q.fold), JSON.stringify(wh));
   const desk = D.planLayout({ view: { x: 0, y: 0, w: 1180, h: 820 }, touch: false, marginPx: 26 });
   check('S25 a desktop window (no touch, no segments) keeps the whole: no canvas rect, no fold', desk.rule === 'whole' && desk.canvas === null && desk.fold === null);
-  const side = D.planLayout({ view, segments: [{ x: 0, y: 0, w: 441, h: 626 }, { x: 449, y: 0, w: 441, h: 626 }], touch: true });
+  const side = D.planLayout({ view, segments: [{ x: 0, y: 0, w: 441, h: 626 }, { x: 449, y: 0, w: 441, h: 626 }], touch: true, panel: 'second' });
   const all = [p2, p1, ins, half, up, side];
   check('S25 no canvas ever meets the fold band (stacked, side by side, the fallback, upright)', all.every((pl) => pl.canvas && pl.fold && !D.rectsMeet(pl.canvas, pl.fold) && pl.canvas.w > 0 && pl.canvas.h > 0),
     all.map((pl) => pl.rule).join(','));
@@ -1888,6 +1895,37 @@ function partTwentyFive(D) {
   const cfg0 = D.configRecord({});
   check('S25 the configuration stamped on an attempt: folded / which screen / orientation / segments / usable canvas; folded is null when the screen is not known',
     cfg.folded === false && cfg.screen === 'inner' && cfg.orientation === 'portrait' && cfg.segments === 2 && cfg.canvasWidthMm === 77 && cfg.screenKey === '890x626@3' && D.configRecord({ role: 'outer' }).folded === true && cfg0.folded === null && cfg0.canvasWidthMm === null, JSON.stringify([cfg, cfg0]));
+}
+
+/* S35: which screen, and whose millimetre (hand-device.js; Eva, Dec 22). */
+function partThirtyFive(D, C) {
+  const rs = (sw, sh, vw, vh) => D.resolveScreen({ screenW: sw, screenH: sh, viewW: vw, viewH: vh, dpr: 3 }).key;
+  check('S35 Safari reports the outer screen (466 × 678) with the phone open: a window that cannot fit in it is on the INNER screen, sideways, upright or with the browser bars, and has its own key',
+    [[951, 669], [669, 951], [951, 543], [594, 902]].every(([w, h]) => rs(466, 678, w, h) === '669x951@3') && rs(669, 951, 951, 543) === '669x951@3');
+  check('S35 folded, the outer screen keeps its key: full window, sideways, or the narrower one Safari leaves beside its bars',
+    [[466, 678], [678, 466], [382, 580]].every(([w, h]) => rs(466, 678, w, h) === '466x678@3'));
+  check('S35 another device whose report cannot hold the window gets a key of its own, the same one both ways up', rs(400, 800, 900, 700) === rs(400, 800, 700, 900) && rs(400, 800, 900, 700) !== rs(400, 800, 390, 700));
+  const outer = { '466x678@3': { pxPerMm: 6.03, at: 5 } };
+  const m = D.calibrationFor('466x678@3', outer), b = D.calibrationFor('669x951@3', outer), g = D.calibrationFor('669x951@3', {});
+  check('S35 the scale in use says whose it is: measured on its own screen; borrowed from the one screen measured, naming it; a guess when nothing was measured',
+    m.source === 'measured' && m.from === '466x678@3' && b.source === 'borrowed' && b.from === '466x678@3' && b.key === '669x951@3' && b.pxPerMm === 6.03 && g.source === 'guess' && g.from === null && Math.abs(g.pxPerMm - 96 / 25.4) < 1e-12, JSON.stringify([m, b, g]));
+  const both = { ...outer, '669x951@3': { pxPerMm: 5.9, at: 9 } };
+  check('S35 two screens, two measurements: neither replaces the other', D.calibrationFor('466x678@3', both).pxPerMm === 6.03 && D.calibrationFor('669x951@3', both).pxPerMm === 5.9 && D.calibrationFor('669x951@3', both).source === 'measured');
+  const ad = D.calibrationFor('466x678@3', { '466x678@3': { pxPerMm: 6, adopted: true, at: null } });
+  check('S35 a calibration made before screens were told apart is borrowed, never measured: which screen it was made on is not known', ad.source === 'borrowed' && ad.from === null && ad.adopted === true);
+  // records from before the stamp, the shapes of the Dec 18 export: 951 wide sideways, 304 wide upright
+  const old = (w, h, o = {}) => ({ surface: { pxPerMm: 6.03, calibrated: true, cssWidth: w, cssHeight: h, dpr: 3, screenKey: '466x678@3', ...o } });
+  const wide = D.calibrationOf(old(951, 279), outer), tall = D.calibrationOf(old(304, 814), outer), small = D.calibrationOf(old(466, 300), outer);
+  check('S35 a stored record with no stamp is worked out, and says so: a surface 951 px wide, or 814 px tall, cannot have been on the 466 × 678 screen its scale was measured on — borrowed, written on the inner one',
+    [wide, tall].every((c) => c.source === 'borrowed' && c.from === '466x678@3' && c.key === '669x951@3' && c.inferred) && small.source === 'measured' && small.inferred, JSON.stringify([wide, tall, small]));
+  check('S35 an unstamped record that says it was not calibrated is a guess; one that names no screen is unknown; a stamp is taken as written',
+    D.calibrationOf(old(951, 279, { calibrated: false }), outer).source === 'guess' && D.calibrationOf({ surface: { pxPerMm: 5, calibrated: true, cssWidth: 900, cssHeight: 700 } }, outer).source === 'unknown' &&
+    D.calibrationOf({ ...old(951, 279), scale: { source: 'measured', key: 'k' } }, outer).key === 'k');
+  const sp = { id: 's', promptId: 'lower-61', set: 'lower', text: 'a', createdAt: 1, strokes: [], ...old(951, 279) };
+  sp.surface.xh = 24; sp.surface.baselines = [60];
+  const doc = C.specimenExport([sp, { ...sp, id: 't', scale: b, config: { screen: 'inner' } }], { pxPerMm: 6.03, calibrated: true, xHeightMm: 4, inkWidthMm: 0.5, calibrations: outer, screenKey: '466x678@3' }, new Date(0));
+  check('S35 the specimen export carries it on every specimen (worked out for an old one), with the layout it was written in and every screen measured',
+    doc.specimens[0].scale.source === 'borrowed' && doc.specimens[0].scale.inferred === true && doc.specimens[1].scale.source === 'borrowed' && !doc.specimens[1].scale.inferred && doc.specimens[1].config.screen === 'inner' && doc.calibration.screens['466x678@3'].pxPerMm === 6.03, JSON.stringify(doc.specimens.map((x) => x.scale)));
 }
 
 /* S26: the two modes and the writing panel (hand-device.js). */
@@ -1943,11 +1981,15 @@ async function browserRun(overrides, opts = {}) {
   const ctx = await browser.newContext({ viewport: opts.viewport || { width: 1180, height: 820 }, deviceScaleFactor: 1, hasTouch: !!opts.touch });
   await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
   await ctx.addInitScript(COUNTER);
-  await ctx.addInitScript(`try { if (!localStorage.getItem('hand.settings.v1')) localStorage.setItem('hand.settings.v1', JSON.stringify({ pxPerMm: 5.2, calibrated: true, keySeen: true })); } catch {}`);
+  // this screen measured at 5.2 px per mm, unless a part brings its own settings
+  await ctx.addInitScript(`try { if (!localStorage.getItem('hand.settings.v1')) {
+    const w = screen.width, h = screen.height, key = Math.min(w, h) + 'x' + Math.max(w, h) + '@' + devicePixelRatio;
+    localStorage.setItem('hand.settings.v1', JSON.stringify(${opts.settings ? JSON.stringify(opts.settings) : "{ keySeen: true, calibrations: { [key]: { pxPerMm: 5.2, at: 1, screen: { w, h, dpr: devicePixelRatio } } } }"})); } } catch {}`);
+  if (opts.init) await ctx.addInitScript(opts.init);
   if (opts.segments) await ctx.addInitScript(`window.viewport = { segments: ${JSON.stringify(opts.segments)} };`);
   const page = await ctx.newPage();
   const errors = [];
-  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('pageerror', (e) => errors.push(String(e.stack || e).split('\n').slice(0, 5).join(' | ')));
   const cdp = await ctx.newCDPSession(page);
   try { return await opts.body({ page, base, cdp, errors, ctx }); }
   finally { await browser.close(); srv.close(); }
@@ -2131,7 +2173,7 @@ async function partTwo(overrides = {}, only = null) {
   if (want('P9')) {
     // the Duo sideways: the fold runs across, so the segments are stacked
     const SEG = [{ left: 0, top: 0, width: 1180, height: 406, x: 0, y: 0 }, { left: 0, top: 414, width: 1180, height: 406, x: 0, y: 414 }];
-    await browserRun(overrides, { segments: SEG, body: async ({ page, base, cdp, errors }) => {
+    await browserRun(overrides, { segments: SEG, settings: { keySeen: true, foldV: 2, fold: 'second', calibrations: { '820x1180@1': { pxPerMm: 5.2, at: 1 } } }, body: async ({ page, base, cdp, errors }) => {
       await page.goto(`${base}/hand.html#/drill/L1/l`);
       await page.waitForFunction(() => window.__hand && __hand.surface && __hand.surface.css.w > 0);
       await page.waitForTimeout(100);
@@ -2139,7 +2181,7 @@ async function partTwo(overrides = {}, only = null) {
       const r = await rects();
       const is = (a, sg) => Math.abs(a.left - sg.x) < 0.5 && Math.abs(a.top - sg.y) < 0.5 && Math.abs(a.width - sg.width) < 0.5 && Math.abs(a.height - sg.height) < 0.5;
       const inside = (a, sg) => a.left >= sg.x - 0.5 && a.top >= sg.y - 0.5 && a.right <= sg.x + sg.width + 0.5 && a.bottom <= sg.y + sg.height + 0.5;
-      check('P9 two stacked segments: the canvas IS the second segment (the lower half), the bar sits inside the first',
+      check('P9 two segments, one side chosen: the canvas IS the second segment, the bar sits inside the first',
         is(r.ink, SEG[1]) && inside(r.bar, SEG[0]) && r.plan.rule === 'segment', JSON.stringify({ ink: r.ink, bar: [r.bar.top, r.bar.bottom] }));
       const g = await geometry(page);
       const [ox, oy] = await surfaceOrigin(page);
@@ -3075,9 +3117,16 @@ async function partTwo(overrides = {}, only = null) {
       await page.waitForFunction(() => window.__hand && __hand.surface && __hand.surface.css.w > 0);
       await settle(page);
       const ink = await inkRect(page);
-      const margin = 5 * 5.2;
-      check('P29 a touch screen with no segments reported: the canvas is the lower half less the fold margin (5 mm), never the whole screen',
-        Math.abs(ink.top - (313 + margin)) < 0.5 && Math.abs(ink.bottom - 626) < 0.5 && (await gate(page)) === null, JSON.stringify(ink));
+      const bar = await page.evaluate(() => document.querySelector('.hd-bar').getBoundingClientRect().toJSON());
+      check('P29 a touch screen with no segments reported: the canvas is everything under the bar, the full width, and the bar is one short row (under 80 px of 626)',
+        Math.abs(ink.left) < 0.5 && Math.abs(ink.right - 890) < 0.5 && Math.abs(ink.top - bar.bottom) < 0.5 && Math.abs(ink.bottom - 626) < 0.5 && bar.height < 80 && (await gate(page)) === null, JSON.stringify({ ink, bar }));
+      // one side of the crease, by the setting: the right half, less the 5 mm margin
+      await page.evaluate(() => { __hand.setSettings({ fold: 'second' }); window.dispatchEvent(new Event('resize')); });
+      await settle(page);
+      const side = await inkRect(page);
+      check('P29 the setting keeps it to one side of the crease: sideways, the right half less 5 mm', Math.abs(side.left - (445 + 5 * 5.2)) < 0.5 && Math.abs(side.right - 890) < 0.5 && Math.abs(side.height - 626) < 0.5, JSON.stringify(side));
+      await page.evaluate(() => { __hand.setSettings({ fold: 'whole' }); window.dispatchEvent(new Event('resize')); });
+      await settle(page);
       // upright: NEVER refused. The pen writes; at most a dismissible hint appears.
       await page.setViewportSize({ width: 626, height: 890 });
       await settle(page);
@@ -3104,7 +3153,8 @@ async function partTwo(overrides = {}, only = null) {
       await metrics({ width: 890, height: 626, deviceScaleFactor: 3 });
       const g2 = await gate(page);
       const nk = await page.evaluate(() => ({ key: __hand.screen().key, note: document.getElementById('inputNote').textContent, hidden: document.getElementById('inputNote').hidden }));
-      check('P29 another screen (another size and DPR, as unfolding is) does NOT ask first: no gate, the drill stays, and the input note says sizes are a guess', g2 === null && nk.key !== k1 && !nk.hidden && /not calibrated/.test(nk.note), `${g2}, ${JSON.stringify(nk)} vs ${k1}`);
+      const ask = await page.evaluate(() => ({ shown: !document.getElementById('calPrompt').hidden, text: document.getElementById('calPromptText').textContent }));
+      check('P29 another screen (another size and DPR, as unfolding is) ASKS to be calibrated, over the surface, naming where its scale comes from; the note says it too', g2 === null && nk.key !== k1 && !nk.hidden && /not calibrated/.test(nk.note) && ask.shown && /has not been measured/.test(ask.text) && ask.text.includes(k1), `${g2}, ${JSON.stringify({ nk, ask })} vs ${k1}`);
       // calibrating is a choice, made from the Settings / calibrate page, never forced
       await page.evaluate(() => { location.hash = '#/calibrate'; });
       const calReady = () => page.waitForFunction(() => location.hash === '#/calibrate' && !document.querySelector('[data-view="calibrate"]').hidden && document.getElementById('calScreen').textContent.length > 0);
@@ -3114,7 +3164,7 @@ async function partTwo(overrides = {}, only = null) {
       await page.click('#calSave');
       const back = await page.evaluate(() => !document.getElementById('calReturn').hidden && document.getElementById('calReturn').getAttribute('href'));
       const cals = await page.evaluate(() => JSON.parse(localStorage.getItem('hand.settings.v1')).calibrations);
-      check('P29 the calibration is that screen\'s own: two screens, two calibrations (5.2 adopted, 6 measured), and the page names the screen',
+      check('P29 the calibration is that screen\'s own: two screens, two calibrations (5.2 and 6), and the page names the screen',
         Object.keys(cals).length === 2 && cals[k1] && cals[k1].pxPerMm === 5.2 && Object.values(cals).some((c) => c.pxPerMm === 6) && /not calibrated/.test(sline), `${JSON.stringify(cals)} | ${sline} | back ${back}`);
       await page.goto(`${base}/hand.html#/drill/L1/l`);
       await page.waitForFunction(() => window.__hand && __hand.surface && __hand.surface.css.w > 0);
@@ -3129,11 +3179,17 @@ async function partTwo(overrides = {}, only = null) {
       // an uncalibrated screen writes with no click needed
       await metrics({ width: 890, height: 626, deviceScaleFactor: 2 });
       const g3 = await gate(page);
+      const asked = await page.evaluate(() => !document.getElementById('calPrompt').hidden);
+      await page.click('#calPromptSkip', { timeout: 3000 }).catch(() => {});
       const [ox, oy] = await surfaceOrigin(page);
       const gg = await geometry(page);
       await penStroke(cdp, [[ox + 60, oy + gg.baselines[0] - gg.xh], [ox + 62, oy + gg.baselines[0]], [ox + 63, oy + gg.baselines[0] + 1]]);
       const nAny = await page.evaluate(() => __hand.surface.strokes.length);
-      check('P29 an uncalibrated screen writes straight away (its note says sizes are a guess)', g3 === null && nAny === 1, `${g3}, ${nAny}`);
+      await page.reload();
+      await page.waitForFunction(() => window.__hand && __hand.surface && __hand.surface.css.w > 0);
+      await settle(page);
+      const again = await page.evaluate(() => ({ asked: !document.getElementById('calPrompt').hidden, note: document.getElementById('inputNote').textContent }));
+      check('P29 "write anyway" is one tap: the pen writes at once, it is not asked again this visit, and the note goes on saying the scale is not this screen\'s', asked && g3 === null && nAny === 1 && !again.asked && /recorded as borrowed/.test(again.note), `${asked}, ${g3}, ${nAny}, ${JSON.stringify(again)}`);
       // the outer screen: calibrated to a diagonal under 165 mm
       await metrics({ width: 466, height: 678, deviceScaleFactor: 3 });
       await page.goto(`${base}/hand.html#/calibrate`);
@@ -3253,16 +3309,21 @@ async function partTwo(overrides = {}, only = null) {
       // the x-height is a scoring input: never shrunk to fit the panel
       const xh = await page.evaluate(() => ({ xh: __hand.surface.xh, panel: __hand.panel(), h: __hand.surface.css.h, w: __hand.surface.css.w }));
       const rows = (H, X) => { const pitch = 3.6 * X; let n = 0; for (let b = 2.7 * X; b + 1.25 * X <= H; b += pitch) n++; return n; };
-      check('P30 the x-height is 4 mm × 5.2 px/mm exactly on the half-screen panel, and the panel is reported against its target (width in mm, rows at 4 mm)',
+      check('P30 the x-height is 4 mm × 5.2 px/mm exactly, and the panel is reported against its target (width in mm, rows at 4 mm)',
         Math.abs(xh.xh - 20.8) < 1e-9 && Math.abs(xh.panel.widthMm - xh.w / 5.2) < 1e-9 && xh.panel.rows === rows(xh.h, 20.8), JSON.stringify(xh));
       // a denser screen (8 px/mm): 111 mm wide, 2 rows at 4 mm — short of the target
       const setPpm = (v) => page.evaluate(([k, v2]) => { __hand.setSettings({ calibrations: { ...__hand.settings().calibrations, [k]: { pxPerMm: v2, at: 2, screen: {} } } }); window.dispatchEvent(new Event('resize')); }, [k1, v]);
+      // on an empty surface: strokes keep the scale they were written at
+      await page.evaluate(() => { location.hash = '#/drill/L1/i'; });
+      await page.waitForFunction(() => __hand.surface.strokes.length === 0, null, { timeout: 4000 }).catch(() => {});
       await setPpm(8);
       await settle();
       const small = await page.evaluate(() => ({ xh: __hand.surface.xh, note: document.getElementById('inputNote').textContent, hidden: document.getElementById('inputNote').hidden, rows: __hand.surface.baselines.length }));
-      check('P30 a panel short of its target is said with its numbers, and the lines are NOT shrunk (4 mm × 8 px/mm stays 32 px; two rows, not three squeezed)',
-        Math.abs(small.xh - 32) < 1e-9 && !small.hidden && /panel 111 × \d+ mm: 2 rows at 4 mm \(target ~135 mm, ~3 rows — the lines are not shrunk to fit\)/.test(small.note) && small.rows === rows(xh.h, 32), JSON.stringify(small));
+      check('P30 a panel short of its target is said with its numbers, and the lines are NOT shrunk (4 mm × 8 px/mm stays 32 px, the rows counted from the ruling)',
+        Math.abs(small.xh - 32) < 1e-9 && !small.hidden && /panel 111 × \d+ mm: \d+ rows? at 4 mm \(target ~135 mm, ~3 rows — the lines are not shrunk to fit\)/.test(small.note) && small.rows === rows(xh.h, 32), JSON.stringify(small));
       await setPpm(5.2);
+      await page.evaluate(() => { location.hash = '#/drill/L1/l'; });
+      await page.waitForFunction(() => __hand.surface.strokes.length > 0, null, { timeout: 4000 }).catch(() => {});
       await settle();
       // scoring ends the draft; folded, the feedback view waits for the inner screen
       await page.click('#btnScore', { timeout: 5000 }).catch(() => {});
@@ -3278,9 +3339,170 @@ async function partTwo(overrides = {}, only = null) {
     } });
   }
 
+  if (want('P35')) {
+    /* The Duo as Safari presents it: screen.width / height stay the OUTER
+       screen's whatever is open, visualViewport goes on giving the portrait
+       panel (stale), and NO event of any kind is sent on a change. The layout
+       has to be right anyway. */
+    const LIE = `for (const [k, v] of [['width', 669], ['height', 951]]) Object.defineProperty(VisualViewport.prototype, k, { get: () => v });
+      const deaf = (e) => e.stopImmediatePropagation();
+      for (const t of ['resize', 'orientationchange']) window.addEventListener(t, deaf, true);
+      for (const t of ['resize', 'scroll']) visualViewport.addEventListener(t, deaf, true);
+      if (screen.orientation) screen.orientation.addEventListener('change', deaf, true);`;
+    const L = { outer: [466, 678], 'inner portrait': [669, 951], 'inner landscape': [951, 669] };
+    const keyOf = { outer: '466x678@3', 'inner portrait': '669x951@3', 'inner landscape': '669x951@3' };
+    const to = async (page, cdp, name) => {
+      const [width, height] = L[name];
+      await cdp.send('Emulation.setDeviceMetricsOverride', { mobile: false, width, height, deviceScaleFactor: 3, screenWidth: 466, screenHeight: 678 });
+      await page.waitForTimeout(300);
+    };
+    const ready = (page) => page.waitForFunction(() => window.__hand && __hand.surface && __hand.surface.css.w > 0, null, { timeout: 8000 }).catch(() => {});
+    const specimens = (page) => page.evaluate(() => new Promise((res) => { const q = indexedDB.open('em-hand'); q.onsuccess = () => { q.result.transaction('specimens').objectStore('specimens').getAll().onsuccess = (e) => res(e.target.result.sort((a, b) => a.createdAt - b.createdAt)); }; }));
+    const cals = { '466x678@3': { pxPerMm: 6.04, at: 1 }, '669x951@3': { pxPerMm: 6.03, at: 2 } };
+    await browserRun(overrides, { touch: true, viewport: { width: 466, height: 678 }, init: LIE, settings: { keySeen: true, hintTurnDismissed: false, calibrations: cals }, body: async ({ page, base, cdp, errors }) => {
+      await to(page, cdp, 'outer');
+      await page.goto(`${base}/hand.html#/capture/lower-61`);
+      await ready(page);
+      await page.waitForTimeout(300);
+      const rowsOf = (H, X) => { let n = 0; for (let b = 2.7 * X; b + 1.25 * X <= H; b += 3.6 * X) n++; return n; };
+      const look = async (name, how) => {
+        const [W, H] = L[name];
+        const m = await page.evaluate(() => {
+          const box = (el) => { const q = el.getBoundingClientRect(); return [q.left, q.top, q.right, q.bottom]; };
+          const host = document.getElementById('surfaceHost'), ink = document.querySelector('#surfaceHost .hd-ink'), rules = document.querySelector('#surfaceHost .hd-rules');
+          // what is DRAWN: the painted extent of the rules canvas, in page pixels
+          const q = rules.getBoundingClientRect(), kx = q.width / rules.width, ky = q.height / rules.height;
+          const d = rules.getContext('2d').getImageData(0, 0, rules.width, rules.height).data;
+          let x0 = 1e9, x1 = -1, y1 = -1;
+          for (let y = 0; y < rules.height; y++) for (let x = 0; x < rules.width; x++) if (d[4 * (y * rules.width + x) + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; y1 = y; }
+          const i = ink.getBoundingClientRect(), hits = [];
+          for (const fx of [0.002, 0.5, 0.998]) for (const fy of [0.004, 0.5, 0.996]) hits.push(document.elementFromPoint(i.left + fx * i.width, i.top + fy * i.height) === ink);
+          return { host: box(host), ink: box(ink), rules: box(rules), drawn: [q.left + x0 * kx, q.left + (x1 + 1) * kx, q.top + (y1 + 1) * ky], hits: hits.every(Boolean), win: [innerWidth, innerHeight],
+            rows: __hand.surface.baselines.length, xh: __hand.surface.xh, panel: __hand.panel(), hint: !document.getElementById('turnHint').hidden, prompt: !document.getElementById('calPrompt').hidden, key: __hand.screen().key, bar: box(document.querySelector('.hd-bar')) };
+        });
+        const same = (a, b) => a.every((v, i) => Math.abs(v - b[i]) < 0.5);
+        const ppm = cals[keyOf[name]].pxPerMm, h = m.ink[3] - m.ink[1];
+        check(`P35 ${how}: the canvas that takes the pen and the ruled area drawn are ONE rectangle, the full width under the bar, inside the ${W} × ${H} window`,
+          same(m.ink, m.rules) && same(m.ink, m.host) && Math.abs(m.drawn[0] - m.ink[0]) < 0.5 && Math.abs(m.drawn[1] - m.ink[2]) < 0.5 && m.drawn[2] <= m.ink[3] + 0.5 && m.hits &&
+          same(m.ink, [0, m.ink[1], W, H]) && m.ink[1] >= m.bar[3] - 0.5 && m.win[0] === W, JSON.stringify(m));
+        check(`P35 ${how}: the panel is this layout's (${(W / ppm).toFixed(0)} mm wide), its rows counted from its own height, the key its screen's, and "turn sideways" shows only upright`,
+          Math.abs(m.panel.widthMm - W / ppm) < 0.05 && Math.abs(m.panel.heightMm - h / ppm) < 0.1 && m.rows === rowsOf(h, 4 * ppm) && m.rows > 0 && Math.abs(m.xh - 4 * ppm) < 1e-9 && m.key === keyOf[name] && m.hint === (H > W) && !m.prompt, JSON.stringify(m));
+        // the pen, at the far right end of the last row and at the top left
+        const x = m.ink[2] - 12, y = m.ink[1] + 2.7 * m.xh + 3.6 * m.xh * (m.rows - 1);
+        const before = await page.evaluate(() => __hand.surface.strokes.length);
+        const a = [[x, y - 10], [x + 2, y - 5], [x + 4, y]], b = [[m.ink[0] + 5, m.ink[1] + 5], [m.ink[0] + 6, m.ink[1] + 9], [m.ink[0] + 7, m.ink[1] + 14]];
+        await penStroke(cdp, a); await penStroke(cdp, b);
+        const got = await page.evaluate(() => __hand.surface.strokes.slice(-2).map((st) => st.samples.map((q) => [q[0], q[1]])));
+        const ok = got.length === 2 && [a, b].every((want2, k) => { const last = got[k].at(-1); return Math.abs(last[0] - (want2[2][0] - m.ink[0])) < 0.5 && Math.abs(last[1] - (want2[2][1] - m.ink[1])) < 0.5; });
+        check(`P35 ${how}: the pen writes at the end of the last line and in the top corner, each sample where the pen was`, ok, `${before} before, ${JSON.stringify(got)}`);
+        return page.evaluate(() => __hand.surface.strokes.length);
+      };
+      const n = {};
+      n.outer = await look('outer', 'folded');
+      // every transition between the three, once each; the writing of each layout waits for it
+      let at = 'outer';
+      const keep = [];
+      for (const next of ['inner portrait', 'inner landscape', 'outer', 'inner landscape', 'inner portrait', 'outer']) {
+        await to(page, cdp, next);
+        const back = await page.evaluate(() => __hand.surface.strokes.length);
+        keep.push([next, back, n[next] || 0]);
+        n[next] = await look(next, `${at} → ${next}`);
+        at = next;
+      }
+      check('P35 the writing of each layout comes back with it, and none shows on another', keep.every(([, back, had]) => back === had), JSON.stringify(keep));
+      // folded in the middle of a stroke, still with no event
+      await page.evaluate(() => __hand.surface.clear());
+      await to(page, cdp, 'inner landscape');
+      await page.evaluate(() => __hand.surface.clear());
+      const [ox, oy] = await surfaceOrigin(page);
+      const ev = (type, q) => cdp.send('Input.dispatchMouseEvent', { type, x: q[0], y: q[1], button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, pointerType: 'pen', force: 0.5 });
+      const pre = Array.from({ length: 9 }, (_, i) => [ox + 700 + i, oy + 100 + 5 * i]);
+      await ev('mousePressed', pre[0]);
+      for (const q of pre.slice(1)) await ev('mouseMoved', q);
+      await to(page, cdp, 'outer');
+      for (let i = 0; i < 4; i++) await ev('mouseMoved', [30 + 5 * i, 200 + 5 * i]);
+      await ev('mouseReleased', [60, 230]);
+      const mid = await page.evaluate(() => { const d = __hand.drafts()['#/capture/lower-61']; const e = d && [d, ...(d.others || [])].find((x) => x.lattice === '669x951@3|landscape'); return { on: __hand.surface.strokes.length, len: e && e.strokes.at(-1).samples.length, cal: e && e.cal, waiting: document.getElementById('inputNote').textContent }; });
+      check('P35 folded mid-stroke with no event sent: the stroke ends at its last real sample, is filed under the inner screen at the inner screen\'s scale, and nothing of it lands on the outer one',
+        mid.on === 0 && mid.len === 9 && mid.cal && mid.cal.key === '669x951@3' && mid.cal.pxPerMm === 6.03 && /\d+ strokes? kept from another layout/.test(mid.waiting), JSON.stringify(mid));
+      await look('outer', 'folded mid-stroke');
+      // a lift that never arrives must not deafen the page
+      const lost = await page.evaluate(() => {
+        const ink = document.querySelector('.hd-ink'), q = ink.getBoundingClientRect(), n0 = __hand.surface.strokes.length;
+        const mk = (type, id, x, y) => ink.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'pen', clientX: q.left + x, clientY: q.top + y, pressure: 0.5, bubbles: true, cancelable: true }));
+        mk('pointerdown', 41, 50, 50); mk('pointermove', 41, 52, 60);          // no pointerup
+        mk('pointerdown', 42, 90, 50); mk('pointermove', 42, 92, 60); mk('pointerup', 42, 92, 60);
+        return __hand.surface.strokes.slice(n0).map((x) => x.samples.length);
+      });
+      check('P35 a pen lift the browser never delivered does not stop the next stroke: both are kept, neither gains a sample', lost.join() === '2,2', lost.join());
+      check('P35 no page errors', errors.length === 0, errors.join(' | '));
+    } });
+
+    // one screen measured, the outer: Eva's own state on Dec 18
+    await browserRun(overrides, { touch: true, viewport: { width: 466, height: 678 }, init: LIE, settings: { keySeen: true, hintTurnDismissed: true, calibrations: { '466x678@3': { pxPerMm: 6.03, at: 1 } } }, body: async ({ page, base, cdp, errors }) => {
+      await to(page, cdp, 'outer');
+      await page.goto(`${base}/hand.html#/capture/lower-61`);
+      await ready(page);
+      await page.waitForTimeout(300);
+      const asks = () => page.evaluate(() => !document.getElementById('calPrompt').hidden);
+      const o1 = await asks();
+      await to(page, cdp, 'inner landscape');
+      const i1 = await asks();
+      const said = await page.textContent('#calPromptText');
+      check('P35 only the outer screen measured: folded, nothing is asked; unfolded — though Safari still reports the outer screen — it asks before writing and names the borrowed scale', !o1 && i1 && /borrowed, from the other screen \(466x678@3\)/.test(said), `${o1} ${i1} ${said}`);
+      const writeA = () => writeFixture(page, cdp, 'a', 4, { wobble: 0.008, perRow: 4, gap: 1.6 });
+      await page.click('#calPromptSkip', { timeout: 3000 }).catch(() => {});
+      await writeA();
+      // calibrated with that writing still open: it keeps the scale it was written at
+      const before = await page.evaluate(() => __hand.surface.xh);
+      await page.evaluate(() => { location.hash = '#/calibrate'; });
+      await page.waitForFunction(() => /669 × 951/.test(document.getElementById('calScreen').textContent), null, { timeout: 5000 }).catch(() => {});
+      await page.evaluate(() => { const c = document.getElementById('calScale'); c.value = '5.8'; c.dispatchEvent(new Event('input')); });
+      await page.click('#calSave', { timeout: 3000 }).catch(() => {});
+      const stored = await page.evaluate(() => __hand.settings().calibrations);
+      check('P35 the inner screen\'s calibration is stored beside the outer\'s, which is untouched', stored['466x678@3'].pxPerMm === 6.03 && !!stored['669x951@3'] && stored['669x951@3'].pxPerMm === 5.8, JSON.stringify(stored));
+      // and through a reload: what comes back is the draft, not the page's memory
+      await page.evaluate(() => { location.hash = '#/capture/lower-61'; });
+      await page.reload();
+      await ready(page);
+      await page.waitForFunction(() => __hand.surface.strokes.length > 0, null, { timeout: 5000 }).catch(() => {});
+      await page.waitForTimeout(200);
+      const held = await page.evaluate(() => __hand.surface.xh);
+      await page.click('#btnScore', { timeout: 3000 }).catch(() => {});
+      await page.waitForFunction(() => location.hash === '#/capture/lower-62', null, { timeout: 5000 }).catch(() => {});
+      await page.waitForTimeout(250);
+      const fresh = await page.evaluate(() => __hand.surface.xh);
+      await writeFixture(page, cdp, 'b', 4, { wobble: 0.008, perRow: 4, gap: 1.6 });
+      await page.click('#btnScore', { timeout: 3000 }).catch(() => {});
+      await page.waitForFunction(() => location.hash === '#/capture/lower-63', null, { timeout: 5000 }).catch(() => {});
+      const sp = await specimens(page);
+      const c = sp.map((x) => x.scale || {});
+      check('P35 every specimen records the key, its px per mm and whose it was: the one written before measuring is borrowed (6.03, from the outer) although it was saved after; the next is measured (5.8)',
+        sp.length === 2 && c[0].source === 'borrowed' && c[0].from === '466x678@3' && c[0].key === '669x951@3' && c[0].pxPerMm === 6.03 && sp[0].surface.pxPerMm === 6.03 && sp[0].surface.calibrated === false && c[1].source === 'measured' && c[1].key === '669x951@3' && c[1].pxPerMm === 5.8 && sp[1].surface.pxPerMm === 5.8, JSON.stringify(c));
+      check('P35 the lines under the unfinished writing do not move when the screen is calibrated; the next prompt is ruled at the new scale', Math.abs(before - 24.12) < 1e-9 && Math.abs(held - 24.12) < 1e-9 && Math.abs(fresh - 23.2) < 1e-9, `${before} ${held} ${fresh}`);
+      // an attempt carries it too, and the prompt's own way through
+      await to(page, cdp, 'outer');
+      await page.evaluate(() => { location.hash = '#/drill/L1/l'; });
+      await page.waitForFunction(() => document.getElementById('drillGlyph').textContent === 'l').catch(() => {});
+      await page.waitForTimeout(300);
+      await writeFixture(page, cdp, 'l', 8, { perRow: 4, wobble: 0.006 });
+      await page.click('#btnScore', { timeout: 3000 }).catch(() => {});
+      await page.waitForFunction(() => location.hash.startsWith('#/review/'), null, { timeout: 8000 }).catch(() => {});
+      const at = await page.evaluate(() => __hand.feedback().attempt);
+      check('P35 an attempt records it as well: folded, measured on the outer screen', !!at && !('calibration' in at) && at.scale && at.scale.source === 'measured' && at.scale.key === '466x678@3' && at.config.screen === 'outer' && at.config.folded === true, at && JSON.stringify({ c: at.scale, f: at.config }));
+      // under an open ruler, a fold must not save one screen's scale as the other's
+      await page.evaluate(() => { location.hash = '#/calibrate'; });
+      await page.waitForFunction(() => /466 × 678/.test(document.getElementById('calScreen').textContent), null, { timeout: 5000 }).catch(() => {});
+      await to(page, cdp, 'inner landscape');
+      const ruler = await page.evaluate(() => ({ t: document.getElementById('calScreen').textContent, v: Number(document.getElementById('calScale').value) }));
+      check('P35 unfolded with the ruler open: the ruler becomes the inner screen\'s, at the inner screen\'s scale', /669 × 951/.test(ruler.t) && Math.abs(ruler.v - 5.8) < 0.003, JSON.stringify(ruler));
+      check('P35 no page errors (calibration)', errors.length === 0, errors.join(' | '));
+    } });
+  }
+
   if (want('P31')) {
     const SEG = [{ left: 0, top: 0, width: 890, height: 309, x: 0, y: 0 }, { left: 0, top: 317, width: 890, height: 309, x: 0, y: 317 }];
-    await browserRun(overrides, { touch: true, viewport: { width: 890, height: 626 }, segments: SEG, body: async ({ page, base, cdp, errors }) => {
+    await browserRun(overrides, { touch: true, viewport: { width: 890, height: 626 }, segments: SEG, settings: { keySeen: true, foldV: 2, fold: 'second', calibrations: { '626x890@1': { pxPerMm: 5.2, at: 1 } } }, body: async ({ page, base, cdp, errors }) => {
       await page.goto(`${base}/hand.html#/diag`);
       await page.waitForFunction(() => window.__hand && __hand.diagSurface && __hand.diagSurface.css.w > 0, null, { timeout: 8000 }).catch(() => {});
       await page.waitForTimeout(150);
@@ -3406,14 +3628,25 @@ const MUTANTS = [
   { id: 'bakeoff-counts-other-versions', file: 'hand.js', breaks: ['P19'], from: "const mine = list.filter((a) => store.versionOf(a) === SCORING_VERSION);", to: "const mine = list;" },
   { id: 'capture-scores-the-writing', file: 'hand.js', breaks: ['P14'], from: '  if (current.capture) { await saveSpecimen(); return; }\n', to: '' },
   { id: 'daily-target-not-read', file: 'hand.js', breaks: ['P22'], from: "streak(dailyCounts(attempts), settings.dailyTarget, Date.now())", to: "streak(dailyCounts(attempts), 3, Date.now())" },
-  { id: 'attempt-carries-no-pressure-flag', file: 'hand.js', breaks: ['P28'], from: "    pressureSupported: inp.pressureSupported,\n    config: configNow(),\n    input: {", to: "    config: configNow(),\n    input: {" },
+  { id: 'attempt-carries-no-pressure-flag', file: 'hand.js', breaks: ['P28'], from: "    pressureSupported: inp.pressureSupported,\n    scale: scaleNow(),\n    config: configNow(),\n    input: {", to: "    scale: scaleNow(),\n    config: configNow(),\n    input: {" },
   { id: 'capture-session-carries-no-rate', file: 'hand.js', breaks: ['P28'], from: "  const inp = inputRecord(surface.strokes, surface.stats);\n  const sp = {", to: "  const inp = { ...inputRecord(surface.strokes, surface.stats), sampleRateHz: 240 };\n  const sp = {" },
-  { id: 'one-calibration-for-every-screen', file: 'hand.js', breaks: ['P29'], from: "  const key = screenKey(w, h, dpr);", to: "  const key = 'screen';" },
+  { id: 'one-calibration-for-every-screen', file: 'hand.js', breaks: ['P29'], from: "  const { key, w, h, stale } = resolveScreen({", to: "  const { w, h, stale } = resolveScreen({", also: { from: "viewH: view.h, dpr });\n", to: "viewH: view.h, dpr }), key = 'screen';\n" } },
   { id: 'the-outer-screen-refuses-drills', file: 'hand.js', breaks: ['P29'], from: "  const outer = false;   // drills are open on every screen (Eva, Dec 16)\n  $('lessonOuter').hidden = true;", to: "  const outer = scr.role.role === 'outer';\n  $('lessonOuter').hidden = !outer;" },
   { id: 'the-attempt-forgets-its-configuration', file: 'hand.js', breaks: ['P28'], from: "    config: configNow(),\n    input: {", to: "    input: {" },
   { id: 'the-hint-comes-back-after-dismissal', file: 'hand.js', breaks: ['P29'], from: "settings.hintTurnDismissed = true; ", to: "" },
+  { id: 'the-page-believes-the-visual-viewport', file: 'hand.js', breaks: ['P35'], from: "  const q = viewProbe.getBoundingClientRect();\n  return { x: 0, y: 0, w: q.width, h: q.height };", to: "  const q = window.visualViewport;\n  return { x: 0, y: 0, w: q.width, h: q.height };" },
+  { id: 'only-events-move-the-layout', file: 'hand.js', breaks: ['P35'], from: "  ro.observe(viewProbe); ro.observe($('surfaceHost'));", to: "" },
+  { id: 'the-canvas-keeps-the-first-layout', breaks: ['P35'], from: "    state.css = { w: r.width, h: r.height };", to: "    state.css = window.__firstCss = window.__firstCss || { w: r.width, h: r.height };" },
+  { id: 'the-rules-drawn-wider-than-the-canvas', breaks: ['P35'], from: "    for (const c of [rules, ink]) {", to: "    for (const c of [rules, ink]) {\n      if (c === ink) { c.width = Math.round(r.width * dpr); c.height = Math.round(r.height * dpr); c.style.width = `${r.width * 0.8}px`; c.style.height = `${r.height}px`; continue; }" },
+  { id: 'a-lost-lift-deafens-the-surface', breaks: ['P35'], from: "if (e.pointerType === 'pen' || e.pointerId === state.active.pointerId) cutActive(); else return;", to: "return;" },
+  { id: 'the-reported-screen-is-believed', file: 'hand-device.js', breaks: ['P35'], from: "  const stale = !fitsScreen(viewW, viewH, [a, b]);", to: "  const stale = false;" },
+  { id: 'an-unmeasured-screen-is-not-asked', file: 'hand.js', breaks: ['P29', 'P35'], from: "  const ask = current.view === 'drill' && scr.cal.source !== 'measured' && !calSkips.has(scr.key);", to: "  const ask = false;" },
+  { id: 'the-specimen-forgets-whose-scale', file: 'hand.js', breaks: ['P35'], from: "    pressureSupported: inp.pressureSupported,\n    scale: scaleNow(),\n    config: configNow(),\n    fields: FIELDS,", to: "    pressureSupported: inp.pressureSupported,\n    config: configNow(),\n    fields: FIELDS," },
+  { id: 'a-draft-takes-the-new-scale', file: 'hand.js', breaks: ['P35'], from: "  strokesCal = dr.cal || null;", to: "  strokesCal = null;" },
+  { id: 'upright-writing-shows-sideways', file: 'hand.js', breaks: ['P35'], from: "`${key}|${landscape ? 'landscape' : 'portrait'}`", to: "`${key}|landscape`" },
+  { id: 'the-ruler-keeps-the-last-screens-scale', file: 'hand.js', breaks: ['P35'], from: "if (scr.key !== keyBefore) enterCalibrate(); else drawRuler();", to: "drawRuler();" },
   { id: 'segments-never-read', file: 'hand.js', breaks: ['P9'], from: "  if (Array.isArray(out.api) && out.api.length > 1) {", to: "  if (false) {" },
-  { id: 'the-canvas-spans-the-fold-on-a-touch-screen', file: 'hand-device.js', breaks: ['P29'], from: "  if (touch) {", to: "  if (false) {" },
+  { id: 'half-the-screen-by-default', file: 'hand-device.js', breaks: ['P29', 'P35'], from: "  if (panel === 'whole') return whole(fold);", to: "" },
   { id: 'a-fold-mid-stroke-keeps-writing', breaks: ['P30'], from: "    if (state.active && state.rect && (Math.abs(r.left - state.rect.left) > 0.01", to: "    if (false && state.active && state.rect && (Math.abs(r.left - state.rect.left) > 0.01" },
   { id: 'a-pointercancel-is-a-sample', breaks: ['P30'], from: "  ink.addEventListener('pointercancel', (e) => { const a = state.active; if (a && e.pointerId === a.pointerId) { e.preventDefault(); cutActive(); } });", to: "  ink.addEventListener('pointercancel', onUp);" },
   { id: 'the-lines-shrink-to-fit-the-panel', breaks: ['P30'], from: "    state.xh = g.xh;", to: "    state.xh = Math.min(g.xh, r.height / (3 * 3.6));" },
@@ -3543,9 +3776,15 @@ const SCORE_MUTANTS = [
   { id: 'measure-chart-has-no-target', file: 'hand-progress.js', breaks: ['S15 the measurement chart is one line'], from: "  else if (Number.isFinite(target)) {\n    const y = r1(yAt(target));", to: "  else if (false) {\n    const y = r1(yAt(target));" },
   { id: 'weeks-start-on-sunday', file: 'hand-progress.js', breaks: ['S15 a week starts on Monday'], from: "const back = (start.getDay() + 6) % 7;", to: "const back = start.getDay();" },
   { id: 'the-canvas-spans-the-fold', file: 'hand-device.js', breaks: ['S25 two segments', 'S25 no canvas ever meets'], from: "canvas: segs[pick], chrome: others[0]", to: "canvas: v, chrome: others[0]" },
-  { id: 'the-fallback-writes-on-the-whole-screen', file: 'hand-device.js', breaks: ['S25 no segments on a touch screen'], from: "  if (touch) {", to: "  if (false) {" },
-  { id: 'the-fallback-splits-the-long-side', file: 'hand-device.js', breaks: ['S25 no segments on a touch screen', 'S25 upright the halves'], from: "    if (landscape) {\n      const mid = view.y + view.h / 2;", to: "    if (!landscape) {\n      const mid = view.y + view.h / 2;" },
-  { id: 'the-fallback-keeps-no-margin', file: 'hand-device.js', breaks: ['S25 no segments on a touch screen'], from: "  if (touch) {\n    let a, b, fold;", to: "  if (touch) {\n    marginPx = 0;\n    let a, b, fold;" },
+  { id: 'the-chosen-side-is-ignored', file: 'hand-device.js', breaks: ['S25 no segments, one side'], from: "  if (panel === 'whole') return whole(fold);", to: "  return whole(fold);" },
+  { id: 'half-a-screen-when-segments-are-reported', file: 'hand-device.js', breaks: ['S25 by default the canvas'], from: "    if (panel === 'whole') return whole(crease);\n", to: "" },
+  { id: 'an-unfolded-window-is-the-outer-screen', file: 'hand-device.js', breaks: ['S35 Safari reports'], from: "  const stale = !fitsScreen(viewW, viewH, [a, b]);", to: "  const stale = false;" },
+  { id: 'a-borrowed-scale-is-called-measured', file: 'hand-device.js', breaks: ['S35 the scale in use'], from: "pxPerMm: best[1].pxPerMm, source: 'borrowed'", to: "pxPerMm: best[1].pxPerMm, source: 'measured'" },
+  { id: 'an-adopted-scale-is-called-measured', file: 'hand-device.js', breaks: ['S35 a calibration made before'], from: "  if (own && !own.adopted) return", to: "  if (own) return" },
+  { id: 'an-old-record-is-taken-as-measured', file: 'hand-device.js', breaks: ['S35 a stored record with no stamp'], from: "  if (!fitsScreen(s.cssWidth, s.cssHeight, size)) {", to: "  if (false) {" },
+  { id: 'the-export-drops-whose-scale', file: 'hand-capture.js', breaks: ['S35 the specimen export'], from: "    scale: calibrationOf(sp, calibrations), ", to: "    " },
+  { id: 'the-crease-runs-the-wrong-way', file: 'hand-device.js', breaks: ['S25 no segments, one side', 'S25 upright the crease'], from: "  if (landscape) {\n    const mid", to: "  if (!landscape) {\n    const mid" },
+  { id: 'the-fallback-keeps-no-margin', file: 'hand-device.js', breaks: ['S25 no segments, one side'], from: "  let a, b, fold;\n", to: "  marginPx = 0;\n  let a, b, fold;\n" },
   { id: 'the-screen-key-turns-with-the-phone', file: 'hand-device.js', breaks: ['S25 a screen key survives'], from: "  const a = Math.round(Math.min(w, h)), b = Math.round(Math.max(w, h));", to: "  const a = Math.round(w), b = Math.round(h);" },
   { id: 'the-hint-shows-sideways-too', file: 'hand-device.js', breaks: ['S25 the turn-sideways hint'], from: "  return !landscape && Number.isFinite(widthMm)", to: "  return Number.isFinite(widthMm)" },
   { id: 'configuration-guesses-folded', file: 'hand-device.js', breaks: ['S25 the configuration stamped'], from: "folded: role === 'outer' ? true : role === 'inner' ? false : null,", to: "folded: role === 'outer'," },

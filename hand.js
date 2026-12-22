@@ -26,7 +26,7 @@ import { recordsOf, instancesOf, letterEntry, finishCatalogue, analyse, reportTe
 import { variantQueue, variantPrompt, parseVariantId, declare, declarationAfter, variantCoverage, setCoverage, JUDGE_TEXT, VARIANT_LETTERS, VARIANT_IDS, isVariantSpecimen } from './hand-variants.js';
 import { systemFromStore, variantUnitsOf, pairUnitsOf, chooseLetter, specEntry, mergeSpec, emptySpec, validateSpec, classOf, RANK_WEIGHTS, chooserProgress } from './hand-choose.js';
 import { upStep, recordEntry, normHash } from './hand-nav.js';
-import { inputRecord, pressureSupport, sampleRate, planLayout, layoutHint, configRecord, screenKey, screenRole, screenDiagonalMm, rectsMeet, FOLD_MARGIN_MM, OUTER_INNER_SPLIT_MM, modeOf, panelReport, PANEL_TARGET } from './hand-device.js';
+import { inputRecord, pressureSupport, sampleRate, planLayout, layoutHint, configRecord, screenKey, screenRole, screenDiagonalMm, rectsMeet, FOLD_MARGIN_MM, OUTER_INNER_SPLIT_MM, modeOf, panelReport, PANEL_TARGET, resolveScreen, knownScreen, screenSizeOf, fitsScreen, calibrationFor } from './hand-device.js';
 
 const $ = (id) => document.getElementById(id);
 let settings = store.loadSettings();
@@ -128,46 +128,63 @@ function readInsets() {
 }
 const touchScreen = () => (navigator.maxTouchPoints || 0) > 0;
 
-/* THE SCREEN. Calibration belongs to a screen key (CSS size, sorted, and
-   devicePixelRatio): unfolding onto the other screen, or a display-scale
-   change, is a new key and its millimetre is unknown until measured. The
-   current screen's calibration is projected onto settings.pxPerMm /
-   settings.calibrated, which everything else reads. A calibration stored
-   before screens were keyed is adopted by the first screen the page sees. */
-let scr = { key: null, w: 0, h: 0, dpr: 1, zoom: 1, role: { role: 'unknown', by: null }, cal: null };
+/* THE LAYOUT VIEWPORT, read off the page itself. `position: fixed; inset: 0` is
+   the rectangle the writing view is laid out in, so this cannot disagree with
+   what is on screen. visualViewport and innerWidth can, for a while, after a
+   fold or a turn (that is how a landscape page came to report a portrait
+   panel). The same element is watched by a ResizeObserver below: a layout
+   change needs no event to be noticed. */
+const viewProbe = document.createElement('div');
+viewProbe.id = 'viewProbe';
+viewProbe.setAttribute('aria-hidden', 'true');
+viewProbe.style.cssText = 'position:fixed;inset:0;visibility:hidden;pointer-events:none;';
+document.body.append(viewProbe);
+function layoutView() {
+  const q = viewProbe.getBoundingClientRect();
+  return { x: 0, y: 0, w: q.width, h: q.height };
+}
+
+/* THE SCREEN. Calibration belongs to a screen key (hand-device.js
+   resolveScreen: the reported size, unless the window does not fit in it).
+   Each screen keeps its own measurement; on one that has none the scale is
+   borrowed or a guess, `scr.cal.source` says which, and the writing view asks
+   first. The scale in use is projected onto settings.pxPerMm, which everything
+   else reads. */
+let scr = { key: null, w: 0, h: 0, dpr: 1, zoom: 1, stale: false, role: { role: 'unknown', by: null }, cal: calibrationFor(null) };
 function applyScreen(segCount = 0) {
-  const vv = window.visualViewport;
-  const w = screen.width, h = screen.height, dpr = window.devicePixelRatio || 1;
-  const key = screenKey(w, h, dpr);
+  const vv = window.visualViewport, view = layoutView(), dpr = window.devicePixelRatio || 1;
+  const { key, w, h, stale } = resolveScreen({ screenW: screen.width, screenH: screen.height, viewW: view.w, viewH: view.h, dpr });
   if (!settings.calibrations || typeof settings.calibrations !== 'object') {
     settings.calibrations = {};
+    // made before screens were told apart: kept to borrow from, never taken as this screen's own
     if (settings.calibrated && Number.isFinite(settings.pxPerMm)) settings.calibrations[key] = { pxPerMm: settings.pxPerMm, at: null, adopted: true, screen: { w, h, dpr } };
     store.saveSettings(settings);
   }
-  const cal = settings.calibrations[key] || null;
-  settings.pxPerMm = cal ? cal.pxPerMm : store.DEFAULT_SETTINGS.pxPerMm;
-  settings.calibrated = !!cal;
+  const cal = calibrationFor(key, settings.calibrations, store.DEFAULT_SETTINGS.pxPerMm);
+  settings.pxPerMm = cal.pxPerMm;
+  settings.calibrated = cal.source === 'measured';
   const roles = settings.screenRoles || {};
-  scr = { key, w, h, dpr, zoom: vv ? vv.scale : 1, cal, role: screenRole({ mark: roles[key], segments: segCount, diagMm: cal ? screenDiagonalMm(w, h, cal.pxPerMm) : null }) };
+  scr = { key, w, h, dpr, zoom: vv ? vv.scale : 1, stale, reported: { w: screen.width, h: screen.height }, cal,
+    role: screenRole({ mark: roles[key], segments: segCount, known: touchScreen() ? knownScreen(key) : null, diagMm: settings.calibrated ? screenDiagonalMm(w, h, cal.pxPerMm) : null }) };
   return scr;
+}
+function calText(c) {
+  return c.source === 'measured' ? `measured on this screen (${c.pxPerMm.toFixed(3)} px per mm)`
+    : c.source === 'borrowed' ? `borrowed, ${c.adopted ? 'from a calibration made before screens were told apart' : `from the other screen (${c.from})`} (${c.pxPerMm.toFixed(3)} px per mm)`
+      : `a guess (${c.pxPerMm.toFixed(3)} px per mm)`;
 }
 
 let segInfo = null, plan = null;
 function layoutViewport() {
-  const vv = window.visualViewport;
-  const view = { x: vv ? vv.offsetLeft : 0, y: vv ? vv.offsetTop : 0, w: vv ? vv.width : window.innerWidth, h: vv ? vv.height : window.innerHeight };
+  const view = layoutView();
   segInfo = readSegments();
   applyScreen(segInfo.segments ? segInfo.segments.length : 0);
   plan = planLayout({ view, insets: readInsets(), segments: segInfo.segments, touch: touchScreen(), panel: settings.fold, marginPx: FOLD_MARGIN_MM * settings.pxPerMm });
   const r = document.documentElement.style;
-  const c = plan.chrome;
-  r.setProperty('--app-x', `${c.x}px`); r.setProperty('--app-y', `${c.y}px`);
-  r.setProperty('--app-w', `${c.w}px`); r.setProperty('--app-h', `${c.h}px`);
-  if (plan.canvas) {
-    const k = plan.canvas;
-    r.setProperty('--surf-x', `${k.x}px`); r.setProperty('--surf-y', `${k.y}px`);
-    r.setProperty('--surf-w', `${k.w}px`); r.setProperty('--surf-h', `${k.h}px`);
-  }
+  const set = (name, q) => { for (const k of ['x', 'y', 'w', 'h']) { if (q) r.setProperty(`--${name}-${k}`, `${q[k]}px`); else r.removeProperty(`--${name}-${k}`); } };
+  // 'whole': no number is written at all — CSS fills the window, so nothing can go stale
+  set('app', plan.canvas ? plan.chrome : null);
+  set('surf', plan.canvas);
   document.documentElement.classList.toggle('hd-split', !!plan.canvas);
   const mode = modeOf(scr.role.role);
   document.documentElement.classList.toggle('hd-phone', mode === 'phone');
@@ -178,11 +195,13 @@ function layoutViewport() {
    turning sideways gives a longer one. Dismissed, it stays dismissed
    (settings.hintTurnDismissed). Zoom and an uncalibrated screen are told on
    the input note under the surface, never refused. */
-function canvasMm() {
-  const w = plan && plan.canvas ? plan.canvas.w : window.innerWidth;
-  const h = plan && plan.canvas ? plan.canvas.h : Math.max(0, window.innerHeight - 60);
-  return { w: w / settings.pxPerMm, h: h / settings.pxPerMm };
+function canvasPx() {
+  if (current.view === 'drill' && surface) { const q = $('surfaceHost').getBoundingClientRect(); return { w: q.width, h: q.height }; }
+  if (plan && plan.canvas) return { w: plan.canvas.w, h: plan.canvas.h };
+  const v = layoutView(), n = readInsets();   // not on the writing view: the window less its insets and about a bar's height
+  return { w: v.w - n.left - n.right, h: Math.max(0, v.h - n.top - n.bottom - 60) };
 }
+function canvasMm() { const c = canvasPx(), k = writingCal().pxPerMm; return { w: c.w / k, h: c.h / k }; }
 function updateGate() {
   const el = $('turnHint');
   if (!el) return null;
@@ -200,26 +219,65 @@ function configNow() {
     panel: plan && plan.panel ? plan.panel : null, canvasWidthMm: mm.w, canvasHeightMm: mm.h,
   });
 }
+/* THE CALIBRATION PROMPT (Eva, Dec 22): on a screen that was never measured the
+   writing view asks before the first stroke, instead of guessing in silence.
+   "Write anyway" is one tap and is remembered for this visit, so a wrong
+   reading of the screen can never lock the page (the Dec 16 rule); whatever is
+   written then is recorded as borrowed or a guess. */
+const CAL_SKIP_KEY = 'hand.calskip.v1';
+const calSkips = new Set((() => { try { return JSON.parse(sessionStorage.getItem(CAL_SKIP_KEY)) || []; } catch { return []; } })());
+function updateCalPrompt() {
+  const ask = current.view === 'drill' && scr.cal.source !== 'measured' && !calSkips.has(scr.key);
+  $('calPrompt').hidden = !ask;
+  if (ask) $('calPromptText').textContent = `This screen (${scr.w} × ${scr.h}) has not been measured. Its scale is ${calText(scr.cal)}. Match it to a ruler once and the lines are true millimetres.`;
+}
+$('calPromptGo').addEventListener('click', () => { cal.returnTo = location.hash; goTo('#/calibrate'); });
+$('calPromptSkip').addEventListener('click', () => {
+  calSkips.add(scr.key);
+  try { sessionStorage.setItem(CAL_SKIP_KEY, JSON.stringify([...calSkips])); } catch { /* this page only */ }
+  updateCalPrompt(); updateNote();
+});
+
+/* Everything the writing view shows, from the layout as it is NOW. */
+function refreshWriting() {
+  if (window.scrollX || window.scrollY) window.scrollTo(0, 0);   // a turn can leave the page scrolled under a fixed view
+  updateGate(); updateCalPrompt();
+  sizeSurface(); stashIfMoved(); restoreDraft(); updateCount(); updateNote();
+}
+/* What a layout is made of. Some of it (the reported screen, the pixel ratio,
+   the insets) settles after the last event, so it is looked at again. */
+const layoutSignature = () => { const v = layoutView(), n = readInsets(); return [v.w, v.h, screen.width, screen.height, window.devicePixelRatio, n.top, n.right, n.bottom, n.left].join(); };
+let laidOut = '', settleTimers = [];
 let resizeQueued = false;
 function onViewportChange() {
+  for (const t of settleTimers) clearTimeout(t);
+  settleTimers = [150, 500, 1200].map((ms) => setTimeout(() => { if (layoutSignature() !== laidOut) onViewportChange(); }, ms));
   if (resizeQueued) return;
   resizeQueued = true;
   requestAnimationFrame(() => {
     resizeQueued = false;
-    const before = scr.role.role;
+    const before = scr.role.role, keyBefore = scr.key;
     layoutViewport();
+    laidOut = layoutSignature();
     updateGate();
-    if (current.view === 'drill' && surface) { sizeSurface(); stashIfMoved(); restoreDraft(); updateNote(); updateGate(); }
+    if (current.view === 'drill' && surface) refreshWriting();
     if (scr.role.role !== before && current.view === 'lesson' && current.lesson) renderLesson(current.lesson);
     if (scr.role.role !== before && current.view === 'capture') renderCapture();
     if (current.view === 'home' && scr.role.role !== before) renderHome();
     else if (current.view === 'home') $('calNotice').hidden = !!settings.calibrated;
     if (current.view === 'feedback' && fb.result) drawFeedback();
-    if (current.view === 'calibrate') drawRuler();
+    // another screen under an open ruler: its own scale, never the last screen's saved as this one's
+    if (current.view === 'calibrate') { if (scr.key !== keyBefore) enterCalibrate(); else drawRuler(); }
     if (current.view === 'diag') { if (dg.surface) dg.surface.size(); renderDiagPage(); }
   });
 }
 window.addEventListener('resize', onViewportChange);
+/* the layout itself, watched: the window's box and the writing surface's (the
+   line key and the hint opening or closing move it too) */
+if (typeof ResizeObserver === 'function') {
+  const ro = new ResizeObserver(() => { if (layoutSignature() !== laidOut || (current.view === 'drill' && surface && !surface.fresh())) onViewportChange(); });
+  ro.observe(viewProbe); ro.observe($('surfaceHost'));
+}
 window.addEventListener('orientationchange', onViewportChange);
 /* a display-scale change (devicePixelRatio) moves the millimetre with no resize
    event: watch the resolution itself, re-armed at each new value */
@@ -434,7 +492,7 @@ async function renderCatalogue() {
       return;
     }
     const mine = (cat.busy = {});
-    const records = recordsOf({ attempts, specimens });
+    const records = recordsOf({ attempts, specimens, calibrations: settings.calibrations || {} });
     const inst = instancesOf(records);
     const byCh = new Map();
     for (const i of inst.natural) { if (!byCh.has(i.ch)) byCh.set(i.ch, []); byCh.get(i.ch).push(i); }
@@ -670,9 +728,27 @@ let entering = false;   // a route change empties the surface: that is not the w
 /* Strokes are in the coordinates of the surface they were written on, so a
    draft is filed under THAT screen — not the one the page has just switched
    to (a stroke cut by a fold is saved after the switch). */
-let surfaceKey = null;  // the screen the surface was last sized for
-let strokesKey = null;  // the screen the strokes in memory were written on
-function sizeSurface() { surface.size(); surfaceKey = scr.key; }
+/* ... and under the way up it was held: a line written sideways does not fit
+   an upright surface. LATTICE = screen key + orientation. */
+let surfaceKey = null;  // the lattice the surface was last sized for
+let surfaceCal = null;  // ... and its scale then: a stroke cut by a fold belongs to the screen it left
+let strokesKey = null;  // the lattice the strokes in memory were written on
+/* The scale the strokes in memory were written at. Calibrating with a draft
+   open must not move the lines under it, or relabel it as measured: it keeps
+   its own scale until it is scored, saved or cleared. */
+let strokesCal = null;  // { ...calibration record, xHeightMm }
+const writingCal = () => strokesCal || scr.cal;
+const latticeOf = (key, landscape) => `${key}|${landscape ? 'landscape' : 'portrait'}`;
+const latticeNow = () => { const v = layoutView(); return latticeOf(scr.key, v.w >= v.h); };
+/* A draft from before Dec 22 names only the screen Safari reported, which was
+   the outer one whichever was open: its surface says which it was. */
+function draftLattice(x) {
+  if (x.lattice) return x.lattice;
+  const size = screenSizeOf(x.screenKey);
+  const key = size && !fitsScreen(x.cssW, x.cssH, size) ? resolveScreen({ screenW: size[0], screenH: size[1], viewW: x.cssW, viewH: x.cssH, dpr: Number(x.screenKey.split('@')[1]) }).key : x.screenKey;
+  return latticeOf(key, x.cssW >= x.cssH);
+}
+function sizeSurface() { surface.size(); surfaceKey = latticeNow(); surfaceCal = scr.cal; }
 function loadDrafts() { try { const d = JSON.parse(localStorage.getItem(DRAFTS_KEY)); return d && typeof d === 'object' ? d : {}; } catch { return {}; } }
 function saveDrafts(d) { try { localStorage.setItem(DRAFTS_KEY, JSON.stringify(d)); } catch { /* full: the strokes are still on the page */ } }
 /* A draft entry is the writing of ONE screen; where the other screen also has
@@ -683,47 +759,58 @@ const draftPool = (e) => (e ? [e, ...(Array.isArray(e.others) ? e.others : [])].
 function draftWith(pool) {
   if (!pool.length) return null;
   const [top, ...rest] = pool;
-  return { screenKey: top.screenKey, cssW: top.cssW, cssH: top.cssH, at: top.at, strokes: top.strokes, ...(rest.length ? { others: rest.map(({ others, ...x }) => x) } : {}) };
+  return { screenKey: top.screenKey, lattice: top.lattice, cal: top.cal, cssW: top.cssW, cssH: top.cssH, at: top.at, strokes: top.strokes, ...(rest.length ? { others: rest.map(({ others, ...x }) => x) } : {}) };
 }
 function saveDraft() {
   if (entering || current.view !== 'drill' || !surface) return;
   const d = loadDrafts(), k = location.hash;
-  if (surface.strokes.length) { if (!strokesKey) strokesKey = surfaceKey || scr.key; }
-  else strokesKey = null;
-  const mine = surface.strokes.length ? strokesKey : scr.key;
-  const kept = draftPool(d[k]).filter((x) => x.screenKey !== mine);
+  if (surface.strokes.length) {
+    if (!strokesKey) strokesKey = surfaceKey || latticeNow();
+    if (!strokesCal) strokesCal = { ...(surfaceCal || scr.cal), xHeightMm: settings.xHeightMm };
+  } else {
+    strokesKey = null;
+    if (strokesCal) { strokesCal = null; sizeSurface(); }   // nothing left at the old scale: this screen's own again
+  }
+  const mine = surface.strokes.length ? strokesKey : latticeNow();
+  const kept = draftPool(d[k]).filter((x) => draftLattice(x) !== mine);
   const pool = surface.strokes.length
-    ? [{ screenKey: strokesKey, cssW: surface.css.w, cssH: surface.css.h, at: Date.now(), strokes: surface.strokes.map((s) => ({ pointerType: s.pointerType, pointerId: s.pointerId, samples: s.samples })) }, ...kept]
+    ? [{ screenKey: strokesKey.split('|')[0], lattice: strokesKey, cal: strokesCal, cssW: surface.css.w, cssH: surface.css.h, at: Date.now(), strokes: surface.strokes.map((s) => ({ pointerType: s.pointerType, pointerId: s.pointerId, samples: s.samples })) }, ...kept]
     : kept;
   const e = draftWith(pool);
   if (e) d[k] = e; else delete d[k];
   saveDrafts(d);
 }
-/* scoring or saving ends THIS screen's writing for the route; the other screen's stays */
+/* scoring or saving ends THIS lattice's writing for the route; the others' stays */
 function dropDraft(hash) {
   const d = loadDrafts();
   if (!d[hash]) return;
-  const e = draftWith(draftPool(d[hash]).filter((x) => x.screenKey !== (strokesKey || scr.key)));
+  const e = draftWith(draftPool(d[hash]).filter((x) => draftLattice(x) !== (strokesKey || latticeNow())));
   if (e) d[hash] = e; else delete d[hash];
   saveDrafts(d);
 }
+/* take the strokes off the surface without that being a clear by hand */
+function emptySurface() { entering = true; surface.clear(); entering = false; strokesKey = null; strokesCal = null; }
 function restoreDraft() {
-  if (current.view !== 'drill' || !surface || surface.strokes.length) return false;
-  const dr = draftPool(loadDrafts()[location.hash]).find((x) => x.screenKey === scr.key);
+  if (current.view !== 'drill' || !surface || surface.strokes.length || surface.writing) return false;
+  const dr = draftPool(loadDrafts()[location.hash]).find((x) => draftLattice(x) === latticeNow());
   if (!dr) return false;
+  strokesKey = draftLattice(dr);
+  strokesCal = dr.cal || null;
+  if (strokesCal) sizeSurface();
   surface.load(dr.strokes.map((s) => ({ ...s, samples: s.samples })));
-  strokesKey = dr.screenKey;
   updateCount();
   return true;
 }
-/* On another screen the strokes in memory would be drawn on the wrong lattice:
-   file them (the draft) and take them off the surface until their screen is back. */
+/* On another lattice the strokes in memory would be drawn on the wrong lines:
+   file them (the draft) and take them off the surface until theirs is back. */
 function stashIfMoved() {
-  if (current.view !== 'drill' || !surface || !surface.strokes.length || !strokesKey || strokesKey === scr.key) return;
+  if (current.view !== 'drill' || !surface || !surface.strokes.length || !strokesKey || strokesKey === latticeNow()) return;
   saveDraft();
-  entering = true; surface.clear(); entering = false;
-  strokesKey = null;
+  emptySurface();
+  sizeSurface();
 }
+/* writing for this route that waits on another screen or the other way up */
+function waitingStrokes() { return draftPool(loadDrafts()[location.hash]).filter((x) => draftLattice(x) !== latticeNow()).reduce((n, x) => n + x.strokes.length, 0); }
 function draftLabel(hash) {
   const [, kind, a, b] = hash.split('/');
   if (kind === 'drill') { const d = findDrill(a, b); return d ? `${a} ${d.text}` : hash; }
@@ -736,14 +823,17 @@ function draftLabel(hash) {
 let panel = null;
 function updateNote() {
   if (!surface) return;
-  panel = surface.css.h > 0 ? panelReport(surface.css.w, surface.css.h, settings.pxPerMm, settings.xHeightMm, ruledRows) : null;
-  const short = panel && panel.short && settings.calibrated;
+  panel = surface.css.h > 0 ? panelReport(surface.css.w, surface.css.h, writingCal().pxPerMm, settings.xHeightMm, ruledRows) : null;
+  const c = writingCal();
+  const short = panel && panel.short && c.source === 'measured';
+  const waiting = waitingStrokes();
   const note = $('inputNote');
   const zoomed = Math.abs(scr.zoom - 1) > 0.01;
-  note.hidden = !(settings.allowFinger || !settings.calibrated || short || zoomed);
+  note.hidden = !(settings.allowFinger || c.source !== 'measured' || short || zoomed || waiting);
   note.textContent = [
     settings.allowFinger ? 'finger & mouse input on (testing)' : '',
-    !settings.calibrated ? (current.capture ? '! not calibrated — millimetres in the export are a guess' : '! not calibrated — line sizes are a guess') : '',
+    c.source !== 'measured' ? `! this screen is not calibrated — the scale is ${calText(c)}, and is recorded as ${c.source === 'guess' ? 'a guess' : 'borrowed'}` : '',
+    waiting ? `${waiting} stroke${waiting === 1 ? '' : 's'} kept from another layout: they come back when you fold or turn back` : '',
     zoomed ? `page zoomed ×${scr.zoom.toFixed(2)} — line sizes are off until you pinch back to 100 %` : '',
     short ? `panel ${panel.widthMm.toFixed(0)} × ${panel.heightMm.toFixed(0)} mm: ${panel.rows} row${panel.rows === 1 ? '' : 's'} at ${panel.xHeightMm} mm (target ~${PANEL_TARGET.widthMm} mm, ~${PANEL_TARGET.rows} rows — the lines are not shrunk to fit)` : '',
   ].filter(Boolean).join(' · ');
@@ -754,9 +844,10 @@ let surface = null;
 function ensureSurface() {
   if (surface) return surface;
   surface = createSurface($('surfaceHost'), {
-    settings: () => settings,
+    settings: () => (strokesCal ? { ...settings, pxPerMm: strokesCal.pxPerMm, xHeightMm: strokesCal.xHeightMm || settings.xHeightMm } : settings),
     colors,
-    onChange: () => { updateCount(); saveDraft(); },
+    onChange: () => { saveDraft(); updateCount(); },
+    onStale: () => { layoutViewport(); laidOut = layoutSignature(); refreshWriting(); },
   });
   window.__hand.surface = surface;
   return surface;
@@ -767,7 +858,7 @@ function enterDrill(lesson, drill) {
   current.lesson = lesson; current.drill = drill; current.capture = null;
   $('btnScore').textContent = 'score';
   ensureSurface();
-  if (!same) { entering = true; surface.clear(); entering = false; }
+  if (!same) emptySurface();
   $('drillBack').href = `#/lesson/${lesson.id}`;
   $('drillGlyph').textContent = drill.text;
   $('drillAsk').textContent = drill.scoring === 'signature'
@@ -780,8 +871,7 @@ function enterDrill(lesson, drill) {
   $('drillNote').textContent = drill.note || '';
   $('lineKey').hidden = !!settings.keySeen;
   if (!settings.keySeen) drawKey();
-  updateGate();
-  requestAnimationFrame(() => { sizeSurface(); stashIfMoved(); restoreDraft(); updateCount(); updateNote(); });
+  requestAnimationFrame(() => { layoutViewport(); laidOut = layoutSignature(); refreshWriting(); });
 }
 /* Capture mode: the drill surface with a specimen prompt and a save, no score. */
 function enterCapture(prompt) {
@@ -790,7 +880,7 @@ function enterCapture(prompt) {
   const same = current.capture && current.capture.id === prompt.id;
   current.capture = prompt; current.lesson = null; current.drill = promptDrill(prompt);
   ensureSurface();
-  if (!same) { entering = true; surface.clear(); entering = false; }
+  if (!same) emptySurface();
   $('btnScore').textContent = 'save';
   $('drillBack').href = prompt.variant ? '#/variants' : '#/capture';
   $('drillGlyph').textContent = prompt.variant ? `${prompt.text} ${prompt.variant}` : prompt.text;
@@ -800,8 +890,7 @@ function enterCapture(prompt) {
     : 'Not scored — kept for the font, stroke order and timing included.';
   $('lineKey').hidden = !!settings.keySeen;
   if (!settings.keySeen) drawKey();
-  updateGate();
-  requestAnimationFrame(() => { sizeSurface(); stashIfMoved(); restoreDraft(); updateCount(); updateNote(); });
+  requestAnimationFrame(() => { layoutViewport(); laidOut = layoutSignature(); refreshWriting(); });
 }
 async function saveSpecimen() {
   const prompt = current.capture;
@@ -812,17 +901,18 @@ async function saveSpecimen() {
     id: store.newId(), promptId: prompt.id, set: prompt.set, text: prompt.text, repsAsked: prompt.reps,
     ...(prompt.variant ? { variant: prompt.variant } : {}),
     createdAt: Date.now(), timeOrigin: performance.timeOrigin,
-    surface: { xh: geom.xh, baselines: geom.baselines, pxPerMm: settings.pxPerMm, calibrated: settings.calibrated, xHeightMm: settings.xHeightMm,
+    surface: { xh: geom.xh, baselines: geom.baselines, pxPerMm: writingCal().pxPerMm, calibrated: writingCal().source === 'measured', xHeightMm: writtenXh(),
       inkWidthMm: settings.inkWidthMm, cssWidth: surface.css.w, cssHeight: surface.css.h, dpr: surface.dpr, rule: RULE },
     device: { userAgent: navigator.userAgent, dpr: surface.dpr, coalescedSupported: surface.stats.coalescedSupported, ...inp },
     pressureSupported: inp.pressureSupported,
+    scale: scaleNow(),
     config: configNow(),
     fields: FIELDS,
     strokes: surface.strokes.map((s) => ({ pointerType: s.pointerType, samples: s.samples })),
   };
   try { await store.putSpecimen(sp); } catch (e) { console.warn('could not store specimen', e); return; }
   dropDraft(location.hash);
-  entering = true; surface.clear(); entering = false;
+  emptySurface();
   if (prompt.variant) { lastVariant = { ch: prompt.text, v: prompt.variant }; goTo('#/variants', { replace: true }); return; }
   const next = nextPrompt(prompt.id);
   goTo(next ? `#/capture/${next.id}` : '#/capture', { replace: true });
@@ -861,7 +951,7 @@ async function renderCapture() {
   }).join('');
 }
 $('capExport').addEventListener('click', async () => {
-  const doc = specimenExport(await store.listSpecimens(), settings);
+  const doc = specimenExport(await store.listSpecimens(), { ...settings, screenKey: scr.key });
   const blob = new Blob([JSON.stringify(doc)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -1034,6 +1124,12 @@ $('specCopy').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText(text); $('specStatus').textContent = 'copied'; } catch { $('specStatus').textContent = 'the clipboard refused: use download'; }
 });
 
+const writtenXh = () => (strokesCal && strokesCal.xHeightMm) || settings.xHeightMm;
+/* stamped on every attempt and specimen: the key, its px per mm, and whether it
+   was measured here, borrowed or a guess (hand-device.js). Called `scale`:
+   an attempt's `calibration: true` already means a signature session that sets
+   the time limit. */
+function scaleNow() { const { xHeightMm, ...c } = writingCal(); return { ...c }; }
 function surfaceGeometry() { return { xh: surface.xh, baselines: surface.baselines }; }
 function updateCount() {
   if (!surface || !current.drill) return;
@@ -1078,13 +1174,14 @@ $('btnScore').addEventListener('click', async () => {
     ...(calibrating ? { calibration: true } : {}),
     timeOrigin: performance.timeOrigin,
     surface: {
-      xh: geom.xh, baselines: geom.baselines, pxPerMm: settings.pxPerMm, calibrated: settings.calibrated,
-      xHeightMm: settings.xHeightMm, inkWidthMm: settings.inkWidthMm,
+      xh: geom.xh, baselines: geom.baselines, pxPerMm: writingCal().pxPerMm, calibrated: writingCal().source === 'measured',
+      xHeightMm: writtenXh(), inkWidthMm: settings.inkWidthMm,
       cssWidth: surface.css.w, cssHeight: surface.css.h, dpr: surface.dpr, rule: RULE,
       screenKey: scr.key, layout: plan ? plan.rule : null,
       panel: panel ? { widthMm: Math.round(panel.widthMm * 10) / 10, heightMm: Math.round(panel.heightMm * 10) / 10, rows: panel.rows } : null,
     },
     pressureSupported: inp.pressureSupported,
+    scale: scaleNow(),
     config: configNow(),
     input: { coalescedSupported: surface.stats.coalescedSupported, userAgent: navigator.userAgent, ...inp },
     fields: FIELDS,
@@ -1101,7 +1198,7 @@ $('btnScore').addEventListener('click', async () => {
   store.saveProgress(progress);
   fb.cache.set(attempt.id, attempt);
   dropDraft(location.hash);
-  entering = true; surface.clear(); entering = false;
+  emptySurface();
   goTo(`#/review/${attempt.id}`, { replace: true });
 });
 
@@ -1450,13 +1547,14 @@ function enterCalibrate() {
   cal.scale = settings.pxPerMm;
   const others = Object.keys(settings.calibrations || {}).filter((k) => k !== scr.key).length;
   $('calScreen').textContent = `This screen: ${Math.round(scr.w)} × ${Math.round(scr.h)} px at ${scr.dpr}× (key ${scr.key}) — ` +
-    (scr.cal ? `calibrated${scr.cal.adopted ? ' (adopted from a calibration made before screens were told apart: check it)' : ''}` : 'not calibrated') +
+    (settings.calibrated ? 'calibrated' : `not calibrated: ${calText(scr.cal)}`) +
     `. ${others ? `${others} other screen${others === 1 ? '' : 's'} calibrated; each keeps its own.` : 'Each screen (a foldable has two) keeps its own calibration.'}`;
   $('calReturn').hidden = !cal.returnTo;
   if (cal.returnTo) $('calReturn').href = cal.returnTo;
   $('calScale').value = String(cal.scale);
   $('calLength').value = String(cal.length);
   $('calStatus').textContent = settings.calibrated ? `saved: ${settings.pxPerMm.toFixed(3)} px per mm` : 'not calibrated yet';
+  $('calHelp').textContent = scr.stale ? `Safari reports ${scr.reported.w} × ${scr.reported.h}, but the window is larger than that, so this is the other screen.` : '';
   requestAnimationFrame(drawRuler);
 }
 function drawRuler() {
@@ -1510,7 +1608,7 @@ function calDrag(e) {
 $('calSave').addEventListener('click', () => {
   // this screen's own: a foldable's other screen keeps its own calibration
   settings.calibrations = { ...(settings.calibrations || {}), [scr.key]: { pxPerMm: cal.scale, at: Date.now(), screen: { w: scr.w, h: scr.h, dpr: scr.dpr } } };
-  applyScreen(segInfo && segInfo.segments ? segInfo.segments.length : 0);
+  layoutViewport();
   store.saveSettings(settings);
   $('calStatus').textContent = `saved: ${cal.scale.toFixed(3)} px per mm — a ${settings.xHeightMm} mm x-height is ${(settings.xHeightMm * cal.scale).toFixed(1)} px here`;
 });
@@ -1641,7 +1739,8 @@ function diagRows() {
     ['safe-area insets (t r b l)', `${ins.top} ${ins.right} ${ins.bottom} ${ins.left}`],
     ['orientation', `${o ? `${o.type}, ${o.angle}°` : 'screen.orientation not provided'}; media: ${matchMedia('(orientation: landscape)').matches ? 'landscape' : 'portrait'}`],
     ['touch points / pointer media', `${navigator.maxTouchPoints || 0}; ${['fine', 'coarse'].filter((k) => matchMedia(`(any-pointer: ${k})`).matches).join(' + ') || 'none'} pointer, hover ${matchMedia('(any-hover: hover)').matches ? 'yes' : 'no'}`],
-    ['screen key', scr.key],
+    ['screen key', `${scr.key}${scr.stale ? ` — the reported ${scr.reported.w} × ${scr.reported.h} cannot hold this window, so it was not used` : ''}`],
+    ['layout viewport (measured)', `${layoutView().w.toFixed(1)} × ${layoutView().h.toFixed(1)}`],
     ['screen role', `${scr.role.role}${scr.role.by ? ` (by ${scr.role.by})` : ''} — ${modeOf(scr.role.role)} mode`],
     ['user agent', navigator.userAgent],
   ];
@@ -1653,9 +1752,9 @@ function diagRows() {
     ['legacy segments', Array.isArray(sg.legacy) ? sg.legacy.map(px).join(' | ') : String(sg.legacy)],
     ['segments used', sg.segments ? `${sg.segments.length}, from ${sg.source}` : 'none reported'],
     ['writing layout', plan ? `${plan.rule}${plan.panel ? `, canvas on panel ${plan.panel}` : ''} (${plan.landscape ? 'landscape' : 'portrait'}) — nothing is blocked; the canvas is whatever this says` : '—'],
-    ['canvas rect', plan && plan.canvas ? px(plan.canvas) : 'the window below the bar (desktop)'],
+    ['canvas rect', plan && plan.canvas ? px(plan.canvas) : 'the whole window below the bar'],
     ['bar rect', plan ? px(plan.chrome) : '—'],
-    ['fold band', plan && plan.fold ? `${px(plan.fold)}${plan.rule === 'half' ? ` (assumed: ${FOLD_MARGIN_MM} mm either side of the middle)` : ''}` : 'none'],
+    ['fold band', plan && plan.fold ? `${px(plan.fold)}${!plan.count ? ` (assumed: ${FOLD_MARGIN_MM} mm either side of the middle)` : ''}` : 'none'],
   ];
   // HOW THE PAGE CONCLUDED WHAT IT CONCLUDED — raw readings beside each conclusion
   const vvp = window.visualViewport;
@@ -1663,13 +1762,14 @@ function diagRows() {
   const mql = matchMedia('(orientation: landscape)').matches;
   const roleWhy = scr.role.by === 'mark' ? `you marked this screen ${scr.role.role}`
     : scr.role.by === 'segments' ? `${segInfo && segInfo.segments ? segInfo.segments.length : '?'} segments reported`
+    : scr.role.by === 'known size' ? `the Duo's ${scr.role.role} screen is ${scr.w} × ${scr.h}`
     : scr.role.by === 'size' ? `calibrated diagonal ${diagMm.toFixed(1)} mm against the split ${OUTER_INNER_SPLIT_MM.toFixed(1)} mm (under = outer)`
     : 'no mark, no segments, not calibrated';
   const cfg = configNow();
   const detect = [
     ['segments: count', segInfo && segInfo.segments ? `${segInfo.segments.length} (${segInfo.source})` : '0 / none reported — the page then assumes no fold knowledge'],
     ['segments: each rect', segInfo && segInfo.segments ? segInfo.segments.map(px).join(' | ') : 'none'],
-    ['path taken', plan ? (plan.rule === 'segment' ? 'canvas = one reported segment' : plan.rule === 'half' ? 'no segments on a touch screen: canvas = one half of the window, fold margin assumed' : 'desktop window: canvas = the whole window') : '—'],
+    ['path taken', plan ? (plan.rule === 'segment' ? 'canvas = one reported segment' : plan.rule === 'half' ? 'one side of the crease (your setting), the crease assumed in the middle of the long side' : 'canvas = the whole window under the bar') : '—'],
     ['orientation: used by the layout', plan ? `${plan.landscape ? 'landscape' : 'portrait'} (visual viewport ${vvp ? `${vvp.width.toFixed(0)} × ${vvp.height.toFixed(0)}` : 'n/a'}, width ≥ height?)` : '—'],
     ['orientation: window / media / screen.orientation', `${window.innerWidth >= window.innerHeight ? 'landscape' : 'portrait'} / ${mql ? 'landscape' : 'portrait'} / ${screen.orientation ? screen.orientation.type : 'n/a'}${plan && (window.innerWidth >= window.innerHeight) !== plan.landscape ? ' — THE SOURCES DISAGREE' : ''}`],
     ['screen role concluded', `${scr.role.role}${scr.role.by ? ` by ${scr.role.by}` : ''}: ${roleWhy} — this is only a label now; it blocks nothing`],
@@ -1677,11 +1777,11 @@ function diagRows() {
     ['turn-sideways note', settings.hintTurnDismissed ? 'dismissed (stays dismissed)' : (layoutHint({ landscape: plan ? plan.landscape : true, widthMm: canvasMm().w }) ? 'showing' : 'not needed')],
   ];
   const ppm = settings.pxPerMm;
-  const cw = plan && plan.canvas ? plan.canvas.w : window.innerWidth, ch = plan && plan.canvas ? plan.canvas.h : Math.max(0, window.innerHeight - 60);
+  const { w: cw, h: ch } = canvasPx();
   const pn = panelReport(cw, ch, ppm, settings.xHeightMm, ruledRows);
   const others = Object.entries(settings.calibrations || {}).filter(([k]) => k !== scr.key);
   const panelRows = [
-    ['px per mm (this screen)', settings.calibrated ? `${ppm.toFixed(3)}${scr.cal && scr.cal.adopted ? ' (adopted from before screens were told apart — check it)' : ''}` : `not calibrated (a guess, ${ppm.toFixed(3)})`],
+    ['px per mm (this screen)', settings.calibrated ? `${ppm.toFixed(3)}, measured here` : `not calibrated: ${calText(scr.cal)}`],
     ['screen diagonal', settings.calibrated ? `${screenDiagonalMm(scr.w, scr.h, ppm).toFixed(1)} mm (${(screenDiagonalMm(scr.w, scr.h, ppm) / 25.4).toFixed(2)} in) — outer under ${OUTER_INNER_SPLIT_MM.toFixed(1)} mm` : 'calibrate to measure'],
     ['writing panel', `${cw.toFixed(0)} × ${ch.toFixed(0)} px = ${pn.widthMm.toFixed(1)} × ${pn.heightMm.toFixed(1)} mm${settings.calibrated ? '' : ' (uncalibrated: mm are a guess)'}`],
     ['ruled rows', `${pn.rows} at ${settings.xHeightMm} mm (x-height ${pn.xhPx.toFixed(1)} px); ${pn.rowsAtTarget} at the target's ${PANEL_TARGET.xHeightMm} mm`],
@@ -1785,6 +1885,7 @@ window.__hand = {
   panel: () => panel,
   drafts: loadDrafts,
   screen: () => scr,
+  view: layoutView,
   segments: () => segInfo,
   catalogue: () => cat,
   choose: () => choose,
