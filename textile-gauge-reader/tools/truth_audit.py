@@ -20,7 +20,6 @@ Two parts:
     as an independent cross-check.
 """
 import os
-import sys
 
 import cv2
 import numpy as np
@@ -30,7 +29,6 @@ from scipy.signal import find_peaks
 HERE = os.path.dirname(os.path.abspath(__file__))
 FIX = os.path.join(HERE, "..", "tests", "fixtures")
 OUT = os.path.join(HERE, "..", "docs", "truth-audit")
-GT_DIR = os.path.join(HERE, "..", "tests")
 GRN = (0, 170, 0)
 RED, YEL, WHT, BLK = (40, 40, 255), (0, 230, 255), (255, 255, 255), (0, 0, 0)
 
@@ -141,29 +139,20 @@ def knit_02():
 # The 2026-12-22 audit: every fixture, both axes, px/in.
 # ---------------------------------------------------------------------------
 
-sys.path.insert(0, GT_DIR)
-import knit_sample_ground_truth as gt  # noqa: E402  (constants only, no analysis)
-
-# Recorded truths.  jersey and teal are not in knit_sample_ground_truth.py; their
-# values are the ones tests/app_path_scorecard.py scores against.
+# What was recorded when the audit ran (2026-12-22, before Eva's ruling), pinned
+# here so the images and verdicts reproduce. The CURRENT truths are in
+# tests/knit_sample_ground_truth.py and tests/app_path_scorecard.py.
 # key: (file, px/in wale, px/in course, wales/in, courses/in)
 RECORDED = {
     "jersey": ("real_jersey_sample.jpg", 166.25, 166.25, 5.0, 7.2),
     "teal": ("sarahmaker-knitting-gauge.jpg", 272.8, 272.8, 3.5, 5.0),
-    "knit_01": ("knit_sample_01.jpg", gt.PX_PER_INCH_01, gt.PX_PER_INCH_01,
-                gt.TRUE_WALES_PER_INCH_01, gt.TRUE_COURSES_PER_INCH_01),
-    "knit_02": ("knit_sample_02.jpg", gt.PX_PER_INCH_02, None,
-                gt.TRUE_WALES_PER_INCH_02, gt.TRUE_COURSES_PER_INCH_02),
-    "knit_05": ("knit_sample_05.jpg", gt.PX_PER_INCH_05, gt.PX_PER_INCH_05,
-                gt.TRUE_WALES_PER_INCH_05, gt.TRUE_COURSES_PER_INCH_05),
-    "knit_06": ("knit_sample_06.jpg", gt.PX_PER_CM_06_WALE * 2.54, gt.PX_PER_INCH_06_COURSE,
-                gt.TRUE_WALES_PER_INCH_06, gt.TRUE_COURSES_PER_INCH_06),
-    "knit_07": ("knit_sample_07.jpg", gt.PX_PER_INCH_07, None,
-                gt.TRUE_WALES_PER_INCH_07, gt.TRUE_COURSES_PER_INCH_07),
-    "knit_08": ("knit_sample_08.jpg", gt.PX_PER_INCH_08, gt.PX_PER_INCH_08,
-                gt.TRUE_WALES_PER_INCH_08, gt.TRUE_COURSES_PER_INCH_08),
-    "knit_09": ("knit_sample_09.jpg", gt.PX_PER_INCH_09, gt.PX_PER_INCH_09,
-                gt.TRUE_WALES_PER_INCH_09, gt.TRUE_COURSES_PER_INCH_09),
+    "knit_01": ("knit_sample_01.jpg", 333.0, 333.0, 3.8, 5.7),
+    "knit_02": ("knit_sample_02.jpg", 1073.0, None, 3.66, None),
+    "knit_05": ("knit_sample_05.jpg", 320.0, 320.0, 4.7, 6.7),
+    "knit_06": ("knit_sample_06.jpg", 184.4 * 2.54, 433.5, 3.8, 5.2),
+    "knit_07": ("knit_sample_07.jpg", 423.0, None, None, None),
+    "knit_08": ("knit_sample_08.jpg", 346.0, 346.0, 4.5, 6.9),
+    "knit_09": ("knit_sample_09.jpg", 187.0, 187.0, 5.1, 7.6),
 }
 
 # Rulers.  "ticks": every dark tick in a strip, fitted to a regular grid.

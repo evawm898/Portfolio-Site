@@ -90,6 +90,14 @@ confident on the proposer alone, -5.8% here). Confident-and-wrong stays 1 (teal 
 and (b). knit_01 C at the exact scale is -30.2% uncertain (the proposer's third area reads
 a doubled course seed; see KNOWN_BEYOND_BAR). The resolution-invariance rows are pinned
 below for the first time; knit_02 at 2x is the one deferred disagreement (RESOLUTION_DISAGREE).
+
+RE-PINNED 2026-12-22 for the SECOND TRUTH AUDIT (#678, README: "Second truth audit: jersey, knit_06 and knit_09").
+No analyzer change: recorded truths were corrected from the photos, by Eva's ruling. jersey W is 4.69 WPI (was 5.0):
+-5.5 -> +0.7 on (a), -6.2 -> -0.0 on (b). knit_06 W is 3.52 at 171.6 px/cm (was 3.8 at 184.4): the calibration the
+app is given moved, so it now proposes 2 areas (was 4) and both axes are re-read, W -4.2 -> -2.6 uncertain, C
+-1.5 -> -4.1 confident. knit_09 is 4.59 x 6.85 at 170.5 px/in (was 5.1 x 7.6 at 187): 2 areas (was 3), W -1.9 ->
++0.4, C -1.0 -> -0.2, both still confident. The WITHHELD_RULER "was" figures below are against the scales recorded
+at the time.
 """
 from __future__ import annotations
 
@@ -107,18 +115,18 @@ REGRESSION_PP = 2.0
 BASELINE = {
     # (a) correct scale from ground truth
     ('truth', 'jersey', 'course'): -6.4,
-    ('truth', 'jersey', 'wale'): -5.5,
+    ('truth', 'jersey', 'wale'): 0.7,
     ('truth', 'knit_01', 'course'): 7.5,
     ('truth', 'knit_01', 'wale'): 0.7,
     ('truth', 'knit_02', 'wale'): 3.2,
     ('truth', 'knit_05', 'course'): -8.3,
     ('truth', 'knit_05', 'wale'): 2.1,
-    ('truth', 'knit_06', 'course'): -1.5,
-    ('truth', 'knit_06', 'wale'): -4.2,
+    ('truth', 'knit_06', 'course'): -4.1,
+    ('truth', 'knit_06', 'wale'): -2.6,
     ('truth', 'knit_08', 'course'): -2.2,
     ('truth', 'knit_08', 'wale'): 4.8,
-    ('truth', 'knit_09', 'course'): -1.0,
-    ('truth', 'knit_09', 'wale'): -1.9,
+    ('truth', 'knit_09', 'course'): -0.2,
+    ('truth', 'knit_09', 'wale'): 0.4,
     ('truth', 'synth_garter', 'course'): 0.1,
     ('truth', 'synth_garter', 'wale'): 0.0,
     ('truth', 'synth_jersey', 'course'): 0.1,
@@ -129,18 +137,18 @@ BASELINE = {
     ('truth', 'teal', 'wale'): -1.0,
     # (b) the pre-fill accepted if offered, else a correct manual calibration
     ('ruler', 'jersey', 'course'): -6.7,
-    ('ruler', 'jersey', 'wale'): -6.2,
+    ('ruler', 'jersey', 'wale'): 0.0,
     ('ruler', 'knit_01', 'course'): 2.2,
     ('ruler', 'knit_01', 'wale'): 7.6,
     ('ruler', 'knit_02', 'wale'): 3.2,
     ('ruler', 'knit_05', 'course'): -8.3,
     ('ruler', 'knit_05', 'wale'): 2.1,
-    ('ruler', 'knit_06', 'course'): -1.5,
-    ('ruler', 'knit_06', 'wale'): -4.2,
+    ('ruler', 'knit_06', 'course'): -4.1,
+    ('ruler', 'knit_06', 'wale'): -2.6,
     ('ruler', 'knit_08', 'course'): -2.2,
     ('ruler', 'knit_08', 'wale'): 4.8,
-    ('ruler', 'knit_09', 'course'): -1.0,
-    ('ruler', 'knit_09', 'wale'): -1.9,
+    ('ruler', 'knit_09', 'course'): -0.2,
+    ('ruler', 'knit_09', 'wale'): 0.4,
     ('ruler', 'synth_garter', 'course'): 0.1,
     ('ruler', 'synth_garter', 'wale'): 0.0,
     ('ruler', 'synth_jersey', 'course'): 0.1,

@@ -50,10 +50,10 @@ Calibration modes:
   * jitter   -- the "truth" scale multiplied by (1 + j) for each j in
                 JITTERS, to find results that sit on a knife edge of scale.
 
-One fixture needs a note: knit_sample_06 has two rulers at two different
-scales (wale ruler in cm, course ruler in inches -- see
-knit_sample_ground_truth.py). The API takes ONE calibration, so the request
-is calibrated with the wale ruler's scale, and in "truth" mode each axis's
+One fixture needs a note: knit_sample_06 has two rulers in two different
+units (wale ruler in cm, course ruler in inches -- see
+knit_sample_ground_truth.py; their scales agree within 0.6%). The API takes
+ONE calibration, so the request is calibrated with the wale ruler's scale, and in "truth" mode each axis's
 error is computed from the returned spacing_px against THAT axis's own
 ruler scale (the pinned-crop scorecard's convention). In "ruler" mode the
 user's own number is scored as returned.
@@ -152,7 +152,10 @@ def _synth_fixture(name: str, structure: str) -> Fixture:
 
 
 FIXTURES: List[Fixture] = [
-    Fixture("jersey", "real_jersey_sample.jpg", 166.25, 166.25, 5.0, 7.2, provenance="hand-counted"),
+    # jersey W was 5.0 ("hand-counted") until the second truth audit (#678): 19 whole columns
+    # span 4.05 in of the photo's own rule = 4.69.
+    Fixture("jersey", "real_jersey_sample.jpg", 166.25, 166.25, 4.69, 7.2,
+            provenance="W re-counted from the photo against its own ruler (truth audit #678); C hand-counted"),
     # teal W was 4.0 ("hand-counted", no span recorded) until the truth audit (#606): 13 whole
     # columns span 3.69 in of the frame's own inch scale = 3.52, recorded as 3.5.
     Fixture("teal", "sarahmaker-knitting-gauge.jpg", 272.8, 272.8, 3.5, 5.0,
@@ -166,13 +169,13 @@ FIXTURES: List[Fixture] = [
             gt.TRUE_WALES_PER_INCH_05, gt.TRUE_COURSES_PER_INCH_05, provenance="AI-estimated, human-verified"),
     Fixture("knit_06", "knit_sample_06.jpg", gt.PX_PER_CM_06_WALE * MM_PER_INCH / 10.0, gt.PX_PER_INCH_06_COURSE,
             gt.TRUE_WALES_PER_INCH_06, gt.TRUE_COURSES_PER_INCH_06,
-            provenance="AI-estimated, human-verified; two rulers at two scales"),
+            provenance="W re-counted against the cm ruler (truth audit #678); C AI-estimated, human-verified"),
     Fixture("knit_08", "knit_sample_08.jpg", gt.PX_PER_INCH_08, gt.PX_PER_INCH_08,
             gt.TRUE_WALES_PER_INCH_08, gt.TRUE_COURSES_PER_INCH_08,
             provenance="AI-estimated, human-verified; course transposed calibration"),
     Fixture("knit_09", "knit_sample_09.jpg", gt.PX_PER_INCH_09, gt.PX_PER_INCH_09,
             gt.TRUE_WALES_PER_INCH_09, gt.TRUE_COURSES_PER_INCH_09,
-            provenance="AI-estimated, human-verified; wale transposed calibration"),
+            provenance="re-counted from the photo against its own tape (truth audit #678); wale transposed calibration"),
     _synth_fixture("synth_jersey", "jersey"),
     _synth_fixture("synth_garter", "garter"),
     _synth_fixture("synth_rib", "rib1x1"),
@@ -244,7 +247,7 @@ def detect_ruler(client, name: str) -> dict:
     mm = body["suggested_distance"] * UNIT_TO_MM[body["suggested_unit"]]
     implied_ppi = dist_px / mm * MM_PER_INCH
     fx = FIXTURES_BY_NAME[name]
-    # A photo with two rulers at two scales (knit_06) is scored against
+    # A photo with two rulers (knit_06) is scored against
     # whichever of its rulers the pre-fill is nearest -- the generous reading.
     truths = sorted({fx.px_per_inch_wale, fx.px_per_inch_course}, key=lambda t: abs(implied_ppi / t - 1))
     out.update({
