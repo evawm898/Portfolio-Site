@@ -13,7 +13,7 @@
 // Where there are several yarns, each has its own colour. Every loop to follow also carries a letter.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { P, R, S45, VERGE, BEDS, HEIGHT, RACK0, NEEDLE as N, onBed as at3, smooth } from './knitting-machines-yarn.js';
+import { P, R, S45, HC, VERGE, BEDS, HEIGHT, RACK0, NEEDLE as N, EYE, onBed as at3, smooth, lift, drop } from './knitting-machines-yarn.js';
 
 export { THREE };
 export const PAL = {
@@ -59,7 +59,7 @@ export function makeView(host, o = {}) {
     const a = v.cw / v.ch, hw = Math.max(o.wide / 2, (o.tall || 0) / 2 * a), hh = hw / a, c = o.v ?? 0.5; cam.left = -hw; cam.right = hw; cam.top = hh * 2 * c; cam.bottom = -hh * 2 * (1 - c); cam.updateProjectionMatrix();
   };
   v.resize = () => {
-    const r = host.getBoundingClientRect(); if (!r.width || !r.height) return; const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const r = canvas.getBoundingClientRect(); if (!r.width || !r.height) return; const dpr = Math.min(2, window.devicePixelRatio || 1);
     v.cw = r.width; v.ch = r.height; v.w = Math.round(r.width * dpr); v.h = Math.round(r.height * dpr); if (canvas.width !== v.w || canvas.height !== v.h) { canvas.width = v.w; canvas.height = v.h; }
     v.frame(); svg && svg.setAttribute('viewBox', `0 0 ${r.width} ${r.height}`);
   };
@@ -82,14 +82,14 @@ export function makeView(host, o = {}) {
     L.on = show && v.labels; L.g.style.display = L.on ? '' : 'none'; if (!L.on) return; L.g.setAttribute('class', 'km3-lab ' + cls); if (L.text !== text) L.t.textContent = L.text = text;
     const [x, y] = v.px(p); L.x = x; L.y = y; L.side = side; L.line.style.display = L.dot.style.display = line ? '' : 'none'; if (!settling) { settling = true; queueMicrotask(settle); }
   };
-  let settling = false; const head = host.querySelector('.km-3d__vt') ? 20 : 0;            // (the view's own title is up there)
+  let settling = false;
   const settle = () => {
     settling = false; for (const side of [-1, 1]) {
       const row = Object.values(LAB).filter(L => L.on && L.side === side).sort((a, b) => a.x - b.x); if (!row.length) continue; const gap = 10, w = row.map(L => L.t.getComputedTextLength()), h = 13;
       // side by side in one row if they fit, in two rows if not
       const total = w.reduce((a, b) => a + b + gap, -gap), rows = total <= v.cw - 12 ? 1 : 2, put = (list, line) => {
         let q = list.map(i => clamp(row[i].x - w[i] / 2, 6, v.cw - 6 - w[i])); for (let r = 0; r < 60; r++) { let moved = false; for (let j = 0; j < q.length - 1; j++) { const o = q[j] + w[list[j]] + gap - q[j + 1]; if (o > 0.1) { q[j] -= o / 2; q[j + 1] += o / 2; moved = true; } } for (let j = 0; j < q.length; j++) q[j] = clamp(q[j], 6, v.cw - 6 - w[list[j]]); if (!moved) break; }
-        list.forEach((i, j) => { const L = row[i], y = side < 0 ? head + 5 + h * (line + 0.8) : v.ch - 6 - h * line, tx = q[j]; L.t.setAttribute('x', tx.toFixed(1)); L.t.setAttribute('y', y.toFixed(1)); const cx = clamp(L.x, tx + 3, tx + w[i] - 3); L.line.setAttribute('x1', L.x); L.line.setAttribute('y1', L.y); L.line.setAttribute('x2', cx); L.line.setAttribute('y2', side < 0 ? y + 4 : y - h + 1); L.dot.setAttribute('cx', L.x); L.dot.setAttribute('cy', L.y); });
+        list.forEach((i, j) => { const L = row[i], y = side < 0 ? 5 + h * (line + 0.8) : v.ch - 6 - h * line, tx = q[j]; L.t.setAttribute('x', tx.toFixed(1)); L.t.setAttribute('y', y.toFixed(1)); const cx = clamp(L.x, tx + 3, tx + w[i] - 3); L.line.setAttribute('x1', L.x); L.line.setAttribute('y1', L.y); L.line.setAttribute('x2', cx); L.line.setAttribute('y2', side < 0 ? y + 4 : y - h + 1); L.dot.setAttribute('cx', L.x); L.dot.setAttribute('cy', L.y); });
       };
       const all = row.map((_, i) => i); if (rows === 1) put(all, 0); else { put(all.filter(i => i % 2 === 0), 0); put(all.filter(i => i % 2), 1); }
     }
@@ -130,24 +130,31 @@ function parts() {
   const hook = [], seg = 22; for (let i = 0; i <= seg; i++) { const t = -Math.PI / 2 + (N.TIP + Math.PI / 2) * i / seg; hook.push([Math.cos(t) * N.RO, N.HB + Math.sin(t) * N.RO]); } for (let i = seg; i >= 0; i--) { const t = -Math.PI / 2 + (N.TIP + Math.PI / 2) * i / seg; hook.push([Math.cos(t) * N.RI, N.HB + Math.sin(t) * N.RI]); }
   const body = merge([stem, prism(hook, -N.TH / 2, N.TH, 0.05)]), blade = new THREE.BoxGeometry(0.5, N.L - 0.2, 0.26); blade.translate(0, (N.L - 0.2) / 2, 0);
   const spoon = new THREE.SphereGeometry(0.5, 16, 10); spoon.scale(1, 1.35, 0.5); spoon.translate(0, N.L - 0.05, 0); const rivet = new THREE.CylinderGeometry(0.27, 0.27, T + 0.16, 14); rivet.rotateZ(Math.PI / 2);
-  // the leaf: three plates, rebuilt as it opens (it takes a dozen shapes at most)
-  const leaf = new Map(), leafAt = f => { const k = Math.round(f * 24) / 24; let g = leaf.get(k); if (!g) { const A = N.LEAF.a, x = N.LEAF.x.map(q => 0.5 + (q - 0.5) * k), [b0, b1] = N.LEAF.b, t = N.LEAF.t / 2, out = A.map((a, i) => [a, x[i] + t]), inn = A.map((a, i) => [a, x[i] - t]).reverse(), sh = new THREE.Shape([...out, ...inn].map(q => new THREE.Vector2(...q))); g = new THREE.ExtrudeGeometry(sh, { depth: b1 - b0, bevelEnabled: false }); g.translate(0, 0, b0); g.applyMatrix4(new THREE.Matrix4().set(0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)); g.computeVertexNormals(); leaf.set(k, g); } return g; };
+  // the leaf: three plates, rebuilt as it opens
+  const leaf = new Map(), leafAt = f => { const k = Math.round(f * 90) / 90; let g = leaf.get(k); if (!g) { const A = N.LEAF.a, x = N.LEAF.x.map(q => 0.5 + (q - 0.5) * k), [b0, b1] = N.LEAF.b, t = N.LEAF.t / 2, out = A.map((a, i) => [a, x[i] + t]), inn = A.map((a, i) => [a, x[i] - t]).reverse(), sh = new THREE.Shape([...out, ...inn].map(q => new THREE.Vector2(...q))); g = new THREE.ExtrudeGeometry(sh, { depth: b1 - b0, bevelEnabled: false }); g.translate(0, 0, b0); g.applyMatrix4(new THREE.Matrix4().set(0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)); g.computeVertexNormals(); leaf.set(k, g); } return g; };
   const leafMat = latch.clone(); leafMat.side = THREE.DoubleSide; return PARTS = { steel, latch, leafMat, body, blade, spoon, rivet, leafAt };
 }
 // a needle's frame as it stands in its bed (seen from the operator's side, a back bed's own right is on the left)
 const BASIS = Object.fromEntries(Object.entries(BEDS).map(([k, b]) => [k, new THREE.Matrix4().makeBasis(V(b.side, 0, 0), V(0, ...b.u), V(0, ...b.n))])), short = bed => BEDS[bed].name.replace(' bed', '');
+// the same frame for a needle standing upright on a cylinder of radius r, at angle a round it, its hook open to the outside
+const upright = (M, a, r, u) => { const c = Math.cos(a), s = Math.sin(a); return M.makeBasis(V(c, 0, -s), V(0, 1, 0), V(s, 0, c)).setPosition(r * s, u, r * c); };
 export const onBed = (bed, x, u, n) => V(...at3(bed, x, u, n));
 export function makeNeedle(scene, bed) {
   const K = parts(), g = named(short(bed) + ' needle', new THREE.Group()), latch = new THREE.Group(), leaf = named('transfer spring', new THREE.Mesh(K.leafAt(0), K.leafMat)), rivet = named('rivet', new THREE.Mesh(K.rivet, K.steel)); g.matrixAutoUpdate = false;
   rivet.position.set(0, N.PIV.a, N.PIV.b); latch.position.copy(rivet.position); latch.add(named('latch blade', new THREE.Mesh(K.blade, K.latch)), named('latch spoon', new THREE.Mesh(K.spoon, K.latch))); g.add(named('stem and hook', new THREE.Mesh(K.body, K.steel)), rivet, latch, leaf); scene.add(g);
-  const q = { g, bed, x: 0, set({ x, u, th, leaf: open = 0 }) { q.x = x; g.matrix.copy(BASIS[bed]).setPosition(onBed(bed, x, u, 0)); latch.rotation.x = th; leaf.geometry = K.leafAt(open); g.matrixWorldNeedsUpdate = true; } }; return q;
+  const q = { g, bed, x: 0, body: g.children[0], set({ x, u, th, leaf: open = 0 }) { q.x = x; g.matrix.copy(BASIS[bed]).setPosition(onBed(bed, x, u, 0)); latch.rotation.x = th; leaf.geometry = K.leafAt(open); g.matrixWorldNeedsUpdate = true; },
+    ring(r, { x, u, th }) { q.x = x; upright(g.matrix, x / r, r, u); latch.rotation.x = th; g.matrixWorldNeedsUpdate = true; } }; return q;
+}
+const SLOT = N.T + 0.3, FLOOR = -N.H - 0.25;                     // a trick: its width, how deep its floor lies
+// a bed's section, in (u, n): the trick top along n = 0, the face of the gap below the edge
+function section(len) {
+  const arc = [], cy = -VERGE / S45 - VERGE; for (let i = 0; i <= 5; i++) { const a = Math.PI / 4 * i / 5; arc.push([(cy - VERGE) * S45 + VERGE * Math.sin(a), (cy + VERGE) * S45 + VERGE * Math.cos(a)]); }
+  const D = 6.5, face = [arc[5][0] - D * S45 * Math.SQRT2 * 0.5, arc[5][1] - D * S45 * Math.SQRT2 * 0.5]; return { wall: [...arc, face, [-len, face[1]], [-len, 0]], base: [[FLOOR + (arc[5][0] - arc[5][1]), FLOOR], face, [-len, face[1]], [-len, FLOOR]] };
 }
 // a needle bed round needles at xs: walls between the tricks, a floor under them; its edge at the gap rounded
 export function makeBed(scene, bed, xs, { len = -DRAWN_TAIL - 4, ext = P / 2 + 0.6, mat = null } = {}) {
-  const g = named(BEDS[bed].name, new THREE.Group()), m = mat || new THREE.MeshStandardMaterial({ color: PAL.bed, metalness: 0.3, roughness: 0.62 }), slot = N.T + 0.3, lo = xs[0] - ext, hi = xs[xs.length - 1] + ext, floor = -N.H - 0.25; g.matrixAutoUpdate = false; g.matrix.copy(BASIS[bed]).setPosition(onBed(bed, 0, 0, 0));
-  // the section, in (u, n): the trick top along n = 0, the face of the gap below the edge
-  const arc = []; const c = [-VERGE / S45 * 0.5 - VERGE * 0.5, -VERGE]; { const cy = -VERGE / S45 - VERGE, y = cy * S45, z = VERGE * S45; for (let i = 0; i <= 5; i++) { const a = Math.PI / 4 * i / 5; const u0 = (cy - VERGE) * S45, n0 = (cy + VERGE) * S45; arc.push([u0 + VERGE * Math.sin(a), n0 + VERGE * Math.cos(a)]); } }
-  const D = 6.5, face = [arc[5][0] - D * S45 * Math.SQRT2 * 0.5, arc[5][1] - D * S45 * Math.SQRT2 * 0.5], wall = [...arc, face, [-len, face[1]], [-len, 0]], base = [[floor + (arc[5][0] - arc[5][1]), floor], face, [-len, face[1]], [-len, floor]];
+  const g = named(BEDS[bed].name, new THREE.Group()), m = mat || new THREE.MeshStandardMaterial({ color: PAL.bed, metalness: 0.3, roughness: 0.62 }), slot = SLOT, lo = xs[0] - ext, hi = xs[xs.length - 1] + ext; g.matrixAutoUpdate = false; g.matrix.copy(BASIS[bed]).setPosition(onBed(bed, 0, 0, 0));
+  const { wall, base } = section(len);
   const sx = BEDS[bed].side, edges = [lo, ...xs, hi], W = []; for (let i = 0; i < edges.length - 1; i++) { const a = edges[i] + (i ? slot / 2 : 0), b = edges[i + 1] - (i < edges.length - 2 ? slot / 2 : 0); if (b > a) W.push([a, b]); }
   for (const [a, b] of W) g.add(named('trick wall', new THREE.Mesh(prism(wall, sx > 0 ? a : -b, b - a), m))); g.add(named('trick floor', new THREE.Mesh(prism(base, sx > 0 ? lo : -hi, hi - lo), m))); scene.add(g);
   return { g, mat: m, move(dx) { g.position.x = dx; g.matrix.setPosition(onBed(bed, dx, 0, 0)); g.matrixWorldNeedsUpdate = true; }, section: { wall, base } };
@@ -163,7 +170,7 @@ export function makeCarrier(scene, colour = PAL.carrier, tall = 7) {
 // YARN: a round tube swept along points, each point with its own colour
 // ------------------------------------------------------------------------------------------------
 export class Tube {
-  constructor(parent, name, { r = R, sides = 10, mat = null } = {}) { this.r = r; this.sides = sides; this.max = 0; this.mesh = named(name, new THREE.Mesh(new THREE.BufferGeometry(), mat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0 }))); this.mesh.frustumCulled = false; this.mesh.visible = false; parent.add(this.mesh); }
+  constructor(parent, name, { r = R, sides = 10, mat = null } = {}) { this.r = r; this.sides = sides; this.max = 0; this.mesh = named(name, new THREE.Mesh(new THREE.BufferGeometry(), mat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0 }))); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.userData.tube = { r, sides }; parent.add(this.mesh); }
   hide() { this.mesh.visible = false; }
   room(n) {
     if (n <= this.max) return; const s = this.sides + 1, m = this.max = Math.ceil(n * 1.25), g = this.mesh.geometry; g.dispose(); const G = this.mesh.geometry = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'color']) { const a = new THREE.BufferAttribute(new Float32Array((m + 4) * s * 3), 3); a.setUsage(THREE.DynamicDrawUsage); G.setAttribute(k, a); }
@@ -179,7 +186,7 @@ export class Tube {
       if (!i) { ring([p[0] - tx * r * 0.5, p[1] - ty * r * 0.5, p[2] - tz * r * 0.5], tx, ty, tz, 0, -0.999, c); ring([p[0] - tx * r * 0.25, p[1] - ty * r * 0.25, p[2] - tz * r * 0.25], tx, ty, tz, r * 0.75, -0.6, c); } ring(p, tx, ty, tz, r, 0, c);
       if (i === n - 1) { ring([p[0] + tx * r * 0.25, p[1] + ty * r * 0.25, p[2] + tz * r * 0.25], tx, ty, tz, r * 0.75, 0.6, c); ring([p[0] + tx * r * 0.5, p[1] + ty * r * 0.5, p[2] + tz * r * 0.5], tx, ty, tz, 0, 0.999, c); }
     }
-    G.setDrawRange(0, (n + 3) * sides * 6); for (const k of ['position', 'normal', 'color']) G.attributes[k].needsUpdate = true; this.mesh.userData.path = pts; this.mesh.visible = true;
+    G.setDrawRange(0, (n + 3) * sides * 6); for (const k of ['position', 'normal', 'color']) G.attributes[k].needsUpdate = true; this.mesh.visible = true;
   }
 }
 const mix = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
@@ -188,7 +195,8 @@ const mix = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[
 // A FABRIC ON THE MACHINE (Cloth, knitting-machines-yarn.js), drawn: needles, beds, a yarn for each course, the carrier
 // ------------------------------------------------------------------------------------------------
 // look(loop, m): { c: its colour } (loop: { id: 'course.needle', c: course }; the yarn on its way to the needles has id '');
-// fade: [from, to] mm in from each end over which a yarn that runs on (this is the middle of a wider fabric) fades out
+// fade: [out, over] mm: a yarn that runs on (this is the middle of a wider fabric) is gone `out` mm short of the next needle's
+// place, having faded over the last `over` mm
 export class ClothDrawing {
   constructor(scene, cloth, { look, fade = null, backBed = true, sides = 10, supply = 9, len } = {}) {
     Object.assign(this, { scene, cloth, look, fade, supply, sides }); const { n, back } = cloth; this.byId = new Map(); this.tubes = new Map();
@@ -196,7 +204,7 @@ export class ClothDrawing {
     const xs = Array.from({ length: n }, (_, k) => k * P), xb = xs.map(x => x + RACK0); this.front = makeBed(scene, 'F', xs, { len }); if (backBed) this.back = makeBed(scene, cloth.bb, xb, { len: cloth.upper ? 14 : len });
     // the two beds of a four-bed machine that have nothing to do here stand by, their needles at rest: { B: [bed, needles by place], O: ... }
     this.idle = {}; if (cloth.upper) for (const bed of ['B', 'O']) { const at = bed === 'B' ? xb : xs; this.idle[bed] = [makeBed(scene, bed, at, { len: bed === 'B' ? len : 14 }).g, at.map(x => { const q = makeNeedle(scene, bed); q.set({ x, u: HEIGHT.REST, th: N.SHUT }); return q.g; })]; }
-    this.carrier = makeCarrier(scene); this.feed = new Tube(scene, 'yarn from the carrier', { sides });
+    this.carrier = makeCarrier(scene); this.metal = this.carrier.children[0].material; this.metal.userData.own = this.metal.color.clone(); this.feed = new Tube(scene, 'yarn from the carrier', { sides });
   }
   tube(name, r) { let t = this.tubes.get(name); if (!t) this.tubes.set(name, t = new Tube(this.scene, name, { sides: this.sides, r })); return t; }
   // the colours along a yarn: each loop's own, one running into the next over a millimetre or so
@@ -205,13 +213,74 @@ export class ClothDrawing {
     const at = i => { while (j < M.length && M[j][2] < i) j++; while (j > 0 && M[j - 1] && M[j - 1][2] >= i) j--; const q = M[j]; return q && i >= q[1] ? q[0] : rest; };
     for (let i = 0; i < from.length; i++) out[i] = at(from[i]); const raw = out.slice(), W = 3; for (let i = 0; i < out.length; i++) { const a = raw[Math.max(0, i - W)], b = raw[Math.min(raw.length - 1, i + W)]; if (a === b && a === raw[i]) continue; const s = [0, 0, 0]; let n = 0; for (let k = -W; k <= W; k++) { const c = raw[Math.min(raw.length - 1, Math.max(0, i + k))]; s[0] += c[0]; s[1] += c[1]; s[2] += c[2]; n++; } out[i] = [s[0] / n, s[1] / n, s[2] / n]; } return out;
   }
+  // how bright things are drawn at x, for the rows that hang (0), the yarn being laid (1) and the carrier with its yarn (2).
+  // Near an end of the drawn needles the carrier takes the fade out with it, so its yarn is seen all the way to the hook
+  light(m, e) {
+    const { cloth, fade } = this; if (!fade) return () => 1; const x1 = (cloth.n - 1) * P, a = P / 2 - fade[0], w = fade[1], X = e ? e[0] / P : 1e3;
+    const out = q => 1 - clamp(q < 0 ? (-0.5 - q) : (q - 0.5) / 1.4), l = P * out(-X), r = P * out(X - cloth.n + 1);
+    return (x, what) => what === 2 ? clamp((1.9 * P - Math.max(-x, x - x1)) / P) : clamp(Math.min(x + a + (what ? l : 0), x1 + a + (what ? r : 0) - x) / w);
+  }
   // m: a moment, cloth.when(t)
   draw(m) {
-    const { cloth, look, fade } = this, needles = cloth.needles(m), yarns = cloth.yarns(m), rk = cloth.rack(m), x1 = (cloth.n - 1) * P, dim = x => fade ? clamp(Math.min(x + P / 2 - fade[0], x1 + P / 2 - fade[0] - x) / fade[1]) : 1;
+    const { cloth, look } = this, needles = cloth.needles(m), yarns = cloth.yarns(m), rk = cloth.rack(m), e = cloth.eye(m), light = this.light(m, e), old = m.p.yarn ? cloth.courses - 1 : 1e3, gone = 1 - clamp(m.s / m.p.span);
     for (const q of needles) this.byId.get(q.id).set(q); this.back && this.back.move(rk * P);
-    const loops = new Map(), live = new Set(); for (const y of yarns) { const t = this.tube('c' + (y.c % 40 + 40) % 40), from = [], pts = smooth(y.pts, 0.42, from), col = this.dye(y, from, m); live.add(t); for (const [id, a, b] of y.pts.marks) { const h = (a + b) / 2, i = from.findIndex(q => q >= h); if (i >= 0) loops.set(id, pts[i]); } let a = 0, b = pts.length; if (fade) { while (a < b && dim(pts[a][0]) <= 0) a++; while (b > a && dim(pts[b - 1][0]) <= 0) b--; } const q = a || b < pts.length ? pts.slice(a, b) : pts; t.set(q, i => { const c = col[a + i], f = dim(q[i][0]); return f < 1 ? [c[0] * f, c[1] * f, c[2] * f] : c; }); y.drawn = q; }
+    // (the oldest row that is drawn goes out while the next one is made)
+    const loops = new Map(), live = new Set(); for (const y of yarns) { const t = this.tube('c' + (y.c % 40 + 40) % 40), from = [], pts = smooth(y.pts, 0.42, from), col = this.dye(y, from, m), what = y.age === 0 ? 1 : 0, all = y.age >= old ? gone : 1; live.add(t); for (const [id, a, b] of y.pts.marks) { const h = (a + b) / 2, i = from.findIndex(q => q >= h); if (i >= 0) loops.set(id, pts[i]); } let a = 0, b = pts.length; const fed = what && light(e[0], 2) > 0 ? m.d : 0; if (fed >= 0) while (a < b && light(pts[a][0], what) <= 0) a++; if (fed <= 0) while (b > a && light(pts[b - 1][0], what) <= 0) b--; const q = a || b < pts.length ? pts.slice(a, b) : pts; t.set(q, i => { const c = col[a + i], f = light(q[i][0], what) * all; return f < 1 ? [c[0] * f, c[1] * f, c[2] * f] : c; }); y.drawn = q; }
     for (const t of this.tubes.values()) if (!live.has(t)) t.hide();
-    const e = cloth.eye(m); this.carrier.visible = !!e; if (e) { this.carrier.position.set(...e); const c = rgb(look({ id: '', c: m.p.c0 + 1 }, m).c), pts = []; for (let i = 0; i <= 12; i++) pts.push([e[0], e[1] + this.supply * i / 12, e[2]]); this.feed.set(pts, i => i > 7 ? mix(c, [0, 0, 0], (i - 7) / 5) : c); } else this.feed.hide();
+    const f = e ? light(e[0], 2) : 0; this.carrier.visible = f > 0; if (f > 0) { this.carrier.position.set(...e); this.metal.color.copy(this.metal.userData.own).multiplyScalar(f); const c = rgb(look({ id: '', c: m.p.c0 + 1 }, m).c).map(v => v * f), pts = []; for (let i = 0; i <= 12; i++) pts.push([e[0], e[1] + this.supply * i / 12, e[2]]); this.feed.set(pts, i => i > 7 ? mix(c, [0, 0, 0], (i - 7) / 5) : c); } else this.feed.hide();
     return { needles, yarns, eye: e, loops };          // (loops: a point on each loop, its middle)
+  }
+}
+
+// ------------------------------------------------------------------------------------------------
+// A CIRCULAR MACHINE (Ring, knitting-machines-yarn.js). near: a scene with the needles at one feeder, true to the last loop;
+// far: one with the whole machine, simplified (no single loops: the tube is a surface, striped as the feeders make it)
+// ------------------------------------------------------------------------------------------------
+export class RingDrawing {
+  // look: as for a cloth; colours: each feeder's; mark: the needle to follow (its index, 0 for needle 1); len: how much of the cylinder
+  constructor(near, far, ring, { look, colours, mark = 0, len = 26, fade = 5, supply = 9, sides = 10 }) {
+    Object.assign(this, { scene: near, far, ring, look, colours, mark, fade, supply, sides }); this.dye = ClothDrawing.prototype.dye; this.tubes = new Map(); const slots = ring.slots, m = new THREE.MeshStandardMaterial({ color: PAL.bed, metalness: 0.3, roughness: 0.62 });
+    this.needles = slots.map(() => makeNeedle(near, 'F')); this.steel = parts().steel; this.bright = this.steel.clone(); this.bright.color.set('#ffffff'); this.bright.emissive.set('#6d7272'); this.cylinder = named('cylinder', new THREE.Group()); near.add(this.cylinder); const { wall, base } = section(len), r = ring.radius, bend = g => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = p.getX(i) / r, q = r + p.getZ(i); p.setX(i, q * Math.sin(a)); p.setZ(i, q * Math.cos(a) - r); } g.computeBoundingSphere(); return g; }, a = bend(prism(wall, SLOT / 2, P - SLOT)), b = bend(prism(base, 0, P));
+    this.walls = slots.map(() => { const g = new THREE.Group(); g.matrixAutoUpdate = false; g.add(named('trick wall', new THREE.Mesh(a, m)), named('trick floor', new THREE.Mesh(b, m))); this.cylinder.add(g); return g; });
+    this.carrier = makeCarrier(near); this.carrier.name = 'feeder'; this.carrier.position.set(...ring.bent(ring.eye())); this.carrier.rotation.x = Math.PI / 4; this.feed = new Tube(near, 'yarn from the feeder', { sides }); this.whole();
+  }
+  tube(name) { let t = this.tubes.get(name); if (!t) this.tubes.set(name, t = new Tube(this.scene, name, { sides: this.sides })); return t; }
+  draw(m) {
+    const { ring, look } = this, r = ring.radius, needles = ring.needles(m), yarns = ring.yarns(m), h = ring.n / 2 * P, dim = x => clamp((h - Math.abs(x)) / this.fade), loops = new Map(), live = new Set();
+    needles.forEach((q, i) => { const n = this.needles[i], w = this.walls[i]; n.ring(r, q); n.body.material = q.k === this.mark ? this.bright : this.steel; n.g.visible = Math.abs(q.x) < h + 1; upright(w.matrix, q.x / r, r, 0); w.matrixWorldNeedsUpdate = true; w.visible = q.x > -h - P && q.x < h; });
+    for (const y of yarns) { const t = this.tube('yarn ' + 'ABCD'[((y.c % 4) + 4) % 4]), from = [], flat = smooth(y.pts, 0.42, from), col = this.dye(y, from, m); live.add(t); for (const [id, a, b] of y.pts.marks) { const k = (a + b) / 2, i = from.findIndex(q => q >= k); if (i >= 0) loops.set(id, ring.bent(flat[i])); } let a = 0, b = flat.length; while (a < b && dim(flat[a][0]) <= 0) a++; while (b > a && dim(flat[b - 1][0]) <= 0) b--; const cut = flat.slice(a, b), q = cut.map(p => ring.bent(p)); t.set(q, i => { const c = col[a + i], f = dim(cut[i][0]); return f < 1 ? [c[0] * f, c[1] * f, c[2] * f] : c; }); y.drawn = q; }
+    for (const t of this.tubes.values()) if (!live.has(t)) t.hide();
+    const e = ring.eye(m), c = rgb(look({ id: '', c: m.p.c0 + 1 }, m).c), pts = []; for (let i = 0; i <= 12; i++) pts.push(ring.bent([e[0], e[1] + this.supply * i / 12, e[2]])); this.feed.set(pts, i => i > 7 ? mix(c, [0, 0, 0], (i - 7) / 5) : c);
+    this.turn(m); return { needles, yarns, eye: e, loops };
+  }
+  // the whole machine, with what does not move
+  whole() {
+    const { far, ring, colours } = this, r = ring.radius, F = ring.feeders, step = 2 * Math.PI / F, add = (name, g, mat) => { const o = named(name, new THREE.Mesh(g, mat)); o.userData.chrome = true; far.add(o); return o; }, mat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, metalness: 0.3, roughness: 0.6, ...o }), bed = mat(PAL.bed), cam = mat('#5a6568'), steel = mat(PAL.steel, { metalness: 0.4, roughness: 0.4 });
+    // a block that follows the ring: from radius r0 to r1, u0 to u1 high, between the angles a0 and a1
+    const arc = (r0, r1, u0, u1, a0, a1, seg = 16) => { const X = [], put = (...q) => q.forEach(p => X.push(...p)), at = (a, r, u) => [r * Math.sin(a), u, r * Math.cos(a)], quad = (a, b, c, d) => put(a, b, c, a, c, d); for (let i = 0; i < seg; i++) { const a = a0 + (a1 - a0) * i / seg, b = a0 + (a1 - a0) * (i + 1) / seg; quad(at(a, r1, u0), at(b, r1, u0), at(b, r1, u1), at(a, r1, u1)); quad(at(b, r0, u0), at(a, r0, u0), at(a, r0, u1), at(b, r0, u1)); quad(at(a, r1, u1), at(b, r1, u1), at(b, r0, u1), at(a, r0, u1)); quad(at(a, r0, u0), at(b, r0, u0), at(b, r1, u0), at(a, r1, u0)); } if (a1 - a0 < 6.2) { quad(at(a0, r0, u0), at(a0, r1, u0), at(a0, r1, u1), at(a0, r0, u1)); quad(at(a1, r1, u0), at(a1, r0, u0), at(a1, r0, u1), at(a1, r1, u1)); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(X), 3)); g.computeVertexNormals(); return g; };
+    add('cylinder', arc(r - 5, r - 1, -34, -0.8, 0, 2 * Math.PI, 96), bed); this.posts = [];
+    for (let i = 0; i < F; i++) {
+      const a = (i - ring.feeder) * step, c = colours[i], post = arc(r + 9, r + 12, -30, 24, a - 0.022, a + 0.022, 1); add('cams', arc(r + 3, r + 9, -30, -10, a - 5 * P / r, a + 5 * P / r), cam); add('post', post, cam); add('arm', arc(r + 3.6, r + 12, 11, 13.4, a - 0.022, a + 0.022, 1), cam);
+      const eye = named('feeder', new THREE.Mesh(new THREE.TorusGeometry(1.7, 0.45, 8, 20), steel)); eye.userData.chrome = true; eye.position.set((r + 3) * Math.sin(a), 9.4, (r + 3) * Math.cos(a)); eye.rotation.x = Math.PI / 2; far.add(eye);
+      const t = new Tube(far, 'yarn', { r: 0.7, sides: 6 }), k = rgb(c), last = a + 0.9 * P / r; t.mesh.userData.chrome = true; t.set([[r + 11, 52, a], [r + 3, 9.4, a], [r + 1.4, lift(0.9) + 1, last]].map(([q, u, b]) => [q * Math.sin(b), u, q * Math.cos(b)]).flatMap((p, j, l) => j < 2 ? Array.from({ length: 6 }, (_, e) => mix(p, l[j + 1], e / 6)) : [p]), j => j < 4 ? mix([0, 0, 0], k, j / 4) : k); this.posts.push(V((r + 10.5) * Math.sin(a), 24, (r + 10.5) * Math.cos(a)));
+    }
+    // the tube: each feeder's row a stripe, lying where the take-down has it when the needles are so far past the feeder
+    const rows = 40, cells = 2 * ring.N, X = [], Q = [], C = [], ix = [], put = (a, s, c) => { const [n, u, dn, du] = this.hang(s); X.push((r + n) * Math.sin(a), u, (r + n) * Math.cos(a)); Q.push(-du * Math.sin(a), dn, -du * Math.cos(a)); C.push(...c); return X.length / 3 - 1; };
+    for (let i = 0; i < cells; i++) { const q = i / 2, j = Math.floor(q / ring.every), x0 = q - j * ring.every, a0 = q * P / r, a1 = (q + 0.5) * P / r, s0 = drop(x0), s1 = drop(x0 + 0.5); for (let k = 0; k < rows; k++) { const top = s => Math.max(0, HC * (k - 1) + s), low = s => HC * k + s; if (low(Math.max(s0, s1)) < 0.05) continue; const f = clamp((rows - 1 - k) / 9), c = rgb(colours[(((ring.feeder + j - k) % F) + F) % F]).map(v => v * f), e = [put(a0, top(s0), c), put(a1, top(s1), c), put(a1, low(s1), c), put(a0, low(s0), c)]; ix.push(e[0], e[2], e[1], e[0], e[3], e[2]); } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from(X), 3)); g.setAttribute('normal', new THREE.BufferAttribute(Float32Array.from(Q), 3)); g.setAttribute('color', new THREE.BufferAttribute(Float32Array.from(C), 3)); g.setIndex(ix); add('tube of fabric', g, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, side: THREE.DoubleSide }));
+    // the piece the other view shows, framed; the way the cylinder turns
+    const line = (pts, c, w = 0.45) => { const t = new Tube(far, 'mark', { r: w, sides: 6 }); t.mesh.userData.chrome = true; t.set(pts, rgb(c)); return t; }, ink = '#8f9b9e', e = ring.n / 2 * P / r, R1 = r + 13.5, run = (a0, a1, u, q = R1) => Array.from({ length: 25 }, (_, i) => { const a = a0 + (a1 - a0) * i / 24; return [q * Math.sin(a), u, q * Math.cos(a)]; });
+    line(run(-e, e, 20), ink); line(run(-e, e, -33), ink); for (const a of [-e, e]) line([[R1 * Math.sin(a), 20, R1 * Math.cos(a)], [R1 * Math.sin(a), -33, R1 * Math.cos(a)]], ink); const tip = 0.98; line(run(0.46, tip, -22, r + 6), '#e9ece9', 1.1); const head = add('arrow', new THREE.ConeGeometry(4, 10, 14), mat('#e9ece9', { emissive: '#555b5b' })); head.position.set((r + 6) * Math.sin(tip + 0.04), -22, (r + 6) * Math.cos(tip + 0.04)); head.rotation.set(0, 0, -Math.PI / 2); head.rotation.order = 'YXZ'; head.rotation.y = tip;
+    // what moves: the needles, as plain bars with a nub for the hook, and the followed one with its column of the fabric
+    this.bars = add('needles', new THREE.BufferGeometry(), steel); this.one = add('needle followed', new THREE.BufferGeometry(), mat('#ffffff', { emissive: '#777c7c' })); this.wale = line([[0, 0, 0], [0, 1, 0]], '#ffffff', 0.9);
+  }
+  // the fabric's way down from the needles: s mm along it -> n (outward), u (up) and its direction: in and down over the
+  // edge, then round into a tube
+  hang(s) { const A = 14, B = 30, a = Math.min(s, A), f = clamp((s - A) / B, 0, Math.PI / 4), b = Math.PI / 4 - f, v = Math.max(0, s - A - B * Math.PI / 4); return [-1.9 - a * S45 - B * (Math.cos(b) - S45), -1.2 - a * S45 - B * (S45 - Math.sin(b)) - v, -Math.sin(b), -Math.cos(b)]; }
+  turn(m) {
+    const { ring, far, mark } = this, r = ring.radius, bar = (X, a, u) => { const c = Math.cos(a), s = Math.sin(a), box = (n0, n1, u0, u1, w) => { const p = (x, n, y) => [(r + n) * s + x * c, y, (r + n) * c - x * s], q = [p(-w, n0, u0), p(w, n0, u0), p(w, n1, u0), p(-w, n1, u0), p(-w, n0, u1), p(w, n0, u1), p(w, n1, u1), p(-w, n1, u1)]; for (const f of [[3, 2, 6, 7], [1, 0, 4, 5], [2, 1, 5, 6], [0, 3, 7, 4], [7, 6, 5, 4]]) for (const i of [0, 1, 2, 0, 2, 3]) X.push(...q[f[i]]); }; box(-1.2, 0.9, u - 31, u + 2.4, 0.6); box(0.9, 2.4, u + 1.2, u + 2.4, 0.6); };
+    const X = [], Y = [], F = ring.every; let a1 = 0; for (let k = 0; k < ring.N; k++) { const q = m.t - ring.lead + k, x = ((q + F / 2) % F + F) % F - F / 2, a = q * P / r; bar(k === mark ? Y : X, a, lift(x)); if (k === mark) a1 = a; }
+    const put = (o, X) => { const n = X.length / 3; let g = o.geometry; if (!g.attributes.position || g.attributes.position.count !== n) { g = o.geometry = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); o.frustumCulled = false; } g.attributes.position.array.set(X); g.attributes.position.needsUpdate = true; g.computeVertexNormals(); }; put(this.bars, X); put(this.one, Y);
+    this.wale.set(Array.from({ length: 42 }, (_, i) => { const [n, u] = this.hang(i * 3.4); return [(r + n) * Math.sin(a1), u, (r + n) * Math.cos(a1)]; }), i => { const f = clamp((42 - i) / 12); return [f, f, f]; }); this.at = V((r + 2) * Math.sin(a1), 6, (r + 2) * Math.cos(a1));
   }
 }

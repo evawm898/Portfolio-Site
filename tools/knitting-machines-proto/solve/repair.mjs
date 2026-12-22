@@ -12,7 +12,9 @@ export function clothFor(clip, knit, pad = 1) {
 // (the back lower bed of a four-bed machine is there too, its needles at rest)
 export const bedsOf = f => f.upper ? 'FBU' : 'FB', rest = f => f.upper ? Array.from({ length: f.n }, (_, k) => ({ id: 'B' + k, bed: 'B', k, x: k * P + RACK0, u: HEIGHT.REST, th: NEEDLE.SHUT + 0.05, leaf: 0 })) : [];
 const frame = (f, t) => { const m = f.when(t); return { t, needles: f.needles(m).concat(rest(f)), yarns: f.yarns(m).map(y => ({ id: 'c' + y.c, q: smooth(y.pts), ends: ['c' + (y.c - 1), 'c' + (y.c + 1)] })) }; };
-export function scan(f, times) { const out = []; let low = null; for (let i = 0; i < times.length; i += 200) { const r = measure(times.slice(i, i + 200).map(t => frame(f, t)), { bed: bedsOf(f) }); out.push(...r.list); if (!low) low = r.low; else for (const k in r.low) if (r.low[k][0] < low[k][0]) low[k] = r.low[k]; } return { list: out, low }; }
+// (a little stricter than the page's own check, which looks at other moments than these)
+const BARS = { yy: 0.81, ys: 0.46, bend: 0.4, latch: -1.5 };
+export function scan(f, times) { const out = []; let low = null; for (let i = 0; i < times.length; i += 200) { const r = measure(times.slice(i, i + 200).map(t => frame(f, t)), { bed: bedsOf(f), bars: BARS }); out.push(...r.list); if (!low) low = r.low; else for (const k in r.low) if (r.low[k][0] < low[k][0]) low[k] = r.low[k]; } return { list: out, low }; }
 // at time t: the drawn yarns pushed clear, and how far each kept stretch's points moved
 function clear(f, w, t, { dYY = 0.86, dYS = 0.5, rho = 0.8 } = {}) {
   const m = f.when(t), W = new World({ bed: bedsOf(f), dYY, dYS }), all = []; W.rho = rho; W.kB = 0.25; W.slack = 20; W.needles = f.needles(m).concat(rest(f)); const c1 = m.p.c0 + (m.p.yarn ? 1 : 0);

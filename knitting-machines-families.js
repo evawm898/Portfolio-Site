@@ -123,110 +123,6 @@ function mountJerseys(root) {
 }
 
 // ------------------------------------------------------------------------------------------------
-// §6 · ANIMATION 5 — circular, from the top. 48 needles turn past four fixed feeders; the tube
-// grows below in a three-quarter view, one course per feeder per revolution. "Seamless zones": for
-// revolutions 3 to 6 every other needle misses (the yarn floats past it), and those courses pull in.
-// Miss, not tuck: a float pulls the wales together, while tuck fabrics come out wider (section 03).
-// ------------------------------------------------------------------------------------------------
-const CIRC = { N: 48, REVS: 10, FEED: [-Math.PI / 4, Math.PI / 4, 3 * Math.PI / 4, -3 * Math.PI / 4], zone: [3, 6] };
-export const circState = (t, zones) => {
-  const rev = t * CIRC.REVS, revs = Math.floor(rev + 1e-9), courses = Math.floor(rev * 4 + 1e-9);
-  const inZone = zones && rev >= CIRC.zone[0] && rev < CIRC.zone[1];
-  return { rev, revs, courses, inZone };
-};
-function mountCirc(root) {
-  const el = root.querySelector('[data-km="circ"]'); if (!el) return;
-  const svg = el.querySelector('[data-km-circ-2d] svg') || el.querySelector('svg'), out = el.querySelector('[data-km-circ-out]'), cap = el.querySelector('[data-km-circ-cap]');
-  let three = null;
-  const zBtn = el.querySelector('[data-km-zones]'), leg = el.querySelector('[data-km-circ-legend]');
-  const VW = 660, VH = 420, C = { x: 170, y: 200 }, R = 118;
-  svg.setAttribute('viewBox', `0 0 ${VW} ${VH}`);
-  const state = { zones: false };
-  const legend = () => { if (leg) leg.innerHTML = three
-    ? three.yarns.map(y => `<li><i class="km-sw" style="background:${y.passive}"></i>Feeder ${y.id}: yarn ${y.id} (${y.name}; lighter where it runs from the feeder into the hooks)</li>`).join('')
-    : YARNS.map(y => `<li><svg viewBox="0 0 34 10"><path d="M1,5 H33" stroke="${y.color}" stroke-width="2.4"${dashAttr(y.dash)}/></svg>Feeder ${y.id}: yarn ${y.id} (${y.name})</li>`).join(''); };
-  legend();
-  const render = t => {
-    const S = circState(t, state.zones), rot = 2 * Math.PI * S.rev;
-    let b = '';
-    // the ring, from above
-    b += `<circle cx="${C.x}" cy="${C.y}" r="${R + 10}" fill="none" stroke="${COL.line}" stroke-width="18"/>`;
-    b += `<circle cx="${C.x}" cy="${C.y}" r="${R - 22}" fill="none" stroke="${COL.line}"/>`;
-    b += txt(C.x, C.y - 4, 'cylinder', { anchor: 'middle', size: 10 }) + txt(C.x, C.y + 10, 'turning', { anchor: 'middle', size: 9.5 });
-    b += `<path d="M${C.x + 34},${C.y + 30} A46,46 0 0 1 ${C.x - 34},${C.y + 30}" fill="none" stroke="${COL.dim}" stroke-width="1"/>` + tri(C.x - 34, C.y + 30, Math.PI * 0.82);
-    // yarn laid behind each feeder, carried round by the needles that took it
-    CIRC.FEED.forEach((fa, k) => {
-      const y = YARNS[k], a0 = fa, a1 = fa + 0.55;
-      const p0 = { x: C.x + R * Math.cos(a0), y: C.y + R * Math.sin(a0) }, p1 = { x: C.x + R * Math.cos(a1), y: C.y + R * Math.sin(a1) };
-      b += `<path d="M${f1(p0.x)},${f1(p0.y)} A${R},${R} 0 0 1 ${f1(p1.x)},${f1(p1.y)}" fill="none" ${yarnStroke(y.id, 2.6)} opacity="0.85"/>`;
-    });
-    // needles: a head on the ring, rising (growing, with a hook mark) as it passes under a feeder
-    for (let i = 0; i < CIRC.N; i++) {
-      const a = 2 * Math.PI * i / CIRC.N + rot;
-      let near = 0;
-      for (const fa of CIRC.FEED) { let d = Math.atan2(Math.sin(a - fa), Math.cos(a - fa)); near = Math.max(near, Math.exp(-(d * d) / 0.012)); }
-      const selected = S.inZone && i % 2 === 1;          // in the zone, odd needles miss: they stay down
-      const rise = selected ? 0 : near;
-      const r0 = R - 8, r1 = R + 3 + 10 * rise;
-      const ca = Math.cos(a), sa = Math.sin(a);
-      b += `<path d="M${f1(C.x + r0 * ca)},${f1(C.y + r0 * sa)} L${f1(C.x + r1 * ca)},${f1(C.y + r1 * sa)}" stroke="${selected ? COL.dim : COL.ink2}" stroke-width="2" stroke-linecap="round"/>`;
-      if (rise > 0.3) b += `<circle cx="${f1(C.x + r1 * ca)}" cy="${f1(C.y + r1 * sa)}" r="2.2" fill="none" stroke="${COL.ink}" stroke-width="1"/>`;
-    }
-    // the fixed feeders: a box, its letter, its yarn coming in from outside
-    CIRC.FEED.forEach((fa, k) => {
-      const y = YARNS[k], ca = Math.cos(fa), sa = Math.sin(fa);
-      const fx = C.x + (R + 34) * ca, fy = C.y + (R + 34) * sa;
-      b += `<path d="M${f1(C.x + (R + 60) * ca)},${f1(C.y + (R + 60) * sa)} L${f1(fx)},${f1(fy)} L${f1(C.x + R * ca)},${f1(C.y + R * sa)}" fill="none" ${yarnStroke(y.id, 2)}/>`;
-      b += `<rect x="${f1(fx - 9)}" y="${f1(fy - 9)}" width="18" height="18" rx="2" fill="${COL.raised}" stroke="${COL.ink2}"/>` + txt(fx, fy + 4, y.id, { anchor: 'middle', size: 10.5, fill: COL.ink });
-    });
-    b += txt(C.x, 26, 'FROM ABOVE: THE FEEDERS STAND STILL', { anchor: 'middle', size: 9.5, ls: '0.08em' });
-    // the tube, three-quarter view: course 0 at the bottom (cast-on), the newest at the top
-    const TX = 500, TY = 78, TR = 92, DY = 8.5, MAXC = 36;
-    const narrow = c => {                               // the zone's courses pull in; a course each side eases
-      if (!state.zones) return 1;
-      const z0 = CIRC.zone[0] * 4, z1 = CIRC.zone[1] * 4;
-      const k = clamp(Math.min(c - z0 + 1, z1 - c) / 2);
-      return 1 - 0.22 * k;
-    };
-    b += txt(TX, 26, 'THE TUBE, GROWING DOWN', { anchor: 'middle', size: 9.5, ls: '0.08em' });
-    const nc = S.courses, first = Math.max(0, nc - MAXC);
-    let back = '', front = '';
-    for (let c = first; c < nc; c++) {
-      const yy = TY + 16 + (nc - 1 - c) * DY, rx = TR * narrow(c), ry = rx * 0.28, y = YARNS[c % 4];
-      const op = c < nc - MAXC + 8 ? f1(clamp((c - (nc - MAXC)) / 8, 0.15, 1)) : 1;
-      back += `<path d="M${f1(TX - rx)},${f1(yy)} A${f1(rx)},${f1(ry)} 0 0 1 ${f1(TX + rx)},${f1(yy)}" fill="none" stroke="${y.color}" stroke-width="1.2" opacity="${f1(0.3 * op)}"/>`;
-      front += `<path d="M${f1(TX - rx)},${f1(yy)} A${f1(rx)},${f1(ry)} 0 0 0 ${f1(TX + rx)},${f1(yy)}" fill="none" ${yarnStroke(y.id, 2)} opacity="${op}"/>`;
-    }
-    b += back + front;
-    b += `<ellipse cx="${TX}" cy="${TY + 8}" rx="${TR + 6}" ry="${f1((TR + 6) * 0.28)}" fill="none" stroke="${COL.lineStrong}" stroke-width="3"/>` + txt(TX + TR + 12, TY + 4, 'needles', { size: 9.5 });
-    if (state.zones) {
-      const z0 = CIRC.zone[0] * 4, z1 = Math.min(nc, CIRC.zone[1] * 4);
-      if (nc > z0) {
-        const ya = TY + 16 + (nc - 1 - z0) * DY, yb = TY + 16 + (nc - z1) * DY;
-        if (ya < VH) b += `<path d="M${TX - TR - 20},${f1(Math.min(ya, VH - 6))} V${f1(yb)}" stroke="${COL.petrol}" stroke-width="1.4"/>` + txt(TX - TR - 26, f1((Math.min(ya, VH - 6) + yb) / 2 + 3), 'zone', { anchor: 'end', size: 9.5, fill: COL.petrol });
-      }
-    }
-    if (three) three.draw(t); else svg.innerHTML = b;
-    if (out) out.innerHTML = `revolutions: <b>${S.revs}</b> &middot; courses: <b>${4 * S.revs}</b>`;
-    if (cap) cap.textContent = S.inZone
-      ? 'Zone: every other needle stays down and misses, so the yarn floats past it. The floats pull those courses in and the tube cinches. Same needles, same machine.'
-      : state.zones ? 'Seamless zones on: for revolutions 3 to 6 the selection switches every other needle to miss.'
-        : 'The needles turn; the four feeders stand still. Every needle passes every feeder once a revolution: one revolution, four courses.';
-  };
-  const p = makePlayer('circ', el, { duration: 26, render, still: 0.48 });
-  p.state = state;
-  zBtn && zBtn.addEventListener('click', () => { state.zones = !state.zones; zBtn.setAttribute('aria-pressed', String(state.zones)); p.redraw(); });
-  bindPlay(el.querySelector('[data-km-play]'), p);
-  load3D().then(m => {
-    if (!m) return;
-    three = m.mountCirc3D(el, { state, redraw: () => p.redraw() });
-    if (!three) return;
-    reveal3D(el, [el.querySelector('[data-km-circ-2d]')], m);
-    legend(); p.redraw();
-  });
-}
-
-// ------------------------------------------------------------------------------------------------
 // §7 · what two beds unlock: five small bed diagrams. Back bed's needles in the top row, front
 // bed's in the bottom row, from above; a knit loop is drawn closed round the needle's dot (§04).
 // ------------------------------------------------------------------------------------------------
@@ -829,8 +725,6 @@ function mountWeftWarp(root) {
 // ------------------------------------------------------------------------------------------------
 export function mountFamilies(root = document) {
   mountJerseys(root);
-  mountCirc(root);
-  
   mountUnlock(root);
   mountStack(root);
   mountXbed(root);
@@ -843,4 +737,4 @@ export function mountFamilies(root = document) {
   mountGlossary(root);
   return registry;
 }
-export const _test2 = { circState, garmentState, needleCount, REDUCE, NEEDLE };
+export const _test2 = { garmentState, needleCount, REDUCE, NEEDLE };

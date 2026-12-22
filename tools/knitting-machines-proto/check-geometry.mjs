@@ -33,38 +33,27 @@ import { serve, launch, openPage, setVariant } from './lib/km-harness.mjs';
 const arg = Object.fromEntries(process.argv.slice(2).map(a => { const m = a.match(/^--([^=]+)(?:=(.*))?$/); return [m[1], m[2] ?? true]; }));
 const JOBS = +(arg.jobs || 4), T00 = Date.now(), QUICK = !!arg.quick;
 const range = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
-const join = (...rs) => [].concat(...rs.map((r, i) => (i ? r.slice(1) : r)));
 const per = n => Math.max(4, Math.round(n * (QUICK ? 0.3 : 1)));
 
 // ------------------------------------------------------------------------------------------------
 // the 3D animations: which settings, and where their cycles are
 // ------------------------------------------------------------------------------------------------
-const ACTS = ['knit', 'tuck', 'miss', 'transfer'];
-// six passes that put every action beside every other, in both orders
-const PAIRS = [['knit', 'tuck', 'miss', 'transfer'], ['knit', 'knit', 'miss', 'tuck'], ['tuck', 'tuck', 'knit', 'transfer'], ['transfer', 'transfer', 'tuck', 'knit'], ['transfer', 'knit', 'miss', 'miss'], ['tuck', 'transfer', 'miss', 'knit']];
-const ALL = []; for (const a of ACTS) for (const b of ACTS) for (const c of ACTS) for (const d of ACTS) ALL.push([a, b, c, d]);
+// Time is the machine's own: needle pitches the carriage (or the cylinder) has gone. A needle's cycle is 9.25 of them, so DT
+// gives 200 samples a cycle. parts: [from, to, step] where the whole program at DT would be waste: stretches in which the
+// carriage is far from the needles that are drawn, or that repeat what has been measured already. apart: the parts do
+// not follow on each other. jobs: how many pages share it
+const DT = 9.25 / 200 * (QUICK ? 3.4 : 1), SLOW = 0.3, ALL = [[0, 1e6, DT]];
+const E4 = 18, PASS4 = 6 + 2 * E4;                                     // (Animation 4: the carriage goes 18 needles past the close-up)
 export const TASKS = [
-  { player: 'cycle', name: 'Animation 1', v: {}, ts: () => [...range(0, 1, per(220)), ...range(0, 1, per(220))] },
-  { player: 'cycle', name: 'Animation 1, one after another', v: { wave: true }, ts: () => [...range(0, 1, per(240)), ...range(0, 1, per(240))] },
-  { player: 'cycle', name: 'Animation 1, take-down off', v: { off: true }, ts: () => range(0, 1, per(220)) },
-  { player: 'compound', name: 'Diagram C', v: {}, ts: () => range(0, 1, per(200)) },
-  ...(arg['all-actions'] ? ALL : PAIRS).map(acts => ({ player: 'actions', name: 'Animation 2 · ' + acts.join(' '), v: { acts }, ts: () => range(0, 1, per(320)) })),
-  { player: 'hold', name: 'Animation 3 · hold', v: {}, ts: () => range(0, 1, per(660)) },
-  { player: 'transfer', name: 'Animation 3 · transfer', v: {}, ts: () => range(0, 1, per(500)) },
-  // (the needles' wave is the same in every pass but for its direction and colours: the first three passes in
-  // full, the rest at 40 samples a pass, and the joins between passes always)
-  ...[['stripes', 2], ['stripes', 3], ['intarsia', 2], ['intarsia', 3], ['intarsia', 4], ['plating', 2]].map(([mode, n]) => ({ player: 'carrier', name: `Animation 4 · ${mode} ${mode === 'plating' ? '' : n}`.trim(), v: { mode, n: mode === 'plating' ? 0 : n }, parts: [() => range(0, 1 / 12, per(200)), () => range(1 / 12, 2 / 12, per(200)), () => join(range(2 / 12, 3 / 12, per(200)), range(3 / 12, 1, per(9 * 40)))] })),
-  { player: 'circ', name: 'Animation 5', v: { zones: false }, parts: [() => range(0, 0.1, per(200)), () => range(0.1, 0.4, per(300)), () => range(0.4, 1, per(300))] },
-  { player: 'circ', name: 'Animation 5, zones', v: { zones: true }, parts: [() => range(0.25, 0.35, per(200)), () => range(0.35, 0.7, per(300))] },
-  { player: 'twobed', name: 'Animation 6', v: {}, parts: [() => range(0, 0.6, per(500)), () => range(0.6, 0.79, per(420)), () => range(0.79, 1, per(420))] },
-  { player: 'garment', name: 'Animation 7, four beds', v: { beds: 4 }, parts: [0, 1, 2, 3].map(k => () => range(k / 4, (k + 1) / 4, per(700))) },
-  { player: 'garment', name: 'Animation 7, two beds', v: { beds: 2 }, parts: [0, 1, 2, 3].map(k => () => range(k / 4, (k + 1) / 4, per(700))) },
-  { player: 'weftwarp', name: 'Animation 8', v: {}, ts: () => range(0, 1, per(660)) },
-  { player: 'caston', name: 'Cast-on', v: {}, ts: () => range(0, 1, per(660)) },
-  { player: 'bindoff', name: 'Bind-off', v: {}, parts: [0, 1, 2, 3].map(k => () => range(k / 4, (k + 1) / 4, per(420))) },
+  { player: 'cycle', name: 'Animation 1', v: {}, parts: ALL, jobs: 2 },
+  ...['knit', 'tuck', 'miss', 'transfer'].map(use => ({ player: 'actions', name: 'Animation 2 · ' + use, v: { use }, parts: ALL, jobs: 2 })),
+  { player: 'hold', name: 'Animation 3', v: {}, parts: ALL, jobs: 3 },
+  { player: 'carrier', name: 'Animation 4', v: {}, parts: [0, 1, 2, 3].flatMap(k => [[k * PASS4, k * PASS4 + E4 - 4, SLOW], [k * PASS4 + E4 - 4, k * PASS4 + E4 + 12.5, DT], [k * PASS4 + E4 + 12.5, (k + 1) * PASS4, SLOW]]), jobs: 4 },
+  // (the picture at a feeder comes back every pitch: needle 1's own passage in full, then one pitch at two other times of the turn)
+  { player: 'circ', name: 'Animation 5', v: {}, parts: [[0, 13, DT], [60, 61.1, DT], [144.4, 1e6, DT]], apart: true, jobs: 3 },
+  { player: 'twobed', name: 'Animation 6', v: {}, parts: ALL, jobs: 3 },
+  { player: 'fourbed', name: 'Animation 7', v: {}, parts: ALL, jobs: 3 },
 ];
-// yarn a carrier (or a warp beam) is feeding, or that is only now appearing: its length may grow
-const FED = /^(new\d*|now|done|feed|sheet\d+|ry-?\d+|tail)$/;
 const JUMP = 0.02, STRETCH = 0.12;
 const RULES = ['steel', 'yarn', 'bend', 'corner', 'segment', 'snap', 'length'];
 const plain = s => s.replace(/ #\d+/g, '').replace(/^tube course \d+$/, 'tube course');
@@ -81,12 +70,12 @@ export function events(task, rec) {
     for (const [view, V] of Object.entries(f.v)) {
       for (const o of V.out) add(view, o.rule, o.a, o.b, o.v, o.bar, o.at);
       if (V.hop) add(view, 'snap', V.hop.who, '', V.hop.d, 0.35, V.hop.at);
-      const seen = new Map(); for (const [n, l] of V.len) { if (l == null) continue; const k = view + '|' + n; if (seen.has(k)) { seen.set(k, NaN); continue; } seen.set(k, l); }
+      const seen = new Map(); for (const [n, l, fed] of V.len) { const k = view + '|' + n; if (l == null || fed) { len.delete(k); continue; } if (seen.has(k)) { seen.set(k, NaN); continue; } seen.set(k, l); }
       for (const [k, l] of seen) {
-        const n = k.split('|')[1]; if (FED.test(n) || Number.isNaN(l)) continue;
+        const n = k.split('|')[1]; if (Number.isNaN(l)) continue;
         const h = len.get(k), prev = rec[i - 1];
         if (h && prev && f.t > prev.t) {
-          const j = Math.abs(l - h.last) / h.last; if (j > JUMP && f.t - prev.t < 2.2 / 200) add(view, 'length', n, 'between samples', j, JUMP, null);
+          const j = Math.abs(l - h.last) / h.last; if (j > JUMP) add(view, 'length', n, 'between samples', j, JUMP, null);
           h.min = Math.min(h.min, l); h.max = Math.max(h.max, l); h.last = l;
           if (h.max / h.min - 1 > STRETCH) add(view, 'length', n, 'over its time', h.max / h.min - 1, STRETCH, null);
         } else len.set(k, { last: l, min: l, max: l });
@@ -126,10 +115,8 @@ const chosen = t => !only || only.some(o => (t.player || t).toLowerCase() === o 
 export async function run3D(edits = {}, { tasks = TASKS, quiet = false, shots = null } = {}) {
   const S = await serve(edits);
   const jobs = [];
-  for (const t of tasks) if (chosen(t)) (t.parts || [t.ts]).forEach((ts, part) => jobs.push({ t, ts, part, n: (t.parts || [1]).length }));
+  for (const t of tasks) if (chosen(t)) for (let part = 0; part < t.jobs; part++) jobs.push({ t, part, n: t.jobs });
   if (!jobs.length) throw new Error(`nothing is called "${arg.only}": no animation was measured`);
-  // (longest first, so the workers finish together)
-  jobs.forEach(j => { j.cost = j.ts().length * ({ carrier: 4, hold: 2.5, garment: 1, circ: 2 }[j.t.player] || 1.2); }); jobs.sort((a, b) => b.cost - a.cost);
   const errs = [];
   await pool(jobs, JOBS, async () => {
     const b = await launch('soft'); const { page, errs: e } = await openPage(b, S.url);
@@ -137,7 +124,7 @@ export async function run3D(edits = {}, { tasks = TASKS, quiet = false, shots = 
     return { page, e, close: async () => { errs.push(...e); await b.close(); } };
   }, async ({ page }, j) => {
     await setVariant(page, j.t.player, j.t.v);
-    const ts = j.ts(), rec = [];
+    const all = await page.evaluate(a => window.__kmp.times(a), { player: j.t.player, parts: j.t.apart ? [j.t.parts[j.part]] : j.t.parts }), rec = [], cut = k => Math.round((all.length - 1) * k / j.n), ts = j.t.apart ? all.slice(0, j.part < j.n - 1 ? -1 : undefined) : all.slice(cut(j.part), cut(j.part + 1) + 1);
     // (in stretches, so one evaluate never runs for minutes; each starts where the last ended)
     for (let i = 0; i < ts.length - 1; i += 120) rec.push(...(await page.evaluate(a => window.__kmp.run(a), { player: j.t.player, ts: ts.slice(i, i + 121) })).slice(i ? 1 : 0));
     j.rec = rec; j.ev = events(j.t, rec); j.frames = rec.length;
@@ -267,8 +254,9 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(im
       const names = TASKS.filter(chosen).map(t => t.name);
       console.log(`\n3D: ${R.frames} frames measured in ${((Date.now() - t0) / 1000).toFixed(0)} s`);
       console.log(table(R.ev, names));
-      const list = R.ev.slice().sort((a, b) => b.frames - a.frames);
-      for (const e of list.slice(0, +(arg.list || 40))) console.log('  ' + say(e));
+      // (the same pair of parts breaking the same rule again and again: one line, its worst moment)
+      const G = new Map(); for (const e of R.ev) { const k = [e.task, e.view, e.rule, e.a.replace(/ \d+/g, ''), e.b.replace(/ \d+/g, '')].join('|'), o = G.get(k); if (!o) G.set(k, { n: 1, e }); else { o.n++; if (worse(e.rule, e.v, o.e.v)) o.e = e; } }
+      for (const { n, e } of [...G.values()].sort((a, b) => b.n - a.n).slice(0, +(arg.list || 40))) console.log(`  ${n} x ` + say(e));
       if (R.failed.length) { console.log('NOT MEASURED:\n  ' + R.failed.join('\n  ')); bad += R.failed.length; }
       if (R.errs.length) { console.log('page errors:\n  ' + [...new Set(R.errs)].join('\n  ')); bad += R.errs.length; }
       bad += R.ev.length;

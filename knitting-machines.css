@@ -567,6 +567,8 @@ html { scroll-padding-top: calc(3.5rem + env(safe-area-inset-top)); }
 .km-an__grid--one { grid-template-columns: minmax(0, 1fr); }
 .km-3d--main { aspect-ratio: 4 / 3; }
 .km-3d--side { aspect-ratio: auto; }
+/* (a view's title has a strip of its own above the drawing) */
+.km-an .km-3d canvas, .km-an .km-3d .km3-labels { inset: 26px 0 0; height: calc(100% - 26px); }
 .km-an .km-3d canvas { cursor: grab; touch-action: pan-y; opacity: 0; transition: opacity 0.4s; }
 .km-an .km-3d.is-on canvas { opacity: 1; }
 .km-an__map { grid-column: 1; min-width: 0; border: 1px solid var(--line); background: var(--color-raised); }
@@ -584,6 +586,14 @@ html { scroll-padding-top: calc(3.5rem + env(safe-area-inset-top)); }
 .km-map__loop text { fill: var(--black); font-family: var(--mono); font-size: 10.5px; font-weight: 600; }
 .km-map__yarn { fill: none; stroke-width: 2; }
 .km-map__carrier path { fill: #b9c0c1; }
+.km-an__strip { border: 1px solid var(--line); background: var(--color-raised); margin: 0 0 0.5rem; }
+.km-an__strip svg { display: block; width: 100%; height: auto; overflow: hidden; }
+.km-strip__rail { stroke: var(--line-strong); stroke-width: 1; }
+.km-strip__frame { fill: none; stroke: var(--ink-dim); stroke-width: 1; stroke-dasharray: 4 4; }
+.km-strip__carriage { fill: #3e4648; opacity: 0.55; stroke: var(--ink-dim); stroke-width: 1; }
+.km-strip__needles { fill: none; stroke: #8f9b9e; stroke-width: 1.6; }
+.km-strip__yarn { fill: none; stroke-width: 1.6; }
+.km-strip__letter { fill: var(--black); font-family: var(--mono); font-size: 10px; font-weight: 600; }
 .km-an__steps { margin: 0.9rem 0 0; padding-left: 1.4rem; }
 .km-an__steps li { font-size: 14px; line-height: 1.75; color: var(--ink-dim); margin: 0 0 0.45rem; }
 .km-an__steps li b { color: var(--ink); font-weight: 500; }
@@ -606,5 +616,6 @@ html { scroll-padding-top: calc(3.5rem + env(safe-area-inset-top)); }
   .km-3d--side { aspect-ratio: 4 / 3; order: 3; }
   .km-an__say { min-height: 6.8em; margin-top: 0.4rem; }
 }
+@media (max-width: 600px) { .km-an .km-3d--main, .km-an .km-3d--side { aspect-ratio: 8 / 7; } }
 .km-an__pick { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 0 0 0.6rem; }
 .km-an__steps[hidden] { display: none !important; }

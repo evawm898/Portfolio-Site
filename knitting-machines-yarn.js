@@ -219,21 +219,23 @@ export const racked = (p, s) => p.rack[0] + (p.rack[1] - p.rack[0]) * slope(clam
 // nearer the needles; low: the course at which it is widest }. From held on the left to knitting on the right.
 export const gives = (sag, x, c) => { const w = sag.by * Math.max(0, c - sag.low), t = clamp((x - sag.from - w) / (sag.to - sag.from - 2 * w), 0, 1); return t * t * (3 - 2 * t); };
 export class Cloth {
-  // knit, edge: clips read with readClip (edged: the row has its edges; without, it is the middle of a wider one). courses: how many hang below the needles. windows: [{ clip, k }], k: the front
+  // knit, edge: clips read with readClip (edged: the row has its edges; without, it is the middle of a wider one, and is put together one needle further on both sides). courses: how many hang below the needles. windows: [{ clip, k }], k: the front
   // needle its first one is. back: the back needles there are (upper: they are the upper bed's). passes: [{ d: 1 right,
   // -1 left; yarn: false for a pass that lays none; by: which carrier's yarn; op: { F3: 'T' }, for needles that do not
   // just knit; sag: for a row not all needles make, how the fabric gives (see `gives`); from, to: where the carrier waits and stops, in pitches; xb: the
-  // last needle's stage at the end; rack: [from, to] instead of a pass: the back bed shifts }]. Without clips it still
+  // last needle's stage at the end, xa: the first needle's at the start, for a carriage that comes from further off; rack: [from, to] instead of a pass: the back bed shifts }]. Without clips it still
   // knows what every needle does.
   constructor({ knit = null, edge = null, edged = !!edge, n = 7, courses = 6, windows = [], back = [], upper = false, bare = false, passes = [{ d: 1 }, { d: -1 }] }) {
     Object.assign(this, { knit, edge, edged, n, courses, back, upper, bare, bb: upper ? 'U' : 'B' }); let t = 0, c = 0, r = 0;
-    this.passes = passes.map((q, i) => { const p = { ...q, d: q.d ?? 1, yarn: q.yarn ?? !q.rack, xb: q.xb ?? XB, i, t0: t, c0: c, r0: r }; p.span = q.span ?? (p.rack ? 2.4 : n - 1 + p.xb - XA); t += p.span; if (p.yarn) c++; if (p.rack) r = p.rack[1]; p.part = p.yarn && Object.values(p.op || {}).includes('H'); return p; }); this.length = t;
+    this.passes = passes.map((q, i) => { const p = { ...q, d: q.d ?? 1, yarn: q.yarn ?? !q.rack, xb: q.xb ?? XB, xa: q.xa ?? XA, i, t0: t, c0: c, r0: r }; p.span = q.span ?? (p.rack ? 2.4 : n - 1 + p.xb - p.xa); t += p.span; if (p.yarn) c++; if (p.rack) r = p.rack[1]; p.part = p.yarn && Object.values(p.op || {}).includes('H'); return p; }); this.length = t;
     this.lay(windows);
   }
   lay(windows) { this.windows = windows; this.over = new Array(this.n).fill(null); for (const w of windows) for (let k = 1; k < w.clip.n - 1; k++) this.over[w.k + k] = w; return this; }
   // the moment t: which pass, how far into it, the carriage's place X
-  when(t) { const { passes, n } = this; t = clamp(t, 0, this.length); let i = 0; while (i < passes.length - 1 && t >= passes[i + 1].t0) i++; const p = passes[i], s = t - p.t0; return { t, p, s, d: p.d, X: p.rack ? null : p.d > 0 ? s + XA : n - 1 - XA - s }; }
-  op(id, m) { return m.p.op?.[id] || (id[0] === 'F' && m.p.yarn ? 'K' : '-'); }
+  when(t) { const { passes, n } = this; t = clamp(t, 0, this.length); let i = 0; while (i < passes.length - 1 && t >= passes[i + 1].t0) i++; const p = passes[i], s = t - p.t0; return { t, p, s, d: p.d, X: p.rack ? null : p.d > 0 ? s + p.xa : n - 1 - p.xa - s }; }
+  op(id, m) { return m.p.op?.[id] || (id[0] === 'F' && this.holds(m.p, +id.slice(1)) ? 'H' : id[0] === 'F' && m.p.yarn ? 'K' : '-'); }
+  // (the row runs on past the ends of the drawn bed: the needles there do what the last drawn one does)
+  holds(p, k) { return p.op?.['F' + clamp(k, 0, this.n - 1)] === 'H'; }
   // a plain needle's stage: it rests while no yarn is laid, and while it holds
   xi(k, m) { const { p, X, d } = m; return p.rack || !p.yarn || this.op('F' + k, m) === 'H' ? XA : d * (X - k); }
   stage(k, { p, X, d }) { return p.rack ? XA : d * (X - k); }              // how far the carriage has gone past it, yarn or not
@@ -275,16 +277,19 @@ export class Cloth {
   }
   // the eyelet: parked beside the edge (or where it was left) until the carriage takes it along, dropped where it stops
   eye({ p, X, d }) { const e = this.edged ? PARK : 5, l = -e, r = this.n - 1 + e, a = p.from ?? (d > 0 ? l : r), b = p.to ?? (d > 0 ? r : l); return p.yarn ? [(d > 0 ? clamp(X, a, b) : clamp(X, b, a)) * P, EYE.y, EYE.z] : null; }
+  // the needle the carrier's yarn comes from while this pass has not laid any yet: the last one of the row before, or null
+  // where that needle is not one of these
+  start({ p, d }) { if (!p.yarn) return null; const a = p.from ?? (this.edged ? (d > 0 ? -1 : this.n) : NaN); for (let k = d > 0 ? 0 : this.n - 1; k >= 0 && k < this.n; k += d) if (d * (k - a) > 0 && p.op?.['F' + k] !== 'H') return a > -0.5 && a < this.n - 0.5 || this.edged ? 'F' + k : null; return null; }
   // did front needle k make course c? (it does not while it holds)
-  made(c, k) { if (c <= 0) return !this.bare; const p = this.passes.find(p => p.yarn && p.c0 === c - 1); return !!p && !(p.part && p.op['F' + k] === 'H'); }
+  made(c, k) { if (c <= 0) return !this.bare; const p = this.passes.find(p => p.yarn && p.c0 === c - 1); return !!p && !(p.part && this.holds(p, k)); }
   // how many rows down course c hangs at needle k (0: the one being laid): one for each row that needle has made since
-  age(c, k, m) { let a = m.p.c0 + 1 - c; for (const p of this.passes) { if (p.i >= m.p.i) break; if (p.part && p.c0 + 1 > c && p.op['F' + k] === 'H') a--; } return a; }
+  age(c, k, m) { let a = m.p.c0 + 1 - c; for (const p of this.passes) { if (p.i >= m.p.i) break; if (p.part && p.c0 + 1 > c && this.holds(p, k)) a--; } return a; }
   // plain knitting: the stretch of the course `age` passes old (0: the one being laid) at needle k, left to right
   plain(age, k, m) {
     const { edge, n } = this; if (!edge || (k !== n - 1 && k !== 0)) return this.row(age, k, m, this.xi(k, m));
     // at an edge: solved at the right-hand edge, mirrored for the left one
     const x = this.xi(k, m), d = m.p.yarn ? m.d : 1, last = d > 0 ? n - 1 : 0, role = k === last ? 'A' : 'B', side = k === n - 1 ? 1 : -1, old = role === 'A' ? (age + 1) >> 1 : age >> 1, half = role === 'A' ? (age === 0 ? '' : age & 1 ? 'b' : 'a') : age & 1 ? 'a' : 'b';
-    let name = role + old + half, sink = null; if (age === 0 && x < edge.t[name].k[0]) return null;
+    let name = role + old + half, sink = null; if (age === 0 && role === 'A' && x < edge.t[name].k[0]) return null;     // (from the edge where the row starts the yarn runs to the eyelet all along)
     if (old > 2) { name = 'B2' + half; const more = (old - 3) * 2 * HC + (role === 'B' ? HC : 0); sink = XX => more + drop(d * (m.X - place(XX / P, n))); }
     const tr = edge.t[name], v = at(tr, old > 2 ? tr.k[tr.k.length - 1] : x), q = lay(v, k * P, side, sink); return half === 'b' ? q.reverse() : q;     // (that half is stored from the turn inwards)
   }
@@ -307,18 +312,20 @@ export class Cloth {
   // course c (as made: 1 is the first pass's) left to right, or null when there is none yet. marks: [loop, from, to], the
   // stretch of points that is each needle's loop; tail: the stretch still on its way to the eyelet
   course(c, m) {
-    const { n, over, edge } = this, now = m.p.yarn && c === m.p.c0 + 1, d = m.d; if (c > m.p.c0 + (m.p.yarn ? 1 : 0)) return null; const q = [], marks = q.marks = [], add = (p, id) => { const a = Math.max(0, q.length - 1); join(q, p); marks.push([c + '.' + id, a, q.length - 1]); };
-    if (!now) { for (let k = 0; k < n; k++) { const w = over[k]; if (!w) { if (this.made(c, k)) add(this.hang(c, k, m), 'F' + k); continue; } const tl = this.local(w, m); for (const id of w.clip.rows[c] || w.clip.rows[0] || []) { const j = w.k + +id.slice(1); add(this.solved(w, c + '.' + id, tl, m) || this.hang(c, j, m), id[0] + j); } k = w.k + w.clip.n - 2; } return q; }
+    const { n, over, edge } = this, lo = this.edged ? 0 : -1, hi = this.edged ? n - 1 : n, now = m.p.yarn && c === m.p.c0 + 1, d = m.d; if (c > m.p.c0 + (m.p.yarn ? 1 : 0)) return null; const q = [], marks = q.marks = [], add = (p, id) => { const a = Math.max(0, q.length - 1); join(q, p); marks.push([c + '.' + id, a, q.length - 1]); };
+    if (!now) { for (let k = lo; k <= hi; k++) { const w = over[k]; if (!w) { if (this.made(c, k)) add(this.hang(c, k, m), 'F' + k); continue; } const tl = this.local(w, m); for (const id of w.clip.rows[c] || w.clip.rows[0] || []) { const j = w.k + +id.slice(1); add(this.solved(w, c + '.' + id, tl, m) || this.hang(c, j, m), id[0] + j); } k = w.k + w.clip.n - 2; } return q; }
     // the one being laid: from the edge it starts at to the eyelet
-    const put = (p, id) => { if (d < 0) p.reverse(); if (id) add(p, id); else join(q, p); }, eye = this.eye(m); let k = d > 0 ? 0 : n - 1, done = false;
-    while (k >= 0 && k < n && !done) {
+    const put = (p, id) => { if (d < 0) p.reverse(); if (id) add(p, id); else join(q, p); }, eye = this.eye(m); let k = d > 0 ? lo : hi, done = false;
+    while (k >= lo && k <= hi && !done) {
       const w = over[k];
       if (!w) { if (!this.made(c, k)) { if (q.length) { q.push([...eye]); done = true; } k += d; continue; } const p = this.plain(0, k, m); if (!p) break; put(p, 'F' + k); if (this.xi(k, m) < 0.5) done = true; k += d; continue; }
       const tl = this.local(w, m), ids = d > 0 ? w.clip.rows[c] : [...w.clip.rows[c]].reverse(); let j = 0; for (const id of ids) { const p = this.solved(w, c + '.' + id, tl, m); if (!p) break; put(p, id[0] + (w.k + +id.slice(1))); j++; }
-      if (j < ids.length || m.p.to != null) { const p = this.solved(w, c + '~' + j, tl), a = Math.max(0, q.length - 1); if (p) { put(p); q.tail = [c + '~' + j, a, q.length - 1]; } else if (q.length) q.push([...eye]); done = true; } else k = d > 0 ? w.k + w.clip.n - 1 : w.k;
+      if (j < ids.length || m.p.to != null) { const tail = w.clip.t[c + '~' + j], p = this.solved(w, c + '~' + j, tail && m.s < 0.2 ? Math.max(tl, tail.k[0]) : tl), a = Math.max(0, q.length - 1); if (p) { put(p); q.tail = [c + '~' + j, a, q.length - 1]; } else if (q.length) q.push([...eye]); done = true; } else k = d > 0 ? w.k + w.clip.n - 1 : w.k;
     }
     if (!q.length) return null;
     if (!done) { const e = d > 0 ? n - 1 : 0; if (edge && this.plain(0, e, m)) put(lay(at(edge.t.At, this.xi(e, m)), e * P, d)); else q.push([...eye]); }
+    // (its end is at the eyelet to the last hundredth)
+    { const l = q[q.length - 1], w = [0, 1, 2].map(i => eye[i] - l[i]); if (Math.hypot(...w) < 0.4) NEAR.forEach((f, j) => { const v = q[q.length - 1 - j]; if (v) for (let i = 0; i < 3; i++) v[i] += w[i] * f; }); }
     if (d < 0) { const l = q.length - 1, turn = ([id, a, b]) => [id, l - b, l - a]; q.reverse(); q.marks = marks.map(turn).reverse(); if (q.tail) q.tail = turn(q.tail); } return q;
   }
   // every course as one yarn, left to right (one knitted to the left is made the other way, but drawn the same)
@@ -329,4 +336,43 @@ export class Cloth {
     return out;
   }
   by(c) { return c > 0 ? this.passes.find(p => p.yarn && p.c0 === c - 1)?.by : undefined; }
+  fresh(l, m) { return !!m.p.yarn && l.c === m.p.c0 + 1; }                  // a loop of the row being made
+  ends() { return [-0.62, this.n - 0.38]; }                                 // where the drawn piece of bed begins and stops
+}
+
+// ------------------------------------------------------------------------------------------------
+// A CIRCULAR MACHINE: N needles stand round a cylinder. The cylinder turns; the feeders and their cams stand still, one
+// every `every` needles. What a needle does at a feeder is a plain row seen from the carriage, so the same clip serves.
+// Places are in needle pitches from the feeder that is looked at (+: the way the needles go, to the right seen from
+// outside); time is how far the cylinder has turned, in pitches, and needle 1 is at the feeder when it is `lead`. Each
+// feeder's yarn makes every 4th row or so: row c is feeder c's (counted round and round).
+// ------------------------------------------------------------------------------------------------
+const mod = (a, n) => ((a % n) + n) % n;
+export class Ring {
+  constructor({ N = 120, every = 30, n = 11, courses = 4, feeder = 1, lead = 7 } = {}) {
+    Object.assign(this, { N, every, n, courses, feeder, lead, back: [], bb: 'B', upper: false, feeders: N / every, radius: N * P / (2 * Math.PI), length: N }); this.mid = Math.ceil(n / 2); this.line = new Cloth({ n: 2 * this.mid + 1, courses, passes: [{ d: -1 }] }); this.passes = [{ i: 0, t0: 0, d: -1, yarn: true, c0: feeder - 1 }]; this.slots = Array.from({ length: this.line.n }, (_, k) => 's' + k);
+  }
+  get knit() { return this.line.knit; } set knit(k) { this.line.knit = k; }
+  when(t) { const j = Math.floor(t + 1e-9), f = Math.max(0, t - j), X = this.mid - f; return { t, j, f, d: -1, X: 0, p: this.passes[0], flat: { t, p: this.line.passes[0], s: this.line.n - 1 - XA - X, d: -1, X } }; }
+  // the needle in slot k: its number (0 for needle 1), its place, and how often it has been round
+  who(k, m) { const at = k - this.mid - m.j + this.lead, no = mod(at, this.N), place = k - this.mid + m.f; return { no, place, turn: Math.round((m.t - this.lead + no - place) / this.N) }; }
+  op() { return 'K'; }
+  rack() { return 0; }
+  start() { return null; }
+  ends() { return [-this.n / 2, this.n / 2]; }
+  fresh(l) { return mod(l.c, this.feeders) === this.feeder; }
+  needles(m) { return Array.from({ length: this.line.n }, (_, k) => { const { no, place } = this.who(k, m); return { id: 'F' + no, bed: 'F', k: no, no: no + 1, slot: 'Fs' + k, x: place * P, u: lift(place), op: 'K', leaf: 0, th: this.knit ? this.line.latch(k, m.flat) : 0, out: Math.abs(place) > this.n / 2 }; }); }
+  loops(m) {
+    const on = {}, S = STAGE; for (let k = 0; k < this.line.n; k++) {
+      const { no, place: x, turn } = this.who(k, m), c = turn * this.feeders + this.feeder, id = 'F' + no, l = on[id] = []; if (x < S.OFF) l.push({ id: `${c - 1}.${id}`, c: c - 1, at: x < S.LEAVE ? 'hook' : x < S.BEHIND ? 'latch' : x < S.BACK ? 'stem' : x < S.SHUT ? 'latch' : 'over' }); if (x >= S.LAID) l.push({ id: `${c}.${id}`, c, at: 'hook' });
+    } return on;
+  }
+  eye() { return [0, EYE.y, EYE.z]; }
+  // the rows at the feeder, as if the cylinder were rolled out flat (bend them with `bent`). c: how many rows older than the
+  // one being made (0, -1, ...)
+  yarns(m) {
+    const s = -m.flat.X * P; return this.line.yarns(m.flat).map(y => { const pts = y.pts.map(p => [p[0] + s, p[1], p[2]]); pts.marks = y.pts.marks.map(([id, a, b]) => { const { no, turn } = this.who(+id.split('.F')[1], m); return [`${turn * this.feeders + this.feeder - y.age}.F${no}`, a, b]; }); return { c: this.feeder - y.age, age: y.age, pts }; });
+  }
+  bent([x, y, z]) { const [u, n] = offBed('F', y, z); return this.round(x, u, n); }
+  round(x, u, n) { const a = x / this.radius, r = this.radius + n; return [r * Math.sin(a), u, r * Math.cos(a)]; }       // (x: mm round the cylinder, u: up, n: outward)
 }

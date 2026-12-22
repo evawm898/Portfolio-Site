@@ -162,19 +162,21 @@
     return `${g.name}${sibs.length > 1 ? ' ' + (sibs.indexOf(g) + 1) : ''} ${own}`;
   };
   const mul = (e, x, y, z) => [e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]];
-  // a tube's centreline in the scene's space, as drawn
+  // a tube's centreline in the scene's space, read off the tube itself: each ring of its corners is averaged, so what is
+  // measured is where the drawn tube is, whatever path it says it was swept along. (Two rings at each end close it.)
+  // vis: how bright each point is drawn, 0 to 1 (a yarn that runs on out of the picture fades out)
   function centreline(m) {
-    const q = m.geometry.parameters.path, P = q.p, n = P.length, e = m.matrixWorld.elements;
-    const X = new Float64Array(n * 3);
-    for (let i = 0; i < n; i++) { const [x, y, z] = mul(e, P[i].x, P[i].y, P[i].z); X[i * 3] = x; X[i * 3 + 1] = y; X[i * 3 + 2] = z; }
-    return { X, n, closed: !!m.geometry.parameters.closed, r: m.geometry.parameters.radius };
+    const { sides, r } = m.userData.tube, g = m.geometry, P = g.attributes.position.array, C = g.attributes.color && g.attributes.color.array, s = sides + 1, n = g.drawRange.count / (sides * 6) - 3, e = m.matrixWorld.elements;
+    const X = new Float64Array(n * 3), vis = new Float64Array(n); let top = 1e-6, off = 0;
+    for (let i = 0; i < n; i++) {
+      const o = (i + 2) * s * 3; let x = 0, y = 0, z = 0; for (let j = 0; j < sides; j++) { x += P[o + j * 3]; y += P[o + j * 3 + 1]; z += P[o + j * 3 + 2]; } x /= sides; y /= sides; z /= sides;
+      for (let j = 0; j < sides; j++) off = Math.max(off, Math.abs(Math.hypot(P[o + j * 3] - x, P[o + j * 3 + 1] - y, P[o + j * 3 + 2] - z) - r));
+      X.set(mul(e, x, y, z), i * 3); vis[i] = C ? Math.max(C[o], C[o + 1], C[o + 2]) : 1; top = Math.max(top, vis[i]);
+    }
+    const seen = vis.map(v => v / 0.35); for (let i = 0; i < n; i++) vis[i] = Math.min(1, vis[i] / (0.6 * top));
+    return { X, n, closed: false, r, vis, seen, off, dark: top < 0.007 };          // (seen: against petrol, the darkest yarn there is)
   }
-  const LINES = new WeakMap();
-  function lineOf(m) {
-    const e = m.matrixWorld.elements, key = m.geometry.uuid + '|' + Array.from(e, v => v.toFixed(6)).join();
-    let c = LINES.get(m); if (c && c.key === key) return c;
-    c = { key, ...centreline(m) }; LINES.set(m, c); return c;
-  }
+  const lineOf = m => centreline(m);
   K.read = scene => {
     scene.updateMatrixWorld(true);
     const yarn = [], steel = [], fabric = [];
@@ -193,8 +195,7 @@
         }
         return;
       }
-      const tube = m.geometry.type === 'TubeGeometry' && m.geometry.parameters.path && m.geometry.parameters.path.p;
-      if (tube) yarn.push({ name: label(m), line: lineOf(m), mesh: m, mat: m.material });
+      if (m.userData.tube) yarn.push({ name: label(m), line: lineOf(m), mesh: m, mat: m.material });
       else if (m.userData.fabric) fabric.push(m);
       else steel.push({ name: label(m), mesh: m, e: m.matrixWorld.elements, geo: m.geometry });
     });
@@ -275,7 +276,8 @@
           L[i] = l; len += l; D[a] = x / (l || 1); D[a + 1] = v / (l || 1); D[a + 2] = w / (l || 1);
           if (l < smin && (closed || (i > 0 && i < m - 1))) { smin = l; smAt = i; }
         }
-        y.line.len = len;
+        // (its length as it is seen: a stretch that has faded out counts for as much as is left of it)
+        { const w = y.line.vis; let l = 0; for (let i = 0; i < m; i++) l += L[i] * (w ? (w[i] + w[(i + 1) % n]) / 2 : 1); y.line.len = y.line.dark ? null : l; } if (y.line.off > 0.02 * r) mine.push({ rule: 'segment', v: 0, bar: CFG.segMin, at: [X[0], X[1], X[2]] });
         if (smin < CFG.segMin * r) mine.push({ rule: 'segment', v: smin / r, bar: CFG.segMin, at: [X[smAt * 3], X[smAt * 3 + 1], X[smAt * 3 + 2]] });
         // the tightest bend: the turn over a stretch one radius either side, so one short piece of a
         // polyline cannot hide a corner and a rounded corner cannot be read as a sharp one
@@ -361,6 +363,8 @@
 
   // how far the drawn yarn moved between two frames: the furthest any point of one is from the other, both
   // ways (a yarn sliding along itself has not moved)
+  // (a yarn that is being fed: one of its ends is where the yarn from the carrier comes in)
+  const fedOf = ys => { const f = ys.filter(y => /^yarn from the/.test(y.name)); for (const y of ys) { const { X, n } = y.line; y.fed = f.includes(y) || f.some(q => [0, q.line.n - 1].some(i => [0, n - 1].some(j => Math.hypot(q.line.X[i * 3] - X[j * 3], q.line.X[i * 3 + 1] - X[j * 3 + 1], q.line.X[i * 3 + 2] - X[j * 3 + 2]) < 0.05))); } return ys; };
   const cloud = ys => { const pts = [], own = []; ys.forEach((y, yi) => { const { X, n } = y.line; for (let i = 0; i < n; i++) { pts.push(X[i * 3], X[i * 3 + 1], X[i * 3 + 2]); own.push(yi); } }); return { P: Float64Array.from(pts), own, ys }; };
   function grid(ys, cell) {
     const G = new Map(); const k3 = (a, b, c) => a * 73856093 ^ b * 19349663 ^ c * 83492791;
@@ -386,7 +390,7 @@
   }
   K.moved = (A, B, lim = 1.5) => {
     const ga = grid(A, 0.6), gb = grid(B, 0.6); let w = 0, at = null, who = '';
-    const run = (ys, g) => ys.forEach(y => { const { X, n } = y.line; for (let i = 0; i < n; i += 2) { const d = g.near(X[i * 3], X[i * 3 + 1], X[i * 3 + 2], lim); if (d > w) { w = d; at = [X[i * 3], X[i * 3 + 1], X[i * 3 + 2]]; who = y.name; } } });
+    const run = (ys, g) => ys.forEach(y => { const { X, n } = y.line; for (let i = 0; i < n; i += 2) { if (y.line.seen && y.line.seen[i] < 0.12) continue; const d = g.near(X[i * 3], X[i * 3 + 1], X[i * 3 + 2], lim); if (d > w) { w = d; at = [X[i * 3], X[i * 3 + 1], X[i * 3 + 2]]; who = y.name; } } });
     run(A, gb); run(B, ga); return { d: w, at, who };
   };
   // ---------------------------------------------------------------------------------------------
@@ -395,6 +399,12 @@
   // 1/2^deep of the step): the fast moments (knock-over, transfer, a join between passes) are sampled as
   // finely as they move, and a yarn that still jumps at the finest step is a snap.
   // ---------------------------------------------------------------------------------------------
+  // a scene's moments, as the player's own time 0..1: no further apart than dt in the machine's time (needle pitches the
+  // carriage or the cylinder has gone; a needle's cycle is 9.25 of them). parts: [[from, to, dt], ...], in the machine's time
+  K.times = ({ player, parts }) => {
+    const { list, at0, total } = window.__km[player].scene.now_.time, out = []; list.forEach((q, i) => { for (let j = 0; j < q.t.length - 1; j++) { const a = q.t[j], b = q.t[j + 1], T = f => at0[i] + (q.at[j] + (q.at[j + 1] - q.at[j]) * f) * q.sum / total, cut = [a, b]; for (const [x, y] of parts) for (const v of [x, y]) if (v > a && v < b) cut.push(v); cut.sort((x, y) => x - y); for (let c = 0; c < cut.length - 1; c++) { const m = (cut[c] + cut[c + 1]) / 2, p = parts.find(([x, y]) => m >= x && m <= y); if (!p) continue; const n = Math.max(1, Math.ceil((cut[c + 1] - cut[c]) / p[2])); for (let k = 0; k < n; k++) out.push(T((cut[c] + (cut[c + 1] - cut[c]) * k / n - a) / (b - a || 1))); } } });
+    out.push(1 - 1e-9); return out.map(t => Math.min(1 - 1e-9, Math.max(0, t + 1e-12)));
+  };
   K.hop = 0.35; K.deep = 6; K.extra = 3;
   K.run = async ({ player, ts, wrap = false, only = null }) => {
     const mod = await import('/knitting-machines-3d.js');
@@ -403,12 +413,12 @@
     mod.PROBE.view = (v, scene) => {
       const id = v.host.dataset.km3d;
       if (only && !only.includes(id)) return false;
-      if (!frame.scenes.has(scene)) { frame.scenes.add(scene); const M = K.measure(scene); frame.v[id] = { out: M.out, ys: K.freeze(M.S.yarn) }; }
+      if (!frame.scenes.has(scene)) { frame.scenes.add(scene); const M = K.measure(scene); frame.v[id] = { out: M.out, ys: K.freeze(fedOf(M.S.yarn)) }; }
       return false;
     };
     const at = t => { frame = { t, v: {}, scenes: new Set() }; p.seek(t); const f = frame; f.scenes = null; return f; };
     const rec = [];                                 // { t, view: { out, len } }
-    const keep = (f, hops) => { const o = { t: f.t, v: {} }; for (const id in f.v) o.v[id] = { out: f.v[id].out, len: f.v[id].ys.map(y => [y.name, y.line.len]), hop: hops && hops[id] }; rec.push(o); };
+    const keep = (f, hops) => { const o = { t: f.t, v: {} }; for (const id in f.v) o.v[id] = { out: f.v[id].out, len: f.v[id].ys.map(y => [y.name, y.line.len, y.fed]), hop: hops && hops[id] }; rec.push(o); };
     const hops = (a, b) => { const o = {}; for (const id in b.v) if (a.v[id] && a.v[id].ys.length && b.v[id].ys.length) { const m = K.moved(a.v[id].ys, b.v[id].ys); if (m.d > K.hop) o[id] = { d: m.d, at: m.at, who: m.who, dt: b.t - a.t }; } return o; };
     // (a drawing that jumps everywhere could be halved for ever: after K.extra frames a stretch, a move seen
     // between two neighbouring samples is reported as it stands, with the time between them)
@@ -460,12 +470,12 @@
     await null; await null; await new Promise(r => setTimeout(r));
     const G = GROUND(), out = [];
     for (const { v, scene, cam } of views) {
-      const id = v.host.dataset.km3d, hb = v.host.getBoundingClientRect(); if (!hb.width) continue;
+      const id = v.host.dataset.km3d, box = v.host.getBoundingClientRect(), hb = v.canvas.getBoundingClientRect(); if (!hb.width) continue;      // (the drawing's own box; the title has a strip above it)
       const push = (rule, a, b, val) => out.push({ view: id, rule, a, b, v: val });
       const T = [...v.host.querySelectorAll('svg text, .km-3d__vt')].filter(e => e.textContent.trim() && seen(e)).map(words);
       const ctx = v.canvas.getContext('2d'), k = v.canvas.width / hb.width;
       T.forEach((a, i) => {
-        const off = Math.max(hb.left - a.l, a.r - hb.right, hb.top - a.t, a.b - hb.bottom); if (off > 0.5) push('label cut', a.s, '', off);
+        const off = Math.max(box.left - a.l, a.r - box.right, box.top - a.t, a.b - box.bottom); if (off > 0.5) push('label cut', a.s, '', off);
         for (const b of T.slice(i + 1)) { const c = cross(a, b); if (c > 0.5) push('label on label', a.s, b.s, c); }
         const x = Math.max(0, Math.floor((a.l - hb.left) * k)), y = Math.max(0, Math.floor((a.t - hb.top) * k)), w = Math.min(v.canvas.width - x, Math.ceil((a.r - a.l) * k)), h = Math.min(v.canvas.height - y, Math.ceil((a.b - a.t) * k));
         if (w < 1 || h < 1) return;
@@ -481,11 +491,10 @@
         if (!m.isMesh || !shown(m)) return;
         if (m.name === 'stem and hook') needles.push(m);
       });
-      const lens = /lens/.test(id); if (lens) continue;
       const cut = m => (v.clip || []).some(pl => pl.distanceToPoint(new V().setFromMatrixPosition(m.matrixWorld)) < 0);
       let xs = [1e9, -1e9];
       for (const m of needles) {
-        if (m.material.opacity < 0.5 || cut(m)) continue;
+        if (m.userData.chrome || cut(m)) continue;
         const X = new V().setFromMatrixPosition(m.matrixWorld).x; xs = [Math.min(xs[0], X), Math.max(xs[1], X)];
         const P = m.geometry.attributes.position, o = [0, 0]; let worst = 0;
         m.userData.kmpTip ??= (() => { let hi = -1e9; for (let i = 0; i < P.count; i++) hi = Math.max(hi, P.getY(i)); const l = []; for (let i = 0; i < P.count; i += 7) if (P.getY(i) > hi - 3) l.push(i); return l; })();
@@ -493,7 +502,7 @@
         if (worst > 0) push('part cut', label(m).replace(/ stem and hook$/, ' hook'), '', worst);
       }
       scene.traverse(m => {
-        if (m.name !== 'carrier eyelet' || !shown(m)) return;
+        if (m.name !== 'carrier eyelet' || !shown(m) || m.userData.chrome) return;
         const w = new V().setFromMatrixPosition(m.matrixWorld); if (w.x < xs[0] - 1 || w.x > xs[1] + 1) return;
         const q = at(w.clone()), d = Math.max(-q[0], q[0] - hb.width, -q[1], q[1] - hb.height); if (d > 0) push('part cut', 'carrier eyelet', '', d);
       });
@@ -674,5 +683,5 @@
     return [...b].filter(([k, v]) => !a.has(k) || Math.abs(a.get(k) - v) > 0.02).map(([k]) => k);
   };
   // a frozen copy of a frame's centrelines (the page reuses its tubes)
-  K.freeze = ys => ys.map(y => ({ name: y.name, line: { X: y.line.X, n: y.line.n, closed: y.line.closed, r: y.line.r, len: y.line.len } }));
+  K.freeze = ys => ys.map(y => ({ name: y.name, fed: y.fed, line: { seen: y.line.seen, X: y.line.X, n: y.line.n, closed: y.line.closed, r: y.line.r, len: y.line.len } }));
 })();

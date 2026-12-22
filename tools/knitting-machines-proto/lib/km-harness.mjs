@@ -28,7 +28,6 @@ export function serve(edits = {}) {
 }
 // gl 'soft': software WebGL, so the 3D views mount; 'off': none, so the 2D fallbacks show
 export const launch = (gl = 'soft') => chromium.launch({ executablePath: findChromium(), args: gl === 'off' ? ['--disable-webgl', '--disable-3d-apis'] : ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
-export const PLAYERS3D = ['cycle', 'compound', 'actions', 'hold', 'transfer', 'carrier', 'circ', 'twobed', 'garment', 'caston', 'bindoff', 'weftwarp'];
 export async function openPage(b, url, { w = 1280, h = 900, gl = 'soft', scale = 1 } = {}) {
   const page = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: scale });
   const errs = [];
@@ -40,21 +39,18 @@ export async function openPage(b, url, { w = 1280, h = 900, gl = 'soft', scale =
   await page.waitForFunction(() => window.__km && window.__km.weftwarp && window.__km.howto, null, { timeout: 60000 });
   // no drawing plays while it is being measured
   await page.evaluate(() => { for (const p of Object.values(window.__km)) if (p && p.pause && p.seek) { p.userPaused = true; p.pause(); } });
-  if (gl === 'soft') await page.waitForFunction(() => { const h = [...document.querySelectorAll('.km-3d[data-km3d]')]; return h.length > 0 && h.every(e => !e.hidden || e.closest('[hidden]')) && !document.querySelector('.km-3d[data-km3d][hidden]'); }, null, { timeout: 60000 });
+  // (the 3D part of an animation is loaded when it comes near the screen: here, all of them at once)
+  await page.evaluate(async () => { for (const p of Object.values(window.__km)) if (p && p.load) await p.load(); });
   await page.evaluate(() => { for (const p of Object.values(window.__km)) if (p && p.pause && p.seek) { p.userPaused = true; p.pause(); } });
   await page.addScriptTag({ path: path.join(HERE, 'lib/km-probe.js') });
   return { page, errs };
 }
-// each player's settings, as the page's own controls set them
+// each player's settings, as the page's own controls set them: v.use picks one of an animation's programs
 export async function setVariant(page, player, v = {}) {
   await page.evaluate(async ({ player, v }) => {
-    const press = (sel, on) => { const b = document.querySelector(sel); if (!b) throw new Error('no ' + sel); if ((b.getAttribute('aria-pressed') === 'true') !== on) b.click(); };
-    const pick = (sel, val) => { const s = document.querySelector(sel); s.value = String(val); s.dispatchEvent(new Event('change', { bubbles: true })); s.dispatchEvent(new Event('input', { bubbles: true })); };
-    if (player === 'cycle') { press('[data-km="cycle"] [data-km-takedown]', !!v.off); if ('wave' in v) press('[data-km3d-wave]', !!v.wave); }
-    if (player === 'actions' && v.acts) document.querySelectorAll('select[data-km-action]').forEach((s, i) => { s.value = v.acts[i]; s.dispatchEvent(new Event('change', { bubbles: true })); });
-    if (player === 'carrier') { document.querySelector(`[data-km="carrier"] [data-km-mode="${v.mode}"]`).click(); if (v.n) pick('[data-km="carrier"] [data-km-carriers]', v.n); }
-    if (player === 'circ') press('[data-km-zones]', !!v.zones);
-    if (player === 'garment') document.querySelector(`[data-km="garment"] [data-km-beds="${v.beds}"]`).click();
-    for (const p of Object.values(window.__km)) if (p && p.pause && p.seek) { p.userPaused = true; p.pause(); }
+    const p = window.__km[player], root = document.querySelector(`[data-km="${player}"]`);
+    if (v.use) { root.querySelector(`.km-an__pick [data-variant="${v.use}"]`).click(); if (p.scene.key !== v.use) throw new Error(`${player}: "${v.use}" was not picked`); }
+    if (v.beds) root.querySelector(`[data-km-beds="${v.beds}"]`).click();
+    if (p.load) await p.load(); for (const q of Object.values(window.__km)) if (q && q.pause && q.seek) { q.userPaused = true; q.pause(); }
   }, { player, v });
 }

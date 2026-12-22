@@ -465,29 +465,22 @@
       <p class="km-rule"><b>! A rule worth knowing:</b> a carrier must not be parked where a needle is being triggered<sup class="km-fn"><a href="#n-1">1</a></sup>. A parked carrier is a physical obstacle.</p>
     </div>
 
-    <div class="km-fig km-carrier" data-km="carrier">
-      <div class="km-carrier__controls">
-        <div class="km-seg" role="group" aria-label="Mode">
-          <button type="button" class="km-btn" data-km-mode="stripes" aria-pressed="true">Stripes</button>
-          <button type="button" class="km-btn" data-km-mode="intarsia" aria-pressed="false">Intarsia</button>
-          <button type="button" class="km-btn" data-km-mode="plating" aria-pressed="false">Plating</button>
-        </div>
-        <label class="km-label km-label--inline">Carriers
-          <select data-km-carriers><option value="1">1</option><option value="2" selected>2</option><option value="3">3</option><option value="4">4</option></select>
-        </label>
-        <button type="button" class="km-btn" data-km-play aria-pressed="false">Play</button>
+    <div class="km-fig km-an" data-km="carrier">
+      <p class="km-an__h"><b>Animation 4</b> Two carriers knit stripes, two rows each. Above, the whole bed; below, the seven needles in the frame.</p>
+      <div class="km-an__strip" role="img" aria-label="The whole bed: 31 needles, two carriers A and B on their rails, and the carriage. The carriage takes carrier A to the right and back while B waits at the left; then it takes B. The rows of the fabric appear below in stripes of two."></div>
+      <div class="km-an__grid">
+        <div class="km-3d km-3d--main" data-km3d="carrier-main" role="img" aria-label="Seven needles of the bed seen from the operator's side and above. The needles rise in a wave as the carriage passes, and the carrier lays its yarn into each open hook."><p class="km-3d__vt">From above</p></div>
+        <div class="km-3d km-3d--side" data-km3d="carrier-fabric" role="img" aria-label="The fabric under the seven needles, the beds left out: two rows in one yarn, two in the other."><p class="km-3d__vt">The fabric, beds left out</p></div>
+        <div class="km-an__map" role="img" aria-label="Loop map: the seven needles, the height of each, and whose yarn each one holds."></div>
       </div>
-      <div class="km-3d km-3d--hero" data-km3d="carrier" role="img" aria-label="Animation in 3D: the carriage slides across 24 needles on the front bed. Its cams lift the needles in a wave just ahead of the carrier, which hangs from the rail and lays its yarn into each risen hook. Stripes: a different carrier each course. Intarsia: one carrier per block, each stopping at its block's edge. Plating: two yarns through one carrier. Drag to turn the view." hidden><canvas></canvas><svg class="km3-labels" aria-hidden="true"></svg><p class="km-3d__vt">Front bed, carriage and carriers &middot; drag to turn</p></div>
-      <div class="km-3d km-3d--strip" data-km3d="carrier-fab" role="img" aria-label="The fabric face on: the last eight courses, newest on top, in the yarns that made them. In plating, the face and the back side by side." hidden><canvas></canvas><svg class="km3-labels" aria-hidden="true"></svg><p class="km-3d__vt">The fabric, face on &middot; newest course on top</p></div>
-      <div class="km-scroll" data-km-carrier-2d><svg role="img" aria-label="Animation: a carriage slides across 24 needles, dragging a carrier. From above, the carriage and carriers on their rail; from the front, the needles rise in a wave as the cams pass and the yarn drapes into each risen hook; below, the fabric the passes have made."></svg></div>
-      <p class="km-readout" data-km-carrier-out aria-live="polite"></p>
-      <ul class="km-legend" data-km-carrier-legend></ul>
-      <div class="km-modes">
-        <p><b>Stripes</b> &mdash; one carrier knits each full course; the row program picks which.</p>
-        <p><b>Intarsia</b> &mdash; each carrier works only its own colour block and stops at the block&rsquo;s edge, where neighbouring yarns interlock.</p>
-        <p><b>Plating</b> &mdash; two yarns go through one carrier into the same hooks; one lands in front of the other, so the face of the fabric shows one yarn and the back the other<sup class="km-fn"><a href="#n-14">14</a></sup>. Which one faces out is set by how the two are fed &mdash; their order, or their tension.</p>
-      </div>
+      <ol class="km-an__steps">
+        <li><b>Row 1, A goes right.</b> The carriage picks up carrier A and takes it along. Its cams raise the needles just ahead of the carrier, so there is an open hook wherever the yarn comes down. Carrier B waits outside the fabric.</li>
+        <li><b>Row 2, A comes back.</b> The yarn turns round the last needle and makes a second row. Now A is at the left again, next to B, where the carriage can leave it.</li>
+        <li><b>Row 3, B goes right.</b> The carriage leaves A behind and takes B. The loops on the needles are A&rsquo;s; B&rsquo;s new loops are pulled through them. A&rsquo;s yarn stays attached to the edge of the fabric and waits.</li>
+        <li><b>Row 4, B comes back.</b> After an even number of rows each carrier is back on its own side. After one row it would be stuck on the right, and the carriage would have to run back empty to change yarn.</li>
+      </ol>
     </div>
+    <p class="km-copy km-dim">Two other ways of using several yarns, <b>intarsia</b> (each carrier knits its own block of the row) and <b>plating</b> (two yarns in the same hook), are in <a href="#colour">section 14</a>.</p>
   </section>
 
   <!-- ================= 05 · THE YARN PATH ================= -->
@@ -572,17 +565,20 @@
       <li class="is-no"><span class="km-score__n">&times;</span><div><b>Adding or dropping needles.</b> The ring is the ring.</div><span class="km-score__where">not possible</span></li>
     </ol>
 
-    <div class="km-fig km-circ" data-km="circ">
-      <p class="km-figcap"><span class="km-figcap__t">Animation 5</span> Circular, from the top</p>
-      <div class="km-3d km-3d--hero" data-km3d="circ" role="img" aria-label="Animation in 3D: 48 needles stand round a turning cylinder, hooks up and facing out. Four fixed feeders, A to D, stand round it. As each needle comes to a feeder it rises, takes that feeder's yarn and draws it down. The tube of fabric hangs inside the cylinder and grows down, one course per feeder per revolution. Drag to turn the view." hidden><canvas></canvas><svg class="km3-labels" aria-hidden="true"></svg><p class="km-3d__vt">Circular machine &middot; drag to turn</p></div>
-      <div class="km-scroll" data-km-circ-2d><svg role="img" aria-label="Animation: a ring of 48 needles seen from above turns past four fixed feeders, A, B, C and D, each with its own yarn. Each needle rises as it passes under a feeder and takes that feeder's yarn. Beside it, the tube grows downward in a three-quarter view, one course per feeder per revolution."></svg></div>
-      <div class="km-controls">
-        <button type="button" class="km-btn" data-km-play aria-pressed="false">Play</button>
-        <button type="button" class="km-btn" data-km-zones aria-pressed="false">Seamless zones</button>
-        <span class="km-readout km-readout--inline" data-km-circ-out aria-live="polite"></span>
+    <div class="km-fig km-an" data-km="circ">
+      <p class="km-an__h"><b>Animation 5</b> A circular machine: 144 needles in a ring, four feeders. Follow needle 1 round.</p>
+      <div class="km-an__grid">
+        <div class="km-3d km-3d--main" data-km3d="circ-main" role="img" aria-label="The stretch of the cylinder at feeder B, seen from outside and above. The needles stand upright and travel to the right with the cylinder. Each rises before the feeder, takes yarn B and is drawn down; its loop of yarn A slips off over the hook."><p class="km-3d__vt">At feeder B</p></div>
+        <div class="km-3d km-3d--side" data-km3d="circ-whole" role="img" aria-label="The whole machine: the ring of needles, four fixed feeders A, B, C and D round it, each with its own cams, and the tube of fabric hanging down inside in stripes of the four yarns. A frame marks the stretch at feeder B. Needle 1 and its column of loops are white."><p class="km-3d__vt">The whole machine, feeders A to D</p></div>
+        <div class="km-an__map" role="img" aria-label="Loop map: the needles passing feeder B, the height of each, and which yarn its loop is made of."></div>
       </div>
-      <p class="km-cap" data-km-circ-cap>The needles turn; the four feeders stand still. Every needle passes every feeder once a revolution.</p>
-      <ul class="km-legend" data-km-circ-legend></ul>
+      <ol class="km-an__steps">
+        <li><b>Towards feeder B.</b> The cylinder turns and carries the needles to the right. Needle 1 has a loop of yarn A in its hook, made at feeder A.</li>
+        <li><b>Up.</b> The cams stand still, next to the feeder. The needle rides up over them, and loop A slides down behind the open latch.</li>
+        <li><b>Yarn.</b> The feeder stands still too. Every needle that passes catches yarn B in its open hook.</li>
+        <li><b>Down.</b> Loop A shuts the latch and slips off over the hook. A loop of yarn B is pulled through it.</li>
+        <li><b>On to C, D and A.</b> At each feeder the same needle rises and makes one more loop. One turn of the cylinder, four feeders: four new rows, and the tube is four rows longer.</li>
+      </ol>
     </div>
   </section>
 
