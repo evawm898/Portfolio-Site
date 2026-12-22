@@ -56,11 +56,11 @@ export function readCard(card) {
      stiffness  a cloth that keeps (1 − R) of its stretch follows load = k (e − (1 − R) e), so k = load / (R e)
      bending    B = weight × c³ (Peirce 1930): c is half the overhang that droops to 41.5°
      shear      not on the card. A drape coefficient is what decides it; until then, a middling value */
-export function firstGuess(card, { compress = 0.1 } = {}) {
+export function firstGuess(card) {
   const c = readCard(card), W = (c.weight_gsm / 1000) * G, R = { warp: c.recovery_pct.warp / 100, weft: c.recovery_pct.weft / 100 };
   return {
     kWarp: c.stretch.load_N_per_m / (R.warp * (c.stretch.warp_pct / 100)), kWeft: c.stretch.load_N_per_m / (R.weft * (c.stretch.weft_pct / 100)),
-    shear: 50, bWarp: W * (c.bending_length_cm.warp / 100) ** 3, bWeft: W * (c.bending_length_cm.weft / 100) ** 3,
-    gsm: c.weight_gsm, mu: c.friction, setWarp: 1 - R.warp, setWeft: 1 - R.weft, compress,
+    shear: 50, twist: 1, bWarp: W * (c.bending_length_cm.warp / 100) ** 3, bWeft: W * (c.bending_length_cm.weft / 100) ** 3,
+    gsm: c.weight_gsm, mu: c.friction, setWarp: 1 - R.warp, setWeft: 1 - R.weft,
   };
 }
