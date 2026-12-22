@@ -1,7 +1,7 @@
 # The Bench — design doc (phases 1 and 2)
 
 A game for Field Notes No. 09, Smart Textiles. It is separate from the study page (`smart-textiles-study.html`,
-untouched). It lives at `/smart-textiles-bench.html` (`noindex`, not yet linked from anywhere).
+untouched). It lives at `/smart-textiles-bench.html`, public since Dec 2026: linked from Workshop and from Smart Textiles.
 
 **Phase 1 shipped** this doc, a virtual multimeter, meter practice on four bench targets, and Mission 1, the heated
 glove panel (Eva's rulings of Dec 19 are recorded in §0, §8 and §9). **Phase 2 (Dec 21) builds missions 02–06, the
@@ -575,7 +575,7 @@ measured source would still replace any of them.
 ### 9.1 Phase 1
 
 1. **The name** (§0). RULED Dec 19: The Bench.
-2. **Unlinked and `noindex`.** A card on No. 09 beside the study link is the obvious entry point. RULED Dec 19: keep it unlinked (and `noindex`).
+2. **Unlinked and `noindex`.** A card on No. 09 beside the study link is the obvious entry point. RULED Dec 19: keep it unlinked (and `noindex`). RULED Dec 21: public, listed on Workshop.
 3. **Probe colours** are a muted red and near-black on the leads and handles: the real convention, kept as content
    colour (DESIGN.md rules 10 and 11). Each probe is also labelled + / COM, so colour is never the only cue. RULED Dec 19: kept.
 4. **Mission 01 is open from the start;** practice is recommended, not required.

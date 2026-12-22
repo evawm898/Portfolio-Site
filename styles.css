@@ -379,8 +379,7 @@ a {
 }
 
 /* ---------------------------------------------------
-   Workshop — the tool cards are text-only note cards, and On the bench is a plain
-   list: ideas with no page yet, so nothing in it is a link.
+   Workshop — the tool cards are text-only note cards.
 --------------------------------------------------- */
 
 /* Without a thumbnail a card is a short block of text, so a card is not as tall as the Field Notes ones, and a lone
@@ -392,32 +391,6 @@ a {
 
 .tool-grid .note-card__desc {
   max-width: 40rem;
-}
-
-.bench-intro {
-  padding: 2rem 6vw 0;
-  font-size: 13px;
-  line-height: 1.7;
-  color: var(--ink-dim);
-}
-
-.bench-list {
-  list-style: none;
-  margin: 0;
-  padding: 1.25rem 6vw 4rem;
-  max-width: 46rem;
-}
-
-.bench-list li {
-  padding: 0.85rem 0;
-  border-bottom: 1px solid var(--line);
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--color-ink-2);
-}
-
-.bench-list li:last-child {
-  border-bottom: none;
 }
 
 /* ---------------------------------------------------
@@ -434,16 +407,6 @@ a {
   padding: 0 6vw 2rem;
 }
 
-.about__section {
-  max-width: 46rem;
-  padding: 3rem 0;
-  border-bottom: 1px solid var(--line);
-}
-
-.about__section:last-child {
-  border-bottom: none;
-}
-
 .about__bio p {
   font-size: 15px;
   line-height: 1.85;
@@ -452,40 +415,6 @@ a {
 
 .about__bio p + p {
   margin-top: 1.25rem;
-}
-
-.about__label {
-  font-family: var(--mono);
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: var(--color-petrol);
-  margin-bottom: 1.5rem;
-}
-
-.about__path {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.about__path li {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  padding: 0.7rem 0;
-  font-size: 13px;
-  line-height: 1.6;
-  color: var(--ink);
-}
-
-.about__path li span:last-child {
-  color: var(--ink-dim);
-}
-
-.about__path .dot {
-  color: var(--color-faint);
 }
 
 /* ---------------------------------------------------
@@ -579,6 +508,10 @@ a {
   .hero__statement,
   .hero__meta {
     padding-left: 0;
+  }
+  .hero__statement,
+  .hero__meta {
+    margin-left: 0;
   }
   .grid {
     grid-template-columns: 1fr;
