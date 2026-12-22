@@ -1,5 +1,5 @@
 /* ---------------------------------------------------
-   About — page-specific styles (the headshot beside the bio)
+   About — page-specific styles (the headshot beside the title and bio)
 
    Loaded after styles.css. It is its own file on purpose: the service worker serves same-origin CSS
    stale-while-revalidate (sw.js), so a returning visitor's first load after a deploy pairs the new HTML with the
@@ -9,34 +9,36 @@
    Reads tokens only (DESIGN.md). The photo is black and white and stays untouched: no filter, no tint, no shadow.
 --------------------------------------------------- */
 
-/* The first section: the photo on the left, the bio on the right, tops aligned. */
+/* The photo on the left; the title and bio on the right, starting level with its top. */
 .about__intro {
-  max-width: 62rem;
   display: grid;
-  grid-template-columns: clamp(11rem, 24vw, 17.5rem) minmax(0, 1fr);
-  gap: clamp(1.75rem, 4vw, 3.5rem);
+  grid-template-columns: 350px minmax(0, 680px);
+  gap: clamp(2.5rem, 5vw, 4.5rem);
   align-items: start;
+  padding: 3.5rem 0 4.5rem;
 }
 
 .about__portrait {
   display: block;
   width: 100%;
+  max-width: 350px;
   height: auto;
-  aspect-ratio: 1 / 1;                 /* the width/height attributes reserve the box; this keeps it square if CSS resizes it */
+  aspect-ratio: 4 / 5;
   object-fit: cover;
-  border: 1px solid var(--line);       /* the site's hairline; sharp corners like every other edge on the page */
-  background: var(--black-raised);     /* the panel tone shows for the instant before the image decodes */
+  border: 1px solid var(--color-line);
+  background: var(--color-raised);     /* the panel tone shows for the instant before the image decodes */
   /* The photo takes a tap or a click (about.js) but looks like nothing else on the page: no pointer cursor, no hover
      state, and no tap flash on iOS. */
   cursor: default;
   -webkit-tap-highlight-color: transparent;
 }
 
-/* The bio's first line has half-leading above it (line-height 1.85 on 15px Plex Mono: the capital I starts 9px under the
-   line box's top); pull it up so the photo's top edge meets the
-   top of the first line's letters rather than the top of its line box. */
-.about__intro .about__bio p:first-child {
-  margin-top: -0.55rem;
+/* The capitals start a little below the top of their line box; the negative margin puts their top edge level with the
+   photo's. In em, so it holds at every size of the title. */
+.about__title {
+  margin: -0.06em 0 2rem;
+  padding-left: 0;
+  font-size: clamp(3.2rem, 7vw, 5.5rem);
 }
 
 /* Links inside the bio: the text's own ink, with a petrol underline. */
@@ -50,16 +52,14 @@
   color: var(--color-petrol);
 }
 
-@media (max-width: 600px) {
-  /* A phone: the photo first, the text below it. */
+/* A phone, folded or not: the photo first, the text below it. */
+@media (max-width: 900px) {
   .about__intro {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 1.75rem;
+    grid-template-columns: minmax(0, 680px);
+    gap: 2.5rem;
+    padding: 1.5rem 0 3rem;
   }
-  .about__portrait {
-    width: 10rem;
-  }
-  .about__intro .about__bio p:first-child {
-    margin-top: 0;
+  .about__title {
+    margin-bottom: 1.5rem;
   }
 }

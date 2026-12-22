@@ -1,13 +1,13 @@
 {
   "generated": "tools/pwa/build-offline-manifest.mjs — do not edit by hand",
-  "version": "a49690a4eb31",
-  "core": { "bytes": 656619, "entries": [
+  "version": "17b2561f95a9",
+  "core": { "bytes": 654973, "entries": [
     {"url":"/","hash":"406fd1be9641ccc1","bytes":5739,"type":"page","title":"Eva Maskalenko — Wearable Tech & Materials Design","file":"index.html"},
-    {"url":"/about","hash":"e189455800a8a807","bytes":4247,"type":"page","title":"About — Eva Maskalenko","file":"about.html"},
+    {"url":"/about","hash":"a8174fbb42e3e5e8","bytes":3506,"type":"page","title":"About — Eva Maskalenko","file":"about.html"},
     {"url":"/field-notes","hash":"6f76c101733883c0","bytes":7979,"type":"page","title":"Field Notes — Eva Maskalenko","file":"field-notes.html"},
     {"url":"/offline","hash":"11aefa0652914c64","bytes":5200,"type":"page","title":"Offline — Eva Maskalenko","file":"offline.html"},
     {"url":"/workshop","hash":"c4a299eb5745017b","bytes":10212,"type":"page","title":"Workshop — Eva Maskalenko","file":"workshop.html"},
-    {"url":"/about.css","hash":"4708f9326dfa9917","bytes":2467,"type":"asset"},
+    {"url":"/about.css","hash":"9b38c6ca69ad0bd4","bytes":2245,"type":"asset"},
     {"url":"/about.js","hash":"0b60fc80f627b16e","bytes":665,"type":"asset"},
     {"url":"/apple-touch-icon.png","hash":"4f788b9469c9b831","bytes":2349,"type":"asset"},
     {"url":"/assets/about/eva-maskalenko-headshot-800.webp","hash":"17ff1f5e3e58609c","bytes":26200,"type":"asset"},
@@ -23,11 +23,11 @@
     {"url":"/manifest.webmanifest","hash":"16a3004268f84e78","bytes":603,"type":"asset"},
     {"url":"/pwa.js","hash":"62dc077bd53bf706","bytes":9298,"type":"asset"},
     {"url":"/site-resize.js","hash":"0b74a2cb28989576","bytes":3871,"type":"asset"},
-    {"url":"/styles.css","hash":"bd4a7a69959f48d4","bytes":22024,"type":"asset"},
+    {"url":"/styles.css","hash":"85d039b20b187bd8","bytes":21341,"type":"asset"},
     {"url":"/tokens.css","hash":"737ba98458f630c9","bytes":2994,"type":"asset"},
     {"url":"https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap","hash":"cb6ea267222ef264","bytes":425866,"type":"fontcss"}
   ] },
-  "full": { "bytes": 34350530, "entries": [
+  "full": { "bytes": 34349929, "entries": [
     {"url":"/bloom","hash":"1fa23ede89dbaa3e","bytes":8671,"type":"page","title":"Parametric Bloom — Eva Maskalenko","file":"bloom.html"},
     {"url":"/bloom-texture-lab","hash":"64d8fa3f81b8a12d","bytes":7517,"type":"page","title":"Bloom Texture Lab","file":"bloom-texture-lab.html"},
     {"url":"/bug","hash":"40bbd8b2347c2a1c","bytes":20298,"type":"page","title":"Parametric Bug — Eva Maskalenko","file":"bug.html"},
@@ -52,7 +52,7 @@
     {"url":"/lantern","hash":"36965719396b2b51","bytes":7986,"type":"page","title":"Paper Star Lantern — Eva Maskalenko","file":"lantern.html"},
     {"url":"/marble","hash":"3bde675f582507c8","bytes":7011,"type":"page","title":"Marble — Eva Maskalenko","file":"marble.html"},
     {"url":"/more","hash":"5e52f1c0801e38e8","bytes":1438,"type":"page","title":"More — Eva Maskalenko","file":"more.html"},
-    {"url":"/more-links","hash":"f57ac5d4021453bd","bytes":4221,"type":"page","title":"More links — Eva Maskalenko","file":"more-links.html"},
+    {"url":"/more-links","hash":"00915bab360c8755","bytes":3360,"type":"page","title":"More links — Eva Maskalenko","file":"more-links.html"},
     {"url":"/narrow-webbing","hash":"3b8355a48dc0d767","bytes":90969,"type":"page","title":"Pick by Pick — Field Notes — Eva Maskalenko","file":"narrow-webbing.html"},
     {"url":"/plot","hash":"edd0a9a80c6aae3a","bytes":27691,"type":"page","title":"Grid Plot — Eva Maskalenko","file":"plot.html"},
     {"url":"/print","hash":"6e4f7086e870e885","bytes":21392,"type":"page","title":"Print Line Art — Eva Maskalenko","file":"print.html"},
@@ -272,7 +272,7 @@
     {"url":"/marble-render.js","hash":"78f9534425b3e9b2","bytes":7743,"type":"asset"},
     {"url":"/marble.css","hash":"9fcafc64cb0d3d99","bytes":6701,"type":"asset"},
     {"url":"/marble.js","hash":"e677f95a7abfc9bf","bytes":34544,"type":"asset"},
-    {"url":"/more.css","hash":"5dbfe2baaf764191","bytes":2138,"type":"asset"},
+    {"url":"/more.css","hash":"9b739a6a92c75684","bytes":2398,"type":"asset"},
     {"url":"/narrow-webbing-3d.js","hash":"9a203801595c31d2","bytes":103998,"type":"asset"},
     {"url":"/narrow-webbing-band.js","hash":"edd127ab8f7b7471","bytes":44997,"type":"asset"},
     {"url":"/narrow-webbing-engine.js","hash":"21f31e97da5ec80c","bytes":29967,"type":"asset"},
