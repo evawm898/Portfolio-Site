@@ -2,7 +2,8 @@
 
    loops[0] is the outer loop, CCW; the rest are holes, either way round. Every
    loop vertex is kept, every loop edge is an edge of the result, and no vertex
-   is added — what a conforming slab needs. Returns point triples, CCW.
+   is added but the caller's own `inner` points, which must lie in the material —
+   what a conforming slab needs. Returns point triples, CCW.
 
    Why it exists: the venation frame ear-clips one cell with one hole at a time
    (bridgeHoles + triangulateCell in bug-geometry.js). A cutout wing is ONE cell
@@ -26,13 +27,14 @@ const inLoop = (p, L) => {
   return c;
 };
 
-export function cdt(loops) {
+export function cdt(loops, inner = []) {
   // one vertex per coordinate; the loop edges as index pairs
   const P = [], fixedEdges = [], idOf = new Map();
   for (const L of loops) {
     const ids = L.map((q) => { const k = `${q[0]},${q[1]}`; let i = idOf.get(k); if (i === undefined) { i = P.length; P.push(q); idOf.set(k, i); } return i; });
     ids.forEach((a, i) => { const b = ids[(i + 1) % ids.length]; if (a !== b) fixedEdges.push([a, b]); });
   }
+  for (const q of inner) { const k = `${q[0]},${q[1]}`; if (!idOf.has(k)) { idOf.set(k, P.length); P.push(q); } }
   const n = P.length;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   for (const q of P) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
