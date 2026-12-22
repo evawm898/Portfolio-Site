@@ -11,8 +11,8 @@
 <meta name="theme-color" content="#060707">
 <title>Field Notes — Eva Maskalenko</title>
 <meta name="description" content="Field Notes — technical notes on yarn, textile comfort, durability, and functional fibers from Eva Maskalenko, wearable tech and materials designer.">
-<link rel="icon" href="/favicon.ico" sizes="48x48">
-<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico?v=3" sizes="48x48">
+<link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -37,91 +37,125 @@
 </header>
 
 <main>
-  <section class="notes" id="notes" aria-labelledby="notes-heading">
+  <section class="notes" id="notes" aria-label="Start here">
+    <div class="notes-grid">
+
+      <a class="note-card" href="textile-101.html">
+        <div class="note-card__index">Start here</div>
+        <h3 class="note-card__title">Textile 101</h3>
+        <p class="note-card__desc">Fibers, yarns, and the structures they become.</p>
+        <span class="note-card__cta">Read note &rarr;</span>
+      </a>
+
+    </div>
+  </section>
+
+  <section class="notes" id="fundamentals" aria-labelledby="fundamentals-heading">
     <div class="section-label">
-      <span class="section-label__number">01</span>
-      <h2 id="notes-heading" class="section-label__title">Notes</h2>
+      <h2 id="fundamentals-heading" class="section-label__title">Fundamentals</h2>
     </div>
 
     <div class="notes-grid">
 
-      <a class="note-card" href="yarn-characterization.html">
+      <a class="note-card" href="defining-durability.html">
         <div class="note-card__index">No. 01</div>
-        <h3 class="note-card__title">Yarn Characterization</h3>
-        <p class="note-card__desc">Understanding how fiber, count, twist, ply, structure, and other yarn variables influence textile behavior.</p>
+        <h3 class="note-card__title">Defining Durability</h3>
+        <p class="note-card__desc">How textiles fail and how durability is measured.</p>
         <span class="note-card__cta">Read note &rarr;</span>
       </a>
 
       <a class="note-card" href="quantifying-comfort.html">
         <div class="note-card__index">No. 02</div>
         <h3 class="note-card__title">Quantifying Comfort</h3>
-        <p class="note-card__desc">Exploring how subjective textile comfort can be translated into measurable physical properties.</p>
+        <p class="note-card__desc">How textile comfort is measured.</p>
         <span class="note-card__cta">Read note &rarr;</span>
       </a>
 
-      <a class="note-card" href="defining-durability.html">
+      <a class="note-card" href="yarn-characterization.html">
         <div class="note-card__index">No. 03</div>
-        <h3 class="note-card__title">Defining Durability</h3>
-        <p class="note-card__desc">Looking at the different ways textiles fail, how durability is measured, and what those tests actually tell us.</p>
+        <h3 class="note-card__title">Yarn Characterization</h3>
+        <p class="note-card__desc">How fiber, count, twist, ply, and structure affect a textile.</p>
         <span class="note-card__cta">Read note &rarr;</span>
       </a>
-
 
       <a class="note-card" href="textile-stretch-simulator.html">
-        <div class="note-card__index">No. 05 &middot; Interactive</div>
+        <div class="note-card__index">No. 04 &middot; Interactive</div>
         <h3 class="note-card__title">Textile Stretch Simulator</h3>
-        <p class="note-card__desc">Drag a yarn-level swatch and watch knit loops open or woven threads shift as fabric type, spandex, stitch density and yarn elasticity change.</p>
+        <p class="note-card__desc">Drag a swatch to see knit loops open or woven threads shift.</p>
         <span class="note-card__cta">Open simulator &rarr;</span>
       </a>
 
-      <a class="note-card" href="conductive-trace-resistance.html">
-        <div class="note-card__index">No. 06 &middot; Interactive</div>
-        <h3 class="note-card__title">Conductive Trace Resistance</h3>
-        <p class="note-card__desc">Stretch a printed, laminated or conductive-yarn trace and watch the electrons, the path and the resistance respond in real time.</p>
-        <span class="note-card__cta">Open simulator &rarr;</span>
-      </a>
+    </div>
+  </section>
 
-      <a class="note-card" href="color-change.html">
-        <div class="note-card__index">No. 07 &middot; Interactive</div>
-        <h3 class="note-card__title">Color Change</h3>
-        <p class="note-card__desc">Eight colour-change mechanisms, from thermochromic ink to a chameleon&rsquo;s crystal lattice, animated at the level where the change happens and grouped by principle.</p>
-        <span class="note-card__cta">Open field note &rarr;</span>
-      </a>
+  <section class="notes" id="how-its-made" aria-labelledby="how-its-made-heading">
+    <div class="section-label">
+      <h2 id="how-its-made-heading" class="section-label__title">How it&rsquo;s made</h2>
+    </div>
 
-      <a class="note-card" href="dyeing.html">
-        <div class="note-card__index">No. 08 &middot; Interactive</div>
-        <h3 class="note-card__title">Dyeing</h3>
-        <p class="note-card__desc">Where color enters the fiber-to-fabric chain, pigment versus dye, why each fiber needs its own dye class, and two dyes in one bath &mdash; animated at the level of the fiber.</p>
-        <span class="note-card__cta">Open field note &rarr;</span>
-      </a>
-
-      <div class="note-card note-card--split">
-        <div class="note-card__index">No. 09 &middot; Interactive</div>
-        <h3 class="note-card__title"><a class="note-card__link" href="smart-textiles.html">Smart Textiles</a></h3>
-        <p class="note-card__desc">How conductive yarns are made &mdash; plated, extruded, spun, wrapped, braided &mdash; how they go into woven, knitted and embroidered fabric, and how textile sensors, actuators and connectors work. Every diagram moves.</p>
-        <a class="note-card__sub" href="smart-textiles-atoms.html"><span>Part 00</span> Why Things Conduct &rarr;</a>
-        <span class="note-card__cta">Open field note &rarr;</span>
-      </div>
+    <div class="notes-grid">
 
       <a class="note-card" href="knitting-machines.html">
-        <div class="note-card__index">No. 10 &middot; Interactive</div>
+        <div class="note-card__index">No. 05 &middot; Interactive</div>
         <h3 class="note-card__title">Needle by Needle</h3>
-        <p class="note-card__desc">How 3D knitting machines work, needle by needle: the knit cycle, knit, tuck, miss and transfer, the carrier and the yarn path &mdash; then circular, two-bed and four-bed machines, and a whole garment knit as three tubes at once.</p>
+        <p class="note-card__desc">How 3D knitting machines work: circular, two-bed, and four-bed.</p>
         <span class="note-card__cta">Open field note &rarr;</span>
       </a>
 
       <a class="note-card" href="narrow-webbing.html">
-        <div class="note-card__index">No. 11 &middot; Interactive</div>
+        <div class="note-card__index">No. 06 &middot; Interactive</div>
         <h3 class="note-card__title">Pick by Pick</h3>
-        <p class="note-card__desc">How narrow-fabric needle looms make webbing: the weft needle&rsquo;s hairpin, the latch needle&rsquo;s knitted edge, single weft versus double weft, and tension &mdash; every cycle drawn from above and in side slice.</p>
+        <p class="note-card__desc">How needle looms make narrow webbing.</p>
         <span class="note-card__cta">Open field note &rarr;</span>
       </a>
 
-      <a class="note-card" href="textile-101.html">
-        <div class="note-card__index">Basics</div>
-        <h3 class="note-card__title">Textile 101</h3>
-        <p class="note-card__desc">The foundation for performance materials &mdash; fibers, yarns, and the structures they become. Groundwork for the rest of the field notes.</p>
-        <span class="note-card__cta">Read note &rarr;</span>
+    </div>
+  </section>
+
+  <section class="notes" id="color" aria-labelledby="color-heading">
+    <div class="section-label">
+      <h2 id="color-heading" class="section-label__title">Color</h2>
+    </div>
+
+    <div class="notes-grid">
+
+      <a class="note-card" href="dyeing.html">
+        <div class="note-card__index">No. 07 &middot; Interactive</div>
+        <h3 class="note-card__title">Dyeing</h3>
+        <p class="note-card__desc">Pigment versus dye, and why each fiber needs its own dye class.</p>
+        <span class="note-card__cta">Open field note &rarr;</span>
+      </a>
+
+      <a class="note-card" href="color-change.html">
+        <div class="note-card__index">No. 08 &middot; Interactive</div>
+        <h3 class="note-card__title">Color Change</h3>
+        <p class="note-card__desc">Eight ways materials change color, from thermochromic ink to chameleon skin.</p>
+        <span class="note-card__cta">Open field note &rarr;</span>
+      </a>
+
+    </div>
+  </section>
+
+  <section class="notes" id="e-textiles" aria-labelledby="e-textiles-heading">
+    <div class="section-label">
+      <h2 id="e-textiles-heading" class="section-label__title">E-textiles</h2>
+    </div>
+
+    <div class="notes-grid">
+
+      <div class="note-card note-card--split">
+        <div class="note-card__index">No. 09 &middot; Interactive</div>
+        <h3 class="note-card__title"><a class="note-card__link" href="smart-textiles.html">Smart Textiles</a></h3>
+        <p class="note-card__desc">How conductive yarns and textile sensors, actuators, and connectors are made and how they work.</p>
+        <a class="note-card__sub" href="smart-textiles-atoms.html"><span>Part 00</span> Why Things Conduct &rarr;</a>
+        <span class="note-card__cta">Open field note &rarr;</span>
+      </div>
+
+      <a class="note-card" href="conductive-trace-resistance.html">
+        <div class="note-card__index">No. 10 &middot; Interactive</div>
+        <h3 class="note-card__title">Conductive Trace Resistance</h3>
+        <p class="note-card__desc">How resistance changes as a printed, laminated, or yarn trace stretches.</p>
+        <span class="note-card__cta">Open simulator &rarr;</span>
       </a>
 
     </div>

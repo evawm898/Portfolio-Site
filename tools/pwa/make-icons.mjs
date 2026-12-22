@@ -2,13 +2,19 @@
 /* make-icons.mjs — one-off icon generator. Commit its OUTPUTS, never its dependency.
 
      npm i --no-save --prefix <scratch dir> @resvg/resvg-js@2.6.2
-     NODE_PATH=<scratch dir>/node_modules node tools/pwa/make-icons.mjs
+     NODE_PATH=<scratch dir>/node_modules node tools/pwa/make-icons.mjs tab     from /favicon.svg
+     NODE_PATH=<scratch dir>/node_modules node tools/pwa/make-icons.mjs home    from tools/icon-tile-master.svg
 
-   /favicon.svg is the TAB icon: transparent, edge-to-edge, and it switches colours with prefers-color-scheme (an SVG can;
-   an ICO/PNG cannot). Everything else is RENDERED by resvg from tools/icon-tile-master.svg, the same mark tight on a
-   rounded #060707 tile (viewBox 117.24 square, rx 21.10) — the mark is never redrawn, restyled or recoloured here:
+   TWO SETS, TWO SOURCES (Eva, Dec 21). The tab icons and the home-screen icons are different drawings of the mark, so a
+   run names ONE set and writes only that set's files; with no set named it writes nothing.
 
-     /favicon.ico            16, 32, 48 px, the tile as drawn (PNG entries inside the ICO, transparent corners)
+   tab — /favicon.svg is the browser-tab icon and the source: transparent, edge-to-edge, and it switches colours with
+   prefers-color-scheme (an SVG can; an ICO cannot). This tool never writes it.
+     /favicon.ico            16, 32, 48 px: that mark in its own dark-scheme colours on a rounded #060707 tile, the mark
+                             filling TAB_FILL of the tile (PNG entries inside the ICO, transparent corners)
+
+   home — tools/icon-tile-master.svg is the source: the earlier mark, tight on a rounded #060707 tile (viewBox 117.24
+   square, rx 21.10). It is never redrawn, restyled or recoloured here:
      /icon-192.png           the tile as drawn, RGBA (transparent outside the rounded corners)
      /icon-512.png           the tile as drawn, RGBA
      /apple-touch-icon.png   180 px, the tile flattened onto its own #060707 (RGB, no alpha): iOS draws transparency as
@@ -17,9 +23,10 @@
                              rect) is placed on a larger square canvas so every point of it lies inside the central 80%
                              safe circle (radius 40 of 100), with MASK_MARGIN of room. The scale is measured from the
                              master's own path points (stroke halos included).
-     docs/pwa-icons-preview.png   a sheet of every output, for looking at before committing
 
-   Re-run after any change to tools/icon-tile-master.svg, then run tools/pwa/build-offline-manifest.mjs (the files are listed there). */
+   Either run also redraws docs/pwa-icons-preview.png, a sheet of every icon as it is on disk, for looking at before
+   committing. Browsers keep a tab icon for a long time: after changing the tab set, raise ICON_V in
+   tools/pwa/apply-head.mjs and run it. Then run tools/pwa/build-offline-manifest.mjs (the files are listed there). */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -29,7 +36,12 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 const require = createRequire(import.meta.url);
 const { Resvg } = require('@resvg/resvg-js');
 
+const SET = process.argv[2];
+if (!['tab', 'home'].includes(SET)) { console.error('usage: make-icons.mjs tab | home   (names the one set to write; see the header)'); process.exit(2); }
+
 const GROUND = '#060707';
+const TAB_FILL = 0.85;            // the tab mark's longer side, as a share of the tile
+const TAB_RX = 0.18;              // the tile's corner radius, as a share of its side (the home tile's own proportion)
 const MASK_SAFE_R = 40;           // the maskable safe zone: a circle of 80% diameter about the centre
 const MASK_MARGIN = 1.5;          // room left inside it, in the 100-unit tile
 const master = fs.readFileSync(path.join(REPO, 'tools', 'icon-tile-master.svg'), 'utf8');
@@ -107,28 +119,54 @@ function minimalPng() {
   } };
 }
 
+/* ---------- the tab tile: /favicon.svg's paths in its dark-scheme colours, centred on the tile ---------- */
+function tabTile() {
+  const svg = fs.readFileSync(path.join(REPO, 'favicon.svg'), 'utf8');
+  const dark = /prefers-color-scheme:dark\)\{([^@]*?\})\}/.exec(svg);
+  if (!dark) throw new Error('favicon.svg: no dark-scheme colours');
+  const fill = Object.fromEntries([...dark[1].matchAll(/\.(\w+)\{fill:(#[0-9A-Fa-f]{6})\}/g)].map(m => [m[1], m[2]]));
+  const paths = [...svg.matchAll(/<path class="(\w+)" d="([^"]+)"\/>/g)].map(m => {
+    if (!fill[m[1]]) throw new Error(`favicon.svg: no dark colour for .${m[1]}`);
+    return { fill: fill[m[1]], d: m[2] };
+  });
+  if (!paths.length || paths.length !== (svg.match(/<path\b/g) || []).length) throw new Error('favicon.svg: a path this tool cannot read');
+  const pts = paths.flatMap(p => [...p.d.matchAll(/[ML]([-\d.]+) ([-\d.]+)/g)].map(m => [Number(m[1]), Number(m[2])]));
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const side = Math.max(x1 - x0, y1 - y0) / TAB_FILL, x = (x0 + x1 - side) / 2, y = (y0 + y1 - side) / 2, n = v => v.toFixed(3);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n(x)} ${n(y)} ${n(side)} ${n(side)}">`
+    + `<rect x="${n(x)}" y="${n(y)}" width="${n(side)}" height="${n(side)}" rx="${n(side * TAB_RX)}" fill="${GROUND}"/>`
+    + paths.map(p => `<path fill="${p.fill}" d="${p.d}"/>`).join('') + '</svg>';
+}
+
 /* ---------- outputs ---------- */
 const write = (rel, buf) => { fs.writeFileSync(path.join(REPO, rel), buf); console.log(`${rel.padEnd(28)} ${buf.length} bytes`); };
 
-write('favicon.ico', ico([16, 32, 48].map(size => ({ size, png: render(master, size) }))));
-write('icon-192.png', render(master, 192));
-write('icon-512.png', render(master, 512));
-write('apple-touch-icon.png', flattenToRgb(render(master, 180, GROUND)));
+if (SET === 'tab') {
+  const tile = tabTile();
+  write('favicon.ico', ico([16, 32, 48].map(size => ({ size, png: render(tile, size) }))));
+} else {
+  write('icon-192.png', render(master, 192));
+  write('icon-512.png', render(master, 512));
+  write('apple-touch-icon.png', flattenToRgb(render(master, 180, GROUND)));
 
-const { cx, cy, R } = markExtent();
-const side = R / ((MASK_SAFE_R - MASK_MARGIN) / 100);          // the square canvas whose safe circle just holds the mark
-const maskSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${(cx - side / 2).toFixed(4)} ${(cy - side / 2).toFixed(4)} ${side.toFixed(4)} ${side.toFixed(4)}">`
-  + `<rect x="${(cx - side / 2).toFixed(4)}" y="${(cy - side / 2).toFixed(4)}" width="${side.toFixed(4)}" height="${side.toFixed(4)}" fill="${GROUND}"/>${MARK}</svg>`;
-write('icon-maskable-512.png', flattenToRgb(render(maskSvg, 512, GROUND)));
-console.log(`maskable: the mark's farthest point is ${R.toFixed(2)} units from its centre; the canvas is ${side.toFixed(2)} units, so it reaches ${(100 * R / side).toFixed(1)}% of it (safe zone ${MASK_SAFE_R}%)`);
+  const { cx, cy, R } = markExtent();
+  const side = R / ((MASK_SAFE_R - MASK_MARGIN) / 100);          // the square canvas whose safe circle just holds the mark
+  const maskSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${(cx - side / 2).toFixed(4)} ${(cy - side / 2).toFixed(4)} ${side.toFixed(4)} ${side.toFixed(4)}">`
+    + `<rect x="${(cx - side / 2).toFixed(4)}" y="${(cy - side / 2).toFixed(4)}" width="${side.toFixed(4)}" height="${side.toFixed(4)}" fill="${GROUND}"/>${MARK}</svg>`;
+  write('icon-maskable-512.png', flattenToRgb(render(maskSvg, 512, GROUND)));
+  console.log(`maskable: the mark's farthest point is ${R.toFixed(2)} units from its centre; the canvas is ${side.toFixed(2)} units, so it reaches ${(100 * R / side).toFixed(1)}% of it (safe zone ${MASK_SAFE_R}%)`);
+}
 
-/* ---------- preview sheet ---------- */
+/* ---------- preview sheet: every icon as it is on disk ---------- */
 const uri = rel => 'data:image/png;base64,' + fs.readFileSync(path.join(REPO, rel)).toString('base64');
-const icoPngs = [16, 32, 48].map(s => render(master, s));
+const icoUris = (() => { const b = fs.readFileSync(path.join(REPO, 'favicon.ico'));
+  return Object.fromEntries(Array.from({ length: b.readUInt16LE(4) }, (_, i) => { const e = 6 + 16 * i, off = b.readUInt32LE(e + 12);
+    return [b[e] || 256, 'data:image/png;base64,' + b.subarray(off, off + b.readUInt32LE(e + 8)).toString('base64')]; })); })();
 const cells = [
-  ['favicon.ico 16', 16, 'data:image/png;base64,' + icoPngs[0].toString('base64')],
-  ['favicon.ico 32', 32, 'data:image/png;base64,' + icoPngs[1].toString('base64')],
-  ['favicon.ico 48', 48, 'data:image/png;base64,' + icoPngs[2].toString('base64')],
+  ['favicon.ico 16', 16, icoUris[16]],
+  ['favicon.ico 32', 32, icoUris[32]],
+  ['favicon.ico 48', 48, icoUris[48]],
   ['apple-touch-icon 180', 180, uri('apple-touch-icon.png')],
   ['icon-192', 192, uri('icon-192.png')],
   ['icon-512', 512, uri('icon-512.png')],

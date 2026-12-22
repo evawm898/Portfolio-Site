@@ -15,8 +15,8 @@
       "zh-Hans": "← 札记"
     },
     "page.div1": {
-      "en": "No. 08 / 11",
-      "zh-Hans": "No. 08 / 11"
+      "en": "No. 07 / 10",
+      "zh-Hans": "No. 07 / 10"
     },
     "hero.span1": {
       "en": "Field Notes",
@@ -409,6 +409,10 @@
     "page.a3": {
       "en": "Back to Field Notes",
       "zh-Hans": "返回札记"
+    },
+    "page.a4": {
+      "en": "Next note →",
+      "zh-Hans": "下一篇 →"
     },
     "js:Polymer": {
       "en": "Polymer",

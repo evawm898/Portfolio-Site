@@ -108,6 +108,11 @@ things apart without leaving the system.
     reads — e.g. a laser cutter's red-cut / blue-score in an exported SVG —
     stay what the machine expects.
 
+## Copy
+
+Say what the thing is, then stop. No taglines, no scene-setting, no clever closers. A description is one plain factual
+sentence, and so is alt text.
+
 ## Loading
 
 - Every page links `tokens.css` **first**, before its own stylesheet.

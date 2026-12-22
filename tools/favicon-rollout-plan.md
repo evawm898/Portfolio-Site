@@ -44,3 +44,18 @@ Branch: `claude/beautiful-shannon-cqlpyo`. Base: `main` at `c313643`.
 - Deleted: icons/ (6 files), tools/pwa/monogram-path.py, tools/pwa/monogram.json.
 - Local: verify-pwa 66 ok, verify-offline pass, build-offline-manifest --check ok, i18n --check in sync,
   verify-site-palette PASS, per-page link + head-only diff script 51/51.
+
+## Tab icon replaced (Dec 22)
+
+Eva sent a new tab mark. The tab icons and the home-screen icons are now two sets with two sources:
+
+| Set | Source | Files | Command |
+|---|---|---|---|
+| Tab | `/favicon.svg` (written verbatim from Eva's brief) | `/favicon.ico` (16, 32, 48) | `make-icons.mjs tab` |
+| Home screen | `tools/icon-tile-master.svg` (the earlier mark) | `/icon-192.png`, `/icon-512.png`, `/icon-maskable-512.png`, `/apple-touch-icon.png` | `make-icons.mjs home` |
+
+- `make-icons.mjs` writes only the set it is named, and nothing with no name. Both were run: the four home-screen files came
+  out byte-identical to the ones already committed.
+- `favicon.ico`: the mark in its dark-scheme colours on a rounded `#060707` tile, its longer side 85% of the tile.
+- Both tab links carry `?v=3` (`ICON_V` in `tools/pwa/apply-head.mjs`), because browsers keep a tab icon past its cache
+  headers. The service worker and the offline manifest use the versioned URLs.

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// verify-page.mjs — Field Notes No. 11, "Pick by Pick" (/narrow-webbing.html), in a real browser at
+// verify-page.mjs — Field Notes No. 06, "Pick by Pick" (/narrow-webbing.html), in a real browser at
 // 1280 and 390. Not in CI (no workflow names these files): run it by hand.
 //   NODE_PATH=/opt/node22/lib/node_modules node tools/narrow-webbing-proto/verify-page.mjs
 // Per width:

@@ -1,4 +1,4 @@
-// knitting-machines.js — the drawings and animations of Field Notes No. 10, "Needle by Needle"
+// knitting-machines.js — the drawings and animations of Field Notes No. 05, "Needle by Needle"
 // (/knitting-machines.html): sections 01–05. Sections 06–12 are knitting-machines-families.js, which
 // imports the needle, the player and the drawing helpers from here.
 //
