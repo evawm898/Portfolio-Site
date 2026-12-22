@@ -165,7 +165,7 @@ export function bodyChecks(G, opts = {}) {
   if (run('BP4')) {
     const bad = [];
     const docs = [];
-    { const p = G.defaultParams(); for (const k of ['bodyType', 'bodySize', 'bodyWidth', 'bodyRatios', 'antennaLift']) delete p[k]; Object.assign(p, MAIN_DEFAULT_BODY); docs.push(['default', p]); }
+    { const p = G.defaultParams(); for (const k of ['bodyType', 'bodySize', 'bodyWidth', 'bodyRatios', 'antennaLift', 'finish']) delete p[k]; Object.assign(p, MAIN_DEFAULT_BODY); docs.push(['default', p]); }
     { const p = G.legacyDefaultParams(); for (const k of ['bodyType', 'bodySize', 'bodyWidth', 'bodyRatios', 'antennaLift']) delete p[k]; docs.push(['legacy', p]); }
     for (const [label, p] of docs) {
       const doc = clone({ format: G.DESIGN_FORMAT, version: 7, name: label, params: p });

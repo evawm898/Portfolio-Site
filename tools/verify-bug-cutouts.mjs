@@ -154,5 +154,5 @@ export const CUTOUT_MUTANTS = [
   ['the edges are cut coarsely', 'bug-cutouts.js', 'turn >= CUT_EDGE_TURN * 0.9', 'turn >= 0.5', 'CU3', 'cutouts: default'],
   ['the spot row is laid in the wrong place', 'bug-cutouts.js', 'const inset = gap * 1.02 + spotR', 'const inset = gap * 3.4 + spotR', 'CU4', 'cutouts: default'],
   ['a wing does not know the others', 'bug-geometry.js', 'if (m !== k) room = Math.min(room, toWing(wings[m], x, y) - p.minDiameter);', 'if (m !== k) room = Math.min(room, FAR);', 'CU5', 'cutouts: library #9'],
-  ['the triangulation loses a hole', 'bug-geometry.js', '...plan.cells[0].holes.map((h) =>', '...plan.cells[0].holes.slice(1).map((h) =>', 'CU6', 'cutouts: default'],
+  ['the triangulation loses a hole', 'bug-geometry.js', '...plan.cells.flatMap((c) => c.holes).map((h) =>', '...plan.cells.flatMap((c) => c.holes).slice(1).map((h) =>', 'CU6', 'cutouts: default'],
 ];
