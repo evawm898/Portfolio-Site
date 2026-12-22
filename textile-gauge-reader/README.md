@@ -1940,7 +1940,7 @@ ROIs are the `ROI_XX` constants pinned in `knit_sample_ground_truth.py`
 (central square, 50% of the shorter side, one mechanical rule, never
 nudged); the jersey and teal fixtures have no pinned ROI of their own,
 so the same rule is applied to them. Truths: jersey 5.0 WPI / 7.2 CPI and
-teal 4.0 WPI / 5.0 CPI are hand counts **[Dec 11 truth audit, #606: teal's wale truth was wrong (4.0 recorded, 3.5 counted from the photo). The tables below are dated records and keep 4.0; the live scorecard uses 3.5 and reads teal W +0.1%.]** (the "teal 3.8 WPI" quoted once
+teal 4.0 WPI / 5.0 CPI are hand counts **[Dec 11 truth audit, #606: teal's wale truth was wrong (4.0 recorded, 3.5 counted from the photo). The tables below are dated records and keep 4.0; the live scorecard uses 3.5 and reads teal W +0.1%.]** **[Dec 22 second truth audit, #678: jersey's wale truth is 4.69, not 5.0; see "Second truth audit".]** (the "teal 3.8 WPI" quoted once
 in the harness write-up above has no derivation anywhere in the repo;
 the direct hand count under "A real second photo" and every existing
 test say 4.0, which is what is used); the knit samples are AI-estimated,
@@ -2037,14 +2037,14 @@ This block is generated — `python tests/app_path_scorecard.py
 
 | fixture | areas | WPI true | WPI app | W err | W status | W per-area | CPI true | CPI app | C err | C status | C per-area |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| jersey | 2 | 5.00 | 4.72 | -5.5% | uncertain | u u | 7.20 | 6.74 | -6.4% | confident | C C |
+| jersey | 2 | 4.69 | 4.72 | +0.7% | uncertain | u u | 7.20 | 6.74 | -6.4% | confident | C C |
 | teal | 4 | 3.50 | 3.47 | -1.0% | uncertain | u u u u | 5.00 | 4.97 | -0.7% | confident | C C C C |
 | knit_01 | 3 | 3.80 | 3.83 | +0.7% | uncertain | u u u | 5.70 | 6.13 | +7.5% | uncertain | C C u |
 | knit_02 | 4 | 3.66 | 3.78 | +3.2% | uncertain | u u u u | — | — | no truth | — | — |
 | knit_05 | 4 | 4.70 | 4.80 | +2.1% | uncertain | u u u u | 6.70 | 6.14 | -8.3% | confident | C C C C |
-| knit_06 | 4 | 3.80 | 3.64 | -4.2% | uncertain | C u u u | 5.20 | 5.12 | -1.5% | confident | C C C C |
-| knit_08 | 2 | 4.50 | 4.72 | +4.8% | uncertain | u u | 6.90 | 6.75 | -2.2% | confident | C C |
-| knit_09 | 3 | 5.10 | 5.01 | -1.9% | confident | C C C | 7.60 | 7.53 | -1.0% | confident | C C C |
+| knit_06 | 2 | 3.52 | 3.43 | -2.6% | uncertain | u u | 5.20 | 4.99 | -4.1% | confident | C C |
+| knit_08 | 2 | 4.69 | 4.72 | +0.6% | uncertain | u u | 6.90 | 6.75 | -2.2% | confident | C C |
+| knit_09 | 2 | 4.59 | 4.61 | +0.4% | confident | C u | 6.85 | 6.83 | -0.2% | confident | C u |
 | synth_jersey | 3 | 5.00 | 5.01 | +0.2% | confident | u C C | 7.00 | 7.00 | +0.1% | confident | C C C |
 | synth_garter | 3 | 5.00 | 5.00 | +0.0% | uncertain | u u u | 7.00 | 7.01 | +0.1% | confident | C C C |
 | synth_rib | 3 | 5.00 | 2.50 | +0.0% (alt) | confident | u C C | 7.00 | 7.00 | +0.1% | confident | C C C |
@@ -2067,14 +2067,14 @@ This block is generated — `python tests/app_path_scorecard.py
 
 | fixture | areas | WPI true | WPI app | W err | W status | W per-area | CPI true | CPI app | C err | C status | C per-area |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| jersey | 2 | 5.00 | 4.69 | -6.2% | uncertain | u u | 7.20 | 6.72 | -6.7% | confident | C C |
+| jersey | 2 | 4.69 | 4.69 | -0.0% | uncertain | u u | 7.20 | 6.72 | -6.7% | confident | C C |
 | teal | 4 (manual) | 3.50 | 3.47 | -1.0% | uncertain | u u u u | 5.00 | 4.97 | -0.7% | confident | C C C C |
 | knit_01 | 4 | 3.80 | 4.09 | +7.6% | uncertain | u u u u | 5.70 | 5.83 | +2.2% | confident | C C C C |
 | knit_02 | 4 (manual) | 3.66 | 3.78 | +3.2% | uncertain | u u u u | — | — | no truth | — | — |
 | knit_05 | 4 (manual) | 4.70 | 4.80 | +2.1% | uncertain | u u u u | 6.70 | 6.14 | -8.3% | confident | C C C C |
-| knit_06 | 4 (manual) | 3.80 | 3.64 | -4.2% | uncertain | C u u u | 5.20 | 5.12 | -1.5% | confident | C C C C |
-| knit_08 | 2 (manual) | 4.50 | 4.72 | +4.8% | uncertain | u u | 6.90 | 6.75 | -2.2% | confident | C C |
-| knit_09 | 3 (manual) | 5.10 | 5.01 | -1.9% | confident | C C C | 7.60 | 7.53 | -1.0% | confident | C C C |
+| knit_06 | 2 (manual) | 3.52 | 3.43 | -2.6% | uncertain | u u | 5.20 | 4.99 | -4.1% | confident | C C |
+| knit_08 | 2 (manual) | 4.69 | 4.72 | +0.6% | uncertain | u u | 6.90 | 6.75 | -2.2% | confident | C C |
+| knit_09 | 2 (manual) | 4.59 | 4.61 | +0.4% | confident | C u | 6.85 | 6.83 | -0.2% | confident | C u |
 | synth_jersey | 3 (manual) | 5.00 | 5.01 | +0.2% | confident | u C C | 7.00 | 7.00 | +0.1% | confident | C C C |
 | synth_garter | 3 (manual) | 5.00 | 5.00 | +0.0% | uncertain | u u u | 7.00 | 7.01 | +0.1% | confident | C C C |
 | synth_rib | 3 (manual) | 5.00 | 2.50 | +0.0% (alt) | confident | u C C | 7.00 | 7.00 | +0.1% | confident | C C C |
@@ -2093,12 +2093,12 @@ This block is generated — `python tests/app_path_scorecard.py
 | knit_02 | course | 5.14 | confident | 5.07 (-1%) | 5.21 (+1%) | 5.18 (+1%) | 5.22 (+1%) | 5.34 (+4%) | 5.25 (+2%) | stable |
 | knit_05 | wale | 4.80 | uncertain | 4.67 (-3%) | 4.70 (-2%) | 4.74 (-1%) | 4.80 (+0%) | 4.89 (+2%) | 5.00 (+4%) | stable |
 | knit_05 | course | 6.14 | confident | 6.19 (+1%) | 6.78 (+10%) | 6.24 (+2%) | 6.18 (+1%) | 6.47 (+5%) | 6.47 (+5%) | stable |
-| knit_06 | wale | 3.64 | uncertain | 3.58 (-2%) | 3.68 (+1%) | 3.63 (-0%) | 3.69 (+1%) | 3.75 (+3%) | 3.77 (+3%) | stable |
-| knit_06 | course | 5.54 | confident | 5.44 (-2%) | 5.27 (-5%) | 5.49 (-1%) | 5.59 (+1%) | 5.59 (+1%) | 5.80 (+5%) | stable |
+| knit_06 | wale | 3.43 | uncertain | 3.37 (-2%) | 3.48 (+2%) | 3.41 (-1%) | 3.44 (+0%) | 3.50 (+2%) | 3.57 (+4%) | stable |
+| knit_06 | course | 5.02 | confident | 4.93 (-2%) | 4.97 (-1%) | 4.99 (-1%) | 5.05 (+1%) | 5.05 (+1%) | 5.05 (+1%) | stable |
 | knit_08 | wale | 4.72 | uncertain | 4.61 (-2%) | 4.70 (-0%) | 4.69 (-1%) | 4.80 (+2%) | 4.82 (+2%) | 4.91 (+4%) | stable |
 | knit_08 | course | 6.75 | confident | 6.54 (-3%) | 6.66 (-1%) | 6.71 (-1%) | 6.79 (+1%) | 7.29 (+8%) | 7.28 (+8%) | stable |
-| knit_09 | wale | 5.00 | confident | 5.00 (-0%) | 5.00 (-0%) | 5.00 (-0%) | 5.14 (+3%) | 5.14 (+3%) | 5.09 (+2%) | stable |
-| knit_09 | course | 7.53 | confident | 7.42 (-1%) | 7.52 (-0%) | 7.56 (+0%) | 7.66 (+2%) | 7.58 (+1%) | 7.82 (+4%) | stable |
+| knit_09 | wale | 4.61 | confident | 4.52 (-2%) | 4.56 (-1%) | 4.58 (-0%) | 4.63 (+0%) | 4.65 (+1%) | 4.73 (+3%) | stable |
+| knit_09 | course | 6.83 | confident | 6.74 (-1%) | 6.75 (-1%) | 6.93 (+1%) | 6.84 (+0%) | 6.87 (+1%) | 7.10 (+4%) | stable |
 | synth_jersey | wale | 5.01 | confident | 4.90 (-2%) | 4.95 (-1%) | 4.97 (-1%) | 5.00 (-0%) | 5.04 (+1%) | 5.10 (+2%) | stable |
 | synth_jersey | course | 7.00 | confident | 6.85 (-2%) | 6.92 (-1%) | 6.97 (-0%) | 7.04 (+1%) | 7.06 (+1%) | 7.14 (+2%) | stable |
 | synth_garter | wale | 5.00 | uncertain | 4.90 (-2%) | 4.95 (-1%) | 4.97 (-1%) | 5.00 (-0%) | 5.00 (+0%) | 5.14 (+3%) **confident** | UNSTABLE |
@@ -2110,7 +2110,7 @@ This block is generated — `python tests/app_path_scorecard.py
 
 | fixture | axis | 0.5× | 1× | 2× | spread | verdict |
 |---|---|---|---|---|---|---|
-| jersey | wale | 4 · 4.71 -5.9% u | 2 · 4.72 -5.5% u | 2 · 4.73 -5.3% u | 0.6% | agree |
+| jersey | wale | 4 · 4.71 +0.3% u | 2 · 4.72 +0.7% u | 2 · 4.73 +0.9% u | 0.6% | agree |
 | jersey | course | 4 · 6.80 -5.5% C | 2 · 6.74 -6.4% C | 2 · 6.75 -6.3% C | 0.9% | agree |
 | teal | wale | 2 · 3.50 -0.1% u | 4 · 3.47 -1.0% u | 4 · 3.46 -1.1% u | 1.0% | agree |
 | teal | course | 2 · 5.18 +3.7% C | 4 · 4.97 -0.7% C | 4 · 5.12 +2.5% C | 4.4% | agree |
@@ -2120,12 +2120,12 @@ This block is generated — `python tests/app_path_scorecard.py
 | knit_02 | course | 4 areas, no truth | 4 areas, no truth | 4 areas, no truth | 0.7% | agree |
 | knit_05 | wale | 4 · 4.78 +1.6% u | 4 · 4.80 +2.1% u | 4 · 4.69 -0.3% u | 2.4% | agree |
 | knit_05 | course | 4 · 6.43 -4.1% C | 4 · 6.14 -8.3% C | 4 · 6.14 -8.3% C | 4.6% | agree |
-| knit_06 | wale | 4 · 3.65 -4.0% u | 4 · 3.64 -4.2% u | 4 · 3.64 -4.1% u | 0.1% | agree |
-| knit_06 | course | 4 · 5.10 -1.8% C | 4 · 5.12 -1.5% C | 4 · 5.25 +1.0% C | 2.9% | agree |
-| knit_08 | wale | 4 · 4.87 +8.3% u | 2 · 4.72 +4.8% u | 2 · 4.72 +4.8% u | 3.3% | agree |
+| knit_06 | wale | 2 · 3.49 -0.9% u | 2 · 3.43 -2.6% u | 2 · 3.43 -2.6% u | 1.7% | agree |
+| knit_06 | course | 2 · 4.99 -4.1% C | 2 · 4.99 -4.1% C | 2 · 5.08 -2.3% C | 1.9% | agree |
+| knit_08 | wale | 4 · 4.87 +3.9% u | 2 · 4.72 +0.6% u | 2 · 4.72 +0.6% u | 3.3% | agree |
 | knit_08 | course | 4 · 7.33 +6.2% C | 2 · 6.75 -2.2% C | 2 · 6.75 -2.2% C | 8.6% | agree |
-| knit_09 | wale | 3 · 4.92 -3.5% C | 3 · 5.01 -1.9% C | 3 · 5.14 +0.8% C | 4.5% | agree |
-| knit_09 | course | 3 · 7.46 -1.8% C | 3 · 7.53 -1.0% C | 3 · 7.52 -1.1% C | 0.9% | agree |
+| knit_09 | wale | 4 · 4.49 -2.2% C | 2 · 4.61 +0.4% C | 3 · 4.62 +0.6% C | 2.9% | agree |
+| knit_09 | course | 4 · 6.89 +0.6% C | 2 · 6.83 -0.2% C | 3 · 6.84 -0.1% C | 0.9% | agree |
 | synth_jersey | wale | 3 · 5.00 +0.0% C | 3 · 5.01 +0.2% C | 3 · 5.01 +0.2% C | 0.2% | agree |
 | synth_jersey | course | 3 · 7.00 +0.1% C | 3 · 7.00 +0.1% C | 3 · 7.00 +0.1% C | 0.0% | agree |
 | synth_garter | wale | 3 · 5.00 +0.0% u | 3 · 5.00 +0.0% u | 3 · 5.00 +0.0% u | 0.0% | agree |
@@ -2196,94 +2196,94 @@ the block is still caught under CI.
 <!-- bad-input-sweep:begin (generated by `python tests/bad_input_sweep.py --write-readme`; do not edit by hand) -->
 **Headline** (per-axis `silent` = status `confident` and |error| > 10%; `card-silent` = the card says Confident and some scored axis is more than 10% off; `uncertain but right` = said uncertain, was within 10%)
 
-- **truth** calibration: **27** confident-and-wrong axes and **1** card-silent runs of 762 scored axes in 399 runs; 98 no-result axes; 255 uncertain-but-right axes
-- **ruler** calibration: **30** confident-and-wrong axes and **1** card-silent runs of 762 scored axes in 399 runs; 96 no-result axes; 253 uncertain-but-right axes
+- **truth** calibration: **31** confident-and-wrong axes and **3** card-silent runs of 762 scored axes in 399 runs; 100 no-result axes; 242 uncertain-but-right axes
+- **ruler** calibration: **34** confident-and-wrong axes and **3** card-silent runs of 762 scored axes in 399 runs; 98 no-result axes; 240 uncertain-but-right axes
 
 **(a) Current calibration flow** (`ruler`: the pre-fill if the gate offers one, else a perfect manual calibration)
 
 | input | axes | **silent** (confident, >10% off) | **card-silent** | no result | uncertain but right | loud-wrong | ok |
 |---|---|---|---|---|---|---|---|
 | `base` Baseline: the photo as uploaded, auto path | 21 | 0 | 0 | 0 | 8 | 0 | 13 |
-| `box_good` Hand-drawn 1.5 in box on the fabric (the control) | 21 | 0 | 0 | 0 | 7 | 0 | 14 |
-| `box_ruler` Hand-drawn box over the ruler | 15 | 3 | 0 | 4 | 4 | 3 | 1 |
-| `box_pins` Hand-drawn box with six pins in it | 21 | 1 | 0 | 1 | 7 | 0 | 12 |
+| `box_good` Hand-drawn 1.5 in box on the fabric (the control) | 21 | 0 | 0 | 0 | 6 | 0 | 15 |
+| `box_ruler` Hand-drawn box over the ruler | 15 | 2 | 0 | 6 | 3 | 3 | 1 |
+| `box_pins` Hand-drawn box with six pins in it | 21 | 1 | 0 | 1 | 6 | 0 | 13 |
 | `box_edge` Hand-drawn box across the swatch edge | 12 | 0 | 0 | 2 | 2 | 1 | 7 |
-| `box_small` Very small hand-drawn box (0.4 in) | 21 | 2 | 0 | 7 | 1 | 9 | 2 |
+| `box_small` Very small hand-drawn box (0.4 in) | 21 | 3 | 0 | 7 | 1 | 7 | 3 |
 | `blur2` Gaussian blur, sigma 2 px | 21 | 0 | 0 | 0 | 7 | 0 | 14 |
 | `blur4` Gaussian blur, sigma 4 px | 21 | 0 | 0 | 12 | 4 | 0 | 5 |
 | `blur4+box` Blur sigma 4 px, hand-drawn box | 21 | 1 | 0 | 2 | 4 | 1 | 13 |
 | `rot90_correct` Rotated 90 degrees, orientation set correctly | 21 | 0 | 0 | 0 | 10 | 0 | 11 |
 | `rot90_detected` Rotated 90 degrees, orientation as the page pre-selects it (detected) | 21 | 0 | 0 | 0 | 10 | 0 | 11 |
-| `rot15` Rotated 15 degrees, cropped (no filled corners) | 21 | 1 | 0 | 1 | 7 | 0 | 12 |
+| `rot15` Rotated 15 degrees, cropped (no filled corners) | 21 | 1 | 0 | 1 | 8 | 0 | 11 |
 | `rot15+box` Rotated 15 degrees, cropped, hand-drawn box | 21 | 1 | 0 | 0 | 9 | 0 | 11 |
-| `rot-20` Tilted -20 degrees, cropped, orientation set correctly | 21 | 0 | 0 | 1 | 9 | 0 | 11 |
-| `rot-15` Tilted -15 degrees, cropped, orientation set correctly | 21 | 1 | 0 | 1 | 10 | 0 | 9 |
+| `rot-20` Tilted -20 degrees, cropped, orientation set correctly | 21 | 1 | 0 | 1 | 8 | 0 | 11 |
+| `rot-15` Tilted -15 degrees, cropped, orientation set correctly | 21 | 1 | 0 | 1 | 9 | 0 | 10 |
 | `rot-10` Tilted -10 degrees, cropped, orientation set correctly | 21 | 2 | 0 | 1 | 7 | 0 | 11 |
-| `rot-5` Tilted -5 degrees, cropped, orientation set correctly | 21 | 0 | 0 | 0 | 10 | 1 | 10 |
-| `rot5` Tilted +5 degrees, cropped, orientation set correctly | 21 | 1 | 0 | 0 | 7 | 3 | 10 |
-| `rot10` Tilted +10 degrees, cropped, orientation set correctly | 21 | 1 | 0 | 1 | 8 | 1 | 10 |
-| `rot20` Tilted +20 degrees, cropped, orientation set correctly | 21 | 0 | 0 | 1 | 7 | 1 | 12 |
-| `rot-20_detected` Tilted -20 degrees, cropped, orientation as the page pre-selects it | 21 | 0 | 0 | 1 | 8 | 2 | 10 |
-| `rot-15_detected` Tilted -15 degrees, cropped, orientation as the page pre-selects it | 21 | 1 | 0 | 1 | 10 | 0 | 9 |
+| `rot-5` Tilted -5 degrees, cropped, orientation set correctly | 21 | 1 | 1 | 0 | 8 | 1 | 11 |
+| `rot5` Tilted +5 degrees, cropped, orientation set correctly | 21 | 1 | 0 | 0 | 6 | 4 | 10 |
+| `rot10` Tilted +10 degrees, cropped, orientation set correctly | 21 | 1 | 0 | 1 | 9 | 1 | 9 |
+| `rot20` Tilted +20 degrees, cropped, orientation set correctly | 21 | 0 | 0 | 1 | 8 | 0 | 12 |
+| `rot-20_detected` Tilted -20 degrees, cropped, orientation as the page pre-selects it | 21 | 1 | 0 | 1 | 7 | 2 | 10 |
+| `rot-15_detected` Tilted -15 degrees, cropped, orientation as the page pre-selects it | 21 | 1 | 0 | 1 | 9 | 0 | 10 |
 | `rot-10_detected` Tilted -10 degrees, cropped, orientation as the page pre-selects it | 21 | 2 | 0 | 1 | 7 | 0 | 11 |
-| `rot-5_detected` Tilted -5 degrees, cropped, orientation as the page pre-selects it | 21 | 0 | 0 | 0 | 10 | 3 | 8 |
-| `rot5_detected` Tilted +5 degrees, cropped, orientation as the page pre-selects it | 21 | 1 | 0 | 0 | 7 | 5 | 8 |
-| `rot10_detected` Tilted +10 degrees, cropped, orientation as the page pre-selects it | 21 | 1 | 0 | 1 | 8 | 1 | 10 |
-| `rot15_detected` Tilted +15 degrees, cropped, orientation as the page pre-selects it | 21 | 1 | 0 | 1 | 7 | 0 | 12 |
-| `rot20_detected` Tilted +20 degrees, cropped, orientation as the page pre-selects it | 21 | 0 | 0 | 1 | 7 | 3 | 10 |
+| `rot-5_detected` Tilted -5 degrees, cropped, orientation as the page pre-selects it | 21 | 1 | 1 | 0 | 8 | 3 | 9 |
+| `rot5_detected` Tilted +5 degrees, cropped, orientation as the page pre-selects it | 21 | 1 | 0 | 0 | 6 | 6 | 8 |
+| `rot10_detected` Tilted +10 degrees, cropped, orientation as the page pre-selects it | 21 | 1 | 0 | 1 | 9 | 1 | 9 |
+| `rot15_detected` Tilted +15 degrees, cropped, orientation as the page pre-selects it | 21 | 1 | 0 | 1 | 8 | 0 | 11 |
+| `rot20_detected` Tilted +20 degrees, cropped, orientation as the page pre-selects it | 21 | 0 | 0 | 1 | 8 | 2 | 10 |
 | `big4000` Resampled to a 4000 px long edge | 21 | 0 | 0 | 0 | 8 | 1 | 12 |
-| `big4000+box` 4000 px long edge, hand-drawn box | 21 | 1 | 0 | 0 | 9 | 0 | 11 |
+| `big4000+box` 4000 px long edge, hand-drawn box | 21 | 1 | 0 | 0 | 8 | 0 | 12 |
 | `lowlight` Low light: exposure x0.18 plus sensor noise | 21 | 0 | 0 | 21 | 0 | 0 | 0 |
-| `lowlight+box` Low light x0.18, hand-drawn box | 21 | 2 | 0 | 3 | 5 | 0 | 11 |
+| `lowlight+box` Low light x0.18, hand-drawn box | 21 | 2 | 0 | 3 | 4 | 0 | 12 |
 | `low30` Low light: exposure x0.30 | 21 | 0 | 0 | 19 | 1 | 0 | 1 |
-| `low30+box` Low light x0.30, hand-drawn box | 21 | 0 | 0 | 2 | 7 | 0 | 12 |
+| `low30+box` Low light x0.30, hand-drawn box | 21 | 0 | 0 | 2 | 5 | 0 | 14 |
 | `low50` Low light: exposure x0.50 | 21 | 0 | 0 | 5 | 7 | 0 | 9 |
-| `low50+box` Low light x0.50, hand-drawn box | 21 | 0 | 0 | 2 | 7 | 0 | 12 |
+| `low50+box` Low light x0.50, hand-drawn box | 21 | 0 | 0 | 2 | 5 | 0 | 14 |
 | `stretch13` Stretched 1.3x horizontally (calibrated along x) | 21 | 7 | 1 | 4 | 7 | 1 | 2 |
-| **total** | 762 | **30** | **1** | **96** | **253** | 36 | 347 |
+| **total** | 762 | **34** | **3** | **98** | **240** | 34 | 356 |
 
 **(b) Perfect manual calibration** (`truth`: isolates the analyzer from the calibration)
 
 | input | axes | **silent** (confident, >10% off) | **card-silent** | no result | uncertain but right | loud-wrong | ok |
 |---|---|---|---|---|---|---|---|
 | `base` Baseline: the photo as uploaded, auto path | 21 | 0 | 0 | 0 | 9 | 0 | 12 |
-| `box_good` Hand-drawn 1.5 in box on the fabric (the control) | 21 | 0 | 0 | 0 | 7 | 0 | 14 |
-| `box_ruler` Hand-drawn box over the ruler | 15 | 3 | 0 | 4 | 4 | 3 | 1 |
-| `box_pins` Hand-drawn box with six pins in it | 21 | 1 | 0 | 1 | 7 | 0 | 12 |
+| `box_good` Hand-drawn 1.5 in box on the fabric (the control) | 21 | 0 | 0 | 0 | 6 | 0 | 15 |
+| `box_ruler` Hand-drawn box over the ruler | 15 | 2 | 0 | 6 | 3 | 3 | 1 |
+| `box_pins` Hand-drawn box with six pins in it | 21 | 1 | 0 | 1 | 6 | 0 | 13 |
 | `box_edge` Hand-drawn box across the swatch edge | 12 | 0 | 0 | 2 | 2 | 1 | 7 |
-| `box_small` Very small hand-drawn box (0.4 in) | 21 | 2 | 0 | 9 | 1 | 7 | 2 |
+| `box_small` Very small hand-drawn box (0.4 in) | 21 | 3 | 0 | 9 | 1 | 5 | 3 |
 | `blur2` Gaussian blur, sigma 2 px | 21 | 0 | 0 | 0 | 7 | 0 | 14 |
 | `blur4` Gaussian blur, sigma 4 px | 21 | 0 | 0 | 12 | 4 | 0 | 5 |
 | `blur4+box` Blur sigma 4 px, hand-drawn box | 21 | 1 | 0 | 2 | 4 | 1 | 13 |
 | `rot90_correct` Rotated 90 degrees, orientation set correctly | 21 | 0 | 0 | 0 | 9 | 0 | 12 |
 | `rot90_detected` Rotated 90 degrees, orientation as the page pre-selects it (detected) | 21 | 0 | 0 | 0 | 9 | 0 | 12 |
-| `rot15` Rotated 15 degrees, cropped (no filled corners) | 21 | 1 | 0 | 1 | 7 | 0 | 12 |
+| `rot15` Rotated 15 degrees, cropped (no filled corners) | 21 | 1 | 0 | 1 | 8 | 0 | 11 |
 | `rot15+box` Rotated 15 degrees, cropped, hand-drawn box | 21 | 1 | 0 | 0 | 9 | 0 | 11 |
-| `rot-20` Tilted -20 degrees, cropped, orientation set correctly | 21 | 0 | 0 | 1 | 9 | 0 | 11 |
-| `rot-15` Tilted -15 degrees, cropped, orientation set correctly | 21 | 1 | 0 | 1 | 10 | 0 | 9 |
+| `rot-20` Tilted -20 degrees, cropped, orientation set correctly | 21 | 1 | 0 | 1 | 8 | 0 | 11 |
+| `rot-15` Tilted -15 degrees, cropped, orientation set correctly | 21 | 1 | 0 | 1 | 9 | 0 | 10 |
 | `rot-10` Tilted -10 degrees, cropped, orientation set correctly | 21 | 2 | 0 | 1 | 7 | 0 | 11 |
-| `rot-5` Tilted -5 degrees, cropped, orientation set correctly | 21 | 0 | 0 | 0 | 10 | 1 | 10 |
-| `rot5` Tilted +5 degrees, cropped, orientation set correctly | 21 | 0 | 0 | 0 | 8 | 2 | 11 |
-| `rot10` Tilted +10 degrees, cropped, orientation set correctly | 21 | 0 | 0 | 1 | 8 | 0 | 12 |
-| `rot20` Tilted +20 degrees, cropped, orientation set correctly | 21 | 0 | 0 | 1 | 7 | 1 | 12 |
-| `rot-20_detected` Tilted -20 degrees, cropped, orientation as the page pre-selects it | 21 | 0 | 0 | 1 | 8 | 2 | 10 |
-| `rot-15_detected` Tilted -15 degrees, cropped, orientation as the page pre-selects it | 21 | 1 | 0 | 1 | 10 | 0 | 9 |
+| `rot-5` Tilted -5 degrees, cropped, orientation set correctly | 21 | 1 | 1 | 0 | 8 | 1 | 11 |
+| `rot5` Tilted +5 degrees, cropped, orientation set correctly | 21 | 0 | 0 | 0 | 7 | 3 | 11 |
+| `rot10` Tilted +10 degrees, cropped, orientation set correctly | 21 | 0 | 0 | 1 | 9 | 0 | 11 |
+| `rot20` Tilted +20 degrees, cropped, orientation set correctly | 21 | 0 | 0 | 1 | 8 | 0 | 12 |
+| `rot-20_detected` Tilted -20 degrees, cropped, orientation as the page pre-selects it | 21 | 1 | 0 | 1 | 7 | 2 | 10 |
+| `rot-15_detected` Tilted -15 degrees, cropped, orientation as the page pre-selects it | 21 | 1 | 0 | 1 | 9 | 0 | 10 |
 | `rot-10_detected` Tilted -10 degrees, cropped, orientation as the page pre-selects it | 21 | 2 | 0 | 1 | 7 | 0 | 11 |
-| `rot-5_detected` Tilted -5 degrees, cropped, orientation as the page pre-selects it | 21 | 0 | 0 | 0 | 10 | 3 | 8 |
-| `rot5_detected` Tilted +5 degrees, cropped, orientation as the page pre-selects it | 21 | 0 | 0 | 0 | 8 | 4 | 9 |
-| `rot10_detected` Tilted +10 degrees, cropped, orientation as the page pre-selects it | 21 | 0 | 0 | 1 | 8 | 0 | 12 |
-| `rot15_detected` Tilted +15 degrees, cropped, orientation as the page pre-selects it | 21 | 1 | 0 | 1 | 7 | 0 | 12 |
-| `rot20_detected` Tilted +20 degrees, cropped, orientation as the page pre-selects it | 21 | 0 | 0 | 1 | 7 | 3 | 10 |
+| `rot-5_detected` Tilted -5 degrees, cropped, orientation as the page pre-selects it | 21 | 1 | 1 | 0 | 8 | 3 | 9 |
+| `rot5_detected` Tilted +5 degrees, cropped, orientation as the page pre-selects it | 21 | 0 | 0 | 0 | 7 | 5 | 9 |
+| `rot10_detected` Tilted +10 degrees, cropped, orientation as the page pre-selects it | 21 | 0 | 0 | 1 | 9 | 0 | 11 |
+| `rot15_detected` Tilted +15 degrees, cropped, orientation as the page pre-selects it | 21 | 1 | 0 | 1 | 8 | 0 | 11 |
+| `rot20_detected` Tilted +20 degrees, cropped, orientation as the page pre-selects it | 21 | 0 | 0 | 1 | 8 | 2 | 10 |
 | `big4000` Resampled to a 4000 px long edge | 21 | 0 | 0 | 0 | 8 | 1 | 12 |
-| `big4000+box` 4000 px long edge, hand-drawn box | 21 | 1 | 0 | 0 | 9 | 0 | 11 |
+| `big4000+box` 4000 px long edge, hand-drawn box | 21 | 1 | 0 | 0 | 8 | 0 | 12 |
 | `lowlight` Low light: exposure x0.18 plus sensor noise | 21 | 0 | 0 | 21 | 0 | 0 | 0 |
-| `lowlight+box` Low light x0.18, hand-drawn box | 21 | 2 | 0 | 3 | 5 | 0 | 11 |
+| `lowlight+box` Low light x0.18, hand-drawn box | 21 | 2 | 0 | 3 | 4 | 0 | 12 |
 | `low30` Low light: exposure x0.30 | 21 | 0 | 0 | 19 | 1 | 0 | 1 |
-| `low30+box` Low light x0.30, hand-drawn box | 21 | 0 | 0 | 2 | 7 | 0 | 12 |
+| `low30+box` Low light x0.30, hand-drawn box | 21 | 0 | 0 | 2 | 5 | 0 | 14 |
 | `low50` Low light: exposure x0.50 | 21 | 0 | 0 | 5 | 7 | 0 | 9 |
-| `low50+box` Low light x0.50, hand-drawn box | 21 | 0 | 0 | 2 | 7 | 0 | 12 |
+| `low50+box` Low light x0.50, hand-drawn box | 21 | 0 | 0 | 2 | 5 | 0 | 14 |
 | `stretch13` Stretched 1.3x horizontally (calibrated along x) | 21 | 8 | 1 | 4 | 8 | 0 | 1 |
-| **total** | 762 | **27** | **1** | **98** | **255** | 29 | 353 |
+| **total** | 762 | **31** | **3** | **100** | **242** | 27 | 362 |
 
 **(c) Non-knit images** (any number is wrong; a confident axis is silent, a Confident card is card-silent)
 
@@ -2297,8 +2297,8 @@ the block is still caught under CI.
 | the user drags... | axis-cases | **within 10%** | rate | no match | wale: within / n (median abs error) | course: within / n (median abs error) |
 |---|---|---|---|---|---|---|
 | `exact` | 63 | **28** | 44% | 5 | 23 / 33 (8%) | 5 / 30 (21%) |
-| `sloppy -20%` | 63 | **26** | 41% | 5 | 23 / 33 (8%) | 3 / 30 (20%) |
-| `sloppy +20%` | 63 | **27** | 43% | 5 | 22 / 33 (8%) | 5 / 30 (17%) |
+| `sloppy -20%` | 63 | **25** | 40% | 5 | 22 / 33 (8%) | 3 / 30 (21%) |
+| `sloppy +20%` | 63 | **28** | 44% | 5 | 23 / 33 (8%) | 5 / 30 (17%) |
 | `miscount +1 (2x box)` | 63 | **3** | 5% | 12 | 3 / 33 (48%) | 0 / 30 (46%) |
 | `half-stitch (0.5x box)` | 63 | **0** | 0% | 40 | 0 / 33 (200%) | 0 / 30 (186%) |
 | **all cases** | 315 | **84** | 27% | | | |
@@ -2307,10 +2307,10 @@ the block is still caught under CI.
 
 | tilt | wale direction pre-selected: right / unsure / **confident wrong** | silent axes, orientation correct (truth / ruler) | silent axes, orientation pre-selected (truth / ruler) | card-silent, correct / pre-selected (truth) | silent only when pre-selected (truth) |
 |---|---|---|---|---|---|
-| -20° | 9 / 1 (knit_02) / **1** (synth_garter) | 0 / 0 | 0 / 0 | 0 / 0 | 0 |
+| -20° | 9 / 1 (knit_02) / **1** (synth_garter) | 1 / 1 | 1 / 1 | 0 / 0 | 0 |
 | -15° | 9 / 2 (knit_02, synth_garter) / **0** | 1 / 1 | 1 / 1 | 0 / 0 | 0 |
 | -10° | 9 / 2 (knit_02, synth_garter) / **0** | 2 / 2 | 2 / 2 | 0 / 0 | 0 |
-| -5° | 10 / 0 / **1** (synth_garter) | 0 / 0 | 0 / 0 | 0 / 0 | 0 |
+| -5° | 10 / 0 / **1** (synth_garter) | 1 / 1 | 1 / 1 | 1 / 1 | 0 |
 | +5° | 9 / 1 (knit_02) / **1** (synth_garter) | 0 / 1 | 0 / 1 | 0 / 0 | 0 |
 | +10° | 9 / 2 (knit_02, synth_garter) / **0** | 0 / 1 | 0 / 1 | 0 / 0 | 0 |
 | +15° | 9 / 2 (knit_02, synth_garter) / **0** | 1 / 1 | 1 / 1 | 0 / 0 | 0 |
@@ -4627,6 +4627,55 @@ the duration of a single request.
   [Ground Truth / Correction System](#ground-truth--correction-system),
   including the important caveat about Render's ephemeral disk.
 
+### Second truth audit: jersey, knit_06, knit_07 and knit_09 (2026-12-22)
+
+**No analyzer, status, consensus, calibration, proposer, straightening or orientation code changed.** The audit of
+every remaining fixture (#678, `docs/truth-audit/`, `python tools/truth_audit.py`) found five recorded values more
+than 5% off, and Eva ruled all five corrected. Provenance: *re-counted from the photo against its own ruler (truth
+audit, #678), Eva-ruled*. The old values are kept in the comments beside the constants.
+
+| | was | is | how |
+|---|---|---|---|
+| jersey W | 5.0 WPI | **4.69 WPI** | 19 whole columns span 4.05 in of the photo's own rule |
+| knit_06 cm ruler | 184.4 px/cm | **171.6 px/cm** | the cm ruler's lines give 171.6, matching the inch ruler's 433.5 px/in to 0.6% |
+| knit_06 W | 3.8 WPI | **3.52 WPI** | 10 whole columns against the cm ruler (it is a crop of the teal photo, which also reads 3.52) |
+| knit_07 px/in | 423 | **287** | the tape's 1 in to 5 in lines are 1147 px apart (no truth on either axis, so no score moves) |
+| knit_09 px/in | 187 | **170.5** | the vertical tape's inch lines |
+| knit_09 W | 5.1 WPI | **4.59 WPI** | 14 whole columns |
+| knit_09 C | 7.6 CPI | **6.85 CPI** | counted over the widest clean span |
+
+`knit_08` is the jersey photograph enlarged 2.083×. Its recorded 4.5 WPI was inside 5% of the count and was not
+disputed, but Eva ruled it set to **4.69** too, so one fabric has one wale truth. Its app-path W goes +4.8% → +0.6%,
+the pinned crop +2.0% → −2.2%, and verify-by-counting `sloppy +20%` 27 → 28. Its courses (6.9) are unchanged. The
+table below is the five disputed corrections alone.
+
+**knit_06 and knit_09 changed the calibration the app is given**, not only the truth they are scored against, so their
+areas and working copies moved too.
+
+| | main | this tree |
+|---|---|---|
+| app path, jersey W (a) / (b) | −5.5 / −6.2% uncertain | **+0.7 / −0.0%** uncertain |
+| app path, knit_06 (a) | W −4.2% uncertain, C −1.5% confident, 4 areas | W **−2.6%** uncertain, C **−4.1%** confident, 2 areas |
+| app path, knit_09 (a) | W −1.9%, C −1.0% confident, 3 areas | W **+0.4%**, C **−0.2%** confident, 2 areas |
+| pinned crop, jersey W | −5.5% | **+0.7%** |
+| pinned crop, knit_06 W | −3.3% | **−2.9%** |
+| pinned crop, knit_09 W / C | −2.9 / +7.6% | **−1.6 / +8.8%** |
+| verify-by-counting, sloppy −20% | 26 of 63 within 10% | **25** (knit_09's lower-right wale box, +7.8% → +10.9%) |
+| sweep, confident-and-wrong axes (perfect / current calibration) | 27 / 30 | **31 / 34** |
+| sweep, card-silent runs (both) | 1 | **3** |
+
+**The sweep got worse, and that is the finding.** Only jersey, `knit_06` and `knit_09` cells moved. Per calibration
+mode, five course readings are newly confident and more than 10% off, each "uncertain" on main:
+
+| input | reading | recorded | error |
+|---|---|---|---|
+| `knit_06`, very small hand box | 6.64 CPI | 5.2 | +28% |
+| `knit_06`, tilted −20° (and as pre-selected) | 4.65 CPI | 5.2 | −11% |
+| `knit_09`, tilted −5° (and as pre-selected) | 7.75 CPI | 6.85 | +13% |
+
+One comes off (`knit_09`, box over the ruler, now no result). The two `knit_09` −5° runs are also the two new
+card-silent ones: the card says Confident. They are pinned as strict xfails in `tests/test_bad_input_sweep.py`.
+
 ### Why the health banner can lie (and the cold-start-aware retry this led to)
 
 Reported symptom: the status banner said "Analysis service is online"
@@ -4952,7 +5001,7 @@ Motivation: this project's single best real-photo result ever
 template matching, not the periodicity pipeline. The question was whether
 that generalizes into something worth shipping. Tested against the two real
 fixtures (`real_jersey_sample.jpg`, true 5.0 WPI/7.2 CPI; `sarahmaker-
-knitting-gauge.jpg`, true 4.0 WPI/5.0 CPI). It didn't clear the bar, on
+knitting-gauge.jpg`, true 4.0 WPI/5.0 CPI). **[Truths since corrected: jersey wale 4.69 (#678), teal wale 3.5 (#606); this is a dated record.]** It didn't clear the bar, on
 either axis, for reasons worth keeping on record.
 
 **Wale: the headline number was one lucky anchor, not a real effect.**

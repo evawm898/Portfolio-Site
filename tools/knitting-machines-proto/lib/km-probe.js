@@ -1,0 +1,678 @@
+// km-probe.js — runs inside the page (check-geometry.mjs and check-logic.mjs add it with addScriptTag).
+//
+// It is handed every 3D view as the page is about to draw it (PROBE.view in knitting-machines-3d.js) and
+// measures the very meshes that would be drawn: each yarn by the centreline its tube was swept along, each
+// piece of steel by its own triangles. Nothing here imports the module's own clearances (SC, YC, BED_C, its
+// sdNeedle): an error in those would otherwise hide itself.
+//
+// Units: the scene's (mm in the needle views).
+(() => {
+  const K = (window.__kmp = {});
+  // ---------------------------------------------------------------------------------------------
+  // solids: a geometry's triangles, split into connected closed (or open) shells, each with a box tree
+  // ---------------------------------------------------------------------------------------------
+  const SOLIDS = new WeakMap();
+  const LEAF = 6;
+  function buildTree(T) {
+    const n = T.length / 9, idx = new Uint32Array(n), cen = new Float32Array(n * 3), box = new Float32Array(n * 6);
+    for (let i = 0; i < n; i++) {
+      idx[i] = i;
+      for (let a = 0; a < 3; a++) {
+        const p = T[i * 9 + a], q = T[i * 9 + 3 + a], r = T[i * 9 + 6 + a];
+        box[i * 6 + a] = Math.min(p, q, r); box[i * 6 + 3 + a] = Math.max(p, q, r); cen[i * 3 + a] = (p + q + r) / 3;
+      }
+    }
+    const nodes = [];   // [minx,miny,minz,maxx,maxy,maxz, left | -1-start, right | count]
+    const make = (s, e) => {
+      const b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9], c = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
+      for (let i = s; i < e; i++) { const k = idx[i]; for (let a = 0; a < 3; a++) { b[a] = Math.min(b[a], box[k * 6 + a]); b[a + 3] = Math.max(b[a + 3], box[k * 6 + 3 + a]); c[a] = Math.min(c[a], cen[k * 3 + a]); c[a + 3] = Math.max(c[a + 3], cen[k * 3 + a]); } }
+      const me = nodes.length; nodes.push(null);
+      if (e - s <= LEAF) { nodes[me] = [...b, -1 - s, e - s]; return me; }
+      let ax = 0; for (let a = 1; a < 3; a++) if (c[a + 3] - c[a] > c[ax + 3] - c[ax]) ax = a;
+      const sub = Array.from(idx.subarray(s, e)).sort((p, q) => cen[p * 3 + ax] - cen[q * 3 + ax]); idx.set(sub, s);
+      const m = (s + e) >> 1, l = make(s, m), r = make(m, e);
+      nodes[me] = [...b, l, r]; return me;
+    };
+    make(0, n);
+    const N = new Float64Array(nodes.length * 8); nodes.forEach((d, i) => N.set(d, i * 8));
+    const S = new Float32Array(T.length); for (let i = 0; i < n; i++) S.set(T.subarray(idx[i] * 9, idx[i] * 9 + 9), i * 9);
+    return { N, T: S, n };
+  }
+  function solidsOf(geo) {
+    let r = SOLIDS.get(geo); if (r) return r;
+    const pos = geo.attributes.position, ix = geo.index, nt = (ix ? ix.count : pos.count) / 3;
+    const T = new Float32Array(nt * 9);
+    for (let i = 0; i < nt * 3; i++) { const k = ix ? ix.getX(i) : i; T[i * 3] = pos.getX(k); T[i * 3 + 1] = pos.getY(k); T[i * 3 + 2] = pos.getZ(k); }
+    // weld by position, union the triangles that share a vertex, count each edge
+    const vid = new Map(), id = new Int32Array(nt * 3), par = [];
+    const find = a => { while (par[a] !== a) { par[a] = par[par[a]]; a = par[a]; } return a; };
+    for (let i = 0; i < nt * 3; i++) { const key = `${Math.round(T[i * 3] * 5e3)},${Math.round(T[i * 3 + 1] * 5e3)},${Math.round(T[i * 3 + 2] * 5e3)}`; let v = vid.get(key); if (v === undefined) { v = par.length; vid.set(key, v); par.push(v); } id[i] = v; }
+    for (let i = 0; i < nt; i++) { const a = find(id[i * 3]), b = find(id[i * 3 + 1]); par[a] = b; const c = find(id[i * 3 + 2]); par[find(b)] = c; }
+    const groups = new Map();
+    for (let i = 0; i < nt; i++) { const g = find(id[i * 3]); let l = groups.get(g); if (!l) groups.set(g, l = []); l.push(i); }
+    r = [];
+    for (const l of groups.values()) {
+      const E = new Map(); let ok = 0;
+      const t = [];
+      for (const i of l) {
+        const v = [id[i * 3], id[i * 3 + 1], id[i * 3 + 2]];
+        if (v[0] === v[1] || v[1] === v[2] || v[0] === v[2]) continue;
+        t.push(i);
+        for (let e = 0; e < 3; e++) { const a = v[e], b = v[(e + 1) % 3], key = a < b ? a + '_' + b : b + '_' + a; E.set(key, (E.get(key) || 0) + 1); }
+      }
+      for (const c of E.values()) if (c !== 2) ok++;
+      const S = new Float32Array(t.length * 9); t.forEach((i, k) => S.set(T.subarray(i * 9, i * 9 + 9), k * 9));
+      if (!t.length) continue;
+      const tree = buildTree(S);
+      r.push({ closed: ok === 0, tree, box: Array.from(tree.N.subarray(0, 6)) });
+    }
+    SOLIDS.set(geo, r);
+    return r;
+  }
+  // squared distance from p to triangle (Ericson)
+  const triD2 = (T, o, px, py, pz) => {
+    const ax = T[o], ay = T[o + 1], az = T[o + 2], abx = T[o + 3] - ax, aby = T[o + 4] - ay, abz = T[o + 5] - az, acx = T[o + 6] - ax, acy = T[o + 7] - ay, acz = T[o + 8] - az;
+    const apx = px - ax, apy = py - ay, apz = pz - az;
+    const d1 = abx * apx + aby * apy + abz * apz, d2 = acx * apx + acy * apy + acz * apz;
+    let qx, qy, qz;
+    if (d1 <= 0 && d2 <= 0) { qx = 0; qy = 0; qz = 0; }
+    else {
+      const bpx = apx - abx, bpy = apy - aby, bpz = apz - abz, d3 = abx * bpx + aby * bpy + abz * bpz, d4 = acx * bpx + acy * bpy + acz * bpz;
+      if (d3 >= 0 && d4 <= d3) { qx = abx; qy = aby; qz = abz; }
+      else {
+        const vc = d1 * d4 - d3 * d2;
+        if (vc <= 0 && d1 >= 0 && d3 <= 0) { const v = d1 / (d1 - d3); qx = abx * v; qy = aby * v; qz = abz * v; }
+        else {
+          const cpx = apx - acx, cpy = apy - acy, cpz = apz - acz, d5 = abx * cpx + aby * cpy + abz * cpz, d6 = acx * cpx + acy * cpy + acz * cpz;
+          if (d6 >= 0 && d5 <= d6) { qx = acx; qy = acy; qz = acz; }
+          else {
+            const vb = d5 * d2 - d1 * d6;
+            if (vb <= 0 && d2 >= 0 && d6 <= 0) { const w = d2 / (d2 - d6); qx = acx * w; qy = acy * w; qz = acz * w; }
+            else {
+              const va = d3 * d6 - d5 * d4;
+              if (va <= 0 && d4 - d3 >= 0 && d5 - d6 >= 0) { const w = (d4 - d3) / ((d4 - d3) + (d5 - d6)); qx = abx + w * (acx - abx); qy = aby + w * (acy - aby); qz = abz + w * (acz - abz); }
+              else { const den = 1 / (va + vb + vc), v = vb * den, w = vc * den; qx = abx * v + acx * w; qy = aby * v + acy * w; qz = abz * v + acz * w; }
+            }
+          }
+        }
+      }
+    }
+    const x = apx - qx, y = apy - qy, z = apz - qz; return x * x + y * y + z * z;
+  };
+  const STK = new Int32Array(256);
+  // nearest distance from p to the shell, no further than lim (else lim)
+  function near(tree, px, py, pz, lim) {
+    const { N, T } = tree; let best = lim * lim, sp = 0; STK[sp++] = 0;
+    while (sp) {
+      const o = STK[--sp] * 8;
+      const dx = Math.max(N[o] - px, 0, px - N[o + 3]), dy = Math.max(N[o + 1] - py, 0, py - N[o + 4]), dz = Math.max(N[o + 2] - pz, 0, pz - N[o + 5]);
+      if (dx * dx + dy * dy + dz * dz >= best) continue;
+      const l = N[o + 6];
+      if (l < 0) { const s = -1 - l, c = N[o + 7]; for (let i = s; i < s + c; i++) { const d = triD2(T, i * 9, px, py, pz); if (d < best) best = d; } }
+      else { STK[sp++] = l; STK[sp++] = N[o + 7]; }
+    }
+    return Math.sqrt(best);
+  }
+  const DIRS = [[0.8017, 0.2673, 0.5345], [-0.3482, 0.8704, 0.3482], [0.2182, -0.4364, 0.8729]];
+  function crossings(tree, px, py, pz, d) {
+    const { N, T } = tree; let c = 0, sp = 0; STK[sp++] = 0;
+    const ix = 1 / d[0], iy = 1 / d[1], iz = 1 / d[2];
+    while (sp) {
+      const o = STK[--sp] * 8;
+      let a = (N[o] - px) * ix, b = (N[o + 3] - px) * ix, lo = Math.min(a, b), hi = Math.max(a, b);
+      a = (N[o + 1] - py) * iy; b = (N[o + 4] - py) * iy; lo = Math.max(lo, Math.min(a, b)); hi = Math.min(hi, Math.max(a, b));
+      a = (N[o + 2] - pz) * iz; b = (N[o + 5] - pz) * iz; lo = Math.max(lo, Math.min(a, b)); hi = Math.min(hi, Math.max(a, b));
+      if (hi < Math.max(lo, 0)) continue;
+      const l = N[o + 6];
+      if (l >= 0) { STK[sp++] = l; STK[sp++] = N[o + 7]; continue; }
+      const s = -1 - l, n = N[o + 7];
+      for (let i = s; i < s + n; i++) {
+        const q = i * 9, e1x = T[q + 3] - T[q], e1y = T[q + 4] - T[q + 1], e1z = T[q + 5] - T[q + 2], e2x = T[q + 6] - T[q], e2y = T[q + 7] - T[q + 1], e2z = T[q + 8] - T[q + 2];
+        const hx = d[1] * e2z - d[2] * e2y, hy = d[2] * e2x - d[0] * e2z, hz = d[0] * e2y - d[1] * e2x, det = e1x * hx + e1y * hy + e1z * hz;
+        if (Math.abs(det) < 1e-14) continue;
+        const f = 1 / det, sx = px - T[q], sy = py - T[q + 1], sz = pz - T[q + 2], u = f * (sx * hx + sy * hy + sz * hz); if (u < 0 || u > 1) continue;
+        const kx = sy * e1z - sz * e1y, ky = sz * e1x - sx * e1z, kz = sx * e1y - sy * e1x, v = f * (d[0] * kx + d[1] * ky + d[2] * kz); if (v < 0 || u + v > 1) continue;
+        if (f * (e2x * kx + e2y * ky + e2z * kz) > 1e-9) c++;
+      }
+    }
+    return c;
+  }
+  // signed: negative inside a closed shell
+  function signed(solid, px, py, pz, lim) {
+    const b = solid.box;
+    if (px < b[0] - lim || px > b[3] + lim || py < b[1] - lim || py > b[4] + lim || pz < b[2] - lim || pz > b[5] + lim) return lim;
+    const inBox = px >= b[0] && px <= b[3] && py >= b[1] && py <= b[4] && pz >= b[2] && pz <= b[5];
+    let ins = false;
+    if (solid.closed && inBox) { let v = 0; for (const d of DIRS) v += crossings(solid.tree, px, py, pz, d) & 1; ins = v >= 2; }
+    const d = near(solid.tree, px, py, pz, ins ? 1e3 : lim);
+    return ins ? -d : d;
+  }
+  K.solidsOf = solidsOf; K.signed = signed;
+
+  // ---------------------------------------------------------------------------------------------
+  // reading a scene: what is drawn, yarn and steel apart
+  // ---------------------------------------------------------------------------------------------
+  const shown = o => { for (let q = o; q; q = q.parent) if (!q.visible) return false; return true; };
+  // which of its fellows a named part is: its parent's name and number (needle 3 of the front needles)
+  const label = m => {
+    const p = m.parent && m.parent.isScene ? null : m.parent, own = m.name || m.type;
+    let g = p; while (g && !g.name && g.parent && !g.parent.isScene) g = g.parent;
+    if (!g || !g.name) return own;
+    const sibs = g.parent ? g.parent.children.filter(c => c.name === g.name) : [g];
+    return `${g.name}${sibs.length > 1 ? ' ' + (sibs.indexOf(g) + 1) : ''} ${own}`;
+  };
+  const mul = (e, x, y, z) => [e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]];
+  // a tube's centreline in the scene's space, as drawn
+  function centreline(m) {
+    const q = m.geometry.parameters.path, P = q.p, n = P.length, e = m.matrixWorld.elements;
+    const X = new Float64Array(n * 3);
+    for (let i = 0; i < n; i++) { const [x, y, z] = mul(e, P[i].x, P[i].y, P[i].z); X[i * 3] = x; X[i * 3 + 1] = y; X[i * 3 + 2] = z; }
+    return { X, n, closed: !!m.geometry.parameters.closed, r: m.geometry.parameters.radius };
+  }
+  const LINES = new WeakMap();
+  function lineOf(m) {
+    const e = m.matrixWorld.elements, key = m.geometry.uuid + '|' + Array.from(e, v => v.toFixed(6)).join();
+    let c = LINES.get(m); if (c && c.key === key) return c;
+    c = { key, ...centreline(m) }; LINES.set(m, c); return c;
+  }
+  K.read = scene => {
+    scene.updateMatrixWorld(true);
+    const yarn = [], steel = [], fabric = [];
+    scene.traverse(m => {
+      if (!m.isMesh || !m.geometry || !shown(m) || m.userData.chrome) return;
+      if (m.isInstancedMesh) {
+        const cnt = m.count, M = m.instanceMatrix.array, W = m.matrixWorld.elements;
+        for (let i = 0; i < cnt; i++) {
+          const L = M.subarray(i * 16, i * 16 + 16), e = new Float64Array(16);
+          for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) e[c * 4 + r] = W[r] * L[c * 4] + W[4 + r] * L[c * 4 + 1] + W[8 + r] * L[c * 4 + 2] + W[12 + r] * L[c * 4 + 3];
+          if (m.userData.yarn) {
+            const g = m.geometry.parameters, X = new Float64Array(72);
+            for (let k = 0; k < 24; k++) { const a = k / 24 * 2 * Math.PI, v = mul(e, g.radius * Math.cos(a), g.radius * Math.sin(a), 0); X.set(v, k * 3); }
+            yarn.push({ name: `${m.name} #${i}`, line: { key: 'i' + Math.random(), X, n: 24, closed: true, r: g.tube }, mesh: m, mat: m.material });
+          } else steel.push({ name: `${m.name} #${i + 1}`, mesh: m, e, geo: m.geometry });
+        }
+        return;
+      }
+      const tube = m.geometry.type === 'TubeGeometry' && m.geometry.parameters.path && m.geometry.parameters.path.p;
+      if (tube) yarn.push({ name: label(m), line: lineOf(m), mesh: m, mat: m.material });
+      else if (m.userData.fabric) fabric.push(m);
+      else steel.push({ name: label(m), mesh: m, e: m.matrixWorld.elements, geo: m.geometry });
+    });
+    for (const s of steel) {
+      // (every part is placed by rotation and translation, some with a scale: the inverse handles both)
+      const e = s.e, a = e[0], b = e[1], c = e[2], d = e[4], f = e[5], g = e[6], h = e[8], i = e[9], j = e[10];
+      const det = a * (f * j - g * i) - d * (b * j - c * i) + h * (b * g - c * f), q = 1 / det;
+      const I = [(f * j - g * i) * q, (c * i - b * j) * q, (b * g - c * f) * q, (g * h - d * j) * q, (a * j - c * h) * q, (c * d - a * g) * q, (d * i - f * h) * q, (b * h - a * i) * q, (a * f - b * d) * q];
+      s.I = I; s.t = [e[12], e[13], e[14]];
+      const sx = Math.hypot(a, b, c), sy = Math.hypot(d, f, g), sz = Math.hypot(h, i, j);
+      s.scale = Math.min(sx, sy, sz); s.uniform = Math.max(sx, sy, sz) - s.scale < 1e-6;
+      s.solids = solidsOf(s.geo);
+      // the part's box in the scene
+      const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+      for (const o of s.solids) for (let k = 0; k < 8; k++) { const v = mul(e, o.box[k & 1 ? 3 : 0], o.box[k & 2 ? 4 : 1], o.box[k & 4 ? 5 : 2]); for (let z = 0; z < 3; z++) { lo[z] = Math.min(lo[z], v[z]); hi[z] = Math.max(hi[z], v[z]); } }
+      s.lo = lo; s.hi = hi;
+    }
+    return { yarn, steel, fabric };
+  };
+  // signed distance from a scene point to a part (in scene units; parts with a non-uniform scale are
+  // measured in their own frame and scaled by the smallest factor, so the answer errs on the near side)
+  K.toPart = (s, x, y, z, lim) => {
+    const dx = x - s.t[0], dy = y - s.t[1], dz = z - s.t[2], I = s.I;
+    const px = I[0] * dx + I[3] * dy + I[6] * dz, py = I[1] * dx + I[4] * dy + I[7] * dz, pz = I[2] * dx + I[5] * dy + I[8] * dz;
+    let best = lim / s.scale;
+    for (const o of s.solids) { const d = signed(o, px, py, pz, best > 0 ? Math.min(best, lim / s.scale) : lim / s.scale); if (d < best) best = d; }
+    return best * s.scale;
+  };
+
+  // ---------------------------------------------------------------------------------------------
+  // the measurements on one drawn frame
+  // ---------------------------------------------------------------------------------------------
+  const CFG = (K.cfg = {
+    marginSteel: 0.05,   // of the yarn's radius: how much more than touching a yarn must keep from steel
+    slack: 1e-3,         // numerical slack on every distance bar (mm)
+    selfArc: 3.5,        // yarn against itself: points nearer than this many radii along it are one bend, judged by its radius
+    bendMin: 1.0,        // tightest bend of the centreline, in yarn radii (tighter, the tube folds through itself)
+    segMin: 0.1,         // shortest piece of a drawn centreline, in yarn radii
+    corner: 0.12,        // how far a drawn corner may stand off the smooth curve through it, in yarn radii (piece x turn / 8)
+    step: 0.3,           // sampling along a centreline for the steel test, in yarn radii
+  });
+  const segseg = (X, a, b, Y, c, d) => {
+    // closest distance between two segments (squared), and where on the first
+    const px = X[a], py = X[a + 1], pz = X[a + 2], ux = X[b] - px, uy = X[b + 1] - py, uz = X[b + 2] - pz;
+    const qx = Y[c], qy = Y[c + 1], qz = Y[c + 2], vx = Y[d] - qx, vy = Y[d + 1] - qy, vz = Y[d + 2] - qz;
+    const wx = px - qx, wy = py - qy, wz = pz - qz, A = ux * ux + uy * uy + uz * uz, E = vx * vx + vy * vy + vz * vz, F = vx * wx + vy * wy + vz * wz;
+    let s, t;
+    if (A < 1e-12 && E < 1e-12) { s = t = 0; }
+    else if (A < 1e-12) { s = 0; t = Math.min(1, Math.max(0, F / E)); }
+    else {
+      const C = ux * wx + uy * wy + uz * wz;
+      if (E < 1e-12) { t = 0; s = Math.min(1, Math.max(0, -C / A)); }
+      else {
+        const B = ux * vx + uy * vy + uz * vz, den = A * E - B * B;
+        s = den > 1e-12 ? Math.min(1, Math.max(0, (B * F - C * E) / den)) : 0;
+        t = (B * s + F) / E;
+        if (t < 0) { t = 0; s = Math.min(1, Math.max(0, -C / A)); } else if (t > 1) { t = 1; s = Math.min(1, Math.max(0, (B - C) / A)); }
+      }
+    }
+    const x = wx + ux * s - vx * t, y = wy + uy * s - vy * t, z = wz + uz * s - vz * t;
+    return [x * x + y * y + z * z, px + ux * s, py + uy * s, pz + uz * s];
+  };
+  const STEEL_CACHE = new WeakMap();
+  // out: every breach on this frame, the worst place of each pair
+  K.measure = scene => {
+    const S = K.read(scene), out = [], ys = S.yarn;
+    if (K.plant) K.plant(S);                              // (the negative control: a fault put into the frame)
+    const push = (rule, a, b, v, bar, at) => out.push({ rule, a, b, v, bar, at });
+    // -- each yarn on its own: bunching
+    for (const y of ys) {
+      const { X, n, closed, r } = y.line, m = closed ? n : n - 1;
+      if (y.line.self) { for (const o of y.line.self) push(o.rule, y.name, '', o.v, o.bar, o.at); }
+      else {
+        const L = new Float64Array(m), D = new Float64Array(m * 3), mine = [];
+        let len = 0, smin = 1e9, smAt = 0;
+        for (let i = 0; i < m; i++) {
+          const a = i * 3, b = ((i + 1) % n) * 3, x = X[b] - X[a], v = X[b + 1] - X[a + 1], w = X[b + 2] - X[a + 2], l = Math.hypot(x, v, w);
+          L[i] = l; len += l; D[a] = x / (l || 1); D[a + 1] = v / (l || 1); D[a + 2] = w / (l || 1);
+          if (l < smin && (closed || (i > 0 && i < m - 1))) { smin = l; smAt = i; }
+        }
+        y.line.len = len;
+        if (smin < CFG.segMin * r) mine.push({ rule: 'segment', v: smin / r, bar: CFG.segMin, at: [X[smAt * 3], X[smAt * 3 + 1], X[smAt * 3 + 2]] });
+        // the tightest bend: the turn over a stretch one radius either side, so one short piece of a
+        // polyline cannot hide a corner and a rounded corner cannot be read as a sharp one
+        const acc = new Float64Array(m + 1); for (let i = 0; i < m; i++) acc[i + 1] = acc[i] + L[i];
+        let bend = 1e9, bAt = 0, gap = 0, gAt = 0;
+        const dirAt = i => { const k = ((i % m) + m) % m; return [D[k * 3], D[k * 3 + 1], D[k * 3 + 2]]; };
+        for (let i = closed ? 0 : 1; i < (closed ? m : m); i++) {
+          // the corner at vertex i, between pieces i-1 and i
+          const p = dirAt(i - 1), q = dirAt(i), c = Math.min(1, Math.max(-1, p[0] * q[0] + p[1] * q[1] + p[2] * q[2])), th = Math.acos(c);
+          if (th < 0.05) continue;
+          // the whole turn within one radius of it, along the yarn
+          let turn = th, run = 0;
+          for (let s = 1, back = L[((i - 1) % m + m) % m], fwd = L[i % m]; s < 12; s++) {
+            let any = false;
+            if (back < r && (closed || i - 1 - s >= 0)) { const u = dirAt(i - 1 - s), w = dirAt(i - s); turn += Math.acos(Math.min(1, Math.max(-1, u[0] * w[0] + u[1] * w[1] + u[2] * w[2]))); back += L[((i - 1 - s) % m + m) % m]; any = true; }
+            if (fwd < r && (closed || i + s < m)) { const u = dirAt(i + s - 1), w = dirAt(i + s); turn += Math.acos(Math.min(1, Math.max(-1, u[0] * w[0] + u[1] * w[1] + u[2] * w[2]))); fwd += L[(i + s) % m]; any = true; }
+            run = Math.min(back, r) + Math.min(fwd, r);
+            if (!any) break;
+          }
+          const rad = run / turn / r;
+          if (rad < bend) { bend = rad; bAt = i; }
+          { const l = Math.max(L[((i - 1) % m + m) % m], L[i % m]) * th / 8; if (l > gap) { gap = l; gAt = i; } }
+        }
+        if (bend < CFG.bendMin) mine.push({ rule: 'bend', v: bend, bar: CFG.bendMin, at: [X[(bAt % n) * 3], X[(bAt % n) * 3 + 1], X[(bAt % n) * 3 + 2]] });
+        if (gap > CFG.corner * r) mine.push({ rule: 'corner', v: gap / r, bar: CFG.corner, at: [X[(gAt % n) * 3], X[(gAt % n) * 3 + 1], X[(gAt % n) * 3 + 2]] });
+        // a box per run of pieces, for the pair tests
+        const B = [], RUN = 12;
+        for (let i = 0; i < m; i += RUN) { const b = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]; const e = Math.min(m, i + RUN); for (let k = i; k <= e; k++) { const o = (k % n) * 3; for (let a = 0; a < 3; a++) { b[a] = Math.min(b[a], X[o + a]); b[a + 3] = Math.max(b[a + 3], X[o + a]); } } B.push({ b, i, e }); }
+        y.line.boxes = B; y.line.acc = acc; y.line.self = mine; y.line.L = L;
+        for (const o of mine) push(o.rule, y.name, '', o.v, o.bar, o.at);
+      }
+    }
+    // -- yarn against steel
+    for (const y of ys) {
+      const { X, n, boxes, r } = y.line, bar = r * (1 + CFG.marginSteel) - CFG.slack, h = CFG.step * r;
+      let memo = STEEL_CACHE.get(y.line); if (!memo) STEEL_CACHE.set(y.line, memo = new Map());
+      for (const s of S.steel) {
+        const id = s.mesh.uuid + s.name, mk = Array.prototype.map.call(s.e, v => Math.round(v * 1e5)).join();
+        const had = memo.get(id);
+        if (had && had.mk === mk) { if (had.o) push('steel', y.name, s.name, had.o.v, had.o.bar, had.o.at); continue; }
+        let worst = bar, at = null;
+        for (const { b, i, e } of boxes) {
+          if (b[0] > s.hi[0] + bar || b[3] < s.lo[0] - bar || b[1] > s.hi[1] + bar || b[4] < s.lo[1] - bar || b[2] > s.hi[2] + bar || b[5] < s.lo[2] - bar) continue;
+          for (let k = i; k < e; k++) {
+            const o = k * 3, q = ((k + 1) % n) * 3, l = y.line.L[k], c = Math.max(1, Math.ceil(l / h));
+            for (let j = 0; j < c; j++) {
+              const f = j / c, x = X[o] + (X[q] - X[o]) * f, v = X[o + 1] + (X[q + 1] - X[o + 1]) * f, w = X[o + 2] + (X[q + 2] - X[o + 2]) * f;
+              if (x < s.lo[0] - bar || x > s.hi[0] + bar || v < s.lo[1] - bar || v > s.hi[1] + bar || w < s.lo[2] - bar || w > s.hi[2] + bar) continue;
+              const d = K.toPart(s, x, v, w, bar);
+              if (d < worst) { worst = d; at = [x, v, w]; }
+            }
+          }
+        }
+        const o = at ? { v: worst / r, bar: 1 + CFG.marginSteel, at } : null;
+        memo.set(id, { mk, o });
+        if (o) push('steel', y.name, s.name, o.v, o.bar, o.at);
+      }
+    }
+    // -- yarn against yarn. Two tubes that meet end to end are one yarn cut for its colour: near the join
+    // they are measured as one yarn against itself
+    const ends = ys.map(y => { const { X, n, closed } = y.line; return closed ? null : [[X[0], X[1], X[2]], [X[n * 3 - 3], X[n * 3 - 2], X[n * 3 - 1]]]; });
+    const joined = (i, j) => { const o = []; if (!ends[i] || !ends[j] || i === j) return o; for (let a = 0; a < 2; a++) for (let b = 0; b < 2; b++) if (Math.hypot(ends[i][a][0] - ends[j][b][0], ends[i][a][1] - ends[j][b][1], ends[i][a][2] - ends[j][b][2]) < 0.05) o.push([a, b]); return o; };
+    for (let i = 0; i < ys.length; i++) for (let j = i; j < ys.length; j++) {
+      const A = ys[i].line, B = ys[j].line, bar = A.r + B.r - CFG.slack, b2 = bar * bar, same = i === j, jn = joined(i, j), arc = CFG.selfArc * Math.max(A.r, B.r);
+      if (same && A.yy !== undefined) { if (A.yy) push('yarn', ys[i].name, ys[j].name, A.yy.v, A.yy.bar, A.yy.at); continue; }
+      let worst = b2, at = null;
+      for (const p of A.boxes) for (const q of B.boxes) {
+        if (same && q.i < p.i) continue;
+        const a = p.b, b = q.b; if (a[0] > b[3] + bar || b[0] > a[3] + bar || a[1] > b[4] + bar || b[1] > a[4] + bar || a[2] > b[5] + bar || b[2] > a[5] + bar) continue;
+        for (let k = p.i; k < p.e; k++) for (let l = same ? Math.max(q.i, k + 1) : q.i; l < q.e; l++) {
+          if (same) { let d = A.acc[l] - A.acc[k + 1]; if (A.closed) d = Math.min(d, A.len - A.acc[l + 1] + A.acc[k]); if (d < arc) continue; }
+          else if (jn.length) { let skip = false; for (const [ea, eb] of jn) { const da = ea ? A.len - A.acc[k + 1] : A.acc[k], db = eb ? B.len - B.acc[l + 1] : B.acc[l]; if (da + db < arc) { skip = true; break; } } if (skip) continue; }
+          const r = segseg(A.X, k * 3, ((k + 1) % A.n) * 3, B.X, l * 3, ((l + 1) % B.n) * 3);
+          if (r[0] < worst) { worst = r[0]; at = [r[1], r[2], r[3]]; }
+        }
+      }
+      const o = at ? { v: Math.sqrt(worst) / (A.r + B.r), bar: 1, at } : null;
+      if (same) A.yy = o;
+      if (o) push('yarn', ys[i].name, ys[j].name, o.v, o.bar, o.at);
+    }
+    return { out, S };
+  };
+
+  // how far the drawn yarn moved between two frames: the furthest any point of one is from the other, both
+  // ways (a yarn sliding along itself has not moved)
+  const cloud = ys => { const pts = [], own = []; ys.forEach((y, yi) => { const { X, n } = y.line; for (let i = 0; i < n; i++) { pts.push(X[i * 3], X[i * 3 + 1], X[i * 3 + 2]); own.push(yi); } }); return { P: Float64Array.from(pts), own, ys }; };
+  function grid(ys, cell) {
+    const G = new Map(); const k3 = (a, b, c) => a * 73856093 ^ b * 19349663 ^ c * 83492791;
+    ys.forEach((y, yi) => {
+      const { X, n, closed } = y.line, m = closed ? n : n - 1;
+      for (let i = 0; i < m; i++) {
+        const o = i * 3, q = ((i + 1) % n) * 3, c = [0, 1, 2].map(a => Math.floor((X[o + a] + X[q + a]) / 2 / cell)), k = k3(...c);
+        let l = G.get(k); if (!l) G.set(k, l = []); l.push(yi, i);
+      }
+    });
+    return { near(x, y, z, lim) {
+      const cx = Math.floor(x / cell), cy = Math.floor(y / cell), cz = Math.floor(z / cell), R = Math.ceil(lim / cell); let best = lim * lim;
+      for (let r = 0; r <= R; r++) {
+        for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) for (let c = -r; c <= r; c++) {
+          if (Math.max(Math.abs(a), Math.abs(b), Math.abs(c)) !== r) continue;
+          const l = G.get(k3(cx + a, cy + b, cz + c)); if (!l) continue;
+          for (let i = 0; i < l.length; i += 2) { const Y = ys[l[i]].line, X = Y.X, o = l[i + 1] * 3, q = ((l[i + 1] + 1) % Y.n) * 3; const ux = X[q] - X[o], uy = X[q + 1] - X[o + 1], uz = X[q + 2] - X[o + 2], wx = x - X[o], wy = y - X[o + 1], wz = z - X[o + 2]; const t = Math.min(1, Math.max(0, (ux * wx + uy * wy + uz * wz) / (ux * ux + uy * uy + uz * uz || 1))); const d = (wx - ux * t) ** 2 + (wy - uy * t) ** 2 + (wz - uz * t) ** 2; if (d < best) best = d; }
+        }
+        if (best <= ((r - 0.5) * cell) ** 2 && r > 0) break;
+      }
+      return Math.sqrt(best);
+    } };
+  }
+  K.moved = (A, B, lim = 1.5) => {
+    const ga = grid(A, 0.6), gb = grid(B, 0.6); let w = 0, at = null, who = '';
+    const run = (ys, g) => ys.forEach(y => { const { X, n } = y.line; for (let i = 0; i < n; i += 2) { const d = g.near(X[i * 3], X[i * 3 + 1], X[i * 3 + 2], lim); if (d > w) { w = d; at = [X[i * 3], X[i * 3 + 1], X[i * 3 + 2]]; who = y.name; } } });
+    run(A, gb); run(B, ga); return { d: w, at, who };
+  };
+  // ---------------------------------------------------------------------------------------------
+  // stepping a player: every sample drawn by the page itself, measured, never put on the screen.
+  // between two samples whose yarn moved more than cfg.hop, the time between them is halved (down to
+  // 1/2^deep of the step): the fast moments (knock-over, transfer, a join between passes) are sampled as
+  // finely as they move, and a yarn that still jumps at the finest step is a snap.
+  // ---------------------------------------------------------------------------------------------
+  K.hop = 0.35; K.deep = 6; K.extra = 3;
+  K.run = async ({ player, ts, wrap = false, only = null }) => {
+    const mod = await import('/knitting-machines-3d.js');
+    const p = window.__km[player]; p.userPaused = true; p.pause();
+    let frame = null;
+    mod.PROBE.view = (v, scene) => {
+      const id = v.host.dataset.km3d;
+      if (only && !only.includes(id)) return false;
+      if (!frame.scenes.has(scene)) { frame.scenes.add(scene); const M = K.measure(scene); frame.v[id] = { out: M.out, ys: K.freeze(M.S.yarn) }; }
+      return false;
+    };
+    const at = t => { frame = { t, v: {}, scenes: new Set() }; p.seek(t); const f = frame; f.scenes = null; return f; };
+    const rec = [];                                 // { t, view: { out, len } }
+    const keep = (f, hops) => { const o = { t: f.t, v: {} }; for (const id in f.v) o.v[id] = { out: f.v[id].out, len: f.v[id].ys.map(y => [y.name, y.line.len]), hop: hops && hops[id] }; rec.push(o); };
+    const hops = (a, b) => { const o = {}; for (const id in b.v) if (a.v[id] && a.v[id].ys.length && b.v[id].ys.length) { const m = K.moved(a.v[id].ys, b.v[id].ys); if (m.d > K.hop) o[id] = { d: m.d, at: m.at, who: m.who, dt: b.t - a.t }; } return o; };
+    // (a drawing that jumps everywhere could be halved for ever: after K.extra frames a stretch, a move seen
+    // between two neighbouring samples is reported as it stands, with the time between them)
+    let left = K.extra * ts.length;
+    const step = (a, b, d) => {
+      const h = hops(a, b), n = Object.keys(h).length;
+      if (n && d > 0 && left > 0) { left--; const m = at((a.t + b.t) / 2); step(a, m, d - 1); step(m, b, d - 1); }
+      else keep(b, n ? h : null);
+    };
+    let last = at(ts[0]); keep(last);
+    // (time running back to 0 is the join to the next pass: one hop, nothing to halve)
+    for (let i = 1; i < ts.length; i++) { const f = at(ts[i]); if (f.t < last.t) keep(f, hops(last, f)); else step(last, f, K.deep); last = f; }
+    mod.PROBE.view = null;
+    return rec;
+  };
+  // a close-up of one place in one view at one moment, drawn by the page's own renderer, the place ringed
+  K.shot = async ({ player, t, view, at, w = 5 }) => {
+    const mod = await import('/knitting-machines-3d.js'); const p = window.__km[player]; let V = null;
+    mod.PROBE.view = (v, scene, cam) => { if (v.host.dataset.km3d === view) V = { v, scene, cam }; return false; };
+    p.userPaused = true; p.pause(); p.seek(t); mod.PROBE.view = null;
+    if (!V || !at) return null;
+    const { v, scene, cam } = V; cam.updateMatrixWorld(true);
+    // the spot on the view, as a share of it, and a window round it
+    const e = cam.matrixWorldInverse.elements, q = cam.projectionMatrix.elements;
+    const x = e[0] * at[0] + e[4] * at[1] + e[8] * at[2] + e[12], y = e[1] * at[0] + e[5] * at[1] + e[9] * at[2] + e[13], z = e[2] * at[0] + e[6] * at[1] + e[10] * at[2] + e[14];
+    const W = q[3] * x + q[7] * y + q[11] * z + q[15], nx = (q[0] * x + q[4] * y + q[8] * z + q[12]) / W, ny = (q[1] * x + q[5] * y + q[9] * z + q[13]) / W;
+    const fw = 1000 * w, fh = fw * v.h / v.w, cw = 1000, ch = cw * v.h / v.w;
+    cam.setViewOffset(fw, fh, (nx + 1) / 2 * fw - cw / 2, (1 - ny) / 2 * fh - ch / 2, cw, ch);
+    v.render(scene);
+    const c = document.createElement('canvas'); c.width = v.w; c.height = v.h; const g = c.getContext('2d'); g.drawImage(v.canvas, 0, 0);
+    g.strokeStyle = '#ff5a5a'; g.lineWidth = 2; g.beginPath(); g.arc(v.w / 2, v.h / 2, Math.min(v.w, v.h) * 0.13, 0, 7); g.stroke();
+    cam.clearViewOffset();
+    return c.toDataURL('image/png');
+  };
+  // ---------------------------------------------------------------------------------------------
+  // layout of the 3D views: each label's words against the drawing's own pixels, the other labels and the
+  // panel; and the working parts (hooks, latches, the yarn on the needles, a feeding eyelet) inside the panel
+  // ---------------------------------------------------------------------------------------------
+  const GROUND = () => { const c = document.createElement('canvas').getContext('2d'); c.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--color-ground').trim() || '#060707'; c.fillRect(0, 0, 1, 1); return c.getImageData(0, 0, 1, 1).data; };
+  const seen = el => { const r = el.getBoundingClientRect(); if (!r.width || !r.height) return false; const c = getComputedStyle(el); return c.visibility !== 'hidden' && c.display !== 'none' && +c.opacity > 0.05; };
+  // the words' own box: their line box less the leading above the capitals and below the baseline
+  const words = t => { const r = t.getBoundingClientRect(), k = r.height; return { l: r.left, r: r.right, t: r.top + k * 0.2, b: r.bottom - k * 0.18, s: t.textContent.trim().slice(0, 60) }; };
+  const cross = (a, b) => Math.min(Math.min(a.r, b.r) - Math.max(a.l, b.l), Math.min(a.b, b.b) - Math.max(a.t, b.t));
+  K.layout3D = async ({ player, t }) => {
+    const mod = await import('/knitting-machines-3d.js'), p = window.__km[player], views = [];
+    p.userPaused = true; p.pause();
+    mod.PROBE.view = (v, scene, cam) => { views.push({ v, scene, cam }); };
+    p.seek(t); mod.PROBE.view = null;
+    await null; await null; await new Promise(r => setTimeout(r));
+    const G = GROUND(), out = [];
+    for (const { v, scene, cam } of views) {
+      const id = v.host.dataset.km3d, hb = v.host.getBoundingClientRect(); if (!hb.width) continue;
+      const push = (rule, a, b, val) => out.push({ view: id, rule, a, b, v: val });
+      const T = [...v.host.querySelectorAll('svg text, .km-3d__vt')].filter(e => e.textContent.trim() && seen(e)).map(words);
+      const ctx = v.canvas.getContext('2d'), k = v.canvas.width / hb.width;
+      T.forEach((a, i) => {
+        const off = Math.max(hb.left - a.l, a.r - hb.right, hb.top - a.t, a.b - hb.bottom); if (off > 0.5) push('label cut', a.s, '', off);
+        for (const b of T.slice(i + 1)) { const c = cross(a, b); if (c > 0.5) push('label on label', a.s, b.s, c); }
+        const x = Math.max(0, Math.floor((a.l - hb.left) * k)), y = Math.max(0, Math.floor((a.t - hb.top) * k)), w = Math.min(v.canvas.width - x, Math.ceil((a.r - a.l) * k)), h = Math.min(v.canvas.height - y, Math.ceil((a.b - a.t) * k));
+        if (w < 1 || h < 1) return;
+        const D = ctx.getImageData(x, y, w, h).data; let n = 0; for (let q = 0; q < D.length; q += 4) if (D[q + 3] > 8 && Math.max(Math.abs(D[q] - G[0]), Math.abs(D[q + 1] - G[1]), Math.abs(D[q + 2] - G[2])) > 14) n++;
+        const f = n / (D.length / 4); if (f > 0.01) push('label on part', a.s, '', f);
+      });
+      // the working parts
+      cam.updateMatrixWorld(true);
+      const at = q => { const w = q.project(cam); return [(w.x + 1) / 2 * hb.width, (1 - w.y) / 2 * hb.height]; };
+      const V = scene.position.constructor, needles = [];
+      scene.updateMatrixWorld(true);
+      scene.traverse(m => {
+        if (!m.isMesh || !shown(m)) return;
+        if (m.name === 'stem and hook') needles.push(m);
+      });
+      const lens = /lens/.test(id); if (lens) continue;
+      const cut = m => (v.clip || []).some(pl => pl.distanceToPoint(new V().setFromMatrixPosition(m.matrixWorld)) < 0);
+      let xs = [1e9, -1e9];
+      for (const m of needles) {
+        if (m.material.opacity < 0.5 || cut(m)) continue;
+        const X = new V().setFromMatrixPosition(m.matrixWorld).x; xs = [Math.min(xs[0], X), Math.max(xs[1], X)];
+        const P = m.geometry.attributes.position, o = [0, 0]; let worst = 0;
+        m.userData.kmpTip ??= (() => { let hi = -1e9; for (let i = 0; i < P.count; i++) hi = Math.max(hi, P.getY(i)); const l = []; for (let i = 0; i < P.count; i += 7) if (P.getY(i) > hi - 3) l.push(i); return l; })();
+        for (const i of m.userData.kmpTip) { const q = at(new V(P.getX(i), P.getY(i), P.getZ(i)).applyMatrix4(m.matrixWorld)); worst = Math.max(worst, -q[0], q[0] - hb.width, -q[1], q[1] - hb.height); }
+        if (worst > 0) push('part cut', label(m).replace(/ stem and hook$/, ' hook'), '', worst);
+      }
+      scene.traverse(m => {
+        if (m.name !== 'carrier eyelet' || !shown(m)) return;
+        const w = new V().setFromMatrixPosition(m.matrixWorld); if (w.x < xs[0] - 1 || w.x > xs[1] + 1) return;
+        const q = at(w.clone()), d = Math.max(-q[0], q[0] - hb.width, -q[1], q[1] - hb.height); if (d > 0) push('part cut', 'carrier eyelet', '', d);
+      });
+    }
+    return out;
+  };
+  // ---------------------------------------------------------------------------------------------
+  // the 2D drawings
+  // ---------------------------------------------------------------------------------------------
+  const figs = () => [...document.querySelectorAll('main svg, article svg, section svg')].filter((s, i, a) => a.indexOf(s) === i && !s.closest('.km-3d') && !s.closest('button') && seen(s) && s.getBoundingClientRect().width > 40);
+  const nameOf = s => { const f = s.closest('[data-km]') || s.closest('figure') || s.parentElement; const own = [...s.attributes].find(a => a.name.startsWith('data-') && a.name !== 'data-kmp'); const c = s.closest('[data-unlock],[data-km-order]'); return [f && f.dataset && f.dataset.km || f && f.className || '?', own ? own.name.replace('data-', '') : (s.getAttribute('class') || ''), c ? (c.dataset.unlock || c.dataset.kmOrder) : ''].filter(Boolean).join(' · '); };
+  K.svgs = () => { document.querySelectorAll('svg[data-kmp]').forEach(s => s.removeAttribute('data-kmp')); return figs().map((s, i) => { s.setAttribute('data-kmp', i); return { i, name: nameOf(s), hash: s.innerHTML.length + ':' + s.innerHTML.slice(0, 0) }; }); };
+  // which of them a player moves
+  K.moves = ({ player }) => { const p = window.__km[player]; p.userPaused = true; p.pause(); const A = figs(); p.seek(0.137); const a = A.map(s => s.innerHTML); p.seek(0.61); const b = figs(); return A.map((s, i) => (b.includes(s) && s.innerHTML !== a[i] ? +s.getAttribute('data-kmp') : -1)).filter(i => i >= 0); };
+  K.seek = ({ player, t }) => { const p = window.__km[player]; p.userPaused = true; p.pause(); p.seek(t); };
+  // each drawing's words: against each other, the drawing's own frame and the panel that holds it. Their boxes
+  // come back so the drawing's pixels under them (words hidden) can be looked at
+  K.text2D = ({ ids, animated }) => ids.map(i => {
+    const s = document.querySelector(`svg[data-kmp="${i}"]`), out = []; if (!s || !seen(s)) return null;
+    const sb = s.getBoundingClientRect(), box = { l: sb.left, r: sb.right, t: sb.top, b: sb.bottom };
+    // (an animation has to be seen whole; a still figure may be scrolled along)
+    let pan = null; for (let q = s.parentElement; q && q !== document.body; q = q.parentElement) { const o = getComputedStyle(q); if (/auto|scroll|hidden/.test(o.overflowX)) { pan = q; break; } }
+    if (pan && animated) { const pb = pan.getBoundingClientRect(); const off = Math.max(pb.left - sb.left, sb.right - pb.right); if (off > 1) out.push({ rule: 'drawing cut', a: 'the drawing', b: 'its panel', v: off }); }
+    const T = [...s.querySelectorAll('text')].filter(e => e.textContent.trim() && seen(e)).map(words);
+    T.forEach((a, k) => {
+      const off = Math.max(box.l - a.l, a.r - box.r, box.t - a.t, a.b - box.b); if (off > 0.5) out.push({ rule: 'label cut', a: a.s, b: '', v: off });
+      for (const b of T.slice(k + 1)) { const c = cross(a, b); if (c > 0.6) out.push({ rule: 'label on label', a: a.s, b: b.s, v: c }); }
+    });
+    return { i, out, T: T.map(a => ({ s: a.s, x: a.l - sb.left, y: a.t - sb.top, w: a.r - a.l, h: a.b - a.t })), w: sb.width, h: sb.height };
+  });
+  // the yarns in a 2D drawing: strokes in a yarn's colour, no thinner than a yarn is drawn
+  const YARN_CSS = ['--ink', '--color-plum', '--color-indigo', '--color-mint'];
+  const rgb = c => { const x = document.createElement('canvas').getContext('2d'); x.fillStyle = '#000'; x.fillStyle = c; x.fillRect(0, 0, 1, 1); return [...x.getImageData(0, 0, 1, 1).data].slice(0, 3).join(); };
+  let YC = null;
+  K.yarn2D = ({ ids }) => {
+    YC ??= YARN_CSS.map(v => rgb(getComputedStyle(document.documentElement).getPropertyValue(v).trim()));
+    const res = {};
+    for (const i of ids) {
+      const s = document.querySelector(`svg[data-kmp="${i}"]`); if (!s) continue;
+      const list = [];
+      s.querySelectorAll('path, polyline, line, circle, ellipse').forEach((e, n) => {
+        if (e.closest('[data-steel], defs, clipPath, mask, marker, .km-legend')) return;
+        const c = getComputedStyle(e); if (c.stroke === 'none' || !seen(e) && e.tagName !== 'line') return;
+        const w = parseFloat(c.strokeWidth); if (!(w >= 1.6)) return;
+        const m = c.stroke.match(/[\d.]+/g); if (!m || !YC.includes(m.slice(0, 3).map(Math.round).join())) return;
+        const L = e.getTotalLength ? e.getTotalLength() : 0; if (L < 3 * w) return;
+        // points along it, a new one at every M (a path may hold several pieces of yarn)
+        const d = Math.max(0.35, w / 4), N = Math.min(2400, Math.ceil(L / d)), P = []; let prev = null, cur = [];
+        for (let k = 0; k <= N; k++) { const q = e.getPointAtLength(L * k / N); if (prev && Math.hypot(q.x - prev.x, q.y - prev.y) > 2.5 * L / N) { P.push(cur); cur = []; } cur.push([q.x, q.y]); prev = q; } P.push(cur);
+        // the tightest bend, over a stretch of the stroke's own width
+        let bend = 1e9, at = null; const r = w / 2, st = L / N, K1 = Math.max(1, Math.round(r / st));
+        for (const c1 of P) for (let k = K1; k < c1.length - K1; k++) { const a = c1[k - K1], b = c1[k], q = c1[k + K1], u = [b[0] - a[0], b[1] - a[1]], v = [q[0] - b[0], q[1] - b[1]], th = Math.abs(Math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1])); if (th > 0.05) { const R = (Math.hypot(...u) + Math.hypot(...v)) / 2 / (2 * Math.tan(Math.min(th, 3.1) / 2)) * 1 / r; if (R < bend) { bend = R; at = b; } } }
+        list.push({ n, tag: e.tagName, w, bend, at, L, P: P.flat() });
+      });
+      res[i] = list;
+    }
+    return res;
+  };
+  // a 2D animation's yarn through time: bends tighter than the stroke's own half width, and strokes that jump
+  K.run2D = ({ player, ids, ts, hop = 6, deep = 5 }) => {
+    const p = window.__km[player]; p.userPaused = true; p.pause(); const rec = [];
+    const at = t => { p.seek(t); const y = K.yarn2D({ ids }), o = { t, y }; return o; };
+    // how far a drawing's yarn moved, in its own units: furthest point of either frame from the other
+    const far = (A, B) => { let w = 0; if (!A.length || !B.length) return 0; for (const [X, Y] of [[A, B], [B, A]]) for (let i = 0; i < X.length; i += 3) { let b = 1e9; for (let j = 0; j < Y.length; j += 2) { const d = (X[i][0] - Y[j][0]) ** 2 + (X[i][1] - Y[j][1]) ** 2; if (d < b) b = d; } if (b > w) w = b; } return Math.sqrt(w); };
+    const hops = (a, b) => { const o = {}; for (const i of ids) { const A = (a.y[i] || []).flatMap(l => l.P), B = (b.y[i] || []).flatMap(l => l.P), d = far(A, B); if (d > hop) o[i] = d; } return o; };
+    const keep = (f, h) => rec.push({ t: f.t, bend: Object.fromEntries(ids.map(i => [i, (f.y[i] || []).filter(l => l.bend < 1).map(l => ({ n: l.n, tag: l.tag, v: l.bend, at: l.at }))])), hop: h });
+    const step = (a, b, d) => { const h = hops(a, b); if (d > 0 && Object.keys(h).length) { const m = at((a.t + b.t) / 2); step(a, m, d - 1); step(m, b, d - 1); } else keep(b, h); };
+    let last = at(ts[0]); keep(last, {});
+    for (let i = 1; i < ts.length; i++) { const f = at(ts[i]); step(last, f, deep); last = f; }
+    return rec;
+  };
+
+  // ---------------------------------------------------------------------------------------------
+  // which loops are on which needles, read off the drawn meshes (check-logic.mjs)
+  //
+  // A needle's stem runs from its hook back into the bed. A yarn is ON the needle when it passes over that
+  // line: it crosses the plane down the needle's middle on the hook's side of the stem, behind the hook's
+  // front. (A yarn that only lies near a needle, in the gap past its hook, does not.) Crossings one way and
+  // back again cancel, so a yarn that doubles over a needle counts by the turns that hold.
+  // ---------------------------------------------------------------------------------------------
+  K.state = scene => {
+    const S = K.read(scene), out = { F: [], B: [], eyelets: [] }, V = scene.position.constructor;
+    const groups = []; scene.traverse(g => { if (/^(front|back) needle$/.test(g.name) && shown(g)) groups.push(g); });
+    const bb = S.yarn.map(y => { const { X, n } = y.line, b = [1e9, -1e9]; for (let i = 0; i < n; i++) { const x = X[i * 3]; if (x < b[0]) b[0] = x; if (x > b[1]) b[1] = x; } return b; });
+    for (const g of groups) {
+      const e = g.matrixWorld.elements, ax = [e[0], e[1], e[2]], au = [e[4], e[5], e[6]], an = [e[8], e[9], e[10]], t = [e[12], e[13], e[14]];
+      const body = g.children.find(c => c.name === 'stem and hook'), riv = g.children.find(c => c.name === 'rivet'), latch = g.children.find(c => c.isGroup || c.type === 'Group');
+      body.userData.kmpA ??= (() => { const P = body.geometry.attributes.position; let hi = -1e9; for (let i = 0; i < P.count; i++) hi = Math.max(hi, P.getY(i)); return hi; })();
+      const tip = body.userData.kmpA, piv = riv ? riv.position.y : -7, on = [];
+      S.yarn.forEach((y, yi) => {
+        if (bb[yi][1] < t[0] - 1 || bb[yi][0] > t[0] + 1) return;
+        const { X, n, closed } = y.line, m = closed ? n : n - 1; let net = 0, sa = 0, sb = 0, c = 0;
+        let px = (X[0] - t[0]) * ax[0] + (X[1] - t[1]) * ax[1] + (X[2] - t[2]) * ax[2];
+        for (let i = 0; i < m; i++) {
+          const q = ((i + 1) % n) * 3, qx = (X[q] - t[0]) * ax[0] + (X[q + 1] - t[1]) * ax[1] + (X[q + 2] - t[2]) * ax[2];
+          if (px < 0 !== qx < 0) {
+            const f = px / (px - qx), o = i * 3, x = X[o] + (X[q] - X[o]) * f - t[0], v = X[o + 1] + (X[q + 1] - X[o + 1]) * f - t[1], w = X[o + 2] + (X[q + 2] - X[o + 2]) * f - t[2];
+            const a = x * au[0] + v * au[1] + w * au[2], b = x * an[0] + v * an[1] + w * an[2];
+            if (a < tip && a > -60 && b > -0.35 && b < 7) { net += qx > px ? 1 : -1; sa += a; sb += b; c++; }
+          }
+          px = qx;
+        }
+        if (net) on.push({ y: y.name, n: Math.abs(net), a: sa / c, b: sb / c });
+      });
+      on.sort((p, q) => p.a - q.a);                       // (the furthest from the hook first: the oldest)
+      out[g.name[0] === 'f' ? 'F' : 'B'].push({ x: t[0], y: t[1], z: t[2], h: t[1] * au[1] + t[2] * au[2], latch: latch ? latch.rotation.x : null, tip, piv, on });
+    }
+    scene.traverse(m => {
+      if (m.name !== 'carrier eyelet' || !shown(m)) return;
+      const p = new V().setFromMatrixPosition(m.matrixWorld); let feeds = null;
+      for (const y of S.yarn) { const { X, n } = y.line; for (let i = 0; i < n; i++) if (Math.hypot(X[i * 3] - p.x, X[i * 3 + 1] - p.y, X[i * 3 + 2] - p.z) < 1.3) { feeds = y.name; break; } if (feeds) break; }
+      out.eyelets.push({ x: p.x, y: p.y, z: p.z, feeds });
+    });
+    const beds = {}; scene.traverse(g => { if (/^(front|back) bed$/.test(g.name) && shown(g)) beds[g.name[0] === 'f' ? 'F' : 'B'] = [g.matrixWorld.elements[12], g.matrixWorld.elements[13], g.matrixWorld.elements[14]]; });
+    out.beds = beds;
+    return out;
+  };
+  K.states = async ({ player, ts, views = null }) => {
+    const mod = await import('/knitting-machines-3d.js'), p = window.__km[player], rec = []; p.userPaused = true; p.pause();
+    let f = null;
+    mod.PROBE.view = (v, scene) => { const id = v.host.dataset.km3d; if (views && !views.includes(id)) return false; if (!f.s.has(scene)) { f.s.add(scene); const st = K.state(scene); if (st.F.length || st.B.length) f.v[id] = st; } return false; };
+    for (const t of ts) { f = { t, v: {}, s: new Set() }; p.seek(t); f.s = null; rec.push(f); }
+    mod.PROBE.view = null; return rec;
+  };
+  // ---------------------------------------------------------------------------------------------
+  // a notation panel read back off its drawing: two rows of dots (needles), a yarn, arrows
+  // ---------------------------------------------------------------------------------------------
+  K.panels = async ({ pick, sel }) => {
+    if (pick && pick.tab) document.querySelector(`[data-km="notation"] [role="tab"][data-act="${pick.tab}"]`).click();
+    if (pick && pick.preset) { window.__km.howto.minichart.load(pick.preset); const c = document.querySelector(`[data-km="minichart"] .km-mc__cell[data-r="${pick.row}"][data-k="0"]`); c.focus(); c.dispatchEvent(new Event('pointerleave')); }
+    await null;
+    return [...document.querySelectorAll(sel)].map(svg => {
+      const dots = [...svg.querySelectorAll('circle')].filter(c => Math.abs(+c.getAttribute('r') - 3.4) < 0.3).map(c => ({ x: +c.getAttribute('cx'), y: +c.getAttribute('cy'), full: c.getAttribute('fill') !== 'none' }));
+      const ys = [...new Set(dots.map(d => Math.round(d.y)))].sort((a, b) => a - b), rowOf = d => (Math.round(d.y) === ys[0] ? 'B' : 'F');
+      const row = { F: [], B: [] }; for (const d of dots) row[ys.length < 2 ? 'F' : rowOf(d)].push(d); for (const b of ['F', 'B']) row[b].sort((p, q) => p.x - q.x);
+      const pitch = row.F.length > 1 ? row.F[1].x - row.F[0].x : 22;
+      const times = [...svg.querySelectorAll('text')].map(t => ({ s: t.textContent, x: +t.getAttribute('x'), y: +t.getAttribute('y') })).filter(t => /^×\d/.test(t.s));
+      for (const d of dots) { const t = times.find(t => Math.abs(t.x - d.x) < pitch * 0.6 && Math.abs(t.y - d.y) < 16); d.count = d.full ? (t ? +t.s.slice(1) : 1) : 0; d.sweep = 0; }
+      // strokes: a straight two-point line is an arrow's shaft, the rest is yarn
+      let dir = 0; const moves = [];
+      for (const e of svg.querySelectorAll('path')) {
+        const d = e.getAttribute('d') || '', w = parseFloat(e.getAttribute('stroke-width') || '0'); if (e.getAttribute('fill') !== 'none' && e.getAttribute('fill') != null || !w || e.getAttribute('stroke') === 'none') continue;
+        const nums = d.match(/-?\d+(\.\d+)?/g) || [];
+        if (/^M[^CQ]*L[^CQLM]*$/.test(d.trim()) && nums.length === 4) {
+          const [xa, ya, xb, yb] = nums.map(Number); if (Math.abs(ya - yb) < 20) continue;
+          const near = (x, y) => { let w = null; for (const b of ['F', 'B']) row[b].forEach((q, k) => { const r = Math.hypot(q.x - x, q.y - y); if (!w || r < w.r) w = { r, id: b + (k + 1) }; }); return w.id; };
+          moves.push([near(xa, ya), near(xb, yb)]); continue;
+        }
+        if (!/[CQ]/.test(d) && !/H/.test(d)) continue;
+        const L = e.getTotalLength(), N = Math.ceil(L / 0.5); if (L < pitch) continue; let p = e.getPointAtLength(0); const p0 = p;
+        for (let i = 1; i <= N; i++) { const q = e.getPointAtLength(L * i / N); for (const o of dots) { if (Math.abs(p.x - o.x) > pitch * 0.46 || Math.abs(p.y - o.y) > 14) continue; const a = Math.atan2(p.y - o.y, p.x - o.x), b = Math.atan2(q.y - o.y, q.x - o.x); let t = b - a; while (t > Math.PI) t -= 2 * Math.PI; while (t < -Math.PI) t += 2 * Math.PI; o.sweep += t; } p = q; }
+        if (Math.abs(p.x - p0.x) > pitch) dir = Math.sign(p.x - p0.x);
+      }
+      const out = b => row[b].map(d => ({ count: d.count, yarn: Math.abs(d.sweep) > 2.05 * Math.PI ? 'K' : Math.abs(d.sweep) > 1.25 * Math.PI ? 'T' : '.' }));
+      return { F: out('F'), B: out('B'), moves, dir, rack: row.F.length && row.B.length ? Math.round((row.B[0].x - row.F[0].x) / pitch) : 0 };
+    });
+  };
+  // the faults the negative control plants in a drawn frame: each must be found, by its own rule
+  K.faults = {
+    // a stretch of yarn carried into the nearest needle's stem
+    steel: S => { const s = S.steel.find(o => o.name.endsWith('stem and hook')), y = K.mine(S, s); y.line = K.bent(y.line, p => { const q = [s.t[0], s.t[1], s.t[2]], d = Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]), k = Math.max(0, 1 - d / 6) ** 0.5; return [p[0] + (q[0] - p[0]) * k, p[1] + (q[1] - p[1]) * k, p[2] + (q[2] - p[2]) * k]; }); },
+    // one yarn laid along another
+    yarn: S => { const [a, b] = S.yarn.filter(y => y.line.n > 20); const X = b.line.X.slice(), r = b.line.r * 0.6; for (let i = 0; i < b.line.n; i++) X[i * 3 + 1] += r; a.line = { key: 'plant', X, n: b.line.n, closed: b.line.closed, r: a.line.r }; },
+    // a fold tighter than the yarn is thick
+    bend: S => { const y = S.yarn.find(y => y.line.n > 30), X = y.line.X.slice(), n = y.line.n, m = n >> 1, r = y.line.r; for (let i = m; i < n; i++) { const o = i * 3; X[o] = y.line.X[(2 * m - i > 0 ? 2 * m - i : 0) * 3]; X[o + 1] = y.line.X[(2 * m - i > 0 ? 2 * m - i : 0) * 3 + 1] + 0.5 * r; X[o + 2] = y.line.X[(2 * m - i > 0 ? 2 * m - i : 0) * 3 + 2]; } y.line = { key: 'plant', X, n, closed: false, r }; },
+    // one point pulled out of line
+    corner: S => { const y = S.yarn.find(y => y.line.n > 30), X = y.line.X.slice(), m = (y.line.n >> 1) * 3; X[m + 1] += 0.9 * y.line.r; y.line = { ...y.line, key: 'plant', X, self: null, yy: undefined, boxes: null }; },
+    // two points run together
+    segment: S => { const y = S.yarn.find(y => y.line.n > 30), X = y.line.X.slice(), m = (y.line.n >> 1) * 3; for (let a = 0; a < 3; a++) X[m + a] = X[m - 3 + a] + 0.02 * (X[m + a] - X[m - 3 + a]); y.line = { ...y.line, key: 'plant', X, self: null, yy: undefined, boxes: null }; },
+  };
+  K.mine = (S, s) => { let w = null; for (const y of S.yarn) for (let i = 0; i < y.line.n; i++) { const d = Math.hypot(y.line.X[i * 3] - s.t[0], y.line.X[i * 3 + 1] - s.t[1], y.line.X[i * 3 + 2] - s.t[2]); if (!w || d < w.d) w = { d, y }; } return w.y; };
+  K.bent = (l, f) => { const X = l.X.slice(); for (let i = 0; i < l.n; i++) { const q = f([X[i * 3], X[i * 3 + 1], X[i * 3 + 2]]); X[i * 3] = q[0]; X[i * 3 + 1] = q[1]; X[i * 3 + 2] = q[2]; } return { key: 'plant', X, n: l.n, closed: l.closed, r: l.r }; };
+  // one frame measured clean and with a fault in it: the breaches the fault added
+  K.control = async ({ player, t, fault }) => {
+    const mod = await import('/knitting-machines-3d.js'), p = window.__km[player]; p.userPaused = true; p.pause();
+    const go = plant => { let o = null; K.plant = plant; mod.PROBE.view = (v, scene) => { if (!o) o = K.measure(scene).out; return false; }; p.seek(t); mod.PROBE.view = null; K.plant = null; return new Map(o.map(q => [[q.rule, q.a, q.b].join('|'), q.v])); };
+    p.seek(0); const a = go(null); p.seek(0); const b = go(K.faults[fault]);
+    return [...b].filter(([k, v]) => !a.has(k) || Math.abs(a.get(k) - v) > 0.02).map(([k]) => k);
+  };
+  // a frozen copy of a frame's centrelines (the page reuses its tubes)
+  K.freeze = ys => ys.map(y => ({ name: y.name, line: { X: y.line.X, n: y.line.n, closed: y.line.closed, r: y.line.r, len: y.line.len } }));
+})();

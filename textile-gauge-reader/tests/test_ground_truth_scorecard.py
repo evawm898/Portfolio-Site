@@ -14,11 +14,12 @@ lands near -50%).
 
 Which truths, and what they are worth (provenance is not uniform):
 
-  * real_jersey_sample.jpg -- 5.0 WPI / 7.2 CPI, hand-counted by a person
-    from the physical object (test_phase_consistency.py's docstring; the
-    README quotes 7.2 in three places and 7.35 once, in the harness
-    write-up -- 7.2 is the figure the existing tests use, so it is the
-    figure here).
+  * real_jersey_sample.jpg -- 4.69 WPI / 7.2 CPI. The course figure is a
+    hand count from the physical object (test_phase_consistency.py's
+    docstring; the README quotes 7.2 in three places and 7.35 once, in the
+    harness write-up -- 7.2 is the figure the existing tests use, so it is
+    the figure here). The wale figure was 5.0 until the second truth audit
+    (#678): 19 whole columns span 4.05 in of the photo's own rule.
   * sarahmaker-knitting-gauge.jpg (teal) -- 3.5 WPI / 5.0 CPI. The wale
     figure was 4.0 ("hand-counted", README "A real second photo", with no
     span or method recorded) until the truth audit (#606, 2026-12-11):
@@ -65,7 +66,12 @@ other row byte-identical. knit_01 course re-pinned 2026-10-23 (-1.8 ->
 -46.9, now a strict xfail) when #456 stopped the course loop-center pitch
 overriding the seed by a harmonic -- the one pinned-crop row that moved,
 every other row byte-identical; see KNOWN_BEYOND_BAR for what the crop
-supports. Run this file directly to print the current table:
+supports. Re-pinned 2026-12-22 for the second truth audit (#678, truths
+corrected by Eva's ruling, no analyzer change): jersey wale -5.5 -> +0.7,
+knit_06 wale -3.3 -> -2.9, knit_09 wale -2.9 -> -1.6, knit_09 course
++7.6 -> +8.8 (the reading is unchanged; the truth and px/in moved), and
+knit_08 wale +2.0 -> -2.2 (its truth set to the jersey photo's 4.69).
+Run this file directly to print the current table:
 
     python tests/test_ground_truth_scorecard.py
 """
@@ -107,7 +113,8 @@ class Case:
 
 
 CASES = [
-    Case("jersey", "real_jersey_sample.jpg", None, 166.25, 166.25, 5.0, 7.2, "hand-counted"),
+    Case("jersey", "real_jersey_sample.jpg", None, 166.25, 166.25, 4.69, 7.2,
+         "W re-counted from the photo (truth audit #678); C hand-counted"),
     Case("teal", "sarahmaker-knitting-gauge.jpg", None, 272.8, 272.8, 3.5, 5.0,
          "W re-counted from the photo against its own ruler (truth audit, #606), Eva-verified; C hand-counted"),
     Case("knit_01", "knit_sample_01.jpg", gt.ROI_01, gt.PX_PER_INCH_01, gt.PX_PER_INCH_01,
@@ -123,7 +130,7 @@ CASES = [
          "AI-estimated, human-verified"),
     Case("knit_08", "knit_sample_08.jpg", gt.ROI_08, gt.PX_PER_INCH_08, gt.PX_PER_INCH_08,
          gt.TRUE_WALES_PER_INCH_08, gt.TRUE_COURSES_PER_INCH_08,
-         "AI-estimated, human-verified; course transposed calibration"),
+         "W re-counted from the photo (truth audit #678); C AI-estimated, transposed calibration"),
     Case("knit_09", "knit_sample_09.jpg", gt.ROI_09, gt.PX_PER_INCH_09, gt.PX_PER_INCH_09,
          gt.TRUE_WALES_PER_INCH_09, gt.TRUE_COURSES_PER_INCH_09,
          "AI-estimated, human-verified; wale transposed calibration"),
@@ -133,7 +140,7 @@ CASES = [
 # the detector produced on 2026-09-03 -- recorded reality, not a target.
 # A row missing here has no recorded truth for that axis.
 BASELINE: Dict[Tuple[str, str], float] = {
-    ("jersey", "wale"): -5.5,
+    ("jersey", "wale"): 0.7,
     ("jersey", "course"): -4.7,
     ("teal", "wale"): 0.1,   # -12.4 against the old 4.0 truth (truth audit, #606)
     ("teal", "course"): 2.7,
@@ -142,12 +149,12 @@ BASELINE: Dict[Tuple[str, str], float] = {
     ("knit_02", "wale"): 117.7,  # +120.4 against the old 4.0 WPI at 1187 px/in (truth audit, #606)
     ("knit_05", "wale"): 3.3,
     ("knit_05", "course"): -6.7,
-    ("knit_06", "wale"): -3.3,
+    ("knit_06", "wale"): -2.9,
     ("knit_06", "course"): 0.4,
-    ("knit_08", "wale"): 2.0,
+    ("knit_08", "wale"): -2.2,
     ("knit_08", "course"): -2.2,
-    ("knit_09", "wale"): -2.9,
-    ("knit_09", "course"): 7.6,
+    ("knit_09", "wale"): -1.6,
+    ("knit_09", "course"): 8.8,
 }
 
 # Diagnosis for every row beyond the accuracy bar, so the xfail reason

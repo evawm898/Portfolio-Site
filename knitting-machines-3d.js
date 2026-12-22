@@ -119,6 +119,10 @@ const PERMUTE = new THREE.Matrix4().set(0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0
 // ------------------------------------------------------------------------------------------------
 // ONE SHARED RENDERER, many views
 // ------------------------------------------------------------------------------------------------
+// (the checks: tools/knitting-machines-proto/check-geometry.mjs and check-logic.mjs set PROBE.view to be
+// handed every view as it is about to be drawn, with the very meshes that would be drawn; returning false
+// skips the drawing, so a check can step an animation without paying for the pixels)
+export const PROBE = { view: null };
 let SHARED = null;
 function shared() {
   if (SHARED) return SHARED;
@@ -179,6 +183,7 @@ export function makeView(host, cam, o = {}) {
   v.render = scene => {
     if (!v.w) v.resize();
     if (!v.w) return;
+    if (PROBE.view && PROBE.view(v, scene, cam) === false) return;
     const S = shared();
     if (S.w < v.w || S.h < v.h) { S.w = Math.max(S.w, v.w); S.h = Math.max(S.h, v.h); S.r.setSize(S.w, S.h, false); }
     S.r.setViewport(0, 0, v.w, v.h); S.r.setScissor(0, 0, v.w, v.h); S.r.setScissorTest(true);
@@ -278,6 +283,8 @@ function mergeGeo(list) {
   m.setAttribute('position', new THREE.BufferAttribute(pos, 3)); m.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   return m;
 }
+// every part carries its name, so a check (and a reader of the scene) can say what touched what
+const named = (name, m) => { m.name = name; return m; };
 let PARTS = null;
 export function parts() {
   if (PARTS) return PARTS;
@@ -316,12 +323,12 @@ export function parts() {
 // one needle: a group in the needle's frame; place(x, e, alpha) moves it along its trick
 export function makeNeedle(scene, bed = 'front') {
   const K = parts();
-  const g = new THREE.Group(); g.matrixAutoUpdate = false;
-  g.add(new THREE.Mesh(K.body, K.steel));
-  const r = new THREE.Mesh(K.rivet, K.steel); r.position.set(0, N.PIV.a, N.PIV.b); g.add(r);
-  for (const sx of [-1, 1]) { const sp = new THREE.Mesh(K.spring, K.steel); sp.position.set(sx * (N.T / 2 - 0.02), N.SPRING, -0.95); g.add(sp); }
+  const g = new THREE.Group(); g.matrixAutoUpdate = false; g.name = bed + ' needle';
+  g.add(named('stem and hook', new THREE.Mesh(K.body, K.steel)));
+  const r = named('rivet', new THREE.Mesh(K.rivet, K.steel)); r.position.set(0, N.PIV.a, N.PIV.b); g.add(r);
+  for (const sx of [-1, 1]) { const sp = named('transfer spring', new THREE.Mesh(K.spring, K.steel)); sp.position.set(sx * (N.T / 2 - 0.02), N.SPRING, -0.95); g.add(sp); }
   const latch = new THREE.Group(); latch.position.set(0, N.PIV.a, N.PIV.b);
-  latch.add(new THREE.Mesh(K.blade, K.latchMat), new THREE.Mesh(K.spoon, K.latchMat)); g.add(latch);
+  latch.add(named('latch blade', new THREE.Mesh(K.blade, K.latchMat)), named('latch spoon', new THREE.Mesh(K.spoon, K.latchMat))); g.add(latch);
   scene.add(g);
   const basis = bed === 'front' ? BASIS_F : BASIS_B, to = bed === 'front' ? NF : NB;
   return {
@@ -389,7 +396,7 @@ export function bedClearance(root) {
 export function makeBed(scene, xs, o = {}) {
   const front = o.bed !== 'back';
   const mat = o.mat || new THREE.MeshStandardMaterial({ color: PAL.bed, metalness: 0.3, roughness: 0.62, transparent: true, opacity: 1 });
-  const grp = new THREE.Group(); grp.matrixAutoUpdate = false;
+  const grp = new THREE.Group(); grp.matrixAutoUpdate = false; grp.name = front ? 'front bed' : 'back bed';
   const B = front ? BASIS_F : new THREE.Matrix4().makeTranslation(0, 0, -GAP).multiply(new THREE.Matrix4().makeScale(1, 1, -1)).multiply(BASIS_F);
   grp.matrix.copy(B);
   const prism = (pts, x0, w) => {
@@ -402,10 +409,10 @@ export function makeBed(scene, xs, o = {}) {
   const edges = [lo, ...xs.map(x => x), hi];
   for (let i = 0; i < edges.length - 1; i++) {
     const a = edges[i] + (i === 0 ? 0 : slot / 2), b = edges[i + 1] - (i === edges.length - 2 ? 0 : slot / 2);
-    if (b > a) grp.add(new THREE.Mesh(prism([[0, 0], [-LEN, 0], [-LEN, -6], [-6, -6]], a, b - a), mat));
+    if (b > a) grp.add(named('trick wall', new THREE.Mesh(prism([[0, 0], [-LEN, 0], [-LEN, -6], [-6, -6]], a, b - a), mat)));
   }
   const floor = [[-N.H - 0.25, -N.H - 0.25], [-LEN, -N.H - 0.25], [-LEN, -6], [-6, -6]];
-  grp.add(new THREE.Mesh(prism(floor, lo, hi - lo), mat));
+  grp.add(named('trick floor', new THREE.Mesh(prism(floor, lo, hi - lo), mat)));
   scene.add(grp);
   // what the yarn keeps clear of (see bedClearance): the trick walls' x spans and the floor's
   grp.userData.bedClear = { walls: edges.slice(0, -1).map((e, i) => [i === 0 ? e : e + slot / 2, i === edges.length - 2 ? edges[i + 1] : edges[i + 1] - slot / 2]).filter(([a, b]) => b > a), lo, hi, fk: -N.H - 0.25 };
@@ -414,7 +421,7 @@ export function makeBed(scene, xs, o = {}) {
   const caps = [].concat(o.cutX ?? []).map(cx => {
     const capGeo = new THREE.ShapeGeometry(new THREE.Shape(floor.map(([u, n]) => new THREE.Vector2(u, n))));
     capGeo.applyMatrix4(PERMUTE); capGeo.translate(cx, 0, 0);
-    const cap = new THREE.Mesh(capGeo, capMat); cap.visible = false; grp.add(cap); return cap;
+    const cap = named('cut face', new THREE.Mesh(capGeo, capMat)); cap.userData.chrome = true; cap.visible = false; grp.add(cap); return cap;
   });
   return { group: grp, mat, cap: caps[0] || null, caps };
 }
@@ -430,10 +437,10 @@ export function makeCarrier(scene) {
   // Eva, Dec 8: "comb through the whole page for any clipping")
   const EY = 0.8, ER = 1.45, ET = 0.22;           // (wide enough for a plating pair: 1.23 inside, the pair needs 1.19)
   for (const sx of [-1, 1]) {
-    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 26, 10), m);
+    const rod = named('carrier rod', new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 26, 10), m));
     rod.position.set(sx * (ER + 13 * Math.sin(0.15)), EY + 13 * Math.cos(0.15), 0); rod.rotation.z = -sx * 0.15; g.add(rod);
   }
-  const tip = new THREE.Mesh(new THREE.TorusGeometry(ER, ET, 8, 22), m); tip.rotation.x = Math.PI / 2; tip.position.set(0, EY, 0); g.add(tip);
+  const tip = named('carrier eyelet', new THREE.Mesh(new THREE.TorusGeometry(ER, ET, 8, 22), m)); tip.rotation.x = Math.PI / 2; tip.position.set(0, EY, 0); g.add(tip);
   scene.add(g);
   return g;
 }
@@ -531,7 +538,7 @@ export function tubePool(scene) {
   return {
     set(name, pts, mat, r = YR, o) {
       let m = tubes[name];
-      if (!m) { m = tubes[name] = new THREE.Mesh(undefined, mat); scene.add(m); }
+      if (!m) { m = tubes[name] = named(name, new THREE.Mesh(undefined, mat)); scene.add(m); }
       m.material = mat; m.visible = pts && pts.length > 1;
       if (!m.visible) return m;
       // a yarn that has not moved since the last frame keeps its tube
@@ -2406,7 +2413,7 @@ function fabricView(host, rowsMax, fo = {}) {
       if (!this.tips) {
         const m = new THREE.MeshStandardMaterial({ color: PAL.steel, metalness: 0.5, roughness: 0.35 });
         // (each ends at the heads of its loops, which lie behind it: below that a loop's sides cross in front)
-        this.tips = xs.map(x => { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 3.3, 10), m); t.position.set(x, 1.75, 0.2); scene.add(t); return t; });
+        this.tips = xs.map(x => { const t = named('needle tip', new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 3.3, 10), m)); t.position.set(x, 1.75, 0.2); scene.add(t); return t; });
       }
       this.F = (lo.gen || liveFabric)(tubes, 'r', xs, st, { mats });
       // (each reaches down through its old loop to the new yarn, then draws back with it: the fabric says
@@ -2546,8 +2553,8 @@ export function mountCastOn3D(el, hooks) {
   const gm = new THREE.MeshStandardMaterial({ color: PAL.carrier, metalness: 0.5, roughness: 0.4 });
   const FROM = NF(xs[0] - 1.5 * P, 0.5, RY + 0.3);
   const grip = new THREE.Group(); scene.add(grip);
-  for (const dz of [-0.85, 0.85]) { const j = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.0, 0.7), gm); j.position.set(-1.2, 0, dz); grip.add(j); }
-  const arm = new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.6, 2.4), gm); arm.position.set(-4.2, 0, 0); grip.add(arm);
+  for (const dz of [-0.85, 0.85]) { const j = named('gripper jaw', new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.0, 0.7), gm)); j.position.set(-1.2, 0, dz); grip.add(j); }
+  const arm = named('gripper arm', new THREE.Mesh(new THREE.BoxGeometry(5.5, 0.6, 2.4), gm)); arm.position.set(-4.2, 0, 0); grip.add(arm);
   grip.position.copy(FROM).add(V(-0.4, 0, 0));
   const END = FROM.clone().add(V(-2.2, 0, 0));                 // the yarn's end, between the jaws
   const mats = { done: yarnMat(PAL.passive), now: yarnMat(PAL.active) };
@@ -2715,13 +2722,13 @@ export function mountCarrier3D(el, hooks) {
   const TOPY = UV + E.CLEAR - 2.4 + 0.4;
   const railY = NF(0, TOPY, 4.2).y + 26, railZ = NF(0, TOPY, 4.2).z;
   const steel = new THREE.MeshStandardMaterial({ color: PAL.carrier, metalness: 0.5, roughness: 0.4 });
-  const rail = new THREE.Mesh(new THREE.BoxGeometry(xs[NN - 1] - xs[0] + 8 * P, 0.9, 1.6), steel);
+  const rail = named('rail', new THREE.Mesh(new THREE.BoxGeometry(xs[NN - 1] - xs[0] + 8 * P, 0.9, 1.6), steel));
   rail.position.set(0, railY + 0.6, railZ); scene.add(rail);
   // the carriage: a housing over the needle butts that carries the cams
   const carriage = new THREE.Group(); scene.add(carriage);
   {
-    const housing = new THREE.Mesh(new THREE.BoxGeometry(7 * P, 22, 7),
-      new THREE.MeshStandardMaterial({ color: '#7d8789', metalness: 0.35, roughness: 0.5, transparent: true, opacity: 0.55, depthWrite: false }));
+    const housing = named('carriage', new THREE.Mesh(new THREE.BoxGeometry(7 * P, 22, 7),
+      new THREE.MeshStandardMaterial({ color: '#7d8789', metalness: 0.35, roughness: 0.5, transparent: true, opacity: 0.55, depthWrite: false })));
     const g = new THREE.Group(); g.matrixAutoUpdate = false; g.matrix.copy(BASIS_F);
     housing.position.set(0, -41, 6.5);                       // in the bed's frame: x, u (down the bed), n (off it)
     g.add(housing); carriage.add(g);
@@ -2731,7 +2738,7 @@ export function mountCarrier3D(el, hooks) {
   const carriers = YARN3.map((Y, j) => {
     const c = makeCarrier(scene);
     // (an open sleeve, so the yarn is seen running down through it rather than vanishing into a solid)
-    const collar = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 1.6, 14, 1, true), new THREE.MeshStandardMaterial({ color: Y.passive, roughness: 0.6, side: THREE.DoubleSide }));
+    const collar = named('carrier collar', new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 1.6, 14, 1, true), new THREE.MeshStandardMaterial({ color: Y.passive, roughness: 0.6, side: THREE.DoubleSide })));
     collar.position.set(0, 22, 0); c.add(collar);
     return c;
   });
@@ -2892,9 +2899,9 @@ export function mountCirc3D(el, hooks) {
   const cyl = new THREE.Group(); scene.add(cyl);           // turns with the needles
   // the cylinder: a drum just inside the needles, cut low so the tube shows through its top
   const drumMat = new THREE.MeshStandardMaterial({ color: PAL.bed, metalness: 0.3, roughness: 0.6, transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide });
-  const drum = new THREE.Mesh(new THREE.CylinderGeometry(R - 1.3, R - 1.3, LEN - 8, 64, 1, true), drumMat);
+  const drum = named('cylinder', new THREE.Mesh(new THREE.CylinderGeometry(R - 1.3, R - 1.3, LEN - 8, 64, 1, true), drumMat));
   drum.position.y = -8 - (LEN - 8) / 2; scene.add(drum);
-  const lip = new THREE.Mesh(new THREE.TorusGeometry(R - 1.3, 0.45, 8, 96), new THREE.MeshStandardMaterial({ color: PAL.bedTop, metalness: 0.3, roughness: 0.6 }));
+  const lip = named('cylinder lip', new THREE.Mesh(new THREE.TorusGeometry(R - 1.3, 0.45, 8, 96), new THREE.MeshStandardMaterial({ color: PAL.bedTop, metalness: 0.3, roughness: 0.6 })));
   lip.rotation.x = Math.PI / 2; lip.position.y = -8; scene.add(lip);
   // needles: hooks up, facing out (local x: tangent, u: up, n: out)
   const needles = Array.from({ length: NN }, () => makeNeedle(cyl, 'front'));
@@ -2910,9 +2917,9 @@ export function mountCirc3D(el, hooks) {
   FEED.forEach((fa, k) => {
     const g = new THREE.Group();
     // (the arm starts at the eyelet's rim, not its middle, where the yarn comes down)
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 12), steel); arm.position.set(0, 0, 7.2); g.add(arm);
-    const eye = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.28, 8, 18), steel); eye.rotation.x = Math.PI / 2; g.add(eye);
-    const tag = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 1.4, 14), new THREE.MeshStandardMaterial({ color: YARN3[k].passive, roughness: 0.6 }));
+    const arm = named('feeder arm', new THREE.Mesh(new THREE.BoxGeometry(1.2, 1.2, 12), steel)); arm.position.set(0, 0, 7.2); g.add(arm);
+    const eye = named('feeder eyelet', new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.28, 8, 18), steel)); eye.rotation.x = Math.PI / 2; g.add(eye);
+    const tag = named('feeder tag', new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 1.4, 14), new THREE.MeshStandardMaterial({ color: YARN3[k].passive, roughness: 0.6 })));
     tag.position.set(0, 0, 13.8); tag.rotation.x = Math.PI / 2; g.add(tag);
     g.position.copy(at(fa, FER, FEY)); g.lookAt(at(fa, FER + 10, FEY)); scene.add(g);
   });
@@ -3010,7 +3017,7 @@ export function mountCirc3D(el, hooks) {
     const frac = rev * 4 - nc;
     for (let c = first; c < nc; c++) {
       let m = rings.get(c);
-      if (!m) { m = new THREE.Mesh(ringGeo(c, RF * narrow(c)), yM[c % 4].passive); m.userData.z = state.zones; fabG.add(m); rings.set(c, m); }
+      if (!m) { m = named('tube course ' + c, new THREE.Mesh(ringGeo(c, RF * narrow(c)), yM[c % 4].passive)); m.userData.z = state.zones; fabG.add(m); rings.set(c, m); }
       m.position.y = -(nc - 1 - c + frac) * HC - 3.6;
       m.material = yM[c % 4].passive;
     }
@@ -3070,7 +3077,7 @@ export function mountGarment3D(el, hooks) {
   const W = (NN + 6) * PX, LEN = { fl: 22, bl: 22, fu: 30, bu: 30 };
   const slabs = {};
   for (const k of ['fl', 'bl', 'fu', 'bu']) {
-    const f = F[k], m = new THREE.Mesh(new THREE.BoxGeometry(W, LEN[k], 1.3), bedMat(k === 'bl' ? 0.85 : k === 'fl' ? 0.16 : 0.22));
+    const f = F[k], m = named({ fl: 'front lower bed', bl: 'back lower bed', fu: 'front upper bed', bu: 'back upper bed' }[k], new THREE.Mesh(new THREE.BoxGeometry(W, LEN[k], 1.3), bedMat(k === 'bl' ? 0.85 : k === 'fl' ? 0.16 : 0.22)));
     m.quaternion.copy(f.q);
     m.position.copy(f.head).addScaledVector(f.dir, LEN[k] / 2 + 0.6).addScaledVector(f.nor, -0.75);
     m.userData.base = m.position.clone();
@@ -3082,32 +3089,33 @@ export function mountGarment3D(el, hooks) {
   const nGeo = new THREE.BoxGeometry(0.42, 7, 0.32); nGeo.translate(0, 3.5, 0.16);
   const needles = {};
   for (const k of ['fl', 'bl', 'fu', 'bu']) {
-    const m = new THREE.InstancedMesh(nGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.45, roughness: 0.35 }), NN);
+    const m = named('needles ' + k, new THREE.InstancedMesh(nGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.45, roughness: 0.35 }), NN));
     for (let n = 0; n < NN; n++) m.setColorAt(n, new THREE.Color(PAL.steel));
     scene.add(m); needles[k] = m;
   }
   // loops: small rings round the needles, instanced, coloured by tube
   const MAXL = 4 * NN * 2 + 16;
   const lGeo = new THREE.TorusGeometry(0.62, 0.17, 6, 16);
-  const loops = new THREE.InstancedMesh(lGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, emissive: 0x222222 }), MAXL);
+  const loops = named('loops', new THREE.InstancedMesh(lGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, emissive: 0x222222 }), MAXL));
+  loops.userData.yarn = true;
   loops.count = 0; scene.add(loops);
   // the carriage: a bridge over all the beds
   const carMat = new THREE.MeshStandardMaterial({ color: PAL.carrier, metalness: 0.3, roughness: 0.5, transparent: true, opacity: 0.22, depthWrite: false });
   const carriage = new THREE.Group();
-  const cTop = new THREE.Mesh(new THREE.BoxGeometry(6, 1.2, 64), carMat); cTop.position.set(0, 15, 0); carriage.add(cTop);
+  const cTop = named('carriage', new THREE.Mesh(new THREE.BoxGeometry(6, 1.2, 64), carMat)); cTop.position.set(0, 15, 0); carriage.add(cTop);
   cTop.add(new THREE.LineSegments(new THREE.EdgesGeometry(cTop.geometry), new THREE.LineBasicMaterial({ color: PAL.active, transparent: true, opacity: 0.5 })));
   scene.add(carriage);
   // carrier rails and the twelve carriers
   const railMat = new THREE.MeshStandardMaterial({ color: PAL.bedTop, metalness: 0.4, roughness: 0.5 });
   const RAILZ = [-1.3, 0, 1.3], RAILY = 11;
-  RAILZ.forEach(z => { const r = new THREE.Mesh(new THREE.BoxGeometry((NN + 18) * PX, 0.5, 0.5), railMat); r.position.set(PX * 3, RAILY, z); scene.add(r); });
+  RAILZ.forEach(z => { const r = named('carrier rail', new THREE.Mesh(new THREE.BoxGeometry((NN + 18) * PX, 0.5, 0.5), railMat)); r.position.set(PX * 3, RAILY, z); scene.add(r); });
   const carriers = [];
   for (let c = 1; c <= 12; c++) {
     const col = c <= 3 ? TUBEC[['B', 'A', 'C'][c - 1]].passive : '#5b6466';
     const g = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.6, 0.9), new THREE.MeshStandardMaterial({ color: col, roughness: 0.5, metalness: 0.2 }));
+    const body = named('carrier ' + c, new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.6, 0.9), new THREE.MeshStandardMaterial({ color: col, roughness: 0.5, metalness: 0.2 })));
     body.position.y = RAILY - 1.1; g.add(body);
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.22, RAILY - 2.6, 0.5), new THREE.MeshStandardMaterial({ color: PAL.carrier, metalness: 0.4, roughness: 0.4 }));
+    const blade = named('carrier ' + c + ' blade', new THREE.Mesh(new THREE.BoxGeometry(0.22, RAILY - 2.6, 0.5), new THREE.MeshStandardMaterial({ color: PAL.carrier, metalness: 0.4, roughness: 0.4 })));
     blade.position.y = (RAILY - 1.9 + 0.7) / 2; g.add(blade);
     g.position.z = RAILZ[(c - 1) % 3];
     scene.add(g); carriers.push(g);
@@ -3128,8 +3136,8 @@ export function mountGarment3D(el, hooks) {
   const piece = (name, id) => {
     if (pieces[name]) return pieces[name];
     const tex = gridTex.clone(); tex.needsUpdate = true;
-    const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1.6), new THREE.MeshStandardMaterial({ color: TUBEC[id].passive, map: tex, transparent: true, opacity: 0.5, depthWrite: false, roughness: 0.9, side: THREE.DoubleSide }));
-    m.userData.tex = tex; garment.add(m);
+    const m = named('fabric ' + name, new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1.6), new THREE.MeshStandardMaterial({ color: TUBEC[id].passive, map: tex, transparent: true, opacity: 0.5, depthWrite: false, roughness: 0.9, side: THREE.DoubleSide })));
+    m.userData.tex = tex; m.userData.fabric = true; garment.add(m);
     return (pieces[name] = m);
   };
   const place = (m, x0, x1, yTop, h, four) => {
@@ -3334,7 +3342,7 @@ export function mountWeftWarp3D(el, hooks) {
   const wf = fabricView(q('weft'), rows, { top: 9, padX: 2.6 });
   if (wf) {
     wf.mats.passive = dim;
-    const car = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.6, 1.1), steel); wf.scene.add(car);
+    const car = named('carrier', new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.6, 1.1), steel)); wf.scene.add(car);
     api.weft = S => {
       const W = S.weft, cx = xs[0] + W.p * P;
       const courses = []; for (let c = 0; c < W.c; c++) courses.push({ lo: 0, hi: N - 1 });
@@ -3360,10 +3368,10 @@ export function mountWeftWarp3D(el, hooks) {
   const wp = fabricView(q('warp'), rows, { top: 9, padX: 2.6 });
   if (wp) {
     wp.mats.passive = dim;
-    const bar = new THREE.Mesh(new THREE.BoxGeometry((N + 2.2) * P, 1.1, 1.0), new THREE.MeshStandardMaterial({ color: PAL.bed, metalness: 0.3, roughness: 0.5 }));
+    const bar = named('guide bar', new THREE.Mesh(new THREE.BoxGeometry((N + 2.2) * P, 1.1, 1.0), new THREE.MeshStandardMaterial({ color: PAL.bed, metalness: 0.3, roughness: 0.5 })));
     wp.scene.add(bar);
     const guides = [];
-    for (let j = -1; j < N; j++) { const g = new THREE.Mesh(new THREE.BoxGeometry(0.34, 3.2, 0.34), steel); wp.scene.add(g); guides.push(g); }
+    for (let j = -1; j < N; j++) { const g = named('guide ' + j, new THREE.Mesh(new THREE.BoxGeometry(0.34, 3.2, 0.34), steel)); wp.scene.add(g); guides.push(g); }
     const TR = 2;   // the yarn followed (it laps needles 3 and 4)
     api.warp = S => {
       // (the guides stay behind the fabric, on the underlap side; swinging in, they dip between the needles)
@@ -3404,15 +3412,15 @@ export function mountCompound3D(el, hooks) {
   const W = (y0, a, b, x = 0) => V(a, y0 + b, x);
   const place = (g, y0) => { g.matrixAutoUpdate = false; g.matrix.copy(LIE).setPosition(0, y0, 0); g.matrixWorldNeedsUpdate = true; scene.add(g); };
   // the latch needle
-  const gL = new THREE.Group();
-  gL.add(new THREE.Mesh(K.body, K.steel));
-  const rv = new THREE.Mesh(K.rivet, K.steel); rv.position.set(0, N.PIV.a, N.PIV.b); gL.add(rv);
+  const gL = new THREE.Group(); gL.name = 'latch needle';
+  gL.add(named('stem and hook', new THREE.Mesh(K.body, K.steel)));
+  const rv = named('rivet', new THREE.Mesh(K.rivet, K.steel)); rv.position.set(0, N.PIV.a, N.PIV.b); gL.add(rv);
   const latch = new THREE.Group(); latch.position.set(0, N.PIV.a, N.PIV.b);
-  latch.add(new THREE.Mesh(K.blade, K.latchMat), new THREE.Mesh(K.spoon, K.latchMat)); gL.add(latch);
+  latch.add(named('latch blade', new THREE.Mesh(K.blade, K.latchMat)), named('latch spoon', new THREE.Mesh(K.spoon, K.latchMat))); gL.add(latch);
   place(gL, YL);
   // the compound needle: the same body, no latch, and the slider
-  const gC = new THREE.Group();
-  gC.add(new THREE.Mesh(K.body, K.steel));
+  const gC = new THREE.Group(); gC.name = 'compound needle';
+  gC.add(named('stem and hook', new THREE.Mesh(K.body, K.steel)));
   place(gC, YC);
   const sliderMat = new THREE.MeshStandardMaterial({ color: PAL.latch, metalness: 0.35, roughness: 0.32, emissive: '#1a2022' });
   // one blade: a band along the face of the stem, and at its front a short nose rising to the
@@ -3425,8 +3433,8 @@ export function mountCompound3D(el, hooks) {
   const bladeGeo = new THREE.ExtrudeGeometry(bl, { depth: 0.2, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 1, curveSegments: 12 });
   bladeGeo.translate(0, 0, -0.1); bladeGeo.applyMatrix4(PERMUTE);
   const slider = new THREE.Group();
-  for (const sx of [-1, 1]) { const m = new THREE.Mesh(bladeGeo, sliderMat); m.position.x = sx * (N.T / 2 + 0.14); slider.add(m); }
-  const sb = new THREE.Mesh(new THREE.BoxGeometry(N.T + 0.68, 2.4, 2.3), sliderMat); sb.position.set(0, -21.2, 1.75); slider.add(sb);
+  for (const sx of [-1, 1]) { const m = named('slider blade', new THREE.Mesh(bladeGeo, sliderMat)); m.position.x = sx * (N.T / 2 + 0.14); slider.add(m); }
+  const sb = named('slider butt', new THREE.Mesh(new THREE.BoxGeometry(N.T + 0.68, 2.4, 2.3), sliderMat)); sb.position.set(0, -21.2, 1.75); slider.add(sb);
   gC.add(slider);
   // step 3's loops: a loop lying in each hook; on the compound needle a second loop, A, parked round
   // the slider's two noses and the stem they ride on

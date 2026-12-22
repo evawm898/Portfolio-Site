@@ -22,6 +22,12 @@ old truth and -0.7% to +1.5% against the new one, so exact goes 25 -> 28 of 63 (
 24 -> 26, sloppy +20% 24 -> 27. knit_02's wale cases are unchanged in kind (+14% to +92%); one half-stitch case
 loses its match (39 -> 40). Medians are unchanged to the nearest point. The figures in the list above are main's.
 
+RE-PINNED 2026-12-22 for the second truth audit (#678): jersey W is 4.69, knit_06 is calibrated at 171.6 px/cm with 3.52 W,
+knit_09 is 4.59 x 6.85 at 170.5 px/in. One case moves: knit_09's lower-right sloppy -20% wale box reads +10.9% against the
+corrected truth (was +7.8%), so sloppy -20% goes 26 -> 25. Exact, sloppy +20%, miscount, half-stitch and the medians
+are unchanged. Setting knit_08's wale to 4.69 the same day (the jersey photograph) moves one more: sloppy +20% goes
+27 -> 28.
+
 A case count moving either way fails, so an improvement re-pins here and in the README; the PR that makes the
 miscount detectable (counted / automatic reading near 0.5 or 2) is expected to leave these counts alone and add
 its own flag.
@@ -36,8 +42,8 @@ import verify_simulation as vs
 # case -> (axis-cases, within 10%, no match)
 PINNED = {
     "exact": (63, 28, 5),
-    "sloppy -20%": (63, 26, 5),
-    "sloppy +20%": (63, 27, 5),
+    "sloppy -20%": (63, 25, 5),
+    "sloppy +20%": (63, 28, 5),
     "miscount +1 (2x box)": (63, 3, 12),
     "half-stitch (0.5x box)": (63, 0, 40),
 }
