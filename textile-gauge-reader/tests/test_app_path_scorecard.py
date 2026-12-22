@@ -96,7 +96,7 @@ No analyzer change: recorded truths were corrected from the photos, by Eva's rul
 -5.5 -> +0.7 on (a), -6.2 -> -0.0 on (b). knit_06 W is 3.52 at 171.6 px/cm (was 3.8 at 184.4): the calibration the
 app is given moved, so it now proposes 2 areas (was 4) and both axes are re-read, W -4.2 -> -2.6 uncertain, C
 -1.5 -> -4.1 confident. knit_09 is 4.59 x 6.85 at 170.5 px/in (was 5.1 x 7.6 at 187): 2 areas (was 3), W -1.9 ->
-+0.4, C -1.0 -> -0.2, both still confident. The WITHHELD_RULER "was" figures below are against the scales recorded
++0.4, C -1.0 -> -0.2, both still confident. knit_08 (the jersey photograph) is 4.69 too (was 4.5): W +4.8 -> +0.6. The WITHHELD_RULER "was" figures below are against the scales recorded
 at the time.
 """
 from __future__ import annotations
@@ -124,7 +124,7 @@ BASELINE = {
     ('truth', 'knit_06', 'course'): -4.1,
     ('truth', 'knit_06', 'wale'): -2.6,
     ('truth', 'knit_08', 'course'): -2.2,
-    ('truth', 'knit_08', 'wale'): 4.8,
+    ('truth', 'knit_08', 'wale'): 0.6,
     ('truth', 'knit_09', 'course'): -0.2,
     ('truth', 'knit_09', 'wale'): 0.4,
     ('truth', 'synth_garter', 'course'): 0.1,
@@ -146,7 +146,7 @@ BASELINE = {
     ('ruler', 'knit_06', 'course'): -4.1,
     ('ruler', 'knit_06', 'wale'): -2.6,
     ('ruler', 'knit_08', 'course'): -2.2,
-    ('ruler', 'knit_08', 'wale'): 4.8,
+    ('ruler', 'knit_08', 'wale'): 0.6,
     ('ruler', 'knit_09', 'course'): -0.2,
     ('ruler', 'knit_09', 'wale'): 0.4,
     ('ruler', 'synth_garter', 'course'): 0.1,
