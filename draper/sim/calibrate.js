@@ -56,11 +56,13 @@ export function calibrate(card, { h = 0.0075, seeds = [1, 2, 3], fresh = [11, 12
   for (const along of ['warp', 'weft']) { const r = stripTest(m, { load, along, h, watch }); check(`Stretch, ${along}`, r.stretch_pct, c.stretch[`${along}_pct`], '%', BARS.stretch); check(`Recovery, ${along}`, r.recovery_pct, c.recovery_pct[along], '%', BARS.recovery); }
   if (c.bias) check('Stretch, bias', stripTest(m, { load: c.bias.load_N_per_m, along: 'bias', h, watch }).stretch_pct, c.bias.stretch_pct, '%', BARS.stretch);
   for (const along of ['warp', 'weft']) check(`Bending length, ${along}`, cantileverTest(m, { expect: bendingLength(m, along === 'warp' ? 'Warp' : 'Weft'), along, h, watch }).bending_length_cm, c.bending_length_cm[along], 'cm', BARS.bending);
-  const last = drape(fresh); check('Drape coefficient', last.mean, want, '%', BARS.drape);
-  return { card: c, material: m, h, steps, residuals, converged: residuals.every((r) => r.ok), outOfReach: reach.outOfReach, drape: { runs: last.runs, mean: last.mean, spread: spread(last.runs.map((r) => r.drape_coefficient_pct)), nodes: mean(last.runs.map((r) => r.nodes)) } };
+  const last = drape(fresh), off = last.mean - want; check('Drape coefficient', last.mean, want, '%', BARS.drape);
+  const outOfReach = reach.edge * off > 0 ? off : null;             // at the end of the range and still off that way: as near as this model gets
+  return { card: c, material: m, h, steps, residuals, converged: residuals.every((r) => r.ok), outOfReach, drape: { runs: last.runs, mean: last.mean, spread: spread(last.runs.map((r) => r.drape_coefficient_pct)), nodes: mean(last.runs.map((r) => r.nodes)) } };
 }
 
-/* Drape coefficient rises with twist. Close in on the card's value from both sides; stop at the edge if it is never met. */
+/* Drape coefficient rises with twist. Close in on the card's value from both sides; stop at the end of the range if it is
+   never met. edge: 1 where the cloth cannot be made to hang any lower, −1 where it cannot hang any higher, else 0. */
 function tuneTwist(f, start) {
   let lo = TWIST.low, hi = TWIST.high, flo = null, fhi = null, t = Math.min(hi, Math.max(lo, start)), best = { twist: t, off: Infinity };
   for (let n = 0; n < 10; n++) {
@@ -71,8 +73,7 @@ function tuneTwist(f, start) {
     if (flo !== null && fhi !== null) { const s = lo + ((hi - lo) * -flo) / (fhi - flo), pad = 0.1 * (hi - lo); t = Math.min(hi - pad, Math.max(lo + pad, s)); }
     else t = e < 0 ? Math.min(TWIST.high, lo + Math.max(0.1, -e * 0.09)) : Math.max(TWIST.low, hi - Math.max(0.1, e * 0.09));        // about eleven points a unit
   }
-  const edge = best.twist <= TWIST.low + 1e-9 || best.twist >= TWIST.high - 1e-9;
-  return { twist: best.twist, outOfReach: edge && Math.abs(best.off) > 0.25 ? best.off : null };
+  return { twist: best.twist, edge: best.off > 0.25 && best.twist <= TWIST.low + 1e-9 ? 1 : best.off < -0.25 && best.twist >= TWIST.high - 1e-9 ? -1 : 0 };
 }
 
 /* A result small enough to store or send: what was found, and how far each simulated test is from the card. */

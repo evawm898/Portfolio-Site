@@ -58,7 +58,7 @@ These are not to be moved to fit a result. If one is missed, the result says so.
 | D2 | Woven 0.16 % and 0.17 % longer than cut | met |
 | B1 | | **not measured** |
 
-`node tools/draper/verify-sim.mjs` runs all of these again in half a minute.
+`node tools/draper/verify-sim.mjs` runs all of these again in under a minute.
 
 ### Calibration
 
@@ -78,6 +78,18 @@ At a 10 mm mesh edge, from a textbook first guess:
 From badly wrong starts (stiffnesses 0.25 to 4 times what they should be) the woven comes back in 15 trials (drape −0.00
 points, worst number 0.5 % off) and the knit in 18 (drape −1.01 points). The knit's coefficient scatters by 1.3 points from
 one placement to the next, which is most of what is left over.
+
+**Six more invented cards,** run to see how far the tuner carries. They have no bars, and nothing was changed to suit them.
+Stretch, recovery and bending length came within 0.3 % on all six.
+
+| | g/m² | Bending length, warp / weft | Drape on the card | Simulated | Time |
+|---|---|---|---|---|---|
+| Chiffon | 50 | 1.7 / 1.4 cm | 40 % | 40.0 | 71 s |
+| Silk satin | 90 | 2.2 / 1.6 cm | 50 % | 52.9, the lowest this model gets | 40 s |
+| Power mesh | 200 | 1.0 / 0.9 cm | 22 % | 18.0, the highest this model gets | 8 s |
+| Rib knit | 250 | 1.4 / 0.8 cm | 25 % | 24.1 | 13 s |
+| Denim | 400 | 4.5 / 3.2 cm | 90 % | 89.8 | 6 s |
+| Wool coating | 500 | 3.0 / 2.8 cm | 80 % | 79.8 | 6 s |
 
 ### Mixed demo
 
@@ -135,8 +147,8 @@ than on the material. A 50 cm strip that should stretch **1.10 %** under the car
 
 The solver now minimises the same thing XPBD does each substep (positions, inertia and material energy) but across the
 whole cloth at once, with a few conjugate-gradient iterations that start from the cloth's real forces. At rest those forces
-balance and there is nothing left to solve, so the resting shape is the material's own whatever the number of iterations.
-That is what makes calibration possible. The header of `draper/sim/cpu.js` has the equations.
+balance and there is nothing left to solve, so wherever the cloth comes to rest, it is the material holding it there and not
+an unfinished solve. That is what makes calibration possible. The header of `draper/sim/cpu.js` has the equations.
 
 **Patches.** Ten iterations carry a correction ten vertices far, so on their own they make a stiff sheet fall in slow
 motion. Up to 40 patches, each able to shift as one, are solved exactly beside them:
@@ -167,8 +179,8 @@ a second:
 
 The plan was to find shear from the drape coefficient. It barely moves it: twenty times the shear stiffness, 10 to 200 N/m,
 took the woven from 76.8 to 80.6 % and the knit from 26.2 to 29.3 %. That is too little to tune against. How stiffly the
-cloth bends on the bias (`twist`) moves it by 8 to 14 points over its range, so that is what is tuned. Shear is a textbook 42 N/m unless the card has the optional
-45° strip, which `docs/fabric-card.md` recommends.
+cloth bends on the bias (`twist`) moves it by 8 to 14 points over its range, so that is what is tuned. Shear is a textbook
+42 N/m unless the card has the optional 45° strip, which `docs/fabric-card.md` recommends.
 
 ### Smaller changes
 
@@ -198,6 +210,8 @@ both solvers. The page refuses the GPU at 2 % disagreement. Faults planted on pu
 - **Sliding cloth can stop up to 40 % short** at the page's speed. Cloth that holds still is exact.
 - **Light cloth rests where friction leaves it.** With 0.6 kg in the hems, ten iterations end within 1.4 mm of eighty. With
   nothing in them, up to 11 mm away, because it came down slightly differently.
+- **How soft cloth falls decides which folds it keeps.** Solved with sixteen times the work, the calibrated knit drapes to
+  28.8 % instead of 27.4 and the chiffon to about 43 % instead of 40. The woven gives 78.0 % both ways.
 - **Recovery** is modelled in the strip test only, not in the demo or on the GPU.
 - **A seam has no stretch or stiffness of its own.**
 
@@ -223,7 +237,7 @@ own and shares nothing with it yet. To drape its patterns, something has to turn
 | `draper/sim/scenes.js`, `draper/sim/bench.js`, `draper/sim/view.js`, `draper/sim/worker.js`, `draper-sim.html/.css/.js` | the page |
 | `tools/draper/calibrate.mjs` | tune a card from the command line |
 | `tools/draper/bench.mjs` | the solver's speed without a screen |
-| `tools/draper/verify-sim.mjs` | the bars; `--negative-control` breaks the engine 18 ways and wants each one noticed |
+| `tools/draper/verify-sim.mjs` | the bars; `--negative-control` breaks the engine 19 ways and wants each one noticed |
 | `tools/draper/verify-sim-page.mjs` | the page in Chromium, WebGPU included; `--negative-control` breaks it 5 ways |
 
 `verify-sim.mjs` runs in CI (`draper-sim-gate.yml`). The page check wants a browser with WebGPU and is run by hand.
@@ -244,4 +258,5 @@ Sources: [drape coefficient](https://eprints.whiterose.ac.uk/id/eprint/82935/1/F
 - **Dec 22** The GPU self-check turned out blind to weft, shear and friction. Rebuilding it showed that sliding cloth stopped
   too soon; the friction pressure was changed in both solvers.
 - **Dec 22** Moved from `/draper` to `/draper-sim`: the pattern core had taken that page.
+- **Dec 22** Six more fabrics through the tuner: four converge, two ask for a drape this model cannot reach.
 - **Next** Benchmark on the iPhone Duo.

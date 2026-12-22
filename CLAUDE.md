@@ -13412,7 +13412,7 @@ anything ran, results, limits, what joining the pattern core takes), then `cpu.j
 - Units are SI. A material comes from a **fabric card** (`docs/fabric-card.md`) through the tuner (`calibrate.js`). The drape
   coefficient sets `twist` (bending on the bias), not shear, and `twist` holds for one mesh edge, with the lattice along the
   grain. After changing the solver run `node tools/draper/calibrate.mjs --write`.
-- Gates: `node tools/draper/verify-sim.mjs` (Node, CI `draper-sim-gate.yml`, 18 mutants) and `verify-sim-page.mjs` (Chromium
+- Gates: `node tools/draper/verify-sim.mjs` (Node, CI `draper-sim-gate.yml`, 19 mutants) and `verify-sim-page.mjs` (Chromium
   with software WebGPU, by hand, 5 mutants). **Speed on a phone is unmeasured until SIM-PLAN.md's phone table has a row.**
 
 ## `/knitting-machines` — Field Notes No. 05, "Needle by Needle" (pointer only)

@@ -145,6 +145,16 @@ const CHECKS = {
   },
   /* C: the tuner, from the textbook guess and from a badly wrong one. The bars are the card's */
   Cwoven: (M) => tune(M, 0), Cknit: (M) => tune(M, 1), CwovenWrong: (M) => tune(M, 0, true), CknitWrong: (M) => tune(M, 1, true),
+  /* the knit with a drape it cannot have at its bending lengths: matched everywhere else, and told how near it came.
+     At a 15 mm mesh, to be quick */
+  async Creach(M) {
+    const out = [];
+    for (const [ask, side] of [[60, -1], [8, 1]]) {
+      const r = M.summary(M.calibrate({ ...M.CARDS[1], drape: { coefficient_pct: ask } }, { h: 0.015 })), d = r.residuals.find((q) => q.name === 'Drape coefficient'), missed = r.residuals.filter((q) => !q.ok).map((q) => q.name);
+      out.push([!r.converged && missed.length === 1 && missed[0] === d.name, `asked for ${ask} %: ${r.converged ? 'claims to have it' : `misses ${missed.join(', ')}`}`], [Math.sign(r.outOfReach) === side && Math.abs(r.outOfReach - (d.reads - ask)) < 0.01, `says ${r.outOfReach === null ? 'nothing' : signed(r.outOfReach, 2)} points is as near as it gets; the table has ${signed(d.reads - ask, 2)}`]);
+    }
+    return out;
+  },
   /* D: the knit sewn to the woven, at the page's own settings */
   Dend: (M) => demo(M, 'end'), Dbeside: (M) => demo(M, 'beside'),
   /* the two ends of the page's weight slider: light cloth hovers at the body, heavy cloth is hard on it */
@@ -165,7 +175,7 @@ async function demo(M, layout) {
   if (layout === 'end') out.push([Math.abs(woven.load_N_per_m / knit.load_N_per_m - 1) < 0.1, `both carry the same load: ${woven.load_N_per_m.toFixed(1)} and ${knit.load_N_per_m.toFixed(1)} N/m`]); else out.push([woven.load_N_per_m > 1.2 * knit.load_N_per_m, `woven carries ${woven.load_N_per_m.toFixed(1)} N/m, knit ${knit.load_N_per_m.toFixed(1)}`]);
   return out;
 }
-const TITLES = { P1: 'P1, P3  Strip against Hooke’s law, few and many substeps', P2: 'P2  Droop of a strip against its bending length', P4: 'P4  Friction on a slope', P5: 'P5  Seam under load', P6: 'P6  Resting on the body', O: 'O  Overload', F: 'F  Falling and swinging at ten iterations', T: 'T  Thrown at the body', S: 'S  Sliding to a stop at ten iterations', R: 'R  Drape reader', K: 'K  Fabric card', B: 'B  Benchmark with one solver failing', Cwoven: 'C  Tuning the stiff woven', Cknit: 'C  Tuning the soft knit', CwovenWrong: 'C  Stiff woven, from a wrong start', CknitWrong: 'C  Soft knit, from a wrong start', Dend: 'D  Knit sewn to woven, end to end', Dbeside: 'D  Knit sewn to woven, side by side', Dhem: 'D  The same with no weight and with the most' };
+const TITLES = { P1: 'P1, P3  Strip against Hooke’s law, few and many substeps', P2: 'P2  Droop of a strip against its bending length', P4: 'P4  Friction on a slope', P5: 'P5  Seam under load', P6: 'P6  Resting on the body', O: 'O  Overload', F: 'F  Falling and swinging at ten iterations', T: 'T  Thrown at the body', S: 'S  Sliding to a stop at ten iterations', R: 'R  Drape reader', K: 'K  Fabric card', B: 'B  Benchmark with one solver failing', Cwoven: 'C  Tuning the stiff woven', Cknit: 'C  Tuning the soft knit', CwovenWrong: 'C  Stiff woven, from a wrong start', CknitWrong: 'C  Soft knit, from a wrong start', Creach: 'C  A drape the model cannot reach', Dend: 'D  Knit sewn to woven, end to end', Dbeside: 'D  Knit sewn to woven, side by side', Dhem: 'D  The same with no weight and with the most' };
 
 /* ---------- breaking it on purpose ----------
    name, file, the line that is there, what replaces it, the checks that have to notice */
@@ -186,6 +196,7 @@ const MUTANTS = [
   ['anything-is-a-card', 'card', "if (bad.length) throw new Error(bad.join('; '));", '', ['K']],
   ['one-failure-ends-it', 'bench', 'tired.add(kind); failed.push(', 'for (const k of kinds) tired.add(k); failed.push(', ['B']],
   ['timid-tuner', 'calibrate', 'm[`k${D}`] *= r.stretch_pct / want;', 'm[`k${D}`] *= (r.stretch_pct / want) ** 0.1;', ['CknitWrong']],
+  ['two-stories', 'calibrate', 'reach.edge * off > 0 ? off : null;', 'reach.edge * off > 0 ? 1.1 * off : null;', ['Creach']],
   ['nothing-stays-stretched', 'cpu', 'if (this.creep) this.set(dt);', '', ['Cknit']],
   ['pieces-swapped', 'scenes', '? [{ mesh, material: materials[0], place: (x, y) => [x - W / 2, y0, y - L] }, { mesh, material: materials[1],', '? [{ mesh, material: materials[1], place: (x, y) => [x - W / 2, y0, y - L] }, { mesh, material: materials[0],', ['Dend']],
 ];
