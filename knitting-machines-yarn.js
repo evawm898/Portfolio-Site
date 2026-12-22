@@ -24,13 +24,18 @@ export const NEEDLE = {
   TIP: 140 * Math.PI / 180,                   // where the hook's point ends
   PIV: { a: -7.2, b: -0.5 }, L: 6.05,         // the latch: its rivet, its length
   OPEN: 170 * Math.PI / 180, SHUT: 0, TAIL: -56,
+  SHO: { a: -17.2, h: 0.9 },                  // the shoulder that stops a loop when the needle goes on to transfer height
+  LEAF: { a: [-22.6, -21.3, -18.1, -15.9], x: [0.5, 2.05, 2.15, 0.5], b: [-1.9, -0.1], t: 0.12 },   // the spring leaf on the needle's side, open: it holds a loop wide, so that the other bed's needle can come up inside it
 };
 // the latch shut: its spoon against the hook's point
 NEEDLE.SHUT = Math.atan2(NEEDLE.HB + Math.sin(NEEDLE.TIP) * 1.25 + 0.28 - NEEDLE.PIV.b, Math.cos(NEEDLE.TIP) * 1.25 - 0.35 - NEEDLE.PIV.a);
 export const toF = (x, u, n) => [x, (u + n) * S45, (n - u) * S45];
 export const toB = (x, u, n) => [x, (u + n) * S45, -GAP - (n - u) * S45];
+// the leaf lies flat against the stem in the trick and springs open as it comes out (0..1); on a front needle it is on
+// the operator's right, on a back needle on the operator's left
+export const leafOpen = u => slope((u + NEEDLE.LEAF.a[2] - 0.4) / 3);
 // how far a needle is pushed out of its trick (the hook's centre from the verge)
-export const HEIGHT = { REST: -1.5, TUCK: 10.4, CLEAR: 15.3, TRANSFER: 20.5, RECEIVE: 10, KNOCK: -8.9 };
+export const HEIGHT = { REST: -1.5, TUCK: 10.4, CLEAR: 15.3, TRANSFER: 23.2, RECEIVE: 10, KNOCK: -8.9 };
 
 // ------------------------------------------------------------------------------------------------
 // THE CAMS. xi: how far the carriage has gone past a needle, in needle pitches (negative: still to come)
@@ -48,6 +53,17 @@ export function lift(xi, c = CAM) {
   if (xi < c.h1) return c.knock + (c.rest - c.knock) * slope((xi - c.d1) / (c.h1 - c.d1));
   return c.rest;
 }
+// what a needle can do in a pass, as its height at each stage. K: knit, T: tuck (up to tuck height only, and drawn down
+// less far, because it still has its old loop), M: miss, '-': not in this row
+const stroke = c => xi => lift(xi, c), path = q => xi => { if (xi <= q[0][0]) return q[0][1]; for (let i = 1; i < q.length; i++) if (xi < q[i][0]) return q[i - 1][1] + (q[i][1] - q[i - 1][1]) * slope((xi - q[i - 1][0]) / (q[i][0] - q[i - 1][0])); return q[q.length - 1][1]; };
+export const DO = {
+  K: stroke(CAM), T: stroke({ ...CAM, clear: HEIGHT.TUCK, knock: -4 }), M: () => CAM.rest, '-': () => CAM.rest,
+  // a loop changes needle. The one that has it goes all the way up, and its leaf holds the loop wide; the other one
+  // comes up into the loop and waits there, the loop lying across its stem, while the first goes down, its latch shut
+  // by the loop, and lets go. Then the second goes down and has the loop in its hook.
+  GIVE: path([[-3.4, HEIGHT.REST], [-0.9, HEIGHT.TRANSFER], [1, HEIGHT.TRANSFER], [4.8, HEIGHT.REST]]),
+  TAKE: path([[-0.6, HEIGHT.REST], [0.8, HEIGHT.RECEIVE], [4.7, HEIGHT.RECEIVE], [6.3, HEIGHT.REST]]),
+};
 export const drop = xi => HC * slope((xi - 3.1) / 1.8, 0.3);       // the take-down: one course a pass
 // the take-down comes along with the carriage, so a point is lowered when the carriage has passed its place in the row
 // (a, in pitches). Past the last joint of a row (e) that place hardly changes: the turn at the edge goes down as one.

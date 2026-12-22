@@ -100,15 +100,15 @@ export class World {
     let d = 9; const lim = 1.6;
     if (this.bed !== 'none') { d = Math.min(d, sdBedF(y, z)); if (this.bed === 'FB') d = Math.min(d, sdBedB(y, z)); }
     for (const q of this.near(x)) {
-      const dx = x - q.x; if (dx > lim || dx < -lim) continue;
+      const dx = x - q.x, far = q.leaf ? 3.4 : lim; if (dx > far || dx < -far) continue;
       let a, b; if (q.bed === 'F') { a = (y - z) * S45 - q.u; b = (y + z) * S45 - q.n; } else { const zz = -GAP - z; a = (y - zz) * S45 - q.u; b = (y + zz) * S45 - q.n; }
       if (a > 3 || b > 4.6 + (q.th != null ? 3.4 : 0) || b < -4) continue;
-      const e = sdNeedle(dx, a, b, q.th); if (e < d) d = e;
+      const e = sdNeedle(dx, a, b, q.th, q.leaf, q.bed === 'F' ? 1 : -1); if (e < d) d = e;
     }
     for (const q of this.eyelets) { const e = q(x, y, z); if (e < d) d = e; }
     return d;
   }
-  near(x) { const r = []; for (const q of this.needles) if (Math.abs(x - q.x) < 1.7) r.push(q); return r; }
+  near(x) { const r = []; for (const q of this.needles) if (Math.abs(x - q.x) < (q.leaf ? 3.5 : 1.7)) r.push(q); return r; }
   // samples (nodes and mid-segments) close enough to the steel to matter in this step
   steelList(reach = 0.35) {
     const { X, SA, W, dYS } = this, out = [];

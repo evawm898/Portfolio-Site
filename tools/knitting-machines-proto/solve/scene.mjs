@@ -4,15 +4,13 @@
 // A scene is a list of passes. Each pass lays yarn (every needle in it knits, tucks or misses) or lays none (loops
 // change needle). Time is the carriage's place, in needle pitches, counted on from pass to pass. Course names are the
 // yarn passes that made them: 1, 2, ... are knitted here; 0, -1, -2, ... hang from the start.
-import fs from 'node:fs'; import { P, EYE, HC, CAM, RACK0, E as H, lift, slope, drop } from './rig.mjs';
+import fs from 'node:fs'; import { P, GAP, S45, EYE, HC, RACK0, drop, leafOpen, DO } from './rig.mjs';
 import { readClip } from '../../../knitting-machines-yarn.js'; import { Plain, XA, XB } from './window.mjs'; import { Sim, Yarn, SEG } from './sim.mjs'; import { H0 } from './solve.mjs'; import { lengthOf } from './knit.mjs';
 export const rev = q => { const o = []; for (let i = q.length / 3 - 1; i >= 0; i--) o.push(q[i * 3], q[i * 3 + 1], q[i * 3 + 2]); return o; };
 export const ease = f => { f = Math.min(1, Math.max(0, f)); return f * f * (3 - 2 * f); };
-// what a needle does in a pass
-export const CAMS = { K: CAM, T: { ...CAM, clear: H.TUCK, knock: -4 }, M: { ...CAM, clear: CAM.rest, knock: CAM.rest } };
 export class Scene {
   // n: needles along the front bed, 0 and n - 1 given; needles: all of them, { id, bed, k }; passes: [{ d, op(id), yarn,
-  // height(q, xi, t) }]; below: how many courses hang, the lowest given; guide(c, id, side): how strongly a loop's half
+  // span }]; below: how many courses hang, the lowest given; guide(c, id, side): how strongly a loop's half
   // is drawn towards the plain shape
   constructor({ clip, n, needles = null, passes, below = 4, guide = () => 0, hang = 0.015, iters = 16, dt = 0.01, rec = 5, seg = SEG, ...sim }) {
     Object.assign(this, { n, passes, guide, hang, dt, rec, S: seg }); this.plain = clip instanceof Plain ? clip : new Plain(typeof clip === 'string' ? readClip(JSON.parse(fs.readFileSync(clip))) : clip);
@@ -24,7 +22,7 @@ export class Scene {
     this.sim = new Sim({ needles: this.needles, yarns: old, bed: 'FB', iters, ...sim }); const s = this.sim; this.old = old;
     s.drive = t => {
       const p = this.pass(t), X = this.X(p, t); this.now = { p, X, t };
-      for (const q of this.needles) { q.x = q.k * P + (q.bed === 'B' ? RACK0 + this.rack(t) * P : 0); q.u = this.height(q, p, t); }
+      for (const q of this.needles) { q.x = q.k * P + (q.bed === 'B' ? RACK0 + this.rack(t) * P : 0); q.u = this.height(q, p, t); q.leaf = leafOpen(q.u); }
       for (let i = 0; i < lowest.n; i++) lowest.p[i * 3 + 1] = low0[i * 3 + 1] - p.c0 * HC - (p.yarn === false ? 0 : drop(p.d * (X - low0[i * 3] / P)));
       s.eyeAt = p.yarn === false ? null : [Math.min(n - 1 + 5, Math.max(-5, X)) * P, EYE.y, EYE.z];
       if (p.yarn !== false) this.feed(p, t, X); this.solids && (s.solids = this.solids(t));
@@ -40,8 +38,8 @@ export class Scene {
   X(p, t) { const s = t - p.t0 + XA; return p.d > 0 ? s : this.n - 1 - s; }
   xi(q, p, X) { return p.d * (X - q.x / P); }
   rack(t) { return this.racks ? this.racks(t) : 0; }
-  op(q, p) { return p.op ? p.op(q.id) || 'K' : q.bed === 'F' ? 'K' : 'M'; }
-  height(q, p, t) { if (p.height) { const h = p.height(q, this.xi(q, p, this.X(p, t)), t); if (h != null) return h; } if (p.yarn === false) return CAM.rest; return lift(this.xi(q, p, this.X(p, t)), CAMS[this.op(q, p)]); }
+  op(q, p) { return p.op?.(q.id) || (q.bed === 'F' && p.yarn !== false ? 'K' : '-'); }
+  height(q, p, t) { return DO[this.op(q, p)](this.xi(q, p, this.X(p, t))); }
   // plain fabric: course c at front needle k
   given(c, k, t) {
     const p = this.pass(t), age = p.c0 + 1 - c; if (age < 0) return null; const q = p.yarn === false ? this.plain.piece(age, XA, 1) : this.plain.piece(age, p.d * (this.X(p, t) - k), p.d); if (!q) return null;
@@ -55,7 +53,7 @@ export class Scene {
     const lay = q => d > 0 ? Array.from(q) : rev(q);
     if (!y) {
       if (d * (X - first) < 0.62) return; const q = lay(this.given(c, first, t)), e = s.eyeAt, a = q.slice(-3), m = Math.max(2, Math.round(Math.hypot(e[0] - a[0], e[1] - a[1], e[2] - a[2]) / H0)); for (let i = 1; i <= m; i++) for (let k = 0; k < 3; k++) q.push(a[k] + (e[k] - a[k]) * i / m);
-      y = new Yarn('c' + c, q, { lock: SEG }); y.c = c; y.marks = [{ c, id: 'F' + first, k: first, a: 0, b: SEG, back: d < 0 }]; y.rest.fill(-1); y.eye = e; y.todo = this.needles.filter(q => !this.isGiven(q) && !(q.bed === 'B' && this.op(q, p) === 'M')).sort((a, b) => d * (a.x - b.x)); s.yarns.push(y);
+      y = new Yarn('c' + c, q, { lock: SEG }); y.c = c; y.marks = [{ c, id: 'F' + first, k: first, a: 0, b: SEG, back: d < 0 }]; y.rest.fill(-1); y.eye = e; y.todo = this.needles.filter(q => !this.isGiven(q) && this.op(q, p) !== '-').sort((a, b) => d * (a.x - b.x)); s.yarns.push(y);
     }
     if (!y.eye) return;
     if (d * (X - last) > -0.395) {
@@ -86,10 +84,19 @@ export class Scene {
       if (m.k === 0 || m.k === this.n - 1 || m.id[0] !== 'F') continue; const wl = this.guide(m.c, m.id, -1, t), wr = this.guide(m.c, m.id, 1, t); if (!wl && !wr) continue; const q = this.given(m.c, m.k, t); if (!q) continue; const n = m.b - m.a;
       for (const [w, side] of [[wl, -1], [wr, 1]]) { if (!w) continue; const from = (side < 0) !== !!m.back ? 1 : -1; let s = 0;                 // (from this side of the loop inwards)
         for (let h = 0; h <= n; h++) { const i = from > 0 ? m.a + h : m.b - h; if (h) s += y.rest[from > 0 ? i - 1 : i]; const u = s / L * S; if (u > S / 2) break; const v = side < 0 ? u : S - u, j = Math.min(S - 1, Math.floor(v)), f = v - j; g.push([y, i, w * (u > 0.4 * S ? (S / 2 - u) / (0.1 * S) + 0.05 : 1), q[j * 3] + (q[j * 3 + 3] - q[j * 3]) * f, q[j * 3 + 1] + (q[j * 3 + 4] - q[j * 3 + 1]) * f, q[j * 3 + 2] + (q[j * 3 + 5] - q[j * 3 + 2]) * f]); } }
-    } } return g;
+    } } if (this.tug) this.tug(t, g); return g;
+  }
+  // a loop with more (or less) yarn in it than plain knitting puts there, from the start
+  long(c, id, L) { const y = this.sim.yarns.find(q => q.c === c), m = y.marks.find(q => q.id === id); this.more ||= []; this.more.push([y, m, L]); }
+  // the fabric's pull on a loop that lies over needle q. min: it is held at least this far out from the bed (while the
+  // needle lets it go, the loop's other leg keeps it from riding down with the needle); max: at most this far (while the
+  // needle comes up through it, the take-down keeps it from riding up)
+  hold(g, c, id, q, { min = -99, max = 99 }, w = 6, reach = [-1.4, 0.9]) {
+    const y = this.sim.yarns.find(v => v.c === c), m = y && y.marks.find(v => v.id === id); if (!m) return; const sd = q.bed === 'F' ? 1 : -1;
+    for (let i = m.a; i <= m.b; i++) { const [X, Y, Z0] = y.at(i), dx = (X - q.x) * sd, Z = q.bed === 'F' ? Z0 : -GAP - Z0, a = (Y - Z) * S45, b = (Y + Z) * S45; if (dx < reach[0] || dx > reach[1] || b < -0.2 || (a >= min && a <= max)) continue; const d = ((a < min ? min : max) - a) * S45; g.push([y, i, w, null, Y + d, q.bed === 'F' ? Z0 - d : Z0 + d]); }
   }
   run({ log = null, until = Infinity } = {}) {
-    const s = this.sim, frames = [], T0 = Date.now(); for (let i = 0; i < 80; i++) s.step(0); s.worst = { yy: 0, ys: 0 }; let c = 0;
+    const s = this.sim, frames = [], T0 = Date.now(); for (let i = 0; i < 80; i++) { for (const [y, m, L] of this.more || []) y.span(m.a, m.b, this.L0 + (L - this.L0) * Math.min(1, i / 40)); s.step(0); } s.worst = { yy: 0, ys: 0 }; let c = 0;
     const snap = () => { const f = s.snap(), { p, X } = this.now; f.pass = { p: this.passes.indexOf(p), d: p.d, X }; f.eye = s.eyeAt; f.yarns.forEach((y, i) => { const o = s.yarns[i]; y.c = o.c; y.fixed = !!o.hold; }); f.needles.forEach((q, i) => { q.k = this.needles[i].k; q.given = this.isGiven(this.needles[i]); }); return f; };
     s.due(0, this.rec); frames.push(snap());
     while (s.t < Math.min(until, this.end) - 1e-9) { s.step(this.dt); if (s.due(++c, this.rec)) frames.push(snap()); if (log && c % 200 === 0) { log('t', s.t.toFixed(2), 'pass', this.passes.indexOf(this.now.p) + 1, 'X', this.now.X.toFixed(2), 'worst', s.worst.yy.toFixed(3), s.worst.ys.toFixed(3), 'nodes', s.w.N, ((Date.now() - T0) / 1000).toFixed(0) + 's', this.needles.map(q => q.th.toFixed(1)).join(' ')); s.worst = { yy: 0, ys: 0 }; } }
