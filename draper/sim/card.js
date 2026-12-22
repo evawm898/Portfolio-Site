@@ -61,7 +61,7 @@ export function readCard(card) {
   if (card.format !== CARD_FORMAT) bad.push(`format is "${card.format}", expected "${CARD_FORMAT}"`);
   if (typeof card.name !== 'string' || !card.name.trim()) bad.push('name is missing');
   if (typeof card.version !== 'number') bad.push('version is missing'); else if (card.version > CARD_VERSION) bad.push(`version ${card.version} is newer than this page reads (${CARD_VERSION})`);
-  for (const [name, get, lo, hi, unit] of [...RANGES, ...OPTIONAL.filter((o) => o[5](card))]) { const v = get(card); if (typeof v !== 'number' || !Number.isFinite(v)) bad.push(`${name} is missing`); else if (v < lo || v > hi) bad.push(`${name} is ${v} ${unit}, outside ${lo}–${hi}`); }
+  for (const [name, get, lo, hi, unit] of [...RANGES, ...OPTIONAL.filter((o) => o[5](card))]) { const v = get(card); if (typeof v !== 'number' || !Number.isFinite(v)) bad.push(`${name} is missing`); else if (v < lo || v > hi) bad.push(`${name} is ${v}${unit && ` ${unit}`}, outside ${lo}–${hi}`); }
   const drape = { sample_cm: 30, disc_cm: 18, ...card.drape };
   if (!(drape.sample_cm > drape.disc_cm && drape.disc_cm > 0)) bad.push('drape.sample_cm must be larger than drape.disc_cm');
   if (bad.length) throw new Error(bad.join('; '));

@@ -28,14 +28,15 @@
      folding   that linear form is 2 l sin(θ/2) long, so cloth folded square would resist a third less than it should, and
                drapey cloth on a 1 cm mesh is folded that sharply all over. Each edge therefore gets a little more, growing with
                the fold: N (1 + y / 5) b in place of N b, where y = |b|² / l² = 4 sin²(θ/2). That is within 1 % of N θ l up
-               to 60° and 11 % short at 90°. More terms would be nearer still, but would leave sharp folds swinging back and
-               forth for ever: a step works with a fold's stiffness as it was, and that must be over half of what it is.
+               to 60° and 11 % short at 90° (a fold along the mesh's own diagonals comes out up to 12 % stiff). More terms
+               would be nearer still, but would leave sharp folds swinging back and forth for ever: a step works with a
+               fold's stiffness as it was, and that must be over half of what it is.
      seam      where the two sides' points match, a stitched pair IS one point: no gap can open, both pieces pull on it, and
                the cloth bends across it as if it were whole. Where they do not (one side eased into a longer one with
                its own spacing), each is held to its place on the other edge by a spring: ½ k |x_a − Σ β x_b|².
    Bending and seams are both "a fixed combination of points", so they add up to ONE matrix Q (a number per pair of points,
    the same for x, y and z) whose rows sum to zero. The folding term adds to it for the folds there are, afresh every
-   substep (refold): a frame old, it fed the sharpest folds more than they lost, and a few points trembled for ever.
+   substep (refold): a frame old, it can feed the sharpest folds more than they lose, and a few points tremble for ever.
 
    PATCHES. The solvers pass news from point to neighbour, one mesh edge per iteration, so with the few iterations a phone
    can afford a stiff cloth would fall and swing far too slowly. The cloth is therefore also cut into up to 40 patches that
