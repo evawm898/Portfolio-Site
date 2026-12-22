@@ -135,7 +135,7 @@ export function finishRows(G) {
 
 // [what, file, from, to, clause, row label (null: the function checks)]
 export const FINISH_MUTANTS = [
-  ['the scallop is sampled coarsely', 'bug-geometry.js', 'const SCALLOP_STEP_MM = 0.2', 'const SCALLOP_STEP_MM = 1.6', 'FN1', 'finish: default, deep scallops'],
+  ['the scallop is sampled coarsely', 'bug-geometry.js', 'stepMm = Math.min(SCALLOP_STEP_MM, lobe / SCALLOP_STEPS)', 'stepMm = 1.6', 'FN1', 'finish: default, deep scallops'],
   ['a cone stands on the club', 'bug-geometry.js', 'tips, tail, club ? pts[M]', 'tips, tail, club ? add(pts[M], mul(dEnd, 1))', 'FN2', 'finish: short square club'],
   ['the leg balls are wider than the leg', 'bug-geometry.js', 'LEG_BALL = 1.01', 'LEG_BALL = 1.08', 'FN4', 'finish: default, deep scallops'],
   ['a leg bends too tightly for its width', 'bug-geometry.js', 'LEG_BEND = 1.3, LEG_BEND_MIN = 1.08', 'LEG_BEND = 0.6, LEG_BEND_MIN = 0.5', 'FN4', 'finish: spider, legs out'],

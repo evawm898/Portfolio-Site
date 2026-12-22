@@ -1056,7 +1056,7 @@ function tipChecks(model) {
     if (!(h >= r)) bad.push(`X: ${part.name}-${part.side} a pointed end's apex stands ${h.toFixed(3)} mm past its ring (radius ${r.toFixed(3)}) — not a point`);
   }
   // (a finished leg, design doc §20, may be several tubes: the point is on the last)
-  const legs = model.parts.filter((q) => q.kind === 'leg' && /^leg\d$/.test(q.name)), tubes = model.parts.filter((q) => q.kind === 'leg' && /^leg\d(-part)?$/.test(q.name));
+  const legs = model.parts.filter((q) => q.kind === 'leg' && /^leg\d$/.test(q.name)), tubes = model.parts.filter((q) => q.kind === 'leg' && /^leg\d(-part\d)?$/.test(q.name));
   const wantLegPts = p.pointedTips ? legs.length : 0, gotLegPts = tubes.reduce((a, q) => a + (q.meta.points || []).length, 0);
   if (gotLegPts !== wantLegPts) bad.push(`X: ${gotLegPts} pointed tarsus ends for ${legs.length} legs (pointed ${p.pointedTips})`);
   const balls = model.parts.filter((q) => /^leg\d-joint4$/.test(q.name)).length;

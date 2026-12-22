@@ -1678,21 +1678,22 @@ function scallopCut(t, depth, count) {
    lobe and out over the last, so the margin has no step at either end, and
    stays off a tail. The depth in mm is SCALLOP_DEPTH of depth x span, bending
    toward SCALLOP_MAX of a lobe's length, past which lobes would be fingers. */
-export const SCALLOP_STEP_MM = 0.2, SCALLOP_DEPTH = 0.4, SCALLOP_MAX = 0.4;
-/* The margin the scallop runs on, resampled at SCALLOP_STEP_MM with a point on
+export const SCALLOP_STEP_MM = 0.2, SCALLOP_STEPS = 16, SCALLOP_DEPTH = 0.4, SCALLOP_MAX = 0.4;
+/* The margin the scallop runs on, resampled at SCALLOP_STEP_MM (SCALLOP_STEPS to a
+   lobe, if that is finer) with a point on
    every notch. base: the drawn outline in mm; flags: the tail's dense samples.
    -> { base, from, isDense, at(i) -> { x, w, n } | null }. */
 function scallopMargin(base, apex, umax, count, flags) {
   let start = apex; while (start + 1 < base.length && base[start + 1][0] > SCALLOP_FROM * umax) start++;
   const cum = [0]; for (let i = apex; i < start; i++) cum.push(cum[cum.length - 1] + Math.hypot(base[i + 1][0] - base[i][0], base[i + 1][1] - base[i][1]));
-  const total = cum[cum.length - 1], lobe = total / count, out = [], from = [], isDense = [], arc = [];
-  const snap = (q) => { const k = Math.round(q / lobe) * lobe; return Math.abs(q - k) <= 0.08 ? k : q; };   // a drawn sample this close to a notch IS the notch
+  const total = cum[cum.length - 1], lobe = total / count, stepMm = Math.min(SCALLOP_STEP_MM, lobe / SCALLOP_STEPS), out = [], from = [], isDense = [], arc = [];
+  const snap = (q) => { const k = Math.round(q / lobe) * lobe; return Math.abs(q - k) <= 0.4 * stepMm ? k : q; };   // a drawn sample this close to a notch IS the notch
   base.forEach((A, i) => {
     out.push(A); from.push(i); isDense.push(true); arc.push(i >= apex && i <= start ? snap(cum[i - apex]) : null);
     if (i < apex || i >= start) return;
-    const B = base[i + 1], s0 = cum[i - apex], L = cum[i - apex + 1] - s0, m = Math.ceil(L / SCALLOP_STEP_MM), at = [];
+    const B = base[i + 1], s0 = cum[i - apex], L = cum[i - apex + 1] - s0, m = Math.ceil(L / stepMm), at = [];
     for (let k = 1; k < m; k++) at.push(k / m);
-    const near = 0.08 / L;   // never two points closer than this: their normals would open a kink
+    const near = (0.4 * stepMm) / L;   // never two points closer than this: their normals would open a kink
     for (let k = Math.floor(s0 / lobe); k * lobe < s0 + L; k++) {
       const t = (k * lobe - s0) / L; if (t <= near || t >= 1 - near) continue;
       for (let q = at.length - 1; q >= 0; q--) if (Math.abs(at[q] - t) < 0.4 / m) at.splice(q, 1);
@@ -1702,7 +1703,7 @@ function scallopMargin(base, apex, umax, count, flags) {
   });
   // how far along the margin the nearest tail sample is
   const tailArc = flags ? arc.filter((s, i) => s !== null && isDense[i] && flags[from[i]]) : [];
-  const win = Math.max(2, Math.round((0.3 * lobe) / SCALLOP_STEP_MM)), n = out.length;
+  const win = Math.max(2, Math.round((0.3 * lobe) / stepMm)), n = out.length;
   const ease = (y) => { const c = clamp(y, 0, 1); return c * c * (3 - 2 * c); };
   const at = (i) => {
     if (arc[i] === null) return null;
@@ -3283,10 +3284,10 @@ function finishedLeg(acc, p, pts, rad, part, i, reach) {
     back[s] = turn[s] > 1e-3 && R >= LEG_BEND_MIN * rad[s] ? R * tn : 0;
   }
   const balls = [];
-  let C = [], R = [], first = true;
+  let C = [], R = [], first = true, nth = 1;
   const flush = (pointed) => {
     if (!first) { acc.end(); }
-    const q = first ? part : acc.begin(`leg${i + 1}-part`, 'leg', 'R');
+    const q = first ? part : acc.begin(`leg${i + 1}-part${++nth}`, 'leg', 'R');
     q.meta.tubeRings = []; q.meta.points = [];
     tubeRings20(acc, C, R, q.meta.tubeRings, pointed ? q.meta.points : undefined, pointed ? TIP_RINGS : 0);
     first = false; C = []; R = [];

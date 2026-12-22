@@ -186,7 +186,7 @@ export function clutter(params, o = {}) {
 // inter-pair notch by 6.9 mm (IM3, measured) — recorded in §17 as an open item.)
 const PRE_TYPE_BODY = { headSize: 2.4, thoraxLength: 5, thoraxWidth: 2.9, thoraxDepth: 2.9, abdomenLength: 15, abdomenWidth: 2.2,
   coxa: 0.9, femur: 4, tibia: 4.2, tarsus: 3.4, antennaLength: 17, clubLength: 0.22, clubWidth: 1.8, clubTaper: 0.35, antennaLift: G.ANT_LIFT_LEGACY, bodyType: 'custom', bodyRatios: null };
-const D = () => ({ ...G.defaultParams(), venation: 'none', ...PRE_TYPE_BODY, wingJunction: 0 });
+const D = () => ({ ...G.defaultParams(), venation: 'none', finish: 1, ...PRE_TYPE_BODY, wingJunction: 0 });
 /* The fixtures the gate and the sheet share. */
 export const IMAGE_FIXTURES = {
   // the default specimen butterfly: one wing mass per side with a notch
