@@ -181,7 +181,7 @@ export async function runLayout(edits = {}, { tasks = LAYOUT, quiet = false } = 
 const PLAYERS2D = ['cycle', 'actions:knit', 'actions:tuck', 'actions:miss', 'actions:transfer', 'hold', 'carrier', 'circ', 'twobed', 'fourbed', 'garment:four', 'garment:two', 'caston', 'bindoff', 'increase', 'pathFlat', 'pathCirc'];
 // (the sweater's program is long: its time is shared out over several pages)
 const PARTS2D = { 'garment:four': 6, 'garment:two': 6, carrier: 2, twobed: 2, fourbed: 2 };
-export async function run2D(edits = {}, { quiet = false, players = PLAYERS2D } = {}) {
+export async function run2D(edits = {}, { quiet = false, players = PLAYERS2D, still = true } = {}) {
   const { decodePNG } = await import('../pngdec.mjs');
   const S = await serve(edits), out = [], errs = [], failed = [];
   const words = async (page, ids, animated, tag, w) => {
@@ -206,7 +206,7 @@ export async function run2D(edits = {}, { quiet = false, players = PLAYERS2D } =
   // the yarn of still drawings: no bend tighter than half the stroke, no corner
   const yarns = async (page, ids, tag, w) => { const y = await page.evaluate(ids => window.__kmp.yarn2D({ ids }), ids), lim = await page.evaluate(() => window.__kmp.TURN); for (const i in y) for (const l of y[i]) { if (l.bend < 1) out.push({ ...tag(+i), width: w, rule: 'bend', a: 'yarn ' + l.n, b: '', v: 1 - l.bend }); if (l.turn && l.turn.v > lim) out.push({ ...tag(+i), width: w, rule: 'corner', a: 'yarn ' + l.n, b: '', v: l.turn.v }); } };
   const jobs = [];
-  for (const [w, h] of WIDTHS) { jobs.push({ w, h, still: true }); for (const p of players) if (chosen(p)) { const n = w === WIDTHS[0][0] ? PARTS2D[p] || 1 : 1; for (let k = 0; k < n; k++) jobs.push({ w, h, p, k, n }); } }
+  for (const [w, h] of WIDTHS) { if (still) jobs.push({ w, h, still: true }); for (const p of players) if (chosen(p)) { const n = w === WIDTHS[0][0] ? PARTS2D[p] || 1 : 1; for (let k = 0; k < n; k++) jobs.push({ w, h, p, k, n }); } }
   jobs.sort((a, b) => (b.n || 1) - (a.n || 1));     // (the long ones first)
   let done = 0;
   await pool(jobs, JOBS, async () => { const b = await launch('off'); const pages = {}; return { get: async (w, h) => { if (!pages[w]) { pages[w] = await openPage(b, S.url, { w, h, gl: 'off' }); await pages[w].page.addStyleTag({ content: '.kmp-notext svg text { visibility: hidden !important; }' }); } return pages[w].page; }, close: async () => { for (const q of Object.values(pages)) errs.push(...q.errs); await b.close(); } }; },

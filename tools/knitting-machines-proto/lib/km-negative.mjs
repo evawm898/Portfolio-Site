@@ -32,11 +32,11 @@ export async function geometry({ events, TASKS, run2D, run3D }) {
   await lay('a label on a label', 'label on label', word('8', '20', 'planted') + `const u = t.cloneNode(true); u.textContent = 'twice'; svg.appendChild(u); return () => { t.remove(); u.remove(); };`);
   await b.close(); S.close();
   // the page's own code, changed in one place
-  const flat = (name, player, rule, edits) => async () => { const R = await run2D(edits, { quiet: true, players: [player] }), got = R.ev.filter(e => e.task.startsWith('2D')).map(e => e.rule); out.push(['in the page: ' + name, got.includes(rule), [...new Set(got)].join(', ') || R.failed.join('; ') || 'nothing']); };
+  const flat = (name, player, rule, edits) => async () => { const R = await run2D(edits, { quiet: true, players: [player], still: false }), got = R.ev.filter(e => e.task.startsWith('2D')).map(e => e.rule); out.push(['in the page: ' + name, got.includes(rule), [...new Set(got)].join(', ') || R.failed.join('; ') || 'nothing']); };
   const solid = (name, player, rule, edits) => async () => { const R = await run3D(edits, { quiet: true, tasks: TASKS.filter(t => t.player === player).slice(0, 1) }), got = R.ev.map(e => e.rule); out.push(['in the page: ' + name, got.includes(rule), [...new Set(got)].join(', ') || R.failed.join('; ') || 'nothing']); };
   await several(2, [
     flat('a ring that hops from needle to needle', 'twobed', 'snap', { 'knitting-machines-scene.js': [['w = l.way * l.way * (3 - 2 * l.way);', 'w = l.way > 0.5 ? 1 : 0;']] }),
-    flat('two loops of a needle drawn over each other', 'twobed', 'label on part', { 'knitting-machines-scene.js': [['l[i + 1][1][1] + d * 16.5;', 'l[i + 1][1][1] + d * 5;']] }),
+    flat('two loops of a needle drawn over each other', 'twobed', 'label on part', { 'knitting-machines-scene.js': [['l[i + 1][1][1] + d * 17;', 'l[i + 1][1][1] + d * 5;']] }),
     flat('the yarn on its way to the carrier drawn with a corner', 'cycle', 'corner', { 'knitting-machines-scene.js': [['`M${p(last)}${via ? round(last, via, to) : \'\'} L${p(to)}`', '`M${p(last)}${via ? ` L${p(via)}` : \'\'} L${p(to)}`']] }),
     solid('the needles standing 1 mm too far out', 'cycle', 'steel', { 'knitting-machines-yarn.js': [['export const HEIGHT = { REST: -1.5,', 'export const HEIGHT = { REST: -0.5,']] }),
     solid('the yarn drawn thicker than it was solved', 'cycle', 'yarn', { 'knitting-machines-yarn.js': [['R = 0.4', 'R = 0.5']] }),

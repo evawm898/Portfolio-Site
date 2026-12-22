@@ -255,7 +255,7 @@ export class Cloth {
   // which loops each needle has: { F3: [{ id: '0.F3', c, at }] }, the oldest first. A loop is named by its course and the
   // needle that made it, for good. at: 'hook', 'latch' (sliding over it), 'stem' (behind the latch), 'spread' (held wide,
   // ready to be handed over), 'over' (slipping off over the hook). A loop on its way to another needle is listed on both
-  // until the first lets go (shared); from, way: which needle gives it, and how far the hand-over is (0..1). on.off: loops
+  // until the first lets go (shared); from, way: which needle gives it, and how far it has gone over (0..1: there when the first lets go). on.off: loops
   // that have just been knocked over, and how far down they are (gone, 0..1)
   loops(m) {
     const on = {}, off = [], S = STAGE, { bb } = this, F = id => (on[id] ||= []); Object.defineProperty(on, 'off', { value: off }); if (!this.bare) for (let k = 0; k < this.n; k++) F('F' + k).push({ id: '0.F' + k, c: 0, at: 'hook' });
@@ -269,7 +269,7 @@ export class Cloth {
         else if (op === 'TAKE') set(x < S.INSIDE - 0.5 ? 'hook' : x < S.HOOKED ? 'latch' : 'hook');
       }
       // handed over: both needles are inside the loop until the first lets go
-      for (const [a, b, x] of moved) { const l = F(a); F(b).push(...l.map(o => ({ ...o, at: x < S.HOOKED ? 'stem' : 'hook', shared: x < S.FREE, ...(x < S.HOOKED ? { from: a, way: (x - S.INSIDE) / (S.HOOKED - S.INSIDE) } : {}) }))); if (x >= S.FREE) on[a] = []; else l.forEach(o => { o.shared = true; }); }
+      for (const [a, b, x] of moved) { const l = F(a); F(b).push(...l.map(o => ({ ...o, at: x < S.HOOKED ? 'stem' : 'hook', shared: x < S.FREE, ...(x < S.HOOKED ? { from: a, way: clamp((x - S.INSIDE) / (S.FREE - S.INSIDE), 0, 1) } : {}) }))); if (x >= S.FREE) on[a] = []; else l.forEach(o => { o.shared = true; }); }
     }
     return on;
   }
