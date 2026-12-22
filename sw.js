@@ -24,7 +24,7 @@
                         is padded to several MB of quota by Chrome); a response that comes back opaque is passed
                         through and not stored. Capped at CDN_MAX entries.
    WHAT IS NEVER CACHED (and never intercepted: the request goes straight to the network)
-     /api/* (the flower gallery: Cloudflare Pages Function, or the Netlify function on previews),
+     /api/* (nothing is served there now: the flower gallery that was is retired; the rule is kept in case a path returns),
      /.netlify/functions/*, any non-GET, any same-origin URL with a query string other than ?source=homescreen,
      artist-tracker (private; always hits the network), range requests (audio / video), and every host not named
      above — map tiles included.
@@ -34,7 +34,7 @@
                         at most every CHECK_EVERY_MS unless { force: true })
      download-full   -> progress events { type: 'progress', done, total, bytes }, then a status
      clear-offline   -> deletes the full copy, then a status */
-const CACHE_VERSION = 'v6';
+const CACHE_VERSION = 'v7';
 const PAGES = `em-pages-${CACHE_VERSION}`;
 const ASSETS = `em-assets-${CACHE_VERSION}`;
 const CDN = `em-cdn-${CACHE_VERSION}`;

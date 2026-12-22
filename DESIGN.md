@@ -193,8 +193,6 @@ that starts passing every clause fails the run until its row is removed.
 |---|---|
 | `bloom-texture-lab.html` | tier 3 — texture prototype |
 | `dress.html` | tier 3 — dress-shell write-up |
-| `flower-saved.html` | tier 3 |
-| `flower.html` | tier 3 — the flower generator |
 | `knit-lab.html` | tier 3 — simulator spike |
 | `print.html` | tier 3 — posing stage |
 | `shape-editor.html` | tier 3 |

@@ -20,7 +20,6 @@ edit('weave.css', "  .wv-panel { top: auto; height: 46vh; left: 10px; right: 10p
 edit('bug.html', "@media (max-width:1100px){ .bg-edbar{left:18px;bottom:auto;top:150px;width:300px;}", "@media (max-width:1100px){ .bg-edbar{left:calc(18px + %s);bottom:auto;top:calc(150px + %s);width:300px;}" % (L, T))
 edit('bug.html', ".bg-edbar{display:none;} .bg-viewtoggle{right:12px;top:12px;}\n    .bg-panel{top:auto;height:46vh;left:10px;right:10px;width:auto;bottom:10px;}",
      ".bg-edbar{display:none;} .bg-viewtoggle{right:calc(12px + %s);top:calc(12px + %s);}\n    .bg-panel{top:auto;height:46vh;left:calc(10px + %s);right:calc(10px + %s);width:auto;bottom:calc(10px + %s);}" % (R, T, L, R, B))
-edit('flower.css', "  html.fl-collapsed .fl-panel__toggle { bottom: 0; }", "  html.fl-collapsed .fl-panel__toggle { bottom: %s; }" % B)
 edit('hanabi.css', "  .hb-header { margin-left: 38px; }", "  .hb-header { margin-left: calc(38px + %s); }" % L)
 edit('hanabi.css', ".hb-stylebar { position: absolute; top: 26px; right: 22px;", ".hb-stylebar { position: absolute; top: calc(26px + %s); right: calc(22px + %s);" % (T, R))
 # /tile and /lantern stack into a normal page under 900 px: the page itself is padded there (the fixed layout is padded by inset)

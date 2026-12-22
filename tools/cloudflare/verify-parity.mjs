@@ -11,14 +11,11 @@
    P3  the files Cloudflare reads obey its limits: _headers <= 100 rules, _redirects <= 2,000, no "!" force flag.
    P4  no tracked file is over Cloudflare's 25 MiB per-file limit; this gate fails at 24 MiB so there is a month of warning,
        warns from 22 MiB, and the whole site is under the 20,000-file limit.
-   P5  the gallery endpoint: the page and the gallery list both call /api/designs, netlify.toml rewrites it to the function,
-       the Pages Function exists and is the only Function, _routes.json sends only /api/* to it, and the service worker never
-       caches /api/.
+   P5  no Function is deployed: no functions/, _routes.json, netlify/functions, [functions] block, rewrite or package.json; the
+       retired /flower and /flower-saved addresses redirect to /bloom; the service worker still never caches /api/.
    P6  a 404.html exists (Cloudflare Pages answers EVERY unknown path with the home page, status 200, without one) and is noindex.
-   P7  the committed gallery seed is what make-seed.mjs makes of the committed export.
-   P8  the KV binding name the Function reads is the one docs/cloudflare-move.md tells Eva to create. */
+   (P7, the gallery seed, and P8, the KV binding, went with the gallery.) */
 import fs from 'node:fs';
-import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -94,38 +91,22 @@ if (tracked.length > 18000) warn(`${tracked.length} files; the limit is 20,000`)
 console.log(`largest tracked file: ${biggest[0]} ${(biggest[1] / MiB).toFixed(2)} MiB of 25; ${tracked.length} files of 20,000`);
 
 /* ---- P5 ---- */
-ok(/const DESIGNS_ENDPOINT = '\/api\/designs';/.test(read('flower.js')), "flower.js calls '/api/designs'");
-ok(/const ENDPOINT = '\/api\/designs';/.test(read('flower-saved.js')), "flower-saved.js calls '/api/designs'");
-ok(!/\/\.netlify\/functions\/designs['"`]/.test(read('flower.js') + read('flower-saved.js')), 'no page calls the Netlify function path directly');
-ok(tomlRedirects.some((r) => r.from === '/api/designs' && r.to === '/.netlify/functions/designs' && r.status === 200 && r.force === true), 'netlify.toml rewrites /api/designs to the Netlify function (200, forced)');
-ok(fs.existsSync(path.join(REPO, 'functions/api/designs.js')), 'the Pages Function exists');
-const fnFiles = []; (function walk(d) { for (const e of fs.readdirSync(path.join(REPO, d), { withFileTypes: true })) e.isDirectory() ? walk(d + '/' + e.name) : fnFiles.push(d + '/' + e.name); })('functions');
-eq(fnFiles, ['functions/api/designs.js'], 'functions/ holds only the one Function');
-function eq(a, b, m) { ok(JSON.stringify(a) === JSON.stringify(b), `${m}: ${JSON.stringify(a)}`); }
-const routes = JSON.parse(read('_routes.json'));
-eq(routes, { version: 1, include: ['/api/*'], exclude: [] }, '_routes.json sends only /api/* to Functions (static requests stay unlimited and free)');
-const sw = read('sw.js');
-ok(/NEVER_SAME_ORIGIN = \[\/\^\\\/api\\\//.test(sw), 'sw.js never caches /api/');
-ok(/^import \{ handleDesigns/m.test(read('functions/api/designs.js')) && /^import \{ handleDesigns/m.test(read('netlify/functions/designs.mjs')), 'both adapters call the one shared core');
+/* The gallery (Workers KV, a Pages Function, a Netlify function) is gone with the Flower generator (Dec 22). Nothing on the
+   site is served by a function now, so none must be left behind: a stray functions/ folder would be built by Cloudflare, a
+   leftover _routes.json would route to a Function that is not there, and a [functions] block would make Netlify look for one. */
+ok(!fs.existsSync(path.join(REPO, 'functions')), 'there is no functions/ folder (no Pages Function is deployed)');
+ok(!fs.existsSync(path.join(REPO, '_routes.json')), 'there is no _routes.json (it only routes to Functions)');
+ok(!fs.existsSync(path.join(REPO, 'netlify/functions')), 'there is no netlify/functions/ folder');
+ok(!/^\[functions\]/m.test(read('netlify.toml')), 'netlify.toml declares no [functions]');
+ok(!tomlRedirects.some((r) => r.status === 200), 'netlify.toml has no rewrite (status 200): nothing is served by a function');
+ok(!fs.existsSync(path.join(REPO, 'package.json')), 'there is no package.json (its one dependency, @netlify/blobs, went with the gallery)');
+for (const from of ['/flower', '/flower.html', '/flower-saved', '/flower-saved.html'])
+  ok(tomlRedirects.some((r) => r.from === from && r.to === '/bloom' && r.status === 301), `${from} redirects to /bloom (301)`);
+ok(/NEVER_SAME_ORIGIN = \[\/\^\\\/api\\\//.test(read('sw.js')), 'sw.js still never caches /api/ (kept on purpose: the rule is cheap and the path may return)');
 
 /* ---- P6 ---- */
 ok(fs.existsSync(path.join(REPO, '404.html')), '404.html exists');
 ok(/<meta name="robots" content="[^"]*noindex/.test(read('404.html')), '404.html is noindex');
-
-/* ---- P7 ---- */
-{
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'seed-'));
-  execFileSync('node', ['tools/cloudflare/make-seed.mjs', 'tools/cloudflare/flower-designs-2026-12-21.json', '--out', tmp], { cwd: REPO, stdio: 'pipe' });
-  for (const f of ['kv-bulk.json', 'index.value.json']) ok(fs.readFileSync(path.join(tmp, f), 'utf8') === read('tools/cloudflare/seed/' + f), `tools/cloudflare/seed/${f} is what make-seed.mjs makes of the export`);
-  const exp = JSON.parse(read('tools/cloudflare/flower-designs-2026-12-21.json')).designs;
-  eq(JSON.parse(read('tools/cloudflare/seed/index.value.json')).map((d) => d.id), exp.map((d) => d.id), 'the seed holds every design of the export, in order');
-  ok(exp.length === 7, 'the export holds 7 designs');
-}
-
-/* ---- P8 ---- */
-const binding = (read('functions/api/designs.js').match(/env\.([A-Z_]+)/) || [])[1];
-ok(binding === 'FLOWER_DESIGNS', `the Function reads env.${binding}`);
-ok(fs.existsSync(path.join(REPO, 'docs/cloudflare-move.md')) && read('docs/cloudflare-move.md').includes('FLOWER_DESIGNS'), 'docs/cloudflare-move.md names the binding FLOWER_DESIGNS');
 
 console.log(failed ? `\nFAILED: ${failed} of ${passed + failed} checks` : `\nPASS: ${passed} checks`);
 process.exit(failed ? 1 : 0);
