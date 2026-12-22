@@ -32,42 +32,27 @@ here and closed as superseded.
   falls 19 → 16. i18n, fonts, PWA head tags, sitemap, About and the offline manifest all report in sync.
 - Screenshots: `docs/ia-screens/` (`node tools/shot-ia-screens.mjs`).
 
-## Adding photos to About
+## Adding photos
 
-About's two galleries are static HTML written by a script, not looked up by the page (the site has no
-build step, and a missing image would be a 404 the palette gate fails on). With no images in the folders, About shows
-the bio, the path and contact, and nothing else: no heading, no empty grid, no placeholder.
+About has one photo and no galleries. The photos are on three pages it links to (Dec 2026), and those pages are plain
+HTML: there is no script to run and no folder to drop a file into. `tools/build-about.mjs`, which used to write
+galleries into About, is retired.
 
-| What | Where | Name | Size |
-|---|---|---|---|
-| Objects (the chess sets) | `assets/about/objects/` | anything; shown in filename order, so `01-walnut.jpg`, `02-acrylic.jpg` … | 1600 px on the long edge, JPEG quality ~80, under 400 KB each |
-| Off the clock (the cat paintings) | `assets/about/paintings/` | anything; the **first four** by filename are shown | 1000–1400 px on the long edge, under 300 KB each |
+| Page | File | Images |
+|---|---|---|
+| `/chess-sets` | `chess-sets.html` | `assets/chess-sets/` |
+| `/cat-portraits` | `cat-portraits.html` | `assets/cat-portraits/` |
+| `/early-fashion` | `early-fashion.html` | `assets/early-fashion/` |
 
-The portrait at the top is already in place: Eva added it in #666 (`assets/about/eva-maskalenko-headshot-800.webp`, styled
-by `about.css`), and it is plain HTML in the hero, not written by the script. This build's empty `eva.jpg` slot was
-retired when the two met, so the page cannot show two photos. To change the portrait, replace that file (same name,
-square) and run the offline manifest command below.
+To add a photo:
 
-JPEG, PNG and WebP all work. Width and height are read from the file, so any shape is fine.
+1. Save it twice under one name, as `.webp` and `.jpg`, at the same size: 1400 to 2000 px on the long edge, the JPEG
+   under about 400 KB. The page shows the WebP and falls back to the JPEG, so one photo is one `<figure>`, never two.
+2. Copy a `<figure class="gallery__item">` on the page and change its two file names, `width` and `height` (the image's
+   own pixels), `alt` (one plain factual sentence), the caption, and `--r`, which is width divided by height. `--r` is
+   what makes the photos in a row the same height without cropping.
+3. A row (`<div class="gallery__row">`) holds two or three photos. On a phone every photo is full width.
+4. Run `node tools/pwa/build-offline-manifest.mjs` and commit what it changes. CI fails until it has been run.
 
-**Captions** (optional) go in a `captions.txt` in the same folder, one line per image:
-
-```
-01-walnut.jpg | Walnut and maple, 2025
-02-acrylic.jpg | Acrylic, cut and stacked
-```
-
-An image with no line gets no caption (its alt text is "Laser-cut chess set" or "Cat painting").
-
-**Then run, in this order, and commit what they change:**
-
-```bash
-node tools/build-about.mjs
-```
-
-```bash
-node tools/pwa/build-offline-manifest.mjs
-```
-
-CI (`site-structure.yml` and `offline-manifest.yml`) fails until both have been run, and the failure names the
-command. Removing a photo works the same way: delete the file, run both.
+To change the portrait on About, replace `assets/about/eva-maskalenko-headshot-800.webp` (same name) and run the same
+command.
