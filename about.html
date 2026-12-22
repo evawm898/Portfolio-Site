@@ -34,13 +34,15 @@
 <header class="hero hero--short">
   <div class="hero__index">EM / 002</div>
   <h1 class="hero__name">About</h1>
-  <img class="hero__portrait" src="assets/about/eva-maskalenko-headshot-800.webp" width="800" height="800" alt="Eva Maskalenko, black-and-white portrait">
 </header>
 
 <main class="about">
-  <section class="about__section about__bio" aria-label="Bio">
-    <p>I grew up between Santa Fe, New Mexico and New Hampshire, came to Boston at eighteen for fashion design, and got into wearable tech through costume design rather than engineering. Since then I've worked on smart textiles and sensor integration at Flex in Boston and Austin, on gloves at Meta Reality Labs in Seattle, and now on materials at WHOOP.</p>
-    <p>At home, most of my time goes to my three black cats and whatever I'm making that week. Lately that's chess sets, cat portraits, and the tools on this site. The through line, at work and at home, is pairing technology with art until the result is better than either half.</p>
+  <section class="about__section about__intro" aria-label="Bio">
+    <img class="about__portrait" id="portrait" src="assets/about/eva-maskalenko-headshot-800.webp" width="800" height="800" alt="Eva Maskalenko, black-and-white portrait">
+    <div class="about__bio">
+      <p>I grew up between Santa Fe, New Mexico and New Hampshire, came to Boston at eighteen for fashion design, and got into wearable tech through costume design rather than engineering. Since then I've worked on smart textiles and sensor integration at Flex in Boston and Austin, on gloves at Meta Reality Labs in Seattle, and now on materials at WHOOP.</p>
+      <p>At home, most of my time goes to my three black cats and whatever I'm making that week. Lately that's chess sets, cat portraits, and the tools on this site. The through line, at work and at home, is pairing technology with art until the result is better than either half.</p>
+    </div>
   </section>
 
   <section class="about__section" aria-labelledby="path-heading">
@@ -55,14 +57,6 @@
 
 <!-- about:galleries — written by tools/build-about.mjs from assets/about/objects/ and assets/about/paintings/; empty when they hold no images -->
 <!-- /about:galleries -->
-
-  <section class="about__section" aria-labelledby="contact-heading">
-    <h2 id="contact-heading" class="about__label">Contact</h2>
-    <ul class="about__contact">
-      <li><a href="mailto:ewmaskalenko@gmail.com">ewmaskalenko@gmail.com</a></li>
-      <li><a href="https://www.linkedin.com/in/eva-maskalenko-91a99113a/" target="_blank" rel="noopener">LinkedIn</a></li>
-    </ul>
-  </section>
 </main>
 
 <footer class="footer">
@@ -78,7 +72,6 @@
     </div>
     <div class="footer__block">
       <span class="footer__label">&nbsp;</span>
-      <a href="notebook.html" class="footer__link footer__link--notebook">Notebook</a>
       <span class="footer__link footer__link--muted">&copy; 2026 Eva Maskalenko</span>
     </div>
   </div>
@@ -87,5 +80,6 @@
 <a href="#top" class="back-to-top"><span class="back-to-top__arrow">&uarr;</span>Top</a>
 
 <script src="site-resize.js" defer></script>
+<script src="about.js" defer></script>
 </body>
 </html>

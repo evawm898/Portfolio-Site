@@ -58,3 +58,16 @@
   to = "/.netlify/functions/designs"
   status = 200
   force = true
+
+# The Notebook page became /more-links (unlisted). The old addresses still land there. Same two rules as _redirects.
+[[redirects]]
+  from = "/notebook"
+  to = "/more-links"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/notebook.html"
+  to = "/more-links"
+  status = 301
+  force = true
