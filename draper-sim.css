@@ -1,0 +1,66 @@
+/* Draper cloth engine, a spike. Loads after tokens.css and styles.css; the page colours and type are theirs. */
+
+.dr { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 25rem); grid-template-rows: auto 1fr; border-top: 1px solid var(--color-line); }
+.dr__head { grid-area: 1 / 2; padding: 1.6rem 1.5rem 1.5rem; border-left: 1px solid var(--color-line); border-bottom: 1px solid var(--color-line); }
+.dr__eyebrow { font-size: 12px; color: var(--color-petrol); margin: 0 0 0.6rem; }
+.dr__title { font-family: var(--type-serif); font-weight: 300; font-size: clamp(2rem, 5vw, 2.8rem); line-height: 1.05; margin: 0 0 0.6rem; }
+.dr__lede { font-size: 13px; line-height: 1.6; color: var(--color-ink-2); margin: 0; }
+
+.dr__stage { grid-area: 1 / 1 / span 2; align-self: start; position: sticky; top: 0; height: calc(100vh - 6.4rem); height: calc(100svh - 6.4rem); min-height: 22rem; display: flex; flex-direction: column; background: var(--color-ground); padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom) env(safe-area-inset-left); box-sizing: border-box; }
+.dr__picture { position: relative; flex: 1 1 0; min-height: 0; overflow: hidden; }
+.dr__canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.dr__canvas:focus-visible { outline: 1px solid var(--color-petrol); outline-offset: -2px; }
+.dr__tags { position: absolute; inset: 0; pointer-events: none; }
+.dr__tag { position: absolute; left: 0; top: 0; font-size: 12px; color: var(--color-ink); white-space: nowrap; }
+.dr__notice { position: absolute; inset: 0; display: grid; place-content: center; padding: 1.5rem; font-size: 13px; line-height: 1.6; color: var(--color-ink); text-align: center; margin: 0; }
+.dr__notice[hidden] { display: none; }
+.dr__under { display: flex; gap: 1.5rem; align-items: end; justify-content: space-between; padding: 0.6rem 1.25rem 0.8rem; border-top: 1px solid var(--color-line); font-size: 12px; color: var(--color-dim); }
+.dr__scale { flex: 0 1 20rem; min-width: 0; }
+.dr__scale.is-off { visibility: hidden; }
+.dr__ramp { height: 8px; margin: 0.35rem 0 0.2rem; }
+.dr__ends { display: flex; justify-content: space-between; }
+.dr__status { position: absolute; left: 1.25rem; top: calc(0.9rem + env(safe-area-inset-top)); margin: 0; line-height: 1.5; pointer-events: none; }
+
+.dr__panel { grid-area: 2 / 2; border-left: 1px solid var(--color-line); padding: 0 1.5rem 3rem; padding-right: max(1.5rem, env(safe-area-inset-right)); min-width: 0; }
+.dr__group { padding: 1.6rem 0 1.8rem; border-bottom: 1px solid var(--color-line); }
+.dr__group:last-child { border-bottom: 0; }
+.dr__name { font-family: var(--type-serif); font-weight: 500; font-size: 1.25rem; margin: 0 0 0.7rem; }
+.dr__text { font-size: 13px; line-height: 1.6; color: var(--color-dim); margin: 0.7rem 0; }
+.dr__text strong { color: var(--color-ink); font-weight: 500; }
+.dr__label { display: block; font-size: 12px; color: var(--color-dim); margin: 1.1rem 0 0.4rem; }
+.dr__label--row { display: flex; justify-content: space-between; }
+.dr__label output { color: var(--color-ink); }
+.dr__choices { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.dr__choice, .dr__button { font: inherit; font-size: 13px; min-height: 40px; padding: 0.4rem 0.8rem; color: var(--color-ink); background: transparent; border: 1px solid var(--color-line-strong); border-radius: 0; cursor: pointer; }
+.dr__choice:hover:not(:disabled), .dr__button:hover:not(:disabled) { border-color: var(--color-petrol); }
+.dr__choice[aria-pressed="true"] { background: var(--color-deep); border-color: var(--color-deep); }
+.dr__choice:disabled, .dr__button:disabled { color: var(--color-faint); cursor: default; }
+.dr__choice:focus-visible, .dr__button:focus-visible, .dr__select:focus-visible, .dr__area:focus-visible, .dr__range:focus-visible { outline: 2px solid var(--color-petrol); outline-offset: 2px; }
+.dr__button { display: block; margin-top: 0.9rem; }
+.dr__button[hidden], .dr__area[hidden] { display: none; }
+.dr__button--main { background: var(--color-deep); border-color: var(--color-deep); }
+.dr__button--main:disabled { background: transparent; border-color: var(--color-line-strong); }
+.dr__range { width: 100%; height: 28px; margin: 0; accent-color: var(--color-petrol); }
+.dr__select, .dr__area { box-sizing: border-box; width: 100%; font: inherit; font-size: 13px; color: var(--color-ink); background: var(--color-raised); border: 1px solid var(--color-line-strong); border-radius: 0; padding: 0.5rem 0.6rem; }
+.dr__select { min-height: 40px; }
+.dr__area { line-height: 1.45; resize: vertical; white-space: pre; overflow: auto; }
+.dr__scroll { overflow-x: auto; }
+.dr__table { width: 100%; border-collapse: collapse; font-size: 12px; line-height: 1.4; margin: 1rem 0 0; font-variant-numeric: tabular-nums; }
+.dr__table th, .dr__table td { padding: 0.4rem 0.5rem 0.4rem 0; border-bottom: 1px solid var(--color-line); text-align: right; font-weight: 400; vertical-align: baseline; }
+.dr__table th:first-child, .dr__table td:first-child { text-align: left; }
+.dr__table th:last-child, .dr__table td:last-child { padding-right: 0; }
+.dr__table thead th, .dr__table tbody th { color: var(--color-dim); }
+.dr__table td { color: var(--color-ink); }
+.dr__list { margin: 0; padding: 0 0 0 1.1rem; font-size: 13px; line-height: 1.6; color: var(--color-dim); }
+.dr__list li + li { margin-top: 0.4rem; }
+
+/* one column: the cloth stays in view while the controls scroll under it */
+@media (max-width: 760px) {
+  .dr { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
+  .dr__head { grid-area: auto; padding: 1.25rem 1.25rem 1rem; border-left: 0; }
+  .dr__stage { grid-area: auto; height: 48vh; height: 48svh; min-height: 0; z-index: 2; border-bottom: 1px solid var(--color-line); padding-left: 0; padding-bottom: 0; }
+  .dr__under { padding: 0.4rem 1.25rem 0.5rem; gap: 1rem; }
+  .dr__panel { grid-area: auto; border-left: 0; padding: 0 1.25rem 3rem; }
+}
+/* a phone on its side, or folded open: little height, so less furniture round the picture */
+@media (max-height: 700px) and (min-width: 761px) { .dr { grid-template-columns: minmax(0, 1fr) minmax(0, 21rem); } .dr__head, .dr__panel { padding-left: 1.1rem; } }

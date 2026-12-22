@@ -13329,6 +13329,20 @@ Pencil. Read `tools/draper/PLAN.md` (checkpoint, decisions, open points) and `do
 - Gate: `node tools/draper/verify-draper.mjs` (`--no-browser` for the Node part, `--negative-control` 24 mutants); CI
   `draper-gate.yml`. After changing the bodice generator run it, and paste the file into the format document (D2 holds them equal).
 
+## `/draper-sim` — the cloth engine, a spike (pointer only)
+
+Hidden page (`draper-sim.html/.css/.js`; `noindex`, unlinked); the engine is `draper/sim/*.js`, no DOM except in `view.js`.
+It shares nothing with the pattern core at `/draper` yet. Read `tools/draper/SIM-PLAN.md` first (bars set before
+anything ran, results, limits, what joining the pattern core takes), then `cpu.js`'s header for the method.
+- **Not XPBD.** It is an implicit step solved cloth-wide by a few CG iterations plus coarse patches; XPBD stretched 1.1 %
+  cloth 90 %. `cpu.js` is the reference and `gpu.js` repeats it, so a change goes in both; the page trusts a device's WebGPU
+  only after `checkGpu()` agrees with `cpu.js` to 2 %.
+- Units are SI. A material comes from a **fabric card** (`docs/fabric-card.md`) through the tuner (`calibrate.js`). The drape
+  coefficient sets `twist` (bending on the bias), not shear, and `twist` holds for one mesh edge, with the lattice along the
+  grain. After changing the solver run `node tools/draper/calibrate.mjs --write`.
+- Gates: `node tools/draper/verify-sim.mjs` (Node, CI `draper-sim-gate.yml`, 19 mutants) and `verify-sim-page.mjs` (Chromium
+  with software WebGPU, by hand, 5 mutants). **Speed on a phone is unmeasured until SIM-PLAN.md's phone table has a row.**
+
 ## `/knitting-machines` — Field Notes No. 05, "Needle by Needle" (pointer only)
 
 How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`, `knitting-machines.js` for sections
