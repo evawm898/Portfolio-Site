@@ -13388,6 +13388,19 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   - **Coverage bars.** Under 6 reps is too thin; 12 reps over 2 sessions is judgeable. These are placements, Eva's to
     rule.
   - Gate: S30–S32 / P33, fourteen mutants.
+## `/draper` — the pattern-drafting tool (pointer only)
+
+Hidden page (`draper.html`, `draper.css`, `draper.js`, `draper/*.js`; `noindex`, unlinked), for the iPhone Duo and the Apple
+Pencil. Read `tools/draper/PLAN.md` (checkpoint, decisions, open points) and `docs/draper-format.md` (the pattern file) first.
+- `draper/model.js` owns the format, `ops.js` the geometry operations (pure: pattern in, pattern and report out), `walk.js` the
+  seam walk (3 mm), `order.js` the sewing order, `print.js` the tiled PDF (written directly, no library), `seamly.js` the
+  Seamly2D reader and writer, `view.js` the canvas. Every operation keeps the seam pairs or reports what broke.
+- **Never read or copy Seamly2D / Valentina source (GPL).** The reader is written from the file format; the Valentina program
+  may be used only as a black box to compare outlines.
+- Every outline is the stitching line, in cm, y down. A dart is a mouth EDGE plus an apex; a seam side is a list of runs.
+- Gate: `node tools/draper/verify-draper.mjs` (`--no-browser` for the Node part, `--negative-control` 24 mutants); CI
+  `draper-gate.yml`. After changing the bodice generator run it, and paste the file into the format document (D2 holds them equal).
+
 ## `/knitting-machines` — Field Notes No. 05, "Needle by Needle" (pointer only)
 
 How 3D knitting machines work (`knitting-machines.html`, `knitting-machines.css`, `knitting-machines.js` for sections

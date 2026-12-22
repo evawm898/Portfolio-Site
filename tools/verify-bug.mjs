@@ -146,9 +146,18 @@
                        bug-geometry.js built on the §15 fixtures for N and E1 — every anchor checked to
                        match exactly once before any of them runs) and requires each
                        to be caught by the clause that names it.
+   --cutouts           the CU family alone (design doc §19, tools/verify-bug-cutouts.mjs): the cutout
+                       rows through every clause here; with --negative-control, its six code mutants.
+                       The plain run does not build them (CI runs the family as a job of its own).
    --seeds N           number of random bugs (default 40). */
 
-import * as G from '../bug-geometry.js';
+import * as Gshipped from '../bug-geometry.js';
+/* Every row and check here was written for the SOLID default; the page opens on
+   cutouts since design doc §19, whose rows are the CU family's own. So this
+   file's G hands out the default and the random bugs with solid wings; everything
+   else is the shipped module. The same for each mutated copy. */
+const solidBase = (M) => ({ ...M, defaultParams: () => ({ ...M.defaultParams(), venation: 'none' }), randomParams: (...a) => ({ ...M.randomParams(...a), venation: 'none' }), randomParamsWithBlend: (...a) => { const r = M.randomParamsWithBlend(...a); return { ...r, params: { ...r.params, venation: 'none' } }; } });
+const G = solidBase(Gshipped);
 import { JUNCTION_RES } from '../bug-junction.js';
 import { makeJunctionMeasures, segDist, fillRaster } from './bug-junction-measure.mjs';
 import { polyArea as venArea } from '../bug-venation.js';
@@ -161,6 +170,7 @@ import * as IMG from '../bug-image.js';
 import { imageChecks, imageRows, IMAGE_MUTANTS } from './verify-bug-image.mjs';
 import { libraryChecks, libraryRows, LIBRARY_MUTANTS, angleChecks, angleRows, ANGLE_MUTANTS } from './verify-bug-library.mjs';
 import { THREE_PAIR_SHAPE } from './bug-fixtures.mjs';
+import { cutoutChecks, cutoutFunctionChecks, cutoutRows, CUTOUT_MUTANTS } from './verify-bug-cutouts.mjs';
 import { bodyChecks, bodyRows, bodyFitClause, BODY_MUTANTS } from './verify-bug-body.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -171,6 +181,7 @@ const NEG = args.includes('--negative-control');
 const seedsArg = args.indexOf('--seeds');
 const NSEEDS = seedsArg >= 0 ? +args[seedsArg + 1] : 40;
 const onlyArg = args.indexOf('--only');                   // iteration only: rows whose label matches; reported as a SUBSET, never a pass of the gate
+const CUTS = args.includes('--cutouts');                  // the CU family alone (design doc §19): its rows, or with --negative-control its mutants; a job of its own in CI
 const ONLY = onlyArg >= 0 ? new RegExp(args[onlyArg + 1]) : null;
 
 
@@ -665,7 +676,7 @@ function pairFieldsFor(p, k) {
 /* this file's own reading of the vein floor from the parameters */
 function gateVein(model) {
   const p = model.params, floor = p.minDiameter, per = [];
-  if (p.venation === 'none') return { under: false, per };
+  if (p.venation === 'none' || p.venation === 'cutouts') return { under: false, per };   // cutouts have no vein: CU1 holds their walls
   for (let k = 0; k < p.wingPairs; k++) {
     const s = pairFieldsFor(p, k);
     const veinMin = s.veinWidth * (1 - s.veinTaper), border = p.venation === 'holes' ? s.marginBorder : Infinity;
@@ -677,6 +688,11 @@ const inPoly = (p, P) => { let c = false; for (let i = 0, j = P.length - 1; i < 
 function venationChecks(model, opts) {
   const bad = [], p = model.params, mode = p.venation;
   if (mode === 'none') return { bad, cells: 0, holes: 0 };
+  if (mode === 'cutouts') {
+    if (model.floorViolations.some((v) => v.kind === 'vein')) bad.push('V4: a vein violation is reported on a wing with no vein');
+    const c = cutoutChecks(G, model, opts);
+    return { bad: [...bad, ...c.bad], cells: 0, holes: c.holes, cut: c };
+  }
   let cellsTotal = 0, holesTotal = 0, minGap = Infinity, minBorder = Infinity;
   const gv = gateVein(model);
   for (const w of model.wingPairs) {
@@ -1206,7 +1222,7 @@ function check(label, model, opts = {}) {
   if (opts.expectGrooves && !gc.seen) fails.push('G: the segment row measured no boundary (vacuous)');
   if (opts.specimen) for (const b of specimenChecks(model).bad) fails.push(b);
   const vn = venationChecks(model, opts);
-  for (const b of vn.bad) fails.push(b.startsWith('V') ? b : `V: ${b}`);
+  for (const b of vn.bad) fails.push(/^(V|CU)/.test(b) ? b : `V: ${b}`);
   if (opts.expectVeinThin && !gateVein(model).under) fails.push('V4: the deliberately thin-vein row is not under the floor by this file\'s reading (vacuous)');
   if (opts.expectTailVein && !model.wingPairs.some((w) => w.hasTail)) fails.push('V5: the tail-vein row has no tail (vacuous)');
   const jb = junctionChecks(model); for (const b of jb.bad) fails.push(b);
@@ -1221,6 +1237,7 @@ function fmt(r) {
     + `minTube=${f(r.mf.tubeMin)} minThick=${f(r.mf.thickMin)} waist=${f(r.mf.waistMin)} roots=${r.rc.roots.length}${r.rc.roots.length > 1 ? `@${f(r.rc.minGap)}mm` : ''} cutRegions=${r.sv.regions}`
     + ` floor=${r.fc.refused ? 'STL-REFUSED' : 'ok'}(${r.fc.worst.toFixed(2)}mm${r.fc.border ? ',borderline' : ''})`
     + (r.vn.cells ? ` cells=${r.vn.cells}${r.vn.holes ? ` holes=${r.vn.holes} gap=${f(r.vn.minGap)} border=${f(r.vn.minBorder)}` : ''}` : '')
+    + (r.vn.cut ? ` cutouts=${r.vn.holes} walls ${f(r.vn.cut.wall)}/${f(r.vn.cut.edge)} smallest ${f(r.vn.cut.disc)} corner r ${f(r.vn.cut.sharp)} chord ${f(r.vn.cut.chord)}°` : '')
     + ` edge=${r.ec.minT === null ? '—' : r.ec.minT.toFixed(3)}mm${r.ec.onOutline ? `(${r.ec.onOutline} on the outline)` : ''}`
     + (r.er.beads ? ` beads=${r.er.beads}(full ${r.er.full}, min a/H ${r.er.aMin === null ? '—' : r.er.aMin.toFixed(2)}${r.er.ellSkipped ? `, ${r.er.ellSkipped} twisted unchecked` : ''})` : '')
     + ` points=${r.xc.pts}${r.gc.seen ? ` grooves=${r.gc.seen}` : ''}`
@@ -1566,6 +1583,38 @@ function rowsFor(nseeds) {
   return rows;
 }
 
+const cutRows = () => cutoutRows(Gshipped, { tailSweep: TAIL_ROW_SWEEP, outlines: HAND_OUTLINES });
+if (CUTS && NEG) {
+  const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), rows = new Map(cutRows().map((x) => [x[0], x]));
+  const srcs = Object.fromEntries(['bug-geometry.js', 'bug-cutouts.js'].map((f) => [f, fs.readFileSync(path.join(ROOT, f), 'utf8')]));
+  let ok = true;
+  for (const [name, file, from, , , row] of CUTOUT_MUTANTS) {
+    const n = srcs[file].split(from).length - 1;
+    if (n !== 1) { console.log(`ANCHOR ${name}: matches ${n} times (must be exactly 1) — the mutant is disarmed`); ok = false; }
+    if (row && !rows.has(row)) { console.log(`ROW ${name}: no row "${row}"`); ok = false; }
+  }
+  for (const label of new Set(CUTOUT_MUTANTS.map((m) => m[5]).filter(Boolean))) { const [, p, o] = rows.get(label), r = check(`${label} (clean)`, G.buildBug(p), o); console.log(fmt(r)); if (r.fails.length) { ok = false; for (const x of r.fails) console.log('     ' + x); } }
+  let k = 0;
+  for (const [name, file, from, to, clause, label] of ok ? CUTOUT_MUTANTS : []) {
+    const tag = `cutmutant-${process.pid}-${k++}`, geo = path.join(ROOT, `.bug-geometry.${tag}.mjs`), cut = path.join(ROOT, `.bug-cutouts.${tag}.mjs`);
+    fs.writeFileSync(cut, file === 'bug-cutouts.js' ? srcs[file].replace(from, () => to) : srcs['bug-cutouts.js']);
+    fs.writeFileSync(geo, (file === 'bug-geometry.js' ? srcs[file].replace(from, () => to) : srcs['bug-geometry.js']).replace("'./bug-cutouts.js'", `'./${path.basename(cut)}'`));
+    let fails = [];
+    try { const M = await import(pathToFileURL(geo).href); if (!label) fails = cutoutFunctionChecks(M).filter(([c]) => !c).map(([, m]) => m); else { const [, p, o] = rows.get(label); fails = check(name, M.buildBug(p), o).fails; } } catch (e) { fails = [`(threw) ${e.message}`]; } finally { fs.unlinkSync(geo); fs.unlinkSync(cut); }
+    const fired = fails.some((x) => x.startsWith(`${clause}:`));
+    console.log(`${fired ? 'CAUGHT' : 'MISSED'} ${name.padEnd(40)} by ${clause}  — ${fails.slice(0, 2).join(' | ').slice(0, 300) || 'nothing fired'}`);
+    if (!fired) ok = false;
+  }
+  console.log(ok ? '\nCUTOUTS NEGATIVE CONTROL PASS — every mutation caught by the clause that names it.' : '\nCUTOUTS NEGATIVE CONTROL FAIL');
+  process.exit(ok ? 0 : 1);
+}
+if (CUTS) {
+  let bad = 0; for (const [c, m] of cutoutFunctionChecks(Gshipped)) { console.log(`${c ? 'ok  ' : 'FAIL'} ${m}`); if (!c) bad++; }
+  const list = cutRows().filter(([label]) => !ONLY || ONLY.test(label));
+  for (const [label, params, opts] of list) { const r = check(label, G.buildBug(params), opts); console.log(fmt(r)); for (const x of r.fails) console.log('     ' + x); if (r.fails.length) bad++; }
+  console.log(`\n${list.length} cutout rows, ${bad} failure${bad === 1 ? '' : 's'}.\nVERDICT: ${bad ? 'FAIL' : ONLY ? 'SUBSET PASS — not a gate pass' : 'PASS (the CU family; the rest of the gate is the plain run)'}`);
+  process.exit(bad ? 1 : 0);
+}
 if (NEG) {
   const base = G.buildBug(G.defaultParams());
   const tuckP = G.defaultParams(); tuckP.legReach = 0;
@@ -1762,7 +1811,7 @@ if (NEG) {
       const file = path.join(ROOT, `.bug-geometry.mutant-${process.pid}-${k++}.mjs`);
       fs.writeFileSync(file, src.replace(from, to));
       let fails = [];
-      try { const M = await import(pathToFileURL(file).href); const run = (f) => { try { return f(M).filter(([c]) => !c).map(([, m]) => m); } catch (e) { return [`(threw) ${e.message}`]; } };
+      try { const M = solidBase(await import(pathToFileURL(file).href)); const run = (f) => { try { return f(M).filter(([c]) => !c).map(([, m]) => m); } catch (e) { return [`(threw) ${e.message}`]; } };
         fails = [...run((X) => libraryChecks(X, lbOpts)), ...run(angleChecks)]; }
       catch (e) { fails = [`(threw) ${e.message}`]; }
       finally { fs.unlinkSync(file); }
@@ -1802,7 +1851,7 @@ if (NEG) {
       const file = path.join(ROOT, `.bug-geometry.bodymutant-${process.pid}-${k++}.mjs`);
       fs.writeFileSync(file, src.replace(from, to));
       let fails = [];
-      try { const M = await import(pathToFileURL(file).href); fails = bodyChecks(M, { only: clause }).filter(([c]) => !c).map(([, m]) => m); }
+      try { const M = solidBase(await import(pathToFileURL(file).href)); fails = bodyChecks(M, { only: clause }).filter(([c]) => !c).map(([, m]) => m); }
       catch (e) { fails = [`(threw) ${e.message}`]; }
       finally { fs.unlinkSync(file); }
       const fired = fails.some((f) => f.startsWith(clause + ':'));
@@ -1846,7 +1895,7 @@ if (NEG) {
       const file = path.join(ROOT, `.bug-geometry.rowmutant-${process.pid}-${k++}.mjs`);
       fs.writeFileSync(file, src.replace(from, to));
       let fails = [];
-      try { const M = await import(pathToFileURL(file).href); fails = check(name, M.buildBug(fx()), opts).fails; }
+      try { const M = solidBase(await import(pathToFileURL(file).href)); fails = check(name, M.buildBug(fx()), opts).fails; }
       catch (e) { fails = [`(threw) ${e.message}`]; }
       finally { fs.unlinkSync(file); }
       const fired = clause.split('+').every((c) => fails.some((f) => f.startsWith(c + ':')));

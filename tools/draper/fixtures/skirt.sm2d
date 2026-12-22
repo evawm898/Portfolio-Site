@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<pattern>
+    <!--Written by hand for tools/draper/verify-draper.mjs: one of each common tool, with answers that can be worked out on paper.-->
+    <version>0.6.8</version>
+    <unit>cm</unit>
+    <description>Test &amp; skirt</description>
+    <notes/>
+    <measurements>skirt.smis</measurements>
+    <variables>
+        <variable name="#ease" formula="2" description=""/>
+        <variable name="#quarter" formula="(hip_circ + #ease * 2) / 4" description=""/>
+    </variables>
+    <draftBlock name="Skirt">
+        <calculation>
+            <point id="1" type="single" name="A" x="10" y="20" mx="0.1" my="0.2"/>
+            <point id="2" type="endLine" name="B" basePoint="1" angle="270" length="@skirt_length" lineType="hair" lineColor="black" lineWeight="0.35" mx="0.1" my="0.2"/>
+            <point id="3" type="endLine" name="C" basePoint="1" angle="0" length="#quarter" mx="0.1" my="0.2"/>
+            <point id="4" type="pointOfIntersection" name="D" firstPoint="3" secondPoint="2" mx="0.1" my="0.2"/>
+            <point id="5" type="alongLine" name="E" firstPoint="1" secondPoint="3" length="waist_circ/4" mx="0.1" my="0.2"/>
+            <point id="6" type="normal" name="F" firstPoint="5" secondPoint="1" angle="0" length="-1" mx="0.1" my="0.2"/>
+            <point id="7" type="alongLine" name="H" firstPoint="3" secondPoint="4" length="CurrentLength*0.4" mx="0.1" my="0.2"/>
+            <spline id="8" type="simpleInteractive" point1="6" point4="7" angle1="300" length1="6" angle2="90" length2="8" color="black" lineType="hair" lineWeight="0.35"/>
+            <line id="9" firstPoint="1" secondPoint="6"/>
+            <arc id="10" type="simple" center="1" radius="Line_A_E/2" angle1="270" angle2="360" color="black"/>
+            <point id="11" type="cutArc" name="K" arc="10" length="Arc_A_10/2" mx="0.1" my="0.2"/>
+            <point id="14" type="bisector" name="M" firstPoint="2" secondPoint="1" thirdPoint="3" length="sqrt(200)" mx="0.1" my="0.2"/>
+            <operation id="15" type="moving" angle="0" length="100" suffix="_m">
+                <source><item idObject="1"/><item idObject="5"/><item idObject="10"/></source>
+                <destination><item idObject="16" mx="0.1" my="0.2"/><item idObject="17" mx="0.1" my="0.2"/><item idObject="18"/></destination>
+            </operation>
+            <operation id="19" type="flippingByAxis" center="1" axisType="1" suffix="_f">
+                <source><item idObject="5"/></source>
+                <destination><item idObject="20" mx="0.1" my="0.2"/></destination>
+            </operation>
+        </calculation>
+        <modeling>
+            <point id="101" idObject="1" inUse="true" type="modeling"/>
+            <point id="102" idObject="6" inUse="true" type="modeling"/>
+            <spline id="103" idObject="8" inUse="true" type="modelingSpline"/>
+            <point id="104" idObject="7" inUse="true" type="modeling"/>
+            <point id="105" idObject="4" inUse="true" type="modeling"/>
+            <point id="106" idObject="2" inUse="true" type="modeling"/>
+            <point id="111" idObject="16" inUse="true" type="modeling"/>
+            <arc id="112" idObject="18" inUse="true" type="modeling"/>
+        </modeling>
+        <pieces>
+            <piece id="200" version="2" name="Skirt front" width="1" seamAllowance="true" mx="3" my="4" inLayout="true" forbidFlipping="false">
+                <data letter="A" visible="false" onFold="true"><mcp cutNumber="2" material="0" placement="0"/></data>
+                <grainline visible="true" length="20" rotation="90" mx="20" my="60" arrows="0"/>
+                <nodes>
+                    <node idObject="101" type="NodePoint" before="0"/>
+                    <node idObject="102" type="NodePoint" notch="true"/>
+                    <node idObject="103" type="NodeSpline" reverse="0"/>
+                    <node idObject="104" type="NodePoint"/>
+                    <node idObject="105" type="NodePoint" after="4"/>
+                    <node idObject="106" type="NodePoint" after="0"/>
+                </nodes>
+            </piece>
+            <piece id="201" version="2" name="Quarter disc" width="0.5" seamAllowance="true" mx="0" my="0">
+                <data/><grainline visible="false" length="1" rotation="90" mx="0" my="0"/>
+                <nodes>
+                    <node idObject="111" type="NodePoint"/>
+                    <node idObject="112" type="NodeArc" reverse="1"/>
+                </nodes>
+            </piece>
+        </pieces>
+    </draftBlock>
+</pattern>

@@ -18,6 +18,8 @@
    triangles as exact doubles. */
 
 import { planVenation, bridgeHoles, MIN_CELL_MM_DEFAULT } from './bug-venation.js';
+import { planCutouts } from './bug-cutouts.js';
+import { cdt } from './bug-cdt.js';
 import { WING_LIBRARY } from './bug-wing-library.js';
 import { junctionBlend, edt2, pointInPoly } from './bug-junction.js';
 export { WING_LIBRARY };
@@ -147,7 +149,8 @@ export const SECTIONS = [
 const isThree = (p) => p.bodyParts === '3';
 const hasLegs = (p) => p.legPairs > 0 && p.legsVisible;
 const hasAnt = (p) => p.antennaType !== 'none';
-const hasVeins = (p) => p.venation !== 'none' && p.wingPairs > 0;
+const hasVeins = (p) => (p.venation === 'holes' || p.venation === 'ridges') && p.wingPairs > 0;
+const hasCutouts = (p) => p.venation === 'cutouts' && p.wingPairs > 0;
 
 const hasWings = (p) => p.wingPairs > 0;
 const isClubbed = (p) => p.antennaType === 'clubbed';
@@ -215,9 +218,14 @@ export const PARAM_SPEC = [
      margin border are the frame; RIDGES: a solid wing with the veins raised).
      Per-pair vein settings live in WING_FIELDS, blended like everything else. */
   { id: 'venation', section: 'venation', label: 'Veins', kind: 'choice', default: 'none',
-    options: [['none', 'None (Phase 1 wings)'], ['holes', 'HOLES — cells cut through, veins are the frame'], ['ridges', 'RIDGES — solid wing, veins raised']] },
+    options: [['none', 'None (Phase 1 wings)'], ['cutouts', 'Cutouts — rounded cells and a row of spots'], ['holes', 'HOLES — cells cut through, veins are the frame'], ['ridges', 'RIDGES — solid wing, veins raised']] },
+  // cutouts (§19): one owner each — how much of the wing is given to cells, how
+  // wide the web between them is, how big the spots are (0: none)
+  R('cutOpen', 'venation', 'Openness', 0, 1, 0.01, 0.5, '', hasCutouts),
+  R('cutWeb', 'venation', 'Web width', 0.6, 2.5, 0.05, 1, '×', hasCutouts),
+  R('cutSpot', 'venation', 'Spot size (0: no spots)', 0, 2, 0.05, 1, '×', hasCutouts),
   R('ridgeHeight', 'venation', 'Ridge height (STL)', 0.2, 2, 0.05, 0.6, 'mm', (p) => hasVeins(p) && p.venation === 'ridges'),
-  R('minCellMm', 'venation', 'Smallest hole across — smaller cells merge', 0.5, 5, 0.1, MIN_CELL_MM_DEFAULT, 'mm', (p) => hasVeins(p) && p.venation === 'holes'),
+  R('minCellMm', 'venation', 'Smallest hole across — smaller cells merge', 0.5, 5, 0.1, MIN_CELL_MM_DEFAULT, 'mm', (p) => hasCutouts(p) || (hasVeins(p) && p.venation === 'holes')),
 
   R('minDiameter', 'print', 'Min feature diameter (STL floor)', 0.6, 2, 0.05, MIN_DIAMETER_DEFAULT, 'mm'),
 ];
@@ -318,7 +326,11 @@ export const PRE_BODY_STYLE = { antennaLift: ANT_LIFT_LEGACY };
 const SPEC_DEFAULTS = Object.fromEntries(PARAM_SPEC.map((s) => [s.id, s.default]));
 SPEC_DEFAULTS.bodyRatios = null;
 SPEC_DEFAULTS.bodyType = 'custom';
-export const DEFAULTS = { ...SPEC_DEFAULTS };
+/* §19: the page opens on a bug with CUTOUTS. The control's declared default stays
+   the solid wing, which is what a bug that names no veins is (the legacy default,
+   and any design saved before DESIGN_VERSION 9). */
+export const PRE_CUTOUT_STYLE = { venation: 'none' };
+export const DEFAULTS = { ...SPEC_DEFAULTS, venation: 'cutouts' };
 DEFAULTS.wings = DEFAULT_WINGS;   // .tail filled in after STARTER_TAIL (below); the BUTTERFLY body is applied at the end of the module (§17)
 
 export const defaultParams = () => clone(DEFAULTS);
@@ -1079,7 +1091,9 @@ export function wingShapeProblem(params, model) {
   for (const [k, own] of Object.entries(p.wings.unlinked || {})) { const v = outlineValid(own.points); if (!v.ok) return `pair ${+k + 1}'s outline is refused (${v.reason})`; }
   const pairs = resolveWingPairsRaw(p);
   for (const s of pairs) if (s.tailFits === false) return `the tail would cross pair ${s.index + 1}'s outline`;
-  const m = model || buildBug(p);
+  // (cutouts never decide whether an OUTLINE is acceptable: judged on the solid
+  // wing, so a seed's random wings do not depend on them)
+  const m = model || buildBug(p.venation === 'cutouts' ? { ...p, venation: 'none' } : p);
   const thin = m.floorViolations;
   if (thin.length) return `pair ${thin[0].pair + 1} is under the ${p.minDiameter} mm floor`;
   return null;
@@ -1888,7 +1902,10 @@ function insetLoops(loops, want, aAt, extraAt = null, capAt = null, noFold = fal
       // edge not incident to this point
       const d = [-nn[0], -nn[1]];
       let room = Infinity;
+      // (an edge farther than this cannot be what holds the radius: skipped unread)
+      const far = (a + E[i]) / ROUND_ROOM_FRAC + 1e-6;
       for (const [lj, j, p, q] of edges) {
+        if ((p[0] - P[0] > far && q[0] - P[0] > far) || (P[0] - p[0] > far && P[0] - q[0] > far) || (p[1] - P[1] > far && q[1] - P[1] > far) || (P[1] - p[1] > far && P[1] - q[1] > far)) continue;
         if (lj === li && (j === i || (j + 1) % n === i)) continue;
         const ex = q[0] - p[0], ey = q[1] - p[1], den = d[0] * ey - d[1] * ex;
         if (Math.abs(den) < 1e-14) continue;
@@ -1929,6 +1946,39 @@ function insetLoops(loops, want, aAt, extraAt = null, capAt = null, noFold = fal
     return res;
   });
   return out;
+}
+/* CUTOUTS (§19). A loop with every edge cut to at most `step` (points ON the
+   edge, so the curve does not move), and the most a bead may take at each point
+   of a set of loops: `frac` of the thinnest wall to ANOTHER loop along the
+   point's two edges. (insetLoops' own room is one ray inward from the point, and
+   a thin wall facing the middle of a long edge is not on it: two rims of a 1 mm
+   web crossed there.) */
+const CUT_RIM_STEP_MM = 0.5;
+function denseLoop(L, step) {
+  const out = [];
+  for (let i = 0; i < L.length; i++) { const a = L[i], b = L[(i + 1) % L.length], m = Math.max(1, Math.ceil(dist2(a, b) / step)); out.push(a); for (let k = 1; k < m; k++) out.push(lerp2(a, b, k / m)); }
+  return out;
+}
+function wallCap(loops, frac) {
+  const FAR = 4, box = loops.map((L) => { const b = [Infinity, Infinity, -Infinity, -Infinity]; for (const q of L) { b[0] = Math.min(b[0], q[0]); b[1] = Math.min(b[1], q[1]); b[2] = Math.max(b[2], q[0]); b[3] = Math.max(b[3], q[1]); } return b; });
+  const wall = loops.map((L) => new Float64Array(L.length).fill(FAR));    // per EDGE i -> i + 1
+  const sd = (p, a, b) => { const ex = b[0] - a[0], ey = b[1] - a[1], t = clamp(((p[0] - a[0]) * ex + (p[1] - a[1]) * ey) / (ex * ex + ey * ey || 1e-30), 0, 1); return Math.hypot(p[0] - a[0] - t * ex, p[1] - a[1] - t * ey); };
+  loops.forEach((A, l) => loops.forEach((B, m) => {
+    if (l === m) return;
+    const b = box[l], near = B.map((q) => (b[0] - q[0] < FAR && q[0] - b[2] < FAR && b[1] - q[1] < FAR && q[1] - b[3] < FAR ? 1 : 0));
+    // each point of B against each edge of A; the two edges at it share the reading
+    for (let j = 0; j < B.length; j++) {
+      if (!near[j]) continue;
+      const j0 = (j + B.length - 1) % B.length;
+      for (let i = 0; i < A.length; i++) {
+        const a = A[i], c = A[(i + 1) % A.length], q = B[j];
+        if (Math.abs(q[0] - a[0]) > FAR || Math.abs(q[1] - a[1]) > FAR) continue;
+        const d = sd(q, a, c);
+        if (d < wall[l][i]) wall[l][i] = d; if (d < wall[m][j]) wall[m][j] = d; if (d < wall[m][j0]) wall[m][j0] = d;
+      }
+    }
+  }));
+  return wall.map((w) => w.map((d, i) => frac * Math.min(d, w[(i + w.length - 1) % w.length])));
 }
 /* The same inset on an already-TRIANGULATED coarse mesh, for HOLES: the
    frame's cells are conforming and fragile to re-triangulate, so instead its
@@ -2367,7 +2417,7 @@ function buildWingPair(acc, p, L, spec, hingeInfo, isLast, N) {
     // measured, a rim point 8 µm outside a thorax's back end, where it falls
     // to the waist, read a millimetre inside and was left square (E3)
     const memoX = new Map();
-    exactOut = (u, w) => { const k = `${u},${w}`; let d = memoX.get(k); if (d === undefined) { const v = W(u, w, 0); d = J.burial.exact(v[0], v[1]); memoX.set(k, d); } return d; };
+    exactOut = (u, w) => { const k = `${u},${w}`; let d = memoX.get(k); if (d === undefined) { const v = W(u, w, 0); d = J.burial.clearOf(v[0], v[1]) ? Infinity : J.burial.exact(v[0], v[1]); memoX.set(k, d); } return d; };   // (only its sign matters outside)
     // the free runs: consecutive outline points outside the body's silhouette
     freeRuns = [];
     const np = J.poly.length, out = J.poly.map((q) => outside(q[0], q[1]) > 0);
@@ -2396,7 +2446,11 @@ function buildWingPair(acc, p, L, spec, hingeInfo, isLast, N) {
      transform: the same W that places the slab places every vein and hole. */
   const mode = p.venation;
   let plan = null;
-  if (mode !== 'none') {
+  if (mode === 'cutouts' && !spec.uncut) {
+    // §19: one cell, the whole planform, with every hole in it
+    const f0 = tailFlagsFor(spec, spec.dense.length);
+    plan = planCutouts(scalloped, f0 && srcOf.map((d, i) => (d >= 0 ? f0[d] : false)), { index: spec.index, floor: p.minDiameter, minHole: Math.max(p.minCellMm, p.minDiameter), step: spec.draft ? 0.2 : undefined, open: p.cutOpen, web: p.cutWeb, spot: p.cutSpot, solid: spec.solid });
+  } else if (mode !== 'none' && mode !== 'cutouts') {
     // the tail flags are per DENSE sample; a point the root map inserted takes
     // the flag of both its neighbours (it is never in a tail: the root is not)
     const f0 = tailFlagsFor(spec, spec.dense.length);
@@ -2472,7 +2526,19 @@ function buildWingPair(acc, p, L, spec, hingeInfo, isLast, N) {
   const aRound = J ? (q, P) => { const b = bury(q[0], q[1], edge.h(q[0], q[1])); return radius(q[0], q[1]) * clamp(1 + exactOut(P[0], P[1]) / ROUND_ROOT_RAMP_MM, 0, 1) * (b ? b[0] : 1); }
     : (q, P) => radius(q[0], q[1]) * clamp((P[0] - r0) / ROUND_ROOT_RAMP_MM, 0, 1);
   let tri, pts, apex = null, movedOf = null, roundReduced = 0;
-  if (plan && mode === 'holes') {
+  if (plan && mode === 'cutouts') {
+    // the outline (blended or with its root tab) and every hole as loops, their
+    // skins' edges moved in by the bead FIRST and the moved loops triangulated,
+    // as on a solid wing — so no triangle can flip and no bead has to shrink
+    // for one (moving the frame's own triangulation, as HOLES does, left rim
+    // points square on two library shapes)
+    const loops = [denseLoop(poly, CUT_RIM_STEP_MM), ...plan.cells[0].holes.map((h) => denseLoop(h.slice().reverse(), CUT_RIM_STEP_MM))];
+    const cap = round > 0 ? wallCap(loops, ROUND_ROOM_FRAC) : null;
+    const moved = round > 0 ? insetLoops(loops, wantRound, aRound, null, (l, i) => cap[l][i], !!J) : loops.map((L) => ({ pts: L, apex: null, reduced: 0 }));
+    const idOf = new Map(); pts = []; if (round > 0) { apex = []; movedOf = new Map(); }
+    moved.forEach((m, l) => { roundReduced += m.reduced; m.pts.forEach((q, i) => { const k = `${q[0]},${q[1]}`; if (idOf.has(k)) throw new Error('cutouts: two edge points coincide'); idOf.set(k, pts.length); pts.push(q); if (apex) { apex.push(m.apex[i]); movedOf.set(`${loops[l][i][0]},${loops[l][i][1]}`, q); } }); });
+    tri = cdt(moved.map((m) => m.pts)).map((t) => t.map((q) => idOf.get(`${q[0]},${q[1]}`)));
+  } else if (plan && mode === 'holes') {
     // ONE conforming triangulation: every cut cell is a ring of quads between
     // its outline and its hole, every solid cell is ear-clipped with its shared
     // vertices kept, and the root tab is three triangles through R — so the
@@ -2501,7 +2567,8 @@ function buildWingPair(acc, p, L, spec, hingeInfo, isLast, N) {
     }
     tri = delaunayFlip(P, earClip(P)); pts = P;
   }
-  for (let s = 0; s < WING_SUBDIV; s++) ({ pts, tris: tri, apex } = subdivide(pts, tri, apex));
+  // (a cutout wing's edges are already sampled where they turn: once is enough)
+  for (let s = plan && plan.cutouts ? (spec.draft ? 2 : 1) : 0; s < WING_SUBDIV; s++) ({ pts, tris: tri, apex } = subdivide(pts, tri, apex));
   // a subdivision midpoint's radius is the mean of its ends' while its
   // half-thickness is the edge law's at the chord's midpoint, which on a
   // concave stretch can be a hair smaller: there the skin edge steps back
@@ -2596,7 +2663,8 @@ function buildWingPair(acc, p, L, spec, hingeInfo, isLast, N) {
     // the vein floor: the narrowest vein (the tip width under the taper) and,
     // in HOLES, the margin border, against minDiameter — the same block-the-STL
     // rule as the drawn outline, reported on the part for floorViolations
-    const veinMin = spec.veinWidth * (1 - spec.veinTaper), border = mode === 'holes' ? spec.marginBorder : Infinity;
+    // (cutouts have no vein: every wall is held over the floor by the plan itself, holdWalls)
+    const veinMin = mode === 'cutouts' ? Infinity : spec.veinWidth * (1 - spec.veinTaper), border = mode === 'holes' ? spec.marginBorder : Infinity;
     part.meta.veinFloor = { veinMin, border, under: veinMin < minW - 1e-9 || border < minW - 1e-9 };
   }
   part.meta.thickness = thick;
@@ -3291,7 +3359,7 @@ export function normalizeParams(p, notes = []) {
 
 /* ---------------- designs (save / load) ---------------- */
 export const DESIGN_FORMAT = 'parametric-bug-design';
-export const DESIGN_VERSION = 8;   // 8: body types (§17) — bodyType / bodySize / bodyWidth / bodyRatios and the antenna lift; a v7 file carries none of them and loads CUSTOM with its exact fine values and the lift at the old 0.35 rise, so it builds bit for bit as saved; 7: the wing–body junction blend (wingJunction) — a v6 file loads with the blend at 0, its drawn roots and root tabs, so it looks as saved; 6: the blended wing root (wingRootPinch) — a v5 file loads with the pinch at 0, its straight root chord, so it looks as saved; 5: the edges pass (the rounded edge, wingEdgeRound) — a v4 file loads with the round at 0, so it looks as saved; 4: the elegance pass (edge profile, club shape, segment style, pointed tips) — a v1-3 file loads with LEGACY_STYLE for the new fields, so it looks as it did; 3: venation (Phase 2) — a `venation` mode and per-pair vein fields, all defaulted when absent; 2: the tail is an outline group (wings.tail); v1 files load and migrate
+export const DESIGN_VERSION = 9;   // 9: cutouts (§19) — a v8 file that names no veins is a solid wing (PRE_CUTOUT_STYLE). 8: body types (§17) — bodyType / bodySize / bodyWidth / bodyRatios and the antenna lift; a v7 file carries none of them and loads CUSTOM with its exact fine values and the lift at the old 0.35 rise, so it builds bit for bit as saved; 7: the wing–body junction blend (wingJunction) — a v6 file loads with the blend at 0, its drawn roots and root tabs, so it looks as saved; 6: the blended wing root (wingRootPinch) — a v5 file loads with the pinch at 0, its straight root chord, so it looks as saved; 5: the edges pass (the rounded edge, wingEdgeRound) — a v4 file loads with the round at 0, so it looks as saved; 4: the elegance pass (edge profile, club shape, segment style, pointed tips) — a v1-3 file loads with LEGACY_STYLE for the new fields, so it looks as it did; 3: venation (Phase 2) — a `venation` mode and per-pair vein fields, all defaulted when absent; 2: the tail is an outline group (wings.tail); v1 files load and migrate
 export function designFromParams(p, name = '') {
   return { format: DESIGN_FORMAT, version: DESIGN_VERSION, name, params: clone(p) };
 }
@@ -3307,6 +3375,7 @@ export function paramsFromDesign(doc) {
   if (!(doc.version >= 6)) for (const [k, v] of Object.entries(PRE_ROOT_STYLE)) if (!(k in raw)) raw[k] = v;
   if (!(doc.version >= 7)) for (const [k, v] of Object.entries(PRE_JUNCTION_STYLE)) if (!(k in raw)) raw[k] = v;
   if (!(doc.version >= 8)) for (const [k, v] of Object.entries(PRE_BODY_STYLE)) if (!(k in raw)) raw[k] = v;
+  if (!(doc.version >= 9)) for (const [k, v] of Object.entries(PRE_CUTOUT_STYLE)) if (!(k in raw)) raw[k] = v;
   const params = normalizeParams(raw, notes);
   return { ok: true, params, notes };
 }
@@ -3367,8 +3436,11 @@ function burialField(p, L, outline) {
     }
     return pointInPoly(sil, x, y) ? -d : d;
   };
+  let sx = 0, sy0 = Infinity, sy1 = -Infinity; for (const [x, y] of sil) { sx = Math.max(sx, x); sy0 = Math.min(sy0, y); sy1 = Math.max(sy1, y); }
   return {
     exact,
+    // certainly farther than `by` outside the silhouette (its box says so), without measuring
+    clearOf: (x, y, by = 0) => Math.abs(x) - sx > by || y - sy1 > by || sy0 - y > by,
     // (past either end of the body the distance runs on along y: |x| - rx(y)
     // alone read a tail passing BEHIND the abdomen as at the body's flank)
     dist: (x, y) => Math.max(Math.abs(x) - at(RX, y), y - L.yMax, L.yMin - y),
@@ -3421,6 +3493,42 @@ function junctionFor(p, L, specs, hinges) {
     return { r: p.wingJunction, poly, src, world: Jk.outline, fillMm2: Jk.fillMm2, addedMm2: Jk.addedMm2, burial };
   });
 }
+/* CUTOUTS (§19): the room each wing leaves its holes, as spec.solid(q) — mm from
+   the planform point q to material a hole must not open onto: the body with
+   what is buried in it, and every OTHER wing as drawn (a hole over another wing
+   is half filled from above, and in the cut-out file its edge is a sliver). Read
+   on the REAL pose, before a pair is flattened for editing, so the plan is the
+   same one the finished bug has. */
+export const CUT_ROOT_CLEAR_MM = 1.4, CUT_ROOT_CLEAR_FRAC = 0.045;
+function cutoutRoom(p, L, pairs, hinges, junction) {
+  let span = 0;
+  const wings = pairs.map((spec) => {
+    const W = wingTransform(hinges[spec.index].hinge, spec.length, spec.sweep, spec.pitch, spec.dihedral);
+    const loop = drawnPlanformMm(spec).scalloped.map(([u, w]) => { const v = W(u, w, 0); span = Math.max(span, 2 * v[0]); return [v[0], v[1]]; });
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const q of loop) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
+    return { W, loop, box: [x0, y0, x1, y1] };
+  });
+  const burial = junction ? null : burialField(p, L, bodySilhouette(p, L)), clearRoot = Math.max(CUT_ROOT_CLEAR_MM, CUT_ROOT_CLEAR_FRAC * span), FAR = 6;
+  const toWing = ({ loop, box }, x, y) => {
+    if (box[0] - x > FAR || x - box[2] > FAR || box[1] - y > FAR || y - box[3] > FAR) return FAR;
+    let d = FAR;
+    for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) {
+      const a = loop[j], ex = loop[i][0] - a[0], ey = loop[i][1] - a[1], t = clamp(((x - a[0]) * ex + (y - a[1]) * ey) / (ex * ex + ey * ey || 1e-30), 0, 1);
+      d = Math.min(d, Math.hypot(x - a[0] - t * ex, y - a[1] - t * ey));
+    }
+    return pointInPoly(loop, x, y) ? -d : d;
+  };
+  pairs.forEach((spec, k) => {
+    const B = burial || (junction[k] && !junction[k].failed ? junction[k].burial : burialField(p, L, bodySilhouette(p, L)));
+    spec.solid = (q) => {
+      const [x, y] = wings[k].W(q[0], q[1], 0);
+      let room = B.clearOf(x, y, clearRoot + FAR) ? FAR : B.exact(x, y) - clearRoot;
+      for (let m = 0; m < wings.length && room > 0; m++) if (m !== k) room = Math.min(room, toWing(wings[m], x, y) - p.minDiameter);
+      return room;
+    };
+  });
+}
+
 /* The planform point (u, w) whose mid-surface lands on world x-y `q` under the
    wing transform W (Newton from the nearest drawn point; W is affine but for
    the pitch, which grows along the span). */
@@ -3442,6 +3550,11 @@ function planformOf(W, q, near) {
 export function buildBug(params, opts = {}) {
   const notes = [];
   const p = normalizeParams(params, notes);
+  // opts.draft: what a slider shows WHILE IT IS DRAGGED on a bug with cutouts —
+  // the same plan on a coarser raster, square edges. Never exported: the page
+  // builds the full model when the hand rests and before any export.
+  const draft = !!opts.draft && p.venation === 'cutouts';
+  if (draft) p.wingEdgeRound = 0;
   const L = bodyLayout(p);
   const acc = new Acc();
   buildBody(acc, p, L);
@@ -3452,6 +3565,7 @@ export function buildBug(params, opts = {}) {
   // the junction blend, on the REAL pose (before any display flattening)
   const junction = p.wingJunction > 0 && pairs.length ? junctionFor(p, L, pairs, hinges) : null;
   if (junction) junction.forEach((J, k) => { if (J && !J.failed) pairs[k].junction = J; });
+  if (p.venation === 'cutouts') { cutoutRoom(p, L, pairs, hinges, junction); for (const s of pairs) s.draft = draft; }
   if (Number.isInteger(opts.flatPair) && pairs[opts.flatPair]) { pairs[opts.flatPair] = { ...pairs[opts.flatPair], dihedral: 0, pitch: 0 }; }
   for (const spec of pairs) {
     // A blended root whose rounded edge cannot be inset (a hook at the root,
@@ -3471,7 +3585,12 @@ export function buildBug(params, opts = {}) {
         if (t > 0 && tries[t] === 'drawn') notes.push(`pair ${spec.index + 1}: the junction blend could not be built here, so this pair keeps its drawn root`);
         else if (t > 0) notes.push(`pair ${spec.index + 1}: the rounded edge could not follow the blended root here, so ${tries[t] === null ? 'this pair keeps its drawn root chord' : `its fillet was reduced to ${tries[t] ? 'half' : 'none'}`}`);
         break;
-      } catch (e) { if (t === tries.length - 1 || !/earClip|not simple/.test(e.message)) throw e; }
+      } catch (e) {
+        // (a wing whose outline the cutouts cannot be laid in — one already
+        // refused for crossing or pinching — is built solid, and said)
+        if (/^(cdt|cutouts):/.test(e.message) && !spec.uncut) { spec.uncut = true; notes.push(`pair ${spec.index + 1}: the cutouts could not be cut here, so this pair is solid`); t--; continue; }
+        if (t === tries.length - 1 || !/earClip|not simple/.test(e.message)) throw e;
+      }
     }
   }
   if (junction) junction.forEach((J, k) => { if (J && J.failed) notes.push(`pair ${k + 1}: the junction blend could not be traced here (${J.failed}), so this pair keeps its drawn root`); });
@@ -3497,7 +3616,7 @@ export function buildBug(params, opts = {}) {
   }
 
   return {
-    params: p,
+    params: p, draft,
     layout: L,
     wingPairs: pairs.map((s) => {
       const part = acc.parts.find((q) => q.kind === `wing${s.index + 1}` && q.side === 'R');
@@ -3650,6 +3769,7 @@ export function floorReason(model) {
   }).join(' ');
 }
 export function exportStl(model, opts = {}) {
+  if (model.draft) throw new Error('a draft model is never exported');
   if (model.floorViolations && model.floorViolations.length && !opts.allowBelowFloor) throw new FloorError(`STL not exported. ${floorReason(model)} Or lower the floor in Print.`);
   const P = model.positions, I = model.indices, n = I.length / 3;
   const buf = new ArrayBuffer(84 + 50 * n);

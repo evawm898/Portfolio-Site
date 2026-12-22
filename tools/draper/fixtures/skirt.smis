@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<smis>
+    <!--Written by hand for tools/draper/verify-draper.mjs.-->
+    <version>0.3.4</version>
+    <read-only>false</read-only>
+    <notes/>
+    <unit>cm</unit>
+    <pm_system>998</pm_system>
+    <personal><given-name/><family-name/><gender>unknown</gender></personal>
+    <body-measurements>
+        <m name="waist_circ" value="72"/>
+        <m name="hip_circ" value="waist_circ + 24"/>
+        <m name="@skirt_length" value="50" description="custom"/>
+    </body-measurements>
+</smis>
