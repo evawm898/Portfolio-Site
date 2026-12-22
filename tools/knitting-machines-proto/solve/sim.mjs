@@ -60,6 +60,7 @@ export class Sim {
   step(dt = 1) {
     this.t += dt; this.drive(this.t, this); this.latches();
     for (const y of this.yarns) { if (y.eye) { y.pin.set(y.n - 1, y.eye); y.put(y.n - 1, y.eye); y.respace(); if (y.pin.size) for (const k of [...y.pin.keys()]) if (k >= y.n) y.pin.delete(k); y.pin.set(y.n - 1, y.eye); } }
+    this.before?.(this.t);
     this.w.needles = this.needles; this.w.strands = this.yarns; this.w.eyelets = this.solids || [];
     const g = this.pulls ? this.pulls(this.t, this) : null, kg = this.kg, h = this.hangs ? this.hangs(this.t, this) : null;
     // hangs: [yarn, first node, last node, mm a sweep]: the take-down's pull, over the edge of the bed and down the gap

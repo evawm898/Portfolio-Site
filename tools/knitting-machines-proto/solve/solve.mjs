@@ -159,14 +159,14 @@ export class World {
     this.strands.forEach((s, k) => { if (s.fixed) return; const o = this.off[k]; for (let i = 1; i < s.n - 1; i++) { const A = (o + i) * 3; let l1 = 0, l2 = 0, dx = X[A + 3] - X[A - 3], dy = X[A + 4] - X[A - 2], dz = X[A + 5] - X[A - 1]; for (let c = 0; c < 3; c++) { l1 += (X[A + c] - X[A - 3 + c]) ** 2; l2 += (X[A + 3 + c] - X[A + c]) ** 2; } l1 = Math.sqrt(l1); l2 = Math.sqrt(l2); const th = Math.min(2.6, (l1 + l2) / 2 / rho), want = Math.sqrt(Math.max(0, l1 * l1 + l2 * l2 + 2 * l1 * l2 * Math.cos(th))), d = Math.hypot(dx, dy, dz); if (d >= want || d < 1e-6) continue; const wa = W[o + i - 1], wb = W[o + i + 1], w = W[o + i], q = (want - d) / d, sum = wa + wb; if (sum) { dx *= q / sum * 0.6; dy *= q / sum * 0.6; dz *= q / sum * 0.6; X[A - 3] -= dx * wa; X[A - 2] -= dy * wa; X[A - 1] -= dz * wa; X[A + 3] += dx * wb; X[A + 4] += dy * wb; X[A + 5] += dz * wb; } if (w) for (let c = 0; c < 3; c++) X[A + c] += 0.3 * ((X[A - 3 + c] * l2 + X[A + 3 + c] * l1) / (l1 + l2) - X[A + c]) * Math.min(1, q * 4); } });
   }
   // the locked part's length: one solve along the chain. Yarn cannot stretch; a little slack (this.slack) may simply go,
-  // rather than stand up as ripples
+  // rather than stand up as ripples. Yarn still being fed (from s.lock to s.tight) is only kept from running out too far
   lengths() {
     const { X, W } = this;
     this.strands.forEach((s, k) => {
-      if (s.fixed) return; const o = this.off[k], m = Math.min(s.lock, s.n - 1); if (m < 1) return;
+      if (s.fixed) return; const o = this.off[k], m = Math.min(Math.max(s.lock, s.tight || 0), s.n - 1); if (m < 1) return;
       const D = new Float64Array(m * 3), C = new Float64Array(m), a = new Float64Array(m), b = new Float64Array(m), l = new Float64Array(m);
       for (let i = 0; i < m; i++) { const A = (o + i) * 3, dx = X[A + 3] - X[A], dy = X[A + 4] - X[A + 1], dz = X[A + 5] - X[A + 2], L = Math.hypot(dx, dy, dz) || 1e-9; D[i * 3] = dx / L; D[i * 3 + 1] = dy / L; D[i * 3 + 2] = dz / L; C[i] = L - s.rest[i]; }
-      for (let i = 0; i < m; i++) { a[i] = W[o + i] + W[o + i + 1] + 1e-4 + (C[i] < 0 ? this.slack || 0 : 0); b[i] = i < m - 1 ? -W[o + i + 1] * (D[i * 3] * D[i * 3 + 3] + D[i * 3 + 1] * D[i * 3 + 4] + D[i * 3 + 2] * D[i * 3 + 5]) : 0; }
+      for (let i = 0; i < m; i++) { a[i] = W[o + i] + W[o + i + 1] + 1e-4 + (C[i] < 0 ? i >= s.lock ? 1e4 : this.slack || 0 : 0); b[i] = i < m - 1 ? -W[o + i + 1] * (D[i * 3] * D[i * 3 + 3] + D[i * 3 + 1] * D[i * 3 + 4] + D[i * 3 + 2] * D[i * 3 + 5]) : 0; }
       for (let i = 1; i < m; i++) { const f = b[i - 1] / a[i - 1]; a[i] -= f * b[i - 1]; C[i] -= f * C[i - 1]; }
       l[m - 1] = C[m - 1] / a[m - 1]; for (let i = m - 2; i >= 0; i--) l[i] = (C[i] - b[i] * l[i + 1]) / a[i];
       for (let i = 0; i < m; i++) { const A = (o + i) * 3, q = l[i], wa = W[o + i] * q, wb = W[o + i + 1] * q; for (let c = 0; c < 3; c++) { X[A + c] += D[i * 3 + c] * wa; X[A + 3 + c] -= D[i * 3 + c] * wb; } }
