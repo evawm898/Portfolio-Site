@@ -86,6 +86,8 @@ export function drawRules(ctx, widthPx, baselines, xh, colors, unit = 1) {
 /* The writing surface: two canvases (rules under, ink over) filling `host`.
    opts.settings() → { pxPerMm, xHeightMm, inkWidthMm, allowFinger }
    opts.colors     → { ink, baseline, xline, desc }
+   opts.onStale() lays the page out again when a pen lands on a surface whose
+     box has moved under its lines (default: size this surface).
    opts.onChange(strokes) after every stroke ends or is removed. */
 export function createSurface(host, opts) {
   const rules = document.createElement('canvas');
@@ -198,9 +200,21 @@ export function createSurface(host, opts) {
     ictx.stroke();
   }
 
+  /* The canvas is exactly the host's box, at this pixel ratio, right now? */
+  function fresh() {
+    const h = host.getBoundingClientRect(), c = ink.getBoundingClientRect();
+    return Math.abs(h.width - state.css.w) < 0.5 && Math.abs(h.height - state.css.h) < 0.5 && Math.abs(h.left - c.left) < 0.5 && Math.abs(h.top - c.top) < 0.5 && (window.devicePixelRatio || 1) === state.dpr;
+  }
+
   function onDown(e) {
-    if (state.active || !accepts(e)) return;
+    if (!accepts(e)) return;
+    /* A stroke still open when a pen lands is one whose lift never arrived (a
+       screen change can swallow it): there is one pencil. End it where it is,
+       or every later stroke would be ignored. */
+    if (state.active) { if (e.pointerType === 'pen' || e.pointerId === state.active.pointerId) cutActive(); else return; }
     e.preventDefault();
+    // never write on a surface that is not where its lines are drawn
+    if (!fresh()) { if (opts.onStale) opts.onStale(); else size(); }
     try { ink.setPointerCapture(e.pointerId); } catch { /* synthetic pointer */ }
     state.rect = ink.getBoundingClientRect();
     state.active = { pointerType: e.pointerType, pointerId: e.pointerId, samples: [sampleOf(e)] };
@@ -246,6 +260,7 @@ export function createSurface(host, opts) {
 
   return {
     get strokes() { return state.strokes; },
+    get writing() { return !!state.active; },
     get xh() { return state.xh; },
     get baselines() { return state.baselines; },
     get css() { return state.css; },
@@ -253,7 +268,7 @@ export function createSurface(host, opts) {
     get stats() { return state.stats; },
     get lastRedrawVertices() { return state.lastRedrawVertices; },
     ink, rules,
-    size, redraw, redrawRules,
+    size, fresh, redraw, redrawRules,
     undo() { state.strokes.pop(); redraw(); if (opts.onChange) opts.onChange(state.strokes); },
     // a clear starts a new attempt: the per-attempt move counters start again
     clear() { state.strokes = []; state.active = null; Object.assign(state.stats, { moves: 0, coalesced: 0, maxCoalesced: 0 }); redraw(); if (opts.onChange) opts.onChange(state.strokes); },
