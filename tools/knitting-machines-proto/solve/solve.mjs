@@ -101,7 +101,7 @@ export class World {
     for (const b of this.beds) d = Math.min(d, sdBed(b, y, z));
     for (const q of this.near(x)) {
       const dx = x - q.x, far = q.leaf ? 3.4 : lim; if (dx > far || dx < -far) continue;
-      const B = BEDS[q.bed], Y = y - B.y, Z = z - B.z, a = Y * B.u[0] + Z * B.u[1] - q.u, b = Y * B.n[0] + Z * B.n[1] - q.n;
+      const B = BEDS[q.bed], Y = y - B.y, Z = z - B.z, a = Y * B.u[0] + Z * B.u[1] - q.u, b = Y * B.n[0] + Z * B.n[1] - (q.n || 0);
       if (a > 3 || b > 4.6 + (q.th != null ? 3.4 : 0) || b < -4) continue;
       const e = sdNeedle(dx, a, b, q.th, q.leaf, B.side); if (e < d) d = e;
     }

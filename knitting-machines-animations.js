@@ -201,5 +201,51 @@ function weftWarp(root) {
   });
 }
 
-export const ANIMATIONS = { cycle, actions, hold, carrier: carriers, circ: circular, twobed: sideways, fourbed, garment: sweater, weftwarp: weftWarp };
+// ------------------------------------------------------------------------------------------------
+// CASTING ON and BINDING OFF (section 12): the loop map alone. The notation beside it lights up with the step
+// ------------------------------------------------------------------------------------------------
+const along = (root, of) => now => root.closest('.km-sf__step').querySelectorAll('[data-sf-passes] .km-pass').forEach((f, i) => f.classList.toggle('is-on', i === of(now.i)));
+function castOn(root) {
+  const n = 8, some = odd => Object.fromEntries([...Array(n).keys()].map(k => ['F' + k, k % 2 === odd ? 'T' : 'M'])), T = PASS(n);
+  return mountScene(root, {
+    name: 'caston', still: 0.24, cloth: new Cloth({ n, bare: true, edged: true, passes: [{ d: 1, op: some(0) }, { d: -1, op: some(1) }, { d: 1 }] }),
+    steps: [0, 1, 2].map(i => ({ t: [i * T, (i + 1) * T], s: 7 })), map: { span: SPAN(n), levels: ['clear', 'tuck', 'rest', 'knock'], look: look({}) }, each: along(root, i => i),
+  });
+}
+function bindOff(root) {
+  // one stitch of it: the loop goes to the back bed, one needle over, and down again; then the needle that has two loops knits
+  const n = 8, only = k => Object.fromEntries([...Array(n).keys()].map(j => ['F' + j, j === k ? 'K' : 'M'])), passes = [], add = p => { passes.push(p); }; let d = -1; const turn = () => (d = -d);
+  for (let k = 0; k < n - 1; k++) { add({ d: turn(), yarn: false, xb: 7.3, op: { ['F' + k]: 'GIVE', ['B' + k]: 'TAKE' } }); add({ rack: [0, 1] }); add({ d: turn(), yarn: false, xb: 7.3, op: { ['B' + k]: 'GIVE', ['F' + (k + 1)]: 'TAKE' } }); add({ rack: [1, 0] }); add({ d: turn(), op: only(k + 1) }); }
+  const cloth = new Cloth({ n, back: [...Array(n).keys()], edged: true, passes }), P5 = cloth.passes, end = i => P5[i].t0 + P5[i].span;
+  // a pass, slow only while the carriage is at the needle that moves (s seconds) and quick (q) on either side of it
+  const pass = (i, k, s, q) => { const p = P5[i], at = xi => p.t0 + (p.d > 0 ? k + xi - p.xa : n - 1 - k + xi - p.xa), a = Math.max(p.t0, at(-3.4)), b = Math.min(end(i), at(p.yarn ? 4.6 : 6.5)); return { t: [a, b, end(i)], s: [q, s, q] }; };
+  const run = list => list.reduce((o, { t, s }) => { o.t.push(...t); o.s.push(...s); return o; }, { t: [], s: [] }), whole = (i, s) => ({ t: [end(i)], s: [s] }), step = (from, l) => { const o = run(l); return { t: [from, ...o.t], s: o.s }; }, rest = [];
+  for (let k = 1; k < n - 1; k++) { const i = k * 5; rest.push(pass(i, k, 0.9, 0.08), whole(i + 1, 0.45), pass(i + 2, k + 1.25, 0.9, 0.08), whole(i + 3, 0.4), pass(i + 4, k + 1, 0.9, 0.08)); }
+  return mountScene(root, {
+    name: 'bindoff', still: 0.3, cloth, steps: [step(0, [pass(0, 0, 4.5, 0.3)]), step(end(0), [whole(1, 2)]), step(end(1), [pass(2, 1.25, 4.5, 0.3), whole(3, 1.4)]), step(end(3), [pass(4, 1, 4.5, 0.3)]), step(end(4), rest), { t: [cloth.length, cloth.length], s: 3 }],
+    map: { span: SPAN(n), levels: ['transfer', 'clear', 'rest', 'knock'], look: look({ '0.F0': 'A', '0.F1': 'B', '1.F1': 'C' }) }, each: along(root, i => [0, 1, 1, 2][i] ?? -1),
+  });
+}
+
+// ------------------------------------------------------------------------------------------------
+// THE COMPOUND NEEDLE beside the latch needle (section 02): the parts, how each hook shuts, where a loop can sit
+// ------------------------------------------------------------------------------------------------
+function compound(root) {
+  const ease = v => { const t = Math.min(1, Math.max(0, v)); return t * t * (3 - 2 * t); }, cloth = { when: t => ({ t, shut: t > 1 && t < 2 ? ease((t - 1.08) / 0.34) * (1 - ease((t - 1.62) / 0.3)) : 0, loops: ease((t - 2) / 0.12) }) };
+  return mountScene(root, {
+    name: 'compound', still: 0.8, cloth, data: [], attach() {}, steps: [{ t: [0, 1], s: 6 }, { t: [1, 2], s: 8 }, { t: [2, 3], s: 7 }], drawing: K => new K.CompoundDrawing(K.newScene()),
+    views: (K, S, host) => {
+      const a = host('compound'), v = a && K.makeView(a, { at: [-9.6, -0.4, 0], v: 0.5, wide: 26, tall: 21.4, az: 26, el: 14, redraw: () => S.player.redraw() }); if (v) v.onTurn = S.turned;
+      return { views: v ? [v] : [], draw(m, now, D) {
+        const d = D.draw(m); if (!v) return; const i = now.i, on = !v.turned, up = D.y.latch, low = D.y.slide, th = K.latchAngle(m.shut), L = (id, text, p, side, show = true) => v.lab(id, text, p, side, on && show);
+        L('l1', 'latch', [-7.2 + 4 * Math.cos(th), up - 0.5 + 4 * Math.sin(th), 0.3], -1, i < 2); L('l2', 'rivet', [-7.2, up - 0.5, 0.6], -1, i === 0); L('l3', 'hook', [0.4, up + 2.3, 0], -1, i < 2); L('l4', 'loop A in the hook', d.at.latch || [0, 0, 0], -1, i === 2);
+        L('s1', 'slider', [d.slide - 8.6, low - 0.4, 0.8], 1, i < 2); L('s2', 'the slider\u2019s own butt', [d.slide - 16.6, low + 0.8, 0.8], 1, i < 2); L('s3', 'hook', [1, low + 0.2, 0], 1, i < 2); L('s4', 'loop A on the slider', d.at.A ? [d.at.A[0], low - 1, 1.75] : [0, 0, 0], 1, i === 2); L('s5', 'loop B in the hook', d.at.B ? [d.at.B[0], low - 2.4, 1.75] : [0, 0, 0], 1, i === 2);
+        if (v.cw > 620) { v.lab('n1', 'latch needle', [2, up + 0.6, 0], 'r', on, '', false); v.lab('n2', 'compound needle', [2, low + 0.6, 0], 'r', on, '', false); }
+        v.render(D.scene);
+      } };
+    },
+  });
+}
+
+export const ANIMATIONS = { cycle, compound, actions, hold, carrier: carriers, circ: circular, twobed: sideways, fourbed, garment: sweater, caston: castOn, bindoff: bindOff, weftwarp: weftWarp };
 export function mountAnimations(root = document) { for (const name in ANIMATIONS) { const r = root.querySelector(`[data-km="${name}"]`); if (r && r.classList.contains('km-an')) ANIMATIONS[name](r); } }

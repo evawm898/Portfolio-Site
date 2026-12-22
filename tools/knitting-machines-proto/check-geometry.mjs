@@ -55,7 +55,11 @@ export const TASKS = [
   { player: 'fourbed', name: 'Animation 7', v: {}, parts: ALL, jobs: 3 },
   // (time in rows here: 0.005 of a row is 200 samples a cycle)
   { player: 'weftwarp', name: 'Animation 9', v: {}, parts: [[0, 1e6, 0.005]], jobs: 4 },
+  // (steps, not pitches: the slider, the latch and the loops that hang on them)
+  { player: 'compound', name: 'Compound needle', v: {}, parts: [[0, 1e6, 0.01]], jobs: 1 },
 ];
+// Animation 8 draws loops as collars and fabric as surfaces, no single yarn: its layout is checked, there is no yarn to measure
+const LAYOUT = [...TASKS, ...['four', 'two'].map(use => ({ player: 'garment', name: `Animation 8 · ${use} beds`, v: { use } }))];
 const JUMP = 0.02, STRETCH = 0.12;
 const RULES = ['steel', 'yarn', 'bend', 'corner', 'segment', 'snap', 'length'];
 const plain = s => s.replace(/ #\d+/g, '').replace(/^tube course \d+$/, 'tube course');
@@ -151,8 +155,8 @@ export async function run3D(edits = {}, { tasks = TASKS, quiet = false, shots = 
 // the 3D views' layout, drawn for real at both widths
 // ------------------------------------------------------------------------------------------------
 const WIDTHS = [[1280, 900], [390, 844]];
-const LAYOUT_N = { carrier: 48, garment: 64, circ: 40, twobed: 60, bindoff: 60 };
-export async function runLayout(edits = {}, { tasks = TASKS, quiet = false } = {}) {
+const LAYOUT_N = { carrier: 48, garment: 64, twobed: 60, fourbed: 48 };
+export async function runLayout(edits = {}, { tasks = LAYOUT, quiet = false } = {}) {
   const S = await serve(edits), jobs = [], errs = [];
   const pick = tasks.filter(chosen);
   for (const [w, h] of WIDTHS) for (const t of pick) { const n = LAYOUT_N[t.player] || 40, parts = n > 40 ? 2 : 1; for (let k = 0; k < parts; k++) jobs.push({ t, w, h, ts: range(k / parts, (k + 1) / parts, Math.round(n / parts)).slice(k ? 1 : 0) }); }
@@ -171,9 +175,10 @@ export async function runLayout(edits = {}, { tasks = TASKS, quiet = false } = {
 }
 
 // ------------------------------------------------------------------------------------------------
-// the 2D drawings (without WebGL, so every one of them shows), at both widths
+// the 2D drawings at both widths: the loop maps, bed strips and outlines that go with the 3D views, and the drawings that are
+// always flat. A player, and which of its programs
 // ------------------------------------------------------------------------------------------------
-const PLAYERS2D = ['cycle', 'compound', 'actions', 'hold', 'transfer', 'carrier', 'circ', 'twobed', 'garment', 'weftwarp', 'pathFlat', 'pathCirc', 'sideTension', 'increase', 'caston', 'bindoff'];
+const PLAYERS2D = ['cycle', 'actions:knit', 'actions:tuck', 'actions:miss', 'actions:transfer', 'hold', 'carrier', 'circ', 'twobed', 'fourbed', 'garment:four', 'garment:two', 'caston', 'bindoff', 'increase', 'pathFlat', 'pathCirc', 'sideTension'];
 export async function run2D(edits = {}, { quiet = false, players = PLAYERS2D } = {}) {
   const { decodePNG } = await import('../pngdec.mjs');
   const S = await serve(edits), out = [], errs = [], failed = [];
@@ -216,11 +221,11 @@ export async function run2D(edits = {}, { quiet = false, players = PLAYERS2D } =
         }
         return;
       }
-      if (!(await page.evaluate(p => !!(window.__km[p] && window.__km[p].seek), j.p))) return;
-      const ids = await page.evaluate(p => window.__kmp.moves({ player: p }), j.p); if (!ids.length) return;
-      for (const t of range(0, 1, QUICK ? 6 : 24)) { await page.evaluate(a => window.__kmp.seek(a), { player: j.p, t }); await words(page, ids, true, i => ({ task: '2D · ' + j.p, view: names[i], t }), j.w); }
+      const [player, use] = j.p.split(':'); await setVariant(page, player, use ? { use } : {});
+      const ids = await page.evaluate(p => { window.__kmp.svgs(); return window.__kmp.moves({ player: p }); }, player); if (!ids.length) throw new Error('nothing in it moves'); for (const s of await page.evaluate(() => window.__kmp.svgs())) names[s.i] = s.name;
+      for (const t of range(0, 1, QUICK ? 6 : 24)) { await page.evaluate(a => window.__kmp.seek(a), { player, t }); await words(page, ids, true, i => ({ task: '2D · ' + j.p, view: names[i], t }), j.w); }
       if (j.w !== WIDTHS[0][0]) return;             // (the drawing's own units: the same at every width)
-      const rec = await page.evaluate(a => window.__kmp.run2D(a), { player: j.p, ids, ts: range(0, 1, per(200)) });
+      const rec = await page.evaluate(a => window.__kmp.run2D(a), { player, ids, ts: range(0, 1, per(200)) });
       for (const f of rec) { for (const i of ids) for (const b of f.bend[i] || []) out.push({ task: '2D · ' + j.p, view: names[i], width: j.w, rule: 'bend', a: 'yarn ' + b.n, b: '', v: 1 - b.v, t: f.t }); for (const i in f.hop) out.push({ task: '2D · ' + j.p, view: names[i], width: j.w, rule: 'snap', a: 'yarn', b: '', v: f.hop[i], t: f.t }); }
     }, (j) => { done++; if (j.error) failed.push(`${j.p || 'still'} at ${j.w}: ${j.error}`); if (!quiet) console.log(`  [2D ${done}/${jobs.length}] ${j.p || 'still drawings'} at ${j.w}${j.error ? ': ERROR ' + j.error.split('\n')[0] : ''}`); });
   S.close();

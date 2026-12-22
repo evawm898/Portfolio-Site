@@ -139,6 +139,7 @@ function parts() {
 const BASIS = Object.fromEntries(Object.entries(BEDS).map(([k, b]) => [k, new THREE.Matrix4().makeBasis(V(b.side, 0, 0), V(0, ...b.u), V(0, ...b.n))])), short = bed => BEDS[bed].name.replace(' bed', '');
 // the same frame for a needle standing upright on a cylinder of radius r, at angle a round it, its hook open to the outside
 const upright = (M, a, r, u) => { const c = Math.cos(a), s = Math.sin(a); return M.makeBasis(V(c, 0, -s), V(0, 1, 0), V(s, 0, c)).setPosition(r * s, u, r * c); };
+export const latchAngle = shut => N.OPEN + (N.SHUT - N.OPEN) * shut;
 export const onBed = (bed, x, u, n) => V(...at3(bed, x, u, n));
 export function makeNeedle(scene, bed) {
   const K = parts(), g = named(short(bed) + ' needle', new THREE.Group()), latch = new THREE.Group(), leaf = named('transfer spring', new THREE.Mesh(K.leafAt(0), K.leafMat)), rivet = named('rivet', new THREE.Mesh(K.rivet, K.steel)); g.matrixAutoUpdate = false;
@@ -308,11 +309,38 @@ export class WarpDrawing {
       for (const [id, a, b] of y.pts.marks) { const h = (a + b) / 2, i = from.findIndex(q => q >= h); if (i >= 0) loops.set(id, pts[i]); }
       // (the oldest row goes out as the new one is made; above its guide the yarn fades into the dark; and where a yarn leaves
       // the drawn needles it is left out until it comes back)
-      const f = pts.map((p, i) => this.light(p[0]) * (from[i] < end ? gone : 1) * (from[i] > top ? clamp((n - 1 - i) / 8) : 1)); let run = 0; y.drawn = pts;
-      for (let i = 0; i < n; i++) { if (f[i] <= 0) continue; let k = i; while (k < n - 1 && f[k + 1] > 0) k++; if (k - i > 2) { const a = i; live.add(this.tube(y.j, run)); this.tube(y.j, run++).set(pts.slice(i, k + 1), q => { const l = f[a + q]; return [c[0] * l, c[1] * l, c[2] * l]; }); } i = k; }
+      const f = pts.map((p, i) => this.light(p[0]) * (from[i] < end ? gone : 1) * (from[i] > top ? clamp((n - 1 - i) / 8) : 1)), out = i => i >= 0 && i < n && this.light(pts[i][0]) <= 0; let run = 0; y.drawn = pts;
+      for (let i = 0; i < n; i++) {
+        if (f[i] <= 0) continue; let k = i; for (let q = i + 1; q < n && q - k <= 8; q++) if (f[q] > 0) k = q;   // (out of the picture for less than 3 mm: it is drawn on)
+        if (k - i > 2) { const a = i, t = this.tube(y.j, run++); live.add(t); t.set(pts.slice(i, k + 1), q => { const l = f[a + q]; return [c[0] * l, c[1] * l, c[2] * l]; }); t.mesh.userData.cut = out(i - 1) || out(k + 1); } i = k;
+      }
     }
     for (const t of this.tubes.values()) if (!live.has(t)) t.hide();
     return { needles, yarns, guides, loops };
+  }
+}
+
+// ------------------------------------------------------------------------------------------------
+// TWO KINDS OF NEEDLE, their hook ends laid down side by side, hooks to the right: one shuts its hook with a latch, the other
+// with a slider (simplified: a blade on each side of the stem, each ending in a tongue in front of a step, joined at a butt of
+// their own). m: { shut: 0 open to 1 shut, loops: 0 to 1, how far the loops have come into view }
+// ------------------------------------------------------------------------------------------------
+export class CompoundDrawing {
+  constructor(scene, { latch = 4.7, slide = -3.9, back = -5.6 } = {}) {
+    Object.assign(this, { scene, y: { latch, slide }, back }); const K = parts(), lie = (g, y) => { g.matrixAutoUpdate = false; g.matrix.makeBasis(V(0, 0, 1), V(1, 0, 0), V(0, 1, 0)).setPosition(0, y, 0); g.matrixWorldNeedsUpdate = true; };
+    this.latch = makeNeedle(scene, 'F'); this.latch.plain(); this.latch.set({ x: 0, u: 0, th: N.OPEN }); lie(this.latch.g, latch); this.latch.g.name = 'latch needle';
+    const g = named('compound needle', new THREE.Group()), m = K.latch, S = this.slider = named('slider', new THREE.Group()); lie(g, slide); g.add(named('stem and hook', new THREE.Mesh(K.body, K.steel)), S); scene.add(g);
+    const q = new THREE.Shape(); q.moveTo(-20, -0.55); q.lineTo(-1.5, -0.55); q.quadraticCurveTo(-0.6, 0.3, -0.75, 1.3); q.quadraticCurveTo(-0.85, 1.62, -1.3, 1.62); q.lineTo(-4.4, 1.62); q.lineTo(-4.55, 2.35); q.lineTo(-5.6, 2.35); q.lineTo(-7.4, 0.7); q.lineTo(-20, 0.7); q.closePath();
+    const blade = new THREE.ExtrudeGeometry(q, { depth: 0.14, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelOffset: -0.03, bevelSegments: 1, curveSegments: 10 }); blade.translate(0, 0, -0.07); blade.applyMatrix4(PERMUTE);
+    for (const s of [-1, 1]) { const b = named('slider blade', new THREE.Mesh(blade, m)); b.position.x = s * (N.T / 2 + 0.14); S.add(b); }
+    const butt = named('slider butt', new THREE.Mesh(new THREE.BoxGeometry(N.T + 0.48, 2.2, 2.3), m)); butt.position.set(0, -16.6, 1.75); S.add(butt); this.tubes = ['A', 'A', 'B'].map((l, i) => new Tube(scene, `loop ${l}${i ? '' : ' of the latch needle'}`));
+  }
+  // a loop hung over something: its head at (along, up), half as wide as w, its legs down either side
+  loop(y, a, b, w) { const p = [], down = 3.1, n = 6; for (let i = 0; i < n; i++) p.push([a, y + b - w - down * (1 - i / n), w]); for (let i = 0; i <= 20; i++) { const t = i / 20 * Math.PI; p.push([a, y + b - w + w * Math.sin(t), w * Math.cos(t)]); } for (let i = 1; i <= n; i++) p.push([a, y + b - w - down * i / n, -w]); return p; }
+  draw({ shut, loops }) {
+    const { y, tubes } = this, slide = this.back * (1 - shut); this.latch.g.children[2].rotation.x = latchAngle(shut); this.slider.position.y = slide; const at = {};
+    const put = (t, col, y, a, b, w) => { const p = smooth(this.loop(y, a, b, w), 0.42), low = p[0][1], c = rgb(col); t.set(p, i => { const f = loops * clamp((p[i][1] - low) / 2.2); return [c[0] * f, c[1] * f, c[2] * f]; }); return [a, y + b, 0]; };
+    if (loops > 0.01) { at.latch = put(tubes[0], PAL.b, y.latch, 0.1, 0.62, 1.75); at.A = put(tubes[1], PAL.b, y.slide, slide - 2.7, 2.27, 1.75); at.B = put(tubes[2], PAL.a, y.slide, 0.1, 0.62, 1.75); } else tubes.forEach(t => t.hide()); return { slide, at };
   }
 }
 

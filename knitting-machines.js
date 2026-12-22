@@ -134,22 +134,7 @@ export function makePlayer(name, el, { duration, render, loop = true, still = 0,
   registry[name] = p;
   return p;
 }
-// the 3D drawings (knitting-machines-3d.js) load on demand; null when WebGL is not available,
-// and the 2D drawing stays in place
-let K3 = null;
-export function load3D() {
-  if (!K3) K3 = Promise.resolve(null) // (TEMP while the scenes are rebuilt) import('./knitting-machines-3d.js').then(m => (m.webglOK() ? m : null))
-   .catch(e => { console.warn('3D drawings unavailable:', e && e.message); return null; });
-  return K3;
-}
-// show a figure's 3D hosts and controls, hide its 2D fallback
-export function reveal3D(el, hide = [], m = null) {
-  el.classList.add('is-3d');
-  el.querySelectorAll('[data-km3d], [data-km3d-cut], [data-km3d-legend], [data-km3d-ctl]').forEach(n => { n.hidden = false; });
-  hide.forEach(n => { if (n) n.hidden = true; });
-  el.querySelectorAll('[data-km3d-sw]').forEach(n => { if (m) n.style.background = m.PAL[n.dataset.km3dSw]; });
-}
-// one Play / Pause button for one or more players (Animation 3 plays two panels together)
+// one Play / Pause button for one or more players
 export function bindPlay(btn, players) {
   players = [].concat(players);
   const sync = () => { const on = players.some(p => p.playing); if (btn) { btn.textContent = on ? 'Pause' : 'Play'; btn.setAttribute('aria-pressed', String(on)); } };
@@ -334,65 +319,6 @@ function mountNeedleAnatomy(root) {
 export const ring = (x, y, rx, color, o = {}) => `<ellipse cx="${f1(x)}" cy="${f1(y)}" rx="${rx}" ry="${f1(rx * 0.32)}" fill="none" stroke="${color}" stroke-width="${o.w || 2.4}"${dashAttr(o.dash)}${o.op != null ? ` opacity="${o.op}"` : ''}/>`;
 
 // ------------------------------------------------------------------------------------------------
-// §2c · DIAGRAM C — latch needle beside compound (slide) needle
-// ------------------------------------------------------------------------------------------------
-function mountCompound(root) {
-  const el = root.querySelector('[data-km="compound"]'); if (!el) return;
-  const svg = el.querySelector('[data-km-compound-2d] svg') || el.querySelector('svg'); if (!svg) return;
-  const s = 2.3, y0 = 44, H = NEEDLE.inHook.y * s;
-  let b = '';
-  const lab = (x1, y1, x2, y2, text) => `<path d="M${f1(x1)},${f1(y1)} L${f1(x2)},${f1(y2)}" stroke="${COL.dim}" stroke-width="0.8"/><circle cx="${f1(x1)}" cy="${f1(y1)}" r="2.2" fill="${COL.petrol}"/>` + txt(x2 + 4, y2 + 4, text, { fill: COL.ink, size: 10.5 });
-  // latch needle, latch closed, one loop in its hook
-  const x1 = 80;
-  b += placeNeedle(x1, y0, s, { latch: 0, spring: false });
-  b += ring(x1 + 1.5, y0 + H, 11, COL.ink, { w: 2.6 });
-  b += lab(x1 + 12, y0 + H + 2, x1 + 46, y0 + H + 34, 'A &middot; loop in the hook');
-  b += lab(x1 + 9, y0 + 30 * s * 0.55, x1 + 46, y0 + 78, 'latch');
-  b += lab(x1 + 8, y0 + NEEDLE.butt[0] * s + 10, x1 + 46, y0 + NEEDLE.butt[0] * s + 30, 'butt: the cam pushes it');
-  b += txt(x1, 404, 'LATCH NEEDLE', { anchor: 'middle', size: 10, ls: '0.1em', fill: COL.ink }) + txt(x1, 420, 'one place for a loop', { anchor: 'middle', size: 10 });
-  // compound needle: slider drawn back (hook open), a new loop in the hook, the old one parked on the slider
-  const x2 = 330, sl = 0.22;
-  b += placeNeedle(x2, y0, s, { type: 'compound', slider: sl, spring: false });
-  const sliderTipY = y0 + lerp(64, NEEDLE.hookTip.y + 1, sl) * s;
-  b += ring(x2 + 1.5, y0 + H, 11, COL.plum, { w: 2.6, dash: '7 3' });
-  b += lab(x2 + 12, y0 + H + 2, x2 + 46, y0 + H + 34, 'B &middot; loop in the hook');
-  b += ring(x2 + 8, sliderTipY + 22, 9.5, COL.ink, { w: 2.6 });
-  b += lab(x2 + 17, sliderTipY + 23, x2 + 46, sliderTipY + 56, 'A &middot; parked on the slider');
-  b += lab(x2 + 7, sliderTipY + 50, x2 + 46, sliderTipY + 100, 'slider') + txt(x2 + 50, sliderTipY + 118, 'slides up to close', { size: 9.5 }) + txt(x2 + 50, sliderTipY + 131, 'the hook', { size: 9.5 });
-  b += txt(x2, 404, 'COMPOUND (SLIDE) NEEDLE', { anchor: 'middle', size: 10, ls: '0.1em', fill: COL.ink }) + txt(x2, 420, 'two places: hook and slider', { anchor: 'middle', size: 10 });
-  svg.setAttribute('viewBox', '0 0 560 430');
-  svg.innerHTML = b;
-  // the 3D figure (when WebGL is there): the same two needles in three steps on one timeline
-  const cap = el.querySelector('[data-km-compound-cap]'), steps = [...el.querySelectorAll('[data-km-cstep]')];
-  const SAY = [
-    'The parts. The latch needle closes its hook with a latch that pivots on a rivet. The compound needle has no latch: a separate slider, a thin blade on each face, rides along the stem on its own butt.',
-    'Closing the hook. The latch swings shut on its rivet (on the machine, the old loop pushes it). The slider slides straight up the stem until its tip meets the hook\u2019s point.',
-    'Where a loop can sit. The latch needle has one place: its hook. The compound needle has two: its hook (B) and its slider (A), so it can park one loop and still knit (MIT CBA).',
-  ];
-  let three = null, M3 = null;
-  const p = makePlayer('compound', el, {
-    duration: 14, still: 0.8,
-    render: t => {
-      if (!three) return;
-      const S = three.draw(t);
-      if (cap && cap.dataset.step !== String(S.step)) { cap.dataset.step = String(S.step); cap.innerHTML = cite(SAY[S.step]); }
-      steps.forEach((b, i) => b.setAttribute('aria-current', String(i === S.step)));
-    },
-  });
-  bindPlay(el.querySelector('[data-km-play]'), p);
-  steps.forEach((b, i) => b.addEventListener('click', () => { p.userPaused = true; p.pause(); p.seek(M3 ? M3.COMPOUND_STEPS[i] + (i === 1 ? 0.16 : 0.1) : 0); }));
-  load3D().then(m => {
-    if (!m) return;
-    three = m.mountCompound3D(el, { redraw: () => p.redraw() });
-    if (!three) return;
-    M3 = m;
-    reveal3D(el, [el.querySelector('[data-km-compound-2d]')], m);
-    const rs = el.querySelector('[data-km3d-reset]'); if (rs) rs.addEventListener('click', () => { three.home(); p.redraw(); });
-    p.redraw();
-  });
-}
-
-// ------------------------------------------------------------------------------------------------
 // a loop, small, on a needle
 // ------------------------------------------------------------------------------------------------
 export function miniLoop(cx, cy, w, h, color, o = {}) {
@@ -560,7 +486,6 @@ export function mountKnittingMachines(root = document) {
   mountAnatomy(root);
   mountGauge(root);
   mountNeedleAnatomy(root);
-  mountCompound(root);
   mountYarnPaths(root);
   return registry;
 }

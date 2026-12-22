@@ -174,7 +174,7 @@
       X.set(mul(e, x, y, z), i * 3); vis[i] = C ? Math.max(C[o], C[o + 1], C[o + 2]) : 1; top = Math.max(top, vis[i]);
     }
     const seen = vis.map(v => v / 0.35); for (let i = 0; i < n; i++) vis[i] = Math.min(1, vis[i] / (0.6 * top));
-    return { X, n, closed: false, r, vis, seen, off, dark: top < 0.007 };          // (seen: against petrol, the darkest yarn there is)
+    return { X, n, closed: false, r, vis, seen, off, dark: top < 0.007 || !!m.userData.cut };          // (seen: against petrol, the darkest yarn there is; cut: the picture's edge goes through this yarn, so the part inside it has no fixed length)
   }
   const lineOf = m => centreline(m);
   K.read = scene => {

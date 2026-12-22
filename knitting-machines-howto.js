@@ -19,7 +19,7 @@
 // A knit on a needle whose loops sit on the other bed first has them transferred over: the
 // "automatic transfer" of a front/back knit instruction. It is drawn as its own pass.
 // ================================================================================================
-import { COL, YARNS, txt, dashAttr, f1, clamp, lerp, ease, seg, nextId, makePlayer, registry, bindPlay, load3D, reveal3D } from './knitting-machines.js';
+import { COL, YARNS, txt, dashAttr, f1, clamp, lerp, ease, seg, nextId, makePlayer, registry, bindPlay } from './knitting-machines.js';
 import { loopPoint, notchPath, toPath, crossings, SHAPE } from './textile-knit-loops.js';
 
 export const ACTS = {
@@ -577,13 +577,6 @@ export const ZIGZAG = [
 // the bind-off as a chart: the last full row moves needle 1 onto 2; each row after it knits the needle
 // holding two loops and moves the new loop on; needle 8 knits the last loop
 export const BINDOFF_CHART = ['RKKKKKKK', 'MRMMMMMM', 'MMRMMMMM', 'MMMRMMMM', 'MMMMRMMM', 'MMMMMRMM', 'MMMMMMRM', 'MMMMMMMK'];
-// the 3D bind-off's clock: seven moves, each a move (τ 0–0.6 of the rig) then a one-needle knit
-export const BINDOFF_N = 7, BINDOFF_END = 0.93;
-export function bindOffAt(T) {
-  const u = Math.min(BINDOFF_N - 1e-6, (T / BINDOFF_END) * BINDOFF_N), r = Math.floor(u), f = T >= BINDOFF_END ? 1 : u - r;
-  return { r, f, tau: Math.min(1, f / 0.6) * 0.6, knit: ease(seg(f, 0.62, 0.98)), done: T >= BINDOFF_END };
-}
-export const castOnPass = T => Math.min(2, Math.floor(T * 3));
 const line = (d, c = COL.lineStrong, w = 1.2, extra = '') => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}"${extra}/>`;
 const lab = (x, y, s, o = {}) => txt(x, y, s, { size: 9, fill: COL.ink, ...o });
 // 1 · the yarn brought in and taken out: the gripper and cutter at the bed's edge, seen from above
@@ -678,11 +671,6 @@ const stripHtml = (list, n, hi = null) => list.map((p, i) => {
   const s = passSvg(p, n, { hi });
   return `<figure class="km-pass"><svg viewBox="0 0 ${s.w} ${s.h}" role="img" aria-label="${passAria(p, n)}">${s.b}</svg><figcaption>${i + 1}&thinsp;&middot; ${p.cap || passLabel(p, i + 1).replace(/^\d+&thinsp;&middot; /, '')}</figcaption></figure>`;
 }).join('');
-const CAP_CASTON = [
-  'Pass 1: every other needle rises to tuck height and catches the yarn. With no old loop to knit through, a knit could do no more.',
-  'Pass 2: the carrier comes back and the needles it skipped catch the yarn. Every needle now holds one loop.',
-  'Pass 3: every needle knits, drawing a new loop through the one it holds. From here on it is plain knitting.',
-];
 function mountStartFinish(root, reg) {
   const el = root.querySelector('[data-km="startfinish"]'); if (!el) return;
   setSvg(el.querySelector('[data-sf-yarnin="in"]'), yarnInSvg(false));
@@ -692,48 +680,10 @@ function mountStartFinish(root, reg) {
   const cBox = el.querySelector('[data-sf-caston-passes]'), zBox = el.querySelector('[data-sf-zigzag]'), bBox = el.querySelector('[data-sf-bindoff-passes]');
   cBox.innerHTML = stripHtml(CASTON, 8);
   zBox.innerHTML = stripHtml(ZIGZAG, 8);
-  const bsim = simulate(rows(BINDOFF_CHART));
-  bBox.innerHTML = stripHtml(bsim.courses[1].passes, 8, 1);
-  setSvg(el.querySelector('[data-sf-bindoff] [data-sf-2d] svg'), swatchSvg(bsim, { W: 30, C: 24, sw: 3, halo: 1.3 }));
-  const fc = el.querySelector('[data-sf-caston]'), fb = el.querySelector('[data-sf-bindoff]');
-  const capC = el.querySelector('[data-sf-cap-caston]'), capB = el.querySelector('[data-sf-cap-bindoff]');
-  const cFigs = [...cBox.querySelectorAll('.km-pass')], bFigs = [...bBox.querySelectorAll('.km-pass')];
-  let c3 = null, b3 = null;
-  const pC = makePlayer('caston', fc, {
-    duration: 15, still: 0.99,
-    render: T => {
-      const k = castOnPass(T);
-      cFigs.forEach((f, i) => f.classList.toggle('is-on', i === k));
-      if (capC) capC.textContent = CAP_CASTON[k];
-      if (c3) c3.draw(T);
-    },
-  });
-  const pB = makePlayer('bindoff', fb, {
-    duration: 24, still: 0.99,
-    render: T => {
-      const S = bindOffAt(T);
-      // (one step: the knit, the transfer, the rack and transfer back)
-      const k = S.done ? -1 : S.knit > 0 ? 0 : S.tau < 0.36 ? 1 : 2;
-      bFigs.forEach((f, i) => f.classList.toggle('is-on', i === k));
-      if (capB) capB.textContent = S.done
-        ? 'One loop is left, on needle 8. Its tail is pulled through it, usually by hand, and the edge is secure.'
-        : `Stitch ${S.r + 1} of 7: ${S.knit > 0 ? `needle ${S.r + 2} knits one new loop through both of its loops.` : `the loop on needle ${S.r + 1} moves onto needle ${S.r + 2}: across to the back bed, a rack, and back down.`}`;
-      if (b3) b3.draw(T);
-    },
-  });
-  bindPlay(fc.querySelector('[data-km-play]'), pC);
-  bindPlay(fb.querySelector('[data-km-play]'), pB);
-  reg.players = { caston: pC, bindoff: pB };
-  reg.counts = { caston: cFigs.length, zigzag: zBox.querySelectorAll('.km-pass').length, bindoff: bFigs.length, bindWarn: bsim.warn.length, bindLoops: bsim.loops.length };
-  reg.three = () => ({ caston: !!c3, bindoff: !!b3 });
-  load3D().then(m => {
-    if (!m) return;
-    c3 = m.mountCastOn3D ? m.mountCastOn3D(fc, { redraw: () => pC.redraw() }) : null;
-    b3 = m.mountBindOff3D ? m.mountBindOff3D(fb, { redraw: () => pB.redraw() }) : null;
-    if (c3) { reveal3D(fc, [fc.querySelector('[data-sf-2d]')], m); const rs = fc.querySelector('[data-km3d-reset]'); if (rs) rs.addEventListener('click', () => c3.home()); }
-    if (b3) { reveal3D(fb, [fb.querySelector('[data-sf-2d]')], m); const rs = fb.querySelector('[data-km3d-reset]'); if (rs) rs.addEventListener('click', () => b3.home()); }
-    pC.redraw(); pB.redraw();
-  });
+  // (the last full row ends by moving needle 1's loop on; the next begins by knitting needle 2)
+  const bsim = simulate(rows(BINDOFF_CHART)), stitch = [...bsim.courses[0].passes.filter(p => p.kind !== 'knit'), bsim.courses[1].passes[0]];
+  bBox.innerHTML = stripHtml(stitch, 8, 0); setSvg(el.querySelector('[data-sf-bound]'), swatchSvg(bsim, { W: 30, C: 24, sw: 3, halo: 1.3 }));
+  reg.counts = { caston: cBox.querySelectorAll('.km-pass').length, zigzag: zBox.querySelectorAll('.km-pass').length, bindoff: stitch.length, bindWarn: bsim.warn.length, bindLoops: bsim.loops.length };
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -806,7 +756,7 @@ function mountShaping(root, reg) {
 // §14 · colour on a flat machine. Four ways, each as the fabric seen from the front and from behind
 // (one simulator run, tinted by the yarn that made each loop), and a carrier plan: one row per pass,
 // each carrier's traverse an arrow in its yarn's colour and dash, parked carriers as squares at the
-// selvedge. Animation 4 (§06) plays three of them; its mode buttons are driven from here.
+// selvedge. Animation 4 (§06) plays the first of them.
 // ------------------------------------------------------------------------------------------------
 const rep = (s, n) => Array.from({ length: n }, () => s);
 export const COLOUR = {
@@ -871,11 +821,10 @@ function mountColour(root, reg) {
     if (bird && sims[1]) setSvg(bird, sw(sims[1], { tint: tint(M.sims[1], true), back: true }));
     setSvg(card.querySelector('[data-col-plan]'), carrierPlanSvg(M.plan));
     out[key] = { floats: sims.map(s => s.floats.length), warn: sims.map(s => s.warn.length) };
-    // watch it: Animation 4 (§06) in this mode
+    // watch it: Animation 4 (§06)
     const watch = card.querySelector('[data-col-watch]');
     if (watch) watch.addEventListener('click', () => {
       const anim = root.querySelector('[data-km="carrier"]'); if (!anim) return;
-      const b = anim.querySelector(`[data-km-mode="${watch.dataset.colWatch}"]`); if (b) b.click();
       anim.scrollIntoView({ block: 'start' });
       const play = anim.querySelector('[data-km-play]'); if (play) play.focus({ preventScroll: true });
     });
@@ -885,22 +834,21 @@ function mountColour(root, reg) {
 // ------------------------------------------------------------------------------------------------
 // §15 · what goes wrong. Six short cards, each tied to the mechanism it explains. Three carry a drawing
 // from the simulator (its own warnings printed under it); every card has a "Show it" button that
-// pauses one of the page's existing animations at the frame where that mechanism happens and
-// scrolls to it (Animation 1 with the take-down switched off, for the take-down card).
+// stops one of the page's animations at the moment where that mechanism happens and scrolls to it.
 // ------------------------------------------------------------------------------------------------
 export const FAULTS = {
   // a dropped stitch: wale 3 loses its loops for three courses (the yarn runs straight across: a ladder),
   // then the needle catches the yarn again and starts a new wale
   ladder: { chart: ['KKMKK', 'KKMKK', 'KKMKK', 'KKKKK', 'KKKKK'], opts: { empty: [2] }, tint: p => (p.float ? COL.petrol : null),
-    show: { player: 'cycle', T: 0.68 } },
+    show: { player: 'cycle', step: 4, f: 0.55 } },
   // three tucks in a row on needle 3, then a knit through all four loops
   stack: { chart: ['KKKKK', 'KKTKK', 'KKTKK', 'KKTKK', 'KKKKK'], opts: {}, tint: p => (p.tuck ? COL.petrol : null),
     show: { sel: '[data-km="stack"]' } },
   // short rows: needles 4–6 hold their loops for three courses while 1–3 knit
   lift: { chart: ['KKKKKK', 'KKKMMM', 'KKKMMM', 'KKKMMM', 'KKKKKK'], opts: {}, tint: p => (p.loop && p.loop.n0 >= 3 && p.loop.k - p.loop.c > 1 ? COL.petrol : null),
-    show: { player: 'hold', T: 0.85 } },
-  takedown: { show: { player: 'cycle', T: 0.4, takedownOff: true } },
-  carrier: { show: { player: 'carrier', T: 0.3, mode: 'intarsia' } },
+    show: { player: 'hold', step: 1, f: 0.6 } },
+  takedown: { show: { player: 'cycle', step: 1, f: 0.75 } },
+  carrier: { show: { player: 'carrier', step: 2, f: 0.5 } },
   knot: { show: { player: 'pathFlat', T: 0 } },
 };
 function mountFaults(root, reg) {
@@ -917,12 +865,8 @@ function mountFaults(root, reg) {
     }
     const btn = card.querySelector('[data-fault-show]');
     if (btn) btn.addEventListener('click', () => {
-      const S = F.show, p = S.player && registry[S.player];
-      const fig = S.sel ? root.querySelector(S.sel) : p && p.el ? p.el : null;
-      if (S.mode) { const b = root.querySelector(`[data-km="carrier"] [data-km-mode="${S.mode}"]`); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); }
-      if (S.takedownOff) { const b = root.querySelector('[data-km-takedown]'); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); }
-      if (p) { p.userPaused = true; p.pause(); p.seek(S.T); }
-      const target = fig || (S.player === 'cycle' ? root.querySelector('[data-km="cycle"]') : S.player === 'hold' ? root.querySelector('.km-hold__hold') : S.player === 'carrier' ? root.querySelector('[data-km="carrier"]') : root.querySelector('[data-km="path-flat"]'));
+      const S = F.show, p = S.player && registry[S.player], target = root.querySelector(S.sel || `[data-km="${S.player === 'pathFlat' ? 'path-flat' : S.player}"]`);
+      if (p) { p.userPaused = true; p.pause(); p.step ? p.step(S.step, S.f) : p.seek(S.T); }
       if (target) target.scrollIntoView({ block: 'center' });
     });
   }

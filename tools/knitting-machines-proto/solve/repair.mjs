@@ -1,19 +1,20 @@
 // the last word on a packed scene: it is put together as the page does it and measured at small steps; where something is
 // still too close or too sharp (between two kept moments, or where the window meets its plain neighbour), the yarn is
-// pushed clear there and that moment is kept as well. node repair.mjs scene-clip.json [step]
+// pushed clear there and that moment is kept as well. node repair.mjs scene-clip.json [step] [from:to;from:to in the clip's
+// own time, to look only there]
 import fs from 'node:fs'; import { readClip, readScene, writeTrack, at, smooth, Cloth, SCENE_QUANTUM, P, RACK0, HEIGHT, NEEDLE } from '../../../knitting-machines-yarn.js'; import { measure } from './measure.mjs'; import { World, Strand } from './solve.mjs';
 const D = new URL('.', import.meta.url).pathname;
 export function clothFor(clip, knit, pad = 1) {
-  const up = clip.needles.some(q => q.bed === 'U'), n = clip.n + 2 * pad, on = q => q == null ? undefined : q + pad, op = q => {
-    const o = {}; for (const [id, v] of Object.entries(q.op)) if (v !== (id[0] === 'F' && q.yarn ? 'K' : '-')) o[id[0] + (+id.slice(1) + pad)] = v;
+  const up = clip.needles.some(q => q.bed === 'U'), n = clip.n + 2 * pad, on = q => q == null ? undefined : q + pad, op = (q, yarn) => {
+    const o = {}; for (const [id, v] of Object.entries(q.op)) if (v !== (id[0] === 'F' && yarn ? 'K' : '-')) o[id[0] + (+id.slice(1) + pad)] = v;
     for (let k = 0; k < pad; k++) { if (q.op.F0 === 'H') o['F' + k] = 'H'; if (q.op['F' + (clip.n - 1)] === 'H') o['F' + (n - 1 - k)] = 'H'; } return o; };
-  return new Cloth({ knit, n, courses: 7, upper: up, back: Array.from({ length: n }, (_, k) => k), windows: [{ clip, k: pad }], passes: clip.passes.map(({ d, yarn, xb, rack, by, from, to, sag, ...q }) => ({ d, yarn, xb, rack, by, from: on(from), to: on(to), sag: sag && { ...sag, from: sag.from + pad, to: sag.to + pad }, op: op(q) })) });
+  return new Cloth({ knit, n, courses: 7, upper: up, back: Array.from({ length: n }, (_, k) => k), windows: [{ clip, k: pad }], passes: clip.passes.map(({ d, yarn, xb, rack, by, from, to, sag, ...q }) => ({ d, yarn, xb, rack, by, from: on(from), to: on(to), sag: sag && { ...sag, from: sag.from + pad, to: sag.to + pad }, op: op(q, yarn) })) });
 }
 // (the back lower bed of a four-bed machine is there too, its needles at rest)
 export const bedsOf = f => f.upper ? 'FBU' : 'FB', rest = f => f.upper ? Array.from({ length: f.n }, (_, k) => ({ id: 'B' + k, bed: 'B', k, x: k * P + RACK0, u: HEIGHT.REST, th: NEEDLE.SHUT + 0.05, leaf: 0 })) : [];
 const frame = (f, t) => { const m = f.when(t); return { t, needles: f.needles(m).concat(rest(f)), yarns: f.yarns(m).map(y => ({ id: 'c' + y.c, q: smooth(y.pts), ends: ['c' + (y.c - 1), 'c' + (y.c + 1)] })) }; };
 // (a little stricter than the page's own check, which looks at other moments than these)
-const BARS = { yy: 0.81, ys: 0.46, bend: 0.4, latch: -1.5 };
+const BARS = { yy: 0.81, ys: 0.43, bend: 0.4, latch: -1.5 };
 export function scan(f, times) { const out = []; let low = null; for (let i = 0; i < times.length; i += 200) { const r = measure(times.slice(i, i + 200).map(t => frame(f, t)), { bed: bedsOf(f), bars: BARS }); out.push(...r.list); if (!low) low = r.low; else for (const k in r.low) if (r.low[k][0] < low[k][0]) low[k] = r.low[k]; } return { list: out, low }; }
 // the yarns as they are drawn at a moment, each with the places where its points come from the window's own tracks
 function lay(f, w, m) {
@@ -49,12 +50,24 @@ function nudge(f, w, t, who, want) {
   }
   return { move: moved(all) };
 }
+// a yarn that is a hair too close to steel: the place nearest to it moves straight away from it, the yarn on either side with it.
+// (between two pieces of steel, a latch and a stem, it comes to rest in the middle)
+function press(f, w, t, who, want) {
+  const m = f.when(t), all = lay(f, w, m), A = all.find(q => q.s.id === who || q.s.name === who); if (!A) return null; const W = new World({ bed: bedsOf(f) }), p = A.s.p, n = p.length / 3, e = 0.01; W.needles = f.needles(m).concat(rest(f)); let best = null;
+  for (let r = 0; r < 40; r++) {
+    let near = [9]; for (let i = 0; i < n; i++) for (const u of [0, 0.5]) { const q = on(p, n, i + u), d = W.steel(...q); if (d < near[0]) near = [d, i + u, q]; } const [d, at, q] = near; if (!best || d > best[0]) best = [d, Float64Array.from(p)]; if (d >= want) break;
+    const g = [0, 1, 2].map(k => { const a = q.slice(), b = q.slice(); a[k] += e; b[k] -= e; return W.steel(...a) - W.steel(...b); }), l = Math.hypot(...g) || 1, by = Math.min(0.03, (want - d) * 0.7 + 0.002);
+    for (let i = 0; i < n; i++) { if (A.s.given[i]) continue; const f = Math.exp(-(((i - at) * 0.42 / 1.3) ** 2)); if (f > 0.002) for (let k = 0; k < 3; k++) p[i * 3 + k] += g[k] / l * by * f; }
+  }
+  p.set(best[1]); return { move: moved(all) };
+}
 const on = (p, n, v) => { const i = Math.max(0, Math.min(n - 2, Math.floor(v))), g = Math.max(0, Math.min(1, v - i)); return [0, 1, 2].map(k => p[i * 3 + k] + (p[i * 3 + 3 + k] - p[i * 3 + k]) * g); };
-export function repair(clip, knit, { step = 0.02, from = 0, rounds = 14, log = null } = {}) {
-  const f = clothFor(clip, knit), w = f.windows[0], all = []; for (let t = from; t <= f.length; t += step) all.push(+t.toFixed(5)); let { list, low } = scan(f, all), bad = [...new Set(list.map(q => q[2]))]; const first = bad.length; let kept = 0; log?.(`${all.length} moments, ${first} to put right`, summary(list));
+// near: [[a, b], ...] in the clip's own time: look only there (a moment the page's check found between two of these)
+export function repair(clip, knit, { step = 0.02, from = 0, rounds = 14, log = null, near: only = null } = {}) {
+  const f = clothFor(clip, knit), w = f.windows[0], all = [], here = t => { const l = f.local(w, f.when(t)); return only.some(([a, b]) => l >= a && l <= b); }; for (let t = from; t <= f.length; t += step) if (!only || here(t)) all.push(+t.toFixed(5)); let { list, low } = scan(f, all), bad = [...new Set(list.map(q => q[2]))]; const first = bad.length; let kept = 0; log?.(`${all.length} moments, ${first} to put right`, summary(list));
   for (let r = 0; r < rounds && bad.length; r++) {
     for (const t of bad) {
-      const m = f.when(t), tl = f.local(w, m), mine = list.filter(q => q[2] === t), close = mine.length === 1 && mine[0][0] === 'yy' && mine[0][1] > 0.7 && nudge(f, w, t, mine[0][3], 0.822 + 0.003 * r), { move } = close || clear(f, w, t, { rho: 0.8 + 0.05 * r, dYY: 0.825 + 0.01 * r, dYS: 0.47 + 0.007 * r });
+      const m = f.when(t), tl = f.local(w, m), mine = list.filter(q => q[2] === t), one = mine.length === 1 && mine[0], close = one && (one[0] === 'yy' && one[1] > 0.7 ? nudge(f, w, t, one[3], 0.822 + 0.003 * r) : one[0] === 'ys' && one[1] > 0.3 && press(f, w, t, one[3], 0.445)), { move } = close || clear(f, w, t, { rho: 0.8 + 0.05 * r, dYY: 0.825 + 0.01 * r, dYS: 0.47 + 0.007 * r });
       for (const [name, d] of move) { const tr = clip.t[name]; if (tl < tr.k[0]) continue; const v = at(tr, tl); if (v.length !== d.length) throw new Error('points do not match: ' + name); for (let i = 0; i < v.length; i++) v[i] += d[i]; const k = Array.from(tr.k), j = k.findIndex(x => x >= tl - 5e-4), n = tr.w, V = Array.from(tr.v); if (j >= 0 && Math.abs(k[j] - tl) < 5e-4) V.splice(j * n, n, ...v); else { const i = j < 0 ? k.length : j; k.splice(i, 0, tl); V.splice(i * n, 0, ...v); kept++; } tr.k = Float32Array.from(k); tr.v = Float32Array.from(V); }
     }
     const near = new Set(); for (const t of bad) for (let e = -6; e <= 6; e++) near.add(+(t + e * step / 2).toFixed(4)); const s = scan(f, [...near].filter(t => t >= 0 && t <= f.length).sort((a, b) => a - b)); list = s.list; bad = [...new Set(list.map(q => q[2]))]; log?.(`round ${r + 1}: ${bad.length} left`, summary(list));
@@ -64,10 +77,10 @@ export function repair(clip, knit, { step = 0.02, from = 0, rounds = 14, log = n
 const summary = l => { const by = {}; for (const [k, v, t, who, at] of l) { const q = by[k + ' ' + who] ||= [0, 9]; q[0]++; if (v < q[1]) { q[1] = v; q[2] = t; q[3] = at; } } return Object.entries(by).map(([k, q]) => `${k} x${q[0]} ${q[1].toFixed(3)} at ${q[2].toFixed(2)} (${q[3]})`).slice(0, 8).join(' | '); };
 if (process.argv[1] === new URL(import.meta.url).pathname) {
   // over and over, each time at other moments, until two rounds running find nothing
-  const [, , file, step = 0.02] = process.argv, raw = JSON.parse(fs.readFileSync(file)), knit = readClip(JSON.parse(fs.readFileSync(D + 'clip-knit.json'))), T0 = Date.now(), { gzipSync } = await import('node:zlib'); let clean = 0, r;
+  const [, , file, step = 0.02, spots] = process.argv, near = spots ? spots.split(';').map(q => q.split(':').map(Number)) : null, raw = JSON.parse(fs.readFileSync(file)), knit = readClip(JSON.parse(fs.readFileSync(D + 'clip-knit.json'))), T0 = Date.now(), { gzipSync } = await import('node:zlib'); let clean = 0, r;
   for (let g = 0; g < 9 && clean < 2; g++) {
-    const clip = readScene(raw); r = repair(clip, knit, { step: +step, from: +step * [0, 0.5, 0.25, 0.75, 0.125, 0.625, 0.375, 0.875, 0.06][g], log: console.log }); if (!r.first) { clean++; continue; } clean = 0;
+    const clip = readScene(raw); r = repair(clip, knit, { near, step: +step, from: +step * [0, 0.5, 0.25, 0.75, 0.125, 0.625, 0.375, 0.875, 0.06][g], log: console.log }); if (!r.first) { clean++; continue; } clean = 0;
     for (const name in clip.t) { const { k, v, w, off } = clip.t[name], M = w / 3; raw.t[name] = { ...writeTrack(Array.from(k), Array.from(v), M, SCENE_QUANTUM), M, ...(off ? { off } : {}) }; }
   }
-  fs.writeFileSync(file, JSON.stringify(raw)); console.log(clean < 2 ? 'NOT CLEAN' : 'clean', gzipSync(fs.readFileSync(file)).length, 'bytes gzipped', Object.entries(r.low).map(([k, q]) => `${k} ${q[0].toFixed(3)}`).join(' '), ((Date.now() - T0) / 1000).toFixed(0) + 's');
+  if (clean < 2) { file.endsWith('.json') && fs.writeFileSync(file.replace(/\.json$/, '.tried.json'), JSON.stringify(raw)); } else fs.writeFileSync(file, JSON.stringify(raw)); console.log(clean < 2 ? 'NOT CLEAN (the clip is left as it was; the attempt is beside it, .tried.json)' : 'clean', gzipSync(JSON.stringify(raw)).length, 'bytes gzipped', Object.entries(r.low).map(([k, q]) => `${k} ${q[0].toFixed(3)}`).join(' '), ((Date.now() - T0) / 1000).toFixed(0) + 's');
 }
