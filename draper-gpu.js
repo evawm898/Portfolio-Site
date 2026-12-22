@@ -9,7 +9,7 @@
    Not here: recovery (the permanent set of a stretch), which only the strip test needs, and moving held points.
 
    checkGpu() runs a small cloth both ways and compares. The page calls it before trusting a device it has never met. */
-import { CpuCloth, CONTACT, FR, Patches, threads, strainOf, tensionOf } from './draper-cpu.js';
+import { CpuCloth, CONTACT, FASTEST, FR, Patches, threads, strainOf, tensionOf } from './draper-cpu.js';
 import { meshPiece, rectOutline } from './draper-mesh.js';
 import { buildCloth } from './draper-model.js';
 import { buildCollider, cylinderMesh } from './draper-collider.js';
@@ -174,8 +174,9 @@ fn bodyAt(p: vec3f) -> vec4f {
 /* contact, friction and each point's own block, inverted: choose(), contacts() and invert() of draper-cpu.js */
 fn contact(i: u32, solved: bool) {
   var dx = V[DX + i].xyz; let nd = V[NRM + i]; let nrm = nd.xyz; let d = nd.w; let end = d + dot(nrm, dx); let was = V[B + i].w;
-  let touch = end < 0.0 || (!solved && d < U.near && d * V[A1 + i].w + dot(nrm, V[B + i].xyz) < 0.0);
   var kt = 0.0; var press = 0.0; var b = V[B + i].xyz; var d0 = V[A0 + i]; var d1 = V[A1 + i].xy; let x = V[X + i].xyz; var grip = V[GRIP + i];
+  let stiff = dot(nrm * nrm, vec3f(d0.x, d0.w, d1.y)) + 2.0 * dot(nrm.xxy * nrm.yzz, vec3f(d0.y, d0.z, d1.x));
+  let touch = end < 0.0 || (!solved && d < U.near && d * stiff + dot(nrm, b) < 0.0);
   if (touch) {
     press = U.K * max(0.0, -select(d, end, solved && was > 0.0)); if (grip.w == 0.0) { grip = vec4f(x, 1.0); }
     var t = x - grip.xyz; t -= dot(t, nrm) * nrm; let l = length(t); if (l > U.give) { t *= U.give / l; } grip = vec4f(x - t, 1.0);
@@ -257,6 +258,6 @@ fn total() -> vec2f { var s = vec2f(0.0); for (var k = 0u; k < U.groups; k++) { 
 }
 @compute @workgroup_size(${GROUP}) fn finish(@builtin(global_invocation_id) id: vec3u) {
   let i = id.x; if (i >= U.n || V[X + i].w == 0.0) { return; } var dx = V[DX + i].xyz; let nd = V[NRM + i]; let least = select(0.0, -U.deepest, V[B + i].w > 0.0); let end = nd.w + dot(nd.xyz, dx); if (end < least) { dx += (least - end) * nd.xyz; }
-  let v = dx * U.ih; V[DV + i] = vec4f(v - V[VEL + i].xyz, V[DV + i].w); V[VEL + i] = vec4f(v, V[VEL + i].w); V[X + i] = vec4f(V[X + i].xyz + dx, 1.0);
+  let l = length(dx); if (l > ${FASTEST}.0 * U.h) { dx *= ${FASTEST}.0 * U.h / l; } let v = dx * U.ih; V[DV + i] = vec4f(v - V[VEL + i].xyz, V[DV + i].w); V[VEL + i] = vec4f(v, V[VEL + i].w); V[X + i] = vec4f(V[X + i].xyz + dx, 1.0);
 }
 `;

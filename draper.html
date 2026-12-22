@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Draper — Workshop — Eva Maskalenko</title>
+<meta name="description" content="Workshop: a cloth simulator tuned to measurements of real fabric. A knit sewn to a woven over a cylinder, virtual lab tests that fit a material to a fabric card, and a benchmark.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script type="importmap">
+{ "imports": {
+    "three": "./dress/vendor/three.module.js",
+    "three/addons/controls/OrbitControls.js": "./dress/vendor/controls/OrbitControls.js"
+} }
+</script>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="draper.css">
+</head>
+<body id="top">
+
+<nav class="site-nav">
+  <a href="index.html" class="site-nav__link">Work</a>
+  <a href="field-notes.html" class="site-nav__link">Field Notes</a>
+  <a href="workshop.html" class="site-nav__link is-active">Workshop</a>
+  <a href="about.html" class="site-nav__link">About</a>
+</nav>
+
+<main>
+  <section class="dr" aria-labelledby="title">
+    <div class="dr__head">
+      <p class="dr__eyebrow">Workshop &middot; spike</p>
+      <h1 class="dr__title" id="title">Draper</h1>
+      <p class="dr__lede">Cloth that takes its numbers from tests on real fabric. A material is tuned until its own stretch, bending and drape tests read what the fabric card says.</p>
+    </div>
+
+    <div class="dr__stage">
+      <div class="dr__picture">
+        <canvas class="dr__canvas" id="view" tabindex="0" aria-label="The cloth. Drag to turn it, pinch or scroll to zoom."></canvas>
+        <div class="dr__tags" id="tags" aria-hidden="true"></div>
+        <p class="dr__notice" id="notice" hidden></p>
+      </div>
+      <div class="dr__under">
+        <div class="dr__scale" id="scale">
+          <span id="scaleName">Stretch along the length</span>
+          <div class="dr__ramp" id="ramp"></div>
+          <div class="dr__ends"><span>0</span><span id="scaleTop"></span></div>
+        </div>
+        <p class="dr__status" id="status">Starting&hellip;</p>
+      </div>
+    </div>
+
+    <div class="dr__panel">
+      <section class="dr__group" aria-labelledby="demoTitle">
+        <h2 class="dr__name" id="demoTitle">Knit sewn to woven</h2>
+        <p class="dr__text">Two 30 &times; 40&nbsp;cm rectangles over a 16&nbsp;cm cylinder, with a weight in each hem.</p>
+        <p class="dr__label" id="layoutLabel">Seam</p>
+        <div class="dr__choices" role="group" aria-labelledby="layoutLabel">
+          <button type="button" class="dr__choice" data-layout="end" aria-pressed="true">Across the top</button>
+          <button type="button" class="dr__choice" data-layout="beside" aria-pressed="false">Down the middle</button>
+        </div>
+        <p class="dr__label" id="mapLabel">Colour</p>
+        <div class="dr__choices" role="group" aria-labelledby="mapLabel">
+          <button type="button" class="dr__choice" data-map="strain" aria-pressed="true">Stretch</button>
+          <button type="button" class="dr__choice" data-map="load" aria-pressed="false">Load</button>
+          <button type="button" class="dr__choice" data-map="cloth" aria-pressed="false">Cloth</button>
+        </div>
+        <label class="dr__label dr__label--row" for="hem"><span>Weight in each hem</span><output id="hemOut" for="hem">0.6 kg</output></label>
+        <input class="dr__range" type="range" id="hem" min="0" max="2" step="0.1" value="0.6">
+        <button type="button" class="dr__button" id="drop">Drop again</button>
+        <table class="dr__table" aria-label="What each side is doing">
+          <thead><tr><th scope="col">Along the length</th><th scope="col">Woven</th><th scope="col">Knit</th></tr></thead>
+          <tbody>
+            <tr><th scope="row">Stretch</th><td id="s0"></td><td id="s1"></td></tr>
+            <tr><th scope="row">Load, N/m</th><td id="l0"></td><td id="l1"></td></tr>
+            <tr><th scope="row">Longer by</th><td id="g0"></td><td id="g1"></td></tr>
+          </tbody>
+        </table>
+        <p class="dr__text" id="reading"></p>
+        <p class="dr__label" id="solverLabel">Solver</p>
+        <div class="dr__choices" role="group" aria-labelledby="solverLabel">
+          <button type="button" class="dr__choice" data-solver="gpu" aria-pressed="false" disabled>WebGPU</button>
+          <button type="button" class="dr__choice" data-solver="cpu" aria-pressed="true">JavaScript</button>
+        </div>
+        <p class="dr__text" id="solverNote">Checking WebGPU against the JavaScript solver&hellip;</p>
+      </section>
+
+      <section class="dr__group" aria-labelledby="calTitle">
+        <h2 class="dr__name" id="calTitle">Calibrate to a fabric card</h2>
+        <label class="dr__label" for="card">Card</label>
+        <select class="dr__select" id="card"><option value="0">Stiff woven (invented)</option><option value="1">Soft knit (invented)</option><option value="own">My own card</option></select>
+        <div id="ownBox" hidden>
+          <label class="dr__label" for="own">Card, as JSON</label>
+          <textarea class="dr__area" id="own" rows="14" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+        </div>
+        <button type="button" class="dr__button dr__button--main" id="calibrate">Calibrate</button>
+        <p class="dr__text" id="calNote" aria-live="polite"></p>
+        <table class="dr__table" id="calTable" aria-label="Card against simulation">
+          <thead><tr><th scope="col">Test</th><th scope="col">Card</th><th scope="col">Simulated</th><th scope="col">Off by</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </section>
+
+      <section class="dr__group" aria-labelledby="benchTitle">
+        <h2 class="dr__name" id="benchTitle">Benchmark</h2>
+        <p class="dr__text">One square metre of cloth at five mesh sizes, on both solvers. About a minute. Turn Low Power Mode off first: it holds Safari to 30 frames a second.</p>
+        <button type="button" class="dr__button dr__button--main" id="bench">Run benchmark</button>
+        <p class="dr__text" id="benchNote" aria-live="polite"></p>
+        <div class="dr__scroll" id="benchScroll" hidden>
+          <table class="dr__table" aria-label="Benchmark results">
+            <thead><tr><th scope="col">Mesh edge</th><th scope="col">Points</th><th scope="col">Solver</th><th scope="col">Solve</th><th scope="col">Draw</th><th scope="col">Frames/s</th></tr></thead>
+            <tbody id="benchRows"></tbody>
+          </table>
+        </div>
+        <button type="button" class="dr__button" id="copy" hidden>Copy report</button>
+        <textarea class="dr__area" id="report" rows="8" readonly hidden aria-label="Benchmark report"></textarea>
+      </section>
+
+      <section class="dr__group" aria-labelledby="limitTitle">
+        <h2 class="dr__name" id="limitTitle">What it leaves out</h2>
+        <ul class="dr__list">
+          <li>Cloth passes through itself. Only the body stops it.</li>
+          <li>Stretch is a straight line through the card's one load. Real knits stiffen as they stretch.</li>
+          <li>Stretch on the bias is assumed unless the card has a bias test.</li>
+          <li>How the cloth bends on the bias is tuned for one mesh size. Another size needs its own calibration.</li>
+        </ul>
+      </section>
+    </div>
+  </section>
+</main>
+
+<script type="module" src="draper.js"></script>
+</body>
+</html>

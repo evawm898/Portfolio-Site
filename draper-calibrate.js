@@ -75,6 +75,10 @@ function tuneTwist(f, start) {
   return { twist: best.twist, outOfReach: edge && Math.abs(best.off) > 0.25 ? best.off : null };
 }
 
+/* A result small enough to store or send: what was found, and how far each simulated test is from the card. */
+export const summary = ({ card, material, h, steps, residuals, converged, outOfReach, drape }) => ({ name: card.name, h, material, converged, outOfReach, trials: steps.length,
+  residuals: residuals.map((r) => ({ ...r, reads: +r.reads.toFixed(4), off: +r.off.toFixed(3) })), drape: { placements: drape.runs.map((r) => +r.drape_coefficient_pct.toFixed(2)), spread: +drape.spread.toFixed(2), nodes: +drape.nodes.toFixed(1) } });
+
 /* What the finished numbers mean in the terms textiles are usually described in. */
 export const bendingLength = (m, D) => Math.cbrt(m[`b${D}`] / ((m.gsm / 1000) * 9.81));      // metres
 const mean = (v) => v.reduce((s, x) => s + x, 0) / v.length;

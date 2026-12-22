@@ -10,8 +10,8 @@ const run = (mesh, side, back = false) => { const ids = mesh.sides[side].slice()
      end    sewn end to end, the seam along the top: each side hangs from the other, so both carry the same load
      beside sewn side by side, the seam running over the cylinder: the two share the load, each as stiffly as it can
    materials [woven, knit]; hem: kilograms in each hem, spread evenly along it. */
-export const DEMO = { width: 0.3, length: 0.4, radius: 0.08, bar: 0.5 };
-export function mixedDemo({ materials, h = 0.0125, hem = 0.6, layout = 'end' }) {
+export const DEMO = { width: 0.3, length: 0.4, radius: 0.08, bar: 0.34, h: 0.01 };
+export function mixedDemo({ materials, h = DEMO.h, hem = 0.6, layout = 'end' }) {
   const { width: W, length: L, radius, bar } = DEMO, body = buildCollider(cylinderMesh({ radius, length: bar })), y0 = radius + body.skin + 0.0005;
   const mesh = layout === 'end' ? meshPiece({ outline: rectOutline(W, L), h }) : meshPiece({ outline: rectOutline(W / 2, 2 * L), h });
   const pieces = layout === 'end'

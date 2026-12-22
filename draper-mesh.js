@@ -145,7 +145,7 @@ export function meshPiece({ outline, sampled = false, loops = [], h, spin = 0.0,
       const [i, j, k] = [all[t], all[t + 1], all[t + 2]];
       const gx = (X[2 * i] + X[2 * j] + X[2 * k]) / 3, gy = (X[2 * i + 1] + X[2 * j + 1] + X[2 * k + 1]) / 3;
       const area = orient(X[2 * i], X[2 * i + 1], X[2 * j], X[2 * j + 1], X[2 * k], X[2 * k + 1]);
-      if (area > 1e-6 * h * h && insidePolygon(boundary, gx, gy)) keep.push(i, j, k);
+      if (area > 1e-6 * h * h && (i >= nLoop || j >= nLoop || k >= nLoop || insidePolygon(boundary, gx, gy))) keep.push(i, j, k);      // only a triangle spanning the outline can lie outside it
     }
     return keep;
   };

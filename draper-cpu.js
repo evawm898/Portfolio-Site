@@ -22,8 +22,9 @@
 
 export const CONTACT = { k: 2e4,            // N/m per mesh point, out of the body: under 0.1 mm of give at any load here
   give: 1e-4,                               // m of slip before friction is fully developed
-  near: 2e-4,                               // m: closer than this counts as resting on the body
+  near: 2e-4,                               // m: closer than this counts as on the body if it is being pressed on
   deepest: 5e-4 };                          // m: a step never ends further in than this
+export const FASTEST = 10;                  // m/s: no point travels faster. Cloth falling a metre reaches 4.4; only an overload it cannot solve in time gets here, and this lets it recover
 
 /* One triangle's threads at x, into fr: the weft vector u and warp vector v (length 1 at rest), then its stiffness:
    across u and v, along them on top of that, and in shear; then the pull along u, along v and in shear. */
@@ -79,6 +80,7 @@ export class CpuCloth {
     const { x, v, dv, dx } = this, ih = 1 / h, N = 3 * this.c.n, half = this.collider ? Math.ceil(this.iterations / 2) : this.iterations;
     this.iterate(half);
     if (this.collider) { if (this.choose(true)) { this.contacts(0); this.invert(); this.begin(); } this.iterate(this.iterations - half); this.stop(); }
+    for (let a = 0, far = FASTEST * h; a < N; a += 3) { const l = Math.sqrt(dx[a] * dx[a] + dx[a + 1] * dx[a + 1] + dx[a + 2] * dx[a + 2]); if (l > far && this.c.w[a / 3] > 0) { const s = far / l; dx[a] *= s; dx[a + 1] *= s; dx[a + 2] *= s; } }
     for (let a = 0; a < N; a++) { const was = v[a]; v[a] = dx[a] * ih; dv[a] = v[a] - was; x[a] += dx[a]; }
   }
 
@@ -91,14 +93,17 @@ export class CpuCloth {
     }
   }
   /* The points that would be inside after the step as it stands, and how hard each presses. Returns how many.
-     Before the first solve the step only carries the last speed on, so a point resting on the body is also judged by the
-     force on it: one that is being pulled in is touching, even if it happens to be drifting out by a hair. */
+     Before the first solve the step only carries the last speed on, so a point near the body is also judged by the force
+     on it: would that push it through, against its own stiffness? Going by its mass alone, as if nothing held it, is wrong
+     by a factor of a hundred here. It called points touching that only hovered, dragged them to the wall, let go of them
+     at the next substep, and never came to rest. */
   choose(solved) {
-    const { n } = this.c, { dx, dist, nrm, touch, press, b0, md } = this, K = CONTACT.k; let count = 0;
+    const { n } = this.c, { dx, dist, nrm, touch, press, b0, pre0 } = this, K = CONTACT.k; let count = 0;
     for (let i = 0; i < n; i++) {
-      const a = 3 * i, d = dist[i], end = d + nrm[a] * dx[a] + nrm[a + 1] * dx[a + 1] + nrm[a + 2] * dx[a + 2], was = touch[i];
-      touch[i] = end < 0 || (!solved && d < CONTACT.near && d * md[i] + nrm[a] * b0[a] + nrm[a + 1] * b0[a + 1] + nrm[a + 2] * b0[a + 2] < 0) ? 1 : 0; if (touch[i]) count++;
-      press[i] = touch[i] ? K * Math.max(0, -(solved && was ? end : d)) : 0;      // a point first met halfway has no pressure yet, only a wall
+      const a = 3 * i, d = dist[i], x = nrm[a], y = nrm[a + 1], z = nrm[a + 2], end = d + x * dx[a] + y * dx[a + 1] + z * dx[a + 2], was = touch[i]; let on = end < 0;
+      if (!on && !solved && d < CONTACT.near) { const o = 6 * i, stiff = x * x * pre0[o] + y * y * pre0[o + 3] + z * z * pre0[o + 5] + 2 * (x * y * pre0[o + 1] + x * z * pre0[o + 2] + y * z * pre0[o + 4]); on = d * stiff + x * b0[a] + y * b0[a + 1] + z * b0[a + 2] < 0; }
+      touch[i] = on ? 1 : 0; if (on) count++;
+      press[i] = on ? K * Math.max(0, -(solved && was ? end : d)) : 0;      // a point first met halfway has no pressure yet, only a wall
     }
     return count;
   }
