@@ -26,6 +26,7 @@ const done = () => still > 20 || frames >= LONGEST;
 async function startDemo() {
   const mine = ++run; state.mode = 'demo'; if (sim?.destroy) sim.destroy(); sim = null; still = frames = 0; top = 0;
   for (const el of document.querySelectorAll('[data-for]')) el.hidden = !el.dataset.for.split(' ').includes(state.scene); press('self', state.self ? 'on' : 'off'); press('solver', state.solver);
+  const bare = state.scene !== 'mixed'; $('scale').hidden = bare; $('scale').parentElement.classList.toggle('is-bare', bare);      // no colours, so no room kept for their scale
   const scene = BUILD[state.scene](); let next;
   try { next = await make(state.solver === 'gpu' ? 'gpu' : state.self ? 'self' : 'cpu', scene, { ...SOLVE, collider: scene.body }); } catch (e) { if (mine !== run) return; if (state.solver === 'gpu') return fallBack(e); throw e; }
   if (mine !== run) return next.destroy?.();
@@ -61,9 +62,9 @@ const judge = { worker: null, turn: 0, busy: false, next: null, now: null, most:
     this.turn++; this.busy = false; this.next = this.now = null; this.most = 0; this.worker.postMessage({ type: 'surface', turn: this.turn, faces, point, S }); this.tell();
   },
   ask(x) { if (this.busy) { if (done()) this.next = Float64Array.from(x); return; } this.busy = true; const copy = Float64Array.from(x); this.worker.postMessage({ type: 'count', turn: this.turn, x: copy }, [copy.buffer]); },
-  tell() { $('crossNote').textContent = this.now === null ? 'Counting where the cloth passes through itself…' : this.most === 0 ? 'No part of the cloth passes through another, now or since the drop.' : `! The cloth passes through itself in ${this.now.toLocaleString('en')} places, marked on it. ${this.most.toLocaleString('en')} at the worst moment.`; },
+  tell() { $('crossNote').textContent = this.now === null ? 'Counting where the cloth passes through itself…' : this.most === 0 ? 'No part of the cloth passes through another, now or since the drop.' : `! ${this.now ? `The cloth passes through itself in ${this.now.toLocaleString('en')} places, marked on it.` : 'The cloth passed through itself on the way here.'} ${this.most.toLocaleString('en')} places at the worst moment.`; },
 };
-function fallBack(e) { state.gpu = false; state.solver = 'cpu'; press('solver', 'cpu'); for (const b of pick('solver')) if (b.dataset.solver === 'gpu') b.disabled = true; $('solverNote').textContent = `! WebGPU stopped (${e.message}). Running on JavaScript.`; startDemo(); }
+function fallBack(e) { state.gpu = false; state.solver = 'cpu'; state.self = true; press('solver', 'cpu'); for (const b of pick('solver')) if (b.dataset.solver === 'gpu') b.disabled = true; $('solverNote').textContent = `! WebGPU stopped (${e.message}). Running on JavaScript.`; startDemo(); }
 
 /* a number per triangle to a number per spot: the average over the triangles round it, never across the seam */
 let spread = null;

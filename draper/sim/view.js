@@ -32,7 +32,8 @@ export class ClothView {
      body: a collider; names: [{ text, spots }], written under those spots. The cloths here are laid out with their pattern
      face down, so triangles are turned over: the outside is the right side.
      The cloth is pushed back a little in depth so the seam line shows on it, and the body three times as far, so the
-     1.5 mm between them never closes where a surface is seen edge on. */
+     1.5 mm between them never closes where a surface is seen edge on. The body is also drawn 2 mm smaller than it is: cloth
+     bends over a sharp edge in straight pieces, and the edge would stand out between them. */
   set({ spots, point, index, pieceOf = () => 0, seams = [], body = null, names = [] }) {
     this.mark(null); for (const o of [this.cloth, this.body, this.seam]) if (o) { this.scene.remove(o); o.geometry.dispose(); o.material.dispose(); }
     this.point = point; this.spots = spots; this.index = index; const g = new THREE.BufferGeometry(), at = new THREE.BufferAttribute(new Float32Array(3 * spots), 3), col = new THREE.BufferAttribute(new Float32Array(3 * spots), 3); at.setUsage(THREE.DynamicDrawUsage); col.setUsage(THREE.DynamicDrawUsage);
@@ -40,7 +41,7 @@ export class ClothView {
     const stuff = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 });
     stuff.onBeforeCompile = (s) => { s.uniforms.back = this.back; s.fragmentShader = `uniform float back;\n${s.fragmentShader}`.replace('#include <color_fragment>', '#include <color_fragment>\nif (!gl_FrontFacing) diffuseColor.rgb *= back;'); }; this.cloth = new THREE.Mesh(g, stuff); this.cloth.frustumCulled = false; this.scene.add(this.cloth);
     this.plain = new Float32Array(3 * spots); for (let v = 0; v < spots; v++) PLAIN[pieceOf(v)].toArray(this.plain, 3 * v); this.paint(null);
-    this.body = null; if (body) { const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(body.positions, 3)); b.setIndex(Array.from(body.indices)); const flat = b.toNonIndexed(); flat.computeVertexNormals(); b.dispose(); this.body = new THREE.Mesh(flat, new THREE.MeshLambertMaterial({ color: '#3a4142', flatShading: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 3 })); this.scene.add(this.body); }
+    this.body = null; if (body) { const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(body.positions, 3)); b.setIndex(Array.from(body.indices)); b.computeVertexNormals(); const at = b.attributes.position.array, way = b.attributes.normal.array; for (let i = 0; i < at.length; i++) at[i] -= 2e-3 * way[i]; const flat = b.toNonIndexed(); flat.computeVertexNormals(); b.dispose(); this.body = new THREE.Mesh(flat, new THREE.MeshLambertMaterial({ color: '#3a4142', flatShading: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 3, polygonOffsetUnits: 3 })); this.scene.add(this.body); }
     this.seam = null; this.seamAt = seams.flatMap((line) => Array.from(line).slice(1).flatMap((q, k) => [line[k], q])); if (this.seamAt.length) { const s = new THREE.BufferGeometry(); s.setAttribute('position', new THREE.BufferAttribute(new Float32Array(3 * this.seamAt.length), 3)); this.seam = new THREE.LineSegments(s, new THREE.LineBasicMaterial({ color: '#e9ecec' })); this.seam.frustumCulled = false; this.scene.add(this.seam); }
     for (const l of this.labels) l.el.remove(); this.labels = names.map(({ text, spots: under }) => { const el = document.createElement('span'); el.className = 'dr__tag'; el.textContent = text; el.style.visibility = 'hidden'; this.layer.append(el); return { el, under }; });
     this.dirty = true;
