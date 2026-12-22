@@ -47,7 +47,7 @@ const at = pngInfo('apple-touch-icon.png'); ok(at.w === 180 && at.h === 180 && a
 { const ico = fs.readFileSync(path.join(REPO, 'favicon.ico')), n = ico.readUInt16LE(4);
   const sizes = Array.from({ length: n }, (_, i) => ico[6 + 16 * i] || 256).sort((x, y) => x - y);
   ok(ico.readUInt16LE(2) === 1 && sizes.join() === '16,32,48', `A14 favicon.ico holds 16, 32 and 48 px (${sizes.join(', ')})`);
-  ok(/^<svg\b[^>]*viewBox="-53.67 -62.45 106.77 106.77"/.test(read('favicon.svg')) && /prefers-color-scheme:dark/.test(read('favicon.svg')) && !/<rect\b/.test(read('favicon.svg')), 'A15 favicon.svg is the tab icon: transparent, tight viewBox, light/dark colours');  }
+  ok(/^<svg\b[^>]*viewBox="-23 -21.7 42.1 42.1"/.test(read('favicon.svg')) && /prefers-color-scheme:dark/.test(read('favicon.svg')) && !/<rect\b/.test(read('favicon.svg')), 'A15 favicon.svg is the tab icon: transparent, tight viewBox, light/dark colours');  }
 const toml = read('netlify.toml');
 ok(/for = "\/manifest\.webmanifest"[\s\S]*?Content-Type = "application\/manifest\+json/.test(toml), 'A7 netlify.toml serves the manifest as application/manifest+json');
 ok(/for = "\/sw\.js"[\s\S]*?Cache-Control = "no-cache"/.test(toml), 'A8 /sw.js is served no-cache');
@@ -77,6 +77,8 @@ const table = [
   [`${O}/assets/x.png`, { destination: 'image' }, 'asset', 'same-origin image'],
   [`${O}/assets/f.woff2`, { destination: 'font', mode: 'cors' }, 'asset', 'same-origin font'],
   [`${O}/styles.css?v=2`, { destination: 'style' }, null, 'an asset with a query string'],
+  [`${O}/favicon.svg?v=3`, { destination: 'image' }, 'asset', 'the tab icon under its versioned URL'],
+  [`${O}/icon-192.png?v=3`, { destination: 'image' }, null, 'any other icon with a query string'],
   [`${O}/api/designs`, { mode: 'cors' }, null, 'the gallery endpoint (a Pages Function, or the rewrite to the Netlify one)'],
   [`${O}/api/designs`, { mode: 'cors', method: 'DELETE' }, null, 'a DELETE to the gallery endpoint'],
   [`${O}/.netlify/functions/designs`, { mode: 'cors' }, null, 'a Netlify function'],
@@ -168,7 +170,7 @@ await page.goto(`${base}/api/designs`, { waitUntil: 'load' }).catch(() => {}); a
 await page.goto(`${base}/?source=homescreen`, { waitUntil: 'load' }); await settle(500);
 ck = await cacheKeys(); const all = Object.values(ck).flat();
 ok(!all.some(p => /artist-tracker/.test(p)), 'D14 artist-tracker never stored');
-ok(!all.some(p => /\?/.test(p) && !/source=homescreen/.test(p)), 'D15 no URL with a query string is stored');
+ok(!all.some(p => /\?/.test(p) && !/source=homescreen/.test(p) && !/^\/favicon\.(svg|ico)\?v=\d+$/.test(p)), 'D15 no URL with a query string is stored, the versioned tab icons aside');
 ok(!all.some(p => /\.netlify|\/api\//.test(p)), 'D16 functions (Netlify, and /api/ on Cloudflare) never stored');
 ok((ck[`em-pages-${CV}`] || []).includes('/') && !(ck[`em-pages-${CV}`] || []).some(p => /homescreen/.test(p)), 'D17 the start_url is stored as "/" (one entry, no query)');
 

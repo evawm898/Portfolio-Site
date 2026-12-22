@@ -13923,16 +13923,17 @@ argument) it imports, never copies.
 
 ## Home-screen app (PWA) — pointer only
 
-`manifest.webmanifest`, the root icon set (`favicon.svg` is the master — the pinned butterfly mark; `favicon.ico`,
-`apple-touch-icon.png`, `icon-192/512.png`, `icon-maskable-512.png` are rendered from it by `tools/pwa/make-icons.mjs`), `sw.js`, `pwa.js` and
+`manifest.webmanifest`, the root icons (TWO sets: the tab icons are `favicon.svg` and the `favicon.ico` drawn from it, `make-icons.mjs tab`;
+the home-screen icons `apple-touch-icon.png`, `icon-192/512.png`, `icon-maskable-512.png` keep an earlier mark, `tools/icon-tile-master.svg`,
+`make-icons.mjs home` — never regenerate one from the other's source; a changed tab icon raises `ICON_V` in `apply-head.mjs`), `sw.js`, `pwa.js` and
 `offline.html`. Read `docs/pwa-plan.md` (decisions, what is and is not covered) before touching any of it.
-- **Every deployed page's head carries the tags, the three icon links included (`/favicon.ico`, `/favicon.svg`, `/apple-touch-icon.png`; every other icon link is removed), and `node tools/pwa/apply-head.mjs` owns them** (apply / `--dry-run` / `--check`;
+- **Every deployed page's head carries the tags, the three icon links included (`/favicon.ico?v=N`, `/favicon.svg?v=N`, `/apple-touch-icon.png`; every other icon link is removed), and `node tools/pwa/apply-head.mjs` owns them** (apply / `--dry-run` / `--check`;
   idempotent; the deployed list is `NOT_DEPLOYED` from `verify-site-palette.mjs`, inverted). A NEW page needs a run of it.
   `zh/*` are generated: apply to the English page, then `node tools/i18n/build.mjs --build`.
 - **The service worker registers on `eva-maskalenko.com` / `www.` only** (`pwa.js`), never on deploy previews or localhost, so the
   offline behaviour can only be tried after a merge. HTML is network-first; same-origin style/script/worker/image/font and a
   named CDN allowlist are stale-while-revalidate; `artist-tracker`, `/.netlify/functions/*`, non-GET, ranges and any same-origin
-  query string are never cached. `tools/pwa/verify-pwa.mjs` tests all of it in Chromium on localhost.
+  query string (the tab icons' `?v=N` aside) are never cached. `tools/pwa/verify-pwa.mjs` tests all of it in Chromium on localhost.
 - **Safe areas are additive** (`calc(18px + env(safe-area-inset-top))`), so a desktop browser, where the insets are 0, resolves to the old
   value; a new fixed panel or bar needs the same. `tools/pwa/shoot.mjs` photographs it with the clock/home-indicator bands drawn on.
 - Colours and type are DESIGN.md's (ground `#060707`, Fraunces + IBM Plex Mono); Playfair Display and Space Mono are retired there.

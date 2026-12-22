@@ -25,7 +25,8 @@
                         through and not stored. Capped at CDN_MAX entries.
    WHAT IS NEVER CACHED (and never intercepted: the request goes straight to the network)
      /api/* (the flower gallery: Cloudflare Pages Function, or the Netlify function on previews),
-     /.netlify/functions/*, any non-GET, any same-origin URL with a query string other than ?source=homescreen,
+     /.netlify/functions/*, any non-GET, any same-origin URL with a query string other than ?source=homescreen
+     and the tab icons' ?v=N,
      artist-tracker (private; always hits the network), range requests (audio / video), and every host not named
      above — map tiles included.
 
@@ -34,7 +35,7 @@
                         at most every CHECK_EVERY_MS unless { force: true })
      download-full   -> progress events { type: 'progress', done, total, bytes }, then a status
      clear-offline   -> deletes the full copy, then a status */
-const CACHE_VERSION = 'v6';
+const CACHE_VERSION = 'v8';
 const PAGES = `em-pages-${CACHE_VERSION}`;
 const ASSETS = `em-assets-${CACHE_VERSION}`;
 const CDN = `em-cdn-${CACHE_VERSION}`;
@@ -47,7 +48,7 @@ const OFFLINE_KEY = '/offline';
 /* If the manifest cannot be read at install, this is the least that makes /offline look like itself. */
 const FALLBACK_CORE = ['/offline', '/tokens.css', '/assets/fonts/hand/hand-fonts.css',
   '/assets/fonts/hand/fraunces-latin-opsz-normal.woff2', '/assets/fonts/hand/ibm-plex-mono-latin-400-normal.woff2',
-  '/assets/fonts/hand/ibm-plex-mono-latin-500-normal.woff2', '/favicon.svg', '/favicon.ico', '/apple-touch-icon.png', '/icon-192.png'];
+  '/assets/fonts/hand/ibm-plex-mono-latin-500-normal.woff2', '/favicon.svg?v=3', '/favicon.ico?v=3', '/apple-touch-icon.png', '/icon-192.png'];
 
 const PAGES_MAX = 80, ASSETS_MAX = 300, CDN_MAX = 40;
 const CDN_ITEM_MAX_BYTES = 4 * 1024 * 1024;
@@ -57,6 +58,7 @@ const PARALLEL = 6;
 const FONT_SUBSETS = ['latin', 'latin-ext'];
 const CDN_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.net', 'unpkg.com', 'cdnjs.cloudflare.com'];
 const NEVER_SAME_ORIGIN = [/^\/api\//, /^\/\.netlify\/functions\//, /^\/artist-tracker(\.html)?\/?$/];
+const TAB_ICON = /^\/favicon\.(svg|ico)\?v=\d+$/;       // the one versioned URL the pages use (ICON_V in tools/pwa/apply-head.mjs)
 const ASSET_DESTINATIONS = ['style', 'script', 'worker', 'image', 'font', 'manifest'];
 
 /* ---------- request judging ---------- */
@@ -67,7 +69,7 @@ function classify(req) {
   if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
   if (url.origin !== self.location.origin) return CDN_HOSTS.includes(url.hostname) ? 'cdn' : null;
   if (NEVER_SAME_ORIGIN.some(re => re.test(url.pathname))) return null;
-  if (url.search && url.search !== '?source=homescreen') return null;
+  if (url.search && url.search !== '?source=homescreen' && !TAB_ICON.test(url.pathname + url.search)) return null;
   if (req.mode === 'navigate') return 'page';
   if (ASSET_DESTINATIONS.includes(req.destination)) return 'asset';
   return req.destination === '' ? 'data' : null;                     // fetch()ed data; media and the rest: network only
