@@ -1924,8 +1924,10 @@ function partThirtyFive(D, C) {
   const sp = { id: 's', promptId: 'lower-61', set: 'lower', text: 'a', createdAt: 1, strokes: [], ...old(951, 279) };
   sp.surface.xh = 24; sp.surface.baselines = [60];
   const doc = C.specimenExport([sp, { ...sp, id: 't', scale: b, config: { screen: 'inner' } }], { pxPerMm: 6.03, calibrated: true, xHeightMm: 4, inkWidthMm: 0.5, calibrations: outer, screenKey: '466x678@3' }, new Date(0));
+  // a missing record is a red check, never a crash
+  const [s0, s1] = doc.specimens.map((x) => x.scale || {});
   check('S35 the specimen export carries it on every specimen (worked out for an old one), with the layout it was written in and every screen measured',
-    doc.specimens[0].scale.source === 'borrowed' && doc.specimens[0].scale.inferred === true && doc.specimens[1].scale.source === 'borrowed' && !doc.specimens[1].scale.inferred && doc.specimens[1].config.screen === 'inner' && doc.calibration.screens['466x678@3'].pxPerMm === 6.03, JSON.stringify(doc.specimens.map((x) => x.scale)));
+    s0.source === 'borrowed' && s0.inferred === true && s1.source === 'borrowed' && !s1.inferred && doc.specimens[1].config.screen === 'inner' && doc.calibration.screens['466x678@3'].pxPerMm === 6.03, JSON.stringify(doc.specimens.map((x) => x.scale)));
 }
 
 /* S26: the two modes and the writing panel (hand-device.js). */
@@ -3311,16 +3313,18 @@ async function partTwo(overrides = {}, only = null) {
       const rows = (H, X) => { const pitch = 3.6 * X; let n = 0; for (let b = 2.7 * X; b + 1.25 * X <= H; b += pitch) n++; return n; };
       check('P30 the x-height is 4 mm × 5.2 px/mm exactly, and the panel is reported against its target (width in mm, rows at 4 mm)',
         Math.abs(xh.xh - 20.8) < 1e-9 && Math.abs(xh.panel.widthMm - xh.w / 5.2) < 1e-9 && xh.panel.rows === rows(xh.h, 20.8), JSON.stringify(xh));
-      // a denser screen (8 px/mm): 111 mm wide, 2 rows at 4 mm — short of the target
+      // a denser screen, its scale worked out from the canvas so that TWO rows fit (the height is 10 x-heights;
+      // three need 11.15): a fixed figure stopped being short when the canvas grew, and shrinking lines went unseen
+      const dense = xh.h / 40;
       const setPpm = (v) => page.evaluate(([k, v2]) => { __hand.setSettings({ calibrations: { ...__hand.settings().calibrations, [k]: { pxPerMm: v2, at: 2, screen: {} } } }); window.dispatchEvent(new Event('resize')); }, [k1, v]);
       // on an empty surface: strokes keep the scale they were written at
       await page.evaluate(() => { location.hash = '#/drill/L1/i'; });
       await page.waitForFunction(() => __hand.surface.strokes.length === 0, null, { timeout: 4000 }).catch(() => {});
-      await setPpm(8);
+      await setPpm(dense);
       await settle();
       const small = await page.evaluate(() => ({ xh: __hand.surface.xh, note: document.getElementById('inputNote').textContent, hidden: document.getElementById('inputNote').hidden, rows: __hand.surface.baselines.length }));
-      check('P30 a panel short of its target is said with its numbers, and the lines are NOT shrunk (4 mm × 8 px/mm stays 32 px, the rows counted from the ruling)',
-        Math.abs(small.xh - 32) < 1e-9 && !small.hidden && /panel 111 × \d+ mm: \d+ rows? at 4 mm \(target ~135 mm, ~3 rows — the lines are not shrunk to fit\)/.test(small.note) && small.rows === rows(xh.h, 32), JSON.stringify(small));
+      check('P30 a panel short of its target is said with its numbers, and the lines are NOT shrunk (4 mm at the denser scale exactly; two rows, not three squeezed)',
+        Math.abs(small.xh - xh.h / 10) < 1e-9 && !small.hidden && small.note.includes(`panel ${Math.round(xh.w / dense)} × `) && /mm: 2 rows at 4 mm \(target ~135 mm, ~3 rows — the lines are not shrunk to fit\)/.test(small.note) && small.rows === 2, JSON.stringify({ dense, ...small }));
       await setPpm(5.2);
       await page.evaluate(() => { location.hash = '#/drill/L1/l'; });
       await page.waitForFunction(() => __hand.surface.strokes.length > 0, null, { timeout: 4000 }).catch(() => {});
