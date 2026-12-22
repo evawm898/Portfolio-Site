@@ -17,19 +17,19 @@
      When a pair cannot be satisfied by moving its points a little, they are tied to move as one, with whatever they push
      into next (rigid impact zones, Provot 1997). Two parts that move together do not meet. In the end that always works.
 
-   WHICH PAIRS. Each point is expected to keep going the way it is going, give or take `pad`. Two parts that stay apart along
-   some direction even so cannot meet. So the list of pairs is kept, and looked for again only when some point has strayed
-   further than that. The expected paths are told apart from the drift of the cloth as a whole, so that a sheet falling flat
-   does not sweep into itself. Nine directions are tried: x, y and z, which sort things into cells, and the six diagonals
-   between them. Without those half the list is neighbours in the weave, lying slantwise in each other's boxes. */
+   WHICH PAIRS (search.js). Each point is expected to keep going the way it is going, give or take `pad`. The list holds
+   every pair that could come within `gap` if so. It is kept, and made again only when some point has strayed further than
+   that. The drift of the cloth as a whole is left out of the paths, so that a sheet falling flat does not sweep into itself. */
+
+import { Search } from './search.js';
 
 export const SELF = { gap: 2e-3,            // m: layers begin to push at this distance
   least: 5e-4,                              // m: and the guard keeps them this far apart, or at half of what they had
   rise: 5e-4,                               // m: a squeezed pair opens at most this much in one substep, so nothing springs
   push: 8e5,                                // N/m per m²: how hard a layer is to squeeze, as cloth on a thickness gauge
   give: 5e-6,                               // m of slip in one substep before friction between layers is fully developed
-  pad: 0.2, ahead: 2 };                     // how far a point may stray from its expected path, as a share of a mesh edge, and how many substeps ahead that path goes
-const MOST_CELLS = 1 << 18, { max, min, sqrt, floor, ceil } = Math;
+  pad: 1e-3, ahead: 2 };                    // m a point may stray from its expected path, and how many substeps ahead that path goes
+const { max, min, sqrt } = Math;
 
 /* The last pair measured, in G: [0] how far apart, [1–3] the direction from the second part to the first, [4–7] each point's
    share in the two nearest points (first part positive, second negative; they add up to nothing). An array, because numbers
@@ -58,16 +58,10 @@ function edgeEdge(x, p, q, a, b) {
 }
 
 export class SelfContact {
-  constructor(cloth, { gap = SELF.gap } = {}) {
-    const { n, point, faces, tA, S = [] } = cloth; this.c = cloth; this.gap = gap;
-    this.tri = Uint32Array.from(faces, (v) => point[v]); this.nt = faces.length / 3; const seen = new Set(), edge = [], { tri } = this;
-    for (let t = 0; t < tri.length; t += 3) for (let k = 0; k < 3; k++) { const a = tri[t + k], b = tri[t + (k + 1) % 3], key = min(a, b) * n + max(a, b); if (!seen.has(key)) { seen.add(key); edge.push(a, b); } }
-    this.edge = Uint32Array.from(edge); this.ne = edge.length / 2;
-    this.tied = null; if (S.length) { this.tied = new Set(); for (const { v: [p, ...on] } of S) for (const q of on) { this.tied.add(p * n + q); this.tied.add(q * n + p); } }      // the two edges of an eased seam lie on each other: never a pair
-    let area = 0; for (const a of tA) area += a; this.k = (SELF.push * area) / n; let long = 0; for (let e = 0; e < this.ne; e++) { const a = 3 * edge[2 * e], b = 3 * edge[2 * e + 1]; long += Math.hypot(...[0, 1, 2].map((d) => cloth.x0[a + d] - cloth.x0[b + d])) / this.ne; }
-    this.pad = min(3e-3, max(1e-3, SELF.pad * long)); this.size = 1.3 * long + gap + 2 * this.pad;
-    const ranges = (count) => ({ count, box: new Int32Array(6 * count), slant: new Int32Array(12 * count), at: new Int32Array(6 * count) }); this.P = ranges(n); this.T = ranges(this.nt); this.E = ranges(this.ne);
-    this.from = new Float64Array(3 * n); this.way = new Float64Array(3 * n); this.drift = new Float64Array(3); this.was = new Float64Array(3 * n); this.zone = new Int32Array(n); this.first = new Int32Array(1); this.item = new Int32Array(8 * this.ne); this.packed = new Int32Array(6 * this.item.length);
+  constructor(cloth, { gap = SELF.gap, pad = SELF.pad, ahead = SELF.ahead } = {}) {
+    const { n, tA } = cloth; this.c = cloth; this.gap = gap; this.pad = pad; this.ahead = ahead; this.search = new Search(cloth);
+    let area = 0; for (const a of tA) area += a; this.k = (SELF.push * area) / n;
+    this.from = new Float64Array(3 * n); this.way = new Float64Array(3 * n); this.drift = new Float64Array(3); this.was = new Float64Array(3 * n); this.zone = new Int32Array(n);
     this.C = table(4096, { id: [Uint32Array, 4], front: [Uint8Array, 1], nrm: [Float64Array, 3], d: [Float64Array, 1] });                         // every pair that could meet while the points keep to their paths
     this.F = table(2048, { id: [Uint32Array, 4], nrm: [Float64Array, 3], d: [Float64Array, 1], share: [Float64Array, 4], k: [Float64Array, 1], t: [Float64Array, 1], mu: [Float64Array, 1], want: [Float64Array, 1], on: [Uint8Array, 1] });      // those near enough to push
     this.R = table(2048, { pair: [Uint32Array, 1] });                 // those the step as it stands brings too near
@@ -75,64 +69,16 @@ export class SelfContact {
   }
   reset() { this.C.n = this.F.n = this.R.n = 0; this.age = -1; this.stats = { pairs: 0, near: 0, pushing: 0, finds: 0, tied: 0 }; }      // age: substeps since the list was made, −1 for none
 
-  /* ---------- which pairs could meet? ----------
-     A point's range along a direction: its path, and pad + gap / 2 either side. A triangle's or an edge's: from the least of
-     its points to the greatest. In whole micrometres, so that a pair of ranges can be compared without a branch (`miss`). */
+  /* ---------- which pairs could meet? ---------- */
   find(x, dx) {
-    const { c: { n }, tri, edge, nt, ne, P, T, E, from, way, drift } = this, wide = 1e6 * (this.pad + this.gap / 2), N = 3 * n; drift.fill(0);
-    for (let a = 0; a < N; a++) drift[a % 3] += dx[a] / n; let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
-    for (let a = 0; a < N; a += 3) {
-      const p = x[a], q = x[a + 1], r = x[a + 2], u = way[a] = dx[a] - drift[0], v = way[a + 1] = dx[a + 1] - drift[1], w = way[a + 2] = dx[a + 2] - drift[2], e = p + SELF.ahead * u, f = q + SELF.ahead * v, g = r + SELF.ahead * w; from[a] = p; from[a + 1] = q; from[a + 2] = r;
-      x0 = min(x0, p, e); y0 = min(y0, q, f); z0 = min(z0, r, g); x1 = max(x1, p, e); y1 = max(y1, q, f); z1 = max(z1, r, g);
-    }
-    const rim = 2 * wide * 1e-6; x0 -= rim; y0 -= rim; z0 -= rim; x1 += rim; y1 += rim; z1 += rim;
-    let size = this.size, nx, ny, nz; for (;;) { nx = floor((x1 - x0) / size) + 1; ny = floor((y1 - y0) / size) + 1; nz = floor((z1 - z0) / size) + 1; if (nx * ny * nz <= MOST_CELLS) break; size *= 1.25; }
-    const cells = nx * ny * nz, s = 1e-6 / size, ahead = SELF.ahead * 1e6; if (this.first.length < cells + 1) this.first = new Int32Array(ceil(1.5 * cells) + 1);
-    for (let i = 0, a = 0; i < n; i++, a += 3) {
-      const p = 1e6 * (from[a] - x0), q = 1e6 * (from[a + 1] - y0), r = 1e6 * (from[a + 2] - z0), e = p + ahead * way[a], f = q + ahead * way[a + 1], g = r + ahead * way[a + 2], b = 6 * i, d = 12 * i;
-      range(P.box, b, 3, p, e, wide); range(P.box, b + 1, 3, q, f, wide); range(P.box, b + 2, 3, r, g, wide); const w = wide * Math.SQRT2;
-      range(P.slant, d, 6, p + q, e + f, w); range(P.slant, d + 1, 6, p - q, e - f, w); range(P.slant, d + 2, 6, p + r, e + g, w); range(P.slant, d + 3, 6, p - r, e - g, w); range(P.slant, d + 4, 6, q + r, f + g, w); range(P.slant, d + 5, 6, q - r, f - g, w);
-    }
-    for (let e = 0; e < ne; e++) { const a = edge[2 * e], b = edge[2 * e + 1]; span(E.box, P.box, 3, e, a, b, b); span(E.slant, P.slant, 6, e, a, b, b); }
-    for (let t = 0; t < nt; t++) { const a = tri[3 * t], b = tri[3 * t + 1], c = tri[3 * t + 2]; span(T.box, P.box, 3, t, a, b, c); span(T.slant, P.slant, 6, t, a, b, c); }
-    for (const { box, at } of [P, T, E]) for (let o = 0; o < at.length; o++) at[o] = box[o] * s;
-    this.C.n = 0; this.sort(P, nx, ny, cells); this.pointsInTriangles(nx, ny); this.sort(E, nx, ny, cells); this.edgesOnEdges(nx, ny, nz); this.age = 0; this.stats.finds++; this.stats.pairs = this.C.n;
-  }
-  pointsInTriangles(nx, ny) {
-    const { tri, nt, T: { box, at, slant }, first, item, packed, tied } = this, low = this.P.at, other = this.P.slant;
-    for (let t = 0, o = 0; t < nt; t++, o += 6) {
-      const a = tri[3 * t], b = tri[3 * t + 1], c = tri[3 * t + 2], x0 = box[o], y0 = box[o + 1], z0 = box[o + 2], x1 = box[o + 3], y1 = box[o + 4], z1 = box[o + 5], i0 = at[o], j0 = at[o + 1], k0 = at[o + 2], i1 = at[o + 3], j1 = at[o + 4], k1 = at[o + 5];
-      for (let k = k0; k <= k1; k++) for (let j = j0; j <= j1; j++) for (let i = i0, q = i0 + nx * (j + ny * k); i <= i1; i++, q++) for (let r = first[q], end = first[q + 1], g = 6 * r; r < end; r++, g += 6) {
-        if (((x1 - packed[g]) | (packed[g + 3] - x0) | (y1 - packed[g + 1]) | (packed[g + 4] - y0) | (z1 - packed[g + 2]) | (packed[g + 5] - z0)) < 0) continue;
-        const p = item[r], u = 6 * p; if (p === a || p === b || p === c || (i > i0 && i > low[u]) || (j > j0 && j > low[u + 1]) || (k > k0 && k > low[u + 2]) || miss(slant, 12 * t, other, 12 * p) || (tied !== null && (this.tie(p, a) || this.tie(p, b) || this.tie(p, c)))) continue;
-        this.keep(1, p, a, b, c);
-      }
-    }
-  }
-  edgesOnEdges(nx, ny, nz) {
-    const { edge, first, item, packed, tied, E: { at: low, slant } } = this;
-    for (let k = 0, q = 0; k < nz; k++) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++, q++) for (let r = first[q], end = first[q + 1]; r < end - 1; r++) {
-      const g = 6 * r, x0 = packed[g], y0 = packed[g + 1], z0 = packed[g + 2], x1 = packed[g + 3], y1 = packed[g + 4], z1 = packed[g + 5], e = item[r], o = 6 * e, p = edge[2 * e], v = edge[2 * e + 1], i0 = low[o], j0 = low[o + 1], k0 = low[o + 2];
-      for (let m = r + 1, u = g + 6; m < end; m++, u += 6) {
-        if (((x1 - packed[u]) | (packed[u + 3] - x0) | (y1 - packed[u + 1]) | (packed[u + 4] - y0) | (z1 - packed[u + 2]) | (packed[u + 5] - z0)) < 0) continue;
-        const f = item[m], a = edge[2 * f], b = edge[2 * f + 1], h = 6 * f; if (a === p || a === v || b === p || b === v || (i > i0 && i > low[h]) || (j > j0 && j > low[h + 1]) || (k > k0 && k > low[h + 2]) || miss(slant, 12 * e, slant, 12 * f) || (tied !== null && (this.tie(p, a) || this.tie(p, b) || this.tie(v, a) || this.tie(v, b)))) continue;
-        this.keep(2, p, v, a, b);
-      }
-    }
+    const { from, way, drift } = this, N = from.length; drift.fill(0); for (let a = 0; a < N; a += 3) { drift[0] += dx[a]; drift[1] += dx[a + 1]; drift[2] += dx[a + 2]; } for (let d = 0; d < 3; d++) drift[d] *= 3 / N;
+    for (let a = 0; a < N; a++) { from[a] = x[a]; way[a] = dx[a] - drift[a % 3]; }
+    this.C.n = 0; this.search.find(x, way, this, this); this.age = 0; this.stats.finds++; this.stats.pairs = this.C.n;
   }
   keep(front, a, b, c, d) { const { C } = this; if (C.n === C.size) grow(C); const q = C.n++, o = 4 * q; C.front[q] = front; C.id[o] = a; C.id[o + 1] = b; C.id[o + 2] = c; C.id[o + 3] = d; }
-  tie(a, b) { return this.tied.has(a * this.c.n + b); }
-  /* counting sort: item[first[q] … first[q + 1]) are the things whose box touches cell q, and packed has their boxes in the
-     same order, so that a cell is read straight through */
-  sort({ count, box, at }, nx, ny, cells) {
-    const { first } = this; first.fill(0, 0, cells + 1);
-    for (let q = 0, o = 0; q < count; q++, o += 6) for (let k = at[o + 2]; k <= at[o + 5]; k++) for (let j = at[o + 1]; j <= at[o + 4]; j++) for (let i = at[o], c = i + nx * (j + ny * k); i <= at[o + 3]; i++, c++) first[c]++;
-    let sum = 0; for (let q = 0; q <= cells; q++) { sum += first[q]; first[q] = sum; } if (this.item.length < sum) { this.item = new Int32Array(ceil(1.5 * sum)); this.packed = new Int32Array(6 * this.item.length); } const { item, packed } = this;
-    for (let q = count - 1, o = 6 * q; q >= 0; q--, o -= 6) for (let k = at[o + 2]; k <= at[o + 5]; k++) for (let j = at[o + 1]; j <= at[o + 4]; j++) for (let i = at[o], c = i + nx * (j + ny * k); i <= at[o + 3]; i++, c++) { const r = --first[c], g = 6 * r; item[r] = q; packed[g] = box[o]; packed[g + 1] = box[o + 1]; packed[g + 2] = box[o + 2]; packed[g + 3] = box[o + 3]; packed[g + 4] = box[o + 4]; packed[g + 5] = box[o + 5]; }
-  }
   /* does every point end this substep where the list of pairs still covers it? */
   onPath(x, dx) {
-    if (this.age < 0) return false; const { from, way, drift, age, pad } = this, N = from.length, far = pad * pad, k = min(age + 1, SELF.ahead), ux = (age + 1) * drift[0], uy = (age + 1) * drift[1], uz = (age + 1) * drift[2];
+    if (this.age < 0) return false; const { from, way, drift, age, pad, ahead } = this, N = from.length, far = pad * pad, k = min(age + 1, ahead), ux = (age + 1) * drift[0], uy = (age + 1) * drift[1], uz = (age + 1) * drift[2];
     for (let a = 0; a < N; a += 3) { const p = x[a] + dx[a] - from[a] - k * way[a] - ux, q = x[a + 1] + dx[a + 1] - from[a + 1] - k * way[a + 1] - uy, r = x[a + 2] + dx[a + 2] - from[a + 2] - k * way[a + 2] - uz; if (p * p + q * q + r * r > far) return false; }
     return true;
   }
@@ -246,11 +192,5 @@ function apart(x, dx, front, i, j, k, l, nx, ny, nz) {
   const a = nx * (x[i] + dx[i]) + ny * (x[i + 1] + dx[i + 1]) + nz * (x[i + 2] + dx[i + 2]), b = nx * (x[j] + dx[j]) + ny * (x[j + 1] + dx[j + 1]) + nz * (x[j + 2] + dx[j + 2]), c = nx * (x[k] + dx[k]) + ny * (x[k + 1] + dx[k + 1]) + nz * (x[k + 2] + dx[k + 2]), d = nx * (x[l] + dx[l]) + ny * (x[l + 1] + dx[l + 1]) + nz * (x[l + 2] + dx[l + 2]);
   return front === 1 ? a - max(b, c, d) : min(a, b) - max(c, d);
 }
-/* ranges: `many` lows, then as many highs, rounded outward */
-function range(v, o, many, a, b, wide) { v[o] = floor((a < b ? a : b) - wide); v[o + many] = ceil((a > b ? a : b) + wide); }
-function span(v, p, many, q, a, b, c) { const o = 2 * many * q, i = 2 * many * a, j = 2 * many * b, k = 2 * many * c; for (let d = 0; d < many; d++) { const l = p[i + d], m = p[j + d], n = p[k + d], h = d + many, r = p[i + h], s = p[j + h], t = p[k + h]; v[o + d] = l < m ? (l < n ? l : n) : m < n ? m : n; v[o + h] = r > s ? (r > t ? r : t) : s > t ? s : t; } }
-/* Do two things miss each other along any of the six diagonals? One of twelve differences is then negative, and `|` keeps the
-   sign of them all. Asking one after the other takes three times as long: the processor cannot guess where the answer comes. */
-function miss(v, o, w, u) { return ((v[o + 6] - w[u]) | (w[u + 6] - v[o]) | (v[o + 7] - w[u + 1]) | (w[u + 7] - v[o + 1]) | (v[o + 8] - w[u + 2]) | (w[u + 8] - v[o + 2]) | (v[o + 9] - w[u + 3]) | (w[u + 9] - v[o + 3]) | (v[o + 10] - w[u + 4]) | (w[u + 10] - v[o + 4]) | (v[o + 11] - w[u + 5]) | (w[u + 11] - v[o + 5])) < 0; }
 function table(size, columns) { const t = { n: 0, size, columns }; for (const [name, [Kind, wide]] of Object.entries(columns)) t[name] = new Kind(wide * size); return t; }
 function grow(t) { t.size *= 2; for (const [name, [Kind, wide]] of Object.entries(t.columns)) { const v = new Kind(wide * t.size); v.set(t[name]); t[name] = v; } }
