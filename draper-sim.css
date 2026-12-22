@@ -63,4 +63,4 @@
   .dr__panel { grid-area: auto; border-left: 0; padding: 0 1.25rem 3rem; }
 }
 /* a phone on its side, or folded open: little height, so less furniture round the picture */
-@media (max-height: 700px) and (min-width: 761px) { .dr { grid-template-columns: minmax(0, 1fr) minmax(0, 21rem); } .dr__panel { padding-left: 1.1rem; } }
+@media (max-height: 700px) and (min-width: 761px) { .dr { grid-template-columns: minmax(0, 1fr) minmax(0, 21rem); } .dr__head, .dr__panel { padding-left: 1.1rem; } }

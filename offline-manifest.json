@@ -1,6 +1,6 @@
 {
   "generated": "tools/pwa/build-offline-manifest.mjs — do not edit by hand",
-  "version": "0870af0ca312",
+  "version": "d050ee2d8c9e",
   "core": { "bytes": 652785, "entries": [
     {"url":"/","hash":"406fd1be9641ccc1","bytes":5739,"type":"page","title":"Eva Maskalenko — Wearable Tech & Materials Design","file":"index.html"},
     {"url":"/about","hash":"a8174fbb42e3e5e8","bytes":3506,"type":"page","title":"About — Eva Maskalenko","file":"about.html"},
@@ -27,7 +27,7 @@
     {"url":"/tokens.css","hash":"737ba98458f630c9","bytes":2994,"type":"asset"},
     {"url":"https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap","hash":"cb6ea267222ef264","bytes":425866,"type":"fontcss"}
   ] },
-  "full": { "bytes": 34604655, "entries": [
+  "full": { "bytes": 34766415, "entries": [
     {"url":"/bloom","hash":"1fa23ede89dbaa3e","bytes":8671,"type":"page","title":"Parametric Bloom — Eva Maskalenko","file":"bloom.html"},
     {"url":"/bloom-texture-lab","hash":"64d8fa3f81b8a12d","bytes":7517,"type":"page","title":"Bloom Texture Lab","file":"bloom-texture-lab.html"},
     {"url":"/bug","hash":"40bbd8b2347c2a1c","bytes":20298,"type":"page","title":"Parametric Bug — Eva Maskalenko","file":"bug.html"},
@@ -39,6 +39,7 @@
     {"url":"/conductive-trace-resistance","hash":"1dab6fa65bfc2e08","bytes":13568,"type":"page","title":"Conductive Trace Resistance — Field Notes — Eva Maskalenko","file":"conductive-trace-resistance.html"},
     {"url":"/defining-durability","hash":"590a83986934b155","bytes":36462,"type":"page","title":"Defining Durability — Field Notes — Eva Maskalenko","file":"defining-durability.html"},
     {"url":"/draper","hash":"0092a2552fd68202","bytes":2018,"type":"page","title":"Draper — Eva Maskalenko","file":"draper.html"},
+    {"url":"/draper-sim","hash":"1f3aa2d4b129aaa5","bytes":8466,"type":"page","title":"Draper cloth engine — Workshop — Eva Maskalenko","file":"draper-sim.html"},
     {"url":"/dress","hash":"670221e249443c8f","bytes":18744,"type":"page","title":"E-Ink Dress Shell — Eva Maskalenko","file":"dress.html"},
     {"url":"/dyeing","hash":"4c23afeccd96bd70","bytes":24848,"type":"page","title":"/dyeing","file":"dyeing.html"},
     {"url":"/early-fashion","hash":"ac547ea115cd8de3","bytes":6650,"type":"page","title":"Early fashion work — Eva Maskalenko","file":"early-fashion.html"},
@@ -178,6 +179,8 @@
     {"url":"/conductive-trace-resistance.css","hash":"f155d6acd3de5d7c","bytes":10445,"type":"asset"},
     {"url":"/conductive-trace-resistance.js","hash":"d4accdef45574f9e","bytes":33858,"type":"asset"},
     {"url":"/defining-durability.js","hash":"fd14a21f3e557006","bytes":67668,"type":"asset"},
+    {"url":"/draper-sim.css","hash":"44924155ea4b0f5a","bytes":6188,"type":"asset"},
+    {"url":"/draper-sim.js","hash":"3ef8c969c46cf3b1","bytes":15887,"type":"asset"},
     {"url":"/draper.css","hash":"e9171bdd5031e760","bytes":7348,"type":"asset"},
     {"url":"/draper.js","hash":"d6c0d13337709e18","bytes":33316,"type":"asset"},
     {"url":"/draper/examples/bodice.json","hash":"f60cabd8f00e74ee","bytes":4532,"type":"asset"},
@@ -188,6 +191,19 @@
     {"url":"/draper/order.js","hash":"7ff6af39086b02ca","bytes":9106,"type":"asset"},
     {"url":"/draper/print.js","hash":"2852751908a611f3","bytes":14203,"type":"asset"},
     {"url":"/draper/seamly.js","hash":"0e491e7953d60c4c","bytes":31259,"type":"asset"},
+    {"url":"/draper/sim/bench.js","hash":"800c55ff417ca86c","bytes":3276,"type":"asset"},
+    {"url":"/draper/sim/calibrate.js","hash":"c213f7cbba3ef1db","bytes":7607,"type":"asset"},
+    {"url":"/draper/sim/calibrated.js","hash":"ab75450101c10f06","bytes":3725,"type":"asset"},
+    {"url":"/draper/sim/card.js","hash":"043c6a13ac3bf852","bytes":5275,"type":"asset"},
+    {"url":"/draper/sim/collider.js","hash":"b9417b7679e33fa4","bytes":9418,"type":"asset"},
+    {"url":"/draper/sim/cpu.js","hash":"1a0bbaa25481b156","bytes":24665,"type":"asset"},
+    {"url":"/draper/sim/gpu.js","hash":"5183444203aef40d","bytes":27651,"type":"asset"},
+    {"url":"/draper/sim/mesh.js","hash":"9336770dc4f8d798","bytes":11126,"type":"asset"},
+    {"url":"/draper/sim/model.js","hash":"867102dcad39e99e","bytes":16299,"type":"asset"},
+    {"url":"/draper/sim/scenes.js","hash":"a827ddfc2ff4b126","bytes":5143,"type":"asset"},
+    {"url":"/draper/sim/tests.js","hash":"97efbb75b20c7d94","bytes":8841,"type":"asset"},
+    {"url":"/draper/sim/view.js","hash":"7732239c7f878238","bytes":7386,"type":"asset"},
+    {"url":"/draper/sim/worker.js","hash":"c25aafd4b231b654","bytes":807,"type":"asset"},
     {"url":"/draper/view.js","hash":"2c9accf392908684","bytes":15676,"type":"asset"},
     {"url":"/draper/walk.js","hash":"0a99639e75dfab48","bytes":4156,"type":"asset"},
     {"url":"/draper/xml.js","hash":"f571dd5d1957f490","bytes":2204,"type":"asset"},

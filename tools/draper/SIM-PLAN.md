@@ -226,7 +226,7 @@ own and shares nothing with it yet. To drape its patterns, something has to turn
 | `tools/draper/verify-sim.mjs` | the bars; `--negative-control` breaks the solver 17 ways and wants each one noticed |
 | `tools/draper/verify-sim-page.mjs` | the page in Chromium, WebGPU included; `--negative-control` breaks it 5 ways |
 
-None of it runs in CI.
+`verify-sim.mjs` runs in CI (`draper-sim-gate.yml`). The page check wants a browser with WebGPU and is run by hand.
 
 Sources: [drape coefficient](https://eprints.whiterose.ac.uk/id/eprint/82935/1/Fabric),
 [ISO 9073-9](https://www.iso.org/standard/41375.html), [ASTM D3107](https://store.astm.org/d3107-26.html),
