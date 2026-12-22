@@ -21,7 +21,7 @@ export async function gpuDevice() {
   if (typeof navigator === 'undefined' || !navigator.gpu) throw new Error('this browser has no WebGPU');
   const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' }); if (!adapter) throw new Error('WebGPU is there but gave no adapter');
   const device = await adapter.requestDevice(), info = adapter.info || {};
-  shared = { device, name: [info.vendor, info.architecture, info.device, info.description].filter(Boolean).join(' ') || 'unnamed', software: !!(info.isFallbackAdapter ?? adapter.isFallbackAdapter) };
+  shared = { device, name: [...new Set([info.vendor, info.architecture, info.device, info.description].filter(Boolean))].join(' ') || 'unnamed', software: !!(info.isFallbackAdapter ?? adapter.isFallbackAdapter) };
   device.lost.then(() => { shared = null; });
   return shared;
 }

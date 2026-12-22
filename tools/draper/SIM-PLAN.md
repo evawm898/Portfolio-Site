@@ -5,8 +5,18 @@
 **Goal:** prove that a cloth engine for a personal pattern-and-drape tool can (a) take numbers measured on a real fabric
 and reproduce them, and (b) run at a usable speed on an iPhone Duo in Safari. A spike: feasibility and calibration, not UI.
 
-**Answer so far:** (a) yes, for both invented cards, with one limit on which drape coefficients can be reached. (b) likely,
-but not proven: every speed below was measured on a server, none on a phone.
+**Answer so far:** (a) yes, for both invented cards, with one limit on which drape coefficients can be reached. (b) yes:
+1 m² of cloth runs at 60 fps on the phone at every mesh size tried, down to 10 mm, on WebGPU and on plain JavaScript.
+
+## Privacy: the rule for every session
+
+**Nothing the user enters leaves the device.** Fabric cards, body meshes and measurements are never uploaded, committed or
+deployed. They live in the browser (IndexedDB) and in files the user exports, nowhere else.
+
+- No request may carry them: no analytics, no error reports, no "share" that goes through a server.
+- Never copy a real card, a real measurement or a body mesh into this repository, its docs, a test or a screenshot. Everything
+  in the repository is invented, and says so.
+- The same goes for the pattern core when the two are joined.
 
 ## Backlog and status
 
@@ -16,7 +26,7 @@ but not proven: every speed below was measured on a server, none on a phone.
 | 2 | Fabric card, `docs/fabric-card.md` | done |
 | 3 | Calibration: strip, cantilever and drape-circle tests, auto-tuner, residuals | done, both cards converge |
 | 4 | Mixed demo: knit seamed to woven over a cylinder, strain heat map | done |
-| 5 | Benchmark: vertex count against fps | built and run on a server; **the phone has not been measured** |
+| 5 | Benchmark: vertex count against fps | done, on the phone |
 
 ## Bars, set before anything has run (Dec 22)
 
@@ -56,7 +66,7 @@ These are not to be moved to fit a result. If one is missed, the result says so.
 | C4 | Woven +0.02 points, knit −0.64, over five placements the tuner never saw | met |
 | D1 | Sewn end to end 29 ×, side by side 17 × | met |
 | D2 | Woven 0.16 % and 0.17 % longer than cut | met |
-| B1 | | **not measured** |
+| B1 | 60 fps at 5,206 points (15 mm), and at 11,653 (10 mm), on both solvers | met |
 
 `node tools/draper/verify-sim.mjs` runs all of these again in under a minute.
 
@@ -110,24 +120,34 @@ a small range, and JavaScript moves about as far when given forty iterations ins
 
 1 m² of cloth, half woven, half knit, dropped over a 30 cm cylinder. Two substeps of ten iterations a frame.
 
-**Not a phone:** one core of a 2.1 GHz Xeon, plain JavaScript, solver only.
+**On the phone:** iPhone Duo, Safari 27.2, Low Power Mode off, Dec 22. No self-collision. The page never runs faster than 60
+steps a second, so "could do" is what the solve and the drawing would allow without that cap.
 
-| Mesh edge | Vertices | Node (V8) | JavaScriptCore, Safari's engine | Whole page in WebKitGTK, software drawing |
+| Mesh edge | Points | WebGPU: solve + draw | shown, could do | JavaScript: solve + draw | shown, could do |
+|---|---|---|---|---|---|
+| 30 mm | 1,312 | 6.0 + 1.0 ms | 57, 143 fps | 4.0 + 0.0 ms | 60, 250 fps |
+| 20 mm | 2,927 | 7.5 + 1.0 | 60, 118 | 6.0 + 0.5 | 60, 154 |
+| 15 mm | 5,206 | 8.0 + 2.0 | 62, 100 | 8.0 + 1.0 | 60, 111 |
+| 12 mm | 8,110 | 10.0 + 3.0 | 60, 77 | 11.0 + 1.0 | 60, 83 |
+| **10 mm** | **11,653** | 10.0 + 3.0 | 60, 77 | 13.5 + 1.0 | 60, 69 |
+
+- **WebGPU ran.** Safari gave it an adapter, its answers agreed with JavaScript's to 0.1 %, and it held 60 fps throughout. It did
+  not fall back to JavaScript, and nothing had to be fixed.
+- **It is not faster at these sizes.** Handing work to the GPU costs about 6 ms a frame whatever the cloth, then 0.4 ms per
+  thousand points. JavaScript costs 3 ms, then 0.9. They cross near 6,000 points.
+- **Recommended mesh, without self-collision: 10 mm** for up to 1 m² of cloth. A whole garment has two to four times that. Drawn
+  out along the lines above, 4 m² at 15 mm (about 21,000 points) is 24 ms on JavaScript, around 40 fps, and 20 ms on WebGPU.
+
+**This server, for comparison:** one core of a 2.1 GHz Xeon, plain JavaScript. The phone takes 0.4 to 0.5 times as long as
+JavaScriptCore here from 15 mm down, and 0.3 times as long as Node, so a speed measured here can be turned into one for the phone.
+
+| Mesh edge | Points | Node (V8) | JavaScriptCore, Safari's engine | Whole page in WebKitGTK, software drawing |
 |---|---|---|---|---|
 | 30 mm | 1,312 | 6.4 ms | 4.9 ms | 48 fps |
 | 20 mm | 2,927 | 14.4 ms | 9.9 ms | 35 fps |
-| **15 mm** | **5,206** | **23.7 ms** | **15.8 ms** | **27 fps** |
+| 15 mm | 5,206 | 23.7 ms | 15.8 ms | 27 fps |
 | 12 mm | 8,110 | 34.8 ms | 24.2 ms | 21 fps |
 | 10 mm | 11,653 | 48.0 ms | 34.3 ms | 15 fps |
-
-So the plain-JavaScript fallback alone clears 20 fps at the useful resolution on this machine. WebGPU has only run on a
-software adapter here, which checks its answers and says nothing about its speed.
-
-**Phone:** open `/draper-sim`, press Run benchmark, then Copy report. Results go here.
-
-| Device | Solver | Vertices | fps |
-|---|---|---|---|
-| iPhone Duo | | | not measured |
 
 ## Design, and what changed from the plan
 
@@ -202,8 +222,8 @@ both solvers. The page refuses the GPU at 2 % disagreement. Faults planted on pu
 
 ## Limits
 
-- **The phone has not been measured,** and WebGPU has never run on a real GPU or in Safari. It has run on software adapters
-  in two separate implementations, Chrome's and Firefox's (wgpu, through Deno), and both agree with JavaScript to 0.13 %.
+- **One phone.** WebGPU has run on the iPhone Duo and on two software adapters, Chrome's and Firefox's (wgpu, through Deno).
+  All three agree with JavaScript to 0.13 % or better.
 - **No self-collision.** Cloth passes through itself. Only a static body stops it.
 - **Some drape coefficients are out of reach** for a given bending length. The range is in `docs/fabric-card.md`. Cusick's
   1965 regression ([as quoted here](https://www.sciencedirect.com/topics/engineering/drapemeters), not checked against a
@@ -263,4 +283,5 @@ Sources: [drape coefficient](https://eprints.whiterose.ac.uk/id/eprint/82935/1/F
   too soon; the friction pressure was changed in both solvers.
 - **Dec 22** Moved from `/draper` to `/draper-sim`: the pattern core had taken that page.
 - **Dec 22** Six more fabrics through the tuner: four converge, two ask for a drape this model cannot reach.
-- **Next** Benchmark on the iPhone Duo.
+- **Dec 22** Second round: the phone's benchmark is in, and self-collision, softer drapes, a calibration that holds at any mesh
+  and the privacy rule are next, in that order.
