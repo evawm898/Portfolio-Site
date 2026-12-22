@@ -3363,3 +3363,36 @@ six random bugs).
   solid and said in a note.
 - The gate's older rows keep the solid default they were written for (`solidBase` in verify-bug.mjs).
 - Default wingspan: the ruling left 72 or 105 mm open, so 72 mm stands. Both are gate rows.
+
+## 20. The finish — scallops, antennae, legs, the root, the library's leading edges
+
+Backlog items 4 to 8. One hidden field, `finish`, holds the old shapes: 1 is every one of them as drawn before
+design version 10, by branch, 2 is the finished shape. The default and random bugs are 2; a saved design with no
+`finish` is 1. It is not a control. Gate: the FN family (`tools/verify-bug-finish.mjs`), run with the cutouts.
+
+### 20.1 Scallops, antennae, legs
+
+- **Scallops** run along the trailing margin by arc length, in lobes of equal length, cut square to the margin. A
+  lobe is a parabola, so it turns evenly, and the notch between two is a point of the outline. The depth eases
+  in over the first lobe and out over the last, and stays off a tail. The old law cut toward the span line at
+  the outline's own samples, which gave each lobe three or four chords.
+- **A clubbed antenna** swells smoothly and closes in half an ellipse. The old tip stood a pointed cone on the
+  club; in the SVG it separated into specks. Other antennae end in one curve to the nib. All tubes have 20 sides,
+  so a shaft at the floor is also thinner (the floor is on the inscribed circle).
+- **A leg** is one tube that goes round each joint on an arc of 1.3 tube radii. A joint with no room for the arc
+  (a tucked leg folds right back) keeps a ball of the tube's own radius. The femur swells a little when the leg
+  is out.
+
+### 20.2 The root
+
+A wing with cutouts is triangulated from its edges alone, so the slope where it sinks into the body was drawn by
+long triangles and showed as dents. `buryGrid()` hands the triangulator interior points every 0.6 mm where the
+burial moves the wing. The largest crease on the skin beside the body went from 38 to 18 degrees on the default.
+
+### 20.3 The library's leading edges
+
+`tools/bug-wing-costa.mjs` took a hump and dip off the leading edge of 13 library forewings (#2, #4, #5, #7, #9,
+#17, #26, #41, #44, #47, #51, #52, #53) by removing the control point that made it. The outline from the apex on
+is unchanged; the leading edge moved by at most 2.31 mm on a 41 mm wing. #31, #42 and #60 keep theirs: that
+hollow is the root itself. Saved designs carry their own outlines and do not move. LC in the library gate holds
+every leading edge to 12 degrees of wrong-way bend.

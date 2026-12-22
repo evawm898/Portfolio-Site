@@ -40,7 +40,7 @@ concurrency:
 # §16) adds its three measures to every row and its mutants to the control —
 # split rather than a longer timeout, so each half keeps its own 30 minutes.
 jobs:
-  # the CUTOUTS family (design doc §19): its own rows and its own mutants, in a
+  # the CUTOUTS and FINISH families (design doc §19, §20): its own rows and its own mutants, in a
   # third job rather than on top of the two that are near their limit
   cutouts:
     runs-on: ubuntu-latest
