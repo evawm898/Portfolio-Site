@@ -3,7 +3,10 @@
 The checkpoint for the finishing pass on `/bug` (Eva's brief, Dec 22). Read this first when resuming. The rules are in
 `bug-project-design-doc.md`: §0 and every invariant in §2 bind each item.
 
-**Status: WAITING ON EVA'S RULING** on the cutout direction and on this list. Nothing below has started.
+**Status: RULED (Eva, Dec 22).** Direction 3, HYBRID. The list is approved as written and runs without further stops. Item 1 also
+fixes the prototype's faults (walls under the floor, #9's square rim points, faceted hole edges) and runs the full gate. The
+default print size was left as an unfilled choice between 72 and 105 mm, so the 72 mm default stands; the cutouts are checked at
+both. Moving it is one default, open for Eva.
 
 ## The four cutout directions (built as a prototype, measured)
 
