@@ -42,8 +42,12 @@ function rowViews(K, S, host, { n, k, cut = () => k, el = 58, main, side, fabric
     if (w) {
       const still = !w.turned; if (!upper) { w.lab('f', 'front bed', K.onBed('F', x, -BED + 1, -3), 1, true, '', false); w.lab('b', 'back bed', K.onBed('B', x, -BED + 1, -3), 1, true, '', false); }
       else { w.lab('f', 'front lower', K.onBed('F', x, -13, -3), 1, still, '', false); w.lab('b', 'back lower', K.onBed('B', x, -13, -3), 1, still, '', false); w.lab('o', 'front upper', [x, 12.6, 17], [x, 12.6, 17], still, '', false); w.lab('u', 'back upper', [x, 8.6, -17], [x, 8.6, -17], still, '', false); }
+      // a letter points at the part of its loop nearest to where it hangs that no other yarn covers (the eye is on the right: the larger x is in
+      // front); a loop off the needles that the fabric hides altogether has none
+      const shown = []; if (still) for (const y of d.yarns) y.drawn.forEach((q, i, l) => { const n = l[i + 1], e = x + 2.9; if (Math.abs(q[0] - x) < 2.9) shown.push([q, q]); if (n && (q[0] < e) !== (n[0] < e)) { const f = (e - q[0]) / (n[0] - q[0]); shown.push([q.map((v, k) => v + (n[k] - v) * f), q]); } });
+      const aim = own => { const mine = new Set(own.strand), l = own.filter(q => Math.abs(q[0] - x) < 2.85), room = l.map(q => shown.reduce((d, [r, of]) => r[0] > q[0] + 0.4 && !mine.has(of) ? Math.min(d, Math.hypot(r[1] - q[1], r[2] - q[2])) : d, 9)), i = room.findIndex(d => d > 0.68), most = Math.max(...room); return l[i >= 0 ? i : own.held || most > 0.5 ? room.indexOf(most) : -1]; };
       // (with four beds the letters stand between the two front beds, where nothing moves)
-      Object.keys(tags).forEach((id, i) => { const p = d.loops.get(id)?.find(q => Math.abs(q[0] - x) < 2.7); w.lab('loop ' + id, tags[id], p || [0, 0, 0], upper ? [x, -4 - 3.6 * i, 18] : 'l', !!p && still); });
+      Object.keys(tags).forEach((id, i) => { const p = still && aim(d.loops.get(id) || []); w.lab('loop ' + id, tags[id], p || [0, 0, 0], upper ? [x, -4 - 3.6 * i, 18] : 'l', !!p); });
     }
     for (const q of views) q.render(D.scene); return d;
   } };
@@ -192,7 +196,8 @@ function sweater(root) {
 // ANIMATION 9: weft and warp on the same needles, side by side. While the warp needles make four rows the carrier makes two
 // ------------------------------------------------------------------------------------------------
 function weftWarp(root) {
-  const n = 7, courses = 5, weft = new Cloth({ n, courses, passes: [{ d: 1 }, { d: -1 }] }), warp = new WarpKnit({ n, courses }), two = 2 * PASS(n), cloth = { weft, warp, when: t => ({ t, weft: weft.when(Math.min(two - 1e-6, t / 4 * two)), warp: warp.when(Math.min(4 - 1e-6, t)) }) };
+  // (the carriage is under way at the start: its carrier comes to the first needle when the guides swing in on the other side)
+  const n = 7, courses = 5, weft = new Cloth({ n, courses, passes: [{ d: 1, xa: -1.9 }, { d: -1 }] }), warp = new WarpKnit({ n, courses }), two = weft.length, cloth = { weft, warp, when: t => ({ t, weft: weft.when(Math.min(two - 1e-6, t / 4 * two)), warp: warp.when(Math.min(4 - 1e-6, t)) }) };
   return mountScene(root, {
     name: 'weftwarp', still: 0.2, cloth, data: ['plain', 'warp'], attach: (c, [p, w]) => { weft.knit = p.knit; warp.warp = w; },
     steps: [{ t: [0, 0.2], s: 3 }, { t: [0.2, 0.53], s: 5 }, { t: [0.53, 1], s: 5 }, { t: [1, 4], s: 16 }],

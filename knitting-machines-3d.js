@@ -13,7 +13,7 @@
 // Where there are several yarns, each has its own colour. Every loop to follow also carries a letter.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { P, R, S45, HC, VERGE, BEDS, HEIGHT, RACK0, NEEDLE as N, EYE, onBed as at3, smooth, lift, drop } from './knitting-machines-yarn.js';
+import { P, R, S45, HC, VERGE, BEDS, HEIGHT, RACK0, NEEDLE as N, EYE, onBed as at3, offBed, smooth, lift, drop } from './knitting-machines-yarn.js';
 import { GUIDE } from './knitting-machines-warp.js';
 
 export { THREE };
@@ -177,8 +177,11 @@ export function makeCarrier(scene, colour = PAL.carrier, tall = 7) {
 // ------------------------------------------------------------------------------------------------
 // YARN: a round tube swept along points, each point with its own colour
 // ------------------------------------------------------------------------------------------------
+// yarn: each point has its colour. Where a view cuts a yarn through, its inside shows as one flat tone: a cut end, not a hollow pipe
+const CUT = 0.5; let YARN = null;
+const yarnStuff = () => YARN ||= Object.assign(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0, side: THREE.DoubleSide }), { userData: { cut: CUT }, onBeforeCompile: s => { s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', `if (!gl_FrontFacing) outgoingLight = diffuseColor.rgb * ${CUT.toFixed(2)};\n#include <opaque_fragment>`); } });
 export class Tube {
-  constructor(parent, name, { r = R, sides = 10, mat = null } = {}) { this.r = r; this.sides = sides; this.max = 0; this.mesh = named(name, new THREE.Mesh(new THREE.BufferGeometry(), mat || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0 }))); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.userData.tube = { r, sides }; parent.add(this.mesh); }
+  constructor(parent, name, { r = R, sides = 10, mat = null } = {}) { this.r = r; this.sides = sides; this.max = 0; this.mesh = named(name, new THREE.Mesh(new THREE.BufferGeometry(), mat || yarnStuff())); this.mesh.frustumCulled = false; this.mesh.visible = false; this.mesh.userData.tube = { r, sides }; parent.add(this.mesh); }
   hide() { this.mesh.visible = false; }
   room(n) {
     if (n <= this.max) return; const s = this.sides + 1, m = this.max = Math.ceil(n * 1.25), g = this.mesh.geometry; g.dispose(); const G = this.mesh.geometry = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'color']) { const a = new THREE.BufferAttribute(new Float32Array((m + 4) * s * 3), 3); a.setUsage(THREE.DynamicDrawUsage); G.setAttribute(k, a); }
@@ -198,13 +201,16 @@ export class Tube {
   }
 }
 const mix = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
-// each loop's head: of its yarn the part farthest from the line between its two feet, from its middle outwards
-// (marks: [loop, from, to] in points of the course; from: which point of the course each drawn one came from)
-function heads(marks, from, pts, out, put = p => p) {
+// where each loop hangs: the place where it lies over its needle, or, once it is off (or on its way), the middle of its head, which is
+// what lies farthest from the line between its feet. Then the rest of its yarn, from there outwards (but for its two ends, where its colour
+// runs into its neighbours')
+// (marks: [loop, from, to] in points of the course; from: which point of the course each drawn one came from; over: loop -> its needle)
+function heads(marks, from, pts, out, over) {
   for (const [id, a, b] of marks) {
     const i0 = from.findIndex(q => q >= a); let i1 = i0; if (i0 < 0) continue; while (i1 + 1 < pts.length && from[i1 + 1] <= b) i1++; if (i1 < i0 + 2) continue;
-    const A = pts[i0], w = pts[i1].map((v, i) => v - A[i]), L = Math.hypot(...w) || 1, far = []; for (let i = i0; i <= i1; i++) { const q = pts[i].map((v, k) => v - A[k]); far.push(Math.hypot(q[1] * w[2] - q[2] * w[1], q[2] * w[0] - q[0] * w[2], q[0] * w[1] - q[1] * w[0]) / L); }
-    const most = Math.max(...far), on = far.map((d, i) => i).filter(i => far[i] >= 0.9 * most), mid = on.reduce((m, i) => m + i, 0) / on.length; out.set(id, far.map((d, i) => i).filter(i => far[i] >= 0.6 * most).sort((i, j) => Math.abs(i - mid) - Math.abs(j - mid)).map(i => put(pts[i0 + i])));
+    let mid = -1, top = -1e9; const n = over.get(id); if (n) for (let i = i0; i < i1; i++) if ((pts[i][0] < n.x) !== (pts[i + 1][0] < n.x)) { const [u, out] = offBed(n.bed, pts[i][1], pts[i][2]); if (u - n.u < 1.6 && out > top) { top = out; mid = i; } }       // (not where it goes over the bed's edge beyond a hook that is drawn down)
+    if (mid < 0) { const A = pts[i0], w = pts[i1].map((v, i) => v - A[i]), far = []; for (let i = i0; i <= i1; i++) { const q = pts[i].map((v, k) => v - A[k]); far.push(Math.hypot(q[1] * w[2] - q[2] * w[1], q[2] * w[0] - q[0] * w[2], q[0] * w[1] - q[1] * w[0])); } const most = Math.max(...far), on = far.map((d, i) => i).filter(i => far[i] >= 0.9 * most); mid = i0 + Math.round(on.reduce((m, i) => m + i, 0) / on.length); }
+    const e = Math.min(3, (i1 - i0) >> 3); out.set(id, Object.assign(Array.from({ length: i1 - i0 + 1 - 2 * e }, (_, i) => i0 + e + i).sort((i, j) => Math.abs(i - mid) - Math.abs(j - mid)).map(i => pts[i]), { strand: pts.slice(Math.max(0, i0 - 12), i1 + 13), held: !!n }));          // (strand: with 5 mm more at each end)
   }
 }
 // a loop still being made is part of the stretch on its way to the carrier: the yarn over its own needle, half a pitch to either side
@@ -239,10 +245,11 @@ export class ClothDrawing {
     const { cloth, look } = this, needles = cloth.needles(m), yarns = cloth.yarns(m), rk = cloth.rack(m), e = cloth.eye(m) || (cloth.edged ? cloth.parked(m) : null), old = m.p.yarn ? cloth.courses - 1 : 1e3, gone = 1 - clamp(m.s / m.p.span);
     for (const q of needles) this.byId.get(q.id).set(q); this.back && this.back.move(rk * P);
     // (the oldest row that is drawn goes out while the next one is made)
-    const loops = new Map(), live = new Set(), on = cloth.loops(m); for (const y of yarns) { const t = this.tube('c' + (y.c % 40 + 40) % 40), from = [], pts = smooth(y.pts, 0.42, from), col = this.dye(y, from, m), f = y.age >= old ? gone : 1; live.add(t); heads(coming(cloth, m, y, on), from, pts, loops); t.set(pts, i => f < 1 ? col[i].map(v => v * f) : col[i]); y.drawn = pts; }
+    const loops = new Map(), live = new Set(), on = cloth.loops(m), over = new Map(); for (const q of needles) for (const l of on[q.id] || []) if (!l.from || !over.has(l.id)) over.set(l.id, q);
+    for (const y of yarns) { const t = this.tube('c' + (y.c % 40 + 40) % 40), from = [], pts = smooth(y.pts, 0.42, from), col = this.dye(y, from, m), f = y.age >= old ? gone : 1; live.add(t); heads(coming(cloth, m, y, on), from, pts, loops, over); t.set(pts, i => f < 1 ? col[i].map(v => v * f) : col[i]); y.drawn = pts; }
     for (const t of this.tubes.values()) if (!live.has(t)) t.hide();
     this.carrier.visible = !!e; this.carrier.userData.by = m.p.by; if (e) { this.carrier.position.set(...e); this.feed.set(Array.from({ length: 13 }, (_, i) => [e[0], e[1] + this.supply * i / 12, e[2]]), rgb(look({ id: '', c: m.p.c0 + 1 }, m).c)); } else this.feed.hide();
-    return { needles, yarns, eye: e, loops };          // (loops: the points of each loop's head, from its middle outwards)
+    return { needles, yarns, eye: e, loops };          // (loops: each loop's yarn, from the place where it hangs outwards)
   }
 }
 
@@ -260,12 +267,12 @@ export class RingDrawing {
   }
   tube(name) { let t = this.tubes.get(name); if (!t) this.tubes.set(name, t = new Tube(this.scene, name, { sides: this.sides })); return t; }
   draw(m) {
-    const { ring, look } = this, r = ring.radius, needles = ring.needles(m), yarns = ring.yarns(m), h = ring.n / 2 * P, loops = new Map(), live = new Set();
+    const { ring, look } = this, r = ring.radius, needles = ring.needles(m), yarns = ring.yarns(m), h = ring.n / 2 * P, live = new Set();
     needles.forEach((q, i) => { const n = this.needles[i], w = this.walls[i]; n.ring(r, q); n.body.material = q.k === this.mark ? this.bright : this.steel; n.g.visible = Math.abs(q.x) < h + 1; upright(w.matrix, q.x / r, r, 0); w.matrixWorldNeedsUpdate = true; w.visible = q.x > -h - P && q.x < h; });
-    for (const y of yarns) { const t = this.tube('yarn ' + 'ABCD'[((y.c % 4) + 4) % 4]), from = [], flat = smooth(y.pts, 0.42, from), col = this.dye(y, from, m); live.add(t); heads(y.pts.marks, from, flat, loops, p => ring.bent(p)); const q = flat.map(p => ring.bent(p)); t.set(q, i => col[i]); y.drawn = q; }
+    for (const y of yarns) { const t = this.tube('yarn ' + 'ABCD'[((y.c % 4) + 4) % 4]), from = [], flat = smooth(y.pts, 0.42, from), col = this.dye(y, from, m); live.add(t); const q = flat.map(p => ring.bent(p)); t.set(q, i => col[i]); y.drawn = q; }
     for (const t of this.tubes.values()) if (!live.has(t)) t.hide();
     const e = ring.eye(m), c = rgb(look({ id: '', c: m.p.c0 + 1 }, m).c), pts = []; for (let i = 0; i <= 12; i++) pts.push(ring.bent([e[0], e[1] + this.supply * i / 12, e[2]])); this.feed.set(pts, c);
-    this.turn(m); return { needles, yarns, eye: e, loops };
+    this.turn(m); return { needles, yarns, eye: e };
   }
   // the whole machine, with what does not move
   whole() {
@@ -312,17 +319,16 @@ export class WarpDrawing {
   tube(j) { let t = this.tubes.get(j); if (!t) this.tubes.set(j, t = new Tube(this.scene, 'yarn ' + (j + 2), { sides: this.sides })); return t; }
   colour(j) { const n = this.colours.length; return this.colours[((j % n) + n) % n]; }
   draw(m) {
-    const { knit } = this, needles = knit.needles(m), guides = knit.guides(m), yarns = knit.yarns(m), loops = new Map(), live = new Set(), gone = 1 - clamp(m.s);
+    const { knit } = this, needles = knit.needles(m), guides = knit.guides(m), yarns = knit.yarns(m), live = new Set(), gone = 1 - clamp(m.s);
     needles.forEach((q, k) => this.needles[k].set(q));
     guides.forEach((g, i) => { const o = this.guides[i]; o.matrix.copy(BASIS.F).setPosition(V(...at3('F', g.x, g.u, g.n))); o.matrixWorldNeedsUpdate = true; });
     for (const y of yarns) {
       const from = [], pts = smooth(y.pts, 0.42, from), c = rgb(this.colour(y.j)), n = pts.length, end = y.pts.marks[0][2], top = y.pts.length - 6;
-      heads(y.pts.marks, from, pts, loops);
       // (the oldest row goes out as the new one is made; above its guide the yarn fades into the dark)
       const t = this.tube(y.j); live.add(t); y.drawn = pts; t.set(pts, i => { const f = (from[i] < end ? gone : 1) * (from[i] > top ? clamp((n - 1 - i) / 8) : 1); return f < 1 ? c.map(v => v * f) : c; });
     }
     for (const t of this.tubes.values()) if (!live.has(t)) t.hide();
-    return { needles, yarns, guides, loops };
+    return { needles, yarns, guides };
   }
 }
 

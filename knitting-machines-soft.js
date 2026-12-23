@@ -15,7 +15,7 @@ export function render(ctx, v, scene, cam) {
   // the way to the eye, for a highlight on steel
   const ex = cam.matrixWorld.elements[8], ey = cam.matrixWorld.elements[9], ez = cam.matrixWorld.elements[10], draw = o => {
     if (!o.visible) return; for (const c of o.children) draw(c); if (!o.isMesh || !o.geometry.attributes.position) return;
-    const g = o.geometry, P = g.attributes.position.array, Q = g.attributes.normal?.array, K = o.material.vertexColors ? g.attributes.color.array : null, ix = g.index?.array, from = g.drawRange.start || 0, n = Math.min(ix ? ix.length : P.length / 3, g.drawRange.count === Infinity ? 1e9 : from + g.drawRange.count), m = o.matrixWorld.elements, mat = o.material, k = mat.color, both = mat.side === 2, metal = mat.metalness || 0;
+    const g = o.geometry, P = g.attributes.position.array, Q = g.attributes.normal?.array, K = o.material.vertexColors ? g.attributes.color.array : null, ix = g.index?.array, from = g.drawRange.start || 0, n = Math.min(ix ? ix.length : P.length / 3, g.drawRange.count === Infinity ? 1e9 : from + g.drawRange.count), m = o.matrixWorld.elements, mat = o.material, k = mat.color, both = mat.side === 2, inside = K && mat.userData.cut, metal = mat.metalness || 0;
     let top = 0; if (ix) for (let i = from; i < n; i++) { if (ix[i] > top) top = ix[i]; } else top = n - 1; const N = top + 1; room(N); const np = planes.length, flip = m[0] * (m[5] * m[10] - m[6] * m[9]) - m[4] * (m[1] * m[10] - m[2] * m[9]) + m[8] * (m[1] * m[6] - m[2] * m[5]) < 0 ? -1 : 1;
     for (let i = 0; i < N; i++) {
       const a = i * 3, x = P[a], y = P[a + 1], z = P[a + 2], X = m[0] * x + m[4] * y + m[8] * z + m[12], Y = m[1] * x + m[5] * y + m[9] * z + m[13], T = m[2] * x + m[6] * y + m[10] * z + m[14];
@@ -26,8 +26,9 @@ export function render(ctx, v, scene, cam) {
       I *= 1 - 0.9 * metal; C[a] = (K ? K[a] : k.r) * I + sp; C[a + 1] = (K ? K[a + 1] : k.g) * I + sp; C[a + 2] = (K ? K[a + 2] : k.b) * I + sp;
     }
     for (let t = from; t + 2 < n; t += 3) {
-      const i0 = ix ? ix[t] : t, i1 = ix ? ix[t + 1] : t + 1, i2 = ix ? ix[t + 2] : t + 2, a = i0 * 3, b = i1 * 3, c = i2 * 3, x0 = S[a], y0 = S[a + 1], x1 = S[b], y1 = S[b + 1], x2 = S[c], y2 = S[c + 1], ar = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0);
-      if (ar === 0 || (!both && ar * flip > 0)) continue;       // (seen from behind; the screen's y runs down)
+      const i0 = ix ? ix[t] : t, i1 = ix ? ix[t + 1] : t + 1, i2 = ix ? ix[t + 2] : t + 2, a = i0 * 3, b = i1 * 3, c = i2 * 3, x0 = S[a], y0 = S[a + 1], x1 = S[b], y1 = S[b + 1], x2 = S[c], y2 = S[c + 1], ar = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0), behind = ar * flip > 0;
+      if (ar === 0 || (!both && behind)) continue;       // (seen from behind; the screen's y runs down)
+      const flat = behind && inside ? [K[a] * inside, K[a + 1] * inside, K[a + 2] * inside] : null;       // (the inside of a yarn that is cut through)
       let cut = 0, gone = false; for (let j = 0; j < np; j++) { const u = D[i0 * 8 + j] < 0, w = D[i1 * 8 + j] < 0, q = D[i2 * 8 + j] < 0; if (u && w && q) { gone = true; break; } if (u || w || q) cut |= 1 << j; } if (gone) continue;
       const lx = Math.max(0, Math.ceil(Math.min(x0, x1, x2) - 0.5)), hx = Math.min(W - 1, Math.floor(Math.max(x0, x1, x2) - 0.5)), ly = Math.max(0, Math.ceil(Math.min(y0, y1, y2) - 0.5)), hy = Math.min(H - 1, Math.floor(Math.max(y0, y1, y2) - 0.5)); if (lx > hx || ly > hy) continue;
       const q = 1 / ar, ax = (y1 - y2) * q, ay = (x2 - x1) * q, bx = (y2 - y0) * q, by = (x0 - x2) * q;
@@ -36,7 +37,7 @@ export function render(ctx, v, scene, cam) {
         for (let x = lx; x <= hx; x++, o++, w0 += ax, w1 += bx) {
           const w2 = 1 - w0 - w1; if (w0 < -1e-6 || w1 < -1e-6 || w2 < -1e-6) continue; const z = w0 * S[a + 2] + w1 * S[b + 2] + w2 * S[c + 2]; if (z <= Z[o]) continue;
           if (cut) { let out = false; for (let j = 0; j < np; j++) if (cut >> j & 1 && w0 * D[i0 * 8 + j] + w1 * D[i1 * 8 + j] + w2 * D[i2 * 8 + j] < 0) { out = true; break; } if (out) continue; }
-          Z[o] = z; const f = o * 4, r = w0 * C[a] + w1 * C[b] + w2 * C[c], gg = w0 * C[a + 1] + w1 * C[b + 1] + w2 * C[c + 1], bb = w0 * C[a + 2] + w1 * C[b + 2] + w2 * C[c + 2]; px[f] = SRGB[r >= 1 ? 4096 : r * 4096 | 0]; px[f + 1] = SRGB[gg >= 1 ? 4096 : gg * 4096 | 0]; px[f + 2] = SRGB[bb >= 1 ? 4096 : bb * 4096 | 0];
+          Z[o] = z; const f = o * 4, r = flat ? flat[0] : w0 * C[a] + w1 * C[b] + w2 * C[c], gg = flat ? flat[1] : w0 * C[a + 1] + w1 * C[b + 1] + w2 * C[c + 1], bb = flat ? flat[2] : w0 * C[a + 2] + w1 * C[b + 2] + w2 * C[c + 2]; px[f] = SRGB[r >= 1 ? 4096 : r * 4096 | 0]; px[f + 1] = SRGB[gg >= 1 ? 4096 : gg * 4096 | 0]; px[f + 2] = SRGB[bb >= 1 ? 4096 : bb * 4096 | 0];
         }
       }
     }

@@ -15,7 +15,7 @@
 //     loop map (K.mapState). Each needle's diary, what it holds, how high it rises each time and what comes and goes while
 //     it is up, in order, has to be the model's, and so do the order in which needles are fed, the transfers and the racking.
 //     The loops that carry a letter have to carry it all the way through: on the loop map in their ring, and in the view from the side
-//     whenever the needle shown there holds them, the pointer on their own yarn.
+//     whenever the needle shown there holds them, the pointer on their own yarn, where it lies on that needle.
 //     Animation 5 (every needle that passes the feeder), Animation 8 (every loop of the sweater after every pass, on the
 //     bed map and on the machine), the warp needles of Animation 9 and the compound needle have readers of their own.
 // 3 · THE NOTATION. Every pass panel is read back from its drawing (which dots hold how many loops, which the yarn loops round,
@@ -114,11 +114,19 @@ export function readLetters(task, rec) {
   const held = {}, ids = number(rec[0].solid.needles); for (const s of task.steps) for (const bed of s.beds) s[bed].forEach((l, k) => { const h = held[bed + (k + 1)] ||= []; for (const c of l) if (!h.includes(c)) h.push(c); });
   // (a yarn is a loop on its needle once it lies above the latch's rivet: until then it only rests on the open latch. The letter may come
   // LATE needle pitches of the carriage's way after that)
-  const LATE = 0.25, fell = {}, was = {}, laid = new Map(); for (const f of rec) {
-    if (!f.cut) continue; const need = [], shown = f.cut.letters.map(l => l.s);
+  const LATE = 0.25, laid = new Map(); for (const f of rec) {
+    if (!f.cut) continue; const need = new Map(), shown = f.cut.letters.map(l => l.s);
     f.cut.needles.forEach(q => { const i = f.solid.needles.findIndex(o => o.bed === q.bed && Math.abs(o.x - q.x) < 0.3); if (i < 0) return; const id = ids[i], now = [];
-      for (const o of q.on) { const c = 'c' + courseOf(o.y), l = (held[id] || []).filter(h => h.split('.')[0] === c && !(fell[id] || []).includes(h)).slice(0, o.n); for (const h of l) { if (o.a > f.solid.needles[i].piv && !laid.has(id + h)) laid.set(id + h, f === rec[0] ? -9 : f.t); if (f.t - laid.get(id + h) >= LATE) now.push(h); } } was[id] = now; for (const h of now) if (L[h]) need.push([L[h], o => o.y === h.split('.')[0] || courseOf(o.y) === h.split('.')[0].slice(1), h, id]); });
-    for (const [s, right, h, id] of need) { const l = f.cut.letters.find(l => l.s === s); if (!l) say('from the side', 'letter', s, f.t, `${id} stands in the cut and holds the loop ${h}, but ${s} is not shown (${shown.join(' ') || 'no letter'} is)`); else if (l.line && !(l.d < 6 && right(l))) say('from the side', 'letter', s, f.t, `${s} is the loop ${h}; its pointer ends ${l.d.toFixed(0)} px from the yarn ${l.y}`); }
+      for (const o of q.on) { const c = 'c' + courseOf(o.y), l = (held[id] || []).filter(h => h.split('.')[0] === c).slice(0, o.n); for (const h of l) { if (o.a > f.solid.needles[i].piv && !laid.has(id + h)) laid.set(id + h, f === rec[0] ? -9 : f.t); if (f.t - laid.get(id + h) >= LATE) now.push([h, o.px.filter((_, i) => !o.open || o.open[i])]); } }
+      for (const [h, px] of now) if (L[h]) { const w = need.get(h); if (w) w.px.push(...px); else need.set(h, { s: L[h], id, px: [...px] }); } });
+    // (a loop both needles are in, half handed over, may be pointed at on either)
+    for (const [h, { s, id, px }] of need) {
+      const l = f.cut.letters.find(l => l.s === s); if (!l) { say('from the side', 'letter', s, f.t, `${id} stands in the cut and holds the loop ${h}, but ${s} is not shown (${shown.join(' ') || 'no letter'} is)`); continue; } if (!l.line) continue;
+      const off = Math.min(...px.map(p => Math.hypot(p[0] - l.at[0], p[1] - l.at[1]))); if (!(l.d < 6 && l.y.replace('c', '') === h.split('.')[0].slice(1))) say('from the side', 'letter', s, f.t, `${s} is the loop ${h}; its pointer ends ${l.d.toFixed(0)} px from the yarn ${l.y}`); else if (off > 12 && off < 1e9) say('from the side', 'letter', s, f.t, `${s} is the loop ${h} on ${id}; its pointer ends ${off.toFixed(0)} px from where it lies on that needle`);
+    }
+    // (and on a needle or off it, the pointer ends where nothing lies in front of the loop, as long as there is such a place near by. A is
+    // the followed loop, in plum: its pointer ends on plum)
+    for (const l of f.cut.letters) if (l.line && l.seen) { let own = Object.keys(L).filter(h => L[h] === l.s).map(h => 'c' + (+h.split('.')[0].slice(1))); const plum = own.map(y => y + '*').filter(y => l.s === 'A' && l.seen[y] !== undefined); own = plum.length ? plum : own.flatMap(y => [y, y + '*']); if (own.length && !own.includes(l.front) && own.some(y => l.seen[y] !== undefined)) say('from the side', 'letter', l.s, f.t, `${l.s} is a loop of the yarn ${own.join(' / ')}; its pointer ends on ${l.front ? 'the yarn ' + l.front + ', which lies in front of it' : 'nothing'}, though it can be seen ${Math.min(...own.map(y => l.seen[y] ?? 1e9)).toFixed(0)} px away`); }
   }
   return out;
 }

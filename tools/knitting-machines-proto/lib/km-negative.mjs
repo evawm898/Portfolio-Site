@@ -40,7 +40,7 @@ export async function geometry({ events, TASKS, run2D, run3D }) {
     flat('the yarn on its way to the carrier drawn with a corner', 'cycle', 'corner', { 'knitting-machines-scene.js': [['`M${p(last)}${via ? round(last, via, to) : \'\'} L${p(to)}`', '`M${p(last)}${via ? ` L${p(via)}` : \'\'} L${p(to)}`']] }),
     solid('the needles standing 1 mm too far out', 'cycle', 'steel', { 'knitting-machines-yarn.js': [['export const HEIGHT = { REST: -1.5,', 'export const HEIGHT = { REST: -0.5,']] }),
     solid('the yarn drawn thicker than it was solved', 'cycle', 'yarn', { 'knitting-machines-yarn.js': [['R = 0.4', 'R = 0.5']] }),
-    solid('one loop hanging askew before anything has touched it', 'cycle', 'alike', { 'knitting-machines-yarn.js': [['if (!edge || (k !== n - 1 && k !== 0)) return this.row(age, k, m, this.xi(k, m));', 'if (!edge || (k !== n - 1 && k !== 0)) { const q = this.row(age, k, m, this.xi(k, m)); if (q && k === 4) for (const v of q) v[0] += 0.9 * Math.exp(-20 * (v[0] / P - k) ** 2); return q; }']] }, [[0, 1, 0.05]]),
+    solid('one loop hanging askew before anything has touched it', 'cycle', 'alike', { 'knitting-machines-yarn.js': [['if (!edge || (k !== n - 1 && k !== 0)) return this.row(age, k, m, this.xi(k, m));', 'if (!edge || (k !== n - 1 && k !== 0)) { const q = this.row(age, k, m, this.xi(k, m)); if (q && k === 4) for (const v of q) v[1] += 0.9 * Math.exp(-20 * (v[0] / P - k) ** 2); return q; }']] }, [[3.1, 3.6, 0.05]]),          // (the animation begins at machine time 3.1)
     solid('a yarn that stirs while every needle and guide stands still', 'weftwarp', 'stir', { 'knitting-machines-warp.js': [['return this.last = { s: m.s, pts, marks };', 'if (m.s > 0.98) for (const q of pts) q[1] += (m.s - 0.98) * 120; return this.last = { s: m.s, pts, marks };']] }, [[0.9, 1.05, 0.005]]),
   ]);
   return report(out, 'geometry');
@@ -112,7 +112,7 @@ export async function logic({ fromSolid, fromMap, readBack, readLetters, compare
   { const p = prog('Animation 2 · miss'), steps = run(p.program), want = { ...order(steps), diary: diaries(steps) }, rec = z => fromSolid(solid(film(steps, F => F.forEach(f => { f.floats = [z]; })))); for (const [name, z, rule] of [['a float behind its loop is left alone', -0.9, null], ['a float drawn in front of its loop', 0.6, 'float'], ['a float that is not drawn', null, 'float']]) told(name, rule, readBack({ ...p, want, floats: [{ id: 'F4' }] }, rec(z)).out.map(r => r.rule)); }
   { // the letters the loops carry: a record with the needles in the cut at needle 4, each loop's letter pointing at its own yarn
     const lettered = (name, prg, rule, edit) => {
-      const p = prog(prg), steps = run(p.program), rec = film(steps).map(f => { const s = solid([f])[0].solid, tag = l => p.letters[`c${l.c}.${l.k + 1}`] || '', cut = s.needles.map((q, i) => [q, Object.values(f.N)[i].on]).filter(([q]) => Math.abs(q.x - 3 * P) < 2.3); return { t: f.t, solid: s, map: { letters: Object.values(f.N).flatMap(q => q.on.map(l => ({ id: `${l.c}.F${l.k}`, s: tag(l) }))) }, cut: { needles: cut.map(([q]) => ({ bed: q.bed, x: q.x, on: q.on })), letters: cut.flatMap(([, on]) => on.map(l => ({ s: tag(l), line: true, y: 'c' + l.c, d: 1 }))).filter(l => l.s) } }; });
+      const p = prog(prg), steps = run(p.program), rec = film(steps).map(f => { const s = solid([f])[0].solid, tag = l => p.letters[`c${l.c}.${l.k + 1}`] || '', cut = s.needles.map((q, i) => [q, Object.values(f.N)[i].on]).filter(([q]) => Math.abs(q.x - 3 * P) < 2.3); return { t: f.t, solid: s, map: { letters: Object.values(f.N).flatMap(q => q.on.map(l => ({ id: `${l.c}.F${l.k}`, s: tag(l) }))) }, cut: { needles: cut.map(([q], i) => ({ bed: q.bed, x: q.x, on: q.on.map((o, j) => ({ ...o, px: [[200 * i, 50 * j]] })) })), letters: cut.flatMap(([, on], i) => on.map((l, j) => ({ s: tag(l), line: true, y: 'c' + l.c, d: 1, at: [200 * i, 50 * j + 3] }))).filter(l => l.s) } }; });
       edit?.(rec); told(name, rule, readLetters({ ...p, steps }, rec).map(r => r.rule));
     };
     lettered('right letters are left alone, tuck', 'Animation 2 · tuck', null); lettered('right letters are left alone, one aside', 'Animation 6', null);
@@ -120,6 +120,7 @@ export async function logic({ fromSolid, fromMap, readBack, readLetters, compare
     lettered('a loop that loses its letter on the way', 'Animation 6', 'letter', r => r.slice(12).forEach(f => f.map.letters.forEach(l => { if (l.s === 'A') l.s = ''; })));
     lettered('a letter missing from the view from the side', 'Animation 2 · tuck', 'letter', r => r.forEach(f => { f.cut.letters = f.cut.letters.filter(l => l.s !== 'B'); }));
     lettered('a letter whose pointer ends on another yarn', 'Animation 2 · tuck', 'letter', r => r.forEach(f => f.cut.letters.forEach(l => { if (l.s === 'B') l.y = 'c0'; })));
+    lettered('a letter whose pointer ends at the foot of its loop', 'Animation 2 · tuck', 'letter', r => r.forEach(f => f.cut.letters.forEach(l => { if (l.s === 'A') l.at[1] += 40; })));
     lettered('a letter whose pointer ends beside its yarn', 'Animation 2 · tuck', 'letter', r => r.forEach(f => f.cut.letters.forEach(l => { if (l.s === 'A') l.d = 9; })));
   }
   // ---- the readers of their own
@@ -157,6 +158,7 @@ export async function logic({ fromSolid, fromMap, readBack, readLetters, compare
   await several(3, [
     page('the tucking needle knits', 'actions', 'diary', { 'knitting-machines-animations.js': [["tuck: program([{ d: 1, op: { [F]: 'T' } }, { d: -1 }], 'tuck',", "tuck: program([{ d: 1 }, { d: -1 }], null,"]] }),
     page('two loops that share one label in the view from the side', 'actions', 'letter', { 'knitting-machines-animations.js': [["w.lab('loop ' + id, tags[id],", "w.lab('loop', tags[id],"]] }),
+    page('a pointer that takes a loop\'s foot for its head', 'twobed', 'letter', { 'knitting-machines-3d.js': [['const n = over.get(id); if (n)', 'const n = null; if (n)']] }),
     page('the back bed racks two needles, not one', 'twobed', 'racking', { 'knitting-machines-animations.js': [['{ rack: [0, 1] }, { d: -1,', '{ rack: [0, 2] }, { d: -1,'], ['{ rack: [1, 0] }, { d: 1 }] }),', '{ rack: [2, 0] }, { d: 1 }] }),']] }),
     page('delivering needles that stop at clearing height', 'twobed', 'diary', { 'knitting-machines-yarn.js': [['TRANSFER: 23.2,', 'TRANSFER: 15.3,']] }),
     async () => { const R = await notation({ edits: { 'knitting-machines-howto.js': [["export const BINDOFF_CHART = ['RKKKKKKK',", "export const BINDOFF_CHART = ['KRKKKKKK',"]] }, pick: n => n === '§12 bind-off' }); told('in the page: a bind-off that starts at needle 2', 'moves', R.out.map(r => r.rule)); },
