@@ -17,7 +17,7 @@
 // start on its own under prefers-reduced-motion: the drawing then shows one representative still
 // frame and its controls still work. Every frame is a pure function of the player's time, so a
 // scrubber can set any moment exactly.
-import { weftCourse, loopPoint, notchPath, latticeCrossings, toPath, slice, JERSEY_REST } from './textile-knit-loops.js';
+import { weftCourse, notchPath, latticeCrossings, toPath, slice, JERSEY_REST } from './textile-knit-loops.js';
 
 // ------------------------------------------------------------------------------------------------
 // shared vocabulary
@@ -98,7 +98,6 @@ export function needleMarkup(o = {}) {
   }
   return s;
 }
-export const placeNeedle = (x, y, sc, o = {}, rot = 0) => `<g transform="translate(${f1(x)},${f1(y)})${rot ? ` rotate(${rot})` : ''} scale(${sc})">${needleMarkup(o)}</g>`;
 
 // ------------------------------------------------------------------------------------------------
 // shared player
@@ -119,7 +118,8 @@ export function makePlayer(name, el, { duration, render, loop = true, still = 0,
   let last = 0;
   const draw = () => { render(p.t); p.frames++; onState && onState(p); };
   const step = now => {
-    const dt = Math.min(0.1, (now - last) / 1000); last = now;
+    // (a frame's time is when it began, which can be before play() was called: never step back)
+    const dt = clamp((now - last) / 1000, 0, 0.1); last = now;
     p.t += dt * p.rate / (p.duration || duration);
     if (p.t >= 1) { if (loop) p.t %= 1; else { p.t = 1; p.playing = false; } }
     draw();
@@ -304,18 +304,6 @@ function mountNeedleAnatomy(root) {
     const at = k => 12 + p * (k + 0.5), lab = (x, y, X, Y, t) => `<circle cx="${f1(x)}" cy="${y}" r="2.4" fill="${COL.petrol}"/><path d="M${f1(x)},${y} L${f1(X)},${Y > y ? Y - 11 : Y + 5}" stroke="${COL.dim}" stroke-width="0.8"/>` + inside(X, Y, t, W, z);
     return { h: 134, b: b + lab(at(1), 41, at(1), 14, 'trick, the groove') + lab(at(5), 63, at(5), 126, 'needle, end-on') + txt(2, 126, 'needle bed, cut across', { size: 10.5 }) };
   });
-}
-
-// a loop seen side-on around a vertical axis: a ring; legs join it to the ring below
-export const ring = (x, y, rx, color, o = {}) => `<ellipse cx="${f1(x)}" cy="${f1(y)}" rx="${rx}" ry="${f1(rx * 0.32)}" fill="none" stroke="${color}" stroke-width="${o.w || 2.4}"${dashAttr(o.dash)}${o.op != null ? ` opacity="${o.op}"` : ''}/>`;
-
-// ------------------------------------------------------------------------------------------------
-// a loop, small, on a needle
-// ------------------------------------------------------------------------------------------------
-export function miniLoop(cx, cy, w, h, color, o = {}) {
-  // one jersey loop (the Textile 101 curve, one stitch) as a small mark
-  const pts = []; for (let i = 0; i <= 24; i++) pts.push(loopPoint(i / 24, cx, cy, w, h));
-  return `<path d="${toPath(pts)}" fill="none" stroke="${color}" stroke-width="${o.w || 1.8}" stroke-linecap="round"${dashAttr(o.dash)}${o.op != null ? ` opacity="${o.op}"` : ''}/>`;
 }
 
 // ------------------------------------------------------------------------------------------------

@@ -7,8 +7,8 @@
 //   the caption      what is happening and why
 // All of them are drawn from one moment of the program, so they cannot disagree. The captions are the page's own text:
 // the ordered list in the markup, one item per step.
-import { Cloth, readClip, readScene, P, HEIGHT, STAGE, lift, heightAt } from './knitting-machines-yarn.js';
-import { makePlayer, bindPlay, registry, REDUCE } from './knitting-machines.js';
+import { readClip, readScene, P, HEIGHT, STAGE, lift, heightAt } from './knitting-machines-yarn.js';
+import { makePlayer, bindPlay, REDUCE } from './knitting-machines.js';
 
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), lerp = (a, b, f) => a + (b - a) * f;
 export const HUE = { passive: '#2fa3a3', active: '#5ff0dc', follow: '#A98CC8', a: '#2fa3a3', b: '#A98CC8', c: '#7880D8', d: '#B3DBB4' };

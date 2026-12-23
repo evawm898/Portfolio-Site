@@ -4,7 +4,7 @@
 import { N, LEAD, ROUNDS, isBack, column } from './knitting-machines-sweater.js';
 
 const NS = 'http://www.w3.org/2000/svg', el = (tag, at = {}, parent = null, text = null) => { const n = document.createElementNS(NS, tag); for (const k in at) n.setAttribute(k, at[k]); if (text != null) n.textContent = text; parent && parent.appendChild(n); return n; }, set = (n, at) => { for (const k in at) { const v = String(at[k]); if (n.getAttribute(k) !== v) n.setAttribute(k, v); } };
-const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), lerp = (a, b, f) => a + (b - a) * f, f1 = v => v.toFixed(1), num = id => +id.slice(1);
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), lerp = (a, b, f) => a + (b - a) * f, f1 = v => v.toFixed(1);
 const NAMES = { F: 'front lower bed', B: 'back lower bed', U: 'back upper bed', O: 'front upper bed' };
 let CLIP = 0; const RAIL = 15;                               // between two carrier rails: their markers never cover each other
 // draw again when the page gives the drawing another width

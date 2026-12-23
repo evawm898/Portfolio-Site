@@ -13,7 +13,7 @@
 // Where there are several yarns, each has its own colour. Every loop to follow also carries a letter.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { P, R, S45, HC, VERGE, BEDS, HEIGHT, RACK0, NEEDLE as N, EYE, onBed as at3, offBed, smooth, lift, drop } from './knitting-machines-yarn.js';
+import { P, R, S45, HC, VERGE, BEDS, HEIGHT, RACK0, NEEDLE as N, onBed as at3, offBed, smooth, lift, drop } from './knitting-machines-yarn.js';
 import { GUIDE } from './knitting-machines-warp.js';
 
 export { THREE };
@@ -189,7 +189,7 @@ export class Tube {
   }
   // pts: [[x, y, z], ...]; col: one [r, g, b], or i => [r, g, b]
   set(pts, col) {
-    const n = pts.length; if (n < 2) return this.hide(); this.room(n); const { sides, r } = this, G = this.mesh.geometry, X = G.attributes.position.array, Q = G.attributes.normal.array, C = G.attributes.color.array, s = sides + 1; let o = 0, nx = 0, ny = 0, nz = 0;
+    const n = pts.length; if (n < 2) return this.hide(); this.room(n); const { sides, r } = this, G = this.mesh.geometry, X = G.attributes.position.array, Q = G.attributes.normal.array, C = G.attributes.color.array; let o = 0, nx = 0, ny = 0, nz = 0;
     const ring = (p, tx, ty, tz, rad, lean, c) => { const bx = ty * nz - tz * ny, by = tz * nx - tx * nz, bz = tx * ny - ty * nx; for (let j = 0; j <= sides; j++) { const a = j / sides * 2 * Math.PI, ca = Math.cos(a), sa = Math.sin(a), ux = nx * ca + bx * sa, uy = ny * ca + by * sa, uz = nz * ca + bz * sa; X[o] = p[0] + ux * rad; X[o + 1] = p[1] + uy * rad; X[o + 2] = p[2] + uz * rad; const w = Math.sqrt(1 - lean * lean); Q[o] = ux * w + tx * lean; Q[o + 1] = uy * w + ty * lean; Q[o + 2] = uz * w + tz * lean; C[o] = c[0]; C[o + 1] = c[1]; C[o + 2] = c[2]; o += 3; } };
     for (let i = 0; i < n; i++) {
       const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)]; let tx = b[0] - a[0], ty = b[1] - a[1], tz = b[2] - a[2]; const l = Math.hypot(tx, ty, tz) || 1; tx /= l; ty /= l; tz /= l;
@@ -299,7 +299,7 @@ export class RingDrawing {
   // edge, then round into a tube
   hang(s) { const A = 14, B = 30, a = Math.min(s, A), f = clamp((s - A) / B, 0, Math.PI / 4), b = Math.PI / 4 - f, v = Math.max(0, s - A - B * Math.PI / 4); return [-1.9 - a * S45 - B * (Math.cos(b) - S45), -1.2 - a * S45 - B * (S45 - Math.sin(b)) - v, -Math.sin(b), -Math.cos(b)]; }
   turn(m) {
-    const { ring, far, mark } = this, r = ring.radius, bar = (X, a, u) => { const c = Math.cos(a), s = Math.sin(a), box = (n0, n1, u0, u1, w) => { const p = (x, n, y) => [(r + n) * s + x * c, y, (r + n) * c - x * s], q = [p(-w, n0, u0), p(w, n0, u0), p(w, n1, u0), p(-w, n1, u0), p(-w, n0, u1), p(w, n0, u1), p(w, n1, u1), p(-w, n1, u1)]; for (const f of [[3, 2, 6, 7], [1, 0, 4, 5], [2, 1, 5, 6], [0, 3, 7, 4], [7, 6, 5, 4]]) for (const i of [0, 1, 2, 0, 2, 3]) X.push(...q[f[i]]); }; box(-1.2, 0.9, u - 31, u + 2.4, 0.6); box(0.9, 2.4, u + 1.2, u + 2.4, 0.6); };
+    const { ring, mark } = this, r = ring.radius, bar = (X, a, u) => { const c = Math.cos(a), s = Math.sin(a), box = (n0, n1, u0, u1, w) => { const p = (x, n, y) => [(r + n) * s + x * c, y, (r + n) * c - x * s], q = [p(-w, n0, u0), p(w, n0, u0), p(w, n1, u0), p(-w, n1, u0), p(-w, n0, u1), p(w, n0, u1), p(w, n1, u1), p(-w, n1, u1)]; for (const f of [[3, 2, 6, 7], [1, 0, 4, 5], [2, 1, 5, 6], [0, 3, 7, 4], [7, 6, 5, 4]]) for (const i of [0, 1, 2, 0, 2, 3]) X.push(...q[f[i]]); }; box(-1.2, 0.9, u - 31, u + 2.4, 0.6); box(0.9, 2.4, u + 1.2, u + 2.4, 0.6); };
     const X = [], Y = [], F = ring.every; let a1 = 0; for (let k = 0; k < ring.N; k++) { const q = m.t - ring.lead + k, x = ((q + F / 2) % F + F) % F - F / 2, a = q * P / r; bar(k === mark ? Y : X, a, lift(x)); if (k === mark) a1 = a; }
     const put = (o, X) => { const n = X.length / 3; let g = o.geometry; if (!g.attributes.position || g.attributes.position.count !== n) { g = o.geometry = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); o.frustumCulled = false; } g.attributes.position.array.set(X); g.attributes.position.needsUpdate = true; g.computeVertexNormals(); }; put(this.bars, X); put(this.one, Y);
     this.wale.set(Array.from({ length: 42 }, (_, i) => { const [n, u] = this.hang(i * 3.4); return [(r + n) * Math.sin(a1), u, (r + n) * Math.cos(a1)]; }), i => { const f = clamp((42 - i) / 12); return [f, f, f]; }); this.at = V((r + 2) * Math.sin(a1), 6, (r + 2) * Math.cos(a1));

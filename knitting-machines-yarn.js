@@ -54,7 +54,6 @@ export const HEIGHT = { REST: -1.5, TUCK: 10.4, CLEAR: 15.3, TRANSFER: 23.2, UP:
 // ------------------------------------------------------------------------------------------------
 export const CAM = { rest: HEIGHT.REST, clear: HEIGHT.CLEAR, knock: HEIGHT.KNOCK, r0: -3.4, r1: -1.2, d0: -0.2, d1: 2.4, h1: 3.5 };
 export const EYE = { y: 6.4, z: -2.6 };       // the carrier's eyelet, over the gap
-export const XI0 = -3.6, XI1 = 5.45;          // before and after this a needle and its loops rest
 // a straight cam with rounded ends (e: the share of the run that is rounded, each end)
 export const slope = (t, e = 0.22) => { if (t <= 0) return 0; if (t >= 1) return 1; const v = 1 / (1 - e); return t < e ? v * t * t / (2 * e) : t > 1 - e ? 1 - v * (1 - t) * (1 - t) / (2 * e) : v * (t - e / 2); };
 export function lift(xi, c = CAM) {

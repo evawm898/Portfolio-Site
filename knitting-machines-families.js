@@ -11,9 +11,7 @@
 // yarns are ink / plum / indigo / mint with a dash pattern and a letter each; text is ink, dim or
 // petrol only. PLAYBACK is Part 1's makePlayer: one rAF loop per drawing, on screen only, never
 // on its own under prefers-reduced-motion, every frame a pure function of time.
-import {
-  COL, YARNS, NEEDLE, needleMarkup, registry, REDUCE, cite, f1, txt, dashAttr, ring, fit, inside,
-} from './knitting-machines.js';
+import { COL, YARNS, needleMarkup, registry, cite, f1, txt, dashAttr, fit } from './knitting-machines.js';
 import { stitchPath, FOOT } from './knitting-machines-howto.js';
 
 const Y = Object.fromEntries(YARNS.map(y => [y.id, y]));
@@ -182,7 +180,7 @@ function mountRules(root) {
     for (const k in low) low[k].forEach(([g, c], i) => { b += loop(X(+k), yL + 6 + i * 15, g, c); }); for (const k in up) up[k].forEach(([g, c]) => { b += loop(X(+k + rack), yU + 6, g, c); });
     return b + (tag ? txt(x0 + w / 2 + rack * p / 2, yL + 42, tag, { anchor: 'middle', size: 10.5, fill: COL.ink }) : '');
   };
-  const own = ['', '#2fa3a3'], A = ['A', '#A98CC8'], B = ['B', '#5ff0dc'], C = ['C', '#2fa3a3'];
+  const own = ['', '#2fa3a3'], A = ['A', '#A98CC8'], B = ['B', '#5ff0dc'];
   const CARD = {
     park: W => ({ h: 126, b: beds(6, 4, W - 12, 5, { low: { 0: [own], 1: [own], 3: [own], 4: [own] }, up: { 2: [A] }, go: ['low', 2, 2, '#A98CC8'], tag: 'A waits above; the needle below is free' }) }),
     next: W => { const w = (W - 12 - 16) / (2 + 1 / 3), g = 16; return { h: 126, b: beds(6, 4, w, 3, { low: { 0: [], 1: [own], 2: [own] }, up: { 0: [A] }, go: ['low', 0, 0, '#A98CC8'], tag: 'one pass: up' }) + beds(6 + w + g, 4, w, 3, { rack: 1, low: { 1: [A, own], 2: [own] }, go: ['up', 1, 1, '#A98CC8'], tag: 'the next: down' }) }; },
@@ -350,4 +348,3 @@ export function mountFamilies(root = document) {
   mountGlossary(root);
   return registry;
 }
-export const _test2 = { needleCount, REDUCE, NEEDLE };

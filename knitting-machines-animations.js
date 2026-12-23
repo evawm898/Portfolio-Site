@@ -1,5 +1,5 @@
 // Field Notes No. 05, "Needle by Needle": what each animation shows. The frame is knitting-machines-scene.js.
-import { Cloth, Ring, P, RACK0, HC, EYE, XA, HEIGHT } from './knitting-machines-yarn.js';
+import { Cloth, Ring, P, HC, EYE, XA, HEIGHT } from './knitting-machines-yarn.js';
 import { mountScene, HUE } from './knitting-machines-scene.js';
 import { Sweater, N } from './knitting-machines-sweater.js';
 import { BedMap, SoFar } from './knitting-machines-sweater-map.js';
@@ -28,9 +28,9 @@ function rowViews(K, S, host, { n, k, cut = () => k, el = 58, main, side, fabric
   const a = host(main), v = a && K.makeView(a, { at: [mid, 0, 0], box: [span[0] - mid, span[1] - mid, upper ? -19.2 : -foot * lean - 0.6, tip * lean + 0.6], fit: 'x', az: 0, el, clip: upper ? [ends[0], plane(0, 0, 1, 23)] : ends, redraw, before: () => { idle('B', false); idle('O', false); } }); if (v) views.push(v);
   // the cut moves with the loop: a slab a needle wide, and in it only the needles that stand in it whole
   // (and the carrier only while its eyelet does: else slivers of it hang in the air)
-  const L = plane(1, 0, 0, 0), R = plane(-1, 0, 0, 0), b = side && host(side), left = upper ? 22 : Math.max(foot + 1.2, tip - 4.2), right = Math.max(tip, 5 + foot) + 0.8; let x = k * P, w = null, f = null, car = null;
+  const L = plane(1, 0, 0, 0), R = plane(-1, 0, 0, 0), b = side && host(side), left = upper ? 22 : Math.max(foot + 1.2, tip - 4.2), right = Math.max(tip, 5 + foot) + 0.8; let x = k * P, w = null, car = null;
   if (b) views.push(w = K.makeView(b, { at: [x, 0, 0], box: [-left, right, -14, tip + 0.8], low: -21, pad: () => [0, 0, 0, 16], az: 90, el: 0, clip: [...ends, L, R], redraw, before: () => { L.constant = -(x - 2.9); R.constant = x + 2.9; show(q => Math.abs(q.x - x) < 2.3); const near = k => Math.abs(k * P - x) < 2.3; idle('B', true, near); idle('O', true, near); const D = all(); car = [D.carrier.visible, D.feed.mesh.visible]; if (Math.abs(D.carrier.position.x - x) > 1.2) D.carrier.visible = D.feed.mesh.visible = false; }, after: () => { show(() => true); const D = all(); [D.carrier.visible, D.feed.mesh.visible] = car; } }));
-  const c = fabric && host(fabric); if (c) views.push(f = K.makeView(c, { at: [(n - 1) * P / 2, 0, -2], box: [-(n + 0.9) * P / 2, (n + 0.9) * P / 2, -S.cloth.courses * HC - 3.4, tip + 2], az: 0, el: 6, clip: [plane(0, 0, -1, 3.4), ...sides], redraw, before: () => { const D = all(); D.front.g.visible = false; if (D.back) D.back.g.visible = false; show(q => q.bed === 'F'); D.carrier.visible = D.feed.mesh.visible = false; }, after: () => { const D = all(); D.front.g.visible = true; if (D.back) D.back.g.visible = true; show(() => true); } }));
+  const c = fabric && host(fabric); if (c) views.push(K.makeView(c, { at: [(n - 1) * P / 2, 0, -2], box: [-(n + 0.9) * P / 2, (n + 0.9) * P / 2, -S.cloth.courses * HC - 3.4, tip + 2], az: 0, el: 6, clip: [plane(0, 0, -1, 3.4), ...sides], redraw, before: () => { const D = all(); D.front.g.visible = false; if (D.back) D.back.g.visible = false; show(q => q.bed === 'F'); D.carrier.visible = D.feed.mesh.visible = false; }, after: () => { const D = all(); D.front.g.visible = true; if (D.back) D.back.g.visible = true; show(() => true); } }));
   for (const q of views) q.onTurn = S.turned; const say = title && (b || c).querySelector('.km-3d__vt');
   return { views, draw(m, now, D) {
     const d = D.draw(m), B = S.cloth.bb; x = cut(m) * P; if (say) { const t = title(m); if (say.textContent !== t) say.textContent = t; }
