@@ -12,11 +12,14 @@ of each bed, and when and why loops have to be transferred.
 
 | Item | State | Merge |
 |---|---|---|
-| 1a `check-geometry.mjs` (yarn/steel, yarn/yarn, bunching, length, snaps, layout; 3D and 2D) | done | PR 1 |
-| 1b `check-logic.mjs` (per-needle state model, machine rules, drawn = model) | done | PR 1 |
-| 1c front bed against ≥ 2 sources, mismatches listed (F1 to F11; corrected with the rebuild in item 2) | done | PR 1 |
-| 1d starting counts recorded below | done | PR 1 |
-| 2 every violation fixed, both checks at zero, 0.25x visual pass | claimed | |
+| 1a `check-geometry.mjs` (yarn/steel, yarn/yarn, bunching, length, snaps, layout; 3D and 2D) | done | `e77f886` (#680) |
+| 1b `check-logic.mjs` (per-needle state model, machine rules, drawn = model) | done | `e77f886` (#680) |
+| 1c front bed against ≥ 2 sources, mismatches listed (F1 to F11; corrected with the rebuild in item 2) | done | `e77f886` (#680) |
+| 1d starting counts recorded below | done | `e77f886` (#680) |
+| 2a the yarn solved offline, clip by clip (`solve/README.md`) | done | PR 2 |
+| 2b every animation of needles and yarn rebuilt on one state model; F1 to F14, M1 to M11 corrected | done | PR 2 |
+| 2c both checks at zero over everything; slow visual pass at 1280 and 390, with and without WebGL; five rules added | done | PR 2 |
+| 2d `verify-page.mjs` rewritten, notes list checked, dead code out, palette and mobile gates | done | PR 2 |
 | 3 teaching clarity, fresh-eyes loop | open | |
 | 4 facts, captions, cross-references, order, concision; word count | open | |
 
@@ -140,12 +143,44 @@ Measured on the page as it was at `d72f7e3` (Dec 22).
 
 **Negative controls:** every planted fault is found (`--negative-control` on both checks).
 
+## Counts after Phase 2
+
+| Check | Before | After | Drawn moments after |
+|---|---|---|---|
+| 3D geometry, `--3d` | 41,857 | **0** | 12,586 |
+| 3D layout, `--layout` | 632 | **0** | 1280 and 390 px |
+| 2D drawings, `--2d` | 161 | **0** | 1280 and 390 px |
+| Logic, `check-logic.mjs` | 222 | **0** | 12 programs, the cylinder, the sweater on 4 and 2 beds, the warp panel, the compound needle, 73 notation panels, 3 rule cards |
+
+(Fewer frames than in Phase 1 because the animations are fewer and shorter; the steps are finer: 200 a pass and more, and wherever
+two samples differ by a jump the check halves the step until it knows whether the jump is real.)
+
+Negative controls: geometry 31 of 31 planted faults, 1 of 1 right record left alone; logic 73 of 73 and 20 of 20.
+`verify-page.mjs`: 462 checks, all pass. Everything runs in under 12 minutes: 3D 140 s, layout 55 s, 2D 170 s, logic 100 s, the page 90 s.
+
+**Rules the visual pass added**, each for something that looked wrong and had passed, each with a planted fault:
+
+| Rule | What it says | What it found |
+|---|---|---|
+| `alike` | a loop nothing has touched yet looks like plain knitting (0.5 mm) | fabric already pulled out of shape by 1 to 4.5 mm before any needle moved, at the start of four animations |
+| `stir` | yarn does not move while every needle, bed, carrier and guide stands still | the warp panel twitched at every join between rows |
+| `dark` | no yarn among the needles is drawn at less than half its own brightness | yarn faded out at row ends, so a row seemed to stop in mid-air |
+| `corner` in 2D | no stroke of yarn turns by more than 15 degrees at a point | sharp corners at the hooks of the loop map |
+| `letter` | each letter is on its own loop from start to end, points at that loop, at a part of it you can see | letters lost on the way, letters pointing at the yarn in front of their loop (15 places) |
+
+**Found on the way and fixed** (beyond F and M below): a tuck loop that slipped under the held loop inside the hook; loops that ended beside
+the hook instead of in it (three clips; `solve/stages.mjs` now refuses such a clip); the bind-off ending with two loops and its
+carrier parked over needles about to hand a loop across; the "next pass" rule card showing a transfer between needles that do not
+face each other; the caption that a compound needle "can park a loop and still knit"; the carrier jumping 1.3 needles at a turn; cut
+yarn ends drawn as hollow pipes; two Animation 1 and 4 programs that threw and could not be drawn at all; a player whose first frame
+could step its clock below zero, which stopped Diagram D for good.
+
 ## Front bed: sources and mismatches
 
 Checked against Spencer (*Knitting Technology*, 3rd ed.), Stoll patents US 4,713,948 / 4,827,739 / 4,505,134, Schieber
 US 4,012,927, Shima US 6,799,443 / EP 0751248 / US 7,380,419, Groz-Beckert's flat-needle brochure and US 6,298,693,
 Asahi EP 0235987, customs ruling HQ 958642, US 4,080,807, two dissertations (TU Dresden 2011, RMIT 2009) and CMU papers.
-Every line below has at least two of them unless it says otherwise.
+Every line below has at least two of them unless it says otherwise. F12 to F14 were found while Phase 2 rebuilt the drawings.
 
 What the sources agree on: the beds stand 90 to about 104 degrees apart (45 each is the usual figure); the verge is the
 gap-side edge of the bed, where the old loop is held as the needle rises and knocked over as it falls; the hook, its tip
@@ -167,6 +202,9 @@ tuck height; a missed needle stays at rest and the yarn floats on the gap side o
 | F9 | knock-over is only 2.2 mm below rest, far too shallow for the 21 mm loop that is drawn | the stitch cam pulls the hook well below the verge; that depth is the loop length (Spencer p. 24) | depth from the loop length |
 | F10 | 2D Animation 1 stands its bed at 40 degrees, the yarn-path drawing (D) far flatter, everything else at 45 | 45 degrees each side | one angle, 45, everywhere |
 | F11 | "directly opposite" is said of needles that must pass each other | opposite in the count, a little to one side in the machine (F6) | said once, where transfer is taught |
+| F12 | the flat drawings of the beds in section draw the hooks opening down, into the gap | the hook and latch are on the upper side of the needle (Spencer p. 212; Stoll training p. 17) | every hook opens up, on every bed, in 2D as in 3D |
+| F13 | the page says the transfer spring is "the shoulder that opens a loop" | two parts: the shoulder on the stem lifts the loop, the leaf spring beside the stem holds it wide (US 4,012,927; US 6,298,693) | drawn as two parts in Phase 2; the sentence is corrected in Phase 4 |
+| F14 | a tucked loop is drawn beside or under the held loop, whichever way it fell | like rings on a rod, two loops keep the order they came in, the youngest nearest the hook; in the fabric the tuck's head lies on the reverse of the held stitch (Spencer, the tuck stitch, quoted by Textile Learner). One source and a mechanical argument | the order is held in the solver, and the logic check reads it |
 
 ## Machine logic: sources and mismatches
 
@@ -193,6 +231,31 @@ Full notes with quotes and links: `research/four-bed-transfers.md`, `research/fr
   machine's own cam timing. The solved motion is baked as clips one needle wide, and the page puts clips side by side from
   each needle's state, so a wrong state cannot be drawn. (A trial of the plain knitting clip, put back together for a row
   of seven needles, measures no contact violation at 468 moments.)
-- Front-bed corrections F1 to F11 and machine-logic corrections M1 to M11 are made in that rebuild.
+- What the page is made of now is said at the head of each module and in CLAUDE.md. One moment of one program (`Cloth.when(t)`) is
+  drawn three ways: the 3D view, the loop map under it and the caption. Without WebGL the page paints the same scene itself
+  (`knitting-machines-soft.js`), so the old hand-drawn fallbacks are gone.
+- Animations 1, 2, 3, 6 and 7 show a whole row with its edges; 4, 5 and 9 show a piece of something wider, cut off square.
+- Colours: knitted yarn petrol, the yarn being laid light teal, the loop being followed plum (letter A). With several yarns: A petrol,
+  B plum, C indigo, D mint.
+- Dropped: Animation 1's take-down switch and Animation 5's "seamless zones" (neither helped the page's two questions). Animation 3
+  is about holding only; transferring is Animation 6. Animation 4 shows two carriers, two rows each; intarsia and plating are
+  section 14's still figures.
+- Left alone: the edge row's caption calls the sleeves "the sleeve on the left" and "on the right", since a left sleeve is the wearer's.
 - The checks' own rules: a page that hangs or throws is reported as not measured, and an empty selection is an error, so
   neither can read as "no violations".
+
+## For Phase 3
+
+At 390 px Animation 3's front bed has no name in the view from above. The four-bed side view is small at 1280 px with height to spare.
+Animation 6's loop map marks the carrier's line although only its last pass lays yarn. In the loop map a knocked-over loop A
+disappears at "Drawing the stitch"; it could stay, faded. Hooks or slider: a latch needle holds a loop on its hook or on its stem; only
+a compound needle has a slider that can hold one.
+
+## For Phase 4
+
+Section 02: the transfer spring's sentence (F13), and a slider's loops: knitting cannot go on while the slider of the same needle, or the
+transfer bed it serves, holds a loop (MIT; US 5,992,183). Section 03 uses racking, the back bed, parking, four beds and
+carriers before they are taught; `aside#holding` mentions racking before section 09. Section 15 quotes "The simulator" without
+saying what it is. Section 17 has placeholders. The glossary's weft entry names the wrong sections. Diagram F's card keeps two sources in brackets
+that have no note. Yarn A is ink in section 14's figures and the notation and petrol in Animation 4. Word count "before": the page at `e77f886`.
+After cutting citations: `node tools/knitting-machines-proto/notes.mjs --write`.
