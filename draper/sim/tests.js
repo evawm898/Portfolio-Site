@@ -37,8 +37,9 @@ export function stripTest(material, { load, along = 'warp', h = 0.0075, spin = 0
 /* ---------- cantilever: bending length ----------
    A strip slid out over an edge until its tip touches a plane 41.5° below the horizontal; half the overhang. Here the
    overhang is solved for: each trial is a strip clamped at the edge and left to droop. The mesh has at least eight rows
-   over the overhang, and as many rows and columns at every trial: one more or less moves the reading by 0.4 %. The strip is
-   `pushed`: it is bent one way from flat, so it feels the threads rubbing as well as the spring in them (model.js, rub). */
+   over the overhang, and as many of them, and of points across the clamp, at every trial: one more or less moves the reading
+   by 0.4 %. The strip is `pushed`: it is bent one way from flat, so it feels the threads rubbing as well as the spring in
+   them (model.js, rub). */
 export const PLANE_DEG = 41.5;
 export function overhangTest(material, { overhang, rows = 8, along = 'warp', spin = 0, width = 0.05, across = Math.max(2, Math.round((width * rows) / overhang)), watch = null } = {}) {
   const e = overhang / rows, back = 2 * e;

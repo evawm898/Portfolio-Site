@@ -274,6 +274,8 @@ When each comes to rest that way, with the phone's frame times put in by estimat
 | Soft knit | 2.7 | 6.2 | 2.3 | 2.3 |
 | Viscose jersey | 2.7 | 3.0 | 2.4 | 5.3 |
 
+At 20 mm each of them takes 2 to 4.
+
 **This server, for comparison:** one core of a 2.1 GHz Xeon, plain JavaScript, no self-collision, the first round's engine. The phone
 takes 0.4 to 0.5 times as long as JavaScriptCore here from 15 mm down, and 0.3 times as long as Node, so a speed measured here can
 be turned into one for the phone.
@@ -303,22 +305,26 @@ each with its reasoning in the header:
 
 | Every frame counted, for 6 to 30 seconds or until it rests | Runs | Crossings |
 |---|---|---|
-| Circle 56 cm across over a 16 cm cylinder: the six fabrics and the loosest chiffon; 10, 15 and 20 mm; 8 to 40 iterations, and as many as the page would give it | 72 | 0 |
-| Flounce, two full circles round a 10 cm limb: the same | 72 | 0 |
-| Circle thrown together from all sides at up to 5 m/s, soft and stiff | 2 | 0 |
+| Circle 56 cm across over a 16 cm cylinder: the six fabrics and the loosest chiffon; 10, 15 and 20 mm; 8 to 40 iterations, and as many as the page would give it | 79 | 0 |
+| Flounce, two full circles round a 10 cm limb: the same | 79 | 0 |
+| Two sheets thrown flat at each other at 5 m/s each, soft and stiff, eight iterations | 2 | 0, each still on its own side |
+| A soft sheet held along its middle and let go, so that its halves swing shut | 1 | 0 |
 | For comparison, three seconds of the knit at 15 mm with self-collision off | 2 | 91 at worst on the circle, 322 on the flounce |
 
 **What it took for layers to behave like cloth, and not only to stay apart:**
 
 - **They come to rest.** Judged by speed alone, a pair at rest was let go in one step and caught in the next, for ever. Pairs are
   also judged by the forces on them. The knit circle now rests after 2.1 s, a viscose jersey flounce after 3.1 (15 mm, 20
-  iterations).
+  iterations). And halfway through a step, a pair that was pressing is not let go for being a twentieth of a millimetre too far
+  apart: at eight iterations that is only an unfinished solve. Without that rule, 21 of 24 flounces in knit, jersey and lace were
+  still trembling after 15 s, with it 8.
 - **They slide as friction says.** Pairs are measured where a step ends and not where it starts, and friction is drawn from what
   each point has to carry. Three degrees past the friction angle a sheet speeds up at 0.525 m/s² where theory says 0.544. Three
   degrees under it, it creeps 0.3 mm in six tenths of a second.
 - **They start uncrossed and unsqueezed.** The flounce used to start as two circles' worth of cloth pressed into a ring. Chiffon
   stayed jammed 9 cm up the limb with a third of its mesh folded sharply. It now starts in eight flutes, and falls to 4 or 5 cm
-  below where it is held with 2 to 4 % folded sharply.
+  below where it is held with 2 to 4 % folded sharply. (Threads solved end to end have since freed the other start too: it ends up
+  hanging the same, a second or two later.)
 
 **What it does not do.** Every cloth is 2 mm thick to itself. It runs on the JavaScript solver only. And it keeps cloth from
 crossing, it does not undo a crossing: the cloth has to start out uncrossed, which a garment put together from its pattern has
@@ -379,14 +385,16 @@ cylinder, 10 mm mesh, nothing in the hems:
 | Silk satin and stretch lace | off after 3.9 s | 52 mm | 19 mm | 1 mm |
 | Stiff woven and soft knit | 9 mm | 6 mm | 26 mm | 0 mm |
 
-An iteration costs a third more for it, so a frame of eight takes about as long as one of ten did. Bending is not in the links
-between the points of a line, only in each point's own share.
+An iteration costs a third more for it, so a frame of eight takes up to a fifth longer than one of ten did. Bending is not in the
+links between the points of a line, only in each point's own share.
 
 ### Contact, friction and folds
 
-**Contact.** A point counts as touching if the force on it would push it through against its own stiffness. Judged by its
-mass alone, 6 of 16 demo settings were still twitching after 8 seconds. No point moves faster than 10 m/s: without that cap,
-ten times the card's load put on all at once ran away in 3 tries of 12 instead of recovering.
+**Contact.** A point counts as touching if the force on it would push it through against its own stiffness. Judged by its mass
+alone, points that only hover are dragged to the wall and let go again, and the lightest cloth never stops trembling: silk satin
+sewn to chiffon was still moving at 5 cm/s after 8 seconds and had slid 9 cm, where it should have stayed within one (10 mm, eight
+iterations). No point moves faster than 10 m/s: without that cap, ten times the card's load put on all at once ran away in 3 tries
+of 12 instead of recovering.
 
 **Friction pressure** is the push that would balance each point, including what the unfinished solve still owes. Reading it
 from the contact spring alone made sliding cloth stop in half the distance. Millimetres slid along a cylinder:
@@ -459,7 +467,7 @@ own and shares nothing with it yet. To drape its patterns, something has to turn
 | `draper/sim/scenes.js`, `draper/sim/bench.js`, `draper/sim/pace.js`, `draper/sim/view.js`, `draper/sim/worker.js`, `draper-sim.html/.css/.js` | the page |
 | `tools/draper/calibrate.mjs` | tune a card from the command line; `--write` tunes the six again and stores them |
 | `tools/draper/bench.mjs` | the solver's speed without a screen |
-| `tools/draper/verify-sim.mjs` | the bars and the privacy rule; `--negative-control` breaks a copy 54 ways and wants each one noticed |
+| `tools/draper/verify-sim.mjs` | the bars and the privacy rule; `--negative-control` breaks a copy 55 ways and wants each one noticed |
 | `tools/draper/verify-sim-page.mjs` | the page in Chromium, WebGPU included; `--negative-control` breaks it 14 ways |
 
 `verify-sim.mjs` runs in CI (`draper-sim-gate.yml`). The page check wants a browser with WebGPU and is run by hand. After a change to
@@ -496,3 +504,6 @@ Sources: [drape coefficient](https://eprints.whiterose.ac.uk/id/eprint/82935/1/F
 - **Dec 23** Threads solved end to end, in both solvers. Light wovens stay on the body at eight iterations. The document had said that
   twenty used to be enough; that was so at 15 mm and not at 10. All cards tuned again, in a third less time.
 - **Dec 23** Cloth that hardly moves gets twice the time for a frame, which lets it come to rest instead of creeping on.
+- **Dec 23** With the better solver, seven of the faults planted in the gate no longer did any harm its checks could see. Those checks
+  now measure what each rule is for: two sheets thrown at each other, the closed threads of a sleeve, layers dropped halfway through
+  a step, the lightest cloth on the body, how a flounce starts, and how smoothly the droop of a strip follows its stiffness.

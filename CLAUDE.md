@@ -13353,7 +13353,7 @@ anything ran, results, limits, what joining the pattern core takes), then `cpu.j
 - **Privacy: nothing the user enters (fabric cards, body meshes, measurements) is uploaded, committed or deployed.** It stays
   on the device (`library.js`, IndexedDB) and in files the user exports. Every card, body and number in the repository is
   invented. The page's own policy forbids it to connect, and check V in the gate reads every script for a way out.
-- Gates: `node tools/draper/verify-sim.mjs` (Node, CI `draper-sim-gate.yml`, 54 mutants) and `verify-sim-page.mjs` (Chromium
+- Gates: `node tools/draper/verify-sim.mjs` (Node, CI `draper-sim-gate.yml`, 55 mutants) and `verify-sim-page.mjs` (Chromium
   with software WebGPU, by hand, 14 mutants; it turns smooth scrolling off, or its clicks miss). The phone's speed is in SIM-PLAN.md.
 
 ## `/knitting-machines` — Field Notes No. 05, "Needle by Needle" (pointer only)
