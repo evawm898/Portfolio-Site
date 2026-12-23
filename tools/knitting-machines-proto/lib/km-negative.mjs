@@ -122,6 +122,8 @@ export async function logic({ fromSolid, fromMap, readBack, readLetters, compare
     lettered('a letter whose pointer ends on another yarn', 'Animation 2 · tuck', 'letter', r => r.forEach(f => f.cut.letters.forEach(l => { if (l.s === 'B') l.y = 'c0'; })));
     lettered('a letter whose pointer ends at the foot of its loop', 'Animation 2 · tuck', 'letter', r => r.forEach(f => f.cut.letters.forEach(l => { if (l.s === 'A') l.at[1] += 40; })));
     lettered('a letter whose pointer ends beside its yarn', 'Animation 2 · tuck', 'letter', r => r.forEach(f => f.cut.letters.forEach(l => { if (l.s === 'A') l.d = 9; })));
+    const over = front => r => r.forEach(f => f.cut.letters.forEach(l => { if (l.s === 'B') { l.front = front; l.seen = { c1: 8, c0: 2 }; } }));
+    lettered('a letter that points at a part of its loop you can see is left alone', 'Animation 2 · tuck', null, over('c1')); lettered('a letter that points at its loop where another yarn covers it', 'Animation 2 · tuck', 'letter', over('c0'));
   }
   // ---- the readers of their own
   { // needles running past a feeder
@@ -159,6 +161,7 @@ export async function logic({ fromSolid, fromMap, readBack, readLetters, compare
     page('the tucking needle knits', 'actions', 'diary', { 'knitting-machines-animations.js': [["tuck: program([{ d: 1, op: { [F]: 'T' } }, { d: -1 }], 'tuck',", "tuck: program([{ d: 1 }, { d: -1 }], null,"]] }),
     page('two loops that share one label in the view from the side', 'actions', 'letter', { 'knitting-machines-animations.js': [["w.lab('loop ' + id, tags[id],", "w.lab('loop', tags[id],"]] }),
     page('a pointer that takes a loop\'s foot for its head', 'twobed', 'letter', { 'knitting-machines-3d.js': [['const n = over.get(id); if (n)', 'const n = null; if (n)']] }),
+    page('pointers that end on the nearest part of a loop, covered or not', 'twobed', 'letter', { 'knitting-machines-animations.js': [['room.findIndex(d => d > 0.68)', 'room.findIndex(() => true)']] }),
     page('the back bed racks two needles, not one', 'twobed', 'racking', { 'knitting-machines-animations.js': [['{ rack: [0, 1] }, { d: -1,', '{ rack: [0, 2] }, { d: -1,'], ['{ rack: [1, 0] }, { d: 1 }] }),', '{ rack: [2, 0] }, { d: 1 }] }),']] }),
     page('delivering needles that stop at clearing height', 'twobed', 'diary', { 'knitting-machines-yarn.js': [['TRANSFER: 23.2,', 'TRANSFER: 15.3,']] }),
     async () => { const R = await notation({ edits: { 'knitting-machines-howto.js': [["export const BINDOFF_CHART = ['RKKKKKKK',", "export const BINDOFF_CHART = ['KRKKKKKK',"]] }, pick: n => n === '§12 bind-off' }); told('in the page: a bind-off that starts at needle 2', 'moves', R.out.map(r => r.rule)); },

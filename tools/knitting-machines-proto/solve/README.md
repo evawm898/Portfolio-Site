@@ -1,0 +1,26 @@
+# The yarn of /knitting-machines, solved
+
+The page draws yarn from packed clips in `knitting-machines-data/` (one file a scene). They are made here, offline: a yarn is a
+chain of points that cannot stretch, held clear of the steel and of every other yarn, pulled by the take-down and by the needles
+that move as the page moves them. Nothing is keyed by hand. The machine's measurements are the page's own (`rig.mjs` reads
+`knitting-machines-yarn.js`): change a needle, a bed or a cam there and the clips have to be solved again.
+
+| File | What it shows | Made with |
+| --- | --- | --- |
+| `plain.json` | plain knitting, and a row's edge where the yarn turns | `runk.mjs`, `polish.mjs row.json wave.json`, `export.mjs wave.json clip-knit.json`; `edge.mjs clip-knit.json e.json`, `edge-film.mjs e.json clip-edge.json 80 0.02`; the file is `{ knit: clip-knit, edge: clip-edge }` |
+| `tuck.json`, `miss.json` | one needle tucks (misses), then the row knits | `build.sh tuck scenes/tuck.mjs T OUT`, `build.sh miss scenes/tuck.mjs M OUT` |
+| `transfer.json` | a loop goes from the front bed to the back bed and is knitted there | `build.sh transfer scenes/transfer.mjs` |
+| `sideways.json` | a loop moves one needle over, by way of the back bed | `build.sh sideways scenes/sideways.mjs` |
+| `hold.json` | a short row: some needles hold their loops while the others knit | `build.sh hold scenes/hold.mjs` |
+| `fourbed.json` | a reverse stitch in a row of the front layer, made on the back upper bed | `CALM=0.06:33:33.7 build.sh fourbed scenes/fourbed.mjs` |
+| `warp.json` | a row of warp knitting | `warp-cell.mjs 21.5 warp-cell.json`, `warp-film.mjs w.json`, `warp-pack.mjs w.json ../../../knitting-machines-data/warp.json` |
+
+`build.sh` runs a scene to the end: solve, polish the motion as a whole, keep the moments a curve needs, put it together the way
+the page does and measure it, repair what is too close, and refuse the clip unless every loop ends up in the hook it belongs in
+(`stages.mjs`). A scene takes from a few minutes to an hour. `verify-fabric.mjs` measures the plain fabric; `shots.mjs` (with
+`vw.sh`) draws moments of a solved scene; `spots.mjs` lists what the yarn touches in it.
+
+`stages.mjs` also reads off the drawn yarn when each thing happens to a loop. Those are the `STAGE` numbers in
+`knitting-machines-yarn.js`: when a clip changes, run it and copy them.
+
+After any change here: `check-geometry.mjs` and `check-logic.mjs`, over everything.

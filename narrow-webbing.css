@@ -91,7 +91,12 @@
   .nw-variants { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .nw-tension__sliders, .nw-calc__grid { grid-template-columns: minmax(0, 1fr); }
 }
+/* a drawing too wide for a phone scrolls inside its own box, up to the page's edge */
+@media (max-width: 780px) {
+  .km-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; margin-right: -6vw; padding-right: 6vw; }
+}
 @media (max-width: 600px) {
+  .km-scroll svg { min-width: 540px; }
   .nw-pair__slice .km-scroll svg, .nw-dw__grid .km-scroll svg { min-width: 480px; }
   .nw-pair__top .km-scroll svg { min-width: 360px; }
   .nw-mini__row { grid-template-columns: minmax(0, 1fr); }

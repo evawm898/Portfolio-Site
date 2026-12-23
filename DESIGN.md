@@ -229,12 +229,10 @@ timing); it may not exceed its ceiling, but reading 0 does not fail the run.
 | `dyeing.html` | `M1` | `24` | scrolls sideways: 920:+20 (measured 20 px; ceiling +max(4 px, 10 %) for font rendering) |
 | `frame.html` | `M3` | `13` | controls under 24 px: input#width 336×20; input#height 336×20 |
 | `hanabi.html` | `M3` | `15` | controls under 24 px: a.hb-back 46×17; label.hb-check 316×18 |
-| `knitting-machines.html` | `M3` | `26` | controls under 24 px: range inputs (22 px tall) after PR B |
 | `lantern.html` | `M2` | `17` | text under 10 px: (min 9px) button.ln-preset.is-on; button.ln-preset |
 | `lantern.html` | `M3` | `26` | controls under 24 px: button#resetAll.ln-btn.ln-btn--sm 46×19; input#points 352×20 |
 | `marble.html` | `M3` | `19` | controls under 24 px: button.mb-swatch.is-on 22×22; button.mb-swatch 22×22 |
 | `narrow-webbing.html` | `M2` | `6` | text under 10 px: (min 9.36px) span.nw-typ; span.nw-typ |
-| `narrow-webbing.html` | `M3` | `26` | controls under 24 px: range inputs (22 px tall) after PR B |
 | `plot.html` | `M3` | `39` | controls under 24 px: summary 330×18; input#gridFile 235×23 |
 | `plot.html` | `M4` | `2` | a panel over half the screen: div#plot-left 72%×93% |
 | `quantifying-comfort.html` | `M3` | `2` | controls under 24 px: range inputs (22 px tall) after PR B |
