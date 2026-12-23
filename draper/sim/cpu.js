@@ -12,7 +12,7 @@
    ONE SUBSTEP (h seconds), unknown δ = x − p
      (M (1 + c h) / h² + K) δ = M v / h + f(p)      c: air drag, K: stiffness at p, kept positive definite
      start from δ = h v, a few iterations; then x = p + δ, v = δ / h
-     preconditioner: each point's own 3 × 3 block, plus the patches (model.js) solved exactly as shifting wholes
+     preconditioner: every thread solved from end to end, plus the patches solved as shifting wholes (model.js, both)
    CONTACT is part of the same system: a stiff spring out of the body at every point that would end up inside it. Which
    points those are is asked twice, before the first iteration and halfway through, so cloth that is snatched against a
    body in a single step still stops at it.
@@ -51,7 +51,7 @@ export class CpuCloth {
     this.move = null;                                              // displacement per second of held points, or null
     this.dv = vec();                                               // how much each velocity changed in the last substep
     this.b = vec(); this.dx = vec(); this.r = vec(); this.z = vec(); this.q = vec(); this.Aq = vec();
-    this.md = new Float64Array(n); this.pre = new Float64Array(6 * n);
+    this.md = new Float64Array(n); this.pre = new Float64Array(6 * n); this.threadsOf = new Threads(cloth);
     this.fr = new Float64Array(FR * nt);                            // per triangle: thread directions and stiffnesses at p
     this.b0 = vec(); this.pre0 = new Float64Array(6 * n);          // the same without contact
     this.touch = new Uint8Array(n); this.dist = new Float64Array(n); this.nrm = vec(); this.kt = new Float64Array(n); this.press = new Float64Array(n); this.grip = vec(); this.gripped = new Uint8Array(n);
@@ -83,7 +83,7 @@ export class CpuCloth {
     this.prepare(h); this.begin();
     const { x, v, dv, dx, self } = this, ih = 1 / h, N = 3 * this.c.n, half = this.collider || self ? Math.ceil(this.iterations / 2) : this.iterations;
     this.iterate(half);
-    if (this.collider || self) { let touching = this.collider ? this.choose(true) : 0; if (self) touching += self.choose(dx, true, this); if (touching) { this.contacts(0); this.invert(); this.begin(); } this.iterate(this.iterations - half); if (this.collider) this.stop(); }
+    if (this.collider || self) { this.aside(); let touching = this.collider ? this.choose(true) : 0; if (self) touching += self.choose(dx, true, this); if (touching) { this.contacts(0); this.invert(); this.goOn(); } this.iterate(this.iterations - half); if (this.collider) this.stop(); }
     for (let a = 0, far = FASTEST * h; a < N; a += 3) { const l = Math.sqrt(dx[a] * dx[a] + dx[a + 1] * dx[a + 1] + dx[a + 2] * dx[a + 2]); if (l > far && this.c.w[a / 3] > 0) { const s = far / l; dx[a] *= s; dx[a + 1] *= s; dx[a + 2] *= s; } }
     if (self) self.guard(x, dx, this.collider ? { dist: this.dist, nrm: this.nrm, deepest: CONTACT.deepest } : null);
     for (let a = 0; a < N; a++) { const was = v[a]; v[a] = dx[a] * ih; dv[a] = v[a] - was; x[a] += dx[a]; }
@@ -157,6 +157,7 @@ export class CpuCloth {
   triangles() {
     const { n, nt, ti, tD, qd } = this.c, { x, b, fr, pre, md } = this;
     for (let i = 0; i < n; i++) { const a = 6 * i; pre[a] = pre[a + 3] = pre[a + 5] = md[i] + qd[i]; pre[a + 1] = pre[a + 2] = pre[a + 4] = 0; }
+    const { tu, tw } = this.c, { U } = this.threadsOf; U.fill(0);
     for (let q = 0; q < nt; q++) {
       const q3 = 3 * q, q4 = 4 * q, o = FR * q, a0 = 3 * ti[q3], a1 = 3 * ti[q3 + 1], a2 = 3 * ti[q3 + 2], a = tD[q4], bb = tD[q4 + 1], c = tD[q4 + 2], d = tD[q4 + 3];
       threads(this.c, x, q, fr);
@@ -170,28 +171,22 @@ export class CpuCloth {
         pre[e] += iso + su2 * ux * ux + sv2 * vx * vx + G * wx * wx; pre[e + 1] += su2 * ux * uy + sv2 * vx * vy + G * wx * wy; pre[e + 2] += su2 * ux * uz + sv2 * vx * vz + G * wx * wz;
         pre[e + 3] += iso + su2 * uy * uy + sv2 * vy * vy + G * wy * wy; pre[e + 4] += su2 * uy * uz + sv2 * vy * vz + G * wy * wz; pre[e + 5] += iso + su2 * uz * uz + sv2 * vz * vz + G * wz * wz;
       }
+      for (let l = 2 * q; l < 2 * q + 2; l++) {                      // the links of its threads
+        const e = 9 * tu[l]; if (e < 0) continue; const m = 4 * l, s = tw[m], t = tw[m + 1], S1 = tw[m + 2], T1 = tw[m + 3], iso = s * S1 * gu + t * T1 * gv, su2 = s * S1 * cu, sv2 = t * T1 * cv;
+        const wx = G * (s * vx + t * ux), wy = G * (s * vy + t * uy), wz = G * (s * vz + t * uz), px = S1 * vx + T1 * ux, py = S1 * vy + T1 * uy, pz = S1 * vz + T1 * uz, xy = su2 * ux * uy + sv2 * vx * vy, xz = su2 * ux * uz + sv2 * vx * vz, yz = su2 * uy * uz + sv2 * vy * vz;
+        U[e] += iso + su2 * ux * ux + sv2 * vx * vx + wx * px; U[e + 1] += xy + wx * py; U[e + 2] += xz + wx * pz;
+        U[e + 3] += xy + wy * px; U[e + 4] += iso + su2 * uy * uy + sv2 * vy * vy + wy * py; U[e + 5] += yz + wy * pz;
+        U[e + 6] += xz + wz * px; U[e + 7] += yz + wz * py; U[e + 8] += iso + su2 * uz * uz + sv2 * vz * vz + wz * pz;
+      }
     }
   }
 
-  invert() {                                                        // each 3 × 3 block, symmetric, in place; and the patches
-    const { n, w } = this.c, { pre } = this;
-    this.patches.factor(this);
-    for (let i = 0; i < n; i++) {
-      const o = 6 * i; if (w[i] === 0) { pre.fill(0, o, o + 6); continue; }
-      const a = pre[o], b = pre[o + 1], c = pre[o + 2], d = pre[o + 3], e = pre[o + 4], f = pre[o + 5];
-      const A = d * f - e * e, B = c * e - b * f, C = b * e - c * d, k = 1 / (a * A + b * B + c * C);
-      pre[o] = A * k; pre[o + 1] = B * k; pre[o + 2] = C * k; pre[o + 3] = (a * f - c * c) * k; pre[o + 4] = (b * c - a * e) * k; pre[o + 5] = (a * d - b * b) * k;
-    }
-  }
+  invert() { this.patches.factor(this); this.threadsOf.factor(this.pre); }
 
   /* y = A q */
   apply(q, y) {
-    const { n, nt, ti, tD, qp, qj, qv, w } = this.c, { md, fr, touch, nrm, kt } = this, K = CONTACT.k;
-    for (let i = 0; i < n; i++) {
-      const a = 3 * i, m = md[i]; let x0 = m * q[a], y0 = m * q[a + 1], z0 = m * q[a + 2];
-      if (touch[i]) { const t = kt[i], nx = nrm[a], ny = nrm[a + 1], nz = nrm[a + 2], s = (K - t) * (nx * q[a] + ny * q[a + 1] + nz * q[a + 2]); x0 += t * q[a] + s * nx; y0 += t * q[a + 1] + s * ny; z0 += t * q[a + 2] + s * nz; }
-      y[a] = x0; y[a + 1] = y0; y[a + 2] = z0;
-    }
+    const { n, nt, ti, tD, qp, qj, qv } = this.c, { md, fr } = this;
+    for (let i = 0, a = 0; i < n; i++, a += 3) { const m = md[i]; y[a] = m * q[a]; y[a + 1] = m * q[a + 1]; y[a + 2] = m * q[a + 2]; }
     for (let i = 0; i < n; i++) {
       const a = 3 * i, xi = q[a], yi = q[a + 1], zi = q[a + 2]; let fx = 0, fy = 0, fz = 0;
       for (let k = qp[i], end = qp[i + 1]; k < end; k++) {
@@ -210,36 +205,35 @@ export class CpuCloth {
       const f1x = a * px + c * rx, f1y = a * py + c * ry, f1z = a * pz + c * rz, f2x = b * px + d * rx, f2y = b * py + d * ry, f2z = b * pz + d * rz;
       y[a0] -= f1x + f2x; y[a0 + 1] -= f1y + f2y; y[a0 + 2] -= f1z + f2z; y[a1] += f1x; y[a1 + 1] += f1y; y[a1 + 2] += f1z; y[a2] += f2x; y[a2 + 1] += f2y; y[a2 + 2] += f2z;
     }
-    if (this.self) this.self.apply(q, y);
+    this.contact(q, y);
     if (this.c.nHeld) for (const i of this.c.heldIds) { y[3 * i] = 0; y[3 * i + 1] = 0; y[3 * i + 2] = 0; }
   }
 
-  /* conjugate gradients from the δ in dx */
-  begin() {
-    const N = 3 * this.c.n, { b, dx, r, z, q, Aq } = this;
-    this.apply(dx, Aq); for (let a = 0; a < N; a++) r[a] = b[a] - Aq[a];
-    if (this.c.nHeld) for (const i of this.c.heldIds) { r[3 * i] = 0; r[3 * i + 1] = 0; r[3 * i + 2] = 0; }
-    this.rz = this.precondition(r, z); q.set(z);
+  /* y += the part of A that comes from the body and from other layers, the only part that changes halfway through a step */
+  contact(q, y) {
+    if (this.collider) {
+      const { n } = this.c, { touch, nrm, kt } = this, K = CONTACT.k;
+      for (let i = 0; i < n; i++) if (touch[i]) { const a = 3 * i, t = kt[i], nx = nrm[a], ny = nrm[a + 1], nz = nrm[a + 2], s = (K - t) * (nx * q[a] + ny * q[a + 1] + nz * q[a + 2]); y[a] += t * q[a] + s * nx; y[a + 1] += t * q[a + 1] + s * ny; y[a + 2] += t * q[a + 2] + s * nz; }
+    }
+    if (this.self) this.self.apply(q, y);
   }
+
+  /* conjugate gradients from the δ in dx: r is what is still wrong */
+  begin() { const { b, dx, r, Aq } = this; this.apply(dx, Aq); for (let a = 0; a < r.length; a++) r[a] = b[a] - Aq[a]; this.rest(); }
+  /* the same halfway, when only the contacts have changed: r less what they were worth, set aside before, plus what they are now */
+  aside() { const { b, dx, Aq } = this; Aq.fill(0); this.contact(dx, Aq); for (let a = 0; a < Aq.length; a++) Aq[a] -= b[a]; }
+  goOn() { const { b, dx, r, z, Aq } = this; z.fill(0); this.contact(dx, z); for (let a = 0; a < r.length; a++) r[a] += Aq[a] + b[a] - z[a]; this.rest(); }
+  rest() { if (this.c.nHeld) for (const i of this.c.heldIds) { this.r[3 * i] = 0; this.r[3 * i + 1] = 0; this.r[3 * i + 2] = 0; } this.rz = 0; }
   iterate(count) {
     const N = 3 * this.c.n, { dx, r, z, q, Aq } = this;
-    for (let it = 0; it < count && this.rz > 1e-24; it++) {
+    for (let it = 0; it < count; it++) {
+      const rz = this.precondition(r, z), be = this.rz > 0 ? rz / this.rz : 0; if (!(rz > 1e-24)) break; this.rz = rz; for (let a = 0; a < N; a++) q[a] = z[a] + be * q[a];
       this.apply(q, Aq); let qAq = 0; for (let a = 0; a < N; a++) qAq += q[a] * Aq[a];
-      if (!(qAq > 0)) break;
-      const al = this.rz / qAq; for (let a = 0; a < N; a++) { dx[a] += al * q[a]; r[a] -= al * Aq[a]; }
-      const was = this.rz; this.rz = this.precondition(r, z); const be = this.rz / was; for (let a = 0; a < N; a++) q[a] = z[a] + be * q[a];
+      if (!(qAq > 0)) break; const al = rz / qAq; for (let a = 0; a < N; a++) { dx[a] += al * q[a]; r[a] -= al * Aq[a]; }
     }
   }
 
-  precondition(r, z) {
-    const { n } = this.c, { pre } = this; let s = 0;
-    for (let i = 0; i < n; i++) {
-      const o = 6 * i, a = 3 * i, x = r[a], y = r[a + 1], w = r[a + 2];
-      const zx = pre[o] * x + pre[o + 1] * y + pre[o + 2] * w, zy = pre[o + 1] * x + pre[o + 3] * y + pre[o + 4] * w, zz = pre[o + 2] * x + pre[o + 4] * y + pre[o + 5] * w;
-      z[a] = zx; z[a + 1] = zy; z[a + 2] = zz; s += x * zx + y * zy + w * zz;
-    }
-    return s + this.patches.add(r, z);
-  }
+  precondition(r, z) { z.fill(0); return this.threadsOf.add(r, z) + this.patches.add(r, z); }
 
   /* The part of a stretch that stays: it follows the largest stretch seen, with the creep time as its lag. */
   set(dt) {
@@ -254,6 +248,46 @@ export class CpuCloth {
   strain(out) { return strainOf(this.c, this.x, out); }
   tension(out) { return tensionOf(this.c, this.x, out); }
   speed() { let m = 0; const { v } = this; for (let a = 0; a < v.length; a += 3) m = Math.max(m, v[a] * v[a] + v[a + 1] * v[a + 1] + v[a + 2] * v[a + 2]); return Math.sqrt(m); }
+}
+
+/* THREADS. Cloth is stiff along its threads and loose across them, so a pull runs along a thread, point by point. Every line of
+   points along the warp and along the weft (model.js, layThreads) is therefore solved exactly, end to end, as if the rest of
+   the cloth stood still: a chain of 3 × 3 blocks, worked down once and back up once. Bending is in the blocks but not in the
+   links between them.
+   WHAT FOR. Solved point by point, ten iterations left most of a chiffon's weight hanging on the unfinished solve. The body felt
+   under half of it, friction was as much too weak, and the cloth slid off. This way eight are enough for all of it. */
+export class Threads {
+  constructor(cloth) { const N = cloth.la.length; this.c = cloth; this.U = new Float64Array(9 * N); this.I = new Float64Array(6 * N); this.G = new Float64Array(9 * N); this.y = new Float64Array(3 * N); }
+  /* U: what a link's earlier end (rows) feels of its later end (columns). pre: every point's own block. */
+  factor(pre) {
+    const { la, lf } = this.c, { U, I, G } = this;
+    for (let p = 0; p < la.length; p++) {
+      const o = 6 * la[p], m = 6 * p; let a = pre[o], b = pre[o + 1], c = pre[o + 2], d = pre[o + 3], e = pre[o + 4], f = pre[o + 5];
+      if (!lf[p]) {
+        const q = 9 * p, k = m - 6, A = I[k], B = I[k + 1], C = I[k + 2], D = I[k + 3], E = I[k + 4], F = I[k + 5], u0 = U[q], u1 = U[q + 1], u2 = U[q + 2], u3 = U[q + 3], u4 = U[q + 4], u5 = U[q + 5], u6 = U[q + 6], u7 = U[q + 7], u8 = U[q + 8];
+        const g0 = G[q] = u0 * A + u3 * B + u6 * C, g1 = G[q + 1] = u0 * B + u3 * D + u6 * E, g2 = G[q + 2] = u0 * C + u3 * E + u6 * F, g3 = G[q + 3] = u1 * A + u4 * B + u7 * C, g4 = G[q + 4] = u1 * B + u4 * D + u7 * E, g5 = G[q + 5] = u1 * C + u4 * E + u7 * F, g6 = G[q + 6] = u2 * A + u5 * B + u8 * C, g7 = G[q + 7] = u2 * B + u5 * D + u8 * E, g8 = G[q + 8] = u2 * C + u5 * E + u8 * F;
+        a -= g0 * u0 + g1 * u3 + g2 * u6; b -= g0 * u1 + g1 * u4 + g2 * u7; c -= g0 * u2 + g1 * u5 + g2 * u8; d -= g3 * u1 + g4 * u4 + g5 * u7; e -= g3 * u2 + g4 * u5 + g5 * u8; f -= g6 * u2 + g7 * u5 + g8 * u8;
+      }
+      const A = d * f - e * e, B = c * e - b * f, C = b * e - c * d, k = 1 / (a * A + b * B + c * C);
+      I[m] = A * k; I[m + 1] = B * k; I[m + 2] = C * k; I[m + 3] = (a * f - c * c) * k; I[m + 4] = (b * c - a * e) * k; I[m + 5] = (a * d - b * b) * k;
+    }
+  }
+  /* z += the lines' answer to r; returns its share of r·z */
+  add(r, z) {
+    const { la, lf } = this.c, { I, G, y } = this, N = la.length; let s = 0, a = 0, b = 0, c = 0;
+    for (let p = 0; p < N; p++) {
+      const i = 3 * la[p], m = 6 * p, k = 3 * p; let x0 = r[i], x1 = r[i + 1], x2 = r[i + 2];
+      if (!lf[p]) { const q = 9 * p; x0 -= G[q] * a + G[q + 1] * b + G[q + 2] * c; x1 -= G[q + 3] * a + G[q + 4] * b + G[q + 5] * c; x2 -= G[q + 6] * a + G[q + 7] * b + G[q + 8] * c; }
+      const v0 = y[k] = I[m] * x0 + I[m + 1] * x1 + I[m + 2] * x2, v1 = y[k + 1] = I[m + 1] * x0 + I[m + 3] * x1 + I[m + 4] * x2, v2 = y[k + 2] = I[m + 2] * x0 + I[m + 4] * x1 + I[m + 5] * x2;
+      s += x0 * v0 + x1 * v1 + x2 * v2; a = x0; b = x1; c = x2;
+    }
+    for (let p = N - 1, on = false; p >= 0; p--) {
+      const i = 3 * la[p], k = 3 * p; let x0 = y[k], x1 = y[k + 1], x2 = y[k + 2];
+      if (on) { const q = 9 * p + 9; x0 -= G[q] * a + G[q + 3] * b + G[q + 6] * c; x1 -= G[q + 1] * a + G[q + 4] * b + G[q + 7] * c; x2 -= G[q + 2] * a + G[q + 5] * b + G[q + 8] * c; }
+      z[i] += x0; z[i + 1] += x1; z[i + 2] += x2; a = x0; b = x1; c = x2; on = !lf[p];
+    }
+    return s;
+  }
 }
 
 /* The coarse level: the same system as it looks when every patch can only shift as one. Small enough to solve exactly. */

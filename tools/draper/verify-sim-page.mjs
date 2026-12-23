@@ -9,6 +9,8 @@
    time:
      demo     WebGPU's answers match JavaScript's; the knit stretches and the woven holds, in the numbers and in the
               colours; all three colourings and both solvers work
+     light    on WebGPU, at the fewest iterations the page uses, silk satin sewn to chiffon comes to rest on the cylinder
+              instead of creeping off it
      folds    a circle and a flounce, stiff and as light as chiffon, fold without passing through themselves, and with
               self-collision switched off the page says where they do
      meshes   the soft knit drapes to its card at all three meshes, from stored results
@@ -49,6 +51,13 @@ const VISITS = {
     await p.click('[data-map="load"]'); ok(/N\/m$/.test(await p.textContent('#scaleTop')), `the load scale is in N/m, up to ${await p.textContent('#scaleTop')}`); [dark, light] = await shade(); ok(Math.abs(light / dark - 1) < 0.6, 'end to end, both sides are about as light on the load scale');
     await p.click('[data-map="cloth"]'); ok(await p.evaluate(() => getComputedStyle(document.getElementById('scale')).visibility === 'hidden'), 'no scale when the cloth is shown plain'); await p.click('[data-map="strain"]');
     await p.click('[data-solver="cpu"]'); await until(() => /JavaScript/.test(document.getElementById('status').textContent)); await rest(); const [cw, ck] = await read(); ok(Math.abs(ck.strain_pct / k.strain_pct - 1) < 0.05 && Math.abs(cw.load_N_per_m / w.load_N_per_m - 1) < 0.05, `on JavaScript the same: ${ck.strain_pct.toFixed(2)} % and ${cw.strain_pct.toFixed(3)} %`);
+  } },
+  /* a software adapter is slow enough that the page is down to its fewest iterations after a second. Off the middle by 36 mm is
+     where a full solve on JavaScript puts it; without the threads solved it goes on past the middle and off the other side */
+  light: { flags: GPU, size: [466, 678], async go(p, ok, until) {
+    await until(CHECKED); await p.click('[data-mesh="0.015"]'); await p.selectOption('#first', 'ex-2'); await p.selectOption('#second', 'ex-3'); await p.$eval('#hem', (e) => { e.value = '0'; e.dispatchEvent(new Event('input', { bubbles: true })); }); await p.click('[data-solver="gpu"]'); await until(() => draper.sim?.kind === 'gpu' && draper.demo.cloth.pieces[1].material.gsm === 50 && (draper.still || draper.sim.time > 8), 100000);
+    const r = await p.evaluate(async () => { const { PACE } = await import('/draper/sim/pace.js'), { sim } = draper, { n, mass, x0 } = sim.c, mid = (x) => { let s = 0, m = 0; for (let i = 0; i < n; i++) { s += mass[i] * x[3 * i + 2]; m += mass[i]; } return (1000 * s) / m; }; return { fewest: sim.iterations === PACE.least, iterations: sim.iterations, still: draper.still, seconds: sim.time, off: mid(sim.x) - mid(x0) }; });
+    ok(r.fewest && r.still && Math.abs(r.off - 36) < 8, `silk satin sewn to chiffon, ${r.iterations} iterations: ${r.still ? `at rest after ${r.seconds.toFixed(1)} s` : `still moving after ${r.seconds.toFixed(1)} s`}, ${r.off.toFixed(1)} mm to its heavier side (bar 28 to 44)`);
   } },
   folds: { flags: GL, size: [466, 678], async go(p, ok, until) {
     const note = () => p.textContent('#crossNote'), drop = async (...clicks) => { for (const c of clicks) await p.click(c); await until(() => draper.sim && draper.judge.now !== null); }, after = (frames) => p.waitForFunction((n) => draper.sim && draper.sim.time > n / 60 && draper.judge.now !== null, frames, { timeout: 90000, polling: 150 }), most = () => p.evaluate(() => draper.judge.most);
@@ -112,6 +121,7 @@ const VISITS = {
 /* name, file, the text that is there, what replaces it, the visit that has to notice */
 const MUTANTS = [
   ['gpu-stretch-is-off', 'draper/sim/gpu.js', 'let Tu = ku * su / lu;', 'let Tu = 1.2 * ku * su / lu;', 'demo'],
+  ['gpu-point-by-point', 'draper/sim/gpu.js', 'if (c.lf[p]) lines.push([]);', 'lines.push([]);', 'light'],
   ['ramp-upside-down', 'draper/sim/view.js', "'#1b3537', '#1c6b6b', '#2fa3a3', '#86cdc6', '#f3fbf9'", "'#f3fbf9', '#86cdc6', '#2fa3a3', '#1c6b6b', '#1b3537'", 'demo'],
   ['too-wide-for-a-phone', 'draper-sim.css', '.dr__table { width: 100%;', '.dr__table { min-width: 34rem;', 'nogpu'],
   ['tuning-goes-nowhere', 'draper-sim.js', "if (mine === run) startDemo(); if (state.card !== 'new') showCard();", "if (mine === run) tellFit(); if (state.card !== 'new') showCard();", 'cards'],
@@ -145,8 +155,9 @@ async function pool(jobs, work) { const queue = jobs.slice(), out = new Map(); a
 const t0 = Date.now(); let bad = 0; const took = () => `${((Date.now() - t0) / 1000).toFixed(0)} s`;
 if (args.includes('--negative-control') || arg('--mutant')) {
   for (const m of MUTANTS) { const n = readFileSync(HOME + m[1], 'utf8').split(m[2]).length - 1; if (n !== 1) { bad++; console.log(`✕ ${m[0]}: the text it changes is there ${n} times, not once`); } }
-  if (!bad) await pool(MUTANTS.filter((m) => !arg('--mutant') || arg('--mutant').includes(m[0])), async (m) => { const r = await visit(m[4], m), red = r.lines.filter((l) => !l[0]); if (!red.length) bad++; console.log(`${red.length ? 'ok' : '✕ '} ${m[0].padEnd(22)} ${m[4].padEnd(6)} ${red.length ? `caught: ${red[0][1]}` : 'NOT CAUGHT'}`); });
-  console.log(bad ? `\nFAIL: ${bad} not caught, ${took()}` : `\nPASS: ${MUTANTS.length} breakages, every one caught, ${took()}`);
+  const chosen = MUTANTS.filter((m) => !arg('--mutant') || arg('--mutant').includes(m[0]));
+  if (!bad) await pool(chosen, async (m) => { const r = await visit(m[4], m), red = r.lines.filter((l) => !l[0]); if (!red.length) bad++; console.log(`${red.length ? 'ok' : '✕ '} ${m[0].padEnd(22)} ${m[4].padEnd(6)} ${red.length ? `caught: ${red[0][1]}` : 'NOT CAUGHT'}`); });
+  console.log(bad ? `\nFAIL: ${bad} not caught, ${took()}` : `\nPASS: ${chosen.length} breakages, every one caught, ${took()}`);
 } else {
   const names = Object.keys(VISITS).filter((n) => !arg('--only') || arg('--only').includes(n)), all = await pool(names, (n) => visit(n)); let count = 0;
   names.forEach((n, i) => { console.log(`\n${n}  (${all[i].seconds.toFixed(0)} s)`); for (const [good, text] of all[i].lines) { count++; if (!good) bad++; console.log(`  ${good ? 'ok' : '✕ '} ${text}`); } });

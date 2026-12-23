@@ -1,10 +1,9 @@
 /* draper/sim/pace.js — how many iterations a frame has time for. Pure: no DOM, no clock of its own.
 
-   Heavy cloth is solved well enough by ten. Light cloth that hardly stretches, silk and chiffon, is not: with ten it falls in
-   slow motion and goes on creeping for over half a minute, with forty it falls as it should and hangs still after nine
-   seconds. Cloth sliding on the body wants at least fifteen. Where the cloth comes to rest is the same either way (cpu.js).
-   Four times as many cost at most twice the frame, so small cloth gets them and large cloth gives them up. */
-export const PACE = { least: 10, start: 20, most: 40, step: 5, aim: 13 };      // aim: milliseconds to solve a frame, which leaves time to draw it at 60 a second
+   Eight keep every cloth where it belongs: the lightest stays on the body and hangs in the folds it should (tools/draper/SIM-PLAN.md).
+   What more of them buy is calm. Silk and chiffon go on trembling for a while at eight and hang still within seconds at
+   twenty. Four times as many cost at most twice the frame, so small cloth gets them and large cloth gives them up. */
+export const PACE = { least: 8, start: 20, most: 40, step: 4, aim: 13 };       // aim: milliseconds to solve a frame, which leaves time to draw it at 60 a second
 
 export class Pace {
   constructor() { this.iterations = PACE.start; this.ms = 0; this.seen = 0; }

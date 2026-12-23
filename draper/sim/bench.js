@@ -1,7 +1,8 @@
 /* draper/sim/bench.js — times the solver. Pure: the page adds drawing, tools/draper/bench.mjs runs it without a screen. */
 import { benchScene, flounceScene, BENCH_EDGES } from './scenes.js';
+import { PACE } from './pace.js';
 
-export const BENCH = { substeps: 2, iterations: 10, damping: 4, warm: 8, frames: 40, enough: 20 };
+export const BENCH = { substeps: 2, iterations: PACE.least, damping: 4, warm: 8, frames: 40, enough: 20 };
 /* A square metre at five mesh sizes; then a flounce at two, nearly all of it folds, only with self-collision. */
 export const RUNS = [...BENCH_EDGES.map((h) => ({ what: 'square', h })), ...[0.015, 0.01].map((h) => ({ what: 'flounce', h }))];
 const median = (v) => { const s = v.slice().sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };

@@ -134,7 +134,7 @@ $('drop').onclick = () => { if (state.mode !== 'demo' || !sim) return startDemo(
 async function tryGpu() {
   try {
     const { name } = await gpuDevice(), r = await checkGpu(YARDSTICK); if (!r.ok) throw new Error(`its answers were ${(100 * r.worst).toFixed(1)} % away from the JavaScript solver's`);
-    state.gpu = true; state.gpuNote = `WebGPU (${name}) agrees with the JavaScript solver to ${(100 * r.worst).toFixed(1)} %.`; for (const b of pick('solver')) b.disabled = false;
+    state.gpu = true; state.gpuNote = `WebGPU (${name}) agrees with the JavaScript solver to ${(100 * r.worst).toFixed(2)} %.`; for (const b of pick('solver')) b.disabled = false;
     $('solverNote').textContent = `${state.gpuNote} It runs without self-collision.`;
   } catch (e) { state.gpu = false; state.gpuNote = `WebGPU not used: ${e.message}.`; $('solverNote').textContent = `! ${state.gpuNote}`; }
 }
