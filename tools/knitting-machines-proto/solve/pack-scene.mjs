@@ -27,10 +27,15 @@ for (const f of frames) for (const y of f.yarns) {
 const long = name => { const [c, j] = name.split('~').map(Number), p = meta.passes.find(p => p.yarn && p.c0 === c - 1); return p.to != null && j === Object.entries(p.op).filter(([id, o]) => inn(id) && (o === 'K' || o === 'T')).length - 1; };
 const given = (c, k, t, M) => { const m = plain.when(t), q = plain.hang(c, k, m); return q && evenly(q, M).flat(); };
 for (const [name, f, q, cutOff] of tails) { const back = f.pass.d < 0, c = +name.split('~')[0]; if (cutOff) { const g = given(c, back ? 0 : G, f.t, 40); if (g) q.push(...(back ? rev(g) : g).slice(3)); } put(name, f.t, back ? rev(q) : q, long(name) ? 40 : 12); }
+// CALM=0.06:33:33.7: the film smoothed over time from one moment to another, by that many needle pitches of the carriage's way: a yarn that
+// swings on after its needle has stopped comes to rest with it. (While needles run, it would be drawn into them. Towards the beginning
+// and the end of a stretch less and less, so that the next one still fits on)
+const [CALM, T0, T1] = (process.env.CALM || '0:0:0').split(':').map(Number), calm = (t, q) => CALM ? q.map((v, i) => {
+  if (t[i] < T0 || t[i] > T1) return v; let w = 1; const o = Float64Array.from(v); for (let h = 1; i - h >= 0 && i + h < q.length; h++) { const d = (t[i + h] - t[i - h]) / 2; if (d > 3 * CALM) break; const g = Math.exp(-0.5 * (d / CALM) ** 2); w += 2 * g; for (let j = 0; j < o.length; j++) o[j] += g * (q[i - h][j] + q[i + h][j]); } return o.map(x => x / w); }) : q;
 const clip = { n, needles: meta.needles, passes: meta.passes, t: {}, rows: {}, th: {} }; let bytes = 0; const left = [];
 for (const [name, g] of tr) {
   // only from when it is there for good
-  let from = 0; for (let i = 1; i < g.t.length; i++) if (frames.findIndex(f => f.t === g.t[i]) - frames.findIndex(f => f.t === g.t[i - 1]) > 1) from = i; const t = g.t.slice(from), q = g.q.slice(from).map(v => Float64Array.from(v));
+  let from = 0; for (let i = 1; i < g.t.length; i++) if (frames.findIndex(f => f.t === g.t[i]) - frames.findIndex(f => f.t === g.t[i - 1]) > 1) from = i; const t = g.t.slice(from), q = calm(t, g.q.slice(from).map(v => Float64Array.from(v)));
   let best = track(t, q, tolFor(name), SCENE_QUANTUM), off = 0;
   if (name.includes('.')) {
     const [c, id] = name.split('.'); (clip.rows[c] ||= []).push(id); const k = +id.slice(1), op = +c > 0 ? meta.passes.find(p => p.yarn && p.c0 === +c - 1).op[id] : 'K';

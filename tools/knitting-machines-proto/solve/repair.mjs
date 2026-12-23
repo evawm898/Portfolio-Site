@@ -13,8 +13,9 @@ export function clothFor(clip, knit, pad = 1) {
 // (the back lower bed of a four-bed machine is there too, its needles at rest)
 export const bedsOf = f => f.upper ? 'FBU' : 'FB', rest = f => f.upper ? Array.from({ length: f.n }, (_, k) => ({ id: 'B' + k, bed: 'B', k, x: k * P + RACK0, u: HEIGHT.REST, th: NEEDLE.SHUT + 0.05, leaf: 0 })) : [];
 const frame = (f, t) => { const m = f.when(t); return { t, needles: f.needles(m).concat(rest(f)), yarns: f.yarns(m).map(y => ({ id: 'c' + y.c, q: smooth(y.pts), ends: ['c' + (y.c - 1), 'c' + (y.c + 1)] })) }; };
-// (a little stricter than the page's own check, which looks at other moments than these)
-const BARS = { yy: 0.81, ys: 0.43, bend: 0.4, latch: -1.5 };
+// (a little stricter than the page's own check, which looks at other moments than these. YS=0.48: stricter still, for a place where the
+// page finds a yarn a hair too close to a part this solver knows only roughly, the bent end of a leaf spring)
+const BARS = { yy: 0.81, ys: +(process.env.YS || 0.43), bend: 0.4, latch: -1.5 };
 export function scan(f, times) { const out = []; let low = null; for (let i = 0; i < times.length; i += 200) { const r = measure(times.slice(i, i + 200).map(t => frame(f, t)), { bed: bedsOf(f), bars: BARS }); out.push(...r.list); if (!low) low = r.low; else for (const k in r.low) if (r.low[k][0] < low[k][0]) low[k] = r.low[k]; } return { list: out, low }; }
 // the yarns as they are drawn at a moment, each with the places where its points come from the window's own tracks
 function lay(f, w, m) {
@@ -77,7 +78,7 @@ export function repair(clip, knit, { step = 0.02, from = 0, rounds = 14, log = n
   const f = clothFor(clip, knit), w = f.windows[0], all = [], here = t => { const l = f.local(w, f.when(t)); return only.some(([a, b]) => l >= a && l <= b); }; for (let t = from; t <= f.length; t += step) if (!only || here(t)) all.push(+t.toFixed(5)); let { list, low } = scan(f, all), bad = [...new Set(list.map(q => q[2]))]; const first = bad.length; let kept = 0; log?.(`${all.length} moments, ${first} to put right`, summary(list));
   for (let r = 0; r < rounds && bad.length; r++) {
     for (const t of bad) {
-      const m = f.when(t), tl = f.local(w, m), mine = list.filter(q => q[2] === t), one = mine.length === 1 && mine[0], close = one && (one[0] === 'yy' && one[1] > 0.7 ? nudge(f, w, t, one[3], 0.822 + 0.003 * r) : one[0] === 'ys' && one[1] > 0.3 ? press(f, w, t, one[3], 0.445) : one[0] === 'bend' && one[1] > 0.15 && unbend(f, w, t, one[3], 0.42 + 0.004 * r)), { move } = close || clear(f, w, t, { rho: 0.8 + 0.05 * r, dYY: 0.825 + 0.01 * r, dYS: 0.47 + 0.007 * r });
+      const m = f.when(t), tl = f.local(w, m), mine = list.filter(q => q[2] === t), one = mine.length === 1 && mine[0], close = one && (one[0] === 'yy' && one[1] > 0.7 ? nudge(f, w, t, one[3], 0.822 + 0.003 * r) : one[0] === 'ys' && one[1] > 0.3 ? press(f, w, t, one[3], BARS.ys + 0.015) : one[0] === 'bend' && one[1] > 0.15 && unbend(f, w, t, one[3], 0.42 + 0.004 * r)), { move } = close || clear(f, w, t, { rho: 0.8 + 0.05 * r, dYY: 0.825 + 0.01 * r, dYS: 0.47 + 0.007 * r });
       for (const [name, d] of move) { const tr = clip.t[name]; if (tl < tr.k[0]) continue; const v = at(tr, tl); if (v.length !== d.length) throw new Error('points do not match: ' + name); for (let i = 0; i < v.length; i++) v[i] += d[i]; const k = Array.from(tr.k), j = k.findIndex(x => x >= tl - 5e-4), n = tr.w, V = Array.from(tr.v); if (j >= 0 && Math.abs(k[j] - tl) < 5e-4) V.splice(j * n, n, ...v); else { const i = j < 0 ? k.length : j; k.splice(i, 0, tl); V.splice(i * n, 0, ...v); kept++; } tr.k = Float32Array.from(k); tr.v = Float32Array.from(V); }
     }
     const near = new Set(); for (const t of bad) for (let e = -6; e <= 6; e++) near.add(+(t + e * step / 2).toFixed(4)); const s = scan(f, [...near].filter(t => t >= 0 && t <= f.length).sort((a, b) => a - b)); list = s.list; bad = [...new Set(list.map(q => q[2]))]; log?.(`round ${r + 1}: ${bad.length} left`, summary(list));

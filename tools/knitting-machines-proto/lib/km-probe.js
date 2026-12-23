@@ -380,21 +380,23 @@
   };
 
   // a row that hangs untouched is the same at every needle, and stays as it was until its needle, or one beside it, moves (or a yarn's guide).
+  // (Once a needle has made its stitch and is back at rest, the fabric under it has gone down by a row, and draws on the loops up to three
+  // needles away that have made none: short rows)
   // (S: how the program begins, before the first thing that is shown; if its front needles are not at rest there, there is nothing to say)
   const RODS = /^(front|back|back upper|front upper) needle \d+ stem and hook$|guide eyelet$/, rods = S => S.steel.filter(s => RODS.test(s.name));
   K.first = S => {
     const F = rods(S).filter(s => /^front needle/.test(s.name)).sort((a, b) => a.t[0] - b.t[0]), n = F.length; if (n < 5 || F.some(s => Math.abs(s.t[1] - F[0].t[1]) > 0.02)) return null;
     const pitch = (F[n - 1].t[0] - F[0].t[0]) / (n - 1), H = pitch * 0.48, all = rods(S).map(s => [s.name, s.t.slice()]), mid = F.slice(1, -1).map(s => s.t[0]), at = mid.map(x => K.near1(S, x, H)); if (at.some(q => q.length < 6)) return null;
     // the needle whose yarn is most like all the others' is the one they are held against
-    let best = [1e9, 0]; at.forEach((A, i) => { const w = at.reduce((m, B) => m + K.apart(B, A, H), 0); if (w < best[0]) best = [w, i]; }); return { pitch, H, all, mid, ref: at[best[1]], touched: new Set() };
+    let best = [1e9, 0]; at.forEach((A, i) => { const w = at.reduce((m, B) => m + K.apart(B, A, H), 0); if (w < best[0]) best = [w, i]; }); return { pitch, H, all, mid, ref: at[best[1]], touched: new Set(), up: new Set(), done: new Set() };
   };
   // the yarn round a needle's place, from the hooks to the first row below them: pieces [x, y, z, x, y, z], x from the needle
   K.near1 = (S, x0, H) => { const q = []; for (const y of S.yarn) { if (/^yarn from the/.test(y.name)) continue; const { X, n, vis } = y.line; for (let i = 0; i < n - 1; i++) { const a = i * 3; if (Math.abs(X[a] - x0) > H || Math.abs(X[a + 3] - x0) > H || X[a + 1] < -6 || (vis && !vis[i])) continue; q.push([X[a] - x0, X[a + 1], X[a + 2], X[a + 3] - x0, X[a + 4], X[a + 5]]); } } return q; };
   // the furthest any of A's points is from B (points near the cut, where B's yarn may go on outside, do not count)
   K.apart = (A, B, H = 1e9) => { let w = 0; for (const a of A) { if (Math.abs(a[0]) > H - 0.45 || a[1] < -5.4) continue; let b2 = 1e9; for (const b of B) { const ux = b[3] - b[0], uy = b[4] - b[1], uz = b[5] - b[2], wx = a[0] - b[0], wy = a[1] - b[1], wz = a[2] - b[2], t = Math.min(1, Math.max(0, (ux * wx + uy * wy + uz * wz) / (ux * ux + uy * uy + uz * uz || 1))), d = (wx - ux * t) ** 2 + (wy - uy * t) ** 2 + (wz - uz * t) ** 2; if (d < b2) b2 = d; } if (b2 > w) w = b2; } return Math.sqrt(w); };
   K.alike = (S, F0) => {
-    const now = new Map(rods(S).map(s => [s.name, s.t])), out = []; for (const [n, t] of F0.all) { const u = now.get(n); if (!u || Math.hypot(u[0] - t[0], u[1] - t[1], u[2] - t[2]) > 0.3) F0.touched.add(t[0]); }
-    F0.mid.forEach((x, i) => { if ([...F0.touched].some(m => Math.abs(m - x) < 1.6 * F0.pitch)) return; const A = K.near1(S, x, F0.H), d = Math.max(K.apart(A, F0.ref, F0.H), K.apart(F0.ref, A, F0.H)); if (d > CFG.alike) out.push({ rule: 'alike', a: `the loops at needle ${i + 2}`, b: '', v: d, bar: CFG.alike, at: [x, 0, 0] }); });
+    const now = new Map(rods(S).map(s => [s.name, s.t])), out = []; for (const [n, t] of F0.all) { const u = now.get(n), far = u ? Math.hypot(u[0] - t[0], u[1] - t[1], u[2] - t[2]) : 1e9; if (far > 0.3) F0.touched.add(t[0]); if (far > 5) F0.up.add(n); else if (far < 0.05 && F0.up.has(n)) F0.done.add(t[0]); }
+    F0.mid.forEach((x, i) => { if ([...F0.touched].some(m => Math.abs(m - x) < 1.6 * F0.pitch) || [...F0.done].some(m => Math.abs(m - x) < 3.6 * F0.pitch)) return; const A = K.near1(S, x, F0.H), d = Math.max(K.apart(A, F0.ref, F0.H), K.apart(F0.ref, A, F0.H)); if (d > CFG.alike) out.push({ rule: 'alike', a: `the loops at needle ${i + 2}`, b: '', v: d, bar: CFG.alike, at: [x, 0, 0] }); });
     return out;
   };
 

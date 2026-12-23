@@ -3,7 +3,8 @@
 #   solve (scenes/*.mjs) -> polish the whole of it (scene-film.mjs) -> keep the moments that matter (pack-scene.mjs)
 #   -> put it together as the page does, measure, put right what is still too close (repair.mjs) -> check that every loop
 #   ends up in the hook it belongs in (stages.mjs)
-# WORK: where the big files between the steps go (default: a folder in /tmp). SWEEPS, TOL: see below. Logs beside them.
+# WORK: where the big files between the steps go (default: a folder in /tmp). SWEEPS, TOL: see below; CALM: see pack-scene.mjs (the
+# four-bed scene was packed with 0.06:33:33.7). SKIP: 1 the scene is solved already, 2 polished as well. Logs beside them.
 set -e; ROOT=$(cd "$(dirname "$0")/../../.." && pwd); N=$1; SC=$2; shift 2; W=${WORK:-/tmp/knitting-solve}; mkdir -p "$W"
 # (it works on a copy, so the solver can be changed meanwhile)
 C=$(mktemp -d); mkdir -p "$C/tools/knitting-machines-proto"; cp -r "$ROOT/tools/knitting-machines-proto/solve" "$C/tools/knitting-machines-proto/"; cp "$ROOT/knitting-machines-yarn.js" "$C/"; cd "$C/tools/knitting-machines-proto/solve"; trap 'rm -rf "$C"' EXIT
