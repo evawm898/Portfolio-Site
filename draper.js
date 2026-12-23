@@ -9,8 +9,9 @@ import { orderText } from './draper/order.js';
 import { tiledPdf, layout, PAPER, SQUARE } from './draper/print.js';
 import { readSeamly, readMeasurements, writeSeamly, writeMeasurements } from './draper/seamly.js';
 import { View } from './draper/view.js';
+import BODICE from './draper/examples/bodice.js';
 
-const EXAMPLE = '/draper/examples/bodice.json', NOW = 'draper.current', SAVED = 'draper.saved', PREFS = 'draper.prefs';
+const NOW = 'draper.current', SAVED = 'draper.saved', PREFS = 'draper.prefs';
 const $ = (id) => document.getElementById(id);
 /* Every word on the page is set as text, never as markup: names come out of files. */
 function h(tag, attrs = {}, ...kids) { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (v == null || v === false) continue; if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'value' || k === 'checked' || k === 'disabled') e[k] = v; else e.setAttribute(k, v === true ? '' : v); } for (const c of kids.flat()) if (c != null && c !== false) e.append(c); return e; }
@@ -214,7 +215,7 @@ function openTexts(files, asEdit = false) {
   S.say = notes.join('\n'); if (!pat) { panel(); status(notes[0] || ''); return false; }
   if (asEdit) commit(pat, `${pat.name}: read. ${seamsPass(pat)}`); else load(pat, `${pat.name}: open. ${seamsPass(pat)}`); return true;
 }
-async function loadExample() { try { const r = await fetch(EXAMPLE); if (!r.ok) throw new Error(`the server answered ${r.status}`); openTexts([{ name: 'bodice.json', text: await r.text() }]); } catch (e) { status(`! The example did not load: ${e.message}`); } }
+function loadExample() { openTexts([{ name: 'bodice.json', text: JSON.stringify(BODICE) }]); }
 /* Hand a file over: the share sheet on a phone or tablet (which also prints), a download elsewhere. */
 function give(data, name, type) {
   const file = new File([data], name, { type }), touch = matchMedia('(pointer: coarse)').matches;
@@ -232,5 +233,5 @@ addEventListener('keydown', (e) => { if (!(e.metaKey || e.ctrlKey) || e.key.toLo
 window.__draper = { get pattern() { return S.pat; }, get view() { return view; }, state: S, walk: () => walkAll(S.pat), open: openTexts };
 const was = store.get(NOW, null); let ok = false;
 if (was) { try { const p = M.parse(was); if (Object.keys(p.pieces).length) { load(p, ''); ok = true; } } catch { status('! The last pattern could not be read again.'); } }
-if (!ok) { show(S.pat); panel(); await loadExample(); }
+if (!ok) { show(S.pat); panel(); loadExample(); }
 document.documentElement.dataset.ready = '1';

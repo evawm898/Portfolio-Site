@@ -20,7 +20,7 @@ every point, edge, notch, dart and seam has a name. `/draper` opens it, checks i
 |---|---|
 | `format`, `version` | `"draper"`, `1`. A newer version is refused, not half-read. |
 | `name`, `notes` | Text. |
-| `units` | `"cm"`. Nothing else is accepted. |
+| `units` | `"cm"`. Required; nothing else is accepted and nothing is assumed. |
 | `measurements` | Optional. Names and numbers, for reference. Nothing is computed from them. |
 | `pieces` | The pieces, by id. |
 | `seams` | Pairs of edges that are sewn together. |
@@ -148,6 +148,7 @@ result is stored. If the pattern needs a measurements file, open both files toge
 
 - The file does not say which edges are sewn together. Pair them in the page (**check** tab) or in the JSON.
 - A dart arrives as corners of the outline.
+- Two lines that cross within 5 mm of their shared corner are trimmed to the crossing, and the page says which corner.
 - Curves saved by versions from before about 2016 (`simple` and `path` curves) are not read. Open the pattern in
   Seamly2D, save it, and import it again.
 - A piece that cannot be worked out is left out, and the page says which and why.
@@ -156,10 +157,19 @@ result is stored. If the pattern needs a measurements file, open both files toge
 finishes are not written; the page says so. The file uses an older version number that Seamly2D and Valentina upgrade when
 they open it.
 
-**How it was checked.** The reader's outlines were compared with those Valentina 0.7.52 draws for 126 pieces from its own sample
-patterns: 96 agree to 0.2 mm. Most of the others are outlines that cross themselves or use a corner twice, which Valentina
-cleans up and this reader does not; the few left over differ by 1 to 2.3 mm or were not explained. A bodice written from here
-opened in Valentina with its stitching line within 0.05 mm. **Seamly2D itself was not available and has not been tried.**
+**The unit must be in the file.** A pattern or measurements file without `<unit>` is refused.
+
+**How it was checked.** `tools/draper/compare-valentina.mjs` runs Valentina 0.7.52 over its own sample patterns and compares 126 pieces.
+Valentina's corners lie on the outline read here to 0.03 mm (median), and to 0.3 mm in all but two pieces: a sample of a bug in
+Valentina, and a curve that runs 2.5 mm past its corner, which is trimmed here. The drafted points behind them agree too: 26 of 3,434 are more than 0.05 mm
+apart, none of them traced to this reader.
+
+Going the other way, 20 of the 126 have some stretch of our line more than 0.2 mm from Valentina's. In those Valentina has taken
+something off the outline: a corner where a curve arrives almost level with the next line (1 to 3 mm), or a dart drawn as a slit
+from the edge (centimetres). The reader keeps what was drafted. If an outline comes in crossing itself, the page says so.
+
+A bodice written from here opened in Valentina with its stitching line within 0.05 mm. **Seamly2D itself was not available and has not
+been tried.**
 
 ## The smallest pattern
 
@@ -212,16 +222,23 @@ Front and back to the waist, no sleeve, for an 88 cm bust and a 68 cm waist. Wha
       "fabric": "main",
       "cut": 1,
       "fold": "centre_front",
-      "sa": 1,
+      "sa": 1.5,
       "place": [0, 0],
       "points": {
         "cf_neck": [0, 7.5], "neck_point": [6.8, 0], "shoulder_tip": [18.682, 4.194], "underarm": [24.5, 22], "side_waist": [23.5, 41.5],
         "dart_side": [11.7, 43], "dart_centre": [6.7, 43], "cf_waist": [0, 43], "bust_point": [9.2, 27]
       },
       "edges": [
-        { "id": "neck", "from": "cf_neck", "to": "neck_point", "curve": [[4, 7.5], [6.6, 4.4]], "sa": 0.6 },
+        { "id": "neck", "from": "cf_neck", "to": "neck_point", "curve": [[4, 7.5], [6.6, 4.4]], "sa": 1 },
         { "id": "shoulder", "from": "neck_point", "to": "shoulder_tip" },
-        { "id": "armhole", "from": "shoulder_tip", "to": "underarm", "curve": [[15.9, 12.3], [17.6, 21.6]], "notches": [{ "id": "fa1", "at": 14 }] },
+        {
+          "id": "armhole",
+          "from": "shoulder_tip",
+          "to": "underarm",
+          "curve": [[15.9, 12.3], [17.6, 21.6]],
+          "sa": 1,
+          "notches": [{ "id": "fa1", "at": 14 }]
+        },
         { "id": "side", "from": "underarm", "to": "side_waist", "notches": [{ "id": "fs1", "at": 10 }] },
         { "id": "waist_side", "from": "side_waist", "to": "dart_side", "curve": [[20, 41.32], [15, 43]] },
         { "id": "waist_mouth", "from": "dart_side", "to": "dart_centre" },
@@ -238,27 +255,28 @@ Front and back to the waist, no sleeve, for an 88 cm bust and a 68 cm waist. Wha
       "fabric": "main",
       "cut": 2,
       "mirror": true,
-      "sa": 1,
+      "sa": 1.5,
       "place": [31, 2.2],
       "points": {
         "cb_neck": [0, 0], "neck_point": [7.2, -2.2], "shoulder_tip": [19.523, 1.941], "underarm": [23.5, 21], "side_waist": [22.5, 40.5],
         "dart_side": [12.6, 41], "dart_centre": [9.2, 41], "cb_waist": [1.5, 41], "shoulder_blade": [10.9, 24]
       },
       "edges": [
-        { "id": "neck", "from": "cb_neck", "to": "neck_point", "curve": [[4, 0], [6.4, -0.6]], "sa": 0.6 },
+        { "id": "neck", "from": "cb_neck", "to": "neck_point", "curve": [[4, 0], [6.4, -0.6]], "sa": 1 },
         { "id": "shoulder", "from": "neck_point", "to": "shoulder_tip" },
         {
           "id": "armhole",
           "from": "shoulder_tip",
           "to": "underarm",
           "curve": [[17.2, 10], [17.6, 20.6]],
+          "sa": 1,
           "notches": [{ "id": "ba1", "at": 13 }, { "id": "ba2", "at": 13.8 }]
         },
         { "id": "side", "from": "underarm", "to": "side_waist", "notches": [{ "id": "bs1", "at": 10 }] },
         { "id": "waist_side", "from": "side_waist", "to": "dart_side", "curve": [[19.5, 40.35], [16, 41]] },
         { "id": "waist_mouth", "from": "dart_side", "to": "dart_centre" },
         { "id": "waist_centre", "from": "dart_centre", "to": "cb_waist" },
-        { "id": "centre_back", "from": "cb_waist", "to": "cb_neck", "sa": 1.5 }
+        { "id": "centre_back", "from": "cb_waist", "to": "cb_neck" }
       ],
       "darts": [
         { "id": "waist_dart", "edge": "waist_mouth", "apex": "shoulder_blade" }
@@ -283,7 +301,7 @@ Front and back to the waist, no sleeve, for an 88 cm bust and a 68 cm waist. Wha
       "id": "centre_back",
       "a": [{ "piece": "back", "edges": ["centre_back"], "start": "cb_neck" }],
       "b": "mirror",
-      "note": "Leave open above the waist for a zip if the bodice has no other opening."
+      "note": "A woven bodice this close needs an opening. Leave this seam open and close it with hooks and eyes."
     }
   ],
   "finishes": [

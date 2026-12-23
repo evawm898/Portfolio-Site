@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import * as G from '../../draper/geom.js';
 import { stringify, parse } from '../../draper/model.js';
 
-const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../draper/examples/bodice.json');
+const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../draper/examples/bodice.json'), MODULE = OUT.replace(/json$/, 'js');
 const m = { bust: 88, waist: 68, back_length: 41, front_length: 43, shoulder: 12.6 };
 const EASE = { bust: 8, waist: 4, shoulder: 0.4 };
 const r = (p) => p.map((x) => Math.round(x * 1000) / 1000);
@@ -36,12 +36,12 @@ const pattern = {
   measurements: m,
   pieces: {
     front: {
-      name: 'Front', fabric: 'main', cut: 1, fold: 'centre_front', sa: 1, place: [0, 0],
+      name: 'Front', fabric: 'main', cut: 1, fold: 'centre_front', sa: 1.5, place: [0, 0],
       points: f,
       edges: [
-        { id: 'neck', from: 'cf_neck', to: 'neck_point', curve: [[4, 7.5], [6.6, 4.4]], sa: 0.6 },
+        { id: 'neck', from: 'cf_neck', to: 'neck_point', curve: [[4, 7.5], [6.6, 4.4]], sa: 1 },
         { id: 'shoulder', from: 'neck_point', to: 'shoulder_tip' },
-        { id: 'armhole', from: 'shoulder_tip', to: 'underarm', curve: [[15.9, 12.3], [17.6, 21.6]], notches: [{ id: 'fa1', at: 14 }] },
+        { id: 'armhole', from: 'shoulder_tip', to: 'underarm', curve: [[15.9, 12.3], [17.6, 21.6]], sa: 1, notches: [{ id: 'fa1', at: 14 }] },
         { id: 'side', from: 'underarm', to: 'side_waist', notches: [{ id: 'fs1', at: 10 }] },
         { id: 'waist_side', from: 'side_waist', to: 'dart_side', curve: [[20, 41.32], [15, 43]] },
         { id: 'waist_mouth', from: 'dart_side', to: 'dart_centre' },
@@ -52,17 +52,17 @@ const pattern = {
       grain: [[2.5, 36], [2.5, 14]],
     },
     back: {
-      name: 'Back', fabric: 'main', cut: 2, mirror: true, sa: 1, place: [31, 2.2],
+      name: 'Back', fabric: 'main', cut: 2, mirror: true, sa: 1.5, place: [31, 2.2],
       points: b,
       edges: [
-        { id: 'neck', from: 'cb_neck', to: 'neck_point', curve: [[4, 0], [6.4, -0.6]], sa: 0.6 },
+        { id: 'neck', from: 'cb_neck', to: 'neck_point', curve: [[4, 0], [6.4, -0.6]], sa: 1 },
         { id: 'shoulder', from: 'neck_point', to: 'shoulder_tip' },
-        { id: 'armhole', from: 'shoulder_tip', to: 'underarm', curve: [[17.2, 10], [17.6, 20.6]], notches: [{ id: 'ba1', at: 13 }, { id: 'ba2', at: 13.8 }] },
+        { id: 'armhole', from: 'shoulder_tip', to: 'underarm', curve: [[17.2, 10], [17.6, 20.6]], sa: 1, notches: [{ id: 'ba1', at: 13 }, { id: 'ba2', at: 13.8 }] },
         { id: 'side', from: 'underarm', to: 'side_waist', notches: [{ id: 'bs1', at: 10 }] },
         { id: 'waist_side', from: 'side_waist', to: 'dart_side', curve: [[19.5, 40.35], [16, 41]] },
         { id: 'waist_mouth', from: 'dart_side', to: 'dart_centre' },
         { id: 'waist_centre', from: 'dart_centre', to: 'cb_waist' },
-        { id: 'centre_back', from: 'cb_waist', to: 'cb_neck', sa: 1.5 },
+        { id: 'centre_back', from: 'cb_waist', to: 'cb_neck' },
       ],
       darts: [{ id: 'waist_dart', edge: 'waist_mouth', apex: 'shoulder_blade' }],
       grain: [[4, 34], [4, 12]],
@@ -71,7 +71,7 @@ const pattern = {
   seams: [
     { id: 'shoulder', a: [{ piece: 'front', edges: ['shoulder'], start: 'neck_point' }], b: [{ piece: 'back', edges: ['shoulder'], start: 'neck_point' }], ease: EASE.shoulder },
     { id: 'side', a: [{ piece: 'front', edges: ['side'], start: 'underarm' }], b: [{ piece: 'back', edges: ['side'], start: 'underarm' }], notches: [['fs1', 'bs1']] },
-    { id: 'centre_back', a: [{ piece: 'back', edges: ['centre_back'], start: 'cb_neck' }], b: 'mirror', note: 'Leave open above the waist for a zip if the bodice has no other opening.' },
+    { id: 'centre_back', a: [{ piece: 'back', edges: ['centre_back'], start: 'cb_neck' }], b: 'mirror', note: 'A woven bodice this close needs an opening. Leave this seam open and close it with hooks and eyes.' },
   ],
   finishes: [
     { id: 'neckline', method: 'bind or face', runs: [{ piece: 'front', edges: ['neck'], start: 'cf_neck' }, { piece: 'back', edges: ['neck'], start: 'neck_point' }] },
@@ -80,5 +80,7 @@ const pattern = {
   ],
 };
 const text = stringify(pattern); parse(text);
-if (process.argv.includes('--check')) { const ok = fs.existsSync(OUT) && fs.readFileSync(OUT, 'utf8') === text; console.log(ok ? 'bodice.json is current' : 'bodice.json differs from the draft'); process.exit(ok ? 0 : 1); }
-fs.writeFileSync(OUT, text); console.log(`wrote ${OUT}: waist quarter target ${waistQ} cm`);
+/* The page may not fetch anything (its own policy), so it imports the example as a module. */
+const script = `/* Written by tools/draper/make-bodice.mjs from the same draft as bodice.json. Do not edit. */\nexport default ${text.trimEnd()};\n`;
+if (process.argv.includes('--check')) { const ok = [[OUT, text], [MODULE, script]].every(([f, t]) => fs.existsSync(f) && fs.readFileSync(f, 'utf8') === t); console.log(ok ? 'bodice.json and bodice.js are current' : 'bodice.json or bodice.js differs from the draft'); process.exit(ok ? 0 : 1); }
+fs.writeFileSync(OUT, text); fs.writeFileSync(MODULE, script); console.log(`wrote ${OUT}: waist quarter target ${waistQ} cm`);

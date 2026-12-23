@@ -4,8 +4,10 @@
 # walk, the construction order, the tiled PDF (the test square's size is read
 # back out of the file) and the Seamly2D reader and writer.
 # Part 2 (Chromium): the page, with pen, finger and fold.
-# The negative control breaks a copy of each module 24 ways and needs the check
-# that names each defect to go red.
+# Also reads every script the page can reach for a way for anything to leave
+# the device (tools/draper/privacy.mjs).
+# The negative control breaks a copy of the modules one fault at a time and needs
+# the check that names each defect to go red.
 name: draper-gate
 
 on:
@@ -16,7 +18,8 @@ on:
       - 'draper.js'
       - 'draper/**'
       - 'tools/draper/**'
-      - 'docs/draper-format.md'
+      - 'docs/draper-*.md'
+      - 'docs/fabric-card.md'
       - 'tokens.css'
       - '.github/workflows/draper-gate.yml'
   push:
@@ -27,7 +30,8 @@ on:
       - 'draper.js'
       - 'draper/**'
       - 'tools/draper/**'
-      - 'docs/draper-format.md'
+      - 'docs/draper-*.md'
+      - 'docs/fabric-card.md'
       - 'tokens.css'
       - '.github/workflows/draper-gate.yml'
   workflow_dispatch: {}
