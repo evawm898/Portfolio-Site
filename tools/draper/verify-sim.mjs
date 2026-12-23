@@ -433,7 +433,7 @@ async function pool(jobs, work, done) { const queue = jobs.slice(), hands = Math
 
 if (!isMainThread && workerData?.draperGate) { const M = await modules(workerData.root); parentPort.postMessage(await CHECKS[workerData.id](M, workerData.root)); }
 else if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1].split(',') : null; }, t0 = Date.now(), slowFirst = ['Csatin', 'Cknit10', 'Cwoven', 'Cknit15', 'CwovenWrong', 'CknitWrong', 'Creach', 'Cknit20', 'Cstored10', 'Xcircle', 'Xflounce', 'Xfall', 'Xrest', 'Xfine', 'P2', 'P1', 'Dhem', 'Dend', 'Xthrown', 'P6'], order = (a, b) => (slowFirst.indexOf(a) + 99) % 99 - (slowFirst.indexOf(b) + 99) % 99, dirs = [];
+  const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1].split(',') : null; }, t0 = Date.now(), slowFirst = ['Csatin', 'Cknit10', 'Cwoven', 'Cknit15', 'CwovenWrong', 'CknitWrong', 'Creach', 'Cknit20', 'Cstored10', 'Xcircle', 'Xflounce', 'Xfall', 'W3', 'Xrest', 'Xfine', 'P2', 'P1', 'Dhem', 'Dend', 'Xthrown', 'P6'], order = (a, b) => (slowFirst.indexOf(a) + 99) % 99 - (slowFirst.indexOf(b) + 99) % 99, dirs = [];
   let bad = 0; const took = () => `${((Date.now() - t0) / 1000).toFixed(0)} s`;
   try {
     if (process.argv.includes('--negative-control') || arg('--mutant')) {
