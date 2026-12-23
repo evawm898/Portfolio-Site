@@ -5,7 +5,27 @@ The durable memory of this build. A fresh session reads this FIRST and resumes f
 `/draper` is a private (unlinked, noindex) pattern-drafting tool for one user, on an iPhone Duo with the
 Apple Pencil in mobile Safari. Session 1 builds the pattern core. No 3D.
 
-**NEXT:** session 1 is finished. The open points at the end are where a second session starts.
+**NEXT:** the prep session (Dec 23) is in `tools/draper/PREP-PLAN.md`. Every session follows `docs/draper-conventions.md`.
+
+## Privacy: the rule for every session
+
+**Nothing the user enters leaves the device.** Measurements, body meshes, scans, fabric cards, projects and photos are never uploaded,
+committed or deployed. They live in the browser (IndexedDB) and in files the user exports, nowhere else. The same rule as
+`/draper-sim`, in `tools/draper/SIM-PLAN.md`.
+
+- No request may carry them: no analytics, no error reports, no sharing through a server. The phone's own share sheet, opened by
+  the user on a file they asked for, is how a file gets out.
+- Never copy a real measurement, card, mesh, project or photo into this repository, its docs, a test or a screenshot. Everything
+  in the repository is invented, and says so.
+
+What holds it:
+
+| | |
+|---|---|
+| The page | Its own policy, at the top of `draper.html`: no connection, no form, pictures only from the site and the device. |
+| `verify-draper.mjs`, V | Reads every script the page can reach and fails on anything that could send, load from elsewhere or run text as code. Also fails on a card or project in the repository that does not say it is invented. In CI. |
+| `verify-draper.mjs`, B | Tries to connect from the real page and has to be refused, and looks at every request the page makes. |
+| `.gitignore` | Lists the file name an exported project gets, `*.draper-project.json`. |
 
 ## Backlog
 
@@ -35,12 +55,12 @@ export's test square measures true.
 
 ## How it was checked
 
-- `node tools/draper/verify-draper.mjs`: 158 checks (Node and Chromium); `--negative-control`: 24 of 24 mutants caught.
+- `node tools/draper/verify-draper.mjs`, and `--negative-control`. Both print their counts, and CI runs both.
 - 29,635 random operations, up to five in a row on the bodice (a throwaway script): no crash, no seam broken without being reported.
 - Test square: the PDF states 141.732 pt (5 cm), and the page rendered at 254 dpi measures 500 pixels line to line both ways.
   Nothing has been printed on paper.
-- Seamly2D files: compared with Valentina 0.7.52 run as a black box (126 pieces, 96 within 0.2 mm; the rest are explained in
-  `docs/draper-format.md`). An exported bodice opened in Valentina, before and after a dart transfer. Not tried in
+- Seamly2D files: `tools/draper/compare-valentina.mjs` compares the reader with Valentina 0.7.52 run as a black box. Results in
+  `docs/draper-format.md` and `PREP-PLAN.md`. An exported bodice opened in Valentina, before and after a dart transfer. Not tried in
   Seamly2D itself.
 - Folded and unfolded sizes (466 x 678, 626 x 890, 890 x 626) were tried in Chromium with simulated pen and touch. Not
   tried on the phone.

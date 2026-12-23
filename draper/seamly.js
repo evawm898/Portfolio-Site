@@ -11,6 +11,8 @@ import { parseXml, kids, kid, kidText, escapeXml } from './xml.js';
 import { evaluate, FormulaError } from './formula.js';
 
 const TO_CM = { mm: 0.1, cm: 1, inch: 2.54 };
+/* A unit is never guessed: a file that does not name one is refused. */
+function unitOf(root, what) { const u = kidText(root, 'unit'); if (!u) throw new M.DraperError(`This ${what} does not say what unit it is in. Add <unit>cm</unit>, <unit>mm</unit> or <unit>inch</unit> to it.`); if (!Object.hasOwn(TO_CM, u)) throw new M.DraperError(`Unknown unit "${u}".`); return u; }
 const rad = (d) => (d * Math.PI) / 180, deg = (r) => (r * 180) / Math.PI;
 const polar = (p, L, a) => [p[0] + L * Math.cos(rad(a)), p[1] - L * Math.sin(rad(a))];
 const angleTo = (a, b) => { const d = -deg(Math.atan2(b[1] - a[1], b[0] - a[0])); return d < 0 ? d + 360 : d; };
@@ -20,7 +22,7 @@ const angleTo = (a, b) => { const d = -deg(Math.atan2(b[1] - a[1], b[0] - a[0]))
 export function readMeasurements(text) {
   const root = parseXml(text), notes = [], values = {};
   if (!['smis', 'vit', 'smms', 'vst'].includes(root.name)) throw new M.DraperError('This is not a Seamly2D measurements file.');
-  const unit = kidText(root, 'unit') || 'cm', list = kids(kid(root, 'body-measurements'), 'm').filter((m) => m.attrs.name);
+  const unit = unitOf(root, 'measurements file'), list = kids(kid(root, 'body-measurements'), 'm').filter((m) => m.attrs.name);
   for (let pass = 0, left = list; left.length && pass < 50; pass++) {
     const later = [];
     for (const m of left) { try { const v = m.attrs.value ?? m.attrs.base; values[m.attrs.name] = v === '' || v === undefined ? 0 : evaluate(v, (n) => values[n]); } catch (e) { if (!(e instanceof FormulaError)) throw e; later.push(m); } }
@@ -32,8 +34,11 @@ export function readMeasurements(text) {
 
 /* ------------------------------------------------------------ the drafting calculator */
 class Draft {
-  constructor(measure) { this.obj = new Map(); this.vars = new Map(Object.entries(measure)); this.points = new Map(); this.curves = []; this.notes = []; this.missing = new Set(); this.lost = new Map(); }
-  point(id, name, p) { this.obj.set(id, { kind: 'point', name, p }); if (name) this.points.set(name, p); }
+  constructor(measure, k, ids) { this.k = k; this.ids = ids; this.obj = new Map(); this.vars = new Map(Object.entries(measure)); this.points = new Map(); this.owner = new Map(); this.twice = new Set(); this.lines = new Map(); this.curves = []; this.notes = []; this.missing = new Set(); this.lost = new Map(); }
+  point(id, name, p) { this.obj.set(id, { kind: 'point', name, p }); if (!name) return; if (this.owner.has(name) && this.owner.get(name) !== id) this.twice.add(name); this.owner.set(name, id); this.points.set(name, p); }
+  /* Drafts of one file may use a point's name twice. "Line_A_B" then means the line that was drawn, not whichever A and B came
+     last, so every line a tool draws is kept, in the direction it was drawn, under the names of its ends at the time. */
+  draw(from, to) { const a = this.obj.get(from), b = this.obj.get(to); if (a && b && a !== b && a.kind === 'point' && b.kind === 'point') this.lines.set(`${a.name}_${b.name}`, [a.p, b.p]); }
   curve(id, chain, o = {}) { this.obj.set(id, { kind: 'curve', chain, ...o }); if (o.vars) this.curves.push({ chain, ...o }); }
   get(id, kind) { const o = this.obj.get(id); if (!o) throw new FormulaError(`object ${id} is missing`); if (kind && o.kind !== kind) throw new FormulaError(`object ${id} is not a ${kind}`); return o; }
   P(id) { return this.get(id, 'point').p; }
@@ -43,7 +48,7 @@ class Draft {
   look(name, cur) {
     if (name === 'CurrentLength' && cur !== undefined) return cur;
     if (this.vars.has(name)) return this.vars.get(name);
-    const pair = (rest) => { const s = rest.split('_'); for (let i = 1; i < s.length; i++) { const a = this.points.get(s.slice(0, i).join('_')), b = this.points.get(s.slice(i).join('_')); if (a && b) return [a, b]; } return null; };
+    const pair = (rest) => { const s = rest.split('_'); for (let i = 1; i < s.length; i++) { const a = this.points.get(s.slice(0, i).join('_')), b = this.points.get(s.slice(i).join('_')); if (a && b) return ((this.twice.has(s.slice(0, i).join('_')) || this.twice.has(s.slice(i).join('_'))) && (this.lines.get(rest) || this.lines.get(`${s.slice(i).join('_')}_${s.slice(0, i).join('_')}`))) || [a, b]; } return null; };
     if (name.startsWith('Line_')) { const q = pair(name.slice(5)); if (q) return G.dist(q[0], q[1]); }
     if (name.startsWith('AngleLine_')) { const q = pair(name.slice(10)); if (q) return angleTo(q[0], q[1]); }
     for (let i = this.curves.length - 1; i >= 0; i--) { const v = this.curves[i].vars(name); if (v !== undefined) return v; }
@@ -63,6 +68,10 @@ function curveVars(keys, chain) {
   return (n) => m.get(n);
 }
 const bezier = (a, b, c, d) => [a, b, c, d];
+/* A path of Bezier curves runs smoothly through its joints: the handle leaving a joint is turned to lie opposite the one that
+   arrives, and keeps its length, whatever the point saved for it says. */
+function smoothJoints(ch) { for (let i = 1; i < ch.length; i++) { const J = ch[i][0], back = G.sub(J, ch[i - 1][2]), L = G.dist(J, ch[i][1]); if (G.len(back) > 1e-9 && L > 1e-9) ch[i] = [J, G.add(J, G.mul(G.unit(back), L)), ch[i][2], ch[i][3]]; } return ch; }
+const CUT_IN = 0.1;                                                  // cm: a curve is never cut nearer than this to either end
 
 function lineCircle(p, q, c, r) {                                    // parameters along p -> q, in length units
   const u = G.unit(G.sub(q, p)), w = G.sub(p, c), b = G.dot(u, w), k = G.dot(w, w) - r * r, D = b * b - k;
@@ -113,11 +122,11 @@ function runTool(d, el) {
   const a = el.attrs, t = a.type;
   if (el.name === 'point') {
     if (CUT[t]) {
-      const c = d.C(a[CUT[t][0]]), L = G.chainLength(c.chain); let at = d.num(a.length, L); if (at < 0) at += L; at = Math.max(0, Math.min(L, at));
+      const c = d.C(a[CUT[t][0]]), L = G.chainLength(c.chain); let at = d.num(a.length, L); if (at < 0) at += L; const in0 = Math.min(CUT_IN / d.k, L / 2); at = Math.max(in0, Math.min(L - in0, at));
       const [x, y] = G.chainSplit(c.chain, at), p = G.chainAt(c.chain, at).point; d.point(a.id, a.name, p);
-      // the two parts of a cut curve take the next two numbers
+      // the two parts of a cut curve take the next two numbers, in files whose tools leave those numbers free
       const id = Number(a.id), k = CUT[t][1], pre = k === 'Arc' ? null : k;
-      const part = (n, chain, s, e) => { if (chain.length && !d.obj.has(String(n))) d.curve(String(n), chain, { s, e, c: c.c, r: c.r, as: k, vars: pre ? curveVars([[pre, `${s}_${e}`]], chain) : undefined }); };
+      const part = (n, chain, s, e) => { if (!chain.length) return; const o = { s, e, c: c.c, r: c.r, as: k, vars: pre ? curveVars([[pre, `${s}_${e}`]], chain) : undefined }; if (!d.obj.has(String(n)) && !d.ids.has(String(n))) d.curve(String(n), chain, o); else if (o.vars) d.curves.push({ chain, ...o }); };
       part(id + 1, x, c.s, a.name); part(id + 2, y, a.name, c.e); return;
     }
     if (t === 'trueDarts') {
@@ -135,7 +144,7 @@ function runTool(d, el) {
     if (t === 'cubicBezier') return reg('Spl', [bezier(d.P(a.point1), d.P(a.point2), d.P(a.point3), d.P(a.point4))], nm(a.point1), nm(a.point4));
     const pp = kids(el, 'pathPoint');
     if (t === 'pathInteractive') { const v = pp.map((k) => ({ p: d.P(k.attrs.pSpline), n: nm(k.attrs.pSpline), k: k.attrs })), ch = []; for (let i = 0; i + 1 < v.length; i++) ch.push(bezier(v[i].p, polar(v[i].p, d.num(v[i].k.length2), d.num(v[i].k.angle2)), polar(v[i + 1].p, d.num(v[i + 1].k.length1), d.num(v[i + 1].k.angle1)), v[i + 1].p)); if (!ch.length) throw new FormulaError('a curve with one point'); return reg('SplPath', ch, v[0].n, v[v.length - 1].n); }
-    if (t === 'cubicBezierPath') { const v = pp.map((k) => k.attrs.pSpline), ch = []; for (let i = 0; i + 3 < v.length; i += 3) ch.push(bezier(...v.slice(i, i + 4).map((k) => d.P(k)))); if (!ch.length) throw new FormulaError('a curve with too few points'); return reg('SplPath', ch, nm(v[0]), nm(v[Math.floor((v.length - 1) / 3) * 3])); }
+    if (t === 'cubicBezierPath') { const v = pp.map((k) => k.attrs.pSpline), ch = []; for (let i = 0; i + 3 < v.length; i += 3) ch.push(bezier(...v.slice(i, i + 4).map((k) => d.P(k)))); if (!ch.length) throw new FormulaError('a curve with too few points'); return reg('SplPath', smoothJoints(ch), nm(v[0]), nm(v[Math.floor((v.length - 1) / 3) * 3])); }
     throw new FormulaError('it uses a curve from a very old version; open the file in Seamly2D, save it, and import that');
   }
   if (el.name === 'arc' || el.name === 'elArc') {
@@ -162,22 +171,27 @@ function runTool(d, el) {
   throw new FormulaError(`<${el.name}> is not read`);
 }
 
+/* Every number the drafting tools of the file have taken. */
+const idsOf = (root) => new Set(kids(root, 'draftBlock', 'draw').flatMap((b) => (kid(b, 'calculation') || { children: [] }).children.map((e) => e.attrs.id)));
+/* The lines a point tool draws: from these points to the new one, and for some tools on from it. */
+const DRAWN = { to: ['basePoint', 'firstPoint', 'p1Line', 'p1Line1', 'p1Line2', 'pShoulder', 'center'], on: { alongLine: ['secondPoint'], pointOfContact: ['secondPoint'], lineIntersect: ['p2Line1', 'p2Line2'], lineIntersectAxis: ['p2Line'] } };
+
 /* ------------------------------------------------------------ pattern in */
 /* readSeamly(text, { measurements: readMeasurements(…) | undefined })
    -> { pattern, notes: [text], missing: [measurement names], drafts: [{ name, points, lines }] } */
 export function readSeamly(text, opts = {}) {
   const root = parseXml(text); if (root.name !== 'pattern') throw new M.DraperError('This is not a Seamly2D pattern.');
-  const unit = kidText(root, 'unit') || 'cm', k = TO_CM[unit]; if (!k) throw new M.DraperError(`Unknown unit "${unit}".`);
-  const meas = {}, m = opts.measurements, mk = m ? (TO_CM[m.unit] || 1) / k : 1; if (m) for (const [n, v] of Object.entries(m.values)) meas[n] = v * mk;
-  const d = new Draft(meas), notes = [...(m ? m.notes : [])], failed = [], pat = M.emptyPattern(kidText(root, 'patternName') || opts.name || 'Imported pattern');
+  const unit = unitOf(root, 'pattern'), k = TO_CM[unit];
+  const meas = {}, m = opts.measurements, mk = m ? TO_CM[m.unit] / k : 1; if (m) for (const [n, v] of Object.entries(m.values)) meas[n] = v * mk;
+  const d = new Draft(meas, k, idsOf(root)), notes = [...(m ? m.notes : [])], failed = [], pat = M.emptyPattern(kidText(root, 'patternName') || opts.name || 'Imported pattern');
   const desc = kidText(root, 'description'); if (desc) pat.notes = desc;
-  if (m) for (const [n, v] of Object.entries(m.values)) if (v) pat.measurements[n] = M.round((v * (TO_CM[m.unit] || 1)), 3);
+  if (m) for (const [n, v] of Object.entries(m.values)) if (v) pat.measurements[n] = M.round((v * TO_CM[m.unit]), 3);
   for (const inc of kids(kid(root, 'increments', 'variables'), 'increment', 'variable')) { try { d.vars.set(inc.attrs.name, d.num(inc.attrs.formula)); } catch (e) { if (!(e instanceof FormulaError)) throw e; failed.push(`increment ${inc.attrs.name}: ${e.message}`); } }
   const drafts = [], used = new Set(); let shown = 0;
   for (const block of kids(root, 'draftBlock', 'draw')) {
     const lines = [];
     for (const el of (kid(block, 'calculation') || { children: [] }).children) {
-      try { runTool(d, el); if (el.name === 'line') lines.push([el.attrs.firstPoint, el.attrs.secondPoint]); } catch (e) {
+      try { runTool(d, el); if (el.name === 'line') { lines.push([el.attrs.firstPoint, el.attrs.secondPoint]); d.draw(el.attrs.firstPoint, el.attrs.secondPoint); } else if (el.name === 'point') { for (const n of DRAWN.to) d.draw(el.attrs[n], el.attrs.id); if (DRAWN.on[el.attrs.type]) for (const n of DRAWN.on[el.attrs.type]) d.draw(el.attrs.id, el.attrs[n]); } } catch (e) {
         if (!(e instanceof FormulaError)) throw e;
         const ids = [el.attrs.id, ...kids(kid(el, 'destination'), 'item').map((x) => x.attrs.idObject)]; for (const i of ids) d.lost.set(i, e.message);
         const why = /is missing$/.test(e.message) ? null : e.message; if (why && !(e.missing && !d.vars.size && !m)) { if (shown++ < 12) failed.push(`${el.attrs.name || `${el.name} ${el.attrs.id}`}: ${why}`); }
@@ -224,6 +238,7 @@ function readPiece(d, pc, link, k, notes) {
   if (v.length < 2) throw new FormulaError('its outline has fewer than two corners');
   const out = { name: a.name || 'Piece', cut: 1, sa: 1, points: {}, edges: [] }, off = a.seamAllowance === 'false' || a.supplement === '0' || a.seamAllowance === '0';
   out.sa = off ? 0 : M.round(num(a.width || '1', 1) * k, 4);
+  trimCorners(v, k, (n, mm) => notes.push(`${out.name}: the two lines at "${n}" cross ${mm.toFixed(1)} mm before it. They now end where they cross.`));
   const names = v.map((x) => { const n = M.freePoint(out, x.name || 'p'); out.points[n] = G.mul(x.p, k); return n; }), scale = (ch) => ch.map((s) => s.map((q) => G.mul(q, k)));
   v.forEach((x, i) => {
     const j = (i + 1) % v.length, e = { id: M.freeEdge(out, `${names[i]}-${names[j]}`), from: names[i], to: names[j] };
@@ -242,6 +257,22 @@ function readPiece(d, pc, link, k, notes) {
   out.grain = at.map((p) => p.map((x) => M.round(x)));
   const px = Number(a.mx) || 0, py = Number(a.my) || 0; out.place = [M.round(px * k, 3), M.round(py * k, 3)];
   return out;
+}
+
+/* Two neighbouring lines of an outline that cross just short of their shared corner leave a tiny loop there, sometimes with a
+   sliver of a line between them. The loop is no part of the cloth: the corner moves to the crossing. Longer loops are left
+   alone, and the page says that the outline crosses itself. */
+const LOOP = 0.5;                                                    // cm along either line
+function trimCorners(v, k, say) {
+  const line = (i) => v[i].chain || [[v[i].p, v[(i + 1) % v.length].p]];
+  const crossing = (A, B) => { const pa = G.chainFlatten(A, 0.0005 / k), pb = G.chainFlatten(B, 0.0005 / k); for (let s = pa.length - 2; s >= 0; s--) for (let t = 0; t + 1 < pb.length; t++) { const x = G.segsCross(pa[s], pa[s + 1], pb[t], pb[t + 1], 1e-7); if (x) return x.point; } return null; };
+  for (let i = 0; i < v.length && v.length > 3; i++) for (const skip of [0, 1]) {
+    const n = v.length, m = (i + 1) % n, c = (i + 1 + skip) % n; if (skip && (v[m].chain || G.chainLength(line(m)) * k > LOOP)) continue;
+    const A = line(i), B = line(c), hit = v[i].chain || v[c].chain ? crossing(A, B) : null; if (!hit) continue;   // two straight lines only meet at their corner
+    const a = G.chainNearest(A, hit).at, b = G.chainNearest(B, hit).at, ra = (G.chainLength(A) - a) * k, rb = b * k; if (ra > LOOP || rb > LOOP || Math.max(ra, rb) < 0.005) continue;
+    if (v[i].chain) v[i].chain = G.chainSplit(A, a)[0]; if (v[c].chain) v[c].chain = G.chainSplit(B, b)[1];
+    const far = G.dist(hit, v[c].p) * k * 10; v[c].p = hit; if (skip) v.splice(m, 1); say(v[skip && m < c ? c - 1 : c].name || 'a corner', far); break;
+  }
 }
 
 /* ------------------------------------------------------------ pattern out */

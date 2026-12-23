@@ -1,6 +1,6 @@
 {
   "generated": "tools/pwa/build-offline-manifest.mjs — do not edit by hand",
-  "version": "80403407d4da",
+  "version": "4a5f40bf3a9f",
   "core": { "bytes": 652811, "entries": [
     {"url":"/","hash":"406fd1be9641ccc1","bytes":5739,"type":"page","title":"Eva Maskalenko — Wearable Tech & Materials Design","file":"index.html"},
     {"url":"/about","hash":"a8174fbb42e3e5e8","bytes":3506,"type":"page","title":"About — Eva Maskalenko","file":"about.html"},
@@ -27,7 +27,7 @@
     {"url":"/tokens.css","hash":"737ba98458f630c9","bytes":2994,"type":"asset"},
     {"url":"https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap","hash":"cb6ea267222ef264","bytes":425866,"type":"fontcss"}
   ] },
-  "full": { "bytes": 35825308, "entries": [
+  "full": { "bytes": 35830200, "entries": [
     {"url":"/bloom","hash":"4e391b209b137720","bytes":8679,"type":"page","title":"Parametric Bloom — Eva Maskalenko","file":"bloom.html"},
     {"url":"/bloom-texture-lab","hash":"64d8fa3f81b8a12d","bytes":7517,"type":"page","title":"Bloom Texture Lab","file":"bloom-texture-lab.html"},
     {"url":"/bug","hash":"34f9a497d4235a77","bytes":19351,"type":"page","title":"Parametric Bug — Eva Maskalenko","file":"bug.html"},
@@ -38,7 +38,7 @@
     {"url":"/color-change","hash":"1c668541f9b09f96","bytes":23826,"type":"page","title":"Color Change — Field Notes — Eva Maskalenko","file":"color-change.html"},
     {"url":"/conductive-trace-resistance","hash":"1dab6fa65bfc2e08","bytes":13568,"type":"page","title":"Conductive Trace Resistance — Field Notes — Eva Maskalenko","file":"conductive-trace-resistance.html"},
     {"url":"/defining-durability","hash":"590a83986934b155","bytes":36462,"type":"page","title":"Defining Durability — Field Notes — Eva Maskalenko","file":"defining-durability.html"},
-    {"url":"/draper","hash":"0092a2552fd68202","bytes":2018,"type":"page","title":"Draper — Eva Maskalenko","file":"draper.html"},
+    {"url":"/draper","hash":"1efcda4c4af2dba0","bytes":2273,"type":"page","title":"Draper — Eva Maskalenko","file":"draper.html"},
     {"url":"/draper-sim","hash":"e57471aa9b466966","bytes":11604,"type":"page","title":"Draper cloth engine — Workshop — Eva Maskalenko","file":"draper-sim.html"},
     {"url":"/dress","hash":"670221e249443c8f","bytes":18744,"type":"page","title":"E-Ink Dress Shell — Eva Maskalenko","file":"dress.html"},
     {"url":"/dyeing","hash":"4c23afeccd96bd70","bytes":24848,"type":"page","title":"/dyeing","file":"dyeing.html"},
@@ -173,15 +173,15 @@
     {"url":"/draper-sim.css","hash":"4830b10e3030864e","bytes":6363,"type":"asset"},
     {"url":"/draper-sim.js","hash":"c38fca12a2f2cbc6","bytes":25872,"type":"asset"},
     {"url":"/draper.css","hash":"e9171bdd5031e760","bytes":7348,"type":"asset"},
-    {"url":"/draper.js","hash":"d6c0d13337709e18","bytes":33316,"type":"asset"},
-    {"url":"/draper/examples/bodice.json","hash":"f60cabd8f00e74ee","bytes":4532,"type":"asset"},
+    {"url":"/draper.js","hash":"4281074d592aaafb","bytes":33151,"type":"asset"},
+    {"url":"/draper/examples/bodice.js","hash":"257c36bba620ff6e","bytes":4754,"type":"asset"},
     {"url":"/draper/formula.js","hash":"2187272dcaf0f059","bytes":4089,"type":"asset"},
     {"url":"/draper/geom.js","hash":"1de4791718aaf005","bytes":11070,"type":"asset"},
     {"url":"/draper/model.js","hash":"64c33af0cf3b153d","bytes":14400,"type":"asset"},
     {"url":"/draper/ops.js","hash":"0a033b01868c2d25","bytes":54634,"type":"asset"},
     {"url":"/draper/order.js","hash":"7ff6af39086b02ca","bytes":9106,"type":"asset"},
     {"url":"/draper/print.js","hash":"2852751908a611f3","bytes":14203,"type":"asset"},
-    {"url":"/draper/seamly.js","hash":"0e491e7953d60c4c","bytes":31259,"type":"asset"},
+    {"url":"/draper/seamly.js","hash":"9fba8a7c19f910e0","bytes":35839,"type":"asset"},
     {"url":"/draper/sim/bench.js","hash":"4548d54040415150","bytes":4667,"type":"asset"},
     {"url":"/draper/sim/calibrate.js","hash":"0de7db9f83eaf0c1","bytes":8838,"type":"asset"},
     {"url":"/draper/sim/calibrated.js","hash":"9625ce55196824e2","bytes":22860,"type":"asset"},

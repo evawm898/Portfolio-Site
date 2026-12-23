@@ -7,14 +7,15 @@
 
    Expected values are written down here or worked out from the shape in hand (a square, a triangle, a quarter circle), never
    read from the function under test. Part one covers: F format, G plane geometry, O operations, W seam walk, C construction
-   order, P print, S Seamly2D. Part two (B) drives the real page: pencil through CDP pen events, fingers through touch. */
+   order, P print, S Seamly2D, V privacy. Part two (B) drives the real page: pencil through CDP pen events, fingers through touch. */
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
-import { spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
+import { wayOut, committed } from './privacy.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), REPO = path.resolve(HERE, '../..'), args = process.argv.slice(2);
 const SRC = process.env.DRAPER_SRC || path.join(REPO, 'draper');      // the negative control points this at a mutated copy
@@ -196,6 +197,28 @@ async function partOne() {
   const ev = (t, v = {}) => F.evaluate(t, (n) => v[n]); ok(ev('2+3*4^2/8-1') === 7 && near(ev('sinD(30)+cos(0)'), 1.5) && ev('max(1;2;a_b)', { a_b: 9 }) === 9 && ev('a > 3 ? 10 : 20', { a: 4 }) === 10 && ev('-(2)^2') === -4 && ev('rint(2.5)') === 2, 'S13 formulas: precedence, degrees, lists, choices');
   let bad = 0; for (const t of ['alert(1)', '1/0', '2 +', 'constructor', '__proto__', '1 2']) { try { ev(t); } catch (e) { if (e.name === 'Error' || e.constructor.name === 'FormulaError') bad++; } } ok(bad === 6, 'S14 a formula that is broken, unknown or infinite is refused, never run');
   { let e = ''; try { S.readSeamly('<pattern><unit>cm</unit>'); } catch (x) { e = x.message; } ok(/not complete|damaged/.test(e), 'S15 a file cut short is refused'); }
+  { // what comparing with Valentina's own outlines turned up (compare-valentina.mjs), each on a draft small enough to work out by hand
+    const file = (blocks, unit = '<unit>cm</unit>') => `<pattern><version>0.6.8</version>${unit}${blocks.map(([calc, nodes], b) => `<draftBlock name="b${b}"><calculation>${calc}</calculation><modeling/>${nodes ? `<pieces><piece id="900" name="P" width="1" seamAllowance="true"><nodes>${nodes.map((n) => (n[0] === '~' ? `<node idObject="${n.slice(1)}" type="NodeSpline" reverse="0"/>` : `<node idObject="${n}" type="NodePoint"/>`)).join('')}</nodes></piece></pieces>` : ''}</draftBlock>`).join('')}</pattern>`;
+    const pt = (id, name, x, y) => `<point id="${id}" type="single" name="${name}" x="${x}" y="${y}"/>`, find = (t, name) => S.readSeamly(t).drafts.flatMap((d) => d.points).filter((q) => q.name === name).pop()?.at;
+    const line = pt(1, 'A', 0, 0) + pt(2, 'B', 3, 0) + pt(3, 'C', 6, 0) + pt(4, 'D', 9, 0) + '<spline id="5" type="cubicBezier" point1="1" point2="2" point3="3" point4="4"/>', cutAt = (f) => find(file([[`${line}<point id="6" type="cutSpline" name="X" spline="5" length="${f}"/>`]]), 'X');
+    ok(nearP(cutAt('0'), [0.1, 0], 1e-6) && nearP(cutAt('Spl_A_D'), [8.9, 0], 1e-6) && nearP(cutAt('-2'), [7, 0], 1e-6) && nearP(cutAt('4'), [4, 0], 1e-6), 'S16 a curve is cut at least 1 mm from either end, and elsewhere where the file says', JSON.stringify([cutAt('0'), cutAt('Spl_A_D')]));
+    // A and B are 3 apart in the first draft, which draws the line. The second draft uses the names again, 10 apart, and draws nothing between them
+    const twice = (extra) => file([[`${pt(1, 'A', 0, 0)}<point id="2" type="endLine" name="B" basePoint="1" length="3" angle="0"/>`], [`${pt(11, 'A', 0, 50)}${pt(12, 'B', 10, 50)}${extra}<point id="14" type="endLine" name="X" basePoint="11" length="Line_A_B" angle="0"/>`]]);
+    ok(nearP(find(twice(''), 'X'), [3, 50], 1e-9) && nearP(find(twice('<line id="13" firstPoint="11" secondPoint="12"/>'), 'X'), [10, 50], 1e-9), 'S17 where two drafts use the same names, a length means the line that was drawn last', JSON.stringify([find(twice(''), 'X')]));
+    // the first curve arrives at the joint going right; the second leaves it with a handle 2 long that points down
+    const joint = file([[pt(1, 'A', 0, 0) + pt(2, 'B', 0, 3) + pt(3, 'C', 3, 5) + pt(4, 'J', 5, 5) + pt(5, 'E', 5, 7) + pt(6, 'F', 9, 3) + pt(7, 'G', 9, 0) + `<spline id="8" type="cubicBezierPath">${[1, 2, 3, 4, 5, 6, 7].map((k) => `<pathPoint pSpline="${k}"/>`).join('')}</spline>`, ['1', '~8', '7']]]), jc = S.readSeamly(joint).pattern.pieces.p?.edges.find((e) => e.curve)?.curve;
+    ok(jc && nearP(jc[2], [5, 5]) && nearP(jc[3], [7, 5], 1e-9) && nearP(jc[4], [9, 3]), 'S18 a path runs smoothly through its joint: the handle that leaves is turned and keeps its length', JSON.stringify(jc));
+    // a curve that dips 2 mm below the line it ends on, so that the two cross just before the corner
+    const loop = (dip) => S.readSeamly(file([[pt(1, 'A', 0, 0) + pt(2, 'B', 10, 0) + pt(3, 'C', 10, 10) + pt(4, 'D', 0, 10) + pt(5, 'h', 10, 5) + pt(6, 'k', 10 + dip, 9.5) + '<spline id="7" type="cubicBezier" point1="2" point2="5" point3="6" point4="3"/>', ['1', '2', '~7', '3', '4']]]));
+    const tail = S.readSeamly(file([[pt(1, 'A', 0, 0) + pt(2, 'B', 10, 0) + pt(3, 'C', 10, 10) + pt(4, 'D', 0, 10) + pt(5, 'h', 10, 6) + pt(6, 'k', 9.6, 10.6) + '<spline id="7" type="cubicBezier" point1="2" point2="5" point3="6" point4="3"/>', ['1', '2', '~7', '3', '4']]])), tp = tail.pattern.pieces.p;
+    ok(M.validate(tail.pattern).warnings.every((w) => !/crosses itself/.test(w)) && G.selfCrossings(M.outlinePoly(tp, 0.002)).length === 0 && tail.notes.some((n) => /cross \d\.\d mm before it/.test(n)) && tp.points.C[1] === 10 && tp.points.C[0] < 10 && tp.points.C[0] > 9.5, 'S19 two lines that cross just before their corner are trimmed to the crossing, and the page says so', JSON.stringify([tp.points.C, tail.notes]));
+    ok(loop(0.5).pattern.pieces.p.points.C[0] === 10 && !loop(0.5).notes.some((n) => /before it/.test(n)), 'S20 … and two that do not cross are left alone');
+    ok(throws(() => S.readSeamly(file([[line]], '')), /does not say what unit/) && throws(() => S.readSeamly(file([[line]], '<unit>ell</unit>')), /Unknown unit "ell"/) && throws(() => S.readMeasurements(fx('skirt.smis').replace(/<unit>.*<\/unit>/, '')), /does not say what unit/), 'S21 a file that does not name its unit is refused, a pattern and measurements alike');
+  }
+
+  /* ---- V: privacy. Nothing entered on the page leaves the device, and nothing of the user's is in the repository */
+  for (const [i, [good, text]] of wayOut(path.dirname(SRC)).entries()) ok(good, `V${i + 1} ${text}`);
+  if (!process.env.DRAPER_SRC) for (const [good, text] of committed(REPO)) ok(good, `V9 ${text}`);
 }
 
 /* ------------------------------------------------------------ part two: the page */
@@ -271,23 +294,32 @@ const MUTANTS = [
   ['seamly.js', 'p[1] - L * Math.sin(rad(a))', 'p[1] + L * Math.sin(rad(a))', ['S2']],
   ['seamly.js', 'angleTo(p, q) + 90 +', 'angleTo(p, q) - 90 +', ['S2']],
   ['seamly.js', "n.attrs.reverse === '1'", "n.attrs.reverse === 'yes'", ['S5r']],
+  ['seamly.js', 'const in0 = Math.min(CUT_IN / d.k, L / 2);', 'const in0 = 0;', ['S16']],
+  ['seamly.js', 'this.lines.set(`${a.name}_${b.name}`, [a.p, b.p]);', 'void 0;', ['S17']],
+  ['seamly.js', "reg('SplPath', smoothJoints(ch)", "reg('SplPath', ch", ['S18']],
+  ['seamly.js', '  trimCorners(v, k,', '  void ((...a) => a)(v, k,', ['S19']],
+  ['seamly.js', 'if (!u) throw new M.DraperError(`This', "if (!u) return 'cm'; if (0) throw new M.DraperError(`This", ['S21']],
+  ['../draper.js', 'function loadExample() {', "function loadExample() { fetch('/log', { method: 'POST', body: JSON.stringify(S.pat) });", ['V1']],
+  ['../draper.js', "const file = new File([data], name, { type }),", "new Image().src = `/x.png?${name}`; const file = new File([data], name, { type }),", ['V2']],
+  ['../draper.html', "connect-src 'none'; ", '', ['V6']],
+  ['../draper.html', '<div class="dp-app" id="app">', '<form action="/save"><div class="dp-app" id="app">', ['V7']],
   ['formula.js', "return op('^') ? a ** sign() : a;", "return op('^') ? a * sign() : a;", ['S13']],
 ];
-function negativeControl() {
+async function negativeControl() {
   // every anchor first: a mutation that no longer applies proves nothing
   for (const [f, from] of MUTANTS) { const n = fs.readFileSync(path.join(REPO, 'draper', f), 'utf8').split(from).length - 1; if (n !== 1) { console.log(`FAIL anchor in ${f} matches ${n} times: ${from.slice(0, 70)}`); process.exitCode = 1; return; } }
-  let caught = 0; const list = MUTANTS;
-  for (const [f, from, to, names] of list) {
-    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'draper-')); fs.writeFileSync(path.join(dir, 'package.json'), '{"type":"module"}'); for (const n of fs.readdirSync(path.join(REPO, 'draper')).filter((x) => x.endsWith('.js'))) fs.copyFileSync(path.join(REPO, 'draper', n), path.join(dir, n));
-    const t = fs.readFileSync(path.join(dir, f), 'utf8'); fs.writeFileSync(path.join(dir, f), t.replace(from, () => to));
-    const r = spawnSync(process.execPath, ['--no-warnings', fileURLToPath(import.meta.url), '--no-browser'], { env: { ...process.env, DRAPER_SRC: dir, DRAPER_QUIET: '1' }, encoding: 'utf8', timeout: 60000 }); fs.rmSync(dir, { recursive: true, force: true });
-    const red = [...r.stdout.matchAll(/^FAIL (\S+)/gm)].map((m) => m[1]), good = names.every((n) => red.includes(n)); if (good) caught++;
-    console.log(`${good ? 'caught' : 'MISSED'} ${f}: ${from.slice(0, 60)}  -> ${red.join(' ') || (r.stdout + r.stderr).split('\n').find((l) => /CRASH|Error/.test(l)) || 'nothing red'}${good ? '' : `  (wanted ${names.join()})`}`);
-  }
-  console.log(`${caught} of ${list.length} mutants caught`); if (caught !== list.length) process.exitCode = 1;
+  let caught = 0, next = 0; const one = async ([f, from, to, names]) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'draper-')), src = path.join(dir, 'draper'); fs.writeFileSync(path.join(dir, 'package.json'), '{"type":"module"}'); fs.cpSync(path.join(REPO, 'draper'), src, { recursive: true }); for (const n of ['draper.js', 'draper.html']) fs.copyFileSync(path.join(REPO, n), path.join(dir, n));
+    const at = path.join(src, f), t = fs.readFileSync(at, 'utf8'); fs.writeFileSync(at, t.replace(from, () => to));
+    let said = ''; await new Promise((r) => { const k = spawn(process.execPath, ['--no-warnings', fileURLToPath(import.meta.url), '--no-browser'], { env: { ...process.env, DRAPER_SRC: src, DRAPER_QUIET: '1' }, timeout: 60000 }); k.stdout.on('data', (d) => { said += d; }); k.stderr.on('data', (d) => { said += d; }); k.on('close', r); }); fs.rmSync(dir, { recursive: true, force: true });
+    const red = [...said.matchAll(/^FAIL (\S+)/gm)].map((m) => m[1]), good = names.every((n) => red.includes(n)); if (good) caught++;
+    console.log(`${good ? 'caught' : 'MISSED'} ${f}: ${from.slice(0, 60)}  -> ${red.join(' ') || said.split('\n').find((l) => /CRASH|Error/.test(l)) || 'nothing red'}${good ? '' : `  (wanted ${names.join()})`}`);
+  };
+  await Promise.all(Array.from({ length: Math.min(4, os.cpus().length) }, async () => { while (next < MUTANTS.length) await one(MUTANTS[next++]); }));
+  console.log(`${caught} of ${MUTANTS.length} mutants caught`); if (caught !== MUTANTS.length) process.exitCode = 1;
 }
 
-if (args.includes('--negative-control')) negativeControl();
+if (args.includes('--negative-control')) await negativeControl();
 else {
   try { await partOne(); if (!args.includes('--no-browser')) await partTwo(); } catch (e) { console.log(`FAIL CRASH ${e.stack}`); results.push({ name: 'CRASH', ok: false }); }
   const bad = results.filter((r) => !r.ok); console.log(`\n${results.length - bad.length} passed, ${bad.length} failed`); if (bad.length) { console.log(bad.map((b) => `  ${b.name}`).join('\n')); }
