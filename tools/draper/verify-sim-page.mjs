@@ -9,6 +9,9 @@
    time:
      demo     WebGPU's answers match JavaScript's; the knit stretches and the woven holds, in the numbers and in the
               colours; all three colourings and both solvers work
+     light    on WebGPU, at the fewest iterations the page uses, silk satin sewn to chiffon comes to rest on the cylinder
+              instead of creeping off it
+     calm     cloth that hardly moves gets more iterations, to let it come to rest
      folds    a circle and a flounce, stiff and as light as chiffon, fold without passing through themselves, and with
               self-collision switched off the page says where they do
      meshes   the soft knit drapes to its card at all three meshes, from stored results
@@ -49,6 +52,19 @@ const VISITS = {
     await p.click('[data-map="load"]'); ok(/N\/m$/.test(await p.textContent('#scaleTop')), `the load scale is in N/m, up to ${await p.textContent('#scaleTop')}`); [dark, light] = await shade(); ok(Math.abs(light / dark - 1) < 0.6, 'end to end, both sides are about as light on the load scale');
     await p.click('[data-map="cloth"]'); ok(await p.evaluate(() => getComputedStyle(document.getElementById('scale')).visibility === 'hidden'), 'no scale when the cloth is shown plain'); await p.click('[data-map="strain"]');
     await p.click('[data-solver="cpu"]'); await until(() => /JavaScript/.test(document.getElementById('status').textContent)); await rest(); const [cw, ck] = await read(); ok(Math.abs(ck.strain_pct / k.strain_pct - 1) < 0.05 && Math.abs(cw.load_N_per_m / w.load_N_per_m - 1) < 0.05, `on JavaScript the same: ${ck.strain_pct.toFixed(2)} % and ${cw.strain_pct.toFixed(3)} %`);
+  } },
+  /* a software adapter is slow enough that the page is down to its fewest iterations after a second. Without the threads solved the
+     cloth goes round the cylinder and off */
+  light: { flags: GPU, size: [466, 678], async go(p, ok, until) {
+    await until(CHECKED); await p.click('[data-mesh="0.015"]'); await p.selectOption('#first', 'ex-2'); await p.selectOption('#second', 'ex-3'); await p.$eval('#hem', (e) => { e.value = '0'; e.dispatchEvent(new Event('input', { bubbles: true })); }); await p.click('[data-solver="gpu"]'); await until(() => draper.sim?.kind === 'gpu' && draper.demo.cloth.pieces[1].material.gsm === 50 && (draper.still || draper.sim.time > 8), 100000);
+    const r = await p.evaluate(async () => { const { PACE } = await import('/draper/sim/pace.js'), { sim } = draper; return { fewest: sim.iterations === PACE.least, iterations: sim.iterations, still: draper.still, seconds: sim.time, slid: 1000 * Math.abs(draper.demo.slid(sim.x)) }; });
+    ok(r.fewest && r.still && r.slid < 25, `silk satin sewn to chiffon, ${r.iterations} iterations: ${r.still ? `at rest after ${r.seconds.toFixed(1)} s` : `still moving after ${r.seconds.toFixed(1)} s`}, the seam ${r.slid.toFixed(1)} mm from the top of the cylinder (bar 25)`);
+  } },
+  /* the page's clock is made up here: a frame takes 4 ms and 0.4 more for each iteration, whatever machine this is */
+  calm: { flags: GL, size: [466, 678], async go(p, ok, until) {
+    await until(() => draper.sim); await p.evaluate(() => { let clock = 0; performance.now = () => clock; window.seen = []; const kind = Object.getPrototypeOf(draper.sim), { step } = kind; kind.step = function (...a) { clock += 4 + 0.4 * this.iterations; step.apply(this, a); if (this.c.n < 800) window.seen.push([this.speed(), this.iterations]); }; });
+    await p.click('[data-mesh="0.02"]'); await until(() => draper.sim?.c.n < 800 && draper.still); const seen = await p.evaluate(() => window.seen), falling = seen.filter(([v]) => v > 0.3).map(([, k]) => k), most = Math.max(...falling), last = seen[seen.length - 1][1];
+    ok(falling.length > 20 && most <= 24 && last >= 28, `${most} iterations at most while the cloth falls, ${last} once it hardly moves (bars 24 and 28)`);
   } },
   folds: { flags: GL, size: [466, 678], async go(p, ok, until) {
     const note = () => p.textContent('#crossNote'), drop = async (...clicks) => { for (const c of clicks) await p.click(c); await until(() => draper.sim && draper.judge.now !== null); }, after = (frames) => p.waitForFunction((n) => draper.sim && draper.sim.time > n / 60 && draper.judge.now !== null, frames, { timeout: 90000, polling: 150 }), most = () => p.evaluate(() => draper.judge.most);
@@ -112,6 +128,8 @@ const VISITS = {
 /* name, file, the text that is there, what replaces it, the visit that has to notice */
 const MUTANTS = [
   ['gpu-stretch-is-off', 'draper/sim/gpu.js', 'let Tu = ku * su / lu;', 'let Tu = 1.2 * ku * su / lu;', 'demo'],
+  ['gpu-point-by-point', 'draper/sim/gpu.js', 'if (c.lf[p]) lines.push([]);', 'lines.push([]);', 'light'],
+  ['pace-not-told-the-speed', 'draper-sim.js', 'pace.after(performance.now() - from, speed)', 'pace.after(performance.now() - from)', 'calm'],
   ['ramp-upside-down', 'draper/sim/view.js', "'#1b3537', '#1c6b6b', '#2fa3a3', '#86cdc6', '#f3fbf9'", "'#f3fbf9', '#86cdc6', '#2fa3a3', '#1c6b6b', '#1b3537'", 'demo'],
   ['too-wide-for-a-phone', 'draper-sim.css', '.dr__table { width: 100%;', '.dr__table { min-width: 34rem;', 'nogpu'],
   ['tuning-goes-nowhere', 'draper-sim.js', "if (mine === run) startDemo(); if (state.card !== 'new') showCard();", "if (mine === run) tellFit(); if (state.card !== 'new') showCard();", 'cards'],
@@ -145,8 +163,9 @@ async function pool(jobs, work) { const queue = jobs.slice(), out = new Map(); a
 const t0 = Date.now(); let bad = 0; const took = () => `${((Date.now() - t0) / 1000).toFixed(0)} s`;
 if (args.includes('--negative-control') || arg('--mutant')) {
   for (const m of MUTANTS) { const n = readFileSync(HOME + m[1], 'utf8').split(m[2]).length - 1; if (n !== 1) { bad++; console.log(`✕ ${m[0]}: the text it changes is there ${n} times, not once`); } }
-  if (!bad) await pool(MUTANTS.filter((m) => !arg('--mutant') || arg('--mutant').includes(m[0])), async (m) => { const r = await visit(m[4], m), red = r.lines.filter((l) => !l[0]); if (!red.length) bad++; console.log(`${red.length ? 'ok' : '✕ '} ${m[0].padEnd(22)} ${m[4].padEnd(6)} ${red.length ? `caught: ${red[0][1]}` : 'NOT CAUGHT'}`); });
-  console.log(bad ? `\nFAIL: ${bad} not caught, ${took()}` : `\nPASS: ${MUTANTS.length} breakages, every one caught, ${took()}`);
+  const chosen = MUTANTS.filter((m) => !arg('--mutant') || arg('--mutant').includes(m[0]));
+  if (!bad) await pool(chosen, async (m) => { const r = await visit(m[4], m), red = r.lines.filter((l) => !l[0]); if (!red.length) bad++; console.log(`${red.length ? 'ok' : '✕ '} ${m[0].padEnd(22)} ${m[4].padEnd(6)} ${red.length ? `caught: ${red[0][1]}` : 'NOT CAUGHT'}`); });
+  console.log(bad ? `\nFAIL: ${bad} not caught, ${took()}` : `\nPASS: ${chosen.length} breakages, every one caught, ${took()}`);
 } else {
   const names = Object.keys(VISITS).filter((n) => !arg('--only') || arg('--only').includes(n)), all = await pool(names, (n) => visit(n)); let count = 0;
   names.forEach((n, i) => { console.log(`\n${n}  (${all[i].seconds.toFixed(0)} s)`); for (const [good, text] of all[i].lines) { count++; if (!good) bad++; console.log(`  ${good ? 'ok' : '✕ '} ${text}`); } });

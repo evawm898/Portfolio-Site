@@ -30,7 +30,14 @@ export function mixedDemo({ materials, h = DEMO.h, hem = 0.6, layout = 'end', na
       for (let q = 1; q < ids.length; q++) { const l = Math.hypot(X[2 * ids[q]] - X[2 * ids[q - 1]], X[2 * ids[q] + 1] - X[2 * ids[q - 1] + 1]); for (const i of [ids[q - 1], ids[q]]) cloth.mass[cloth.point[i + cloth.start[p]]] += (share * l) / (2 * len); } }
   };
   setHem(hem);
-  return { cloth, body, seams, layout, setHem, names, read: (x) => readPieces(cloth, x, layout) };
+  return { cloth, body, seams, layout, setHem, names, read: (x) => readPieces(cloth, x, layout), slid: (x) => slidFrom(cloth, mesh.sides[2], radius + body.skin, x) };
+}
+
+/* Sewn end to end: how far the seam has slid from the top of the cylinder, along the cylinder and then straight down, in metres.
+   Negative is towards the first piece. */
+function slidFrom(c, side, R, x) {
+  let y = 0, z = 0; for (const i of side) { y += x[3 * c.point[i + c.start[0]] + 1] / side.length; z += x[3 * c.point[i + c.start[0]] + 2] / side.length; }
+  return Math.sign(z) * (y > 0 ? R * Math.atan2(Math.abs(z), y) : (R * Math.PI) / 2 - y);
 }
 
 /* What each piece is doing: strain and load along its length, averaged over its area, and how much longer it is. */
@@ -59,8 +66,8 @@ export function circleScene({ material, h = DEMO.h, radius = CIRCLE.radius }) {
    more cloth there is at the hem and the deeper it folds. Cut from half circles sewn end to end, as it would be, since a
    ring of more than one turn does not lie flat.
    It starts spread out level, and since the hem is far longer than the circle it lies on, standing in flutes: at every
-   distance from the limb the waves are as high as that much cloth needs. Started flat instead, with the hem squeezed into
-   half its length, heavy cloth pushes itself out, but chiffon crumples as finely as the mesh allows and jams in mid-air. */
+   distance from the limb the waves are as high as that much cloth needs. Laid flat instead, with the hem squeezed into half
+   its length, it ends up hanging the same, a second or two later. */
 export const FLOUNCE = { limb: 0.05, depth: 0.16, turns: 2, flutes: 8 };
 export function flounceScene({ material, h = DEMO.h, limb = FLOUNCE.limb, depth = FLOUNCE.depth, turns = FLOUNCE.turns, flutes = FLOUNCE.flutes }) {
   const inner = limb / turns, outer = inner + depth, count = Math.ceil(2 * turns), each = (2 * Math.PI * turns) / count, body = buildCollider(cylinderMesh({ radius: limb - 0.002, length: 0.5, axis: 1 })), top = 0.1;
@@ -73,9 +80,9 @@ export function flounceScene({ material, h = DEMO.h, limb = FLOUNCE.limb, depth 
   return { cloth: buildCloth({ pieces, seams }), body, seams };
 }
 
-/* A ring of cloth round a limb, longer than the circles it lies on, standing in even waves without being stretched or squeezed.
-   Returns where the cloth at a given share of the way round (an angle, 0 to 2π) and distance out ends up: how far from the
-   middle, how high, and at what angle. */
+/* A ring of cloth round a limb, longer than the circles it lies on, standing in even waves, so that hardly any of it is
+   stretched or squeezed. Returns where the cloth at a given share of the way round (an angle, 0 to 2π) and distance out ends
+   up: how far from the middle, how high, and at what angle. */
 function ruffle({ limb, depth, turns, flutes }) {
   const N = 40, rows = 64, wave = (R, A) => { const at = [0]; for (let i = 0; i < N; i++) { const s = (A * flutes * Math.cos((2 * Math.PI * (i + 0.5)) / N)) / R; at.push(at[i] + Math.sqrt(1 + s * s) / N); } return at; };      // length along one wave, as a share of the circle under it
   const long = (out) => limb + turns * out, high = (R, out) => { let lo = 0, hi = 1; for (let q = 0; q < 30; q++) { const A = (lo + hi) / 2; if (R * wave(R, A)[N] < long(out)) lo = A; else hi = A; } return (lo + hi) / 2; };

@@ -38,9 +38,11 @@
    the same for x, y and z) whose rows sum to zero. The folding term adds to it for the folds there are, afresh every
    substep (refold): a frame old, it can feed the sharpest folds more than they lose, and a few points tremble for ever.
 
-   PATCHES. The solvers pass news from point to neighbour, one mesh edge per iteration, so with the few iterations a phone
-   can afford a stiff cloth would fall and swing far too slowly. The cloth is therefore also cut into up to 40 patches that
-   can each shift as one; solving for those exactly, alongside, carries the large movements. */
+   THREADS AND PATCHES. On its own a solver passes news from point to neighbour, one mesh edge per iteration, and a phone has time
+   for a few. So two kinds of parts are solved exactly alongside: the threads, lines of points along the warp and the weft,
+   because a pull runs along a thread; and up to 40 patches that can each shift as one, which carry the large movements.
+   Without the first, light cloth hangs on the unfinished solve and slides off the body. Without the second, cloth swings far
+   too slowly. */
 
 export const BIAS = { stiffness: ({ kWarp, kWeft, shear }) => 4 / (1 / kWarp + 1 / kWeft + 1 / shear),
   shearFor: ({ kWarp, kWeft, bias }) => 1 / (4 / bias - 1 / kWarp - 1 / kWeft) };
@@ -155,7 +157,7 @@ function pack(m) {
   out.qj = new Uint32Array(out.qp[n]); out.qv = new Float64Array(out.qp[n]); out.qd = new Float64Array(n);
   rows.forEach((r, i) => { [...r.keys()].sort((a, b) => a - b).forEach((j, k) => { out.qj[out.qp[i] + k] = j; r.set(j, out.qp[i] + k); }); });
   out.slot = (i, j) => rows[i].get(j); out.qv0 = out.qv.slice(); out.qd0 = out.qd.slice();
-  listFolds(out); cutPatches(out, m.patches);
+  listFolds(out); cutPatches(out, m.patches); layThreads(out);
   applyMaterials(out);
   return out;
 }
@@ -205,6 +207,40 @@ function cutPatches(c, wanted) {
     const L = [...at]; if (!L.length) continue; rim.push(q); for (let k = 0; k < 3; k++) { rimP.push(L[k] ? L[k][0] : 255); rimD.push(L[k] ? L[k][1][0] : 0, L[k] ? L[k][1][1] : 0); }
   }
   c.rim = Uint32Array.from(rim); c.rimP = Uint8Array.from(rimP); c.rimD = Float64Array.from(rimD); c.patchQ = new Float64Array(c.nPatch ** 2);
+}
+
+/* THREADS. Every free point on one line of points along the warp and on one along the weft, following the mesh edges nearest the
+   threads and going on across seams. A point has at most one link to either side of it, no line closes on itself, and no
+   triangle has two links in the same direction, so a line can be taken out of the cloth and solved on its own (cpu.js, Threads).
+   Where the mesh has no edge near a thread, as it has not if it was laid against the grain, a line ends.
+     la   the points, line by line, warp lines first      lf   1 where a line begins
+     tu   for each triangle, the place in la of its warp link and of its weft link, −1 for none. A link is named by its later end
+     tw   how far moving that link's ends pulls the triangle's threads: weft and warp for the earlier end, then for the later */
+function layThreads(c) {
+  const { n, nt, ti, tD, tA, tk, w } = c, la = [], lf = [], corner = (q, k) => [k === 0 ? -tD[4 * q] - tD[4 * q + 1] : tD[4 * q + k - 1], k === 0 ? -tD[4 * q + 2] - tD[4 * q + 3] : tD[4 * q + 1 + k]];
+  c.tu = new Int32Array(2 * nt).fill(-1); c.tw = new Float64Array(8 * nt);
+  for (const along of [0, 1]) {                                     // 0 the warp, 1 the weft
+    const edges = new Map();
+    for (let q = 0; q < nt; q++) for (let k = 0; k < 3; k++) {
+      const l = (k + 1) % 3, i = ti[3 * q + k], j = ti[3 * q + l]; if (w[i] === 0 || w[j] === 0) continue;
+      const o = corner(q, (k + 2) % 3), weft = 2 * tA[q] * o[1], warp = -2 * tA[q] * o[0], on = along ? weft : warp, slant = Math.abs((along ? warp : weft) / on);      // the edge in the flat, from the corner across from it
+      const key = i < j ? i * n + j : j * n + i, e = edges.get(key) ?? { slant: Infinity, tris: [] }; if (slant < e.slant) Object.assign(e, { slant, i, j, side: 2 * tk[q] + (on > 0 ? 1 : 0) }); e.tris.push([q, k, l]); edges.set(key, e);
+    }
+    const at = Array.from({ length: n }, () => []), full = new Uint8Array(nt), root = Int32Array.from({ length: n }, (_, i) => i), find = (i) => { while (root[i] !== i) i = root[i] = root[root[i]]; return i; };
+    for (const e of [...edges.values()].filter((e) => e.slant <= 0.5).sort((a, b) => a.slant - b.slant || a.i - b.i || a.j - b.j)) {      // straightest first
+      const { i, j, side, tris } = e; if (at[i].length > 1 || at[j].length > 1 || at[i].some((g) => g.side === side) || at[j].some((g) => g.side === (side ^ 1)) || tris.some(([q]) => full[q]) || find(i) === find(j)) continue;
+      at[i].push({ to: j, side, tris }); at[j].push({ to: i, side: side ^ 1, tris }); for (const [q] of tris) full[q] = 1; root[find(i)] = find(j);
+    }
+    const done = new Uint8Array(n);
+    for (let s = 0; s < n; s++) {
+      if (w[s] === 0 || done[s] || at[s].length > 1) continue;
+      for (let from = -1, i = s, link = null; ;) {
+        done[i] = 1; if (link) for (const [q, k, l] of link.tris) { const later = ti[3 * q + l] === i; c.tu[2 * q + along] = la.length; c.tw.set([...corner(q, later ? k : l), ...corner(q, later ? l : k)], 8 * q + 4 * along); }
+        lf.push(link ? 0 : 1); la.push(i); link = at[i].find((g) => g.to !== from); if (!link) break; from = i; i = link.to;
+      }
+    }
+  }
+  c.la = Uint32Array.from(la); c.lf = Uint8Array.from(lf);
 }
 
 /* Material numbers into per-triangle stiffness and Q. Called again whenever a material changes; the mesh does not. */

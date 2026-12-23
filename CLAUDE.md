@@ -13346,15 +13346,15 @@ anything ran, results, limits, what joining the pattern core takes), then `cpu.j
   coefficient sets one **dial** (`card.js`) that moves shear, bending on the bias and `rub` together. A material belongs to a
   card AND a mesh edge: get it from `Fitter` (`fit.js`), which has the stored ones, the device's own, or tunes in a worker.
   After changing the solver, the lab tests or a card run `node tools/draper/calibrate.mjs --write`.
-- Light wovens need twenty iterations or they can slide off the body; the page gives 10 to 40 by the clock (`pace.js`). The
-  cure is measured and is the next job: SIM-PLAN.md, Limits, first point.
+- Each iteration also solves every warp and weft line of mesh points end to end (`layThreads`, `Threads`), so a piece has to be
+  meshed along its grain. Without it light wovens slide off the body. The page gives 8 to 40 iterations by the clock (`pace.js`).
 - **Self-collision is JavaScript only**: `search.js` lists the pairs that could meet, `self.js` pushes and guards them, and
   `crossings.js` is the judge, so it shares no code with them. It keeps cloth uncrossed; it cannot undo a crossing.
 - **Privacy: nothing the user enters (fabric cards, body meshes, measurements) is uploaded, committed or deployed.** It stays
   on the device (`library.js`, IndexedDB) and in files the user exports. Every card, body and number in the repository is
   invented. The page's own policy forbids it to connect, and check V in the gate reads every script for a way out.
-- Gates: `node tools/draper/verify-sim.mjs` (Node, CI `draper-sim-gate.yml`, 47 mutants) and `verify-sim-page.mjs` (Chromium
-  with software WebGPU, by hand, 12 mutants; it turns smooth scrolling off, or its clicks miss). The phone's speed is in SIM-PLAN.md.
+- Gates: `node tools/draper/verify-sim.mjs` (Node, CI `draper-sim-gate.yml`, 55 mutants) and `verify-sim-page.mjs` (Chromium
+  with software WebGPU, by hand, 14 mutants; it turns smooth scrolling off, or its clicks miss). The phone's speed is in SIM-PLAN.md.
 
 ## `/knitting-machines` — Field Notes No. 05, "Needle by Needle" (pointer only)
 

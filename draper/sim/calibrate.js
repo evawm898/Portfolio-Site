@@ -41,7 +41,7 @@ export function calibrate(card, { h = 0.0075, tuneOn = 5, checkOn = 8, start = {
   for (const along of ['warp', 'weft']) {
     const D = along === 'warp' ? 'Warp' : 'Weft', want = c.bending_length_cm[along];
     for (let trial = 1; trial <= 8; trial++) {
-      const r = cantileverTest(m, { expect: bendingLength(m, D), along, h, watch });
+      const r = cantileverTest(m, { expect: want / 100, along, h, watch });
       step({ test: 'cantilever', number: `b${D}`, trial, value: m[`b${D}`], reads: r.bending_length_cm, wants: want });
       if (Math.abs(r.bending_length_cm / want - 1) < 2e-3) break;
       m[`b${D}`] *= (want / r.bending_length_cm) ** 3;             // bending length goes with the cube root of stiffness
@@ -58,7 +58,7 @@ export function calibrate(card, { h = 0.0075, tuneOn = 5, checkOn = 8, start = {
   const residuals = [], check = (name, reads, wants, unit, bar) => { const off = bar.of === 'card' ? (reads / wants - 1) * 100 : reads - wants; residuals.push({ name, wants, reads, unit, off, offUnit: bar.of === 'card' ? '%' : 'points', within: bar.within, ok: Math.abs(off) <= bar.within }); };
   for (const along of ['warp', 'weft']) { const r = stripTest(m, { load, along, h, watch }); check(`Stretch, ${along}`, r.stretch_pct, c.stretch[`${along}_pct`], '%', BARS.stretch); check(`Recovery, ${along}`, r.recovery_pct, c.recovery_pct[along], '%', BARS.recovery); }
   if (c.bias) check('Stretch, bias', stripTest(m, { load: c.bias.load_N_per_m, along: 'bias', h, watch }).stretch_pct, c.bias.stretch_pct, '%', BARS.stretch);
-  for (const along of ['warp', 'weft']) check(`Bending length, ${along}`, cantileverTest(m, { expect: bendingLength(m, along === 'warp' ? 'Warp' : 'Weft'), along, h, watch }).bending_length_cm, c.bending_length_cm[along], 'cm', BARS.bending);
+  for (const along of ['warp', 'weft']) check(`Bending length, ${along}`, cantileverTest(m, { expect: c.bending_length_cm[along] / 100, along, h, watch }).bending_length_cm, c.bending_length_cm[along], 'cm', BARS.bending);
   const last = drape(lay(placements(checkOn, 10))), off = last.mean - want; check('Drape coefficient', last.mean, want, '%', BARS.drape);
   const outOfReach = reach.edge * off > 0 ? off : null;             // at the end of the range and still off that way: as near as this model gets
   return { card: c, material: m, dial: reach.dial, h, steps, residuals, converged: residuals.every((r) => r.ok), outOfReach, drape: { runs: last.runs, mean: last.mean, spread: spread(last.runs.map((r) => r.drape_coefficient_pct)), nodes: mean(last.runs.map((r) => r.nodes)) } };

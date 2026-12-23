@@ -3,6 +3,7 @@
    What differs, and why it does not change where the cloth comes to rest:
      - 32-bit numbers instead of 64-bit
      - each point gathers its own forces from the triangles around it, so nothing is written twice at once
+     - a thread is one invocation's work from end to end, so there are only as many at once as there are threads
      - conjugate gradients in the Chronopoulos–Gear form: one sum over the cloth per iteration instead of two
      - the patches' matrix is inverted in JavaScript from the positions the frame starts with, and kept for the frame. It
        only steers the solve; the forces it balances are always the current ones.
@@ -14,7 +15,7 @@ import { meshPiece, rectOutline } from './mesh.js';
 import { buildCloth } from './model.js';
 import { buildCollider, cylinderMesh } from './collider.js';
 
-const GROUP = 64, MAX_ROUND = 16;             // points per workgroup; most neighbours a point may share an edge with
+const GROUP = 64, LINES = 32, MAX_ROUND = 16; // points per workgroup; lines of points per workgroup; most neighbours a point may share an edge with
 let shared = null;
 export async function gpuDevice() {
   if (shared) return shared;
@@ -39,7 +40,7 @@ export class GpuCloth {
   }
 
   /* index tables: triangles round each point, edges round each point, Q as full rows, the folds that add to each pair of
-     points in it, points of each patch */
+     points in it, points of each patch, the lines of points with the edge that leads to each, and where each point is on its two */
   tables() {
     const { c, device } = this, { n, nt, ti, qp, qj, nPatch, patch, nFold, fp, fw, fs } = c, round = Array.from({ length: n }, () => []), edge = Array.from({ length: n }, () => []), slot = (i, j) => { let k = edge[i].indexOf(j); if (k < 0) k = edge[i].push(j) - 1; return k; };
     for (let q = 0; q < nt; q++) for (let k = 0; k < 3; k++) { const i = ti[3 * q + k]; round[i].push([q, k, slot(i, ti[3 * q + (k + 1) % 3]), slot(i, ti[3 * q + (k + 2) % 3])]); }
@@ -47,12 +48,14 @@ export class GpuCloth {
     const row = Array.from({ length: n }, () => []); for (let i = 0; i < n; i++) for (let k = qp[i]; k < qp[i + 1]; k++) { row[i].push([qj[k], k]); row[qj[k]].push([i, k]); }
     const members = Array.from({ length: nPatch }, () => []); for (let i = 0; i < n; i++) if (patch[i] !== 255) members[patch[i]].push(i);
     const shares = Array.from({ length: qj.length }, () => []); for (let f = 0; f < nFold; f++) [[0, 1], [0, 2], [0, 3], [1, 2], [1, 3], [2, 3]].forEach(([a, b], k) => shares[fs[6 * f + k]].push([f, fw[4 * f + a] * fw[4 * f + b]]));
+    const lines = [], first = [], place = new Uint32Array(2 * n), seen = new Uint8Array(n); edge.reduce((s, e, i) => { first[i] = s; return s + e.length; }, 0); c.la.forEach((i, p) => { if (c.lf[p]) lines.push([]); lines[lines.length - 1].push(i); });
+    lines.sort((a, b) => b.length - a.length); { let p = 0; for (const l of lines) for (const i of l) place[2 * i + seen[i]++] = p++; }       // long lines together: a workgroup takes as long as its longest
     const ints = [], put = (list) => { const at = ints.length; for (const v of list) ints.push(v); return at; }, starts = (rows) => { let s = 0; return put([0, ...rows.map((r) => (s += r.length))]); };
-    const at = this.at = { tri: put(ti), roundStart: starts(round), round: put(round.flat(2)), edgeStart: starts(edge), edge: put(edge.flat()), rowStart: starts(row), row: put(row.flat().map((e) => e[0])), rowPair: put(row.flat().map((e) => e[1])), shareStart: starts(shares), share: put(shares.flat().map((e) => e[0])), foldPoint: put(fp), memberStart: starts(members), member: put(members.flat()), patch: put(patch) };
+    const at = this.at = { tri: put(ti), roundStart: starts(round), round: put(round.flat(2)), edgeStart: starts(edge), edge: put(edge.flat()), rowStart: starts(row), row: put(row.flat().map((e) => e[0])), rowPair: put(row.flat().map((e) => e[1])), shareStart: starts(shares), share: put(shares.flat().map((e) => e[0])), foldPoint: put(fp), memberStart: starts(members), member: put(members.flat()), patch: put(patch), lineStart: starts(lines), linePoint: put(lines.flat()), lineEdge: put(lines.flatMap((l) => l.map((i, k) => (k ? first[l[k - 1]] + edge[l[k - 1]].indexOf(i) : 0)))), place: put(place), lines: lines.length };
     this.shareOf = shares.flat().map((e) => e[1]); this.nE = edge.reduce((s, e) => s + e.length, 0);
     this.segments = ['X', 'VEL', 'DV', 'GRIP', 'NRM', 'B', 'DX', 'R', 'Z', 'P', 'S', 'W', 'LOAD', 'A0', 'A1', 'M0', 'M1'];
     const usage = GPUBufferUsage, buf = (size, use) => device.createBuffer({ size: Math.max(16, Math.ceil(size / 16) * 16), usage: use });
-    this.V = buf(16 * (this.segments.length * n + 2 * nPatch), usage.STORAGE | usage.COPY_DST | usage.COPY_SRC);
+    this.V = buf(16 * (this.segments.length * n + 2 * nPatch + 3 * c.la.length), usage.STORAGE | usage.COPY_DST | usage.COPY_SRC);
     this.E = buf(48 * this.nE, usage.STORAGE); this.I = buf(4 * ints.length, usage.STORAGE | usage.COPY_DST); device.queue.writeBuffer(this.I, 0, Uint32Array.from(ints));
     // F: numbers per triangle, then per pair of points, per share of a fold in a pair, and per fold. G: Q, made afresh every substep
     at.pair = 12 * nt; at.shareOf = at.pair + qj.length; at.foldWeight = at.shareOf + 6 * nFold; at.foldK = at.foldWeight + 4 * nFold; this.nF = at.foldK + nFold; this.F = buf(4 * this.nF, usage.STORAGE | usage.COPY_DST);
@@ -108,10 +111,10 @@ export class GpuCloth {
     const { device, c, collider: col } = this, { n, nPatch } = c, h = dt / substeps, u = new ArrayBuffer(96), f = new Float32Array(u), i = new Uint32Array(u);
     f.set([...this.gravity, h, 1 / h, 1 + this.damping * h, CONTACT.k, CONTACT.give, CONTACT.deepest, col ? 1 / col.cell : 1, col ? col.skin : 0, col ? 1 : 0, ...(col ? col.origin : [0, 0, 0]), CONTACT.near]); i.set([...(col ? col.dims : [2, 2, 2]), n, nPatch, this.groups, 0, 0], 16);
     device.queue.writeBuffer(this.U, 0, u); this.steer(h, dt);
-    const enc = device.createCommandEncoder(), pass = enc.beginComputePass(), P = this.pipe, points = this.groups, patches = Math.ceil(nPatch / 8), folds = Math.max(1, Math.ceil(c.nFold / GROUP));
+    const enc = device.createCommandEncoder(), pass = enc.beginComputePass(), P = this.pipe, points = this.groups, patches = Math.ceil(nPatch / 8), folds = Math.max(1, Math.ceil(c.nFold / GROUP)), lines = Math.ceil(this.at.lines / LINES);
     const run = (name, groups = points) => { pass.setPipeline(P[name]); pass.dispatchWorkgroups(groups); };
-    const guess = (first) => { run('gather', patches); run('spread', patches); run('precondition'); run('multiply'); run(first ? 'open' : 'reduce', 1); };
-    const solve = (count) => { run('multiplyDX'); run('residual'); guess(true); for (let k = 0; k < count; k++) { run('advance'); if (k < count - 1) guess(false); } };
+    const guess = (first) => { run('lines', lines); run('gather', patches); run('spread', patches); run('precondition'); run('multiply'); run(first ? 'open' : 'reduce', 1); };
+    const solve = (count) => { run('chain', lines); run('multiplyDX'); run('residual'); guess(true); for (let k = 0; k < count; k++) { run('advance'); if (k < count - 1) guess(false); } };
     pass.setBindGroup(0, this.bind); const half = col ? Math.ceil(this.iterations / 2) : this.iterations;
     for (let s = 0; s < substeps; s++) { run('folds', folds); run('refold'); run('assemble'); solve(half); if (col && this.iterations > half) { run('again'); solve(this.iterations - half); } run('finish'); }
     pass.end();
@@ -122,11 +125,11 @@ export class GpuCloth {
   }
 
   async pipelines() {
-    const { device, at, segments } = this, { n, nPatch } = this.c, consts = [...segments.map((s, k) => `const ${s} = ${k * n}u;`), `const CC = ${segments.length * n}u;`, `const YY = ${segments.length * n + nPatch}u;`, ...Object.entries(at).map(([k, v]) => `const at_${k} = ${v}u;`)].join('\n');
+    const { device, at, segments } = this, { n, nPatch } = this.c, consts = [...segments.map((s, k) => `const ${s} = ${k * n}u;`), `const CC = ${segments.length * n}u;`, `const YY = ${segments.length * n + nPatch}u;`, `const LL = ${segments.length * n + 2 * nPatch}u;`, `const LZ = ${segments.length * n + 2 * nPatch + 2 * this.c.la.length}u;`, ...Object.entries(at).map(([k, v]) => `const at_${k} = ${v}u;`)].join('\n');
     const module = device.createShaderModule({ code: consts + WGSL }), info = await module.getCompilationInfo?.(), bad = (info?.messages ?? []).filter((m) => m.type === 'error'); if (bad.length) throw new Error('shader: ' + bad.map((m) => `${m.lineNum}: ${m.message}`).join('; '));
     const S = GPUShaderStage.COMPUTE, entry = (binding, type) => ({ binding, visibility: S, buffer: { type } });
     const layout = device.createBindGroupLayout({ entries: [entry(0, 'uniform'), entry(1, 'storage'), entry(2, 'storage'), entry(3, 'read-only-storage'), entry(4, 'read-only-storage'), entry(5, 'read-only-storage'), entry(6, 'storage'), entry(7, 'read-only-storage'), entry(8, 'storage')] });
-    const whole = device.createPipelineLayout({ bindGroupLayouts: [layout] }), names = ['folds', 'refold', 'assemble', 'again', 'multiplyDX', 'residual', 'gather', 'spread', 'precondition', 'multiply', 'open', 'reduce', 'advance', 'finish'];
+    const whole = device.createPipelineLayout({ bindGroupLayouts: [layout] }), names = ['folds', 'refold', 'assemble', 'again', 'multiplyDX', 'residual', 'chain', 'lines', 'gather', 'spread', 'precondition', 'multiply', 'open', 'reduce', 'advance', 'finish'];
     const made = await Promise.all(names.map((entryPoint) => device.createComputePipelineAsync({ layout: whole, compute: { module, entryPoint } }))); this.pipe = Object.fromEntries(names.map((k, q) => [k, made[q]]));
     this.bind = device.createBindGroup({ layout, entries: [this.U, this.V, this.E, this.I, this.F, this.D, this.T, this.C, this.G].map((buffer, binding) => ({ binding, resource: { buffer } })) });
   }
@@ -144,7 +147,7 @@ export class GpuCloth {
      a knit laid along a sloping cylinder, let go       the body, friction, air
      a knit, half of it held, folded back on itself      what sharp folds add to bending
    Returns the largest disagreement: of places, as a share of how far the cloth moved; of stretch, as a share of the most
-   there is. This solver is 0.10 % out, from its 32-bit numbers; a force a fifth out shows as 13 % or more, and what sharp folds
+   there is. This solver is 0.02 % out, from its 32-bit numbers; a force a fifth out shows as 13 % or more, and what sharp folds
    add, a fifth out, as 2.8 % (the table is in tools/draper/SIM-PLAN.md). */
 export async function checkGpu(materials) {
   const side = 0.12, r = 0.05, slope = 0.6, mesh = meshPiece({ outline: rectOutline(side, side), h: 0.012 }), body = buildCollider(cylinderMesh({ radius: r, length: 0.5, segments: 64 }), { cell: 0.006 });
@@ -186,7 +189,7 @@ fn bodyAt(p: vec3f) -> vec4f {
   return vec4f(m.xyz / max(length(m.xyz), 1e-6), m.w - U.skin);
 }
 
-/* contact, friction and each point's own block, inverted: choose(), contacts() and invert() of cpu.js */
+/* contact, friction and each point's own block: choose() and contacts() of cpu.js */
 fn contact(i: u32, solved: bool) {
   var dx = V[DX + i].xyz; let nd = V[NRM + i]; let nrm = nd.xyz; let d = nd.w; let end = d + dot(nrm, dx); let was = V[B + i].w;
   var kt = 0.0; let left = V[R + i]; var press = left.w; var b = V[B + i].xyz; var d0 = V[A0 + i]; var d1 = V[A1 + i].xy; let x = V[X + i].xyz; var grip = V[GRIP + i];
@@ -200,8 +203,7 @@ fn contact(i: u32, solved: bool) {
     d0 += vec4f(kt + s * nrm.x * nrm.x, s * nrm.x * nrm.y, s * nrm.x * nrm.z, kt + s * nrm.y * nrm.y); d1 += vec2f(s * nrm.y * nrm.z, kt + s * nrm.z * nrm.z);
   } else { grip.w = 0.0; press = 0.0; }
   V[GRIP + i] = grip; V[B + i].w = select(0.0, 1.0, touch); V[DX + i].w = kt; V[R + i] = vec4f(b, press);
-  let A = d0.w * d1.y - d1.x * d1.x; let Bb = d0.z * d1.x - d0.y * d1.y; let Cc = d0.y * d1.x - d0.z * d0.w; let k = 1.0 / (d0.x * A + d0.y * Bb + d0.z * Cc);
-  V[M0 + i] = vec4f(A, Bb, Cc, d0.x * d1.y - d0.z * d0.z) * k; V[M1 + i] = vec4f(d0.y * d0.z - d0.x * d1.x, d0.x * d0.w - d0.y * d0.y, 0.0, 0.0) * k;
+  V[M0 + i] = d0; V[M1 + i] = vec4f(d1, 0.0, 0.0);
 }
 
 /* Q for the cloth as it is folded: refold() of model.js. First what each fold adds, then every row with that in it; the rows
@@ -261,6 +263,26 @@ fn product(i: u32, seg: u32) -> vec3f {
 @compute @workgroup_size(${GROUP}) fn multiplyDX(@builtin(global_invocation_id) id: vec3u) { let i = id.x; if (i >= U.n || V[X + i].w == 0.0) { return; } V[W + i] = vec4f(product(i, DX), 0.0); }
 @compute @workgroup_size(${GROUP}) fn residual(@builtin(global_invocation_id) id: vec3u) { let i = id.x; if (i >= U.n || V[X + i].w == 0.0) { return; } V[R + i] = vec4f(V[R + i].xyz - V[W + i].xyz, V[R + i].w); V[P + i] = vec4f(0.0); V[S + i] = vec4f(0.0); }
 
+/* the threads: Threads of cpu.js, one invocation to a line, end to end. A block is kept as its triangles and pivots (L D Lᵀ)
+   rather than inverted: that much 32-bit numbers can do, with a thread ten thousand times as stiff as the cloth is across it */
+fn answer(k: u32, r: vec3f) -> vec3f { let m = V[LL + 2u * k]; let d = V[LL + 2u * k + 1u].xyz; let b = r.y - m.x * r.x; let z = (r.z - m.y * r.x - m.z * b) * d.z; let y = b * d.y - m.z * z; return vec3f(r.x * d.x - m.x * y - m.y * z, y, z); }
+@compute @workgroup_size(${LINES}) fn chain(@builtin(global_invocation_id) id: vec3u) {
+  if (id.x >= at_lines) { return; } let top = I[at_lineStart + id.x];
+  for (var k = top; k < I[at_lineStart + id.x + 1u]; k++) {
+    let i = I[at_linePoint + k]; var d0 = V[M0 + i]; var d1 = V[M1 + i].xy;
+    if (k > top) {
+      let e = 3u * I[at_lineEdge + k]; let a = E[e].xyz; let b = E[e + 1u].xyz; let c = E[e + 2u].xyz; let q = answer(k - 1u, b); let r = answer(k - 1u, c);
+      d0 -= vec4f(dot(a, answer(k - 1u, a)), dot(a, q), dot(a, r), dot(b, q)); d1 -= vec2f(dot(b, r), dot(c, r));
+    }
+    let l = d0.yz / d0.x; let t = d1.x - l.y * d0.y; let y = d0.w - l.x * d0.y; V[LL + 2u * k] = vec4f(l, t / y, 0.0); V[LL + 2u * k + 1u] = vec4f(1.0 / d0.x, 1.0 / y, 1.0 / (d1.y - l.y * d0.z - t * t / y), 0.0);
+  }
+}
+@compute @workgroup_size(${LINES}) fn lines(@builtin(global_invocation_id) id: vec3u) {
+  if (id.x >= at_lines) { return; } let top = I[at_lineStart + id.x]; let end = I[at_lineStart + id.x + 1u]; var x = vec3f(0.0);
+  for (var k = top; k < end; k++) { var r = V[R + I[at_linePoint + k]].xyz; if (k > top) { let e = 3u * I[at_lineEdge + k]; r -= vec3f(dot(E[e].xyz, x), dot(E[e + 1u].xyz, x), dot(E[e + 2u].xyz, x)); } x = answer(k, r); V[LZ + k] = vec4f(x, 0.0); }
+  for (var k = end - 1u; k > top; k--) { let e = 3u * I[at_lineEdge + k]; x = V[LZ + k - 1u].xyz - answer(k - 1u, E[e].xyz * x.x + E[e + 1u].xyz * x.y + E[e + 2u].xyz * x.z); V[LZ + k - 1u] = vec4f(x, 0.0); }
+}
+
 /* the patches: sum what is left over each, answer with their inverted matrix */
 @compute @workgroup_size(8) fn gather(@builtin(global_invocation_id) id: vec3u) { let g = id.x; if (g >= U.patches) { return; } var s = vec3f(0.0); for (var k = I[at_memberStart + g]; k < I[at_memberStart + g + 1u]; k++) { s += V[R + I[at_member + k]].xyz; } V[CC + g] = vec4f(s, 0.0); }
 @compute @workgroup_size(8) fn spread(@builtin(global_invocation_id) id: vec3u) {
@@ -269,8 +291,7 @@ fn product(i: u32, seg: u32) -> vec3f {
   V[YY + g] = vec4f(y, 0.0);
 }
 @compute @workgroup_size(${GROUP}) fn precondition(@builtin(global_invocation_id) id: vec3u) {
-  let i = id.x; if (i >= U.n || V[X + i].w == 0.0) { return; } let r = V[R + i].xyz; let a = V[M0 + i]; let b = V[M1 + i];
-  V[Z + i] = vec4f(vec3f(dot(a.xyz, r), dot(vec3f(a.y, a.w, b.x), r), dot(vec3f(a.z, b.x, b.y), r)) + V[YY + I[at_patch + i]].xyz, 0.0);
+  let i = id.x; if (i >= U.n || V[X + i].w == 0.0) { return; } V[Z + i] = vec4f(V[LZ + I[at_place + 2u * i]].xyz + V[LZ + I[at_place + 2u * i + 1u]].xyz + V[YY + I[at_patch + i]].xyz, 0.0);
 }
 @compute @workgroup_size(${GROUP}) fn multiply(@builtin(global_invocation_id) id: vec3u, @builtin(local_invocation_index) l: u32, @builtin(workgroup_id) w: vec3u) {
   let i = id.x; part[l] = vec2f(0.0); if (i < U.n && V[X + i].w > 0.0) { let y = product(i, Z); V[W + i] = vec4f(y, 0.0); let z = V[Z + i].xyz; part[l] = vec2f(dot(V[R + i].xyz, z), dot(y, z)); }

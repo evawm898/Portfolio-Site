@@ -78,8 +78,8 @@ async function loop(mine) {
     const now = await wait(); if (mine !== run) return; if (now - last < 14) { view?.draw(); continue; }      // 120 Hz screens: still 60 steps a second
     last = now; if (done() || document.hidden) { view?.draw(); shown = []; continue; }
     const from = performance.now(); try { await sim.step(1 / 60, SUBSTEPS); } catch (e) { if (mine === run) fallBack(e); return; }
-    if (mine !== run) return; sim.iterations = pace.after(performance.now() - from); if (sim.lost) return fallBack(new Error('the GPU was reset'));
-    still = sim.speed() < 2e-3 ? still + 1 : 0; frames++; shown.push(now); if (shown.length > 40) shown.shift(); counted++;
+    if (mine !== run) return; if (sim.lost) return fallBack(new Error('the GPU was reset')); const speed = sim.speed(); sim.iterations = pace.after(performance.now() - from, speed);
+    still = speed < 2e-3 ? still + 1 : 0; frames++; shown.push(now); if (shown.length > 40) shown.shift(); counted++;
     if (view) { view.move(sim.x); colour(); view.draw(); } if (counted % 6 === 0 || done()) judge.ask(sim.x); if (counted % 8 === 0 || done()) report();
   }
 }
@@ -134,7 +134,7 @@ $('drop').onclick = () => { if (state.mode !== 'demo' || !sim) return startDemo(
 async function tryGpu() {
   try {
     const { name } = await gpuDevice(), r = await checkGpu(YARDSTICK); if (!r.ok) throw new Error(`its answers were ${(100 * r.worst).toFixed(1)} % away from the JavaScript solver's`);
-    state.gpu = true; state.gpuNote = `WebGPU (${name}) agrees with the JavaScript solver to ${(100 * r.worst).toFixed(1)} %.`; for (const b of pick('solver')) b.disabled = false;
+    state.gpu = true; state.gpuNote = `WebGPU (${name}) agrees with the JavaScript solver to ${(100 * r.worst).toFixed(2)} %.`; for (const b of pick('solver')) b.disabled = false;
     $('solverNote').textContent = `${state.gpuNote} It runs without self-collision.`;
   } catch (e) { state.gpu = false; state.gpuNote = `WebGPU not used: ${e.message}.`; $('solverNote').textContent = `! ${state.gpuNote}`; }
 }

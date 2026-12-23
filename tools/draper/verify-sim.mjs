@@ -35,6 +35,8 @@ function overCylinder(M, material, T, iterations) {
   const place = (x, y) => { const s = y - 0.175, r = R + 0.003, q = (Math.PI / 2) * r; return Math.abs(s) <= q ? [x - W / 2, r * Math.cos(s / r), r * Math.sin(s / r)] : [x - W / 2, q - Math.abs(s), Math.sign(s) * r]; };
   const sim = new M.CpuCloth(M.buildCloth({ pieces: [{ mesh, material, place }] }), { collider: body, damping: 3, iterations }); pullEnds(M, sim, mesh, [[0, -1], [2, -1]], T); return { sim, body };
 }
+/* the fewest iterations the page ever uses */
+const least = (M) => M.PACE.least;
 /* a stored result, and the two cloths of the demo */
 const tuned = (M, name, h = H) => M.CALIBRATED.find((r) => r.name === name && r.h === h), two = (M, h = H) => ['Stiff woven', 'Soft knit'].map((name) => tuned(M, name, h).material);
 const springy = (m) => ({ ...m, setWarp: 0, setWeft: 0 });
@@ -76,9 +78,11 @@ const CHECKS = {
     }
     return out;
   },
-  /* P2: a strip droops to 41.5° at an overhang of twice ∛(B / weight), Peirce's bending length */
+  /* P2: a strip droops to 41.5° at an overhang of twice ∛(B / weight), Peirce's bending length. The tuner steers by small
+     differences, so a strip made a little stiffer has to read a little longer, by the cube root, without jumps */
   async P2(M) {
-    const out = []; for (const [name, stored] of [['woven', M.CALIBRATED[0]], ['knit', M.CALIBRATED[1]]]) for (const [along, k] of [['warp', 'bWarp'], ['weft', 'bWeft']]) { const m = stored.material, want = 100 * Math.cbrt(m[k] / ((m.gsm / 1000) * 9.81)); out.push(near(`${name}, ${along}, bending length`, M.cantileverTest(m, { expect: (want / 100) * 1.15, along, h: H }).bending_length_cm, want, 3, ' cm')); } return out;
+    const out = [], strip = M.CALIBRATED[0].material, reads = Array.from({ length: 13 }, (_, k) => { const f = 1.02 ** (k - 6); return M.cantileverTest({ ...strip, bWarp: f * strip.bWarp }, { expect: M.CARDS[0].bending_length_cm.warp / 100 }).bending_length_cm / Math.cbrt(f); }), stray = 100 * (Math.max(...reads) / Math.min(...reads) - 1);
+    out.push([stray < 0.1, `woven, at 13 stiffnesses 2 % apart: the readings stray ${stray.toFixed(3)} % from their cube root (bar 0.1 %)`]); for (const [name, stored] of [['woven', M.CALIBRATED[0]], ['knit', M.CALIBRATED[1]]]) for (const [along, k] of [['warp', 'bWarp'], ['weft', 'bWeft']]) { const m = stored.material, want = 100 * Math.cbrt(m[k] / ((m.gsm / 1000) * 9.81)); out.push(near(`${name}, ${along}, bending length`, M.cantileverTest(m, { expect: (want / 100) * 1.15, along, h: H }).bending_length_cm, want, 3, ' cm')); } return out;
   },
   /* P4: a square of cloth on a slope one degree either side of where friction gives way */
   async P4(M) {
@@ -107,7 +111,7 @@ const CHECKS = {
   },
   /* P6: how deep a loaded cloth sinks into the body, and that it comes to rest there */
   async P6(M) {
-    const out = []; for (const [name, k, it] of [['woven', 0, 10], ['woven', 0, 40], ['knit', 1, 10], ['knit', 1, 40]]) { const { sim, body } = overCylinder(M, M.CALIBRATED[k].material, LOAD, it), r = rest(sim, { max: 6 }), d = 1000 * deepest(sim, body); out.push([d < 0.1, `${name}, ${LOAD} N/m on each end, ${it} iterations: ${d.toFixed(4)} mm deep (bar 0.1)`], [r.ok, `${name}, ${it} iterations: ${r.ok ? `at rest after ${r.seconds.toFixed(1)} s` : 'never comes to rest'}`]); } return out;
+    const out = []; for (const [name, k, it] of [['woven', 0, least(M)], ['woven', 0, 40], ['knit', 1, least(M)], ['knit', 1, 40]]) { const { sim, body } = overCylinder(M, M.CALIBRATED[k].material, LOAD, it), r = rest(sim, { max: 6 }), d = 1000 * deepest(sim, body); out.push([d < 0.1, `${name}, ${LOAD} N/m on each end, ${it} iterations: ${d.toFixed(4)} mm deep (bar 0.1)`], [r.ok, `${name}, ${it} iterations: ${r.ok ? `at rest after ${r.seconds.toFixed(1)} s` : 'never comes to rest'}`]); } return out;
   },
   /* P7: a sheet folded along a line by θ pushes back with its bending stiffness times θ, over the width the mesh bends it
      across. Of a cloth's stiffness, what its threads rub away does not count here, and a coarse mesh gets more (written out
@@ -129,31 +133,34 @@ const CHECKS = {
     for (let k = 0; k < 4; k++) { const from = sim.x.slice(); sim.substep(1 / 120); const used = s.cloth.qv.slice(); M.refold(s.cloth, from); if (used.every((v, i) => v === s.cloth.qv[i])) fresh++; } out.push([fresh === 4, `every substep works with the folds it starts from, none older: ${fresh} of 4`]);
     return out;
   },
+  /* P8: let go of, a strip keeps the share of its stretch that the material says stays, and no more. It springs back at once, and
+     a step not solved to the end leaves it pushed together. At 15 mm, where that shows most */
+  async P8(M) { const out = [], h = 0.015; for (const name of ['Stiff woven', 'Silk satin', 'Chiffon']) for (const [along, k] of [['warp', 'setWarp'], ['weft', 'setWeft']]) { const m = tuned(M, name, h).material, got = M.stripTest(m, { load: LOAD, along, h }).recovery_pct, want = 100 * (1 - m[k]); out.push([Math.abs(got - want) < 0.1, `${name.toLowerCase()}, ${along}: ${got.toFixed(2)} % of the stretch comes back, should be ${want.toFixed(2)} (bar 0.1 points)`]); } return out; },
   /* O: ten times the load, all at once. It cannot be solved in the time given; it has to come back all the same */
   async O(M) { const out = []; for (const [name, k, it] of [['woven', 0, 6], ['woven', 0, 10], ['knit', 1, 6]]) { const { sim } = overCylinder(M, M.CALIBRATED[k].material, 1000, it), r = rest(sim, { max: 5 }); out.push([r.ok, `${name}, 1000 N/m at once, ${it} iterations: ${r.ok ? `at rest after ${r.seconds.toFixed(1)} s` : 'does not recover'}, fastest ${r.most.toPrecision(2)} m/s`]); } return out; },
-  /* F: with the few iterations the page uses, does cloth still fall and swing at the right speed? */
+  /* F: with the fewest iterations the page uses, does cloth still fall and swing at the right speed? */
   async F(M) {
     const mesh = M.meshPiece({ outline: M.rectOutline(0.5, 0.5), h: 0.02 }), out = [], sheet = (m, held) => M.buildCloth({ pieces: [{ mesh, material: m, place: (x, y) => [x, 0, y], held }] });
     for (const [name, k] of [['woven', 0], ['knit', 1]]) {
-      const m = M.CALIBRATED[k].material, sim = new M.CpuCloth(sheet(m), { damping: 0, iterations: 10 }); for (let q = 0; q < 15; q++) sim.step(1 / 60, 2); let v = 0; for (let i = 0; i < sim.c.n; i++) v -= sim.v[3 * i + 1] / sim.c.n; out.push(near(`${name}, falling freely for a quarter of a second`, v, 9.81 / 4, 1, ' m/s'));
-      const run = (iterations) => { const s = new M.CpuCloth(sheet(m, (i, x, y) => y < 1e-9), { damping: 1, iterations }); for (let q = 0; q < 18; q++) s.step(1 / 60, 2); return s; }, a = run(10), b = run(80); let far = 0, moved = 0; for (let i = 0; i < a.c.n; i++) { far = Math.max(far, Math.hypot(...[0, 1, 2].map((e) => a.x[3 * i + e] - b.x[3 * i + e]))); moved = Math.max(moved, Math.hypot(...[0, 1, 2].map((e) => b.x[3 * i + e] - b.c.x0[3 * i + e]))); }
-      out.push([far < 0.1 * moved, `${name}, let go from the horizontal: 10 iterations are ${((100 * far) / moved).toFixed(1)} % off 80 after 0.3 s (bar 10 %)`]);
+      const m = M.CALIBRATED[k].material, sim = new M.CpuCloth(sheet(m), { damping: 0, iterations: least(M) }); for (let q = 0; q < 15; q++) sim.step(1 / 60, 2); let v = 0; for (let i = 0; i < sim.c.n; i++) v -= sim.v[3 * i + 1] / sim.c.n; out.push(near(`${name}, falling freely for a quarter of a second`, v, 9.81 / 4, 1, ' m/s'));
+      const run = (iterations) => { const s = new M.CpuCloth(sheet(m, (i, x, y) => y < 1e-9), { damping: 1, iterations }); for (let q = 0; q < 18; q++) s.step(1 / 60, 2); return s; }, a = run(least(M)), b = run(80); let far = 0, moved = 0; for (let i = 0; i < a.c.n; i++) { far = Math.max(far, Math.hypot(...[0, 1, 2].map((e) => a.x[3 * i + e] - b.x[3 * i + e]))); moved = Math.max(moved, Math.hypot(...[0, 1, 2].map((e) => b.x[3 * i + e] - b.c.x0[3 * i + e]))); }
+      out.push([far < 0.1 * moved, `${name}, let go from the horizontal: ${least(M)} iterations are ${((100 * far) / moved).toFixed(1)} % off 80 after 0.3 s (bar 10 %)`]);
     }
     return out;
   },
   /* T: thrown at the body at 5 m/s, a hand's breadth a step. Nothing may come out on the other side */
   async T(M) {
     const mesh = M.meshPiece({ outline: M.rectOutline(0.3, 0.3), h: H }), body = M.buildCollider(M.cylinderMesh({ radius: 0.08, length: 0.4 })), out = [];
-    for (const [name, k] of [['woven', 0], ['knit', 1]]) { const sim = new M.CpuCloth(M.buildCloth({ pieces: [{ mesh, material: M.CALIBRATED[k].material, place: (x, y) => [x - 0.15, 0.13, y - 0.15] }] }), { collider: body, damping: 2, iterations: 10 }); for (let i = 0; i < sim.c.n; i++) sim.v[3 * i + 1] = -5; let d = 0; for (let q = 0; q < 60; q++) { sim.step(1 / 60, 2); d = Math.max(d, deepest(sim, body)); } out.push([d < 6e-4, `${name}, thrown down at 5 m/s: never more than ${(1000 * d).toFixed(2)} mm in (bar 0.6)`]); }
+    for (const [name, k] of [['woven', 0], ['knit', 1]]) { const sim = new M.CpuCloth(M.buildCloth({ pieces: [{ mesh, material: M.CALIBRATED[k].material, place: (x, y) => [x - 0.15, 0.13, y - 0.15] }] }), { collider: body, damping: 2, iterations: least(M) }); for (let i = 0; i < sim.c.n; i++) sim.v[3 * i + 1] = -5; let d = 0; for (let q = 0; q < 60; q++) { sim.step(1 / 60, 2); d = Math.max(d, deepest(sim, body)); } out.push([d < 6e-4, `${name}, thrown down at 5 m/s: never more than ${(1000 * d).toFixed(2)} mm in (bar 0.6)`]); }
     return out;
   },
   /* S: thrown along a cylinder, sliding to a stop, against a solve with 40 times the work: at the twenty iterations the page
-     begins with, and at the ten it never goes below. The bars are wide because the answer is: SIM-PLAN.md, limits */
+     begins with, and at the fewest it uses */
   async S(M) {
     const mesh = M.meshPiece({ outline: M.rectOutline(0.12, 0.12), h: 0.012 }), body = M.buildCollider(M.cylinderMesh({ radius: 0.05, length: 0.5, segments: 64 }), { cell: 0.006 }), out = [];
     for (const [name, k] of [['woven', 0], ['knit', 1]]) for (const speed of [0.8, 0.4]) {
       const run = (sub, iterations) => { const sim = new M.CpuCloth(M.buildCloth({ pieces: [{ mesh, material: M.CALIBRATED[k].material, place: (x, y) => [x - 0.16, 0.053, y - 0.06] }] }), { iterations, collider: body, damping: 1 }), { n } = sim.c; for (let i = 0; i < n; i++) sim.v[3 * i] = speed; for (let q = 0; q < 20; q++) sim.step(1 / 60, sub); let far = 0; for (let i = 0; i < n; i++) far += (1000 * (sim.x[3 * i] - sim.c.x0[3 * i])) / n; return far; };
-      const best = run(8, 200); for (const [iterations, bar] of [[20, 30], [10, 35]]) out.push(near(`${name}, thrown at ${speed} m/s, ${iterations} iterations, slides`, run(2, iterations), best, bar, ' mm'));
+      const best = run(8, 200); for (const [iterations, bar] of [[20, 10], [least(M), 30]]) out.push(near(`${name}, thrown at ${speed} m/s, ${iterations} iterations, slides`, run(2, iterations), best, bar, ' mm'));
     }
     return out;
   },
@@ -170,6 +177,44 @@ const CHECKS = {
     const file = (text) => { try { return M.unbundle(text).length; } catch (e) { return e.message; } }, back = M.unbundle(M.bundle(M.CARDS)), spoilt = JSON.stringify([good, { ...M.CARDS[1], weight_gsm: 0 }]);
     out.push([JSON.stringify(back) === JSON.stringify(M.CARDS), `${back.length} cards into a file and out again, unchanged`], [/^card 2, “Soft knit”: weight_gsm/.test(file(spoilt)), `a file with one wrong card: “${file(spoilt)}”`], [/not JSON/.test(file('{')) && /no cards/.test(file('[]')), `a file of something else: “${file('{')}”, “${file('[]')}”`]);
     const key = M.cardKey(good); out.push([M.cardKey({ ...good, name: 'x', note: 'y' }) === key && ['weight_gsm', 'recovery_pct', 'friction'].every((f) => M.cardKey({ ...good, [f]: 0.9 * good[f] }) !== key) && M.cardKey({ ...good, drape: { ...good.drape, coefficient_pct: 77 } }) !== key, 'two cards count as the same cloth when every number does, whatever they are called']);
+    return out;
+  },
+  /* W1: the lines threads are solved along (model.js, layThreads), against the mesh they were laid on. Every free point is on one
+     line each way and a held one on none; neighbours on a line share an edge of the mesh, no more than 27° off the thread, and
+     every triangle at that edge knows; lines run the whole length of a cloth, on across its seam, and one that would close on
+     itself is cut open */
+  async W1(M) {
+    const out = [], [woven] = two(M), round = 0.2 / (2 * Math.PI), tube = M.meshPiece({ outline: M.rectOutline(0.2, 0.12), h: H }), square = (h, more = {}) => ({ mesh: M.meshPiece({ outline: M.rectOutline(0.12, 0.12), h, spin: more.grain ?? 0 }), material: woven, place: (x, y) => [x, 0, y], ...more }), a = square(H), b = square(1.37 * H, { place: (x, y) => [x, 0, y + 0.12] });
+    for (const [name, c] of [['a square cut on the bias, held along one side', M.buildCloth({ pieces: [square(H, { grain: Math.PI / 4, held: (i, x, y) => y < 1e-9 })] })], ['two squares sewn 13 points to 10', M.buildCloth({ pieces: [a, b], seams: [{ a: { piece: 0, ids: a.mesh.sides[2].slice() }, b: { piece: 1, ids: b.mesh.sides[0].slice().reverse() } }] })], ['a sleeve, sewn into a tube, where every weft thread is a ring', M.buildCloth({ pieces: [{ mesh: tube, material: woven, place: (x, y) => [round * Math.cos(x / round), y, round * Math.sin(x / round)] }], seams: [{ a: { piece: 0, ids: tube.sides[1].slice() }, b: { piece: 0, ids: tube.sides[3].slice().reverse() } }] })], ['a flounce, sewn into a ring', M.flounceScene({ material: woven }).cloth], ['a drape specimen, its middle held', M.drapeSpecimen(woven, { h: H }).cloth], ['the demo, sewn end to end', M.mixedDemo({ materials: two(M), layout: 'end' }).cloth]]) {
+      const { n, nt, la, lf, tu, ti, w } = c, free = w.reduce((s, v) => s + (v > 0 ? 1 : 0), 0), half = la.length / 2, once = [0, 1].every((d) => new Set(la.subarray(d * half, (d + 1) * half)).size === free) && la.length === 2 * free && la.every((i) => w[i] > 0) && lf[0] === 1 && lf[half] === 1, key = (i, j) => (i < j ? i * n + j : j * n + i), slope = [new Map(), new Map()];
+      c.pieces.forEach(({ mesh: { X, tris }, grain = 0 }, k) => { const p = (i) => c.point[c.start[k] + i], cg = Math.cos(grain), sg = Math.sin(grain); for (let t = 0; t < tris.length; t++) { const i = tris[t], j = tris[t % 3 === 2 ? t - 2 : t + 1], x = X[2 * j] - X[2 * i], y = X[2 * j + 1] - X[2 * i + 1], weft = Math.abs(cg * x + sg * y), warp = Math.abs(cg * y - sg * x), at = key(p(i), p(j)); slope[0].set(at, Math.min(weft / warp, slope[0].get(at) ?? Infinity)); slope[1].set(at, Math.min(warp / weft, slope[1].get(at) ?? Infinity)); } });
+      let off = 0, untold = 0; const links = [0, 0], link = [new Map(), new Map()], lengths = [[], []]; for (let p = 0; p < la.length; p++) { const d = p < half ? 0 : 1; if (lf[p]) { lengths[d].push(1); continue; } lengths[d][lengths[d].length - 1]++; links[d]++; const at = key(la[p - 1], la[p]); link[d].set(at, p); if (!(slope[d].get(at) <= 0.5)) off++; }
+      for (let q = 0; q < nt; q++) for (const d of [0, 1]) { const mine = [0, 1, 2].map((k) => link[d].get(key(ti[3 * q + k], ti[3 * q + ((k + 1) % 3)]))).filter((p) => p !== undefined); if (mine.length > 1 || (mine[0] ?? -1) !== tu[2 * q + d]) untold++; }
+      const joined = links.map((l) => Math.round((100 * l) / free)); out.push([once && !off && !untold && Math.min(...joined) >= 75, `${name}: ${free} free points ${once ? 'on one warp and one weft line each' : 'NOT all on one line each way'}, ${lengths[0].length} and ${lengths[1].length} lines, ${joined.join(' and ')} % of them joined to the one before (bar 75); ${off} links stray from the thread, ${untold} triangles are told wrong`]);
+      if (/demo/.test(name)) out.push([lengths[0].length === 31 && lengths[0].every((l) => l === 81) && lengths[1].length === 81 && lengths[1].every((l) => l === 31), `cut 30 by 80 cm in squares of 1 cm: ${lengths[0].length} warp lines of ${lengths[0][0]} points, hem to hem, and ${lengths[1].length} weft lines of ${lengths[1][0]}`]);
+    }
+    return out;
+  },
+  /* W2: most of a step has to be solved in very few iterations. What is left of one after four, against a solve with six hundred
+     more: light cloth a second into its fall on the cylinder. Measured by its energy, as the solve itself goes by */
+  async W2(M) {
+    const h = 0.015, out = [], m = (name) => tuned(M, name, h).material;
+    for (const [name, s, bar] of [['a chiffon circle', M.circleScene({ material: m('Chiffon'), h }), 10], ['a silk satin circle', M.circleScene({ material: m('Silk satin'), h }), 15], ['silk satin sewn to lace', M.mixedDemo({ materials: [m('Silk satin'), m('Stretch lace')], hem: 0, h }), 12]]) {
+      const sim = new M.CpuCloth(s.cloth, { iterations: 20, damping: 5, collider: s.body }), wrong = (a, b) => { const d = a.map((v, i) => v - b[i]), y = new Float64Array(d.length); sim.apply(d, y); return Math.sqrt(d.reduce((e, v, i) => e + v * y[i], 0)); }; for (let k = 0; k < 60; k++) sim.step(1 / 60, 2);
+      sim.prepare(1 / 120); const from = sim.dx.slice(); sim.begin(); sim.iterate(4); const few = sim.dx.slice(); sim.iterate(600); const left = (100 * wrong(few, sim.dx)) / wrong(from, sim.dx); out.push([left < bar, `${name}: ${left.toFixed(1)} % of a step left to solve after 4 iterations (bar ${bar} %)`]);
+    }
+    return out;
+  },
+  /* W3: light cloth stays on the body at the fewest iterations the page uses. Only friction holds it, and friction is drawn from how
+     hard the points are pressed: together, by as much as the cloth weighs. No weight in the hems */
+  async W3(M) {
+    const h = 0.015, out = [];
+    for (const pair of [['Silk satin', 'Stretch lace'], ['Silk satin', 'Chiffon']]) for (const iterations of [least(M), 40]) {
+      const d = M.mixedDemo({ materials: pair.map((name) => tuned(M, name, h).material), hem: 0, h }), sim = new M.CpuCloth(d.cloth, { iterations, damping: 5, collider: d.body }), W = 9.81 * d.cloth.mass.reduce((a, b) => a + b, 0), slid = []; let up = 0;
+      for (let k = 1; k <= 240; k++) { sim.step(1 / 60, 2); if (k === 120 || k === 240) slid.push(1000 * d.slid(sim.x)); if (k > 180) for (let i = 0; i < d.cloth.n; i++) up += (sim.press[i] * sim.nrm[3 * i + 1]) / (60 * W); }
+      const bar = iterations === 40 ? 10 : 40, stays = Math.abs(slid[1] - slid[0]) < 2;
+      out.push([stays && Math.abs(slid[1]) < bar, `${pair[0].toLowerCase()} sewn to ${pair[1].toLowerCase()}, ${iterations} iterations: the seam lands ${Math.abs(slid[0]).toFixed(1)} mm from the top of the cylinder (bar ${bar}) and ${stays ? 'stays there' : `goes on to ${Math.abs(slid[1]).toFixed(0)}`}`], [Math.abs(up - 1) < 0.12, `pressed to the body with ${up.toFixed(2)} of its weight (bar 0.88 to 1.12)`]);
+    }
     return out;
   },
   /* B: the benchmark goes on with one solver when the other fails, and says so. Stand-ins: only the bookkeeping is tested */
@@ -207,10 +252,11 @@ const CHECKS = {
     await lib.save({ ...mine, name: 'Renamed' }, id); const names = lib.cards.map((c) => c.card.name).join(); await lib.remove(id); out.push([names === 'Renamed,Other' && lib.cards.map((c) => c.card.name).join() === 'Other', `cards are kept, changed in place and removed: ${names}, then ${lib.cards.map((c) => c.card.name).join()}`]);
     const shared = lib.tuned.size, [other] = lib.cards; await lib.save({ ...other.card, weight_gsm: 91 }, other.id); out.push([shared === 1 && lib.tuned.size === 0, 'what was tuned for a card stays while a card has those numbers, and goes with the last one']); return out;
   },
-  /* the pace: as many iterations as a frame has time for, inside its limits, and settled there. Frame times are made up, with a tenth of noise */
+  /* the pace: as many iterations as a frame has time for, inside its limits, and settled there. Frame times are made up, with a tenth
+     of noise; the cloth moves fast unless told otherwise */
   async Pace(M) {
     let seed = 1; const noise = () => { seed = (seed * 16807) % 2147483647; return 0.9 + (0.2 * seed) / 2147483647; }, out = [];
-    for (const [name, fixed, each, least, most] of [['small cloth on a fast device', 2, 0.1, 40, 40], ['cloth that just fills the frame', 4, 0.4, 15, 25], ['more cloth than the device can do', 20, 1, 10, 10]]) { const pace = new M.Pace(), seen = [pace.iterations]; for (let k = 0; k < 600; k++) seen.push(pace.after((fixed + each * pace.iterations) * noise())); const late = seen.slice(-300), a = Math.min(...late), b = Math.max(...late), turns = late.filter((v, i) => i && v !== late[i - 1]).length; out.push([seen[0] === 20 && a >= least && b <= most && turns < 3, `${name}: from ${seen[0]} iterations to ${a === b ? a : `${a} to ${b}`}, ${turns} changes in the last 5 seconds`]); }
+    for (const [name, fixed, each, speed, least, most] of [['small cloth on a fast device', 2, 0.1, 1, 40, 40], ['cloth that just fills the frame', 4, 0.4, 1, 16, 24], ['the same once it hardly moves', 4, 0.4, 0.02, 32, 40], ['more cloth than the device can do', 20, 1, 1, 8, 8]]) { const pace = new M.Pace(), seen = [pace.iterations]; for (let k = 0; k < 600; k++) seen.push(pace.after((fixed + each * pace.iterations) * noise(), speed)); const late = seen.slice(-300), a = Math.min(...late), b = Math.max(...late), turns = late.filter((v, i) => i && v !== late[i - 1]).length; out.push([seen[0] === 20 && a >= least && b <= most && turns < 3, `${name}: from ${seen[0]} iterations to ${a === b ? a : `${a} to ${b}`}, ${turns} changes in the last 5 seconds`]); }
     return out;
   },
   /* V: nothing entered on the page leaves the device (SIM-PLAN.md, privacy). Every script of the page and the page itself, read as
@@ -236,25 +282,42 @@ const CHECKS = {
     out.push([most > 0, `on ${all} shapes of a circle left to fall through itself, the same as trying every pair (up to ${most})`]); return out;
   },
   /* a circle and a flounce fold on the page's cylinder and limb, and nowhere pass through themselves: heavy cloth and light, and
-     at the ten, twenty and forty iterations the page moves between */
-  async Xcircle(M) { const h = 0.015, out = [], make = (material) => M.circleScene({ material, h }), [woven, knit] = two(M, h), off = crossed(M, make(knit), { self: false }); for (const [name, material, iterations] of [['stiff woven', woven, 20], ['soft knit', knit, 10], ['chiffon at its loosest', limp(M, h), 40]]) out.push(never(`circle over the cylinder, ${name}, ${iterations} iterations`, crossed(M, make(material), { iterations }))); out.push([off.worst > 20, `the knit with self-collision off: ${off.worst} places at worst, so there was something to stop`]); return out; },
-  async Xflounce(M) { const h = 0.015, make = (material) => M.flounceScene({ material, h }), [, knit] = two(M, h), off = crossed(M, make(knit), { self: false }); return [never('flounce, soft knit, 10 iterations', crossed(M, make(knit), { iterations: 10 })), [off.worst > 300, `the same with self-collision off: ${off.worst} places at worst`], never('flounce, chiffon at its loosest, 40 iterations', crossed(M, make(limp(M, h)), { iterations: 40 }))]; },
+     at the fewest, the usual and the most iterations the page uses */
+  async Xcircle(M) { const h = 0.015, out = [], make = (material) => M.circleScene({ material, h }), [woven, knit] = two(M, h), off = crossed(M, make(knit), { self: false }); for (const [name, material, iterations] of [['stiff woven', woven, 20], ['soft knit', knit, least(M)], ['chiffon at its loosest', limp(M, h), 40]]) out.push(never(`circle over the cylinder, ${name}, ${iterations} iterations`, crossed(M, make(material), { iterations }))); out.push([off.worst > 20, `the knit with self-collision off: ${off.worst} places at worst, so there was something to stop`]); return out; },
+  async Xflounce(M) { const h = 0.015, make = (material) => M.flounceScene({ material, h }), [, knit] = two(M, h), off = crossed(M, make(knit), { self: false }); return [never(`flounce, soft knit, ${least(M)} iterations`, crossed(M, make(knit), { iterations: least(M) })), [off.worst > 300, `the same with self-collision off: ${off.worst} places at worst`], never('flounce, chiffon at its loosest, 40 iterations', crossed(M, make(limp(M, h)), { iterations: 40 }))]; },
   /* and at the finest mesh the page offers */
   async Xfine(M) { const { material } = tuned(M, 'Viscose jersey'); return [never('flounce, viscose jersey, 10 mm mesh', crossed(M, M.flounceScene({ material }), { seconds: 1.5 })), never('circle, viscose jersey, 10 mm mesh', crossed(M, M.circleScene({ material }), { seconds: 1.5 }))]; },
-  /* a flounce is let go standing in even waves. Let go any more crumpled, chiffon jams in mid-air, and since nothing crosses no
-     count of crossings says so. Its hem starts 10 cm above where the middle of the hanging cloth ends up */
+  /* a flounce starts standing in waves, so that hardly any of it is squeezed, and has to fall open however little of a step is
+     solved. One that jams in mid-air crosses nothing, so no count of crossings says so. Its hem starts 10 cm above where the
+     middle of the hanging cloth ends up, and comes to rest 5 below */
   async Xfall(M) {
-    const out = []; for (const [iterations, seconds] of [[10, 4], [20, 2]]) {
+    const c = M.flounceScene({ material: tuned(M, 'Chiffon').material }).cloth, off = c.pieces.flatMap(({ mesh: { X, tris } }, k) => Array.from(tris, (i, t) => { const j = tris[t % 3 === 2 ? t - 2 : t + 1], [a, b] = [i, j].map((v) => 3 * c.point[c.start[k] + v]); return Math.hypot(...[0, 1, 2].map((e) => c.x0[b + e] - c.x0[a + e])) / Math.hypot(X[2 * j] - X[2 * i], X[2 * j + 1] - X[2 * i + 1]) - 1; })), many = (100 * off.filter((v) => Math.abs(v) > 0.12).length) / off.length;
+    const out = [[many < 10, `it starts much as it was cut: ${many.toFixed(0)} % of its edges are more than 12 % too short or too long (bar 10 %)`]]; for (const [iterations, seconds] of [[least(M), 4], [20, 2]]) {
       const s = M.flounceScene({ material: tuned(M, 'Chiffon').material }), sim = new M.CpuCloth(s.cloth, { collider: s.body, iterations, damping: 5, self: true }), { n, nFold, fp, fw, fl } = s.cloth; for (let k = 0; k < 60 * seconds; k++) sim.step(1 / 60, 2);
       const up = Array.from({ length: n }, (_, i) => sim.x[3 * i + 1]).sort((a, b) => a - b), hem = 100 * up[Math.floor(n / 20)]; let sharp = 0; for (let f = 0; f < nFold; f++) { let q = 0; for (let e = 0; e < 3; e++) { let b = 0; for (let k = 0; k < 4; k++) b += fw[4 * f + k] * sim.x[3 * fp[4 * f + k] + e]; q += b * b; } if (q > fl[f]) sharp += 100 / nFold; }      // |b| = 2 l sin(θ/2), so this is θ > 60°
-      out.push([hem < 0 && sharp < 12, `chiffon flounce, ${iterations} iterations, after ${seconds} s: hem down to ${signed(hem, 1)} cm, ${sharp.toFixed(0)} % of the mesh folded sharply (bars 0 cm, 12 %)`]);
+      out.push([hem < -3 && sharp < 6, `chiffon flounce, ${iterations} iterations, after ${seconds} s: hem down to ${signed(hem, 1)} cm, ${sharp.toFixed(0)} % of the mesh folded sharply (bars −3 cm, 6 %)`]);
     } return out;
   },
-  /* thrown together from all sides at up to 5 m/s, 4 cm a substep: far more than the push between layers can stop */
-  async Xthrown(M) { const inward = (v) => (sim) => { for (let i = 0; i < sim.c.n; i++) { const x = sim.x[3 * i], z = sim.x[3 * i + 2]; sim.v[3 * i] = -v * x; sim.v[3 * i + 1] = 3 * Math.sin(23 * x) + 2 * Math.cos(19 * z); sim.v[3 * i + 2] = -v * z; } }, h = 0.015; return [never('soft circle thrown together', crossed(M, M.circleScene({ material: limp(M, h), h }), { seconds: 1.5, damping: 2, kick: inward(14) })), never('stiff circle thrown together', crossed(M, M.circleScene({ material: two(M, h)[0], h }), { seconds: 1.5, damping: 2, kick: inward(18) }))]; },
-  /* it comes to rest in its own folds; and where nothing folds, the demo reads what it did */
+  /* two sheets thrown flat at each other, 8 cm nearer every substep where 2 mm is too near, and solved as little as the page ever
+     does. Cloth that has gone clean through the other crosses nothing, so each has to end on its own side as well. And a sheet
+     held along its middle and let go, so that its halves swing down and shut: at the start neither was anywhere near the other */
+  async Xthrown(M) {
+    const h = 0.015, L = 0.24, out = [], [a, b, long] = [[L, h], [L, 1.3 * h], [2 * L, h]].map(([l, e]) => M.meshPiece({ outline: M.rectOutline(L, l), h: e }));
+    for (const [name, material] of [['soft', limp(M, h)], ['stiff', two(M, h)[0]]]) {
+      const cloth = M.buildCloth({ pieces: [{ mesh: a, material, place: (x, y) => [x, y, 0] }, { mesh: b, material, place: (x, y) => [x + h, y + h, 0.1] }] }), r = crossed(M, { cloth }, { seconds: 0.5, iterations: least(M), kick: (sim) => { for (let i = 0; i < cloth.n; i++) sim.v[3 * i + 2] = cloth.x0[3 * i + 2] > 0 ? -5 : 5; } });
+      const { faces, point, start: [, o] } = cloth, at = (v) => r.sim.x.subarray(3 * point[v], 3 * point[v] + 3), area = (p, q, r) => (q[0] - p[0]) * (r[1] - p[1]) - (r[0] - p[0]) * (q[1] - p[1]), across = [];      // from each point of the one, straight across to the other
+      for (let v = 0; v < o; v++) for (let t = 0; t < faces.length; t += 3) if (faces[t] >= o) { const p = at(v), [a, b, c] = [0, 1, 2].map((k) => at(faces[t + k])), all = area(a, b, c), [i, j] = [area(p, b, c) / all, area(a, p, c) / all]; if (i >= 0 && j >= 0 && i + j <= 1) across.push(1000 * (i * a[2] + j * b[2] + (1 - i - j) * c[2] - p[2])); }
+      const nearest = Math.min(...across); out.push(never(`two ${name} sheets thrown at each other at 5 m/s each`, r), [across.length > 200 && nearest > 0, `${across.length} points of one face the other, ${nearest > 0 ? `the nearest ${nearest.toFixed(1)} mm in front of it` : 'some from behind'}`]);
+    }
+    out.push(never('a soft sheet held along its middle, swinging shut', crossed(M, { cloth: M.buildCloth({ pieces: [{ mesh: long, material: limp(M, h), place: (x, y) => [x, 0, y - L], held: (i, x, y) => Math.abs(y - L) < 1e-6 }] }) }, { seconds: 1 }))); return out;
+  },
+  /* it comes to rest in its own folds; layers that lie on each other are not dropped halfway through one step and caught in the
+     next, which at the fewest iterations is what keeps them trembling; and where nothing folds, the demo reads what it did */
   async Xrest(M) {
-    const out = []; for (const [what, name, h] of [['circle', 'Soft knit', 0.015], ['flounce', 'Viscose jersey', 0.015], ['flounce', 'Viscose jersey', 0.02]]) { const s = M[`${what}Scene`]({ material: tuned(M, name, h).material, h }), r = rest(new M.CpuCloth(s.cloth, { collider: s.body, iterations: 20, damping: 5, self: true }), { max: 15 }); out.push([r.ok, `${what}, ${name.toLowerCase()}, ${1000 * h} mm: ${r.ok ? `at rest after ${r.seconds.toFixed(1)} s` : 'still moving after 15 s'}`]); } const h = 0.015;
+    const out = [], lace = M.flounceScene({ material: tuned(M, 'Stretch lace', 0.02).material, h: 0.02 }), hangs = new M.CpuCloth(lace.cloth, { collider: lace.body, iterations: least(M), damping: 5, self: true }), { self: layers } = hangs, { F } = layers, choose = layers.choose.bind(layers), pressing = () => { const all = new Set(); for (let p = 0; p < F.n; p++) if (F.on[p]) all.add(F.id.slice(4 * p, 4 * p + 4).join()); return all; }; let dropped = [], press = 0, again = 0; for (let k = 0; k < 300; k++) hangs.step(1 / 60, 2);
+    layers.choose = (dx, solved, step) => { const were = pressing(), count = choose(dx, solved, step), are = pressing(); if (solved) dropped = [...were].filter((q) => !are.has(q)); else { press += are.size; again += dropped.filter((q) => are.has(q)).length; } return count; }; for (let k = 0; k < 60; k++) hangs.step(1 / 60, 2);
+    out.push([press > 2e3 && again < 0.1 * press, `flounce, stretch lace, 20 mm, ${least(M)} iterations, hanging: ${(press / 120).toFixed(0)} pairs press, and ${((100 * again) / press).toFixed(1)} % of them were dropped in the step before (bar 10 %)`]);
+    for (const [what, name, h] of [['circle', 'Soft knit', 0.015], ['flounce', 'Viscose jersey', 0.015], ['flounce', 'Viscose jersey', 0.02]]) { const s = M[`${what}Scene`]({ material: tuned(M, name, h).material, h }), r = rest(new M.CpuCloth(s.cloth, { collider: s.body, iterations: 20, damping: 5, self: true }), { max: 15 }); out.push([r.ok, `${what}, ${name.toLowerCase()}, ${1000 * h} mm: ${r.ok ? `at rest after ${r.seconds.toFixed(1)} s` : 'still moving after 15 s'}`]); } const h = 0.015;
     const [a, b] = [false, true].map((self) => { const d = M.mixedDemo({ materials: two(M, h), h }), sim = new M.CpuCloth(d.cloth, { iterations: 20, damping: 5, collider: d.body, self }); rest(sim); return d.read(sim.x); }), off = Math.max(...[0, 1].map((k) => Math.abs(b[k].strain_pct / a[k].strain_pct - 1))); out.push([off < 0.01, `the sewn demo, where nothing folds, reads the same with it on: ${(100 * off).toFixed(2)} % apart (bar 1 %)`]); return out;
   },
   /* one sheet lying on another that is held: a hair under the gap away, by its weight on the springs. Let go on a slope, it holds
@@ -290,14 +353,16 @@ const CHECKS = {
   },
   /* D: the knit sewn to the woven, at the page's own settings */
   Dend: (M) => demo(M, 'end'), Dbeside: (M) => demo(M, 'beside'),
-  /* the two ends of the page's weight slider: light cloth hovers at the body, heavy cloth is hard on it */
-  async Dhem(M) { const out = []; for (const hem of [0, 2]) { const d = M.mixedDemo({ materials: two(M), layout: 'end', hem }), r = rest(new M.CpuCloth(d.cloth, { iterations: 10, damping: 5, collider: d.body })); out.push([r.ok, `${hem} kg in each hem: ${r.ok ? `at rest after ${r.seconds.toFixed(1)} s` : 'never comes to rest'}`]); } return out; },
+  /* the two ends of the page's weight slider: light cloth hovers at the body, heavy cloth is hard on it. The lightest pair last */
+  async Dhem(M) {
+    const out = []; for (const [pair, layout, hem] of [[['Stiff woven', 'Soft knit'], 'end', 0], [['Stiff woven', 'Soft knit'], 'end', 2], [['Silk satin', 'Chiffon'], 'beside', 0]]) { const d = M.mixedDemo({ materials: pair.map((name) => tuned(M, name).material), layout, hem }), r = rest(new M.CpuCloth(d.cloth, { iterations: least(M), damping: 5, collider: d.body })); out.push([r.ok, `${pair.join(' and ').toLowerCase()}, sewn ${layout === 'end' ? 'end to end' : 'side by side'}, ${hem} kg in each hem: ${r.ok ? `at rest after ${r.seconds.toFixed(1)} s` : 'never comes to rest'}`]); } return out;
+  },
 };
 /* a result against its card, by the bars of SIM-PLAN.md */
 const against = (card, r) => r.residuals.map((q) => { const bar = /^Stretch|^Bending/.test(q.name) ? [2, '%'] : /^Recovery/.test(q.name) ? [1, 'points'] : [2, 'points'], want = wants(card, q.name), off = bar[1] === '%' ? (100 * q.reads) / want - 100 : q.reads - want; return [Math.abs(off) <= bar[0], `${q.name}: ${q.reads.toFixed(2)} ${q.unit}, card ${want} (${signed(off, 2)} ${bar[1]}, bar ${bar[0]})`]; });
 async function tune(M, name, h, wrong = false) {
   const card = M.CARDS.find((c) => c.name === name), g = M.firstGuess(card), was = tuned(M, name, h), opt = wrong ? { from: 1, start: { kWarp: 0.3 * g.kWarp, kWeft: 3 * g.kWeft, setWarp: 0.4, setWeft: 0, bWarp: 4 * g.bWarp, bWeft: 0.25 * g.bWeft } } : {};
-  const r = M.summary(M.calibrate(card, { h, ...opt })), out = against(card, r); out.push([out.length === 7, `${out.length} of the card's 7 numbers checked, after ${r.trials} trials from ${wrong ? 'a badly wrong start' : 'the textbook guess'}`]);
+  const r = M.summary(M.calibrate(card, { h, ...opt })), out = against(card, r); out.push([out.length === 7, `${out.length} of the card's 7 numbers checked`], [r.trials <= (wrong ? 24 : 12), `found after ${r.trials} trials from ${wrong ? 'a badly wrong start (bar 24)' : 'the textbook guess (bar 12)'}`]);
   for (const [what, q, power] of [['warp stretch', 'kWarp', 1], ['weft stretch', 'kWeft', 1], ['warp bending length', 'bWarp', 1 / 3], ['weft bending length', 'bWeft', 1 / 3]]) { const off = 100 * ((r.material[q] / was.material[q]) ** power - 1); out.push([Math.abs(off) < 1, `${q}: worth ${signed(off, 2)} % of ${what} against the stored one (bar 1 %)`]); }
   if (!wrong) out.push([Math.abs(r.dial - was.dial) < 0.02, `the dial at ${signed(r.dial, 3)}, stored ${signed(was.dial, 3)} (bar 0.02)`]); return out;
 }
@@ -315,9 +380,9 @@ async function demo(M, layout) {
   if (layout === 'end') out.push([Math.abs(woven.load_N_per_m / knit.load_N_per_m - 1) < 0.1, `both carry the same load: ${woven.load_N_per_m.toFixed(1)} and ${knit.load_N_per_m.toFixed(1)} N/m`]); else out.push([woven.load_N_per_m > 1.2 * knit.load_N_per_m, `woven carries ${woven.load_N_per_m.toFixed(1)} N/m, knit ${knit.load_N_per_m.toFixed(1)}`]);
   return out;
 }
-const TITLES = { P1: 'P1, P3  Strip against Hooke’s law, few and many substeps', P2: 'P2  Droop of a strip against its bending length', P4: 'P4  Friction on a slope', P5: 'P5  Seam under load', P6: 'P6  Resting on the body', P7: 'P7  A fold against its angle', O: 'O  Overload', F: 'F  Falling and swinging at ten iterations', T: 'T  Thrown at the body', S: 'S  Sliding to a stop', R: 'R  Drape reader', K: 'K  Fabric cards', B: 'B  Benchmark with one solver failing',
+const TITLES = { P1: 'P1, P3  Strip against Hooke’s law, few and many substeps', P2: 'P2  Droop of a strip against its bending length', P4: 'P4  Friction on a slope', P5: 'P5  Seam under load', P6: 'P6  Resting on the body', P7: 'P7  A fold against its angle', P8: 'P8  A strip let go', O: 'O  Overload', F: 'F  Falling and swinging at the fewest iterations', W1: 'W  Threads: the lines they are solved along', W2: 'W  Threads: what four iterations leave', W3: 'W  Threads: light cloth stays on the body', T: 'T  Thrown at the body', S: 'S  Sliding to a stop', R: 'R  Drape reader', K: 'K  Fabric cards', B: 'B  Benchmark with one solver failing',
   Csatin: 'C, S1  Tuning silk satin at 10 mm', Cknit10: 'C, M1  Tuning the soft knit at 10 mm', Cknit15: 'C, M1  Tuning the soft knit at 15 mm', Cknit20: 'C, M1  Tuning the soft knit at 20 mm', Cwoven: 'C  Tuning the stiff woven at 15 mm', CwovenWrong: 'C  Stiff woven, from a wrong start', CknitWrong: 'C  Soft knit, from a wrong start', Cstored10: 'C  Stored results against this engine', Cstored15: 'C  Stored results against this engine', Cstored20: 'C  Stored results against this engine', Cfile: 'C  Stored results against their cards', Creach: 'C  How far drape can be turned',
-  L: 'L  Which material a fabric gets', Pace: 'L  Iterations to suit the device', V: 'V  Privacy: no way out', Xcount: 'X  Counting crossings', Xcircle: 'X1  Self-collision: a circle over the cylinder', Xflounce: 'X1  Self-collision: a flounce', Xfine: 'X1  Self-collision at 10 mm', Xfall: 'X  A flounce falls open', Xthrown: 'X  Cloth thrown together', Xrest: 'X  At rest in its own folds', Xlayers: 'X  One layer on another', Xlist: 'X  The list of pairs that could meet', Dend: 'D  Knit sewn to woven, end to end', Dbeside: 'D  Knit sewn to woven, side by side', Dhem: 'D  The same with no weight and with the most' };
+  L: 'L  Which material a fabric gets', Pace: 'L  Iterations to suit the device', V: 'V  Privacy: no way out', Xcount: 'X  Counting crossings', Xcircle: 'X1  Self-collision: a circle over the cylinder', Xflounce: 'X1  Self-collision: a flounce', Xfine: 'X1  Self-collision at 10 mm', Xfall: 'X  A flounce falls open', Xthrown: 'X  Cloth thrown at cloth', Xrest: 'X  At rest in its own folds', Xlayers: 'X  One layer on another', Xlist: 'X  The list of pairs that could meet', Dend: 'D  Knit sewn to woven, end to end', Dbeside: 'D  Knit sewn to woven, side by side', Dhem: 'D  The same with no weight, with the most, and with the lightest cloth' };
 
 /* ---------- breaking it on purpose ----------
    name, file (.js if it does not say), the line that is there, what replaces it, the checks that have to notice */
@@ -338,9 +403,16 @@ const MUTANTS = [
   ['touch-judged-by-mass', 'cpu', 'on = d * stiff +', 'on = d * this.md[i] +', ['Dhem']],
   ['pressure-from-the-wall-alone', 'cpu', 'Math.max(0, -K * end - x * r[a] - y * r[a + 1] - z * r[a + 2])', 'Math.max(0, -K * end)', ['S']],
   ['no-speed-limit', 'cpu', 'export const FASTEST = 10;', 'export const FASTEST = 1e9;', ['O']],
-  ['no-patches', 'cpu', 'return s + this.patches.add(r, z);', 'return s;', ['F']],
+  ['no-patches', 'cpu', 'return this.threadsOf.add(r, z) + this.patches.add(r, z);', 'return this.threadsOf.add(r, z);', ['F', 'Xfall']],
+  ['point-by-point', 'model', '.filter((e) => e.slant <= 0.5)', '.filter(() => false)', ['W1', 'W2', 'W3']],
+  ['round-and-round', 'model', ' || find(i) === find(j)) continue;', ') continue;', ['W1']],
+  ['half-the-triangles-told', 'model', 'if (link) for (const [q, k, l] of link.tris) {', 'if (link) for (const [q, k, l] of link.tris.slice(1)) {', ['W1']],
+  ['down-the-thread-and-not-back', 'cpu', 'if (on) { const q = 9 * p + 9;', 'if (false) { const q = 9 * p + 9;', ['W2']],
+  ['let-go-half-solved', 'tests', 'length = 0.2, iterations = 120,', 'length = 0.2, iterations = 40,', ['P8']],
+  ['a-mesh-for-every-trial', 'tests', 'width, rows, across, overhang: L', 'width, rows, overhang: L', ['P2']],
   ['nothing-stops-it', 'cpu', 'if (this.collider) this.stop(); }', '}', ['T']],
-  ['no-guard', 'cpu', 'if (self) self.guard(', 'if (false) self.guard(', ['Xthrown', 'Xflounce']],
+  ['no-guard', 'cpu', 'if (self) self.guard(', 'if (false) self.guard(', ['Xthrown']],
+  ['guard-lets-through', 'self', 'let left = 1;', 'let left = 0;', ['Xthrown', 'Xflounce']],
   ['flounce-laid-flat', 'scenes', 'else hi = A; } return (lo + hi) / 2; };', 'else hi = A; } return 0; };', ['Xfall']],
   ['edges-forgotten', 'search', 'this.to.keep(2, p, q, a, b);', ';', ['Xlist', 'Xflounce']],
   ['points-forgotten', 'search', 'this.to.keep(1, p, a, b, c);', ';', ['Xlist']],
@@ -358,7 +430,8 @@ const MUTANTS = [
   ['friction-left-off-the-key', 'card', 'c.drape.disc_cm, c.friction,', 'c.drape.disc_cm,', ['K']],
   ['numbers-left-behind', 'library', '.filter(([, r]) => !keys.has(r.key))', '.filter(() => false)', ['L']],
   ['any-mesh-will-do', 'fit', 'r.key === key && r.h === h', 'r.key === key', ['L']],
-  ['pace-never-lets-up', 'pace', 'this.ms > PACE.aim ?', 'this.ms > 1e9 ?', ['Pace']],
+  ['pace-never-lets-up', 'pace', 'this.ms > aim ?', 'this.ms > 1e9 ?', ['Pace']],
+  ['no-more-time-when-calm', 'pace', 'speed < PACE.calm ? 2 * PACE.aim : PACE.aim', 'PACE.aim', ['Pace']],
   ['stored-by-hand', 'calibrated', '78 30 18 0.35","h":0.02,"material":{"kWarp":', '78 30 18 0.35","h":0.02,"material":{"kWarp":1', ['Cfile']],
   ['card-sent-home', 'library', 'async remove(id) {', "async remove(id) { navigator['send' + 'Beacon']('/cards', JSON.stringify(this.cards));", ['V']],
   ['card-in-a-picture', 'draper-sim.js', 'const { id } = await library.save(', "new Image().src = `/x.png?${encodeURIComponent($('own').value)}`; const { id } = await library.save(", ['V']],
@@ -383,7 +456,7 @@ async function pool(jobs, work, done) { const queue = jobs.slice(), hands = Math
 
 if (!isMainThread && workerData?.draperGate) { const M = await modules(workerData.root); parentPort.postMessage(await CHECKS[workerData.id](M, workerData.root)); }
 else if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1].split(',') : null; }, t0 = Date.now(), slowFirst = ['Csatin', 'Cknit10', 'Cwoven', 'Cknit15', 'CwovenWrong', 'CknitWrong', 'Creach', 'Cknit20', 'Cstored10', 'Xcircle', 'Xflounce', 'Xfall', 'Xrest', 'Xfine', 'P2', 'P1', 'Dhem', 'Dend', 'Xthrown', 'P6'], order = (a, b) => (slowFirst.indexOf(a) + 99) % 99 - (slowFirst.indexOf(b) + 99) % 99, dirs = [];
+  const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1].split(',') : null; }, t0 = Date.now(), slowFirst = ['Csatin', 'Cknit10', 'Cwoven', 'Cknit15', 'CwovenWrong', 'CknitWrong', 'Creach', 'Cknit20', 'Cstored10', 'Xcircle', 'Xflounce', 'Xfall', 'W3', 'Xrest', 'Xfine', 'P2', 'P1', 'Dhem', 'Dend', 'Xthrown', 'P6'], order = (a, b) => (slowFirst.indexOf(a) + 99) % 99 - (slowFirst.indexOf(b) + 99) % 99, dirs = [];
   let bad = 0; const took = () => `${((Date.now() - t0) / 1000).toFixed(0)} s`;
   try {
     if (process.argv.includes('--negative-control') || arg('--mutant')) {
