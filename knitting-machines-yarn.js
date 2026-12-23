@@ -82,11 +82,14 @@ const HIGH = { GIVEF: give(HEIGHT.UP), GIVEU: give(HEIGHT.UP - 0.4), TAKEF: take
 export const heightAt = (op, id, xi, upper = false) => (upper && HIGH[op + id[0]] || DO[op])(xi);
 // when things happen to the loops on a needle, by its stage (read off the solved yarn; tools/.../solve/stages.mjs checks it)
 export const STAGE = {
-  LEAVE: -2.65, BEHIND: -1.75,                // rising: the old loop leaves the hook; it is behind the open latch
-  LAID: 0.5,                                  // the hook has the new yarn
-  BACK: 0.62, SHUT: 0.95, OFF: 1.62,          // sinking: the old loop meets the latch again; has shut it; is off the needle
+  LEAVE: -2.9, BEHIND: -1.6,                  // rising: the old loop leaves the hook; it is behind the open latch
+  BACK: 0.2, LAID: 0.5,                       // sinking: the old loop is at the latch again; the hook has the new yarn
+  CAUGHT: 0,                                  // (a needle that tucks stands lower: its hook has the new yarn sooner)
+  SHUT: 0.9, OFF: 1.5,                        // the old loop has shut the latch; it is off the needle
   LOW: 2.4, HOME: 3.5,                        // the stitch is drawn; the needle is back at rest
-  INSIDE: 0.75, FREE: 3.3, HOOKED: 5.4,       // a hand-over: the receiving needle is in the loop; the giving one lets go; it lies in the new hook
+  // a hand-over, each by the stage of the needle it is about: the receiving needle has come up into the loop; the giving one
+  // lets go; the loop lies in the receiving one's hook
+  INSIDE: -0.1, FREE: 3.8, HOOKED: 5.75,
 };
 export const drop = xi => HC * slope((xi - 3.1) / 1.8, 0.3);       // the take-down: one course a pass
 // the take-down comes along with the carriage, so a point is lowered when the carriage has passed its place in the row
@@ -264,12 +267,12 @@ export class Cloth {
       for (const id of ids) {
         const op = this.op(id, { p }), k = +id.slice(1), x = p === m.p ? this.stage(this.place(id, q), m) : 99, l = F(id), set = at => l.forEach(o => { o.at = at; }); if (op === '-' || op === 'M' || op === 'H') continue;
         if (op === 'K') { set(x < S.LEAVE ? 'hook' : x < S.BEHIND ? 'latch' : x < S.BACK ? 'stem' : x < S.SHUT ? 'latch' : 'over'); if (x >= S.LAID) l.push({ id: c + '.' + id, c, at: 'hook' }); if (x >= S.OFF) { if (x < S.LOW) off.push(...l.filter(o => o.id !== c + '.' + id).map(o => ({ ...o, on: id, gone: (x - S.OFF) / (S.LOW - S.OFF) }))); on[id] = l.filter(o => o.c === c && o.id === c + '.' + id); } }
-        else if (op === 'T') { set(x < S.LEAVE ? 'hook' : x < S.SHUT ? 'latch' : 'hook'); if (x >= S.LAID) l.push({ id: c + '.' + id, c, at: 'hook', tuck: true }); }
-        else if (op === 'GIVE') { set(x < S.LEAVE - 0.45 ? 'hook' : x < S.BEHIND - 0.45 ? 'latch' : x < S.BEHIND + 0.4 ? 'stem' : x < S.FREE - 1.2 ? 'spread' : 'over'); if (x >= S.INSIDE) moved.push([id, id[0] === 'F' ? bb + (k - p.r0) : 'F' + (k + p.r0), x]); }
+        else if (op === 'T') { set(x < S.LEAVE ? 'hook' : x < S.SHUT ? 'latch' : 'hook'); if (x >= S.CAUGHT) l.push({ id: c + '.' + id, c, at: 'hook', tuck: true }); }
+        else if (op === 'GIVE') { const to = id[0] === 'F' ? bb + (k - p.r0) : 'F' + (k + p.r0), y = p === m.p ? this.stage(this.place(to, q), m) : 99; set(x < S.LEAVE - 0.45 ? 'hook' : x < S.BEHIND - 0.45 ? 'latch' : x < S.BEHIND + 0.4 ? 'stem' : x < S.FREE - 1.2 ? 'spread' : 'over'); if (y >= S.INSIDE) moved.push([id, to, x, y]); }
         else if (op === 'TAKE') set(x < S.INSIDE - 0.5 ? 'hook' : x < S.HOOKED ? 'latch' : 'hook');
       }
       // handed over: both needles are inside the loop until the first lets go
-      for (const [a, b, x] of moved) { const l = F(a); F(b).push(...l.map(o => ({ ...o, at: x < S.HOOKED ? 'stem' : 'hook', shared: x < S.FREE, ...(x < S.HOOKED ? { from: a, way: clamp((x - S.INSIDE) / (S.FREE - S.INSIDE), 0, 1) } : {}) }))); if (x >= S.FREE) on[a] = []; else l.forEach(o => { o.shared = true; }); }
+      for (const [a, b, x, y] of moved) { const l = F(a); F(b).push(...l.map(o => ({ ...o, at: y < S.HOOKED ? 'stem' : 'hook', shared: x < S.FREE, ...(y < S.HOOKED ? { from: a, way: clamp((y - S.INSIDE) / (S.FREE + y - x - S.INSIDE), 0, 1) } : {}) }))); if (x >= S.FREE) on[a] = []; else l.forEach(o => { o.shared = true; }); }
     }
     return on;
   }
@@ -279,7 +282,7 @@ export class Cloth {
   }
   // the eyelet: parked beside the edge (or where it was left) until the carriage takes it along, dropped where it stops
   eye({ p, X, d }) { const [a, b] = this.way(p); return p.yarn ? [(d > 0 ? clamp(X, a, b) : clamp(X, b, a)) * P, EYE.y, EYE.z] : null; }
-  way(p) { const e = this.edged ? PARK : 5, l = -e, r = this.n - 1 + e; return [p.from ?? (p.d > 0 ? l : r), p.to ?? (p.d > 0 ? r : l)]; }
+  way(p) { const e = this.edged ? PARK : -XA, l = -e, r = this.n - 1 + e; return [p.from ?? (p.d > 0 ? l : r), p.to ?? (p.d > 0 ? r : l)]; }
   // where it stands meanwhile, in a pass that lays no yarn: where the last one left it, or where the next one starts
   parked({ p }) { const last = this.passes.filter(q => q.yarn && q.i < p.i).pop(), next = this.passes.find(q => q.yarn && q.i > p.i); return last ? [this.way(last)[1] * P, EYE.y, EYE.z] : next ? [this.way(next)[0] * P, EYE.y, EYE.z] : null; }
   // the needle the carrier's yarn comes from while this pass has not laid any yet: the last one of the row before, or null

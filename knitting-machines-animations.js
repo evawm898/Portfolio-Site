@@ -43,7 +43,7 @@ function rowViews(K, S, host, { n, k, cut = () => k, el = 58, main, side, fabric
       const still = !w.turned; if (!upper) { w.lab('f', 'front bed', K.onBed('F', x, -BED + 1, -3), 1, true, '', false); w.lab('b', 'back bed', K.onBed('B', x, -BED + 1, -3), 1, true, '', false); }
       else { w.lab('f', 'front lower', K.onBed('F', x, -13, -3), 1, still, '', false); w.lab('b', 'back lower', K.onBed('B', x, -13, -3), 1, still, '', false); w.lab('o', 'front upper', [x, 12.6, 17], [x, 12.6, 17], still, '', false); w.lab('u', 'back upper', [x, 8.6, -17], [x, 8.6, -17], still, '', false); }
       // (with four beds the letters stand between the two front beds, where nothing moves)
-      Object.keys(tags).forEach((id, i) => { const p = d.loops.get(id); w.lab('loop ' + tags[id], tags[id], p || [0, 0, 0], upper ? [x, -4 - 3.6 * i, 18] : 'l', !!p && still && Math.abs(p[0] - x) < 3.2); });
+      Object.keys(tags).forEach((id, i) => { const p = d.loops.get(id)?.find(q => Math.abs(q[0] - x) < 2.7); w.lab('loop ' + id, tags[id], p || [0, 0, 0], upper ? [x, -4 - 3.6 * i, 18] : 'l', !!p && still); });
     }
     for (const q of views) q.render(D.scene); return d;
   } };

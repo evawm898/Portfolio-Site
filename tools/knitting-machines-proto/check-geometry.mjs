@@ -15,6 +15,10 @@
 //   corner   no drawn corner standing more than 0.12 radii off the smooth curve through it
 //   segment  no piece of a centreline shorter than 0.1 radii (bunched points)
 //   dark     among the needles a yarn is drawn at no less than half its own brightness
+//   alike    a row nothing has touched yet hangs the same at every needle: until a needle or one beside it moves, its yarn
+//            lies within 0.5 mm of what it is at the others
+//   stir     nothing moves by itself: while every part of the machine stands still no yarn moves more than 0.3 mm from one sample
+//            to the next, and where a part moves no yarn goes more than 0.3 mm further than 4 times as far
 //   snap     between two samples no yarn has moved more than HOP: where it has, the time between them is halved
 //            until it has not, down to 1/64 of a step (still moving, it jumped)
 //   length   a yarn no carrier is feeding keeps its length: no more than 2 % between two samples, no more
@@ -29,7 +33,7 @@
 // options: --only='cycle;hold' (a player, or part of an animation's name; ; between them)   --quick (60 samples a cycle, halved once at most)   --jobs=4   --limit=420 (seconds before a page that does not answer is
 // reported as not measured)   --shots=DIR (a crop of
 // the worst moment of each kind)   --json=FILE   --3d | --2d | --layout (default: all three)
-// --list (what there is to measure)   --negative-control (planted faults must be caught)
+// --list=40 (how many kinds of violation are written out)   --negative-control (planted faults must be caught)
 import fs from 'node:fs'; import path from 'node:path';
 import { serve, launch, openPage, setVariant } from './lib/km-harness.mjs';
 const arg = Object.fromEntries(process.argv.slice(2).map(a => { const m = a.match(/^--([^=]+)(?:=(.*))?$/); return [m[1], m[2] ?? true]; }));
@@ -63,9 +67,9 @@ export const TASKS = [
 // Animation 8 draws loops as collars and fabric as surfaces, no single yarn: its layout is checked, there is no yarn to measure
 const LAYOUT = [...TASKS, ...['four', 'two'].map(use => ({ player: 'garment', name: `Animation 8 · ${use} beds`, v: { use } }))];
 const JUMP = 0.02, STRETCH = 0.12;
-const RULES = ['steel', 'yarn', 'bend', 'corner', 'segment', 'dark', 'snap', 'length'];
+const RULES = ['steel', 'yarn', 'bend', 'corner', 'segment', 'dark', 'alike', 'stir', 'snap', 'length'];
 const plain = s => s.replace(/ #\d+/g, '').replace(/^tube course \d+$/, 'tube course');
-const worse = (rule, a, b) => (rule === 'corner' || rule === 'snap' || rule === 'length' ? a > b : a < b);
+const worse = (rule, a, b) => (['corner', 'snap', 'length', 'alike', 'stir'].includes(rule) ? a > b : a < b);
 
 // one task's frames -> its violations
 export function events(task, rec) {

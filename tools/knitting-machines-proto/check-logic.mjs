@@ -14,6 +14,8 @@
 // 2 · THE DRAWINGS. Every animation is stepped through and read back twice: off the meshes of its 3D view (K.state) and off its
 //     loop map (K.mapState). Each needle's diary, what it holds, how high it rises each time and what comes and goes while
 //     it is up, in order, has to be the model's, and so do the order in which needles are fed, the transfers and the racking.
+//     The loops that carry a letter have to carry it all the way through: on the loop map in their ring, and in the view from the side
+//     whenever the needle shown there holds them, the pointer on their own yarn.
 //     Animation 5 (every needle that passes the feeder), Animation 8 (every loop of the sweater after every pass, on the
 //     bed map and on the machine), the warp needles of Animation 9 and the compound needle have readers of their own.
 // 3 · THE NOTATION. Every pass panel is read back from its drawing (which dots hold how many loops, which the yarn loops round,
@@ -90,7 +92,7 @@ export function readBack(task, D) {
   // the racking: with every needle down
   F.forEach((f, i) => { const r = f.rack, q = Math.round(r); if (Math.abs(r - q) < 0.02 && racks[racks.length - 1] !== q) racks.push(q); if (i && Math.abs(r - F[i - 1].rack) > 0.005) for (const id of ids) if (raised(f, id) && raised(F[i - 1], id)) say('racking', id, f.t, `the back bed racks while ${id} is raised`); });
   // the eyelet of the carrier runs in the gap, and goes along with the carriage: no jumps
-  F.forEach((f, i) => { f.eyes.forEach((e, k) => { if (D.what === '3D' && (e.z > 0.05 || e.z < -5.05)) say('carrier place', 'carrier', f.t, `the eyelet runs at z ${e.z.toFixed(1)}, outside the gap between the beds`); const p = i && F[i - 1].eyes[k], dt = i ? f.t - F[i - 1].t : 0; if (p && F[i - 1].eyes.length === f.eyes.length && Math.abs(e.x - p.x) > (1.2 * (task.rate || 1) * dt + 0.1) * pitch) say('carrier place', 'carrier', f.t, `the carrier jumps ${(Math.abs(e.x - p.x) / pitch).toFixed(1)} needles`); }); });
+  F.forEach((f, i) => { f.eyes.forEach((e, k) => { if (D.what === '3D' && (e.z > 0.05 || e.z < -5.05)) say('carrier place', 'carrier', f.t, `the eyelet runs at z ${e.z.toFixed(1)}, outside the gap between the beds`); const p = i && F[i - 1].eyes[k], dt = i ? f.t - F[i - 1].t : 0; if (p && p.by === e.by && F[i - 1].eyes.length === f.eyes.length && Math.abs(e.x - p.x) > (1.2 * (task.rate || 1) * dt + 0.1) * pitch) say('carrier place', 'carrier', f.t, `the carrier jumps ${(Math.abs(e.x - p.x) / pitch).toFixed(1)} needles`); }); });
   // needle by needle against the model
   const tell = d => write({ first: d.first, rises: d.rises });
   for (const id of new Set([...Object.keys(want.diary), ...ids])) { const w = want.diary[id], g = diary[id], empty = q => !q || (!q.first.length && !q.rises.length); if (empty(w) && empty(g)) continue; if (!w || !g || !(w.first.join() === g.first.join() && w.rises.length === g.rises.length && w.rises.every((r, i) => r.ev.join() === g.rises[i].ev.join() && (r.h === g.rises[i].h || g.rises[i].first)))) out.push({ part: 'drawing', task: task.name, view: D.what, rule: 'diary', who: id, t: 0, n: 1, what: `${id} should be: ${w ? tell(w) : 'not in the program'}. It is drawn: ${g ? tell(g) : 'not at all'}` }); }
@@ -99,6 +101,26 @@ export function readBack(task, D) {
   // the float past a needle that misses lies behind its loop (further from the operator)
   if (task.floats) task.floats.forEach((q, j) => { const l = F.map(f => f.floats && f.floats[j]).filter(v => v !== null && v !== undefined); if (!l.length) out.push({ part: 'drawing', task: task.name, view: D.what, rule: 'float', who: q.id, t: 0, n: 1, what: `no float is drawn past ${q.id}` }); else if (Math.max(...l) > -0.2) out.push({ part: 'drawing', task: task.name, view: D.what, rule: 'float', who: q.id, t: 0, n: l.length, what: `the float past ${q.id} should lie behind its loop; it is ${Math.max(...l).toFixed(1)} mm in front of it` }); });
   return { out: out.map(({ t1, ...o }) => o), diary };
+}
+
+// ------------------------------------------------------------------------------------------------
+// the letters. Which loop a needle holds is known by its course and, from the program, by the order in which the loops come to it
+// ------------------------------------------------------------------------------------------------
+export function readLetters(task, rec) {
+  const out = [], L = task.letters, say = (view, rule, who, t, what) => { const o = out.find(o => o.view === view && o.rule === rule && o.who === who); if (o) { o.n++; return; } out.push({ part: 'drawing', task: task.name, view, rule, who, t, n: 1, what }); };
+  // on the loop map every loop has a name of its own: its course, and the needle that made it
+  for (const { t, map } of rec) if (map) for (const { id, s } of map.letters) { const [c, q] = id.split('.'), name = `c${c}.${+q.slice(1) + 1}`, want = L[name] || ''; if (s !== want) say('loop map', 'letter', name, t, want ? `the loop ${name} is ${want}; its ring says ${s || 'nothing'}` : `the loop ${name} has no letter; its ring says ${s}`); }
+  if (!task.side || !rec.some(f => f.cut)) return out;
+  const held = {}, ids = number(rec[0].solid.needles); for (const s of task.steps) for (const bed of s.beds) s[bed].forEach((l, k) => { const h = held[bed + (k + 1)] ||= []; for (const c of l) if (!h.includes(c)) h.push(c); });
+  // (a yarn is a loop on its needle once it lies above the latch's rivet: until then it only rests on the open latch. The letter may come
+  // LATE needle pitches of the carriage's way after that)
+  const LATE = 0.25, fell = {}, was = {}, laid = new Map(); for (const f of rec) {
+    if (!f.cut) continue; const need = [], shown = f.cut.letters.map(l => l.s);
+    f.cut.needles.forEach(q => { const i = f.solid.needles.findIndex(o => o.bed === q.bed && Math.abs(o.x - q.x) < 0.3); if (i < 0) return; const id = ids[i], now = [];
+      for (const o of q.on) { const c = 'c' + courseOf(o.y), l = (held[id] || []).filter(h => h.split('.')[0] === c && !(fell[id] || []).includes(h)).slice(0, o.n); for (const h of l) { if (o.a > f.solid.needles[i].piv && !laid.has(id + h)) laid.set(id + h, f === rec[0] ? -9 : f.t); if (f.t - laid.get(id + h) >= LATE) now.push(h); } } was[id] = now; for (const h of now) if (L[h]) need.push([L[h], o => o.y === h.split('.')[0] || courseOf(o.y) === h.split('.')[0].slice(1), h, id]); });
+    for (const [s, right, h, id] of need) { const l = f.cut.letters.find(l => l.s === s); if (!l) say('from the side', 'letter', s, f.t, `${id} stands in the cut and holds the loop ${h}, but ${s} is not shown (${shown.join(' ') || 'no letter'} is)`); else if (l.line && !(l.d < 6 && right(l))) say('from the side', 'letter', s, f.t, `${s} is the loop ${h}; its pointer ends ${l.d.toFixed(0)} px from the yarn ${l.y}`); }
+  }
+  return out;
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -149,8 +171,8 @@ export async function drawing(runs, { edits = {}, pick = wanted, quiet = false }
   const S = await serve(edits), out = [], failed = [], errs = [], q = [], times = (page, player, parts) => page.evaluate(a => window.__kmp.times(a), { player, parts });
   const stretches = async (page, a) => { const l = []; for (let i = 0; i < a.ts.length; i += 150) l.push(...await page.evaluate(x => window.__kmp.states(x), { ...a, ts: a.ts.slice(i, i + 150) })); return l; };
   for (const p of PROGRAMS) if (pick(p.player, p.name)) q.push({ name: p.name, cost: p.view ? 3 : 1, async go(page) {
-    await setVariant(page, p.player, p.variant || {}); p.floats = p.want.floats.map(id => ({ id })); const ts = await times(page, p.player, [[0, 1e6, p.player === 'weftwarp' ? 0.02 : 0.12]]), rec = await stretches(page, { player: p.player, ts, view: p.view, map: p.map, floats: p.view ? p.floats.map(f => [needle(f.id).k, 'c1', 'c0']) : [] });
-    for (const D of [p.view && fromSolid(rec), p.map && fromMap(rec, p.program.beds?.includes('U') ? 'U' : 'B')]) if (D) { const task = D.what === '3D' ? p : { ...p, floats: null }, r = readBack(task, D); out.push(...r.out); if (arg.diary) for (const id in r.diary) if (r.diary[id].first.length || r.diary[id].rises.length) console.log(`    ${p.name} | ${D.what} | ${id} ${write(r.diary[id])}`); }
+    await setVariant(page, p.player, p.variant || {}); p.floats = p.want.floats.map(id => ({ id })); const ts = await times(page, p.player, [[0, 1e6, p.player === 'weftwarp' ? 0.02 : 0.12]]), rec = await stretches(page, { player: p.player, ts, view: p.view, map: p.map, side: p.side, floats: p.view ? p.floats.map(f => [needle(f.id).k, 'c1', 'c0']) : [] });
+    out.push(...readLetters(p, rec)); for (const D of [p.view && fromSolid(rec), p.map && fromMap(rec, p.program.beds?.includes('U') ? 'U' : 'B')]) if (D) { const task = D.what === '3D' ? p : { ...p, floats: null }, r = readBack(task, D); out.push(...r.out); if (arg.diary) for (const id in r.diary) if (r.diary[id].first.length || r.diary[id].rises.length) console.log(`    ${p.name} | ${D.what} | ${id} ${write(r.diary[id])}`); }
   } });
   if (pick('circ', 'Animation 5')) q.push({ name: 'Animation 5', cost: 4, async go(page) {
     const ts = await times(page, 'circ', [[0, 24, 0.12], [140, 1e6, 0.12]]), rec = await stretches(page, { player: 'circ', ts, view: 'circ-main', map: true }), yarn = y => y.replace('yarn ', ''), half = 6 * PITCH;
@@ -203,7 +225,7 @@ export function compareCard(w, g) { const t = q => `below ${q.low.map(l => l.joi
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname)) {
   const t0 = Date.now(), M = model(); let R = [];
   if (arg.print) { for (const p of PROGRAMS.filter(p => p.player === arg.print || p.name === arg.print)) console.log(`\n${p.name}\n${print(p.steps)}`); process.exit(0); }
-  if (arg['negative-control']) { const m = await import('./lib/km-negative.mjs'); process.exitCode = await m.logic({ fromSolid, fromMap, readBack, comparePass, compareCard, readRing, readWarp, readCompound, readSweater, drawing, notation, model }); }
+  if (arg['negative-control']) { const m = await import('./lib/km-negative.mjs'); process.exitCode = await m.logic({ fromSolid, fromMap, readBack, readLetters, comparePass, compareCard, readRing, readWarp, readCompound, readSweater, drawing, notation, model }); }
   else {
     const W = await sweater(path.join(REPO, 'knitting-machines-sweater.js')); R.push(...M, ...W.out);
     const [D, P] = await Promise.all([drawing(W.runs), notation()]); R.push(...D.out, ...P.out);

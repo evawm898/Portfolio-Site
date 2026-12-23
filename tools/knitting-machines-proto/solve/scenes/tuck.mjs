@@ -1,7 +1,8 @@
 // one needle tucks (or misses), then the whole row knits twice: node scenes/tuck.mjs T|M out.json
-import { BEDS } from '../rig.mjs'; import { Scene, save } from '../scene.mjs';
+import { BEDS } from '../rig.mjs'; import { Scene, save, ease } from '../scene.mjs';
 const [, , what = 'T', out] = process.argv, D = new URL('..', import.meta.url).pathname;
-const sc = new Scene({ clip: D + 'clip-knit.json', n: 5, passes: [{ d: 1, op: id => id === 'F2' ? what : 'K' }, { d: -1 }, { d: 1 }].slice(0, +(process.env.PASSES || 2)), guide: (c, id, side) => id === 'F2' ? (c > 1 ? 0.6 : c === 0 ? 0 : 0.25) : (id === 'F1') === (side < 0) ? 2 : 0.4 });
+const sc = new Scene({ clip: D + 'clip-knit.json', n: 5, passes: [{ d: 1, op: id => id === 'F2' ? what : 'K' }, { d: -1 }, { d: 1 }].slice(0, +(process.env.PASSES || 2)), guide: (c, id, side) => id === 'F2' ? (c > 1 ? 0.6 : c === 0 ? 0 : 0.25) : (id === 'F1') === (side < 0) ? 2 : 0.4,
+  still: (c, id, t) => c > 0 ? 0 : 1 - ease((t - 2.7) / 1.5) });      // (F2 starts to rise at 2.4 and is out at 4.4)
 sc.want = m => m.op !== 'K' ? null : m.id === 'F2' && m.c === 2 ? 20.6 : sc.L0;
 // two loops on one needle stay in the order they came onto it, like rings on a rod: the held loop nearer the bed, the tuck
 // loop nearer the hook. (The hook has room for one to climb over the other, and nothing in the solver minds; then the tuck

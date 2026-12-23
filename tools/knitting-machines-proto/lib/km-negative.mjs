@@ -33,13 +33,15 @@ export async function geometry({ events, TASKS, run2D, run3D }) {
   await b.close(); S.close();
   // the page's own code, changed in one place
   const flat = (name, player, rule, edits) => async () => { const R = await run2D(edits, { quiet: true, players: [player], still: false }), got = R.ev.filter(e => e.task.startsWith('2D')).map(e => e.rule); out.push(['in the page: ' + name, got.includes(rule), [...new Set(got)].join(', ') || R.failed.join('; ') || 'nothing']); };
-  const solid = (name, player, rule, edits) => async () => { const R = await run3D(edits, { quiet: true, tasks: TASKS.filter(t => t.player === player).slice(0, 1) }), got = R.ev.map(e => e.rule); out.push(['in the page: ' + name, got.includes(rule), [...new Set(got)].join(', ') || R.failed.join('; ') || 'nothing']); };
+  const solid = (name, player, rule, edits, parts) => async () => { const R = await run3D(edits, { quiet: true, tasks: TASKS.filter(t => t.player === player).slice(0, 1).map(t => parts ? { ...t, parts, jobs: 1 } : t) }), got = R.ev.map(e => e.rule); out.push(['in the page: ' + name, got.includes(rule), [...new Set(got)].join(', ') || R.failed.join('; ') || 'nothing']); };
   await several(2, [
     flat('a ring that hops from needle to needle', 'twobed', 'snap', { 'knitting-machines-scene.js': [['w = l.way * l.way * (3 - 2 * l.way);', 'w = l.way > 0.5 ? 1 : 0;']] }),
     flat('two loops of a needle drawn over each other', 'twobed', 'label on part', { 'knitting-machines-scene.js': [['l[i + 1][1][1] + d * 17;', 'l[i + 1][1][1] + d * 5;']] }),
     flat('the yarn on its way to the carrier drawn with a corner', 'cycle', 'corner', { 'knitting-machines-scene.js': [['`M${p(last)}${via ? round(last, via, to) : \'\'} L${p(to)}`', '`M${p(last)}${via ? ` L${p(via)}` : \'\'} L${p(to)}`']] }),
     solid('the needles standing 1 mm too far out', 'cycle', 'steel', { 'knitting-machines-yarn.js': [['export const HEIGHT = { REST: -1.5,', 'export const HEIGHT = { REST: -0.5,']] }),
     solid('the yarn drawn thicker than it was solved', 'cycle', 'yarn', { 'knitting-machines-yarn.js': [['R = 0.4', 'R = 0.5']] }),
+    solid('one loop hanging askew before anything has touched it', 'cycle', 'alike', { 'knitting-machines-yarn.js': [['if (!edge || (k !== n - 1 && k !== 0)) return this.row(age, k, m, this.xi(k, m));', 'if (!edge || (k !== n - 1 && k !== 0)) { const q = this.row(age, k, m, this.xi(k, m)); if (q && k === 4) for (const v of q) v[0] += 0.9 * Math.exp(-20 * (v[0] / P - k) ** 2); return q; }']] }, [[0, 1, 0.05]]),
+    solid('a yarn that stirs while every needle and guide stands still', 'weftwarp', 'stir', { 'knitting-machines-warp.js': [['return this.last = { s: m.s, pts, marks };', 'if (m.s > 0.98) for (const q of pts) q[1] += (m.s - 0.98) * 120; return this.last = { s: m.s, pts, marks };']] }, [[0.9, 1.05, 0.005]]),
   ]);
   return report(out, 'geometry');
 }
@@ -61,7 +63,7 @@ const PART = { piv: -7.2, spoon: -13.9, spring: -22.6 };
 const solid = F => F.map(f => ({ t: f.t, floats: f.floats, solid: { needles: Object.entries(f.N).map(([id, q]) => ({ bed: id[0], x: q.x, z: 0, u: q.u, ...PART, on: q.on.map((l, i) => ({ y: 'c' + l.c, n: 1, a: i - 3 })) })), eyelets: f.cars.map(x => ({ x: x * P, y: 12, z: f.z ?? -2.5 })), beds: { F: [0, 0, 0], B: [f.rack * P, 0, -5], U: [f.rack * P, 0, -5] } } }));
 const flat = F => F.map(f => ({ t: f.t, map: { rack: f.rack * 60, eyelets: f.cars.map(x => ({ x: x * 60 })), levels: [['rest', -1.5], ['clearing height', 15.3], ['tuck height', 10.4], ['transfer height', 23.2]].map(([s, u]) => ({ s, y: u * 3.7 })), needles: Object.entries(f.N).map(([id, q]) => ({ bed: LET[id[0]] ? 'B' : 'F', x: q.x / P * 60, y: LET[id[0]] ? 100 + q.u * 3.7 : 200 - q.u * 3.7, u: q.u * 3.7 })), loops: Object.entries(f.N).flatMap(([id, q]) => q.on.map((l, i) => ({ id: l.c + '.F' + l.k, x: q.x / P * 60, y: LET[id[0]] ? 100 + q.u * 3.7 - 8 - 16 * (q.on.length - 1 - i) : 200 - q.u * 3.7 + 8 + 16 * (q.on.length - 1 - i), off: false }))) } }));
 
-export async function logic({ fromSolid, fromMap, readBack, comparePass, compareCard, readRing, readWarp, readCompound, readSweater, drawing, notation, model }) {
+export async function logic({ fromSolid, fromMap, readBack, readLetters, comparePass, compareCard, readRing, readWarp, readCompound, readSweater, drawing, notation, model }) {
   const out = [], prog = n => PROGRAMS.find(p => p.name === n), told = (name, rule, got) => out.push([name, rule ? got.includes(rule) : !got.length, [...new Set(got)].join(', ') || 'nothing']);
   // ---- the machine rules, on programs that break them
   const broken = (name, rule, program, edit) => { const s = run(program); if (edit) edit(s); told(name, rule, rules(s).map(r => r.rule)); };
@@ -108,6 +110,18 @@ export async function logic({ fromSolid, fromMap, readBack, comparePass, compare
   read('a carrier over the bed', 'Animation 1', 'carrier place', each(f => { f.z = -7; }), '3D');
   read('needles fed in the wrong order', 'Animation 1', 'feeding', F => { const a = F.findIndex(f => f.N.F2.u > 0), b = F.findIndex(f => f.N.F3.u > 0), l = F.map(f => [f.N.F2, f.N.F3]); for (let i = 0; i < 9; i++) if (l[a + i] && l[b + i]) { F[a + i].N.F3 = { ...l[b + i][1] }; F[b + i].N.F2 = { ...l[a + i][0] }; F[a + i].N.F2 = { ...l[a - 1][0] }; } }, '3D');
   { const p = prog('Animation 2 · miss'), steps = run(p.program), want = { ...order(steps), diary: diaries(steps) }, rec = z => fromSolid(solid(film(steps, F => F.forEach(f => { f.floats = [z]; })))); for (const [name, z, rule] of [['a float behind its loop is left alone', -0.9, null], ['a float drawn in front of its loop', 0.6, 'float'], ['a float that is not drawn', null, 'float']]) told(name, rule, readBack({ ...p, want, floats: [{ id: 'F4' }] }, rec(z)).out.map(r => r.rule)); }
+  { // the letters the loops carry: a record with the needles in the cut at needle 4, each loop's letter pointing at its own yarn
+    const lettered = (name, prg, rule, edit) => {
+      const p = prog(prg), steps = run(p.program), rec = film(steps).map(f => { const s = solid([f])[0].solid, tag = l => p.letters[`c${l.c}.${l.k + 1}`] || '', cut = s.needles.map((q, i) => [q, Object.values(f.N)[i].on]).filter(([q]) => Math.abs(q.x - 3 * P) < 2.3); return { t: f.t, solid: s, map: { letters: Object.values(f.N).flatMap(q => q.on.map(l => ({ id: `${l.c}.F${l.k}`, s: tag(l) }))) }, cut: { needles: cut.map(([q]) => ({ bed: q.bed, x: q.x, on: q.on })), letters: cut.flatMap(([, on]) => on.map(l => ({ s: tag(l), line: true, y: 'c' + l.c, d: 1 }))).filter(l => l.s) } }; });
+      edit?.(rec); told(name, rule, readLetters({ ...p, steps }, rec).map(r => r.rule));
+    };
+    lettered('right letters are left alone, tuck', 'Animation 2 · tuck', null); lettered('right letters are left alone, one aside', 'Animation 6', null);
+    lettered('two rings of the loop map with their letters exchanged', 'Animation 2 · tuck', 'letter', r => r.forEach(f => f.map.letters.forEach(l => { l.s = l.s === 'A' ? 'B' : l.s === 'B' ? 'A' : l.s; })));
+    lettered('a loop that loses its letter on the way', 'Animation 6', 'letter', r => r.slice(12).forEach(f => f.map.letters.forEach(l => { if (l.s === 'A') l.s = ''; })));
+    lettered('a letter missing from the view from the side', 'Animation 2 · tuck', 'letter', r => r.forEach(f => { f.cut.letters = f.cut.letters.filter(l => l.s !== 'B'); }));
+    lettered('a letter whose pointer ends on another yarn', 'Animation 2 · tuck', 'letter', r => r.forEach(f => f.cut.letters.forEach(l => { if (l.s === 'B') l.y = 'c0'; })));
+    lettered('a letter whose pointer ends beside its yarn', 'Animation 2 · tuck', 'letter', r => r.forEach(f => f.cut.letters.forEach(l => { if (l.s === 'A') l.d = 9; })));
+  }
   // ---- the readers of their own
   { // needles running past a feeder
     const h = x => (x < -3.4 || x > 3.4 ? -1.5 : x < -1 ? -1.5 + 16.8 * (x + 3.4) / 2.4 : x < 0 ? 15.3 : x < 2.4 ? 15.3 - 24.2 * x / 2.4 : -8.9 + 7.4 * (x - 2.4)), ring = edit => ({ what: 'planted', pitch: 1, rest: -1.5, mm: 1, height: u => u > 13 ? 'clearing height' : 'low', frames: Array.from({ length: 200 }, (_, i) => { const t = i * 0.12, N = {}; for (let k = -12; k < 40; k++) { const x = t - k; if (Math.abs(x) > 6) continue; N[k] = { x, u: h(x), on: x < 0.5 ? ['A'] : x < 1.6 ? ['A', 'B'] : ['B'] }; } edit?.(N, t); return { t, half: 6, N }; }) });
@@ -142,6 +156,7 @@ export async function logic({ fromSolid, fromMap, readBack, comparePass, compare
   const page = (name, player, rule, edits) => async () => { const R = await drawing({}, { edits, quiet: true, pick: (p, n) => p === player && (!player.includes('actions') || n.endsWith('tuck')) }); told('in the page: ' + name, rule, R.failed.length ? R.failed : R.out.map(r => r.rule)); };
   await several(3, [
     page('the tucking needle knits', 'actions', 'diary', { 'knitting-machines-animations.js': [["tuck: program([{ d: 1, op: { [F]: 'T' } }, { d: -1 }], 'tuck',", "tuck: program([{ d: 1 }, { d: -1 }], null,"]] }),
+    page('two loops that share one label in the view from the side', 'actions', 'letter', { 'knitting-machines-animations.js': [["w.lab('loop ' + id, tags[id],", "w.lab('loop', tags[id],"]] }),
     page('the back bed racks two needles, not one', 'twobed', 'racking', { 'knitting-machines-animations.js': [['{ rack: [0, 1] }, { d: -1,', '{ rack: [0, 2] }, { d: -1,'], ['{ rack: [1, 0] }, { d: 1 }] }),', '{ rack: [2, 0] }, { d: 1 }] }),']] }),
     page('delivering needles that stop at clearing height', 'twobed', 'diary', { 'knitting-machines-yarn.js': [['TRANSFER: 23.2,', 'TRANSFER: 15.3,']] }),
     async () => { const R = await notation({ edits: { 'knitting-machines-howto.js': [["export const BINDOFF_CHART = ['RKKKKKKK',", "export const BINDOFF_CHART = ['KRKKKKKK',"]] }, pick: n => n === '§12 bind-off' }); told('in the page: a bind-off that starts at needle 2', 'moves', R.out.map(r => r.rule)); },

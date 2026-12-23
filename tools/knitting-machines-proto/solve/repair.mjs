@@ -61,13 +61,23 @@ function press(f, w, t, who, want) {
   }
   p.set(best[1]); return { move: moved(all) };
 }
+// a yarn that turns a hair too sharply: that place comes in towards the line between its neighbours, the yarn on either side with it
+function unbend(f, w, t, who, want) {
+  const all = lay(f, w, f.when(t)), A = all.find(q => q.s.id === who || q.s.name === who); if (!A) return null; const p = A.s.p, n = p.length / 3, d = (i, j) => [0, 1, 2].map(k => p[j * 3 + k] - p[i * 3 + k]);
+  const radius = i => { const u = d(i - 1, i), v = d(i, i + 1), a = Math.hypot(...u), b = Math.hypot(...v); return (a + b) / 2 / (2 * Math.tan(Math.acos(Math.max(-1, Math.min(1, (u[0] * v[0] + u[1] * v[1] + u[2] * v[2]) / a / b))) / 2) || 1e-9); };
+  for (let r = 0; r < 80; r++) {
+    let at = 0, low = 9; for (let i = 1; i < n - 1; i++) { const q = radius(i); if (q < low) { low = q; at = i; } } if (low >= want || A.s.given[at]) break;
+    const by = [-2, -1, 0, 1, 2].filter(e => at + e > 0 && at + e < n - 1 && !A.s.given[at + e]).map(e => { const u = d(at + e, at + e - 1), v = d(at + e, at + e + 1); return [at + e, u.map((x, k) => (x + v[k]) / 2 * 0.3 * Math.exp(-((e / 1.2) ** 2)))]; }); for (const [i, m] of by) for (let k = 0; k < 3; k++) p[i * 3 + k] += m[k];
+  }
+  return { move: moved(all) };
+}
 const on = (p, n, v) => { const i = Math.max(0, Math.min(n - 2, Math.floor(v))), g = Math.max(0, Math.min(1, v - i)); return [0, 1, 2].map(k => p[i * 3 + k] + (p[i * 3 + 3 + k] - p[i * 3 + k]) * g); };
 // near: [[a, b], ...] in the clip's own time: look only there (a moment the page's check found between two of these)
 export function repair(clip, knit, { step = 0.02, from = 0, rounds = 14, log = null, near: only = null } = {}) {
   const f = clothFor(clip, knit), w = f.windows[0], all = [], here = t => { const l = f.local(w, f.when(t)); return only.some(([a, b]) => l >= a && l <= b); }; for (let t = from; t <= f.length; t += step) if (!only || here(t)) all.push(+t.toFixed(5)); let { list, low } = scan(f, all), bad = [...new Set(list.map(q => q[2]))]; const first = bad.length; let kept = 0; log?.(`${all.length} moments, ${first} to put right`, summary(list));
   for (let r = 0; r < rounds && bad.length; r++) {
     for (const t of bad) {
-      const m = f.when(t), tl = f.local(w, m), mine = list.filter(q => q[2] === t), one = mine.length === 1 && mine[0], close = one && (one[0] === 'yy' && one[1] > 0.7 ? nudge(f, w, t, one[3], 0.822 + 0.003 * r) : one[0] === 'ys' && one[1] > 0.3 && press(f, w, t, one[3], 0.445)), { move } = close || clear(f, w, t, { rho: 0.8 + 0.05 * r, dYY: 0.825 + 0.01 * r, dYS: 0.47 + 0.007 * r });
+      const m = f.when(t), tl = f.local(w, m), mine = list.filter(q => q[2] === t), one = mine.length === 1 && mine[0], close = one && (one[0] === 'yy' && one[1] > 0.7 ? nudge(f, w, t, one[3], 0.822 + 0.003 * r) : one[0] === 'ys' && one[1] > 0.3 ? press(f, w, t, one[3], 0.445) : one[0] === 'bend' && one[1] > 0.15 && unbend(f, w, t, one[3], 0.42 + 0.004 * r)), { move } = close || clear(f, w, t, { rho: 0.8 + 0.05 * r, dYY: 0.825 + 0.01 * r, dYS: 0.47 + 0.007 * r });
       for (const [name, d] of move) { const tr = clip.t[name]; if (tl < tr.k[0]) continue; const v = at(tr, tl); if (v.length !== d.length) throw new Error('points do not match: ' + name); for (let i = 0; i < v.length; i++) v[i] += d[i]; const k = Array.from(tr.k), j = k.findIndex(x => x >= tl - 5e-4), n = tr.w, V = Array.from(tr.v); if (j >= 0 && Math.abs(k[j] - tl) < 5e-4) V.splice(j * n, n, ...v); else { const i = j < 0 ? k.length : j; k.splice(i, 0, tl); V.splice(i * n, 0, ...v); kept++; } tr.k = Float32Array.from(k); tr.v = Float32Array.from(V); }
     }
     const near = new Set(); for (const t of bad) for (let e = -6; e <= 6; e++) near.add(+(t + e * step / 2).toFixed(4)); const s = scan(f, [...near].filter(t => t >= 0 && t <= f.length).sort((a, b) => a - b)); list = s.list; bad = [...new Set(list.map(q => q[2]))]; log?.(`round ${r + 1}: ${bad.length} left`, summary(list));

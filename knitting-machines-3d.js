@@ -198,6 +198,21 @@ export class Tube {
   }
 }
 const mix = (a, b, f) => [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f];
+// each loop's head: of its yarn the part farthest from the line between its two feet, from its middle outwards
+// (marks: [loop, from, to] in points of the course; from: which point of the course each drawn one came from)
+function heads(marks, from, pts, out, put = p => p) {
+  for (const [id, a, b] of marks) {
+    const i0 = from.findIndex(q => q >= a); let i1 = i0; if (i0 < 0) continue; while (i1 + 1 < pts.length && from[i1 + 1] <= b) i1++; if (i1 < i0 + 2) continue;
+    const A = pts[i0], w = pts[i1].map((v, i) => v - A[i]), L = Math.hypot(...w) || 1, far = []; for (let i = i0; i <= i1; i++) { const q = pts[i].map((v, k) => v - A[k]); far.push(Math.hypot(q[1] * w[2] - q[2] * w[1], q[2] * w[0] - q[0] * w[2], q[0] * w[1] - q[1] * w[0]) / L); }
+    const most = Math.max(...far), on = far.map((d, i) => i).filter(i => far[i] >= 0.9 * most), mid = on.reduce((m, i) => m + i, 0) / on.length; out.set(id, far.map((d, i) => i).filter(i => far[i] >= 0.6 * most).sort((i, j) => Math.abs(i - mid) - Math.abs(j - mid)).map(i => put(pts[i0 + i])));
+  }
+}
+// a loop still being made is part of the stretch on its way to the carrier: the yarn over its own needle, half a pitch to either side
+function coming(cloth, m, y, on) {
+  const { marks, tail } = y.pts; if (!tail) return marks; const out = marks.slice();
+  for (const id in on) for (const l of on[id]) { if (l.c !== y.c || marks.some(q => q[0] === l.id)) continue; const x = cloth.place(id, m) * P, over = i => Math.abs(y.pts[i][0] - x) < P / 2; let a = tail[1]; while (a <= tail[2] && !over(a)) a++; let b = a; while (b < tail[2] && over(b + 1)) b++; if (b > a) out.push([l.id, a, b]); }
+  return out;
+}
 
 // ------------------------------------------------------------------------------------------------
 // A FABRIC ON THE MACHINE (Cloth, knitting-machines-yarn.js), drawn: needles, beds, a yarn for each course, the carrier
@@ -224,10 +239,10 @@ export class ClothDrawing {
     const { cloth, look } = this, needles = cloth.needles(m), yarns = cloth.yarns(m), rk = cloth.rack(m), e = cloth.eye(m) || (cloth.edged ? cloth.parked(m) : null), old = m.p.yarn ? cloth.courses - 1 : 1e3, gone = 1 - clamp(m.s / m.p.span);
     for (const q of needles) this.byId.get(q.id).set(q); this.back && this.back.move(rk * P);
     // (the oldest row that is drawn goes out while the next one is made)
-    const loops = new Map(), live = new Set(); for (const y of yarns) { const t = this.tube('c' + (y.c % 40 + 40) % 40), from = [], pts = smooth(y.pts, 0.42, from), col = this.dye(y, from, m), f = y.age >= old ? gone : 1; live.add(t); for (const [id, a, b] of y.pts.marks) { const h = (a + b) / 2, i = from.findIndex(q => q >= h); if (i >= 0) loops.set(id, pts[i]); } t.set(pts, i => f < 1 ? col[i].map(v => v * f) : col[i]); y.drawn = pts; }
+    const loops = new Map(), live = new Set(), on = cloth.loops(m); for (const y of yarns) { const t = this.tube('c' + (y.c % 40 + 40) % 40), from = [], pts = smooth(y.pts, 0.42, from), col = this.dye(y, from, m), f = y.age >= old ? gone : 1; live.add(t); heads(coming(cloth, m, y, on), from, pts, loops); t.set(pts, i => f < 1 ? col[i].map(v => v * f) : col[i]); y.drawn = pts; }
     for (const t of this.tubes.values()) if (!live.has(t)) t.hide();
-    this.carrier.visible = !!e; if (e) { this.carrier.position.set(...e); this.feed.set(Array.from({ length: 13 }, (_, i) => [e[0], e[1] + this.supply * i / 12, e[2]]), rgb(look({ id: '', c: m.p.c0 + 1 }, m).c)); } else this.feed.hide();
-    return { needles, yarns, eye: e, loops };          // (loops: a point on each loop, its middle)
+    this.carrier.visible = !!e; this.carrier.userData.by = m.p.by; if (e) { this.carrier.position.set(...e); this.feed.set(Array.from({ length: 13 }, (_, i) => [e[0], e[1] + this.supply * i / 12, e[2]]), rgb(look({ id: '', c: m.p.c0 + 1 }, m).c)); } else this.feed.hide();
+    return { needles, yarns, eye: e, loops };          // (loops: the points of each loop's head, from its middle outwards)
   }
 }
 
@@ -247,7 +262,7 @@ export class RingDrawing {
   draw(m) {
     const { ring, look } = this, r = ring.radius, needles = ring.needles(m), yarns = ring.yarns(m), h = ring.n / 2 * P, loops = new Map(), live = new Set();
     needles.forEach((q, i) => { const n = this.needles[i], w = this.walls[i]; n.ring(r, q); n.body.material = q.k === this.mark ? this.bright : this.steel; n.g.visible = Math.abs(q.x) < h + 1; upright(w.matrix, q.x / r, r, 0); w.matrixWorldNeedsUpdate = true; w.visible = q.x > -h - P && q.x < h; });
-    for (const y of yarns) { const t = this.tube('yarn ' + 'ABCD'[((y.c % 4) + 4) % 4]), from = [], flat = smooth(y.pts, 0.42, from), col = this.dye(y, from, m); live.add(t); for (const [id, a, b] of y.pts.marks) { const k = (a + b) / 2, i = from.findIndex(q => q >= k); if (i >= 0) loops.set(id, ring.bent(flat[i])); } const q = flat.map(p => ring.bent(p)); t.set(q, i => col[i]); y.drawn = q; }
+    for (const y of yarns) { const t = this.tube('yarn ' + 'ABCD'[((y.c % 4) + 4) % 4]), from = [], flat = smooth(y.pts, 0.42, from), col = this.dye(y, from, m); live.add(t); heads(y.pts.marks, from, flat, loops, p => ring.bent(p)); const q = flat.map(p => ring.bent(p)); t.set(q, i => col[i]); y.drawn = q; }
     for (const t of this.tubes.values()) if (!live.has(t)) t.hide();
     const e = ring.eye(m), c = rgb(look({ id: '', c: m.p.c0 + 1 }, m).c), pts = []; for (let i = 0; i <= 12; i++) pts.push(ring.bent([e[0], e[1] + this.supply * i / 12, e[2]])); this.feed.set(pts, c);
     this.turn(m); return { needles, yarns, eye: e, loops };
@@ -302,7 +317,7 @@ export class WarpDrawing {
     guides.forEach((g, i) => { const o = this.guides[i]; o.matrix.copy(BASIS.F).setPosition(V(...at3('F', g.x, g.u, g.n))); o.matrixWorldNeedsUpdate = true; });
     for (const y of yarns) {
       const from = [], pts = smooth(y.pts, 0.42, from), c = rgb(this.colour(y.j)), n = pts.length, end = y.pts.marks[0][2], top = y.pts.length - 6;
-      for (const [id, a, b] of y.pts.marks) { const h = (a + b) / 2, i = from.findIndex(q => q >= h); if (i >= 0) loops.set(id, pts[i]); }
+      heads(y.pts.marks, from, pts, loops);
       // (the oldest row goes out as the new one is made; above its guide the yarn fades into the dark)
       const t = this.tube(y.j); live.add(t); y.drawn = pts; t.set(pts, i => { const f = (from[i] < end ? gone : 1) * (from[i] > top ? clamp((n - 1 - i) / 8) : 1); return f < 1 ? c.map(v => v * f) : c; });
     }

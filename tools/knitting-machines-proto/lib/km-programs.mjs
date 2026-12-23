@@ -9,8 +9,10 @@ const K = n => 'K'.repeat(n);
 // the animations with single needles. Each is drawn twice from one moment, in 3D (view) and as a loop map (map); both are read
 // back and compared with the program here
 // ------------------------------------------------------------------------------------------------
+// letters: the loops that carry a letter all the way through, by course and by the needle that made them. side: the view from the side
+const ABC = { 'c0.4': 'A', 'c1.4': 'B', 'c2.4': 'C' }, letters = { cycle: ABC, actions: ABC, hold: { 'c0.4': 'A', 'c0.5': 'B' }, twobed: { 'c0.4': 'A', 'c0.5': 'B', 'c1.5': 'C' }, fourbed: { 'c0.4': 'A', 'c1.4': 'B' }, bindoff: { 'c0.1': 'A', 'c0.2': 'B', 'c1.2': 'C' } }, flank = ['cycle', 'actions', 'twobed', 'fourbed'];
 // rate: how far the carriage goes in one unit of the animation's own time, in needles (1, but for Animation 9, whose time counts rows)
-const A = (player, name, program, more = {}) => ({ player, name, program, view: player + '-main', map: true, ...more });
+const A = (player, name, program, more = {}) => ({ player, name, program, view: player + '-main', map: true, letters: letters[player] || {}, side: flank.includes(player) ? player + '-side' : null, ...more });
 const row = (letters, dir, more = {}) => ({ knit: letters, dir, car: 'A', ...more }), L = { A: -1 }, R = n => ({ A: n });       // the carrier waits left of the needles, or right of them
 // a loop moved one needle to the right: across, the back bed racks, back down, the back bed home
 const moveRight = k => [{ xfer: [['F' + k, 'B' + k]] }, { rack: 1 }, { xfer: [['B' + k, 'F' + (k + 1)]] }, { rack: 0 }];

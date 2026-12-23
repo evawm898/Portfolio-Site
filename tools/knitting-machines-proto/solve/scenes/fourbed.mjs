@@ -2,11 +2,14 @@
 // stitch by the upper needle), and the new loop comes back down: node scenes/fourbed.mjs out.json
 import { Scene, save, ease } from '../scene.mjs'; import { NEEDLE as N } from '../../../../knitting-machines-yarn.js';
 const [, , out] = process.argv, D = new URL('..', import.meta.url).pathname, needles = [0, 1, 2, 3, 4].map(k => ({ id: 'F' + k, bed: 'F', k })).concat([{ id: 'U2', bed: 'U', k: 2 }], [1, 2, 3].map(k => ({ id: 'B' + k, bed: 'B', k })));
-const LONG = +(process.env.LONG || 24.5), sc = new Scene({ clip: D + 'clip-knit.json', n: 5, needles, passes: [
+const sc = new Scene({ clip: D + 'clip-knit.json', n: 5, needles, passes: [
   { d: 1, yarn: false, xb: 7.3, op: id => ({ F2: 'GIVE', U2: 'TAKE' })[id] }, { d: 1, op: id => ({ F2: '-', U2: 'K' })[id] },
   { d: 1, yarn: false, xb: 7.3, op: id => ({ U2: 'GIVE', F2: 'TAKE' })[id] }].slice(0, +(process.env.PASSES || 3)),
-guide: (c, id, side) => id === 'F2' ? 0 : (id === 'F1') === (side < 0) ? 2 : 0.3, hang: 0.012 });
-const F2 = sc.needles[2], U2 = sc.needles[5]; U2.th = N.OPEN; sc.long(0, 'F2', LONG);
+guide: (c, id, side) => c < 0 ? 2 : id === 'F2' ? 0 : (id === 'F1') === (side < 0) ? 2 : 0.3, still: (c, id, t) => c > 0 ? 0 : 1 - ease((t - 2.7) / 1.5), hang: 0.012,
+  // (the upper needle knocks the old loop over at 22.8; the new one lies in the front needle's hook at 39.9)
+  shapes: (c, id, t) => c === 0 && id === 'F2' ? [[ease((t - 22.8) / 1.5), 'F2*', 0, 10]] : id === 'U2' ? [[0.3 * ease((t - 39.9) / 1.5), 'F2']] : null });
+const F2 = sc.needles[2], U2 = sc.needles[5]; U2.th = N.OPEN; sc.long(0, 'F2', 24.5, 2.7, 4.7); sc.long(0, 'F2', 19.6, 22.6, 25, 24.5);        // (that much to reach up there; back in the fabric it evens out)
+sc.long(1, 'U2', 25.2, 30.8, 32.4, 24); sc.long(1, 'U2', 21.5, 35, 37.5, 25.2); sc.long(1, 'U2', 19.6, 39.5, 42, 21.5);
 sc.want = m => m.op !== 'K' ? null : m.id === 'U2' ? 24 : sc.L0;
 sc.each = (t, p) => { U2.free = p.i === 0 ? N.OPEN : null; F2.free = p.i ? N.OPEN : null; };     // (an empty hook is kept open by a brush)
 sc.tug = (t, g) => { const { p, X } = sc.now, a = sc.xi(F2, p, X), b = sc.xi(U2, p, X);

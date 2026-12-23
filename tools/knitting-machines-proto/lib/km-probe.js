@@ -237,6 +237,9 @@
     corner: 0.12,        // how far a drawn corner may stand off the smooth curve through it, in yarn radii (piece x turn / 8)
     step: 0.3,           // sampling along a centreline for the steel test, in yarn radii
     dark: 0.5,           // how bright a yarn must be drawn while it is among the needles, against its own brightest place
+    alike: 0.5,          // how far the yarn at a needle nothing has touched yet may lie from the same yarn at the others (mm)
+    stir: 0.3,           // how far a yarn may move from one sample to the next while every part of the machine stands still (mm)
+    drag: 4,             // and how much further for each mm the part that moves most has moved
   });
   const segseg = (X, a, b, Y, c, d) => {
     // closest distance between two segments (squared), and where on the first
@@ -376,6 +379,25 @@
     return { out, S };
   };
 
+  // a row that hangs untouched is the same at every needle, and stays as it was until its needle, or one beside it, moves (or a yarn's guide).
+  // (S: how the program begins, before the first thing that is shown; if its front needles are not at rest there, there is nothing to say)
+  const RODS = /^(front|back|back upper|front upper) needle \d+ stem and hook$|guide eyelet$/, rods = S => S.steel.filter(s => RODS.test(s.name));
+  K.first = S => {
+    const F = rods(S).filter(s => /^front needle/.test(s.name)).sort((a, b) => a.t[0] - b.t[0]), n = F.length; if (n < 5 || F.some(s => Math.abs(s.t[1] - F[0].t[1]) > 0.02)) return null;
+    const pitch = (F[n - 1].t[0] - F[0].t[0]) / (n - 1), H = pitch * 0.48, all = rods(S).map(s => [s.name, s.t.slice()]), mid = F.slice(1, -1).map(s => s.t[0]), at = mid.map(x => K.near1(S, x, H)); if (at.some(q => q.length < 6)) return null;
+    // the needle whose yarn is most like all the others' is the one they are held against
+    let best = [1e9, 0]; at.forEach((A, i) => { const w = at.reduce((m, B) => m + K.apart(B, A, H), 0); if (w < best[0]) best = [w, i]; }); return { pitch, H, all, mid, ref: at[best[1]], touched: new Set() };
+  };
+  // the yarn round a needle's place, from the hooks to the first row below them: pieces [x, y, z, x, y, z], x from the needle
+  K.near1 = (S, x0, H) => { const q = []; for (const y of S.yarn) { if (/^yarn from the/.test(y.name)) continue; const { X, n, vis } = y.line; for (let i = 0; i < n - 1; i++) { const a = i * 3; if (Math.abs(X[a] - x0) > H || Math.abs(X[a + 3] - x0) > H || X[a + 1] < -6 || (vis && !vis[i])) continue; q.push([X[a] - x0, X[a + 1], X[a + 2], X[a + 3] - x0, X[a + 4], X[a + 5]]); } } return q; };
+  // the furthest any of A's points is from B (points near the cut, where B's yarn may go on outside, do not count)
+  K.apart = (A, B, H = 1e9) => { let w = 0; for (const a of A) { if (Math.abs(a[0]) > H - 0.45 || a[1] < -5.4) continue; let b2 = 1e9; for (const b of B) { const ux = b[3] - b[0], uy = b[4] - b[1], uz = b[5] - b[2], wx = a[0] - b[0], wy = a[1] - b[1], wz = a[2] - b[2], t = Math.min(1, Math.max(0, (ux * wx + uy * wy + uz * wz) / (ux * ux + uy * uy + uz * uz || 1))), d = (wx - ux * t) ** 2 + (wy - uy * t) ** 2 + (wz - uz * t) ** 2; if (d < b2) b2 = d; } if (b2 > w) w = b2; } return Math.sqrt(w); };
+  K.alike = (S, F0) => {
+    const now = new Map(rods(S).map(s => [s.name, s.t])), out = []; for (const [n, t] of F0.all) { const u = now.get(n); if (!u || Math.hypot(u[0] - t[0], u[1] - t[1], u[2] - t[2]) > 0.3) F0.touched.add(t[0]); }
+    F0.mid.forEach((x, i) => { if ([...F0.touched].some(m => Math.abs(m - x) < 1.6 * F0.pitch)) return; const A = K.near1(S, x, F0.H), d = Math.max(K.apart(A, F0.ref, F0.H), K.apart(F0.ref, A, F0.H)); if (d > CFG.alike) out.push({ rule: 'alike', a: `the loops at needle ${i + 2}`, b: '', v: d, bar: CFG.alike, at: [x, 0, 0] }); });
+    return out;
+  };
+
   // how far the drawn yarn moved between two frames: the furthest any point of one is from the other, both
   // ways (a yarn sliding along itself has not moved)
   // (a yarn that is being fed: one of its ends is where the yarn from the carrier comes in)
@@ -408,6 +430,9 @@
     const run = (ys, g) => ys.forEach(y => { const { X, n } = y.line; for (let i = 0; i < n; i += 2) { if (y.line.seen && y.line.seen[i] < 0.12) continue; const d = g.near(X[i * 3], X[i * 3 + 1], X[i * 3 + 2], lim); if (d > w) { w = d; at = [X[i * 3], X[i * 3 + 1], X[i * 3 + 2]]; who = y.name; } } });
     run(A, gb); run(B, ga); return { d: w, at, who };
   };
+  // nothing moves by itself: how far the part of the machine that moved most went between two samples (the corners of its box)
+  K.pose = S => new Map(S.steel.map(s => { const b = s.solids[0] && s.solids.reduce((m, o) => m.map((v, i) => i < 3 ? Math.min(v, o.box[i]) : Math.max(v, o.box[i])), [1e9, 1e9, 1e9, -1e9, -1e9, -1e9]), q = []; if (b) for (let k = 0; k < 8; k++) q.push(mul(s.e, b[k & 1 ? 3 : 0], b[k & 2 ? 4 : 1], b[k & 4 ? 5 : 2])); return [s.name, q]; }));
+  K.went = (A, B) => { let w = 0; for (const [n, q] of B) { const p = A.get(n); if (!p) { w = 1e9; break; } for (let k = 0; k < q.length; k++) w = Math.max(w, Math.hypot(q[k][0] - p[k][0], q[k][1] - p[k][1], q[k][2] - p[k][2])); } return w; };
   // ---------------------------------------------------------------------------------------------
   // stepping a player: every sample drawn by the page itself, measured, never put on the screen.
   // between two samples whose yarn moved more than cfg.hop, the time between them is halved (down to
@@ -425,10 +450,13 @@
     const mod = await import('/knitting-machines-3d.js');
     const p = window.__km[player]; p.userPaused = true; p.pause();
     let frame = null;
+    // (how the program begins, and what has been touched since: kept while its moments are measured one after another from the first on)
+    const going = K.start && K.start.of === p.scene.cloth && K.start.t === ts[0], first = (going ? K.start : (K.start = { of: p.scene.cloth, v: {} })).v; let starting = !going && ts[0] < 1e-6; K.start.t = ts[ts.length - 1];
     mod.PROBE.view = (v, scene) => {
       const id = v.host.dataset.km3d;
       if (only && !only.includes(id)) return false;
-      if (!frame.scenes.has(scene)) { frame.scenes.add(scene); const M = K.measure(scene, v.clip); frame.v[id] = { out: M.out, ys: K.freeze(fedOf(M.S.yarn)) }; }
+      if (starting) { if (!frame.scenes.has(scene)) { frame.scenes.add(scene); first[id] = K.first((K.began ||= {})[id] = K.read(scene)); } return false; }
+      if (!frame.scenes.has(scene)) { frame.scenes.add(scene); const M = K.measure(scene, v.clip); if (first[id]) M.out.push(...K.alike(M.S, first[id])); frame.v[id] = { out: M.out, ys: K.freeze(fedOf(M.S.yarn)), pose: K.pose(M.S) }; }
       return false;
     };
     const at = t => { frame = { t, v: {}, scenes: new Set() }; p.seek(t); const f = frame; f.scenes = null; return f; };
@@ -443,9 +471,14 @@
       if (n && d > 0 && left > 0) { left--; const m = at((a.t + b.t) / 2); step(a, m, d - 1); step(m, b, d - 1); }
       else keep(b, n ? h : null);
     };
+    if (starting) { const q = p.scene, m = q.cloth.when(0); frame = { t: -1, v: {}, scenes: new Set() }; p.seek(0); frame.scenes = new Set(); q.api.draw(m, q.now, q.drawn[q.key]); starting = false; for (const id in first) if (first[id]) keep({ t: 0, v: { [id]: { out: K.alike(K.began[id], first[id]), ys: [] } } }); }
     let last = at(ts[0]); keep(last);
     // (time running back to 0 is the join to the next pass: one hop, nothing to halve)
-    for (let i = 1; i < ts.length; i++) { const f = at(ts[i]); if (f.t < last.t) keep(f, hops(last, f)); else step(last, f, K.deep); last = f; }
+    for (let i = 1; i < ts.length; i++) {
+      const f = at(ts[i]);
+      for (const id in f.v) if (last.v[id] && f.v[id].ys.length && last.v[id].ys.length) { const w = K.went(last.v[id].pose, f.v[id].pose), m = K.moved(last.v[id].ys, f.v[id].ys), bar = CFG.stir + CFG.drag * w; if (m.d > bar) f.v[id].out.push({ rule: 'stir', a: m.who, b: '', v: m.d, bar: +bar.toFixed(2), at: m.at }); }
+      if (f.t < last.t) keep(f, hops(last, f)); else step(last, f, K.deep); last = f;
+    }
     mod.PROBE.view = null;
     return rec;
   };
@@ -665,7 +698,7 @@
       on.sort((p, q) => p.a - q.a);                       // (the furthest from the hook first: the oldest)
       out.needles.push({ bed, x: t[0], z: t[2], u: (t[0] - o[0]) * au[0] + (t[1] - o[1]) * au[1] + (t[2] - o[2]) * au[2], piv, spoon, spring, on });
     }
-    scene.traverse(m => { if (!shown(m) || (m.name !== 'carrier eyelet' && m.name !== 'guide eyelet')) return; const p = new V().setFromMatrixPosition(m.matrixWorld), z = m.name === 'guide eyelet' ? out.guides : out.eyelets; z.push({ x: p.x, y: p.y, z: p.z }); });
+    scene.traverse(m => { if (!shown(m) || (m.name !== 'carrier eyelet' && m.name !== 'guide eyelet')) return; const p = new V().setFromMatrixPosition(m.matrixWorld), z = m.name === 'guide eyelet' ? out.guides : out.eyelets; z.push({ x: p.x, y: p.y, z: p.z, by: m.parent?.userData.by }); });       // (by: which carrier it is, where one takes over from another)
     out.lines = S.yarn.map(y => ({ y: y.name, X: y.line.X, n: y.line.n })); return out;
   };
   // a float: where the yarn `fresh` lies past the needle at x, and where the loop `held` that this needle keeps hangs beside it.
@@ -683,11 +716,21 @@
     const loops = [...svg.querySelectorAll('.km-map__loop')].filter(on).map(g => { const [x, y] = shift(g), f = g.querySelector('g').style.opacity; return { id: g.dataset.loop, x, y, off: f !== '' && +f < 0.999 }; }), car = svg.querySelector('.km-map__carrier');
     return { needles, loops, levels, rack: edges[1] ? edges[1].dx : 0, eyelets: car && on(car) ? [{ x: shift(car)[0] }] : [] };
   };
-  // both, at every one of the player's times ts. floats: [[needle's place in the front bed, the float's yarn, the loop's yarn], ...]
-  K.states = async ({ player, ts, view = null, map = false, floats = [] }) => {
+  // the letters: on a loop map, each loop's own; in the view from the side, the needles that stand in the cut with what they hold, and
+  // for every letter shown which yarn its pointer ends on. (The words are put in their places after the drawing is made.)
+  const lettersOf = host => [...host.querySelectorAll('.km-map__loop')].filter(g => g.style.display !== 'none' && !(+(g.querySelector('g').style.opacity || 1) < 0.3)).map(g => ({ id: g.dataset.loop, s: g.querySelector('text').textContent }));
+  const cutOf = (v, scene, cam) => {
+    const st = K.state(scene), V = scene.position.constructor, seen = q => (v.clip || []).every(p => p.distanceToPoint(q) >= 0), box = v.canvas.getBoundingClientRect(), px = q => { const w = q.clone().project(cam); return [(w.x + 1) / 2 * box.width, (1 - w.y) / 2 * box.height]; }; cam.updateMatrixWorld(true);
+    const yarns = st.lines.filter(l => /^c\d+$/.test(l.y)).map(l => { const run = []; let top = null; for (let i = 0; i < l.n; i++) { const q = new V(l.X[i * 3], l.X[i * 3 + 1], l.X[i * 3 + 2]); if (!seen(q)) { run.push(null); continue; } const at = px(q); run.push(at); if (!top || at[1] < top[1]) top = at; } return { y: l.y, run, top }; }).filter(l => l.top);
+    return { needles: st.needles.map(q => ({ bed: q.bed, x: q.x, on: q.on })), yarns, w: box.width, h: box.height };
+  };
+  const pointed = (host, cut) => [...host.querySelectorAll('.km3-lab')].filter(g => g.style.display !== 'none' && /^[A-H]$/.test(g.textContent.trim())).map(g => { const d = g.querySelector('circle'), x = +d.getAttribute('cx'), y = +d.getAttribute('cy'); let w = null; for (const l of cut.yarns) for (let i = 0; i < l.run.length - 1; i++) { const a = l.run[i], b = l.run[i + 1]; if (!a || !b) continue; const ux = b[0] - a[0], uy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * ux + (y - a[1]) * uy) / (ux * ux + uy * uy || 1))), e = Math.hypot(a[0] + ux * t - x, a[1] + uy * t - y); if (!w || e < w.d) w = { d: e, y: l.y }; } return { s: g.textContent.trim(), line: d.style.display !== 'none', ...w }; });
+  // both, at every one of the player's times ts. floats: [[needle's place in the front bed, the float's yarn, the loop's yarn], ...].
+  // side: the view from the side, whose letters are read
+  K.states = async ({ player, ts, view = null, map = false, floats = [], side = null }) => {
     const mod = view && await import('/knitting-machines-3d.js'), p = window.__km[player], rec = [], host = map && document.querySelector(`[data-km="${player}"] .km-an__map`); p.userPaused = true; p.pause(); let f = null;
-    if (view) mod.PROBE.view = (v, scene) => { if (v.host.dataset.km3d === view && !f.solid) { f.solid = K.state(scene); if (floats.length) { const F = f.solid.needles.filter(q => q.bed === 'F').sort((a, b) => a.x - b.x); f.floats = floats.map(([k, a, b]) => floatOf(f.solid, F[k].x, a, b)); } delete f.solid.lines; } return false; };
-    for (const T of ts) { f = { T, t: 0 }; p.seek(T); f.t = p.scene.now.t; if (host) f.map = K.mapState(host); rec.push(f); }
+    const flank = side && document.querySelector(`[data-km3d="${side}"]`); if (view) mod.PROBE.view = (v, scene, cam) => { if (side && v.host === flank && !f.cut) f.cut = cutOf(v, scene, cam); if (v.host.dataset.km3d === view && !f.solid) { f.solid = K.state(scene); if (floats.length) { const F = f.solid.needles.filter(q => q.bed === 'F').sort((a, b) => a.x - b.x); f.floats = floats.map(([k, a, b]) => floatOf(f.solid, F[k].x, a, b)); } delete f.solid.lines; } return false; };
+    for (const T of ts) { f = { T, t: 0 }; p.seek(T); f.t = p.scene.now.t; if (host) { f.map = K.mapState(host); f.map.letters = lettersOf(host); } if (f.cut) { await null; await null; const { yarns, ...cut } = f.cut; f.cut = { ...cut, letters: pointed(flank, f.cut), heads: Object.fromEntries(yarns.map(l => [l.y, l.top])) }; } rec.push(f); }
     if (view) mod.PROBE.view = null; return rec;
   };
   // ---------------------------------------------------------------------------------------------
