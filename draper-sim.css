@@ -39,6 +39,8 @@
 .dr__choice:focus-visible, .dr__button:focus-visible, .dr__select:focus-visible, .dr__area:focus-visible, .dr__range:focus-visible { outline: 2px solid var(--color-petrol); outline-offset: 2px; }
 .dr__button { display: block; margin-top: 0.9rem; }
 .dr__button[hidden], .dr__area[hidden] { display: none; }
+.dr__choices .dr__button { margin-top: 0; }
+.dr__choices--under { margin-top: 0.6rem; }
 .dr__button--main { background: var(--color-deep); border-color: var(--color-deep); }
 .dr__button--main:disabled { background: transparent; border-color: var(--color-line-strong); }
 .dr__range { width: 100%; height: 28px; margin: 0; accent-color: var(--color-petrol); }

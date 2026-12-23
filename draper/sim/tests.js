@@ -36,13 +36,14 @@ export function stripTest(material, { load, along = 'warp', h = 0.0075, spin = 0
 /* ---------- cantilever: bending length ----------
    A strip slid out over an edge until its tip touches a plane 41.5° below the horizontal; half the overhang. Here the
    overhang is solved for: each trial is a strip clamped at the edge and left to droop. The mesh has at least eight rows
-   over the overhang, the same number at every trial. */
+   over the overhang, the same number at every trial. The strip is `pushed`: it is bent one way from flat, so it feels the
+   threads rubbing as well as the spring in them (model.js, rub). */
 export const PLANE_DEG = 41.5;
 export function overhangTest(material, { overhang, rows = 8, along = 'warp', spin = 0, width = 0.05, watch = null } = {}) {
   const e = overhang / rows, back = 2 * e, across = Math.max(2, Math.round(width / e));
   const edge = Array.from({ length: across - 1 }, (_, i) => [(width * (i + 1)) / across, 0]);
   const mesh = meshPiece({ outline: [[0, -back], [width, -back], [width, 0], [width, overhang], [0, overhang], [0, 0]], loops: [edge], h: e, spin });
-  const cloth = buildCloth({ pieces: [{ mesh, material, grain: along === 'warp' ? 0 : Math.PI / 2, place: (x, y) => [x - width / 2, 0, y], held: (i, x, y) => y <= 1e-9 }] });
+  const cloth = buildCloth({ pieces: [{ mesh, material, grain: along === 'warp' ? 0 : Math.PI / 2, place: (x, y) => [x - width / 2, 0, y], held: (i, x, y) => y <= 1e-9, pushed: true }] });
   const sim = new CpuCloth(cloth, { damping: 22, iterations: 40 });
   settle(sim, { tol: 1e-4, watch, info: { test: 'cantilever', along, overhang } });
   let y = 0, z = 0; const tip = mesh.sides[3]; for (const i of tip) { y += sim.x[3 * i + 1]; z += sim.x[3 * i + 2]; }
@@ -57,11 +58,21 @@ export function cantileverTest(material, { expect, h = 0.0075, ...opt }) {      
 
 /* ---------- drape circle: drape coefficient and nodes ----------
    A 30 cm circle over an 18 cm disc (Cusick). The part on the disc is held flat; the ring outside falls and folds.
-   Seen from above, DC = (shadow − disc) / (circle − disc). A real specimen is never laid down twice the same way, and the
-   folds it falls into differ a little each time, so labs average several placements: `seed` is one placement, a flutter
-   of a tenth of a millimetre in how the ring leaves the horizontal. */
-export function drapeSpecimen(material, { sample = 0.3, disc = 0.18, h = 0.0075, spin = 0 } = {}) {
-  const outline = circleLoop(sample / 2, h), mesh = meshPiece({ outline, sampled: true, loops: [circleLoop(disc / 2, h)], h, spin }), r0 = disc / 2 + 1e-6;
+   Seen from above, DC = (shadow − disc) / (circle − disc).
+
+   LET DOWN SLOWLY. Dropped all at once the ring crumples into more folds than it needs, and stays that way: silk satin read
+   55 % and chiffon 47 where they can hang at 50 and 38. Labs know this, and bounce the specimen until it finds its natural
+   folds. Here its weight comes on over four seconds, gently at first, and the folds form where they are easiest.
+
+   PLACEMENTS. A specimen is never laid down twice the same way, so labs average several. A placement here slides the mesh to
+   another place under the circle and starts the ring with another flutter of a tenth of a millimetre. One reading is good to
+   about two points; five that are spread evenly average to within half a point, twice as well as five at random. */
+export const LOWER = 4;                          // seconds for the weight to come on
+export function placements(count, from = 0) {    // from: 0 for the ones that are tuned on, anything else for a set that shares none of them
+  const g = Math.max(1, Math.round(0.382 * count)), wrap = (v) => v - Math.floor(v); return Array.from({ length: count }, (_, i) => ({ seed: from + i + 1, shift: [wrap(i / count + 0.37 * from), wrap((g * i) / count + 0.61 * from)] }));
+}
+export function drapeSpecimen(material, { sample = 0.3, disc = 0.18, h = 0.0075, spin = 0, shift = [0, 0] } = {}) {
+  const outline = circleLoop(sample / 2, h), mesh = meshPiece({ outline, sampled: true, loops: [circleLoop(disc / 2, h)], h, spin, shift }), r0 = disc / 2 + 1e-6;
   return { mesh, cloth: buildCloth({ pieces: [{ mesh, material, place: (x, y) => [x, 0, y], held: (i, x, y) => Math.hypot(x, y) <= r0 }] }) };
 }
 export function flutter(cloth, seed, size = 1e-4) {
@@ -69,10 +80,11 @@ export function flutter(cloth, seed, size = 1e-4) {
   for (let i = 0; i < cloth.n; i++) if (cloth.w[i]) { const a = Math.sin((i + 1) * 12.9898 + seed * 78.233) * 43758.5453; x[3 * i + 1] += (a - Math.floor(a) - 0.5) * 2 * size; }
   return x;
 }
-export function drapeTest(material, { sample = 0.3, disc = 0.18, h = 0.0075, spin = 0, seed = 1, sub = 1, iterations = 20, damping = 12, tol = 2e-4, max = 20, watch = null, specimen = null, ...rest } = {}) {
-  const { cloth } = specimen || drapeSpecimen(material, { sample, disc, h, spin });
-  const sim = new CpuCloth(cloth, { damping, iterations, ...rest }); sim.reset(flutter(cloth, seed));
-  const run = settle(sim, { sub, tol, max, watch, info: { test: 'drape', seed } });
+export function drapeTest(material, { sample = 0.3, disc = 0.18, h = 0.0075, spin = 0, place = placements(1)[0], lower = LOWER, sub = 1, iterations = 60, damping = 12, tol = 5e-4, max = 20, watch = null, specimen = null, ...rest } = {}) {
+  const { cloth } = specimen || drapeSpecimen(material, { sample, disc, h, spin, shift: place.shift }), info = { test: 'drape', seed: place.seed };
+  const sim = new CpuCloth(cloth, { damping, iterations, ...rest }), [, g] = sim.gravity; sim.reset(flutter(cloth, place.seed));
+  for (let k = 1, all = Math.round(lower / DT); k <= all; k++) { sim.gravity = [0, g * (k / all) ** 2, 0]; sim.step(DT, sub); if (watch && k % 4 === 0) watch(sim, { ...info, t: k * DT }); }
+  sim.gravity = [0, g, 0]; const run = settle(sim, { sub, tol, max, watch, info });
   return { ...readDrape(sim.x, cloth.faces, { sample, disc }), ...run, sim };
 }
 

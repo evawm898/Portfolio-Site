@@ -20,6 +20,7 @@
    a tenth of a millimetre (fibres bend that far before they slip). Pulled further, the grip point is dragged along
    behind at that distance and the pull stays at friction × pressure (Coulomb). */
 
+import { refold } from './model.js';
 import { SelfContact } from './self.js';
 
 export const CONTACT = { k: 2e4,            // N/m per mesh point, out of the body: under 0.1 mm of give at any load here
@@ -73,7 +74,7 @@ export class CpuCloth {
       for (let k = 0; k < 3; k++) b[a + k] = m * (v[a + k] * ih + g[k]) + f[a + k];
       if (w[i] === 0) for (let k = 0; k < 3; k++) dx[a + k] = this.move ? this.move[a + k] * h : 0; else for (let k = 0; k < 3; k++) dx[a + k] = h * v[a + k];
     }
-    this.linear(); this.triangles();
+    refold(this.c, this.x); this.linear(); this.triangles();
     if (this.collider || this.self) { this.b0.set(b); this.pre0.set(this.pre); if (this.collider) { this.sample(); this.choose(false); } if (this.self) { this.self.start(this.x, dx); this.self.choose(dx, false, { b: this.b0, pre: this.pre0, md, touch: this.collider && this.touch }); } this.contacts(h); }
     this.invert();
   }
@@ -139,7 +140,7 @@ export class CpuCloth {
     }
   }
 
-  /* bending and seams: one constant matrix, rows that sum to zero, so only differences enter. b −= Q x */
+  /* bending and seams: one matrix, rows that sum to zero, so only differences enter. b −= Q x */
   linear() {
     const { n, qp, qj, qv } = this.c, { x, b } = this;
     for (let i = 0; i < n; i++) {

@@ -5,9 +5,13 @@
 **Goal:** prove that a cloth engine for a personal pattern-and-drape tool can (a) take numbers measured on a real fabric
 and reproduce them, and (b) run at a usable speed on an iPhone Duo in Safari. A spike: feasibility and calibration, not UI.
 
-**Answer so far:** (a) yes, for both invented cards, with one limit on which drape coefficients can be reached. (b) yes:
-1 m² of cloth runs at 60 fps on the phone at every mesh size tried, down to 10 mm, on WebGPU and on plain JavaScript. With
-self-collision it is JavaScript only, and about 45 fps at 10 mm by estimate.
+**Answer so far:**
+
+- (a) Yes. Six invented fabrics, from a stiff woven to viscose jersey, come out within 1.1 points of the drape coefficient on
+  their cards, at a 10, 15 and 20 mm mesh alike. A new card is tuned by the page itself.
+- (b) Yes. 1 m² of cloth ran at 60 fps on the phone at every mesh size tried, down to 10 mm. With self-collision it is about
+  45 fps at 10 mm, by estimate.
+- Cloth folds onto itself without passing through: no crossing in any frame of any run.
 
 ## Privacy: the rule for every session
 
@@ -19,19 +23,32 @@ deployed. They live in the browser (IndexedDB) and in files the user exports, no
   in the repository is invented, and says so.
 - The same goes for the pattern core when the two are joined.
 
+What holds it today:
+
+| | |
+|---|---|
+| The page | Its own policy, at the top of `draper-sim.html`, lets it open no connection and send no form, and take pictures only from the site. |
+| The device | `draper/sim/library.js` keeps cards and what was tuned for them in IndexedDB. Removing a card removes both. Export and Import are files. |
+| `verify-sim.mjs`, V | Reads every script of the page and fails on anything that could send, load from elsewhere or run text as code. In CI, also when only the page changes. |
+| `verify-sim-page.mjs`, cards | Enters a card, tunes, exports and imports it in a real browser, and looks for its name and numbers in every request made. |
+| `.gitignore` | Lists the file name Export uses, `fabric-cards*.json`. |
+
+Something new that keeps data (a body mesh, say) goes through `library.js`, and its file goes on the list in V.
+
 ## Backlog and status
 
 | # | Item | Status |
 |---|---|---|
 | 1 | Solver: per-piece warp / weft / bias / bending / mass / friction, static-mesh collision, seams, WebGPU with a fallback | done |
 | 2 | Fabric card, `docs/fabric-card.md` | done |
-| 3 | Calibration: strip, cantilever and drape-circle tests, auto-tuner, residuals | done, both cards converge |
+| 3 | Calibration: strip, cantilever and drape-circle tests, auto-tuner, residuals | done, all six cards converge |
 | 4 | Mixed demo: knit seamed to woven over a cylinder, strain heat map | done |
 | 5 | Benchmark: vertex count against fps | done, on the phone |
 | 6 | Self-collision at an interactive rate | done |
-| 7 | The drapey end of the range: silk satin, chiffon, viscose jersey, lace | next |
-| 8 | The same drape at any mesh size, calibrated without being asked | |
-| 9 | Privacy: the rule below held by a check | rule written |
+| 7 | The drapey end of the range: silk satin, chiffon, viscose jersey, lace | done |
+| 8 | The same drape at any mesh size, calibrated without being asked | done |
+| 9 | Privacy: the rule above, held by checks | done |
+| 10 | Light cloth solved in time: threads end to end (see Limits, first point) | next |
 
 ## Bars, set before anything has run (Dec 22)
 
@@ -53,7 +70,7 @@ These are not to be moved to fit a result. If one is missed, the result says so.
 | D2 | Mixed demo: woven piece's length change | under 2 % |
 | B1 | Benchmark, on the phone | over 20 fps at a useful resolution |
 
-**Useful resolution** means a mesh edge of 1.5 cm or finer on 1 m² of cloth, which is about 5,100 vertices.
+**Useful resolution** means a mesh edge of 1.5 cm or finer on 1 m² of cloth, which is about 5,000 points.
 
 **Second round,** set in its brief:
 
@@ -67,70 +84,144 @@ These are not to be moved to fit a result. If one is missed, the result says so.
 
 | | Result | |
 |---|---|---|
-| P1 | Warp and weft 0.00 % off. 45° at a light load 0.5 % off. At 4.9 N/m the 45° strip stretches 4 % less than Hooke says; so does the exact answer for this material law, which the solver matches to 0.00 % | met, for the small strains Hooke's law covers |
-| P2 | 0.1 to 0.6 % off at the working mesh of 10 mm | met |
+| P1 | Warp and weft 0.00 % off. 45° at a light load 0.7 % off. At 4.9 N/m the 45° strip stretches less than Hooke says; so does the exact answer for this material law, which the solver matches to 0.00 % | met, for the small strains Hooke's law covers |
+| P2 | 0.4 to 0.6 % off | met |
 | P3 | 1, 2, 4 and 8 substeps give the same stretch to 0.00 % | met |
-| P4 | Holds at 0.5° under the friction angle, slides at 0.5° over it (friction 0.1, 0.35, 0.4) | met |
-| P5 | 0 where the points match, 0.032 mm (0.3 % of an edge) where 11 points are sewn to 8 | met |
+| P4 | Holds 1° under the friction angle, slides 1° over it (friction 0.1 and 0.35) | met |
+| P5 | 0 where the points match, 0.033 mm (0.3 % of an edge) where 11 points are sewn to 8 | met |
 | P6 | 0.009 mm at most, under 98.1 N/m | met |
-| C1 | 0.01 % off, both cards | met |
-| C2 | 0.01 points off | met |
-| C3 | 0.08 % off at most | met |
-| C4 | Woven +0.02 points, knit −0.64, over five placements the tuner never saw | met |
+| C1 | 0.15 % off at most, six cards at three meshes | met |
+| C2 | 0.31 points off at most | met |
+| C3 | 0.20 % off at most | met |
+| C4 | 1.09 points off at most, over eight placements the tuner never saw | met |
 | D1 | Sewn end to end 29 ×, side by side 17 × | met |
 | D2 | Woven 0.16 % and 0.17 % longer than cut | met |
 | B1 | 60 fps at 5,206 points (15 mm), and at 11,653 (10 mm), on both solvers | met |
-| X1 | 0 in every frame, at 15 and at 10 mm, stiff, soft and as limp as chiffon | met |
+| X1 | 0 in every frame, at 10, 15 and 20 mm, stiff, soft and as limp as chiffon | met |
+| S1 | 50.2, 49.7 and 49.5 at 10, 15 and 20 mm | met |
+| M1 | 28.3, 28.2 and 27.1 at 10, 15 and 20 mm. The card says 28 | met |
 
-`node tools/draper/verify-sim.mjs` runs all of these again in about a minute.
+`node tools/draper/verify-sim.mjs` runs all of these again, but B1, in about a minute and a half.
 
-### Calibration
+## Calibration
 
-At a 10 mm mesh edge, from a textbook first guess:
+Drape coefficient, simulated. Each is the mean of eight placements the tuner never saw.
 
-| | Card | Stiff woven | Card | Soft knit |
+| | g/m² | Bending length, warp / weft | Card | 10 mm | 15 mm | 20 mm | Folds |
+|---|---|---|---|---|---|---|---|
+| Stiff woven | 270 | 3.4 / 2.6 cm | 78 % | 78.3 | 77.0 | 78.5 | 4 |
+| Silk satin | 90 | 2.2 / 1.6 cm | 50 % | 50.2 | 49.7 | 49.5 | 6 |
+| Chiffon | 50 | 1.7 / 1.4 cm | 40 % | 41.1 | 40.8 | 39.0 | 7 to 8 |
+| Stretch lace | 110 | 1.6 / 1.2 cm | 32 % | 32.6 | 32.3 | 31.3 | 7 to 8 |
+| Soft knit | 170 | 1.5 / 1.1 cm | 28 % | 28.3 | 28.2 | 27.1 | 8 |
+| Viscose jersey | 190 | 1.2 / 0.9 cm | 18 % | 18.0 | 18.1 | 17.8 | 9 to 10 |
+
+- **All six are invented** and were written before the tuner saw them. Drape, bending length and weight are chosen to go
+  together as they do in Cusick's 1965 regression ([as quoted here](https://www.sciencedirect.com/topics/engineering/drapemeters),
+  not checked against a second source).
+- **From badly wrong starts,** stiffnesses 0.25 to 4 times what they should be, the woven comes back in 15 trials (78.1 %) and the
+  knit in 17 (27.2 %).
+- **One placement scatters** by 0.3 to 1.9 points, as it does in a lab. The tuner works on five and is checked on eight others.
+- **Time,** one card on one core here: 50, 17 and 11 s at 10, 15 and 20 mm. The phone should need about two thirds of that.
+- **Safari's engine agrees.** JavaScriptCore gives the same means to 0.04 points at 15 and 20 mm.
+
+### How far drape can be turned
+
+With stretch, recovery and both bending lengths matched, this is what is left for the drape coefficient to be. 30 cm circle on
+an 18 cm disc, 15 mm mesh, 150 g/m².
+
+| Bending length, mean of warp and weft | Wovens | Knits |
+|---|---|---|
+| 0.8 cm | 10–20 % | 10–18 % |
+| 1.0 cm | 13–27 % | 13–26 % |
+| 1.3 cm | 18–41 % | 17–38 % |
+| 1.6 cm | 24–54 % | 23–50 % |
+| 2.0 cm | 34–69 % | 33–68 % |
+| 2.4 cm | 44–82 % | 42–81 % |
+| 3.0 cm | 61–92 % | 60–91 % |
+| 3.8 cm | 80–97 % | 77–97 % |
+
+- **The three example wovens reach 24 to 92 % between them,** the three knits 13 to 45 %. Silk satin alone reaches 32 to 67 %. In the
+  first round it stopped at 53.
+- **It reaches as low as real cloth.** Cusick's regression puts the lowest a cloth can hang at 13 % for 1.0 cm, 26 % for 1.5 cm and
+  43 % for 2.3 cm. This engine gets to about 13, 22 and 41.
+- **Outside the range** the tuner says so, says how near it got, and still matches the rest of the card.
+
+### How the drapey end was reached
+
+Silk satin could not be made to hang lower than 52.9 %. Three things were in the way, none of them the solver:
+
+1. **The circle was dropped, not let down.** Dropped at once, cloth crumples into more folds than it needs and stays that way.
+   Fewer and deeper folds hang lower and hold less energy. Labs bounce a specimen until it finds its natural folds; here its
+   weight comes on over four seconds. Silk satin went from 55.0 to 50.1 %, chiffon from 46.9 to 37.8, the knit from 28.3 to 25.4,
+   the woven from 84.4 to 84.1.
+2. **A strip pushed over an edge feels stiffer than cloth that has settled.** Part of what a cantilever measures is threads
+   rubbing on each other, 30 to 40 % of it for light knits by published hysteresis figures. Draped cloth hardly feels that. It is
+   now its own number, `rub`.
+3. **The mesh got in the way of folds.** It was made of equal triangles. It is now a square grid along the threads, which took silk
+   satin from 49.7 to 45.3 % with nothing else changed. Turning it hardly matters any more: 45° moves the drape by 0.5 to 2.3
+   points, where 15° used to move the woven by 5.
+
+A fourth pulled the other way: **bending was too weak in sharp folds.** The simple formula resists a 90° fold a third less than it
+should, and drapey cloth on a 10 mm mesh is folded that sharply all over. It is now right within 1 % up to 60° and 11 % short at
+90°, which puts silk satin and chiffon back up by 3 points and the woven by half of one.
+
+**One dial.** A card leaves three things open: `shear`, `twist` (bending on the bias) and `rub`. Where threads slide easily, the first
+two are low and the third is high, so one number moves all three from loose (−1) through middling (0) to tight (1), and the drape
+coefficient finds it. A bias strip on the card fixes shear, and the dial then moves the other two. What each is worth alone:
+
+| Drape coefficient, 15 mm | Shear 8 → 150 N/m | Twist 0 → 2 | Rub 0.6 → 0 | All three |
 |---|---|---|---|---|
-| Stretch, warp | 0.8 % | 0.80 | 25 % | 25.00 |
-| Stretch, weft | 1.5 % | 1.50 | 45 % | 45.00 |
-| Recovery, warp / weft | 95 % | 95.01 / 95.00 | 88 % | 88.00 / 88.00 |
-| Bending length, warp | 3.4 cm | 3.40 | 1.5 cm | 1.50 |
-| Bending length, weft | 2.6 cm | 2.60 | 1.1 cm | 1.10 |
-| Drape coefficient | 78 % | 78.02 | 28 % | 27.36 |
-| Folds | | 4 | | 7.6 |
-| Trials, time | | 8, 20 s | | 10, 10 s |
+| Stiff woven | 82 → 84 | 77 → 88 | 71 → 89 | 62 → 92 |
+| Silk satin | 49 → 54 | 44 → 58 | 38 → 59 | 32 → 67 |
+| Chiffon | 36 → 45 | 34 → 47 | 30 → 46 | 24 → 58 |
+| Soft knit | 24 → 28 | 23 → 31 | 19 → 31 | 17 → 39 |
 
-From badly wrong starts (stiffnesses 0.25 to 4 times what they should be) the woven comes back in 15 trials (drape −0.00
-points, worst number 0.5 % off) and the knit in 18 (drape −1.01 points). The knit's coefficient scatters by 1.3 points from
-one placement to the next, which is most of what is left over.
+### The same at any mesh
 
-**Six more invented cards,** run to see how far the tuner carries. They have no bars, and nothing was changed to suit them.
-Stretch, recovery and bending length came within 0.3 % on all six.
+A fold can only turn at a mesh edge, so a coarse mesh folds too easily and hangs too low. How many times stiffer the bending has
+to be for a mesh to drape like one of 7 mm:
 
-| | g/m² | Bending length, warp / weft | Drape on the card | Simulated | Time |
-|---|---|---|---|---|---|
-| Chiffon | 50 | 1.7 / 1.4 cm | 40 % | 40.0 | 71 s |
-| Silk satin | 90 | 2.2 / 1.6 cm | 50 % | 52.9, the lowest this model gets | 40 s |
-| Power mesh | 200 | 1.0 / 0.9 cm | 22 % | 18.0, the highest this model gets | 8 s |
-| Rib knit | 250 | 1.4 / 0.8 cm | 25 % | 24.1 | 13 s |
-| Denim | 400 | 4.5 / 3.2 cm | 90 % | 89.8 | 6 s |
-| Wool coating | 500 | 3.0 / 2.8 cm | 80 % | 79.8 | 6 s |
+| | 10 mm | 15 mm | 20 mm |
+|---|---|---|---|
+| Silk satin | 1.33 | 1.70 | 2.32 |
+| Chiffon | 1.35 | 1.70 | 2.42 |
+| Viscose jersey | 1.20 | 1.49 | 2.03 |
+| Soft knit | 1.28 | 1.62 | 2.12 |
+| Stiff woven | 1.20 | 1.25 | 1.55 |
+| **1 + (h / 19 mm)², built in** | 1.28 | 1.62 | 2.11 |
 
-### Mixed demo
+With that built in, one material on every mesh:
+
+| | 7 mm | 10 mm | 15 mm | 20 mm |
+|---|---|---|---|---|
+| Silk satin | 51.2 | 50.2 | 49.9 | 48.8 |
+| Chiffon | 38.6 | 37.4 | 37.8 | 36.1 |
+| Viscose jersey | 17.6 | 18.1 | 18.1 | 17.9 |
+| Soft knit | 25.3 | 25.3 | 25.4 | 25.2 |
+| Stiff woven | 78.5 | 79.8 | 84.2 | 85.3 |
+
+**The tuner does the rest, unasked.** Every material belongs to a card and a mesh. The page takes it from the 18 results it comes
+with, or from this device, or tunes it there and then in the background, starting from the same card at another mesh if there is
+one. Until that is done the cloth moves with what it started from, and the page says so. Results are thrown away when the engine
+changes: they carry a fingerprint of it.
+
+## Mixed demo
 
 30 × 40 cm of each, over a 16 cm cylinder, 0.6 kg in each hem.
 
 | | Woven stretch | Knit stretch | Woven load | Knit load |
 |---|---|---|---|---|
-| Sewn across the top | 0.162 % | 4.73 % | 20.9 N/m | 21.1 N/m |
-| Sewn down the middle | 0.207 % | 3.42 % | 26.7 N/m | 15.3 N/m |
+| Sewn across the top | 0.160 % | 4.63 % | 20.7 N/m | 20.7 N/m |
+| Sewn down the middle | 0.203 % | 3.37 % | 26.2 N/m | 15.0 N/m |
 
 Two layouts, because one cannot show both things asked for. Sewn end to end, the two sides are in series and must carry the
 same load, so the map shows who stretches. Sewn side by side they share the load, and the woven takes 1.7 times as much.
 
-These are the JavaScript solver's. WebGPU gives 4.81 % and 0.164 % across the top. Friction lets the cloth rest anywhere in
-a small range, and JavaScript moves about as far when given forty iterations instead of ten (4.63 %).
+These are the JavaScript solver's. WebGPU gives 4.75 % and 0.163 % across the top. Friction lets the cloth rest anywhere in a small
+range, and JavaScript moves about as far with ten iterations instead of twenty (4.69 %).
 
-### Speed
+## Speed
 
 1 m² of cloth, half woven, half knit, dropped over a 30 cm cylinder. Two substeps of ten iterations a frame.
 
@@ -149,11 +240,29 @@ steps a second, so "could do" is what the solve and the drawing would allow with
   not fall back to JavaScript, and nothing had to be fixed.
 - **It is not faster at these sizes.** Handing work to the GPU costs about 6 ms a frame whatever the cloth, then 0.4 ms per
   thousand points. JavaScript costs 3 ms, then 0.9. They cross near 6,000 points.
-- **Recommended mesh, without self-collision: 10 mm** for up to 1 m² of cloth. A whole garment has two to four times that. Drawn
-  out along the lines above, 4 m² at 15 mm (about 21,000 points) is 24 ms on JavaScript, around 40 fps, and 20 ms on WebGPU.
+- **Recommended mesh: 10 mm** for up to 1 m² of cloth, with self-collision too. A whole garment has two to four times that. Drawn out
+  along the lines above, 4 m² at 15 mm is about 40 fps without self-collision and about 28 with it.
+- **This table was measured before the softer drapes went in.** The mesh now has 13 % fewer points for the same edge, and each costs
+  a little more. Timed here in Safari's engine, a frame takes as long as before at every mesh edge, so the table stands. Running
+  the page's benchmark on the phone again would say it for certain, and would replace the estimates below.
 
-**This server, for comparison:** one core of a 2.1 GHz Xeon, plain JavaScript. The phone takes 0.4 to 0.5 times as long as
-JavaScriptCore here from 15 mm down, and 0.3 times as long as Node, so a speed measured here can be turned into one for the phone.
+**With self-collision** (JavaScript only). Timed here in Safari's engine and turned into the phone's by how the two compared above.
+
+| | Points | Here, without | Here, with | On the phone, with, by estimate |
+|---|---|---|---|---|
+| 1 m² at 15 mm | 4,622 | 16 ms | 20 ms | 11 ms, 80 fps |
+| 1 m² at 12 mm | 7,222 | 24 | 36 | 17 ms, 55 fps |
+| **1 m² at 10 mm** | **10,201** | 33 | 51 | 21 ms, 45 fps |
+| Flounce at 10 mm, landing | 2,176 | | 26 | 17 ms, 55 fps |
+
+**Iterations by the clock.** Ten a substep are enough for heavy cloth. Light cloth that hardly stretches is another matter: with ten, a
+silk satin circle falls in slow motion and is still creeping after half a minute; with forty it hangs still after nine seconds. Forty
+cost at most twice the frame, so the page spends what time a frame has left: from 10 to 40, aiming at 13 ms (`pace.js`). Small cloth
+gets them all and 1 m² at 10 mm gets ten.
+
+**This server, for comparison:** one core of a 2.1 GHz Xeon, plain JavaScript, no self-collision, the first round's engine. The phone
+takes 0.4 to 0.5 times as long as JavaScriptCore here from 15 mm down, and 0.3 times as long as Node, so a speed measured here can
+be turned into one for the phone.
 
 | Mesh edge | Points | Node (V8) | JavaScriptCore, Safari's engine | Whole page in WebKitGTK, software drawing |
 |---|---|---|---|---|
@@ -162,20 +271,6 @@ JavaScriptCore here from 15 mm down, and 0.3 times as long as Node, so a speed m
 | 15 mm | 5,206 | 23.7 ms | 15.8 ms | 27 fps |
 | 12 mm | 8,110 | 34.8 ms | 24.2 ms | 21 fps |
 | 10 mm | 11,653 | 48.0 ms | 34.3 ms | 15 fps |
-
-**With self-collision** (JavaScript only). Measured here in Safari's engine and turned into the phone's by the ratios above, so
-these are estimates until the benchmark is run on the phone again. It now has rows for them.
-
-| | Points | Here, without | Here, with | On the phone, with |
-|---|---|---|---|---|
-| 1 m² at 15 mm | 5,206 | 16.2 ms | 22.3 ms | 11 ms, 80 fps |
-| 1 m² at 12 mm | 8,110 | 25.3 | 39.4 | 18 ms, 53 fps |
-| **1 m² at 10 mm** | **11,653** | 37.7 | 54.3 | 21 ms, 45 fps |
-| Flounce at 10 mm, landing | 2,428 | 8.8 | 26.5 | 16 ms, 59 fps |
-
-- **Recommended mesh with self-collision: still 10 mm** for up to 1 m². A whole garment of 4 m² at 15 mm comes to about 28 fps.
-- **The worst moment is a flounce opening up,** when every layer moves past every other: 62 ms here, about 38 ms or 26 fps on the
-  phone, for less than half a second.
 
 ## Self-collision
 
@@ -192,22 +287,24 @@ each with its reasoning in the header:
 - **`crossings.js` is the judge.** It counts edges through triangles and shares no code with the other two. The page runs it
   all the time, in a worker, and marks what it finds.
 
-| Every frame counted, page settings | Crossings, on | Off, at worst |
+| Every frame counted, for 6 to 12 seconds or until it rests | Runs | Crossings |
 |---|---|---|
-| Circle 56 cm across over a 16 cm cylinder, 15 mm mesh, knit | 0 | 123 |
-| The same, stiff woven | 0 | |
-| Flounce, two full circles round a 10 cm limb, 15 mm, knit | 0 | 1,642 |
-| The same, as limp as chiffon | 0 | |
-| Circle and flounce at 10 mm, knit | 0 | about 120 and 3,800 |
-| Circle thrown together from all sides at up to 5 m/s, limp and stiff | 0 | |
+| Circle 56 cm across over a 16 cm cylinder: the six fabrics and the loosest chiffon; 10, 15 and 20 mm; 10 or 40 iterations | 35 | 0 |
+| Flounce, two full circles round a 10 cm limb: the same | 35 | 0 |
+| Circle thrown together from all sides at up to 5 m/s, soft and stiff | 2 | 0 |
+| For comparison, the knit at 15 mm with self-collision off | 2 | 104 at worst on the circle, 458 on the flounce |
 
 **What it took for layers to behave like cloth, and not only to stay apart:**
 
 - **They come to rest.** Judged by speed alone, a pair at rest was let go in one step and caught in the next, for ever. Pairs are
-  also judged by the forces on them. The knit circle now rests after 6.9 s, the flounce after 10.1.
-- **They slide as friction says.** At first a sheet on a slope 3° past the friction angle crept at 15 mm/s for ever. Pairs are now
-  measured where the step ends and not where it starts, and friction is drawn from what each point has to carry and not from
-  springs halfway through a solve. Half a second on that slope: 68.8 mm where theory says 68.0, and 64.1 where it says 64.5.
+  also judged by the forces on them. The knit circle now rests after 2.3 s, a viscose jersey flounce after 4.8 (15 mm, 20
+  iterations).
+- **They slide as friction says.** Pairs are measured where a step ends and not where it starts, and friction is drawn from what
+  each point has to carry. Three degrees past the friction angle a sheet speeds up at 0.534 m/s² where theory says 0.544. Three
+  degrees under it, it creeps 0.3 mm in half a second.
+- **They start uncrossed and unsqueezed.** The flounce used to start as two circles' worth of cloth pressed into a ring. Chiffon
+  stayed jammed 9 cm up the limb with a third of its mesh folded sharply. It now starts in eight flutes, and falls to 4 or 5 cm
+  below where it is held with 2 to 6 % folded sharply.
 
 **What it does not do.** Every cloth is 2 mm thick to itself. It runs on the JavaScript solver only. And it keeps cloth from
 crossing, it does not undo a crossing: the cloth has to start out uncrossed, which a garment put together from its pattern has
@@ -219,8 +316,8 @@ to be made to do.
   textbook formula instead of only against the test it was tuned on.
 - **Stretch is per triangle, not per spring.** Each triangle knows its warp and weft directions, so a pattern piece can
   have any outline, any mesh and any grainline.
-- **WebGPU first, plain JavaScript as the fallback.** The page runs three small scenes on both and only trusts the GPU if
-  they agree (below).
+- **WebGPU first, plain JavaScript as the fallback.** The page runs four small scenes on both and only trusts the GPU if
+  they agree (below). A device that is lost, or a browser without WebGPU, goes on in JavaScript and says why.
 
 ### XPBD was replaced
 
@@ -238,7 +335,7 @@ balance and there is nothing left to solve, so wherever the cloth comes to rest,
 an unfinished solve. That is what makes calibration possible. The header of `draper/sim/cpu.js` has the equations.
 
 **Patches.** Ten iterations carry a correction ten vertices far, so on their own they make a stiff sheet fall in slow
-motion. Up to 40 patches, each able to shift as one, are solved exactly beside them:
+motion. Up to 40 patches, each able to shift as one, are solved exactly beside them (first round's mesh):
 
 | | 5 iterations | 10 | 20 |
 |---|---|---|---|
@@ -250,56 +347,50 @@ mass alone, 6 of 16 demo settings were still twitching after 8 seconds. No point
 ten times the card's load put on all at once ran away in 3 tries of 12 instead of recovering.
 
 **Friction pressure** is the push that would balance each point, including what the unfinished solve still owes. Reading it
-from the contact spring alone made sliding cloth stop in half the distance. Millimetres slid along a cylinder in a third of
-a second:
+from the contact spring alone made sliding cloth stop in half the distance. Millimetres slid along a cylinder:
 
-| | Converged | Now, 2 × 10 | From the spring |
+| | Converged | 20 iterations | 10 iterations |
 |---|---|---|---|
-| Woven, 0.8 m/s | 80 | 61 | 50 |
-| Woven, 0.4 m/s | 25 | 19 | 19 |
-| Woven off centre, 0.6 m/s | 64, still rising | 38 | 17 |
-| Knit, 0.8 m/s | 70 | 66 | 27 |
-| Knit, 0.4 m/s | 23 | 24 | 11 |
-| Knit off centre, 0.6 m/s | 51 | 37 | 14 |
+| Woven, thrown at 0.8 m/s | 81 | 89 | 67 |
+| Woven, 0.4 m/s | 25 | 24 | 21 |
+| Knit, 0.8 m/s | 71 | 90 | 49 |
+| Knit, 0.4 m/s | 23 | 28 | 19 |
 
-### The drape coefficient sets bending on the bias, not shear
+**Folds are measured afresh every substep.** A frame old, the extra stiffness of sharp folds can feed them more than they lose, and a
+few points tremble for ever.
 
-The plan was to find shear from the drape coefficient. It barely moves it: twenty times the shear stiffness, 10 to 200 N/m,
-took the woven from 76.8 to 80.6 % and the knit from 26.2 to 29.3 %. That is too little to tune against. How stiffly the
-cloth bends on the bias (`twist`) moves it by 8 to 14 points over its range, so that is what is tuned. Shear is a textbook
-42 N/m unless the card has the optional 45° strip, which `docs/fabric-card.md` recommends.
-
-### Smaller changes
-
-- **Stitched points are one point.** Stiff springs between them gave load spikes along the seam. Where the two sides have
-  different numbers of points, springs are still used.
-- **The mesh lattice lies along the grain.** Turning it 15° moved the woven's drape coefficient by 5 points.
+**Stitched points are one point.** Stiff springs between them gave load spikes along the seam. Where the two sides have different
+numbers of points, springs are still used.
 
 ### Does the GPU agree?
 
-`checkGpu()` runs a woven sticking out of a clamp, a weighted pair cut on the bias, and a knit sliding along a cylinder on
-both solvers. The page refuses the GPU at 2 % disagreement. Faults planted on purpose:
+`checkGpu()` runs a woven sticking out of a clamp, a weighted pair cut on the bias, a knit sliding along a cylinder and a limp cloth
+folded sharply, on both solvers. The page refuses the GPU at 2 % disagreement. Faults planted on purpose:
 
-| Correct | Weft +20 % | Warp +20 % | Shear +20 % | Bending +20 % | Friction +20 % | Wall 0.75 mm low | Gravity +5 % | Air drag +50 % |
-|---|---|---|---|---|---|---|---|---|
-| 0.13 % | 19.5 % | 16.6 % | 21.8 % | 5.5 % | 33.7 % | 31.5 % | 5.1 % | 4.2 % |
+| Correct | Weft +20 % | Warp +20 % | Shear +20 % | Bending +20 % | Friction +20 % | Wall 0.75 mm low | Gravity +5 % | Air drag +50 % | Sharp folds left out | 20 % weak |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 0.10 % | 18.4 % | 18.3 % | 32.0 % | 13.6 % | 33.6 % | 21.0 % | 5.1 % | 4.5 % | 15.3 % | 2.8 % |
 
 ## Limits
 
-- **One phone.** WebGPU has run on the iPhone Duo and on two software adapters, Chrome's and Firefox's (wgpu, through Deno).
-  All three agree with JavaScript to 0.13 % or better.
+- **Light wovens can slide off at ten to fifteen iterations.** With nothing in the hem, silk satin sewn to lace or chiffon goes round the
+  cylinder and off; at twenty it stays, as it should. The unfinished solve props light cloth up, 60 to 90 % of its weight never
+  reaches the body, and so there is hardly any friction. The page's own scenes get twenty and more on the phone. 1 m² at 10 mm does
+  not. **The way out is found, not built:** thread is stiff along its length and loose sideways, so news of a pull has to pass
+  from point to point along it. Solving every thread end to end as part of each iteration leaves less error after five (24, 25 and
+  14 % in three frozen steps) than there is now after forty (24, 23 and 13 %).
+- **One phone.** WebGPU has run on the iPhone Duo and on two software adapters, Chrome's and Firefox's (wgpu, through Deno). All
+  three agreed with JavaScript to 0.13 % or better. The phone and Firefox's have not run it since the drapey end went in.
 - **Self-collision runs on JavaScript only,** with one thickness of 2 mm for every cloth.
-- **Some drape coefficients are out of reach** for a given bending length. The range is in `docs/fabric-card.md`. Cusick's
-  1965 regression ([as quoted here](https://www.sciencedirect.com/topics/engineering/drapemeters), not checked against a
-  second source) puts a 2.3 cm cloth that shears easily near 43 %; this model stops at 66 %. Likely cause: real cloth gets
-  softer as it bends further, and this bending is linear.
-- **`twist` holds for one mesh size.** Tuned at 10 mm, the knit reads 27.4 % there, 29.9 % at 7.5 mm and 23.3 % at 15 mm.
+- **Stretch on the bias is a guess without a bias strip.** The dial finds it from the drape, and drape hardly depends on it. The stiff
+  woven comes out with a shear of 26, 18 and 15 N/m on the three meshes. A 45° strip on the card settles it for all of them.
+- **The ends of the dial are a guess.** Its middle is from published Kawabata figures. How far it goes either way is not.
 - **Stretch is a straight line** through the card's one load.
-- **Sliding cloth can stop up to 40 % short** at the page's speed. Cloth that holds still is exact.
-- **Light cloth rests where friction leaves it.** With 0.6 kg in the hems, ten iterations end within 1.4 mm of eighty. With
-  nothing in them, up to 11 mm away, because it came down slightly differently.
-- **How soft cloth falls decides which folds it keeps.** Solved with sixteen times the work, the calibrated knit drapes to
-  28.8 % instead of 27.4 and the chiffon to about 43 % instead of 40. The woven gives 78.0 % both ways.
+- **Sliding cloth stops up to a third too soon or too late** at the page's speed. Cloth that holds still is exact.
+- **Light cloth takes its time.** At 10 mm, flounces of knit, satin, chiffon and jersey still move at 3 to 11 mm/s after ten seconds.
+- **Light cloth rests where friction leaves it.** With 0.6 kg in the hems, ten iterations end within a millimetre of eighty. With
+  nothing in them, the woven and knit end up to 14 mm away, because they came down slightly differently.
+- **Folds past 60° come out up to 11 % soft,** and up to 12 % stiff along the mesh's own diagonals.
 - **Recovery** is modelled in the strip test only, not in the demo or on the GPU.
 - **A seam has no stretch or stiffness of its own.**
 
@@ -313,7 +404,8 @@ own and shares nothing with it yet. To drape its patterns, something has to turn
 - edges are Bézier curves, to be sampled at the mesh edge length, with the same number of points on both sides of a seam
 - a seam side is a list of runs over several pieces; here a seam joins one side of one piece to one side of another
 - darts have to be cut and sewn shut, and pieces on a fold or cut as mirrored pairs need their other half
-- the pieces need a starting place round the body
+- the pieces need a starting place round the body, uncrossed and not squeezed
+- the materials come from `Fitter` (`fit.js`), which wants a card and the mesh edge and does the rest
 
 ## Where things are
 
@@ -322,14 +414,16 @@ own and shares nothing with it yet. To drape its patterns, something has to turn
 | `draper/sim/cpu.js`, `draper/sim/gpu.js` | the two solvers |
 | `draper/sim/self.js`, `draper/sim/search.js`, `draper/sim/crossings.js` | self-collision, its search, and the count that judges it |
 | `draper/sim/model.js`, `draper/sim/mesh.js`, `draper/sim/collider.js` | cloth from pieces and seams, outlines to triangles, the body |
-| `draper/sim/card.js`, `draper/sim/tests.js`, `draper/sim/calibrate.js`, `draper/sim/calibrated.js` | the card, the virtual lab tests, the tuner, its stored results |
-| `draper/sim/scenes.js`, `draper/sim/bench.js`, `draper/sim/view.js`, `draper/sim/worker.js`, `draper-sim.html/.css/.js` | the page |
-| `tools/draper/calibrate.mjs` | tune a card from the command line |
+| `draper/sim/card.js`, `draper/sim/tests.js`, `draper/sim/calibrate.js`, `draper/sim/calibrated.js` | the cards and the dial, the virtual lab tests, the tuner, its stored results |
+| `draper/sim/library.js`, `draper/sim/fit.js` | what this device keeps, and which material a card gets at a mesh |
+| `draper/sim/scenes.js`, `draper/sim/bench.js`, `draper/sim/pace.js`, `draper/sim/view.js`, `draper/sim/worker.js`, `draper-sim.html/.css/.js` | the page |
+| `tools/draper/calibrate.mjs` | tune a card from the command line; `--write` tunes the six again and stores them |
 | `tools/draper/bench.mjs` | the solver's speed without a screen |
-| `tools/draper/verify-sim.mjs` | the bars; `--negative-control` breaks the engine 32 ways and wants each one noticed |
-| `tools/draper/verify-sim-page.mjs` | the page in Chromium, WebGPU included; `--negative-control` breaks it 7 ways |
+| `tools/draper/verify-sim.mjs` | the bars and the privacy rule; `--negative-control` breaks a copy 47 ways and wants each one noticed |
+| `tools/draper/verify-sim-page.mjs` | the page in Chromium, WebGPU included; `--negative-control` breaks it 12 ways |
 
-`verify-sim.mjs` runs in CI (`draper-sim-gate.yml`). The page check wants a browser with WebGPU and is run by hand.
+`verify-sim.mjs` runs in CI (`draper-sim-gate.yml`). The page check wants a browser with WebGPU and is run by hand. After a change to
+the solver, the lab tests or a card, run `calibrate.mjs --write`: the gate fails until the stored results are the new engine's.
 
 Sources: [drape coefficient](https://eprints.whiterose.ac.uk/id/eprint/82935/1/Fabric),
 [ISO 9073-9](https://www.iso.org/standard/41375.html), [ASTM D3107](https://store.astm.org/d3107-26.html),
@@ -353,3 +447,9 @@ Sources: [drape coefficient](https://eprints.whiterose.ac.uk/id/eprint/82935/1/F
 - **Dec 22** Self-collision. The first search took longer than the solve; asking whole tiles first brought it down to a fifth
   to two fifths of a frame. A slope test written for the gate showed that layers hardly slid at all, which no count of
   crossings would ever have said.
+- **Dec 22** The drapey end. Silk satin was out of reach because it was dropped and not let down, because a cantilever feels threads
+  rub and draped cloth does not, and because of the mesh. Sharp folds, too easy until now, are right as well. All six cards converge.
+- **Dec 22** One material for every mesh to within 2.5 points for drapey cloth, and the tuner for the rest, by itself, in the background.
+- **Dec 22** Cards of the user's own on the page, kept on the device. The privacy rule is now held by the page's policy and two gates.
+- **Dec 22** Repeating the crossing runs for this document showed light wovens sliding off at ten iterations. Cause and cure measured,
+  the cure to be built next.

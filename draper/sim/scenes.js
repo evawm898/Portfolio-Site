@@ -7,12 +7,15 @@ import { strainOf, tensionOf } from './cpu.js';
 
 const run = (mesh, side, back = false) => { const ids = mesh.sides[side].slice(); return back ? ids.reverse() : ids; };
 
-/* A woven rectangle sewn to a knit one, laid over a cylinder with a weight in each hem.
+/* The mesh edges the page offers, in metres. The example cards are tuned and stored at each. */
+export const MESHES = [0.01, 0.015, 0.02];
+
+/* Two rectangles, a woven and a knit unless told otherwise, sewn together and laid over a cylinder with a weight in each hem.
      end    sewn end to end, the seam along the top: each side hangs from the other, so both carry the same load
      beside sewn side by side, the seam running over the cylinder: the two share the load, each as stiffly as it can
-   materials [woven, knit]; hem: kilograms in each hem, spread evenly along it. */
+   materials: one for each; hem: kilograms in each hem, spread evenly along it. */
 export const DEMO = { width: 0.3, length: 0.4, radius: 0.08, bar: 0.34, h: 0.01 };
-export function mixedDemo({ materials, h = DEMO.h, hem = 0.6, layout = 'end' }) {
+export function mixedDemo({ materials, h = DEMO.h, hem = 0.6, layout = 'end', names = ['Woven', 'Knit'] }) {
   const { width: W, length: L, radius, bar } = DEMO, body = buildCollider(cylinderMesh({ radius, length: bar })), y0 = radius + body.skin + 0.0005;
   const mesh = layout === 'end' ? meshPiece({ outline: rectOutline(W, L), h }) : meshPiece({ outline: rectOutline(W / 2, 2 * L), h });
   const pieces = layout === 'end'
@@ -27,7 +30,7 @@ export function mixedDemo({ materials, h = DEMO.h, hem = 0.6, layout = 'end' }) 
       for (let q = 1; q < ids.length; q++) { const l = Math.hypot(X[2 * ids[q]] - X[2 * ids[q - 1]], X[2 * ids[q] + 1] - X[2 * ids[q - 1] + 1]); for (const i of [ids[q - 1], ids[q]]) cloth.mass[cloth.point[i + cloth.start[p]]] += (share * l) / (2 * len); } }
   };
   setHem(hem);
-  return { cloth, body, seams, layout, setHem, names: ['Woven', 'Knit'], read: (x) => readPieces(cloth, x, layout) };
+  return { cloth, body, seams, layout, setHem, names, read: (x) => readPieces(cloth, x, layout) };
 }
 
 /* What each piece is doing: strain and load along its length, averaged over its area, and how much longer it is. */
@@ -54,16 +57,33 @@ export function circleScene({ material, h = DEMO.h, radius = CIRCLE.radius }) {
 
 /* A flounce: a flat ring cut open, `turns` full circles long, its inner edge held round an upright limb. The more turns, the
    more cloth there is at the hem and the deeper it folds. Cut from half circles sewn end to end, as it would be, since a
-   ring of more than one turn does not lie flat. It starts spread out level, a little wavy so that it has a way to fall. */
-export const FLOUNCE = { limb: 0.05, depth: 0.16, turns: 2 };
-export function flounceScene({ material, h = DEMO.h, limb = FLOUNCE.limb, depth = FLOUNCE.depth, turns = FLOUNCE.turns }) {
+   ring of more than one turn does not lie flat.
+   It starts spread out level, and since the hem is far longer than the circle it lies on, standing in flutes: at every
+   distance from the limb the waves are as high as that much cloth needs. Started flat instead, with the hem squeezed into
+   half its length, heavy cloth pushes itself out, but chiffon crumples as finely as the mesh allows and jams in mid-air. */
+export const FLOUNCE = { limb: 0.05, depth: 0.16, turns: 2, flutes: 8 };
+export function flounceScene({ material, h = DEMO.h, limb = FLOUNCE.limb, depth = FLOUNCE.depth, turns = FLOUNCE.turns, flutes = FLOUNCE.flutes }) {
   const inner = limb / turns, outer = inner + depth, count = Math.ceil(2 * turns), each = (2 * Math.PI * turns) / count, body = buildCollider(cylinderMesh({ radius: limb - 0.002, length: 0.5, axis: 1 })), top = 0.1;
   const around = (r) => Math.max(2, Math.round((r * each) / h)), rows = Math.round(depth / h), arc = (r, from, to, n) => Array.from({ length: n }, (_, i) => { const a = from + ((to - from) * i) / n; return [r * Math.cos(a), r * Math.sin(a)]; }), end = (a, from, to) => Array.from({ length: rows }, (_, i) => { const r = from + ((to - from) * i) / rows; return [r * Math.cos(a), r * Math.sin(a)]; });
   const outline = [...arc(outer, 0, each, around(outer)), ...end(each, outer, inner), ...arc(inner, each, 0, around(inner)), ...end(0, inner, outer)], mesh = meshPiece({ outline, sampled: true, h }), N = outline.length, ids = (from) => Array.from({ length: rows + 1 }, (_, i) => (from + i) % N);
+  const stand = ruffle({ limb, depth, turns, flutes });
   const pieces = Array.from({ length: count }, (_, k) => ({ mesh, material, held: (i, x, y) => Math.hypot(x, y) < inner + 1e-6,
-    place: (x, y) => { let a = Math.atan2(y, x); if (a < -1e-9) a += 2 * Math.PI; a = (k * each + a) / turns; const out = Math.hypot(x, y) - inner; return [(limb + out) * Math.cos(a), top + 0.004 * Math.sin(9 * a) * (out / depth), (limb + out) * Math.sin(a)]; } }));
+    place: (x, y) => { let a = Math.atan2(y, x); if (a < -1e-9) a += 2 * Math.PI; const [R, up, t] = stand((k * each + a) / turns, Math.hypot(x, y) - inner); return [R * Math.cos(t), top + up, R * Math.sin(t)]; } }));
   const far = ids(around(outer)), near = ids(around(outer) + rows + around(inner)), seams = pieces.map((_, k) => ({ a: { piece: k, ids: far }, b: { piece: (k + 1) % count, ids: near.slice().reverse() } }));
   return { cloth: buildCloth({ pieces, seams }), body, seams };
+}
+
+/* A ring of cloth round a limb, longer than the circles it lies on, standing in even waves without being stretched or squeezed.
+   Returns where the cloth at a given share of the way round (an angle, 0 to 2π) and distance out ends up: how far from the
+   middle, how high, and at what angle. */
+function ruffle({ limb, depth, turns, flutes }) {
+  const N = 40, rows = 64, wave = (R, A) => { const at = [0]; for (let i = 0; i < N; i++) { const s = (A * flutes * Math.cos((2 * Math.PI * (i + 0.5)) / N)) / R; at.push(at[i] + Math.sqrt(1 + s * s) / N); } return at; };      // length along one wave, as a share of the circle under it
+  const long = (out) => limb + turns * out, high = (R, out) => { let lo = 0, hi = 1; for (let q = 0; q < 30; q++) { const A = (lo + hi) / 2; if (R * wave(R, A)[N] < long(out)) lo = A; else hi = A; } return (lo + hi) / 2; };
+  const T = [[limb, 0]]; for (let j = 1; j <= rows; j++) { const d = depth / rows, out = j * d, [R0, A0] = T[j - 1]; let R = R0 + d, A = A0; for (let q = 0; q < 6; q++) { A = high(R, out); R = R0 + d * Math.sqrt(Math.max(0.1, 1 - ((A - A0) / d) ** 2 / 2)); } T.push([R, A]); }      // rising costs reach, half as much on average as at the crests
+  return (a, out) => {
+    const f = Math.min(rows - 1e-9, Math.max(0, (out / depth) * rows)), j = Math.floor(f), [R, A] = [0, 1].map((e) => T[j][e] + (f - j) * (T[j + 1][e] - T[j][e])), at = wave(R, A), turn = (a * flutes) / (2 * Math.PI), n = Math.floor(turn), want = (turn - n) * at[N]; let i = 0; while (i < N - 1 && at[i + 1] < want) i++;
+    const t = (2 * Math.PI * (n + (i + (want - at[i]) / (at[i + 1] - at[i])) / N)) / flutes; return [R, A * Math.sin(flutes * t), t];
+  };
 }
 
 /* One square metre, half woven and half knit, dropped over a cylinder about the size of a body. */

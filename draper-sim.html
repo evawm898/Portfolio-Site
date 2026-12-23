@@ -3,6 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<!-- What is entered here stays on the device: the page may open no connection of its own and send no form. -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; img-src 'self' data: blob:">
 <link rel="icon" href="/favicon.ico?v=3" sizes="48x48">
 <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -14,7 +16,7 @@
 <meta name="theme-color" content="#060707">
 <meta name="robots" content="noindex">
 <title>Draper cloth engine — Workshop — Eva Maskalenko</title>
-<meta name="description" content="Workshop: a cloth simulator tuned to measurements of real fabric. A knit sewn to a woven over a cylinder, virtual lab tests that fit a material to a fabric card, and a benchmark.">
+<meta name="description" content="Workshop: a cloth simulator tuned to measurements of real fabric. Silk, chiffon, jersey and lace in folds, virtual lab tests that fit a material to a fabric card, and a benchmark.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -43,7 +45,7 @@
     <div class="dr__head">
       <p class="dr__eyebrow">Draper &middot; spike</p>
       <h1 class="dr__title" id="title">Cloth engine</h1>
-      <p class="dr__lede">Simulated cloth, tuned to a fabric card until its own stretch, bending and drape tests read what the card says. The two cards here are invented.</p>
+      <p class="dr__lede">Simulated cloth, tuned to a fabric card until its own stretch, bending and drape tests read what the card says. The cards that come with it are invented.</p>
     </div>
 
     <div class="dr__stage">
@@ -66,7 +68,7 @@
       <section class="dr__group" aria-labelledby="demoTitle">
         <h2 class="dr__name" id="demoTitle">Drape</h2>
         <div class="dr__choices" role="group" aria-labelledby="demoTitle">
-          <button type="button" class="dr__choice" data-scene="mixed" aria-pressed="true">Knit sewn to woven</button>
+          <button type="button" class="dr__choice" data-scene="mixed" aria-pressed="true">Two fabrics sewn</button>
           <button type="button" class="dr__choice" data-scene="circle" aria-pressed="false">Circle</button>
           <button type="button" class="dr__choice" data-scene="flounce" aria-pressed="false">Flounce</button>
         </div>
@@ -74,12 +76,16 @@
         <p class="dr__text" data-for="circle" hidden>A circle 56&nbsp;cm across, laid on a 16&nbsp;cm cylinder and let go.</p>
         <p class="dr__text" data-for="flounce" hidden>A flounce 16&nbsp;cm deep, cut from two full circles and held round a 10&nbsp;cm limb.</p>
         <div data-for="circle flounce" hidden>
-        <p class="dr__label" id="fabricLabel">Fabric</p>
-        <div class="dr__choices" role="group" aria-labelledby="fabricLabel">
-          <button type="button" class="dr__choice" data-fabric="0" aria-pressed="false">Stiff woven</button>
-          <button type="button" class="dr__choice" data-fabric="1" aria-pressed="true">Soft knit</button>
+          <label class="dr__label" for="fabric">Fabric</label>
+          <select class="dr__select" id="fabric"></select>
         </div>
+        <div data-for="mixed">
+          <label class="dr__label" for="first">First fabric</label>
+          <select class="dr__select" id="first"></select>
+          <label class="dr__label" for="second">Second fabric</label>
+          <select class="dr__select" id="second"></select>
         </div>
+        <p class="dr__text" id="fitNote" aria-live="polite"></p>
         <div data-for="mixed">
         <p class="dr__label" id="layoutLabel">Seam</p>
         <div class="dr__choices" role="group" aria-labelledby="layoutLabel">
@@ -95,7 +101,7 @@
         <label class="dr__label dr__label--row" for="hem"><span>Weight in each hem</span><output id="hemOut" for="hem">0.6 kg</output></label>
         <input class="dr__range" type="range" id="hem" min="0" max="2" step="0.1" value="0.6">
         <table class="dr__table" aria-label="What each side is doing">
-          <thead><tr><th scope="col">Along the length</th><th scope="col">Woven</th><th scope="col">Knit</th></tr></thead>
+          <thead><tr><th scope="col">Along the length</th><th scope="col" id="n0"></th><th scope="col" id="n1"></th></tr></thead>
           <tbody>
             <tr><th scope="row">Stretch</th><td id="s0"></td><td id="s1"></td></tr>
             <tr><th scope="row">Load, N/m</th><td id="l0"></td><td id="l1"></td></tr>
@@ -105,6 +111,13 @@
         <p class="dr__text" id="reading"></p>
         </div>
         <button type="button" class="dr__button" id="drop">Drop again</button>
+        <p class="dr__label" id="meshLabel">Mesh</p>
+        <div class="dr__choices" role="group" aria-labelledby="meshLabel">
+          <button type="button" class="dr__choice" data-mesh="0.01" aria-pressed="true">10 mm</button>
+          <button type="button" class="dr__choice" data-mesh="0.015" aria-pressed="false">15 mm</button>
+          <button type="button" class="dr__choice" data-mesh="0.02" aria-pressed="false">20 mm</button>
+        </div>
+        <p class="dr__text">A finer mesh folds more finely, a coarser one runs faster. Each fabric is tuned for the mesh in use, so it drapes the same on all three.</p>
         <p class="dr__label" id="selfLabel">Self-collision</p>
         <div class="dr__choices" role="group" aria-labelledby="selfLabel">
           <button type="button" class="dr__choice" data-self="on" aria-pressed="true">On</button>
@@ -120,19 +133,30 @@
       </section>
 
       <section class="dr__group" aria-labelledby="calTitle">
-        <h2 class="dr__name" id="calTitle">Calibrate to a fabric card</h2>
+        <h2 class="dr__name" id="calTitle">Fabric cards</h2>
         <label class="dr__label" for="card">Card</label>
-        <select class="dr__select" id="card"><option value="0">Stiff woven (invented)</option><option value="1">Soft knit (invented)</option><option value="own">My own card</option></select>
+        <select class="dr__select" id="card"></select>
         <div id="ownBox" hidden>
-          <label class="dr__label" for="own">Card, as JSON</label>
+          <label class="dr__label" for="own">The card, as JSON</label>
           <textarea class="dr__area" id="own" rows="14" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+          <div class="dr__choices dr__choices--under">
+            <button type="button" class="dr__button dr__button--main" id="save">Save card</button>
+            <button type="button" class="dr__button" id="remove">Remove</button>
+          </div>
         </div>
-        <button type="button" class="dr__button dr__button--main" id="calibrate">Calibrate</button>
         <p class="dr__text" id="calNote" aria-live="polite"></p>
         <table class="dr__table" id="calTable" aria-label="Card against simulation">
           <thead><tr><th scope="col">Test</th><th scope="col">Card</th><th scope="col">Simulated</th><th scope="col">Off by</th></tr></thead>
           <tbody></tbody>
         </table>
+        <button type="button" class="dr__button" id="calibrate">Tune it again and watch</button>
+        <p class="dr__label" id="mineLabel">My cards</p>
+        <div class="dr__choices" role="group" aria-labelledby="mineLabel">
+          <button type="button" class="dr__button" id="export">Export</button>
+          <button type="button" class="dr__button" id="import">Import</button>
+          <input type="file" id="file" accept=".json,application/json" aria-label="A file of fabric cards" hidden>
+        </div>
+        <p class="dr__text" id="keepNote"></p>
       </section>
 
       <section class="dr__group" aria-labelledby="benchTitle">
@@ -155,9 +179,8 @@
         <ul class="dr__list">
           <li>Self-collision runs on the JavaScript solver only.</li>
           <li>Stretch is a straight line through the card's one load. Real knits stiffen as they stretch.</li>
-          <li>Stretch on the bias is assumed unless the card has a bias test.</li>
-          <li>How the cloth bends on the bias is tuned for one mesh size. Another size needs its own calibration.</li>
-          <li>Cloth sliding on the body can stop up to 40&nbsp;% short. Cloth that holds still is right.</li>
+          <li>Stretch on the bias is worked out from how the cloth drapes, unless the card has a bias test.</li>
+          <li>Cloth sliding on the body can stop up to a third too soon or too late. Cloth that holds still is right.</li>
         </ul>
       </section>
     </div>
