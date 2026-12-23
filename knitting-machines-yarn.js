@@ -221,14 +221,14 @@ export const racked = (p, s) => p.rack[0] + (p.rack[1] - p.rack[0]) * slope(clam
 // nearer the needles; low: the course at which it is widest }. From held on the left to knitting on the right.
 export const gives = (sag, x, c) => { const w = sag.by * Math.max(0, c - sag.low), t = clamp((x - sag.from - w) / (sag.to - sag.from - 2 * w), 0, 1); return t * t * (3 - 2 * t); };
 export class Cloth {
-  // knit, edge: clips read with readClip (edged: the row has its edges; without, it is the middle of a wider one, and is put together one needle further on both sides). courses: how many hang below the needles. windows: [{ clip, k }], k: the front
+  // knit, edge: clips read with readClip (edged: the row has its edges; without, it is the middle of a wider one, and is put together one needle further on both sides). courses: how many hang below the needles (grows: the rows made here come on top of those; else the oldest goes as a new one comes). windows: [{ clip, k }], k: the front
   // needle its first one is. back: the back needles there are (upper: they are the upper bed's). passes: [{ d: 1 right,
   // -1 left; yarn: false for a pass that lays none; by: which carrier's yarn; op: { F3: 'T' }, for needles that do not
   // just knit; sag: for a row not all needles make, how the fabric gives (see `gives`); from, to: where the carrier waits and stops, in pitches; xb: the
   // last needle's stage at the end, xa: the first needle's at the start, for a carriage that comes from further off; rack: [from, to] instead of a pass: the back bed shifts }]. Without clips it still
   // knows what every needle does.
-  constructor({ knit = null, edge = null, edged = !!edge, n = 7, courses = 6, windows = [], back = [], upper = false, bare = false, passes = [{ d: 1 }, { d: -1 }] }) {
-    Object.assign(this, { knit, edge, edged, n, courses, back, upper, bare, bb: upper ? 'U' : 'B' }); let t = 0, c = 0, r = 0;
+  constructor({ knit = null, edge = null, edged = !!edge, n = 7, courses = 6, windows = [], back = [], upper = false, bare = false, grows = false, passes = [{ d: 1 }, { d: -1 }] }) {
+    Object.assign(this, { knit, edge, edged, n, courses, back, upper, bare, grows, bb: upper ? 'U' : 'B' }); let t = 0, c = 0, r = 0;
     this.passes = passes.map((q, i) => { const p = { ...q, d: q.d ?? 1, yarn: q.yarn ?? !q.rack, xb: q.xb ?? XB, xa: q.xa ?? XA, i, t0: t, c0: c, r0: r }; p.span = q.span ?? (p.rack ? 2.4 : n - 1 + p.xb - p.xa); t += p.span; if (p.yarn) c++; if (p.rack) r = p.rack[1]; p.part = p.yarn && Object.values(p.op || {}).includes('H'); return p; }); this.length = t;
     this.lay(windows);
   }
@@ -242,8 +242,27 @@ export class Cloth {
   xi(k, m) { const { p, X, d } = m; return p.rack || !p.yarn || this.op('F' + k, m) === 'H' ? XA : d * (X - k); }
   stage(k, { p, X, d }) { return p.rack ? XA : d * (X - k); }              // how far the carriage has gone past it, yarn or not
   rack(m) { return m.p.rack ? racked(m.p, m.s) : m.p.r0; }
-  // where needle `id` stands along the bed, in pitches
-  place(id, m) { return +id.slice(1) + (id[0] === 'F' ? 0 : RACK0 / P + this.rack(m)); }
+  // where needle `id` stands along the bed, in pitches; home: with the beds in line
+  home(id) { return +id.slice(1) + (id[0] === 'F' ? 0 : RACK0 / P); }
+  place(id, m) { return this.home(id) + (id[0] === 'F' ? 0 : this.rack(m)); }
+  // the needle on the other bed that faces this one in pass p
+  opposite(id, { r0 }) { const k = +id.slice(1); return id[0] === 'F' ? this.bb + (k - r0) : 'F' + (k + r0); }
+  // the ways loops are taken from needle to needle: { first, last: its passes, up to the next one that lays yarn; loop: whose way it is; moves: [{ i: the
+  // pass, a, b: from needle a to needle b, r: where the back bed stands then }] }
+  trips() {
+    if (this.ways) return this.ways; const out = this.ways = []; let now = null;
+    for (const p of this.passes) {
+      if (p.yarn) { now = null; continue; } if (now) now.last = p.i; if (p.rack) continue;
+      for (const a in p.op) { if (p.op[a] !== 'GIVE') continue; const move = { i: p.i, a, b: this.opposite(a, p), r: p.r0 }; if (now && now.moves[now.moves.length - 1].b === a) now.moves.push(move); else out.push(now = { first: p.i, last: p.i, loop: this.loops(this.when(p.t0))[a][0].id, moves: [move] }); }
+    }
+    return out;
+  }
+  // the needle that has loop id at moment m, or had it last
+  keeper(id, m) {
+    const c = +id.split('.')[0], made = c > 0 ? this.passes.find(p => p.yarn && p.c0 === c - 1).i : -1; let at = id.split('.')[1];
+    for (const { moves } of this.trips()) for (const { i, a, b } of moves) if (i > made && i <= m.p.i && a === at && (i < m.p.i || this.stage(this.place(a, m), m) >= STAGE.FREE)) at = b;
+    return at;
+  }
   // a window's own time
   local(w, { p, s, X, d }) { const q = w.clip.passes[p.i], span = q.span; return q.t0 + (p.rack ? s * span / p.span : clamp(d > 0 ? X - w.k - XA : w.clip.n - 1 - XA - (X - w.k), 0, span)); }
   // every needle: how far out it is, its latch, its leaf
@@ -267,7 +286,7 @@ export class Cloth {
         const op = this.op(id, { p }), k = +id.slice(1), x = p === m.p ? this.stage(this.place(id, q), m) : 99, l = F(id), set = at => l.forEach(o => { o.at = at; }); if (op === '-' || op === 'M' || op === 'H') continue;
         if (op === 'K') { set(x < S.LEAVE ? 'hook' : x < S.BEHIND ? 'latch' : x < S.BACK ? 'stem' : x < S.SHUT ? 'latch' : 'over'); if (x >= S.LAID) l.push({ id: c + '.' + id, c, at: 'hook' }); if (x >= S.OFF) { if (x < S.LOW) off.push(...l.filter(o => o.id !== c + '.' + id).map(o => ({ ...o, on: id, gone: (x - S.OFF) / (S.LOW - S.OFF) }))); on[id] = l.filter(o => o.c === c && o.id === c + '.' + id); } }
         else if (op === 'T') { set(x < S.LEAVE ? 'hook' : x < S.SHUT ? 'latch' : 'hook'); if (x >= S.CAUGHT) l.push({ id: c + '.' + id, c, at: 'hook', tuck: true }); }
-        else if (op === 'GIVE') { const to = id[0] === 'F' ? bb + (k - p.r0) : 'F' + (k + p.r0), y = p === m.p ? this.stage(this.place(to, q), m) : 99; set(x < S.LEAVE - 0.45 ? 'hook' : x < S.BEHIND - 0.45 ? 'latch' : x < S.BEHIND + 0.4 ? 'stem' : x < S.FREE - 1.2 ? 'spread' : 'over'); if (y >= S.INSIDE) moved.push([id, to, x, y]); }
+        else if (op === 'GIVE') { const to = this.opposite(id, p), y = p === m.p ? this.stage(this.place(to, q), m) : 99; set(x < S.LEAVE - 0.45 ? 'hook' : x < S.BEHIND - 0.45 ? 'latch' : x < S.BEHIND + 0.4 ? 'stem' : x < S.FREE - 1.2 ? 'spread' : 'over'); if (y >= S.INSIDE) moved.push([id, to, x, y]); }
         else if (op === 'TAKE') set(x < S.INSIDE - 0.5 ? 'hook' : x < S.HOOKED ? 'latch' : 'hook');
       }
       // handed over: both needles are inside the loop until the first lets go
@@ -340,7 +359,7 @@ export class Cloth {
   }
   // every course as one yarn, left to right (one knitted to the left is made the other way, but drawn the same)
   yarns(m) {
-    const out = [], c0 = m.p.c0 + (m.p.yarn ? 1 : 0); for (let c = c0; c > m.p.c0 + 1 - this.courses; c--) { const pts = this.course(c, m); if (pts && pts.length > 2) out.push({ c, by: this.by(c), age: m.p.c0 + 1 - c, pts }); }
+    const out = [], c0 = m.p.c0 + (m.p.yarn ? 1 : 0); for (let c = c0; c > (this.grows ? 0 : m.p.c0) + 1 - this.courses; c--) { const pts = this.course(c, m); if (pts && pts.length > 2) out.push({ c, by: this.by(c), age: m.p.c0 + 1 - c, pts }); }
     // (while a pass lays no yarn the carrier waits beside the edge, its yarn on the last loop of the row before)
     if (this.edge && !m.p.yarn) { const pts = this.plain(0, this.next(0, m) > 0 ? 0 : this.n - 1, m); pts.marks = []; out.unshift({ c: m.p.c0 + 1, by: this.by(m.p.c0 + 1), age: 0, pts }); }
     // where the yarn turned from one row into the next, the two meet
@@ -369,6 +388,7 @@ export class Ring {
   // the needle in slot k: its number (0 for needle 1), its place, and how often it has been round
   who(k, m) { const at = k - this.mid - m.j + this.lead, no = mod(at, this.N), place = k - this.mid + m.f; return { no, place, turn: Math.round((m.t - this.lead + no - place) / this.N) }; }
   op() { return 'K'; }
+  stage(x) { return x; }
   rack() { return 0; }
   start() { return null; }
   ends() { return [-this.n / 2, this.n / 2]; }

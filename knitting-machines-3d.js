@@ -9,19 +9,14 @@
 // its pixels into its own 2D canvas. Without WebGL the same scene is drawn by a small renderer of our own
 // (knitting-machines-soft.js).
 //
-// COLOUR. Yarn that is already knitted is petrol, yarn that is being laid is light teal, the loop to follow is plum.
-// Where there are several yarns, each has its own colour. Every loop to follow also carries a letter.
+// The colours of the yarns are not here: they come with each animation (HUE in knitting-machines-scene.js).
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { P, R, S45, HC, VERGE, BEDS, HEIGHT, RACK0, NEEDLE as N, onBed as at3, offBed, smooth, lift, drop } from './knitting-machines-yarn.js';
 import { GUIDE } from './knitting-machines-warp.js';
 
 export { THREE };
-export const PAL = {
-  passive: '#2fa3a3', active: '#5ff0dc', follow: '#A98CC8',          // one yarn: knitted, being laid, the loop to follow
-  a: '#2fa3a3', b: '#A98CC8', c: '#7880D8', d: '#B3DBB4',            // several yarns
-  steel: '#cfd5d6', latch: '#8f9b9e', bed: '#3e4648', carrier: '#b9c0c1',
-};
+export const PAL = { steel: '#cfd5d6', latch: '#8f9b9e', bed: '#3e4648', carrier: '#b9c0c1' };
 const V = (x, y, z) => new THREE.Vector3(x, y, z), D2R = Math.PI / 180, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 const RGB = new Map(); export const rgb = c => { let q = RGB.get(c); if (!q) { const k = new THREE.Color(c); RGB.set(c, q = [k.r, k.g, k.b]); } return q; };
 
@@ -92,17 +87,17 @@ export function makeView(host, o = {}) {
       put_(L, x, y); L.line.setAttribute('x1', L.x); L.line.setAttribute('y1', L.y); L.line.setAttribute('x2', to[0]); L.line.setAttribute('y2', to[1]); L.dot.setAttribute('cx', L.x); L.dot.setAttribute('cy', L.y);
     }
     for (const side of [-1, 1]) {
-      const row = Object.values(LAB).filter(L => L.on && L.side === side).sort((a, b) => a.x - b.x); if (!row.length) continue; const gap = 10, w = row.map(wide), h = 13;
+      const row = Object.values(LAB).filter(L => L.on && L.side === side).sort((a, b) => a.x - b.x); if (!row.length) continue; const gap = 10, w = row.map(wide), h = 13, deep = 12 * (Math.max(...row.map(L => L.rows.length)) - 1);
       // side by side in one row if they fit, in two rows if not
       const total = w.reduce((a, b) => a + b + gap, -gap), rows = total <= v.cw - 12 ? 1 : 2, put = (list, line) => {
         let q = list.map(i => clamp(row[i].x - w[i] / 2, 6, v.cw - 6 - w[i])); for (let r = 0; r < 60; r++) { let moved = false; for (let j = 0; j < q.length - 1; j++) { const o = q[j] + w[list[j]] + gap - q[j + 1]; if (o > 0.1) { q[j] -= o / 2; q[j + 1] += o / 2; moved = true; } } for (let j = 0; j < q.length; j++) q[j] = clamp(q[j], 6, v.cw - 6 - w[list[j]]); if (!moved) break; }
-        list.forEach((i, j) => { const L = row[i], y = side < 0 ? 5 + h * (line + 0.8) : v.ch - 6 - h * line, tx = q[j]; put_(L, tx, y); const cx = clamp(L.x, tx + 3, tx + w[i] - 3); L.line.setAttribute('x1', L.x); L.line.setAttribute('y1', L.y); L.line.setAttribute('x2', cx); L.line.setAttribute('y2', side < 0 ? y + 4 : y - h + 1); L.dot.setAttribute('cx', L.x); L.dot.setAttribute('cy', L.y); });
+        list.forEach((i, j) => { const L = row[i], more = 12 * (L.rows.length - 1), y = side < 0 ? 5 + h * (line + 0.8) + deep * line : v.ch - 6 - (h + deep) * line - more, tx = q[j]; put_(L, tx, y); const cx = clamp(L.x, tx + 3, tx + w[i] - 3); L.line.setAttribute('x1', L.x); L.line.setAttribute('y1', L.y); L.line.setAttribute('x2', cx); L.line.setAttribute('y2', side < 0 ? y + more + 4 : y - h + 1); L.dot.setAttribute('cx', L.x); L.dot.setAttribute('cy', L.y); });
       };
       const all = row.map((_, i) => i); if (rows === 1) put(all, 0); else { put(all.filter(i => i % 2 === 0), 0); put(all.filter(i => i % 2), 1); }
     }
     for (const side of ['l', 'r']) {
       const col = Object.values(LAB).filter(L => L.on && L.side === side).sort((a, b) => a.y - b.y); let last = -99; for (const L of col) {
-        const w = wide(L), y = clamp(Math.max(L.y + 4, last + 15), 30, v.ch - 8), x = side === 'l' ? 8 : v.cw - 8 - w; if (L.line.style.display === 'none' && (side === 'l' ? x + w > L.x - 4 : x < L.x + 4)) { L.g.style.display = 'none'; continue; } last = y; put_(L, x, y); L.line.setAttribute('x1', L.x); L.line.setAttribute('y1', L.y); L.line.setAttribute('x2', side === 'l' ? x + w + 4 : x - 4); L.line.setAttribute('y2', y - 4); L.dot.setAttribute('cx', L.x); L.dot.setAttribute('cy', L.y);
+        const w = wide(L), y = clamp(Math.max(L.y + 4, last + 15), 30, v.ch - 8), x = side === 'l' ? 8 : v.cw - 8 - w; if (side === 'l' ? x + w > L.x - 4 : x < L.x + 4) { L.g.style.display = 'none'; continue; } last = y; put_(L, x, y); L.line.setAttribute('x1', L.x); L.line.setAttribute('y1', L.y); L.line.setAttribute('x2', side === 'l' ? x + w + 4 : x - 4); L.line.setAttribute('y2', y - 4); L.dot.setAttribute('cx', L.x); L.dot.setAttribute('cy', L.y);
       }
     }
   };
@@ -132,14 +127,14 @@ let PARTS = null;
 export const DRAWN_TAIL = -34;                                    // a needle and its bed are drawn this far back
 function parts() {
   if (PARTS) return PARTS;
-  const steel = new THREE.MeshStandardMaterial({ color: PAL.steel, metalness: 0.4, roughness: 0.36 }), latch = new THREE.MeshStandardMaterial({ color: PAL.latch, metalness: 0.35, roughness: 0.32, emissive: '#1a2022' }), T = N.T, S = N.SHO;
+  const steel = new THREE.MeshStandardMaterial({ color: PAL.steel, metalness: 0.4, roughness: 0.36 }), bright = new THREE.MeshStandardMaterial({ color: '#ffffff', metalness: 0.4, roughness: 0.36, emissive: '#6d7272' }), latch = new THREE.MeshStandardMaterial({ color: PAL.latch, metalness: 0.35, roughness: 0.32, emissive: '#1a2022' }), T = N.T, S = N.SHO;
   const stem = prism([[DRAWN_TAIL, -N.H], [-10, -N.H], [-4.2, -0.52], [0.02, -0.52], [0.02, 0], [S.a, 0], [S.a, S.h], [DRAWN_TAIL, S.h]], -T / 2, T, 0.05);
   const hook = [], seg = 22; for (let i = 0; i <= seg; i++) { const t = -Math.PI / 2 + (N.TIP + Math.PI / 2) * i / seg; hook.push([Math.cos(t) * N.RO, N.HB + Math.sin(t) * N.RO]); } for (let i = seg; i >= 0; i--) { const t = -Math.PI / 2 + (N.TIP + Math.PI / 2) * i / seg; hook.push([Math.cos(t) * N.RI, N.HB + Math.sin(t) * N.RI]); }
   const body = merge([stem, prism(hook, -N.TH / 2, N.TH, 0.05)]), blade = new THREE.BoxGeometry(0.5, N.L - 0.2, 0.26); blade.translate(0, (N.L - 0.2) / 2, 0);
   const spoon = new THREE.SphereGeometry(0.5, 16, 10); spoon.scale(1, 1.35, 0.5); spoon.translate(0, N.L - 0.05, 0); const rivet = new THREE.CylinderGeometry(0.27, 0.27, T + 0.16, 14); rivet.rotateZ(Math.PI / 2);
   // the leaf: three plates, rebuilt as it opens
   const leaf = new Map(), leafAt = f => { const k = Math.round(f * 90) / 90; let g = leaf.get(k); if (!g) { const A = N.LEAF.a, x = N.LEAF.x.map(q => 0.5 + (q - 0.5) * k), [b0, b1] = N.LEAF.b, t = N.LEAF.t / 2, out = A.map((a, i) => [a, x[i] + t]), inn = A.map((a, i) => [a, x[i] - t]).reverse(), sh = new THREE.Shape([...out, ...inn].map(q => new THREE.Vector2(...q))); g = new THREE.ExtrudeGeometry(sh, { depth: b1 - b0, bevelEnabled: false }); g.translate(0, 0, b0); g.applyMatrix4(new THREE.Matrix4().set(0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)); g.computeVertexNormals(); leaf.set(k, g); } return g; };
-  const leafMat = latch.clone(); leafMat.side = THREE.DoubleSide; return PARTS = { steel, latch, leafMat, body, blade, spoon, rivet, leafAt };
+  const leafMat = latch.clone(); leafMat.side = THREE.DoubleSide; return PARTS = { steel, bright, latch, leafMat, body, blade, spoon, rivet, leafAt };
 }
 // a needle's frame as it stands in its bed (seen from the operator's side, a back bed's own right is on the left)
 const BASIS = Object.fromEntries(Object.entries(BEDS).map(([k, b]) => [k, new THREE.Matrix4().makeBasis(V(b.side, 0, 0), V(0, ...b.u), V(0, ...b.n))])), short = bed => BEDS[bed].name.replace(' bed', '');
@@ -150,7 +145,7 @@ export const onBed = (bed, x, u, n) => V(...at3(bed, x, u, n));
 export function makeNeedle(scene, bed) {
   const K = parts(), g = named(short(bed) + ' needle', new THREE.Group()), latch = new THREE.Group(), leaf = named('transfer spring', new THREE.Mesh(K.leafAt(0), K.leafMat)), rivet = named('rivet', new THREE.Mesh(K.rivet, K.steel)); g.matrixAutoUpdate = false;
   rivet.position.set(0, N.PIV.a, N.PIV.b); latch.position.copy(rivet.position); latch.add(named('latch blade', new THREE.Mesh(K.blade, K.latch)), named('latch spoon', new THREE.Mesh(K.spoon, K.latch))); g.add(named('stem and hook', new THREE.Mesh(K.body, K.steel)), rivet, latch, leaf); scene.add(g);
-  const q = { g, bed, x: 0, body: g.children[0], plain() { leaf.visible = false; }, set({ x, u, th, leaf: open = 0 }) { q.x = x; g.matrix.copy(BASIS[bed]).setPosition(onBed(bed, x, u, 0)); latch.rotation.x = th; leaf.geometry = K.leafAt(open); g.matrixWorldNeedsUpdate = true; },
+  const q = { g, bed, x: 0, light(on) { g.children[0].material = on ? K.bright : K.steel; }, plain() { leaf.visible = false; }, set({ x, u, th, leaf: open = 0 }) { q.x = x; g.matrix.copy(BASIS[bed]).setPosition(onBed(bed, x, u, 0)); latch.rotation.x = th; leaf.geometry = K.leafAt(open); g.matrixWorldNeedsUpdate = true; },
     ring(r, { x, u, th }) { q.x = x; upright(g.matrix, x / r, r, u); latch.rotation.x = th; g.matrixWorldNeedsUpdate = true; } }; return q;
 }
 const SLOT = N.T + 0.3, FLOOR = -N.H - 0.25;                     // a trick: its width, how deep its floor lies
@@ -223,11 +218,12 @@ function coming(cloth, m, y, on) {
 // ------------------------------------------------------------------------------------------------
 // A FABRIC ON THE MACHINE (Cloth, knitting-machines-yarn.js), drawn: needles, beds, a yarn for each course, the carrier
 // ------------------------------------------------------------------------------------------------
-// look(loop, m): { c: its colour } (loop: { id: 'course.needle', c: course }; the yarn on its way to the needles has id '');
+// look(loop, m): { c: its colour } (loop: { id: 'course.needle', c: course }; the yarn on its way to the needles has id ''); bright: the needles to
+// follow, which are drawn lighter than the others
 export class ClothDrawing {
-  constructor(scene, cloth, { look, backBed = true, sides = 10, supply = 9, len } = {}) {
+  constructor(scene, cloth, { look, bright = [], backBed = cloth.back.length > 0, sides = 10, supply = 9, len } = {}) {
     Object.assign(this, { scene, cloth, look, supply, sides }); const { n, back } = cloth; this.byId = new Map(); this.tubes = new Map();
-    for (let k = 0; k < n; k++) this.byId.set('F' + k, makeNeedle(scene, 'F')); for (const k of back) this.byId.set(cloth.bb + k, makeNeedle(scene, cloth.bb));
+    for (let k = 0; k < n; k++) this.byId.set('F' + k, makeNeedle(scene, 'F')); for (const k of back) this.byId.set(cloth.bb + k, makeNeedle(scene, cloth.bb)); for (const id of bright) this.byId.get(id)?.light(true);
     const xs = Array.from({ length: n }, (_, k) => k * P), xb = xs.map(x => x + RACK0); this.front = makeBed(scene, 'F', xs, { len }); if (backBed) this.back = makeBed(scene, cloth.bb, xb, { len: cloth.upper ? 14 : len });
     // the two beds of a four-bed machine that have nothing to do here stand by, their needles at rest: { B: [bed, needles by place], O: ... }
     this.idle = {}; if (cloth.upper) for (const bed of ['B', 'O']) { const at = bed === 'B' ? xb : xs; this.idle[bed] = [makeBed(scene, bed, at, { len: bed === 'B' ? len : 14 }).g, at.map(x => { const q = makeNeedle(scene, bed); q.set({ x, u: HEIGHT.REST, th: N.SHUT }); return q.g; })]; }
@@ -242,7 +238,7 @@ export class ClothDrawing {
   }
   // m: a moment, cloth.when(t)
   draw(m) {
-    const { cloth, look } = this, needles = cloth.needles(m), yarns = cloth.yarns(m), rk = cloth.rack(m), e = cloth.eye(m) || (cloth.edged ? cloth.parked(m) : null), old = m.p.yarn ? cloth.courses - 1 : 1e3, gone = 1 - clamp(m.s / m.p.span);
+    const { cloth, look } = this, needles = cloth.needles(m), yarns = cloth.yarns(m), rk = cloth.rack(m), e = cloth.eye(m) || (cloth.edged ? cloth.parked(m) : null), old = m.p.yarn && !cloth.grows ? cloth.courses - 1 : 1e3, gone = 1 - clamp(m.s / m.p.span);
     for (const q of needles) this.byId.get(q.id).set(q); this.back && this.back.move(rk * P);
     // (the oldest row that is drawn goes out while the next one is made)
     const loops = new Map(), live = new Set(), on = cloth.loops(m), over = new Map(); for (const q of needles) for (const l of on[q.id] || []) if (!l.from || !over.has(l.id)) over.set(l.id, q);
@@ -261,15 +257,15 @@ export class RingDrawing {
   // look: as for a cloth; colours: each feeder's; mark: the needle to follow (its index, 0 for needle 1); len: how much of the cylinder
   constructor(near, far, ring, { look, colours, mark = 0, len = 26, supply = 9, sides = 10 }) {
     Object.assign(this, { scene: near, far, ring, look, colours, mark, supply, sides }); this.dye = ClothDrawing.prototype.dye; this.tubes = new Map(); const slots = ring.slots, m = new THREE.MeshStandardMaterial({ color: PAL.bed, metalness: 0.3, roughness: 0.62 });
-    this.needles = slots.map(() => makeNeedle(near, 'F')); this.steel = parts().steel; this.bright = this.steel.clone(); this.bright.color.set('#ffffff'); this.bright.emissive.set('#6d7272'); this.cylinder = named('cylinder', new THREE.Group()); near.add(this.cylinder); const { wall, base } = section(len), r = ring.radius, bend = g => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = p.getX(i) / r, q = r + p.getZ(i); p.setX(i, q * Math.sin(a)); p.setZ(i, q * Math.cos(a) - r); } g.computeBoundingSphere(); return g; }, a = bend(prism(wall, SLOT / 2, P - SLOT)), b = bend(prism(base, 0, P));
+    this.needles = slots.map(() => makeNeedle(near, 'F')); this.cylinder = named('cylinder', new THREE.Group()); near.add(this.cylinder); const { wall, base } = section(len), r = ring.radius, bend = g => { const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const a = p.getX(i) / r, q = r + p.getZ(i); p.setX(i, q * Math.sin(a)); p.setZ(i, q * Math.cos(a) - r); } g.computeBoundingSphere(); return g; }, a = bend(prism(wall, SLOT / 2, P - SLOT)), b = bend(prism(base, 0, P));
     this.walls = slots.map(() => { const g = new THREE.Group(); g.matrixAutoUpdate = false; g.add(named('trick wall', new THREE.Mesh(a, m)), named('trick floor', new THREE.Mesh(b, m))); this.cylinder.add(g); return g; });
     this.carrier = makeCarrier(near); this.carrier.name = 'feeder'; this.carrier.position.set(...ring.bent(ring.eye())); this.carrier.rotation.x = Math.PI / 4; this.feed = new Tube(near, 'yarn from the feeder', { sides }); this.whole();
   }
   tube(name) { let t = this.tubes.get(name); if (!t) this.tubes.set(name, t = new Tube(this.scene, name, { sides: this.sides })); return t; }
   draw(m) {
     const { ring, look } = this, r = ring.radius, needles = ring.needles(m), yarns = ring.yarns(m), h = ring.n / 2 * P, live = new Set();
-    needles.forEach((q, i) => { const n = this.needles[i], w = this.walls[i]; n.ring(r, q); n.body.material = q.k === this.mark ? this.bright : this.steel; n.g.visible = Math.abs(q.x) < h + 1; upright(w.matrix, q.x / r, r, 0); w.matrixWorldNeedsUpdate = true; w.visible = q.x > -h - P && q.x < h; });
-    for (const y of yarns) { const t = this.tube('yarn ' + 'ABCD'[((y.c % 4) + 4) % 4]), from = [], flat = smooth(y.pts, 0.42, from), col = this.dye(y, from, m); live.add(t); const q = flat.map(p => ring.bent(p)); t.set(q, i => col[i]); y.drawn = q; }
+    needles.forEach((q, i) => { const n = this.needles[i], w = this.walls[i]; n.ring(r, q); n.light(q.k === this.mark); n.g.visible = Math.abs(q.x) < h + 1; upright(w.matrix, q.x / r, r, 0); w.matrixWorldNeedsUpdate = true; w.visible = q.x > -h - P && q.x < h; });
+    for (const y of yarns) { const F = ring.feeders, t = this.tube(`yarn ${((y.c % F) + F) % F + 1}${y.age < F ? '' : ', a turn before'}`), from = [], flat = smooth(y.pts, 0.42, from), col = this.dye(y, from, m); live.add(t); const q = flat.map(p => ring.bent(p)); t.set(q, i => col[i]); y.drawn = q; }
     for (const t of this.tubes.values()) if (!live.has(t)) t.hide();
     const e = ring.eye(m), c = rgb(look({ id: '', c: m.p.c0 + 1 }, m).c), pts = []; for (let i = 0; i <= 12; i++) pts.push(ring.bent([e[0], e[1] + this.supply * i / 12, e[2]])); this.feed.set(pts, c);
     this.turn(m); return { needles, yarns, eye: e };
@@ -338,8 +334,8 @@ export class WarpDrawing {
 // their own). m: { shut: 0 open to 1 shut, loops: 0 to 1, how far the loops have come into view }
 // ------------------------------------------------------------------------------------------------
 export class CompoundDrawing {
-  constructor(scene, { latch = 4.7, slide = -3.9, back = -5.6 } = {}) {
-    Object.assign(this, { scene, y: { latch, slide }, back }); const K = parts(), lie = (g, y) => { g.matrixAutoUpdate = false; g.matrix.makeBasis(V(0, 0, 1), V(1, 0, 0), V(0, 1, 0)).setPosition(0, y, 0); g.matrixWorldNeedsUpdate = true; };
+  constructor(scene, { a, b, latch = 4.7, slide = -3.9, back = -5.6 }) {
+    Object.assign(this, { scene, y: { latch, slide }, back, hue: { a, b } }); const K = parts(), lie = (g, y) => { g.matrixAutoUpdate = false; g.matrix.makeBasis(V(0, 0, 1), V(1, 0, 0), V(0, 1, 0)).setPosition(0, y, 0); g.matrixWorldNeedsUpdate = true; };
     this.latch = makeNeedle(scene, 'F'); this.latch.plain(); this.latch.set({ x: 0, u: 0, th: N.OPEN }); lie(this.latch.g, latch); this.latch.g.name = 'latch needle';
     const g = named('compound needle', new THREE.Group()), m = K.latch, S = this.slider = named('slider', new THREE.Group()); lie(g, slide); g.add(named('stem and hook', new THREE.Mesh(K.body, K.steel)), S); scene.add(g);
     const q = new THREE.Shape(); q.moveTo(-20, -0.55); q.lineTo(-1.5, -0.55); q.quadraticCurveTo(-0.6, 0.3, -0.75, 1.3); q.quadraticCurveTo(-0.85, 1.62, -1.3, 1.62); q.lineTo(-4.4, 1.62); q.lineTo(-4.55, 2.35); q.lineTo(-5.6, 2.35); q.lineTo(-7.4, 0.7); q.lineTo(-20, 0.7); q.closePath();
@@ -350,9 +346,9 @@ export class CompoundDrawing {
   // a loop hung over something: its head at (along, up), half as wide as w, its legs down either side
   loop(y, a, b, w) { const p = [], down = 3.1, n = 6; for (let i = 0; i < n; i++) p.push([a, y + b - w - down * (1 - i / n), w]); for (let i = 0; i <= 20; i++) { const t = i / 20 * Math.PI; p.push([a, y + b - w + w * Math.sin(t), w * Math.cos(t)]); } for (let i = 1; i <= n; i++) p.push([a, y + b - w - down * i / n, -w]); return p; }
   draw({ shut, loops }) {
-    const { y, tubes } = this, slide = this.back * (1 - shut); this.latch.g.children[2].rotation.x = latchAngle(shut); this.slider.position.y = slide; const at = {};
+    const { y, tubes, hue } = this, slide = this.back * (1 - shut); this.latch.g.children[2].rotation.x = latchAngle(shut); this.slider.position.y = slide; const at = {};
     const put = (t, col, y, a, b, w) => { const p = smooth(this.loop(y, a, b, w), 0.42), low = p[0][1], c = rgb(col); t.set(p, i => { const f = loops * clamp((p[i][1] - low) / 2.2); return [c[0] * f, c[1] * f, c[2] * f]; }); return [a, y + b, 0]; };
-    if (loops > 0.01) { at.latch = put(tubes[0], PAL.b, y.latch, 0.1, 0.62, 1.75); at.A = put(tubes[1], PAL.b, y.slide, slide - 2.7, 2.27, 1.75); at.B = put(tubes[2], PAL.a, y.slide, 0.1, 0.62, 1.75); } else tubes.forEach(t => t.hide()); return { slide, at };
+    if (loops > 0.01) { at.latch = put(tubes[0], hue.a, y.latch, 0.1, 0.62, 1.75); at.A = put(tubes[1], hue.a, y.slide, slide - 2.7, 2.27, 1.75); at.B = put(tubes[2], hue.b, y.slide, 0.1, 0.62, 1.75); } else tubes.forEach(t => t.hide()); return { slide, at };
   }
 }
 

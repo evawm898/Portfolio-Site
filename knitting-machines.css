@@ -485,6 +485,10 @@ html { scroll-padding-top: calc(3.5rem + env(safe-area-inset-top)); }
    ------------------------------------------------------------------------------------------------ */
 .km-an__h { font-size: 13px; line-height: 1.6; color: var(--ink-dim); margin: 0 0 0.7rem; }
 .km-an__h b { color: var(--ink); font-weight: 500; margin-right: 0.5em; }
+.km-an__key { display: flex; flex-wrap: wrap; gap: 0.2rem 1.1rem; font: 12px/1.5 var(--mono); color: var(--ink-dim); margin: -0.3rem 0 0.7rem; }
+.km-an__key > span { display: inline-flex; align-items: center; gap: 0.5em; }
+.km-an .km-an__key svg { flex: none; width: 22px; height: 14px; overflow: visible; }
+.km-an__key text { fill: var(--black); font-size: 10.5px; font-weight: 600; }
 .km-an__grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 0.5rem; align-items: stretch; }
 .km-an__grid--one { grid-template-columns: minmax(0, 1fr); }
 /* (tall: needles that reach the other bed; low: a row that needs little height) */
@@ -500,19 +504,24 @@ html { scroll-padding-top: calc(3.5rem + env(safe-area-inset-top)); }
 .km-an__map { grid-column: 1; min-width: 0; border: 1px solid var(--line); background: var(--color-raised); }
 .km-an__map svg { display: block; width: 100%; height: auto; overflow: hidden; }
 .km-map__level { stroke: var(--line-strong); stroke-width: 1; stroke-dasharray: 2 4; }
-.km-map__cam { fill: none; stroke: var(--ink-dim); stroke-width: 1; stroke-dasharray: 5 4; opacity: 0.75; }
 .km-map__bed { fill: #3e4648; opacity: 0.42; }
 .km-map__edge { stroke: var(--ink-dim); stroke-width: 1; }
 .km-map__t { fill: var(--ink-dim); font-family: var(--mono); font-size: 10.5px; }
+.km-map__t--w { fill: var(--ink); }
 .km-map__t--s { font-size: 9px; }
 .km-map__n { fill: var(--ink-dim); font-family: var(--mono); font-size: 11px; }
+.km-map__n.is-followed { fill: var(--ink); font-weight: 600; }
 .km-map__needle line { stroke: #8f9b9e; stroke-width: 2.6; }
 .km-map__needle path { fill: none; stroke: #cfd5d6; stroke-width: 1.8; stroke-linecap: round; }
+.km-map__needle.is-busy line, .km-map__through { stroke: #e9ece9; stroke-width: 2.6; }
+.km-map__needle.is-busy path { stroke: #ffffff; }
 .km-map__loop ellipse { stroke-width: 2.4; }
-.km-map__loop:not(.is-open) text { fill: var(--black); }
-.km-map__loop text { font-family: var(--mono); font-size: 10.5px; font-weight: 600; }
-.km-map__plate { fill: #0c0e0f; }
+.km-map__loop text, .km-now__l text { fill: var(--black); font-family: var(--mono); font-size: 10.5px; font-weight: 600; }
 .km-map__yarn { fill: none; stroke-width: 2; }
+.km-map__mark { fill: none; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.km-map__mark--thin { stroke: var(--ink-dim); }
+.km-map__mark--way { stroke-dasharray: 5 4; }
+.km-map__mark--way.is-now { stroke-width: 2.2; stroke-dasharray: none; }
 .km-map__grip { fill: #cfd5d6; }
 .km-map__carrier path { fill: #b9c0c1; }
 .km-an__strip { border: 1px solid var(--line); background: var(--color-raised); margin: 0 0 0.5rem; }
@@ -538,8 +547,17 @@ html { scroll-padding-top: calc(3.5rem + env(safe-area-inset-top)); }
 .km-an__say b { font-weight: 500; }
 .km-an__scrub { flex: 1 1 14rem; }
 @media (min-width: 901px) {
-  .km-an__grid > .km-an__say { grid-column: 2; margin: 0.2rem 0 0 0.6rem; }
+  .km-an__grid > .km-an__words { grid-column: 2; margin: 0.2rem 0 0 0.6rem; }
+  .km-an__words .km-now + .km-an__say { margin-top: 0.7rem; }
 }
+/* the state of the followed needles, in words */
+.km-now { font: 12px/1.5 var(--mono); color: var(--ink-dim); border-left: 2px solid var(--line-strong); padding-left: 0.7rem; }
+.km-now__row + .km-now__row { margin-top: 0.3rem; }
+.km-now__n { color: var(--ink); font-weight: 600; }
+.km-now__row.is-busy > span:nth-child(2) { color: var(--ink); }
+.km-now__l { display: flex; gap: 0.45em; align-items: center; }
+.km-an .km-now__l svg { flex: none; width: 17px; height: 15px; overflow: visible; }
+.km-now__l ellipse { stroke-width: 2; }
 @media (max-width: 900px) {
   .km-an__grid { grid-template-columns: minmax(0, 1fr); }
   .km-3d--side { aspect-ratio: 4 / 3; order: 3; }
@@ -550,7 +568,7 @@ html { scroll-padding-top: calc(3.5rem + env(safe-area-inset-top)); }
 .km-an__steps[hidden] { display: none !important; }
 /* Animation 8: every bed as a row, the sweater so far */
 .km-an__map--wide { grid-column: 1 / -1; }
-.km-an__grid > .km-an__map--wide + .km-an__say { grid-column: 1 / -1; margin: 0.6rem 0 0; min-height: 5.1em; max-width: 52rem; }
+.km-an__grid > .km-an__map--wide + .km-an__words { grid-column: 1 / -1; margin: 0.6rem 0 0; max-width: 52rem; }
 .km-an__strip.km-sofar { margin: 0; display: grid; align-items: center; padding: 0.6rem; }
 .km-an__strip.km-sofar svg { max-height: 20rem; }
 .km-sofar__ghost { fill: none; stroke: var(--ink-dim); stroke-width: 0.8; stroke-dasharray: 3 3; }
@@ -571,7 +589,8 @@ html { scroll-padding-top: calc(3.5rem + env(safe-area-inset-top)); }
 /* two drawings side by side, compared */
 .km-an__grid--pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .km-an .km-3d--pair { aspect-ratio: 1; }
-.km-an__grid--pair > .km-an__say { grid-column: 1 / -1; margin: 0.6rem 0 0; min-height: 5.1em; max-width: 52rem; }
+.km-an__grid--pair > .km-an__words { grid-column: 1 / -1; margin: 0.6rem 0 0; max-width: 52rem; }
 @media (max-width: 700px) { .km-an__grid--pair { grid-template-columns: minmax(0, 1fr); } }
 /* one drawing with its caption below it, at every width */
-.km-an .km-an__grid--one > .km-an__say { grid-column: 1; margin: 0.6rem 0 0; min-height: 3.4em; max-width: 52rem; }
+.km-an .km-an__grid--one > .km-an__words { grid-column: 1; margin: 0.6rem 0 0; max-width: 52rem; }
+.km-an .km-an__grid--one .km-an__say { min-height: 3.4em; }
