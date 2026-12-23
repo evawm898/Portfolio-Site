@@ -353,6 +353,7 @@ export const openDart = operation('Open dart', (p, a, r) => {
   if (!(w > 0)) fail('Give the width of the dart in cm.');
   if (a.by === 'slash') return hingePivot(p, { ...a, open: a.at, opening: w, as: 'dart' }, r);
   const l = locate(piece, a.at), e = M.edgeOf(piece, l.edge), L = M.edgeLength(piece, e);
+  if (M.foldEdges(piece).includes(e.id)) fail('A dart cannot open from the fold. Choose another edge.');
   if (l.at - w / 2 < -1e-9 || l.at + w / 2 > L + 1e-9) fail(`A ${w} cm dart does not fit there: the edge "${e.id}" is ${L.toFixed(1)} cm long.`);
   const xy = Array.isArray(a.apex) ? a.apex : piece.points[a.apex];
   if (!xy) fail('Give the point of the dart (apex).');
@@ -373,13 +374,16 @@ export const openDart = operation('Open dart', (p, a, r) => {
 });
 export const closeDart = operation('Close dart', (p, a, r) => {
   if (a.into) return transfer(p, { ...a, to: a.into, as: 'open' }, r);
-  const pid = a.piece, piece = M.pieceOf(p, pid), d = M.dartOf(piece, a.dart), w = M.dartInfo(piece, d).width, [x, y] = neighbours(piece, d.edge);
+  letOut(p, a.piece, M.dartOf(M.pieceOf(p, a.piece), a.dart), r);
+});
+function letOut(p, pid, d, r) {
+  const piece = M.pieceOf(p, pid), w = M.dartInfo(piece, d).width, [x, y] = neighbours(piece, d.edge);
   piece.darts = piece.darts.filter((k) => k !== d);
   if (!piece.darts.some((k) => k.apex === d.apex)) delete piece.points[d.apex];
   if (!piece.darts.length) delete piece.darts;
-  if (addToRuns(p, pid, x.id, d.edge, y.id)) r.note(`The edge is ${w.toFixed(1)} cm longer without the dart.`);
+  if (addToRuns(p, pid, x.id, d.edge, y.id)) r.note(`The edge is ${w.toFixed(1)} cm longer without the ${M.label(d.id)}.`);
   tidy(p, pid, [x.id, d.edge, y.id]); r.touch(pid);
-});
+}
 export const trueDart = operation('True dart', (p, a, r) => {
   const piece = M.pieceOf(p, a.piece), d = M.dartOf(piece, a.dart), f = M.dartInfo(piece, d), m = M.edgeOf(piece, d.edge);
   const L = a.match === 'from' ? f.legFrom : a.match === 'to' ? f.legTo : (f.legFrom + f.legTo) / 2;
@@ -536,9 +540,9 @@ export const mergePieces = operation('Merge pieces', (p, a, r) => {
    along its own line. blend then turns the neighbouring edges at both ends so they run straight on across the seam. */
 export const trueSeam = operation('True seam', (p, a, r) => {
   const seam = M.seamOf(p, a.seam); if (seam.b === 'mirror') fail('Both sides of this seam are the same edge.');
-  const la = walkSide(p, seam.a).length, lb = walkSide(p, seam.b).length, ease = seam.ease || 0, match = a.match || 'a';
+  const la = walkSide(p, seam.a).length, lb = walkSide(p, seam.b).length, g = seam.gather || 1, match = a.match || 'a';
   if (!['a', 'b', 'average'].includes(match)) fail('match must be a, b or average.');
-  const ta = match === 'a' ? la : match === 'b' ? lb - ease : (la + lb - ease) / 2, tb = ta + ease, where = a.at || 'end';
+  const back = g !== 1 ? lb / g : lb - (seam.ease || 0), ta = match === 'a' ? la : match === 'b' ? back : (la + back) / 2, tb = g !== 1 ? ta * g : ta + (seam.ease || 0), where = a.at || 'end';
   for (const [runs, now, want, side] of [[seam.a, la, ta, 'a'], [seam.b, lb, tb, 'b']]) {
     if (Math.abs(want - now) < 1e-6) continue;
     stretchSide(p, runs, want - now, where); for (const q of runs) r.touch(q.piece);
@@ -666,7 +670,66 @@ export function movePointTo(piece, name, q) {
 export function moveHandleTo(edge, i, q) {
   const c = edge.curve; if (i % 3 === 2) { const v = G.sub(q, c[i]); c[i - 1] = G.add(c[i - 1], v); c[i + 1] = G.add(c[i + 1], v); } c[i] = q.slice();
 }
-export const movePoint = operation('Move point', (p, a, r) => { const pc = M.pieceOf(p, a.piece); if (!pc.points[a.point]) fail(`No point "${a.point}".`); movePointTo(pc, a.point, a.to); r.touch(a.piece); });
+/* An edge that got shorter keeps its notches on it. */
+const notchesOn = (pc) => { for (const e of pc.edges) if (e.notches) { const L = M.edgeLength(pc, e); for (const n of e.notches) if (n.at > L) n.at = L; } };
+const okXy = (q) => (Array.isArray(q) && q.length === 2 && q.every(Number.isFinite) ? q : fail('Give the new place as x, y in cm.'));
+export const movePoint = operation('Move point', (p, a, r) => { const pc = M.pieceOf(p, a.piece); if (!pc.points[a.point]) fail(`No point "${a.point}".`); movePointTo(pc, a.point, okXy(a.to)); notchesOn(pc); r.touch(a.piece); });
+/* A HANDLE is { edge, i }: its place in the edge's `curve` list. Every third one (2, 5, …) is a joint the line passes through. */
+const curveOf = (pc, a) => { const e = M.edgeOf(pc, a.edge); if (!e.curve || !e.curve[a.i]) fail(`"${a.edge}" has no handle ${a.i}.`); return e; };
+export const moveHandle = operation('Move handle', (p, a, r) => { const pc = M.pieceOf(p, a.piece); moveHandleTo(curveOf(pc, a), a.i, okXy(a.to)); notchesOn(pc); r.touch(a.piece); });
+/* { piece, edge, end: 'from' | 'to', to: [x, y] }: pull a handle out of the corner at that end. A straight edge becomes a
+   curve; its other end keeps no handle until one is pulled there too. */
+export const pullHandle = operation('Pull handle', (p, a, r) => { const pc = M.pieceOf(p, a.piece); pullHandleTo(pc, M.edgeOf(pc, a.edge), a.end, okXy(a.to)); notchesOn(pc); r.touch(a.piece); });
+export function pullHandleTo(pc, e, end, q) {
+  if (M.isMouth(pc, e.id)) fail('The mouth of a dart stays straight.'); if (M.foldEdges(pc).includes(e.id)) fail('A fold stays straight.');
+  e.curve ||= [pc.points[e.from].slice(), pc.points[e.to].slice()]; e.curve[end === 'to' ? e.curve.length - 1 : 0] = q.slice();
+}
+/* { piece, edge, i }. A joint: the two curves beside it become one. A control handle: it goes back into its end point, and
+   a curve with neither handle is a straight line. */
+export const deleteHandle = operation('Delete handle', (p, a, r) => {
+  const pc = M.pieceOf(p, a.piece), e = curveOf(pc, a), ch = M.edgeChain(pc, e), k = Math.floor(a.i / 3), was = G.chainLength(ch); r.touch(a.piece);
+  if (a.i % 3 === 2) ch.splice(k, 2, fuseSegs(ch[k], ch[k + 1])); else { const g = ch[k].slice(), j = (a.i % 3) + 1; g[j] = g[j === 1 ? 0 : 3]; ch[k] = G.dist(g[0], g[1]) < 1e-9 && G.dist(g[2], g[3]) < 1e-9 ? [g[0], g[3]] : g; }
+  M.setCurve(e, ch.map((g) => g.map((q) => q.slice()))); const L = M.edgeLength(pc, e); for (const n of e.notches || []) n.at *= L / was;
+});
+/* Two segments that meet become one. If the line ran smoothly through the joint, the handles grow by the share of the line they
+   used to serve, which gives back exactly the curve that was there before it was cut. At a corner they stay as they are. */
+function fuseSegs(a, b) {
+  if (G.isLine(a) && G.isLine(b)) return [a[0], b[1]];
+  const cub = (s) => (G.isLine(s) ? [s[0], G.lerp(s[0], s[1], 1 / 3), G.lerp(s[0], s[1], 2 / 3), s[1]] : s), A = cub(a), B = cub(b), h1 = G.dist(A[2], A[3]), h2 = G.dist(B[0], B[1]);
+  const smooth = Math.abs(G.angleBetween(G.segTangent(a, 1), G.segTangent(b, 0))) < 0.09; let t = h1 > 1e-6 && h2 > 1e-6 ? h1 / (h1 + h2) : G.segLength(a) / (G.segLength(a) + G.segLength(b)); t = Math.max(0.1, Math.min(0.9, t));
+  return smooth ? [A[0], G.lerp(A[0], A[1], 1 / t), G.lerp(B[3], B[2], 1 / (1 - t)), B[3]] : [A[0], A[1], B[2], B[3]];
+}
+/* { piece, at: LOC, name? }: a corner on an edge, which becomes two edges. The outline stays the same. */
+export const addPoint = operation('Add point', (p, a, r) => {
+  const pc = M.pieceOf(p, a.piece), l = locate(pc, a.at), n = pc.edges.length, name = cut(p, a.piece, l, a.name); if (pc.edges.length === n) fail(`There is already a corner there, "${name}".`);
+  if (a.name && name !== a.name) fail(`There is already a point "${a.name}".`); r.touch(a.piece); return { point: name };
+});
+/* { piece, point }. The point of a dart, or a corner of its mouth: the dart closes and its width goes back into the edge.
+   Any other corner: the two edges that meet there become one, under the first one's name. */
+export const deletePoint = operation('Delete point', (p, a, r) => {
+  const pid = a.piece, pc = M.pieceOf(p, pid); if (!pc.points[a.point]) fail(`No point "${a.point}".`);
+  const mine = (pc.darts || []).filter((d) => { const m = M.edgeOf(pc, d.edge); return d.apex === a.point || m.from === a.point || m.to === a.point; });
+  if (mine.length) { const only = mine.filter((d) => d.apex === a.point), gone = only.length ? only : mine; for (const d of gone) letOut(p, pid, d, r); return { darts: gone.map((d) => d.id) }; }
+  const i = pc.edges.findIndex((e) => e.to === a.point); if (i < 0) { delete pc.points[a.point]; r.touch(pid); return {}; }
+  if (pc.edges.length <= 3) fail('The piece has only three corners. It needs them all.');
+  const A = pc.edges[i], B = pc.edges[(i + 1) % pc.edges.length], fold = M.foldEdges(pc);
+  if (fold.includes(A.id) !== fold.includes(B.id)) fail(`"${M.label(a.point)}" is an end of the fold. The piece needs it.`);
+  // which way every run goes, before its edges change
+  const lists = [...p.seams.flatMap((s) => [[s, 'a'], [s, 'b']]), ...p.finishes.map((f) => [f, 'runs'])].filter(([s, k]) => Array.isArray(s[k])), runs = lists.flatMap(([s, k]) => s[k].filter((q) => q.piece === pid).map((q) => ({ s, k, q, fwd: M.runSteps(p, q)[0].fwd })));
+  const la = M.edgeLength(pc, A), lb = M.edgeLength(pc, B), ca = M.edgeChain(pc, A), cb = M.edgeChain(pc, B), ch = [...ca.slice(0, -1), fuseSegs(ca[ca.length - 1], cb[0]), ...cb.slice(1)];
+  if (M.allowanceOf(pc, A) !== M.allowanceOf(pc, B)) r.note(`"${M.label(A.id)}" keeps its allowance, ${M.allowanceOf(pc, A)} cm, all the way.`);
+  A.to = B.to; M.setCurve(A, ch.map((g) => g.map((q) => q.slice()))); const k = M.edgeLength(pc, A) / (la + lb), notches = [...(A.notches || []), ...(B.notches || []).map((n) => ({ ...n, at: n.at + la }))].map((n) => ({ ...n, at: n.at * k })); if (notches.length) A.notches = notches;
+  pc.edges = pc.edges.filter((e) => e !== B); if (Array.isArray(pc.fold)) { pc.fold = pc.fold.filter((f) => f !== B.id); if (pc.fold.length === 1) pc.fold = pc.fold[0]; }
+  if (!(pc.darts || []).some((d) => d.apex === a.point)) delete pc.points[a.point];
+  const aUsed = runs.some(({ q }) => q.edges.includes(A.id)), lost = new Set();
+  for (const { s, k: side, q, fwd } of runs) {
+    const x = q.edges.includes(A.id), y = q.edges.includes(B.id); if (!x && !y) continue;
+    if (x && !y) { if (M.edgeLength(pc, A) > la + 0.001) r.broke(s.id, `"${M.label(A.id)}" now runs on over what was "${M.label(B.id)}".`); } else if (x) q.edges = q.edges.filter((e) => e !== B.id); else if (!aUsed) { q.edges = q.edges.map((e) => (e === B.id ? A.id : e)); r.broke(s.id, `it used "${M.label(B.id)}", which is now part of "${M.label(A.id)}".`); } else { q.edges = q.edges.filter((e) => e !== B.id); r.broke(s.id, `it used "${M.label(B.id)}", which is gone.`); }
+    if (q.edges.length) { const e = M.edgeOf(pc, q.edges[0]); q.start = fwd ? e.from : e.to; } else { s[side] = s[side].filter((o) => o !== q); if (!s[side].length) lost.add(s.id); }
+  }
+  if (lost.size) { p.seams = p.seams.filter((s) => !lost.has(s.id)); p.finishes = p.finishes.filter((s) => !lost.has(s.id)); for (const s of [...p.seams, ...p.finishes]) if (s.after) { s.after = s.after.filter((o) => !lost.has(o)); if (!s.after.length) delete s.after; } for (const id of lost) r.broke(id, 'it has nothing left on this piece, so it is no longer a seam.'); }
+  r.touch(pid); return { edge: A.id };
+});
 /* { edge } to bend a straight edge (two handles at its thirds) or straighten a curved one. */
 export const toggleCurve = operation('Curve', (p, a, r) => { const pc = M.pieceOf(p, a.piece), e = M.edgeOf(pc, a.edge); if (e.curve) delete e.curve; else e.curve = [G.lerp(pc.points[e.from], pc.points[e.to], 1 / 3), G.lerp(pc.points[e.from], pc.points[e.to], 2 / 3)]; r.touch(a.piece); });
 /* { id?, a: { piece, edge }, b: { piece, edge } | 'mirror', ease?, swap? }: pair two edges. Which end of b meets the start
@@ -684,4 +747,20 @@ export const addSeam = operation('Add seam', (p, a) => {
   if (a.ease) seam.ease = Number(a.ease); p.seams.push(seam); return { seam: seam.id };
 });
 export const removeSeam = operation('Remove seam', (p, a) => { M.seamOf(p, a.seam); p.seams = p.seams.filter((s) => s.id !== a.seam); for (const s of [...p.seams, ...p.finishes]) if (s.after) s.after = s.after.filter((x) => x !== a.seam); });
+/* Which end of side b meets the start of side a, turned round. */
+export const swapEnds = operation('Swap ends', (p, a) => { const s = M.seamOf(p, a.seam); if (s.b === 'mirror') fail('A seam to the mirror image has no other end.'); s.b = s.b.slice().reverse().map((r) => ({ ...r, edges: r.edges.slice().reverse(), start: M.runEnd(M.runSteps(p, r)) })); });
+/* { seam, ratio }: side b is gathered into side a, ratio times as long (1 takes the gathers out). The ratio stays with the seam,
+   so the length side b should have follows side a. */
+export const gatherSeam = operation('Gather', (p, a) => { const s = M.seamOf(p, a.seam), k = Number(a.ratio); if (s.b === 'mirror') fail('A seam to its own mirror image cannot be gathered.'); if (!(k >= 1 && k <= 6)) fail('The gather ratio is how many times longer side b is: 1 to 6.'); if (k === 1) delete s.gather; else { s.gather = k; delete s.ease; } });
+/* { seam, at, b?, name? }: a match point on both sides. `at` is cm from the seam's start along side a. On side b it goes to `b`, or, left
+   out, to the same share of the way. It gets the next free number, one number for one place on the garment. */
+export const matchPoint = operation('Match point', (p, a, r) => {
+  const s = M.seamOf(p, a.seam), A = walkSide(p, s.a), B = s.b === 'mirror' ? null : walkSide(p, s.b), at = Number(a.at); if (!(at >= 0 && at <= A.length)) fail(`${a.at} cm is off side a, which is ${A.length.toFixed(1)} cm long.`);
+  const used = new Set(Object.values(p.pieces).flatMap((pc) => pc.edges.flatMap((e) => (e.notches || []).map((n) => n.id)))); let id = a.name; if (id == null) for (let i = 1; ; i++) if (!used.has(String(i))) { id = String(i); break; } if (used.has(id)) fail(`There is already a match point "${id}".`);
+  const put = (W, d) => { if (!(d >= 0 && d <= W.length)) fail(`${d} cm is off side b, which is ${W.length.toFixed(1)} cm long.`); const q = W.steps.find((k, i) => d <= k.from + k.length + 1e-9 || i === W.steps.length - 1), k = d - q.from; (q.edge.notches ||= []).push({ id, at: M.round(q.fwd ? k : q.length - k) }); q.edge.notches.sort((x, y) => x.at - y.at); r.touch(q.piece); };
+  put(A, at); if (B) { put(B, a.b != null ? Number(a.b) : (at / A.length) * B.length); (s.notches ||= []).push([id, id]); } return { point: id };
+});
+export const rename = operation('Rename', (p, a, r) => { if (a.piece == null) p.name = a.name; else { M.pieceOf(p, a.piece).name = a.name; r.touch(a.piece); } });
+/* The whole pattern, given: what a pasted or opened file does to a design that already has steps. */
+export const replaceAll = (pat, a) => { const p = M.parse(a.pattern), walk = walkAll(p); return { pattern: p, report: { op: 'Replace', ok: true, changed: Object.keys(p.pieces), broken: [], notes: [], walk } }; };
 export { TOLERANCE };

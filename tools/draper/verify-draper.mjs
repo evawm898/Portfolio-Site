@@ -3,7 +3,9 @@
 
      node tools/draper/verify-draper.mjs                    part one (Node) and part two (Chromium)
      node tools/draper/verify-draper.mjs --no-browser       part one only, about two seconds
+     node tools/draper/verify-draper.mjs --only=hands       one part of part two: hands, projects, page; --shots=<dir> keeps its pictures
      node tools/draper/verify-draper.mjs --negative-control every mutant below must turn a check it names red
+     node tools/draper/verify-draper.mjs --page-control     the same for faults in the page
 
    Expected values are written down here or worked out from the shape in hand (a square, a triangle, a quarter circle), never
    read from the function under test. Part one covers: F format, G plane geometry, O operations, W seam walk, C construction
@@ -16,8 +18,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
 import { wayOut, committed } from './privacy.mjs';
+import { hands } from './checks-hands.mjs';
+import { projects } from './checks-projects.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), REPO = path.resolve(HERE, '../..'), args = process.argv.slice(2);
+const flag = (n) => (args.find((a) => a.startsWith(`--${n}=`)) || '').slice(n.length + 3) || null, ONLY = flag('only'), SHOTS = flag('shots');
 const SRC = process.env.DRAPER_SRC || path.join(REPO, 'draper');      // the negative control points this at a mutated copy
 const results = [];
 const ok = (cond, name, more = '') => { results.push({ name, ok: !!cond }); if (!cond || !process.env.DRAPER_QUIET) console.log(`${cond ? 'ok  ' : 'FAIL'} ${name}${more !== '' && !cond ? `  [${more}]` : ''}`); return !!cond; };
@@ -147,6 +152,38 @@ async function partOne() {
   { const doc = fs.readFileSync(path.join(REPO, 'docs/draper-format.md'), 'utf8'), all = [...doc.matchAll(/```json\n([\s\S]*?)\n```/g)].map((m) => m[1]);
     ok(all.length === 2 && all.every((t) => M.validate(M.parse(t)).warnings.length === 0), 'D1 both patterns in the format document open without a warning'); ok(all[1] + '\n' === fs.readFileSync(path.join(REPO, 'draper/examples/bodice.json'), 'utf8'), 'D2 the worked example is the bodice file, word for word'); }
 
+  /* ---- D: deleting and pulling with the pencil */
+  { const b = bodice(), w = lengths(b), r = O.deletePoint(b, { piece: 'front', point: 'bust_point' }), f = r.pattern.pieces.front; const mouth = M.dartInfo(b.pieces.front, b.pieces.front.darts[0]).width;
+    ok(!f.darts && !f.points.bust_point && r.report.darts.join() === 'waist_dart' && near(M.pieceArea(f), M.pieceArea(b.pieces.front)), 'D10 deleting a dart point closes the dart and changes nothing else of the outline'); const waist = r.pattern.finishes.concat(r.pattern.seams).find((q) => q.id === 'waist'), L = W.walkSide(r.pattern, (waist.runs || waist.a).filter((q) => q.piece === 'front')).length, L0 = W.walkSide(b, (b.finishes.find((q) => q.id === 'waist') || b.seams.find((q) => q.id === 'waist')).runs.filter((q) => q.piece === 'front')).length; ok(near(L - L0, mouth, 1e-9), 'D11 the waist takes the dart\'s width back', `${L} ${L0} ${mouth}`); ok(r.report.ok && JSON.stringify(lengths(r.pattern)) === JSON.stringify(w), 'D12 and the seams still walk');
+    ok(JSON.stringify(O.deletePoint(b, { piece: 'front', point: 'dart_side' }).pattern) === JSON.stringify(r.pattern), 'D13 a corner of its mouth does the same'); }
+  { const b = bodice(), arm = b.pieces.front.edges.find((e) => e.id === 'armhole'), L = M.edgeLength(b.pieces.front, arm), cut = O.splitPiece(bodice(), { piece: 'front', from: { edge: 'armhole', at: L * 0.4 }, to: { edge: 'centre_front', at: 12 } }).pattern; ok(!!cut, 'D14 (a cut to work from)');
+    const p = bodice(), pc = p.pieces.front, [x, y] = G.chainSplit(M.edgeChain(pc, arm), L * 0.4), i = pc.edges.findIndex((e) => e.id === 'armhole'); pc.points.new = G.chainEnd(x); const e1 = { id: 'armhole', from: arm.from, to: 'new' }, e2 = { id: 'lower', from: 'new', to: arm.to }; M.setCurve(e1, x); M.setCurve(e2, y); pc.edges.splice(i, 1, e1, e2); for (const q of [...p.seams, ...p.finishes]) for (const k of ['a', 'b', 'runs']) if (Array.isArray(q[k])) for (const u of q[k]) if (u.piece === 'front' && u.edges.includes('armhole')) u.edges = u.edges.flatMap((z) => (z === 'armhole' ? (M.edgeOf(pc, 'armhole').from === u.start ? ['armhole', 'lower'] : ['lower', 'armhole']) : [z]));
+    const d = O.deletePoint(p, { piece: 'front', point: 'new' }), g = d.pattern.pieces.front.edges.find((e) => e.id === 'armhole'); ok(d.report.ok && g.curve.length === 2 && g.curve.every((q, k) => nearP(q, arm.curve[k], 1e-6)) && near(M.edgeLength(d.pattern.pieces.front, g), L, 1e-6), 'D15 deleting a corner in a smooth curve gives back the curve that was there before it was cut', JSON.stringify([g.curve, arm.curve])); }
+  { const p = two(), d = O.deletePoint(p, { piece: 'p', point: 'ne' }), sq = d.pattern.pieces.p; ok(sq.edges.length === 3 && nearP(sq.points.se, [10, 10]) && sq.edges[0].to === 'se' && near(M.pieceArea(sq), 50) && d.report.broken.some((b) => b.seam === 'side' && /"right"/.test(b.what)), 'D16 a square less a corner is a triangle, and the seam that used it is named', JSON.stringify(d.report.broken)); ok(throws(() => O.deletePoint(d.pattern, { piece: 'p', point: 'se' }), /only three corners/), 'D17 a triangle keeps its corners'); }
+  ok(throws(() => O.deletePoint(bodice(), { piece: 'front', point: 'cf_neck' }), /end of the fold/), 'D18 the end of a fold is not deleted');
+  ok(throws(() => O.openDart(bodice(), { piece: 'front', at: { edge: 'centre_front', at: 12 }, apex: [8, 27], width: 2 }), /from the fold/), 'D24 no dart opens from the fold');
+  { const p = pat({ p: square() }), a = O.pullHandle(p, { piece: 'p', edge: 'top', end: 'from', to: [3, -4] }).pattern, e = a.pieces.p.edges[0]; ok(nearP(e.curve[0], [3, -4]) && nearP(e.curve[1], [10, 0]) && !p.pieces.p.edges[0].curve, 'D19 a handle pulled from a straight edge bends it at that end only');
+    const b = O.pullHandle(a, { piece: 'p', edge: 'top', end: 'to', to: [7, -4] }).pattern; ok(nearP(b.pieces.p.edges[0].curve[0], [3, -4]) && nearP(b.pieces.p.edges[0].curve[1], [7, -4]), 'D20 a second one, at the other end, leaves the first'); const c1 = O.deleteHandle(b, { piece: 'p', edge: 'top', i: 0 }).pattern, c2 = O.deleteHandle(c1, { piece: 'p', edge: 'top', i: 1 }).pattern; ok(nearP(c1.pieces.p.edges[0].curve[0], [0, 0]) && !c2.pieces.p.edges[0].curve, 'D21 with both handles deleted the edge is straight'); ok(throws(() => O.pullHandle(bodice(), { piece: 'front', edge: 'centre_front', end: 'from', to: [5, 5] }), /fold/) && throws(() => O.pullHandle(bodice(), { piece: 'front', edge: 'waist_mouth', end: 'from', to: [5, 5] }), /mouth/), 'D22 a fold and a dart mouth take no handle'); }
+  { const p = pat({ p: square() }); M.setCurve(p.pieces.p.edges[0], G.chainSplit([[[0, 0], [3, -4], [7, -4], [10, 0]]], 4).flat()); const q = O.deleteHandle(p, { piece: 'p', edge: 'top', i: 2 }).pattern.pieces.p.edges[0]; ok(p.pieces.p.edges[0].curve.length === 5 && q.curve.length === 2 && nearP(q.curve[0], [3, -4], 1e-6) && nearP(q.curve[1], [7, -4], 1e-6), 'D23 deleting a joint inside a curve gives back the one curve', JSON.stringify(q.curve)); }
+
+  /* ---- T: steps and their text form */
+  { const T = await load('steps.js'), P2 = await load('project.js'), all = [{ op: 'move-point', piece: 'a b', point: 'x', to: [1.25, -3] }, { op: 'move-point', piece: 'p', point: 'x', to: [0.1 + 0.2, 1e-7] }, { op: 'add-point', piece: 'p', at: { edge: 'e', at: 2 }, name: 'n' }, { op: 'delete-point', piece: 'p', point: '#1' }, { op: 'curve', piece: 'p', edge: 'деталь' }, { op: 'pull-handle', piece: 'p', edge: 'e', end: 'from', to: [1, 2] }, { op: 'move-handle', piece: 'p', edge: 'e', i: 4, to: [1, 2] }, { op: 'delete-handle', piece: 'p', edge: 'e', i: 0 }, { op: 'slash-spread', piece: 'p', from: { edge: 'e', at: 3.5 }, to: { point: 'c "d"' }, amount: -2, hold: 'cf' }, { op: 'slash-spread', piece: 'p', line: [[-1, 5], [9, 5]], amount: 1 }, { op: 'pivot', piece: 'p', open: { edge: 'e@1', at: 3 }, hinge: { xy: [1, 2] }, angle: 12, as: 'dart', apex: [3, 4] }, { op: 'pivot', piece: 'p', open: { edge: 'e', at: 3 }, hinge: { edge: 'f' }, opening: 2, as: 'dart', apex: 'bust' }, { op: 'move-dart', piece: 'p', dart: 'd', to: { edge: 'e', at: 3 }, fraction: 0.5, backOff: 2, as: 'open' }, { op: 'open-dart', piece: 'p', at: { edge: 'e', at: 1 }, apex: [1, 2], width: 2, name: 'n' }, { op: 'close-dart', piece: 'p', dart: 'd', into: { edge: 'e', at: 3 } }, { op: 'true-dart', piece: 'p', dart: 'd', match: 'from' }, { op: 'split', piece: 'p', from: { dart: 'd' }, to: { edge: 'e', at: 1 }, through: [[1, 2], [-3, 4.5]], names: ['yoke', 'lower back'], titles: ['A, B', 'C'], seam: 's', sa: 1 }, { op: 'merge', seam: 's', id: 'q', name: 'Q r' }, { op: 'true-seam', seam: 's', match: 'average', at: 'start' }, { op: 'allowance', piece: 'p', width: 0 }, { op: 'pair', a: { piece: 'p', edge: 'e/f' }, b: { piece: 'q', edge: 'g' }, ease: 0.4, swap: true }, { op: 'pair', a: { piece: 'p', edge: 'e' }, b: 'mirror', id: 'cb' }, { op: 'unpair', seam: 's' }, { op: 'swap-ends', seam: 's' }, { op: 'gather', seam: 's', ratio: 1.8 }, { op: 'match-point', seam: 's', at: 4, b: 5, name: '7' }, { op: 'rename', piece: 'p', name: 'Front = left' }];
+    const odd = all.filter((q) => JSON.stringify(T.parse(T.format(q))) !== JSON.stringify([q])).map((q) => `${T.format(q)} -> ${JSON.stringify(T.parse(T.format(q)))}`); ok(!odd.length, 'T1 every step, written as text and read again, is the same step', odd.join(' ; ')); ok(Object.keys(T.OPS).filter((k) => k !== 'replace').every((k) => all.some((q) => q.op === k)), 'T2 (and that was every operation there is)', Object.keys(T.OPS).filter((k) => !all.some((q) => q.op === k)).join());
+    ok(T.parse('```\n1. unpair seam=a  # why\n\n- unpair seam="b # c"\n```').map((q) => q.seam).join('|') === 'a|b # c', 'T3 numbers, dashes, comments, empty lines and a fence are passed over'); for (const [t, re] of [['spin seam=a', /Line 1: There is no operation "spin"/], ['unpair seam=a\nunpair', /Line 2: "unpair" needs seam/], ['unpair seam=a colour=red', /does not take "colour"/], ['slash-spread piece=p from=e@x to=f amount=2', /from needs a number/], ['unpair the side seam', /cannot be read/], ['true-seam seam=a match=c', /match is one of: a, b, average/]]) ok(throws(() => T.parse(t), re), `T4 refused: ${t.replace(/\n/g, ' / ')}`);
+    { const g = O.gatherSeam(two(), { seam: 'side', ratio: 1.5 }), w = W.walkAll(g.pattern).find((q) => q.id === 'side'); ok(near(w.ease, 5) && near(w.mismatch, -5) && !w.ok && g.report.broken.length > 0, 'T5 a gather ratio of 1.5 on a 10 cm side asks for 15 cm on the other', JSON.stringify(w)); const f = O.trueSeam(g.pattern, { seam: 'side', match: 'a', blend: false }); ok(near(W.walkAll(f.pattern).find((q) => q.id === 'side').lengthB, 15, 1e-6), 'T6 and truing the seam gives it that'); const l = O.trueSeam(f.pattern, { seam: 'side', match: 'b', blend: false }); ok(near(W.walkAll(l.pattern).find((q) => q.id === 'side').lengthA, 10, 1e-6), 'T7 from either side'); ok(/Gather Partner from 15\.0 cm to 10\.0 cm, 1\.5 to 1/.test(C.orderText(f.pattern)), 'T8 and the sewing order says so', C.orderText(f.pattern)); }
+    { const m = O.matchPoint(O.matchPoint(bodice(), { seam: 'shoulder', at: 6.3 }).pattern, { seam: 'side', at: 4 }).pattern, w = W.walkAll(m), s = w.find((q) => q.id === 'shoulder').notches.find((n) => n.a === '1'), t = w.find((q) => q.id === 'side').notches.find((n) => n.a === '2'); ok(s && near(s.posA, 6.3, 1e-4) && near(s.posB, 6.5, 0.01) && t && near(t.posA, 4, 1e-4) && w.every((q) => q.ok), 'T9 match points are numbered on, and fall at the same share of both sides', JSON.stringify([s, t])); }
+    { const m = O.matchPoint(bodice(), { seam: 'side', at: 4 }).pattern, d = P.pieceDrawing(m, 'front').texts.filter((t) => t.text === '1'), n = M.edgeOf(m.pieces.front, 'side').notches.find((q) => q.id === '1'), at = G.chainAt(M.edgeChain(m.pieces.front, M.edgeOf(m.pieces.front, 'side')), n.at).point; ok(d.length === 1 && G.dist(d[0].at, at) < 0.7 && !P.pieceDrawing(bodice(), 'front').texts.some((t) => /^fa1|fs1$/.test(t.text)), 'T10 a match point is printed with its number beside it, other notches as before'); }
+    /* ---- R: projects */
+    { const pr = P2.newProject(P2.newBlock(bodice())); pr.steps = T.parse('move-dart piece=front dart=waist_dart to=side@5\nallowance piece=back edge=side width=2'); const file = P2.write(pr), back = P2.read(file); ok(JSON.stringify(back.project) === JSON.stringify(pr) && P2.write(back.project) === file, 'R1 a project written and read is the same project'); for (const [n, f, re] of [['a later version', (q) => { q.version = 2; }, /version 2/], ['an unknown operation', (q) => { q.steps[0].op = 'spin'; }, /no operation "spin"/], ['a block that is not a pattern', (q) => { q.block.pattern.units = 'inch'; }, /units/], ['a wrong fabric card', (q) => { q.cards = [{ role: 'main', card: { name: 'x' } }]; }, /Fabric card 1/], ['a picture without its data', (q) => { q.references = [{ id: 'r-1', name: 'a', text: '', image: { type: 'image/png', w: 1, h: 1 } }]; }, /missing from the file/], ['a picture of another kind', (q) => { q.references = [{ id: 'r-1', name: 'a', text: '', image: { type: 'image/svg+xml', w: 1, h: 1, data: '' } }]; }, /not one this page reads/]]) { const q = JSON.parse(file); f(q); ok(throws(() => P2.read(JSON.stringify(q)), re), `R2 refused: ${n}`); }
+      const many = new Uint8Array(100001).map((_, i) => (i * 7) % 256); ok(P2.fromBase64(P2.toBase64(many)).every((v, i) => v === many[i]), 'R3 a picture\'s bytes survive the file'); }
+  }
+
+  /* ---- N: the operations page and the demos */
+  { const T = await load('steps.js'), P2 = await load('project.js'), doc = fs.readFileSync(path.join(REPO, 'docs/draper-ops.md'), 'utf8'), [now, later] = doc.split('## Operations still to be made'), named = [...now.matchAll(/^\| `([a-z-]+)` \|([^|]*)\|/gm)], block = /```steps\n([\s\S]*?)```/.exec(doc)[1];
+    ok(named.map((m) => m[1]).sort().join() === Object.keys(T.OPS).sort().join(), 'N1 docs/draper-ops.md lists the operations there are, no more and no fewer'); const off = named.filter(([, op, v]) => { const said = new Set([...v.matchAll(/`([^`]*)`/g)].flatMap((k) => k[1].replace(/[[\]]/g, ' ').trim().split(/\s+/))), have = Object.keys(T.OPS[op].args).filter((k) => op !== 'replace'); return have.some((k) => !said.has(k)) || [...said].some((k) => k && !have.includes(k)); }).map((m) => m[1]); ok(!off.length, 'N2 and the values each one takes', off.join()); const plan = [...later.split('## Example')[0].matchAll(/^\| `([a-z-]+)/gm)].map((m) => m[1]); ok(plan.length > 5 && !plan.some((k) => T.OPS[k]), 'N3 nothing listed as still to be made exists already', plan.join());
+    const dir = path.join(REPO, 'tools/draper/demos'), read = (f) => fs.readFileSync(path.join(dir, f), 'utf8'), A = P2.read(read('demo-a-peplum-blouse.json')).project, B = P2.read(read('demo-b-boat-neck-top.json')).project, r = T.replay(B.block.pattern, T.parse(block)), w = W.walkAll(r.pattern); ok(r.log.length > 20 && r.log.every((l) => l.ok), 'N4 the example for Demo B runs on the demo\'s block, every step', r.log.filter((l) => !l.ok).map((l) => `${T.format(l.step)}: ${l.error}`).join('; ')); const q = w.find((k) => k.id === 'side'); ok(w.every((k) => k.ok) && near(q.lengthB, 50.8, 0.05) && near(q.lengthA, 37.6, 0.05) && q.notches.length === 2, 'N5 and ends with seams that walk, the front gathered as the page says', JSON.stringify(q)); const f = r.pattern.pieces.front, ring = 2 * (M.edgeLength(f, M.edgeOf(f, 'neck')) + M.edgeLength(r.pattern.pieces.back, M.edgeOf(r.pattern.pieces.back, 'neck'))); ok(near(ring, 43.4, 0.1) && M.foldEdges(f).join() === 'centre_front' && M.validate(r.pattern).warnings.length === 0, 'N6 a neck of 43.4 cm, a fold in one straight line, nothing to warn about', String(ring));
+    const m = JSON.parse(read('measurements.json')), five = JSON.parse(read('demo-cards.json')).cards; ok(five.length === 5 && five.every((c) => /invented/.test(c.source)) && [A, B].every((k) => /PLACEHOLDER/.test(k.source) && /PLACEHOLDER/.test(k.notes) && /PLACEHOLDER/.test(k.block.pattern.notes) && k.references.length >= 3 && k.references.every((x) => x.text.length > 80 && !x.image)) && /PLACEHOLDER/.test(m.source) && m.units === 'cm', 'N7 both demos have written references and say that their measurements are placeholders'); const c = (n) => five.find((k) => n.test(k.name)), jersey = c(/viscose/i).stretch.weft_pct, test = c(/test/i).stretch.weft_pct; ok(c(/lace/i).stretch.weft_pct <= 5 && test >= 22.2 && Math.abs(test - jersey) <= 0.2 * jersey, 'N8 the lace hardly stretches, and the test jersey stretches within a fifth of what it stands in for'); }
+
   /* ---- C: construction order */
   const at = (p) => C.sewingOrder(p).steps.map((s) => s.id), first = (o, a, b) => o.indexOf(a) >= 0 && o.indexOf(b) >= 0 && o.indexOf(a) < o.indexOf(b);
   { const o = at(bodice()); ok(o.length === 8 && first(o, 'dart:front:waist_dart', 'waist') && first(o, 'dart:back:waist_dart', 'waist') && first(o, 'shoulder', 'neckline') && first(o, 'side', 'armhole') && first(o, 'side', 'waist'), 'C1 darts before the waist, shoulders before the neckline, side seams before armhole and waist', o.join());
@@ -225,9 +262,9 @@ async function partOne() {
 async function partTwo() {
   const require = createRequire(import.meta.url); let pw; for (const p of ['playwright', 'playwright-core', '/opt/node22/lib/node_modules/playwright']) { try { pw = require(p); break; } catch { /* next */ } } if (!pw) throw new Error('playwright not found');
   const TYPE = { html: 'text/html', js: 'text/javascript', css: 'text/css', json: 'application/json', woff2: 'font/woff2', svg: 'image/svg+xml', ico: 'image/x-icon', png: 'image/png', webmanifest: 'application/manifest+json' };
-  const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p === '/draper') p = '/draper.html'; const f = path.join(REPO, p); if (!f.startsWith(REPO) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': TYPE[f.split('.').pop()] || 'application/octet-stream' }); return r.end(fs.readFileSync(f)); });
+  const srv = http.createServer((q, r) => { let p = decodeURIComponent(q.url.split('?')[0]); if (p === '/draper') p = '/draper.html'; let f = path.join(REPO, p); if (process.env.DRAPER_OVER && fs.existsSync(path.join(process.env.DRAPER_OVER, p)) && fs.statSync(path.join(process.env.DRAPER_OVER, p)).isFile()) f = path.join(process.env.DRAPER_OVER, p); else if (!f.startsWith(REPO) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': TYPE[f.split('.').pop()] || 'application/octet-stream' }); return r.end(fs.readFileSync(f)); });
   await new Promise((r) => srv.listen(0, r)); const url = `http://localhost:${srv.address().port}/draper`, br = await pw.chromium.launch(), errors = [], off = [];
-  const open = async (w, h, o = {}) => { const c = await br.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, acceptDownloads: true, ...o }), p = await c.newPage(); p.on('pageerror', (e) => errors.push(e.message)); p.on('request', (q) => { if (!q.url().startsWith(url.slice(0, -7)) && !/^(blob|data):/.test(q.url())) off.push(q.url()); }); await p.goto(url); await p.waitForSelector('html[data-ready]', { timeout: 10000 }); return { c, p, cdp: await c.newCDPSession(p) }; };
+  const open = async (w, h, o = {}) => { const c = await br.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, acceptDownloads: true, ...o }), p = await c.newPage(); p.on('pageerror', (e) => errors.push(e.message)); p.on('request', (q) => { if (q.url() !== 'https://example.com/x.png' /* J29 asks for this one, to see it refused */ && !q.url().startsWith(url.slice(0, -7)) && !/^(blob|data):/.test(q.url())) off.push(q.url()); }); await p.goto(url); await p.waitForSelector('html[data-ready]', { timeout: 10000 }); return { c, p, cdp: await c.newCDPSession(p) }; };
   const walk = (p) => p.evaluate(() => window.__draper.walk().map((w) => ({ id: w.id, ok: w.ok, a: w.lengthA }))), json = (p) => p.evaluate(() => JSON.stringify(window.__draper.pattern));
   const spot = (p, piece, point) => p.evaluate(([a, b]) => { const v = window.__draper.view, r = v.cv.getBoundingClientRect(), pl = v.place(a), q = v.pat.pieces[a].points[b], s = v.px([q[0] + pl[0], q[1] + pl[1]]); return [s[0] + r.left, s[1] + r.top]; }, [piece, point]);
   const pen = async (cdp, type, x, y) => cdp.send('Input.dispatchMouseEvent', { type, x, y, button: type === 'mouseMoved' ? 'left' : 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, pointerType: 'pen' });
@@ -235,6 +272,11 @@ async function partTwo() {
   const touch = (cdp, type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
   const camera = (p) => p.evaluate(() => { const v = window.__draper.view; return { s: v.s, o: v.o.slice(), mid: v.world([v.w / 2, v.hgt / 2]) }; });
 
+  if (!ONLY || ONLY === 'hands') await hands({ open, ok, near, shots: SHOTS });
+  if (!ONLY || ONLY === 'projects') { const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'draper-p-')); await projects({ open, ok, near, shots: SHOTS, tmp }); fs.rmSync(tmp, { recursive: true, force: true }); }
+  if (!ONLY || ONLY === 'page') await page();
+  ok(errors.length === 0, 'B23 no script errors', errors.join(' | ')); ok(off.length === 0, 'B24 nothing is asked of any other server', off.join()); await br.close(); srv.close();
+  async function page() {
   const { c, p, cdp } = await open(626, 890);
   { const w = await walk(p); ok(w.length === 3 && w.every((x) => x.ok) && /All 3 seams match/.test(await p.textContent('#walkSummary')), 'B1 the bodice loads and the page says that its three seams match'); }
   // the dart transfer, through the page's own form
@@ -258,18 +300,47 @@ async function partTwo() {
   await p.click('#tab-order'); ok(/1\. Front: sew the waist dart/.test(await p.textContent('#orderText')), 'B14 the sewing order is on the page');
   await p.click('#tab-print'); await p.evaluate(() => { navigator.canShare = undefined; }); { const [d] = await Promise.all([p.waitForEvent('download'), p.click('#makePdf')]), b = fs.readFileSync(await d.path()).toString('latin1'), m = /([\d.]+) ([\d.]+) re S % test square/.exec(b); ok(d.suggestedFilename() === 'basic-bodice-a4.pdf' && m && near(Number(m[1]), 141.732, 0.001) && near(Number(m[2]), 141.732, 0.001), 'B15 the PDF comes down with a 5 cm test square'); }
   // files and text
-  await p.click('#tab-file'); { const t = await p.evaluate(() => { const o = JSON.parse(JSON.stringify(window.__draper.pattern)); o.name = 'From chat'; return JSON.stringify(o); }); await p.fill('#paste', `\`\`\`json\n${t}\n\`\`\``); await p.click('#usePaste'); ok((await p.textContent('#title')) === 'From chat', 'B16 a pattern pasted from a chat, fence and all, is read'); await p.click('#undo'); ok((await p.textContent('#title')) === 'Basic bodice', 'B17 … and can be undone'); await p.fill('#paste', '{ "format": "draper" }'); await p.click('#usePaste'); ok(/^!/.test(await p.textContent('#status')) && (await p.textContent('#title')) === 'Basic bodice', 'B18 a bad one is refused and the pattern stays'); }
+  await p.click('#tab-file'); { const t = await p.evaluate(() => { const o = JSON.parse(JSON.stringify(window.__draper.pattern)); o.name = 'From chat'; return JSON.stringify(o); }); await p.fill('#paste', `\`\`\`json\n${t}\n\`\`\``); await p.click('#usePaste'); const named = () => p.evaluate(() => window.__draper.pattern.name); await p.waitForTimeout(100); ok((await named()) === 'From chat', 'B16 a pattern pasted from a chat, fence and all, is read'); await p.click('#undo'); ok((await named()) === 'Basic bodice', 'B17 … and can be undone'); await p.fill('#paste', '{ "format": "draper" }'); await p.click('#usePaste'); await p.waitForTimeout(100); ok(/^!/.test(await p.textContent('#status')) && (await named()) === 'Basic bodice', 'B18 a bad one is refused and the pattern stays'); }
   // B18 left a message of its own in #fileSay, so wait for this file's, not for any
   { await p.setInputFiles('#open', path.join(HERE, 'fixtures/skirt.sm2d')); await p.waitForFunction(() => /needs measurements/.test(document.getElementById('fileSay')?.textContent), null, { timeout: 5000 }).catch(() => {}); const s = await p.textContent('#fileSay'); await p.setInputFiles('#open', path.join(HERE, 'fixtures/skirt.smis')); await p.waitForFunction(() => window.__draper.pattern.pieces.skirt_front, null, { timeout: 5000 }); ok(/needs measurements/.test(s), 'B19 a Seamly2D file without its measurements asks for them, and opens when they come'); }
-  { const was = await json(p); await p.reload(); await p.waitForSelector('html[data-ready]'); ok((await json(p)) === was, 'B20 a reload brings the same pattern back'); }
+  { await p.evaluate(() => window.__draper.idle()); const was = await json(p); await p.reload(); await p.waitForSelector('html[data-ready]'); ok((await json(p)) === was, 'B20 a reload brings the same pattern back'); }
   { await p.evaluate(() => { const o = JSON.parse(JSON.stringify(window.__draper.pattern)); o.name = '<img src=x onerror=window.__hit=1>'; window.__draper.open([{ name: 'x', text: JSON.stringify(o) }]); }); await p.waitForTimeout(100); ok(!(await p.evaluate(() => window.__hit)) && (await p.textContent('#title')).startsWith('<img'), 'B21 a name in a file is words, never markup'); }
   await c.close();
   // every operation, on its own defaults, in the page
   { const { c: c2, p: q } = await open(890, 626); await q.click('#tab-change'); const ops = await q.$$eval('#op option', (o) => o.map((x) => x.value)), bad = []; for (const o of ops) { await q.selectOption('#op', o); const t = await q.textContent('#trial'); if (!t || (/^! /.test(t) && !/^! Seams/.test(t))) bad.push(`${o}: ${t}`); } ok(ops.length === 11 && !bad.length, 'B22 every operation has a form whose first suggestion works', bad.join(' | ')); await c2.close(); }
-  ok(errors.length === 0, 'B23 no script errors', errors.join(' | ')); ok(off.length === 0, 'B24 nothing is asked of any other server', off.join()); await br.close(); srv.close();
+  }
 }
 
 /* ------------------------------------------------------------ the negative control */
+/* Faults in the page, each caught by driving the page itself: [file, from, to, checks, part]. */
+const PAGE_MUTANTS = [
+  ['draper/view.js', "export const HOLD_MS = 350", "export const HOLD_MS = 150", ['H7.folded'], 'hands'],
+  ['draper/view.js', "const TRIPLE_MS = 380", "const TRIPLE_MS = 3800", ['H5.folded'], 'hands'],
+  ['draper/view.js', "if (e.pointerType === 'mouse' && (this.penId !== null || e.button > 1)) return; this.letGo();", "if (this.penId !== null || e.button > 1) return;", ['H14.folded'], 'hands'],
+  ['draper/view.js', "const slid = now - q.t0 < FLICK_MS && q.far <= FLICK_PX;", "const slid = false;", ['H17.folded'], 'hands'],
+  ['draper/view.js', "if (!this.penMouse) return;", "", ['H13.folded'], 'hands'],
+  ['draper/view.js', "'touchstart', 'touchmove', ", "'touchstart', ", ['H18.folded'], 'hands'],
+  ['draper/view.js', "pen = e.pointerType !== 'touch', now = performance.now();\n    if (!pen", "pen = true, now = performance.now();\n    if (!pen", ['H6.folded', 'H12.folded'], 'hands'],
+  ['draper/view.js', "if (this.hold && this.hold.ready) d.pull = true;", "", ['H8.folded'], 'hands'],
+  ['draper.js', "(G.dot(b.dir, v) > G.dot(a.dir, v) ? b : a)", "(G.dot(b.dir, v) < G.dot(a.dir, v) ? b : a)", ['H8.folded'], 'hands'],
+  ['draper/store.js', "for (const [id, bytes] of images) t.objectStore('images').put(", "for (const [id, bytes] of []) t.objectStore('images').put(", ['J8'], 'projects'],
+  ['draper/project.js', "return { ...r, image: { ...r.image, data: toBase64(b) } };", "return { ...r, image: { ...r.image, data: toBase64(b.slice(0, 200)) } };", ['J14'], 'projects'],
+  ['draper.js', "P.line(S.pr).push(step); S.log.push(", "S.log.push(", ['J4'], 'projects'],
+  ['draper.js', "p.block.id === mine.id && p.block.version < mine.version", "p.block.id === mine.id && p.block.version > mine.version", ['J24', 'J25'], 'projects'],
+  ['draper/project.js', "export const line = (pr) => (pr.draft ? pr.draft.steps : pr.steps);", "export const line = (pr) => pr.steps;", ['J20'], 'projects'],
+  ['draper.js', "S.incoming = got; S.tab = 'project'; return page.top();", "await keep(got.project, got.images); return open(got.project, got.images);", ['CRASH'], 'projects'],
+  ['draper.html', "connect-src 'none'; ", "", ['J29'], 'projects'],
+];
+async function pageControl() {
+  for (const [f, from] of PAGE_MUTANTS) { const n = fs.readFileSync(path.join(REPO, f), 'utf8').split(from).length - 1; if (n !== 1) { console.log(`FAIL anchor in ${f} matches ${n} times: ${from.slice(0, 70)}`); process.exitCode = 1; return; } }
+  let caught = 0, next = 0; const one = async ([f, from, to, names, part]) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'draper-')), at = path.join(dir, f); fs.mkdirSync(path.dirname(at), { recursive: true }); fs.writeFileSync(at, fs.readFileSync(path.join(REPO, f), 'utf8').replace(from, () => to));
+    let said = ''; await new Promise((r) => { const k = spawn(process.execPath, ['--no-warnings', fileURLToPath(import.meta.url), `--only=${part}`], { env: { ...process.env, DRAPER_OVER: dir, DRAPER_QUIET: '1' }, timeout: 150000 }); k.stdout.on('data', (d) => { said += d; }); k.stderr.on('data', (d) => { said += d; }); k.on('close', r); }); fs.rmSync(dir, { recursive: true, force: true });
+    const red = [...said.matchAll(/^FAIL (\S+)/gm)].map((m) => m[1]), good = names.every((n) => red.includes(n)); if (good) caught++; console.log(`${good ? 'caught' : 'MISSED'} ${f}: ${from.slice(0, 60).replace(/\n/g, ' ')}  -> ${red.join(' ') || 'nothing red'}${good ? '' : `  (wanted ${names.join()})`}`);
+  };
+  await Promise.all(Array.from({ length: Math.min(3, os.cpus().length) }, async () => { while (next < PAGE_MUTANTS.length) await one(PAGE_MUTANTS[next++]); }));
+  console.log(`${caught} of ${PAGE_MUTANTS.length} page mutants caught`); if (caught !== PAGE_MUTANTS.length) process.exitCode = 1;
+}
 const MUTANTS = [
   ['ops.js', "ang = info.angle * fr * (isA ? 1 : -1)", "ang = info.angle * fr * (isA ? 0.9 : -0.9)", ['O12.0', 'O15']],
   ['ops.js', 'if (fa !== fb) return fa ? B : A;', 'if (fa !== fb) return fa ? A : B;', ['O13.0']],
@@ -281,6 +352,9 @@ const MUTANTS = [
   ['ops.js', 'M.edgeLength(piece, e) - want; if', 'M.edgeLength(piece, e) - L; if', ['O35']],
   ['ops.js', '), -o));   // outward', '), o));   // outward', ['O38', 'O39']],
   ['ops.js', 'const r = over(q, f.apex, leg); if', 'const r = over(q, f.apex, mid); if', ['O43']],
+  ['ops.js', 'if (addToRuns(p, pid, x.id, d.edge, y.id)) r.note(', 'if (0) r.note(', ['CRASH']],
+  ['ops.js', '[A[0], G.lerp(A[0], A[1], 1 / t),', '[A[0], G.lerp(A[0], A[1], 1),', ['D15', 'D23']],
+  ['ops.js', "e.curve[end === 'to' ? e.curve.length - 1 : 0] = q.slice();", 'e.curve[0] = q.slice();', ['D20']],
   ['walk.js', 'export const TOLERANCE = 0.3;', 'export const TOLERANCE = 0.5;', ['W1']],
   ['walk.js', 'pos + (fwd ? n.at : L - n.at)', 'pos + n.at', ['W3']],
   ['walk.js', 'b.length - a.length - out.ease', 'b.length - a.length', ['W2']],
@@ -303,6 +377,12 @@ const MUTANTS = [
   ['../draper.js', "const file = new File([data], name, { type }),", "new Image().src = `/x.png?${name}`; const file = new File([data], name, { type }),", ['V2']],
   ['../draper.html', "connect-src 'none'; ", '', ['V6']],
   ['../draper.html', '<div class="dp-app" id="app">', '<form action="/save"><div class="dp-app" id="app">', ['V7']],
+  ['steps.js', "PLAIN = /^[^\\s\"=@:,/#]+$/", "PLAIN = /^[^\\s\"=:,/#]+$/", ['CRASH']],
+  ['steps.js', "backOff: may('num')", "backof: may('num')", ['T1']],
+  ['steps.js', "if (end !== m[2].length) fail(", "if (0) fail(", ['T4']],
+  ['walk.js', "if (out.gather !== 1) out.ease =", "if (0) out.ease =", ['T5']],
+  ['ops.js', "(at / A.length) * B.length", "at", ['T9']],
+  ['project.js', "const bad = validate(pr); if (bad.length)", "const bad = validate(pr); if (0)", ['R2']],
   ['formula.js', "return op('^') ? a ** sign() : a;", "return op('^') ? a * sign() : a;", ['S13']],
 ];
 async function negativeControl() {
@@ -320,8 +400,9 @@ async function negativeControl() {
 }
 
 if (args.includes('--negative-control')) await negativeControl();
+else if (args.includes('--page-control')) await pageControl();
 else {
-  try { await partOne(); if (!args.includes('--no-browser')) await partTwo(); } catch (e) { console.log(`FAIL CRASH ${e.stack}`); results.push({ name: 'CRASH', ok: false }); }
+  try { if (!ONLY) await partOne(); if (!args.includes('--no-browser')) await partTwo(); } catch (e) { console.log(`FAIL CRASH ${e.stack}`); results.push({ name: 'CRASH', ok: false }); }
   const bad = results.filter((r) => !r.ok); console.log(`\n${results.length - bad.length} passed, ${bad.length} failed`); if (bad.length) { console.log(bad.map((b) => `  ${b.name}`).join('\n')); }
   process.exitCode = bad.length ? 1 : 0; if (!args.includes('--no-browser')) setTimeout(() => process.exit(process.exitCode), 200);
 }

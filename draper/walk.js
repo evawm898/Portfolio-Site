@@ -23,12 +23,14 @@ export function walkSide(pat, runs) {
 
 /* { id, lengthA, lengthB, ease, mismatch, lengthOk, notches: [{ a, b, posA, posB, off, ok }], problems, ok }
    ease is how much longer side b is meant to be. mismatch = lengthB - lengthA - ease.
+   With seam.gather, side b is meant to be that many times as long as side a, and the ease is the difference.
    A notch may drift by up to the ease between the two ends; `off` is what is left after that. */
 export function walkSeam(pat, seam) {
-  const out = { id: seam.id, name: seam.name, ease: seam.ease || 0, lengthA: null, lengthB: null, mismatch: null, lengthOk: false, notches: [], problems: [], ok: false };
+  const out = { id: seam.id, name: seam.name, ease: seam.ease || 0, gather: seam.gather || 1, lengthA: null, lengthB: null, mismatch: null, lengthOk: false, notches: [], problems: [], ok: false };
   try {
     const a = walkSide(pat, seam.a), b = seam.b === 'mirror' ? a : walkSide(pat, seam.b);
     out.lengthA = a.length; out.lengthB = b.length;
+    if (out.gather !== 1) out.ease = a.length * (out.gather - 1);
     out.mismatch = seam.b === 'mirror' ? 0 : b.length - a.length - out.ease;
     out.lengthOk = !over(out.mismatch);
     if (!out.lengthOk) out.problems.push(`Side b is ${Math.abs(out.mismatch * 10).toFixed(1)} mm ${out.mismatch > 0 ? 'too long' : 'too short'}.`);

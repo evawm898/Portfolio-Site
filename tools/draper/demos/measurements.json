@@ -1,0 +1,25 @@
+{
+  "format": "draper-measurements",
+  "version": 1,
+  "units": "cm",
+  "source": "PLACEHOLDER: round numbers for testing. Not anyone's body. Replace every one before cutting cloth.",
+  "values": {
+    "height": 170,
+    "bust": 88,
+    "underbust": 75,
+    "waist": 70,
+    "hip": 94,
+    "back_length": 42,
+    "front_length": 44,
+    "shoulder": 12.6,
+    "neck": 35,
+    "armhole_depth": 21,
+    "bust_height": 27,
+    "bust_span": 18.4,
+    "arm_length": 60,
+    "upper_arm": 28,
+    "wrist": 15.5,
+    "head": 56,
+    "waist_to_hip": 20
+  }
+}

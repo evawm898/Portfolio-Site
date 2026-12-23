@@ -99,7 +99,7 @@ export function stepText(pat, step) {
     const sa = saText(pat, [...s.a, ...s.b]), sA = saText(pat, s.a), sB = saText(pat, s.b);
     if (sa) out.push(`Seam allowance ${sa}.`); else if (sA && sB) out.push(`Seam allowance ${sA} on ${A}, ${sB} on ${B}.`);
     if (w.notches.length) out.push(`Match ${w.notches.length === 1 ? 'the notch' : `the ${w.notches.length} notches`}.`);
-    if (Math.abs(w.ease) >= 0.05) out.push(`Ease in ${cm(Math.abs(w.ease))} on ${w.ease > 0 ? B : A}.`);
+    if (w.gather !== 1) out.push(`Gather ${B} from ${cm(w.lengthB)} to ${cm(w.lengthA)}, ${M.round(w.gather, 2)} to 1.`); else if (Math.abs(w.ease) >= 0.05) out.push(`Ease in ${cm(Math.abs(w.ease))} on ${w.ease > 0 ? B : A}.`);
     if (!w.ok) out.push(`! This seam does not match: ${w.problems.join(' ')}`);
   }
   if (s.note) out.push(s.note);

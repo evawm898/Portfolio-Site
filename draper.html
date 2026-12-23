@@ -33,7 +33,8 @@
     </div>
   </header>
   <main class="dp-stage" id="stage">
-    <canvas id="cv" aria-label="The pattern pieces. Drag points with the pencil, pan and zoom with fingers."></canvas>
+    <canvas id="cv" aria-label="The pattern pieces. Pencil: drag a point, hold a corner to pull a curve handle out, tap three times to delete. Fingers: pan and zoom."></canvas>
+    <div class="dp-undo" id="undoBar" role="alert" hidden></div>
     <p class="dp-status" id="status" role="status"></p>
   </main>
   <section class="dp-panel" id="panel">

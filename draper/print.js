@@ -20,7 +20,7 @@ export function pieceDrawing(pat, id) {
   for (const d of pc.darts || []) { const f = M.dartInfo(pc, d); out.thin.push([f.from, f.apex, f.to]); out.thin.push([f.apex, dartCap(pc, d)]); }
   for (const e of pc.edges) {
     const ch = M.edgeChain(pc, e), sa = M.allowanceOf(pc, e);
-    for (const n of e.notches || []) { const q = G.chainAt(ch, n.at), nrm = G.mul(G.perp(q.tangent), -o); out.notches.push([q.point, G.add(q.point, G.mul(nrm, Math.max(sa, 0.4)))]); }
+    for (const n of e.notches || []) { const q = G.chainAt(ch, n.at), nrm = G.mul(G.perp(q.tangent), -o); out.notches.push([q.point, G.add(q.point, G.mul(nrm, Math.max(sa, 0.4)))]); if (M.isMatch(n)) out.texts.push({ at: G.add(G.add(q.point, G.mul(nrm, -0.45)), [0, 0.12]), size: 0.36, text: n.id, align: 'middle' }); }
   }
   const box = G.bounds(cut), c = labelSpot(pc);
   const lines = [M.pieceName(pat, id), pat.name || '', `Cut ${pc.cut || 1}${M.foldEdges(pc).length ? ' on the fold' : pc.mirror ? ' (mirrored pair)' : ''}${pc.fabric ? `, ${pc.fabric}` : ''}`];
