@@ -614,6 +614,7 @@
     }
     end(); return w;
   };
+  const SEEN = new Map();
   K.yarn2D = ({ ids }) => {
     YC ??= YARN_CSS.map(v => rgb(getComputedStyle(document.documentElement).getPropertyValue(v).trim()));
     const res = {};
@@ -625,16 +626,20 @@
         const c = getComputedStyle(e), mine = !!e.closest('[data-yarn]'), loop = e.closest('[data-loop]'); const box = e.getBoundingClientRect(); if (c.stroke === 'none' || c.display === 'none' || c.visibility === 'hidden' || !(box.width || box.height)) return; let o = 1; for (let q = e; q && q !== s; q = q.parentElement) o *= +getComputedStyle(q).opacity; if (o < 0.12) return;
         const w = parseFloat(c.strokeWidth); if (!(w >= 1.6)) return;
         const m = c.stroke.match(/[\d.]+/g); if (!m || !mine && !YC.includes(m.slice(0, 3).map(Math.round).join())) return;
-        const L = e.getTotalLength ? e.getTotalLength() : 0; if (L < 3 * w) return;
+        const T = s.getScreenCTM().inverse().multiply(e.getScreenCTM()), cl = e.closest('[clip-path]'), cr = cl && document.querySelector(cl.getAttribute('clip-path').slice(4, -1) + ' rect'), x0 = cr ? +cr.getAttribute('x') : -1e9, x1 = cr ? x0 + +cr.getAttribute('width') : 1e9;      // (what a clip path hides is not there)
+        // (a stroke measured before, and drawn the same: most of a drawing stands still from one moment to the next. The same stroke gives
+        // the same list of points, by which run2D knows that it has not moved)
+        const key = [e.tagName, w, c.fill === 'none' ? 0 : 1, x0, x1, ...[T.a, T.b, T.c, T.d, T.e, T.f].map(v => v.toFixed(4)), ...['d', 'points', 'x1', 'y1', 'x2', 'y2', 'cx', 'cy', 'r', 'rx', 'ry'].map(q => e.getAttribute(q))].join('|'), old = SEEN.get(key), tell = q => list.push({ n, tag: e.tagName, w, loop: loop && loop.dataset.loop, faint: o < 0.25 || q.L < 5 * w, x0, x1, ...q });
+        if (old !== undefined) { if (old) tell(old); return; }
+        const L = e.getTotalLength ? e.getTotalLength() : 0; if (L < 3 * w) { SEEN.set(key, null); return; }
         // points along it, a new one at every M (a path may hold several pieces of yarn)
-        const d = Math.max(0.35, w / 4), N = Math.min(2400, Math.ceil(L / d)), P = [], T = s.getScreenCTM().inverse().multiply(e.getScreenCTM()); let prev = null, cur = [];
-        const cl = e.closest('[clip-path]'), cr = cl && document.querySelector(cl.getAttribute('clip-path').slice(4, -1) + ' rect'), x0 = cr ? +cr.getAttribute('x') : -1e9, x1 = cr ? x0 + +cr.getAttribute('width') : 1e9;      // (what a clip path hides is not there)
+        const d = Math.max(0.35, w / 4), N = Math.min(2400, Math.ceil(L / d)), P = []; let prev = null, cur = [];
         for (let k = 0; k <= N; k++) { const q = e.getPointAtLength(L * k / N).matrixTransform(T); if (q.x < x0 || q.x > x1) { if (cur.length) { P.push(cur); cur = []; } prev = null; continue; } if (prev && Math.hypot(q.x - prev.x, q.y - prev.y) > 2.5 * L / N) { P.push(cur); cur = []; } cur.push([q.x, q.y]); prev = q; } P.push(cur);
         // the tightest bend, over a stretch of the stroke's own width
         let bend = 1e9, at = null; const r = w / 2, st = L / N, K1 = Math.max(1, Math.round(r / st));
         for (const c1 of P) for (let k = K1; k < c1.length - K1; k++) { const a = c1[k - K1], b = c1[k], q = c1[k + K1], u = [b[0] - a[0], b[1] - a[1]], v = [q[0] - b[0], q[1] - b[1]], th = Math.abs(Math.atan2(u[0] * v[1] - u[1] * v[0], u[0] * v[0] + u[1] * v[1])); if (th > 0.05) { const R = (Math.hypot(...u) + Math.hypot(...v)) / 2 / (2 * Math.tan(Math.min(th, 3.1) / 2)) * 1 / r; if (R < bend) { bend = R; at = b; } } }
         const turn = e.tagName === 'path' ? K.corner(e.getAttribute('d')) : null;
-        list.push({ n, tag: e.tagName, w, bend, at, turn, L, P: P.flat(), loop: loop && loop.dataset.loop, faint: o < 0.25 || L < 5 * w, x0, x1 });
+        const now = { bend, at, turn, L, P: P.flat(), disc: e.tagName === 'ellipse' && c.fill !== 'none' ? T.a * e.rx.baseVal.value : 0 }; if (now.disc) now.disc = { x: T.a * e.cx.baseVal.value + T.c * e.cy.baseVal.value + T.e, y: T.b * e.cx.baseVal.value + T.d * e.cy.baseVal.value + T.f, a: now.disc, b: T.d * e.ry.baseVal.value }; if (SEEN.size > 6000) SEEN.clear(); SEEN.set(key, now); tell(now);
       });
       res[i] = list;
     }
@@ -643,25 +648,43 @@
   K.TURN = 15;
   // a 2D animation's yarn through time: bends tighter than the stroke's own half width, corners of more than K.TURN degrees, and
   // strokes that jump
-  K.run2D = ({ player, ids, ts, hop = 6, deep = 3 }) => {
-    const p = window.__km[player]; p.userPaused = true; p.pause(); const rec = [];
+  K.run2D = async ({ player, ids, ts, hop = 6, deep = 3 }) => {
+    const mod = await import('/knitting-machines-3d.js'), p = window.__km[player]; p.userPaused = true; p.pause(); const rec = [];
     const at = t => { p.seek(t); const y = K.yarn2D({ ids }), o = { t, y }; return o; };
     // how far a drawing's yarn moved, in its own units: furthest point of either frame from the other
-    const far = (A, B, odd = [], [x0, x1] = [-1e9, 1e9]) => { let w = 0; if (!A.length || !B.length) return 0; const skip = new Set(odd); for (const [X, Y] of [[A, B], [B, A]]) for (let i = 0; i < X.length; i += 3) { if (skip.has(X[i])) continue; let b = Math.min(X[i][0] - x0, x1 - X[i][0]) ** 2; for (let j = 0; j < Y.length; j += 2) { const d = (X[i][0] - Y[j][0]) ** 2 + (X[i][1] - Y[j][1]) ** 2; if (d < b) b = d; } if (b > w) w = b; } return Math.sqrt(w); };
+    // (A, B: lists of strokes; a stroke that is in both, unchanged, has not moved. The nearest point is looked for in a grid of CELL units first:
+    // only where there is none that near are all of them gone through)
+    // (what lies under a filled ring, the disc that carries a loop's letter, cannot be seen, so it is not there: under, for either frame)
+    const CELL = 6, far = (A, B, odd = new Set(), [x0, x1] = [-1e9, 1e9], under = [[], []]) => {
+      const n = l => l.reduce((a, q) => a + q.length, 0); if (!n(A) || !n(B)) return 0; let w = 0;
+      for (const [X, Y, discs] of [[A, B, under[0]], [B, A, under[1]]]) {
+        const same = new Set(Y), G = new Map(), at = (x, y) => Math.floor(x / CELL) * 100003 + Math.floor(y / CELL); let ready = false;
+        for (const P of X) {
+          if (odd.has(P) || same.has(P)) continue; if (!ready) { for (const Q of Y) for (const q of Q) { const k = at(q[0], q[1]), l = G.get(k); if (l) l.push(q); else G.set(k, [q]); } ready = true; }
+          for (let i = 0; i < P.length; i += 3) {
+            const [x, y] = P[i]; if (discs.some(o => ((x - o.x) / o.a) ** 2 + ((y - o.y) / o.b) ** 2 < 0.98)) continue; let b = Math.min(x - x0, x1 - x) ** 2, near = 1e18; for (let u = -1; u < 2; u++) for (let v = -1; v < 2; v++) for (const q of G.get(at(x + u * CELL, y + v * CELL)) || []) { const d = (x - q[0]) ** 2 + (y - q[1]) ** 2; if (d < near) near = d; }
+            if (near > CELL * CELL && b > w) for (const Q of Y) for (const q of Q) { const d = (x - q[0]) ** 2 + (y - q[1]) ** 2; if (d < near) near = d; }
+            b = Math.min(b, near); if (b > w) w = b;
+          }
+        }
+      }
+      return Math.sqrt(w);
+    };
     // (a loop map's loops are followed one by one: a loop that is there in both moments may not have jumped. A new one
     // appears on the yarn, an old one fades as it leaves its needle; what is all but faded is gone)
     const mid = P => P.reduce((a, q) => [a[0] + q[0] / P.length, a[1] + q[1] / P.length], [0, 0]);
     const hops = (a, b) => { const o = {}; for (const i of ids) {
-      const all = [a.y[i] || [], b.y[i] || []], was = new Map(all[0].filter(l => l.loop).map(l => [l.loop, l])), now = new Set(all[1].map(l => l.loop)), odd = all[0].filter(l => l.faint || l.loop && !now.has(l.loop)).concat(all[1].filter(l => l.faint || l.loop && !was.has(l.loop))).flatMap(l => l.P); let w = far(all[0].flatMap(l => l.P), all[1].flatMap(l => l.P), odd, all.flat().map(l => [l.x0, l.x1]).find(q => q[0] > -1e9)), who = 'yarn';
+      const all = [a.y[i] || [], b.y[i] || []], was = new Map(all[0].filter(l => l.loop).map(l => [l.loop, l])), now = new Set(all[1].map(l => l.loop)), odd = new Set(all[0].filter(l => l.faint || l.loop && !now.has(l.loop)).concat(all[1].filter(l => l.faint || l.loop && !was.has(l.loop))).map(l => l.P)); let w = far(all[0].map(l => l.P), all[1].map(l => l.P), odd, all.flat().map(l => [l.x0, l.x1]).find(q => q[0] > -1e9), all.map(q => q.map(l => l.disc).filter(Boolean))), who = 'yarn';
       for (const l of all[1]) if (l.loop && was.has(l.loop) && l.P.length && was.get(l.loop).P.length) { const p = mid(l.P), q = mid(was.get(l.loop).P), d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d > w) { w = d; who = 'loop ' + l.loop; } } if (w > hop) o[i] = { v: w, who };
     } return o; };
     const keep = (f, h) => rec.push({ t: f.t, bend: Object.fromEntries(ids.map(i => [i, (f.y[i] || []).filter(l => l.bend < 1).map(l => ({ n: l.n, tag: l.tag, v: l.bend, at: l.at }))])), turn: Object.fromEntries(ids.map(i => [i, (f.y[i] || []).filter(l => l.turn && l.turn.v > K.TURN).map(l => ({ n: l.n, ...l.turn }))])), hop: h });
     // (at the finest step: is it a jump, or does it only go fast? A jump stays, however short the time; a move gets shorter)
     const top = h => Math.max(0, ...Object.values(h).map(q => q.v)), jump = (a, b, h) => { for (let i = 0; i < 9 && top(h); i++) { const m = at((a.t + b.t) / 2), l = hops(a, m), r = hops(m, b); if (top(l) >= top(r)) { b = m; h = l; } else { a = m; h = r; } } return h; };
     const step = (a, b, d) => { const h = hops(a, b); if (d > 0 && Object.keys(h).length) { const m = at((a.t + b.t) / 2); step(a, m, d - 1); step(m, b, d - 1); } else keep(b, Object.keys(h).length ? jump(a, b, h) : h); };
-    let last = at(ts[0]); keep(last, {});
+    // (the 3D views beside the drawing are not painted meanwhile)
+    mod.PROBE.view = () => false; let last = at(ts[0]); keep(last, {});
     for (let i = 1; i < ts.length; i++) { const f = at(ts[i]); step(last, f, deep); last = f; }
-    return rec;
+    mod.PROBE.view = null; return rec;
   };
 
   // ---------------------------------------------------------------------------------------------
