@@ -89,6 +89,7 @@
           run every row clause (J, S, F/N floor, C connectedness, ...) at both
           ends of the stored range on three shapes, each pair alone and both. */
 
+import { costaConcavity, MAX_CONCAVE, ROOT_HOLLOW } from './bug-wing-costa.mjs';
 import { THREE_PAIR_SHAPE } from './bug-fixtures.mjs';
 // the three-pair fixture's angles, restated (LB8's reference for them — bug-fixtures.mjs is the quantity's owner)
 const FIXTURE_SWEEPS = [-15, 15, 48];
@@ -404,11 +405,18 @@ const worldOutline = (G, p, k) => {
 };
 const segD = (q, a, b) => { const ab = [b[0] - a[0], b[1] - a[1]], L2 = ab[0] * ab[0] + ab[1] * ab[1] || 1e-18; const t = Math.max(0, Math.min(1, ((q[0] - a[0]) * ab[0] + (q[1] - a[1]) * ab[1]) / L2)); return Math.hypot(q[0] - a[0] - t * ab[0], q[1] - a[1] - t * ab[1]); };
 const polyD = (A, B) => { let m = 0; for (const q of A) { let d = Infinity; for (let i = 0; i + 1 < B.length; i++) d = Math.min(d, segD(q, B[i], B[i + 1])); m = Math.max(m, d); } return m; };
+/* The forewings whose leading edge was smoothed (tools/bug-wing-costa.mjs), and how
+   far that may move it on the default 41 mm wing. */
+export const COSTA_IDS = [2, 4, 5, 7, 9, 17, 26, 41, 44, 47, 51, 52, 53], COSTA_MAX_MM = 2.5, COSTA_SKIP = 1;
+export const COSTA_ANGLE_TOL = 0.6;   // degrees: a smoothed forewing keeps the angle it was found at, and its own axis reads a little off it now
 export function angleChecks(G) {
   const out = [], ok = (c, m) => out.push([!!c, m]);
   const lib = G.WING_LIBRARY.filter((s) => !(Array.isArray(s.pairs) && s.pairs.length > 2)), d = G.defaultParams();   // the two-pair entries (an N-pair entry's angles are LB8's)
+  // LC: no bump on any leading edge (the three whose hollow is the root itself are named by the tool)
+  { const bad = G.WING_LIBRARY.filter((s) => !ROOT_HOLLOW.includes(s.id)).map((s) => { const w = s.fore || s.pairs[0]; return [s.id, costaConcavity(w.points, w.stretch)]; }).filter(([, c]) => c > MAX_CONCAVE);
+    ok(!bad.length, `LC: no library forewing's leading edge bends the wrong way by more than ${MAX_CONCAVE} degrees between its root and its apex${bad.length ? ' — ' + bad.map(([i, c]) => `#${i} ${c.toFixed(0)}`).join(', ') : ''}`); }
   // WA1
-  const bad1 = []; let worst = 0;
+  const bad1 = [], costa = []; let worst = 0;
   for (const s of lib) {
     const ref = SNAP.find((x) => x.id === s.id);
     if (!ref) { bad1.push(`#${s.id}: no snapshot entry`); continue; }
@@ -418,22 +426,32 @@ export function angleChecks(G) {
     W.unlinked = {}; W.tail = ref.tail ? { ...ref.tail, on: true } : { ...W.tail, on: false };
     let q; try { q = G.applyWingShape(d, s); } catch (e) { bad1.push(`#${s.id}: ${e.message}`); continue; }
     for (const k of [0, 1]) {
-      const A = worldOutline(G, q, k), B = worldOutline(G, R, k), e = Math.max(polyD(A, B), polyD(B, A));
+      const A = worldOutline(G, q, k), B = worldOutline(G, R, k); let e;
+      if (k === 0 && COSTA_IDS.includes(s.id)) {
+        // LC (design doc §20.3): this forewing's leading edge had a bump taken off.
+        // From the apex on it is still the snapshot's; the leading edge moved, and
+        // by no more than COSTA_MAX_MM
+        const ap = (P) => { let a = 0; P.forEach((x, i) => { if (x[0] > P[a][0]) a = i; }); return a; }, At = A.slice(ap(A) + COSTA_SKIP), Bt = B.slice(ap(B) + COSTA_SKIP);
+        e = Math.max(polyD(At, B), polyD(Bt, A));
+        const lead = polyD(B, A); costa.push(lead);
+        if (!(lead <= COSTA_MAX_MM)) bad1.push(`#${s.id} fore: its leading edge moved ${lead.toFixed(2)} mm, over ${COSTA_MAX_MM}`);
+        if (!(lead > WA_TOL_MM)) bad1.push(`#${s.id} fore: declared smoothed and did not move`);
+      } else e = Math.max(polyD(A, B), polyD(B, A));
       worst = Math.max(worst, e);
       if (!(e <= WA_TOL_MM)) bad1.push(`#${s.id} ${k ? 'hind' : 'fore'}: ${e.toFixed(3)} mm`);
     }
   }
-  ok(!bad1.length, `WA1: at its own angle every library shape assembles as #361's library did, within ${WA_TOL_MM} mm in world mm (${lib.length} shapes, both pairs; worst ${worst.toExponential(2)} mm)${bad1.length ? ' — ' + bad1.slice(0, 5).join(' | ') : ''}`);
+  ok(!bad1.length, `WA1: at its own angle every library shape assembles as #361's library did (${costa.length} smoothed leading edges apart, moved at most ${Math.max(...costa).toFixed(2)} mm), within ${WA_TOL_MM} mm in world mm (${lib.length} shapes, both pairs; worst ${worst.toExponential(2)} mm)${bad1.length ? ' — ' + bad1.slice(0, 5).join(' | ') : ''}`);
   // WA2
   const bad2 = []; let turned = 0;
   for (const s of lib) for (const [nm, w] of [['fore', s.fore], ['hind', s.hind]]) {
     let p; try { p = G.posedWing(w); } catch (e) { bad2.push(`#${s.id} ${nm}: ${e.message}`); continue; }
     const a = G.wingAngleOf(p.points, p.stretch), c = G.wingAngleOf(w.points, w.stretch);
-    if (!(Math.abs(a - w.sweep) <= 0.05)) bad2.push(`#${s.id} ${nm}: stored ${w.sweep}, posed reads ${a.toFixed(2)}`);
+    if (!(Math.abs(a - w.sweep) <= (nm === 'fore' && COSTA_IDS.includes(s.id) ? COSTA_ANGLE_TOL : 0.05))) bad2.push(`#${s.id} ${nm}: stored ${w.sweep}, posed reads ${a.toFixed(2)}`);
     if (!(Math.abs(c) <= 1.5)) bad2.push(`#${s.id} ${nm}: the canonical outline reads ${c.toFixed(2)} deg, not ~0`);   // the turn is exact on the control points; the spline through the bridge is not a turned spline, so the measure moves by up to ~1.2 deg there
     if (Math.abs(w.sweep) > 5) turned++;
   }
-  ok(!bad2.length && turned > lib.length, `WA2: every stored angle is the posed wing's measured angle (within 0.05 deg) and the canonical outline reads ~0 (within 1.5 deg); ${turned} of ${2 * lib.length} wings sit more than 5 deg off the span${turned > lib.length ? '' : ' — the angles are (nearly) all zero: VACUOUS'}${bad2.length ? ' — ' + bad2.slice(0, 5).join(' | ') : ''}`);
+  ok(!bad2.length && turned > lib.length, `WA2: every stored angle is the posed wing's measured angle (within 0.05 deg; ${COSTA_ANGLE_TOL} on a smoothed forewing) and the canonical outline reads ~0 (within 1.5 deg); ${turned} of ${2 * lib.length} wings sit more than 5 deg off the span${turned > lib.length ? '' : ' — the angles are (nearly) all zero: VACUOUS'}${bad2.length ? ' — ' + bad2.slice(0, 5).join(' | ') : ''}`);
   // WA3 — every wing, its whole stored range: the control lands where asked
   const bad3 = []; let n3 = 0, wide = 0;
   for (const s of lib) for (const [nm, w] of [['fore', s.fore], ['hind', s.hind]]) {

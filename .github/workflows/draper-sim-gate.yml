@@ -1,0 +1,50 @@
+# /draper-sim gate — the cloth engine.
+#
+# Node only, about two minutes a pass: the solver against answers worked out
+# separately, the tuner and the stored results of the six example fabric cards,
+# self-collision, the mixed-material demo, and privacy: nothing the page's
+# scripts do may send anything anywhere. Then the negative control breaks a copy
+# of the engine 47 ways and needs the check that owns each place to go red.
+# The page has a check of its own, tools/draper/verify-sim-page.mjs. It wants a
+# browser with WebGPU and is run by hand.
+name: draper-sim-gate
+
+on:
+  pull_request:
+    paths:
+      - 'draper/sim/**'
+      - 'draper-sim.html'
+      - 'draper-sim.js'
+      - 'draper-sim.css'
+      - 'tools/draper/verify-sim.mjs'
+      - 'tools/draper/calibrate.mjs'
+      - '.github/workflows/draper-sim-gate.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'draper/sim/**'
+      - 'draper-sim.html'
+      - 'draper-sim.js'
+      - 'draper-sim.css'
+      - 'tools/draper/verify-sim.mjs'
+      - 'tools/draper/calibrate.mjs'
+      - '.github/workflows/draper-sim-gate.yml'
+  workflow_dispatch: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  draper-sim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: The engine against its bars
+        run: node tools/draper/verify-sim.mjs
+      - name: Negative control
+        run: node tools/draper/verify-sim.mjs --negative-control

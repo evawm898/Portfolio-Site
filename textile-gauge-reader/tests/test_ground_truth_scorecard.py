@@ -69,7 +69,8 @@ every other row byte-identical; see KNOWN_BEYOND_BAR for what the crop
 supports. Re-pinned 2026-12-22 for the second truth audit (#678, truths
 corrected by Eva's ruling, no analyzer change): jersey wale -5.5 -> +0.7,
 knit_06 wale -3.3 -> -2.9, knit_09 wale -2.9 -> -1.6, knit_09 course
-+7.6 -> +8.8 (the reading is unchanged; the truth and px/in moved).
++7.6 -> +8.8 (the reading is unchanged; the truth and px/in moved), and
+knit_08 wale +2.0 -> -2.2 (its truth set to the jersey photo's 4.69).
 Run this file directly to print the current table:
 
     python tests/test_ground_truth_scorecard.py
@@ -129,7 +130,7 @@ CASES = [
          "AI-estimated, human-verified"),
     Case("knit_08", "knit_sample_08.jpg", gt.ROI_08, gt.PX_PER_INCH_08, gt.PX_PER_INCH_08,
          gt.TRUE_WALES_PER_INCH_08, gt.TRUE_COURSES_PER_INCH_08,
-         "AI-estimated, human-verified; course transposed calibration"),
+         "W re-counted from the photo (truth audit #678); C AI-estimated, transposed calibration"),
     Case("knit_09", "knit_sample_09.jpg", gt.ROI_09, gt.PX_PER_INCH_09, gt.PX_PER_INCH_09,
          gt.TRUE_WALES_PER_INCH_09, gt.TRUE_COURSES_PER_INCH_09,
          "AI-estimated, human-verified; wale transposed calibration"),
@@ -150,7 +151,7 @@ BASELINE: Dict[Tuple[str, str], float] = {
     ("knit_05", "course"): -6.7,
     ("knit_06", "wale"): -2.9,
     ("knit_06", "course"): 0.4,
-    ("knit_08", "wale"): 2.0,
+    ("knit_08", "wale"): -2.2,
     ("knit_08", "course"): -2.2,
     ("knit_09", "wale"): -1.6,
     ("knit_09", "course"): 8.8,

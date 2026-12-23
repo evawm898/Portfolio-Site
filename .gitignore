@@ -1,7 +1,6 @@
 node_modules/
-# package-lock.json IS committed (Oct 1): it pins @netlify/blobs and its tree so a
-# Netlify build resolves the same dependencies every time. Local dev deps are
-# installed with `npm i --no-save`, which never writes the lockfile.
+# There is no package.json or package-lock.json: the one dependency (@netlify/blobs, for the retired Flower gallery) went
+# with it. Local dev deps are installed with `npm i --no-save`.
 
 # Skirt panelizer (Python tooling) — scratch outputs stay out of git;
 # the final SVG/report in skirt/ ARE committed (the page depends on them).
@@ -10,11 +9,7 @@ __pycache__/
 tools/skirt-panelizer/out/
 tools/dress-shell/out/
 
-# tools/audit-hires.mjs output (screenshots + results.json) — regenerate, don't commit.
-audit-out/
-
-# package.json is committed so Netlify installs the Function's @netlify/blobs
-# dependency at deploy time. Local dev deps (three, playwright-core, and for
+# Local dev deps (three, playwright-core, and for
 # tools/verify-cards-fonts.mjs: jspdf@2.5.1, jszip, google-font-metadata) live
 # in the gitignored node_modules and are NOT listed here — the browser loads
 # three, jsPDF and JSZip from the CDN, and the verify/shot tools use whatever
@@ -66,3 +61,6 @@ tools/.bone2-mutant-*
 # Cloudflare move: make-seed.mjs writes the KV import here, and with --claim-token-env it holds an owner token.
 tools/cloudflare/out/
 .wrangler/
+
+# /draper-sim: fabric cards of the user's own, as the page exports them. They never go into the repository (tools/draper/SIM-PLAN.md, privacy).
+fabric-cards*.json

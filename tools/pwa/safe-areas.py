@@ -94,14 +94,6 @@ edit('print.html', "position: fixed; top: 0.9rem; left: 0.9rem;\n    max-width: 
 edit('print.html', "position: fixed; right: 0.9rem; top: 0.9rem;\n    width: min(23rem, calc(100vw - 1.8rem));\n    max-height: calc(100vh - 1.8rem);",
      "position: fixed; right: calc(0.9rem + %s); top: calc(0.9rem + %s);\n    width: min(23rem, calc(100vw - 1.8rem));\n    max-height: calc(100vh - 1.8rem - %s - %s);" % (R, T, T, B))
 
-# ---- /flower
-edit('flower.css', "  top: 0; left: 0; right: 0;\n  z-index: 12;", "  top: 0; left: 0; right: 0;\n  z-index: 12;")
-edit('flower.css', "  padding: 1.25rem 6vw;\n  pointer-events: none;", "  padding: calc(1.25rem + %s) max(6vw, %s) 1.25rem max(6vw, %s);\n  pointer-events: none;" % (T, R, L))
-edit('flower.css', "  padding-top: 4.4rem;              /* clear the fixed site header; does NOT scroll away */", "  padding-top: calc(4.4rem + %s);   /* clear the fixed site header (and the status bar); does NOT scroll away */" % T)
-edit('flower.css', "  padding: 1.4rem 0.9rem 1.2rem 1.4rem;\n  scrollbar-width: thin;", "  padding: 1.4rem 0.9rem calc(1.2rem + %s) 1.4rem;\n  scrollbar-width: thin;" % B)
-edit('flower.css', "  top: 4.75rem;\n  left: 1.5rem;", "  top: calc(4.75rem + %s);\n  left: calc(1.5rem + %s);" % (T, L))
-edit('flower.css', "  top: 4.4rem;\n  bottom: 0;\n  right: 0;", "  top: calc(4.4rem + %s);\n  bottom: %s;\n  right: 0;" % (T, B))
-edit('flower.css', "  left: 50%;\n  bottom: 1.4rem;", "  left: 50%%;\n  bottom: calc(1.4rem + %s);" % B)
 
 # ---- /hanabi
 edit('hanabi.css', ".hb-header { position: relative; margin: 22px 22px 18px 44px;", ".hb-header { position: relative; margin: calc(22px + %s) calc(22px + %s) 18px calc(44px + %s);" % (T, R, L))

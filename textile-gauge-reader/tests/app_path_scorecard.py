@@ -172,7 +172,7 @@ FIXTURES: List[Fixture] = [
             provenance="W re-counted against the cm ruler (truth audit #678); C AI-estimated, human-verified"),
     Fixture("knit_08", "knit_sample_08.jpg", gt.PX_PER_INCH_08, gt.PX_PER_INCH_08,
             gt.TRUE_WALES_PER_INCH_08, gt.TRUE_COURSES_PER_INCH_08,
-            provenance="AI-estimated, human-verified; course transposed calibration"),
+            provenance="W re-counted from the photo (truth audit #678); C AI-estimated, transposed calibration"),
     Fixture("knit_09", "knit_sample_09.jpg", gt.PX_PER_INCH_09, gt.PX_PER_INCH_09,
             gt.TRUE_WALES_PER_INCH_09, gt.TRUE_COURSES_PER_INCH_09,
             provenance="re-counted from the photo against its own tape (truth audit #678); wale transposed calibration"),

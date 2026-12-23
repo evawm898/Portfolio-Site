@@ -146,9 +146,19 @@
                        bug-geometry.js built on the §15 fixtures for N and E1 — every anchor checked to
                        match exactly once before any of them runs) and requires each
                        to be caught by the clause that names it.
+   --cutouts           the CU family alone (design doc §19, tools/verify-bug-cutouts.mjs): the cutout
+                       rows through every clause here; with --negative-control, its mutants. The FN family
+                       (§20, tools/verify-bug-finish.mjs) runs with it.
+                       The plain run does not build them (CI runs the family as a job of its own).
    --seeds N           number of random bugs (default 40). */
 
-import * as G from '../bug-geometry.js';
+import * as Gshipped from '../bug-geometry.js';
+/* Every row and check here was written for the SOLID default; the page opens on
+   cutouts since design doc §19, whose rows are the CU family's own. So this
+   file's G hands out the default and the random bugs with solid wings; everything
+   else is the shipped module. The same for each mutated copy. */
+const solidBase = (M) => ({ ...M, defaultParams: () => ({ ...M.defaultParams(), venation: 'none' }), randomParams: (...a) => ({ ...M.randomParams(...a), venation: 'none' }), randomParamsWithBlend: (...a) => { const r = M.randomParamsWithBlend(...a); return { ...r, params: { ...r.params, venation: 'none' } }; } });
+const G = solidBase(Gshipped);
 import { JUNCTION_RES } from '../bug-junction.js';
 import { makeJunctionMeasures, segDist, fillRaster } from './bug-junction-measure.mjs';
 import { polyArea as venArea } from '../bug-venation.js';
@@ -161,6 +171,8 @@ import * as IMG from '../bug-image.js';
 import { imageChecks, imageRows, IMAGE_MUTANTS } from './verify-bug-image.mjs';
 import { libraryChecks, libraryRows, LIBRARY_MUTANTS, angleChecks, angleRows, ANGLE_MUTANTS } from './verify-bug-library.mjs';
 import { THREE_PAIR_SHAPE } from './bug-fixtures.mjs';
+import { cutoutChecks, cutoutFunctionChecks, cutoutRows, CUTOUT_MUTANTS } from './verify-bug-cutouts.mjs';
+import { finishChecks, finishFunctionChecks, finishRows, FINISH_MUTANTS } from './verify-bug-finish.mjs';
 import { bodyChecks, bodyRows, bodyFitClause, BODY_MUTANTS } from './verify-bug-body.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -171,7 +183,13 @@ const NEG = args.includes('--negative-control');
 const seedsArg = args.indexOf('--seeds');
 const NSEEDS = seedsArg >= 0 ? +args[seedsArg + 1] : 40;
 const onlyArg = args.indexOf('--only');                   // iteration only: rows whose label matches; reported as a SUBSET, never a pass of the gate
+const CUTS = args.includes('--cutouts');                  // the CU family alone (design doc §19): its rows, or with --negative-control its mutants; a job of its own in CI
 const ONLY = onlyArg >= 0 ? new RegExp(args[onlyArg + 1]) : null;
+/* --shard k/n: every n-th built row from the k-th, so CI runs the rows in n processes. The function checks run in
+   shard 1 (the image checks in every shard: the image rows are built from their fits). The gate passes when every
+   shard does. */
+const shardArg = args.indexOf('--shard'), [SHARD, SHARDS] = shardArg >= 0 ? args[shardArg + 1].split('/').map(Number) : [1, 1];
+if (!(SHARD >= 1 && SHARD <= SHARDS)) throw new Error('--shard k/n, k from 1 to n');
 
 
 /* ---------- W: STL edge census on welded float32 bytes ---------- */
@@ -665,7 +683,7 @@ function pairFieldsFor(p, k) {
 /* this file's own reading of the vein floor from the parameters */
 function gateVein(model) {
   const p = model.params, floor = p.minDiameter, per = [];
-  if (p.venation === 'none') return { under: false, per };
+  if (p.venation === 'none' || p.venation === 'cutouts') return { under: false, per };   // cutouts have no vein: CU1 holds their walls
   for (let k = 0; k < p.wingPairs; k++) {
     const s = pairFieldsFor(p, k);
     const veinMin = s.veinWidth * (1 - s.veinTaper), border = p.venation === 'holes' ? s.marginBorder : Infinity;
@@ -677,6 +695,11 @@ const inPoly = (p, P) => { let c = false; for (let i = 0, j = P.length - 1; i < 
 function venationChecks(model, opts) {
   const bad = [], p = model.params, mode = p.venation;
   if (mode === 'none') return { bad, cells: 0, holes: 0 };
+  if (mode === 'cutouts') {
+    if (model.floorViolations.some((v) => v.kind === 'vein')) bad.push('V4: a vein violation is reported on a wing with no vein');
+    const c = cutoutChecks(G, model, opts);
+    return { bad: [...bad, ...c.bad], cells: 0, holes: c.holes, cut: c };
+  }
   let cellsTotal = 0, holesTotal = 0, minGap = Infinity, minBorder = Infinity;
   const gv = gateVein(model);
   for (const w of model.wingPairs) {
@@ -1037,14 +1060,16 @@ function tipChecks(model) {
     if (dia < floor - 1e-9) bad.push(`X: ${part.name}-${part.side} a pointed end's last ring is ${dia.toFixed(4)} mm across, under the floor`);
     if (!(h >= r)) bad.push(`X: ${part.name}-${part.side} a pointed end's apex stands ${h.toFixed(3)} mm past its ring (radius ${r.toFixed(3)}) — not a point`);
   }
-  const legs = model.parts.filter((q) => q.kind === 'leg' && /^leg\d$/.test(q.name));
-  const wantLegPts = p.pointedTips ? legs.length : 0, gotLegPts = legs.reduce((a, q) => a + (q.meta.points || []).length, 0);
+  // (a finished leg, design doc §20, may be several tubes: the point is on the last)
+  const legs = model.parts.filter((q) => q.kind === 'leg' && /^leg\d$/.test(q.name)), tubes = model.parts.filter((q) => q.kind === 'leg' && /^leg\d(-part\d)?$/.test(q.name));
+  const wantLegPts = p.pointedTips ? legs.length : 0, gotLegPts = tubes.reduce((a, q) => a + (q.meta.points || []).length, 0);
   if (gotLegPts !== wantLegPts) bad.push(`X: ${gotLegPts} pointed tarsus ends for ${legs.length} legs (pointed ${p.pointedTips})`);
   const balls = model.parts.filter((q) => /^leg\d-joint4$/.test(q.name)).length;
   if (p.pointedTips && balls) bad.push(`X: ${balls} tarsus ends still carry a ball`);
   if (!p.pointedTips && legs.length && balls !== legs.length) bad.push(`X: rounded tips asked and ${balls} tarsus balls for ${legs.length} legs`);
   const ant = model.parts.filter((q) => q.name === 'antenna');
-  if (ant.length && p.pointedTips && ant.some((q) => !(q.meta.points || []).length)) bad.push('X: an antenna end is not pointed');
+  const roundClub = p.finish === 2 && p.antennaType === 'clubbed';   // a finished club closes round whatever the tips are (FN2 reads it)
+  if (ant.length && p.pointedTips && ant.some((q) => !((roundClub ? q.meta.rounds : q.meta.points) || []).length)) bad.push('X: an antenna end is not pointed');
   if (p.pointedTips && model.parts.some((q) => q.name === 'antenna-tip')) bad.push('X: an antenna tip still carries a ball');
   // the abdomen, from the body's own rings
   const body = model.parts.find((q) => q.kind === 'body'), L = model.layout;
@@ -1205,8 +1230,9 @@ function check(label, model, opts = {}) {
   const gc = segmentChecks(model); for (const b of gc.bad) fails.push(b);
   if (opts.expectGrooves && !gc.seen) fails.push('G: the segment row measured no boundary (vacuous)');
   if (opts.specimen) for (const b of specimenChecks(model).bad) fails.push(b);
+  for (const b of finishChecks(model, opts.finish ? G.exportSvg(model).svg : null, opts.finish ? bodyView(model).sd : null, G.buildBug).bad) fails.push(b);
   const vn = venationChecks(model, opts);
-  for (const b of vn.bad) fails.push(b.startsWith('V') ? b : `V: ${b}`);
+  for (const b of vn.bad) fails.push(/^(V|CU)/.test(b) ? b : `V: ${b}`);
   if (opts.expectVeinThin && !gateVein(model).under) fails.push('V4: the deliberately thin-vein row is not under the floor by this file\'s reading (vacuous)');
   if (opts.expectTailVein && !model.wingPairs.some((w) => w.hasTail)) fails.push('V5: the tail-vein row has no tail (vacuous)');
   const jb = junctionChecks(model); for (const b of jb.bad) fails.push(b);
@@ -1221,6 +1247,7 @@ function fmt(r) {
     + `minTube=${f(r.mf.tubeMin)} minThick=${f(r.mf.thickMin)} waist=${f(r.mf.waistMin)} roots=${r.rc.roots.length}${r.rc.roots.length > 1 ? `@${f(r.rc.minGap)}mm` : ''} cutRegions=${r.sv.regions}`
     + ` floor=${r.fc.refused ? 'STL-REFUSED' : 'ok'}(${r.fc.worst.toFixed(2)}mm${r.fc.border ? ',borderline' : ''})`
     + (r.vn.cells ? ` cells=${r.vn.cells}${r.vn.holes ? ` holes=${r.vn.holes} gap=${f(r.vn.minGap)} border=${f(r.vn.minBorder)}` : ''}` : '')
+    + (r.vn.cut ? ` cutouts=${r.vn.holes} walls ${f(r.vn.cut.wall)}/${f(r.vn.cut.edge)} smallest ${f(r.vn.cut.disc)} corner r ${f(r.vn.cut.sharp)} chord ${f(r.vn.cut.chord)}°` : '')
     + ` edge=${r.ec.minT === null ? '—' : r.ec.minT.toFixed(3)}mm${r.ec.onOutline ? `(${r.ec.onOutline} on the outline)` : ''}`
     + (r.er.beads ? ` beads=${r.er.beads}(full ${r.er.full}, min a/H ${r.er.aMin === null ? '—' : r.er.aMin.toFixed(2)}${r.er.ellSkipped ? `, ${r.er.ellSkipped} twisted unchecked` : ''})` : '')
     + ` points=${r.xc.pts}${r.gc.seen ? ` grooves=${r.gc.seen}` : ''}`
@@ -1566,6 +1593,39 @@ function rowsFor(nseeds) {
   return rows;
 }
 
+const cutRows = () => [...cutoutRows(Gshipped, { tailSweep: TAIL_ROW_SWEEP, outlines: HAND_OUTLINES }), ...finishRows(Gshipped)];
+const CU_MUTANTS = [...CUTOUT_MUTANTS, ...FINISH_MUTANTS], cuFunctionChecks = (M) => [...cutoutFunctionChecks(M), ...finishFunctionChecks(M)];
+if (CUTS && NEG) {
+  const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), rows = new Map(cutRows().map((x) => [x[0], x]));
+  const srcs = Object.fromEntries(['bug-geometry.js', 'bug-cutouts.js'].map((f) => [f, fs.readFileSync(path.join(ROOT, f), 'utf8')]));
+  let ok = true;
+  for (const [name, file, from, , , row] of CU_MUTANTS) {
+    const n = srcs[file].split(from).length - 1;
+    if (n !== 1) { console.log(`ANCHOR ${name}: matches ${n} times (must be exactly 1) — the mutant is disarmed`); ok = false; }
+    if (row && !rows.has(row)) { console.log(`ROW ${name}: no row "${row}"`); ok = false; }
+  }
+  for (const label of new Set(CU_MUTANTS.map((m) => m[5]).filter(Boolean))) { const [, p, o] = rows.get(label), r = check(`${label} (clean)`, G.buildBug(p), o); console.log(fmt(r)); if (r.fails.length) { ok = false; for (const x of r.fails) console.log('     ' + x); } }
+  let k = 0;
+  for (const [name, file, from, to, clause, label] of ok ? CU_MUTANTS : []) {
+    const tag = `cutmutant-${process.pid}-${k++}`, geo = path.join(ROOT, `.bug-geometry.${tag}.mjs`), cut = path.join(ROOT, `.bug-cutouts.${tag}.mjs`);
+    fs.writeFileSync(cut, file === 'bug-cutouts.js' ? srcs[file].replace(from, () => to) : srcs['bug-cutouts.js']);
+    fs.writeFileSync(geo, (file === 'bug-geometry.js' ? srcs[file].replace(from, () => to) : srcs['bug-geometry.js']).replace("'./bug-cutouts.js'", `'./${path.basename(cut)}'`));
+    let fails = [];
+    try { const M = await import(pathToFileURL(geo).href); if (!label) fails = cuFunctionChecks(M).filter(([c]) => !c).map(([, m]) => m); else { const [, p, o] = rows.get(label); fails = check(name, M.buildBug(p), o).fails; } } catch (e) { fails = [`(threw) ${e.message}`]; } finally { fs.unlinkSync(geo); fs.unlinkSync(cut); }
+    const fired = fails.some((x) => x.startsWith(`${clause}:`));
+    console.log(`${fired ? 'CAUGHT' : 'MISSED'} ${name.padEnd(40)} by ${clause}  — ${fails.slice(0, 2).join(' | ').slice(0, 300) || 'nothing fired'}`);
+    if (!fired) ok = false;
+  }
+  console.log(ok ? '\nCUTOUTS NEGATIVE CONTROL PASS — every mutation caught by the clause that names it.' : '\nCUTOUTS NEGATIVE CONTROL FAIL');
+  process.exit(ok ? 0 : 1);
+}
+if (CUTS) {
+  let bad = 0; for (const [c, m] of cuFunctionChecks(Gshipped)) { console.log(`${c ? 'ok  ' : 'FAIL'} ${m}`); if (!c) bad++; }
+  const list = cutRows().filter(([label]) => !ONLY || ONLY.test(label));
+  for (const [label, params, opts] of list) { const r = check(label, G.buildBug(params), opts); console.log(fmt(r)); for (const x of r.fails) console.log('     ' + x); if (r.fails.length) bad++; }
+  console.log(`\n${list.length} cutout and finish rows, ${bad} failure${bad === 1 ? '' : 's'}.\nVERDICT: ${bad ? 'FAIL' : ONLY ? 'SUBSET PASS — not a gate pass' : 'PASS (the CU and FN families; the rest of the gate is the plain run)'}`);
+  process.exit(bad ? 1 : 0);
+}
 if (NEG) {
   const base = G.buildBug(G.defaultParams());
   const tuckP = G.defaultParams(); tuckP.legReach = 0;
@@ -1581,6 +1641,7 @@ if (NEG) {
   const ridgesModel = G.buildBug(ridgesP);
   const thinVeinP = G.defaultParams(); thinVeinP.venation = 'holes'; thinVeinP.wings.first.veinWidth = 0.6; thinVeinP.wings.first.veinTaper = 0.5;
   const thinVeinModel = G.buildBug(thinVeinP);
+  const threadP = G.defaultParams(); threadP.antennaType = 'filiform'; const threadModel = G.buildBug(threadP);   // a pointed antenna: the default's club is round
   const tailVeinP = G.defaultParams(); tailVeinP.venation = 'ridges'; tailVeinP.wings.first.points = HAND_OUTLINES.swallowtail; tailVeinP.wings.first.sweep = TAIL_ROW_SWEEP; tailVeinP.wings.tail.on = true; tailVeinP.wings.last.length = 30; tailVeinP.wings.last.stretch = 1.4;
   const tailVeinModel = G.buildBug(tailVeinP);
   const specModel = G.buildBug(G.specimenPose(G.defaultParams()).params);
@@ -1684,8 +1745,8 @@ if (NEG) {
     // the elegance pass (§9) — each on BOTH sides so the mirror stays clean
     ['an outline vertex thinned under the floor', 'B', base, {}, (m) => mutPair(m, (t, b) => b.map((x, d) => x + 0.4 * (t[d] - x)))],
     ['the chamfer misses the outline', 'B', base, {}, (m) => mutPair(m, (t, b) => t.map((x, d) => x + 0.25 * (t[d] - b[d])))],
-    ['a pointed end blunted onto its ring', 'X', base, {}, (m) => { for (const side of ['R', 'L']) { const q = m.parts.find((x) => /^leg\d$/.test(x.name) && x.side === side); const pt = q.meta.points[0], [v0, n] = pt.ring; const c = [0, 0, 0]; for (let k = 0; k < n; k++) for (let d = 0; d < 3; d++) c[d] += m.positions[3 * (v0 + k) + d] / n; for (let d = 0; d < 3; d++) m.positions[3 * pt.apex + d] = c[d]; } }],
-    ['a tip ring thinned under the floor', 'X', base, {}, (m) => { for (const side of ['R', 'L']) { const q = m.parts.find((x) => x.name === 'antenna' && x.side === side); const [v0, n] = q.meta.points[0].ring; const c = [0, 0, 0]; for (let k = 0; k < n; k++) for (let d = 0; d < 3; d++) c[d] += m.positions[3 * (v0 + k) + d] / n; for (let k = 0; k < n; k++) for (let d = 0; d < 3; d++) m.positions[3 * (v0 + k) + d] = c[d] + 0.5 * (m.positions[3 * (v0 + k) + d] - c[d]); } }],
+    ['a pointed end blunted onto its ring', 'X', base, {}, (m) => { for (const side of ['R', 'L']) { const q = m.parts.find((x) => /^leg\d(-part\d)?$/.test(x.name) && x.side === side && x.meta.points && x.meta.points.length); const pt = q.meta.points[0], [v0, n] = pt.ring; const c = [0, 0, 0]; for (let k = 0; k < n; k++) for (let d = 0; d < 3; d++) c[d] += m.positions[3 * (v0 + k) + d] / n; for (let d = 0; d < 3; d++) m.positions[3 * pt.apex + d] = c[d]; } }],
+    ['a tip ring thinned under the floor', 'X', threadModel, {}, (m) => { for (const side of ['R', 'L']) { const q = m.parts.find((x) => x.name === 'antenna' && x.side === side); const [v0, n] = q.meta.points[0].ring; const c = [0, 0, 0]; for (let k = 0; k < n; k++) for (let d = 0; d < 3; d++) c[d] += m.positions[3 * (v0 + k) + d] / n; for (let k = 0; k < n; k++) for (let d = 0; d < 3; d++) m.positions[3 * (v0 + k) + d] = c[d] + 0.5 * (m.positions[3 * (v0 + k) + d] - c[d]); } }],
     ['a segment groove filled', 'G', base, { expectGrooves: true }, (m) => { const body = m.parts.find((q) => q.kind === 'body'), L = m.layout; for (let k = 1; k < m.params.abdomenSegments; k++) { const yb = L.yA0 - (k / m.params.abdomenSegments) * (L.yA0 - L.yA1); for (const r of body.meta.rings) if (Math.abs(r.y - yb) < 0.3) for (let j = 0; j < r.n; j++) { m.positions[3 * (r.v0 + j)] /= 1 - G.GROOVE_DEPTH * Math.exp(-(((r.y - yb) / G.GROOVE_SIGMA_MM) ** 2)); } } }],
     [`the pose clamps at the old -30° bound (random:${CLAMP_SEED})`, 'Y', clampModel, { specimen: true }, () => {}],
     // (the margin is read off the bead apexes now: the mutation shears the
@@ -1762,7 +1823,7 @@ if (NEG) {
       const file = path.join(ROOT, `.bug-geometry.mutant-${process.pid}-${k++}.mjs`);
       fs.writeFileSync(file, src.replace(from, to));
       let fails = [];
-      try { const M = await import(pathToFileURL(file).href); const run = (f) => { try { return f(M).filter(([c]) => !c).map(([, m]) => m); } catch (e) { return [`(threw) ${e.message}`]; } };
+      try { const M = solidBase(await import(pathToFileURL(file).href)); const run = (f) => { try { return f(M).filter(([c]) => !c).map(([, m]) => m); } catch (e) { return [`(threw) ${e.message}`]; } };
         fails = [...run((X) => libraryChecks(X, lbOpts)), ...run(angleChecks)]; }
       catch (e) { fails = [`(threw) ${e.message}`]; }
       finally { fs.unlinkSync(file); }
@@ -1780,6 +1841,11 @@ if (NEG) {
       const f0 = angleChecks({ ...G, WING_LIBRARY: lib0 }).filter(([c]) => !c).map(([, m]) => m), fired0 = f0.some((x) => x.startsWith('WA1:')) && f0.some((x) => x.startsWith('WA2:'));
       console.log(`${fired0 ? 'CAUGHT' : 'MISSED'} ${'the stored angles are zeroed'.padEnd(32)} by WA1+WA2  — ${f0.slice(0, 2).join(' | ').slice(0, 300) || 'nothing fired'}`);
       if (!fired0) ok = false; }
+    // a bump put back on a library shape's leading edge (design doc §20.3)
+    { const lib2 = JSON.parse(JSON.stringify(G.WING_LIBRARY)), P = lib2.find((x) => x.id === 9).fore.points, at = [0.5 * (P[1][0] + P[2][0]), 0.5 * (P[1][1] + P[2][1])]; P.splice(2, 0, [at[0] - 0.02, at[1] + 0.03], [at[0] + 0.03, at[1] - 0.005]);
+      const f2 = angleChecks({ ...G, WING_LIBRARY: lib2 }).filter(([c]) => !c).map(([, m]) => m), fired2 = f2.some((x) => x.startsWith('LC:'));
+      console.log(`${fired2 ? 'CAUGHT' : 'MISSED'} ${'a bump on a leading edge'.padEnd(32)} by LC  — ${f2.slice(0, 1).join(' | ').slice(0, 300) || 'nothing fired'}`);
+      if (!fired2) ok = false; }
     // a three-pair entry whose MIDDLE pair's stored angle is zeroed (the fixture, damaged)
     { const fx = JSON.parse(JSON.stringify(THREE_PAIR_SHAPE)); fx.pairs[1].sweep = 0;
       const f1 = libraryChecks(G, { lb7: false, fixture: fx }).filter(([c]) => !c).map(([, m]) => m), fired1 = f1.some((x) => x.startsWith('LB8:'));
@@ -1802,7 +1868,7 @@ if (NEG) {
       const file = path.join(ROOT, `.bug-geometry.bodymutant-${process.pid}-${k++}.mjs`);
       fs.writeFileSync(file, src.replace(from, to));
       let fails = [];
-      try { const M = await import(pathToFileURL(file).href); fails = bodyChecks(M, { only: clause }).filter(([c]) => !c).map(([, m]) => m); }
+      try { const M = solidBase(await import(pathToFileURL(file).href)); fails = bodyChecks(M, { only: clause }).filter(([c]) => !c).map(([, m]) => m); }
       catch (e) { fails = [`(threw) ${e.message}`]; }
       finally { fs.unlinkSync(file); }
       const fired = fails.some((f) => f.startsWith(clause + ':'));
@@ -1846,7 +1912,7 @@ if (NEG) {
       const file = path.join(ROOT, `.bug-geometry.rowmutant-${process.pid}-${k++}.mjs`);
       fs.writeFileSync(file, src.replace(from, to));
       let fails = [];
-      try { const M = await import(pathToFileURL(file).href); fails = check(name, M.buildBug(fx()), opts).fails; }
+      try { const M = solidBase(await import(pathToFileURL(file).href)); fails = check(name, M.buildBug(fx()), opts).fails; }
       catch (e) { fails = [`(threw) ${e.message}`]; }
       finally { fs.unlinkSync(file); }
       const fired = clause.split('+').every((c) => fails.some((f) => f.startsWith(c + ':')));
@@ -1879,18 +1945,18 @@ if (rowsArg >= 0) {
 }
 
 let failed = 0;
-const fc = functionChecks();
+const fc = SHARD === 1 ? functionChecks() : [];
 for (const [c, msg] of fc) { console.log(`${c ? 'ok  ' : 'FAIL'} ${msg}`); if (!c) failed++; }
 const im = imageChecks(IMG);
 for (const [c, msg] of im.checks) { console.log(`${c ? 'ok  ' : 'FAIL'} ${msg}`); if (!c) failed++; }
 fc.push(...im.checks);
-const lb = [...libraryChecks(G), ...angleChecks(G)];
+const lb = SHARD === 1 ? [...libraryChecks(G), ...angleChecks(G)] : [];
 for (const [c, msg] of lb) { console.log(`${c ? 'ok  ' : 'FAIL'} ${msg}`); if (!c) failed++; }
 fc.push(...lb);
-const bp = bodyChecks(G);
+const bp = SHARD === 1 ? bodyChecks(G) : [];
 for (const [c, msg] of bp) { console.log(`${c ? 'ok  ' : 'FAIL'} ${msg}`); if (!c) failed++; }
 fc.push(...bp);
-const rows = [...rowsFor(NSEEDS), ...imageRows(im.results), ...libraryRows(G), ...angleRows(G), ...bodyRows(G)].filter(([label]) => !ONLY || ONLY.test(label));
+const rows = [...rowsFor(NSEEDS), ...imageRows(im.results), ...libraryRows(G), ...angleRows(G), ...bodyRows(G)].filter(([label]) => !ONLY || ONLY.test(label)).filter((row, i) => i % SHARDS === SHARD - 1);
 const support = [];
 for (const [label, params, opts] of rows) {
   const model = G.buildBug(params);
@@ -1901,7 +1967,7 @@ for (const [label, params, opts] of rows) {
   if (label === 'default' || label.startsWith('default ') || label.startsWith('drawn: swallow')) support.push([label, overhang(model)]);
 }
 console.log('\nTUCKED-LEG EXPOSURE (reported, not gated) — random seeds 1-12 forced to reach 0 (and 8, whose own draw is tucked), leg area outside the body from above:');
-for (let s = 1; s <= 12; s++) { const p = G.randomParams(s); p.legReach = 0; const e = legExposure(G.buildBug(p)); console.log(`  random:${String(s).padEnd(3)} ${p.bodyParts}-part  ${e.outside.toFixed(2).padStart(6)} of ${e.area.toFixed(2).padStart(6)} mm²  (${(100 * e.outside / Math.max(e.area, 1e-9)).toFixed(1)}%)`); }
+if (SHARD === 1) for (let s = 1; s <= 12; s++) { const p = G.randomParams(s); p.legReach = 0; const e = legExposure(G.buildBug(p)); console.log(`  random:${String(s).padEnd(3)} ${p.bodyParts}-part  ${e.outside.toFixed(2).padStart(6)} of ${e.area.toFixed(2).padStart(6)} mm²  (${(100 * e.outside / Math.max(e.area, 1e-9)).toFixed(1)}%)`); }
 console.log('\nSUPPORTS — downward area steeper than 45 deg, off the plate, at the model\'s own orientation (FDM/resin; SLS needs none):');
 for (const [label, k] of support) {
   const tot = Object.values(k).reduce((a, b) => a + b, 0);
@@ -1909,5 +1975,5 @@ for (const [label, k] of support) {
 }
 const total = rows.length + fc.length;
 console.log(`\n${total - failed}/${total} pass (${fc.length} function checks + ${rows.length} built rows: ${NSEEDS} random).`);
-console.log(failed ? 'VERDICT: FAIL' : ONLY ? `VERDICT: SUBSET PASS (--only ${ONLY}) — not a gate pass` : 'VERDICT: PASS');
+console.log(failed ? 'VERDICT: FAIL' : ONLY ? `VERDICT: SUBSET PASS (--only ${ONLY}) — not a gate pass` : SHARDS > 1 ? `VERDICT: PASS, shard ${SHARD} of ${SHARDS}` : 'VERDICT: PASS');
 process.exit(failed ? 1 : 0);

@@ -17,7 +17,9 @@
    vertex's mirror is itself. mirrorDiff() checks the identity on the emitted
    triangles as exact doubles. */
 
-import { planVenation, bridgeHoles, MIN_CELL_MM_DEFAULT } from './bug-venation.js';
+import { polyArea, planVenation, bridgeHoles, MIN_CELL_MM_DEFAULT } from './bug-venation.js';
+import { planCutouts } from './bug-cutouts.js';
+import { cdt } from './bug-cdt.js';
 import { WING_LIBRARY } from './bug-wing-library.js';
 import { junctionBlend, edt2, pointInPoly } from './bug-junction.js';
 export { WING_LIBRARY };
@@ -45,7 +47,12 @@ const BODY_STEP_MM = 0.25;                  // station spacing along the body ax
 const TUBE_SIDES = 10;
 /* A tube's floor is on its INSCRIBED radius — the polygon a printer gets —
    so the vertex radius is the floor divided by cos(pi / sides). */
-const tubeFloorR = (p) => p.minDiameter / 2 / Math.cos(Math.PI / TUBE_SIDES);
+const tubeFloorR = (p) => p.minDiameter / 2 / Math.cos(Math.PI / tubeSides(p));
+/* §20: a finished tube has 20 sides, so a shaft at the floor is also thinner
+   (the vertex radius is the floor over cos(pi / sides)). */
+const FINISH_SIDES = 20;
+const finished = (p) => p.finish === 2;
+const tubeSides = (p) => (finished(p) ? FINISH_SIDES : TUBE_SIDES);
 const SCALLOP_FROM = 0.3;                   // scallops run over the outer 70% of the span
 const BAND_DEPTH = 0.14;                    // abdomen constriction depth when banding is on
 const ABD_DEPTH_RATIO = 0.9;                // abdomen depth / width
@@ -131,23 +138,28 @@ export const JUNCTION_FUSED_FRAC = 0.5;     // blended wing material within this
 /* Parameter declaration — the ONE place a control is defined          */
 /* ------------------------------------------------------------------ */
 
+/* The panel (design doc §20.5): each section opens on two to four controls, the
+   rest are in its More. `parent`: a drop-down inside that section. */
 export const SECTIONS = [
-  { id: 'plan', label: 'Body', open: true },
-  /* the FINE body controls (Eva's ruling, §17): every head / thorax / abdomen /
-     cross-section / segment control, in ONE collapsed drop-down inside Body,
-     closed by default. Editing any of them makes the body type Custom. */
-  { id: 'bodyFine', label: 'Fine controls — head, thorax, abdomen, cross-section, segments', parent: 'plan' },
-  { id: 'legs', label: 'Legs' },
-  { id: 'antennae', label: 'Antennae' },
   { id: 'wings', label: 'Wings', open: true },
-  { id: 'venation', label: 'Venation (Phase 2)' },
+  { id: 'wingsMore', label: 'More', parent: 'wings' },
+  { id: 'pairs', label: 'Each pair', parent: 'wings' },
+  { id: 'plan', label: 'Body' },
+  /* the FINE body controls (Eva's ruling, §17), in ONE collapsed drop-down inside
+     Body. Editing any of them makes the body type Custom. */
+  { id: 'bodyFine', label: 'More', parent: 'plan' },
+  { id: 'legs', label: 'Legs' },
+  { id: 'legsMore', label: 'More', parent: 'legs' },
+  { id: 'antennae', label: 'Antennae' },
+  { id: 'antennaeMore', label: 'More', parent: 'antennae' },
   { id: 'print', label: 'Print' },
 ];
 
 const isThree = (p) => p.bodyParts === '3';
 const hasLegs = (p) => p.legPairs > 0 && p.legsVisible;
 const hasAnt = (p) => p.antennaType !== 'none';
-const hasVeins = (p) => p.venation !== 'none' && p.wingPairs > 0;
+const hasVeins = (p) => (p.venation === 'holes' || p.venation === 'ridges') && p.wingPairs > 0;
+const hasCutouts = (p) => p.venation === 'cutouts' && p.wingPairs > 0;
 
 const hasWings = (p) => p.wingPairs > 0;
 const isClubbed = (p) => p.antennaType === 'clubbed';
@@ -158,68 +170,73 @@ export const PARAM_SPEC = [
   /* BODY TYPE + the two primary sliders (§17). The builder reads none of the
      three: a preset is a set of PROPORTIONS that fitBody() turns into the fine
      fields below (one owner), so a model is always built from the fine fields. */
-  { id: 'bodyType', section: 'plan', label: 'Body type', kind: 'choice', default: 'butterfly', meta: true,
+  { id: 'bodyType', section: 'plan', label: 'Type', kind: 'choice', default: 'butterfly', meta: true,
     options: [['butterfly', 'Butterfly'], ['moth', 'Moth'], ['bee', 'Bee'], ['dragonfly', 'Dragonfly'], ['spider', 'Spider'], ['custom', 'Custom']] },
-  R('bodySize', 'plan', 'Size — body length as a proportion of the wingspan', BODY_SIZE_RANGE[0], BODY_SIZE_RANGE[1], 0.01, 0.32, '× span'),
-  R('bodyWidth', 'plan', 'Width — slender ↔ stout (head, thorax and abdomen together)', BODY_WIDTH_RANGE[0], BODY_WIDTH_RANGE[1], 0.01, 1, '×'),
+  R('bodySize', 'plan', 'Body length', BODY_SIZE_RANGE[0], BODY_SIZE_RANGE[1], 0.01, 0.32, '× span'),
+  R('bodyWidth', 'plan', 'Body width', BODY_WIDTH_RANGE[0], BODY_WIDTH_RANGE[1], 0.01, 1, '×'),
 
   { id: 'bodyParts', section: 'bodyFine', label: 'Body parts', kind: 'choice', default: '3',
-    options: [['3', '3 — head, thorax, abdomen'], ['2', '2 — cephalothorax, abdomen']] },
-  R('roundness', 'bodyFine', 'Cross-section roundness', 1.5, 6, 0.1, 2.0, '', null),
-  { id: 'pointedTips', section: 'bodyFine', label: 'Terminations pointed — abdomen, tarsi, antennae (off: rounded ends)', kind: 'bool', default: true },
+    options: [['3', 'Head, thorax, abdomen'], ['2', 'Head and thorax as one']] },
+  R('roundness', 'bodyFine', 'Squareness', 1.5, 6, 0.1, 2.0, '', null),
+  { id: 'pointedTips', section: 'bodyFine', label: 'Pointed tips', kind: 'bool', default: true },
 
   R('headSize', 'bodyFine', 'Head size', 2, 16, 0.1, 2.4, 'mm', isThree),
 
-  R('thoraxLength', 'bodyFine', 'Thorax — length', 3, 30, 0.1, 5, 'mm'),
-  R('thoraxWidth', 'bodyFine', 'Thorax — width', 2.5, 24, 0.1, 2.9, 'mm'),
-  R('thoraxDepth', 'bodyFine', 'Thorax — depth', 2.5, 24, 0.1, 2.9, 'mm'),
+  R('thoraxLength', 'bodyFine', 'Thorax length', 3, 30, 0.1, 5, 'mm'),
+  R('thoraxWidth', 'bodyFine', 'Thorax width', 2.5, 24, 0.1, 2.9, 'mm'),
+  R('thoraxDepth', 'bodyFine', 'Thorax depth', 2.5, 24, 0.1, 2.9, 'mm'),
 
-  R('abdomenLength', 'bodyFine', 'Abdomen — length', 2, 90, 0.5, 15, 'mm'),
-  R('abdomenWidth', 'bodyFine', 'Abdomen — width', 1.5, 30, 0.1, 2.2, 'mm'),
-  R('abdomenTaper', 'bodyFine', 'Abdomen — taper', 0, 1, 0.01, 0.75),
-  R('abdomenSegments', 'bodyFine', 'Abdomen — segment count', 1, 12, 1, 7),
-  { id: 'banding', section: 'bodyFine', label: 'Abdomen — segments marked', kind: 'bool', default: true },
-  R('segmentStyle', 'bodyFine', 'Segments — groove (incised lines) ↔ bulge (beaded)', 0, 1, 0.01, 0, '', (p) => p.banding && p.abdomenSegments > 1),
+  R('abdomenLength', 'bodyFine', 'Abdomen length', 2, 90, 0.5, 15, 'mm'),
+  R('abdomenWidth', 'bodyFine', 'Abdomen width', 1.5, 30, 0.1, 2.2, 'mm'),
+  R('abdomenTaper', 'bodyFine', 'Abdomen taper', 0, 1, 0.01, 0.75),
+  R('abdomenSegments', 'bodyFine', 'Abdomen segments', 1, 12, 1, 7),
+  { id: 'banding', section: 'bodyFine', label: 'Show segments', kind: 'bool', default: true },
+  R('segmentStyle', 'bodyFine', 'Segment style', 0, 1, 0.01, 0, '', (p) => p.banding && p.abdomenSegments > 1),
 
-  R('legPairs', 'legs', 'Pairs', 0, 4, 1, 3),
-  { id: 'legsVisible', section: 'legs', label: 'Visible', kind: 'bool', default: true },
-  R('legReach', 'legs', 'Reach — tucked under ↔ splayed out', 0, 1, 0.01, 0, '', hasLegs),
-  R('coxa', 'legs', 'Coxa', 0.5, 8, 0.1, 0.9, 'mm', hasLegs),
-  R('femur', 'legs', 'Femur', 1, 45, 0.1, 4, 'mm', hasLegs),
-  R('tibia', 'legs', 'Tibia', 1, 35, 0.1, 4.2, 'mm', hasLegs),
-  R('tarsus', 'legs', 'Tarsus', 0.5, 35, 0.1, 3.4, 'mm', hasLegs),
-  R('legSplay', 'legs', 'Splay — fan forward / back', 0, 70, 1, 35, '°', hasLegs),
-  R('legBend', 'legs', 'Joint bend', 0, 90, 1, 45, '°', hasLegs),
-  R('legTaper', 'legs', 'Taper', 0, 0.9, 0.01, 0.5, '', hasLegs),
+  R('legPairs', 'legs', 'Leg pairs', 0, 4, 1, 3),
+  { id: 'legsVisible', section: 'legs', label: 'Show legs', kind: 'bool', default: true },
+  R('legReach', 'legs', 'Reach', 0, 1, 0.01, 0, '', hasLegs),
+  R('coxa', 'legsMore', 'Coxa length', 0.5, 8, 0.1, 0.9, 'mm', hasLegs),
+  R('femur', 'legsMore', 'Femur length', 1, 45, 0.1, 4, 'mm', hasLegs),
+  R('tibia', 'legsMore', 'Tibia length', 1, 35, 0.1, 4.2, 'mm', hasLegs),
+  R('tarsus', 'legsMore', 'Tarsus length', 0.5, 35, 0.1, 3.4, 'mm', hasLegs),
+  R('legSplay', 'legsMore', 'Splay', 0, 70, 1, 35, '°', hasLegs),
+  R('legBend', 'legsMore', 'Joint bend', 0, 90, 1, 45, '°', hasLegs),
+  R('legTaper', 'legsMore', 'Leg taper', 0, 0.9, 0.01, 0.5, '', hasLegs),
 
   { id: 'antennaType', section: 'antennae', label: 'Type', kind: 'choice', default: 'clubbed',
-    options: [['clubbed', 'Clubbed'], ['feathered', 'Feathered'], ['filiform', 'Filiform'], ['bristle', 'Bristle'], ['elbowed', 'Elbowed (geniculate)'], ['none', 'None']] },
+    options: [['clubbed', 'Clubbed'], ['feathered', 'Feathered'], ['filiform', 'Filiform'], ['bristle', 'Bristle'], ['elbowed', 'Elbowed'], ['none', 'None']] },
   R('antennaLength', 'antennae', 'Length', 1, 50, 0.5, 17, 'mm', hasAnt),
-  R('antennaCurl', 'antennae', 'Curl', -120, 180, 1, 0, '°', hasAnt),
+  R('antennaCurl', 'antennaeMore', 'Curl', -120, 180, 1, 0, '°', hasAnt),
   R('antennaSpread', 'antennae', 'Spread', 0, 80, 1, 22, '°', hasAnt),
-  R('antennaLift', 'antennae', 'Lift — raised above the body', 0, 80, 0.5, ANT_LIFT_LEGACY, '°', hasAnt),
-  R('clubLength', 'antennae', 'Club length — of the antenna (0: a round knob)', 0, 0.5, 0.01, 0.22, '', isClubbed),
-  R('clubWidth', 'antennae', 'Club width — × the shaft', 1, 4, 0.05, 1.8, '', (p) => isClubbed(p) && p.clubLength > 0),
-  R('clubTaper', 'antennae', 'Club taper — rounded end ↔ drawn back to the tip', 0, 1, 0.01, 0.35, '', (p) => isClubbed(p) && p.clubLength > 0),
+  R('antennaLift', 'antennaeMore', 'Lift', 0, 80, 0.5, ANT_LIFT_LEGACY, '°', hasAnt),
+  R('clubLength', 'antennaeMore', 'Club length', 0, 0.5, 0.01, 0.22, '', isClubbed),
+  R('clubWidth', 'antennaeMore', 'Club width', 1, 4, 0.05, 1.8, '', (p) => isClubbed(p) && p.clubLength > 0),
+  R('clubTaper', 'antennaeMore', 'Club taper', 0, 1, 0.01, 0.35, '', (p) => isClubbed(p) && p.clubLength > 0),
 
-  R('wingPairs', 'wings', 'Pairs', 0, MAX_WING_PAIRS, 1, DEFAULT_WING_PAIRS),
-  R('wingEdgeTaper', 'wings', 'Edge — thickness tapers root → margin (0: even slab)', 0, 0.9, 0.01, 0.5, '', hasWings),
-  R('wingEdgeBevel', 'wings', 'Edge — chamfer width to the floor at the margin (0: none)', 0, 4, 0.05, 0, 'mm', hasWings),
-  R('wingEdgeRound', 'wings', 'Edge — round radius, × half the local thickness (1: full half-round bead; 0: square wall)', 0, 1, 0.01, 1, '', hasWings),
-  R('wingRootPinch', 'wings', 'Root — pinch where the wing meets the body (0: the straight root chord, 1: a neck at ROOT_NECK_AT_FULL of the drawn root)', 0, 1, 0.05, 0, '', hasWings),
-  R('wingRootLength', 'wings', 'Root — length: how far out from the body the narrowing reaches (1: as derived from the wing)', 0.5, 2, 0.05, 1, '×', (p) => hasWings(p) && p.wingRootPinch > 0),
-  R('wingJunction', 'wings', 'Junction blend — fills gaps between wing and body narrower than about 2× this, and rounds the corners where they meet (0: off)', 0, 3, 0.05, JUNCTION_DEFAULT_MM, 'mm', hasWings),
+  R('wingPairs', 'wings', 'Wing pairs', 0, MAX_WING_PAIRS, 1, DEFAULT_WING_PAIRS),
+  R('wingEdgeTaper', 'wingsMore', 'Thickness taper', 0, 0.9, 0.01, 0.5, '', hasWings),
+  R('wingEdgeBevel', 'wingsMore', 'Edge chamfer', 0, 4, 0.05, 0, 'mm', hasWings),
+  R('wingEdgeRound', 'wingsMore', 'Edge rounding', 0, 1, 0.01, 1, '', hasWings),
+  R('wingRootPinch', 'wingsMore', 'Root pinch', 0, 1, 0.05, 0, '', hasWings),
+  R('wingRootLength', 'wingsMore', 'Pinch length', 0.5, 2, 0.05, 1, '×', (p) => hasWings(p) && p.wingRootPinch > 0),
+  R('wingJunction', 'wingsMore', 'Body blend', 0, 3, 0.05, JUNCTION_DEFAULT_MM, 'mm', hasWings),
 
   /* Phase 2 — venation. ONE model: the mode decides how the SAME cell record
      becomes geometry (HOLES: the cells are cut through and the veins plus the
      margin border are the frame; RIDGES: a solid wing with the veins raised).
      Per-pair vein settings live in WING_FIELDS, blended like everything else. */
-  { id: 'venation', section: 'venation', label: 'Veins', kind: 'choice', default: 'none',
-    options: [['none', 'None (Phase 1 wings)'], ['holes', 'HOLES — cells cut through, veins are the frame'], ['ridges', 'RIDGES — solid wing, veins raised']] },
-  R('ridgeHeight', 'venation', 'Ridge height (STL)', 0.2, 2, 0.05, 0.6, 'mm', (p) => hasVeins(p) && p.venation === 'ridges'),
-  R('minCellMm', 'venation', 'Smallest hole across — smaller cells merge', 0.5, 5, 0.1, MIN_CELL_MM_DEFAULT, 'mm', (p) => hasVeins(p) && p.venation === 'holes'),
+  { id: 'venation', section: 'wings', label: 'Cutouts', kind: 'choice', default: 'none',
+    options: [['cutouts', 'Cells and spots'], ['none', 'Solid'], ['holes', 'Mesh'], ['ridges', 'Raised veins']] },
+  // cutouts (§19): one owner each — how much of the wing is given to cells, how
+  // wide the web between them is, how big the spots are (0: none)
+  R('cutOpen', 'wings', 'Openness', 0, 1, 0.01, 0.5, '', hasCutouts),
+  R('cutWeb', 'wingsMore', 'Web width', 0.6, 2.5, 0.05, 1, '×', hasCutouts),
+  R('cutSpot', 'wings', 'Spot size', 0, 2, 0.05, 1, '×', hasCutouts),
+  R('ridgeHeight', 'wings', 'Ridge height', 0.2, 2, 0.05, 0.6, 'mm', (p) => hasVeins(p) && p.venation === 'ridges'),
+  R('minCellMm', 'wingsMore', 'Smallest hole', 0.5, 5, 0.1, MIN_CELL_MM_DEFAULT, 'mm', (p) => hasCutouts(p) || (hasVeins(p) && p.venation === 'holes')),
 
-  R('minDiameter', 'print', 'Min feature diameter (STL floor)', 0.6, 2, 0.05, MIN_DIAMETER_DEFAULT, 'mm'),
+  R('minDiameter', 'print', 'Thinnest part', 0.6, 2, 0.05, MIN_DIAMETER_DEFAULT, 'mm'),
 ];
 
 /* Per-pair wing fields. The drawn OUTLINE is the base shape; these are applied
@@ -227,27 +244,27 @@ export const PARAM_SPEC = [
    the drawn curve, scallop / thickness / tilt are as before. */
 const WR = (id, label, min, max, step, def, unit = '', visibleWhen = null) => ({ id, label, kind: 'range', min, max, step, default: def, unit, visibleWhen });
 export const WING_FIELDS = [
-  WR('length', 'Length (span)', 5, 60, 0.5, 26, 'mm'),
-  WR('stretch', 'Stretch — chord scale of the drawn curve', 0.3, 3, 0.01, 1),
-  WR('sweep', 'Sweep — rotation of the drawn curve', -90, 90, 1, 0, '°'),
+  WR('length', 'Length', 5, 60, 0.5, 26, 'mm'),
+  WR('stretch', 'Wing width', 0.3, 3, 0.01, 1),
+  WR('sweep', 'Sweep', -90, 90, 1, 0, '°'),
   WR('scallop', 'Scallop depth', 0, 0.4, 0.01, 0),
-  WR('scallopCount', 'Scallop count', 2, 12, 1, 6, '', (w) => w.scallop > 0),
-  WR('thickness', 'Thickness (STL)', 0.6, 4, 0.05, 1.2, 'mm'),
-  WR('dihedral', 'Tilt — dihedral', -60, 80, 1, 12, '°'),
-  WR('pitch', 'Tilt — pitch', -45, 45, 1, 0, '°'),
+  WR('scallopCount', 'Scallops', 2, 12, 1, 6, '', (w) => w.scallop > 0),
+  WR('thickness', 'Thickness', 0.6, 4, 0.05, 1.2, 'mm'),
+  WR('dihedral', 'Raise', -60, 80, 1, 12, '°'),
+  WR('pitch', 'Twist', -45, 45, 1, 0, '°'),
   /* venation (Phase 2) — visibleWhen receives (pairSpec, params) */
-  WR('veinCount', 'Main veins from the root', 1, 10, 1, 4, '', (w, p) => hasVeins(p)),
-  WR('veinBranch', 'Branching — forks per main vein', 0, 2, 1, 1, '', (w, p) => hasVeins(p)),
-  WR('discal', 'Discal cell (0 off, 1 on)', 0, 1, 1, 1, '', (w, p) => hasVeins(p)),
-  WR('discalSize', 'Discal — closes at this fraction of the vein', 0.15, 0.95, 0.01, 0.55, '', (w, p) => hasVeins(p) && w.discal >= 0.5),
-  WR('discalPos', 'Discal — position across the wing', 0, 1, 0.01, 0.5, '', (w, p) => hasVeins(p) && w.discal >= 0.5),
-  WR('crossDensity', 'Cross-veins — open ↔ segmented', 0, 1, 0.01, 0.1, '', (w, p) => hasVeins(p)),
-  WR('cellRegularity', 'Cells — irregular ↔ grid-like', 0, 1, 0.01, 0.6, '', (w, p) => hasVeins(p)),
-  WR('veinWidth', 'Vein width at the root', 0.4, 3, 0.05, 1.2, 'mm', (w, p) => hasVeins(p)),
-  WR('veinTaper', 'Vein taper root → tip', 0, 0.8, 0.01, 0.15, '', (w, p) => hasVeins(p)),
-  WR('stigma', 'Pterostigma (0 off, 1 on)', 0, 1, 1, 0, '', (w, p) => hasVeins(p)),
-  WR('stigmaSize', 'Pterostigma size', 0.03, 0.4, 0.01, 0.12, '', (w, p) => hasVeins(p) && w.stigma >= 0.5),
-  WR('marginBorder', 'Margin border width', 0.4, 4, 0.05, 1.0, 'mm', (w, p) => hasVeins(p)),
+  WR('veinCount', 'Main veins', 1, 10, 1, 4, '', (w, p) => hasVeins(p)),
+  WR('veinBranch', 'Branching', 0, 2, 1, 1, '', (w, p) => hasVeins(p)),
+  WR('discal', 'Central cell (0 or 1)', 0, 1, 1, 1, '', (w, p) => hasVeins(p)),
+  WR('discalSize', 'Central cell size', 0.15, 0.95, 0.01, 0.55, '', (w, p) => hasVeins(p) && w.discal >= 0.5),
+  WR('discalPos', 'Central cell position', 0, 1, 0.01, 0.5, '', (w, p) => hasVeins(p) && w.discal >= 0.5),
+  WR('crossDensity', 'Cross-veins', 0, 1, 0.01, 0.1, '', (w, p) => hasVeins(p)),
+  WR('cellRegularity', 'Cell regularity', 0, 1, 0.01, 0.6, '', (w, p) => hasVeins(p)),
+  WR('veinWidth', 'Vein width', 0.4, 3, 0.05, 1.2, 'mm', (w, p) => hasVeins(p)),
+  WR('veinTaper', 'Vein taper', 0, 0.8, 0.01, 0.15, '', (w, p) => hasVeins(p)),
+  WR('stigma', 'Wing spot (0 or 1)', 0, 1, 1, 0, '', (w, p) => hasVeins(p)),
+  WR('stigmaSize', 'Wing spot size', 0.03, 0.4, 0.01, 0.12, '', (w, p) => hasVeins(p) && w.stigma >= 0.5),
+  WR('marginBorder', 'Margin width', 0.4, 4, 0.05, 1.0, 'mm', (w, p) => hasVeins(p)),
 ];
 export const VENATION_FIELD_IDS = ['veinCount', 'veinBranch', 'discal', 'discalSize', 'discalPos', 'crossDensity', 'cellRegularity', 'veinWidth', 'veinTaper', 'stigma', 'stigmaSize', 'marginBorder'];
 const VEIN_DEFAULTS = Object.fromEntries(WING_FIELDS.filter((f) => VENATION_FIELD_IDS.includes(f.id)).map((f) => [f.id, f.default]));
@@ -318,7 +335,17 @@ export const PRE_BODY_STYLE = { antennaLift: ANT_LIFT_LEGACY };
 const SPEC_DEFAULTS = Object.fromEntries(PARAM_SPEC.map((s) => [s.id, s.default]));
 SPEC_DEFAULTS.bodyRatios = null;
 SPEC_DEFAULTS.bodyType = 'custom';
-export const DEFAULTS = { ...SPEC_DEFAULTS };
+/* §19: the page opens on a bug with CUTOUTS. The control's declared default stays
+   the solid wing, which is what a bug that names no veins is (the legacy default,
+   and any design saved before DESIGN_VERSION 9). */
+export const PRE_CUTOUT_STYLE = { venation: 'none' };
+/* §20: the FINISH of the scallops, the antennae and the legs. Not a control: 1 is
+   every one of them as it was drawn before DESIGN_VERSION 10 (by branch, bit for
+   bit), 2 is the finished shapes. Params that name none are 1, so nothing saved
+   or built by hand before it moves. */
+SPEC_DEFAULTS.finish = 1;
+export const PRE_FINISH_STYLE = { finish: 1 };
+export const DEFAULTS = { ...SPEC_DEFAULTS, venation: 'cutouts', finish: 2 };
 DEFAULTS.wings = DEFAULT_WINGS;   // .tail filled in after STARTER_TAIL (below); the BUTTERFLY body is applied at the end of the module (§17)
 
 export const defaultParams = () => clone(DEFAULTS);
@@ -737,6 +764,7 @@ export function fitMigratedTail(base, tail) {
    fields) unless it is UNLINKED, when it carries its own drawn spec. */
 export function resolveWingPairs(p) {
   const out = resolveWingPairsRaw(p);
+  if (p.finish === 2) for (const spec of out) spec.finish = 2;   // §20: the finished scallop
   if (out.length && p.wingRootPinch > 0) {
     const L = bodyLayout(p), H = wingHinges(p, L);
     for (const spec of out) {
@@ -1079,7 +1107,9 @@ export function wingShapeProblem(params, model) {
   for (const [k, own] of Object.entries(p.wings.unlinked || {})) { const v = outlineValid(own.points); if (!v.ok) return `pair ${+k + 1}'s outline is refused (${v.reason})`; }
   const pairs = resolveWingPairsRaw(p);
   for (const s of pairs) if (s.tailFits === false) return `the tail would cross pair ${s.index + 1}'s outline`;
-  const m = model || buildBug(p);
+  // (cutouts never decide whether an OUTLINE is acceptable: judged on the solid
+  // wing, so a seed's random wings do not depend on them)
+  const m = model || buildBug(p.venation === 'cutouts' ? { ...p, venation: 'none' } : p);
   const thin = m.floorViolations;
   if (thin.length) return `pair ${thin[0].pair + 1} is under the ${p.minDiameter} mm floor`;
   return null;
@@ -1305,6 +1335,21 @@ function ellipsoid(acc, c, axes, radii, nLat = 8, nLon = 14) {
     acc.tri(N, L[k], L[k1]);
     for (let i = 0; i + 1 < rows.length; i++) acc.quad(rows[i][k], rows[i][k1], rows[i + 1][k1], rows[i + 1][k]);
   }
+}
+/* A finished tube: any number of rings along straight or bent centre points, the
+   last `tail` of them a closing tip (not floor-bound; the ring before them is). */
+function tubeRings20(acc, pts, radii, meta, tips, tail = 0, end = null) {
+  const n = pts.length;
+  const T = pts.map((_, i) => norm(sub(pts[Math.min(n - 1, i + 1)], pts[Math.max(0, i - 1)])));
+  let [N] = frameFor(T[0]);
+  const rings = pts.map((q, i) => {
+    if (i > 0) N = norm(sub(N, mul(T[i], dot(N, T[i]))));
+    return ringAround(q, N, cross(T[i], N), radii[i], FINISH_SIDES);
+  });
+  const ids = loftRings(acc, rings, pts[0], end || pts[n - 1]);
+  if (meta) meta.push(...ids.slice(0, n - tail).map((r) => [r[0], r.length]));
+  if (tips) { const L = ids[n - tail - 1]; tips.push({ apex: ids.capB, ring: [L[0], L.length], rings: ids.slice(n - tail - 1).map((r) => [r[0], r.length]) }); }
+  return T;
 }
 const sphere = (acc, c, r) => ellipsoid(acc, c, [[1, 0, 0], [0, 1, 0], [0, 0, 1]], [r, r, r]);
 
@@ -1631,6 +1676,48 @@ function scallopCut(t, depth, count) {
   const ramp = Math.min(1, (t - SCALLOP_FROM) / 0.08);
   return depth * ramp * (1 - Math.sqrt(Math.abs(Math.sin(Math.PI * f))));   // round lobes, sharp notches
 }
+/* §20, the finished scallop: round lobes of EQUAL LENGTH along the trailing margin,
+   cut square to it, between sharp notches. Lobe k's cut at arc position x (in
+   lobes) is (2 frac(x) - 1)^2 of the depth: an arc of even curvature between two notches; the depth eases in over the first
+   lobe and out over the last, so the margin has no step at either end, and
+   stays off a tail. The depth in mm is SCALLOP_DEPTH of depth x span, bending
+   toward SCALLOP_MAX of a lobe's length, past which lobes would be fingers. */
+export const SCALLOP_STEP_MM = 0.2, SCALLOP_STEPS = 16, SCALLOP_DEPTH = 0.4, SCALLOP_MAX = 0.4;
+/* The margin the scallop runs on, resampled at SCALLOP_STEP_MM (SCALLOP_STEPS to a
+   lobe, if that is finer) with a point on
+   every notch. base: the drawn outline in mm; flags: the tail's dense samples.
+   -> { base, from, isDense, at(i) -> { x, w, n } | null }. */
+function scallopMargin(base, apex, umax, count, flags) {
+  let start = apex; while (start + 1 < base.length && base[start + 1][0] > SCALLOP_FROM * umax) start++;
+  const cum = [0]; for (let i = apex; i < start; i++) cum.push(cum[cum.length - 1] + Math.hypot(base[i + 1][0] - base[i][0], base[i + 1][1] - base[i][1]));
+  const total = cum[cum.length - 1], lobe = total / count, stepMm = Math.min(SCALLOP_STEP_MM, lobe / SCALLOP_STEPS), out = [], from = [], isDense = [], arc = [];
+  const snap = (q) => { const k = Math.round(q / lobe) * lobe; return Math.abs(q - k) <= 0.4 * stepMm ? k : q; };   // a drawn sample this close to a notch IS the notch
+  base.forEach((A, i) => {
+    out.push(A); from.push(i); isDense.push(true); arc.push(i >= apex && i <= start ? snap(cum[i - apex]) : null);
+    if (i < apex || i >= start) return;
+    const B = base[i + 1], s0 = cum[i - apex], L = cum[i - apex + 1] - s0, m = Math.ceil(L / stepMm), at = [];
+    for (let k = 1; k < m; k++) at.push(k / m);
+    const near = (0.4 * stepMm) / L;   // never two points closer than this: their normals would open a kink
+    for (let k = Math.floor(s0 / lobe); k * lobe < s0 + L; k++) {
+      const t = (k * lobe - s0) / L; if (t <= near || t >= 1 - near) continue;
+      for (let q = at.length - 1; q >= 0; q--) if (Math.abs(at[q] - t) < 0.4 / m) at.splice(q, 1);
+      at.push(t);
+    }
+    for (const t of at.sort((a, b) => a - b)) { out.push([lerp(A[0], B[0], t), lerp(A[1], B[1], t)]); from.push(i); isDense.push(false); arc.push(s0 + L * t); }
+  });
+  // how far along the margin the nearest tail sample is
+  const tailArc = flags ? arc.filter((s, i) => s !== null && isDense[i] && flags[from[i]]) : [];
+  const win = Math.max(2, Math.round((0.3 * lobe) / stepMm)), n = out.length;
+  const ease = (y) => { const c = clamp(y, 0, 1); return c * c * (3 - 2 * c); };
+  const at = (i) => {
+    if (arc[i] === null) return null;
+    const x = arc[i] / lobe, a = out[Math.max(0, i - win)], b = out[Math.min(n - 1, i + win)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    let w = ease(x) * ease(count - x);
+    for (const s of tailArc) w = Math.min(w, ease(Math.abs(s - arc[i]) / lobe - 0.25));
+    return { x, w, n: [(b[1] - a[1]) / l, -(b[0] - a[0]) / l] };   // the outline runs clockwise: this is INTO the wing
+  };
+  return { base: out, from, isDense, at, lobe };
+}
 
 /* The wing transform: planform (u span, w chord, h normal offset) -> world.
    sweep (yaw in plane, + = backward) -> pitch (about the swept span axis,
@@ -1888,7 +1975,10 @@ function insetLoops(loops, want, aAt, extraAt = null, capAt = null, noFold = fal
       // edge not incident to this point
       const d = [-nn[0], -nn[1]];
       let room = Infinity;
+      // (an edge farther than this cannot be what holds the radius: skipped unread)
+      const far = (a + E[i]) / ROUND_ROOM_FRAC + 1e-6;
       for (const [lj, j, p, q] of edges) {
+        if ((p[0] - P[0] > far && q[0] - P[0] > far) || (P[0] - p[0] > far && P[0] - q[0] > far) || (p[1] - P[1] > far && q[1] - P[1] > far) || (P[1] - p[1] > far && P[1] - q[1] > far)) continue;
         if (lj === li && (j === i || (j + 1) % n === i)) continue;
         const ex = q[0] - p[0], ey = q[1] - p[1], den = d[0] * ey - d[1] * ex;
         if (Math.abs(den) < 1e-14) continue;
@@ -1929,6 +2019,39 @@ function insetLoops(loops, want, aAt, extraAt = null, capAt = null, noFold = fal
     return res;
   });
   return out;
+}
+/* CUTOUTS (§19). A loop with every edge cut to at most `step` (points ON the
+   edge, so the curve does not move), and the most a bead may take at each point
+   of a set of loops: `frac` of the thinnest wall to ANOTHER loop along the
+   point's two edges. (insetLoops' own room is one ray inward from the point, and
+   a thin wall facing the middle of a long edge is not on it: two rims of a 1 mm
+   web crossed there.) */
+const CUT_RIM_STEP_MM = 0.5;
+function denseLoop(L, step) {
+  const out = [];
+  for (let i = 0; i < L.length; i++) { const a = L[i], b = L[(i + 1) % L.length], m = Math.max(1, Math.ceil(dist2(a, b) / step)); out.push(a); for (let k = 1; k < m; k++) out.push(lerp2(a, b, k / m)); }
+  return out;
+}
+function wallCap(loops, frac) {
+  const FAR = 4, box = loops.map((L) => { const b = [Infinity, Infinity, -Infinity, -Infinity]; for (const q of L) { b[0] = Math.min(b[0], q[0]); b[1] = Math.min(b[1], q[1]); b[2] = Math.max(b[2], q[0]); b[3] = Math.max(b[3], q[1]); } return b; });
+  const wall = loops.map((L) => new Float64Array(L.length).fill(FAR));    // per EDGE i -> i + 1
+  const sd = (p, a, b) => { const ex = b[0] - a[0], ey = b[1] - a[1], t = clamp(((p[0] - a[0]) * ex + (p[1] - a[1]) * ey) / (ex * ex + ey * ey || 1e-30), 0, 1); return Math.hypot(p[0] - a[0] - t * ex, p[1] - a[1] - t * ey); };
+  loops.forEach((A, l) => loops.forEach((B, m) => {
+    if (l === m) return;
+    const b = box[l], near = B.map((q) => (b[0] - q[0] < FAR && q[0] - b[2] < FAR && b[1] - q[1] < FAR && q[1] - b[3] < FAR ? 1 : 0));
+    // each point of B against each edge of A; the two edges at it share the reading
+    for (let j = 0; j < B.length; j++) {
+      if (!near[j]) continue;
+      const j0 = (j + B.length - 1) % B.length;
+      for (let i = 0; i < A.length; i++) {
+        const a = A[i], c = A[(i + 1) % A.length], q = B[j];
+        if (Math.abs(q[0] - a[0]) > FAR || Math.abs(q[1] - a[1]) > FAR) continue;
+        const d = sd(q, a, c);
+        if (d < wall[l][i]) wall[l][i] = d; if (d < wall[m][j]) wall[m][j] = d; if (d < wall[m][j0]) wall[m][j0] = d;
+      }
+    }
+  }));
+  return wall.map((w) => w.map((d, i) => frac * Math.min(d, w[(i + w.length - 1) % w.length])));
 }
 /* The same inset on an already-TRIANGULATED coarse mesh, for HOLES: the
    frame's cells are conforming and fragile to re-triangulate, so instead its
@@ -2281,16 +2404,46 @@ function applyRootWarp(spec, poly) {
   return { ...ident(), rootReduced: true };
 }
 
+/* Interior points on a triangular grid over the part of a wing the burial moves:
+   inside the material, clear of every edge, and not deep under the body, where
+   nothing shows. */
+export const BURY_GRID_MM = 0.6;
+function buryGrid(loops, moves, out) {
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+  for (const q of loops[0]) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
+  const g = BURY_GRID_MM, pts = [];
+  for (let j = 0, y = y0 + g / 3; y < y1; j++, y += g * Math.sqrt(3) / 2) for (let x = x0 + g / 3 + (j % 2 ? g / 2 : 0); x < x1; x += g) {
+    if (out(x, y) < -g || !moves(x, y)) continue;
+    let near = Infinity, inside = false;
+    loops.forEach((L, l) => {
+      let c = false;
+      for (let i = 0, k = L.length - 1; i < L.length; k = i++) {
+        const a = L[i], b = L[k];
+        near = Math.min(near, segDist2(x, y, a, b));
+        if ((a[1] > y) !== (b[1] > y) && x < ((b[0] - a[0]) * (y - a[1])) / (b[1] - a[1]) + a[0]) c = !c;
+      }
+      if (l === 0) inside = c; else if (c) inside = false;
+    });
+    if (inside && near > (0.6 * g) ** 2) pts.push([x, y]);
+  }
+  return pts;
+}
+const segDist2 = (x, y, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = clamp(((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1e-30), 0, 1); return (x - a[0] - t * dx) ** 2 + (y - a[1] - t * dy) ** 2; };
+
 function drawnPlanformMm(spec) {
   const span = spec.length;
-  const base = spec.dense.map(([u, w]) => [u * span, w * span * spec.stretch]);
+  let base = spec.dense.map(([u, w]) => [u * span, w * span * spec.stretch]);
   let umax = 0; for (const q of base) umax = Math.max(umax, q[0]);
   let apex = 0; for (let i = 1; i < base.length; i++) if (base[i][0] > base[apex][0]) apex = i;
+  // §20: a finished scallop runs on its own fine sampling of the margin
+  const soft = spec.finish === 2 && spec.scallop > 0 ? scallopMargin(base, apex, umax, Math.round(spec.scallopCount), tailFlagsFor(spec, spec.dense.length)) : null;
+  if (soft) base = soft.base;
   // Scallops on the TRAILING half (apex -> root trail), each point pulled
   // toward the span line by the cut. If that crosses the outline the depth is
   // halved until it does not (reported on the part).
   let depth = spec.scallop, scalloped = base;
-  const applyScallop = (d) => base.map(([u, w], i) => (i > apex ? [u, w * (1 - scallopCut(u / umax, d, Math.round(spec.scallopCount)))] : [u, w]));
+  const applyScallop = (d) => (soft ? applySoft(d) : base.map(([u, w], i) => (i > apex ? [u, w * (1 - scallopCut(u / umax, d, Math.round(spec.scallopCount)))] : [u, w])));
+  const applySoft = (d) => { const cap = SCALLOP_MAX * soft.lobe, mm = cap * Math.tanh((SCALLOP_DEPTH * d * span) / cap); return base.map((q, i) => { const m = soft.at(i); if (!m) return q; const c = mm * m.w * (2 * (m.x - Math.floor(m.x)) - 1) ** 2; return [q[0] + m.n[0] * c, q[1] + m.n[1] * c]; }); };
   let scallopReduced = false;
   if (depth > 0) {
     const okW = (q) => polygonSimple(q) && polygonClear(q, OUTLINE_CLEARANCE * span);
@@ -2302,6 +2455,10 @@ function drawnPlanformMm(spec) {
   // the DRAWN outline before the scallop law cuts it (the same root map): what
   // the smoothness clause reads — a scallop is a law applied on top, deliberate by construction
   const drawn = rw.warp ? applyRootWarp(spec, base).poly : base;
+  if (soft) {   // back to the dense samples' own numbering: a point between two of them carries the earlier one
+    rw.posOf = rw.posOf.filter((_, i) => soft.isDense[i]);
+    rw.srcOf = rw.srcOf.map((d) => (d >= 0 ? soft.from[d] : -1));
+  }
   return { base, drawn, scalloped: rw.poly, apex, umax, scallopReduced, rootWarp: rw.warp, rootReduced: rw.rootReduced, posOf: rw.posOf, srcOf: rw.srcOf };
 }
 
@@ -2367,7 +2524,7 @@ function buildWingPair(acc, p, L, spec, hingeInfo, isLast, N) {
     // measured, a rim point 8 µm outside a thorax's back end, where it falls
     // to the waist, read a millimetre inside and was left square (E3)
     const memoX = new Map();
-    exactOut = (u, w) => { const k = `${u},${w}`; let d = memoX.get(k); if (d === undefined) { const v = W(u, w, 0); d = J.burial.exact(v[0], v[1]); memoX.set(k, d); } return d; };
+    exactOut = (u, w) => { const k = `${u},${w}`; let d = memoX.get(k); if (d === undefined) { const v = W(u, w, 0); d = J.burial.clearOf(v[0], v[1]) ? Infinity : J.burial.exact(v[0], v[1]); memoX.set(k, d); } return d; };   // (only its sign matters outside)
     // the free runs: consecutive outline points outside the body's silhouette
     freeRuns = [];
     const np = J.poly.length, out = J.poly.map((q) => outside(q[0], q[1]) > 0);
@@ -2396,7 +2553,11 @@ function buildWingPair(acc, p, L, spec, hingeInfo, isLast, N) {
      transform: the same W that places the slab places every vein and hole. */
   const mode = p.venation;
   let plan = null;
-  if (mode !== 'none') {
+  if (mode === 'cutouts' && !spec.uncut) {
+    // §19: one cell, the whole planform, with every hole in it
+    const f0 = tailFlagsFor(spec, spec.dense.length);
+    plan = planCutouts(scalloped, f0 && srcOf.map((d, i) => (d >= 0 ? f0[d] : false)), { index: spec.index, floor: p.minDiameter, minHole: Math.max(p.minCellMm, p.minDiameter), step: spec.draft ? 0.2 : undefined, open: p.cutOpen, web: p.cutWeb, spot: p.cutSpot, solid: spec.solid });
+  } else if (mode !== 'none' && mode !== 'cutouts') {
     // the tail flags are per DENSE sample; a point the root map inserted takes
     // the flag of both its neighbours (it is never in a tail: the root is not)
     const f0 = tailFlagsFor(spec, spec.dense.length);
@@ -2472,7 +2633,28 @@ function buildWingPair(acc, p, L, spec, hingeInfo, isLast, N) {
   const aRound = J ? (q, P) => { const b = bury(q[0], q[1], edge.h(q[0], q[1])); return radius(q[0], q[1]) * clamp(1 + exactOut(P[0], P[1]) / ROUND_ROOT_RAMP_MM, 0, 1) * (b ? b[0] : 1); }
     : (q, P) => radius(q[0], q[1]) * clamp((P[0] - r0) / ROUND_ROOT_RAMP_MM, 0, 1);
   let tri, pts, apex = null, movedOf = null, roundReduced = 0;
-  if (plan && mode === 'holes') {
+  if (plan && (mode === 'cutouts' || (mode === 'holes' && spec.finish === 2))) {
+    // the outline (blended or with its root tab) and every hole as loops, their
+    // skins' edges moved in by the bead FIRST and the moved loops triangulated,
+    // as on a solid wing — so no triangle can flip and no bead has to shrink
+    // for one (moving the frame's own triangulation, as HOLES did before §20 and
+    // still does on a design saved then, left rim points square on two library
+    // shapes, and a whole scallop's edge square beside a fine one)
+    // (a mesh hole is straight-edged and keeps its own points: cut to the step, a
+    // three-pair bug was 584,000 triangles)
+    const step = mode === 'holes' ? Infinity : CUT_RIM_STEP_MM;
+    const loops = [denseLoop(poly, step), ...plan.cells.flatMap((c) => c.holes).map((h) => denseLoop(polyArea(h) > 0 ? h.slice().reverse() : h, step))];
+    const cap = round > 0 ? wallCap(loops, ROUND_ROOM_FRAC) : null;
+    const moved = round > 0 ? insetLoops(loops, wantRound, aRound, null, (l, i) => cap[l][i], !!J) : loops.map((L) => ({ pts: L, apex: null, reduced: 0 }));
+    const idOf = new Map(); pts = []; if (round > 0) { apex = []; movedOf = new Map(); }
+    moved.forEach((m, l) => { roundReduced += m.reduced; m.pts.forEach((q, i) => { const k = `${q[0]},${q[1]}`; if (idOf.has(k)) throw new Error('cutouts: two edge points coincide'); idOf.set(k, pts.length); pts.push(q); if (apex) { apex.push(m.apex[i]); movedOf.set(`${loops[l][i][0]},${loops[l][i][1]}`, q); } }); });
+    // where the wing sinks into the body its surface curves: interior points
+    // there, so the slope is drawn by small triangles and not by the long ones
+    // the outline alone gives (BURY_GRID_MM; the page's draft goes without)
+    const inner = J && !spec.draft ? buryGrid(moved.map((m) => m.pts), (u, w) => { const b = bury(u, w, edge.h(u, w)); return !!b && (Math.abs(b[0] - 1) > 1e-6 || Math.abs(b[1]) > 1e-6); }, (u, w) => { const v = W(u, w, 0); return J.burial.exact(v[0], v[1]); }) : [];
+    for (const q of inner) { idOf.set(`${q[0]},${q[1]}`, pts.length); pts.push(q); if (apex) apex.push(null); }
+    tri = cdt(moved.map((m) => m.pts), inner).map((t) => t.map((q) => idOf.get(`${q[0]},${q[1]}`)));
+  } else if (plan && mode === 'holes') {
     // ONE conforming triangulation: every cut cell is a ring of quads between
     // its outline and its hole, every solid cell is ear-clipped with its shared
     // vertices kept, and the root tab is three triangles through R — so the
@@ -2501,7 +2683,8 @@ function buildWingPair(acc, p, L, spec, hingeInfo, isLast, N) {
     }
     tri = delaunayFlip(P, earClip(P)); pts = P;
   }
-  for (let s = 0; s < WING_SUBDIV; s++) ({ pts, tris: tri, apex } = subdivide(pts, tri, apex));
+  // (a cutout wing's edges are already sampled where they turn: once is enough)
+  for (let s = plan && plan.cutouts ? (spec.draft ? 2 : 1) : 0; s < WING_SUBDIV; s++) ({ pts, tris: tri, apex } = subdivide(pts, tri, apex));
   // a subdivision midpoint's radius is the mean of its ends' while its
   // half-thickness is the edge law's at the chord's midpoint, which on a
   // concave stretch can be a hair smaller: there the skin edge steps back
@@ -2596,7 +2779,8 @@ function buildWingPair(acc, p, L, spec, hingeInfo, isLast, N) {
     // the vein floor: the narrowest vein (the tip width under the taper) and,
     // in HOLES, the margin border, against minDiameter — the same block-the-STL
     // rule as the drawn outline, reported on the part for floorViolations
-    const veinMin = spec.veinWidth * (1 - spec.veinTaper), border = mode === 'holes' ? spec.marginBorder : Infinity;
+    // (cutouts have no vein: every wall is held over the floor by the plan itself, holdWalls)
+    const veinMin = mode === 'cutouts' ? Infinity : spec.veinWidth * (1 - spec.veinTaper), border = mode === 'holes' ? spec.marginBorder : Infinity;
     part.meta.veinFloor = { veinMin, border, under: veinMin < minW - 1e-9 || border < minW - 1e-9 };
   }
   part.meta.thickness = thick;
@@ -3077,6 +3261,7 @@ function buildLegs(acc, p, L) {
     const part = acc.begin(`leg${i + 1}`, 'leg', 'R');
     part.meta.tubeRings = [];
     if (p.pointedTips) part.meta.points = [];
+    if (finished(p)) { finishedLeg(acc, p, pts, rad, part, i, reach); continue; }
     for (let s = 0; s < 4; s++) frustum(acc, pts[s], pts[s + 1], rad[s], rad[s + 1], part.meta.tubeRings, s === 3 ? part.meta.points : undefined);
     acc.end();
     // a joint between two segments is a knuckle; the END of the tarsus is not a
@@ -3087,6 +3272,68 @@ function buildLegs(acc, p, L) {
       acc.end();
     }
   }
+}
+
+/* §20, a finished leg: one 20-sided tube from the body to the nib. A segment
+   swells a little between its joints (LEG_SWELL, only as far as the leg is out
+   from under the body) and comes down to them; at a joint the tube goes round an
+   arc of LEG_BEND tube radii. Where the segments are too short for an arc the
+   tube cannot fold through (a tucked leg folds right back), it stops there and a
+   ball of the tube's own radius carries the bend. A pointed tarsus closes in one
+   curve from its last ring to the nib. */
+export const LEG_SWELL = [0, 0.22, 0.1, 0], LEG_RINGS = 9, LEG_BEND = 1.3, LEG_BEND_MIN = 1.08, LEG_BALL = 1.01;
+function finishedLeg(acc, p, pts, rad, part, i, reach) {
+  const len = [0, 1, 2, 3].map((s) => Math.hypot(...sub(pts[s + 1], pts[s]))), dir = [0, 1, 2, 3].map((s) => norm(sub(pts[s + 1], pts[s])));
+  // the arc at each joint: how far back along both segments it starts (0: a ball)
+  const back = [0, 0, 0, 0, 0], turn = [0, 0, 0, 0, 0];
+  for (let s = 1; s <= 3; s++) {
+    turn[s] = Math.acos(clamp(dot(dir[s - 1], dir[s]), -1, 1));
+    const tn = Math.tan(turn[s] / 2), R = Math.min(LEG_BEND * rad[s], (0.48 * Math.min(len[s - 1], len[s])) / Math.max(tn, 1e-9));
+    back[s] = turn[s] > 1e-3 && R >= LEG_BEND_MIN * rad[s] ? R * tn : 0;
+  }
+  const balls = [];
+  let C = [], R = [], first = true, nth = 1;
+  const flush = (pointed) => {
+    if (!first) { acc.end(); }
+    const q = first ? part : acc.begin(`leg${i + 1}-part${++nth}`, 'leg', 'R');
+    q.meta.tubeRings = []; q.meta.points = [];
+    tubeRings20(acc, C, R, q.meta.tubeRings, pointed ? q.meta.points : undefined, pointed ? TIP_RINGS : 0);
+    first = false; C = []; R = [];
+  };
+  for (let s = 0; s < 4; s++) {
+    const a = back[s], b = back[s + 1], n = LEG_RINGS - 1;
+    for (let k = C.length && a === 0 ? 1 : 0; k <= n; k++) {
+      const d = a + ((len[s] - a - b) * k) / n, x = d / len[s];
+      C.push(add(pts[s], mul(dir[s], d)));
+      R.push(lerp(rad[s], rad[s + 1], x) * (1 + reach * LEG_SWELL[s] * Math.sin((Math.PI * k) / n) ** 2));
+    }
+    if (s === 3) break;
+    if (b > 0) {
+      // the arc: tangent to both segments, its ends the rings just pushed and the next segment's first
+      const th = turn[s + 1], Rb = b / Math.tan(th / 2), nIn = norm(sub(dir[s + 1], mul(dir[s], dot(dir[s], dir[s + 1]))));
+      const p0 = sub(pts[s + 1], mul(dir[s], b)), c = add(p0, mul(nIn, Rb)), m = Math.max(2, Math.ceil(th / (Math.PI / 18)));
+      const ra = lerp(rad[s], rad[s + 1], 1 - b / len[s]), rb = lerp(rad[s + 1], rad[s + 2], b / len[s + 1]);
+      for (let k = 1; k < m; k++) { const f = (th * k) / m; C.push(add(c, add(mul(nIn, -Rb * Math.cos(f)), mul(dir[s], Rb * Math.sin(f))))); R.push(lerp(ra, rb, k / m)); }
+    } else if (turn[s + 1] > 1e-3) { balls.push(s + 1); flush(false); }
+  }
+  if (p.pointedTips) for (const [a, r] of tipProfile(rad[4], TIP_REACH * rad[4])) { C.push(add(pts[4], mul(dir[3], a))); R.push(r); }
+  else balls.push(4);
+  flush(p.pointedTips);
+  acc.end();
+  part.meta.joints = [1, 2, 3].map((s) => (back[s] > 0 ? 'bend' : balls.includes(s) ? 'ball' : 'straight'));
+  for (const s of balls) {
+    acc.begin(`leg${i + 1}-joint${s}`, 'leg', 'R');
+    ellipsoid(acc, pts[s], [[1, 0, 0], [0, 1, 0], [0, 0, 1]], [rad[s] * LEG_BALL, rad[s] * LEG_BALL, rad[s] * LEG_BALL], 14, 24);
+    acc.end();
+  }
+}
+/* A tip that leaves its tube along the tube's own line and closes on the nib:
+   r = r0 (1 - x^2) down to TIP_NIB_MM. [distance past the last ring, radius]. */
+export const TIP_REACH = 3, TIP_RINGS = 8;
+function tipProfile(r0, len) {
+  const out = [], x1 = Math.sqrt(1 - TIP_NIB_MM / r0);
+  for (let k = 1; k <= TIP_RINGS; k++) { const x = (x1 * k) / TIP_RINGS; out.push([len * x, r0 * (1 - x * x)]); }
+  return out;
 }
 
 /* ------------------------------------------------------------------ */
@@ -3132,6 +3379,7 @@ function buildAntenna(acc, p, L) {
   const elbowed = type === 'elbowed';
   const pointed = p.pointedTips;
   const M = teardrop ? 56 : elbowed ? 40 : 28;
+  const fin = finished(p);
   const pts = [root], rad = [];
   const rTip = type === 'bristle' ? floorR : Math.max(floorR, r0 * 0.8);
   if (type === 'bristle') r0 = Math.max(floorR, r0 * 1.6);
@@ -3163,6 +3411,12 @@ function buildAntenna(acc, p, L) {
   }
   const part = acc.begin('antenna', 'antenna', 'R');
   part.meta.tubeRings = [];
+  if (fin) {
+    finishedAntenna(acc, p, part, pts, rad, { teardrop, floorR, len0, M, r0, rTip });
+    acc.end();
+    if (type === 'feathered') finishedPinnae(acc, p, pts, len0, M, floorR);
+    return;
+  }
   if (pointed) part.meta.points = [];
   const T = tubeAlong(acc, pts, rad, part.meta.tubeRings, pointed ? part.meta.points : undefined);
   if (teardrop) part.meta.club = { length: p.clubLength, width: p.clubWidth, taper: p.clubTaper, rBase: rad[Math.floor(M * (1 - p.clubLength))], rings: part.meta.tubeRings.slice() };
@@ -3214,6 +3468,67 @@ function buildAntenna(acc, p, L) {
     }
     acc.end();
   }
+}
+
+/* §20, a finished antenna. A CLUB swells smoothly from the shaft to its full
+   width and closes in a round head: half an ellipse from the widest ring to the
+   end, so its profile has no corner and nothing stands past it. clubTaper moves
+   the widest ring back, which draws the head longer. clubLength 0 is the same
+   head at the old knob's size. Any other antenna ends as a leg does: a curve to
+   the nib when tips are pointed, a half ball when they are round. */
+export const HEAD_RINGS = 24;
+export function clubProfile(rBase, width, taper) {   // [x along the club, radius], x in (0, 1]
+  const rClub = rBase * width, xp = lerp(0.7, 0.45, taper), out = [], K = 26;
+  for (let k = 1; k <= K; k++) { const x = k / K, g = x * x * (3 - 2 * x); out.push([xp * x, rBase + (rClub - rBase) * g]); }
+  for (let k = 1; k <= HEAD_RINGS; k++) { const a = (Math.PI / 2) * (k / HEAD_RINGS); out.push([xp + (1 - xp) * Math.sin(a), rClub * Math.cos(a)]); }
+  out[out.length - 1][1] = 0;
+  return out;
+}
+function finishedAntenna(acc, p, part, pts, rad, { teardrop, floorR, len0, M, r0, rTip }) {
+  const at = (s) => { const x = clamp(s, 0, 1) * M, i = Math.min(M - 1, Math.floor(x)); return add(mul(pts[i], 1 - (x - i)), mul(pts[i + 1], x - i)); };
+  const dEnd = norm(sub(pts[M], pts[M - 1]));
+  const club = p.antennaType === 'clubbed', cl = teardrop ? p.clubLength : club ? clamp(5.2 * rTip / len0, 0.05, 0.5) : 0;
+  const C = [], R = [], shaft = (s) => Math.max(floorR, lerp(r0, rTip, s));
+  const s0 = 1 - cl, n0 = Math.max(6, Math.round(M * s0 / 2));
+  for (let k = 0; k <= n0; k++) { const s = (s0 * k) / n0; C.push(at(s)); R.push(shaft(s)); }
+  let tail;
+  if (club) {
+    const prof = clubProfile(shaft(s0), teardrop ? p.clubWidth : 2.2, teardrop ? p.clubTaper : 0);
+    prof.pop();   // the last ring would be a point: the cap's own vertex is the end
+    for (const [x, r] of prof) { C.push(at(s0 + cl * x)); R.push(r); }
+    // the cap closes the head at the antenna's own end
+    tail = prof.filter(([, r]) => r < floorR - 1e-12).length;
+    part.meta.club = { length: cl, width: teardrop ? p.clubWidth : 2.2, taper: teardrop ? p.clubTaper : 0, rBase: shaft(s0) };
+  } else if (p.pointedTips) {
+    for (const [a, r] of tipProfile(rTip, TIP_REACH * rTip)) { C.push(add(pts[M], mul(dEnd, a))); R.push(r); }
+    tail = TIP_RINGS;
+  } else {
+    for (let k = 1; k < 8; k++) { const a = (Math.PI / 2) * (k / 8); C.push(add(pts[M], mul(dEnd, rTip * Math.sin(a)))); R.push(rTip * Math.cos(a)); }
+    tail = 7;
+  }
+  const tips = [];
+  tubeRings20(acc, C, R, part.meta.tubeRings, tips, tail, club ? pts[M] : p.pointedTips ? null : add(pts[M], mul(dEnd, rTip)));
+  if (club) part.meta.club.rings = part.meta.tubeRings.slice();
+  if (club || !p.pointedTips) part.meta.rounds = tips; else part.meta.points = tips;
+}
+/* The finished pinnae: the leaf envelope of the pointed antenna at either tip
+   style, each a thin tube ending as the antenna does. */
+function finishedPinnae(acc, p, pts, len0, M, floorR) {
+  const pp = acc.begin('antenna-pinnae', 'antenna', 'R');
+  pp.meta.tubeRings = []; pp.meta.points = [];
+  const K = 15, leaf = (s) => (s < 0.35 ? Math.sin((Math.PI / 2) * (s / 0.35)) ** 0.6 : ((1 - s) / 0.65) ** 1.15);
+  for (let k = 0; k < K; k++) {
+    const s = 0.06 + (0.9 * k) / (K - 1), i = Math.round(s * M), pl = 0.3 * len0 * leaf(s);
+    if (pl < 2 * floorR) continue;
+    const T = norm(sub(pts[Math.min(M, i + 1)], pts[Math.max(0, i - 1)])), lat = norm(cross(T, [0, 0, 1]));
+    for (const sg of [1, -1]) {
+      const d = norm(add(mul(T, 0.75), mul(lat, sg * 0.66)));
+      const C = [pts[i], add(pts[i], mul(d, pl))], R = [floorR, floorR];
+      for (const [a, r] of tipProfile(floorR, TIP_REACH * floorR)) { C.push(add(C[1], mul(d, a))); R.push(r); }
+      tubeRings20(acc, C, R, pp.meta.tubeRings, pp.meta.points, TIP_RINGS);
+    }
+  }
+  acc.end();
 }
 
 function rotateAbout(v, k, a) {   // Rodrigues
@@ -3274,6 +3589,7 @@ export function normalizeParams(p, notes = []) {
   // hand-built params object) are CUSTOM with no proportions — their fine
   // fields are the body, exactly as given, and nothing re-derives them
   if (!('bodyType' in p)) q.bodyType = 'custom';
+  q.finish = Number(p.finish) === 2 ? 2 : 1;   // §20
   q.bodyRatios = normalizeBodyRatios(p.bodyRatios) || (q.bodyType !== 'custom' ? { ...BODY_PRESETS[q.bodyType].ratios } : null);
   const W = p.wings || {};
   q.wings = {
@@ -3291,7 +3607,7 @@ export function normalizeParams(p, notes = []) {
 
 /* ---------------- designs (save / load) ---------------- */
 export const DESIGN_FORMAT = 'parametric-bug-design';
-export const DESIGN_VERSION = 8;   // 8: body types (§17) — bodyType / bodySize / bodyWidth / bodyRatios and the antenna lift; a v7 file carries none of them and loads CUSTOM with its exact fine values and the lift at the old 0.35 rise, so it builds bit for bit as saved; 7: the wing–body junction blend (wingJunction) — a v6 file loads with the blend at 0, its drawn roots and root tabs, so it looks as saved; 6: the blended wing root (wingRootPinch) — a v5 file loads with the pinch at 0, its straight root chord, so it looks as saved; 5: the edges pass (the rounded edge, wingEdgeRound) — a v4 file loads with the round at 0, so it looks as saved; 4: the elegance pass (edge profile, club shape, segment style, pointed tips) — a v1-3 file loads with LEGACY_STYLE for the new fields, so it looks as it did; 3: venation (Phase 2) — a `venation` mode and per-pair vein fields, all defaulted when absent; 2: the tail is an outline group (wings.tail); v1 files load and migrate
+export const DESIGN_VERSION = 10;   // 10: the finish (§20) — a v9 file loads with finish 1, its scallops, antennae and legs as saved; 9: cutouts (§19) — a v8 file that names no veins is a solid wing (PRE_CUTOUT_STYLE). 8: body types (§17) — bodyType / bodySize / bodyWidth / bodyRatios and the antenna lift; a v7 file carries none of them and loads CUSTOM with its exact fine values and the lift at the old 0.35 rise, so it builds bit for bit as saved; 7: the wing–body junction blend (wingJunction) — a v6 file loads with the blend at 0, its drawn roots and root tabs, so it looks as saved; 6: the blended wing root (wingRootPinch) — a v5 file loads with the pinch at 0, its straight root chord, so it looks as saved; 5: the edges pass (the rounded edge, wingEdgeRound) — a v4 file loads with the round at 0, so it looks as saved; 4: the elegance pass (edge profile, club shape, segment style, pointed tips) — a v1-3 file loads with LEGACY_STYLE for the new fields, so it looks as it did; 3: venation (Phase 2) — a `venation` mode and per-pair vein fields, all defaulted when absent; 2: the tail is an outline group (wings.tail); v1 files load and migrate
 export function designFromParams(p, name = '') {
   return { format: DESIGN_FORMAT, version: DESIGN_VERSION, name, params: clone(p) };
 }
@@ -3307,6 +3623,8 @@ export function paramsFromDesign(doc) {
   if (!(doc.version >= 6)) for (const [k, v] of Object.entries(PRE_ROOT_STYLE)) if (!(k in raw)) raw[k] = v;
   if (!(doc.version >= 7)) for (const [k, v] of Object.entries(PRE_JUNCTION_STYLE)) if (!(k in raw)) raw[k] = v;
   if (!(doc.version >= 8)) for (const [k, v] of Object.entries(PRE_BODY_STYLE)) if (!(k in raw)) raw[k] = v;
+  if (!(doc.version >= 9)) for (const [k, v] of Object.entries(PRE_CUTOUT_STYLE)) if (!(k in raw)) raw[k] = v;
+  if (!(doc.version >= 10)) for (const [k, v] of Object.entries(PRE_FINISH_STYLE)) if (!(k in raw)) raw[k] = v;
   const params = normalizeParams(raw, notes);
   return { ok: true, params, notes };
 }
@@ -3367,8 +3685,11 @@ function burialField(p, L, outline) {
     }
     return pointInPoly(sil, x, y) ? -d : d;
   };
+  let sx = 0, sy0 = Infinity, sy1 = -Infinity; for (const [x, y] of sil) { sx = Math.max(sx, x); sy0 = Math.min(sy0, y); sy1 = Math.max(sy1, y); }
   return {
     exact,
+    // certainly farther than `by` outside the silhouette (its box says so), without measuring
+    clearOf: (x, y, by = 0) => Math.abs(x) - sx > by || y - sy1 > by || sy0 - y > by,
     // (past either end of the body the distance runs on along y: |x| - rx(y)
     // alone read a tail passing BEHIND the abdomen as at the body's flank)
     dist: (x, y) => Math.max(Math.abs(x) - at(RX, y), y - L.yMax, L.yMin - y),
@@ -3421,6 +3742,42 @@ function junctionFor(p, L, specs, hinges) {
     return { r: p.wingJunction, poly, src, world: Jk.outline, fillMm2: Jk.fillMm2, addedMm2: Jk.addedMm2, burial };
   });
 }
+/* CUTOUTS (§19): the room each wing leaves its holes, as spec.solid(q) — mm from
+   the planform point q to material a hole must not open onto: the body with
+   what is buried in it, and every OTHER wing as drawn (a hole over another wing
+   is half filled from above, and in the cut-out file its edge is a sliver). Read
+   on the REAL pose, before a pair is flattened for editing, so the plan is the
+   same one the finished bug has. */
+export const CUT_ROOT_CLEAR_MM = 1.4, CUT_ROOT_CLEAR_FRAC = 0.045;
+function cutoutRoom(p, L, pairs, hinges, junction) {
+  let span = 0;
+  const wings = pairs.map((spec) => {
+    const W = wingTransform(hinges[spec.index].hinge, spec.length, spec.sweep, spec.pitch, spec.dihedral);
+    const loop = drawnPlanformMm(spec).scalloped.map(([u, w]) => { const v = W(u, w, 0); span = Math.max(span, 2 * v[0]); return [v[0], v[1]]; });
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity; for (const q of loop) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); y0 = Math.min(y0, q[1]); y1 = Math.max(y1, q[1]); }
+    return { W, loop, box: [x0, y0, x1, y1] };
+  });
+  const burial = junction ? null : burialField(p, L, bodySilhouette(p, L)), clearRoot = Math.max(CUT_ROOT_CLEAR_MM, CUT_ROOT_CLEAR_FRAC * span), FAR = 6;
+  const toWing = ({ loop, box }, x, y) => {
+    if (box[0] - x > FAR || x - box[2] > FAR || box[1] - y > FAR || y - box[3] > FAR) return FAR;
+    let d = FAR;
+    for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) {
+      const a = loop[j], ex = loop[i][0] - a[0], ey = loop[i][1] - a[1], t = clamp(((x - a[0]) * ex + (y - a[1]) * ey) / (ex * ex + ey * ey || 1e-30), 0, 1);
+      d = Math.min(d, Math.hypot(x - a[0] - t * ex, y - a[1] - t * ey));
+    }
+    return pointInPoly(loop, x, y) ? -d : d;
+  };
+  pairs.forEach((spec, k) => {
+    const B = burial || (junction[k] && !junction[k].failed ? junction[k].burial : burialField(p, L, bodySilhouette(p, L)));
+    spec.solid = (q) => {
+      const [x, y] = wings[k].W(q[0], q[1], 0);
+      let room = B.clearOf(x, y, clearRoot + FAR) ? FAR : B.exact(x, y) - clearRoot;
+      for (let m = 0; m < wings.length && room > 0; m++) if (m !== k) room = Math.min(room, toWing(wings[m], x, y) - p.minDiameter);
+      return room;
+    };
+  });
+}
+
 /* The planform point (u, w) whose mid-surface lands on world x-y `q` under the
    wing transform W (Newton from the nearest drawn point; W is affine but for
    the pitch, which grows along the span). */
@@ -3442,6 +3799,11 @@ function planformOf(W, q, near) {
 export function buildBug(params, opts = {}) {
   const notes = [];
   const p = normalizeParams(params, notes);
+  // opts.draft: what a slider shows WHILE IT IS DRAGGED on a bug with cutouts —
+  // the same plan on a coarser raster, square edges. Never exported: the page
+  // builds the full model when the hand rests and before any export.
+  const draft = !!opts.draft && p.venation === 'cutouts';
+  if (draft) p.wingEdgeRound = 0;
   const L = bodyLayout(p);
   const acc = new Acc();
   buildBody(acc, p, L);
@@ -3452,6 +3814,7 @@ export function buildBug(params, opts = {}) {
   // the junction blend, on the REAL pose (before any display flattening)
   const junction = p.wingJunction > 0 && pairs.length ? junctionFor(p, L, pairs, hinges) : null;
   if (junction) junction.forEach((J, k) => { if (J && !J.failed) pairs[k].junction = J; });
+  if (p.venation === 'cutouts') { cutoutRoom(p, L, pairs, hinges, junction); for (const s of pairs) s.draft = draft; }
   if (Number.isInteger(opts.flatPair) && pairs[opts.flatPair]) { pairs[opts.flatPair] = { ...pairs[opts.flatPair], dihedral: 0, pitch: 0 }; }
   for (const spec of pairs) {
     // A blended root whose rounded edge cannot be inset (a hook at the root,
@@ -3471,7 +3834,12 @@ export function buildBug(params, opts = {}) {
         if (t > 0 && tries[t] === 'drawn') notes.push(`pair ${spec.index + 1}: the junction blend could not be built here, so this pair keeps its drawn root`);
         else if (t > 0) notes.push(`pair ${spec.index + 1}: the rounded edge could not follow the blended root here, so ${tries[t] === null ? 'this pair keeps its drawn root chord' : `its fillet was reduced to ${tries[t] ? 'half' : 'none'}`}`);
         break;
-      } catch (e) { if (t === tries.length - 1 || !/earClip|not simple/.test(e.message)) throw e; }
+      } catch (e) {
+        // (a wing whose outline the cutouts cannot be laid in — one already
+        // refused for crossing or pinching — is built solid, and said)
+        if (/^(cdt|cutouts):/.test(e.message) && !spec.uncut) { spec.uncut = true; notes.push(`pair ${spec.index + 1}: the cutouts could not be cut here, so this pair is solid`); t--; continue; }
+        if (t === tries.length - 1 || !/earClip|not simple/.test(e.message)) throw e;
+      }
     }
   }
   if (junction) junction.forEach((J, k) => { if (J && J.failed) notes.push(`pair ${k + 1}: the junction blend could not be traced here (${J.failed}), so this pair keeps its drawn root`); });
@@ -3497,7 +3865,7 @@ export function buildBug(params, opts = {}) {
   }
 
   return {
-    params: p,
+    params: p, draft,
     layout: L,
     wingPairs: pairs.map((s) => {
       const part = acc.parts.find((q) => q.kind === `wing${s.index + 1}` && q.side === 'R');
@@ -3571,7 +3939,7 @@ function mirrorMeta(m, shift) {
     if (k === 'tubeRings') out[k] = v.map(([a, n]) => [a + shift, n]);
     else if (k === 'thickPairs' || k === 'ridgeWidthPairs') out[k] = v.map(([a, b]) => [a + shift, b + shift]);
     else if (k === 'edgePairs') out[k] = { outline: v.outline.map(([a, b]) => [a + shift, b + shift]), other: v.other.map(([a, b]) => [a + shift, b + shift]) };
-    else if (k === 'points') out[k] = v.map((q) => ({ apex: q.apex + shift, ring: [q.ring[0] + shift, q.ring[1]] }));
+    else if (k === 'points' || k === 'rounds') out[k] = v.map((q) => ({ apex: q.apex + shift, ring: [q.ring[0] + shift, q.ring[1]], ...(q.rings ? { rings: q.rings.map(([a, n]) => [a + shift, n]) } : {}) }));
     else if (k === 'club') out[k] = { ...v, rings: v.rings.map(([a, n]) => [a + shift, n]) };
     else if (k === 'holeLoops' || k === 'svgStigma') out[k] = v.map((L) => L.map(([x, y]) => [mx(x), y]));
     else if (k === 'svgVeins') out[k] = v.map((l) => ({ ...l, pts: l.pts.map(([x, y]) => [mx(x), y]) }));
@@ -3650,6 +4018,7 @@ export function floorReason(model) {
   }).join(' ');
 }
 export function exportStl(model, opts = {}) {
+  if (model.draft) throw new Error('a draft model is never exported');
   if (model.floorViolations && model.floorViolations.length && !opts.allowBelowFloor) throw new FloorError(`STL not exported. ${floorReason(model)} Or lower the floor in Print.`);
   const P = model.positions, I = model.indices, n = I.length / 3;
   const buf = new ArrayBuffer(84 + 50 * n);

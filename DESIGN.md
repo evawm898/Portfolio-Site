@@ -198,8 +198,6 @@ that starts passing every clause fails the run until its row is removed.
 |---|---|
 | `bloom-texture-lab.html` | tier 3 — texture prototype |
 | `dress.html` | tier 3 — dress-shell write-up |
-| `flower-saved.html` | tier 3 |
-| `flower.html` | tier 3 — the flower generator |
 | `knit-lab.html` | tier 3 — simulator spike |
 | `print.html` | tier 3 — posing stage |
 | `shape-editor.html` | tier 3 |
@@ -219,8 +217,6 @@ timing); it may not exceed its ceiling, but reading 0 does not fail the run.
 | `bloom.html` | `M2` | `1` | text under 10 px: (min 9.5px) summary |
 | `bloom.html` | `M3` | `4` | controls under 24 px: label 73×14; input#petalCount 216×18 |
 | `bloom.html` | `M4` | `1` | a panel over half the screen: aside.bl-panel 96%×64% |
-| `bug.html` | `M2` | `59` | text under 10 px: (min 8px) span.bg-wl-tag; span.bg-wl-name |
-| `bug.html` | `M3` | `17` | controls under 24 px: input#bodySize 336×20; input#bodyWidth 336×20 |
 | `cage.html` | `M3` | `12` | controls under 24 px: input#widthMm 336×20; input#heightMm 336×20 |
 | `cards.html` | `M1` | `9` | scrolls sideways: +5px (measured 5 px; ceiling +max(4 px, 10 %) for font rendering) |
 | `cards.html` | `M2` | `3` | text under 10 px: (min 9px) button.cd-font-cat |

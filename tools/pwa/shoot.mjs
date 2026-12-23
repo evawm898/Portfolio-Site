@@ -27,7 +27,7 @@ const only = args.includes('--only') ? new RegExp(args[args.indexOf('--only') + 
 fs.mkdirSync(out, { recursive: true });
 
 const PAGES = [['home', 'index.html'], ['field-notes', 'field-notes.html'], ['field-note-textile-101', 'textile-101.html'],
-  ['cards', 'cards.html'], ['flower', 'flower.html'], ['frame', 'frame.html'], ['textile-gauge-reader', 'textile-gauge-reader.html'],
+  ['cards', 'cards.html'], ['frame', 'frame.html'], ['textile-gauge-reader', 'textile-gauge-reader.html'],
   ['bloom', 'bloom.html'], ['print', 'print.html'], ['weave', 'weave.html'], ['marble', 'marble.html'], ['scene', 'scene.html'],
   ['hanabi', 'hanabi.html'], ['cage', 'cage.html'], ['lantern', 'lantern.html'], ['tile', 'tile.html'], ['plot', 'plot.html'],
   ['bug', 'bug.html'], ['knitting-machines', 'knitting-machines.html'], ['offline', 'offline.html']].filter(([n]) => !only || only.test(n));

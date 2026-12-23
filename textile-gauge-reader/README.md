@@ -2043,7 +2043,7 @@ This block is generated — `python tests/app_path_scorecard.py
 | knit_02 | 4 | 3.66 | 3.78 | +3.2% | uncertain | u u u u | — | — | no truth | — | — |
 | knit_05 | 4 | 4.70 | 4.80 | +2.1% | uncertain | u u u u | 6.70 | 6.14 | -8.3% | confident | C C C C |
 | knit_06 | 2 | 3.52 | 3.43 | -2.6% | uncertain | u u | 5.20 | 4.99 | -4.1% | confident | C C |
-| knit_08 | 2 | 4.50 | 4.72 | +4.8% | uncertain | u u | 6.90 | 6.75 | -2.2% | confident | C C |
+| knit_08 | 2 | 4.69 | 4.72 | +0.6% | uncertain | u u | 6.90 | 6.75 | -2.2% | confident | C C |
 | knit_09 | 2 | 4.59 | 4.61 | +0.4% | confident | C u | 6.85 | 6.83 | -0.2% | confident | C u |
 | synth_jersey | 3 | 5.00 | 5.01 | +0.2% | confident | u C C | 7.00 | 7.00 | +0.1% | confident | C C C |
 | synth_garter | 3 | 5.00 | 5.00 | +0.0% | uncertain | u u u | 7.00 | 7.01 | +0.1% | confident | C C C |
@@ -2073,7 +2073,7 @@ This block is generated — `python tests/app_path_scorecard.py
 | knit_02 | 4 (manual) | 3.66 | 3.78 | +3.2% | uncertain | u u u u | — | — | no truth | — | — |
 | knit_05 | 4 (manual) | 4.70 | 4.80 | +2.1% | uncertain | u u u u | 6.70 | 6.14 | -8.3% | confident | C C C C |
 | knit_06 | 2 (manual) | 3.52 | 3.43 | -2.6% | uncertain | u u | 5.20 | 4.99 | -4.1% | confident | C C |
-| knit_08 | 2 (manual) | 4.50 | 4.72 | +4.8% | uncertain | u u | 6.90 | 6.75 | -2.2% | confident | C C |
+| knit_08 | 2 (manual) | 4.69 | 4.72 | +0.6% | uncertain | u u | 6.90 | 6.75 | -2.2% | confident | C C |
 | knit_09 | 2 (manual) | 4.59 | 4.61 | +0.4% | confident | C u | 6.85 | 6.83 | -0.2% | confident | C u |
 | synth_jersey | 3 (manual) | 5.00 | 5.01 | +0.2% | confident | u C C | 7.00 | 7.00 | +0.1% | confident | C C C |
 | synth_garter | 3 (manual) | 5.00 | 5.00 | +0.0% | uncertain | u u u | 7.00 | 7.01 | +0.1% | confident | C C C |
@@ -2122,7 +2122,7 @@ This block is generated — `python tests/app_path_scorecard.py
 | knit_05 | course | 4 · 6.43 -4.1% C | 4 · 6.14 -8.3% C | 4 · 6.14 -8.3% C | 4.6% | agree |
 | knit_06 | wale | 2 · 3.49 -0.9% u | 2 · 3.43 -2.6% u | 2 · 3.43 -2.6% u | 1.7% | agree |
 | knit_06 | course | 2 · 4.99 -4.1% C | 2 · 4.99 -4.1% C | 2 · 5.08 -2.3% C | 1.9% | agree |
-| knit_08 | wale | 4 · 4.87 +8.3% u | 2 · 4.72 +4.8% u | 2 · 4.72 +4.8% u | 3.3% | agree |
+| knit_08 | wale | 4 · 4.87 +3.9% u | 2 · 4.72 +0.6% u | 2 · 4.72 +0.6% u | 3.3% | agree |
 | knit_08 | course | 4 · 7.33 +6.2% C | 2 · 6.75 -2.2% C | 2 · 6.75 -2.2% C | 8.6% | agree |
 | knit_09 | wale | 4 · 4.49 -2.2% C | 2 · 4.61 +0.4% C | 3 · 4.62 +0.6% C | 2.9% | agree |
 | knit_09 | course | 4 · 6.89 +0.6% C | 2 · 6.83 -0.2% C | 3 · 6.84 -0.1% C | 0.9% | agree |
@@ -2298,10 +2298,10 @@ the block is still caught under CI.
 |---|---|---|---|---|---|---|
 | `exact` | 63 | **28** | 44% | 5 | 23 / 33 (8%) | 5 / 30 (21%) |
 | `sloppy -20%` | 63 | **25** | 40% | 5 | 22 / 33 (8%) | 3 / 30 (21%) |
-| `sloppy +20%` | 63 | **27** | 43% | 5 | 22 / 33 (8%) | 5 / 30 (17%) |
+| `sloppy +20%` | 63 | **28** | 44% | 5 | 23 / 33 (8%) | 5 / 30 (17%) |
 | `miscount +1 (2x box)` | 63 | **3** | 5% | 12 | 3 / 33 (48%) | 0 / 30 (46%) |
 | `half-stitch (0.5x box)` | 63 | **0** | 0% | 40 | 0 / 33 (200%) | 0 / 30 (186%) |
-| **all cases** | 315 | **83** | 26% | | | |
+| **all cases** | 315 | **84** | 27% | | | |
 
 **(e) Tilted photos** (the `rot<deg>` / `rot<deg>_detected` rows, auto path, 11 fixtures each; the truth is "vertical" on every one, and an unsure pre-selection is scored as the user picking it)
 
@@ -4644,8 +4644,10 @@ audit, #678), Eva-ruled*. The old values are kept in the comments beside the con
 | knit_09 W | 5.1 WPI | **4.59 WPI** | 14 whole columns |
 | knit_09 C | 7.6 CPI | **6.85 CPI** | counted over the widest clean span |
 
-`knit_08` is the jersey photograph enlarged 2.083×, and its recorded 4.5 WPI (inside 5% of the count) was not
-disputed and is unchanged, so one fabric now has two recorded wale truths, 4.69 and 4.5.
+`knit_08` is the jersey photograph enlarged 2.083×. Its recorded 4.5 WPI was inside 5% of the count and was not
+disputed, but Eva ruled it set to **4.69** too, so one fabric has one wale truth. Its app-path W goes +4.8% → +0.6%,
+the pinned crop +2.0% → −2.2%, and verify-by-counting `sloppy +20%` 27 → 28. Its courses (6.9) are unchanged. The
+table below is the five disputed corrections alone.
 
 **knit_06 and knit_09 changed the calibration the app is given**, not only the truth they are scored against, so their
 areas and working copies moved too.

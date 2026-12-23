@@ -67,7 +67,7 @@ await page.route('**fonts.googleapis.com/**', (r) => r.abort());
 await page.route('**fonts.gstatic.com/**', (r) => r.abort());
 await page.goto(`${base}/bug.html`);
 await page.waitForFunction(() => !!window.__bug);
-await page.addStyleTag({ content: '.bg-panel,.bg-view,.bg-header,.bg-edbar,.bg-viewtoggle{visibility:hidden!important}' });
+await page.addStyleTag({ content: '.bg-panel,.bg-header,.bg-edbar,.bg-viewbar{visibility:hidden!important}' });
 
 for (const row of rows) {
   row.cells = [];

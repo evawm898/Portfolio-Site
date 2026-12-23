@@ -109,8 +109,9 @@ knit_sample_07's scale (423 -> 287 px/inch), and knit_sample_09's scale
 jersey's wales (5.0 -> 4.69), which is recorded in the tests that use it.
 knit_sample_08 is the SAME PHOTOGRAPH as real_jersey_sample.jpg (enlarged
 2.083x) and knit_sample_06 is a crop of sarahmaker-knitting-gauge.jpg, so they
-are not independent fixtures. knit_sample_08's own truths were within 5% and
-were left alone.
+are not independent fixtures. knit_sample_08's wales (recorded 4.5, within 5%)
+were set to 4.69 the same day on Eva's ruling, so one fabric has one wale truth.
+Its courses (6.9, against the jersey's hand-counted 7.2) were left alone.
 
 ROI_01 / ROI_02 / ROI_05 / ROI_06 / ROI_08 / ROI_09 below fix that: one
 ROI per fixture, chosen by ONE stated rule applied uniformly and
@@ -234,7 +235,9 @@ TRUE_COURSES_PER_INCH_07 = None
 # knit_sample_08.jpg -- gray/olive tweed-flecked stockinette. One horizontal
 # ruler only, unit printed directly on the ruler ("inch").
 PX_PER_INCH_08 = 346.0
-TRUE_WALES_PER_INCH_08 = 4.5   # AI-estimated, human-verified (not hand-counted)
+# Was 4.5 (AI-estimated, human-verified). Same photograph as the jersey, so it carries the jersey's
+# count (truth audit #678, Eva-ruled 2026-12-22).
+TRUE_WALES_PER_INCH_08 = 4.69
 # Second pass: square/flatness checks passed; transposed PX_PER_INCH_08 to
 # the course direction (fabric is sharp here, unlike 02 -- confirmed at
 # native zoom). AI-estimated, human-verified, AND transposed calibration.

@@ -56,7 +56,7 @@ export const CROSSING_BLEND = { first: SWALLOWTAIL_TRACE, last: [[0, 0.105], [1.
    measure. (A first candidate with a 45 mm last pair stacked the roots: R.) */
 const BLENDED_THIN_FIRST = [[0, 0.05], [0.13272, 0.03457], [0.37211, -0.12721], [0.66513, -0.44907], [0.70704, -0.49285], [0.70509, -0.61476], [0.7632, -0.6509], [0.90505, -0.78324], [1, -0.84032], [0.967, -0.86506], [0.68641, -0.69959], [0.63926, -0.73439], [0.59277, -0.72438], [0.50235, -0.76609], [0.44617, -0.61662], [0.20244, -0.43194], [0.07471, -0.05102], [0, -0.05]];
 export function blendedThin() {
-  const p = defaultParams(); p.wingPairs = 4;
+  const p = defaultParams(); p.venation = 'none'; p.wingPairs = 4;
   p.wings.first.points = BLENDED_THIN_FIRST.map((q) => q.slice());
   p.wings.last.points = HAND_OUTLINES.notched.map((q) => q.slice());
   p.wings.first.length = 30; p.wings.first.stretch = 1.6;

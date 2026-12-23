@@ -66,7 +66,7 @@ const bugClip = (page) => page.evaluate(() => {
   return { x: X, y: Y, width: Math.min(w * sx, window.innerWidth - X), height: Math.min(h * sx, window.innerHeight - Y) };
 });
 const jpg = async (page, clip) => (await page.screenshot({ type: 'jpeg', quality: 86, ...(clip ? { clip } : {}) })).toString('base64');
-const hideChrome = (page) => page.addStyleTag({ content: '.bg-panel,.bg-view,.bg-header,.bg-viewtoggle,.bg-edbar{display:none!important}' });
+const hideChrome = (page) => page.addStyleTag({ content: '.bg-panel,.bg-header,.bg-viewbar,.bg-edbar{display:none!important}' });
 
 const NAME = { butterfly: 'Butterfly', moth: 'Moth', bee: 'Bee', dragonfly: 'Dragonfly', spider: 'Spider' };
 const facts = (p) => {

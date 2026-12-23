@@ -21,9 +21,10 @@ const PROGRESS_KEY = 'hand.progress.v1';
 export const PROGRESS_SCHEMA = 2;
 
 export const DEFAULT_SETTINGS = {
-  /* pxPerMm and calibrated are the CURRENT SCREEN's, projected by the page
-     from `calibrations` (one per screen key: a foldable has two screens, and a
-     display-scale change is a new key). Unset, the px per mm is a guess. */
+  /* pxPerMm is the scale in use on the CURRENT SCREEN and calibrated whether
+     that screen was itself measured, projected by the page from `calibrations`
+     (one per screen key). Not measured, the scale is another screen's, or a
+     guess — hand-device.js calibrationFor says which, and every record keeps it. */
   pxPerMm: 96 / 25.4,     // a guess until calibrated; never trusted for a real hand
   calibrated: false,
   // calibrations: { [screenKey]: { pxPerMm, at, screen: { w, h, dpr } } } — absent until the page adopts or saves one
@@ -37,7 +38,8 @@ export const DEFAULT_SETTINGS = {
   dailyTarget: 3,         // scored attempts a day that keep the streak going (Eva's to tune)
   variantForms: {},       // /hand#/variants: { [letter]: total forms } — set when she says a letter has no more forms
   targetPicks: {},        // /hand#/choose: { [letter]: spec entry } — the pick and its regularised parameters
-  fold: 'second',         // which viewport segment takes the canvas: 'second' (lower when sideways) | 'first'
+  fold: 'whole',          // the canvas: 'whole' window, or one side of the crease ('first' | 'second')
+  foldV: 2,
   keySeen: false,
 };
 
@@ -49,8 +51,11 @@ function lsSet(key, value) { try { localStorage.setItem(key, JSON.stringify(valu
 export function loadSettings() {
   const s = { ...DEFAULT_SETTINGS, ...lsGet(SETTINGS_KEY, {}) };
   delete s.signatureLimitS;   // the old guessed limit (a slider, 3 s): retired; calibration sets the limit
-  // the fold setting had 'auto' and 'off' (the whole screen): the crease may never cross the lines (Dec 14)
-  if (s.fold !== 'first' && s.fold !== 'second') s.fold = 'second';
+  // 'second' was the old DEFAULT (half the screen), not a choice: the canvas takes the whole window now (Dec 22)
+  const had = lsGet(SETTINGS_KEY, {});
+  if (had.foldV !== 2 && s.fold === 'second') s.fold = 'whole';
+  s.foldV = 2;
+  if (!['whole', 'first', 'second'].includes(s.fold)) s.fold = 'whole';
   return s;
 }
 export function saveSettings(s) { return lsSet(SETTINGS_KEY, s); }
@@ -246,7 +251,7 @@ export async function importAll(doc, current) {
   if (doc.settings && typeof doc.settings === 'object') {
     const mine = cur.calibrations || {};
     const theirs = doc.settings.calibrations && typeof doc.settings.calibrations === 'object' ? doc.settings.calibrations : {};
-    const next = Object.keys(mine).length ? { ...cur } : { ...cur, ...doc.settings, pxPerMm: cur.pxPerMm, calibrated: cur.calibrated };
+    const next = Object.keys(mine).length ? { ...cur } : { ...cur, ...doc.settings, pxPerMm: cur.pxPerMm, calibrated: cur.calibrated, fold: cur.fold, foldV: cur.foldV };
     next.calibrations = { ...theirs, ...mine };
     next.screenRoles = { ...(doc.settings.screenRoles || {}), ...(cur.screenRoles || {}) };
     // the variant declarations and the target-hand picks are hers, not a screen's: merged by letter, this browser's kept

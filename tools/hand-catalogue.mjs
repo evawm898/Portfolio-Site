@@ -39,7 +39,7 @@ if (doc.format === 'em-hand') {
   // a specimen export: each specimen's samples are rows of its own `fields`; x, y, t lead in every version
   specimens = (doc.specimens || []).map((sp) => ({ ...sp, surface: { ...(sp.surface || {}), calibrated: doc.calibration ? doc.calibration.calibrated : false, xHeightMm: doc.calibration ? doc.calibration.xHeightMm : null } }));
 } else { console.error('not a /hand export (format field missing)'); process.exit(2); }
-const rep = C.fullReport({ attempts, specimens });
+const rep = C.fullReport({ attempts, specimens, calibrations: (doc.settings && doc.settings.calibrations) || (doc.calibration && doc.calibration.screens) || {} });
 const text = C.reportText(rep, { generatedAt: new Date().toISOString().slice(0, 10) });
 if (opt('--out')) fs.writeFileSync(opt('--out'), text + '\n');
 if (opt('--json')) {
