@@ -206,9 +206,11 @@ const CHECKS = {
      hard the points are pressed: together, by as much as the cloth weighs. No weight in the hems */
   async W3(M) {
     const h = 0.015, out = [];
-    for (const pair of [['Silk satin', 'Stretch lace'], ['Silk satin', 'Chiffon']]) {
-      const lie = (iterations) => { const d = M.mixedDemo({ materials: pair.map((name) => tuned(M, name, h).material), hem: 0, h }), sim = new M.CpuCloth(d.cloth, { iterations, damping: 5, collider: d.body }), { n, mass, x0 } = d.cloth, W = mass.reduce((a, b) => a + b, 0), mid = (x) => { let s = 0; for (let i = 0; i < n; i++) s += (1000 * mass[i] * x[3 * i + 2]) / W; return s; }; let up = 0; for (let k = 0; k < 240; k++) { sim.step(1 / 60, 2); if (k >= 180) for (let i = 0; i < n; i++) up += (sim.press[i] * sim.nrm[3 * i + 1]) / (60 * W * 9.81); } return { moved: mid(sim.x) - mid(x0), up }; };
-      const a = lie(least(M)), b = lie(40), name = `${pair[0].toLowerCase()} sewn to ${pair[1].toLowerCase()}, ${least(M)} iterations`; out.push([Math.abs(a.moved - b.moved) < 6, `${name}: slips ${Math.abs(a.moved).toFixed(1)} mm to its heavier side and stays, ${Math.abs(b.moved).toFixed(1)} with 40 (bar 6 mm apart)`], [Math.abs(a.up - 1) < 0.12, `pressed to the body with ${a.up.toFixed(2)} of its weight (bar 0.88 to 1.12)`]);
+    for (const pair of [['Silk satin', 'Stretch lace'], ['Silk satin', 'Chiffon']]) for (const iterations of [least(M), 40]) {
+      const d = M.mixedDemo({ materials: pair.map((name) => tuned(M, name, h).material), hem: 0, h }), sim = new M.CpuCloth(d.cloth, { iterations, damping: 5, collider: d.body }), W = 9.81 * d.cloth.mass.reduce((a, b) => a + b, 0), slid = []; let up = 0;
+      for (let k = 1; k <= 240; k++) { sim.step(1 / 60, 2); if (k === 120 || k === 240) slid.push(1000 * d.slid(sim.x)); if (k > 180) for (let i = 0; i < d.cloth.n; i++) up += (sim.press[i] * sim.nrm[3 * i + 1]) / (60 * W); }
+      const bar = iterations === 40 ? 10 : 40, stays = Math.abs(slid[1] - slid[0]) < 2;
+      out.push([stays && Math.abs(slid[1]) < bar, `${pair[0].toLowerCase()} sewn to ${pair[1].toLowerCase()}, ${iterations} iterations: the seam lands ${Math.abs(slid[0]).toFixed(1)} mm from the top of the cylinder (bar ${bar}) and ${stays ? 'stays there' : `goes on to ${Math.abs(slid[1]).toFixed(0)}`}`], [Math.abs(up - 1) < 0.12, `pressed to the body with ${up.toFixed(2)} of its weight (bar 0.88 to 1.12)`]);
     }
     return out;
   },
@@ -247,10 +249,11 @@ const CHECKS = {
     await lib.save({ ...mine, name: 'Renamed' }, id); const names = lib.cards.map((c) => c.card.name).join(); await lib.remove(id); out.push([names === 'Renamed,Other' && lib.cards.map((c) => c.card.name).join() === 'Other', `cards are kept, changed in place and removed: ${names}, then ${lib.cards.map((c) => c.card.name).join()}`]);
     const shared = lib.tuned.size, [other] = lib.cards; await lib.save({ ...other.card, weight_gsm: 91 }, other.id); out.push([shared === 1 && lib.tuned.size === 0, 'what was tuned for a card stays while a card has those numbers, and goes with the last one']); return out;
   },
-  /* the pace: as many iterations as a frame has time for, inside its limits, and settled there. Frame times are made up, with a tenth of noise */
+  /* the pace: as many iterations as a frame has time for, inside its limits, and settled there. Frame times are made up, with a tenth
+     of noise; the cloth moves fast unless told otherwise */
   async Pace(M) {
     let seed = 1; const noise = () => { seed = (seed * 16807) % 2147483647; return 0.9 + (0.2 * seed) / 2147483647; }, out = [];
-    for (const [name, fixed, each, least, most] of [['small cloth on a fast device', 2, 0.1, 40, 40], ['cloth that just fills the frame', 4, 0.4, 16, 24], ['more cloth than the device can do', 20, 1, 8, 8]]) { const pace = new M.Pace(), seen = [pace.iterations]; for (let k = 0; k < 600; k++) seen.push(pace.after((fixed + each * pace.iterations) * noise())); const late = seen.slice(-300), a = Math.min(...late), b = Math.max(...late), turns = late.filter((v, i) => i && v !== late[i - 1]).length; out.push([seen[0] === 20 && a >= least && b <= most && turns < 3, `${name}: from ${seen[0]} iterations to ${a === b ? a : `${a} to ${b}`}, ${turns} changes in the last 5 seconds`]); }
+    for (const [name, fixed, each, speed, least, most] of [['small cloth on a fast device', 2, 0.1, 1, 40, 40], ['cloth that just fills the frame', 4, 0.4, 1, 16, 24], ['the same once it hardly moves', 4, 0.4, 0.02, 32, 40], ['more cloth than the device can do', 20, 1, 1, 8, 8]]) { const pace = new M.Pace(), seen = [pace.iterations]; for (let k = 0; k < 600; k++) seen.push(pace.after((fixed + each * pace.iterations) * noise(), speed)); const late = seen.slice(-300), a = Math.min(...late), b = Math.max(...late), turns = late.filter((v, i) => i && v !== late[i - 1]).length; out.push([seen[0] === 20 && a >= least && b <= most && turns < 3, `${name}: from ${seen[0]} iterations to ${a === b ? a : `${a} to ${b}`}, ${turns} changes in the last 5 seconds`]); }
     return out;
   },
   /* V: nothing entered on the page leaves the device (SIM-PLAN.md, privacy). Every script of the page and the page itself, read as
@@ -404,7 +407,8 @@ const MUTANTS = [
   ['friction-left-off-the-key', 'card', 'c.drape.disc_cm, c.friction,', 'c.drape.disc_cm,', ['K']],
   ['numbers-left-behind', 'library', '.filter(([, r]) => !keys.has(r.key))', '.filter(() => false)', ['L']],
   ['any-mesh-will-do', 'fit', 'r.key === key && r.h === h', 'r.key === key', ['L']],
-  ['pace-never-lets-up', 'pace', 'this.ms > PACE.aim ?', 'this.ms > 1e9 ?', ['Pace']],
+  ['pace-never-lets-up', 'pace', 'this.ms > aim ?', 'this.ms > 1e9 ?', ['Pace']],
+  ['no-more-time-when-calm', 'pace', 'speed < PACE.calm ? 2 * PACE.aim : PACE.aim', 'PACE.aim', ['Pace']],
   ['stored-by-hand', 'calibrated', '78 30 18 0.35","h":0.02,"material":{"kWarp":', '78 30 18 0.35","h":0.02,"material":{"kWarp":1', ['Cfile']],
   ['card-sent-home', 'library', 'async remove(id) {', "async remove(id) { navigator['send' + 'Beacon']('/cards', JSON.stringify(this.cards));", ['V']],
   ['card-in-a-picture', 'draper-sim.js', 'const { id } = await library.save(', "new Image().src = `/x.png?${encodeURIComponent($('own').value)}`; const { id } = await library.save(", ['V']],

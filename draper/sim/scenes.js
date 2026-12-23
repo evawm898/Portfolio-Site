@@ -30,7 +30,14 @@ export function mixedDemo({ materials, h = DEMO.h, hem = 0.6, layout = 'end', na
       for (let q = 1; q < ids.length; q++) { const l = Math.hypot(X[2 * ids[q]] - X[2 * ids[q - 1]], X[2 * ids[q] + 1] - X[2 * ids[q - 1] + 1]); for (const i of [ids[q - 1], ids[q]]) cloth.mass[cloth.point[i + cloth.start[p]]] += (share * l) / (2 * len); } }
   };
   setHem(hem);
-  return { cloth, body, seams, layout, setHem, names, read: (x) => readPieces(cloth, x, layout) };
+  return { cloth, body, seams, layout, setHem, names, read: (x) => readPieces(cloth, x, layout), slid: (x) => slidFrom(cloth, mesh.sides[2], radius + body.skin, x) };
+}
+
+/* Sewn end to end: how far the seam has slid from the top of the cylinder, along the cylinder and then straight down, in metres.
+   Negative is towards the first piece. */
+function slidFrom(c, side, R, x) {
+  let y = 0, z = 0; for (const i of side) { y += x[3 * c.point[i + c.start[0]] + 1] / side.length; z += x[3 * c.point[i + c.start[0]] + 2] / side.length; }
+  return Math.sign(z) * (y > 0 ? R * Math.atan2(Math.abs(z), y) : (R * Math.PI) / 2 - y);
 }
 
 /* What each piece is doing: strain and load along its length, averaged over its area, and how much longer it is. */
