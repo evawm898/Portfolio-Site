@@ -16,11 +16,11 @@ of each bed, and when and why loops have to be transferred.
 | 1b `check-logic.mjs` (per-needle state model, machine rules, drawn = model) | done | `e77f886` (#680) |
 | 1c front bed against ≥ 2 sources, mismatches listed (F1 to F11; corrected with the rebuild in item 2) | done | `e77f886` (#680) |
 | 1d starting counts recorded below | done | `e77f886` (#680) |
-| 2a the yarn solved offline, clip by clip (`solve/README.md`) | done | PR 2 |
-| 2b every animation of needles and yarn rebuilt on one state model; F1 to F14, M1 to M11 corrected | done | PR 2 |
-| 2c both checks at zero over everything; slow visual pass at 1280 and 390, with and without WebGL; five rules added | done | PR 2 |
-| 2d `verify-page.mjs` rewritten, notes list checked, dead code out, palette and mobile gates | done | PR 2 |
-| 3 teaching clarity, fresh-eyes loop | open | |
+| 2a the yarn solved offline, clip by clip (`solve/README.md`) | done | `59183be` (#692) |
+| 2b every animation of needles and yarn rebuilt on one state model; F1 to F14, M1 to M11 corrected | done | `59183be` (#692) |
+| 2c both checks at zero over everything; slow visual pass at 1280 and 390, with and without WebGL; five rules added | done | `59183be` (#692) |
+| 2d `verify-page.mjs` rewritten, notes list checked, dead code out, palette and mobile gates | done | `59183be` (#692) |
+| 3 teaching clarity, fresh-eyes loop | claimed | |
 | 4 facts, captions, cross-references, order, concision; word count | open | |
 
 ## Starting counts (Phase 1)
