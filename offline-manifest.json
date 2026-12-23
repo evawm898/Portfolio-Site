@@ -1,6 +1,6 @@
 {
   "generated": "tools/pwa/build-offline-manifest.mjs — do not edit by hand",
-  "version": "263044d311a8",
+  "version": "7af77b9ccdf1",
   "core": { "bytes": 652811, "entries": [
     {"url":"/","hash":"406fd1be9641ccc1","bytes":5739,"type":"page","title":"Eva Maskalenko — Wearable Tech & Materials Design","file":"index.html"},
     {"url":"/about","hash":"a8174fbb42e3e5e8","bytes":3506,"type":"page","title":"About — Eva Maskalenko","file":"about.html"},
@@ -27,7 +27,7 @@
     {"url":"/tokens.css","hash":"737ba98458f630c9","bytes":2994,"type":"asset"},
     {"url":"https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap","hash":"cb6ea267222ef264","bytes":425866,"type":"fontcss"}
   ] },
-  "full": { "bytes": 35812900, "entries": [
+  "full": { "bytes": 35813482, "entries": [
     {"url":"/bloom","hash":"4e391b209b137720","bytes":8679,"type":"page","title":"Parametric Bloom — Eva Maskalenko","file":"bloom.html"},
     {"url":"/bloom-texture-lab","hash":"64d8fa3f81b8a12d","bytes":7517,"type":"page","title":"Bloom Texture Lab","file":"bloom-texture-lab.html"},
     {"url":"/bug","hash":"34f9a497d4235a77","bytes":19351,"type":"page","title":"Parametric Bug — Eva Maskalenko","file":"bug.html"},
@@ -287,7 +287,7 @@
     {"url":"/knitting-machines-sweater.js","hash":"82d21182a5105c63","bytes":15775,"type":"asset"},
     {"url":"/knitting-machines-warp.js","hash":"1619b1633d3c032f","bytes":5332,"type":"asset"},
     {"url":"/knitting-machines-yarn.js","hash":"8712d9fa320e1c27","bytes":37768,"type":"asset"},
-    {"url":"/knitting-machines.css","hash":"9c8219dc4eaa2360","bytes":39909,"type":"asset"},
+    {"url":"/knitting-machines.css","hash":"012399e60459f531","bytes":40225,"type":"asset"},
     {"url":"/knitting-machines.js","hash":"664d6aeac3ff30e7","bytes":44385,"type":"asset"},
     {"url":"/lantern-build.js","hash":"c180de6476920a94","bytes":11893,"type":"asset"},
     {"url":"/lantern-export.js","hash":"9ce2d3591ea5cafb","bytes":17001,"type":"asset"},
@@ -308,7 +308,7 @@
     {"url":"/narrow-webbing-band.js","hash":"edd127ab8f7b7471","bytes":44997,"type":"asset"},
     {"url":"/narrow-webbing-engine.js","hash":"21f31e97da5ec80c","bytes":29967,"type":"asset"},
     {"url":"/narrow-webbing-view.js","hash":"dc774c5f67cb4fd7","bytes":14313,"type":"asset"},
-    {"url":"/narrow-webbing.css","hash":"ff83a4416e4e88dc","bytes":11183,"type":"asset"},
+    {"url":"/narrow-webbing.css","hash":"3edccfde1da48714","bytes":11449,"type":"asset"},
     {"url":"/narrow-webbing.js","hash":"63a3475134d8fe2b","bytes":57269,"type":"asset"},
     {"url":"/plot-export.js","hash":"81066ff2a6228e32","bytes":14127,"type":"asset"},
     {"url":"/plot-file.js","hash":"1d1cb9caa5c4fbfa","bytes":30254,"type":"asset"},
