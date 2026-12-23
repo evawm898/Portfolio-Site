@@ -51,6 +51,8 @@ jobs:
           node-version: '20'
       - name: The bodice example is the one its generator makes
         run: node tools/draper/make-bodice.mjs --check
+      - name: So are the demos
+        run: node tools/draper/make-demos.mjs --check
       - name: Negative control
         run: node tools/draper/verify-draper.mjs --negative-control
       - name: Install render deps
@@ -62,3 +64,5 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Draper gate
         run: node tools/draper/verify-draper.mjs
+      - name: Negative control of the page
+        run: node tools/draper/verify-draper.mjs --page-control

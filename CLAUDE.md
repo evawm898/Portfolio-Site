@@ -13335,7 +13335,10 @@ follows it) and `docs/draper-format.md` (the pattern file) first.
 - **Never read or copy Seamly2D / Valentina source (GPL).** The reader is written from the file format; the Valentina program
   may be used only as a black box to compare outlines.
 - Every outline is the stitching line, in cm, y down. A dart is a mouth EDGE plus an apex; a seam side is a list of runs.
-- Gate: `node tools/draper/verify-draper.mjs` (`--no-browser` for the Node part, `--negative-control`); CI
+- **A project stores its block and its steps, never the finished pattern** (`draper/project.js`, `store.js`). Every edit is a step from
+  `draper/steps.js`, with a one-line text form (`docs/draper-ops.md`); a new operation goes in both, or the gate fails.
+- Pencil and finger never do each other's work: only the pencil moves, pulls and deletes, only fingers pan and zoom (`view.js`).
+- Gate: `node tools/draper/verify-draper.mjs` (`--no-browser` for the Node part, `--negative-control`, `--page-control`); CI
   `draper-gate.yml`. After changing the bodice generator run it, and paste the file into the format document (D2 holds them equal).
 
 ## `/draper-sim` — the cloth engine, a spike (pointer only)

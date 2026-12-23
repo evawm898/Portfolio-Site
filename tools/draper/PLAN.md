@@ -55,14 +55,15 @@ export's test square measures true.
 
 ## How it was checked
 
-- `node tools/draper/verify-draper.mjs`, and `--negative-control`. Both print their counts, and CI runs both.
+- `node tools/draper/verify-draper.mjs`, `--negative-control` (faults in the modules) and `--page-control` (faults in the page). All print
+  their counts, and CI runs all three. `--only=hands`, `projects` or `page` runs one part in the browser.
 - 29,635 random operations, up to five in a row on the bodice (a throwaway script): no crash, no seam broken without being reported.
 - Test square: the PDF states 141.732 pt (5 cm), and the page rendered at 254 dpi measures 500 pixels line to line both ways.
   Nothing has been printed on paper.
 - Seamly2D files: `tools/draper/compare-valentina.mjs` compares the reader with Valentina 0.7.52 run as a black box. Results in
   `docs/draper-format.md` and `PREP-PLAN.md`. An exported bodice opened in Valentina, before and after a dart transfer. Not tried in
   Seamly2D itself.
-- Folded and unfolded sizes (466 x 678, 626 x 890, 890 x 626) were tried in Chromium with simulated pen and touch. Not
+- Folded and unfolded sizes (382 x 618, 466 x 678, 626 x 890, 890 x 626) were tried in Chromium with simulated pen and touch. Not
   tried on the phone.
 
 ## Open points

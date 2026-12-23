@@ -21,6 +21,8 @@ export const isMouth = (piece, edgeId) => (piece.darts || []).some((d) => d.edge
 export const foldEdges = (piece) => (piece.fold == null ? [] : Array.isArray(piece.fold) ? piece.fold : [piece.fold]);
 export const pieceName = (pat, id) => (pat.pieces[id] && pat.pieces[id].name) || id;
 export const label = (s) => String(s).replace(/[_-]+/g, ' ');
+/* A match point is a notch whose name is a number: the number is drawn beside it. */
+export const isMatch = (n) => /^\d+$/.test(n.id);
 export const seamName = (s) => s.name || label(s.id);
 
 /* Every list of runs in the pattern (seam sides and finishes), so a rename or a split reaches all of them. */

@@ -95,6 +95,9 @@ when the dart is sewn.
 - `"b": "mirror"` joins the edge to the same edge of the piece's own mirror image, as in a centre back seam.
 - `notches` pairs a notch on side a with a notch on side b.
 - `ease` is how much longer side b is meant to be, in cm.
+- A notch whose id is a number is a numbered match point, and the number is drawn beside it, on screen and on paper. Give both sides the
+  same number: `"notches": [["1", "1"]]`.
+- `gather` is how many times longer side b is meant to be, such as `1.8`. Use one or the other. The ratio stays when side a changes length.
 - `after` lists seams or finishes that must be sewn first. Use it only where the construction order needs correcting.
 - `name` and `note` are text. The note is printed with the step.
 

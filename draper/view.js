@@ -1,8 +1,13 @@
 /* draper/view.js — the canvas: draws the pattern and reads the hands on it.
 
-   PENCIL (and mouse): drags corners, dart points and curve handles. On empty paper it pans.
-   FINGERS: one pans, two pan and zoom, a tap selects. A finger never moves a point, and while the pencil is down, or was a
-   moment ago, touches are taken to be the resting palm and ignored.
+   PENCIL (and the mouse, which stands in for it at a desk)
+     drag a corner, dart point or curve handle     moves it
+     hold still on a corner for HOLD_MS, then drag  pulls a new curve handle out of it
+     three taps                                     delete what the first one landed on
+     tap                                            selects, or answers a form that is waiting for a place
+   The pencil never pans or zooms. (The mouse does, on empty paper.)
+   FINGERS: one pans, two pan and zoom, a tap selects or answers a form. A finger never moves, pulls or deletes anything, and
+   while the pencil is down, or was a moment ago, touches are taken to be the resting palm and ignored.
 
    World coordinates are cm on the table: a piece's own points plus its `place`. The view knows nothing about the page
    around it; it reports through `hooks`. */
@@ -11,20 +16,31 @@ import * as M from './model.js';
 import { cutLine, dartCap } from './ops.js';
 
 const PALM_MS = 600, TAP_PX = 9, TAP_MS = 450;
+export const HOLD_MS = 350, HOLD_PX = 4;                 // a hold: this long, moving no further than this
+const RING_MS = 90;                                      // the ring that shows a hold starts after this, so a tap does not flash
+const FLICK_MS = 220, FLICK_PX = 6;                      // shorter than both is a tap whose pen slid, not a drag
+const TRIPLE_MS = 380, TRIPLE_PX = 16;                   // from one tap to the next
 export const ZOOM = [3, 240];             // px per cm
+
+/* A handle lying on its own end point: there, but not to be seen or caught. Holding the corner pulls it out. */
+export function tucked(pc, e, i) { if (i % 3 === 2) return false; const all = [pc.points[e.from], ...e.curve, pc.points[e.to]]; return G.dist(all[i + 1], all[i % 3 === 0 ? i : i + 2]) < 1e-6; }
 
 export class View {
   constructor(canvas, hooks) {
     this.cv = canvas; this.ctx = canvas.getContext('2d'); this.h = hooks; this.s = 12; this.o = [40, 40]; this.touched = false; this.w = 0; this.hgt = 0;
     this.pat = null; this.sel = {}; this.marks = []; this.ghost = null; this.handles = true; this.bad = new Set(); this.focusSeam = null; this.dirty = false; this.cuts = new Map();
-    this.ptr = new Map(); this.drag = null; this.penAt = -1e9; this.gest = null; this.penId = null;
+    this.ptr = new Map(); this.drag = null; this.penAt = -1e9; this.gest = null; this.penId = null; this.hold = null; this.taps = null; this.pull = null;
     const css = getComputedStyle(document.documentElement), c = (n) => css.getPropertyValue(`--color-${n}`).trim();
     this.col = Object.fromEntries(['ground', 'raised', 'line', 'line-strong', 'faint', 'dim', 'ink-2', 'ink', 'deep', 'petrol', 'seafoam', 'plum', 'mint'].map((n) => [n, c(n)])); this.font = css.getPropertyValue('--type-mono') || 'monospace';
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement); this.resize();
     const on = (t, f, o) => canvas.addEventListener(t, f, o);
     on('pointerdown', (e) => this.down(e)); on('pointermove', (e) => this.move(e)); on('pointerup', (e) => this.up(e)); on('pointercancel', (e) => this.up(e, true));
+    // a stroke whose end never came (the phone turned, folded, or another app took the screen) must not block the next one
+    on('lostpointercapture', (e) => this.up(e, true)); addEventListener('blur', () => this.letGo()); document.addEventListener('visibilitychange', () => { if (document.hidden) this.letGo(); });
+    for (const t of ['resize', 'orientationchange']) addEventListener(t, () => this.resize());
     on('wheel', (e) => { e.preventDefault(); const p = this.at(e); if (e.ctrlKey || !e.shiftKey) this.zoomAt(p, Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015))); else { this.o = [this.o[0] - e.deltaX - e.deltaY, this.o[1]]; this.touched = true; this.paint(); } }, { passive: false });
-    for (const t of ['contextmenu', 'gesturestart', 'touchstart', 'selectstart']) on(t, (e) => e.preventDefault(), { passive: false });
+    // touchmove as well as touchstart: without it iOS takes some pencil strokes for handwriting (Scribble) and the page never sees them
+    for (const t of ['contextmenu', 'gesturestart', 'touchstart', 'touchmove', 'dblclick', 'selectstart']) on(t, (e) => e.preventDefault(), { passive: false });
   }
 
   /* ---------------------------------------------------------- the window onto the table */
@@ -54,7 +70,7 @@ export class View {
     let best = null; const see = (kind, id, q, o) => { const d = G.dist(this.px(G.add(q, this.place(id))), p) + (kind === 'handle' ? 0.01 : 0); if (d <= r && (!best || d < best.d)) best = { kind, piece: id, d, ...o }; };
     for (const [id, pc] of Object.entries(this.pat.pieces)) {
       for (const [n, q] of Object.entries(pc.points)) see('point', id, q, { point: n, from: q });
-      if (this.handles && this.sel.piece === id) for (const e of pc.edges) if (e.curve) e.curve.forEach((q, i) => see('handle', id, q, { edge: e.id, i, from: q }));
+      if (this.handles && this.sel.piece === id) for (const e of pc.edges) if (e.curve) e.curve.forEach((q, i) => !tucked(pc, e, i) && see('handle', id, q, { edge: e.id, i, from: q }));
     }
     return best;
   }
@@ -71,34 +87,59 @@ export class View {
   down(e) {
     e.preventDefault(); if (!this.pat) return; const p = this.at(e), pen = e.pointerType !== 'touch', now = performance.now();
     if (!pen && (this.penId !== null || now - this.penAt < PALM_MS)) return;                       // the resting palm
-    if (pen) { if (this.penId !== null || (e.pointerType === 'mouse' && e.button > 1)) return; this.ptr.clear(); this.gest = null; this.penId = e.pointerId; this.penAt = now; }
+    if (pen) { if (e.pointerType === 'mouse' && (this.penId !== null || e.button > 1)) return; this.letGo(); this.penId = e.pointerId; this.penAt = now; }
+    const typing = document.activeElement; if (typing && typing !== document.body && typing.blur) typing.blur();
     try { this.cv.setPointerCapture(e.pointerId); } catch { /* a synthetic pointer has nothing to capture */ }
-    this.ptr.set(e.pointerId, { p, p0: p, t0: now, moved: false });
+    this.ptr.set(e.pointerId, { p, p0: p, t0: now, moved: false, far: 0 });
     if (pen) {
-      const g = this.h.canEdit() ? this.grab(p, e.pointerType === 'pen' ? 20 : 11) : null;
-      if (g) { this.drag = { ...g, off: G.sub(this.world(p), G.add(g.from, this.place(g.piece))), moved: false }; this.h.dragStart(this.drag); this.paint(); }
+      const t = this.taps; if (t && (now - t.at > TRIPLE_MS || G.dist(p, t.p) > TRIPLE_PX)) this.taps = null;
+      // a second or third tap is about the first one's thing, whatever is nearest now
+      const g = !this.h.canEdit() ? null : this.taps ? this.taps.g && { ...this.taps.g, from: this.where(this.taps.g) } : this.grab(p, e.pointerType === 'pen' ? 20 : 11); this.penMouse = e.pointerType === 'mouse';
+      if (g) {
+        this.drag = { ...g, off: G.sub(this.world(p), G.add(g.from, this.place(g.piece))), moved: false }; this.h.dragStart(this.drag);
+        if (g.kind === 'point' || g.i % 3 === 2) { this.hold = { t0: now, ready: false, timer: setTimeout(() => { if (!this.hold) return; if (this.h.holdReady(this.drag) === false) this.hold.no = true; else this.hold.ready = true; this.paint(); }, HOLD_MS) }; }
+        this.paint();
+      }
     } else if (this.ptr.size === 2) this.startPinch();
     else if (this.ptr.size > 2) this.gest = null;
   }
+  where(g) { const pc = this.pat.pieces[g.piece]; return (g.kind === 'point' ? pc.points[g.point] : M.edgeOf(pc, g.edge).curve[g.i]).slice(); }
+  /* Forget every hand that is down. A drag that was under way goes back to where it began. */
+  letGo() { this.ptr.clear(); this.gest = null; this.penId = null; this.unhold(); const d = this.drag; this.drag = null; this.want = null; if (d) { this.h.dragEnd(d, true); this.paint(); } }
+  unhold() { if (this.hold) clearTimeout(this.hold.timer); this.hold = null; }
   startPinch() { const [a, b] = [...this.ptr.values()]; a.moved = b.moved = true; this.gest = { d: Math.max(10, G.dist(a.p, b.p)), s: this.s, w: this.world(G.lerp(a.p, b.p, 0.5)) }; }
   move(e) {
-    const q = this.ptr.get(e.pointerId); if (!q) return; e.preventDefault(); const p = this.at(e), last = q.p; q.p = p; if (G.dist(p, q.p0) > TAP_PX) q.moved = true;
-    if (e.pointerId === this.penId) this.penAt = performance.now();
-    if (this.drag && e.pointerId === this.penId) { if (!this.drag.moved && G.dist(p, q.p0) < 3) return; this.drag.moved = true; const to = G.sub(G.sub(this.world(p), this.drag.off), this.place(this.drag.piece)); this.h.dragTo(this.drag, to); this.paint(); return; }
+    const q = this.ptr.get(e.pointerId); if (!q) return; e.preventDefault(); const p = this.at(e), last = q.p; q.p = p;
+    // the Pencil reports several places per event: the furthest one says whether this is still a tap or a hold, the last one is where the point goes
+    for (const c of (e.getCoalescedEvents && e.getCoalescedEvents()) || []) q.far = Math.max(q.far, G.dist(this.at(c), q.p0)); q.far = Math.max(q.far, G.dist(p, q.p0)); if (q.far > TAP_PX) q.moved = true;
+    if (e.pointerId === this.penId) {
+      this.penAt = performance.now();
+      if (this.drag) { const d = this.drag; if (!d.moved) { if (q.far < (this.hold ? HOLD_PX : 1)) return; if (this.hold && this.hold.ready) d.pull = true; this.unhold(); d.moved = true; } this.want = p; this.paint(); return; }
+      if (!this.penMouse) return;                                                                   // the pencil on empty paper does nothing until it lifts
+    }
     if (this.gest && this.ptr.size === 2) { const [a, b] = [...this.ptr.values()], m = G.lerp(a.p, b.p, 0.5), s = Math.max(ZOOM[0], Math.min(ZOOM[1], (this.gest.s * G.dist(a.p, b.p)) / this.gest.d)); this.s = s; this.o = [m[0] - this.gest.w[0] * s, m[1] - this.gest.w[1] * s]; this.touched = true; this.paint(); return; }
     if (this.ptr.size === 1 && q.moved) { this.o = G.add(this.o, G.sub(p, last)); this.touched = true; this.paint(); }
   }
+  /* The pen may report 240 places a second; the pattern is changed and walked once per drawn frame, for the newest one. */
+  follow() { const p = this.want, d = this.drag; this.want = null; if (!p || !d) return; this.h.dragTo(d, G.sub(G.sub(this.world(p), d.off), this.place(d.piece))); }
   up(e, cancelled = false) {
-    const q = this.ptr.get(e.pointerId); if (!q) return; this.ptr.delete(e.pointerId); const pen = e.pointerId === this.penId;
-    if (pen) { this.penId = null; this.penAt = performance.now(); }
-    if (pen && this.drag) { const d = this.drag; this.drag = null; if (d.moved) this.h.dragEnd(d, cancelled); else { this.h.dragEnd(d, true); if (!cancelled) this.h.tapPoint(d); } this.paint(); return; }
+    const q = this.ptr.get(e.pointerId); if (!q) return; this.ptr.delete(e.pointerId); const pen = e.pointerId === this.penId, now = performance.now(), held = this.hold && this.hold.ready;
+    if (pen) { this.penId = null; this.penAt = now; this.unhold(); }
+    if (pen && !cancelled) {
+      const slid = now - q.t0 < FLICK_MS && q.far <= FLICK_PX;
+      if (this.drag && this.drag.moved && !slid) { this.follow(); const d = this.drag; this.drag = null; this.taps = null; this.h.dragEnd(d, false); this.paint(); return; }
+      const d = this.drag; this.drag = null; this.want = null; if (d) { this.h.dragEnd(d, true); this.paint(); } if (q.moved || held) { this.taps = null; return; }
+      const t = this.taps; if (t && t.g) { t.n++; t.at = now; if (t.n === 3) { this.taps = null; this.h.tapThrice(t.g); } this.paint(); return; }
+      this.taps = { g: d, n: 1, p: q.p0, at: now }; if (d) this.h.tapPoint(d); else this.h.tap(this.hit(q.p, 14)); this.paint(); return;
+    }
+    if (pen) { const d = this.drag; this.drag = null; this.want = null; if (d) { this.h.dragEnd(d, true); this.paint(); } return; }
     if (this.gest) { this.gest = null; for (const r of this.ptr.values()) { r.p0 = r.p; r.moved = true; } return; }
-    if (!cancelled && !q.moved && performance.now() - q.t0 < TAP_MS) this.h.tap(this.hit(q.p, pen ? 14 : 22));
+    if (!cancelled && !q.moved && now - q.t0 < TAP_MS) this.h.tap(this.hit(q.p, 22));
   }
 
   /* ---------------------------------------------------------- drawing */
   set(o) { Object.assign(this, o); this.paint(); }
-  paint() { if (this.dirty) return; this.dirty = true; requestAnimationFrame(() => { this.dirty = false; this.draw(); }); }
+  paint() { if (this.dirty) return; this.dirty = true; requestAnimationFrame(() => { this.dirty = false; this.follow(); this.draw(); }); }
   path(pts, close) { const c = this.ctx; c.beginPath(); pts.forEach((q, i) => { const [x, y] = this.px(q); if (i) c.lineTo(x, y); else c.moveTo(x, y); }); if (close) c.closePath(); }
   chain(ch, pl) { const c = this.ctx; c.beginPath(); ch.forEach((s, i) => { const q = s.map((k) => this.px(G.add(k, pl))); if (!i) c.moveTo(...q[0]); if (q.length === 2) c.lineTo(...q[1]); else c.bezierCurveTo(...q[1], ...q[2], ...q[3]); }); }
   text(t, p, o = {}) { const c = this.ctx; c.font = `${o.size || 12}px ${this.font}`; c.textAlign = o.align || 'left'; c.textBaseline = 'middle'; const w = c.measureText(t).width; if (o.box) { c.fillStyle = this.col.ground; c.globalAlpha = 0.82; c.fillRect(p[0] - (o.align === 'center' ? w / 2 : 0) - 4, p[1] - 9, w + 8, 18); c.globalAlpha = 1; } c.fillStyle = o.color || this.col.ink; c.fillText(t, p[0], p[1]); }
@@ -111,6 +152,14 @@ export class View {
     if (this.ghost) for (const g of this.ghost) { this.path(g.map((q) => q), true); c.setLineDash([6, 4]); c.strokeStyle = C.seafoam; c.lineWidth = 1.6; c.stroke(); c.setLineDash([]); }
     this.marks.forEach((m) => { const p = this.px(G.add(m.xy, this.place(m.piece))); c.strokeStyle = C.ink; c.fillStyle = C.ground; c.lineWidth = 2; c.beginPath(); c.arc(p[0], p[1], 7, 0, 7); c.fill(); c.stroke(); this.text(m.label, [p[0] + 13, p[1]], { box: true }); });
     if (this.marks.length === 2 && this.marks[0].piece === this.marks[1].piece && this.marks[0].join) { this.path(this.marks.map((m) => G.add(m.xy, this.place(m.piece)))); c.setLineDash([2, 5]); c.strokeStyle = C.ink; c.lineWidth = 1.4; c.stroke(); c.setLineDash([]); }
+    this.holdRing();
+  }
+  /* The hold, seen: a ring that closes round the corner while the pencil waits, then a heavier one when a handle can be pulled. */
+  holdRing() {
+    const d = this.drag, c = this.ctx, P = (q) => this.px(G.add(q, this.place(d.piece))); if (!d) return;
+    if (d.pull && d.root && d.tip) { const a = P(d.root), b = P(d.tip); c.strokeStyle = this.col.petrol; c.lineWidth = 2; c.beginPath(); c.moveTo(...a); c.lineTo(...b); c.stroke(); c.beginPath(); c.arc(b[0], b[1], 7, 0, 7); c.fillStyle = this.col.petrol; c.fill(); return; }
+    if (!this.hold || this.hold.no) return; const p = P(d.from), t = performance.now() - this.hold.t0 - RING_MS, ready = this.hold.ready; if (t < 0) { this.paint(); return; }
+    c.strokeStyle = this.col.petrol; c.lineWidth = ready ? 5 : 3; c.beginPath(); c.arc(p[0], p[1], ready ? 27 : 24, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * (ready ? 1 : Math.min(1, t / (HOLD_MS - RING_MS)))); c.stroke(); if (!ready) this.paint();
   }
   /* 1 cm squares when they are far enough apart to help, 5 and 10 cm otherwise. */
   grid() {
@@ -127,7 +176,7 @@ export class View {
     for (const e of pc.edges) {
       const ch = M.edgeChain(pc, e), sid = seams.get(`${id}/${e.id}`), bad = sid && this.bad.has(sid), mouth = M.isMouth(pc, e.id), sel = on && this.sel.edge === e.id, foc = this.focusSeam && sid === this.focusSeam;
       this.chain(ch, pl); c.setLineDash(mouth ? [3, 4] : bad ? [9, 4] : M.foldEdges(pc).includes(e.id) ? [12, 3, 2, 3] : []); c.strokeStyle = sel ? C.petrol : bad ? C.plum : foc ? C.seafoam : mouth ? C.faint : C.ink; c.lineWidth = sel || foc ? 3.4 : bad ? 2.6 : mouth ? 1 : 1.5; c.stroke(); c.setLineDash([]);
-      const o = M.orientation(pc); for (const n of e.notches || []) { const k = G.chainAt(ch, n.at), out = G.mul(G.perp(k.tangent), -o * Math.max(0.5, M.allowanceOf(pc, e))); c.strokeStyle = bad ? C.plum : C.ink; c.lineWidth = 1.6; line(k.point, G.add(k.point, out)); }
+      const o = M.orientation(pc); for (const n of e.notches || []) { const k = G.chainAt(ch, n.at), out = G.mul(G.perp(k.tangent), -o * Math.max(0.5, M.allowanceOf(pc, e))); c.strokeStyle = bad ? C.plum : C.ink; c.lineWidth = 1.6; line(k.point, G.add(k.point, out)); if (M.isMatch(n) && this.s > 5) { const q = P(G.add(k.point, G.mul(G.unit(out), -12 / this.s))); this.text(n.id, q, { size: 12, align: 'center' }); } }
       if (sel || (foc && this.s > 5)) { const m = G.chainAt(ch, G.chainLength(ch) / 2), a = P(m.point); this.text(`${M.label(e.id)} ${G.chainLength(ch).toFixed(1)}`, [a[0] + 10, a[1] - 12], { box: true }); }
     }
     for (const d of pc.darts || []) { const f = M.dartInfo(pc, d); c.strokeStyle = C.dim; c.lineWidth = 1.2; line(f.from, f.apex); line(f.apex, f.to); c.setLineDash([3, 4]); line(f.apex, dartCap(pc, d)); c.setLineDash([]); }
@@ -135,7 +184,7 @@ export class View {
     for (const m of pc.marks || []) { const k = 5 / this.s; c.strokeStyle = C.dim; line(G.add(m.at, [-k, 0]), G.add(m.at, [k, 0])); line(G.add(m.at, [0, -k]), G.add(m.at, [0, k])); }
     const f = M.foldEdges(pc)[0]; if (f && this.s > 6) { const ch = M.edgeChain(pc, M.edgeOf(pc, f)), m = P(G.chainAt(ch, G.chainLength(ch) * 0.1).point); this.text('fold', [m[0] + 7, m[1]], { size: 11, color: C.dim }); }
     const mid = P(G.polyCentroid(M.outlinePoly(pc, 0.1))); this.text(M.pieceName(this.pat, id), mid, { size: 14, align: 'center', color: on ? C.ink : C['ink-2'] });
-    if (this.handles && on) for (const e of pc.edges) if (e.curve) { const all = [pc.points[e.from], ...e.curve, pc.points[e.to]]; c.strokeStyle = C.seafoam; c.lineWidth = 1; for (let i = 0; i + 3 < all.length; i += 3) { line(all[i], all[i + 1]); line(all[i + 3], all[i + 2]); } e.curve.forEach((q, i) => { const p = P(q); c.beginPath(); if (i % 3 === 2) c.rect(p[0] - 4, p[1] - 4, 8, 8); else c.arc(p[0], p[1], 5, 0, 7); c.fillStyle = C.ground; c.fill(); c.strokeStyle = C.seafoam; c.lineWidth = 1.6; c.stroke(); }); }
+    if (this.handles && on) for (const e of pc.edges) if (e.curve) { const all = [pc.points[e.from], ...e.curve, pc.points[e.to]]; c.strokeStyle = C.seafoam; c.lineWidth = 1; for (let i = 0; i + 3 < all.length; i += 3) { line(all[i], all[i + 1]); line(all[i + 3], all[i + 2]); } e.curve.forEach((q, i) => { if (tucked(pc, e, i)) return; const p = P(q); c.beginPath(); if (i % 3 === 2) c.rect(p[0] - 4, p[1] - 4, 8, 8); else c.arc(p[0], p[1], 5, 0, 7); c.fillStyle = C.ground; c.fill(); c.strokeStyle = C.seafoam; c.lineWidth = 1.6; c.stroke(); }); }
     const r = on ? 4 : 2.5; for (const [n, q] of Object.entries(pc.points)) { const p = P(q), hot = this.drag && this.drag.piece === id && this.drag.point === n, s = this.sel.point === n && on; c.fillStyle = hot || s ? C.petrol : on ? C.ink : C.dim; c.beginPath(); c.arc(p[0], p[1], hot ? 8 : s ? 6 : r, 0, 7); c.fill(); if (s && !this.drag) this.text(M.label(n), [p[0] + 10, p[1] + 14], { size: 11, box: true }); }
   }
 }

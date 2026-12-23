@@ -1,0 +1,131 @@
+{
+  "format": "em-fabric-cards",
+  "version": 1,
+  "cards": [
+    {
+      "format": "em-fabric-card",
+      "version": 1,
+      "name": "Ivory cotton lace",
+      "kind": "lace",
+      "source": "invented, for a demo; not measured on any cloth",
+      "note": "Cotton, open, scalloped on both selvedges. Hardly stretches: cut it like a woven, on top of the base.",
+      "weight_gsm": 130,
+      "stretch": {
+        "load_N_per_m": 98.1,
+        "warp_pct": 2,
+        "weft_pct": 4
+      },
+      "recovery_pct": 90,
+      "bending_length_cm": {
+        "warp": 2.1,
+        "weft": 1.9
+      },
+      "drape": {
+        "coefficient_pct": 54,
+        "sample_cm": 30,
+        "disc_cm": 18
+      },
+      "friction": 0.35
+    },
+    {
+      "format": "em-fabric-card",
+      "version": 1,
+      "name": "Ivory crepe",
+      "kind": "woven",
+      "source": "invented, for a demo; not measured on any cloth",
+      "note": "The base under the lace. Opaque. Frays: enclose or zigzag the edges.",
+      "weight_gsm": 150,
+      "stretch": {
+        "load_N_per_m": 98.1,
+        "warp_pct": 2,
+        "weft_pct": 4
+      },
+      "recovery_pct": 88,
+      "bending_length_cm": {
+        "warp": 1.8,
+        "weft": 1.5
+      },
+      "drape": {
+        "coefficient_pct": 43,
+        "sample_cm": 30,
+        "disc_cm": 18
+      },
+      "friction": 0.3
+    },
+    {
+      "format": "em-fabric-card",
+      "version": 1,
+      "name": "Ivory chiffon",
+      "kind": "woven",
+      "source": "invented, for a demo; not measured on any cloth",
+      "note": "Sheer. Slips while it is cut and sewn. Narrow seams and hems.",
+      "weight_gsm": 50,
+      "stretch": {
+        "load_N_per_m": 98.1,
+        "warp_pct": 1.5,
+        "weft_pct": 2.5
+      },
+      "recovery_pct": 88,
+      "bending_length_cm": {
+        "warp": 1.7,
+        "weft": 1.4
+      },
+      "drape": {
+        "coefficient_pct": 40,
+        "sample_cm": 30,
+        "disc_cm": 18
+      },
+      "friction": 0.25
+    },
+    {
+      "format": "em-fabric-card",
+      "version": 1,
+      "name": "Black viscose jersey",
+      "kind": "knit",
+      "source": "invented, for a demo; not measured on any cloth",
+      "note": "Heavy for its thickness, so a long piece grows as it hangs. Does not run: edges may stay raw.",
+      "weight_gsm": 190,
+      "stretch": {
+        "load_N_per_m": 98.1,
+        "warp_pct": 30,
+        "weft_pct": 60
+      },
+      "recovery_pct": 85,
+      "bending_length_cm": {
+        "warp": 1.2,
+        "weft": 0.9
+      },
+      "drape": {
+        "coefficient_pct": 18,
+        "sample_cm": 30,
+        "disc_cm": 18
+      },
+      "friction": 0.35
+    },
+    {
+      "format": "em-fabric-card",
+      "version": 1,
+      "name": "Test jersey, polyester cotton",
+      "kind": "knit",
+      "source": "invented, for a demo; not measured on any cloth",
+      "note": "Cheap, for the toile of a viscose jersey garment. Crosswise stretch is close to it (50 against 60 %). It is stiffer, so it shows the fit and not the hang.",
+      "weight_gsm": 160,
+      "stretch": {
+        "load_N_per_m": 98.1,
+        "warp_pct": 22,
+        "weft_pct": 50
+      },
+      "recovery_pct": 90,
+      "bending_length_cm": {
+        "warp": 1.6,
+        "weft": 1.2
+      },
+      "drape": {
+        "coefficient_pct": 32,
+        "sample_cm": 30,
+        "disc_cm": 18
+      },
+      "friction": 0.4
+    }
+  ]
+}

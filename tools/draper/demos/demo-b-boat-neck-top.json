@@ -1,0 +1,472 @@
+{
+ "format": "draper-project",
+ "version": 1,
+ "id": "demo-b",
+ "name": "Demo B: boat-neck knit top",
+ "notes": "An invented garment, for trying the whole path from a description to a sewn pattern. PLACEHOLDER measurements.\n\nDecided\n- Pull-on. No opening. The neck has to pass the head: 56 cm here.\n- −10 % ease across the body, from the block.\n- Clear elastic is sewn into the side seam allowance, stretched to the finished length, so the gathers stay even.\n- A toile in the test jersey first.\n\nFor Eva to decide\n- Whether the back is ruched as well. It is written here as smooth.\n- Raw or turned edges at neck and sleeve.\n\ndocs/draper-ops.md has a list of steps that drafts this from the block. Paste it under project, \"Add steps from a chat\".",
+ "source": "invented, with PLACEHOLDER measurements",
+ "references": [
+  {
+   "id": "r-front",
+   "name": "Front",
+   "text": "Close to the body from the chest to the hip. Wide, shallow boat neck: it runs almost straight from shoulder to shoulder, 3 to 4 cm below the base of the neck at the centre front. Ruched down both side seams, from just under the arm to just above the hem, so that soft folds run across the front and fade out towards the middle."
+  },
+  {
+   "id": "r-sleeve",
+   "name": "Sleeve",
+   "text": "Cut in one with the body: no armhole seam. Short, ending above the elbow, loose, with a flared edge that ripples when the arm moves. The underarm is a curve, low enough to lift the arm."
+  },
+  {
+   "id": "r-back",
+   "name": "Back",
+   "text": "The same neck, 1 to 2 cm higher at the centre. The same sleeves. Smooth down the sides: the longer front is gathered into it."
+  }
+ ],
+ "cards": [
+  {
+   "role": "main",
+   "card": {
+    "format": "em-fabric-card",
+    "version": 1,
+    "name": "Black viscose jersey",
+    "kind": "knit",
+    "source": "invented, for a demo; not measured on any cloth",
+    "note": "Heavy for its thickness, so a long piece grows as it hangs. Does not run: edges may stay raw.",
+    "weight_gsm": 190,
+    "stretch": {
+     "load_N_per_m": 98.1,
+     "warp_pct": 30,
+     "weft_pct": 60
+    },
+    "recovery_pct": 85,
+    "bending_length_cm": {
+     "warp": 1.2,
+     "weft": 0.9
+    },
+    "drape": {
+     "coefficient_pct": 18,
+     "sample_cm": 30,
+     "disc_cm": 18
+    },
+    "friction": 0.35
+   }
+  },
+  {
+   "role": "toile",
+   "card": {
+    "format": "em-fabric-card",
+    "version": 1,
+    "name": "Test jersey, polyester cotton",
+    "kind": "knit",
+    "source": "invented, for a demo; not measured on any cloth",
+    "note": "Cheap, for the toile of a viscose jersey garment. Crosswise stretch is close to it (50 against 60 %). It is stiffer, so it shows the fit and not the hang.",
+    "weight_gsm": 160,
+    "stretch": {
+     "load_N_per_m": 98.1,
+     "warp_pct": 22,
+     "weft_pct": 50
+    },
+    "recovery_pct": 90,
+    "bending_length_cm": {
+     "warp": 1.6,
+     "weft": 1.2
+    },
+    "drape": {
+     "coefficient_pct": 32,
+     "sample_cm": 30,
+     "disc_cm": 18
+    },
+    "friction": 0.4
+   }
+  }
+ ],
+ "block": {
+  "id": "b-demo-b",
+  "name": "Knit top block, demo",
+  "version": 1,
+  "pattern": {
+   "format": "draper",
+   "version": 1,
+   "name": "Knit top block, demo",
+   "units": "cm",
+   "notes": "PLACEHOLDER measurements. A knit block to the hip, 10 % smaller than the body across and full length. No darts, no sleeve.",
+   "measurements": {
+    "height": 170,
+    "bust": 88,
+    "underbust": 75,
+    "waist": 70,
+    "hip": 94,
+    "back_length": 42,
+    "front_length": 44,
+    "shoulder": 12.6,
+    "neck": 35,
+    "armhole_depth": 21,
+    "bust_height": 27,
+    "bust_span": 18.4,
+    "arm_length": 60,
+    "upper_arm": 28,
+    "wrist": 15.5,
+    "head": 56,
+    "waist_to_hip": 20
+   },
+   "pieces": {
+    "front": {
+     "name": "Front",
+     "fabric": "main",
+     "cut": 1,
+     "fold": "centre_front",
+     "sa": 1.5,
+     "place": [
+      0,
+      0
+     ],
+     "points": {
+      "cf_neck": [
+       0,
+       8
+      ],
+      "neck_point": [
+       7,
+       0
+      ],
+      "shoulder_tip": [
+       18.8,
+       4.4
+      ],
+      "underarm": [
+       19.8,
+       21
+      ],
+      "side_hem": [
+       21.15,
+       62
+      ],
+      "cf_hem": [
+       0,
+       62
+      ]
+     },
+     "edges": [
+      {
+       "id": "neck",
+       "from": "cf_neck",
+       "to": "neck_point",
+       "curve": [
+        [
+         4.2,
+         8
+        ],
+        [
+         6.8,
+         4.6
+        ]
+       ],
+       "sa": 1
+      },
+      {
+       "id": "shoulder",
+       "from": "neck_point",
+       "to": "shoulder_tip"
+      },
+      {
+       "id": "armhole",
+       "from": "shoulder_tip",
+       "to": "underarm",
+       "curve": [
+        [
+         16.4,
+         11
+        ],
+        [
+         16,
+         21
+        ]
+       ],
+       "sa": 1
+      },
+      {
+       "id": "side",
+       "from": "underarm",
+       "to": "side_hem",
+       "curve": [
+        [
+         19.3,
+         29
+        ],
+        [
+         15.75,
+         35
+        ],
+        [
+         15.75,
+         42
+        ],
+        [
+         15.75,
+         49
+        ],
+        [
+         21.15,
+         53
+        ]
+       ]
+      },
+      {
+       "id": "hem",
+       "from": "side_hem",
+       "to": "cf_hem",
+       "sa": 2
+      },
+      {
+       "id": "centre_front",
+       "from": "cf_hem",
+       "to": "cf_neck"
+      }
+     ],
+     "grain": [
+      [
+       4,
+       48
+      ],
+      [
+       4,
+       20
+      ]
+     ]
+    },
+    "back": {
+     "name": "Back",
+     "fabric": "main",
+     "cut": 1,
+     "fold": "centre_back",
+     "sa": 1.5,
+     "place": [
+      42,
+      0
+     ],
+     "points": {
+      "cb_neck": [
+       0,
+       2
+      ],
+      "neck_point": [
+       7,
+       0
+      ],
+      "shoulder_tip": [
+       18.8,
+       4.4
+      ],
+      "underarm": [
+       19.8,
+       21
+      ],
+      "side_hem": [
+       21.15,
+       62
+      ],
+      "cb_hem": [
+       0,
+       62
+      ]
+     },
+     "edges": [
+      {
+       "id": "neck",
+       "from": "cb_neck",
+       "to": "neck_point",
+       "curve": [
+        [
+         4,
+         2
+        ],
+        [
+         6.4,
+         1.2
+        ]
+       ],
+       "sa": 1
+      },
+      {
+       "id": "shoulder",
+       "from": "neck_point",
+       "to": "shoulder_tip"
+      },
+      {
+       "id": "armhole",
+       "from": "shoulder_tip",
+       "to": "underarm",
+       "curve": [
+        [
+         17,
+         11
+        ],
+        [
+         16.6,
+         21
+        ]
+       ],
+       "sa": 1
+      },
+      {
+       "id": "side",
+       "from": "underarm",
+       "to": "side_hem",
+       "curve": [
+        [
+         19.3,
+         29
+        ],
+        [
+         15.75,
+         35
+        ],
+        [
+         15.75,
+         42
+        ],
+        [
+         15.75,
+         49
+        ],
+        [
+         21.15,
+         53
+        ]
+       ]
+      },
+      {
+       "id": "hem",
+       "from": "side_hem",
+       "to": "cb_hem",
+       "sa": 2
+      },
+      {
+       "id": "centre_back",
+       "from": "cb_hem",
+       "to": "cb_neck"
+      }
+     ],
+     "grain": [
+      [
+       4,
+       48
+      ],
+      [
+       4,
+       20
+      ]
+     ]
+    }
+   },
+   "seams": [
+    {
+     "id": "shoulder",
+     "a": [
+      {
+       "piece": "back",
+       "edges": [
+        "shoulder"
+       ],
+       "start": "neck_point"
+      }
+     ],
+     "b": [
+      {
+       "piece": "front",
+       "edges": [
+        "shoulder"
+       ],
+       "start": "neck_point"
+      }
+     ]
+    },
+    {
+     "id": "side",
+     "a": [
+      {
+       "piece": "back",
+       "edges": [
+        "side"
+       ],
+       "start": "underarm"
+      }
+     ],
+     "b": [
+      {
+       "piece": "front",
+       "edges": [
+        "side"
+       ],
+       "start": "underarm"
+      }
+     ]
+    }
+   ],
+   "finishes": [
+    {
+     "id": "neckline",
+     "method": "turn under and zigzag, or leave raw",
+     "runs": [
+      {
+       "piece": "front",
+       "edges": [
+        "neck"
+       ],
+       "start": "cf_neck"
+      },
+      {
+       "piece": "back",
+       "edges": [
+        "neck"
+       ],
+       "start": "neck_point"
+      }
+     ]
+    },
+    {
+     "id": "armhole",
+     "method": "turn under and zigzag",
+     "runs": [
+      {
+       "piece": "front",
+       "edges": [
+        "armhole"
+       ],
+       "start": "underarm"
+      },
+      {
+       "piece": "back",
+       "edges": [
+        "armhole"
+       ],
+       "start": "shoulder_tip"
+      }
+     ]
+    },
+    {
+     "id": "hem",
+     "method": "twin needle or zigzag",
+     "runs": [
+      {
+       "piece": "front",
+       "edges": [
+        "hem"
+       ],
+       "start": "cf_hem"
+      },
+      {
+       "piece": "back",
+       "edges": [
+        "hem"
+       ],
+       "start": "side_hem"
+      }
+     ]
+    }
+   ]
+  },
+  "past": []
+ },
+ "steps": []
+}
