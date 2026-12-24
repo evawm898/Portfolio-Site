@@ -2,7 +2,7 @@
 # Invented, on PLACEHOLDER measurements. Every number is an example, and every taste call below is marked.
 
 # Sleeve: set in, full, eased over the cap, gathered into the cuff. Cap ease 2.5 cm (a taste call: more reads as a puff).
-sleeve piece=sleeve front=front/armhole back=back/armhole length=57 wrist=40 ease=2.5 fabric=sleeve name="Sleeve"
+sleeve piece=sleeve front=front/armhole back=back/armhole length=57 wrist=40 ease=2.5 fabric=other name="Sleeve"
 lengthen-line piece=sleeve line=-5,40/60,40 name=lengthen_2
 # Cuff: a folded blank, 5 cm deep when folded, 22 cm round the wrist plus 2 cm to lap and close with snaps.
 cuff piece=cuff length=22 depth=5 blank=folded overlap=2 fabric=main name="Cuff"
