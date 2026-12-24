@@ -116,7 +116,8 @@ export const facing = operation('Facing', (p, a, r) => {
   const faced = ids.map((e) => M.edgeOf(src, e)), prev = src.edges[(i0 + n - 1) % n], next = src.edges[(i0 + ids.length) % n], o = M.orientation(src);
   const inward = (t) => G.mul(G.perp(t), o);                                   // perp of the tangent, towards the inside
   /* the inner line: every cubic or line of the faced edges, moved in by w */
-  const chain = faced.flatMap((e) => M.edgeChain(src, e)), moved = chain.map((s) => {
+  const thirds = (c) => { if (G.isLine(c)) return [c]; const [x, rest] = G.segSplit(c, 1 / 3), [y, z] = G.segSplit(rest, 1 / 2); return [x, y, z]; };
+  const chain = faced.flatMap((e) => M.edgeChain(src, e)).flatMap(thirds), moved = chain.map((s) => {
     if (G.isLine(s)) { const d = G.mul(inward(G.unit(G.sub(s[1], s[0]))), w); return [G.add(s[0], d), G.add(s[1], d)]; }
     const q = [0, 1 / 3, 2 / 3, 1].map((t) => G.add(G.segPoint(s, t), G.mul(inward(G.unit(G.segTangent(s, t))), w)));
     /* the cubic through four points at t = 0, 1/3, 2/3, 1 */
