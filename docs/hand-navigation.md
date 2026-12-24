@@ -130,3 +130,5 @@ Other findings that bear on the brief:
   re-anchored onto the start button (P30). P34's taps fail a check rather than abort when a mutant removes their target.
 - site-mobile, WebKit, hand.html: M3 now reads 0, so its "Held to a ceiling" row (`a.hd-back 50×19`) is deleted from
   DESIGN.md; the page passes. verify-site-palette PASS; apply-head `--check` 51/51; verify-pwa all pass.
+- Dec 24: capture moved to words (`docs/hand-words-plan.md`). Home lists `capture words`; `#/variants` is the read-only reference, reached from
+  the capture page (its up link goes there); an undecided letter with nothing written goes to `#/capture`.

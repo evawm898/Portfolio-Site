@@ -183,3 +183,75 @@ export function surfaceFor(rows = 3, xh = 21) {
   const pitch = 3.5 * xh;
   return { xh, baselines: Array.from({ length: rows }, (_, i) => 2.4 * xh + i * pitch), left: 20 };
 }
+
+/* JOINED WORDS (hand-cut.js, S36). The letters of a word written without
+   lifting: each letter's last main stroke runs straight on into the next
+   letter's first. Dots and crossbars come after the word, as they do in joined
+   writing. Returns { strokes, truth }: truth[rep][i] is where letter i meets
+   letter i + 1 — { stroke, from, to }, the sample range of the CONNECTOR this
+   fixture drew between them, or { lift: true } — so a check on the cut has an
+   owner that is not the cutter.
+   opts: as write(), plus lift: (rep, i) => true to lift the pen after letter i,
+   join: xh between two letters (0.25), dip: how far a join out of the top sags. */
+MODELS.bj = [[[0, 2], [0, 0.2], [0.12, 0.02], [0.34, 0.03], [0.5, 0.3], [0.46, 0.95]]];     // a joined b: stem, cup, out at the top
+MODELS.gj = [[...arc(60, 390), [0.6, 1], [0.6, -0.7], [0.45, -0.98], [0.2, -0.9]]];
+MODELS.yj = [[[0, 1], [0, 0.25], [0.12, 0.02], [0.32, 0], [0.5, 0.2], [0.58, 1], [0.58, -0.7], [0.42, -0.95], [0.2, -0.85]]];
+const JOINED_MODELS = { b: 'bj', g: 'gj', y: 'yj' };
+const isMark = (st) => { const vs = st.map((q) => q[1]), us = st.map((q) => q[0]); const h = Math.max(...vs) - Math.min(...vs), w = Math.max(...us) - Math.min(...us); return Math.min(...vs) > 0.8 && h < 0.3 && (w > 2 * h || Math.max(h, w) < 0.3); };
+export function writeJoined(text, reps, surface, opts = {}) {
+  const r = rng(opts.seed || 7);
+  const { xh, baselines } = surface, left = surface.left ?? 20, perRow = opts.perRow || reps, join = opts.join ?? 0.25;
+  const strokes = [], truth = [];
+  let t = 1000;
+  const extent = (m) => { const us = m.flat().map((q) => q[0]); return [Math.min(...us), Math.max(...us)]; };
+  const modelOf = (ch) => MODELS[(opts.models && opts.models[ch]) || JOINED_MODELS[ch] || ch];
+  let u0 = left / xh;
+  for (let k = 0; k < reps; k++) {
+    if (k % perRow === 0) u0 = left / xh;
+    const base = baselines[Math.floor(k / perRow)] - (opts.float || 0) * xh;
+    const tan = Math.tan(((opts.slantMean || 0) + (opts.slantSd || 0) * gauss(r)) * Math.PI / 180);
+    const hs = 1 + (opts.heightSd || 0) * gauss(r);
+    const emit = (path) => {
+      const samples = [];
+      for (const [u, v] of path) { t += 4; const vv = v * hs; samples.push([(u + vv * tan + (opts.wobble || 0) * gauss(r)) * xh, base - (vv + (opts.wobble || 0) * gauss(r)) * xh, t, 0.5, 10, -20, 0]); }
+      strokes.push({ samples }); t += 120;
+      return strokes.length - 1;
+    };
+    const joints = [], late = [];
+    let open = null, pend = [];
+    const close = () => { if (!open) return; const id = emit(open); for (const p of pend) { p.stroke = id; } open = null; pend = []; };
+    [...text].forEach((ch, i) => {
+      const m = modelOf(ch), [ea, eb] = extent(m);
+      if (i) u0 += join;
+      u0 -= ea;
+      const place = (st) => st.map(([u, v]) => [u0 + u + (opts.shapeSd || 0) * gauss(r), v + (opts.shapeSd || 0) * gauss(r)]);
+      const mains = m.filter((st) => !isMark(st));
+      late.push(...m.filter(isMark).map(place));
+      mains.forEach((st, s) => {
+        const pts = densify(place(st), 0.6 / xh);
+        if (s === 0 && open) {
+          const a = open[open.length - 1], b = pts[0];
+          // a letter that ends near the baseline (an e, an s) has already turned up out of its foot: the join
+          // starts at the foot, which is where the cut's own rule puts it
+          let from = open.length - 1;
+          while (a[1] < 0.5 && from > 0 && open[from - 1][1] < open[from][1]) from--;
+          // out of the top the join sags a little; from the baseline it runs straight up into the next letter
+          const mid = a[1] > 0.6 && b[1] > 0.6 ? [[(a[0] + b[0]) / 2, Math.min(a[1], b[1]) - (opts.dip ?? 0.06)]] : [];
+          open.push(...densify([a, ...mid, b], 0.6 / xh).slice(1), ...pts.slice(1));
+          const j = { from, to: open.length - pts.length };
+          joints.push(j); pend.push(j);
+        } else {
+          if (s === 0 && i) joints.push({ lift: true });
+          close(); open = pts;
+        }
+      });
+      if (opts.lift && opts.lift(k, i)) close();
+      u0 += eb;
+    });
+    close();
+    for (const st of late) emit(densify(st, 0.6 / xh));
+    truth.push(joints);
+    u0 += opts.gap || 1.6;
+  }
+  return { strokes, truth };
+}

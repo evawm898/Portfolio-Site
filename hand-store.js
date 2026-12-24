@@ -36,7 +36,10 @@ export const DEFAULT_SETTINGS = {
   signatureLimitMs: null, // L9: set by calibration (the median of the first session's signatures), never guessed
   signatureCalibratedAt: null,
   dailyTarget: 3,         // scored attempts a day that keep the streak going (Eva's to tune)
-  variantForms: {},       // /hand#/variants: { [letter]: total forms } — set when she says a letter has no more forms
+  variantForms: {},       // { [letter]: total forms } — what she said while the isolated forms were captured
+  wordsStruck: [],        // /hand#/capture: words she would never write, never proposed
+  wordsAdded: [],         // … and words of her own beyond hand-words.js
+  wordSession: null,      // … the list being written: { at, words: [text, …] }
   targetPicks: {},        // /hand#/choose: { [letter]: spec entry } — the pick and its regularised parameters
   fold: 'whole',          // the canvas: 'whole' window, or one side of the crease ('first' | 'second')
   foldV: 2,
@@ -257,6 +260,9 @@ export async function importAll(doc, current) {
     // the variant declarations and the target-hand picks are hers, not a screen's: merged by letter, this browser's kept
     next.variantForms = { ...(doc.settings.variantForms || {}), ...(cur.variantForms || {}) };
     next.targetPicks = { ...(doc.settings.targetPicks || {}), ...(cur.targetPicks || {}) };
+    // her words: both lists joined; the list being written stays this browser's
+    const both = (k) => [...new Set([...(cur[k] || []), ...(Array.isArray(doc.settings[k]) ? doc.settings[k] : [])])];
+    next.wordsStruck = both('wordsStruck'); next.wordsAdded = both('wordsAdded'); next.wordSession = cur.wordSession || null;
     saveSettings(next);
   }
   saveProgress(rebuildProgress(await listAttempts(), current));

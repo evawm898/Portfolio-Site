@@ -18,13 +18,16 @@ import { createSurface, traceStroke, inkStyle, drawRules, ruledRows, FIELDS, RUL
 import { scoreAttempt, segment, unitsOf, LABELS, SCORING_VERSION, distinguishability, bakeOff, BAKEOFF_MIN, barCrossesAll, SIG_CALIBRATION_REPS, signatureCalibration, HEADLINE_GATE, CALIBRATION_MIN, calibrated } from './hand-score.js';
 import { LESSONS, findLesson, findDrill, drillKey, ZONES } from './hand-lessons.js';
 import * as store from './hand-store.js';
-import { SPECIMEN_SETS, findPrompt, nextPrompt, promptDrill, specimenExport, pairReadout } from './hand-capture.js';
+import { SPECIMEN_SETS, findPrompt, nextPrompt, isOpenPrompt, promptDrill, specimenExport, pairReadout } from './hand-capture.js';
 import { weeklySeries, chartSvg, versionBreaks, METRICS, METRIC_LABELS, dailyCounts, streak, weeklyMeasures, measureChartSvg, readingBreaks, MEASURES, MEASURE_INFO } from './hand-progress.js';
 import { rescoreAll, scoresOf, scoredDrill } from './hand-rescore.js';
 import { countVertices } from './hand-diag.js';
 import { recordsOf, instancesOf, letterEntry, finishCatalogue, analyse, reportText, verdictText, RANK_MIN_N } from './hand-catalogue.js';
-import { variantQueue, variantPrompt, parseVariantId, declare, declarationAfter, variantCoverage, setCoverage, JUDGE_TEXT, VARIANT_LETTERS, VARIANT_IDS, isVariantSpecimen } from './hand-variants.js';
-import { systemFromStore, variantUnitsOf, pairUnitsOf, chooseLetter, specEntry, mergeSpec, emptySpec, validateSpec, classOf, RANK_WEIGHTS, chooserProgress } from './hand-choose.js';
+import { variantPrompt, parseVariantId, formCoverage, formTotal, formLabel, formNumber, letterName, JUDGE_TEXT, VARIANT_LETTERS, isVariantSpecimen } from './hand-variants.js';
+import { CELL_N, SESSION_WORDS, WORD_REPS, WORD_SET, isWord, wordPrompt, coverageOf, vocabulary, proposeWords, coverageState, adviseN, cellText, stateLine, cutLine, adviceLine } from './hand-coverage.js';
+import { CUT_VERSION, glyphRecords, isWordSpecimen, wordReps } from './hand-cut.js';
+import { WORD_TIERS } from './hand-words.js';
+import { systemFromStore, variantUnitsOf, pairUnitsOf, chooseLetter, specEntry, mergeSpec, emptySpec, validateSpec, classOf, RANK_WEIGHTS, chooserProgress, showWords, formOf } from './hand-choose.js';
 import { upStep, recordEntry, normHash } from './hand-nav.js';
 import { inputRecord, pressureSupport, sampleRate, planLayout, layoutHint, configRecord, screenKey, screenRole, screenDiagonalMm, rectsMeet, FOLD_MARGIN_MM, OUTER_INNER_SPLIT_MM, modeOf, panelReport, PANEL_TARGET, resolveScreen, knownScreen, screenSizeOf, fitsScreen, calibrationFor } from './hand-device.js';
 
@@ -344,9 +347,10 @@ async function route() {
   else if (head === 'lesson' && findLesson(a)) { renderLesson(findLesson(a)); show('lesson'); }
   else if (head === 'drill' && findDrill(a, b)) { show('drill'); enterDrill(findLesson(a), findDrill(a, b)); }
   else if (head === 'review' && a) { show('feedback'); await enterReview(a); }
-  else if (head === 'capture' && a && findPrompt(a)) { show('drill'); enterCapture(findPrompt(a)); }
+  else if (head === 'capture' && a && findPrompt(a) && mayCapture(findPrompt(a))) { show('drill'); enterCapture(findPrompt(a)); }
+  else if (head === 'variants' && a && parseVariantId(a) && draftHere()) { const p = parseVariantId(a); show('drill'); enterCapture(variantPrompt(p.ch, p.v, formTotal([p.v], (settings.variantForms || {})[p.ch]))); }
+  else if ((head === 'capture' || head === 'variants') && a) { goTo(`#/${head}`, { replace: true }); return; }   // a prompt no longer asked for
   else if (head === 'capture') { show('capture'); await renderCapture(); }
-  else if (head === 'variants' && a && parseVariantId(a)) { const p = parseVariantId(a); show('drill'); enterCapture(variantPrompt(p.ch, p.v)); }
   else if (head === 'variants') { show('variants'); await renderVariants(); }
   else if (head === 'choose') { show('choose'); await renderChoose(a ? decodeURIComponent(a) : null); }
   else if (head === 'progress') { show('progress'); await renderProgress(a); }
@@ -597,14 +601,14 @@ function renderHome() {
   $('menuCalibrate').textContent = settings.calibrated ? 'this screen is measured' : 'not measured yet';
   renderMenuTasks();
 }
-/* The two resumable tasks on home: the variant queue and the chooser. */
+/* The two resumable tasks on home: the list of words being written and the chooser. */
 async function renderMenuTasks() {
   let specimens = [];
   try { specimens = await store.listSpecimens(); } catch { /* none */ }
   if (current.view !== 'home') return;
-  const q = variantQueue(specimens, settings.variantForms || {});
-  $('menuVariants').textContent = `${q.done} of ${VARIANT_LETTERS.length} letters done${q.next ? ` · next: ${q.next.ch} ${q.next.v}` : ''}`;
-  const cp = chooserProgress(specimens, settings.targetPicks || {});
+  const ss = sessionState(specimens), written = specimens.filter((sp) => sp.set === WORD_SET).length;
+  $('menuCapture').textContent = ss ? `${ss.done.length} of ${ss.words.length} in this list · next: ${ss.next}` : `${written} written · never scored`;
+  const cp = chooserProgress(specimens, settings.targetPicks || {}, lettersInWords(coverNow(specimens)));
   $('menuChoose').textContent = progressLine(cp);
   const row = $('menuChooseNextRow');
   row.hidden = !cp.next;
@@ -616,11 +620,11 @@ function progressLine(cp) {
 }
 function nextLetterLinks(cp, cls, showing = null) {
   if (!cp.next) return '';
-  const main = cp.nextHasVariants
-    ? `<a class="${cls}" data-next-letter="${esc(cp.next)}" href="${cp.nextHref}"><span class="hd-menu-name">next undecided: ${esc(cp.next)}</span><span class="hd-menu-state">${showing === cp.next ? 'this one' : 'choose it'}</span></a>`
-    : `<a class="${cls}" data-next-letter="${esc(cp.next)}" href="${cp.nextHref}"><span class="hd-menu-name">next undecided: ${esc(cp.next)}</span><span class="hd-menu-state">no variant captured yet — capture it</span></a>`;
-  const ready = !cp.nextHasVariants && cp.nextReady
-    ? `<a class="${cls}" data-next-ready="${esc(cp.nextReady)}" href="#/choose/${encodeURIComponent(cp.nextReady)}"><span class="hd-menu-name">or choose ${esc(cp.nextReady)}</span><span class="hd-menu-state">${showing === cp.nextReady ? 'this one' : 'the next with variants'}</span></a>`
+  const main = cp.nextHasForms
+    ? `<a class="${cls}" data-next-letter="${esc(cp.next)}" href="${cp.nextHref}"><span class="hd-menu-name">next undecided: ${esc(letterName(cp.next))}</span><span class="hd-menu-state">${showing === cp.next ? 'this one' : 'choose it'}</span></a>`
+    : `<a class="${cls}" data-next-letter="${esc(cp.next)}" href="${cp.nextHref}"><span class="hd-menu-name">next undecided: ${esc(letterName(cp.next))}</span><span class="hd-menu-state">not in any word yet — capture words</span></a>`;
+  const ready = !cp.nextHasForms && cp.nextReady
+    ? `<a class="${cls}" data-next-ready="${esc(cp.nextReady)}" href="#/choose/${encodeURIComponent(cp.nextReady)}"><span class="hd-menu-name">or choose ${esc(letterName(cp.nextReady))}</span><span class="hd-menu-state">${showing === cp.nextReady ? 'this one' : 'the next you have written'}</span></a>`
     : '';
   return main + ready;
 }
@@ -814,7 +818,8 @@ function waitingStrokes() { return draftPool(loadDrafts()[location.hash]).filter
 function draftLabel(hash) {
   const [, kind, a, b] = hash.split('/');
   if (kind === 'drill') { const d = findDrill(a, b); return d ? `${a} ${d.text}` : hash; }
-  if (kind === 'capture') { const p = findPrompt(a); return p ? `capture ${p.text}` : hash; }
+  if (kind === 'capture') { const p = findPrompt(a); return p ? `capture ${letterName(p.text)}` : hash; }
+  if (kind === 'variants') { const p = parseVariantId(a); return p ? formLabel(p.ch, p.v, formTotal([p.v], (settings.variantForms || {})[p.ch])) : hash; }
   return hash;
 }
 
@@ -883,11 +888,10 @@ function enterCapture(prompt) {
   if (!same) emptySurface();
   $('btnScore').textContent = 'save';
   $('drillBack').href = prompt.variant ? '#/variants' : '#/capture';
-  $('drillGlyph').textContent = prompt.variant ? `${prompt.text} ${prompt.variant}` : prompt.text;
-  $('drillAsk').textContent = prompt.variant ? `${prompt.ask} × ${prompt.reps}, in a row, a space between each` : `write ${prompt.text} × ${prompt.reps}, in a row, a space between each`;
-  $('drillNote').textContent = prompt.variant
-    ? `Variant ${prompt.variant} of ${prompt.text}: every rep is labelled ${prompt.variant} as you write it. Not scored, and kept apart from your natural writing.`
-    : 'Not scored — kept for the font, stroke order and timing included.';
+  $('drillGlyph').textContent = prompt.text;   // the letter or word alone: never a form's label, never the other case
+  $('drillAsk').textContent = `write ${prompt.label || letterName(prompt.text)} × ${prompt.reps}, in a row, a space between each`;
+  const ws = settings.wordSession, at = ws && prompt.set === WORD_SET ? ws.words.indexOf(prompt.text) : -1;
+  $('drillNote').textContent = (at >= 0 ? `Word ${at + 1} of ${ws.words.length}. Write it as you would in a sentence. ` : '') + 'Not scored — kept for the font, stroke order and timing included.';
   $('lineKey').hidden = !!settings.keySeen;
   if (!settings.keySeen) drawKey();
   requestAnimationFrame(() => { layoutViewport(); laidOut = layoutSignature(); refreshWriting(); });
@@ -910,46 +914,100 @@ async function saveSpecimen() {
     fields: FIELDS,
     strokes: surface.strokes.map((s) => ({ pointerType: s.pointerType, samples: s.samples })),
   };
+  // a word's letters, cut apart, each with its entry and exit vectors (hand-cut.js)
+  if (isWordSpecimen(sp)) { sp.glyphs = glyphRecords(sp); sp.cutVersion = CUT_VERSION; }
   try { await store.putSpecimen(sp); } catch (e) { console.warn('could not store specimen', e); return; }
   dropDraft(location.hash);
   emptySurface();
-  if (prompt.variant) { lastVariant = { ch: prompt.text, v: prompt.variant }; goTo('#/variants', { replace: true }); return; }
-  const next = nextPrompt(prompt.id);
+  if (prompt.set === WORD_SET) {
+    const ss = sessionState(await store.listSpecimens());
+    goTo(ss ? `#/capture/${wordPrompt(ss.next).id}` : '#/capture', { replace: true });
+    return;
+  }
+  const next = isOpenPrompt(prompt) ? nextPrompt(prompt.id) : null;
   goTo(next ? `#/capture/${next.id}` : '#/capture', { replace: true });
 }
+/* What may be asked for: a word, a mark that is not a letter, or a retired
+   prompt whose unfinished writing is still kept (it is never discarded). */
+const draftHere = () => draftPool(loadDrafts()[location.hash]).length > 0;
+const mayCapture = (p) => isOpenPrompt(p) || draftHere();
+
+/* The coverage of her words, recomputed only when the stored words change. */
+let cover = { key: null, cov: null };
+function coverNow(specimens) {
+  const mine = specimens.filter(isWordSpecimen);
+  const key = `${mine.length}/${mine.reduce((m, x) => Math.max(m, x.createdAt || 0), 0)}`;
+  if (cover.key !== key) cover = { key, cov: coverageOf(mine) };
+  return cover.cov;
+}
+const lettersInWords = (cov) => new Set(cov.glyphs.filter((g) => !g.rec.flagged).map((g) => g.rec.ch));
+const vocabNow = () => vocabulary(WORD_TIERS, { struck: settings.wordsStruck, added: settings.wordsAdded });
+/* The list being written: { words, done, next }, or null when there is none or it is finished. */
+function sessionState(specimens) {
+  const ws = settings.wordSession;
+  if (!ws || !Array.isArray(ws.words) || !ws.words.length) return null;
+  const since = new Set(specimens.filter((sp) => sp.set === WORD_SET && sp.createdAt >= ws.at).map((sp) => sp.text));
+  const next = ws.words.find((w) => !since.has(w));
+  return next ? { words: ws.words, done: ws.words.filter((w) => since.has(w)), next } : null;
+}
+function saveWords(change) { Object.assign(settings, change); store.saveSettings(settings); renderCapture(); }
+function strikeWord(w) {
+  const ws = settings.wordSession;
+  saveWords({ wordsStruck: [...new Set([...(settings.wordsStruck || []), w])], wordSession: ws ? { ...ws, words: ws.words.filter((x) => x !== w) } : null });
+}
+let captureRun = 0;
+/* /hand#/capture: the next words, chosen by what is missing, for her to strike from; then what is still uncovered. */
 async function renderCapture() {
+  const run = ++captureRun;
   let all = [];
   try { all = await store.listSpecimens(); } catch { /* none */ }
+  if (current.view !== 'capture' || run !== captureRun) return;
+  const cov = coverNow(all), vocab = vocabNow(), ss = sessionState(all);
+  const words = ss ? ss.words : proposeWords(vocab, cov).map((x) => x.w);
+  const host = $('wordNext');
+  const item = (w) => `<li${ss && ss.done.includes(w) ? ' class="hd-word-done"' : ''}><span>${esc(w)}</span>${ss && ss.done.includes(w) ? '<span class="hd-trend">written</span>' : `<button type="button" data-strike="${esc(w)}" aria-label="strike ${esc(w)}: never propose it">strike</button>`}</li>`;
+  host.innerHTML = `<h2>${ss ? `This list: ${ss.done.length} of ${words.length} written` : `The next ${words.length} words`}</h2>` + (words.length
+    ? `<p>${ss ? '' : 'Chosen to fill the most of what is missing. '}Each is written ${WORD_REPS} times. A struck word is replaced and never proposed again.</p><ul class="hd-words">${words.map(item).join('')}</ul>
+      <div class="hd-row"><a class="hd-btn hd-btn--primary" id="wordGo" href="#/capture/${wordPrompt(ss ? ss.next : words[0]).id}">${ss ? `go on — ${esc(ss.next)}` : `start with these ${words.length}`}</a>${ss ? '<button type="button" class="hd-btn" id="wordNew">propose a new list</button>' : ''}</div>`
+    : '<p>Every context a word on the list can reach is covered.</p>');
+  for (const b of host.querySelectorAll('[data-strike]')) b.addEventListener('click', () => strikeWord(b.dataset.strike));
+  if ($('wordGo') && !ss) $('wordGo').addEventListener('click', () => { settings.wordSession = { at: Date.now(), words }; store.saveSettings(settings); });
+  if ($('wordNew')) $('wordNew').addEventListener('click', () => saveWords({ wordSession: null }));
+  // her own words, and the struck ones
+  const chip = (w, act, label) => `<li><span>${esc(w)}</span><button type="button" data-${act}="${esc(w)}" aria-label="${label} ${esc(w)}">${label}</button></li>`;
+  const added = settings.wordsAdded || [], struck = settings.wordsStruck || [];
+  $('wordOwn').innerHTML = `<p class="hd-trend">Already in: ${WORD_TIERS[0].filter((w) => !struck.includes(w)).map(esc).join(' ')}. One word in three on each list is one of yours until each is written.</p>` +
+    (added.length ? `<p>Added by you:</p><ul class="hd-words">${added.map((w) => chip(w, 'drop', 'remove')).join('')}</ul>` : '') +
+    (struck.length ? `<p>Struck:</p><ul class="hd-words">${struck.map((w) => chip(w, 'back', 'put back')).join('')}</ul>` : '');
+  for (const b of document.querySelectorAll('#wordOwn [data-drop]')) b.addEventListener('click', () => saveWords({ wordsAdded: added.filter((w) => w !== b.dataset.drop) }));
+  for (const b of document.querySelectorAll('#wordOwn [data-back]')) b.addEventListener('click', () => saveWords({ wordsStruck: struck.filter((w) => w !== b.dataset.back) }));
+  // the marks that are not letters
   const count = new Map();
   for (const sp of all) count.set(sp.promptId, (count.get(sp.promptId) || 0) + 1);
-  const host = $('captureSets');
-  const outer = false;   // capture is open on every screen (Eva, Dec 16)
-  $('captureOuter').hidden = true;
-  host.innerHTML = '';
-  for (const set of SPECIMEN_SETS) {
-    const done = set.prompts.filter((p) => count.get(p.id)).length;
-    const div = document.createElement('div');
-    div.className = 'hd-cap-set';
-    div.innerHTML = `<h2>${esc(set.title)} <span class="hd-item-earlier">${done} of ${set.prompts.length}</span></h2>
-      <ul class="hd-cap-grid">${set.prompts.map((p) => outer
-        ? `<li><span class="hd-btn hd-btn--off" aria-label="${esc(p.text)}, ${count.get(p.id) || 0} saved">${esc(p.text)}<span>${count.get(p.id) || ''}</span></span></li>`
-        : `<li><a class="hd-btn${count.get(p.id) ? ' hd-cap-done' : ''}" href="#/capture/${p.id}" aria-label="${esc(p.text)}, ${count.get(p.id) || 0} saved">${esc(p.text)}<span>${count.get(p.id) || ''}</span></a></li>`).join('')}</ul>`;
-    host.append(div);
-  }
-  // the queue: the next prompt with nothing saved yet, in sheet order
-  const nextUp = SPECIMEN_SETS.flatMap((x) => x.prompts).find((p) => !count.get(p.id));
-  $('capStatus').textContent = `${all.length} specimen${all.length === 1 ? '' : 's'} in this browser` +
-    (nextUp ? ` · next in the queue: ${nextUp.text} (${SPECIMEN_SETS.find((x) => x.id === nextUp.set).title.toLowerCase()})${outer ? ' — unfold to write it' : ''}` : ' · every prompt has a specimen');
-  // the confusable pairs, read as L7 reads them: latest specimen of each side
-  const pairs = pairReadout(all);
-  $('capPairs').innerHTML = '<h2>Reading the confusable pairs</h2><p>Your latest specimen of each side, read as L7 reads its pairs.</p>' + pairs.map((p) => {
-    const t = p.state === 'missing' ? `${p.a} vs ${p.b}: write ${p.missing.join(' and ')} to read this pair.`
-      : p.state === 'few' ? `${p.a} vs ${p.b}: too few repetitions to read.`
-        : p.state === 'distinct' ? `${p.a} vs ${p.b}: distinct — ${(100 * p.r.cross).toFixed(1)}% of letter size apart, ${p.r.ratio.toFixed(1)}× the spread of your own repetitions (distinct needs 2×).`
-          : `${p.a} vs ${p.b}: score as the same shape — only ${p.r.ratio.toFixed(1)}× the spread of your own repetitions (distinct needs 2×). A reader could take one for the other.`;
-    return `<p class="hd-cap-pair" data-pair="${esc(p.a)}-${esc(p.b)}" data-state="${p.state}">${esc(t)}</p>`;
-  }).join('');
+  $('captureSets').innerHTML = SPECIMEN_SETS.filter((set) => set.open).map((set) => `<div class="hd-cap-set"><h2>${esc(set.title)} <span class="hd-item-earlier">${set.prompts.filter((p) => count.get(p.id)).length} of ${set.prompts.length}</span></h2>
+      <ul class="hd-cap-grid">${set.prompts.map((p) => `<li><a class="hd-btn${count.get(p.id) ? ' hd-cap-done' : ''}" href="#/capture/${p.id}" aria-label="${esc(p.text)}, ${count.get(p.id) || 0} saved">${esc(p.text)}<span>${count.get(p.id) || ''}</span></a></li>`).join('')}</ul></div>`).join('');
+  $('capStatus').textContent = `${all.length} specimen${all.length === 1 ? '' : 's'} in this browser, ${all.filter(isWordSpecimen).length} of them words`;
+  $('wordCut').textContent = cutLine(cov.cut);
+  // the whole plan takes a moment on a phone: after the list is on screen
+  $('wordState').textContent = 'counting what is missing…';
+  await new Promise((r) => setTimeout(r, 30));
+  if (current.view !== 'capture' || run !== captureRun) return;
+  const st = coverageState(vocab, cov);
+  $('wordState').textContent = `${stateLine(st)}.`;
+  $('wordMissing').innerHTML = '<table><tr><th>letter</th><th>covered</th><th>still uncovered, commonest first</th></tr>' + st.letters.map((l) =>
+    `<tr data-letter="${esc(l.ch)}"><td>${esc(letterName(l.ch))}</td><td>${l.full} of ${l.total}</td><td>${l.missing.map((c) => `${esc(cellText(c.key))}: ${c.have} of ${st.target}${c.flagged ? ` (${c.flagged} flagged)` : ''}`).join('<br>') || '—'}</td></tr>`).join('') + '</table>';
+  await new Promise((r) => setTimeout(r, 0));
+  if (current.view !== 'capture' || run !== captureRun) return;
+  $('wordAdvice').textContent = adviceLine(adviseN(cov));
 }
+$('wordAdd').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const w = $('wordAddText').value.trim();
+  if (!isWord(w)) { $('wordAddStatus').textContent = 'one word of 2 to 14 letters, a capital only at its start'; return; }
+  $('wordAddText').value = ''; $('wordAddStatus').textContent = `added ${w}`;
+  const inList = WORD_TIERS[0].includes(w);
+  saveWords({ wordsAdded: inList ? settings.wordsAdded || [] : [...new Set([...(settings.wordsAdded || []), w])], wordsStruck: (settings.wordsStruck || []).filter((x) => x !== w) });
+});
 $('capExport').addEventListener('click', async () => {
   const doc = specimenExport(await store.listSpecimens(), { ...settings, screenKey: scr.key });
   const blob = new Blob([JSON.stringify(doc)], { type: 'application/json' });
@@ -961,62 +1019,50 @@ $('capExport').addEventListener('click', async () => {
   $('capStatus').textContent = `exported ${doc.count} specimen${doc.count === 1 ? '' : 's'} (schema ${doc.schemaVersion})`;
 });
 
-/* -------------------------------------------------------------- variants */
-/* /hand#/variants: the queue (the next letter and variant in sheet order), the
-   declaration the step just written makes possible, and every letter's state.
-   Resumable: the state is the stored specimens plus settings.variantForms. */
-let lastVariant = null;
-function declareVariant(ch, kind) {
-  settings.variantForms = declare(settings.variantForms, ch, kind);
-  store.saveSettings(settings);
-  renderVariants();
-}
+/* ------------------------------------------------------------- reference */
+/* /hand#/variants: what was captured as isolated letters. Read only. */
 async function renderVariants() {
   let all = [];
   try { all = await store.listSpecimens(); } catch { /* none */ }
-  const forms = settings.variantForms || {};
-  const q = variantQueue(all, forms);
-  const cov = variantCoverage(all, forms);
-  $('varStatus').textContent = `lowercase ${q.lowerDone} of 26 done · capitals ${q.upperDone} of 26 done` +
-    (cov.counts.thin + cov.counts.provisional + cov.counts.judgeable ? ` · variants: ${cov.counts.judgeable} judgeable, ${cov.counts.provisional} provisional, ${cov.counts.thin} too thin` : '');
-  const host = $('varNext');
-  host.innerHTML = '';
-  if (!q.next) host.innerHTML = '<p>Every letter is done: each has its forms, or you have said it has no more. Go to <a href="#/choose">choose the target hand</a>.</p>';
-  else {
-    const { ch, v, prompt } = q.next;
-    const said = lastVariant ? `Saved variant ${lastVariant.v} of ${lastVariant.ch}. ` : '';
-    const p = document.createElement('p');
-    p.textContent = `${said}Next: ${prompt.ask} — variant ${v}, ${prompt.reps} reps.`;
-    host.append(p);
-    const go = document.createElement('a');
-    go.className = 'hd-btn hd-btn--primary'; go.href = `#/variants/${prompt.id}`; go.id = 'varGo'; go.textContent = `write ${ch} ${v}`;
-    host.append(go);
-    // after A: "only one form"; after B: "no third form" — offered for the letter the next step belongs to
-    const kind = v === 'B' ? 'single' : v === 'C' ? 'noThird' : null;
-    if (kind) {
-      const b = document.createElement('button');
-      b.type = 'button'; b.className = 'hd-btn'; b.id = 'varDeclare';
-      b.textContent = kind === 'single' ? `${ch} has only one form` : `${ch} has no third form`;
-      b.addEventListener('click', () => { lastVariant = null; declareVariant(ch, kind); });
-      host.append(b);
-    }
-  }
-  const rows = cov.rows.filter((r) => r.variants.length || r.state.declared);
-  const cell = (r, v) => { const x = r.variants.find((y) => y.v === v); return x ? `${x.reps} rep${x.reps === 1 ? '' : 's'} / ${x.sessions} session${x.sessions === 1 ? '' : 's'} — ${x.judge}` : '—'; };
-  $('varTable').innerHTML = rows.length ? `<table class="hd-var-table"><tr><th>letter</th>${VARIANT_IDS.map((v) => `<th>${v}</th>`).join('')}<th>forms</th><th></th></tr>` +
-    rows.map((r) => `<tr data-letter="${esc(r.ch)}"><td>${esc(r.ch)}</td>${VARIANT_IDS.map((v) => `<td>${esc(cell(r, v))}</td>`).join('')}` +
-      `<td>${r.state.declared ? `${r.state.declared} (said)` : r.state.done ? r.state.captured.length : `${r.state.captured.length} so far`}</td>` +
-      `<td>${VARIANT_IDS.map((v) => `<a href="#/variants/${variantPrompt(r.ch, v).id}">more ${v}</a>`).join(' ')}${r.state.declared ? ` <button type="button" class="hd-btn hd-btn--quiet" data-undo="${esc(r.ch)}">undo “no more forms”</button>` : ''}</td></tr>`).join('') + '</table>'
-    : '<p>Nothing captured yet.</p>';
-  for (const b of document.querySelectorAll('#varTable [data-undo]')) b.addEventListener('click', () => declareVariant(b.dataset.undo, 'undo'));
+  if (current.view !== 'variants') return;
+  const cov = formCoverage(all, settings.variantForms || {}), alone = all.filter((sp) => !isWordSpecimen(sp));
+  $('varStatus').textContent = `${alone.length} specimen${alone.length === 1 ? '' : 's'} with no word around them · ${cov.counts.judgeable} forms judgeable, ${cov.counts.provisional} provisional, ${cov.counts.thin} too thin`;
+  $('varTable').innerHTML = cov.rows.length ? '<table class="hd-var-table"><tr><th>form</th><th>written alone</th></tr>' + cov.rows.flatMap((r) => r.forms.map((x) =>
+    `<tr data-letter="${esc(r.ch)}"><td>${esc(formLabel(r.ch, x.v, r.total))}</td><td>${x.reps} rep${x.reps === 1 ? '' : 's'} / ${x.sessions} session${x.sessions === 1 ? '' : 's'} — ${esc(JUDGE_TEXT[x.judge])}</td></tr>`)).join('') + '</table>' : '<p>No letter was captured on its own in this browser.</p>';
+  const closed = SPECIMEN_SETS.filter((x) => !x.open);
+  $('varSets').innerHTML = '<table><tr><th>set</th><th>specimens</th></tr>' + closed.map((x) => `<tr data-set="${x.id}"><td>${esc(x.title)}</td><td>${all.filter((sp) => sp.set === x.id).length}</td></tr>`).join('') + '</table>';
+  // the confusable pairs, read as L7 reads them: latest specimen of each side
+  const pairs = pairReadout(all);
+  $('capPairs').innerHTML = '<h2>Reading the confusable pairs</h2><p>Your latest specimen of each side, read as L7 reads its pairs.</p>' + pairs.map((p) => {
+    const t = p.state === 'missing' ? `${p.a} vs ${p.b}: not read — ${p.missing.join(' and ')} ${p.missing.length === 1 ? 'was' : 'were'} never captured alone.`
+      : p.state === 'few' ? `${p.a} vs ${p.b}: too few repetitions to read.`
+        : p.state === 'distinct' ? `${p.a} vs ${p.b}: distinct — ${(100 * p.r.cross).toFixed(1)}% of letter size apart, ${p.r.ratio.toFixed(1)}× the spread of your own repetitions (distinct needs 2×).`
+          : `${p.a} vs ${p.b}: score as the same shape — only ${p.r.ratio.toFixed(1)}× the spread of your own repetitions (distinct needs 2×). A reader could take one for the other.`;
+    return `<p class="hd-cap-pair" data-pair="${esc(p.a)}-${esc(p.b)}" data-state="${p.state}">${esc(t)}</p>`;
+  }).join('');
 }
 
 /* ---------------------------------------------------------------- choose */
-/* /hand#/choose: one letter at a time, every variant side by side. The system
+/* /hand#/choose: one letter at a time, every form side by side, each with the words it came from. The system
    is measured from her natural writing once per data change; a letter's
    measurements are computed when it is shown. Nothing is preselected. */
-let choose = { key: null, sys: null, vu: null, pu: null, all: [], letters: new Map() };
-function chooseCard(ch, x, place, rankRow) {
+let choose = { key: null, sys: null, vu: null, pu: null, all: [], letters: new Map(), glyphs: new Map() };
+/* One written word with one letter picked out: her ink as stored, the letter's own pieces in the accent. */
+function drawWordWith(canvas, { g, unit }) {
+  const cv = canvasFor(canvas), { ctx } = cv, col = colors();
+  const strokes = wordReps(g.sp)[g.rec.rep].strokes;
+  let u0 = Infinity, u1 = -Infinity, v0 = -0.2, v1 = 1.2;
+  for (const st of strokes) { u0 = Math.min(u0, st.bb.x0); u1 = Math.max(u1, st.bb.x1); v0 = Math.min(v0, st.bb.y0); v1 = Math.max(v1, st.bb.y1); }
+  const pad = 0.15, k = Math.min(cv.w / (u1 - u0 + 2 * pad), cv.h / (v1 - v0 + 2 * pad));
+  const ox = (cv.w - (u1 - u0) * k) / 2 - u0 * k, oy = (cv.h - (v1 - v0) * k) / 2 + v1 * k;
+  const line = (uv) => { ctx.beginPath(); traceStroke(ctx, uv.map(([u, v]) => [ox + u * k, oy - v * k])); ctx.stroke(); };
+  ctx.clearRect(0, 0, cv.w, cv.h);
+  ctx.globalAlpha = 0.55; inkStyle(ctx, col.ink, 1.25);
+  for (const st of strokes) line(st.uv);
+  ctx.globalAlpha = 1; inkStyle(ctx, col.accent, 2.5);
+  for (const st of unit.strokes) line(st.uv);
+}
+function chooseCard(ch, x, place, rankRow, total) {
   const m = x.m, d = x.dist;
   const sgn = (v, k = 1) => (v == null ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(k)}`);
   const lines = [
@@ -1028,12 +1074,14 @@ function chooseCard(ch, x, place, rankRow) {
     `<b>4 join</b> exit runs ${m.exitDir != null ? `${Math.round(m.exitDir)}°` : '—'} (0 right, 90 up), ends at ${m.exitHeight != null ? m.exitHeight.toFixed(2) : '—'} x-heights · entry ${m.entryDir != null ? `${Math.round(m.entryDir)}°` : '—'}`,
     `<b>5 economy</b> ${m.strokes} stroke${m.strokes === 1 ? '' : 's'} · ${m.lifts} lift${m.lifts === 1 ? '' : 's'} · ${m.reversals} reversal${m.reversals === 1 ? '' : 's'}`,
   ];
-  const picked = settings.targetPicks && settings.targetPicks[ch] && settings.targetPicks[ch].variant === x.v;
-  return `<figure class="hd-choose-card" data-variant="${x.v}"><h3>${esc(ch)} · variant ${x.v}</h3>
-    <div class="hd-choose-pair"><div><canvas data-draw="ink"></canvas><figcaption>your ${m.n} reps + their median</figcaption></div>
+  const n = formNumber(x.v), pick = settings.targetPicks && settings.targetPicks[ch], picked = pick && formOf(pick) === n;
+  const shown = showWords(x.words);
+  return `<figure class="hd-choose-card" data-form="${n}"><h3>${esc(formLabel(ch, x.v, total))}</h3>
+    ${shown.length ? `<div class="hd-choose-words">${shown.map((w) => `<div><canvas data-word="${esc(w.g.rec.word)}"></canvas><figcaption>${esc(w.g.rec.word)}</figcaption></div>`).join('')}</div><figcaption>in your words: ${x.words.length} of them show this form${x.words.length > shown.length ? `, ${shown.length} drawn` : ''}</figcaption>` : `<p data-nowords>No word of yours shows this form yet. <a href="#/capture">Capture words</a>.</p>`}
+    <div class="hd-choose-pair"><div><canvas data-draw="ink"></canvas><figcaption>${x.source === 'alone' ? `on its own: your ${m.n} reps + their median` : `never written on its own: ${m.n} letters cut from your words + their median`}</figcaption></div>
     <div><canvas data-draw="reg"></canvas><figcaption>${m.reg ? `regularised: ×${m.reg.scaleY.toFixed(2)} high${m.reg.sheared ? `, ${sgn(m.reg.shearDeg)}° slant` : ', slant not changed (no stem)'}` : 'no median: builds differ'}</figcaption></div></div>
     ${lines.map((t) => `<p>${t}</p>`).join('')}
-    <label><input type="radio" name="pick" value="${x.v}"${picked ? ' checked' : ''}> pick variant ${x.v}</label></figure>`;
+    <label><input type="radio" name="pick" value="${n}"${picked ? ' checked' : ''}> pick form ${n}</label></figure>`;
 }
 async function renderChoose(want) {
   let attempts = [], specimens = [];
@@ -1043,7 +1091,9 @@ async function renderChoose(want) {
     $('chooseStatus').textContent = 'measuring your system…';
     await new Promise((r) => setTimeout(r, 0));
     const sys = systemFromStore({ attempts, specimens });
-    choose = { key, sys, vu: variantUnitsOf(specimens), pu: pairUnitsOf(specimens), all: specimens, letters: new Map() };
+    const glyphs = new Map();
+    for (const g of coverNow(specimens).glyphs) { if (!glyphs.has(g.rec.ch)) glyphs.set(g.rec.ch, []); glyphs.get(g.rec.ch).push(g); }
+    choose = { key, sys, vu: variantUnitsOf(specimens), pu: pairUnitsOf(specimens), all: specimens, letters: new Map(), glyphs };
   }
   if (current.view !== 'choose') return;
   const { sys } = choose;
@@ -1051,57 +1101,56 @@ async function renderChoose(want) {
   $('chooseSystem').textContent = sys.instances
     ? `Your system, from ${sys.instances} letters of natural writing: slant ${f(sys.slant, 1)}° lowercase (stem letters, n ${sys.n.slant}), ${f(sys.capSlant, 1)}° capitals (${sys.capSlantFallback ? 'no capital stem letter yet: the lowercase slant stands in' : `stem letters, n ${sys.n.capSlant}`}) · x-height ${f(sys.xh)} ruled (letter top above where each letter sits, n ${sys.n.xh}; read from the ruled line ${f(sys.xhLine)}, because your x-height letters sit ${f(sys.float)} above it) · ascenders ${f(sys.asc)} (n ${sys.n.asc}) · capitals ${f(sys.cap)} (n ${sys.n.cap}) · descenders ${f(sys.desc)} below (n ${sys.n.desc}). A fit is counted in your own letter-to-letter spread: ${f(sys.slantTol, 1)}° of slant (${f(sys.capSlantTol, 1)}° for capitals), ${(100 * sys.heightTol).toFixed(0)}% of height.`
     : 'No natural writing stored yet: the system cannot be measured, so system fit reads —.';
-  const have = VARIANT_LETTERS.filter((ch) => choose.vu.has(ch));
+  const inWords = lettersInWords(coverNow(choose.all));
+  const have = VARIANT_LETTERS.filter((ch) => choose.vu.has(ch) || inWords.has(ch));
   // the chooser is a resumable task: where it stands, and the next undecided letter one tap away
-  const cp = chooserProgress(choose.all, settings.targetPicks || {});
+  const cp = chooserProgress(choose.all, settings.targetPicks || {}, inWords);
   const sel = $('chooseLetter');
-  sel.innerHTML = have.length ? have.map((ch) => `<option value="${esc(ch)}">${esc(ch)}${settings.targetPicks && settings.targetPicks[ch] ? ` — picked ${settings.targetPicks[ch].variant}` : ''}</option>`).join('') : '<option value="">no variants captured yet</option>';
-  // opened with no letter, it resumes at the next undecided letter that has variants
+  sel.innerHTML = have.length ? have.map((ch) => `<option value="${esc(ch)}">${esc(letterName(ch))}${settings.targetPicks && settings.targetPicks[ch] ? ` — picked form ${formOf(settings.targetPicks[ch])}` : ''}</option>`).join('') : '<option value="">nothing written yet</option>';
+  // opened with no letter, it resumes at the next undecided letter she has written
   const ch = want && have.includes(want) ? want : (cp.nextReady || have[0] || null);
   sel.value = ch || '';
   $('chooseProgress').innerHTML = `<b>${esc(progressLine(cp))}</b>` + (cp.next ? `<span class="hd-choose-next">${nextLetterLinks(cp, 'hd-btn', ch)}</span>` : '');
   renderCoverage();
-  if (!ch) { $('chooseVariants').innerHTML = '<p class="hd-sub">Capture variants first: <a href="#/variants">capture variants</a>.</p>'; $('chooseStatus').textContent = ''; return; }
+  if (!ch) { $('chooseVariants').innerHTML = '<p class="hd-sub">Nothing to choose from yet: <a href="#/capture">capture words</a> first.</p>'; $('chooseStatus').textContent = ''; return; }
   if (!choose.letters.has(ch)) {
-    $('chooseStatus').textContent = `measuring ${ch}…`;
+    $('chooseStatus').textContent = `measuring ${letterName(ch)}…`;
     await new Promise((r) => setTimeout(r, 0));
-    choose.letters.set(ch, chooseLetter(ch, sys, choose.vu, choose.pu));
+    choose.letters.set(ch, chooseLetter(ch, sys, choose.vu, choose.pu, choose.glyphs.get(ch) || []));
   }
   if (current.view !== 'choose' || $('chooseLetter').value !== ch) return;
-  const L = choose.letters.get(ch);
-  $('chooseStatus').textContent = L.variants.length < 2 ? `only one variant of ${ch} captured: nothing to rank against` : 'ranked by the measurable criteria — the pick is yours';
+  const L = choose.letters.get(ch), total = formTotal(L.variants.map((x) => x.v), (settings.variantForms || {})[ch]);
+  $('chooseStatus').textContent = L.variants.length < 2 ? `only one form of ${letterName(ch)}: nothing to rank against` : 'ranked by the measurable criteria — the pick is yours';
   const order = L.ranking.order;
-  $('chooseVariants').innerHTML = L.variants.map((x) => chooseCard(ch, x, order.indexOf(x.v) + 1, L.ranking.rows.find((r) => r.v === x.v))).join('') +
-    (settings.targetPicks && settings.targetPicks[ch] ? `<p><button type="button" class="hd-btn hd-btn--quiet" id="pickClear">clear the pick for ${esc(ch)}</button></p>` : '');
+  $('chooseVariants').innerHTML = L.variants.map((x) => chooseCard(ch, x, order.indexOf(x.v) + 1, L.ranking.rows.find((r) => r.v === x.v), total)).join('') +
+    `<p class="hd-trend" id="chooseWords">${L.words.unsorted.length ? `${L.words.unsorted.length} more in your words sit between two forms and are given to neither (${[...new Set(L.words.unsorted.map((x) => x.g.rec.word))].map(esc).join(', ')}). ` : ''}${L.words.flagged ? `${L.words.flagged} cut from your words ${L.words.flagged === 1 ? 'is' : 'are'} flagged as ambiguous and not shown.` : ''}${L.words.older ? ` Read from your newest; ${L.words.older} older not compared.` : ''}</p>` +
+    (settings.targetPicks && settings.targetPicks[ch] ? `<p><button type="button" class="hd-btn hd-btn--quiet" id="pickClear">clear the pick for ${esc(letterName(ch))}</button></p>` : '');
   for (const x of L.variants) {
-    const card = document.querySelector(`.hd-choose-card[data-variant="${x.v}"]`);
+    const card = document.querySelector(`.hd-choose-card[data-form="${formNumber(x.v)}"]`);
     if (!card) continue;
+    const shown = showWords(x.words);
+    card.querySelectorAll('canvas[data-word]').forEach((cv, i) => drawWordWith(cv, shown[i]));
     if (x.m.overlay) drawCatalogueLetter(card.querySelector('canvas[data-draw="ink"]'), { overlay: x.m.overlay });
     if (x.m.reg) drawCatalogueLetter(card.querySelector('canvas[data-draw="reg"]'), { overlay: { frames: [], median: x.m.reg.strokes } });
     card.querySelector('input[name="pick"]').addEventListener('change', () => {
       settings.targetPicks = { ...(settings.targetPicks || {}), [ch]: specEntry(ch, x.v, x.m, new Date().toISOString().slice(0, 10)) };
       store.saveSettings(settings);
-      $('specStatus').textContent = `picked ${ch} ${x.v} — ${Object.keys(settings.targetPicks).length} letter${Object.keys(settings.targetPicks).length === 1 ? '' : 's'} picked in this browser`;
+      $('specStatus').textContent = `picked ${formLabel(ch, x.v, total)} · ${Object.keys(settings.targetPicks).length} letter${Object.keys(settings.targetPicks).length === 1 ? '' : 's'} picked in this browser`;
       renderChoose(ch);
     });
   }
   if ($('pickClear')) $('pickClear').addEventListener('click', () => { const p = { ...settings.targetPicks }; delete p[ch]; settings.targetPicks = p; store.saveSettings(settings); renderChoose(ch); });
 }
 function renderCoverage() {
-  const forms = settings.variantForms || {};
-  const cov = variantCoverage(choose.all, forms);
-  const sets = setCoverage(choose.all, SPECIMEN_SETS);
+  const forms = formCoverage(choose.all, settings.variantForms || {}), cov = coverNow(choose.all);
   const natural = new Map();
   for (const [ch, list] of choose.sys.natural) natural.set(ch, list.length);
-  const rows = cov.rows.filter((r) => r.variants.length);
-  const thinLetters = VARIANT_LETTERS.map((ch) => [ch, natural.get(ch) || 0]).sort((a, b) => a[1] - b[1]).slice(0, 10);
-  const L = [];
-  L.push(`<p><b>Variants:</b> ${cov.counts.judgeable} judgeable, ${cov.counts.provisional} provisional, ${cov.counts.thin} too thin to judge. The bars: under 6 reps is too thin (a scatter from three samples means nothing); 12 reps over 2 sessions is judgeable; between is provisional. ${cov.untouched.length ? `${cov.untouched.length} letter${cov.untouched.length === 1 ? ' has' : 's have'} no variant captured: ${cov.untouched.join(' ')}.` : 'Every letter has at least one variant.'}</p>`);
-  if (rows.length) L.push(`<table><tr><th>letter</th>${VARIANT_IDS.map((v) => `<th>${v}</th>`).join('')}</tr>` + rows.map((r) => `<tr><td>${esc(r.ch)}</td>${VARIANT_IDS.map((v) => { const x = r.variants.find((y) => y.v === v); return `<td>${x ? `${x.reps} reps / ${x.sessions} session${x.sessions === 1 ? '' : 's'} — ${esc(JUDGE_TEXT[x.judge])}` : '—'}</td>`; }).join('')}</tr>`).join('') + '</table>');
-  L.push(`<p><b>The whole specimen set</b> (variants aside), thinnest first — specimens per prompt:</p>`);
-  L.push('<table><tr><th>set</th><th>specimens</th><th>prompts touched</th><th>reps read</th><th>per prompt</th></tr>' + sets.map((x) => `<tr data-set="${esc(x.id)}"><td>${esc(x.title)}</td><td>${x.specimens}</td><td>${x.touched} of ${x.prompts}</td><td>${x.reps}</td><td>${x.perPrompt.toFixed(1)}</td></tr>`).join('') + '</table>');
-  L.push(`<p><b>Fewest natural instances</b> (attempts and specimens, variants aside): ${thinLetters.map(([ch, n]) => `${esc(ch)} ${n}`).join(' · ')}.</p>`);
-  $('chooseCoverage').innerHTML = L.join('');
+  const words = new Map();
+  for (const g of cov.glyphs) if (!g.rec.flagged) words.set(g.rec.ch, (words.get(g.rec.ch) || 0) + 1);
+  const thin = VARIANT_LETTERS.map((ch) => [ch, words.get(ch) || 0]).sort((a, b) => a[1] - b[1]).slice(0, 10);
+  $('chooseCoverage').innerHTML = `<p><b>In your words:</b> ${esc(cutLine(cov.cut))} What is still uncovered is on <a href="#/capture">the capture page</a>.</p>` +
+    `<p><b>Fewest in your words:</b> ${thin.map(([ch, n]) => `${esc(letterName(ch))} ${n}`).join(' · ')}.</p>` +
+    `<p><b>On their own</b> (the reference): ${forms.counts.judgeable} forms judgeable, ${forms.counts.provisional} provisional, ${forms.counts.thin} too thin to judge. Under 6 reps is too thin (a scatter from three samples means nothing); 12 reps over 2 sessions is judgeable; between is provisional. <a href="#/variants">Every form</a>.</p>`;
 }
 $('chooseLetter').addEventListener('change', () => { goTo(`#/choose/${encodeURIComponent($('chooseLetter').value)}`, { replace: true }); });
 async function specText() {

@@ -44,8 +44,7 @@
       <h2 class="hd-menu-h">practice</h2>
       <ul>
         <li><a class="hd-menu-a" href="#/lessons"><span class="hd-menu-name">lessons</span><span class="hd-menu-state" id="menuLessons"></span></a></li>
-        <li><a class="hd-menu-a" href="#/capture"><span class="hd-menu-name">capture specimens</span><span class="hd-menu-state">prompts for the font, never scored</span></a></li>
-        <li><a class="hd-menu-a" href="#/variants"><span class="hd-menu-name">capture variants</span><span class="hd-menu-state" id="menuVariants"></span></a></li>
+        <li><a class="hd-menu-a" href="#/capture"><span class="hd-menu-name">capture words</span><span class="hd-menu-state" id="menuCapture"></span></a></li>
       </ul>
       <h2 class="hd-menu-h">review</h2>
       <ul>
@@ -113,34 +112,46 @@
     <div id="catRest" class="hd-cat-md"></div>
   </section>
 
-  <!-- CAPTURE: specimen prompts, never scored, kept for the font -->
+  <!-- CAPTURE: whole words, never scored, kept for the font (hand-coverage.js picks them) -->
   <section class="hd-view hd-page" data-view="capture" hidden>
     <header class="hd-header">
       <a class="hd-back" data-up href="#/">&larr; Home</a>
       <div class="hd-eyebrow">Capture</div>
-      <h1>Specimens</h1>
-      <p class="hd-sub">&mdash; write each prompt the number of times it asks. Nothing here is scored. Every stroke is kept as the pen made it, in the order and at the speed you wrote it: that is what the font is built from, and the one thing a scanned page cannot give back.</p>
+      <h1>Words</h1>
+      <p class="hd-sub">&mdash; letters change shape by their neighbours, so the font is built from whole words. The list below is chosen to fill what is still missing: each letter, by what comes before it and what comes after. Strike any word you would never write. Nothing here is scored, and every stroke is kept as the pen made it.</p>
     </header>
-    <p class="hd-notice hd-notice--plain" id="captureOuter" hidden>This is the outer screen: it is for reviewing. Unfold the phone and turn it sideways to capture.</p>
+    <div id="wordNext"></div>
+    <h2>Still uncovered</h2>
+    <p id="wordState" class="hd-trend"></p>
+    <p id="wordAdvice" class="hd-trend"></p>
+    <details class="hd-word-d"><summary>every uncovered context, letter by letter</summary><div id="wordMissing" class="hd-cat-md"></div></details>
+    <h2>Cutting the words apart</h2>
+    <p id="wordCut" class="hd-trend"></p>
+    <h2>Your own words</h2>
+    <form class="hd-ctrl" id="wordAdd"><label for="wordAddText">add a word you write</label><input id="wordAddText" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="14"><button class="hd-btn" type="submit">add</button><output class="hd-status" id="wordAddStatus"></output></form>
+    <div id="wordOwn"></div>
+    <h2>Marks that are not letters</h2>
     <div id="captureSets"></div>
-    <div id="capPairs" class="hd-cap-pairs"></div>
     <div class="hd-row">
       <button class="hd-btn hd-btn--primary" id="capExport" type="button">export specimens (.json)</button>
       <output class="hd-status" id="capStatus"></output>
     </div>
+    <p class="hd-trend"><a href="#/variants">the isolated letters you captured before</a> are kept as the no-context reference.</p>
   </section>
 
-  <!-- VARIANTS: each letter's forms, produced on purpose (hand-variants.js) -->
+  <!-- THE REFERENCE: what was captured as isolated letters, kept and asked for no more -->
   <section class="hd-view hd-page" data-view="variants" hidden>
     <header class="hd-header">
-      <a class="hd-back" data-up href="#/">&larr; Home</a>
-      <div class="hd-eyebrow">Variants</div>
-      <h1>Every way you write it</h1>
-      <p class="hd-sub">&mdash; per letter: your usual form six times, then a different way you sometimes write it, then a third if you have one. Lowercase first, then capitals. Say when a letter has no more forms. Each rep is labelled with its variant as you write it; nothing is scored, and these are kept apart from your natural writing in the catalogue. You can stop anywhere and come back.</p>
+      <a class="hd-back" data-up href="#/capture">&larr; Words</a>
+      <div class="hd-eyebrow">Reference</div>
+      <h1>Letters on their own</h1>
+      <p class="hd-sub">&mdash; the isolated letters and letter pairs you wrote before capture moved to words. They are kept as the no-context reference: the chooser shows each form beside the words it appears in. Nothing here asks to be written again.</p>
     </header>
     <p class="hd-trend" id="varStatus"></p>
-    <div class="hd-var-next" id="varNext"></div>
     <div class="hd-cat-md" id="varTable"></div>
+    <h2>The other sets</h2>
+    <div class="hd-cat-md" id="varSets"></div>
+    <div id="capPairs" class="hd-cap-pairs"></div>
   </section>
 
   <!-- CHOOSE: the target hand, letter by letter (hand-choose.js) -->
@@ -150,7 +161,7 @@
       <div class="hd-eyebrow">Target hand</div>
       <h1>Choose each letter</h1>
       <p class="hd-choose-progress" id="chooseProgress"></p>
-      <p class="hd-sub">&mdash; every variant you captured, side by side: your own reps superimposed with their median, and that median regularised onto your system. The measurable criteria rank them, in your order (system fit, distinguishability, repeatability, join); the ranking is information, and the pick is yours. Character is not scored.</p>
+      <p class="hd-sub">&mdash; every form of the letter, side by side: the words it came from with the letter picked out, then the same form written on its own (your reps and their median) and that median regularised onto your system. The measurable criteria rank them, in your order (system fit, distinguishability, repeatability, join); the ranking is information, and the pick is yours. Character is not scored.</p>
     </header>
     <p class="hd-trend" id="chooseSystem"></p>
     <div class="hd-ctrl"><label for="chooseLetter">letter</label><select id="chooseLetter"></select><span class="hd-trend" id="chooseStatus"></span></div>

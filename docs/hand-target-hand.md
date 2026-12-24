@@ -1,5 +1,9 @@
 # /hand — the target hand (Phase B of Dec 18's brief)
 
+**[Dec 24: B1's capture has ended and forms are numbers now.** `docs/hand-words-plan.md` governs: capture is whole words,
+the isolated forms are the reference, the chooser shows each form with the words it came from, and the spec is version 2
+(`form: 1` where it had `variant: 'A'`). B2's measurements and B3's merge stand.**]**
+
 Eva picks what each letter SHOULD look like. That is not the same as the form she happens to write most often.
 The page supplies her own ink and the measurements. The pick is hers.
 
