@@ -1,0 +1,43 @@
+# Demo A: lace-overlay peplum blouse, from the bodice block in demo-a-peplum-blouse.json.
+# Invented, on PLACEHOLDER measurements. Every number is an example, and every taste call below is marked.
+
+# Sleeve: set in, full, eased over the cap, gathered into the cuff. Cap ease 2.5 cm (a taste call: more reads as a puff).
+sleeve piece=sleeve front=front/armhole back=back/armhole length=57 wrist=40 ease=2.5 fabric=sleeve name="Sleeve"
+lengthen-line piece=sleeve line=-5,40/60,40 name=lengthen_2
+# Cuff: a folded blank, 5 cm deep when folded, 22 cm round the wrist plus 2 cm to lap and close with snaps.
+cuff piece=cuff length=22 depth=5 blank=folded overlap=2 fabric=main name="Cuff"
+pair a=cuff/top b=sleeve/wrist id=cuff_seam
+gather seam=cuff_seam ratio=1.8182
+match-point seam=cuff_seam at=1 b=1
+match-point seam=cuff_seam at=21 b=39
+finish edges=cuff/left,cuff/right,cuff/overlap_top method="sew the ends right sides together before turning; two snaps on the overlap" id=cuff_ends
+
+# Peplum: 16 cm long, gathered 1.8 to 1 into the waist. A rectangle (a taste call: a shaped flounce would flare without gathers).
+rect piece=peplum_front width=33.51 height=16 fold=left cut=1 name="Peplum front"
+rect piece=peplum_back width=31.72 height=16 cut=2 name="Peplum back"
+pair a=front/waist_centre+waist_side b=peplum_front/top id=waist_front
+gather seam=waist_front ratio=1.8
+pair a=back/waist_side+waist_centre b=peplum_back/top id=waist_back
+gather seam=waist_back ratio=1.8
+match-point seam=waist_front at=1 b=1
+match-point seam=waist_front at=17.6 b=32.5
+match-point seam=waist_back at=1 b=1
+match-point seam=waist_back at=16.6 b=30.7
+pair a=peplum_front/right b=peplum_back/right id=peplum_side
+pair a=peplum_back/left b=mirror id=peplum_centre_back
+finish edges=peplum_front/bottom,peplum_back/bottom method="double-turned hem, straight stitch" id=peplum_hem
+allowance piece=peplum_front edge=bottom width=2.5
+allowance piece=peplum_back edge=bottom width=2.5
+allowance piece=peplum_front edge=top width=1.5
+allowance piece=peplum_back edge=top width=1.5
+
+# Neck: faced in the base cloth, 4 cm wide.
+facing piece=front edges=neck width=4 fabric=main
+facing piece=back edges=neck width=4 fabric=main
+
+# The lace: the same bodice and peplum pieces cut again in the overlay and basted to the base before any seam is sewn.
+copy-piece piece=front as=front_lace fabric=overlay name="Front, lace"
+copy-piece piece=back as=back_lace fabric=overlay name="Back, lace"
+copy-piece piece=peplum_front as=peplum_front_lace fabric=overlay name="Peplum front, lace"
+copy-piece piece=peplum_back as=peplum_back_lace fabric=overlay name="Peplum back, lace"
+rename name="Demo A: peplum blouse"

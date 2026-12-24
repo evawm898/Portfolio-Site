@@ -167,6 +167,7 @@ function moveHalf(piece, half, poly, f, ends) {
     if (mine) piece.points[n] = f(q);
   }
   for (const m of piece.marks || []) if (G.inPoly(poly, m.at)) m.at = f(m.at);
+  for (const l of piece.lines || []) for (const k of ['a', 'b']) if (G.inPoly(poly, l[k]) || nearPoly(poly, l[k])) l[k] = f(l[k]);
   if (piece.grain) { const mid = G.lerp(piece.grain[0], piece.grain[1], 0.5); if (G.inPoly(poly, mid)) { const v = G.sub(f(mid), mid); piece.grain = piece.grain.map((q) => G.add(q, v)); } }
 }
 
@@ -182,6 +183,7 @@ function addToRuns(p, pid, prevId, id, nextId) {
   }));
   return used;
 }
+const nearPoly = (poly, q) => poly.some((k, i) => { const b = poly[(i + 1) % poly.length], u = G.sub(b, k), L = G.dot(u, u) || 1, t = Math.max(0, Math.min(1, G.dot(G.sub(q, k), u) / L)); return G.dist(q, G.add(k, G.mul(u, t))) < 1e-4; });
 function neighbours(piece, id) { const i = M.edgeIndex(piece, id), n = piece.edges.length; return [piece.edges[(i + n - 1) % n], piece.edges[(i + 1) % n]]; }
 
 /* Straight neighbours that lie on one line and always travel together become one edge again. Only the edges the
@@ -430,6 +432,7 @@ export const splitPiece = operation('Split piece', (p, a, r) => {
     const fold = M.foldEdges(piece).filter((f) => half.some((e) => e.id === f)); if (fold.length) out.fold = fold.length === 1 ? fold[0] : fold; else delete out.fold;
     if (M.foldEdges(piece).length && !fold.length) { out.cut = (piece.cut || 1) * 2; out.mirror = true; }
     if (piece.marks) { out.marks = piece.marks.filter((m) => G.inPoly(poly, m.at)); if (!out.marks.length) delete out.marks; }
+    if (piece.lines) { out.lines = piece.lines.filter((l) => G.inPoly(poly, G.lerp(l.a, l.b, 0.5))); if (!out.lines.length) delete out.lines; }
     if (piece.grain && !G.inPoly(poly, G.lerp(piece.grain[0], piece.grain[1], 0.5))) {
       const u = G.unit(G.sub(piece.grain[1], piece.grain[0])), c = G.polyCentroid(poly), h = Math.min(G.dist(...piece.grain), 0.5 * Math.max(...Object.values(G.bounds(poly)).slice(4))) / 2;
       out.grain = [G.sub(c, G.mul(u, h)), G.add(c, G.mul(u, h))];
@@ -520,6 +523,7 @@ export const mergePieces = operation('Merge pieces', (p, a, r) => {
   const usedPts = new Set([...edges.flatMap((e) => [e.from, e.to]), ...darts.map((d) => d.apex)]), wasCorner = new Set([...PA.edges.flatMap((e) => [e.from, e.to]), ...be.flatMap((e) => [e.from, e.to])]);
   for (const n of Object.keys(out.points)) if (!usedPts.has(n) && wasCorner.has(n)) delete out.points[n];
   const marks = [...(PA.marks || []), ...(PB.marks || []).map((m) => ({ ...m, at: f(m.at) }))]; if (marks.length) out.marks = marks;
+  const lines = [...(PA.lines || []), ...(PB.lines || []).map((l) => ({ ...l, id: (PA.lines || []).some((k) => k.id === l.id) ? `${l.id}_2` : l.id, a: f(l.a), b: f(l.b) }))]; if (lines.length) out.lines = lines;
   const fold = [...M.foldEdges(PA), ...M.foldEdges(PB).map((x) => en[x])].filter((x) => edges.some((e) => e.id === x)); if (fold.length) out.fold = fold.length === 1 ? fold[0] : fold; else delete out.fold;
   if (!!M.foldEdges(PA).length !== !!M.foldEdges(PB).length && fold.length) { out.cut = Math.min(PA.cut || 1, PB.cut || 1); delete out.mirror; }
   if (PA.grain && PB.grain) { const g = PB.grain.map(f); let d = Math.abs(deg(G.angleBetween(G.sub(PA.grain[1], PA.grain[0]), G.sub(g[1], g[0])))); if (d > 90) d = 180 - d; if (d > 1) r.note(`The two grainlines were ${d.toFixed(1)} degrees apart. ${PA.name || ra.piece}'s is kept.`); } else if (!PA.grain && PB.grain) out.grain = PB.grain.map(f);
@@ -736,10 +740,12 @@ export const toggleCurve = operation('Curve', (p, a, r) => { const pc = M.pieceO
    of a is judged from the drawing: pieces are drafted upright, so two edges that both run up or down are paired top to
    top; level edges are paired as they would lie side by side. `swap` takes the other end. */
 export const addSeam = operation('Add seam', (p, a) => {
-  const run = (s, fwd) => { const e = M.edgeOf(M.pieceOf(p, s.piece), s.edge); if (M.isMouth(p.pieces[s.piece], e.id)) fail('That edge is the mouth of a dart.'); return [{ piece: s.piece, edges: [e.id], start: fwd ? e.from : e.to }]; };
-  const seam = { id: M.freeStep(p, a.id || (a.b === 'mirror' ? a.a.edge : `${a.a.edge}`)), a: run(a.a, true) };
+  /* a side may name several edges that follow on, with + between: front/waist_centre+waist_side (a dart may lie between them) */
+  const list = (s) => { const pc = M.pieceOf(p, s.piece), es = String(s.edge).split('+').map((id) => M.edgeOf(pc, id)); for (const e of es) if (M.isMouth(pc, e.id)) fail('That edge is the mouth of a dart.'); return es.sort((x, y) => M.edgeIndex(pc, x.id) - M.edgeIndex(pc, y.id)); };
+  const run = (s, fwd) => { const es = list(s); return [fwd ? { piece: s.piece, edges: es.map((e) => e.id), start: es[0].from } : { piece: s.piece, edges: es.map((e) => e.id).reverse(), start: es[es.length - 1].to }]; };
+  const seam = { id: M.freeStep(p, a.id || String(a.a.edge).split('+')[0]), a: run(a.a, true) };
   if (a.b === 'mirror') seam.b = 'mirror'; else {
-    const dir = (q) => { const pc = p.pieces[q.piece], e = M.edgeOf(pc, q.edge); return G.unit(G.sub(pc.points[e.to], pc.points[e.from])); };
+    const dir = (q) => { const pc = M.pieceOf(p, q.piece), es = list(q); return G.unit(G.sub(pc.points[es[es.length - 1].to], pc.points[es[0].from])); };
     M.pieceOf(p, a.b.piece); const u = dir(a.a), v = dir(a.b), steep = Math.min(Math.abs(u[1]), Math.abs(v[1])) > 0.2;
     const fwd = steep ? u[1] * v[1] > 0 : M.orientation(p.pieces[a.a.piece]) !== M.orientation(p.pieces[a.b.piece]);
     seam.b = run(a.b, fwd !== !!a.swap);
@@ -764,3 +770,4 @@ export const rename = operation('Rename', (p, a, r) => { if (a.piece == null) p.
 /* The whole pattern, given: what a pasted or opened file does to a design that already has steps. */
 export const replaceAll = (pat, a) => { const p = M.parse(a.pattern), walk = walkAll(p); return { pattern: p, report: { op: 'Replace', ok: true, changed: Object.keys(p.pieces), broken: [], notes: [], walk } }; };
 export { TOLERANCE };
+export { operation, locate, lineEnds };

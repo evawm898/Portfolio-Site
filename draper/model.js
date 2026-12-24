@@ -22,6 +22,8 @@ export const foldEdges = (piece) => (piece.fold == null ? [] : Array.isArray(pie
 export const pieceName = (pat, id) => (pat.pieces[id] && pat.pieces[id].name) || id;
 export const label = (s) => String(s).replace(/[_-]+/g, ' ');
 /* A match point is a notch whose name is a number: the number is drawn beside it. */
+/* Lines inside a piece: where it is lengthened or shortened, and where a folded blank (a cuff, a band) is folded. */
+export const LINE_KINDS = ['lengthen', 'fold'], BLANKS = ['face', 'folded'];
 export const isMatch = (n) => /^\d+$/.test(n.id);
 export const seamName = (s) => s.name || label(s.id);
 
@@ -123,6 +125,9 @@ export function validate(pat) {
     if (pc.grain && !(Array.isArray(pc.grain) && pc.grain.length === 2 && pc.grain.every(okPt))) E(`${at}: grain must be two points.`);
     if (!pc.grain) W(`${at} has no grainline.`);
     if (pc.cut != null && !(Number.isInteger(pc.cut) && pc.cut > 0)) E(`${at}: cut must be a whole number.`);
+    { const lid = new Set(); for (const l of pc.lines || []) { if (!l || !l.id || lid.has(l.id)) E(`${at}: every line needs an id of its own.`); else lid.add(l.id); if (!l || !LINE_KINDS.includes(l.kind)) E(`${at}: line "${l && l.id}" kind is one of ${LINE_KINDS.join(', ')}.`); if (!l || !okPt(l.a) || !okPt(l.b)) E(`${at}: line "${l && l.id}" needs two points, a and b.`); } }
+    for (const m of pc.marks || []) if (!m || !okPt(m.at)) E(`${at}: a mark needs "at": [x, y].`);
+    if (pc.blank != null && !BLANKS.includes(pc.blank)) E(`${at}: blank is one of ${BLANKS.join(', ')}.`);
     if (errors.length === before) {
       good[pid] = true;
       for (const e of pc.edges) { const L = edgeLength(pc, e); if (L < 1e-6) W(`${at}: edge "${e.id}" has no length.`); for (const n of e.notches || []) if (n.at < -1e-6 || n.at > L + 1e-6) W(`${at}: notch "${n.id}" is off its edge "${e.id}" (${n.at.toFixed(2)} of ${L.toFixed(2)} cm).`); }

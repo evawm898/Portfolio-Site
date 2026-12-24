@@ -16,6 +16,7 @@ import * as T from './draper/steps.js';
 import { Store, simCards } from './draper/store.js';
 import { projectPanel, forgetPictures, shrink, cardsIn } from './draper/page-project.js';
 import BODICE from './draper/examples/bodice.js';
+import { EXTRA } from './draper/panels.js';
 
 const NOW = 'draper.current', SAVED = 'draper.saved', PREFS = 'draper.prefs';
 const $ = (id) => document.getElementById(id);
@@ -203,7 +204,7 @@ function preview() {
 }
 
 /* ------------------------------------------------------------ the panel */
-const TABS = [['check', 'check'], ['change', 'change'], ['order', 'order'], ['print', 'print'], ['project', 'project'], ['file', 'file']];
+const TABS = [['check', 'check'], ['change', 'change'], ['order', 'order'], ['print', 'print'], ['project', 'project'], ['file', 'file'], ...EXTRA.map((x) => [x.id, x.title])];
 function panel() {
   if (S.quiet) return;   // a field that closes because something else was tapped must not take that something away
   $('tabs').replaceChildren(...TABS.map(([id, t]) => h('button', { type: 'button', class: 'dp-tab', role: 'tab', id: `tab-${id}`, 'aria-selected': String(S.tab === id && !S.shut), 'aria-controls': 'body', onclick: () => { if (S.tab === id) S.shut = !S.shut; else { S.tab = id; S.shut = false; S.active = null; } $('app').classList.toggle('dp-app--shut', S.shut); $('body').scrollTop = 0; panel(); } }, t)));
@@ -267,6 +268,9 @@ const PANELS = {
       h('h2', {}, 'Edit as text'), h('p', { class: 'dp-note' }, 'Copy the pattern into a chat, have it changed, and paste the answer here.'), h('div', { class: 'dp-row' }, button('copy the pattern', () => copy(M.stringify(S.pat), 'The pattern is copied.'), { id: 'copy' })), field('Pasted pattern', paste), h('div', { class: 'dp-row' }, button('use this text', () => openTexts([{ name: 'the pasted text', text: paste.value }], true), { id: 'usePaste' }))].flat().filter(Boolean);
   },
 };
+/* The panels of draper/panels.js: each is { id, title, panel(ctx) } and gets the page's own tools. */
+const ctx = { S, h, button, field, pick, opt, page, act, attempt, status, panel: () => panel(), give: (...a) => give(...a), copy: (...a) => copy(...a), download: (...a) => download(...a), slug: (...a) => slug(...a), local, cm, mm, view: () => view, store: () => store, open: (...a) => open(...a), keep: (...a) => keep(...a), start: (...a) => start(...a), rebuild: () => rebuild(), seamsPass: (...a) => seamsPass(...a) };
+for (const x of EXTRA) PANELS[x.id] = () => x.panel(ctx);
 function placeField(o, f, pc, x) {
   const v = f[x.key], es = sewn(pc), box = h('div', { class: `dp-place${S.active === x.key ? ' dp-place--on' : ''}`, 'data-place': x.key }), arm = () => { if (S.active === x.key) return; S.active = x.key; document.querySelectorAll('.dp-place').forEach((n) => n.classList.toggle('dp-place--on', n === box)); };
   box.addEventListener('pointerdown', arm); box.addEventListener('focusin', arm);

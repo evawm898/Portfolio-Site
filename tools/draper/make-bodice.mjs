@@ -9,6 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as G from '../../draper/geom.js';
 import { stringify, parse } from '../../draper/model.js';
+import { lengthenLine } from '../../draper/make.js';
 
 const OUT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../draper/examples/bodice.json'), MODULE = OUT.replace(/json$/, 'js');
 const m = { bust: 88, waist: 68, back_length: 41, front_length: 43, shoulder: 12.6 };
@@ -79,7 +80,9 @@ const pattern = {
     { id: 'waist', method: 'hem, or join a skirt', runs: [{ piece: 'front', edges: ['waist_centre', 'waist_side'], start: 'cf_waist' }, { piece: 'back', edges: ['waist_side', 'waist_centre'], start: 'side_waist' }] },
   ],
 };
-const text = stringify(pattern); parse(text);
+/* Every bodice piece has a lengthen/shorten line (docs/draper-conventions.md), between the bust and the waist. */
+let pattern2 = pattern; for (const piece of ['front', 'back']) pattern2 = lengthenLine(pattern2, { piece, line: [[-5, 33], [40, 33]] }).pattern;
+const text = stringify(pattern2); parse(text);
 /* The page may not fetch anything (its own policy), so it imports the example as a module. */
 const script = `/* Written by tools/draper/make-bodice.mjs from the same draft as bodice.json. Do not edit. */\nexport default ${text.trimEnd()};\n`;
 if (process.argv.includes('--check')) { const ok = [[OUT, text], [MODULE, script]].every(([f, t]) => fs.existsSync(f) && fs.readFileSync(f, 'utf8') === t); console.log(ok ? 'bodice.json and bodice.js are current' : 'bodice.json or bodice.js differs from the draft'); process.exit(ok ? 0 : 1); }

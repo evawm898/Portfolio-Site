@@ -38,7 +38,8 @@ export default {
       "darts": [
         { "id": "waist_dart", "edge": "waist_mouth", "apex": "bust_point" }
       ],
-      "grain": [[2.5, 36], [2.5, 14]]
+      "grain": [[2.5, 36], [2.5, 14]],
+      "lines": [{ "id": "lengthen", "kind": "lengthen", "a": [0, 33], "b": [23.9359, 33] }]
     },
     "back": {
       "name": "Back",
@@ -71,7 +72,8 @@ export default {
       "darts": [
         { "id": "waist_dart", "edge": "waist_mouth", "apex": "shoulder_blade" }
       ],
-      "grain": [[4, 34], [4, 12]]
+      "grain": [[4, 34], [4, 12]],
+      "lines": [{ "id": "lengthen", "kind": "lengthen", "a": [1.2073, 33], "b": [22.8846, 33] }]
     }
   },
   "seams": [

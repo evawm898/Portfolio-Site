@@ -6,6 +6,7 @@
    pages are right when the two copies lie on top of each other. */
 import * as G from './geom.js';
 import * as M from './model.js';
+import { drillHoles } from './make.js';
 import { cutLine, stitchParts, dartCap } from './ops.js';
 
 export const PAPER = { a4: { name: 'A4', w: 21.0, h: 29.7 }, letter: { name: 'US Letter', w: 21.59, h: 27.94 } };
@@ -15,7 +16,7 @@ const MARGIN = 1.0, OVERLAP = 1.0, GAP = 1.0;
 
 /* ------------------------------------------------------------ what a piece draws, in its own cm */
 export function pieceDrawing(pat, id) {
-  const pc = M.pieceOf(pat, id), o = M.orientation(pc), cut = cutLine(pc), out = { cut, stitch: [], thin: [], notches: [], texts: [], fold: [] };
+  const pc = M.pieceOf(pat, id), o = M.orientation(pc), cut = cutLine(pc), out = { cut, stitch: [], thin: [], notches: [], texts: [], fold: [], drills: [], lines: [] };
   for (const s of stitchParts(pc)) out.stitch.push(s.pts);
   for (const d of pc.darts || []) { const f = M.dartInfo(pc, d); out.thin.push([f.from, f.apex, f.to]); out.thin.push([f.apex, dartCap(pc, d)]); }
   for (const e of pc.edges) {
@@ -23,10 +24,14 @@ export function pieceDrawing(pat, id) {
     for (const n of e.notches || []) { const q = G.chainAt(ch, n.at), nrm = G.mul(G.perp(q.tangent), -o); out.notches.push([q.point, G.add(q.point, G.mul(nrm, Math.max(sa, 0.4)))]); if (M.isMatch(n)) out.texts.push({ at: G.add(G.add(q.point, G.mul(nrm, -0.45)), [0, 0.12]), size: 0.36, text: n.id, align: 'middle' }); }
   }
   const box = G.bounds(cut), c = labelSpot(pc);
-  const lines = [M.pieceName(pat, id), pat.name || '', `Cut ${pc.cut || 1}${M.foldEdges(pc).length ? ' on the fold' : pc.mirror ? ' (mirrored pair)' : ''}${pc.fabric ? `, ${pc.fabric}` : ''}`];
+  const lines = [M.pieceName(pat, id), pat.name || '', `Cut ${pc.cut || 1}${M.foldEdges(pc).length ? ' on the fold' : pc.mirror ? ' (mirrored pair)' : ''}${pc.fabric ? `, ${pc.fabric}` : ''}`, pc.blank === 'folded' ? 'Folded blank: fold along the line' : pc.blank === 'face' ? 'Face only: cut the inside from the same piece' : ''];
   lines.filter(Boolean).forEach((t, i) => out.texts.push({ at: [c[0], c[1] + i * 0.55], size: i ? 0.36 : 0.5, text: t, align: 'middle' }));
   if (pc.grain) out.grain = pc.grain;
-  for (const m of pc.marks || []) { out.thin.push([G.add(m.at, [-0.3, 0]), G.add(m.at, [0.3, 0])], [G.add(m.at, [0, -0.3]), G.add(m.at, [0, 0.3])]); if (m.label) out.texts.push({ at: G.add(m.at, [0.4, 0.1]), size: 0.3, text: m.label }); }
+  for (const m of (pc.marks || []).filter((k) => k.kind !== 'drill')) { out.thin.push([G.add(m.at, [-0.3, 0]), G.add(m.at, [0.3, 0])], [G.add(m.at, [0, -0.3]), G.add(m.at, [0, 0.3])]); if (m.label) out.texts.push({ at: G.add(m.at, [0.4, 0.1]), size: 0.3, text: m.label }); }
+  /* drill holes: a ring with a cross through it, at every dart point and wherever one was put */
+  for (const m of drillHoles(pc)) { out.thin.push(Array.from({ length: 13 }, (_, i) => [m.at[0] + 0.2 * Math.cos((i * Math.PI) / 6), m.at[1] + 0.2 * Math.sin((i * Math.PI) / 6)]), [G.add(m.at, [-0.35, 0]), G.add(m.at, [0.35, 0])], [G.add(m.at, [0, -0.35]), G.add(m.at, [0, 0.35])]); out.texts.push({ at: G.add(m.at, [0.45, 0.12]), size: 0.28, text: m.label ? `drill: ${m.label}` : 'drill' }); out.drills.push(m.at); }
+  /* lengthen/shorten: a double line; the fold of a folded blank: one line */
+  for (const l of pc.lines || []) { const u = G.unit(G.sub(l.b, l.a)), n = G.perp(u), mid = G.lerp(l.a, l.b, 0.5), up = Math.abs(u[1]) > 0.7; if (l.kind === 'lengthen') { out.thin.push([G.add(l.a, G.mul(n, 0.12)), G.add(l.b, G.mul(n, 0.12))], [G.add(l.a, G.mul(n, -0.12)), G.add(l.b, G.mul(n, -0.12))]); out.texts.push({ at: G.add(mid, up ? [0.5, 0] : [0, -0.35]), size: 0.3, text: 'lengthen or shorten here', align: 'middle', rotate: up }); } else { out.thin.push([l.a, l.b]); out.texts.push({ at: G.add(mid, up ? [0.4, 0] : [0, -0.25]), size: 0.3, text: 'fold line', align: 'middle', rotate: up }); } out.lines.push({ kind: l.kind, a: l.a, b: l.b }); }
   for (const f of M.foldEdges(pc)) { const p = G.chainFlatten(M.edgeChain(pc, M.edgeOf(pc, f))), a = p[0], b = p[p.length - 1]; if (G.dist(a, b) > 3) out.fold.push([a, b]); }
   out.box = box; return out;
 }
@@ -105,7 +110,7 @@ export function sheetOps(pat, L) {
     for (const s of d.notches) line(s.map(T), { w: 1.0 });
     if (d.grain) { const [a, b] = d.grain.map(T); arrow(line, a, b); arrow(line, b, a); const v = G.unit(G.sub(b, a)); ops.push({ text: 'grain', at: G.add(G.lerp(a, b, 0.5), [0.2 * Math.abs(v[1]) + 0.1, -0.2 * Math.abs(v[0])]), size: 0.3 }); }
     for (const [a, b] of d.fold) { const u = G.unit(G.sub(b, a)), c = G.sub(T(G.polyCentroid(d.cut)), T(a)), n0 = G.perp(u), n = G.dot(n0, c) > 0 ? n0 : G.mul(n0, -1), A = G.add(T(a), G.mul(u, G.dist(a, b) * 0.2)), B = G.add(T(b), G.mul(u, -G.dist(a, b) * 0.2)), k = 0.7; line([A, G.add(A, G.mul(n, k)), G.add(B, G.mul(n, k)), B], { w: 0.7 }); ops.push({ text: 'place on fold', at: G.add(G.lerp(A, B, 0.5), G.mul(n, k + 0.25)), size: 0.32, rotate: Math.abs(u[1]) > 0.7 }); }
-    for (const t of d.texts) ops.push({ text: t.text, at: T(t.at), size: t.size, align: t.align });
+    for (const t of d.texts) ops.push({ text: t.text, at: T(t.at), size: t.size, align: t.align, rotate: t.rotate });
   }
   return ops;
 }
