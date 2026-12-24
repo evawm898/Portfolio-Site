@@ -21,7 +21,7 @@ export const HOLD_MS = 350, HOLD_PX = 4;                 // a hold: this long, m
 const RING_MS = 90;                                      // the ring that shows a hold starts after this, so a tap does not flash
 const FLICK_MS = 220, FLICK_PX = 6;                      // shorter than both is a tap whose pen slid, not a drag
 const TRIPLE_MS = 380, TRIPLE_PX = 16;                   // from one tap to the next
-export const ZOOM = [3, 240];             // px per cm
+export const ZOOM = [1.2, 240];             // px per cm
 
 /* A handle lying on its own end point: there, but not to be seen or caught. Holding the corner pulls it out. */
 export function tucked(pc, e, i) { if (i % 3 === 2) return false; const all = [pc.points[e.from], ...e.curve, pc.points[e.to]]; return G.dist(all[i + 1], all[i % 3 === 0 ? i : i + 2]) < 1e-6; }

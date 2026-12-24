@@ -14,17 +14,19 @@ const pos = (v, what) => { const n = Number(v); return n > 0 && Number.isFinite(
 const R = (q) => [M.round(q[0]), M.round(q[1])];
 const run = (piece, edges, start) => ({ piece, edges, start });
 
-/* Where the next piece goes: right of everything, 4 cm clear. */
-function nextPlace(p) {
-  let x = 0;
-  for (const pc of Object.values(p.pieces)) { const b = G.bounds(M.outlinePoly(pc, 0.1)), at = pc.place || [0, 0]; x = Math.max(x, at[0] + b.x1 + 4); }
-  return [M.round(x, 1), 0];
+/* Where a new piece goes: at the end of the lowest row of pieces, or on a new row below when that row is 140 cm wide. */
+const ROW = 140;
+function settle(p, id) {
+  const pc = p.pieces[id], b = G.bounds(M.outlinePoly(pc, 0.1)), others = Object.entries(p.pieces).filter(([k]) => k !== id).map(([, q]) => ({ at: q.place || [0, 0], b: G.bounds(M.outlinePoly(q, 0.1)) }));
+  if (!others.length) { pc.place = [0, 0]; return; }
+  const top = Math.max(...others.map((o) => o.at[1])), row = others.filter((o) => o.at[1] >= top - 1), right = Math.max(...row.map((o) => o.at[0] + o.b.x1)), bottom = Math.max(...others.map((o) => o.at[1] + o.b.y1));
+  pc.place = right + 4 + b.w <= ROW ? [M.round(right + 4 - b.x0, 1), M.round(top, 1)] : [M.round(-b.x0, 1), M.round(bottom + 6, 1)];
 }
 function fresh(p, a, kind) {
   const id = a.piece; if (!id || !/^[\w-]+$/.test(id)) fail(`A ${kind} needs a name for the piece: letters, digits, _ or -.`);
   if (p.pieces[id]) fail(`There is already a piece "${id}".`);
   const cut = a.cut == null ? null : Number(a.cut); if (cut != null && !(Number.isInteger(cut) && cut > 0)) fail('cut is how many to cut: a whole number.');
-  return { id, base: { name: a.name || M.label(id).replace(/^./, (c) => c.toUpperCase()), fabric: a.fabric || 'main', cut: cut || 1, sa: a.sa != null ? Number(a.sa) : 1.5, place: nextPlace(p) } };
+  return { id, base: { name: a.name || M.label(id).replace(/^./, (c) => c.toUpperCase()), fabric: a.fabric || 'main', cut: cut || 1, sa: a.sa != null ? Number(a.sa) : 1.5 } };
 }
 /* A rectangle w by h with its corners at nw, ne, se, sw and its edges top, right, bottom, left. */
 function rectPiece(base, w, h, o = {}) {
@@ -40,7 +42,7 @@ function rectPiece(base, w, h, o = {}) {
    width is across the page, height down it. With a fold, the piece is half of what is cut: the fold edge gets no allowance. */
 export const rect = operation('Rectangle', (p, a, r) => {
   const { id, base } = fresh(p, a, 'rectangle'), w = pos(a.width, 'width'), h = pos(a.height, 'height');
-  p.pieces[id] = rectPiece(base, w, h, { fold: a.fold, grain: a.grain }); r.touch(id);
+  p.pieces[id] = rectPiece(base, w, h, { fold: a.fold, grain: a.grain }); settle(p, id); r.touch(id);
   if (a.fold) r.note(`${base.name} is cut on the fold: opened out it is ${(['left', 'right'].includes(a.fold) ? 2 * w : w).toFixed(1)} by ${(['top', 'bottom'].includes(a.fold) ? 2 * h : h).toFixed(1)} cm.`);
 });
 
@@ -61,7 +63,7 @@ export const flounce = operation('Flounce', (p, a, r) => {
   for (const e of pc.edges) if (e.curve) e.curve = e.curve.map(R);
   { const x = at((ri + ro) / 2, a0 + Math.min(0.3, ang / 3)); pc.grain = [R([x[0], x[1] + depth * 0.3]), R([x[0], x[1] - depth * 0.3])]; }
   if (a.fold) pc.fold = ang > Math.PI - 1e-6 ? ['end_a', 'end_b'] : 'end_a';
-  p.pieces[id] = pc; r.touch(id);
+  p.pieces[id] = pc; settle(p, id); r.touch(id);
   r.note(`${base.name}: inner edge ${inner.toFixed(1)} cm on a radius of ${ri.toFixed(2)} cm, outer edge ${((ro * sweep * Math.PI) / 180).toFixed(1)} cm.`);
   return { radius: ri };
 });
@@ -80,7 +82,7 @@ export const cuff = operation('Cuff', (p, a, r) => {
   pc.blank = a.blank;
   if (over > 0) { pc.points.overlap = [L, 0]; pc.edges.splice(0, 1, { id: 'top', from: 'nw', to: 'overlap' }, { id: 'overlap_top', from: 'overlap', to: 'ne' }); }
   if (a.blank === 'folded') pc.lines = [{ id: 'fold', kind: 'fold', a: [0, d], b: [L + over, d] }];
-  p.pieces[id] = pc; r.touch(id);
+  p.pieces[id] = pc; settle(p, id); r.touch(id);
   r.note(a.blank === 'folded' ? `${base.name} is a folded blank: ${(L + over).toFixed(1)} by ${h.toFixed(1)} cm, folded to ${d.toFixed(1)} cm deep. Cut ${pc.cut}.` : `${base.name} is the face only, ${(L + over).toFixed(1)} by ${d.toFixed(1)} cm. Cut ${pc.cut}: a face and an inside for each.`);
 });
 
@@ -88,9 +90,9 @@ export const cuff = operation('Cuff', (p, a, r) => {
    copy-piece { piece, as, name?, fabric?, cut? }: the same outline, darts and marks as a new piece. Its seams are not copied. */
 export const copyPiece = operation('Copy piece', (p, a, r) => {
   const src = M.pieceOf(p, a.piece), { id, base } = fresh(p, { ...a, piece: a.as, name: a.name || `${src.name || M.label(a.piece)}, ${a.fabric || 'copy'}` }, 'copy');
-  const pc = { ...M.clone(src), name: base.name, place: base.place }; if (a.fabric) pc.fabric = a.fabric; if (a.cut != null) pc.cut = base.cut;
+  const pc = { ...M.clone(src), name: base.name }; if (a.fabric) pc.fabric = a.fabric; if (a.cut != null) pc.cut = base.cut;
   for (const e of pc.edges) delete e.notches;
-  pc.from = a.piece; p.pieces[id] = pc; r.touch(id);
+  pc.from = a.piece; p.pieces[id] = pc; settle(p, id); r.touch(id);
   r.note(`${base.name} has the outline of ${src.name || a.piece}. It is in no seam yet.`);
 });
 export const deletePiece = operation('Delete piece', (p, a, r) => {
@@ -146,7 +148,7 @@ export const facing = operation('Facing', (p, a, r) => {
   const fold = M.foldEdges(src), mine = [fold.includes(prev.id) && 'end_a', fold.includes(next.id) && 'end_b'].filter(Boolean); if (mine.length) pc.fold = mine.length === 1 ? mine[0] : mine;
   pc.cut = a.cut != null ? base.cut : src.cut || 1; if (src.mirror) pc.mirror = true; pc.fabric = a.fabric || src.fabric || 'main'; pc.from = a.piece;
   if (src.grain) { const u = G.unit(G.sub(src.grain[1], src.grain[0])), poly = G.chainFlatten(pc.edges.flatMap((e) => M.edgeChain(pc, e)), 0.05), c = spot(poly), k = Math.min(3, w * 0.4); pc.grain = [R(G.sub(c, G.mul(u, k))), R(G.add(c, G.mul(u, k)))]; }
-  p.pieces[id] = pc; r.touch(id);
+  p.pieces[id] = pc; settle(p, id); r.touch(id);
   const sid = M.freeStep(p, `${ids[0]}_facing`), first = src.edges[i0];
   p.seams.push({ id: sid, name: `${M.label(ids.join(' + '))} facing`, a: [run(a.piece, ids, first.from)], b: [run(id, ids, first.from)], note: 'Right sides together; trim, clip the curve, turn and understitch.' });
   p.finishes = p.finishes.filter((f) => { const hit = f.runs.some((k) => k.piece === a.piece && k.edges.some((e) => ids.includes(e))); if (hit) r.note(`The finish "${M.label(f.id)}" is replaced by the facing.`); return !hit; });
@@ -185,7 +187,7 @@ export const sleeve = operation('Sleeve', (p, a, r) => {
   const pc = { ...base, cut: a.cut == null ? 2 : base.cut, mirror: true, points: { back_underarm: cb[3], crown: cf[0], front_underarm: cf[3], front_wrist: P(xm + wrist / 2, len), back_wrist: P(xm - wrist / 2, len) },
     edges: [{ id: 'cap_back', from: 'back_underarm', to: 'crown', curve: [cb[2], cb[1]], sa: 1 }, { id: 'cap_front', from: 'crown', to: 'front_underarm', curve: [cf[1], cf[2]], sa: 1 }, { id: 'underarm_front', from: 'front_underarm', to: 'front_wrist' }, { id: 'wrist', from: 'front_wrist', to: 'back_wrist', sa: 1 }, { id: 'underarm_back', from: 'back_wrist', to: 'back_underarm' }],
     grain: [P(0, H + (len - H) * 0.8), P(0, H * 0.6)], lines: [{ id: 'lengthen', kind: 'lengthen', a: P(xm - (wb + wrist / 2) / 2 - 0.0, H + (len - H) * 0.45), b: P(xm + (wf + wrist / 2) / 2, H + (len - H) * 0.45) }] };
-  p.pieces[id] = pc; clipLine(pc, pc.lines[0]); r.touch(id);
+  p.pieces[id] = pc; clipLine(pc, pc.lines[0]); settle(p, id); r.touch(id);
   /* the cap seam, walked from the front underarm over the crown to the back underarm */
   const cap = M.freeStep(p, `${id}_cap`), under = M.freeStep(p, `${id}_underarm`);
   p.seams.push({ id: cap, name: `${base.name} into the armhole`, a: [run(F.piece, [F.e.id], F.low), run(B.piece, [B.e.id], B.top)], b: [run(id, ['cap_front', 'cap_back'], 'front_underarm')], ease: M.round(ease, 3), note: `The cap is ${ease} cm longer than the armhole. Ease it in between the match points, most of it over the crown.` });
