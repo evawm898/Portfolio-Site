@@ -29,6 +29,8 @@ Resume point for a fresh session. Branch `claude/pensive-cannon-cg9jnz`, PR base
 
 ## Context classes
 
+**Superseded Dec 25: the classes are derived from her letters, see `docs/hand-context-classes-plan.md`.** The table below is history.
+
 | class | letters | whose list |
 |---|---|---|
 | top exit | o v w b | Eva's |

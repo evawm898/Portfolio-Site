@@ -26,6 +26,7 @@ import { recordsOf, instancesOf, median, XH_LETTERS, ASC_LETTERS, DESC_LETTERS, 
 import { specimenUnits } from './hand-capture.js';
 import { byForm, VARIANT_IDS, VARIANT_LETTERS, letterName, formNumber } from './hand-variants.js';
 import { glyphUnit, trimJoins } from './hand-cut.js';
+import { connecting, tailDir, circMean, END_LEN } from './hand-context.js';
 
 export const SPEC_FORMAT = 'em-hand-target';
 export const SPEC_VERSION = 2;       // 2: a form is a number (`form: 1`), not a letter (`variant: 'A'`)
@@ -33,7 +34,7 @@ export const SLOPE_MIN = 6;          // reps needed before scatter's slope again
 export const CANDIDATE_CAP = 12;     // natural instances of another letter compared against, at most
 export const PREFILTER_KEEP = 3;     // candidates taken to the full distinguishability test
 export const RANK_WEIGHTS = [8, 4, 2, 1];   // fit, distinguishability, repeatability, join (economy breaks ties)
-export const EXIT_LEN = 0.3;         // x-heights of the last (first) stroke read as the exit (entry)
+export const EXIT_LEN = END_LEN;     // x-heights of the last (first) CONNECTING stroke read as the exit (entry): never a dot or a crossbar
 export const REVERSAL_DEG = 120;     // a turn past this …
 export const REVERSAL_SPAN = 0.15;   // … within this many x-heights is a reversal
 const SLANT_TOL_FLOOR = 1;           // degrees
@@ -117,22 +118,6 @@ export function slantTarget(ch, sys) {
 /* ------------------------------------------------------- one variant measured */
 
 const plen = (pts) => { let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return L; };
-/* The direction (degrees, 0 = rightward, 90 = up) of the last `len` of a polyline, and where it ends. */
-function tailDir(pts, len) {
-  if (pts.length < 2) return null;
-  const end = pts[pts.length - 1];
-  let L = 0, k = pts.length - 1;
-  while (k > 0 && L < len) { L += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]); k--; }
-  const a = pts[k];
-  if (a[0] === end[0] && a[1] === end[1]) return null;
-  return { dir: deg(Math.atan2(end[1] - a[1], end[0] - a[0])), end };
-}
-function circMean(ds) {
-  const xs = ds.filter((d) => d != null);
-  if (!xs.length) return null;
-  const s = xs.reduce((a, d) => a + Math.sin(rad(d)), 0), c = xs.reduce((a, d) => a + Math.cos(rad(d)), 0);
-  return deg(Math.atan2(s, c));
-}
 /* Reversals in one polyline: places the pen turns more than REVERSAL_DEG within REVERSAL_SPAN. */
 export function reversalsOf(uv) {
   const step = REVERSAL_SPAN / 3;
@@ -203,8 +188,7 @@ export function measureVariant(ch, units, sys) {
   // exit and entry
   const exits = [], entries = [], exitH = [];
   units.forEach((u, i) => {
-    const order = [...u.strokes].sort((a, b) => a.index - b.index);
-    const last = order[order.length - 1], first = order[0];
+    const order = connecting(u, ch), last = order[order.length - 1], first = order[0];
     const ex = tailDir(last.uv, EXIT_LEN);
     if (ex) { exits.push(ex.dir); exitH.push(ex.end[1] - hs[i].bottom); }
     const en = tailDir([...first.uv].reverse(), EXIT_LEN);
