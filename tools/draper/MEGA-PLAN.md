@@ -45,7 +45,7 @@ Started Dec 24, 2026. Branch `claude/charming-gates-z2s35v`.
 | M7 | Derived pieces (lining, interfacing, closure) and instructions; printable | done | `draper/derive.js`, `instruct.js`, `print-text.js`, `notes/instruct.md` |
 | M8 | Drape | not started (same) | |
 | M9 | Claude loop: copy, apply, before/after, accept, reject, undo | done | `draper/claude.js`, `page-claude.js` |
-| M10 | From reference: fabric video protocol, wizard | not started | |
+| M10 | From reference: a fabric card from table tests (taps on a photo or video frame, or typed; each value says how it was got); a checklist with confidence that drafts Demo A (12 pieces, 12 seams) and Demo B with 0 errors | done | `draper/capture.js`, `reference.js`, `page-capture.js`, `page-new.js`, `notes/capture.md`, `notes/reference.md` |
 | M11 | Toiles and fitting method: substitute toile, corrections mapped back, refusals; wearable toile; decision at cut time | done | `draper/toile.js`, `page-toile.js`, `notes/toile.md` |
 | M12 | Output and polish | partly: tiled PDF with test square existed; printable instructions done; folded and unfolded runs in every e2e | |
 
