@@ -1,6 +1,6 @@
 {
   "generated": "tools/pwa/build-offline-manifest.mjs — do not edit by hand",
-  "version": "03b866b1606c",
+  "version": "f0f1cd23c071",
   "core": { "bytes": 652811, "entries": [
     {"url":"/","hash":"406fd1be9641ccc1","bytes":5739,"type":"page","title":"Eva Maskalenko — Wearable Tech & Materials Design","file":"index.html"},
     {"url":"/about","hash":"a8174fbb42e3e5e8","bytes":3506,"type":"page","title":"About — Eva Maskalenko","file":"about.html"},
@@ -27,7 +27,7 @@
     {"url":"/tokens.css","hash":"737ba98458f630c9","bytes":2994,"type":"asset"},
     {"url":"https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap","hash":"cb6ea267222ef264","bytes":425866,"type":"fontcss"}
   ] },
-  "full": { "bytes": 36283000, "entries": [
+  "full": { "bytes": 36330267, "entries": [
     {"url":"/bloom","hash":"4e391b209b137720","bytes":8679,"type":"page","title":"Parametric Bloom — Eva Maskalenko","file":"bloom.html"},
     {"url":"/bloom-texture-lab","hash":"64d8fa3f81b8a12d","bytes":7517,"type":"page","title":"Bloom Texture Lab","file":"bloom-texture-lab.html"},
     {"url":"/bug","hash":"34f9a497d4235a77","bytes":19351,"type":"page","title":"Parametric Bug — Eva Maskalenko","file":"bug.html"},
@@ -173,7 +173,7 @@
     {"url":"/draper-sim.css","hash":"4830b10e3030864e","bytes":6363,"type":"asset"},
     {"url":"/draper-sim.js","hash":"c38fca12a2f2cbc6","bytes":25872,"type":"asset"},
     {"url":"/draper.css","hash":"f22b849c592d4e36","bytes":10356,"type":"asset"},
-    {"url":"/draper.js","hash":"bbdbaa91c2352910","bytes":51373,"type":"asset"},
+    {"url":"/draper.js","hash":"7239936d047e4334","bytes":51416,"type":"asset"},
     {"url":"/draper/blocks.js","hash":"48beb25f600bc3d2","bytes":44883,"type":"asset"},
     {"url":"/draper/claude.js","hash":"74a40ad04e0143c1","bytes":11768,"type":"asset"},
     {"url":"/draper/derive.js","hash":"e5387e8eb121ffe2","bytes":15955,"type":"asset"},
@@ -196,8 +196,9 @@
     {"url":"/draper/page-project.js","hash":"4aaf7c07a280e6cb","bytes":10336,"type":"asset"},
     {"url":"/draper/page-review.js","hash":"5e96129a50044be5","bytes":3129,"type":"asset"},
     {"url":"/draper/page-sew.js","hash":"db4d2724fbc2326c","bytes":6459,"type":"asset"},
+    {"url":"/draper/page-toile.js","hash":"5216359ab4151245","bytes":14689,"type":"asset"},
     {"url":"/draper/page-trace.js","hash":"8cd815252aa382cd","bytes":24472,"type":"asset"},
-    {"url":"/draper/panels.js","hash":"e8ecd45bf9e58c41","bytes":716,"type":"asset"},
+    {"url":"/draper/panels.js","hash":"85e4faec37bf2fa4","bytes":772,"type":"asset"},
     {"url":"/draper/print-text.js","hash":"3d1bec548a872938","bytes":4470,"type":"asset"},
     {"url":"/draper/print.js","hash":"600d150356786587","bytes":15843,"type":"asset"},
     {"url":"/draper/project.js","hash":"7ea0ce3dbe800f91","bytes":8482,"type":"asset"},
@@ -224,6 +225,7 @@
     {"url":"/draper/sim/worker.js","hash":"571e4ba1acd85562","bytes":1724,"type":"asset"},
     {"url":"/draper/steps.js","hash":"d4aa4560df3f5429","bytes":12601,"type":"asset"},
     {"url":"/draper/store.js","hash":"da08142698de3998","bytes":8464,"type":"asset"},
+    {"url":"/draper/toile.js","hash":"c3f5f4aca1461f39","bytes":32479,"type":"asset"},
     {"url":"/draper/trace.js","hash":"b8ebb9b64e2cb91a","bytes":18799,"type":"asset"},
     {"url":"/draper/view.js","hash":"9b2d47593f705fac","bytes":22253,"type":"asset"},
     {"url":"/draper/walk.js","hash":"f65f8841abf38640","bytes":4358,"type":"asset"},

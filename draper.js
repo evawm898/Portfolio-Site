@@ -296,7 +296,7 @@ const PANELS = {
   },
 };
 /* The panels of draper/panels.js: each is { id, title, panel(ctx) } and gets the page's own tools. */
-const ctx = { S, h, button, field, pick, opt, page, act, attempt, status, panel: () => panel(), give: (...a) => give(...a), copy: (...a) => copy(...a), download: (...a) => download(...a), slug: (...a) => slug(...a), local, cm, mm, view: () => view, store: () => store, open: (...a) => open(...a), keep: (...a) => keep(...a), start: (...a) => start(...a), rebuild: () => rebuild(), review: () => review(S.pat, S.pr), undo: () => undo(), seamsPass: (...a) => seamsPass(...a) };
+const ctx = { S, h, button, field, pick, opt, page, act: (...a) => (readOnly() ? null : act(...a)), attempt, status, panel: () => panel(), give: (...a) => give(...a), copy: (...a) => copy(...a), download: (...a) => download(...a), slug: (...a) => slug(...a), local, cm, mm, view: () => view, store: () => store, open: (...a) => open(...a), keep: (...a) => keep(...a), start: (...a) => start(...a), rebuild: () => rebuild(), review: () => review(S.pat, S.pr), undo: () => undo(), seamsPass: (...a) => seamsPass(...a) };
 for (const x of EXTRA) PANELS[x.id] = () => x.panel(ctx);
 function placeField(o, f, pc, x) {
   const v = f[x.key], es = sewn(pc), box = h('div', { class: `dp-place${S.active === x.key ? ' dp-place--on' : ''}`, 'data-place': x.key }), arm = () => { if (S.active === x.key) return; S.active = x.key; document.querySelectorAll('.dp-place').forEach((n) => n.classList.toggle('dp-place--on', n === box)); };

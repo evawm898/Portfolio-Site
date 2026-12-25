@@ -9,3 +9,4 @@ import fit from './page-fit.js';
 import trace from './page-trace.js';
 import layout from './page-layout.js';
 export const EXTRA = [reviewPanel, claude, blocks, sew, fit, trace, layout];
+import toile from './page-toile.js'; EXTRA.push(toile);
