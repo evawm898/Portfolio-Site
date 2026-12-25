@@ -1,6 +1,6 @@
 {
   "generated": "tools/pwa/build-offline-manifest.mjs — do not edit by hand",
-  "version": "f76e4d0d4b69",
+  "version": "d2359b6b30a3",
   "core": { "bytes": 652811, "entries": [
     {"url":"/","hash":"406fd1be9641ccc1","bytes":5739,"type":"page","title":"Eva Maskalenko — Wearable Tech & Materials Design","file":"index.html"},
     {"url":"/about","hash":"a8174fbb42e3e5e8","bytes":3506,"type":"page","title":"About — Eva Maskalenko","file":"about.html"},
@@ -27,7 +27,7 @@
     {"url":"/tokens.css","hash":"737ba98458f630c9","bytes":2994,"type":"asset"},
     {"url":"https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap","hash":"cb6ea267222ef264","bytes":425866,"type":"fontcss"}
   ] },
-  "full": { "bytes": 36631838, "entries": [
+  "full": { "bytes": 36648989, "entries": [
     {"url":"/bloom","hash":"4e391b209b137720","bytes":8679,"type":"page","title":"Parametric Bloom — Eva Maskalenko","file":"bloom.html"},
     {"url":"/bloom-texture-lab","hash":"64d8fa3f81b8a12d","bytes":7517,"type":"page","title":"Bloom Texture Lab","file":"bloom-texture-lab.html"},
     {"url":"/bug","hash":"34f9a497d4235a77","bytes":19351,"type":"page","title":"Parametric Bug — Eva Maskalenko","file":"bug.html"},
@@ -284,6 +284,7 @@
     {"url":"/hand-capture.js","hash":"fca81034418c3df3","bytes":14490,"type":"asset"},
     {"url":"/hand-catalogue.js","hash":"ad6a12cb1ac275a9","bytes":67673,"type":"asset"},
     {"url":"/hand-choose.js","hash":"bf56f9c33d8ee2a1","bytes":29185,"type":"asset"},
+    {"url":"/hand-context.js","hash":"cdd2e39eaa65b04b","bytes":17151,"type":"asset"},
     {"url":"/hand-coverage.js","hash":"8c8e1d62ced699a8","bytes":13319,"type":"asset"},
     {"url":"/hand-cut.js","hash":"eee9f8159976ae5c","bytes":23271,"type":"asset"},
     {"url":"/hand-device.js","hash":"96133e3c1d4ae66b","bytes":16257,"type":"asset"},
