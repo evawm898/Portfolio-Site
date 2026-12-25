@@ -1098,7 +1098,10 @@ async function partThirtySeven() {
   const calm = spread({ shapeSd: 0.01, wobble: 0.004 }), wild = spread({ shapeSd: 0.06, wobble: 0.01 });
   check('S37 the variance speaks: noisier writing needs more examples a cell than steady writing with the same joins; with too few cells it says so and gives no number',
     calm.ready && wild.ready && calm.n >= 1 && (wild.n == null || wild.n > calm.n) && wild.within > calm.within && V.adviseN(none).ready === false && !/takes \d/.test(V.adviceLine(V.adviseN(none))), `steady ${calm.n} (${calm.within.toFixed(3)} within, ${calm.across.toFixed(3)} across), noisy ${wild.n} (${wild.within.toFixed(3)}, ${wild.across.toFixed(3)})`);
-  check('S37 the advice\'s own arithmetic: n = 4 within² / (across² − within²), rounded up', calm.n === Math.max(1, Math.ceil(4 * calm.within ** 2 / (calm.across ** 2 - calm.within ** 2))));
+  check('S37 the advice\'s own arithmetic: n = 4 within² / (across² − within²), rounded up; none when the neighbours change nothing', [calm, wild].every((a) => {
+    const e2 = a.across ** 2 - a.within ** 2;
+    return a.n === (e2 > 0 ? Math.max(1, Math.ceil(4 * a.within ** 2 / e2)) : null);
+  }) && (wild.n == null || wild.n > 1), `steady ${calm.n}, noisy ${wild.n}`);
   const sum = K.cutSummary(cov.glyphs.map((g) => g.rec));
   check('S37 the flagged fraction is reported with its reasons', sum.flagged === 16 && Math.abs(sum.share - 0.4) < 1e-9 && /40 letters cut out of your words; 16 \(40%\) flagged and not counted: /.test(V.cutLine(sum)), V.cutLine(sum));
 }
@@ -3433,11 +3436,11 @@ async function partTwo(overrides = {}, only = null) {
       check('P30 folded home: today\'s lesson with its start button LINKED, the unfinished drill LINKED with its strokes kept, the streak against the target',
         /^L1 .* next, /.test(home.today) && !/unfold/.test(home.today) && /^#\/drill\/L1\//.test(home.start) && /L1 l \(4 strokes kept\)/.test(home.resume) && home.resumeLinks === 1 && /today \d+ of \d+/.test(home.streak), JSON.stringify(home));
       await page.goto(`${base}/hand.html#/capture`);
-      await page.waitForFunction(() => /next in the queue/.test(document.getElementById('capStatus').textContent), null, { timeout: 8000 }).catch(() => {});
-      const cap = await page.evaluate(() => ({ s: document.getElementById('capStatus').textContent, links: document.querySelectorAll('#captureSets a').length }));
+      await page.waitForFunction(() => /^start with these \d/.test((document.getElementById('wordGo') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => {});
+      const cap = await page.evaluate(() => ({ s: document.getElementById('wordNext').textContent.replace(/\s+/g, ' ').trim(), words: document.querySelectorAll('#wordNext .hd-words li').length, go: (document.getElementById('wordGo') || { getAttribute: () => '' }).getAttribute('href'), links: document.querySelectorAll('#captureSets a').length }));
       await page.goto(`${base}/hand.html#/progress`);
       await page.waitForFunction(() => document.getElementById('progSummary').textContent.length > 0, null, { timeout: 8000 }).catch(() => {});
-      check('P30 folded: the capture queue names the next prompt and the prompts are links; progress shows', /next in the queue: a /.test(cap.s) && !/unfold/.test(cap.s) && cap.links > 0, cap.s);
+      check('P30 folded: the capture page lists the next words with a start link, and the figures and marks are links; progress shows', cap.words === 12 && /^#\/capture\/word-/.test(cap.go) && !/unfold/.test(cap.s) && cap.links > 0, JSON.stringify({ words: cap.words, go: cap.go, links: cap.links }));
       // unfold: tablet mode, and the drill comes back from home with every stroke
       await metrics(INNER);
       await page.goto(`${base}/hand.html#/`);
