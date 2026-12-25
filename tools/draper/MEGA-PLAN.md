@@ -46,7 +46,7 @@ Started Dec 24, 2026. Branch `claude/charming-gates-z2s35v`.
 | M8 | Drape | not started (same) | |
 | M9 | Claude loop: copy, apply, before/after, accept, reject, undo | done | `draper/claude.js`, `page-claude.js` |
 | M10 | From reference: fabric video protocol, wizard | not started | |
-| M11 | Toiles and fitting method | not started | |
+| M11 | Toiles and fitting method: substitute toile, corrections mapped back, refusals; wearable toile; decision at cut time | done | `draper/toile.js`, `page-toile.js`, `notes/toile.md` |
 | M12 | Output and polish | partly: tiled PDF with test square existed; printable instructions done; folded and unfolded runs in every e2e | |
 
 Gates as of Dec 25: `verify-draper.mjs` 291 passed, `--page-control` 16 of 16; `verify-mega.mjs` 388 passed; `e2e-mega.mjs` 177 passed.
@@ -84,9 +84,11 @@ Each was needed to go on; each can be overturned.
 13. **Instructions** (`notes/instruct.md`): lace is basted to the base first and each dart sewn once through both; Demo A's cuff opens 7 cm at the underarm seam; 17 hooks at 2.5 cm down the centre back; clear elastic in every gathered knit seam.
 14. **Storage** (`notes/storage.md`): asks for a file at 10 steps, at a block correction, or when the file is over 3 days old; "not now" holds for 5 steps; the second tab never takes over by itself.
 15. **Trace** (`notes/trace.md`): the photo is not stored with the project; a piece with no grainline gets one along the rectangle's long side, flagged assumed.
+16. **Toiles** (`notes/toile.md`): the stand-in toile uses the same share of each cloth's stretch; a stand-in is refused when across stretch is over 25 % apart, weight over 1.5 times apart, or one is woven and the other knit; a wearable toile has 2.5 cm on side, shoulder, centre back and underarm seams; an amount mapped back is rounded to 0.01 cm.
 
 ## Log
 
 - **Dec 24** G1, G2: `draper/make.js`, twelve new steps, `docs/draper-ops.md`, Demo A's steps; the bodice example and the demos regenerated with lengthen/shorten lines.
 - **Dec 24** M9 (Claude loop), M2 blocks.
 - **Dec 25** G3, G4, M2 trace, M3, M5, M6, M7 integrated; new steps `blank`, `lining`, `interfacing`, `closure`, `traced-piece`; Demo A's steps set the closure and the peplum side match point; hard errors hold the PDF (`e2e/hold.mjs`).
+- **Dec 25** M11 toiles. The helpers for M4 (body, style lines), M8 (drape) and M10 (fabric capture, wizard) stopped on the usage limit part-way; their files so far are untracked in the working tree (`draper/body*.js`, `styleline.js`, `page-body.js`, `drape.js`, `capture.js`, `page-capture.js`, `reference.js`, changes in `draper/sim/`).
