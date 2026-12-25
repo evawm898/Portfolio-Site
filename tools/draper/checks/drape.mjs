@@ -1,0 +1,90 @@
+/* P: the drape (draper/drape.js, and what it added to draper/sim). Everything runs on the JavaScript solver with self-collision, as
+   the page's worker does. Expected values are counted here from the pattern (lengths, ratios, areas) or are what was done to the
+   cloth (a pull of 10 %); crossings are counted by draper/sim/crossings.js, which shares no code with the solver. */
+import fs from 'node:fs';
+import path from 'node:path';
+export default async function ({ ok, near, throws, load, REPO }) {
+  const [M, T, D, P, W, G] = await Promise.all(['model.js', 'steps.js', 'drape.js', 'project.js', 'walk.js', 'geom.js'].map(load));
+  const { Fitter } = await load('sim/fit.js'), { CARDS, cardKey, firstGuess } = await load('sim/card.js'), { CALIBRATED } = await load('sim/calibrated.js'), { buildCollider, joinColliders, cylinderMesh } = await load('sim/collider.js'), { surfaceOf, crossings } = await load('sim/crossings.js'), { CpuCloth } = await load('sim/cpu.js');
+  const demos = (await load('examples/demos.js')).default, file = (n) => fs.readFileSync(path.join(REPO, 'tools/draper/demos', n), 'utf8');
+  const fitter = new Fitter({ find: () => null, tuned: new Map() }), body = D.demoBody(JSON.parse(file('measurements.json')).values), h = 0.02;
+  const made = (k) => { const pr = demos.find((d) => d.id === `demo-${k}`), r = T.replay(pr.block.pattern, T.parse(file(`demo-${k}-steps.txt`))); return { pr, pat: r.pattern, log: r.log }; };
+  const scene = (pat, pr, o = {}) => D.drapeScene(pat, { h, body, material: (id, pc) => fitter.material(P.cardFor(pr, pc) || CARDS[0], h), ...o });
+  const settle = (dr, seconds) => { let worst = 0; while (dr.time < seconds && !dr.rest) { dr.step(); if (dr.frames % 20 === 0) worst = Math.max(worst, dr.count()); } return Math.max(worst, dr.count()); };
+
+  /* the body and the measurements it is made from */
+  ok(JSON.stringify(D.PLACEHOLDER_BODY) === JSON.stringify(JSON.parse(file('measurements.json')).values), 'P1 the placeholder body in the module is the demo measurements, number for number');
+  { const m = body.marks, [a, b] = m.dims(m.top - 0.27), girth = Math.PI * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b)));
+    ok(near(girth, 0.88, 0.005) && /PLACEHOLDER/.test(body.source) && body.parts.length === 3, 'P2 the body is 88 cm round at the bust, has a torso and two arms, and says it is a placeholder', `${girth}`);
+    const col = joinColliders(body.parts.map((p) => buildCollider(p, { cell: 0.01 }))), out = [0, 0, 0, 0]; col.distance(0, m.top - 0.27, b + 0.02, out); const front = out[0]; col.distance(0, m.top - 0.27, 0, out);
+    ok(near(front, 0.02 - col.skin, 0.004) && out[0] < -0.05 && throws(() => D.demoBody({ bust: 88 }), /needs these measurements/) && throws(() => D.bodyFrom({ positions: [], indices: [] }), /without these marks/), 'P3 2 cm in front of the bust is 2 cm from the body, its middle is inside, and a body without measurements or marks is refused', `${front} ${out[0]}`); }
+
+  /* a square: mesh, grain, strain */
+  { const sq = M.parse(JSON.stringify({ format: 'draper', version: 1, name: 'Front', units: 'cm', pieces: { front: { name: 'Front', cut: 1, points: { a: [0, 0], b: [30, 0], c: [30, 30], d: [0, 30] }, edges: [{ id: 'top', from: 'a', to: 'b' }, { id: 'right', from: 'b', to: 'c' }, { id: 'bottom', from: 'c', to: 'd' }, { id: 'left', from: 'd', to: 'a' }], grain: [[5, 25], [5, 5]] } }, seams: [] }));
+    const { scene: s, report } = scene(sq, { cards: [] }), g = D.build(s), c = g.cloth; let area = 0; for (const a of c.tA) area += a;
+    ok(report.pieces.length === 1 && report.pieces[0].copies === 1 && near(area, 0.09, 1e-9) && Math.abs(c.n - 256) < 40 && s.pieces[0].mesh.h === h, 'P4 a 30 cm square, cut once: one mesh of 0.09 m² and about 16 × 16 points at 2 cm', `${area} ${c.n}`);
+    const flat = new Float64Array(3 * c.n); for (let i = 0; i < c.n; i++) { flat[3 * i] = c.pattern[2 * i]; flat[3 * i + 1] = c.pattern[2 * i + 1]; }
+    const at = D.strainMap(c, flat), pull = (kx, ky) => { const x = flat.slice(); for (let i = 0; i < c.n; i++) { x[3 * i] *= kx; x[3 * i + 1] *= ky; } return D.strainMap(c, x); }, warp = pull(1, 1.1), weft = pull(1.1, 1);
+    ok(at.most.pct < 1e-9 && at.most.peak_pct < 1e-9, 'P5 laid flat as it was cut, the square reads no stretch', `${at.most.peak_pct}`);
+    ok(near(warp.most.pct, 10, 1e-6) && warp.most.along === 'warp' && near(weft.most.pct, 10, 1e-6) && weft.most.along === 'weft' && near(warp.pieces[0].mean_pct, 10, 1e-6), 'P6 pulled 10 % along the grain it reads 10 % along the grain, and 10 % across reads across', `${warp.most.pct} ${warp.most.along} ${weft.most.pct} ${weft.most.along}`);
+    const turned = M.clone(sq); turned.pieces.front.grain = [[5, 25], [25, 25]]; const t2 = D.build(scene(turned, { cards: [] }).scene).cloth, f2 = new Float64Array(3 * t2.n); for (let i = 0; i < t2.n; i++) { f2[3 * i] = t2.pattern[2 * i]; f2[3 * i + 1] = 1.1 * t2.pattern[2 * i + 1]; }
+    ok(D.strainMap(t2, f2).most.along === 'weft' && near(D.strainMap(t2, f2).most.pct, 10, 1e-6), 'P7 with the grain line drawn across, the same pull is across the grain');
+    ok(D.scaleTop(9.9) === 10 && D.scaleTop(26) === 30 && D.between([0, 0, 0], [1, 0.5, 0], 0.5).join() === '0.5,0.25,0' && D.modeFor(50) === 'live' && D.modeFor(50.1) === 'still', 'P8 the scale ends at the next round number, colours are mixed in a straight line, and 50 ms a frame is the last that is shown live'); }
+
+  /* materials: a card each, what Fitter gives */
+  { const jersey = demos[1].cards.find((k) => k.role === 'main').card, crepe = demos[0].cards.find((k) => k.role === 'main').card, pick = (card, at) => D.pickMaterial(cardKey(card), at, CALIBRATED, () => firstGuess(card));
+    ok(pick(jersey, 0.02).from === 'tuned' && JSON.stringify(pick(jersey, 0.02).material) === JSON.stringify(fitter.material(jersey, 0.02)) && pick(jersey, 0.013).from === 'near' && pick(jersey, 0.013).h === 0.015 && pick(crepe, 0.02).from === 'guess' && JSON.stringify(pick(crepe, 0.02).material) === JSON.stringify(fitter.material(crepe, 0.02)), 'P9 the page\'s choice of material is Fitter\'s: tuned at the mesh, else the nearest mesh, else the first guess'); }
+
+  /* Demo B: the knit top with flutter sleeves */
+  { const { pr, pat, log } = made('b'), walk = W.walkAll(pat);
+    ok(log.every((l) => l.ok) && walk.every((w) => w.ok) && pat.pieces.sleeve && pat.seams.some((s) => s.id === 'sleeve_cap'), 'P10 Demo B from its steps: every step is done, there is a sleeve, and every seam walks', walk.filter((w) => !w.ok).map((w) => w.id).join());
+    const { scene: s, report } = scene(pat, pr), by = Object.fromEntries(report.seams.map((q) => [q.id, q]));
+    ok(report.pieces.map((p) => `${p.piece}${p.copies}`).join() === 'front2,back2,sleeve2' && !report.left.length && s.pieces.length === 6, 'P11 front and back on the fold and the sleeve cut twice: six pieces of cloth, nothing left out');
+    const want = (id) => Math.round(walk.find((w) => w.id === id).lengthA / 2);
+    ok(['shoulder', 'side', 'sleeve_underarm'].every((id) => by[id].kind === 'matched' && by[id].a === by[id].b && Math.abs(by[id].a - want(id)) <= 1) && by.sleeve_cap.a === by.sleeve_cap.b && Math.abs(by.sleeve_cap.a - want('sleeve_cap')) <= 2, 'P12 every seam has the same number of stitches on both sides, one to each 2 cm of its length', report.seams.map((q) => `${q.id} ${q.a}/${q.b}`).join());
+    ok(by['front/centre_front'].kind === 'fold' && by['back/centre_back'].kind === 'fold' && s.seams.every((q) => q.a.ids.length === q.b.ids.length && q.matched), 'P13 each fold is stitched to its mirror image, and no seam of this top is left to springs');
+    const total = s.pieces.reduce((a, p) => a + p.mesh.n, 0); let area = 0; const g = D.build(s); for (const a of g.cloth.tA) area += a; const cut = ['front', 'back', 'sleeve'].reduce((a, id) => a + 2 * M.pieceArea(pat.pieces[id]), 0) / 1e4;
+    ok(total === report.spots && g.cloth.n < total && Math.abs(area / cut - 1) < 0.02, 'P14 the cloth is the pieces\' own area to 2 %, and stitched points are one point', `${area} ${cut} ${g.cloth.n} ${total}`);
+    ok(new Set(s.pieces.map((p) => JSON.stringify(p.material))).size === 1 && JSON.stringify(s.pieces[0].material) === JSON.stringify(CALIBRATED.find((r) => r.name === 'Viscose jersey' && r.h === h).material), 'P15 all of it is the project\'s jersey, as tuned for a 2 cm mesh');
+    const dr = D.draping(s, { iterations: 20 }), start = dr.start, worst = settle(dr, 8), strain = D.strainMap(dr.cloth, dr.sim.x); let low = Infinity; for (let i = 0; i < dr.cloth.n; i++) low = Math.min(low, dr.sim.x[3 * i + 1]);
+    ok(start === 0, 'P16 Demo B starts with nothing crossed', `${start}`);
+    ok(worst === 0 && dr.most === 0 && dr.rest, 'P17 Demo B drapes to rest with zero crossings in any frame counted', `worst ${worst} rest ${dr.rest} after ${dr.time.toFixed(1)} s`);
+    ok(strain.most.pct > 3 && strain.most.pct < 60 && low > body.marks.top - 0.75 && low < body.marks.top - 0.45, 'P18 at rest the jersey is stretched (it is cut 10 % smaller than the body) and its hem hangs 45 to 75 cm below the shoulder', `${strain.most.pct} ${body.marks.top - low}`);
+    const again = D.draping(scene(pat, pr).scene, { iterations: 20 }); again.step(); dr.sim.reset(); dr.step = dr.step.bind(dr);
+    ok(again.cloth.n === dr.cloth.n && again.start === 0, 'P19 made again, it is the same cloth'); }
+
+  /* Demo A: the bodice with darts, long sleeves and gathered peplum; lace, facings and cuffs are left out and said so */
+  { const { pr, pat } = made('a'), { scene: s, report } = scene(pat, pr), by = Object.fromEntries(report.seams.map((q) => [q.id, q])), names = report.left.map((l) => l.piece).sort().join();
+    ok(report.pieces.map((p) => p.piece).join() === 'front,back,sleeve,peplum_front,peplum_back' && names === 'back_facing,back_lace,cuff,front_facing,front_lace,peplum_back_lace,peplum_front_lace' && report.notes.some((n) => /cuff seam is left open/i.test(n)), 'P20 Demo A: bodice, sleeves and peplum are draped; lace, facings and cuffs are left out, each with its reason', `${report.pieces.map((p) => p.piece)} | ${names}`);
+    ok(by['front/waist_dart'].kind === 'dart' && by['front/waist_dart'].a === by['front/waist_dart'].b && by['back/waist_dart'].a === by['back/waist_dart'].b && by.centre_back.kind === 'mirror' && by.sleeve_cap.a === by.sleeve_cap.b && by.shoulder.a === by.shoulder.b, 'P21 dart legs are sewn stitch for stitch, the centre back to its mirror image, and the eased cap and shoulder stitch for stitch');
+    ok(['waist_front', 'waist_back'].every((id) => by[id].kind === 'gathered' && by[id].gather === 1.8 && Math.abs(by[id].b - 1.8 * by[id].a) <= 1 && by[id].b > by[id].a), 'P22 the gathered waist has 1.8 times the stitches on the peplum, to within one', `${by.waist_front.a}/${by.waist_front.b} ${by.waist_back.a}/${by.waist_back.b}`);
+    const mats = Object.fromEntries(s.pieces.map((p) => [p.piece, p.material]));
+    ok(mats.front.gsm === 150 && mats.sleeve.gsm === 50 && mats.peplum_front.gsm === 150 && mats.sleeve.kWarp !== mats.front.kWarp && JSON.stringify(mats.sleeve) === JSON.stringify(fitter.material(pr.cards.find((k) => k.role === 'other').card, h)), 'P23 each piece is its own card: the bodice crepe at 150 g/m², the sleeves chiffon at 50');
+    const front = s.pieces.find((p) => p.piece === 'front'), dart = M.dartInfo(pat.pieces.front, pat.pieces.front.darts[0]), cutArea = M.pieceArea(pat.pieces.front) - 0.5 * dart.legFrom * dart.legTo * Math.sin(Math.abs(dart.angle)); let meshArea = 0; for (let t = 0; t < front.mesh.tris.length; t += 3) { const [i, j, k] = [0, 1, 2].map((e) => front.mesh.tris[t + e]), X = front.mesh.X; meshArea += ((X[2 * j] - X[2 * i]) * (X[2 * k + 1] - X[2 * i + 1]) - (X[2 * j + 1] - X[2 * i + 1]) * (X[2 * k] - X[2 * i])) / 2; }
+    ok(Math.abs((meshArea * 1e4) / cutArea - 1) < 0.01, 'P24 the front\'s mesh is the piece less its dart, to 1 % of its area', `${meshArea * 1e4} ${cutArea}`);
+    const dr = D.draping(s, { iterations: 20 }), start = dr.start, worst = settle(dr, 9), strain = D.strainMap(dr.cloth, dr.sim.x);
+    ok(start === 0 && dr.cloth.S.length > 0, 'P25 Demo A starts with nothing crossed; its gathered seams are tied', `${start} ${dr.cloth.S.length}`);
+    ok(worst === 0 && dr.most === 0 && (dr.rest || dr.speed < 0.05), 'P26 Demo A drapes for up to nine seconds with zero crossings in any frame counted, and is at rest or nearly', `worst ${worst} rest ${dr.rest} speed ${dr.speed}`);
+    ok(strain.pieces.every((p) => p.mean_pct < 5), 'P27 nothing in the woven blouse is stretched 5 % on average', strain.pieces.map((p) => p.mean_pct.toFixed(1)).join()); }
+
+  /* the mesh when two edges lie closer than its own edge: a dart 1 cm wide in a 2 cm mesh */
+  { const pat = M.parse(JSON.stringify({ format: 'draper', version: 1, name: 'x', units: 'cm', pieces: { front: { name: 'Front', cut: 1, points: { a: [0, 0], b: [20, 0], c: [20, 30], m1: [10.5, 30], m0: [9.5, 30], d: [0, 30], o: [10, 8] }, edges: [{ id: 'top', from: 'a', to: 'b' }, { id: 'right', from: 'b', to: 'c' }, { id: 'w1', from: 'c', to: 'm1' }, { id: 'mouth', from: 'm1', to: 'm0' }, { id: 'w0', from: 'm0', to: 'd' }, { id: 'left', from: 'd', to: 'a' }], darts: [{ id: 'dart', edge: 'mouth', apex: 'o' }], grain: [[3, 25], [3, 5]] } }, seams: [] }));
+    const { scene: s, report } = scene(pat, { cards: [] }), m = s.pieces[0].mesh, edges = new Set(); for (let t = 0; t < m.tris.length; t += 3) for (let k = 0; k < 3; k++) { const a = m.tris[t + k], b = m.tris[t + (k + 1) % 3]; edges.add(a < b ? `${a} ${b}` : `${b} ${a}`); }
+    const N = 10 + 15 + 5 + 11 + 11 + 5 + 15; let whole = true; for (let i = 0; i < N; i++) { const j = (i + 1) % N; if (!edges.has(i < j ? `${i} ${j}` : `${j} ${i}`)) whole = false; } let area = 0; for (let t = 0; t < m.tris.length; t += 3) { const [i, j, k] = [0, 1, 2].map((e) => m.tris[t + e]); area += Math.abs((m.X[2 * j] - m.X[2 * i]) * (m.X[2 * k + 1] - m.X[2 * i + 1]) - (m.X[2 * j + 1] - m.X[2 * i + 1]) * (m.X[2 * k] - m.X[2 * i])) / 2; }
+    ok(whole && near(area * 1e4, 600 - 11, 0.5), 'P28 a dart 1 cm wide in a 2 cm mesh: the mesh follows every edge of the outline, and is the piece less the dart (600 − 11 cm²)', `whole ${whole} area ${area * 1e4}`);
+    const c = D.build(s).cloth; ok(c.n === report.spots - 11 && report.seams.find((q) => q.kind === 'dart').a === 11, 'P29 its legs are sewn, eleven stitches: eleven points fewer', `${report.spots - c.n}`);
+    /* a slit 0.2 wide whose two sides have their points staggered: a plain triangulation joins them across it */
+    const pts = [[0, 0], [10, 0], [10, 8], [5.1, 8], [5.1, 6], [5.1, 4], [5.1, 2], [5, 1], [4.9, 3], [4.9, 5], [4.9, 7], [4.9, 8], [0, 8]], X = Float64Array.from(pts.flat()), fixed = D.secure({ n: 13, X, tris: new Uint32Array(0), h: 2 }, 13), has = new Set(); let a2 = 0;
+    for (let t = 0; t < fixed.tris.length; t += 3) { const [i, j, k] = [0, 1, 2].map((e) => fixed.tris[t + e]); a2 += ((X[2 * j] - X[2 * i]) * (X[2 * k + 1] - X[2 * i + 1]) - (X[2 * j + 1] - X[2 * i + 1]) * (X[2 * k] - X[2 * i])) / 2; for (const [u, v] of [[i, j], [j, k], [k, i]]) has.add(u < v ? `${u} ${v}` : `${v} ${u}`); }
+    ok(fixed.mended > 0 && pts.every((_, i) => has.has(i < (i + 1) % 13 ? `${i} ${(i + 1) % 13}` : `${(i + 1) % 13} ${i}`)) && near(a2, 80 - 1.25, 1e-9), 'P29b a slit with staggered points: edges were missing, were put back, and the mesh is the outline exactly (80 less the slit\'s 1.25)', `mended ${fixed.mended} area ${a2}`); }
+
+  /* what the engine was given for this: matched seams and a body of several meshes */
+  { const mesh = (await load('sim/mesh.js')).meshPiece, { buildCloth } = await load('sim/model.js'), a = mesh({ outline: [[0, 0], [0.2, 0], [0.2, 0.1], [0, 0.1]], h: 0.02 }), b = mesh({ outline: [[0, 0], [0.22, 0], [0.22, 0.1], [0, 0.1]], h: 0.02 }), ids = (m) => m.sides[2].slice().reverse();
+    const pieces = (m2) => [{ mesh: a, material: CALIBRATED[0].material, place: (x, y) => [x, 0, y] }, { mesh: m2, material: CALIBRATED[0].material, place: (x, y) => [x, 0, y - 0.1] }], seam = (matched, m2) => ({ a: { piece: 0, ids: a.sides[0] }, b: { piece: 1, ids: ids(m2).slice(0, a.sides[0].length) }, matched });
+    const eased = b.sides[2].length === 12 ? null : 'unexpected', tied = buildCloth({ pieces: pieces(b), seams: [{ a: { piece: 0, ids: a.sides[0] }, b: { piece: 1, ids: ids(b) } }] }), one = buildCloth({ pieces: pieces(b), seams: [{ a: { piece: 0, ids: a.sides[0].slice(0, 11) }, b: { piece: 1, ids: ids(b).slice(0, 11) }, matched: true }] }), same = buildCloth({ pieces: pieces(a), seams: [seam(false, a)] });
+    ok(!eased && tied.S.length > 0 && one.S.length === 0 && one.n === a.n + b.n - 11 && same.S.length === 0 && same.n === 2 * a.n - 11, 'P30 20 cm sewn to 22: by its own measure the engine ties them with springs; told they are matched stitch for stitch, it makes them one point each, as it always did for equal edges', `${tied.S.length} ${one.S.length} ${one.n}`);
+    const two = joinColliders([buildCollider(cylinderMesh({ radius: 0.05, length: 0.3 }), { cell: 0.01 }), buildCollider(cylinderMesh({ radius: 0.05, length: 0.3, axis: 1 }), { cell: 0.01 })]), out = [0, 0, 0, 0]; two.distance(0.12, 0, 0.07, out); const alone = out[0]; two.distance(0.07, 0.07, 0, out);
+    ok(near(alone, 0.02 - two.skin, 0.003) && near(out[0], 0.02 - 0.008 * Math.LN2 - two.skin, 0.003) && Math.abs(out[1] - out[2]) < 0.05 && out[1] > 0.6 && Math.abs(out[3]) < 0.05, 'P31 two crossed cylinders as one body: away from the other the nearer one answers; in the crease between them the way out is along its middle, and the surface is rounded by a few millimetres', `${alone} ${out.join()}`);
+    const cross = buildCloth({ pieces: [{ mesh: a, material: CALIBRATED[0].material, place: (x, y) => [x, 0.01, y] }, { mesh: a, material: CALIBRATED[0].material, place: (x, y) => [x, y - 0.05 + 0.01, 0.05] }] });
+    ok(crossings(surfaceOf(cross), cross.x0) > 0 && new CpuCloth(cross, { self: true }) && D.draping, 'P32 the judge is awake: two sheets put through each other are counted as crossed'); }
+}

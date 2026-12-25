@@ -1,0 +1,18 @@
+# Demo B: boat-neck knit top with flutter sleeves, from the knit block in demo-b-boat-neck-top.json.
+# Invented, on PLACEHOLDER measurements. Every number is an example, and every taste call below is marked.
+
+# The boat neck: out along the shoulder, and up at the centre (the numbers of the example in docs/draper-ops.md).
+move-point piece=front point=neck_point to=10.5,1.305
+move-point piece=back point=neck_point to=10.5,1.305
+move-point piece=front point=cf_neck to=0,3.8
+move-point piece=back point=cb_neck to=0,2.6
+move-handle piece=front edge=neck i=0 to=5,3.8
+move-handle piece=front edge=neck i=1 to=9.4,2.9
+move-handle piece=back edge=neck i=0 to=5,2.6
+move-handle piece=back edge=neck i=1 to=9.2,2.1
+
+# The flutter sleeve: a short set-in sleeve, no cap ease in a knit, 22 cm long from the crown (10 cm below the underarm), its hem 44 cm round so that it stands away
+# from the arm and falls in folds (a taste call: 36 is quieter, 56 is a frill). The cap is as high as the step makes it, a third of the armhole.
+sleeve piece=sleeve front=front/armhole back=back/armhole length=22 wrist=44 ease=0 name="Flutter sleeve"
+finish edges=sleeve/wrist method="left raw, or a narrow zigzag hem: viscose jersey does not run" id=sleeve_hem
+rename name="Demo B: boat-neck top, flutter sleeves"

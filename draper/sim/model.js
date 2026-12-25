@@ -58,7 +58,7 @@ const share = (m, h, pushed) => (pushed ? 1 : (1 - (m.rub ?? 0)) * (1 + (h / COA
 
 /* pieces  [{ mesh, material, place(x, y) → [X, Y, Z], grain (radians, warp turned from pattern y), held(i, x, y) → bool,
               addMass(i, x, y) → kg, pushed (see share) }]
-   seams   [{ a: { piece, ids }, b: { piece, ids } }]   ids run along each side in the direction they are sewn
+   seams   [{ a: { piece, ids }, b: { piece, ids }, matched }]   ids run along each side in the direction they are sewn
 
    Two numberings: a SPOT is a mesh point of one piece (spot = start[piece] + i); a POINT is what moves, shared by every spot
    stitched together there. point[spot] gives one from the other. Solvers know only points. Drawing uses spots, so that
@@ -128,12 +128,14 @@ function bendMatrix(b, m, s) {
   return M;
 }
 
-/* Joins the two sides by share of length: matching points become one (weld), others are tied to the edge across from them. */
-function sew(pieces, start, { a, b }, out, twin, key, weld) {
+/* Joins the two sides by share of length: matching points become one (weld), others are tied to the edge across from them.
+   `matched`: the two sides were cut into the same number of stitches on purpose (a curve eased into another, draper/drape.js),
+   so point q of one IS point q of the other however the lengths between them compare. */
+function sew(pieces, start, { a, b, matched }, out, twin, key, weld) {
   const run = (s) => { const { mesh } = pieces[s.piece]; let L = 0; const at = [0];
     for (let q = 1; q < s.ids.length; q++) { const i = s.ids[q - 1], j = s.ids[q]; L += Math.hypot(mesh.X[2 * j] - mesh.X[2 * i], mesh.X[2 * j + 1] - mesh.X[2 * i + 1]); at.push(L); }
     return { ids: s.ids.map((i) => i + start[s.piece]), at: at.map((d) => d / L) }; };
-  const A = run(a), B = run(b), same = A.ids.length === B.ids.length && A.at.every((t, q) => Math.abs(t - B.at[q]) < 1e-6);
+  const A = run(a), B = run(b), same = A.ids.length === B.ids.length && (matched || A.at.every((t, q) => Math.abs(t - B.at[q]) < 1e-6));
   if (same) { A.ids.forEach((i, q) => { weld(i, B.ids[q]); if (q) { const ka = key(A.ids[q - 1], i), kb = key(B.ids[q - 1], B.ids[q]); twin.set(ka, kb); twin.set(kb, ka); } }); return; }
   const tie = (P, Q, q) => {
     const t = P.at[q]; let s = 0; while (s < Q.at.length - 2 && Q.at[s + 1] < t) s++;

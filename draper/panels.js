@@ -13,3 +13,4 @@ import toile from './page-toile.js'; EXTRA.push(toile);
 import body from './page-body.js'; EXTRA.push(body);
 import fabric from './page-capture.js'; EXTRA.push(fabric);
 import fromReference from './page-new.js'; EXTRA.push(fromReference);
+import drape from './page-drape.js'; EXTRA.push(drape);

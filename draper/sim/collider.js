@@ -92,3 +92,19 @@ export function slabMesh({ width = 0.6, depth = 0.3, thick = 0.06, slope = 0 }) 
   for (const y of [-thick, 0]) for (const z of [-depth / 2, depth / 2]) for (const x of [-width / 2, width / 2]) positions.push(c * x - s * y, s * x + c * y, z);
   return { positions, indices: [0, 1, 3, 0, 3, 2, 4, 7, 5, 4, 6, 7, 0, 5, 1, 0, 4, 5, 2, 3, 7, 2, 7, 6, 0, 2, 6, 0, 6, 4, 1, 5, 7, 1, 7, 3] };
 }
+
+/* Several closed meshes as one body: a torso and two arms, which overlap where they join. Counting crossings cannot tell
+   inside from outside where two meshes overlap, so each keeps its own field and the nearest surface answers. In the crease
+   between two of them the nearest surface changes from one step to the next and cloth pushed into it would never rest, so
+   within `soft` of each other their distances and directions are blended: the way out of a crease is along its middle.
+   For the JavaScript solver only: the GPU reads one field. */
+export function joinColliders(parts, soft = 0.008) {
+  if (parts.length === 1) return parts[0];
+  const positions = [], indices = [], o = [0, 0, 0, 0], D = new Float64Array(4 * parts.length); for (const p of parts) { const at = positions.length / 3; for (const v of p.positions) positions.push(v); for (const i of p.indices) indices.push(i + at); }
+  return { parts, positions, indices, skin: parts[0].skin, cell: parts[0].cell,
+    distance(x, y, z, out) {
+      let n = 0, best = Infinity; for (const p of parts) if (p.distance(x, y, z, o)) { D.set(o, 4 * n++); if (o[0] < best) best = o[0]; } if (!n) return false;
+      let w = 0, d = 0, a = 0, b = 0, c = 0; for (let k = 0; k < n; k++) { const e = Math.exp((best - D[4 * k]) / soft); w += e; d += e * D[4 * k]; a += e * D[4 * k + 1]; b += e * D[4 * k + 2]; c += e * D[4 * k + 3]; }
+      const l = Math.sqrt(a * a + b * b + c * c) || 1; out[0] = d / w - soft * Math.log(w); out[1] = a / l; out[2] = b / l; out[3] = c / l; return true;
+    } };
+}

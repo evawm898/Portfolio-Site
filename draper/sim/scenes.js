@@ -2,8 +2,9 @@
    Pure: no DOM. Units: metres. */
 import { meshPiece, rectOutline, circleLoop } from './mesh.js';
 import { buildCloth } from './model.js';
-import { buildCollider, cylinderMesh } from './collider.js';
-import { strainOf, tensionOf } from './cpu.js';
+import { buildCollider, cylinderMesh, joinColliders } from './collider.js';
+import { CpuCloth, strainOf, tensionOf } from './cpu.js';
+import { surfaceOf, crossings } from './crossings.js';
 
 const run = (mesh, side, back = false) => { const ids = mesh.sides[side].slice(); return back ? ids.reverse() : ids; };
 
@@ -99,4 +100,35 @@ export function benchScene({ materials, h }) {
   const body = buildCollider(cylinderMesh({ radius: 0.15, length: 1.2, segments: 128 }), { cell: 0.01 }), y0 = 0.15 + body.skin + 0.02, mesh = meshPiece({ outline: rectOutline(0.5, 1), h }), seams = [{ a: { piece: 0, ids: run(mesh, 1) }, b: { piece: 1, ids: run(mesh, 3, true) } }];
   const cloth = buildCloth({ pieces: [{ mesh, material: materials[0], place: (x, y) => [x - 0.5, y0, y - 0.5] }, { mesh, material: materials[1], place: (x, y) => [x, y0, y - 0.5] }], seams });
   return { cloth, body, seams };
+}
+
+/* A garment put together elsewhere (draper/drape.js): pieces meshed and placed round a body, seams by point number.
+   Everything given is plain data, so it can be handed to a worker.
+     pieces  [{ mesh: { n, X, tris, h }, material, grain, at }]   at: [x, y, z] of every mesh point, where it starts
+     seams   [{ a: { piece, ids }, b: { piece, ids }, matched }]
+     body    [{ positions, indices }], closed meshes that may overlap (collider.js, joinColliders)
+   A stitched point starts halfway between the places its two sides gave it, and that can be inside the body. So every point
+   nearer the body than `clear` is first moved straight out to it. */
+export function garmentScene({ pieces, seams, body: meshes, cell = 0.008, clear = 0.003 }) {
+  const body = joinColliders(meshes.map((m) => buildCollider(m, { cell })));
+  const cloth = buildCloth({ seams, pieces: pieces.map(({ mesh, material, grain, at }) => { const where = new Map(); for (let i = 0; i < mesh.n; i++) where.set(`${mesh.X[2 * i]} ${mesh.X[2 * i + 1]}`, i); return { mesh, material, grain, place: (x, y) => { const i = 3 * where.get(`${x} ${y}`); return [at[i], at[i + 1], at[i + 2]]; } }; }) });
+  const x = cloth.x0, out = [0, 0, 0, 0]; let moved = 0;
+  for (let round = 0; round < 4; round++) for (let i = 0; i < cloth.n; i++) { const a = 3 * i; if (!body.distance(x[a], x[a + 1], x[a + 2], out) || out[0] >= clear) continue; const far = clear - out[0] + 1e-4; x[a] += far * out[1]; x[a + 1] += far * out[2]; x[a + 2] += far * out[3]; if (!round) moved++; }
+  return { cloth, body, seams, moved };
+}
+
+/* A garment being draped, a sixtieth of a second at a time, on the JavaScript solver with self-collision. Used by worker.js for
+   the page and by the checks in Node, so both drape the same way.
+     step()    one frame; returns the milliseconds it took       rest     nothing has moved faster than 2 mm/s for 20 frames
+     count()   how often the cloth passes through itself now     most     the worst count so far, the start included */
+export class Draping {
+  constructor(data, { iterations = 20, damping = 5, substeps = 2 } = {}) {
+    Object.assign(this, garmentScene(data)); this.substeps = substeps; this.sim = new CpuCloth(this.cloth, { iterations, damping, collider: this.body, self: true });
+    this.surface = surfaceOf(this.cloth); this.start = this.most = crossings(this.surface, this.cloth.x0); this.now = this.start; this.frames = 0; this.still = 0; this.speed = 0; this.ms = 0;
+  }
+  step() { const from = performance.now(); this.sim.step(1 / 60, this.substeps); const ms = performance.now() - from; this.speed = this.sim.speed(); this.still = this.speed < 2e-3 ? this.still + 1 : 0; this.frames++; this.ms += (ms - this.ms) / Math.min(this.frames, 20); return ms; }
+  count(where = null) { this.now = crossings(this.surface, this.sim.x, where); this.most = Math.max(this.most, this.now); return this.now; }
+  get rest() { return this.still > 20; }
+  get time() { return this.frames / 60; }
+  strain(out) { return strainOf(this.cloth, this.sim.x, out); }
 }
