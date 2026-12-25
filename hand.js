@@ -25,6 +25,7 @@ import { countVertices } from './hand-diag.js';
 import { recordsOf, instancesOf, letterEntry, finishCatalogue, analyse, reportText, verdictText, RANK_MIN_N } from './hand-catalogue.js';
 import { variantPrompt, parseVariantId, formCoverage, formTotal, formLabel, formNumber, letterName, JUDGE_TEXT, VARIANT_LETTERS, isVariantSpecimen } from './hand-variants.js';
 import { CELL_N, SESSION_WORDS, WORD_REPS, WORD_SET, isWord, wordPrompt, coverageOf, vocabulary, proposeWords, coverageState, adviseN, cellText, stateLine, cutLine, adviceLine } from './hand-coverage.js';
+import { classReport } from './hand-context.js';
 import { CUT_VERSION, glyphRecords, isWordSpecimen, wordReps } from './hand-cut.js';
 import { WORD_TIERS } from './hand-words.js';
 import { systemFromStore, variantUnitsOf, pairUnitsOf, chooseLetter, specEntry, mergeSpec, emptySpec, validateSpec, classOf, RANK_WEIGHTS, chooserProgress, showWords, formOf } from './hand-choose.js';
@@ -935,17 +936,18 @@ const mayCapture = (p) => isOpenPrompt(p) || draftHere();
 /* The coverage of her words, recomputed only when the stored words change. */
 let cover = { key: null, cov: null };
 function coverNow(specimens) {
-  const mine = specimens.filter(isWordSpecimen);
-  const key = `${mine.length}/${mine.reduce((m, x) => Math.max(m, x.createdAt || 0), 0)}`;
-  if (cover.key !== key) cover = { key, cov: coverageOf(mine) };
+  // every specimen: the isolated letters make the classes, the words fill them
+  const key = `${specimens.length}/${specimens.reduce((m, x) => Math.max(m, x.createdAt || 0), 0)}`;
+  if (cover.key !== key) cover = { key, cov: coverageOf(specimens) };
   return cover.cov;
 }
 const lettersInWords = (cov) => new Set(cov.glyphs.filter((g) => !g.rec.flagged).map((g) => g.rec.ch));
-const vocabNow = () => vocabulary(WORD_TIERS, { struck: settings.wordsStruck, added: settings.wordsAdded });
-/* The list being written: { words, done, next }, or null when there is none or it is finished. */
+const vocabNow = (cov) => vocabulary(WORD_TIERS, { struck: settings.wordsStruck, added: settings.wordsAdded, classes: cov.classes });
+/* The list being written: { words, done, next }, or null when there is none, it is finished, or it was chosen under
+   other context classes (what was written of it still counts; the rest is chosen again). */
 function sessionState(specimens) {
   const ws = settings.wordSession;
-  if (!ws || !Array.isArray(ws.words) || !ws.words.length) return null;
+  if (!ws || !Array.isArray(ws.words) || !ws.words.length || ws.classes !== coverNow(specimens).classes.key) return null;
   const since = new Set(specimens.filter((sp) => sp.set === WORD_SET && sp.createdAt >= ws.at).map((sp) => sp.text));
   const next = ws.words.find((w) => !since.has(w));
   return next ? { words: ws.words, done: ws.words.filter((w) => since.has(w)), next } : null;
@@ -962,7 +964,7 @@ async function renderCapture() {
   let all = [];
   try { all = await store.listSpecimens(); } catch { /* none */ }
   if (current.view !== 'capture' || run !== captureRun) return;
-  const cov = coverNow(all), vocab = vocabNow(), ss = sessionState(all);
+  const cov = coverNow(all), vocab = vocabNow(cov), ss = sessionState(all);
   const words = ss ? ss.words : proposeWords(vocab, cov).map((x) => x.w);
   const host = $('wordNext');
   const item = (w) => `<li${ss && ss.done.includes(w) ? ' class="hd-word-done"' : ''}><span>${esc(w)}</span>${ss && ss.done.includes(w) ? '<span class="hd-trend">written</span>' : `<button type="button" data-strike="${esc(w)}" aria-label="strike ${esc(w)}: never propose it">strike</button>`}</li>`;
@@ -971,7 +973,7 @@ async function renderCapture() {
       <div class="hd-row"><a class="hd-btn hd-btn--primary" id="wordGo" href="#/capture/${wordPrompt(ss ? ss.next : words[0]).id}">${ss ? `go on — ${esc(ss.next)}` : `start with these ${words.length}`}</a>${ss ? '<button type="button" class="hd-btn" id="wordNew">propose a new list</button>' : ''}</div>`
     : '<p>Every context a word on the list can reach is covered.</p>');
   for (const b of host.querySelectorAll('[data-strike]')) b.addEventListener('click', () => strikeWord(b.dataset.strike));
-  if ($('wordGo') && !ss) $('wordGo').addEventListener('click', () => { settings.wordSession = { at: Date.now(), words }; store.saveSettings(settings); });
+  if ($('wordGo') && !ss) $('wordGo').addEventListener('click', () => { settings.wordSession = { at: Date.now(), words, classes: cov.classes.key }; store.saveSettings(settings); });
   if ($('wordNew')) $('wordNew').addEventListener('click', () => saveWords({ wordSession: null }));
   // her own words, and the struck ones
   const chip = (w, act, label) => `<li><span>${esc(w)}</span><button type="button" data-${act}="${esc(w)}" aria-label="${label} ${esc(w)}">${label}</button></li>`;
@@ -988,6 +990,9 @@ async function renderCapture() {
       <ul class="hd-cap-grid">${set.prompts.map((p) => `<li><a class="hd-btn${count.get(p.id) ? ' hd-cap-done' : ''}" href="#/capture/${p.id}" aria-label="${esc(p.text)}, ${count.get(p.id) || 0} saved">${esc(p.text)}<span>${count.get(p.id) || ''}</span></a></li>`).join('')}</ul></div>`).join('');
   $('capStatus').textContent = `${all.length} specimen${all.length === 1 ? '' : 's'} in this browser, ${all.filter(isWordSpecimen).length} of them words`;
   $('wordCut').textContent = cutLine(cov.cut);
+  const cr = classReport(cov.classes);
+  const classTable = (title, rows) => (rows.length ? `<table><tr><th>${title}</th><th>letters</th><th></th></tr>${rows.map((c) => `<tr><td>${esc(c.text)}</td><td>${esc(c.letters.join(' '))}</td><td>${esc(c.note)}</td></tr>`).join('')}</table>` : '');
+  $('wordClasses').innerHTML = `<p>${esc(cr.head)}</p>${classTable('left at', cr.exits)}${classTable('entered at', cr.entries)}<ul>${cr.notes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
   // the whole plan takes a moment on a phone: after the list is on screen
   $('wordState').textContent = 'counting what is missing…';
   await new Promise((r) => setTimeout(r, 30));
@@ -995,7 +1000,7 @@ async function renderCapture() {
   const st = coverageState(vocab, cov);
   $('wordState').textContent = `${stateLine(st)}.`;
   $('wordMissing').innerHTML = '<table><tr><th>letter</th><th>covered</th><th>still uncovered, commonest first</th></tr>' + st.letters.map((l) =>
-    `<tr data-letter="${esc(l.ch)}"><td>${esc(letterName(l.ch))}</td><td>${l.full} of ${l.total}</td><td>${l.missing.map((c) => `${esc(cellText(c.key))}: ${c.have} of ${st.target}${c.flagged ? ` (${c.flagged} flagged)` : ''}`).join('<br>') || '—'}</td></tr>`).join('') + '</table>';
+    `<tr data-letter="${esc(l.ch)}"><td>${esc(letterName(l.ch))}</td><td>${l.full} of ${l.total}</td><td>${l.missing.map((c) => `${esc(cellText(c.key, cov.classes))}: ${c.have} of ${st.target}${c.flagged ? ` (${c.flagged} flagged)` : ''}`).join('<br>') || '—'}</td></tr>`).join('') + '</table>';
   await new Promise((r) => setTimeout(r, 0));
   if (current.view !== 'capture' || run !== captureRun) return;
   $('wordAdvice').textContent = adviceLine(adviseN(cov));

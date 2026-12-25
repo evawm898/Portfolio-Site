@@ -63,6 +63,7 @@ import { segment, unitsOf, distinguishability } from './hand-score.js';
 import { FIELDS } from './hand-score.js';
 import { isWordSpecimen, glyphRecords, CUT_VERSION } from './hand-cut.js';
 import { parseWordId } from './hand-coverage.js';
+import { rejoinDots } from './hand-context.js';
 import { pressureSupport, sampleRate, PRESSURE, calibrationOf } from './hand-device.js';
 
 export const SPECIMEN_FORMAT = 'em-hand-specimens';
@@ -130,7 +131,7 @@ export function promptDrill(p) {
 export function specimenUnits(sp) {
   const p = findPrompt(sp.promptId) || { text: sp.text, reps: sp.repsAsked };
   const drill = promptDrill(p);
-  return unitsOf(segment(sp.strokes, { xh: sp.surface.xh, baselines: sp.surface.baselines }, drill), drill);
+  return rejoinDots(unitsOf(segment(sp.strokes, { xh: sp.surface.xh, baselines: sp.surface.baselines }, drill), drill), p.text);
 }
 /* The confusable pairs read from the latest specimen of each side, with L7's
    distinguishability: { a, b, state: 'missing' | 'few' | 'distinct' | 'same', r }. */

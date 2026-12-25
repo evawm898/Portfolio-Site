@@ -1,11 +1,12 @@
 /* hand-coverage.js — which letters-in-context are still missing, and which
    words to write next. Pure: no DOM, no storage. Read docs/hand-words-plan.md.
 
-   A CELL is a letter, the class of the letter before it, and the class of the
-   letter after it: 'n|top|end' is an n after o, v, w or b at the end of a word.
-   The classes are read from the WORD, not from what the pen did, so a cell a
-   word is chosen for is a cell it can fill. Whether the pen lifted is on the
-   glyph itself (hand-cut.js).
+   A CELL is a letter, how the letter before it is LEFT, and how the letter
+   after it is ENTERED: 'n|x3|end' is an n after a letter of exit class x3, at
+   the end of a word. The classes are DERIVED from her own isolated letters
+   (hand-context.js), never listed here. Which neighbours a letter has is read
+   from the WORD, not from what the pen did, so a cell a word is chosen for is a
+   cell it can fill. Whether the pen lifted is on the glyph itself (hand-cut.js).
 
    A cell counts only UNFLAGGED glyphs. Words are chosen greedily: at each step
    the word that fills the most of what is missing for the letters it takes to
@@ -13,33 +14,22 @@
 
 import { glyphRecords, glyphUnit, isWordSpecimen, cutSummary, FLAGS } from './hand-cut.js';
 import { shapePoints, shapeDistance } from './hand-score.js';
+import { contextClasses } from './hand-context.js';
 
 export const CELL_N = 8;           // clean instances wanted in a cell (Eva: start at 8)
 export const WORD_REPS = 4;        // a word is written this many times
 export const SESSION_WORDS = 12;
 export const WORD_SET = 'word';
 
-/* The class of a letter by how it is LEFT. The first two lists are Eva's; the
-   last is a placement (docs/hand-words-plan.md). */
-const TOP = 'ovwb', DESCENDER = 'gjyp', NONE = 'fqrstx';
-export function exitClass(ch) {
-  if (TOP.includes(ch)) return 'top';
-  if (DESCENDER.includes(ch)) return 'desc';
-  if (NONE.includes(ch) || ch !== ch.toLowerCase()) return 'none';
-  return 'base';
-}
-/* The two sides of a cell. Both read exitClass today; they are separate so the
-   letter after can be classed by how it is entered, if Eva rules that. */
-export const classBefore = (word, i) => (i === 0 ? 'start' : exitClass(word[i - 1]));
-export const classAfter = (word, i) => (i === word.length - 1 ? 'end' : exitClass(word[i + 1]));
-export const CLASS_TEXT = {
-  start: 'at the start of a word', end: 'at the end of a word',
-  base: 'a baseline exit', top: 'a top exit', desc: 'a descender exit', none: 'no exit (after a lift)',
-};
-export function cellsOf(word) { return [...word].map((ch, i) => `${ch}|${classBefore(word, i)}|${classAfter(word, i)}`); }
-export function cellText(key) {
-  const [, b, a] = key.split('|');
-  return `${b === 'start' ? 'first letter' : `after ${CLASS_TEXT[b]}`}, ${a === 'end' ? 'last letter' : `before ${CLASS_TEXT[a]}`}`;
+/* The two sides of a cell, by the classes `cc` (contextClasses). 'none': that letter was never measured. 'any': no
+   entry was measured at all, so letters after are not told apart. */
+export const classBefore = (word, i, cc) => (i === 0 ? 'start' : cc.exit.of.get(word[i - 1]) || 'none');
+export const classAfter = (word, i, cc) => (i === word.length - 1 ? 'end' : !cc.entry.classes.length ? 'any' : cc.entry.of.get(word[i + 1]) || 'none');
+export function cellsOf(word, cc) { return [...word].map((ch, i) => `${ch}|${classBefore(word, i, cc)}|${classAfter(word, i, cc)}`); }
+export function cellText(key, cc) {
+  const [, b, a] = key.split('|'), name = (side, id) => side.classes.find((c) => c.id === id).text;
+  return `${b === 'start' ? 'first letter' : b === 'none' ? 'after a letter whose exit is not measured' : `after an exit at ${name(cc.exit, b)}`}, ${
+    a === 'end' ? 'last letter' : a === 'any' ? 'before another letter' : a === 'none' ? 'before a letter whose entry is not measured' : `before an entry at ${name(cc.entry, a)}`}`;
 }
 
 /* ----------------------------------------------------------------- prompts */
@@ -51,26 +41,27 @@ export function parseWordId(id) { const m = /^word-(.+)$/.exec(String(id)); retu
 const recCache = new WeakMap();
 const recordsOf = (sp) => { let r = recCache.get(sp); if (!r) { r = glyphRecords(sp); recCache.set(sp, r); } return r; };
 /* Every glyph of every captured word: { rec, sp, cell }. */
-export function glyphsOf(specimens) {
-  return specimens.filter(isWordSpecimen).flatMap((sp) => { const cells = cellsOf(sp.text); return recordsOf(sp).map((rec) => ({ rec, sp, cell: cells[rec.i] })); });
+export function glyphsOf(specimens, cc = contextClasses(specimens)) {
+  return specimens.filter(isWordSpecimen).flatMap((sp) => { const cells = cellsOf(sp.text, cc); return recordsOf(sp).map((rec) => ({ rec, sp, cell: cells[rec.i] })); });
 }
-/* { have: Map cell → clean glyphs, flagged: Map cell → n, cut, words: Set of texts, glyphs } */
-export function coverageOf(specimens) {
-  const glyphs = glyphsOf(specimens), have = new Map(), flagged = new Map();
+/* { classes, have: Map cell → clean glyphs, flagged: Map cell → n, cut, words: Set of texts, glyphs }. `specimens` are ALL
+   of hers: the isolated letters make the classes, the words fill the cells. */
+export function coverageOf(specimens, classes = contextClasses(specimens)) {
+  const glyphs = glyphsOf(specimens, classes), have = new Map(), flagged = new Map();
   for (const g of glyphs) {
     if (g.rec.flagged) flagged.set(g.cell, (flagged.get(g.cell) || 0) + 1);
     else have.set(g.cell, (have.get(g.cell) || 0) + 1);
   }
-  return { have, flagged, glyphs, cut: cutSummary(glyphs.map((g) => g.rec)), words: new Set(specimens.filter(isWordSpecimen).map((sp) => sp.text)) };
+  return { classes, have, flagged, glyphs, cut: cutSummary(glyphs.map((g) => g.rec)), words: new Set(specimens.filter(isWordSpecimen).map((sp) => sp.text)) };
 }
 
 /* -------------------------------------------------------------- vocabulary */
 /* tiers: [her own words, common, less common, rare] as lists. struck and added
-   are hers. → [{ w, tier, cells }], no word twice, nothing struck. */
-export function vocabulary(tiers, { struck = [], added = [] } = {}) {
+   are hers; classes are coverageOf's. → [{ w, tier, cells }], no word twice, nothing struck. */
+export function vocabulary(tiers, { struck = [], added = [], classes = contextClasses() } = {}) {
   const no = new Set(struck), seen = new Set(), out = [];
   [[...tiers[0], ...added], ...tiers.slice(1)].forEach((list, tier) => {
-    for (const w of list) if (isWord(w) && !seen.has(w) && !no.has(w)) { seen.add(w); out.push({ w, tier, cells: cellsOf(w) }); }
+    for (const w of list) if (isWord(w) && !seen.has(w) && !no.has(w)) { seen.add(w); out.push({ w, tier, cells: cellsOf(w, classes) }); }
   });
   return out;
 }
@@ -126,7 +117,7 @@ export function proposeWords(vocab, cov, limit = SESSION_WORDS, target = CELL_N)
     const { took, n } = gainOf(best.v);
     if (hers(best.v)) ownLeft--;
     for (const [c, t] of took) need.set(c, need.get(c) - t);
-    out.push({ w: best.v.w, tier: best.v.tier, adds: n, cells: [...took.keys()] });
+    out.push({ w: best.v.w, tier: best.v.tier, adds: n, cells: [...took.keys()], all: best.v.cells });
     written.add(best.v.w);
     if (limit !== Infinity) bound.delete(best.v);          // once in a list; run to the end, a word may come round again
   }
@@ -141,7 +132,7 @@ function wordsToShare(plan, cells, target, share) {
   for (const p of plan) {
     if (held >= share * all) break;
     n++;
-    for (const k of cellsOf(p.w)) { const c = by.get(k); if (c.have < target && (c.have += WORD_REPS) >= target) held += c.use; }
+    for (const k of p.all) { const c = by.get(k); if (c.have < target && (c.have += WORD_REPS) >= target) held += c.use; }
   }
   return n;
 }
