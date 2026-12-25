@@ -39,7 +39,7 @@ Started Dec 24, 2026. Branch `claude/charming-gates-z2s35v`.
 | G4 | Two tabs: the second is read-only, with a notice | done | `draper/store.js` (Tabs), `e2e/storage.mjs` |
 | M2 | Blocks from measurements (bodice, skirt, sleeve; woven and knit); photo trace within 2 mm (worst corner 1.83 mm) | done | `draper/blocks.js`, `trace.js`, `notes/blocks.md`, `notes/trace.md` |
 | M3 | Fit-correction loop: eleven corrections, each compiled to existing steps on the block | done | `draper/fit.js`, `notes/fit.md` |
-| M4 | Style lines on the body | not started (a helper was briefed and stopped by the usage limit before writing a file) | |
+| M4 | Style lines on the body: a body from measurements or an OBJ / STL scan; a line drawn with the pencil becomes steps; a princess line gives two pieces, both sides 41.39 cm | done | `draper/body.js`, `styleline.js`, `page-body.js`, `notes/body.md` |
 | M5 | Fabric against design: rules; hard errors hold the PDF | done | `draper/rules.js`, `page-review.js`, `e2e/hold.mjs`, `notes/rules.md` |
 | M6 | Layout: Demo A's main cloth takes 86.5 cm of 230 at 140 wide; two overflow cases get a workable suggestion | done | `draper/nest.js`, `notes/nest.md` |
 | M7 | Derived pieces (lining, interfacing, closure) and instructions; printable | done | `draper/derive.js`, `instruct.js`, `print-text.js`, `notes/instruct.md` |
