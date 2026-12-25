@@ -23,8 +23,12 @@
        own at the export (`screens`: every screen measured, by key); NOT each specimen's,
      specimens: [{
        id, promptId, set, text, createdAt (ms epoch), timeOrigin (ms epoch of t = 0),
-       variant: 'A' | 'B' | 'C' — only on a variant capture (set 'variants', /hand#/variants;
-         an additive field, so the schema stays 2),
+       variant: 'A' | 'B' | 'C' and form: 1 | 2 | 3 — only on an isolated form (set
+         'variants'): the stored key and the form's number, the same thing twice
+         (additive fields, so the schema stays 2),
+       glyphs, cutVersion — only on a word: its letters, cut apart, each with its
+         pieces of the strokes below, its entry and exit vectors and whether the
+         cut is flagged (the record is described in hand-cut.js; additive too),
        pressureSupported: true | false | null — did any stroke's pressure vary
          (hand-device.js); pressureInferred: true when the stored session
          predates the flag and it was read from its samples,
@@ -57,6 +61,8 @@
 
 import { segment, unitsOf, distinguishability } from './hand-score.js';
 import { FIELDS } from './hand-score.js';
+import { isWordSpecimen, glyphRecords, CUT_VERSION } from './hand-cut.js';
+import { parseWordId } from './hand-coverage.js';
 import { pressureSupport, sampleRate, PRESSURE, calibrationOf } from './hand-device.js';
 
 export const SPECIMEN_FORMAT = 'em-hand-specimens';
@@ -65,7 +71,13 @@ export const SPECIMEN_SCHEMA = 2;
 export const FIELDS_NO_PRESSURE = FIELDS.filter((f) => f !== 'pressure');
 export const SPECIMEN_REPS = 6;
 
-/* The prompt sets. Data: edit freely. A prompt id is stable (it keys the stored
+/* CAPTURE IS WHOLE WORDS (Eva, Dec 24; docs/hand-words-plan.md): the words are
+   chosen by hand-coverage.js, and their prompts are `word-<text>`. The sets
+   below are what was captured before that. Those marked `open` are not letters
+   (figures, punctuation, her ampersand and signature) and can still be written;
+   the rest are kept as the no-context reference and asked for no more.
+
+   The prompt sets. Data: edit freely. A prompt id is stable (it keys the stored
    specimens), so rename the text, never the id. They mirror the three paper
    specimen sheets (Eva, Dec 4): the isolated letters are the easy half; the
    join contexts, the word endings and capital-into-lowercase are where the font
@@ -84,8 +96,8 @@ const confusables = () => {
 export const SPECIMEN_SETS = [
   { id: 'lower', title: 'Lowercase', prompts: chars('lower', 'abcdefghijklmnopqrstuvwxyz') },
   { id: 'upper', title: 'Capitals', prompts: chars('upper', 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') },
-  { id: 'figures', title: 'Figures', prompts: chars('figures', '0123456789') },
-  { id: 'punct', title: 'Punctuation', prompts: chars('punct', '.,;:!?\'"-()&@/') },
+  { id: 'figures', title: 'Figures', open: true, prompts: chars('figures', '0123456789') },
+  { id: 'punct', title: 'Punctuation', open: true, prompts: chars('punct', '.,;:!?\'"-()&@/') },
   { id: 'words', title: 'Words (joins and spacing)', prompts: [
     'the', 'and', 'minimum', 'hand', 'sphinx', 'quartz', 'judge', 'vow', 'black', 'jumps',
   ].map((w) => ({ id: `words-${w}`, set: 'words', text: w, reps: 4 })) },
@@ -93,17 +105,20 @@ export const SPECIMEN_SETS = [
   { id: 'pairs', title: 'Confusable pairs', prompts: confusables() },
   { id: 'endings', title: 'Word endings', prompts: words('endings', ['time', 'ones', 'many', 'hand', 'most', 'work', 'very', 'going', 'well', 'after', 'under', 'half']) },
   { id: 'caps', title: 'Capital into lowercase', prompts: words('caps', ['Th', 'Wh', 'Ch', 'Sh', 'Ph', 'London', 'Paris', 'Monday', 'January', 'Kyoto', 'Quebec'], SPECIMEN_REPS) },
-  { id: 'marks', title: 'Your ampersand and signature', prompts: [
+  { id: 'marks', title: 'Your ampersand and signature', open: true, prompts: [
     { id: 'marks-amp', set: 'marks', text: '&', reps: 8 },
     { id: 'marks-signature', set: 'marks', text: 'your signature', reps: 8, scoring: 'signature' },
   ] },
 ];
 export function findPrompt(id) {
   for (const s of SPECIMEN_SETS) { const p = s.prompts.find((x) => x.id === id); if (p) return p; }
-  return null;
+  return parseWordId(id);
 }
+/* Can this prompt still be asked for: a word, or a mark that is not a letter. */
+export function isOpenPrompt(p) { return p.set === 'word' || SPECIMEN_SETS.some((s) => s.open && s.id === p.set); }
+/* The next open mark in sheet order (a word's next is its session's, the page's own). */
 export function nextPrompt(id) {
-  const all = SPECIMEN_SETS.flatMap((s) => s.prompts);
+  const all = SPECIMEN_SETS.filter((s) => s.open).flatMap((s) => s.prompts);
   const i = all.findIndex((p) => p.id === id);
   return i >= 0 && i + 1 < all.length ? all[i + 1] : null;
 }
@@ -185,13 +200,13 @@ export function specimenRecord(sp, calibrations = {}) {
       };
     });
   return {
-    id: sp.id, promptId: sp.promptId, set: sp.set, text: sp.text, ...(sp.variant ? { variant: sp.variant } : {}), createdAt: sp.createdAt, timeOrigin: sp.timeOrigin,
+    id: sp.id, promptId: sp.promptId, set: sp.set, text: sp.text, ...(sp.variant ? { variant: sp.variant, form: 'ABC'.indexOf(sp.variant) + 1 } : {}), createdAt: sp.createdAt, timeOrigin: sp.timeOrigin,
     pressureSupported: pressure, ...(inferred ? { pressureInferred: true } : {}),
     sampleRateHz: rate == null ? null : Math.round(rate * 10) / 10,
     fields: keep ? FIELDS : FIELDS_NO_PRESSURE,
     scale: calibrationOf(sp, calibrations), ...(sp.config ? { config: sp.config } : {}),
     device: sp.device, surface: { xh: geom.xh, baselines: geom.baselines, cssWidth: sp.surface.cssWidth, cssHeight: sp.surface.cssHeight, pxPerMm: ppm },
-    strokes, repetitions: reps,
+    strokes, repetitions: reps, ...(isWordSpecimen(sp) ? { cutVersion: CUT_VERSION, glyphs: glyphRecords(sp) } : {}),
   };
 }
 

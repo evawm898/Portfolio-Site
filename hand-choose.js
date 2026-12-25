@@ -2,7 +2,9 @@
    hand spec (B3). Pure: no DOM, no storage. Read docs/hand-target-hand.md first.
 
    Eva picks what each letter SHOULD look like. This module measures each
-   deliberately captured variant against her own system and ranks them; it
+   isolated form ("variant" in the code and in stored records; a NUMBERED form
+   on the page) against her own system, sorts the letters cut out of her words
+   to the form they show (wordsByForm), and ranks the forms; it
    never picks. Every drawing it hands back is her own ink: the reps as stored,
    their median (the catalogue's overlayOf), and that median regularised onto
    the system (scaled about the baseline, sheared to the system slant) — her
@@ -22,10 +24,11 @@
 import { heightsOf, slantOf, READERS, overlayOf, distinguishability, shapePoints, shapeDistance, resampleStep } from './hand-score.js';
 import { recordsOf, instancesOf, median, XH_LETTERS, ASC_LETTERS, DESC_LETTERS, DIAGONAL, evenlySpaced } from './hand-catalogue.js';
 import { specimenUnits } from './hand-capture.js';
-import { byVariant, VARIANT_IDS, VARIANT_LETTERS, variantPromptId } from './hand-variants.js';
+import { byForm, VARIANT_IDS, VARIANT_LETTERS, letterName, formNumber } from './hand-variants.js';
+import { glyphUnit, trimJoins } from './hand-cut.js';
 
 export const SPEC_FORMAT = 'em-hand-target';
-export const SPEC_VERSION = 1;
+export const SPEC_VERSION = 2;       // 2: a form is a number (`form: 1`), not a letter (`variant: 'A'`)
 export const SLOPE_MIN = 6;          // reps needed before scatter's slope against speed is computed
 export const CANDIDATE_CAP = 12;     // natural instances of another letter compared against, at most
 export const PREFILTER_KEEP = 3;     // candidates taken to the full distinguishability test
@@ -254,14 +257,14 @@ export function candidatesFor(ch, sys, variantUnits, pairUnits = new Map()) {
   const out = [];
   for (const [other, m] of variantUnits) {
     if (other === ch || caseOf(other) !== caseOf(ch)) continue;
-    for (const [v, units] of m) if (units.length >= 2) out.push({ label: `${other} (variant ${v})`, ch: other, v, units });
+    for (const [v, units] of m) if (units.length >= 2) out.push({ label: `${letterName(other)}, form ${formNumber(v)}`, ch: other, v, units });
   }
   for (const [other, list] of sys.natural) {
     if (other === ch || caseOf(other) !== caseOf(ch) || other.length !== 1 || !/[A-Za-z]/.test(other)) continue;
     const units = evenlySpaced(list, CANDIDATE_CAP).map((i) => i.unit);
-    if (units.length >= 2) out.push({ label: `${other} (your writing)`, ch: other, v: null, units });
+    if (units.length >= 2) out.push({ label: `${letterName(other)}, as you write it`, ch: other, v: null, units });
   }
-  for (const t of MULTI[ch] || []) { const u = pairUnits.get(t); if (u && u.length >= 2) out.push({ label: `${t} (pairs)`, ch: t, v: null, units: u }); }
+  for (const t of MULTI[ch] || []) { const u = pairUnits.get(t); if (u && u.length >= 2) out.push({ label: `${t} written together`, ch: t, v: null, units: u }); }
   return out;
 }
 /* The nearest other letter: a cheap prefilter (the variant's medoid against
@@ -320,22 +323,27 @@ export function rankVariants(vs) {
 /* -------------------------------------------------------- one letter, whole */
 
 /* Everything the chooser shows for one letter.
-   variantUnits: Map ch → Map v → units (from variantUnitsOf). */
-export function chooseLetter(ch, sys, variantUnits, pairUnits) {
-  const m = variantUnits.get(ch);
-  if (!m || !m.size) return { ch, variants: [], ranking: null };
+   variantUnits: Map ch → Map v → units (from variantUnitsOf). glyphs: the
+   letter's glyphs from her words. A letter she never wrote alone is measured
+   on the letters in her words, and says so (`source: 'words'`). */
+export function chooseLetter(ch, sys, variantUnits, pairUnits, glyphs = []) {
+  const alone = variantUnits.get(ch) || new Map();
+  const words = wordsByForm(glyphs, alone);
+  const inWords = (words.byForm.get('A') || []).map((x) => x.unit);
+  const m = alone.size ? alone : new Map(inWords.length ? [['A', evenlySpaced(inWords, CANDIDATE_CAP * 2)]] : []);
+  if (!m.size) return { ch, variants: [], ranking: null, words };
   const cands = candidatesFor(ch, sys, variantUnits, pairUnits);
   const variants = VARIANT_IDS.filter((v) => m.get(v) && m.get(v).length).map((v) => {
     const units = m.get(v);
     const meas = measureVariant(ch, units, sys);
-    return { v, units, m: meas, dist: nearestLetter(meas, units, cands) };
+    return { v, units, m: meas, dist: nearestLetter(meas, units, cands), source: alone.size ? 'alone' : 'words', words: words.byForm.get(v) || [] };
   });
-  return { ch, variants, ranking: variants.length ? rankVariants(variants) : null };
+  return { ch, variants, ranking: variants.length ? rankVariants(variants) : null, words };
 }
 
-/* The variant specimens' units: Map ch → Map v → units (reps pooled over sessions). */
+/* The isolated forms' units: Map ch → Map v → units (reps pooled over sessions). */
 export function variantUnitsOf(specimens, unitsOf = specimenUnits) {
-  const bv = byVariant(specimens);
+  const bv = byForm(specimens);
   const out = new Map();
   for (const [ch, m] of bv) {
     const mm = new Map();
@@ -354,27 +362,76 @@ export function pairUnitsOf(specimens, unitsOf = specimenUnits) {
   }
   return out;
 }
-/* The system from stored data: natural records only. ONE owner keeps the
-   variants out — hand-catalogue's recordsOf / instancesOf (a second filter here
-   would leave either one untestable: S31 could never see a mutation of it). */
 /* The chooser as a resumable task (docs/hand-navigation.md): picks counted per case, the next undecided letter in
-   sheet order (lowercase a–z, then A–Z) and where one tap takes it — the chooser when it has a variant captured, the
-   variant capture of its first missing form when it has none — and the first undecided letter that CAN be chosen.
-   A letter is decided when this browser holds a pick for it (settings.targetPicks). Home and the chooser print it. */
-export function chooserProgress(specimens, picks = {}) {
-  const bv = byVariant(specimens || []);
+   sheet order (lowercase a–z, then A–Z) and where one tap takes it — the chooser when there is a form or a word to
+   judge it by, capture when there is nothing — and the first undecided letter that CAN be chosen. A letter is decided
+   when this browser holds a pick for it (settings.targetPicks). `inWords`: letters with an unflagged glyph. */
+export function chooserProgress(specimens, picks = {}, inWords = new Set()) {
+  const bf = byForm(specimens || []);
   const p = picks || {};
   const isLower = (ch) => ch === ch.toLowerCase();
   const part = (letters) => ({ decided: letters.filter((ch) => p[ch]).length, total: letters.length });
   const lower = part(VARIANT_LETTERS.filter(isLower)), upper = part(VARIANT_LETTERS.filter((ch) => !isLower(ch)));
   const next = VARIANT_LETTERS.find((ch) => !p[ch]) || null;
-  const has = (ch) => !!(bv.get(ch) && [...bv.get(ch).values()].some((list) => list.length));
-  const nextHasVariants = next ? has(next) : false;
+  const has = (ch) => bf.has(ch) || inWords.has(ch);
+  const nextHasForms = next ? has(next) : false;
   const nextReady = VARIANT_LETTERS.find((ch) => !p[ch] && has(ch)) || null;
-  const nextHref = !next ? null : nextHasVariants ? `#/choose/${encodeURIComponent(next)}` : `#/variants/${variantPromptId(next, 'A')}`;
-  return { lower, upper, decided: lower.decided + upper.decided, total: lower.total + upper.total, next, nextHasVariants, nextHref, nextReady };
+  const nextHref = !next ? null : nextHasForms ? `#/choose/${encodeURIComponent(next)}` : '#/capture';
+  return { lower, upper, decided: lower.decided + upper.decided, total: lower.total + upper.total, next, nextHasForms, nextHref, nextReady };
 }
 
+/* ------------------------------------------------------- letters in context */
+
+export const FORM_REPS = 3;          // isolated reps a glyph is compared with, per form (the most typical ones)
+/* x-heights of join taken off a glyph's cut ends before it is compared: the half join it carries is the
+   neighbour's doing, not the form's, and it is what an isolated letter does not have. Every pair is tried and
+   the best kept, for every form alike. */
+const TRIM_IN = [0, 0.5, 1], TRIM_OUT = [0, 0.45];
+export const SORT_CAP = 150;         // at most this many of a letter's glyphs are sorted, the newest; the rest are counted
+export const FORM_CLEAR = 0.85;      // nearest form ÷ next nearest above this: the glyph shows neither clearly
+export const WORDS_SHOWN = 8;
+/* Which form each letter in her words shows. glyphs: hand-coverage's
+   { rec, sp, cell } of ONE letter. forms: Map v → isolated units.
+   → { byForm: Map v → [{ g, unit, d }], unsorted: [...], flagged: n, older: n }.
+   A flagged cut is never evidence. With one form every glyph is that form's;
+   with several, a glyph about as near to two of them goes to neither, and is
+   said. With no isolated form at all, the words ARE form 1. */
+export function wordsByForm(glyphs, forms) {
+  const out = { byForm: new Map(), unsorted: [], flagged: glyphs.filter((g) => g.rec.flagged).length, older: 0 };
+  const clean = glyphs.filter((g) => !g.rec.flagged).sort((a, b) => b.sp.createdAt - a.sp.createdAt);
+  out.older = Math.max(0, clean.length - SORT_CAP);
+  const typical = (units) => {                         // the reps nearest to the others
+    const p = units.slice(0, 8).map((u) => shapePoints(u, 40));
+    const far = p.map((q, i) => ({ q, d: p.reduce((x, r, j) => (i === j ? x : x + shapeDistance(q, r)), 0) }));
+    return far.sort((x, y) => x.d - y.d).slice(0, FORM_REPS).map((x) => x.q);
+  };
+  const ref = [...forms].filter(([, units]) => units.length).map(([v, units]) => ({ v, pts: forms.size > 1 ? typical(units) : [] }));
+  for (const f of ref.length ? ref : [{ v: 'A' }]) out.byForm.set(f.v, []);
+  for (const g of clean.slice(0, SORT_CAP)) {
+    const unit = glyphUnit(g.sp, g.rec);
+    if (!unit) continue;
+    if (ref.length < 2) { out.byForm.get(ref.length ? ref[0].v : 'A').push({ g, unit, d: null }); continue; }
+    const ins = g.rec.entry.kind === 'baseline' || g.rec.entry.kind === 'top' ? TRIM_IN : [0];
+    const outs = g.rec.exit.kind === 'baseline' || g.rec.exit.kind === 'top' ? TRIM_OUT : [0];
+    const cuts = ins.flatMap((a) => outs.map((b) => trimJoins(unit, a, b))).filter(Boolean).map((u) => shapePoints(u, 40));
+    const ds = ref.map((f) => ({ v: f.v, d: Math.min(...cuts.map((p) => f.pts.reduce((a, q) => a + shapeDistance(p, q), 0) / f.pts.length)) })).sort((a, b) => a.d - b.d);
+    if (ds[0].d > FORM_CLEAR * ds[1].d) out.unsorted.push({ g, unit, d: ds });
+    else out.byForm.get(ds[0].v).push({ g, unit, d: ds });
+  }
+  return out;
+}
+/* Up to n of them to show: a different word each time while there is one, newest first. */
+export function showWords(list, n = WORDS_SHOWN) {
+  const by = new Map();
+  for (const x of [...list].sort((a, b) => b.g.sp.createdAt - a.g.sp.createdAt || a.g.rec.rep - b.g.rec.rep)) { const w = x.g.rec.word; if (!by.has(w)) by.set(w, []); by.get(w).push(x); }
+  const out = [], rows = [...by.values()];
+  for (let k = 0; out.length < n && rows.some((r) => r.length > k); k++) for (const r of rows) if (r[k] && out.length < n) out.push(r[k]);
+  return out;
+}
+
+/* The system from stored data: natural records only. ONE owner keeps the
+   isolated forms out — hand-catalogue's recordsOf / instancesOf (a second filter here
+   would leave either one untestable: S31 could never see a mutation of it). */
 export function systemFromStore({ attempts = [], specimens = [] }) {
   return systemOf(recordsOf({ attempts, specimens }));
 }
@@ -386,7 +443,7 @@ const r3 = (x) => (x == null ? null : Math.round(x * 1000) / 1000);
 export function specEntry(ch, v, meas, date) {
   const reg = meas.reg;
   return {
-    letter: ch, variant: v, date,
+    letter: ch, form: formNumber(v), date,
     params: {
       targetTop: r3(meas.target), targetSlant: reg && reg.sheared ? r3(reg.targetSlant) : null,
       scaleY: reg ? r3(reg.scaleY) : null, shearDeg: reg ? r3(reg.shearDeg) : null, sheared: !!(reg && reg.sheared),
@@ -399,29 +456,32 @@ export function specEntry(ch, v, meas, date) {
 }
 export function emptySpec() {
   return { format: SPEC_FORMAT, version: SPEC_VERSION, revision: 0, updatedAt: null,
-    note: 'The target hand: per letter, the variant Eva picked on /hand#/choose and its parameters regularised onto her system. Units: x-heights, v up from the baseline; slants in degrees from vertical, + leaning right. Nothing reads this file yet.',
+    note: 'The target hand: per letter, the form Eva picked on /hand#/choose and its parameters regularised onto her system. Units: x-heights, v up from the baseline; slants in degrees from vertical, + leaning right. Nothing reads this file yet.',
     system: null, letters: [] };
 }
 const sysRecord = (sys) => (sys ? { slant: r3(sys.slant), capSlant: r3(sys.capSlant), capSlantFallback: !!sys.capSlantFallback, xh: r3(sys.xh), asc: r3(sys.asc), cap: r3(sys.cap), desc: r3(sys.desc), n: sys.n } : null);
+/* A pick's or an entry's form number: version 1 stored `variant: 'A'`. */
+export const formOf = (e) => (Number.isInteger(e.form) ? e.form : formNumber(e.variant));
+const numbered = ({ variant, ...e }) => ({ ...e, form: formOf({ variant, form: e.form }) });
 /* Merge picks (Map/obj letter → entry) into the repo's file: a pick made here
    wins; a replaced entry moves into history; everything else is kept. The
    revision is bumped only when something changed. */
 export function mergeSpec(doc, picks, sys, now) {
   const base = doc && doc.format === SPEC_FORMAT ? doc : emptySpec();
   if (!(base.version <= SPEC_VERSION)) throw new Error(`target hand spec version ${base.version} is newer than this page (${SPEC_VERSION})`);
-  const by = new Map(base.letters.map((e) => [e.letter, e]));
+  const by = new Map(base.letters.map((e) => [e.letter, { ...numbered(e), ...(e.history ? { history: e.history.map(numbered) } : {}) }]));
   let changed = false;
-  for (const e of Object.values(picks || {})) {
-    const cur = by.get(e.letter);
-    if (cur && cur.variant === e.variant && cur.date === e.date) continue;
+  for (const pick of Object.values(picks || {})) {
+    const e = numbered(pick), cur = by.get(e.letter);
+    if (cur && cur.form === e.form && cur.date === e.date) continue;
     const { history: _h, ...curBare } = cur || {};
-    const history = cur ? [...(cur.history || []), { variant: curBare.variant, date: curBare.date, params: curBare.params }] : [];
+    const history = cur ? [...(cur.history || []), { form: curBare.form, date: curBare.date, params: curBare.params }] : [];
     by.set(e.letter, { ...e, history });
     changed = true;
   }
   const order = (a, b) => { const ia = LETTER_ORDER.indexOf(a.letter), ib = LETTER_ORDER.indexOf(b.letter); return ia - ib; };
   return {
-    ...base,
+    ...base, version: SPEC_VERSION,
     revision: base.revision + (changed ? 1 : 0),
     updatedAt: changed ? new Date(now).toISOString() : base.updatedAt,
     system: changed && sys ? sysRecord(sys) : base.system,
@@ -441,7 +501,7 @@ export function validateSpec(doc) {
     if (!LETTER_ORDER.includes(e.letter) || e.letter.length !== 1) bad.push(`letter ${e.letter}`);
     if (seen.has(e.letter)) bad.push(`${e.letter} twice`);
     seen.add(e.letter);
-    if (!VARIANT_IDS.includes(e.variant)) bad.push(`${e.letter}: variant ${e.variant}`);
+    if (!(formOf(e) >= 1 && formOf(e) <= VARIANT_IDS.length)) bad.push(`${e.letter}: form ${e.form ?? e.variant}`);
     if (typeof e.date !== 'string' || Number.isNaN(Date.parse(e.date))) bad.push(`${e.letter}: date`);
     if (!e.params || typeof e.params !== 'object') bad.push(`${e.letter}: params`);
     if (e.median != null && !(Array.isArray(e.median) && e.median.every((st) => Array.isArray(st) && st.every((p) => Array.isArray(p) && p.length === 2)))) bad.push(`${e.letter}: median`);
