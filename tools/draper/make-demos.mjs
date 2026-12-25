@@ -9,6 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import BODICE from '../../draper/examples/bodice.js';
 import * as M from '../../draper/model.js';
+import { lengthenLine } from '../../draper/make.js';
 import * as P from '../../draper/project.js';
 import { bundle, readCard } from '../../draper/sim/card.js';
 
@@ -62,7 +63,8 @@ const knit = {
     { id: 'hem', method: 'twin needle or zigzag', runs: [run('front', 'hem', 'cf_hem'), run('back', 'hem', 'side_hem')] },
   ],
 };
-const block = (id, pattern) => ({ id, name: pattern.name, version: 1, pattern: M.parse(pattern), past: [] });
+const lined = (pattern) => { let p = M.parse(pattern); for (const piece of Object.keys(p.pieces)) if (!(p.pieces[piece].lines || []).length) p = lengthenLine(p, { piece, line: [[-5, 33], [60, 33]] }).pattern; return p; };
+const block = (id, pattern) => ({ id, name: pattern.name, version: 1, pattern: lined(pattern), past: [] });
 
 /* ------------------------------------------------------------ the projects */
 const ref = (id, name, text) => ({ id, name, text });

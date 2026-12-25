@@ -14,13 +14,14 @@
 import * as G from './geom.js';
 import * as M from './model.js';
 import { cutLine, dartCap } from './ops.js';
+import { drillHoles } from './make.js';
 
 const PALM_MS = 600, TAP_PX = 9, TAP_MS = 450;
 export const HOLD_MS = 350, HOLD_PX = 4;                 // a hold: this long, moving no further than this
 const RING_MS = 90;                                      // the ring that shows a hold starts after this, so a tap does not flash
 const FLICK_MS = 220, FLICK_PX = 6;                      // shorter than both is a tap whose pen slid, not a drag
 const TRIPLE_MS = 380, TRIPLE_PX = 16;                   // from one tap to the next
-export const ZOOM = [3, 240];             // px per cm
+export const ZOOM = [1.2, 240];             // px per cm
 
 /* A handle lying on its own end point: there, but not to be seen or caught. Holding the corner pulls it out. */
 export function tucked(pc, e, i) { if (i % 3 === 2) return false; const all = [pc.points[e.from], ...e.curve, pc.points[e.to]]; return G.dist(all[i + 1], all[i % 3 === 0 ? i : i + 2]) < 1e-6; }
@@ -181,7 +182,9 @@ export class View {
     }
     for (const d of pc.darts || []) { const f = M.dartInfo(pc, d); c.strokeStyle = C.dim; c.lineWidth = 1.2; line(f.from, f.apex); line(f.apex, f.to); c.setLineDash([3, 4]); line(f.apex, dartCap(pc, d)); c.setLineDash([]); }
     if (pc.grain) { const [a, b] = pc.grain; c.strokeStyle = C.dim; c.lineWidth = 1.2; line(a, b); for (const [p, q] of [[a, b], [b, a]]) { const u = G.unit(G.sub(p, q)), n = G.perp(u), k = 9 / this.s; line(p, G.add(p, G.add(G.mul(u, -k), G.mul(n, k * 0.4)))); line(p, G.add(p, G.add(G.mul(u, -k), G.mul(n, -k * 0.4)))); } if (G.dist(a, b) * this.s > 90) { const m = P(a[1] < b[1] ? a : b); this.text('grain', [m[0], m[1] - 10], { size: 11, align: 'center', color: C.dim }); } }
-    for (const m of pc.marks || []) { const k = 5 / this.s; c.strokeStyle = C.dim; line(G.add(m.at, [-k, 0]), G.add(m.at, [k, 0])); line(G.add(m.at, [0, -k]), G.add(m.at, [0, k])); }
+    for (const m of (pc.marks || []).filter((k) => k.kind !== 'drill')) { const k = 5 / this.s; c.strokeStyle = C.dim; line(G.add(m.at, [-k, 0]), G.add(m.at, [k, 0])); line(G.add(m.at, [0, -k]), G.add(m.at, [0, k])); }
+    for (const m of drillHoles(pc)) { const q = P(m.at); c.strokeStyle = C.dim; c.lineWidth = 1.2; c.beginPath(); c.arc(q[0], q[1], 4, 0, 7); c.stroke(); c.beginPath(); c.moveTo(q[0] - 7, q[1]); c.lineTo(q[0] + 7, q[1]); c.moveTo(q[0], q[1] - 7); c.lineTo(q[0], q[1] + 7); c.stroke(); if (m.label && this.s > 6) this.text(m.label, [q[0] + 9, q[1] - 6], { size: 11, color: C.dim }); }
+    for (const l of pc.lines || []) { const n = G.mul(G.perp(G.unit(G.sub(l.b, l.a))), 2.2 / this.s); c.strokeStyle = C.dim; c.lineWidth = 1; if (l.kind === 'lengthen') { line(G.add(l.a, n), G.add(l.b, n)); line(G.sub(l.a, n), G.sub(l.b, n)); } else { c.setLineDash([10, 4]); line(l.a, l.b); c.setLineDash([]); } if (this.s > 6) { const m = P(G.lerp(l.a, l.b, 0.5)); this.text(l.kind === 'lengthen' ? 'lengthen / shorten' : 'fold line', [m[0], m[1] - 9], { size: 11, align: 'center', color: C.dim }); } }
     const f = M.foldEdges(pc)[0]; if (f && this.s > 6) { const ch = M.edgeChain(pc, M.edgeOf(pc, f)), m = P(G.chainAt(ch, G.chainLength(ch) * 0.1).point); this.text('fold', [m[0] + 7, m[1]], { size: 11, color: C.dim }); }
     const mid = P(G.polyCentroid(M.outlinePoly(pc, 0.1))); this.text(M.pieceName(this.pat, id), mid, { size: 14, align: 'center', color: on ? C.ink : C['ink-2'] });
     if (this.handles && on) for (const e of pc.edges) if (e.curve) { const all = [pc.points[e.from], ...e.curve, pc.points[e.to]]; c.strokeStyle = C.seafoam; c.lineWidth = 1; for (let i = 0; i + 3 < all.length; i += 3) { line(all[i], all[i + 1]); line(all[i + 3], all[i + 2]); } e.curve.forEach((q, i) => { if (tucked(pc, e, i)) return; const p = P(q); c.beginPath(); if (i % 3 === 2) c.rect(p[0] - 4, p[1] - 4, 8, 8); else c.arc(p[0], p[1], 5, 0, 7); c.fillStyle = C.ground; c.fill(); c.strokeStyle = C.seafoam; c.lineWidth = 1.6; c.stroke(); }); }

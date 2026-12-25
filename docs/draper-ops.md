@@ -74,18 +74,47 @@ Values in brackets can be left out.
 |---|---|---|
 | `split` | `piece from to [through names titles seam sa]`, or `line` for `from to` | Cuts a piece in two and pairs the cut as a seam. |
 | `merge` | `seam [id name]` | Makes one piece of two along their seam. |
-| `pair` | `a b [id ease swap]` | Makes a seam: `a=front/side b=back/side`, or `b=mirror`. `ease` is how much longer b is. `swap=yes` turns b round. |
+| `pair` | `a b [id ease swap]` | Makes a seam: `a=front/side b=back/side`, or `b=mirror`. Edges that follow on are joined with `+`: `a=front/waist_centre+waist_side`. `ease` is how much longer b is. `swap=yes` turns b round. |
 | `unpair` | `seam` | Removes the pairing. The edges stay. |
 | `swap-ends` | `seam` | Turns side b round. |
 | `true-seam` | `seam [match at]` | Makes the sides fit, keeping the length of `a`, `b` or `average`, and smooths across the ends. |
 | `gather` | `seam ratio` | Side b is gathered into side a and is meant to be `ratio` times as long. It does not change the pieces: spread them for it. |
 | `match-point` | `seam at [b name]` | A numbered match point, `at` cm along side a. On b it falls at `b` cm, or at the same share of the way. |
+| `closure` | `seam kind [spacing from to why]` | The seam opens: `hooks`, `snaps`, `lacing`, or `zipper` with `why="…"`. Marks each place, in cm from the seam's top. |
 | `allowance` | `piece width [edge]` | Seam allowance of an edge, or of the whole piece. |
+
+### New pieces
+
+A new piece is laid to the right of the others. Its edges and corners have fixed names, given here, so a later step can pair them.
+
+| Step | Values | Does |
+|---|---|---|
+| `rect` | `piece width height [fold cut fabric name sa grain]` | A rectangle: a peplum, a band, a tie. Edges `top right bottom left`, corners `nw ne se sw`. `fold=left` (or `right top bottom`) puts that edge on the fold, so the piece is half of what is cut. `grain=length`, `cross` or `bias`. |
+| `flounce` | `piece inner depth [sweep fold cut fabric name sa]` | A ring or part of one, from the length of its inner edge and its depth. `sweep=360` is a full circle, `180` a half circle. `fold=yes` drafts half of it on the fold; a full circle has to be. Edges `inner end_b outer end_a`. |
+| `cuff` | `piece length depth blank [overlap cut fabric name sa]` | A cuff or band. `blank=folded`: one piece twice the depth, with its fold line drawn. `blank=face`: the face only, cut again for the inside. It has to be said which. `overlap` adds a lap for snaps or hooks. Edges `top` (sewn on), `overlap_top`, `right bottom left`. |
+| `sleeve` | `piece front back length wrist [ease height cut fabric name sa]` | A set-in sleeve drafted to two armholes: `front=front/armhole back=back/armhole`. The cap is as long as the armholes plus `ease` (2 cm when left out), and the ease is stored on the seam. `height` is the cap height; left out, a third of the armhole. Makes the cap seam and the underarm seam, three match points, and a lengthen/shorten line. Edges `cap_back cap_front underarm_front wrist underarm_back`. |
+| `facing` | `piece edges width [as name fabric cut sa]` | A facing for one edge or several that follow on (`edges=neck`): the strip of the piece within `width` of them. It is paired with the edge it faces. Edges: the faced ones, then `end_b inner end_a`. |
+| `lining` | `piece [as ease shorter]` | The piece again in fabric `lining`, less its facing; hem 2 cm shorter; `ease` is a pleat at the centre. |
+| `interfacing` | `piece [edges width as]` | Interfacing for the whole piece, or a strip `width` wide (2.5) along `edges`. |
+| `traced-piece` | `piece points [curve name grain long sa inset cut fabric]` | A piece from an outline traced in cm (the trace tab writes this). `curve`: points, counted from 0, that start a curved stretch. `inset`: seam allowance the paper includes; the outline moves in by it. Without `grain` it is assumed along `long` (x or y) and flagged. |
+| `blank` | `piece as` | Says what a cuff or band is: `as=face` or `as=folded`. |
+| `copy-piece` | `piece as [name fabric cut]` | The same outline again as a new piece: an overlay, a lining, a sleeve taken from a block. Its seams are not copied. |
+| `delete-piece` | `piece` | Removes a piece, and the seams and finishes it was in. |
+
+### Marks inside a piece
+
+| Step | Values | Does |
+|---|---|---|
+| `lengthen-line` | `piece line [name]` | A lengthen/shorten line across the piece, trimmed to the outline. Every bodice piece has one. |
+| `lengthen` | `piece by [on]` | Makes the piece `by` cm longer at its lengthen/shorten line (negative: shorter). Everything past the line moves; edges that cross it are redrawn between their ends, and a dart that crosses it gets longer. `on` names the line when there are several. |
+| `drill` | `piece at [name]` | A drill hole: a pocket corner, a placement. Dart points get one without being asked, 1.3 cm inside the tip. |
 
 ### The rest
 
 | Step | Values | Does |
 |---|---|---|
+| `ease` | `seam amount` | How much longer side b is meant to be, in cm. |
+| `finish` | `edges method [id]` | Edges that are hemmed, bound, faced or left raw: `edges=front/hem,back/hem method="twin needle"`. They get a step in the sewing order. |
 | `rename` | `name [piece]` | Names a piece, or the pattern. |
 | `replace` | | A whole pattern was pasted. The page writes this one; it cannot be typed. Nothing of the block comes through it. |
 
@@ -93,21 +122,14 @@ Values in brackets can be left out.
 
 The names are proposals. The page refuses them today.
 
-| Step | For | Needed by |
-|---|---|---|
-| `new-piece piece=peplum rect=90x16 cut=1` | A piece drafted from sizes: peplum, cuff, band, facing strip | Demo A |
-| `sleeve piece=sleeve armhole=front/armhole,back/armhole length=60 wrist=22 cap-ease=2` | A sleeve drafted to an armhole | Demo A |
-| `overlay piece=front fabric=overlay` | The same piece cut in a second fabric and basted on | Demo A |
-| `lengthen-line piece=front line=0,34/20,34` | The lengthen/shorten line every bodice piece must have | both |
-| `drill piece=front at=9.2,27` | Drill holes and other marks inside a piece | both |
-| `ease seam=shoulder amount=0.4` | Changing the ease of a seam there is already | both |
-| `smooth piece=front from=point:shoulder_tip to=point:underarm` | One smooth curve over a line of short edges, after a slash | Demo B |
-| `facing piece=front edge=neck width=4` | A facing traced from an edge | |
-| `copy-piece piece=front as=lining` | | |
-| `finish edges=front/hem,back/hem method="twin needle"` | Hems and edges in the sewing order | both |
-| `after seam=hem steps=side` | Fixing the order of two steps | |
-| `delete-piece piece=back_2` | | |
-| `ease-body width=-10%` | Ease on a whole block, across the body only | |
+| Step | For |
+|---|---|
+| `smooth piece=front from=point:shoulder_tip to=point:underarm` | One smooth curve over a line of short edges, after a slash |
+| `after seam=hem steps=side` | Fixing the order of two steps |
+| `ease-body width=-10%` | Ease on a whole block, across the body only |
+| `pleat piece=skirt at=waist@8 depth=3` | A pleat with its fold lines |
+| `collar piece=collar neck=front/neck,back/neck stand=3 fall=5` | A collar drafted to a neckline |
+| `pocket piece=front at=6,30 width=12 depth=14` | A patch pocket and its placement |
 
 ## Example: Demo B
 
@@ -162,4 +184,10 @@ What it gives, and what is left:
 - Both seams walk. The front side seam is 50.8 cm gathered into 37.6 cm, between match points 1 and 2.
 - The neck is 43.4 cm round and has to pass a head of 56 cm: 29 % stretch. The viscose jersey card gives 60 % across, the test jersey 50 %.
 - The sleeve edge has two corners where the flutter was opened. That needs `smooth`.
-- No lengthen/shorten line yet, and the clear elastic is only in the project's notes.
+- The clear elastic is only in the project's notes.
+
+## Example: Demo A
+
+`tools/draper/demos/demo-a-steps.txt` drafts the peplum blouse from the bodice block of `demo-a-peplum-blouse.json`: a sleeve with its cap ease, a folded
+cuff with a lap, two gathered peplum pieces, neck facings and the lace overlay pieces. Every seam walks, every gathered seam has its ratio and a match
+point at each end of the gathers on both pieces. The gate runs it (`tools/draper/verify-mega.mjs`, A).

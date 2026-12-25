@@ -1,0 +1,53 @@
+# /draper, the long build: the checks of tools/draper/checks (Node) and the page
+# runs of tools/draper/e2e (Chromium, at the phone's folded and unfolded sizes,
+# with pen and touch). A new file on purpose: draper-gate.yml is not edited.
+name: draper-mega-gate
+
+on:
+  pull_request:
+    paths:
+      - 'draper.html'
+      - 'draper.css'
+      - 'draper.js'
+      - 'draper/**'
+      - 'tools/draper/**'
+      - 'docs/draper-*.md'
+      - 'tokens.css'
+      - '.github/workflows/draper-mega-gate.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'draper.html'
+      - 'draper.css'
+      - 'draper.js'
+      - 'draper/**'
+      - 'tools/draper/**'
+      - 'docs/draper-*.md'
+      - 'tokens.css'
+      - '.github/workflows/draper-mega-gate.yml'
+  workflow_dispatch: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mega:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Node checks
+        run: node tools/draper/verify-mega.mjs
+      - name: Install render deps
+        run: npm i --no-save playwright@1.62.1
+      - name: Drop Google's Chrome apt source (it is not used, and it broke CI)
+        run: |
+          sudo rm -fv /etc/apt/sources.list.d/google-chrome* || true
+      - name: Install headless Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Page runs
+        run: node tools/draper/e2e-mega.mjs

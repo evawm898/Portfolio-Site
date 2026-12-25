@@ -13,9 +13,12 @@ import DEMOS from './draper/examples/demos.js';
 import { View } from './draper/view.js';
 import * as P from './draper/project.js';
 import * as T from './draper/steps.js';
-import { Store, simCards } from './draper/store.js';
+import { Store, simCards, keeping, Tabs } from './draper/store.js';
+import * as Guard from './draper/guard.js';
 import { projectPanel, forgetPictures, shrink, cardsIn } from './draper/page-project.js';
 import BODICE from './draper/examples/bodice.js';
+import { EXTRA } from './draper/panels.js';
+import { exportBlock, review } from './draper/rules.js';
 
 const NOW = 'draper.current', SAVED = 'draper.saved', PREFS = 'draper.prefs';
 const $ = (id) => document.getElementById(id);
@@ -24,17 +27,17 @@ function h(tag, attrs = {}, ...kids) { const e = document.createElement(tag); fo
 const local = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }, drop(k) { try { localStorage.removeItem(k); } catch { /* nothing to drop */ } } };
 const cm = (x) => `${x.toFixed(1)} cm`, mm = (x) => `${(Math.abs(x) * 10).toFixed(1)} mm`;
 
-const S = { pr: P.newProject(P.newBlock(M.emptyPattern())), pat: M.emptyPattern(), log: [], next: [], images: new Map(), list: [], simCards: [], incoming: null, news: '', sel: {}, tab: 'check', shut: false, op: 'move-dart', form: {}, active: null, openSeam: null, measure: null, waiting: null, prefs: { paper: 'a4', landscape: false, ...local.get(PREFS, {}) }, drag: null, say: '' };
-let view, store;
+const S = { pr: P.newProject(P.newBlock(M.emptyPattern())), pat: M.emptyPattern(), log: [], next: [], images: new Map(), list: [], simCards: [], incoming: null, news: '', sel: {}, tab: 'check', shut: false, op: 'move-dart', form: {}, active: null, openSeam: null, measure: null, waiting: null, prefs: { paper: 'a4', landscape: false, ...local.get(PREFS, {}) }, drag: null, say: '', ro: false, promised: null, later: {} };
+let view, store, tabs;
 
 /* ------------------------------------------------------------ state */
 function show(pat) { S.pat = pat; view.set({ pat, bad: new Set(walkAll(pat).filter((w) => !w.ok).map((w) => w.id)) }); $('title').textContent = S.pr.draft ? `Block: ${S.pr.block.name}` : S.pr.name || 'Untitled'; $('undo').disabled = !S.log.length; $('redo').disabled = !S.next.length; }
 /* The table, worked out from the block and the steps. */
 function rebuild() { const t = P.table(S.pr); S.log = t.log; S.next = []; show(t.pattern); }
 /* One more step: `done` is what the operation gave, if it has been tried already. */
-function act(step, say, done = T.run(S.pat, step)) { undoBar(null); P.line(S.pr).push(step); S.log.push({ step, before: S.pat, ok: true, broken: done.report.broken, notes: done.report.notes }); S.next = []; show(done.pattern); keep(); fixSelection(); panel(); if (say !== null) status(say === undefined ? seamsPass() : say); return done.report; }
-function undo() { const l = S.log.pop(); if (!l) return; undoBar(null); S.next.push(P.line(S.pr).pop()); show(l.before); keep(); fixSelection(); panel(); status(''); }
-function redo() { const step = S.next.pop(), next = S.next; if (!step) return; attempt(() => act(step, '')); S.next = next; $('redo').disabled = !next.length; }
+function act(step, say, done = T.run(S.pat, step)) { if (S.ro) throw new M.DraperError(Guard.READ_ONLY); undoBar(null); P.line(S.pr).push(step); S.log.push({ step, before: S.pat, ok: true, broken: done.report.broken, notes: done.report.notes }); S.next = []; show(done.pattern); keep(); fixSelection(); panel(); if (say !== null) status(say === undefined ? seamsPass() : say); if (say !== null) nudge(); return done.report; }
+function undo() { if (readOnly()) return; const l = S.log.pop(); if (!l) return; undoBar(null); S.next.push(P.line(S.pr).pop()); show(l.before); keep(); fixSelection(); panel(); status(''); }
+function redo() { if (readOnly()) return; const step = S.next.pop(), next = S.next; if (!step) return; attempt(() => act(step, '')); S.next = next; $('redo').disabled = !next.length; }
 /* Run something that may be refused, and say so. */
 function attempt(fn) { try { return fn(); } catch (e) { if (!(e instanceof M.DraperError)) throw e; status(`! ${e.message}`); return null; } }
 
@@ -42,46 +45,69 @@ function attempt(fn) { try { return fn(); } catch (e) { if (!(e instanceof M.Dra
 /* Every change is written at once. While one write is under way the next waits, and only the newest state of a project is written. */
 const waiting = new Map(); let writing = null, trouble = '';
 function keep(pr = S.pr, images = null) {
+  if (S.ro && pr.id === S.pr.id) return Promise.resolve();   // a read-only tab writes nothing of the project it shows
+  if (!P.untouched(pr)) hold();
   const w = waiting.get(pr.id) || { pr, images: new Map() }; w.pr = pr; if (images) for (const [k, v] of images) w.images.set(k, v); waiting.set(pr.id, w);
   writing ||= (async () => { while (waiting.size) { const [id, job] = waiting.entries().next().value; waiting.delete(id); try { await store.put(job.pr, job.images); trouble = ''; } catch (e) { trouble = `! This browser did not keep the last change (${e && e.name === 'QuotaExceededError' ? 'it is out of space' : 'it gave no reason'}). Save a project file now.`; status(trouble); } } writing = null; const k = $('kept'); if (k) k.textContent = page.keptLine(); })();
   return writing;
 }
+/* Ask the browser, once, to keep what is stored: when there is something of the user's to lose. */
+let held = false;
+function hold() { if (held) return; held = true; keeping.ask().then(async (yes) => { S.promised = yes === null ? await keeping.promised() : yes; const k = $('kept'); if (k) k.textContent = page.keptLine(); }); }
+/* Read-only: the same project is open in another tab (draper/store.js, Tabs). S.ro is false, 'held' or 'freed'. */
+function readOnly() { if (S.ro) status(Guard.READ_ONLY); return !!S.ro; }
+function roBar() {
+  let b = $('readOnly'); if (!b) { b = h('div', { class: 'dp-ro', id: 'readOnly', role: 'status' }); $('stage').append(b); } b.hidden = !S.ro; document.documentElement.toggleAttribute('data-read-only', !!S.ro); if (!S.ro) return;
+  b.replaceChildren(...[h('p', {}, S.ro === 'freed' ? Guard.FREED : Guard.READ_ONLY), S.ro === 'freed' && button('take over editing', page.takeOver, { go: true, id: 'takeOver' })].filter(Boolean));
+}
+/* The last project file of a project, and whether it is time for another (draper/guard.js). */
+const stamp = (pr) => { let k = 5381; for (const c of JSON.stringify(pr)) k = ((k * 33) ^ c.charCodeAt(0)) >>> 0; return k.toString(36); };   // only to say whether a file is out of date
+const factsOf = (pr) => Guard.facts(pr, stamp(pr), Date.now()), fileOf = (pr) => (S.prefs.out || {})[pr.id] || null;
+const askNow = () => (S.ro || !store.lasting ? '' : Guard.ask(fileOf(S.pr), factsOf(S.pr), S.later[S.pr.id]));
+/* Said once on the status line when it becomes time; the project panel keeps saying it until a file is saved or it is put off. */
+let nudged = '';
+function nudge() { const why = askNow(), key = why && S.pr.id; if (key && nudged !== key) status(`${$('status').textContent} ${why} Save a project file under project.`.trim()); nudged = key || ''; }
 const relist = async () => { S.list = (await store.all()).sort((a, b) => a.name.localeCompare(b.name)); };
 /* Put a project on the table. */
 async function open(pr, images = new Map(), say = '') {
-  if (writing) await writing; forgetPictures(); Object.assign(S, { pr, images, sel: {}, form: {}, openSeam: null, active: null, incoming: null, news: '' }); undoBar(null); rebuild(); view.set({ sel: S.sel, ghost: null, marks: [], focusSeam: null }); view.fit(); await store.last(pr.id).catch(() => {}); await relist(); panel(); status(say);
+  if (writing) await writing; forgetPictures(); const mine = await tabs.claim(pr.id); Object.assign(S, { pr, images, sel: {}, form: {}, openSeam: null, active: null, incoming: null, news: '', ro: mine ? false : 'held' }); undoBar(null); rebuild(); view.set({ sel: S.sel, ghost: null, marks: [], focusSeam: null }); view.fit(); if (mine) await store.last(pr.id).catch(() => {}); await relist(); roBar(); panel(); status(mine ? say : ''); nudged = ''; if (mine) { if (!P.untouched(pr)) hold(); nudge(); }
 }
-async function makeWay() { const old = S.pr; if (!P.untouched(old)) return; if (writing) await writing; await store.remove(old.id).catch(() => {}); }
+async function makeWay() { const old = S.pr; if (S.ro || !P.untouched(old)) return; if (writing) await writing; await store.remove(old.id).catch(() => {}); }
 /* A new design on a pattern that came from outside: the pattern is its block. An example nobody has touched makes way for it. */
 async function start(pattern, say) { const pr = P.newProject(P.newBlock(pattern)); await makeWay(); await keep(pr); await open(pr, new Map(), say); }
-const stamp = (pr) => { let k = 5381; for (const c of JSON.stringify(pr)) k = ((k * 33) ^ c.charCodeAt(0)) >>> 0; return k.toString(36); };   // only to say whether a file is out of date
 const page = {
   top() { panel(); $('body').scrollTop = 0; },
   typed() { $('title').textContent = S.pr.draft ? `Block: ${S.pr.block.name}` : S.pr.name; }, keep: () => keep(), panel: () => panel(), copy: (t, say) => copy(t, say),
-  keptLine() { if (trouble) return trouble; if (!store.lasting) return '! This browser keeps nothing after the page closes. Save a project file.'; const out = (S.prefs.out || {})[S.pr.id], file = !out ? 'It is in no file yet.' : out === stamp(S.pr) ? 'The last project file is up to date.' : 'It has changed since the last project file.'; return `Kept on this device after every change. ${file} Safari can clear a page that has not been opened for a week, so keep a file.`; },
-  async exportProject() { if (writing) await writing; attempt(() => { const text = P.write(S.pr, S.images); give(text, `${slug(S.pr.name)}${P.SUFFIX}`, 'application/json'); S.prefs.out = { ...S.prefs.out, [S.pr.id]: stamp(S.pr) }; local.set(PREFS, S.prefs); }); panel(); },
+  keptLine() { if (trouble) return trouble; if (!store.lasting) return '! This browser keeps nothing after the page closes. Save a project file.'; return `${S.ro ? 'Kept on this device by the tab that is editing it.' : 'Kept on this device after every change.'} ${Guard.keptWords(S.promised)}\n${page.fileLine(S.pr)}`; },
+  fileLine: (pr) => Guard.exportedLine(fileOf(pr), factsOf(pr.id === S.pr.id ? S.pr : pr)),
+  ask: () => askNow(), later() { S.later[S.pr.id] = factsOf(S.pr); panel(); },
+  get readOnly() { return S.ro; },
+  /* The tab that had the project has gone: read it again from the device, since it may have changed, and edit it here. */
+  async takeOver() { const id = S.pr.id, pr = await store.get(id).catch(() => null), bad = pr ? P.validate(pr) : ['it is no longer on this device']; if (bad.length) { status(`! This project cannot be read: ${bad[0]}`); return; } await open(pr, await store.images(id), `${pr.name}: read again from this device. This tab can change it now.`); },
+  async exportProject() { if (writing) await writing; attempt(() => { const text = P.write(S.pr, S.images); give(text, `${slug(S.pr.name)}${P.SUFFIX}`, 'application/json'); S.prefs.out = { ...S.prefs.out, [S.pr.id]: Guard.record(factsOf(S.pr)) }; local.set(PREFS, S.prefs); delete S.later[S.pr.id]; nudged = ''; }); panel(); },
   async openFiles(files) { await openTexts(await Promise.all(files.map(async (x) => ({ name: x.name, text: await x.text() })))); },
   async take(got) {
+    if (await tabs.busy(got.project.id) || (S.ro && got.project.id === S.pr.id)) { status(`! ${got.project.name} is open in another tab. The file was not read. Close that tab, or open the file there.`); return panel(); }
     const here = await store.get(got.project.id); if (!here) { await makeWay(); await keep(got.project, got.images); return open(got.project, got.images, `${got.project.name}: open. ${seamsPass(P.table(got.project).pattern)}`); }
     let same = false; try { same = P.write(here, await store.images(here.id)) === P.write(got.project, got.images); } catch { /* the one here is not whole */ } if (same) return open(here, got.images, `${here.name}: open. It was already on this device.`);
     S.incoming = got; S.tab = 'project'; return page.top();
   },
   async settle(how) { const got = S.incoming; S.incoming = null; if (!how) return panel(); if (how === 'both') { got.project.id = P.newId(); got.project.name += ' (2)'; } else { waiting.delete(got.project.id); await store.remove(got.project.id); } await keep(got.project, got.images); return open(got.project, got.images, `${got.project.name}: open.`); },
   async openStored(id) { if (writing) await writing; const pr = await store.get(id), bad = P.validate(pr); if (bad.length) { status(`! This project cannot be read: ${bad[0]}`); return; } await open(pr, await store.images(id), `${pr.name}: open.`); },
-  async remove(p) { if (!confirm(`Delete "${p.name}" from this device? A project file you saved is not touched.`)) return; if (writing) await writing; waiting.delete(p.id); await store.remove(p.id); await relist(); if (p.id !== S.pr.id) { panel(); return; } if (S.list.length) await page.openStored(S.list[0].id); else { await start(M.parse(BODICE), ''); } },
+  async remove(p) { if (await tabs.busy(p.id) || (S.ro && p.id === S.pr.id)) { status(`! ${p.name} is open in another tab. Close that tab first.`); return; } if (!confirm(`Delete "${p.name}" from this device? A project file you saved is not touched.`)) return; if (writing) await writing; waiting.delete(p.id); await store.remove(p.id); await relist(); delete (S.prefs.out || {})[p.id]; local.set(PREFS, S.prefs); if (p.id !== S.pr.id) { panel(); return; } if (S.list.length) await page.openStored(S.list[0].id); else { await start(M.parse(BODICE), ''); } },
   async another() { const pr = P.newProject(S.pr.block, `${S.pr.block.name}, design ${S.list.filter((p) => p.block.id === S.pr.block.id).length + 1}`); await keep(pr); await open(pr, new Map(), 'A new design on the same block.'); },
-  async addPictures(files) { const got = new Map(); for (const f of files) { try { const { bytes, ...image } = await shrink(f), id = P.newId('r'); S.pr.references.push({ id, name: f.name.replace(/\.\w+$/, '') || 'Picture', text: '', image }); got.set(id, bytes); S.images.set(id, bytes); } catch { status(`! ${f.name} is not a picture this browser can read.`); } } keep(S.pr, got); panel(); },
-  async dropReference(r) { S.pr.references = S.pr.references.filter((x) => x !== r); S.images.delete(r.id); await keep(); await store.dropImage(S.pr.id, r.id).catch(() => {}); panel(); },
-  doSteps(text) { attempt(() => { const steps = T.parse(text); if (!steps.length) throw new M.DraperError('There is no step in that text.'); let n = 0; try { for (const s of steps) { act(s, null); n++; } status(`${n} step${n > 1 ? 's' : ''} done. ${seamsPass()}`); } catch (e) { if (!(e instanceof M.DraperError)) throw e; status(`! Step ${n + 1} of ${steps.length} was not done: ${e.message}${n ? ` The ${n} before it ${n > 1 ? 'were' : 'was'}.` : ''}`); } }); },
+  async addPictures(files) { if (readOnly()) return; const got = new Map(); for (const f of files) { try { const { bytes, ...image } = await shrink(f), id = P.newId('r'); S.pr.references.push({ id, name: f.name.replace(/\.\w+$/, '') || 'Picture', text: '', image }); got.set(id, bytes); S.images.set(id, bytes); } catch { status(`! ${f.name} is not a picture this browser can read.`); } } keep(S.pr, got); panel(); },
+  async dropReference(r) { if (readOnly()) return; S.pr.references = S.pr.references.filter((x) => x !== r); S.images.delete(r.id); await keep(); await store.dropImage(S.pr.id, r.id).catch(() => {}); panel(); },
+  doSteps(text) { attempt(() => { const steps = T.parse(text); if (!steps.length) throw new M.DraperError('There is no step in that text.'); let n = 0; try { for (const s of steps) { act(s, null); n++; } status(`${n} step${n > 1 ? 's' : ''} done. ${seamsPass()}`); nudge(); } catch (e) { if (!(e instanceof M.DraperError)) throw e; status(`! Step ${n + 1} of ${steps.length} was not done: ${e.message}${n ? ` The ${n} before it ${n > 1 ? 'were' : 'was'}.` : ''}`); } }); },
   /* the block */
-  correctBlock(from) { S.news = ''; P.beginCorrection(S.pr); if (from) S.pr.draft.steps.push({ op: 'replace', pattern: M.clone(from) }); rebuild(); fixSelection(); view.fit(); keep(); panel(); status('This is the block. Correct it, then finish under project.'); },
-  leaveBlock() { P.dropCorrection(S.pr); rebuild(); fixSelection(); view.fit(); keep(); panel(); status('The block is as it was.'); },
+  correctBlock(from) { if (readOnly()) return; S.news = ''; P.beginCorrection(S.pr); if (from) S.pr.draft.steps.push({ op: 'replace', pattern: M.clone(from) }); rebuild(); fixSelection(); view.fit(); keep(); panel(); status('This is the block. Correct it, then finish under project.'); },
+  leaveBlock() { if (readOnly()) return; P.dropCorrection(S.pr); rebuild(); fixSelection(); view.fit(); keep(); panel(); status('The block is as it was.'); },
   async finishBlock() {
-    const was = S.pr.block, mine = attempt(() => P.finishCorrection(S.pr)); if (!mine) return; S.pr.block = was; const say = [`${mine.name} is now version ${mine.version}.`], give1 = (pr) => { const k = P.rebase(pr, mine); say.push(`${pr.name}: ${k.ok ? `made again, ${pr.steps.length} step${pr.steps.length === 1 ? '' : 's'}, nothing broken.` : `made again.\n  ! ${k.lines.join('\n  ! ')}`}`); };
-    give1(S.pr); await keep(); for (const p of await store.all()) if (p.id !== S.pr.id && p.block.id === mine.id && p.block.version < mine.version) { give1(p); await keep(p); }
+    if (readOnly()) return; const was = S.pr.block, mine = attempt(() => P.finishCorrection(S.pr)); if (!mine) return; S.pr.block = was; const say = [`${mine.name} is now version ${mine.version}.`], give1 = (pr) => { const k = P.rebase(pr, mine); say.push(`${pr.name}: ${k.ok ? `made again, ${pr.steps.length} step${pr.steps.length === 1 ? '' : 's'}, nothing broken.` : `made again.\n  ! ${k.lines.join('\n  ! ')}`}`); };
+    give1(S.pr); await keep(); for (const p of await store.all()) if (p.id !== S.pr.id && p.block.id === mine.id && p.block.version < mine.version) { if (await tabs.busy(p.id)) { say.push(`${p.name}: open in another tab, left on version ${p.block.version}. Use version ${mine.version} there.`); continue; } give1(p); await keep(p); }
     rebuild(); fixSelection(); view.fit(); await relist(); S.news = say.join('\n'); page.top(); status(seamsPass());
   },
-  async useBlock(block) { const k = P.rebase(S.pr, block); rebuild(); fixSelection(); await keep(); S.news = k.ok ? 'Made again on the newer block, nothing broken.' : `! ${k.lines.join('\n! ')}`; page.top(); },
+  async useBlock(block) { if (readOnly()) return; const k = P.rebase(S.pr, block); rebuild(); fixSelection(); await keep(); S.news = k.ok ? 'Made again on the newer block, nothing broken.' : `! ${k.lines.join('\n! ')}`; page.top(); },
 };
 function fixSelection() { const pc = S.pat.pieces[S.sel.piece]; if (!pc) S.sel = {}; else { if (S.sel.edge && !pc.edges.some((e) => e.id === S.sel.edge)) delete S.sel.edge; if (S.sel.point && !pc.points[S.sel.point]) delete S.sel.point; } if (S.openSeam && !S.pat.seams.some((s) => s.id === S.openSeam)) S.openSeam = null; view.set({ sel: S.sel, focusSeam: S.openSeam }); }
 function status(t) { $('status').textContent = t || ''; }
@@ -89,7 +115,7 @@ const seamsPass = (pat = S.pat) => { const w = walkAll(pat), bad = w.filter((x) 
 
 /* ------------------------------------------------------------ the hands on the canvas */
 const hooks = {
-  canEdit: () => true,
+  canEdit: () => !S.ro,
   dragStart(d) { S.drag = S.pat; S.pat = view.pat = M.clone(S.pat); S.sel = d.kind === 'point' ? { piece: d.piece, point: d.point } : { piece: d.piece, edge: d.edge }; view.set({ sel: S.sel, ghost: null }); },
   holdReady(d) {
     if (d.kind === 'point' && !pullable(S.pat.pieces[d.piece], d.point).length) { status(`No edge at ${M.label(d.point)} can take a curve.`); return false; }
@@ -203,7 +229,7 @@ function preview() {
 }
 
 /* ------------------------------------------------------------ the panel */
-const TABS = [['check', 'check'], ['change', 'change'], ['order', 'order'], ['print', 'print'], ['project', 'project'], ['file', 'file']];
+const TABS = [['check', 'check'], ['change', 'change'], ['order', 'order'], ['print', 'print'], ['project', 'project'], ['file', 'file'], ...EXTRA.map((x) => [x.id, x.title])];
 function panel() {
   if (S.quiet) return;   // a field that closes because something else was tapped must not take that something away
   $('tabs').replaceChildren(...TABS.map(([id, t]) => h('button', { type: 'button', class: 'dp-tab', role: 'tab', id: `tab-${id}`, 'aria-selected': String(S.tab === id && !S.shut), 'aria-controls': 'body', onclick: () => { if (S.tab === id) S.shut = !S.shut; else { S.tab = id; S.shut = false; S.active = null; } $('app').classList.toggle('dp-app--shut', S.shut); $('body').scrollTop = 0; panel(); } }, t)));
@@ -245,28 +271,33 @@ const PANELS = {
       if (x.kind === 'xy') out.push(h('div', { class: `dp-place${S.active === x.key ? ' dp-place--on' : ''}`, onpointerdown: () => { S.active = x.key; } }, field(`${x.label}: tap inside the piece, or type x, y`, h('input', { type: 'text', inputmode: 'decimal', value: f[x.key].join(', '), id: `f-${x.key}`, onfocus: () => { S.active = x.key; }, onchange: (e) => { const v = e.target.value.split(/[ ,;]+/).map(Number); if (v.length === 2 && v.every(Number.isFinite)) { f[x.key] = v; preview(); } } }))));
       if (x.kind === 'place') out.push(placeField(o, f, pc, x));
     }
-    out.push(h('p', { class: 'dp-say', id: 'trial', role: 'status' }), h('div', { class: 'dp-row dp-row--foot' }, button('apply', () => { if (!trial) return; const { step, pattern, report } = trial; S.active = null; for (const k of o.fields) if (k.kind === 'place' || k.kind === 'xy') delete f[k.key]; act(step, `${o.name}: done. ${seamsPass(pattern)}`, { pattern, report }); if (report.changed.length) { S.sel = { piece: report.changed[0] }; view.set({ sel: S.sel }); } }, { go: true, id: 'apply' })));
+    out.push(h('p', { class: 'dp-say', id: 'trial', role: 'status' }), h('div', { class: 'dp-row dp-row--foot' }, button('apply', () => { if (!trial) return; const { step, pattern, report } = trial; S.active = null; if (readOnly()) return; for (const k of o.fields) if (k.kind === 'place' || k.kind === 'xy') delete f[k.key]; act(step, `${o.name}: done. ${seamsPass(pattern)}`, { pattern, report }); if (report.changed.length) { S.sel = { piece: report.changed[0] }; view.set({ sel: S.sel }); } }, { go: true, id: 'apply' })));
     return out;
   },
   order() { const t = orderText(S.pat); return [h('pre', { class: 'dp-order', id: 'orderText' }, t), h('div', { class: 'dp-row' }, button('copy the steps', () => copy(t, 'The steps are copied.')))]; },
   print() {
     const P = S.prefs, ids = Object.keys(S.pat.pieces), off = (S.form.printOff ||= {}), save = () => { local.set(PREFS, P); panel(); }, on = ids.filter((i) => !off[i]); let L = null, why = '';
     try { L = layout(S.pat, { ...P, pieces: on }); } catch (e) { if (!(e instanceof M.DraperError)) throw e; why = e.message; }
+    const held = exportBlock(S.pat, S.pr);   // hard errors (draper/rules.js) hold the PDF until they are put right
     return [pick('Paper', Object.entries(PAPER).map(([k, v]) => [k, v.name]), P.paper, (x) => { P.paper = x; save(); }, 'paper'), h('label', { class: 'dp-check' }, h('input', { type: 'checkbox', checked: P.landscape, id: 'landscape', onchange: (e) => { P.landscape = e.target.checked; save(); } }), 'Pages sideways'),
       ids.map((i) => h('label', { class: 'dp-check' }, h('input', { type: 'checkbox', checked: !off[i], onchange: (e) => { off[i] = !e.target.checked; panel(); } }), M.pieceName(S.pat, i))),
       h('p', { class: 'dp-say', id: 'pages' }, L ? `${L.pages.length} page${L.pages.length > 1 ? 's' : ''}: ${L.rows} row${L.rows > 1 ? 's' : ''} by ${L.cols} column${L.cols > 1 ? 's' : ''}.\nPrint at 100 %, with "scale to fit" off. The ${SQUARE} cm square on page A1 must measure ${SQUARE} cm.` : `! ${why}`),
-      h('div', { class: 'dp-row' }, button('make the PDF', () => { const { bytes } = tiledPdf(S.pat, { ...P, pieces: on }); give(bytes, `${slug(S.pat.name)}-${P.paper}.pdf`, 'application/pdf'); }, { go: true, id: 'makePdf', off: !L }))];
+      held.blocked && h('p', { class: 'dp-say dp-say--bad', id: 'held' }, held.lines.map((t, k) => (k ? `! ${t}` : t)).join('\n')), held.blocked && h('div', { class: 'dp-row' }, button('see them under review', () => { S.tab = 'review'; panel(); }, { id: 'toReview' })),
+      h('div', { class: 'dp-row' }, button('make the PDF', () => { const { bytes } = tiledPdf(S.pat, { ...P, pieces: on }); give(bytes, `${slug(S.pat.name)}-${P.paper}.pdf`, 'application/pdf'); }, { go: true, id: 'makePdf', off: !L || held.blocked }))].flat();
   },
   project: () => projectPanel({ S, h, button, field, pick, page }),
   file() {
     const paste = h('textarea', { id: 'paste', spellcheck: 'false', autocapitalize: 'off', autocomplete: 'off', placeholder: '{ "format": "draper", … }' });
-    return [field('Name of the pattern', h('input', { type: 'text', value: S.pat.name || '', id: 'name', onchange: (e) => { S.quiet = true; act({ op: 'rename', name: e.target.value.trim() || 'Untitled' }, ''); S.quiet = false; } })), S.say && h('p', { class: 'dp-say', id: 'fileSay' }, S.say),
+    return [field('Name of the pattern', h('input', { type: 'text', value: S.pat.name || '', id: 'name', onchange: (e) => { if (readOnly()) { panel(); return; } S.quiet = true; act({ op: 'rename', name: e.target.value.trim() || 'Untitled' }, ''); S.quiet = false; } })), S.say && h('p', { class: 'dp-say', id: 'fileSay' }, S.say),
       h('h2', {}, 'Open'), h('p', { class: 'dp-note' }, 'A draper pattern or project, a fabric card, or a Seamly2D pattern (.sm2d) together with its measurements (.smis). A pattern starts a new project, and the one that is open is kept.'),
       h('div', { class: 'dp-row' }, h('label', { class: 'dp-file' }, 'open files', h('input', { type: 'file', multiple: true, id: 'open', onchange: async (e) => { const fs = [...e.target.files]; e.target.value = ''; openTexts(await Promise.all(fs.map(async (x) => ({ name: x.name, text: await x.text() })))); } })), button('load the bodice', loadExample, { id: 'example' }), DEMOS.map((d, i) => button(`load demo ${'AB'[i]}`, () => page.take(P.read(JSON.stringify(d))), { id: `demo${'AB'[i]}` }))), h('p', { class: 'dp-note' }, 'The two demos are invented garments on placeholder measurements.'),
       h('h2', {}, 'Save this pattern'), h('div', { class: 'dp-row' }, button('save a file', () => give(M.stringify(S.pat), `${slug(S.pat.name)}.json`, 'application/json'), { id: 'saveFile' }), button('save for Seamly2D', () => { const r = writeSeamly(S.pat); S.say = ['Saved for Seamly2D.', ...r.notes].join('\n'); give(r.text, `${slug(S.pat.name)}.sm2d`, 'application/xml'); panel(); }, { id: 'saveSeamly' }), Object.keys(S.pat.measurements || {}).length > 0 && button('save measurements', () => give(writeMeasurements(S.pat), `${slug(S.pat.name)}.vit`, 'application/xml'))),
       h('h2', {}, 'Edit as text'), h('p', { class: 'dp-note' }, 'Copy the pattern into a chat, have it changed, and paste the answer here.'), h('div', { class: 'dp-row' }, button('copy the pattern', () => copy(M.stringify(S.pat), 'The pattern is copied.'), { id: 'copy' })), field('Pasted pattern', paste), h('div', { class: 'dp-row' }, button('use this text', () => openTexts([{ name: 'the pasted text', text: paste.value }], true), { id: 'usePaste' }))].flat().filter(Boolean);
   },
 };
+/* The panels of draper/panels.js: each is { id, title, panel(ctx) } and gets the page's own tools. */
+const ctx = { S, h, button, field, pick, opt, page, act: (...a) => (readOnly() ? null : act(...a)), attempt, status, panel: () => panel(), give: (...a) => give(...a), copy: (...a) => copy(...a), download: (...a) => download(...a), slug: (...a) => slug(...a), local, cm, mm, view: () => view, store: () => store, open: (...a) => open(...a), keep: (...a) => keep(...a), start: (...a) => start(...a), rebuild: () => rebuild(), review: () => review(S.pat, S.pr), undo: () => undo(), seamsPass: (...a) => seamsPass(...a) };
+for (const x of EXTRA) PANELS[x.id] = () => x.panel(ctx);
 function placeField(o, f, pc, x) {
   const v = f[x.key], es = sewn(pc), box = h('div', { class: `dp-place${S.active === x.key ? ' dp-place--on' : ''}`, 'data-place': x.key }), arm = () => { if (S.active === x.key) return; S.active = x.key; document.querySelectorAll('.dp-place').forEach((n) => n.classList.toggle('dp-place--on', n === box)); };
   box.addEventListener('pointerdown', arm); box.addEventListener('focusin', arm);
@@ -285,7 +316,7 @@ async function openTexts(files, asEdit = false) {
   try {
     for (const f of files) {
       const t = f.text.replace(/^\uFEFF/, '').trim(), fence = /^```\w*\n([\s\S]*?)\n?```$/.exec(t), body = fence ? fence[1] : t;
-      const cards = cardsIn(body); if (cards) { for (const card of cards) S.pr.cards.push({ role: S.pr.cards.length ? 'other' : 'main', card }); keep(); notes.push(`${cards.map((c) => c.name).join(', ')}: added to the project.`); }
+      const cards = cardsIn(body); if (cards && S.ro) throw new M.DraperError(Guard.READ_ONLY); if (cards) { for (const card of cards) S.pr.cards.push({ role: S.pr.cards.length ? 'other' : 'main', card }); keep(); notes.push(`${cards.map((c) => c.name).join(', ')}: added to the project.`); }
       else if (body.startsWith('{') && /"draper-project"/.test(body.slice(0, 400))) got = P.read(body);
       else if (body.startsWith('{')) pat = M.parse(body);
       else if (/<(smis|vit|smms|vst)[\s>]/.test(body)) { S.measure = readMeasurements(body); notes.push(`Read ${Object.keys(S.measure.values).length} measurements from ${f.name}.`, ...S.measure.notes); } else if (/<pattern[\s>]/.test(body)) sm = { text: body, name: f.name.replace(/\.\w+$/, '') };
@@ -299,7 +330,7 @@ async function openTexts(files, asEdit = false) {
     }
   } catch (e) { notes.unshift(`! ${e.message}`); S.say = notes.join('\n'); status(`! ${e.message.split('\n')[0]}`); panel(); return false; }
   S.say = notes.join('\n'); if (got) { await page.take(got); return true; } if (!pat) { panel(); status(notes[0] || ''); return false; }
-  if (asEdit) act({ op: 'replace', pattern: pat }, `${pat.name}: read. ${seamsPass(pat)}`); else await start(pat, `${pat.name}: open. ${seamsPass(pat)}`); return true;
+  if (asEdit && readOnly()) return false; if (asEdit) act({ op: 'replace', pattern: pat }, `${pat.name}: read. ${seamsPass(pat)}`); else await start(pat, `${pat.name}: open. ${seamsPass(pat)}`); return true;
 }
 function loadExample() { return openTexts([{ name: 'bodice.json', text: JSON.stringify(BODICE) }]); }
 /* Hand a file over: the share sheet on a phone or tablet (which also prints), a download elsewhere. */
@@ -316,8 +347,10 @@ view = new View($('cv'), hooks);
 $('undo').addEventListener('click', undo); $('redo').addEventListener('click', redo); $('fit').addEventListener('click', () => view.fit());
 addEventListener('keydown', (e) => { if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'z' || /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) return; e.preventDefault(); if (e.shiftKey) redo(); else undo(); });
 /* What the tests, and nobody else, look through. */
-window.__draper = { get pattern() { return S.pat; }, get project() { return S.pr; }, get view() { return view; }, state: S, walk: () => walkAll(S.pat), open: openTexts, idle: async () => { while (writing) await writing; } };
+window.__draper = { get pattern() { return S.pat; }, get project() { return S.pr; }, get view() { return view; }, state: S, walk: () => walkAll(S.pat), open: openTexts, idle: async () => { while (writing) await writing; }, get readOnly() { return S.ro; } };
 store = await Store.open();
+tabs = new Tabs((id) => { if (id !== S.pr.id || !S.ro) return; S.ro = 'freed'; roBar(); if (S.tab === 'project') panel(); });
+S.promised = await keeping.promised();
 /* Patterns that earlier versions of the page kept: each becomes a project, and leaves its old place only once it is safely there. */
 async function moveIn() {
   const old = [...Object.values(local.get(SAVED, {})), local.get(NOW, null)].filter(Boolean); let last = null; if (!store.lasting) return null;
@@ -329,5 +362,4 @@ async function moveIn() {
   if (!ok) { const list = await store.all().catch(() => []); const other = list.find((p) => p.id !== id && !P.validate(p).length); if (other) await page.openStored(other.id); else await start(M.parse(BODICE), `Basic bodice: open. ${seamsPass(M.parse(BODICE))}`); }
 }
 simCards().then((c) => { S.simCards = c; if (S.tab === 'project') panel(); });
-if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 document.documentElement.dataset.ready = '1';

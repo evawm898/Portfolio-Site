@@ -9,6 +9,9 @@
    format(step) writes it, parse(text) reads it, and the two are inverse for every step except `replace`. */
 import * as M from './model.js';
 import * as O from './ops.js';
+import * as K from './make.js';
+import * as D from './derive.js';
+import * as X from './trace.js';
 
 const fail = (m) => { throw new M.DraperError(m); };
 /* What a place in the list takes. id: a name. loc: a place on an outline. end: a place, or a dart. xy: a point in cm. */
@@ -37,6 +40,23 @@ export const OPS = {
   gather: { run: O.gatherSeam, args: { seam: req('id'), ratio: req('num') } },
   'match-point': { run: O.matchPoint, args: { seam: req('id'), at: req('num'), b: may('num'), name: may('id') } },
   rename: { run: O.rename, args: { piece: may('id'), name: req('id') } },
+  rect: { run: K.rect, args: { piece: req('id'), width: req('num'), height: req('num'), fold: may('left|right|top|bottom'), cut: may('num'), fabric: may('id'), name: may('id'), sa: may('num'), grain: may('length|cross|bias') } },
+  flounce: { run: K.flounce, args: { piece: req('id'), inner: req('num'), depth: req('num'), sweep: may('num'), fold: may('yes'), cut: may('num'), fabric: may('id'), name: may('id'), sa: may('num') } },
+  cuff: { run: K.cuff, args: { piece: req('id'), length: req('num'), depth: req('num'), blank: req('face|folded'), overlap: may('num'), cut: may('num'), fabric: may('id'), name: may('id'), sa: may('num') } },
+  facing: { run: K.facing, args: { piece: req('id'), edges: req('ids'), width: req('num'), as: may('id'), name: may('id'), fabric: may('id'), cut: may('num'), sa: may('num') } },
+  sleeve: { run: K.sleeve, args: { piece: req('id'), front: req('side'), back: req('side'), length: req('num'), wrist: req('num'), ease: may('num'), height: may('num'), cut: may('num'), fabric: may('id'), name: may('id'), sa: may('num') } },
+  'copy-piece': { run: K.copyPiece, args: { piece: req('id'), as: req('id'), name: may('id'), fabric: may('id'), cut: may('num') } },
+  'delete-piece': { run: K.deletePiece, args: { piece: req('id') } },
+  'lengthen-line': { run: K.lengthenLine, args: { piece: req('id'), line: req('xys'), name: may('id') } },
+  lengthen: { run: K.lengthen, args: { piece: req('id'), by: req('num'), on: may('id') } },
+  drill: { run: K.drill, args: { piece: req('id'), at: req('xy'), name: may('id') } },
+  ease: { run: K.easeSeam, args: { seam: req('id'), amount: req('num') } },
+  finish: { run: K.finishEdges, args: { edges: req('sides'), method: req('id'), id: may('id') } },
+  blank: { run: K.setBlank, args: { piece: req('id'), as: req('face|folded') } },
+  lining: { run: D.lining, args: { piece: req('id'), as: may('id'), ease: may('num'), shorter: may('num') } },
+  interfacing: { run: D.interfacing, args: { piece: req('id'), edges: may('ids'), width: may('num'), as: may('id') } },
+  closure: { run: D.closure, args: { seam: req('id'), kind: req('hooks|snaps|lacing|zipper'), spacing: may('num'), from: may('num'), to: may('num'), why: may('id') } },
+  'traced-piece': { run: X.tracedPiece, args: { piece: req('id'), points: req('xys'), curve: may('ids'), name: may('id'), grain: may('xys'), long: may('x|y'), sa: may('num'), inset: may('num'), cut: may('num'), fabric: may('id') } },
   replace: { run: O.replaceAll, args: { pattern: req('pattern') } },
 };
 /* What a new pattern with a different outline would do is the operation's business; what is missing from the step is ours. */
@@ -45,7 +65,7 @@ export function run(pat, step) {
 }
 function check(step, o) {
   for (const k of Object.keys(step)) if (k !== 'op' && !o.args[k]) fail(`"${step.op}" does not take "${k}". It takes ${Object.keys(o.args).join(', ')}.`);
-  if (o.args.line && !step.line && !(step.from && step.to)) fail(`"${step.op}" needs from and to, or line.`);
+  if (o.args.line && o.args.line.may && !step.line && !(step.from && step.to)) fail(`"${step.op}" needs from and to, or line.`);
   for (const [k, v] of Object.entries(o.args)) if (step[k] === undefined && !v.may) fail(`"${step.op}" needs ${k}.`);
 }
 /* Do the steps on a block. A step that cannot be done is left out and reported, and the rest go on.
@@ -59,7 +79,7 @@ export function replay(block, steps) {
 /* ------------------------------------------------------------ the text form */
 const PLAIN = /^[^\s"=@:,/#]+$/, quote = (s) => (PLAIN.test(String(s)) ? String(s) : JSON.stringify(String(s)));
 const place = (v) => (v.dart != null ? `dart:${quote(v.dart)}` : v.point != null ? `point:${quote(v.point)}` : v.xy ? v.xy.join(',') : `${quote(v.edge)}${v.at != null ? `@${v.at}` : ''}`);
-const WRITE = { id: quote, num: String, xy: (v) => (Array.isArray(v) ? v.join(',') : `point:${quote(v)}`), xys: (v) => v.map((q) => q.join(',')).join('/'), ids: (v) => v.map(quote).join(','), loc: place, end: place, side: (v) => `${quote(v.piece)}/${quote(v.edge)}`, 'mirror/side': (v) => (v === 'mirror' ? 'mirror' : WRITE.side(v)), yes: () => 'yes' };
+const WRITE = { id: quote, num: String, xy: (v) => (Array.isArray(v) ? v.join(',') : `point:${quote(v)}`), xys: (v) => v.map((q) => q.join(',')).join('/'), ids: (v) => v.map(quote).join(','), loc: place, end: place, side: (v) => `${quote(v.piece)}/${quote(v.edge)}`, sides: (v) => v.map((q) => `${quote(q.piece)}/${quote(q.edge)}`).join(','), 'mirror/side': (v) => (v === 'mirror' ? 'mirror' : WRITE.side(v)), yes: () => 'yes' };
 export function format(step) {
   if (step.op === 'replace') return `replace pattern=${quote(step.pattern.name || 'Untitled')}`;
   const o = OPS[step.op]; if (!o) return `${step.op} ?`; return [step.op, ...Object.entries(o.args).filter(([k]) => step[k] !== undefined).map(([k, v]) => `${k}=${(WRITE[v.kind] || String)(step[k])}`)].join(' ');
@@ -81,6 +101,7 @@ const READ = {
   xy: (p, k) => (shape(p) === 'n:n' && p[0].name === 'point' ? p[2].name : shape(p) === 'n,n' ? [numOf(p[0], k), numOf(p[2], k)] : fail(`${k} needs x,y in cm.`)),
   xys: (p, k) => { if (!/^n,n(\/n,n)*$/.test(shape(p))) fail(`${k} needs points: x,y/x,y`); const n = p.filter((q) => !q.mark).map((q) => numOf(q, k)); return Array.from({ length: n.length / 2 }, (_, i) => [n[2 * i], n[2 * i + 1]]); },
   ids: (p, k) => (/^n(,n)*$/.test(shape(p)) ? p.filter((q) => !q.mark).map((q) => q.name) : fail(`${k} needs names with commas between.`)), loc: (p, k) => readPlace(p, k, false), end: (p, k) => readPlace(p, k, true),
+  sides: (p, k) => { if (!/^n\/n(,n\/n)*$/.test(shape(p))) fail(`${k} needs piece/edge, with commas between.`); const n = p.filter((q) => !q.mark).map((q) => q.name); return Array.from({ length: n.length / 2 }, (_, i) => ({ piece: n[2 * i], edge: n[2 * i + 1] })); },
   side: (p, k) => (shape(p) === 'n/n' ? { piece: p[0].name, edge: p[2].name } : fail(`${k} needs piece/edge.`)), 'mirror/side': (p, k) => (shape(p) === 'n' && p[0].name === 'mirror' ? 'mirror' : READ.side(p, k)), yes: () => true, pattern: () => fail('A whole pattern cannot be written as a step. Paste it under file.'),
 };
 /* The steps in a text: one to a line. Empty lines, a leading "1." or "-", and anything after # are ignored. */

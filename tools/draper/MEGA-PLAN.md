@@ -1,0 +1,102 @@
+# /draper — the long build: plan, decisions and progress
+
+The checkpoint for the build that turns the pattern core into a usable drafting, fitting and draping tool. A fresh session reads
+`PLAN.md`, `PREP-PLAN.md`, `SIM-PLAN.md`, `docs/draper-conventions.md`, then this file from **STATUS**, and resumes there.
+
+Started Dec 24, 2026. Branch `claude/charming-gates-z2s35v`.
+
+## How to work here (every session, every helper)
+
+- **Privacy is absolute.** Nothing the user enters (measurements, photos, scans, fabric cards, projects) is uploaded, committed or
+  deployed. No network call of any kind from the page: no fetch, XMLHttpRequest, WebSocket, sendBeacon, no remote script, font or image.
+  `tools/draper/privacy.mjs` (gate check V) reads every script the page can reach and fails on a way out, and on `eval` / `new Function`.
+  Every fixture in the repository is invented and says so ("invented", "PLACEHOLDER").
+- **Follow `docs/draper-conventions.md`.** cm for geometry, mm for tolerances; allowances by edge kind; numbered match points; regular
+  sewing machine only; closures pull-on, then hooks / snaps / lacing; plain factual wording, no flavour text.
+- **Reuse.** `draper/model.js` (format), `geom.js`, `ops.js` + `make.js` (operations), `steps.js` (the step vocabulary and its text form),
+  `walk.js` (seam walk), `order.js`, `print.js`, `project.js`, `store.js`, `view.js`; the cloth engine in `draper/sim/`.
+- **A project stores its block and its steps, never the finished pattern.** A change to a pattern is a step (`steps.js`), with a text
+  form in `docs/draper-ops.md`. The gate (`verify-draper.mjs`, N1/N2/T2) fails if code and document disagree.
+- **Pure modules, no DOM,** for anything that can be tested in Node. A module that needs the page is `draper/page-<name>.js` and exports
+  `{ id, title, panel(ctx) }`; it is listed in `draper/panels.js`. `ctx` is the page's tools (see `draper.js`, `const ctx`).
+- **Checks.** Node checks go in `tools/draper/checks/<name>.mjs` (`export default async ({ ok, near, throws, load, REPO, fixture })`), run by
+  `node tools/draper/verify-mega.mjs [--only=<name>]`. Expected values are written down or worked out from the shape in hand, never read
+  from the function under test. Page runs go in `tools/draper/e2e/<name>.mjs`, run by `node tools/draper/e2e-mega.mjs [--only=<name>] [--shots=<dir>]`
+  at the Duo's sizes (382 x 618 and 466 x 678 folded, 626 x 890 and 890 x 626 unfolded) with pen and touch events.
+- **Never report something done that was not seen working.** A milestone is done when its gate was run and a screenshot was looked at.
+- Code style: the existing files' own (dense, commented at the top of each block, plain English identifiers, 2 spaces).
+- The body. The dress-shell skill's rules apply to anything about bodies and measurements: measured values are frozen inputs, authored
+  values are design choices with defaults, solved values are outputs and are reported; every value that did not come from the chosen body
+  stays flagged. The demo body is PLACEHOLDER measurements (`tools/draper/demos/measurements.json`); Eva replaces them on her device.
+
+## STATUS
+
+| # | Item | Status | Where |
+|---|---|---|---|
+| G1 | Piece-making operations: rect, flounce, cuff (face / folded), facing, sleeve, copy-piece, delete-piece, ease, finish | done | `draper/make.js`, `checks/make.mjs` A1–A35 |
+| G2 | Lengthen/shorten lines and drill holes, drawn and printed; `lengthen` | done | `draper/make.js`, `print.js`, `view.js` |
+| G3 | Storage safety: persist(), last exported, export prompt | done | `draper/store.js`, `guard.js`, `checks/storage.mjs`, `notes/storage.md` |
+| G4 | Two tabs: the second is read-only, with a notice | done | `draper/store.js` (Tabs), `e2e/storage.mjs` |
+| M2 | Blocks from measurements (bodice, skirt, sleeve; woven and knit); photo trace within 2 mm (worst corner 1.83 mm) | done | `draper/blocks.js`, `trace.js`, `notes/blocks.md`, `notes/trace.md` |
+| M3 | Fit-correction loop: eleven corrections, each compiled to existing steps on the block | done | `draper/fit.js`, `notes/fit.md` |
+| M4 | Style lines on the body: a body from measurements or an OBJ / STL scan; a line drawn with the pencil becomes steps; a princess line gives two pieces, both sides 41.39 cm | done | `draper/body.js`, `styleline.js`, `page-body.js`, `notes/body.md` |
+| M5 | Fabric against design: rules; hard errors hold the PDF | done | `draper/rules.js`, `page-review.js`, `e2e/hold.mjs`, `notes/rules.md` |
+| M6 | Layout: Demo A's main cloth takes 86.5 cm of 230 at 140 wide; two overflow cases get a workable suggestion | done | `draper/nest.js`, `notes/nest.md` |
+| M7 | Derived pieces (lining, interfacing, closure) and instructions; printable | done | `draper/derive.js`, `instruct.js`, `print-text.js`, `notes/instruct.md` |
+| M8 | Drape: the pattern meshed, sewn and settled on the demo body; each piece its own card; strain map marked approximate; Demo B with flutter sleeves 0 crossings at the 20 mm mesh, live at about 17 ms a frame in the test browser, still solve as the fallback | done at 20 mm; finer meshes start crossed | `draper/drape.js`, `page-drape.js`, `draper/sim/`, `notes/drape.md` |
+| M9 | Claude loop: copy, apply, before/after, accept, reject, undo | done | `draper/claude.js`, `page-claude.js` |
+| M10 | From reference: a fabric card from table tests (taps on a photo or video frame, or typed; each value says how it was got); a checklist with confidence that drafts Demo A (12 pieces, 12 seams) and Demo B with 0 errors | done | `draper/capture.js`, `reference.js`, `page-capture.js`, `page-new.js`, `notes/capture.md`, `notes/reference.md` |
+| M11 | Toiles and fitting method: substitute toile, corrections mapped back, refusals; wearable toile; decision at cut time | done | `draper/toile.js`, `page-toile.js`, `notes/toile.md` |
+| M12 | Output and polish | partly: tiled PDF with test square existed; printable instructions done; folded and unfolded runs in every e2e | |
+
+Gates as of Dec 25: `verify-draper.mjs` 291 passed, `--negative-control` 42 of 42, `--page-control` 16 of 16; `verify-mega.mjs` 571 passed; `e2e-mega.mjs` 354 passed; `verify-sim.mjs` 281.
+
+### Known gaps (found, not fixed)
+
+- `match-point` cannot be placed on a seam whose two sides are on one piece.
+- `project.rebase` can lose a seam that was made and then gathered; `fit.lostSeams` catches it for the open design only.
+- A pinch at the back neck of a back cut on the fold splits the `neck` edge.
+- An extra panel that calls `ctx.act` outside `ctx.attempt` throws in a read-only tab.
+- Photo trace: lens distortion (k1 -0.05) can reach 2.23 mm and is rarely flagged by the grid check.
+- `NEED_PCT` is written in two modules.
+- Seam truing is checked after every step (check tab, review tab); the red flag of the brief is a plum rule (decision 7).
+- Drape: 0 crossings holds at the 20 mm mesh only (15 mm starts with 44 on Demo B, 10 mm with 196); garments run on the JavaScript solver, not WebGPU; lace overlay, lining, facings and cuffs are not draped; the drape tab uses its own copy of the placeholder body, not `draper/body.js`; the phone's own speed is not measured (WAITING ON MEASUREMENT).
+- Body: every front/back depth is assumed (no side view); the block is laid on the body by height and girth; a mouse cannot draw the line (pencil only).
+- From reference: taste choices are in `project.choices` and the notes, not in the step list (there is no `note` step); collars, pockets, pleats, yokes and ruching are not asked; reference pictures are not kept with the project.
+- Fabric capture: a hand pull is written as an assumed load; one picture gives bending length to about 5 to 10 %.
+- Piece names overlap each other and the lengthen/shorten words when many pieces are on the canvas; split pieces are laid over each other until moved.
+- Safari and a real Pencil were never tried: every page run is Chromium at the phone's sizes with pen and touch events.
+- Each helper's `tools/draper/notes/<name>.md` has the detail.
+
+## Decisions for Eva
+
+Each was needed to go on; each can be overturned.
+
+1. **A full-circle flounce is drafted as a half circle on the fold**, because a piece has one outline and a ring has two. Two half circles (`sweep=180 cut=2`) is the other way.
+2. **`lengthen` moves everything past the line and redraws the edges that cross it** (what truing does after a paper pattern is cut and spread), instead of cutting the piece in two.
+   Edge names stay the same, and a dart that crosses the line gets longer. A slanted side seam changes length by a hair less than the amount; the seam walk says so when it passes 3 mm.
+3. **Drill holes at dart points are 1.3 cm inside the tip**, drawn without being asked. The number is ordinary practice, not measured.
+4. **The bodice example and both demo blocks now carry lengthen/shorten lines at y = 33 cm** (between bust and waist). Their place is an example.
+5. **A sleeve's cap height is a third of the armhole length when none is given**, and its cap ease is 2 cm when none is given. Both are stored and shown; both are taste.
+6. **Demo A as drafted** (`tools/draper/demos/demo-a-steps.txt`): cap ease 2.5 cm, wrist 40 cm gathered 1.82 to 1 into a 22 cm folded cuff with a 2 cm lap, rectangular peplum pieces gathered 1.8 to 1,
+   neck facings 4 cm, centre-back opening with hooks. Every one of those numbers is a placeholder for a taste call.
+
+7. **Errors are not drawn in red.** `DESIGN.md` rule 2 forbids red on this site and the palette gate fails every PR that adds it. A hard error is ink text behind a 3 px plum rule, with "!" before each, and it holds the PDF.
+8. **Which body:** the PLACEHOLDER demo body (`tools/draper/demos/measurements.json`), flagged as such everywhere. Yours go in on your device.
+9. **Blocks** (`notes/blocks.md`): woven ease 8 / 4 / 4 cm bust / waist / hip; sleeve cap ease 2, wrist ease 8, upper arm 5 (knit 0 / 2 / 0); skirt 60 cm when not measured; the woven skirt back has a centre-back seam with the opening; darts under 1 cm a quarter are not drafted.
+10. **Fit** (`notes/fit.md`): a back-neck pinch on a seamed back leans the seam in; on the fold it becomes a 7 cm neck dart. An amount is the whole pinch. Limits: 4 cm neck / shoulder / armhole, 5 swayback, 8 seams, 20 length.
+11. **Rules** (`notes/rules.md`): a card is a stretch cloth from 10 % across; use at most half the card's stretch and no more than -10 %; a corner over 25 degrees holds printing; serger wording, zipper and a missing lengthen line are warnings.
+12. **Layout** (`notes/nest.md`): lace and chiffon taken as 140 cm wide with no direction; with nap nothing is cut crosswise; "buy more" rounds up to 10 cm; "gather less" tries 1.5 to 1.
+13. **Instructions** (`notes/instruct.md`): lace is basted to the base first and each dart sewn once through both; Demo A's cuff opens 7 cm at the underarm seam; 17 hooks at 2.5 cm down the centre back; clear elastic in every gathered knit seam.
+14. **Storage** (`notes/storage.md`): asks for a file at 10 steps, at a block correction, or when the file is over 3 days old; "not now" holds for 5 steps; the second tab never takes over by itself.
+15. **Trace** (`notes/trace.md`): the photo is not stored with the project; a piece with no grainline gets one along the rectangle's long side, flagged assumed.
+16. **Toiles** (`notes/toile.md`): the stand-in toile uses the same share of each cloth's stretch; a stand-in is refused when across stretch is over 25 % apart, weight over 1.5 times apart, or one is woven and the other knit; a wearable toile has 2.5 cm on side, shoulder, centre back and underarm seams; an amount mapped back is rounded to 0.01 cm.
+17. **Body** (`notes/body.md`), **drape** (`notes/drape.md`), **fabric capture** and **from reference** (`notes/capture.md`, `notes/reference.md`): each lists its defaults (depth shares, 20 degree shoulder slope, arms at 40 degrees, 20 mm mesh, tap error of 3 px, hooks proposed for every non-stretch cloth, no default for any taste call).
+
+## Log
+
+- **Dec 24** G1, G2: `draper/make.js`, twelve new steps, `docs/draper-ops.md`, Demo A's steps; the bodice example and the demos regenerated with lengthen/shorten lines.
+- **Dec 24** M9 (Claude loop), M2 blocks.
+- **Dec 25** G3, G4, M2 trace, M3, M5, M6, M7 integrated; new steps `blank`, `lining`, `interfacing`, `closure`, `traced-piece`; Demo A's steps set the closure and the peplum side match point; hard errors hold the PDF (`e2e/hold.mjs`).
+- **Dec 25** M11 toiles. The helpers for M4 (body, style lines), M8 (drape) and M10 (fabric capture, wizard) stopped on the usage limit part-way; their files so far are untracked in the working tree (`draper/body*.js`, `styleline.js`, `page-body.js`, `drape.js`, `capture.js`, `page-capture.js`, `reference.js`, changes in `draper/sim/`).
+- **Dec 25** M4, M8, M10 integrated. Left for a later session: M12 polish (label overlap, laying split pieces apart), a `note` step, the drape at finer meshes, wiring `body.js` into the drape, Safari and Pencil on the phone.

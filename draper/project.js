@@ -25,6 +25,14 @@ export const line = (pr) => (pr.draft ? pr.draft.steps : pr.steps);
 export const table = (pr) => replay(pr.block.pattern, line(pr));
 export const untouched = (pr) => !pr.steps.length && !pr.draft && !pr.references.length && !pr.cards.length && !pr.notes && pr.block.version === 1;
 
+/* The fabric card a piece is cut from: the card whose role is the piece's `fabric`, else the main one. null when the project has neither. */
+export const cardFor = (pr, piece) => { const c = (pr.cards || []).find((k) => k.role === (piece.fabric || 'main')) || (pr.cards || []).find((k) => k.role === 'main'); return c ? c.card : null; };
+/* Things a project keeps beside its block, steps, cards and references. Each belongs to one module, and none is needed to read the file:
+     stock     { [role]: { width_cm, length_cm, nap, … } }   the cloth on hand            draper/nest.js
+     choices   [{ id, question, choice, options, at }]        design reads and taste calls  draper/rules.js
+     fittings  [{ id, date, … corrections }]                  what a muslin showed          draper/fit.js
+     exported  { at, stamp }                                  the last file saved           draper/store.js */
+
 /* ------------------------------------------------------------ correcting the block */
 export const beginCorrection = (pr) => { pr.draft = { steps: [] }; };
 export const dropCorrection = (pr) => { delete pr.draft; };

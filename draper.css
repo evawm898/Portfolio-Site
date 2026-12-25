@@ -84,3 +84,22 @@ img { max-width: 100%; height: auto; display: block; }
 .dp-seam small { grid-column: 1 / -1; color: var(--color-dim); font-size: 12px; }
 .dp-seam[aria-expanded="true"] { background: var(--color-raised); }
 .dp-order { margin: 0 0 12px; font-family: var(--type-mono); font-size: 13px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+
+/* keeping a project: the read-only notice over the drawing, what the browser promised, the last project file */
+.dp-ro { position: absolute; z-index: 2; left: 8px; right: 8px; top: 8px; max-width: 460px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 10px; font-size: 12px; line-height: 1.4; background: var(--color-raised); border: 1px solid var(--color-petrol); }
+.dp-ro p { flex: 1 1 200px; margin: 0; }
+.dp-kept { white-space: pre-line; }
+.dp-say > .dp-row { margin: 8px 0 0; }
+.dp-file:has(input:disabled) { color: var(--color-faint); border-color: var(--color-line); cursor: default; }
+.dp-body input:disabled, .dp-body textarea:disabled, .dp-body select:disabled { color: var(--color-dim); }
+/* the review tab (draper/page-review.js) */
+.dp-say--bad { border-color: var(--color-plum, var(--color-line-strong)); border-left-width: 3px; }
+.dp-revs { list-style: none; margin: 0; padding: 0; }
+.dp-rev { margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--color-line); border-left: 3px solid var(--color-line-strong); }
+.dp-rev--bad { border-left-color: var(--color-plum, var(--color-ink)); }
+.dp-rev--ask { border-left-color: var(--color-petrol); }
+.dp-rev-text { display: block; width: 100%; min-height: 40px; padding: 0; font: inherit; text-align: left; color: var(--color-ink); background: none; border: 0; cursor: pointer; overflow-wrap: anywhere; touch-action: manipulation; }
+.dp-rev--bad > .dp-rev-text::before { content: '! '; }
+.dp-rev-opt { margin: 8px 0 0; }
+.dp-rev-opt .dp-note { margin: 3px 0 0; }
+.dp-rev .dp-btn { height: auto; padding: 6px 12px; text-align: left; white-space: normal; }
