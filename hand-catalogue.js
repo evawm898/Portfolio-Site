@@ -27,7 +27,7 @@
    guessed); a rhythm row's every letter is one. Kept out of the natural
    catalogue: the signature (a mark, not letters) and the L6 bake-off drills
    (prescribed constructions, not her own hand — they have their own section),
-   and the variant captures (/hand#/variants: forms written on request, which
+   and the isolated forms (hand-variants.js: written on request, which
    say nothing about how often she writes them — the chooser reads those).
    Capture specimens ARE included (they are where the capitals are), tagged by
    source, and source is one of the context predictors. */
@@ -145,7 +145,7 @@ export function recordsOf({ attempts = [], specimens = [], calibrations = {} } =
     const p = { text: sp.text, reps: sp.reps || 6, ...(sp.scoring ? { scoring: sp.scoring } : {}) };
     if (/^sig/.test(String(sp.promptId))) p.scoring = 'signature';
     out.push({ id: sp.id, source: 'capture', key: `capture/${sp.promptId}`, at: sp.createdAt, strokes: sp.strokes, surface: sp.surface, drill: promptDrill(p), specimen: sp, bakeoff: null,
-      // a variant written on request (/hand#/variants) is not evidence of how she writes: kept apart, like the bake-off
+      // an isolated form written on request is not evidence of how she writes: kept apart, like the bake-off
       variant: isVariantSpecimen(sp) });
   }
   out.sort((a, b) => a.at - b.at);
@@ -933,7 +933,7 @@ export function reportText(rep, { generatedAt = null } = {}) {
   const c = rep.catalogue, L = [];
   L.push(`# /hand catalogue — scoring v${c.version}${generatedAt ? `, ${generatedAt}` : ''}`, '');
   L.push(`${c.records} records (${c.calibratedRecords} on a screen measured for itself) over ${c.days} day${c.days === 1 ? '' : 's'} and ${c.sittings} sitting${c.sittings === 1 ? '' : 's'}; ` +
-    `${c.instances} letters read; ${c.joined} joined word${c.joined === 1 ? '' : 's'} not split; ${c.bakeoffInstances} L6 bake-off letters kept apart;${c.variantInstances ? ` ${c.variantInstances} letters written as requested variants (/hand#/variants) kept apart;` : ''} ${c.signature} signature record${c.signature === 1 ? '' : 's'} left out; ${c.unreadable} unreadable.`, '');
+    `${c.instances} letters read; ${c.joined} joined word${c.joined === 1 ? '' : 's'} not split; ${c.bakeoffInstances} L6 bake-off letters kept apart;${c.variantInstances ? ` ${c.variantInstances} isolated letters written as a form on request kept apart;` : ''} ${c.signature} signature record${c.signature === 1 ? '' : 's'} left out; ${c.unreadable} unreadable.`, '');
   if (c.scales && scaleText(c.scales)) L.push(scaleText(c.scales), '');
   L.push('## Letters, best to worst (shape scatter, ranked at ' + RANK_MIN_N + '+ measured)', '');
   L.push('| rank | letter | n (measured) | days | scatter | form verdict | build | vs overall | ready? |', '|---|---|---|---|---|---|---|---|---|');

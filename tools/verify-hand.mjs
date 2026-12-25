@@ -110,12 +110,20 @@
          evidence behind spacing's target (15, one day) are restated here, and
          spacing is in the headline only if the evidence meets the bar; the
          progress page says "not yet calibrated (n=15)" where it charted zeros
-     S30 variant capture (hand-variants.js): the queue resumes in sheet order,
-         lowercase before capitals, A then B then C, and a declaration ends a
-         letter; ids round-trip; the coverage bars at their edges; the whole
-         specimen set read thinnest first with the variants aside; the catalogue
-         keeps variant captures out of the natural writing; the export carries
-         the variant
+     S30 names and the isolated reference (hand-variants.js): "lowercase a — form
+         1 of 2", never a letter for a form; how many forms; the bars at their
+         edges; the plain isolated line as form 1; no isolated letter is an open
+         prompt; the catalogue keeps the isolated forms out of the natural writing
+     S36 cutting words into letters (hand-cut.js), judged against where the FIXTURE
+         drew each join: clean, noisy, partly joined and unjoined writing; one
+         structural point (her baseline, or across the top out of o v w b r); the
+         pieces reassemble; both halves of a join carry one point and vector; ink
+         that is not its word is flagged; the export carries the glyphs
+     S37 the words to write next (hand-coverage.js): the context classes, only
+         clean cuts of whole words counted, the set cover on a small vocabulary,
+         her own words, strikes, what is uncovered, what her variance says of n
+     S38 letters in context (hand-choose.js): sorted to the form they show with the
+         joins discounted, given to neither when it is close, flagged ones never shown
      S31 the chooser (hand-choose.js) on written-down variants: a variant 8°
          off its twin reads 8° off, one at 0.8 of the height reads 0.8, a
          variant written as another letter is named as colliding with it, the
@@ -174,14 +182,15 @@
          unstamped attempt with a higher score is not this version's best, is
          named "not compared", the trend does not mix it in, and its review says
          it was rescored
-     P14 capture mode: a specimen prompt, raw ink (vertices === samples), save
+     P14 capture mode: the page proposes whole words to strike from, asks for no isolated
+         letter and says what is uncovered; a word prompt, raw ink (vertices === samples), save
          stores the strokes as written and scores nothing, the next prompt opens,
          the export downloads with the schema and one path vertex per sample
      P15 a full L4 drill (x): vertices === samples, the diagonals note, the
          split slant reading in force, L3's last drill leads to L4
      P16 a full L5 drill (j): vertices === samples (dots included), baseline
          n/a with its reason on the page, the descender note, L4 leads to L5
-     P26 the capture overview lists the sheets' sets and reads the confusable
+     P26 the reference (/hand#/variants) lists the earlier sets and reads the confusable
          pairs from the stored specimens (rn/m distinct, cl/d asks for both)
      P25 offline: with every request off this origin refused, the page loads,
          both typefaces load from the repository (Fraunces 500, IBM Plex
@@ -257,13 +266,12 @@
          its n, its form verdict and its readiness; the copied report is the
          Node tool's report on the same data, word for word; nothing scrolls
          sideways at 390 px; no page errors
-     P33 the target hand (docs/hand-target-hand.md): /hand#/variants offers
-         the first letter's variant A, the capture asks for it by name, the saved
-         specimen carries its variant, "only one form" moves the queue on; the
-         chooser shows a letter's variants side by side with her ink and the
-         regularised median drawn, nothing picked until she picks, a pick lands
-         in settings and in the downloaded spec; the coverage report is there;
-         nothing scrolls sideways at 390 px
+     P33 the target hand (docs/hand-target-hand.md): an unfinished isolated form
+         still opens, labelled "lowercase a — form 1 of 2" with the letter alone, and
+         is saved; with nothing unfinished it cannot be asked for; the chooser shows
+         each form with the words it came from, that letter picked out, beside its
+         isolated ink and the regularised median, nothing picked until she picks; a
+         pick lands in settings and in the downloaded spec; nothing scrolls sideways
      P34 navigation, at the Duo's inner screen sideways and outer screen upright:
          home's first screen is today's practice with a 44 px start button; the
          rest in four labelled groups; every route reachable by visible links;
@@ -299,7 +307,7 @@ import { createRequire } from 'node:module';
 import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import { findChromium } from './chromium-harness.mjs';
-import { write, surfaceFor, LESSON_MODELS, MODELS, modelsFor, DRILL_OPTS, rng } from './hand-fixtures.mjs';
+import { writeJoined, write, surfaceFor, LESSON_MODELS, MODELS, modelsFor, DRILL_OPTS, rng } from './hand-fixtures.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -376,7 +384,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   const RS = await import(rescoreUrl || here('hand-rescore.js'));
   const D = await import(deviceUrl || here('hand-device.js'));
   const I = await import(here('hand-ink.js'));
-  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); partFourteen(S, L); partFifteen(PG); partSixteen(PG); await partSeventeen(ST); partEighteen(S, L, scoreUrl); partNineteen(S, L, RS, PG); partTwenty(S, L, RS); partTwentyOne(S, L, RS); partTwentyTwo(C); partTwentyThree(PG); partTwentyFour(S, L, D, only); partTwentyFive(D); partThirtyFive(D, C); partTwentySix(D, I); await guarded('S27', () => partTwentySeven(CAT, S)); await guarded('S29', () => partTwentyNine(CAT, S)); await guarded('S30', () => partThirty(CAT, C)); await guarded('S33', () => partThirtyThree(CAT)); await guarded('S34', () => partThirtyFour()); return; }
+  if (only) { await partFive(S, L); await partSix(S, L); await partSeven(S, L, ST); partEight(C); partNine(S, L); partTen(S, L); partEleven(S, L); partTwelve(S, L); partThirteen(S, L); partFourteen(S, L); partFifteen(PG); partSixteen(PG); await partSeventeen(ST); partEighteen(S, L, scoreUrl); partNineteen(S, L, RS, PG); partTwenty(S, L, RS); partTwentyOne(S, L, RS); partTwentyTwo(C); partTwentyThree(PG); partTwentyFour(S, L, D, only); partTwentyFive(D); partThirtyFive(D, C); partTwentySix(D, I); await guarded('S27', () => partTwentySeven(CAT, S)); await guarded('S29', () => partTwentyNine(CAT, S)); await guarded('S30', () => partThirty(CAT, C)); await guarded('S33', () => partThirtyThree(CAT)); await guarded('S34', () => partThirtyFour()); for (const [id, fn] of [['S36', () => partThirtySix(C)], ['S37', partThirtySeven], ['S38', partThirtyEight]]) if (only.some((b) => b.startsWith(id))) await guarded(id, fn); return; }
   const surf = surfaceFor(3, 21);
   const sc = (text, reps, opts, kind) => S.scoreAttempt(write(text, reps, surf, opts), surf, { kind: kind || (text.length > 1 ? 'word' : 'letter'), text: opts.label || text });
   const all = (r) => Object.fromEntries(Object.entries(r.metrics).map(([k, m]) => [k, m.score]));
@@ -467,6 +475,9 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   await partThirty(CAT, C);
   await partThirtyThree(CAT);
   await partThirtyFour();
+  await partThirtySix(C);
+  await partThirtySeven();
+  await partThirtyEight();
 
   // S4: source discipline
   const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
@@ -843,40 +854,28 @@ async function partThirty(CAT, C) {
   const V = await import(NODE_MOD['hand-variants.js'] || here('hand-variants.js'));
   const CH = await import(NODE_MOD['hand-choose.js'] || here('hand-choose.js'));
   const S = await import(here('hand-score.js'));
-  // ---- S30: the queue
+  // ---- S30: the names, and the isolated forms kept as the reference
   const fake = (ch, v) => ({ id: `${ch}${v}`, promptId: V.variantPromptId(ch, v), set: V.VARIANT_SET, text: ch, variant: v });
   {
-    const q0 = V.variantQueue([], {});
-    check('S30 the queue starts at a, variant A, asked as "write your a"', q0.next && q0.next.ch === 'a' && q0.next.v === 'A' && q0.next.prompt.ask === 'write your a', JSON.stringify(q0.next));
-    const q1 = V.variantQueue([fake('a', 'A')], {});
-    check('S30 after a A comes a B, "a different way you sometimes write a", and the offer after A is "only one form"',
-      q1.next && q1.next.ch === 'a' && q1.next.v === 'B' && /different way you sometimes write a/.test(q1.next.prompt.ask) && V.declarationAfter('A') === 'single' && V.declarationAfter('B') === 'noThird', JSON.stringify(q1.next));
-    const q2 = V.variantQueue([fake('a', 'A')], V.declare({}, 'a', 'single'));
-    check('S30 "a has only one form" ends a: the queue moves to b A', q2.next && q2.next.ch === 'b' && q2.next.v === 'A' && q2.letters[0].done, JSON.stringify(q2.next));
-    const q3 = V.variantQueue([fake('a', 'A'), fake('a', 'B')], {});
-    const q4 = V.variantQueue([fake('a', 'A'), fake('a', 'B')], { a: 2 });
-    const q5 = V.variantQueue([fake('a', 'A'), fake('a', 'B'), fake('a', 'C')], {});
-    check('S30 after a B comes a C unless "no third form" was said; three forms end a by themselves', q3.next.v === 'C' && q4.next.ch === 'b' && q5.next.ch === 'b', `${q3.next.ch}${q3.next.v} ${q4.next.ch}${q4.next.v} ${q5.next.ch}${q5.next.v}`);
-    // every letter done but b and B: lowercase first means b (a capitals-first order would answer B)
-    const most = V.VARIANT_LETTERS.filter((ch) => ch !== 'b' && ch !== 'B');
-    const q6 = V.variantQueue(most.map((ch) => fake(ch, 'A')), Object.fromEntries(most.map((ch) => [ch, 1])));
-    check('S30 lowercase before capitals: with only b and B unfinished, the queue is at b, variant A', q6.next && q6.next.ch === 'b' && q6.next.v === 'A' && q6.lowerDone === 25 && q6.upperDone === 25, JSON.stringify(q6.next));
-    const q7 = V.variantQueue([fake('b', 'A')], {});
-    check('S30 resumable: the queue is the FIRST unfinished letter, so a letter skipped comes back first', q7.next.ch === 'a' && q7.next.v === 'A', JSON.stringify(q7.next));
+    const labels = [V.formLabel('a', 'A', 2), V.formLabel('A', 'A', 1), V.formLabel('b', 'C', 1)];
+    check('S30 a form is said with its letter\'s case and a number: "lowercase a — form 1 of 2", "capital A — form 1 of 1", never fewer forms than the one named',
+      labels.join('|') === 'lowercase a — form 1 of 2|capital A — form 1 of 1|lowercase b — form 3 of 3' && V.letterName('7') === '7' && V.letterName('and') === 'and', labels.join(' | '));
+    check('S30 how many forms: what she said, never fewer than what is there', [V.formTotal(['A'], null), V.formTotal(['A'], 2), V.formTotal(['A', 'B'], 1), V.formTotal(['C'], undefined)].join() === '1,2,2,3');
+    check('S30 the prompt of an isolated form carries that label and nothing else names it', V.variantPrompt('a', 'B', 2).label === 'lowercase a — form 2 of 2' && !('ask' in V.variantPrompt('a', 'B', 2)));
     const ids = V.VARIANT_LETTERS.flatMap((ch) => V.VARIANT_IDS.map((v) => [ch, v]));
-    check('S30 every letter and variant id round-trips; other prompts are not variants', ids.every(([ch, v]) => { const p = V.parseVariantId(V.variantPromptId(ch, v)); return p && p.ch === ch && p.v === v; }) &&
+    check('S30 every letter and stored form id round-trips; other prompts are not forms', ids.every(([ch, v]) => { const p = V.parseVariantId(V.variantPromptId(ch, v)); return p && p.ch === ch && p.v === v; }) &&
       !V.parseVariantId('variants-61-D') && !V.parseVariantId('lower-61') && !V.isVariantSpecimen({ promptId: 'lower-61', set: 'lower' }));
     const J = [[5, 1], [6, 1], [11, 3], [12, 1], [12, 2], [30, 1]].map(([n, s]) => V.judge(n, s));
     check('S30 the bars: under 6 too thin; 6–11 or one session provisional; 12 over 2 sessions judgeable', J.join() === 'thin,provisional,provisional,provisional,judgeable,provisional', J.join());
-    const cov = V.variantCoverage([{ ...fake('a', 'A'), n: 6 }, { ...fake('a', 'A'), id: 'aA2', n: 6 }, { ...fake('a', 'B'), n: 3 }], {}, (sp) => new Array(sp.n));
-    const a = cov.rows.find((r) => r.ch === 'a');
-    check('S30 coverage counts the reps the segmentation found, per variant, and the sessions', a.variants.map((x) => `${x.v}:${x.reps}/${x.sessions}/${x.judge}`).join() === 'A:12/2/judgeable,B:3/1/thin' && cov.untouched.length === 51, a.variants.map((x) => `${x.v}:${x.reps}/${x.sessions}/${x.judge}`).join());
-    const mk = (set, k) => Array.from({ length: k }, (_, i) => ({ id: `${set}${i}`, set, promptId: `${set}-${i % 9}`, n: 4 }));
-    const sets = V.setCoverage([...mk('lower', 52), ...mk('joins', 14), { ...fake('a', 'A'), n: 6 }], C.SPECIMEN_SETS, (sp) => new Array(sp.n));
-    const order = sets.map((x) => x.id);
-    check('S30 the whole specimen set, thinnest first: an untouched set leads, joins (14) before lowercase (52), the variants not counted',
-      sets[0].specimens === 0 && order.indexOf('joins') < order.indexOf('lower') && sets.find((x) => x.id === 'lower').specimens === 52 && sets.find((x) => x.id === 'joins').perPrompt < sets.find((x) => x.id === 'lower').perPrompt && !order.includes('variants'),
-      sets.map((x) => `${x.id}:${x.specimens}`).join(' '));
+    const plain = (ch) => ({ id: `p${ch}`, promptId: `lower-${ch.codePointAt(0).toString(16)}`, set: 'lower', text: ch, n: 6 });
+    const cov = V.formCoverage([{ ...fake('a', 'A'), n: 6 }, { ...fake('a', 'A'), id: 'aA2', n: 6 }, { ...fake('a', 'B'), n: 3 }, plain('a'), plain('e')], { a: 3 }, (sp) => new Array(sp.n));
+    const line = cov.rows.map((r) => `${r.ch}/${r.total}:${r.forms.map((x) => `${x.v}${x.reps}/${x.sessions}/${x.judge}`).join('+')}`).join(' ');
+    check('S30 the reference counts the reps the segmentation found, per form and session; a letter with no form written on purpose has its plain isolated line as form 1, one that has them does not mix it in',
+      line === 'a/3:A12/2/judgeable+B3/1/thin e/1:A6/1/provisional' && cov.untouched.length === 50, line);
+    const open = C.SPECIMEN_SETS.filter((x) => x.open).map((x) => x.id).join();
+    check('S30 no isolated letter is asked for any more: only figures, punctuation and her own marks stay open, and a word always is; every old prompt can still be read',
+      open === 'figures,punct,marks' && !C.isOpenPrompt(C.findPrompt('lower-61')) && !C.isOpenPrompt(C.findPrompt('joins-th')) && C.isOpenPrompt(C.findPrompt('word-and')) && C.isOpenPrompt(C.findPrompt('figures-30')) &&
+      C.nextPrompt('punct-2f').id === 'marks-amp' && C.findPrompt('word-and').text === 'and' && C.findPrompt('word-a b') === null, open);
   }
   // ---- the fixture hand: natural writing at 20°, and deliberate variants
   MODELS.n80 = MODELS.n.map((st) => st.map(([u, v]) => [u, v * 0.8]));
@@ -900,11 +899,11 @@ async function partThirty(CAT, C) {
     const recs = CAT.recordsOf({ specimens: all });
     const inst = CAT.instancesOf(recs);
     const rep = CAT.reportText(CAT.analyse(CAT.buildCatalogue(recs), recs));
-    check('S30 the catalogue keeps the variant captures out of the natural writing, counted and said',
-      inst.variants && inst.variants.length === variants.reduce((n, x) => n + S.segment(x.strokes, surf, { kind: 'letter', text: x.text }).reps.length, 0) && inst.natural.every((i) => !String(i.key).includes('variants-')) && /letters written as requested variants \(\/hand#\/variants\) kept apart/.test(rep),
+    check('S30 the catalogue keeps the isolated forms out of the natural writing, counted and said',
+      inst.variants && inst.variants.length === variants.reduce((n, x) => n + S.segment(x.strokes, surf, { kind: 'letter', text: x.text }).reps.length, 0) && inst.natural.every((i) => !String(i.key).includes('variants-')) && /isolated letters written as a form on request kept apart/.test(rep),
       `${inst.variants && inst.variants.length} variant letters; ${inst.natural.length} natural`);
     const rec = C.specimenRecord(variants[1]);
-    check('S30 the specimen export carries each variant capture\'s variant id', rec.variant === 'B' && C.specimenRecord(natural[0]).variant === undefined && C.SPECIMEN_SCHEMA === 2, String(rec.variant));
+    check('S30 the specimen export carries each isolated form\'s stored key and its number', rec.variant === 'B' && rec.form === 2 && C.specimenRecord(natural[0]).variant === undefined && C.SPECIMEN_SCHEMA === 2, String(rec.variant));
   }
   // ---- S31: the chooser
   const sys = CH.systemFromStore({ specimens: all });
@@ -958,9 +957,12 @@ async function partThirty(CAT, C) {
   check('S31 the spec: two picks make revision 1 in letter order, each with its variant, date and regularised parameters',
     d1.revision === 1 && d1.letters.map((x) => x.letter).join('') === 'hn' && e1.params.scaleY > 0 && e1.params.sheared && Array.isArray(e1.median) && CH.validateSpec(d1).length === 0, JSON.stringify(CH.validateSpec(d1)));
   check('S31 the same picks again change nothing (no new revision); a new pick for a letter keeps the old one in its history',
-    d2.revision === 1 && d3.revision === 2 && d3.letters.find((x) => x.letter === 'n').variant === 'B' && d3.letters.find((x) => x.letter === 'n').history.length === 1 && d3.letters.find((x) => x.letter === 'n').history[0].variant === 'A' && d3.letters.find((x) => x.letter === 'h').variant === 'A');
+    d2.revision === 1 && d3.revision === 2 && d3.letters.find((x) => x.letter === 'n').form === 2 && d3.letters.find((x) => x.letter === 'n').history.length === 1 && d3.letters.find((x) => x.letter === 'n').history[0].form === 1 && d3.letters.find((x) => x.letter === 'h').form === 1);
+  const old = CH.mergeSpec({ ...d1, version: 1, letters: d1.letters.map(({ form, ...e }) => ({ ...e, variant: 'ABC'[form - 1] })) }, { n: { ...e1, form: undefined, variant: 'A' } }, sys, Date.UTC(2026, 11, 20));
+  check('S31 a file or a pick from before Dec 24 (a form stored as a letter) is read as its number, and the same pick is still no change',
+    old.version === 2 && old.revision === 1 && old.letters.every((x) => x.form === 1 && !('variant' in x)) && CH.validateSpec(old).length === 0, JSON.stringify(old.letters.map((x) => [x.letter, x.form, x.variant])));
   let refused = false; try { CH.mergeSpec({ ...d1, version: 99 }, {}, sys, 0); } catch { refused = true; }
-  check('S31 a newer spec is refused, and a broken one is listed', refused && CH.validateSpec({ ...d1, letters: [{ letter: 'n', variant: 'D', date: 'x' }] }).length >= 3);
+  check('S31 a newer spec is refused, and a broken one is listed', refused && CH.validateSpec({ ...d1, letters: [{ letter: 'n', form: 4, date: 'x' }] }).length >= 3);
   // ---- S32: the repo's file
   let repo = null; try { repo = JSON.parse(fs.readFileSync(path.join(REPO, 'hand-target-hand.json'), 'utf8')); } catch { /* missing */ }
   check('S32 the repo carries hand-target-hand.json and it validates', repo && CH.validateSpec(repo).length === 0 && repo.version === CH.SPEC_VERSION, repo ? JSON.stringify(CH.validateSpec(repo)) : 'missing or not JSON');
@@ -970,6 +972,165 @@ async function partThirty(CAT, C) {
    six to a ruled row, each a different height (heightSd 0.1), written once on the ruled line and once
    floating 0.10 x-heights above it. Every expected value is computed from the FIXTURE's own samples (each
    a is one stroke), never read back from the engine. */
+/* S36: cutting words into letters (hand-cut.js, docs/hand-words-plan.md). The words are written by
+   tools/hand-fixtures.mjs's writeJoined, which returns where IT drew each join: the cut is judged against
+   that, never against the cutter's own account. */
+const CUT_WORDS = 'the and minimum hand time ones many most work very going well after under half judge vow black love yours thank linen cotton wool twill yarn weave loom satin over crow growing about little number women window river error immune fluffy'.split(' ');
+const CUT_NEAR = 0.3;      // x-heights along the ink: a cut this close to the drawn join is on it
+const asWord = (surf, text, w, extra = {}) => ({ id: `w-${text}-${extra.createdAt || 0}`, promptId: `word-${text}`, set: 'word', text, repsAsked: 4, createdAt: 1, surface: { ...surf, pxPerMm: 5.2, cssWidth: 900, cssHeight: 700 }, strokes: w.strokes.map((st) => ({ pointerType: 'pen', samples: st.samples })), ...extra });
+/* recs against the fixture's truth: { n, flagged, off (unflagged glyphs with a cut away from its join), lifts (missed) } */
+function judgeCuts(recs, truth, len) {
+  const near = CUT_NEAR * 21 / 0.6, out = { n: recs.length, flagged: 0, off: 0 };
+  for (const r of recs) {
+    if (r.flagged) { out.flagged++; continue; }
+    let bad = false;
+    for (const side of [r.i - 1, r.i]) {
+      if (side < 0 || side >= len - 1) continue;
+      const T = truth[r.rep][side], L = recs.find((x) => x.rep === r.rep && x.i === side);
+      if (T.lift ? L.exit.kind !== 'lift' : !L.pieces.some((p) => p.stroke === T.stroke && p.to >= T.from - near && p.to <= T.to + near)) bad = true;
+    }
+    if (bad) out.off++;
+  }
+  return out;
+}
+async function partThirtySix(C) {
+  const K = await import(NODE_MOD['hand-cut.js'] || here('hand-cut.js'));
+  const surf = surfaceFor(4, 21);
+  const run = (words, o) => {
+    const sum = { n: 0, flagged: 0, off: 0, reps: 0 }, all = [];
+    words.forEach((w, i) => {
+      const fx = writeJoined(w, 4, surf, { perRow: 1, seed: 11 + i, ...o }), sp = asWord(surf, w, fx), recs = K.glyphRecords(sp);
+      const j = judgeCuts(recs, fx.truth, w.length);
+      sum.n += j.n; sum.flagged += j.flagged; sum.off += j.off; sum.reps += recs.length / w.length;
+      all.push({ w, fx, sp, recs });
+    });
+    return { sum, all };
+  };
+  const real = { slantMean: 20, slantSd: 2, wobble: 0.008, shapeSd: 0.03, heightSd: 0.05, float: 0.09 };
+  const clean = run(CUT_WORDS, { slantMean: 20 }), noisy = run(CUT_WORDS, real);
+  check(`S36 joined words, written cleanly: every one of ${clean.sum.n} letters is cut within ${CUT_NEAR} x-heights of the join the fixture drew, none flagged`,
+    clean.sum.off === 0 && clean.sum.flagged === 0 && clean.sum.reps === 4 * CUT_WORDS.length, JSON.stringify(clean.sum));
+  check('S36 with a hand\'s noise (tremor, shape, slant, height, floating off the line): no unflagged cut is off its join, under 3% are flagged', noisy.sum.off === 0 && noisy.sum.flagged < 0.03 * noisy.sum.n, JSON.stringify(noisy.sum));
+  const some = run(CUT_WORDS.slice(0, 24), { ...real, lift: (k, i) => (i * 7 + k * 3) % 3 === 0 }), none = run(CUT_WORDS.slice(0, 24), { ...real, lift: () => true });
+  check('S36 partly joined and unjoined writing: a pen lift between letters is the cut, and a dot or crossbar written after the word goes to its own letter',
+    some.sum.off === 0 && none.sum.off === 0 && none.sum.flagged === 0 && none.all.every(({ recs }) => recs.every((r) => ['start', 'lift'].includes(r.entry.kind) && ['end', 'lift'].includes(r.exit.kind))) &&
+    clean.all.filter((x) => x.w === 'time' || x.w === 'twill').every(({ fx, recs }) => recs.filter((r) => 'ti'.includes(r.ch)).every((r) => r.pieces.length === 2 && r.pieces[1].stroke !== r.pieces[0].stroke)),
+    JSON.stringify([some.sum, none.sum]));
+  // one structural point
+  const cuts = noisy.all.flatMap(({ w, recs }) => recs.filter((r) => !r.flagged && r.i < w.length - 1 && r.exit.kind !== 'lift').map((r) => ({ r, over: r.exit.at[1] - r.base })));
+  const low = cuts.filter((x) => x.r.exit.kind === 'baseline'), top = cuts.filter((x) => x.r.exit.kind === 'top');
+  check('S36 the cut is one structural point: every ordinary join is cut where it leaves her own baseline (within 0.1 of the word\'s resting line, not the ruled one); a join out of o v w b r is cut across the top, above 0.4',
+    low.length > 300 && low.every((x) => Math.abs(x.over) <= 0.1 || x.over < 0.35 && x.r.exit.at[1] > x.r.base) && low.filter((x) => Math.abs(x.over) <= 0.1).length > 0.97 * low.length &&
+    top.length > 60 && top.every((x) => 'ovwbr'.includes(x.r.ch) && x.over > 0.4) && low.every((x) => !'ovwbr'.includes(x.r.ch)),
+    `${low.length} low, median ${low.map((x) => x.over).sort((a, b) => a - b)[low.length >> 1].toFixed(3)}; ${top.length} top`);
+  // half a join each: the same point, the same vector, and every sample exactly once
+  let samples = 0, twice = 0, seams = 0, badSeams = 0;
+  for (const { w, sp, recs } of [...clean.all, ...some.all]) {
+    const hit = sp.strokes.map((st) => new Array(st.samples.length).fill(0));
+    for (const r of recs) for (const pc of r.pieces) for (let k = Math.ceil(pc.from); k <= Math.floor(pc.to); k++) hit[pc.stroke][k]++;
+    // a cut that falls exactly on a sample shares it: that sample is the join point of both halves
+    const shared = new Set(recs.flatMap((r) => r.pieces.filter((pc) => pc.to % 1 === 0 && pc.to < sp.strokes[pc.stroke].samples.length - 1).map((pc) => `${pc.stroke}/${pc.to}`)));
+    hit.forEach((h, k) => h.forEach((n, i) => { samples++; if (n !== (shared.has(`${k}/${i}`) ? 2 : 1)) twice++; }));
+    for (const r of recs) if (r.i < w.length - 1 && r.exit.kind !== 'lift') {
+      const q = recs.find((x) => x.rep === r.rep && x.i === r.i + 1); seams++;
+      if (Math.abs(r.left + r.exit.at[0] - q.left - q.entry.at[0]) > 2e-4 || r.exit.at[1] !== q.entry.at[1] || r.exit.dir !== q.entry.dir || r.exit.dir == null || r.exit.kind !== q.entry.kind) badSeams++;
+    }
+  }
+  check('S36 the pieces reassemble: every sample of every stroke is in exactly one letter (a cut on a sample, in both), and at every join the exit of one letter and the entry of the next are the same point and vector', twice === 0 && badSeams === 0 && seams > 400, `${samples} samples, ${twice} wrong; ${seams} joins, ${badSeams} wrong`);
+  // never a silent guess: ink that is not the word it is called
+  const wrong = [['hand', 'time'], ['and', 'hand'], ['minimum', 'minmum'], ['the', 'thee'], ['hand', 'hard'], ['wool', 'wood']].map(([ink, called]) => {
+    const recs = K.glyphRecords(asWord(surf, called, writeJoined(ink, 4, surf, { ...real, perRow: 1, seed: 5 })));
+    return { ink, called, share: K.cutSummary(recs).share };
+  });
+  check('S36 ink that is not the word it is called is flagged, not cut silently (hand called time, minimum called minmum, …)', wrong.every((x) => x.share > 0) && wrong[0].share === 1, wrong.map((x) => `${x.ink} as ${x.called} ${(100 * x.share).toFixed(0)}%`).join(', '));
+  const short = K.glyphRecords(asWord(surf, 'yarn', writeJoined('l', 4, surf, { perRow: 1 })));
+  check('S36 too little ink for the word: every letter flagged "could not be cut", the ink kept once', short.every((r) => r.flagged && r.why.join() === 'uncut') && short.filter((r) => r.pieces.length).length * 4 === short.length, K.cutSummary(short).why.uncut + '');
+  // the record on the specimen and in the export
+  const { sp } = clean.all[1];
+  const doc = C.specimenRecord(sp), stored = { ...sp, glyphs: [{ ch: 'x', marker: true }], cutVersion: K.CUT_VERSION };
+  check('S36 the specimen export carries every letter with its pieces, its entry and exit vectors and whether it is flagged; an isolated letter carries none',
+    doc.cutVersion === K.CUT_VERSION && doc.glyphs.length === 12 && doc.glyphs.every((g) => g.pieces.length && g.entry.at.length === 2 && g.exit.at.length === 2 && Number.isFinite(g.entry.dir) && Number.isFinite(g.exit.dir) && g.flagged === false) &&
+    !('glyphs' in C.specimenRecord({ ...asWord(surf, 'a', { strokes: write('a', 4, surf, {}) }), set: 'lower', promptId: 'lower-61' })));
+  check('S36 glyphs stored by this version are read as stored; another version\'s are cut again', K.glyphRecords(stored)[0].marker === true && K.glyphRecords({ ...stored, cutVersion: K.CUT_VERSION - 1 }).length === 12);
+}
+
+/* S37: which words to write next (hand-coverage.js). Every class and count is written down here. */
+async function partThirtySeven() {
+  const V = await import(NODE_MOD['hand-coverage.js'] || here('hand-coverage.js'));
+  const K = await import(NODE_MOD['hand-cut.js'] || here('hand-cut.js'));
+  const W = await import(here('hand-words.js'));
+  check('S37 the classes: o v w b leave by the top, g j y p by the descender, a capital has no exit; the start and the end of a word are contexts of their own',
+    [...'ovwb'].every((c) => V.exitClass(c) === 'top') && [...'gjyp'].every((c) => V.exitClass(c) === 'desc') && [...'acdehiklmnuz'].every((c) => V.exitClass(c) === 'base') && [...'fqrstxAT'].every((c) => V.exitClass(c) === 'none') &&
+    V.cellsOf('Eva').join(' ') === 'E|start|top v|none|base a|top|end' && V.cellsOf('yarn').join(' ') === 'y|start|base a|desc|none r|base|base n|none|end', V.cellsOf('Eva').join(' '));
+  const surf = surfaceFor(4, 21), good = { perRow: 1, slantMean: 20 };
+  const sp = (w, seed, o = {}, x = {}) => asWord(surf, w, writeJoined(w, 4, surf, { ...good, seed, ...o }), { createdAt: seed, ...x });
+  const bad = { ...asWord(surf, 'time', writeJoined('hand', 4, surf, good)), createdAt: 9 };
+  const cov = V.coverageOf([sp('and', 1), sp('and', 2), bad, sp('th', 3, {}, { set: 'joins' }), sp('Th', 4, { models: { T: 't' } }, { set: 'caps' })]);
+  check('S37 only whole words and only clean cuts count: two "and" fill a|start|base with 8, a misread word fills nothing and is counted as flagged, "th" and "Th" are not words',
+    cov.have.get('a|start|base') === 8 && cov.have.size === 3 && !cov.have.get('t|start|base') && cov.flagged.get('t|start|base') === 4 && cov.glyphs.length === 40, JSON.stringify([...cov.have]));
+  // the set cover on a vocabulary small enough to work out by hand
+  const none = { have: new Map(), flagged: new Map(), words: new Set(), glyphs: [] };
+  const small = V.vocabulary([[], ['an', 'and', 'hand', 'zoo'], [], []]);
+  const all = V.proposeWords(small, none, Infinity);
+  const need = new Map(); for (const v of small) for (const c of v.cells) need.set(c, 0);
+  for (const x of all) for (const c of V.cellsOf(x.w)) need.set(c, need.get(c) + V.WORD_REPS);
+  check('S37 run to the end, the words chosen fill every cell to 8 and not one is chosen that adds nothing', [...need.values()].every((n) => n >= V.CELL_N) && all.every((x) => x.adds > 0) && V.CELL_N === 8 && V.WORD_REPS === 4, `${all.map((x) => x.w).join(' ')} → ${Math.min(...need.values())}`);
+  const covered = { ...none, have: new Map([...new Set(['an', 'and', 'hand'].flatMap(V.cellsOf))].map((c) => [c, 8])), words: new Set(['an', 'and', 'hand']) };
+  check('S37 a covered cell asks for nothing: with an, and, hand full, only zoo is left', V.proposeWords(small, covered, Infinity).every((x) => x.w === 'zoo'), V.proposeWords(small, covered, Infinity).map((x) => x.w).join(' '));
+  const tie = V.proposeWords(V.vocabulary([[], ['nonunions', 'on'], [], []]), none, 1)[0], rare = V.proposeWords(V.vocabulary([[], ['met'], [], ['net']]), none, 1)[0];
+  check('S37 short before long and common before rare, the gain a letter being equal', tie.w === 'on' && rare.w === 'met', `${tie.w} ${rare.w}`);
+  // the real list
+  const vocab = V.vocabulary(W.WORD_TIERS), first = V.proposeWords(vocab, none);
+  const own = new Set(W.WORD_TIERS[0]);
+  const asked = 'Dear Eva love yours thank you Monday Tuesday Wednesday Thursday Friday Saturday Sunday January February March April May June July August September October November December'.split(' ');
+  check('S37 her own vocabulary is in: Dear, Eva, love, yours, thank, you, every day and month, and the materials words; one word in three of a list is hers while any is unwritten',
+    asked.every((w) => own.has(w)) && ['linen', 'twill', 'selvedge', 'yarn', 'weft'].every((w) => own.has(w)) && first.length === V.SESSION_WORDS && first.filter((x) => own.has(x.w)).length >= 4, first.map((x) => x.w).join(' '));
+  check('S37 every word on the list is one word, no word twice, and every letter and capital can be reached', new Set(W.WORD_TIERS.flat()).size === W.WORD_TIERS.flat().length && W.WORD_TIERS.flat().every(V.isWord) && new Set(vocab.flatMap((v) => v.cells.map((c) => c[0]))).size === 52);
+  const struck = V.vocabulary(W.WORD_TIERS, { struck: [first[0].w, first[1].w], added: ['Netlify', 'selvage', 'two words'] });
+  const after = V.proposeWords(struck, none);
+  check('S37 a struck word is never proposed again and is replaced; a word she adds is hers, a phrase is refused', after.length === V.SESSION_WORDS && !after.some((x) => x.w === first[0].w || x.w === first[1].w) && struck.find((v) => v.w === 'Netlify').tier === 0 && !struck.some((v) => v.w.includes(' ')), after.map((x) => x.w).join(' '));
+  const st = V.coverageState(small, covered), st0 = V.coverageState(small, none), cells = new Set(small.flatMap((v) => v.cells));
+  check('S37 what is uncovered is always said: cells full, cells left, and how many words remain by the same choice', st.total === cells.size && st.total - st.full === new Set(V.cellsOf('zoo')).size && st.remaining === V.proposeWords(small, covered, Infinity).length && st0.full === 0 && st0.letters.reduce((n, l) => n + l.missing.length, 0) === cells.size &&
+    /still uncovered/.test(V.stateLine(st)) && new RegExp(`about ${st.remaining} more word`).test(V.stateLine(st)), V.stateLine(st));
+  // the advice on n: the same writing, first with the neighbours changing the letter, then not
+  const words = ['an', 'and', 'can', 'van', 'any', 'many', 'pan', 'wan'];
+  const spread = (o) => V.adviseN(V.coverageOf(words.flatMap((w, i) => [sp(w, 100 + i, o), sp(w, 200 + i, o)])));
+  const calm = spread({ shapeSd: 0.01, wobble: 0.004 }), wild = spread({ shapeSd: 0.06, wobble: 0.01 });
+  check('S37 the variance speaks: noisier writing needs more examples a cell than steady writing with the same joins; with too few cells it says so and gives no number',
+    calm.ready && wild.ready && calm.n >= 1 && (wild.n == null || wild.n > calm.n) && wild.within > calm.within && V.adviseN(none).ready === false && !/takes \d/.test(V.adviceLine(V.adviseN(none))), `steady ${calm.n} (${calm.within.toFixed(3)} within, ${calm.across.toFixed(3)} across), noisy ${wild.n} (${wild.within.toFixed(3)}, ${wild.across.toFixed(3)})`);
+  check('S37 the advice\'s own arithmetic: n = 4 within² / (across² − within²), rounded up; none when the neighbours change nothing', [calm, wild].every((a) => {
+    const e2 = a.across ** 2 - a.within ** 2;
+    return a.n === (e2 > 0 ? Math.max(1, Math.ceil(4 * a.within ** 2 / e2)) : null);
+  }) && (wild.n == null || wild.n > 1), `steady ${calm.n}, noisy ${wild.n}`);
+  const sum = K.cutSummary(cov.glyphs.map((g) => g.rec));
+  check('S37 the flagged fraction is reported with its reasons', sum.flagged === 16 && Math.abs(sum.share - 0.4) < 1e-9 && /40 letters cut out of your words; 16 \(40%\) flagged and not counted: /.test(V.cutLine(sum)), V.cutLine(sum));
+}
+
+/* S38: the chooser's letters in context (wordsByForm, showWords in hand-choose.js). */
+async function partThirtyEight() {
+  const CH = await import(NODE_MOD['hand-choose.js'] || here('hand-choose.js'));
+  const V = await import(NODE_MOD['hand-coverage.js'] || here('hand-coverage.js'));
+  const surf = surfaceFor(4, 21);
+  const alone = (ch, v, model, seed) => ({ id: `${ch}${v}`, promptId: `variants-${ch.codePointAt(0).toString(16)}-${v}`, set: 'variants', text: ch, variant: v, repsAsked: 6, createdAt: seed, surface: surf, strokes: write(ch, 6, surf, { seed, perRow: 6, slantMean: 20, shapeSd: 0.02, models: { [ch]: model } }) });
+  const word = (w, model, seed) => asWord(surf, w, writeJoined(w, 4, surf, { seed, perRow: 1, slantMean: 20, shapeSd: 0.03, wobble: 0.008, models: { w: model } }), { createdAt: seed });
+  const forms = CH.variantUnitsOf([alone('w', 'A', 'w', 3), alone('w', 'B', 'wround', 4)]).get('w');
+  const words = ['own', 'weave', 'crow', 'sweet'];
+  const sharp = V.glyphsOf(words.map((w, i) => word(w, 'w', 20 + i))).filter((g) => g.rec.ch === 'w'), round = V.glyphsOf(words.map((w, i) => word(w, 'wround', 40 + i))).filter((g) => g.rec.ch === 'w');
+  const a = CH.wordsByForm(sharp, forms), b = CH.wordsByForm(round, forms);
+  check('S38 the letters in her words are sorted to the form they show, joins and all: a w written sharp in four words goes to the sharp form, a round one to the round, none to the other',
+    a.byForm.get('B').length === 0 && b.byForm.get('A').length === 0 && a.byForm.get('A').length >= 12 && b.byForm.get('B').length >= 12, `sharp ${a.byForm.get('A').length}/${a.byForm.get('B').length}/${a.unsorted.length}, round ${b.byForm.get('A').length}/${b.byForm.get('B').length}/${b.unsorted.length}`);
+  const twins = CH.variantUnitsOf([alone('w', 'A', 'w', 3), alone('w', 'B', 'w', 4)]).get('w');
+  const t = CH.wordsByForm(sharp, twins);
+  check('S38 between two forms that look alike, a letter goes to neither, and is counted', t.unsorted.length >= 0.9 * sharp.length, `${t.unsorted.length} of ${sharp.length}`);
+  const flagged = CH.wordsByForm(sharp.map((g, i) => (i < 5 ? { ...g, rec: { ...g.rec, flagged: true, why: ['close'] } } : g)), forms);
+  check('S38 a flagged cut is never shown as evidence', flagged.flagged === 5 && [...flagged.byForm.values()].flat().length + flagged.unsorted.length === sharp.length - 5);
+  const shown = CH.showWords(a.byForm.get('A'));
+  check('S38 the words shown are different ones first', new Set(shown.slice(0, 4).map((x) => x.g.rec.word)).size === 4 && shown.length <= CH.WORDS_SHOWN, shown.map((x) => x.g.rec.word).join(' '));
+  const sys = CH.systemFromStore({ specimens: [] });
+  const L = CH.chooseLetter('w', sys, new Map(), new Map(), sharp), M = CH.chooseLetter('w', sys, new Map([['w', forms]]), new Map(), sharp);
+  check('S38 a letter she never wrote alone can still be chosen, measured on the letters in her words and said to be; one she did is measured on its isolated reps',
+    L.variants.length === 1 && L.variants[0].source === 'words' && L.variants[0].words.length === sharp.length && M.variants.length === 2 && M.variants.every((x) => x.source === 'alone') && M.variants[0].m.n === 6, `${L.variants.length} ${M.variants.map((x) => x.m.n)}`);
+}
 /* S34: navigation (docs/hand-navigation.md). The up link's history step and the
    stack it reads (hand-nav.js), and the chooser as a resumable task
    (chooserProgress in hand-choose.js). Every expected value is written down here. */
@@ -998,11 +1159,13 @@ async function partThirtyFour() {
   const sp = (ch, v) => ({ id: `${ch}${v}`, promptId: V.variantPromptId(ch, v), set: V.VARIANT_SET, text: ch, variant: v });
   const picks = { a: { variant: 'A' }, b: { variant: 'B' }, c: { variant: 'A' }, A: { variant: 'A' } };
   const p1 = CH.chooserProgress([sp('d', 'A'), sp('d', 'B'), sp('f', 'A')], picks);
-  check('S34 the chooser\'s progress: 3 of 26 lowercase decided, 1 of 26 capitals; next undecided d, which has variants, one tap to #/choose/d',
-    p1.lower.decided === 3 && p1.lower.total === 26 && p1.upper.decided === 1 && p1.upper.total === 26 && p1.next === 'd' && p1.nextHasVariants && p1.nextHref === '#/choose/d' && p1.nextReady === 'd', JSON.stringify(p1));
+  check('S34 the chooser\'s progress: 3 of 26 lowercase decided, 1 of 26 capitals; next undecided d, which has a form written, one tap to #/choose/d',
+    p1.lower.decided === 3 && p1.lower.total === 26 && p1.upper.decided === 1 && p1.upper.total === 26 && p1.next === 'd' && p1.nextHasForms && p1.nextHref === '#/choose/d' && p1.nextReady === 'd', JSON.stringify(p1));
   const p2 = CH.chooserProgress([sp('f', 'A')], picks);
-  check('S34 a next letter with no variant captured goes to its capture (#/variants/<its A>), and the first letter that CAN be chosen is offered (f)',
-    p2.next === 'd' && !p2.nextHasVariants && p2.nextHref === `#/variants/${V.variantPromptId('d', 'A')}` && p2.nextReady === 'f', JSON.stringify(p2));
+  check('S34 a next letter she has not written goes to capture, and the first letter that CAN be chosen is offered (f)',
+    p2.next === 'd' && !p2.nextHasForms && p2.nextHref === '#/capture' && p2.nextReady === 'f', JSON.stringify(p2));
+  const p4 = CH.chooserProgress([sp('f', 'A')], picks, new Set(['d']));
+  check('S34 a letter only her words hold can be chosen', p4.nextHasForms && p4.nextHref === '#/choose/d' && p4.nextReady === 'd', JSON.stringify(p4));
   const all = Object.fromEntries(V.VARIANT_LETTERS.map((ch) => [ch, { variant: 'A' }]));
   const p3 = CH.chooserProgress([], all);
   check('S34 every letter picked: 26 and 26 decided, nothing next', p3.decided === 52 && p3.next === null && p3.nextHref === null && p3.nextReady === null, JSON.stringify(p3));
@@ -1802,9 +1965,10 @@ function partEight(C) {
   try { C.readSpecimenExport({ ...doc, schemaVersion: C.SPECIMEN_SCHEMA + 1 }); } catch { refused = true; }
   check('S8 a newer specimen schema is refused whole', refused && C.readSpecimenExport(doc) === doc);
   const ids = C.SPECIMEN_SETS.flatMap((x) => x.prompts.map((p) => p.id));
-  let walk = 0, cur = C.SPECIMEN_SETS[0].prompts[0];
+  const open = C.SPECIMEN_SETS.filter((x) => x.open).flatMap((x) => x.prompts);
+  let walk = 0, cur = open[0];
   while (cur) { walk++; cur = C.nextPrompt(cur.id); }
-  check(`S8 the prompt sets: ${ids.length} prompts, unique ids, the next-prompt walk visits every one`, new Set(ids).size === ids.length && walk === ids.length && C.SPECIMEN_SETS.every((x) => x.prompts.length > 0));
+  check(`S8 the prompt sets: ${ids.length} prompts, unique ids, the next-prompt walk visits every one that is still open`, new Set(ids).size === ids.length && walk === open.length && open.length > 20 && C.SPECIMEN_SETS.every((x) => x.prompts.length > 0));
 }
 
 /* S24: what /hand knows about the device (hand-device.js). The Apple Pencil
@@ -2502,34 +2666,34 @@ async function partTwo(overrides = {}, only = null) {
     const seed = (promptId, set, text, opts, extra = {}) => ({ id: `p33-${promptId}-${t0}`, promptId, set, text, repsAsked: 6, createdAt: (t0 += 3600e3),
       surface: { ...surf, cssWidth: 900, cssHeight: 700 }, strokes: write(text, 6, surf, { slantMean: 20, perRow: 6, shapeSd: 0.01, ...opts }).map((st) => ({ pointerType: 'pen', samples: st.samples })), ...extra });
     const seeds = [...'nmhlocuevadb'].map((ch, i) => seed(`lower-${ch.codePointAt(0).toString(16)}`, 'lower', ch, { seed: 80 + i }));
+    // n in her words: joined, two words, and one whose ink is not the word it is called (flagged)
+    const joined = (w, ink, sd) => ({ ...seed(`word-${w}`, 'word', w, {}), repsAsked: 4, strokes: writeJoined(ink, 4, { ...surfaceFor(4, 21) }, { perRow: 1, slantMean: 20, shapeSd: 0.02, wobble: 0.006, seed: sd }).strokes.map((st) => ({ pointerType: 'pen', samples: st.samples })), surface: { ...surfaceFor(4, 21), pxPerMm: 5.2, cssWidth: 900, cssHeight: 700 } });
+    seeds.push(joined('and', 'and', 95), joined('linen', 'linen', 96), joined('ten', 'hand', 97));
     seeds.push(seed('variants-6e-A', 'variants', 'n', { seed: 91 }, { variant: 'A' }), seed('variants-6e-B', 'variants', 'n', { seed: 92, slantMean: 28 }, { variant: 'B' }));
     for (const vp of [{ width: 1180, height: 820 }, { width: 390, height: 844 }]) {
       const tag = vp.width < 500 ? ' (390 px)' : '';
       await browserRun(overrides, { viewport: vp, body: async ({ page, base, cdp, errors }) => {
         if (!tag) {
-          await page.goto(`${base}/hand.html#/variants`);
-          await page.waitForFunction(() => window.__hand && document.getElementById('varGo'));
-          const go = await page.getAttribute('#varGo', 'href');
-          check('P33 /hand#/variants offers the first letter\'s usual form: a, variant A', go === '#/variants/variants-61-A', go);
-          await page.goto(`${base}/hand.html#/variants/variants-61-A`);
-          await page.waitForFunction(() => window.__hand && __hand.surface && __hand.surface.baselines.length > 0);
-          await page.waitForTimeout(100);
-          const ask = await page.textContent('#drillAsk');
-          check('P33 the capture asks for it by name ("write your a × 6") and the button saves', /^write your a × 6/.test(ask) && (await page.textContent('#btnScore')) === 'save', ask);
-          await writeFixture(page, cdp, 'a', 6, { perRow: 3, shapeSd: 0.01, seed: 33 });
-          await page.waitForFunction(() => !document.getElementById('btnScore').disabled);
-          await page.click('#btnScore');
-          await page.waitForFunction(() => document.getElementById('varDeclare'));
-          const after = await page.evaluate(async () => {
-            const sp = await new Promise((res) => { const r = indexedDB.open('em-hand'); r.onsuccess = () => { const q = r.result.transaction('specimens').objectStore('specimens').getAll(); q.onsuccess = () => res(q.result); }; });
-            return { next: document.getElementById('varNext').textContent, declare: document.getElementById('varDeclare').textContent, sp: sp.map((x) => ({ promptId: x.promptId, set: x.set, variant: x.variant, strokes: x.strokes.length })) };
-          });
-          check('P33 the saved specimen carries its variant (set variants, variant A) and the page offers "a has only one form"',
-            after.sp.length === 1 && after.sp[0].promptId === 'variants-61-A' && after.sp[0].set === 'variants' && after.sp[0].variant === 'A' && /Saved variant A of a/.test(after.next) && after.declare === 'a has only one form', JSON.stringify(after));
-          await page.click('#varDeclare');
-          await page.waitForFunction(() => document.getElementById('varGo') && document.getElementById('varGo').getAttribute('href') !== '#/variants/variants-61-B');
-          const moved = await page.evaluate(() => ({ go: document.getElementById('varGo').getAttribute('href'), forms: __hand.settings().variantForms }));
-          check('P33 "only one form" moves the queue on to b and is kept in settings', moved.go === '#/variants/variants-62-A' && moved.forms.a === 1, JSON.stringify(moved));
+          // an unfinished isolated form from before Dec 24 is the one way its prompt still opens: labelled, and saved with its form
+          const kept = write('a', 6, { ...surfaceFor(3, 20.8) }, { perRow: 3, shapeSd: 0.01, seed: 33 }).map((st) => ({ pointerType: 'pen', pointerId: 1, samples: st.samples }));
+          await page.goto(`${base}/hand.html#/`);
+          await page.evaluate((strokes) => {
+            localStorage.setItem('hand.drafts.v1', JSON.stringify({ '#/variants/variants-61-A': { screenKey: '820x1180@1', lattice: '820x1180@1|landscape', cssW: 1180, cssH: 700, at: 1, strokes } }));
+            const st = JSON.parse(localStorage.getItem('hand.settings.v1')); st.variantForms = { a: 2 }; localStorage.setItem('hand.settings.v1', JSON.stringify(st));
+          }, kept);
+          await page.goto(`${base}/hand.html#/variants/variants-61-A`); await page.reload();
+          await page.waitForFunction(() => window.__hand && __hand.surface && __hand.surface.strokes.length > 0, null, { timeout: 8000 }).catch(() => {});
+          const head = await page.evaluate(() => ({ glyph: document.getElementById('drillGlyph').textContent, ask: document.getElementById('drillAsk').textContent, bar: document.querySelector('.hd-prompt').textContent }));
+          check('P33 the prompt says "lowercase a — form 1 of 2" and shows the letter alone: no capital beside it, no form called by a letter',
+            head.glyph === 'a' && /^write lowercase a — form 1 of 2 × 6/.test(head.ask) && !/\bA\b/.test(head.bar) && !/variant/i.test(head.bar), JSON.stringify(head));
+          await page.click('#btnScore', { timeout: 4000 }).catch(() => {});
+          await page.waitForFunction(() => location.hash === '#/capture', null, { timeout: 8000 }).catch(() => {});
+          const sp = await page.evaluate(() => new Promise((res) => { const r = indexedDB.open('em-hand'); r.onsuccess = () => { r.result.transaction('specimens').objectStore('specimens').getAll().onsuccess = (e) => res(e.target.result.map((x) => ({ promptId: x.promptId, set: x.set, variant: x.variant }))); }; }));
+          check('P33 the draft is saved with its form, not lost', sp.length === 1 && sp[0].promptId === 'variants-61-A' && sp[0].set === 'variants' && sp[0].variant === 'A', JSON.stringify(sp));
+          await page.evaluate(() => { location.hash = '#/variants/variants-61-A'; });
+          await page.waitForFunction(() => location.hash === '#/variants', null, { timeout: 5000 }).catch(() => {});
+          check('P33 with nothing unfinished, an isolated form cannot be asked for: its address leads to the reference', (await page.evaluate(() => location.hash)) === '#/variants');
+          await page.evaluate(() => new Promise((res) => { const r = indexedDB.open('em-hand'); r.onsuccess = () => { const t = r.result.transaction('specimens', 'readwrite'); t.objectStore('specimens').clear(); t.oncomplete = res; }; }));
         } else await page.goto(`${base}/hand.html#/`);
         await page.waitForFunction(() => window.__hand);
         await page.evaluate((items) => new Promise((res) => {
@@ -2540,22 +2704,28 @@ async function partTwo(overrides = {}, only = null) {
         await page.waitForFunction(() => document.querySelectorAll('.hd-choose-card').length >= 2, null, { timeout: 60000 });
         await page.waitForTimeout(150);
         const got = await page.evaluate(() => ({
-          cards: [...document.querySelectorAll('.hd-choose-card')].map((c) => ({ v: c.dataset.variant, inked: [...c.querySelectorAll('canvas')].map((cv) => { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let k = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) k++; return k; }), text: c.textContent, checked: c.querySelector('input[name="pick"]').checked })),
+          cards: [...document.querySelectorAll('.hd-choose-card')].map((c) => ({ v: c.dataset.form, title: c.querySelector('h3').textContent, words: [...c.querySelectorAll('canvas[data-word]')].map((cv) => cv.dataset.word), inked: [...c.querySelectorAll('canvas')].map((cv) => { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let k = 0; for (let i = 3; i < d.length; i += 4) if (d[i]) k++; return k; }), text: c.textContent, checked: c.querySelector('input[name="pick"]').checked })),
           system: document.getElementById('chooseSystem').textContent,
-          coverage: document.getElementById('chooseCoverage').textContent,
+          coverage: document.getElementById('chooseCoverage').textContent, below: (document.getElementById('chooseWords') || {}).textContent || '',
+          accent: [...document.querySelectorAll('canvas[data-word]')].map((cv) => { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let a = 0, g = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 60) { if (d[i + 1] - d[i] > 40) a++; else g++; } return [a, g]; }),
           overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
         }));
         if (!tag) {
-          check('P33 the chooser shows n\'s two variants side by side, each with her ink and the regularised median drawn', got.cards.map((c) => c.v).join('') === 'AB' && got.cards.every((c) => c.inked.length === 2 && c.inked.every((k) => k > 50)), JSON.stringify(got.cards.map((c) => [c.v, c.inked])));
+          check('P33 the chooser shows lowercase n\'s two forms side by side, named "lowercase n — form 1 of 2" and "… 2 of 2", each with her isolated ink and the regularised median drawn',
+            got.cards.map((c) => c.title).join('|') === 'lowercase n — form 1 of 2|lowercase n — form 2 of 2' && got.cards.every((c) => c.inked.length >= 2 && c.inked.every((k) => k > 50)), JSON.stringify(got.cards.map((c) => [c.title, c.inked])));
+          const inWords = got.cards.flatMap((c) => c.words);
+          check('P33 beside the isolated median, the words each form came from, with that letter picked out in the accent and the rest of the word in ink; the misread word is not among them but is said to be flagged',
+            inWords.includes('and') && inWords.includes('linen') && !inWords.includes('ten') && got.accent.length === inWords.length && got.accent.every(([a, g]) => a > 40 && g > a) && /flagged as ambiguous and not shown/.test(got.below), JSON.stringify({ inWords, accent: got.accent.slice(0, 3), below: got.below }));
+          check('P33 nothing on the chooser calls a form by a letter', !/variant/i.test(got.cards.map((c) => c.text).join(' ') + got.system + got.coverage) && !/form [A-C]\b/.test(got.cards.map((c) => c.text).join(' ')));
           check('P33 each card carries the five measured criteria and its rank; the system line names her medians', got.cards.every((c) => /rank \d of 2/.test(c.text) && /1 system fit/.test(c.text) && /2 distinguishability/.test(c.text) && /3 repeatability/.test(c.text) && /4 join/.test(c.text) && /5 economy/.test(c.text)) && /Your system, from \d+ letters of natural writing/.test(got.system), got.system);
-          check('P33 nothing is preselected: no variant picked until she picks', got.cards.every((c) => !c.checked));
-          check('P33 the coverage report says what is too thin to judge and reads the whole specimen set', /too thin|provisional|judgeable/.test(got.coverage) && /The whole specimen set/.test(got.coverage) && /Fewest natural instances/.test(got.coverage), got.coverage.slice(0, 160));
-          await page.click('.hd-choose-card[data-variant="B"] input[name="pick"]');
+          check('P33 nothing is preselected: no form picked until she picks', got.cards.every((c) => !c.checked));
+          check('P33 the coverage report says how many letters were cut from her words and how many are flagged, and what the isolated reference holds', /\d+ letters cut out of your words; \d+ \([\d.]+%\) flagged/.test(got.coverage) && /On their own/.test(got.coverage) && /Fewest in your words/.test(got.coverage), got.coverage.slice(0, 200));
+          await page.click('.hd-choose-card[data-form="2"] input[name="pick"]');
           await page.waitForFunction(() => __hand.settings().targetPicks && __hand.settings().targetPicks.n);
           const spec = await page.evaluate(async () => JSON.parse(await __hand.specText()));
           const entry = spec.letters.find((e) => e.letter === 'n');
-          check('P33 a pick lands in settings and in the downloaded spec (n, variant B, its date and regularised parameters, revision 1)',
-            entry && entry.variant === 'B' && /^\d{4}-\d\d-\d\d$/.test(entry.date) && entry.params && Array.isArray(entry.median) && spec.revision === 1 && spec.format === 'em-hand-target', JSON.stringify({ revision: spec.revision, entry: entry && { v: entry.variant, d: entry.date } }));
+          check('P33 a pick lands in settings and in the downloaded spec (n, form 2, its date and regularised parameters, revision 1)',
+            entry && entry.form === 2 && !('variant' in entry) && /^\d{4}-\d\d-\d\d$/.test(entry.date) && entry.params && Array.isArray(entry.median) && spec.revision === 1 && spec.format === 'em-hand-target', JSON.stringify({ revision: spec.revision, entry: entry && { v: entry.form, d: entry.date } }));
         }
         check(`P33 nothing scrolls sideways${tag}`, got.overflow <= 0, String(got.overflow));
         check(`P33 no page errors${tag}`, errors.length === 0, errors.join(' | '));
@@ -2569,7 +2739,7 @@ async function partTwo(overrides = {}, only = null) {
        the practice block with its start button; every route's up link chain reaches home; the in-app back and
        the browser back agree (no growth, no return to the page left); a review's browser back skips the emptied
        drill; the chooser says where it stands and resumes at the next undecided letter. */
-    const ROUTE_HEADS = ['lessons', 'lesson', 'drill', 'capture', 'capture/<id>', 'variants', 'variants/<id>', 'choose', 'progress', 'catalogue', 'calibrate', 'settings', 'settings/data', 'diag'];
+    const ROUTE_HEADS = ['lessons', 'lesson', 'drill', 'capture', 'capture/<id>', 'variants', 'choose', 'progress', 'catalogue', 'calibrate', 'settings', 'settings/data', 'diag'];
     const headOf = (h) => { const [a, b] = (h || '#/').slice(2).split('/'); if (!a) return 'home'; if ((a === 'capture' || a === 'variants') && b) return `${a}/<id>`; if (a === 'settings' && b === 'data') return 'settings/data'; return a; };
     for (const [tag, vp, dsf] of [['inner, sideways', { width: 890, height: 626 }, 1], ['outer, upright', { width: 466, height: 678 }, 3]]) {
       await browserRun(overrides, { touch: true, viewport: vp, body: async ({ page, base, cdp, errors }) => {
@@ -2580,7 +2750,7 @@ async function partTwo(overrides = {}, only = null) {
         const links = () => page.evaluate(() => [...document.querySelectorAll('.hd-view:not([hidden]) a[href^="#/"]')]
           .filter((a) => { const r = a.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(a).visibility !== 'hidden'; }).map((a) => a.getAttribute('href')));
         await page.goto(`${base}/hand.html`);
-        await page.waitForFunction(() => window.__hand && document.getElementById('menuVariants').textContent.length > 0, null, { timeout: 8000 }).catch(() => {});
+        await page.waitForFunction(() => window.__hand && document.getElementById('menuCapture').textContent.length > 0, null, { timeout: 8000 }).catch(() => {});
         // home's first screen
         const first = await page.evaluate(() => {
           const r = (id) => document.getElementById(id).getBoundingClientRect();
@@ -2607,7 +2777,7 @@ async function partTwo(overrides = {}, only = null) {
         check(`P34 every route is reachable from home by visible links, no typed URL (${tag})`, missing.length === 0, missing.length ? `not reached: ${missing.join(', ')}` : [...seen].join(', '));
         // up from every route reaches home, one visible up link at a time
         const chains = [];
-        for (const start of ['#/lessons', '#/lesson/L2', '#/drill/L2/n', '#/capture', '#/capture/lower-61', '#/variants', '#/variants/variants-61-A', '#/choose', '#/progress', '#/catalogue', '#/calibrate', '#/settings', '#/settings/data', '#/diag']) {
+        for (const start of ['#/lessons', '#/lesson/L2', '#/drill/L2/n', '#/capture', '#/capture/word-and', '#/capture/lower-61', '#/variants', '#/choose', '#/progress', '#/catalogue', '#/calibrate', '#/settings', '#/settings/data', '#/diag']) {
           await page.goto(`${base}/hand.html${start}`);
           await page.waitForTimeout(250);
           const chain = [start];
@@ -2728,8 +2898,8 @@ async function partTwo(overrides = {}, only = null) {
 
   if (want('P26')) {
     await browserRun(overrides, { body: async ({ page, base, errors }) => {
-      await page.goto(`${base}/hand.html#/capture`);
-      await page.waitForFunction(() => window.__hand && document.getElementById('captureSets').children.length > 0);
+      await page.goto(`${base}/hand.html#/variants`);
+      await page.waitForFunction(() => window.__hand && document.getElementById('varSets').children.length > 0);
       const surf = surfaceFor(3, 21);
       const sp = (promptId, text, seed) => ({ id: `p26-${promptId}`, promptId, set: 'pairs', text, repsAsked: 6, createdAt: seed,
         surface: { xh: surf.xh, baselines: surf.baselines, pxPerMm: 5.2, cssWidth: 900, cssHeight: 700 },
@@ -2741,16 +2911,16 @@ async function partTwo(overrides = {}, only = null) {
       }), list);
       await page.reload();
       // the panel's heading is drawn whatever it holds: wait on it, then read the pairs (report, never throw)
-      await page.waitForFunction(() => document.querySelector('#capPairs h2') && document.getElementById('captureSets').children.length > 0);
+      await page.waitForFunction(() => document.querySelector('#capPairs h2') && document.getElementById('varSets').children.length > 0);
       const info = await page.evaluate(() => {
         const at = (k) => document.querySelector(`#capPairs [data-pair="${k}"]`);
-        return { sets: [...document.querySelectorAll('#captureSets h2')].map((h) => h.textContent),
+        return { sets: [...document.querySelectorAll('#varSets tr[data-set]')].map((h) => h.textContent), links: document.querySelectorAll('.hd-view:not([hidden]) a[href*="/capture/"], .hd-view:not([hidden]) a[href*="/variants/"]').length,
           rnm: at('rn-m') && at('rn-m').dataset.state, rnmText: at('rn-m') ? at('rn-m').textContent : 'no rn-m line', cld: at('cl-d') ? at('cl-d').textContent : 'no cl-d line' };
       });
-      check('P26 the capture page lists the new sets (joins, pairs, endings, capital into lowercase, ampersand and signature)',
-        ['Join contexts', 'Confusable pairs', 'Word endings', 'Capital into lowercase', 'Your ampersand and signature'].every((t) => info.sets.some((x) => x.includes(t))), info.sets.join(' | '));
-      check('P26 the confusable pairs are read from the stored specimens: rn/m distinct, cl/d asks for both',
-        info.rnm === 'distinct' && /rn vs m: distinct/.test(info.rnmText) && /cl vs d: write cl and d/.test(info.cld), `${info.rnmText} | ${info.cld}`);
+      check('P26 the reference lists what was captured before words (lowercase, capitals, joins, pairs, endings, capital into lowercase) with its counts, and asks for none of it again',
+        ['Lowercase', 'Capitals', 'Join contexts', 'Word endings', 'Capital into lowercase'].every((t) => info.sets.some((x) => x.startsWith(t))) && info.sets.some((x) => x === 'Confusable pairs2') && info.links === 0, info.sets.join(' | '));
+      check('P26 the confusable pairs are read from the stored specimens: rn/m distinct, cl/d said to be unread',
+        info.rnm === 'distinct' && /rn vs m: distinct/.test(info.rnmText) && /cl vs d: not read — cl and d were never captured alone/.test(info.cld), `${info.rnmText} | ${info.cld}`);
       check('P26 no page errors', errors.length === 0, errors.join(' | '));
     } });
   }
@@ -3059,15 +3229,15 @@ async function partTwo(overrides = {}, only = null) {
         };
       }));
       // a pen whose pressure varies, in capture mode
-      await page.goto(`${base}/hand.html#/capture/lower-6c`);
+      await page.goto(`${base}/hand.html#/capture/word-ill`);
       await page.waitForFunction(() => window.__hand && __hand.surface && __hand.surface.baselines.length > 0);
       await page.waitForTimeout(100);
       const [ox, oy] = await surfaceOrigin(page);
       const g = await geometry(page);
-      const strokes = write('l', 6, { xh: g.xh, baselines: g.baselines, left: 24 }, { perRow: 3, wobble: 0.006 });
+      const strokes = write('ill', 4, { xh: g.xh, baselines: g.baselines, left: 24 }, { perRow: 2, wobble: 0.006 });
       for (const st of strokes) await penStroke(cdp, st.samples.map((q) => [ox + q[0], oy + q[1]]), { pressure: (i) => 0.2 + 0.6 * Math.abs(Math.sin(i / 3)) });
       await page.click('#btnScore');
-      await page.waitForFunction(() => location.hash === '#/capture/lower-6d', null, { timeout: 8000 }).catch(() => {});
+      await page.waitForFunction(() => location.hash === '#/capture', null, { timeout: 8000 }).catch(() => {});
       const db = await readDb();
       const sp = db.specimens[0];
       check('P28 a pen whose pressure varies: the capture session is flagged pressureSupported true, with the range it saw',
@@ -3266,11 +3436,11 @@ async function partTwo(overrides = {}, only = null) {
       check('P30 folded home: today\'s lesson with its start button LINKED, the unfinished drill LINKED with its strokes kept, the streak against the target',
         /^L1 .* next, /.test(home.today) && !/unfold/.test(home.today) && /^#\/drill\/L1\//.test(home.start) && /L1 l \(4 strokes kept\)/.test(home.resume) && home.resumeLinks === 1 && /today \d+ of \d+/.test(home.streak), JSON.stringify(home));
       await page.goto(`${base}/hand.html#/capture`);
-      await page.waitForFunction(() => /next in the queue/.test(document.getElementById('capStatus').textContent), null, { timeout: 8000 }).catch(() => {});
-      const cap = await page.evaluate(() => ({ s: document.getElementById('capStatus').textContent, links: document.querySelectorAll('#captureSets a').length }));
+      await page.waitForFunction(() => /^start with these \d/.test((document.getElementById('wordGo') || {}).textContent || ''), null, { timeout: 8000 }).catch(() => {});
+      const cap = await page.evaluate(() => ({ s: document.getElementById('wordNext').textContent.replace(/\s+/g, ' ').trim(), words: document.querySelectorAll('#wordNext .hd-words li').length, go: (document.getElementById('wordGo') || { getAttribute: () => '' }).getAttribute('href'), links: document.querySelectorAll('#captureSets a').length }));
       await page.goto(`${base}/hand.html#/progress`);
       await page.waitForFunction(() => document.getElementById('progSummary').textContent.length > 0, null, { timeout: 8000 }).catch(() => {});
-      check('P30 folded: the capture queue names the next prompt and the prompts are links; progress shows', /next in the queue: a /.test(cap.s) && !/unfold/.test(cap.s) && cap.links > 0, cap.s);
+      check('P30 folded: the capture page lists the next words with a start link, and the figures and marks are links; progress shows', cap.words === 12 && /^#\/capture\/word-/.test(cap.go) && !/unfold/.test(cap.s) && cap.links > 0, JSON.stringify({ words: cap.words, go: cap.go, links: cap.links }));
       // unfold: tablet mode, and the drill comes back from home with every stroke
       await metrics(INNER);
       await page.goto(`${base}/hand.html#/`);
@@ -3365,7 +3535,7 @@ async function partTwo(overrides = {}, only = null) {
     const cals = { '466x678@3': { pxPerMm: 6.04, at: 1 }, '669x951@3': { pxPerMm: 6.03, at: 2 } };
     await browserRun(overrides, { touch: true, viewport: { width: 466, height: 678 }, init: LIE, settings: { keySeen: true, hintTurnDismissed: false, calibrations: cals }, body: async ({ page, base, cdp, errors }) => {
       await to(page, cdp, 'outer');
-      await page.goto(`${base}/hand.html#/capture/lower-61`);
+      await page.goto(`${base}/hand.html#/capture/word-an`);
       await ready(page);
       await page.waitForTimeout(300);
       const rowsOf = (H, X) => { let n = 0; for (let b = 2.7 * X; b + 1.25 * X <= H; b += 3.6 * X) n++; return n; };
@@ -3426,7 +3596,7 @@ async function partTwo(overrides = {}, only = null) {
       await to(page, cdp, 'outer');
       for (let i = 0; i < 4; i++) await ev('mouseMoved', [30 + 5 * i, 200 + 5 * i]);
       await ev('mouseReleased', [60, 230]);
-      const mid = await page.evaluate(() => { const d = __hand.drafts()['#/capture/lower-61']; const e = d && [d, ...(d.others || [])].find((x) => x.lattice === '669x951@3|landscape'); return { on: __hand.surface.strokes.length, len: e && e.strokes.at(-1).samples.length, cal: e && e.cal, waiting: document.getElementById('inputNote').textContent }; });
+      const mid = await page.evaluate(() => { const d = __hand.drafts()['#/capture/word-an']; const e = d && [d, ...(d.others || [])].find((x) => x.lattice === '669x951@3|landscape'); return { on: __hand.surface.strokes.length, len: e && e.strokes.at(-1).samples.length, cal: e && e.cal, waiting: document.getElementById('inputNote').textContent }; });
       check('P35 folded mid-stroke with no event sent: the stroke ends at its last real sample, is filed under the inner screen at the inner screen\'s scale, and nothing of it lands on the outer one',
         mid.on === 0 && mid.len === 9 && mid.cal && mid.cal.key === '669x951@3' && mid.cal.pxPerMm === 6.03 && /\d+ strokes? kept from another layout/.test(mid.waiting), JSON.stringify(mid));
       await look('outer', 'folded mid-stroke');
@@ -3443,9 +3613,9 @@ async function partTwo(overrides = {}, only = null) {
     } });
 
     // one screen measured, the outer: Eva's own state on Dec 18
-    await browserRun(overrides, { touch: true, viewport: { width: 466, height: 678 }, init: LIE, settings: { keySeen: true, hintTurnDismissed: true, calibrations: { '466x678@3': { pxPerMm: 6.03, at: 1 } } }, body: async ({ page, base, cdp, errors }) => {
+    await browserRun(overrides, { touch: true, viewport: { width: 466, height: 678 }, init: LIE, settings: { keySeen: true, hintTurnDismissed: true, wordSession: { at: 1, words: ['an', 'me', 'it'] }, calibrations: { '466x678@3': { pxPerMm: 6.03, at: 1 } } }, body: async ({ page, base, cdp, errors }) => {
       await to(page, cdp, 'outer');
-      await page.goto(`${base}/hand.html#/capture/lower-61`);
+      await page.goto(`${base}/hand.html#/capture/word-an`);
       await ready(page);
       await page.waitForTimeout(300);
       const asks = () => page.evaluate(() => !document.getElementById('calPrompt').hidden);
@@ -3454,7 +3624,7 @@ async function partTwo(overrides = {}, only = null) {
       const i1 = await asks();
       const said = await page.textContent('#calPromptText');
       check('P35 only the outer screen measured: folded, nothing is asked; unfolded — though Safari still reports the outer screen — it asks before writing and names the borrowed scale', !o1 && i1 && /borrowed, from the other screen \(466x678@3\)/.test(said), `${o1} ${i1} ${said}`);
-      const writeA = () => writeFixture(page, cdp, 'a', 4, { wobble: 0.008, perRow: 4, gap: 1.6 });
+      const writeA = () => writeFixture(page, cdp, 'an', 4, { wobble: 0.008, perRow: 4, gap: 1.6 });
       await page.click('#calPromptSkip', { timeout: 3000 }).catch(() => {});
       await writeA();
       // calibrated with that writing still open: it keeps the scale it was written at
@@ -3466,19 +3636,19 @@ async function partTwo(overrides = {}, only = null) {
       const stored = await page.evaluate(() => __hand.settings().calibrations);
       check('P35 the inner screen\'s calibration is stored beside the outer\'s, which is untouched', stored['466x678@3'].pxPerMm === 6.03 && !!stored['669x951@3'] && stored['669x951@3'].pxPerMm === 5.8, JSON.stringify(stored));
       // and through a reload: what comes back is the draft, not the page's memory
-      await page.evaluate(() => { location.hash = '#/capture/lower-61'; });
+      await page.evaluate(() => { location.hash = '#/capture/word-an'; });
       await page.reload();
       await ready(page);
       await page.waitForFunction(() => __hand.surface.strokes.length > 0, null, { timeout: 5000 }).catch(() => {});
       await page.waitForTimeout(200);
       const held = await page.evaluate(() => __hand.surface.xh);
       await page.click('#btnScore', { timeout: 3000 }).catch(() => {});
-      await page.waitForFunction(() => location.hash === '#/capture/lower-62', null, { timeout: 5000 }).catch(() => {});
+      await page.waitForFunction(() => location.hash === '#/capture/word-me', null, { timeout: 5000 }).catch(() => {});
       await page.waitForTimeout(250);
       const fresh = await page.evaluate(() => __hand.surface.xh);
-      await writeFixture(page, cdp, 'b', 4, { wobble: 0.008, perRow: 4, gap: 1.6 });
+      await writeFixture(page, cdp, 'me', 4, { wobble: 0.008, perRow: 4, fit: 0.3, gap: 1.6 });
       await page.click('#btnScore', { timeout: 3000 }).catch(() => {});
-      await page.waitForFunction(() => location.hash === '#/capture/lower-63', null, { timeout: 5000 }).catch(() => {});
+      await page.waitForFunction(() => location.hash === '#/capture/word-it', null, { timeout: 5000 }).catch(() => {});
       const sp = await specimens(page);
       const c = sp.map((x) => x.scale || {});
       check('P35 every specimen records the key, its px per mm and whose it was: the one written before measuring is borrowed (6.03, from the outer) although it was saved after; the next is measured (5.8)',
@@ -3548,25 +3718,41 @@ async function partTwo(overrides = {}, only = null) {
 
   if (want('P14')) {
     await browserRun(overrides, { body: async ({ page, base, cdp, errors }) => {
+      const listed = () => page.waitForFunction(() => window.__hand && document.getElementById('wordNext').children.length > 0 && /uncovered/.test(document.getElementById('wordState').textContent), null, { timeout: 20000 }).catch(() => {});
+      const words = () => page.evaluate(() => [...document.querySelectorAll('#wordNext .hd-words li > span:first-child')].map((x) => x.textContent));
       await page.goto(`${base}/hand.html#/capture`);
-      await page.waitForFunction(() => document.querySelectorAll('#captureSets .hd-cap-set').length > 0);
-      const sets = await page.evaluate(() => [...document.querySelectorAll('#captureSets .hd-cap-set')].map((d) => d.querySelectorAll('a').length));
-      check('P14 capture lists the specimen sets (lowercase has 26 prompts)', sets.length >= 4 && sets[0] === 26, sets.join(','));
-      await page.click('#captureSets a[href="#/capture/lower-61"]');
-      await page.waitForFunction(() => window.__hand && __hand.surface && __hand.surface.baselines.length > 0 && location.hash === '#/capture/lower-61');
-      await page.waitForTimeout(100);
-      const head = await page.evaluate(() => ({ glyph: document.getElementById('drillGlyph').textContent, btn: document.getElementById('btnScore').textContent }));
-      check('P14 the prompt opens on the writing surface with a save, not a score', head.glyph === 'a' && head.btn === 'save', JSON.stringify(head));
-      const fx = await writeFixture(page, cdp, 'a', 6, { wobble: 0.008, slantSd: 2, perRow: 3, gap: 1.6 });
+      await listed();
+      const first = await words(), said = await page.evaluate(() => ({ state: document.getElementById('wordState').textContent, cut: document.getElementById('wordCut').textContent, rows: document.querySelectorAll('#wordMissing tr[data-letter]').length, prompts: [...document.querySelectorAll('.hd-view:not([hidden]) a[href^="#/capture/"]')].map((a) => a.getAttribute('href').slice(10)) }));
+      check('P14 capture proposes twelve whole words to strike from before anything is written, and says what is uncovered and about how many words remain, letter by letter',
+        first.length === 12 && first.every((w) => /^[A-Za-z][a-z]+$/.test(w)) && /\d+ still uncovered/.test(said.state) && /about \d+ more words/.test(said.state) && said.rows === 52 && /nothing has been cut/.test(said.cut), `${first.join(' ')} | ${said.state}`);
+      check('P14 no isolated letter is asked for: every prompt on the page is a word or a mark that is not a letter', said.prompts.length > 20 && said.prompts.every((h) => /^(word|figures|punct|marks)-/.test(h)), said.prompts.filter((h) => !/^(figures|punct)-/.test(h)).join(' '));
+      await page.click(`#wordNext [data-strike="${first[1]}"]`); await page.waitForTimeout(100); await listed();
+      const second = await words();
+      await page.fill('#wordAddText', 'an'); await page.click('#wordAdd button'); await page.waitForTimeout(100);
+      await page.fill('#wordAddText', 'two words'); await page.click('#wordAdd button'); await page.waitForTimeout(100);
+      await page.reload(); await listed();
+      const third = await words(), kept = await page.evaluate(() => ({ struck: __hand.settings().wordsStruck, added: __hand.settings().wordsAdded }));
+      check('P14 a struck word is replaced and stays struck through a reload; a word of her own is taken, a phrase is not', !second.includes(first[1]) && second.length === 12 && !third.includes(first[1]) && kept.struck.join() === first[1] && kept.added.join() === 'an', JSON.stringify({ second, kept }));
+      await page.click('#wordGo');
+      await page.waitForFunction((w) => window.__hand && __hand.surface && __hand.surface.baselines.length > 0 && location.hash === `#/capture/word-${w}`, third[0], { timeout: 8000 }).catch(() => {});
+      const head = await page.evaluate(() => ({ glyph: document.getElementById('drillGlyph').textContent, ask: document.getElementById('drillAsk').textContent, note: document.getElementById('drillNote').textContent, btn: document.getElementById('btnScore').textContent }));
+      check('P14 starting the list opens its first word on the writing surface, four times, with a save and not a score', head.glyph === third[0] && head.ask.startsWith(`write ${third[0]} × 4`) && /Word 1 of 12/.test(head.note) && head.btn === 'save', JSON.stringify(head));
+      // the writing itself: a list of words the fixture can write
+      await page.evaluate(() => { const st = JSON.parse(localStorage.getItem('hand.settings.v1')); st.wordSession = { at: 1, words: ['and', 'me'] }; localStorage.setItem('hand.settings.v1', JSON.stringify(st)); });
+      await page.goto(`${base}/hand.html#/capture`); await page.reload(); await listed();
+      await page.click('#wordGo');
+      await page.waitForFunction(() => window.__hand && __hand.surface && __hand.surface.baselines.length > 0 && location.hash === '#/capture/word-and', null, { timeout: 8000 }).catch(() => {});
+      await page.waitForTimeout(150);
+      const fx = await writeFixture(page, cdp, 'and', 4, { wobble: 0.008, slantSd: 2, perRow: 2, gap: 1.6 });
       const total = fx.reduce((n, s) => n + s.samples.length, 0);
       await page.evaluate(() => { __inkReset(); __hand.surface.redraw(); });
       const red = await page.evaluate(() => __inkLog);
-      check(`P14 six a: drawn vertices === captured samples (${total}), no curve call`, red.moveTo + red.lineTo === total && red.curves === 0, `${red.moveTo} + ${red.lineTo}`);
+      check(`P14 four words: drawn vertices === captured samples (${total}), no curve call`, red.moveTo + red.lineTo === total && red.curves === 0, `${red.moveTo} + ${red.lineTo}`);
       const hashes = [];
       page.on('framenavigated', () => hashes.push(page.url()));
       await page.click('#btnScore');
       // a broken page may go nowhere: wait, but let the checks below report it (a red, never a throw)
-      await page.waitForFunction(() => location.hash === '#/capture/lower-62' || location.hash.startsWith('#/review/'), null, { timeout: 8000 }).catch(() => {});
+      await page.waitForFunction(() => location.hash === '#/capture/word-me' || location.hash.startsWith('#/review/'), null, { timeout: 8000 }).catch(() => {});
       await page.waitForTimeout(150);
       const db = await page.evaluate(() => new Promise((res) => {
         const r = indexedDB.open('em-hand');
@@ -3580,19 +3766,24 @@ async function partTwo(overrides = {}, only = null) {
       }));
       const sp = db.specimens[0];
       check('P14 save stores one specimen with every stroke as written (stroke and sample counts match the pen)',
-        db.specimens.length === 1 && sp.promptId === 'lower-61' && sp.strokes.length === fx.length && sp.strokes.every((s, i) => s.samples.length === fx[i].samples.length && s.samples[0].length === 7),
+        db.specimens.length === 1 && sp.promptId === 'word-and' && sp.set === 'word' && sp.strokes.length === fx.length && sp.strokes.every((s, i) => s.samples.length === fx[i].samples.length && s.samples[0].length === 7),
         `${db.specimens.length} specimen(s), ${sp && sp.strokes.length} strokes`);
       const glyphNow = await page.textContent('#drillGlyph');
-      check('P14 capture scores nothing: no attempt stored, no review opened, the next prompt (b) is up',
-        db.attempts.length === 0 && !hashes.some((h) => h.includes('#/review/')) && glyphNow === 'b', `${db.attempts.length} attempts, glyph ${glyphNow}`);
+      check('P14 capture scores nothing: no attempt stored, no review opened, the next word of the list (me) is up',
+        db.attempts.length === 0 && !hashes.some((h) => h.includes('#/review/')) && glyphNow === 'me', `${db.attempts.length} attempts, glyph ${glyphNow}`);
       await page.goto(`${base}/hand.html#/capture`);
       await page.waitForFunction(() => /\d+ specimen/.test(document.getElementById('capStatus').textContent));
       const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#capExport')]);
       const doc = JSON.parse(fs.readFileSync(await dl.path(), 'utf8'));
       const rec = doc.specimens && doc.specimens[0];
       const cmds = rec ? rec.repetitions.flatMap((r) => r.svg.paths.map((p) => p.d.split(/\s+/).filter((x) => /^[ML]$/.test(x)).length)).reduce((a, b) => a + b, 0) : 0;
-      check(`P14 the export downloads: schema ${doc.schemaVersion}, six repetitions, one path vertex per sample (${cmds} === ${total})`,
-        doc.format === 'em-hand-specimens' && doc.schemaVersion === 2 && rec && rec.repetitions.length === 6 && cmds === total && /^hand-specimens-/.test(dl.suggestedFilename()), dl.suggestedFilename());
+      check(`P14 the export downloads: schema ${doc.schemaVersion}, four repetitions, one path vertex per sample (${cmds} === ${total})`,
+        doc.format === 'em-hand-specimens' && doc.schemaVersion === 2 && rec && rec.repetitions.length === 4 && cmds === total && /^hand-specimens-/.test(dl.suggestedFilename()), dl.suggestedFilename());
+      check('P14 the word is saved cut into its letters, each with its entry and exit vectors, and the export carries them',
+        sp && Array.isArray(sp.glyphs) && sp.glyphs.map((x) => x.ch).join('') === 'andandandand' && sp.glyphs.every((x) => x.entry && x.exit && x.entry.at.length === 2 && typeof x.flagged === 'boolean') && JSON.stringify(rec.glyphs) === JSON.stringify(sp.glyphs) && rec.cutVersion === sp.cutVersion, sp && JSON.stringify((sp.glyphs || [])[1]));
+      await page.waitForFunction(() => /letters cut out/.test(document.getElementById('wordCut').textContent), null, { timeout: 8000 }).catch(() => {});
+      const cutNow = await page.textContent('#wordCut');
+      check('P14 the page reports how many letters were cut and what share was flagged', /^12 letters cut out of your words; \d+ \([\d.]+%\) flagged and not counted/.test(cutNow), cutNow);
       check('P14 the pen reported one pressure throughout: the session is flagged pressureSupported false and the export carries no pressure column',
         sp && sp.pressureSupported === false && rec && rec.pressureSupported === false && rec.fields.join() === 'x,y,t,tiltX,tiltY,twist' && rec.strokes.every((st) => st.samples.every((q) => q.length === 6)), rec && JSON.stringify({ flag: rec.pressureSupported, fields: rec.fields }));
       check('P14 no page errors', errors.length === 0, errors.join(' | '));
@@ -3606,7 +3797,15 @@ const MUTANTS = [
   { id: 'scoring-pushes-the-review', file: 'hand.js', breaks: ['P34'], from: "goTo(`#/review/${attempt.id}`, { replace: true });", to: "goTo(`#/review/${attempt.id}`);" },
   { id: 'the-chooser-is-off-the-home-list', file: 'hand.html', breaks: ['P34'], from: '        <li><a class="hd-menu-a" href="#/choose"><span class="hd-menu-name">choose the target hand</span><span class="hd-menu-state" id="menuChoose"></span></a></li>\n', to: '        <li hidden><span id="menuChoose"></span></li>\n' },
   { id: 'the-chooser-opens-at-the-first-letter', file: 'hand.js', breaks: ['P34'], from: "(cp.nextReady || have[0] || null)", to: "(have[0] || null)" },
-  { id: 'the-chooser-preselects-the-leader', file: 'hand.js', breaks: ['P33'], from: "<input type=\"radio\" name=\"pick\" value=\"${x.v}\"${picked ? ' checked' : ''}>", to: "<input type=\"radio\" name=\"pick\" value=\"${x.v}\"${picked || place === 1 ? ' checked' : ''}>" },
+  { id: 'the-chooser-preselects-the-leader', file: 'hand.js', breaks: ['P33'], from: "${picked ? ' checked' : ''}>", to: "${picked || place === 1 ? ' checked' : ''}>" },
+  { id: 'a-form-is-called-by-its-letter', file: 'hand-variants.js', breaks: ['P33'], from: "— form ${formNumber(v)} of", to: "— form ${v} of" },
+  { id: 'the-capital-beside-the-lowercase', file: 'hand.js', breaks: ['P33'], from: "$('drillGlyph').textContent = prompt.text;", to: "$('drillGlyph').textContent = prompt.variant ? `${prompt.text} ${prompt.variant}` : prompt.text;" },
+  { id: 'an-unfinished-form-cannot-be-reopened', file: 'hand.js', breaks: ['P33'], from: "parseVariantId(a) && draftHere()) {", to: "parseVariantId(a) && false) {" },
+  { id: 'the-word-shown-without-its-letter-picked-out', file: 'hand.js', breaks: ['P33'], from: "  for (const st of unit.strokes) line(st.uv);\n", to: "" },
+  { id: 'isolated-letters-still-asked-for', file: 'hand.js', breaks: ['P14'], from: "SPECIMEN_SETS.filter((set) => set.open).map(", to: "SPECIMEN_SETS.map(" },
+  { id: 'a-strike-is-forgotten', file: 'hand.js', breaks: ['P14'], from: "  saveWords({ wordsStruck: [...new Set([...(settings.wordsStruck || []), w])],", to: "  saveWords({ wordsStruck: settings.wordsStruck || []," },
+  { id: 'the-word-is-saved-uncut', file: 'hand.js', breaks: ['P14'], from: "  if (isWordSpecimen(sp)) { sp.glyphs = glyphRecords(sp); sp.cutVersion = CUT_VERSION; }\n", to: "" },
+  { id: 'the-list-is-dropped-after-a-word', file: 'hand.js', breaks: ['P14'], from: "goTo(ss ? `#/capture/${wordPrompt(ss.next).id}` : '#/capture', { replace: true });", to: "goTo('#/capture', { replace: true });" },
   { id: 'the-saved-variant-loses-its-id', file: 'hand.js', breaks: ['P33'], from: "    ...(prompt.variant ? { variant: prompt.variant } : {}),\n", to: "" },
   { id: 'the-catalogue-card-drops-its-n', file: 'hand.js', breaks: ['P32'], from: '`<span class="hd-cat-v">n ${n}</span>${m < n', to: '`<span class="hd-cat-v"></span>${m < n' },
   { id: 'midpoint-quadratic-smoothing', breaks: ['P2', 'P3', 'P31'], from: 'for (let i = start + 1; i < samples.length; i++) ctx.lineTo(samples[i][0], samples[i][1]);',
@@ -3669,7 +3868,7 @@ const SCORE_MUTANTS = [
   { id: 'an-up-link-always-replaces', file: 'hand-nav.js', breaks: ['S34 an up link to a parent that is an earlier entry'], from: "if (typeof stack[j] === 'string' && normHash(stack[j]) === t) return { go: j - i };", to: "if (false) return { go: j - i };" },
   { id: 'a-push-keeps-the-forward-entries', file: 'hand-nav.js', breaks: ['S34 going back then following'], from: "  else { stack.length = i + 1; stack.push(h);", to: "  else { stack.push(h);" },
   { id: 'a-hole-reads-as-home', file: 'hand-nav.js', breaks: ['S34 a hole'], from: "typeof stack[j] === 'string' && ", to: "" },
-  { id: 'the-chooser-offers-a-letter-with-nothing-to-choose', file: 'hand-choose.js', breaks: ['S34 a next letter with no variant'], from: "const nextReady = VARIANT_LETTERS.find((ch) => !p[ch] && has(ch)) || null;", to: "const nextReady = next;" },
+  { id: 'the-chooser-offers-a-letter-with-nothing-to-choose', file: 'hand-choose.js', breaks: ['S34 a next letter she has not written'], from: "const nextReady = VARIANT_LETTERS.find((ch) => !p[ch] && has(ch)) || null;", to: "const nextReady = next;" },
   { id: 'capitals-counted-with-lowercase', file: 'hand-choose.js', breaks: ["S34 the chooser's progress"], from: "const lower = part(VARIANT_LETTERS.filter(isLower))", to: "const lower = part(VARIANT_LETTERS)" },
   { id: 'the-shear-ignores-the-scale', file: 'hand-choose.js', breaks: ['S31 the regularised median lands'], from: "Math.tan(rad(m.slant)) / scaleY : 0;", to: "Math.tan(rad(m.slant)) : 0;" },
   { id: 'capitals-held-to-the-lowercase-slant', file: 'hand-choose.js', breaks: ['S31 a capital is held to the capitals'], from: "return isCap(ch) ? { slant: sys.capSlant, tol: sys.capSlantTol } : { slant: sys.slant, tol: sys.slantTol };", to: "return { slant: sys.slant, tol: sys.slantTol };" },
@@ -3678,7 +3877,25 @@ const SCORE_MUTANTS = [
   { id: 'the-fit-ranked-backwards', file: 'hand-choose.js', breaks: ['S31 the coherent variant ranks first'], from: "['fit', vs.map((x) => x.m.fit), 'low'],", to: "['fit', vs.map((x) => x.m.fit), 'high']," },
   { id: 'the-join-ranked-backwards', file: 'hand-choose.js', breaks: ['S31 an exit that runs on'], from: "['join', vs.map((x) => x.m.join), 'high'],", to: "['join', vs.map((x) => x.m.join), 'low']," },
   { id: 'capitals-compared-with-lowercase', file: 'hand-choose.js', breaks: ['S31 a capital is compared'], from: "    if (other === ch || caseOf(other) !== caseOf(ch) || other.length !== 1", to: "    if (other === ch || other.length !== 1" },
-  { id: 'a-new-pick-forgets-the-old', file: 'hand-choose.js', breaks: ['S31 the same picks again'], from: "const history = cur ? [...(cur.history || []), { variant: curBare.variant, date: curBare.date, params: curBare.params }] : [];", to: "const history = [];" },
+  { id: 'a-new-pick-forgets-the-old', file: 'hand-choose.js', breaks: ['S31 the same picks again'], from: "const history = cur ? [...(cur.history || []), { form: curBare.form, date: curBare.date, params: curBare.params }] : [];", to: "const history = [];" },
+  { id: 'an-old-pick-loses-its-form', file: 'hand-choose.js', breaks: ['S31 a file or a pick from before'], from: "(Number.isInteger(e.form) ? e.form : formNumber(e.variant));", to: "e.form;" },
+  { id: 'joins-counted-as-the-form', file: 'hand-choose.js', breaks: ['S38 the letters in her words are sorted'], from: "const TRIM_IN = [0, 0.5, 1], TRIM_OUT = [0, 0.45];", to: "const TRIM_IN = [0], TRIM_OUT = [0];" },
+  { id: 'the-nearest-form-always-wins', file: 'hand-choose.js', breaks: ['S38 between two forms'], from: "if (ds[0].d > FORM_CLEAR * ds[1].d)", to: "if (false)" },
+  { id: 'flagged-cuts-shown', file: 'hand-choose.js', breaks: ['S38 a flagged cut'], from: "const clean = glyphs.filter((g) => !g.rec.flagged)", to: "const clean = glyphs.filter(() => true)" },
+  { id: 'words-only-letters-not-choosable', file: 'hand-choose.js', breaks: ['S38 a letter she never wrote alone'], from: "new Map(inWords.length ? [", to: "new Map(false ? [" },
+  { id: 'the-cut-saws-the-o', file: 'hand-cut.js', breaks: ['S36 joined words'], from: "const TOP_JOIN = 'ovwbr'", to: "const TOP_JOIN = ''" },
+  { id: 'cut-on-the-ruled-line', file: 'hand-cut.js', breaks: ['S36 the cut is one structural point'], from: "const base = rest.resting ? rest.bottom : 0;", to: "const base = 0;" },
+  { id: 'nothing-is-ever-flagged', file: 'hand-cut.js', breaks: ['S36 ink that is not the word', 'S37 only whole words'], from: "flagged: why[j].size > 0, why: [...why[j]] };", to: "flagged: false, why: [] };" },
+  { id: 'the-entry-vector-turned-round', file: 'hand-cut.js', breaks: ['S36 the pieces reassemble'], from: "const entry = j === 0 ? vec('start', atoms[a].st, atoms[a].from) : joint[j - 1] ||", to: "const entry = j === 0 ? vec('start', atoms[a].st, atoms[a].from) : (joint[j - 1] && { ...joint[j - 1], dir: joint[j - 1].dir + 180 }) ||" },
+  { id: 'a-stale-cut-is-kept', file: 'hand-cut.js', breaks: ['S36 glyphs stored by this version'], from: "if (sp.cutVersion === CUT_VERSION && Array.isArray(sp.glyphs))", to: "if (Array.isArray(sp.glyphs))" },
+  { id: 'marks-left-on-the-last-letter', file: 'hand-cut.js', breaks: ['S36 partly joined'], from: "    owned[j].push(m);", to: "    owned[owned.length - 1].push(m);" },
+  { id: 'flagged-cuts-fill-a-cell', file: 'hand-coverage.js', breaks: ['S37 only whole words'], from: "    if (g.rec.flagged) flagged.set(g.cell, (flagged.get(g.cell) || 0) + 1);\n    else have", to: "    if (g.rec.flagged) flagged.set(g.cell, (flagged.get(g.cell) || 0) + 1);\n    have" },
+  { id: 'v-leaves-by-the-baseline', file: 'hand-coverage.js', breaks: ['S37 the classes'], from: "const TOP = 'ovwb'", to: "const TOP = 'owb'" },
+  { id: 'words-chosen-without-looking-at-coverage', file: 'hand-coverage.js', breaks: ['S37 a covered cell asks for nothing'], from: "need.set(c, Math.max(0, target - (cov.have.get(c) || 0)));", to: "need.set(c, target);" },
+  { id: 'long-words-first', file: 'hand-coverage.js', breaks: ['S37 short before long'], from: "const LENGTH_COST = 1.3;", to: "const LENGTH_COST = 0;" },
+  { id: 'her-words-wait-their-turn', file: 'hand-coverage.js', breaks: ['S37 her own vocabulary'], from: "const turn = ownLeft > 0 && out.length % OWN_EVERY === 0;", to: "const turn = false;" },
+  { id: 'a-struck-word-comes-back', file: 'hand-coverage.js', breaks: ['S37 a struck word'], from: "&& !seen.has(w) && !no.has(w)", to: "&& !seen.has(w)" },
+  { id: 'the-advice-ignores-the-scatter', file: 'hand-coverage.js', breaks: ["S37 the advice's own arithmetic"], from: "const effect2 = a2 - w2;", to: "const effect2 = a2;" },
   { id: 'the-slope-on-five-reps', file: 'hand-choose.js', breaks: ['S31 scatter\'s slope'], from: "export const SLOPE_MIN = 6;", to: "export const SLOPE_MIN = 5;" },
   { id: 'a-line-pooled-into-one-letter', file: 'hand-catalogue.js', breaks: ['S33 a line of six', 'S33 the x-height is the median of per-instance'],
     from: "  const seg = segment(rec.strokes, { xh: rec.surface.xh, baselines: rec.surface.baselines }, d);",
@@ -3686,10 +3903,10 @@ const SCORE_MUTANTS = [
   { id: 'the-line-reading-is-the-letter-top', file: 'hand-catalogue.js', breaks: ['S33 written 0.10 above'], from: "  e.lineTops = allHs.map((h) => (h.top != null ? h.bottom + h.top : null));", to: "  e.lineTops = allHs.map((h) => h.top);" },
   { id: 'the-chooser-reads-from-the-ruled-line', file: 'hand-choose.js', breaks: ['S33 written 0.10 above'], from: "perLetter.set(ch, { tops: hs.map((h) => h.top),", to: "perLetter.set(ch, { tops: hs.map((h) => (h.top != null ? h.bottom + h.top : null))," },
   { id: 'the-catalogue-pools-the-variants', file: 'hand-catalogue.js', breaks: ['S30 the catalogue keeps', 'S31 the system is measured'], from: "(rec.variant ? variants : rec.bakeoff ? bake : natural).push(i);", to: "(rec.bakeoff ? bake : natural).push(i);" },
-  { id: 'a-declaration-ignored', file: 'hand-variants.js', breaks: ['S30 "a has only one form"'], from: "  else if (declared === 1) next = null;\n", to: "" },
-  { id: 'capitals-before-lowercase', file: 'hand-variants.js', breaks: ['S30 lowercase before capitals', 'S30 the queue starts at a'], from: "'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')", to: "'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'.split('')" },
+  { id: 'a-declaration-ignored', file: 'hand-variants.js', breaks: ['S30 how many forms'], from: "Number.isInteger(declared) ? declared : 0", to: "0" },
+  { id: 'the-plain-line-mixed-into-a-form', file: 'hand-variants.js', breaks: ['S30 the reference counts'], from: "for (const [ch, m] of plain) if (!out.has(ch)) out.set(ch, m);", to: "for (const [ch, m] of plain) for (const sp of m.get('A')) add(out, ch, 'A', sp);" },
   { id: 'judgeable-on-one-session', file: 'hand-variants.js', breaks: ['S30 the bars'], from: "if (n >= JUDGE_REPS && sessions >= JUDGE_SESSIONS) return 'judgeable';", to: "if (n >= JUDGE_REPS) return 'judgeable';" },
-  { id: 'the-export-drops-the-variant', file: 'hand-capture.js', breaks: ['S30 the specimen export'], from: "...(sp.variant ? { variant: sp.variant } : {}), createdAt", to: "createdAt" },
+  { id: 'the-export-drops-the-variant', file: 'hand-capture.js', breaks: ['S30 the specimen export'], from: "...(sp.variant ? { variant: sp.variant, form: 'ABC'.indexOf(sp.variant) + 1 } : {}), createdAt", to: "createdAt" },
   { id: 'forms-without-the-silhouette-bar', file: 'hand-catalogue.js', breaks: ['S27 one form written with noise'], from: "  if (best && best.sil >= SIL_MIN) return { verdict: 'many'", to: "  if (best) return { verdict: 'many'" },
   { id: 'a-verdict-on-four-strokes', file: 'hand-catalogue.js', breaks: ['S27 under 12 instances'], from: "  if (n < CLUSTER_MIN_N) return { verdict: 'insufficient', n, need: CLUSTER_MIN_N };\n", to: "" },
   { id: 'a-predictor-without-the-permutation', file: 'hand-catalogue.js', breaks: ['S27 two forms at random'], from: "const found = testable.filter((t) => t.p <= bar && t.V >= PRED_V_MIN)", to: "const found = testable.filter((t) => t.V > 0)" },
@@ -3828,7 +4045,7 @@ async function scoreNegativeControl() {
       const before = results.length;
       QUIET = true;
       const url = pathToFileURL(f).href;
-      NODE_MOD = { 'hand-variants.js': pathToFileURL(path.join(sub, 'hand-variants.js')).href, 'hand-choose.js': pathToFileURL(path.join(sub, 'hand-choose.js')).href, 'hand-nav.js': pathToFileURL(path.join(sub, 'hand-nav.js')).href };
+      NODE_MOD = { 'hand-variants.js': pathToFileURL(path.join(sub, 'hand-variants.js')).href, 'hand-choose.js': pathToFileURL(path.join(sub, 'hand-choose.js')).href, 'hand-nav.js': pathToFileURL(path.join(sub, 'hand-nav.js')).href, 'hand-cut.js': pathToFileURL(path.join(sub, 'hand-cut.js')).href, 'hand-coverage.js': pathToFileURL(path.join(sub, 'hand-coverage.js')).href };
       await partOne(file === 'hand-score.js' ? url : undefined, m.breaks, file === 'hand-store.js' ? url : undefined, file === 'hand-capture.js' ? url : undefined, file === 'hand-progress.js' ? url : undefined, file === 'hand-lessons.js' ? url : undefined, file === 'hand-rescore.js' ? url : undefined, file === 'hand-device.js' ? url : undefined, file === 'hand-catalogue.js' ? url : undefined);
       QUIET = false;
       NODE_MOD = {};

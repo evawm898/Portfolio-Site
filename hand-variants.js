@@ -1,24 +1,24 @@
-/* hand-variants.js — /hand variant capture (Phase B1 of the target hand) and
-   the coverage report (B4). Pure: no DOM, no storage. Read
-   docs/hand-target-hand.md first.
+/* hand-variants.js — the names of letters and forms, and the ISOLATED forms
+   Eva captured before Dec 24 (the no-context reference). Pure: no DOM, no
+   storage. Read docs/hand-words-plan.md and docs/hand-target-hand.md.
 
-   VARIANT CAPTURE. Eva produces her variants deliberately instead of waiting
-   for the catalogue's clustering to find them. Per letter (lowercase a–z, then
-   capitals A–Z): variant A, "write your a"; variant B, "write a different way
-   you sometimes write a"; a third, C, if she has one. After A she can say the
-   letter has only one form, after B that there is no third. Each capture is a
-   specimen in the ordinary specimens store with `set: 'variants'` and
-   `variant` — so every rep carries its variant id from capture, and both
-   exports already hold it. The declarations are `settings.variantForms`
-   ({ [letter]: total forms }).
+   NAMES. A letter is always said with its case, a form is always a number:
+   "lowercase a — form 1 of 2", "capital A — form 1 of 1". Nothing on the page
+   may call a form by a letter: "variant A of a" could mean either.
 
-   These captures are deliberate, so the catalogue keeps them apart from the
-   natural writing (hand-catalogue.js `recordsOf`). */
+   THE REFERENCE. Until Dec 24 each letter's forms were written alone, six
+   times, on purpose: a specimen in the ordinary store with `set: 'variants'`
+   and `variant: 'A' | 'B' | 'C'` (the stored key; it stays, records are never
+   rewritten, and it is shown as form 1, 2, 3). Capture is whole words now
+   (hand-coverage.js), so no more of them are asked for. The catalogue keeps
+   them apart from the natural writing (hand-catalogue.js `recordsOf`): a form
+   written on request says nothing about how often she writes it.
+   `settings.variantForms` ({ [letter]: total }) is how many she said it has. */
 
 import { specimenUnits } from './hand-capture.js';
 
 export const VARIANT_SET = 'variants';
-export const VARIANT_IDS = ['A', 'B', 'C'];
+export const VARIANT_IDS = ['A', 'B', 'C'];          // stored keys, never shown
 export const VARIANT_REPS = 6;
 export const VARIANT_LETTERS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
 
@@ -27,16 +27,22 @@ export const THIN_UNDER = 6;      // fewer reps than this: too thin to judge
 export const JUDGE_REPS = 12;     // at least this many …
 export const JUDGE_SESSIONS = 2;  // … over at least this many sessions
 
+/* ------------------------------------------------------------------- names */
+export function letterName(ch) {
+  return /^[a-z]$/.test(ch) ? `lowercase ${ch}` : /^[A-Z]$/.test(ch) ? `capital ${ch}` : ch;
+}
+export const formNumber = (v) => VARIANT_IDS.indexOf(v) + 1;
+/* How many forms a letter has: what she said, never fewer than what is there. */
+export function formTotal(captured, declared) {
+  return Math.max(1, Number.isInteger(declared) ? declared : 0, ...captured.map(formNumber));
+}
+export function formLabel(ch, v, total) { return `${letterName(ch)} — form ${formNumber(v)} of ${Math.max(total, formNumber(v))}`; }
+
 const hex = (ch) => ch.codePointAt(0).toString(16);
 export function variantPromptId(ch, v) { return `${VARIANT_SET}-${hex(ch)}-${v}`; }
-export function variantAsk(ch, v) {
-  if (v === 'A') return `write your ${ch}`;
-  if (v === 'B') return `write a different way you sometimes write ${ch}`;
-  return `write a third way you write ${ch}`;
-}
-/* The prompt the capture surface takes (hand-capture's prompt shape, plus the variant). */
-export function variantPrompt(ch, v) {
-  return { id: variantPromptId(ch, v), set: VARIANT_SET, text: ch, reps: VARIANT_REPS, variant: v, ask: variantAsk(ch, v) };
+/* The prompt of an isolated form. Only an unfinished draft still opens one. */
+export function variantPrompt(ch, v, total = 1) {
+  return { id: variantPromptId(ch, v), set: VARIANT_SET, text: ch, reps: VARIANT_REPS, variant: v, label: formLabel(ch, v, total) };
 }
 /* `variants-61-B` → { ch: 'a', v: 'B' }; anything else → null. */
 export function parseVariantId(id) {
@@ -47,61 +53,22 @@ export function parseVariantId(id) {
 }
 export function isVariantSpecimen(sp) { return !!sp && (sp.set === VARIANT_SET || !!parseVariantId(sp.promptId)); }
 
-/* The variant specimens by letter and variant: Map ch → Map v → [specimen]. */
-export function byVariant(specimens) {
-  const out = new Map();
+/* The isolated forms by letter: Map ch → Map v → [specimen]. A letter with no
+   form captured on purpose has the plain isolated line she wrote of it (the
+   lowercase and capitals sheets) as its form 1. */
+export function byForm(specimens) {
+  const out = new Map(), plain = new Map();
+  const add = (to, ch, v, sp) => { if (!to.has(ch)) to.set(ch, new Map()); const m = to.get(ch); if (!m.has(v)) m.set(v, []); m.get(v).push(sp); };
   for (const sp of specimens) {
     const p = parseVariantId(sp.promptId);
-    if (!p) continue;
-    if (!out.has(p.ch)) out.set(p.ch, new Map());
-    const m = out.get(p.ch);
-    if (!m.has(p.v)) m.set(p.v, []);
-    m.get(p.v).push(sp);
+    if (p) add(out, p.ch, p.v, sp);
+    else if ((sp.set === 'lower' || sp.set === 'upper') && VARIANT_LETTERS.includes(sp.text)) add(plain, sp.text, 'A', sp);
   }
+  for (const [ch, m] of plain) if (!out.has(ch)) out.set(ch, m);
   return out;
 }
 
-/* One letter's capture state. forms: the declared total (1, 2 or 3) or null. */
-export function letterState(ch, specs, forms) {
-  const has = (v) => !!(specs && specs.get(v) && specs.get(v).length);
-  const declared = Number.isInteger(forms) ? forms : null;
-  let next = null;
-  if (!has('A')) next = 'A';
-  else if (declared === 1) next = null;
-  else if (!has('B')) next = 'B';
-  else if (declared === 2) next = null;
-  else if (!has('C')) next = 'C';
-  const captured = VARIANT_IDS.filter(has);
-  return { ch, captured, declared, next, done: next === null };
-}
-
-/* The queue: every letter's state, and the next step in sheet order. */
-export function variantQueue(specimens, variantForms = {}) {
-  const bv = byVariant(specimens);
-  const letters = VARIANT_LETTERS.map((ch) => letterState(ch, bv.get(ch), variantForms[ch]));
-  const first = letters.find((l) => !l.done) || null;
-  return {
-    letters,
-    next: first ? { ch: first.ch, v: first.next, prompt: variantPrompt(first.ch, first.next) } : null,
-    done: letters.filter((l) => l.done).length,
-    lowerDone: letters.filter((l) => l.done && l.ch === l.ch.toLowerCase()).length,
-    upperDone: letters.filter((l) => l.done && l.ch !== l.ch.toLowerCase()).length,
-  };
-}
-
-/* What the writer may say after saving variant v of ch: { offer: 'single' | 'noThird' | null }. */
-export function declarationAfter(v) { return v === 'A' ? 'single' : v === 'B' ? 'noThird' : null; }
-
-/* A declaration applied to variantForms (returns a new object). */
-export function declare(variantForms, ch, kind) {
-  const out = { ...(variantForms || {}) };
-  if (kind === 'single') out[ch] = 1;
-  else if (kind === 'noThird') out[ch] = 2;
-  else if (kind === 'undo') delete out[ch];
-  return out;
-}
-
-/* ------------------------------------------------------------- coverage */
+/* ---------------------------------------------------------- the reference */
 
 /* The judgement on n reps over s sessions. */
 export function judge(n, sessions) {
@@ -115,47 +82,17 @@ export const JUDGE_TEXT = {
   judgeable: 'judgeable',
 };
 
-/* Reps per variant per letter. A rep is a repetition the segmentation found
-   (not the count asked for); a session is one saved specimen. `unitsOf` is
-   injected for speed in the page (it may be memoised); it defaults to
-   hand-capture's own segmentation. */
-export function variantCoverage(specimens, variantForms = {}, unitsOf = specimenUnits) {
-  const bv = byVariant(specimens);
-  const rows = [];
-  for (const ch of VARIANT_LETTERS) {
-    const m = bv.get(ch);
-    const state = letterState(ch, m, variantForms[ch]);
-    const variants = VARIANT_IDS.filter((v) => m && m.get(v)).map((v) => {
-      const specs = m.get(v);
-      const reps = specs.reduce((n, sp) => n + unitsOf(sp).length, 0);
+/* Reps per isolated form per letter. A rep is a repetition the segmentation
+   found (not the count asked for); a session is one saved specimen. */
+export function formCoverage(specimens, variantForms = {}, unitsOf = specimenUnits) {
+  const bf = byForm(specimens);
+  const rows = VARIANT_LETTERS.filter((ch) => bf.has(ch)).map((ch) => {
+    const m = bf.get(ch), captured = VARIANT_IDS.filter((v) => m.has(v));
+    return { ch, total: formTotal(captured, variantForms[ch]), forms: captured.map((v) => {
+      const specs = m.get(v), reps = specs.reduce((n, sp) => n + unitsOf(sp).length, 0);
       return { v, reps, sessions: specs.length, judge: judge(reps, specs.length) };
-    });
-    rows.push({ ch, state, variants });
-  }
-  const all = rows.flatMap((r) => r.variants);
-  return {
-    rows,
-    counts: { thin: all.filter((x) => x.judge === 'thin').length, provisional: all.filter((x) => x.judge === 'provisional').length, judgeable: all.filter((x) => x.judge === 'judgeable').length },
-    untouched: rows.filter((r) => !r.variants.length).map((r) => r.ch),
-  };
-}
-
-/* What is underweighted across the WHOLE specimen set (variants aside):
-   specimens and reps per set against its prompt count, thinnest first; and
-   the letters with the fewest natural instances (passed in: the catalogue's
-   per-letter n, Map ch → n). `sets` is hand-capture's SPECIMEN_SETS. */
-export function setCoverage(specimens, sets, unitsOf = specimenUnits) {
-  const bySet = new Map();
-  for (const sp of specimens) {
-    if (isVariantSpecimen(sp)) continue;
-    if (!bySet.has(sp.set)) bySet.set(sp.set, []);
-    bySet.get(sp.set).push(sp);
-  }
-  return sets.map((s) => {
-    const list = bySet.get(s.id) || [];
-    const prompts = s.prompts.length;
-    const touched = new Set(list.map((sp) => sp.promptId)).size;
-    const reps = list.reduce((n, sp) => n + unitsOf(sp).length, 0);
-    return { id: s.id, title: s.title, prompts, specimens: list.length, touched, reps, perPrompt: prompts ? list.length / prompts : 0 };
-  }).sort((a, b) => a.perPrompt - b.perPrompt || a.specimens - b.specimens);
+    }) };
+  });
+  const all = rows.flatMap((r) => r.forms), count = (j) => all.filter((x) => x.judge === j).length;
+  return { rows, counts: { thin: count('thin'), provisional: count('provisional'), judgeable: count('judgeable') }, untouched: VARIANT_LETTERS.filter((ch) => !bf.has(ch)) };
 }
