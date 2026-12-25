@@ -10,6 +10,8 @@
 import * as M from './model.js';
 import * as O from './ops.js';
 import * as K from './make.js';
+import * as D from './derive.js';
+import * as X from './trace.js';
 
 const fail = (m) => { throw new M.DraperError(m); };
 /* What a place in the list takes. id: a name. loc: a place on an outline. end: a place, or a dart. xy: a point in cm. */
@@ -50,6 +52,11 @@ export const OPS = {
   drill: { run: K.drill, args: { piece: req('id'), at: req('xy'), name: may('id') } },
   ease: { run: K.easeSeam, args: { seam: req('id'), amount: req('num') } },
   finish: { run: K.finishEdges, args: { edges: req('sides'), method: req('id'), id: may('id') } },
+  blank: { run: K.setBlank, args: { piece: req('id'), as: req('face|folded') } },
+  lining: { run: D.lining, args: { piece: req('id'), as: may('id'), ease: may('num'), shorter: may('num') } },
+  interfacing: { run: D.interfacing, args: { piece: req('id'), edges: may('ids'), width: may('num'), as: may('id') } },
+  closure: { run: D.closure, args: { seam: req('id'), kind: req('hooks|snaps|lacing|zipper'), spacing: may('num'), from: may('num'), to: may('num'), why: may('id') } },
+  'traced-piece': { run: X.tracedPiece, args: { piece: req('id'), points: req('xys'), curve: may('ids'), name: may('id'), grain: may('xys'), long: may('x|y'), sa: may('num'), inset: may('num'), cut: may('num'), fabric: may('id') } },
   replace: { run: O.replaceAll, args: { pattern: req('pattern') } },
 };
 /* What a new pattern with a different outline would do is the operation's business; what is missing from the step is ours. */

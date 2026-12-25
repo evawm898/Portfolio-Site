@@ -17,6 +17,13 @@
 <title>Draper — Eva Maskalenko</title>
 <meta name="description" content="Draper — a pattern-drafting tool.">
 <meta name="robots" content="noindex, nofollow">
+<!-- three.js is loaded only when the body is shown (draper/page-body.js), from this site. -->
+<script type="importmap">
+{ "imports": {
+    "three": "./dress/vendor/three.module.js",
+    "three/addons/controls/OrbitControls.js": "./dress/vendor/controls/OrbitControls.js"
+} }
+</script>
 <link rel="stylesheet" href="tokens.css">
 <link rel="stylesheet" href="assets/fonts/hand/hand-fonts.css">
 <link rel="stylesheet" href="draper.css">

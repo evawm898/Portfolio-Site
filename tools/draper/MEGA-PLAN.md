@@ -35,19 +35,32 @@ Started Dec 24, 2026. Branch `claude/charming-gates-z2s35v`.
 |---|---|---|---|
 | G1 | Piece-making operations: rect, flounce, cuff (face / folded), facing, sleeve, copy-piece, delete-piece, ease, finish | done | `draper/make.js`, `checks/make.mjs` A1–A35 |
 | G2 | Lengthen/shorten lines and drill holes, drawn and printed; `lengthen` | done | `draper/make.js`, `print.js`, `view.js` |
-| G3 | Storage safety: persist(), last exported, export prompt | in progress | |
-| G4 | Two tabs: the second is read-only | in progress | |
-| M2 | Blocks from measurements; photo trace | in progress | |
-| M3 | Fit-correction loop | in progress | |
-| M4 | Style lines on the body | not started | |
-| M5 | Fabric against design: rules | in progress | |
-| M6 | Layout | in progress | |
-| M7 | Derived pieces and instructions | in progress | |
-| M8 | Drape | not started | |
-| M9 | Claude loop | not started | |
+| G3 | Storage safety: persist(), last exported, export prompt | done | `draper/store.js`, `guard.js`, `checks/storage.mjs`, `notes/storage.md` |
+| G4 | Two tabs: the second is read-only, with a notice | done | `draper/store.js` (Tabs), `e2e/storage.mjs` |
+| M2 | Blocks from measurements (bodice, skirt, sleeve; woven and knit); photo trace within 2 mm (worst corner 1.83 mm) | done | `draper/blocks.js`, `trace.js`, `notes/blocks.md`, `notes/trace.md` |
+| M3 | Fit-correction loop: eleven corrections, each compiled to existing steps on the block | done | `draper/fit.js`, `notes/fit.md` |
+| M4 | Style lines on the body | not started (a helper was briefed and stopped by the usage limit before writing a file) | |
+| M5 | Fabric against design: rules; hard errors hold the PDF | done | `draper/rules.js`, `page-review.js`, `e2e/hold.mjs`, `notes/rules.md` |
+| M6 | Layout: Demo A's main cloth takes 86.5 cm of 230 at 140 wide; two overflow cases get a workable suggestion | done | `draper/nest.js`, `notes/nest.md` |
+| M7 | Derived pieces (lining, interfacing, closure) and instructions; printable | done | `draper/derive.js`, `instruct.js`, `print-text.js`, `notes/instruct.md` |
+| M8 | Drape | not started (same) | |
+| M9 | Claude loop: copy, apply, before/after, accept, reject, undo | done | `draper/claude.js`, `page-claude.js` |
 | M10 | From reference: fabric video protocol, wizard | not started | |
 | M11 | Toiles and fitting method | not started | |
-| M12 | Output and polish | not started | |
+| M12 | Output and polish | partly: tiled PDF with test square existed; printable instructions done; folded and unfolded runs in every e2e | |
+
+Gates as of Dec 25: `verify-draper.mjs` 291 passed, `--page-control` 16 of 16; `verify-mega.mjs` 388 passed; `e2e-mega.mjs` 177 passed.
+
+### Known gaps (found, not fixed)
+
+- `match-point` cannot be placed on a seam whose two sides are on one piece.
+- `project.rebase` can lose a seam that was made and then gathered; `fit.lostSeams` catches it for the open design only.
+- A pinch at the back neck of a back cut on the fold splits the `neck` edge.
+- An extra panel that calls `ctx.act` outside `ctx.attempt` throws in a read-only tab.
+- Photo trace: lens distortion (k1 -0.05) can reach 2.23 mm and is rarely flagged by the grid check.
+- `NEED_PCT` is written in two modules.
+- Seam truing is checked after every step (check tab, review tab); the red flag of the brief is a plum rule (decision 7).
+- Each helper's `tools/draper/notes/<name>.md` has the detail.
 
 ## Decisions for Eva
 
@@ -62,6 +75,18 @@ Each was needed to go on; each can be overturned.
 6. **Demo A as drafted** (`tools/draper/demos/demo-a-steps.txt`): cap ease 2.5 cm, wrist 40 cm gathered 1.82 to 1 into a 22 cm folded cuff with a 2 cm lap, rectangular peplum pieces gathered 1.8 to 1,
    neck facings 4 cm, centre-back opening with hooks. Every one of those numbers is a placeholder for a taste call.
 
+7. **Errors are not drawn in red.** `DESIGN.md` rule 2 forbids red on this site and the palette gate fails every PR that adds it. A hard error is ink text behind a 3 px plum rule, with "!" before each, and it holds the PDF.
+8. **Which body:** the PLACEHOLDER demo body (`tools/draper/demos/measurements.json`), flagged as such everywhere. Yours go in on your device.
+9. **Blocks** (`notes/blocks.md`): woven ease 8 / 4 / 4 cm bust / waist / hip; sleeve cap ease 2, wrist ease 8, upper arm 5 (knit 0 / 2 / 0); skirt 60 cm when not measured; the woven skirt back has a centre-back seam with the opening; darts under 1 cm a quarter are not drafted.
+10. **Fit** (`notes/fit.md`): a back-neck pinch on a seamed back leans the seam in; on the fold it becomes a 7 cm neck dart. An amount is the whole pinch. Limits: 4 cm neck / shoulder / armhole, 5 swayback, 8 seams, 20 length.
+11. **Rules** (`notes/rules.md`): a card is a stretch cloth from 10 % across; use at most half the card's stretch and no more than -10 %; a corner over 25 degrees holds printing; serger wording, zipper and a missing lengthen line are warnings.
+12. **Layout** (`notes/nest.md`): lace and chiffon taken as 140 cm wide with no direction; with nap nothing is cut crosswise; "buy more" rounds up to 10 cm; "gather less" tries 1.5 to 1.
+13. **Instructions** (`notes/instruct.md`): lace is basted to the base first and each dart sewn once through both; Demo A's cuff opens 7 cm at the underarm seam; 17 hooks at 2.5 cm down the centre back; clear elastic in every gathered knit seam.
+14. **Storage** (`notes/storage.md`): asks for a file at 10 steps, at a block correction, or when the file is over 3 days old; "not now" holds for 5 steps; the second tab never takes over by itself.
+15. **Trace** (`notes/trace.md`): the photo is not stored with the project; a piece with no grainline gets one along the rectangle's long side, flagged assumed.
+
 ## Log
 
 - **Dec 24** G1, G2: `draper/make.js`, twelve new steps, `docs/draper-ops.md`, Demo A's steps; the bodice example and the demos regenerated with lengthen/shorten lines.
+- **Dec 24** M9 (Claude loop), M2 blocks.
+- **Dec 25** G3, G4, M2 trace, M3, M5, M6, M7 integrated; new steps `blank`, `lining`, `interfacing`, `closure`, `traced-piece`; Demo A's steps set the closure and the peplum side match point; hard errors hold the PDF (`e2e/hold.mjs`).

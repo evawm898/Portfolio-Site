@@ -16,7 +16,7 @@ const run = (piece, edges, start) => ({ piece, edges, start });
 
 /* Where a new piece goes: at the end of the lowest row of pieces, or on a new row below when that row is 140 cm wide. */
 const ROW = 140;
-function settle(p, id) {
+export function settle(p, id) {
   const pc = p.pieces[id], b = G.bounds(M.outlinePoly(pc, 0.1)), others = Object.entries(p.pieces).filter(([k]) => k !== id).map(([, q]) => ({ at: q.place || [0, 0], b: G.bounds(M.outlinePoly(q, 0.1)) }));
   if (!others.length) { pc.place = [0, 0]; return; }
   const top = Math.max(...others.map((o) => o.at[1])), row = others.filter((o) => o.at[1] >= top - 1), right = Math.max(...row.map((o) => o.at[0] + o.b.x1)), bottom = Math.max(...others.map((o) => o.at[1] + o.b.y1));
@@ -253,6 +253,8 @@ export function drillHoles(pc) {
 }
 
 /* ------------------------------------------------------------ small things about seams and finishes */
+/* blank { piece, as: face | folded }: says what a cuff or band is: the face alone, or a blank folded along its middle. */
+export const setBlank = operation('Blank', (p, a, r) => { const pc = M.pieceOf(p, a.piece); if (!M.BLANKS.includes(a.as)) fail('as is face or folded.'); pc.blank = a.as; r.touch(a.piece); });
 export const easeSeam = operation('Ease', (p, a) => { const s = M.seamOf(p, a.seam), e = Number(a.amount); if (s.b === 'mirror') fail('A seam to its own mirror image has no ease.'); if (!Number.isFinite(e) || Math.abs(e) > 20) fail('Give the ease in cm: how much longer side b is.'); delete s.gather; if (e) s.ease = e; else delete s.ease; });
 /* finish { edges: [{piece, edge}…], method, id? }: an edge that is hemmed, bound or left raw, for the sewing order. */
 export const finishEdges = operation('Finish', (p, a) => {

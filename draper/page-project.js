@@ -4,6 +4,7 @@ import * as M from './model.js';
 import * as P from './project.js';
 import * as T from './steps.js';
 import { CARDS, readCard, unbundle } from './sim/card.js';
+import { READ_ONLY, FREED } from './guard.js';
 
 const pictures = new Map();                                          // addresses of the pictures on show, for as long as their project is open
 export function forgetPictures() { for (const p of pictures.values()) URL.revokeObjectURL(p); pictures.clear(); }
@@ -27,11 +28,15 @@ export function projectPanel({ S, h, button, field, pick, page }) {
   const file = (label, id, accept, on, many) => h('label', { class: 'dp-file' }, label, h('input', { type: 'file', id, accept, multiple: many, onchange: async (e) => { const fs = [...e.target.files]; e.target.value = ''; await on(fs); } }));
   const area = (label, value, on, id, extra = {}) => field(label, h('textarea', { id, class: 'dp-words', value, oninput: word(on), ...extra }));
 
+  /* a read-only tab may look, print, save a file and go to another project; everything else in this panel is switched off */
+  const FREE = new Set(['exportProject', 'exportNow', 'importProject', 'copySteps', 'another', 'takeOver2']), free = (n) => { n.setAttribute('data-free', ''); return n; };
+  if (page.readOnly) add(h('div', { class: 'dp-say', id: 'roSay' }, page.readOnly === 'freed' ? FREED : READ_ONLY, page.readOnly === 'freed' && h('div', { class: 'dp-row' }, button('take over editing', page.takeOver, { go: true, id: 'takeOver2' }))));
+  const why = page.ask(); if (why) add(h('div', { class: 'dp-say', id: 'exportAsk' }, `${why} Save a project file: this browser may clear what it keeps.`, h('div', { class: 'dp-row' }, button('save a project file', page.exportProject, { go: true, id: 'exportNow' }), button('not now', page.later, { id: 'exportLater' }))));
   if (S.incoming) add(h('div', { class: 'dp-say', id: 'incoming' }, `"${S.incoming.project.name}" is already on this device, and the two are not the same.`), h('div', { class: 'dp-row' }, button('replace the one here', () => page.settle('replace'), { id: 'incomingReplace' }), button('keep both', () => page.settle('both'), { id: 'incomingBoth' }), button('cancel', () => page.settle(null))));
   if (S.news) add(h('p', { class: 'dp-say', id: 'news' }, S.news));
 
   add(field('Project', h('input', { type: 'text', value: pr.name, id: 'projectName', oninput: word((v) => { pr.name = v.trim() || 'Untitled'; }) })), area('Notes', pr.notes, (v) => { pr.notes = v; }, 'notes'));
-  add(h('p', { class: 'dp-note', id: 'kept' }, page.keptLine()), h('div', { class: 'dp-row' }, button('save a project file', page.exportProject, { go: true, id: 'exportProject' }), file('open a project file', 'importProject', '.json,application/json', page.openFiles)));
+  add(h('p', { class: 'dp-note dp-kept', id: 'kept' }, page.keptLine()), h('div', { class: 'dp-row' }, button('save a project file', page.exportProject, { go: true, id: 'exportProject' }), file('open a project file', 'importProject', '.json,application/json', page.openFiles)));
 
   add(h('h2', {}, 'What it is after'));
   for (const r of pr.references) {
@@ -60,9 +65,11 @@ export function projectPanel({ S, h, button, field, pick, page }) {
   const more = h('textarea', { id: 'moreSteps', spellcheck: 'false', autocapitalize: 'off', autocomplete: 'off', placeholder: 'move-dart piece=front dart=waist_dart to=side@5' });
   add(field('Add steps from a chat, one to a line', more), h('div', { class: 'dp-row' }, button('do these steps', () => page.doSteps(more.value), { id: 'doSteps' }), steps.length > 0 && button('copy the steps', () => page.copy(`${steps.map(T.format).join('\n')}\n`, 'The steps are copied.'), { id: 'copySteps' })));
 
-  add(h('h2', {}, 'On this device'), h('ul', { class: 'dp-list', id: 'projects' }, S.list.map((p) => h('li', { 'data-project': p.id }, h('p', { class: 'dp-lead' }, p.name, p.id === pr.id ? ' (open)' : ''), h('p', { class: 'dp-note' }, `${p.block.name}, version ${p.block.version}, ${p.steps.length} step${p.steps.length === 1 ? '' : 's'}`), h('div', { class: 'dp-row' }, p.id !== pr.id && button('open', () => page.openStored(p.id)), button('delete', () => page.remove(p)))))),
+  add(h('h2', {}, 'On this device'), h('ul', { class: 'dp-list', id: 'projects' }, S.list.map((p) => h('li', { 'data-project': p.id }, h('p', { class: 'dp-lead' }, p.name, p.id === pr.id ? ' (open)' : ''), h('p', { class: 'dp-note' }, `${p.block.name}, version ${p.block.version}, ${p.steps.length} step${p.steps.length === 1 ? '' : 's'}`), h('p', { class: 'dp-note', 'data-file': '' }, page.fileLine(p)), h('div', { class: 'dp-row' }, p.id !== pr.id && free(button('open', () => page.openStored(p.id))), p.id !== pr.id ? free(button('delete', () => page.remove(p))) : button('delete', () => page.remove(p)))))),
     h('div', { class: 'dp-row' }, button('new design on this block', page.another, { id: 'another' })));
-  return out.flat().filter(Boolean);
+  const nodes = out.flat().filter(Boolean);
+  if (page.readOnly) for (const n of nodes) for (const c of [n, ...n.querySelectorAll('*')]) if (/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(c.tagName) && !FREE.has(c.id) && !c.hasAttribute('data-free')) c.disabled = true;
+  return nodes;
 }
 /* Fabric cards out of a file, or null if the text is not one. */
 export function cardsIn(body) { let v; try { v = JSON.parse(body); } catch { return null; } if (!/^em-fabric-cards?$/.test(v && v.format)) return null; try { return unbundle(body); } catch (e) { throw new M.DraperError(e.message); } }

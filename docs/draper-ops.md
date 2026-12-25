@@ -80,6 +80,7 @@ Values in brackets can be left out.
 | `true-seam` | `seam [match at]` | Makes the sides fit, keeping the length of `a`, `b` or `average`, and smooths across the ends. |
 | `gather` | `seam ratio` | Side b is gathered into side a and is meant to be `ratio` times as long. It does not change the pieces: spread them for it. |
 | `match-point` | `seam at [b name]` | A numbered match point, `at` cm along side a. On b it falls at `b` cm, or at the same share of the way. |
+| `closure` | `seam kind [spacing from to why]` | The seam opens: `hooks`, `snaps`, `lacing`, or `zipper` with `why="…"`. Marks each place, in cm from the seam's top. |
 | `allowance` | `piece width [edge]` | Seam allowance of an edge, or of the whole piece. |
 
 ### New pieces
@@ -93,6 +94,10 @@ A new piece is laid to the right of the others. Its edges and corners have fixed
 | `cuff` | `piece length depth blank [overlap cut fabric name sa]` | A cuff or band. `blank=folded`: one piece twice the depth, with its fold line drawn. `blank=face`: the face only, cut again for the inside. It has to be said which. `overlap` adds a lap for snaps or hooks. Edges `top` (sewn on), `overlap_top`, `right bottom left`. |
 | `sleeve` | `piece front back length wrist [ease height cut fabric name sa]` | A set-in sleeve drafted to two armholes: `front=front/armhole back=back/armhole`. The cap is as long as the armholes plus `ease` (2 cm when left out), and the ease is stored on the seam. `height` is the cap height; left out, a third of the armhole. Makes the cap seam and the underarm seam, three match points, and a lengthen/shorten line. Edges `cap_back cap_front underarm_front wrist underarm_back`. |
 | `facing` | `piece edges width [as name fabric cut sa]` | A facing for one edge or several that follow on (`edges=neck`): the strip of the piece within `width` of them. It is paired with the edge it faces. Edges: the faced ones, then `end_b inner end_a`. |
+| `lining` | `piece [as ease shorter]` | The piece again in fabric `lining`, less its facing; hem 2 cm shorter; `ease` is a pleat at the centre. |
+| `interfacing` | `piece [edges width as]` | Interfacing for the whole piece, or a strip `width` wide (2.5) along `edges`. |
+| `traced-piece` | `piece points [curve name grain long sa inset cut fabric]` | A piece from an outline traced in cm (the trace tab writes this). `curve`: points, counted from 0, that start a curved stretch. `inset`: seam allowance the paper includes; the outline moves in by it. Without `grain` it is assumed along `long` (x or y) and flagged. |
+| `blank` | `piece as` | Says what a cuff or band is: `as=face` or `as=folded`. |
 | `copy-piece` | `piece as [name fabric cut]` | The same outline again as a new piece: an overlay, a lining, a sleeve taken from a block. Its seams are not copied. |
 | `delete-piece` | `piece` | Removes a piece, and the seams and finishes it was in. |
 

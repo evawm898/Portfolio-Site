@@ -48,3 +48,46 @@ export async function simCards() {
     const db = await asked(indexedDB.open('draper-sim')); if (!db.objectStoreNames.contains('cards')) { db.close(); return []; } const list = await asked(db.transaction('cards').objectStore('cards').getAll()); db.close(); return list.map((r) => r.card);
   } catch { return []; }
 }
+
+/* Whether the browser has promised to keep what is stored here. true: it will; false: it may clear it; null: it does not say. */
+export const keeping = {
+  async promised() { try { return navigator.storage && navigator.storage.persisted ? await navigator.storage.persisted() : null; } catch { return null; } },
+  async ask() { try { return navigator.storage && navigator.storage.persist ? await navigator.storage.persist() : null; } catch { return null; } },
+};
+
+/* One project, one tab that may change it. The first tab to open a project holds a lock on its id (Web Locks, which never
+   leave the browser); a tab that finds the lock held is read-only, and `freed(id)` is called once the holder has gone.
+   Where there are no locks, the holder writes the time under the project's id every two seconds instead, and a tab that
+   finds a fresh one is read-only until it grows stale. */
+const LOCK = (id) => `draper.project.${id}`, BEAT = (id) => `draper.tab.${id}`, pause = (ms) => new Promise((r) => { setTimeout(r, ms); });
+export const BEAT_MS = 2000, STALE_MS = 5000, AGAIN_MS = 250, SETTLE_MS = 1500;
+export class Tabs {
+  constructor(freed = () => {}) { this.freed = freed; this.me = Math.random().toString(36).slice(2); this.turn = 0; this.release = null; this.wait = null; this.timer = null; this.id = null; addEventListener('pagehide', () => this.drop()); }
+  get locks() { try { return navigator.locks && navigator.locks.request ? navigator.locks : null; } catch { return null; } }
+  /* true: this tab may change the project. false: another tab has it. */
+  async claim(id) {
+    this.drop(); const turn = ++this.turn; this.id = id; if (!this.locks) return this.claimBeat(id);
+    const tryOnce = () => new Promise((answer) => { this.locks.request(LOCK(id), { ifAvailable: true }, (lock) => { if (!lock) { answer(false); return undefined; } if (turn !== this.turn) { answer(false); return undefined; } return new Promise((free) => { this.release = free; answer(true); }); }).catch(() => answer(true)); });
+    let got = await tryOnce(); if (!got && turn === this.turn) { await pause(AGAIN_MS); if (turn === this.turn) got = await tryOnce(); }   // a tab that is reloading lets go and takes hold again
+    if (!got && turn === this.turn) this.watch(id);
+    return got;
+  }
+  /* Is the project open in a tab other than this one? */
+  async busy(id) {
+    if (id === this.id && (this.release || this.timer)) return false;
+    if (!this.locks) { const b = this.beat(id); return !!b && b.tab !== this.me && Date.now() - b.t < STALE_MS; }
+    try { return (await this.locks.query()).held.some((l) => l.name === LOCK(id)); } catch { return false; }
+  }
+  watch(id) {
+    const stop = new AbortController(), mine = () => this.wait === stop; this.wait = stop;
+    this.locks.request(LOCK(id), { signal: stop.signal }, () => {}).then(async () => { if (!mine()) return; await pause(SETTLE_MS); if (!mine()) return; let held = false; try { held = (await this.locks.query()).held.some((l) => l.name === LOCK(id)); } catch { /* taken as free */ } if (!mine()) return; if (held) this.watch(id); else { this.wait = null; this.freed(id); } }, () => {});
+  }
+  drop() { this.turn++; if (this.release) this.release(); this.release = null; if (this.wait) { const w = this.wait; this.wait = null; w.abort(); } if (this.timer) { clearInterval(this.timer); this.timer = null; if (this.holding) { try { const b = this.beat(this.id); if (b && b.tab === this.me) localStorage.removeItem(BEAT(this.id)); } catch { /* nothing to take away */ } } } this.holding = false; this.id = null; }
+  /* without locks */
+  beat(id) { try { return JSON.parse(localStorage.getItem(BEAT(id))); } catch { return null; } }
+  claimBeat(id) {
+    const other = () => { const b = this.beat(id); return !!b && b.tab !== this.me && Date.now() - b.t < STALE_MS; }, write = () => { try { localStorage.setItem(BEAT(id), JSON.stringify({ tab: this.me, t: Date.now() })); } catch { /* a browser that keeps nothing has nothing to guard */ } };
+    if (other()) { this.timer = setInterval(() => { if (!other()) { clearInterval(this.timer); this.timer = null; this.freed(id); } }, BEAT_MS); return false; }
+    write(); this.holding = true; this.timer = setInterval(write, BEAT_MS); return true;
+  }
+}
