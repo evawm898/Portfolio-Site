@@ -7,10 +7,11 @@
    it is solved off-screen and shown when it rests. The tab says which, and the numbers it went by. */
 import * as M from './model.js';
 import { cardFor } from './project.js';
-import { drapeScene, demoBody, readStrain, scaleTop, between, pickMaterial, DRAPE, PLACEHOLDER_BODY, BODY_NEEDS } from './drape.js';
+import { drapeScene, garmentBody, readStrain, scaleTop, between, pickMaterial, DRAPE } from './drape.js';
+import { bodyNow as bodyInHand, keyOf, stamp } from './body-now.js';
 import { CARDS, cardKey, firstGuess } from './sim/card.js';
 
-const MESHES = [['0.02', '20 mm, fastest'], ['0.015', '15 mm'], ['0.01', '10 mm, finest']], KEPT = 'draper.measurements';
+const MESHES = [['0.02', '20 mm, fastest'], ['0.015', '15 mm'], ['0.01', '10 mm, finest']];
 const D = { h: 0.02, map: 'strain', force: '', turn: 0, state: 'idle', say: 'Nothing is draped yet.', pat: null, report: null, cloth: null, paced: null, last: null, progress: null, start: null, body: '', cards: [], tuning: '', error: '' };
 let ctx = null, view = null, wrap = null, canvas = null, worker = null, tuner = null, mods = null, drawing = false, els = {};
 
@@ -28,11 +29,12 @@ async function tools() {
 }
 const results = () => [...mods.library.tuned.values(), ...mods.C.CALIBRATED];
 
-/* the body: from the measurements kept on this device if they are all there, else the PLACEHOLDER ones */
+/* The body is the one in hand (draper/body-now.js): the body the block is laid on and the style lines are drawn on. The drape
+   never makes a body of its own. */
 function bodyNow() {
-  const kept = ctx.local.get(KEPT, null), v = kept && kept.values, own = v && !kept.placeholder && BODY_NEEDS.every((k) => Number(v[k]) > 0);
-  D.body = own ? 'The body is turned shapes on the measurements kept on this device: a torso of ellipses and two arms. It is not a scan.' : 'The body is a PLACEHOLDER: turned shapes on round numbers, not anyone\'s body.';
-  const from = own ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, Number(x)])) : PLACEHOLDER_BODY; D.shown = demoBody(from, { inset: 0.004 }).parts; return demoBody(from);
+  const now = bodyInHand(ctx.S.pr.block.pattern), values = now.values || {}, body = garmentBody(now.body, { values }); D.shown = garmentBody(now.body, { values, inset: 0.004 }).parts; D.bodyKey = now.key;
+  const all = [...now.body.inputs, ...body.inputs], n = (k) => all.filter((i) => i.kind === k).length, held = n('placeholder'), guessed = n('assumed');
+  D.body = `${body.source} It is the body shown on the body tab.${now.said ? ` ${now.said.replace(/^! /, '')}` : ''}${held && !now.body.placeholder ? ` ${held} of its measurements ${held === 1 ? 'is a PLACEHOLDER value' : 'are PLACEHOLDER values'}.` : ''}${guessed ? ` ${guessed} thing${guessed === 1 ? '' : 's'} about it ${guessed === 1 ? 'was' : 'were'} not measured and ${guessed === 1 ? 'is' : 'are'} assumed, the arms among them: the body tab lists them.` : ''}`; return body;
 }
 /* one material for each piece, from its card; without a card, an invented example and a line that says so */
 function materialsNow(pat) {
@@ -122,12 +124,13 @@ export default {
     ctx = c; const { S, h, button, pick } = c, pat = S.pat, out = [];
     if (!pat || !Object.keys(pat.pieces).length) return [h('p', { class: 'dp-note' }, 'There is no pattern to drape.')];
     if (!wrap) { canvas = h('canvas', { id: 'drapeView', 'aria-label': 'The garment on the body. Drag with a finger to turn it, pinch to zoom.' }); canvas.style.cssText = 'display:block;width:100%;height:100%;touch-action:none'; wrap = h('div', { id: 'drapeStage' }, canvas); wrap.style.cssText = 'position:relative;width:100%;height:min(56vh,440px);min-height:240px;margin:8px 0;border:1px solid var(--color-line)'; }
-    const busy = D.state === 'building' || D.state === 'running', stale = D.pat && D.pat !== pat && !busy;
+    const busy = D.state === 'building' || D.state === 'running', stale = D.pat && D.pat !== pat && !busy, otherBody = !!D.cloth && !busy && D.bodyKey !== keyOf(S.pr.block.pattern);
     els = { say: h('p', { class: 'dp-lead', id: 'drapeSay', role: 'status' }), mode: h('p', { class: 'dp-note', id: 'drapeMode' }), cross: h('p', { class: 'dp-say', id: 'drapeCross' }), strain: h('p', { class: 'dp-note', id: 'drapeStrain' }), top: h('span', {}), tuning: h('p', { class: 'dp-note', id: 'drapeTuning' }, D.tuning) };
     const bar = h('div', { 'aria-hidden': 'true' }); bar.style.cssText = `height:10px;margin:2px 0;background:linear-gradient(90deg, ${css('deep')}, ${css('petrol')}, ${css('plum')})`;
     els.scale = h('div', { id: 'drapeScale', class: 'dp-note' }, 'Stretch against the cut size, approximate', bar, h('div', {}, '0 %', h('span', {}, ' … '), els.top)); els.tuning.hidden = !D.tuning;
     out.push(els.say, h('div', { class: 'dp-row' }, button(D.cloth ? 'drape again' : 'drape', () => go(), { id: 'drapeGo', go: true, off: busy }), button('stop', () => stop(), { id: 'drapeStop', off: !busy })));
     if (stale) out.push(h('p', { class: 'dp-note', id: 'drapeStale' }, 'The pattern has changed since this was draped.'));
+    if (otherBody) out.push(h('p', { class: 'dp-say', id: 'drapeOtherBody' }, 'The body has changed since this was draped. Drape again to see the garment on the body in hand.'));
     out.push(wrap, els.mode, els.cross, els.scale, els.strain);
     out.push(pick('Mesh', MESHES, String(D.h), (v) => { D.h = Number(v); c.panel(); }, 'drapeMesh'), pick('Colour', [['strain', 'where it stretches (approximate)'], ['cloth', 'plain cloth']], D.map, (v) => { D.map = v; if (D.last) paint(D.last.strain); tell(); }, 'drapeMap'),
       pick('Follow', [['', 'live if this device can, else off-screen'], ['still', 'always off-screen'], ['live', 'always live']], D.force, (v) => { D.force = v; }, 'drapeFollow'));
@@ -140,7 +143,7 @@ export default {
         h('small', { style: `display:block;color:${css('dim')}` }, k.from === 'tuned' ? `Tuned to its card at this mesh.` : k.from === 'near' ? `Tuned at ${1000 * k.h} mm, not at this mesh: close to its card.` : 'Not tuned: a first guess from the card. Stretch and weight are right; how it folds is rough.')))));
       if (D.cards.some((k) => k.from !== 'tuned')) out.push(h('div', { class: 'dp-row' }, button('tune these for this mesh', () => tune(), { id: 'drapeTune', off: busy || !!tuner })), els.tuning);
     }
-    out.push(h('p', { class: 'dp-note', id: 'drapeBody' }, D.body || 'The body is made from the measurements kept on this device (blocks tab), or a PLACEHOLDER if they are not all there.'),
+    out.push(h('p', { class: 'dp-note', id: 'drapeBody', 'data-body': D.bodyKey ? stamp(D.bodyKey) : '', 'data-now': stamp(keyOf(S.pr.block.pattern)) }, D.body || 'The garment is draped on the body shown on the body tab: the one the block is laid on and the style lines are drawn on.'),
       h('p', { class: 'dp-note' }, 'Approximate throughout: seams have no bulk, allowances, facings, linings and overlays are left out, and every cloth is 2 mm thick to itself. It shows where a pattern pulls and roughly how it hangs. It is not a fitting.'));
     tell(); if (view) { loop(); view.resize(); }
     return out;

@@ -24,7 +24,9 @@ export default async function ({ open, ok, SIZES, REPO }) {
     ok(['live', 'still'].includes(s.mode.mode) && /took \d+\.\d ms here/.test(s.mode.text) && (follow !== 'still' || (s.mode.mode === 'still' && /^Solved off-screen/.test(s.mode.text))), `ED4.${name} the mode in use is said, with the time a frame took (${s.mode.mode})`, s.mode.text);
     ok(s.scale && /^Approximate\. Most stretch: \d/.test(s.strain.text), `ED5.${name} the stretch map is labelled approximate and gives its numbers`, s.strain.text);
     ok(demo === 'B' ? /Front ×2, Back ×2, Flutter sleeve ×2/.test(s.pieces) && /Black viscose jersey.*Tuned to its card at this mesh/.test(s.cards) : /Front ×2, Back ×2, Sleeve ×2, Peplum front ×2, Peplum back ×2/.test(s.pieces) && /lace \(cut from the overlay\)/.test(s.left) && /Cuff/.test(s.left) && /Ivory crepe/.test(s.cards) && /Ivory chiffon/.test(s.cards), `ED6.${name} the pieces, what is left out, and each piece's own fabric are listed`, `${s.pieces} | ${s.left} | ${s.cards}`);
-    ok(/PLACEHOLDER/.test(s.body), `ED7.${name} the body is said to be a PLACEHOLDER`);
+    ok(/body shown on the body tab/.test(s.body) && /assumed, the arms among them/.test(s.body) && (demo === 'B' || /PLACEHOLDER values/.test(s.body)), `ED7.${name} the body is said to be the body tab's, with what is assumed and what is a PLACEHOLDER`, s.body);
+    { const mine = await p.getAttribute('#drapeBody', 'data-body'); await p.click('#tab-body'); await p.waitForSelector('#bodySource'); const theirs = await p.getAttribute('#bodySource', 'data-body'); await p.click('#tab-drape'); await t.frames();
+      ok(!!mine && mine === theirs, `ED7b.${name} the drape hung on the very body the body tab shows`, `${mine} / ${theirs}`); }
     const cv = await drawn(p); ok(cv.in && cv.w > 200 && cv.h >= 240 && cv.colours > 12, `ED8.${name} the garment is drawn, inside the panel's width`, JSON.stringify({ ...cv, png: 0 }));
     ok((await t.flat()) <= 0, `ED9.${name} the page does not scroll sideways`);
     await p.evaluate(() => document.getElementById('drapeStage').scrollIntoView({ block: 'start' })); await t.frames(); await t.shot(`drape-${name}`);
@@ -35,6 +37,14 @@ export default async function ({ open, ok, SIZES, REPO }) {
       await p.selectOption('#drapeMap', 'cloth'); await t.frames(); ok(!(await state(p)).scale, 'ED11 as plain cloth the scale is put away'); await p.evaluate(() => document.getElementById('drapeStage').scrollIntoView({ block: 'start' })); await t.frames(); await t.shot('drape-folded-plain');
     }
     await p.evaluate(() => document.getElementById('drapeSay').scrollIntoView({ block: 'start' })); await t.frames(); await t.shot(`drape-${name}-text`);
+    if (name === 'folded') {                                         // the body in hand becomes a scan: the tab says the drape is of another body, and the next drape is on the scan
+      await p.evaluate(async () => { const BN = await import('/draper/body-now.js'), B = await import('/draper/body.js'), src = B.fromMeasurements(B.PLACEHOLDER); BN.picked.scan = { mesh: { positions: src.mesh.positions, index: src.mesh.index }, name: 'made-up.obj' }; BN.picked.units = 'cm'; BN.picked.up = 'y'; });
+      await p.click('#tab-check'); await p.click('#tab-drape'); await t.frames();
+      ok(await p.isVisible('#drapeOtherBody'), 'ED12 when the body in hand changes, the tab says the drape shown is of the body before');
+      await p.click('#drapeGo'); await rest(p); await t.frames(); const z = await state(p);
+      ok(z.say.state === 'rest' && /scan/.test(z.body) && /Flutter sleeve/.test(z.left + (await p.textContent('#drapeNotes'))) && !/Flutter sleeve ×2/.test(z.pieces) && z.cross.start === '0' && z.cross.most === '0' && !(await p.isVisible('#drapeOtherBody')), 'ED13 draped again, it hangs on the scan: the sleeves are left out and said, and nothing crosses', JSON.stringify([z.body, z.pieces, z.cross]));
+      await p.evaluate(() => document.getElementById('drapeStage').scrollIntoView({ block: 'start' })); await t.frames(); await t.shot('drape-folded-scan');
+    }
     await t.c.close();
   }
 }
