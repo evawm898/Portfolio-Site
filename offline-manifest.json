@@ -1,6 +1,6 @@
 {
   "generated": "tools/pwa/build-offline-manifest.mjs — do not edit by hand",
-  "version": "4ee1960a51e4",
+  "version": "e7b9aba5e440",
   "core": { "bytes": 652811, "entries": [
     {"url":"/","hash":"406fd1be9641ccc1","bytes":5739,"type":"page","title":"Eva Maskalenko — Wearable Tech & Materials Design","file":"index.html"},
     {"url":"/about","hash":"a8174fbb42e3e5e8","bytes":3506,"type":"page","title":"About — Eva Maskalenko","file":"about.html"},
@@ -27,7 +27,7 @@
     {"url":"/tokens.css","hash":"737ba98458f630c9","bytes":2994,"type":"asset"},
     {"url":"https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap","hash":"cb6ea267222ef264","bytes":425866,"type":"fontcss"}
   ] },
-  "full": { "bytes": 38242899, "entries": [
+  "full": { "bytes": 38735619, "entries": [
     {"url":"/bloom","hash":"4e391b209b137720","bytes":8679,"type":"page","title":"Parametric Bloom — Eva Maskalenko","file":"bloom.html"},
     {"url":"/bloom-texture-lab","hash":"64d8fa3f81b8a12d","bytes":7517,"type":"page","title":"Bloom Texture Lab","file":"bloom-texture-lab.html"},
     {"url":"/bug","hash":"34f9a497d4235a77","bytes":19351,"type":"page","title":"Parametric Bug — Eva Maskalenko","file":"bug.html"},
@@ -310,8 +310,8 @@
     {"url":"/knit-lab.css","hash":"b93db1b24e38fa6b","bytes":3318,"type":"asset"},
     {"url":"/knit-lab.js","hash":"baf7382a4252b70d","bytes":20326,"type":"asset"},
     {"url":"/knitting-machines-3d.js","hash":"b5f9e1baeb0af37f","bytes":58174,"type":"asset"},
-    {"url":"/knitting-machines-animations.js","hash":"e7fa72e7b4f5f341","bytes":32101,"type":"asset"},
-    {"url":"/knitting-machines-data/bindoff.json","hash":"43e74376d0084c41","bytes":1271775,"type":"asset"},
+    {"url":"/knitting-machines-animations.js","hash":"0ca5b305f4d46093","bytes":32123,"type":"asset"},
+    {"url":"/knitting-machines-data/bindoff.json","hash":"4d2e1bea782ec108","bytes":1764473,"type":"asset"},
     {"url":"/knitting-machines-data/caston.json","hash":"5a5213fda63f8b44","bytes":313731,"type":"asset"},
     {"url":"/knitting-machines-data/fourbed.json","hash":"069fc0df70255ae3","bytes":188198,"type":"asset"},
     {"url":"/knitting-machines-data/hold.json","hash":"277eef35b8a8b819","bytes":662149,"type":"asset"},
