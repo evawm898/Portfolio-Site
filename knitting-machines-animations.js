@@ -11,21 +11,26 @@ const look = tags => Object.assign((l, m) => { const tag = tags[l.id]; return { 
 const when = (k, xi, { d = 1, n = 7, t0 = 0 } = {}) => t0 + (d > 0 ? k + xi - XA : n - 1 - k + xi - XA);
 
 // ------------------------------------------------------------------------------------------------
-// the usual two views: the row from the operator's side and above, and beside it either one needle cut out and seen from
+// the usual two views: the row in perspective from the operator's side and above (drag turns it), and beside it either one needle cut out and seen from
 // the right (side), or the fabric from the operator's side with the beds left out (fabric)
 // ------------------------------------------------------------------------------------------------
 const BED = 16, S45 = Math.SQRT1_2;            // the beds are drawn this far back from the gap; they slope 45 degrees
 export const SPAN = n => [-2.1 * P, (n + 1.1) * P];
 // k: the needle that is cut out, or cut: the place of the cut (in pitches) at a moment. title: what the second view says it
 // shows at a moment. tags: the loops that carry a letter. top: how far out of its bed the highest needle of the program comes
-function rowViews(K, S, host, { n, k, cut = () => k, el = 58, main, side, fabric, top = HEIGHT.CLEAR, tags = {}, title }) {
+function rowViews(K, S, host, { n, k, cut = () => k, el = 46, az = -18, main, side, fabric, top = HEIGHT.CLEAR, tags = {}, title }) {
   const { THREE } = K, plane = (x, y, z, c) => new THREE.Plane(new THREE.Vector3(x, y, z), c), views = [], redraw = () => S.player.redraw(), span = SPAN(n), mid = (span[0] + span[1]) / 2, { upper } = S.cloth;
-  // (that needle's tip, how far up and how far over the gap; and how long a slope of 45 degrees looks from above)
-  const tip = (top + 2.2) * S45, lean = Math.cos(el * Math.PI / 180) + Math.sin(el * Math.PI / 180), foot = BED * S45;
+  // (that needle's tip, how far up and how far over the gap)
+  const tip = (top + 2.2) * S45, foot = BED * S45;
   // (cut off square at the end of the beds; and, where this is a piece of a wider fabric, half way to the next needle on both sides)
   const sides = S.cloth.edged ? [] : [plane(1, 0, 0, P / 2), plane(-1, 0, 0, (n - 0.5) * P)], ends = [plane(0, S45, -S45, BED), plane(0, S45, S45, BED + 5 * S45), ...sides], all = () => S.drawn[S.key], idle = (bed, on, of = () => true) => { const q = all().idle[bed]; if (q) { q[0].visible = on; q[1].forEach((g, k) => { g.visible = on && of(k); }); } };
   const show = of => { for (const q of all().byId.values()) q.g.visible = of(q); };
-  const a = host(main), v = a && K.makeView(a, { at: [mid, 0, 0], box: [span[0] - mid, span[1] - mid, upper ? -19.2 : -foot * lean - 0.6, tip * lean + 0.6], fit: 'x', az: 0, el, clip: upper ? [ends[0], plane(0, 0, 1, 23)] : ends, redraw, before: () => { idle('B', false); idle('O', false); } }); if (v) views.push(v);
+  // (the row in perspective, from the operator's left and above: what has to be in the picture is the beds as far as they are drawn, the highest
+  // needle and the carrier with its yarn, at both ends of the row)
+  // (in this view the beds are cut off nearer the gap: the picture is of the hooks and the yarn)
+  const NEAR = 12, near = [plane(0, S45, -S45, NEAR), plane(0, S45, S45, NEAR + 5 * S45), ...sides];
+  const bedEnd = [-P / 2 - 0.6, (n - 0.5) * P + 0.6], park = S.cloth.edged ? [-1.75 * P, (n - 1 + 1.75) * P] : bedEnd, hold = [0, 1].flatMap(e => { const x = bedEnd[e]; return [K.onBed('F', x, -NEAR, 0), K.onBed('F', x, -NEAR, -2.4), K.onBed('F', x, top + 2.4, 0.8), [park[e], EYE.y + 9.6, EYE.z], [park[e], EYE.y, EYE.z + 1.6], upper ? K.onBed('U', x + P / 4, -14, 1) : K.onBed('B', x + P / 4, -NEAR, 0)]; });
+  const a = host(main), v = a && K.makeView(a, { at: [mid, 0, -2], hold, persp: 130, pad: () => [8, 8, 20, 20], az, el, clip: upper ? [near[0], plane(0, 0, 1, 23)] : near, redraw, before: () => { idle('B', false); idle('O', false); } }); if (v) views.push(v);
   // the cut moves with the loop: a slab a needle wide, and in it only the needles that stand in it whole
   // (and the carrier only while its eyelet does: else slivers of it hang in the air)
   const L = plane(1, 0, 0, 0), R = plane(-1, 0, 0, 0), b = side && host(side), left = upper ? 22 : Math.max(foot + 1.2, tip - 4.2), right = Math.max(tip, 5 + foot) + 0.8; let x = k * P, w = null, car = null;
@@ -36,9 +41,8 @@ function rowViews(K, S, host, { n, k, cut = () => k, el = 58, main, side, fabric
     const d = D.draw(m), B = S.cloth.bb; x = cut(m) * P; if (say) { const t = title(m); if (say.textContent !== t) say.textContent = t; }
     // (the back bed's name stands behind that bed, above where the carrier passes, and on the side a racked bed leaves free; above: this many mm up in the picture)
     if (v) {
-      const to = S.cloth.passes.some(p => p.rack) ? -1 : 1, above = (x, h, z) => [x, (h + z * Math.sin(el * Math.PI / 180)) / Math.cos(el * Math.PI / 180), z];
-      if (upper) v.lab('back', 'back upper', K.onBed(B, (n - 1.2) * P, -13.4, 0), above((n - 1.2) * P, 24.4, -20), !v.turned); else v.lab('back', 'back bed', K.onBed(B, (to < 0 ? 0.2 + S.cloth.rack(m) : n - 0.85) * P, -BED + 1.5, 0), above((to < 0 ? -1.05 : n + 0.4) * P, 12.9, -16), !v.turned);
-      v.lab('front', (upper ? 'front lower' : 'front bed').replace(' ', v.cw < 560 ? '\n' : ' '), K.onBed('F', (n - 0.38) * P, -BED / 2, 0), 'r', !v.turned, '', false);
+      v.lab('back', upper ? 'back upper bed' : 'back bed', K.onBed(B, (n - 1.5 + S.cloth.rack(m)) * P, upper ? -11 : -NEAR + 2.5, 0), -1, !v.turned);
+      v.lab('front', upper ? 'front lower bed' : 'front bed', K.onBed('F', (n - 0.38) * P, -NEAR + 2, 0), 1, !v.turned);
     }
     if (w) {
       const still = !w.turned; if (!upper) { w.lab('f', 'front bed', K.onBed('F', x, -BED + 1, -3), 1, true, '', false); w.lab('b', 'back bed', K.onBed('B', x, -BED + 1, -3), 1, true, '', false); }
@@ -87,7 +91,7 @@ function actions(root) {
       transfer: program([{ d: 1, yarn: false, xb: 7.3, op: { [F]: 'GIVE', [B]: 'TAKE' } }, { d: -1, op: { [F]: '-', [B]: 'K' } }, { d: 1, op: { [F]: '-', [B]: 'K' } }], 'transfer', [{ t: [at(-3.6), at(-0.6)], s: 4.5 }, { t: [at(-0.6), at(1)], s: 3.5 }, { t: [at(1), at(4.6)], s: 5.5 }, { t: [at(4.6), at(7)], s: 3 }, { t: [at(7), G, b3(-3.8), b3(4.9)], s: [0.5, 0.5, 9] }]),
     },
     map: { span: SPAN(n), levels: ['transfer', 'clear', 'tuck', 'rest', 'knock'], look: lk },
-    views: (K, S, host) => rowViews(K, S, host, { n, k, el: 66, top: HEIGHT.TRANSFER, main: 'actions-main', side: 'actions-side', tags: lk.tags }),
+    views: (K, S, host) => rowViews(K, S, host, { n, k, top: HEIGHT.TRANSFER, main: 'actions-main', side: 'actions-side', tags: lk.tags }),
   });
 }
 
@@ -136,7 +140,7 @@ function circular(root) {
     map: { span: [-wide / 2, wide / 2], levels: ['clear', 'rest', 'knock'], look: lk, eye: 'feeder B' }, drawing: (K, cloth) => new K.RingDrawing(K.newScene(), K.newScene(), cloth, { look: lk, colours, len: BED + 8 }),
     views: (K, S, host) => {
       const { THREE } = K, r = ring.radius, e = h / r, redraw = () => S.player.redraw(), cut = s => new THREE.Plane(new THREE.Vector3(s * Math.cos(e), 0, Math.sin(e)), 0), views = [];
-      const a = host('circ-main'), v = a && K.makeView(a, { at: [0, 0, r - 1], box: [-wide / 2, wide / 2, -17, 18.5], fit: 'x', az: 0, el: 58, clip: [cut(1), cut(-1), new THREE.Plane(new THREE.Vector3(0, 1, 0), BED)], redraw }), b = host('circ-whole'), w = b && K.makeView(b, { at: [0, -30, 0], box: [-129, 129, -152, 140], pad: () => [18, 18, 20, 20], az: 0, el: 34, redraw });
+      const a = host('circ-main'), v = a && K.makeView(a, { at: [0, 0, r - 1], box: [-wide / 2, wide / 2, -17, 18.5], fit: 'x', persp: 150, az: 0, el: 58, clip: [cut(1), cut(-1), new THREE.Plane(new THREE.Vector3(0, 1, 0), BED)], redraw }), b = host('circ-whole'), w = b && K.makeView(b, { at: [0, -30, 0], box: [-129, 129, -152, 140], pad: () => [18, 18, 20, 20], persp: 640, az: 0, el: 34, redraw });
       for (const q of [v, w]) if (q) { q.onTurn = S.turned; views.push(q); }
       return { views, draw(m, now, D) {
         const d = D.draw(m), one = d.needles.find(q => q.k === 0 && !q.out); if (v) { v.lab('feeder', 'feeder B', ring.bent([0, EYE.y + 4, EYE.z]), -1, !v.turned); v.lab('one', 'needle 1', one ? ring.round(one.x, -BED, 0.9) : [0, 0, 0], 1, !!one && !v.turned); v.lab('turn', 'the cylinder turns \u2192', [h - 2 * P, 22, r - 1], [h - 2 * P, 22, r - 1], !v.turned, '', false); v.render(D.scene); }
@@ -157,7 +161,7 @@ function sideways(root) {
     cloth: new Cloth({ n, back, edged: true, courses: 6, passes: [{ d: 1, yarn: false, xb: 7.3, op: { ['F' + k]: 'GIVE', ['B' + k]: 'TAKE' } }, { rack: [0, 1] }, { d: -1, yarn: false, xb: 7.3, op: { ['B' + k]: 'GIVE', ['F' + (k + 1)]: 'TAKE' } }, { rack: [1, 0] }, { d: 1 }] }),
     steps: [{ t: [a(-3.6), a(6.6), G], s: [9, 0.5] }, { t: [G, t1], s: 3 }, { t: [t1, b(-3.6), b(6.6), t2], s: [0.4, 9, 0.5] }, { t: [t2, t3], s: 2.4 }, { t: [t3, c(k, -3.6), c(k + 1, 5), t3 + PASS(n)], s: [0.5, 9, 0.8] }],
     map: { span: SPAN(n), levels: ['transfer', 'clear', 'rest', 'knock'], look: lk }, drawing: (K, cloth) => new K.ClothDrawing(K.newScene(), cloth, { look: lk, len: BED + 8 }),
-    views: (K, S, host) => rowViews(K, S, host, { n, k, el: 66, top: HEIGHT.TRANSFER, main: 'twobed-main', side: 'twobed-side', tags: lk.tags, cut: m => m.p.i < 2 ? k + S.cloth.rack(m) : k + 1, title: m => m.p.i === 1 ? 'From the side, moving along' : `Needle ${m.p.i < 1 ? k + 1 : k + 2}, from the side` }),
+    views: (K, S, host) => rowViews(K, S, host, { n, k, top: HEIGHT.TRANSFER, main: 'twobed-main', side: 'twobed-side', tags: lk.tags, cut: m => m.p.i < 2 ? k + S.cloth.rack(m) : k + 1, title: m => m.p.i === 1 ? 'From the side, moving along' : `Needle ${m.p.i < 1 ? k + 1 : k + 2}, from the side` }),
   });
 }
 
@@ -171,7 +175,7 @@ function fourbed(root) {
     cloth: new Cloth({ n, back, upper: true, edged: true, courses: 6, passes: [{ d: 1, yarn: false, xb: 7.3, op: { [F]: 'GIVE', [U]: 'TAKE' } }, { d: 1, op: { [F]: '-', [U]: 'K' } }, { d: 1, yarn: false, xb: 7.3, op: { [U]: 'GIVE', [F]: 'TAKE' } }] }),
     steps: [{ t: [a(-3.6), a(6.6), G], s: [9, 0.5] }, { t: [t1, b(-3.4), b(5.2), t2], s: [0.5, 9, 0.6] }, { t: [t2, c(-3.6), c(6.6), t2 + G], s: [0.5, 9, 0.5] }],
     map: { span: SPAN(n), levels: ['transfer', 'clear', 'rest', 'knock'], look: lk }, drawing: (K, cloth) => new K.ClothDrawing(K.newScene(), cloth, { look: lk, len: BED + 8 }),
-    views: (K, S, host) => rowViews(K, S, host, { n, k, el: 75, top: HEIGHT.UP, main: 'fourbed-main', side: 'fourbed-side', tags: lk.tags }),
+    views: (K, S, host) => rowViews(K, S, host, { n, k, top: HEIGHT.UP, main: 'fourbed-main', side: 'fourbed-side', tags: lk.tags }),
   });
 }
 
@@ -183,7 +187,7 @@ function sweater(root) {
   return mountScene(root, {
     name: 'garment', still: 0.14, variants: { four: program(4), two: program(2) }, map: (h, c) => new BedMap(h, c, { hue }), strip: (h, c) => new SoFar(h, c, { hue }),
     views: (K, S, host) => {
-      const a = host('garment-main'), v = a && K.makeView(a, { at: [13, -41, 0], box: [-149, 137, -92, 112], pad: v => [0, v.cw > 560 ? 122 : 0, 22, 20], az: -20, el: 30, redraw: () => S.player.redraw() }), W = N / 2 * P; if (v) v.onTurn = S.turned;
+      const a = host('garment-main'), v = a && K.makeView(a, { at: [13, -41, 0], box: [-149, 137, -92, 112], pad: v => [0, v.cw > 560 ? 122 : 0, 22, 20], persp: 720, az: -20, el: 30, redraw: () => S.player.redraw() }), W = N / 2 * P; if (v) v.onTurn = S.turned;
       return { views: v ? [v] : [], draw(m, now, D) {
         D.draw(m); if (!v) return; const { four } = S.cloth, still = !v.turned, names = still && v.cw > 560, L = D.lab, at = (x, y, z) => [x, y, z]; v.lab('car', m.p.kind === 'stroke' ? 'carriage' : '', at(D.X(m.X ?? 0), 43, 0), -1, still && m.p.kind === 'stroke'); v.lab('carr', 'carriers', at(D.X(m.at[2]), 37, 0), -1, still);
         v.lab('bl', four ? 'back lower bed' : 'back bed', at(W + 4, -3, -13), 'r', names); v.lab('bu', 'back upper bed', at(W + 4, 10, -30), 'r', names && four); v.lab('fu', 'front upper bed', at(W + 4, 12, 15), 'r', names && four); v.lab('fl', four ? 'front lower bed' : 'front bed', at(W + 4, -14, 24), 'r', names);
@@ -204,7 +208,7 @@ function weftWarp(root) {
     steps: [{ t: [0, 0.2], s: 3 }, { t: [0.2, 0.53], s: 5 }, { t: [0.53, 1], s: 5 }, { t: [1, 4], s: 16 }],
     drawing: K => ({ weft: new K.ClothDrawing(K.newScene(), weft, { look: look({}), len: BED, backBed: false }), warp: new K.WarpDrawing(K.newScene(), warp, { colours: [HUE.a, HUE.b, HUE.c, HUE.d] }) }),
     views: (K, S, host) => {
-      const { THREE } = K, plane = (x, z, c) => new THREE.Plane(new THREE.Vector3(x, 0, z), c), o = { at: [(n - 1) * P / 2, -2.8, -2], box: [-(n + 1.6) * P / 2, (n + 1.6) * P / 2, -24.8, 21.4], pad: () => [0, 0, 20, 0], az: 0, el: 12, redraw: () => S.player.redraw() }, V = {};
+      const { THREE } = K, plane = (x, z, c) => new THREE.Plane(new THREE.Vector3(x, 0, z), c), o = { at: [(n - 1) * P / 2, -2.8, -2], box: [-(n + 1.6) * P / 2, (n + 1.6) * P / 2, -24.8, 21.4], pad: () => [0, 0, 20, 0], persp: 170, az: 0, el: 12, redraw: () => S.player.redraw() }, V = {};
       // (a piece of a wider fabric, cut off half way to the next needle: on the warp side just past the guides, which stand there)
       for (const [k, more] of [['weft', 0], ['warp', 0.7]]) { const h = host(k); if (h) { V[k] = K.makeView(h, { ...o, clip: [plane(0, -1, 3.4), plane(1, 0, P / 2 + more), plane(-1, 0, (n - 0.5) * P + more)] }); V[k].onTurn = S.turned; } }
       return { views: Object.values(V), draw(m, now, D) {
@@ -250,7 +254,7 @@ function compound(root) {
   return mountScene(root, {
     name: 'compound', still: 0.8, cloth, data: [], attach() {}, steps: [{ t: [0, 1], s: 6 }, { t: [1, 2], s: 8 }, { t: [2, 3], s: 7 }], drawing: K => new K.CompoundDrawing(K.newScene()),
     views: (K, S, host) => {
-      const a = host('compound'), v = a && K.makeView(a, { at: [-9.6, -0.4, 0], box: [-15.5, 10.6, -9.6, 11], pad: v => [0, v.cw > 620 ? 120 : 0, 22, 22], az: 26, el: 14, redraw: () => S.player.redraw() }); if (v) v.onTurn = S.turned;
+      const a = host('compound'), v = a && K.makeView(a, { at: [-9.6, -0.4, 0], box: [-15.5, 10.6, -9.6, 11], pad: v => [0, v.cw > 620 ? 120 : 0, 22, 22], persp: 90, az: 26, el: 14, redraw: () => S.player.redraw() }); if (v) v.onTurn = S.turned;
       return { views: v ? [v] : [], draw(m, now, D) {
         const d = D.draw(m); if (!v) return; const i = now.i, on = !v.turned, up = D.y.latch, low = D.y.slide, th = K.latchAngle(m.shut), L = (id, text, p, side, show = true) => v.lab(id, text, p, side, on && show);
         L('l1', 'latch', [-7.2 + 4 * Math.cos(th), up - 0.5 + 4 * Math.sin(th), 0.3], -1, i < 2); L('l2', 'rivet', [-7.2, up - 0.5, 0.6], -1, i === 0); L('l3', 'hook', [0.4, up + 2.3, 0], -1, i < 2); L('l4', 'loop A in the hook', d.at.latch || [0, 0, 0], -1, i === 2);

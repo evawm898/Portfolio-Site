@@ -244,6 +244,18 @@ Full notes with quotes and links: `research/four-bed-transfers.md`, `research/fr
 - The checks' own rules: a page that hangs or throws is reported as not measured, and an empty selection is an error, so
   neither can read as "no violations".
 
+## After Phase 2: the views in perspective (Dec 26)
+
+Eva, on the merged page: "The audit removed the 3D animations?" Nothing was removed from the 3D code, but Phase 2 drew every view with a
+parallel camera, square on from the operator's side, and that reads as a flat diagram. The main view of every animation is now seen
+in perspective, from the operator's left and above (Animations 1 to 4, 6, 7), from outside (5), over the whole machine (5, 8), and the
+two needles of section 02 and the pair of section 16. Titles say "drag to turn". The yarn is the same solved yarn, so the geometry
+counts do not move; the layout check passes at 1280 and 390 px, and without WebGL.
+
+What Phase 2 did take out of 3D, because no yarn was solved for it: the cast-on and the bind-off (section 12, loop maps only), and
+intarsia and plating (section 14, still figures). Each needs a scene of its own in `solve/` (bare needles and a gripper; a chain at an
+edge; two yarns meeting at a join; two yarns in one hook), and the solver's scenes so far all stand between two plain neighbours.
+
 ## For Phase 3
 
 At 390 px Animation 3's front bed has no name in the view from above. The four-bed side view is small at 1280 px with height to spare.

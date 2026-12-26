@@ -2,7 +2,7 @@
 //
 // The same scene, the same meshes, drawn by a small renderer of our own: every triangle is turned into pixels here, the
 // nearest one wins (a depth buffer), and each corner is shaded by the page's own lights. It knows what these scenes use
-// and nothing more: orthographic cameras, plain or per-point colours, smooth normals, planes that cut the scene open.
+// and nothing more: orthographic and perspective cameras, plain or per-point colours, smooth normals, planes that cut the scene open.
 const SRGB = new Uint8ClampedArray(4097); for (let i = 0; i <= 4096; i++) { const c = i / 4096; SRGB[i] = Math.round(255 * (c <= 0.0031308 ? 12.92 * c : 1.055 * c ** (1 / 2.4) - 0.055)); }
 const BUF = new WeakMap(); let S = new Float32Array(0), C = new Float32Array(0), D = new Float32Array(0);
 const room = n => { if (S.length < n * 3) { const m = Math.ceil(n * 1.3); S = new Float32Array(m * 3); C = new Float32Array(m * 3); D = new Float32Array(m * 8); } };
@@ -10,7 +10,7 @@ export function render(ctx, v, scene, cam) {
   // drawn at twice the size and scaled down while that is cheap: smooth edges
   const ss = v.w * v.h * 4 < 2.4e6 ? 2 : 1, W = v.w * ss, H = v.h * ss; let B = BUF.get(v); if (!B || B.W !== W || B.H !== H) { const c = document.createElement('canvas'); c.width = W; c.height = H; BUF.set(v, B = { W, H, c, x: c.getContext('2d'), z: new Float32Array(W * H), img: new ImageData(W, H) }); }
   const px = B.img.data, Z = B.z, bg = scene.background; Z.fill(-1e9); { const u = new Uint32Array(px.buffer), g = q => SRGB[Math.round(Math.min(1, q) * 4096)]; u.fill((255 << 24 | g(bg.b) << 16 | g(bg.g) << 8 | g(bg.r)) >>> 0); }
-  scene.updateMatrixWorld(); const e = cam.matrixWorldInverse.elements, p = cam.projectionMatrix.elements, planes = v.clip || [], L = [];
+  scene.updateMatrixWorld(); const e = cam.matrixWorldInverse.elements, p = cam.projectionMatrix.elements, far = !!cam.isPerspectiveCamera, planes = v.clip || [], L = [];
   scene.traverse(o => { if (o.isLight) L.push(o); }); const hemi = L.find(l => l.isHemisphereLight), suns = L.filter(l => l.isDirectionalLight).map(l => { const n = Math.hypot(l.position.x, l.position.y, l.position.z); return [l.position.x / n, l.position.y / n, l.position.z / n, l.intensity]; });
   // the way to the eye, for a highlight on steel
   const ex = cam.matrixWorld.elements[8], ey = cam.matrixWorld.elements[9], ez = cam.matrixWorld.elements[10], draw = o => {
@@ -19,7 +19,7 @@ export function render(ctx, v, scene, cam) {
     let top = 0; if (ix) for (let i = from; i < n; i++) { if (ix[i] > top) top = ix[i]; } else top = n - 1; const N = top + 1; room(N); const np = planes.length, flip = m[0] * (m[5] * m[10] - m[6] * m[9]) - m[4] * (m[1] * m[10] - m[2] * m[9]) + m[8] * (m[1] * m[6] - m[2] * m[5]) < 0 ? -1 : 1;
     for (let i = 0; i < N; i++) {
       const a = i * 3, x = P[a], y = P[a + 1], z = P[a + 2], X = m[0] * x + m[4] * y + m[8] * z + m[12], Y = m[1] * x + m[5] * y + m[9] * z + m[13], T = m[2] * x + m[6] * y + m[10] * z + m[14];
-      const cx = e[0] * X + e[4] * Y + e[8] * T + e[12], cy = e[1] * X + e[5] * Y + e[9] * T + e[13]; S[a] = (p[0] * cx + p[12] + 1) / 2 * W; S[a + 1] = (1 - (p[5] * cy + p[13])) / 2 * H; S[a + 2] = e[2] * X + e[6] * Y + e[10] * T + e[14];
+      const cx = e[0] * X + e[4] * Y + e[8] * T + e[12], cy = e[1] * X + e[5] * Y + e[9] * T + e[13], cz = e[2] * X + e[6] * Y + e[10] * T + e[14], w = far ? Math.max(1e-3, -cz) : 1; S[a] = ((p[0] * cx + p[8] * cz + p[12]) / w + 1) / 2 * W; S[a + 1] = (1 - (p[5] * cy + p[9] * cz + p[13]) / w) / 2 * H; S[a + 2] = far ? 1 / w : cz;        // (in perspective, depth as 1 / distance: that runs evenly across a triangle on the screen)
       for (let j = 0; j < np; j++) { const q = planes[j]; D[i * 8 + j] = q.normal.x * X + q.normal.y * Y + q.normal.z * T + q.constant; }
       let nx = 0, ny = 1, nz = 0; if (Q) { nx = m[0] * Q[a] + m[4] * Q[a + 1] + m[8] * Q[a + 2]; ny = m[1] * Q[a] + m[5] * Q[a + 1] + m[9] * Q[a + 2]; nz = m[2] * Q[a] + m[6] * Q[a + 1] + m[10] * Q[a + 2]; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l; if (both && nx * ex + ny * ey + nz * ez < 0) { nx = -nx; ny = -ny; nz = -nz; } }
       let I = hemi ? hemi.intensity * (0.34 + 0.24 * (ny * 0.5 + 0.5)) * 0.5 : 0.3, sp = 0; for (const s of suns) { const d = nx * s[0] + ny * s[1] + nz * s[2]; if (d > 0) { I += d * s[3] * 0.3; if (metal) { const hx = s[0] + ex, hy = s[1] + ey, hz = s[2] + ez, h = (nx * hx + ny * hy + nz * hz) / Math.hypot(hx, hy, hz); if (h > 0) sp += h ** 14 * s[3] * 0.16 * metal; } } }
