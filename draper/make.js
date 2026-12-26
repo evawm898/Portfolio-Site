@@ -254,6 +254,13 @@ export function drillHoles(pc) {
 
 /* ------------------------------------------------------------ small things about seams and finishes */
 /* blank { piece, as: face | folded }: says what a cuff or band is: the face alone, or a blank folded along its middle. */
+/* A NOTE: a decision, or a remark, written into the list of steps so the history says what was chosen and why. It changes
+   nothing in the pattern. `about` names what was decided (a question's code) and `choice` the answer taken; "-" as the choice
+   means the answer was taken back and the question is open again (draper/project.js, settleChoices). */
+export const note = operation('Note', (p, a, r) => {
+  const t = String(a.text ?? '').trim(); if (!t) fail('A note needs its text: text="…".'); if (a.choice !== undefined && !a.about) fail('A note with a choice says what it is about: about=…');
+  r.note(a.about ? `Decided, ${a.about}: ${t}` : `Note: ${t}`);
+});
 export const setBlank = operation('Blank', (p, a, r) => { const pc = M.pieceOf(p, a.piece); if (!M.BLANKS.includes(a.as)) fail('as is face or folded.'); pc.blank = a.as; r.touch(a.piece); });
 export const easeSeam = operation('Ease', (p, a) => { const s = M.seamOf(p, a.seam), e = Number(a.amount); if (s.b === 'mirror') fail('A seam to its own mirror image has no ease.'); if (!Number.isFinite(e) || Math.abs(e) > 20) fail('Give the ease in cm: how much longer side b is.'); delete s.gather; if (e) s.ease = e; else delete s.ease; });
 /* finish { edges: [{piece, edge}…], method, id? }: an edge that is hemmed, bound or left raw, for the sewing order. */

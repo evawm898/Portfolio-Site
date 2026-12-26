@@ -51,6 +51,22 @@ Started Dec 24, 2026. Branch `claude/charming-gates-z2s35v`.
 
 Gates as of Dec 25: `verify-draper.mjs` 291 passed, `--negative-control` 42 of 42, `--page-control` 16 of 16; `verify-mega.mjs` 571 passed; `e2e-mega.mjs` 354 passed; `verify-sim.mjs` 281.
 
+### After the first merge (Dec 26): Eva's ruling on errors, then four items in order
+
+| # | Item | Status | Where |
+|---|---|---|---|
+| R1 | Errors keep the plum rule (DESIGN.md) and never rely on colour: each blocking error carries the fixed words "Blocks export", each warning "Check"; the toolbar shows the error count (at zero too); the PDF button is off with every reason listed | done | `draper/rules.js` (`LABEL`, `errorCount`, `exportBlock().reasons`), `draper.js` (`errBar`, print tab), `page-review.js`; gate `checks/labels.mjs` L1–L7, `e2e/labels.mjs` EL1–EL12 |
+| N1 | The drape hangs on the body in hand: the one the block is laid on and the style lines are drawn on | done | `draper/body-now.js` (the one owner; the body tab and the drape both ask it), `drape.js` `garmentBody` (the trunk is the body tab's mesh point for point; arms are added and said; a scan is used as it is and sleeves are left out), `checks/drape.mjs` P2–P3g, `e2e/drape.mjs` ED7–ED13 |
+| N2 | A `note` step for taste choices, in the op history | done | `draper/make.js` `note`, `steps.js`, `docs/draper-ops.md`; `project.js` `settleChoices` (what stands now is worked out from the notes, so undo takes a choice back); written by the review's answers and "ask again", the toile's method, and the checklist's taste calls; `checks/note.mjs` NT1–NT13, `e2e/note.mjs` EN1–EN9 |
+| N3 | Mutants for the newer checks | see below | `tools/draper/mutants/`, `notes/mutants.md` |
+| N4 | M12 polish: labels, split pieces laid apart, copy pass | see below | `notes/polish.md` |
+
+N1, what was found: `demoBody` (the drape's own turned body) is gone. On the shared body the trunk is wider above the armpit, and the
+armhole edges of front and back started inside the arm; they are now moved straight forward or back to the arm's surface
+(`clearOfArm` in `places`). Demo A and Demo B start and settle with 0 crossings at 20 mm on the shared body. The panel starts on
+an ellipse as deep as the deeper of front and back, so it begins outside the body on both sides. Finer meshes are left until the
+phone's frame times are in (Eva).
+
 ### Known gaps (found, not fixed)
 
 - `match-point` cannot be placed on a seam whose two sides are on one piece.
@@ -60,12 +76,13 @@ Gates as of Dec 25: `verify-draper.mjs` 291 passed, `--negative-control` 42 of 4
 - Photo trace: lens distortion (k1 -0.05) can reach 2.23 mm and is rarely flagged by the grid check.
 - `NEED_PCT` is written in two modules.
 - Seam truing is checked after every step (check tab, review tab); the red flag of the brief is a plum rule (decision 7).
-- Drape: 0 crossings holds at the 20 mm mesh only (15 mm starts with 44 on Demo B, 10 mm with 196); garments run on the JavaScript solver, not WebGPU; lace overlay, lining, facings and cuffs are not draped; the drape tab uses its own copy of the placeholder body, not `draper/body.js`; the phone's own speed is not measured (WAITING ON MEASUREMENT).
+- Drape: 0 crossings holds at the 20 mm mesh only (15 mm starts with 44 on Demo B, 10 mm with 196); garments run on the JavaScript solver, not WebGPU; lace overlay, lining, facings and cuffs are not draped; a scan has no arm marks, so sleeves are left out on a scan; the phone's own speed is not measured (WAITING ON MEASUREMENT).
 - Body: every front/back depth is assumed (no side view); the block is laid on the body by height and girth; a mouse cannot draw the line (pencil only).
-- From reference: taste choices are in `project.choices` and the notes, not in the step list (there is no `note` step); collars, pockets, pleats, yokes and ruching are not asked; reference pictures are not kept with the project.
+- From reference: collars, pockets, pleats, yokes and ruching are not asked; reference pictures are not kept with the project.
 - Fabric capture: a hand pull is written as an assumed load; one picture gives bending length to about 5 to 10 %.
 - Piece names overlap each other and the lengthen/shorten words when many pieces are on the canvas; split pieces are laid over each other until moved.
 - Safari and a real Pencil were never tried: every page run is Chromium at the phone's sizes with pen and touch events.
+- `tools/draper/demos/demo-b-steps.txt` (the drape's Demo B) leaves 5 blocking errors in the review: four corners at the flutter sleeve's seam ends and a curved side seam with no match points. The toolbar now shows them.
 - Each helper's `tools/draper/notes/<name>.md` has the detail.
 
 ## Decisions for Eva

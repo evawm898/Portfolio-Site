@@ -7,17 +7,38 @@ export default async function ({ ok, near, throws, load, REPO }) {
   const [M, T, D, P, W, G] = await Promise.all(['model.js', 'steps.js', 'drape.js', 'project.js', 'walk.js', 'geom.js'].map(load));
   const { Fitter } = await load('sim/fit.js'), { CARDS, cardKey, firstGuess } = await load('sim/card.js'), { CALIBRATED } = await load('sim/calibrated.js'), { buildCollider, joinColliders, cylinderMesh } = await load('sim/collider.js'), { surfaceOf, crossings } = await load('sim/crossings.js'), { CpuCloth } = await load('sim/cpu.js');
   const demos = (await load('examples/demos.js')).default, file = (n) => fs.readFileSync(path.join(REPO, 'tools/draper/demos', n), 'utf8');
-  const fitter = new Fitter({ find: () => null, tuned: new Map() }), body = D.demoBody(JSON.parse(file('measurements.json')).values), h = 0.02;
+  const Bd = await load('body.js'), BN = await load('body-now.js');
+  /* the body is the one in hand: what draper/body-now.js gives for the project's block, turned into the engine's by garmentBody */
+  const bodyOf = (block) => { const now = BN.bodyNow(block); return D.garmentBody(now.body, { values: now.values }); };
+  const fitter = new Fitter({ find: () => null, tuned: new Map() }), body = bodyOf(null), h = 0.02;
   const made = (k) => { const pr = demos.find((d) => d.id === `demo-${k}`), r = T.replay(pr.block.pattern, T.parse(file(`demo-${k}-steps.txt`))); return { pr, pat: r.pattern, log: r.log }; };
-  const scene = (pat, pr, o = {}) => D.drapeScene(pat, { h, body, material: (id, pc) => fitter.material(P.cardFor(pr, pc) || CARDS[0], h), ...o });
+  const scene = (pat, pr, o = {}) => D.drapeScene(pat, { h, body: pr.block ? bodyOf(pr.block.pattern) : body, material: (id, pc) => fitter.material(P.cardFor(pr, pc) || CARDS[0], h), ...o });
   const settle = (dr, seconds) => { let worst = 0; while (dr.time < seconds && !dr.rest) { dr.step(); if (dr.frames % 20 === 0) worst = Math.max(worst, dr.count()); } return Math.max(worst, dr.count()); };
 
   /* the body and the measurements it is made from */
   ok(JSON.stringify(D.PLACEHOLDER_BODY) === JSON.stringify(JSON.parse(file('measurements.json')).values), 'P1 the placeholder body in the module is the demo measurements, number for number');
-  { const m = body.marks, [a, b] = m.dims(m.top - 0.27), girth = Math.PI * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b)));
-    ok(near(girth, 0.88, 0.005) && /PLACEHOLDER/.test(body.source) && body.parts.length === 3, 'P2 the body is 88 cm round at the bust, has a torso and two arms, and says it is a placeholder', `${girth}`);
-    const col = joinColliders(body.parts.map((p) => buildCollider(p, { cell: 0.01 }))), out = [0, 0, 0, 0]; col.distance(0, m.top - 0.27, b + 0.02, out); const front = out[0]; col.distance(0, m.top - 0.27, 0, out);
-    ok(near(front, 0.02 - col.skin, 0.004) && out[0] < -0.05 && throws(() => D.demoBody({ bust: 88 }), /needs these measurements/) && throws(() => D.bodyFrom({ positions: [], indices: [] }), /without these marks/), 'P3 2 cm in front of the bust is 2 cm from the body, its middle is inside, and a body without measurements or marks is refused', `${front} ${out[0]}`); }
+  { const src = Bd.fromMeasurements(Bd.PLACEHOLDER), m = body.marks, yb = m.height(src.levels.bust), d = m.depths(yb), at = src.at(src.levels.bust);
+    ok(near(Bd.girth(d.a * 100, d.front * 100, d.back * 100), 88, 0.01) && near(d.a, at.a / 100, 1e-9) && near(d.front, at.bf / 100, 1e-9) && near(d.back, at.bb / 100, 1e-9) && /PLACEHOLDER/.test(body.source) && body.parts.length === 3, 'P2 the body is 88 cm round at the bust with the body tab\'s own width and depths, has a trunk and two arms, and says it is a placeholder', JSON.stringify(d));
+    /* the trunk is the body tab's mesh, point for point: cm to metres, and moved up by one amount */
+    const P = src.mesh.positions, Q = body.parts[0].positions, lift = Q[1] - P[1] / 100; let worst = 0; for (let i = 0; i < P.length; i += 3) worst = Math.max(worst, Math.abs(Q[i] - P[i] / 100), Math.abs(Q[i + 1] - P[i + 1] / 100 - lift), Math.abs(Q[i + 2] - P[i + 2] / 100));
+    ok(Q.length === P.length && worst < 1e-6 && body.parts[0].indices.length === src.mesh.index.length && body.sameAs && near(m.top, 0.82 * 1.7, 1e-9), 'P2b the trunk the cloth lies on is the body tab\'s mesh, point for point', `${worst}`);
+    const col = joinColliders(body.parts.map((p) => buildCollider(p, { cell: 0.01 }))), out = [0, 0, 0, 0]; col.distance(0, yb, d.front + 0.02, out); const front = out[0]; col.distance(0, yb, -d.back - 0.02, out); const behind = out[0]; col.distance(0, yb, 0, out);
+    ok(near(front, 0.02 - col.skin, 0.004) && near(behind, 0.02 - col.skin, 0.004) && d.front !== d.back && out[0] < -0.05 && throws(() => D.garmentBody(null), /no body/) && throws(() => D.bodyFrom({ positions: [], indices: [] }), /without these marks/), 'P3 2 cm in front of the bust and 2 cm behind it are 2 cm from the body, though front and back differ in depth; its middle is inside; no body, or one without marks, is refused', `${front} ${behind} ${out[0]}`);
+    /* one body, asked for twice, is one object; a block with its own measurements gets its own */
+    const a1 = BN.bodyNow(null), a2 = BN.bodyNow(null), own = demos.find((x) => x.id === 'demo-a').block.pattern, b1 = BN.bodyNow(own);
+    ok(a1.body === a2.body && b1.body !== a1.body && b1.body.values.waist === own.measurements.waist && near(bodyOf(own).marks.depths(bodyOf(own).marks.height(0)).a, b1.body.at(0).a / 100, 1e-9), 'P3b the body tab and the drape are handed the same body; a block with its own measurements is draped on those', `${b1.body.values.waist}`);
+    const inputs = body.inputs.map((i) => `${i.id}:${i.kind}`).join(); ok(/arms:assumed/.test(inputs) && bodyOf({ measurements: { bust: 90, waist: 70 } }).inputs.some((i) => i.id === 'upper_arm' && i.kind === 'placeholder'), 'P3c the arms are said to be added, and an arm measurement that is missing is said to be the placeholder\'s', inputs); }
+
+  /* a scan as the body in hand: the drape hangs on the scan itself, and leaves the sleeves out */
+  { const src = Bd.fromMeasurements(Bd.PLACEHOLDER), scan = Bd.fromScan({ positions: src.mesh.positions, index: src.mesh.index }, { units: 'cm', up: 'y', levels: Object.fromEntries(['hip', 'waist', 'underbust', 'bust', 'underarm', 'shoulder_tip', 'cf_neck', 'cb_neck', 'neck_point'].map((k) => [k, src.levels[k] - src.levels.bottom])) });
+    const gb = D.garmentBody(scan, {}), yb = gb.marks.height(scan.levels.bust), d = gb.marks.depths(yb), want = src.at(src.levels.bust);
+    ok(gb.parts.length === 1 && gb.marks.arm === null && gb.parts[0].positions.length === src.mesh.positions.length && Math.abs(d.a * 100 - want.a) < 0.3 && Math.abs((d.front + d.back) * 100 - (want.bf + want.bb)) < 0.3 && /scan/.test(gb.source), 'P3d a scan is draped on as it is: one mesh, no arms added, and its width and its depth front to back at the bust are the scan\'s own to 3 mm', JSON.stringify(d));
+    const { pr, pat } = made('b'), r = D.drapeScene(pat, { h, body: gb, material: (id, pc) => fitter.material(P.cardFor(pr, pc) || CARDS[0], h) });
+    ok(r.report.pieces.map((p) => p.piece).join() === 'front,back' && r.report.left.some((l) => l.piece === 'sleeve') && r.report.notes.some((n) => /no arm to put a sleeve on/.test(n)), 'P3e on a scan the sleeve is left out and the tab says why', r.report.notes.join(' | '));
+    const dr = D.draping(r.scene, { iterations: 20 }); ok(dr.start === 0, 'P3f the top starts uncrossed on the scan', `${dr.start}`);
+    /* picking a scan changes the body in hand for everyone who asks */
+    BN.picked.scan = { mesh: { positions: src.mesh.positions, index: src.mesh.index }, name: 'made-up.obj' }; BN.picked.units = 'cm'; BN.picked.up = 'y'; const viaScan = BN.bodyNow(null); BN.picked.scan = null; BN.picked.units = ''; BN.picked.up = ''; const after = BN.bodyNow(null);
+    ok(viaScan.body.source === 'scan' && after.body.source === 'measurements' && viaScan.key !== after.key, 'P3g once a scan is picked and its units and up axis are said, the body in hand is the scan; taken away, it is the measurements again'); }
 
   /* a square: mesh, grain, strain */
   { const sq = M.parse(JSON.stringify({ format: 'draper', version: 1, name: 'Front', units: 'cm', pieces: { front: { name: 'Front', cut: 1, points: { a: [0, 0], b: [30, 0], c: [30, 30], d: [0, 30] }, edges: [{ id: 'top', from: 'a', to: 'b' }, { id: 'right', from: 'b', to: 'c' }, { id: 'bottom', from: 'c', to: 'd' }, { id: 'left', from: 'd', to: 'a' }], grain: [[5, 25], [5, 5]] } }, seams: [] }));
