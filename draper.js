@@ -31,7 +31,7 @@ const S = { pr: P.newProject(P.newBlock(M.emptyPattern())), pat: M.emptyPattern(
 let view, store, tabs;
 
 /* ------------------------------------------------------------ state */
-function show(pat) { S.pat = pat; view.set({ pat, bad: new Set(walkAll(pat).filter((w) => !w.ok).map((w) => w.id)) }); $('title').textContent = S.pr.draft ? `Block: ${S.pr.block.name}` : S.pr.name || 'Untitled'; $('undo').disabled = !S.log.length; $('redo').disabled = !S.next.length; }
+function show(pat) { S.pat = pat; { const c = P.settleChoices(S.pr); if (c) S.pr.choices = c; }   /* what is chosen follows the note steps (draper/project.js) */ view.set({ pat, bad: new Set(walkAll(pat).filter((w) => !w.ok).map((w) => w.id)) }); $('title').textContent = S.pr.draft ? `Block: ${S.pr.block.name}` : S.pr.name || 'Untitled'; $('undo').disabled = !S.log.length; $('redo').disabled = !S.next.length; }
 /* The table, worked out from the block and the steps. */
 function rebuild() { const t = P.table(S.pr); S.log = t.log; S.next = []; show(t.pattern); }
 /* One more step: `done` is what the operation gave, if it has been tried already. */

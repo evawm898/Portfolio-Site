@@ -24,16 +24,17 @@ export default async function ({ open, ok, SIZES, REPO }) {
     await see('#toileAdvice', `toile-decide-${name}`);
     await p.click('#toileChoose-substitute'); await t.frames(); await p.evaluate(() => window.__draper.idle());
     const kept = await p.evaluate(() => (window.__draper.project.choices || []).find((c) => c.id === 'fitting-method'));
+    { const last = await p.evaluate(() => window.__draper.project.steps.at(-1)); ok(last && last.op === 'note' && last.about === 'fitting-method' && last.choice === 'substitute' && /Costs: /.test(last.text), `EW5b.${name} the method chosen is a note step in the history, with what it costs`, JSON.stringify(last)); }
     ok(kept && kept.choice === 'substitute' && kept.recommended === 'substitute' && kept.replaceable === false && /fitting method chosen: substitute toile in another cloth, as recommended/.test(await text('#toileHistory')) && (await p.isDisabled('#toileChoose-substitute')), `EW5.${name} the choice is kept in the project and shown in the history`, JSON.stringify(kept));
 
     /* the PDF is held by the design's own hard error, as on the print tab; with the match points in, it is made */
     const held = await p.evaluate(() => { const e = document.getElementById('toilePdfHeld'); return { text: e && e.textContent, off: document.getElementById('toilePdf').disabled, border: e && getComputedStyle(e).borderLeftColor }; });
     ok(!!held.text && /match point/.test(held.text) && held.off && /169,\s*140,\s*200/.test(held.border || ''), `EW6.${name} while the design has a hard error the toile PDF is held, in ink behind the plum rule`, JSON.stringify(held));
     await t.steps('match-point seam=side at=8\nmatch-point seam=side at=22'); await toile();
-    const before = await p.evaluate(() => ({ name: window.__draper.pattern.name, fabric: Object.values(window.__draper.pattern.pieces).map((x) => x.fabric).join(), bust: window.__draper.pattern.pieces.front.points.underarm[0] }));
+    const before = await p.evaluate(() => ({ name: window.__draper.pattern.name, fabric: Object.values(window.__draper.pattern.pieces).map((x) => x.fabric).join(), bust: window.__draper.pattern.pieces.front.points.underarm[0], steps: window.__draper.project.steps.length }));
     const f1 = await pdf('#toilePdf'), after = await p.evaluate(() => ({ name: window.__draper.pattern.name, fabric: Object.values(window.__draper.pattern.pieces).map((x) => x.fabric).join(), bust: window.__draper.pattern.pieces.front.points.underarm[0], steps: window.__draper.project.steps.length }));
     ok(f1.head === '%PDF-' && f1.pages >= 4 && /toile-in-test-jersey.*-a4\.pdf$/.test(f1.name) && /pages\./.test(await text('#toileSaid')), `EW7.${name} the toile PDF is made: ${f1.pages} pages, named for the toile`, JSON.stringify(f1));
-    ok(JSON.stringify(before) === JSON.stringify({ name: after.name, fabric: after.fabric, bust: after.bust }) && !/toile/.test(after.name) && after.steps === 2, `EW8.${name} making it changes nothing in the design: same name, cloth and size, no step added`, JSON.stringify(after));
+    ok(JSON.stringify(before) === JSON.stringify({ name: after.name, fabric: after.fabric, bust: after.bust, steps: after.steps }) && !/toile/.test(after.name) && after.steps === 3, `EW8.${name} making it changes nothing in the design: same name, cloth and size, no step added`, JSON.stringify(after));
 
     /* a pinch measured on the toile */
     await p.selectOption('#toileKind', 'take-in'); await p.selectOption('#toileSeam', 'side'); await p.selectOption('#toileAt', 'whole'); await p.fill('#toileAmount', '1.5'); await t.frames();

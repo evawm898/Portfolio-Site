@@ -57,7 +57,7 @@ Gates as of Dec 25: `verify-draper.mjs` 291 passed, `--negative-control` 42 of 4
 |---|---|---|---|
 | R1 | Errors keep the plum rule (DESIGN.md) and never rely on colour: each blocking error carries the fixed words "Blocks export", each warning "Check"; the toolbar shows the error count (at zero too); the PDF button is off with every reason listed | done | `draper/rules.js` (`LABEL`, `errorCount`, `exportBlock().reasons`), `draper.js` (`errBar`, print tab), `page-review.js`; gate `checks/labels.mjs` L1–L7, `e2e/labels.mjs` EL1–EL12 |
 | N1 | The drape hangs on the body in hand: the one the block is laid on and the style lines are drawn on | done | `draper/body-now.js` (the one owner; the body tab and the drape both ask it), `drape.js` `garmentBody` (the trunk is the body tab's mesh point for point; arms are added and said; a scan is used as it is and sleeves are left out), `checks/drape.mjs` P2–P3g, `e2e/drape.mjs` ED7–ED13 |
-| N2 | A `note` step for taste choices, in the op history | see below | |
+| N2 | A `note` step for taste choices, in the op history | done | `draper/make.js` `note`, `steps.js`, `docs/draper-ops.md`; `project.js` `settleChoices` (what stands now is worked out from the notes, so undo takes a choice back); written by the review's answers and "ask again", the toile's method, and the checklist's taste calls; `checks/note.mjs` NT1–NT13, `e2e/note.mjs` EN1–EN9 |
 | N3 | Mutants for the newer checks | see below | `tools/draper/mutants/`, `notes/mutants.md` |
 | N4 | M12 polish: labels, split pieces laid apart, copy pass | see below | `notes/polish.md` |
 
@@ -78,7 +78,7 @@ phone's frame times are in (Eva).
 - Seam truing is checked after every step (check tab, review tab); the red flag of the brief is a plum rule (decision 7).
 - Drape: 0 crossings holds at the 20 mm mesh only (15 mm starts with 44 on Demo B, 10 mm with 196); garments run on the JavaScript solver, not WebGPU; lace overlay, lining, facings and cuffs are not draped; a scan has no arm marks, so sleeves are left out on a scan; the phone's own speed is not measured (WAITING ON MEASUREMENT).
 - Body: every front/back depth is assumed (no side view); the block is laid on the body by height and girth; a mouse cannot draw the line (pencil only).
-- From reference: taste choices are in `project.choices` and the notes, not in the step list (there is no `note` step); collars, pockets, pleats, yokes and ruching are not asked; reference pictures are not kept with the project.
+- From reference: collars, pockets, pleats, yokes and ruching are not asked; reference pictures are not kept with the project.
 - Fabric capture: a hand pull is written as an assumed load; one picture gives bending length to about 5 to 10 %.
 - Piece names overlap each other and the lengthen/shorten words when many pieces are on the canvas; split pieces are laid over each other until moved.
 - Safari and a real Pencil were never tried: every page run is Chromium at the phone's sizes with pen and touch events.
