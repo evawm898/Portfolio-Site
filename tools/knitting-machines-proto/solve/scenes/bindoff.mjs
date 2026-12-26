@@ -9,7 +9,7 @@ const needles = Array.from({ length: n }, (_, k) => ({ id: 'F' + k, bed: 'F', k 
 // the passes, as the page has them
 const passes = [], only = q => id => id[0] !== 'F' ? '-' : id === 'F' + q ? 'K' : 'M'; { let d = -1; const turn = () => (d = -d);
   for (let k = 0; k < n - 1; k++) { passes.push({ d: turn(), yarn: false, xb: 7.3, op: id => ({ ['F' + k]: 'GIVE', ['B' + k]: 'TAKE' })[id] }, { rack: [0, 1] }, { d: turn(), yarn: false, xb: 7.3, op: id => ({ ['B' + k]: 'GIVE', ['F' + (k + 1)]: 'TAKE' })[id] }, { rack: [1, 0] });
-    const q = k + 1, to = turn(); passes.push({ d: to, op: only(q), ...(to > 0 ? { from: q - 2, to: q + 2 } : { from: q + 1, to: q - 1 }) }); } }
+    const q = k + 1, to = turn(); passes.push({ d: to, op: only(q), ...(to > 0 ? { from: q - 2, to: Math.min(q + 3.5, n + 0.75) } : { from: q + 1, to: q - 1 }) }); } }
 passes.length = Math.min(passes.length, +(E.PASSES || 99));
 // the fabric at rest, from the page
 const raw = JSON.parse(fs.readFileSync(D + '../../../knitting-machines-data/plain.json')), page = new Cloth({ n, edged: true, courses: 8, passes: [{ d: 1, from: -1, to: 3 }] }); page.knit = readClip(raw.knit); page.edge = readClip(raw.edge);
@@ -41,17 +41,18 @@ sc.each = (t, p) => { for (let k = 0; k < n - 1; k++) { nd('B' + k).free = p.i =
   const y = sc.open.A; if (held(t, p)) { if (p.i % 5 === 4) wait(y, 'made' + p.i, TAUT); else wait(y, 'move' + Math.floor(p.i / 5), SLACK); y.tight = y.n - 1; } else go(y);
   // (and the foot of the last loop stays where it is, in the old loops it was drawn through: they grip the yarn. Without that the yarn that waits
   // runs into the loop as it is lifted, and what goes up the needle is a slack bight, not the loop)
-  if (p.i % 5 !== 4 && !E.NOPIN) { if (y.foot == null) { y.foot = y.lock; y.pin.set(y.foot, y.at(y.foot).slice(0, 3)); } } else if (y.foot != null) { y.pin.delete(y.foot); y.foot = null; } };
+  if (p.i % 5 !== 4 && !E.NOPIN) { if (y.foot == null) { let j = y.lock; while (j > y.lock - 45 && y.at(j - 1)[1] < y.at(j)[1] - 0.05) j--; y.foot = j; y.pin.set(j, y.at(j).slice(0, 3)); } } else if (y.foot != null) { y.pin.delete(y.foot); y.foot = null; } };      // (the foot: where the yarn that comes down from the carrier turns up into the loop)
 { const before = sc.sim.before; sc.sim.before = t => { before(t); if (held(t, sc.now.p)) sc.open.A.tight = sc.open.A.n - 1; }; }
 const LONG = +(E.LONG || 21.5);
 sc.long(0, 'F0', LONG, st(0, 0, -2.7), st(0, 0, -0.7), 17.3);
 // (a new loop is one leg up from the loop before it and over the hook; the carrier's tensioner draws the rest back. It gets the length to
 // reach the next needle when it moves)
-const SHORT = +(E.SHORT || 14), SHORT2 = +(E.SHORT2 || 17); sc.want = m => m.op !== 'K' ? null : m.c === 1 ? SHORT : SHORT2; for (let k = 1; k < n - 1; k++) sc.long(k, 'F' + k, LONG, st(5 * k, k, -3.4), st(5 * k, k, -0.7), k === 1 ? SHORT : SHORT2);
+// (a new loop's stretch of yarn starts at the foot of the loop before it, one needle away: that bar is part of its length)
+const SHORT = +(E.SHORT || 19.5), SHORT2 = +(E.SHORT2 || 19.5), LONGK = +(E.LONGK || 26.5); sc.want = m => m.op !== 'K' ? null : m.c === 1 ? SHORT : SHORT2; for (let k = 1; k < n - 1; k++) { sc.long(k, 'F' + k, LONGK, st(5 * k, k, -3.4), st(5 * k, k, -0.7), k === 1 ? SHORT : SHORT2); sc.long(k, 'F' + k, +(E.LONGR || LONGK), T(k, 1), T(k, 2), LONGK); }      // (and what the shift of the back bed takes: the loop is drawn a needle to the side, its feet stay)
 // (the take-down pulls on the fabric, not on the yarn that runs from it to the carrier)
 // (and only on loops still on a needle: one that has been knitted through hangs from the new loop. A steady pull on it would fold it down
 // over the row below and draw the chain after it)
-sc.sim.hangs = t => { const y = sc.open.A, out = []; for (const m of y.marks) if (m.c === 0 ? t < when(Math.max(1, m.k), 2.2) : m.c > 0 && m.k < n - 1 && t > st(5 * m.k, m.k, -3.4) && t < when(m.k + 1, 2.2)) out.push([y, m.a, m.b, sc.hang]); return out; };
+sc.sim.hangs = t => { const y = sc.open.A, out = []; for (const m of y.marks) if (m.c === 0 ? t < when(Math.max(1, m.k), 2.2) : m.c > 0 && m.k < n - 1 && t > st(5 * m.k, m.k, -3.4) && t < when(m.k + 1, 2.2)) out.push([y, m.c ? Math.max(m.a, m.b - 48) : m.a, m.b, sc.hang]); return out; };      // (of a new loop, the loop itself: not the bar that leads to it)
 sc.tug = (t, g) => { const { p, X } = sc.now, k = Math.floor(p.i / 5), j = p.i % 5, [c, id] = src(k), B = nd('B' + k), F = nd('F' + k), G = nd('F' + (k + 1));
   // (a hold comes on and goes off by degrees, while a needle moves: yarn does not move by itself)
   // (a loop that has been knitted through is off the needles: the take-down has drawn it down into the gap, under the plane of the front
@@ -61,7 +62,7 @@ sc.tug = (t, g) => { const { p, X } = sc.now, k = Math.floor(p.i / 5), j = p.i %
   // (the needle that gives goes all the way up: its shoulder takes the loop up with it, on the leaf, past where the other needle's line crosses
   // its own, so that the other needle's hook comes up under the loop's head and into the loop. Left at the bed's edge by the take-down, the
   // loop would be under that line, and the other needle would pass over it)
-  const top = x => E.SHO && x < 0.8 ? [-0.6, 0.6] : [-1.4, 0.9], lift = (q, x) => E.SHO ? Math.max(q.u - SHO, x > 0.8 ? 4.2 : -99) : x > 0.8 ? 4.2 : -99, up = x => 8 * (E.SHO ? 1 : ease((x - 0.8) / 1.2)) * (1 - ease((x - 4.6) / 1.2));
+  const top = x => !E.NOSHO && x < 0.8 ? [-0.6, 0.6] : [-1.4, 0.9], lift = (q, x) => !E.NOSHO ? Math.max(q.u - SHO, x > 0.8 ? 4.2 : -99) : x > 0.8 ? 4.2 : -99, up = x => 8 * (!E.NOSHO ? 1 : ease((x - 0.8) / 1.2)) * (1 - ease((x - 4.6) / 1.2));
   if (j === 0) { const x = sc.xi(F, p, X); if (x > -2.4 && x < 5.9) sc.hold(g, c, id, F, { min: lift(F, x) }, up(x), top(x)); }
   if (j === 2) { const x = sc.xi(B, p, X); if (x > -3.6 && x < -1.4) sc.hold(g, c, id, B, { max: 0.4 }, 6 * (1 - ease((x + 2.2) / 0.8)), [-1.6, 1.6]); if (x > -2.4 && x < 5.9) sc.hold(g, c, id, B, { min: lift(B, x) }, up(x), top(x)); if (x > -1 && x < 6.2) sc.hold(g, 0, G.id, G, { max: 0.6 }, 6 * (1 - ease((x - 4.8) / 1.4)), [-1.6, 1.6]); }
   // (the needle comes up through both its loops: the take-down keeps them from riding up with it)
