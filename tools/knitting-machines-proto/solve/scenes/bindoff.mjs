@@ -3,7 +3,7 @@
 // page's own fabric at rest); the carrier waits beside the edge, its yarn on the edge loop: node scenes/bindoff.mjs out.json
 import fs from 'node:fs'; import { Scene, save, ease } from '../scene.mjs'; import { evenN } from '../knit.mjs'; import { SEG } from '../sim.mjs';
 import { NEEDLE as N, readClip, Cloth, XA } from '../../../../knitting-machines-yarn.js'; import { onBed, offBed, BEDS } from '../rig.mjs';
-const LOW = +(process.env.LOW || 1.3), DOWN = -(process.env.DOWN || 0.8), SHO = +(process.env.SHO || 16);
+const LOW = +(process.env.LOW || 1.3), DOWN = -(process.env.DOWN || 0.8), SHO = +(process.env.SHO || 16.4);
 const [, , out] = process.argv, D = new URL('..', import.meta.url).pathname, n = +(process.env.N || 5), E = process.env;
 const needles = Array.from({ length: n }, (_, k) => ({ id: 'F' + k, bed: 'F', k })).concat(Array.from({ length: n - 1 }, (_, k) => ({ id: 'B' + k, bed: 'B', k })));
 // the passes, as the page has them
@@ -62,7 +62,7 @@ sc.tug = (t, g) => { const { p, X } = sc.now, k = Math.floor(p.i / 5), j = p.i %
   // (the needle that gives goes all the way up: its shoulder takes the loop up with it, on the leaf, past where the other needle's line crosses
   // its own, so that the other needle's hook comes up under the loop's head and into the loop. Left at the bed's edge by the take-down, the
   // loop would be under that line, and the other needle would pass over it)
-  const top = x => !E.NOSHO && x < 0.8 ? [-0.6, 0.6] : [-1.4, 0.9], lift = (q, x) => !E.NOSHO ? Math.max(q.u - SHO, x > 0.8 ? 4.2 : -99) : x > 0.8 ? 4.2 : -99, up = x => (x < 0.8 ? 16 : 8) * (!E.NOSHO ? 1 : ease((x - 0.8) / 1.2)) * (1 - ease((x - 4.6) / 1.2));
+  const top = x => !E.NOSHO && x < 0.8 ? [-0.6, +(E.WIDE || 2.3)] : [-1.4, 0.9], lift = (q, x) => !E.NOSHO ? Math.max(q.u - SHO, x > 0.8 ? 4.2 : -99) : x > 0.8 ? 4.2 : -99, up = x => (x < 0.8 ? 16 : 8) * (!E.NOSHO ? 1 : ease((x - 0.8) / 1.2)) * (1 - ease((x - 4.6) / 1.2));
   if (j === 0) { const x = sc.xi(F, p, X); if (x > -2.4 && x < 5.9) sc.hold(g, c, id, F, { min: lift(F, x) }, up(x), top(x)); }
   if (j === 2) { const x = sc.xi(B, p, X); if (x > -3.6 && x < -1.4) sc.hold(g, c, id, B, { max: 0.4 }, 6 * (1 - ease((x + 2.2) / 0.8)), [-1.6, 1.6]); if (x > -2.4 && x < 5.9) sc.hold(g, c, id, B, { min: lift(B, x) }, up(x), top(x)); if (x > -1 && x < 6.2) sc.hold(g, 0, G.id, G, { max: 0.6 }, 6 * (1 - ease((x - 4.8) / 1.4)), [-1.6, 1.6]); }
   // (the needle comes up through both its loops: the take-down keeps them from riding up with it)
