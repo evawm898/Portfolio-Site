@@ -45,21 +45,26 @@ export function webglOK() {
 export async function ready() { if (!webglOK() && !SOFT) SOFT = await import('./knitting-machines-soft.js'); return SOFT ? 'soft' : 'webgl'; }
 export const ground = () => getComputedStyle(document.documentElement).getPropertyValue('--color-ground').trim() || '#060707';
 
-// host: an element, given a <canvas> and an <svg>. o.at: the point looked at; o.az, o.el: where it is seen from, in degrees (0, 0: straight on,
+// host: an element, given a <canvas> and an <svg>. o.persp: seen in perspective, from this far away in mm (without: every line of sight parallel). o.at: the point looked at; o.az, o.el: where it is seen from, in degrees (0, 0: straight on,
 // from the operator's side; 90: from the right). o.box: what has to be in the picture, in mm right of and above that point: [left, right, bottom,
 // top]; o.pad(v): the room its labels need round that, in pixels: [left, right, top, bottom]; o.fit 'x': the box takes up the view's whole width,
 // whatever its height (a view that lines up with a loop map); o.low: how far down the drawing goes on, for a view with height to spare. clip: planes
 // that cut it open; before, after: run round every drawing (to hide what this view does not show)
 export function makeView(host, o = {}) {
   if (!host.querySelector('canvas')) host.insertAdjacentHTML('afterbegin', '<canvas></canvas><svg class="km3-labels" aria-hidden="true"></svg>');
-  const canvas = host.querySelector('canvas'), svg = host.querySelector('svg'), ctx = canvas.getContext('2d'), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 600);
+  const canvas = host.querySelector('canvas'), svg = host.querySelector('svg'), ctx = canvas.getContext('2d'), far = o.persp || 200, cam = o.persp ? new THREE.PerspectiveCamera(30, 1, o.persp / 30, o.persp * 4) : new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 600);
   const v = { host, canvas, svg, cam, o, w: 0, h: 0, cw: 0, ch: 0, labels: true, clip: o.clip || [], turned: false, onTurn: null };
   const home = () => {
-    const az = (o.az || 0) * D2R, el = (o.el || 0) * D2R, t = V(...o.at); cam.position.set(t.x + 200 * Math.sin(az) * Math.cos(el), t.y + 200 * Math.sin(el), t.z + 200 * Math.cos(az) * Math.cos(el)); cam.up.set(0, 1, 0); cam.lookAt(t); cam.zoom = 1; v.turned = false;
+    const az = (o.az || 0) * D2R, el = (o.el || 0) * D2R, t = V(...o.at); cam.position.set(t.x + far * Math.sin(az) * Math.cos(el), t.y + far * Math.sin(el), t.z + far * Math.cos(az) * Math.cos(el)); cam.up.set(0, 1, 0); cam.lookAt(t); cam.zoom = 1; v.turned = false;
   };
+  // (o.hold instead of o.box: the points of the scene that have to be in the picture, seen from where the view starts)
+  const held = () => { cam.updateMatrixWorld(); const inv = cam.matrixWorld.clone().invert(), b = [1e9, -1e9, 1e9, -1e9]; for (const p of o.hold) { const q = (p.isVector3 ? p.clone() : V(...p)).applyMatrix4(inv), k = o.persp ? far / Math.max(1, -q.z) : 1; b[0] = Math.min(b[0], q.x * k); b[1] = Math.max(b[1], q.x * k); b[2] = Math.min(b[2], q.y * k); b[3] = Math.max(b[3], q.y * k); } return b; };
   v.frame = () => {
-    const [x0, x1, y0, y1] = o.box, [l, r, t, b] = o.pad ? o.pad(v) : [0, 0, 0, 0], kx = (v.cw - l - r) / (x1 - x0), k = o.fit === 'x' ? kx : Math.min(kx, (v.ch - t - b) / (y1 - y0)), w = v.cw / k, h = v.ch / k, more = h - (y1 - y0) - (t + b) / k, down = clamp(more, 0, y0 - (o.low ?? y0));
-    cam.left = x0 - l / k - (w - (x1 - x0) - (l + r) / k) / 2; cam.right = cam.left + w; cam.top = y1 + t / k + (more - down) / 2; cam.bottom = cam.top - h; cam.updateProjectionMatrix();
+    const [x0, x1, y0, y1] = v.box ||= o.hold ? held() : o.box, [l, r, t, b] = o.pad ? o.pad(v) : [0, 0, 0, 0], kx = (v.cw - l - r) / (x1 - x0), k = o.fit === 'x' ? kx : Math.min(kx, (v.ch - t - b) / (y1 - y0)), w = v.cw / k, h = v.ch / k, more = h - (y1 - y0) - (t + b) / k, down = clamp(more, 0, y0 - (o.low ?? y0));
+    const L = x0 - l / k - (w - (x1 - x0) - (l + r) / k) / 2, T = y1 + t / k + (more - down) / 2;
+    // (seen in perspective: the same frame, at the distance of the point looked at; what is nearer is larger)
+    if (o.persp) { const f = cam.near / far; cam.projectionMatrix.makePerspective(L * f, (L + w) * f, T * f, (T - h) * f, cam.near, cam.far); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); return; }
+    cam.left = L; cam.right = L + w; cam.top = T; cam.bottom = T - h; cam.updateProjectionMatrix();
   };
   v.resize = () => {
     const r = canvas.getBoundingClientRect(); if (!r.width || !r.height) return; const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -108,7 +113,7 @@ export function makeView(host, o = {}) {
   };
   v.home = () => { home(); v.frame(); }; home();
   if (o.turn !== false) {
-    const c = new OrbitControls(cam, canvas); c.enableDamping = false; c.enablePan = false; c.enableZoom = true; c.minZoom = 0.6; c.maxZoom = 5; c.target.set(...o.at); c.update(); v.controls = c;
+    if (o.persp) cam.updateProjectionMatrix = v.frame; const c = new OrbitControls(cam, canvas); c.enableDamping = false; c.enablePan = false; c.enableZoom = true; c.minZoom = 0.6; c.maxZoom = 5; c.minDistance = far / 4; c.maxDistance = far * 1.7; c.target.set(...o.at); c.update(); v.controls = c;
     c.addEventListener('change', () => { if (!v.quiet) { v.turned = true; v.onTurn && v.onTurn(); } }); v.home = () => { v.quiet = true; home(); c.target.set(...o.at); c.update(); v.quiet = false; v.turned = false; v.frame(); };
   }
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => { const a = v.w, b = v.h; v.resize(); if (v.w !== a || v.h !== b) o.redraw && o.redraw(); }).observe(host);
