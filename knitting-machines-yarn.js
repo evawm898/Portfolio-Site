@@ -148,6 +148,16 @@ export function at(tr, s, out = new Float64Array(tr.w)) {
 // ------------------------------------------------------------------------------------------------
 // (from: a list that is given, for each point put out, the control point it lies on or after)
 export function smooth(c, h = 0.42, from = null) {
+  // (a yarn that goes on into another, c.pre and c.post: the points of those next to the joint. The run is made through them too and cut back to
+  // this yarn's own stretch, so that it bends through the joint as one yarn does)
+  if (c.pre || c.post) { const pre = c.pre || [], all = [...pre, ...c, ...(c.post || [])], f = [], o = smooth(all, h, f), a = pre.length, b = a + c.length - 1, out = [], put = (p, g) => { out.push(p); from && from.push(g - a); }, cut = (i, g) => { const u = (g - f[i - 1]) / (f[i] - f[i - 1] || 1); put([0, 1, 2].map(k => o[i - 1][k] + (o[i][k] - o[i - 1][k]) * u), g); };
+    for (let i = 0; i < o.length; i++) { if (i && f[i - 1] < a - 1e-9 && f[i] > a + 1e-9) cut(i, a); if (i && f[i - 1] < b - 1e-9 && f[i] > b + 1e-9) cut(i, b); if (f[i] >= a - 1e-9 && f[i] <= b + 1e-9) put(o[i], f[i]); }
+    // (both yarns end on the joint itself)
+    const pin = (e, to) => { const n = out.length, at = j => out[e ? n - 1 - j : j], w = [0, 1, 2].map(k => to[k] - at(0)[k]); [1, 0.6, 0.3, 0.1].forEach((g, j) => { if (j < n - 4) { const v = at(j), u = [v[0] + w[0] * g, v[1] + w[1] * g, v[2] + w[2] * g]; out[e ? n - 1 - j : j] = u; } }); };
+    if (out.length > 8) { if (c.pre) pin(0, c[0]); if (c.post) pin(1, c[c.length - 1]); }
+    // (no two points on one spot: the cut at a joint can fall on a point that is there already)
+    for (let i = out.length - 2; i > 0; i--) if (Math.hypot(out[i][0] - out[i + 1][0], out[i][1] - out[i + 1][1], out[i][2] - out[i + 1][2]) < 0.02 || (i === 1 && Math.hypot(out[1][0] - out[0][0], out[1][1] - out[0][1], out[1][2] - out[0][2]) < 0.02)) { out.splice(i, 1); from && from.splice(from.length - out.length - 1 + i, 1); }
+    return out; }
   const q = [], src = [], far = (p, l) => Math.hypot(p[0] - l[0], p[1] - l[1], p[2] - l[2]);
   c.forEach((p, i) => { const l = q[q.length - 1]; if (!l || far(p, l) > 0.3) { q.push(p); src.push(i); } });
   { const e = c[c.length - 1]; while (q.length > 2 && far(q[q.length - 1], e) < 0.3) { q.pop(); src.pop(); } q.push(e); src.push(c.length - 1); }
@@ -323,7 +333,10 @@ export class Cloth {
   // stretch of points that is each needle's loop; tail: the stretch still on its way to the eyelet
   course(c, m) {
     const { n, over, edge } = this, lo = this.edged ? 0 : -1, hi = this.edged ? n - 1 : n, now = m.p.yarn && c === m.p.c0 + 1, d = m.d; if (c > m.p.c0 + (m.p.yarn ? 1 : 0)) return null; const q = [], marks = q.marks = [], add = (p, id) => { const a = Math.max(0, q.length - 1); join(q, p); marks.push([c + '.' + id, a, q.length - 1]); };
-    if (!now) { for (let k = lo; k <= hi; k++) { const w = over[k]; if (!w) { if (this.made(c, k)) add(this.hang(c, k, m), 'F' + k); continue; } const tl = this.local(w, m); for (const id of w.clip.rows[c] || w.clip.rows[0] || []) { const j = w.k + +id.slice(1); const p = this.solved(w, c + '.' + id, tl, m) || (this.bare ? null : this.hang(c, j, m)); if (p) add(p, id[0] + j); } k = w.k + w.clip.n - (w.clip.bare ? 1 : 2); } return q; }
+    if (!now) { for (let k = lo; k <= hi; k++) { const w = over[k]; if (!w) { if (this.made(c, k)) add(this.hang(c, k, m), 'F' + k); continue; } const tl = this.local(w, m); for (const id of w.clip.rows[c] || w.clip.rows[0] || []) { const j = w.k + +id.slice(1); const p = this.solved(w, c + '.' + id, tl, m) || (this.bare || w.clip.bare ? null : this.hang(c, j, m)); if (p) add(p, id[0] + j); }
+        // (while a pass lays no yarn the carrier waits, its yarn on the last loop it made: the whole bed's clip has that stretch too)
+        if (w.clip.bare && q.length && !m.p.yarn && c === m.p.c0) { const nm = c + '~' + (w.clip.rows[c] || []).length, g = this.solved(w, nm, tl); if (g) { const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); if (far(g[g.length - 1], q[0]) < far(g[0], q[q.length - 1])) { const sh = g.length - 1; q.unshift(...g.slice(0, -1)); for (const mk of marks) { mk[1] += sh; mk[2] += sh; } q.tail = [nm, 0, sh]; } else { const a = q.length - 1; join(q, g); q.tail = [nm, a, q.length - 1]; } } }
+        k = w.k + w.clip.n - (w.clip.bare ? 1 : 2); } return q; }
     // the one being laid: from the edge it starts at to the eyelet
     const put = (p, id) => { if (d < 0) p.reverse(); if (id) add(p, id); else join(q, p); }, eye = this.eye(m); let k = d > 0 ? lo : hi, done = false;
     while (k >= lo && k <= hi && !done) {
@@ -345,6 +358,10 @@ export class Cloth {
     if (this.edge && !m.p.yarn) { const pts = this.plain(0, this.next(0, m) > 0 ? 0 : this.n - 1, m); pts.marks = []; out.unshift({ c: m.p.c0 + 1, by: this.by(m.p.c0 + 1), age: 0, pts }); }
     // where the yarn turned from one row into the next, the two meet
     for (let i = 1; i < out.length; i++) { const a = out[i - 1].pts, b = out[i].pts; for (const e of [0, 1]) { const u = e ? a.length - 1 : 0, v = e ? b.length - 1 : 0, w = [0, 1, 2].map(k => (b[v][k] - a[u][k]) / 2), l = Math.hypot(...w); if (l > 0.25 || l < 1e-9) continue; NEAR.forEach((f, j) => { const s = e ? -j : j, p = a[u + s], q = b[v + s]; for (let k = 0; k < 3; k++) { if (p) p[k] += w[k] * f; if (q) q[k] -= w[k] * f; } }); } }
+    // (the whole bed's clip is one yarn from course to course: each stretch is rounded through its joint with the next, see smooth)
+    if (this.windows.some(w => w.clip.bare === 'whole')) for (let i = 1; i < out.length; i++) { const A = out[i - 1].pts, B = out[i].pts, far = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]), G = 7;
+      for (const [ea, eb] of [[0, 0], [0, 1], [1, 0], [1, 1]]) { const pa = ea ? A[A.length - 1] : A[0], pb = eb ? B[B.length - 1] : B[0]; if (far(pa, pb) > 0.2) continue; for (let k = 0; k < 3; k++) pa[k] = pb[k] = (pa[k] + pb[k]) / 2; const near = (Q, e) => e ? Q.slice(-G - 1, -1).reverse() : Q.slice(1, G + 1), na = near(B, eb), nb = near(A, ea);      // (the other's points, from the joint outwards)
+        if (ea) A.post = na; else A.pre = na.reverse(); if (eb) B.post = nb; else B.pre = nb.reverse(); break; } }
     return out;
   }
   by(c) { return c > 0 ? this.passes.find(p => p.yarn && p.c0 === c - 1)?.by : undefined; }

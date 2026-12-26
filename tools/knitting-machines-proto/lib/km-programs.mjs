@@ -36,7 +36,7 @@ export const PROGRAMS = [
   A('caston', 'Cast-on', { n: 8, cars: L, passes: [row('.T.T.T.T', 1), row('T.T.T.T.', -1), row(K(8), 1)] }, { level: true }),
   // each loop onto its neighbour, which knits through both, along the row. The carrier stays near the stitch: past the needle
   // that goes next, or over needles already empty
-  A('bindoff', 'Bind-off', { n: 8, start: all(8), cars: L, passes: [1, 2, 3, 4, 5, 6, 7].flatMap(k => [...moveRight(k), row(only(8, k + 1), k % 2 ? 1 : -1, { from: k, to: k, ...(k % 2 ? { park: { A: k + 2 } } : {}) })]) }, { view: null }),
+  A('bindoff', 'Bind-off', { n: 5, start: all(5), cars: L, passes: [1, 2, 3, 4].flatMap(k => [...moveRight(k), row(only(5, k + 1), k % 2 ? 1 : -1, { from: k, to: k, ...(k % 2 ? { park: { A: k + 2 } } : {}) })]) }),
 ];
 
 // ------------------------------------------------------------------------------------------------

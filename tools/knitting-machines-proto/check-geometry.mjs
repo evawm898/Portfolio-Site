@@ -60,6 +60,7 @@ export const TASKS = [
   { player: 'twobed', name: 'Animation 6', v: {}, parts: ALL, jobs: 3 },
   { player: 'fourbed', name: 'Animation 7', v: {}, parts: ALL, jobs: 3 },
   { player: 'caston', name: 'Cast-on', v: {}, parts: ALL, jobs: 2 },
+  { player: 'bindoff', name: 'Bind-off', v: {}, parts: ALL, jobs: 2 },
   // (time in rows here: 0.005 of a row is 200 samples a cycle)
   { player: 'weftwarp', name: 'Animation 9', v: {}, parts: [[0, 1e6, 0.005]], jobs: 4 },
   // (steps, not pitches: the slider, the latch and the loops that hang on them)

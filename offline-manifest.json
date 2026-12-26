@@ -1,6 +1,6 @@
 {
   "generated": "tools/pwa/build-offline-manifest.mjs — do not edit by hand",
-  "version": "5a6d0317f9bd",
+  "version": "00732e22a2da",
   "core": { "bytes": 652811, "entries": [
     {"url":"/","hash":"406fd1be9641ccc1","bytes":5739,"type":"page","title":"Eva Maskalenko — Wearable Tech & Materials Design","file":"index.html"},
     {"url":"/about","hash":"a8174fbb42e3e5e8","bytes":3506,"type":"page","title":"About — Eva Maskalenko","file":"about.html"},
@@ -27,7 +27,7 @@
     {"url":"/tokens.css","hash":"737ba98458f630c9","bytes":2994,"type":"asset"},
     {"url":"https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap","hash":"cb6ea267222ef264","bytes":425866,"type":"fontcss"}
   ] },
-  "full": { "bytes": 36652831, "entries": [
+  "full": { "bytes": 36970998, "entries": [
     {"url":"/bloom","hash":"4e391b209b137720","bytes":8679,"type":"page","title":"Parametric Bloom — Eva Maskalenko","file":"bloom.html"},
     {"url":"/bloom-texture-lab","hash":"64d8fa3f81b8a12d","bytes":7517,"type":"page","title":"Bloom Texture Lab","file":"bloom-texture-lab.html"},
     {"url":"/bug","hash":"34f9a497d4235a77","bytes":19351,"type":"page","title":"Parametric Bug — Eva Maskalenko","file":"bug.html"},
@@ -48,7 +48,7 @@
     {"url":"/hanabi","hash":"ede3bed94a10922b","bytes":17433,"type":"page","title":"Hanabi — Eva Maskalenko","file":"hanabi.html"},
     {"url":"/hand","hash":"44053b10a40a82fc","bytes":22974,"type":"page","title":"Hand — Eva Maskalenko","file":"hand.html"},
     {"url":"/knit-lab","hash":"06acfdd7b1183e93","bytes":15604,"type":"page","title":"Knit Lab — Workshop — Eva Maskalenko","file":"knit-lab.html"},
-    {"url":"/knitting-machines","hash":"ce7af4c5e16dbc4f","bytes":221655,"type":"page","title":"Needle by Needle — Field Notes — Eva Maskalenko","file":"knitting-machines.html"},
+    {"url":"/knitting-machines","hash":"5cadd9720647f2ff","bytes":222466,"type":"page","title":"Needle by Needle — Field Notes — Eva Maskalenko","file":"knitting-machines.html"},
     {"url":"/lantern","hash":"36965719396b2b51","bytes":7986,"type":"page","title":"Paper Star Lantern — Eva Maskalenko","file":"lantern.html"},
     {"url":"/marble","hash":"3bde675f582507c8","bytes":7011,"type":"page","title":"Marble — Eva Maskalenko","file":"marble.html"},
     {"url":"/more","hash":"5e52f1c0801e38e8","bytes":1438,"type":"page","title":"More — Eva Maskalenko","file":"more.html"},
@@ -310,7 +310,8 @@
     {"url":"/knit-lab.css","hash":"b93db1b24e38fa6b","bytes":3318,"type":"asset"},
     {"url":"/knit-lab.js","hash":"baf7382a4252b70d","bytes":20326,"type":"asset"},
     {"url":"/knitting-machines-3d.js","hash":"b5f9e1baeb0af37f","bytes":58174,"type":"asset"},
-    {"url":"/knitting-machines-animations.js","hash":"d3a709a12b3b2786","bytes":31579,"type":"asset"},
+    {"url":"/knitting-machines-animations.js","hash":"1eea35905510d961","bytes":31975,"type":"asset"},
+    {"url":"/knitting-machines-data/caston.json","hash":"5a5213fda63f8b44","bytes":313731,"type":"asset"},
     {"url":"/knitting-machines-data/fourbed.json","hash":"069fc0df70255ae3","bytes":188198,"type":"asset"},
     {"url":"/knitting-machines-data/hold.json","hash":"277eef35b8a8b819","bytes":662149,"type":"asset"},
     {"url":"/knitting-machines-data/miss.json","hash":"00a0a05644bdffa8","bytes":266525,"type":"asset"},
@@ -326,7 +327,7 @@
     {"url":"/knitting-machines-sweater-map.js","hash":"86ba5b2e94e0f043","bytes":13496,"type":"asset"},
     {"url":"/knitting-machines-sweater.js","hash":"82d21182a5105c63","bytes":15775,"type":"asset"},
     {"url":"/knitting-machines-warp.js","hash":"1619b1633d3c032f","bytes":5332,"type":"asset"},
-    {"url":"/knitting-machines-yarn.js","hash":"83b6fac762395fef","bytes":37998,"type":"asset"},
+    {"url":"/knitting-machines-yarn.js","hash":"dcd69aa72a3869ae","bytes":41227,"type":"asset"},
     {"url":"/knitting-machines.css","hash":"012399e60459f531","bytes":40225,"type":"asset"},
     {"url":"/knitting-machines.js","hash":"664d6aeac3ff30e7","bytes":44385,"type":"asset"},
     {"url":"/lantern-build.js","hash":"c180de6476920a94","bytes":11893,"type":"asset"},
