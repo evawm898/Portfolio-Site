@@ -5,6 +5,8 @@
 import fs from 'node:fs'; import { readClip, readScene, writeTrack, at, smooth, Cloth, SCENE_QUANTUM, P, RACK0, HEIGHT, NEEDLE } from '../../../knitting-machines-yarn.js'; import { measure } from './measure.mjs'; import { World, Strand } from './solve.mjs';
 const D = new URL('.', import.meta.url).pathname;
 export function clothFor(clip, knit, pad = 1) {
+  // (a scene on bare needles is the whole of the page's bed, with the row's edges)
+  if (clip.bare) return new Cloth({ knit, n: clip.n, bare: true, edged: true, courses: 7, back: [...new Set(clip.needles.filter(q => q.bed !== 'F').map(q => q.k))], windows: [{ clip, k: 0 }], passes: clip.passes.map(({ d, yarn, xb, rack, by, from, to, op }) => ({ d, yarn, xb, rack, by, from, to, op: Object.fromEntries(Object.entries(op).filter(([id, v]) => v !== (id[0] === 'F' && yarn ? 'K' : '-'))) })) });
   const up = clip.needles.some(q => q.bed === 'U'), n = clip.n + 2 * pad, on = q => q == null ? undefined : q + pad, op = (q, yarn) => {
     const o = {}; for (const [id, v] of Object.entries(q.op)) if (v !== (id[0] === 'F' && yarn ? 'K' : '-')) o[id[0] + (+id.slice(1) + pad)] = v;
     for (let k = 0; k < pad; k++) { if (q.op.F0 === 'H') o['F' + k] = 'H'; if (q.op['F' + (clip.n - 1)] === 'H') o['F' + (n - 1 - k)] = 'H'; } return o; };

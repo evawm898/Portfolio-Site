@@ -1,5 +1,5 @@
 // Field Notes No. 05, "Needle by Needle": what each animation shows. The frame is knitting-machines-scene.js.
-import { Cloth, Ring, P, HC, EYE, XA, HEIGHT } from './knitting-machines-yarn.js';
+import { Cloth, Ring, P, HC, EYE, XA, HEIGHT, PARK } from './knitting-machines-yarn.js';
 import { mountScene, HUE } from './knitting-machines-scene.js';
 import { Sweater, N } from './knitting-machines-sweater.js';
 import { BedMap, SoFar } from './knitting-machines-sweater-map.js';
@@ -225,10 +225,13 @@ function weftWarp(root) {
 // ------------------------------------------------------------------------------------------------
 const along = (root, of) => now => root.closest('.km-sf__step').querySelectorAll('[data-sf-passes] .km-pass').forEach((f, i) => f.classList.toggle('is-on', i === of(now.i)));
 function castOn(root) {
-  const n = 8, some = odd => Object.fromEntries([...Array(n).keys()].map(k => ['F' + k, k % 2 === odd ? 'T' : 'M'])), T = PASS(n);
+  // (needles 2, 4, 6 and 8 first: each row ends on a needle that took the yarn, so the yarn has something to turn round)
+  const n = 8, some = odd => Object.fromEntries([...Array(n).keys()].map(k => ['F' + k, k % 2 === odd ? 'T' : 'M'])), T = PASS(n), l = -PARK, r = n - 1 + PARK, lk = look({});
   return mountScene(root, {
-    name: 'caston', still: 0.24, cloth: new Cloth({ n, bare: true, edged: true, passes: [{ d: 1, op: some(0) }, { d: -1, op: some(1) }, { d: 1 }] }),
-    steps: [0, 1, 2].map(i => ({ t: [i * T, (i + 1) * T], s: 7 })), map: { span: SPAN(n), levels: ['clear', 'tuck', 'rest', 'knock'], look: look({}) }, each: along(root, i => i),
+    name: 'caston', still: 0.24, cloth: new Cloth({ n, bare: true, edged: true, courses: 4, passes: [{ d: 1, op: some(1), from: l, to: r }, { d: -1, op: some(0), from: r, to: l }, { d: 1, from: l, to: r }] }),
+    data: ['plain', 'caston'], attach: (c, [p, w]) => { c.knit = p.knit; c.lay([{ clip: w, k: 0 }]); }, drawing: (K, cloth) => new K.ClothDrawing(K.newScene(), cloth, { look: lk, len: BED + 8 }),
+    steps: [0, 1, 2].map(i => ({ t: [i * T, (i + 1) * T], s: 7 })), map: { span: SPAN(n), levels: ['clear', 'tuck', 'rest', 'knock'], look: lk }, each: along(root, i => i),
+    views: (K, S, host) => rowViews(K, S, host, { n, k: 3, main: 'caston-main', fabric: 'caston-fabric' }),
   });
 }
 function bindOff(root) {

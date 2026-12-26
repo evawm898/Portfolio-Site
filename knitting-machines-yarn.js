@@ -232,7 +232,7 @@ export class Cloth {
     this.passes = passes.map((q, i) => { const p = { ...q, d: q.d ?? 1, yarn: q.yarn ?? !q.rack, xb: q.xb ?? XB, xa: q.xa ?? XA, i, t0: t, c0: c, r0: r }; p.span = q.span ?? (p.rack ? 2.4 : n - 1 + p.xb - p.xa); t += p.span; if (p.yarn) c++; if (p.rack) r = p.rack[1]; p.part = p.yarn && Object.values(p.op || {}).includes('H'); return p; }); this.length = t;
     this.lay(windows);
   }
-  lay(windows) { this.windows = windows; this.over = new Array(this.n).fill(null); for (const w of windows) for (let k = 1; k < w.clip.n - 1; k++) this.over[w.k + k] = w; return this; }
+  lay(windows) { this.windows = windows; this.over = new Array(this.n).fill(null); for (const w of windows) for (let k = w.clip.bare ? 0 : 1; k < w.clip.n - (w.clip.bare ? 0 : 1); k++) this.over[w.k + k] = w; return this; }      // (a window solved on bare needles has no plain neighbours: it is the whole bed)
   // the moment t: which pass, how far into it, the carriage's place X
   when(t) { const { passes, n } = this; t = clamp(t, 0, this.length); let i = 0; while (i < passes.length - 1 && t >= passes[i + 1].t0) i++; const p = passes[i], s = t - p.t0; return { t, p, s, d: p.d, X: p.rack ? null : p.d > 0 ? s + p.xa : n - 1 - p.xa - s }; }
   op(id, m) { return m.p.op?.[id] || (id[0] === 'F' && this.holds(m.p, +id.slice(1)) ? 'H' : id[0] === 'F' && m.p.yarn ? 'K' : '-'); }
@@ -323,14 +323,14 @@ export class Cloth {
   // stretch of points that is each needle's loop; tail: the stretch still on its way to the eyelet
   course(c, m) {
     const { n, over, edge } = this, lo = this.edged ? 0 : -1, hi = this.edged ? n - 1 : n, now = m.p.yarn && c === m.p.c0 + 1, d = m.d; if (c > m.p.c0 + (m.p.yarn ? 1 : 0)) return null; const q = [], marks = q.marks = [], add = (p, id) => { const a = Math.max(0, q.length - 1); join(q, p); marks.push([c + '.' + id, a, q.length - 1]); };
-    if (!now) { for (let k = lo; k <= hi; k++) { const w = over[k]; if (!w) { if (this.made(c, k)) add(this.hang(c, k, m), 'F' + k); continue; } const tl = this.local(w, m); for (const id of w.clip.rows[c] || w.clip.rows[0] || []) { const j = w.k + +id.slice(1); add(this.solved(w, c + '.' + id, tl, m) || this.hang(c, j, m), id[0] + j); } k = w.k + w.clip.n - 2; } return q; }
+    if (!now) { for (let k = lo; k <= hi; k++) { const w = over[k]; if (!w) { if (this.made(c, k)) add(this.hang(c, k, m), 'F' + k); continue; } const tl = this.local(w, m); for (const id of w.clip.rows[c] || w.clip.rows[0] || []) { const j = w.k + +id.slice(1); const p = this.solved(w, c + '.' + id, tl, m) || (this.bare ? null : this.hang(c, j, m)); if (p) add(p, id[0] + j); } k = w.k + w.clip.n - (w.clip.bare ? 1 : 2); } return q; }
     // the one being laid: from the edge it starts at to the eyelet
     const put = (p, id) => { if (d < 0) p.reverse(); if (id) add(p, id); else join(q, p); }, eye = this.eye(m); let k = d > 0 ? lo : hi, done = false;
     while (k >= lo && k <= hi && !done) {
       const w = over[k];
       if (!w) { if (!this.made(c, k)) { if (q.length) { q.push([...eye]); done = true; } k += d; continue; } const p = this.plain(0, k, m); if (!p) break; put(p, 'F' + k); if (this.xi(k, m) < 0.5) done = true; k += d; continue; }
       const tl = this.local(w, m), ids = d > 0 ? w.clip.rows[c] : [...w.clip.rows[c]].reverse(); let j = 0; for (const id of ids) { const p = this.solved(w, c + '.' + id, tl, m); if (!p) break; put(p, id[0] + (w.k + +id.slice(1))); j++; }
-      if (j < ids.length || m.p.to != null) { const tail = w.clip.t[c + '~' + j], p = this.solved(w, c + '~' + j, tail && m.s < 0.2 ? Math.max(tl, tail.k[0]) : tl), a = Math.max(0, q.length - 1); if (p) { put(p); q.tail = [c + '~' + j, a, q.length - 1]; } else if (q.length) q.push([...eye]); done = true; } else k = d > 0 ? w.k + w.clip.n - 1 : w.k;
+      if (j < ids.length || m.p.to != null) { const tail = w.clip.t[c + '~' + j], p = this.solved(w, c + '~' + j, tail && m.s < 0.2 ? Math.max(tl, tail.k[0]) : tl), a = Math.max(0, q.length - 1); if (p) { put(p); q.tail = [c + '~' + j, a, q.length - 1]; } else if (q.length) q.push([...eye]); done = true; } else k = d > 0 ? w.k + w.clip.n - (w.clip.bare ? 0 : 1) : w.k - (w.clip.bare ? 1 : 0);
     }
     if (!q.length) return null;
     if (!done) { const e = d > 0 ? n - 1 : 0; if (edge && this.plain(0, e, m)) put(lay(at(edge.t.At, this.xi(e, m)), e * P, d)); else q.push([...eye]); }

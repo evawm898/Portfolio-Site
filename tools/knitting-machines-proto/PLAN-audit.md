@@ -271,3 +271,10 @@ carriers before they are taught; `aside#holding` mentions racking before section
 saying what it is. Section 17 has placeholders. The glossary's weft entry names the wrong sections. Diagram F's card keeps two sources in brackets
 that have no note. Yarn A is ink in section 14's figures and the notation and petrol in Animation 4. Word count "before": the page at `e77f886`.
 After cutting citations: `node tools/knitting-machines-proto/notes.mjs --write`.
+
+## Dec 26: the cast-on is back in 3D
+
+Solved as its own scene (`solve/scenes/caston.mjs`, clip `caston.json`): eight empty needles, the yarn's end in a clamp.
+The order changed to needles 2, 4, 6, 8, then 7, 5, 3, 1, then every needle knits: a row has to end on a needle that takes
+the yarn, or it has nothing to turn round. `check-geometry` and `check-logic` read it like any other animation (both zero).
+Bind-off, intarsia and plating are still loop maps only.

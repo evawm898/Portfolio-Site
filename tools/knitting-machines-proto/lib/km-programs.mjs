@@ -33,7 +33,7 @@ export const PROGRAMS = [
   // needle 4's loop up to the back upper bed, knitted there, the new loop back down to needle 4
   A('fourbed', 'Animation 7', { n: 7, beds: ['F', 'B', 'U', 'O'], start: all(7), cars: L, passes: [{ xfer: [['F4', 'U4']] }, row({ F: 'KKK.KKK', U: '...K...' }, 1), { xfer: [['U4', 'F4']] }] }),
   A('weftwarp', 'Animation 9 · weft', { n: 7, start: all(7), cars: L, passes: [row(K(7), 1), row(K(7), -1)] }, { view: 'weft', map: false, rate: 7.7 }),
-  A('caston', 'Cast-on', { n: 8, cars: L, passes: [row('T.T.T.T.', 1), row('.T.T.T.T', -1), row(K(8), 1)] }, { view: null }),
+  A('caston', 'Cast-on', { n: 8, cars: L, passes: [row('.T.T.T.T', 1), row('T.T.T.T.', -1), row(K(8), 1)] }, { level: true }),
   // each loop onto its neighbour, which knits through both, along the row. The carrier stays near the stitch: past the needle
   // that goes next, or over needles already empty
   A('bindoff', 'Bind-off', { n: 8, start: all(8), cars: L, passes: [1, 2, 3, 4, 5, 6, 7].flatMap(k => [...moveRight(k), row(only(8, k + 1), k % 2 ? 1 : -1, { from: k, to: k, ...(k % 2 ? { park: { A: k + 2 } } : {}) })]) }, { view: null }),
@@ -98,7 +98,7 @@ export const PANELS = [
   ...Object.entries(MINI).flatMap(([p, rows]) => rows.map((_, r) => ({ name: `§04 chart ${p} row ${r + 1}`, pick: { preset: p, row: r }, sel: '[data-km="minichart"] [data-mc-passes] svg', want: () => chart(rows)[r] }))),
   ...Object.entries(ORDER).map(([k, l]) => ({ name: '§05 ' + k, sel: `[data-km="bedorder"] [data-bo="${k}"] [data-bo-pass] svg`, want: () => l.flat() })),
   // §12: a cast-on on one bed, every other needle tucked and then the ones it skipped, then all knit
-  { name: '§12 cast-on', sel: HOW + '[data-sf-caston-passes] svg', want: () => [pass(1, o8(1, 0), o8(0, 0), 'T.T.T.T.', '........'), pass(-1, o8(1, 1), o8(0, 0), '.T.T.T.T', '........'), pass(1, o8(1, 1), o8(0, 0), 'KKKKKKKK', '........')] },
+  { name: '§12 cast-on', sel: HOW + '[data-sf-caston-passes] svg', want: () => [pass(1, o8(0, 1), o8(0, 0), '.T.T.T.T', '........'), pass(-1, o8(1, 1), o8(0, 0), 'T.T.T.T.', '........'), pass(1, o8(1, 1), o8(0, 0), 'KKKKKKKK', '........')] },
   // on two beds: a zigzag set-up course, then a tubular course on the needles it used
   { name: '§12 cast-on, two beds', sel: HOW + '[data-sf-zigzag] svg', want: () => [pass(1, o8(1, 0), o8(0, 1), 'K.K.K.K.', '.K.K.K.K'), pass(-1, o8(1, 0), o8(0, 1), 'K.K.K.K.', '........'), pass(1, o8(1, 0), o8(0, 1), '........', '.K.K.K.K')] },
   { name: '§12 bind-off', sel: HOW + '[data-sf-bindoff-passes] svg', want: () => { const c = chart(['RKKKKKKK', 'MRMMMMMM']); return [...c[0].filter(p => p.kind !== 'knit'), c[1][0]]; } },

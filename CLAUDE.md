@@ -13402,7 +13402,9 @@ doc `claude/knitting-machines-field-note-brief.md`); section 10 (four beds) is t
   animations were removed"). `makeView`'s `persp` is the eye's distance in mm; the frame is the same one, held at the point looked at
   (an off-axis frustum, so labels and padding work as before). `hold` gives the points that must be in the picture instead of a box.
   The views "from the side" and of the fabric stay parallel: they are sections, and the logic check reads them. The software
-  renderer draws both kinds. Cast-on, bind-off, intarsia and plating still have NO 3D view: no yarn has been solved for them.
+  renderer draws both kinds. The cast-on has a 3D view since Dec 26 (`caston.json`, a `bare` scene: the page's whole bed, on empty needles; its
+  order is needles 2, 4, 6, 8, then 7, 5, 3, 1, then all knit, so each row ends on a needle that took the yarn). Bind-off, intarsia
+  and plating still have NO 3D view: no yarn has been solved for them.
 - **Bed geometry** (front bed against two sources or more: F1 to F14 in the plan). Lower beds 45° each side; a 5 mm gap at a 5.08 mm
   pitch; every hook opens UP, away from the gap, on every bed, in the flat drawings too; at rest a head is level with the bed's edge;
   opposite needles pass a quarter pitch to the side of each other; the transfer spring is one leaf on one side of the stem, the

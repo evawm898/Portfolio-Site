@@ -37,7 +37,7 @@ const PITCH = 5.08;
 // ------------------------------------------------------------------------------------------------
 export function model() {
   const out = [];
-  for (const p of PROGRAMS) { p.steps = run(p.program); p.want = { ...order(p.steps), diary: diaries(p.steps), floats: p.steps.filter(s => s.float).map(s => s.at) }; for (const b of rules(p.steps)) out.push({ part: 'model', task: p.name, rule: b.rule, what: `step ${b.step} (${p.steps[b.step].what}): ${b.what}` }); }
+  for (const p of PROGRAMS) { p.steps = run(p.program); p.want = { ...order(p.steps), diary: diaries(p.steps), floats: p.steps.filter(s => s.float).map(s => ({ id: s.at, fresh: s.fresh, old: s.old })) }; for (const b of rules(p.steps)) out.push({ part: 'model', task: p.name, rule: b.rule, what: `step ${b.step} (${p.steps[b.step].what}): ${b.what}` }); }
   return out;
 }
 
@@ -179,7 +179,7 @@ export async function drawing(runs, { edits = {}, pick = wanted, quiet = false }
   const S = await serve(edits), out = [], failed = [], errs = [], q = [], times = (page, player, parts) => page.evaluate(a => window.__kmp.times(a), { player, parts });
   const stretches = async (page, a) => { const l = []; for (let i = 0; i < a.ts.length; i += 150) l.push(...await page.evaluate(x => window.__kmp.states(x), { ...a, ts: a.ts.slice(i, i + 150) })); return l; };
   for (const p of PROGRAMS) if (pick(p.player, p.name)) q.push({ name: p.name, cost: p.view ? 3 : 1, async go(page) {
-    await setVariant(page, p.player, p.variant || {}); p.floats = p.want.floats.map(id => ({ id })); const ts = await times(page, p.player, [[0, 1e6, p.player === 'weftwarp' ? 0.02 : 0.12]]), rec = await stretches(page, { player: p.player, ts, view: p.view, map: p.map, side: p.side, floats: p.view ? p.floats.map(f => [needle(f.id).k, 'c1', 'c0']) : [] });
+    await setVariant(page, p.player, p.variant || {}); p.floats = p.want.floats.map(f => ({ ...f })); const ts = await times(page, p.player, [[0, 1e6, p.player === 'weftwarp' ? 0.02 : 0.12]]), rec = await stretches(page, { player: p.player, ts, view: p.view, map: p.map, side: p.side, floats: p.view ? p.floats.map(f => [needle(f.id).k, f.fresh, f.old, !!p.level]) : [] });
     out.push(...readLetters(p, rec)); for (const D of [p.view && fromSolid(rec), p.map && fromMap(rec, p.program.beds?.includes('U') ? 'U' : 'B')]) if (D) { const task = D.what === '3D' ? p : { ...p, floats: null }, r = readBack(task, D); out.push(...r.out); if (arg.diary) for (const id in r.diary) if (r.diary[id].first.length || r.diary[id].rises.length) console.log(`    ${p.name} | ${D.what} | ${id} ${write(r.diary[id])}`); }
   } });
   if (pick('circ', 'Animation 5')) q.push({ name: 'Animation 5', cost: 4, async go(page) {

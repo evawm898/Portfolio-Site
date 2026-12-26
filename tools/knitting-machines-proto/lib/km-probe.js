@@ -727,9 +727,10 @@
     out.lines = S.yarn.map(y => ({ y: y.name, X: y.line.X, n: y.line.n, plum: y.line.plum })); return out;
   };
   // a float: where the yarn `fresh` lies past the needle at x, and where the loop `held` that this needle keeps hangs beside it.
-  // Which of them is nearer the front (+z)? Asked once the float has come down past the loop's head, to where its legs are
-  const floatOf = (st, x, fresh, held) => {
-    const A = st.lines.find(l => l.y === fresh), B = st.lines.find(l => l.y === held); if (!A || !B) return null; let y = 0, z = 0, n = 0; for (let i = 0; i < A.n; i++) if (Math.abs(A.X[i * 3] - x) < 0.6) { y += A.X[i * 3 + 1]; z += A.X[i * 3 + 2]; n++; } if (!n) return null; y /= n; z /= n; let top = -1e9; for (let i = 0; i < B.n; i++) if (Math.abs(B.X[i * 3] - x) < 2.3) top = Math.max(top, B.X[i * 3 + 1]); if (y > top - 1.5) return null;
+  // Which of them is nearer the front (+z)? Asked once the float has come down past the loop's head, to where its legs are (level: on
+  // bare needles nothing draws the yarn down yet: there the float lies level with the loop's head, in front of the hook that holds it)
+  const floatOf = (st, x, fresh, held, level = false) => {
+    const A = st.lines.find(l => l.y === fresh), B = st.lines.find(l => l.y === held); if (!A || !B) return null; let y = 0, z = 0, n = 0; for (let i = 0; i < A.n; i++) if (Math.abs(A.X[i * 3] - x) < 0.6) { y += A.X[i * 3 + 1]; z += A.X[i * 3 + 2]; n++; } if (!n) return null; y /= n; z /= n; let top = -1e9; for (let i = 0; i < B.n; i++) if (Math.abs(B.X[i * 3] - x) < 2.3) top = Math.max(top, B.X[i * 3 + 1]); if (level) { const q = st.needles.find(q => q.bed === 'F' && Math.abs(q.x - x) < 0.5); if (!q || !q.on.some(o => o.y === held)) return null; let w = 0, m = 0; for (let i = 0; i < B.n; i++) if (Math.abs(B.X[i * 3] - x) < 0.6) { w += B.X[i * 3 + 2]; m++; } return m ? z - w / m : null; } if (y > top - 1.5) return null;
     let w = 0, m = 0; for (let i = 0; i < B.n; i++) { const d = Math.abs(B.X[i * 3] - x); if (d > 0.5 && d < 2.3 && Math.abs(B.X[i * 3 + 1] - y) < 2.5) { w += B.X[i * 3 + 2]; m++; } } return m ? z - w / m : null;
   };
   // the same off a loop map: needles (their hooks' heights over the bed's edge, in pixels), rings, the carrier's mark, the names of the heights
@@ -760,7 +761,7 @@
   // side: the view from the side, whose letters are read
   K.states = async ({ player, ts, view = null, map = false, floats = [], side = null }) => {
     const mod = view && await import('/knitting-machines-3d.js'), p = window.__km[player], rec = [], host = map && document.querySelector(`[data-km="${player}"] .km-an__map`); p.userPaused = true; p.pause(); let f = null;
-    const flank = side && document.querySelector(`[data-km3d="${side}"]`); if (view) mod.PROBE.view = (v, scene, cam) => { if (side && v.host === flank && !f.cut) f.cut = cutOf(v, scene, cam); if (v.host.dataset.km3d === view && !f.solid) { f.solid = K.state(scene); if (floats.length) { const F = f.solid.needles.filter(q => q.bed === 'F').sort((a, b) => a.x - b.x); f.floats = floats.map(([k, a, b]) => floatOf(f.solid, F[k].x, a, b)); } delete f.solid.lines; } return false; };
+    const flank = side && document.querySelector(`[data-km3d="${side}"]`); if (view) mod.PROBE.view = (v, scene, cam) => { if (side && v.host === flank && !f.cut) f.cut = cutOf(v, scene, cam); if (v.host.dataset.km3d === view && !f.solid) { f.solid = K.state(scene); if (floats.length) { const F = f.solid.needles.filter(q => q.bed === 'F').sort((a, b) => a.x - b.x); f.floats = floats.map(([k, a, b, level]) => floatOf(f.solid, F[k].x, a, b, level)); } delete f.solid.lines; } return false; };
     for (const T of ts) { f = { T, t: 0 }; p.seek(T); f.t = p.scene.now.t; if (host) { f.map = K.mapState(host); f.map.letters = lettersOf(host); } if (f.cut) { await null; await null; const { yarns, ...cut } = f.cut; for (const q of cut.needles) for (const o of q.on) o.open = o.px.map(([x, y, , i]) => { const w = inFront(f.cut, x, y, 1.7 * f.cut.r); return (w.front || '').replace('*', '') === o.y && Math.abs(w.i - i) < 20; }); f.cut = { ...cut, letters: pointed(flank, f.cut), heads: Object.fromEntries(yarns.map(l => [l.y, l.top])) }; } rec.push(f); }
     if (view) mod.PROBE.view = null; return rec;
   };

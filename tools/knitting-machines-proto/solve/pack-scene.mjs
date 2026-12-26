@@ -11,7 +11,7 @@ const part = (y, a, b) => { const q = [], pt = ([i, f]) => [0, 1, 2].map(c => y.
 const rev = q => { const o = []; for (let i = q.length / 3 - 1; i >= 0; i--) o.push(q[i * 3], q[i * 3 + 1], q[i * 3 + 2]); return o; };
 // the yarn on its way to the eyelet is one stretch until the next needle's part of it can be told apart; both names are
 // kept for the moment at which that happens, so there is no jump from one to the other
-const G = n - 1, before = new Map(), tails = [], inn = id => !(id === 'F0' || id === 'F' + last);
+const G = n - 1, before = new Map(), tails = [], inn = id => !!meta.bare || !(id === 'F0' || id === 'F' + last);      // (on bare needles the scene is the whole bed: its edge needles are its own)
 for (const f of frames) for (const y of f.yarns) {
   if (y.fixed) continue; const c = y.c, back = f.pass.d < 0, turn = q => back ? rev(q) : q;
   for (const m of y.marks) if (inn(m.id)) { const q = part(y, [m.a, 0], [m.b, 0]); put(m.c + '.' + m.id, f.t, m.back ? rev(q) : q, MM(m.op)); }
@@ -32,14 +32,14 @@ for (const [name, f, q, cutOff] of tails) { const back = f.pass.d < 0, c = +name
 // and the end of a stretch less and less, so that the next one still fits on)
 const [CALM, T0, T1] = (process.env.CALM || '0:0:0').split(':').map(Number), calm = (t, q) => CALM ? q.map((v, i) => {
   if (t[i] < T0 || t[i] > T1) return v; let w = 1; const o = Float64Array.from(v); for (let h = 1; i - h >= 0 && i + h < q.length; h++) { const d = (t[i + h] - t[i - h]) / 2; if (d > 3 * CALM) break; const g = Math.exp(-0.5 * (d / CALM) ** 2); w += 2 * g; for (let j = 0; j < o.length; j++) o[j] += g * (q[i - h][j] + q[i + h][j]); } return o.map(x => x / w); }) : q;
-const clip = { n, needles: meta.needles, passes: meta.passes, t: {}, rows: {}, th: {} }; let bytes = 0; const left = [];
+const clip = { n, ...(meta.bare ? { bare: meta.bare } : {}), needles: meta.needles, passes: meta.passes, t: {}, rows: {}, th: {} }; let bytes = 0; const left = [];
 for (const [name, g] of tr) {
   // only from when it is there for good
   let from = 0; for (let i = 1; i < g.t.length; i++) if (frames.findIndex(f => f.t === g.t[i]) - frames.findIndex(f => f.t === g.t[i - 1]) > 1) from = i; const t = g.t.slice(from), q = calm(t, g.q.slice(from).map(v => Float64Array.from(v)));
   let best = track(t, q, tolFor(name), SCENE_QUANTUM), off = 0;
   if (name.includes('.')) {
     const [c, id] = name.split('.'); (clip.rows[c] ||= []).push(id); const k = +id.slice(1), op = +c > 0 ? meta.passes.find(p => p.yarn && p.c0 === +c - 1).op[id] : 'K';
-    if (id[0] === 'F' && op === 'K') {
+    if (id[0] === 'F' && op === 'K' && !meta.bare) {      // (on bare needles there is no plain fabric to keep a stretch as its difference from)
       const w = q.map((v, i) => { const b = given(+c, k, t[i], g.M); return b && v.map((x, h) => x - b[h]); });
       if (w.every(Boolean)) {
         // the runtime spreads its points evenly along the whole stretch: so does this
