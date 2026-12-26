@@ -63,8 +63,12 @@ sc.tug = (t, g) => { const { p, X } = sc.now, k = Math.floor(p.i / 5), j = p.i %
   // its own, so that the other needle's hook comes up under the loop's head and into the loop. Left at the bed's edge by the take-down, the
   // loop would be under that line, and the other needle would pass over it)
   const top = x => !E.NOSHO && x < 0.8 ? [-0.6, +(E.WIDE || 2.3)] : [-1.4, 0.9], lift = (q, x) => !E.NOSHO ? Math.max(q.u - SHO, x > 0.8 ? 4.2 : -99) : x > 0.8 ? 4.2 : -99, up = x => (x < 0.8 ? 16 : 8) * (!E.NOSHO ? 1 : ease((x - 0.8) / 1.2)) * (1 - ease((x - 4.6) / 1.2));
-  if (j === 0) { const x = sc.xi(F, p, X); if (x > -2.4 && x < 5.9) sc.hold(g, c, id, F, { min: lift(F, x) }, up(x), top(x)); }
-  if (j === 2) { const x = sc.xi(B, p, X); if (x > -3.6 && x < -1.4) sc.hold(g, c, id, B, { max: 0.4 }, 6 * (1 - ease((x + 2.2) / 0.8)), [-1.6, 1.6]); if (x > -2.4 && x < 5.9) sc.hold(g, c, id, B, { min: lift(B, x) }, up(x), top(x)); if (x > -1 && x < 6.2) sc.hold(g, 0, G.id, G, { max: 0.6 }, 6 * (1 - ease((x - 4.8) / 1.4)), [-1.6, 1.6]); }
+  // (and the leaf holds it wide: a loop knitted with the carrier going left has both its legs leaning left, and without this it sits on the
+  // narrow end of the leaf, where the other needle's hook would come up outside it)
+  const OPENX = +(E.OPENX || 2.1), wide = (q, x) => { const w = 10 * ease((x + 2) / 1) * (1 - ease((x - 2.2) / 1.2)); if (w <= 0 || E.NOWIDE) return; const [y, m] = sc.loop(c, id); if (!m) return; const sd = BEDS[q.bed].side;
+    for (let i = m.a; i <= m.b; i++) { const [Xn, Y, Z] = y.at(i), dx = (Xn - q.x) * sd, [u, b] = offBed(q.bed, Y, Z); if (dx > 0.5 && dx < OPENX && b > -0.3 && u - q.u > -18.4 && u - q.u < -15) g.push([y, i, w, q.x + sd * OPENX, null, null]); } };
+  if (j === 0) { const x = sc.xi(F, p, X); if (x > -2.4 && x < 5.9) sc.hold(g, c, id, F, { min: lift(F, x) }, up(x), top(x)); wide(F, x); }
+  if (j === 2) { const x = sc.xi(B, p, X); if (x > -3.6 && x < -1.4) sc.hold(g, c, id, B, { max: 0.4 }, 6 * (1 - ease((x + 2.2) / 0.8)), [-1.6, 1.6]); if (x > -2.4 && x < 5.9) sc.hold(g, c, id, B, { min: lift(B, x) }, up(x), top(x)); wide(B, x); if (x > -1 && x < 6.2) sc.hold(g, 0, G.id, G, { max: 0.6 }, 6 * (1 - ease((x - 4.8) / 1.4)), [-1.6, 1.6]); }
   // (the needle comes up through both its loops: the take-down keeps them from riding up with it)
   // (a carrier's tip lays the yarn against the stem, under the hook: here it comes up from the last loop, and nothing else holds it low. While
   // the hook comes down past it, it is kept below the hook's point)
