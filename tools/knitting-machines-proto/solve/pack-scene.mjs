@@ -5,7 +5,7 @@
 import fs from 'node:fs'; import { P } from './rig.mjs'; import { evenN } from './knit.mjs'; import { track, curve } from './pack.mjs'; import { readClip, readScene, Cloth, evenly, SCENE_QUANTUM } from '../../../knitting-machines-yarn.js';
 const [, , src, dst, tol = 0.03, skip = 0.06] = process.argv, { meta, frames } = JSON.parse(fs.readFileSync(src)), D = new URL('.', import.meta.url).pathname, plain = new Cloth({ knit: readClip(JSON.parse(fs.readFileSync(D + 'clip-knit.json'))), n: meta.n, passes: meta.passes.map(({ d, yarn, xb, rack, span, op, sag, from, to }) => ({ d, yarn, xb, rack, span, sag, from, to, op: Object.fromEntries(Object.entries(op).filter(([id, o]) => id[0] === 'F' && o === 'H')) })) });
 const TIGHT = (process.env.TIGHT || '').split(',').filter(Boolean), tolFor = name => TIGHT.some(q => name.startsWith(q)) ? +(process.env.FINE || 0.02) : +tol;     // (courses to keep closer: TIGHT=2.,2~)
-const MM = op => op === 'M' ? 14 : op === 'T' ? 22 : 34, n = meta.n, last = n - 1, tr = new Map(), rows = {}, put = (name, t, q, M) => { let g = tr.get(name); if (!g) tr.set(name, g = { M, t: [], q: [] }); g.t.push(t); g.q.push(evenN(q, g.M - 1)); };
+const MMK = +(process.env.MMK || 34), MM = op => op === 'M' ? 14 : op === 'T' ? 22 : MMK, n = meta.n, last = n - 1, tr = new Map(), rows = {}, put = (name, t, q, M) => { let g = tr.get(name); if (!g) tr.set(name, g = { M, t: [], q: [] }); g.t.push(t); g.q.push(evenN(q, g.M - 1)); };
 const cut = (y, i0, xb) => { for (let j = Math.floor(i0[0]); j < y.n - 1; j++) { const a = y.p[j * 3] - xb, b = y.p[j * 3 + 3] - xb; if (a * b <= 0 && j >= i0[0]) return [j, a / (a - b || 1)]; } return null; };
 const part = (y, a, b) => { const q = [], pt = ([i, f]) => [0, 1, 2].map(c => y.p[i * 3 + c] + (f ? (y.p[i * 3 + 3 + c] - y.p[i * 3 + c]) * f : 0)); q.push(...pt(a)); for (let i = a[0] + 1; i <= b[0]; i++) if (i < b[0] || b[1] > 0) q.push(y.p[i * 3], y.p[i * 3 + 1], y.p[i * 3 + 2]); q.push(...pt(b)); return q; };
 const rev = q => { const o = []; for (let i = q.length / 3 - 1; i >= 0; i--) o.push(q[i * 3], q[i * 3 + 1], q[i * 3 + 2]); return o; };
@@ -13,20 +13,20 @@ const rev = q => { const o = []; for (let i = q.length / 3 - 1; i >= 0; i--) o.p
 // kept for the moment at which that happens, so there is no jump from one to the other
 const G = n - 1, before = new Map(), tails = [], inn = id => !!meta.bare || !(id === 'F0' || id === 'F' + last);      // (on bare needles the scene is the whole bed: its edge needles are its own)
 for (const f of frames) for (const y of f.yarns) {
-  if (y.fixed) continue; const c = y.c, back = f.pass.d < 0, turn = q => back ? rev(q) : q;
+  if (y.fixed) continue; const c = y.c, back = (meta.passes[f.pass.p].yarn ? f.pass.d : y.d) < 0, turn = q => back ? rev(q) : q;
   for (const m of y.marks) if (inn(m.id)) { const q = part(y, [m.a, 0], [m.b, 0]); put(m.c + '.' + m.id, f.t, m.back ? rev(q) : q, MM(m.op)); }
-  if (!y.todo) { if (before.has(y.id)) { const [j, a] = before.get(y.id), m = y.marks.find(m => m.c === c && m.a >= a - 1 && inn(m.id)); if (m) tails.push([c + '~' + j, f, part(y, [m.a, 0], [y.marks.filter(q => q.c === c && inn(q.id)).reduce((s, q) => Math.max(s, q.b), 0), 0]), true]); before.delete(y.id); } continue; }
+  if (!y.todo) { if (before.has(y.id)) { const [j, a] = before.get(y.id), m = y.marks.find(m => m.c === c && m.a >= a - 1 && inn(m.id)); if (m) tails.push([c + '~' + j, f, part(y, [m.a, 0], [y.marks.filter(q => q.c === c && inn(q.id)).reduce((s, q) => Math.max(s, q.b), 0), 0]), true, y.d]); before.delete(y.id); } continue; }
   const cuts = [[y.lock, 0]]; let j = y.marks.filter(m => m.c === c && inn(m.id)).length; const j0 = j;
   for (let i = 0; i < y.todo.length; i++) { const a = cuts[cuts.length - 1], q = y.todo[i], nx = y.todo[i + 1], b = nx ? cut(y, a[1] ? [a[0] + 1, 0] : a, (q.x + nx.x) / 2) : y.cut ? [y.n - 1, 0] : null; if (!b) break; put(c + '.' + q.id, f.t, turn(part(y, a, b)), MM(q.op)); cuts.push(b); j++; }
   const end = [y.n - 1, 0], was = before.get(y.id), from = k => cuts[Math.max(0, k - j0)] || null;
-  if (was && was[0] < j) { const k = was[0], m = y.marks.filter(m => m.c === c && inn(m.id))[k], a = k >= j0 ? from(k) : m && [m.a, 0]; if (a) tails.push([c + '~' + k, f, part(y, a, end), y.cut]); }
-  const done = y.cut && cuts[cuts.length - 1][0] === y.n - 1; if (!done) { tails.push([c + '~' + j, f, part(y, cuts[cuts.length - 1], end), false]); before.set(y.id, [j, cuts[cuts.length - 1][0]]); } else before.delete(y.id);
+  if (was && was[0] < j) { const k = was[0], m = y.marks.filter(m => m.c === c && inn(m.id))[k], a = k >= j0 ? from(k) : m && [m.a, 0]; if (a) tails.push([c + '~' + k, f, part(y, a, end), y.cut, y.d]); }
+  const done = y.cut && cuts[cuts.length - 1][0] === y.n - 1; if (!done) { tails.push([c + '~' + j, f, part(y, cuts[cuts.length - 1], end), false, y.d]); before.set(y.id, [j, cuts[cuts.length - 1][0]]); } else before.delete(y.id);
 }
 // plain knitting there at that moment, as the page would draw it
 // (where a carrier stops, the last needle's whole loop is on that stretch until it is made)
-const long = name => { const [c, j] = name.split('~').map(Number), p = meta.passes.find(p => p.yarn && p.c0 === c - 1); return p.to != null && j === Object.entries(p.op).filter(([id, o]) => inn(id) && (o === 'K' || o === 'T')).length - 1; };
+const long = name => { const [c, j] = name.split('~').map(Number), p = meta.passes.find(p => p.yarn && p.c0 === c - 1); return !p || p.to != null && j === Object.entries(p.op).filter(([id, o]) => inn(id) && (o === 'K' || o === 'T')).length - 1; };
 const given = (c, k, t, M) => { const m = plain.when(t), q = plain.hang(c, k, m); return q && evenly(q, M).flat(); };
-for (const [name, f, q, cutOff] of tails) { const back = f.pass.d < 0, c = +name.split('~')[0]; if (cutOff) { const g = given(c, back ? 0 : G, f.t, 40); if (g) q.push(...(back ? rev(g) : g).slice(3)); } put(name, f.t, back ? rev(q) : q, long(name) ? 40 : 12); }
+for (const [name, f, q, cutOff, yd] of tails) { const back = (meta.passes[f.pass.p].yarn ? f.pass.d : yd) < 0, c = +name.split('~')[0]; if (cutOff) { const g = given(c, back ? 0 : G, f.t, 40); if (g) q.push(...(back ? rev(g) : g).slice(3)); } put(name, f.t, back ? rev(q) : q, meta.bare === 'whole' ? 48 : long(name) ? 40 : 12); }      // (the whole bed's yarn waits on the last loop it made, round the hook: that stretch needs its points)
 // CALM=0.06:33:33.7: the film smoothed over time from one moment to another, by that many needle pitches of the carriage's way: a yarn that
 // swings on after its needle has stopped comes to rest with it. (While needles run, it would be drawn into them. Towards the beginning
 // and the end of a stretch less and less, so that the next one still fits on)

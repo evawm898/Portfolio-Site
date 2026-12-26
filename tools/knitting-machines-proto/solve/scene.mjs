@@ -21,12 +21,12 @@ export class Scene {
   // shapes(c, id, t): what the upper half of a loop looks like that is not (or no longer) on a front needle of its own:
   // [[weight, needle, mm to the right, links either side of its head], ...]: the shape it has in plain knitting on that needle; on a back
   // needle that is the mirror image. 'F2*': the mirror image at a front needle's place (a loop the upper bed has knocked over hangs so)
-  constructor({ clip, n, needles = null, passes, bare = false, clamp = null, turn = 0.5, below = 5, free = 2, guide = () => 0, still = null, shapes = null, hang = 0.015, iters = 16, dt = 0.01, rec = 5, seg = SEG, beds = null, ...sim }) {
-    Object.assign(this, { n, passes, guide, still, shapes, hang, dt, rec, S: seg, bare, clamp, turn }); this.plain = clip instanceof Plain ? clip : new Plain(typeof clip === 'string' ? readClip(JSON.parse(fs.readFileSync(clip))) : clip);
+  constructor({ clip, n, needles = null, passes, bare = false, start = null, carrier = null, clamp = null, turn = 0.5, below = 5, free = 2, guide = () => 0, still = null, shapes = null, hang = 0.015, iters = 16, dt = 0.01, rec = 5, seg = SEG, beds = null, ...sim }) {
+    Object.assign(this, { n, passes, guide, still, shapes, hang, dt, rec, S: seg, bare: bare || (start ? 'whole' : false), clamp, turn, start }); this.plain = clip instanceof Plain ? clip : new Plain(typeof clip === 'string' ? readClip(JSON.parse(fs.readFileSync(clip))) : clip);
     this.needles = (needles || Array.from({ length: n }, (_, k) => ({ id: 'F' + k, bed: 'F', k }))).map(q => ({ ...q, x: q.k * P + (q.bed === 'F' ? 0 : RACK0) })); this.upper = this.needles.some(q => q.bed === 'U'); this.beds = beds || (this.upper ? 'FBU' : 'FB');
     let t = 0, c = 0; let r = 0; passes.forEach((p, i) => { p.i = i; p.t0 = t; p.c0 = c; p.r0 = r; p.d ??= 1; if (p.rack) { p.yarn = false; r = p.rack[1]; p.span ??= 2.4; } if (p.yarn !== false) c++; p.span ??= n - 1 + (p.xb ?? XB) - XA; t += p.span; }); this.end = t; this.open = {};
     // the fabric as it hangs at the start
-    const old = []; if (!bare) for (let j = below; j >= 0; j--) { const q = []; for (let k = 0; k < n; k++) q.push(...Array.from(this.given(-j, k, 0)).slice(k ? 3 : 0)); const y = new Yarn('c' + -j, q); y.c = -j; y.d = 1; y.marks = Array.from({ length: n }, (_, k) => ({ c: -j, id: 'F' + k, k, a: k * SEG, b: (k + 1) * SEG })); y.hold = j >= free; if (y.hold) y.given.fill(1); old.push(y); }
+    const old = []; if (start) this.begin(old, below, free, carrier); else if (!bare) for (let j = below; j >= 0; j--) { const q = []; for (let k = 0; k < n; k++) q.push(...Array.from(this.given(-j, k, 0)).slice(k ? 3 : 0)); const y = new Yarn('c' + -j, q); y.c = -j; y.d = 1; y.marks = Array.from({ length: n }, (_, k) => ({ c: -j, id: 'F' + k, k, a: k * SEG, b: (k + 1) * SEG })); y.hold = j >= free; if (y.hold) y.given.fill(1); old.push(y); }
     this.L0 = lengthOf(Array.from(this.plain.piece(1, XA, 1)));
     this.sim = new Sim({ needles: this.needles, yarns: old, bed: this.beds, iters, ...sim }); const s = this.sim; this.old = old;
     s.drive = t => {
@@ -42,6 +42,22 @@ export class Scene {
     };
     s.before = t => this.tension(t); s.pulls = t => this.pulls(t); s.hangs = () => s.yarns.flatMap(y => y.hold ? [] : [[y, 0, Math.min(y.lock, y.n - 1), this.hang]]);
   }
+  // the whole bed with the fabric that hangs from it: start(c, k) is course c's stretch at needle k, left to right, SEG links (the edge needles'
+  // with the turn to the next course). The courses from `free` down stay as they are. carrier: { by, at }: where the eyelet waits; the top course's
+  // yarn runs on to it from the edge on that side
+  begin(old, below, free, carrier) {
+    // (one yarn through all of it, from the lowest course up: each course turns at the edge into the next, the top one ends on the carrier's side)
+    const { n } = this, by = carrier.by || 'A', left = carrier.at < 0, q = [], marks = [], fixed = []; this.first = {};
+    for (let j = below; j >= 0; j--) {
+      const back = (j % 2 === 0) === left, row = []; for (let k = 0; k < n; k++) { const g = Array.from(this.start(-j, k)); (this.first[-j] ||= [])[k] = g; row.push(...g.slice(k ? 3 : 0)); }
+      const at = q.length ? q.length / 3 - 1 : 0, pts = back ? rev(row) : row; q.push(...pts.slice(q.length ? 3 : 0));
+      for (let k = 0; k < n; k++) marks.push({ c: -j, id: 'F' + k, k, a: at + (back ? n - 1 - k : k) * SEG, b: at + (back ? n - k : k + 1) * SEG, ...(back ? { back: true } : {}) });
+      if (j >= free) fixed.push([at, at + n * SEG]);
+    }
+    const lock = q.length / 3 - 1, e = [carrier.at * P, EYE.y, EYE.z], a = q.slice(-3), m = Math.max(2, Math.round(Math.hypot(e[0] - a[0], e[1] - a[1], e[2] - a[2]) / H0)); for (let i = 1; i <= m; i++) for (let k = 0; k < 3; k++) q.push(a[k] + (e[k] - a[k]) * i / m);
+    const y = new Yarn('y' + by, q, { lock }); for (let i = lock; i < y.n - 1; i++) y.rest[i] = -1; for (const [a, b] of fixed) y.given.fill(1, a, b + 1); y.given[0] = 1;
+    y.eye = e; y.pin.set(y.n - 1, e); y.todo = []; y.start = lock; y.cut = false; y.c = 0; y.d = left ? -1 : 1; y.marks = marks; this.open[by] = y; this.top = [lock - n * SEG, lock]; old.push(y);
+  }
   isGiven(q) { return !this.bare && q.bed === 'F' && (q.k === 0 || q.k === this.n - 1); }
   pass(t) { const P = this.passes; let i = 0; while (i < P.length - 1 && t >= P[i + 1].t0) i++; return P[i]; }
   X(p, t) { if (p.rack) return XA; const s = t - p.t0 + XA; return p.d > 0 ? s : this.n - 1 - s; }
@@ -54,6 +70,7 @@ export class Scene {
   holds(p, k) { return this.partial(p) && this.op({ id: 'F' + k, bed: 'F', k }, p) === 'H'; }
   // plain fabric: course c at front needle k (as Cloth.hang does it)
   given(c, k, t) {
+    if (this.start) { if (c <= 0) return this.first[c]?.[k] || null; const p = this.pass(t), now = p.yarn !== false && c === p.c0 + 1; if (c > p.c0 + (p.yarn !== false ? 1 : 0)) return null; const q = this.plain.piece(now ? 0 : 1, now ? p.d * (this.X(p, t) - k) : XA, now ? p.d : 1); if (!q) return null; const o = Float64Array.from(q); for (let i = 0; i < o.length; i += 3) o[i] += k * P; return o; }
     if (this.bare && !(c > this.bare)) return null; const p = this.pass(t), y = p.yarn !== false; if (c > p.c0 + (y ? 1 : 0)) return null; const X = this.X(p, t), bent = c < 0 && this.passes.some(q => q.sag && q.i <= p.i && k + 0.7 > q.sag.from && k - 0.7 < q.sag.to); let age = p.c0 + 1 - c;
     if (!bent) for (const q of this.passes) { if (q.i >= p.i) break; if (q.c0 + 1 > c && this.holds(q, k)) age--; }
     const q = this.plain.piece(age, y && (bent || !this.holds(p, k)) ? p.d * (X - k) : XA, y ? p.d : 1); if (!q) return null;
@@ -66,7 +83,7 @@ export class Scene {
   // takes its stretch as its cam lets go of it, and past the last one the plain neighbour draws it on (or it stops)
   feed(p, t, X) {
     const s = this.sim, { n } = this, d = p.d, c = p.c0 + 1, first = d > 0 ? 0 : n - 1, last = d > 0 ? n - 1 : 0, by = p.by || 'A', out = p.to == null; let y = p.y;
-    const lay = q => d > 0 ? Array.from(q) : rev(q), work = () => { const l = this.needles.filter(q => !this.isGiven(q) && !'-H'.includes(this.op(q, p))).sort((a, b) => d * (a.x - b.x)); if (this.bare) while (l.length && this.op(l[l.length - 1], p) === 'M') l.pop(); return l; };      // (on bare needles the yarn turns at the last needle that took it: needles that miss beyond it get no stretch)
+    const lay = q => d > 0 ? Array.from(q) : rev(q), work = () => { const l = this.needles.filter(q => !this.isGiven(q) && !'-H'.includes(this.op(q, p))).sort((a, b) => d * (a.x - b.x)); if (this.bare) while (l.length && this.op(l[l.length - 1], p) === 'M') l.pop(); if (this.start) while (l.length && this.op(l[0], p) === 'M') l.shift(); return l; };      // (on bare needles the yarn turns at the last needle that took it: needles that miss beyond it get no stretch)
     if (!y) {
       if (p.from == null) {
         if (d * (X - first) < 0.62) return; const q = lay(this.given(c, first, t)), e = s.eyeAt, a = q.slice(-3), m = Math.max(2, Math.round(Math.hypot(e[0] - a[0], e[1] - a[1], e[2] - a[2]) / H0)); for (let i = 1; i <= m; i++) for (let k = 0; k < 3; k++) q.push(a[k] + (e[k] - a[k]) * i / m);

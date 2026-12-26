@@ -2,11 +2,11 @@
 // still too close or too sharp (between two kept moments, or where the window meets its plain neighbour), the yarn is
 // pushed clear there and that moment is kept as well. node repair.mjs scene-clip.json [step] [from:to;from:to in the clip's
 // own time, to look only there]
-import fs from 'node:fs'; import { readClip, readScene, writeTrack, at, smooth, Cloth, SCENE_QUANTUM, P, RACK0, HEIGHT, NEEDLE } from '../../../knitting-machines-yarn.js'; import { measure } from './measure.mjs'; import { World, Strand } from './solve.mjs';
+import fs from 'node:fs'; import { readClip, readScene, writeTrack, at, smooth, Cloth, SCENE_QUANTUM, P, RACK0, HEIGHT, NEEDLE } from '../../../knitting-machines-yarn.js'; import { measure } from './measure.mjs'; import { R as RY } from './rig.mjs'; import { World, Strand } from './solve.mjs';
 const D = new URL('.', import.meta.url).pathname;
 export function clothFor(clip, knit, pad = 1) {
   // (a scene on bare needles is the whole of the page's bed, with the row's edges)
-  if (clip.bare) return new Cloth({ knit, n: clip.n, bare: true, edged: true, courses: 7, back: [...new Set(clip.needles.filter(q => q.bed !== 'F').map(q => q.k))], windows: [{ clip, k: 0 }], passes: clip.passes.map(({ d, yarn, xb, rack, by, from, to, op }) => ({ d, yarn, xb, rack, by, from, to, op: Object.fromEntries(Object.entries(op).filter(([id, v]) => v !== (id[0] === 'F' && yarn ? 'K' : '-'))) })) });
+  if (clip.bare) return new Cloth({ knit, n: clip.n, bare: clip.bare !== 'whole', edged: true, courses: clip.bare === 'whole' ? clip.n + 5 : 7, back: [...new Set(clip.needles.filter(q => q.bed !== 'F').map(q => q.k))], windows: [{ clip, k: 0 }], passes: clip.passes.map(({ d, yarn, xb, rack, by, from, to, op }) => ({ d, yarn, xb, rack, by, from, to, op: Object.fromEntries(Object.entries(op).filter(([id, v]) => v !== (id[0] === 'F' && yarn ? 'K' : '-'))) })) });
   const up = clip.needles.some(q => q.bed === 'U'), n = clip.n + 2 * pad, on = q => q == null ? undefined : q + pad, op = (q, yarn) => {
     const o = {}; for (const [id, v] of Object.entries(q.op)) if (v !== (id[0] === 'F' && yarn ? 'K' : '-')) o[id[0] + (+id.slice(1) + pad)] = v;
     for (let k = 0; k < pad; k++) { if (q.op.F0 === 'H') o['F' + k] = 'H'; if (q.op['F' + (clip.n - 1)] === 'H') o['F' + (n - 1 - k)] = 'H'; } return o; };
@@ -23,7 +23,7 @@ export function scan(f, times) { const out = []; let low = null; for (let i = 0;
 function lay(f, w, m) {
   const all = [], c1 = m.p.c0 + (m.p.yarn ? 1 : 0);
   for (let c = c1; c > m.p.c0 + 1 - f.courses; c--) {
-    const pts = f.course(c, m); if (!pts || pts.length < 3) continue; const from = [], q = smooth(pts, 0.42, from), s = new Strand('c' + c, q.flat()), mine = pts.marks.map(([id, a, b]) => { const [cc, n] = id.split('.'), name = cc + '.' + n[0] + (+n.slice(1) - w.k); return [name, a, b]; }).concat(pts.tail ? [pts.tail] : []).filter(([name]) => w.clip.t[name]);
+    const pts = f.course(c, m); if (!pts || pts.length < 3) continue; const from = [], q = smooth(pts, 0.42, from), s = new Strand('c' + c, q.flat()), mine = pts.marks.map(([id, a, b]) => { const [cc, n] = id.split('.'), name = cc + '.' + n[0] + (+n.slice(1) - w.k); return [name, a, b]; }).concat(pts.tail ? [pts.tail] : []).filter(([name]) => w.clip.t[name] && !(w.clip.bare === 'whole' && w.clip.t[name].k.length < 2));      // (the whole bed's clip has the fabric below too: what never moves there stays where it is)
     s.given = Uint8Array.from(from, v => mine.some(([, a, b]) => v > a + 1e-6 && v < b - 1e-6) || mine.some(([, , b], i) => Math.abs(v - b) < 1e-6 && mine.some(([, a]) => a === b)) ? 0 : 1); all.push({ s, from, mine, was: Float64Array.from(s.p) });
   }
   return all;
@@ -45,7 +45,10 @@ function clear(f, w, t, { dYY = 0.86, dYS = 0.5, rho = 0.8 } = {}) {
 function nudge(f, w, t, who, want) {
   const all = lay(f, w, f.when(t)), [A, B] = who.split('/').map(id => all.find(q => q.s.id === id || q.s.name === id)); if (!A || !B || A === B) return null; const p = A.s.p, q = B.s.p, na = p.length / 3, nb = q.length / 3;
   for (let r = 0; r < 12; r++) {
-    let best = [9]; for (let i = 0; i < na; i++) for (let j = 0; j < nb; j++) { const x = q[j * 3] - p[i * 3], y = q[j * 3 + 1] - p[i * 3 + 1], z = q[j * 3 + 2] - p[i * 3 + 2], d = x * x + y * y + z * z; if (d < best[0]) best = [d, i, j]; }
+    // (two yarns that are one, joined end to end: close to the joint they are meant to be close, as the measurement has it)
+    const far = (P, i, Q, j) => Math.hypot(P[i * 3] - Q[j * 3], P[i * 3 + 1] - Q[j * 3 + 1], P[i * 3 + 2] - Q[j * 3 + 2]), joints = []; for (const e of [0, na - 1]) for (const g of [0, nb - 1]) if (far(p, e, q, g) < 0.05) joints.push([e, g]);
+    const joined = (i, j) => joints.some(([e, g]) => far(p, i, p, e) + far(q, j, q, g) < 3.5 * RY + 0.9);
+    let best = [9]; for (let i = 0; i < na; i++) for (let j = 0; j < nb; j++) { const x = q[j * 3] - p[i * 3], y = q[j * 3 + 1] - p[i * 3 + 1], z = q[j * 3 + 2] - p[i * 3 + 2], d = x * x + y * y + z * z; if (d < best[0] && !(joints.length && joined(i, j))) best = [d, i, j]; }
     // (between the points: the nearest place on the stretch either side)
     let near = [9]; for (let u = -8; u <= 8; u++) for (let v = -8; v <= 8; v++) { const P = on(p, na, best[1] + u / 8), Q = on(q, nb, best[2] + v / 8), d = Math.hypot(Q[0] - P[0], Q[1] - P[1], Q[2] - P[2]); if (d < near[0]) near = [d, best[1] + u / 8, best[2] + v / 8, [Q[0] - P[0], Q[1] - P[1], Q[2] - P[2]]]; }
     const [d, i, j, n] = near; if (d >= want) break; const ga = A.s.given[Math.round(i)], gb = B.s.given[Math.round(j)], need = (want - d) * 1.03, sa = ga ? 0 : gb ? 1 : 0.5, sb = gb ? 0 : 1 - sa;
@@ -80,8 +83,11 @@ export function repair(clip, knit, { step = 0.02, from = 0, rounds = 14, log = n
   const f = clothFor(clip, knit), w = f.windows[0], all = [], here = t => { const l = f.local(w, f.when(t)); return only.some(([a, b]) => l >= a && l <= b); }; for (let t = from; t <= f.length; t += step) if (!only || here(t)) all.push(+t.toFixed(5)); let { list, low } = scan(f, all), bad = [...new Set(list.map(q => q[2]))]; const first = bad.length; let kept = 0; log?.(`${all.length} moments, ${first} to put right`, summary(list));
   for (let r = 0; r < rounds && bad.length; r++) {
     for (const t of bad) {
-      const m = f.when(t), tl = f.local(w, m), mine = list.filter(q => q[2] === t), one = mine.length === 1 && mine[0], close = one && (one[0] === 'yy' && one[1] > 0.7 ? nudge(f, w, t, one[3], 0.822 + 0.003 * r) : one[0] === 'ys' && one[1] > 0.3 ? press(f, w, t, one[3], BARS.ys + 0.015) : one[0] === 'bend' && one[1] > 0.15 && unbend(f, w, t, one[3], 0.42 + 0.004 * r)), { move } = close || clear(f, w, t, { rho: 0.8 + 0.05 * r, dYY: 0.825 + 0.01 * r, dYS: 0.47 + 0.007 * r });
-      for (const [name, d] of move) { const tr = clip.t[name]; if (tl < tr.k[0]) continue; const v = at(tr, tl); if (v.length !== d.length) throw new Error('points do not match: ' + name); for (let i = 0; i < v.length; i++) v[i] += d[i]; const k = Array.from(tr.k), j = k.findIndex(x => x >= tl - 5e-4), n = tr.w, V = Array.from(tr.v); if (j >= 0 && Math.abs(k[j] - tl) < 5e-4) V.splice(j * n, n, ...v); else { const i = j < 0 ? k.length : j; k.splice(i, 0, tl); V.splice(i * n, 0, ...v); kept++; } tr.k = Float32Array.from(k); tr.v = Float32Array.from(V); }
+      const m = f.when(t), tl = f.local(w, m), mine = list.filter(q => q[2] === t), one = mine.length === 1 && mine[0], near = one => one[0] === 'yy' && one[1] > 0.7 ? nudge(f, w, t, one[3], 0.822 + 0.003 * r) : one[0] === 'ys' && one[1] > 0.3 ? press(f, w, t, one[3], BARS.ys + 0.015) : one[0] === 'bend' && one[1] > 0.15 && unbend(f, w, t, one[3], 0.42 + 0.004 * r), close = one && near(one);
+      // (the whole bed's clip: the fabric below is its own too, and nothing holds it while everything is pushed clear at once. Near misses are
+      // put right one by one, each where it is)
+      const moves = w.clip.bare === 'whole' ? [...new Map(mine.map(q => [q[0] + q[3], q])).values()].map(q => near(q)).filter(Boolean).map(q => q.move) : [(close || clear(f, w, t, { rho: 0.8 + 0.05 * r, dYY: 0.825 + 0.01 * r, dYS: 0.47 + 0.007 * r })).move];
+      for (const move of moves) for (const [name, d] of move) { const tr = clip.t[name]; if (tl < tr.k[0]) continue; const v = at(tr, tl); if (v.length !== d.length) throw new Error('points do not match: ' + name); for (let i = 0; i < v.length; i++) v[i] += d[i]; const k = Array.from(tr.k), j = k.findIndex(x => x >= tl - 5e-4), n = tr.w, V = Array.from(tr.v); if (j >= 0 && Math.abs(k[j] - tl) < 5e-4) V.splice(j * n, n, ...v); else { const i = j < 0 ? k.length : j; k.splice(i, 0, tl); V.splice(i * n, 0, ...v); kept++; } tr.k = Float32Array.from(k); tr.v = Float32Array.from(V); }
     }
     const near = new Set(); for (const t of bad) for (let e = -6; e <= 6; e++) near.add(+(t + e * step / 2).toFixed(4)); const s = scan(f, [...near].filter(t => t >= 0 && t <= f.length).sort((a, b) => a - b)); list = s.list; bad = [...new Set(list.map(q => q[2]))]; log?.(`round ${r + 1}: ${bad.length} left`, summary(list));
   }
