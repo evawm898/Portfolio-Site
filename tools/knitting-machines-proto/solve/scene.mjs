@@ -190,4 +190,9 @@ export class Scene {
     return frames;
   }
 }
-export const save = (file, frames, sc) => fs.writeFileSync(file, JSON.stringify({ meta: sc.meta(), frames: frames.map(f => ({ ...f, needles: f.needles.map(q => ({ ...q, u: +q.u.toFixed(4), th: +q.th.toFixed(4) })), yarns: f.yarns.map(y => ({ ...y, p: Array.from(y.p, v => +v.toFixed(3)), rest: Array.from(y.rest, v => +v.toFixed(4)), given: Array.from(y.given) })) })) }));
+// a film on disk: its first line the settings, then one moment a line (a long film is more than one string can hold)
+export const write = (file, meta, frames, one = f => f) => { const fd = fs.openSync(file, 'w'); fs.writeSync(fd, '{"meta":' + JSON.stringify(meta) + ',"frames":[\n'); frames.forEach((f, i) => { fs.writeSync(fd, JSON.stringify(one(f)) + (i < frames.length - 1 ? ',\n' : '\n')); }); fs.writeSync(fd, ']}\n'); fs.closeSync(fd); };
+export const read = file => { if (fs.statSync(file).size < 4e8) return JSON.parse(fs.readFileSync(file)); const fd = fs.openSync(file, 'r'), B = Buffer.alloc(1 << 24), frames = []; let meta = null, rest = '', n;
+  const line = l => { if (meta === null) { meta = JSON.parse(l.slice(l.indexOf(':') + 1, l.lastIndexOf(',"frames"'))); return; } if (l[0] !== '{') return; frames.push(JSON.parse(l.endsWith(',') ? l.slice(0, -1) : l)); };
+  while ((n = fs.readSync(fd, B, 0, B.length)) > 0) { const q = (rest + B.toString('latin1', 0, n)).split('\n'); rest = q.pop(); q.forEach(line); } if (rest) line(rest); fs.closeSync(fd); return { meta, frames }; };
+export const save = (file, frames, sc) => write(file, sc.meta(), frames, f => ({ ...f, needles: f.needles.map(q => ({ ...q, u: +q.u.toFixed(4), th: +q.th.toFixed(4) })), yarns: f.yarns.map(y => ({ ...y, p: Array.from(y.p, v => +v.toFixed(3)), rest: Array.from(y.rest, v => +v.toFixed(4)), given: Array.from(y.given) })) }));
