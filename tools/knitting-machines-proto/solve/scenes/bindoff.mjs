@@ -3,7 +3,7 @@
 // page's own fabric at rest); the carrier waits beside the edge, its yarn on the edge loop: node scenes/bindoff.mjs out.json
 import fs from 'node:fs'; import { Scene, save, ease } from '../scene.mjs'; import { evenN } from '../knit.mjs'; import { SEG } from '../sim.mjs';
 import { NEEDLE as N, readClip, Cloth, XA } from '../../../../knitting-machines-yarn.js'; import { onBed, offBed, BEDS } from '../rig.mjs';
-const LOW = +(process.env.LOW || 1.3), DOWN = -(process.env.DOWN || 0.8), SHO = +(process.env.SHO || 16.4);
+const PINB = -(process.env.PINB || 1), LOW = +(process.env.LOW || 1.3), DOWN = -(process.env.DOWN || 0.8), SHO = +(process.env.SHO || 16.4);
 const [, , out] = process.argv, D = new URL('..', import.meta.url).pathname, n = +(process.env.N || 5), E = process.env;
 const needles = Array.from({ length: n }, (_, k) => ({ id: 'F' + k, bed: 'F', k })).concat(Array.from({ length: n - 1 }, (_, k) => ({ id: 'B' + k, bed: 'B', k })));
 // the passes, as the page has them
@@ -41,7 +41,10 @@ sc.each = (t, p) => { for (let k = 0; k < n - 1; k++) { nd('B' + k).free = p.i =
   const y = sc.open.A; if (held(t, p)) { if (p.i % 5 === 4) wait(y, 'made' + p.i, TAUT); else wait(y, 'move' + Math.floor(p.i / 5), SLACK); y.tight = y.n - 1; } else go(y);
   // (and the foot of the last loop stays where it is, in the old loops it was drawn through: they grip the yarn. Without that the yarn that waits
   // runs into the loop as it is lifted, and what goes up the needle is a slack bight, not the loop)
-  if (p.i % 5 !== 4 && !E.NOPIN) { if (y.foot !== y.lock) { let j = y.lock; while (j > y.lock - 45 && y.at(j - 1)[1] < y.at(j)[1] - 0.05) j--; y.foot = y.lock; y.pin.set(j, y.at(j).slice(0, 3)); } } };      // (it stays held while the next stitch is made: that one takes its yarn from the carrier)      // (the foot: where the yarn that comes down from the carrier turns up into the loop)
+  if (p.i % 5 !== 4 && !E.NOPIN) { if (y.foot !== y.lock) { let j = y.lock; while (j > y.lock - 45 && y.at(j - 1)[1] < y.at(j)[1] - 0.05) j--; y.foot = y.lock; const q = y.at(j).slice(0, 3); y.pin.set(j, q); let Y = q[1]; if (!E.NOSINK) while (Math.max(offBed('F', Y, q[2])[1], offBed('B', Y, q[2])[1]) > PINB) Y -= 0.02; (y.sinks ||= []).push({ q, y0: q[1], y1: Y, t0: t }); } }
+  // (a held foot is drawn down under both beds' needles by degrees, as the take-down does: left where the loop was made, it is in the way of the
+  // needle that comes up beside it)
+  for (const k of y.sinks || []) k.q[1] = k.y0 + (k.y1 - k.y0) * ease((t - k.t0) / 1.5); };      // (it stays held while the next stitch is made: that one takes its yarn from the carrier)      // (the foot: where the yarn that comes down from the carrier turns up into the loop)
 { const before = sc.sim.before; sc.sim.before = t => { before(t); if (held(t, sc.now.p)) sc.open.A.tight = sc.open.A.n - 1; }; }
 const LONG = +(E.LONG || 21.5);
 sc.long(0, 'F0', LONG, st(0, 0, -2.7), st(0, 0, -0.7), 17.3);
@@ -52,7 +55,7 @@ const SHORT = +(E.SHORT || 19.5), SHORT2 = +(E.SHORT2 || 19.5), LONGK = +(E.LONG
 // (the take-down pulls on the fabric, not on the yarn that runs from it to the carrier)
 // (and only on loops still on a needle: one that has been knitted through hangs from the new loop. A steady pull on it would fold it down
 // over the row below and draw the chain after it)
-sc.sim.hangs = t => { const y = sc.open.A, out = []; for (const m of y.marks) if (m.c === 0 ? t < when(Math.max(1, m.k), 2.2) : m.c > 0 && m.k < n - 1 && t > st(5 * m.k, m.k, -3.4) && t < when(m.k + 1, 2.2)) out.push([y, m.c ? Math.max(m.a, m.b - 48) : m.a, m.b, sc.hang]); return out; };      // (of a new loop, the loop itself: not the bar that leads to it)
+sc.sim.hangs = t => { const y = sc.open.A, out = []; for (const m of y.marks) if (m.c === 0 ? t < when(Math.max(1, m.k), 2.2) : m.c > 0 && m.k < n - 1 && t > st(5 * m.k, m.k, -3.4) && t < when(m.k + 1, 2.2) && (E.RACKHANG || t < T(m.k, 1) - 0.5 || t > T(m.k, 2) + 0.5)) out.push([y, m.c ? Math.max(m.a, m.b - 48) : m.a, m.b, sc.hang]); return out; };      // (of a new loop, the loop itself: not the bar that leads to it)
 sc.tug = (t, g) => { const { p, X } = sc.now, k = Math.floor(p.i / 5), j = p.i % 5, [c, id] = src(k), B = nd('B' + k), F = nd('F' + k), G = nd('F' + (k + 1));
   // (a hold comes on and goes off by degrees, while a needle moves: yarn does not move by itself)
   // (a loop that has been knitted through is off the needles: the take-down has drawn it down into the gap, under the plane of the front
