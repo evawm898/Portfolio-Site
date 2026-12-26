@@ -371,5 +371,9 @@ export const unanswer = (project, code) => (project && Array.isArray(project.cho
 /* What the print tab asks before it makes a PDF: blocked when there is a hard error, with the lines to show. */
 export function exportBlock(pattern, project = null) {
   const e = blocking(pattern, project);
-  return { blocked: e.length > 0, lines: e.length ? [`Printing is held: ${e.length} thing${e.length === 1 ? '' : 's'} to put right first.`, ...e.map((x) => x.text)] : [] };
+  return { blocked: e.length > 0, count: e.length, reasons: e.map((x) => ({ code: x.code, text: x.text, where: x.where })), lines: e.length ? [`Printing is held: ${e.length} thing${e.length === 1 ? '' : 's'} to put right first.`, ...e.map((x) => x.text)] : [] };
 }
+/* The two fixed words (Eva, Dec 26). A blocking error is never told from a warning by colour: an error carries "Blocks export",
+   a warning carries "Check", and no item carries both or neither. `errorCount` is the toolbar's sentence. */
+export const LABEL = { error: 'Blocks export', warning: 'Check' };
+export const errorCount = (n) => `${n} error${n === 1 ? '' : 's'}`;

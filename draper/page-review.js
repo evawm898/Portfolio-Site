@@ -2,7 +2,7 @@
    (draper/rules.js). Tapping an item shows its piece or edge on the drawing; an item that a step can put right has "apply".
    An answer to a question is kept in the project's `choices` and listed below as what is assumed. */
 import * as M from './model.js';
-import { review, answer, unanswer, exportBlock } from './rules.js';
+import { review, answer, unanswer, exportBlock, LABEL } from './rules.js';
 
 export { exportBlock };
 export default {
@@ -10,11 +10,11 @@ export default {
   panel(ctx) {
     const { S, h, button } = ctx, r = review(S.pat, S.pr), out = [];
     const go = (w) => { if (!w || !w.piece || !S.pat.pieces[w.piece]) return; S.sel = { piece: w.piece, ...(w.edge ? { edge: w.edge } : {}) }; ctx.view().set({ sel: S.sel }); };
-    const item = (x, kind) => h('li', { class: `dp-rev dp-rev--${kind}`, 'data-code': x.code }, h('button', { type: 'button', class: 'dp-rev-text', onclick: () => go(x.where) }, x.text),
+    const item = (x, kind) => h('li', { class: `dp-rev dp-rev--${kind}`, 'data-code': x.code, 'data-level': kind === 'bad' ? 'error' : 'warning' }, h('span', { class: `dp-tag dp-tag--${kind === 'bad' ? 'block' : 'check'}` }, kind === 'bad' ? LABEL.error : LABEL.warning), h('button', { type: 'button', class: 'dp-rev-text', onclick: () => go(x.where) }, x.text),
       x.steps && x.steps.length > 0 && h('div', { class: 'dp-row' }, button(x.fix ? `apply: ${x.fix}` : 'apply', () => ctx.attempt(() => { for (const s of x.steps) ctx.act(M.clone(s)); }), { off: !!S.ro })),
       !(x.steps && x.steps.length) && x.fix && h('p', { class: 'dp-note' }, x.fix));
     const n = r.errors.length;
-    out.push(h('p', { class: n ? 'dp-say dp-say--bad' : 'dp-say', id: 'reviewSay', role: 'status' }, n ? `! ${n} thing${n === 1 ? '' : 's'} to put right before printing.` : 'Nothing stops printing.'));
+    out.push(h('p', { class: n ? 'dp-say dp-say--bad' : 'dp-say', id: 'reviewSay', role: 'status' }, n ? `${n} thing${n === 1 ? '' : 's'} to put right before printing. Each is marked "${LABEL.error}".` : 'Nothing stops printing.'));
     if (n) out.push(h('h2', {}, 'To put right'), h('ul', { class: 'dp-revs', id: 'reviewErrors' }, r.errors.map((x) => item(x, 'bad'))));
     if (r.warnings.length) out.push(h('h2', {}, 'To look at'), h('ul', { class: 'dp-revs', id: 'reviewWarnings' }, r.warnings.map((x) => item(x, 'warn'))));
     if (r.asks.length) out.push(h('h2', {}, 'To decide'), h('p', { class: 'dp-note' }, 'Nothing is chosen for you. Each answer is kept with the project.'), h('ul', { class: 'dp-revs', id: 'reviewAsks' }, r.asks.map((a) => h('li', { class: 'dp-rev dp-rev--ask', 'data-code': a.code },

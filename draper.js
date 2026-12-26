@@ -18,7 +18,7 @@ import * as Guard from './draper/guard.js';
 import { projectPanel, forgetPictures, shrink, cardsIn } from './draper/page-project.js';
 import BODICE from './draper/examples/bodice.js';
 import { EXTRA } from './draper/panels.js';
-import { exportBlock, review } from './draper/rules.js';
+import { exportBlock, review, LABEL, errorCount } from './draper/rules.js';
 
 const NOW = 'draper.current', SAVED = 'draper.saved', PREFS = 'draper.prefs';
 const $ = (id) => document.getElementById(id);
@@ -235,11 +235,17 @@ function panel() {
   $('tabs').replaceChildren(...TABS.map(([id, t]) => h('button', { type: 'button', class: 'dp-tab', role: 'tab', id: `tab-${id}`, 'aria-selected': String(S.tab === id && !S.shut), 'aria-controls': 'body', onclick: () => { if (S.tab === id) S.shut = !S.shut; else { S.tab = id; S.shut = false; S.active = null; } $('app').classList.toggle('dp-app--shut', S.shut); $('body').scrollTop = 0; panel(); } }, t)));
   const top = $('body').scrollTop; $('body').replaceChildren(...PANELS[S.tab]()); $('body').scrollTop = top;
   if (S.tab === 'change') preview(); else view.set({ ghost: null, marks: [] }); view.set({ focusSeam: S.tab === 'check' ? S.openSeam : null });
+  errBar();
+}
+/* The toolbar's count of what blocks export (draper/rules.js). It is there at zero too, in words, and opens the review tab. */
+function errBar() {
+  const b = $('errCount'); if (!b) return; let n = 0; try { n = exportBlock(S.pat, S.pr).count; } catch (e) { if (!(e instanceof M.DraperError)) throw e; }
+  b.textContent = errorCount(n); b.dataset.n = String(n); b.classList.toggle('dp-count--some', n > 0); b.setAttribute('aria-label', n ? `${errorCount(n)}: ${LABEL.error.toLowerCase()}. Open the review.` : 'No errors. Nothing blocks export.');
 }
 const opt = (v, t, now) => h('option', { value: v, selected: v === now }, t);
 const field = (label, ...kids) => h('label', { class: 'dp-field' }, h('span', {}, label), ...kids);
 const pick = (label, list, now, on, id) => field(label, h('select', { id, onchange: (e) => on(e.target.value) }, list.map(([v, t]) => opt(v, t, now))));
-const button = (t, on, o = {}) => h('button', { type: 'button', class: `dp-btn${o.go ? ' dp-btn--go' : ''}`, id: o.id, disabled: o.off, onclick: on }, t);
+const button = (t, on, o = {}) => h('button', { type: 'button', class: `dp-btn${o.go ? ' dp-btn--go' : ''}`, id: o.id, disabled: o.off, 'aria-describedby': o.describedby, onclick: on }, t);
 const edgeName = (pc, e) => `${M.label(e.id)}, ${cm(M.edgeLength(pc, e))}`;
 
 const PANELS = {
@@ -251,7 +257,7 @@ const PANELS = {
         open && h('div', {}, h('p', { class: 'dp-note' }, `a: ${side(s.a)}. b: ${side(s.b)}.`), x.notches.map((n) => h('p', { class: 'dp-note' }, n.off === null ? `Notch ${n.a} / ${n.b}: one is missing.` : `Notch ${n.a} / ${n.b}: at ${n.posA.toFixed(2)} and ${n.posB.toFixed(2)} cm, ${n.ok ? 'in line' : `! ${mm(n.off)} apart`}.`)), !x.ok && h('p', { class: 'dp-say' }, x.problems.join('\n')),
           h('div', { class: 'dp-row' }, s.b !== 'mirror' && button('true it', () => { S.tab = 'change'; S.op = 'true-seam'; S.form['true-seam'] = { seam: x.id }; panel(); }), s.b !== 'mirror' && button('swap ends', () => { attempt(() => act({ op: 'swap-ends', seam: x.id })); }), button('unpair', () => attempt(() => act({ op: 'unpair', seam: x.id }, `${M.label(x.id)} is no longer paired.`))))));
     })));
-    if (v.warnings.length) out.push(h('h2', {}, 'To look at'), h('p', { class: 'dp-say' }, v.warnings.map((t) => `! ${t}`).join('\n')));
+    if (v.warnings.length) out.push(h('h2', {}, 'To look at'), h('ul', { class: 'dp-revs', id: 'checkWarnings' }, v.warnings.map((t) => h('li', { class: 'dp-rev dp-rev--warn', 'data-level': 'warning' }, h('span', { class: 'dp-tag dp-tag--check' }, LABEL.warning), h('p', { class: 'dp-rev-plain' }, t)))));
     const all = Object.entries(S.pat.pieces).flatMap(([id, pc]) => sewn(pc).map((e) => [`${id}/${e.id}`, `${M.pieceName(S.pat, id)}: ${edgeName(pc, e)}`])); if (!all.length) return out;
     const f = (S.form.pair ||= {}); if (!all.some((k) => k[0] === f.a)) f.a = all[0][0]; if (f.b !== 'mirror' && !all.some((k) => k[0] === f.b)) f.b = all[Math.min(1, all.length - 1)][0]; const cut = (k) => { const i = k.indexOf('/'); return { piece: k.slice(0, i), edge: k.slice(i + 1) }; };
     out.push(h('h2', {}, 'Pair two edges'), pick('Side a', all, f.a, (x) => { f.a = x; }, 'pairA'), pick('Side b', [['mirror', 'its own mirror image'], ...all], f.b, (x) => { f.b = x; }, 'pairB'), field('Ease in side b, cm', h('input', { type: 'number', step: '0.1', inputmode: 'decimal', value: f.ease || 0, id: 'pairEase', onchange: (e) => { f.ease = Number(e.target.value) || 0; } })), h('div', { class: 'dp-row' }, button('pair them', () => { attempt(() => { const step = { op: 'pair', a: cut(f.a), b: f.b === 'mirror' ? 'mirror' : cut(f.b), ...(f.ease ? { ease: f.ease } : {}) }, done = T.run(S.pat, step); S.openSeam = done.report.seam; act(step, undefined, done); }); }, { id: 'pairGo' })));
@@ -282,8 +288,8 @@ const PANELS = {
     return [pick('Paper', Object.entries(PAPER).map(([k, v]) => [k, v.name]), P.paper, (x) => { P.paper = x; save(); }, 'paper'), h('label', { class: 'dp-check' }, h('input', { type: 'checkbox', checked: P.landscape, id: 'landscape', onchange: (e) => { P.landscape = e.target.checked; save(); } }), 'Pages sideways'),
       ids.map((i) => h('label', { class: 'dp-check' }, h('input', { type: 'checkbox', checked: !off[i], onchange: (e) => { off[i] = !e.target.checked; panel(); } }), M.pieceName(S.pat, i))),
       h('p', { class: 'dp-say', id: 'pages' }, L ? `${L.pages.length} page${L.pages.length > 1 ? 's' : ''}: ${L.rows} row${L.rows > 1 ? 's' : ''} by ${L.cols} column${L.cols > 1 ? 's' : ''}.\nPrint at 100 %, with "scale to fit" off. The ${SQUARE} cm square on page A1 must measure ${SQUARE} cm.` : `! ${why}`),
-      held.blocked && h('p', { class: 'dp-say dp-say--bad', id: 'held' }, held.lines.map((t, k) => (k ? `! ${t}` : t)).join('\n')), held.blocked && h('div', { class: 'dp-row' }, button('see them under review', () => { S.tab = 'review'; panel(); }, { id: 'toReview' })),
-      h('div', { class: 'dp-row' }, button('make the PDF', () => { const { bytes } = tiledPdf(S.pat, { ...P, pieces: on }); give(bytes, `${slug(S.pat.name)}-${P.paper}.pdf`, 'application/pdf'); }, { go: true, id: 'makePdf', off: !L || held.blocked }))].flat();
+      held.blocked && h('div', { class: 'dp-say dp-say--bad', id: 'held' }, h('p', { class: 'dp-held-why', id: 'heldWhy' }, `The PDF cannot be made: ${errorCount(held.count)}.`), h('ul', { class: 'dp-revs', id: 'heldList' }, held.reasons.map((x) => h('li', { class: 'dp-rev dp-rev--bad', 'data-code': x.code, 'data-level': 'error' }, h('span', { class: 'dp-tag dp-tag--block' }, LABEL.error), h('p', { class: 'dp-rev-plain' }, x.text))))), held.blocked && h('div', { class: 'dp-row' }, button('see them under review', () => { S.tab = 'review'; panel(); }, { id: 'toReview' })),
+      h('div', { class: 'dp-row' }, button('make the PDF', () => { const { bytes } = tiledPdf(S.pat, { ...P, pieces: on }); give(bytes, `${slug(S.pat.name)}-${P.paper}.pdf`, 'application/pdf'); }, { go: true, id: 'makePdf', off: !L || held.blocked, describedby: held.blocked ? 'heldWhy' : undefined }))].flat();
   },
   project: () => projectPanel({ S, h, button, field, pick, page }),
   file() {
@@ -344,7 +350,7 @@ async function copy(text, say) { try { await navigator.clipboard.writeText(text)
 
 /* ------------------------------------------------------------ start */
 view = new View($('cv'), hooks);
-$('undo').addEventListener('click', undo); $('redo').addEventListener('click', redo); $('fit').addEventListener('click', () => view.fit());
+$('errCount').addEventListener('click', () => { S.tab = 'review'; S.shut = false; $('app').classList.remove('dp-app--shut'); panel(); }); $('undo').addEventListener('click', undo); $('redo').addEventListener('click', redo); $('fit').addEventListener('click', () => view.fit());
 addEventListener('keydown', (e) => { if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'z' || /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) return; e.preventDefault(); if (e.shiftKey) redo(); else undo(); });
 /* What the tests, and nobody else, look through. */
 window.__draper = { get pattern() { return S.pat; }, get project() { return S.pr; }, get view() { return view; }, state: S, walk: () => walkAll(S.pat), open: openTexts, idle: async () => { while (writing) await writing; }, get readOnly() { return S.ro; } };

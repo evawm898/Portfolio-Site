@@ -99,7 +99,16 @@ img { max-width: 100%; height: auto; display: block; }
 .dp-rev--bad { border-left-color: var(--color-plum, var(--color-ink)); }
 .dp-rev--ask { border-left-color: var(--color-petrol); }
 .dp-rev-text { display: block; width: 100%; min-height: 40px; padding: 0; font: inherit; text-align: left; color: var(--color-ink); background: none; border: 0; cursor: pointer; overflow-wrap: anywhere; touch-action: manipulation; }
-.dp-rev--bad > .dp-rev-text::before { content: '! '; }
 .dp-rev-opt { margin: 8px 0 0; }
 .dp-rev-opt .dp-note { margin: 3px 0 0; }
 .dp-rev .dp-btn { height: auto; padding: 6px 12px; text-align: left; white-space: normal; }
+/* Errors and warnings are told apart by a fixed word and a shape, never by colour alone: "Blocks export" is a filled tag,
+   "Check" an outlined one (draper/rules.js, LABEL). */
+.dp-tag { display: inline-block; margin: 0 0 4px; padding: 1px 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.02em; text-transform: uppercase; border: 1px solid var(--color-ink); }
+.dp-tag--block { color: var(--color-ground); background: var(--color-ink); }
+.dp-tag--check { color: var(--color-ink); background: none; border-style: dashed; }
+.dp-rev-plain, .dp-held-why { margin: 0; overflow-wrap: anywhere; white-space: normal; }
+.dp-held-why { margin-bottom: 8px; font-weight: 600; }
+.dp-say .dp-revs .dp-rev:last-child { margin-bottom: 0; }
+.dp-count { white-space: nowrap; }
+.dp-count--some { font-weight: 600; border-width: 2px; border-style: double; }
