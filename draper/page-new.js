@@ -51,7 +51,7 @@ export default {
     out.push(h('h2', {}, '2. Cloth and body'), h('p', { class: 'dp-note' }, 'The main cloth decides the block: from 10 % stretch across it is drafted as a knit, under that as a woven. Make a card of your own cloth under fabric.'));
     for (const role of roles) out.push(pick(ROLE_SAY[role], [['', 'choose…'], ...list.map((k) => [k.card.name, k.text])], N.cards[role], (v) => { N.cards[role] = v; N.done = null; redraw(); }, `newCard-${role}`));
     { const m = cards.find((k) => k.role === 'main'); if (m) out.push(h('p', { class: 'dp-note', id: 'newCloth' }, `${m.card.name} stretches ${m.card.stretch.weft_pct} % across: ${F.isStretch(m.card) ? 'a knit block, a tenth smaller than the body' : 'a woven block, with ease'}.${/invented/.test(m.card.source || '') ? ' This card is invented.' : ''}`)); }
-    out.push(pick('Body', [['', 'choose…'], ['placeholder', 'the PLACEHOLDER body (round numbers, not a body)'], ['own', own ? `the measurements on this device${own.placeholder ? ' (they are the placeholder ones)' : ''}` : 'my measurements (none entered yet: blocks tab)']], N.body, (v) => { N.body = v; N.done = null; redraw(); }, 'newBody'));
+    out.push(pick('Body', [['', 'choose…'], ['placeholder', 'the PLACEHOLDER body (round numbers, not a body)'], ['own', own ? `the measurements on this device${own.placeholder ? ' (they are the PLACEHOLDER ones)' : ''}` : 'my measurements (none entered yet: blocks tab)']], N.body, (v) => { N.body = v; N.done = null; redraw(); }, 'newBody'));
     if (N.body === 'own' && !own) out.push(h('p', { class: 'dp-say', id: 'newBodySay' }, '! No measurements are kept on this device. Enter them under blocks, then come back.'));
     if (body && body.placeholder) out.push(h('p', { class: 'dp-say', id: 'newBodySay' }, '! PLACEHOLDER measurements: round numbers for testing, not a body. The project will say so. Replace them before cutting cloth.'));
 
@@ -87,7 +87,7 @@ export default {
         N.error = ''; N.done = null; let r = null;
         try { r = F.draft({ answers: N.answers, tastes: N.tastes, views, body, cards, name: N.name, why: N.why }); } catch (e) { if (!(e instanceof M.DraperError)) throw e; N.error = e.message; redraw(); ctx.status('! Not drafted. The reason is under the button.'); return; }
         const w = walkAll(r.pattern), bad = w.filter((x) => !x.ok).length;
-        N.done = { name: r.project.name, pieces: Object.keys(r.pattern.pieces).length, steps: r.project.steps.length, walk: `${w.length} seams walked, ${bad ? `! ${bad} do not match` : 'all match'}.`, errors: r.review.errors.map((x) => x.text), warnings: r.review.warnings.length, asks: r.review.asks.length, assumptions: r.assumptions, lines: r.lines };
+        N.done = { name: r.project.name, pieces: Object.keys(r.pattern.pieces).length, steps: r.project.steps.length, walk: `${w.length} seams checked, ${bad ? `! ${bad} do not match` : 'all match'}.`, errors: r.review.errors.map((x) => x.text), warnings: r.review.warnings.length, asks: r.review.asks.length, assumptions: r.assumptions, lines: r.lines };
         await ctx.keep(r.project); await ctx.open(r.project, new Map(), `${r.project.name}: drafted from the checklist. ${N.done.walk}`);
       }, { go: true, id: 'newDraft' })));
       if (N.error) out.push(h('p', { class: 'dp-say dp-say--bad', id: 'newError' }, `! ${N.error}`));

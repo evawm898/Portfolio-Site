@@ -45,7 +45,7 @@ export default {
       try { done = draftBlock({ kind: K.kind, fabric: K.fabric, measurements: { units: kept.units, values: kept.values }, ease: woven ? { ...K.ease } : {} }); } catch (e) { if (!(e instanceof M.DraperError)) throw e; K.error = e.message; K.report = null; redraw(); ctx.status('! Not drafted. The reason is under the button.'); return; }
       if (kept.placeholder) done.pattern.notes = `PLACEHOLDER measurements. ${done.pattern.notes}`;
       const w = walkAll(done.pattern), bad = w.filter((x) => !x.ok).length;
-      K.report = { lines: reportLines(done.report), name: done.pattern.name, placeholder: kept.placeholder, walk: `${w.length} seams walked, ${bad ? `! ${bad} do not match` : 'all match'}.` };
+      K.report = { lines: reportLines(done.report), name: done.pattern.name, placeholder: kept.placeholder, walk: `${w.length} seams checked, ${bad ? `! ${bad} do not match` : 'all match'}.` };
       await ctx.start(done.pattern, `${done.pattern.name}: drafted. ${K.report.walk}`);
     }, { go: true, id: 'draftBlock' })));
     if (K.error) out.push(h('p', { class: 'dp-say', id: 'blockError' }, `! ${K.error}`));

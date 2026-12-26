@@ -36,7 +36,7 @@ every point, edge, notch, dart and seam has a name. `/draper` opens it, checks i
 | `mirror` | `true`: the pieces are cut as mirrored pairs. |
 | `fold` | The id of the edge that lies on the fold. It gets no seam allowance. |
 | `sa` | Seam allowance for every edge that has none of its own. 1 when left out. |
-| `place` | `[x, y]`, where the piece sits on the table. |
+| `place` | `[x, y]`, where the piece sits on the table. An operation that makes a piece, or cuts one in two, lays the new piece clear of the others; nothing else reads it, and the printed pattern does not. |
 | `points` | Named points: `"bust_point": [9.2, 27]`. |
 | `edges` | The outline, in order. |
 | `darts` | Optional. |

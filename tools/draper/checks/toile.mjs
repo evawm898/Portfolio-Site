@@ -6,7 +6,7 @@
    which is 1.345 more; factor 80.526 / 79.181 = 1.01699. A 1.5 cm pinch on the toile is 1.5 / 1.01699 = 1.475, written 1.47. */
 import fs from 'node:fs';
 import path from 'node:path';
-export default async function ({ ok, near, throws, load, REPO }) {
+export default async function ({ ok, near, throws, load, REPO, SRC }) {
   const [M, T, W, G, F, P, RU, N, O, PR, TO] = await Promise.all(['model.js', 'steps.js', 'walk.js', 'geom.js', 'fit.js', 'project.js', 'rules.js', 'nest.js', 'ops.js', 'print.js', 'toile.js'].map(load)), DEMOS = (await load('examples/demos.js')).default;
   const copy = (x) => JSON.parse(JSON.stringify(x)), walks = (p) => W.walkAll(p).every((w) => w.ok), len = (p, pc, e) => M.edgeLength(p.pieces[pc], M.edgeOf(p.pieces[pc], e));
   const demoB = () => P.read(JSON.stringify(DEMOS[1])).project, B = demoB(), jersey = B.cards.find((c) => c.role === 'main').card, test = B.cards.find((c) => c.role === 'toile').card, crepe = DEMOS[0].cards.find((c) => c.role === 'main').card, patB = B.block.pattern;
@@ -78,8 +78,10 @@ export default async function ({ ok, near, throws, load, REPO }) {
     ok(/Back \(wearable toile: 2\.5 cm on shoulder, side, centre back\)/.test(words) && /wearable toile$/.test(p.name) && d.stitch.length > 0 && p.pieces.cuff.name === 'Cuff' && /^Front, lace \(wearable toile: 2\.5 cm on shoulder, side\)$/.test(p.pieces.front_lace.name), 'W32 every widened piece is marked "wearable toile: 2.5 cm on …" in the words printed on it, the stitching line is still drawn, and a piece that was not widened keeps its name', words);
     const pdf = PR.tiledPdf(p, { paper: 'a4' }), plain = PR.tiledPdf(tabA, { paper: 'a4' }), head = String.fromCharCode(...pdf.bytes.slice(0, 5));
     ok(head === '%PDF-' && pdf.layout.pages.length >= plain.layout.pages.length && pdf.layout.pages.length > 10 && !RU.exportBlock(p, prA).blocked && !M.validate(p).errors.length && walks(p), 'W33 GATE the PDF pages are made: a tiled PDF, at least as many pages as the pattern itself, nothing holds it, and the seams still walk', `${pdf.layout.pages.length} against ${plain.layout.pages.length}`);
-    const hem = TO.wearable(patB, { also: ['hem'] }), plainB = TO.wearable(patB);
-    ok(sa(plainB.pattern, 'front', 'hem') === 2 && sa(hem.pattern, 'front', 'hem') === 2.5 && sa(hem.pattern, 'front', 'neck') === 1 && plainB.edges.length === 4 && sa(plainB.pattern, 'front', 'centre_front') === 0, 'W34 hems only when asked: Demo B\'s knit hem stays 2 cm, and is 2.5 with "hem"; its four side and shoulder edges are widened; the fold stays 0');
+    const hem = TO.wearable(patB, { also: ['hem'] }), plainB = TO.wearable(patB), onFold = TO.wearable(patB, { also: ['centre'] }), wideB = copy(patB); M.edgeOf(wideB.pieces.front, 'side').sa = 3; const wider = TO.wearable(wideB);
+    ok(sa(plainB.pattern, 'front', 'hem') === 2 && sa(hem.pattern, 'front', 'hem') === 2.5 && sa(hem.pattern, 'front', 'neck') === 1 && plainB.edges.length === 4 && sa(plainB.pattern, 'front', 'centre_front') === 0
+      /* an edge on the fold that is asked for is left alone and said; an edge already wider than 2.5 cm is not made narrower and is not counted */
+      && onFold.edges.length === 4 && !onFold.edges.some((k) => /centre/.test(k.edge)) && onFold.lines.some((l) => /^On the fold, so nothing to let out: /.test(l)) && sa(wider.pattern, 'front', 'side') === 3 && wider.edges.length === 3 && !wider.edges.some((k) => k.piece === 'front' && k.edge === 'side'), 'W34 hems only when asked: Demo B\'s knit hem stays 2 cm, and is 2.5 with "hem"; its four side and shoulder edges are widened; the fold stays 0');
     const sq = M.parse(JSON.stringify({ format: 'draper', version: 1, name: 'Square', units: 'cm', pieces: { sq: { cut: 1, points: { a: [0, 0], b: [10, 0], c: [10, 10], d: [0, 10] }, edges: [{ id: 'top', from: 'a', to: 'b' }, { id: 'right', from: 'b', to: 'c' }, { id: 'bottom', from: 'c', to: 'd' }, { id: 'left', from: 'd', to: 'a' }], grain: [[5, 8], [5, 2]] } }, seams: [] }));
     ok(/No seam of this pattern is called side, shoulder, centre back, underarm/.test(said(() => TO.wearable(sq))) && throws(() => TO.wearable(tabA, { width: 9 })), 'W35 a pattern with none of the fitting seams, or an allowance of 9 cm, is refused with the reason'); }
 
@@ -99,7 +101,7 @@ export default async function ({ ok, near, throws, load, REPO }) {
     const b = demoB(), kb = TO.decide(b.block.pattern, b, { replaceable: false }), kt = kb.reasons.join(' ');
     ok(kb.recommend === 'substitute' && kb.facts.canSub && kb.facts.knit && /8\.82 cm smaller/.test(kt) && /close enough/.test(kt) && /paper does not stretch/.test(kt) && kb.options[3].can === false && kb.options[2].can === true && /Not: drape/.test(kb.options[2].shows), 'W42 Demo B, cloth that cannot be replaced: a substitute toile in the test jersey that is on the project; a paper fit is ruled out for a knit 8.82 cm smaller than the body', `${kb.recommend} ${kt}`);
     b.cards.find((c) => c.role === 'toile').card = copy(crepe); const kc = TO.decide(b.block.pattern, b, { replaceable: false });
-    ok(kc.recommend === 'substitute' && !kc.facts.canSub && /cannot stand in/.test(kc.reasons.join(' ')) && /stand-in has still to be found/.test(kc.text), 'W43 with a woven as the toile cloth it says that cloth cannot stand in, and that one has still to be found');
+    ok(kc.recommend === 'substitute' && !kc.facts.canSub && kc.options[2].id === 'substitute' && kc.options[2].can === false && /cannot stand in/.test(kc.reasons.join(' ')) && /stand-in has still to be found/.test(kc.text), 'W43 with a woven as the toile cloth it says that cloth cannot stand in, and that one has still to be found');
 
     /* the choice is kept in the project */
     const p2 = A(); p2.stock = { main: { width_cm: 140, length_cm: 230 } }; const d2 = TO.decide(tabA, p2, { replaceable: false }); p2.choices = RU.answer(p2, { code: 'woven-ease', question: 'q', options: [{ id: 'keep', label: 'Keep' }] }, 'keep');
@@ -108,6 +110,6 @@ export default async function ({ ok, near, throws, load, REPO }) {
     ok(TO.history(p2)[0] === '2026-12-25: fitting method chosen: substitute toile in another cloth; recommended was wearable toile. The cloth cannot be replaced.' && RU.review(tabA, p2).assumptions.some((k) => k.code === 'woven-ease') && throws(() => TO.choose(p2, d2, 'nonsense')), 'W45 the history shows the choice, the rules engine still reads its own answers, and a method that does not exist is refused', TO.history(p2)[0]); }
 
   /* ---- the module itself */
-  { const src = fs.readFileSync(path.join(REPO, 'draper/toile.js'), 'utf8');
+  { const src = fs.readFileSync(path.join(SRC, 'toile.js'), 'utf8');
     ok(!/\b(document|window|localStorage|fetch|XMLHttpRequest|navigator)\b/.test(src) && Object.keys(TO.LIMITS).length === 9 && TO.LIMITS.stretch_apart === 0.25 && TO.LIMITS.weight_apart === 1.5 && TO.LIMITS.wearable_sa === 2.5 && TO.LIMITS.stretchy === RU.R.stretchy, 'W46 toile.js has no DOM and no way out; its limits are named numbers: a quarter apart in stretch, 1.5 times in weight, 2.5 cm on a wearable toile'); }
 }

@@ -20,8 +20,8 @@ export default async function ({ ok, near, throws, load, REPO }) {
   ok(codes(rA.asks).join() === 'overlay-layers,overlay-darts,overlay-closure,woven-ease,neckline-depth,cap-symmetry,peplum-shape', 'U4 Demo A: seven things to decide', codes(rA.asks).join());
   ok(rB.errors.length === 0 && codes(rB.warnings).join() === 'corner,corner,knit-stitch' && codes(rB.asks).join() === 'neckline-depth,shoulder-width', 'U5 Demo B: no hard error, three warnings, two things to decide', JSON.stringify([codes(rB.errors), codes(rB.warnings), codes(rB.asks)]));
   ok(JSON.stringify(U.review(A(), prA())) === JSON.stringify(rA) && JSON.stringify(U.review(B(), prB())) === JSON.stringify(rB), 'U6 the same pattern gives the same list twice');
-  { let p = A(); for (const e of rA.errors) for (const s of e.steps) p = T.run(p, s).pattern; const r = U.review(p, prA());
-    ok(r.errors.length === 0 && seam(p, 'peplum_side').notches.length === 1, 'U7 the steps an error carries put it right: with them Demo A has no hard error', codes(r.errors).join());
+  { let p = A(); for (const e of rA.errors) for (const s of e.steps || []) p = T.run(p, s).pattern; const r = U.review(p, prA());
+    ok(r.errors.length === 0 && (seam(p, 'peplum_side').notches || []).length === 1, 'U7 the steps an error carries put it right: with them Demo A has no hard error', codes(r.errors).join());
     const x = U.exportBlock(A(), prA()), y = U.exportBlock(p, prA()); ok(x.blocked && x.lines.length === 2 && /1 thing /.test(x.lines[0]) && !y.blocked && y.lines.length === 0 && U.blocking(A(), prA()).length === 1, 'U8 exportBlock: held with the error and its text, open with none'); }
   { const r = U.review(A()); ok(r.errors.length === 1 && !r.warnings.some((w) => /interface|fray|too-stiff|ease-for-knit/.test(w.code)), 'U9 without a project the pattern is still reviewed, and nothing is said about cloth'); }
 

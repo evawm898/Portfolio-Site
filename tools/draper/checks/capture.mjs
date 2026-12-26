@@ -1,6 +1,6 @@
 /* Q: a fabric card from tests at the table (draper/capture.js). Expected values are worked out here by hand from the readings,
    never read from the function under test. Every reading is invented. */
-export default async function ({ ok, near, throws, load }) {
+export default async function ({ ok, near, throws, load, SRC }) {
   const [K, Card, P, RU, B] = await Promise.all(['capture.js', 'sim/card.js', 'project.js', 'rules.js', 'blocks.js'].map(load));
   /* ---- scale and ruler */
   ok(near(K.weightGsm({ grams: 5.0, length_cm: 25, width_cm: 20 }), 100, 1e-9) && near(K.weightGsm({ grams: '2.7', length_cm: '10', width_cm: '10' }), 270, 1e-9), 'Q1 weight: 5.0 g for 20 × 25 cm is 100 g/m²; 2.7 g for 10 × 10 is 270');
@@ -49,6 +49,6 @@ export default async function ({ ok, near, throws, load }) {
   ok(throws(() => K.buildCard({ name: 'x', fields: { weft_pct: typed(3) } }), /Missing: the weight, the stretch along the length, a bending length/) && throws(() => K.buildCard({ name: ' ', fields: full }), /a name/) && throws(() => K.buildCard({ name: 'x', fields: { ...full, weight_gsm: typed(5) } }), /weight_gsm is 5/) && throws(() => K.buildCard({ name: 'x', fields: { ...full, weight_gsm: { value: 100, how: 'guess' } } }), /how it was got/), 'Q38 a card without weight, stretch or bending is refused by name; an impossible number is refused by the validator\'s own words');
   { const frays = K.buildCard({ name: 'Fraying (invented)', fields: { ...full, weft_pct: typed(3) }, flags: { fray: true } }).card, front = { fabric: 'main' };
     ok(/Frays/.test(frays.note) && RU.R.stretchy === 10 && K.FLAGS.length === 4 && K.PROTOCOL.length === 5 && K.PROTOCOL.every((p) => p.how.length > 40) && front.fabric === 'main', 'Q39 "frays" is written where the rules look for it; the protocol has five steps, each with what to do'); }
-  { const fs = await import('node:fs'), src = fs.readFileSync(new URL('../../../draper/capture.js', import.meta.url), 'utf8') + fs.readFileSync(new URL('../../../draper/page-capture.js', import.meta.url), 'utf8');
+  { const fs = await import('node:fs'), src = fs.readFileSync(`${SRC}/capture.js`, 'utf8') + fs.readFileSync(`${SRC}/page-capture.js`, 'utf8');
     ok(!/getImageData|\.data\[|toDataURL|toBlob|localStorage|indexedDB/.test(src) && /URL\.revokeObjectURL/.test(src), 'Q40 the picture is never read pixel by pixel, never turned into bytes and never stored: only taps are taken from it'); }
 }

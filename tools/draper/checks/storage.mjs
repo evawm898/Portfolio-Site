@@ -8,7 +8,7 @@ export default async function ({ ok, load }) {
   ok(G.PROMPT_STEPS === 10 && G.PROMPT_DAYS === 3 && G.DAY_MS === DAY, 'S1 the thresholds are 10 steps and 3 days');
   { const f = G.facts(pr(2, { draft: { steps: [{}, {}, {}] }, block: { version: 4 } }), 'k', 5); ok(f.steps === 5 && f.block === 4 && f.touched && f.stamp === 'k' && f.t === 5, 'S2 the steps of a block correction count with the design\'s', JSON.stringify(f)); ok(!now(0, 'a').touched && now(0, 'a', T0, { notes: 'n' }).touched, 'S3 a project with nothing in it is untouched; a note touches it'); }
   // words for an age
-  ok([[0, 'just now'], [59000, 'just now'], [60000, '1 minute ago'], [59 * 60000, '59 minutes ago'], [3600000, '1 hour ago'], [23 * 3600000 + 59 * 60000, '23 hours ago'], [DAY, '1 day ago'], [3 * DAY + 5 * 3600000, '3 days ago'], [40 * DAY, '40 days ago']].every(([ms, t]) => G.ago(ms) === t), 'S4 an age is said in minutes, hours, then whole days', G.ago(3 * DAY));
+  ok([[0, 'just now'], [59000, 'just now'], [60000, '1 minute ago'], [59 * 60000, '59 minutes ago'], [3600000, '1 hour ago'], [23 * 3600000 + 59 * 60000, '23 hours ago'], [DAY, '1 day ago'], [3 * DAY + 5 * 3600000, '3 days ago'], [3 * DAY + 13 * 3600000, '3 days ago'], [40 * DAY, '40 days ago']].every(([ms, t]) => G.ago(ms) === t), 'S4 an age is said in minutes, hours, then whole days', G.ago(3 * DAY));
   // the line
   ok(G.exportedLine(null, now(4, 'a')) === 'Never saved to a file.', 'S5 a project that was never saved says so');
   { const rec = G.record(now(4, 'a', T0)); ok(JSON.stringify(rec) === JSON.stringify({ at: T0, stamp: 'a', steps: 4, block: 1 }), 'S6 the record holds the time, the stamp, the step count and the block version', JSON.stringify(rec));
