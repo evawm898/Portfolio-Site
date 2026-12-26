@@ -1,0 +1,21 @@
+/* Mutants for tools/draper/checks/claude.mjs (Q: the loop with a chat). See verify-mega.mjs for the rules. */
+export default [
+  { id: 'claude-first-piece-left-out', file: 'claude.js', from: "'PIECES', ...Object.keys(pat.pieces).flatMap(", to: "'PIECES', ...Object.keys(pat.pieces).slice(1).flatMap(", breaks: ['Q1 '], why: 'the description leaves out the first piece' },
+  { id: 'claude-first-step-left-out', file: 'claude.js', from: '(steps.length ? steps.map((s, i)', to: '(steps.length ? steps.slice(1).map((s, i)', breaks: ['Q2 '], why: 'the description leaves out the first step' },
+  { id: 'claude-gather-ratio-not-stated', file: 'claude.js', from: '`; gather ${s.gather}`', to: '`; gathered`', breaks: ['Q3 '], why: 'a gathered seam is named without its ratio' },
+  { id: 'claude-errors-not-passed-on', file: 'claude.js', from: "out.push(...say(review.errors || [], 'ERRORS (these block printing)'), ...say(", to: 'out.push(...say(', breaks: ['Q3 '], why: 'the open errors are not in the description' },
+  { id: 'claude-operations-cut-short', file: 'claude.js', from: "...Object.entries(T.OPS).filter(([k]) => k !== 'replace').map(", to: "...Object.entries(T.OPS).filter(([k]) => k !== 'replace').slice(0, 5).map(", breaks: ['Q4 '], why: 'only the first five operations are listed' },
+  { id: 'claude-picture-sent', file: 'claude.js', from: "r.text || (r.image ? '(a picture, no words)' : '')", to: 'r.image || r.text', breaks: ['Q5 '], mayAlso: ['Q6 '], why: 'a reference picture goes into the text' },
+  { id: 'claude-references-left-out', file: 'claude.js', from: 'if (pr && pr.references.length) out.push(', to: 'if (pr && pr.references.length > 9) out.push(', breaks: ['Q6 '], mayAlso: ['Q5 '], why: 'the references are not described' },
+  { id: 'claude-block-read-short', file: 'claude.js', from: "if (blocks.length) return T.parse(blocks.join('\\n'));", to: "if (blocks.length) return T.parse(blocks[0].split('\\n').slice(0, 2).join('\\n'));", breaks: ['Q7 '], mayAlso: ['Q10 ', 'Q11 '], why: 'only the first two lines of a steps block are read' },
+  { id: 'claude-list-marks-not-stripped', file: 'claude.js', from: "l.replace(/^\\s*(?:\\d+[.)]\\s+|[-*]\\s+)?/, '')", to: "l.replace(/^\\s*/, '')", breaks: ['Q8 '], why: 'a numbered or bulleted step outside a block is not read' },
+  { id: 'claude-done-off-by-one', file: 'claude.js', from: 'done = bad < 0 ? steps.length : bad;', to: 'done = bad < 0 ? steps.length - 1 : bad;', breaks: ['Q10 '], why: 'a clean trial counts one step too few' },
+  { id: 'claude-diff-sign-flipped', file: 'claude.js', from: "what.push(`${e.id} ${d > 0 ? '+' : '−'}${n1(Math.abs(d))}`)", to: "what.push(`${e.id} ${d > 0 ? '−' : '+'}${n1(Math.abs(d))}`)", breaks: ['Q11 '], why: 'a longer edge is reported as shorter' },
+  { id: 'claude-broken-seam-not-listed', file: 'claude.js', from: 'else if (o.ok && !w.ok) { broken.push(w.id); lines.push(', to: 'else if (o.ok && !w.ok) { lines.push(', breaks: ['Q12 '], why: 'a seam that stops walking is not in the broken list' },
+  { id: 'claude-broken-seam-not-said', file: 'claude.js', from: 'lines.push(`! Seam ${M.label(w.id)} no longer walks: ${w.problems.join(\' \')}`); }', to: '}', breaks: ['Q12 '], why: 'a seam that stops walking is not said in words' },
+  { id: 'claude-failed-step-misnumbered', file: 'claude.js', from: 'failed: bad < 0 ? null : { n: bad + 1,', to: 'failed: bad < 0 ? null : { n: bad,', breaks: ['Q13 '], why: 'the step that failed is named one too low' },
+  { id: 'claude-new-piece-cut-lost', file: 'claude.js', from: 'cut ${B[k].cut || 1}, ${B[k].fabric', to: 'cut 1, ${B[k].fabric', breaks: ['Q14 '], why: 'a new piece is always listed as cut 1' },
+  { id: 'claude-name-test-flipped', file: 'claude.js', from: 'if (before.name !== after.name) lines.push(', to: 'if (before.name === after.name) lines.push(', breaks: ['Q15 '], why: 'an unchanged pattern is said to be renamed' },
+  { id: 'claude-trial-shows-the-old-pattern', file: 'claude.js', from: 'pattern: upTo, done,', to: 'pattern, done,', breaks: ['Q16 '], why: 'the trial hands back the pattern before the steps' },
+  { id: 'claude-line-number-off', file: 'steps.js', from: 'fail(`Line ${n + 1}: ${e.message}`)', to: 'fail(`Line ${n}: ${e.message}`)', breaks: ['Q9 '], why: 'a step that cannot be read is named one line too early' },
+];

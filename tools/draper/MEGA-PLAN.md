@@ -49,6 +49,8 @@ Started Dec 24, 2026. Branch `claude/charming-gates-z2s35v`.
 | M11 | Toiles and fitting method: substitute toile, corrections mapped back, refusals; wearable toile; decision at cut time | done | `draper/toile.js`, `page-toile.js`, `notes/toile.md` |
 | M12 | Output and polish | partly: tiled PDF with test square existed; printable instructions done; folded and unfolded runs in every e2e | |
 
+Gates as of Dec 26: `verify-draper.mjs` 291 passed (`--negative-control` 42 of 42, `--page-control` 16 of 16); `verify-mega.mjs` 644 passed, `--negative-control` 566 of 566; `e2e-mega.mjs` 497 passed; `verify-sim.mjs` 281. Merged: #697 `6372aa2`, #700 `f8d9f68`.
+
 Gates as of Dec 25: `verify-draper.mjs` 291 passed, `--negative-control` 42 of 42, `--page-control` 16 of 16; `verify-mega.mjs` 571 passed; `e2e-mega.mjs` 354 passed; `verify-sim.mjs` 281.
 
 ### After the first merge (Dec 26): Eva's ruling on errors, then four items in order
@@ -58,8 +60,8 @@ Gates as of Dec 25: `verify-draper.mjs` 291 passed, `--negative-control` 42 of 4
 | R1 | Errors keep the plum rule (DESIGN.md) and never rely on colour: each blocking error carries the fixed words "Blocks export", each warning "Check"; the toolbar shows the error count (at zero too); the PDF button is off with every reason listed | done | `draper/rules.js` (`LABEL`, `errorCount`, `exportBlock().reasons`), `draper.js` (`errBar`, print tab), `page-review.js`; gate `checks/labels.mjs` L1–L7, `e2e/labels.mjs` EL1–EL12 |
 | N1 | The drape hangs on the body in hand: the one the block is laid on and the style lines are drawn on | done | `draper/body-now.js` (the one owner; the body tab and the drape both ask it), `drape.js` `garmentBody` (the trunk is the body tab's mesh point for point; arms are added and said; a scan is used as it is and sleeves are left out), `checks/drape.mjs` P2–P3g, `e2e/drape.mjs` ED7–ED13 |
 | N2 | A `note` step for taste choices, in the op history | done | `draper/make.js` `note`, `steps.js`, `docs/draper-ops.md`; `project.js` `settleChoices` (what stands now is worked out from the notes, so undo takes a choice back); written by the review's answers and "ask again", the toile's method, and the checklist's taste calls; `checks/note.mjs` NT1–NT13, `e2e/note.mjs` EN1–EN9 |
-| N3 | Mutants for the newer checks | see below | `tools/draper/mutants/`, `notes/mutants.md` |
-| N4 | M12 polish: labels, split pieces laid apart, copy pass | see below | `notes/polish.md` |
+| N3 | Mutants for the newer checks | done: 566 mutants over 17 check files, all caught; 21 checks that a mutant showed to be blind were strengthened, none loosened; no mutant showed a bug in a module | `verify-mega.mjs --negative-control` (`--mutant=`, `--only=`), `tools/draper/mutants/`, `notes/mutants.md`, CI `draper-mega-mutants.yml` |
+| N4 | M12 polish: piece names never lie on each other (canvas and PDF, one placer); a split, and any new piece, is laid clear of the others; one name per thing in the page's words; the toile's PDF holds follow the print tab's | done | `print.js` `placeLabels`, `ops.js` `layApart`, `make.js` `clearOf`, `checks/polish.mjs`, `e2e/polish.mjs`, `notes/polish.md` |
 
 N1, what was found: `demoBody` (the drape's own turned body) is gone. On the shared body the trunk is wider above the armpit, and the
 armhole edges of front and back started inside the arm; they are now moved straight forward or back to the arm's surface
@@ -80,7 +82,8 @@ phone's frame times are in (Eva).
 - Body: every front/back depth is assumed (no side view); the block is laid on the body by height and girth; a mouse cannot draw the line (pencil only).
 - From reference: collars, pockets, pleats, yokes and ruching are not asked; reference pictures are not kept with the project.
 - Fabric capture: a hand pull is written as an assumed load; one picture gives bending length to about 5 to 10 %.
-- Piece names overlap each other and the lengthen/shorten words when many pieces are on the canvas; split pieces are laid over each other until moved.
+- Labels: at the folded size a small piece's name can sit on its own dart or grainline (never on another name); a name set beside its piece has no leader line. A lengthen/shorten line is not clipped after a split. A step that resizes a piece after it was laid can still push it onto a neighbour. `trace.js` lays its piece without `clearOf`.
+- Mutants: the checks no mutant names are listed per file in `notes/mutants.md`; the page runs (`e2e-mega.mjs`) have no mutants.
 - Safari and a real Pencil were never tried: every page run is Chromium at the phone's sizes with pen and touch events.
 - `tools/draper/demos/demo-b-steps.txt` (the drape's Demo B) leaves 5 blocking errors in the review: four corners at the flutter sleeve's seam ends and a curved side seam with no match points. The toolbar now shows them.
 - Each helper's `tools/draper/notes/<name>.md` has the detail.
@@ -117,3 +120,5 @@ Each was needed to go on; each can be overturned.
 - **Dec 25** G3, G4, M2 trace, M3, M5, M6, M7 integrated; new steps `blank`, `lining`, `interfacing`, `closure`, `traced-piece`; Demo A's steps set the closure and the peplum side match point; hard errors hold the PDF (`e2e/hold.mjs`).
 - **Dec 25** M11 toiles. The helpers for M4 (body, style lines), M8 (drape) and M10 (fabric capture, wizard) stopped on the usage limit part-way; their files so far are untracked in the working tree (`draper/body*.js`, `styleline.js`, `page-body.js`, `drape.js`, `capture.js`, `page-capture.js`, `reference.js`, changes in `draper/sim/`).
 - **Dec 25** M4, M8, M10 integrated. Left for a later session: M12 polish (label overlap, laying split pieces apart), a `note` step, the drape at finer meshes, wiring `body.js` into the drape, Safari and Pencil on the phone.
+
+- Dec 26: Eva's ruling on errors (R1) and items N1 to N4 done, in two PRs. Left for a later session: the drape at meshes finer than 20 mm (waits on the phone's frame times: set the mesh from the measurement), Safari and a real Pencil on the phone, mutants for the page runs, and the label and layout gaps listed above.

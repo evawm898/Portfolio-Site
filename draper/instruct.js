@@ -66,10 +66,10 @@ const saOf = (pat, runs) => [...new Set(runs.flatMap((r) => r.edges.map((e) => M
    raw: the note says it does not run or fray. With no card the cloth is taken for a woven that frays, and `assumed` says so. */
 export function clothOf(project, piece) {
   const role = piece.fabric || 'main', cards = (project && project.cards) || [], own = cards.find((c) => c.role === role), card = own ? own.card : project ? cardFor(project, piece) : null;
-  if (!card) return { name: `${role} fabric`, type: 'woven', raw: false, assumed: `No fabric card for the ${role} fabric: it is taken for a woven that frays.` };
+  if (!card) return { name: `${role} fabric`, type: 'woven', raw: false, assumed: `No fabric card for the ${role} cloth: it is taken for a woven that frays.` };
   const note = card.note || '', kind = String(card.kind || '').toLowerCase(), w = card.weight_gsm;
   const type = /knit|jersey/.test(kind) ? 'knit' : /lace/.test(kind) ? 'lace' : /sheer/i.test(note) || w <= SET.sheer ? 'sheer' : w >= SET.heavy ? 'heavy' : 'woven';
-  return { name: card.name, type, weight: w, raw: /(does|do) not (run|fray)|may stay raw/i.test(note), note, assumed: own ? null : `No fabric card for the ${role} fabric: it is taken to be like ${card.name}.` };
+  return { name: card.name, type, weight: w, raw: /(does|do) not (run|fray)|may stay raw/i.test(note), note, assumed: own ? null : `No fabric card for the ${role} cloth: it is taken to be like ${card.name}.` };
 }
 const unstable = (c) => c.type === 'lace' || c.type === 'sheer' || (c.type === 'woven' && c.weight < SET.light);
 
@@ -146,7 +146,7 @@ function plan(pat, project) {
     if (under) { under.slit = { cuff, length: walkSeam(pat, under.seam).lengthA }; it.lap = true; }
   }
   /* closures wait for every facing and finish on their pieces */
-  for (const it of items.values()) if (it.kind === 'closure') { const ps = piecesOf(it.seam); for (const o of items.values()) if (o !== it && (o.kind === 'facing' ? o.seams.some((x) => ps.includes(x.f.garment)) : o.kind === 'finish' && piecesOf(o.finish).some((p) => ps.includes(p))) && !o.needs.has(it.id)) it.needs.set(o.id, 'the hardware is sewn through the finished edge'); }
+  for (const it of items.values()) if (it.kind === 'closure') { const ps = piecesOf(it.seam); for (const o of items.values()) if (o !== it && (o.kind === 'facing' ? o.seams.some((x) => ps.includes(x.f.garment)) : o.kind === 'finish' && piecesOf(o.finish).some((p) => ps.includes(p))) && !o.needs.has(it.id)) it.needs.set(o.id, 'the fastenings are sewn through the finished edge'); }
 
   /* the order */
   const left = new Map(items), order = [];
@@ -208,7 +208,7 @@ function words(pat, pl, it, title) {
     const pc = P[it.piece], f = M.dartInfo(pc, it.dart), leg = (f.legFrom + f.legTo) / 2; o.pieces = [it.piece, ...(it.also ? [it.also] : [])]; o.lengths = { width: f.width, length: leg };
     o.title = `${name(it.piece)}: ${M.label(it.dart.id)}`;
     o.what.push(`Fold the dart right sides together so its two legs meet, ${cm(f.width)} apart at the edge. Stitch from the edge to the point, ${cm(leg)}, running off the fold at the point; tie the threads. Press it towards the centre.${it.also ? ` ${name(it.also)} is basted on: the dart is sewn once, through both layers.` : ''}${both([it.piece])}`);
-    o.stitch = `straight stitch, ${SET.straight} mm`; o.finish = 'none: a dart is a fold'; o.why.push(P[it.piece].fabric === 'lining' ? 'The lining\'s darts are sewn before its seams, as the shell\'s were.' : 'Darts are sewn while the piece is flat, and before any seam that crosses their mouths.');
+    o.stitch = `straight stitch, ${SET.straight} mm`; o.finish = 'none: a dart is a fold'; o.why.push(P[it.piece].fabric === 'lining' ? 'The lining\'s darts are sewn before its seams, as the outer layer\'s were.' : 'Darts are sewn while the piece is flat, and before any seam that crosses their mouths.');
   } else if (it.kind === 'facing') {
     const xs = it.seams, joins = [...it.joins].map(title); o.pieces = xs.flatMap((x) => [x.f.garment, x.f.facing]); o.title = cap(M.seamName(xs[0].s));
     let total = 0; const fin = [];
@@ -221,9 +221,9 @@ function words(pat, pl, it, title) {
   } else if (it.kind === 'lining') {
     o.title = 'Make up the lining'; o.pieces = it.linings.map((x) => x.id); const lin = new Map(it.linings.map((x) => [x.base, x.id])), done = [];
     for (const s of pat.seams || []) { const ps = piecesOf(s); if (!ps.every((p) => lin.has(p))) continue; let L = null; try { L = walkSide(pat, s.a.map((r) => ({ ...r, piece: lin.get(r.piece) }))).length; } catch (x) { if (!(x instanceof M.DraperError)) throw x; } if (L != null) { done.push(`${M.seamName(s)}, ${cm(L)}`); o.lengths[s.id] = L; } }
-    o.what.push(`The lining pieces are ${list(it.linings.map((x) => name(x.id)))}.`, done.length ? `Sew the lining's own seams as the shell's were sewn, right sides together: ${done.join('; ')}.${pat.seams.some((s) => s.closure) ? ' Leave the opening open in the lining too.' : ''}` : 'None of the shell\'s seams has a lining on both sides: each lining piece is joined to its own shell piece at the edges.');
+    o.what.push(`The lining pieces are ${list(it.linings.map((x) => name(x.id)))}.`, done.length ? `Sew the lining's own seams as the outer layer's were sewn, right sides together: ${done.join('; ')}.${pat.seams.some((s) => s.closure) ? ' Leave the opening open in the lining too.' : ''}` : 'None of the outer layer\'s seams has a lining on both sides: each lining piece is joined at the edges to the piece it lines.');
     for (const x of it.linings) { const pc = P[x.id], hem = pc.edges.filter((e) => /^(hem|bottom)/.test(e.id)); for (const e of hem) { const sa = M.allowanceOf(pc, e); o.what.push(`${name(x.id)}: hem it on its own, turning the ${cm(sa)} allowance of ${M.label(e.id)} twice, ${cm(M.edgeLength(pc, e))}.`); } }
-    o.stitch = `straight stitch, ${SET.straight} mm`; o.finish = 'press open; none: the lining\'s allowances face the shell\'s'; o.why.push('The lining is a second garment inside the first: it is made up whole, then joined at the facing or the edges, so no allowance shows.');
+    o.stitch = `straight stitch, ${SET.straight} mm`; o.finish = 'press open; none: the lining\'s allowances face the outer layer\'s'; o.why.push('The lining is a second garment inside the first: it is made up whole, then joined at the facing or the edges, so no allowance shows.');
   } else if (it.kind === 'finish') {
     const f = it.finish, ps = piecesOf(f), L = walkSide(pat, f.runs).length, sa = saOf(pat, f.runs), c = ps.map((p) => pl.cloth(p)), half = f.runs.some((r) => doubled(P[r.piece])) ? ' on each half' : '';
     o.title = cap(M.seamName(f)); o.pieces = ps; o.lengths = { edge: L }; const A = sa.length === 1 ? sa[0] : Math.max(...sa), hem = /hem/i.test(`${f.id} ${f.method || ''}`), blank = ps.every((p) => P[p].blank);
@@ -256,7 +256,7 @@ function words(pat, pl, it, title) {
       const at = (s.hardware || []).map((h) => h.at), mirror = s.b === 'mirror';
       o.what.push(`On each edge turn the ${sa.length === 1 ? cm(sa[0]) : ''} allowance to the wrong side along the stitching line, zigzag its cut edge and stitch it down${pl.inter.some((x) => ps.includes(x.base) && Array.isArray(P[x.id].interfaces)) ? '; the interfacing strip lies inside the fold' : ''}. Fold the facing's end in level with the edge and catch it by hand.`);
       o.what.push(s.closure === 'hooks' ? `Sew ${at.length} hooks to the inside of the ${mirror ? 'right-hand' : name(s.a[0].piece)} edge and ${at.length} eyes to the ${mirror ? 'left-hand' : name(s.b[0].piece)} edge, so the two edges meet. From the top of the seam they sit at ${at.map((x) => x.toFixed(1)).join(', ')} cm.` : s.closure === 'snaps' ? `Sew ${at.length} snaps, one half on each edge, the edges lapped by the allowance. From the top of the seam they sit at ${at.map((x) => x.toFixed(1)).join(', ')} cm.` : `Sew ${at.length} loops to each edge. From the top of the seam they sit at ${at.map((x) => x.toFixed(1)).join(', ')} cm. Lace from the top down.`);
-      o.what.push('Each place is a marked cross on the pattern pieces.'); o.lengths.count = at.length; o.lengths.first = at[0]; o.lengths.last = at[at.length - 1]; o.stitch = `straight stitch, ${SET.straight} mm, for the edges; the hardware by hand, with doubled thread`;
+      o.what.push('Each place is a marked cross on the pattern pieces.'); o.lengths.count = at.length; o.lengths.first = at[0]; o.lengths.last = at[at.length - 1]; o.stitch = `straight stitch, ${SET.straight} mm, for the edges; the fastenings by hand, with doubled thread`;
     }
     o.finish = 'zigzag the cut edge of each turned allowance'; after();
     o.why.push(`The closure is last: it is sewn through finished edges, over the facing. ${cap(H.word)} ${s.closure === 'zipper' ? 'only because nothing else would do' : `because zippers and buttonholes are avoided; one every ${M.round(at2(s), 1)} cm keeps a close edge from gaping (ordinary practice, not measured)`}.`);
@@ -293,7 +293,7 @@ function words(pat, pl, it, title) {
 const at2 = (s) => (s.hardware && s.hardware.length > 1 ? s.hardware[1].at - s.hardware[0].at : (HARDWARE[s.closure] || {}).spacing || 0);
 
 /* ------------------------------------------------------------ the whole thing */
-const GRAIN = (pc) => { if (!pc.grain) return 'no grainline drawn'; return 'grain arrow parallel to the selvedge'; };
+const GRAIN = (pc) => { if (!pc.grain) return 'no grainline drawn'; return 'grainline parallel to the selvedge'; };
 export function instructions(pat, project = null) {
   const pl = plan(pat, project); pl.project = project; const P = pat.pieces, titles = new Map();
   const title = (id) => titles.get(id) || M.label(id);
@@ -315,7 +315,7 @@ export function instructions(pat, project = null) {
   const used = new Set(); for (const x of [...(pat.seams || []), ...(pat.finishes || [])]) for (const r of (x.runs ? [x.runs] : sides(x)).flat()) for (const e of r.edges) used.add(key(r.piece, e));
   const bare = Object.entries(P).filter(([, pc]) => !['overlay', 'lining', 'interfacing'].includes(pc.fabric) && !pc.blank).flatMap(([id, pc]) => pc.edges.filter((e) => !used.has(key(id, e.id)) && !M.isMouth(pc, e.id) && !M.foldEdges(pc).includes(e.id) && !(M.edgeIndex(pc, 'inner') >= 0 && /^(inner|end_[ab])$/.test(e.id))).map((e) => `${M.pieceName(pat, id)} ${M.label(e.id)}`));
   if (bare.length) notes.push(`! Edges with no seam or finish in the pattern, so no step covers them: ${bare.join(', ')}.`);
-  for (const w of (pat.seams || []).map((s) => walkSeam(pat, s)).filter((x) => !x.ok)) notes.push(`! ${cap(M.label(w.id))} does not walk: ${w.problems.join(' ')}`);
+  for (const w of (pat.seams || []).map((s) => walkSeam(pat, s)).filter((x) => !x.ok)) notes.push(`! ${cap(M.label(w.id))} does not match: ${w.problems.join(' ')}`);
   notes.push('Stitch lengths, the distance of gathering and basting rows from the edge, and the spacing of hooks and snaps are ordinary practice, not measurements of this cloth. Try each on a scrap first.');
   return { name: pat.name || 'Pattern', cut, prepare, steps, notes };
 }

@@ -13,6 +13,7 @@ export const PAPER = { a4: { name: 'A4', w: 21.0, h: 29.7 }, letter: { name: 'US
 export const PT = 72 / 2.54;              // PDF points in a cm
 export const SQUARE = 5;                  // the test square, cm
 const MARGIN = 1.0, OVERLAP = 1.0, GAP = 1.0;
+const LINE = 1.45, RISE = 0.35;         // a line of words is this many text sizes high; its middle is this far above its baseline
 
 /* ------------------------------------------------------------ what a piece draws, in its own cm */
 export function pieceDrawing(pat, id) {
@@ -21,25 +22,71 @@ export function pieceDrawing(pat, id) {
   for (const d of pc.darts || []) { const f = M.dartInfo(pc, d); out.thin.push([f.from, f.apex, f.to]); out.thin.push([f.apex, dartCap(pc, d)]); }
   for (const e of pc.edges) {
     const ch = M.edgeChain(pc, e), sa = M.allowanceOf(pc, e);
-    for (const n of e.notches || []) { const q = G.chainAt(ch, n.at), nrm = G.mul(G.perp(q.tangent), -o); out.notches.push([q.point, G.add(q.point, G.mul(nrm, Math.max(sa, 0.4)))]); if (M.isMatch(n)) out.texts.push({ at: G.add(G.add(q.point, G.mul(nrm, -0.45)), [0, 0.12]), size: 0.36, text: n.id, align: 'middle' }); }
+    for (const n of e.notches || []) { const q = G.chainAt(ch, n.at), nrm = G.mul(G.perp(q.tangent), -o); out.notches.push([q.point, G.add(q.point, G.mul(nrm, Math.max(sa, 0.4)))]); if (M.isMatch(n)) out.texts.push({ at: G.add(G.add(q.point, G.mul(nrm, -0.45)), [0, 0.12]), size: 0.36, text: n.id, align: 'middle', role: 'match' }); }
   }
   const box = G.bounds(cut), c = labelSpot(pc);
   const lines = [M.pieceName(pat, id), pat.name || '', `Cut ${pc.cut || 1}${M.foldEdges(pc).length ? ' on the fold' : pc.mirror ? ' (mirrored pair)' : ''}${pc.fabric ? `, ${pc.fabric}` : ''}`, pc.blank === 'folded' ? 'Folded blank: fold along the line' : pc.blank === 'face' ? 'Face only: cut the inside from the same piece' : ''];
-  lines.filter(Boolean).forEach((t, i) => out.texts.push({ at: [c[0], c[1] + i * 0.55], size: i ? 0.36 : 0.5, text: t, align: 'middle' }));
+  lines.filter(Boolean).forEach((t, i) => out.texts.push({ at: [c[0], c[1] + i * 0.55], size: i ? 0.36 : 0.5, text: t, align: 'middle', role: 'name' }));
   if (pc.grain) out.grain = pc.grain;
-  for (const m of (pc.marks || []).filter((k) => k.kind !== 'drill')) { out.thin.push([G.add(m.at, [-0.3, 0]), G.add(m.at, [0.3, 0])], [G.add(m.at, [0, -0.3]), G.add(m.at, [0, 0.3])]); if (m.label) out.texts.push({ at: G.add(m.at, [0.4, 0.1]), size: 0.3, text: m.label }); }
+  for (const m of (pc.marks || []).filter((k) => k.kind !== 'drill')) { out.thin.push([G.add(m.at, [-0.3, 0]), G.add(m.at, [0.3, 0])], [G.add(m.at, [0, -0.3]), G.add(m.at, [0, 0.3])]); if (m.label) out.texts.push({ at: G.add(m.at, [0.4, 0.1]), size: 0.3, text: m.label, role: 'mark', by: m.at }); }
   /* drill holes: a ring with a cross through it, at every dart point and wherever one was put */
-  for (const m of drillHoles(pc)) { out.thin.push(Array.from({ length: 13 }, (_, i) => [m.at[0] + 0.2 * Math.cos((i * Math.PI) / 6), m.at[1] + 0.2 * Math.sin((i * Math.PI) / 6)]), [G.add(m.at, [-0.35, 0]), G.add(m.at, [0.35, 0])], [G.add(m.at, [0, -0.35]), G.add(m.at, [0, 0.35])]); out.texts.push({ at: G.add(m.at, [0.45, 0.12]), size: 0.28, text: m.label ? `drill: ${m.label}` : 'drill' }); out.drills.push(m.at); }
+  for (const m of drillHoles(pc)) { out.thin.push(Array.from({ length: 13 }, (_, i) => [m.at[0] + 0.2 * Math.cos((i * Math.PI) / 6), m.at[1] + 0.2 * Math.sin((i * Math.PI) / 6)]), [G.add(m.at, [-0.35, 0]), G.add(m.at, [0.35, 0])], [G.add(m.at, [0, -0.35]), G.add(m.at, [0, 0.35])]); out.texts.push({ at: G.add(m.at, [0.45, 0.12]), size: 0.28, text: m.label ? `drill: ${m.label}` : 'drill', role: 'mark', by: m.at }); out.drills.push(m.at); }
   /* lengthen/shorten: a double line; the fold of a folded blank: one line */
-  for (const l of pc.lines || []) { const u = G.unit(G.sub(l.b, l.a)), n = G.perp(u), mid = G.lerp(l.a, l.b, 0.5), up = Math.abs(u[1]) > 0.7; if (l.kind === 'lengthen') { out.thin.push([G.add(l.a, G.mul(n, 0.12)), G.add(l.b, G.mul(n, 0.12))], [G.add(l.a, G.mul(n, -0.12)), G.add(l.b, G.mul(n, -0.12))]); out.texts.push({ at: G.add(mid, up ? [0.5, 0] : [0, -0.35]), size: 0.3, text: 'lengthen or shorten here', align: 'middle', rotate: up }); } else { out.thin.push([l.a, l.b]); out.texts.push({ at: G.add(mid, up ? [0.4, 0] : [0, -0.25]), size: 0.3, text: 'fold line', align: 'middle', rotate: up }); } out.lines.push({ kind: l.kind, a: l.a, b: l.b }); }
+  for (const l of pc.lines || []) { const u = G.unit(G.sub(l.b, l.a)), n = G.perp(u), mid = G.lerp(l.a, l.b, 0.5), up = Math.abs(u[1]) > 0.7; if (l.kind === 'lengthen') { out.thin.push([G.add(l.a, G.mul(n, 0.12)), G.add(l.b, G.mul(n, 0.12))], [G.add(l.a, G.mul(n, -0.12)), G.add(l.b, G.mul(n, -0.12))]); out.texts.push({ at: G.add(mid, up ? [0.5, 0] : [0, -0.35]), size: 0.3, text: 'lengthen or shorten here', align: 'middle', rotate: up, role: 'lengthen', along: [l.a, l.b] }); } else { out.thin.push([l.a, l.b]); out.texts.push({ at: G.add(mid, up ? [0.4, 0] : [0, -0.25]), size: 0.3, text: 'fold line', align: 'middle', rotate: up, role: 'fold', along: [l.a, l.b] }); } out.lines.push({ kind: l.kind, a: l.a, b: l.b }); }
   for (const f of M.foldEdges(pc)) { const p = G.chainFlatten(M.edgeChain(pc, M.edgeOf(pc, f))), a = p[0], b = p[p.length - 1]; if (G.dist(a, b) > 3) out.fold.push([a, b]); }
-  out.box = box; return out;
+  out.box = box; out.outline = M.outlinePoly(pc, 0.05); return out;
 }
 function labelSpot(pc) {
   const poly = M.outlinePoly(pc, 0.05), c = G.polyCentroid(poly); if (G.inPoly(poly, c)) return c;
-  const b = G.bounds(poly); let best = c, bd = -1;
-  for (let i = 1; i < 12; i++) for (let j = 1; j < 12; j++) { const q = [b.x0 + (b.w * i) / 12, b.y0 + (b.h * j) / 12]; if (!G.inPoly(poly, q)) continue; const d = Math.min(...poly.map((k) => G.dist(k, q))); if (d > bd) { bd = d; best = q; } }
-  return best;
+  return insideSpots(poly, 1)[0] || c;
+}
+/* Places inside an outline where words could go: the points of a 12 by 12 grid that lie inside, the one furthest from the outline first. */
+export function insideSpots(poly, most = 24) {
+  const b = G.bounds(poly), out = [];
+  for (let i = 1; i < 12; i++) for (let j = 1; j < 12; j++) { const q = [b.x0 + (b.w * i) / 12, b.y0 + (b.h * j) / 12]; if (G.inPoly(poly, q)) out.push({ q, d: Math.min(...poly.map((k) => G.dist(k, q))) }); }
+  return out.sort((x, y) => y.d - x.d).slice(0, most).map((x) => x.q);
+}
+
+/* ------------------------------------------------------------ words that do not lie on each other
+   placeLabels(items, measure, { line, gap, within }) decides where every word on a drawing goes. Pure: `measure(text, size)` gives a width,
+   in the same units as every place (px on the canvas, cm on paper). No two boxes it returns touch.
+
+   An item: { key, text | [lines], size, sizes?: [largest … smallest], scale?: [per line], at: [[x, y] …], near?: [[x, y] …],
+              align?: 'left', rotate?, pad?, rank, poly?, shy?: [polylines], clear?: [boxes], short?: least letters kept, nudge? }
+     at     places for the middle of the words (the left end, for align 'left'), best first. With `poly`, the box must lie inside it.
+     near   places beside the piece, tried when no place inside is free. [x, y, 'from'] is where the words start, [x, y, 'to'] where they end.
+     clear  boxes (the other pieces) that a place beside the piece must not touch. Such a place must also lie in `within` (the screen).
+     rank   lower is placed first and is never moved for a higher one. A word of higher rank gives way: it is left out.
+     shy    lines the words keep off when they can.
+     short  the words may be cut to this many letters and "…" when nothing else fits.
+     nudge  never left out: moved down, a line at a time, until it is free.
+   In order, an item is tried: whole and inside, clear of lesser words and of its shy lines; whole and inside; whole and beside; cut
+   short, inside and then beside. Each at every size, largest first. Returns { placed: [{ key, text, size, at, box, lines: [{ text, size, at }], how }], dropped: [key] }. */
+export function placeLabels(items, measure, o = {}) {
+  const LH = o.line ?? 1.3, gap = o.gap ?? 0, placed = [], dropped = [];
+  const dims = (it, size, text) => { const ls = Array.isArray(text) ? text : [text], pad = it.pad || 0, sizes = ls.map((_, i) => size * ((it.scale || [])[i] ?? 1)); return { ls, sizes, w: Math.max(...ls.map((t, i) => measure(t, sizes[i]))) + 2 * pad, h: sizes.reduce((a, k) => a + k * LH, 0) + 2 * pad }; };
+  const boxAt = (it, d, q) => { const W = it.rotate ? d.h : d.w, H = it.rotate ? d.w : d.h, x0 = q[2] === 'from' ? q[0] : q[2] === 'to' ? q[0] - W : it.align === 'left' && !it.rotate ? q[0] - (it.pad || 0) : q[0] - W / 2; return { x0, y0: q[1] - H / 2, x1: x0 + W, y1: q[1] + H / 2 }; };
+  const over = (a, b) => a.x0 < b.x1 + gap && b.x0 < a.x1 + gap && a.y0 < b.y1 + gap && b.y0 < a.y1 + gap;
+  const corners = (b) => [[b.x0, b.y0], [b.x1, b.y0], [b.x1, b.y1], [b.x0, b.y1]];
+  const inside = (b, poly) => [...corners(b), [(b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2]].every((q) => G.inPoly(poly, q));
+  const onLine = (b, lines) => { const c = corners(b), within = (q) => q[0] > b.x0 && q[0] < b.x1 && q[1] > b.y0 && q[1] < b.y1; return lines.some((l) => l.some((q, i) => within(q) || (i > 0 && c.some((k, j) => G.segsCross(l[i - 1], q, k, c[(j + 1) % 4]))))); };
+  const order = items.map((it, i) => ({ it, i })).sort((a, b) => (a.it.rank ?? 0) - (b.it.rank ?? 0) || a.i - b.i).map((x) => x.it);
+  const wish = new Map(order.map((it) => [it, boxAt(it, dims(it, (it.sizes || [it.size])[0], it.text), it.at[0])]));
+  order.forEach((it, n) => {
+    const sizes = it.sizes || [it.size], lesser = order.slice(n + 1).filter((k) => (k.rank ?? 0) > (it.rank ?? 0)).map((k) => wish.get(k)), taken = placed.map((p) => p.box);
+    const free = (b, soft) => !taken.some((t) => over(b, t)) && (!soft || (!lesser.some((t) => over(b, t)) && !(it.shy && onLine(b, it.shy))));
+    const tryAt = (spots, text, list, soft, needPoly) => { for (const size of list) { const d = dims(it, size, text); for (const q of spots) { const b = boxAt(it, d, q); if (needPoly ? it.poly && !inside(b, it.poly) : ((it.clear || []).some((t) => over(b, t)) || (o.within && !(b.x0 >= o.within.x0 && b.x1 <= o.within.x1 && b.y0 >= o.within.y0 && b.y1 <= o.within.y1)))) continue; if (free(b, soft)) return { d, q, b, size, text }; } } return null; };
+    const cuts = () => { if (!it.short || Array.isArray(it.text)) return null; const least = sizes[sizes.length - 1]; for (let k = it.text.length - 1; k >= it.short; k--) { const t = `${it.text.slice(0, k).trimEnd()}…`, r = tryAt(it.at, t, [least], false, true) || tryAt(it.near || [], t, [least], false, false); if (r) return { ...r, how: 'short' }; } return null; };
+    let r = tryAt(it.at, it.text, sizes, true, true) || tryAt(it.at, it.text, sizes, false, true); if (r) r.how = r.q === it.at[0] && r.size === sizes[0] ? 'first' : 'moved';
+    if (!r) { r = tryAt(it.near || [], it.text, sizes, true, false) || tryAt(it.near || [], it.text, sizes, false, false); if (r) r.how = 'beside'; }
+    if (!r) r = cuts();
+    if (!r && it.nudge) { const d = dims(it, sizes[0], it.text); for (let k = 1; k < 200 && !r; k++) { const q = [it.at[0][0], it.at[0][1] + k * d.h * 0.5], b = boxAt(it, d, q); if (free(b, false)) r = { d, q, b, size: sizes[0], text: it.text, how: 'nudged' }; } }
+    if (!r) { dropped.push(it.key); return; }
+    const pad = it.pad || 0; let y = r.b.y0 + pad;
+    const lines = r.d.ls.map((t, i) => { const h = r.d.sizes[i] * LH, at = it.rotate ? [(r.b.x0 + r.b.x1) / 2, (r.b.y0 + r.b.y1) / 2] : [it.align === 'left' ? r.b.x0 + pad : (r.b.x0 + r.b.x1) / 2, y + h / 2]; y += h; return { text: t, size: r.d.sizes[i], at }; });
+    placed.push({ key: it.key, text: r.text, size: r.size, at: r.q, box: r.b, lines, how: r.how });
+  });
+  return { placed, dropped };
 }
 
 /* ------------------------------------------------------------ the sheet and its pages */
@@ -108,9 +155,23 @@ export function sheetOps(pat, L) {
     for (const s of d.stitch) line(s.map(T), { w: 0.5, dash: [4, 2.5], grey: 0.25 });
     for (const s of d.thin) line(s.map(T), { w: 0.5, grey: 0.25 });
     for (const s of d.notches) line(s.map(T), { w: 1.0 });
-    if (d.grain) { const [a, b] = d.grain.map(T); arrow(line, a, b); arrow(line, b, a); const v = G.unit(G.sub(b, a)); ops.push({ text: 'grain', at: G.add(G.lerp(a, b, 0.5), [0.2 * Math.abs(v[1]) + 0.1, -0.2 * Math.abs(v[0])]), size: 0.3 }); }
-    for (const [a, b] of d.fold) { const u = G.unit(G.sub(b, a)), c = G.sub(T(G.polyCentroid(d.cut)), T(a)), n0 = G.perp(u), n = G.dot(n0, c) > 0 ? n0 : G.mul(n0, -1), A = G.add(T(a), G.mul(u, G.dist(a, b) * 0.2)), B = G.add(T(b), G.mul(u, -G.dist(a, b) * 0.2)), k = 0.7; line([A, G.add(A, G.mul(n, k)), G.add(B, G.mul(n, k)), B], { w: 0.7 }); ops.push({ text: 'place on fold', at: G.add(G.lerp(A, B, 0.5), G.mul(n, k + 0.25)), size: 0.32, rotate: Math.abs(u[1]) > 0.7 }); }
-    for (const t of d.texts) ops.push({ text: t.text, at: T(t.at), size: t.size, align: t.align, rotate: t.rotate });
+    /* the words of the piece: gathered, then placed so that none lies on another (placeLabels). On paper nothing is left out. */
+    const words = [], shy = [...d.thin.map((l) => l.map(T)), ...d.lines.map((l) => [T(l.a), T(l.b)])], poly = d.outline.map(T);
+    const mid = (t) => (t.rotate ? t.at : [t.align === 'middle' ? t.at[0] : t.at[0] + textWidth(t.text, t.size) / 2, t.at[1] - RISE * t.size]);   // the middle of a word whose baseline is at t.at
+    const beside = (a, b, at, size, text) => { const u = G.unit(G.sub(b, a)), n = G.perp(u), off = G.sub(at, G.lerp(a, b, 0.5)), far = Math.abs(u[1]) > 0.7 ? size * 0.9 : Math.abs(n[0]) * textWidth(text, size) / 2 + Math.abs(n[1]) * size * 0.8 + 0.1, other = G.mul(n, G.dot(n, off) > 0 ? -far : far); return [at, ...[0.25, 0.75, 0.12, 0.88].map((k) => G.add(G.lerp(a, b, k), off)), ...[0.5, 0.25, 0.75].map((k) => G.add(G.lerp(a, b, k), other))]; };
+    if (d.grain) { const [a, b] = d.grain.map(T); arrow(line, a, b); arrow(line, b, a); shy.push([a, b]); const v = G.unit(G.sub(b, a)), at = G.add(G.lerp(a, b, 0.5), [0.2 * Math.abs(v[1]) + 0.1 + textWidth('grain', 0.3) / 2, -0.2 * Math.abs(v[0]) - RISE * 0.3]), spots = beside(a, b, at, 0.3, 'grain'); words.push({ text: 'grain', size: 0.3, at: spots, near: spots, rank: 4, poly }); }
+    for (const [a, b] of d.fold) { const u = G.unit(G.sub(b, a)), c = G.sub(T(G.polyCentroid(d.cut)), T(a)), n0 = G.perp(u), n = G.dot(n0, c) > 0 ? n0 : G.mul(n0, -1), A = G.add(T(a), G.mul(u, G.dist(a, b) * 0.2)), B = G.add(T(b), G.mul(u, -G.dist(a, b) * 0.2)), k = 0.7, up = Math.abs(u[1]) > 0.7, bar = [A, G.add(A, G.mul(n, k)), G.add(B, G.mul(n, k)), B]; line(bar, { w: 0.7 }); shy.push(bar); words.push({ text: 'place on fold', size: 0.32, rotate: up, at: [0.5, 0.3, 0.7].map((f) => G.add(G.lerp(A, B, f), G.mul(n, k + (up ? 0.3 : 0.35)))), rank: 1 }); }
+    const name = d.texts.filter((t) => t.role === 'name');
+    if (name.length) { const at = T(G.add(name[0].at, [0, (name.length - 1) * 0.275 - RISE * name[0].size])), spots = [at, ...insideSpots(poly)]; words.push({ text: name.map((t) => t.text), size: name[0].size, sizes: [1, 0.84, 0.72].map((k) => name[0].size * k), scale: name.map((t) => t.size / name[0].size), at: spots, near: spots, rank: 2, poly, shy }); }
+    for (const t0 of d.texts) {
+      if (t0.role === 'name') continue; const t = { ...t0, at: T(t0.at) }, c = mid(t);
+      if (t.role === 'match') words.push({ text: t.text, size: t.size, at: [c], rank: 1 });
+      else if (t.along) { const spots = beside(T(t.along[0]), T(t.along[1]), c, t.size, t.text); words.push({ text: t.text, size: t.size, sizes: [t.size, t.size * 0.84], rotate: t.rotate, at: spots, near: spots, rank: t.role === 'lengthen' ? 5 : 4, poly, shy }); }
+      else if (t.by) { const m = T(t.by), dx = c[0] - m[0]; words.push({ text: t.text, size: t.size, at: [c, [m[0] - dx, c[1]], [m[0], m[1] + 0.3 + t.size], [m[0], m[1] - 0.3 - t.size]], rank: 3 }); }
+      else words.push({ text: t.text, size: t.size, rotate: t.rotate, at: [c], rank: 3 });
+    }
+    const put = placeLabels(words.map((x, i) => ({ ...x, key: i, nudge: true })), textWidth, { line: LINE, gap: 0.04 });
+    for (const x of put.placed) for (const l of x.lines) ops.push({ text: l.text, at: words[x.key].rotate ? l.at : [l.at[0], l.at[1] + RISE * l.size], size: l.size, align: 'middle', rotate: words[x.key].rotate, piece: q.id, how: x.how });
   }
   return ops;
 }

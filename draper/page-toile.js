@@ -8,7 +8,7 @@ import * as F from './fit.js';
 import * as N from './nest.js';
 import * as TO from './toile.js';
 import { tiledPdf, PAPER } from './print.js';
-import { exportBlock } from './rules.js';
+import { exportBlock, LABEL, errorCount } from './rules.js';
 import { walkSide } from './walk.js';
 
 const K = { project: null, replaceable: undefined, paper: 'a4', also: '', form: { kind: 'take-in' }, list: [], result: null, said: '' };
@@ -78,7 +78,9 @@ export default {
     const w = work(S), { cards, decision, sub, wear } = w, bad = (id, lines) => h('p', { class: 'dp-say dp-say--bad', id, role: 'status' }, lines.map((l) => (l.startsWith('!') ? l : `! ${l}`)).join('\n'));
     const pdf = (made, id, label) => {                               // the PDF of a derived pattern, held by the same hard errors as the print tab
       const held = exportBlock(made, pr), name = `${ctx.slug(made.name)}-${K.paper}.pdf`;
-      return [held.blocked && bad(`${id}Held`, held.lines), h('div', { class: 'dp-row' }, button(label, () => { const r = safe(() => tiledPdf(made, { paper: K.paper })); if (!r.ok) { K.said = `! ${r.text}`; redraw(); return; } K.said = `${name}: ${r.value.layout.pages.length} pages.`; ctx.give(r.value.bytes, name, 'application/pdf'); redraw(); }, { go: true, id, off: held.blocked }))];
+      /* as the print tab says it (draper.js): the count first, then every reason with the fixed label; the button points at the first line */
+      const why = held.blocked && h('div', { class: 'dp-say dp-say--bad', id: `${id}Held` }, h('p', { class: 'dp-held-why', id: `${id}HeldWhy` }, `The PDF cannot be made: ${errorCount(held.count)}.`), h('ul', { class: 'dp-revs', id: `${id}HeldList` }, held.reasons.map((x) => h('li', { class: 'dp-rev dp-rev--bad', 'data-code': x.code, 'data-level': 'error' }, h('span', { class: 'dp-tag dp-tag--block' }, LABEL.error), h('p', { class: 'dp-rev-plain' }, x.text)))));
+      return [why, h('div', { class: 'dp-row' }, button(label, () => { const r = safe(() => tiledPdf(made, { paper: K.paper })); if (!r.ok) { K.said = `! ${r.text}`; redraw(); return; } K.said = `${name}: ${r.value.layout.pages.length} pages.`; ctx.give(r.value.bytes, name, 'application/pdf'); redraw(); }, { go: true, id, off: held.blocked, describedby: held.blocked ? `${id}HeldWhy` : undefined }))];
     };
 
     /* 1. which way to fit */

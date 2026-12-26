@@ -1,7 +1,7 @@
 /* W: "new from reference" (draper/reference.js): the checklist, its confidence, the taste calls and the project drafted from them.
    Expected values are worked out here from the PLACEHOLDER measurements by hand. Bodies and cards are invented. */
 import fs from 'node:fs';
-export default async function ({ ok, near, throws, load, REPO }) {
+export default async function ({ ok, near, throws, load, REPO, SRC }) {
   const [M, F, T, W, RU, P, Card] = await Promise.all(['model.js', 'reference.js', 'steps.js', 'walk.js', 'rules.js', 'project.js', 'sim/card.js'].map(load));
   const A = { height: 170, bust: 88, underbust: 75, waist: 70, hip: 94, back_length: 42, front_length: 44, shoulder: 12.6, neck: 35, armhole_depth: 21, bust_height: 27, bust_span: 18.4, arm_length: 60, upper_arm: 28, wrist: 15.5, head: 56, waist_to_hip: 20 };
   const B = { height: 178, bust: 104, waist: 88, hip: 112, back_length: 44, front_length: 47.5, shoulder: 13.5, neck: 38, armhole_depth: 22.5, bust_height: 29.5, bust_span: 20.5, arm_length: 63, upper_arm: 33, wrist: 17, head: 57, waist_to_hip: 22 };
@@ -76,6 +76,6 @@ export default async function ({ ok, near, throws, load, REPO }) {
     for (const sleeve of ['none', 'long-cuff', 'long', 'three-quarter', 'short', 'flutter']) for (const neckline of ['round', 'boat', 'scoop', 'v']) { run(WOVEN, { garment: 'top', fit: 'semi', neckline, sleeve, closure: 'snaps', layers: 'one' }, { ease: 'semi' }); run(KNIT, { garment: 'top', fit: 'close', neckline: neckline === 'round' ? 'boat' : neckline, sleeve, length: 'high_hip', closure: 'pull-on', layers: 'one' }, {}); }
     for (const layers of ['one', 'overlay', 'lining']) for (const [garment, extra] of [['peplum', { length: 'long', waist: 'flounce' }], ['peplum', { length: 'short', waist: 'gathered' }], ['dress', { length: 'midi' }], ['skirt', { length: 'mini' }]]) run(WOVEN, { garment, fit: 'loose', ...(garment === 'skirt' ? {} : { neckline: 'v', sleeve: 'short' }), ...extra, closure: 'lacing', layers, ...(layers === 'overlay' ? { overlay_build: 'separate', ...(garment === 'skirt' ? {} : { sleeve_cloth: 'overlay' }) } : {}) }, { ease: 'loose' });
     ok(n === 60 && !bad.length, 'W60 sixty designs across sleeves, necklines, garments and layers, on the second body: each drafts with 0 errors, every seam walking, and only the placeholder body assumed', bad.slice(0, 4).join(' | ')); }
-  { const src = fs.readFileSync(`${REPO}/draper/reference.js`, 'utf8') + fs.readFileSync(`${REPO}/draper/page-new.js`, 'utf8');
+  { const src = fs.readFileSync(`${SRC}/reference.js`, 'utf8') + fs.readFileSync(`${SRC}/page-new.js`, 'utf8');
     ok(!/aldrich|armstrong|bunka|m[uü]ller|burda|winifred/i.test(src) && !/getImageData|drawImage|createImageBitmap|toBlob|toDataURL/.test(src) && /PLACEHOLDER/.test(src) && /invented/i.test(src), 'W61 no published drafting method is named; the reference pictures are never drawn into anything or read; the demo says it is invented'); }
 }
