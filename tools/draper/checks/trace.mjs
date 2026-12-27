@@ -67,7 +67,9 @@ export default async function ({ ok, near, throws, load }) {
     ok(err > 2 && fitted < 2 && fitted < err, 'R14b a rectangle marked inside the piece is not good enough by itself (over 2 mm); with the further crossings fitted in, every corner is within 2 mm again', `${err.toFixed(2)} then ${fitted.toFixed(2)} mm`); }
   { const cam = camera(VIEWS[2]), rect = X.rectify({ corners: MARK.map(cam), width_cm: 30, height_cm: 45 }), none = X.checkGrid(rect, []);
     ok(none.checked === false && none.ok === null && /cannot be checked/.test(none.say), 'R15 with four points alone it says the fit cannot be checked');
-    const s = X.snapCrossing(rect, cam([17.04, 21.97])); ok(s.cm[0] === 12 && s.cm[1] === 22 && near(s.off_mm, Math.hypot(0.4, 0.3), 1e-6), 'R16 a tapped crossing is taken to the nearest line each way, and how far off it was is kept', JSON.stringify(s));
+    const s = X.snapCrossing(rect, cam([17.04, 21.97])); /* and one past the half way both ways: (17.7, 21.6) on the mat is (12.7, 21.6) in the marked frame, nearest (13, 22), 3 and 4 mm off */
+    const up = X.snapCrossing(rect, cam([17.7, 21.6]));
+    ok(s.cm[0] === 12 && s.cm[1] === 22 && near(s.off_mm, Math.hypot(0.4, 0.3), 1e-6) && up.cm[0] === 13 && up.cm[1] === 22 && near(up.off_mm, 5, 1e-6), 'R16 a tapped crossing is taken to the nearest line each way, and how far off it was is kept', JSON.stringify(s));
     const five = X.snapCrossing(rect, cam([27.3, 31]), 5); ok(five.cm[0] === 20 && five.cm[1] === 30, 'R17 on a mat with lines every 5 cm it is the nearest 5');
     /* marked the other way round: the frame must not be a mirror image */
     const rev = X.rectify({ corners: [MARK[0], MARK[3], MARK[2], MARK[1]].map(cam), width_cm: 45, height_cm: 30 }), a = rev.toCm(cam([5, 0])), b = rev.toCm(cam([35, 0])), c = rev.toCm(cam([5, 45]));
@@ -84,7 +86,9 @@ export default async function ({ ok, near, throws, load }) {
     /* unevenly tapped, and only part of the outline curved: a half disc */
     const ang = [0, 0.35, 0.8, 1.1, 1.7, 2.2, 2.75, Math.PI], half = ang.map((a) => [20 + 10 * Math.cos(a), 20 + 10 * Math.sin(a)]), segs = X.outline(half, [0, 1, 2, 3, 4, 5, 6]), arc = offCircle(segs.slice(0, 7), 10);
     say(`a half circle through 8 unevenly tapped points, ending in corners: off by ${arc.toFixed(3)} mm`);
-    ok(arc < 1 && G.isLine(segs[7]) && G.dist(segs[7][0], [10, 20]) < 1e-9, 'R22 an arc tapped unevenly between two corners stays within 1 mm, and the stretch that closes it is straight', `${arc} mm`);
+    /* a circle leaves each end of its diameter square to it: at (30, 20) and at (10, 20) the arc runs straight up or down the mat (x part of its direction 0). Leaving along the chord instead is 10° out and still within 1 mm of the circle */
+    const d0 = G.unit(G.sub(segs[0][1], segs[0][0])), d1 = G.unit(G.sub(segs[6][3], segs[6][2]));
+    ok(arc < 1 && Math.abs(d0[0]) < 0.02 && Math.abs(d1[0]) < 0.02 && G.isLine(segs[7]) && G.dist(segs[7][0], [10, 20]) < 1e-9, 'R22 an arc tapped unevenly between two corners stays within 1 mm, and the stretch that closes it is straight', `${arc} mm`);
     const pc = X.traceToPiece(half, { curve: [0, 1, 2, 3, 4, 5, 6], name: 'Half' }), pat = { ...M.emptyPattern('t'), pieces: { half: pc } }, v = M.validate(pat);
     ok(!v.errors.length && !v.warnings.length && pc.edges.length === 2 && Object.keys(pc.points).length === 2 && pc.edges[0].curve.length === 20 && !pc.edges[1].curve, 'R23 as a piece the arc is one edge with its tapped points as joints, the straight side another, and the pattern has no errors or warnings', JSON.stringify(v));
     ok(near(M.pieceArea(pc), (Math.PI * 100) / 2, 0.3) && near(M.edgeLength(pc, pc.edges[0]), Math.PI * 10, 0.05) && near(M.edgeLength(pc, pc.edges[1]), 20, 1e-3), 'R24 its area and lengths are a half disc\'s', `${M.pieceArea(pc)} ${M.edgeLength(pc, pc.edges[0])}`);

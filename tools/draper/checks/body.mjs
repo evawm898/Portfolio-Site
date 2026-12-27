@@ -3,13 +3,13 @@
    an invented shape written in this file. */
 import fs from 'node:fs';
 import path from 'node:path';
-export default async function ({ ok, near, load, REPO }) {
+export default async function ({ ok, near, load, REPO, SRC }) {
   const [M, T, W, G, B, L, BL] = await Promise.all(['model.js', 'steps.js', 'walk.js', 'geom.js', 'body.js', 'styleline.js', 'blocks.js'].map(load)), BODICE = (await load('examples/bodice.js')).default, DEMOS = (await load('examples/demos.js')).default;
   const base = () => M.parse(JSON.stringify(BODICE)), why = (f) => { try { f(); return ''; } catch (e) { if (e.name !== 'DraperError') throw e; return e.message; } };
   const demo = JSON.parse(fs.readFileSync(path.join(REPO, 'tools/draper/demos/measurements.json'), 'utf8')), v = demo.values, body = B.fromMeasurements(B.PLACEHOLDER);
 
   /* ---- the body from measurements */
-  ok(JSON.stringify(B.PLACEHOLDER.values) === JSON.stringify(v) && /PLACEHOLDER/.test(B.PLACEHOLDER.source) && body.placeholder === true, 'BD1 the built-in body is the PLACEHOLDER demo body, value for value, and says so');
+  ok(JSON.stringify(B.PLACEHOLDER.values) === JSON.stringify(v) && /PLACEHOLDER/.test(B.PLACEHOLDER.source) && body.placeholder === true && body.inputs.find((i) => i.id === 'bust').kind === 'placeholder', 'BD1 the built-in body is the PLACEHOLDER demo body, value for value, and says so');
   /* the circumference of a level, measured here on a 20,000-sided polygon of its two half ellipses */
   const round = (s) => { let sum = 0, last = null; for (let i = 0; i <= 20000; i++) { const t = (i / 20000) * 2 * Math.PI, c = Math.cos(t), p = [s.a * Math.sin(t), (c >= 0 ? s.bf : s.bb) * c]; if (last) sum += Math.hypot(p[0] - last[0], p[1] - last[1]); last = p; } return sum; };
   const rings = [['hip', -20, 94], ['waist', 0, 70], ['underbust', 9.5, 75], ['bust', 17, 88]], off = rings.map(([, h, C]) => Math.abs(round(body.at(h)) - C));
@@ -83,6 +83,6 @@ export default async function ({ ok, near, load, REPO }) {
     ok(r5.ok && r5.cuts[0].dart === dd.id && W.walkAll(r5.pattern).every((w) => w.ok) && r5.cuts[0].apart < 0.3 && Object.keys(r5.pattern.pieces).length === Object.keys(drafted.pieces).length + 1, 'BD30 and the princess line on it gives two pieces, every seam walking, the new edges under 3 mm apart', r5.why || `${r5.cuts[0].apart}`);
   }
   /* three.js is asked for only by the body tab, when it is opened */
-  const page = fs.readFileSync(path.join(REPO, 'draper/page-body.js'), 'utf8'), pure = ['body.js', 'styleline.js'].map((f) => fs.readFileSync(path.join(REPO, 'draper', f), 'utf8'));
+  const page = fs.readFileSync(path.join(SRC, 'page-body.js'), 'utf8'), pure = ['body.js', 'styleline.js'].map((f) => fs.readFileSync(path.join(SRC, f), 'utf8'));
   ok(!/from 'three/.test(page) && /import\('\.\/body-view3d\.js'\)/.test(page) && pure.every((t) => !/\b(document|window|globalThis)\b|'three/.test(t.replace(/\/\*[\s\S]*?\*\//g, ''))), 'BD31 body.js and styleline.js touch no page; three.js is loaded by the body tab only when it is opened');
 }

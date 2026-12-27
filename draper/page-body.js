@@ -12,9 +12,10 @@ import * as M from './model.js';
 import * as B from './body.js';
 import * as L from './styleline.js';
 import { cutLine } from './ops.js';
+import { picked, bodyNow, stamp } from './body-now.js';
 
 const FLAT = 'draper.body.flat', LOOKS = ['front', 'back', 'side'], STEP = 0.4;         // cm between two points of the line
-const K = { body: null, key: '', maps: null, marks: [], scan: null, units: '', up: '', turned: false, levels: {}, look: 'front', line: [], plan: null, planFor: null, pics: [], said: '', no3d: false, cache: null };
+const K = { body: null, key: '', maps: null, marks: [], look: 'front', line: [], plan: null, planFor: null, pics: [], said: '', no3d: false, cache: null };
 let ctx, pad, cv3, cv2, three = null, loading = null, pen = null, sayNode = null;
 const dpr = () => Math.min(2, globalThis.devicePixelRatio || 1);
 const flatWanted = () => !!ctx.local.get(FLAT, false), in3d = () => !!three && !flatWanted() && !K.no3d, cvNow = () => (in3d() ? cv3 : cv2);
@@ -22,13 +23,10 @@ const colours = () => { const css = getComputedStyle(pad), c = (n, d) => css.get
 const rgb = (hex) => { const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim()); const n = m ? parseInt(m[1], 16) : 0x808080; return [n >> 16, (n >> 8) & 255, n & 255]; };
 
 /* ------------------------------------------------------------ the body in hand */
-function measurements() { const m = ctx.S.pr.block.pattern.measurements || {}; return ['bust', 'waist'].every((k) => Number(m[k]) > 0) ? { units: 'cm', values: m, source: 'the block' } : B.PLACEHOLDER; }
 function ensureBody() {
-  const block = ctx.S.pr.block.pattern, key = K.scan ? JSON.stringify(['scan', K.scan.name, K.scan.mesh.index.length, K.units, K.up, K.turned, K.levels]) : JSON.stringify(measurements());
-  if (key !== K.key || !K.body) {
-    K.key = key; K.cache = null; K.line = []; K.plan = null;
-    try { K.body = K.scan && K.units && K.up ? B.fromScan(K.scan.mesh, { units: K.units, up: K.up, turned: K.turned, levels: K.levels }) : B.fromMeasurements(measurements()); if (K.scan && !(K.units && K.up) && !K.said) K.said = 'Say the units of the scan and which way is up; until then the body from the measurements is shown.'; }
-    catch (e) { if (!(e instanceof M.DraperError)) throw e; K.said = `! ${e.message}`; K.body = B.fromMeasurements(B.PLACEHOLDER); }
+  const block = ctx.S.pr.block.pattern, now = bodyNow(block);     // the one body in hand (draper/body-now.js): the drape uses the same
+  if (now.key !== K.key || now.body !== K.body) {
+    K.key = now.key; K.cache = null; K.line = []; K.plan = null; K.body = now.body; if (now.said && (!K.said || now.said.startsWith('!'))) K.said = now.said;
     if (three) three.setBody(K.body.mesh);
   }
   K.maps = B.blockMap(K.body, block); K.marks = B.landmarks(K.body, block, K.maps);
@@ -105,7 +103,7 @@ function want3d() {
 function readScan(file) {
   if (!file) return; const r = new FileReader();
   r.onerror = () => { K.said = '! That file could not be read.'; ctx.panel(); };
-  r.onload = () => { try { const mesh = B.parseMesh(r.result, file.name); K.scan = { mesh, name: file.name }; K.units = ''; K.up = ''; K.turned = false; K.levels = {}; K.key = ''; K.said = `${file.name}: ${mesh.kind}, ${mesh.index.length / 3} triangles. It stays on this device. Say its units and which way is up.`; } catch (e) { if (!(e instanceof M.DraperError)) throw e; K.said = `! ${e.message}`; } ctx.panel(); };
+  r.onload = () => { try { const mesh = B.parseMesh(r.result, file.name); picked.scan = { mesh, name: file.name }; picked.units = ''; picked.up = ''; picked.turned = false; picked.levels = {}; K.key = ''; K.said = `${file.name}: ${mesh.kind}, ${mesh.index.length / 3} triangles. It stays on this device. Say its units and which way is up.`; } catch (e) { if (!(e instanceof M.DraperError)) throw e; K.said = `! ${e.message}`; } ctx.panel(); };
   r.readAsArrayBuffer(file);
 }
 function addPictures(files) { for (const f of files) { if (!/^image\//.test(f.type)) continue; K.pics.push({ name: f.name, url: URL.createObjectURL(f) }); } ctx.panel(); }
@@ -125,7 +123,7 @@ export default {
     makePad(); ensureBody(); want3d();
     const body = K.body, rep = B.reportLines(body), three3 = in3d(), plan = K.plan;
     out.push(h('h2', {}, 'Draw a style line on the body'));
-    out.push(h('p', { class: 'dp-note', id: 'bodySource' }, body.source === 'scan' ? `The body is the scan ${K.scan.name}. It stays on this device.` : body.placeholder ? 'PLACEHOLDER body: round numbers for testing, not anyone\'s. The block has no measurements of its own.' : `The body is drawn from the block's measurements${rep.placeholder.length ? `; ${rep.placeholder.length} it does not have are PLACEHOLDER values` : ''}. ${rep.assumed.length} things about it were not measured and are assumed (listed below).`));
+    out.push(h('p', { class: 'dp-note', id: 'bodySource', 'data-body': stamp(K.key) }, body.source === 'scan' ? `The body is the scan ${picked.scan.name}. It stays on this device.` : body.placeholder ? 'PLACEHOLDER body: round numbers for testing, not anyone\'s. The block has no measurements of its own.' : `The body is drawn from the block's measurements${rep.placeholder.length ? `; ${rep.placeholder.length} it does not have are PLACEHOLDER values` : ''}. ${rep.assumed.length} things about it were not measured and are assumed (listed below).`));
     /* the body, and the pictures beside it */
     const tall = Math.round(Math.max(210, Math.min(480, globalThis.innerHeight * 0.38))), wrap = h('div', { id: 'bodyWrap' }); Object.assign(wrap.style, { display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'flex-start' });
     pad.style.height = `${tall}px`; pad.replaceChildren(three3 ? cv3 : cv2); wrap.append(pad);
@@ -148,12 +146,12 @@ export default {
 
     /* a scan */
     out.push(h('h2', {}, 'A scan of the body'), h('p', { class: 'dp-note' }, 'An OBJ or STL file. It is read on this device and is not stored with the project or sent anywhere.'));
-    out.push(h('div', { class: 'dp-row' }, h('label', { class: 'dp-file' }, K.scan ? 'another scan' : 'choose a scan', h('input', { type: 'file', id: 'bodyScan', accept: '.obj,.stl,model/obj,model/stl', onchange: (e) => { const f = e.target.files[0]; e.target.value = ''; readScan(f); } })), K.scan ? button('back to the measurements', () => { K.scan = null; K.key = ''; K.said = ''; redraw(); }, { id: 'bodyNoScan' }) : null));
-    if (K.scan) {
-      out.push(pick('Units of the scan', [['', 'choose'], ...Object.keys(B.UNITS).map((u) => [u, u])], K.units, (v) => { K.units = v; K.said = ''; redraw(); }, 'bodyUnits'), pick('Which axis points up', [['', 'choose'], ['y', 'y'], ['z', 'z']], K.up, (v) => { K.up = v; K.said = ''; redraw(); }, 'bodyUp'),
-        h('label', { class: 'dp-check' }, h('input', { type: 'checkbox', id: 'bodyTurned', checked: K.turned, onchange: (e) => { K.turned = e.target.checked; redraw(); } }), ' the scan faces away: turn it round'));
+    out.push(h('div', { class: 'dp-row' }, h('label', { class: 'dp-file' }, picked.scan ? 'another scan' : 'choose a scan', h('input', { type: 'file', id: 'bodyScan', accept: '.obj,.stl,model/obj,model/stl', onchange: (e) => { const f = e.target.files[0]; e.target.value = ''; readScan(f); } })), picked.scan ? button('back to the measurements', () => { picked.scan = null; K.key = ''; K.said = ''; redraw(); }, { id: 'bodyNoScan' }) : null));
+    if (picked.scan) {
+      out.push(pick('Units of the scan', [['', 'choose'], ...Object.keys(B.UNITS).map((u) => [u, u])], picked.units, (v) => { picked.units = v; K.said = ''; redraw(); }, 'bodyUnits'), pick('Which axis points up', [['', 'choose'], ['y', 'y'], ['z', 'z']], picked.up, (v) => { picked.up = v; K.said = ''; redraw(); }, 'bodyUp'),
+        h('label', { class: 'dp-check' }, h('input', { type: 'checkbox', id: 'bodyTurned', checked: picked.turned, onchange: (e) => { picked.turned = e.target.checked; redraw(); } }), ' the scan faces away: turn it round'));
       if (body.source === 'scan') { out.push(h('p', { class: 'dp-note' }, 'Heights above the lowest point of the scan, cm. Each starts as a share of the scan\'s height, which is a guess: type the real ones.'));
-        for (const k of ['waist', 'bust', 'underarm', 'shoulder_tip', 'cf_neck', 'cb_neck', 'neck_point']) out.push(field(`${M.label(k)}${K.levels[k] ? '' : ' (guessed)'}`, h('input', { type: 'number', inputmode: 'decimal', step: '0.5', id: `bodyLevel-${k}`, value: Math.round(body.levels[k] * 10) / 10, onchange: (e) => { const v = parseFloat(e.target.value); if (Number.isFinite(v)) K.levels = { ...K.levels, [k]: v }; redraw(); } }))); }
+        for (const k of ['waist', 'bust', 'underarm', 'shoulder_tip', 'cf_neck', 'cb_neck', 'neck_point']) out.push(field(`${M.label(k)}${picked.levels[k] ? '' : ' (guessed)'}`, h('input', { type: 'number', inputmode: 'decimal', step: '0.5', id: `bodyLevel-${k}`, value: Math.round(body.levels[k] * 10) / 10, onchange: (e) => { const v = parseFloat(e.target.value); if (Number.isFinite(v)) picked.levels = { ...picked.levels, [k]: v }; redraw(); } }))); }
     }
 
     /* pictures to look at */

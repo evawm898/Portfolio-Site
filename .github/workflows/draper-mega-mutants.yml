@@ -1,0 +1,40 @@
+# /draper: the negative control of tools/draper/verify-mega.mjs. Every mutant in tools/draper/mutants is a
+# broken copy of one module, and the checks it names have to go red. Node only, a few minutes.
+# A new file on purpose: no existing workflow is edited.
+name: draper-mega-mutants
+
+on:
+  pull_request:
+    paths:
+      - 'draper.html'
+      - 'draper.css'
+      - 'draper.js'
+      - 'draper/**'
+      - 'tools/draper/**'
+      - '.github/workflows/draper-mega-mutants.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'draper.html'
+      - 'draper.css'
+      - 'draper.js'
+      - 'draper/**'
+      - 'tools/draper/**'
+      - '.github/workflows/draper-mega-mutants.yml'
+  workflow_dispatch: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mutants:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Every mutant is caught
+        run: node tools/draper/verify-mega.mjs --negative-control

@@ -7,7 +7,7 @@
 import * as G from './geom.js';
 import * as M from './model.js';
 import { operation } from './ops.js';
-import { facing } from './make.js';
+import { facing, clearOf } from './make.js';
 import { walkSide } from './walk.js';
 
 const fail = (m) => { throw new M.DraperError(m); };
@@ -30,6 +30,7 @@ function settle(p, id) {
   const pc = p.pieces[id], b = G.bounds(M.outlinePoly(pc, 0.1)), others = Object.entries(p.pieces).filter(([k]) => k !== id).map(([, q]) => ({ at: q.place || [0, 0], b: G.bounds(M.outlinePoly(q, 0.1)) }));
   if (!others.length) { pc.place = [0, 0]; return; }
   const bottom = Math.max(...others.map((o) => o.at[1] + o.b.y1)); pc.place = [M.round(-b.x0, 1), M.round(bottom + 6, 1)];
+  clearOf(p, id, [0, 1]);                                            // wide allowances: on down until the cutting lines are clear
 }
 const newId = (p, want, base) => { const id = want || M.freePiece(p, base); if (!/^[\w-]+$/.test(id)) fail('A piece name is letters, digits, _ or -.'); if (p.pieces[id]) fail(`There is already a piece "${id}".`); return id; };
 /* The pieces made by `facing` from this piece: [{ id, piece, seam, edges }], the faced edges in outline order. */

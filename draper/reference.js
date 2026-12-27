@@ -297,11 +297,14 @@ export function draft({ answers = {}, tastes = {}, views = [], body, cards = [],
   /* what was read and what was chosen, in the project's choices: the review shows them, and a later session can see them */
   const choices = [];
   for (const r of R.reads) { const qq = questions(answers, ctx).find((k) => k.id === r.id); choices.push({ id: `read-${r.id}`, question: r.question, choice: r.choice, label: r.label, confidence: r.confidence, low: r.low, why: r.why, options: qq.options.map((o) => ({ id: o.id, label: o.label })), at }); }
-  for (const c of calls) { const o = c.options.find((k) => k.id === tastes[c.id]); choices.push({ id: `taste-${c.id}`, question: c.question, choice: o.id, label: o.label, consequence: o.consequence, options: c.options.map((k) => ({ id: k.id, label: k.label, consequence: k.consequence })), at }); }
+  for (const c of calls) { const o = c.options.find((k) => k.id === tastes[c.id]); choices.push({ id: `taste-${c.id}`, question: c.question, choice: o.id, label: o.label, consequence: o.consequence, options: c.options.map((k) => ({ id: k.id, label: k.label, consequence: k.consequence })), at, step: true }); }
   pr.choices = choices;
+  /* every taste call is also a `note` step at the head of the list, so the history of the design says what was chosen and what it costs */
+  const said = calls.map((c) => { const o = c.options.find((k) => k.id === tastes[c.id]); return P.noteStep(`taste-${c.id}`, o.id, `${c.question} Chosen: ${o.label}. ${o.consequence}`); });
   /* a question the review would ask again is answered where the wizard asked the same thing */
   const same = { 'overlay-layers': a.overlay_build, 'peplum-shape': a.garment === 'peplum' ? (a.waist === 'gathered' ? 'rectangle' : 'shaped') : null, 'woven-ease': woven && tastes.ease ? 'keep' : null };
-  for (const ask of review(d.pat, pr).asks) if (same[ask.code] && ask.options.some((o) => o.id === same[ask.code])) pr.choices = answer(pr, ask, same[ask.code], at);
+  for (const ask of review(d.pat, pr).asks) if (same[ask.code] && ask.options.some((o) => o.id === same[ask.code])) { const o = ask.options.find((k) => k.id === same[ask.code]); pr.choices = P.viaNote(answer(pr, ask, o.id, at), ask.code); said.push(P.noteStep(ask.code, o.id, `${ask.question} Chosen: ${o.label}, as it was read from the pictures. ${o.consequence}`)); }
+  pr.steps = [...said.filter((n) => /^taste-/.test(n.about)), ...d.steps, ...said.filter((n) => !/^taste-/.test(n.about))];
 
   const rev = review(d.pat, pr), stop = rev.errors.filter((e) => e.code === 'no-opening' || e.code === 'stretch-short');
   if (stop.length) fail(`Not drafted: ${stop.map((e) => e.text).join(' ')}`);

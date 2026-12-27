@@ -33,6 +33,25 @@ export const cardFor = (pr, piece) => { const c = (pr.cards || []).find((k) => k
      fittings  [{ id, date, … corrections }]                  what a muslin showed          draper/fit.js
      exported  { at, stamp }                                  the last file saved           draper/store.js */
 
+/* ------------------------------------------------------------ choices and the notes that record them */
+/* A taste choice is written into the list of steps as a `note` step (draper/make.js), so the history says what was chosen, and
+   undo takes it back. `choices` is what stands now, worked out from those notes:
+     an entry made through a note carries step: true and stands only while a note still says so;
+     the last note about a question gives its choice; the choice "-" means it was taken back;
+     an entry no note speaks of (a design read, or one from before notes were written) stays as it is.
+   Returns the new list, or undefined when there is nothing to keep. */
+export const TAKEN_BACK = '-';
+export const noteStep = (about, choice, text) => ({ op: 'note', text: String(text).replace(/\s+/g, ' ').trim(), about, choice });
+export function settleChoices(pr) {
+  const last = new Map(); for (const s of [...(pr.steps || []), ...((pr.draft && pr.draft.steps) || [])]) if (s.op === 'note' && s.about && s.choice !== undefined) last.set(s.about, s);
+  const had = Array.isArray(pr.choices) ? pr.choices : []; if (!had.length && !last.size) return undefined; const out = [];
+  for (const c of had) { const n = last.get(c.id); if (!n) { if (!c.step) out.push(c); } else if (n.choice !== TAKEN_BACK) out.push(c.choice === n.choice && c.step ? c : { ...c, choice: n.choice, step: true }); }
+  for (const [about, n] of last) if (n.choice !== TAKEN_BACK && !out.some((c) => c.id === about)) out.push({ id: about, question: n.text, choice: n.choice, step: true });
+  return out;
+}
+/* The choices with this one marked as made through a note. */
+export const viaNote = (choices, id) => choices.map((c) => (c.id === id ? { ...c, step: true } : c));
+
 /* ------------------------------------------------------------ correcting the block */
 export const beginCorrection = (pr) => { pr.draft = { steps: [] }; };
 export const dropCorrection = (pr) => { delete pr.draft; };

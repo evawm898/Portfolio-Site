@@ -11,7 +11,7 @@ export default async function ({ open, ok, SIZES, REPO, tmp }) {
     await t.steps(text); await p.waitForFunction(() => Object.keys(window.__draper.pattern.pieces).length >= 12, null, { timeout: 8000 });
     await p.click('#tab-review'); await t.frames();
     const say = await p.textContent('#reviewSay'), errs = await codes('reviewErrors');
-    ok(/^! 1 thing to put right/.test(say) && errs.join() === 'match-missing' && !(await codes('reviewWarnings')).includes('ease-for-knit'), `ER1.${name} Demo A in its own cloth: one thing stops printing, and no reduction is asked for`, `${say} ${errs}`);
+    ok(/^1 thing to put right/.test(say) && errs.join() === 'match-missing' && !(await codes('reviewWarnings')).includes('ease-for-knit'), `ER1.${name} Demo A in its own cloth: one thing stops printing, and no reduction is asked for`, `${say} ${errs}`);
     await t.shot(`rules-demo-a-${name}`);
     /* tap the error: its seam's piece is picked on the drawing; apply its step: the error goes */
     await p.click('#reviewErrors .dp-rev-text'); ok((await p.evaluate(() => window.__draper.state.sel.piece)) === 'peplum_front', `ER2.${name} tapping an item picks its piece on the drawing`);

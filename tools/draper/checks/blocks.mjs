@@ -1,6 +1,6 @@
 /* K: blocks drafted from measurements (draper/blocks.js). Expected values are worked out here from the measurements by hand,
    never read from the function under test. Both bodies are invented: A is the PLACEHOLDER body, B is a second, different one. */
-export default async function ({ ok, near, throws, load }) {
+export default async function ({ ok, near, throws, load, SRC }) {
   const [M, W, G, B] = await Promise.all(['model.js', 'walk.js', 'geom.js', 'blocks.js'].map(load));
   const BODIES = {
     A: { height: 170, bust: 88, underbust: 75, waist: 70, hip: 94, back_length: 42, front_length: 44, shoulder: 12.6, neck: 35, armhole_depth: 21, bust_height: 27, bust_span: 18.4, arm_length: 60, upper_arm: 28, wrist: 15.5, head: 56, waist_to_hip: 20 },
@@ -89,6 +89,6 @@ export default async function ({ ok, near, throws, load }) {
   { const ids = B.MEASURES.map((m) => m.id), all = ['height', 'bust', 'underbust', 'waist', 'hip', 'back_length', 'front_length', 'shoulder', 'neck', 'armhole_depth', 'bust_height', 'bust_span', 'arm_length', 'upper_arm', 'wrist', 'head', 'waist_to_hip'];
     ok(all.every((k) => ids.includes(k)) && B.MEASURES.every((m) => m.label && m.how.length > 20 && m.unit === 'cm' && m.range[0] < m.range[1]) && Object.values(BODIES).every((v) => Object.entries(v).every(([k, x]) => { const m = B.MEASURES.find((q) => q.id === k); return x >= m.range[0] && x <= m.range[1]; })), 'K70 every measurement has a label, how to take it, cm and a range that holds both bodies');
     ok(B.needed('skirt', 'knit').join() === 'waist,hip,waist_to_hip' && !B.needed('bodice', 'knit').includes('front_length') && B.needed('set', 'woven').length === 14 && B.MEASURES.filter((m) => m.derive).map((m) => m.id).join() === 'across_front,across_back,skirt_length', 'K71 what each block needs: a knit skirt three, a woven set fourteen; three optional ones are derived', B.needed('set', 'woven').length); }
-  { const src = (await import('node:fs')).readFileSync(new URL('../../../draper/blocks.js', import.meta.url), 'utf8') + (await import('node:fs')).readFileSync(new URL('../../../draper/page-blocks.js', import.meta.url), 'utf8');
+  { const fs = await import('node:fs'), src = fs.readFileSync(`${SRC}/blocks.js`, 'utf8') + fs.readFileSync(`${SRC}/page-blocks.js`, 'utf8');
     ok(!/aldrich|armstrong|bunka|m[uü]ller|burda|winifred|joseph-?armstrong|sloper system/i.test(src), 'K72 no published drafting method is named'); }
 }

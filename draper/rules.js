@@ -133,7 +133,7 @@ export function review(pattern, project = null) {
   /* (a) 1 and 5: every seam pair trues, and a difference is one the seam states */
   for (const s of seams) {
     const w = walks.get(s.id);
-    if (w.mismatch === null) { E('seam-broken', `The seam ${sName(s)} cannot be walked: ${w.problems.join(' ')}`, { seam: s.id }); continue; }
+    if (w.mismatch === null) { E('seam-broken', `The seam ${sName(s)} cannot be checked: ${w.problems.join(' ')}`, { seam: s.id }); continue; }
     if (!w.lengthOk) {
       const d = w.lengthB - w.lengthA, stated = s.ease || s.gather;
       E(stated ? 'seam-length' : 'seam-unstated', stated
@@ -141,7 +141,7 @@ export function review(pattern, project = null) {
         : `The two sides of the seam ${sName(s)} are ${cm(w.lengthA)} and ${cm(w.lengthB)}, ${(Math.abs(d) * 10).toFixed(1)} mm apart, and the seam states no ease or gather. Make them the same length, or say that the difference is meant.`,
       first(s), { amount: w.mismatch, fix: stated ? 'True the seam.' : `True the seam, or state the difference: ease ${cm(d)}.`, steps: [{ op: 'true-seam', seam: s.id }] });
     }
-    for (const n of w.notches) if (!n.ok) E('seam-notch', n.off === null ? `The seam ${sName(s)} pairs match point ${n.a} with ${n.b}, and one of them is not on its side of the seam. Put it back or take the pair out.` : `On the seam ${sName(s)}, match points ${n.a} and ${n.b} are ${(Math.abs(n.off) * 10).toFixed(1)} mm apart when the seam is walked. Move one so that they meet.`, first(s), { amount: n.off });
+    for (const n of w.notches) if (!n.ok) E('seam-notch', n.off === null ? `The seam ${sName(s)} pairs match point ${n.a} with ${n.b}, and one of them is not on its side of the seam. Put it back or take the pair out.` : `On the seam ${sName(s)}, match points ${n.a} and ${n.b} are ${(Math.abs(n.off) * 10).toFixed(1)} mm apart along the seam. Move one so that they meet.`, first(s), { amount: n.off });
   }
 
   /* (a) 1: the corner where the outline crosses the end of a seam.
@@ -371,5 +371,9 @@ export const unanswer = (project, code) => (project && Array.isArray(project.cho
 /* What the print tab asks before it makes a PDF: blocked when there is a hard error, with the lines to show. */
 export function exportBlock(pattern, project = null) {
   const e = blocking(pattern, project);
-  return { blocked: e.length > 0, lines: e.length ? [`Printing is held: ${e.length} thing${e.length === 1 ? '' : 's'} to put right first.`, ...e.map((x) => x.text)] : [] };
+  return { blocked: e.length > 0, count: e.length, reasons: e.map((x) => ({ code: x.code, text: x.text, where: x.where })), lines: e.length ? [`Printing is held: ${e.length} thing${e.length === 1 ? '' : 's'} to put right first.`, ...e.map((x) => x.text)] : [] };
 }
+/* The two fixed words (Eva, Dec 26). A blocking error is never told from a warning by colour: an error carries "Blocks export",
+   a warning carries "Check", and no item carries both or neither. `errorCount` is the toolbar's sentence. */
+export const LABEL = { error: 'Blocks export', warning: 'Check' };
+export const errorCount = (n) => `${n} error${n === 1 ? '' : 's'}`;

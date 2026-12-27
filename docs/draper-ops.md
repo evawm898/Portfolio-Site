@@ -115,6 +115,7 @@ A new piece is laid to the right of the others. Its edges and corners have fixed
 |---|---|---|
 | `ease` | `seam amount` | How much longer side b is meant to be, in cm. |
 | `finish` | `edges method [id]` | Edges that are hemmed, bound, faced or left raw: `edges=front/hem,back/hem method="twin needle"`. They get a step in the sewing order. |
+| `note` | `text [about] [choice]` | Writes a decision, or a remark, into the list of steps. It changes nothing in the pattern. `about` is what was decided and `choice` the answer taken: `note about=taste-ease choice=close text="How much ease. Chosen: close. 6 cm at the bust."`. `choice=-` takes the answer back, and the question is open again. Every taste choice made on the page is written this way, so the history says what was chosen and what it costs, and undo takes it back. |
 | `rename` | `name [piece]` | Names a piece, or the pattern. |
 | `replace` | | A whole pattern was pasted. The page writes this one; it cannot be typed. Nothing of the block comes through it. |
 

@@ -38,7 +38,7 @@ export function projectPanel({ S, h, button, field, pick, page }) {
   add(field('Project', h('input', { type: 'text', value: pr.name, id: 'projectName', oninput: word((v) => { pr.name = v.trim() || 'Untitled'; }) })), area('Notes', pr.notes, (v) => { pr.notes = v; }, 'notes'));
   add(h('p', { class: 'dp-note dp-kept', id: 'kept' }, page.keptLine()), h('div', { class: 'dp-row' }, button('save a project file', page.exportProject, { go: true, id: 'exportProject' }), file('open a project file', 'importProject', '.json,application/json', page.openFiles)));
 
-  add(h('h2', {}, 'What it is after'));
+  add(h('h2', {}, 'References'));
   for (const r of pr.references) {
     let picture = null; if (r.image && S.images.has(r.id)) { if (!pictures.has(r.id)) pictures.set(r.id, URL.createObjectURL(new Blob([S.images.get(r.id)], { type: r.image.type }))); picture = pictures.get(r.id); }
     add(h('div', { class: 'dp-ref', 'data-ref': r.id }, picture && h('img', { src: picture, alt: r.name, width: r.image.w, height: r.image.h }), r.image && !picture && h('p', { class: 'dp-say' }, '! This picture could not be read back.'), field('Reference', h('input', { type: 'text', value: r.name, oninput: word((v) => { r.name = v; }) })), area('What to take from it', r.text, (v) => { r.text = v; }), h('div', { class: 'dp-row' }, button('remove', () => { if (confirm(`Remove "${r.name}"?`)) page.dropReference(r); }))));

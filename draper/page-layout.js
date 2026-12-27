@@ -67,7 +67,7 @@ export default {
         (f.steps || f.set) && h('div', { class: 'dp-row' }, button('apply', () => { if (f.steps) ctx.attempt(() => { for (const st of f.steps) ctx.act(st); return true; }); else { Object.assign((stock[role] ||= {}), f.set); ctx.keep(); ctx.panel(); } }, { id: `apply-${role}-${f.id.replace(/\W+/g, '-')}` }))))));
     }
     if (roles.length > 1) out.unshift(h('p', { class: 'dp-lead', id: 'layoutAll' }, all ? `Every cloth fits. ${(need / 100).toFixed(2)} m in all.` : `${roles.filter((k) => res[k].r && res[k].r.ok && res[k].r.length_cm != null).length} of ${roles.length} cloths fit.`));
-    out.push(h('p', { class: 'dp-note' }, 'Pieces are laid by their cutting lines, grain along the length, 0.5 cm apart and 1 cm in from each selvedge. The layout is a sound one, not the shortest there is: a careful hand layout can save a few cm.'));
+    out.push(h('p', { class: 'dp-note' }, 'Pieces are laid by their cutting lines, grain along the length, 0.5 cm apart and 1 cm in from each selvedge. The layout works but is not the shortest possible: laying the pieces by hand can save a few cm.'));
     return out;
   },
 };

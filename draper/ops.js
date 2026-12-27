@@ -394,6 +394,19 @@ export const trueDart = operation('True dart', (p, a, r) => {
   r.touch(a.piece); return { leg: L };
 });
 
+/* ------------------------------------------------------------ laying a new piece clear of the others
+   boxes: [{ x0, y0, x1, y1 }] that stay; box: the one that moves, where it starts; dir: the way it moves (a unit vector).
+   Returns how far to move it, in tenths of a cm, so that it is at least `gap` from every box across or up and down.
+   A box in the way is passed: the piece goes on until it is clear of that one too. Pure; no pattern is read. */
+export const LAY_GAP = 2;
+export function layApart(boxes, box, dir, gap = LAY_GAP) {
+  const eps = 1e-9, hit = (f, t) => box.x0 + dir[0] * t < f.x1 + gap - eps && box.x1 + dir[0] * t > f.x0 - gap + eps && box.y0 + dir[1] * t < f.y1 + gap - eps && box.y1 + dir[1] * t > f.y0 - gap + eps;
+  const out = (f) => Math.min(dir[0] > eps ? (f.x1 + gap - box.x0) / dir[0] : dir[0] < -eps ? (f.x0 - gap - box.x1) / dir[0] : Infinity, dir[1] > eps ? (f.y1 + gap - box.y0) / dir[1] : dir[1] < -eps ? (f.y0 - gap - box.y1) / dir[1] : Infinity);
+  let t = 0;
+  for (let n = 0; n <= boxes.length; n++) { const f = boxes.find((b) => hit(b, t)); if (!f) break; const far = out(f); if (!Number.isFinite(far)) break; t = Math.ceil(far * 10 - 1e-6) / 10; }
+  return t;
+}
+
 /* ------------------------------------------------------------ split a piece
    { piece, line: [p, q] | from: END, to: END, through?: [[x, y], …], names?: [id, id], seam?, sa? }
    END is a LOCATION or { dart }: the cut then runs from the dart's point and its legs become part of the new seam. */
@@ -443,9 +456,14 @@ export const splitPiece = operation('Split piece', (p, a, r) => {
   const cutB = [b1, ...(dartAt[0] ? [inner1] : []), ...mids, ...(dartAt[1] ? [inner2] : []), b2];
   const PA = build(A, polyA, cutA, `${base} 1`), PB = build(B, polyB, cutB, `${base} 2`);
   if (a.titles) { PA.name = a.titles[0]; PB.name = a.titles[1]; }
+  /* the two are laid apart: the first stays, the second moves square to the cut until its cutting line's box is LAY_GAP clear of the
+     first and of every other piece on the table. Only `place` changes: no outline, seam or grain. */
   const place = piece.place || [0, 0]; let n = G.unit(G.perp(G.sub(linePts[linePts.length - 1], linePts[0])));
   if (G.dot(n, G.sub(G.polyCentroid(polyB), linePts[0])) < 0) n = G.mul(n, -1);
-  PA.place = place; PB.place = G.add(place, G.mul(n, 3));
+  PA.place = place;
+  const boxAt = (pc, at) => { const b = G.bounds(cutLine(pc, 0.05)); return { x0: b.x0 + at[0], y0: b.y0 + at[1], x1: b.x1 + at[0], y1: b.y1 + at[1] }; };
+  const t = layApart([boxAt(PA, place), ...Object.entries(p.pieces).filter(([k]) => k !== pid).map(([, q]) => boxAt(q, q.place || [0, 0]))], boxAt(PB, place), n);
+  PB.place = [M.round(place[0] + n[0] * t, 3), M.round(place[1] + n[1] * t, 3)];
   // the seams that ran along the old piece
   const inA = new Set(A.map((e) => e.id)), inB = new Set(B.map((e) => e.id));
   M.eachRunList(p, (runs) => runs.flatMap((q) => {

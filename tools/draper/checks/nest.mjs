@@ -31,7 +31,9 @@ export default async function ({ ok, near, throws, load, fixture }) {
   { const p = rects('rect piece=r width=30 height=50 cut=4 sa=0'), st = { width_cm: 140, length_cm: 100, folded: 'open', selvedge_cm: 1, gap_cm: 0.5 }, r = N.nestRole(p, 'main', st);
     ok(r.ok && near(r.used_cm, 50, 1e-6) && r.placed.length === 4 && !sound(p, r, st).length, 'L1 four 30 x 50 pieces in 140 wide, open: side by side, 50 cm of length', `${r.used_cm} ${sound(p, r, st)}`);
     const f = N.nestRole(p, 'main', { ...st, folded: 'lengthwise' }); ok(f.ok && near(f.used_cm, 50, 1e-6) && f.placed.length === 2 && f.placed.every((k) => k.layers === 2) && f.layout === 'folded' && f.fold_x === 70, 'L2 folded lengthwise: two shapes through two layers, side by side in the 70 cm, 50 cm of length', `${f.used_cm}`);
-    const n = N.nestRole(p, 'main', { ...st, width_cm: 100 }); ok(n.used_cm >= 100.5 && n.used_cm <= 101 && !n.ok && near(n.overflow.over_cm, n.used_cm - 100, 1e-6) && n.overflow.pieces.join() === 'r', 'L3 in 100 wide only three go side by side: the fourth starts a second row after the gap: 100.5 cm by hand, and the nest is within one cell of it', `${n.used_cm}`);
+    /* with the gap at 2 cm the second row starts 2 cm below the first: 102 cm by hand. (At 0.5 cm the raster's own cell would give the same answer with no gap kept at all.) */
+    const n2 = N.nestRole(p, 'main', { ...st, width_cm: 100, gap_cm: 2 });
+    const n = N.nestRole(p, 'main', { ...st, width_cm: 100 }); ok(n2.used_cm >= 102 && n2.used_cm <= 102.5 && n.used_cm >= 100.5 && n.used_cm <= 101 && !n.ok && near(n.overflow.over_cm, n.used_cm - 100, 1e-6) && n.overflow.pieces.join() === 'r', 'L3 in 100 wide only three go side by side: the fourth starts a second row after the gap: 100.5 cm by hand, and the nest is within one cell of it', `${n.used_cm}`);
     ok(near(r.efficiency, (4 * 30 * 50) / (140 * 50), 1e-3), 'L4 efficiency is the area cut over the area of cloth used'); }
   { const p = rects('rect piece=a width=60 height=20 cut=1 sa=0\nrect piece=b width=20 height=60 cut=1 sa=0'), st = { width_cm: 82, length_cm: 100, folded: 'open' };
     const r = N.nestRole(p, 'main', st), c = N.nestRole(p, 'main', { ...st, crosswise_ok: true });
@@ -45,8 +47,8 @@ export default async function ({ ok, near, throws, load, fixture }) {
     ok(near(on(a), 70, 1e-3) && near(on(b), 70, 1e-3), 'L9 and it is the centre front itself that lies there');
     const so = { ...st, folded: 'open' }, o = N.nestRole(p, 'main', so), backs = o.placed.filter((k) => k.piece === 'back'), whole = o.placed.find((k) => k.piece === 'front');
     ok(o.ok && backs.length === 2 && backs.filter((k) => k.flip).length === 1 && !sound(p, o, so).length, 'L10 open: a mirrored pair is one face up and one turned over', sound(p, o, so).join('; '));
-    const A = Math.abs(G.polyArea(backs[0].outline)), B = Math.abs(G.polyArea(backs[1].outline)), flipSign = G.polyArea(backs[0].outline) * G.polyArea(backs[1].outline);
-    ok(near(A, B, 0.05) && flipSign < 0, 'L11 the two are mirror images: one area, opposite ways round');
+    const two = backs.length === 2, A = two ? Math.abs(G.polyArea(backs[0].outline)) : NaN, B = two ? Math.abs(G.polyArea(backs[1].outline)) : NaN, flipSign = two ? G.polyArea(backs[0].outline) * G.polyArea(backs[1].outline) : NaN;
+    ok(two && near(A, B, 0.05) && flipSign < 0, 'L11 the two are mirror images: one area, opposite ways round');
     const half = Math.abs(G.polyArea(O.cutLine(p.pieces.front, 0.02))), u = N.unfolded(p.pieces.front), bx = G.bounds(u), cf = a[0];
     ok(whole.whole && near(Math.abs(G.polyArea(u)), 2 * half, 0.2) && near(bx.x0 + bx.x1, 2 * cf, 1e-6) && !G.selfCrossings(u).length, 'L12 a piece on the fold is opened out for open cloth: twice the area, the same either side of its fold line');
     const sn = { ...st, folded: 'auto', nap: true }, nn = N.nestRole(p, 'main', sn);
@@ -66,7 +68,11 @@ export default async function ({ ok, near, throws, load, fixture }) {
     ok(!o.ok && o.overflow.too_wide.join() === 'peplum_front' && /^! Too narrow/.test(N.say(o)), 'L25 Demo A in 60 cm wide does not go on: the peplum front is named', N.say(o));
     const cw = by.crosswise, again = cw && N.nestRole(p, 'main', { ...st, ...cw.set });
     ok(cw && cw.fits && again.ok && !sound(p, again, st, true).length && /hangs differently/.test(cw.text), `L26 a fix that works: cut across the cloth; laid again it fits (${again && again.used_cm} cm)`, JSON.stringify(s.map((k) => [k.id, k.fits])));
-    ok(by['seam:peplum_front'] && by['seam:peplum_front'].fits && !s.some((k) => /sleeve/.test(k.id)) && s.every((k, i) => i === 0 || s[i - 1].fits || !k.fits), 'L27 and a centre seam in the peplum front; no seam is offered in a sleeve; the fixes that fit come first');
+    /* the sleeve is cut from another cloth, so the main cloth's fixes cannot show a sleeve seam at all: that cloth is asked too, 45 cm wide, where the sleeve is the piece that does not go on.
+       And the order is asked on the short cloth (90 x 80) as well, where the one fix that fits, buying more, is worked out last */
+    const narrow = { width_cm: 45, length_cm: 300 }, oSl = N.nestRole(p, 'other', narrow), sSl = N.suggest(p, narrow, oSl), short = { width_cm: 90, length_cm: 80 }, sSh = N.suggest(p, short, N.nestRole(p, 'main', short));
+    ok(by['seam:peplum_front'] && by['seam:peplum_front'].fits && !s.some((k) => /sleeve/.test(k.id)) && oSl.overflow && oSl.overflow.too_wide.join() === 'sleeve' && !sSl.some((k) => /^seam:/.test(k.id)) && s.every((k, i) => i === 0 || s[i - 1].fits || !k.fits)
+      && sSh.length >= 2 && sSh[0].id === 'buy' && sSh.some((k) => !k.fits) && sSh.every((k, i) => i === 0 || sSh[i - 1].fits || !k.fits), 'L27 and a centre seam in the peplum front; no seam is offered in a sleeve; the fixes that fit come first');
     /* too short: 90 wide, 80 long */
     const st2 = { width_cm: 90, length_cm: 80 }, o2 = N.nestRole(p, 'main', st2), s2 = N.suggest(p, st2, o2), buy = s2.find((k) => k.id === 'buy'), g = s2.find((k) => k.id === 'gather');
     ok(!o2.ok && near(o2.overflow.over_cm, o2.used_cm - 80, 1e-6) && buy && buy.fits && N.nestRole(p, 'main', { ...st2, length_cm: 80 + buy.buy_cm }).ok && buy.buy_cm - o2.overflow.over_cm < 10, `L28 too short by ${o2.overflow.over_cm} cm: buying ${buy && buy.buy_cm} cm more fits, laid again`);

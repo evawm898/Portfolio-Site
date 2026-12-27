@@ -1,7 +1,7 @@
 /* draper/drape.js — a pattern as a garment for the cloth engine (draper/sim): its pieces meshed along their grain, sewn, and put
    round a body without crossing each other. Pure: no DOM. A pattern is centimetres with y down; the engine is metres with y up.
 
-   APPROXIMATE, all of it. The demo body is turned shapes on PLACEHOLDER measurements, not anyone's body. A seam has no thickness
+   APPROXIMATE, all of it. The body is the one the block is laid on (garmentBody), PLACEHOLDER until measured. A seam has no thickness
    and no stiffness of its own, seam allowances, facings, linings, interfacing and overlays are left out, and the heat map is the
    stretch of a mesh 1 to 2 cm coarse. What it shows is where a pattern pulls and roughly how it hangs.
 
@@ -22,6 +22,9 @@ import { meshPiece, delaunay, insidePolygon, polygonArea } from './sim/mesh.js';
 import { garmentScene, Draping } from './sim/scenes.js';
 import { strainOf } from './sim/cpu.js';
 import { latheMesh } from './sim/collider.js';
+import { PLACEHOLDER as PLACEHOLDER_FILE } from './body.js';
+
+const PLACEHOLDER_VALUES = PLACEHOLDER_FILE.values;
 
 const CM = 0.01, { PI, sin, cos, max, min, abs, round, hypot, atan2 } = Math;
 export const DRAPE = { h: 0.02, off: 0.012, lift: 0.015, flare: 0.55, trial: 10, slowest: 50, longest: 12 };      // h: mesh edge, m; off: how far a panel starts from the body, m; lift: the same above the shoulders; flare: radians a gathered piece stands out; trial: steps timed before choosing; slowest: ms a step may take and still be shown live; longest: seconds of cloth time before giving up on rest
@@ -42,31 +45,61 @@ export function pickMaterial(key, h, results, guess) {
 
 /* ------------------------------------------------------------ the demo body */
 const ellipsePerimeter = (a, b) => PI * (3 * (a + b) - Math.sqrt((3 * a + b) * (a + 3 * b)));
-/* The demo body of tools/draper/demos/measurements.json. PLACEHOLDER: round numbers, not anyone's body. */
-export const PLACEHOLDER_BODY = { height: 170, bust: 88, underbust: 75, waist: 70, hip: 94, back_length: 42, front_length: 44, shoulder: 12.6, neck: 35, armhole_depth: 21, bust_height: 27, bust_span: 18.4, arm_length: 60, upper_arm: 28, wrist: 15.5, head: 56, waist_to_hip: 20 };
-export const BODY_NEEDS = ['height', 'bust', 'waist', 'hip', 'back_length', 'shoulder', 'neck', 'armhole_depth', 'upper_arm', 'arm_length'];
-/* A torso of ellipses and two arms held out, from a set of measurements in cm. Turned shapes, nothing more: PLACEHOLDER numbers
-   give a placeholder body. `inset` makes it that much thinner all round: the body as it is drawn, so that cloth lying on it in
-   straight pieces does not let it show through. Returns { parts: closed meshes, marks: what a garment is placed by, source }. */
-export function demoBody(v, { arm = 40, inset = 0 } = {}) {
-  const need = BODY_NEEDS.filter((k) => !(v && v[k] > 0)); if (need.length) fail(`The body needs these measurements: ${need.join(', ')}.`);
-  const top = 0.82 * v.height * CM, neck = (v.neck * CM) / (2 * PI), fall = 20 * (PI / 180), drop = v.shoulder * CM * sin(fall), wide = neck + v.shoulder * CM * cos(fall);
-  const girth = (cm, q) => { const a = (cm * CM) / ellipsePerimeter(1, q); return [a, q * a]; }, waist = top - v.back_length * CM, hip = waist - (v.waist_to_hip || 20) * CM, chest = top - v.armhole_depth * CM, bust = top - (v.bust_height || 27) * CM;
-  const rings = [[top + 0.06, neck, neck], [top, neck, neck], [top - 0.4 * drop, neck + 0.45 * (wide - neck), 1.15 * neck], [top - drop, wide, 0.075], [top - drop - 0.05, wide - 0.012, 0.095], [chest, ...girth(0.97 * v.bust, 0.7)], [bust, ...girth(v.bust, 0.72)],
-    [(bust + waist) / 2, ...girth(v.underbust || (v.bust + v.waist) / 2, 0.73)], [waist, ...girth(v.waist, 0.76)], [(waist + hip) / 2, ...girth((v.waist + v.hip) / 2, 0.74)], [hip, ...girth(v.hip, 0.72)], [hip - 0.25, ...girth(0.96 * v.hip, 0.72)]];
-  const N = 64, positions = [], indices = [];
-  for (const [y, a, b] of rings) for (let s = 0; s < N; s++) { const t = (2 * PI * s) / N; positions.push((a - inset) * sin(t), y, (b - inset) * cos(t)); }
-  for (let q = 0; q < rings.length - 1; q++) for (let s = 0; s < N; s++) { const n = (s + 1) % N, a = q * N + s, b = q * N + n, c = a + N, d = b + N; indices.push(a, b, d, a, d, c); }
-  const caps = [0, rings.length - 1].map((q) => { positions.push(0, rings[q][0], 0); return positions.length / 3 - 1; }); for (let s = 0; s < N; s++) { const n = (s + 1) % N, e = (rings.length - 1) * N; indices.push(caps[0], n, s, caps[1], e + s, e + n); }
-  const dims = (y) => { let q = 0; while (q < rings.length - 2 && rings[q + 1][0] > y) q++; const [y0, a0, b0] = rings[q], [y1, a1, b1] = rings[q + 1], f = min(1, max(0, (y0 - y) / (y0 - y1))); return [a0 + f * (a1 - a0), b0 + f * (b1 - b0)]; };
-  const beta = arm * (PI / 180), r = (v.upper_arm * CM) / (2 * PI), long = v.arm_length * CM, joint = [wide - 0.03, top - drop - 0.035], wrist = ((v.wrist || 16) * CM) / (2 * PI);
-  const limb = latheMesh([[-0.03, 0.8 * r - inset], [0.02, r - inset], [0.45 * long, 0.85 * r - inset], [long, wrist - inset]], { segments: 32, axis: 1 }), arms = [1, -1].map((e) => ({ indices: limb.indices, positions: Array.from(limb.positions, (_, i) => { const k = i - (i % 3), x = limb.positions[k], y = limb.positions[k + 1], z = limb.positions[k + 2]; return i % 3 === 0 ? e * (joint[0] + x * cos(beta) + y * sin(beta)) : i % 3 === 1 ? joint[1] + x * sin(beta) - y * cos(beta) : z; }) }));
-  return { parts: [{ positions, indices }, ...arms], source: 'PLACEHOLDER: turned shapes on the measurements given. Not anyone\'s body.',
-    marks: { top, neck, chest, dims, floor: hip - 0.25, arm: { joint, beta, radius: (t) => (t < 0.45 * long ? r + (0.85 * r - r) * max(0, t / (0.45 * long)) : 0.85 * r + (wrist - 0.85 * r) * min(1, (t - 0.45 * long) / (0.55 * long))), armpit: (joint[1] - chest - (r + 0.012) * sin(beta)) / cos(beta) } } };
+/* The demo measurements of tools/draper/demos/measurements.json. PLACEHOLDER: round numbers, not anyone's body. */
+export const PLACEHOLDER_BODY = PLACEHOLDER_VALUES;
+/* what the arms are made from; a value that is missing is taken from the PLACEHOLDER and said */
+export const ARM_NEEDS = ['upper_arm', 'arm_length', 'wrist'];
+/* Two arms held out at `arm` degrees from straight down: turned shapes from the upper arm, the arm length and the wrist. */
+function armsOf(joint, beta, r, long, wrist, inset) {
+  const limb = latheMesh([[-0.03, 0.8 * r - inset], [0.02, r - inset], [0.45 * long, 0.85 * r - inset], [long, wrist - inset]], { segments: 32, axis: 1 });
+  return [1, -1].map((e) => ({ indices: limb.indices, positions: Array.from(limb.positions, (_, i) => { const k = i - (i % 3), x = limb.positions[k], y = limb.positions[k + 1], z = limb.positions[k + 2]; return i % 3 === 0 ? e * (joint[0] + x * cos(beta) + y * sin(beta)) : i % 3 === 1 ? joint[1] + x * sin(beta) - y * cos(beta) : z; }) }));
 }
-/* A body from somewhere else: closed meshes in metres, y up, facing +z, and the marks a garment is placed by (see demoBody). */
+/* THE BODY A GARMENT HANGS ON IS THE BODY IN HAND: the one the block is laid on and the style lines are drawn on
+   (draper/body.js, by way of draper/body-now.js). This turns that body into what the engine needs and adds nothing of its own
+   to the trunk: the same levels, the same half widths, the same front and back depths, in metres with y up.
+     body     fromMeasurements() or fromScan()
+     values   the measurements, for the arms and the height (cm). A body has no arms of its own: they are AUTHORED here, turned
+              shapes held out at `arm` degrees, from upper_arm, arm_length and wrist. A missing one is the PLACEHOLDER's, and said.
+     inset    makes the drawn body that much thinner (m), so cloth lying on it in flat pieces does not let it show through.
+   A scan is used as it is. It has no arm marks, so sleeves are left out on it, and said.
+   Returns { parts, marks, source, inputs: [{ id, value, kind, note }], sameAs: the body it was made from }.
+   marks.dims(y) is [half width, half depth] with the DEEPER of front and back as the depth: the ellipse a panel starts on lies
+   outside the body on both sides, and the cloth then falls onto the body's own shape. marks.depths(y) gives both. */
+export function garmentBody(body, { values = {}, arm = 40, inset = 0 } = {}) {
+  if (!body || !body.levels || !body.mesh) fail('There is no body to drape on.');
+  const L = body.levels, inputs = [], say = (id, value, kind, note = '') => inputs.push({ id, value, kind, note });
+  const tall = Number(values.height) > 0 ? Number(values.height) : PLACEHOLDER_VALUES.height; if (!(Number(values.height) > 0)) say('height', tall, 'placeholder', 'not measured: it only sets how high the body stands');
+  const y0 = 0.82 * tall * CM - L.neck_point * CM, Y = (h) => y0 + h * CM, H = (y) => (y - y0) / CM;
+  let parts, depths;
+  if (typeof body.at === 'function') {
+    depths = (y) => { const s = body.at(H(y)); return { a: s.a * CM, front: s.bf * CM, back: s.bb * CM }; };
+    const hs = [...new Set([...Object.values(L), ...Array.from({ length: Math.floor(L.top - L.bottom) + 1 }, (_, i) => L.bottom + i)].map((h) => round(h * 1000) / 1000))].sort((p, q) => p - q), N = 64, positions = [], indices = [];
+    for (const h of hs) { const s = body.at(h); for (let j = 0; j < N; j++) { const t = (j / N) * 2 * PI, c = cos(t); positions.push(max(0.002, s.a * CM - inset) * sin(t), Y(h), max(0.002, (c >= 0 ? s.bf : s.bb) * CM - inset) * c); } }
+    for (let i = 0; i + 1 < hs.length; i++) for (let j = 0; j < N; j++) { const p = i * N + j, q = i * N + ((j + 1) % N); indices.push(p, q, p + N, q, q + N, p + N); }
+    const cap = (i, h, up) => { const c = positions.length / 3; positions.push(0, Y(h), 0); for (let j = 0; j < N; j++) { const p = i * N + j, q = i * N + ((j + 1) % N); if (up) indices.push(c, p, q); else indices.push(c, q, p); } };
+    cap(0, L.bottom, false); cap(hs.length - 1, L.top, true); parts = [{ positions, indices }];
+  } else {
+    const P = body.mesh.positions, positions = new Array(P.length); for (let i = 0; i < P.length; i += 3) { positions[i] = P[i] * CM; positions[i + 1] = Y(P[i + 1]); positions[i + 2] = P[i + 2] * CM; }
+    parts = [{ positions, indices: Array.from(body.mesh.index) }]; const memo = new Map();
+    depths = (y) => { const h = min(L.top - 0.5, max(L.bottom + 0.5, H(y))), key = round(h * 4); let d = memo.get(key); if (d) return d; let a = 0, front = 0, back = 0;
+      for (const [side, hand] of [['front', 1], ['front', -1], ['back', 1], ['back', -1]]) { const q = body.quarter(key / 4, side, hand); if (!q) continue; for (const [x, z] of q.pts) { a = max(a, abs(x)); if (side === 'front') front = max(front, z); else back = max(back, -z); } }
+      const n = (body.neckHalf || 6); d = { a: (a || n) * CM, front: (front > 0 ? front : n) * CM, back: (back > 0 ? back : n) * CM }; memo.set(key, d); return d; };
+  }
+  const dims = (y) => { const d = depths(y); return [d.a, max(d.front, d.back)]; }, top = Y(L.neck_point), chest = Y(L.underarm), floor = Y(L.bottom), marks = { top, neck: (body.neckHalf || 6) * CM, chest, dims, depths, floor, arm: null, height: Y, level: H };
+  let source;
+  if (typeof body.at === 'function') {
+    const v = {}; for (const k of ARM_NEEDS) { const x = Number(values[k]); if (x > 0) { v[k] = x; say(k, x, body.placeholder ? 'placeholder' : 'measured', body.placeholder ? 'PLACEHOLDER value' : ''); } else { v[k] = PLACEHOLDER_VALUES[k]; say(k, v[k], 'placeholder', 'not measured: the PLACEHOLDER value stands in'); } }
+    const beta = arm * (PI / 180), r = (v.upper_arm * CM) / (2 * PI), long = v.arm_length * CM, wrist = (v.wrist * CM) / (2 * PI), tip = body.at(L.shoulder_tip), joint = [tip.a * CM - 0.03, Y(L.shoulder_tip) - 0.035];
+    say('arms', `${arm}°`, 'assumed', 'the body has no arms of its own: two turned shapes are added, held out from the shoulder tips');
+    parts.push(...armsOf(joint, beta, r, long, wrist, inset));
+    marks.arm = { joint, beta, radius: (t) => (t < 0.45 * long ? r + (0.85 * r - r) * max(0, t / (0.45 * long)) : 0.85 * r + (wrist - 0.85 * r) * min(1, (t - 0.45 * long) / (0.55 * long))), armpit: (joint[1] - chest - (r + 0.012) * sin(beta)) / cos(beta) };
+    source = body.placeholder ? 'PLACEHOLDER: the body the block is laid on, from round numbers. Not anyone\'s body. Its arms are added.' : 'The body the block is laid on and the style lines are drawn on, from the measurements. Its arms are added.';
+  } else { say('arms', 'none', 'assumed', 'a scan has no arm marks: sleeves are left out'); source = 'The scan the style lines are drawn on, as it is. Sleeves are left out: a scan has no arm marks.'; }
+  return { parts, marks, source, inputs, sameAs: body };
+}
+/* A body from somewhere else: closed meshes in metres, y up, facing +z, and the marks a garment is placed by (see garmentBody). */
 export function bodyFrom({ parts, positions, indices, marks, source = '' }) {
-  const m = marks || {}, miss = ['top', 'neck', 'chest', 'dims', 'arm'].filter((k) => m[k] == null); if (miss.length) fail(`The body mesh came without these marks: ${miss.join(', ')}.`);
+  const m = marks || {}, miss = ['top', 'neck', 'chest', 'dims'].filter((k) => m[k] == null); if (miss.length) fail(`The body mesh came without these marks: ${miss.join(', ')}.`);
   return { parts: parts || [{ positions, indices }], marks: m, source };
 }
 
@@ -194,18 +227,26 @@ function places(pat, ids, sewn, cut, body, opt) {
   if (torso.length && !['front', 'back'].every((k) => torso.some((id) => kinds[id] === k))) notes.push('Only one side of the body is here, so it is laid on half the way round.');
   /* the ellipse a row lies on: the body's own at that height and `off` out from it, or as far round as the row is, whichever is more */
   const fit = (y, half) => { const [a, b] = B.dims(y).map((v) => v + opt.off), k = max(1, (2 * half) / (ellipsePerimeter(a, b) / 2)); return [k * a, k * b]; }, turnAt = B.top - 0.05, rho = B.dims(turnAt)[1] + opt.off;
+  /* Above the armpit the body's side is where the arm joins it, so a point laid on the side line would start inside the arm.
+     Such a point is moved straight forward (a front) or straight back (a back) to the arm's surface and `off` beyond it. */
+  const clearOfArm = (X, Y, Z, back) => {
+    const A = B.arm; if (!A) return [X, Y, Z]; const ux = sin(A.beta), uy = -cos(A.beta), rx = abs(X) - A.joint[0], ry = Y - A.joint[1], t = rx * ux + ry * uy; if (t < -0.03 - opt.off) return [X, Y, Z];
+    const px = rx - t * ux, py = ry - t * uy, R = A.radius(max(0, t)) + opt.off, in2 = px * px + py * py; return in2 + Z * Z >= R * R ? [X, Y, Z] : [X, Y, (back ? -1 : 1) * Math.sqrt(R * R - in2)];
+  };
   for (const id of torso) {
     const { xc, way, top, across } = T[id], back = kinds[id] === 'back';
     place[id] = (x, y, e) => {
       const px = (x - xc) * way, out = max(0, px - top.px), d0 = (y - (top.y + top.slope * out)) * CM, d = max(0, d0), yt = B.top + opt.lift - top.slope * out * CM + max(0, -d0), w = max(1, across(y)), past = max(0, px - w) * CM, f = (0.5 * min(px, w)) / w;
       const angle = (Y) => { const [a, b] = fit(min(Y, turnAt), w * CM), t = ellipseAngle(a, b, f); return [a, b, back ? PI - t : t]; }, first = angle(yt - d)[2];
       const turn = max(0.005, rho * abs(cos(first))), phi = d / turn, Y = phi < PI / 2 ? yt - turn * (1 - cos(phi)) : yt - turn - (d - (turn * PI) / 2), g = phi < PI / 2 ? sin(phi) : 1, [a, b, t] = angle(Y);
-      return [e * (a * sin(t) + past), Y, b * g * cos(t) + (past ? (back ? -1 : 1) * opt.off : 0)];
+      return clearOfArm(e * (a * sin(t) + past), Y, b * g * cos(t) + (past ? (back ? -1 : 1) * opt.off : 0), back);
     };
     frame[id] = { kind: 'torso' };
   }
   /* sleeves: a tube round the arm, the cap on top, the underarm seam underneath */
+  const armless = new Set();
   for (const id of ids.filter((q) => kinds[q] === 'sleeve')) {
+    if (!B.arm) { notes.push(`${M.pieceName(pat, id)} is left out: this body has no arm to put a sleeve on.`); armless.add(id); continue; }
     const cap = seamsOf(id).find((s) => [...s.a, ...s.b].some((r) => torso.includes(r.piece))); if (!cap) { notes.push(`${M.pieceName(pat, id)} is not sewn to the body, so it has no place.`); continue; }
     const pc = pat.pieces[id], mine = cap.a.some((r) => r.piece === id) ? cap.a : cap.b, theirs = mine === cap.a ? cap.b : cap.a, st = mine.map((r) => M.runSteps(pat, r)), ends = [pc.points[M.runStart(st[0])], pc.points[M.runEnd(st[st.length - 1])]];
     const first = theirs[0].piece, frontFirst = kinds[first] === 'front', sign = (ends[0][0] > ends[1][0]) === frontFirst ? 1 : -1, yb = (ends[0][1] + ends[1][1]) / 2, xc = (ends[0][0] + ends[1][0]) / 2, wb = abs(ends[0][0] - ends[1][0]), A = B.arm, P = poly(id), bottom = max(...P.map((p) => p[1]));
@@ -227,7 +268,7 @@ function places(pat, ids, sewn, cut, body, opt) {
   for (let again = true; again;) {
     again = false;
     for (const id of ids) {
-      if (place[id]) continue; const s = seamsOf(id).find((q) => [...q.a, ...q.b].some((r) => r.piece !== id && place[r.piece])); if (!s) continue;
+      if (place[id] || armless.has(id)) continue; const s = seamsOf(id).find((q) => [...q.a, ...q.b].some((r) => r.piece !== id && place[r.piece])); if (!s) continue;
       const mineA = s.a.some((r) => r.piece === id), mine = mineA ? s.a : s.b, theirs = mineA ? s.b : s.a; if (!theirs.every((r) => place[r.piece]) || !mine.every((r) => r.piece === id)) continue;
       const W = walkSide(pat, mine), line = W.steps.flatMap((q) => { const f = G.chainFlatten(M.edgeChain(pat.pieces[id], q.edge), 0.05); return q.fwd ? f : f.reverse(); }), at = [0]; for (let i = 1; i < line.length; i++) at.push(at[i - 1] + G.dist(line[i - 1], line[i]));
       const g = s.gather > 1.05 && !mineA ? opt.flare : 0, parent = theirs[0].piece, key = { id, seam: s.id, parent, mineA };
@@ -240,12 +281,12 @@ function places(pat, ids, sewn, cut, body, opt) {
       frame[id] = frame[parent]; order.push(id); hang.push(key); again = true;
     }
   }
-  for (const id of ids) if (!place[id]) notes.push(`${M.pieceName(pat, id)} has no place on the body: it is not a front, a back or a sleeve, and is not sewn to one.`);
+  for (const id of ids) if (!place[id] && !armless.has(id)) notes.push(`${M.pieceName(pat, id)} has no place on the body: it is not a front, a back or a sleeve, and is not sewn to one.`);
   return { place, order, hang, notes };
 }
 
 /* ------------------------------------------------------------ the garment */
-/* pattern: a draper pattern. material(id, piece) → an engine material. body: demoBody() or bodyFrom().
+/* pattern: a draper pattern. material(id, piece) → an engine material. body: garmentBody() or bodyFrom().
    Returns { scene: { pieces, seams, body } for garmentScene (plain data), report }. */
 export function drapeScene(pat, { h = DRAPE.h, material, body, off = DRAPE.off, lift = DRAPE.lift, flare = DRAPE.flare } = {}) {
   const { take, left } = chosen(pat); if (!take.length) fail('There is no piece to drape.');

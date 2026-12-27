@@ -52,6 +52,7 @@ export const OPS = {
   drill: { run: K.drill, args: { piece: req('id'), at: req('xy'), name: may('id') } },
   ease: { run: K.easeSeam, args: { seam: req('id'), amount: req('num') } },
   finish: { run: K.finishEdges, args: { edges: req('sides'), method: req('id'), id: may('id') } },
+  note: { run: K.note, args: { text: req('id'), about: may('id'), choice: may('id') } },
   blank: { run: K.setBlank, args: { piece: req('id'), as: req('face|folded') } },
   lining: { run: D.lining, args: { piece: req('id'), as: may('id'), ease: may('num'), shorter: may('num') } },
   interfacing: { run: D.interfacing, args: { piece: req('id'), edges: may('ids'), width: may('num'), as: may('id') } },
