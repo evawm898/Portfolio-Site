@@ -650,7 +650,9 @@
   // strokes that jump
   K.run2D = async ({ player, ids, ts, hop = 6, deep = 3 }) => {
     const mod = await import('/knitting-machines-3d.js'), p = window.__km[player]; p.userPaused = true; p.pause(); const rec = [];
-    const at = t => { p.seek(t); const y = K.yarn2D({ ids }), o = { t, y }; return o; };
+    // (by: which carrier's yarn a loop map is drawing, where there are several. When another carrier takes over, the yarn drawn is another yarn:
+    // it has not jumped. The loops are still followed one by one)
+    const at = t => { p.seek(t); const y = K.yarn2D({ ids }), o = { t, y, by: Object.fromEntries(ids.map(i => [i, document.querySelector(`svg[data-kmp="${i}"] .km-map__carrier`)?.dataset.by || ''])) }; return o; };
     // how far a drawing's yarn moved, in its own units: furthest point of either frame from the other
     // (A, B: lists of strokes; a stroke that is in both, unchanged, has not moved. The nearest point is looked for in a grid of CELL units first:
     // only where there is none that near are all of them gone through)
@@ -674,7 +676,7 @@
     // appears on the yarn, an old one fades as it leaves its needle; what is all but faded is gone)
     const mid = P => P.reduce((a, q) => [a[0] + q[0] / P.length, a[1] + q[1] / P.length], [0, 0]);
     const hops = (a, b) => { const o = {}; for (const i of ids) {
-      const all = [a.y[i] || [], b.y[i] || []], was = new Map(all[0].filter(l => l.loop).map(l => [l.loop, l])), now = new Set(all[1].map(l => l.loop)), odd = new Set(all[0].filter(l => l.faint || l.loop && !now.has(l.loop)).concat(all[1].filter(l => l.faint || l.loop && !was.has(l.loop))).map(l => l.P)); let w = far(all[0].map(l => l.P), all[1].map(l => l.P), odd, all.flat().map(l => [l.x0, l.x1]).find(q => q[0] > -1e9), all.map(q => q.map(l => l.disc).filter(Boolean))), who = 'yarn';
+      const all = [a.y[i] || [], b.y[i] || []], was = new Map(all[0].filter(l => l.loop).map(l => [l.loop, l])), now = new Set(all[1].map(l => l.loop)), odd = new Set(all[0].filter(l => l.faint || l.loop && !now.has(l.loop)).concat(all[1].filter(l => l.faint || l.loop && !was.has(l.loop))).map(l => l.P)); let w = a.by[i] !== b.by[i] ? 0 : far(all[0].map(l => l.P), all[1].map(l => l.P), odd, all.flat().map(l => [l.x0, l.x1]).find(q => q[0] > -1e9), all.map(q => q.map(l => l.disc).filter(Boolean))), who = 'yarn';
       for (const l of all[1]) if (l.loop && was.has(l.loop) && l.P.length && was.get(l.loop).P.length) { const p = mid(l.P), q = mid(was.get(l.loop).P), d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d > w) { w = d; who = 'loop ' + l.loop; } } if (w > hop) o[i] = { v: w, who };
     } return o; };
     const keep = (f, h) => rec.push({ t: f.t, bend: Object.fromEntries(ids.map(i => [i, (f.y[i] || []).filter(l => l.bend < 1).map(l => ({ n: l.n, tag: l.tag, v: l.bend, at: l.at }))])), turn: Object.fromEntries(ids.map(i => [i, (f.y[i] || []).filter(l => l.turn && l.turn.v > K.TURN).map(l => ({ n: l.n, ...l.turn }))])), hop: h });

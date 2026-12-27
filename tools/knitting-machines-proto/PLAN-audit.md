@@ -278,4 +278,8 @@ Solved as its own scene (`solve/scenes/caston.mjs`, clip `caston.json`): eight e
 The order changed to needles 2, 4, 6, 8, then 7, 5, 3, 1, then every needle knits: a row has to end on a needle that takes
 the yarn, or it has nothing to turn round. `check-geometry` and `check-logic` read it like any other animation (both zero).
 The bind-off has a 3D view since Dec 27 (five needles, `bindoff.json`, both checks at zero; recipe in `solve/scenes/bindoff.sh`).
-Intarsia and plating are still loop maps only.
+Plating and intarsia have 3D views since Dec 27, in their §14 cards (`plating.json`, five needles, two rows; `intarsia.json`, six needles, four
+passes). Plating: one carrier, both yarns through its one eyelet, yarn B a little behind and above yarn A; in every hook B lies nearer the
+head. Intarsia: A across with a tuck on B's first needle, B across (that needle casts the tuck off with its old loop) with a tuck on A's
+first needle, A back, B back. An order where each yarn knits there and straight back was tried and dropped: such a tuck has both legs on one
+side and is not round its needle. The page shows the carriers one after the other and says so.

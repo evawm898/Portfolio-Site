@@ -294,9 +294,11 @@ function plating(root) {
 function intarsia(root) {
   const n = 6, H = n / 2, T = PASS(n), l = -PARK, r = n - 1 + PARK, sa = H - 1.5, sb = H + 0.5;
   const ops = (who, tuck) => Object.fromEntries([...Array(n).keys()].map(k => ['F' + k, (k >= H ? 'A' : 'B') === who ? 'K' : tuck && k === (who === 'A' ? H - 1 : H) ? 'T' : 'H']));
-  // (the other yarn knits its first needle while this yarn's carrier still stands past it: that needle draws the tucked strand through with its own loop)
-  const passes = [{ d: -1, by: 'A', op: ops('A', true), from: r, to: sa }, { d: 1, by: 'B', op: ops('B', true), from: l, to: sb, off: TWO_EYES },
-    { d: 1, by: 'A', op: ops('A'), from: sa, to: r }, { d: -1, by: 'B', op: ops('B'), from: sb, to: l, off: TWO_EYES }];
+  // (the other yarn knits its first needle while this yarn's carrier still stands past it: the tuck has a leg on either side and is cast off there)
+  // (two rails, either side of the middle of the gap, B's a little higher: neither eyelet touches the other's yarn where they pass)
+  const A = [0, 0, 1.15], B = [0, 0.7, -1.15];
+  const passes = [{ d: -1, by: 'A', op: ops('A', true), from: r, to: sa, off: A }, { d: 1, by: 'B', op: ops('B', true), from: l, to: sb, off: B },
+    { d: 1, by: 'A', op: ops('A'), from: sa, to: r, off: A }, { d: -1, by: 'B', op: ops('B'), from: sb, to: l, off: B }];
   const cloth = new Cloth({ n, edged: true, courses: 9, old: 'A', passes }), lk = byYarn(l => ((l.by ?? cloth.by(l.c)) === 'B' ? 'b' : 'a'));
   return mountScene(root, {
     name: 'intarsia', still: 0.3, cloth, data: ['plain', 'intarsia'], attach: (c, [p, w]) => { c.knit = p.knit; c.lay([{ clip: w, k: 0 }]); }, drawing: (K, cloth) => new K.ClothDrawing(K.newScene(), cloth, { look: lk, len: BED + 8 }),

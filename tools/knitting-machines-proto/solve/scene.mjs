@@ -56,7 +56,7 @@ export class Scene {
       for (let k = 0; k < n; k++) marks.push({ c: -j, id: 'F' + k, k, a: at + (back ? n - 1 - k : k) * SEG, b: at + (back ? n - k : k + 1) * SEG, ...(back ? { back: true } : {}) });
       if (j >= free) fixed.push([at, at + n * SEG]);
     }
-    const lock = q.length / 3 - 1, e = [carrier.at * P, EYE.y, EYE.z], a = q.slice(-3), m = Math.max(2, Math.round(Math.hypot(e[0] - a[0], e[1] - a[1], e[2] - a[2]) / H0)); for (let i = 1; i <= m; i++) for (let k = 0; k < 3; k++) q.push(a[k] + (e[k] - a[k]) * i / m);
+    const lock = q.length / 3 - 1, co = carrier.off || [0, 0, 0], e = [carrier.at * P + co[0], EYE.y + co[1], EYE.z + co[2]], a = q.slice(-3), m = Math.max(2, Math.round(Math.hypot(e[0] - a[0], e[1] - a[1], e[2] - a[2]) / H0)); for (let i = 1; i <= m; i++) for (let k = 0; k < 3; k++) q.push(a[k] + (e[k] - a[k]) * i / m);
     const y = new Yarn('y' + by, q, { lock }); for (let i = lock; i < y.n - 1; i++) y.rest[i] = -1; for (const [a, b] of fixed) y.given.fill(1, a, b + 1); y.given[0] = 1;
     y.eye = e; y.pin.set(y.n - 1, e); y.todo = []; y.start = lock; y.cut = false; y.c = 0; y.d = left ? -1 : 1; y.marks = marks; this.open[by] = y; this.top = [lock - n * SEG, lock]; old.push(y);
   }

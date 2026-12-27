@@ -375,7 +375,8 @@ export class Cloth {
   // is course c the last its carrier made, while another carrier knits? Then its yarn runs on to where that carrier waits
   waits(c, m) { if (c <= 0 || !m.p.yarn) return false; const b = this.by(c); return b !== undefined && b !== m.p.by && !this.passes.some(p => p.yarn && p.by === b && p.c0 + 1 > c && p.i <= m.p.i); }
   // the carriers that stand still at this moment: [{ by, at: its eyelet, c: the course its yarn made last, or will make first }]
-  waiting(m) { const out = [], names = [...new Set(this.passes.filter(p => p.yarn && p.by !== undefined).map(p => p.by))]; if (names.length < 2) return out;
+  // (only where the fabric's own yarn has a carrier too: elsewhere the carriers all park in one place beside the bed, and one is drawn)
+  waiting(m) { const out = [], names = [...new Set(this.passes.filter(p => p.yarn && p.by !== undefined).map(p => p.by))]; if (names.length < 2 || this.old == null) return out;
     for (const b of names) { if (m.p.yarn && m.p.by === b) continue; const mine = this.passes.filter(p => p.yarn && p.by === b), last = mine.filter(p => p.i < m.p.i).pop(), p = last || mine[0], o = p.off || [0, 0, 0], x = last ? this.way(last)[1] : this.way(p)[0]; out.push({ by: b, at: [x * P + o[0], EYE.y + o[1], EYE.z + o[2]], c: p.c0 + 1 }); } return out; }
   by(c) { return c >= PLY / 2 ? this.feedOf(c - PLY)?.by : c > 0 ? this.passes.find(p => p.yarn && p.c0 === c - 1)?.by : undefined; }
   // the second yarn of the pass that made course c, if it laid one
