@@ -3966,6 +3966,8 @@ async function partTwo(overrides = {}, only = null) {
       const glyphNow = await page.textContent('#drillGlyph');
       check('P14 capture scores nothing: no attempt stored, no review opened, the next word of the list (me) is up',
         db.attempts.length === 0 && !hashes.some((h) => h.includes('#/review/')) && glyphNow === 'me', `${db.attempts.length} attempts, glyph ${glyphNow}`);
+      // no word was saved: the two checks above are the failure, and nothing below has a word to read
+      if (!sp) return;
       check('P14 with none of its letters ever written alone, the word is saved with every letter flagged as having nothing to be compared with', sp.cutTemplates === 'none' && sp.glyphs.length === 12 && sp.glyphs.every((x) => x.flagged && x.why.includes('unknown')), JSON.stringify((sp.glyphs || []).slice(0, 2)));
       // now the letters alone, and an older word still holding version 1's cut: both words are cut again, and the cuts kept
       const alone = ['a', 'n', 'd'].map((ch, i) => ({ id: `alone-${ch}`, promptId: `lower-${ch.charCodeAt(0).toString(16)}`, set: 'lower', text: ch, repsAsked: 6, createdAt: 10 + i, surface: sp.surface, strokes: write(ch, 6, { ...sp.surface, left: 24 }, { seed: 50 + i, wobble: 0.008, perRow: 3, gap: 1.6 }).map((st) => ({ pointerType: 'pen', samples: st.samples })) }));
