@@ -3832,16 +3832,19 @@ async function partTwo(overrides = {}, only = null) {
       const told = await page.evaluate(() => ({ notice: !document.getElementById('foldNotice').hidden, menu: document.getElementById('menuFold').textContent }));
       await page.click('#foldNotice a', { timeout: 3000 }).catch(() => {});
       await page.waitForTimeout(200);
+      const led = await page.evaluate(() => { const h = location.hash; location.hash = '#/fold'; return h; });
+      await page.waitForTimeout(200);
       // dragged from the middle to 440 px, then two taps on: 442
       const box = () => page.evaluate(() => { const q = document.getElementById('foldLine').getBoundingClientRect(), p = document.getElementById('foldPad').getBoundingClientRect(); return { x: q.left, h: q.height, pad: [p.left, p.top, p.width, p.height], card: document.getElementById('foldCard').getBoundingClientRect().toJSON() }; });
       const b0 = await box();
       await touchStroke(cdp, [[475, 500], [460, 505], [440, 510]]);
-      await page.click('#foldPlus'); await page.click('#foldPlus');
+      const tap = (sel) => page.click(sel, { timeout: 3000 }).catch(() => {});   // what a fault removed must fail a check, never abort the run
+      await tap('#foldPlus'); await tap('#foldPlus');
       const b1 = await box(), unsaved = await page.evaluate(() => __hand.crease());
-      await page.click('#foldSave');
+      await tap('#foldSave');
       const saved = await page.evaluate(() => ({ c: __hand.crease(), s: __hand.settings().creases, at: document.getElementById('foldAt').textContent, st: document.getElementById('foldStatus').textContent, plan: __hand.plan() }));
       check('P37 the line starts in the middle and follows the finger, the arrows move it one pixel, it runs the whole height of a view that covers the whole window, and the words stay clear of it; nothing changes until it is saved',
-        told.notice && /middle is assumed/.test(told.menu) && Math.abs(b0.x - 475) < 1 && Math.abs(b1.x - 441.5) < 0.6 && b1.h === 669 && b1.pad.join() === '0,0,951,669' && (b1.card.left > b1.x + 14 || b1.card.right < b1.x - 14) && !!unsaved && unsaved.by === 'assumed', JSON.stringify({ told, b0, b1, unsaved }));
+        told.notice && led === '#/fold' && /middle is assumed/.test(told.menu) && Math.abs(b0.x - 475) < 1 && Math.abs(b1.x - 441.5) < 0.6 && b1.h === 669 && b1.pad.join() === '0,0,951,669' && (b1.card.left > b1.x + 14 || b1.card.right < b1.x - 14) && !!unsaved && unsaved.by === 'assumed', JSON.stringify({ told, b0, b1, unsaved }));
       const s1 = saved.s && saved.s['669x951@1'];
       check('P37 saved for this screen and this way up; the layout uses it at once: the band is 5 mm either side of 442 px, not of the middle',
         !!s1 && Math.abs(s1.landscape.f - 442 / 951) < 1e-9 && !s1.portrait && Object.keys(saved.s).length === 1 && !!saved.c && saved.c.by === 'measured' && Math.abs(saved.plan.fold.x - (442 - 32)) < 0.01 && Math.abs(saved.plan.fold.w - 64) < 1e-9 && /^69\.1 mm from the left, -5\.2 mm from the middle/.test(saved.at) && /saved for this screen: placed/.test(saved.st), JSON.stringify(saved));
@@ -3998,8 +4001,9 @@ async function partTwo(overrides = {}, only = null) {
     const { parseBuild, buildLine } = await import(here('hand-version.js'));
     const committed = parseBuild(fs.readFileSync(path.join(REPO, 'hand-build.js'), 'utf8')), { code } = committed;
     await browserRun(overrides, { viewport: { width: 466, height: 678 }, body: async ({ page, base, errors }) => {
-      const state = () => page.evaluate(() => ({ home: document.getElementById('homeBuild').textContent, diag: document.getElementById('diagBuild').textContent,
-        note: document.getElementById('updateNote').getClientRects().length ? document.getElementById('updateText').textContent : null, view: location.hash || '#/', mark: window.__mark === 1 }));
+      const shown = () => page.waitForFunction(() => document.querySelector('.hd-view:not([hidden])'), null, { timeout: 8000 }).catch(() => {});   // the note is part of the view, shown once the store has opened
+      const state = async () => { await shown(); return page.evaluate(() => ({ home: document.getElementById('homeBuild').textContent, diag: document.getElementById('diagBuild').textContent,
+        note: document.getElementById('updateNote').getClientRects().length ? document.getElementById('updateText').textContent : null, view: location.hash || '#/', mark: window.__mark === 1 })); };
       const ready = () => page.waitForFunction(() => window.__hand && /code /.test(document.getElementById('homeBuild').textContent), null, { timeout: 8000 }).catch(() => {});
       await page.goto(`${base}/hand.html#/`); await ready();
       const first = await state();
