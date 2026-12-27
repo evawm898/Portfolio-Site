@@ -26,7 +26,8 @@ import { recordsOf, instancesOf, letterEntry, finishCatalogue, analyse, reportTe
 import { variantPrompt, parseVariantId, formCoverage, formTotal, formLabel, formNumber, letterName, JUDGE_TEXT, VARIANT_LETTERS, isVariantSpecimen } from './hand-variants.js';
 import { CELL_N, SESSION_WORDS, WORD_REPS, WORD_SET, isWord, wordPrompt, coverageOf, vocabulary, proposeWords, coverageState, adviseN, cellText, stateLine, cutLine, adviceLine } from './hand-coverage.js';
 import { classReport } from './hand-context.js';
-import { CUT_VERSION, glyphRecords, isWordSpecimen, wordReps } from './hand-cut.js';
+import { isWordSpecimen, isCurrentCut, withCuts, wordReps, cutReport } from './hand-cut.js';
+import { templatesOf } from './hand-templates.js';
 import { WORD_TIERS } from './hand-words.js';
 import { systemFromStore, variantUnitsOf, pairUnitsOf, chooseLetter, specEntry, mergeSpec, emptySpec, validateSpec, classOf, RANK_WEIGHTS, chooserProgress, showWords, formOf } from './hand-choose.js';
 import { upStep, recordEntry, normHash } from './hand-nav.js';
@@ -652,7 +653,7 @@ function renderHome() {
 /* The two resumable tasks on home: the list of words being written and the chooser. */
 async function renderMenuTasks() {
   let specimens = [];
-  try { specimens = await store.listSpecimens(); } catch { /* none */ }
+  try { specimens = await listCut(); } catch { /* none */ }
   if (current.view !== 'home') return;
   const ss = sessionState(specimens), written = specimens.filter((sp) => sp.set === WORD_SET).length;
   $('menuCapture').textContent = ss ? `${ss.done.length} of ${ss.words.length} in this list · next: ${ss.next}` : `${written} written · never scored`;
@@ -963,12 +964,11 @@ async function saveSpecimen() {
     strokes: surface.strokes.map((s) => ({ pointerType: s.pointerType, samples: s.samples })),
   };
   // a word's letters, cut apart, each with its entry and exit vectors (hand-cut.js)
-  if (isWordSpecimen(sp)) { sp.glyphs = glyphRecords(sp); sp.cutVersion = CUT_VERSION; }
-  try { await store.putSpecimen(sp); } catch (e) { console.warn('could not store specimen', e); return; }
+  try { await store.putSpecimen(isWordSpecimen(sp) ? withCuts(sp, await templatesNow()) : sp); templates = isWordSpecimen(sp) ? templates : null; } catch (e) { console.warn('could not store specimen', e); return; }
   dropDraft(location.hash);
   emptySurface();
   if (prompt.set === WORD_SET) {
-    const ss = sessionState(await store.listSpecimens());
+    const ss = sessionState(await listCut());
     goTo(ss ? `#/capture/${wordPrompt(ss.next).id}` : '#/capture', { replace: true });
     return;
   }
@@ -981,6 +981,28 @@ const draftHere = () => draftPool(loadDrafts()[location.hash]).length > 0;
 const mayCapture = (p) => isOpenPrompt(p) || draftHere();
 
 /* The coverage of her words, recomputed only when the stored words change. */
+/* Her letters written alone, which every word is lined up against (hand-templates.js). Worked out once an open, and
+   again when a letter written alone is added or a file is imported. */
+let templates = null;
+async function templatesNow() {
+  if (!templates) templates = Promise.all([store.listSpecimens(), store.listAttempts()]).then(([s, a]) => templatesOf(s, a)).catch((e) => { templates = null; throw e; });
+  return templates;
+}
+/* THE RE-CUT. Every stored specimen, each word's letters cut by this version against her letters as they are now. A
+   stale cut is made again and stored: only the cut moves, never the ink. */
+async function listCut() {
+  const all = await store.listSpecimens();
+  if (!all.some(isWordSpecimen)) return all;
+  const tpl = await templatesNow(), out = [];
+  for (const sp of all) {
+    if (!isWordSpecimen(sp) || isCurrentCut(sp, tpl)) { out.push(sp); continue; }
+    await new Promise((r) => setTimeout(r, 0));          // a phone stays usable while it works
+    const c = withCuts(sp, tpl);
+    out.push(c);
+    try { await store.putSpecimen(c); } catch { /* cut again on the next open */ }
+  }
+  return out;
+}
 let cover = { key: null, cov: null };
 function coverNow(specimens) {
   // every specimen: the isolated letters make the classes, the words fill them
@@ -1009,9 +1031,10 @@ let captureRun = 0;
 async function renderCapture() {
   const run = ++captureRun;
   let all = [];
-  try { all = await store.listSpecimens(); } catch { /* none */ }
+  if ($('wordCut').textContent === '') $('wordCut').textContent = 'reading your words…';
+  try { all = await listCut(); } catch { /* none */ }
   if (current.view !== 'capture' || run !== captureRun) return;
-  const cov = coverNow(all), vocab = vocabNow(cov), ss = sessionState(all);
+  const cov = coverNow(all), vocab = vocabNow(cov), ss = sessionState(all), tpl = await templatesNow();
   const words = ss ? ss.words : proposeWords(vocab, cov).map((x) => x.w);
   const host = $('wordNext');
   const item = (w) => `<li${ss && ss.done.includes(w) ? ' class="hd-word-done"' : ''}><span>${esc(w)}</span>${ss && ss.done.includes(w) ? '<span class="hd-trend">written</span>' : `<button type="button" data-strike="${esc(w)}" aria-label="strike ${esc(w)}: never propose it">strike</button>`}</li>`;
@@ -1037,6 +1060,9 @@ async function renderCapture() {
       <ul class="hd-cap-grid">${set.prompts.map((p) => `<li><a class="hd-btn${count.get(p.id) ? ' hd-cap-done' : ''}" href="#/capture/${p.id}" aria-label="${esc(p.text)}, ${count.get(p.id) || 0} saved">${esc(p.text)}<span>${count.get(p.id) || ''}</span></a></li>`).join('')}</ul></div>`).join('');
   $('capStatus').textContent = `${all.length} specimen${all.length === 1 ? '' : 's'} in this browser, ${all.filter(isWordSpecimen).length} of them words`;
   $('wordCut').textContent = cutLine(cov.cut);
+  const fx = (x) => (x == null ? '—' : x.toFixed(2));
+  $('wordWidths').innerHTML = cov.glyphs.length ? '<p>Widths in x-heights, without the joins. A letter cut out right is about as wide as the same letter written alone: a ratio near 1.</p><table><tr><th>letter</th><th>n</th><th>flagged</th><th>width</th><th>mm</th><th>spread</th><th>least to most</th><th>alone</th><th>ratio</th></tr>' + cutReport(cov.glyphs, tpl).map((r) =>
+    `<tr data-letter="${esc(r.ch)}"><td>${esc(letterName(r.ch))}</td><td>${r.n}</td><td>${Math.round((100 * r.flagged) / r.n)}%</td><td>${fx(r.body)}</td><td>${fx(r.mm)}</td><td>${fx(r.spread)}</td><td>${fx(r.low)} to ${fx(r.high)}</td><td>${fx(r.alone)} (${r.aloneN})</td><td>${fx(r.ratio)}</td></tr>`).join('') + '</table>' : '';
   const cr = classReport(cov.classes);
   const classTable = (title, rows) => (rows.length ? `<table><tr><th>${title}</th><th>letters</th><th></th></tr>${rows.map((c) => `<tr><td>${esc(c.text)}</td><td>${esc(c.letters.join(' '))}</td><td>${esc(c.note)}</td></tr>`).join('')}</table>` : '');
   $('wordClasses').innerHTML = `<p>${esc(cr.head)}</p>${classTable('left at', cr.exits)}${classTable('entered at', cr.entries)}<ul>${cr.notes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
@@ -1061,7 +1087,7 @@ $('wordAdd').addEventListener('submit', (e) => {
   saveWords({ wordsAdded: inList ? settings.wordsAdded || [] : [...new Set([...(settings.wordsAdded || []), w])], wordsStruck: (settings.wordsStruck || []).filter((x) => x !== w) });
 });
 $('capExport').addEventListener('click', async () => {
-  const doc = specimenExport(await store.listSpecimens(), { ...settings, screenKey: scr.key });
+  const doc = specimenExport(await listCut(), { ...settings, screenKey: scr.key });
   const blob = new Blob([JSON.stringify(doc)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -1137,7 +1163,7 @@ function chooseCard(ch, x, place, rankRow, total) {
 }
 async function renderChoose(want) {
   let attempts = [], specimens = [];
-  try { attempts = await store.listAttempts(); specimens = await store.listSpecimens(); } catch { /* none */ }
+  try { attempts = await store.listAttempts(); specimens = await listCut(); } catch { /* none */ }
   const key = `${attempts.length}/${specimens.length}/${specimens.reduce((m, x) => Math.max(m, x.createdAt || 0), 0)}/${attempts.reduce((m, x) => Math.max(m, x.createdAt || 0), 0)}`;
   if (choose.key !== key) {
     $('chooseStatus').textContent = 'measuring your system…';
@@ -1939,6 +1965,7 @@ $('diagMarkInner').addEventListener('click', () => markScreen('inner'));
 $('diagMarkClear').addEventListener('click', () => markScreen(null));
 
 $('dataExport').addEventListener('click', async () => {
+  try { await listCut(); } catch { /* exported as stored */ }
   const doc = await store.exportAll(SCORING_VERSION);
   const blob = new Blob([JSON.stringify(doc)], { type: 'application/json' });
   const a = document.createElement('a');
@@ -1956,6 +1983,7 @@ $('dataImport').addEventListener('change', async () => {
     const r = await store.importAll(doc, SCORING_VERSION);
     settings = store.loadSettings(); progress = store.loadProgress();
     const rescored = await migrate(true);
+    templates = null;
     $('dataStatus').textContent = `imported ${r.added} attempt${r.added === 1 ? '' : 's'} and ${r.specimensAdded} specimen${r.specimensAdded === 1 ? '' : 's'}; ` +
       `${r.skipped + r.specimensSkipped} already here${r.invalid ? `; ${r.invalid} not readable, left out` : ''}` +
       (rescored ? `; ${rescored} rescored under scoring v${SCORING_VERSION} (first scores kept)` : '');

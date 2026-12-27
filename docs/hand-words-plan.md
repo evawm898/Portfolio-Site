@@ -48,6 +48,8 @@ Resume point for a fresh session. Branch `claude/pensive-cannon-cg9jnz`, PR base
 
 ## Where the cut goes
 
+**Superseded Dec 27: see `docs/hand-cut-rebuild-plan.md`.** What follows is version 1.
+
 - **Ordinary joins:** where the pen, coming up from the first letter, crosses her baseline (the word's own resting
   line). A descender's loop crosses it the same way. A join that never gets down to the baseline is cut at its lowest
   point.

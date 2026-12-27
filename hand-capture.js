@@ -26,9 +26,11 @@
        variant: 'A' | 'B' | 'C' and form: 1 | 2 | 3 — only on an isolated form (set
          'variants'): the stored key and the form's number, the same thing twice
          (additive fields, so the schema stays 2),
-       glyphs, cutVersion — only on a word: its letters, cut apart, each with its
+       glyphs, cutVersion, cutTemplates — only on a word: its letters, cut apart, each with its
          pieces of the strokes below, its entry and exit vectors and whether the
-         cut is flagged (the record is described in hand-cut.js; additive too),
+         cut is flagged (the record is described in hand-cut.js; additive too). A failed
+         repetition's letters have no pieces and null vectors. cutTemplates names the
+         letters written alone it was cut against,
        pressureSupported: true | false | null — did any stroke's pressure vary
          (hand-device.js); pressureInferred: true when the stored session
          predates the flag and it was read from its samples,
@@ -61,7 +63,7 @@
 
 import { segment, unitsOf, distinguishability } from './hand-score.js';
 import { FIELDS } from './hand-score.js';
-import { isWordSpecimen, glyphRecords, CUT_VERSION } from './hand-cut.js';
+import { isWordSpecimen, isCurrentCut, withCuts } from './hand-cut.js';
 import { parseWordId } from './hand-coverage.js';
 import { rejoinDots } from './hand-context.js';
 import { pressureSupport, sampleRate, PRESSURE, calibrationOf } from './hand-device.js';
@@ -159,8 +161,14 @@ export function svgPathOf(samples, toLocal) {
   return d;
 }
 
+/* A word's cut as exported: the stored one, or cut now where it is stale and there are templates. */
+function cutOf(sp, templates) {
+  if (!isWordSpecimen(sp)) return {};
+  const c = isCurrentCut(sp, templates) || !templates ? sp : withCuts(sp, templates);
+  return Array.isArray(c.glyphs) ? { cutVersion: c.cutVersion, cutTemplates: c.cutTemplates || null, glyphs: c.glyphs } : {};
+}
 /* One stored specimen → its export record. */
-export function specimenRecord(sp, calibrations = {}) {
+export function specimenRecord(sp, calibrations = {}, templates = null) {
   // the session's own flag; a session stored before the flag existed is read
   // from its samples, by the same rule, and says so
   const inferred = typeof sp.pressureSupported !== 'boolean';
@@ -207,11 +215,11 @@ export function specimenRecord(sp, calibrations = {}) {
     fields: keep ? FIELDS : FIELDS_NO_PRESSURE,
     scale: calibrationOf(sp, calibrations), ...(sp.config ? { config: sp.config } : {}),
     device: sp.device, surface: { xh: geom.xh, baselines: geom.baselines, cssWidth: sp.surface.cssWidth, cssHeight: sp.surface.cssHeight, pxPerMm: ppm },
-    strokes, repetitions: reps, ...(isWordSpecimen(sp) ? { cutVersion: CUT_VERSION, glyphs: glyphRecords(sp) } : {}),
+    strokes, repetitions: reps, ...cutOf(sp, templates),
   };
 }
 
-export function specimenExport(specimens, settings, now = new Date()) {
+export function specimenExport(specimens, settings, now = new Date(), templates = null) {
   return {
     format: SPECIMEN_FORMAT,
     schemaVersion: SPECIMEN_SCHEMA,
@@ -226,7 +234,7 @@ export function specimenExport(specimens, settings, now = new Date()) {
     calibration: { pxPerMm: settings.pxPerMm, calibrated: !!settings.calibrated, xHeightMm: settings.xHeightMm, inkWidthMm: settings.inkWidthMm,
       screenKey: settings.screenKey || null, screens: settings.calibrations || {} },
     count: specimens.length,
-    specimens: [...specimens].sort((a, b) => a.createdAt - b.createdAt).map((sp) => specimenRecord(sp, settings.calibrations || {})),
+    specimens: [...specimens].sort((a, b) => a.createdAt - b.createdAt).map((sp) => specimenRecord(sp, settings.calibrations || {}, templates)),
   };
 }
 
