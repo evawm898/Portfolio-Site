@@ -277,4 +277,5 @@ After cutting citations: `node tools/knitting-machines-proto/notes.mjs --write`.
 Solved as its own scene (`solve/scenes/caston.mjs`, clip `caston.json`): eight empty needles, the yarn's end in a clamp.
 The order changed to needles 2, 4, 6, 8, then 7, 5, 3, 1, then every needle knits: a row has to end on a needle that takes
 the yarn, or it has nothing to turn round. `check-geometry` and `check-logic` read it like any other animation (both zero).
-Bind-off, intarsia and plating are still loop maps only.
+The bind-off has a 3D view since Dec 27 (five needles, `bindoff.json`, both checks at zero; recipe in `solve/scenes/bindoff.sh`).
+Intarsia and plating are still loop maps only.

@@ -14,6 +14,7 @@ that move as the page moves them. Nothing is keyed by hand. The machine's measur
 | `hold.json` | a short row: some needles hold their loops while the others knit | `build.sh hold scenes/hold.mjs` |
 | `fourbed.json` | a reverse stitch in a row of the front layer, made on the back upper bed | `CALM=0.06:33:33.7 build.sh fourbed scenes/fourbed.mjs` |
 | `caston.json` | a cast-on on eight empty needles: the page's whole bed, the yarn's end held in a clamp (a `bare` scene: no plain knitting round it) | `scenes/caston.mjs c.json`, `scene-film.mjs c.json f.json 80`, `pack-scene.mjs f.json r.json 0.045 0.08`, `repair.mjs r.json 0.02` |
+| `bindoff.json` | a bind-off across five needles: each loop handed to the back bed, racked one needle over, handed back onto its neighbour and knitted through; each finished stitch's foot is held where it lies | `sh scenes/bindoff.sh <work dir>`: the scene, the polish, three touches to the film (`scene-touch.mjs`), the pack, and the repair in windows. The touches and windows belong to this solve and have to be found again after a change to the scene |
 | `warp.json` | a row of warp knitting | `warp-cell.mjs 21.5 warp-cell.json`, `warp-film.mjs w.json`, `warp-pack.mjs w.json ../../../knitting-machines-data/warp.json` |
 
 `build.sh` runs a scene to the end: solve, polish the motion as a whole, keep the moments a curve needs, put it together the way
