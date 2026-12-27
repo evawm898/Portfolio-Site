@@ -54,16 +54,17 @@ jobs:
       - name: Hand gate (scoring engine + raw ink path)
         run: node tools/verify-hand.mjs
 
-  # The negative control in four shards (--shard=k/n slices each mutant list by
+  # The negative control in six shards (--shard=k/n slices each mutant list by
   # index). Run whole, it went past the old 45-minute job limit on Dec 14, when
-  # the device work took it to 88 mutants; every shard must pass.
+  # the device work took it to 88 mutants; four shards ran one into its 40-minute
+  # limit on Dec 27. Every shard must pass.
   negative-control:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -76,5 +77,5 @@ jobs:
           sudo rm -fv /etc/apt/sources.list.d/google-chrome* || true
       - name: Install headless Chromium
         run: npx playwright install --with-deps chromium
-      - name: Negative control, shard ${{ matrix.shard }} of 4 (each beautifying defect caught by the check that names it)
-        run: node tools/verify-hand.mjs --negative-control --shard=${{ matrix.shard }}/4
+      - name: Negative control, shard ${{ matrix.shard }} of 6 (each beautifying defect caught by the check that names it)
+        run: node tools/verify-hand.mjs --negative-control --shard=${{ matrix.shard }}/6

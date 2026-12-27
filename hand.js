@@ -30,9 +30,13 @@ import { CUT_VERSION, glyphRecords, isWordSpecimen, wordReps } from './hand-cut.
 import { WORD_TIERS } from './hand-words.js';
 import { systemFromStore, variantUnitsOf, pairUnitsOf, chooseLetter, specEntry, mergeSpec, emptySpec, validateSpec, classOf, RANK_WEIGHTS, chooserProgress, showWords, formOf } from './hand-choose.js';
 import { upStep, recordEntry, normHash } from './hand-nav.js';
+import { BUILD } from './hand-build.js';
+import { buildLine, buildReportLine, parseBuild, updateText } from './hand-version.js';
 import { inputRecord, pressureSupport, sampleRate, planLayout, layoutHint, configRecord, screenKey, screenRole, screenDiagonalMm, rectsMeet, FOLD_MARGIN_MM, OUTER_INNER_SPLIT_MM, modeOf, panelReport, PANEL_TARGET, resolveScreen, knownScreen, screenSizeOf, fitsScreen, calibrationFor } from './hand-device.js';
 
 const $ = (id) => document.getElementById(id);
+/* read before anything here can write: does this browser already hold /hand's data? */
+const usedBefore = (() => { try { return ['hand.settings.v1', 'hand.progress.v1'].some((k) => localStorage.getItem(k) !== null); } catch { return false; } })();
 let settings = store.loadSettings();
 let progress = store.loadProgress();
 /* THE RESCORE EVENT (Eva, Dec 4): every stored attempt under an older scoring
@@ -297,6 +301,49 @@ if (window.visualViewport) { window.visualViewport.addEventListener('resize', on
 document.addEventListener('gesturestart', (e) => e.preventDefault());
 document.addEventListener('gesturechange', (e) => e.preventDefault());
 
+/* ----------------------------------------------------------- the build */
+/* Which version is running, said on home and diagnostics; a note when /hand's
+   own files changed since the last open; and, for a Home Screen app that is
+   resumed without ever reloading, a look at what the server has now. A newer
+   one is applied only on home, where nothing is open: at once if she is there,
+   otherwise when she next goes back to it (docs/hand-build-marker-plan.md). */
+const SEEN_KEY = 'hand.build.v1', RELOAD_KEY = 'hand.reload.v1';
+let newer = null;
+function showUpdate(text, action, run) {
+  $('updateText').textContent = text;
+  $('updateAct').textContent = action;
+  $('updateAct').onclick = run;
+  $('updateNote').hidden = false;
+}
+(function noteBuild() {
+  $('homeBuild').textContent = $('diagBuild').textContent = buildLine(BUILD);
+  let seen = null;
+  try { seen = JSON.parse(localStorage.getItem(SEEN_KEY)); } catch { /* none */ }
+  const text = updateText(seen, BUILD, usedBefore);
+  try { localStorage.setItem(SEEN_KEY, JSON.stringify({ code: BUILD.code, commit: BUILD.commit })); } catch { /* private mode */ }
+  if (text) showUpdate(text, 'ok', () => { $('updateNote').hidden = true; });
+})();
+function applyNewer() {
+  if (!newer || current.view !== 'home') return;
+  let tried = null;
+  try { tried = sessionStorage.getItem(RELOAD_KEY); } catch { /* none */ }
+  if (tried !== newer.code) {
+    try { sessionStorage.setItem(RELOAD_KEY, newer.code); } catch { return; }   // with no record of the try, never loop
+    location.reload();
+    return;
+  }
+  showUpdate('A newer version of Hand is ready.', 'reload now', () => location.reload());
+}
+async function checkForNewer() {
+  if (navigator.onLine === false) return;
+  try {
+    const res = await fetch('hand-build.js', { cache: 'no-store' });
+    const b = res.ok ? parseBuild(await res.text()) : null;
+    if (b && b.code !== BUILD.code) { newer = b; applyNewer(); }
+  } catch { /* no network: the version running is the one there is */ }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForNewer(); });
+
 /* --------------------------------------------------------------- router */
 const current = { view: null, lesson: null, drill: null, attemptId: null, capture: null };
 function show(view) {
@@ -359,7 +406,7 @@ async function route() {
   else if (head === 'calibrate') { show('calibrate'); enterCalibrate(); }
   else if (head === 'settings') { show('settings'); enterSettings(); }
   else if (head === 'diag') { show('diag'); enterDiag(); }
-  else { renderHome(); show('home'); }
+  else { renderHome(); show('home'); applyNewer(); }
   window.scrollTo(0, 0);
   if (head === 'settings' && a === 'data') $('settingsData').scrollIntoView();
 }
@@ -1864,7 +1911,7 @@ function renderDiagPage() {
 function diagReport() {
   const rows = diagRows();
   const sec = (t, list) => `${t}\n${list.map(([k, v]) => `  ${k}: ${v}`).join('\n')}`;
-  return [`/hand diagnostics — ${new Date().toISOString()}`, `scribble: ${$('diagPadOut').textContent}`, sec('PEN', rows.pen), sec('SCREEN', rows.screen), sec('FOLD', rows.fold), sec('PANEL', rows.panel),
+  return [`/hand diagnostics — ${new Date().toISOString()}`, buildReportLine(BUILD), `scribble: ${$('diagPadOut').textContent}`, sec('PEN', rows.pen), sec('SCREEN', rows.screen), sec('FOLD', rows.fold), sec('PANEL', rows.panel),
     `raw: ${JSON.stringify({ result: dg.result || null, events: dg.ev ? { down: dg.ev.down, move: dg.ev.move, hover: dg.ev.hover, coalescedMax: dg.ev.coalesced.length ? Math.max(...dg.ev.coalesced) : null } : null, segments: segInfo, plan, screen: scr })}`].join('\n\n');
 }
 function enterDiag() {

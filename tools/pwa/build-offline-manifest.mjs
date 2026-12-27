@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /* build-offline-manifest.mjs — what the service worker saves for offline, read off the repo. GENERATED, never hand-kept.
 
-     node tools/pwa/build-offline-manifest.mjs            write /offline-manifest.json (and tools/pwa/cdn-cache.json)
+     node tools/pwa/build-offline-manifest.mjs            write /offline-manifest.json (and tools/pwa/cdn-cache.json,
+                                                          and hand-build.js's code fingerprint)
      node tools/pwa/build-offline-manifest.mjs --check    exit 1 if the committed manifest is not what the repo gives
                                                           (CI: .github/workflows/offline-manifest.yml). Needs no network
                                                           unless a NEW CDN URL appeared; then it fails and says so.
@@ -41,6 +42,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { NOT_DEPLOYED } from '../verify-site-palette.mjs';
 import { deployed, ICON_LINKS } from './apply-head.mjs';
+import { BUILD_FILE, committedBuild, renderBuild } from '../hand-build-file.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const OUT = path.join(REPO, 'offline-manifest.json');
@@ -276,6 +278,12 @@ export function serialize(m) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  /* hand-build.js carries /hand's code fingerprint (docs/hand-build-marker-plan.md). It is written BEFORE the crawl reads
+     it, and a committed file that is not exactly this (a stale code, or a stamped one) fails --check. */
+  const buildText = renderBuild(committedBuild(REPO)), buildPath = path.join(REPO, BUILD_FILE);
+  const buildStale = !fs.existsSync(buildPath) || fs.readFileSync(buildPath, 'utf8') !== buildText;
+  if (CHECK && buildStale) { console.log(`FAIL ${BUILD_FILE} is stale or stamped. Run: node tools/pwa/build-offline-manifest.mjs`); process.exit(1); }
+  if (!CHECK && buildStale) fs.writeFileSync(buildPath, buildText);
   const { manifest, moved, refBy } = await build();
   const text = serialize(manifest);
   const mb = b => (b / 1048576).toFixed(2) + ' MB';
