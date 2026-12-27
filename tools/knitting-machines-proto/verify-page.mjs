@@ -22,7 +22,7 @@
 import { serve, launch } from './lib/km-harness.mjs';
 const arg = Object.fromEntries(process.argv.slice(2).map(a => { const m = /^--([\w-]+)(?:=(.*))?$/.exec(a); return m ? [m[1], m[2] ?? true] : ['', a]; }));
 // every animation, its place on the page, and how many steps each of its programs has
-const SCENES = { cycle: [7], actions: [4, 4, 3, 5], hold: [3], carrier: [4], circ: [5], twobed: [5], fourbed: [3], garment: [8, 8], weftwarp: [4], compound: [3], caston: [3], bindoff: [6] };
+const SCENES = { cycle: [7], actions: [4, 4, 3, 5], hold: [3], carrier: [4], circ: [5], twobed: [5], fourbed: [3], garment: [8, 8], weftwarp: [4], compound: [3], caston: [3], bindoff: [6], plating: [2], intarsia: [4] };
 const PLAYERS = { ...Object.fromEntries(Object.keys(SCENES).map(n => [n, `[data-km="${n}"]`])), pathFlat: '[data-km="path-flat"]', pathCirc: '[data-km="path-circ"]', increase: '[data-inc-fig]' };
 const SECTIONS = ['vocabulary', 'needle', 'actions', 'notation', 'bed-order', 'carrier', 'yarn-path', 'circular', 'two-bed', 'four-bed', 'side-by-side', 'start-finish', 'shaping-floats', 'colour', 'faults', 'warp', 'examples', 'reading-a-spec', 'glossary'];
 

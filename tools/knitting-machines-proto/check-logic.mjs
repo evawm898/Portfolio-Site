@@ -37,7 +37,7 @@ const PITCH = 5.08;
 // ------------------------------------------------------------------------------------------------
 export function model() {
   const out = [];
-  for (const p of PROGRAMS) { p.steps = run(p.program); p.want = { ...order(p.steps), diary: diaries(p.steps), floats: p.steps.filter(s => s.float).map(s => s.at) }; for (const b of rules(p.steps)) out.push({ part: 'model', task: p.name, rule: b.rule, what: `step ${b.step} (${p.steps[b.step].what}): ${b.what}` }); }
+  for (const p of PROGRAMS) { p.steps = run(p.program); p.want = { ...order(p.steps), diary: diaries(p.steps), floats: p.steps.filter(s => s.float).map(s => ({ id: s.at, fresh: s.fresh, old: s.old })) }; for (const b of rules(p.steps)) out.push({ part: 'model', task: p.name, rule: b.rule, what: `step ${b.step} (${p.steps[b.step].what}): ${b.what}` }); }
   return out;
 }
 
@@ -68,6 +68,13 @@ export function readBack(task, D) {
   const raised = (f, id, by = 0.5) => f.N[id].u > rest + by * mm, across = (f, id) => { let w = null; for (const o in f.N) if (backSide(o[0]) !== backSide(id[0])) { const d = Math.abs(f.N[o].x - f.N[id].x); if (d < 0.45 * pitch && (!w || d < w.d)) w = { id: o, d }; } return w; };
   // (a change that lasts for one sample is a loop seen half way over the hook)
   for (const id of ids) { const l = on[id] = F.map(f => f.N[id].on.slice()); for (let i = 1; i < l.length - 1; i++) if (l[i].join() !== l[i - 1].join() && l[i].join() !== l[i + 1].join()) l[i] = l[i - 1]; }
+  // (plating: a second yarn goes into every hook with the first. Its loops are drawn 20 courses lower in name; each must be on its needle
+  // together with the first yarn's loop of the same row, and each new loop must have one. They are then left out: the program counts stitches.
+  // The loop map draws one ring a stitch)
+  if (task.ply && D.what === '3D') for (const id of ids) { const l = on[id], near = (i, mark) => { for (let j = 0; j < l.length; j++) if (Math.abs(F[j].t - F[i].t) <= slack && l[j].includes(mark)) return true; return false; }, twin = m => { const [c, ...k] = m.split('.'); return [+c < -10 ? +c + 20 : +c - 20, ...k].join('.'); };
+    l.forEach((marks, i) => { for (const m of marks) { const c = +short(m); if (c < -10 ? !near(i, twin(m)) : c > 0 && !near(i, twin(m))) say('plating', id, F[i].t, c < -10 ? `the second yarn is on ${id} without the first` : `a loop on ${id} is of the first yarn alone`); } });
+    on[id] = l.map(marks => marks.filter(m => +short(m) >= -10)); }
+  if (process.env.KMDBG && D.what === '3D') { let last = ''; F.forEach(f => { const l = ids.map(id => id + ':' + f.N[id].on.join('') + '@' + f.N[id].u.toFixed(0)).join(' '), k = ids.map(id => f.N[id].on.join('')).join('|'); if (k !== last) console.log('DBG', f.t.toFixed(2), l); last = k; }); }
   // was the mark on this needle a moment ago; will it be, in a moment?
   const had = (id, mark, i) => { for (let j = i; j >= 0 && F[i].t - F[j].t <= slack; j--) if (on[id][j].includes(mark)) return true; return false; }, gets = (id, mark, i) => { for (let j = i; j < F.length && F[j].t - F[i].t <= slack; j++) if (on[id][j].includes(mark)) return true; return false; };
   for (const id of ids) {
@@ -179,7 +186,7 @@ export async function drawing(runs, { edits = {}, pick = wanted, quiet = false }
   const S = await serve(edits), out = [], failed = [], errs = [], q = [], times = (page, player, parts) => page.evaluate(a => window.__kmp.times(a), { player, parts });
   const stretches = async (page, a) => { const l = []; for (let i = 0; i < a.ts.length; i += 150) l.push(...await page.evaluate(x => window.__kmp.states(x), { ...a, ts: a.ts.slice(i, i + 150) })); return l; };
   for (const p of PROGRAMS) if (pick(p.player, p.name)) q.push({ name: p.name, cost: p.view ? 3 : 1, async go(page) {
-    await setVariant(page, p.player, p.variant || {}); p.floats = p.want.floats.map(id => ({ id })); const ts = await times(page, p.player, [[0, 1e6, p.player === 'weftwarp' ? 0.02 : 0.12]]), rec = await stretches(page, { player: p.player, ts, view: p.view, map: p.map, side: p.side, floats: p.view ? p.floats.map(f => [needle(f.id).k, 'c1', 'c0']) : [] });
+    await setVariant(page, p.player, p.variant || {}); p.floats = p.want.floats.map(f => ({ ...f })); const ts = await times(page, p.player, [[0, 1e6, p.player === 'weftwarp' ? 0.02 : 0.12]]), rec = await stretches(page, { player: p.player, ts, view: p.view, map: p.map, side: p.side, floats: p.view ? p.floats.map(f => [needle(f.id).k, f.fresh, f.old, !!p.level]) : [] });
     out.push(...readLetters(p, rec)); for (const D of [p.view && fromSolid(rec), p.map && fromMap(rec, p.program.beds?.includes('U') ? 'U' : 'B')]) if (D) { const task = D.what === '3D' ? p : { ...p, floats: null }, r = readBack(task, D); out.push(...r.out); if (arg.diary) for (const id in r.diary) if (r.diary[id].first.length || r.diary[id].rises.length) console.log(`    ${p.name} | ${D.what} | ${id} ${write(r.diary[id])}`); }
   } });
   if (pick('circ', 'Animation 5')) q.push({ name: 'Animation 5', cost: 4, async go(page) {

@@ -571,8 +571,9 @@ function mountBedOrder(root, reg) {
 // (a set-up course zigzagging between the beds, then a tubular course on the needles it used)
 const ones = (n, f) => Array.from({ length: n }, (_, k) => f(k));
 export const CASTON = [
-  { kind: 'knit', dir: 1, row: ones(8, k => (k % 2 ? 'M' : 'T')), state: { F: ones(8, k => (k % 2 ? 0 : 1)), B: ones(8, () => 0) }, cap: 'tuck every other needle' },
-  { kind: 'knit', dir: -1, row: ones(8, k => (k % 2 ? 'T' : 'M')), state: { F: ones(8, () => 1), B: ones(8, () => 0) }, cap: 'tuck the needles skipped' },
+  // (needles 2, 4, 6, 8 first, as the animation above has it: each row ends on a needle that took the yarn)
+  { kind: 'knit', dir: 1, row: ones(8, k => (k % 2 ? 'T' : 'M')), state: { F: ones(8, k => (k % 2 ? 1 : 0)), B: ones(8, () => 0) }, cap: 'tuck every other needle' },
+  { kind: 'knit', dir: -1, row: ones(8, k => (k % 2 ? 'M' : 'T')), state: { F: ones(8, () => 1), B: ones(8, () => 0) }, cap: 'tuck the needles skipped' },
   { kind: 'knit', dir: 1, row: ones(8, () => 'K'), state: { F: ones(8, () => 1), B: ones(8, () => 0) }, cap: 'knit every needle' },
 ];
 export const ZIGZAG = [

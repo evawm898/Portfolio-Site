@@ -94,6 +94,8 @@ export async function logic({ fromSolid, fromMap, readBack, readLetters, compare
   read('a right tuck is left alone', 'Animation 2 · tuck', null);
   read('a right transfer is left alone', 'Animation 6', null);
   read('right holding is left alone', 'Animation 3', null);
+  // (plating: the record made from the program has one yarn in each hook)
+  read('plating with the second yarn left out', 'Plating', 'plating', null, '3D');
   const each = f => F => F.forEach(f), from = (i, f) => F => F.slice(i).forEach(f);
   read('a needle that never takes the new loop', 'Animation 1', 'diary', each(f => { const q = f.N.F3; if (q.on.length === 1 && q.on[0].c === 1) q.on = [{ c: 0, k: 2 }]; else q.on = q.on.filter(l => l.c !== 1); }));
   read('an old loop that stays on', 'Animation 1', 'diary', each(f => { const q = f.N.F3; if (!q.on.some(l => l.c === 0)) q.on.unshift({ c: 0, k: 2 }); }));

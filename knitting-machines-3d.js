@@ -13,7 +13,7 @@
 // Where there are several yarns, each has its own colour. Every loop to follow also carries a letter.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { P, R, S45, HC, VERGE, BEDS, HEIGHT, RACK0, NEEDLE as N, onBed as at3, offBed, smooth, lift, drop } from './knitting-machines-yarn.js';
+import { P, R, S45, HC, VERGE, BEDS, HEIGHT, RACK0, NEEDLE as N, onBed as at3, offBed, smooth, lift, drop, PLY } from './knitting-machines-yarn.js';
 import { GUIDE } from './knitting-machines-warp.js';
 
 export { THREE };
@@ -45,21 +45,26 @@ export function webglOK() {
 export async function ready() { if (!webglOK() && !SOFT) SOFT = await import('./knitting-machines-soft.js'); return SOFT ? 'soft' : 'webgl'; }
 export const ground = () => getComputedStyle(document.documentElement).getPropertyValue('--color-ground').trim() || '#060707';
 
-// host: an element, given a <canvas> and an <svg>. o.at: the point looked at; o.az, o.el: where it is seen from, in degrees (0, 0: straight on,
+// host: an element, given a <canvas> and an <svg>. o.persp: seen in perspective, from this far away in mm (without: every line of sight parallel). o.at: the point looked at; o.az, o.el: where it is seen from, in degrees (0, 0: straight on,
 // from the operator's side; 90: from the right). o.box: what has to be in the picture, in mm right of and above that point: [left, right, bottom,
 // top]; o.pad(v): the room its labels need round that, in pixels: [left, right, top, bottom]; o.fit 'x': the box takes up the view's whole width,
 // whatever its height (a view that lines up with a loop map); o.low: how far down the drawing goes on, for a view with height to spare. clip: planes
 // that cut it open; before, after: run round every drawing (to hide what this view does not show)
 export function makeView(host, o = {}) {
   if (!host.querySelector('canvas')) host.insertAdjacentHTML('afterbegin', '<canvas></canvas><svg class="km3-labels" aria-hidden="true"></svg>');
-  const canvas = host.querySelector('canvas'), svg = host.querySelector('svg'), ctx = canvas.getContext('2d'), cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 600);
+  const canvas = host.querySelector('canvas'), svg = host.querySelector('svg'), ctx = canvas.getContext('2d'), far = o.persp || 200, cam = o.persp ? new THREE.PerspectiveCamera(30, 1, o.persp / 30, o.persp * 4) : new THREE.OrthographicCamera(-1, 1, 1, -1, 1, 600);
   const v = { host, canvas, svg, cam, o, w: 0, h: 0, cw: 0, ch: 0, labels: true, clip: o.clip || [], turned: false, onTurn: null };
   const home = () => {
-    const az = (o.az || 0) * D2R, el = (o.el || 0) * D2R, t = V(...o.at); cam.position.set(t.x + 200 * Math.sin(az) * Math.cos(el), t.y + 200 * Math.sin(el), t.z + 200 * Math.cos(az) * Math.cos(el)); cam.up.set(0, 1, 0); cam.lookAt(t); cam.zoom = 1; v.turned = false;
+    const az = (o.az || 0) * D2R, el = (o.el || 0) * D2R, t = V(...o.at); cam.position.set(t.x + far * Math.sin(az) * Math.cos(el), t.y + far * Math.sin(el), t.z + far * Math.cos(az) * Math.cos(el)); cam.up.set(0, 1, 0); cam.lookAt(t); cam.zoom = 1; v.turned = false;
   };
+  // (o.hold instead of o.box: the points of the scene that have to be in the picture, seen from where the view starts)
+  const held = () => { cam.updateMatrixWorld(); const inv = cam.matrixWorld.clone().invert(), b = [1e9, -1e9, 1e9, -1e9]; for (const p of o.hold) { const q = (p.isVector3 ? p.clone() : V(...p)).applyMatrix4(inv), k = o.persp ? far / Math.max(1, -q.z) : 1; b[0] = Math.min(b[0], q.x * k); b[1] = Math.max(b[1], q.x * k); b[2] = Math.min(b[2], q.y * k); b[3] = Math.max(b[3], q.y * k); } return b; };
   v.frame = () => {
-    const [x0, x1, y0, y1] = o.box, [l, r, t, b] = o.pad ? o.pad(v) : [0, 0, 0, 0], kx = (v.cw - l - r) / (x1 - x0), k = o.fit === 'x' ? kx : Math.min(kx, (v.ch - t - b) / (y1 - y0)), w = v.cw / k, h = v.ch / k, more = h - (y1 - y0) - (t + b) / k, down = clamp(more, 0, y0 - (o.low ?? y0));
-    cam.left = x0 - l / k - (w - (x1 - x0) - (l + r) / k) / 2; cam.right = cam.left + w; cam.top = y1 + t / k + (more - down) / 2; cam.bottom = cam.top - h; cam.updateProjectionMatrix();
+    const [x0, x1, y0, y1] = v.box ||= o.hold ? held() : o.box, [l, r, t, b] = o.pad ? o.pad(v) : [0, 0, 0, 0], kx = (v.cw - l - r) / (x1 - x0), k = o.fit === 'x' ? kx : Math.min(kx, (v.ch - t - b) / (y1 - y0)), w = v.cw / k, h = v.ch / k, more = h - (y1 - y0) - (t + b) / k, down = clamp(more, 0, y0 - (o.low ?? y0));
+    const L = x0 - l / k - (w - (x1 - x0) - (l + r) / k) / 2, T = y1 + t / k + (more - down) / 2;
+    // (seen in perspective: the same frame, at the distance of the point looked at; what is nearer is larger)
+    if (o.persp) { const f = cam.near / far; cam.projectionMatrix.makePerspective(L * f, (L + w) * f, T * f, (T - h) * f, cam.near, cam.far); cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); return; }
+    cam.left = L; cam.right = L + w; cam.top = T; cam.bottom = T - h; cam.updateProjectionMatrix();
   };
   v.resize = () => {
     const r = canvas.getBoundingClientRect(); if (!r.width || !r.height) return; const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -108,7 +113,7 @@ export function makeView(host, o = {}) {
   };
   v.home = () => { home(); v.frame(); }; home();
   if (o.turn !== false) {
-    const c = new OrbitControls(cam, canvas); c.enableDamping = false; c.enablePan = false; c.enableZoom = true; c.minZoom = 0.6; c.maxZoom = 5; c.target.set(...o.at); c.update(); v.controls = c;
+    if (o.persp) cam.updateProjectionMatrix = v.frame; const c = new OrbitControls(cam, canvas); c.enableDamping = false; c.enablePan = false; c.enableZoom = true; c.minZoom = 0.6; c.maxZoom = 5; c.minDistance = far / 4; c.maxDistance = far * 1.7; c.target.set(...o.at); c.update(); v.controls = c;
     c.addEventListener('change', () => { if (!v.quiet) { v.turned = true; v.onTurn && v.onTurn(); } }); v.home = () => { v.quiet = true; home(); c.target.set(...o.at); c.update(); v.quiet = false; v.turned = false; v.frame(); };
   }
   if (typeof ResizeObserver === 'function') new ResizeObserver(() => { const a = v.w, b = v.h; v.resize(); if (v.w !== a || v.h !== b) o.redraw && o.redraw(); }).observe(host);
@@ -248,7 +253,14 @@ export class ClothDrawing {
     const loops = new Map(), live = new Set(), on = cloth.loops(m), over = new Map(); for (const q of needles) for (const l of on[q.id] || []) if (!l.from || !over.has(l.id)) over.set(l.id, q);
     for (const y of yarns) { const t = this.tube('c' + (y.c % 40 + 40) % 40), from = [], pts = smooth(y.pts, 0.42, from), col = this.dye(y, from, m), f = y.age >= old ? gone : 1; live.add(t); heads(coming(cloth, m, y, on), from, pts, loops, over); t.set(pts, i => f < 1 ? col[i].map(v => v * f) : col[i]); y.drawn = pts; }
     for (const t of this.tubes.values()) if (!live.has(t)) t.hide();
-    this.carrier.visible = !!e; this.carrier.userData.by = m.p.by; if (e) { this.carrier.position.set(...e); this.feed.set(Array.from({ length: 13 }, (_, i) => [e[0], e[1] + this.supply * i / 12, e[2]]), rgb(look({ id: '', c: m.p.c0 + 1 }, m).c)); } else this.feed.hide();
+    // (a carrier that feeds two yarns: both run through its one eyelet, the second a little behind and above the first)
+    const e2 = e && m.p.yarn && m.p.plus ? cloth.eye(m, { d: m.d, ...m.p.plus[0] }) : null;
+    this.carrier.visible = !!e; this.carrier.userData.by = m.p.by; if (e) { this.carrier.position.set(...(e2 ? e.map((v, k) => (v + e2[k]) / 2) : e)); this.feed.set(Array.from({ length: 13 }, (_, i) => [e[0], e[1] + this.supply * i / 12, e[2]]), rgb(look({ id: '', c: m.p.c0 + 1 }, m).c)); } else this.feed.hide();
+    if (e2 && !this.feed2) this.feed2 = new Tube(this.scene, 'yarn from the carrier, the second', { sides: this.sides });
+    if (this.feed2) { if (e2) this.feed2.set(Array.from({ length: 13 }, (_, i) => [e2[0], e2[1] + this.supply * i / 12, e2[2]]), rgb(look({ id: '', c: m.p.c0 + 1 + PLY }, m).c)); else this.feed2.hide(); }
+    // (the other carriers, where they wait)
+    { const W = cloth.waiting ? cloth.waiting(m) : [], on = new Set(); this.others ||= new Map(); for (const q of W) { let o = this.others.get(q.by); if (!o) this.others.set(q.by, o = { carrier: makeCarrier(this.scene), feed: new Tube(this.scene, 'yarn from the waiting carrier ' + q.by, { sides: this.sides }) }); on.add(q.by); o.carrier.userData.by = q.by; o.carrier.visible = true; o.carrier.position.set(...q.at); o.feed.set(Array.from({ length: 13 }, (_, i) => [q.at[0], q.at[1] + this.supply * i / 12, q.at[2]]), rgb(look({ id: '', c: q.c, by: q.by }, m).c)); }
+      for (const [by, o] of this.others) if (!on.has(by)) { o.carrier.visible = false; o.feed.hide(); } }
     return { needles, yarns, eye: e, loops };          // (loops: each loop's yarn, from the place where it hangs outwards)
   }
 }

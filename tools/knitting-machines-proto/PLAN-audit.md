@@ -244,6 +244,18 @@ Full notes with quotes and links: `research/four-bed-transfers.md`, `research/fr
 - The checks' own rules: a page that hangs or throws is reported as not measured, and an empty selection is an error, so
   neither can read as "no violations".
 
+## After Phase 2: the views in perspective (Dec 26)
+
+Eva, on the merged page: "The audit removed the 3D animations?" Nothing was removed from the 3D code, but Phase 2 drew every view with a
+parallel camera, square on from the operator's side, and that reads as a flat diagram. The main view of every animation is now seen
+in perspective, from the operator's left and above (Animations 1 to 4, 6, 7), from outside (5), over the whole machine (5, 8), and the
+two needles of section 02 and the pair of section 16. Titles say "drag to turn". The yarn is the same solved yarn, so the geometry
+counts do not move; the layout check passes at 1280 and 390 px, and without WebGL.
+
+What Phase 2 did take out of 3D, because no yarn was solved for it: the cast-on and the bind-off (section 12, loop maps only), and
+intarsia and plating (section 14, still figures). Each needs a scene of its own in `solve/` (bare needles and a gripper; a chain at an
+edge; two yarns meeting at a join; two yarns in one hook), and the solver's scenes so far all stand between two plain neighbours.
+
 ## For Phase 3
 
 At 390 px Animation 3's front bed has no name in the view from above. The four-bed side view is small at 1280 px with height to spare.
@@ -259,3 +271,15 @@ carriers before they are taught; `aside#holding` mentions racking before section
 saying what it is. Section 17 has placeholders. The glossary's weft entry names the wrong sections. Diagram F's card keeps two sources in brackets
 that have no note. Yarn A is ink in section 14's figures and the notation and petrol in Animation 4. Word count "before": the page at `e77f886`.
 After cutting citations: `node tools/knitting-machines-proto/notes.mjs --write`.
+
+## Dec 26: the cast-on is back in 3D
+
+Solved as its own scene (`solve/scenes/caston.mjs`, clip `caston.json`): eight empty needles, the yarn's end in a clamp.
+The order changed to needles 2, 4, 6, 8, then 7, 5, 3, 1, then every needle knits: a row has to end on a needle that takes
+the yarn, or it has nothing to turn round. `check-geometry` and `check-logic` read it like any other animation (both zero).
+The bind-off has a 3D view since Dec 27 (five needles, `bindoff.json`, both checks at zero; recipe in `solve/scenes/bindoff.sh`).
+Plating and intarsia have 3D views since Dec 27, in their §14 cards (`plating.json`, five needles, two rows; `intarsia.json`, six needles, four
+passes). Plating: one carrier, both yarns through its one eyelet, yarn B a little behind and above yarn A; in every hook B lies nearer the
+head. Intarsia: A across with a tuck on B's first needle, B across (that needle casts the tuck off with its old loop) with a tuck on A's
+first needle, A back, B back. An order where each yarn knits there and straight back was tried and dropped: such a tuck has both legs on one
+side and is not round its needle. The page shows the carriers one after the other and says so.

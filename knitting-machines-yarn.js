@@ -148,6 +148,16 @@ export function at(tr, s, out = new Float64Array(tr.w)) {
 // ------------------------------------------------------------------------------------------------
 // (from: a list that is given, for each point put out, the control point it lies on or after)
 export function smooth(c, h = 0.42, from = null) {
+  // (a yarn that goes on into another, c.pre and c.post: the points of those next to the joint. The run is made through them too and cut back to
+  // this yarn's own stretch, so that it bends through the joint as one yarn does)
+  if (c.pre || c.post) { const pre = c.pre || [], all = [...pre, ...c, ...(c.post || [])], f = [], o = smooth(all, h, f), a = pre.length, b = a + c.length - 1, out = [], put = (p, g) => { out.push(p); from && from.push(g - a); }, cut = (i, g) => { const u = (g - f[i - 1]) / (f[i] - f[i - 1] || 1); put([0, 1, 2].map(k => o[i - 1][k] + (o[i][k] - o[i - 1][k]) * u), g); };
+    for (let i = 0; i < o.length; i++) { if (i && f[i - 1] < a - 1e-9 && f[i] > a + 1e-9) cut(i, a); if (i && f[i - 1] < b - 1e-9 && f[i] > b + 1e-9) cut(i, b); if (f[i] >= a - 1e-9 && f[i] <= b + 1e-9) put(o[i], f[i]); }
+    // (both yarns end on the joint itself)
+    const pin = (e, to) => { const n = out.length, at = j => out[e ? n - 1 - j : j], w = [0, 1, 2].map(k => to[k] - at(0)[k]); [1, 0.6, 0.3, 0.1].forEach((g, j) => { if (j < n - 4) { const v = at(j), u = [v[0] + w[0] * g, v[1] + w[1] * g, v[2] + w[2] * g]; out[e ? n - 1 - j : j] = u; } }); };
+    if (out.length > 8) { if (c.pre) pin(0, c[0]); if (c.post) pin(1, c[c.length - 1]); }
+    // (no two points on one spot: the cut at a joint can fall on a point that is there already)
+    for (let i = out.length - 2; i > 0; i--) if (Math.hypot(out[i][0] - out[i + 1][0], out[i][1] - out[i + 1][1], out[i][2] - out[i + 1][2]) < 0.02 || (i === 1 && Math.hypot(out[1][0] - out[0][0], out[1][1] - out[0][1], out[1][2] - out[0][2]) < 0.02)) { out.splice(i, 1); from && from.splice(from.length - out.length - 1 + i, 1); }
+    return out; }
   const q = [], src = [], far = (p, l) => Math.hypot(p[0] - l[0], p[1] - l[1], p[2] - l[2]);
   c.forEach((p, i) => { const l = q[q.length - 1]; if (!l || far(p, l) > 0.3) { q.push(p); src.push(i); } });
   { const e = c[c.length - 1]; while (q.length > 2 && far(q[q.length - 1], e) < 0.3) { q.pop(); src.pop(); } q.push(e); src.push(c.length - 1); }
@@ -210,6 +220,8 @@ export function join(yarn, piece) {
 // lays yarn; 0, -1, -2, ... hang from the start.
 // ------------------------------------------------------------------------------------------------
 export const num = (c, x) => at({ k: c.k, v: c.v, w: 1 }, x, [0])[0];     // a number that changes with the stage
+// a pass may lay a second yarn into the same hooks (plus: [{ by, from, to, off: its eyelet, in mm from the first }]): that yarn's courses are named PLY higher
+export const PLY = 100;
 export const PARK = 1.6;                      // a carrier waits this many pitches past the edge needle
 export const XA = -3.7, XB = 5.55;            // a pass: every needle's stages, with a little rest each side
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
@@ -227,12 +239,12 @@ export class Cloth {
   // just knit; sag: for a row not all needles make, how the fabric gives (see `gives`); from, to: where the carrier waits and stops, in pitches; xb: the
   // last needle's stage at the end, xa: the first needle's at the start, for a carriage that comes from further off; rack: [from, to] instead of a pass: the back bed shifts }]. Without clips it still
   // knows what every needle does.
-  constructor({ knit = null, edge = null, edged = !!edge, n = 7, courses = 6, windows = [], back = [], upper = false, bare = false, passes = [{ d: 1 }, { d: -1 }] }) {
-    Object.assign(this, { knit, edge, edged, n, courses, back, upper, bare, bb: upper ? 'U' : 'B' }); let t = 0, c = 0, r = 0;
+  constructor({ knit = null, edge = null, edged = !!edge, n = 7, courses = 6, windows = [], back = [], upper = false, bare = false, old, passes = [{ d: 1 }, { d: -1 }] }) {
+    Object.assign(this, { knit, edge, edged, n, courses, back, upper, bare, old, bb: upper ? 'U' : 'B' }); let t = 0, c = 0, r = 0;
     this.passes = passes.map((q, i) => { const p = { ...q, d: q.d ?? 1, yarn: q.yarn ?? !q.rack, xb: q.xb ?? XB, xa: q.xa ?? XA, i, t0: t, c0: c, r0: r }; p.span = q.span ?? (p.rack ? 2.4 : n - 1 + p.xb - p.xa); t += p.span; if (p.yarn) c++; if (p.rack) r = p.rack[1]; p.part = p.yarn && Object.values(p.op || {}).includes('H'); return p; }); this.length = t;
     this.lay(windows);
   }
-  lay(windows) { this.windows = windows; this.over = new Array(this.n).fill(null); for (const w of windows) for (let k = 1; k < w.clip.n - 1; k++) this.over[w.k + k] = w; return this; }
+  lay(windows) { this.windows = windows; this.over = new Array(this.n).fill(null); for (const w of windows) for (let k = w.clip.bare ? 0 : 1; k < w.clip.n - (w.clip.bare ? 0 : 1); k++) this.over[w.k + k] = w; return this; }      // (a window solved on bare needles has no plain neighbours: it is the whole bed)
   // the moment t: which pass, how far into it, the carriage's place X
   when(t) { const { passes, n } = this; t = clamp(t, 0, this.length); let i = 0; while (i < passes.length - 1 && t >= passes[i + 1].t0) i++; const p = passes[i], s = t - p.t0; return { t, p, s, d: p.d, X: p.rack ? null : p.d > 0 ? s + p.xa : n - 1 - p.xa - s }; }
   op(id, m) { return m.p.op?.[id] || (id[0] === 'F' && this.holds(m.p, +id.slice(1)) ? 'H' : id[0] === 'F' && m.p.yarn ? 'K' : '-'); }
@@ -280,7 +292,7 @@ export class Cloth {
     return edge && k === out ? num(edge.th.A, x) : edge && k === back ? num(edge.th.B, x) : num(knit.th, x);
   }
   // the eyelet: parked beside the edge (or where it was left) until the carriage takes it along, dropped where it stops
-  eye({ p, X, d }) { const [a, b] = this.way(p); return p.yarn ? [(d > 0 ? clamp(X, a, b) : clamp(X, b, a)) * P, EYE.y, EYE.z] : null; }
+  eye({ p, X, d }, f = p) { const [a, b] = this.way(f), o = f.off || [0, 0, 0]; return p.yarn ? [(d > 0 ? clamp(X, a, b) : clamp(X, b, a)) * P + o[0], EYE.y + o[1], EYE.z + o[2]] : null; }
   way(p) { const e = this.edged ? PARK : -XA, l = -e, r = this.n - 1 + e; return [p.from ?? (p.d > 0 ? l : r), p.to ?? (p.d > 0 ? r : l)]; }
   // where it stands meanwhile, in a pass that lays no yarn: where the last one left it, or where the next one starts
   parked({ p }) { const last = this.passes.filter(q => q.yarn && q.i < p.i).pop(), next = this.passes.find(q => q.yarn && q.i > p.i); return last ? [this.way(last)[1] * P, EYE.y, EYE.z] : next ? [this.way(next)[0] * P, EYE.y, EYE.z] : null; }
@@ -322,15 +334,19 @@ export class Cloth {
   // course c (as made: 1 is the first pass's) left to right, or null when there is none yet. marks: [loop, from, to], the
   // stretch of points that is each needle's loop; tail: the stretch still on its way to the eyelet
   course(c, m) {
-    const { n, over, edge } = this, lo = this.edged ? 0 : -1, hi = this.edged ? n - 1 : n, now = m.p.yarn && c === m.p.c0 + 1, d = m.d; if (c > m.p.c0 + (m.p.yarn ? 1 : 0)) return null; const q = [], marks = q.marks = [], add = (p, id) => { const a = Math.max(0, q.length - 1); join(q, p); marks.push([c + '.' + id, a, q.length - 1]); };
-    if (!now) { for (let k = lo; k <= hi; k++) { const w = over[k]; if (!w) { if (this.made(c, k)) add(this.hang(c, k, m), 'F' + k); continue; } const tl = this.local(w, m); for (const id of w.clip.rows[c] || w.clip.rows[0] || []) { const j = w.k + +id.slice(1); add(this.solved(w, c + '.' + id, tl, m) || this.hang(c, j, m), id[0] + j); } k = w.k + w.clip.n - 2; } return q; }
+    const name = c, fd = c >= PLY / 2 ? this.feedOf(c - PLY) : null; if (c >= PLY / 2) { if (!fd) return null; c -= PLY; }
+    const { n, over, edge } = this, lo = this.edged ? 0 : -1, hi = this.edged ? n - 1 : n, now = m.p.yarn && c === m.p.c0 + 1, d = m.d; if (c > m.p.c0 + (m.p.yarn ? 1 : 0)) return null; const q = [], marks = q.marks = [], add = (p, id) => { const a = Math.max(0, q.length - 1); join(q, p); marks.push([name + '.' + id, a, q.length - 1]); };
+    if (!now) { for (let k = lo; k <= hi; k++) { const w = over[k]; if (!w) { if (this.made(c, k)) add(this.hang(c, k, m), 'F' + k); continue; } const tl = this.local(w, m); for (const id of w.clip.rows[name] || (fd ? null : w.clip.rows[0]) || []) { const j = w.k + +id.slice(1); const p = this.solved(w, name + '.' + id, tl, m) || (this.bare || w.clip.bare ? null : this.hang(c, j, m)); if (p) add(p, id[0] + j); }
+        // (while a pass lays no yarn the carrier waits, its yarn on the last loop it made: the whole bed's clip has that stretch too)
+        if (w.clip.bare && q.length && ((!m.p.yarn && c === m.p.c0) || (!fd && this.waits(c, m)))) { const nm = name + '~' + (w.clip.rows[name] || []).length, g = this.solved(w, nm, tl); if (g) { const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]); if (far(g[g.length - 1], q[0]) < far(g[0], q[q.length - 1])) { const sh = g.length - 1; q.unshift(...g.slice(0, -1)); for (const mk of marks) { mk[1] += sh; mk[2] += sh; } q.tail = [nm, 0, sh]; } else { const a = q.length - 1; join(q, g); q.tail = [nm, a, q.length - 1]; } } }
+        k = w.k + w.clip.n - (w.clip.bare ? 1 : 2); } return q; }
     // the one being laid: from the edge it starts at to the eyelet
-    const put = (p, id) => { if (d < 0) p.reverse(); if (id) add(p, id); else join(q, p); }, eye = this.eye(m); let k = d > 0 ? lo : hi, done = false;
+    const put = (p, id) => { if (d < 0) p.reverse(); if (id) add(p, id); else join(q, p); }, eye = this.eye(m, fd || m.p); let k = d > 0 ? lo : hi, done = false;
     while (k >= lo && k <= hi && !done) {
       const w = over[k];
-      if (!w) { if (!this.made(c, k)) { if (q.length) { q.push([...eye]); done = true; } k += d; continue; } const p = this.plain(0, k, m); if (!p) break; put(p, 'F' + k); if (this.xi(k, m) < 0.5) done = true; k += d; continue; }
-      const tl = this.local(w, m), ids = d > 0 ? w.clip.rows[c] : [...w.clip.rows[c]].reverse(); let j = 0; for (const id of ids) { const p = this.solved(w, c + '.' + id, tl, m); if (!p) break; put(p, id[0] + (w.k + +id.slice(1))); j++; }
-      if (j < ids.length || m.p.to != null) { const tail = w.clip.t[c + '~' + j], p = this.solved(w, c + '~' + j, tail && m.s < 0.2 ? Math.max(tl, tail.k[0]) : tl), a = Math.max(0, q.length - 1); if (p) { put(p); q.tail = [c + '~' + j, a, q.length - 1]; } else if (q.length) q.push([...eye]); done = true; } else k = d > 0 ? w.k + w.clip.n - 1 : w.k;
+      if (!w && fd) return null; if (!w) { if (!this.made(c, k)) { if (q.length) { q.push([...eye]); done = true; } k += d; continue; } const p = this.plain(0, k, m); if (!p) break; put(p, 'F' + k); if (this.xi(k, m) < 0.5) done = true; k += d; continue; }
+      const tl = this.local(w, m), ids = d > 0 ? w.clip.rows[name] || [] : [...(w.clip.rows[name] || [])].reverse(); let j = 0; for (const id of ids) { const p = this.solved(w, name + '.' + id, tl, m); if (!p) break; put(p, id[0] + (w.k + +id.slice(1))); j++; }
+      if (j < ids.length || (fd || m.p).to != null) { const tail = w.clip.t[name + '~' + j], p = this.solved(w, name + '~' + j, tail && m.s < 0.2 ? Math.max(tl, tail.k[0]) : tl), a = Math.max(0, q.length - 1); if (p) { put(p); q.tail = [name + '~' + j, a, q.length - 1]; } else if (q.length) q.push([...eye]); done = true; } else k = d > 0 ? w.k + w.clip.n - (w.clip.bare ? 0 : 1) : w.k - (w.clip.bare ? 1 : 0);
     }
     if (!q.length) return null;
     if (!done) { const e = d > 0 ? n - 1 : 0; if (edge && this.plain(0, e, m)) put(lay(at(edge.t.At, this.xi(e, m)), e * P, d)); else q.push([...eye]); }
@@ -340,14 +356,31 @@ export class Cloth {
   }
   // every course as one yarn, left to right (one knitted to the left is made the other way, but drawn the same)
   yarns(m) {
-    const out = [], c0 = m.p.c0 + (m.p.yarn ? 1 : 0); for (let c = c0; c > m.p.c0 + 1 - this.courses; c--) { const pts = this.course(c, m); if (pts && pts.length > 2) out.push({ c, by: this.by(c), age: m.p.c0 + 1 - c, pts }); }
+    const out = [], c0 = m.p.c0 + (m.p.yarn ? 1 : 0); for (let c = c0; c > m.p.c0 + 1 - this.courses; c--) { const pts = this.course(c, m); if (pts && pts.length > 2) out.push({ c, by: this.by(c), age: m.p.c0 + 1 - c, pts }); if (c > 0 && this.feedOf(c)) { const b = this.course(c + PLY, m); if (b && b.length > 2) out.push({ c: c + PLY, by: this.by(c + PLY), age: m.p.c0 + 1 - c, pts: b, ply: 1 }); } }
+    // (a carrier that has not knitted yet waits with its yarn, which runs to it from where its end is held)
+    { const w = this.windows.find(w => w.clip.bare === 'whole'), seen = new Set(); if (w) for (const p of this.passes) { if (!p.yarn || p.by === undefined || seen.has(p.by)) continue; seen.add(p.by); if (p.i <= m.p.i) continue; const g = this.solved(w, (p.c0 + 1) + '~0', this.local(w, m)); if (g && g.length > 2) { g.marks = []; out.push({ c: p.c0 + 1, by: p.by, age: 0, pts: g, idle: true }); } } }
+    // (each yarn's own rows, newest first: a second yarn in the same hooks, or one carrier's among several; the rows from the start are the yarn's named in `old`)
+    const who = y => (y.ply ? '+' : '') + (y.c > 0 ? y.by ?? '' : this.old ?? ''), names = [...new Set(out.map(who))], chains = names.length > 1 ? names.map(k => out.filter(y => who(y) === k)) : null;
+    for (const ch of chains || [out]) ch.forEach((y, i) => { y.joins = [ch[i - 1], ch[i + 1]].filter(Boolean).map(q => q.c); });      // (the rows it runs on into)
     // (while a pass lays no yarn the carrier waits beside the edge, its yarn on the last loop of the row before)
     if (this.edge && !m.p.yarn) { const pts = this.plain(0, this.next(0, m) > 0 ? 0 : this.n - 1, m); pts.marks = []; out.unshift({ c: m.p.c0 + 1, by: this.by(m.p.c0 + 1), age: 0, pts }); }
     // where the yarn turned from one row into the next, the two meet
-    for (let i = 1; i < out.length; i++) { const a = out[i - 1].pts, b = out[i].pts; for (const e of [0, 1]) { const u = e ? a.length - 1 : 0, v = e ? b.length - 1 : 0, w = [0, 1, 2].map(k => (b[v][k] - a[u][k]) / 2), l = Math.hypot(...w); if (l > 0.25 || l < 1e-9) continue; NEAR.forEach((f, j) => { const s = e ? -j : j, p = a[u + s], q = b[v + s]; for (let k = 0; k < 3; k++) { if (p) p[k] += w[k] * f; if (q) q[k] -= w[k] * f; } }); } }
+    for (const ch of chains || [out]) for (let i = 1; i < ch.length; i++) { const a = ch[i - 1].pts, b = ch[i].pts; for (const e of [0, 1]) { const u = e ? a.length - 1 : 0, v = e ? b.length - 1 : 0, w = [0, 1, 2].map(k => (b[v][k] - a[u][k]) / 2), l = Math.hypot(...w); if (l > 0.25 || l < 1e-9) continue; NEAR.forEach((f, j) => { const s = e ? -j : j, p = a[u + s], q = b[v + s]; for (let k = 0; k < 3; k++) { if (p) p[k] += w[k] * f; if (q) q[k] -= w[k] * f; } }); } }
+    // (the whole bed's clip is one yarn from course to course: each stretch is rounded through its joint with the next, see smooth)
+    if (this.windows.some(w => w.clip.bare === 'whole')) for (const ch of chains || [out]) for (let i = 1; i < ch.length; i++) { const A = ch[i - 1].pts, B = ch[i].pts, far = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]), G = 7;
+      for (const [ea, eb] of [[0, 0], [0, 1], [1, 0], [1, 1]]) { const pa = ea ? A[A.length - 1] : A[0], pb = eb ? B[B.length - 1] : B[0]; if (far(pa, pb) > 0.2) continue; for (let k = 0; k < 3; k++) pa[k] = pb[k] = (pa[k] + pb[k]) / 2; const near = (Q, e) => e ? Q.slice(-G - 1, -1).reverse() : Q.slice(1, G + 1), na = near(B, eb), nb = near(A, ea);      // (the other's points, from the joint outwards)
+        if (ea) A.post = na; else A.pre = na.reverse(); if (eb) B.post = nb; else B.pre = nb.reverse(); break; } }
     return out;
   }
-  by(c) { return c > 0 ? this.passes.find(p => p.yarn && p.c0 === c - 1)?.by : undefined; }
+  // is course c the last its carrier made, while another carrier knits? Then its yarn runs on to where that carrier waits
+  waits(c, m) { if (c <= 0 || !m.p.yarn) return false; const b = this.by(c); return b !== undefined && b !== m.p.by && !this.passes.some(p => p.yarn && p.by === b && p.c0 + 1 > c && p.i <= m.p.i); }
+  // the carriers that stand still at this moment: [{ by, at: its eyelet, c: the course its yarn made last, or will make first }]
+  // (only where the fabric's own yarn has a carrier too: elsewhere the carriers all park in one place beside the bed, and one is drawn)
+  waiting(m) { const out = [], names = [...new Set(this.passes.filter(p => p.yarn && p.by !== undefined).map(p => p.by))]; if (names.length < 2 || this.old == null) return out;
+    for (const b of names) { if (m.p.yarn && m.p.by === b) continue; const mine = this.passes.filter(p => p.yarn && p.by === b), last = mine.filter(p => p.i < m.p.i).pop(), p = last || mine[0], o = p.off || [0, 0, 0], x = last ? this.way(last)[1] : this.way(p)[0]; out.push({ by: b, at: [x * P + o[0], EYE.y + o[1], EYE.z + o[2]], c: p.c0 + 1 }); } return out; }
+  by(c) { return c >= PLY / 2 ? this.feedOf(c - PLY)?.by : c > 0 ? this.passes.find(p => p.yarn && p.c0 === c - 1)?.by : undefined; }
+  // the second yarn of the pass that made course c, if it laid one
+  feedOf(c) { const p = c > 0 && this.passes.find(p => p.yarn && p.c0 === c - 1); return p && p.plus ? { d: p.d, ...p.plus[0] } : null; }
   fresh(l, m) { return !!m.p.yarn && l.c === m.p.c0 + 1; }                  // a loop of the row being made
   ends() { return [-0.62, this.n - 0.38]; }                                 // where the drawn piece of bed begins and stops
 }

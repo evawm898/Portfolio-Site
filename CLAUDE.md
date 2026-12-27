@@ -13398,6 +13398,18 @@ doc `claude/knitting-machines-field-note-brief.md`); section 10 (four beds) is t
   that cannot stretch, held clear of the steel and of itself, packed as clips in `knitting-machines-data/`. Change a needle, a bed or a cam and
   they have to be solved again. Never hand-place a loop. A new situation (another transfer, another hold) is a new scene there.
 - **Without WebGL** the page draws the same scene itself (`knitting-machines-soft.js`): there are no hand-drawn fallbacks to keep in step.
+- **The main 3D views are in PERSPECTIVE** (Eva, Dec 26: the audit's parallel views, seen square on, read as flat diagrams, "the 3D
+  animations were removed"). `makeView`'s `persp` is the eye's distance in mm; the frame is the same one, held at the point looked at
+  (an off-axis frustum, so labels and padding work as before). `hold` gives the points that must be in the picture instead of a box.
+  The views "from the side" and of the fabric stay parallel: they are sections, and the logic check reads them. The software
+  renderer draws both kinds. The cast-on has a 3D view since Dec 26 (`caston.json`, a `bare` scene: the page's whole bed, on empty needles; its
+  order is needles 2, 4, 6, 8, then 7, 5, 3, 1, then all knit, so each row ends on a needle that took the yarn). The bind-off has one since Dec 27 (`bindoff.json`, five needles;
+  `solve/scenes/bindoff.sh` is its whole recipe, and its film touches and repair windows belong to that one solve). Intarsia
+  and plating have 3D views since Dec 27 (§14's cards; `plating.json`, `intarsia.json`): a pass may lay a second yarn (`plus: [{ by, from, to,
+  off }]`, its rows named `PLY` = 100 higher), a fabric knitted before the scene has a yarn (`old: 'A'`), and a carrier that is not feeding waits
+  where its last pass left it. In plating both yarns run through ONE drawn eyelet. Intarsia's order is A across with a tuck, B across through
+  it, A back, B back: a tuck whose two legs both ran back into its own block would not be round the needle. `check-logic` holds plating's
+  second yarn to every hook (`ply`).
 - **Bed geometry** (front bed against two sources or more: F1 to F14 in the plan). Lower beds 45° each side; a 5 mm gap at a 5.08 mm
   pitch; every hook opens UP, away from the gap, on every bed, in the flat drawings too; at rest a head is level with the bed's edge;
   opposite needles pass a quarter pitch to the side of each other; the transfer spring is one leaf on one side of the stem, the
@@ -13427,7 +13439,7 @@ doc `claude/knitting-machines-field-note-brief.md`); section 10 (four beds) is t
 - **§13 "Increases and floats".** `INCREASE`: widening by one needle three ways on one clock (tuck, split, kickback; MIT is the only
   source for the kickback's use). Floats lie on the technical back; a front miss (MIT, the one source) first moves the stitches across.
 - **§14 "Colour on a flat machine".** `COLOUR`: stripes, intarsia, two-colour jacquard (float and birdseye backs), plating, each one simulator
-  run, face and back, plus a carrier plan. The intarsia join (a tuck) is described, not drawn.
+  run, face and back, plus a carrier plan. The intarsia join (a tuck) is drawn in the card's 3D animation; plating has one too.
 - **§15 "What goes wrong".** `FAULTS`: six cards; three print the simulator's own first warning; "Show it" stops an animation at a named step
   (`show: { player, step, f }`). Both stacked-loop limits are given (MIT 2 to 3 on one machine; Spencer 4 successive tucks).
 - **Section index.** Two static lists: the hero's `nav.tx-toc` and the sticky `nav.km-index`. Adding, moving or renumbering a section means editing

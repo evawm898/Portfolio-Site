@@ -650,7 +650,9 @@
   // strokes that jump
   K.run2D = async ({ player, ids, ts, hop = 6, deep = 3 }) => {
     const mod = await import('/knitting-machines-3d.js'), p = window.__km[player]; p.userPaused = true; p.pause(); const rec = [];
-    const at = t => { p.seek(t); const y = K.yarn2D({ ids }), o = { t, y }; return o; };
+    // (by: which carrier's yarn a loop map is drawing, where there are several. When another carrier takes over, the yarn drawn is another yarn:
+    // it has not jumped. The loops are still followed one by one)
+    const at = t => { p.seek(t); const y = K.yarn2D({ ids }), o = { t, y, by: Object.fromEntries(ids.map(i => [i, document.querySelector(`svg[data-kmp="${i}"] .km-map__carrier`)?.dataset.by || ''])) }; return o; };
     // how far a drawing's yarn moved, in its own units: furthest point of either frame from the other
     // (A, B: lists of strokes; a stroke that is in both, unchanged, has not moved. The nearest point is looked for in a grid of CELL units first:
     // only where there is none that near are all of them gone through)
@@ -674,7 +676,7 @@
     // appears on the yarn, an old one fades as it leaves its needle; what is all but faded is gone)
     const mid = P => P.reduce((a, q) => [a[0] + q[0] / P.length, a[1] + q[1] / P.length], [0, 0]);
     const hops = (a, b) => { const o = {}; for (const i of ids) {
-      const all = [a.y[i] || [], b.y[i] || []], was = new Map(all[0].filter(l => l.loop).map(l => [l.loop, l])), now = new Set(all[1].map(l => l.loop)), odd = new Set(all[0].filter(l => l.faint || l.loop && !now.has(l.loop)).concat(all[1].filter(l => l.faint || l.loop && !was.has(l.loop))).map(l => l.P)); let w = far(all[0].map(l => l.P), all[1].map(l => l.P), odd, all.flat().map(l => [l.x0, l.x1]).find(q => q[0] > -1e9), all.map(q => q.map(l => l.disc).filter(Boolean))), who = 'yarn';
+      const all = [a.y[i] || [], b.y[i] || []], was = new Map(all[0].filter(l => l.loop).map(l => [l.loop, l])), now = new Set(all[1].map(l => l.loop)), odd = new Set(all[0].filter(l => l.faint || l.loop && !now.has(l.loop)).concat(all[1].filter(l => l.faint || l.loop && !was.has(l.loop))).map(l => l.P)); let w = a.by[i] !== b.by[i] ? 0 : far(all[0].map(l => l.P), all[1].map(l => l.P), odd, all.flat().map(l => [l.x0, l.x1]).find(q => q[0] > -1e9), all.map(q => q.map(l => l.disc).filter(Boolean))), who = 'yarn';
       for (const l of all[1]) if (l.loop && was.has(l.loop) && l.P.length && was.get(l.loop).P.length) { const p = mid(l.P), q = mid(was.get(l.loop).P), d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (d > w) { w = d; who = 'loop ' + l.loop; } } if (w > hop) o[i] = { v: w, who };
     } return o; };
     const keep = (f, h) => rec.push({ t: f.t, bend: Object.fromEntries(ids.map(i => [i, (f.y[i] || []).filter(l => l.bend < 1).map(l => ({ n: l.n, tag: l.tag, v: l.bend, at: l.at }))])), turn: Object.fromEntries(ids.map(i => [i, (f.y[i] || []).filter(l => l.turn && l.turn.v > K.TURN).map(l => ({ n: l.n, ...l.turn }))])), hop: h });
@@ -727,9 +729,10 @@
     out.lines = S.yarn.map(y => ({ y: y.name, X: y.line.X, n: y.line.n, plum: y.line.plum })); return out;
   };
   // a float: where the yarn `fresh` lies past the needle at x, and where the loop `held` that this needle keeps hangs beside it.
-  // Which of them is nearer the front (+z)? Asked once the float has come down past the loop's head, to where its legs are
-  const floatOf = (st, x, fresh, held) => {
-    const A = st.lines.find(l => l.y === fresh), B = st.lines.find(l => l.y === held); if (!A || !B) return null; let y = 0, z = 0, n = 0; for (let i = 0; i < A.n; i++) if (Math.abs(A.X[i * 3] - x) < 0.6) { y += A.X[i * 3 + 1]; z += A.X[i * 3 + 2]; n++; } if (!n) return null; y /= n; z /= n; let top = -1e9; for (let i = 0; i < B.n; i++) if (Math.abs(B.X[i * 3] - x) < 2.3) top = Math.max(top, B.X[i * 3 + 1]); if (y > top - 1.5) return null;
+  // Which of them is nearer the front (+z)? Asked once the float has come down past the loop's head, to where its legs are (level: on
+  // bare needles nothing draws the yarn down yet: there the float lies level with the loop's head, in front of the hook that holds it)
+  const floatOf = (st, x, fresh, held, level = false) => {
+    const A = st.lines.find(l => l.y === fresh), B = st.lines.find(l => l.y === held); if (!A || !B) return null; let y = 0, z = 0, n = 0; for (let i = 0; i < A.n; i++) if (Math.abs(A.X[i * 3] - x) < 0.6) { y += A.X[i * 3 + 1]; z += A.X[i * 3 + 2]; n++; } if (!n) return null; y /= n; z /= n; let top = -1e9; for (let i = 0; i < B.n; i++) if (Math.abs(B.X[i * 3] - x) < 2.3) top = Math.max(top, B.X[i * 3 + 1]); if (level) { const q = st.needles.find(q => q.bed === 'F' && Math.abs(q.x - x) < 0.5); if (!q || !q.on.some(o => o.y === held)) return null; let w = 0, m = 0; for (let i = 0; i < B.n; i++) if (Math.abs(B.X[i * 3] - x) < 0.6) { w += B.X[i * 3 + 2]; m++; } return m ? z - w / m : null; } if (y > top - 1.5) return null;
     let w = 0, m = 0; for (let i = 0; i < B.n; i++) { const d = Math.abs(B.X[i * 3] - x); if (d > 0.5 && d < 2.3 && Math.abs(B.X[i * 3 + 1] - y) < 2.5) { w += B.X[i * 3 + 2]; m++; } } return m ? z - w / m : null;
   };
   // the same off a loop map: needles (their hooks' heights over the bed's edge, in pixels), rings, the carrier's mark, the names of the heights
@@ -739,7 +742,7 @@
     const labels = [...svg.querySelectorAll('.km-map__n')].filter(on).map(t => ({ x: num(t, 'x'), y: num(t, 'y'), s: t.textContent }));
     const needles = [...svg.querySelectorAll('.km-map__needle')].filter(on).map(g => { const l = g.querySelector('line'), x = num(l, 'x1'), y1 = num(l, 'y1'), y2 = num(l, 'y2'), front = y1 > y2, y = y2 + (front ? -4 : 4), e = edges[front ? 0 : 1].y, t = labels.filter(q => Math.abs(q.x - x) < 1 && (front ? q.y > e : q.y < e))[0]; return { bed: front ? 'F' : 'B', x, y, u: front ? e - y : y - e, no: t && t.s }; });
     const loops = [...svg.querySelectorAll('.km-map__loop')].filter(on).map(g => { const [x, y] = shift(g), f = g.querySelector('g').style.opacity; return { id: g.dataset.loop, x, y, off: f !== '' && +f < 0.999 }; }), car = svg.querySelector('.km-map__carrier');
-    return { needles, loops, levels, rack: edges[1] ? edges[1].dx : 0, eyelets: car && on(car) ? [{ x: shift(car)[0] }] : [] };
+    return { needles, loops, levels, rack: edges[1] ? edges[1].dx : 0, eyelets: car && on(car) ? [{ x: shift(car)[0], by: car.dataset.by || undefined }] : [] };
   };
   // the letters: on a loop map, each loop's own; in the view from the side, the needles that stand in the cut with what they hold (and
   // where on the picture it lies over them), and for every letter shown where its pointer ends, on which yarn, which yarn lies in front there,
@@ -760,7 +763,7 @@
   // side: the view from the side, whose letters are read
   K.states = async ({ player, ts, view = null, map = false, floats = [], side = null }) => {
     const mod = view && await import('/knitting-machines-3d.js'), p = window.__km[player], rec = [], host = map && document.querySelector(`[data-km="${player}"] .km-an__map`); p.userPaused = true; p.pause(); let f = null;
-    const flank = side && document.querySelector(`[data-km3d="${side}"]`); if (view) mod.PROBE.view = (v, scene, cam) => { if (side && v.host === flank && !f.cut) f.cut = cutOf(v, scene, cam); if (v.host.dataset.km3d === view && !f.solid) { f.solid = K.state(scene); if (floats.length) { const F = f.solid.needles.filter(q => q.bed === 'F').sort((a, b) => a.x - b.x); f.floats = floats.map(([k, a, b]) => floatOf(f.solid, F[k].x, a, b)); } delete f.solid.lines; } return false; };
+    const flank = side && document.querySelector(`[data-km3d="${side}"]`); if (view) mod.PROBE.view = (v, scene, cam) => { if (side && v.host === flank && !f.cut) f.cut = cutOf(v, scene, cam); if (v.host.dataset.km3d === view && !f.solid) { f.solid = K.state(scene); if (floats.length) { const F = f.solid.needles.filter(q => q.bed === 'F').sort((a, b) => a.x - b.x); f.floats = floats.map(([k, a, b, level]) => floatOf(f.solid, F[k].x, a, b, level)); } delete f.solid.lines; } return false; };
     for (const T of ts) { f = { T, t: 0 }; p.seek(T); f.t = p.scene.now.t; if (host) { f.map = K.mapState(host); f.map.letters = lettersOf(host); } if (f.cut) { await null; await null; const { yarns, ...cut } = f.cut; for (const q of cut.needles) for (const o of q.on) o.open = o.px.map(([x, y, , i]) => { const w = inFront(f.cut, x, y, 1.7 * f.cut.r); return (w.front || '').replace('*', '') === o.y && Math.abs(w.i - i) < 20; }); f.cut = { ...cut, letters: pointed(flank, f.cut), heads: Object.fromEntries(yarns.map(l => [l.y, l.top])) }; } rec.push(f); }
     if (view) mod.PROBE.view = null; return rec;
   };

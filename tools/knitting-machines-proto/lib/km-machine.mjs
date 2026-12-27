@@ -43,10 +43,11 @@ export function run({ n, beds = ['F', 'B'], start = {}, cars = {}, passes, cours
           const id = nameOf(bed, k), l = st[bed][k]; car.dir = dir;
           if (a === 'K' || a === 'T') {
             st.up[id] = a === 'K' ? 'clear' : 'tuck'; st.zone[id] = l.length ? (a === 'K' ? 'stem' : 'latch') : null; snap(a === 'K' ? 'rises to clearing height' : 'rises to tuck height', { at: id });
-            car.x = place(id, st.rack); car.feeding = id; l.push(`c${c}.${k + 1}`); snap('yarn laid in the open hook', { at: id }); car.feeding = null; car.x += 0.5 * dir;
+            car.x = place(id, st.rack); car.feeding = id; car.last = id; l.push(`c${c}.${k + 1}`); snap('yarn laid in the open hook', { at: id }); car.feeding = null; car.x += 0.5 * dir;
             if (a === 'K') { const old = l.splice(0, l.length - 1); delete st.up[id]; st.zone[id] = 'hook'; snap(old.length ? 'knock-over: the old loop goes over the new one' : 'back down with its first loop', { at: id, off: old }); }
             else { delete st.up[id]; st.zone[id] = 'hook'; snap('back down, old loop and new yarn both in the hook', { at: id }); }
-          } else { car.x = k; snap('misses: stays at rest, the yarn floats past behind its loop', { at: id, float: 'behind' }); }
+          } else if (car.last === id) car.x = k;       // (the needle the yarn has just turned at: the yarn comes out of its hook, it does not float past it)
+          else { car.x = k; snap('misses: stays at rest, the yarn floats past behind its loop', { at: id, float: 'behind', fresh: 'c' + c, old: l[l.length - 1].split('.')[0] }); }
         }
       }
       car.x = dir > 0 ? hi + 1 : lo - 1; car.feeding = null; snap('the pass ends'); st.held = [];
