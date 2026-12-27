@@ -3,7 +3,7 @@
 // page's own fabric at rest); the carrier waits beside the edge, its yarn on the edge loop: node scenes/bindoff.mjs out.json
 import fs from 'node:fs'; import { Scene, save, ease } from '../scene.mjs'; import { evenN } from '../knit.mjs'; import { SEG } from '../sim.mjs';
 import { NEEDLE as N, readClip, Cloth, XA } from '../../../../knitting-machines-yarn.js'; import { onBed, offBed, BEDS } from '../rig.mjs';
-const PINB = -(process.env.PINB || 1), LOW = +(process.env.LOW || 1.3), DOWN = -(process.env.DOWN || 0.8), SHO = +(process.env.SHO || 16.4);
+const GFADE = +(process.env.GFADE || 1.5), FLEX = +(process.env.FLEX || 0.8), CLEARX = +(process.env.CLEARX || 2.8), PINB = -(process.env.PINB || 1), LOW = +(process.env.LOW || 1.3), DOWN = -(process.env.DOWN || 0.8), SHO = +(process.env.SHO || 16.4);
 const [, , out] = process.argv, D = new URL('..', import.meta.url).pathname, n = +(process.env.N || 5), E = process.env;
 const needles = Array.from({ length: n }, (_, k) => ({ id: 'F' + k, bed: 'F', k })).concat(Array.from({ length: n - 1 }, (_, k) => ({ id: 'B' + k, bed: 'B', k })));
 // the passes, as the page has them
@@ -20,7 +20,7 @@ const st = (i, j, xi) => { const p = P(i); return p.t0 - XA + (p.d > 0 ? j : n -
 const sc = new Scene({ clip: D + 'clip-knit.json', n, needles, passes, below: 4, free: +(E.FREE || 1), start: (c, k) => rest[c + '.F' + k], carrier: { by: 'A', at: -1 }, turn: 1,
   // (a loop of the top row keeps its place until the stitch beside it begins; once it is knitted through, it hangs free)
   // (the edge loop's own place in the fabric keeps a hold on it: its feet stay there, and so does the end of it the chain starts from)
-  guide: (c, id, side, t) => c > 0 ? 0 : c < 0 || t < (num(id) ? when(num(id), -1.5) : st(0, 0, +(E.G0 || -3.4))) ? 0.3 : 0,
+  guide: (c, id, side, t) => c > 0 ? 0 : c < 0 ? 0.3 : 0.3 * (1 - ease((t - (num(id) ? when(num(id), -1.5) : st(0, 0, +(E.G0 || -3.4))) + GFADE) / GFADE)),      // (it lets go by degrees: let go at once, the edge springs to where the solver would have it)
   still: (c, id, t, side) => { if (c > 0) return 0; const j = num(id); if (c < 0) return j && j < n - 1 ? 1 - ease((t - when(j, 0.5)) / 1.5) : 1;      // (the row below gives only when the loop above it is knitted through)
     return 1 - ease((t - (j === 0 ? st(0, 0, -3) : side < 0 ? st(5 * (j - 1), j - 1, -3) : st(5 * (j - 1) + 2, j, -3))) / 1.5); },
   // (the loop that moves lies in the back needle's hook, then in the next front needle's)
@@ -41,10 +41,13 @@ sc.each = (t, p) => { for (let k = 0; k < n - 1; k++) { nd('B' + k).free = p.i =
   const y = sc.open.A; if (held(t, p)) { if (p.i % 5 === 4) wait(y, 'made' + p.i, TAUT); else wait(y, 'move' + Math.floor(p.i / 5), SLACK); y.tight = y.n - 1; } else go(y);
   // (and the foot of the last loop stays where it is, in the old loops it was drawn through: they grip the yarn. Without that the yarn that waits
   // runs into the loop as it is lifted, and what goes up the needle is a slack bight, not the loop)
-  if (p.i % 5 !== 4 && !E.NOPIN) { if (y.foot !== y.lock) { let j = y.lock; while (j > y.lock - 45 && y.at(j - 1)[1] < y.at(j)[1] - 0.05) j--; y.foot = y.lock; const q = y.at(j).slice(0, 3); y.pin.set(j, q); let Y = q[1]; if (!E.NOSINK) while (Math.max(offBed('F', Y, q[2])[1], offBed('B', Y, q[2])[1]) > PINB) Y -= 0.02; (y.sinks ||= []).push({ q, y0: q[1], y1: Y, t0: t }); } }
+  if (p.i % 5 !== 4 && !E.NOPIN) { if (y.foot !== y.lock) { let j = y.lock; while (j > y.lock - 45 && y.at(j - 1)[1] < y.at(j)[1] - 0.05) j--; y.foot = y.lock; const q = y.at(j).slice(0, 3); y.pin.set(j, q); let Y = q[1]; if (!E.NOSINK) while (Math.max(offBed('F', Y, q[2])[1], offBed('B', Y, q[2])[1]) > PINB) Y -= 0.02; let X1 = q[0]; if (!E.NOSIDE) for (const f of sc.needles) if (f.bed === 'F' && q[0] - f.x > 0 && q[0] - f.x < CLEARX) X1 = f.x + CLEARX; (y.sinks ||= []).push({ q, j, x0: q[0], x1: X1, z: q[2], y0: q[1], y1: Y, t0: t }); } }
   // (a held foot is drawn down under both beds' needles by degrees, as the take-down does: left where the loop was made, it is in the way of the
   // needle that comes up beside it)
-  for (const k of y.sinks || []) k.q[1] = k.y0 + (k.y1 - k.y0) * ease((t - k.t0) / 1.5); };      // (it stays held while the next stitch is made: that one takes its yarn from the carrier)      // (the foot: where the yarn that comes down from the carrier turns up into the loop)
+  // (and clear of the leaf of the needle beside it; and it gives a little towards the pull, as the loops that hold it do: held dead still, the yarn
+  // kinks over it when its loop is drawn aside)
+  for (const k of y.sinks || []) { const e = ease((t - k.t0) / 1.5), base = [k.x0 + (k.x1 - k.x0) * e, k.y0 + (k.y1 - k.y0) * e, k.z], a = y.at(k.j - 1), b = y.at(k.j + 1); let d = [0, 1, 2].map(c => ((a[c] + b[c]) / 2 - base[c]) * 0.7); const l = Math.hypot(...d); if (l > FLEX) d = d.map(v => v * FLEX / l);
+    for (let c = 0; c < 3; c++) k.q[c] += (base[c] + d[c] - k.q[c]) * 0.2; } };      // (it stays held while the next stitch is made: that one takes its yarn from the carrier)      // (the foot: where the yarn that comes down from the carrier turns up into the loop)
 { const before = sc.sim.before; sc.sim.before = t => { before(t); if (held(t, sc.now.p)) sc.open.A.tight = sc.open.A.n - 1; }; }
 const LONG = +(E.LONG || 21.5);
 sc.long(0, 'F0', LONG, st(0, 0, -2.7), st(0, 0, -0.7), 17.3);
