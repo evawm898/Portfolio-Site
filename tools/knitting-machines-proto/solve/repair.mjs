@@ -19,7 +19,7 @@ const frame = (f, t) => { const m = f.when(t); return { t, needles: f.needles(m)
 // page finds a yarn a hair too close to a part this solver knows only roughly, the bent end of a leaf spring)
 // (FEATHER=0.1: a push at one moment fades out over the kept moments within that time either side, so that it does not show as a jump)
 const FEATHER = +(process.env.FEATHER || 0);
-const BARS = { yy: 0.81, ys: +(process.env.YS || 0.43), bend: 0.4, latch: -1.5 };
+const BARS = { yy: 0.81, ys: +(process.env.YS || 0.43), bend: +(process.env.BEND || 0.4), latch: -1.5 };
 export function scan(f, times) { const out = []; let low = null; for (let i = 0; i < times.length; i += 200) { const r = measure(times.slice(i, i + 200).map(t => frame(f, t)), { bed: bedsOf(f), bars: BARS }); out.push(...r.list); if (!low) low = r.low; else for (const k in r.low) if (r.low[k][0] < low[k][0]) low[k] = r.low[k]; } return { list: out, low }; }
 // the yarns as they are drawn at a moment, each with the places where its points come from the window's own tracks
 function lay(f, w, m) {
@@ -85,7 +85,7 @@ export function repair(clip, knit, { step = 0.02, from = 0, rounds = 14, log = n
   const f = clothFor(clip, knit), w = f.windows[0], all = [], here = t => { const l = f.local(w, f.when(t)); return only.some(([a, b]) => l >= a && l <= b); }; for (let t = from; t <= f.length; t += step) if (!only || here(t)) all.push(+t.toFixed(5)); let { list, low } = scan(f, all), bad = [...new Set(list.map(q => q[2]))]; const first = bad.length; let kept = 0; log?.(`${all.length} moments, ${first} to put right`, summary(list));
   for (let r = 0; r < rounds && bad.length; r++) {
     for (const t of bad) {
-      const m = f.when(t), tl = f.local(w, m), mine = list.filter(q => q[2] === t), one = mine.length === 1 && mine[0], near = one => one[0] === 'yy' && one[1] > 0.7 ? nudge(f, w, t, one[3], 0.822 + 0.003 * r) : one[0] === 'ys' && one[1] > 0.3 ? press(f, w, t, one[3], BARS.ys + 0.015) : one[0] === 'bend' && one[1] > 0.15 && unbend(f, w, t, one[3], 0.42 + 0.004 * r), close = one && near(one);
+      const m = f.when(t), tl = f.local(w, m), mine = list.filter(q => q[2] === t), one = mine.length === 1 && mine[0], near = one => one[0] === 'yy' && one[1] > 0.7 ? nudge(f, w, t, one[3], 0.822 + 0.003 * r) : one[0] === 'ys' && one[1] > 0.3 ? press(f, w, t, one[3], BARS.ys + 0.015) : one[0] === 'bend' && one[1] > 0.15 && unbend(f, w, t, one[3], BARS.bend + 0.02 + 0.004 * r), close = one && near(one);
       // (the whole bed's clip: the fabric below is its own too, and nothing holds it while everything is pushed clear at once. Near misses are
       // put right one by one, each where it is)
       const moves = w.clip.bare === 'whole' ? [...new Map(mine.map(q => [q[0] + q[3], q])).values()].map(q => near(q)).filter(Boolean).map(q => q.move) : [(close || clear(f, w, t, { rho: 0.8 + 0.05 * r, dYY: 0.825 + 0.01 * r, dYS: 0.47 + 0.007 * r })).move];
