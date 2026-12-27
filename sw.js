@@ -18,6 +18,9 @@
                         a half-dead mobile connection is not "available"), then /offline. Never stale while online.
                         Pages are keyed by their clean path (/about and /about.html are one page).
      same-origin CSS / JS / images / fonts   STALE-WHILE-REVALIDATE.
+     /hand's own JS and CSS (and tokens.css, pwa.js)   NETWORK-FIRST, like its HTML: the first open after a deploy runs
+                        the deployed code, never the last visit's (docs/hand-build-marker-plan.md). The saved copy is used
+                        only when the network fails or has not answered in NAV_PATIENCE_MS.
      same-origin fetch()ed data (JSON, models)   NETWORK-FIRST, the saved copy when the network fails.
      Google Fonts, jsDelivr (three.js), unpkg (Leaflet), cdnjs (jsPDF, JSZip)   STALE-WHILE-REVALIDATE, refetched in
                         CORS mode so the stored response is READABLE (an opaque one cannot be checked for success and
@@ -60,9 +63,10 @@ const CDN_HOSTS = ['fonts.googleapis.com', 'fonts.gstatic.com', 'cdn.jsdelivr.ne
 const NEVER_SAME_ORIGIN = [/^\/api\//, /^\/\.netlify\/functions\//, /^\/artist-tracker(\.html)?\/?$/];
 const TAB_ICON = /^\/favicon\.(svg|ico)\?v=\d+$/;       // the one versioned URL the pages use (ICON_V in tools/pwa/apply-head.mjs)
 const ASSET_DESTINATIONS = ['style', 'script', 'worker', 'image', 'font', 'manifest'];
+const HAND_SHELL = /^\/(hand[\w-]*\.(js|css)|tokens\.css|pwa\.js)$/;  // network-first: see the header
 
 /* ---------- request judging ---------- */
-/* The one place a request is judged. Returns 'page' | 'asset' | 'data' | 'cdn' | null (null = not ours). */
+/* The one place a request is judged. Returns 'page' | 'shell' | 'asset' | 'data' | 'cdn' | null (null = not ours). */
 function classify(req) {
   if (req.method !== 'GET' || req.headers.has('range')) return null;
   const url = new URL(req.url);
@@ -71,7 +75,7 @@ function classify(req) {
   if (NEVER_SAME_ORIGIN.some(re => re.test(url.pathname))) return null;
   if (url.search && url.search !== '?source=homescreen' && !TAB_ICON.test(url.pathname + url.search)) return null;
   if (req.mode === 'navigate') return 'page';
-  if (ASSET_DESTINATIONS.includes(req.destination)) return 'asset';
+  if (ASSET_DESTINATIONS.includes(req.destination)) return HAND_SHELL.test(url.pathname) ? 'shell' : 'asset';
   return req.destination === '' ? 'data' : null;                     // fetch()ed data; media and the rest: network only
 }
 
@@ -310,6 +314,27 @@ async function navigate(req, event) {
   }
 }
 
+/* /hand's code: the network's answer, revalidated past the HTTP cache; the saved copy when there is none. */
+async function shellNetworkFirst(req, event) {
+  const cache = await caches.open(ASSETS);
+  const saved = async () => (await cache.match(req)) || (await matchIn(await savedCaches(), req.url));
+  const network = fetch(req, { cache: 'no-cache' }).then(res => {
+    if (res.ok && res.status === 200 && res.type === 'basic') { const copy = res.clone(); event.waitUntil(cache.put(req, copy).then(() => trim(ASSETS, ASSETS_MAX))); }
+    return res;
+  });
+  network.catch(() => {});
+  try {
+    const cached = await saved();
+    if (!cached) return await network;
+    const impatient = new Promise(resolve => setTimeout(() => resolve(cached), NAV_PATIENCE_MS));
+    return await Promise.race([network, impatient]);
+  } catch (err) {
+    const hit = await saved();
+    if (hit) return hit;
+    throw err;
+  }
+}
+
 async function staleWhileRevalidate(req, event, cacheName, max, { cors = false } = {}) {
   const cache = await caches.open(cacheName);
   const hit = (await cache.match(req, { ignoreVary: cors })) || (await matchIn(await savedCaches(), req.url, { ignoreVary: cors }));
@@ -334,6 +359,7 @@ self.addEventListener('fetch', event => {
   const req = event.request, kind = classify(req);
   if (!kind) return;                                              // not ours: the browser's own network path
   if (kind === 'page') event.respondWith(navigate(req, event));
+  else if (kind === 'shell') event.respondWith(shellNetworkFirst(req, event));
   else if (kind === 'asset') event.respondWith(staleWhileRevalidate(req, event, ASSETS, ASSETS_MAX));
   else if (kind === 'data') event.respondWith(networkThenSaved(req));
   else event.respondWith(staleWhileRevalidate(req, event, CDN, CDN_MAX, { cors: true }));

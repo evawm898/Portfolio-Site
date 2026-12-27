@@ -65,6 +65,11 @@ a.hd-menu-a:hover { background: var(--color-raised); }
 .hd-menu-a--next .hd-menu-name { font-family: var(--type-mono); font-size: 13px; font-weight: 400; color: var(--hd-petrol); }
 .hd-site-link { margin: 30px 0 0; font-size: 12px; }
 .hd-site-link a { color: var(--hd-dim); text-decoration: none; display: inline-flex; align-items: center; min-height: 44px; }
+/* which version is running (hand-version.js), and the note that it changed */
+.hd-build { margin: 14px 0 0; font-size: 11px; color: var(--hd-dim); overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
+.hd-build--diag { margin: 0 0 8px; font-size: 13px; color: var(--hd-ink); }
+.hd-update { margin: 0 0 16px; }
+.hd-update p { margin: 0 0 8px; }
 /* launched from the Home Screen, /hand is the app: the one link that leaves it goes */
 @media (display-mode: standalone) { .hd-site-link { display: none; } }
 .hd-choose-progress { margin: 4px 0 14px; font-size: 13px; color: var(--hd-ink); }
