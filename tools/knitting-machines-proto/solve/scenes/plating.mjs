@@ -2,7 +2,7 @@
 // own plain fabric at rest), yarn A on its edge loop, yarn B new, its end held in a gripper beside the bed. Two rows:
 // node scenes/plating.mjs out.json
 import fs from 'node:fs'; import { Scene, save, ease, PLY, base } from '../scene.mjs'; import { evenN } from '../knit.mjs'; import { SEG } from '../sim.mjs';
-import { readClip, Cloth, XA } from '../../../../knitting-machines-yarn.js'; import { P, offBed, onBed } from '../rig.mjs';
+import { readClip, Cloth, XA } from '../../../../knitting-machines-yarn.js'; import { P, BEDS } from '../rig.mjs';
 const [, , out] = process.argv, D = new URL('..', import.meta.url).pathname, E = process.env, n = +(E.N || 5), PARK = 1.6, L = -PARK, R = n - 1 + PARK;
 // (the second eyelet stands behind the first and a little higher: the two yarns come to the hook at two angles)
 const OFF = (E.OFF || '0,0.7,-1').split(',').map(Number), plus = (from, to) => [{ by: 'B', from, to, off: OFF }];
@@ -24,5 +24,15 @@ sc.want = m => m.op !== 'K' || (m.c >= PLY / 2 && m.a === 0) ? null : sc.L0;
 // (the take-down draws on the fabric, not on the end that runs to the gripper)
 // (nor on the row's last stitch beyond its needle: that half runs up to the carrier until the next row turns it into the edge)
 const top = y => { const m = y.marks[y.marks.length - 1]; return m && m.c > 0 && m.k === (m.back ? 0 : n - 1) ? m.a + Math.round((m.b - m.a) / 2) : Math.min(y.lock, y.n - 1); };
-sc.sim.hangs = () => sc.sim.yarns.map(y => [y, y.id === 'yB' ? (y.marks[1]?.a ?? y.n) : 0, top(y), sc.hang]).filter(h => h[1] <= h[2]);
+// (and on the rows that hung from the start more than on the new ones, which slide freely through their hooks: a steady pull there draws yarn from the carrier into the edge)
+const NEW = +(E.NEW || 0.004), first = y => y.marks.find(m => m.c > 0)?.a ?? y.n;
+sc.sim.hangs = () => sc.sim.yarns.flatMap(y => y.id === 'yB' ? [[y, y.marks[1]?.a ?? y.n, top(y), NEW]] : [[y, 0, Math.min(first(y), top(y)), sc.hang], [y, first(y) + 1, top(y), NEW]]).filter(h => h[1] <= h[2]);
+// THE ORDER IN THE HOOK. A plating carrier's two eyelets, and the tension on each yarn, see to it that the two yarns come into every hook in
+// the same order. In the hook they lie one above the other: here yarn B on top, under the hook's arm (nearer the needle's head), yarn A
+// below it, against the stem. (Left to themselves, two yarns that reach the hook a millimetre apart ride over each other one way on one
+// row and the other way on the next.) Wherever, in the hook, B is not a yarn's thickness above A, they are drawn apart
+const APART = +(E.APART || 0.86), ORDER = +(E.ORDER || 5), NB = BEDS.F.n;
+sc.tug = (t, g) => { const yA = sc.sim.yarns.find(y => y.id === 'yA'), yB = sc.sim.yarns.find(y => y.id === 'yB'); if (!yA || !yB || E.NOORDER) return;
+  for (const q of sc.needles) { const on = sc.sim.crossings(q).filter(c => c.a > -2 && c.a < 1.6 && c.b > -0.2 && c.b < 3), newest = y => on.filter(c => c.y === y).sort((a, b) => b.i - a.i)[0], a = newest(yA), b = newest(yB); if (!a || !b || a.i < yA.start - 2) continue;
+    const d = a.b + APART - b.b; if (d <= 0) continue; for (const [y, c, s] of [[yA, a, -0.5], [yB, b, 0.5]]) for (let i = Math.max(0, c.i - 7); i <= Math.min(y.n - 1, c.i + 8); i++) { const [x, Y, Z] = y.at(i), dx = Math.abs(x - q.x); if (dx < 1.5) g.push([y, i, ORDER * (1 - dx / 2), null, Y + s * d * NB[0], Z + s * d * NB[1]]); } } };
 const f = sc.run({ log: console.log }); save(out, f, sc); console.log(f.length, 'moments');

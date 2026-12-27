@@ -1,15 +1,19 @@
 // intarsia: two blocks of needles, each with its own carrier. The whole bed with the fabric's edges (the page's own plain fabric at rest,
 // knitted by yarn A, which waits at the right). Yarn A keeps the right-hand block; yarn B is new, its end held in a gripper at the left, and
-// takes the left-hand one. Each carrier knits its own needles, tucks on the first needle of the other block, and stops there:
+// takes the left-hand one. Each carrier knits its own needles, tucks on the first needle of the other block, and stops just past it:
 // node scenes/intarsia.mjs out.json
 import fs from 'node:fs'; import { Scene, save, ease } from '../scene.mjs'; import { evenN } from '../knit.mjs'; import { SEG } from '../sim.mjs';
-import { readClip, Cloth, XA, HC, drop } from '../../../../knitting-machines-yarn.js'; import { P } from '../rig.mjs';
-const [, , out] = process.argv, D = new URL('..', import.meta.url).pathname, E = process.env, n = +(E.N || 6), H = n / 2, PARK = 1.6, L = -PARK, R = n - 1 + PARK, STOP = +(E.STOP || 0.4);
+import { readClip, Cloth, XA, HC, drop } from '../../../../knitting-machines-yarn.js'; import { P, EYE, onBed } from '../rig.mjs'; import { Yarn } from '../sim.mjs'; import { H0 } from '../solve.mjs';
+const [, , out] = process.argv, D = new URL('..', import.meta.url).pathname, E = process.env, n = +(E.N || 6), H = n / 2, PARK = 1.6, L = -PARK, R = n - 1 + PARK, STOP = +(E.STOP || 0.5), LOW = +(E.LOW || 1.3);
 // (the two carriers run on two rails: B's eyelet stands behind A's and a little higher, so one passes the other)
-const OFF = (E.OFF || '0,0.7,-1').split(',').map(Number), sa = H - 1 - STOP, sb = H + STOP;      // (where A stops, left of the needle it tucks on; where B stops, right of the one it tucks on)
+const OFF = (E.OFF || '0,0.7,-1').split(',').map(Number), sa = H - 1 - STOP, sb = H + STOP;      // (where A stops and waits, just past the needle it tucks on, and B: the tuck then has a leg on either side of its needle, like a loop at the fabric's edge. Stepped back to its own side, the carrier would lift the tuck off the needle the next time that needle rises)
 const blockA = id => +id.slice(1) >= H, opA = id => id[0] !== 'F' ? '-' : blockA(id) ? 'K' : id === 'F' + (H - 1) ? 'T' : 'H', opB = id => id[0] !== 'F' ? '-' : !blockA(id) ? 'K' : id === 'F' + H ? 'T' : 'H';
-const passes = [{ d: -1, by: 'A', op: opA, from: R, to: sa }, { d: 1, by: 'B', op: opB, from: L, to: sb, off: OFF }, { d: 1, by: 'A', op: id => opA(id) === 'T' ? 'H' : opA(id), from: sa, to: R },
-  { d: -1, by: 'A', op: opA, from: R, to: sa }, { d: -1, by: 'B', op: id => opB(id) === 'T' ? 'H' : opB(id), from: sb, to: L, off: OFF }].slice(0, +(E.PASSES || 5));
+// (the order is a machine's: the other yarn knits its first needle while this yarn's carrier still stands past that needle. The needle then
+// draws its own new loop and the tucked strand through its old loop together, and the strand is caught in that stitch. A tuck whose two legs
+// both ran back into its own block would not be round the needle at all, and would fall off it as it rose)
+const hold = op => id => op(id) === 'T' ? 'H' : op(id);
+const passes = [{ d: -1, by: 'A', op: opA, from: R, to: sa }, { d: 1, by: 'B', op: opB, from: L, to: sb, off: OFF },
+  { d: 1, by: 'A', op: hold(opA), from: sa, to: R }, { d: -1, by: 'B', op: hold(opB), from: sb, to: L, off: OFF }].slice(0, +(E.PASSES || 4));
 // the page's plain fabric at rest
 const raw = JSON.parse(fs.readFileSync(D + '../../../knitting-machines-data/plain.json')), page = new Cloth({ n, edged: true, courses: 12, passes: [{ d: -1 }] }); page.knit = readClip(raw.knit); page.edge = readClip(raw.edge);
 const rest = {}; for (const y of page.yarns(page.when(0))) for (const [id, a, b] of y.pts.marks) rest[id] = evenN(y.pts.slice(a, b + 1).flat(), SEG);
@@ -26,9 +30,28 @@ sc.given = (c, k, t) => { const p = sc.pass(t);
   const on = now || knits(p, k), q = sc.plain.piece(now ? 0 : age, on ? p.d * (sc.X(p, t) - k) : XA, on ? p.d : 1); if (!q) return null; const o = Float64Array.from(q); for (let i = 0; i < o.length; i += 3) o[i] += k * P; return o; };
 // the rows that are not solved stay as they were, and go down with the fabric
 sc.each = t => { for (const y of sc.sim.yarns) for (const m of y.marks) { if (m.c > -FREE) continue; const q = sc.given(m.c, m.k, t); if (!q) continue; const N = m.b - m.a; for (let i = 0; i <= N; i++) { if (!y.given[m.a + i]) continue; const j = m.back ? N - i : i; y.put(m.a + i, [q[j * 3], q[j * 3 + 1], q[j * 3 + 2]]); } } };
-// (yarn B's first stretch runs from the gripper to its first loop, and a tuck is as long as it was laid)
+// (yarn B's first stretch runs from the gripper to its first loop)
+// (a tuck keeps the length it was laid with: it runs on up to its carrier, which stands still)
 sc.want = m => m.op !== 'K' || (m.a === 0 && m.c === 2) ? null : sc.L0;
 // (the take-down draws on the fabric: not on the end that runs to the gripper, nor on a row's last stretch beyond its needle, which runs up to the carrier)
 const top = y => { const m = y.marks[y.marks.length - 1]; return m && m.c > 0 && m.op && !(y.todo || []).length ? m.a + Math.round((m.b - m.a) / 2) : Math.min(y.lock, y.n - 1); };
-sc.sim.hangs = () => sc.sim.yarns.map(y => [y, y.id === 'yB' ? (y.marks[1]?.a ?? y.n) : 0, top(y), sc.hang]).filter(h => h[1] <= h[2]);
+// (and on the rows that hung from the start more than on the new ones, which slide freely through their hooks: a steady pull there draws yarn from the carrier into the block's edge)
+const NEW = +(E.NEW || 0.004), first = y => y.marks.find(m => m.c > 0)?.a ?? y.n;
+sc.sim.hangs = () => sc.sim.yarns.flatMap(y => y.id === 'yB' ? [[y, y.marks[1]?.a ?? y.n, top(y), NEW]] : [[y, 0, Math.min(first(y), top(y)), sc.hang], [y, first(y) + 1, top(y), NEW]]).filter(h => h[1] <= h[2]);
+// yarn B is there from the start: from the gripper to its carrier, which waits at the left
+{ const a = sc.clamp(), e = [L * P + OFF[0], EYE.y + OFF[1], EYE.z + OFF[2]], m = Math.max(2, Math.round(Math.hypot(e[0] - a[0], e[1] - a[1], e[2] - a[2]) / H0)), q = []; for (let i = 0; i <= m; i++) for (let k = 0; k < 3; k++) q.push(a[k] + (e[k] - a[k]) * i / m);
+  const y = new Yarn('yB', q, { lock: 0 }); y.rest.fill(-1); y.pin.set(0, a); y.marks = []; y.eye = e; y.todo = []; y.c = 2; y.d = 1; sc.sim.yarns.push(y); sc.open.B = y; }
+// the needle that tucks is the last to take the yarn, and the carrier stops just past it: nothing else holds the yarn low there. While the hook
+// comes down past it, the yarn is kept below the hook's point (a carrier's tip lays it against the stem)
+sc.tug = (t, g) => { const { p, X } = sc.now, y = p.y; if (!y || !y.eye) return; for (const q of sc.needles) { const xi = sc.xi(q, p, X); if (sc.op(q, p) !== 'T' || xi < 0.1 || xi > 1.5) continue;
+  for (const c of sc.sim.crossings(q)) { if (c.y !== y || c.i < y.lock - 2 || c.a > 0 || c.b < LOW) continue; const [, Y, Z] = onBed('F', q.x, q.u + c.a, LOW); for (const i of [c.i, c.i + 1]) g.push([y, i, 6, null, Y, Z]); } } };
+// a tuck has both its legs on one side of its needle, and one of them runs up to the carrier: nothing draws it down. Holding-down sinkers keep it
+// at the edge of the bed while its needle rises through it, or it rides up with the hook and off over the needle's head
+{ const low = sc.tug, HOLD = +(E.HOLD || 0.4); sc.tug = (t, g) => { low(t, g); const { p, X } = sc.now; for (const q of sc.needles) { if (sc.op(q, p) !== 'K') continue; const xi = sc.xi(q, p, X); if (xi < -3.6 || xi > 0.3) continue;
+  for (const name of tucked) { const [c, id] = name.split('.'); if (id === q.id && +c <= p.c0) sc.hold(g, +c, id, q, { max: HOLD }, 6, [-1.6, 1.6]); } } }; }
+// a needle that holds a tuck stands at rest with its hook inside the edge of the bed: the tuck cannot lift out of the open hook. Here it is
+// kept up in the bend of the hook for the rest of its pass
+{ const was = sc.tug, IN = +(E.IN || 0.3), HOLDT = +(E.HOLDT || 40); sc.tug = (t, g) => { was(t, g); const { p, X } = sc.now, y = p.y; if (!y) return; for (const q of sc.needles) {
+  if (sc.op(q, p) !== 'T' || sc.xi(q, p, X) < 1.5) continue;
+  for (const c of sc.sim.crossings(q)) { if (c.y !== y || c.a < -1.2 || c.a > 1.2 || c.b > 2.6) continue; const [, Y, Z] = onBed('F', q.x, q.u + IN, Math.min(c.b, 1.4)); for (const i of [c.i - 1, c.i, c.i + 1, c.i + 2]) if (i >= 0 && i < y.n) g.push([y, i, HOLDT, null, Y, Z]); } } }; }
 const f = sc.run({ log: console.log }); save(out, f, sc); console.log(f.length, 'moments');

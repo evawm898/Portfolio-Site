@@ -1,5 +1,5 @@
 // Field Notes No. 05, "Needle by Needle": what each animation shows. The frame is knitting-machines-scene.js.
-import { Cloth, Ring, P, HC, EYE, XA, HEIGHT, PARK } from './knitting-machines-yarn.js';
+import { Cloth, Ring, P, HC, EYE, XA, HEIGHT, PARK, PLY } from './knitting-machines-yarn.js';
 import { mountScene, HUE } from './knitting-machines-scene.js';
 import { Sweater, N } from './knitting-machines-sweater.js';
 import { BedMap, SoFar } from './knitting-machines-sweater-map.js';
@@ -271,5 +271,39 @@ function compound(root) {
   });
 }
 
-export const ANIMATIONS = { cycle, compound, actions, hold, carrier: carriers, circ: circular, twobed: sideways, fourbed, garment: sweater, caston: castOn, bindoff: bindOff, weftwarp: weftWarp };
+// ------------------------------------------------------------------------------------------------
+// PLATING (section 14): one carrier, two eyelets, two yarns into every hook. Yarn A is the fabric's own; yarn B is new
+// ------------------------------------------------------------------------------------------------
+const TWO_EYES = [0, 0.7, -1];                // the second eyelet, in mm from the first: behind it and a little higher
+// (each yarn keeps its own colour here: A petrol, B plum)
+const byYarn = of => Object.assign((l, m) => ({ c: HUE[of(l, m)] }), { tags: {} });
+function plating(root) {
+  const n = 5, T = PASS(n), l = -PARK, r = n - 1 + PARK, plus = (from, to) => [{ by: 'B', from, to, off: TWO_EYES }], lk = byYarn(l => (l.c >= PLY / 2 ? 'b' : 'a'));
+  return mountScene(root, {
+    name: 'plating', still: 0.3, cloth: new Cloth({ n, edged: true, courses: 7, old: 'A', passes: [{ d: 1, by: 'A', from: l, to: r, plus: plus(l, r) }, { d: -1, by: 'A', from: r, to: l, plus: plus(r, l) }] }),
+    data: ['plain', 'plating'], attach: (c, [p, w]) => { c.knit = p.knit; c.lay([{ clip: w, k: 0 }]); }, drawing: (K, cloth) => new K.ClothDrawing(K.newScene(), cloth, { look: lk, len: BED + 8 }),
+    steps: [0, 1].map(i => ({ t: [i * T, (i + 1) * T], s: 10 })), map: { span: SPAN(n), levels: ['clear', 'rest', 'knock'], look: lk },
+    views: (K, S, host) => rowViews(K, S, host, { n, k: 2, main: 'plating-main', side: 'plating-side' }),
+  });
+}
+
+// ------------------------------------------------------------------------------------------------
+// INTARSIA (section 14): two blocks of needles, a carrier each. A knits its block, tucks on the first needle of B's and stops just past it;
+// B does the same the other way. Yarn A is the fabric's own; yarn B is new and comes in from the left
+// ------------------------------------------------------------------------------------------------
+function intarsia(root) {
+  const n = 6, H = n / 2, T = PASS(n), l = -PARK, r = n - 1 + PARK, sa = H - 1.5, sb = H + 0.5;
+  const ops = (who, tuck) => Object.fromEntries([...Array(n).keys()].map(k => ['F' + k, (k >= H ? 'A' : 'B') === who ? 'K' : tuck && k === (who === 'A' ? H - 1 : H) ? 'T' : 'H']));
+  // (the other yarn knits its first needle while this yarn's carrier still stands past it: that needle draws the tucked strand through with its own loop)
+  const passes = [{ d: -1, by: 'A', op: ops('A', true), from: r, to: sa }, { d: 1, by: 'B', op: ops('B', true), from: l, to: sb, off: TWO_EYES },
+    { d: 1, by: 'A', op: ops('A'), from: sa, to: r }, { d: -1, by: 'B', op: ops('B'), from: sb, to: l, off: TWO_EYES }];
+  const cloth = new Cloth({ n, edged: true, courses: 9, old: 'A', passes }), lk = byYarn(l => ((l.by ?? cloth.by(l.c)) === 'B' ? 'b' : 'a'));
+  return mountScene(root, {
+    name: 'intarsia', still: 0.3, cloth, data: ['plain', 'intarsia'], attach: (c, [p, w]) => { c.knit = p.knit; c.lay([{ clip: w, k: 0 }]); }, drawing: (K, cloth) => new K.ClothDrawing(K.newScene(), cloth, { look: lk, len: BED + 8 }),
+    steps: passes.map((_, i) => ({ t: [i * T, (i + 1) * T], s: 9 })), map: { span: SPAN(n), levels: ['clear', 'tuck', 'rest', 'knock'], look: lk },
+    views: (K, S, host) => rowViews(K, S, host, { n, k: H - 1, main: 'intarsia-main', fabric: 'intarsia-fabric' }),
+  });
+}
+
+export const ANIMATIONS = { cycle, compound, actions, hold, carrier: carriers, circ: circular, twobed: sideways, fourbed, garment: sweater, caston: castOn, bindoff: bindOff, intarsia, plating, weftwarp: weftWarp };
 export function mountAnimations(root = document) { for (const name in ANIMATIONS) { const r = root.querySelector(`[data-km="${name}"]`); if (r && r.classList.contains('km-an')) ANIMATIONS[name](r); } }

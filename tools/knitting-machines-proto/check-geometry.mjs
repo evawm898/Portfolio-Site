@@ -61,6 +61,8 @@ export const TASKS = [
   { player: 'fourbed', name: 'Animation 7', v: {}, parts: ALL, jobs: 3 },
   { player: 'caston', name: 'Cast-on', v: {}, parts: ALL, jobs: 2 },
   { player: 'bindoff', name: 'Bind-off', v: {}, parts: ALL, jobs: 2 },
+  { player: 'plating', name: 'Plating', v: {}, parts: ALL, jobs: 2 },
+  { player: 'intarsia', name: 'Intarsia', v: {}, parts: ALL, jobs: 3 },
   // (time in rows here: 0.005 of a row is 200 samples a cycle)
   { player: 'weftwarp', name: 'Animation 9', v: {}, parts: [[0, 1e6, 0.005]], jobs: 4 },
   // (steps, not pitches: the slider, the latch and the loops that hang on them)
@@ -186,7 +188,7 @@ export async function runLayout(edits = {}, { tasks = LAYOUT, quiet = false } = 
 // the 2D drawings at both widths: the loop maps, bed strips and outlines that go with the 3D views, and the drawings that are
 // always flat. A player, and which of its programs
 // ------------------------------------------------------------------------------------------------
-const PLAYERS2D = ['cycle', 'actions:knit', 'actions:tuck', 'actions:miss', 'actions:transfer', 'hold', 'carrier', 'circ', 'twobed', 'fourbed', 'garment:four', 'garment:two', 'caston', 'bindoff', 'increase', 'pathFlat', 'pathCirc'];
+const PLAYERS2D = ['cycle', 'actions:knit', 'actions:tuck', 'actions:miss', 'actions:transfer', 'hold', 'carrier', 'circ', 'twobed', 'fourbed', 'garment:four', 'garment:two', 'caston', 'bindoff', 'plating', 'intarsia', 'increase', 'pathFlat', 'pathCirc'];
 // (the sweater's program is long: its time is shared out over several pages)
 const PARTS2D = { 'garment:four': 6, 'garment:two': 6, carrier: 2, twobed: 2, fourbed: 2 };
 export async function run2D(edits = {}, { quiet = false, players = PLAYERS2D, still = true } = {}) {

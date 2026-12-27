@@ -24,7 +24,7 @@ export class Scene {
   // [[weight, needle, mm to the right, links either side of its head], ...]: the shape it has in plain knitting on that needle; on a back
   // needle that is the mirror image. 'F2*': the mirror image at a front needle's place (a loop the upper bed has knocked over hangs so)
   constructor({ clip, n, needles = null, passes, bare = false, start = null, carrier = null, clamp = null, turn = 0.5, below = 5, free = 2, guide = () => 0, still = null, shapes = null, hang = 0.015, iters = 16, dt = 0.01, rec = 5, seg = SEG, beds = null, ...sim }) {
-    Object.assign(this, { n, passes, guide, still, shapes, hang, dt, rec, S: seg, bare: bare || (start ? 'whole' : false), clamp, turn, start }); this.plain = clip instanceof Plain ? clip : new Plain(typeof clip === 'string' ? readClip(JSON.parse(fs.readFileSync(clip))) : clip);
+    Object.assign(this, { n, passes, guide, still, shapes, hang, dt, rec, carrier, S: seg, bare: bare || (start ? 'whole' : false), clamp, turn, start }); this.plain = clip instanceof Plain ? clip : new Plain(typeof clip === 'string' ? readClip(JSON.parse(fs.readFileSync(clip))) : clip);
     this.needles = (needles || Array.from({ length: n }, (_, k) => ({ id: 'F' + k, bed: 'F', k }))).map(q => ({ ...q, x: q.k * P + (q.bed === 'F' ? 0 : RACK0) })); this.upper = this.needles.some(q => q.bed === 'U'); this.beds = beds || (this.upper ? 'FBU' : 'FB');
     let t = 0, c = 0; let r = 0; passes.forEach((p, i) => { p.i = i; p.t0 = t; p.c0 = c; p.r0 = r; p.d ??= 1; if (p.rack) { p.yarn = false; r = p.rack[1]; p.span ??= 2.4; } if (p.yarn !== false) c++; p.span ??= n - 1 + (p.xb ?? XB) - XA; t += p.span; }); this.end = t; this.open = {};
     // the fabric as it hangs at the start
@@ -185,7 +185,8 @@ export class Scene {
     }); return out;
   }
   // what the page needs to know of it
-  meta() { return { n: this.n, ...(this.bare ? { bare: this.bare } : {}), needles: this.needles.map(({ id, bed, k }) => ({ id, bed, k })), passes: this.passes.map(p => ({ d: p.d, yarn: p.yarn !== false, xb: p.xb, rack: p.rack, by: p.by, from: p.from, to: p.to, off: p.off, plus: p.plus?.map(({ by, from, to, off }) => ({ by, from, to, off })), sag: p.sag, span: +p.span.toFixed(4), t0: +p.t0.toFixed(4), c0: p.c0, op: Object.fromEntries(this.needles.map(q => [q.id, this.op(q, p)])) })) }; }
+  meta() { return { n: this.n, ...(this.bare ? { bare: this.bare } : {}), ...(this.carrier && this.passes.some(p => p.by) ? { old: this.carrier.by } : {}),      // (old: the carrier whose yarn the fabric from the start is)
+     needles: this.needles.map(({ id, bed, k }) => ({ id, bed, k })), passes: this.passes.map(p => ({ d: p.d, yarn: p.yarn !== false, xb: p.xb, rack: p.rack, by: p.by, from: p.from, to: p.to, off: p.off, plus: p.plus?.map(({ by, from, to, off }) => ({ by, from, to, off })), sag: p.sag, span: +p.span.toFixed(4), t0: +p.t0.toFixed(4), c0: p.c0, op: Object.fromEntries(this.needles.map(q => [q.id, this.op(q, p)])) })) }; }
   run({ log = null, until = +(process.env.UNTIL || Infinity) } = {}) {
     const s = this.sim, frames = [], T0 = Date.now(); for (let i = 0; i < 80; i++) s.step(0); s.worst = { yy: 0, ys: 0 }; let c = 0;
     const snap = () => { const f = s.snap(), { p, X } = this.now; f.pass = { p: this.passes.indexOf(p), d: p.d, X }; f.eye = s.eyeAt; f.ports = this.ports(s.t); f.yarns.forEach((y, i) => { const o = s.yarns[i]; y.c = o.c; y.d = o.d; y.fixed = !!o.hold; y.cut = !!o.cut; y.todo = o.eye && o.todo ? o.todo.map(q => ({ id: q.id, op: this.op(q, p), xi: this.xi(q, p, X), x: q.x })) : null; }); f.needles.forEach((q, i) => { q.k = this.needles[i].k; q.given = this.isGiven(this.needles[i]); }); return f; };

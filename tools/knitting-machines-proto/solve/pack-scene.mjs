@@ -33,7 +33,7 @@ for (const [name, f, q, cutOff, yd] of tails) { const back = (meta.passes[f.pass
 // and the end of a stretch less and less, so that the next one still fits on)
 const [CALM, T0, T1] = (process.env.CALM || '0:0:0').split(':').map(Number), calm = (t, q) => CALM ? q.map((v, i) => {
   if (t[i] < T0 || t[i] > T1) return v; let w = 1; const o = Float64Array.from(v); for (let h = 1; i - h >= 0 && i + h < q.length; h++) { const d = (t[i + h] - t[i - h]) / 2; if (d > 3 * CALM) break; const g = Math.exp(-0.5 * (d / CALM) ** 2); w += 2 * g; for (let j = 0; j < o.length; j++) o[j] += g * (q[i - h][j] + q[i + h][j]); } return o.map(x => x / w); }) : q;
-const clip = { n, ...(meta.bare ? { bare: meta.bare } : {}), needles: meta.needles, passes: meta.passes, t: {}, rows: {}, th: {} }; let bytes = 0; const left = [];
+const clip = { n, ...(meta.bare ? { bare: meta.bare } : {}), ...(meta.old ? { old: meta.old } : {}), needles: meta.needles, passes: meta.passes, t: {}, rows: {}, th: {} }; let bytes = 0; const left = [];
 for (const [name, g] of tr) {
   // only from when it is there for good
   let from = 0; for (let i = 1; i < g.t.length; i++) if (frames.findIndex(f => f.t === g.t[i]) - frames.findIndex(f => f.t === g.t[i - 1]) > 1) from = i; const t = g.t.slice(from), q = calm(t, g.q.slice(from).map(v => Float64Array.from(v)));
