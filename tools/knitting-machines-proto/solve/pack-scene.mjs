@@ -2,7 +2,7 @@
 // one track for each course at each needle it was made on ('course.needle'), one for the yarn on its way to the eyelet
 // ('course~how many needles have theirs'), and each needle's latch. Stretches that never leave the plain clip by more
 // than `skip` are left out: the page draws those from the plain clip.
-import fs from 'node:fs'; import { read } from './scene.mjs'; import { P } from './rig.mjs'; import { evenN } from './knit.mjs'; import { track, curve } from './pack.mjs'; import { readClip, readScene, Cloth, evenly, SCENE_QUANTUM } from '../../../knitting-machines-yarn.js';
+import fs from 'node:fs'; import { read, base } from './scene.mjs'; import { P } from './rig.mjs'; import { evenN } from './knit.mjs'; import { track, curve } from './pack.mjs'; import { readClip, readScene, Cloth, evenly, SCENE_QUANTUM } from '../../../knitting-machines-yarn.js';
 const [, , src, dst, tol = 0.03, skip = 0.06] = process.argv, { meta, frames } = read(src), D = new URL('.', import.meta.url).pathname, plain = new Cloth({ knit: readClip(JSON.parse(fs.readFileSync(D + 'clip-knit.json'))), n: meta.n, passes: meta.passes.map(({ d, yarn, xb, rack, span, op, sag, from, to }) => ({ d, yarn, xb, rack, span, sag, from, to, op: Object.fromEntries(Object.entries(op).filter(([id, o]) => id[0] === 'F' && o === 'H')) })) });
 const TIGHT = (process.env.TIGHT || '').split(',').filter(Boolean), tolFor = name => TIGHT.some(q => name.startsWith(q)) ? +(process.env.FINE || 0.02) : +tol;     // (courses to keep closer: TIGHT=2.,2~)
 const MMK = +(process.env.MMK || (meta.bare === 'whole' ? 52 : 34)),      // (the whole bed's loops are long, and lie in tight turns on a back needle: more points to each)
@@ -25,7 +25,7 @@ for (const f of frames) for (const y of f.yarns) {
 }
 // plain knitting there at that moment, as the page would draw it
 // (where a carrier stops, the last needle's whole loop is on that stretch until it is made)
-const long = name => { const [c, j] = name.split('~').map(Number), p = meta.passes.find(p => p.yarn && p.c0 === c - 1); return !p || p.to != null && j === Object.entries(p.op).filter(([id, o]) => inn(id) && (o === 'K' || o === 'T')).length - 1; };
+const long = name => { const [c, j] = name.split('~').map(Number), p = meta.passes.find(p => p.yarn && p.c0 === base(c) - 1); return !p || p.to != null && j === Object.entries(p.op).filter(([id, o]) => inn(id) && (o === 'K' || o === 'T')).length - 1; };
 const given = (c, k, t, M) => { const m = plain.when(t), q = plain.hang(c, k, m); return q && evenly(q, M).flat(); };
 for (const [name, f, q, cutOff, yd] of tails) { const back = (meta.passes[f.pass.p].yarn ? f.pass.d : yd) < 0, c = +name.split('~')[0]; if (cutOff) { const g = given(c, back ? 0 : G, f.t, 40); if (g) q.push(...(back ? rev(g) : g).slice(3)); } put(name, f.t, back ? rev(q) : q, meta.bare === 'whole' ? 48 : long(name) ? 40 : 12); }      // (the whole bed's yarn waits on the last loop it made, round the hook: that stretch needs its points)
 // CALM=0.06:33:33.7: the film smoothed over time from one moment to another, by that many needle pitches of the carriage's way: a yarn that
@@ -39,7 +39,7 @@ for (const [name, g] of tr) {
   let from = 0; for (let i = 1; i < g.t.length; i++) if (frames.findIndex(f => f.t === g.t[i]) - frames.findIndex(f => f.t === g.t[i - 1]) > 1) from = i; const t = g.t.slice(from), q = calm(t, g.q.slice(from).map(v => Float64Array.from(v)));
   let best = track(t, q, tolFor(name), SCENE_QUANTUM), off = 0;
   if (name.includes('.')) {
-    const [c, id] = name.split('.'); (clip.rows[c] ||= []).push(id); const k = +id.slice(1), op = +c > 0 ? meta.passes.find(p => p.yarn && p.c0 === +c - 1).op[id] : 'K';
+    const [c, id] = name.split('.'); (clip.rows[c] ||= []).push(id); const k = +id.slice(1), op = +c > 0 ? meta.passes.find(p => p.yarn && p.c0 === base(+c) - 1).op[id] : 'K';
     if (id[0] === 'F' && op === 'K' && !meta.bare) {      // (on bare needles there is no plain fabric to keep a stretch as its difference from)
       const w = q.map((v, i) => { const b = given(+c, k, t[i], g.M); return b && v.map((x, h) => x - b[h]); });
       if (w.every(Boolean)) {
