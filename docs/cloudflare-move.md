@@ -13,6 +13,10 @@ pull-request Deploy Previews. Both hosts read the same `main`, and the same page
 > namespace. The build command `exit 0` and the output directory `/` stay. `SKIP_DEPENDENCY_INSTALL=1` is no longer needed (there is
 > no `package.json`) and is harmless. The designs themselves are in the git history (`tools/cloudflare/flower-designs-2026-12-21.json`).
 
+> **Dec 27: the Build command changes.** Set it to **`node tools/stamp-build.mjs`** instead of `exit 0` (Pages project →
+> **Settings** → **Build** → **Build command**). It writes the commit and time into `hand-build.js`, so `/hand` can say which
+> version it is; it never fails a deploy. Netlify runs the same command from `netlify.toml`.
+
 **Status: the code is ready; nothing has been switched.** Until you finish step 9 the domain is still on Netlify. Nothing in this
 document needs an API token, and none should ever be pasted into a chat: every sign-in below happens in your own browser.
 

@@ -1,9 +1,13 @@
 # Netlify configuration.
 #
-# The site is a static site published from the repo root (Netlify's existing
-# dashboard settings handle publish/build — intentionally not overridden here so
-# nothing about the current static deploy changes). It serves no Function: the
+# The site is a static site published from the repo root (the publish directory is
+# Netlify's dashboard setting, not overridden here). It serves no Function: the
 # Flower designs gallery was the only one and went with the Flower generator.
+
+# The one build step: write the commit and time into hand-build.js, so /hand can say which version it is
+# (docs/hand-build-marker-plan.md). Cloudflare Pages does not read this file: its Build command is set in the dashboard.
+[build]
+  command = "node tools/stamp-build.mjs"
 
 # Home-screen app (PWA). The manifest needs its own media type; the service worker and its registration snippet must
 # always be revalidated so a deploy reaches an installed copy at the next launch (the worker's own CACHE_VERSION then

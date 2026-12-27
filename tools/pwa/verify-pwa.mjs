@@ -75,6 +75,10 @@ const table = [
   [`${O}/styles.css`, { destination: 'style' }, 'asset', 'same-origin CSS'],
   [`${O}/bloom.js`, { destination: 'script' }, 'asset', 'same-origin JS'],
   [`${O}/assets/x.png`, { destination: 'image' }, 'asset', 'same-origin image'],
+  [`${O}/hand.js`, { destination: 'script', mode: 'cors' }, 'shell', "/hand's own JS"],
+  [`${O}/hand-build.js`, { destination: 'script', mode: 'cors' }, 'shell', "/hand's build marker"],
+  [`${O}/hand.css`, { destination: 'style' }, 'shell', "/hand's own CSS"],
+  [`${O}/tokens.css`, { destination: 'style' }, 'shell', 'the tokens /hand draws with'],
   [`${O}/assets/f.woff2`, { destination: 'font', mode: 'cors' }, 'asset', 'same-origin font'],
   [`${O}/styles.css?v=2`, { destination: 'style' }, null, 'an asset with a query string'],
   [`${O}/favicon.svg?v=3`, { destination: 'image' }, 'asset', 'the tab icon under its versioned URL'],
@@ -113,6 +117,7 @@ const srv = http.createServer((q, r) => {
   const f = path.join(REPO, p);
   if (u.pathname === '/__probe.html') { r.writeHead(200, { 'content-type': MIME['.html'] }); return r.end(`<!doctype html><title>probe</title><p id=v>${version}</p>`); }
   if (u.pathname === '/__probe.css') { r.writeHead(200, { 'content-type': 'text/css' }); return r.end(`/* ${version} */`); }
+  if (u.pathname === '/hand-probe.js') { r.writeHead(200, { 'content-type': MIME['.js'], 'cache-control': 'max-age=3600' }); return r.end(`window.__probe = '${version}';`); }
   if (!f.startsWith(REPO) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404, { 'content-type': 'text/plain' }); return r.end('nf'); }
   r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-cache' }); fs.createReadStream(f).pipe(r);
 }).listen(0);
@@ -184,6 +189,14 @@ await page.evaluate(() => new Promise(r => { const l = document.createElement('l
 const s2 = await page.evaluate(async (cv) => { const c = await caches.open(`em-assets-${cv}`); return (await c.match('/__probe.css')).text(); }, CV);
 ok(/a/.test(s1) && /b/.test(s2), `D18 same-origin CSS is stale-while-revalidate (cached "${s1.trim()}", refreshed to "${s2.trim()}")`);
 ok((await css()) === '/* b */', 'D19 fetch()ed data is network-first: online it is the network\'s answer');
+
+// /hand's code is network-first: the first load after a deploy runs the new file, past an HTTP cache that says an hour
+const handJs = () => page.evaluate(() => new Promise(r => { const s = document.createElement('script'); window.__probe = null; s.src = '/hand-probe.js'; s.onload = () => r(window.__probe); s.onerror = () => r('failed'); document.head.append(s); }));
+// each load in a fresh document: within one, Chromium's memory cache answers a repeated script without asking the worker
+const nextOpen = async () => { await page.goto(`${base}/__probe.html`, { waitUntil: 'load' }); };
+version = 'h1'; await nextOpen(); const h1 = await handJs(); await settle(300); version = 'h2'; await nextOpen(); const h2 = await handJs(); await settle(300);
+await nextOpen(); down = true; const h3 = await handJs(); down = false;
+ok(h1 === 'h1' && h2 === 'h2' && h3 === 'h2', `D21 /hand's JS is network-first (${h1}, then ${h2} after a deploy, ${h3} offline from the saved copy)`);
 
 ok(errors.length === 0, 'D20 no page errors' + (errors.length ? ': ' + errors[0] : ''));
 
