@@ -35,6 +35,7 @@ Resume point for a fresh session. Branch `claude/clever-archimedes-dwdvp5`, PR b
 | `#/progress`, `#/progress/<L>` | weekly charts | home footer |
 | `#/catalogue` | the letter catalogue | home footer |
 | `#/calibrate` | the screen's millimetre | home footer; the not-calibrated notice; settings |
+| `#/fold` | where this screen folds: a line she places on the crease | home's technical list; settings; after calibrating the inner screen |
 | `#/settings` | settings, and export / import / delete (the "Data" part) | home footer |
 | `#/diag` | diagnostics | home footer; settings' "Input" paragraph |
 

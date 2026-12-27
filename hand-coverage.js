@@ -39,15 +39,16 @@ export function parseWordId(id) { const m = /^word-(.+)$/.exec(String(id)); retu
 
 /* ---------------------------------------------------------- what is written */
 const recCache = new WeakMap();
-const recordsOf = (sp) => { let r = recCache.get(sp); if (!r) { r = glyphRecords(sp); recCache.set(sp, r); } return r; };
-/* Every glyph of every captured word: { rec, sp, cell }. */
-export function glyphsOf(specimens, cc = contextClasses(specimens)) {
-  return specimens.filter(isWordSpecimen).flatMap((sp) => { const cells = cellsOf(sp.text, cc); return recordsOf(sp).map((rec) => ({ rec, sp, cell: cells[rec.i] })); });
+const recordsOf = (sp, tpl) => { let r = recCache.get(sp); if (!r) { r = glyphRecords(sp, tpl); recCache.set(sp, r); } return r; };
+/* Every glyph of every captured word: { rec, sp, cell }. `templates`: her letters written alone (hand-templates.js),
+   for a word whose stored cut is not current. */
+export function glyphsOf(specimens, templates = null, cc = contextClasses(specimens)) {
+  return specimens.filter(isWordSpecimen).flatMap((sp) => { const cells = cellsOf(sp.text, cc); return recordsOf(sp, templates).map((rec) => ({ rec, sp, cell: cells[rec.i] })); });
 }
 /* { classes, have: Map cell → clean glyphs, flagged: Map cell → n, cut, words: Set of texts, glyphs }. `specimens` are ALL
    of hers: the isolated letters make the classes, the words fill the cells. */
-export function coverageOf(specimens, classes = contextClasses(specimens)) {
-  const glyphs = glyphsOf(specimens, classes), have = new Map(), flagged = new Map();
+export function coverageOf(specimens, templates = null, classes = contextClasses(specimens)) {
+  const glyphs = glyphsOf(specimens, templates, classes), have = new Map(), flagged = new Map();
   for (const g of glyphs) {
     if (g.rec.flagged) flagged.set(g.cell, (flagged.get(g.cell) || 0) + 1);
     else have.set(g.cell, (have.get(g.cell) || 0) + 1);
@@ -197,7 +198,7 @@ export function stateLine(st) {
 export function cutLine(cut) {
   if (!cut.glyphs) return 'No words captured yet, so nothing has been cut.';
   const why = Object.entries(cut.why).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${FLAGS[k]} (${n})`);
-  return `${cut.glyphs} letters cut out of your words; ${cut.flagged} (${pc(cut.share)}) flagged and not counted${why.length ? `: ${why.join('; ')}` : ''}.`;
+  return `${cut.glyphs} letters cut out of your words; ${cut.flagged} (${pc(cut.share)}) flagged and not counted${why.length ? `: ${why.join('; ')}` : ''}.${cut.failed ? ` Of ${cut.reps} written repetitions, ${cut.failed} could not be lined up at all.` : ''}`;
 }
 export function adviceLine(a, target = CELL_N) {
   if (!a.ready) return `How many examples a cell needs: ${target}, to start. Your own variance can speak once ${a.need} cells hold ${ADVICE_MIN_N} or more clean examples (${a.cells} so far).`;

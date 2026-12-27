@@ -199,7 +199,18 @@ input[type=range] { width: 100%; accent-color: var(--hd-petrol); min-height: 32p
   padding: 6px 10px; pointer-events: none;
 }
 
-/* split: the canvas is one viewport segment (or half the screen), the bar the
+/* the crease: the whole window, so the line's place in it is its place on the screen */
+.hd-fold { position: fixed; inset: 0; background: var(--color-raised); touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
+.hd-fold[hidden] { display: none; }
+.hd-fold-line { position: absolute; border-left: 1px solid var(--hd-petrol); margin-left: -0.5px; }
+.hd-fold-line--flat { border-left: 0; border-top: 1px solid var(--hd-petrol); margin: -0.5px 0 0; }
+.hd-fold-line::after { content: ''; position: absolute; inset: 0 -14px; opacity: 0.14; background: var(--hd-petrol); }
+.hd-fold-line--flat::after { inset: -14px 0; }
+.hd-fold-card { position: absolute; left: 16px; top: calc(16px + env(safe-area-inset-top)); max-width: 40ch; display: flex; flex-direction: column; gap: 10px; cursor: auto; font-size: 14px; }
+.hd-fold-card p { margin: 0; }
+.hd-fold-card .hd-fold-at, .hd-fold-card output { font-size: 12px; color: var(--hd-dim); }
+
+/* split: the canvas is one side of the crease, the bar the
    other — the fold runs between them, never through the ruled lines */
 html.hd-split .hd-drill { padding: 0; }
 html.hd-split .hd-surface {

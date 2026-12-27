@@ -11,9 +11,10 @@ export const BUILD_FILE = 'hand-build.js';
 const OWN = /^hand[\w-]*\.(html|css|js|json|webmanifest)$/;
 const NOT_LOADED = new Set([BUILD_FILE, 'hand-scoring-pins.js']);
 
+/* A new file counts before it is committed: otherwise the fingerprint written beside it is stale the moment it is. */
 export function handFiles(repo) {
   let names;
-  try { names = execFileSync('git', ['ls-files', '-z'], { cwd: repo, encoding: 'utf8', maxBuffer: 1 << 28 }).split('\0'); }
+  try { names = execFileSync('git', ['ls-files', '-z', '--cached', '--others', '--exclude-standard'], { cwd: repo, encoding: 'utf8', maxBuffer: 1 << 28 }).split('\0'); }
   catch { names = fs.readdirSync(repo); }
   return names.filter((n) => OWN.test(n) && !NOT_LOADED.has(n) && fs.existsSync(path.join(repo, n))).sort();
 }

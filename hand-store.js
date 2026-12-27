@@ -39,6 +39,7 @@ export const DEFAULT_SETTINGS = {
   variantForms: {},       // { [letter]: total forms } — what she said while the isolated forms were captured
   wordsStruck: [],        // /hand#/capture: words she would never write, never proposed
   wordsAdded: [],         // … and words of her own beyond hand-words.js
+  creases: {},            // /hand#/fold: { [screenKey]: { landscape, portrait } } — where she put the line on the crease (hand-device.js)
   wordSession: null,      // … the list being written: { at, words: [text, …] }
   targetPicks: {},        // /hand#/choose: { [letter]: spec entry } — the pick and its regularised parameters
   fold: 'whole',          // the canvas: 'whole' window, or one side of the crease ('first' | 'second')
@@ -256,6 +257,7 @@ export async function importAll(doc, current) {
     const theirs = doc.settings.calibrations && typeof doc.settings.calibrations === 'object' ? doc.settings.calibrations : {};
     const next = Object.keys(mine).length ? { ...cur } : { ...cur, ...doc.settings, pxPerMm: cur.pxPerMm, calibrated: cur.calibrated, fold: cur.fold, foldV: cur.foldV };
     next.calibrations = { ...theirs, ...mine };
+    next.creases = { ...(doc.settings.creases || {}), ...(cur.creases || {}) };   // a screen's too
     next.screenRoles = { ...(doc.settings.screenRoles || {}), ...(cur.screenRoles || {}) };
     // the variant declarations and the target-hand picks are hers, not a screen's: merged by letter, this browser's kept
     next.variantForms = { ...(doc.settings.variantForms || {}), ...(cur.variantForms || {}) };
