@@ -44,6 +44,10 @@
       <p><span class="hd-glyph">!</span> This screen is not calibrated. The ruled lines are sized in millimetres, and each screen of a folding phone has to be measured once against a real ruler.</p>
       <a class="hd-btn hd-btn--primary" href="#/calibrate">calibrate</a>
     </div>
+    <div class="hd-notice" id="foldNotice" hidden>
+      <p><span class="hd-glyph">!</span> Where this screen folds has not been placed, so the middle is assumed. It is one drag, once.</p>
+      <a class="hd-btn" href="#/fold">place the fold</a>
+    </div>
     <nav class="hd-menu" id="homeMenu" aria-label="Everything else in Hand">
       <h2 class="hd-menu-h">practice</h2>
       <ul>
@@ -66,6 +70,7 @@
         <li><a class="hd-menu-a" href="#/settings"><span class="hd-menu-name">settings</span><span class="hd-menu-state">size, pen, targets</span></a></li>
         <li><a class="hd-menu-a" href="#/settings/data"><span class="hd-menu-name">export / import</span><span class="hd-menu-state">every attempt and specimen, one file</span></a></li>
         <li><a class="hd-menu-a" href="#/calibrate"><span class="hd-menu-name">calibrate</span><span class="hd-menu-state" id="menuCalibrate"></span></a></li>
+        <li><a class="hd-menu-a" href="#/fold"><span class="hd-menu-name">place the fold</span><span class="hd-menu-state" id="menuFold"></span></a></li>
       </ul>
     </nav>
     <p class="hd-site-link"><a href="index.html">&larr; the site index</a></p>
@@ -224,7 +229,7 @@
           <button class="hd-btn hd-btn--primary" id="calPromptGo" type="button">calibrate this screen</button>
           <button class="hd-btn" id="calPromptSkip" type="button">write anyway</button>
         </div>
-        <p class="hd-cal-prompt-small">Writing anyway is fine: it is recorded as not measured here.</p>
+        <p class="hd-cal-prompt-small">Writing anyway is fine: it is recorded as not measured here, and asked again next time you sit down to write.</p>
       </div>
     </div>
     <p class="hd-input-note" id="inputNote" hidden></p>
@@ -305,8 +310,25 @@
       <div class="hd-row">
         <button class="hd-btn hd-btn--primary" id="calSave" type="button">save calibration</button>
         <output id="calStatus"></output>
+        <a class="hd-btn" id="calToFold" href="#/fold" hidden>next: place the fold</a>
         <a class="hd-btn" id="calReturn" data-up href="#/" hidden>back to writing</a>
       </div>
+    </div>
+  </section>
+
+  <!-- THE FOLD: a line she puts on the crease; no browser on the phone reports it -->
+  <section class="hd-view hd-fold" data-view="fold" id="foldPad" hidden>
+    <div class="hd-fold-line" id="foldLine" aria-hidden="true"></div>
+    <div class="hd-fold-card" id="foldCard">
+      <header class="hd-header--tight"><a class="hd-back" data-up href="#/">&larr; Home</a> <span class="hd-eyebrow">Place the fold</span></header>
+      <p id="foldAsk"></p>
+      <p class="hd-fold-at" id="foldAt"></p>
+      <div class="hd-row">
+        <button class="hd-btn" id="foldMinus" type="button" aria-label="One pixel back">&minus;</button>
+        <button class="hd-btn" id="foldPlus" type="button" aria-label="One pixel on">+</button>
+        <button class="hd-btn hd-btn--primary" id="foldSave" type="button">save the fold</button>
+      </div>
+      <output id="foldStatus"></output>
     </div>
   </section>
 
@@ -368,6 +390,7 @@
       <label class="hd-check"><input type="checkbox" id="setFinger"> allow finger and mouse input (testing only &mdash; the Pencil is the instrument)</label>
       <div class="hd-row">
         <a class="hd-btn" href="#/calibrate">recalibrate</a>
+        <a class="hd-btn" href="#/fold">place the fold</a>
         <button class="hd-btn" id="setKey" type="button">show the line key again</button>
       </div>
       <h2 id="settingsData">Data</h2>

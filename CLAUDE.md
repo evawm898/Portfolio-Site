@@ -13225,7 +13225,12 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
 - **[Dec 22: SUPERSEDES the next bullets where they disagree — read `docs/hand-panel-and-calibration-plan.md` before touching `resolveScreen`, `calibrationFor`, `layoutView`, `sizeSurface`, drafts or P35.]**
   - Safari reports the OUTER screen (466 × 678) with the Duo open: `resolveScreen` keys the screen by what the window fits in. Never key on `screen.*` alone, never size from `visualViewport`.
   - The crease halves the LONG side (sideways it runs DOWN the middle). The canvas takes the whole window under the bar, by CSS; `fold` 'first' / 'second' keeps it to one side.
-  - An unmeasured screen asks before writing, with one tap to write anyway (still never a block). Every attempt, specimen and draft carries `scale` (measured / borrowed / guess); an attempt's `calibration: true` is the SIGNATURE session, a different thing.
+  - An unmeasured screen asks before writing, with one tap to write anyway (still never a block). That tap lasts one SITTING (30 min
+    without a stroke; Eva, Dec 27), never "this visit": a Home Screen app is resumed for days.
+  - **THE FOLD IS NOT DETECTED (Eva, Dec 27; read `docs/hand-screen-prompt-and-fold-plan.md` before touching `creaseFor`, `planLayout` or `#/fold`).** She
+    places a line on the crease once per screen (`settings.creases`); until then the middle is ASSUMED. Say measured or assumed wherever the fold is
+    reported; `config.fold` stamps which was in force. The segment bullets above are history. Gate S25 / P37.
+  - Every attempt, specimen and draft carries `scale` (measured / borrowed / guess); an attempt's `calibration: true` is the SIGNATURE session, a different thing.
   - Drafts are filed per screen AND orientation and keep the scale they were written at. P35 drives every layout and transition with the lies told and no event sent.
 - **THE FOLD NEVER CROSSES A RULED LINE** (Dec 14; `docs/hand-device-plan.md` item 2, `hand-device.js`'s screen block).
   Writing views are LANDSCAPE ONLY (`drillGate`: upright is refused with a prompt to turn the phone — a page cannot

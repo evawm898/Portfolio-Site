@@ -140,10 +140,30 @@ export function calibrationOf(rec, calibrations = {}) {
   return { key: from, ...base, source: hit && hit[1].adopted ? 'unknown' : 'measured', from };
 }
 
-/* The fold margin when the browser reports no segments: this far either side
-   of the middle is kept clear. An assumption about the crease, not a
-   measurement — /hand#/diag shows the band so it can be checked by eye. */
+/* THE CREASE (Eva, Dec 27; docs/hand-screen-prompt-and-fold-plan.md). No browser
+   on her phone reports the fold, so the page does not ask: she puts a line on
+   the crease once (/hand#/fold) and that is where it is. Kept per screen key
+   and per way up, as a fraction of the window's LONG side from its left (sideways)
+   or its top (upright): settings.creases[key] = { landscape, portrait },
+   each { f, at, angle, view: [w, h] }. Until then it is ASSUMED to be the middle.
+   FOLD_MARGIN_MM either side is kept clear by the one-side layouts. */
 export const FOLD_MARGIN_MM = 5;
+export function creaseFor(key, creases, { landscape, angle = null } = {}) {
+  const c = (creases || {})[key] || {};
+  const own = c[landscape ? 'landscape' : 'portrait'], other = c[landscape ? 'portrait' : 'landscape'], from = own || other;
+  if (!from || !(from.f > 0 && from.f < 1)) return { by: 'assumed', f: 0.5, at: null, turned: false };
+  // the phone turned since it was measured: a quarter turn anticlockwise (+90) takes what pointed right to point up
+  const turn = Number.isFinite(angle) && Number.isFinite(from.angle) ? (((angle - from.angle) % 360) + 360) % 360 : 0;
+  const flip = own ? turn === 180 : landscape ? turn === 270 : turn === 90;
+  return { by: 'measured', f: flip ? 1 - from.f : from.f, at: from.at ?? null, turned: !own };
+}
+/* THE CALIBRATION PROMPT lasts one sitting (Eva, Dec 27): "write anyway" holds
+   while she keeps writing and for this long after, then it is asked again. A
+   Home Screen app is resumed for days, so "this visit" meant for ever. */
+export const SITTING_MS = 30 * 60 * 1000;
+export function askToCalibrate({ source, skippedAt = null, now }) {
+  return source !== 'measured' && !(Number.isFinite(skippedAt) && now - skippedAt >= 0 && now - skippedAt < SITTING_MS);
+}
 /* The outer screen is 5.4 in, the inner 7.6 in (diagonal). A calibrated screen
    whose diagonal is under the midpoint is the outer one. */
 export const SCREEN_DIAGONAL_IN = { outer: 5.4, inner: 7.6 };
@@ -155,72 +175,52 @@ export function screenKey(w, h, dpr) {
 }
 export function screenDiagonalMm(w, h, pxPerMm) { return Math.hypot(w, h) / pxPerMm; }
 
-/* Which screen this is: a mark Eva set on /diag wins; reported segments mean
-   the inner (folding) screen; else the Duo's own two sizes; else the calibrated
-   diagonal; else unknown. */
-export function screenRole({ mark = null, segments = 0, known = null, diagMm = null } = {}) {
+/* Which screen this is: a mark Eva set on /diag wins; else the Duo's own two
+   sizes; else the calibrated diagonal; else unknown. */
+export function screenRole({ mark = null, known = null, diagMm = null } = {}) {
   if (mark === 'outer' || mark === 'inner') return { role: mark, by: 'mark' };
-  if (segments > 1) return { role: 'inner', by: 'segments' };
   if (known) return { role: known, by: 'known size' };
   if (Number.isFinite(diagMm)) return { role: diagMm < OUTER_INNER_SPLIT_MM ? 'outer' : 'inner', by: 'size' };
   return { role: 'unknown', by: null };
 }
 
 const R = (x, y, w, h) => ({ x, y, w: Math.max(0, w), h: Math.max(0, h) });
-function clipTo(a, v) {
-  const x0 = Math.max(a.x, v.x), y0 = Math.max(a.y, v.y), x1 = Math.min(a.x + a.w, v.x + v.w), y1 = Math.min(a.y + a.h, v.y + v.h);
-  return R(x0, y0, x1 - x0, y1 - y0);
-}
-function between(a, b) {
-  const [p, q] = a.y + a.h <= b.y + 1e-6 || b.y + b.h <= a.y + 1e-6 ? (a.y <= b.y ? [a, b] : [b, a]) : (a.x <= b.x ? [a, b] : [b, a]);
-  if (p.y + p.h <= q.y + 1e-6) return R(Math.min(p.x, q.x), p.y + p.h, Math.max(p.x + p.w, q.x + q.w) - Math.min(p.x, q.x), q.y - (p.y + p.h));
-  return R(p.x + p.w, Math.min(p.y, q.y), q.x - (p.x + p.w), Math.max(p.y + p.h, q.y + q.h) - Math.min(p.y, q.y));
-}
 
 /* Where the writing view goes.
    view     the layout viewport { x, y, w, h } (CSS px) — read off a fixed
             element, never off an event's idea of it
    insets   safe-area insets { top, right, bottom, left }
-   segments the viewport segments [{ x, y, w, h }] if the browser reports them
-   touch    a touch screen (the fallback applies only there: a desktop window
-            has no fold)
+   folds    this screen may have a crease: a touch screen that is not the outer
+            one (a desktop window and the outer screen have none)
+   crease   creaseFor()'s answer: where along the long side it runs
    panel    'whole' (the default) | 'first' | 'second' — which side of the crease
             takes the canvas, if only one does
-   marginPx FOLD_MARGIN_MM in px, for the fallback
-   Returns { rule, landscape, canvas, chrome, fold, panel }:
-     'whole'   — canvas null: it fills what the bar leaves, laid out by CSS;
-     'segment' — the canvas is exactly one reported segment (clipped to the
-                 safe area), the prompt and buttons the other;
-     'half'    — no segments on a touch screen: the crease is taken to halve the
-                 long side, and each half loses marginPx on the crease side.
-   `fold` is the crease band wherever one is known or assumed, in every rule. */
-export function planLayout({ view, insets = {}, segments = null, touch = false, panel = 'whole', marginPx = 0 }) {
+   marginPx FOLD_MARGIN_MM in px
+   Returns { rule, landscape, canvas, chrome, fold, foldBy, panel }:
+     'whole' — canvas null: it fills what the bar leaves, laid out by CSS;
+     'half'  — one side of the crease, each side losing marginPx to it.
+   `fold` is the crease band, told in every rule; `foldBy` says whether it was
+   measured or assumed. */
+export function planLayout({ view, insets = {}, folds = false, crease = null, panel = 'whole', marginPx = 0 }) {
   const landscape = view.w >= view.h;
   const ins = { top: insets.top || 0, right: insets.right || 0, bottom: insets.bottom || 0, left: insets.left || 0 };
   const v = R(view.x + ins.left, view.y + ins.top, view.w - ins.left - ins.right, view.h - ins.top - ins.bottom);
-  const pick = panel === 'first' ? 0 : 1;
-  const count = segments ? segments.length : 0;
-  const whole = (fold) => ({ rule: 'whole', landscape, canvas: null, chrome: R(view.x, view.y, view.w, view.h), fold, panel: null, count });
-  if (segments && segments.length > 1) {
-    const crease = between(segments[0], segments[1]);
-    if (panel === 'whole') return whole(crease);
-    const segs = segments.map((s) => clipTo(R(s.x, s.y, s.w, s.h), v));
-    const others = segs.filter((_, i) => i !== pick).sort((a, b) => b.w * b.h - a.w * a.h);
-    return { rule: 'segment', landscape, canvas: segs[pick], chrome: others[0], fold: crease, panel: pick + 1, count };
-  }
-  if (!touch) return whole(null);
+  const whole = (fold, foldBy) => ({ rule: 'whole', landscape, canvas: null, chrome: R(view.x, view.y, view.w, view.h), fold, foldBy, panel: null });
+  if (!folds) return whole(null, null);
+  const { by, f } = crease || { by: 'assumed', f: 0.5 };
   let a, b, fold;
   if (landscape) {
-    const mid = view.x + view.w / 2;
+    const mid = view.x + view.w * f;
     a = R(v.x, v.y, mid - marginPx - v.x, v.h); b = R(mid + marginPx, v.y, v.x + v.w - mid - marginPx, v.h);
     fold = R(mid - marginPx, view.y, 2 * marginPx, view.h);
   } else {
-    const mid = view.y + view.h / 2;
+    const mid = view.y + view.h * f;
     a = R(v.x, v.y, v.w, mid - marginPx - v.y); b = R(v.x, mid + marginPx, v.w, v.y + v.h - mid - marginPx);
     fold = R(view.x, mid - marginPx, view.w, 2 * marginPx);
   }
-  if (panel === 'whole') return whole(fold);
-  return { rule: 'half', landscape, canvas: pick ? b : a, chrome: pick ? a : b, fold, panel: pick + 1, count: 0 };
+  if (panel === 'whole') return whole(fold, by);
+  const pick = panel === 'first' ? 0 : 1;
+  return { rule: 'half', landscape, canvas: pick ? b : a, chrome: pick ? a : b, fold, foldBy: by, panel: pick + 1 };
 }
 
 /* NOTHING STANDS BETWEEN THE HAND AND THE CANVAS (Eva, Dec 16). The drill gate
@@ -236,13 +236,15 @@ export function layoutHint({ landscape, widthMm }) {
   // portrait AND a short line: turning sideways is the only thing the note offers
   return !landscape && Number.isFinite(widthMm) && widthMm < PANEL_TARGET.widthMm * HINT_SHORT_FRACTION;
 }
-export function configRecord({ role = 'unknown', roleBy = null, key = null, landscape = true, segments = 0, rule = null, panel = null, canvasWidthMm = null, canvasHeightMm = null } = {}) {
+export function configRecord({ role = 'unknown', roleBy = null, key = null, landscape = true, crease = null, creaseMm = null, rule = null, panel = null, canvasWidthMm = null, canvasHeightMm = null } = {}) {
   const r1 = (v) => (Number.isFinite(v) ? Math.round(v * 10) / 10 : null);
   return {
     folded: role === 'outer' ? true : role === 'inner' ? false : null,   // null: not known
     screen: role, screenBy: roleBy, screenKey: key,
     orientation: landscape ? 'landscape' : 'portrait',
-    segments, layout: rule, panel,
+    layout: rule, panel,
+    // the crease in force: measured by her line, or assumed; mm from the left (sideways) or the top; null on a screen without one
+    fold: crease ? { by: crease.by, f: Math.round(crease.f * 1e4) / 1e4, mm: r1(creaseMm), at: crease.at ?? null } : null,
     canvasWidthMm: r1(canvasWidthMm), canvasHeightMm: r1(canvasHeightMm),
   };
 }
