@@ -37,6 +37,12 @@ export const PROGRAMS = [
   // each loop onto its neighbour, which knits through both, along the row. The carrier stays near the stitch: past the needle
   // that goes next, or over needles already empty
   A('bindoff', 'Bind-off', { n: 5, start: all(5), cars: L, passes: [1, 2, 3, 4].flatMap(k => [...moveRight(k), row(only(5, k + 1), k % 2 ? 1 : -1, { from: k, to: k, ...(k % 2 ? { park: { A: Math.min(k + 3.5, 5.75) } } : {}) })]) }),
+  // two yarns in every hook, across and back: each needle knits once a row (the second yarn makes no loops of its own)
+  A('plating', 'Plating', { n: 5, start: all(5), cars: L, passes: [row(K(5), 1), row(K(5), -1)] }, { ply: true }),
+  // two blocks of three, a carrier each. Each yarn tucks on the first needle of the other block and stops just past it; that needle then
+  // knits the other yarn with the tuck still in its hook
+  A('intarsia', 'Intarsia', { n: 6, start: all(6), cars: { A: 6, B: -1 }, passes: [row('..TKKK', -1, { from: 2, to: 5, park: { A: 1.5 } }), row('KKKT..', 1, { car: 'B', from: 0, to: 3, park: { B: 3.5 } }),
+    row('...KKK', 1, { from: 3, to: 5 }), row('KKK...', -1, { car: 'B', from: 0, to: 2 })] }),
 ];
 
 // ------------------------------------------------------------------------------------------------

@@ -259,7 +259,7 @@ export class ClothDrawing {
     if (e2 && !this.feed2) this.feed2 = new Tube(this.scene, 'yarn from the carrier, the second', { sides: this.sides });
     if (this.feed2) { if (e2) this.feed2.set(Array.from({ length: 13 }, (_, i) => [e2[0], e2[1] + this.supply * i / 12, e2[2]]), rgb(look({ id: '', c: m.p.c0 + 1 + PLY }, m).c)); else this.feed2.hide(); }
     // (the other carriers, where they wait)
-    { const W = cloth.waiting ? cloth.waiting(m) : [], on = new Set(); this.others ||= new Map(); for (const q of W) { let o = this.others.get(q.by); if (!o) this.others.set(q.by, o = { carrier: makeCarrier(this.scene), feed: new Tube(this.scene, 'yarn from the waiting carrier ' + q.by, { sides: this.sides }) }); on.add(q.by); o.carrier.visible = true; o.carrier.position.set(...q.at); o.feed.set(Array.from({ length: 13 }, (_, i) => [q.at[0], q.at[1] + this.supply * i / 12, q.at[2]]), rgb(look({ id: '', c: q.c, by: q.by }, m).c)); }
+    { const W = cloth.waiting ? cloth.waiting(m) : [], on = new Set(); this.others ||= new Map(); for (const q of W) { let o = this.others.get(q.by); if (!o) this.others.set(q.by, o = { carrier: makeCarrier(this.scene), feed: new Tube(this.scene, 'yarn from the waiting carrier ' + q.by, { sides: this.sides }) }); on.add(q.by); o.carrier.userData.by = q.by; o.carrier.visible = true; o.carrier.position.set(...q.at); o.feed.set(Array.from({ length: 13 }, (_, i) => [q.at[0], q.at[1] + this.supply * i / 12, q.at[2]]), rgb(look({ id: '', c: q.c, by: q.by }, m).c)); }
       for (const [by, o] of this.others) if (!on.has(by)) { o.carrier.visible = false; o.feed.hide(); } }
     return { needles, yarns, eye: e, loops };          // (loops: each loop's yarn, from the place where it hangs outwards)
   }

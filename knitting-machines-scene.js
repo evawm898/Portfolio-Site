@@ -84,7 +84,8 @@ export class LoopMap {
     if (m.p.yarn) { let d = '', pen = false; const [a, b] = cloth.ends(); for (let i = 0; i <= 90; i++) { const k = a + (b - a) * i / 90, on = cloth.op('F' + clamp(Math.round(k), 0, cloth.n - 1), m) === 'K'; if (on) d += (pen ? 'L' : 'M') + this.x(k * P).toFixed(1) + ',' + (yF - lift(m.d * (m.X - k)) * s).toFixed(1); pen = on; } set(this.g.cam, { d }); this.g.cam.style.display = ''; } else this.g.cam.style.display = 'none';
     // the carrier, and the yarn of this row: through every loop it has made so far, and on to the carrier. Past the end of
     // the bed the carrier's mark stays at the edge, on its side
-    const c = this.g.carrier, [x0, x1] = this.ends; this.g.yarn.style.display = c.style.display = eye ? '' : 'none'; if (!eye) return;
+    const c = this.g.carrier, [x0, x1] = this.ends; c.dataset.by = m.p.by ?? '';       // (which carrier the mark stands for, where there are several)
+    this.g.yarn.style.display = c.style.display = eye ? '' : 'none'; if (!eye) return;
     const at_ = p => needles.filter(q => ['K', 'T'].includes(cloth.op(q.id, { p }))).sort((a, b) => p.d * (a.x - b.x)).map(q => q.id);
     const { d } = m, at0 = this.x(eye[0]), x = clamp(at0, x0 + 4, x1 - 4), y = this.yC; set(c, { transform: `translate(${x.toFixed(1)},${y.toFixed(1)})` }); set(this.mark, { transform: at0 < x0 - 8 ? 'rotate(90,0,-4)' : at0 > x1 + 8 ? 'rotate(-90,0,-4)' : '' });
     const row = dots.filter(q => cloth.fresh(q[0], m)).map(q => q[1]), n = cloth.n, runsOn = !cloth.slots && !cloth.edged, there = k => (m.p.from == null || d * (k - m.p.from) > 0) && (m.p.to == null || d * (m.p.to - k) > 0);

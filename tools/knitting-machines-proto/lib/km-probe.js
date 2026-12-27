@@ -740,7 +740,7 @@
     const labels = [...svg.querySelectorAll('.km-map__n')].filter(on).map(t => ({ x: num(t, 'x'), y: num(t, 'y'), s: t.textContent }));
     const needles = [...svg.querySelectorAll('.km-map__needle')].filter(on).map(g => { const l = g.querySelector('line'), x = num(l, 'x1'), y1 = num(l, 'y1'), y2 = num(l, 'y2'), front = y1 > y2, y = y2 + (front ? -4 : 4), e = edges[front ? 0 : 1].y, t = labels.filter(q => Math.abs(q.x - x) < 1 && (front ? q.y > e : q.y < e))[0]; return { bed: front ? 'F' : 'B', x, y, u: front ? e - y : y - e, no: t && t.s }; });
     const loops = [...svg.querySelectorAll('.km-map__loop')].filter(on).map(g => { const [x, y] = shift(g), f = g.querySelector('g').style.opacity; return { id: g.dataset.loop, x, y, off: f !== '' && +f < 0.999 }; }), car = svg.querySelector('.km-map__carrier');
-    return { needles, loops, levels, rack: edges[1] ? edges[1].dx : 0, eyelets: car && on(car) ? [{ x: shift(car)[0] }] : [] };
+    return { needles, loops, levels, rack: edges[1] ? edges[1].dx : 0, eyelets: car && on(car) ? [{ x: shift(car)[0], by: car.dataset.by || undefined }] : [] };
   };
   // the letters: on a loop map, each loop's own; in the view from the side, the needles that stand in the cut with what they hold (and
   // where on the picture it lies over them), and for every letter shown where its pointer ends, on which yarn, which yarn lies in front there,

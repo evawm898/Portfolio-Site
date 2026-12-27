@@ -27,7 +27,8 @@ for (const f of frames) for (const y of f.yarns) {
 // (where a carrier stops, the last needle's whole loop is on that stretch until it is made)
 const long = name => { const [c, j] = name.split('~').map(Number), p = meta.passes.find(p => p.yarn && p.c0 === base(c) - 1); return !p || p.to != null && j === Object.entries(p.op).filter(([id, o]) => inn(id) && (o === 'K' || o === 'T')).length - 1; };
 const given = (c, k, t, M) => { const m = plain.when(t), q = plain.hang(c, k, m); return q && evenly(q, M).flat(); };
-for (const [name, f, q, cutOff, yd] of tails) { const back = (meta.passes[f.pass.p].yarn ? f.pass.d : yd) < 0, c = +name.split('~')[0]; if (cutOff) { const g = given(c, back ? 0 : G, f.t, 40); if (g) q.push(...(back ? rev(g) : g).slice(3)); } put(name, f.t, back ? rev(q) : q, meta.bare === 'whole' ? 48 : long(name) ? 40 : 12); }      // (the whole bed's yarn waits on the last loop it made, round the hook: that stretch needs its points)
+// (a yarn whose carrier waits while another one knits keeps its own row's direction)
+for (const [name, f, q, cutOff, yd] of tails) { const c = +name.split('~')[0], own = meta.passes.findIndex(p => p.yarn && p.c0 === base(c) - 1), back = (meta.passes[f.pass.p].yarn && (own < 0 || own === f.pass.p || !meta.passes[own].by) ? f.pass.d : yd) < 0; if (cutOff) { const g = given(c, back ? 0 : G, f.t, 40); if (g) q.push(...(back ? rev(g) : g).slice(3)); } put(name, f.t, back ? rev(q) : q, meta.bare === 'whole' ? 48 : long(name) ? 40 : 12); }      // (the whole bed's yarn waits on the last loop it made, round the hook: that stretch needs its points)
 // CALM=0.06:33:33.7: the film smoothed over time from one moment to another, by that many needle pitches of the carriage's way: a yarn that
 // swings on after its needle has stopped comes to rest with it. (While needles run, it would be drawn into them. Towards the beginning
 // and the end of a stretch less and less, so that the next one still fits on)

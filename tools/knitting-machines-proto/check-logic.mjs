@@ -68,6 +68,12 @@ export function readBack(task, D) {
   const raised = (f, id, by = 0.5) => f.N[id].u > rest + by * mm, across = (f, id) => { let w = null; for (const o in f.N) if (backSide(o[0]) !== backSide(id[0])) { const d = Math.abs(f.N[o].x - f.N[id].x); if (d < 0.45 * pitch && (!w || d < w.d)) w = { id: o, d }; } return w; };
   // (a change that lasts for one sample is a loop seen half way over the hook)
   for (const id of ids) { const l = on[id] = F.map(f => f.N[id].on.slice()); for (let i = 1; i < l.length - 1; i++) if (l[i].join() !== l[i - 1].join() && l[i].join() !== l[i + 1].join()) l[i] = l[i - 1]; }
+  // (plating: a second yarn goes into every hook with the first. Its loops are drawn 20 courses lower in name; each must be on its needle
+  // together with the first yarn's loop of the same row, and each new loop must have one. They are then left out: the program counts stitches.
+  // The loop map draws one ring a stitch)
+  if (task.ply && D.what === '3D') for (const id of ids) { const l = on[id], near = (i, mark) => { for (let j = 0; j < l.length; j++) if (Math.abs(F[j].t - F[i].t) <= slack && l[j].includes(mark)) return true; return false; }, twin = m => { const [c, ...k] = m.split('.'); return [+c < -10 ? +c + 20 : +c - 20, ...k].join('.'); };
+    l.forEach((marks, i) => { for (const m of marks) { const c = +short(m); if (c < -10 ? !near(i, twin(m)) : c > 0 && !near(i, twin(m))) say('plating', id, F[i].t, c < -10 ? `the second yarn is on ${id} without the first` : `a loop on ${id} is of the first yarn alone`); } });
+    on[id] = l.map(marks => marks.filter(m => +short(m) >= -10)); }
   if (process.env.KMDBG && D.what === '3D') { let last = ''; F.forEach(f => { const l = ids.map(id => id + ':' + f.N[id].on.join('') + '@' + f.N[id].u.toFixed(0)).join(' '), k = ids.map(id => f.N[id].on.join('')).join('|'); if (k !== last) console.log('DBG', f.t.toFixed(2), l); last = k; }); }
   // was the mark on this needle a moment ago; will it be, in a moment?
   const had = (id, mark, i) => { for (let j = i; j >= 0 && F[i].t - F[j].t <= slack; j--) if (on[id][j].includes(mark)) return true; return false; }, gets = (id, mark, i) => { for (let j = i; j < F.length && F[j].t - F[i].t <= slack; j++) if (on[id][j].includes(mark)) return true; return false; };
