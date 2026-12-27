@@ -29,6 +29,10 @@
       <div class="hd-eyebrow">EM / HAND</div>
       <h1>Hand</h1>
     </header>
+    <div class="hd-notice hd-notice--plain hd-update" id="updateNote" role="status" hidden>
+      <p id="updateText"></p>
+      <button class="hd-btn" id="updateAct" type="button">ok</button>
+    </div>
     <div class="hd-practice" id="practice">
       <h2 class="hd-practice-h">Today</h2>
       <p class="hd-today" id="todayLine"></p>
@@ -65,6 +69,8 @@
       </ul>
     </nav>
     <p class="hd-site-link"><a href="index.html">&larr; the site index</a></p>
+    <!-- hand.js writes the running build here; this text is what is left if the code running is older than the page -->
+    <p class="hd-build" id="homeBuild">build not shown: the app is still running older code. Swipe Hand away and open it again.</p>
   </section>
 
   <!-- LESSONS: the curriculum, in stroke-family order -->
@@ -309,6 +315,7 @@
       <a class="hd-back" data-up href="#/">&larr; Home</a>
       <div class="hd-eyebrow">Diagnostics</div>
       <h1>This device</h1>
+      <p class="hd-build hd-build--diag" id="diagBuild">build not shown: the app is still running older code. Swipe Hand away and open it again.</p>
       <p class="hd-sub">&mdash; open this on each screen (folded and unfolded, upright and sideways), write a few strokes in the box with the Pencil, then screenshot the page or copy the report. Nothing here is stored or scored; every number is measured here, none assumed.</p>
     </header>
     <div class="hd-row">

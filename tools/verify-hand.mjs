@@ -65,6 +65,10 @@
          candidate written MOST consistently first, by measurement (sharp w
          written with a quarter of round's noise leads), is not settled until
          every candidate has three attempts, and lists the untried last
+     S40 which version is running: the marker's words, and the deploy step
+         that stamps the commit (hand-build.js, tools/stamp-build.mjs)
+     P36 the page says it: home and diagnostics and the report; a note on an
+         update; a resumed app picks up a newer build
      S17 the full-data export/import (version 2): attempts AND specimens round
          trip verbatim (an unstamped attempt stays unstamped), re-import skips by
          id and never overwrites, a v1 file still reads, a newer one is refused,
@@ -2243,6 +2247,32 @@ async function writeFixture(page, cdp, text, reps, opts) {
   return strokes;
 }
 
+/* S40 — which version is running (docs/hand-build-marker-plan.md): the words, when an open counts as an update, and
+   the deploy step that stamps the commit, run on a copy. */
+async function buildChecks() {
+  const V = await import(here('hand-version.js'));
+  const F = await import(here('tools/hand-build-file.mjs'));
+  const T = await import(here('tools/stamp-build.mjs'));
+  const committed = V.parseBuild(fs.readFileSync(path.join(REPO, 'hand-build.js'), 'utf8'));
+  check('S40 the committed hand-build.js is unstamped and carries the fingerprint of /hand\'s files as they are', !!committed && committed.commit === null && committed.builtAt === null && committed.code === F.codeOf(REPO), JSON.stringify(committed));
+  const a = { code: 'aaaaaaaaaaaa', commit: null, builtAt: null, host: null }, b = { code: 'bbbbbbbbbbbb', commit: '0123456789abcdef0123456789abcdef01234567', builtAt: '2026-12-27T12:00:00.000Z', host: 'Netlify' };
+  check('S40 the line: unstamped says so and gives the code; stamped gives the short commit, the time and the code', V.buildLine(a) === 'build: commit not stamped by this host · code aaaaaaaaaaaa' && /^build 0123456 · built 2026-12-2\d \d\d:\d\d · code bbbbbbbbbbbb$/.test(V.buildLine(b)), `${V.buildLine(a)} | ${V.buildLine(b)}`);
+  check('S40 an update is a change of /hand\'s own files: nothing on a first visit or the same code, said once for a new code or for stored data with no record',
+    V.updateText(null, a, false) === null && V.updateText({ code: a.code }, { ...b, code: a.code }, true) === null && /it was code aaaaaaaaaaaa/.test(V.updateText({ code: a.code, commit: null }, b, true)) && /now on 0123456/.test(V.updateText(null, b, true)));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'hand-stamp-'));
+  try {
+    for (const f of ['hand-build.js', 'offline-manifest.json']) fs.copyFileSync(path.join(REPO, f), path.join(dir, f));
+    const entry = () => { const m = JSON.parse(fs.readFileSync(path.join(dir, 'offline-manifest.json'), 'utf8')); return { version: m.version, e: [...m.core.entries, ...m.full.entries].find((x) => x.url === '/hand-build.js') }; };
+    const before = entry();
+    for (const [env, host] of [[{ CF_PAGES_COMMIT_SHA: b.commit }, 'Cloudflare Pages'], [{ COMMIT_REF: b.commit, CONTEXT: 'deploy-preview' }, 'Netlify deploy-preview']]) {
+      T.stamp(dir, env, new Date(b.builtAt));
+      const text = fs.readFileSync(path.join(dir, 'hand-build.js'), 'utf8'), got = V.parseBuild(text), after = entry();
+      check(`S40 the deploy step on ${host}: the commit and time are written, the code is kept, and the offline manifest's entry moves with them`,
+        got.commit === b.commit && got.builtAt === b.builtAt && got.host === host && got.code === committed.code && !!before.e && after.e.hash !== before.e.hash && after.e.bytes === Buffer.byteLength(text) && after.version !== before.version, JSON.stringify(got));
+    }
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+}
+
 async function partTwo(overrides = {}, only = null) {
   const want = (id) => !only || only.some((o) => id.startsWith(o));
   await browserRun(overrides, { body: async ({ page, base, cdp, errors }) => {
@@ -2905,7 +2935,8 @@ async function partTwo(overrides = {}, only = null) {
         await page.waitForFunction(() => __hand.settings().targetPicks && __hand.settings().targetPicks.d && /4 of 26/.test(document.getElementById('chooseProgress').textContent), null, { timeout: 30000 }).catch(() => {});
         const afterPick = await page.evaluate(() => ({ line: document.getElementById('chooseProgress').textContent, next: document.querySelector('#chooseProgress a[data-next-letter]') && document.querySelector('#chooseProgress a[data-next-letter]').getAttribute('href') }));
         await page.goto(`${base}/hand.html#/choose`);
-        await page.waitForFunction(() => document.querySelectorAll('.hd-choose-card').length >= 1, null, { timeout: 60000 }).catch(() => {});
+        // the last view's cards are still there for a moment (same document): wait for the letter, and read whatever it is
+        await page.waitForFunction(() => document.querySelectorAll('.hd-choose-card').length >= 1 && document.getElementById('chooseLetter').value === 'e', null, { timeout: 60000 }).catch(() => {});
         const resumed = await page.evaluate(() => document.getElementById('chooseLetter').value);
         check(`P34 home says where the chooser stands ("3 of 26 lowercase decided · 0 of 26 capitals") with the next undecided letter, d, one tap away (${tag})`,
           /^3 of 26 lowercase decided · 0 of 26 capitals/.test(homeChoose.line) && homeChoose.next.length === 1 && homeChoose.next[0][0] === '#/choose/d', JSON.stringify(homeChoose));
@@ -3849,10 +3880,63 @@ async function partTwo(overrides = {}, only = null) {
       check('P14 no page errors', errors.length === 0, errors.join(' | '));
     } });
   }
+
+  if (want('P36')) {
+    const { parseBuild, buildLine } = await import(here('hand-version.js'));
+    const code = parseBuild(fs.readFileSync(path.join(REPO, 'hand-build.js'), 'utf8')).code;
+    await browserRun(overrides, { viewport: { width: 466, height: 678 }, body: async ({ page, base, errors }) => {
+      const state = () => page.evaluate(() => ({ home: document.getElementById('homeBuild').textContent, diag: document.getElementById('diagBuild').textContent,
+        note: document.getElementById('updateNote').getClientRects().length ? document.getElementById('updateText').textContent : null, view: location.hash || '#/', mark: window.__mark === 1 }));
+      const ready = () => page.waitForFunction(() => window.__hand && /code /.test(document.getElementById('homeBuild').textContent), null, { timeout: 8000 }).catch(() => {});
+      await page.goto(`${base}/hand.html#/`); await ready();
+      const first = await state();
+      await page.reload(); await ready();
+      const second = await state();
+      check('P36 home names the running build at its foot; an open of a browser that already holds data says it was updated, once',
+        first.home === `build: commit not stamped by this host · code ${code}` && /^Hand updated\./.test(first.note || '') && second.note === null, JSON.stringify({ first, second }));
+      await page.evaluate(() => localStorage.setItem('hand.build.v1', JSON.stringify({ code: '000000000000', commit: null })));
+      await page.reload(); await ready();
+      const changed = await state();
+      check('P36 a changed build is named with the one before it', (changed.note || '').includes(`code ${code} (it was code 000000000000)`), String(changed.note));
+      await page.goto(`${base}/hand.html#/diag`);
+      await page.waitForFunction(() => document.getElementById('diagPen').childElementCount > 0, null, { timeout: 8000 }).catch(() => {});
+      const top = await page.evaluate(() => { const y = (id) => document.getElementById(id).getBoundingClientRect(); return { line: y('diagBuild').bottom, copy: y('diagCopy').top, text: document.getElementById('diagBuild').textContent }; });
+      await page.locator('#diagCopy').click();
+      const report = await page.evaluate(() => window.__hand.lastDiagReport || '');
+      check('P36 diagnostics shows it at the top, above "copy report", and the copied report carries it on its second line',
+        top.text.includes(code) && top.line <= top.copy && report.split('\n\n')[1] === `BUILD: commit not stamped · built not stamped · host not stamped · code ${code}`, JSON.stringify({ top, second: report.split('\n\n')[1] }));
+      // the server moves on while the app sits resumed: a Home Screen app is not reloaded by iOS on its own
+      let served = { code: 'cccccccccccc', commit: 'c'.repeat(40), builtAt: '2026-12-27T12:00:00.000Z', host: 'Netlify' };
+      await page.route('**/hand-build.js', (r) => r.fulfill({ status: 200, contentType: 'text/javascript', body: `export const BUILD = ${JSON.stringify(served)};\n` }));
+      const resume = () => page.evaluate(() => { window.__mark = 1; document.dispatchEvent(new Event('visibilitychange')); });
+      await page.goto(`${base}/hand.html#/lessons`); await page.waitForSelector('#lessonList li');
+      await resume(); await page.waitForTimeout(600);
+      const away = await state();
+      check('P36 resumed away from home with a newer build on the server: nothing reloads under her', away.mark && away.view === '#/lessons' && away.home.includes(code), JSON.stringify(away));
+      await page.locator('[data-view="lessons"] a[data-up]').click();
+      await page.waitForFunction(() => !window.__mark && window.__hand && /cccccccccccc/.test(document.getElementById('homeBuild').textContent), null, { timeout: 8000 }).catch(() => {});
+      const home = await state();
+      check('P36 back home the newer build is applied: the page reloads, names it and says it updated', !home.mark && home.home === buildLine(served) && /ccccccc \(it was code /.test(home.note || ''), JSON.stringify(home));
+      served = { ...served, code: 'dddddddddddd', commit: 'd'.repeat(40) };
+      await resume(); await page.waitForFunction(() => !window.__mark && /dddddddddddd/.test(document.getElementById('homeBuild').textContent), null, { timeout: 8000 }).catch(() => {});
+      const applied = await state();
+      check('P36 resumed on home it applies at once', !applied.mark && applied.home.includes('dddddddddddd'), JSON.stringify(applied));
+      // a reload that did not bring the newer build (a saved copy answered): said on screen, never a loop
+      served = { ...served, code: 'eeeeeeeeeeee', commit: 'e'.repeat(40) };
+      await page.evaluate(() => sessionStorage.setItem('hand.reload.v1', 'eeeeeeeeeeee'));
+      await resume(); await page.waitForTimeout(800);
+      const stuck = await state();
+      check('P36 a newer build already reloaded for once is not reloaded for again: home says it is there, on screen', stuck.mark && /newer version/.test(stuck.note || ''), JSON.stringify(stuck));
+      check('P36 no page errors', errors.length === 0, errors.join(' | '));
+    } });
+  }
 }
 
 /* ---------------------------------------------------- negative control */
 const MUTANTS = [
+  { id: 'the-report-drops-the-build', file: 'hand.js', breaks: ['P36'], from: " buildReportLine(BUILD), `scribble:", to: " `scribble:" },
+  { id: 'an-update-goes-unsaid', file: 'hand.js', breaks: ['P36'], from: "  if (text) showUpdate(text, 'ok',", to: "  if (!text) showUpdate(text, 'ok'," },
+  { id: 'a-resumed-app-never-looks', file: 'hand.js', breaks: ['P36'], from: "if (!document.hidden) checkForNewer(); });", to: "if (document.hidden) checkForNewer(); });" },
   { id: 'the-up-link-pushes', file: 'hand.js', breaks: ['P34'], from: "  e.preventDefault();\n  upTo(a.getAttribute('href'));", to: "  return;" },
   { id: 'scoring-pushes-the-review', file: 'hand.js', breaks: ['P34'], from: "goTo(`#/review/${attempt.id}`, { replace: true });", to: "goTo(`#/review/${attempt.id}`);" },
   { id: 'the-chooser-is-off-the-home-list', file: 'hand.html', breaks: ['P34'], from: '        <li><a class="hd-menu-a" href="#/choose"><span class="hd-menu-name">choose the target hand</span><span class="hd-menu-state" id="menuChoose"></span></a></li>\n', to: '        <li hidden><span id="menuChoose"></span></li>\n' },
@@ -4194,6 +4278,7 @@ ${body}
   }
   console.log('— part 1: the scoring engine (Node)');
   await partOne();
+  await buildChecks();
   if (!NO_BROWSER) { console.log('— part 2: the page (Chromium, simulated pen)'); await partTwo({}, CHECK_ONLY.length ? CHECK_ONLY : null); }
   console.log(`\n${passes} passed, ${failures} failed`);
   process.exit(failures ? 1 : 0);
