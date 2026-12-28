@@ -79,3 +79,19 @@ is not touched.
 - [x] the three modules, the page, the exports, the tool
 - [x] gate: S36 rewritten, P14 extended, 15 mutants
 - [ ] her Dec 27 export re-run, the flagged share reported before any more capture is asked for
+
+## Off the page's thread (Dec 28)
+
+Eva, the day after the rebuild: "It doesn't seem like the app is responding to the pencil?"
+
+- **What happened.** The rebuilt cutter ran on the page's own thread, and the first open after the deploy re-cut every
+  word she had. Reproduced with 1,344 isolated letters and 24 words in Chromium: the first stroke on a drill waited
+  4.5 s, and the page stalled for up to 1.8 s at a time for about ten seconds after. Saving a word froze it again.
+- **Why it was missed.** The cost was measured per repetition, on small libraries. A stored word is four or five of
+  them, and `setTimeout(0)` between words lets the pencil in only between words.
+- **What it is now.** `hand-recut.js` does the cutting in a worker, reading and writing storage itself. The same run:
+  0.11 s to the first stroke, no stall over 150 ms. Home, the drills and saving a word never wait for a cut. The capture
+  page shows its progress; the chooser waits; an export waits 3 s at most and then takes the words as stored.
+- **Where no worker runs** the page does it, a word at a time, only when the pen has rested for 2 s.
+- **Gate**: P38 (a library of a real size, a pen landing as the page opens, with and without a worker), mutants
+  `words-are-cut-on-the-page` and `no-worker-and-no-waiting`. **Never call `withCuts` or `templatesOf` from hand.js.**

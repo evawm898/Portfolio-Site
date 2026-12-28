@@ -3949,6 +3949,8 @@ async function partTwo(overrides = {}, only = null) {
       // a broken page may go nowhere: wait, but let the checks below report it (a red, never a throw)
       await page.waitForFunction(() => location.hash === '#/capture/word-me' || location.hash.startsWith('#/review/'), null, { timeout: 8000 }).catch(() => {});
       await page.waitForTimeout(150);
+      // the word is stored as written at once; its letters are cut behind it
+      await page.evaluate(() => __hand.recut());
       const db = await page.evaluate(() => new Promise((res) => {
         const r = indexedDB.open('em-hand');
         r.onsuccess = () => {
@@ -3959,6 +3961,7 @@ async function partTwo(overrides = {}, only = null) {
           t.oncomplete = () => res(out);
         };
       }));
+      for (const x of db.specimens) x.glyphs = x.glyphs || [];     // a word whose cut was never stored has none: a red, never a throw
       const sp = db.specimens[0];
       check('P14 save stores one specimen with every stroke as written (stroke and sample counts match the pen)',
         db.specimens.length === 1 && sp.promptId === 'word-and' && sp.set === 'word' && sp.strokes.length === fx.length && sp.strokes.every((s, i) => s.samples.length === fx[i].samples.length && s.samples[0].length === 7),
@@ -3976,7 +3979,7 @@ async function partTwo(overrides = {}, only = null) {
       await page.evaluate((list) => new Promise((res) => { indexedDB.open('em-hand').onsuccess = (e) => { const t = e.target.result.transaction('specimens', 'readwrite'); for (const x of list) t.objectStore('specimens').put(x); t.oncomplete = res; }; }), [...alone, old]);
       await page.goto(`${base}/hand.html#/capture`); await page.reload();
       await page.waitForFunction(() => /24 letters cut out/.test(document.getElementById('wordCut').textContent), null, { timeout: 15000 }).catch(() => {});
-      const again = await page.evaluate(() => new Promise((res) => { indexedDB.open('em-hand').onsuccess = (e) => { e.target.result.transaction('specimens').objectStore('specimens').getAll().onsuccess = (g) => res(g.target.result.filter((x) => x.set === 'word')); }; }));
+      const again = await page.evaluate(() => new Promise((res) => { indexedDB.open('em-hand').onsuccess = (e) => { e.target.result.transaction('specimens').objectStore('specimens').getAll().onsuccess = (g) => res(g.target.result.filter((x) => x.set === 'word').map((x) => ({ glyphs: [], ...x }))); }; }));
       const widths = await page.evaluate(() => [...document.querySelectorAll('#wordWidths tr[data-letter]')].map((r) => [...r.children].map((c) => c.textContent)));
       check('P14 a word cut by an older version, or before its letters were written alone, is cut again on the next open and the new cut is stored; the ink is untouched',
         again.length === 2 && again.every((x) => x.cutVersion === 2 && /^[0-9a-f]{8}$/.test(x.cutTemplates || '') && x.glyphs.length === 12 && x.glyphs.filter((q) => !q.flagged).length >= 10 && JSON.stringify(x.strokes) === JSON.stringify(sp.strokes)), JSON.stringify(again.map((x) => [x.cutVersion, x.cutTemplates, x.glyphs.length, x.glyphs.filter((q) => q.flagged).map((q) => q.why)])));
@@ -3996,6 +3999,48 @@ async function partTwo(overrides = {}, only = null) {
       check('P14 the pen reported one pressure throughout: the session is flagged pressureSupported false and the export carries no pressure column',
         sp && sp.pressureSupported === false && rec && rec.pressureSupported === false && rec.fields.join() === 'x,y,t,tiltX,tiltY,twist' && rec.strokes.every((st) => st.samples.every((q) => q.length === 6)), rec && JSON.stringify({ flag: rec.pressureSupported, fields: rec.fields }));
       check('P14 no page errors', errors.length === 0, errors.join(' | '));
+    } });
+  }
+
+  if (want('P38')) {
+    /* THE PENCIL IS HEARD WHILE HER WORDS ARE CUT (Dec 28). A library of a real size, none of it cut by this version, and
+       a pen landing the moment the page is up. The bar scales itself: the page may be deaf for a small share of the time
+       the cutting takes, whatever machine this is; cutting on the page's own thread is deaf for nearly all of it. */
+    const surf = { ...surfaceFor(12, 21), pxPerMm: 5.2 }, pen = (l) => l.map((st) => ({ pointerType: 'pen', samples: st.samples }));
+    const lib = [];
+    for (const [n, ch] of [...'minuteho'].entries()) for (let k = 0; k < 5; k++) lib.push({ id: `one-${ch}${k}`, promptId: `lower-${ch.charCodeAt(0).toString(16)}`, set: 'lower', text: ch, repsAsked: 6, createdAt: n * 10 + k, surface: surf, strokes: pen(write(ch, 6, surf, { seed: n * 10 + k + 1, wobble: 0.02, slantSd: 3, perRow: 3 })) });
+    for (let k = 0; k < 6; k++) lib.push({ id: `many-${k}`, promptId: 'word-minimum', set: 'word', text: ['minimum', 'the', 'minute'][k % 3], repsAsked: 4, createdAt: 1000 + k, surface: surf, strokes: pen(writeJoined(['minimum', 'the', 'minute'][k % 3], 4, surf, { seed: k + 7, wobble: 0.02, perRow: 1 }).strokes) });
+    const open = async (page, base) => {
+      await page.goto(`${base}/hand.html#/diag`); await page.waitForTimeout(300);
+      await page.evaluate((list) => new Promise((res) => { indexedDB.open('em-hand').onsuccess = (e) => { const t = e.target.result.transaction('specimens', 'readwrite'); for (const x of list) t.objectStore('specimens').put(x); t.oncomplete = res; }; }), lib);
+      await page.goto(`${base}/hand.html#/`); await page.reload();
+      await page.evaluate(() => { window.__deaf = 0; let l = performance.now(); setInterval(() => { const n = performance.now(); if (n - l > 150) window.__deaf += n - l; l = n; }, 10); });
+      await page.evaluate(() => { const t = performance.now(); __hand.recut().then((r) => { window.__cut = { ms: performance.now() - t, by: r.by }; }); location.hash = '#/drill/L1/l'; });
+      await page.waitForFunction(() => window.__hand.surface && document.querySelector('#surfaceHost canvas').getBoundingClientRect().height > 100, null, { timeout: 15000 }).catch(() => {});
+    };
+    const wordsNow = (page) => page.evaluate(() => new Promise((res) => { indexedDB.open('em-hand').onsuccess = (e) => { e.target.result.transaction('specimens').objectStore('specimens').getAll().onsuccess = (g) => res(g.target.result.filter((x) => x.set === 'word').map((x) => [x.cutVersion || 0, (x.glyphs || []).length])); }; }));
+    const strokes = async (page, cdp, n) => { const h = await page.locator('#surfaceHost').boundingBox(); for (let k = 0; k < n; k++) await penStroke(cdp, Array.from({ length: 8 }, (_, i) => [h.x + 60 + k * 30 - i, h.y + 80 + i * 6])); };
+    await browserRun(overrides, { body: async ({ page, base, cdp, errors }) => {
+      await open(page, base);
+      await strokes(page, cdp, 5);
+      const early = await page.evaluate(() => ({ kept: __hand.surface.strokes.length, done: !!window.__cut }));
+      await page.waitForFunction(() => window.__cut, null, { timeout: 60000 }).catch(() => {});
+      const m = await page.evaluate(() => ({ cut: window.__cut, deaf: Math.round(window.__deaf) })), w = await wordsNow(page);
+      check('P38 a pen landing as the page opens is heard while her words are being cut: every stroke kept, before the cutting is done', early.kept === 5 && !early.done, JSON.stringify(early));
+      check('P38 the page is deaf for under a fifth of the time the cutting takes: it is done in a worker', !!m.cut && m.cut.by === 'worker' && m.deaf < 0.2 * m.cut.ms, JSON.stringify(m));
+      check('P38 every word is cut and stored by the end', w.length === 6 && w.every(([v, n]) => v === 2 && n >= 12), JSON.stringify(w));
+      check('P38 no page errors', errors.length === 0, errors.join(' | '));
+    } });
+    await browserRun(overrides, { init: 'delete window.Worker;', body: async ({ page, base, cdp }) => {
+      await open(page, base);
+      await strokes(page, cdp, 5);
+      const cutBy = async () => (await wordsNow(page)).filter(([v]) => v === 2).length, a = await cutBy();
+      await page.waitForTimeout(1000);
+      const b = await cutBy();
+      const mid = await page.evaluate(() => ({ kept: __hand.surface.strokes.length, done: !!window.__cut }));
+      await page.waitForFunction(() => window.__cut, null, { timeout: 60000 }).catch(() => {});
+      const w = await wordsNow(page), by = await page.evaluate(() => window.__cut && window.__cut.by);
+      check('P38 a browser with no worker: the strokes are kept, the page waits for the pen to rest, and the words are cut all the same', mid.kept === 5 && !mid.done && a === b && by === 'page' && w.length === 6 && w.every(([v, n]) => v === 2 && n >= 12), JSON.stringify({ mid, a, b, by, w }));
     } });
   }
 
@@ -4068,7 +4113,9 @@ const MUTANTS = [
   { id: 'isolated-letters-still-asked-for', file: 'hand.js', breaks: ['P14'], from: "SPECIMEN_SETS.filter((set) => set.open).map(", to: "SPECIMEN_SETS.map(" },
   { id: 'a-strike-is-forgotten', file: 'hand.js', breaks: ['P14'], from: "  saveWords({ wordsStruck: [...new Set([...(settings.wordsStruck || []), w])],", to: "  saveWords({ wordsStruck: settings.wordsStruck || []," },
   // (the-word-is-saved-uncut was retired on Dec 27: the capture page cuts and stores any word it finds uncut, so the save's own cut only saves a render)
-  { id: 'a-recut-is-not-kept', file: 'hand.js', breaks: ['P14'], from: "    try { await store.putSpecimen(c); } catch", to: "    try { /* only shown */ } catch" },
+  { id: 'a-recut-is-not-kept', file: 'hand-recut.js', breaks: ['P14', 'P38'], from: "    try { await store.putSpecimen(c); } catch", to: "    try { /* only shown */ } catch" },
+  { id: 'words-are-cut-on-the-page', file: 'hand.js', breaks: ['P38'], from: "      try { r = await recutInWorker(fresh); }", to: "      try { by = 'page'; r = await recutAll({ fresh }); }" },
+  { id: 'no-worker-and-no-waiting', file: 'hand.js', breaks: ['P38'], from: "while ((surface && surface.writing) || Date.now() - lastInk < 2000);", to: "while (false);" },
   { id: 'the-list-is-dropped-after-a-word', file: 'hand.js', breaks: ['P14'], from: "goTo(ss ? `#/capture/${wordPrompt(ss.next).id}` : '#/capture', { replace: true });", to: "goTo('#/capture', { replace: true });" },
   { id: 'the-saved-variant-loses-its-id', file: 'hand.js', breaks: ['P33'], from: "    ...(prompt.variant ? { variant: prompt.variant } : {}),\n", to: "" },
   { id: 'the-catalogue-card-drops-its-n', file: 'hand.js', breaks: ['P32'], from: '`<span class="hd-cat-v">n ${n}</span>${m < n', to: '`<span class="hd-cat-v"></span>${m < n' },
