@@ -26,8 +26,8 @@ import { recordsOf, instancesOf, letterEntry, finishCatalogue, analyse, reportTe
 import { variantPrompt, parseVariantId, formCoverage, formTotal, formLabel, formNumber, letterName, JUDGE_TEXT, VARIANT_LETTERS, isVariantSpecimen } from './hand-variants.js';
 import { CELL_N, SESSION_WORDS, WORD_REPS, WORD_SET, isWord, wordPrompt, coverageOf, vocabulary, proposeWords, coverageState, adviseN, cellText, stateLine, cutLine, adviceLine } from './hand-coverage.js';
 import { classReport } from './hand-context.js';
-import { isWordSpecimen, isCurrentCut, withCuts, wordReps, cutReport } from './hand-cut.js';
-import { templatesOf } from './hand-templates.js';
+import { isWordSpecimen, isCurrentCut, wordReps, cutReport } from './hand-cut.js';
+import { recutAll } from './hand-recut.js';
 import { WORD_TIERS } from './hand-words.js';
 import { systemFromStore, variantUnitsOf, pairUnitsOf, chooseLetter, specEntry, mergeSpec, emptySpec, validateSpec, classOf, RANK_WEIGHTS, chooserProgress, showWords, formOf } from './hand-choose.js';
 import { upStep, recordEntry, normHash } from './hand-nav.js';
@@ -618,8 +618,9 @@ function renderHome() {
 /* The two resumable tasks on home: the list of words being written and the chooser. */
 async function renderMenuTasks() {
   let specimens = [];
-  try { specimens = await listCut(); } catch { /* none */ }
+  try { specimens = await store.listSpecimens(); } catch { /* none */ }
   if (current.view !== 'home') return;
+  recut().then((r) => { if (r.cut && current.view === 'home') renderMenuTasks(); });
   const ss = sessionState(specimens), written = specimens.filter((sp) => sp.set === WORD_SET).length;
   $('menuCapture').textContent = ss ? `${ss.done.length} of ${ss.words.length} in this list · next: ${ss.next}` : `${written} written · never scored`;
   const cp = chooserProgress(specimens, settings.targetPicks || {}, lettersInWords(coverNow(specimens)));
@@ -865,7 +866,7 @@ function ensureSurface() {
   surface = createSurface($('surfaceHost'), {
     settings: () => (strokesCal ? { ...settings, pxPerMm: strokesCal.pxPerMm, xHeightMm: strokesCal.xHeightMm || settings.xHeightMm } : settings),
     colors,
-    onChange: () => { if (!entering && scr.cal.source !== 'measured' && !calAsked()) skipCal(); saveDraft(); updateCount(); },
+    onChange: () => { if (!entering && scr.cal.source !== 'measured' && !calAsked()) skipCal(); lastInk = Date.now(); saveDraft(); updateCount(); },
     onStale: () => { layoutViewport(); laidOut = layoutSignature(); refreshWriting(); },
   });
   window.__hand.surface = surface;
@@ -928,12 +929,14 @@ async function saveSpecimen() {
     fields: FIELDS,
     strokes: surface.strokes.map((s) => ({ pointerType: s.pointerType, samples: s.samples })),
   };
-  // a word's letters, cut apart, each with its entry and exit vectors (hand-cut.js)
-  try { await store.putSpecimen(isWordSpecimen(sp) ? withCuts(sp, await templatesNow()) : sp); templates = isWordSpecimen(sp) ? templates : null; } catch (e) { console.warn('could not store specimen', e); return; }
+  // stored as written, and she goes on; a word's letters are cut apart behind her (recut)
+  try { await store.putSpecimen(sp); } catch (e) { console.warn('could not store specimen', e); return; }
+  wordsChanged(!isWordSpecimen(sp));
+  recut();
   dropDraft(location.hash);
   emptySurface();
   if (prompt.set === WORD_SET) {
-    const ss = sessionState(await listCut());
+    const ss = sessionState(await store.listSpecimens());
     goTo(ss ? `#/capture/${wordPrompt(ss.next).id}` : '#/capture', { replace: true });
     return;
   }
@@ -946,32 +949,77 @@ const draftHere = () => draftPool(loadDrafts()[location.hash]).length > 0;
 const mayCapture = (p) => isOpenPrompt(p) || draftHere();
 
 /* The coverage of her words, recomputed only when the stored words change. */
-/* Her letters written alone, which every word is lined up against (hand-templates.js). Worked out once an open, and
-   again when a letter written alone is added or a file is imported. */
-let templates = null;
-async function templatesNow() {
-  if (!templates) templates = Promise.all([store.listSpecimens(), store.listAttempts()]).then(([s, a]) => templatesOf(s, a)).catch((e) => { templates = null; throw e; });
-  return templates;
+/* THE CUTTING IS NEVER DONE ON THIS THREAD while a worker can do it (hand-recut.js): the page must hear the pencil.
+   recut() → { cut, letters, by } once every stored word is cut by this version against her letters as they are now; one run
+   at a time, and none when nothing has changed since the last. It never rejects: what could not be cut stays as stored. */
+const RECUT_SILENT_MS = 60000;      // a worker that says nothing for this long is gone
+const rc = { worker: null, run: null, last: null, dirty: true, fresh: true, n: 0 };
+/* how far it has got, on the page that waits for it */
+function cutProgress(done, of) {
+  const el = current.view === 'capture' ? $('wordCut') : current.view === 'choose' ? $('chooseStatus') : null;
+  if (el) el.textContent = `cutting your words into letters: ${done} of ${of}…`;
 }
-/* THE RE-CUT. Every stored specimen, each word's letters cut by this version against her letters as they are now. A
-   stale cut is made again and stored: only the cut moves, never the ink. */
-async function listCut() {
-  const all = await store.listSpecimens();
-  if (!all.some(isWordSpecimen)) return all;
-  const tpl = await templatesNow(), out = [];
-  for (const sp of all) {
-    if (!isWordSpecimen(sp) || isCurrentCut(sp, tpl)) { out.push(sp); continue; }
-    await new Promise((r) => setTimeout(r, 0));          // a phone stays usable while it works
-    const c = withCuts(sp, tpl);
-    out.push(c);
-    try { await store.putSpecimen(c); } catch { /* cut again on the next open */ }
-  }
-  return out;
+function recutInWorker(fresh) {
+  return new Promise((res, rej) => {
+    const n = ++rc.n;
+    let timer = null;
+    const end = (f, x) => { clearTimeout(timer); f(x); };
+    const fail = (why) => { if (rc.worker) rc.worker.terminate(); rc.worker = null; end(rej, new Error(why)); };
+    const wait = () => { clearTimeout(timer); timer = setTimeout(() => fail('silent'), RECUT_SILENT_MS); };
+    // a worker started now has no templates yet: it works them out whatever `fresh` says
+    if (!rc.worker) rc.worker = new Worker(new URL('./hand-recut.js', import.meta.url), { type: 'module' });
+    rc.worker.onerror = (e) => { if (e.preventDefault) e.preventDefault(); fail(e.message || 'the worker did not start'); };
+    rc.worker.onmessage = ({ data }) => {
+      if (data.n !== n) return;
+      if (data.error) return void fail(data.error);
+      if (data.of) { wait(); cutProgress(data.done, data.of); return; }
+      end(res, data);
+    };
+    wait();
+    rc.worker.postMessage({ n, fresh });
+  });
 }
+/* Where no worker runs: here, a word at a time, and never while she is writing or has just written. */
+let lastInk = 0;
+async function recutHere(fresh) {
+  const quiet = async () => { do await new Promise((r) => setTimeout(r, 50)); while ((surface && surface.writing) || Date.now() - lastInk < 2000); };
+  await quiet();
+  return recutAll({ fresh, each: async (done, of) => { cutProgress(done, of); await quiet(); } });
+}
+function recut() {
+  if (rc.run) return rc.run;
+  if (!rc.dirty && rc.last) return Promise.resolve(rc.last);
+  const go = async () => {
+    let out = { cut: 0, letters: null, by: null };
+    while (rc.dirty) {                                       // a word saved meanwhile is cut in the same run
+      const fresh = rc.fresh;
+      rc.dirty = rc.fresh = false;
+      let r, by = 'worker';
+      try { r = await recutInWorker(fresh); } catch (e) {
+        console.warn('cutting words on the page instead', e);
+        by = 'page';
+        try { r = await recutHere(fresh); } catch { r = null; }
+      }
+      if (r) out = { cut: out.cut + r.cut, letters: r.letters, by };
+    }
+    rc.last = { ...out, cut: 0 };
+    return out;
+  };
+  rc.run = go().finally(() => { rc.run = null; });
+  return rc.run;
+}
+/* Something stored has changed: the words are cut again when next asked for. `fresh`: her letters written alone may
+   have changed too. */
+function wordsChanged(fresh) { rc.dirty = true; rc.fresh = rc.fresh || fresh; }
+/* Every stored specimen, once its words are cut. Nothing she writes on waits for this. */
+async function listCut() { await recut(); return store.listSpecimens(); }
+/* Before an export: the cuts if they are nearly ready. A browser saves a file only within a few seconds of the tap, and
+   what matters is the ink, which is stored whole; words not cut yet are cut when the page is next asked. */
+const cutSoon = () => Promise.race([recut(), new Promise((r) => setTimeout(r, 3000))]);
 let cover = { key: null, cov: null };
 function coverNow(specimens) {
   // every specimen: the isolated letters make the classes, the words fill them
-  const key = `${specimens.length}/${specimens.reduce((m, x) => Math.max(m, x.createdAt || 0), 0)}`;
+  const key = `${specimens.length}/${specimens.reduce((m, x) => Math.max(m, x.createdAt || 0), 0)}/${specimens.filter(isWordSpecimen).map((x) => (isCurrentCut(x) ? x.cutTemplates : '')).join()}`;
   if (cover.key !== key) cover = { key, cov: coverageOf(specimens) };
   return cover.cov;
 }
@@ -996,10 +1044,15 @@ let captureRun = 0;
 async function renderCapture() {
   const run = ++captureRun;
   let all = [];
+  const here = () => current.view === 'capture' && run === captureRun;
   if ($('wordCut').textContent === '') $('wordCut').textContent = 'reading your words…';
-  try { all = await listCut(); } catch { /* none */ }
-  if (current.view !== 'capture' || run !== captureRun) return;
-  const cov = coverNow(all), vocab = vocabNow(cov), ss = sessionState(all), tpl = await templatesNow();
+  const cutting = recut();
+  try { all = await store.listSpecimens(); } catch { /* none */ }
+  // a list being written is shown at once; a new one is chosen by what the cut words cover, so it waits for them
+  if (sessionState(all)) cutting.then((r) => { if (r.cut && here()) renderCapture(); });
+  else { await cutting; try { all = await store.listSpecimens(); } catch { /* none */ } }
+  if (!here()) return;
+  const cov = coverNow(all), vocab = vocabNow(cov), ss = sessionState(all);
   const words = ss ? ss.words : proposeWords(vocab, cov).map((x) => x.w);
   const host = $('wordNext');
   const item = (w) => `<li${ss && ss.done.includes(w) ? ' class="hd-word-done"' : ''}><span>${esc(w)}</span>${ss && ss.done.includes(w) ? '<span class="hd-trend">written</span>' : `<button type="button" data-strike="${esc(w)}" aria-label="strike ${esc(w)}: never propose it">strike</button>`}</li>`;
@@ -1024,10 +1077,13 @@ async function renderCapture() {
   $('captureSets').innerHTML = SPECIMEN_SETS.filter((set) => set.open).map((set) => `<div class="hd-cap-set"><h2>${esc(set.title)} <span class="hd-item-earlier">${set.prompts.filter((p) => count.get(p.id)).length} of ${set.prompts.length}</span></h2>
       <ul class="hd-cap-grid">${set.prompts.map((p) => `<li><a class="hd-btn${count.get(p.id) ? ' hd-cap-done' : ''}" href="#/capture/${p.id}" aria-label="${esc(p.text)}, ${count.get(p.id) || 0} saved">${esc(p.text)}<span>${count.get(p.id) || ''}</span></a></li>`).join('')}</ul></div>`).join('');
   $('capStatus').textContent = `${all.length} specimen${all.length === 1 ? '' : 's'} in this browser, ${all.filter(isWordSpecimen).length} of them words`;
-  $('wordCut').textContent = cutLine(cov.cut);
+  if (!rc.run) $('wordCut').textContent = cutLine(cov.cut);
   const fx = (x) => (x == null ? '—' : x.toFixed(2));
-  $('wordWidths').innerHTML = cov.glyphs.length ? '<p>Widths in x-heights, without the joins. A letter cut out right is about as wide as the same letter written alone: a ratio near 1.</p><table><tr><th>letter</th><th>n</th><th>flagged</th><th>width</th><th>mm</th><th>spread</th><th>least to most</th><th>alone</th><th>ratio</th></tr>' + cutReport(cov.glyphs, tpl).map((r) =>
+  cutting.then(({ letters }) => { if (!here()) return;
+  $('wordCut').textContent = cutLine(cov.cut);
+  $('wordWidths').innerHTML = cov.glyphs.length ? '<p>Widths in x-heights, without the joins. A letter cut out right is about as wide as the same letter written alone: a ratio near 1.</p><table><tr><th>letter</th><th>n</th><th>flagged</th><th>width</th><th>mm</th><th>spread</th><th>least to most</th><th>alone</th><th>ratio</th></tr>' + cutReport(cov.glyphs, letters && { letters }).map((r) =>
     `<tr data-letter="${esc(r.ch)}"><td>${esc(letterName(r.ch))}</td><td>${r.n}</td><td>${Math.round((100 * r.flagged) / r.n)}%</td><td>${fx(r.body)}</td><td>${fx(r.mm)}</td><td>${fx(r.spread)}</td><td>${fx(r.low)} to ${fx(r.high)}</td><td>${fx(r.alone)} (${r.aloneN})</td><td>${fx(r.ratio)}</td></tr>`).join('') + '</table>' : '';
+  });
   const cr = classReport(cov.classes);
   const classTable = (title, rows) => (rows.length ? `<table><tr><th>${title}</th><th>letters</th><th></th></tr>${rows.map((c) => `<tr><td>${esc(c.text)}</td><td>${esc(c.letters.join(' '))}</td><td>${esc(c.note)}</td></tr>`).join('')}</table>` : '');
   $('wordClasses').innerHTML = `<p>${esc(cr.head)}</p>${classTable('left at', cr.exits)}${classTable('entered at', cr.entries)}<ul>${cr.notes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
@@ -1052,7 +1108,8 @@ $('wordAdd').addEventListener('submit', (e) => {
   saveWords({ wordsAdded: inList ? settings.wordsAdded || [] : [...new Set([...(settings.wordsAdded || []), w])], wordsStruck: (settings.wordsStruck || []).filter((x) => x !== w) });
 });
 $('capExport').addEventListener('click', async () => {
-  const doc = specimenExport(await listCut(), { ...settings, screenKey: scr.key });
+  await cutSoon();
+  const doc = specimenExport(await store.listSpecimens(), { ...settings, screenKey: scr.key });
   const blob = new Blob([JSON.stringify(doc)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
@@ -1974,7 +2031,7 @@ $('diagMarkInner').addEventListener('click', () => markScreen('inner'));
 $('diagMarkClear').addEventListener('click', () => markScreen(null));
 
 $('dataExport').addEventListener('click', async () => {
-  try { await listCut(); } catch { /* exported as stored */ }
+  await cutSoon();
   const doc = await store.exportAll(SCORING_VERSION);
   const blob = new Blob([JSON.stringify(doc)], { type: 'application/json' });
   const a = document.createElement('a');
@@ -1992,7 +2049,7 @@ $('dataImport').addEventListener('change', async () => {
     const r = await store.importAll(doc, SCORING_VERSION);
     settings = store.loadSettings(); progress = store.loadProgress();
     const rescored = await migrate(true);
-    templates = null;
+    wordsChanged(true);
     $('dataStatus').textContent = `imported ${r.added} attempt${r.added === 1 ? '' : 's'} and ${r.specimensAdded} specimen${r.specimensAdded === 1 ? '' : 's'}; ` +
       `${r.skipped + r.specimensSkipped} already here${r.invalid ? `; ${r.invalid} not readable, left out` : ''}` +
       (rescored ? `; ${rescored} rescored under scoring v${SCORING_VERSION} (first scores kept)` : '');
@@ -2025,6 +2082,7 @@ window.__hand = {
   screen: () => scr,
   view: layoutView,
   crease: () => crease,
+  recut: () => recut(),
   catalogue: () => cat,
   choose: () => choose,
   specText: () => specText(),
