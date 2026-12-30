@@ -1,5 +1,8 @@
 # /hand — cutting words into letters, rebuilt (Dec 27)
 
+**SUPERSEDED by `docs/hand-cut-3-plan.md` (Dec 30)**: templates from letters written alone failed on her joined words. Only the last
+section (off the page's thread) still holds.
+
 Resume point for a fresh session. Branch `claude/confident-carson-ci0r4h`, PR base `main`.
 Supersedes "Where the cut goes" in `docs/hand-words-plan.md`.
 

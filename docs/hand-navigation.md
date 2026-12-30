@@ -29,6 +29,7 @@ Resume point for a fresh session. Branch `claude/clever-archimedes-dwdvp5`, PR b
 | `#/review/<attemptId>` | the feedback view | scoring a drill (code navigates there) |
 | `#/capture` | the specimen prompt sets | home footer |
 | `#/capture/<promptId>` | writing one specimen prompt | the capture page's prompt buttons; saving one moves to the next |
+| `#/cuts`, `#/cuts/<word>`, `#/cuts/<word>/<n>` | checking how her words were cut: every word, every copy of one, one copy large | home's review list; the capture page |
 | `#/variants` | the variant capture queue | home footer; the chooser when nothing is captured |
 | `#/variants/<id>` | writing one variant | the variants page's queue button and table |
 | `#/choose`, `#/choose/<ch>` | the target-hand chooser | home footer; the variants page when every letter is done |

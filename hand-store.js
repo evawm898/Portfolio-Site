@@ -9,6 +9,8 @@
    browser; import merges by attempt id (an attempt already here is kept, never
    doubled). */
 
+import { withoutRepeats } from './hand-read.js';
+
 const DB = 'em-hand';
 const DB_VERSION = 2;          // 2: adds the specimens store (capture mode)
 const STORE = 'attempts';
@@ -177,14 +179,29 @@ export async function clearAll() {
    Raw writing kept for the font: never scored, never folded into progress. */
 export async function putSpecimen(sp) {
   const db = await open();
-  if (!db) { memorySpecimens.set(sp.id, sp); return; }
-  await tx(db, 'readwrite', (s) => { s.put(sp); }, SPECIMENS);
+  const rec = withoutRepeats(sp);
+  if (!db) { memorySpecimens.set(sp.id, rec); return; }
+  await tx(db, 'readwrite', (s) => { s.put(rec); }, SPECIMENS);
+}
+/* Read, change and write one specimen in a single transaction, so two writers (the page and the cutting worker) never lose
+   each other's change. `fn` gives the new record, or null to leave it. → what is stored now. */
+export async function changeSpecimen(id, fn) {
+  const db = await open();
+  if (!db) { const cur = memorySpecimens.get(id), next = cur ? fn(withoutRepeats(cur)) : null; if (next) memorySpecimens.set(id, next); return next || cur || null; }
+  return new Promise((resolve, reject) => {
+    const t = db.transaction(SPECIMENS, 'readwrite'), s = t.objectStore(SPECIMENS), r = s.get(id);
+    let out = null;
+    r.onsuccess = () => { out = r.result ? withoutRepeats(r.result) : null; const next = out ? fn(out) : null; if (next) { out = next; s.put(next); } };
+    t.oncomplete = () => resolve(out);
+    t.onerror = () => reject(t.error);
+    t.onabort = () => reject(t.error);
+  });
 }
 export async function listSpecimens(promptId) {
   const db = await open();
   if (!db) return [...memorySpecimens.values()].filter((x) => !promptId || x.promptId === promptId).sort((a, b) => a.createdAt - b.createdAt);
   const all = await tx(db, 'readonly', (s) => reqP(promptId ? s.index('promptId').getAll(promptId) : s.getAll()), SPECIMENS);
-  return (all || []).sort((a, b) => a.createdAt - b.createdAt);
+  return (all || []).map(withoutRepeats).sort((a, b) => a.createdAt - b.createdAt);
 }
 export async function deleteSpecimen(id) {
   const db = await open();
@@ -240,10 +257,15 @@ export async function importAll(doc, current) {
     if (have.has(a.id)) { skipped++; continue; }
     await putAttempt(a); have.add(a.id); added++;
   }
-  const haveSp = new Set((await listSpecimens()).map((x) => x.id));
+  const haveSp = new Set((await listSpecimens()).map((x) => x.id)), name = (c) => [...c.strokes].sort((a, b) => a - b).join();
   for (const sp of doc.specimens || []) {
     if (!looksLikeRecord(sp) || typeof sp.promptId !== 'string') { invalid++; continue; }
-    if (haveSp.has(sp.id)) { specimensSkipped++; continue; }
+    if (haveSp.has(sp.id)) {
+      specimensSkipped++;
+      // her corrections of its cuts are hers wherever she made them: the ones missing here are taken
+      if (Array.isArray(sp.cuts) && sp.cuts.length) await changeSpecimen(sp.id, (now) => { const had = new Set((now.cuts || []).map(name)), add = sp.cuts.filter((c) => c && Array.isArray(c.strokes) && !had.has(name(c))); return add.length ? { ...now, cuts: [...(now.cuts || []), ...add] } : null; });
+      continue;
+    }
     await putSpecimen(sp); haveSp.add(sp.id); specimensAdded++;
   }
   /* Settings: a calibration belongs to a SCREEN, so calibrations are merged by

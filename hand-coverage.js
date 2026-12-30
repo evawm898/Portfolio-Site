@@ -20,6 +20,8 @@ export const CELL_N = 8;           // clean instances wanted in a cell (Eva: sta
 export const WORD_REPS = 4;        // a word is written this many times
 export const SESSION_WORDS = 12;
 export const WORD_SET = 'word';
+/* Asked for before anything the picker chooses (Eva, Dec 30): j q x z had never been in a word, f and k hardly. */
+export const ASKED_WORDS = ['flax', 'quilt', 'size', 'just', 'silk', 'fabric', 'weft', 'zigzag', 'next', 'major', 'equal', 'dozen'];
 
 /* The two sides of a cell, by the classes `cc` (contextClasses). 'none': that letter was never measured. 'any': no
    entry was measured at all, so letters after are not told apart. */
@@ -39,17 +41,18 @@ export function parseWordId(id) { const m = /^word-(.+)$/.exec(String(id)); retu
 
 /* ---------------------------------------------------------- what is written */
 const recCache = new WeakMap();
-const recordsOf = (sp, tpl) => { let r = recCache.get(sp); if (!r) { r = glyphRecords(sp, tpl); recCache.set(sp, r); } return r; };
-/* Every glyph of every captured word: { rec, sp, cell }. `templates`: her letters written alone (hand-templates.js),
-   for a word whose stored cut is not current. */
-export function glyphsOf(specimens, templates = null, cc = contextClasses(specimens)) {
-  return specimens.filter(isWordSpecimen).flatMap((sp) => { const cells = cellsOf(sp.text, cc); return recordsOf(sp, templates).map((rec) => ({ rec, sp, cell: cells[rec.i] })); });
+const recordsOf = (sp, models) => { let r = recCache.get(sp); if (!r) { r = glyphRecords(sp, models); recCache.set(sp, r); } return r; };
+/* Every glyph of every captured word: { rec, sp, cell }. `models`: her letters in words (hand-models.js), for a
+   word whose stored cut is not current. */
+export function glyphsOf(specimens, models = null, cc = contextClasses(specimens)) {
+  return specimens.filter(isWordSpecimen).flatMap((sp) => { const cells = cellsOf(sp.text, cc); return recordsOf(sp, models).map((rec) => ({ rec, sp, cell: cells[rec.i] })); });
 }
 /* { classes, have: Map cell → clean glyphs, flagged: Map cell → n, cut, words: Set of texts, glyphs }. `specimens` are ALL
    of hers: the isolated letters make the classes, the words fill the cells. */
-export function coverageOf(specimens, templates = null, classes = contextClasses(specimens)) {
-  const glyphs = glyphsOf(specimens, templates, classes), have = new Map(), flagged = new Map();
+export function coverageOf(specimens, models = null, classes = contextClasses(specimens)) {
+  const glyphs = glyphsOf(specimens, models, classes), have = new Map(), flagged = new Map();
   for (const g of glyphs) {
+    if (g.rec.why.includes('out')) continue;
     if (g.rec.flagged) flagged.set(g.cell, (flagged.get(g.cell) || 0) + 1);
     else have.set(g.cell, (have.get(g.cell) || 0) + 1);
   }
