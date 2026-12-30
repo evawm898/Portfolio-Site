@@ -26,11 +26,12 @@
        variant: 'A' | 'B' | 'C' and form: 1 | 2 | 3 — only on an isolated form (set
          'variants'): the stored key and the form's number, the same thing twice
          (additive fields, so the schema stays 2),
-       glyphs, cutVersion, cutTemplates — only on a word: its letters, cut apart, each with its
+       glyphs, cutVersion, cutModels — only on a word: its letters, cut apart, each with its
          pieces of the strokes below, its entry and exit vectors and whether the
          cut is flagged (the record is described in hand-cut.js; additive too). A failed
-         repetition's letters have no pieces and null vectors. cutTemplates names the
-         letters written alone it was cut against,
+         repetition's letters have no pieces and null vectors. `by` 'her' on a letter: she cut or
+         accepted that word. cutModels names what it was cut with,
+       cuts — only on a word: her corrections, as hand-read.js holds them,
        pressureSupported: true | false | null — did any stroke's pressure vary
          (hand-device.js); pressureInferred: true when the stored session
          predates the flag and it was read from its samples,
@@ -42,7 +43,9 @@
        surface: { xh (px), baselines (px), cssWidth, cssHeight, pxPerMm },
        scale: { key, pxPerMm, source, from, at } — the screen it was written on and where its
          scale came from: 'measured' there, 'borrowed' from another (`from`), a 'guess', or 'unknown';
-         `inferred: true` when an older record was worked out (hand-device.js calibrationOf). The
+         `inferred: true` when an older record was worked out (hand-device.js calibrationOf); `later:
+         true` when the screen was measured after this was written on it (`writtenAt`, the scale it
+         was ruled by, so its xHeightMm is what the ruling really was). The
          millimetres below are pxPerMm's: only as good as that source,
        config — the layout it was written in, as stored,
        strokes: [{ order, pointerType, t0, t1, sampleCount, samples: [[…one row per sample, as `fields`], …] }],
@@ -54,8 +57,8 @@
      }]
    }
 
-   `strokes` is AUTHORITATIVE. `repetitions` is derived by the same segmentation
-   the scoring uses (strokes grouped by where they sit on the page) and can be
+   `strokes` is AUTHORITATIVE. `repetitions` is derived (a word's by hand-read.js, everything
+   else by the segmentation the scoring uses) and can be
    wrong for a mark made of side-by-side pieces (a double quote) — the raw
    strokes and their order are always there to regroup. SVG coordinates are in
    millimetres from the repetition's left edge (x) and its row's baseline (y,
@@ -63,7 +66,7 @@
 
 import { segment, unitsOf, distinguishability } from './hand-score.js';
 import { FIELDS } from './hand-score.js';
-import { isWordSpecimen, isCurrentCut, withCuts } from './hand-cut.js';
+import { isWordSpecimen, isCurrentCut, withCuts, wordReps } from './hand-cut.js';
 import { parseWordId } from './hand-coverage.js';
 import { rejoinDots } from './hand-context.js';
 import { pressureSupport, sampleRate, PRESSURE, calibrationOf } from './hand-device.js';
@@ -161,14 +164,14 @@ export function svgPathOf(samples, toLocal) {
   return d;
 }
 
-/* A word's cut as exported: the stored one, or cut now where it is stale and there are templates. */
-function cutOf(sp, templates) {
+/* A word's cut as exported: the stored one, or cut now where it is stale and there are models. */
+function cutOf(sp, models) {
   if (!isWordSpecimen(sp)) return {};
-  const c = isCurrentCut(sp, templates) || !templates ? sp : withCuts(sp, templates);
-  return Array.isArray(c.glyphs) ? { cutVersion: c.cutVersion, cutTemplates: c.cutTemplates || null, glyphs: c.glyphs } : {};
+  const c = isCurrentCut(sp, models) || !models ? sp : withCuts(sp, models);
+  return { ...(Array.isArray(c.glyphs) ? { cutVersion: c.cutVersion, cutModels: c.cutModels || null, glyphs: c.glyphs } : {}), ...(sp.cuts && sp.cuts.length ? { cuts: sp.cuts } : {}) };
 }
 /* One stored specimen → its export record. */
-export function specimenRecord(sp, calibrations = {}, templates = null) {
+export function specimenRecord(sp, calibrations = {}, models = null) {
   // the session's own flag; a session stored before the flag existed is read
   // from its samples, by the same rule, and says so
   const inferred = typeof sp.pressureSupported !== 'boolean';
@@ -183,9 +186,9 @@ export function specimenRecord(sp, calibrations = {}, templates = null) {
   }));
   const rate = sampleRate(sp.strokes).hz;
   const geom = { xh: sp.surface.xh, baselines: sp.surface.baselines };
-  const ppm = sp.surface.pxPerMm;
+  const scale = calibrationOf(sp, calibrations), ppm = scale.later ? scale.pxPerMm : sp.surface.pxPerMm;
   const drill = promptDrill(findPrompt(sp.promptId) || { text: sp.text, reps: sp.repsAsked });
-  const seg = segment(sp.strokes, geom, drill);
+  const seg = isWordSpecimen(sp) ? { reps: wordReps(sp) } : segment(sp.strokes, geom, drill);
   const reps = (drill.kind === 'word' ? seg.reps.map((r) => ({ row: r.row, strokes: r.strokes })) : unitsOf(seg, drill))
     .map((u, index) => {
       const orders = u.strokes.map((s) => s.index).sort((a, b) => a - b);
@@ -213,13 +216,13 @@ export function specimenRecord(sp, calibrations = {}, templates = null) {
     pressureSupported: pressure, ...(inferred ? { pressureInferred: true } : {}),
     sampleRateHz: rate == null ? null : Math.round(rate * 10) / 10,
     fields: keep ? FIELDS : FIELDS_NO_PRESSURE,
-    scale: calibrationOf(sp, calibrations), ...(sp.config ? { config: sp.config } : {}),
+    scale, ...(sp.config ? { config: sp.config } : {}),
     device: sp.device, surface: { xh: geom.xh, baselines: geom.baselines, cssWidth: sp.surface.cssWidth, cssHeight: sp.surface.cssHeight, pxPerMm: ppm },
-    strokes, repetitions: reps, ...cutOf(sp, templates),
+    strokes, repetitions: reps, ...cutOf(sp, models),
   };
 }
 
-export function specimenExport(specimens, settings, now = new Date(), templates = null) {
+export function specimenExport(specimens, settings, now = new Date(), models = null) {
   return {
     format: SPECIMEN_FORMAT,
     schemaVersion: SPECIMEN_SCHEMA,
@@ -234,7 +237,7 @@ export function specimenExport(specimens, settings, now = new Date(), templates 
     calibration: { pxPerMm: settings.pxPerMm, calibrated: !!settings.calibrated, xHeightMm: settings.xHeightMm, inkWidthMm: settings.inkWidthMm,
       screenKey: settings.screenKey || null, screens: settings.calibrations || {} },
     count: specimens.length,
-    specimens: [...specimens].sort((a, b) => a.createdAt - b.createdAt).map((sp) => specimenRecord(sp, settings.calibrations || {}, templates)),
+    specimens: [...specimens].sort((a, b) => a.createdAt - b.createdAt).map((sp) => specimenRecord(sp, settings.calibrations || {}, models)),
   };
 }
 

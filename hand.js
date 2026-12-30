@@ -24,16 +24,17 @@ import { rescoreAll, scoresOf, scoredDrill } from './hand-rescore.js';
 import { countVertices } from './hand-diag.js';
 import { recordsOf, instancesOf, letterEntry, finishCatalogue, analyse, reportText, verdictText, RANK_MIN_N } from './hand-catalogue.js';
 import { variantPrompt, parseVariantId, formCoverage, formTotal, formLabel, formNumber, letterName, JUDGE_TEXT, VARIANT_LETTERS, isVariantSpecimen } from './hand-variants.js';
-import { CELL_N, SESSION_WORDS, WORD_REPS, WORD_SET, isWord, wordPrompt, coverageOf, vocabulary, proposeWords, coverageState, adviseN, cellText, stateLine, cutLine, adviceLine } from './hand-coverage.js';
+import { ASKED_WORDS, CELL_N, SESSION_WORDS, WORD_REPS, WORD_SET, isWord, wordPrompt, coverageOf, vocabulary, proposeWords, coverageState, adviseN, cellText, stateLine, cutLine, adviceLine } from './hand-coverage.js';
 import { classReport } from './hand-context.js';
-import { isWordSpecimen, isCurrentCut, wordReps, cutReport } from './hand-cut.js';
+import { isWordSpecimen, isCurrentCut, wordReps, cutReport, aloneText } from './hand-cut.js';
+import { mount as mountCuts, copiesOf, checkLine } from './hand-check.js';
 import { recutAll } from './hand-recut.js';
 import { WORD_TIERS } from './hand-words.js';
 import { systemFromStore, variantUnitsOf, pairUnitsOf, chooseLetter, specEntry, mergeSpec, emptySpec, validateSpec, classOf, RANK_WEIGHTS, chooserProgress, showWords, formOf } from './hand-choose.js';
 import { upStep, recordEntry, normHash } from './hand-nav.js';
 import { BUILD } from './hand-build.js';
 import { buildLine, buildReportLine, parseBuild, updateText } from './hand-version.js';
-import { inputRecord, pressureSupport, sampleRate, planLayout, layoutHint, configRecord, screenKey, screenRole, screenDiagonalMm, rectsMeet, FOLD_MARGIN_MM, creaseFor, askToCalibrate, OUTER_INNER_SPLIT_MM, modeOf, panelReport, PANEL_TARGET, resolveScreen, knownScreen, screenSizeOf, fitsScreen, calibrationFor } from './hand-device.js';
+import { inputRecord, pressureSupport, sampleRate, planLayout, layoutHint, configRecord, screenKey, screenRole, screenDiagonalMm, rectsMeet, FOLD_MARGIN_MM, creaseFor, askToCalibrate, OUTER_INNER_SPLIT_MM, modeOf, panelReport, PANEL_TARGET, resolveScreen, knownScreen, screenSizeOf, fitsScreen, calibrationFor, calibrationOf } from './hand-device.js';
 
 const $ = (id) => document.getElementById(id);
 /* read before anything here can write: does this browser already hold /hand's data? */
@@ -71,6 +72,7 @@ function colors() {
     xline: token('--color-faint') || '#565f5f',
     desc: token('--color-line-strong') || '#34393a',
     accent: token('--color-petrol') || '#2fa3a3',
+    dim: token('--color-dim') || '#8f9999', ground: token('--color-raised') || '#0d0f0f', mono: token('--type-mono') || 'monospace',
     dim: token('--color-dim') || '#8b9494',
   };
 }
@@ -202,7 +204,7 @@ function updateCalPrompt() {
   $('calPrompt').hidden = !ask;
   if (ask) $('calPromptText').textContent = `This screen (${scr.w} × ${scr.h}) has not been measured. Its scale is ${calText(scr.cal)}. Match it to a ruler once and the lines are true millimetres.`;
 }
-$('calPromptGo').addEventListener('click', () => { cal.returnTo = location.hash; goTo('#/calibrate'); });
+$('calPromptGo').addEventListener('click', () => { cal.returnTo = location.hash; cal.session = false; goTo('#/calibrate'); });
 $('calPromptSkip').addEventListener('click', () => {
   skipCal();
   updateCalPrompt(); updateNote();
@@ -236,6 +238,7 @@ function onViewportChange() {
     if (current.view === 'home' && scr.role.role !== before) renderHome();
     else if (current.view === 'home') $('calNotice').hidden = !!settings.calibrated;
     if (current.view === 'feedback' && fb.result) drawFeedback();
+    if (current.view === 'cuts') cuts.redraw();
     // another screen under an open ruler: its own scale, never the last screen's saved as this one's
     if (current.view === 'calibrate') { if (scr.key !== keyBefore) enterCalibrate(); else drawRuler(); }
     if (current.view === 'fold') enterFold();
@@ -310,10 +313,12 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) chec
 /* --------------------------------------------------------------- router */
 const current = { view: null, lesson: null, drill: null, attemptId: null, capture: null };
 function show(view) {
+  const was = current.view;
   current.view = view;
   for (const s of document.querySelectorAll('.hd-view')) s.hidden = s.dataset.view !== view;
   document.documentElement.classList.toggle('hd-writing', view === 'drill');
   if (view !== 'feedback') stopReplay();
+  if (was === 'cuts' && view !== 'cuts') { cuts.forget(); recut(); }     // what she put right is learned from now
   updateGate();
 }
 /* History (docs/hand-navigation.md): each entry this document makes carries its
@@ -362,6 +367,7 @@ async function route() {
   else if (head === 'variants' && a && parseVariantId(a) && draftHere()) { const p = parseVariantId(a); show('drill'); enterCapture(variantPrompt(p.ch, p.v, formTotal([p.v], (settings.variantForms || {})[p.ch]))); }
   else if ((head === 'capture' || head === 'variants') && a) { goTo(`#/${head}`, { replace: true }); return; }   // a prompt no longer asked for
   else if (head === 'capture') { show('capture'); await renderCapture(); }
+  else if (head === 'cuts') { show('cuts'); const word = a ? decodeURIComponent(a) : null, n = b == null ? null : Number(b) - 1; $('cutUp').href = n == null ? '#/cuts' : `#/cuts/${encodeURIComponent(word)}`; $('cutUp').textContent = n == null ? '← Words' : '← every copy'; await cuts.enter(word, n); }
   else if (head === 'variants') { show('variants'); await renderVariants(); }
   else if (head === 'choose') { show('choose'); await renderChoose(a ? decodeURIComponent(a) : null); }
   else if (head === 'progress') { show('progress'); await renderProgress(a); }
@@ -622,6 +628,7 @@ async function renderMenuTasks() {
   if (current.view !== 'home') return;
   recut().then((r) => { if (r.cut && current.view === 'home') renderMenuTasks(); });
   const ss = sessionState(specimens), written = specimens.filter((sp) => sp.set === WORD_SET).length;
+  $('menuCuts').textContent = checkLine(copiesOf(specimens)).text;
   $('menuCapture').textContent = ss ? `${ss.done.length} of ${ss.words.length} in this list · next: ${ss.next}` : `${written} written · never scored`;
   const cp = chooserProgress(specimens, settings.targetPicks || {}, lettersInWords(coverNow(specimens)));
   $('menuChoose').textContent = progressLine(cp);
@@ -931,7 +938,7 @@ async function saveSpecimen() {
   };
   // stored as written, and she goes on; a word's letters are cut apart behind her (recut)
   try { await store.putSpecimen(sp); } catch (e) { console.warn('could not store specimen', e); return; }
-  wordsChanged(!isWordSpecimen(sp));
+  wordsChanged();
   recut();
   dropDraft(location.hash);
   emptySurface();
@@ -949,58 +956,63 @@ const draftHere = () => draftPool(loadDrafts()[location.hash]).length > 0;
 const mayCapture = (p) => isOpenPrompt(p) || draftHere();
 
 /* The coverage of her words, recomputed only when the stored words change. */
-/* THE CUTTING IS NEVER DONE ON THIS THREAD while a worker can do it (hand-recut.js): the page must hear the pencil.
-   recut() → { cut, letters, by } once every stored word is cut by this version against her letters as they are now; one run
-   at a time, and none when nothing has changed since the last. It never rejects: what could not be cut stays as stored. */
+/* THE LEARNING AND THE CUTTING ARE NEVER DONE ON THIS THREAD while a worker can do them (hand-recut.js): the page must
+   hear the pencil. recut() → { cut, alone, by } once every stored word is cut by this version with her letters as they are
+   now; one run at a time, and none when nothing has changed since the last. It never rejects: what could not be cut stays
+   as stored. The learned letters are kept in this browser (MODELS_KEY), so a visit starts from them; while she is checking
+   the cuts they are not learned again, only when she leaves. */
+const MODELS_KEY = 'hand.models.v3';
+let models = (() => { try { return JSON.parse(localStorage.getItem(MODELS_KEY)); } catch { return null; } })();
+function keepModels(m) { models = m; try { localStorage.setItem(MODELS_KEY, JSON.stringify(m)); } catch { /* learned again next visit */ } }
 const RECUT_SILENT_MS = 60000;      // a worker that says nothing for this long is gone
-const rc = { worker: null, run: null, last: null, dirty: true, fresh: true, n: 0 };
+const rc = { worker: null, run: null, last: null, dirty: true, n: 0 };
 /* how far it has got, on the page that waits for it */
-function cutProgress(done, of) {
-  const el = current.view === 'capture' ? $('wordCut') : current.view === 'choose' ? $('chooseStatus') : null;
-  if (el) el.textContent = `cutting your words into letters: ${done} of ${of}…`;
+function cutProgress(what, done, of) {
+  const el = current.view === 'capture' ? $('wordCut') : current.view === 'choose' ? $('chooseStatus') : current.view === 'cuts' ? $('cutSay') : null;
+  if (el) el.textContent = what === 'learning' ? `learning your letters from your words: ${Math.round((100 * done) / of)}%…` : `cutting your words into letters: ${done} of ${of}…`;
 }
-function recutInWorker(fresh) {
+function recutInWorker(learn) {
   return new Promise((res, rej) => {
     const n = ++rc.n;
     let timer = null;
     const end = (f, x) => { clearTimeout(timer); f(x); };
     const fail = (why) => { if (rc.worker) rc.worker.terminate(); rc.worker = null; end(rej, new Error(why)); };
     const wait = () => { clearTimeout(timer); timer = setTimeout(() => fail('silent'), RECUT_SILENT_MS); };
-    // a worker started now has no templates yet: it works them out whatever `fresh` says
     if (!rc.worker) rc.worker = new Worker(new URL('./hand-recut.js', import.meta.url), { type: 'module' });
     rc.worker.onerror = (e) => { if (e.preventDefault) e.preventDefault(); fail(e.message || 'the worker did not start'); };
     rc.worker.onmessage = ({ data }) => {
       if (data.n !== n) return;
       if (data.error) return void fail(data.error);
-      if (data.of) { wait(); cutProgress(data.done, data.of); return; }
+      if (data.of) { wait(); cutProgress(data.what, data.done, data.of); return; }
       end(res, data);
     };
     wait();
-    rc.worker.postMessage({ n, fresh });
+    rc.worker.postMessage({ n, models, learn });
   });
 }
-/* Where no worker runs: here, a word at a time, and never while she is writing or has just written. */
+/* Where no worker runs: here, a few words at a time, and never while she is writing or has just written. */
 let lastInk = 0;
-async function recutHere(fresh) {
+async function recutHere(learn) {
   const quiet = async () => { do await new Promise((r) => setTimeout(r, 50)); while ((surface && surface.writing) || Date.now() - lastInk < 2000); };
   await quiet();
-  return recutAll({ fresh, each: async (done, of) => { cutProgress(done, of); await quiet(); } });
+  return recutAll({ models, learn, each: async (what, done, of) => { cutProgress(what, done, of); await quiet(); } });
 }
 function recut() {
   if (rc.run) return rc.run;
   if (!rc.dirty && rc.last) return Promise.resolve(rc.last);
   const go = async () => {
-    let out = { cut: 0, letters: null, by: null };
+    let out = { cut: 0, alone: null, by: null };
     while (rc.dirty) {                                       // a word saved meanwhile is cut in the same run
-      const fresh = rc.fresh;
-      rc.dirty = rc.fresh = false;
+      const learn = current.view !== 'cuts';
+      rc.dirty = false;
       let r, by = 'worker';
-      try { r = await recutInWorker(fresh); } catch (e) {
+      try { r = await recutInWorker(learn); } catch (e) {
         console.warn('cutting words on the page instead', e);
         by = 'page';
-        try { r = await recutHere(fresh); } catch { r = null; }
+        try { r = await recutHere(learn); } catch { r = null; }
       }
-      if (r) out = { cut: out.cut + r.cut, letters: r.letters, by };
+      if (r && r.models) keepModels(r.models);
+      if (r) out = { cut: out.cut + r.cut, alone: r.alone, by };
     }
     rc.last = { ...out, cut: 0 };
     return out;
@@ -1008,27 +1020,34 @@ function recut() {
   rc.run = go().finally(() => { rc.run = null; });
   return rc.run;
 }
-/* Something stored has changed: the words are cut again when next asked for. `fresh`: her letters written alone may
-   have changed too. */
-function wordsChanged(fresh) { rc.dirty = true; rc.fresh = rc.fresh || fresh; }
+/* Something stored has changed: the words are cut again when next asked for. */
+function wordsChanged() { rc.dirty = true; }
 /* Every stored specimen, once its words are cut. Nothing she writes on waits for this. */
 async function listCut() { await recut(); return store.listSpecimens(); }
 /* Before an export: the cuts if they are nearly ready. A browser saves a file only within a few seconds of the tap, and
    what matters is the ink, which is stored whole; words not cut yet are cut when the page is next asked. */
 const cutSoon = () => Promise.race([recut(), new Promise((r) => setTimeout(r, 3000))]);
+/* /hand#/cuts: her word on the cuts. */
+const cuts = mountCuts({ $, esc, store, goTo, canvasFor, colors, here: { showing: () => current.view === 'cuts', changed: wordsChanged } });
 let cover = { key: null, cov: null };
 function coverNow(specimens) {
   // every specimen: the isolated letters make the classes, the words fill them
-  const key = `${specimens.length}/${specimens.reduce((m, x) => Math.max(m, x.createdAt || 0), 0)}/${specimens.filter(isWordSpecimen).map((x) => (isCurrentCut(x) ? x.cutTemplates : '')).join()}`;
+  const key = `${specimens.length}/${specimens.reduce((m, x) => Math.max(m, x.createdAt || 0), 0)}/${specimens.filter(isWordSpecimen).map((x) => (isCurrentCut(x) ? x.cutModels : '')).join()}`;
   if (cover.key !== key) cover = { key, cov: coverageOf(specimens) };
   return cover.cov;
 }
 const lettersInWords = (cov) => new Set(cov.glyphs.filter((g) => !g.rec.flagged).map((g) => g.rec.ch));
 const vocabNow = (cov) => vocabulary(WORD_TIERS, { struck: settings.wordsStruck, added: settings.wordsAdded, classes: cov.classes });
+/* The words asked for by name that are not written yet: they come first. */
+function owedWords(specimens) {
+  const have = new Set(specimens.filter(isWordSpecimen).map((sp) => sp.text));
+  return ASKED_WORDS.filter((w) => !have.has(w) && !(settings.wordsStruck || []).includes(w));
+}
 /* The list being written: { words, done, next }, or null when there is none, it is finished, or it was chosen under
    other context classes (what was written of it still counts; the rest is chosen again). */
 function sessionState(specimens) {
-  const ws = settings.wordSession;
+  const ws = settings.wordSession, owed = owedWords(specimens);
+  if (ws && Array.isArray(ws.words) && owed.some((w) => !ws.words.includes(w))) return null;      // a list from before they were asked for
   if (!ws || !Array.isArray(ws.words) || !ws.words.length || ws.classes !== coverNow(specimens).classes.key) return null;
   const since = new Set(specimens.filter((sp) => sp.set === WORD_SET && sp.createdAt >= ws.at).map((sp) => sp.text));
   const next = ws.words.find((w) => !since.has(w));
@@ -1038,6 +1057,13 @@ function saveWords(change) { Object.assign(settings, change); store.saveSettings
 function strikeWord(w) {
   const ws = settings.wordSession;
   saveWords({ wordsStruck: [...new Set([...(settings.wordsStruck || []), w])], wordSession: ws ? { ...ws, words: ws.words.filter((x) => x !== w) } : null });
+}
+/* A session of words begins by measuring the screen (Eva, Dec 30): the ruler is the next page, then the first word. She can
+   still write without; that holds for this sitting (skipCal). */
+function measureFirst(then, begin = false) {
+  if (begin) $('wordGo').dispatchEvent(new Event('begin'));
+  cal.returnTo = then; cal.session = true;
+  goTo('#/calibrate');
 }
 let captureRun = 0;
 /* /hand#/capture: the next words, chosen by what is missing, for her to strike from; then what is still uncovered. */
@@ -1049,19 +1075,22 @@ async function renderCapture() {
   const cutting = recut();
   try { all = await store.listSpecimens(); } catch { /* none */ }
   // a list being written is shown at once; a new one is chosen by what the cut words cover, so it waits for them
-  if (sessionState(all)) cutting.then((r) => { if (r.cut && here()) renderCapture(); });
+  if (sessionState(all) || owedWords(all).length || all.filter(isWordSpecimen).every((sp) => isCurrentCut(sp))) cutting.then((r) => { if (r.cut && here()) renderCapture(); });
   else { await cutting; try { all = await store.listSpecimens(); } catch { /* none */ } }
   if (!here()) return;
   const cov = coverNow(all), vocab = vocabNow(cov), ss = sessionState(all);
-  const words = ss ? ss.words : proposeWords(vocab, cov).map((x) => x.w);
+  const owed = ss ? [] : owedWords(all), words = ss ? ss.words : [...owed, ...(owed.length < SESSION_WORDS ? proposeWords(vocab, cov).map((x) => x.w).filter((w) => !owed.includes(w)) : [])].slice(0, SESSION_WORDS);
   const host = $('wordNext');
   const item = (w) => `<li${ss && ss.done.includes(w) ? ' class="hd-word-done"' : ''}><span>${esc(w)}</span>${ss && ss.done.includes(w) ? '<span class="hd-trend">written</span>' : `<button type="button" data-strike="${esc(w)}" aria-label="strike ${esc(w)}: never propose it">strike</button>`}</li>`;
   host.innerHTML = `<h2>${ss ? `This list: ${ss.done.length} of ${words.length} written` : `The next ${words.length} words`}</h2>` + (words.length
-    ? `<p>${ss ? '' : 'Chosen to fill the most of what is missing. '}Each is written ${WORD_REPS} times. A struck word is replaced and never proposed again.</p><ul class="hd-words">${words.map(item).join('')}</ul>
+    ? `<p>${ss ? '' : owed.length ? 'These hold the letters you have hardly written in a word yet: j q x z, f and k. ' : 'Chosen to fill the most of what is missing. '}Each is written ${WORD_REPS} times. A struck word is replaced and never proposed again.</p><ul class="hd-words">${words.map(item).join('')}</ul>
       <div class="hd-row"><a class="hd-btn hd-btn--primary" id="wordGo" href="#/capture/${wordPrompt(ss ? ss.next : words[0]).id}">${ss ? `go on — ${esc(ss.next)}` : `start with these ${words.length}`}</a>${ss ? '<button type="button" class="hd-btn" id="wordNew">propose a new list</button>' : ''}</div>`
     : '<p>Every context a word on the list can reach is covered.</p>');
   for (const b of host.querySelectorAll('[data-strike]')) b.addEventListener('click', () => strikeWord(b.dataset.strike));
-  if ($('wordGo') && !ss) $('wordGo').addEventListener('click', () => { settings.wordSession = { at: Date.now(), words, classes: cov.classes.key }; store.saveSettings(settings); });
+  if ($('wordGo') && !ss) for (const ev of ['click', 'begin']) $('wordGo').addEventListener(ev, () => { settings.wordSession = { at: Date.now(), words, classes: cov.classes.key }; store.saveSettings(settings); });
+  if ($('wordGo')) $('wordGo').addEventListener('click', (e) => { if (!calAsked()) return; e.preventDefault(); measureFirst($('wordGo').getAttribute('href')); });
+  $('wordCal').hidden = scr.cal.source === 'measured';
+  $('wordCalGo').onclick = () => measureFirst($('wordGo') ? $('wordGo').getAttribute('href') : '#/capture', !!$('wordGo') && !ss);
   if ($('wordNew')) $('wordNew').addEventListener('click', () => saveWords({ wordSession: null }));
   // her own words, and the struck ones
   const chip = (w, act, label) => `<li><span>${esc(w)}</span><button type="button" data-${act}="${esc(w)}" aria-label="${label} ${esc(w)}">${label}</button></li>`;
@@ -1079,10 +1108,10 @@ async function renderCapture() {
   $('capStatus').textContent = `${all.length} specimen${all.length === 1 ? '' : 's'} in this browser, ${all.filter(isWordSpecimen).length} of them words`;
   if (!rc.run) $('wordCut').textContent = cutLine(cov.cut);
   const fx = (x) => (x == null ? '—' : x.toFixed(2));
-  cutting.then(({ letters }) => { if (!here()) return;
+  cutting.then(({ alone }) => { if (!here()) return;
   $('wordCut').textContent = cutLine(cov.cut);
-  $('wordWidths').innerHTML = cov.glyphs.length ? '<p>Widths in x-heights, without the joins. A letter cut out right is about as wide as the same letter written alone: a ratio near 1.</p><table><tr><th>letter</th><th>n</th><th>flagged</th><th>width</th><th>mm</th><th>spread</th><th>least to most</th><th>alone</th><th>ratio</th></tr>' + cutReport(cov.glyphs, letters && { letters }).map((r) =>
-    `<tr data-letter="${esc(r.ch)}"><td>${esc(letterName(r.ch))}</td><td>${r.n}</td><td>${Math.round((100 * r.flagged) / r.n)}%</td><td>${fx(r.body)}</td><td>${fx(r.mm)}</td><td>${fx(r.spread)}</td><td>${fx(r.low)} to ${fx(r.high)}</td><td>${fx(r.alone)} (${r.aloneN})</td><td>${fx(r.ratio)}</td></tr>`).join('') + '</table>' : '';
+  $('wordWidths').innerHTML = cov.glyphs.length ? '<p>Widths in x-heights, upright, from cut to cut: each letter with its half of the joins, the same way in words and alone. A letter is often narrower between two others, so the spread says more than the ratio: how much it varies where it stands (first, inside, last). “Like it”: how many of the letters you wrote alone look like that letter in your words. Only those are compared, so capitals written on a small letter’s sheet count for nothing.</p><table><tr><th>letter</th><th>n</th><th>flagged</th><th>width</th><th>mm</th><th>spread</th><th>least to most</th><th>alone</th><th>like it</th><th>its spread</th><th>ratio</th></tr>' + cutReport(cov.glyphs, alone, (sp) => calibrationOf(sp, settings.calibrations || {}).pxPerMm || sp.surface.pxPerMm).map((r) =>
+    `<tr data-letter="${esc(r.ch)}"><td>${esc(letterName(r.ch))}</td><td>${r.n}</td><td>${Math.round((100 * r.flagged) / r.n)}%</td><td>${fx(r.body)}</td><td>${fx(r.mm)}</td><td>${fx(r.spread)}</td><td>${fx(r.low)} to ${fx(r.high)}</td><td>${fx(r.alone)}</td><td>${aloneText(r)}</td><td>${fx(r.aloneSpread)}</td><td>${fx(r.ratio)}</td></tr>`).join('') + '</table>' : '';
   });
   const cr = classReport(cov.classes);
   const classTable = (title, rows) => (rows.length ? `<table><tr><th>${title}</th><th>letters</th><th></th></tr>${rows.map((c) => `<tr><td>${esc(c.text)}</td><td>${esc(c.letters.join(' '))}</td><td>${esc(c.note)}</td></tr>`).join('')}</table>` : '');
@@ -1691,7 +1720,7 @@ function startReplay() {
 function stopReplay() { if (fb.replay) { cancelAnimationFrame(fb.replay.raf); fb.replay = null; } }
 
 /* ------------------------------------------------------------ calibrate */
-const cal = { length: 50, scale: null, drag: false, returnTo: null };
+const cal = { length: 50, scale: null, drag: false, returnTo: null, session: false };
 function enterCalibrate() {
   cal.scale = settings.pxPerMm;
   const others = Object.keys(settings.calibrations || {}).filter((k) => k !== scr.key).length;
@@ -1700,6 +1729,9 @@ function enterCalibrate() {
     `. ${others ? `${others} other screen${others === 1 ? '' : 's'} calibrated; each keeps its own.` : 'Each screen (a foldable has two) keeps its own calibration.'}`;
   $('calReturn').hidden = !cal.returnTo; $('calToFold').hidden = true;
   if (cal.returnTo) $('calReturn').href = cal.returnTo;
+  $('calReturn').textContent = cal.session && settings.calibrated ? 'start writing' : 'back to writing';
+  $('calReturn').hidden = !cal.returnTo || (cal.session && !settings.calibrated);
+  $('calSkipSession').hidden = !(cal.session && cal.returnTo && !settings.calibrated);
   $('calScale').value = String(cal.scale);
   $('calLength').value = String(cal.length);
   $('calStatus').textContent = settings.calibrated ? `saved: ${settings.pxPerMm.toFixed(3)} px per mm` : 'not calibrated yet';
@@ -1754,11 +1786,15 @@ function calDrag(e) {
   $('calScale').value = String(cal.scale);
   drawRuler();
 }
+$('calReturn').addEventListener('click', () => setTimeout(() => { cal.returnTo = null; cal.session = false; }, 0));
+$('calSkipSession').addEventListener('click', () => { skipCal(); const to = cal.returnTo || '#/capture'; cal.returnTo = null; cal.session = false; goTo(to, { replace: true }); });
 $('calSave').addEventListener('click', () => {
   // this screen's own: a foldable's other screen keeps its own calibration
   settings.calibrations = { ...(settings.calibrations || {}), [scr.key]: { pxPerMm: cal.scale, at: Date.now(), screen: { w: scr.w, h: scr.h, dpr: scr.dpr } } };
   layoutViewport();
   store.saveSettings(settings);
+  $('calReturn').hidden = !cal.returnTo; $('calSkipSession').hidden = true;
+  if (cal.session) { $('calReturn').textContent = 'start writing'; $('calReturn').classList.add('hd-btn--primary'); }
   $('calToFold').hidden = !(scr.role.role === 'inner' && crease && crease.by !== 'measured');
   $('calStatus').textContent = `saved: ${cal.scale.toFixed(3)} px per mm — a ${settings.xHeightMm} mm x-height is ${(settings.xHeightMm * cal.scale).toFixed(1)} px here`;
 });
@@ -2049,7 +2085,7 @@ $('dataImport').addEventListener('change', async () => {
     const r = await store.importAll(doc, SCORING_VERSION);
     settings = store.loadSettings(); progress = store.loadProgress();
     const rescored = await migrate(true);
-    wordsChanged(true);
+    wordsChanged();
     $('dataStatus').textContent = `imported ${r.added} attempt${r.added === 1 ? '' : 's'} and ${r.specimensAdded} specimen${r.specimensAdded === 1 ? '' : 's'}; ` +
       `${r.skipped + r.specimensSkipped} already here${r.invalid ? `; ${r.invalid} not readable, left out` : ''}` +
       (rescored ? `; ${rescored} rescored under scoring v${SCORING_VERSION} (first scores kept)` : '');
@@ -2085,6 +2121,8 @@ window.__hand = {
   recut: () => recut(),
   catalogue: () => cat,
   choose: () => choose,
+  cuts: () => cuts.state,
+  models: () => models,
   specText: () => specText(),
 };
 

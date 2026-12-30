@@ -125,7 +125,10 @@ export function calibrationFor(key, calibrations = {}, guess = 96 / 25.4) {
    does not fit the screen its scale was measured on was written on another
    screen, so that scale was borrowed. `inferred` says it was worked out. */
 export function calibrationOf(rec, calibrations = {}) {
-  if (rec && rec.scale && rec.scale.source) return rec.scale;
+  // a screen measured AFTER something was written on it: the ink is stored in pixels, so its scale is known now
+  const then = rec && rec.scale && rec.scale.source ? rec.scale : null, since = then && then.source !== 'measured' && then.key ? (calibrations || {})[then.key] : null;
+  if (since && !since.adopted && Number.isFinite(since.pxPerMm)) return { key: then.key, pxPerMm: since.pxPerMm, source: 'measured', from: then.key, at: since.at ?? null, later: true, writtenAt: then.pxPerMm };
+  if (then) return then;
   const s = (rec && rec.surface) || {};
   const stored = (rec && rec.config && rec.config.screenKey) || s.screenKey || null;
   const hit = Object.entries(calibrations || {}).find(([, c]) => c && Math.abs(c.pxPerMm - s.pxPerMm) < 1e-6);

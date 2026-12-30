@@ -57,6 +57,7 @@
       <h2 class="hd-menu-h">review</h2>
       <ul>
         <li><a class="hd-menu-a" href="#/progress"><span class="hd-menu-name">progress</span><span class="hd-menu-state">week by week</span></a></li>
+        <li><a class="hd-menu-a" href="#/cuts"><span class="hd-menu-name">check the cuts</span><span class="hd-menu-state" id="menuCuts">your words, cut into letters</span></a></li>
         <li><a class="hd-menu-a" href="#/catalogue"><span class="hd-menu-name">catalogue</span><span class="hd-menu-state">letter by letter</span></a></li>
       </ul>
       <h2 class="hd-menu-h">decisions</h2>
@@ -131,6 +132,10 @@
       <h1>Words</h1>
       <p class="hd-sub">&mdash; letters change shape by their neighbours, so the font is built from whole words. The list below is chosen to fill what is still missing: each letter, by what comes before it and what comes after. Strike any word you would never write. Nothing here is scored, and every stroke is kept as the pen made it.</p>
     </header>
+    <div class="hd-notice" id="wordCal" hidden>
+      <p><span class="hd-glyph">!</span> <b>Measure this screen before you write.</b> Its size is still a guess, so every word is stored without a true millimetre. A bank card or a ruler and one drag, once; the words you already wrote on this screen are put right too.</p>
+      <button class="hd-btn hd-btn--primary" id="wordCalGo" type="button">measure this screen</button>
+    </div>
     <div id="wordNext"></div>
     <h2>Still uncovered</h2>
     <p id="wordState" class="hd-trend"></p>
@@ -141,6 +146,7 @@
     <div id="wordClasses" class="hd-cat-md"></div>
     <h2>Cutting the words apart</h2>
     <p id="wordCut" class="hd-trend"></p>
+    <p><a class="hd-btn" href="#/cuts" id="wordCheck">check the cuts</a></p>
     <details><summary>Each letter cut out of your words, beside the same letter written alone</summary><div id="wordWidths" class="hd-cat-md"></div></details>
     <h2>Your own words</h2>
     <form class="hd-ctrl" id="wordAdd"><label for="wordAddText">add a word you write</label><input id="wordAddText" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="14"><button class="hd-btn" type="submit">add</button><output class="hd-status" id="wordAddStatus"></output></form>
@@ -152,6 +158,53 @@
       <output class="hd-status" id="capStatus"></output>
     </div>
     <p class="hd-trend"><a href="#/variants">the isolated letters you captured before</a> are kept as the no-context reference.</p>
+  </section>
+
+  <!-- THE CUTS: how her words were cut into letters, for her to say right or put right (hand-check.js) -->
+  <section class="hd-view hd-page hd-page--wide" data-view="cuts" hidden>
+    <div id="cutAll">
+      <header class="hd-header">
+        <a class="hd-back" data-up href="#/">&larr; Home</a>
+        <div class="hd-eyebrow">Check the cuts</div>
+        <h1>Your words, cut into letters</h1>
+        <p class="hd-sub">&mdash; the page cuts each word where one letter ends and the next begins. Say which are right, and move the ones that are not. What you say is taken as the truth, and your letters are learned again from it.</p>
+      </header>
+      <p id="cutState"></p>
+      <a class="hd-btn hd-btn--primary hd-start" id="cutGo" href="#/cuts" hidden></a>
+      <nav class="hd-menu" aria-label="Your words"><ul id="cutWords"></ul></nav>
+    </div>
+    <div id="cutOne" hidden>
+      <div class="hd-cut-top">
+      <header class="hd-cut-head">
+        <a class="hd-back" id="cutUp" data-up href="#/cuts">&larr; Words</a>
+        <h1 id="cutWord"></h1>
+        <p class="hd-sub" id="cutAsk"></p>
+      </header>
+      <div class="hd-row">
+        <button class="hd-btn hd-btn--primary" id="cutAccept" type="button"></button>
+        <button class="hd-btn hd-btn--primary" id="cutNext" type="button">next word</button>
+        <button class="hd-btn" id="cutUndo" type="button">undo the last one</button>
+      </div>
+      </div>
+      <div class="hd-cut-grid" id="cutGrid"></div>
+      <div id="cutEdit" hidden>
+        <canvas class="hd-cut-pad" id="cutPad" role="img" aria-label=""></canvas>
+        <p class="hd-cut-say"><output id="cutSel"></output></p>
+        <div class="hd-cut-tiles" id="cutTiles" role="group" aria-label="Each letter as it is cut now"></div>
+        <div class="hd-row hd-cut-tools">
+          <button class="hd-btn hd-btn--primary" id="cutSave" type="button">this one is right</button>
+          <button class="hd-btn" id="cutPrev" type="button" aria-label="the cut before">&lsaquo; cut</button>
+          <button class="hd-btn" id="cutFollow" type="button" aria-label="the next cut">cut &rsaquo;</button>
+          <button class="hd-btn" id="cutBack" type="button" aria-label="move this cut back along the ink">&larr;</button>
+          <button class="hd-btn" id="cutOn" type="button" aria-label="move this cut on along the ink">&rarr;</button>
+          <button class="hd-btn" id="cutInline" type="button" hidden>not a dot or bar: part of the line</button>
+          <button class="hd-btn" id="cutOut" type="button">leave this one out</button>
+          <button class="hd-btn" id="cutReset" type="button">as the page cut it</button>
+        </div>
+        <p class="hd-trend">Keys: Tab chooses a cut, the arrows move it, Enter says it is right, Escape goes back.</p>
+      </div>
+    </div>
+    <p class="hd-trend" id="cutSay" role="status"></p>
   </section>
 
   <!-- THE REFERENCE: what was captured as isolated letters, kept and asked for no more -->
@@ -312,6 +365,7 @@
         <output id="calStatus"></output>
         <a class="hd-btn" id="calToFold" href="#/fold" hidden>next: place the fold</a>
         <a class="hd-btn" id="calReturn" data-up href="#/" hidden>back to writing</a>
+        <button class="hd-btn" id="calSkipSession" type="button" hidden>write without measuring</button>
       </div>
     </div>
   </section>
