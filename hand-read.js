@@ -90,10 +90,16 @@ function markOf(st, base, loose = false) {
   if (h < (loose ? 0.6 : 0.35) && w >= 0.25 && w > (loose ? 1.1 : 2) * h && y > (loose ? 0.4 : 0.5)) return 'bar';
   return null;
 }
+/* A bar that starts at a first capital's own first stroke, with more of the word written after it, is the capital's (the arm
+   of an E, the bar of an H, the top of a T), not the crossbar of a t further on. It stays in the body in every word, so the
+   capital is one letter whether or not an i or a t comes later. */
+const AT_STEM = 0.15;
+const ofCapital = (st, inOrder, marks) => st !== inOrder[0] && st.bb.x0 < inOrder[0].bb.x1 + AT_STEM && inOrder.some((x) => x.index > st.index && !marks.some((m) => m.st === x));
 /* A letter's (or a word's) strokes → { main, marks: [{ st, kind }] }, in writing order. Something is always main. */
 export function bodyOf(strokes, base, text, loose = false) {
   const inOrder = [...strokes].sort((a, b) => a.index - b.index), wants = [...text].some((ch) => MARKED.includes(ch));
   let marks = wants ? inOrder.map((st) => ({ st, kind: markOf(st, base, loose) })).filter((m) => m.kind) : [];
+  if (/^[A-Z]./.test(text)) marks = marks.filter((m) => !ofCapital(m.st, inOrder, marks));
   if (marks.length === inOrder.length) marks = [];
   return { main: inOrder.filter((st) => !marks.some((m) => m.st === st)), marks };
 }

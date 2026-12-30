@@ -24,7 +24,7 @@ import { trackOf, part, pathOf } from './hand-align.js';
 import { SKELETON } from './hand-skeleton.js';
 import { isWordSpecimen, wordReps, correctionOf, inkOf, readWord } from './hand-read.js';
 
-export const MODEL_VERSION = 3;
+export const MODEL_VERSION = 4;                  // 4: every capital has a starting shape, and keeps the bars drawn from its stem
 export const PASSES = 2;                         // the share flagged stops falling after the first reading; the second lets a letter that began badly find itself
 export const SAMPLE = 8;                         // written copies of one word that are learned from; the rest are only cut
 const HERS = 4;                                  // a letter she cut herself counts for this many
@@ -124,9 +124,12 @@ export function basisOf(specimens) {
   return { version: MODEL_VERSION, words, letters, corrections: (hash >>> 0).toString(16) };
 }
 export const GROWN = 1.5;                        // a letter written this many times as often as when it was learned is learned again
-/* Are models learned on `was` still good for `now`? Not after a correction, nor once a letter has grown. */
-export function stillGood(was, now) {
-  return !!was && was.version === now.version && was.corrections === now.corrections && Object.entries(now.letters).every(([ch, n]) => n < GROWN * (was.letters[ch] || 0) || n < 4);
+/* Are models learned on `was` still good for `now`? Not after a correction, nor once a letter has grown. `whole`: only when
+   they were learned from every word there is. */
+export function stillGood(was, now, whole = false) {
+  if (!was || was.version !== now.version || was.corrections !== now.corrections) return false;
+  if (whole) return was.words === now.words && Object.entries(now.letters).every(([ch, n]) => n === was.letters[ch]);
+  return Object.entries(now.letters).every(([ch, n]) => n < GROWN * (was.letters[ch] || 0) || n < 4);
 }
 
 /* Learn from every word there is. `each(done, of)` may be async; `after(pass, models, read)` sees every pass.

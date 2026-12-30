@@ -22,7 +22,7 @@ import { SPECIMEN_SETS, findPrompt, nextPrompt, isOpenPrompt, promptDrill, speci
 import { weeklySeries, chartSvg, versionBreaks, METRICS, METRIC_LABELS, dailyCounts, streak, weeklyMeasures, measureChartSvg, readingBreaks, MEASURES, MEASURE_INFO } from './hand-progress.js';
 import { rescoreAll, scoresOf, scoredDrill } from './hand-rescore.js';
 import { countVertices } from './hand-diag.js';
-import { recordsOf, instancesOf, letterEntry, finishCatalogue, analyse, reportText, verdictText, RANK_MIN_N } from './hand-catalogue.js';
+import { recordsOf, instancesOf, letterEntry, finishCatalogue, analyse, reportText, verdictText, RANK_MIN_N, median } from './hand-catalogue.js';
 import { variantPrompt, parseVariantId, formCoverage, formTotal, formLabel, formNumber, letterName, JUDGE_TEXT, setAside } from './hand-variants.js';
 import { toRedo } from './hand-quarantine.js';
 import { once } from './hand-samples.js';
@@ -34,11 +34,11 @@ import { saidText } from './hand-fix.js';
 import { unpackModels } from './hand-models.js';
 import { recutAll } from './hand-recut.js';
 import { WORD_TIERS } from './hand-words.js';
-import { systemFromStore, variantUnitsOf, pairUnitsOf, chooseLetter, specEntry, mergeSpec, emptySpec, validateSpec, classOf, RANK_WEIGHTS, chooserProgress, showWords, formOf, FAMILIES, CHOOSE_ORDER, familyOf, READY_N, CLEAR_SPLIT, glyphId, pickedForm } from './hand-choose.js';
+import { systemFromStore, onScale, glyphsOnScale, variantUnitsOf, pairUnitsOf, chooseLetter, specEntry, mergeSpec, emptySpec, validateSpec, classOf, RANK_WEIGHTS, chooserProgress, showWords, formOf, FAMILIES, CHOOSE_ORDER, familyOf, READY_N, CLEAR_SPLIT, glyphId, pickedForm } from './hand-choose.js';
 import { upStep, recordEntry, normHash } from './hand-nav.js';
 import { BUILD } from './hand-build.js';
 import { buildLine, buildReportLine, parseBuild, updateText } from './hand-version.js';
-import { inputRecord, pressureSupport, sampleRate, planLayout, layoutHint, configRecord, screenKey, screenRole, screenDiagonalMm, rectsMeet, FOLD_MARGIN_MM, creaseFor, askToCalibrate, OUTER_INNER_SPLIT_MM, modeOf, panelReport, PANEL_TARGET, resolveScreen, knownScreen, screenSizeOf, fitsScreen, calibrationFor, calibrationOf } from './hand-device.js';
+import { inputRecord, pressureSupport, sampleRate, planLayout, layoutHint, configRecord, screenKey, screenRole, screenDiagonalMm, rectsMeet, FOLD_MARGIN_MM, creaseFor, askToCalibrate, OUTER_INNER_SPLIT_MM, modeOf, panelReport, PANEL_TARGET, resolveScreen, knownScreen, screenSizeOf, fitsScreen, calibrationFor, calibrationOf, toTrueScale } from './hand-device.js';
 
 const $ = (id) => document.getElementById(id);
 /* read before anything here can write: does this browser already hold /hand's data? */
@@ -651,13 +651,13 @@ async function renderMenuTasks() {
 /* "3 of 26 lowercase decided · 0 of 26 capitals" — the one wording, home and chooser. */
 function progressLine(cp) {
   const redo = toRedo(settings).length;
-  return `${cp.lower.decided} of ${cp.lower.total} lowercase decided · ${cp.upper.decided} of ${cp.upper.total} capitals` + (cp.decided === cp.total ? ' — every letter decided' : ` · ${cp.ready} ready to choose now, ${cp.waiting} not ready`) + (redo ? ` · ${redo} to choose again` : '');
+  return `${cp.lower.decided} of ${cp.lower.total} lowercase decided · ${cp.upper.decided} of ${cp.upper.total} capitals` + (cp.decided === cp.total ? ' — every letter decided' : ` · ${cp.ready + cp.thin} open to choose${cp.thin ? `, ${cp.thin} of them with fewer than ${READY_N} clean examples` : ''}${cp.waiting ? `; ${cp.waiting} not in a clean cut word yet` : ''}`) + (redo ? ` · ${redo} to choose again` : '');
 }
 /* The next letter that can be chosen; with none left, the words that would make another ready. */
 function nextLetterLink(cp, cls, showing = null) {
   return cp.next
     ? `<a class="${cls}" data-next-letter="${esc(cp.next)}" href="#/choose/${encodeURIComponent(cp.next)}"><span class="hd-menu-name">next to choose: ${esc(letterName(cp.next))}</span><span class="hd-menu-state">${showing === cp.next ? 'this one' : familyOf(cp.next).title}</span></a>`
-    : `<a class="${cls}" data-next-words href="#/capture"><span class="hd-menu-name">nothing more is ready to choose</span><span class="hd-menu-state">capture words</span></a>`;
+    : `<a class="${cls}" data-next-words href="#/capture"><span class="hd-menu-name">the letters left are in no clean cut word yet</span><span class="hd-menu-state">capture words</span></a>`;
 }
 function renderLessons() {
   const ol = $('lessonList');
@@ -999,7 +999,7 @@ function recutInWorker(learn) {
       end(res, data);
     };
     wait();
-    rc.worker.postMessage({ n, models, learn });
+    rc.worker.postMessage({ n, models, learn, session: settings.wordSession || null });
   });
 }
 /* Where no worker runs: here, a few words at a time, and never while she is writing or has just written. */
@@ -1007,7 +1007,7 @@ let lastInk = 0;
 async function recutHere(learn) {
   const quiet = async () => { do await new Promise((r) => setTimeout(r, 50)); while ((surface && surface.writing) || Date.now() - lastInk < 2000); };
   await quiet();
-  return recutAll({ models, learn, each: async (what, done, of) => { cutProgress(what, done, of); await quiet(); } });
+  return recutAll({ models, learn, session: settings.wordSession || null, each: async (what, done, of) => { cutProgress(what, done, of); await quiet(); } });
 }
 function recut() {
   if (rc.run) return rc.run;
@@ -1095,7 +1095,7 @@ async function renderCapture() {
   const list = ss ? [] : nextWords(vocab, cov, { struck: settings.wordsStruck || [] }), words = ss ? ss.words : list.map((x) => x.w);
   const why = ['asked', 'capital', 'letter', 'context'].map((k) => [k, list.filter((x) => x.why === k).map((x) => x.w)]).filter(([, l]) => l.length);
   const held = lettersHeld(cov), few = [...'abcdefghijklmnopqrstuvwxyz'].filter((ch) => (held.get(ch) || 0) < READY_N), caps = capitalsState(vocab, cov);
-  const WHY = { asked: 'the ones you asked for: they hold the letters you have hardly written in a word', capital: `for the capitals: each is to begin ${CAPITAL_WORDS} different words`, letter: 'for letters you have hardly written', context: 'for letters between neighbours still missing' };
+  const WHY = { asked: 'the ones you asked for by name', capital: `for the capitals: each is to begin ${CAPITAL_WORDS} different words`, letter: 'for letters you have hardly written', context: 'for letters between neighbours still missing' };
   const host = $('wordNext');
   const item = (w) => `<li${ss && ss.done.includes(w) ? ' class="hd-word-done"' : ''}><span>${esc(w)}</span>${ss && ss.done.includes(w) ? '<span class="hd-trend">written</span>' : `<button type="button" data-strike="${esc(w)}" aria-label="strike ${esc(w)}: never propose it">strike</button>`}</li>`;
   host.innerHTML = `<h2>${ss ? `This list: ${ss.done.length} of ${words.length} written` : `The next ${words.length} words`}</h2>` + (words.length
@@ -1199,7 +1199,7 @@ let choose = { key: null, taps: [], sys: null, vu: null, pu: null, all: [], lett
 /* One written word with one letter picked out: her ink as stored, the letter's own pieces in the accent. */
 function drawWordWith(canvas, { g, unit }) {
   const cv = canvasFor(canvas), { ctx } = cv, col = colors();
-  const strokes = wordReps(g.sp)[g.rec.rep].strokes;
+  const { strokes } = onScale({ strokes: wordReps(g.sp)[g.rec.rep].strokes }, g.k);      // the unit is on that scale already
   let u0 = Infinity, u1 = -Infinity, v0 = -0.2, v1 = 1.2;
   for (const st of strokes) { u0 = Math.min(u0, st.bb.x0); u1 = Math.max(u1, st.bb.x1); v0 = Math.min(v0, st.bb.y0); v1 = Math.max(v1, st.bb.y1); }
   const pad = 0.15, k = Math.min(cv.w / (u1 - u0 + 2 * pad), cv.h / (v1 - v0 + 2 * pad));
@@ -1235,14 +1235,14 @@ function chooseCard(ch, x, place, rankRow, total) {
 async function renderChoose(want) {
   let attempts = [], specimens = [];
   try { attempts = await store.listAttempts(); specimens = await listCut(); } catch { /* none */ }
-  const cov0 = coverNow(specimens), key = `${cover.key}|${attempts.length}/${specimens.length}/${specimens.reduce((m, x) => Math.max(m, x.createdAt || 0), 0)}/${attempts.reduce((m, x) => Math.max(m, x.createdAt || 0), 0)}`;
+  const cov0 = coverNow(specimens), key = `${cover.key}|${JSON.stringify(settings.calibrations || {})}|${attempts.length}/${specimens.length}/${specimens.reduce((m, x) => Math.max(m, x.createdAt || 0), 0)}/${attempts.reduce((m, x) => Math.max(m, x.createdAt || 0), 0)}`;
   if (choose.key !== key) {
     $('chooseStatus').textContent = 'measuring your system…';
     await new Promise((r) => setTimeout(r, 0));
-    const sys = systemFromStore({ attempts, specimens });
+    const calibrations = settings.calibrations || {}, sys = systemFromStore({ attempts, specimens, calibrations });
     const glyphs = new Map();
-    for (const g of cov0.glyphs) { if (!glyphs.has(g.rec.ch)) glyphs.set(g.rec.ch, []); glyphs.get(g.rec.ch).push(g); }
-    choose = { key, taps: [], sys, vu: variantUnitsOf(specimens), pu: pairUnitsOf(specimens), all: specimens, letters: new Map(), glyphs };
+    for (const g of glyphsOnScale(cov0.glyphs, calibrations)) { if (!glyphs.has(g.rec.ch)) glyphs.set(g.rec.ch, []); glyphs.get(g.rec.ch).push(g); }
+    choose = { key, taps: [], sys, vu: variantUnitsOf(specimens, calibrations), pu: pairUnitsOf(specimens, calibrations), rescaled: specimens.map((sp) => toTrueScale(sp, calibrations)).filter((k) => k !== 1), all: specimens, letters: new Map(), glyphs };
   }
   if (current.view !== 'choose') return;
   const { sys } = choose;
@@ -1250,11 +1250,12 @@ async function renderChoose(want) {
   $('chooseSystem').textContent = sys.instances
     ? `Your system, from ${sys.instances} letters of natural writing: slant ${f(sys.slant, 1)}° lowercase (stem letters, n ${sys.n.slant}), ${f(sys.capSlant, 1)}° capitals (${sys.capSlantFallback ? 'no capital stem letter yet: the lowercase slant stands in' : `stem letters, n ${sys.n.capSlant}`}) · x-height ${f(sys.xh)} ruled (letter top above where each letter sits, n ${sys.n.xh}; read from the ruled line ${f(sys.xhLine)}, because your x-height letters sit ${f(sys.float)} above it) · ascenders ${f(sys.asc)} (n ${sys.n.asc}) · capitals ${f(sys.cap)} (n ${sys.n.cap}) · descenders ${f(sys.desc)} below (n ${sys.n.desc}). A fit is counted in your own letter-to-letter spread: ${f(sys.slantTol, 1)}° of slant (${f(sys.capSlantTol, 1)}° for capitals), ${(100 * sys.heightTol).toFixed(0)}% of height.`
     : 'No natural writing stored yet: the system cannot be measured, so system fit reads —.';
+  if (choose.rescaled.length) $('chooseSystem').textContent += ` ${choose.rescaled.length} sheet${choose.rescaled.length === 1 ? ' was' : 's were'} written before that screen was measured, on lines drawn by another screen’s scale: ${choose.rescaled.length === 1 ? 'its' : 'their'} letters are brought to the measured one (× ${f(median(choose.rescaled), 3)}) before anything is compared.`;
   // the chooser is a resumable task: where it stands, and the next letter that can be decided one tap away
   const cp = chooserProgress(settings.targetPicks || {}, lettersHeld(coverNow(choose.all))), at = new Map(cp.letters.map((x) => [x.ch, x]));
   const have = CHOOSE_ORDER.filter((x) => choose.vu.has(x) || at.get(x).n);
   const sel = $('chooseLetter'), redo = toRedo(settings), dropped = settings.targetDropped || [];
-  const stateOf = (x) => (settings.targetPicks && settings.targetPicks[x] ? 'picked' : `${redo.includes(x) ? 'needs choosing again, ' : ''}${at.get(x).ready ? 'ready' : `not ready: ${at.get(x).n} of ${READY_N}`}`);
+  const stateOf = (x) => (settings.targetPicks && settings.targetPicks[x] ? 'picked' : `${redo.includes(x) ? 'needs choosing again, ' : ''}${at.get(x).ready ? 'open' : at.get(x).n ? `open, only ${at.get(x).n} clean` : 'none yet'}`);
   sel.innerHTML = have.length ? FAMILIES.map((f) => [f, f.letters.filter((x) => have.includes(x))]).filter(([, l]) => l.length).map(([f, l]) => `<optgroup label="${f.title}">${l.map((x) => `<option value="${esc(x)}">${esc(letterName(x))} — ${stateOf(x)}</option>`).join('')}</optgroup>`).join('') : '<option value="">nothing written yet</option>';
   // opened with no letter, it resumes at the next one that can be decided
   const ch = want && have.includes(want) ? want : (cp.next || have[0] || null);
@@ -1273,7 +1274,7 @@ async function renderChoose(want) {
   if (choose.tapsOf !== ch) { choose.tapsOf = ch; choose.taps = []; }
   const mine = ++chooseRun, gone = () => current.view !== 'choose' || $('chooseLetter').value !== ch || mine !== chooseRun;
   $('chooseReady').hidden = at.get(ch).ready;
-  $('chooseReady').innerHTML = at.get(ch).ready ? '' : `<b>${esc(letterName(ch))} is not ready.</b> Your words hold ${at.get(ch).n} clean example${at.get(ch).n === 1 ? '' : 's'} of it; ${READY_N} make it ready. <a href="#/capture">The next words</a> bring more. What there is, is below.`;
+  $('chooseReady').innerHTML = at.get(ch).ready ? '' : `<b>${esc(letterName(ch))}: only ${at.get(ch).n} clean example${at.get(ch).n === 1 ? '' : 's'} in your words so far.</b> You can choose it now; ${READY_N} or more make a steadier choice, and <a href="#/capture">the next words</a> bring more.`;
   if (!choose.letters.has(ch)) { $('chooseStatus').textContent = `measuring ${letterName(ch)}…`; await new Promise((r) => setTimeout(r, 0)); }
   if (gone()) return;
   const L = chosenLetter(ch), total = formTotal(L.variants.map((x) => x.v), L.split ? undefined : declaredForms(choose.all)[ch]);

@@ -145,6 +145,16 @@ export function calibrationOf(rec, calibrations = {}) {
   return { key: from, ...base, source: hit && hit[1].adopted ? 'unknown' : 'measured', from };
 }
 
+/* ONE SCALE FOR ALL OF HER INK (Eva, Dec 30). Letters are measured in x-heights of the RULING, and the ruling is drawn so
+   many millimetres high by the px per mm in force that day: on a borrowed scale the lines were a few per cent off, and so
+   is every height and width read against them. → what a length read on `rec` is multiplied by to be in x-heights of a
+   ruling drawn at the true scale of its screen; 1 where that scale was measured then, or is still not known. */
+export function toTrueScale(rec, calibrations = {}) {
+  const c = calibrationOf(rec, calibrations), drawn = (c.later ? c.writtenAt : null) ?? (rec && rec.surface && rec.surface.pxPerMm);
+  const since = c.source === 'borrowed' && c.key ? (calibrations || {})[c.key] : null, real = c.later ? c.pxPerMm : since && !since.adopted ? since.pxPerMm : null, k = drawn / real;
+  return Number.isFinite(k) && k > 0.5 && k < 2 ? k : 1;
+}
+
 /* THE CREASE (Eva, Dec 27; docs/hand-screen-prompt-and-fold-plan.md). No browser
    on her phone reports the fold, so the page does not ask: she puts a line on
    the crease once (/hand#/fold) and that is where it is. Kept per screen key

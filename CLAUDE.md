@@ -13380,6 +13380,13 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   - **Coverage bars.** Under 6 reps is too thin; 12 reps over 2 sessions is judgeable. These are placements, Eva's to
     rule.
   - Gate: S30–S32 / P33, fourteen mutants.
+- **CAPITALS, ONE SCALE, EVERY LETTER OPEN (Eva, Dec 30; read `docs/hand-capitals-and-scale-plan.md` before touching `hand-skeleton.js`, `stillGood`,
+  `beingWritten`, `toTrueScale`, `onScale` or `chooserProgress`).**
+  - Every letter needs a starting shape in `hand-skeleton.js`; one without fails nearly every word it is in, and flags the letters after it.
+  - Once no list is being written, letters are learned again from every word (`stillGood(…, whole)`). It takes seconds.
+  - "x-heights" on a unit are the RULING's, and the ruling was drawn by the px per mm of the day. The chooser brings every unit to the screen's true
+    scale by its stamp (`toTrueScale`); grouping by shape is free of size anyway. A new comparison of heights or widths must use `onScale` / `glyphsOnScale`.
+  - The chooser shuts no letter; one with under 12 clean examples says so and comes after the others.
 ## `/draper` — the pattern-drafting tool (pointer only)
 
 Hidden page (`draper.html`, `draper.css`, `draper.js`, `draper/*.js`; `noindex`, unlinked), for the iPhone Duo and the Apple

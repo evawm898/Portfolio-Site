@@ -29,8 +29,9 @@ export const SESSION_WORDS = 12;
 export const WORD_SET = 'word';
 export const LETTER_N = 12;        // clean examples of a letter in words, in any context, before it can be judged: the chooser's bar too
 export const CAPITAL_WORDS = 3;    // different words each capital is to begin
-/* Asked for before anything the picker chooses (Eva, Dec 30): j q x z had never been in a word, f and k hardly. */
-export const ASKED_WORDS = ['flax', 'quilt', 'size', 'just', 'silk', 'fabric', 'weft', 'zigzag', 'next', 'major', 'equal', 'dozen'];
+/* Asked for before anything the picker chooses (Eva, Dec 30): j q x z had never been in a word, f and k hardly. Then box,
+   proxy, oxide: every x she had written came after a letter left at the baseline; an o is left at the top. */
+export const ASKED_WORDS = ['flax', 'quilt', 'size', 'just', 'silk', 'fabric', 'weft', 'zigzag', 'next', 'major', 'equal', 'dozen', 'box', 'proxy', 'oxide'];
 
 /* The two sides of a cell, by the classes `cc` (contextClasses). 'none': that letter was never measured. 'any': no
    entry was measured at all, so letters after are not told apart. */
@@ -183,12 +184,13 @@ export function capitalWords(vocab, cov) {
   }
   return out;
 }
-/* The next words to write, and what each is there for: 'asked', 'capital', 'letter' (hardly written) or 'context'. */
+/* The next words to write, and what each is there for: 'asked', 'capital', 'letter' (hardly written) or 'context'. Words she
+   asked for are not padded out with contexts: they are a list of their own, however short. */
 export function nextWords(vocab, cov, { struck = [], limit = SESSION_WORDS } = {}) {
   const out = ASKED_WORDS.filter((w) => !cov.words.has(w) && !struck.includes(w)).map((w) => ({ w, why: 'asked' }));
   for (const { w } of out.length < limit ? capitalWords(vocab, cov) : []) if (!out.some((x) => x.w === w)) out.push({ w, why: 'capital' });
   if (out.length < limit) for (const x of proposeWords(vocab.filter((v) => !out.some((o) => o.w === v.w)), cov, limit - out.length, CELL_N, out.map((x) => x.w))) out.push({ w: x.w, why: x.letters.length ? 'letter' : 'context' });
-  return out.slice(0, limit);
+  return out.filter((x) => x.why !== 'context' || out[0].why !== 'asked').slice(0, limit);
 }
 /* How many capitals have begun their words. */
 export function capitalsState(vocab, cov) {
