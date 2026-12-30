@@ -13,7 +13,7 @@
    --passes cuts every word after each pass of the learning too, and prints the flagged share (several minutes).
    --flagged lists every flagged letter with its reason; --letters every letter's measured exit and entry. */
 import fs from 'fs';
-import { vocabulary, coverageOf, proposeWords, ASKED_WORDS, coverageState, adviseN, stateLine, cutLine, adviceLine, cellText } from '../hand-coverage.js';
+import { vocabulary, coverageOf, nextWords, capitalsState, lettersHeld, LETTER_N, CAPITAL_WORDS, coverageState, adviseN, stateLine, cutLine, adviceLine, cellText } from '../hand-coverage.js';
 import { WORD_TIERS } from '../hand-words.js';
 import { FLAGS, cutReport, aloneText, cutSummary } from '../hand-cut.js';
 import { learnModels, writtenWords } from '../hand-models.js';
@@ -55,7 +55,9 @@ console.log(`Context classes. ${cr.head}`);
 for (const [title, rows] of [['left at', cr.exits], ['entered at', cr.entries]]) for (const c of rows) console.log(`  ${title} ${c.text}: ${c.letters.join(' ')}${c.note ? ` (${c.note})` : ''}`);
 for (const x of cr.notes) console.log(`  ${x}`);
 if (args.includes('--letters')) for (const [title, rows] of [['exit', cov.classes.exit.rows], ['entry', cov.classes.entry.rows]]) for (const r of rows) console.log(`  ${title} ${r.ch} ${r.h.toFixed(2)}${r.dir == null ? '' : ` ${Math.round(r.dir)}° ${wayText(r.dir)}`} [${r.n}]${r.marks ? ` ${r.marks} with a mark left out` : ''}`);
-const owed = ASKED_WORDS.filter((w) => !specimens.some((sp) => sp.text === w));      // asked for by name: first, as on the page
-console.log(`\nNext ${n} words: ${[...new Set([...owed, ...proposeWords(vocab, cov, n).map((x) => x.w)])].slice(0, n).join(' ')}\n`);
+const next = nextWords(vocab, cov, { struck: s.wordsStruck || [], limit: n }), caps = capitalsState(vocab, cov);      // the page's own order
+const WHY = { asked: 'asked for by name', capital: 'the capitals pass', letter: 'letters hardly written', context: 'letters in context' };
+console.log(`\nNext ${n} words. ${Object.entries(WHY).map(([k, t]) => [t, next.filter((x) => x.why === k).map((x) => x.w)]).filter(([, l]) => l.length).map(([t, l]) => `${t}: ${l.join(' ')}`).join(' · ')}\nCapitals: ${caps.done} of ${caps.of} have begun ${CAPITAL_WORDS} words; ${caps.words} words to go.\n`);
+console.log(`Clean examples in words: ${[...lettersHeld(cov)].sort((x, y) => x[1] - y[1]).map(([ch, k]) => `${ch} ${k}`).join(' ')}; ${LETTER_N} make a letter ready to choose.\n`);
 for (const l of st.letters) console.log(`${letterName(l.ch).padEnd(12)} ${l.full} of ${l.total} covered${l.missing.length ? `; commonest missing: ${l.missing.slice(0, 3).map((c) => `${cellText(c.key, cov.classes)} (${c.have} of ${st.target})`).join(' · ')}` : ''}`);
 if (args.includes('--flagged')) for (const g of cov.glyphs) if (g.rec.flagged) console.log(`flagged: ${g.rec.word}, repetition ${g.rec.rep + 1}, letter ${g.rec.i + 1} (${g.rec.ch}): ${g.rec.why.map((w) => FLAGS[w]).join('; ')}`);

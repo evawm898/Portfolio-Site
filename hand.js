@@ -23,16 +23,18 @@ import { weeklySeries, chartSvg, versionBreaks, METRICS, METRIC_LABELS, dailyCou
 import { rescoreAll, scoresOf, scoredDrill } from './hand-rescore.js';
 import { countVertices } from './hand-diag.js';
 import { recordsOf, instancesOf, letterEntry, finishCatalogue, analyse, reportText, verdictText, RANK_MIN_N } from './hand-catalogue.js';
-import { variantPrompt, parseVariantId, formCoverage, formTotal, formLabel, formNumber, letterName, JUDGE_TEXT, VARIANT_LETTERS, setAside } from './hand-variants.js';
+import { variantPrompt, parseVariantId, formCoverage, formTotal, formLabel, formNumber, letterName, JUDGE_TEXT, setAside } from './hand-variants.js';
 import { toRedo } from './hand-quarantine.js';
 import { once } from './hand-samples.js';
-import { ASKED_WORDS, CELL_N, SESSION_WORDS, WORD_REPS, WORD_SET, isWord, wordPrompt, coverageOf, vocabulary, proposeWords, coverageState, adviseN, cellText, stateLine, cutLine, adviceLine } from './hand-coverage.js';
+import { ASKED_WORDS, CELL_N, CAPITAL_WORDS, WORD_REPS, WORD_SET, isWord, wordPrompt, coverageOf, vocabulary, nextWords, capitalsState, lettersHeld, coverageState, adviseN, cellText, stateLine, cutLine, adviceLine } from './hand-coverage.js';
 import { classReport } from './hand-context.js';
 import { isWordSpecimen, isCurrentCut, wordReps, cutReport, aloneText } from './hand-cut.js';
 import { mount as mountCuts, copiesOf, checkLine } from './hand-check.js';
+import { saidText } from './hand-fix.js';
+import { unpackModels } from './hand-models.js';
 import { recutAll } from './hand-recut.js';
 import { WORD_TIERS } from './hand-words.js';
-import { systemFromStore, variantUnitsOf, pairUnitsOf, chooseLetter, specEntry, mergeSpec, emptySpec, validateSpec, classOf, RANK_WEIGHTS, chooserProgress, showWords, formOf } from './hand-choose.js';
+import { systemFromStore, variantUnitsOf, pairUnitsOf, chooseLetter, specEntry, mergeSpec, emptySpec, validateSpec, classOf, RANK_WEIGHTS, chooserProgress, showWords, formOf, FAMILIES, CHOOSE_ORDER, familyOf, READY_N, CLEAR_SPLIT, glyphId, pickedForm } from './hand-choose.js';
 import { upStep, recordEntry, normHash } from './hand-nav.js';
 import { BUILD } from './hand-build.js';
 import { buildLine, buildReportLine, parseBuild, updateText } from './hand-version.js';
@@ -239,7 +241,7 @@ function onViewportChange() {
     if (scr.role.role !== before && current.view === 'lesson' && current.lesson) renderLesson(current.lesson);
     if (scr.role.role !== before && current.view === 'capture') renderCapture();
     if (current.view === 'home' && scr.role.role !== before) renderHome();
-    else if (current.view === 'home') $('calNotice').hidden = !!settings.calibrated;
+    else if (current.view === 'home') showCalNotice();
     if (current.view === 'feedback' && fb.result) drawFeedback();
     if (current.view === 'cuts') cuts.redraw();
     // another screen under an open ruler: its own scale, never the last screen's saved as this one's
@@ -610,10 +612,16 @@ function renderToday() {
       `<a href="${esc(hash)}">${esc(draftLabel(hash))} (${d.strokes.length} stroke${d.strokes.length === 1 ? '' : 's'} kept)</a>`).join(' · ');
   }
 }
+/* The screen in hand, asked for on home until it is measured: which one it is, and that another one's measurement is not its. */
+function showCalNotice() {
+  $('calNotice').hidden = !!settings.calibrated;
+  const name = scr.role.role === 'inner' ? 'The inner screen' : scr.role.role === 'outer' ? 'The outer screen' : 'This screen', n = Object.keys(settings.calibrations || {}).filter((k) => k !== scr.key).length;
+  $('calNoticeText').textContent = `${name} (${scr.w} × ${scr.h}) has not been measured.${n ? ` ${scr.role.role === 'inner' ? 'The outer one' : 'Another one'} has, but each keeps its own: until this one is, every word written on it is stored at ${scr.cal.source === 'borrowed' ? 'the other screen’s scale' : 'a guessed scale'}.` : ' The ruled lines are sized in millimetres, and each screen of a folding phone has to be measured once against a real ruler.'}`;
+}
 /* Home: today's practice first, then the rest of /hand by what it is for, each
    entry with one line of state (docs/hand-navigation.md). */
 function renderHome() {
-  $('calNotice').hidden = !!settings.calibrated;
+  showCalNotice();
   renderStreak();
   renderToday();
   const ready = LESSONS.filter((l) => l.ready);
@@ -634,26 +642,22 @@ async function renderMenuTasks() {
   const ss = sessionState(specimens), written = specimens.filter((sp) => sp.set === WORD_SET).length;
   $('menuCuts').textContent = checkLine(copiesOf(specimens)).text;
   $('menuCapture').textContent = ss ? `${ss.done.length} of ${ss.words.length} in this list · next: ${ss.next}` : `${written} written · never scored`;
-  const cp = chooserProgress(specimens, settings.targetPicks || {}, lettersInWords(coverNow(specimens)));
+  const cp = chooserProgress(settings.targetPicks || {}, lettersHeld(coverNow(specimens)));
   $('menuChoose').textContent = progressLine(cp);
   const row = $('menuChooseNextRow');
-  row.hidden = !cp.next;
-  if (cp.next) row.innerHTML = nextLetterLinks(cp, 'hd-menu-a hd-menu-a--next');
+  row.hidden = cp.decided === cp.total;
+  if (!row.hidden) row.innerHTML = nextLetterLink(cp, 'hd-menu-a hd-menu-a--next');
 }
 /* "3 of 26 lowercase decided · 0 of 26 capitals" — the one wording, home and chooser. */
 function progressLine(cp) {
   const redo = toRedo(settings).length;
-  return `${cp.lower.decided} of ${cp.lower.total} lowercase decided · ${cp.upper.decided} of ${cp.upper.total} capitals` + (cp.next ? '' : ' — every letter decided') + (redo ? ` · ${redo} to choose again` : '');
+  return `${cp.lower.decided} of ${cp.lower.total} lowercase decided · ${cp.upper.decided} of ${cp.upper.total} capitals` + (cp.decided === cp.total ? ' — every letter decided' : ` · ${cp.ready} ready to choose now, ${cp.waiting} not ready`) + (redo ? ` · ${redo} to choose again` : '');
 }
-function nextLetterLinks(cp, cls, showing = null) {
-  if (!cp.next) return '';
-  const main = cp.nextHasForms
-    ? `<a class="${cls}" data-next-letter="${esc(cp.next)}" href="${cp.nextHref}"><span class="hd-menu-name">next undecided: ${esc(letterName(cp.next))}</span><span class="hd-menu-state">${showing === cp.next ? 'this one' : 'choose it'}</span></a>`
-    : `<a class="${cls}" data-next-letter="${esc(cp.next)}" href="${cp.nextHref}"><span class="hd-menu-name">next undecided: ${esc(letterName(cp.next))}</span><span class="hd-menu-state">not in any word yet — capture words</span></a>`;
-  const ready = !cp.nextHasForms && cp.nextReady
-    ? `<a class="${cls}" data-next-ready="${esc(cp.nextReady)}" href="#/choose/${encodeURIComponent(cp.nextReady)}"><span class="hd-menu-name">or choose ${esc(letterName(cp.nextReady))}</span><span class="hd-menu-state">${showing === cp.nextReady ? 'this one' : 'the next you have written'}</span></a>`
-    : '';
-  return main + ready;
+/* The next letter that can be chosen; with none left, the words that would make another ready. */
+function nextLetterLink(cp, cls, showing = null) {
+  return cp.next
+    ? `<a class="${cls}" data-next-letter="${esc(cp.next)}" href="#/choose/${encodeURIComponent(cp.next)}"><span class="hd-menu-name">next to choose: ${esc(letterName(cp.next))}</span><span class="hd-menu-state">${showing === cp.next ? 'this one' : familyOf(cp.next).title}</span></a>`
+    : `<a class="${cls}" data-next-words href="#/capture"><span class="hd-menu-name">nothing more is ready to choose</span><span class="hd-menu-state">capture words</span></a>`;
 }
 function renderLessons() {
   const ol = $('lessonList');
@@ -969,6 +973,9 @@ const mayCapture = (p) => isOpenPrompt(p) || draftHere();
 const MODELS_KEY = 'hand.models.v3';
 let models = (() => { try { return JSON.parse(localStorage.getItem(MODELS_KEY)); } catch { return null; } })();
 function keepModels(m) { models = m; try { localStorage.setItem(MODELS_KEY, JSON.stringify(m)); } catch { /* learned again next visit */ } }
+/* … unpacked, for the one copy she has just put right (hand-check.js). */
+let inUse = null;
+function modelsInUse() { if (models && (!inUse || inUse.key !== models.key)) inUse = unpackModels(models); return inUse; }
 const RECUT_SILENT_MS = 60000;      // a worker that says nothing for this long is gone
 const rc = { worker: null, run: null, last: null, dirty: true, n: 0 };
 /* how far it has got, on the page that waits for it */
@@ -1033,7 +1040,7 @@ async function listCut() { await recut(); return store.listSpecimens(); }
    what matters is the ink, which is stored whole; words not cut yet are cut when the page is next asked. */
 const cutSoon = () => Promise.race([recut(), new Promise((r) => setTimeout(r, 3000))]);
 /* /hand#/cuts: her word on the cuts. */
-const cuts = mountCuts({ $, esc, store, goTo, canvasFor, colors, here: { showing: () => current.view === 'cuts', changed: wordsChanged } });
+const cuts = mountCuts({ $, esc, store, goTo, canvasFor, colors, here: { showing: () => current.view === 'cuts', changed: wordsChanged, models: modelsInUse } });
 let cover = { key: null, cov: null };
 function coverNow(specimens) {
   // every specimen: the isolated letters make the classes, the words fill them
@@ -1041,7 +1048,6 @@ function coverNow(specimens) {
   if (cover.key !== key) cover = { key, cov: coverageOf(specimens) };
   return cover.cov;
 }
-const lettersInWords = (cov) => new Set(cov.glyphs.filter((g) => !g.rec.flagged).map((g) => g.rec.ch));
 const vocabNow = (cov) => vocabulary(WORD_TIERS, { struck: settings.wordsStruck, added: settings.wordsAdded, classes: cov.classes });
 /* The words asked for by name that are not written yet: they come first. */
 function owedWords(specimens) {
@@ -1049,11 +1055,13 @@ function owedWords(specimens) {
   return ASKED_WORDS.filter((w) => !have.has(w) && !(settings.wordsStruck || []).includes(w));
 }
 /* The list being written: { words, done, next }, or null when there is none, it is finished, or it was chosen under
-   other context classes (what was written of it still counts; the rest is chosen again). */
+   other context classes or by an older order (what was written of it still counts; the rest is chosen again). A finished
+   list stays in the settings, and in a backup, until the next one is begun: it is not what comes next. */
+const LIST_V = 2;                    // 2: letters hardly written first, then the capitals pass
 function sessionState(specimens) {
   const ws = settings.wordSession, owed = owedWords(specimens);
   if (ws && Array.isArray(ws.words) && owed.some((w) => !ws.words.includes(w))) return null;      // a list from before they were asked for
-  if (!ws || !Array.isArray(ws.words) || !ws.words.length || ws.classes !== coverNow(specimens).classes.key) return null;
+  if (!ws || ws.v !== LIST_V || !Array.isArray(ws.words) || !ws.words.length || ws.classes !== coverNow(specimens).classes.key) return null;
   const since = new Set(specimens.filter((sp) => sp.set === WORD_SET && sp.createdAt >= ws.at).map((sp) => sp.text));
   const next = ws.words.find((w) => !since.has(w));
   return next ? { words: ws.words, done: ws.words.filter((w) => since.has(w)), next } : null;
@@ -1084,15 +1092,19 @@ async function renderCapture() {
   else { await cutting; try { all = await store.listSpecimens(); } catch { /* none */ } }
   if (!here()) return;
   const cov = coverNow(all), vocab = vocabNow(cov), ss = sessionState(all);
-  const owed = ss ? [] : owedWords(all), words = ss ? ss.words : [...owed, ...(owed.length < SESSION_WORDS ? proposeWords(vocab, cov).map((x) => x.w).filter((w) => !owed.includes(w)) : [])].slice(0, SESSION_WORDS);
+  const list = ss ? [] : nextWords(vocab, cov, { struck: settings.wordsStruck || [] }), words = ss ? ss.words : list.map((x) => x.w);
+  const why = ['asked', 'capital', 'letter', 'context'].map((k) => [k, list.filter((x) => x.why === k).map((x) => x.w)]).filter(([, l]) => l.length);
+  const held = lettersHeld(cov), few = [...'abcdefghijklmnopqrstuvwxyz'].filter((ch) => (held.get(ch) || 0) < READY_N), caps = capitalsState(vocab, cov);
+  const WHY = { asked: 'the ones you asked for: they hold the letters you have hardly written in a word', capital: `for the capitals: each is to begin ${CAPITAL_WORDS} different words`, letter: 'for letters you have hardly written', context: 'for letters between neighbours still missing' };
   const host = $('wordNext');
   const item = (w) => `<li${ss && ss.done.includes(w) ? ' class="hd-word-done"' : ''}><span>${esc(w)}</span>${ss && ss.done.includes(w) ? '<span class="hd-trend">written</span>' : `<button type="button" data-strike="${esc(w)}" aria-label="strike ${esc(w)}: never propose it">strike</button>`}</li>`;
   host.innerHTML = `<h2>${ss ? `This list: ${ss.done.length} of ${words.length} written` : `The next ${words.length} words`}</h2>` + (words.length
-    ? `<p>${ss ? '' : owed.length ? 'These hold the letters you have hardly written in a word yet: j q x z, f and k. ' : 'Chosen to fill the most of what is missing. '}Each is written ${WORD_REPS} times. A struck word is replaced and never proposed again.</p><ul class="hd-words">${words.map(item).join('')}</ul>
+    ? `<p>${why.length === 1 ? `${WHY[why[0][0]][0].toUpperCase()}${WHY[why[0][0]].slice(1)}. ` : why.map(([k, l]) => `<b>${l.map(esc).join(' ')}</b>: ${WHY[k]}. `).join('')}Each is written ${WORD_REPS} times. A struck word is replaced and never proposed again.</p>
+      <p class="hd-trend" id="wordLetters">${few.length ? `Fewer than ${READY_N} clean examples in your words: ${few.map((ch) => `${ch} ${held.get(ch) || 0}`).join(' · ')}. ` : ''}Capitals: ${caps.done} of ${caps.of} have begun ${CAPITAL_WORDS} different words${caps.words ? `; ${caps.words} words to go, after the ones asked for by name` : ''}.</p><ul class="hd-words">${words.map(item).join('')}</ul>
       <div class="hd-row"><a class="hd-btn hd-btn--primary" id="wordGo" href="#/capture/${wordPrompt(ss ? ss.next : words[0]).id}">${ss ? `go on — ${esc(ss.next)}` : `start with these ${words.length}`}</a>${ss ? '<button type="button" class="hd-btn" id="wordNew">propose a new list</button>' : ''}</div>`
     : '<p>Every context a word on the list can reach is covered.</p>');
   for (const b of host.querySelectorAll('[data-strike]')) b.addEventListener('click', () => strikeWord(b.dataset.strike));
-  if ($('wordGo') && !ss) for (const ev of ['click', 'begin']) $('wordGo').addEventListener(ev, () => { settings.wordSession = { at: Date.now(), words, classes: cov.classes.key }; store.saveSettings(settings); });
+  if ($('wordGo') && !ss) for (const ev of ['click', 'begin']) $('wordGo').addEventListener(ev, () => { settings.wordSession = { v: LIST_V, at: Date.now(), words, classes: cov.classes.key }; store.saveSettings(settings); });
   if ($('wordGo')) $('wordGo').addEventListener('click', (e) => { if (!calAsked()) return; e.preventDefault(); measureFirst($('wordGo').getAttribute('href')); });
   $('wordCal').hidden = scr.cal.source === 'measured';
   $('wordCalGo').onclick = () => measureFirst($('wordGo') ? $('wordGo').getAttribute('href') : '#/capture', !!$('wordGo') && !ss);
@@ -1150,7 +1162,7 @@ $('capExport').addEventListener('click', async () => {
   a.download = `hand-specimens-${new Date().toISOString().slice(0, 10)}.json`;
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  $('capStatus').textContent = `exported ${doc.count} specimen${doc.count === 1 ? '' : 's'} (schema ${doc.schemaVersion})${rawText(doc)}`;
+  $('capStatus').textContent = `exported ${doc.count} specimen${doc.count === 1 ? '' : 's'} (schema ${doc.schemaVersion})${rawText(doc)}${doc.checked.written ? `. Your word on the cuts is in it: ${saidText(doc.checked)}.` : ''}`;
 });
 
 /* ------------------------------------------------------------- reference */
@@ -1183,7 +1195,7 @@ async function renderVariants() {
 /* /hand#/choose: one letter at a time, every form side by side, each with the words it came from. The system
    is measured from her natural writing once per data change; a letter's
    measurements are computed when it is shown. Nothing is preselected. */
-let choose = { key: null, sys: null, vu: null, pu: null, all: [], letters: new Map(), glyphs: new Map() };
+let choose = { key: null, taps: [], sys: null, vu: null, pu: null, all: [], letters: new Map(), glyphs: new Map() };
 /* One written word with one letter picked out: her ink as stored, the letter's own pieces in the accent. */
 function drawWordWith(canvas, { g, unit }) {
   const cv = canvasFor(canvas), { ctx } = cv, col = colors();
@@ -1211,11 +1223,11 @@ function chooseCard(ch, x, place, rankRow, total) {
     `<b>4 join</b> exit runs ${m.exitDir != null ? `${Math.round(m.exitDir)}°` : '—'} (0 right, 90 up), ends at ${m.exitHeight != null ? m.exitHeight.toFixed(2) : '—'} x-heights · entry ${m.entryDir != null ? `${Math.round(m.entryDir)}°` : '—'}`,
     `<b>5 economy</b> ${m.strokes} stroke${m.strokes === 1 ? '' : 's'} · ${m.lifts} lift${m.lifts === 1 ? '' : 's'} · ${m.reversals} reversal${m.reversals === 1 ? '' : 's'}`,
   ];
-  const n = formNumber(x.v), pick = settings.targetPicks && settings.targetPicks[ch], picked = pick && formOf(pick) === n;
+  const L = choose.letters.get(ch), n = formNumber(x.v), pick = settings.targetPicks && settings.targetPicks[ch], picked = pick && pickedForm(pick, L) === x.v;
   const shown = showWords(x.words);
   return `<figure class="hd-choose-card" data-form="${n}"><h3>${esc(formLabel(ch, x.v, total))}</h3>
-    ${shown.length ? `<div class="hd-choose-words">${shown.map((w) => `<div><canvas data-word="${esc(w.g.rec.word)}"></canvas><figcaption>${esc(w.g.rec.word)}</figcaption></div>`).join('')}</div><figcaption>in your words: ${x.words.length} of them show this form${x.words.length > shown.length ? `, ${shown.length} drawn` : ''}</figcaption>` : `<p data-nowords>No word of yours shows this form yet. <a href="#/capture">Capture words</a>.</p>`}
-    <div class="hd-choose-pair"><div><canvas data-draw="ink"></canvas><figcaption>${x.source === 'alone' ? `on its own: your ${m.n} reps + their median` : `never written on its own: ${m.n} letters cut from your words + their median`}</figcaption></div>
+    ${shown.length ? `<div class="hd-choose-words">${shown.map((w) => { const tag = L.split || L.multi.candidate ? 'button' : 'div'; return `<${tag}${tag === 'button' ? ` type="button" aria-pressed="${choose.taps.includes(glyphId(w.g))}" aria-label="${esc(w.g.rec.word)}: an example of one form"` : ''}><canvas data-word="${esc(w.g.rec.word)}"></canvas><span class="hd-choose-cap">${esc(w.g.rec.word)}</span></${tag}>`; }).join('')}</div><figcaption>in your words: ${x.words.length} of them show this form${x.words.length > shown.length ? `, ${shown.length} drawn` : ''}</figcaption>` : `<p data-nowords>No word of yours shows this form yet. <a href="#/capture">Capture words</a>.</p>`}
+    <div class="hd-choose-pair"><div><canvas data-draw="ink"></canvas><figcaption>${x.source === 'alone' ? `on its own: your ${m.n} reps + their median` : `${m.n} letters cut from your words + their median`}</figcaption></div>
     <div><canvas data-draw="reg"></canvas><figcaption>${m.reg ? `regularised: ×${m.reg.scaleY.toFixed(2)} high${m.reg.sheared ? `, ${sgn(m.reg.shearDeg)}° slant` : ', slant not changed (no stem)'}` : 'no median: builds differ'}</figcaption></div></div>
     ${lines.map((t) => `<p>${t}</p>`).join('')}
     <label><input type="radio" name="pick" value="${n}"${picked ? ' checked' : ''}> pick form ${n}</label></figure>`;
@@ -1223,14 +1235,14 @@ function chooseCard(ch, x, place, rankRow, total) {
 async function renderChoose(want) {
   let attempts = [], specimens = [];
   try { attempts = await store.listAttempts(); specimens = await listCut(); } catch { /* none */ }
-  const key = `${attempts.length}/${specimens.length}/${specimens.reduce((m, x) => Math.max(m, x.createdAt || 0), 0)}/${attempts.reduce((m, x) => Math.max(m, x.createdAt || 0), 0)}`;
+  const cov0 = coverNow(specimens), key = `${cover.key}|${attempts.length}/${specimens.length}/${specimens.reduce((m, x) => Math.max(m, x.createdAt || 0), 0)}/${attempts.reduce((m, x) => Math.max(m, x.createdAt || 0), 0)}`;
   if (choose.key !== key) {
     $('chooseStatus').textContent = 'measuring your system…';
     await new Promise((r) => setTimeout(r, 0));
     const sys = systemFromStore({ attempts, specimens });
     const glyphs = new Map();
-    for (const g of coverNow(specimens).glyphs) { if (!glyphs.has(g.rec.ch)) glyphs.set(g.rec.ch, []); glyphs.get(g.rec.ch).push(g); }
-    choose = { key, sys, vu: variantUnitsOf(specimens), pu: pairUnitsOf(specimens), all: specimens, letters: new Map(), glyphs };
+    for (const g of cov0.glyphs) { if (!glyphs.has(g.rec.ch)) glyphs.set(g.rec.ch, []); glyphs.get(g.rec.ch).push(g); }
+    choose = { key, taps: [], sys, vu: variantUnitsOf(specimens), pu: pairUnitsOf(specimens), all: specimens, letters: new Map(), glyphs };
   }
   if (current.view !== 'choose') return;
   const { sys } = choose;
@@ -1238,16 +1250,16 @@ async function renderChoose(want) {
   $('chooseSystem').textContent = sys.instances
     ? `Your system, from ${sys.instances} letters of natural writing: slant ${f(sys.slant, 1)}° lowercase (stem letters, n ${sys.n.slant}), ${f(sys.capSlant, 1)}° capitals (${sys.capSlantFallback ? 'no capital stem letter yet: the lowercase slant stands in' : `stem letters, n ${sys.n.capSlant}`}) · x-height ${f(sys.xh)} ruled (letter top above where each letter sits, n ${sys.n.xh}; read from the ruled line ${f(sys.xhLine)}, because your x-height letters sit ${f(sys.float)} above it) · ascenders ${f(sys.asc)} (n ${sys.n.asc}) · capitals ${f(sys.cap)} (n ${sys.n.cap}) · descenders ${f(sys.desc)} below (n ${sys.n.desc}). A fit is counted in your own letter-to-letter spread: ${f(sys.slantTol, 1)}° of slant (${f(sys.capSlantTol, 1)}° for capitals), ${(100 * sys.heightTol).toFixed(0)}% of height.`
     : 'No natural writing stored yet: the system cannot be measured, so system fit reads —.';
-  const inWords = lettersInWords(coverNow(choose.all));
-  const have = VARIANT_LETTERS.filter((ch) => choose.vu.has(ch) || inWords.has(ch));
-  // the chooser is a resumable task: where it stands, and the next undecided letter one tap away
-  const cp = chooserProgress(choose.all, settings.targetPicks || {}, inWords);
+  // the chooser is a resumable task: where it stands, and the next letter that can be decided one tap away
+  const cp = chooserProgress(settings.targetPicks || {}, lettersHeld(coverNow(choose.all))), at = new Map(cp.letters.map((x) => [x.ch, x]));
+  const have = CHOOSE_ORDER.filter((x) => choose.vu.has(x) || at.get(x).n);
   const sel = $('chooseLetter'), redo = toRedo(settings), dropped = settings.targetDropped || [];
-  sel.innerHTML = have.length ? have.map((ch) => `<option value="${esc(ch)}">${esc(letterName(ch))}${settings.targetPicks && settings.targetPicks[ch] ? ` — picked form ${formOf(settings.targetPicks[ch])}` : redo.includes(ch) ? ' — needs choosing again' : ''}</option>`).join('') : '<option value="">nothing written yet</option>';
-  // opened with no letter, it resumes at the next undecided letter she has written
-  const ch = want && have.includes(want) ? want : (cp.nextReady || have[0] || null);
+  const stateOf = (x) => (settings.targetPicks && settings.targetPicks[x] ? 'picked' : `${redo.includes(x) ? 'needs choosing again, ' : ''}${at.get(x).ready ? 'ready' : `not ready: ${at.get(x).n} of ${READY_N}`}`);
+  sel.innerHTML = have.length ? FAMILIES.map((f) => [f, f.letters.filter((x) => have.includes(x))]).filter(([, l]) => l.length).map(([f, l]) => `<optgroup label="${f.title}">${l.map((x) => `<option value="${esc(x)}">${esc(letterName(x))} — ${stateOf(x)}</option>`).join('')}</optgroup>`).join('') : '<option value="">nothing written yet</option>';
+  // opened with no letter, it resumes at the next one that can be decided
+  const ch = want && have.includes(want) ? want : (cp.next || have[0] || null);
   sel.value = ch || '';
-  $('chooseProgress').innerHTML = `<b>${esc(progressLine(cp))}</b>` + (cp.next ? `<span class="hd-choose-next">${nextLetterLinks(cp, 'hd-btn', ch)}</span>` : '');
+  $('chooseProgress').innerHTML = `<b>${esc(progressLine(cp))}</b>` + (cp.decided < cp.total ? `<span class="hd-choose-next">${nextLetterLink(cp, 'hd-btn', ch)}</span>` : '');
   // choices taken back: said above the letter, and all of them kept to look at
   const said = (e) => `form ${formOf(e)}, chosen ${esc(String(e.date))}, dropped ${esc(new Date(e.droppedAt).toLocaleDateString())}: ${esc(e.why)}`;
   const back = ch && redo.includes(ch) ? dropped.filter((e) => e.letter === ch) : [];
@@ -1257,14 +1269,16 @@ async function renderChoose(want) {
   $('chooseDropped').hidden = !dropped.length;
   $('chooseDropped').innerHTML = dropped.length ? `<summary>Choices taken back: ${dropped.length}</summary><ul>${dropped.map((e) => `<li>${esc(letterName(e.letter))}: ${said(e)}</li>`).join('')}</ul>` : '';
   renderCoverage();
-  if (!ch) { $('chooseVariants').innerHTML = '<p class="hd-sub">Nothing to choose from yet: <a href="#/capture">capture words</a> first.</p>'; $('chooseStatus').textContent = ''; return; }
-  if (!choose.letters.has(ch)) {
-    $('chooseStatus').textContent = `measuring ${letterName(ch)}…`;
-    await new Promise((r) => setTimeout(r, 0));
-    choose.letters.set(ch, chooseLetter(ch, sys, choose.vu, choose.pu, choose.glyphs.get(ch) || []));
-  }
-  if (current.view !== 'choose' || $('chooseLetter').value !== ch) return;
-  const L = choose.letters.get(ch), total = formTotal(L.variants.map((x) => x.v), declaredForms(choose.all)[ch]);
+  if (!ch) { $('chooseFamily').innerHTML = ''; $('chooseReady').hidden = $('chooseForms').hidden = true; $('chooseVariants').innerHTML = '<p class="hd-sub">Nothing to choose from yet: <a href="#/capture">capture words</a> first.</p>'; $('chooseStatus').textContent = ''; return; }
+  if (choose.tapsOf !== ch) { choose.tapsOf = ch; choose.taps = []; }
+  const mine = ++chooseRun, gone = () => current.view !== 'choose' || $('chooseLetter').value !== ch || mine !== chooseRun;
+  $('chooseReady').hidden = at.get(ch).ready;
+  $('chooseReady').innerHTML = at.get(ch).ready ? '' : `<b>${esc(letterName(ch))} is not ready.</b> Your words hold ${at.get(ch).n} clean example${at.get(ch).n === 1 ? '' : 's'} of it; ${READY_N} make it ready. <a href="#/capture">The next words</a> bring more. What there is, is below.`;
+  if (!choose.letters.has(ch)) { $('chooseStatus').textContent = `measuring ${letterName(ch)}…`; await new Promise((r) => setTimeout(r, 0)); }
+  if (gone()) return;
+  const L = chosenLetter(ch), total = formTotal(L.variants.map((x) => x.v), L.split ? undefined : declaredForms(choose.all)[ch]);
+  drawFamily(ch, at, gone);
+  showForms(ch, L);
   $('chooseStatus').textContent = L.variants.length < 2 ? `only one form of ${letterName(ch)}: nothing to rank against` : 'ranked by the measurable criteria — the pick is yours';
   const order = L.ranking.order;
   $('chooseVariants').innerHTML = L.variants.map((x) => chooseCard(ch, x, order.indexOf(x.v) + 1, L.ranking.rows.find((r) => r.v === x.v), total)).join('') +
@@ -1274,7 +1288,11 @@ async function renderChoose(want) {
     const card = document.querySelector(`.hd-choose-card[data-form="${formNumber(x.v)}"]`);
     if (!card) continue;
     const shown = showWords(x.words);
-    card.querySelectorAll('canvas[data-word]').forEach((cv, i) => drawWordWith(cv, shown[i]));
+    card.querySelectorAll('canvas[data-word]').forEach((cv, i) => {
+      drawWordWith(cv, shown[i]);
+      const b = cv.closest('button');
+      if (b) b.addEventListener('click', () => tapExample(ch, glyphId(shown[i].g)));
+    });
     if (x.m.overlay) drawCatalogueLetter(card.querySelector('canvas[data-draw="ink"]'), { overlay: x.m.overlay });
     if (x.m.reg) drawCatalogueLetter(card.querySelector('canvas[data-draw="reg"]'), { overlay: { frames: [], median: x.m.reg.strokes } });
     card.querySelector('input[name="pick"]').addEventListener('change', () => {
@@ -1285,6 +1303,53 @@ async function renderChoose(want) {
     });
   }
   if ($('pickClear')) $('pickClear').addEventListener('click', () => { const p = { ...settings.targetPicks }; delete p[ch]; settings.targetPicks = p; store.saveSettings(settings); renderChoose(ch); });
+}
+let chooseRun = 0;
+function chosenLetter(ch) {
+  if (!choose.letters.has(ch)) choose.letters.set(ch, chooseLetter(ch, choose.sys, choose.vu, choose.pu, choose.glyphs.get(ch) || [], (settings.formSeeds || {})[ch] || null));
+  return choose.letters.get(ch);
+}
+/* The letters built on the same stroke, side by side at one scale: they are decided together. A decided one shows the form
+   she picked, another every form it has. Each is measured in turn, after the letter in front of her. */
+async function drawFamily(ch, at, gone) {
+  const fam = familyOf(ch), letters = fam.letters.filter((x) => at.get(x).n || !/^[A-Z]$/.test(x)), done = letters.filter((x) => at.get(x).picked).length;
+  $('chooseFamily').innerHTML = `<h2>${fam.title[0].toUpperCase()}${fam.title.slice(1)} <span class="hd-item-earlier">${done} of ${letters.length} decided</span></h2><ul>${letters.map((x) => `<li><a href="#/choose/${encodeURIComponent(x)}" data-family="${esc(x)}"${x === ch ? ' aria-current="true"' : ''}><canvas></canvas><span>${esc(x)} ${at.get(x).picked ? 'decided' : at.get(x).ready ? 'ready' : `${at.get(x).n} of ${READY_N}`}</span></a></li>`).join('')}</ul>`;
+  for (const x of [ch, ...letters.filter((y) => y !== ch)]) {
+    if (!at.get(x).n) continue;
+    if (!choose.letters.has(x)) await new Promise((r) => setTimeout(r, 30));
+    if (gone()) return;
+    const L = chosenLetter(x), pick = (settings.targetPicks || {})[x], v = pickedForm(pick, L), forms = L.variants.filter((f) => !v || f.v === v), cv = $('chooseFamily').querySelector(`[data-family="${x}"] canvas`);
+    if (cv) drawForms(cv, forms.map((f) => (f.units[f.m.medoid] || f.units[0]).strokes.map((st) => st.uv)), !!v);
+  }
+}
+/* The most typical written example of each form, side by side on one baseline, every letter at the same scale. */
+function drawForms(canvas, forms, decided) {
+  const cv = canvasFor(canvas), { ctx } = cv, col = colors(), box = forms.map((f) => { const u = f.flat().map((p) => p[0]); return [Math.min(...u), Math.max(...u)]; });
+  const wide = box.reduce((a, [p, q]) => a + q - p + 0.35, 0.35), k = Math.min(cv.h / 4, cv.w / Math.max(2, wide)), y = (v) => cv.h * 0.66 - v * k;
+  ctx.clearRect(0, 0, cv.w, cv.h); ctx.strokeStyle = col.baseline; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, y(0)); ctx.lineTo(cv.w, y(0)); ctx.stroke();
+  let x = (cv.w - wide * k) / 2 + 0.35 * k;
+  forms.forEach((f, i) => { inkStyle(ctx, decided ? col.accent : col.ink, 1.75); for (const st of f) { ctx.beginPath(); traceStroke(ctx, st.map(([u, v]) => [x + (u - box[i][0]) * k, y(v)])); ctx.stroke(); } x += (box[i][1] - box[i][0] + 0.35) * k; });
+}
+/* A letter that may be more than one form: why, how clear the groups are, and hers to redraw. */
+function showForms(ch, L) {
+  const { multi, split } = L, on = multi.candidate || !!split, host = $('chooseForms'), seeds = (settings.formSeeds || {})[ch], pc = (x) => `${Math.round(100 * x)}%`;
+  host.hidden = !on;
+  if (!on) return;
+  const p = multi.places, spots = [['first in a word', p.first], ['inside', p.inside], ['last', p.last]].filter(([, x]) => x && x.n >= 3);
+  host.innerHTML = `<p><b>${esc(letterName(ch))} may be more than one form.</b> Its width varies by ${pc(multi.spread)} of its mean over ${multi.n} letters${spots.length > 1 ? `; part of that is where it stands (${spots.map(([t, x]) => `${t} ${x.width.toFixed(2)}`).join(', ')} x-heights wide)` : ''}.</p>
+    <p>${!split ? (seeds ? 'You said it is one form.' : L.variants.length > 1 ? 'Its letters are sorted to the forms you wrote on their own.' : 'Its shapes do not fall into groups.') : split.seeded ? 'The groups below are sorted to the examples you tapped.' : `The page suggests two groups by shape. ${split.clear >= CLEAR_SPLIT ? 'They are clearly apart' : 'They run into each other, so trust your eye over them'} (${split.clear.toFixed(2)}, where ${CLEAR_SPLIT} is clear).`} ${split ? 'To sort them your way, tap one example of each form.' : ''}</p>
+    <div class="hd-row"><button type="button" class="hd-btn" id="formsSort"${choose.taps.length > 1 ? '' : ' disabled'}>sort by the ${choose.taps.length > 1 ? `${choose.taps.length} I tapped` : 'ones I tap'}</button>${split ? '<button type="button" class="hd-btn" id="formsOne">it is one form</button>' : ''}${seeds ? '<button type="button" class="hd-btn hd-btn--quiet" id="formsBack">suggest groups again</button>' : ''}</div>`;
+  const set = (v) => { const s = { ...(settings.formSeeds || {}) }; if (v) s[ch] = v; else delete s[ch]; settings.formSeeds = s; store.saveSettings(settings); choose.taps = []; choose.letters.delete(ch); renderChoose(ch); };
+  $('formsSort').addEventListener('click', () => set(choose.taps));
+  if ($('formsOne')) $('formsOne').addEventListener('click', () => set([]));
+  if ($('formsBack')) $('formsBack').addEventListener('click', () => set(null));
+}
+function tapExample(ch, id) {
+  const had = choose.taps.includes(id);
+  choose.taps = had ? choose.taps.filter((x) => x !== id) : [...choose.taps, id].slice(-3);
+  const L = choose.letters.get(ch);
+  L.variants.forEach((x) => { const shown = showWords(x.words); document.querySelectorAll(`.hd-choose-card[data-form="${formNumber(x.v)}"] .hd-choose-words button`).forEach((b, i) => b.setAttribute('aria-pressed', choose.taps.includes(glyphId(shown[i].g)))); });
+  showForms(ch, L);
 }
 /* How many forms she said a letter has — not where she said it over sheets that do not hold the letter. */
 function declaredForms(all) {
@@ -1297,7 +1362,7 @@ function renderCoverage() {
   for (const [ch, list] of choose.sys.natural) natural.set(ch, list.length);
   const words = new Map();
   for (const g of cov.glyphs) if (!g.rec.flagged) words.set(g.rec.ch, (words.get(g.rec.ch) || 0) + 1);
-  const thin = VARIANT_LETTERS.map((ch) => [ch, words.get(ch) || 0]).sort((a, b) => a[1] - b[1]).slice(0, 10);
+  const thin = CHOOSE_ORDER.map((ch) => [ch, words.get(ch) || 0]).sort((a, b) => a[1] - b[1]).slice(0, 10);
   $('chooseCoverage').innerHTML = `<p><b>In your words:</b> ${esc(cutLine(cov.cut))} What is still uncovered is on <a href="#/capture">the capture page</a>.</p>` +
     `<p><b>Fewest in your words:</b> ${thin.map(([ch, n]) => `${esc(letterName(ch))} ${n}`).join(' · ')}.</p>` +
     `<p><b>On their own</b> (the reference): ${forms.counts.judgeable} forms judgeable, ${forms.counts.provisional} provisional, ${forms.counts.thin} too thin to judge. Under 6 reps is too thin (a scatter from three samples means nothing); 12 reps over 2 sessions is judgeable; between is provisional. <a href="#/variants">Every form</a>.</p>`;

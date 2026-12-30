@@ -15,9 +15,14 @@
             there already, and nobody has to place it;
      own    Map stroke → letter, for the strokes that are no part of that line:
             a dot, a crossbar, a stem put in afterwards.
-   Every letter always has some ink: `assign` and `settled` see to it. */
+   Every letter always has some ink: `assign` and `settled` see to it.
 
-import { inkOf } from './hand-read.js';
+   WHAT SHE SAID ABOUT A WORD is kept with it (saidOf; docs/hand-ready-to-choose-plan.md):
+   `how` 'accepted' (the page's cut stands) or 'corrected', the letters whose
+   ink she `moved`, and the cut she had `before` her. A correction from before
+   that was recorded says only when it was made (howOf). */
+
+import { inkOf, isWordSpecimen, wordReps, correctionOf } from './hand-read.js';
 
 export const SLIDE = 1.2;                  // a cut moves at most this far along the ink in one go (x-heights): a loop is never jumped across
 const LIFT_NEAR = 0.12;                    // let go this near a lift, it is at the lift
@@ -87,6 +92,46 @@ function under(w, cuts, st, text) {
 /* The state as a correction stores it. */
 export const kept = (s) => ({ at: s.cuts.map((i) => beginningAt(s.walk, i)), own: [...s.own].sort((a, b) => a[0] - b[0]) });
 export const sameAs = (a, b) => JSON.stringify(kept(a)) === JSON.stringify(kept(b));
+
+/* The letters whose ink is not the same in two states as corrections store them, first to last. */
+export function movedLetters(a, b) {
+  const out = new Set(), owner = (l) => new Map(l), A = owner(a.own), B = owner(b.own);
+  b.at.forEach((p, j) => { if (!a.at[j] || a.at[j][0] !== p[0] || a.at[j][1] !== p[1]) { out.add(j); out.add(j + 1); } });
+  for (const st of new Set([...A.keys(), ...B.keys()])) if (A.get(st) !== B.get(st)) for (const j of [A.get(st), B.get(st)]) if (j != null) out.add(j);
+  return [...out].sort((x, y) => x - y);
+}
+/* Her word on a cut, as it is stored: { at, own, when, how, moved, before }. `start` is what the page showed her, `prior`
+   the correction that was there, `failed` that the page had not cut it: then every letter is where she put it. */
+export function saidOf(now, { start, prior = null, failed = false, when = Date.now() }) {
+  const at = kept(now), from = kept(start);
+  if (failed) return { ...at, when, how: 'corrected', moved: at.at.length ? [...Array(at.at.length + 1).keys()] : [0], before: null };
+  const before = prior ? prior.before || null : from, since = movedLetters(before || from, at);
+  // saying again that an old correction is right does not tell what it was
+  if (prior && !prior.how && !since.length) return { ...at, when };
+  const moved = before ? since : [...new Set([...(prior.moved || []), ...since])].sort((a, b) => a - b);
+  return { ...at, when, how: moved.length ? 'corrected' : 'accepted', moved, before };
+}
+/* What a stored correction was: 'out', 'accepted', 'corrected', or 'checked' where that was not recorded. One tap says
+   every copy on a sheet is right, so old ones made in the same instant were accepted. */
+const AT_ONCE = 50;
+export function howOf(c, all = []) {
+  if (c.out) return 'out';
+  if (c.how) return c.how;
+  return all.some((x) => x !== c && !x.out && Math.abs((x.when || 0) - (c.when || 0)) <= AT_ONCE) ? 'accepted' : 'checked';
+}
+/* Every written word: how many she accepted, corrected, checked, left out, and has not looked at; and the letters she moved. */
+export function saidReport(specimens) {
+  const r = { written: 0, accepted: 0, corrected: 0, checked: 0, out: 0, unseen: 0, lettersMoved: 0 };
+  for (const sp of specimens.filter(isWordSpecimen)) for (const rep of wordReps(sp)) {
+    const c = correctionOf(sp, rep);
+    r.written++; r[c ? howOf(c, sp.cuts) : 'unseen']++; r.lettersMoved += c && c.moved ? c.moved.length : 0;
+  }
+  return r;
+}
+export function saidText(r) {
+  const parts = [[r.accepted, 'accepted as cut'], [r.corrected, `corrected by you${r.lettersMoved ? ` (${r.lettersMoved} letters moved)` : ''}`], [r.checked, 'checked by you before it was noted whether you changed them'], [r.out, 'left out'], [r.unseen, 'not looked at']];
+  return r.written ? `${r.written} written words: ${parts.filter(([n]) => n).map(([n, t]) => `${n} ${t}`).join(', ')}` : '';
+}
 
 /* The limits of cut j: ink on both sides of it. */
 const room = (w, cuts, j) => [(j ? w.pts[cuts[j - 1]].L : 0) + LEAST, (j < cuts.length - 1 ? w.pts[cuts[j + 1]].L : w.length) - LEAST];

@@ -10,7 +10,14 @@
 
    A cell counts only UNFLAGGED glyphs. Words are chosen greedily: at each step
    the word that fills the most of what is missing for the letters it takes to
-   write, with common and short words, and her own, preferred. */
+   write, with common and short words, and her own, preferred.
+
+   A LETTER SHE HAS HARDLY WRITTEN COMES BEFORE ANY CONTEXT (Eva, Dec 30): while
+   a word on the list holds a letter with fewer than LETTER_N clean examples in
+   words, the word that brings the most of those is next, whatever its cells are
+   worth. nextWords is the whole order: the words asked for by name, then the
+   CAPITALS PASS (each capital beginning CAPITAL_WORDS different words), then
+   the picker. */
 
 import { glyphRecords, glyphUnit, isWordSpecimen, cutSummary, FLAGS } from './hand-cut.js';
 import { shapePoints, shapeDistance } from './hand-score.js';
@@ -20,6 +27,8 @@ export const CELL_N = 8;           // clean instances wanted in a cell (Eva: sta
 export const WORD_REPS = 4;        // a word is written this many times
 export const SESSION_WORDS = 12;
 export const WORD_SET = 'word';
+export const LETTER_N = 12;        // clean examples of a letter in words, in any context, before it can be judged: the chooser's bar too
+export const CAPITAL_WORDS = 3;    // different words each capital is to begin
 /* Asked for before anything the picker chooses (Eva, Dec 30): j q x z had never been in a word, f and k hardly. */
 export const ASKED_WORDS = ['flax', 'quilt', 'size', 'just', 'silk', 'fabric', 'weft', 'zigzag', 'next', 'major', 'equal', 'dozen'];
 
@@ -82,12 +91,21 @@ const OWN_EVERY = 3;                     // one word in three is one of hers, wh
 const OWN_FIRST = 4;                     // what writing one of her words for the first time is worth, in instances
 /* The next words: a greedy set cover of what is missing. A word fills each of
    its cells by at most WORD_REPS a letter and never past CELL_N; a cell common
-   writing uses more counts for more. `limit` Infinity runs it to the end. */
-export function proposeWords(vocab, cov, limit = SESSION_WORDS, target = CELL_N) {
+   writing uses more counts for more. `limit` Infinity runs it to the end. `planned`: words already on the list, whose
+   letters and cells need not be asked for again. */
+const LETTERS_FIRST = 1e6;               // no context gain comes near it
+export function proposeWords(vocab, cov, limit = SESSION_WORDS, target = CELL_N, planned = []) {
   const use = cellUse(vocab);
-  const need = new Map();
+  const need = new Map(), held = lettersHeld(cov), short = new Map();
   for (const c of use.keys()) need.set(c, Math.max(0, target - (cov.have.get(c) || 0)));
+  for (const v of vocab) for (const ch of v.w) if (isSmall(ch) && !short.has(ch)) short.set(ch, Math.max(0, LETTER_N - (held.get(ch) || 0)));
   const written = new Set(cov.words), out = [];
+  // the examples a word brings of letters hardly written, the emptiest letter counting most
+  const lettersOf = (v) => {
+    let g = 0;
+    for (const ch of new Set(v.w)) { const s = short.get(ch) || 0; if (s) g += Math.min(s, WORD_REPS * (v.w.split(ch).length - 1)) * (s / LETTER_N); }
+    return g / (v.w.length + 1) ** LENGTH_COST;
+  };
   const gainOf = (v) => {
     const took = new Map();
     let g = 0, n = 0;
@@ -99,14 +117,15 @@ export function proposeWords(vocab, cov, limit = SESSION_WORDS, target = CELL_N)
   };
   const hers = (v) => v.tier === 0 && !written.has(v.w);
   const worth = (v) => {
-    const { n, g } = gainOf(v), own = hers(v) ? OWN_FIRST : 0;
-    return n || own ? ((g + own) / (v.w.length + 1) ** LENGTH_COST) * PREFER[v.tier] * (written.has(v.w) ? 0.5 : 1) : -1;
+    const { n, g } = gainOf(v), own = hers(v) ? OWN_FIRST : 0, letters = lettersOf(v);
+    return n || own || letters ? LETTERS_FIRST * letters * PREFER[v.tier] * (written.has(v.w) ? 0.5 : 1) + ((g + own) / (v.w.length + 1) ** LENGTH_COST) * PREFER[v.tier] * (written.has(v.w) ? 0.5 : 1) : -1;
   };
+  const spend = (v) => { for (const ch of new Set(v.w)) if (short.get(ch)) short.set(ch, Math.max(0, short.get(ch) - WORD_REPS * (v.w.split(ch).length - 1))); };
   // what a word is worth only ever falls, so its last known worth bounds it: only the leader is worked out again
   const bound = new Map(vocab.map((v) => [v, Infinity]));
   let ownLeft = vocab.filter(hers).length;
-  while (out.length < limit) {
-    const turn = ownLeft > 0 && out.length % OWN_EVERY === 0;
+  for (const w of planned) { const cells = cellsOf(w, cov.classes), v = { w, tier: 1, cells }; for (const [c, t] of gainOf(v).took) need.set(c, need.get(c) - t); spend(v); written.add(w); }
+  const leader = (turn) => {
     let best = null;
     for (;;) {
       best = null;
@@ -117,15 +136,65 @@ export function proposeWords(vocab, cov, limit = SESSION_WORDS, target = CELL_N)
       if (s === best.s) break;
       bound.set(best.v, s);
     }
+    return best;
+  };
+  while (out.length < limit) {
+    let best = leader(false);
+    // one of her own words in turn, but never before a letter she has hardly written
+    if (best && !lettersOf(best.v) && ownLeft > 0 && out.length % OWN_EVERY === 0) best = leader(true) || best;
     if (!best) break;
+    const letters = [...new Set(best.v.w)].filter((ch) => short.get(ch) > 0);
     const { took, n } = gainOf(best.v);
     if (hers(best.v)) ownLeft--;
     for (const [c, t] of took) need.set(c, need.get(c) - t);
-    out.push({ w: best.v.w, tier: best.v.tier, adds: n, cells: [...took.keys()], all: best.v.cells });
+    spend(best.v);
+    out.push({ w: best.v.w, tier: best.v.tier, adds: n, letters, cells: [...took.keys()], all: best.v.cells });
     written.add(best.v.w);
     if (limit !== Infinity) bound.delete(best.v);          // once in a list; run to the end, a word may come round again
   }
   return out;
+}
+
+/* ------------------------------------------------- letters, and the whole order */
+const isSmall = (ch) => ch !== ch.toUpperCase();
+/* Clean examples in words, by letter. */
+export function lettersHeld(cov) {
+  const out = new Map();
+  for (const g of cov.glyphs || []) if (!g.rec.flagged) out.set(g.rec.ch, (out.get(g.rec.ch) || 0) + 1);
+  return out;
+}
+/* THE CAPITALS PASS: every capital that has begun fewer than CAPITAL_WORDS different words → the words that will make it
+   so, the capital with the fewest first, so all of them come round once before any comes twice. For each, a word whose
+   second letter is a new one after it, that brings letters she has hardly written, hers before others, short before long.
+   → [{ w, ch }]. A struck word is not in `vocab`, so another takes its place. */
+export function capitalWords(vocab, cov) {
+  const pool = vocab.filter((v) => !isSmall(v.w[0])), have = new Map(), after = new Map(), held = lettersHeld(cov), out = [];
+  const add = (w) => { const c = w[0]; have.set(c, (have.get(c) || 0) + 1); if (!after.has(c)) after.set(c, new Set()); after.get(c).add(w[1]); };
+  for (const w of cov.words) if (!isSmall(w[0])) add(w);
+  const used = new Set(cov.words), capitals = [...new Set(pool.map((v) => v.w[0]))].sort();
+  for (let k = 0; k < CAPITAL_WORDS; k++) for (const c of capitals) {
+    if ((have.get(c) || 0) > k) continue;
+    const worth = (v) => (after.get(c) && after.get(c).has(v.w[1]) ? 0 : 4) + (v.tier === 0 ? 1.5 : 0) - 0.3 * v.w.length
+      + [...new Set(v.w.slice(1))].reduce((a, ch) => a + Math.max(0, LETTER_N - (held.get(ch) || 0)) / LETTER_N, 0);
+    const best = pool.filter((v) => v.w[0] === c && !used.has(v.w)).sort((a, b) => worth(b) - worth(a) || (a.w < b.w ? -1 : 1))[0];
+    if (!best) continue;
+    used.add(best.w); add(best.w); out.push({ w: best.w, ch: c });
+    for (const ch of best.w.slice(1)) held.set(ch, (held.get(ch) || 0) + WORD_REPS);
+  }
+  return out;
+}
+/* The next words to write, and what each is there for: 'asked', 'capital', 'letter' (hardly written) or 'context'. */
+export function nextWords(vocab, cov, { struck = [], limit = SESSION_WORDS } = {}) {
+  const out = ASKED_WORDS.filter((w) => !cov.words.has(w) && !struck.includes(w)).map((w) => ({ w, why: 'asked' }));
+  for (const { w } of out.length < limit ? capitalWords(vocab, cov) : []) if (!out.some((x) => x.w === w)) out.push({ w, why: 'capital' });
+  if (out.length < limit) for (const x of proposeWords(vocab.filter((v) => !out.some((o) => o.w === v.w)), cov, limit - out.length, CELL_N, out.map((x) => x.w))) out.push({ w: x.w, why: x.letters.length ? 'letter' : 'context' });
+  return out.slice(0, limit);
+}
+/* How many capitals have begun their words. */
+export function capitalsState(vocab, cov) {
+  const left = new Map(), all = new Set(vocab.filter((v) => !isSmall(v.w[0])).map((v) => v.w[0]));
+  for (const { ch } of capitalWords(vocab, cov)) left.set(ch, (left.get(ch) || 0) + 1);
+  return { of: all.size, done: all.size - left.size, words: [...left.values()].reduce((a, b) => a + b, 0) };
 }
 
 /* How many of the planned words until the full cells hold `share` of common writing. */

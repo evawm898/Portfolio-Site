@@ -22,11 +22,12 @@
    float) and is never fitted or ranked on (Dec 19). */
 
 import { heightsOf, slantOf, READERS, overlayOf, distinguishability, shapePoints, shapeDistance, resampleStep } from './hand-score.js';
-import { recordsOf, instancesOf, median, XH_LETTERS, ASC_LETTERS, DESC_LETTERS, DIAGONAL, evenlySpaced } from './hand-catalogue.js';
+import { recordsOf, instancesOf, median, silhouette, XH_LETTERS, ASC_LETTERS, DESC_LETTERS, DIAGONAL, evenlySpaced } from './hand-catalogue.js';
 import { specimenUnits } from './hand-capture.js';
-import { byForm, VARIANT_IDS, VARIANT_LETTERS, letterName, formNumber } from './hand-variants.js';
+import { byForm, VARIANT_IDS, letterName, formNumber } from './hand-variants.js';
 import { glyphUnit, trimJoins } from './hand-cut.js';
 import { connecting, tailDir, circMean, END_LEN } from './hand-context.js';
+import { LETTER_N } from './hand-coverage.js';
 import { isDroppedPick, joinDropped, DROPPED_WHY } from './hand-quarantine.js';
 
 export const SPEC_FORMAT = 'em-hand-target';
@@ -310,20 +311,28 @@ export function rankVariants(vs) {
 /* Everything the chooser shows for one letter.
    variantUnits: Map ch → Map v → units (from variantUnitsOf). glyphs: the
    letter's glyphs from her words. A letter she never wrote alone is measured
-   on the letters in her words, and says so (`source: 'words'`). */
-export function chooseLetter(ch, sys, variantUnits, pairUnits, glyphs = []) {
-  const alone = variantUnits.get(ch) || new Map();
-  const words = wordsByForm(glyphs, alone);
+   on the letters in her words, and says so (`source: 'words'`); so is one that
+   may have several forms (multiForm), whose letters are laid out in groups.
+   `seeds`: hers, for that letter (formsInWords). */
+export function chooseLetter(ch, sys, variantUnits, pairUnits, glyphs = [], seeds = null) {
+  const isolated = variantUnits.get(ch) || new Map(), multi = multiForm(ch, glyphs);
+  const split = isolated.size < 2 && (multi.candidate || (seeds && seeds.length > 1)) && !(seeds && !seeds.length) ? formsInWords(ch, glyphs, seeds) : null;
+  const alone = split ? new Map() : isolated, words = split || wordsByForm(glyphs, alone);
+  if (split) {
+    const cands = candidatesFor(ch, sys, variantUnits, pairUnits);
+    const variants = [...split.byForm].map(([v, list]) => { const units = evenlySpaced(list.map((x) => x.unit), CANDIDATE_CAP * 2), m = measureVariant(ch, units, sys); return { v, units, m, dist: nearestLetter(m, units, cands), source: 'words', words: list }; });
+    return { ch, variants, ranking: rankVariants(variants), words, multi, split: { clear: split.clear, seeded: split.seeded } };
+  }
   const inWords = (words.byForm.get('A') || []).map((x) => x.unit);
   const m = alone.size ? alone : new Map(inWords.length ? [['A', evenlySpaced(inWords, CANDIDATE_CAP * 2)]] : []);
-  if (!m.size) return { ch, variants: [], ranking: null, words };
+  if (!m.size) return { ch, variants: [], ranking: null, words, multi, split: null };
   const cands = candidatesFor(ch, sys, variantUnits, pairUnits);
   const variants = VARIANT_IDS.filter((v) => m.get(v) && m.get(v).length).map((v) => {
     const units = m.get(v);
     const meas = measureVariant(ch, units, sys);
     return { v, units, m: meas, dist: nearestLetter(meas, units, cands), source: alone.size ? 'alone' : 'words', words: words.byForm.get(v) || [] };
   });
-  return { ch, variants, ranking: variants.length ? rankVariants(variants) : null, words };
+  return { ch, variants, ranking: variants.length ? rankVariants(variants) : null, words, multi, split: null };
 }
 
 /* The isolated forms' units: Map ch → Map v → units (reps pooled over sessions). */
@@ -347,22 +356,93 @@ export function pairUnitsOf(specimens, unitsOf = specimenUnits) {
   }
   return out;
 }
-/* The chooser as a resumable task (docs/hand-navigation.md): picks counted per case, the next undecided letter in
-   sheet order (lowercase a–z, then A–Z) and where one tap takes it — the chooser when there is a form or a word to
-   judge it by, capture when there is nothing — and the first undecided letter that CAN be chosen. A letter is decided
-   when this browser holds a pick for it (settings.targetPicks). `inWords`: letters with an unflagged glyph. */
-export function chooserProgress(specimens, picks = {}, inWords = new Set()) {
-  const bf = byForm(specimens || []);
-  const p = picks || {};
-  const isLower = (ch) => ch === ch.toLowerCase();
-  const part = (letters) => ({ decided: letters.filter((ch) => p[ch]).length, total: letters.length });
-  const lower = part(VARIANT_LETTERS.filter(isLower)), upper = part(VARIANT_LETTERS.filter((ch) => !isLower(ch)));
-  const next = VARIANT_LETTERS.find((ch) => !p[ch]) || null;
-  const has = (ch) => bf.has(ch) || inWords.has(ch);
-  const nextHasForms = next ? has(next) : false;
-  const nextReady = VARIANT_LETTERS.find((ch) => !p[ch] && has(ch)) || null;
-  const nextHref = !next ? null : nextHasForms ? `#/choose/${encodeURIComponent(next)}` : '#/capture';
-  return { lower, upper, decided: lower.decided + upper.decided, total: lower.total + upper.total, next, nextHasForms, nextHref, nextReady };
+/* THE ORDER LETTERS ARE CHOSEN IN (Eva, Dec 30): by the stroke they are built on, because letters that share an arch or a
+   bowl have to be decided together. Then the capitals, which share neither, in their own order. */
+export const FAMILIES = [
+  { id: 'stems', title: 'stems', letters: [...'ilt'] },
+  { id: 'arches', title: 'arches', letters: [...'nmhrbp'] },
+  { id: 'bowls', title: 'bowls', letters: [...'oceadgq'] },
+  { id: 'diagonals', title: 'diagonals', letters: [...'vwxykz'] },
+  { id: 'hooks', title: 'hooks and curves', letters: [...'sfju'] },
+  { id: 'capitals', title: 'capitals', letters: [...'ABCDEFGHIJKLMNOPQRSTUVWXYZ'] },
+];
+export const CHOOSE_ORDER = FAMILIES.flatMap((f) => f.letters);
+export const familyOf = (ch) => FAMILIES.find((f) => f.letters.includes(ch)) || null;
+/* A letter can be chosen once her words hold this many clean examples of it. */
+export const READY_N = LETTER_N;
+/* The chooser as a resumable task (docs/hand-navigation.md): picks counted per case, every letter in the order above with
+   what her words hold of it, the next one that is ready and undecided, and how many of each kind are left. `held`: Map
+   letter → clean examples in words (hand-coverage.js lettersHeld). Decided: this browser holds a pick
+   (settings.targetPicks). */
+export function chooserProgress(picks = {}, held = new Map()) {
+  const p = picks || {}, letters = CHOOSE_ORDER.map((ch) => ({ ch, n: held.get(ch) || 0, picked: !!p[ch], ready: (held.get(ch) || 0) >= READY_N }));
+  const part = (l) => ({ decided: l.filter((x) => x.picked).length, total: l.length });
+  const lower = part(letters.filter((x) => !isCap(x.ch))), upper = part(letters.filter((x) => isCap(x.ch)));
+  const open = letters.filter((x) => !x.picked), next = open.find((x) => x.ready) || null;
+  return { lower, upper, decided: lower.decided + upper.decided, total: letters.length, letters, next: next && next.ch, ready: open.filter((x) => x.ready).length, waiting: open.filter((x) => !x.ready).length };
+}
+
+/* -------------------------------------------- a letter with several forms? */
+
+export const WIDE = 0.4;             // widths spread this far (their deviation over their mean): it may be more than one form
+export const MULTI_ASKED = 'bhir';   // … and the four she named (Eva, Dec 30)
+export const CLEAR_SPLIT = 0.5;      // silhouette: "reasonable structure" (the catalogue's bar)
+const SPLIT_CAP = 60;                // letters compared pair by pair; the rest go to the nearer group
+const LEAST_GROUP = 3;
+/* How widely the letter's width varies in her words, and whether that makes it a candidate. `places`: its middle width
+   where it stands first, inside and last in a word, since the place alone moves it. */
+export function multiForm(ch, glyphs) {
+  const clean = glyphs.filter((g) => !g.rec.flagged && g.rec.body != null), w = clean.map((g) => g.rec.body), n = w.length;
+  const mean = w.reduce((a, b) => a + b, 0) / (n || 1), spread = n > 1 ? Math.sqrt(w.reduce((a, b) => a + (b - mean) ** 2, 0) / n) / mean : null;
+  const at = (keep) => { const l = clean.filter((g) => keep(g.rec.i, g.rec.word.length - 1)).map((g) => g.rec.body); return l.length ? { n: l.length, width: median(l) } : null; };
+  return { n, spread, candidate: n >= READY_N && (spread >= WIDE || MULTI_ASKED.includes(ch)), places: { first: at((i) => i === 0), inside: at((i, z) => i > 0 && i < z), last: at((i, z) => i === z) } };
+}
+/* A glyph's name, for keeping which ones she chose. */
+export const glyphId = (g) => `${g.sp.id}/${g.rec.rep}/${g.rec.i}`;
+/* The shape of a glyph's body: no dot or crossbar, and most of the half joins it carries taken off. */
+function bodyShape(g, unit) {
+  const big = unit.strokes.filter((st) => st.size >= 0.3), u = big.length ? { ...unit, strokes: big } : unit;
+  return shapePoints(trimJoins(u, g.rec.entry.kind === 'lift' || g.rec.i === 0 ? 0 : 0.3, g.rec.exit.kind === 'lift' || g.rec.i === g.rec.word.length - 1 ? 0 : 0.25) || u, 40);
+}
+/* The letter's clean glyphs laid out in groups by shape: two, around the two examples that stand for the rest best; or
+   around the ones she tapped (`seeds`: glyph names). → { byForm: Map v → [{ g, unit, d }], clear: silhouette, seeded,
+   unsorted, flagged, older }, the larger group first (hers: in her order), or null when no such split holds. */
+export function formsInWords(ch, glyphs, seeds = null) {
+  const kept = glyphs.filter((g) => !g.rec.flagged).sort((a, b) => b.sp.createdAt - a.sp.createdAt || a.rec.rep - b.rec.rep || a.rec.i - b.rec.i);
+  const all = kept.slice(0, SORT_CAP).map((g) => { const unit = glyphUnit(g.sp, g.rec); return unit && { g, unit, p: bodyShape(g, unit) }; }).filter(Boolean);
+  const mine = (seeds || []).map((id) => all.find((x) => glyphId(x.g) === id)).filter(Boolean).slice(0, VARIANT_IDS.length), seeded = mine.length > 1;
+  const some = [...new Set([...mine, ...evenlySpaced(all, SPLIT_CAP)])], n = some.length;
+  if (n < 2 * LEAST_GROUP) return null;
+  const D = some.map(() => new Array(n).fill(0));
+  for (let i = 0; i < n; i++) for (let j = 0; j < i; j++) D[i][j] = D[j][i] = shapeDistance(some[i].p, some[j].p);
+  let heads = mine.map((x) => some.indexOf(x));
+  if (!seeded) {
+    let best = Infinity;
+    for (let a = 0; a < n; a++) for (let b = 0; b < a; b++) {
+      let c = 0, near = 0;
+      for (let i = 0; i < n; i++) { if (D[a][i] <= D[b][i]) near++; c += Math.min(D[a][i], D[b][i]); }
+      if (c < best && near >= LEAST_GROUP && n - near >= LEAST_GROUP) { best = c; heads = [a, b]; }
+    }
+    if (heads.length < 2) return null;
+  }
+  const labels = some.map((_, i) => { const d = heads.map((h) => D[h][i]); return d.indexOf(Math.min(...d)); });
+  const groups = heads.map(() => []);
+  for (const x of all) {
+    const d = heads.map((h) => (x === some[h] ? 0 : shapeDistance(x.p, some[h].p))), k = d.indexOf(Math.min(...d));
+    groups[k].push({ g: x.g, unit: x.unit, d: d[k] });
+  }
+  if (!seeded) groups.sort((a, b) => b.length - a.length);
+  // the ones most like the example that stands for the group come first
+  return { byForm: new Map(groups.map((l, k) => [VARIANT_IDS[k], l.sort((a, b) => a.d - b.d)])), clear: new Set(labels).size > 1 ? silhouette(D, labels) : 0, seeded, unsorted: [], flagged: glyphs.length - kept.length, older: Math.max(0, kept.length - SORT_CAP) };
+}
+/* Which of the forms on the page a pick is. Groups cut from her words are numbered anew each time, so a pick made from
+   words is known again by its shape, not its number. */
+export function pickedForm(pick, L) {
+  if (!pick || !L.variants.length) return null;
+  const at = (st) => shapePoints(unitFrom(st), 40), byShape = L.split && pick.source === 'words' && pick.median && L.variants.every((x) => x.m.reg);
+  if (!byShape) return VARIANT_IDS[formOf(pick) - 1] || null;
+  const p = at(pick.median), d = L.variants.map((x) => shapeDistance(p, at(x.m.reg.strokes)));
+  return L.variants[d.indexOf(Math.min(...d))].v;
 }
 
 /* ------------------------------------------------------- letters in context */

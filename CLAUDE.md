@@ -13348,6 +13348,15 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   - The isolated a–j sheets of Dec 24 hold other letters: marked `unusable`, never deleted, read by nothing. Ask `unusable(sp)` before reading any
     specimen as its letter. A target-hand pick says its `source`; one for a–j without it is dropped into `settings.targetDropped`.
   - With the copies gone her pen measures 240 samples a second; every rate recorded before Dec 30 is too high.
+- **READY TO CHOOSE (Eva, Dec 30; read `docs/hand-ready-to-choose-plan.md` before touching `saidOf`, `recutWords`, `nextWords`, `capitalWords`,
+  `chooserProgress`, `formsInWords` or `#/choose`).**
+  - Her word on a cut is on the word AND its letters at once: `how` 'accepted' / 'corrected' ('checked' = older, not recorded which), `moved`, `before`.
+    Only the copy she just judged is cut on the page's thread; learning and every other cut stay in the worker.
+  - Words: `nextWords` is the one order (asked by name, the capitals pass, letters under `LETTER_N` 12 clean, contexts). A finished `wordSession` stays in
+    a backup and is NOT the queue.
+  - The chooser goes by stroke family, never the alphabet; a letter is ready at 12 clean examples in words; one that is not is said so, never hidden.
+  - A letter that may be several forms (`multiForm`) is laid out in groups she can re-sort by tapping examples (`settings.formSeeds`). Say how clear a
+    split is: on her writing most are weak. Gate S45 / P41.
 - **THE TARGET HAND (Dec 18, Phase B; read `docs/hand-target-hand.md` before touching `hand-variants.js`,
   `hand-choose.js`, `#/variants`, `#/choose` or `hand-target-hand.json`).** Eva picks what each letter SHOULD look like.
   - **Variant capture (`#/variants`) — ENDED Dec 24, see the block above; this is how the stored forms were made.** Per letter, lowercase then capitals: A "write your a", B "a different way you

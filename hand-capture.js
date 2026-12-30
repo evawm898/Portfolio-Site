@@ -15,6 +15,8 @@
    pressure sensing — the Apple Pencil (USB-C) has none):
 
    {
+     checked: { written, accepted, corrected, checked, out, unseen, lettersMoved } — her word on the cuts, counted by
+       written word (hand-fix.js saidReport; additive),
      format: 'em-hand-specimens', schemaVersion: 2, exportedAt (ISO),
      fields: ['x','y','t','pressure','tiltX','tiltY','twist'] — every column a
        specimen MAY carry; each specimen's own `fields` says which it does,
@@ -33,7 +35,10 @@
          cut is flagged (the record is described in hand-cut.js; additive too). A failed
          repetition's letters have no pieces and null vectors. `by` 'her' on a letter: she cut or
          accepted that word. cutModels names what it was cut with,
-       cuts — only on a word: her corrections, as hand-read.js holds them,
+       cuts — only on a word: her corrections, as hand-read.js holds them. On each: `how` 'accepted' (the page's
+         cut, which she said is right) or 'corrected', the letters she `moved` and the cut `before` her; absent on
+         one made before that was recorded. The letters carry it too: `by` 'her', `how` ('checked' where it was
+         not recorded), `moved` true,
        repeats — pen samples the device sent twice, left out of `samples` (hand-samples.js),
        unusable: { why, at } — only on a sheet that does not hold the letter it is filed under,
        pressureSupported: true | false | null — did any stroke's pressure vary
@@ -75,6 +80,8 @@ import { isWordSpecimen, isCurrentCut, withCuts, wordReps } from './hand-cut.js'
 import { parseWordId } from './hand-coverage.js';
 import { rejoinDots } from './hand-context.js';
 import { withoutRepeats, rawOf, rawKept } from './hand-samples.js';
+import { saidReport, howOf } from './hand-fix.js';
+import { correctionOf } from './hand-read.js';
 import { marked } from './hand-quarantine.js';
 import { pressureSupport, sampleRate, PRESSURE, calibrationOf } from './hand-device.js';
 
@@ -175,7 +182,9 @@ export function svgPathOf(samples, toLocal) {
 function cutOf(sp, models) {
   if (!isWordSpecimen(sp)) return {};
   const c = isCurrentCut(sp, models) || !models ? sp : withCuts(sp, models);
-  return { ...(Array.isArray(c.glyphs) ? { cutVersion: c.cutVersion, cutModels: c.cutModels || null, glyphs: c.glyphs } : {}), ...(sp.cuts && sp.cuts.length ? { cuts: sp.cuts } : {}) };
+  // an older mark says only that she checked it: what is known of which it was, is said
+  const how = (g) => { const mine = g.by === 'her' && (!g.how || g.how === 'checked') && wordReps(sp)[g.rep] && correctionOf(sp, wordReps(sp)[g.rep]); return mine ? { ...g, how: howOf(mine, sp.cuts) } : g; };
+  return { ...(Array.isArray(c.glyphs) ? { cutVersion: c.cutVersion, cutModels: c.cutModels || null, glyphs: c.glyphs.map(how) } : {}), ...(sp.cuts && sp.cuts.length ? { cuts: sp.cuts } : {}) };
 }
 /* One stored specimen → its export record. */
 export function specimenRecord(stored, calibrations = {}, models = null, raw = false) {
@@ -249,6 +258,7 @@ export function specimenExport(specimens, settings, now = new Date(), models = n
     calibration: { pxPerMm: settings.pxPerMm, calibrated: !!settings.calibrated, xHeightMm: settings.xHeightMm, inkWidthMm: settings.inkWidthMm,
       screenKey: settings.screenKey || null, screens: settings.calibrations || {} },
     count: specimens.length,
+    checked: saidReport(specimens),
     specimens: [...specimens].sort((a, b) => a.createdAt - b.createdAt).map((sp) => specimenRecord(sp, settings.calibrations || {}, models, raw)),
   };
 }
