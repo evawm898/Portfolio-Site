@@ -38,7 +38,9 @@
    was tried and made it LESS steady: where a join ends is itself a guess.) Both
    leave dots and crossbars out. `size` is how tall the word's small letters are, in x-heights
    of the ruling. kind: 'start' / 'end' (of the word), 'lift', 'baseline', 'top'.
-   by: 'her' for a word she cut or accepted, else 'page'. At a cut, the exit of
+   by: 'her' for a word she cut or accepted, else 'page'. how, on hers:
+   'accepted', 'corrected', 'checked' (which of the two was not recorded) or
+   'out'; moved: true on a letter whose own ink she changed. At a cut, the exit of
    one glyph and the entry of the next are the same point and vector. In a
    failed repetition pieces is [] and left, width, body, entry and exit are null; its first record may carry `guess`, where the letters might
    begin, which only the correcting page shows, for her to put right. */
@@ -103,7 +105,7 @@ function uprightWidth(I, s, e, scale) {
    stroke); `letters` the models' (Map letter → forms); `mine` her correction. */
 export function cutWord(strokes, text, rep, letters, mine = null) {
   const at = mine && mine.at && mine.at.length === text.length - 1 ? mine.at : null, ink = inkOf(strokes, text, at && mine.own);
-  const none = (code, note, guess = null) => [...text].map((ch, i) => ({ ch, i, rep, word: text, base: r4(ink.base), left: null, width: null, body: null, pieces: [], entry: null, exit: null, flagged: true, why: [code], note, ...(guess && i === 0 ? { guess } : {}), by: code === 'out' ? 'her' : 'page' }));
+  const none = (code, note, guess = null) => [...text].map((ch, i) => ({ ch, i, rep, word: text, base: r4(ink.base), left: null, width: null, body: null, pieces: [], entry: null, exit: null, flagged: true, why: [code], note, ...(guess && i === 0 ? { guess } : {}), by: code === 'out' ? 'her' : 'page', ...(code === 'out' ? { how: 'out' } : {}) }));
   if (mine && mine.out) return none('out', 'left out');
   const r = readWord(ink, letters, { at, margins: !at });
   if (!r) return none('failed', 'no reading covers the ink');
@@ -194,7 +196,7 @@ export function cutWord(strokes, text, rep, letters, mine = null) {
     const head = ps[0], tail = ps[ps.length - 1];
     const entry = (j && joint[j - 1]) || vec(j ? 'lift' : 'start', head.st, head.from, 0.3), exit = joint[j] || vec(j < text.length - 1 ? 'lift' : 'end', tail.st, tail.to, 0.3);
     const rel = (x) => ({ kind: x.kind, at: [r4(x.abs[0] - x0), r4(x.abs[1])], dir: x.dir });
-    return { ch: text[j], i: j, rep, word: text, base: r4(base), size: r4(scale), left: r4(x0), width: r4(x1 - x0), body: r4(uprightWidth(I, s, e, scale)), pieces, marks: owned[j].length, entry: rel(entry), exit: rel(exit), flagged: why[j].size > 0, why: [...why[j]], by: mine ? 'her' : 'page' };
+    return { ch: text[j], i: j, rep, word: text, base: r4(base), size: r4(scale), left: r4(x0), width: r4(x1 - x0), body: r4(uprightWidth(I, s, e, scale)), pieces, marks: owned[j].length, entry: rel(entry), exit: rel(exit), flagged: why[j].size > 0, why: [...why[j]], by: mine ? 'her' : 'page', ...(mine ? { how: mine.how || 'checked', ...((mine.moved || []).includes(j) ? { moved: true } : {}) } : {}) };
   });
 }
 /* Where the letters of a cut repetition begin, as a correction holds it: [[stroke, sample], …] for each letter after the
@@ -206,7 +208,7 @@ export function beginnings(records) {
 
 /* ------------------------------------------------------ a stored specimen */
 /* What a stored cut was made of: the models, and her corrections. */
-const mineKey = (sp) => (sp.cuts && sp.cuts.length ? JSON.stringify(sp.cuts.map((c) => [c.strokes, c.at || null, c.own || null, !!c.out])) : '');
+const mineKey = (sp) => (sp.cuts && sp.cuts.length ? JSON.stringify(sp.cuts.map((c) => [c.strokes, c.at || null, c.own || null, !!c.out, ...(c.how ? [c.how, c.moved] : [])])) : '');
 const madeOf = (sp, models) => `${models.key}/${mineKey(sp).length ? hashOf(mineKey(sp)) : '0'}`;
 function hashOf(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(16); }
 /* Were its stored glyphs cut by this version, with these models and her corrections as they are now? */
@@ -224,6 +226,14 @@ export function glyphRecords(sp, models = null) {
 export function withCuts(sp, models) {
   const { cutTemplates, ...rest } = sp;                       // version 2's name for what the cut was made with
   return { ...rest, glyphs: glyphRecords(sp, models), cutVersion: CUT_VERSION, cutModels: madeOf(sp, models) };
+}
+/* `next` is `was` with her word on some of its written copies (`reps`) changed: those copies cut again, here and now. What
+   was a current cut stays one; with no models nothing is cut and the worker does it. */
+export function recutWords(was, next, reps, models) {
+  if (!models || was.cutVersion !== CUT_VERSION || !Array.isArray(was.glyphs)) return next;
+  const all = wordReps(next), name = (rep) => rep.strokes.map((s) => s.index).sort((a, b) => a - b).join(), hers = new Set(reps.map(name));
+  const glyphs = all.flatMap((rep, k) => (hers.has(name(rep)) ? cutWord(rep.strokes, next.text, k, models.letters, correctionOf(next, rep)) : was.glyphs.filter((g) => g.rep === k)));
+  return { ...next, glyphs, ...(isCurrentCut(was, models) ? { cutModels: madeOf(next, models) } : {}) };
 }
 /* A record's ink as a hand-score unit, so every reader works on a glyph as on a letter. */
 export function glyphUnit(sp, rec) {

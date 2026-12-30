@@ -51,6 +51,7 @@ export const DEFAULT_SETTINGS = {
   wordSession: null,      // … the list being written: { at, words: [text, …] }
   targetPicks: {},        // /hand#/choose: { [letter]: spec entry } — the pick and its regularised parameters
   targetDropped: [],      // … the picks taken back, whole, each with `why` and `droppedAt` (hand-quarantine.js)
+  formSeeds: {},          // … { [letter]: [glyph names] } — the examples she tapped, one for each form in her words; [] for one form
   exportRaw: false,       // exports: also the pen stream as the phone sent it, copies and all
   fold: 'whole',          // the canvas: 'whole' window, or one side of the crease ('first' | 'second')
   foldV: 2,
@@ -305,6 +306,7 @@ export async function importAll(doc, current) {
     // the variant declarations and the target-hand picks are hers, not a screen's: merged by letter, this browser's kept
     next.variantForms = { ...(doc.settings.variantForms || {}), ...(cur.variantForms || {}) };
     next.targetPicks = { ...(doc.settings.targetPicks || {}), ...(cur.targetPicks || {}) };
+    next.formSeeds = { ...(doc.settings.formSeeds || {}), ...(cur.formSeeds || {}) };
     next.targetDropped = joinDropped(doc.settings.targetDropped, cur.targetDropped);
     // her words: both lists joined; the list being written stays this browser's
     const both = (k) => [...new Set([...(cur[k] || []), ...(Array.isArray(doc.settings[k]) ? doc.settings[k] : [])])];

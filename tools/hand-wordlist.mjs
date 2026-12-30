@@ -20,13 +20,14 @@ const OWN = `Dear Eva love yours thank you
   January February March April May June July August September October November December
   yarn thread fibre fabric cotton linen wool silk nylon mohair cashmere velvet denim felt lace jersey
   knit purl rib loop weave weft warp twill satin selvedge loom needle bobbin spool webbing elastic dye indigo denier`.split(/\s+/);
-/* Capitals, two or more per letter, with different letters after them. */
+/* Capitals, five or more per letter, with different letters after them: the capitals pass takes three of each (hand-coverage.js). */
 const NAMES = `Adam Alice Anna Avery Athens Berlin Boston Brian Bella Byron Cairo Chloe Clara Cyrus Cuba Dublin David Dover Drew Egypt Emma Eric Ella Esther Florence France Finn Fiona
   Georgia Greece Glasgow Grace Gwen Helen Hudson Hope Hugo Harlem India Iris Ivy Isabel Ibiza Japan Joan Julia James Jenny Kenya Kyoto Kevin Kate Kobe London Lisbon Lucy Lyon Laura
   Milan Mexico Myra Mona Maria Naples Nina Norway Nyla Nora Oslo Owen Oxford Olivia Otis Opal Paris Peter Poland Prague Phoebe Quebec Quinn Quito Rome Russia Ryan Rhodes Rachel
   Spain Sydney Sofia Stella Sweden Texas Tokyo Thomas Tunis Tyler Uganda Umbria Utah Upton Ursula Venice Vienna Volga Vera Victor Wales Warsaw William Wyoming Wren Xavier Xenia Xi
   York Yemen Yukon Yvonne Yale Zurich Zoe Zara Zambia Zelda
-  Hello Happy Please Thanks The This That What When Where With Yes You We My No Not Now It Is In If On Our Of As At And All But By For From He How She So They To Very Best Good Give Keep Let Look Read See Send Tell Write`.split(/\s+/);
+  Hello Happy Please Thanks The This That What When Where With Yes You We My No Not Now It Is In If On Our Of As At And All But By For From He How She So They To Very Best Good Give Keep Let Look Read See Send Tell Write
+  Can Come Call Quincy Queens Quite Under Until Us Xander Ximena Zagreb Zeus`.split(/\s+/);
 /* Left out by hand: words nobody should be asked to write out four times. */
 const SKIP = new Set('die died dies dead death dying sex kill kills killed killing rape raped rapes murder murders suicide nazi hell damn bloody drug drugs corpse cancer abuse slave slaves torture putt hes re aye mama feces lewd nude puke'.split(' '));
 /* Each letter with the letter before it and the letter after it. */

@@ -41,7 +41,7 @@
       <p class="hd-trend" id="resumeLine" hidden></p>
     </div>
     <div class="hd-notice" id="calNotice" hidden>
-      <p><span class="hd-glyph">!</span> This screen is not calibrated. The ruled lines are sized in millimetres, and each screen of a folding phone has to be measured once against a real ruler.</p>
+      <p><span class="hd-glyph">!</span> <span id="calNoticeText"></span></p>
       <a class="hd-btn hd-btn--primary" href="#/calibrate">calibrate</a>
     </div>
     <div class="hd-notice" id="foldNotice" hidden>
@@ -171,6 +171,7 @@
         <p class="hd-sub">&mdash; the page cuts each word where one letter ends and the next begins. Say which are right, and move the ones that are not. What you say is taken as the truth, and your letters are learned again from it.</p>
       </header>
       <p id="cutState"></p>
+      <p class="hd-trend" id="cutSaid"></p>
       <a class="hd-btn hd-btn--primary hd-start" id="cutGo" href="#/cuts" hidden></a>
       <nav class="hd-menu" aria-label="Your words"><ul id="cutWords"></ul></nav>
     </div>
@@ -236,6 +237,9 @@
     <p class="hd-trend" id="chooseSystem"></p>
     <div class="hd-ctrl"><label for="chooseLetter">letter</label><select id="chooseLetter"></select><span class="hd-trend" id="chooseStatus"></span></div>
     <div id="chooseRedo" class="hd-choose-redo" hidden></div>
+    <div id="chooseFamily" class="hd-choose-family"></div>
+    <p id="chooseReady" class="hd-choose-redo" hidden></p>
+    <div id="chooseForms" class="hd-choose-redo" hidden></div>
     <div id="chooseVariants" class="hd-choose-grid"></div>
     <details id="chooseDropped" class="hd-choose-dropped" hidden></details>
     <div class="hd-ctrl hd-cat-actions"><button class="hd-btn hd-btn--primary" id="specDownload" type="button">download target hand (.json)</button><button class="hd-btn" id="specCopy" type="button">copy</button><span class="hd-trend" id="specStatus"></span></div>

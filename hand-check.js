@@ -14,14 +14,16 @@
      - one tap says a word is right, and the next one is there.
    Saying so, or changing anything, stores a CORRECTION on the specimen: the
    truth about that written word from then on, and what her letters are learned
-   from with the most weight (hand-models.js).
+   from with the most weight (hand-models.js). That copy is cut again on the
+   spot, so its letters carry her mark (`by`, `how`, `moved`) from that moment
+   and an export made the next second has it.
 
    `mount` is given what it needs of the page; nothing here learns or cuts. */
 
-import { isWordSpecimen, wordReps, beginnings } from './hand-cut.js';
+import { isWordSpecimen, wordReps, beginnings, recutWords } from './hand-cut.js';
 import { correctionOf, withCorrection } from './hand-read.js';
 import { traceStroke, inkStyle } from './hand-ink.js';
-import { startOf, kept, sameAs, isLift, lettersOf, assign, inLine, slide, nudge, toLift, inkOfLetter } from './hand-fix.js';
+import { startOf, saidOf, saidReport, saidText, sameAs, isLift, lettersOf, assign, inLine, slide, nudge, toLift, inkOfLetter } from './hand-fix.js';
 
 const REACH_PX = 34;                       // a marker is taken hold of from this far away
 const STROKE_PX = 24;                      // a stroke is chosen from this far away
@@ -101,6 +103,7 @@ export function mount({ $, esc, store, goTo, canvasFor, colors, here }) {
     const c = checkLine(ck.by), order = wordOrder(ck.by), next = order.find((w) => ck.by.get(w).some((x) => !isDone(x)));
     $('cutAll').hidden = false; $('cutOne').hidden = true;
     $('cutState').textContent = `${c.text}.`;
+    $('cutSaid').textContent = c.done ? `Kept: ${saidText(saidReport([...ck.by.values()].map((l) => l.map((x) => x.sp)).flat().filter((sp, i, a) => a.indexOf(sp) === i)))}.` : '';
     $('cutGo').hidden = !next;
     if (next) { $('cutGo').href = href(next, ck.by.get(next).findIndex((x) => !isDone(x))); $('cutGo').textContent = `${c.done ? 'go on' : 'start'} with ${next}`; }
     $('cutWords').innerHTML = order.map((w) => {
@@ -172,7 +175,7 @@ export function mount({ $, esc, store, goTo, canvasFor, colors, here }) {
     for (const x of changes) { if (!by.has(x.copy.sp.id)) by.set(x.copy.sp.id, []); by.get(x.copy.sp.id).push(x); }
     for (const [id, l] of by) {
       let sp = null;
-      try { sp = await store.changeSpecimen(id, (now) => l.reduce((a, x) => withCorrection(a, x.copy.rep, x.c), now)); } catch { say('not saved: this browser would not store it'); return false; }
+      try { sp = await store.changeSpecimen(id, (now) => recutWords(now, l.reduce((a, x) => withCorrection(a, x.copy.rep, x.c), now), l.map((x) => x.copy.rep), here.models())); } catch { say('not saved: this browser would not store it'); return false; }
       if (!sp) continue;
       const fresh = copiesOf([sp]).get(sp.text), all = ck.by.get(sp.text);
       ck.by.set(sp.text, all.map((c) => (c.sp.id === id ? fresh[c.k] : c)));
@@ -180,11 +183,12 @@ export function mount({ $, esc, store, goTo, canvasFor, colors, here }) {
     here.changed();
     return true;
   }
-  const right = (fix) => ({ ...kept(fix), when: Date.now() });
+  const right = (copy, fix, start, when = Date.now()) => saidOf(fix, { start, prior: correctionOf(copy.sp, copy.rep), failed: copy.state === 'failed', when });
   async function acceptAll() {
     const l = open();
     if (!l.length) return;
-    if (!(await save(l.map((copy) => ({ copy, c: right(fixFor(copy)) }))))) return;
+    const when = Date.now();
+    if (!(await save(l.map((copy) => { const f = fixFor(copy); return { copy, c: right(copy, f, f, when) }; })))) return;
     ck.last = l.map((c) => ({ text: ck.text, id: c.sp.id, rep: c.rep, n: null, was: null }));
     say(`${l.length} saved.`);
     renderWord();
@@ -217,7 +221,7 @@ export function mount({ $, esc, store, goTo, canvasFor, colors, here }) {
   $('cutAccept').addEventListener('click', acceptAll);
   $('cutNext').addEventListener('click', onward);
   $('cutUndo').addEventListener('click', undoLast);
-  $('cutSave').addEventListener('click', () => saveCopy(right(ck.fix)));
+  $('cutSave').addEventListener('click', () => saveCopy(right(ck.copy, ck.fix, ck.was)));
   $('cutOut').addEventListener('click', () => (ck.copy.state === 'out' ? saveCopy(null, true) : saveCopy({ out: true, when: Date.now() })));
   $('cutReset').addEventListener('click', () => { if (ck.copy.state === 'hers') saveCopy(null, true); else { ck.fix = ck.was; ck.sel = ck.stroke = null; drawLarge(); } });
   $('cutInline').addEventListener('click', () => give(null));
@@ -271,7 +275,7 @@ export function mount({ $, esc, store, goTo, canvasFor, colors, here }) {
     if (!here.showing() || $('cutOne').hidden || e.metaKey || e.ctrlKey || e.altKey) return;
     const on = e.target && e.target.closest ? e.target.closest('a, button') : null;
     const large = !$('cutEdit').hidden, act = { ArrowLeft: large && (() => shift(-0.06)), ArrowRight: large && (() => shift(0.06)), Tab: large && free().length && !on && (() => step(e.shiftKey ? -1 : 1)),
-      Enter: !on && (large ? () => saveCopy(right(ck.fix)) : $('cutAccept').hidden ? onward : acceptAll), Escape: large && (() => goTo(href(ck.text), { replace: true })) }[e.key];
+      Enter: !on && (large ? () => saveCopy(right(ck.copy, ck.fix, ck.was)) : $('cutAccept').hidden ? onward : acceptAll), Escape: large && (() => goTo(href(ck.text), { replace: true })) }[e.key];
     if (act) { e.preventDefault(); act(); }
   });
 
