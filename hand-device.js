@@ -8,6 +8,8 @@
 
    A sample is [x, y, t, pressure, tiltX, tiltY, twist] (hand-ink.js FIELDS). */
 
+import { once } from './hand-samples.js';
+
 export const PRESSURE = 3;   // the pressure column of a sample
 
 /* Does the pen report pressure at all? A stroke "varies" when its pen-down
@@ -41,7 +43,7 @@ export function pressureSupport(strokes) {
 export function sampleRate(strokes) {
   const per = [];
   for (const s of strokes || []) {
-    const q = s.samples || [];
+    const q = once(s.samples || []);      // a sample handed over twice arrived once
     if (q.length < 3) continue;
     const dt = q[q.length - 1][2] - q[0][2];
     if (!(dt > 0)) continue;

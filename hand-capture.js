@@ -19,6 +19,8 @@
      fields: ['x','y','t','pressure','tiltX','tiltY','twist'] — every column a
        specimen MAY carry; each specimen's own `fields` says which it does,
      units: { x, y, t, pressure, tiltX, tiltY, twist, svg } — what each means,
+     rawStream: true | false — asked for with the raw pen stream; rawStreamLost: how many specimens had
+       copies dropped before the stream was kept (additive),
      calibration: { pxPerMm, calibrated, xHeightMm, inkWidthMm, screenKey, screens } — the page's
        own at the export (`screens`: every screen measured, by key); NOT each specimen's,
      specimens: [{
@@ -32,6 +34,8 @@
          repetition's letters have no pieces and null vectors. `by` 'her' on a letter: she cut or
          accepted that word. cutModels names what it was cut with,
        cuts — only on a word: her corrections, as hand-read.js holds them,
+       repeats — pen samples the device sent twice, left out of `samples` (hand-samples.js),
+       unusable: { why, at } — only on a sheet that does not hold the letter it is filed under,
        pressureSupported: true | false | null — did any stroke's pressure vary
          (hand-device.js); pressureInferred: true when the stored session
          predates the flag and it was read from its samples,
@@ -48,7 +52,8 @@
          was ruled by, so its xHeightMm is what the ruling really was). The
          millimetres below are pxPerMm's: only as good as that source,
        config — the layout it was written in, as stored,
-       strokes: [{ order, pointerType, t0, t1, sampleCount, samples: [[…one row per sample, as `fields`], …] }],
+       strokes: [{ order, pointerType, t0, t1, sampleCount, samples: [[…one row per sample, as `fields`], …],
+         rawSamples — with rawStream, on a stroke that had copies: the stream as it came }],
        repetitions: [{
          index, row, strokes: [order, …]   (drawn order),
          svg: { unit: 'mm', viewBox: 'x y w h', baseline: 0, xHeightMm,
@@ -69,6 +74,8 @@ import { FIELDS } from './hand-score.js';
 import { isWordSpecimen, isCurrentCut, withCuts, wordReps } from './hand-cut.js';
 import { parseWordId } from './hand-coverage.js';
 import { rejoinDots } from './hand-context.js';
+import { withoutRepeats, rawOf, rawKept } from './hand-samples.js';
+import { marked } from './hand-quarantine.js';
 import { pressureSupport, sampleRate, PRESSURE, calibrationOf } from './hand-device.js';
 
 export const SPECIMEN_FORMAT = 'em-hand-specimens';
@@ -171,18 +178,20 @@ function cutOf(sp, models) {
   return { ...(Array.isArray(c.glyphs) ? { cutVersion: c.cutVersion, cutModels: c.cutModels || null, glyphs: c.glyphs } : {}), ...(sp.cuts && sp.cuts.length ? { cuts: sp.cuts } : {}) };
 }
 /* One stored specimen → its export record. */
-export function specimenRecord(sp, calibrations = {}, models = null) {
+export function specimenRecord(stored, calibrations = {}, models = null, raw = false) {
+  const sp = marked(withoutRepeats(stored));
   // the session's own flag; a session stored before the flag existed is read
   // from its samples, by the same rule, and says so
   const inferred = typeof sp.pressureSupported !== 'boolean';
   const pressure = inferred ? pressureSupport(sp.strokes).supported : sp.pressureSupported;
   const keep = pressure === true;
+  const columns = (l) => (keep ? l : l.map((q) => q.filter((_, k) => k !== PRESSURE)));
   const strokes = sp.strokes.map((s, i) => ({
     order: i, pointerType: s.pointerType,
     t0: s.samples.length ? s.samples[0][2] : null,
     t1: s.samples.length ? s.samples[s.samples.length - 1][2] : null,
     sampleCount: s.samples.length,
-    samples: keep ? s.samples : s.samples.map((q) => q.filter((_, k) => k !== PRESSURE)),
+    samples: columns(s.samples), ...(raw && rawOf(s) !== s.samples ? { rawSamples: columns(rawOf(s)) } : {}),
   }));
   const rate = sampleRate(sp.strokes).hz;
   const geom = { xh: sp.surface.xh, baselines: sp.surface.baselines };
@@ -213,6 +222,7 @@ export function specimenRecord(sp, calibrations = {}, models = null) {
     });
   return {
     id: sp.id, promptId: sp.promptId, set: sp.set, text: sp.text, ...(sp.variant ? { variant: sp.variant, form: 'ABC'.indexOf(sp.variant) + 1 } : {}), createdAt: sp.createdAt, timeOrigin: sp.timeOrigin,
+    repeats: sp.repeats || 0, ...(sp.unusable ? { unusable: sp.unusable } : {}),
     pressureSupported: pressure, ...(inferred ? { pressureInferred: true } : {}),
     sampleRateHz: rate == null ? null : Math.round(rate * 10) / 10,
     fields: keep ? FIELDS : FIELDS_NO_PRESSURE,
@@ -223,10 +233,12 @@ export function specimenRecord(sp, calibrations = {}, models = null) {
 }
 
 export function specimenExport(specimens, settings, now = new Date(), models = null) {
+  const raw = !!settings.exportRaw;
   return {
     format: SPECIMEN_FORMAT,
     schemaVersion: SPECIMEN_SCHEMA,
     exportedAt: now.toISOString(),
+    rawStream: raw, ...(raw ? { rawStreamLost: specimens.filter((sp) => !rawKept(sp)).length } : {}),
     fields: FIELDS,
     units: {
       x: 'CSS px of the writing surface, from its left edge', y: 'CSS px, from its top, DOWN',
@@ -237,7 +249,7 @@ export function specimenExport(specimens, settings, now = new Date(), models = n
     calibration: { pxPerMm: settings.pxPerMm, calibrated: !!settings.calibrated, xHeightMm: settings.xHeightMm, inkWidthMm: settings.inkWidthMm,
       screenKey: settings.screenKey || null, screens: settings.calibrations || {} },
     count: specimens.length,
-    specimens: [...specimens].sort((a, b) => a.createdAt - b.createdAt).map((sp) => specimenRecord(sp, settings.calibrations || {}, models)),
+    specimens: [...specimens].sort((a, b) => a.createdAt - b.createdAt).map((sp) => specimenRecord(sp, settings.calibrations || {}, models, raw)),
   };
 }
 

@@ -31,7 +31,7 @@ Version 2 failed on nearly every letter of her real words. The rejection was rig
 
 | file | what it owns |
 |---|---|
-| `hand-read.js` | which ink is one written word (`wordReps`); repeated samples (`once`); her corrections as stored (`sp.cuts`); dots and bars; laying a word's letters along its ink (`readWord`); the one point of a join (`cutPoint`) |
+| `hand-read.js` | which ink is one written word (`wordReps`); her corrections as stored (`sp.cuts`); dots and bars; laying a word's letters along its ink (`readWord`); the one point of a join (`cutPoint`) |
 | `hand-align.js` | the alignment: a letter is a run of states (height and direction), a word is its letters' states in order |
 | `hand-skeleton.js` | plain letter shapes, only to start from |
 | `hand-models.js` | her letters, learned from her words: read, learn, read again (`PASSES` = 2). `MODEL_VERSION` 3 |
@@ -102,4 +102,4 @@ and used on the other half cut them in the same places. Her own figures went to 
 
 - [x] modules, view, capture, export, tool (`node tools/hand-words.mjs <export> --passes --cuts`)
 - [x] gate: S36 rewritten, S41 and P39 new, S35 / P14 / P33 / P38 updated, 31 mutants. A mutant now runs only the parts it names
-- [ ] Eva: the repeated samples in drills
+- [x] Eva: the repeated samples in drills — dropped, `docs/hand-samples-and-sheets-plan.md`

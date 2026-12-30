@@ -15,7 +15,7 @@
    decides whether that is history.go back or a replace. */
 
 import { createSurface, traceStroke, inkStyle, drawRules, ruledRows, FIELDS, RULE } from './hand-ink.js';
-import { scoreAttempt, segment, unitsOf, LABELS, SCORING_VERSION, distinguishability, bakeOff, BAKEOFF_MIN, barCrossesAll, SIG_CALIBRATION_REPS, signatureCalibration, HEADLINE_GATE, CALIBRATION_MIN, calibrated } from './hand-score.js';
+import { scoreAttempt, segment, unitsOf, LABELS, SCORING_VERSION, distinguishability, bakeOff, BAKEOFF_MIN, barCrossesAll, SIG_CALIBRATION_REPS, signatureCalibration, HEADLINE_GATE, CALIBRATION_MIN, calibrated, CHANGED } from './hand-score.js';
 import { LESSONS, findLesson, findDrill, drillKey, ZONES } from './hand-lessons.js';
 import * as store from './hand-store.js';
 import { SPECIMEN_SETS, findPrompt, nextPrompt, isOpenPrompt, promptDrill, specimenExport, pairReadout } from './hand-capture.js';
@@ -23,7 +23,9 @@ import { weeklySeries, chartSvg, versionBreaks, METRICS, METRIC_LABELS, dailyCou
 import { rescoreAll, scoresOf, scoredDrill } from './hand-rescore.js';
 import { countVertices } from './hand-diag.js';
 import { recordsOf, instancesOf, letterEntry, finishCatalogue, analyse, reportText, verdictText, RANK_MIN_N } from './hand-catalogue.js';
-import { variantPrompt, parseVariantId, formCoverage, formTotal, formLabel, formNumber, letterName, JUDGE_TEXT, VARIANT_LETTERS, isVariantSpecimen } from './hand-variants.js';
+import { variantPrompt, parseVariantId, formCoverage, formTotal, formLabel, formNumber, letterName, JUDGE_TEXT, VARIANT_LETTERS, setAside } from './hand-variants.js';
+import { toRedo } from './hand-quarantine.js';
+import { once } from './hand-samples.js';
 import { ASKED_WORDS, CELL_N, SESSION_WORDS, WORD_REPS, WORD_SET, isWord, wordPrompt, coverageOf, vocabulary, proposeWords, coverageState, adviseN, cellText, stateLine, cutLine, adviceLine } from './hand-coverage.js';
 import { classReport } from './hand-context.js';
 import { isWordSpecimen, isCurrentCut, wordReps, cutReport, aloneText } from './hand-cut.js';
@@ -57,6 +59,7 @@ async function migrate(force = false) {
   return changed.length;
 }
 const progressReady = migrate().catch(() => {});
+progressReady.then(() => store.settleSpecimens()).catch(() => {});       // behind her: what is read is already right
 /* "5 tries under scoring v0" — the attempts a best does not include, named. */
 function earlierText(p) {
   if (!p || !p.earlier || !p.earlier.length) return '';
@@ -406,13 +409,14 @@ async function renderProgress(lessonId) {
     ? `${total} attempt${total === 1 ? '' : 's'} over ${meas.weeks.length} week${meas.weeks.length === 1 ? '' : 's'}, each measurement in its own unit — lower is better` +
       (rb.length ? ` · measured differently from the week of ${rb.map((b) => `${b.week} (${vlist(b.versions)})`).join(', ')}: those lines are not joined`
         : ` · one way of measuring throughout (scoring ${vlist(meas.versions[meas.readings[0]] || [])}), so every week is comparable`) +
-      meas.seams.map((sm) => ` · ${sm.n} first measured under v${sm.from}, re-measured as v${sm.to}`).join('') +
+      meas.seams.map((sm) => ` · ${sm.n} first measured under ${sm.through > sm.from ? `v${sm.from}–v${sm.through}` : `v${sm.from}`}, re-measured as v${sm.to}${CHANGED[sm.to] ? ` (${CHANGED[sm.to]})` : ''}`).join('') +
       ' · construction is a count of builds, not a measurement: it is in the scores'
     : 'No attempts yet.';
   $('progSummary').textContent = total
     ? `${total} attempt${total === 1 ? '' : 's'} over ${series.weeks.length} week${series.weeks.length === 1 ? '' : 's'}` +
       (breaks.length ? ` · scoring changed: ${breaks.map((b) => `v${b.version} from the week of ${b.week}`).join(', ')} — earlier weeks are not compared with later ones` : ` · all under scoring v${series.versions[0]}`) +
       series.seams.map((sm) => ` · ${sm.n} first recorded under v${sm.from}, rescored as v${sm.to} (up to the week of ${sm.week})`).join('') +
+      (CHANGED[SCORING_VERSION] && series.seams.length ? ` · what v${SCORING_VERSION} changed: ${CHANGED[SCORING_VERSION]}` : '') +
       Object.keys(HEADLINE_GATE).filter((k) => !calibrated(k)).map((k) => ` · overall leaves out ${k} until it has ${CALIBRATION_MIN.attempts} attempts over ${CALIBRATION_MIN.days} or more days (its target rests on ${HEADLINE_GATE[k].attempts})`).join('')
     : 'No attempts yet.';
   // each chart drawn at the width it is shown at (one unit = one CSS px), at most 640
@@ -638,7 +642,8 @@ async function renderMenuTasks() {
 }
 /* "3 of 26 lowercase decided · 0 of 26 capitals" — the one wording, home and chooser. */
 function progressLine(cp) {
-  return `${cp.lower.decided} of ${cp.lower.total} lowercase decided · ${cp.upper.decided} of ${cp.upper.total} capitals` + (cp.next ? '' : ' — every letter decided');
+  const redo = toRedo(settings).length;
+  return `${cp.lower.decided} of ${cp.lower.total} lowercase decided · ${cp.upper.decided} of ${cp.upper.total} capitals` + (cp.next ? '' : ' — every letter decided') + (redo ? ` · ${redo} to choose again` : '');
 }
 function nextLetterLinks(cp, cls, showing = null) {
   if (!cp.next) return '';
@@ -1145,7 +1150,7 @@ $('capExport').addEventListener('click', async () => {
   a.download = `hand-specimens-${new Date().toISOString().slice(0, 10)}.json`;
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  $('capStatus').textContent = `exported ${doc.count} specimen${doc.count === 1 ? '' : 's'} (schema ${doc.schemaVersion})`;
+  $('capStatus').textContent = `exported ${doc.count} specimen${doc.count === 1 ? '' : 's'} (schema ${doc.schemaVersion})${rawText(doc)}`;
 });
 
 /* ------------------------------------------------------------- reference */
@@ -1154,10 +1159,13 @@ async function renderVariants() {
   let all = [];
   try { all = await store.listSpecimens(); } catch { /* none */ }
   if (current.view !== 'variants') return;
-  const cov = formCoverage(all, settings.variantForms || {}), alone = all.filter((sp) => !isWordSpecimen(sp));
+  const cov = formCoverage(all, declaredForms(all)), alone = all.filter((sp) => !isWordSpecimen(sp));
   $('varStatus').textContent = `${alone.length} specimen${alone.length === 1 ? '' : 's'} with no word around them · ${cov.counts.judgeable} forms judgeable, ${cov.counts.provisional} provisional, ${cov.counts.thin} too thin`;
   $('varTable').innerHTML = cov.rows.length ? '<table class="hd-var-table"><tr><th>form</th><th>written alone</th></tr>' + cov.rows.flatMap((r) => r.forms.map((x) =>
     `<tr data-letter="${esc(r.ch)}"><td>${esc(formLabel(r.ch, x.v, r.total))}</td><td>${x.reps} rep${x.reps === 1 ? '' : 's'} / ${x.sessions} session${x.sessions === 1 ? '' : 's'} — ${esc(JUDGE_TEXT[x.judge])}</td></tr>`)).join('') + '</table>' : '<p>No letter was captured on its own in this browser.</p>';
+  const aside = setAside(all);
+  $('varAside').innerHTML = aside.length ? `<h2>Set aside</h2><p>${aside.length} sheet${aside.length === 1 ? ' does' : 's do'} not hold the letter ${aside.length === 1 ? 'it is' : 'they are'} filed under. They are kept, and in every export, but nothing reads them: not the cutting, not the catalogue, not the chooser.</p>` +
+    '<table class="hd-var-table"><tr><th>filed under</th><th>written</th></tr>' + aside.map((x) => `<tr data-aside="${esc(x.ch)}"><td>${esc(formLabel(x.ch, 'ABC'[x.form - 1] || 'A', x.form))}</td><td>${esc(new Date(x.at).toLocaleDateString())}</td></tr>`).join('') + '</table>' : '';
   const closed = SPECIMEN_SETS.filter((x) => !x.open);
   $('varSets').innerHTML = '<table><tr><th>set</th><th>specimens</th></tr>' + closed.map((x) => `<tr data-set="${x.id}"><td>${esc(x.title)}</td><td>${all.filter((sp) => sp.set === x.id).length}</td></tr>`).join('') + '</table>';
   // the confusable pairs, read as L7 reads them: latest specimen of each side
@@ -1234,12 +1242,20 @@ async function renderChoose(want) {
   const have = VARIANT_LETTERS.filter((ch) => choose.vu.has(ch) || inWords.has(ch));
   // the chooser is a resumable task: where it stands, and the next undecided letter one tap away
   const cp = chooserProgress(choose.all, settings.targetPicks || {}, inWords);
-  const sel = $('chooseLetter');
-  sel.innerHTML = have.length ? have.map((ch) => `<option value="${esc(ch)}">${esc(letterName(ch))}${settings.targetPicks && settings.targetPicks[ch] ? ` — picked form ${formOf(settings.targetPicks[ch])}` : ''}</option>`).join('') : '<option value="">nothing written yet</option>';
+  const sel = $('chooseLetter'), redo = toRedo(settings), dropped = settings.targetDropped || [];
+  sel.innerHTML = have.length ? have.map((ch) => `<option value="${esc(ch)}">${esc(letterName(ch))}${settings.targetPicks && settings.targetPicks[ch] ? ` — picked form ${formOf(settings.targetPicks[ch])}` : redo.includes(ch) ? ' — needs choosing again' : ''}</option>`).join('') : '<option value="">nothing written yet</option>';
   // opened with no letter, it resumes at the next undecided letter she has written
   const ch = want && have.includes(want) ? want : (cp.nextReady || have[0] || null);
   sel.value = ch || '';
   $('chooseProgress').innerHTML = `<b>${esc(progressLine(cp))}</b>` + (cp.next ? `<span class="hd-choose-next">${nextLetterLinks(cp, 'hd-btn', ch)}</span>` : '');
+  // choices taken back: said above the letter, and all of them kept to look at
+  const said = (e) => `form ${formOf(e)}, chosen ${esc(String(e.date))}, dropped ${esc(new Date(e.droppedAt).toLocaleDateString())}: ${esc(e.why)}`;
+  const back = ch && redo.includes(ch) ? dropped.filter((e) => e.letter === ch) : [];
+  $('chooseRedo').hidden = !redo.length;
+  $('chooseRedo').innerHTML = redo.length ? (back.length ? `<p data-redo="${esc(ch)}"><b>${esc(letterName(ch))} is not settled.</b> Your choice was taken back: ${back.map(said).join('; ')}. Choose it again below.</p>` : '') +
+    `<p>${redo.length} letter${redo.length === 1 ? '' : 's'} to choose again: ${redo.map((x) => `<a href="#/choose/${x}">${x}</a>`).join(' ')}</p>` : '';
+  $('chooseDropped').hidden = !dropped.length;
+  $('chooseDropped').innerHTML = dropped.length ? `<summary>Choices taken back: ${dropped.length}</summary><ul>${dropped.map((e) => `<li>${esc(letterName(e.letter))}: ${said(e)}</li>`).join('')}</ul>` : '';
   renderCoverage();
   if (!ch) { $('chooseVariants').innerHTML = '<p class="hd-sub">Nothing to choose from yet: <a href="#/capture">capture words</a> first.</p>'; $('chooseStatus').textContent = ''; return; }
   if (!choose.letters.has(ch)) {
@@ -1248,7 +1264,7 @@ async function renderChoose(want) {
     choose.letters.set(ch, chooseLetter(ch, sys, choose.vu, choose.pu, choose.glyphs.get(ch) || []));
   }
   if (current.view !== 'choose' || $('chooseLetter').value !== ch) return;
-  const L = choose.letters.get(ch), total = formTotal(L.variants.map((x) => x.v), (settings.variantForms || {})[ch]);
+  const L = choose.letters.get(ch), total = formTotal(L.variants.map((x) => x.v), declaredForms(choose.all)[ch]);
   $('chooseStatus').textContent = L.variants.length < 2 ? `only one form of ${letterName(ch)}: nothing to rank against` : 'ranked by the measurable criteria — the pick is yours';
   const order = L.ranking.order;
   $('chooseVariants').innerHTML = L.variants.map((x) => chooseCard(ch, x, order.indexOf(x.v) + 1, L.ranking.rows.find((r) => r.v === x.v), total)).join('') +
@@ -1262,7 +1278,7 @@ async function renderChoose(want) {
     if (x.m.overlay) drawCatalogueLetter(card.querySelector('canvas[data-draw="ink"]'), { overlay: x.m.overlay });
     if (x.m.reg) drawCatalogueLetter(card.querySelector('canvas[data-draw="reg"]'), { overlay: { frames: [], median: x.m.reg.strokes } });
     card.querySelector('input[name="pick"]').addEventListener('change', () => {
-      settings.targetPicks = { ...(settings.targetPicks || {}), [ch]: specEntry(ch, x.v, x.m, new Date().toISOString().slice(0, 10)) };
+      settings.targetPicks = { ...(settings.targetPicks || {}), [ch]: specEntry(ch, x.v, x.m, new Date().toISOString().slice(0, 10), x.source) };
       store.saveSettings(settings);
       $('specStatus').textContent = `picked ${formLabel(ch, x.v, total)} · ${Object.keys(settings.targetPicks).length} letter${Object.keys(settings.targetPicks).length === 1 ? '' : 's'} picked in this browser`;
       renderChoose(ch);
@@ -1270,8 +1286,13 @@ async function renderChoose(want) {
   }
   if ($('pickClear')) $('pickClear').addEventListener('click', () => { const p = { ...settings.targetPicks }; delete p[ch]; settings.targetPicks = p; store.saveSettings(settings); renderChoose(ch); });
 }
+/* How many forms she said a letter has — not where she said it over sheets that do not hold the letter. */
+function declaredForms(all) {
+  const off = new Set(setAside(all).map((x) => x.ch));
+  return Object.fromEntries(Object.entries(settings.variantForms || {}).filter(([ch]) => !off.has(ch)));
+}
 function renderCoverage() {
-  const forms = formCoverage(choose.all, settings.variantForms || {}), cov = coverNow(choose.all);
+  const forms = formCoverage(choose.all, declaredForms(choose.all)), cov = coverNow(choose.all);
   const natural = new Map();
   for (const [ch, list] of choose.sys.natural) natural.set(ch, list.length);
   const words = new Map();
@@ -1285,7 +1306,7 @@ $('chooseLetter').addEventListener('change', () => { goTo(`#/choose/${encodeURIC
 async function specText() {
   let repo = null;
   try { const r = await fetch('hand-target-hand.json', { cache: 'no-store' }); if (r.ok) repo = await r.json(); } catch { /* offline: start from empty */ }
-  const doc = mergeSpec(repo && !validateSpec(repo).length ? repo : emptySpec(), settings.targetPicks || {}, choose.sys, Date.now());
+  const doc = mergeSpec(repo && !validateSpec(repo).length ? repo : emptySpec(), settings.targetPicks || {}, choose.sys, Date.now(), settings.targetDropped || []);
   return JSON.stringify(doc, null, 2) + '\n';
 }
 $('specDownload').addEventListener('click', async () => {
@@ -1953,6 +1974,7 @@ function diagRows() {
   const s = dg.surface, ev = dg.ev || diagEvents();
   const pr = pressureSupport(s ? s.strokes : []);
   const rate = sampleRate(s ? s.strokes : []);
+  const copies = (s ? s.strokes : []).reduce((a, st) => ({ all: a.all + st.samples.length, kept: a.kept + once(st.samples).length }), { all: 0, kept: 0 });
   const moves = ev.coalesced.length, coal = ev.coalesced.reduce((a, b) => a + b, 0);
   const evRate = moves > 1 && ev.lastT > ev.firstT ? (1000 * (moves - 1)) / (ev.lastT - ev.firstT) : null;
   const pen = [
@@ -1964,6 +1986,7 @@ function diagRows() {
     ['tiltX / tiltY (°)', `${rng(ev.tiltX, 1)} / ${rng(ev.tiltY, 1)}`],
     ['altitude / azimuth (rad)', ev.alt.length ? `${rng(ev.alt)} / ${rng(ev.az)}` : 'not reported'],
     ['samples per second (stored)', rate.hz == null ? 'write a stroke of 3+ samples' : `${rate.hz.toFixed(1)} median of ${rate.strokes} stroke${rate.strokes === 1 ? '' : 's'} (${rate.perStroke.map((h) => h.toFixed(0)).join(', ')})`],
+    ['samples sent twice', copies.all ? `${copies.all - copies.kept} of ${copies.all}${copies.all > copies.kept ? ' — left out of everything stored' : ''}` : '—'],
     ['pointermove events per second', evRate == null ? '—' : evRate.toFixed(1)],
     ['coalesced events per move', moves ? `${(coal / moves).toFixed(2)} mean, ${Math.max(...ev.coalesced)} max (${s && s.stats.coalescedSupported === false ? 'getCoalescedEvents NOT supported' : 'getCoalescedEvents supported'})` : '—'],
     ['ignored by the surface', s ? `touch ${s.stats.ignored.touch}, mouse ${s.stats.ignored.mouse}, other ${s.stats.ignored.other} (pen only${settings.allowFinger ? ' — finger allowed for testing' : ''})` : '—'],
@@ -2068,22 +2091,28 @@ $('diagMarkClear').addEventListener('click', () => markScreen(null));
 
 $('dataExport').addEventListener('click', async () => {
   await cutSoon();
-  const doc = await store.exportAll(SCORING_VERSION);
+  const doc = await store.exportAll(SCORING_VERSION, { raw: !!settings.exportRaw });
   const blob = new Blob([JSON.stringify(doc)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `hand-${new Date().toISOString().slice(0, 10)}.json`;
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  $('dataStatus').textContent = `exported ${doc.count} attempt${doc.count === 1 ? '' : 's'} and ${doc.specimenCount} specimen${doc.specimenCount === 1 ? '' : 's'}`;
+  $('dataStatus').textContent = `exported ${doc.count} attempt${doc.count === 1 ? '' : 's'} and ${doc.specimenCount} specimen${doc.specimenCount === 1 ? '' : 's'}${rawText(doc)}`;
 });
+/* The raw pen stream in an export: one setting, a box beside each export button. */
+const rawText = (doc) => (doc.rawStream ? `, with the raw pen stream${doc.rawStreamLost ? ` (${doc.rawStreamLost} stored before it was kept)` : ''}` : '');
+const rawBoxes = [$('capRaw'), $('dataRaw')];
+const showRaw = () => { for (const b of rawBoxes) b.checked = !!settings.exportRaw; };
+for (const b of rawBoxes) b.addEventListener('change', () => { settings.exportRaw = b.checked; store.saveSettings(settings); showRaw(); });
+showRaw();
 $('dataImport').addEventListener('change', async () => {
   const f = $('dataImport').files[0];
   if (!f) return;
   try {
     const doc = JSON.parse(await f.text());
     const r = await store.importAll(doc, SCORING_VERSION);
-    settings = store.loadSettings(); progress = store.loadProgress();
+    settings = store.loadSettings(); progress = store.loadProgress(); showRaw();
     const rescored = await migrate(true);
     wordsChanged();
     $('dataStatus').textContent = `imported ${r.added} attempt${r.added === 1 ? '' : 's'} and ${r.specimensAdded} specimen${r.specimensAdded === 1 ? '' : 's'}; ` +

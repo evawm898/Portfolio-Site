@@ -67,28 +67,6 @@ export function wordReps(sp) {
   repsCache.set(sp, out);
   return out;
 }
-/* REPEATS. Her phone hands the page the same group of pen events twice, over and over (Dec 30: a large share of an
-   export, almost always four at a time, the same place at the same thousandth of a second). On the paper nothing shows: the
-   line runs back over itself. Along the ink it is a pen that jumps back. A word is read without them: a sample no later
-   than one already there, and the same as one already there, is that one again. Nothing else is taken away; how many were
-   is kept on the specimen as `repeats`, and samples are counted without them everywhere a cut names one. */
-export function once(samples) {
-  const out = [];
-  let last = -Infinity;
-  for (const p of samples) {
-    if (p[2] > last) { last = p[2]; out.push(p); continue; }
-    let k = out.length - 1;
-    while (k >= 0 && !(out[k][0] === p[0] && out[k][1] === p[1] && out[k][2] === p[2]) && out[k][2] >= p[2]) k--;
-    if (k < 0 || out[k][2] !== p[2] || out[k][0] !== p[0] || out[k][1] !== p[1]) out.push(p);
-  }
-  return out.length === samples.length ? samples : out;
-}
-export function withoutRepeats(sp) {
-  if (!isWordSpecimen(sp) || sp.repeats !== undefined) return sp;
-  let n = 0;
-  const strokes = sp.strokes.map((st) => { const samples = once(st.samples); n += st.samples.length - samples.length; return samples === st.samples ? st : { ...st, samples }; });
-  return { ...sp, ...(n ? { strokes } : {}), repeats: n };
-}
 const nameOf = (list) => [...list].sort((a, b) => a - b).join();
 /* Her correction of a written word, or null. */
 export function correctionOf(sp, rep) {

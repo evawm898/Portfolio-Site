@@ -73,6 +73,11 @@ a.hd-menu-a:hover { background: var(--color-raised); }
 /* launched from the Home Screen, /hand is the app: the one link that leaves it goes */
 @media (display-mode: standalone) { .hd-site-link { display: none; } }
 .hd-choose-progress { margin: 4px 0 14px; font-size: 13px; color: var(--hd-ink); }
+.hd-choose-redo { border-left: 2px solid var(--color-petrol); padding: 2px 0 2px 12px; margin: 12px 0 16px; font-size: 13px; }
+.hd-choose-redo p { margin: 4px 0; }
+.hd-choose-redo a { display: inline-block; min-width: 28px; padding: 6px 4px; text-align: center; }
+.hd-choose-dropped { margin: 14px 0; font-size: 13px; color: var(--hd-dim); }
+.hd-choose-dropped summary { cursor: pointer; padding: 6px 0; }
 .hd-choose-progress b { font-weight: 500; display: block; margin-bottom: 8px; }
 .hd-choose-next { display: flex; flex-wrap: wrap; gap: 8px; }
 .hd-choose-next .hd-btn { gap: 10px; }

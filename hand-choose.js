@@ -27,6 +27,7 @@ import { specimenUnits } from './hand-capture.js';
 import { byForm, VARIANT_IDS, VARIANT_LETTERS, letterName, formNumber } from './hand-variants.js';
 import { glyphUnit, trimJoins } from './hand-cut.js';
 import { connecting, tailDir, circMean, END_LEN } from './hand-context.js';
+import { isDroppedPick, joinDropped, DROPPED_WHY } from './hand-quarantine.js';
 
 export const SPEC_FORMAT = 'em-hand-target';
 export const SPEC_VERSION = 2;       // 2: a form is a number (`form: 1`), not a letter (`variant: 'A'`)
@@ -423,11 +424,12 @@ export function systemFromStore({ attempts = [], specimens = [] }) {
 /* ----------------------------------------------------------------- the spec */
 
 const r3 = (x) => (x == null ? null : Math.round(x * 1000) / 1000);
-/* A pick's entry: what the spec records for one letter. */
-export function specEntry(ch, v, meas, date) {
+/* A pick's entry: what the spec records for one letter. `source`: what it was judged on, letters she wrote `alone` or
+   letters cut from her `words`. */
+export function specEntry(ch, v, meas, date, source) {
   const reg = meas.reg;
   return {
-    letter: ch, form: formNumber(v), date,
+    letter: ch, form: formNumber(v), date, source: source || null,
     params: {
       targetTop: r3(meas.target), targetSlant: reg && reg.sheared ? r3(reg.targetSlant) : null,
       scaleY: reg ? r3(reg.scaleY) : null, shearDeg: reg ? r3(reg.shearDeg) : null, sheared: !!(reg && reg.sheared),
@@ -449,12 +451,16 @@ export const formOf = (e) => (Number.isInteger(e.form) ? e.form : formNumber(e.v
 const numbered = ({ variant, ...e }) => ({ ...e, form: formOf({ variant, form: e.form }) });
 /* Merge picks (Map/obj letter → entry) into the repo's file: a pick made here
    wins; a replaced entry moves into history; everything else is kept. The
-   revision is bumped only when something changed. */
-export function mergeSpec(doc, picks, sys, now) {
+   revision is bumped only when something changed. Choices that were dropped
+   (`dropped`, hand-quarantine.js) go into the file's `dropped` list, and one the
+   file itself still holds is moved there. */
+export function mergeSpec(doc, picks, sys, now, dropped = []) {
   const base = doc && doc.format === SPEC_FORMAT ? doc : emptySpec();
   if (!(base.version <= SPEC_VERSION)) throw new Error(`target hand spec version ${base.version} is newer than this page (${SPEC_VERSION})`);
-  const by = new Map(base.letters.map((e) => [e.letter, { ...numbered(e), ...(e.history ? { history: e.history.map(numbered) } : {}) }]));
-  let changed = false;
+  const stale = base.letters.filter(isDroppedPick), had = (base.dropped || []).length;
+  const gone = joinDropped(base.dropped, [...dropped, ...stale.map((e) => ({ ...e, why: DROPPED_WHY, droppedAt: now }))].map(({ median: _m, ...e }) => numbered(e)));
+  const by = new Map(base.letters.filter((e) => !stale.includes(e)).map((e) => [e.letter, { ...numbered(e), ...(e.history ? { history: e.history.map(numbered) } : {}) }]));
+  let changed = stale.length > 0 || gone.length !== had;
   for (const pick of Object.values(picks || {})) {
     const e = numbered(pick), cur = by.get(e.letter);
     if (cur && cur.form === e.form && cur.date === e.date) continue;
@@ -470,6 +476,7 @@ export function mergeSpec(doc, picks, sys, now) {
     updatedAt: changed ? new Date(now).toISOString() : base.updatedAt,
     system: changed && sys ? sysRecord(sys) : base.system,
     letters: [...by.values()].sort(order),
+    ...(gone.length ? { dropped: gone } : {}),
   };
 }
 const LETTER_ORDER = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';

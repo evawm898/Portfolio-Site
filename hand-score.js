@@ -27,6 +27,7 @@
    row's ruled baseline), so a 4 mm hand and a 6 mm hand score alike. */
 
 import { ZONES } from './hand-lessons.js';
+import { once } from './hand-samples.js';
 
 export const FIELDS = ['x', 'y', 't', 'pressure', 'tiltX', 'tiltY', 'twist'];
 
@@ -68,8 +69,14 @@ export const FIELDS = ['x', 'y', 't', 'pressure', 'tiltX', 'tiltY', 'twist'];
         renormalised proportionally. A metric in HEADLINE_GATE enters the
         headline only when its target's evidence meets CALIBRATION_MIN (60
         attempts over 3 or more days); raising that evidence is a deliberate
-        bump like this one. Every definition and target is v4's. */
-export const SCORING_VERSION = 5;
+        bump like this one. Every definition and target is v4's.
+     6  A PEN SAMPLE COUNTS ONCE (Eva, Dec 30): her phone hands over the same
+        group of pen events twice (hand-samples.js). Each copy made the pen jump
+        back along its own line, so lengths, turning points and slant runs were
+        read off strokes she did not write. The copies are left out before
+        anything is measured. Every reader, target and weight is v5's; what they
+        read is not, so this starts a new READING. */
+export const SCORING_VERSION = 6;
 
 /* READING: which measurement DEFINITION each scoring version reads. A bump that
    only moves a target or a weight keeps the reading, so the raw measurements
@@ -79,8 +86,10 @@ export const SCORING_VERSION = 5;
    reader, segmentation, a height or turn reading) starts a new reading.
    tools/verify-hand.mjs holds every pinned value equal across the versions
    that share a reading (S7). Add the new version here with every bump. */
-export const READING_OF = { 0: 0, 1: 1, 2: 2, 3: 2, 4: 2, 5: 2 };
+export const READING_OF = { 0: 0, 1: 1, 2: 2, 3: 2, 4: 2, 5: 2, 6: 3 };
 export const READING_VERSION = READING_OF[SCORING_VERSION];
+/* What a version changed, in the words the charts put on its break. */
+export const CHANGED = { 6: 'repeated pen samples dropped' };
 
 /* The value each metric calls "good" — mapped to a score of 80. The map is
    score = 100 · exp(-ln(1.25) · (value/good)²): 0 → 100, good → 80,
@@ -235,7 +244,7 @@ export function rowOf(bb, surface, anchor = 'centre') {
 
 /* Normalise one stroke into row coordinates: u = x / xh, v = (baseline − y) / xh. */
 function prepStroke(stroke, index, surface) {
-  const raw = stroke.samples.map((s) => [s[0], s[1]]);
+  const samples = once(stroke.samples), raw = samples.map((s) => [s[0], s[1]]);
   const bb = bboxOf(raw);
   const { xh, baselines } = surface;
   const row = rowOf(bb, surface);
@@ -246,7 +255,7 @@ function prepStroke(stroke, index, surface) {
     index, row, uv, bb: b,
     len: pathLength(uv),
     size: Math.max(b.x1 - b.x0, b.y1 - b.y0),
-    t0: stroke.samples[0][2], t1: stroke.samples[stroke.samples.length - 1][2],
+    t0: samples[0][2], t1: samples[samples.length - 1][2],
   };
 }
 
