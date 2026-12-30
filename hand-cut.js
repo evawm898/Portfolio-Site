@@ -172,7 +172,8 @@ export function cutWord(strokes, text, rep, letters, mine = null) {
   };
   for (const m of marks) {
     if (m.letter != null) { owned[Math.min(text.length - 1, Math.max(0, m.letter))].push(m.st); continue; }
-    let j = nearest(m.st, (ch) => (m.kind === 'dot' ? 'ij'.includes(ch) : 'tf'.includes(ch)));
+    // a bar written over a first capital before the next letter was begun is the capital's, whatever t comes later
+    let j = m.kind === 'bar' && isCap(text[0]) && runs.length > 1 && m.st.index < runs[1][0].stroke && nearest(m.st, () => true) === 0 ? 0 : nearest(m.st, (ch) => (m.kind === 'dot' ? 'ij'.includes(ch) : 'tf'.includes(ch)));
     if (j < 0) j = nearest(m.st, (ch) => MARKED.includes(ch) || isCap(ch));
     if (j < 0) j = nearest(m.st, () => true);
     owned[j].push(m.st);

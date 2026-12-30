@@ -41,7 +41,7 @@ import { isVariantSpecimen } from './hand-variants.js';
 import { unusable } from './hand-quarantine.js';
 import { withoutRepeats } from './hand-samples.js';
 import { dayOf } from './hand-progress.js';
-import { calibrationOf } from './hand-device.js';
+import { calibrationOf, toTrueScale } from './hand-device.js';
 
 /* The minimums and bars. Each is a decision made without a ruling, named in
    docs/hand-catalogue-plan.md and on the page. */
@@ -156,7 +156,7 @@ export function recordsOf({ attempts = [], specimens = [], calibrations = {} } =
   // sittings: a gap of SITTING_GAP_MS or more starts the next one
   let s = -1, last = -Infinity;
   for (const r of out) { if (r.at - last >= SITTING_GAP_MS) s++; r.sitting = s; r.day = dayOf(r.at); last = r.at; }
-  for (const r of out) r.scale = calibrationOf(r.attempt || r.specimen, calibrations);
+  for (const r of out) { r.scale = calibrationOf(r.attempt || r.specimen, calibrations); r.toTrue = toTrueScale(r.attempt || r.specimen, calibrations); }
   out.unreadable = unreadable;
   out.setAside = setAside;
   return out;
@@ -178,7 +178,7 @@ export function scaleText(s) {
   const n = s.measured + s.borrowed + s.guess + s.unknown;
   if (!n) return null;
   const parts = [`${s.measured} measured on the screen they were written on`, `${s.borrowed} borrowed${s.borrowed ? ` (${Object.entries(s.from).map(([k, v]) => `${v} from ${k}`).join(', ')})` : ''}`, `${s.guess} a guess`, ...(s.unknown ? [`${s.unknown} not recorded`] : [])];
-  return `Scale (px per mm): ${parts.join(', ')}.` + (s.measured < n ? ' Every ratio here (multiples of the x-height or of the ruling, slants, scatter) is free of the scale; a figure in mm is only as good as it.' : '');
+  return `Scale (px per mm): ${parts.join(', ')}.` + (s.measured < n ? ' Slants, scatter and multiples of the x-height are free of the scale; a multiple of the ruling, which was drawn by it, or a figure in mm is only as good as it.' : '');
 }
 
 /* One record's letters. */

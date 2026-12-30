@@ -28,6 +28,7 @@ import { byForm, VARIANT_IDS, letterName, formNumber } from './hand-variants.js'
 import { glyphUnit, trimJoins } from './hand-cut.js';
 import { connecting, tailDir, circMean, END_LEN } from './hand-context.js';
 import { LETTER_N } from './hand-coverage.js';
+import { toTrueScale } from './hand-device.js';
 import { isDroppedPick, joinDropped, DROPPED_WHY } from './hand-quarantine.js';
 
 export const SPEC_FORMAT = 'em-hand-target';
@@ -56,6 +57,21 @@ export function classOf(ch) {
   return 'own';          // i j t: a dot or a short ascender — held to its own natural median
 }
 
+/* ONE SCALE (hand-device.js toTrueScale). Grouping by shape is free of size; a letter's height, width, fit and the
+   drawings side by side are not. So every unit the chooser measures is brought to one scale first: a letter by `k`. */
+export function onScale(unit, k = 1) {
+  if (!unit || !k || k === 1) return unit;
+  return { ...unit, strokes: unit.strokes.map((st) => ({ ...st, uv: st.uv.map(([u, v]) => [u * k, v * k]), len: st.len * k, size: st.size * k,
+    bb: { x0: st.bb.x0 * k, y0: st.bb.y0 * k, x1: st.bb.x1 * k, y1: st.bb.y1 * k } })) };
+}
+/* The glyphs of her words, each with the k of the sheet it was written on. */
+export function glyphsOnScale(glyphs, calibrations = {}) {
+  const of = new Map();
+  return glyphs.map((g) => { if (!of.has(g.sp)) of.set(g.sp, toTrueScale(g.sp, calibrations)); return { ...g, k: of.get(g.sp) }; });
+}
+const unitOf = (g) => onScale(glyphUnit(g.sp, g.rec), g.k);
+const bodyOf = (g) => g.rec.body * (g.k || 1);
+
 /* ------------------------------------------------------------- the system */
 
 /* records → { slant, capSlant, xh, asc, cap, desc, slantTol, capSlantTol, heightTol, own: Map ch → top, n: {…}, natural }
@@ -65,9 +81,9 @@ export function classOf(ch) {
    `natural` is the per-letter instance lists (Map ch → [instance]) for the
    distinguishability candidates. */
 export function systemOf(records) {
-  const inst = instancesOf(records);
+  const inst = instancesOf(records), k = new Map(records.map((r) => [r.id, r.toTrue || 1]));
   const by = new Map();
-  for (const i of inst.natural) { if (!by.has(i.ch)) by.set(i.ch, []); by.get(i.ch).push(i); }
+  for (const i of inst.natural.map((x) => ({ ...x, unit: onScale(x.unit, k.get(x.rec)) }))) { if (!by.has(i.ch)) by.set(i.ch, []); by.get(i.ch).push(i); }
   const perLetter = new Map();
   for (const [ch, list] of by) {
     const hs = list.map((i) => heightsOf(i.unit));
@@ -336,7 +352,8 @@ export function chooseLetter(ch, sys, variantUnits, pairUnits, glyphs = [], seed
 }
 
 /* The isolated forms' units: Map ch → Map v → units (reps pooled over sessions). */
-export function variantUnitsOf(specimens, unitsOf = specimenUnits) {
+export function variantUnitsOf(specimens, calibrations = {}) {
+  const unitsOf = (sp) => specimenUnits(sp).map((u) => onScale(u, toTrueScale(sp, calibrations)));
   const bv = byForm(specimens);
   const out = new Map();
   for (const [ch, m] of bv) {
@@ -347,7 +364,8 @@ export function variantUnitsOf(specimens, unitsOf = specimenUnits) {
   return out;
 }
 /* The pairs specimens' units by text (rn, cl, vv, ri, ii). */
-export function pairUnitsOf(specimens, unitsOf = specimenUnits) {
+export function pairUnitsOf(specimens, calibrations = {}) {
+  const unitsOf = (sp) => specimenUnits(sp).map((u) => onScale(u, toTrueScale(sp, calibrations)));
   const out = new Map();
   for (const sp of specimens) {
     if (sp.set !== 'pairs') continue;
@@ -368,18 +386,19 @@ export const FAMILIES = [
 ];
 export const CHOOSE_ORDER = FAMILIES.flatMap((f) => f.letters);
 export const familyOf = (ch) => FAMILIES.find((f) => f.letters.includes(ch)) || null;
-/* A letter can be chosen once her words hold this many clean examples of it. */
+/* EVERY LETTER HER WORDS HOLD IS OPEN (Eva, Dec 30). One with fewer clean examples than this says so and comes after the
+   others in the queue: a steadier choice waits for more of it. */
 export const READY_N = LETTER_N;
 /* The chooser as a resumable task (docs/hand-navigation.md): picks counted per case, every letter in the order above with
    what her words hold of it, the next one that is ready and undecided, and how many of each kind are left. `held`: Map
    letter → clean examples in words (hand-coverage.js lettersHeld). Decided: this browser holds a pick
-   (settings.targetPicks). */
+   (settings.targetPicks). ready, thin and waiting are undecided letters: with enough examples, with few, with none. */
 export function chooserProgress(picks = {}, held = new Map()) {
   const p = picks || {}, letters = CHOOSE_ORDER.map((ch) => ({ ch, n: held.get(ch) || 0, picked: !!p[ch], ready: (held.get(ch) || 0) >= READY_N }));
   const part = (l) => ({ decided: l.filter((x) => x.picked).length, total: l.length });
   const lower = part(letters.filter((x) => !isCap(x.ch))), upper = part(letters.filter((x) => isCap(x.ch)));
-  const open = letters.filter((x) => !x.picked), next = open.find((x) => x.ready) || null;
-  return { lower, upper, decided: lower.decided + upper.decided, total: letters.length, letters, next: next && next.ch, ready: open.filter((x) => x.ready).length, waiting: open.filter((x) => !x.ready).length };
+  const open = letters.filter((x) => !x.picked), next = open.find((x) => x.ready) || open.find((x) => x.n) || null;
+  return { lower, upper, decided: lower.decided + upper.decided, total: letters.length, letters, next: next && next.ch, ready: open.filter((x) => x.ready).length, thin: open.filter((x) => x.n && !x.ready).length, waiting: open.filter((x) => !x.n).length };
 }
 
 /* -------------------------------------------- a letter with several forms? */
@@ -392,9 +411,9 @@ const LEAST_GROUP = 3;
 /* How widely the letter's width varies in her words, and whether that makes it a candidate. `places`: its middle width
    where it stands first, inside and last in a word, since the place alone moves it. */
 export function multiForm(ch, glyphs) {
-  const clean = glyphs.filter((g) => !g.rec.flagged && g.rec.body != null), w = clean.map((g) => g.rec.body), n = w.length;
+  const clean = glyphs.filter((g) => !g.rec.flagged && g.rec.body != null), w = clean.map(bodyOf), n = w.length;
   const mean = w.reduce((a, b) => a + b, 0) / (n || 1), spread = n > 1 ? Math.sqrt(w.reduce((a, b) => a + (b - mean) ** 2, 0) / n) / mean : null;
-  const at = (keep) => { const l = clean.filter((g) => keep(g.rec.i, g.rec.word.length - 1)).map((g) => g.rec.body); return l.length ? { n: l.length, width: median(l) } : null; };
+  const at = (keep) => { const l = clean.filter((g) => keep(g.rec.i, g.rec.word.length - 1)).map(bodyOf); return l.length ? { n: l.length, width: median(l) } : null; };
   return { n, spread, candidate: n >= READY_N && (spread >= WIDE || MULTI_ASKED.includes(ch)), places: { first: at((i) => i === 0), inside: at((i, z) => i > 0 && i < z), last: at((i, z) => i === z) } };
 }
 /* A glyph's name, for keeping which ones she chose. */
@@ -409,7 +428,7 @@ function bodyShape(g, unit) {
    unsorted, flagged, older }, the larger group first (hers: in her order), or null when no such split holds. */
 export function formsInWords(ch, glyphs, seeds = null) {
   const kept = glyphs.filter((g) => !g.rec.flagged).sort((a, b) => b.sp.createdAt - a.sp.createdAt || a.rec.rep - b.rec.rep || a.rec.i - b.rec.i);
-  const all = kept.slice(0, SORT_CAP).map((g) => { const unit = glyphUnit(g.sp, g.rec); return unit && { g, unit, p: bodyShape(g, unit) }; }).filter(Boolean);
+  const all = kept.slice(0, SORT_CAP).map((g) => { const unit = unitOf(g); return unit && { g, unit, p: bodyShape(g, unit) }; }).filter(Boolean);
   const mine = (seeds || []).map((id) => all.find((x) => glyphId(x.g) === id)).filter(Boolean).slice(0, VARIANT_IDS.length), seeded = mine.length > 1;
   const some = [...new Set([...mine, ...evenlySpaced(all, SPLIT_CAP)])], n = some.length;
   if (n < 2 * LEAST_GROUP) return null;
@@ -473,7 +492,7 @@ export function wordsByForm(glyphs, forms) {
   const ref = [...forms].filter(([, units]) => units.length).map(([v, units]) => ({ v, pts: forms.size > 1 ? typical(units) : [] }));
   for (const f of ref.length ? ref : [{ v: 'A' }]) out.byForm.set(f.v, []);
   for (const g of clean.slice(0, SORT_CAP)) {
-    const unit = glyphUnit(g.sp, g.rec);
+    const unit = unitOf(g);
     if (!unit) continue;
     if (ref.length < 2) { out.byForm.get(ref.length ? ref[0].v : 'A').push({ g, unit, d: null }); continue; }
     const ins = g.rec.entry.kind === 'baseline' || g.rec.entry.kind === 'top' ? TRIM_IN : [0];
@@ -497,8 +516,8 @@ export function showWords(list, n = WORDS_SHOWN) {
 /* The system from stored data: natural records only. ONE owner keeps the
    isolated forms out — hand-catalogue's recordsOf / instancesOf (a second filter here
    would leave either one untestable: S31 could never see a mutation of it). */
-export function systemFromStore({ attempts = [], specimens = [] }) {
-  return systemOf(recordsOf({ attempts, specimens }));
+export function systemFromStore({ attempts = [], specimens = [], calibrations = {} }) {
+  return systemOf(recordsOf({ attempts, specimens, calibrations }));
 }
 
 /* ----------------------------------------------------------------- the spec */
