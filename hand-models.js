@@ -24,7 +24,7 @@ import { trackOf, part, pathOf } from './hand-align.js';
 import { SKELETON } from './hand-skeleton.js';
 import { isWordSpecimen, wordReps, correctionOf, inkOf, readWord } from './hand-read.js';
 
-export const MODEL_VERSION = 4;                  // 4: every capital has a starting shape, and may own the bars written over it
+export const MODEL_VERSION = 4;                  // 4: every capital has a starting shape, and keeps the bars drawn from its stem
 export const PASSES = 2;                         // the share flagged stops falling after the first reading; the second lets a letter that began badly find itself
 export const SAMPLE = 8;                         // written copies of one word that are learned from; the rest are only cut
 const HERS = 4;                                  // a letter she cut herself counts for this many

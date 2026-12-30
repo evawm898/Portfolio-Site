@@ -18,8 +18,11 @@ wrong. Taking A's and J's shapes away as a test broke nearly every word with an 
 
 - Every capital now has starting shapes: the few orders a hand commonly draws it in (stem first, arms first, in one go, back up the
   stem). They are plain letters, not hers. Learning moves them to hers and drops the ones she does not use.
-- A bar written over a first capital before the next letter is begun is the capital's (`hand-cut.js`). It used to go to the
-  nearest t or f, so the middle arm of the E in "Enter" went to the t without a flag.
+- In a word that also holds an i, j, t or f, bars are set aside as dots and crossbars before the reading. An F or a T lost its arms that way in
+  "Fine" and "Time" but not in "From", and was learned as a bare stem. The middle arm of the E in "Enter" went to
+  the t, without a flag. A bar that starts at a first capital's own first stroke now stays in the body in every
+  word (`ofCapital`, hand-read.js). Letting the reading choose between the two was tried: setting a bar aside is the cheaper reading
+  whether or not it is right.
 - `MODEL_VERSION` 4: every library is learned again, from all of its words, the next time the page opens.
 - After that, letters are learned again whenever there is a word they were not learned from, once no list is being written
   (`beingWritten`, hand-recut.js). While one is, only when a letter has grown by half, as before: a relearning cuts every word again.
@@ -53,7 +56,7 @@ a thin one says how many it has and can be chosen.
 
 ## Checks
 
-S46 (Node): capitals drawn in the fixture's own shapes before joined words, cut at the lift; learned from everything; the same ink
+S46 (Node): capitals drawn in the fixture's own shapes before joined words, cut at the lift, none of their bars set aside; learned from everything; the same ink
 ruled by two scales measured alike. P41: the page brings the old sheets over and says so. S34, S45, P34, P40 and P41 for the words and the chooser. A planted fault for each.
 
 ## Known limits

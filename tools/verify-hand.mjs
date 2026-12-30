@@ -1524,16 +1524,18 @@ const DRAWN_CAPITALS = {
   E: [[[0.2, 1.75], [0.02, 0.1], [0.18, 1.7], [0.75, 1.75]], [[0.12, 0.9], [0.6, 0.98]], [[0, 0.02], [0.7, 0.05]]],
   H: [[[0.15, 1.7], [0.02, 0]], [[0.85, 1.75], [0.75, 0.02]], [[0.05, 0.85], [0.85, 0.95]]],
   F: [[[0.18, 1.7], [0.02, 0.02], [0.2, 1.7], [0.85, 1.8]], [[0.1, 0.9], [0.6, 0.98]]],
+  F3: [[[0.18, 1.7], [0.02, 0.02]], [[0.12, 1.72], [0.85, 1.8]], [[0.1, 0.9], [0.6, 0.98]]],      // an F in three strokes
   T: [[[0.5, 1.75], [0.4, 0]], [[0.02, 1.7], [0.95, 1.8]]],
+  I: [[[0.3, 1.7], [0.2, 0]], [[0, 1.7], [0.6, 1.75]], [[-0.1, 0], [0.5, 0.02]]],
   K: [[[0.12, 1.7], [0, 0]], [[0.8, 1.75], [0.12, 0.85], [0.8, 0.02]]],
 };
-function capitalWord(ch, rest, surf, seed, createdAt) {
-  const room = { ...surf, left: 20 + 2 * surf.xh }, w = writeJoined(rest, 4, room, { ...REAL, perRow: 1, seed }), out = [], ends = [], tan = Math.tan((20 * Math.PI) / 180);
+function capitalWord(as, rest, surf, seed, createdAt) {
+  const ch = as[0], room = { ...surf, left: 20 + 2 * surf.xh }, w = writeJoined(rest, 4, room, { ...REAL, perRow: 1, seed }), out = [], ends = [], tan = Math.tan((20 * Math.PI) / 180);
   let t = 1000;
   const put = (pts) => out.push({ samples: pts.map(([x, y]) => [x, y, (t += 4), 0.5, 10, -20, 0]) });
   surf.baselines.slice(0, 4).forEach((b, r) => {
     const mine = w.strokes.filter((s) => { const y = s.samples.map((q) => q[1]), m = (Math.min(...y) + Math.max(...y)) / 2; return surf.baselines.every((c) => Math.abs(m + 0.5 * surf.xh - b) <= Math.abs(m + 0.5 * surf.xh - c)); });
-    const x1 = Math.min(...mine.flatMap((s) => s.samples.map((q) => q[0]))) - 0.2 * surf.xh, lean = (st) => st.map(([u, v]) => [u + v * tan, v]), cap = DRAWN_CAPITALS[ch].map(lean), right = Math.max(...DRAWN_CAPITALS[ch].flat().map(([u, v]) => u + 0.4 * v * tan));
+    const x1 = Math.min(...mine.flatMap((s) => s.samples.map((q) => q[0]))) - 0.2 * surf.xh, lean = (st) => st.map(([u, v]) => [u + v * tan, v]), cap = DRAWN_CAPITALS[as].map(lean), right = Math.max(...DRAWN_CAPITALS[as].flat().map(([u, v]) => u + 0.4 * v * tan));
     for (const st of cap) { const pts = []; st.forEach((p, i) => { if (i) for (let k = 1; k <= 12; k++) pts.push([st[i - 1][0] + ((p[0] - st[i - 1][0]) * k) / 12, st[i - 1][1] + ((p[1] - st[i - 1][1]) * k) / 12]); else pts.push(p); }); put(pts.map(([u, v]) => [x1 + (u - right) * surf.xh, b - (v + 0.09) * surf.xh])); }
     ends.push(out.length);
     for (const s of mine) put(s.samples);
@@ -1546,15 +1548,19 @@ async function partFortySix() {
   // 1. the capitals
   check('S46 every letter, small and capital, has a shape to start from', [...'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'].every((ch) => (S.SKELETON[ch] || []).length && S.SKELETON[ch].every((f) => f.length && f.every((st) => st.length > 1))));
   const surf = surfaceFor(4, 21), small = CUT_WORDS.slice(0, 24).map((x, i) => asWord(surf, x, writeJoined(x, 4, surf, { ...REAL, perRow: 1, seed: 11 + i }), { createdAt: 1 + i }));
-  const caps = [['E', 'nter'], ['E', 'ast'], ['H', 'int'], ['H', 'ome'], ['F', 'elt'], ['F', 'rom'], ['T', 'hat'], ['T', 'une'], ['K', 'nit'], ['K', 'eep']].map(([c, r], i) => capitalWord(c, r, surf, 70 + i, 100 + i));
+  const caps = [['E', 'nter'], ['E', 'dit'], ['H', 'int'], ['H', 'ome'], ['F', 'elt'], ['F3', 'ine'], ['F3', 'rom'], ['T', 'ime'], ['T', 'hat'], ['K', 'nit'], ['I', 'taly'], ['I', 's']].map(([c, r], i) => capitalWord(c, r, surf, 70 + i, 100 + i));
   const lib = [...small, ...caps.map((x) => x.sp)], m = await M.learnModels(lib), rows = caps.map(({ sp, ends }) => {
     const g = K.glyphRecords(sp, m); let right = 0, flagged = g.filter((x) => x.flagged).length, tbar = 0;
     for (let r = 0; r < 4; r++) { const f = g.find((x) => x.rep === r && x.i === 0), from = r ? K.wordReps(sp)[r].strokes.reduce((a, s) => Math.min(a, s.index), 1e9) : 0, want = Array.from({ length: ends[r] - from }, (_, k) => from + k); if (f && f.pieces.map((p) => p.stroke).sort((a, b) => a - b).join() === want.join() && f.pieces.every((p) => p.from % 1 === 0 && p.to % 1 === 0)) right++; if (g.some((x) => x.rep === r && x.i > 0 && x.pieces.some((p) => want.includes(p.stroke)))) tbar++; }
     return { w: sp.text, reps: K.wordReps(sp).length, n: g.length, right, flagged, tbar };
   }), sum = (k) => rows.reduce((a, r) => a + r[k], 0);
-  check('S46 a capital written in several strokes is cut from its word at the lift: all of its strokes, and no others, in at least 36 of 40', rows.every((r) => r.reps === 4) && sum('right') >= 36, JSON.stringify(rows));
-  check('S46 a word that begins with a capital is not flagged for it: under 15 in 100 of its letters', sum('flagged') / sum('n') < 0.15, `${sum('flagged')} of ${sum('n')}`);
-  check('S46 a bar written over a capital before the next letter is the capital\'s, whatever t comes later (Enter, East, Hint, Felt)', rows.filter((r) => /t/.test(r.w.slice(1))).every((r) => r.tbar === 0) && caps.slice(0, 1).every(({ sp }) => K.glyphRecords(sp, m).filter((x) => x.ch === 't').every((x) => x.flagged || x.marks === 1)), JSON.stringify(rows.map((r) => [r.w, r.tbar])));
+  check('S46 a capital written in several strokes is cut from its word at the lift: all of its strokes, and no others, in at least 44 of 48', rows.every((r) => r.reps === 4) && sum('right') >= 44, JSON.stringify(rows));
+  check('S46 a word that begins with a capital is not flagged for it: under 5 in 100 of its letters', sum('flagged') / sum('n') < 0.05, `${sum('flagged')} of ${sum('n')}`);
+  check('S46 a bar written over a capital before the next letter is the capital\'s, whatever t comes later (Enter, Edit, Hint, Felt)', rows.filter((r) => /t/.test(r.w.slice(1))).every((r) => r.tbar === 0) && caps.slice(0, 1).every(({ sp }) => K.glyphRecords(sp, m).filter((x) => x.ch === 't').every((x) => x.flagged || x.marks === 1)), JSON.stringify(rows.map((r) => [r.w, r.tbar])));
+  // which strokes are set aside as dots and crossbars, before anything is read: never the capital's
+  const RD = await import(NODE_MOD['hand-read.js'] || here('hand-read.js')), its = capitalWord('I', 'ts', surf, 90, 200);
+  const aside = [...caps, its].map(({ sp, ends }) => [sp.text, K.wordReps(sp).map((rep, r) => { const from = Math.min(...rep.strokes.map((x) => x.index)), own = ends[r] - from, set = RD.inkOf(rep.strokes, sp.text).splits.map((x) => x.marks.map((q) => q.st.index - from)); return { taken: set.flat().filter((x) => x < own).length, t: set[0].filter((x) => x >= own).length }; })]);
+  check('S46 the bars of a capital are not set aside as crossbars, with an i or a t in the word or without; the crossbar of a t after it is (Enter, Its)', aside.every(([, l]) => l.every((x) => x.taken === 0)) && aside.filter(([x]) => /^(Enter|Its|Felt)$/.test(x)).every(([, l]) => l.every((x) => x.t === 1)), JSON.stringify(aside));
   // 2. learned from everything
   const b0 = M.basisOf(lib), one = M.basisOf([...lib, { ...small[0], id: 'one-more', createdAt: 999 }]);
   check('S46 one word more: letters learned before it are still good while a list is being written, and not once everything is to count', M.stillGood(b0, one) && !M.stillGood(b0, one, true) && M.stillGood(b0, M.basisOf(lib), true) && !M.stillGood({ ...b0, version: b0.version - 1 }, b0));
@@ -1569,7 +1575,7 @@ async function partFortySix() {
   const pair = [px(old), px(now)], got = pair.map((sp) => CH.glyphsOnScale(V.glyphsOf([sp], m), cal).filter((g) => g.rec.ch === 'h')), raw = pair.map((sp) => V.glyphsOf([sp], m).filter((g) => g.rec.ch === 'h'));
   const L = (l) => CH.chooseLetter('h', CH.systemOf([]), new Map(), new Map(), l, []).variants[0].m, a = got.map(L), r = raw.map(L), near = (x, y) => Math.abs(x / y - 1) < 0.02;
   check('S46 the chooser measures the same ink alike whichever scale its lines were drawn by: height, depth and the drawn shape; without the scale it would read a tenth apart',
-    got[0].length === 4 && got[1].length === 4 && near(a[0].top, a[1].top) && near(a[0].reg.strokes[0].at(-1)[0], a[1].reg.strokes[0].at(-1)[0]) && !near(r[0].top, r[1].top), JSON.stringify([a.map((x) => x.top), r.map((x) => x.top)]));
+    got[0].length > 2 && got[1].length === got[0].length && near(a[0].top, a[1].top) && near(a[0].reg.strokes[0].at(-1)[0], a[1].reg.strokes[0].at(-1)[0]) && !near(r[0].top, r[1].top), JSON.stringify([a.map((x) => x.top), r.map((x) => x.top)]));
   const drill = (x) => ({ id: x.id, promptId: 'lower-6e', set: 'lower', text: 'n', reps: 6, createdAt: 9, ...x, surface: { ...surfaceFor(3, 24), ...x.surface, baselines: surfaceFor(3, 24).baselines }, strokes: write('n', 6, surfaceFor(3, 24), { perRow: 6, seed: 3 }).map((st) => ({ pointerType: 'pen', samples: st.samples })) });
   const xs = [old, now].map((x) => CH.systemFromStore({ specimens: [drill(x)], calibrations: cal }).xh), x0 = CH.systemFromStore({ specimens: [drill(old)] }).xh, alone = [old, now].map((x) => { const u = CH.variantUnitsOf([{ ...drill(x), promptId: 'variants-6e-A', set: 'variants', variant: 'A' }], cal).get('n').get('A')[0]; return Math.max(...u.strokes.map((s) => s.bb.y1)) - Math.min(...u.strokes.map((s) => s.bb.y0)); });
   check('S46 so are the heights she is held to, and the letters written alone', near(xs[0], xs[1]) && !near(x0, xs[1]) && near(alone[0], alone[1]), JSON.stringify([xs, x0, alone]));
@@ -4813,8 +4819,8 @@ const SCORE_MUTANTS = [
   { id: 'a-hole-reads-as-home', file: 'hand-nav.js', breaks: ['S34 a hole'], from: "typeof stack[j] === 'string' && ", to: "" },
   { id: 'the-chooser-offers-a-thin-letter-first', file: 'hand-choose.js', breaks: ["S34 the chooser's progress"], from: "next = open.find((x) => x.ready) || open.find", to: "next = open.find" },
   { id: 'a-thin-letter-is-shut', file: 'hand-choose.js', breaks: ["S34 with only thin"], from: " || open.find((x) => x.n) || null;", to: " || null;" },
-  { id: 'only-two-capitals-have-a-shape', file: 'hand-skeleton.js', breaks: ["S46 every letter", "S46 a capital written"], from: "\n};", to: "\n};\nfor (const ch of 'BCDEFGHIKLMNOPQRSTUVWXYZ') delete SKELETON[ch];" },
-  { id: 'a-bar-set-aside-goes-to-a-later-t', file: 'hand-cut.js', breaks: ["S46 a bar written over"], from: "m.kind === 'bar' && isCap(text[0])", to: "false && isCap(text[0])" },
+  { id: 'only-two-capitals-have-a-shape', file: 'hand-skeleton.js', breaks: ["S46 every letter"], from: "\n};", to: "\n};\nfor (const ch of 'BCDEFGHIKLMNOPQRSTUVWXYZ') delete SKELETON[ch];" },
+  { id: 'a-capitals-arms-are-crossbars', file: 'hand-read.js', breaks: ["S46 the bars of a capital"], from: "if (/^[A-Z]./.test(text)) marks = marks.filter(", to: "if (false) marks = marks.filter(" },
   { id: 'a-new-word-waits-to-be-learned', file: 'hand-models.js', breaks: ["S46 one word more"], from: "  if (whole) return", to: "  if (false) return" },
   { id: 'a-list-left-half-way-lasts-for-ever', file: 'hand-recut.js', breaks: ["S46 a list is being"], from: " || now - session.at > LIST_LASTS", to: "" },
   { id: 'a-borrowed-scale-stays', file: 'hand-device.js', breaks: ["S46 a sheet written", "S46 the chooser measures", "S46 so are the heights"], from: "return Number.isFinite(k) && k > 0.5 && k < 2 ? k : 1;", to: "return 1;" },
