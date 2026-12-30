@@ -155,6 +155,7 @@
     <div id="captureSets"></div>
     <div class="hd-row">
       <button class="hd-btn hd-btn--primary" id="capExport" type="button">export specimens (.json)</button>
+      <label class="hd-check"><input type="checkbox" id="capRaw"> include the raw pen stream</label>
       <output class="hd-status" id="capStatus"></output>
     </div>
     <p class="hd-trend"><a href="#/variants">the isolated letters you captured before</a> are kept as the no-context reference.</p>
@@ -217,6 +218,7 @@
     </header>
     <p class="hd-trend" id="varStatus"></p>
     <div class="hd-cat-md" id="varTable"></div>
+    <div class="hd-cat-md" id="varAside"></div>
     <h2>The other sets</h2>
     <div class="hd-cat-md" id="varSets"></div>
     <div id="capPairs" class="hd-cap-pairs"></div>
@@ -233,7 +235,9 @@
     </header>
     <p class="hd-trend" id="chooseSystem"></p>
     <div class="hd-ctrl"><label for="chooseLetter">letter</label><select id="chooseLetter"></select><span class="hd-trend" id="chooseStatus"></span></div>
+    <div id="chooseRedo" class="hd-choose-redo" hidden></div>
     <div id="chooseVariants" class="hd-choose-grid"></div>
+    <details id="chooseDropped" class="hd-choose-dropped" hidden></details>
     <div class="hd-ctrl hd-cat-actions"><button class="hd-btn hd-btn--primary" id="specDownload" type="button">download target hand (.json)</button><button class="hd-btn" id="specCopy" type="button">copy</button><span class="hd-trend" id="specStatus"></span></div>
     <h2>Coverage</h2>
     <div id="chooseCoverage" class="hd-cat-md"></div>
@@ -448,9 +452,10 @@
         <button class="hd-btn" id="setKey" type="button">show the line key again</button>
       </div>
       <h2 id="settingsData">Data</h2>
-      <p class="hd-sub">Everything stays in this browser. Export writes ONE file with every attempt and every captured specimen, raw samples included; import merges such a file in (anything already here is kept as it is). Use it to move devices or keep a copy.</p>
+      <p class="hd-sub">Everything stays in this browser. Export writes ONE file with every attempt and every captured specimen, every pen sample included, each once; import merges such a file in (anything already here is kept as it is). Use it to move devices or keep a copy.</p>
       <div class="hd-row">
         <button class="hd-btn" id="dataExport" type="button">export all (.json)</button>
+        <label class="hd-check"><input type="checkbox" id="dataRaw"> include the raw pen stream (the phone sends some samples twice)</label>
         <label class="hd-btn" for="dataImport">import&hellip;</label>
         <input type="file" id="dataImport" accept="application/json,.json" hidden>
         <button class="hd-btn" id="dataClear" type="button">delete all attempts</button>

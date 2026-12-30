@@ -33,7 +33,7 @@
    measurement (it is a count of builds), so it is charted as a score only. */
 
 import { versionOf } from './hand-store.js';
-import { READING_OF, GOOD, SIG_GOOD_DURATION, SCORING_VERSION, uncalibratedLabel } from './hand-score.js';
+import { READING_OF, CHANGED, GOOD, SIG_GOOD_DURATION, SCORING_VERSION, uncalibratedLabel } from './hand-score.js';
 
 export const METRICS = ['headline', 'shape', 'duration', 'slant', 'xheight', 'baseline', 'spacing', 'construction'];
 export const METRIC_LABELS = {
@@ -134,16 +134,27 @@ function weekTicks(weeks, xAt, pad, W, H, height) {
   }
   return out;
 }
+/* A break's words, on the side with room for them; what changed, on a line of its own. */
+function breakText(x, words, why, pad, W) {
+  const left = pad.l + W - x < 6.7 * Math.max(words.length, (why || '').length) && x - pad.l > pad.l + W - x, at = `x="${left ? x - 3 : x + 3}" text-anchor="${left ? 'end' : 'start'}"`;
+  return `<text ${at} y="${pad.t + 6}">${words}</text>${why ? `<text class="hd-chart-why" ${at} y="${pad.t + 19}">${why}</text>` : ''}`;
+}
 /* The seams: [long lead, tail] words, e.g. "first recorded under v1, rescored up to here". */
 function seamMarks(seams, xAt, pad, W, H, [lead, tail]) {
   let out = '';
-  for (const sm of seams || []) {
-    const x = r1(xAt(sm.week));
+  // one seam a week, whatever versions its attempts came from; the words of several stand one above the other
+  const weeks = new Map();
+  for (const sm of seams || []) { const w = weeks.get(sm.week), through = Math.max(sm.through ?? sm.from, w ? w.through : 0); weeks.set(sm.week, { ...sm, from: Math.min(sm.from, w ? w.from : sm.from), through }); }
+  const drawn = [...weeks.values()].sort((a, b) => (a.week < b.week ? 1 : -1));
+  for (const [i, sm] of drawn.entries()) {
+    const x = r1(xAt(sm.week)), up = 12 * i;
     const left = x > pad.l + W / 2;
     // the label goes on the side with room; narrow charts take the short form
     const room = left ? x - pad.l : pad.l + W - x;
-    const words = room >= 290 ? `${lead} v${sm.from}, ${tail}` : `v${sm.from}, ${tail}`;
-    out += `<g class="hd-chart-seam" data-seam="${sm.from}-${sm.to}"><line x1="${x}" x2="${x}" y1="${pad.t - 4}" y2="${pad.t + H}"/><text x="${left ? x - 3 : x + 3}" y="${pad.t + H - 4}" text-anchor="${left ? 'end' : 'start'}">${left ? '' : '← '}${words}${left ? ' →' : ''}</text></g>`;
+    const from = sm.through > sm.from ? `v${sm.from}–v${sm.through}` : `v${sm.from}`, why = CHANGED[sm.to];
+    const words = room >= 290 ? `${lead} ${from}, ${tail}` : `${from}, ${tail}`;
+    const y = pad.t + H - 4 - up, text = (at2, cls = '') => `<text${cls} x="${left ? x - 3 : x + 3}" y="${at2}" text-anchor="${left ? 'end' : 'start'}">`;
+    out += `<g class="hd-chart-seam" data-seam="${sm.from}-${sm.to}"><line x1="${x}" x2="${x}" y1="${pad.t - 4}" y2="${pad.t + H}"/>${text(y)}${left ? '' : '← '}${words}${left ? ' →' : ''}</text>${why && !i ? `${text(pad.t + 6, ' class="hd-chart-why"')}${why}</text>` : ''}</g>`;
   }
   return out;
 }
@@ -167,7 +178,7 @@ export function chartSvg(series, metric, { width = 560, height = 160, current } 
   out += weekTicks(weeks, xAt, pad, W, H, height);
   for (const b of versionBreaks(series)) {
     const x = r1(xAt(b.week));
-    out += `<g class="hd-chart-break" data-break="${b.version}"><line x1="${x}" x2="${x}" y1="${pad.t - 4}" y2="${pad.t + H}"/><text x="${x + 3}" y="${pad.t + 6}">scoring v${b.version} from here</text></g>`;
+    out += `<g class="hd-chart-break" data-break="${b.version}"><line x1="${x}" x2="${x}" y1="${pad.t - 4}" y2="${pad.t + H}"/>${breakText(x, `scoring v${b.version} from here`, CHANGED[b.version], pad, W)}</g>`;
   }
   out += seamMarks(series.seams, xAt, pad, W, H, ['first recorded under', 'rescored up to here']);
   for (const v of series.versions) {
@@ -218,7 +229,7 @@ export function weeklyMeasures(attempts, filter = () => true, table = READING_OF
     (vers[r] ||= new Set()).add(v);
     if (a.rescored && a.rescored.length) {
       const from = a.rescored[0].from, fr = readingOf({ scoringVersion: from }, table);
-      if (fr !== r) { const key = `${from}-${v}`; const sm = (seamAt[key] ||= { from, to: v, week: w, n: 0 }); sm.n += 1; if (w > sm.week) sm.week = w; }
+      if (fr !== r) { const sm = (seamAt[`${fr}-${r}`] ||= { from, through: from, to: v, week: w, n: 0 }); sm.from = Math.min(sm.from, from); sm.through = Math.max(sm.through, from); sm.n += 1; if (w > sm.week) sm.week = w; }
     }
     (counts[r] ||= {})[w] = ((counts[r] || {})[w] || 0) + 1;
     for (const k of MEASURES) {
@@ -242,6 +253,8 @@ export function weeklyMeasures(attempts, filter = () => true, table = READING_OF
   const versions = Object.fromEntries(Object.entries(vers).map(([r, set]) => [r, [...set].sort((x, y) => x - y)]));
   return { weeks, readings, measures, counts, versions, firstWeek: first, seams: Object.values(seamAt).sort((a, b) => a.from - b.from || a.to - b.to) };
 }
+/* What changed at a reading: what its first scoring version says. */
+export const whyOf = (versions) => (versions && CHANGED[versions[0]]) || null;
 /* Where each later reading starts: [{ reading, week, versions }]. */
 export function readingBreaks(series) {
   return series.readings.slice(1).map((r) => ({ reading: r, week: series.firstWeek[r], versions: series.versions[r] }));
@@ -280,7 +293,7 @@ export function measureChartSvg(series, key, { width = 560, height = 160, target
   }
   for (const b of readingBreaks(series)) {
     const x = r1(xAt(b.week));
-    out += `<g class="hd-chart-break" data-break="${b.reading}"><line x1="${x}" x2="${x}" y1="${pad.t - 4}" y2="${pad.t + H}"/><text x="${x + 3}" y="${pad.t + 6}">measured differently from here</text></g>`;
+    out += `<g class="hd-chart-break" data-break="${b.reading}"><line x1="${x}" x2="${x}" y1="${pad.t - 4}" y2="${pad.t + H}"/>${breakText(x, 'measured differently from here', whyOf(b.versions), pad, W)}</g>`;
   }
   out += seamMarks(series.seams, xAt, pad, W, H, ['first measured under', 're-measured up to here']);
   const last = series.readings[series.readings.length - 1];

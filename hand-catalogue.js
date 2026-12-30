@@ -38,6 +38,8 @@ import { LESSONS } from './hand-lessons.js';
 import { drillOf, scoredDrill } from './hand-rescore.js';
 import { promptDrill } from './hand-capture.js';
 import { isVariantSpecimen } from './hand-variants.js';
+import { unusable } from './hand-quarantine.js';
+import { withoutRepeats } from './hand-samples.js';
 import { dayOf } from './hand-progress.js';
 import { calibrationOf } from './hand-device.js';
 
@@ -133,15 +135,17 @@ export function recordsOf({ attempts = [], specimens = [], calibrations = {} } =
   const out = [];
   const ok = (r) => r && Array.isArray(r.strokes) && r.strokes.some((s) => s && s.samples && s.samples.length) &&
     r.surface && Array.isArray(r.surface.baselines) && Number.isFinite(r.surface.xh) && Number.isFinite(r.createdAt);
-  let unreadable = 0;
-  for (const a of attempts) {
-    const d = ok(a) ? drillOf(a) : null;
+  let unreadable = 0, setAside = 0;
+  for (const stored of attempts) {
+    const a = withoutRepeats(stored), d = ok(a) ? drillOf(a) : null;
     if (!d) { unreadable++; continue; }
     out.push({ id: a.id, source: 'drill', key: a.drillKey, at: a.createdAt, strokes: a.strokes, surface: a.surface, drill: scoredDrill(d, a),
       attempt: a, bakeoff: BAKEOFF.get(a.drillKey) || null });
   }
-  for (const sp of specimens) {
+  for (const stored of specimens) {
+    const sp = withoutRepeats(stored);
     if (!ok(sp) || typeof sp.text !== 'string') { unreadable++; continue; }
+    if (unusable(sp)) { setAside++; continue; }                    // it does not hold the letter it is filed under
     const p = { text: sp.text, reps: sp.reps || 6, ...(sp.scoring ? { scoring: sp.scoring } : {}) };
     if (/^sig/.test(String(sp.promptId))) p.scoring = 'signature';
     out.push({ id: sp.id, source: 'capture', key: `capture/${sp.promptId}`, at: sp.createdAt, strokes: sp.strokes, surface: sp.surface, drill: promptDrill(p), specimen: sp, bakeoff: null,
@@ -154,6 +158,7 @@ export function recordsOf({ attempts = [], specimens = [], calibrations = {} } =
   for (const r of out) { if (r.at - last >= SITTING_GAP_MS) s++; r.sitting = s; r.day = dayOf(r.at); last = r.at; }
   for (const r of out) r.scale = calibrationOf(r.attempt || r.specimen, calibrations);
   out.unreadable = unreadable;
+  out.setAside = setAside;
   return out;
 }
 
@@ -520,7 +525,7 @@ export function finishCatalogue(letters, inst, records) {
   const days = [...new Set(records.map((r) => r.day))];
   const sittings = new Set(records.map((r) => r.sitting)).size;
   return {
-    version: SCORING_VERSION, records: records.length, unreadable: records.unreadable || 0,
+    version: SCORING_VERSION, records: records.length, unreadable: records.unreadable || 0, setAside: records.setAside || 0,
     instances: inst.natural.length, bakeoffInstances: inst.bakeoff.length, variantInstances: (inst.variants || []).length, joined: inst.joined, signature: inst.signature,
     days: days.length, dayList: days, sittings, letters, ranked, unranked, overall,
     calibratedRecords: records.filter((r) => r.scale && r.scale.source === 'measured').length,
@@ -933,7 +938,7 @@ export function reportText(rep, { generatedAt = null } = {}) {
   const c = rep.catalogue, L = [];
   L.push(`# /hand catalogue — scoring v${c.version}${generatedAt ? `, ${generatedAt}` : ''}`, '');
   L.push(`${c.records} records (${c.calibratedRecords} on a screen measured for itself) over ${c.days} day${c.days === 1 ? '' : 's'} and ${c.sittings} sitting${c.sittings === 1 ? '' : 's'}; ` +
-    `${c.instances} letters read; ${c.joined} joined word${c.joined === 1 ? '' : 's'} not split; ${c.bakeoffInstances} L6 bake-off letters kept apart;${c.variantInstances ? ` ${c.variantInstances} isolated letters written as a form on request kept apart;` : ''} ${c.signature} signature record${c.signature === 1 ? '' : 's'} left out; ${c.unreadable} unreadable.`, '');
+    `${c.instances} letters read; ${c.joined} joined word${c.joined === 1 ? '' : 's'} not split; ${c.bakeoffInstances} L6 bake-off letters kept apart;${c.variantInstances ? ` ${c.variantInstances} isolated letters written as a form on request kept apart;` : ''} ${c.signature} signature record${c.signature === 1 ? '' : 's'} left out; ${c.unreadable} unreadable.${c.setAside ? ` ${c.setAside} sheet${c.setAside === 1 ? '' : 's'} set aside: ${c.setAside === 1 ? 'it does' : 'they do'} not hold the letter filed under.` : ''}`, '');
   if (c.scales && scaleText(c.scales)) L.push(scaleText(c.scales), '');
   L.push('## Letters, best to worst (shape scatter, ranked at ' + RANK_MIN_N + '+ measured)', '');
   L.push('| rank | letter | n (measured) | days | scatter | form verdict | build | vs overall | ready? |', '|---|---|---|---|---|---|---|---|---|');

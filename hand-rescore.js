@@ -16,6 +16,7 @@
 import { scoreAttempt, SCORING_VERSION, SIG_CALIBRATION_REPS } from './hand-score.js';
 import { findDrill } from './hand-lessons.js';
 import { versionOf } from './hand-store.js';
+import { withoutRepeats } from './hand-samples.js';
 
 /* The drill an attempt was written for: its lesson and drill ids, else its
    drill key, else what the attempt itself records (text, kind, reps). */
@@ -48,7 +49,8 @@ export function canRescore(a) {
 export function needsRescore(a, current = SCORING_VERSION) {
   return versionOf(a) < current && canRescore(a);
 }
-export function rescoreAttempt(a, { current = SCORING_VERSION, now = Date.now(), fallbackLimitMs = null } = {}) {
+export function rescoreAttempt(stored, { current = SCORING_VERSION, now = Date.now(), fallbackLimitMs = null } = {}) {
+  const a = withoutRepeats(stored);
   const r = scoreAttempt(a.strokes, { xh: a.surface.xh, baselines: a.surface.baselines }, scoredDrill(drillOf(a), a, fallbackLimitMs));
   if (r.version !== current) throw new Error(`the engine is v${r.version}, asked to rescore to v${current}`);
   return { ...a, scoringVersion: r.version, scores: scoresOf(r), rescored: [...(a.rescored || []), { from: versionOf(a), at: now, scores: a.scores }] };

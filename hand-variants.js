@@ -16,6 +16,7 @@
    `settings.variantForms` ({ [letter]: total }) is how many she said it has. */
 
 import { specimenUnits } from './hand-capture.js';
+import { unusable } from './hand-quarantine.js';
 
 export const VARIANT_SET = 'variants';
 export const VARIANT_IDS = ['A', 'B', 'C'];          // stored keys, never shown
@@ -55,17 +56,24 @@ export function isVariantSpecimen(sp) { return !!sp && (sp.set === VARIANT_SET |
 
 /* The isolated forms by letter: Map ch → Map v → [specimen]. A letter with no
    form captured on purpose has the plain isolated line she wrote of it (the
-   lowercase and capitals sheets) as its form 1. */
+   lowercase and capitals sheets) as its form 1. A sheet that does not hold its
+   letter is no form of it (hand-quarantine.js); setAside lists those. */
 export function byForm(specimens) {
   const out = new Map(), plain = new Map();
   const add = (to, ch, v, sp) => { if (!to.has(ch)) to.set(ch, new Map()); const m = to.get(ch); if (!m.has(v)) m.set(v, []); m.get(v).push(sp); };
   for (const sp of specimens) {
+    if (unusable(sp)) continue;
     const p = parseVariantId(sp.promptId);
     if (p) add(out, p.ch, p.v, sp);
     else if ((sp.set === 'lower' || sp.set === 'upper') && VARIANT_LETTERS.includes(sp.text)) add(plain, sp.text, 'A', sp);
   }
   for (const [ch, m] of plain) if (!out.has(ch)) out.set(ch, m);
   return out;
+}
+
+/* The sheets kept but not read as their letter: [{ ch, form, at, why }], oldest first. */
+export function setAside(specimens) {
+  return specimens.filter(unusable).sort((a, b) => a.createdAt - b.createdAt).map((sp) => ({ id: sp.id, ch: sp.text, form: formNumber(sp.variant), at: sp.createdAt, why: unusable(sp) }));
 }
 
 /* ---------------------------------------------------------- the reference */

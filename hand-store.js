@@ -9,7 +9,13 @@
    browser; import merges by attempt id (an attempt already here is kept, never
    doubled). */
 
-import { withoutRepeats } from './hand-read.js';
+import { withoutRepeats, strokesOut, rawKept } from './hand-samples.js';
+import { marked, dropPicks, joinDropped } from './hand-quarantine.js';
+
+/* THE ONE DOOR. Every record goes in and comes out through `tidy`: pen samples handed over twice are left out
+   (hand-samples.js; the stream as it came can still be rebuilt), and a sheet that does not hold its letter carries the
+   mark (hand-quarantine.js). A record stored before either is put right as it is read. */
+const tidy = (rec) => (rec && typeof rec.promptId === 'string' ? marked(withoutRepeats(rec)) : withoutRepeats(rec));
 
 const DB = 'em-hand';
 const DB_VERSION = 2;          // 2: adds the specimens store (capture mode)
@@ -44,6 +50,8 @@ export const DEFAULT_SETTINGS = {
   creases: {},            // /hand#/fold: { [screenKey]: { landscape, portrait } } — where she put the line on the crease (hand-device.js)
   wordSession: null,      // … the list being written: { at, words: [text, …] }
   targetPicks: {},        // /hand#/choose: { [letter]: spec entry } — the pick and its regularised parameters
+  targetDropped: [],      // … the picks taken back, whole, each with `why` and `droppedAt` (hand-quarantine.js)
+  exportRaw: false,       // exports: also the pen stream as the phone sent it, copies and all
   fold: 'whole',          // the canvas: 'whole' window, or one side of the crease ('first' | 'second')
   foldV: 2,
   keySeen: false,
@@ -61,6 +69,8 @@ export function loadSettings() {
   const had = lsGet(SETTINGS_KEY, {});
   if (had.foldV !== 2 && s.fold === 'second') s.fold = 'whole';
   s.foldV = 2;
+  const kept = dropPicks(s);                      // the picks made from sheets that do not hold their letter
+  if (kept !== s) { Object.assign(s, kept); saveSettings(s); }
   if (!['whole', 'first', 'second'].includes(s.fold)) s.fold = 'whole';
   return s;
 }
@@ -153,21 +163,21 @@ function tx(db, mode, fn, name = STORE) {
 }
 function reqP(r) { return new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
 
-export async function putAttempt(a) {
+export async function putAttempt(rec) {
+  const a = tidy(rec);
   const db = await open();
   if (!db) { memory.set(a.id, a); return; }
   await tx(db, 'readwrite', (s) => { s.put(a); });
 }
 export async function getAttempt(id) {
   const db = await open();
-  if (!db) return memory.get(id) || null;
-  return tx(db, 'readonly', (s) => reqP(s.get(id)));
+  return tidy(db ? await tx(db, 'readonly', (s) => reqP(s.get(id))) : memory.get(id)) || null;
 }
 export async function listAttempts(drillKey) {
   const db = await open();
-  if (!db) return [...memory.values()].filter((a) => !drillKey || a.drillKey === drillKey).sort((x, y) => x.createdAt - y.createdAt);
-  const all = await tx(db, 'readonly', (s) => reqP(drillKey ? s.index('drillKey').getAll(drillKey) : s.getAll()));
-  return (all || []).sort((x, y) => x.createdAt - y.createdAt);
+  const all = db ? await tx(db, 'readonly', (s) => reqP(drillKey ? s.index('drillKey').getAll(drillKey) : s.getAll()))
+    : [...memory.values()].filter((a) => !drillKey || a.drillKey === drillKey);
+  return (all || []).map(tidy).sort((x, y) => x.createdAt - y.createdAt);
 }
 export async function clearAll() {
   const db = await open();
@@ -179,7 +189,7 @@ export async function clearAll() {
    Raw writing kept for the font: never scored, never folded into progress. */
 export async function putSpecimen(sp) {
   const db = await open();
-  const rec = withoutRepeats(sp);
+  const rec = tidy(sp);
   if (!db) { memorySpecimens.set(sp.id, rec); return; }
   await tx(db, 'readwrite', (s) => { s.put(rec); }, SPECIMENS);
 }
@@ -187,11 +197,11 @@ export async function putSpecimen(sp) {
    each other's change. `fn` gives the new record, or null to leave it. → what is stored now. */
 export async function changeSpecimen(id, fn) {
   const db = await open();
-  if (!db) { const cur = memorySpecimens.get(id), next = cur ? fn(withoutRepeats(cur)) : null; if (next) memorySpecimens.set(id, next); return next || cur || null; }
+  if (!db) { const cur = memorySpecimens.get(id), next = cur ? fn(tidy(cur)) : null; if (next) memorySpecimens.set(id, next); return next || cur || null; }
   return new Promise((resolve, reject) => {
     const t = db.transaction(SPECIMENS, 'readwrite'), s = t.objectStore(SPECIMENS), r = s.get(id);
     let out = null;
-    r.onsuccess = () => { out = r.result ? withoutRepeats(r.result) : null; const next = out ? fn(out) : null; if (next) { out = next; s.put(next); } };
+    r.onsuccess = () => { out = r.result ? tidy(r.result) : null; const next = out ? fn(out) : null; if (next) { out = next; s.put(next); } };
     t.oncomplete = () => resolve(out);
     t.onerror = () => reject(t.error);
     t.onabort = () => reject(t.error);
@@ -199,9 +209,17 @@ export async function changeSpecimen(id, fn) {
 }
 export async function listSpecimens(promptId) {
   const db = await open();
-  if (!db) return [...memorySpecimens.values()].filter((x) => !promptId || x.promptId === promptId).sort((a, b) => a.createdAt - b.createdAt);
-  const all = await tx(db, 'readonly', (s) => reqP(promptId ? s.index('promptId').getAll(promptId) : s.getAll()), SPECIMENS);
-  return (all || []).map(withoutRepeats).sort((a, b) => a.createdAt - b.createdAt);
+  const all = db ? await tx(db, 'readonly', (s) => reqP(promptId ? s.index('promptId').getAll(promptId) : s.getAll()), SPECIMENS)
+    : [...memorySpecimens.values()].filter((x) => !promptId || x.promptId === promptId);
+  return (all || []).map(tidy).sort((a, b) => a.createdAt - b.createdAt);
+}
+/* Write back every stored specimen that `tidy` puts right, once, so what is kept is what is read. → how many. */
+export async function settleSpecimens() {
+  const db = await open();
+  const stored = db ? await tx(db, 'readonly', (s) => reqP(s.getAll()), SPECIMENS) : [...memorySpecimens.values()];
+  const todo = (stored || []).filter((sp) => tidy(sp) !== sp).map((sp) => sp.id);
+  for (const id of todo) await changeSpecimen(id, (now) => now);
+  return todo.length;
 }
 export async function deleteSpecimen(id) {
   const db = await open();
@@ -220,9 +238,10 @@ export const EXPORT_FORMAT = 'em-hand';
    stamp, or its absence: an import never re-stamps. */
 export const EXPORT_VERSION = 2;
 
-export async function exportAll(scoringVersion = null) {
+export async function exportAll(scoringVersion = null, { raw = false } = {}) {
   const attempts = await listAttempts();
   const specimens = await listSpecimens();
+  const out = (r) => ({ ...r, strokes: strokesOut(r.strokes, raw) });
   return {
     format: EXPORT_FORMAT,
     version: EXPORT_VERSION,
@@ -230,13 +249,15 @@ export async function exportAll(scoringVersion = null) {
     // where "a day" is: the catalogue counts days by local midnight, and a file read elsewhere needs the writer's zone
     timeZone: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch { return null; } })(),
     scoringVersion,
-    note: 'Raw pen samples. Each stroke: samples as rows of `fields`; x/y in CSS px of the writing surface (y down), t in ms since the page\'s timeOrigin, pressure 0-1 (a record whose pressureSupported is false came from a pen with no pressure sensing: its pressure column is the browser\'s constant, not data), tilt in degrees. surface.pxPerMm converts to millimetres. attempts are scored drills (scoringVersion absent = before the stamp, v0); specimens are capture-mode writing, never scored.',
+    rawStream: raw,
+    ...(raw ? { rawStreamLost: [...attempts, ...specimens].filter((r) => !rawKept(r)).length } : {}),
+    note: 'Pen samples, unsmoothed, each once: `repeats` on a record says how many copies of samples the device sent were left out. With rawStream true a stroke that had any also carries rawSamples, the stream as it came (rawStreamLost: records whose copies were dropped before they were kept). A specimen marked `unusable` does not hold the letter it is filed under. Each stroke: samples as rows of `fields`; x/y in CSS px of the writing surface (y down), t in ms since the page\'s timeOrigin, pressure 0-1 (a record whose pressureSupported is false came from a pen with no pressure sensing: its pressure column is the browser\'s constant, not data), tilt in degrees. surface.pxPerMm converts to millimetres. attempts are scored drills (scoringVersion absent = before the stamp, v0); specimens are capture-mode writing, never scored.',
     settings: loadSettings(),
     progress: loadProgress(),
     count: attempts.length,
-    attempts,
+    attempts: attempts.map(out),
     specimenCount: specimens.length,
-    specimens,
+    specimens: specimens.map(out),
   };
 }
 
@@ -284,10 +305,11 @@ export async function importAll(doc, current) {
     // the variant declarations and the target-hand picks are hers, not a screen's: merged by letter, this browser's kept
     next.variantForms = { ...(doc.settings.variantForms || {}), ...(cur.variantForms || {}) };
     next.targetPicks = { ...(doc.settings.targetPicks || {}), ...(cur.targetPicks || {}) };
+    next.targetDropped = joinDropped(doc.settings.targetDropped, cur.targetDropped);
     // her words: both lists joined; the list being written stays this browser's
     const both = (k) => [...new Set([...(cur[k] || []), ...(Array.isArray(doc.settings[k]) ? doc.settings[k] : [])])];
     next.wordsStruck = both('wordsStruck'); next.wordsAdded = both('wordsAdded'); next.wordSession = cur.wordSession || null;
-    saveSettings(next);
+    saveSettings(dropPicks(next));                // a file from before may bring them back
   }
   saveProgress(rebuildProgress(await listAttempts(), current));
   return { added, skipped, specimensAdded, specimensSkipped, invalid };

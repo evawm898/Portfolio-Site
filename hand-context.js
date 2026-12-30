@@ -21,6 +21,7 @@
    takes the class it is nearest. */
 
 import { segment, unitsOf, heightsOf, slantOf } from './hand-score.js';
+import { unusable } from './hand-quarantine.js';
 
 export const END_LEN = 0.3;          // x-heights of a stroke's end (start) its direction is read over
 export const REPS_MIN = 3;           // fewer written than this: the letter is not measured
@@ -126,7 +127,7 @@ function specimenEnds(sp) {
 /* Every letter she wrote alone: Map ch → [ends]. */
 export function isolatedEnds(specimens) {
   const out = new Map();
-  for (const sp of specimens) if (isLetter(sp.text) && sp.surface && sp.strokes) out.set(sp.text, [...(out.get(sp.text) || []), ...specimenEnds(sp)]);
+  for (const sp of specimens) if (isLetter(sp.text) && sp.surface && sp.strokes && !unusable(sp)) out.set(sp.text, [...(out.get(sp.text) || []), ...specimenEnds(sp)]);
   return out;
 }
 /* side 'exit' | 'entry' → [{ ch, h, dir, n, marks, list }], the letters written REPS_MIN times or more. */

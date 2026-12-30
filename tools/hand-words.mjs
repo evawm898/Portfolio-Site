@@ -8,6 +8,7 @@
    Takes the full backup (em-hand) or the specimen export (em-hand-specimens); of several files each specimen and
    attempt counts once. Her letters are learned and the words cut again by the code here, whatever cut the file holds
    (her own corrections in it are kept). About a minute for 600 written words.
+   Where the pen lifts, and between which letters, is always printed (hand-lifts.js).
    --cuts prints each letter's width cut out of words beside the same letter written alone (always asked for by a re-cut).
    --passes cuts every word after each pass of the learning too, and prints the flagged share (several minutes).
    --flagged lists every flagged letter with its reason; --letters every letter's measured exit and entry. */
@@ -21,7 +22,9 @@ import { widthsAlone } from '../hand-alone.js';
 import { calibrationOf } from '../hand-device.js';
 import { classReport, wayText } from '../hand-context.js';
 import { letterName } from '../hand-variants.js';
-import { withoutRepeats } from '../hand-read.js';
+import { withoutRepeats } from '../hand-samples.js';
+import { unusable } from '../hand-quarantine.js';
+import { liftReport, liftText } from '../hand-lifts.js';
 
 const args = process.argv.slice(2), files = args.filter((a) => !a.startsWith('--'));
 if (!files.length) { console.error('usage: node tools/hand-words.mjs <export.json> [--words=24] [--flagged]'); process.exit(2); }
@@ -29,12 +32,13 @@ const docs = files.map((f) => JSON.parse(fs.readFileSync(f, 'utf8'))), s = docs[
 const once = (lists) => [...new Map(lists.flat().map((x) => [x.id, x])).values()];
 const specimens = once(docs.map((d) => d.specimens || [])).map((sp) => withoutRepeats({ ...sp, repsAsked: sp.repsAsked || 4 })), attempts = once(docs.map((d) => d.attempts || []));
 const dropped = specimens.reduce((a, sp) => a + (sp.repeats || 0), 0);
-if (dropped) console.log(`${dropped} samples are the same pen event handed over twice, and are left out (hand-read.js).`);
+if (dropped) console.log(`${dropped} samples are the same pen event handed over twice, and are left out (hand-samples.js).`);
+const aside = specimens.filter(unusable).length;
+if (aside) console.log(`${aside} sheets do not hold the letter they are filed under, and are not read (hand-quarantine.js).`);
 const before = cutSummary(specimens.flatMap((sp) => sp.glyphs || [])), written = writtenWords(specimens), pc = (x) => `${(100 * x).toFixed(1)}%`;
-const lifts = written.reduce((a, w) => a + w.ink.splits[0].main.length - 1, 0), joins = written.reduce((a, w) => a + w.text.length - 1, 0);
-console.log(`${written.length} written words. ${written.filter((w) => w.ink.splits[0].main.length === 1).length} of them are one stroke (dots and crossbars aside); pen lifts settle at most ${lifts} of the ${joins} cuts (${pc(lifts / joins)}).\n`);
 const shareWith = (letters) => cutSummary(written.flatMap((w) => cutWord(w.rep.strokes, w.text, w.k, letters, w.mine)));
 const models = await learnModels(specimens, { after: args.includes('--passes') ? (p, letters) => { const c = shareWith(letters); console.log(`after pass ${p + 1}: ${pc(c.share)} of ${c.glyphs} letters flagged, ${c.failed} of ${c.reps} words not cut`); } : null });
+console.log(`${liftText(liftReport(specimens, models)).join('\n')}\n`);
 const cov = coverageOf(specimens.map((sp) => ({ ...sp, glyphs: null })), models), vocab = vocabulary(WORD_TIERS, { struck: s.wordsStruck, added: s.wordsAdded, classes: cov.classes });
 const st = coverageState(vocab, cov), n = Number((args.find((a) => a.startsWith('--words=')) || '=24').split('=')[1]);
 console.log(`${specimens.length} specimens, ${cov.words.size} different words.\n\n${cutLine(cov.cut)}\n\n${stateLine(st)}.\n\n${adviceLine(adviseN(cov))}\n`);

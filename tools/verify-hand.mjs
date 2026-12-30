@@ -128,6 +128,16 @@
      S41 her corrections (hand-fix.js): a cut slides along the pen's own path and
          is a sample of a stroke; lifts are known; a whole stroke is given to a
          letter; what she says is what is cut, and what is learned from
+     S42 pen events recorded twice (hand-samples.js): kept once, countable, the
+         stream rebuilt exactly; the engine scores doubled writing as the writing
+         alone; rescored under a new version and a new reading; both charts mark it
+         with the reason; the raw stream is in an export only when asked for
+     S43 sheets that do not hold their letter, and choices made from them
+         (hand-quarantine.js): marked, kept, read by nothing; the choices taken
+         back whole with the reason; one made since stands
+     S44 where the pen lifts (hand-lifts.js), against where the fixture lifted it
+     P40 the page: cleaned and marked on opening, writing stored once on a browser
+         that hands everything over twice, the chooser, the charts, the flag
      S37 the words to write next (hand-coverage.js): the context classes, only
          clean cuts of whole words counted, the set cover on a small vocabulary,
          her own words, strikes, what is uncovered, what her variance says of n
@@ -511,6 +521,9 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   await partThirtyEight();
   await partThirtyNine();
   await partFortyOne();
+  await partFortyTwo();
+  await partFortyThree();
+  await partFortyFour();
 
   // S4: source discipline
   const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
@@ -711,8 +724,8 @@ async function partSeven(S, Lmod, ST) {
     JSON.stringify({ good: S.GOOD, v3: S.GOOD_V3, weights: S.WEIGHTS }));
   // READING: every version names its measurement definition; v2–v4 share one (restated: v3 and v4 moved targets only)
   const RO = S.READING_OF || {};
-  check(`S7 every scoring version 0–${V} names the reading it measures with, and v2, v3, v4 and v5 share one`,
-    Array.from({ length: V + 1 }, (_, i) => i).every((i) => Number.isInteger(RO[i])) && RO[2] === RO[3] && RO[3] === RO[4] && RO[4] === RO[5] && RO[1] !== RO[2] && S.READING_VERSION === RO[V],
+  check(`S7 every scoring version 0–${V} names the reading it measures with, v2 to v5 share one, and v6 (a sample counts once) starts another`,
+    Array.from({ length: V + 1 }, (_, i) => i).every((i) => Number.isInteger(RO[i])) && RO[2] === RO[3] && RO[3] === RO[4] && RO[4] === RO[5] && RO[1] !== RO[2] && (V < 6 || RO[6] !== RO[5]) && S.READING_VERSION === RO[V],
     JSON.stringify(RO));
   // …and the pins say so: versions that share a reading return the same raw measurements on every pinned drill
   const diffs = []; let compared = 0;
@@ -986,10 +999,10 @@ async function partThirty(CAT, C) {
   check('S31 capitals are held to the cap height, ascenders to the ascenders, the rest to the x-height', CH.classOf('O') === 'cap' && CH.classOf('h') === 'asc' && CH.classOf('n') === 'xh' && CH.classOf('g') === 'xh' && CH.classOf('t') === 'own' &&
     vn(h, 'A') && Math.abs(vn(h, 'A').m.target - sys.asc) < 1e-9 && vn(O, 'A') && Math.abs(vn(O, 'A').m.target - sys.cap) < 1e-9);
   // the spec
-  const e1 = CH.specEntry('n', 'A', nA.m, '2026-12-18');
-  const d1 = CH.mergeSpec(CH.emptySpec(), { n: e1, h: CH.specEntry('h', 'A', vn(h, 'A').m, '2026-12-18') }, sys, Date.UTC(2026, 11, 18));
+  const e1 = CH.specEntry('n', 'A', nA.m, '2026-12-18', 'alone');
+  const d1 = CH.mergeSpec(CH.emptySpec(), { n: e1, h: CH.specEntry('h', 'A', vn(h, 'A').m, '2026-12-18', 'alone') }, sys, Date.UTC(2026, 11, 18));
   const d2 = CH.mergeSpec(d1, { n: e1 }, sys, Date.UTC(2026, 11, 19));
-  const d3 = CH.mergeSpec(d1, { n: CH.specEntry('n', 'B', nB.m, '2026-12-19') }, sys, Date.UTC(2026, 11, 19));
+  const d3 = CH.mergeSpec(d1, { n: CH.specEntry('n', 'B', nB.m, '2026-12-19', 'alone') }, sys, Date.UTC(2026, 11, 19));
   check('S31 the spec: two picks make revision 1 in letter order, each with its variant, date and regularised parameters',
     d1.revision === 1 && d1.letters.map((x) => x.letter).join('') === 'hn' && e1.params.scaleY > 0 && e1.params.sheared && Array.isArray(e1.median) && CH.validateSpec(d1).length === 0, JSON.stringify(CH.validateSpec(d1)));
   check('S31 the same picks again change nothing (no new revision); a new pick for a letter keeps the old one in its history',
@@ -1005,7 +1018,118 @@ async function partThirty(CAT, C) {
 }
 
 /* The Node parts a mutant or --checks may ask for by name. */
-const LATE = { S36: (C) => partThirtySix(C), S37: () => partThirtySeven(), S38: () => partThirtyEight(), S39: () => partThirtyNine(), S41: () => partFortyOne() };
+const LATE = { S42: () => partFortyTwo(), S43: () => partFortyThree(), S44: () => partFortyFour(), S36: (C) => partThirtySix(C), S37: () => partThirtySeven(), S38: () => partThirtyEight(), S39: () => partThirtyNine(), S41: () => partFortyOne() };
+
+/* S42: pen events recorded twice (hand-samples.js, Eva Dec 30). The doubled stream is made here, group by group, as her
+   phone does it; what must come out is the writing it was made from. */
+const DEC24 = Date.UTC(2026, 11, 24, 18);
+const doubledStrokes = (strokes) => strokes.map((st) => ({ ...st, samples: st.samples.flatMap((_, i) => (i % 4 ? [] : [...st.samples.slice(i, i + 4), ...(i % 12 === 0 ? st.samples.slice(i, i + 4) : [])])) }));
+const sampleCount = (strokes) => strokes.reduce((a, st) => a + st.samples.length, 0);
+async function partFortyTwo() {
+  const load = (f) => import(NODE_MOD[f] || here(f));
+  const Q = await load('hand-samples.js'), S = await load('hand-score.js'), L = await load('hand-lessons.js'), ST = await load('hand-store.js'), C = await load('hand-capture.js'), RS = await load('hand-rescore.js'), PG = await load('hand-progress.js'), D = await load('hand-device.js');
+  const surf = { ...surfaceFor(3, 21), pxPerMm: 5.2 }, pen = (l) => l.map((st) => ({ pointerType: 'pen', samples: st.samples.map((q, k) => [q[0], q[1], q[2], 0.2 + 0.001 * k, 12, -20, 3]) }));
+  const clean = pen(write('n', 8, surf, { perRow: 4, wobble: 0.01, slantSd: 2, seed: 5 })), twice = doubledStrokes(clean), extra = sampleCount(twice) - sampleCount(clean), json = JSON.stringify;
+  const rec = (strokes, o = {}) => ({ id: 'd1', drillKey: 'L2/n', lessonId: 'L2', drillId: 'n', text: 'n', kind: 'letter', createdAt: 1767000000000, scoringVersion: 5, scores: { headline: 12, metrics: { slant: { score: 1, value: 9 } } }, surface: surf, strokes, ...o });
+  const a = Q.withoutRepeats(rec(twice)), plain = rec(clean);
+  check('S42 a sample handed over twice is kept once: the strokes are the ones written, sample for sample, and how many copies there were is on the record',
+    extra > 100 && json(a.strokes.map((st) => st.samples)) === json(clean.map((st) => st.samples)) && a.repeats === extra, `${extra} copies, ${a.repeats} counted`);
+  check('S42 ink with no copies is the very same record: nothing is taken from it, nothing added', Q.withoutRepeats(plain) === plain && Q.withoutRepeats(a) === a);
+  const near = [[0, 0, 0], [1, 0, 4], [1, 0, 8], [2, 1, 8], [0, 0, 12]];
+  check('S42 only a copy is dropped: a pen that rests, two samples in one millisecond and a pen that comes back to where it was all stay', Q.once(near) === near);
+  check('S42 the stream as the phone sent it can be rebuilt exactly from what is kept', json(a.strokes.map(Q.rawOf)) === json(twice.map((st) => st.samples)) && json(a).length < json(rec(twice)).length);
+  // the engine: the same numbers as without them, on every kind of drill
+  const off = [];
+  let moves = 0;
+  for (const [id, d] of [['L1', 'l'], ['L2', 'n'], ['L3', 'o'], ['L4', 'v'], ['L8', 'the']]) {
+    const drill = L.findDrill(id, d), w = write(drill.text, drill.reps, surf, { perRow: 3, wobble: 0.01, slantSd: 2, shapeSd: 0.03, seed: 9, models: modelsFor(id, d) }), one = S.scoreAttempt(w, surf, drill), two = S.scoreAttempt(doubledStrokes(w), surf, drill);
+    if (json(RS.scoresOf(one)) !== json(RS.scoresOf(two))) off.push(`${id}/${d} ${one.headline} → ${two.headline}`);
+    const slipped = S.scoreAttempt(doubledStrokes(w).map((st) => ({ samples: st.samples.map((q, i) => [q[0], q[1], q[2] + i * 1e-6]) })), surf, drill);        // the same copies made unrecognisable
+    if (json(RS.scoresOf(one)) !== json(RS.scoresOf(slipped))) moves++;
+  }
+  check('S42 writing with copies in it scores exactly as the writing alone, on five drills — and the copies do move the numbers where they are read', off.length === 0 && moves >= 3, off.join(' | ') || `${moves} of 5 moved`);
+  check('S42 the pen\'s rate is read without them', D.sampleRate(twice).hz === D.sampleRate(clean).hz && D.sampleRate(clean).hz > 0, `${D.sampleRate(twice).hz} / ${D.sampleRate(clean).hz}`);
+  // the event: rescored on clean ink, under a new version AND a new reading, the first scores kept
+  const r = RS.rescoreAttempt(rec(twice), { now: 7 });
+  check('S42 an attempt stored with copies is rescored without them, under the new version, its first scores kept', r.scoringVersion === S.SCORING_VERSION && r.scoringVersion >= 6 && r.repeats === extra && r.rescored[0].from === 5 && r.rescored[0].scores.headline === 12 && json(r.scores) === json(RS.scoresOf(S.scoreAttempt(clean, surf, L.findDrill('L2', 'n')))));
+  // both kinds of chart say so
+  const week = (d, o) => ({ ...r, id: `w${d}`, createdAt: new Date(2026, 11, d, 12).getTime(), ...o }), V = S.SCORING_VERSION, why = 'repeated pen samples dropped';
+  const list = [week(16, { rescored: [{ from: 2, at: 1, scores: {} }] }), week(17), week(30, { rescored: undefined })];
+  const sc = PG.chartSvg(PG.weeklySeries(list), 'headline', { current: V, width: 640 }), wm = PG.weeklyMeasures(list), ms = PG.measureChartSvg(wm, 'slant', { width: 640 });
+  check('S42 the measurement chart carries one labelled seam where the way of measuring changed, whatever versions it came from, with the reason; so does the score chart',
+    wm.seams.length === 1 && wm.seams[0].n === 2 && (ms.match(/data-seam=/g) || []).length === 1 && /first measured under v2–v5, re-measured up to here/.test(ms) && ms.includes(`>${why}<`) && sc.includes(`>${why}<`) && /first recorded under v2–v5, rescored up to here/.test(sc) && (sc.match(/data-seam=/g) || []).length === 1, json(wm.seams));
+  const left = PG.weeklyMeasures([week(16, { scoringVersion: 5, rescored: undefined }), week(30, { rescored: undefined })]), broken = PG.measureChartSvg(left, 'slant', { width: 640 });
+  check('S42 an attempt that cannot be read again stays on its own line, with a break that says why', left.readings.length === 2 && /measured differently from here/.test(broken) && broken.includes(`>${why}<`) && (broken.match(/<path [^>]*data-reading/g) || []).length === 2);
+  // the door: what goes in, what comes out, and the stream behind its flag
+  const wipe = async () => { await ST.clearAll(); for (const sp of await ST.listSpecimens()) await ST.deleteSpecimen(sp.id); };
+  const spec = (strokes) => ({ id: 's1', promptId: 'word-and', set: 'word', text: 'and', repsAsked: 4, createdAt: 1767000000001, timeOrigin: 0, device: {}, surface: { ...surf, cssWidth: 900, cssHeight: 700 }, strokes });
+  await wipe();
+  await ST.putAttempt(rec(twice)); await ST.putSpecimen(spec(twice));
+  const kept = [(await ST.listAttempts())[0], await ST.getAttempt('d1'), (await ST.listSpecimens())[0]];
+  check('S42 what is stored is stored without them, attempts and captures alike', kept.every((x) => x && json(x.strokes.map((st) => st.samples)) === json(clean.map((st) => st.samples)) && x.repeats === extra));
+  const light = JSON.parse(json(await ST.exportAll(V))), full = JSON.parse(json(await ST.exportAll(V, { raw: true })));
+  const has = (doc) => [...doc.attempts, ...doc.specimens].map((x) => x.strokes.some((st) => 'rawSamples' in st));
+  check('S42 the export leaves the raw stream out unless it is asked for; asked for, it is there exactly as the phone sent it, beside the clean samples',
+    light.rawStream === false && has(light).every((x) => !x) && light.attempts[0].repeats === extra && !json(light).includes('"raw":') && full.rawStream === true && full.rawStreamLost === 0 && has(full).every(Boolean) && [full.attempts[0], full.specimens[0]].every((x) => json(x.strokes.map((st) => st.rawSamples || st.samples)) === json(twice.map((st) => st.samples)) && json(x.strokes.map((st) => st.samples)) === json(clean.map((st) => st.samples))));
+  const se = (raw) => C.specimenExport(kept.slice(2), { exportRaw: raw, pxPerMm: 5.2, xHeightMm: 4, inkWidthMm: 0.5 }), s0 = se(false), s1 = se(true);
+  check('S42 the specimen export has the same flag', s0.rawStream === false && !json(s0).includes('rawSamples') && s0.specimens[0].repeats === extra && s1.rawStream === true && json(s1.specimens[0].strokes.map((st) => (st.rawSamples || st.samples).map((q) => q.slice(0, 3)))) === json(twice.map((st) => st.samples.map((q) => q.slice(0, 3)))));
+  await wipe(); await ST.importAll(full, V);
+  const back = (await ST.listAttempts())[0], again = JSON.parse(json(await ST.exportAll(V, { raw: true })));
+  check('S42 a file with the raw stream comes back in clean, and can give the stream again', json(back.strokes.map((st) => st.samples)) === json(clean.map((st) => st.samples)) && back.strokes.every((st) => !('rawSamples' in st)) && json(again.attempts) === json(full.attempts));
+  await wipe(); await ST.importAll(light, V);
+  check('S42 a file without it says its stream is gone when it is asked for', (await ST.exportAll(V, { raw: true })).rawStreamLost === 2);
+  await wipe();
+}
+
+/* S43: sheets that do not hold their letter, and the choices made from them (hand-quarantine.js, Eva Dec 30). */
+async function partFortyThree() {
+  const load = (f) => import(NODE_MOD[f] || here(f));
+  const QU = await load('hand-quarantine.js'), V = await load('hand-variants.js'), CH = await load('hand-choose.js'), CAT = await load('hand-catalogue.js'), AL = await load('hand-alone.js'), X = await load('hand-context.js'), ST = await load('hand-store.js'), C = await load('hand-capture.js');
+  const surf = { ...surfaceFor(3, 21), pxPerMm: 5.2, cssWidth: 900, cssHeight: 700 }, json = JSON.stringify;
+  const sheet = (ch, v, at, ink = ch) => ({ id: `q-${ch}${v}-${at}`, promptId: `variants-${ch.codePointAt(0).toString(16)}-${v}`, set: 'variants', text: ch, variant: v, repsAsked: 6, createdAt: at, timeOrigin: 0, device: {}, surface: surf, strokes: write(ink, 6, surf, { perRow: 6, slantMean: 20, shapeSd: 0.02, seed: 4 }).map((st) => ({ pointerType: 'pen', samples: st.samples })) });
+  const all = 'abcdefghij'.split(''), bad = all.map((ch) => sheet(ch, 'A', DEC24, 'l')), good = [sheet('n', 'A', DEC24), sheet('a', 'A', Date.UTC(2027, 0, 5)), { ...sheet('d', 'A', DEC24), promptId: 'lower-64', set: 'lower', variant: undefined, id: 'q-lower-d' }];
+  check('S43 the sheets asked for as lowercase a to j on Dec 24 are unusable, each with the reason; another letter\'s, one written since, and the plain lowercase line are not',
+    bad.every((sp) => /does not hold the letter/.test(QU.unusable(sp) || '')) && good.every((sp) => QU.unusable(sp) === null));
+  const mixed = [...bad, ...good], only = (f) => json(f(mixed)) === json(f(good));
+  const forms = [...V.byForm(mixed)].map(([ch, m]) => [ch, [...m.values()].flat().map((s) => s.id)]);
+  check('S43 no one reads them as the letter: not the forms, not the letters written alone, not the context classes, not the chooser',
+    json(forms) === json([['n', [good[0].id]], ['a', [good[1].id]], ['d', ['q-lower-d']]]) && only((l) => AL.lettersAlone({ specimens: l }).map((x) => x.ch)) && only((l) => [...X.isolatedEnds(l)].map(([ch, e]) => [ch, e.length])) && only((l) => [...CH.variantUnitsOf(l)].map(([ch, m]) => [ch, [...m].map(([v, u]) => [v, u.length])])) && CH.chooserProgress(bad, {}).nextReady === null, json(forms));
+  const rec = CAT.recordsOf({ specimens: mixed }), rep = CAT.reportText(CAT.fullReport({ specimens: mixed }));
+  check('S43 the catalogue leaves them out and says how many', rec.length === 3 && rec.setAside === 10 && /10 sheets set aside/.test(rep), `${rec.length} read, ${rec.setAside} aside`);
+  check('S43 they are listed as set aside, by the letter they are filed under', V.setAside(mixed).map((x) => x.ch).join('') === 'abcdefghij' && V.setAside(mixed).every((x) => x.form === 1 && x.why));
+  // kept, with the mark, through storage and both exports, and never deleted
+  for (const sp of await ST.listSpecimens()) await ST.deleteSpecimen(sp.id);
+  for (const sp of mixed) await ST.putSpecimen(sp);
+  const doc = await ST.exportAll(6), se = C.specimenExport(mixed, { pxPerMm: 5.2, xHeightMm: 4, inkWidthMm: 0.5 });
+  check('S43 they are kept, ink and all, marked with why and when, in the store and in both exports', doc.specimens.length === 13 && [doc.specimens, se.specimens].every((l) => l.filter((x) => x.unusable && x.unusable.why && x.unusable.at).length === 10 && l.every((x) => x.strokes.length > 0)) && QU.unusable({ ...bad[0], unusable: { why: 'x' }, promptId: 'lower-61' }) === 'x');
+  for (const sp of await ST.listSpecimens()) await ST.deleteSpecimen(sp.id);
+  // the choices
+  const pick = (letter, o = {}) => ({ letter, form: 2, date: '2026-12-26', params: { targetTop: 1 }, median: [[[0, 0], [0, 1]]], ...o });
+  const s = { targetPicks: { a: pick('a'), c: { letter: 'c', variant: 'B', date: '2026-12-25', params: {} }, e: pick('e', { source: 'words' }), n: pick('n') }, targetDropped: [] };
+  const d = QU.dropPicks(s, 99);
+  check('S43 the choices for a to j made before are taken back; one made since, and another letter\'s, stay', json(Object.keys(d.targetPicks)) === '["e","n"]' && json(QU.toRedo(d)) === '["a","c"]');
+  check('S43 what was chosen is kept whole, with the reason and the day it was dropped; doing it again changes nothing', d.targetDropped.length === 2 && d.targetDropped[0].form === 2 && d.targetDropped[0].date === '2026-12-26' && json(d.targetDropped[0].median) === json(pick('a').median) && d.targetDropped.every((x) => /do not hold this letter/.test(x.why) && x.droppedAt === 99) && QU.dropPicks(d, 100) === d && s.targetPicks.a);
+  const redone = { ...d, targetPicks: { ...d.targetPicks, a: pick('a', { source: 'words', date: '2026-12-31' }) } };
+  check('S43 a letter chosen again is settled, stays settled, and what was dropped is still on record', QU.dropPicks(redone) === redone && json(QU.toRedo(redone)) === '["c"]' && redone.targetDropped.length === 2);
+  const spec = CH.mergeSpec({ ...CH.emptySpec(), letters: [pick('b'), pick('n')], revision: 3 }, redone.targetPicks, null, Date.UTC(2026, 11, 31), redone.targetDropped);
+  check('S43 the target-hand file carries them as dropped, takes back one it still held itself, and is a valid file', json(spec.letters.map((x) => x.letter)) === '["a","e","n"]' && json(spec.dropped.map((x) => x.letter)) === '["a","b","c"]' && spec.dropped.every((x) => x.why && x.form === 2) && spec.revision === 4 && CH.validateSpec(spec).length === 0, json({ l: spec.letters.map((x) => x.letter), d: spec.dropped, r: spec.revision }));
+  const units = CH.variantUnitsOf([sheet('n', 'A', DEC24)]).get('n').get('A'), sys = CH.systemOf([]);
+  check('S43 a choice made now says what it was judged on', CH.specEntry('a', 'A', CH.measureVariant('a', units, sys), '2026-12-31', 'words').source === 'words' && !QU.isDroppedPick(CH.specEntry('a', 'A', CH.measureVariant('a', units, sys), '2026-12-31', 'words')));
+}
+
+/* S44: where the pen lifts (hand-lifts.js), against where the fixture lifted it. */
+async function partFortyFour() {
+  const LI = await import(NODE_MOD['hand-lifts.js'] || here('hand-lifts.js')), surf = surfaceFor(4, 21), TPL = await wordModels();
+  const word = (w, seed, lift) => asWord(surf, w, writeJoined(w, 4, surf, { ...REAL, perRow: 1, seed, lift }), { id: `lift-${w}`, createdAt: seed });
+  // writeJoined's lift(rep, i): between letter i and the next
+  const list = [word('linen', 3, () => false), word('meet', 4, (r, i) => i === 1), word('hand', 5, (r, i) => i === 0 && r < 2)], r = LI.liftReport(list, TPL), at = (p) => r.pairs.find((x) => x.pair === p);
+  check('S44 lifts a word are counted off the ink: twelve words, six in one stroke, six with one lift', r.words === 12 && r.joined === 6 && r.lifts === 6 && JSON.stringify([...r.perWord]) === '[[0,6],[1,6]]', JSON.stringify([...r.perWord]));
+  check('S44 each lift is placed between the two letters it was made between, out of the times that pair was written', at('ee').lifted === 4 && at('ee').n === 4 && at('ha').lifted === 2 && at('ha').n === 4 && r.pairs.filter((x) => x.lifted).length === 2 && r.between === 6 && r.inside === 0 && r.uncut === 0, JSON.stringify(r.pairs.filter((x) => x.lifted)));
+  check('S44 a pair says in how many different words it was seen, and a dot is no lift but is counted as leaving the paper', at('ne').ofWords === 1 && JSON.stringify(at('ee').inWords) === '["meet"]' && JSON.stringify([...r.everyTime]) === '[[0,2],[1,6],[2,4]]', JSON.stringify([...r.everyTime]));
+  check('S44 sheets are told apart: one with no lift, one lifted in every copy', r.sheets.filter((s) => !s.lifted).length === 1 && r.sheets.filter((s) => s.lifted === s.n).map((s) => s.word).join() === 'meet');
+  const text = LI.liftText(r).join('\n');
+  check('S44 it is said in words', /6 of them \(50\.0%\) in one stroke/.test(text) && /ee {2}4 of 4 \(100\.0%\), in meet/.test(text) && LI.liftText(LI.liftReport([], TPL))[0] === 'No written words.');
+}
 
 /* S33: the x-height reconciliation (Eva, Dec 19; docs/hand-xheight-reconciliation.md). A line of six a's,
    six to a ruled row, each a different height (heightSd 0.1), written once on the ruled line and once
@@ -1046,7 +1170,7 @@ async function wordModels(models = {}) {
 async function partThirtySix(C) {
   const K = await import(NODE_MOD['hand-cut.js'] || here('hand-cut.js'));
   const M = await import(NODE_MOD['hand-models.js'] || here('hand-models.js'));
-  const RD = await import(NODE_MOD['hand-read.js'] || here('hand-read.js'));
+  const RD = { ...(await import(NODE_MOD['hand-read.js'] || here('hand-read.js'))), ...(await import(NODE_MOD['hand-samples.js'] || here('hand-samples.js'))) };
   const surf = surfaceFor(4, 21), TPL = await wordModels();
   const run = (words, o, models = TPL) => {
     const sum = { n: 0, flagged: 0, off: 0, reps: 0 }, all = [];
@@ -1121,7 +1245,7 @@ async function partThirtySix(C) {
   // the same pen events handed over twice
   const doubled = (w) => ({ ...w, strokes: w.strokes.map((st) => ({ samples: st.samples.flatMap((_, i) => (i % 4 ? [] : [...st.samples.slice(i, i + 4), ...(i % 12 === 0 ? st.samples.slice(i, i + 4) : [])])) })) });
   const fx = writeJoined('hand', 4, surf, { ...REAL, perRow: 1, seed: 8 }), once = RD.withoutRepeats(asWord(surf, 'hand', doubled(fx))), plain = RD.withoutRepeats(asWord(surf, 'hand', fx)), extra = doubled(fx).strokes.reduce((a, st) => a + st.samples.length, 0) - fx.strokes.reduce((a, st) => a + st.samples.length, 0);
-  check('S36 groups of samples recorded twice are taken once: the ink is sample for sample the same as without them, their number is kept, and ink without any is not touched', extra > 100 && JSON.stringify(once.strokes) === JSON.stringify(plain.strokes) && once.repeats === extra && plain.repeats === 0 && plain.strokes.every((st, i) => st.samples === fx.strokes[i].samples) && RD.withoutRepeats(once) === once, `${extra} doubled`);
+  check('S36 groups of samples recorded twice are taken once: the ink is sample for sample the same as without them, their number is kept, and ink without any is not touched', extra > 100 && JSON.stringify(once.strokes.map((st) => st.samples)) === JSON.stringify(plain.strokes.map((st) => st.samples)) && once.repeats === extra && !plain.repeats && plain.strokes.every((st, i) => st.samples === fx.strokes[i].samples) && RD.withoutRepeats(once) === once, `${extra} doubled`);
   // what is learned
   const again = await M.learnModels(CUT_WORDS.map((w, i) => asWord(surf, w, writeJoined(w, 4, surf, { ...REAL, perRow: 1, seed: 11 + i }))).reverse()), packed = M.unpackModels(JSON.parse(JSON.stringify(M.packModels(TPL))));
   check('S36 the same words teach the same letters, whatever order they come in, and what is kept between visits is exactly what was learned', again.key === TPL.key && packed.key === TPL.key && JSON.stringify([...packed.letters].map(([c, f]) => [c, f.map((x) => [...x.m, ...x.iv, ...x.lg, x.wm, x.ws, x.pc])])) === JSON.stringify([...TPL.letters].map(([c, f]) => [c, f.map((x) => [...x.m, ...x.iv, ...x.lg, x.wm, x.ws, x.pc])])), `${TPL.key} ${again.key}`);
@@ -1140,7 +1264,7 @@ async function partFortyOne() {
   const F = await import(NODE_MOD['hand-fix.js'] || here('hand-fix.js'));
   const K = await import(NODE_MOD['hand-cut.js'] || here('hand-cut.js'));
   const M = await import(NODE_MOD['hand-models.js'] || here('hand-models.js'));
-  const RD = await import(NODE_MOD['hand-read.js'] || here('hand-read.js'));
+  const RD = { ...(await import(NODE_MOD['hand-read.js'] || here('hand-read.js'))), ...(await import(NODE_MOD['hand-samples.js'] || here('hand-samples.js'))) };
   const surf = surfaceFor(4, 21), TPL = await wordModels();
   // a stem written up and straight back down the same line, then on to the right: two strands of ink in one place
   const up = Array.from({ length: 21 }, (_, i) => [0, i / 10]), path = [...up, ...[...up].reverse().slice(1), ...Array.from({ length: 20 }, (_, i) => [(i + 1) / 10, 0])];
@@ -2808,14 +2932,14 @@ async function partTwo(overrides = {}, only = null) {
       };
       const all = await read('#/progress');
       check(`P21 the page leads with the raw measurements: a shape-scatter chart in its own unit, above the score charts, with v${V}'s target and its own break where the way of measuring changed`,
-        all.measures.join() === 'shape' && all.measuresFirst && all.measLines.join() === '0,2' && all.measBreaks.join() === 'measured differently from here' &&
+        all.measures.join() === 'shape' && all.measuresFirst && all.measLines.length === 2 && all.measLines[0] === '0' && /^measured differently from here(repeated pen samples dropped)?$/.test(all.measBreaks.join()) &&
         new RegExp(`target \\(scoring v${V}\\) 13%`).test(all.measTarget) && /lower is better/.test(all.measSummary) && /measured differently from the week of 2026-11-30/.test(all.measSummary),
         JSON.stringify({ m: all.measures, first: all.measuresFirst, lines: all.measLines, breaks: all.measBreaks, t: all.measTarget, s: all.measSummary }));
       check('P21 one chart per metric present (overall, shape)', all.charts.join() === 'headline,shape', all.charts.join());
       check(`P21 each scoring version is its own line (v0 two points, v${V} two points, v${V} drawn as current)`,
         all.paths.length === 2 && all.paths.every((p) => p.n === 2) && all.paths.find((p) => p.v === String(V))?.current && !all.paths.find((p) => p.v === '0')?.current, JSON.stringify(all.paths));
       check(`P21 a labelled break where v${V} starts, and the summary names the change`,
-        all.breaks.join() === `scoring v${V} from here` && new RegExp(`5 attempts over 4 weeks · scoring changed: v${V} from the week of 2026-11-30`).test(all.summary), all.summary);
+        all.breaks.length === 1 && all.breaks[0].startsWith(`scoring v${V} from here`) && new RegExp(`5 attempts over 4 weeks · scoring changed: v${V} from the week of 2026-11-30`).test(all.summary), all.summary);
       check(`P21 the seam is drawn and named: one attempt first recorded under v0, rescored as v${V}, up to the week of 2026-11-30`,
         all.seams.length === 1 && all.seams[0].startsWith(`0-${V}: `) && /first recorded under v0, rescored up to here/.test(all.seams[0]) &&
         new RegExp(`1 first recorded under v0, rescored as v${V} \\(up to the week of 2026-11-30\\)`).test(all.summary), JSON.stringify(all.seams) + ' ' + all.summary);
@@ -3051,7 +3175,7 @@ async function partTwo(overrides = {}, only = null) {
           const r = indexedDB.open('em-hand');
           r.onsuccess = () => { const t = r.result.transaction('specimens', 'readwrite'); for (const x of items) t.objectStore('specimens').put(x); t.oncomplete = res; };
         }), [seed('d', 'A', 341), seed('e', 'A', 342)]);
-        await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('hand.settings.v1') || '{}'); s.targetPicks = { a: { letter: 'a', variant: 'A' }, b: { letter: 'b', variant: 'A' }, c: { letter: 'c', variant: 'B' } }; localStorage.setItem('hand.settings.v1', JSON.stringify(s)); });
+        await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('hand.settings.v1') || '{}'); s.targetPicks = { a: { letter: 'a', variant: 'A', source: 'alone' }, b: { letter: 'b', variant: 'A', source: 'alone' }, c: { letter: 'c', variant: 'B', source: 'words' } }; localStorage.setItem('hand.settings.v1', JSON.stringify(s)); });
         await page.goto(`${base}/hand.html#/`);
         await page.reload();
         await page.waitForFunction(() => /lowercase decided/.test(document.getElementById('menuChoose').textContent), null, { timeout: 8000 }).catch(() => {});
@@ -4136,6 +4260,77 @@ async function partTwo(overrides = {}, only = null) {
     } });
   }
 
+  if (want('P40')) {
+    /* Repeated samples, sheets set aside, choices taken back (docs/hand-samples-and-sheets-plan.md), on a phone's width.
+       The browser hands every group of events over twice, as her phone does. */
+    const twiceOver = `{ const own = PointerEvent.prototype.getCoalescedEvents; PointerEvent.prototype.getCoalescedEvents = function () { const l = own.call(this), g = l.length ? l : [this]; return [...g, ...g]; }; }`;
+    await browserRun(overrides, { viewport: { width: 466, height: 678 }, init: twiceOver, body: async ({ page, base, cdp, errors }) => {
+      const surf = { ...surfaceFor(3, 21), pxPerMm: 5.2, cssWidth: 900, cssHeight: 700 };
+      const pen = (l) => l.map((st) => ({ pointerType: 'pen', samples: st.samples }));
+      const sheet = (set, id, ch, at, variant) => ({ id: `p40-${id}`, promptId: id, set, text: ch, ...(variant ? { variant } : {}), repsAsked: 6, createdAt: at, timeOrigin: 0, device: {}, surface: surf, strokes: pen(write(ch, 6, surf, { perRow: 6, slantMean: 20, shapeSd: 0.01, seed: 6 })) });
+      const specimens = [...'abcdefghij'].map((ch, i) => sheet('variants', `variants-${ch.codePointAt(0).toString(16)}-A`, ch, DEC24 + i * 60000, 'A')).concat([sheet('lower', 'lower-63', 'c', DEC24 - 9e8), sheet('lower', 'lower-6e', 'n', DEC24 - 8e8)]);
+      const ink = pen(write('n', 8, surf, { perRow: 4, wobble: 0.01, slantSd: 2, seed: 5 }));
+      const attempts = [{ id: 'p40-n', drillKey: 'L2/n', lessonId: 'L2', drillId: 'n', text: 'n', kind: 'letter', repsAsked: 8, createdAt: DEC24, scoringVersion: 5, scores: { headline: 12, metrics: { shape: { score: 1, value: 0.9 } } }, surface: surf, strokes: doubledStrokes(ink) }];
+      const store = (list) => page.evaluate((a) => new Promise((res) => { const r = indexedDB.open('em-hand'); r.onsuccess = () => { const t = r.result.transaction(['attempts', 'specimens'], 'readwrite'); for (const k of Object.keys(a)) for (const x of a[k]) t.objectStore(k).put(x); t.oncomplete = res; }; }), list);
+      const all = () => page.evaluate(() => new Promise((res) => { const r = indexedDB.open('em-hand'), o = {}; r.onsuccess = () => { const t = r.result.transaction(['attempts', 'specimens']); for (const k of ['attempts', 'specimens']) t.objectStore(k).getAll().onsuccess = (e) => { o[k] = e.target.result; }; t.oncomplete = () => res(o); }; }));
+      await page.goto(`${base}/hand.html#/`);
+      await page.waitForFunction(() => window.__hand);
+      await store({ attempts, specimens });
+      await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('hand.settings.v1')); const p = (letter, form) => ({ letter, form, date: '2026-12-26', params: {}, median: null }); s.targetPicks = { c: p('c', 1), d: p('d', 2), n: p('n', 1) }; s.variantForms = { c: 3 }; localStorage.setItem('hand.settings.v1', JSON.stringify(s)); });
+      await page.reload();
+      await page.waitForFunction(() => /lowercase decided/.test(document.getElementById('menuChoose').textContent), null, { timeout: 15000 }).catch(() => {});
+      let now = await all();
+      for (let i = 0; i < 40 && now.specimens.filter((x) => x.unusable).length < 10; i++) { await page.waitForTimeout(100); now = await all(); }
+      const V = await page.evaluate(() => __hand.SCORING_VERSION), old = now.attempts.find((x) => x.id === 'p40-n'), count = (l) => l.reduce((n, st) => n + st.samples.length, 0);
+      check(`P40 on opening, the stored attempt is cleaned of its copies and rescored under v${V}, its first score kept`, !!old && old.scoringVersion === V && count(old.strokes) === count(ink) && old.repeats === count(attempts[0].strokes) - count(ink) && old.rescored && old.rescored[0].scores.headline === 12 && old.scores.headline > 50, JSON.stringify(old && { v: old.scoringVersion, n: count(old.strokes), h: old.scores.headline }));
+      check('P40 the ten sheets are marked in the store, their ink still there; the plain line of c is not', now.specimens.length === 12 && now.specimens.filter((x) => x.unusable).length === 10 && now.specimens.every((x) => x.strokes.length >= 6) && !now.specimens.find((x) => x.promptId === 'lower-63').unusable);
+      const home = await page.textContent('#menuChoose'), st = await page.evaluate(() => __hand.settings());
+      check('P40 the choices for c and d are taken back, n\'s stays, and home says two are to be made again', /^1 of 26 lowercase decided/.test(home) && /2 to choose again/.test(home) && Object.keys(st.targetPicks).join() === 'n' && st.targetDropped.length === 2 && st.targetDropped.every((x) => x.why && x.droppedAt), home);
+      const chooser = () => page.evaluate(() => ({ redo: document.getElementById('chooseRedo').innerText, shown: !document.getElementById('chooseRedo').hidden, mine: !!document.querySelector('#chooseRedo [data-redo]'), dropped: document.getElementById('chooseDropped').textContent, options: [...document.querySelectorAll('#chooseLetter option')].map((o) => o.textContent), title: [...document.querySelectorAll('.hd-choose-card h3')].map((h) => h.textContent), wide: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
+      await page.goto(`${base}/hand.html#/choose/c`);
+      await page.waitForFunction(() => document.querySelector('.hd-choose-card') && document.getElementById('chooseLetter').value === 'c', null, { timeout: 30000 }).catch(() => {});
+      const c0 = await chooser();
+      check('P40 the chooser says c is not settled, what was chosen, when and why it was taken back; the list marks it; the form is judged on the sheet that does hold a c, and "3 forms" said over the others is not repeated',
+        c0.shown && c0.mine && /lowercase c is not settled/.test(c0.redo) && /form 1, chosen 2026-12-26, dropped/.test(c0.redo) && /do not hold this letter/.test(c0.redo) && c0.options.includes('lowercase c — needs choosing again') && !c0.options.some((o) => /lowercase [abdefghij]\b/.test(o)) && c0.title.join() === 'lowercase c — form 1 of 1' && /Choices taken back: 2/.test(c0.dropped) && /lowercase d: form 2/.test(c0.dropped) && c0.wide <= 0, JSON.stringify(c0));
+      await page.click('.hd-choose-card input[name="pick"]', { timeout: 5000 }).catch(() => {});
+      await page.waitForFunction(() => __hand.settings().targetPicks.c && !document.querySelector('#chooseRedo [data-redo]'), null, { timeout: 8000 }).catch(() => {});
+      await page.reload();
+      await page.waitForFunction(() => document.querySelector('.hd-choose-card'), null, { timeout: 30000 }).catch(() => {});
+      const c1 = await chooser(), s1 = await page.evaluate(() => __hand.settings());
+      check('P40 chosen again, c is settled and stays so when the page is opened anew; the old choice is still on record', !!s1.targetPicks.c && !!s1.targetPicks.c.source && !c1.mine && !/not settled/.test(c1.redo) && /1 letter to choose again: d/.test(c1.redo) && /Choices taken back: 2/.test(c1.dropped), c1.redo);
+      await page.goto(`${base}/hand.html#/variants`);
+      await page.waitForFunction(() => document.querySelector('#varTable table'), null, { timeout: 8000 }).catch(() => {});
+      const v = await page.evaluate(() => ({ read: [...document.querySelectorAll('#varTable [data-letter]')].map((r) => r.dataset.letter).join(''), aside: [...document.querySelectorAll('#varAside [data-aside]')].map((r) => r.dataset.aside).join(''), text: document.getElementById('varAside').innerText }));
+      check('P40 the page of isolated letters lists them apart, set aside', v.read === 'cn' && v.aside === 'abcdefghij' && /10 sheets do not hold the letter they are filed under/.test(v.text), JSON.stringify(v));
+      // written now, on a browser that hands everything over twice
+      await page.goto(`${base}/hand.html#/drill/L1/l`);
+      await page.waitForFunction(() => __hand.surface && __hand.surface.baselines.length > 0 && !document.querySelector('[data-view="drill"]').hidden);
+      await page.waitForTimeout(150);
+      const [ox, oy] = await surfaceOrigin(page), g = await geometry(page);
+      for (const s of write('l', 4, { xh: g.xh, baselines: g.baselines, left: 24 }, { wobble: 0.01, slantSd: 2, perRow: 4 })) await penStroke(cdp, s.samples.map((q) => [ox + q[0], oy + q[1]]));
+      const drawn = await page.evaluate(() => __hand.surface.strokes.reduce((n, x) => n + x.samples.length, 0));
+      await page.click('#btnScore');
+      await page.waitForFunction(() => location.hash.startsWith('#/review/') && __hand.feedback().result, null, { timeout: 8000 }).catch(() => {});
+      const mine = (await all()).attempts.find((x) => x.id !== 'p40-n');
+      check('P40 written now, every event is still drawn, and what is stored is each sample once, with the count', !!mine && mine.repeats > 50 && count(mine.strokes) + mine.repeats === drawn && mine.strokes.every((x) => x.samples.every((q, i) => !i || q[2] !== x.samples[i - 1][2] || q[0] !== x.samples[i - 1][0] || q[1] !== x.samples[i - 1][1])), JSON.stringify(mine && { drawn, repeats: mine.repeats, kept: count(mine.strokes) }));
+      // the charts and the exports
+      await page.goto(`${base}/hand.html#/progress`);
+      await page.waitForFunction(() => document.querySelector('#progMeasures svg'), null, { timeout: 8000 }).catch(() => {});
+      const p = await page.evaluate(() => ({ m: [...document.querySelectorAll('#progMeasures svg[data-measure="shape"] [data-seam]')].map((x) => [...x.querySelectorAll('text')].map((q) => q.textContent).join('|')), s: [...document.querySelectorAll('#progCharts svg[data-metric="headline"] [data-seam]')].map((x) => x.textContent), said: document.getElementById('progMeasSummary').textContent, out: [...document.querySelectorAll('#progMeasures svg[data-measure="shape"], #progCharts svg[data-metric="headline"]')].map((svg) => { const b = svg.getBoundingClientRect(); return Math.max(...[...svg.querySelectorAll('[data-seam] text')].map((q) => { const r = q.getBoundingClientRect(); return Math.max(b.left - r.left, r.right - b.right); })); }) }));
+      check('P40 both kinds of chart mark where the measuring changed, with the reason, inside the chart, and the page says it in words', p.m.length === 1 && /v5, re-measured up to here/.test(p.m[0]) && /repeated pen samples dropped/.test(p.m[0]) && p.s.length === 1 && /repeated pen samples dropped/.test(p.s[0]) && /1 first measured under v5, re-measured as v\d+ \(repeated pen samples dropped\)/.test(p.said) && p.out.every((x) => x <= 1), JSON.stringify(p));
+      await page.goto(`${base}/hand.html#/settings`);
+      const take = async (btn) => { const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 15000 }), page.click(btn)]); return JSON.parse(fs.readFileSync(await dl.path(), 'utf8')); };
+      const plain = await take('#dataExport');
+      await page.click('#dataRaw');
+      const raw = await take('#dataExport');
+      await page.goto(`${base}/hand.html#/capture`);
+      const on = await page.isChecked('#capRaw'), rawS = await take('#capExport');
+      const n = (d, k) => d.attempts.reduce((a, x) => a + x.strokes.reduce((b, q) => b + (q[k] || q.samples).length, 0), 0);
+      check('P40 the raw pen stream is in an export only when its box is ticked; the one box holds for both exports', plain.rawStream === false && [...plain.attempts, ...plain.specimens].every((x) => x.strokes.every((q) => !('rawSamples' in q))) && raw.rawStream === true && n(raw, 'rawSamples') === count(attempts[0].strokes) + drawn && n(raw, 'samples') === n(plain, 'samples') && on && rawS.rawStream === true, JSON.stringify({ on, plain: n(plain, 'samples'), raw: n(raw, 'rawSamples'), seeded: count(attempts[0].strokes), drawn, flags: [plain.rawStream, raw.rawStream, rawS.rawStream], clean: n(raw, 'samples'), lost: raw.rawStreamLost }));
+      check('P40 no page errors', errors.length === 0, errors.join(' | '));
+    } });
+  }
+
   if (want('P39')) {
     /* CHECKING THE CUTS (Eva, Dec 30): a word large, its cuts marks ON the ink that slide along the pen's path; lifts shown
        and not asked for; a whole stroke tapped and given to a letter; each letter's shape live; one tap says it is right. */
@@ -4290,6 +4485,12 @@ async function partTwo(overrides = {}, only = null) {
 
 /* ---------------------------------------------------- negative control */
 const MUTANTS = [
+  { id: 'opening-does-not-mark-the-sheets', file: 'hand.js', breaks: ["P40"], from: "progressReady.then(() => store.settleSpecimens()).catch(() => {});", to: "progressReady.catch(() => {});" },
+  { id: 'the-chooser-does-not-say-it-is-unsettled', file: 'hand.js', breaks: ["P40"], from: "const back = ch && redo.includes(ch) ?", to: "const back = false ?" },
+  { id: 'home-does-not-say-what-to-redo', file: 'hand.js', breaks: ["P40"], from: "+ (redo ? ` · ${redo} to choose again` : '');", to: ";" },
+  { id: 'the-forms-she-said-still-count', file: 'hand.js', breaks: ["P40"], from: "filter(([ch]) => !off.has(ch)));", to: "filter(() => true));" },
+  { id: 'a-pick-without-its-source', file: 'hand.js', breaks: ["P40"], from: "toISOString().slice(0, 10), x.source) };", to: "toISOString().slice(0, 10)) };" },
+  { id: 'the-raw-box-does-nothing', file: 'hand.js', breaks: ["P40"], from: "settings.exportRaw = b.checked;", to: "" },
   { id: 'the-report-drops-the-build', file: 'hand.js', breaks: ['P36'], from: " buildReportLine(BUILD), `scribble:", to: " `scribble:" },
   { id: 'an-update-goes-unsaid', file: 'hand.js', breaks: ['P36'], from: "  if (text) showUpdate(text, 'ok',", to: "  if (!text) showUpdate(text, 'ok'," },
   { id: 'a-resumed-app-never-looks', file: 'hand.js', breaks: ['P36'], from: "if (!document.hidden) checkForNewer(); });", to: "if (document.hidden) checkForNewer(); });" },
@@ -4379,6 +4580,29 @@ const MUTANTS = [
 
 /* Mutants of hand-score.js, judged by part one's S5. */
 const SCORE_MUTANTS = [
+  { id: 'the-engine-reads-the-copies', file: 'hand-score.js', breaks: ["S42 writing with copies"], from: "const samples = once(stroke.samples), raw =", to: "const samples = stroke.samples, raw =" },
+  { id: 'dropping-copies-is-the-same-reading', file: 'hand-score.js', breaks: ["S7 every scoring version 0", "S42 the measurement chart"], from: "5: 2, 6: 3 };", to: "5: 2, 6: 2 };" },
+  { id: 'two-samples-in-one-millisecond-are-one', file: 'hand-samples.js', breaks: ["S42 only a copy is dropped"], from: "    if (k < 0 || !same(out[k], p)) out.push(p);\n", to: "" },
+  { id: 'the-stream-is-not-kept', file: 'hand-samples.js', breaks: ["S42 the stream as the phone sent it", "S42 the export leaves"], from: "...(raw ? { raw } : { rawSamples: stream }) };", to: "};" },
+  { id: 'storage-keeps-the-copies', file: 'hand-store.js', breaks: ["S42 what is stored"], from: "marked(withoutRepeats(rec)) : withoutRepeats(rec));", to: "marked(rec) : rec);" },
+  { id: 'the-raw-stream-is-always-exported', file: 'hand-samples.js', breaks: ["S42 the export leaves"], from: "return on && (raw || rawSamples) ?", to: "return (raw || rawSamples) ?" },
+  { id: 'the-rate-counts-the-copies', file: 'hand-device.js', breaks: ["S42 the pen's rate"], from: "const q = once(s.samples || []);", to: "const q = s.samples || [];" },
+  { id: 'a-seam-for-every-version', file: 'hand-progress.js', breaks: ["S42 the measurement chart"], from: "(seamAt[`${fr}-${r}`] ||=", to: "(seamAt[`${from}-${v}`] ||=" },
+  { id: 'the-break-gives-no-reason', file: 'hand-progress.js', breaks: ["S42 the measurement chart"], from: "why = CHANGED[sm.to];", to: "why = null;" },
+  { id: 'a-misfiled-sheet-is-read', file: 'hand-quarantine.js', breaks: ["S43 the sheets asked for", "S43 no one reads them", "S43 the catalogue"], from: "  return misfiled(sp) ? MISFILED_WHY : null;", to: "  return null;" },
+  { id: 'any-a-to-j-sheet-is-misfiled', file: 'hand-quarantine.js', breaks: ["S43 the sheets asked for"], from: "sp.createdAt >= MISFILED_DAY[0] && sp.createdAt < MISFILED_DAY[1]", to: "true" },
+  { id: 'letters-alone-read-the-misfiled', file: 'hand-alone.js', breaks: ["S43 no one reads them"], from: "sp.strokes.length && !unusable(sp))", to: "sp.strokes.length)" },
+  { id: 'classes-read-the-misfiled', file: 'hand-context.js', breaks: ["S43 no one reads them"], from: "sp.strokes && !unusable(sp))", to: "sp.strokes)" },
+  { id: 'forms-read-the-misfiled', file: 'hand-variants.js', breaks: ["S43 no one reads them"], from: "    if (unusable(sp)) continue;\n", to: "" },
+  { id: 'the-catalogue-reads-the-misfiled', file: 'hand-catalogue.js', breaks: ["S43 the catalogue"], from: "if (unusable(sp)) { setAside++; continue; }", to: "if (unusable(sp)) setAside++;" },
+  { id: 'a-misfiled-sheet-is-not-marked', file: 'hand-store.js', breaks: ["S43 they are kept"], from: "marked(withoutRepeats(rec)) :", to: "withoutRepeats(rec) :" },
+  { id: 'old-choices-stay', file: 'hand-quarantine.js', breaks: ["S43 the choices for a to j"], from: "  if (!gone.length) return settings;", to: "  return settings;" },
+  { id: 'a-new-choice-is-dropped-too', file: 'hand-quarantine.js', breaks: ["S43 the choices for a to j", "S43 a letter chosen again"], from: "isMisfiledLetter(e.letter) && !e.source;", to: "isMisfiledLetter(e.letter);" },
+  { id: 'a-dropped-choice-is-forgotten', file: 'hand-quarantine.js', breaks: ["S43 what was chosen is kept"], from: "targetDropped: joinDropped(settings.targetDropped, out) };", to: "targetDropped: settings.targetDropped || [] };" },
+  { id: 'the-file-keeps-a-dropped-choice', file: 'hand-choose.js', breaks: ["S43 the target-hand file"], from: "const stale = base.letters.filter(isDroppedPick),", to: "const stale = []," },
+  { id: 'a-choice-does-not-say-its-evidence', file: 'hand-choose.js', breaks: ["S43 a choice made now"], from: "date, source: source || null,", to: "date," },
+  { id: 'a-lift-goes-to-the-pair-after', file: 'hand-lifts.js', breaks: ["S44 each lift is placed"], from: "if (g.exit.kind === 'lift') {", to: "if (g.entry.kind === 'lift') {" },
+  { id: 'a-dot-is-a-lift', file: 'hand-lifts.js', breaks: ["S44 lifts a word"], from: "liftsOf = (w) => w.ink.splits[0].main.length - 1,", to: "liftsOf = (w) => w.rep.strokes.length - 1," },
   { id: 'an-up-link-always-replaces', file: 'hand-nav.js', breaks: ['S34 an up link to a parent that is an earlier entry'], from: "if (typeof stack[j] === 'string' && normHash(stack[j]) === t) return { go: j - i };", to: "if (false) return { go: j - i };" },
   { id: 'a-push-keeps-the-forward-entries', file: 'hand-nav.js', breaks: ['S34 going back then following'], from: "  else { stack.length = i + 1; stack.push(h);", to: "  else { stack.push(h);" },
   { id: 'a-hole-reads-as-home', file: 'hand-nav.js', breaks: ['S34 a hole'], from: "typeof stack[j] === 'string' && ", to: "" },
@@ -4398,7 +4622,7 @@ const SCORE_MUTANTS = [
   { id: 'flagged-cuts-shown', file: 'hand-choose.js', breaks: ['S38 a flagged cut'], from: "const clean = glyphs.filter((g) => !g.rec.flagged)", to: "const clean = glyphs.filter(() => true)" },
   { id: 'words-only-letters-not-choosable', file: 'hand-choose.js', breaks: ['S38 a letter she never wrote alone'], from: "new Map(inWords.length ? [", to: "new Map(false ? [" },
   { id: 'words-run-into-each-other', file: 'hand-read.js', breaks: ["S36 six joined words"], from: "export const WORD_GAP = 1, SURE_GAP = 1.6;", to: "export const WORD_GAP = 4, SURE_GAP = 5;" },
-  { id: 'repeated-samples-are-kept', file: 'hand-read.js', breaks: ["S36 groups of samples"], from: "  return out.length === samples.length ? samples : out;", to: "  return samples;" },
+  { id: 'repeated-samples-are-kept', file: 'hand-samples.js', breaks: ["S36 groups of samples", "S42 a sample handed over twice", "S42 writing with copies"], from: "  return out.length === samples.length ? samples : out;", to: "  return samples;" },
   { id: 'nothing-is-learned-from-her-words', file: 'hand-models.js', breaks: ["S36 joined words"], from: "    letters = learn(read, letters);\n", to: "" },
   { id: 'nothing-is-ever-flagged', file: 'hand-cut.js', breaks: ["S36 joined words"], from: "flagged: why[j].size > 0, why: [...w", to: "flagged: false, why: [...w" },
   { id: 'a-lift-is-not-trusted', file: 'hand-align.js', breaks: ["S36 partly joined"], from: "    if (I.lift[e + 1]) continue;\n    let low", to: "    if (I.lift[e + 1]) { C[e] = 8; continue; }\n    let low" },
@@ -4494,21 +4718,21 @@ const SCORE_MUTANTS = [
   { id: 'every-week-labelled-however-narrow', file: 'hand-progress.js', breaks: ['S23 week labels never crowd'], from: "const every = n <= 1 ? 1 : Math.max(1, Math.ceil(LABEL_PX / (W / (n - 1))));", to: "const every = 1;" },
   { id: 'chart-scaled-to-its-box', file: 'hand-progress.js', breaks: ['S23 the chart is drawn at the width'], from: 'width="${width}" height="${height}" role="img"', to: 'width="100%" role="img"' },
   { id: 'seam-label-always-long', file: 'hand-progress.js', breaks: ['S23 the seam'], from: "const words = room >= 290 ?", to: "const words = true ?" },
-  { id: 'seam-not-drawn', file: 'hand-progress.js', breaks: ['S19 the chart draws the seam', 'S15 a different way of measuring'], from: "  for (const sm of seams || []) {", to: "  for (const sm of []) {" },
+  { id: 'seam-not-drawn', file: 'hand-progress.js', breaks: ['S19 the chart draws the seam', 'S15 a different way of measuring'], from: "  for (const [i, sm] of drawn.entries()) {", to: "  for (const [i, sm] of [].entries()) {" },
   { id: 'pairs-read-against-themselves', file: 'hand-capture.js', breaks: ['S22 each confusable pair'], from: "    const r = distinguishability(specimenUnits(A), specimenUnits(B));", to: "    const r = distinguishability(specimenUnits(A), specimenUnits(A));" },
   { id: 'pairs-read-the-first-specimen', file: 'hand-capture.js', breaks: ['S22 the readout reads the LATEST'], from: "if (!cur || sp.createdAt > cur.createdAt) latest.set(sp.promptId, sp);", to: "if (!cur) latest.set(sp.promptId, sp);" },
   { id: 'signature-prompt-cut-as-letters', file: 'hand-capture.js', breaks: ['S22 her ampersand'], from: "kind: p.text.length > 1 && !p.scoring ? 'word' : 'letter', text: p.text, reps: p.reps, ...(p.scoring ? { scoring: p.scoring } : {}) };", to: "kind: p.text.length > 1 ? 'word' : 'letter', text: p.text, reps: p.reps };" },
   { id: 'svg-path-thinned', file: 'hand-capture.js', breaks: ['S8 every derived SVG path'], from: 'for (let i = 0; i < samples.length; i++) {\n    const [x, y] = toLocal(samples[i]);', to: 'for (let i = 0; i < samples.length; i += 2) {\n    const [x, y] = toLocal(samples[i]);' },
   { id: 'strokes-ordered-by-position', file: 'hand-capture.js', breaks: ['S8 a t'], from: 'const orders = u.strokes.map((s) => s.index).sort((a, b) => a - b);', to: 'const orders = [...u.strokes].sort((a, b) => a.bb.x0 - b.bb.x0).map((s) => s.index);' },
-  { id: 'pressure-and-tilt-dropped', file: 'hand-capture.js', breaks: ['S8 every raw sample'], from: '    samples: keep ? s.samples : s.samples.map((q) => q.filter((_, k) => k !== PRESSURE)),', to: '    samples: s.samples.map((q) => q.slice(0, 3)),' },
+  { id: 'pressure-and-tilt-dropped', file: 'hand-capture.js', breaks: ['S8 every raw sample'], from: '    samples: columns(s.samples),', to: '    samples: s.samples.map((q) => q.slice(0, 3)),' },
   { id: 'the-constant-pressure-column-is-exported', file: 'hand-capture.js', breaks: ['S8 a pen with no pressure sensing', 'S8 a session stored before'], from: '  const keep = pressure === true;', to: '  const keep = true;' },
   { id: 'the-lift-counts-as-pressure', file: 'hand-device.js', breaks: ['S24 a constant pressure is not supported'], from: "      if (!Number.isFinite(p) || p === 0) continue;", to: "      if (!Number.isFinite(p)) continue;" },
   { id: 'pressure-assumed-supported', file: 'hand-device.js', breaks: ['S24 a constant pressure is not supported', 'S24 "varies" is within a stroke'], from: "    if (seen.size > 1) varies = true;", to: "    varies = true;" },
   { id: 'pressure-varies-across-the-session', file: 'hand-device.js', breaks: ['S24 "varies" is within a stroke'], from: "    if (seen.size > 1) varies = true;", to: "    if (all.size > 1) varies = true;" },
   { id: 'the-rate-is-assumed', file: 'hand-device.js', breaks: ['S24 the sample rate is measured'], from: "    per.push((1000 * (q.length - 1)) / dt);", to: "    per.push(240);" },
-  { id: 'scoring-reads-pressure', breaks: ['S24 the scoring engine never reads pressure'], from: "  const raw = stroke.samples.map((s) => [s[0], s[1]]);", to: "  const raw = stroke.samples.map((s) => [s[0], s[1] + 0.2 * ((s[3] ?? 0.5) - 0.5)]);" },
+  { id: 'scoring-reads-pressure', breaks: ['S24 the scoring engine never reads pressure'], from: "raw = samples.map((s) => [s[0], s[1]]);", to: "raw = samples.map((s) => [s[0], s[1] + 0.2 * ((s[3] ?? 0.5) - 0.5)]);" },
   { id: 'import-restamps-attempts', file: 'hand-store.js', breaks: ['S17 an unstamped attempt'], from: "await putAttempt(a); have.add(a.id); added++;", to: "await putAttempt({ ...a, scoringVersion: current }); have.add(a.id); added++;" },
-  { id: 'export-omits-specimens', file: 'hand-store.js', breaks: ['S17 the export is one v2 file'], from: "const specimens = await listSpecimens();\n  return {", to: "const specimens = [];\n  return {" },
+  { id: 'export-omits-specimens', file: 'hand-store.js', breaks: ['S17 the export is one v2 file'], from: "const specimens = await listSpecimens();\n  const out", to: "const specimens = [];\n  const out" },
   { id: 'import-drops-specimens', file: 'hand-store.js', breaks: ['S17 imported into an empty browser'], from: "await putSpecimen(sp); haveSp.add(sp.id); specimensAdded++;", to: "haveSp.add(sp.id); specimensAdded++;" },
   { id: 'import-overwrites-existing', file: 'hand-store.js', breaks: ['S17 re-importing'], from: "if (have.has(a.id)) { skipped++; continue; }", to: "" },
   { id: 'export-names-no-zone', file: 'hand-store.js', breaks: ['S17 the export names the writer'], from: "    timeZone: (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch { return null; } })(),\n", to: "" },
@@ -4516,11 +4740,11 @@ const SCORE_MUTANTS = [
   { id: 'spacing-back-in-the-headline', breaks: ['S28 the headline is the other five', 'S7 every pinned drill scores exactly as pinned'], from: "    if (!calibrated(k)) continue;   // measured and scored, but not in the headline (v5)\n", to: "" },
   { id: 'spacing-bar-lowered', breaks: ['S28 the threshold is the ruled one', 'S28 the headline is the other five'], from: "export const CALIBRATION_MIN = { attempts: 60, days: 3 };", to: "export const CALIBRATION_MIN = { attempts: 15, days: 1 };" },
   { id: 'spacing-evidence-inflated', breaks: ['S28 the evidence behind spacing', 'S28 the headline is the other five'], from: "  spacing: { attempts: 15, days: 1 },   // v4's 0.025", to: "  spacing: { attempts: 60, days: 3 },   // v4's 0.025" },
-  { id: 'spacing-dropped-without-a-version-bump', breaks: ['S7 every pinned drill scores exactly as pinned', 'S28 scoring v5'], from: "export const SCORING_VERSION = 5;", to: "export const SCORING_VERSION = 4;" },
+  { id: 'spacing-dropped-without-a-version-bump', breaks: ['S7 every pinned drill scores exactly as pinned', 'S28 scoring v5'], from: "export const SCORING_VERSION = 6;", to: "export const SCORING_VERSION = 4;" },
   { id: 'the-uncalibrated-score-chart-draws-zeros', file: 'hand-progress.js', breaks: ['S28 the spacing score chart'], from: "  const na = uncalibratedLabel(metric);", to: "  const na = null;" },
   { id: 'the-uncalibrated-measure-keeps-its-target', file: 'hand-progress.js', breaks: ['S28 the spacing measurement'], from: "  const na = uncalibratedLabel(key);", to: "  const na = null;" },
   { id: 'targets-moved-off-the-ruling', breaks: ['S7 scoring v4'], from: "  baseline: 0.061,   // RMS", to: "  baseline: 0.0606,  // RMS" },
-  { id: 'a-target-bump-starts-a-new-reading', breaks: ['S7 every scoring version 0'], from: "export const READING_OF = { 0: 0, 1: 1, 2: 2, 3: 2, 4: 2, 5: 2 };", to: "export const READING_OF = { 0: 0, 1: 1, 2: 2, 3: 2, 4: 2, 5: 5 };" },
+  { id: 'a-target-bump-starts-a-new-reading', breaks: ['S7 every scoring version 0'], from: "4: 2, 5: 2, 6: 3 };", to: "4: 2, 5: 5, 6: 3 };" },
   { id: 'median-proposed-not-the-best-decile', file: 'hand-catalogue.js', breaks: ['S27 recalibration: the proposed'], from: "proposed: vals.length >= CALIB_MIN && quantile(vals, 0.1) > 0 ? quantile(vals, 0.1) : null,", to: "proposed: vals.length >= CALIB_MIN && md > 0 ? md : null," },
   { id: 'newer-export-read-anyway', file: 'hand-store.js', breaks: ['S17 a newer export'], from: "  if (!(doc.version <= EXPORT_VERSION)) throw new Error(`export version ${doc.version} is newer than this page reads (${EXPORT_VERSION})`);\n", to: "" },
   { id: 'streak-broken-by-an-unfinished-today', file: 'hand-progress.js', breaks: ['S16 today unfinished'], from: "let k = met(today) ? today : dayShift(today, -1);", to: "let k = today;" },
