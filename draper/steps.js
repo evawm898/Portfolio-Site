@@ -62,7 +62,9 @@ export const OPS = {
 };
 /* What a new pattern with a different outline would do is the operation's business; what is missing from the step is ours. */
 export function run(pat, step) {
-  const o = OPS[step.op] || fail(`There is no operation "${step.op}".`); check(step, o); const { op, ...a } = step; return o.run(pat, a);
+  const o = OPS[step.op] || fail(`There is no operation "${step.op}".`); check(step, o); const { op, ...a } = step, r = o.run(pat, a);
+  if (op !== 'replace' && r.pattern !== pat) for (const t of O.keepApart(pat, r.pattern)) r.report.notes.push(t);   // a piece that grew onto its neighbour is moved clear, and the step says so
+  return r;
 }
 function check(step, o) {
   for (const k of Object.keys(step)) if (k !== 'op' && !o.args[k]) fail(`"${step.op}" does not take "${k}". It takes ${Object.keys(o.args).join(', ')}.`);
