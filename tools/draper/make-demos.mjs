@@ -114,7 +114,7 @@ docs/draper-ops.md has a list of steps that drafts this from the block. Paste it
 const files = { [path.join(DIR, 'measurements.json')]: `${JSON.stringify(measurements, null, 2)}\n`, [path.join(DIR, 'demo-cards.json')]: bundle(Object.values(cards)) };
 for (const [name, pr] of Object.entries(demos)) { const text = P.write(pr); P.read(text); files[path.join(DIR, `${name}.json`)] = text; }
 files[path.join(HERE, '../../draper/examples/demos.js')] = `/* Written by tools/draper/make-demos.mjs. Do not edit. Two invented projects, with PLACEHOLDER measurements. */\nexport default [\n${Object.values(demos).map((d) => JSON.stringify(d)).join(',\n')},\n];\n`;
-/* the two demos' step files as a module, for a page that opens a demo as the drafted design (the prototype at /draper-next) */
+/* the two demos' step files as a module, for the home screen, which opens a demo as the drafted design (draper.js) */
 files[path.join(HERE, '../../draper/examples/demo-steps.js')] = `/* Written by tools/draper/make-demos.mjs from tools/draper/demos/demo-*-steps.txt. Do not edit. The steps that draft each demo from its block. */\nexport default ${JSON.stringify(Object.fromEntries(['a', 'b'].map((k) => [k, fs.readFileSync(path.join(DIR, `demo-${k}-steps.txt`), 'utf8')])), null, 1)};\n`;
 if (process.argv.includes('--check')) { const bad = Object.entries(files).filter(([f, t]) => !fs.existsSync(f) || fs.readFileSync(f, 'utf8') !== t).map(([f]) => path.basename(f)); console.log(bad.length ? `differs from the draft: ${bad.join(', ')}` : 'the demos are current'); process.exit(bad.length ? 1 : 0); }
 fs.mkdirSync(DIR, { recursive: true }); for (const [f, t] of Object.entries(files)) fs.writeFileSync(f, t); console.log(`wrote ${Object.keys(files).length} files`);

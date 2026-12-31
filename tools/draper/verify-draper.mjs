@@ -256,7 +256,6 @@ async function partOne() {
 
   /* ---- V: privacy. Nothing entered on the page leaves the device, and nothing of the user's is in the repository */
   for (const [i, [good, text]] of wayOut(path.dirname(SRC)).entries()) ok(good, `V${i + 1} ${text}`);
-  if (fs.existsSync(path.join(path.dirname(SRC), 'draper-next.js'))) for (const [i, [good, text]] of wayOut(path.dirname(SRC), 'draper-next').entries()) ok(good, `VN${i + 1} the prototype at /draper-next: ${text}`);
   if (!process.env.DRAPER_SRC) for (const [good, text] of committed(REPO)) ok(good, `V9 ${text}`);
 }
 

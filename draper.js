@@ -239,7 +239,7 @@ function preview() {
 export const STEPS = [['fabric', 'Fabric', ['fabric']], ['block', 'Block', ['blocks', 'new', 'trace', 'fit', 'toile']], ['design', 'Design', ['design', 'change', 'body', 'claude']], ['check', 'Check', ['check', 'review']], ['drape', 'Drape', ['drape']], ['cut', 'Cut', ['print', 'layout', 'sew', 'order', 'project', 'file']]];
 const SECTION = { fabric: 'fabric', blocks: 'draft', new: 'from pictures', trace: 'trace', fit: 'fitting', toile: 'toile', design: 'selected', change: 'operations', body: 'on the body', claude: 'from a chat', check: 'seams', review: 'review', drape: 'drape', print: 'pdf', layout: 'layout', sew: 'sew', order: 'sewing order', project: 'project', file: 'file' };
 const stepFor = (tab) => STEPS.find((s) => s[2].includes(tab))[0];
-function goTab(id) { S.tab = id; S.active = null; $('body').scrollTop = 0; panel(); }
+function goTab(id) { if (S.tab !== id) status('');   /* what the last tap did belongs to where it was done */ S.tab = id; S.active = null; $('body').scrollTop = 0; panel(); }
 /* A step opens on the section that was open there last. A tap on the step that is open changes nothing. */
 function goStep(id) { const secs = STEPS.find((s) => s[0] === id)[2]; if (stepFor(S.tab) === id) return; goTab(secs.includes(S.mem[id]) ? S.mem[id] : secs[0]); }
 /* What the rail, the strip and the panel all read: the seam walk and the review of what is on the table. */
@@ -309,7 +309,8 @@ const isExample = (pr) => P.untouched(pr) && pr.block.name === BODICE.name;
 function showApp() { $('home').hidden = true; $('app').inert = false; }
 async function home() {
   if (writing) await writing; await relist().catch(() => {}); const card = (id, title, line, on) => h('li', {}, h('button', { type: 'button', class: 'dn-card', id, onclick: on }, h('strong', {}, title), h('span', {}, line))), mine = S.list.filter((p) => !isExample(p)), out = [];
-  const back = (fn) => async () => { await fn(); showApp(); view.resize(); view.fit(); };
+  /* a project opened from here opens on Design, unless the card asked for a section or the page has a question (a file that is already here) */
+  const back = (fn, tab = 'design') => async () => { await fn(); if (!S.incoming) goTab(tab); showApp(); view.resize(); view.fit(); };
   out.push(h('h2', {}, 'Your projects'));
   if (mine.length) out.push(h('ul', { class: 'dn-cards', id: 'homeMine' }, mine.map((pr, i) => card(`home-p-${i}`, pr.name || 'Untitled', `${describe(pr)}${pr.id === S.pr.id ? '. Open now.' : ''}`, back(() => (pr.id === S.pr.id ? null : page.openStored(pr.id))))))); else out.push(h('p', { class: 'dn-tip', id: 'homeNone' }, 'No project of yours is kept in this browser yet. Open a demo, or start from the bodice block.'));
   out.push(h('h2', {}, 'Demos'), h('ul', { class: 'dn-cards' },
@@ -317,8 +318,8 @@ async function home() {
     card('home-demo-b', 'Demo B: boat-neck top', 'A knit top with flutter sleeves: 3 pieces. Invented, on PLACEHOLDER measurements.', back(() => page.take(demoProject(1))))));
   out.push(h('h2', {}, 'Start something new'), h('ul', { class: 'dn-cards' },
     card('home-bodice', 'Basic bodice', 'Front and back with waist darts: 2 pieces, nothing changed yet.', back(() => (isExample(S.pr) ? null : loadExample()))),
-    card('home-draft', 'A block from your measurements', 'Draft a block from measurements you type in.', back(() => goTab('blocks'))),
-    card('home-new', 'From reference pictures', 'Describe a garment from pictures and start its pattern.', back(() => goTab('new')))));
+    card('home-draft', 'A block from your measurements', 'Draft a block from measurements you type in.', back(() => null, 'blocks')),
+    card('home-new', 'From reference pictures', 'Describe a garment from pictures and start its pattern.', back(() => null, 'new'))));
   out.push(h('h2', {}, 'Open a file'), h('p', { class: 'dn-tip' }, 'A draper project or pattern, a fabric card, or a Seamly2D pattern with its measurements.'), h('div', { class: 'dp-row' }, h('label', { class: 'dp-file' }, 'open files', h('input', { type: 'file', multiple: true, id: 'homeOpen', onchange: async (e) => { const fs = [...e.target.files]; e.target.value = ''; await page.openFiles(fs); showApp(); view.resize(); } }))));
   $('homeBody').replaceChildren(...out); $('home').hidden = false; $('app').inert = true; $('home').scrollTop = 0;
 }
