@@ -13,7 +13,7 @@ On resume: trust the remote (branches, PRs, checks) over this file.
 | 3 UX prototype | pushed once; waits for #712, then merge main and push once more | `claude/bloom-ux-lab-1798713171` | #713 | `2c5869d` |
 | report | not started | `claude/ledger-dec-31` | – | – |
 
-**NEXT ACTION:** read #712's checks; merge when green (tree-hash check first). Then merge main into items 2 and 3, rebuild offline-manifest.json, push each (item 2: first push; #713: its second and last).
+**NEXT ACTION:** (a) read #712's checks (head `784070b`; panel and the two long gates ran 1.5 to 3.5 h on Dec 22, so expect about 14:10 UTC). All green: compare the merge ref's tree, mark ready, squash-merge. (b) #713: merge main, rebuild offline-manifest.json, second and last push, merge when green. (c) item 2, branch `claude/bloom-seeds-1798713375` (local commit `742a2ca`, backed up on `claude/ledger-dec-31` as docs/bloom-seeds.patch until pushed): merge main, rebuild the manifest, push, draft PR, merge when green. (d) report.
 
 ## Log
 - 09:57 UTC reconciled; `eva-maskalenko.com` is blocked by this session's network (which host serves the domain is unknown from here).
@@ -23,3 +23,4 @@ On resume: trust the remote (branches, PRs, checks) over this file.
 - 10:36 #712 conflicted with main (#710, #711 touched offline-manifest.json); merged main, second and last push `784070b`. bloom-library, palette, structure, parity, offline green.
 - 10:55 item 3 PR opened.
 - 11:05 item 2 finished locally: lily 1,866,134 tris (93.3% of the cap), bell 316,828, lotus 219,224; all export with 0 open edges and are 1 piece; the 'Add the starter designs' button and its check pass. Saving them into the live library needs Eva's passphrase.
+- 11:33 #712: every short gate green; bloom-panel, bloom-connectedness and bloom-export-watertight still running, nothing red. #713: green so far, site-mobile running.
