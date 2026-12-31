@@ -1,419 +1,105 @@
-// scene/studio-draw.js — every mark scene 4 makes.
+// scene/studio-draw.js — the front plane of scene 4: the furniture and the two
+// cats, in one painter's order, drawn every frame.
 //
-// THE ROOM IS DRAWN, NOT FILLED. Every mark in it goes through scene 3's brush
-// (`brush` in beach-brush.js — one implementation, imported, never forked): a
-// tapered stroke whose width swells along its length and whose ends lift, laid
-// in two or three overlapping passes when it is long. Three kinds of mark, and
-// nothing else:
-//   a LINE      a brush stroke along a projected edge: window frames, sash bars,
-//               the crown molding, the chair rail, the baseboard, the corners
-//   a MASS      a solid fill whose every edge is also stroked in its own colour,
-//               so the boundary is a brush edge and not a polygon's: the floor,
-//               a wall's wash, each face of the furniture
-//   a CUT       a stroke in the bare paper colour across a mass: the light on
-//               the floorboards, the lit top edge of a piece of furniture
-// Light areas are the paper left bare — the ceiling, the sky through the glass,
-// the sill's top — never painted on.
+// THE PLANES, back to front: the street (studio-backdrop.js, once per resize),
+// the rain and the wet glass (studio-rain.js, every frame), the room with its
+// windows open (studio-backdrop.js, once per resize), and this one. A cat on
+// the sill sits BEHIND the table and a cat on the table IN FRONT of it, which
+// is why the furniture is here and not in the room.
 //
-// TWO PLANES. The ROOM never moves, so it is drawn once per resize onto the
-// back canvas. The front canvas is cleared every frame and carries the
-// furniture and the cats in one painter's order, because a cat on the sill
-// sits BEHIND the table and a cat on the table sits IN FRONT of it. The
-// furniture's brush marks are COMPUTED once per view (per resize) and replayed
-// every frame as plain filled polygons, so a frame pays for fills and not for
-// strokes. Every stroke is drawn off its own seeded stream, named by what it
-// is, so a resize redraws the same marks and a frame never crawls.
-//
-// THE PALETTE IS ONE NAMED TABLE (`PALETTE`), and every mark names its colour
-// by KEY. The furniture's replay resolves the key at draw time. Warm and tight:
-// cream paper, honey oak, a high-key green beyond the glass, dark warm brown
-// furniture. THE CATS ARE THE ONLY TRUE BLACKS: nothing else reaches that
-// value, and the cats are never lightened to make up for it.
+// The furniture's brush marks are COMPUTED once per view and replayed every
+// frame as plain filled polygons, each naming its colour by PALETTE key, so a
+// frame pays for fills and not for strokes.
 
-import { ROOM, FURNITURE, NODES, bayOffset, onSurface, pointInPoly } from './studio-room.js';
+import { FURNITURE, NODES, CAMERA, onSurface, pointInPoly } from './studio-room.js';
 import { solveRig } from './studio-rig.js';
 import { toeWorld } from './studio-cat.js';
-import { CAMERA } from './studio-room.js';
-import { brush, rng } from './beach-brush.js';
+import { PALETTE, stroke, line, mass, curvedMass, proj, hull, recorder, replay } from './studio-paint.js';
 
-export const PALETTE = {
-  paper: '#f4ecdb',       // bare paper: the ceiling, the sky, the sill's top, every cut
-  wall: '#ece1c9',        // the side walls' wash — only enough to read as a surface
-  wallFar: '#f0e6d1',     // the back wall and the bay's facets, nearer the paper still
-  oak: '#c8935a',         // the floorboards: honey oak, the largest warm mass
-  oakLine: '#a8743f',     // the board joints
-  trim: '#86705a',        // drawn line: frames, sash bars, crown, rail, baseboard
-  trimSoft: '#b7a68f',    // the quieter lines: corners, the crown's second line
-  distance: '#ddd8c3',    // the buildings across the street, suggested
-  greenPale: '#cfdfb6',   // beyond the glass: high-key, soft-edged
-  green: '#aecb90',
-  greenDeep: '#93b778',
-  woodTop: '#604835', wood: '#4c392b', woodSide: '#413125',
-  woodDarkTop: '#553f30', woodDark: '#433226', woodDarkSide: '#3a2b21',
-  uphTop: '#6d5242', uph: '#584335', uphSide: '#4c392d',
-  uphDarkTop: '#5c4637', uphDark: '#4b392c', uphDarkSide: '#413126',
-  shadow: '74, 50, 30',   // a cat's shadow, as an rgb triple its alpha is set on
-  cat: '#000000',    // one pure black ink: never lightened for contrast
-  eye: '#ffffff',    // the face's marks: what carries a cat on dark furniture
-};
-
-/** A furniture part's three faces, by tone: [top, front, side]. */
-const TONE = {
-  wood: ['woodTop', 'wood', 'woodSide'],
-  woodDark: ['woodDarkTop', 'woodDark', 'woodDarkSide'],
-  uph: ['uphTop', 'uph', 'uphSide'],
-  uphDark: ['uphDarkTop', 'uphDark', 'uphDarkSide'],
-};
-
-const colourOf = (key) => PALETTE[key] || key;
-
-// A mark's own stream, named by what it is (FNV-1a over the name).
-function streamFor(name) {
-  let h = 2166136261;
-  for (let i = 0; i < name.length; i++) { h ^= name.charCodeAt(i); h = Math.imul(h, 16777619); }
-  return rng(h >>> 0);
-}
-
-// --------------------------------------------------------------- the marks --
-// The projected polyline, resampled evenly on screen: the brush's wobble and
-// taper run over the INDEX, so the points have to be evenly spaced for a
-// stroke to swell the same way at any length. Capped so a wall line running
-// off the screen behind the viewer costs no more than one across it.
-const MAX_STROKE_PTS = 480;
-function resample(pts, step) {
-  let L = 0;
-  for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y);
-  const n = Math.max(6, Math.min(MAX_STROKE_PTS, Math.ceil(L / step) + 1));
-  const xs = new Float64Array(n), ys = new Float64Array(n);
-  let seg = 1, acc = 0, segL = pts.length > 1 ? Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) : 0;
-  for (let k = 0; k < n; k++) {
-    const want = L * k / (n - 1);
-    while (seg < pts.length - 1 && acc + segL < want) {
-      acc += segL; seg++;
-      segL = Math.hypot(pts[seg].x - pts[seg - 1].x, pts[seg].y - pts[seg - 1].y);
-    }
-    const t = segL > 1e-9 ? Math.min(1, Math.max(0, (want - acc) / segL)) : 0;
-    const a = pts[seg - 1] || pts[0], b = pts[seg] || pts[0];
-    xs[k] = a.x + (b.x - a.x) * t; ys[k] = a.y + (b.y - a.y) * t;
-  }
-  return { xs, ys, n, L };
-}
-
-/** A LINE: a brush stroke along a world polyline, `width` in px. */
-function strokeLine(ctx, view, pts3, width, colour, name, { passes = true, vary = 0.42, gate = null } = {}) {
-  const pts = pts3.map(q => view.p(q[0], q[1], q[2]));
-  const { xs, ys, n, L } = resample(pts, 3);
-  if (L < 2) return;
-  let g = null;
-  if (gate) { g = new Float64Array(n); for (let i = 0; i < n; i++) g[i] = gate(i / (n - 1)); }
-  brush(ctx, xs, ys, width, streamFor(name), { n, colour, passes, vary, gate: g });
-}
-
-/** A MASS: a solid fill whose every edge is a brush edge in the same colour. */
-function mass(ctx, pts2, colour, name, edge) {
-  ctx.beginPath();
-  pts2.forEach((p, i) => (i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y)));
-  ctx.closePath();
-  ctx.fillStyle = colour;
-  ctx.fill();
-  if (!(edge > 0)) return;
-  for (let i = 0; i < pts2.length; i++) {
-    const a = pts2[i], b = pts2[(i + 1) % pts2.length];
-    const { xs, ys, n, L } = resample([a, b], 3);
-    if (L < 4) continue;
-    brush(ctx, xs, ys, edge, streamFor(`${name}:${i}`), { n, colour, passes: false, vary: 0.6 });
-  }
-}
-const proj = (view, pts3) => pts3.map(q => view.p(q[0], q[1], q[2]));
-
-// --------------------------------------------------------------- the room --
-export function drawRoom(ctx, view) {
-  const { halfW: X, backZ: B, ceilY: CY, bay } = ROOM;
-  ctx.fillStyle = PALETTE.paper;
-  ctx.fillRect(0, 0, view.w, view.h);
-  const Z0 = -40;   // the room runs out behind the viewer
-  const at = (z) => view.scaleAt(z);   // px per cm at a depth
-  const wB = at(B);
-
-  // THE WALLS: a wash, barely off the paper. The ceiling is the paper itself.
-  mass(ctx, proj(view, [[-X, 0, Z0], [-X, 0, B], [-X, CY, B], [-X, CY, Z0]]), PALETTE.wall, 'wallL', 3);
-  mass(ctx, proj(view, [[X, 0, Z0], [X, 0, B], [X, CY, B], [X, CY, Z0]]), PALETTE.wall, 'wallR', 3);
-  mass(ctx, proj(view, [[-X, 0, B], [bay[0][0], 0, B], [bay[0][0], CY, B], [-X, CY, B]]), PALETTE.wallFar, 'backL', 2);
-  mass(ctx, proj(view, [[bay[3][0], 0, B], [X, 0, B], [X, CY, B], [bay[3][0], CY, B]]), PALETTE.wallFar, 'backR', 2);
-  for (let i = 0; i < 3; i++) {
-    const a = bay[i], b = bay[i + 1];
-    mass(ctx, proj(view, [[a[0], 0, a[1]], [b[0], 0, b[1]], [b[0], CY, b[1]], [a[0], CY, a[1]]]), i === 1 ? PALETTE.wallFar : PALETTE.wall, `bay${i}`, 2);
-  }
-
-  // THE FLOOR: the largest warm mass, its joints brushed in and the window's
-  // light cut out of it as bare paper.
-  const floorPts = [[-X, Z0], [X, Z0], [X, B], ...bay.slice().reverse(), [-X, B]];
-  mass(ctx, proj(view, floorPts.map(([x, z]) => [x, 0, z])), PALETTE.oak, 'floor', 3);
-  drawFloorboards(ctx, view);
-
-  // THE GLASS: what is beyond it, then the frames over it as drawn line
-  const glass = [];
-  for (let i = 0; i < 3; i++) {
-    const a = bay[i], b = bay[i + 1];
-    const inset = 7;
-    const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    const ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L;
-    glass.push({ p0: [a[0] + ux * inset, a[1] + uz * inset], p1: [b[0] - ux * inset, b[1] - uz * inset], y0: ROOM.sillY + 3, y1: ROOM.windowTop });
-  }
-  drawBeyond(ctx, view, glass);
-  glass.forEach(({ p0, p1, y0, y1 }, i) => {
-    const w = Math.max(1.4, at(p0[1]) * 2.6);
-    const P = (x, y, z) => [x, y, z];
-    const corners = [P(p0[0], y0, p0[1]), P(p1[0], y0, p1[1]), P(p1[0], y1, p1[1]), P(p0[0], y1, p0[1])];
-    // the frame, one stroke a side (a brush lifts at a corner, as a hand does)
-    for (let k = 0; k < 4; k++) strokeLine(ctx, view, [corners[k], corners[(k + 1) % 4]], w * 1.25, PALETTE.trim, `frame${i}:${k}`, { passes: false });
-    // the transom and the sash bars
-    const yT = y0 + (y1 - y0) * 0.68;
-    strokeLine(ctx, view, [P(p0[0], yT, p0[1]), P(p1[0], yT, p1[1])], w * 0.9, PALETTE.trim, `transom${i}`, { passes: false });
-    const bars = i === 1 ? 3 : 1;
-    for (let k = 1; k <= bars; k++) {
-      const f = k / (bars + 1);
-      const q = [p0[0] + (p1[0] - p0[0]) * f, p0[1] + (p1[1] - p0[1]) * f];
-      strokeLine(ctx, view, [P(q[0], y0, q[1]), P(q[0], y1, q[1])], w * 0.9, PALETTE.trim, `bar${i}:${k}`, { passes: false });
-    }
-  });
-
-  // THE WAINSCOT, AS LINE: the chair rail (a rail and its lower edge) and the
-  // baseboard's top, along every wall and facet
-  const run = (y) => [
-    [[-X, y, Z0], [-X, y, B], [bay[0][0], y, B]],
-    bay.map(([x, z]) => [x, y, z]),
-    [[X, y, Z0], [X, y, B], [bay[3][0], y, B]],
-  ];
-  run(ROOM.wainscotY).forEach((pts, k) => strokeLine(ctx, view, pts, Math.max(1.4, wB * 2.4), PALETTE.trim, `rail${k}`));
-  run(ROOM.wainscotY - 4).forEach((pts, k) => strokeLine(ctx, view, pts, Math.max(0.9, wB * 1.1), PALETTE.trimSoft, `railLow${k}`));
-  run(9).forEach((pts, k) => strokeLine(ctx, view, pts, Math.max(1.2, wB * 1.8), PALETTE.trim, `base${k}`));
-
-  // THE SILL: its top is bare paper; the nosing, the apron's foot and its
-  // ends are drawn. Its front edge is the glass line offset into the room by
-  // the sill's depth; on the two side facets that edge is CUT where it meets
-  // the back wall's plane (not clamped onto it, which slid its ends sideways
-  // and left the ledge stopping short of the wall)
-  const inner = bayOffset(ROOM.sillDepth);
-  const meetWall = (p, q) => { const t = (B - p[1]) / (q[1] - p[1]); return [p[0] + (q[0] - p[0]) * t, B]; };
-  const front = [meetWall(inner[0], inner[1]), inner[1], inner[2], meetWall(inner[3], inner[2])];
-  const sy = ROOM.sillY, ay = ROOM.sillY - ROOM.sillApron;
-  // the sill top and its apron are the paper, painted over the wall's wash
-  mass(ctx, proj(view, [...bay.map(([x, z]) => [x, sy, z]), ...front.slice().reverse().map(([x, z]) => [x, sy, z])]), PALETTE.paper, 'sillTop', 0);
-  for (let i = 0; i < 3; i++) {
-    const a = front[i], b = front[i + 1];
-    mass(ctx, proj(view, [[a[0], sy, a[1]], [b[0], sy, b[1]], [b[0], ay, b[1]], [a[0], ay, a[1]]]), PALETTE.paper, `apron${i}`, 0);
-  }
-  strokeLine(ctx, view, front.map(([x, z]) => [x, sy, z]), Math.max(1.4, wB * 2.2), PALETTE.trim, 'nosing');
-  strokeLine(ctx, view, front.map(([x, z]) => [x, ay, z]), Math.max(1, wB * 1.4), PALETTE.trim, 'apronFoot');
-  strokeLine(ctx, view, bay.map(([x, z]) => [x, sy + 0.5, z]), Math.max(0.8, wB * 0.9), PALETTE.trimSoft, 'sillBack');
-  for (const k of [0, 3]) strokeLine(ctx, view, [[front[k][0], sy, front[k][1]], [front[k][0], ay, front[k][1]]], Math.max(1, wB * 1.2), PALETTE.trim, `apronEnd${k}`, { passes: false });
-
-  // THE CROWN MOLDING, AS LINE: its foot and a quieter line above it
-  const crown = [[[-X, Z0], [-X, B], [bay[0][0], B]], bay, [[X, Z0], [X, B], [bay[3][0], B]]];
-  crown.forEach((pts, k) => {
-    strokeLine(ctx, view, pts.map(([x, z]) => [x, ROOM.crownY, z]), Math.max(1.4, wB * 2.2), PALETTE.trim, `crown${k}`);
-    strokeLine(ctx, view, pts.map(([x, z]) => [x, ROOM.crownY + 7, z]), Math.max(0.9, wB * 1.1), PALETTE.trimSoft, `crownUp${k}`);
-    strokeLine(ctx, view, pts.map(([x, z]) => [x, CY, z]), Math.max(0.9, wB * 1.2), PALETTE.trimSoft, `ceil${k}`);
-  });
-
-  // THE CORNERS: the bay's, and where the side walls meet the back
-  for (const [x, z] of bay) strokeLine(ctx, view, [[x, 0, z], [x, CY, z]], Math.max(0.8, wB), PALETTE.trimSoft, `corner${x}`);
-  strokeLine(ctx, view, [[-X, 0, B], [-X, CY, B]], Math.max(0.8, wB), PALETTE.trimSoft, 'cornerL');
-  strokeLine(ctx, view, [[X, 0, B], [X, CY, B]], Math.max(0.8, wB), PALETTE.trimSoft, 'cornerR');
-}
-
-// BEYOND THE GLASS: a street's far side, suggested — a high-key green of trees
-// and hedges in front of a few pale blocks with no detail in them, the sky the
-// paper. Everything is laid on one plane far behind the bay and projected, so
-// the three facets look onto one street and it moves with the viewport's crop
-// as the room does. Soft edges are radial and vertical gradients, which any
-// canvas draws (a blur filter is not one of those).
-const BEYOND_Z = 1100;
-function drawBeyond(ctx, view, glass) {
-  ctx.save();
-  ctx.beginPath();
-  for (const { p0, p1, y0, y1 } of glass) {
-    [[p0[0], y0, p0[1]], [p1[0], y0, p1[1]], [p1[0], y1, p1[1]], [p0[0], y1, p0[1]]].forEach((q, k) => {
-      const p = view.p(q[0], q[1], q[2]);
-      if (k) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y);
-    });
-    ctx.closePath();
-  }
-  ctx.clip();
-  const r = streamFor('beyond');
-  const s = view.scaleAt(BEYOND_Z);
-  const at = (x, y) => view.p(x, y, BEYOND_Z);
-  const hex = (h) => [parseInt(h.slice(1, 3), 16), parseInt(h.slice(3, 5), 16), parseInt(h.slice(5, 7), 16)].join(',');
-  // the blocks across the street: pale, flat-topped, fading out at the top
-  for (let k = 0; k < 7; k++) {
-    const cx = -900 + k * 290 + (r() - 0.5) * 120, hw = 90 + r() * 70, top = 230 + r() * 110;
-    const a = at(cx - hw, top), b = at(cx + hw, 0);
-    const g = ctx.createLinearGradient(0, a.y, 0, a.y + 60 * s);
-    g.addColorStop(0, `rgba(${hex(PALETTE.distance)},0)`);
-    g.addColorStop(1, `rgba(${hex(PALETTE.distance)},1)`);
-    ctx.fillStyle = g;
-    ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
-  }
-  // soft green: crowns of trees and a hedge line, each a cloud of soft discs
-  const blob = (x, y, rad, key, alpha) => {
-    const p = at(x, y), R = rad * s;
-    const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, R);
-    g.addColorStop(0, `rgba(${hex(PALETTE[key])},${alpha})`);
-    g.addColorStop(0.55, `rgba(${hex(PALETTE[key])},${alpha * 0.7})`);
-    g.addColorStop(1, `rgba(${hex(PALETTE[key])},0)`);
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(p.x, p.y, R, 0, Math.PI * 2); ctx.fill();
-  };
-  for (let k = 0; k < 11; k++) {
-    const cx = -950 + k * 190 + (r() - 0.5) * 110, cy = 150 + r() * 90, size = 75 + r() * 55;
-    for (let j = 0; j < 9; j++) {
-      const a = r() * Math.PI * 2, d = Math.sqrt(r()) * size * 0.75;
-      blob(cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.8, size * (0.45 + r() * 0.35), j % 3 === 0 ? 'greenPale' : 'green', 0.75);
-    }
-    blob(cx + (r() - 0.5) * size * 0.4, cy - size * 0.35, size * 0.45, 'greenDeep', 0.5);
-  }
-  for (let k = 0; k < 26; k++) blob(-1000 + k * 80 + (r() - 0.5) * 30, 40 + r() * 30, 70 + r() * 30, k % 2 ? 'green' : 'greenDeep', 0.7);
-  ctx.restore();
-}
-
-// FLOORBOARDS FOLLOW THE BAY. Each board line is a level set of distance from
-// the back wall-and-bay outline, so near the bay it takes the facets' shape and
-// it rounds off as it comes forward into the room.
-function backLineZ(x) {
-  const P = [[-ROOM.halfW, ROOM.backZ], ...ROOM.bay, [ROOM.halfW, ROOM.backZ]];
-  for (let i = 0; i < P.length - 1; i++) {
-    const a = P[i], b = P[i + 1];
-    if (x >= a[0] && x <= b[0]) return a[1] + (b[1] - a[1]) * (x - a[0]) / Math.max(1e-6, b[0] - a[0]);
-  }
-  return ROOM.backZ;
-}
-function backDist(x, z) {
-  const P = [[-ROOM.halfW, ROOM.backZ], ...ROOM.bay, [ROOM.halfW, ROOM.backZ]];
-  let best = Infinity;
-  for (let i = 0; i < P.length - 1; i++) {
-    const a = P[i], b = P[i + 1];
-    const dx = b[0] - a[0], dz = b[1] - a[1];
-    const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz)));
-    best = Math.min(best, Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t));
-  }
-  return best;
-}
-let boardCache = null;
-function boardLines() {
-  if (boardCache) return boardCache;
-  const lines = [];
-  for (let d = 10; d < 440; d += d < 120 ? 10.5 : 12) {
-    const pts = [];
-    for (let x = -ROOM.halfW; x <= ROOM.halfW + 0.01; x += 3) {
-      let lo = backLineZ(x) - d - 100, hi = backLineZ(x);
-      for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; if (backDist(x, m) > d) lo = m; else hi = m; }
-      pts.push([x, 0, (lo + hi) / 2]);
-    }
-    lines.push({ d, pts: pts.filter(p => p[2] > -40) });
-  }
-  boardCache = lines;
-  return lines;
-}
-// The joints as brush lines, broken here and there; and the window's light,
-// cut from the oak as bare paper between the joints in front of the bay —
-// strongest nearest the glass, gone well before the middle of the room.
-function drawFloorboards(ctx, view) {
-  const lines = boardLines();
-  lines.forEach(({ d, pts }, k) => {
-    if (pts.length < 2) return;
-    const mid = pts[pts.length >> 1];
-    const w = Math.max(0.7, Math.min(1.8, view.scaleAt(mid[2]) * 0.4));
-    const r = streamFor(`joint${k}`);
-    const gaps = [r(), r(), r()].map(v => 0.08 + v * 0.84);
-    strokeLine(ctx, view, pts, w, PALETTE.oakLine, `joint${k}`, {
-      gate: (t) => (gaps.some(g => Math.abs(t - g) < 0.03) ? 0 : 1),
-    });
-    // the sheen: here and there a board catches the window, cut back to the
-    // paper along part of its length — sparse, and none under the table
-    if (k === 0 || d < 70 || d > 300 || r() > 0.3) return;
-    const prev = lines[k - 1].pts;
-    const between = pts.map((p, i) => {
-      const q = prev[Math.min(prev.length - 1, Math.round(i * (prev.length - 1) / (pts.length - 1)))];
-      return [p[0], 0, (p[2] + q[2]) / 2];
-    });
-    const c = 0.15 + r() * 0.7, h = 0.06 + r() * 0.1;
-    strokeLine(ctx, view, between, Math.max(0.7, view.scaleAt(mid[2]) * 0.8), PALETTE.paper, `sheen${k}`, {
-      vary: 0.5, gate: (t) => (Math.abs(t - c) < h ? 1 : 0),
-    });
-  });
-}
+export { PALETTE };
 
 // ---------------------------------------------------------- the furniture --
-function hull(points) {
-  const P = points.slice().sort((a, b) => a.x - b.x || a.y - b.y);
-  const cross = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
-  const lo = [], up = [];
-  for (const p of P) { while (lo.length >= 2 && cross(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
-  for (let i = P.length - 1; i >= 0; i--) { const p = P[i]; while (up.length >= 2 && cross(up[up.length - 2], up[up.length - 1], p) <= 0) up.pop(); up.push(p); }
-  return lo.slice(0, -1).concat(up.slice(0, -1));
-}
+/** A part's ramp, by tone: [top, front, side, the edge that catches light]. */
+const TONE = {
+  wood: ['woodTop', 'wood', 'woodSide', 'woodLight'],
+  woodDark: ['woodDarkTop', 'woodDark', 'woodDarkSide', 'woodDarkLight'],
+  lacquer: ['lacquerTop', 'lacquer', 'lacquerSide', 'lacquerLight'],
+  uph: ['uphTop', 'uph', 'uphSide', 'uphLight'],
+  uphDark: ['uphDarkTop', 'uphDark', 'uphDarkSide', 'uphDarkLight'],
+};
 
-// A RECORDING CONTEXT: just what `brush` and `mass` ask a canvas to do, kept as
-// filled polygons. The colour is recorded as the PALETTE key it was asked for.
-function recorder() {
-  const marks = [];
-  let fill = null, cur = null, path = [];
-  return {
-    marks,
-    set fillStyle(v) { fill = v; }, get fillStyle() { return fill; },
-    beginPath() { path = []; cur = null; },
-    moveTo(x, y) { cur = [x, y]; path.push(cur); },
-    lineTo(x, y) { cur.push(x, y); },
-    closePath() {},
-    fill() { for (const sp of path) if (sp.length >= 6) marks.push({ key: fill, pts: Float32Array.from(sp) }); },
-  };
-}
-
-// A top another part sits on is not a top that catches the light: the chaise's
-// frame under its cushion, its base under the frame.
-const COVERED = new Set();
-for (const item of FURNITURE) for (const a of item.parts) for (const b of item.parts) {
-  if (a === b || a.kind !== 'box' || b.kind !== 'box' || b.y0 !== a.y1) continue;
-  const over = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0);
-  if (over > 0.6 * (a.x1 - a.x0) && b.z0 <= a.z0 + 2 && b.z1 > a.z0) COVERED.add(a);
-}
-
-// ONE PART'S MARKS: its faces as masses (top lightest, front, then the side),
-// each edge a brush edge, and — where its top shows and is big enough to hold
-// one — the top's near edge cut back to the paper, the light catching it.
 function partMarks(view, part) {
   const rec = recorder();
-  const [top, front, side] = TONE[part.tone] || TONE.wood;
-  const id = `${part.kind}:${part.x0 ?? part.x}:${part.z0 ?? part.z}:${part.y0}:${part.y1}`;
-  const e = (z) => Math.max(1.2, Math.min(3.2, view.scaleAt(z) * 0.5));
-  if (part.kind === 'box') {
-    const { x0, x1, y0, y1, z0, z1 } = part;
-    if (x0 > CAMERA.x) mass(rec, proj(view, [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]]), side, `${id}:l`, e(z0));
-    if (x1 < CAMERA.x) mass(rec, proj(view, [[x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0]]), side, `${id}:r`, e(z0));
-    mass(rec, proj(view, [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]]), front, `${id}:f`, e(z0));
-    if (y1 < CAMERA.y) {
-      mass(rec, proj(view, [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]]), top, `${id}:t`, e(z0));
-      if (x1 - x0 > 6 && z1 - z0 > 6 && !COVERED.has(part)) {
-        strokeLine(rec, view, [[x0 + 1, y1, z0], [x1 - 1, y1, z0]], Math.max(1, view.scaleAt(z0) * 0.7), 'paper', `${id}:cut`,
-          { gate: (t) => (t > 0.12 && t < 0.62 ? 1 : 0) });
-      }
+  const [top, front, side, light] = TONE[part.tone] || TONE.wood;
+  const b = part.bb, id = `${part.kind}:${b.x0.toFixed(1)}:${b.z0.toFixed(1)}:${b.y0.toFixed(1)}:${b.y1.toFixed(1)}`;
+  const s = view.scaleAt((b.z0 + b.z1) / 2), edge = Math.max(0.8, Math.min(2.2, s * 0.4));
+  // a round of radius r about (x, y, z), flat to the floor
+  const ring = (x, z, r, y, n = 44) => Array.from({ length: n }, (_, i) => { const a = i / n * Math.PI * 2; return view.p(x + r * Math.cos(a), y, z + r * Math.sin(a)); });
+  const arc = (x, z, r, y, a0, a1, n = 26) => Array.from({ length: n + 1 }, (_, i) => { const a = (a0 + (a1 - a0) * i / n) * Math.PI / 180; return [x + r * Math.cos(a), y, z + r * Math.sin(a)]; });
+  if (part.kind === 'cyl') {
+    const { x, z, r, y0, y1 } = part;
+    curvedMass(rec, hull([...ring(x, z, r, y0), ...ring(x, z, r, y1)]), front, `${id}:s`, edge);
+    curvedMass(rec, ring(x, z, r, y1), top, `${id}:t`, edge * 0.7);
+    if (part.inlay) {
+      // the painted top: a gilt line inside the rim, a ring, a spray of flowers
+      // in the middle and small birds round it
+      line(rec, view, arc(x, z, r - 1.6, y1, 0, 360, 60), Math.max(0.9, s * 0.5), 'gilt', `${id}:g0`, { vary: 0.35 });
+      line(rec, view, arc(x, z, 12.5, y1, 0, 360, 40), Math.max(0.7, s * 0.34), 'gilt', `${id}:g1`, { vary: 0.5 });
+      for (let k = 0; k < 7; k++) { const a = k / 7 * 6.283 + 0.4, d = k % 2 ? 6.5 : 3.4; const c = [x + d * Math.cos(a), z + d * Math.sin(a)]; line(rec, view, [[c[0] - 2, y1, c[1] - 0.6], [c[0], y1, c[1] + 0.8], [c[0] + 2.2, y1, c[1]]], s * 1.4, k % 3 ? 'uphLight' : 'gilt', `${id}:fl${k}`, { vary: 0.4 }); }
+      for (let k = 0; k < 6; k++) { const a = k / 6 * 6.283 + 0.9, c = [x + 18.6 * Math.cos(a), z + 18.6 * Math.sin(a)]; line(rec, view, [[c[0] - 2.4, y1, c[1] + 1.6], [c[0], y1, c[1]], [c[0] + 2.6, y1, c[1] + 1]], s * 0.9, 'gilt', `${id}:bird${k}`, { vary: 0.4 }); }
+    } else {
+      // the seat is dished: a soft light inside its far edge
+      line(rec, view, arc(x, z, r * 0.74, y1, 30, 165), s * 1.5, light, `${id}:dish`, { vary: 0.5, gate: (t) => (t > 0.1 && t < 0.86 ? 1 : 0) });
     }
-  } else if (part.kind === 'cyl') {
-    const ring = (y) => Array.from({ length: 36 }, (_, i) => {
-      const a = i / 36 * Math.PI * 2;
-      return view.p(part.x + part.r * Math.cos(a), y, part.z + part.r * Math.sin(a));
+    line(rec, view, arc(x, z, r, y1, 188, 352), Math.max(0.8, s * 0.42), light, `${id}:rim`, { vary: 0.5, gate: (t) => (t > 0.08 && t < 0.7 ? 1 : 0) });
+  } else if (part.kind === 'turned') {
+    const L = [], R = [];
+    for (const [y, r] of part.profile) { const p = view.p(part.x, y, part.z); L.push({ x: p.x - r * p.s, y: p.y }); R.push({ x: p.x + r * p.s, y: p.y }); }
+    curvedMass(rec, [...L, ...R.reverse()], front, `${id}:s`, edge * 0.6);
+    part.profile.forEach(([y, r], i) => {
+      const prev = part.profile[i - 1], next = part.profile[i + 1];
+      if (!prev || !next || r <= prev[1] || r < next[1]) return;
+      line(rec, view, [[part.x - r * 0.8, y, part.z], [part.x + r * 0.45, y, part.z]], Math.max(0.8, s * 0.5), light, `${id}:r${i}`, { vary: 0.4 });
     });
-    mass(rec, hull([...ring(part.y0), ...ring(part.y1)]), front, `${id}:s`, e(part.z));
-    mass(rec, ring(part.y1), top, `${id}:t`, e(part.z));
-    if (part.r > 6 && part.y1 < CAMERA.y) {
-      // the near rim of a top: the front half of its circle, as a cut
-      const arc = Array.from({ length: 13 }, (_, i) => {
-        const a = Math.PI * (1.2 + i / 12 * 0.75);
-        return [part.x + part.r * 0.96 * Math.cos(a), part.y1, part.z + part.r * 0.96 * Math.sin(a)];
-      });
-      strokeLine(rec, view, arc, Math.max(1, view.scaleAt(part.z) * 0.7), 'paper', `${id}:cut`, { passes: false });
+    line(rec, view, part.profile.map(([y, r]) => [part.x - r * 0.5, y, part.z]), Math.max(0.7, s * 0.34), light, `${id}:hl`, { vary: 0.6, gate: (t) => (t > 0.5 && t < 0.86 ? 1 : 0) });
+  } else if (part.kind === 'limb') {
+    const C = part.pts.map((q, i) => ({ ...view.p(...q), r: part.r[i] }));
+    const round = (c) => Array.from({ length: 16 }, (_, i) => { const a = i / 16 * Math.PI * 2; return { x: c.x + c.r * c.s * Math.cos(a), y: c.y + c.r * c.s * Math.sin(a) }; });
+    for (let i = 0; i < C.length - 1; i++) mass(rec, hull([...round(C[i]), ...round(C[i + 1])]), front, `${id}:${i}`, 0);
+    stroke(rec, C.map(c => ({ x: c.x - c.r * c.s * 0.5, y: c.y - c.r * c.s * 0.2 })), Math.max(0.7, s * 0.36), light, `${id}:hl`, { vary: 0.5, gate: (t) => (t > 0.12 && t < 0.7 ? 1 : 0) });
+  } else if (part.kind === 'panel') {
+    part.polys.forEach((P, i) => curvedMass(rec, proj(view, P), front, `${id}:${i}`, edge * 0.5));
+    part.rim.forEach((P, i) => line(rec, view, P, Math.max(0.8, s * 0.42), light, `${id}:rim${i}`, { vary: 0.4 }));
+  } else if (part.kind === 'extrude') {
+    // the strips that face us, far ones first, then the side profile over them
+    const P = part.profile, strips = [];
+    let area = 0;
+    P.forEach((p, i) => { const q = P[(i + 1) % P.length]; area += p[0] * q[1] - q[0] * p[1]; });
+    P.forEach((p, i) => {
+      const q = P[(i + 1) % P.length], sg = area > 0 ? 1 : -1;
+      const n = [sg * (q[1] - p[1]), -sg * (q[0] - p[0])], m = [(p[0] + q[0]) / 2, (p[1] + q[1]) / 2];
+      if (n[0] * (CAMERA.z - m[0]) + n[1] * (CAMERA.y - m[1]) <= 0) return;
+      const len = Math.hypot(n[0], n[1]) || 1;
+      strips.push({ p, q, z: m[0], up: n[1] / len });
+    });
+    strips.sort((a, c) => c.z - a.z);
+    strips.forEach(({ p, q, up }, i) => mass(rec, proj(view, [[part.x0, p[1], p[0]], [part.x1, p[1], p[0]], [part.x1, q[1], q[0]], [part.x0, q[1], q[0]]]), up > 0.55 ? top : front, `${id}:st${i}`, 0.7));
+    const x = part.x0 > CAMERA.x ? part.x0 : part.x1;
+    curvedMass(rec, proj(view, P.map(([z, y]) => [x, y, z])), side, `${id}:side`, edge * 0.7);
+    // the piping: light along the profile's upper edge
+    let run = [];
+    const runs = [run];
+    for (const st of P.map((p, i) => [p, P[(i + 1) % P.length]])) {
+      const up = Math.abs(st[1][0] - st[0][0]) > 0.3 && st[0][1] > b.y0 + (b.y1 - b.y0) * 0.45;
+      if (up) run.push(st[0], st[1]); else if (run.length) { run = []; runs.push(run); }
     }
+    runs.filter(q => q.length > 3).forEach((q, i) => line(rec, view, q.map(([z, y]) => [x, y, z]), Math.max(0.8, s * 0.34), light, `${id}:pipe${i}`, { vary: 0.4 }));
+  } else {
+    const { x0, x1, y0, y1, z0, z1 } = b;
+    if (x0 > CAMERA.x) mass(rec, proj(view, [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]]), side, `${id}:l`, edge);
+    if (x1 < CAMERA.x) mass(rec, proj(view, [[x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0]]), side, `${id}:r`, edge);
+    mass(rec, proj(view, [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]]), front, `${id}:f`, edge);
+    mass(rec, proj(view, [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]]), top, `${id}:t`, edge);
   }
   return rec.marks;
 }
@@ -426,48 +112,42 @@ function drawPart(ctx, view, part) {
   if (!byPart) { byPart = new Map(); marksByView.set(view, byPart); }
   let marks = byPart.get(part);
   if (!marks) { marks = partMarks(view, part); byPart.set(part, marks); }
-  for (const m of marks) {
-    const P = m.pts;
-    ctx.beginPath();
-    ctx.moveTo(P[0], P[1]);
-    for (let i = 2; i < P.length; i += 2) ctx.lineTo(P[i], P[i + 1]);
-    ctx.closePath();
-    ctx.fillStyle = colourOf(m.key);
-    ctx.fill();
-  }
+  replay(ctx, marks);
 }
 
 const camDist = (x, y, z) => Math.hypot(x - CAMERA.x, y - CAMERA.y, z - CAMERA.z);
-function partCentre(p) {
-  if (p.kind === 'box') return [(p.x0 + p.x1) / 2, (p.y0 + p.y1) / 2, (p.z0 + p.z1) / 2];
-  return [p.x, (p.y0 + p.y1) / 2, p.z];
-}
-
 // ---------------------------------------------------------------- the cat --
 // THE STYLE: a cute, minimal black-cat silhouette. One pure black fill, no
 // outline, no shading; large white ring eyes; ears as sharp triangles off the
 // top of the head; three white whiskers a side; a thick tapered tail; and NO
-// VISIBLE LEGS. The rig still solves every leg — the IK is what gives a pose
-// its weight and keeps a paw planted — but the drawing discards the limbs and
-// keeps only two things from them: where each paw is, and which end of the
-// body it belongs to. The body is then the union of the spine's discs and two
-// DRAPES, each the convex hull of the torso's lower half and one pair's paws
-// (fore, hind). Each drape covers the whole torso, so their union reaches the
-// ground as one mass with a shallow arch under the belly between the pairs,
-// and each paw shows only as a small NUB at the hull's foot. No knee, no
-// joint, no limb shape survives, whatever the IK did with them.
+// VISIBLE LEGS — a low soft body with four paws under it.
+//
+// THE BODY IS HUNG ON ITS LEGS, so a step can be seen in it. Each leg gives the
+// silhouette three things and nothing else: a BLADE (the shoulder or haunch it
+// hangs from, up as it bears, swinging against the paw), a MASS (the thigh or
+// the chest, part of the way down to the paw, so it follows the paw and lifts
+// with it), and a STUB from that mass to the paw. The body's skirt hangs a paw's
+// height off the floor: a planted paw stands below it, and one picked up goes
+// into it. A belly slung between the two ends keeps the underside a shallow
+// arch. No knee and no joint survives, whatever the rig did with them.
 //
 // Every number here is a drawing proportion, in world cm or as a factor on the
 // rig's own radius, and none of it reaches the motion.
 const STYLE = {
-  body: 1.1,                 // the spine's discs, rounder than the rig's
+  body: 1.06,                // the spine's discs, rounder than the rig's
   head: 1.34,                // the head and everything on it, about its centre: big, cute
   earTip: 1.08,              // the ear's tip pushed further out: a sharper point
   muzzle: 0.8,               // a small snout, read only in profile
-  nub: 2.0, nubUp: 1.6,      // a paw's nub, and how far its centre sits above the paw
-  ankle: 2.5, ankleUp: 3.6,  // the drape's foot: just above the nub, so the nubs read
-  arch: 3.2,                 // the radius the belly's arch is rounded to, cm
-  tail: [2.5, 0.8],          // root and tip radius
+  mass: [5.0, 6.0],          // the chest and the thigh
+  massAt: [0.40, 0.40],      // how far DOWN the leg each sits
+  massOut: [0.56, 0.62],     // and how far OUT toward the paw: further, so the haunch swings with its step and the stub stays short
+  blade: [6.0, 7.0],         // the shoulder blade and the haunch
+  bladeUp: [1.5, 0.6],       // over the joint
+  bladeSwing: [-0.2, 0.1],   // of the paw's lead: a blade tips back as its paw reaches
+  slim: 0.3,                 // how much an upright back narrows the shoulders
+  stub: 3.7, paw: 2.35, pawUp: 1.9, toe: 1.0,   // the stub's top, the paw, its centre's height, its toe
+  belly: 6.2, bellyDrop: 4.9,// a disc slung under the middle of the back
+  tail: [2.4, 0.95],         // root and tip radius
   eyeR: 1.6, eyeW: 0.45, eyeMinW: 1.4,    // a ring, cm; its stroke never under 1.4 px
   eyeFacing: -0.15,          // an eye is drawn until it has turned this far past profile
   whiskerLen: 6.4, whiskerW: 0.16, whiskerMinW: 0.75,
@@ -515,15 +195,12 @@ function capsule(ctx, view, a, b, ra, rb) {
 function discAt(ctx, x, y, r) { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, Math.PI * 2); }
 
 // A circle's points on screen, sampled densely enough that a hull through them
-// is its own tangent to a tenth of a pixel; `lower` keeps only the half below
-// the centre (screen y down), so a drape fills downward and never flattens a
-// dipped back.
+// is its own tangent to a tenth of a pixel.
 const RING_N = 32;
-function ringPts(out, view, q, r, lower) {
+function ringPts(out, view, q, r) {
   const p = view.p(q[0], q[1], q[2]), R = Math.max(0.5, r * p.s);
-  const n = lower ? RING_N / 2 : RING_N;
-  for (let k = 0; k <= n; k++) {
-    const a = (lower ? Math.PI : 2 * Math.PI) * k / (lower ? n : n + 1);
+  for (let k = 0; k < RING_N; k++) {
+    const a = 2 * Math.PI * k / RING_N;
     out.push({ x: p.x + R * Math.cos(a), y: p.y + R * Math.sin(a) });
   }
 }
@@ -543,113 +220,56 @@ export function catShape(rig) {
   const torso = rig.spine.slice(0, 6).map(s => ({ p: s.p, r: s.r * STYLE.body }));
   const neck = rig.spine[rig.spine.length - 1];
   const up = [0, 1, 0];
-  const paws = rig.legs.map(L => ({
-    fore: L.fore,
-    nub: v3.add(L.paw, [STYLE.nubUp, up]),
-    ankle: v3.add(L.paw, [STYLE.ankleUp, up]),
-  }));
+  // the body's forward on the floor, for a toe and for a blade's swing
+  const A = rig.spine[1].p, Z = rig.spine[5].p, fl = Math.hypot(Z[0] - A[0], Z[2] - A[2]) || 1;
+  const fwd = [(Z[0] - A[0]) / fl, 0, (Z[2] - A[2]) / fl];
+  // how upright the back is: a sitting cat's shoulders slope into its neck, and
+  // a leaping one's body draws out long
+  const upright = Math.min(1, Math.abs(Z[1] - A[1]) / (Math.hypot(fl, Z[1] - A[1]) || 1)), slim = 1 - STYLE.slim * upright * upright;
+  const limbs = rig.legs.map((L) => {
+    const j = L.fore ? 0 : 1, r = STYLE.mass[j];
+    const paw = v3.add(L.paw, [STYLE.pawUp, up]);
+    const d = v3.sub(paw, L.root), o = STYLE.massOut[j];
+    const c = [L.root[0] + o * d[0], L.root[1] + STYLE.massAt[j] * d[1], L.root[2] + o * d[2]];
+    // sitting and lying, the thigh rests on the floor instead of sinking in it
+    if (rig.ground != null) { const lo = rig.ground + r - 0.5, gap = c[1] - lo; c[1] = lo + (gap + Math.sqrt(gap * gap + 1)) / 2; }
+    return { fore: L.fore, paw, toe: v3.add(paw, [STYLE.toe, fwd], [-0.35, up]), mass: { p: c, r },
+      blade: { p: v3.add(L.root, [STYLE.bladeUp[j], up], [STYLE.bladeSwing[j] * L.lead, fwd], [L.fore ? -7 * upright * upright : 0, up]), r: STYLE.blade[j] * (L.fore ? slim : 1) } };
+  });
+  const m3 = rig.spine[3];
+  const bellyY = m3.p[1] - STYLE.bellyDrop;
+  const belly = { p: [m3.p[0], rig.ground != null ? Math.max(bellyY, rig.ground + STYLE.belly - 0.6) : bellyY, m3.p[2]], r: STYLE.belly };
   const ears = rig.ears.map(([a, tip, b]) => [scaleOnHead(a), scaleOnHead(tip, k * STYLE.earTip), scaleOnHead(b)]);
   const n = rig.tail.length;
   const tail = rig.tail.map((t, i) => ({ p: t.p, r: STYLE.tail[1] + (STYLE.tail[0] - STYLE.tail[1]) * Math.pow(1 - i / (n - 1), 1.15) }));
   const eyes = rig.eyes.map(e => ({ c: scaleOnHead(e.c), n: e.n, open: e.open }));
   const muzzle = { c: scaleOnHead(rig.muzzle.c), r: rig.muzzle.r * STYLE.muzzle };
-  return { torso, neck: { p: neck.p, r: neck.r }, head: { c: H.c, r: H.r * k, f: v3.unit(H.f), s: v3.unit(H.s), u: v3.unit(H.u) }, muzzle, ears, tail, paws, eyes };
+  return { torso, neck: { p: neck.p, r: neck.r }, head: { c: H.c, r: H.r * k, f: v3.unit(H.f), s: v3.unit(H.s), u: v3.unit(H.u) }, muzzle, ears, tail, limbs, belly, eyes };
 }
 
-// THE BELLY'S ARCH IS ROUNDED. The two drapes' union meets under the belly in
-// a V — two straight hull edges crossing — which reads as two legs. The corner
-// is filled with a fillet: the region from the crossing down to the NEAR arc of
-// a circle of radius `arch` touching both edges, so the union's edge runs down
-// one drape, round that arc and down the other. The region is star-shaped from
-// the crossing and is emitted as a fan of triangles, each convex and wound as
-// ctx.arc is. Only a crossing below
-// the torso whose open wedge faces down (the gap under the belly) is filleted.
-function insideConvex(P, x, y) {
-  for (let i = 0; i < P.length; i++) {
-    const a = P[i], b = P[(i + 1) % P.length];
-    if ((b.x - a.x) * (y - a.y) - (b.y - a.y) * (x - a.x) < -1e-6) return false;
-  }
-  return true;
-}
-function archFillet(ctx, view, S, A, B) {
-  if (A.length < 3 || B.length < 3) return;
-  const mid = S.torso[3].p, pm = view.p(mid[0], mid[1], mid[2]);
-  let best = null;
-  for (let i = 0; i < A.length; i++) {
-    const a0 = A[i], a1 = A[(i + 1) % A.length];
-    for (let j = 0; j < B.length; j++) {
-      const b0 = B[j], b1 = B[(j + 1) % B.length];
-      const rx = a1.x - a0.x, ry = a1.y - a0.y, qx = b1.x - b0.x, qy = b1.y - b0.y;
-      const den = rx * qy - ry * qx;
-      if (Math.abs(den) < 1e-9) continue;
-      const t = ((b0.x - a0.x) * qy - (b0.y - a0.y) * qx) / den, u = ((b0.x - a0.x) * ry - (b0.y - a0.y) * rx) / den;
-      if (t <= 1e-6 || t >= 1 - 1e-6 || u <= 1e-6 || u >= 1 - 1e-6) continue;
-      const X = { x: a0.x + rx * t, y: a0.y + ry * t };
-      if (X.y <= pm.y || (best && X.y <= best.X.y)) continue;
-      best = { X, a: [a0, a1], b: [b0, b1] };
-    }
-  }
-  if (!best) return;
-  const { X } = best;
-  // along each edge, the ray from the crossing that lies OUTSIDE the other drape
-  const ray = (seg, other) => {
-    for (const end of seg) {
-      const dx = end.x - X.x, dy = end.y - X.y, L = Math.hypot(dx, dy);
-      if (L < 1e-6) continue;
-      const e = 0.5 / L;
-      if (!insideConvex(other, X.x + dx * e, X.y + dy * e)) return { ux: dx / L, uy: dy / L, L };
-    }
-    return null;
-  };
-  const ra = ray(best.a, B), rb = ray(best.b, A);
-  if (!ra || !rb) return;
-  const bx = ra.ux + rb.ux, by = ra.uy + rb.uy, bl = Math.hypot(bx, by);
-  if (bl < 1e-6 || by / bl < 0.2) return;        // the gap must open downward
-  const half = Math.acos(Math.max(-1, Math.min(1, ra.ux * rb.ux + ra.uy * rb.uy))) / 2;
-  if (half < 0.05 || half > Math.PI / 2 - 0.05) return;
-  let r = STYLE.arch * pm.s;
-  const reach = Math.min(ra.L, rb.L) * 0.9;
-  r = Math.min(r, reach * Math.tan(half));
-  if (r < 0.5) return;
-  const dt = r / Math.tan(half), dc = r / Math.sin(half);
-  const cx = X.x + bx / bl * dc, cy = X.y + by / bl * dc;
-  // the NEAR arc, from one tangent point to the other: the side facing X
-  const a0 = Math.atan2(X.y + ra.uy * dt - cy, X.x + ra.ux * dt - cx);
-  let a1 = Math.atan2(X.y + rb.uy * dt - cy, X.x + rb.ux * dt - cx);
-  let da = a1 - a0;
-  while (da > Math.PI) da -= 2 * Math.PI;
-  while (da < -Math.PI) da += 2 * Math.PI;
-  const n = Math.max(2, Math.ceil(Math.abs(da) / 0.2));
-  const arc = [];
-  for (let k = 0; k <= n; k++) { const a = a0 + da * k / n; arc.push({ x: cx + r * Math.cos(a), y: cy + r * Math.sin(a) }); }
-  // the fillet is X down to that arc: star-shaped from X, so it is a fan of
-  // triangles, each convex and wound as ctx.arc is
-  for (let k = 0; k < n; k++) {
-    const p = arc[k], q = arc[k + 1];
-    const area = (p.x - X.x) * (q.y - X.y) - (p.y - X.y) * (q.x - X.x);
-    if (Math.abs(area) < 1e-9) continue;
-    polyPath(ctx, area > 0 ? [X, p, q] : [X, q, p]);
-  }
-}
-
-// ONE SILHOUETTE, ONE FILL. Everything in the cat's ink — the two drapes, the
-// nubs, tail, body, neck, head, muzzle, ears — goes into a single path and is
+// ONE SILHOUETTE, ONE FILL. Everything in the cat's ink — the body's two ends,
+// the stubs, tail, body, neck, head, muzzle, ears — goes into a single path and is
 // filled once, so no two parts meet along an anti-aliased edge (two fills of
 // one colour that only touch leave a hairline of the ground between them).
 // Then the face, in white, on top: rings for eyes and three whiskers a side.
 export function drawCat(ctx, view, rig) {
   const S = catShape(rig);
   ctx.beginPath();
-  // the drapes first: each is a convex polygon, wound as ctx.arc is
-  const drapes = [true, false].map((fore) => {
+  // each end of the body: the convex hull of its half of the spine, its two
+  // masses, its two blades and the belly, wound as ctx.arc is. The blades are IN
+  // the hull, so a shoulder coming up lifts the line of the back and is not a
+  // knob standing on it
+  for (const fore of [true, false]) {
     const pts = [];
-    for (const t of S.torso) ringPts(pts, view, t.p, t.r, true);
-    for (const P of S.paws) if (P.fore === fore) ringPts(pts, view, P.ankle, STYLE.ankle, false);
-    return hull(pts);
-  });
-  for (const D of drapes) polyPath(ctx, D);
-  archFillet(ctx, view, S, drapes[0], drapes[1]);
-  for (const P of S.paws) disc(ctx, view, P.nub, STYLE.nub);
+    for (const t of fore ? S.torso.slice(3) : S.torso.slice(0, 4)) ringPts(pts, view, t.p, t.r);
+    for (const L of S.limbs) if (L.fore === fore) { ringPts(pts, view, L.mass.p, L.mass.r); ringPts(pts, view, L.blade.p, L.blade.r); }
+    ringPts(pts, view, S.belly.p, S.belly.r);
+    polyPath(ctx, hull(pts));
+  }
+  for (const L of S.limbs) {
+    capsule(ctx, view, L.mass.p, L.paw, STYLE.stub, STYLE.paw);
+    capsule(ctx, view, L.paw, L.toe, STYLE.paw, STYLE.paw * 0.86);
+  }
   for (let i = 0; i < S.tail.length - 1; i++) capsule(ctx, view, S.tail[i].p, S.tail[i + 1].p, S.tail[i].r, S.tail[i + 1].r);
   for (let i = 0; i < S.torso.length - 1; i++) capsule(ctx, view, S.torso[i].p, S.torso[i + 1].p, S.torso[i].r, S.torso[i + 1].r);
   capsule(ctx, view, S.torso[S.torso.length - 1].p, S.neck.p, S.torso[S.torso.length - 1].r, S.neck.r * 1.05);
@@ -732,7 +352,7 @@ function drawFace(ctx, view, S) {
   ctx.beginPath();
   for (const sg of [1, -1]) {
     const side = v3.add([0, 0, 0], [sg, H.s], [0.4, H.f]);
-    if (v3.dot(toCamera(m), v3.unit(side)) < -0.2) continue;
+    if (v3.dot(toCamera(m), v3.unit(side)) < 0) continue;
     const root = v3.add(m, [sg * 1.0, H.s], [0.2, H.f]);
     for (const j of [-1, 0, 1]) {
       const dir = v3.unit(v3.add([0, 0, 0], [sg, H.s], [0.42, H.f], [0.3 * j - 0.06, H.u]));
@@ -799,23 +419,24 @@ function inFrontOf(cat, part, own) {
 // part, so drawing the cat after it is never wrong. Above the part's top (the
 // cat's lowest paw over it, the camera higher still) is the same argument.
 function pointInFront(cat, part, x, z) {
-  let feet = Infinity;
-  for (let i = 0; i < 4; i++) feet = Math.min(feet, toeWorld(cat, i)[1]);
-  if (CAMERA.y > part.y1 && feet >= part.y1 - 0.5) return true;
-  if (part.kind === 'box') {
-    if (z < part.z0) return true;
-    if (part.x0 > CAMERA.x && x < part.x0) return true;
-    if (part.x1 < CAMERA.x && x > part.x1) return true;
-    return false;
+  const b = part.bb;
+  const past = (px, pz) => pz < b.z0 || (b.x0 > CAMERA.x && px < b.x0) || (b.x1 < CAMERA.x && px > b.x1);
+  // paw by paw: each is over the top, or past a face on the camera's side. A cat
+  // reaching down off an edge has both kinds at once, and is in front all through
+  if (CAMERA.y > b.y1) {
+    let clear = cat.pos[1] + Math.min(cat.ch.hipH, cat.ch.shH) >= b.y1 || past(x, z);
+    for (let i = 0; i < 4 && clear; i++) { const q = toeWorld(cat, i); clear = q[1] >= b.y1 - 0.5 || past(q[0], q[2]); }
+    if (clear) return true;
   }
-  return Math.hypot(x - CAMERA.x, z - CAMERA.z) < Math.hypot(part.x - CAMERA.x, part.z - CAMERA.z) - part.r;
+  if (part.kind === 'cyl') return Math.hypot(x - CAMERA.x, z - CAMERA.z) < Math.hypot(part.x - CAMERA.x, part.z - CAMERA.z) - part.r;
+  return past(x, z);
 }
 
 export function drawOrder(cats, legEdges = []) {
   let list = [];
   for (const item of FURNITURE.slice().sort((a, b) => b.z - a.z)) {
-    const ps = item.parts.slice().sort((a, b) => camDist(...partCentre(b)) - camDist(...partCentre(a)));
-    for (const part of ps) list.push({ item, part });
+    // a piece lists its own parts far to near
+    for (const part of item.parts) list.push({ item, part });
   }
   // each cat in turn, the farther first: it goes after everything it is in
   // front of, and whatever it is NOT in front of that came before that point

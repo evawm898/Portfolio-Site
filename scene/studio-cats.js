@@ -44,7 +44,7 @@ export function initialCats(seed) {
   const sillPath = NODES.sill.area.path;
   const s = ledgeAt(sillPath, ledgeLength(sillPath) * 0.27);
   return [
-    createCat({ id: 'ink', seed: (seed * 2654435761) >>> 0, node: 'chaise', x: 177, z: 300, heading: Math.PI, posture: 'sit' }),
+    createCat({ id: 'ink', seed: (seed * 2654435761) >>> 0, node: 'chaise', x: 164, z: 292, heading: Math.PI, posture: 'sit' }),
     createCat({ id: 'soot', seed: (seed * 40503 + 977) >>> 0, node: 'sill', x: s.x, z: s.z, heading: s.heading, posture: 'loaf' }),
   ];
 }

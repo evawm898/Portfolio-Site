@@ -91,35 +91,42 @@ function bender(b) {
 
 export function solveRig(cat) {
   const c = cat.ch;
-  const B = bender(c.bend);
-  const W = (u, v, w) => { const q = B(u, v, w); return local2world(cat, q[0], q[1], q[2]); };
+  const G = cat.life;
+  // the spine bends into a turn; the paws do not (they are planted)
+  const B = bender(c.bend + G.turn), Bp = bender(c.bend);
+  // about the body's own middle, never the frame's origin: a jump moves that
+  // origin under the cat at the moment it leaves the ground
+  const um = (c.hipU + c.shU) / 2;
+  const carry = (b) => (u, v, w) => { const q = b(u - um, v, w); return local2world(cat, q[0] + um, q[1], q[2]); };
+  const W = carry(B), Wp = carry(Bp);
   const breathe = Math.sin(cat.breath * Math.PI * 2);
 
   // --- torso
-  const hip = [c.hipU, c.hipH], sh = [c.shU, c.shH];
+  const hip = [c.hipU + G.lean, c.hipH + G.hip], sh = [c.shU + G.lean, c.shH + G.sh];
   const du = sh[0] - hip[0], dv = sh[1] - hip[1];
   const L = Math.hypot(du, dv) || 1;
   const d = [du / L, dv / L], n = [-d[1], d[0]];
-  const sway = c.hipSway;
+  const sway = c.hipSway + G.hipW, swaySh = G.shW;
   const at = (k, up, w = 0) => [hip[0] + d[0] * L * k + n[0] * up, hip[1] + d[1] * L * k + n[1] * up, w];
   const archOff = (k) => c.arch * Math.sin(Math.PI * Math.max(0, Math.min(1, k)));
+  const side = (k) => sway * (1 - k) + swaySh * k;
   const spine = [
-    { q: at(-0.16, 0.9, sway), r: 5.6 },
-    { q: at(0.0, 0.4 + archOff(0.0), sway * 0.8), r: 6.6 },
-    { q: at(0.24, -0.6 + archOff(0.24), sway * 0.5), r: 7.3 + 0.25 * breathe },
-    { q: at(0.5, -1.0 + archOff(0.5), sway * 0.25), r: 7.6 + 0.35 * breathe },
-    { q: at(0.76, -1.1 + archOff(0.76), 0), r: 7.3 + 0.3 * breathe },
-    { q: at(1.0, -0.9, 0), r: 6.6 },
+    { q: at(-0.16, 0.9, side(-0.1)), r: 5.6 },
+    { q: at(0.0, 0.4 + archOff(0.0), side(0)), r: 6.6 },
+    { q: at(0.24, -0.6 + archOff(0.24), side(0.24)), r: 7.2 + 0.25 * breathe },
+    { q: at(0.5, -1.0 + archOff(0.5), side(0.5)), r: 7.4 + 0.35 * breathe },
+    { q: at(0.76, -1.1 + archOff(0.76), side(0.76)), r: 7.2 + 0.3 * breathe },
+    { q: at(1.0, -0.9, side(1)), r: 6.4 },
   ];
-  const neckBase = [sh[0] + d[0] * 3.6 + n[0] * 3.6, sh[1] + d[1] * 3.6 + n[1] * 3.6, 0];
+  const neckBase = [sh[0] + d[0] * 3.6 + n[0] * 3.6, sh[1] + d[1] * 3.6 + n[1] * 3.6, swaySh * 0.7];
   spine.push({ q: neckBase, r: 4.4 });
 
   // --- head, in three dimensions
   const H = cat.head;
-  const yaw = H.yaw, pitch = H.pitch;
+  const yaw = H.yaw, pitch = H.pitch + G.headP;
   const e = c.neck + 0.45 * pitch;
   const ny = yaw * 0.55;
-  const hc = [neckBase[0] + 6.1 * Math.cos(e) * Math.cos(ny), neckBase[1] + 6.1 * Math.sin(e), 6.1 * Math.cos(e) * Math.sin(ny)];
+  const hc = [neckBase[0] + 6.1 * Math.cos(e) * Math.cos(ny) + G.headU, neckBase[1] + 6.1 * Math.sin(e) + G.headV - G.sh * 0.6, neckBase[2] * 0.5 + 6.1 * Math.cos(e) * Math.sin(ny)];
   const cp = Math.cos(pitch), sp = Math.sin(pitch), cy = Math.cos(yaw), sy = Math.sin(yaw);
   const hf = [cp * cy, sp, cp * sy];              // facing
   const hs = [-sy, 0, cy];                          // its side
@@ -166,8 +173,11 @@ export function solveRig(cat) {
       widths = [6.4, 3.8, 3.0, 2.7];
     }
     const tw = toe[2];
-    const world = pts.map((p, k) => W(p[0], p[1], aw + (tw - aw) * (k / 3)));
-    legs.push({ i, fore, name: FOOT_NAMES[i], pts: world, widths, paw: world[3], over: lastOver });
+    const world = pts.map((p, k) => Wp(p[0], p[1], aw + (tw - aw) * (k / 3)));
+    // where the limb hangs from: the haunch or the shoulder blade, up as this
+    // leg takes the weight
+    const root = fore ? [sh[0], sh[1] + G.blade[i], swaySh] : [hip[0], hip[1] + G.blade[i], sway];
+    legs.push({ i, fore, name: FOOT_NAMES[i], pts: world, widths, paw: world[3], over: lastOver, root: W(root[0], root[1], root[2] + FOOT_W[i] * 0.72), lead: toe[0] - root[0] });
   }
 
   // --- tail
@@ -178,8 +188,12 @@ export function solveRig(cat) {
   const torsoAng = Math.atan2(d[1], d[0]);
   for (let k = 1; k <= TAIL_N; k++) {
     const f = k / TAIL_N;
-    const th = Math.PI + torsoAng - T.a - T.c * f * 1.1 + 0.15 * f * f;
-    const ph = T.s * f * 1.25;
+    // the chain's lag at this point along the tail
+    const x = f * G.ty.length - 1, j = Math.max(0, Math.min(G.ty.length - 2, Math.floor(x))), t = Math.max(0, x - j);
+    const near = f * G.ty.length < 1 ? f * G.ty.length : 1;
+    const lagY = 1.4 * Math.tanh((G.ty[j] + (G.ty[j + 1] - G.ty[j]) * t) * near / 1.4), lagV = (G.tv[j] + (G.tv[j + 1] - G.tv[j]) * t) * near;
+    const th = Math.PI + torsoAng - T.a - T.c * f * 1.1 + 0.15 * f * f - lagV;
+    const ph = T.s * f * 1.25 - lagY;
     const dir = [Math.cos(th) * Math.cos(ph), Math.sin(th), Math.sin(ph) * 0.95];
     const m = Math.hypot(dir[0], dir[1], dir[2]);
     p = [p[0] + TAIL_SEG * dir[0] / m, p[1] + TAIL_SEG * dir[1] / m, p[2] + TAIL_SEG * dir[2] / m];
@@ -205,6 +219,6 @@ export function solveRig(cat) {
       const a = W(...ey.c), b = W(ey.c[0] + ey.nrm[0], ey.c[1] + ey.nrm[1], ey.c[2] + ey.nrm[2]);
       return { c: a, n: [b[0] - a[0], b[1] - a[1], b[2] - a[2]], open: ey.open };
     }),
-    legs, tail, nearSign, unreached, over, ext,
+    legs, tail, nearSign, unreached, over, ext, ground: cat.free ? null : cat.pos[1],
   };
 }

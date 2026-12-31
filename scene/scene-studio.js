@@ -4,14 +4,17 @@
 // This file is WIRING. The room, its camera and its perch graph are in
 // studio-room.js; one cat's state and motion in studio-cat.js; its drawable
 // skeleton in studio-rig.js; the pair and their rules in studio-cats.js; every
-// mark in studio-draw.js. All of those are DOM-free and the gate runs them in
+// mark in studio-paint.js's terms — the street and the room in
+// studio-backdrop.js, the rain in studio-rain.js, the furniture and cats in
+// studio-draw.js. All of those are DOM-free and the gate runs them in
 // Node. The `?dev=1` harness is studio-dev.js and is the only DOM code here.
 //
 // THE ONE INPUT is a click (or tap) ON A CAT. It triggers an action — never a
 // teleport, never a costume change. A click on the room does nothing.
 //
-// TWO PLANES: the room is drawn once per resize onto the back canvas; the front
-// canvas carries the furniture and the cats in one painter's order every frame.
+// FOUR PLANES, back to front: the street, once per resize; the rain and the
+// water on the glass, every frame; the room, once per resize and OPEN where the
+// glass is; the furniture and the cats, in one painter's order every frame.
 //
 // THE SIMULATION IS STEPPED IN SLICES OF AT MOST 1/120 s, whatever the frame
 // rate, so a slow frame cannot make a spring overshoot or a jump skip its
@@ -19,9 +22,11 @@
 
 import { createView, EDGES, NODES } from './studio-room.js';
 import { createDirector, stepDirector, click, forceEdge, scrubLeg, legLength, traceLeg, moving } from './studio-cats.js';
-import { TIMING, CHANCE, APEX_FRAC, H_STAND, sample } from './studio-cat.js';
+import { createCat, stepCat, startAction, TIMING, CHANCE, APEX_FRAC, H_STAND } from './studio-cat.js';
 import { solveRig } from './studio-rig.js';
-import { drawRoom, drawActors } from './studio-draw.js';
+import { drawStreet, drawRoom } from './studio-backdrop.js';
+import { drawRain, intensity, REDUCED_RATE } from './studio-rain.js';
+import { drawActors } from './studio-draw.js';
 import { mountDev, drawOverlay } from './studio-dev.js';
 
 export const meta = { title: 'Studio bay window' };
@@ -29,15 +34,20 @@ export const meta = { title: 'Studio bay window' };
 const MAX_SLICE = 1 / 120;
 
 export default function createStudioScene(host) {
-  const back = host.canvas2d();
+  const street = host.canvas2d();
+  const wet = host.canvas2d();
+  const room = host.canvas2d();
   const front = host.canvas2d();
   let view = createView(host.width, host.height);
   let D = createDirector({ seed: host.seed });
   let roomDirty = true;
   let rigs = D.cats.map(solveRig);
+  // the rain's clock. It never stops; under reduced motion it runs far slower
+  const rain = { t: 1000 + (host.seed % 997), rate: host.reducedMotion ? REDUCED_RATE : 1 };
   const dev = { on: !!host.dev, timeScale: 1, overlay: { graph: false, arc: true }, frozen: false };
 
   function advance(dt) {
+    rain.t += dt * rain.rate;
     let rem = dt;
     while (rem > 1e-9) {
       const s = Math.min(MAX_SLICE, rem);
@@ -51,7 +61,8 @@ export default function createStudioScene(host) {
   }
 
   function render() {
-    if (roomDirty) { drawRoom(back.ctx, view); roomDirty = false; }
+    if (roomDirty) { drawStreet(street.ctx, view); drawRoom(room.ctx, view); roomDirty = false; }
+    drawRain(wet.ctx, view, rain.t);
     rigs = D.cats.map(solveRig);
     drawActors(front.ctx, view, D.cats, legEdges(), rigs);
     if (dev.on) drawOverlay(front.ctx, view, D, dev.overlay);
@@ -109,6 +120,7 @@ export default function createStudioScene(host) {
     __pump(seconds, step = 1 / 120) {
       const n = Math.max(0, Math.round(seconds / step));
       for (let i = 0; i < n; i++) stepDirector(D, step);
+      rain.t += n * step * rain.rate;
       return D.t;
     },
     dev(cmd) {
@@ -138,6 +150,16 @@ export default function createStudioScene(host) {
           rig.ears.forEach(tri => tri.forEach(q => add(q)));
           return { x0, y0, x1, y1 };
         }
+        // for a recording: cat i standing at one spot, sent to walk to others
+        case 'stage': {
+          const [[x, z], ...to] = cmd.path, h = Math.atan2(to[0][1] - z, to[0][0] - x);
+          const c = createCat({ id: D.cats[cmd.cat].id, seed: cmd.seed || 5, node: cmd.node || 'floor', x, z, heading: h, posture: 'stand' });
+          for (let k = 0; k < 90; k++) stepCat(c, 1 / 120);
+          D.cats[cmd.cat] = c;
+          const end = to[to.length - 1];
+          startAction(c, 'reposition', { target: { x: end[0], z: end[1], heading: cmd.heading != null ? cmd.heading : h }, via: to.slice(0, -1), posture: 'sit' });
+          return true;
+        }
         case 'project': { const p = view.p(cmd.x, cmd.y, cmd.z); return { x: p.x, y: p.y, s: p.s }; }
         case 'frameCost': {
           if (cmd.reset) { cost.ms.length = 0; cost.dt.length = 0; return true; }
@@ -149,6 +171,7 @@ export default function createStudioScene(host) {
     state() {
       return {
         t: D.t,
+        rain: { t: rain.t, rate: rain.rate, intensity: intensity(rain.t) },
         hold: D.hold,
         nextMove: D.nextMove,
         cats: D.cats.map((c, i) => ({
