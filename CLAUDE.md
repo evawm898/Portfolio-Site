@@ -13402,6 +13402,9 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   - **Coverage bars.** Under 6 reps is too thin; 12 reps over 2 sessions is judgeable. These are placements, Eva's to
     rule.
   - Gate: S30–S32 / P33, fourteen mutants.
+- **x AND X ARE FOUND BY THEIR CROSSING (Eva, Dec 31; read `docs/hand-crossing-letters-plan.md` before touching `hand-cross.js`, `readCrossed` or `crossKey`).**
+  Both strokes are the x whatever their order, a second one put in after the word too; it has no learned shape. Only words with an x carry `CROSS_VERSION`,
+  so bump that and nothing else is cut again. Learning must go on reading an x the old way. Her letter size moves a few per cent between sittings. Gate S47.
 - **CAPITALS, ONE SCALE, EVERY LETTER OPEN (Eva, Dec 30; read `docs/hand-capitals-and-scale-plan.md` before touching `hand-skeleton.js`, `stillGood`,
   `beingWritten`, `toTrueScale`, `onScale` or `chooserProgress`).**
   - Every letter needs a starting shape in `hand-skeleton.js`; one without fails nearly every word it is in, and flags the letters after it.
@@ -13426,6 +13429,10 @@ follows it) and `docs/draper-format.md` (the pattern file) first.
 - **A project stores its block and its steps, never the finished pattern** (`draper/project.js`, `store.js`). Every edit is a step from
   `draper/steps.js`, with a one-line text form (`docs/draper-ops.md`); a new operation goes in both, or the gate fails.
 - Pencil and finger never do each other's work: only the pencil moves, pulls and deletes, only fingers pan and zoom (`view.js`).
+- Pencil gestures (`view.js`): two taps on an EDGE add a corner, three taps on a POINT delete it. The targets differ on purpose, so
+  nothing waits on a timer; keep it that way.
+- **`/draper-next` is a PROTOTYPE of another layout** (home, a rail of six steps, a status strip, one context panel; Dec 31). It saves
+  nothing and never writes the store. Read `docs/draper-usability-audit.md` before touching it; whether to adopt it is Eva's decision.
 - Gate: `node tools/draper/verify-draper.mjs` (`--no-browser` for the Node part, `--negative-control`, `--page-control`); CI
   `draper-gate.yml`. After changing the bodice generator run it, and paste the file into the format document (D2 holds them equal).
 
