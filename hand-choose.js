@@ -69,7 +69,7 @@ export function glyphsOnScale(glyphs, calibrations = {}) {
   const of = new Map();
   return glyphs.map((g) => { if (!of.has(g.sp)) of.set(g.sp, toTrueScale(g.sp, calibrations)); return { ...g, k: of.get(g.sp) }; });
 }
-const unitOf = (g) => onScale(glyphUnit(g.sp, g.rec), g.k);
+export const unitOf = (g) => onScale(glyphUnit(g.sp, g.rec), g.k);
 const bodyOf = (g) => g.rec.body * (g.k || 1);
 
 /* ------------------------------------------------------------- the system */
@@ -458,7 +458,10 @@ export function formsInWords(ch, glyphs, seeds = null) {
    words is known again by its shape, not its number. */
 export function pickedForm(pick, L) {
   if (!pick || !L.variants.length) return null;
-  const at = (st) => shapePoints(unitFrom(st), 40), byShape = L.split && pick.source === 'words' && pick.median && L.variants.every((x) => x.m.reg);
+  // one letter she took (hand-ideal.js) is in the form its own letter was sorted to
+  const holds = pick.glyph && L.variants.find((x) => x.words.some((w) => glyphId(w.g) === pick.glyph));
+  if (holds) return holds.v;
+  const at = (st) => shapePoints(unitFrom(st), 40), byShape = L.split && pick.source !== 'alone' && pick.median && L.variants.every((x) => x.m.reg);
   if (!byShape) return VARIANT_IDS[formOf(pick) - 1] || null;
   const p = at(pick.median), d = L.variants.map((x) => shapeDistance(p, at(x.m.reg.strokes)));
   return L.variants[d.indexOf(Math.min(...d))].v;
@@ -523,8 +526,8 @@ export function systemFromStore({ attempts = [], specimens = [], calibrations = 
 /* ----------------------------------------------------------------- the spec */
 
 const r3 = (x) => (x == null ? null : Math.round(x * 1000) / 1000);
-/* A pick's entry: what the spec records for one letter. `source`: what it was judged on, letters she wrote `alone` or
-   letters cut from her `words`. */
+/* A pick's entry: what the spec records for one letter. `source`: what it was judged on, letters she wrote `alone`,
+   letters cut from her `words`, or `one` letter she took (hand-ideal.js idealEntry). */
 export function specEntry(ch, v, meas, date, source) {
   const reg = meas.reg;
   return {
@@ -562,9 +565,9 @@ export function mergeSpec(doc, picks, sys, now, dropped = []) {
   let changed = stale.length > 0 || gone.length !== had;
   for (const pick of Object.values(picks || {})) {
     const e = numbered(pick), cur = by.get(e.letter);
-    if (cur && cur.form === e.form && cur.date === e.date) continue;
+    if (cur && cur.form === e.form && cur.date === e.date && cur.glyph === e.glyph) continue;
     const { history: _h, ...curBare } = cur || {};
-    const history = cur ? [...(cur.history || []), { form: curBare.form, date: curBare.date, params: curBare.params }] : [];
+    const history = cur ? [...(cur.history || []), { form: curBare.form, date: curBare.date, params: curBare.params, ...(curBare.glyph ? { glyph: curBare.glyph, word: curBare.word } : {}) }] : [];
     by.set(e.letter, { ...e, history });
     changed = true;
   }
