@@ -46,6 +46,8 @@ hand-device.js, `onScale` / `glyphsOnScale` in hand-choose.js): her words, the l
 system is read from. A sheet measured when it was written stays as it is; the page says how many were brought over, and by how much.
 Nothing stored changes, and nothing is written into the ink.
 
+**Confirmed by Eva, Dec 31** (`docs/hand-crossing-letters-plan.md`): the two groups do differ in height, so the correction stays.
+
 The scale assumes she writes her own size rather than the size of the lines. If she fills the lines, the older letters were right as they were
 and are now read that few per cent small. The two groups' heights on the page would show it.
 

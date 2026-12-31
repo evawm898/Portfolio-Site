@@ -46,6 +46,15 @@ export const MODELS = {
   w: [[[0, 1], [0.2, 0], [0.4, 0.8], [0.6, 0], [0.8, 1]]],
   x: [[[0, 1], [0.55, 0]], [[0.55, 1], [0, 0]]],
   x1: [[[0, 1], [0.55, 0], [0.55, 1], [0, 0]]],                  // x in one stroke (a different build)
+  // x in the other orders a hand draws it in; a stroke in LATE_STROKE is put in after the word, as a t's crossbar is
+  xup: [[[0, 1], [0.55, 0]], [[0, 0], [0.55, 1]]],
+  xslash: [[[0.55, 1], [0, 0]], [[0, 1], [0.5, 0.03], [0.6, 0]]],
+  xlate: [[[0, 1], [0.5, 0.03], [0.6, 0]], [[0.55, 1], [0, 0]]],
+  xbows: [[[0, 0.92], [0.14, 1], [0.27, 0.8], [0.3, 0.5], [0.26, 0.2], [0.12, 0], [0, 0.05]], [[0.62, 0.95], [0.48, 1], [0.34, 0.8], [0.32, 0.5], [0.35, 0.2], [0.48, 0], [0.64, 0.05]]],
+  X: [[[0.1, 1.8], [0.85, 0]], [[0.95, 1.8], [0, 0]]],
+  Xup: [[[0.1, 1.8], [0.85, 0]], [[0, 0], [0.95, 1.8]]],
+  Xslash: [[[0.95, 1.8], [0, 0]], [[0.1, 1.8], [0.8, 0.05], [0.95, 0]]],
+  Xlate: [[[0.1, 1.8], [0.8, 0.05], [0.95, 0]], [[0.95, 1.8], [0, 0]]],
   yd: [[[0, 1], [0.3, 0]], [[0.62, 1], [0, -1]]],                // y of two diagonals, the second to the descender
   k: [[[0, 2], [0, 0]], [[0.45, 1], [0.04, 0.42], [0.55, 0]]],   // upper arm 35° (clear of slant's 40° cut)
   z: [[[0, 1], [0.55, 1], [0, 0], [0.6, 0]]],
@@ -187,7 +196,8 @@ export function surfaceFor(rows = 3, xh = 21) {
 /* JOINED WORDS (hand-cut.js, S36). The letters of a word written without
    lifting: each letter's last main stroke runs straight on into the next
    letter's first. Dots and crossbars come after the word, as they do in joined
-   writing. Returns { strokes, truth }: truth[rep][i] is where letter i meets
+   writing. Returns { strokes, truth, drawn }: drawn[rep][i] is the ink of
+   letter i, stroke by stroke ([{ stroke, from, to }]), without its joins; truth[rep][i] is where letter i meets
    letter i + 1 — { stroke, from, to }, the sample range of the CONNECTOR this
    fixture drew between them, or { lift: true } — so a check on the cut has an
    owner that is not the cutter.
@@ -197,11 +207,13 @@ MODELS.bj = [[[0, 2], [0, 0.2], [0.12, 0.02], [0.34, 0.03], [0.5, 0.3], [0.46, 0
 MODELS.gj = [[...arc(60, 390), [0.6, 1], [0.6, -0.7], [0.45, -0.98], [0.2, -0.9]]];
 MODELS.yj = [[[0, 1], [0, 0.25], [0.12, 0.02], [0.32, 0], [0.5, 0.2], [0.58, 1], [0.58, -0.7], [0.42, -0.95], [0.2, -0.85]]];
 const JOINED_MODELS = { b: 'bj', g: 'gj', y: 'yj' };
-const isMark = (st) => { const vs = st.map((q) => q[1]), us = st.map((q) => q[0]); const h = Math.max(...vs) - Math.min(...vs), w = Math.max(...us) - Math.min(...us); return Math.min(...vs) > 0.8 && h < 0.3 && (w > 2 * h || Math.max(h, w) < 0.3); };
+const LATE_STROKE = new Set([MODELS.xlate[1], MODELS.Xlate[1]]);
+const isMark = (st) => LATE_STROKE.has(st) || isDot(st);
+const isDot = (st) => { const vs = st.map((q) => q[1]), us = st.map((q) => q[0]); const h = Math.max(...vs) - Math.min(...vs), w = Math.max(...us) - Math.min(...us); return Math.min(...vs) > 0.8 && h < 0.3 && (w > 2 * h || Math.max(h, w) < 0.3); };
 export function writeJoined(text, reps, surface, opts = {}) {
   const r = rng(opts.seed || 7);
   const { xh, baselines } = surface, left = surface.left ?? 20, perRow = opts.perRow || reps, join = opts.join ?? 0.25;
-  const strokes = [], truth = [];
+  const strokes = [], truth = [], drawn = [];
   let t = 1000;
   const extent = (m) => { const us = m.flat().map((q) => q[0]); return [Math.min(...us), Math.max(...us)]; };
   const modelOf = (ch) => MODELS[(opts.models && opts.models[ch]) || JOINED_MODELS[ch] || ch];
@@ -217,7 +229,7 @@ export function writeJoined(text, reps, surface, opts = {}) {
       strokes.push({ samples }); t += 120;
       return strokes.length - 1;
     };
-    const joints = [], late = [];
+    const joints = [], late = [], mine = [...text].map(() => []);
     let open = null, pend = [];
     const close = () => { if (!open) return; const id = emit(open); for (const p of pend) { p.stroke = id; } open = null; pend = []; };
     [...text].forEach((ch, i) => {
@@ -226,7 +238,7 @@ export function writeJoined(text, reps, surface, opts = {}) {
       u0 -= ea;
       const place = (st) => st.map(([u, v]) => [u0 + u + (opts.shapeSd || 0) * gauss(r), v + (opts.shapeSd || 0) * gauss(r)]);
       const mains = m.filter((st) => !isMark(st));
-      late.push(...m.filter(isMark).map(place));
+      late.push(...m.filter(isMark).map((st) => ({ i, st: place(st) })));
       mains.forEach((st, s) => {
         const pts = densify(place(st), 0.6 / xh);
         if (s === 0 && open) {
@@ -244,14 +256,16 @@ export function writeJoined(text, reps, surface, opts = {}) {
           if (s === 0 && i) joints.push({ lift: true });
           close(); open = pts;
         }
+        const d = { from: open.length - pts.length, to: open.length - 1 };
+        mine[i].push(d); pend.push(d);
       });
       if (opts.lift && opts.lift(k, i)) close();
       u0 += eb;
     });
     close();
-    for (const st of late) emit(densify(st, 0.6 / xh));
-    truth.push(joints);
+    for (const { i, st } of late) { const pts = densify(st, 0.6 / xh); mine[i].push({ stroke: emit(pts), from: 0, to: pts.length - 1 }); }
+    truth.push(joints); drawn.push(mine);
     u0 += opts.gap || 1.6;
   }
-  return { strokes, truth };
+  return { strokes, truth, drawn };
 }
