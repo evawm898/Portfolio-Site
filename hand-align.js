@@ -31,7 +31,7 @@ export const P = {
   beam: 14,                           // a state this much dearer than the best one at the same point is dropped
 };
 for (const k of Object.keys(P)) P[k] = onGrid(P[k]);
-const REF = onGrid(Math.log(0.28 * 0.5 * 0.5)), NOTHING = onGrid(P.weight * 2.5);      // a point of ink no letter is known for
+const REF = onGrid(Math.log(0.28 * 0.5 * 0.5)), NOTHING = onGrid(P.weight * 2.5);      // a point of ink no letter is known for, or on the way into or out of an x
 
 /* Strokes of [u, v] → one track every STEP along the ink: { n, u, v, tx, ty, lift, at }. lift[i] = 1 where the pen was
    lifted before point i; at[i] = [stroke, fractional sample]. */
@@ -121,7 +121,8 @@ const mid = (a) => { const s = [...a].sort((x, y) => x - y); return s[s.length >
 export function rough(I, letters) {
   const n = I.n, J = letters.length, C = cutCosts(I);
   const flat = { K: 14, m: null, pc: 0, lifts: false };          // a letter nothing is known of: any ink
-  const nets = letters.map((l, j) => (l.forms.length ? l.forms : [flat]).map((M) => ({
+  const held = letters.map((l) => (l.arms ? { cost: Infinity, from: -1 } : null));
+  const nets = letters.map((l, j) => (l.arms ? [] : l.forms.length ? l.forms : [flat]).map((M) => ({
     M, E: M.m ? emission(I, M) : null, open: Math.floor(P.open * M.K), sk: onGrid(P.openSkip * (j === 0 ? P.ends : 1)), so: onGrid(P.openSkip * (j === J - 1 ? P.ends : 1)),
     p: new Float64Array(M.K).fill(Infinity), q: new Float64Array(M.K), a: new Int32Array(M.K), b: new Int32Array(M.K) })));
   const from = letters.map(() => new Int32Array(n)), out = new Float64Array(J).fill(Infinity);
@@ -130,6 +131,13 @@ export function rough(I, letters) {
   for (let i = 0; i < n; i++) {
     for (let j = 0; j < J; j++) {
       let best = Infinity, when = -1;
+      if (held[j]) {
+        // an x: begun before its first arm, over after its last, whatever lies between
+        const { lo, hi, mine } = letters[j].arms, h = held[j];
+        if (i <= lo && into[j] <= h.cost) { h.cost = into[j]; h.from = i; }
+        if (!mine[i]) h.cost += NOTHING;       // its way in or out
+        if (i >= hi) { best = h.cost; when = h.from; }
+      }
       if (n - i >= 3 * (J - 1 - j)) for (const N of nets[j]) {
         const { M, E, open, sk, so, p, q, a, b } = N, { K } = M, L = I.lift[i] ? (M.lifts ? P.liftOwn : P.liftIn) : 0, x0 = into[j] + M.pc;
         for (let k = 0; k < K; k++) {
@@ -156,16 +164,22 @@ export function rough(I, letters) {
 }
 
 /* `near`: spans from `rough`, to look around. `letters`: each { key, forms: [model] } ([] when nothing is known of it). `fixed`: her own cuts, the last point of every
-   letter but the last. → null, or { cost, spans: [[s, e]], costs, margin } — margin[j]: how much dearer the best reading
+   letter but the last. A letter with `arms` { lo, hi, mine } (an x, hand-cross.js) covers lo..hi and has no shape to be compared with. → null, or { cost, spans: [[s, e]], costs, margin } — margin[j]: how much dearer the best reading
    is that cuts elsewhere between letters j and j + 1 (only when asked for). */
 export function align(I, letters, { margins = false, fixed = null, near = null } = {}) {
   const n = I.n, J = letters.length, C = cutCosts(I);
   const len = letters.map((l) => (l.forms.length ? mid(l.forms.map((m) => m.lm)) : 14)), total = len.reduce((a, b) => a + b, 0);
   const Es = new Map(), memo = new Map();
   const seg = (j, s) => {
-    const first = j === 0, last = j === J - 1, id = `${letters[j].key}${first ? '<' : ''}${last ? '>' : ''}${s}`;
+    const first = j === 0, last = j === J - 1, { arms } = letters[j], id = `${letters[j].key}${first ? '<' : ''}${last ? '>' : ''}${arms ? `${j}/` : ''}${s}`;
     let o = memo.get(id);
     if (o) return o;
+    if (arms) {
+      o = new Float64Array(n - s).fill(Infinity);
+      if (s <= arms.lo) for (let i = s, c = 0; i < n; i++) { if (!arms.mine[i]) c += NOTHING; if (i >= arms.hi) o[i - s] = c; }
+      memo.set(id, o);
+      return o;
+    }
     o = new Float64Array(Math.min(Math.round((last ? 2.4 : 1.9) * len[j] + 8), n - s)).fill(Infinity);
     if (!letters[j].forms.length) for (let i = 0; i < o.length; i++) o[i] = onGrid(0.1 * Math.abs(i - 14)) + NOTHING * (i + 1);
     for (const M of letters[j].forms) {
