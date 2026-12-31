@@ -150,6 +150,10 @@
          in an order of the fixture's own, joined words after them, cut at the lift;
          a capital's bar kept from a later t; letters learned from every word once no
          list is being written; the same ink ruled by two scales measured alike
+     S47 x and X (hand-cross.js), drawn in ten orders inside words of letters
+         learned without one: never flagged, both strokes its own, one put in
+         after the word included; loops, bowls and a t are no crossing; a word
+         with no x keeps the very cut it had
      S37 the words to write next (hand-coverage.js): the context classes, only
          clean cuts of whole words counted, the set cover on a small vocabulary,
          her own words, strikes, what is uncovered, what her variance says of n
@@ -538,6 +542,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   await partFortyFour();
   await partFortyFive();
   await partFortySix();
+  await partFortySeven();
 
   // S4: source discipline
   const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
@@ -1032,7 +1037,7 @@ async function partThirty(CAT, C) {
 }
 
 /* The Node parts a mutant or --checks may ask for by name. */
-const LATE = { S46: () => partFortySix(), S45: () => partFortyFive(), S42: () => partFortyTwo(), S43: () => partFortyThree(), S44: () => partFortyFour(), S36: (C) => partThirtySix(C), S37: () => partThirtySeven(), S38: () => partThirtyEight(), S39: () => partThirtyNine(), S41: () => partFortyOne() };
+const LATE = { S47: () => partFortySeven(), S46: () => partFortySix(), S45: () => partFortyFive(), S42: () => partFortyTwo(), S43: () => partFortyThree(), S44: () => partFortyFour(), S36: (C) => partThirtySix(C), S37: () => partThirtySeven(), S38: () => partThirtyEight(), S39: () => partThirtyNine(), S41: () => partFortyOne() };
 
 /* S42: pen events recorded twice (hand-samples.js, Eva Dec 30). The doubled stream is made here, group by group, as her
    phone does it; what must come out is the writing it was made from. */
@@ -1579,6 +1584,61 @@ async function partFortySix() {
   const drill = (x) => ({ id: x.id, promptId: 'lower-6e', set: 'lower', text: 'n', reps: 6, createdAt: 9, ...x, surface: { ...surfaceFor(3, 24), ...x.surface, baselines: surfaceFor(3, 24).baselines }, strokes: write('n', 6, surfaceFor(3, 24), { perRow: 6, seed: 3 }).map((st) => ({ pointerType: 'pen', samples: st.samples })) });
   const xs = [old, now].map((x) => CH.systemFromStore({ specimens: [drill(x)], calibrations: cal }).xh), x0 = CH.systemFromStore({ specimens: [drill(old)] }).xh, alone = [old, now].map((x) => { const u = CH.variantUnitsOf([{ ...drill(x), promptId: 'variants-6e-A', set: 'variants', variant: 'A' }], cal).get('n').get('A')[0]; return Math.max(...u.strokes.map((s) => s.bb.y1)) - Math.min(...u.strokes.map((s) => s.bb.y0)); });
   check('S46 so are the heights she is held to, and the letters written alone', near(xs[0], xs[1]) && !near(x0, xs[1]) && near(alone[0], alone[1]), JSON.stringify([xs, x0, alone]));
+}
+
+/* S47: x and X, the letters whose strokes cross (hand-cross.js, docs/hand-crossing-letters-plan.md). The letters they stand
+   among were learned from words with no x in them: an x needs no learned shape. What must be found is the ink the
+   fixture drew for it (`drawn`), whatever the order of its strokes. */
+const X_WORDS = ['oxen', 'axle', 'next', 'taxed', 'exit', 'waxy', 'oxide', 'mixed', 'coax', 'wax'], CAP_X_WORDS = ['Xenon', 'Xavier', 'Xeno', 'Xanthic', 'Xylem', 'Xenia'];
+const X_ORDERS = { x: ['x', 'xup', 'xslash', 'xlate', 'xbows', 'x1'], X: ['X', 'Xup', 'Xslash', 'Xlate'] };
+const ENDS_LOW = ['x', 'x1', 'X'];                 // the last stroke comes down to the left: no letter is joined on from there
+async function partFortySeven() {
+  const M = await import(NODE_MOD['hand-models.js'] || here('hand-models.js')), K = await import(NODE_MOD['hand-cut.js'] || here('hand-cut.js')), RD = await import(NODE_MOD['hand-read.js'] || here('hand-read.js')), X = await import(NODE_MOD['hand-cross.js'] || here('hand-cross.js')), A = await import(NODE_MOD['hand-align.js'] || here('hand-align.js'));
+  const surf = surfaceFor(4, 21), TPL = await wordModels(), rows = [], late = [];
+  for (const [ch, orders] of Object.entries(X_ORDERS)) for (const order of orders) {
+    const row = { order, n: 0, xFlagged: 0, letters: 0, flagged: 0, off: 0, partly: 0, y: 0 };
+    (ch === 'x' ? X_WORDS : CAP_X_WORDS).forEach((w, i) => {
+      const fx = writeJoined(w, 4, surf, { ...REAL, perRow: 1, seed: 31 + i, models: { [ch]: order }, lift: (_, l) => w[l] === ch && ENDS_LOW.includes(order) }), sp = asWord(surf, w, fx), recs = K.glyphRecords(sp, TPL), j = judgeCuts(recs, fx.truth, w.length);
+      row.letters += recs.length; row.flagged += j.flagged; row.off += j.off; row.y += recs.filter((r) => r.ch === 'y' && r.flagged).length;
+      for (const r of recs.filter((q) => q.ch === ch)) {
+        row.n++; if (r.flagged) { row.xFlagged++; continue; }
+        // both strokes, nearly to their ends (a bow's last touch may go to the next letter)
+        if (!fx.drawn[r.rep][r.i].every((d) => { const L = d.to - d.from, got = r.pieces.filter((p) => p.stroke === d.stroke).reduce((a, p) => a + Math.max(0, Math.min(p.to, d.to) - Math.max(p.from, d.from)), 0); return got >= 0.85 * L; })) row.partly++;
+        if (/late/.test(order) && r.i < w.length - 1) late.push({ sp, r, d: fx.drawn[r.rep][r.i][1] });
+      }
+    });
+    rows.push(row);
+  }
+  const say = JSON.stringify(rows);
+  check('S47 an x or an X is not flagged, in whatever order and direction its two strokes were drawn, joined or lifted, the second put in after the word or not: under 5 in 100 in every one of ten orders', rows.every((r) => r.n >= 24 && r.xFlagged < 0.05 * r.n), say);
+  check('S47 both of its strokes are its own, at least 95 in 100 times in every order', rows.every((r) => r.partly <= 0.05 * r.n), say);
+  check('S47 it begins and ends where it was joined, and the letters beside it (the y of waxy too) are cut as well as in any word', rows.every((r) => r.off <= 0.06 * r.letters && r.flagged <= 0.06 * r.letters && r.y <= 1), say);
+  // up into the stem of a tall letter, and never cut inside an arm
+  const tall = ['axle', 'exbar', 'oxhide', 'boxkin'].flatMap((w, i) => { const fx = writeJoined(w, 4, surf, { ...REAL, perRow: 1, seed: 50 + i, models: { x: 'xup' } }); return K.glyphRecords(asWord(surf, w, fx), TPL).filter((r) => r.ch === 'x').map((r) => ({ w, r, d: fx.drawn[r.rep][r.i] })); });
+  check('S47 a second stroke that runs up into a tall letter (the h of oxhide) ends half way up the climb, not at the top of its stem', tall.every(({ r, d }) => !r.flagged && r.exit.at[1] > 0.6 && r.exit.at[1] < 1.6 && r.pieces.some((p) => p.stroke === d[1].stroke && Math.abs(p.to - d[1].to) < 22)), JSON.stringify(tall.map(({ w, r, d }) => [w, r.why.join(), r.exit && r.exit.at[1], r.pieces.at(-1), d[1]])));
+  let inside = 0, seen = 0;
+  for (const [ch, order] of [['x', 'xup'], ['x', 'xslash'], ['X', 'Xslash']]) (ch === 'x' ? X_WORDS : CAP_X_WORDS).forEach((w, i) => { const sp = asWord(surf, w, writeJoined(w, 4, surf, { ...REAL, perRow: 1, seed: 31 + i, models: { [ch]: order } })); K.wordReps(sp).forEach((rep) => { const r = RD.readWord(RD.inkOf(rep.strokes, w), TPL.letters, { cross: true }); if (!r || !r.limits) return; r.letters.forEach((l, j) => { if (!l.arms) return; seen++; if (r.spans[j][0] > l.arms.lo || r.spans[j][1] < l.arms.hi) inside++; }); }); });
+  check('S47 it is cut outside its arms: no join runs into one', seen > 90 && inside === 0, `${inside} of ${seen}`);
+  // the stroke put in after the word
+  check('S47 a second stroke put in after the word is a piece of the x, marked as that, last, whole, and counted in its width', late.length >= 40 && late.every(({ sp, r, d }) => {
+    const p = r.pieces[r.pieces.length - 1], u = K.glyphUnit(sp, r), all = u.strokes.flatMap((s) => s.uv.map((q) => q[0]));
+    return p.cross === true && p.stroke === d.stroke && p.from === 0 && p.to === d.to && r.marks === 1 && Math.abs(r.left - Math.min(...all)) < 2e-4 && Math.abs(r.width - (Math.max(...all) - Math.min(...all))) < 3e-4;
+  }), `${late.length} of them`);
+  check('S47 taking the joins off such an x leaves its second stroke whole', late.every(({ sp, r }) => { const u = K.glyphUnit(sp, r), t = K.trimJoins(u, 0.1, 0.1); return t && t.strokes.at(-1).uv.length === u.strokes.at(-1).uv.length && t.strokes[0].uv.length < u.strokes[0].uv.length; }));
+  // what is a crossing and what is only a loop
+  const track = (model, i) => { const t = Math.tan((20 * Math.PI) / 180); return A.trackOf(writeJoined('n', 1, surf, { perRow: 1, slantMean: 20, seed: 60 + i, models: { n: model } }).strokes.map((s) => s.samples.map(([x, y]) => { const v = (surf.baselines[0] - y) / 21; return [x / 21 - v * t, v]; }))); };
+  const loops = [...['bj', 'gj', 'yj', 'a', 'e', 'o', 'l', 'd', 'n', 'u', 'v', 'w', 'q', 's', 't', 'z']].map((m, i) => [m, X.crossingsOf(track(m, i), 'x').length]), real = Object.entries(X_ORDERS).flatMap(([ch, l]) => l.map((m, i) => [m, X.crossingsOf(track(m, i), ch).length]));
+  const bows = [[[0, 0.92], [0.14, 1], [0.27, 0.8], [0.3, 0.5], [0.26, 0.2], [0.12, 0], [0, 0.05]], [[0.62, 0.95], [0.48, 1], [0.34, 0.8], [0.32, 0.5], [0.35, 0.2], [0.48, 0], [0.64, 0.05]]];
+  loops.push(['a stroke touching itself', X.crossingsOf(A.trackOf([bows.flat()]), 'x').length]); real.push(['two bows', X.crossingsOf(A.trackOf(bows), 'x').length]);
+  check('S47 a crossing is found in every x and X, and in no other letter: not in a loop, a bowl or a t', loops.every(([, n]) => n === 0) && real.every(([, n]) => n >= 1), JSON.stringify([loops, real]));
+  // nothing else moves
+  const x0 = asWord(surf, 'next', writeJoined('next', 4, surf, { ...REAL, perRow: 1, seed: 34 })), a0 = asWord(surf, 'and', writeJoined('and', 4, surf, { ...REAL, perRow: 1, seed: 34 })), was = (sp) => { const c = K.withCuts(sp, TPL); return { ...c, cutModels: c.cutModels.replace(/\/x\d+$/, '') }; };
+  check('S47 a word with no x in it keeps the cut it had, and one with an x is cut again, once', K.isCurrentCut(was(a0), TPL) && K.isCurrentCut(was(a0)) && !K.isCurrentCut(was(x0), TPL) && !K.isCurrentCut(was(x0)) && K.isCurrentCut(K.withCuts(x0, TPL), TPL) && K.withCuts(a0, TPL).cutModels === `${TPL.key}/0`);
+  const rep = K.wordReps(x0)[0], ink = RD.inkOf(rep.strokes, 'next');
+  check('S47 no other letter is learned otherwise: what her letters are learned from is read as it was', !RD.readWord(ink, TPL.letters).limits && !!RD.readWord(ink, TPL.letters, { cross: true }).limits && M.MODEL_VERSION === 4 && K.CUT_VERSION === 3);
+  // her own cut of a word stands, crossing or not
+  const xs = K.glyphRecords(x0, TPL).filter((r) => r.rep === 0), at = K.beginnings(xs).map(([k, i], n) => [k, Math.round(i) + (n === 1 && i > 0 ? 3 : 0)]), mine = K.glyphRecords(RD.withCorrection(x0, rep, { at, own: [], when: 1 }), TPL).filter((r) => r.rep === 0);
+  check('S47 where she cut the word herself, her cuts stand', JSON.stringify(K.beginnings(mine)) === JSON.stringify(at) && mine.every((r) => r.by === 'her' && !r.flagged));
 }
 
 /* S34: navigation (docs/hand-navigation.md). The up link's history step and the
@@ -4819,6 +4879,15 @@ const SCORE_MUTANTS = [
   { id: 'a-hole-reads-as-home', file: 'hand-nav.js', breaks: ['S34 a hole'], from: "typeof stack[j] === 'string' && ", to: "" },
   { id: 'the-chooser-offers-a-thin-letter-first', file: 'hand-choose.js', breaks: ["S34 the chooser's progress"], from: "next = open.find((x) => x.ready) || open.find", to: "next = open.find" },
   { id: 'a-thin-letter-is-shut', file: 'hand-choose.js', breaks: ["S34 with only thin"], from: " || open.find((x) => x.n) || null;", to: " || null;" },
+  { id: 'a-late-second-stroke-stays-in-line', file: 'hand-cross.js', breaks: ["S47 an x or an X", "S47 it begins and ends"], from: "&& main.length > 1) next.push(", to: "&& false) next.push(" },
+  { id: 'a-loop-is-a-crossing', file: 'hand-cross.js', breaks: ["S47 a crossing is found"], from: "      if (s != null ? top * foot > 0 : top * foot < 0 || I.at[p][0] === I.at[q][0]) continue;\n", to: "" },
+  { id: 'two-bows-are-no-x', file: 'hand-cross.js', breaks: ["S47 a crossing is found", "S47 an x or an X"], from: "const TOUCH = 0.15;", to: "const TOUCH = 0;" },
+  { id: 'an-arm-runs-up-the-next-stem', file: 'hand-cross.js', breaks: ["S47 a second stroke that runs up"], from: "if (ch !== 'X' && I.at[p][0] !== I.at[q][0]) for", to: "if (false) for" },
+  { id: 'a-join-runs-into-the-x', file: 'hand-read.js', breaks: ["S47 it is cut outside its arms"], from: "[mine[j].arms ? mine[j].arms.hi - 2 : s, mine[j + 1].arms ? mine[j + 1].arms.lo + 2 : r.spans[j + 1][1]]", to: "[s, r.spans[j + 1][1]]" },
+  { id: 'the-late-stroke-has-no-width', file: 'hand-cut.js', breaks: ["S47 a second stroke put in"], from: "const both = owned[j].filter((st) => cross(j, st));", to: "const both = [];" },
+  { id: 'the-late-stroke-loses-a-join', file: 'hand-cut.js', breaks: ["S47 taking the joins off"], from: "st.size >= BODY_MIN && !st.cross)", to: "st.size >= BODY_MIN)" },
+  { id: 'an-x-keeps-its-old-cut', file: 'hand-cut.js', breaks: ["S47 a word with no x"], from: " && String(sp.cutModels || '').endsWith(crossKey(sp.text || ''))", to: "" },
+  { id: 'learning-reads-the-crossing-too', file: 'hand-read.js', breaks: ["S47 no other letter"], from: "margins = false, cross = false }", to: "margins = false, cross = true }" },
   { id: 'only-two-capitals-have-a-shape', file: 'hand-skeleton.js', breaks: ["S46 every letter"], from: "\n};", to: "\n};\nfor (const ch of 'BCDEFGHIKLMNOPQRSTUVWXYZ') delete SKELETON[ch];" },
   { id: 'a-capitals-arms-are-crossbars', file: 'hand-read.js', breaks: ["S46 the bars of a capital"], from: "if (/^[A-Z]./.test(text)) marks = marks.filter(", to: "if (false) marks = marks.filter(" },
   { id: 'a-new-word-waits-to-be-learned', file: 'hand-models.js', breaks: ["S46 one word more"], from: "  if (whole) return", to: "  if (false) return" },

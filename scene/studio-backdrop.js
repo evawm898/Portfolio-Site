@@ -7,8 +7,8 @@
 // woodwork is white paint: it is drawn as light masses and told by its shadows
 // and quirks, never by a dark outline round it.
 
-import { ROOM, offsetPath, bayOffset, wallPlan, FURNITURE } from './studio-room.js';
-import { PALETTE, streamFor, stroke, line, mass, curvedMass, polyPath, proj, hull } from './studio-paint.js';
+import { ROOM, offsetPath, bayOffset, wallPlan, FURNITURE, ART } from './studio-room.js';
+import { PALETTE, rgbOf, streamFor, stroke, line, mass, curvedMass, polyPath, proj, hull } from './studio-paint.js';
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const quad = (view, a, b, y0, y1) => proj(view, [[a[0], y0, a[1]], [b[0], y0, b[1]], [b[0], y1, b[1]], [a[0], y1, a[1]]]);
@@ -31,15 +31,23 @@ export const glassCorners = (F) => {
 // A row of brownstones under a pale wet sky, and a maple between us and them.
 // The rain takes the contrast out of all of it.
 const STREET_Z = 1400, TREE_Z = 950;
+// THE STREETLIGHTS: where each lamp hangs, and how big its light is from here. One
+// is across the way, outside the window with no curtain; one is down the street.
+// By day they are posts.
+export const POSTS = [{ x: 205, y: 300, z: 1180, size: 1 }, { x: -30, y: 292, z: 2100, size: 0.62 }];
+/** The houses over the way: where each stands, how wide, how high its cornice. */
+const houses = () => {
+  const r = streamFor('street'), out = [];
+  for (let x = -760, h = 0; x < 760; h++) { const w = 215 + r() * 40, top = 236 + r() * 46; out.push({ x, w, top, h }); x += w; }
+  return out;
+};
 export function drawStreet(ctx, view) {
   ctx.fillStyle = PALETTE.sky;
   ctx.fillRect(0, 0, view.w, view.h);
   const S = (x, y) => view.p(x, y, STREET_Z), k = view.scaleAt(STREET_Z);
   const rect = (x0, y0, x1, y1, key, name, edge = 1.2) => mass(ctx, [S(x0, y0), S(x1, y0), S(x1, y1), S(x0, y1)], PALETTE[key], name, edge);
-  const r = streamFor('street');
-  let x = -760;
-  for (let h = 0; x < 760; h++) {
-    const w = 215 + r() * 40, top = 236 + r() * 46, body = h % 2 ? 'brick' : 'stone';
+  for (const { x, w, top, h } of houses()) {
+    const body = h % 2 ? 'brick' : 'stone';
     rect(x, -400, x + w, top, body, `house${h}`);
     // a mansard with its dormers, over a cornice
     mass(ctx, [S(x + 3, top), S(x + w - 3, top), S(x + w - 14, top + 74), S(x + 14, top + 74)], PALETTE.roof, `roof${h}`, 1);
@@ -58,9 +66,82 @@ export function drawStreet(ctx, view) {
       }
     }
     stroke(ctx, [S(x, -400), S(x, top)], 1.4, PALETTE.brickShade, `party${h}`);
-    x += w;
   }
+  POSTS.forEach((L, i) => {
+    const Q = (x, y) => view.p(L.x + x, L.y + y, L.z), q = view.scaleAt(L.z);
+    stroke(ctx, [Q(26, -700), Q(26, -20), Q(20, 8), Q(4, 12)], 7 * q, PALETTE.line, `post${i}`, { vary: 0.1 });
+    mass(ctx, [Q(-13, 0), Q(13, 0), Q(6, 13), Q(-6, 13)], PALETTE.line, `postLamp${i}`, 1);
+  });
   drawTree(ctx, view);
+}
+
+// THE STREET IN THE HOUR'S LIGHT: its paint, multiplied by the light outside;
+// then what shines — some of the windows over the way (`panes`, kept as paint of
+// their own), and the lamps on their posts, blooming in the wet air.
+const css = (rgb, k = 1) => `rgb(${rgb.map(v => Math.max(0, Math.min(255, Math.round(v * k)))).join(',')})`;
+const lit = (h, k, s) => (h * 5 + k * 3 + s * 2) % 7 < 3;
+export function drawPanes(ctx, view) {
+  ctx.clearRect(0, 0, view.w, view.h);
+  const S = (x, y) => view.p(x, y, STREET_Z), k = view.scaleAt(STREET_Z);
+  for (const { x, w, top, h } of houses()) [0.28, 0.72].forEach((f, n) => {
+    for (let s = 0; s < 2; s++) if (lit(h, n, s)) {
+      const cx = x + w * f, y0 = top - 128 - s * 176, name = `lit${h}${n}${s}`, blind = 34 * ((h + n + s) % 3) / 2;
+      const box = (a, b, c, d, key, id) => mass(ctx, [S(cx + a, y0 + b), S(cx + c, y0 + b), S(cx + c, y0 + d), S(cx + a, y0 + d)], PALETTE[key], name + id, 0.8);
+      box(-23, 0, 23, 90, 'lampWarm', '');
+      if (blind) box(-23, 90 - blind, 23, 90, 'shadeSide', 'blind');
+      for (const q of [[[0, 0], [0, 90]], [[-23, 45], [23, 45]]]) stroke(ctx, q.map(([a, b]) => S(cx + a, y0 + b)), 3.4 * k, PALETTE.brickShade, name + q[0][0], { vary: 0.1 });
+    }
+  });
+  // the maple stands in front of them
+  ctx.globalCompositeOperation = 'destination-out';
+  drawTree(ctx, view);
+  ctx.globalCompositeOperation = 'source-over';
+}
+export function lightStreet(ctx, view, paint, light, panes) {
+  ctx.globalCompositeOperation = 'copy';
+  ctx.drawImage(paint, 0, 0, view.w, view.h);
+  if (light.mix.day < 1) {
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.fillStyle = css(light.street, 255); ctx.fillRect(0, 0, view.w, view.h);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = css(light.streetLift); ctx.fillRect(0, 0, view.w, view.h);
+    ctx.globalCompositeOperation = 'source-over';
+    if (panes) { ctx.globalAlpha = light.panes * 0.64; ctx.drawImage(panes, 0, 0, view.w, view.h); ctx.globalAlpha = 1; }
+    for (const L of POSTS) halo(ctx, view.p(L.x, L.y, L.z), 250 * view.scaleAt(1180) * L.size, light.post, [[0, 1], [0.045, 1], [0.09, 0.42], [0.3, 0.16], [1, 0]]);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+}
+
+/** A round of warm light added to what is there. `stops` are [how far, how much]. */
+export function halo(ctx, c, r, strength, stops, rgb = LAMP_RGB) {
+  if (!(strength > 0.004)) return;
+  const g = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, r);
+  for (const [t, a] of stops) g.addColorStop(t, `rgba(${rgb.join(',')}, ${(a * strength).toFixed(4)})`);
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.fillStyle = g;
+  ctx.fillRect(c.x - r, c.y - r, 2 * r, 2 * r);
+  ctx.globalCompositeOperation = 'source-over';
+}
+const LAMP_RGB = rgbOf(PALETTE.lampWarm);
+
+// THE ROOM IN THE HOUR'S LIGHT: its paint, multiplied by the map of what reaches
+// each part of it, lifted off black, and cut back to the paint's own shape so
+// the windows stay open. `map` is a small canvas the hour has been mixed on.
+export function lightRoom(ctx, view, paint, map, light, lamps) {
+  ctx.globalCompositeOperation = 'copy';
+  ctx.drawImage(paint, 0, 0, view.w, view.h);
+  if (map) {
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(map.canvas, 0.5, 0.5, map.w - 1, map.h - 1, 0, 0, (map.w - 1) * map.step, (map.h - 1) * map.step);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = css(light.lift); ctx.fillRect(0, 0, view.w, view.h);
+    // the air round each lit shade
+    for (const L of lamps) halo(ctx, view.p(L.x, L.y, L.z), 62 * view.scaleAt(L.z), light.on * 0.34, [[0, 1], [0.35, 0.5], [1, 0]]);
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.drawImage(paint, 0, 0, view.w, view.h);
+  }
+  ctx.globalCompositeOperation = 'source-over';
 }
 
 // THE MAPLE: boughs, then leaves laid in clumps along them, each leaf one short
@@ -127,6 +208,7 @@ export function drawRoom(ctx, view) {
     line(ctx, view, [[sg * 54, 279, 477], [sg * 54, 300, 477]], 1, PALETTE.lineSoft, `turnIn${sg}`);
     line(ctx, view, [[sg * 200, 20, 380], [sg * 200, 300, 380]], 1.6, PALETTE.trimDeep, `corner${sg}`);
   }
+  for (const piece of ART) drawPiece(ctx, view, piece);
   drawSill(ctx, view);
   drawCurtains(ctx, view);
   drawShadows(ctx, view);
@@ -231,6 +313,58 @@ function drawFacet(ctx, view, F) {
   };
   ring(0, 1.1, 'lineSoft', 'pOut');
   ring(3, 1.1, 'line', 'pIn');
+}
+
+// A FRAMED PIECE on a side wall: its shadow, the frame, the mat, and a few
+// strokes that suggest something and stop there.
+function drawPiece(ctx, view, { id, wall, z: [z0, z1], y: [y0, y1], frame, mat, idea }) {
+  const at = (z, y, out) => view.p(wall * (ROOM.halfW - out), y, z), F = 2.2;
+  const rect = (d, out, key, name, edge = 0.8) => mass(ctx, [at(z0 + d, y0 + d, out), at(z1 - d, y0 + d, out), at(z1 - d, y1 - d, out), at(z0 + d, y1 - d, out)], PALETTE[key], `${id}${name}`, edge);
+  const s = view.scaleAt((z0 + z1) / 2);
+  ctx.save(); ctx.globalAlpha = 0.34;
+  stroke(ctx, [at(z0 + 1, y0 - 1.6, 0), at(z1 - 1, y0 - 1.6, 0)], s * 2.6, PALETTE.trimDeep, `${id}cast`, { vary: 0.2 });
+  ctx.restore();
+  // the frame stands out from the wall: its near side, then its face
+  mass(ctx, [at(z0, y0, 0), at(z0, y1, 0), at(z0, y1, F), at(z0, y0, F)], PALETTE[frame === 'gilt' ? 'oakLine' : 'woodDarkSide'], `${id}edge`, 0);
+  rect(0, F, frame, 'frame');
+  const m = 2.4;
+  rect(m, F * 0.6, 'paper', 'mat', 0.6);
+  stroke(ctx, [at(z0 + 0.8, y1 - 0.7, F), at(z1 - 0.8, y1 - 0.7, F)], Math.max(0.8, s * 0.5), PALETTE[frame === 'gilt' ? 'gleam' : 'woodLight'], `${id}lit`, { vary: 0.4 });
+  stroke(ctx, [at(z0 + m, y1 - m, F), at(z1 - m, y1 - m, F)], 1, PALETTE.line, `${id}in`);
+  // the picture: `u` and `v` run 0 to 1 across it and up it
+  const d = m + mat, P = (u, v) => at(z0 + d + (z1 - z0 - 2 * d) * u, y0 + d + (y1 - y0 - 2 * d) * v, F * 0.6);
+  const block = (pts, key, name) => curvedMass(ctx, pts.map(([u, v]) => P(u, v)), PALETTE[key], `${id}${name}`, 1);
+  const dab = (pts, w, key, name, o) => stroke(ctx, pts.map(([u, v]) => P(u, v)), Math.max(0.9, w * s), PALETTE[key], `${id}${name}`, { vary: 0.4, ...o });
+  if (idea === 'hills') {
+    block([[0, 0], [1, 0], [1, 1], [0, 1]], 'leafPale', 'sky');
+    block([[0, 0], [1, 0], [1, 0.42], [0.72, 0.56], [0.45, 0.4], [0.2, 0.5], [0, 0.36]], 'leaf', 'far');
+    block([[0, 0], [1, 0], [1, 0.2], [0.6, 0.32], [0.3, 0.2], [0, 0.26]], 'leafShade', 'near');
+    dab([[0.1, 0.78], [0.5, 0.82], [0.84, 0.76]], 1.6, 'paper', 'cloud');
+  } else if (idea === 'stem') {
+    block([[0, 0], [1, 0], [1, 1], [0, 1]], 'linen', 'ground');
+    dab([[0.46, 0.04], [0.5, 0.4], [0.58, 0.7], [0.54, 0.92]], 0.8, 'leafShade', 'stem');
+    for (const [k, u, v, a] of [[0, 0.5, 0.36, -1], [1, 0.54, 0.52, 1], [2, 0.58, 0.68, -1], [3, 0.56, 0.84, 1]]) dab([[u, v], [u + a * 0.16, v + 0.09], [u + a * 0.3, v + 0.07]], 2.4, k % 2 ? 'leaf' : 'leafShade', `leaf${k}`);
+  } else if (idea === 'vessel') {
+    block([[0, 0], [1, 0], [1, 1], [0, 1]], 'brick', 'ground');
+    block([[0, 0], [1, 0], [1, 0.3], [0, 0.26]], 'uphLight', 'table');
+    block([[0.34, 0.18], [0.66, 0.18], [0.76, 0.42], [0.62, 0.62], [0.58, 0.8], [0.42, 0.8], [0.38, 0.62], [0.24, 0.42]], 'uph', 'pot');
+    dab([[0.34, 0.5], [0.3, 0.4], [0.36, 0.26]], 0.9, 'shadeLight', 'gleam');
+  } else if (idea === 'blocks') {
+    block([[0, 0], [1, 0], [1, 1], [0, 1]], 'linen', 'ground');
+    block([[0.08, 0.12], [0.5, 0.1], [0.5, 0.62], [0.1, 0.6]], 'inlay', 'a');
+    block([[0.56, 0.3], [0.92, 0.3], [0.9, 0.9], [0.55, 0.88]], 'gleamGreen', 'b');
+    block([[0.3, 0.7], [0.5, 0.7], [0.5, 0.92], [0.3, 0.9]], 'sash', 'c');
+  } else if (idea === 'water') {
+    block([[0, 0], [1, 0], [1, 1], [0, 1]], 'roof', 'sky');
+    block([[0, 0], [1, 0], [1, 0.46], [0, 0.48]], 'rain', 'sea');
+    for (let k = 0; k < 4; k++) dab([[0.12 + 0.13 * k, 0.12 + 0.08 * k], [0.4 + 0.1 * k, 0.13 + 0.08 * k], [0.58 + 0.1 * k, 0.11 + 0.08 * k]], 0.8, 'paper', `wave${k}`);
+    dab([[0.62, 0.5], [0.66, 0.66]], 1.1, 'paper', 'sail');
+  } else {
+    block([[0, 0], [1, 0], [1, 1], [0, 1]], 'gleam', 'ground');
+    dab([[0.04, 0.2], [0.4, 0.44], [0.7, 0.62], [0.96, 0.88]], 1.1, 'inlay', 'bough');
+    dab([[0.4, 0.44], [0.44, 0.7], [0.36, 0.86]], 0.7, 'inlay', 'twig');
+    for (const [k, u, v] of [[0, 0.36, 0.84], [1, 0.56, 0.66], [2, 0.74, 0.76], [3, 0.24, 0.4], [4, 0.88, 0.7]]) dab([[u - 0.05, v], [u + 0.06, v + 0.03]], 2.6, 'uphLight', `bud${k}`);
+  }
 }
 
 // THE SILL: a thin board, its shadow on the panels under it.
@@ -398,6 +532,7 @@ function drawFloor(ctx, view, plan) {
 function drawShadows(ctx, view) {
   ctx.save();
   for (const item of FURNITURE) {
+    if (item.lamp) continue;
     const bb = item.parts.reduce((b, { bb: q }) => ({ x0: Math.min(b.x0, q.x0), x1: Math.max(b.x1, q.x1), z0: Math.min(b.z0, q.z0), z1: Math.max(b.z1, q.z1) }), { x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 });
     const long = item.id === 'chaise';
     const cx = (bb.x0 + bb.x1) / 2, cz = (bb.z0 + bb.z1) / 2, rx = (bb.x1 - bb.x0) / 2, rz = (bb.z1 - bb.z0) / 2;

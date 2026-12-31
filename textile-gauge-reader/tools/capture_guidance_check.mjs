@@ -90,12 +90,7 @@ async function run(browser, copy, size) {
     await page.mouse.up();
     return { during, note: (await page.isVisible('#roiNote')) ? await page.innerText('#roiNote') : '' };
   };
-  // The calibration popup is placed when the overlay redraws, not when the page scrolls, so a ruler low in the photo
-  // leaves it below the window. Scroll to the photo and make the overlay redraw, then confirm.
   const confirmScale = async () => {
-    await page.evaluate(() => { document.getElementById('viewer').scrollIntoView({ block: 'center' }); window.dispatchEvent(new Event('resize')); });
-    const low = await page.evaluate(() => Math.max(0, document.getElementById('calPopup').getBoundingClientRect().bottom - innerHeight + 8));
-    if (low) await page.evaluate((d) => { window.scrollBy(0, d); window.dispatchEvent(new Event('resize')); }, low);
     await page.click('#calConfirm');
     await page.waitForSelector('#roiConfirm:not([disabled])');
   };

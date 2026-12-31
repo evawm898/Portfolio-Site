@@ -4676,6 +4676,31 @@ mode, five course readings are newly confident and more than 10% off, each "unce
 One comes off (`knit_09`, box over the ruler, now no result). The two `knit_09` −5° runs are also the two new
 card-silent ones: the card says Confident. They are pinned as strict xfails in `tests/test_bad_input_sweep.py`.
 
+### The public page catches up with the dev copy (2026-12-31)
+
+**Frontend only: no analyzer, consensus or status change; scorecard, sweep and verify are identical to `main`.**
+
+The page exists twice (public at the repo root, dev in `frontend/`). A line-by-line diff of the two found **one shipped
+feature missing from the public page: #518**, wale direction detected and pre-selected. The public page had gone on
+assuming "vertical" without a word, which on a sideways photo swaps the two axes. It is ported as it stood: the detected
+direction is picked and said in plain words, an unsure one picks nothing and Continue waits. Everything else in the
+two scripts was already the same, line for line.
+
+**The scale popup is always inside the window.** It is placed on the window, not on the page, and was only placed when
+the photo was redrawn, so with the ruler low in the photo it opened below the window and scrolling did not bring it (or
+the only Confirm button) into view. `positionCalPopup` now opens it under the marks where it fits, above them where it
+does not, and against the nearest edge when the marks are off screen; it follows scrolling and its own changes of size.
+On a phone the photo starts below the first screen, so the popup is on screen before the marks are.
+
+**Kept from drifting again:** `tests/test_frontend_copies_match.py` (in CI) fails when the scripts differ in anything but
+`API_BASE_URL`, or the page bodies in anything but the link at the top left. A change to the public copy alone does not
+start that workflow; the next change under `textile-gauge-reader/` catches it. `node tools/public_page_check.mjs` drives
+both copies at 1280 and 390 px (by hand: it needs a browser); on `main` as it was, it fails from the first popup check on.
+
+**Two differences left as they are, unclear whether meant:** the dev copy still has the page's colours from before #512
+and #626; and served by the backend it never calls the backend, because `API_BASE_URL` is `""` there and every call is
+skipped when it is empty (first noted under #449).
+
 ### Capture guidance in the page (2026-12-31)
 
 **Page and copy only: no analyzer, consensus, calibration or status change.** What is left of the sweep's

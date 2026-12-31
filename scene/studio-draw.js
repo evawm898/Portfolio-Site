@@ -1,4 +1,4 @@
-// scene/studio-draw.js — the front plane of scene 4: the furniture and the two
+// scene/studio-draw.js — the front plane of scene 4: the furniture and the
 // cats, in one painter's order, drawn every frame.
 //
 // THE PLANES, back to front: the street (studio-backdrop.js, once per resize),
@@ -14,7 +14,8 @@
 import { FURNITURE, NODES, CAMERA, onSurface, pointInPoly } from './studio-room.js';
 import { solveRig } from './studio-rig.js';
 import { toeWorld } from './studio-cat.js';
-import { PALETTE, stroke, line, mass, curvedMass, proj, hull, recorder, replay } from './studio-paint.js';
+import { PALETTE, rgbOf, stroke, line, mass, curvedMass, proj, hull, recorder, replay } from './studio-paint.js';
+import { isDay, lightOn, seen } from './studio-light.js';
 
 export { PALETTE };
 
@@ -26,6 +27,7 @@ const TONE = {
   lacquer: ['lacquerTop', 'lacquer', 'lacquerSide', 'lacquerLight'],
   uph: ['uphTop', 'uph', 'uphSide', 'uphLight'],
   uphDark: ['uphDarkTop', 'uphDark', 'uphDarkSide', 'uphDarkLight'],
+  shade: ['shadeTop', 'shade', 'shadeSide', 'shadeLight'],
 };
 
 function partMarks(view, part) {
@@ -107,65 +109,84 @@ function partMarks(view, part) {
 // The marks are computed once per view — a resize makes a new one — and kept
 // beside it; a frame replays them.
 const marksByView = new WeakMap();
-function drawPart(ctx, view, part) {
+function drawPart(ctx, view, part, light) {
   let byPart = marksByView.get(view);
   if (!byPart) { byPart = new Map(); marksByView.set(view, byPart); }
   let marks = byPart.get(part);
   if (!marks) { marks = partMarks(view, part); byPart.set(part, marks); }
-  replay(ctx, marks);
+  replay(ctx, marks, light && !isDay(light) ? litColours(ctx, view, part, light) : undefined);
+}
+
+// A PIECE OF FURNITURE IN THE HOUR'S LIGHT. The palette's key says which way a
+// surface faces (its top, its front, its side), so each is lit where it stands
+// and as it faces. A long piece is lit at four places along its length and runs
+// between them. Worked out once for each light, and kept with it.
+const litByLight = new WeakMap(), RGB = Object.fromEntries(Object.entries(PALETTE).filter(([, v]) => v[0] === '#').map(([k, v]) => [k, rgbOf(v)]));
+const UP = [0, 1, 0], AT_US = [0, 0, -1];
+function litColours(ctx, view, part, light) {
+  let byPart = litByLight.get(light);
+  if (!byPart || byPart.view !== view) { byPart = Object.assign(new Map(), { view }); litByLight.set(light, byPart); }
+  let made = byPart.get(part);
+  if (!made) byPart.set(part, made = new Map());
+  const b = part.bb, x = (b.x0 + b.x1) / 2, side = [x > CAMERA.x ? -1 : 1, 0, 0];
+  const at = (key, z) => {
+    if (part.tone === 'shade') {   // lit from inside
+      const from = lightOn(light, x, b.y1, z, AT_US), glow = RGB[key === 'shadeLight' ? 'shadeOnLight' : 'shadeOn'];
+      return seen([0, 1, 2].map(k => (RGB[key][k] * from[k] + light.lift[k]) * (1 - light.on) + glow[k] * light.on), [1, 1, 1], [0, 0, 0]);
+    }
+    const top = /Top$/.test(key), edge = /Side$/.test(key);
+    const L = top ? lightOn(light, x, b.y1 + 1, z, UP, true) : edge ? lightOn(light, x > CAMERA.x ? b.x0 : b.x1, (b.y0 + b.y1) / 2, z, side, true)
+      : /Light$/.test(key) || key === 'gilt' ? lightOn(light, x, b.y1 + 1, z, [0, 0.8, -0.6], true) : lightOn(light, x, (b.y0 + 2 * b.y1) / 3, b.z0, AT_US, true);
+    return seen(RGB[key], L, light.lift);
+  };
+  return (key) => {
+    let c = made.get(key);
+    if (c) return c;
+    if (b.z1 - b.z0 < 60) c = at(key, (b.z0 + b.z1) / 2);
+    else {
+      const p = view.p(x, b.y1, b.z0), q = view.p(x, b.y1, b.z1);
+      c = ctx.createLinearGradient(p.x, p.y, q.x, q.y);
+      for (let i = 0; i <= 5; i++) { const z = b.z0 + (b.z1 - b.z0) * i / 5, s = view.scaleAt(z); c.addColorStop(Math.max(0, Math.min(1, (s - p.s) / (q.s - p.s))), at(key, z)); }
+    }
+    made.set(key, c);
+    return c;
+  };
 }
 
 const camDist = (x, y, z) => Math.hypot(x - CAMERA.x, y - CAMERA.y, z - CAMERA.z);
 // ---------------------------------------------------------------- the cat --
-// THE STYLE: a cute, minimal black-cat silhouette. One pure black fill, no
-// outline, no shading; large white ring eyes; ears as sharp triangles off the
-// top of the head; three white whiskers a side; a thick tapered tail; and NO
-// VISIBLE LEGS — a low soft body with four paws under it.
+// A CLASSIC CAT SILHOUETTE: one pure black shape, no outline, no shading, no
+// grey, and everything that says "cat" said by its edge — the deep chest and the
+// tuck behind it, the haunch, the stifle and the clear corner of the hock, small
+// paws, ears that come to a point, and a tail that is the end of the spine.
 //
-// THE BODY IS HUNG ON ITS LEGS, so a step can be seen in it. Each leg gives the
-// silhouette three things and nothing else: a BLADE (the shoulder or haunch it
-// hangs from, up as it bears, swinging against the paw), a MASS (the thigh or
-// the chest, part of the way down to the paw, so it follows the paw and lifts
-// with it), and a STUB from that mass to the paw. The body's skirt hangs a paw's
-// height off the floor: a planted paw stands below it, and one picked up goes
-// into it. A belly slung between the two ends keeps the underside a shallow
-// arch. No knee and no joint survives, whatever the rig did with them.
-//
-// Every number here is a drawing proportion, in world cm or as a factor on the
-// rig's own radius, and none of it reaches the motion.
+// The skeleton is studio-rig.js's; this file puts flesh on it. Every number here
+// is a drawing proportion in world cm, and none of it reaches the motion.
 const STYLE = {
-  body: 1.06,                // the spine's discs, rounder than the rig's
-  head: 1.34,                // the head and everything on it, about its centre: big, cute
-  earTip: 1.08,              // the ear's tip pushed further out: a sharper point
-  muzzle: 0.8,               // a small snout, read only in profile
-  mass: [5.0, 6.0],          // the chest and the thigh
-  massAt: [0.40, 0.40],      // how far DOWN the leg each sits
-  massOut: [0.56, 0.62],     // and how far OUT toward the paw: further, so the haunch swings with its step and the stub stays short
-  blade: [6.0, 7.0],         // the shoulder blade and the haunch
-  bladeUp: [1.5, 0.6],       // over the joint
-  bladeSwing: [-0.2, 0.1],   // of the paw's lead: a blade tips back as its paw reaches
-  slim: 0.3,                 // how much an upright back narrows the shoulders
-  stub: 3.7, paw: 2.35, pawUp: 1.9, toe: 1.0,   // the stub's top, the paw, its centre's height, its toe
-  belly: 6.2, bellyDrop: 4.9,// a disc slung under the middle of the back
-  tail: [2.4, 0.95],         // root and tip radius
-  eyeR: 1.6, eyeW: 0.45, eyeMinW: 1.4,    // a ring, cm; its stroke never under 1.4 px
-  eyeFacing: -0.15,          // an eye is drawn until it has turned this far past profile
-  whiskerLen: 6.4, whiskerW: 0.16, whiskerMinW: 0.75,
+  // each leg is one curve through its joints, thickest where the muscle is:
+  // [how far along, radius], 0 the root, 1 the elbow or stifle, 2 the wrist or
+  // hock, 3 the paw
+  fore: [[0, 3.7], [0.5, 3.2], [1, 2.15], [1.35, 1.95], [2, 1.32], [2.5, 1.3], [3, 1.45]],
+  hind: [[0, 4.5], [0.5, 3.9], [1, 2.6], [1.35, 2.25], [1.8, 1.4], [2, 1.35], [2.5, 1.2], [3, 1.42]],
+  toe: 1.25,
+  seat: 2.7,                 // the muscle at the root of the tail
+  ham: [0.42, 1.7],          // where on the shin the back of the thigh ends, and how thick
+  heel: [1.0, 0.85],         // the point of the hock, out past the joint
+  tricep: 2.9,               // the ribs behind the shoulder, webbed to the elbow
+  flank: [1.9, 0.72],        // the fold of skin from the stifle to the belly: its end, and a share of the belly's own width
+  tail: [2.0, 0.85],         // root and tip
+  eye: [1.15, 0.8],          // half the width and half the height of an eye
+  eyeFacing: [0.12, 0.5],    // an eye narrows to nothing as its face turns through this
 };
 export const CAT_STYLE = STYLE;
 
 const v3 = {
   add: (p, ...terms) => { const r = [...p]; for (const [k, v] of terms) { r[0] += v[0] * k; r[1] += v[1] * k; r[2] += v[2] * k; } return r; },
-  sub: (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]],
   dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
   unit: (a) => { const m = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / m, a[1] / m, a[2] / m]; },
 };
 const toCamera = (q) => v3.unit([CAMERA.x - q[0], CAMERA.y - q[1], CAMERA.z - q[2]]);
 
-function disc(ctx, view, q, r) {
-  const p = view.p(q[0], q[1], q[2]);
-  discAt(ctx, p.x, p.y, Math.max(0.5, r * p.s));
-}
 // A TAPERED CAPSULE between two world points: two discs and the band of their
 // two EXTERNAL TANGENTS, every subpath wound the same way as ctx.arc. The band
 // is built on the true tangents, not on the perpendicular at each end: on a
@@ -194,15 +215,17 @@ function capsule(ctx, view, a, b, ra, rb) {
 }
 function discAt(ctx, x, y, r) { ctx.moveTo(x + r, y); ctx.arc(x, y, r, 0, Math.PI * 2); }
 
-// A circle's points on screen, sampled densely enough that a hull through them
-// is its own tangent to a tenth of a pixel.
-const RING_N = 32;
-function ringPts(out, view, q, r) {
-  const p = view.p(q[0], q[1], q[2]), R = Math.max(0.5, r * p.s);
-  for (let k = 0; k < RING_N; k++) {
-    const a = 2 * Math.PI * k / RING_N;
-    out.push({ x: p.x + R * Math.cos(a), y: p.y + R * Math.sin(a) });
+// FLESH OVER SEVERAL BALLS AT ONCE: the convex hull of their outlines on screen,
+// wound as ctx.arc is. Each ball is sampled closely enough that the hull is its
+// own tangent to a tenth of a pixel.
+const RING = Array.from({ length: 24 }, (_, k) => [Math.cos(2 * Math.PI * k / 24), Math.sin(2 * Math.PI * k / 24)]);
+function flesh(ctx, view, balls) {
+  const pts = [];
+  for (const [q, r] of balls) {
+    const p = view.p(q[0], q[1], q[2]), R = r * p.s;
+    if (R < 0.3) pts.push({ x: p.x, y: p.y }); else for (const [c, s] of RING) pts.push({ x: p.x + R * c, y: p.y + R * s });
   }
+  polyPath(ctx, hull(pts));
 }
 function polyPath(ctx, P) {
   if (P.length < 3) return;
@@ -211,156 +234,78 @@ function polyPath(ctx, P) {
   ctx.closePath();
 }
 
-// The cat's drawing geometry, in world cm, from the rig: the parts the
-// silhouette is made of, and where the face's marks go. Pure, so the gate can
-// measure it.
-export function catShape(rig) {
-  const H = rig.head, k = STYLE.head;
-  const scaleOnHead = (q, f = k) => v3.add(H.c, [f, v3.sub(q, H.c)]);
-  const torso = rig.spine.slice(0, 6).map(s => ({ p: s.p, r: s.r * STYLE.body }));
-  const neck = rig.spine[rig.spine.length - 1];
-  const up = [0, 1, 0];
-  // the body's forward on the floor, for a toe and for a blade's swing
-  const A = rig.spine[1].p, Z = rig.spine[5].p, fl = Math.hypot(Z[0] - A[0], Z[2] - A[2]) || 1;
-  const fwd = [(Z[0] - A[0]) / fl, 0, (Z[2] - A[2]) / fl];
-  // how upright the back is: a sitting cat's shoulders slope into its neck, and
-  // a leaping one's body draws out long
-  const upright = Math.min(1, Math.abs(Z[1] - A[1]) / (Math.hypot(fl, Z[1] - A[1]) || 1)), slim = 1 - STYLE.slim * upright * upright;
-  const limbs = rig.legs.map((L) => {
-    const j = L.fore ? 0 : 1, r = STYLE.mass[j];
-    const paw = v3.add(L.paw, [STYLE.pawUp, up]);
-    const d = v3.sub(paw, L.root), o = STYLE.massOut[j];
-    const c = [L.root[0] + o * d[0], L.root[1] + STYLE.massAt[j] * d[1], L.root[2] + o * d[2]];
-    // sitting and lying, the thigh rests on the floor instead of sinking in it
-    if (rig.ground != null) { const lo = rig.ground + r - 0.5, gap = c[1] - lo; c[1] = lo + (gap + Math.sqrt(gap * gap + 1)) / 2; }
-    return { fore: L.fore, paw, toe: v3.add(paw, [STYLE.toe, fwd], [-0.35, up]), mass: { p: c, r },
-      blade: { p: v3.add(L.root, [STYLE.bladeUp[j], up], [STYLE.bladeSwing[j] * L.lead, fwd], [L.fore ? -7 * upright * upright : 0, up]), r: STYLE.blade[j] * (L.fore ? slim : 1) } };
-  });
-  const m3 = rig.spine[3];
-  const bellyY = m3.p[1] - STYLE.bellyDrop;
-  const belly = { p: [m3.p[0], rig.ground != null ? Math.max(bellyY, rig.ground + STYLE.belly - 0.6) : bellyY, m3.p[2]], r: STYLE.belly };
-  const ears = rig.ears.map(([a, tip, b]) => [scaleOnHead(a), scaleOnHead(tip, k * STYLE.earTip), scaleOnHead(b)]);
-  const n = rig.tail.length;
-  const tail = rig.tail.map((t, i) => ({ p: t.p, r: STYLE.tail[1] + (STYLE.tail[0] - STYLE.tail[1]) * Math.pow(1 - i / (n - 1), 1.15) }));
-  const eyes = rig.eyes.map(e => ({ c: scaleOnHead(e.c), n: e.n, open: e.open }));
-  const muzzle = { c: scaleOnHead(rig.muzzle.c), r: rig.muzzle.r * STYLE.muzzle };
-  return { torso, neck: { p: neck.p, r: neck.r }, head: { c: H.c, r: H.r * k, f: v3.unit(H.f), s: v3.unit(H.s), u: v3.unit(H.u) }, muzzle, ears, tail, limbs, belly, eyes };
-}
+// a curve through a run of points (Catmull-Rom), `per` steps to each
+const through = (P, per) => {
+  const out = [], at = (i) => P[Math.max(0, Math.min(P.length - 1, i))];
+  for (let i = 0; i < P.length - 1; i++) for (let j = 0; j < per; j++) {
+    const t = j / per, [a, b, c, d] = [at(i - 1), at(i), at(i + 1), at(i + 2)];
+    out.push([0, 1, 2].map(k => 0.5 * (2 * b[k] + (c[k] - a[k]) * t + (2 * a[k] - 5 * b[k] + 4 * c[k] - d[k]) * t * t + (3 * b[k] - a[k] - 3 * c[k] + d[k]) * t * t * t)));
+  }
+  out.push(P[P.length - 1]);
+  return out;
+};
+const girth = (table, x) => { let i = 1; while (i < table.length - 1 && x > table[i][0]) i++; const [x0, r0] = table[i - 1], [x1, r1] = table[i], t = Math.max(0, Math.min(1, (x - x0) / (x1 - x0))); return r0 + (r1 - r0) * t * t * (3 - 2 * t); };
+const PER = 5;
+const TAILS = Array.from({ length: 64 }, (_, k) => k / 63).map(f => STYLE.tail[1] + (STYLE.tail[0] - STYLE.tail[1]) * Math.pow(1 - f, 0.85));
 
-// ONE SILHOUETTE, ONE FILL. Everything in the cat's ink — the body's two ends,
-// the stubs, tail, body, neck, head, muzzle, ears — goes into a single path and is
-// filled once, so no two parts meet along an anti-aliased edge (two fills of
-// one colour that only touch leave a hairline of the ground between them).
-// Then the face, in white, on top: rings for eyes and three whiskers a side.
-export function drawCat(ctx, view, rig) {
-  const S = catShape(rig);
+// ONE SILHOUETTE, ONE FILL. Everything in the cat's ink goes into a single path
+// and is filled once, so no two parts meet along an anti-aliased edge (two fills
+// of one colour that only touch leave a hairline of the ground between them).
+export function drawCat(ctx, view, rig, { eyes = true } = {}) {
+  const T = rig.trunk, up = [0, 1, 0], mix = (a, b, t) => [0, 1, 2].map(k => a[k] + (b[k] - a[k]) * t);
   ctx.beginPath();
-  // each end of the body: the convex hull of its half of the spine, its two
-  // masses, its two blades and the belly, wound as ctx.arc is. The blades are IN
-  // the hull, so a shoulder coming up lifts the line of the back and is not a
-  // knob standing on it
-  for (const fore of [true, false]) {
-    const pts = [];
-    for (const t of fore ? S.torso.slice(3) : S.torso.slice(0, 4)) ringPts(pts, view, t.p, t.r);
-    for (const L of S.limbs) if (L.fore === fore) { ringPts(pts, view, L.mass.p, L.mass.r); ringPts(pts, view, L.blade.p, L.blade.r); }
-    ringPts(pts, view, S.belly.p, S.belly.r);
-    polyPath(ctx, hull(pts));
+  const tail = through(rig.tail.map(q => q.p), 2), m = tail.length - 1, thick = (k) => TAILS[Math.round(k / m * 63)];
+  for (let i = 0; i < m; i++) capsule(ctx, view, tail[i], tail[i + 1], thick(i), thick(i + 1));
+  for (let i = 0; i < T.length - 1; i++) flesh(ctx, view, [[T[i].a, T[i].r], [T[i].b, T[i].r], [T[i + 1].a, T[i + 1].r], [T[i + 1].b, T[i + 1].r]]);
+  const loin = T[Math.round(T.length * 0.4)], ribs = T[Math.round(T.length * 0.56)];
+  for (const L of rig.legs) {
+    const [root, mid, low] = L.pts, paw = v3.add(L.paw, [STYLE.fore[6][1], up]), toe = v3.add(L.toe, [STYLE.toe, up]);
+    const table = L.fore ? STYLE.fore : STYLE.hind, C = through([root, mid, low, paw], PER);
+    for (let i = 0; i < C.length - 1; i++) capsule(ctx, view, C[i], C[i + 1], girth(table, i / PER), girth(table, (i + 1) / PER));
+    if (L.fore) flesh(ctx, view, [[root, table[0][1]], [ribs.b, STYLE.tricep], [mid, table[2][1] * 0.9]]);
+    else {
+      const seat = rig.seat[L.i - 2];
+      flesh(ctx, view, [[root, table[0][1]], [seat, STYLE.seat], [mid, table[2][1]]]);
+      flesh(ctx, view, [[seat, STYLE.seat], [mid, table[2][1]], [mix(mid, low, STYLE.ham[0]), STYLE.ham[1]]]);
+      flesh(ctx, view, [[mid, STYLE.flank[0]], [loin.b, loin.r * STYLE.flank[1]], [root, STYLE.flank[0]]]);
+      const out = v3.unit(v3.add(low, [-0.6, mid], [-0.4, paw]));
+      capsule(ctx, view, low, v3.add(low, [STYLE.heel[0], out]), table[5][1], STYLE.heel[1]);
+    }
+    capsule(ctx, view, paw, toe, table[table.length - 1][1], STYLE.toe);
   }
-  for (const L of S.limbs) {
-    capsule(ctx, view, L.mass.p, L.paw, STYLE.stub, STYLE.paw);
-    capsule(ctx, view, L.paw, L.toe, STYLE.paw, STYLE.paw * 0.86);
-  }
-  for (let i = 0; i < S.tail.length - 1; i++) capsule(ctx, view, S.tail[i].p, S.tail[i + 1].p, S.tail[i].r, S.tail[i + 1].r);
-  for (let i = 0; i < S.torso.length - 1; i++) capsule(ctx, view, S.torso[i].p, S.torso[i + 1].p, S.torso[i].r, S.torso[i + 1].r);
-  capsule(ctx, view, S.torso[S.torso.length - 1].p, S.neck.p, S.torso[S.torso.length - 1].r, S.neck.r * 1.05);
-  capsule(ctx, view, S.neck.p, S.head.c, S.neck.r * 1.05, S.head.r * 0.72);
-  disc(ctx, view, S.head.c, S.head.r);
-  disc(ctx, view, S.muzzle.c, S.muzzle.r);
-  // THE EARS ARE CUT FROM PAPER FACING THE CAMERA. The rig's ear is a flat
-  // triangle in the head's fore-and-up plane, so head-on it is seen edge-on
-  // as a hairline spike. Here an ear keeps the rig's base and tip but is drawn
-  // as a triangle of its own true width across the screen line from base to
-  // tip, the tip at least 1.35 base-widths out (pushed out from the head's
-  // centre where the ear points straight at the lens).
-  const ph = view.p(S.head.c[0], S.head.c[1], S.head.c[2]);
-  for (const [qa, qt, qb] of S.ears) {
-    const pb = view.p((qa[0] + qb[0]) / 2, (qa[1] + qb[1]) / 2, (qa[2] + qb[2]) / 2), pt = view.p(qt[0], qt[1], qt[2]);
-    const halfW = 0.5 * Math.hypot(qa[0] - qb[0], qa[1] - qb[1], qa[2] - qb[2]) * pb.s;
-    let dx = pt.x - pb.x, dy = pt.y - pb.y, len = Math.hypot(dx, dy);
-    const out = Math.hypot(pb.x - ph.x, pb.y - ph.y);
-    if (len < 1e-6) { dx = pb.x - ph.x; dy = pb.y - ph.y; len = out || 1; if (!out) { dx = 0; dy = -1; len = 1; } }
-    const ux = dx / len, uy = dy / len, h = Math.max(len, 3 * halfW * 0.9);
-    const tip = { x: pb.x + ux * h, y: pb.y + uy * h };
-    let a = { x: pb.x - uy * halfW, y: pb.y + ux * halfW }, c = { x: pb.x + uy * halfW, y: pb.y - ux * halfW };
-    if ((tip.x - a.x) * (c.y - a.y) - (tip.y - a.y) * (c.x - a.x) < 0) [a, c] = [c, a];
-    ctx.moveTo(a.x, a.y); ctx.lineTo(tip.x, tip.y); ctx.lineTo(c.x, c.y); ctx.closePath();
-  }
+  const H = rig.head, b = (x) => [x.p, x.r];
+  flesh(ctx, view, [b(H.skull), b(H.brow), ...H.cheeks.map(b)]);
+  flesh(ctx, view, [b(H.brow), b(H.nose), ...H.pads.map(b)]);
+  flesh(ctx, view, [...H.cheeks.map(b), ...H.pads.map(b), b(H.chin)]);
+  for (const e of rig.ears) flesh(ctx, view, [...e.base.map(q => [q, 0]), [e.tip, 0]]);
   ctx.fillStyle = PALETTE.cat; ctx.fill('nonzero');
   // THE SAME PATH, STROKED HAIR-THIN IN THE SAME INK. Skia's analytic
   // antialiasing leaves a faint seam (7 % short of full cover, measured on a
-  // 2x headless raster, on main as well) along an INTERNAL edge of an
-  // overlapping nonzero path — the top of a disc inside the body, say. A
-  // stroke of the one path in the one ink puts full cover on every such edge;
+  // 2x headless raster) along an INTERNAL edge of an overlapping nonzero path.
+  // A stroke of the one path in the one ink puts full cover on every such edge;
   // on the outer edge it grows the silhouette by half a pixel, no outline.
   ctx.strokeStyle = PALETTE.cat; ctx.lineWidth = 1; ctx.lineJoin = 'round'; ctx.stroke();
-  drawFace(ctx, view, S);
+  if (eyes) drawEyes(ctx, view, rig);
 }
 
-// THE FACE. The eyes carry a black cat on a dark chaise, so they are big, pure
-// white and drawn whenever the face is turned toward the camera at all —
-// head-on, three-quarter and in profile (the near eye), until it is turned this
-// far past profile. A ring is foreshortened by how squarely it faces, but never
-// below half its width, and it is kept inside the head's own disc so it never
-// reads off the silhouette. Shut, it is a white arc; half shut, a squashed ring.
-function drawFace(ctx, view, S) {
-  const H = S.head, pc = view.p(H.c[0], H.c[1], H.c[2]), headR = H.r * pc.s;
-  ctx.strokeStyle = PALETTE.eye;
-  ctx.lineCap = 'round';
-  // the head's up on screen: the rings stand on it
-  const pu = view.p(H.c[0] + H.u[0], H.c[1] + H.u[1], H.c[2] + H.u[2]);
-  const ux = pu.x - pc.x, uy = pu.y - pc.y;
-  const rot = Math.hypot(ux, uy) > 1e-6 ? Math.atan2(uy, ux) + Math.PI / 2 : 0;
-  const rings = [];
-  for (const e of S.eyes) {
-    const facing = v3.dot(toCamera(e.c), v3.unit(e.n));
-    if (facing < STYLE.eyeFacing) continue;
-    const p = view.p(e.c[0], e.c[1], e.c[2]);
-    const R = STYLE.eyeR * p.s, w = Math.max(STYLE.eyeMinW, STYLE.eyeW * p.s);
-    const rx = R * (0.62 + 0.38 * Math.max(0, Math.min(1, facing)));
-    // inside the head disc, ring and stroke both
-    let x = p.x, y = p.y;
-    const dx = x - pc.x, dy = y - pc.y, d = Math.hypot(dx, dy), room = headR - R - w;
-    if (d > room && d > 1e-6) { x = pc.x + dx * Math.max(0, room) / d; y = pc.y + dy * Math.max(0, room) / d; }
-    rings.push({ x, y, R, rx, w, facing, open: e.open });
+// THE EYES, when it has them: two plain almonds of the eye colour, no ring and
+// no pupil, each narrowed by how far it is turned. A cat whose face is turned
+// away shows none.
+function drawEyes(ctx, view, rig) {
+  const H = rig.head, s = v3.unit(H.s), u = v3.unit(H.u), f = v3.unit(H.f);
+  ctx.fillStyle = PALETTE.eye;
+  for (let k = 0; k < 2; k++) {
+    const e = rig.eyes[k], sg = k ? -1 : 1;
+    const turned = (v3.dot(toCamera(e.c), v3.unit(e.n)) - STYLE.eyeFacing[0]) / (STYLE.eyeFacing[1] - STYLE.eyeFacing[0]);
+    if (turned <= 0.2 || e.open < 0.12) continue;
+    const wide = STYLE.eye[0] * Math.min(1, 0.35 + 0.65 * turned);
+    // the almond, laid on the face: its outer corner a little higher
+    const P = Array.from({ length: 20 }, (_, i) => {
+      const a = i / 20 * 2 * Math.PI, x = Math.cos(a), y = Math.sin(a) * Math.pow(Math.abs(Math.sin(a)), 0.35);
+      return view.p(...v3.add(e.c, [wide * x * sg, s], [-wide * 0.55 * x, f], [STYLE.eye[1] * y * e.open + 0.22 * x, u]));
+    });
+    ctx.beginPath(); polyPath(ctx, P); ctx.fill();
   }
-  // two rings that would touch are one eye seen past the other: the nearer
-  // (the one facing the camera more squarely) is drawn alone, as in profile
-  if (rings.length === 2 && Math.hypot(rings[0].x - rings[1].x, rings[0].y - rings[1].y) < rings[0].rx + rings[1].rx + rings[0].w) {
-    rings.splice(rings[0].facing >= rings[1].facing ? 1 : 0, 1);
-  }
-  for (const g of rings) {
-    ctx.lineWidth = g.w;
-    ctx.beginPath();
-    if (g.open < 0.25) ctx.ellipse(g.x, g.y, g.rx, g.R * 0.6, rot, 0.12 * Math.PI, 0.88 * Math.PI);
-    else ctx.ellipse(g.x, g.y, g.rx, g.R * Math.min(1, g.open), rot, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  // whiskers: three a side from the cheek, fanned, drawn while that cheek is
-  // turned toward the camera
-  const m = S.muzzle.c, pm = view.p(m[0], m[1], m[2]);
-  ctx.lineWidth = Math.max(STYLE.whiskerMinW, STYLE.whiskerW * pm.s);
-  ctx.beginPath();
-  for (const sg of [1, -1]) {
-    const side = v3.add([0, 0, 0], [sg, H.s], [0.4, H.f]);
-    if (v3.dot(toCamera(m), v3.unit(side)) < 0) continue;
-    const root = v3.add(m, [sg * 1.0, H.s], [0.2, H.f]);
-    for (const j of [-1, 0, 1]) {
-      const dir = v3.unit(v3.add([0, 0, 0], [sg, H.s], [0.42, H.f], [0.3 * j - 0.06, H.u]));
-      const a = view.p(...v3.add(root, [0.5, dir])), b = view.p(...v3.add(root, [STYLE.whiskerLen, dir]));
-      ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
-    }
-  }
-  ctx.stroke();
 }
 
 // The surface under a point: the highest node at or below `y` whose surface
@@ -454,11 +399,11 @@ export function drawOrder(cats, legEdges = []) {
   return list;
 }
 
-export function drawActors(ctx, view, cats, legEdges, rigs) {
+export function drawActors(ctx, view, cats, legEdges, rigs, look, light) {
   ctx.clearRect(0, 0, view.w, view.h);
   for (const d of drawOrder(cats, legEdges)) {
-    if (d.part) drawPart(ctx, view, d.part);
-    else { drawShadow(ctx, view, cats[d.cat]); drawCat(ctx, view, rigs[d.cat]); }
+    if (d.part) drawPart(ctx, view, d.part, light);
+    else { drawShadow(ctx, view, cats[d.cat]); drawCat(ctx, view, rigs[d.cat], look); }
   }
 }
 

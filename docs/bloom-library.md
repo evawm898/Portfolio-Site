@@ -19,6 +19,7 @@ Changing the phrase later signs every device out; the designs stay.
 2. **Save** asks for a name, and the first time on a device for the passphrase.
 3. **Save** again writes over the same design. **Save as…** makes a second one.
 4. **Library** lists the designs, newest first. Tap a picture to open it. Rename, Duplicate and Delete are under it.
+   While it is empty it offers **Add the starter designs**: a bone lily, a ribbed bell and a lace lotus (`docs/bloom-seed-designs.md`).
 5. A deleted design is in the trash, at the bottom of the same list, for 30 days.
 
 A dot and "unsaved changes" stand beside the name when the page differs from the library.
@@ -53,7 +54,7 @@ A dot and "unsaved changes" stand beside the name when the page differs from the
 | `netlify/functions/bloom-library/index.mjs` | fits it to Netlify: the store, the variable, the caller's address |
 | `bloom-library.js` | the page's half: saving, the panel, drafts |
 | `bloom.js` | `openDesign` (defaults, then the existing load) and `viewThumb` |
-| `tools/verify-bloom-library.mjs` | the gate, with 18 planted faults |
+| `tools/verify-bloom-library.mjs` | the gate, with 20 planted faults |
 | `tools/bloom-library-dev.mjs` | the site with its library on one machine |
 
 - **One blob per design**, `design/<id>`: name, times, revision, schema version, thumbnail, and the design file as text. The text is never

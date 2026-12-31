@@ -264,11 +264,23 @@ export function mountLibrary(page) {
       el('p', { className: 'bl-lib-small', textContent: `Unsaved designs this browser set aside. It keeps the last ${KEPT_MAX}.` }),
       el('ul', {}, ...list.map((x) => row(x.name, `${when(x.at)}${x.why ? `, when ${x.why}` : ''}`, btn('Bring back', () => restoreKept(x.id)), btn('Remove', () => { store.set(KEPT, kept().filter((y) => y.id !== x.id)); if (lists) paintLibrary(); else $('libKept').remove(); })))));
   }
+  /* The three starter designs (designs/seed/), offered while the library is empty. Their ids are fixed, so adding them twice
+     — or again after a connection dropped half way — never makes a second copy; one that is in the trash comes back out. */
+  const starters = () => withLibrary(async () => {
+    say('Adding…');
+    const get = async (f) => { const r = await fetch(`designs/seed/${f}`, { cache: 'no-store' }).catch(() => null); if (!r || !r.ok) throw new Refused('offline', 'The starter designs could not be read.'); return r.text(); };
+    for (const d of JSON.parse(await get('index.json')).designs.reverse()) {        // the list is newest first: the first one is saved last
+      const id = `starter${d.file.replace(/\.bloom-design\.json$/, '').replace(/[^a-z0-9]/g, '')}`.padEnd(20, '0');
+      const { entry: e } = await call('POST', '', { id, name: d.name, design: await get(d.file), thumb: d.thumb }).catch((x) => { if (x.code === 'changed' && x.entry) return x; throw x; });
+      if (e.trashedAt) await call('POST', `/${id}/restore`, {});
+    }
+    say(''); lists = await call('GET'); paintLibrary();
+  }, (e) => say(`✕ Not all of them were added. ${e.message}`, btn('Try again', starters, 'bl-btn--small')));
   function paintLibrary() {
     const { entries, trash, limits, now } = lists;
     const left = (t) => Math.max(1, Math.ceil(limits.trashDays - (now - t) / 86400000));
     show('Library',
-      entries.length ? el('ul', { className: 'bl-lib-grid', id: 'libGrid' }, ...entries.map(card)) : el('p', { textContent: 'No designs yet. Close this and press Save.' }),
+      entries.length ? el('ul', { className: 'bl-lib-grid', id: 'libGrid' }, ...entries.map(card)) : el('div', {}, el('p', { textContent: 'No designs yet. Close this and press Save, or start with three made for the library.' }), btn('Add the starter designs', starters)),
       keptSection(),
       trash.length ? el('section', { className: 'bl-lib-more', id: 'libTrash' }, el('h3', { textContent: `Trash (${trash.length})` }), el('ul', {}, ...trash.map((e) => row(e.name, `deleted for good in ${left(e.trashedAt)} days`, btn('Restore', () => change(() => call('POST', `/${e.id}/restore`, {}))))))) : null,
       el('footer', { className: 'bl-lib-foot' },
