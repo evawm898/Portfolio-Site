@@ -146,7 +146,7 @@ const MUTANTS = [
     file: 'scene.js',
     from: '    down.set(e.pointerId, {',
     to: '    down.clear(); down.set(e.pointerId, {',
-    breaks: ['touch/a-double-tap-is-two-clicks-where-it-landed'],
+    breaks: ['touch/a-double-tap-is-two-clicks-where-it-landed', 'touch/two-fingers-are-not-a-drag'],
     why: 'two thumbs tapping fast overlap, and the first tap is lost',
   },
   {
