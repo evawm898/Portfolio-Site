@@ -66,6 +66,10 @@ import { BUCKLE_AMP_RANGE, BUCKLE_FREQ_RANGE, BUCKLE_ENV_RANGE, BUCKLE_ENV_DEFAU
          LEAF_LENGTH_RANGE, LEAF_WIDTH_RANGE, LEAF_ANGLE_RANGE, LEAF_ANGLE_DEFAULT, LEAF_TIP_SHAPE, LEAF_TIP_SHAPE_RANGE,
          LEAF_NODE_RANGE, LEAF_TOOTH_RANGE, LEAF_PHYLLOTAXY, LEAF_DIVERGENCE_RANGE, LEAF_DIVERGENCE_DEFAULT,
          LEAF_ARCH_RANGE, LEAF_ARCH_STEP, LEAF_CUP, LEAF_CUP_RANGE } from './bloom-geometry.js';
+/* THE NODDING STEM (docs/bloom-nodding-stem.md) — every range and default
+   IMPORTED, never restated. */
+import { STEM_ARCH_RANGE, STEM_ARCH_START_RANGE, STEM_ARCH_START_DEFAULT, STEM_ARCH_BIAS_RANGE, STEM_ARCH_BIAS_DEFAULT,
+         FLORET_HANG_RANGE, FLORET_SIDE_VALUES, FLORET_SIDE_DEG, FLORET_RUN_END_RANGE } from './bloom-geometry.js';
 /* WHERE THE NODES GO AND LEAF SIZE ALONG THE STEM (Bloom P1) — every range and
    default IMPORTED, never restated: the run's defaults ARE the old law's
    `LEAF_NODE_TOP` / `LEAF_NODE_BOTTOM`. */
@@ -932,6 +936,11 @@ export const PREDICATES = {
      there is a stem and the end is FLORIST; SC0 holds the two to be exact
      complements. A stem too short to carry its own cut is NOT a term here — it
      is the plan's `inertShort`, told on the read-out (the corymb's shape). */
+  /* THE NODDING STEM: the arch's two shape controls show once the stem bows; the
+     hang needs a raceme whose florets have stalks to curve. The geometry's
+     halves are `stemArchIsAbsent` and `floretHangIsAbsent`; NOD0 compares. */
+  stemArchLive: { all: [{ ref: 'stemPresent' }, { id: 'stemArch', min: 1 }] },
+  floretHangable: { all: [{ ref: 'racemePresent' }, { id: 'pedicelLength', min: 1 }] },
   stemCutLive: { all: [{ ref: 'stemPresent' }, { id: 'stemCut', oneOf: ['FLORIST'] }] },
   /* ORGANIC VARIANCE (build 1, size). The registry's statement of the
      geometry's `varianceIsAbsent` guard: the field exists iff the size amount
@@ -4465,6 +4474,38 @@ export const CONTROLS = [
         + (shown.stem.boreR > 0 ? ` · the bore closes ${shown.stem.tipPlugMm.toFixed(2)} mm from the long point` : ' · solid stem, the cut costs nothing');
     },
     tier: 'standard', role: 'stem', visibleWhen: { ref: 'stemPresent' } },
+  /* THE NODDING STEM (docs/bloom-nodding-stem.md): the finished plant is bent
+     along a curve that stands on the stem's foot. 0 is the straight stem, by
+     branch. The vocabulary is the petals' own (a turn, where it starts, how it
+     tightens), and so is the law. */
+  { id: 'stemArch', section: 'stem', kind: 'slider',
+    min: STEM_ARCH_RANGE[0], max: STEM_ARCH_RANGE[1], step: 5, default: 0,
+    label: 'Arch',
+    fmt: (v, ui, shown) => {
+      const a = Number(v);
+      if (!a) return '0° — a straight stem';
+      const b = shown && shown.bend && shown.bend.stem;
+      const t = b ? (b.turnRad * 180) / Math.PI : a;
+      const base = `${a}° — the flower at the tip faces ${t < 30 ? 'up' : t < 60 ? 'up and over' : t <= 120 ? 'sideways' : 'down'}`;
+      if (!b) return base;
+      return `${base} · tightest radius ${b.peakRadiusMm.toFixed(1)} mm`
+        + (b.clamped ? ` — CLAMPED: it reaches ${(b.turnRad * 180 / Math.PI).toFixed(0)}°, the most this stem bends without folding (${b.floorRadiusMm.toFixed(1)} mm radius)` : '');
+    },
+    tier: 'standard', role: 'stem', visibleWhen: { ref: 'stemPresent' } },
+  { id: 'stemArchStart', section: 'stem', kind: 'slider',
+    min: STEM_ARCH_START_RANGE[0], max: STEM_ARCH_START_RANGE[1], step: 0.05, default: STEM_ARCH_START_DEFAULT,
+    label: 'Arch starts',
+    fmt: (v, ui, shown) => {
+      const f = Number(v), b = shown && shown.bend && shown.bend.stem;
+      if (f === 0) return 'at the foot — the whole stem bows';
+      return `${(100 * f).toFixed(0)}% of the way up` + (b ? ` · the lowest ${b.straightMm.toFixed(0)} mm stay straight` : '');
+    },
+    tier: 'standard', role: 'stem', visibleWhen: { ref: 'stemArchLive' } },
+  { id: 'stemArchBias', section: 'stem', kind: 'slider',
+    min: STEM_ARCH_BIAS_RANGE[0], max: STEM_ARCH_BIAS_RANGE[1], step: 0.05, default: STEM_ARCH_BIAS_DEFAULT,
+    label: 'Arch tightens',
+    fmt: (v) => { const x = Number(v); return x === 0 ? '0 — one even curve' : `${x.toFixed(2)} — tighter toward the tip${x >= 0.6 ? ' (a crook)' : ''}`; },
+    tier: 'standard', role: 'stem', visibleWhen: { ref: 'stemArchLive' } },
   /* THE NODE — SWELLING AND KINK, TWO CONTROLS (Eva's ruling, Oct 6,
      superseding #299's "one control"; `stemNodeProminence` is RETIRED and a
      stored value migrates into BOTH, exactly — see RETIRED_IDS). Each keeps the
@@ -5237,6 +5278,7 @@ export const CONTROLS = [
       const p = shown && shown.inflorescence;
       const base = `${n} along the stem · ${n * per} floret${n * per === 1 ? '' : 's'}`;
       if (!p || !p.present || !p.nodesClamped) return base;
+      if (p.posed) return `${base} — CLAMPED to ${p.nodesBuilt}: more would touch where the flowers hang`;
       return `${base} — CLAMPED to ${p.nodesBuilt}: the span between the head and the stem's end holds no more at a ${(2 * p.pedicelR).toFixed(2)} mm pitch floor`;
     },
     tier: 'standard', role: 'inflorescence', visibleWhen: { ref: 'racemePresent' } },
@@ -5353,10 +5395,42 @@ export const CONTROLS = [
       if (p.compound) return `${base} · from each ray-tip swelling, square to its ray`;
       if (p.umbel) return `${base} · from the swelling (also sets where the pedicels root in it)`;
       return `${base} · top node ${p.insetMm.toFixed(1)} mm below the head`
-        + (p.insetClamped ? ` (PUSHED DOWN from ${p.insetAskedMm.toFixed(1)} mm: florets reach ${p.reachMm.toFixed(1)} mm, clear by ${p.insetGapMm.toFixed(2)} mm)` : '')
+        + (p.insetClamped && p.posed ? ` (PUSHED DOWN from ${p.insetAskedMm.toFixed(1)} mm to clear the head)` : p.insetClamped ? ` (PUSHED DOWN from ${p.insetAskedMm.toFixed(1)} mm: florets reach ${p.reachMm.toFixed(1)} mm, clear by ${p.insetGapMm.toFixed(2)} mm)` : '')
         + (p.insetSatisfied ? '' : ' · still does not clear the head (told)');
     },
     tier: 'standard', role: 'inflorescence', visibleWhen: { ref: 'inflorescencePresent' } },
+
+  /* THE HANGING RACEME (docs/bloom-nodding-stem.md): each stalk curves over
+     until its flower faces the ground, however the stem leans. ONE SIDE gathers
+     the flowers into rows on the side the stem bows to. Each is the shipped
+     raceme by branch at its default. */
+  { id: 'floretHang', section: 'inflorescence', kind: 'slider',
+    min: FLORET_HANG_RANGE[0], max: FLORET_HANG_RANGE[1], step: 0.05, default: 0,
+    label: 'Hang',
+    fmt: (v, ui, shown) => {
+      const h = Number(v);
+      if (!h) return '0 — every stalk straight';
+      const base = h === 1 ? '1 — every flower faces the ground' : `${h.toFixed(2)} of the way to the ground`;
+      const F = shown && shown.bend && shown.bend.florets;
+      if (!F || !F.length) return base;
+      const held = F.filter((q) => q.clamped).length;
+      return `${base} · the stalks turn up to ${(Math.max(...F.map((q) => q.turnRad)) * 180 / Math.PI).toFixed(0)}°`
+        + (held ? ` — CLAMPED on ${held} of ${F.length}: a stalk this short cannot turn that far without folding` : '');
+    },
+    tier: 'standard', role: 'inflorescence', visibleWhen: { ref: 'floretHangable' } },
+  { id: 'floretSide', section: 'inflorescence', kind: 'choice', default: FLORET_SIDE_VALUES[0],
+    options: [
+      { value: FLORET_SIDE_VALUES[0], label: 'All round the stem' },
+      { value: FLORET_SIDE_VALUES[1], label: 'One side (lily of the valley)' },
+    ],
+    label: 'Side',
+    fmt: (v) => (String(v) === 'ONE_SIDE' ? `rows within ${FLORET_SIDE_DEG}° of the side the stem bows to` : 'all round, as the arrangement sets them'),
+    tier: 'standard', role: 'inflorescence', visibleWhen: { ref: 'racemePresent' } },
+  { id: 'floretRunEnd', section: 'inflorescence', kind: 'slider',
+    min: FLORET_RUN_END_RANGE[0], max: FLORET_RUN_END_RANGE[1], step: 0.02, default: LEAF_NODE_BOTTOM,
+    label: 'Flowers reach down to',
+    fmt: (v) => `${(100 * Number(v)).toFixed(0)}% of the way from the tip to the foot`,
+    tier: 'standard', role: 'inflorescence', visibleWhen: { ref: 'racemePresent' } },
 
   /* THE FLORET'S TWO. Ruling 4: a floret is a PETAL-COUNT REDUCTION with `NU`
      untouched — there is no second ruled exception to "derive, don't expose",

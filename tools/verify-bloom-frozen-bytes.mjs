@@ -94,139 +94,13 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
        movers: (st, row, { built, tree }) => boolean }
    `st` is the row's state on the BASE tree, `built` the base tree's own
    builder record for the row (EXPORT), `tree` the base tree's modules.
-   phase96 (0458880, the base of RIBS #547): RIBS's own byte partition
-   (`verify-bloom-surface-bytes --movers-predicate ribs`, 0458880 -> 26ea97e)
-   moved none of these rows — its 20 movers are all in block 87, appended
-   after the freeze. The small-fix bundle (Dec 14) declares the second neck.
+   phase97 (2087f99, the base of the nodding stem): that change is the
+   identity by branch on every row that does not ask for it, so nothing is
+   declared. The entries phase96 carried (the second neck, the layer rings)
+   went with it: their moves are part of phase97's own base.
    =================================================================== */
-/* THE SECOND NECK (the small-fix bundle, Dec 14; Eva's ruling of Oct 12): the
-   tip-neck walk used to STOP at the first pair under the bar, so a deeper
-   notch below it (the mum's 0.702, 67 % to the midrib) was kept. It no longer
-   stops. A blade moves iff its BASE walk stopped and some untested pair below
-   the stop, past the widest point, cuts past the bar. The base record never
-   tested those pairs, so their fraction is restated from the base record
-   itself: the period's relief times the cut profile (`lobeCutProfile`, the
-   law's own) over the tooth base outline the rows draw (the lobed lamina, or
-   the blade's base), the phase linear in ARC LENGTH along that outline in the
-   planform (a chevron row is tilted: the margin point is (uL + h sin tau,
-   h cos tau)), crest to crest one pitch. Measured against a real comparison of
-   every phase96 row that builds a leaf (251): exactly the 45 movers, none
-   held. No other change in the bundle moves a phase96 row (S5c's fillet
-   opening, sub-visible fillet and the refined fraction: 0 of 251). */
-function secondNeckBlade(q, G, st, plan) {
-  const S = q.serration; if (!S || S.noRoom || !S.tipNeck) return false;
-  const T = S.tipNeck, tested = T.tested || [];
-  if (!tested.length || tested[tested.length - 1].neck) return false;   // the base walk never stopped: nothing below it was skipped
-  const lowest = tested[tested.length - 1].sinusU;
-  const us = q.rowU, hT = q.lobed ? q.lobed.rowHalfLobeMm : q.rowHalfBaseMm, hE = q.lobed ? q.lobed.rowHalfEnvMm : hT;
-  if (!us || !hT) return false;
-  let uPk = us[0], hm = -Infinity; for (let j = 0; j < us.length; j++) if (hE[j] > hm) { hm = hE[j]; uPk = us[j]; }
-  const lin = (arr) => (u) => { const j = us.findIndex((x) => x >= u); if (j <= 0) return arr[Math.max(0, j)]; const t = (u - us[j - 1]) / (us[j] - us[j - 1]); return arr[j - 1] + t * (arr[j] - arr[j - 1]); };
-  const hAt = lin(hT), tauAt = q.lobed && q.lobed.rowTauRad ? lin(q.lobed.rowTauRad) : () => 0;
-  const Lmm = q.lobed ? q.lobed.lengthMm : (q.lengthMm || (plan ? (plan.nodeLengthsMm ? plan.nodeLengthsMm[q.nodeIndex || 0] : plan.lengthMm) : null));
-  if (!(Lmm > 0)) throw new Error('second-neck: no blade length in the base record');
-  const cs = Number(st.leafCrestShape), ns = Number(st.leafNotchShape);
-  for (let k = 0; k < S.sinusU.length; k++) {
-    const su = S.sinusU[k]; if (!(su > uPk) || !(su < lowest) || !(S.reliefMm[k] > 0)) continue;
-    const a = S.crestU[k] === undefined ? 0 : S.crestU[k], b = S.crestU[k + 1] === undefined ? 1 : S.crestU[k + 1];
-    const NI = 4096, arc = new Float64Array(NI + 1), hh = new Float64Array(NI + 1);
-    let px = 0, py = 0;
-    for (let i = 0; i <= NI; i++) {
-      const u = a + ((b - a) * i) / NI, tu = tauAt(u);
-      hh[i] = hAt(u);
-      const x = u * Lmm + hh[i] * Math.sin(tu), y = hh[i] * Math.cos(tu);
-      if (i) arc[i] = arc[i - 1] + Math.hypot(x - px, y - py);
-      px = x; py = y;
-    }
-    for (let i = 0; i <= NI; i++) if (hh[i] > 0 && (S.reliefMm[k] * G.lobeCutProfile(arc[i] / arc[NI], cs, ns)) / hh[i] > T.bar) return true;
-  }
-  return false;
-}
 export const FROZEN_BYTE_MOVERS = Object.freeze({
-  phase96: [
-    { change: 'second-neck', pr: 'the small-fix bundle (item 6)',
-      why: "the tip-neck walk no longer stops at a shallower notch, so a deeper notch below it past the bar is given up too (Eva's ruling of Oct 12) — 45 LOBED / toothed-leaf rows of phase96",
-      movers: (st, row, { built, tree }) => {
-        if (!built || !Array.isArray(built.leavesBuilt)) return false;
-        const blades = []; for (const L of built.leavesBuilt) { if (L.leaflets) blades.push(...L.leaflets); else blades.push(L); }
-        return blades.some((q) => secondNeckBlade(q, tree.G, st, built.leaf));
-      } },
-    /* THE RING FLOOR AND THE PUSH (Eva's rulings of Dec 14, the layer-ring PR):
-       a ring a layer OWNS under the derived floor (1.6 mm: the larger of the
-       foot's width floor and the floor of its inward overhang, on the smaller
-       of the two modes' R0) is built AT the floor; and where an owned RING
-       grew the hub, every other layer owning no ring moves out with the rim.
-       Predicted from the BASE tree's own footRing() record: the base has
-       neither law, so its `ownRing.built`, `hub.ringR0`, `hub.growth` and the
-       built sheet are owners this change does not write. The floor and its
-       1.6 mm are restated here. */
-    { change: 'ring-floor-push', pr: 'the layer-ring PR (Dec 14-15)',
-      why: "an owned ring under the derived floor builds at the floor, and an owned ring that grows the hub pushes the layers owning no ring out with the rim (Eva's rulings of Dec 14) — 6 block-85 rows of phase96",
-      movers: (st, row, { built }) => {
-        const fr = built && built.foot;
-        if (!fr || !fr.hub || !Array.isArray(fr.rings)) return false;
-        const rings = fr.rings;
-        if (!rings.some((r) => r.ownRing)) return false;
-        const R0 = fr.hub.ringR0, tBuilt = rings[0].thickness, tAsked = Number(st.sheetThickness);
-        const floorR0 = tAsked < tBuilt ? R0 * Math.sqrt(tAsked / tBuilt) : R0;
-        if (rings.some((r) => r.ownRing && r.ownRing.built * floorR0 < Math.max(1.6, 1.5))) return true;
-        const g = fr.hub.growth;
-        return !!(g && g.by === 'ring' && rings.some((r, k) => k !== g.layer && !r.ownRing));
-      } },
-    /* THE PUSH, FOLLOWED UP (Eva's rulings of Dec 16, the layer-ring follow-up
-       PR): a layer that OWNS its ring is pushed with the rim too, and the
-       grower keeps one ring floor (1.6 mm, as the floor's fraction of the live
-       R0) outside the outermost pushed layer, moving out to it. Predicted from
-       the BASE tree's own record (it has neither law): a hub grown by a RING,
-       and either another layer owning a ring, or another layer whose base
-       factor (`ringFactor`) pushed by the growth would stand within one floor
-       of the grower. On phase96 every such row is also a `ring-floor-push`
-       mover (the four rows where layer 1 lands on the grower's ring), so this
-       adds no row to the moved set; it names why those rows move again. */
-    { change: 'ring-push-owned-gap', pr: 'the layer-ring follow-up PR (Dec 16)',
-      why: "an owned ring is pushed with a ring-grown hub too, and the grower keeps one ring floor outside the outermost pushed layer (Eva's rulings of Dec 16) — 4 block-85 rows of phase96",
-      movers: (st, row, { built }) => {
-        const fr = built && built.foot;
-        if (!fr || !fr.hub || !Array.isArray(fr.rings)) return false;
-        const g = fr.hub.growth;
-        if (!(g && g.by === 'ring')) return false;
-        const rings = fr.rings;
-        if (rings.some((r, k) => k !== g.layer && r.ownRing)) return true;
-        const R0 = fr.hub.ringR0, tBuilt = rings[0].thickness, tAsked = Number(st.sheetThickness);
-        const floorR0 = tAsked < tBuilt ? R0 * Math.sqrt(tAsked / tBuilt) : R0;
-        const floorF = Math.max(1.6, 1.5) / floorR0, shift = g.factor - 1;
-        return rings.some((r, k) => k !== g.layer && r.ringFactor + shift > g.factor - floorF);
-      } },
-    /* THE GAP IS THE LAYERS' OWN SPACING (Eva's ruling of Dec 16 on the built
-       sheet, superseding one ring floor): the grower stands outside the
-       outermost pushed layer by the step that layer stands outside the next
-       pushed layer in (one other layer: the two whorls' derived spacing),
-       never under one ring floor. Predicted from the BASE tree's own record,
-       which has none of the Dec 14 / Dec 16 laws: the floor, the push and the
-       gap are RESTATED here on its `ringFactor`, `derivedRingFactor`,
-       `hub.growth` and `hub.ringR0`. A row moves iff a ring grew the hub and
-       the grower stands short of that gap once the others are pushed. On
-       phase96 these are again the four `ring-push-owned-gap` rows, so the
-       moved set is unchanged; this names why they move a third time. */
-    { change: 'ring-gap-spacing', pr: 'the layer-ring spacing-gap PR (Dec 16)',
-      why: "the grower keeps the layers' own spacing outside the outermost pushed layer, never under one ring floor (Eva's ruling of Dec 16 on the built sheet) — 4 block-85 rows of phase96",
-      movers: (st, row, { built }) => {
-        const fr = built && built.foot;
-        if (!fr || !fr.hub || !Array.isArray(fr.rings)) return false;
-        const g = fr.hub.growth;
-        if (!(g && g.by === 'ring')) return false;
-        const rings = fr.rings;
-        const R0 = fr.hub.ringR0, tBuilt = rings[0].thickness, tAsked = Number(st.sheetThickness);
-        const floorR0 = tAsked < tBuilt ? R0 * Math.sqrt(tAsked / tBuilt) : R0;
-        const floorF = Math.max(1.6, 1.5) / floorR0, shift = g.factor - 1;
-        const f = rings.map((r) => (r.ownRing && r.ringFactor < floorF ? floorF : r.ringFactor));
-        const others = rings.map((r, k) => k).filter((k) => k !== g.layer).sort((a, b) => f[b] - f[a]);
-        if (!others.length) return false;
-        const outer = others[0];
-        const step = others.length >= 2 ? f[outer] - f[others[1]] : Math.abs(rings[g.layer].derivedRingFactor - rings[outer].derivedRingFactor);
-        return g.factor < f[outer] + shift + Math.max(step, floorF);
-      } },
-  ],
+  phase97: [],
 });
 
 /* ---------------------------------------------------------------- */
@@ -313,7 +187,7 @@ export function staleDeclarations(phase, table = FROZEN_BYTE_MOVERS) {
    a verdict over censuses taken on different heads is refused rather than
    merged. The files are the geometry's module graph and the harness (rows and
    scopes) — the inputs of every build here. */
-export const HEAD_MODULES = ['bloom-geometry.js', 'bloom-registry.js', 'bloom-curve.js', 'bloom-file.js', 'tools/bloom-harness.mjs'];
+export const HEAD_MODULES = ['bloom-geometry.js', 'bloom-registry.js', 'bloom-curve.js', 'bloom-file.js', 'tools/bloom-harness.mjs', 'tools/bloom-frozen-phases.mjs'];
 export function modulesDigest(dir) {
   const h = crypto.createHash('sha256');
   for (const f of HEAD_MODULES) h.update(`${f}\0`).update(fs.readFileSync(path.join(dir, f)));

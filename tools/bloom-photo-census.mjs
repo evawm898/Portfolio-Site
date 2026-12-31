@@ -98,6 +98,7 @@ const CLASS = {
   sepalCurlMode: [B, 'sepal curl'], sepalSpineCurve: [B, 'sepal curl'], sepalSpineCurl: [B, 'sepal curl'], sepalCurlBias: [B, 'sepal curl'], sepalCurlStart: [B, 'sepal curl'], sepalTwist: [B, 'sepal curl'],
   // Stem: the plant, a second photo, and scale
   stemLength: [C, 'ABSOLUTE length, and whether to print a stem at all — a design choice; photos crop stems'], stemDiameter: [C, 'absolute — ask, or the default'],
+  stemArch: [A, 'how far the stem bows over — a side view of the whole plant'], stemArchStart: [B, 'where the bow starts — whole-plant photo'], stemArchBias: [B, 'an even bow or a crook at the tip — whole-plant photo'],
   stemCut: [D, 'how the printed stem ends — fabrication'], stemNodeSwelling: [B, 'nodes on the stem — a whole-plant photo'], stemNodeKink: [B, 'a zigzag stem — whole-plant photo'],
   leafNodes: [B, 'nodes / leaves up the stem — whole-plant photo'], leafPhyllotaxy: [B, 'leaf arrangement'], leafDivergence: [B, 'leaf divergence'],
   leafNodeStart: [B, 'where the leaves start'], leafNodeEnd: [B, 'where they stop'], leafNodeSpacing: [B, 'crowding of the nodes'],
@@ -117,6 +118,7 @@ const CLASS = {
   umbelDepth: [A, 'a compound umbel (hydrangea mophead)'], umbelRays: [A, 'rays of a compound umbel'], umbelRayLength: [B, 'ray length'], umbelRayAngle: [B, 'ray angle'],
   floretNodes: [A, 'nodes on a spike'], floretPhyllotaxy: [A, 'floret arrangement on the spike'], pedicelLength: [B, 'pedicel length'], pedicelGradient: [B, 'lower pedicels longer'],
   pedicelCorymb: [A, 'a flat-topped head'], pedicelAngle: [B, 'pedicel angle'], floretPetals: [A, 'petals per floret'], floretScale: [A, 'floret size against the head'],
+  floretHang: [A, 'whether the flowers hang — a side view'], floretSide: [A, 'flowers along one side of the stem, or all round it'], floretRunEnd: [B, 'how far down the stem the flowers reach'],
   nodeVariance: [C, 'a per-node form wave'],
 };
 

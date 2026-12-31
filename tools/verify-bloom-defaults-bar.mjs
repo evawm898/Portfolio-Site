@@ -288,10 +288,20 @@ async function layerRingArm() {
   return r.status !== 0 ? [`LR: tools/verify-bloom-layer-ring.mjs${CONTROL ? ' --control' : ''} exited ${r.status}: ${(r.stdout || '').trim().split('\n').filter((l) => /FAIL/.test(l)).slice(0, 3).join(' | ')} ${(r.stderr || '').trim().split('\n').slice(-2).join(' | ')}`] : [];
 }
 
+/* THE NODDING STEM (docs/bloom-nodding-stem.md), spawned the same way and for the
+   same reason: its clean arm beside the gate, its mutants beside --control. */
+async function bendArm() {
+  const { spawnSync } = await import('node:child_process');
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'tools/verify-bloom-bend.mjs'), ...(CONTROL ? ['--control'] : [])], { encoding: 'utf8' });
+  const lines = (r.stdout || '').trim().split('\n');
+  console.log(`  nodding stem ${CONTROL ? 'must-fail' : 'clean'} arm: ${lines.slice(-1)[0]}`);
+  return r.status !== 0 ? [`BD: tools/verify-bloom-bend.mjs${CONTROL ? ' --control' : ''} exited ${r.status}: ${lines.filter((l) => /^FAIL/.test(l)).slice(0, 3).join(' | ')} ${(r.stderr || '').trim().split('\n').slice(-3).join(' | ')}`] : [];
+}
+
 async function main() {
   const tree = await loadTree(ROOT);
   const matrix = buildMatrix();
-  const rootBad = [...await rootTaperArm(tree), ...await boneArm(), ...await layerCountArm(), ...await layerRingArm(), ...await ribsArm()];
+  const rootBad = [...await rootTaperArm(tree), ...await boneArm(), ...await layerCountArm(), ...await layerRingArm(), ...await bendArm(), ...await ribsArm()];
   if (rootBad.length) { console.log(`defaults bar: FAILED — ${rootBad.length} root-taper, bone or layer-count finding(s)`); for (const b of rootBad) console.log('  - ' + b); process.exitCode = 1; return; }
   if (!CONTROL) {
     const bad = verify(tree, SHIPPED_STATES, matrix);

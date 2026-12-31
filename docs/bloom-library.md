@@ -19,7 +19,7 @@ Changing the phrase later signs every device out; the designs stay.
 2. **Save** asks for a name, and the first time on a device for the passphrase.
 3. **Save** again writes over the same design. **Save as…** makes a second one.
 4. **Library** lists the designs, newest first. Tap a picture to open it. Rename, Duplicate and Delete are under it.
-   While it is empty it offers **Add the starter designs**: a bone lily, a ribbed bell and a lace lotus (`docs/bloom-seed-designs.md`).
+   While it is empty it offers **Add the starter designs**: a bone lily, a ribbed bell, a lace lotus and a lily of the valley (`docs/bloom-seed-designs.md`).
 5. A deleted design is in the trash, at the bottom of the same list, for 30 days.
 
 A dot and "unsaved changes" stand beside the name when the page differs from the library.

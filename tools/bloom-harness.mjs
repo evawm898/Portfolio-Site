@@ -48,6 +48,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { findChromium } from './chromium-harness.mjs';
 import { firstSlot } from './bloom-first-slot.mjs';
 import { census as selfIntersectionCensus, orientation as shellOrientation } from './bloom-self-intersection.mjs';
+import { phase97Matrix } from './bloom-frozen-phases.mjs';
+import { bendClauses, bendAsked, outsideStem as outsideBentStem } from './bloom-bend.mjs';
 import { triGrid as infloTriGrid, nearest as infloNearest, crosses as infloCrosses, SEARCH_CAP_MM as INFLO_APPROACH_CAP_MM } from './bloom-inflo-approach.mjs';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -6821,7 +6823,7 @@ export async function textureAssertions(page, row) {
   /* TX7 / TX4 — the Node rebuild in the page's own mode, textured and the untextured twin */
   const exportMode = m.shownMode === 'export';
   const scopes = rowScopesForBuild(row);
-  const opts = { below: null, capability: (row && row.capability) || null, scopes };
+  const opts = { below: null, capability: (row && row.capability) || null, scopes, unbent: true };   // the records' own coordinates (a nodding stem is bent last)
   const acc = new GEOMETRY.MeshBuilder({ exportMode });
   const recT = GEOMETRY.buildBloomInto(acc, ui, opts);
   const N = recT.texture;
@@ -9781,7 +9783,8 @@ export function stemNodeClauses({ S, ui, NL, regNodes, geoAbsent, hasLeaf, leaf 
       const cutSpan = String(ui.stemCut) === 'FLORIST' && Lmm > 0 && Array.isArray(S.stations) && S.sides > 2 ? restatedCutSpan(Rmm, S.sides).spanMm : 0;
       const cutLadder = cutSpan > 0 && Lmm > cutSpan;
       const wantLadder = cutLadder ? [0, Lmm - cutSpan, Lmm] : [0, Lmm];
-      if (Array.isArray(S.stations) && (S.stations.length !== wantLadder.length || S.stations.some((v, i) => Math.abs(v - wantLadder[i]) > (i === 0 ? 0 : 1e-9)))) bad.push(`ST12: a stem with no nodes carries a ${S.stations.length}-station ladder [${S.stations.join(', ')}] where \`stemStations\` ${cutLadder ? `over the tube above a ${cutSpan} mm cut, plus the long point,` : ''} gives exactly [${wantLadder.join(', ')}]`);
+      /* a bent stem's stations are BD3's */
+      if (!bendAsked(ui).arch && Array.isArray(S.stations) && (S.stations.length !== wantLadder.length || S.stations.some((v, i) => Math.abs(v - wantLadder[i]) > (i === 0 ? 0 : 1e-9)))) bad.push(`ST12: a stem with no nodes carries a ${S.stations.length}-station ladder [${S.stations.join(', ')}] where \`stemStations\` ${cutLadder ? `over the tube above a ${cutSpan} mm cut, plus the long point,` : ''} gives exactly [${wantLadder.join(', ')}]`);
     } else {
       const rootZ = S.root[2];
       if (!S.nodeLaw) bad.push(`ST12: swelling ${ui.stemNodeSwelling} / kink ${ui.stemNodeKink} over ${NL.nodes.length} node(s) restate a node law, and the plan declares none — the control never reached the stem`);
@@ -14301,7 +14304,7 @@ export function sepalTierContactCheck(ui, row, pageTiers = null) {
    floret's own stem record (the artefact: no node law, `stemStations`' own two
    stations). The reference is the ruling's sentence restated — never
    `PEDICEL_PINS`, which is the thing doubted. */
-export function pedicelPinClauses(F, U) {
+export function pedicelPinClauses(F, U, hangs = false) {
   const bad = [];
   /* BOTH HALVES OF THE NODE (the split, Oct 6): a pedicel carries neither. */
   if (Number(F.stemNodeSwelling) !== 0 || Number(F.stemNodeKink) !== 0) bad.push(`ID4: the floret was built with stemNodeSwelling = ${F.stemNodeSwelling} and stemNodeKink = ${F.stemNodeKink} — a pedicel does not sprout nodes because the main stem did (ruling 6); the pedicel pin is not applied`);
@@ -14311,7 +14314,7 @@ export function pedicelPinClauses(F, U) {
      owners, the pin's and the builder's. */
   if (String(F.stemCut) !== 'FLAT') bad.push(`ID4: the floret was built with stemCut = ${F.stemCut} — a pedicel's free end is rooted through the rachis wall and is never cut (ruling 7); the pedicel pin is not applied`);
   U = U || {};
-  if (U.stemPresent && (U.stemNodeCount !== 0 || U.stemStationCount !== 2)) bad.push(`ID4: the floret's own stem was built with ${U.stemNodeCount} node(s) on a ${U.stemStationCount}-station ladder — a pedicel carries no nodes and is a two-station straight tube (ruling 6)`);
+  if (U.stemPresent && (U.stemNodeCount !== 0 || (U.stemStationCount !== 2 && !hangs /* a hanging stalk's stations are BD3's */))) bad.push(`ID4: the floret's own stem was built with ${U.stemNodeCount} node(s) on a ${U.stemStationCount}-station ladder — a pedicel carries no nodes and is a two-station straight tube (ruling 6)`);
   if (U.stemPresent && (U.stemCutOn || U.stemCutMade || U.stemCutEmitted)) bad.push(`ID4: the floret's own stem ${U.stemCutEmitted ? 'EMITTED a cut face' : U.stemCutMade ? 'declares a cut made' : 'carries the cut ON'} — a pedicel ends flat in the rachis wall (ruling 7)`);
   return bad;
 }
@@ -14879,6 +14882,27 @@ export function mopheadClauses(m, ui, { gap }) {
   return bad;
 }
 
+/* THE SIDE AND THE RUN'S END, restated (the nodding stem): ONE SIDE is 40
+   degrees either side of +x — alternating singly, spread evenly where a node
+   carries more — and the run ends where the control says, 0.20 to 0.95. */
+const FLORET_SIDE_RULED_DEG = 40;
+export function restatedFloretAzimuths(ui, i) {
+  const all = GEOMETRY.leafAzimuths(String(ui.floretPhyllotaxy), i, restatedPhylloTurn('alternate', 180));
+  if (String(ui.floretSide) !== 'ONE_SIDE') return all;
+  const w = (FLORET_SIDE_RULED_DEG * Math.PI) / 180, k = all.length;
+  return k === 1 ? [i % 2 === 0 ? -w : w] : all.map((_, j) => w * ((2 * j) / (k - 1) - 1));
+}
+export function restatedRunEnd(ui) { return ui.floretRunEnd === undefined ? 0.86 : Math.min(0.95, Math.max(0.2, Number(ui.floretRunEnd))); }
+/* THE NODDING STEM (BD0-BD4): read tools/bloom-bend.mjs's header. `flat` is what
+   a clause that reads a STRAIGHT stem off the file is given: the file itself on
+   every straight plant; on a bent one the same plant left straight, once BD1 has
+   shown the file to be that plant bent by the restated law. */
+export function bendAssertions(positions, row, m, ui) {
+  if (!m.bend && !bendAsked(ui).any) return { bad: [], flat: positions, B: null };
+  const E = exportBuildOf(ui, row), acc = new GEOMETRY.MeshBuilder({ exportMode: true });
+  const built = GEOMETRY.buildBloomInto(acc, ui, { below: null, capability: (row && row.capability) || null, scopes: row ? rowScopesForBuild(row) : null, unbent: true });
+  return bendClauses({ file: positions, m, ui, E, F: { acc, built }, gapMm: MIN_FEATURE_MM, sides: GEOMETRY.HUB_SECTORS });
+}
 export async function inflorescenceAssertions(page, row) {
   const m = await page.evaluate(() => window.__bloomMetrics());
   let ui = await page.evaluate(() => window.__bloomUIState());
@@ -15158,7 +15182,7 @@ export async function inflorescenceAssertions(page, row) {
        applied), and the floret's own stem record (the artefact: no node law,
        and `stemStations`' own two stations). The reference is the ruling's
        sentence, restated — never `PEDICEL_PINS`, which is the thing doubted. */
-    for (const msg of pedicelPinClauses(F, UF)) bad.push(msg);
+    for (const msg of pedicelPinClauses(F, UF, bendAsked(ui).hang > 0)) bad.push(msg);
     if (F.petalCount !== PF.floretPetals) bad.push(`ID4: the floret was built with ${F.petalCount} petals and the plan declares ${PF.floretPetals}`);
     if (PF.floretPetals !== Math.round(Number(ui.floretPetals))) bad.push(`ID4: the plan declares ${PF.floretPetals} floret petals, the page's floretPetals reads ${ui.floretPetals}`);
     if (!Object.is(F.petalLength, PF.petalLength) || !Object.is(F.petalWidth, PF.petalWidth)) bad.push(`ID4: the floret was built at ${F.petalLength} x ${F.petalWidth} mm and the plan declares ${PF.petalLength} x ${PF.petalWidth}`);
@@ -15503,7 +15527,8 @@ export async function inflorescenceAssertions(page, row) {
     /* an UMBEL's azimuths restated from its own control: the i-th of N evenly */
     const umbelN = isUmbel ? Math.round(Number(ui.umbelFlorets)) : 0;
     const azsAll = isUmbel ? Array.from({ length: umbelN }, (_, i) => (i * 2 * Math.PI) / umbelN)
-      : [...new Set(Array.from({ length: nAsked }, (_, i) => GEOMETRY.leafAzimuths(String(ui.floretPhyllotaxy), i, restatedPhylloTurn('alternate', 180))).flat())];
+      : [...new Set(Array.from({ length: nAsked }, (_, i) => restatedFloretAzimuths(ui, i)).flat())];
+    const runEnd = isUmbel ? GEOMETRY.LEAF_NODE_BOTTOM : restatedRunEnd(ui);
     const reachIn = (exportMode) => {
       let top = -Infinity;
       for (const [i, az] of azsAll.entries()) {
@@ -15534,7 +15559,9 @@ export async function inflorescenceAssertions(page, row) {
        2^-16 mm plus two lengths, so they agree to the bit unless the two
        engines' reach straddles a grid line — a 1.5e-5 mm window that the
        grid exists to make rare and that this message names if it happens */
-    if (!(Math.abs(P.insetNeededMm - wantNeeded) <= tol)) bad.push(`ID9: (c) the plan needs ${P.insetNeededMm.toFixed(6)} mm of inset and the law — the floret's own reach ${Math.max(rL, rE).toFixed(6)} mm (live ${rL.toFixed(6)} / export ${rE.toFixed(6)}) ceiled onto the ${grid} mm grid, + ${(S.rootZ - floorZ).toFixed(4)} mm to the head's floor + the ${MIN_FEATURE_MM} mm gap — gives ${wantNeeded.toFixed(6)}: the inset is not derived from the floret's petals${Math.abs(P.insetNeededMm - wantNeeded) <= 2 * grid ? ' (ONE GRID STEP apart: the page and Node straddle a grid line — a knife edge, not a wrong law)' : ''}`);
+    /* a POSED raceme (the nodding stem) is laid out on its florets as they
+       stand; its inset is BD4's, read off the file */
+    if (!P.posed && !(Math.abs(P.insetNeededMm - wantNeeded) <= tol)) bad.push(`ID9: (c) the plan needs ${P.insetNeededMm.toFixed(6)} mm of inset and the law — the floret's own reach ${Math.max(rL, rE).toFixed(6)} mm (live ${rL.toFixed(6)} / export ${rE.toFixed(6)}) ceiled onto the ${grid} mm grid, + ${(S.rootZ - floorZ).toFixed(4)} mm to the head's floor + the ${MIN_FEATURE_MM} mm gap — gives ${wantNeeded.toFixed(6)}: the inset is not derived from the floret's petals${Math.abs(P.insetNeededMm - wantNeeded) <= 2 * grid ? ' (ONE GRID STEP apart: the page and Node straddle a grid line — a knife edge, not a wrong law)' : ''}`);
     if (!Number.isFinite(P.reachGridMm) || P.reachGridMm !== grid) bad.push(`ID9: the plan quantises its reach on a ${P.reachGridMm} mm grid and the geometry declares ${grid}`);
     if (P.insetGapMm !== MIN_FEATURE_MM) bad.push(`ID9: the plan's clearance gap is ${P.insetGapMm} mm and the project's minimum printable gap is ${MIN_FEATURE_MM} — the gap is typed`);
     /* (d) THE EMITTED FLORETS — the BUILDER's own highest appended vertex over
@@ -15563,7 +15590,9 @@ export async function inflorescenceAssertions(page, row) {
     const bar = floorZ - MIN_FEATURE_MM;
     const overtopDecl = Object.prototype.hasOwnProperty.call(INFLO_OVERTOP_XFAIL, row.label) ? INFLO_OVERTOP_XFAIL[row.label] : null;
     /* an UMBEL WITH ITS HEAD OFF has no head to clear — there is no floor */
-    if (P.insetSatisfied === true && !P.headOff) {
+    if (P.posed) {
+      if (B.floretsMaxZ !== null || B.floretsMaxZByNode !== null) bad.push('ID9: (d) a bent or hanging raceme still reports the straight plant\'s florets\' heights');
+    } else if (P.insetSatisfied === true && !P.headOff) {
       if (!Number.isFinite(B.floretsMaxZ)) bad.push('ID9: (d) the builder reports no `floretsMaxZ` — the florets\' emitted reach is measured by nothing');
       const by = Array.isArray(B.floretsMaxZByNode) ? B.floretsMaxZByNode : null;
       if (!by || by.length !== P.nodes || !Number.isFinite(by[0])) bad.push(`ID9: (d) the builder reports per-node maxima ${JSON.stringify(by)} for ${P.nodes} node(s) — the TOP node's own reach is measured by nothing`);
@@ -15587,7 +15616,7 @@ export async function inflorescenceAssertions(page, row) {
       if ((P.insetSatisfied === true) !== (P.headOff || P.insetNeededMm <= GEOMETRY.LEAF_NODE_BOTTOM * P.rachisLengthMm)) bad.push(`ID9: (e) the umbel's insetSatisfied reads ${P.insetSatisfied}`);
     } else {
     if ((P.insetClamped === true) !== (P.insetNeededMm > P.insetAskedMm)) bad.push(`ID9: (e) insetClamped reads ${P.insetClamped} while the floret needs ${P.insetNeededMm.toFixed(3)} mm against the stem's own ${P.insetAskedMm.toFixed(3)} — the clamp must be a biconditional`);
-    if ((P.insetSatisfied === true) !== (P.insetNeededMm <= GEOMETRY.LEAF_NODE_BOTTOM * P.rachisLengthMm)) bad.push(`ID9: (e) insetSatisfied reads ${P.insetSatisfied} while the floret needs ${P.insetNeededMm.toFixed(3)} mm of a ${(GEOMETRY.LEAF_NODE_BOTTOM * P.rachisLengthMm).toFixed(3)} mm node span`);
+    if ((P.insetSatisfied === true) !== (P.insetNeededMm <= runEnd * P.rachisLengthMm)) bad.push(`ID9: (e) insetSatisfied reads ${P.insetSatisfied} while the floret needs ${P.insetNeededMm.toFixed(3)} mm of a ${(runEnd * P.rachisLengthMm).toFixed(3)} mm node span`);
     if (!(Math.abs(P.insetMm - Math.max(P.insetAskedMm, P.insetNeededMm)) <= tol)) bad.push(`ID9: (e) the inset is ${P.insetMm} mm and max(asked ${P.insetAskedMm}, needed ${P.insetNeededMm}) is ${Math.max(P.insetAskedMm, P.insetNeededMm)}`);
     /* the top node IS the inset only where the inset fits the span; past it
        the node law holds its single node at the span's end (0.86 L) and the
@@ -15606,8 +15635,8 @@ export async function inflorescenceAssertions(page, row) {
          raceme — CI found the first cut reading the BUILT count here */
       const soloAsked = Math.round(Number(ui.floretNodes)) === 1;
       const wantTop = soloAsked
-        ? Math.min(Math.max(GEOMETRY.LEAF_NODE_SOLO * L, P.insetMm), GEOMETRY.LEAF_NODE_BOTTOM * L)
-        : Math.min(P.insetMm, GEOMETRY.LEAF_NODE_BOTTOM * L);
+        ? Math.min(Math.max(GEOMETRY.LEAF_NODE_SOLO * L, P.insetMm), runEnd * L)
+        : Math.min(P.insetMm, runEnd * L);
       if (!(Math.abs(P.nodeDepthsMm[0] - wantTop) <= tol)) bad.push(`ID9: (e) the top node sits ${P.nodeDepthsMm[0]} mm below the hub and the node law puts it at ${wantTop} (${soloAsked ? `ONE node ASKED: max(the solo station ${GEOMETRY.LEAF_NODE_SOLO} x ${L} = ${(GEOMETRY.LEAF_NODE_SOLO * L).toFixed(3)}, the inset ${P.insetMm})` : `the inset ${P.insetMm}, held to the span's end`})`);
       if (P.nodeDepthsMm[0] < P.insetMm - tol) bad.push(`ID9: (e) the top node sits ${P.nodeDepthsMm[0]} mm below the hub, SHALLOWER than the ${P.insetMm} mm inset — whatever the count, no node may stand above the floret's own reach`);
     }
@@ -15623,6 +15652,8 @@ export async function inflorescenceAssertions(page, row) {
     {
       const plans = [false, true].map((exportMode) => {
         const other = new GEOMETRY.MeshBuilder({ exportMode });
+        /* a posed raceme is laid out against the built head, so its plan is a build's */
+        if (P.posed) return GEOMETRY.buildBloomInto(other, { ...ui }, { below: null, capability: row.capability || null, scopes: rowScopesForBuild(row) }).inflorescence;
         const fr = GEOMETRY.footRing({ ...ui }, other);
         const sp = GEOMETRY.stemPlan({ ...ui }, fr.hub, other);
         return GEOMETRY.inflorescencePlan({ ...(compound ? uiTop : ui) }, sp, other);
@@ -15655,6 +15686,15 @@ export async function inflorescenceAssertions(page, row) {
        (d)'s, declared by value. Asserted, not skipped. */
     if (compound) {
       if (P.pitchFloretRawMm !== 0 || P.sameNodeMayTouch !== true) bad.push(`ID10: a compound umbel reports a florets' floor of ${P.pitchFloretRawMm} mm and sameNodeMayTouch ${P.sameNodeMayTouch} — one node has no internode to floor, and its sub-umbels may touch`);
+    } else if (P.posed) {
+      /* A POSED RACEME (the nodding stem) has no pitch floor: the COUNT gives
+         until the florets, as they stand, clear one another — ID10 (d) reads
+         that off the file. What is held here is that the nodes kept are the
+         node law's own even spread at that count. */
+      const dd = Array.isArray(P.nodeDepthsMm) ? P.nodeDepthsMm : [];
+      if (P.pitchFloretMm !== null || P.sameNodeMayTouch !== null) bad.push('ID10: a posed raceme reports the straight florets\' internode floor');
+      const law = GEOMETRY.leafNodeDepthsMm(dd.length, P.rachisLengthMm, P.insetMm, 2 * P.pedicelR, runEnd);
+      if (!(dd.length >= 1 && dd.length <= nAsked) || (nAsked > 1 && dd.length > 1 && (law.length !== dd.length || law.some((x, i) => Math.abs(x - dd[i]) > tol)))) bad.push(`ID10: (b) a posed raceme of ${nAsked} asked holds nodes at ${dd.map((x) => x.toFixed(3)).join(' / ')} mm and the node law spreads ${dd.length} at ${law.map((x) => x.toFixed(3)).join(' / ')}`);
     } else {
       const n = nAsked;
       const phyllo = String(ui.floretPhyllotaxy);
@@ -15671,7 +15711,7 @@ export async function inflorescenceAssertions(page, row) {
       const extent = Math.max(extentIn(false), extentIn(true));
       const dMax = Math.max(1, Math.ceil((extent + MIN_FEATURE_MM) / rodFloor));
       /* an UMBEL's pairs are its one node's, restated: every two of N */
-      const pairs = isUmbel ? azsAll.flatMap((a, p) => azsAll.slice(p + 1).map((b) => ({ a, b, d: 0 }))) : GEOMETRY.floretPairClasses(phyllo, n, dMax);
+      const pairs = isUmbel ? azsAll.flatMap((a, p) => azsAll.slice(p + 1).map((b) => ({ a, b, d: 0 }))) : GEOMETRY.floretPairClasses(phyllo, n, dMax, (i) => restatedFloretAzimuths(ui, i));
       const bodyOf = (exportMode) => (az) => { const U = unitAt(exportMode, az); return { positions: U.sub.positions, M: placeAt(az, U.tipZ, azsAll.indexOf(az)) }; };
       const fL = GEOMETRY.floretPitchFloorMm(bodyOf(false), pairs, MIN_FEATURE_MM);
       const fE = GEOMETRY.floretPitchFloorMm(bodyOf(true), pairs, MIN_FEATURE_MM);
@@ -15691,7 +15731,7 @@ export async function inflorescenceAssertions(page, row) {
         const dd = Array.isArray(P.nodeDepthsMm) ? P.nodeDepthsMm : [];
         for (let i = 1; i < dd.length; i++) if (dd[i] - dd[i - 1] + tolF < wantFloor) { bad.push(`ID10: (b) nodes ${i - 1} and ${i} sit ${(dd[i] - dd[i - 1]).toFixed(4)} mm apart under the restated ${wantFloor.toFixed(4)} mm floor — the plan derived a floor it did not take`); break; }
         /* and the count is the node law's at that floor, restated */
-        const wantN = GEOMETRY.leafNodeDepthsMm(n, P.rachisLengthMm, P.insetMm, wantFloor).length;
+        const wantN = GEOMETRY.leafNodeDepthsMm(n, P.rachisLengthMm, P.insetMm, wantFloor, runEnd).length;
         if (dd.length !== wantN) bad.push(`ID10: (b) the plan holds ${dd.length} nodes and the node law at the restated ${wantFloor.toFixed(4)} mm floor holds ${wantN}`);
       }
     }
@@ -15841,7 +15881,7 @@ export async function inflorescenceAssertions(page, row) {
    (the file), unique vertex positions of each block against the triangles
    of the others within `INFLO_APPROACH_CAP_MM`, in float32. */
 export const INFLO_APPROACH_BAND_MM = 5e-4;
-export function infloApproachAssertions(positions, row, m, ui) {
+export function infloApproachAssertions(positions, row, m, ui, bent = null) {
   const bad = [];
   /* a FULL file's floret blocks are the Node export rebuild's (fullFileBuild) */
   const bE = fullFileBuild(positions, m, ui, row);
@@ -15869,7 +15909,8 @@ export function infloApproachAssertions(positions, row, m, ui) {
      floret passing THROUGH another reads 0 here as it does there. What
      differs is the artefact: this reads the FILE's own floats. */
   const rachis = { outerR: S.outerR, rootZ: S.rootZ, tipZ: S.tip[2] };
-  const outside = (p) => GEOMETRY.freeStemDistanceMm(rachis, p[0], p[1], p[2]) > 0;
+  /* on a bent plant the joins' region is the BENT stem's solid */
+  const outside = bent ? outsideBentStem(bent, { ...rachis, lengthMm: rachis.rootZ - rachis.tipZ }) : (p) => GEOMETRY.freeStemDistanceMm(rachis, p[0], p[1], p[2]) > 0;
   const grid = infloTriGrid(P32, blocks.map(({ lo, hi, owner }) => ({ lo, hi, owner })));
   let best = INFLO_APPROACH_CAP_MM, at = null, verts = 0, crossing = false;
   for (const b of blocks) {
@@ -15902,6 +15943,10 @@ export function infloApproachAssertions(positions, row, m, ui) {
    puts it there (the three named in that clause's header). The module
    refuses to load on an entry with no number or no mechanism. */
 export const INFLO_APPROACH_XFAIL = Object.freeze({
+  /* THE UMBEL's florets overlap by construction (its own rows above say so); an
+     arched stem carries the whole umbel rigidly and moves none of them apart. */
+  'NOD: x an UMBEL, head OFF': { approachMm: 0, mechanism: 'the UMBEL — every floret of one umbel overlaps its neighbours at this angle, bent or straight' },
+  "NOD: GATED — the hang, the side and the run's end under an UMBEL (hidden AND inert)": { approachMm: 0, mechanism: 'the UMBEL — every floret of one umbel overlaps its neighbours at this angle; nothing here is bent' },
   /* THE GRADIENT AT ITS FLOOR: the lower pedicels shorten to zero, so the
      florets below the top walk back toward the rachis and the third node's
      passes THROUGH the one above it (a crossing, 0.0000 mm, both engines).
@@ -22501,6 +22546,42 @@ export function buildMatrix() {
   rb('x the VORONOI infill (refused with the word infill, told)', { petalInfill: 'VORONOI' });
   rows.push({ label: 'RIBS: GATED — the three at their extremes under NONE (hidden AND inert)', set: [{ id: 'ribLaw', value: 'B' }, { id: 'ribSpacing', value: '8' }, { id: 'ribHeight', value: '2.5' }] });
   rows.push({ label: 'RIBS: GATED — the three at their extremes under BONE (hidden AND inert)', set: [{ id: 'petalTexture', value: 'BONE' }, { id: 'ribLaw', value: 'B' }, { id: 'ribSpacing', value: '8' }, { id: 'ribHeight', value: '2.5' }] });
+
+  /* 88. THE NODDING STEM AND THE HANGING RACEME (docs/bloom-nodding-stem.md).
+        The finished plant is bent last: the stem bows toward +x, every part is
+        carried rigidly by the axis where it stands, and a raceme's flowers can
+        hang and gather on one side. The rows: the arch alone, at its ends and
+        clamped; the arch under each thing a stem can carry (nodes and leaves, a
+        dome with a centre, the sphere, an umbel, a raceme, relief, the infill,
+        the thin sheet); the hang alone, partial, whorled and clamped; the side
+        and the run's end alone, which bend nothing; LILY OF THE VALLEY, the
+        plant the feature is for; and the GATED rows. NOD on every one. */
+  const nod = (label, sets) => rows.push({ label: `NOD: ${label}`, set: Object.entries(sets).map(([id, value]) => ({ id, value: String(value) })) });
+  const SPRAY = { stemLength: 120, inflorescence: 'RACEME', floretNodes: 5, floretScale: 0.6 };
+  /* the bell is a DRAWN spine: out from the hub, up, and flared at the rim */
+  const LILY = { petalCount: 6, petalLength: 20, petalWidth: 8, petalTilt: 40, petalCup: 0.5, petalTipShape: 1.6, petalCurlMode: 'CURVE',
+    petalSpineCurve: JSON.stringify({ mode: 'single', points: [[0, 0], [0.1232, 0.0163], [0.2218, 0.0906], [0.294, 0.1926], [0.3596, 0.299], [0.4147, 0.4111], [0.4629, 0.5265], [0.5463, 0.6153], [0.6693, 0.6197]] }),
+    stemLength: 120, stemDiameter: 3, inflorescence: 'RACEME', floretNodes: 8, floretPetals: 6, floretScale: 1, pedicelLength: 18, pedicelAngle: 30,
+    stemArch: 120, stemArchStart: 0.1, stemArchBias: 0.1, floretHang: 1, floretSide: 'ONE_SIDE', floretRunEnd: 0.82 };
+  nod('the arch alone — 90 deg on an 80 mm stem', { stemLength: 80, stemArch: 90 });
+  nod('one even arc from the foot, 180 deg (start 0, bias 0)', { stemLength: 120, stemArch: 180, stemArchStart: 0, stemArchBias: 0 });
+  nod('CLAMPED — 180 deg asked of a 12 mm stem 20 mm long, start 0.9, bias 1', { stemLength: 20, stemDiameter: 12, stemArch: 180, stemArchStart: 0.9, stemArchBias: 1 });
+  nod('x nodes (swelling and kink) x simple leaves', { stemLength: 120, stemArch: 120, stemNodeSwelling: 0.8, stemNodeKink: 0.6, leafLength: 50, leafNodes: 3 });
+  nod('x a domed head x six stamens x the style', { stemLength: 80, stemArch: 100, headRise: 0.5, stamenCount: 6, gynoecium: 'STYLE' });
+  nod('x the SPHERE head', { placement: 'CONTINUOUS', hubShape: 'SPHERE', stemLength: 80, stemArch: 90 });
+  nod('x an UMBEL, head OFF', { stemLength: 90, inflorescence: 'UMBEL', umbelFlorets: 5, floretScale: 0.6, stemArch: 80 });
+  nod('x a RACEME that does not hang (an arching spray)', { ...SPRAY, stemArch: 90 });
+  nod('x RIBS', { stemLength: 80, stemArch: 90, petalTexture: 'RIBS' });
+  nod('x the VORONOI infill', { stemLength: 80, stemArch: 90, petalInfill: 'VORONOI' });
+  nod('the hang alone — a straight stem, every flower straight down', { ...SPRAY, floretScale: 0.5, pedicelLength: 30, floretHang: 1 });
+  nod('the hang at 0.5 x WHORLED x the arch', { ...SPRAY, floretNodes: 3, floretScale: 0.5, floretPhyllotaxy: 'whorled', floretHang: 0.5, stemArch: 90 });
+  nod('CLAMPED — the hang on 5 mm stalks', { ...SPRAY, floretScale: 0.5, pedicelLength: 5, floretHang: 1, stemArch: 60 });
+  nod('ONE SIDE x the run to 0.60, no arch and no hang (nothing is bent)', { ...SPRAY, floretScale: 0.5, floretSide: 'ONE_SIDE', floretRunEnd: 0.6 });
+  nod('LILY OF THE VALLEY', LILY);
+  nod('LILY OF THE VALLEY x sheetThickness 0.60 (live = export)', { ...LILY, sheetThickness: 0.6 });
+  nod('GATED — the arch\'s shape at its extremes with no arch (hidden AND inert)', { stemLength: 80, stemArchStart: 0.9, stemArchBias: 1 });
+  nod('GATED — the arch asked with no stem (hidden AND inert)', { stemArch: 120 });
+  nod('GATED — the hang, the side and the run\'s end under an UMBEL (hidden AND inert)', { stemLength: 90, inflorescence: 'UMBEL', umbelFlorets: 5, floretScale: 0.6, floretHang: 1, floretSide: 'ONE_SIDE', floretRunEnd: 0.4 });
 
   return rows.map(storedRow);
 }
@@ -87636,6 +87717,7 @@ export const FROZEN_BASE_COMMITS = {
   phase94: 'ba539e0',   // main's head before A LAYER'S OWN RING (#495, Eva's rulings of Nov 5: option A, a per-layer owned ring as a fraction of the hub ring, every layer, the derived ring by branch); BONE v2's 1653 rows. Owed because the session appends block 85.
   phase95: '8f6c570',   // main's head before A LAYER'S OWN PETAL COUNT (Eva's rulings of Nov 8: option A, a per-layer owned petal count replacing the global, the layer phase inactive between differing counts, the sepals on the outer whorl's count); the layer ring's 1667 rows. Owed because the session appends block 86.
   phase96: '0458880',   // main's head before RIBS SHIPS (Eva's rulings of Nov 9: the third texture choice, the October lab's soft radial spokes, law A the default and law B a choice, converging freely, never on the stem or a rod); the layer petal count's 1685 rows. Owed because the session appends block 87.
+  phase97: '2087f99',   // main's head before the NODDING STEM (the arch, the hang, one side); the 1708 rows, in tools/bloom-frozen-phases.mjs. Owed because the change appends block 88.
   phase84: '89bb3bf',   // main's head before THE UMBEL (florets on pedicels from one knot at the stem's top, the head a toggle that ships OFF — Eva's rulings of Oct 21-22); T3's 1525 rows. Owed because the umbel appends block 78.
   phase83: '56f91f4',   // main's head before SURFACE TEXTURE T3 (its matrix is row-for-row d60e734's, where the rows were first frozen; #447 added none) (the relief field, the lattice and the texture controls; block 77 appended) — docs/bloom-surface-texture-t3-outcome.md
   phase77: '3dc8ee1',   // main's head before SPINE-CUP-FOLD, the FOLD LIMIT (the spine clears its own cross-section — the inner skin may not reach the bend's centre — on drawn curves and the curl sliders alike, Eva's rulings of Oct 19); #423's 1396 rows. Owed because spine-cup-fold appends block 71.
@@ -119428,6 +119510,7 @@ export const FROZEN_MATRICES = {
   phase94: phase94Matrix,
   phase95: phase95Matrix,
   phase96: phase96Matrix,
+  phase97: phase97Matrix,
 };
 
 {

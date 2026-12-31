@@ -208,7 +208,8 @@ export async function measure(page, { capability = null, wantMask = false } = {}
     /* ON A RACEME THE LEAVES ARE THE PEDICELS' (the shared node, ruling 5),
        so the leaf plan is handed the inflorescence plan exactly as the
        builder hands it — asked of its one owner, before either emits. */
-    const inPlan = mod.inflorescencePlan(ui, stPlan, accST);
+    /* a bent or hanging raceme is laid out against the built head, so its plan is the build's */
+    const inPlan = builtFull.inflorescence && builtFull.inflorescence.posed ? builtFull.inflorescence : mod.inflorescencePlan(ui, stPlan, accST);
     const lfPlan = mod.leafPlan(ui, stPlan, accST, inPlan);
     if (lfPlan.present) {
       for (let i = 0; i < lfPlan.azimuths.length; i++) {
