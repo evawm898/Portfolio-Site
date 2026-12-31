@@ -17,21 +17,21 @@ const ADDRESS = /\b(href|src):\s*([^,}]+)/g, LOCAL = /^(url|picture)$/;
 
 /* three.js, to draw the body with: the copy on this site (dress/vendor, through the page's import map), named and nothing else. It is not read here. */
 const THREE = ['three', 'three/addons/controls/OrbitControls.js'];
-export function scripts(root) {                                     // draper.js and everything it imports, to the end
+export function scripts(root, entry = 'draper') {                   // the page's script (draper.js, or draper-next.js for the prototype) and everything it imports, to the end
   const seen = [], go = (f) => { if (seen.includes(f)) return; seen.push(f); const text = readFileSync(path.join(root, f), 'utf8'); for (const m of text.matchAll(/^\s*(?:import|export)\b[^'";]*?from\s*'([^']+)'|^\s*import\s*'([^']+)'|\bimport\s*\('([^']+)'\)/gm)) { const to = m[1] || m[2] || m[3]; if (THREE.includes(to)) continue; go(to.startsWith('.') ? path.posix.join(path.posix.dirname(f), to) : `(not ours) ${to}`); } };
-  go('draper.js'); return seen;
+  go(`${entry}.js`); return seen;
 }
 /* [[ok, sentence], …] */
-export function wayOut(root) {
-  const out = []; let files; try { files = scripts(root); } catch (e) { return [[false, `a script loads something that is not here: ${e.message}`]]; }
+export function wayOut(root, entry = 'draper') {
+  const out = []; let files; try { files = scripts(root, entry); } catch (e) { return [[false, `a script loads something that is not here: ${e.message}`]]; }
   const read = Object.fromEntries(files.map((f) => [f, readFileSync(path.join(root, f), 'utf8')]));
   for (const [what, re] of Object.entries(WAYS)) { const hits = files.flatMap((f) => [...read[f].matchAll(re)].map((m) => `${f} "${m[0].slice(0, 40)}"`)); out.push([!hits.length, `${what}: ${hits.length ? hits.join('; ') : 'none'}`]); }
   const odd = files.flatMap((f) => [...read[f].matchAll(ADDRESS)].filter((m) => !LOCAL.test(m[2].trim())).map((m) => `${f} "${m[0].slice(0, 40)}"`)); out.push([!odd.length, `links and pictures point at things made on the device${odd.length ? `, but ${odd.join('; ')}` : ''}`]);
-  const shares = files.flatMap((f) => [...read[f].matchAll(/navigator\.share\(/g)].map(() => f)); out.push([shares.length === 1 && shares[0] === 'draper.js', `the share sheet is opened in one place, with a file the user asked for (${shares.join(', ') || 'nowhere'})`]);
-  const page = readFileSync(path.join(root, 'draper.html'), 'utf8'), policy = page.match(/<meta http-equiv="Content-Security-Policy" content="([^"]*)">/)?.[1] ?? '';
+  const shares = files.flatMap((f) => [...read[f].matchAll(/navigator\.share\(/g)].map(() => f)); out.push(entry === 'draper' ? [shares.length === 1 && shares[0] === 'draper.js', `the share sheet is opened in one place, with a file the user asked for (${shares.join(', ') || 'nowhere'})`] : [shares.length === 0, `the share sheet is not used (${shares.join(', ') || 'nowhere'})`]);
+  const page = readFileSync(path.join(root, `${entry}.html`), 'utf8'), policy = page.match(/<meta http-equiv="Content-Security-Policy" content="([^"]*)">/)?.[1] ?? '';
   out.push([POLICY.every((p) => policy.split('; ').includes(p)) && page.indexOf('Content-Security-Policy') < page.indexOf('<link'), `the page's own policy, before anything else loads: ${policy || 'missing'}`]);
   const code = [...page.matchAll(/<script([^>]*)>/g)].map((m) => m[1].trim()), away = [...page.matchAll(/(?:src|href)="(?:https?:)?\/\/([^/"]+)/g)].map((m) => m[1]);
-  out.push([!/<(form|iframe|object|embed|video|audio)\b|\bon\w+=|\bping=/.test(page) && !away.length && code.join('|') === 'type="importmap"|src="/pwa.js" defer|type="module" src="draper.js"' && [...(page.match(/<script type="importmap">([\s\S]*?)<\/script>/)?.[1] ?? '').matchAll(/":\s*"([^"]+)"/g)].every((m) => m[1].startsWith('./dress/vendor/')), `on the page no form, no frame, no other site${away.length ? `, but ${away.join(', ')}` : ''}`]);
+  out.push([!/<(form|iframe|object|embed|video|audio)\b|\bon\w+=|\bping=/.test(page) && !away.length && code.join('|') === `type="importmap"|src="/pwa.js" defer|type="module" src="${entry}.js"` && [...(page.match(/<script type="importmap">([\s\S]*?)<\/script>/)?.[1] ?? '').matchAll(/":\s*"([^"]+)"/g)].every((m) => m[1].startsWith('./dress/vendor/')), `on the page no form, no frame, no other site${away.length ? `, but ${away.join(', ')}` : ''}`]);
   return out;
 }
 /* What is committed: a project, a card or a set of measurements in this repository has to be an invented one and say so. */

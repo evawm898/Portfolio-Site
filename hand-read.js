@@ -17,7 +17,8 @@
    corrected word is cut there and nowhere else, whatever the version. */
 
 import { segment, slantOf } from './hand-score.js';
-import { onGrid, trackOf, align, rough, pathOf } from './hand-align.js';
+import { onGrid, trackOf, align, rough, pathOf, STEP } from './hand-align.js';
+import { CROSSED, hasCrossing, placings, anchorsOn } from './hand-cross.js';
 
 /* A specimen whose text is a word: capture's own words, not "th" or a letter. */
 const WORD_SETS = ['word', 'words', 'endings', 'caps'];
@@ -196,18 +197,47 @@ export function cutPoint(v) {
   return { i: best ? best.i : v.length >> 1, kind: 'top' };
 }
 /* Every cut of a reading moved to its join's one point. */
-function settle(I, spans) {
+function settle(I, spans, limits = null) {
   const ends = spans.slice(0, -1).map(([s, e], j) => {
     if (I.lift[e + 1]) return e;
-    const [a, b] = joinAt(I, e, s, spans[j + 1][1]);
+    const [a, b] = joinAt(I, e, ...(limits ? limits[j] : [s, spans[j + 1][1]]));
     return b > a ? a + cutPoint(I.v.subarray(a, b + 1)).i : e;
   });
   if (ends.some((e, j) => e - (j ? ends[j - 1] + 1 : 0) < 2 || I.n - 1 - e < 3)) return spans;
   return spans.map(([s, e], j) => [j ? ends[j - 1] + 1 : s, j < ends.length ? ends[j] : e]);
 }
+/* A WORD WITH AN X (hand-cross.js). The crossing is looked for first, at each size the word may have; the x then holds the
+   ink from arm to arm, and the other letters are laid along the rest as ever. → what readWord returns, with `limits`
+   (joinAt's lo and hi for every cut, so a join never runs into an arm), or null when no crossing is to be found. */
+const SETTLE = 3;                              // readings of the word's size
+function readCrossed(ink, models, margins) {
+  const letters = [...ink.text].map((ch) => ({ key: ch, forms: CROSSED.includes(ch) ? [] : models.get(ch) || [] }));
+  const lay = (way, base, scale) => {
+    const I = frame(way.split.main, ink.shear, base, scale), arms = anchorsOn(I, way.split.main, way.arms), mine = arms && letters.map((l, j) => (arms.has(j) ? { ...l, arms: arms.get(j) } : l));
+    const r = mine && I.n >= 3 * letters.length ? rough(I, mine) : null;
+    return r && { ...r, I, way, base, scale, mine, score: r.cost + 1.5 * way.split.marks.length };
+  };
+  let best = null;
+  for (let k = 0; k < ink.splits.length; k++) for (const s of SIZES) {
+    const { main, marks } = ink.splits[k], scale = ink.scale * s;
+    for (const w of placings(frame(main, ink.shear, ink.base, scale), main, ink.text, STEP)) {
+      const aside = w.aside.map((x) => ({ st: x.st, kind: 'cross', letter: x.letter }));
+      const r = lay({ arms: w.arms, k, split: aside.length ? { main: main.filter((st) => !aside.some((x) => x.st === st)), marks: [...marks, ...aside] } : ink.splits[k] }, ink.base, scale);
+      if (r && (!best || r.score < best.score)) best = r;
+    }
+  }
+  if (!best) return null;
+  for (let t = 0; t < SETTLE; t++) { const f = refit(best, letters), r = f && lay(best.way, f.base, f.scale); if (!r || r.cost >= best.cost) break; best = r; }
+  const { I, mine } = best, r = align(I, mine, { near: best.spans, margins }) || align(I, mine, { margins });
+  if (!r) return null;
+  const limits = r.spans.slice(0, -1).map(([s], j) => [mine[j].arms ? mine[j].arms.hi - 2 : s, mine[j + 1].arms ? mine[j + 1].arms.lo + 2 : r.spans[j + 1][1]]);
+  return { ...best, ...r, spans: settle(I, r.spans, limits), limits, split: best.way.split, letters: mine };
+}
 /* Lay the word's letters along its ink. `models`: Map letter → [form]. `at`: her own cuts. `warm`: { split, base, scale }
-   of an earlier reading, to go on from. → null, or { I, spans, costs, cost, margin, base, scale, split, letters, warm }. */
-export function readWord(ink, models, { at = null, warm = null, margins = false } = {}) {
+   of an earlier reading, to go on from. `cross`: read an x by its crossing (the cutter does; learning does not, so that
+   no other letter's shape depends on how an x is read). → null, or { I, spans, costs, cost, margin, base, scale, split, letters, warm }. */
+export function readWord(ink, models, { at = null, warm = null, margins = false, cross = false } = {}) {
+  if (cross && !at && hasCrossing(ink.text)) { const r = readCrossed(ink, models, margins); if (r) return r; }
   const letters = [...ink.text].map((ch) => ({ key: ch, forms: models.get(ch) || [] }));
   const at2 = (k, base, scale) => { const split = ink.splits[k]; return { I: frame(split.main, ink.shear, base, scale), split, k, base, scale }; };
   const quick = (k, base, scale) => {
