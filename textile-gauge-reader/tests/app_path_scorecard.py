@@ -153,9 +153,11 @@ def _synth_fixture(name: str, structure: str) -> Fixture:
 
 FIXTURES: List[Fixture] = [
     # jersey W was 5.0 ("hand-counted") until the second truth audit (#678): 19 whole columns
-    # span 4.05 in of the photo's own rule = 4.69.
-    Fixture("jersey", "real_jersey_sample.jpg", 166.25, 166.25, 4.69, 7.2,
-            provenance="W re-counted from the photo against its own ruler (truth audit #678); C hand-counted"),
+    # span 4.05 in of the photo's own rule = 4.69. jersey C was 7.2 ("hand-counted") and knit_08 C was 6.9
+    # (AI-estimated): one photograph, one course truth, 6.85, the audit's count (Eva's ruling, 2026-12-31).
+    Fixture("jersey", "real_jersey_sample.jpg", 166.25, 166.25, 4.69, 6.85,
+            provenance="W re-counted from the photo against its own ruler (truth audit #678); "
+                       "C: same photo as knit_08; course truth unified to the audit count, Eva's ruling"),
     # teal W was 4.0 ("hand-counted", no span recorded) until the truth audit (#606): 13 whole
     # columns span 3.69 in of the frame's own inch scale = 3.52, recorded as 3.5.
     Fixture("teal", "sarahmaker-knitting-gauge.jpg", 272.8, 272.8, 3.5, 5.0,
@@ -172,7 +174,8 @@ FIXTURES: List[Fixture] = [
             provenance="W re-counted against the cm ruler (truth audit #678); C AI-estimated, human-verified"),
     Fixture("knit_08", "knit_sample_08.jpg", gt.PX_PER_INCH_08, gt.PX_PER_INCH_08,
             gt.TRUE_WALES_PER_INCH_08, gt.TRUE_COURSES_PER_INCH_08,
-            provenance="W re-counted from the photo (truth audit #678); C AI-estimated, transposed calibration"),
+            provenance="W re-counted from the photo (truth audit #678); "
+                       "C: same photo as jersey; course truth unified to the audit count, Eva's ruling"),
     Fixture("knit_09", "knit_sample_09.jpg", gt.PX_PER_INCH_09, gt.PX_PER_INCH_09,
             gt.TRUE_WALES_PER_INCH_09, gt.TRUE_COURSES_PER_INCH_09,
             provenance="re-counted from the photo against its own tape (truth audit #678); wale transposed calibration"),

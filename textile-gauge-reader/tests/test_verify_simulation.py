@@ -27,6 +27,11 @@ knit_09 is 4.59 x 6.85 at 170.5 px/in. One case moves: knit_09's lower-right slo
 corrected truth (was +7.8%), so sloppy -20% goes 26 -> 25. Exact, sloppy +20%, miscount, half-stitch and the medians
 are unchanged. Setting knit_08's wale to 4.69 the same day (the jersey photograph) moves one more: sloppy +20% goes
 27 -> 28.
+RE-PINNED 2026-12-31 for the one course truth of the photograph jersey and knit_08 share (6.85; were 7.2 and 6.9). The
+simulated box is sized from the truth, so it grows 5% on jersey and 1% on knit_08 and the readings move too. Five
+course cases cross the 10% line, all just past it: jersey exact centre (+11.0%) and lower-right (+10.3%), jersey
+sloppy +20% lower-right (+10.1%), knit_08 sloppy -20% centre (+10.3%) and sloppy +20% lower-right (+10.1%). So exact
+28 -> 26, sloppy -20% 25 -> 24, sloppy +20% 28 -> 26.
 
 A case count moving either way fails, so an improvement re-pins here and in the README; the PR that makes the
 miscount detectable (counted / automatic reading near 0.5 or 2) is expected to leave these counts alone and add
@@ -41,9 +46,9 @@ import verify_simulation as vs
 
 # case -> (axis-cases, within 10%, no match)
 PINNED = {
-    "exact": (63, 28, 5),
-    "sloppy -20%": (63, 25, 5),
-    "sloppy +20%": (63, 28, 5),
+    "exact": (63, 26, 5),
+    "sloppy -20%": (63, 24, 5),
+    "sloppy +20%": (63, 26, 5),
     "miscount +1 (2x box)": (63, 3, 12),
     "half-stitch (0.5x box)": (63, 0, 40),
 }
@@ -100,7 +105,7 @@ def test_verify_median_error_is_pinned(verify, key):
 
 # The failures, strict: each is the tool doing something a person cannot be expected to catch.
 @pytest.mark.xfail(strict=True, reason="a person who marks exactly one repeat gets a reading within 10% on fewer than "
-                   "half of the axis-cases (28 of 63; course 5 of 30)")
+                   "half of the axis-cases (26 of 63; course 3 of 30)")
 def test_an_exact_box_is_usually_within_ten_percent(verify):
     m = vs.case_metrics(verify, "exact")
     assert m["rate"] >= 0.5
