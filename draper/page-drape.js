@@ -13,7 +13,7 @@ import { CARDS, cardKey, firstGuess } from './sim/card.js';
 
 const MESHES = [['0.02', '20 mm, fastest'], ['0.015', '15 mm'], ['0.01', '10 mm, finest']];
 const D = { h: 0.02, map: 'strain', force: '', turn: 0, state: 'idle', say: 'Nothing is draped yet.', pat: null, report: null, cloth: null, paced: null, last: null, progress: null, start: null, body: '', cards: [], tuning: '', error: '' };
-let ctx = null, view = null, wrap = null, canvas = null, worker = null, tuner = null, mods = null, drawing = false, els = {};
+let ctx = null, view = null, wrap = null, canvas = null, perfEl = null, worker = null, tuner = null, mods = null, drawing = false, els = {};
 
 const tone = (n) => { const v = getComputedStyle(document.documentElement).getPropertyValue(`--color-${n}`).trim() || '#888888', k = parseInt(v.slice(1), 16); return [(k >> 16) / 255, ((k >> 8) & 255) / 255, (k & 255) / 255].map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)); };      // a token as linear red, green, blue
 /* the scale: nothing stretched is the deep petrol, half way petrol, the top of the scale plum */
@@ -60,7 +60,20 @@ function paint(strain) {
   const { faces, tA } = D.cloth, sum = D.sum.fill(0), stops = ['deep', 'petrol', 'plum'].map(tone); for (let q = 0; q < tA.length; q++) { const v = r.per[q] * tA[q]; sum[faces[3 * q]] += v; sum[faces[3 * q + 1]] += v; sum[faces[3 * q + 2]] += v; }
   view.paint(sum); const col = view.cloth.geometry.attributes.color; for (let v = 0; v < sum.length; v++) { const c = ramp(Math.min(1, (100 * sum[v]) / (D.area[v] || 1) / D.top), stops); col.array[3 * v] = c[0]; col.array[3 * v + 1] = c[1]; col.array[3 * v + 2] = c[2]; } col.needsUpdate = true;
 }
-function frame(msg) { D.last = msg; if (view) { view.move(msg.x); paint(msg.strain); } tell(); }
+function frame(msg) { D.last = msg; timed(msg, true); if (view) { view.move(msg.x); paint(msg.strain); } tell(); }
+/* The readout on the picture: how long a step of cloth takes on this device and how many pictures a second arrive, now and over
+   the run, so the numbers can be read off at a glance. `perfLine` is the text; it stays when the cloth rests. */
+const timed = (msg, shown) => { D.perf = timing(D.perf, msg.ms, shown, performance.now()); };
+export function timing(p, ms, shown, now) {
+  p ??= { n: 0, sum: 0, worst: 0, at: [], shown: 0 }; if (!(ms >= 0)) return p; p.n++; p.sum += ms; p.worst = Math.max(p.worst, ms); p.ms = ms;
+  if (shown) { p.shown++; p.at.push(now); while (p.at.length > 31) p.at.shift(); if (p.at.length > 1) { p.fps = (1000 * (p.at.length - 1)) / (now - p.at[0]); p.lowest = Math.min(p.lowest ?? Infinity, p.fps); p.fpsSum = (p.fpsSum || 0) + p.fps; p.fpsN = (p.fpsN || 0) + 1; } }
+  return p;
+}
+export function perfLine(p, o = {}) {
+  if (!p || !p.n) return ''; const mean = p.sum / p.n, live = (o.live ?? true) && p.fpsN > 0, size = o.points ? ` · ${many(o.points)} points at ${o.mm} mm` : '';
+  if (o.rest) return `average ${mean.toFixed(1)} ms a frame, worst ${p.worst.toFixed(1)}${live ? ` · ${(p.fpsSum / p.fpsN).toFixed(0)} fps, lowest ${p.lowest.toFixed(0)}` : ' · solved off-screen'}${size}`;
+  return `${p.ms.toFixed(1)} ms a frame${live ? ` · ${p.fps.toFixed(0)} fps` : o.live === false || !p.shown ? ' · off-screen' : ''}${size}`;
+}
 function loop() { if (drawing) return; drawing = true; const tick = () => { if (!canvas || !canvas.isConnected) { drawing = false; return; } view?.draw(); requestAnimationFrame(tick); }; requestAnimationFrame(tick); }
 
 /* ------------------------------------------------------------ what the tab says */
@@ -82,6 +95,7 @@ function sayNow() {
 function tell() {
   const set = (k, t, a = {}) => { const e = els[k]; if (!e) return; e.textContent = t; e.hidden = !t; for (const [n, v] of Object.entries(a)) e.dataset[n] = v; };
   const l = D.last || D.progress;
+  if (perfEl) { const t = perfLine(D.perf, { live: D.paced ? D.paced.live : undefined, rest: D.state === 'rest' || D.state === 'stopped', points: D.cloth && D.cloth.n, mm: 1000 * D.h }); perfEl.textContent = t; perfEl.hidden = !t; perfEl.dataset.steps = D.perf ? D.perf.n : 0; }
   set('say', sayNow(), { state: D.state }); set('mode', modeLine(), { mode: D.paced ? (D.paced.live ? 'live' : 'still') : '' }); set('cross', crossLine(), D.cloth ? { start: D.cloth.start, most: l ? l.most : D.cloth.start, now: l ? l.crossings : D.cloth.start } : {});
   set('strain', D.map === 'strain' ? strainLine() : ''); if (els.top && D.top) els.top.textContent = `${D.top} % or more`; if (els.scale) els.scale.hidden = D.map !== 'strain' || !D.read;
 }
@@ -90,11 +104,11 @@ function tell() {
 function hear({ data }) {
   if (data.turn !== D.turn) return;
   if (data.type === 'failed') { D.state = 'failed'; D.error = data.message; tell(); } else if (data.type === 'cloth') { D.state = 'running'; show(data); tell(); }
-  else if (data.type === 'paced') { D.paced = data; tell(); } else if (data.type === 'progress') { D.progress = data; tell(); }
+  else if (data.type === 'paced') { D.paced = data; tell(); } else if (data.type === 'progress') { D.progress = data; timed(data, false); tell(); }
   else if (data.type === 'frame') frame(data); else if (data.type === 'rest') { D.state = 'rest'; frame(data); ctx.panel(); }
 }
 async function go() {
-  const turn = ++D.turn; worker?.postMessage({ type: 'stop' }); Object.assign(D, { state: 'building', error: '', cloth: null, paced: null, last: null, progress: null, read: null, report: null, pat: ctx.S.pat }); ctx.panel();
+  const turn = ++D.turn; worker?.postMessage({ type: 'stop' }); Object.assign(D, { state: 'building', error: '', cloth: null, paced: null, last: null, progress: null, read: null, report: null, perf: null, pat: ctx.S.pat }); ctx.panel();
   try {
     await tools(); if (turn !== D.turn) return; if (!view && mods.V.hasWebGL()) view = new mods.V.ClothView(canvas, wrap);
     const pat = ctx.S.pat, stuff = materialsNow(pat), { scene, report } = drapeScene(pat, { h: D.h, body: bodyNow(), material: stuff.of });
@@ -123,7 +137,7 @@ export default {
   panel(c) {
     ctx = c; const { S, h, button, pick } = c, pat = S.pat, out = [];
     if (!pat || !Object.keys(pat.pieces).length) return [h('p', { class: 'dp-note' }, 'There is no pattern to drape.')];
-    if (!wrap) { canvas = h('canvas', { id: 'drapeView', 'aria-label': 'The garment on the body. Drag with a finger to turn it, pinch to zoom.' }); canvas.style.cssText = 'display:block;width:100%;height:100%;touch-action:none'; wrap = h('div', { id: 'drapeStage' }, canvas); wrap.style.cssText = 'position:relative;width:100%;height:min(56vh,440px);min-height:240px;margin:8px 0;border:1px solid var(--color-line)'; }
+    if (!wrap) { canvas = h('canvas', { id: 'drapeView', 'aria-label': 'The garment on the body. Drag with a finger to turn it, pinch to zoom.' }); canvas.style.cssText = 'display:block;width:100%;height:100%;touch-action:none'; perfEl = h('p', { id: 'drapePerf', role: 'status', 'aria-label': 'Speed of the drape on this device', hidden: '' }); perfEl.style.cssText = 'position:absolute;left:6px;top:6px;margin:0;padding:3px 6px;font:12px/1.3 var(--type-mono);color:var(--color-ink);background:var(--color-ground);border:1px solid var(--color-line);pointer-events:none;max-width:calc(100% - 12px)'; wrap = h('div', { id: 'drapeStage' }, canvas, perfEl); wrap.style.cssText = 'position:relative;width:100%;height:min(56vh,440px);min-height:240px;margin:8px 0;border:1px solid var(--color-line)'; }
     const busy = D.state === 'building' || D.state === 'running', stale = D.pat && D.pat !== pat && !busy, otherBody = !!D.cloth && !busy && D.bodyKey !== keyOf(S.pr.block.pattern);
     els = { say: h('p', { class: 'dp-lead', id: 'drapeSay', role: 'status' }), mode: h('p', { class: 'dp-note', id: 'drapeMode' }), cross: h('p', { class: 'dp-say', id: 'drapeCross' }), strain: h('p', { class: 'dp-note', id: 'drapeStrain' }), top: h('span', {}), tuning: h('p', { class: 'dp-note', id: 'drapeTuning' }, D.tuning) };
     const bar = h('div', { 'aria-hidden': 'true' }); bar.style.cssText = `height:10px;margin:2px 0;background:linear-gradient(90deg, ${css('deep')}, ${css('petrol')}, ${css('plum')})`;
