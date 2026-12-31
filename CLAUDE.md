@@ -11348,6 +11348,15 @@ pivots about the body's middle, never the frame's origin (a jump moves that orig
 its clock, slowed to 0.22 under reduced motion, never stopped; no toggle. A jump, a pour or a gait's end is where a new
 body offset breaks C2: run the gate's continuity checks after adding one. Mutants split with `--mutant=a,b` over processes.
 
+## `/scene` scene 5 — the street lamp (triple click rerolls the world)
+
+Read `docs/street-lamp-scene.md` (Eva's rulings, and which choices are still hers) before touching a `scene/lamp-*.js` file.
+**Flat elevation: no perspective on any object; depth comes only from light.** `airLight` / `groundLight` in `lamp-light.js` are the
+only places that know where the lamp reaches; a mark past it is unseen because it receives none. No storm, no lightning, no wheel, no
+page controls. `LAMPLIGHT` is the one accent (set to `INK` = monochrome). **The lamps in `lamp-lamps.js` are STAND-INS: Eva draws the
+real ones; never design one.** Gate: `node tools/verify-scene-lamp.mjs` (`--negative-control`); sheet:
+`node tools/scene-lamp/shot-light.mjs <png> [--phone]`. Not in CI.
+
 ## Artist Tracker (`artist-tracker.html`)
 
 Private, single-file, client-side artist/tattoo-artist tracker for

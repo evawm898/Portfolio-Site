@@ -1,40 +1,44 @@
 #!/usr/bin/env node
-// The street lamp's light mockup, as one picture. Static; nothing here is wired.
+// Scene 5's sheet: the shipped page at chosen worlds, in one picture.
 //
-//   node tools/scene-lamp/shot-light.mjs <out.png> [--only=<n>]
+//   node tools/scene-lamp/shot-light.mjs <out.png> [--phone]
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { execSync } from 'node:child_process';
 const require = createRequire(import.meta.url);
 let pw; try { pw = require('playwright'); } catch { pw = require(execSync('npm root -g').toString().trim() + '/playwright'); }
-
-const out = process.argv[2]; if (!out) throw new Error('usage: shot-light.mjs <out.png>');
-const only = process.argv.find(a => a.startsWith('--only='))?.slice(7);
-const src = readFileSync(fileURLToPath(new URL('./light.js', import.meta.url)), 'utf8').replace(/^export /gm, '') ;
+const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const out = process.argv[2]; if (!out) throw new Error('usage: shot-light.mjs <out.png> [--phone]');
+const phone = process.argv.includes('--phone');
 
 const CELLS = [
-  { name: 'Night, clear', note: 'dry pavement', w: { time: 'night', weather: 'clear', ground: 'dry', moths: 4 } },
-  { name: 'Night, rain', note: 'wet pavement', w: { time: 'night', weather: 'rain', ground: 'wet', moths: 0 } },
-  { name: 'Night, snow', note: 'snow-covered, no moths', w: { time: 'night', weather: 'snow', ground: 'snow' } },
-  { name: 'Dusk, overcast', note: 'brick', w: { time: 'dusk', weather: 'overcast', ground: 'brick', moths: 7 } },
-  { name: 'Day, overcast', note: 'dry pavement, lamp off', w: { time: 'day', weather: 'overcast', ground: 'dry' } },
-  { name: 'Night, rain, monochrome', note: 'same file, accent set to the ink', w: { time: 'night', weather: 'rain', ground: 'wet', mono: true } },
-].map((c, i) => ({ ...c, i })).filter(c => only === undefined || String(c.i) === only);
-
-const W = 1200, H = 750, s = 2;
-const html = `<!doctype html><style>
-body{margin:0;background:#060707;color:#b9bfc4;font:500 30px ui-monospace,monospace;display:grid;grid-template-columns:repeat(${only === undefined ? 2 : 1},${W}px);gap:44px 28px;padding:28px;width:max-content}
-figure{margin:0}canvas{display:block;width:${W}px;height:${H}px}figcaption{padding-top:16px;color:#e2e8ee}figcaption span{color:#8f979d;font-weight:400}</style>
-${CELLS.map(c => `<figure><canvas id=c${c.i} width=${W * s} height=${H * s}></canvas><figcaption>${c.i + 1}. ${c.name} <span>${c.note}</span></figcaption></figure>`).join('')}
-<script>${src}
-const lamp = { lights: [{ x: 0.62, y: 0.33 }], foot: 0.865, ground: 0.80, bars: [0.5, 2.64, 3.64, 5.78] };
-for (const { i, w } of ${JSON.stringify(CELLS)}) { const g = document.getElementById('c' + i).getContext('2d'); g.scale(${s}, ${s}); drawWorld(g, ${W}, ${H}, ${s}, { ...w, lamp, accent: w.mono ? INK : LAMPLIGHT }); }
-</script>`;
-const b = await pw.chromium.launch();
-const p = await b.newPage({ viewport: { width: 2500, height: 2600 }, deviceScaleFactor: 1 });
-const errs = []; p.on('pageerror', e => errs.push(e.message));
-await p.setContent(html, { waitUntil: 'load' });
-if (errs.length) { console.error(errs); process.exitCode = 1; }
-await p.screenshot({ path: out, fullPage: false, clip: await p.evaluate(() => { const r = document.body.getBoundingClientRect(); return { x: 0, y: 0, width: r.width, height: r.height }; }) });
-await b.close();
+  ['Night, clear', 'dry pavement', { time: 'night', weather: 'clear', ground: 'dry', lamp: 'single', moths: 5 }],
+  ['Night, rain', 'wet pavement', { time: 'night', weather: 'rain', ground: 'wet', lamp: 'single', moths: 2 }],
+  ['Night, snow', 'snow-covered', { time: 'night', weather: 'snow', ground: 'snow', lamp: 'single', moths: 0 }],
+  ['Night, clear', 'wet pavement, just after rain', { time: 'night', weather: 'clear', ground: 'wet', lamp: 'twin', moths: 4 }],
+  ['Night, rain', 'brick', { time: 'night', weather: 'rain', ground: 'brick', lamp: 'twin', moths: 2 }],
+  ['Night, clear', 'snow-covered', { time: 'night', weather: 'clear', ground: 'snow', lamp: 'twin', moths: 0 }],
+  ['Dusk, overcast', 'brick', { time: 'dusk', weather: 'overcast', ground: 'brick', lamp: 'single', moths: 8 }],
+  ['Dusk, snow', 'snow-covered', { time: 'dusk', weather: 'snow', ground: 'snow', lamp: 'single', moths: 0 }],
+  ['Day, rain', 'wet pavement', { time: 'day', weather: 'rain', ground: 'wet', lamp: 'twin', moths: 0 }],
+];
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
+const srv = http.createServer((q, r) => { const f = path.join(REPO, decodeURIComponent(q.url.split('?')[0])); if (!f.startsWith(REPO) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); }).listen(0);
+await new Promise(k => srv.on('listening', k));
+const size = phone ? { width: 390, height: 844 } : { width: 1200, height: 750 };
+const b = await pw.chromium.launch(), p = await b.newPage({ viewport: size, deviceScaleFactor: 2 });
+const errs = []; p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && /scene/.test(m.text()) && errs.push(m.text()));
+await p.goto(`http://localhost:${srv.address().port}/scene.html?scene=5&seed=11`); await p.waitForFunction(() => window.__scene.activeId === 5);
+const shots = [];
+for (const [name, note, w] of CELLS) {
+  await p.evaluate((w) => { window.__scene.pause(true); if (!window.__scene.sceneQuery('setWorld', { ...w, seed: 7 })) throw new Error('refused'); window.__scene.scenePump(3); window.__scene.step(); }, w);
+  shots.push([name, note, (await p.screenshot()).toString('base64')]);
+}
+const q = await b.newPage({ viewport: { width: 1900, height: 1200 }, deviceScaleFactor: 2 });
+await q.setContent(`<style>body{margin:0;background:#060707;font:500 15px ui-monospace,monospace;color:#e2e8ee;display:grid;grid-template-columns:repeat(${phone ? 9 : 3},${phone ? 190 : 600}px);gap:22px 16px;padding:18px;width:max-content}figure{margin:0}img{width:100%;display:block}figcaption{padding-top:8px}span{color:#8f979d;font-weight:400}</style>${shots.map(([a, n, d], i) => `<figure><img src="data:image/png;base64,${d}"><figcaption>${i + 1}. ${a} <span>${n}</span></figcaption></figure>`).join('')}`);
+await (await q.$('body')).screenshot({ path: out });
+await b.close(); srv.close();
+if (errs.length) { console.error(errs.join('\n')); process.exit(1); }

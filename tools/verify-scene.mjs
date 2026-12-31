@@ -3507,15 +3507,15 @@ async function partOne(mutant) {
 
   // --------------------------------------------------------------- registry
   setSection('registry');
-  check('there are eight slots and three are built', () => {
+  check('there are eight slots and four are built', () => {
     assert.strictEqual(M.registry.SCENES.length, M.registry.MAX_SCENES);
     assert.strictEqual(M.registry.MAX_SCENES, 8);
     M.registry.SCENES.forEach((s, i) => assert.strictEqual(s.id, i + 1));
     const built = M.registry.builtScenes();
-    assert.strictEqual(built.length, 3, `${built.length} scenes are built`);
-    assert.deepStrictEqual(built.map(b => b.id), [1, 3, 4]);
+    assert.strictEqual(built.length, 4, `${built.length} scenes are built`);
+    assert.deepStrictEqual(built.map(b => b.id), [1, 3, 4, 5]);
     assert.ok(built.every(b => b.title), 'a built slot has no title');
-    return `8 slots, ${built.map(b => `${b.id} "${b.title}"`).join(' + ')}, 5 stubs`;
+    return `8 slots, ${built.map(b => `${b.id} "${b.title}"`).join(' + ')}, 4 stubs`;
   });
 
   check('the random pick excludes what is showing', () => {
@@ -3544,7 +3544,7 @@ async function partOne(mutant) {
 
   check('the url names a scene and falls back when it cannot', () => {
     assert.strictEqual(M.registry.sceneFromUrl('?scene=1'), 1);
-    assert.strictEqual(M.registry.sceneFromUrl('?scene=5'), 1, 'an unbuilt slot fell through to nothing');
+    assert.strictEqual(M.registry.sceneFromUrl('?scene=6'), 1, 'an unbuilt slot fell through to nothing');
     assert.strictEqual(M.registry.sceneFromUrl('?scene=99'), 1);
     assert.strictEqual(M.registry.sceneFromUrl(''), 1);
     return 'unbuilt and out-of-range both land on the first built scene';
@@ -3572,7 +3572,10 @@ async function partOne(mutant) {
                          // tools/verify-scene-studio.mjs fences it separately.
                          'studio-room.js', 'studio-cat.js', 'studio-rig.js', 'studio-cats.js',
                          'studio-paint.js', 'studio-backdrop.js', 'studio-rain.js',
-                         'studio-draw.js', 'scene-studio.js'];
+                         'studio-draw.js', 'scene-studio.js',
+                         // scene 5; its own gate is tools/verify-scene-lamp.mjs
+                         'lamp-world.js', 'lamp-light.js', 'lamp-fall.js', 'lamp-moths.js',
+                         'lamp-lamps.js', 'scene-lamp.js'];
   const stripComments = (src) => src
     .replace(/\/\*[\s\S]*?\*\//g, ' ')
     .replace(/(^|[^:])\/\/[^\n]*/g, '$1');
@@ -3855,16 +3858,17 @@ async function partTwo(browser, mutant, shotsDir) {
         const numbered = nav.filter(b => /^\d$/.test(b.label));
         assert.strictEqual(numbered.length, 8, `${numbered.length} numbered buttons`);
         assert.deepStrictEqual(numbered.map(b => b.label), ['1','2','3','4','5','6','7','8']);
-        assert.strictEqual(numbered.filter(b => b.disabled).length, 5, 'the wrong number are disabled');
+        assert.strictEqual(numbered.filter(b => b.disabled).length, 4, 'the wrong number are disabled');
         assert.strictEqual(numbered[0].disabled, false, 'scene 1 is disabled');
         assert.strictEqual(numbered[2].disabled, false, 'scene 3 is disabled');
         assert.strictEqual(numbered[3].disabled, false, 'scene 4 is disabled');
+        assert.strictEqual(numbered[4].disabled, false, 'scene 5 is disabled');
         assert.strictEqual(numbered[0].active, true, 'scene 1 is not marked active');
         assert.strictEqual(numbered[0].current, 'true', 'scene 1 carries no aria-current');
         const rnd = nav.find(b => b.label === '?');
         assert.ok(rnd, 'there is no random button');
         assert.strictEqual(rnd.disabled, false, 'the random button is dead with two scenes to choose from');
-        return '3 built (1, 3, 4), 5 disabled, ? live';
+        return '4 built (1, 3, 4, 5), 4 disabled, ? live';
       });
 
       await checkAsync('return goes back to the site', async () => {
