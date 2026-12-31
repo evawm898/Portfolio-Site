@@ -33,7 +33,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCENE = path.join(REPO, 'scene');
-const STUDIO = ['studio-room.js', 'studio-cat.js', 'studio-rig.js', 'studio-cats.js', 'studio-draw.js', 'studio-dev.js', 'scene-studio.js'];
+const STUDIO = ['studio-room.js', 'studio-cat.js', 'studio-rig.js', 'studio-cats.js', 'studio-paint.js', 'studio-backdrop.js', 'studio-rain.js', 'studio-draw.js', 'studio-dev.js', 'scene-studio.js'];
 // what the studio imports from outside itself: copied into every mutant tree, never scanned or mutated as studio code
 const STUDIO_DEPS = ['beach-brush.js'];
 const argv = process.argv.slice(2);
@@ -85,8 +85,9 @@ async function load(dir) {
   const cats = await import(pathToFileURL(path.join(dir, 'studio-cats.js')).href);
   const rig = await import(pathToFileURL(path.join(dir, 'studio-rig.js')).href);
   const draw = await import(pathToFileURL(path.join(dir, 'studio-draw.js')).href);
+  const rain = await import(pathToFileURL(path.join(dir, 'studio-rain.js')).href);
   void imp;
-  return { room, cat, cats, rig, draw, dir };
+  return { room, cat, cats, rig, draw, rain, dir };
 }
 
 // ---------------------------------------------------------------- measures --
@@ -133,7 +134,7 @@ function linearRuns(series, minRun = 24) {
 
 // ----------------------------------------------------------------- PART ONE --
 async function partOne(M) {
-  const { room, cat: K, cats: C, rig, draw } = M;
+  const { room, cat: K, cats: C, rig, draw, rain } = M;
   const E = room.EDGES;
 
   section = 'graph';
@@ -593,17 +594,17 @@ async function partOne(M) {
     const before = (c, id, pred) => { const o = order(c), ci = o.findIndex(d => d.cat === 0); return o.some((d, k) => d.part && d.item.id === id && pred(d.part) && k > ci); };
     const rows = [];
     // on the chaise's seat: over the whole chaise, its raised end behind
-    assert(afterAll(at('chaise', 177, 300, Math.PI), 'chaise'), 'a cat on the chaise is hidden by it');
+    assert(afterAll(at('chaise', 163, 296, Math.PI), 'chaise'), 'a cat on the chaise is hidden by it');
     rows.push('on the chaise');
     // on the floor beside the chaise's open side: in front of it
-    assert(afterAll(at('floor', 128, 280, Math.PI / 2), 'chaise'), 'a cat on the floor beside the chaise is drawn behind its side');
+    assert(afterAll(at('floor', 118, 280, Math.PI / 2), 'chaise'), 'a cat on the floor beside the chaise is drawn behind its side');
     rows.push('beside it');
     // on the sill behind a chair: the chair's back covers it
-    // (x -90: the sight line from the camera to it passes through chairL's back)
-    assert(before(at('sill', -90, 440, 0, 'loaf'), 'chairL', p => p.y1 > 60), 'a cat on the sill is drawn over the chair back in front of it');
+    // (x -80: the sight line from the camera to it passes through chairL's back)
+    assert(before(at('sill', -80, 450, 0, 'loaf'), 'chairL', p => p.bb.y1 > 60), 'a cat on the sill is drawn over the chair back in front of it');
     rows.push('on the sill behind a chair');
     // on a chair: over the chair
-    assert(afterAll(at('chairL', -64, 392, 0), 'chairL'), 'a cat on a chair is hidden by it');
+    assert(afterAll(at('chairL', -56, 408, 0), 'chairL'), 'a cat on a chair is hidden by it');
     rows.push('on a chair');
     // in front of the table on the floor: over the table
     assert(afterAll(at('floor', 0, 330, 0), 'table'), 'a cat in front of the table is drawn behind it');
@@ -651,10 +652,31 @@ async function partOne(M) {
     return `${named.size} named colours, the cat alone at #000; ${seen.size} furniture colours over 240 frames, the darkest ${darkest} (luminance ${lum(darkest).toFixed(4)}, floor ${FLOOR})`;
   });
 
+  section = 'rain';
+  check('it is always raining, within a narrow band, and only on the glass', () => {
+    const { INTENSITY, intensity, drawRain } = rain;
+    let lo = 1, hi = 0, rate = 0;
+    for (let t = 0; t < 3 * 3600; t += 0.5) { const v = intensity(t); lo = Math.min(lo, v); hi = Math.max(hi, v); rate = Math.max(rate, Math.abs(intensity(t + 0.5) - v) * 2); }
+    assert(lo >= INTENSITY.low - 1e-9 && hi <= INTENSITY.high + 1e-9 && INTENSITY.low > 0.5 && INTENSITY.high - INTENSITY.low < 0.35, `intensity ${lo.toFixed(2)} to ${hi.toFixed(2)}`);
+    assert(rate < 0.03, `the intensity moves ${rate.toFixed(3)} a second`);
+    const view = room.createView(1280, 800);
+    let least = Infinity, loose = 0;
+    for (let t = 0; t < 4000; t += 97.3) {
+      let marks = 0, clips = 0, depth = 0;
+      const ctx = { set fillStyle(v) {}, set globalAlpha(v) {}, clearRect() {}, beginPath() {}, closePath() {}, lineTo() {}, moveTo() { marks++; }, save() { depth++; }, restore() { depth--; if (!depth) clips = 0; }, clip() { clips = depth; }, fill() { if (!clips) loose++; } };
+      drawRain(ctx, view, t);
+      least = Math.min(least, marks);
+    }
+    assert(!loose, `${loose} fills made outside a glass clip`);
+    assert(least > 150, `only ${least} marks at the lightest`);
+    return `intensity ${lo.toFixed(2)}-${hi.toFixed(2)} over three hours, never fewer than ${least} marks, all clipped to the glass`;
+  });
+
   section = 'director';
   // one long soak, every rule watched at every step
   const soak = (() => {
-    const D = C.createDirector({ seed: 11 });
+    // (seed 17: without the floor rule these two would pass 2 cm apart)
+    const D = C.createDirector({ seed: 17 });
     const dt = 1 / 120;
     const out = { both: 0, same: 0, sameAction: 0, sameAt: '', jump: 0, jumpAt: '', nodeChanges: 0, illegal: [], travelStarts: [], ends: [], clicks: [], wakeFirst: 0, sleptTravel: 0, steps: 0,
       busy: 0, floorMin: Infinity, floorAt: '', dozes: [], dozeOn: [null, null], acts: {}, floorWalks: 0 };
@@ -873,8 +895,8 @@ async function partTwo() {
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`;
   const browser = await chromium.launch();
-  const open = async (q) => {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const open = async (q, ctx = {}) => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, ...ctx });
     await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, body: '' }));
     page.__errs = [];
     page.on('pageerror', e => page.__errs.push(e.message));
@@ -886,10 +908,10 @@ async function partTwo() {
   section = 'page';
   try {
     const page = await open('');
-    await checkAsync('scene 4 loads, draws two planes, and throws nothing', async () => {
+    await checkAsync('scene 4 loads, draws its four planes, and throws nothing', async () => {
       await page.waitForTimeout(800);
       const st = await page.evaluate(() => ({ c: window.__scene.canvasCount, ch: window.__scene.stageChildren, run: window.__scene.running, s: window.__scene.sceneState() }));
-      assert(st.c === 2 && st.ch === 2 && st.run, JSON.stringify(st).slice(0, 200));
+      assert(st.c === 4 && st.ch === 4 && st.run, JSON.stringify(st).slice(0, 200));
       assert(st.s.cats.length === 2, 'not two cats');
       assert(!page.__errs.length, page.__errs.join('; '));
       return `${st.s.cats.map(c => `${c.id} on ${c.node}`).join(', ')}`;
@@ -930,6 +952,15 @@ async function partTwo() {
       return 'no click logged';
     });
     await page.close();
+    await checkAsync('under reduced motion the rain slows and does not stop', async () => {
+      const rm = await open('', { reducedMotion: 'reduce' });
+      const at = () => rm.evaluate(() => { const s = window.__scene.sceneState(); return { r: s.rain, t: s.t }; });
+      const a = await at(); await rm.waitForTimeout(1500); const b = await at();
+      const rate = (b.r.t - a.r.t) / (b.t - a.t);
+      await rm.close();
+      assert(rate > 0.05 && rate < 0.5, `it runs at ${rate.toFixed(2)} of its speed`);
+      return `at ${rate.toFixed(2)} of its speed`;
+    });
 
     // WHAT A FRAME COSTS UNDER THE DIRECTOR, AT REAL SPEED: the scene's own
     // work per frame (director, routing, both cats, IK, draw) read from the
@@ -1038,7 +1069,7 @@ const MUTANTS = [
     breaks: ['director/a-click-mid-leg-is-queued-then-served-nothing-changes-in-the-air'], mayAlso: ['director/*'] },
   { id: 'no-rate-limit', file: 'studio-cats.js', from: 'export const CLICK_LIMIT = 4;', to: 'export const CLICK_LIMIT = 999;',
     breaks: ['director/an-over-clicked-cat-flicks-an-ear-and-ignores-you'], mayAlso: ['director/*'] },
-  { id: 'every-jump-costs-the-same', file: 'studio-room.js', from: "  if (edge.type === 'up') return 1 + 0.9 * Math.pow(r, 1.8);", to: "  if (edge.type === 'up') return 1;",
+  { id: 'every-jump-costs-the-same', file: 'studio-room.js', from: "  if (edge.type === 'up') return 0.8 + 0.8 * Math.pow(r, 2.5);", to: "  if (edge.type === 'up') return 1;",
     breaks: ['graph/the-two-stage-route-to-the-sill-is-preferred-and-the-direct-one-is-legal'], mayAlso: ['director/*'] },
   { id: 'the-room-goes-quiet', file: 'studio-cats.js', from: 'export const ACTION_EVERY = [5, 12];', to: 'export const ACTION_EVERY = [25, 60];',
     breaks: ['director/a-deliberate-action-every-5-12-s-across-the-pair-and-usually-one-cat-doing-something'], mayAlso: ['director/*'] },
@@ -1098,14 +1129,16 @@ async function main() {
   const names = new Set(results.map(r => r.name));
   const set = MUTANTS.filter(m => !ONLY.length || ONLY.includes(m.id));
   // every anchor, before any mutant runs
+  let stale = 0;
   for (const m of MUTANTS) {
     const src = fs.readFileSync(path.join(SCENE, m.file), 'utf8');
     for (const [from] of m.edits || [[m.from]]) {
       const n = src.split(from).length - 1;
-      if (n !== 1) { console.log(`ANCHOR ${m.id}: matches ${n} times — ${from.slice(0, 60)}`); process.exit(1); }
+      if (n !== 1) { console.log(`ANCHOR ${m.id}: matches ${n} times — ${from.slice(0, 60)}`); stale++; }
     }
     for (const b of m.breaks) if (!names.has(b)) { console.log(`STALE ${m.id}: names ${b}, which the gate does not run`); process.exit(1); }
   }
+  if (stale) process.exit(1);
   let failed = 0;
   // A PREFIX OF ITS OWN: tools/verify-scene.mjs sweeps every `__mutant__*` in
   // scene/ at its start and end, so a tree named that way vanished mid-sweep
@@ -1116,7 +1149,7 @@ async function main() {
   // "misses" that were all the linear-ease mutant, cached)
   let seq = 0;
   for (const m of set) {
-    const tmp = path.join(SCENE, `__studio_mutant__${seq++}`);
+    const tmp = path.join(SCENE, `__studio_mutant__${process.pid}_${seq++}`);
     fs.rmSync(tmp, { recursive: true, force: true });
     fs.mkdirSync(tmp);
     // beach-brush.js rides along: the room draws every mark through its
@@ -1141,6 +1174,9 @@ async function main() {
   process.exit(failed ? 1 : 0);
 }
 
-const sweepMutants = () => { for (const f of fs.readdirSync(SCENE)) if (f.startsWith('__studio_mutant__')) fs.rmSync(path.join(SCENE, f), { recursive: true, force: true }); };
+// what a dead run left behind; never the tree of one still running, so the
+// mutants can be split over several processes with --mutant=a,b
+const alive = (f) => { const pid = +f.split('__')[2].split('_')[0]; try { process.kill(pid, 0); return pid !== process.pid; } catch { return false; } };
+const sweepMutants = () => { for (const f of fs.readdirSync(SCENE)) if (f.startsWith('__studio_mutant__') && !alive(f)) fs.rmSync(path.join(SCENE, f), { recursive: true, force: true }); };
 sweepMutants();
 main().catch(e => { console.error(e); sweepMutants(); process.exit(1); });
