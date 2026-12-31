@@ -11356,11 +11356,11 @@ its clock, slowed to 0.22 under reduced motion, never stopped; no toggle. A jump
 body offset breaks C2: run the gate's continuity checks after adding one. Mutants split with `--mutant=a,b` over processes.
 **The cats redrawn, and the day (Dec 31, second brief — read that section of the doc first; it supersedes every line above on how
 a cat looks, how many there are, and the light):** classic pure-black silhouettes with visible legs (the Nov 5 no-legs look, ring eyes
-and whiskers are withdrawn); three cats, still never two on one perch. **OPEN, Eva's to rule: eyes or none** (`?eyes=0`); do not pick.
+and whiskers are withdrawn); three cats, still never two on one perch. **NO EYES (Eva, Dec 31, ruled from the pair)**: one fill, nothing on it.
 `studio-light.js` is the hour: the sun over Boston computed from the clock, three states as rows of one table, `seen = paint × light +
 lift`; the PALETTE is the room by day, and the cats are never multiplied by anything. Scroll moves the hour and lets go back to now.
 Lamps and the art are data (`LAMPS`, `ART`). A knee is a drawn point now, so anything feeding a leg must be C2: no clamps, and nothing
-that switches on `cat.free`. Sheets: `shot-scene-studio-poses.mjs`, `shot-scene-studio-style.mjs` (`--set eyes`).
+that switches on `cat.free`. Sheets: `shot-scene-studio-poses.mjs`, `shot-scene-studio-style.mjs`.
 
 ## Artist Tracker (`artist-tracker.html`)
 

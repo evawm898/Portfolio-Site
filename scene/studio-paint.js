@@ -50,7 +50,6 @@ export const PALETTE = {
   lampWarm: '#ffc877',    // the air round a lit shade, and a lit window over the way
   shadow: '74, 50, 30',   // a cat's shadow, as an rgb triple its alpha is set on
   cat: '#000000',         // one pure black ink: never lightened for contrast
-  eye: '#ffffff',         // the face's marks: what carries a cat on dark furniture
 };
 
 export const colourOf = (key) => PALETTE[key] || key;
