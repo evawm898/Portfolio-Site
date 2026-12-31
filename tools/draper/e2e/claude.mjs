@@ -1,9 +1,10 @@
 /* The Claude loop on the page: copy the description, paste steps, see the diff, accept, undo. EQ1 … */
+import { toTab, demoBlock } from '../nav.mjs';
 export default async function ({ open, ok, SIZES }) {
   for (const [name, [w, h]] of Object.entries({ folded: SIZES.folded, unfolded: SIZES.unfolded })) {
     const t = await open(w, h), { p } = t, json = () => p.evaluate(() => JSON.stringify(window.__draper.pattern)), nSteps = () => p.evaluate(() => window.__draper.project.steps.length);
-    await p.click('#tab-file'); await p.click('#demoA'); await p.waitForFunction(() => /^Demo A/.test(window.__draper.project.name));
-    await p.click('#tab-claude'); await p.click('#claudeShow'); const text = await p.textContent('#claudeText');
+    await toTab(p, 'file'); await demoBlock(p, 0); await p.waitForFunction(() => /^Demo A/.test(window.__draper.project.name));
+    await toTab(p, 'claude'); await p.click('#claudeShow'); const text = await p.textContent('#claudeText');
     ok(/DRAPER PROJECT "Demo A/.test(text) && /FABRIC CARDS/.test(text) && /HOW TO ANSWER/.test(text) && /front "Front"/.test(text), `EQ1.${name} "copy for Claude" gives the project as text`); await p.click('#claudeShow');
     const before = await json(), n0 = await nSteps();
     await p.fill('#claudeEdit', 'Sure.\n```steps\nlengthen piece=front by=2\nlengthen piece=back by=2\nrect piece=tie width=80 height=6 cut=2\n```'); await p.click('#claudeTry');

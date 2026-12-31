@@ -13462,8 +13462,11 @@ follows it) and `docs/draper-format.md` (the pattern file) first.
 - Pencil and finger never do each other's work: only the pencil moves, pulls and deletes, only fingers pan and zoom (`view.js`).
 - Pencil gestures (`view.js`): two taps on an EDGE add a corner, three taps on a POINT delete it. The targets differ on purpose, so
   nothing waits on a timer; keep it that way.
-- **`/draper-next` is a PROTOTYPE of another layout** (home, a rail of six steps, a status strip, one context panel; Dec 31). It saves
-  nothing and never writes the store. Read `docs/draper-usability-audit.md` before touching it; whether to adopt it is Eva's decision.
+- **The layout is the six-step shell (Eva, Dec 31: adopted; read the "Adopted" section of `docs/draper-usability-audit.md`).** A home
+  screen, a rail (Fabric, Block, Design, Check, Drape, Cut), a status strip, and under the drawing the sections of the open step.
+  `STEPS` in `draper.js` is the one table of which section sits under which step; `S.tab` is the open section and the step follows from it.
+  The strip keeps its height whatever it says, so the drawing never moves under the pencil. `/draper-next` redirects to `/draper`.
+  Browser checks get about with `tools/draper/nav.mjs` (`enter`, `toTab`, `demoBlock`); the shell's own checks are `e2e/shell.mjs`.
 - Gate: `node tools/draper/verify-draper.mjs` (`--no-browser` for the Node part, `--negative-control`, `--page-control`); CI
   `draper-gate.yml`. After changing the bodice generator run it, and paste the file into the format document (D2 holds them equal).
 
