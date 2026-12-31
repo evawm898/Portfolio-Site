@@ -185,7 +185,7 @@ img { max-width: 100%; height: auto; display: block; }
 @media (max-width: 480px) { #toHome { font-size: 0; min-width: 40px; padding: 0; } #toHome::before { content: '‹'; font-size: 20px; } .dp-tools { gap: 4px; } .dp-tools .dp-btn { padding: 0 9px; } }
 .dn-ctx h3 { margin: 14px 0 4px; font-size: 12px; font-weight: 500; color: var(--color-dim); }
 /* folded, on a step that is not about the drawing, the drawing is a strip: its hint and its fit button would cover it */
-@media (max-width: 719px) { .dp-app[data-step="drape"] :is(#hintBox, #fit), .dp-app[data-step="fabric"] :is(#hintBox, #fit), .dp-app[data-step="block"] :is(#hintBox, #fit), .dp-app[data-step="cut"] :is(#hintBox, #fit) { display: none; } }
+@media (max-width: 719px) { .dp-app[data-step="drape"] #hintBox, .dp-app[data-step="fabric"] #hintBox, .dp-app[data-step="block"] #hintBox, .dp-app[data-step="cut"] #hintBox { display: none; } }
 /* the strip keeps its height whatever it says: a change of words must not move the drawing under the pencil */
 .dn-strip { height: 50px; min-height: 0; padding-top: 0; padding-bottom: 0; }
 .dn-strip span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
