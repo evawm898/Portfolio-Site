@@ -121,12 +121,16 @@ async function pool(items, n, make, work, done) {
 }
 // --only: players or parts of an animation's name, separated by ; (a name may hold a comma)
 const only = arg.only ? String(arg.only).split(';').map(o => o.trim().toLowerCase()) : null;
-const chosen = t => !only || only.some(o => (t.player || t).toLowerCase() === o || (t.name || '').toLowerCase().includes(o));
+const chosen = t => !only || only.some(o => (o[0] === '=' ? (t.name || '').toLowerCase() === o.slice(1) : (t.player || t).toLowerCase() === o || (t.name || '').toLowerCase().includes(o)));   // (=name: that one alone)
 
 export async function run3D(edits = {}, { tasks = TASKS, quiet = false, shots = null } = {}) {
   const S = await serve(edits);
   const jobs = [];
-  for (const t of tasks) if (chosen(t)) (t.parts || [t.ts]).forEach((ts, part) => jobs.push({ t, ts, part, n: (t.parts || [1]).length }));
+  // (--window=a,b: only that stretch of the timeline; --split=n: each part of a timeline shared between n pages, while working on one)
+  const [wa, wb] = String(arg.window || '0,1').split(',').map(Number), SPLIT = +(arg.split || 1);
+  const cutTo = ts => () => { const all = ts(); if (!arg.window) return all; const i0 = all.findIndex(t => t >= wa), i1 = all.findIndex(t => t >= wb); return all.slice(Math.max(0, i0 - 1), (i1 < 0 ? all.length : i1 + 1)); };
+  const shares = ts => (SPLIT === 1 ? [ts] : Array.from({ length: SPLIT }, (_, k) => () => { const all = ts(), m = all.length - 1; return all.slice(Math.floor(m * k / SPLIT), Math.floor(m * (k + 1) / SPLIT) + 1); }));
+  for (const t of tasks) if (chosen(t)) { const parts = (t.parts || [t.ts]).flatMap(ts => shares(cutTo(ts))).filter(f => f().length > 1); parts.forEach((ts, part) => jobs.push({ t, ts, part, n: parts.length })); }
   if (!jobs.length) throw new Error(`nothing is called "${arg.only}": no animation was measured`);
   // (longest first, so the workers finish together)
   jobs.forEach(j => { j.cost = j.ts().length * ({ carrier: 4, hold: 2.5, garment: 1, circ: 2 }[j.t.player] || 1.2); }); jobs.sort((a, b) => b.cost - a.cost);
