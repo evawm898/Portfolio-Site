@@ -120,7 +120,8 @@ pixel). Two things a later session should know:
 
 The studio draws its whole room through `brush()`, so the beach has a stroke of its own
 (`ink()`) and `brush()` is untouched. Op for op, the studio draws the same thing on both
-trees at three viewports: 0 differences in 565,354, 543,714 and 856,568 operations. The
+trees at three viewports: 0 differences in 1,358,998, 1,311,024 and 1,997,120 operations
+(taken again after its overhaul in #717 was merged in). The
 gate pins a digest of what `brush()` draws.
 
 ### Cost
@@ -192,7 +193,8 @@ curve. Nothing in the simulation knows: the same swash in beach units lands lowe
 the drawn paths over a fixed quarter of the sweep, one that the inked foam edge is the
 published edge wherever there is water behind it, one that the sand marks stay in the frame at
 every shape, and one that `brush()` still draws what scene 4 was built on. The `shore` section
-holds the five shapes to the waterline and high-water marks in the table above. Each has at least one mutation that must redden it.
+holds the five shapes to the waterline and high-water marks in the table above. Each has at least one mutation that
+must redden it.
 
 162 of 162 on this branch, with no edit to any check that was there before. The one-edit
 mutations are run in two halves, because the browser half takes minutes each: all 90 against
