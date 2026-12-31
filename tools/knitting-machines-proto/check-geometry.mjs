@@ -64,7 +64,7 @@ export const TASKS = [
   { player: 'bindoff', name: 'Bind-off', v: {}, parts: [0, 1, 2, 3].map(k => () => range(k / 4, (k + 1) / 4, per(420))) },
 ];
 // yarn a carrier (or a warp beam) is feeding, or that is only now appearing: its length may grow
-const FED = /^(new\d*|now|done|feed|sheet\d+|ry-?\d+|tail)$/;
+const FED = /^(new\d*(\.[a-z])?|held\d*|now|done|feed|sheet\d+|ry-?\d+|tail)$/;
 const JUMP = 0.02, STRETCH = 0.12;
 const RULES = ['steel', 'yarn', 'bend', 'corner', 'segment', 'snap', 'length'];
 const plain = s => s.replace(/ #\d+/g, '').replace(/^tube course \d+$/, 'tube course');
@@ -81,7 +81,8 @@ export function events(task, rec) {
     for (const [view, V] of Object.entries(f.v)) {
       for (const o of V.out) add(view, o.rule, o.a, o.b, o.v, o.bar, o.at);
       if (V.hop) add(view, 'snap', V.hop.who, '', V.hop.d, 0.35, V.hop.at);
-      const seen = new Map(); for (const [n, l] of V.len) { if (l == null) continue; const k = view + '|' + n; if (seen.has(k)) { seen.set(k, NaN); continue; } seen.set(k, l); }
+      // (name.a, name.b …: one yarn drawn in pieces for its colours: its length is all of them together)
+      const seen = new Map(); for (const [n, l] of V.len) { if (l == null) continue; const part = /\.[a-z]$/.test(n), k = view + '|' + n.replace(/\.[a-z]$/, ''); if (seen.has(k)) { seen.set(k, part ? seen.get(k) + l : NaN); continue; } seen.set(k, l); }
       for (const [k, l] of seen) {
         const n = k.split('|')[1]; if (FED.test(n) || Number.isNaN(l)) continue;
         const h = len.get(k), prev = rec[i - 1];
