@@ -3,8 +3,11 @@
    PENCIL (and the mouse, which stands in for it at a desk)
      drag a corner, dart point or curve handle     moves it
      hold still on a corner for HOLD_MS, then drag  pulls a new curve handle out of it
-     three taps                                     delete what the first one landed on
+     three taps on a corner, dart point or handle   delete it
+     two taps on an edge                            add a corner there
      tap                                            selects, or answers a form that is waiting for a place
+   Two taps and three taps have different targets: a tap within reach of a point is about the point, and only a tap on an edge
+   away from every point can become the two that add one. So the second tap acts at once, and no tap waits to see if another follows.
    The pencil never pans or zooms. (The mouse does, on empty paper.)
    FINGERS: one pans, two pan and zoom, a tap selects or answers a form. A finger never moves, pulls or deletes anything, and
    while the pencil is down, or was a moment ago, touches are taken to be the resting palm and ignored.
@@ -101,7 +104,7 @@ export class View {
     if (pen) {
       const t = this.taps; if (t && (now - t.at > TRIPLE_MS || G.dist(p, t.p) > TRIPLE_PX)) this.taps = null;
       // a second or third tap is about the first one's thing, whatever is nearest now
-      const g = !this.h.canEdit() ? null : this.taps ? this.taps.g && { ...this.taps.g, from: this.where(this.taps.g) } : this.grab(p, e.pointerType === 'pen' ? 20 : 11); this.penMouse = e.pointerType === 'mouse';
+      const g = !this.h.canEdit() ? null : this.taps && !this.taps.done ? this.taps.g && { ...this.taps.g, from: this.where(this.taps.g) } : this.grab(p, e.pointerType === 'pen' ? 20 : 11); this.penMouse = e.pointerType === 'mouse';
       if (g) {
         this.drag = { ...g, off: G.sub(this.world(p), G.add(g.from, this.place(g.piece))), moved: false }; this.h.dragStart(this.drag);
         if (g.kind === 'point' || g.i % 3 === 2) { this.hold = { t0: now, ready: false, timer: setTimeout(() => { if (!this.hold) return; if (this.h.holdReady(this.drag) === false) this.hold.no = true; else this.hold.ready = true; this.paint(); }, HOLD_MS) }; }
@@ -136,8 +139,11 @@ export class View {
       const slid = now - q.t0 < FLICK_MS && q.far <= FLICK_PX;
       if (this.drag && this.drag.moved && !slid) { this.follow(); const d = this.drag; this.drag = null; this.taps = null; this.h.dragEnd(d, false); this.paint(); return; }
       const d = this.drag; this.drag = null; this.want = null; if (d) { this.h.dragEnd(d, true); this.paint(); } if (q.moved || held) { this.taps = null; return; }
-      const t = this.taps; if (t && t.g) { t.n++; t.at = now; if (t.n === 3) { this.taps = null; this.h.tapThrice(t.g); } this.paint(); return; }
-      this.taps = { g: d, n: 1, p: q.p0, at: now }; if (d) this.h.tapPoint(d); else this.h.tap(this.hit(q.p, 14)); this.paint(); return;
+      const t = this.taps; if (t && t.done) { t.at = now; return; }                                   // more taps where a corner was just added do nothing
+      if (t && t.g) { t.n++; t.at = now; if (t.n === 3) { this.taps = null; this.h.tapThrice(t.g); } this.paint(); return; }
+      if (t && t.edge) { this.taps = { done: true, p: t.p, at: now }; this.h.tapTwice(t.edge); this.paint(); return; }
+      if (d) { this.taps = { g: d, n: 1, p: q.p0, at: now }; this.h.tapPoint(d); this.paint(); return; }
+      const hit = this.hit(q.p, 14), used = this.h.tap(hit); this.taps = hit.edge && !used && this.h.canEdit() ? { g: null, edge: hit, n: 1, p: q.p0, at: now } : null; this.paint(); return;
     }
     if (pen) { const d = this.drag; this.drag = null; this.want = null; if (d) { this.h.dragEnd(d, true); this.paint(); } return; }
     if (this.gest) { this.gest = null; for (const r of this.ptr.values()) { r.p0 = r.p; r.moved = true; } return; }
