@@ -8,12 +8,12 @@ On resume: trust the remote (branches, PRs, checks) over this file.
 
 | item | status | branch | PR | head |
 |---|---|---|---|---|
-| 1 library | pushed twice (the limit); CI running | `claude/pensive-bohr-8glu9q` | #712 | `784070b` |
+| 1 library | **MERGED** 14:35 UTC as `74e7094`; main's tree equals the tested merge | `claude/pensive-bohr-8glu9q` | #712 | `784070b` |
 | 2 seed designs | finished, committed locally, not pushed (waits for #712) | `claude/bloom-seeds-1798713375` | – | – |
-| 3 UX prototype | pushed once; waits for #712, then merge main and push once more | `claude/bloom-ux-lab-1798713171` | #713 | `2c5869d` |
+| 3 UX prototype | pushed twice (the limit); CI running | `claude/bloom-ux-lab-1798713171` | #713 | `bac0ce2` |
 | report | not started | `claude/ledger-dec-31` | – | – |
 
-**NEXT ACTION:** (a) read #712's checks (head `784070b`; panel and the two long gates ran 1.5 to 3.5 h on Dec 22, so expect about 14:10 UTC). All green: compare the merge ref's tree, mark ready, squash-merge. (b) #713: merge main, rebuild offline-manifest.json, second and last push, merge when green. (c) item 2, branch `claude/bloom-seeds-1798713375` (local commit `742a2ca`, backed up on `claude/ledger-dec-31` as docs/bloom-seeds.patch until pushed): merge main, rebuild the manifest, push, draft PR, merge when green. (d) report.
+**NEXT ACTION:** (a) #713: all green, then compare the merge ref's tree and squash-merge. (b) item 2, branch `claude/bloom-seeds-1798713375` (local commit `742a2ca`, backed up here as docs/bloom-seeds.patch): merge main, rebuild the manifest, push, draft PR, merge when green. (c) report; cancel the wake-up (19:50 UTC).
 
 ## Log
 - 09:57 UTC reconciled; `eva-maskalenko.com` is blocked by this session's network (which host serves the domain is unknown from here).
@@ -25,3 +25,5 @@ On resume: trust the remote (branches, PRs, checks) over this file.
 - 11:05 item 2 finished locally: lily 1,866,134 tris (93.3% of the cap), bell 316,828, lotus 219,224; all export with 0 open edges and are 1 piece; the 'Add the starter designs' button and its check pass. Saving them into the live library needs Eva's passphrase.
 - 11:33 #712: every short gate green; bloom-panel, bloom-connectedness and bloom-export-watertight still running, nothing red. #713: green so far, site-mobile running.
 - 11:36 #713's mobile gate failed (K0): the options page passes every clause, so its "Not held" row in DESIGN.md had to go. Fixed in a local commit on its branch (delete the `bloom-ux-lab.html` row); goes out with its last push. Unsubscribed from both PRs (auto-added).
+- 14:35 #712 merged as `74e7094`: 32 of 32 checks green; main's tree `3871004` equals the tested merge ref. The byte gate did not run (its path filter: no geometry file changed); its last PASS on main (Dec 22, all 1,685 rows) read files identical to these.
+- 14:37 #713: main merged in, manifest rebuilt, second and last push `bac0ce2`.
