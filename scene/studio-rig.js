@@ -275,7 +275,6 @@ export function solveRig(cat) {
       skull: bead(-0.3, 0, 0.3, 4.3), brow: bead(1.7, 0, 0.6, 3.0), nose: bead(5.0, 0, -1.1, 1.05), chin: bead(3.6, 0, -2.5, 1.25),
       cheeks: [bead(0.9, 1.9, -1.1, 2.9), bead(0.9, -1.9, -1.1, 2.9)], pads: [bead(3.9, 0.8, -1.7, 1.45), bead(3.9, -0.8, -1.7, 1.45)] },
     ears,
-    eyes: [1, -1].map((sg) => ({ c: W(...onHead(3.1, 1.9 * sg, 0.7)), n: dir([0, 1, 2].map(k => 0.74 * hf[k] + 0.62 * sg * hs[k] + 0.12 * hu[k])), open: Math.max(0, 1 - Math.max(c.blink, c.lid)) })),
     legs, tail: tail.map(q => ({ p: q, r: 1.2 })), nearSign, unreached, over, ext, ground: cat.free ? null : cat.pos[1],
   };
 }
