@@ -153,7 +153,7 @@ function build(beds) {
   const S = new Sweater(beds), four = beds === 4, steps = []; let cx = -1.5, half = 0;
   let moved = 0;
   const push = (p, i, dur, k, again) => {
-    const ops = p.ops.map(opOf), knit = ops.some(o => o.op !== 'x'), a = p.X ? p.X[0] : cx, b = p.X ? p.X[1] : cx, to = p.after.rack;
+    const ops = p.ops.map(opOf), knit = ops.some(o => o.op !== 'x'), a = p.X ? p.X[0] : cx, b = p.X ? p.d * Math.max(p.X[1] * p.d, ...Object.values(p.feeds).map(w => w[1] * p.d + 0.7)) : cx, to = p.after.rack;   // (the carrier rides 0.6 behind the carriage, to the end of its way)
     if (!again && k === 0) half = 0;
     const q = { kind: p.kind, knit, d: p.d, to, down: p.kind === 'stroke' && !knit && p.before.rack !== 0, half };
     const s = { stage: STAGE[i], kind: p.kind === 'stroke' ? (ops.some(o => o.op === 't') ? 'tuck' : !knit ? 'xfer' : i === 7 ? 'bind' : 'knit') : p.kind === 'again' ? 'ff' : p.kind, dir: p.d || (p.kind === 'again' ? 1 : 0), a, b, ops, feeds: p.feeds || {}, rack: p.before.rack, r0: p.before.rack, r1: to, dur, follow: p.follow, say: sayOf(i, q, k, four, again), slow: !again, on: [p.before.on, p.after.on], at: [p.before.at, p.after.at], grown: [p.before.grown, p.after.grown], cx0: cx, moved: [moved, moved += q.down && (i === 4 || i === 5) ? S.pitch / 2 : 0] };

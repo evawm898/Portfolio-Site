@@ -78,7 +78,10 @@ export const TASKS = [
   { player: 'bindoff', name: 'Bind-off', v: {}, parts: [0, 1, 2, 3].map(k => () => range(k / 4, (k + 1) / 4, per(420))) },
 ];
 // yarn a carrier (or a warp beam) is feeding, or that is only now appearing: its length may grow
-const FED = /^(new\d*(\.[a-z])?|tube part|held\d*|now|done|feed|sheet\d+|ry-?\d+|tail)$/;
+const FED = /^(new\d*(\.[a-z])?|tube part|held\d*|now|done|feed\d*|sheet\d+|ry-?\d+|tail)$/;
+// a stretch of the circular machine's tube is a place, not a yarn: other stitches pass through it as the cylinder turns, short ones and
+// long ones, so only its length from one moment to the next is held to anything
+const PLACE = /^tube\d+$/;
 const JUMP = 0.02, STRETCH = 0.12;
 const RULES = ['steel', 'yarn', 'bend', 'corner', 'segment', 'snap', 'length'];
 const plain = s => s.replace(/ #\d+/g, '').replace(/^tube course \d+$/, 'tube course');
@@ -103,7 +106,7 @@ export function events(task, rec) {
         if (h && prev && f.t > prev.t) {
           const j = Math.abs(l - h.last) / h.last; if (!f.loose && j > JUMP && f.t - prev.t < 2.2 / 200) add(view, 'length', n, 'between samples', j, JUMP, null);
           h.min = Math.min(h.min, l); h.max = Math.max(h.max, l); h.last = l;
-          if (h.max / h.min - 1 > STRETCH) add(view, 'length', n, 'over its time', h.max / h.min - 1, STRETCH, null);
+          if (h.max / h.min - 1 > STRETCH && !PLACE.test(n)) add(view, 'length', n, 'over its time', h.max / h.min - 1, STRETCH, null);
         } else len.set(k, { last: l, min: l, max: l });
       }
     }

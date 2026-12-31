@@ -727,9 +727,9 @@ export function bindOffAt(T) {
 export const castOnPass = T => Math.min(2, Math.floor(T * 3));
 
 const CAP_CASTON = [
-  'Pass 1: every other needle rises to tuck height and catches the yarn. With no old loop to knit through, a knit could do no more.',
-  'Pass 2: the carrier comes back and the needles it skipped catch the yarn. Every needle now holds one loop.',
-  'Pass 3: every needle knits, drawing a new loop through the one it holds. From here on it is plain knitting.',
+  'Pass 1, left to right: needles 1, 3, 5 and 7 rise to tuck height and catch the yarn. No needle holds a loop yet, so there is nothing to knit through.',
+  'Pass 2, right to left: needles 8, 6, 4 and 2, which the first pass skipped, catch the yarn. Every needle now holds one loop.',
+  'Pass 3, left to right: every needle knits, drawing a new loop through the one it holds. From here on it is plain knitting.',
 ];
 
 // §12 · the cast-on and the bind-off
@@ -737,7 +737,9 @@ function mountCastBind(root) {
   const fc = root.querySelector('[data-km="caston"]'), fb = root.querySelector('[data-km="bindoff"]'); if (!fc || !fb) return;
   const capC = fc.querySelector('[data-sf-cap-caston]'), capB = fb.querySelector('[data-sf-cap-bindoff]');
   let c3 = null, b3 = null;
-  const pC = makePlayer('caston', fc, { duration: 15, still: 0.99, render: T => { if (capC) capC.textContent = CAP_CASTON[castOnPass(T)]; if (c3) c3.draw(T); } });
+  // (the same pass, marked in the notation strip under the animation)
+  const strip = (k, i) => root.querySelectorAll(`[data-sf-${k}-passes] .km-pass`).forEach((f, j) => f.classList.toggle('is-on', j === i));
+  const pC = makePlayer('caston', fc, { duration: 15, still: 0.99, render: T => { if (capC) capC.textContent = CAP_CASTON[castOnPass(T)]; strip('caston', castOnPass(T)); if (c3) c3.draw(T); } });
   const pB = makePlayer('bindoff', fb, {
     duration: 24, still: 0.99,
     render: T => {
@@ -745,6 +747,7 @@ function mountCastBind(root) {
       if (capB) capB.textContent = S.done
         ? 'One loop is left, on needle 8. Its tail is pulled through it, usually by hand, and the edge is secure.'
         : `Stitch ${S.r + 1} of 7: ${S.knit > 0 ? `needle ${S.r + 2} knits one new loop through both of its loops.` : `the loop on needle ${S.r + 1} moves onto needle ${S.r + 2}: across to the back bed, a rack, and back down.`}`;
+      strip('bindoff', S.done ? -1 : S.knit > 0 ? 2 : S.tau < 0.36 ? 0 : 1);
       if (b3) b3.draw(T);
     },
   });

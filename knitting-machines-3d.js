@@ -3596,7 +3596,7 @@ export function mountGarment3D(el, hooks) {
       const u = across(op), here = S.bed[op.bed][op.n], N1 = here.length;
       if (op.op === 't') addLoop(loopAt(op.bed, op.n, R, 0, ext(op.bed, op.n)), qOf(op.bed), op.loop, u);
       // (two loops knitted as one: the new loop is drawn through both, and the one on top goes with it)
-      if (op.op === 'k' && N1 > 1) here.forEach((l, j) => addLoop(loopAt(op.bed, op.n, R, (N1 - 1 - j) * (j ? 1 : 1 - ease(seg(u, 0.38, 1))), ext(op.bed, op.n)), qOf(op.bed), l, j ? 1 - seg(u, 0, 0.42) : null));
+      if (op.op === 'k' && N1 > 1) here.forEach((l, j) => addLoop(loopAt(op.bed, op.n, R, (N1 - 1 - j) * (j ? 1 : 1 - ease(seg(u, 0.42, 1))), ext(op.bed, op.n)), qOf(op.bed), l, j ? 1 - seg(u, 0, 0.42) : null));
       if (op.op !== 'x') continue;
       const v = way(op);
       here.forEach((l, j) => {
@@ -3607,7 +3607,7 @@ export function mountGarment3D(el, hooks) {
       });
     }
     loops.count = li; loops.instanceMatrix.needsUpdate = true; if (loops.instanceColor) loops.instanceColor.needsUpdate = true;
-    passing.count = pi; passing.visible = pi > 0; passing.instanceMatrix.needsUpdate = true; if (passing.instanceColor) passing.instanceColor.needsUpdate = true;
+    passing.count = pi; passing.visible = pi > 0 && passing.material.opacity > 0; passing.instanceMatrix.needsUpdate = true; if (passing.instanceColor) passing.instanceColor.needsUpdate = true;
     // the carriage and the carriers
     carriage.visible = S.kind !== 'off';
     carriage.position.x = XN(S.cx);
