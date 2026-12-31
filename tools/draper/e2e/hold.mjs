@@ -1,7 +1,7 @@
 /* Hard errors hold the PDF: a seam with no match point cannot be printed until it has one. EH1 … */
 import fs from 'node:fs';
 import path from 'node:path';
-import { toTab, demoBlock } from './nav.mjs';
+import { toTab, demoBlock } from '../nav.mjs';
 export default async function ({ open, ok, SIZES, REPO }) {
   const all = fs.readFileSync(path.join(REPO, 'tools/draper/demos/demo-a-steps.txt'), 'utf8').split('\n');
   const closure = all.find((l) => /^match-point seam=peplum_side/.test(l)), rest = all.filter((l) => !/^match-point seam=peplum_side/.test(l)).join('\n');

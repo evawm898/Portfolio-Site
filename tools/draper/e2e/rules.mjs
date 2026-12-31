@@ -2,7 +2,7 @@
    and the reduction warning with its amount. ER1 … */
 import fs from 'node:fs';
 import path from 'node:path';
-import { toTab, demoBlock } from './nav.mjs';
+import { toTab, demoBlock } from '../nav.mjs';
 export default async function ({ open, ok, SIZES, REPO, tmp }) {
   const text = fs.readFileSync(path.join(REPO, 'tools/draper/demos/demo-a-steps.txt'), 'utf8').replace(/^(match-point seam=peplum_side|closure seam=centre_back).*$/gm, ''), file = path.join(tmp, 'knit.json');
   fs.writeFileSync(file, JSON.stringify({ format: 'em-fabric-card', version: 1, name: 'Test knit, 40 %', kind: 'knit', source: 'invented', weight_gsm: 170, stretch: { load_N_per_m: 98.1, warp_pct: 25, weft_pct: 40 }, recovery_pct: 88, bending_length_cm: { warp: 1.5, weft: 1.1 }, drape: { coefficient_pct: 28, sample_cm: 30, disc_cm: 18 }, friction: 0.4 }));

@@ -1,13 +1,13 @@
 /* The sew tab on the real page: Demo A and Demo B drafted from their steps, the instructions shown, copied out as a PDF. ES1 … */
 import fs from 'node:fs';
 import path from 'node:path';
-import { toTab } from './nav.mjs';
+import { toTab, demoBlock } from '../nav.mjs';
 export default async function ({ open, ok, SIZES, REPO }) {
   const A = fs.readFileSync(path.join(REPO, 'tools/draper/demos/demo-a-steps.txt'), 'utf8'), B = /```steps\n([\s\S]*?)```/.exec(fs.readFileSync(path.join(REPO, 'docs/draper-ops.md'), 'utf8'))[1];
   for (const [name, [w, h]] of Object.entries({ folded: SIZES.folded, unfolded: SIZES.unfolded })) {
     for (const [demo, text, pieces] of [['A', A, 12], ['B', B, 2]]) {
       const t = await open(w, h), { p } = t;
-      await toTab(p, 'file'); await p.click(`#demo${demo}`); await p.waitForFunction((d) => new RegExp(`^Demo ${d}`).test(window.__draper.project.name), demo);
+      await toTab(p, 'file'); await demoBlock(p, 'AB'.indexOf(demo)); await p.waitForFunction((d) => new RegExp(`^Demo ${d}`).test(window.__draper.project.name), demo);
       await t.steps(text); await p.waitForFunction((n) => Object.keys(window.__draper.pattern.pieces).length >= n, pieces, { timeout: 8000 }).catch(() => {});
       await toTab(p, 'sew'); await t.frames();
       const installed = (await p.locator('[data-missing="closure"]').count()) === 0;

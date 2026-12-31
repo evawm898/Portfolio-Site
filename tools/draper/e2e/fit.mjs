@@ -2,7 +2,7 @@
    the bodice and on Demo A drafted from its steps. EY1 … */
 import fs from 'node:fs';
 import path from 'node:path';
-import { toTab, demoBlock } from './nav.mjs';
+import { toTab, demoBlock } from '../nav.mjs';
 export default async function ({ open, ok, near, SIZES, REPO }) {
   const text = fs.readFileSync(path.join(REPO, 'tools/draper/demos/demo-a-steps.txt'), 'utf8');
   const neck = (p) => p.evaluate(() => { const b = window.__draper.project.block.pattern.pieces.back, [a, h1, h2, z] = [b.points[b.edges.find((e) => e.id === 'neck').from], ...b.edges.find((e) => e.id === 'neck').curve, b.points[b.edges.find((e) => e.id === 'neck').to]]; let L = 0, q = a; for (let i = 1; i <= 400; i++) { const t = i / 400, u = 1 - t, r = [0, 1].map((k) => u ** 3 * a[k] + 3 * u * u * t * h1[k] + 3 * u * t * t * h2[k] + t ** 3 * z[k]); L += Math.hypot(r[0] - q[0], r[1] - q[1]); q = r; } return L; });

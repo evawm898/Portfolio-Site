@@ -2,7 +2,7 @@
    drafted and opened. EW1 …  The pictures are drawn here; nothing real. */
 import fs from 'node:fs';
 import path from 'node:path';
-import { toTab } from './nav.mjs';
+import { toTab } from '../nav.mjs';
 export default async function ({ open, ok, SIZES, tmp }) {
   for (const [name, [w, h]] of Object.entries({ folded: SIZES.folded, unfolded: SIZES.unfolded })) {
     const t = await open(w, h), { p } = t, text = (id) => p.textContent(`#${id}`), count = (s) => p.locator(s).count(), opts = (id) => p.evaluate((id) => [...document.getElementById(id).options].map((o) => o.value).filter(Boolean).join(), id);

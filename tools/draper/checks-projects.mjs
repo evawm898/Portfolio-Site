@@ -2,7 +2,7 @@
    back, and the block corrected under a design. J1 … in Chromium. */
 import fs from 'node:fs';
 import { deflateSync, crc32 } from 'node:zlib';
-import { enter, toTab, demoBlock } from './e2e/nav.mjs';
+import { enter, toTab, demoBlock } from './nav.mjs';
 
 /* A PNG of two coloured halves, so a picture that comes back turned, cropped or empty is seen. */
 function png(w, h) {

@@ -2,7 +2,7 @@
    video frame, the card made, added to the project and saved as a file. EQ1 …  The picture is drawn here; nothing real. */
 import fs from 'node:fs';
 import path from 'node:path';
-import { enter, toTab } from './nav.mjs';
+import { enter, toTab } from '../nav.mjs';
 export default async function ({ open, ok, near, SIZES, tmp, REPO }) {
   const { pathToFileURL } = await import('node:url'), Card = await import(pathToFileURL(path.join(REPO, 'draper/sim/card.js')).href);
   /* the 3-4-5 triangle of tools/draper/checks/capture.mjs, drawn 1.5 times as large: 0.0333 cm a pixel, droop atan(3/4) = 36.87° */

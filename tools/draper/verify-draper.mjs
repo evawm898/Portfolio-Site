@@ -20,7 +20,7 @@ import { spawn } from 'node:child_process';
 import { wayOut, committed } from './privacy.mjs';
 import { hands } from './checks-hands.mjs';
 import { projects } from './checks-projects.mjs';
-import { enter, toTab } from './e2e/nav.mjs';
+import { enter, toTab } from './nav.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), REPO = path.resolve(HERE, '../..'), args = process.argv.slice(2);
 const flag = (n) => (args.find((a) => a.startsWith(`--${n}=`)) || '').slice(n.length + 3) || null, ONLY = flag('only'), SHOTS = flag('shots');

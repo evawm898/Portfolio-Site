@@ -1,7 +1,7 @@
 /* The layout panel on the real page: Demo A drafted from its steps, laid on 140 x 230, then on a cloth too narrow. EL1 … */
 import fs from 'node:fs';
 import path from 'node:path';
-import { toTab, demoBlock } from './nav.mjs';
+import { toTab, demoBlock } from '../nav.mjs';
 export default async function ({ open, ok, SIZES, REPO }) {
   const text = fs.readFileSync(path.join(REPO, 'tools/draper/demos/demo-a-steps.txt'), 'utf8');
   for (const [name, [w, h]] of Object.entries({ folded: SIZES.folded, unfolded: SIZES.unfolded })) {

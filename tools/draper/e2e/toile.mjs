@@ -4,7 +4,7 @@
    replaced the page recommends the wearable toile, and makes its PDF. EW1 … Everything here is invented (tools/draper/demos). */
 import fs from 'node:fs';
 import path from 'node:path';
-import { toTab, demoBlock } from './nav.mjs';
+import { toTab, demoBlock } from '../nav.mjs';
 export default async function ({ open, ok, SIZES, REPO, tmp }) {
   const stepsA = fs.readFileSync(path.join(REPO, 'tools/draper/demos/demo-a-steps.txt'), 'utf8'), cards = JSON.parse(fs.readFileSync(path.join(REPO, 'tools/draper/demos/demo-cards.json'), 'utf8')).cards, crepe = cards.find((c) => c.name === 'Ivory crepe');
   for (const [name, [w, h]] of Object.entries({ folded: SIZES.folded, unfolded: SIZES.unfolded })) {

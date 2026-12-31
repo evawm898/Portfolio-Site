@@ -1,5 +1,5 @@
 /* The Claude loop on the page: copy the description, paste steps, see the diff, accept, undo. EQ1 … */
-import { toTab, demoBlock } from './nav.mjs';
+import { toTab, demoBlock } from '../nav.mjs';
 export default async function ({ open, ok, SIZES }) {
   for (const [name, [w, h]] of Object.entries({ folded: SIZES.folded, unfolded: SIZES.unfolded })) {
     const t = await open(w, h), { p } = t, json = () => p.evaluate(() => JSON.stringify(window.__draper.pattern)), nSteps = () => p.evaluate(() => window.__draper.project.steps.length);

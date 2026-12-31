@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { toTab } from './nav.mjs';
+import { toTab, demoBlock } from '../nav.mjs';
 export default async function ({ open, ok, SIZES, REPO }) {
   const steps = (k) => fs.readFileSync(path.join(REPO, `tools/draper/demos/demo-${k}-steps.txt`), 'utf8');
   const state = (p) => p.evaluate(() => { const q = (id) => document.getElementById(id), d = (id) => ({ ...q(id)?.dataset, text: q(id)?.textContent || '' }); return { say: d('drapeSay'), mode: d('drapeMode'), cross: d('drapeCross'), strain: d('drapeStrain'), pieces: d('drapePieces').text, left: d('drapeLeft').text, cards: d('drapeCards').text, body: d('drapeBody').text, scale: q('drapeScale') && !q('drapeScale').hidden }; });
@@ -14,7 +14,7 @@ export default async function ({ open, ok, SIZES, REPO }) {
   const rest = (p) => p.waitForFunction(() => ['rest', 'failed'].includes(document.getElementById('drapeSay')?.dataset.state), null, { timeout: 240000 });
   for (const [name, [w, h], demo, follow] of [['folded', SIZES.folded, 'B', ''], ['unfolded', SIZES.unfolded, 'B', 'still'], ['unfolded-a', SIZES.unfolded, 'A', '']]) {
     const t = await open(w, h), { p } = t, k = demo.toLowerCase();
-    await toTab(p, 'file'); await p.click(`#demo${demo}`); await p.waitForFunction((d) => new RegExp(`^Demo ${d}`).test(window.__draper.project.name), demo);
+    await toTab(p, 'file'); await demoBlock(p, 'AB'.indexOf(demo)); await p.waitForFunction((d) => new RegExp(`^Demo ${d}`).test(window.__draper.project.name), demo);
     await t.steps(steps(k)); await p.waitForFunction((n) => Object.keys(window.__draper.pattern.pieces).length >= n, demo === 'A' ? 12 : 3, { timeout: 8000 });
     const walks = await p.evaluate(() => window.__draper.walk().filter((s) => !s.ok).map((s) => s.id)); ok(walks.length === 0, `ED1.${name} Demo ${demo} from its steps: every seam walks`, walks.join());
     await toTab(p, 'drape'); await p.waitForSelector('#drapeGo'); if (follow) await p.selectOption('#drapeFollow', follow);

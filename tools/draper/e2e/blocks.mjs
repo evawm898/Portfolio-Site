@@ -1,5 +1,5 @@
 /* The blocks tab on the real page: the PLACEHOLDER body, a woven set drafted from it, on the canvas, its seams walking. EK1 … */
-import { enter, toTab } from './nav.mjs';
+import { enter, toTab } from '../nav.mjs';
 export default async function ({ open, ok, SIZES }) {
   for (const [name, [w, h]] of Object.entries({ folded: SIZES.folded, unfolded: SIZES.unfolded })) {
     const t = await open(w, h), { p } = t;

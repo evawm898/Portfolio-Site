@@ -3,7 +3,7 @@
    drawing; a scan (an invented tube, written here) and a reference picture (drawn here). EB1 …  Nothing real is used. */
 import fs from 'node:fs';
 import path from 'node:path';
-import { toTab } from './nav.mjs';
+import { toTab } from '../nav.mjs';
 export default async function ({ open, ok, near, SIZES, tmp }) {
   /* an invented "scan": a tube 160 cm tall whose width changes with height, in cm, y up. OBJ text. */
   const obj = ['# invented test shape, not a body scan']; const N = 24, R = 41; for (let i = 0; i < R; i++) { const y = i * 4, a = 13 + 4 * Math.sin(y / 25), b = 9 + 2 * Math.cos(y / 30); for (let j = 0; j < N; j++) { const t = (j / N) * 2 * Math.PI; obj.push(`v ${(a * Math.sin(t)).toFixed(3)} ${y} ${(b * Math.cos(t)).toFixed(3)}`); } }

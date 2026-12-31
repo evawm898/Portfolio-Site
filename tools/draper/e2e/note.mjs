@@ -1,7 +1,7 @@
 /* A taste choice is a `note` step in the history: answered in the review, it is in the steps; undo takes it back. EN1 … */
 import fs from 'node:fs';
 import path from 'node:path';
-import { toTab, demoBlock } from './nav.mjs';
+import { toTab, demoBlock } from '../nav.mjs';
 export default async function ({ open, ok, SIZES, REPO }) {
   const steps = fs.readFileSync(path.join(REPO, 'tools/draper/demos/demo-a-steps.txt'), 'utf8');
   for (const [name, size] of [['folded', SIZES.folded], ['unfolded', SIZES.unfoldedWide]]) {

@@ -1,7 +1,7 @@
 /* Keeping a project: the browser is asked to keep the data, the last project file is shown, a file is asked for when much has
    changed, and the same project in a second tab is read-only until the first has gone. ES1 … (Chromium; Safari cannot be run here.) */
 import fs from 'node:fs';
-import { enter, toTab } from './nav.mjs';
+import { enter, toTab } from '../nav.mjs';
 export default async function ({ open, ok, SIZES, tmp, browser }) {
   const [w, h] = SIZES.folded, make = async (init) => { const c = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, acceptDownloads: true }); if (init) await c.addInitScript(init); return c; };
   const COUNT = () => { const s = navigator.storage, real = s.persist.bind(s); window.__asked = 0; s.persist = () => { window.__asked++; return real(); }; };

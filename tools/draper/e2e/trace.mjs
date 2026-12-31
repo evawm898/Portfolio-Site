@@ -2,7 +2,7 @@
    tilt, is chosen, its grid marked with the pencil, flattened, traced and added. ER1 …  The photo is drawn here; nothing real. */
 import fs from 'node:fs';
 import path from 'node:path';
-import { toTab } from './nav.mjs';
+import { toTab } from '../nav.mjs';
 export default async function ({ open, ok, SIZES, tmp }) {
   /* a phone over the mat (the same camera as tools/draper/checks/trace.mjs, written out again): mat cm -> photo px */
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = (a) => { const l = Math.hypot(...a); return a.map((x) => x / l); };

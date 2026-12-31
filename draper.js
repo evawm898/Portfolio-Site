@@ -255,12 +255,12 @@ function needs() {
     design: { state: 'none', mark: `${steps}`, say: `${many(steps, 'step')} so far` },
     check: fix ? { state: 'fix', mark: `! ${fix}`, say: `${many(fix, 'thing')} to fix` } : look ? { state: 'look', mark: `? ${look}`, say: `${many(look, 'thing')} to look at` } : { state: 'ok', mark: 'ok', say: 'nothing to fix' },
     drape: S.draped === S.pat ? { state: 'ok', mark: 'ok', say: 'draped as it is now' } : S.draped ? { state: 'look', mark: '? 1', say: 'changed since it was draped' } : { state: 'none', mark: 'not yet', say: 'not draped yet' },
-    cut: n ? { state: 'fix', mark: `! ${n}`, say: `${errorCount(n)}: ${LABEL.error.toLowerCase()}` } : { state: 'ok', mark: 'ok', say: 'no errors, the PDF can be made' },
+    cut: n ? { state: 'fix', mark: errorCount(n), say: `${errorCount(n)}: ${LABEL.error.toLowerCase()}` } : { state: 'ok', mark: errorCount(0), say: 'no errors, nothing blocks export' },   // the count is there at zero too, in words
   };
 }
 function rail() {
   const n = needs(), now = stepFor(S.tab), e = heldCount();
-  $('rail').replaceChildren(...STEPS.map(([id, name], i) => h('button', { type: 'button', class: 'dn-step', id: `rail-${id}`, 'data-state': n[id].state, 'data-n': id === 'check' || id === 'cut' ? String(e) : null, 'aria-current': now === id ? 'step' : null, 'aria-label': `Step ${i + 1}, ${name}: ${n[id].say}`, onclick: () => goStep(id) }, name, h('small', {}, n[id].mark))));
+  $('rail').replaceChildren(...STEPS.map(([id, name], i) => h('button', { type: 'button', class: 'dn-step', id: `rail-${id}`, 'data-state': n[id].state, 'aria-current': now === id ? 'step' : null, 'aria-label': `Step ${i + 1}, ${name}: ${n[id].say}`, onclick: () => goStep(id) }, name, h('small', id === 'cut' ? { id: 'errCount', 'data-n': String(e) } : {}, n[id].mark))));
 }
 /* The one thing to do next, in words. A tap on the strip does it. */
 function nextThing() {

@@ -2,7 +2,7 @@
    Read from what the view wrote last (`__draper.view.labels`, px) and from the pattern's own places. EP1 …  Demo A is invented. */
 import fs from 'node:fs';
 import path from 'node:path';
-import { toTab, demoBlock } from './nav.mjs';
+import { toTab, demoBlock } from '../nav.mjs';
 export default async function ({ open, ok, SIZES, REPO }) {
   const all = fs.readFileSync(path.join(REPO, 'tools/draper/demos/demo-a-steps.txt'), 'utf8');
   /* this file's own test of two boxes */
@@ -34,7 +34,7 @@ export default async function ({ open, ok, SIZES, REPO }) {
       return { names, gone };
     };
     await toTab(p, 'file'); await demoBlock(p, 0); await p.waitForFunction(() => /^Demo A/.test(window.__draper.project.name));
-    await t.steps(all); await p.waitForFunction(() => Object.keys(window.__draper.pattern.pieces).length >= 12, null, { timeout: 8000 });
+    await t.steps(all); await p.waitForFunction(() => Object.keys(window.__draper.pattern.pieces).length >= 12, null, { timeout: 8000 }); await toTab(p, 'design'); await t.frames();   // the words are read on the Design step, where the drawing has its full height
     await p.evaluate(() => window.__draper.view.fit());
     const fitted = sound(await read(), `EP1.${size}`, 'Demo A, all twelve pieces in view'); await t.shot(`polish-demoA-${size}`);
     ok(fitted.names.length >= 10, `EP2.${size} with all twelve pieces in view at least ten names are written`, `${fitted.names.length}`);
@@ -48,7 +48,7 @@ export default async function ({ open, ok, SIZES, REPO }) {
     const boxes = () => p.evaluate(() => { const v = window.__draper.view, out = {}; for (const [id, pc] of Object.entries(v.pat.pieces)) { const pl = v.place(id), q = v.cutOf(id, pc), xs = q.map((k) => k[0] + pl[0]), ys = q.map((k) => k[1] + pl[1]); out[id] = { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }; } return out; });
     const before = await boxes();
     await toTab(p, 'print');                                    // a second tap on the open tab would shut the panel
-    await t.steps('split piece=front from=armhole@9 to=dart:waist_dart seam=princess'); await p.waitForFunction(() => Object.keys(window.__draper.pattern.pieces).length === 13, null, { timeout: 8000 });
+    await t.steps('split piece=front from=armhole@9 to=dart:waist_dart seam=princess'); await p.waitForFunction(() => Object.keys(window.__draper.pattern.pieces).length === 13, null, { timeout: 8000 }); await toTab(p, 'design'); await t.frames();
     const after = await boxes(), fresh = Object.keys(after).filter((k) => !(k in before) || k === 'front'), gap = (a, b) => Math.max(a.x0 - b.x1, b.x0 - a.x1, a.y0 - b.y1, b.y0 - a.y1);
     const near = Object.keys(after).flatMap((a) => fresh.filter((b) => b !== a).map((b) => [a, b, gap(after[a], after[b])])).filter((x) => x[2] < 2 - 0.01);
     ok(fresh.length === 2 && near.length === 0, `EP6.${size} after a cut on the page the two parts' boxes are at least 2 cm apart, and 2 cm from every other piece`, JSON.stringify(near));
