@@ -1,7 +1,9 @@
-# Scene 4 — the studio bay window: room shell and cat locomotion
+# Scene 4 — the studio bay window, two cats, and rain
 
-`/scene.html?scene=4` (`?dev=1` for the tuning harness). Placeholder room, a perch
-graph, two black cats. Judged on how the cats move; nothing architectural is final.
+`/scene.html?scene=4` (`?dev=1` for the tuning harness). A real bay window drawn from its
+photograph, a perch graph, two black cats, permanent rain. **Read "The reference overhaul
+(Dec 31)" first**: it supersedes the older sections wherever they describe how the room
+looks, what the silhouette is made of, or the walk.
 
 ## What existed, and what this extends
 
@@ -25,12 +27,94 @@ graph, two black cats. Judged on how the cats move; nothing architectural is fin
 | `scene/studio-cat.js` | one cat: channels, eased tweens, foot planting and the gait, every program (up-jump, down-jump, step across, actions) |
 | `scene/studio-rig.js` | the drawable skeleton: spine, two-bone IK legs with a sliding scapula, 3-D head, sprung tail |
 | `scene/studio-cats.js` | the director: two cats, the pair clock, the mirror rule, the shared floor, clicks, dozes, the dev scrub/replay |
-| `scene/studio-draw.js` | the room plane (drawn once per resize, every mark through scene 3's `brush`), the PALETTE table, and the furniture + cats plane (painter's order; the furniture's brush marks computed once per view and replayed) |
+| `scene/studio-paint.js` | how a mark is made: LINE, MASS, the recorder and replay, all over scene 3's `brush`; the PALETTE table |
+| `scene/studio-backdrop.js` | everything that never moves: the street, and the room (its canvas is open where the glass is), once per resize |
+| `scene/studio-rain.js` | the rain beyond the glass and the water on it, a pure function of the rain's clock |
+| `scene/studio-draw.js` | the front plane: furniture and cats in one painter's order; the silhouette |
 | `scene/studio-dev.js` | the `?dev=1` harness and overlay — the only DOM module, fenced to its container |
 | `tools/verify-scene-studio.mjs` | the gate (Node + browser; `--negative-control`, 25 mutants) |
 | `tools/shot-scene-studio.mjs` | the key-frame contact sheets → `docs/img/studio-cat-jumps.png` |
 | `tools/shot-scene-studio-style.mjs` | the silhouette on every surface in five poses (shipped modules, a still life) → `docs/img/studio-cat-style.png` |
 | `tools/record-scene-studio.mjs` | moving pictures: 60 s of the director at real speed, one leg at 240 Hz (exact frames, the shell paused; videos are NOT committed) |
+
+## The reference overhaul (Dec 31)
+
+Every earlier session built this room from written descriptions. This one had photographs.
+
+**The state it was found in.** Room shell, brush treatment, perch graph, two cats, the
+director and the dev harness were built. **Rain was not**: no module mentioned it.
+
+**What was wrong, ranked by how much it hurt:**
+
+1. The walk: a stiff skirt sliding. A rigid back, a bolted-on head, a fixed hook of a tail,
+   the paws hidden.
+2. The wrong windows: a mullioned grid where the real ones are one-over-one sashes.
+3. The wrong bay: a 200 cm centre and 45° wings, no reveal.
+4. The floorboards ran across the room; they run toward the window.
+5. The room was too squat and the sill too high.
+6. No curtains.
+7. Values inverted: brown outline trim, where the woodwork is white paint told by shadow.
+8. The view was a green blur.
+9. The furniture was boxes.
+10. Three lines for a deep moulded cornice; no panels, no radiators.
+11. No rain.
+
+**The room, measured.** The camera was solved from the photograph against the cornice foot
+(300 cm): 136 cm high, 378 cm from the wall plane. From it: the opening 278 cm wide with a
+39 cm reveal; the bay 97 cm deep in **three nearly equal facets (104 / 108 / 104 cm) at
+34°**; glass 74 cm wide from 62 to 266 cm, the meeting rail at 162; sill at 60; ceiling at
+322; the cornice projecting 23 cm. **The boards do not curve with the bay** (the brief
+asked how they do): they run straight to the window, and only the mahogany border turns.
+
+**The walk is in the body now** ("THE WALK, AS SEEN" in `studio-cat.js`, `cat.life`). The
+gait, the planted feet and the IK are kept; a layer of offsets says with the body what the
+legs no longer can:
+- each end of the back rises over a planted leg and falls onto the next, half a bob apart,
+  so the back see-saws; it lingers at the bottom, which is the weight;
+- hips and shoulders swing over the bearing leg; the spine bends into a turn; the body
+  leans back at a start and forward at a stop, and rocks once;
+- the head is carried low and follows the shoulders late;
+- **the tail is a chain of six links**, each following the one before, so a turn runs out
+  along it after the body has made it and swings past;
+- the stride is 24 cm (was 20; 18 when stepping over a gap) and a paw lifts 5.4 cm.
+It moves nothing in the world and is zero on a cat standing still.
+
+**The silhouette is hung on its legs** (`catShape`, `drawCat`). Each half of the body is one
+hull of its spine, two leg masses, two shoulder blades (or haunches) and the belly, so a
+step lifts the line of the back. Each mass follows its paw; a short stub joins them. A
+planted paw stands below the body and one picked up goes into it. The two DRAPES and the
+belly fillet described under "The visual style" are gone; every ruling there stands (one
+ink, no legs, ring eyes, no eyes on a back view).
+
+**The jumps**, judged on the silhouette: phases, apex rule and forepaw-first are kept.
+- A lander looks up and ahead at touchdown. It used to keep looking at its landing spot, by
+  then between its own feet, which hid its ears.
+- A down-jump over a gap too long for its drop is pushed off, just enough to keep the
+  crossing under `HOP_SPEED` (290 cm/s). In the corrected bay the chairs stand 73 cm from
+  the sill and 15 cm below it: a pure step-off crossed that at 17 m/s.
+- The painter's order judges a cat paw by paw, so one reaching off the chaise is no longer
+  covered by it for a few frames.
+- Loafing and sleeping cats lay their tails down.
+
+**The rain** (`studio-rain.js`). Always on: no clear state, no toggle. Three distances of
+falling strokes, and on each window 44 clinging beads and 5 runs that hang, slip, and
+leave a trail that breaks up. It is a pure function of one clock, so it has no first
+frame and no seam. Intensity wanders between 0.66 and 0.90 on periods of 43, 71 and
+113 s. **Reduced motion runs the clock at 0.22; it does not stop.** The rain has its own
+canvas between the street and the room, clipped to the glass: nothing inside is wet.
+
+**Chosen without a ruling:**
+- The sill is 25 cm deep and continuous round the corners, so a cat can walk it. The real
+  one is shallower.
+- The chaise is not in the photographs; it stays, as staged furniture. The dress form, cat
+  tree, glass cloche and wisteria were left out. The windows are shut, because it rains.
+- The chairs' carved backs and the painted table top follow the photographs; the chairs are
+  turned out half a radian so a cat has somewhere to land.
+- Rain falls far slower than water does: it is a drawing of rain, seen from indoors.
+- Reduced motion slows the rain only; the cats are as they were.
+
+**The floor > sill route** costs `0.8 + 0.8 (rise/30)^2.5` now. At the corrected heights the
+old curve sent a third of the trips straight up; it is 2 % again.
 
 ## The motion, and where each rule of the brief is kept
 
@@ -245,7 +329,7 @@ director, the perch graph and the cat's silhouette are untouched.
    and not the one it just did.
 6. **Direct floor → sill** is legal and chosen ~8 % of the time (route costs grow as
    rise^1.8 with per-plan jitter).
-7. **Reduced motion** is not specialised yet.
+7. **Reduced motion** slows the rain (Dec 31); the cats are not specialised yet.
 
 ## Measured (gate and sheet, seed-fixed)
 

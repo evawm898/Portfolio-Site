@@ -7,7 +7,7 @@
 // poses (sitting facing the camera, standing in profile, a loaf at three
 // quarters, curled asleep, sitting with its back to the camera), drawn with the
 // SHIPPED modules (studio-room / studio-cat / studio-rig / studio-draw) onto a
-// room drawn by the shipped drawRoom, on a page this tool serves. Every cat is
+// room drawn by the shipped drawStreet and drawRoom, on a page this tool serves. Every cat is
 // stepped half a second from rest so its paws have planted and its tail and
 // head have sprung; nothing here positions a cat the director would — it is a
 // still life, not the scene. The jump key frames are tools/shot-scene-studio.mjs.
@@ -37,15 +37,17 @@ function loadPlaywright() {
 
 const W = 1280, H = 800;
 const PAGE = `<!doctype html><meta charset="utf-8"><style>body{margin:0;background:#fff}canvas{position:absolute;left:0;top:0;width:${W}px;height:${H}px}</style>
-<canvas id="b"></canvas><canvas id="f"></canvas>
+<canvas id="s"></canvas><canvas id="b"></canvas><canvas id="f"></canvas>
 <script type="module">
 import { createView, NODES, ledgeAt, ledgeLength } from '/scene/studio-room.js';
 import { createCat, stepCat } from '/scene/studio-cat.js';
 import { solveRig } from '/scene/studio-rig.js';
-import { drawRoom, drawActors } from '/scene/studio-draw.js';
+import { drawStreet, drawRoom } from '/scene/studio-backdrop.js';
+import { drawActors } from '/scene/studio-draw.js';
 const dpr = 2, view = createView(${W}, ${H});
 const ctxOf = (id) => { const c = document.getElementById(id); c.width = ${W} * dpr; c.height = ${H} * dpr; const x = c.getContext('2d'); x.scale(dpr, dpr); return x; };
 const back = ctxOf('b'), front = ctxOf('f');
+drawStreet(ctxOf('s'), view);
 drawRoom(back, view);
 const sillPath = NODES.sill.area.path, sillL = ledgeLength(sillPath);
 window.place = (cats) => {
@@ -94,10 +96,10 @@ const POSES = [
 ];
 const SURFACES = [
   { label: 'floor', at: { node: 'floor', x: -40, z: 220 } },
-  { label: 'chair', at: { node: 'chairL', x: -64, z: 392 } },
-  { label: 'table', at: { node: 'table', x: 0, z: 388 } },
+  { label: 'chair', at: { node: 'chairL', x: -56, z: 408 } },
+  { label: 'table', at: { node: 'table', x: 0, z: 418 } },
   { label: 'windowsill', at: { node: 'sill', s: 0.2 } },
-  { label: 'chaise', at: { node: 'chaise', x: 177, z: 280 } },
+  { label: 'chaise', at: { node: 'chaise', x: 163, z: 292 } },
 ];
 
 async function main() {

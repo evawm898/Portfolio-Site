@@ -72,6 +72,7 @@ export const APEX_FRAC = [0.15, 0.25];  // the apex above the landing surface, o
 export const RISE_FOR_FLIGHT = [20, 80]; // the rise that maps onto TIMING.flight's ends
 export const DRAG = 0.55;                // 1/s — horizontal flight is near-linear, not linear
 export const G_FALL = 981;               // cm/s^2, the step-off drop is free fall
+const HOP_SPEED = 290;                   // cm/s across, at most, on the way down
 export const H_STAND = 21;               // body-centre height standing, cm
 export const TORSO = 24;
 
@@ -133,18 +134,21 @@ export function evalSeg(S, t) {
 
 // ------------------------------------------------------------ postures ----
 export const POSTURE = {
-  stand: { hipU: -12, hipH: 20.5, shU: 12, shH: 22.5, arch: 0.8, hock: 0.35, neck: 0.9, len: TORSO, bend: 0, lid: 0 },
-  sit: { hipU: -10, hipH: 5.5, shU: 5.3, shH: 24, arch: 0.4, hock: 1.35, neck: 1.15, len: TORSO, bend: 0, lid: 0 },
-  loaf: { hipU: -12, hipH: 8.2, shU: 11.6, shH: 9.8, arch: 1.4, hock: 1.45, neck: 0.75, len: TORSO, bend: 0, lid: 0.25 },
-  curl: { hipU: -12, hipH: 7.4, shU: 11.4, shH: 7.8, arch: 2.2, hock: 1.45, neck: 0.15, len: TORSO, bend: 1, lid: 1 },
+  stand: { hipU: -12, hipH: 20.5, shU: 12, shH: 22.5, arch: 0.8, hock: 0.35, neck: 0.9, len: TORSO, bend: 0, lid: 0, tailUp: 0.45 },
+  sit: { hipU: -10, hipH: 5.5, shU: 5.3, shH: 24, arch: 0.4, hock: 1.35, neck: 1.15, len: TORSO, bend: 0, lid: 0, tailUp: 0.45 },
+  loaf: { hipU: -12, hipH: 8.2, shU: 11.6, shH: 9.8, arch: 1.4, hock: 1.45, neck: 0.75, len: TORSO, bend: 0, lid: 0.25, tailUp: -0.12 },
+  curl: { hipU: -12, hipH: 7.4, shU: 11.4, shH: 7.8, arch: 2.2, hock: 1.45, neck: 0.15, len: TORSO, bend: 1, lid: 1, tailUp: -0.2 },
 };
+
+// asleep, the tail comes round the body
+const CURL_TAIL = { tailSway: 2.1, tailCurl: 0 };
 
 const CHANNELS0 = {
   ...POSTURE.stand,
   foreAirU: 2, foreAirV: -21, hindAirU: -1, hindAirV: -19,
   airFL: 0, airFR: 0, airHL: 0, airHR: 0,
   liftFL: 0, liftFR: 0, liftHL: 0, liftHR: 0,
-  tailUp: 0.45, tailCurl: 0.9, tailSway: 0,
+  tailCurl: 0.9, tailSway: 0,
   earL: 0, earR: 0, blink: 0, hipSway: 0,
 };
 
@@ -177,6 +181,7 @@ export function createCat({ id, seed, node, x, z, heading, posture = 'sit' }) {
     feet: FOOT_NAMES.map((n, i) => ({ n, mode: 'plant', p: [0, y, 0], sw: null, y })),
     head: { yaw: 0, pitch: 0.1, vy: 0, vp: 0, ty: 0, tp: 0.1, sy: 0, sp: 0.1, look: null, omega: 9 },
     tail: { a: 0.45, av: 0, c: 0.9, cv: 0, s: 0, sv: 0, ph: 0 },
+    life: createLife(heading),   // what a walk does to the body (see THE WALK, AS SEEN)
     breath: 0, gait: 0, speed: 0,
     stepping: true,
     defer: [],                   // swings to make at the end of this step
@@ -193,6 +198,8 @@ export function createCat({ id, seed, node, x, z, heading, posture = 'sit' }) {
     lastArc: null,               // the most recent solved arc, for the dev overlay
     action: null,                // name of the running program, for the director
   };
+  if (posture === 'curl') Object.assign(cat.ch, CURL_TAIL);
+  Object.assign(cat.tail, { a: cat.ch.tailUp, c: cat.ch.tailCurl, s: cat.ch.tailSway });
   homeFeet(cat, true);
   return cat;
 }
@@ -257,12 +264,14 @@ export function toeWorld(cat, i) {
 // body's velocity), to its plant, at rest; plus a lift that vanishes with its
 // first two derivatives at both ends, so a paw neither pops off the surface
 // nor slaps onto it.
+const LIFT_K = 1 / (Math.pow(3 / 7, 3) * Math.pow(4 / 7, 4));
 function swingAt(sw) {
   const k = Math.max(0, Math.min(1, sw.t / sw.d));
   const v0 = sw.v0 || [0, 0, 0], a0 = sw.a0 || [0, 0, 0];
   const out = [0, 0, 0];
   for (let j = 0; j < 3; j++) out[j] = herm5(sw.from[j], v0[j], a0[j], sw.to[j], 0, 0, sw.d, k)[0];
-  out[1] += sw.arc * 64 * k * k * k * (1 - k) * (1 - k) * (1 - k);
+  // picked up quickly and put down slowly: the top of the lift is at 3/7
+  out[1] += sw.arc * LIFT_K * k * k * k * Math.pow(1 - k, 4);
   return out;
 }
 function makeSwing(cat, i, to, d, arc, contact = null, extra = {}) {
@@ -413,12 +422,14 @@ function headTargets(cat) {
 // by a gait clock in a cat's lateral sequence — left hind, left fore, right
 // hind, right fore, a quarter-cycle apart — and set down half a stride ahead of
 // their homes, so the body passes over each paw rather than dragging it.
-export const STRIDE = 20;
+export const STRIDE = 24;
+// stepping over a gap a cat shortens its stride
+const strideOf = (cat) => (cat.span ? 18 : STRIDE);
 const GAIT_OFFSET = [0.25, 0.75, 0, 0.5];
 function stepGait(cat) {
   const prev = cat.gaitPrev ?? cat.gait;
   cat.gaitPrev = cat.gait;
-  const period = STRIDE / Math.max(8, cat.speed);
+  const period = strideOf(cat) / Math.max(8, cat.speed);
   for (let i = 0; i < 4; i++) {
     const off = GAIT_OFFSET[i];
     const f = cat.feet[i];
@@ -432,15 +443,17 @@ function stepGait(cat) {
       const lag = Math.hypot(h[0] - f.p[0], h[2] - f.p[2]);
       const pair = cat.feet[i ^ 1];
       const down = cat.feet.filter(q => q.mode === 'plant').length;
-      if (lag > STRIDE * 0.62 && pair.mode !== 'swing' && down >= 3) f.due = true;
+      if (lag > strideOf(cat) * 0.62 && pair.mode !== 'swing' && down >= 3) f.due = true;
     }
     if (!f.due || f.mode !== 'plant' || cat.ch['air' + f.n] > 0) continue;
     f.due = false;
     const d = Math.max(0.16, Math.min(0.32, period * 0.36));
-    // land half a stride ahead of home, counting what the body covers during the swing
-    const [u, w] = homeLocal(cat, i, cat.speed * d + STRIDE * 0.5);
+    // land as far ahead of home as the paw will be behind it when it lifts, so
+    // the leg swings evenly about the hip — counting what the body covers
+    // during the swing
+    const [u, w] = homeLocal(cat, i, cat.speed * d + strideOf(cat) * (i < 2 ? 0.36 : 0.31));
     const to = placePaw(cat, local2world(cat, u, 0, w));
-    makeSwing(cat, i, to, d, cat.span ? 4.2 : 3.4, spanContact(cat, i, to));
+    makeSwing(cat, i, to, d, cat.span ? 4.2 : 5.4, spanContact(cat, i, to));
   }
 }
 
@@ -503,6 +516,85 @@ function stepSwings(cat, dt) {
 function event(cat, type, extra = {}) {
   cat.events.push({ type, t: cat.t, ...extra });
   if (cat.events.length > 200) cat.events.splice(0, cat.events.length - 200);
+}
+
+// ------------------------------------------------------ the walk, as seen ----
+// THE DRAWING SHOWS NO LEGS, so a walk has to be legible in the body. This is
+// the layer that puts it there: what each step does to the hips, the
+// shoulders, the spine, the head and the tail, as offsets the rig adds to the
+// posture. It moves nothing in the world — not the root, not a paw — and it is
+// zero on a cat that is standing still.
+//
+//   hip, sh     each end of the body RISES over a planted leg and FALLS onto
+//               the next one, twice a stride. The gait's order (left hind, left
+//               fore, right hind, right fore) puts the two ends half a bob
+//               apart, so the back see-saws. The fall is longer at the bottom:
+//               that is the weight landing.
+//   hipW, shW   and swings sideways over whichever leg is carrying it
+//   blade[i]    the shoulder blade or haunch of leg i, up as that leg bears
+//   lean        the body thrown forward by a stop and back by a start, sprung
+//   turn        the spine bent into a turn (the turn rate, sprung)
+//   headU/V/P   the head carried low and forward, following the shoulders late
+//   ty, tv      THE TAIL'S LAG: a chain of links, each following the one before
+//               it, the first following the rump's heading and bob — so a turn
+//               runs out along the tail after the body has made it, and swings
+//               past before it settles
+const TAIL_LINKS = 6;
+const MID_STANCE = GAIT_OFFSET.map(o => (o + 0.68) % 1);   // when each leg is upright under its load
+const BOB = { hip: 1.55, sh: 1.35, hipW: 1.7, shW: 1.3, blade: 1.5, haunch: 1.0 };
+function createLife(h) {
+  return { a: 0, av: 0, aT: 0, v: 0, acc: 0, lean: 0, leanV: 0, turn: 0, turnV: 0, tT: 0,
+    hip: 0, sh: 0, hipW: 0, shW: 0, g: 0, g0: 0, gr: 0, blade: [0, 0, 0, 0], headU: 0, headV: 0, headP: 0,
+    h0: h, ty: new Array(TAIL_LINKS).fill(0), tyv: new Array(TAIL_LINKS).fill(0), tv: new Array(TAIL_LINKS).fill(0), tvv: new Array(TAIL_LINKS).fill(0) };
+}
+// a bob that lingers at the bottom: the phase runs quickly over the top
+const weight = (x) => Math.cos(x + 0.36 * Math.sin(x));
+function stepLife(cat, dt) {
+  const W = cat.life, T2 = 2 * Math.PI, ease = (k) => 1 - Math.exp(-k * dt);
+  // how much of a walk this is: full at a stroll, none at a shuffle's end
+  const grounded = !cat.free;
+  W.aT += ((grounded ? Math.min(1, cat.speed / 20) : 0) - W.aT) * ease(16);
+  [W.a, W.av] = spring(W.a, W.av, W.aT, 9, dt);
+  const v0 = W.v;
+  W.v += ((grounded ? cat.speed : 0) - W.v) * ease(14);
+  W.acc += ((grounded ? (W.v - v0) / dt : 0) - W.acc) * ease(14);
+  // sprung, not damped dead: the body rocks once past the stop and back
+  const leanT = Math.max(-2.4, Math.min(2.4, -W.acc * 0.028));
+  W.leanV += (81 * (leanT - W.lean) - 2 * 0.5 * 9 * W.leanV) * dt; W.lean += W.leanV * dt;
+  W.tT += ((grounded ? Math.max(-0.42, Math.min(0.42, cat.hv * 0.17)) : 0) - W.tT) * ease(14);
+  [W.turn, W.turnV] = spring(W.turn, W.turnV, W.tT, 11, dt);
+
+  // the gait's phase, through a smoothed rate: a walk's last trace of speed is
+  // dropped the moment it arrives, and the bob must not feel that
+  const gr = dt > 0 ? (cat.gait - W.g0) / dt : 0; W.g0 = cat.gait;
+  W.gr += (gr - W.gr) * ease(40);
+  W.g += (W.gr + 5 * (cat.gait - W.g)) * dt;
+  const g = W.g * T2, a = W.a, at = (i) => g - MID_STANCE[i] * T2;
+  W.hip = a * (BOB.hip * weight(2 * at(2)) - 0.35);
+  W.sh = a * (BOB.sh * weight(2 * at(0)) - 0.9);
+  W.hipW = a * BOB.hipW * Math.cos(at(2));
+  W.shW = a * BOB.shW * Math.cos(at(0));
+  for (let i = 0; i < 4; i++) W.blade[i] = a * (i < 2 ? BOB.blade : BOB.haunch) * Math.cos(at(i) - 0.35);
+  W.headU = a * (1.5 + 0.75 * Math.cos(2 * at(0) - 1.9));
+  W.headV = a * (-1.5 + 0.8 * Math.cos(2 * at(0) - 1.0));
+  W.headP = a * 0.05 * Math.cos(2 * at(0) - 2.2);
+
+  // the tail's chain, in the cat's own frame (see leaveTail)
+  const om = 13, z = 0.34, root = -0.05 * W.hipW, lift = 0.075 * W.hip;
+  for (let k = 0; k < TAIL_LINKS; k++) {
+    const py = k ? W.ty[k - 1] : root, pv = k ? W.tv[k - 1] : lift;
+    W.tyv[k] += (om * om * (py - W.ty[k]) - 2 * z * om * W.tyv[k]) * dt;
+    W.tvv[k] += (om * om * (pv - W.tv[k]) - 2 * z * om * W.tvv[k]) * dt;
+    W.ty[k] += W.tyv[k] * dt; W.tv[k] += W.tvv[k] * dt;
+  }
+}
+
+// When the body has turned by dh every link is left behind by exactly that
+// much, and then follows. Last thing in a step: whatever turned the cat has.
+function leaveTail(cat) {
+  const W = cat.life, dh = wrap(cat.h - W.h0);
+  W.h0 = cat.h;
+  for (let k = 0; k < TAIL_LINKS; k++) W.ty[k] -= dh;
 }
 
 // --------------------------------------------------------------- walking ----
@@ -583,7 +675,7 @@ function stepWalk(cat, dt) {
   const vArr = ARRIVE_C * Math.pow(Math.max(0, rem), 0.75);
   const c = Math.max(0, w.cv);
   w.v = c <= 0 || vArr <= 0 ? 0 : Math.pow(Math.pow(c, -4) + Math.pow(vArr, -4), -0.25);
-  cat.gait += w.v * dt / STRIDE;
+  cat.gait += w.v * dt / strideOf(cat);
   const surge = 1 + 0.16 * Math.sin(cat.gait * Math.PI * 4);
   const ds = Math.max(0, Math.min(rem, w.v * surge * dt));
   w.s += ds;
@@ -773,7 +865,7 @@ export function planAction(cat, name, extra = {}) {
     case 'earFlick': push('earFlick', 0.32, { ear: rnd(cat) < 0.5 ? 'earL' : 'earR' }); break;
     case 'reposition':
       if (cat.posture !== 'stand') push('pose', between(cat, TIMING.standUp), { posture: 'stand' });
-      push('reposition', 0, { target: extra.target });
+      push('reposition', 0, { target: extra.target, via: extra.via });
       push('pose', between(cat, TIMING.pose), { posture: extra.posture || (rnd(cat) < 0.65 ? 'sit' : 'loaf') });
       break;
     case 'settleDown': {
@@ -805,6 +897,9 @@ const DOWN_LAND_PITCH = -0.48;
 const DOWN_LAND_FORE = [7.5, -18.5];
 
 function lookAtPoint(cat, p, omega = 9) { cat.head.look = p; cat.head.omega = omega; }
+// past where the edge lands: a cat arriving looks where it is going, not at the
+// spot between its own feet
+const lookAhead = (cat, edge, y, omega) => lookAtPoint(cat, [edge.land[0] + 55 * Math.cos(edge.heading), y, edge.land[1] + 55 * Math.sin(edge.heading)], omega);
 
 function enter(cat, ph) {
   const plan = cat.prog.plan, D = cat.prog.data;
@@ -818,7 +913,7 @@ function enter(cat, ph) {
       cat.stepping = true;
       toPosture(cat, ph.posture, ph.d);
       if (ph.posture !== 'curl') cat.asleep = false;
-      if (ph.posture === 'curl') { tween(cat, 'tailSway', 1.25, ph.d); tween(cat, 'tailCurl', 2.2, ph.d); }
+      if (ph.posture === 'curl') { for (const k of Object.keys(CURL_TAIL)) tween(cat, k, CURL_TAIL[k], ph.d); }
       else { tween(cat, 'tailSway', 0, ph.d); tween(cat, 'tailCurl', 0.9, ph.d); }
       break;
     case 'notice':
@@ -922,6 +1017,8 @@ function enter(cat, ph) {
         if (f.mode !== 'swing') plantAt(cat, i, [p[0], dst.y, p[2]]);
       }
       event(cat, 'foreContact');
+      // the landing spot is under its own chin now: it looks up and ahead
+      lookAhead(cat, edge, dst.y + 13, 9);
       planLanding(cat, edge, ph);
       tween(cat, 'foreAirU', 2, ph.d); tween(cat, 'foreAirV', -21, ph.d);
       break;
@@ -1014,7 +1111,7 @@ function enter(cat, ph) {
       cat.span = { a: edge.from, b: edge.to, dir: 1, on: [false, false], claimed: [false, false] };
       startWalk(cat, [[cat.pos[0], cat.pos[2]], destRoot], edge.heading, 24);
       cat.stepping = true;
-      lookAtPoint(cat, [edge.land[0], dst.y + 8, edge.land[1]], 8);
+      lookAhead(cat, edge, dst.y + 10, 8);
       break;
     }
     case 'stretch': {
@@ -1059,6 +1156,7 @@ function enter(cat, ph) {
       cat.stepping = true;
       const t = ph.target;
       const pts = nodePath(cat.node, [cat.pos[0], cat.pos[2]], [t.x, t.z]);
+      if (ph.via) pts.splice(1, 0, ...ph.via);
       startWalk(cat, pts, t.heading, 30);
       cat.head.look = null; cat.head.ty = 0; cat.head.tp = 0; cat.head.omega = 6;
       break;
@@ -1273,12 +1371,16 @@ function solveDownJump(cat, edge, ph) {
   // the pour ends with the shoulders just over the edge, not past it: further, and
   // the hind legs, still planted, are hauled out to their full length
   const sR = edgeS - 4, yR = srcY + 10.5;
-  const vyR = -32;
   const Ll = TORSO * 1.04;
   const offFu = Ll / 2 * Math.cos(DOWN_LAND_PITCH) + DOWN_LAND_FORE[0];
   const offFv = Ll / 2 * Math.sin(DOWN_LAND_PITCH) + DOWN_LAND_FORE[1];
   const yF = dstY - offFv, sF = landS - offFu;
   const drop = Math.max(1, yR - yF);
+  // a step off an edge, falling as it goes. Where the gap is long for the drop
+  // it is pushed off instead, up by just as much as keeps the crossing no
+  // faster than HOP_SPEED
+  const Tx = Math.max(3, sF - sR) / HOP_SPEED;
+  const vyR = Math.max(-32, G_FALL * Tx / 2 - drop / Tx);
   const T = (vyR + Math.sqrt(vyR * vyR + 2 * G_FALL * drop)) / G_FALL;
   const Dh = Math.max(3, sF - sR);
   const vs0 = Dh * DRAG / (1 - Math.exp(-DRAG * T));
@@ -1427,6 +1529,8 @@ export function stepCat(cat, dt) {
     }
   }
 
+  if (dt > 0) stepLife(cat, dt);
+
   // springs: the head, the heading at rest, the tail
   headTargets(cat);
   const H = cat.head;
@@ -1492,6 +1596,7 @@ export function stepCat(cat, dt) {
       cat.feet[k].sw.born = cat.t;
     }
   }
+  leaveTail(cat);
 }
 
 // -------------------------------------------------------------- legs ----

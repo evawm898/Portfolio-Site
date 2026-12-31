@@ -3932,6 +3932,7 @@ async function partOne(mutant) {
                          // harness, the one DOM module in the scene, and
                          // tools/verify-scene-studio.mjs fences it separately.
                          'studio-room.js', 'studio-cat.js', 'studio-rig.js', 'studio-cats.js',
+                         'studio-paint.js', 'studio-backdrop.js', 'studio-rain.js',
                          'studio-draw.js', 'scene-studio.js'];
   const stripComments = (src) => src
     .replace(/\/\*[\s\S]*?\*\//g, ' ')
