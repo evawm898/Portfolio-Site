@@ -1,6 +1,7 @@
 /* Keeping a project: the browser is asked to keep the data, the last project file is shown, a file is asked for when much has
    changed, and the same project in a second tab is read-only until the first has gone. ES1 … (Chromium; Safari cannot be run here.) */
 import fs from 'node:fs';
+import { enter, toTab } from './nav.mjs';
 export default async function ({ open, ok, SIZES, tmp, browser }) {
   const [w, h] = SIZES.folded, make = async (init) => { const c = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, acceptDownloads: true }); if (init) await c.addInitScript(init); return c; };
   const COUNT = () => { const s = navigator.storage, real = s.persist.bind(s); window.__asked = 0; s.persist = () => { window.__asked++; return real(); }; };
@@ -11,7 +12,7 @@ export default async function ({ open, ok, SIZES, tmp, browser }) {
   const widths = (from, n) => Array.from({ length: n }, (_, i) => `allowance piece=front edge=side width=${(1 + (from + i) / 10).toFixed(1)}`).join('\n');
   const save = async (p, q, name) => { await p.evaluate(() => { navigator.canShare = undefined; }); const [d] = await Promise.all([p.waitForEvent('download'), p.click(q)]); await d.saveAs(`${tmp}/${name}`); return fs.readFileSync(`${tmp}/${name}`, 'utf8'); };
   /* steps through the project tab, which is opened only if it is not (a second tap on a tab shuts the panel) */
-  const tab = async (p, id) => { if ((await p.getAttribute(`#tab-${id}`, 'aria-selected')) !== 'true') await p.click(`#tab-${id}`); };
+  const tab = (p, id) => toTab(p, id);
   const steps = async (t, text) => { await tab(t.p, 'project'); await t.p.fill('#moreSteps', text); await t.p.click('#doSteps'); await t.frames(); };
   const top = (p) => p.evaluate(() => { document.getElementById('body').scrollTop = 0; });
 
@@ -34,7 +35,7 @@ export default async function ({ open, ok, SIZES, tmp, browser }) {
     await top(p); await t.shot('storage-saved');
     await steps(t, widths(15, 3)); ok(/Last saved to a file: just now, 3 steps since\./.test(await text(p, '#kept')) && !(await has(p, '#exportAsk')), 'ES13 three steps later: "3 steps since", and no notice', await text(p, '#kept'));
     // the file grows old: the record's time is moved back four days, as if the page had been left alone
-    await idle(p); await p.evaluate(() => { const k = JSON.parse(localStorage.getItem('draper.prefs')), id = window.__draper.project.id; k.out[id].at -= 4 * 86400000 + 5000; localStorage.setItem('draper.prefs', JSON.stringify(k)); }); await p.reload(); await p.waitForSelector('html[data-ready]'); await tab(p, 'project');
+    await idle(p); await p.evaluate(() => { const k = JSON.parse(localStorage.getItem('draper.prefs')), id = window.__draper.project.id; k.out[id].at -= 4 * 86400000 + 5000; localStorage.setItem('draper.prefs', JSON.stringify(k)); }); await p.reload(); await p.waitForSelector('html[data-ready]'); await enter(p); await tab(p, 'project');
     ok(/^The last project file is 4 days old and the project has changed\./.test(await text(p, '#exportAsk')) && /Last saved to a file: 4 days ago, 3 steps since\./.test(await text(p, '#kept')) && /4 days old/.test(await text(p, '#status')), 'ES14 a changed project whose file is four days old asks for a new one when it is opened', `${await text(p, '#exportAsk')} | ${await text(p, '#kept')}`);
     ok((await p.evaluate(() => window.__asked)) === 1, 'ES15 opening a project with work in it asks the browser to keep the data');
     await top(p); await t.shot('storage-old'); await p.evaluate(() => document.getElementById('projects').scrollIntoView()); await t.shot('storage-list');

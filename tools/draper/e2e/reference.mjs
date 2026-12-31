@@ -2,11 +2,12 @@
    drafted and opened. EW1 …  The pictures are drawn here; nothing real. */
 import fs from 'node:fs';
 import path from 'node:path';
+import { toTab } from './nav.mjs';
 export default async function ({ open, ok, SIZES, tmp }) {
   for (const [name, [w, h]] of Object.entries({ folded: SIZES.folded, unfolded: SIZES.unfolded })) {
     const t = await open(w, h), { p } = t, text = (id) => p.textContent(`#${id}`), count = (s) => p.locator(s).count(), opts = (id) => p.evaluate((id) => [...document.getElementById(id).options].map((o) => o.value).filter(Boolean).join(), id);
     const state = () => p.evaluate(() => { const d = window.__draper, wk = d.walk(), pr = d.project; return { name: pr.name, pieces: Object.keys(d.pattern.pieces), seams: wk.length, bad: wk.filter((x) => !x.ok).map((x) => x.id), steps: pr.steps.length, choices: (pr.choices || []).map((c) => c.id), low: (pr.choices || []).filter((c) => c.low).map((c) => c.id), notes: pr.notes, cards: pr.cards.map((c) => `${c.role}:${c.card.name}`), refs: pr.references.length, closure: (d.pattern.seams.find((s) => s.id === 'centre_back') || {}).closure || '', block: pr.block.pattern.notes }; });
-    await p.click('#tab-new'); await t.frames();
+    await toTab(p, 'new'); await t.frames();
     ok((await count('#newStrip')) === 0 && /No front, back, side, a close-up view yet/.test(await text('newViews')) && /Choose the main cloth first/.test(await text('newNeedCard')) && (await p.inputValue('#newBody')) === '', `EW1.${name} it starts empty: no picture, no cloth, no body, and the four views are asked for`, await text('newViews'));
     /* two drawn pictures */
     const files = []; for (const [k, colour] of [['front', '#7a8fa3'], ['detail', '#a38f7a']]) { const png = await p.evaluate(({ k, colour }) => { const c = document.createElement('canvas'); c.width = 300; c.height = 400; const g = c.getContext('2d'); g.fillStyle = colour; g.fillRect(0, 0, 300, 400); g.fillStyle = '#111'; g.font = '28px sans-serif'; g.fillText(`drawn: ${k}`, 40, 200); return c.toDataURL('image/png').split(',')[1]; }, { k, colour }); const f = path.join(tmp, `ref-${k}-${name}.png`); fs.writeFileSync(f, Buffer.from(png, 'base64')); files.push(f); }
@@ -36,11 +37,11 @@ export default async function ({ open, ok, SIZES, tmp }) {
     ok(s.choices.includes('taste-flutter_flare') && s.low.join() === 'read-closure,read-layers' && /Assumptions:\n- How does it open/.test(s.notes) && /PLACEHOLDER/.test(s.notes) && /PLACEHOLDER/.test(s.block), `EW9.${name} the taste call and the reads are in the project's choices, the low ones marked; the notes list the assumptions and the placeholder body`, s.low.join());
     ok(/3 pieces from the block/.test(await text('newDone')) && /4 seams checked, all match/.test(await text('newDone')) && /nothing that stops printing/.test(await text('newDone')) && /PLACEHOLDER/.test(await text('newDoneAssumed')), `EW10.${name} the tab says what was drafted and what was assumed`, await text('newDone'));
     await p.click('#fit'); await t.frames(); await t.shot(`reference-demo-b-${name}`);
-    await p.click('#tab-review'); await t.frames(); ok((await count('#reviewErrors')) === 0, `EW11.${name} the review tab has no errors for it`); 
-    await p.click('#tab-project'); await t.frames(); ok(/pivot piece=sleeve/.test(await p.textContent('#body')) || (await count('#copySteps')) === 1, `EW12.${name} its steps are under project`);
+    await toTab(p, 'review'); await t.frames(); ok((await count('#reviewErrors')) === 0, `EW11.${name} the review tab has no errors for it`); 
+    await toTab(p, 'project'); await t.frames(); ok(/pivot piece=sleeve/.test(await p.textContent('#body')) || (await count('#copySteps')) === 1, `EW12.${name} its steps are under project`);
 
     /* Demo A from the button: a woven, with an overlay */
-    await p.click('#tab-new'); await t.frames(); await p.click('#newDemoA'); await t.frames();
+    await toTab(p, 'new'); await t.frames(); await p.click('#newDemoA'); await t.frames();
     ok((await opts('newQ-closure')) === 'hooks,snaps,lacing,zipper' && (await p.inputValue('#newQ-closure')) === 'hooks' && /cannot be pulled on/.test(await text('newClosureWhy')) && (await p.inputValue('#newCard-overlay')) === 'Chiffon' && (await count('[data-taste]')) === 4 && (await count('[data-taste] .dp-btn--go')) === 4, `EW13.${name} Demo A: a woven is not offered a pull-on; hooks are proposed; overlay and third cloth are asked for; four taste calls`, await opts('newQ-closure'));
     await p.selectOption('#newQ-closure', 'zipper'); await t.frames(); await p.click('#newDraft'); await t.frames();
     ok(/zipper needs its reason/.test(await text('newError')) && (await count('#newWhy')) === 1, `EW14.${name} a zipper is refused until its reason is typed`, await text('newError'));
@@ -48,10 +49,10 @@ export default async function ({ open, ok, SIZES, tmp }) {
     await p.click('#newDraft'); await p.waitForFunction(() => /Demo A/.test(window.__draper.project.name), null, { timeout: 15000 }).catch(() => {}); await p.evaluate(() => window.__draper.idle()); await t.frames();
     s = await state();
     ok(['sleeve', 'cuff', 'peplum_front', 'peplum_back', 'front_facing', 'back_facing', 'front_overlay', 'back_overlay', 'peplum_front_overlay', 'peplum_back_overlay'].every((id) => s.pieces.includes(id)) && s.seams === 12 && !s.bad.length && s.closure === 'hooks' && s.cards.join() === 'main:Silk satin,overlay:Chiffon,other:Chiffon', `EW15.${name} Demo A is drafted: sleeve, cuff, peplum, facings, overlay copies, hooks at the centre back, 12 seams all walking`, JSON.stringify({ ...s, notes: '' }));
-    await p.click('#tab-review'); await t.frames(); const assumed = (await count('#reviewAssumed')) ? await text('reviewAssumed') : '';
+    await toTab(p, 'review'); await t.frames(); const assumed = (await count('#reviewAssumed')) ? await text('reviewAssumed') : '';
     ok((await count('#reviewErrors')) === 0 && /Basted to the base/.test(assumed) && /Gathered rectangle/.test(assumed), `EW16.${name} the review has no errors, and shows the wizard's answers as assumed instead of asking again`, assumed.slice(0, 200));
     await p.click('#fit'); await t.frames(); ok((await t.flat()) <= 0, `EW17.${name} the page does not scroll sideways`); await t.shot(`reference-demo-a-${name}`);
-    await p.click('#tab-new'); await t.frames(); const wide = await p.evaluate(() => [...document.querySelectorAll('#body *')].filter((e) => !e.closest('#newStrip') && e.getBoundingClientRect().right > innerWidth + 0.5).length); ok(wide === 0, `EW18.${name} nothing in the panel runs past the edge of the screen`, wide);
+    await toTab(p, 'new'); await t.frames(); const wide = await p.evaluate(() => [...document.querySelectorAll('#body *')].filter((e) => !e.closest('#newStrip') && e.getBoundingClientRect().right > innerWidth + 0.5).length); ok(wide === 0, `EW18.${name} nothing in the panel runs past the edge of the screen`, wide);
     await p.evaluate(() => { document.getElementById('body').scrollTop = 0; }); await t.frames(); await t.shot(`reference-top-${name}`);
     await p.evaluate(() => { document.getElementById('body').scrollTop = 1e6; }); await t.frames(); await t.shot(`reference-done-${name}`);
     ok((await p.evaluate(() => Object.keys(localStorage).filter((k) => /new|reference|pics/.test(k)).length)) === 0, `EW19.${name} the wizard keeps nothing of its own in the browser: no picture, no answer`);

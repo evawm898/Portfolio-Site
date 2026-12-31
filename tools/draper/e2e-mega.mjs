@@ -12,6 +12,7 @@ import path from 'node:path';
 import http from 'node:http';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
+import { enter, toTab } from './e2e/nav.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url)), REPO = path.resolve(HERE, '../..'), args = process.argv.slice(2);
 const flag = (n) => (args.find((a) => a.startsWith(`--${n}=`)) || '').slice(n.length + 3) || null, ONLY = flag('only'), SHOTS = flag('shots');
@@ -28,14 +29,14 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'draper-e2e-'));
 async function open(w, h, { route = null, ...o } = {}) {                 // route: another page of the site, e.g. 'draper-next'
   const c = o.context || await br.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, acceptDownloads: true, ...o }), p = await c.newPage();
   p.on('pageerror', (e) => errors.push(e.message)); p.on('request', (q) => { if (!q.url().startsWith(url.slice(0, -7)) && !/^(blob|data):/.test(q.url())) off.push(q.url()); });
-  await p.goto(route ? `${url.slice(0, -6)}${route}` : url); await p.waitForSelector('html[data-ready]', { timeout: 15000 }); const cdp = await c.newCDPSession(p);
+  await p.goto(route ? `${url.slice(0, -6)}${route}` : url); await p.waitForSelector('html[data-ready]', { timeout: 15000 }); await enter(p); const cdp = await c.newCDPSession(p);
   const pen = (type, x, y) => cdp.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, pointerType: 'pen' });
   const frames = () => p.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   const tap = async (q) => { await pen('mousePressed', ...q); await pen('mouseReleased', ...q); await frames(); };
   const drag = async (a, b, n = 6) => { await pen('mousePressed', ...a); for (let i = 1; i <= n; i++) await pen('mouseMoved', a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n); await pen('mouseReleased', ...b); await frames(); };
   const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) });
   const shot = async (name) => { if (SHOTS) await p.screenshot({ path: path.join(SHOTS, `${name}.png`) }); };
-  const steps = async (text) => { await p.click('#tab-project'); await p.fill('#moreSteps', text); await p.click('#doSteps'); await frames(); };
+  const steps = async (text) => { await toTab(p, 'project'); await p.fill('#moreSteps', text); await p.click('#doSteps'); await frames(); };
   const flat = () => p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   return { c, p, cdp, pen, tap, drag, touch, frames, shot, steps, flat };
 }

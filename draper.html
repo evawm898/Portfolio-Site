@@ -30,25 +30,38 @@
 <script src="/pwa.js" defer></script>
 </head>
 <body>
+<div class="dn-home" id="home" hidden>
+  <header class="dn-home-head">
+    <h1 class="dn-h1">Draper</h1>
+    <p class="dn-tip" id="homeNote">Everything stays in this browser. Nothing is sent anywhere.</p>
+  </header>
+  <div class="dn-home-body" id="homeBody"></div>
+</div>
 <div class="dp-app" id="app">
   <header class="dp-bar">
+    <button type="button" class="dp-btn" id="toHome" aria-label="Back to the list of projects">‹ projects</button>
     <h1 class="dp-title" id="title">Draper</h1>
     <div class="dp-tools" role="toolbar" aria-label="Drawing">
-      <button type="button" class="dp-btn dp-count" id="errCount" data-n="0">0 errors</button>
       <button type="button" class="dp-btn" id="undo" aria-label="Undo">undo</button>
       <button type="button" class="dp-btn" id="redo" aria-label="Redo">redo</button>
-      <button type="button" class="dp-btn" id="fit">fit</button>
+      <button type="button" class="dp-btn dn-help" id="help" aria-pressed="false" aria-label="Label what is on screen, and show the gestures">?</button>
     </div>
   </header>
+  <nav class="dn-rail" id="rail" aria-label="The steps of making a pattern, in order"></nav>
+  <button type="button" class="dn-strip" id="strip" aria-live="polite"></button>
   <main class="dp-stage" id="stage">
     <canvas id="cv" aria-label="The pattern pieces. Pencil: drag a point, hold a corner to pull a curve handle out, tap an edge twice to add a corner, tap a corner three times to delete it. Fingers: pan and zoom."></canvas>
+    <div class="dn-labels" id="labels" aria-hidden="true"></div>
+    <button type="button" class="dp-btn dn-fit" id="fit" aria-label="Show every piece">fit</button>
     <div class="dp-undo" id="undoBar" role="alert" hidden></div>
-    <p class="dp-status" id="status" role="status"></p>
+    <div id="hintBox"></div>
   </main>
-  <section class="dp-panel" id="panel">
+  <section class="dp-panel" id="panel" aria-label="What is selected, and what can be done with it">
     <div class="dp-tabs" id="tabs" role="tablist"></div>
+    <p class="dp-status" id="status" role="status"></p>
     <div class="dp-body" id="body" role="tabpanel" tabindex="-1"></div>
   </section>
+  <div class="dn-sheet" id="sheet" role="dialog" aria-label="Gestures" hidden></div>
 </div>
 <noscript><p>Draper needs JavaScript.</p></noscript>
 <script type="module" src="draper.js"></script>

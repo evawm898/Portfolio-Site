@@ -4,18 +4,19 @@
    replaced the page recommends the wearable toile, and makes its PDF. EW1 … Everything here is invented (tools/draper/demos). */
 import fs from 'node:fs';
 import path from 'node:path';
+import { toTab, demoBlock } from './nav.mjs';
 export default async function ({ open, ok, SIZES, REPO, tmp }) {
   const stepsA = fs.readFileSync(path.join(REPO, 'tools/draper/demos/demo-a-steps.txt'), 'utf8'), cards = JSON.parse(fs.readFileSync(path.join(REPO, 'tools/draper/demos/demo-cards.json'), 'utf8')).cards, crepe = cards.find((c) => c.name === 'Ivory crepe');
   for (const [name, [w, h]] of Object.entries({ folded: SIZES.folded, unfolded: SIZES.unfolded })) {
     const t = await open(w, h), { p } = t, text = (id) => p.textContent(id), see = async (id, shot) => { await p.evaluate((q) => document.querySelector(q).scrollIntoView({ block: 'start' }), id); await t.frames(); await t.shot(shot); };
     const pdf = async (id) => { const [d] = await Promise.all([p.waitForEvent('download', { timeout: 20000 }), p.click(id)]); const f = await d.path(), b = fs.readFileSync(f); return { name: d.suggestedFilename(), head: b.subarray(0, 5).toString(), pages: (b.toString('latin1').match(/\/Type \/Page\b/g) || []).length, size: b.length }; };
-    const toile = async () => { await p.click('#tab-toile'); await p.waitForSelector('#toileReplace'); await t.frames(); };
+    const toile = async () => { await toTab(p, 'toile'); await p.waitForSelector('#toileReplace'); await t.frames(); };
 
     /* ---- Demo B */
     /* Demo B as it was before its side seam got its match points: the page's own Demo B opens with no error, and this run needs one to hold the PDF */
     { const d = JSON.parse(fs.readFileSync(path.join(REPO, 'tools/draper/demos/demo-b-boat-neck-top.json'), 'utf8')), pat = d.block.pattern; for (const s of pat.seams) delete s.notches; for (const pc of Object.values(pat.pieces)) for (const e of pc.edges) delete e.notches;
       const file = path.join(tmp, `demo-b-unmatched-${name}.draper-project.json`); fs.writeFileSync(file, JSON.stringify(d));
-      await p.click('#tab-file'); await p.setInputFiles('#open', file); await p.waitForFunction(() => /^Demo B/.test(window.__draper.project.name)); await toile(); }
+      await toTab(p, 'file'); await p.setInputFiles('#open', file); await p.waitForFunction(() => /^Demo B/.test(window.__draper.project.name)); await toile(); }
     const comp = await text('#toileComp');
     ok(/Real cloth: Black viscose jersey\. Stand-in: Test jersey, polyester cotton\./.test(await text('#toileCards')) && /body is 88 cm and the pattern 79\.18 cm/.test(comp) && /18\.6 % of the 60 %/.test(comp) && /80\.53 cm there: 1\.35 cm more/.test(comp) && /as long as the pattern/.test(comp), `EW1.${name} the substitute toile states its rule and numbers: 88, 79.18, 80.53 cm`, comp);
     const lists = await p.evaluate(() => ({ yes: document.querySelectorAll('#toileYes li').length, no: [...document.querySelectorAll('#toileNo li')].map((n) => n.textContent) }));
@@ -59,15 +60,15 @@ export default async function ({ open, ok, SIZES, REPO, tmp }) {
     await p.selectOption('#wearAlso', '');
 
     /* a woven as the stand-in is refused with its numbers */
-    await p.evaluate((c) => { window.__draper.project.cards.find((k) => k.role === 'toile').card = c; }, crepe); await p.click('#tab-file'); await toile();
+    await p.evaluate((c) => { window.__draper.project.cards.find((k) => k.role === 'toile').card = c; }, crepe); await toTab(p, 'file'); await toile();
     const no = await p.evaluate(() => { const e = document.getElementById('toileRefused'); return { text: e && e.textContent, border: e && getComputedStyle(e).borderLeftColor, pdf: !!document.getElementById('toilePdf'), comp: !!document.getElementById('toileComp') }; });
     ok(!!no.text && /Ivory crepe cannot stand in for Black viscose jersey/.test(no.text) && /4 % across and Black viscose jersey 60 %/.test(no.text) && /between 45 % and 75 % across and weighs between 127 and 285/.test(no.text) && !no.pdf && !no.comp && /169,\s*140,\s*200/.test(no.border || ''), `EW16.${name} a woven as the stand-in: refused with 4 % against 60 %, what would do, and no toile is offered`, JSON.stringify(no));
     await see('#toileRefused', `toile-refused-${name}`);
 
     /* ---- Demo A: the decision at cut time, and the wearable toile */
-    await p.click('#tab-file'); await p.click('#demoA'); await p.waitForFunction(() => /^Demo A/.test(window.__draper.project.name));
+    await toTab(p, 'file'); await demoBlock(p, 0); await p.waitForFunction(() => /^Demo A/.test(window.__draper.project.name));
     await t.steps(stepsA); await p.waitForFunction(() => Object.keys(window.__draper.pattern.pieces).length >= 12, null, { timeout: 8000 });
-    await p.click('#tab-layout'); await p.waitForSelector('#stock-main-width_cm');
+    await toTab(p, 'layout'); await p.waitForSelector('#stock-main-width_cm');
     for (const [k, v] of [['width_cm', 140], ['length_cm', 230]]) { await p.fill(`#stock-main-${k}`, String(v)); await p.dispatchEvent(`#stock-main-${k}`, 'change'); await t.frames(); }
     await toile();
     ok((await p.inputValue('#toileReplace')) === '' && /No stand-in yet/.test(await text('#toileCards')) && /stretches under 10 % across and weighs between 100 and 225/.test(await text('#toileWant')), `EW17.${name} Demo A: another project starts unanswered; with no toile cloth the page says what a stand-in for the crepe has to be`);

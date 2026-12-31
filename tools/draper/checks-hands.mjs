@@ -11,6 +11,7 @@ export async function hands({ open, ok, near, shots }) {
     const tap = async (q) => { await pen('mousePressed', ...q); await pen('mouseReleased', ...q); }, thrice = async (q) => { for (let i = 0; i < 3; i++) await tap([q[0] + i * 2, q[1] - i]); await frames(p); };
     const drag = async (a, b, { hold = 0, up = true } = {}) => { await pen('mousePressed', ...a); if (hold) await p.waitForTimeout(hold); for (let i = 1; i <= 6; i++) await pen('mouseMoved', a[0] + ((b[0] - a[0]) * i) / 6, a[1] + ((b[1] - a[1]) * i) / 6); if (up) await pen('mouseReleased', ...b); await frames(p); };
     const touch = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y], id) => ({ x, y, id })) }), rested = () => p.waitForTimeout(650);
+    if (name === 'folded') { await p.evaluate(() => { const v = window.__draper.view; v.fit(true, 'front'); v.touched = true; }); await frames(p); }   // folded, the drawing is a third of the screen: the piece worked on is brought up close, as a hand would pinch it
     const undo = async () => { await p.click('#undo'); await frames(p); }, start = await json(p);
 
     // three taps

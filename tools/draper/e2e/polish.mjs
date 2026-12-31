@@ -2,6 +2,7 @@
    Read from what the view wrote last (`__draper.view.labels`, px) and from the pattern's own places. EP1 …  Demo A is invented. */
 import fs from 'node:fs';
 import path from 'node:path';
+import { toTab, demoBlock } from './nav.mjs';
 export default async function ({ open, ok, SIZES, REPO }) {
   const all = fs.readFileSync(path.join(REPO, 'tools/draper/demos/demo-a-steps.txt'), 'utf8');
   /* this file's own test of two boxes */
@@ -32,7 +33,7 @@ export default async function ({ open, ok, SIZES, REPO }) {
       ok(onOwn.length === 0, `${tag} ${what}: no name is written across its own piece's grainline, dart or lengthen/shorten line`, onOwn.map((l) => `${l.key} (${l.how})`).join('; '));
       return { names, gone };
     };
-    await p.click('#tab-file'); await p.click('#demoA'); await p.waitForFunction(() => /^Demo A/.test(window.__draper.project.name));
+    await toTab(p, 'file'); await demoBlock(p, 0); await p.waitForFunction(() => /^Demo A/.test(window.__draper.project.name));
     await t.steps(all); await p.waitForFunction(() => Object.keys(window.__draper.pattern.pieces).length >= 12, null, { timeout: 8000 });
     await p.evaluate(() => window.__draper.view.fit());
     const fitted = sound(await read(), `EP1.${size}`, 'Demo A, all twelve pieces in view'); await t.shot(`polish-demoA-${size}`);
@@ -46,7 +47,7 @@ export default async function ({ open, ok, SIZES, REPO }) {
     /* a cut: the two parts are laid apart, and on nothing else */
     const boxes = () => p.evaluate(() => { const v = window.__draper.view, out = {}; for (const [id, pc] of Object.entries(v.pat.pieces)) { const pl = v.place(id), q = v.cutOf(id, pc), xs = q.map((k) => k[0] + pl[0]), ys = q.map((k) => k[1] + pl[1]); out[id] = { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }; } return out; });
     const before = await boxes();
-    await p.click('#tab-print');                                    // a second tap on the open tab would shut the panel
+    await toTab(p, 'print');                                    // a second tap on the open tab would shut the panel
     await t.steps('split piece=front from=armhole@9 to=dart:waist_dart seam=princess'); await p.waitForFunction(() => Object.keys(window.__draper.pattern.pieces).length === 13, null, { timeout: 8000 });
     const after = await boxes(), fresh = Object.keys(after).filter((k) => !(k in before) || k === 'front'), gap = (a, b) => Math.max(a.x0 - b.x1, b.x0 - a.x1, a.y0 - b.y1, b.y0 - a.y1);
     const near = Object.keys(after).flatMap((a) => fresh.filter((b) => b !== a).map((b) => [a, b, gap(after[a], after[b])])).filter((x) => x[2] < 2 - 0.01);
