@@ -49,7 +49,8 @@ import { offsetCurve, outerEdge, innerEdge, sweepSpine } from './frame-geometry.
 import { bandSolid, Mesh, EMBED_MM, FRAME_TRI_BUDGET, solidTriBound, plateOutline, reliefSpines } from './frame-relief.js';
 import { MIN_FEATURE_MM } from './frame-registry.js';
 import { placeElement, relift, drapeElement, mirrorElement, symmetrizeElement, wireElementContact, elementClear, footprintTouches } from './frame-elements.js';
-import { vineFor, silDistance, drapedCrest, edgeFrame, crestLift, standMotifs } from './frame-vine.js';
+import { vineFor, silDistance, drapedCrest, edgeFrame, crestLift, standMotifs, HIER, withStrength } from './frame-vine.js';
+import { meyerKind, meyerWeight } from './frame-tracery.js';   // Meyer's composition rules (hidden param tracery 'compass')
 import { flowFor } from './frame-flow.js';   // the flow study's prototype (hidden param ornFlow)
 import { composeFor, frameOf } from './frame-compose.js';
 import { massFor, MASS } from './frame-mass.js';
@@ -1099,6 +1100,13 @@ export function leafLift(c, shape, projection) {
 export function withOrnament(model, opts = {}) {
   const p = model.params;
   if (p.filigree !== 'scrolls') return model;
+  // Meyer's two kinds of frame (charter §20): on the rectangle and the oval the
+  // hidden compass option sets the weight field the rinceau reads, through the
+  // hook it already has; absent, `opts` is what it was
+  if (p.tracery === 'compass' && model.info.kind !== 'arch' && !p.ornFlow && !opts.weightOverride) {
+    const w = meyerWeight(meyerKind(p, model.box), model.info.kind === 'oval', HIER);
+    opts = { ...opts, weightOverride: (x, L, Aa, Ab) => withStrength(w(x, L, Aa, Ab), p.ornHierarchy) };
+  }
   // phase 3f step 2: the RINCEAU (frame-vine.js's vineFor, with
   // frame-rinceau.js's laws) along the band, or the phase-3a GROUPS at the
   // anchors. The chains of phase 3d are RETIRED (Eva, Nov 10)

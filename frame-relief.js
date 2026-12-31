@@ -220,7 +220,9 @@ export function bandSolid(mesh, spine, prof, { scale, plateT, reliefDepth, embed
   // (the join whose stretch the vertex is in; an open spine has one)
   const xy = ds.map((d) => {
     const off = offsetCurve(S, d);
-    return closed ? off.map((q, i) => q || off[nearestJoin(S, i)]) : off.map((q) => q || off[j]);
+    // (a cusped bar of the compass tracery is open with several corners: each
+    // trimmed vertex goes to its own)
+    return closed || S.trimLocal ? off.map((q, i) => q || off[nearestJoin(S, i)]) : off.map((q) => q || off[j]);
   });
   const base = mesh.pos.length / 3;
   const t0 = mesh.idx.length / 3;
@@ -442,12 +444,21 @@ export function buildRelief(model) {
   const bandW = p.moldingWidth * scale, mullW = bandW * p.mullionWidth;
   if (bandW < MIN_FEATURE_MM) underFloor.push(`molding band ${bandW.toFixed(2)} mm wide`);
   const arch = model.info.kind === 'arch';
-  if (arch && p.mullions > 0 && mullW < MIN_FEATURE_MM) underFloor.push(`mullion ${mullW.toFixed(2)} mm wide`);
+  if (arch && !model.tracery && p.mullions > 0 && mullW < MIN_FEATURE_MM) underFloor.push(`mullion ${mullW.toFixed(2)} mm wide`);
   if (arch && p.sill === 'stepped' && 0.7 * bandW < MIN_FEATURE_MM) underFloor.push(`sill step ${(0.7 * bandW).toFixed(2)} mm wide`);
   if (reliefDepth < MIN_FEATURE_MM) underFloor.push(`relief ${reliefDepth.toFixed(2)} mm deep`);
   const prof = model.prof;
   const mesh = new Mesh();
   for (const s of reliefSpines(model)) bandSolid(mesh, s, prof, { scale, plateT, reliefDepth });
+  // the COMPASS TRACERY (charter §20): every bar a band like the others, with
+  // its own two-sided section; an opening under the floor is closed by a WEB,
+  // a plate at the back plate's thickness whose walls lie inside the bars
+  // (none where a plate already stands behind the lights)
+  if (model.tracery) {
+    for (const s of model.tracery.spines) bandSolid(mesh, s, s.prof, { scale, plateT, reliefDepth });
+    if (p.lights !== 'backed') model.tracery.webs.forEach((w, i) => { plateSolid(mesh, w, { scale, plateT }); Object.assign(mesh.parts[mesh.parts.length - 1], { id: `web${i}`, kind: 'web' }); });
+    told.push(...model.tracery.told);
+  }
   // the ornament's wires: built in print mm already (scale 1), each its own
   // closed solid standing on the plate thickness, overlapping its molding by
   // the embed it was seated with (frame-filigree.js)

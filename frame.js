@@ -14,6 +14,8 @@ import { measurePrint } from './frame-print.js';
 
 /* ---------------- state ---------------- */
 let params = { ...DEFAULTS };
+// the COMPASS TRACERY is a hidden option (charter §20): no control writes it, ?tracery=compass opens the page with it
+if (new URLSearchParams(location.search).get('tracery') === 'compass') params.tracery = 'compass';
 let profile = PROFILE_PRESETS[DEFAULTS.profilePreset].map((p) => [...p]);  // the editor's points
 let model = null;
 let relief = null;       // buildRelief(model): what Get STL writes and the Relief view draws
@@ -87,7 +89,7 @@ function setAdvanced(on) {
   document.getElementById('advBtn').classList.toggle('is-on', advanced);
   applyVisibility();
 }
-document.getElementById('resetBtn').addEventListener('click', () => loadParams({ ...DEFAULTS }, null));
+document.getElementById('resetBtn').addEventListener('click', () => loadParams({ ...DEFAULTS, ...(params.tracery ? { tracery: params.tracery } : {}) }, null));
 document.getElementById('advBtn').addEventListener('click', () => setAdvanced(!advanced));
 
 function loadParams(p, prof) {
@@ -205,6 +207,10 @@ function writeReadout() {
   if (info.kind === 'arch') {
     const lights = info.lights.length ? `${info.lights.length} lights, sub-arches spring at <b>${info.subSpringY.toFixed(1)} mm</b>` : 'one light, no mullions';
     skelLines = `spring line <b>${info.springY.toFixed(1)} mm</b>, apex <b>${info.apexY.toFixed(1)} mm</b>, arc radius <b>${info.R.toFixed(1)} mm</b>\n${lights}`;
+    const t = model.tracery;
+    if (p.tracery === 'compass') skelLines = `spring line <b>${info.springY.toFixed(1)} mm</b>, apex <b>${info.apexY.toFixed(1)} mm</b>\ntracery by compass: <b>${p.tracFamily}</b> arch, <b>${p.tracLights}</b> light${+p.tracLights > 1 ? 's' : ''}, seed <b>${p.tracSeed}</b>`
+      + (t ? ` — ${t.picks.map((q) => `${q.at}: <b>${q.fill}</b>`).join(', ')}\nthinnest bar <b>${t.leastBar.toFixed(2)} mm</b>, smallest opening left open <b>${t.leastOpening == null ? '—' : t.leastOpening.toFixed(2) + ' mm'}</b>`
+        + t.refused.slice(0, 6).map((q) => `\n<span class="warn">NOT BUILT — ${q.at}: ${q.fill}, ${q.what} would be ${q.mm.toFixed(2)} mm</span>`).join('') + (t.refused.length > 6 ? `\n<span class="warn">and ${t.refused.length - 6} more tries under the floor</span>` : '') : '');
   } else if (info.kind === 'rect') {
     skelLines = `rectangle, centreline <b>${(2 * info.a).toFixed(1)} × ${(2 * info.b).toFixed(1)} mm</b>, corners <b>${p.cornerTreatment}</b>${p.cornerTreatment !== 'mitre' ? ` <b>${info.cornerSize.toFixed(1)} mm</b>` : ''}\nclosed loop, <b>${model.spines[0].pts.length}</b> vertices, seam at the bottom centre`;
   } else {
@@ -230,7 +236,7 @@ function writeReadout() {
   ].join('\n');
   const reliefLine =
     `relief <b>${r.widthMm.toFixed(1)} × ${r.heightMm.toFixed(1)} × ${r.depthMm.toFixed(1)} mm</b> (scale ${r.scale.toFixed(3)}), <b>${r.triangles}</b> triangles · `
-    + `band <b>${r.bandW.toFixed(2)} mm</b>${info.kind === 'arch' && p.mullions > 0 ? `, mullion <b>${r.mullW.toFixed(2)} mm</b>` : ''}, plate <b>${r.plateT.toFixed(2)} mm</b>, relief depth <b>${r.reliefDepth.toFixed(2)} mm</b> · interior <b>${p.lights}</b>${r.panelT != null ? ` (${r.panelT.toFixed(2)} mm plate)` : ''}\n`
+    + `band <b>${r.bandW.toFixed(2)} mm</b>${info.kind === 'arch' && !model.tracery && p.mullions > 0 ? `, mullion <b>${r.mullW.toFixed(2)} mm</b>` : ''}, plate <b>${r.plateT.toFixed(2)} mm</b>, relief depth <b>${r.reliefDepth.toFixed(2)} mm</b> · interior <b>${p.lights}</b>${r.panelT != null ? ` (${r.panelT.toFixed(2)} mm plate)` : ''}\n`
     + `floor: ${r.floorNote}${floorWarn ? '\n' + floorWarn : ''}`;
   const o = model.ornament;
   const ornLine = o && o.layout === 'flow' && o.mode === 'drawn'
@@ -305,6 +311,7 @@ window.__frame = {
   pattern: () => (model.pattern ? { kind: model.pattern.kind, beads: model.pattern.beads.length, leaves: model.pattern.leaves.length, told: model.pattern.told } : null),
   ornament: () => (model.ornament ? { groups: model.ornament.groups.map((g) => ({ group: g.group, anchor: g.anchor, push: g.push, wires: g.curves.length * 2 })), wires: model.ornament.curves.length, told: model.ornament.told } : null),
   model: () => ({ info: { ...model.info, anchors: Object.fromEntries(Object.entries(model.info.anchors).map(([k, a]) => [k, { spine: a.spine, index: a.index, pt: a.pt }])) }, box: model.box, strokes: model.strokes, bands: model.bands.map((b) => ({ id: b.id, hatch: b.hatch.length, cross: b.cross.length, creases: b.creases.length, tone: b.tone, weights: b.hatch.map((h) => h.weight) })) }),
+  tracery: () => (model.tracery ? { picks: model.tracery.picks, refused: model.tracery.refused.length, webs: model.tracery.webs.length, bars: model.tracery.spines.length, leastBar: model.tracery.leastBar, leastOpening: model.tracery.leastOpening } : null),
   setAdvanced: (on) => setAdvanced(on),
   readout: () => document.getElementById('readout').textContent,
   controls: () => Object.fromEntries(PARAM_SPEC.map((s) => [s.id, !ctrlEl[s.id].hidden])),

@@ -25,6 +25,10 @@ const ornOn = (p) => p.filigree === 'scrolls';
 // running chains and phase 3e's vine): the groups' wire, style and scale do
 // not reach it, so they hide there. A stored 'chains' reads as the rinceau
 // (frame-geometry's buildFrame maps it)
+// the COMPASS TRACERY (charter §20) is a HIDDEN option: no control writes
+// `tracery`; ?tracery=compass or __frame.setParams reaches it
+const compass = (p) => p.tracery === 'compass';
+const window_ = (p) => compass(p) && isArch(p);
 const rinceau = (p) => (p.ornLayout ?? 'rinceau') !== 'groups';
 const patternOn = (p) => (p.bandPattern ?? 'none') !== 'none';
 const ON_OFF = [['on', 'On'], ['off', 'Off']];
@@ -45,9 +49,9 @@ export const PARAM_SPEC = [
   R('height', 'skeleton', 'Height', 80, 600, 1, 340, 'mm'),
   // 0 = semicircular (centres at the midpoint), 0.5 = equilateral (each centre
   // at the opposite springing), 1 = lancet (centres a full span past it).
-  R('pointedness', 'skeleton', 'Pointedness', 0, 1, 0.01, 0.5, '', isArch),
-  R('mullions', 'skeleton', 'Mullions', 0, 4, 1, 2, '', isArch),
-  R('mullionWidth', 'skeleton', 'Mullion width (× molding)', 0.3, 1, 0.01, 0.6, '', hasMullions),
+  R('pointedness', 'skeleton', 'Pointedness', 0, 1, 0.01, 0.5, '', (p) => isArch(p) && !compass(p)),
+  R('mullions', 'skeleton', 'Mullions', 0, 4, 1, 2, '', (p) => isArch(p) && !compass(p)),
+  R('mullionWidth', 'skeleton', 'Mullion width (× molding)', 0.3, 1, 0.01, 0.6, '', (p) => hasMullions(p) && !compass(p)),
   { id: 'sill', section: 'skeleton', label: 'Sill', kind: 'choice', default: 'plain', visibleWhen: isArch,
     options: [['none', 'None — open bottom'], ['plain', 'Plain'], ['stepped', 'Stepped']] },
   // the rectangle's corners — where Gothic and baroque frames differ most.
@@ -60,6 +64,21 @@ export const PARAM_SPEC = [
   // the oval's centreline width ÷ height. 1.00 is the circle — the 1:1 case
   // of the one oval, never a separate type.
   R('aspect', 'skeleton', 'Aspect (width ÷ height)', 0.4, 2.5, 0.01, 0.75, '', isOval),
+  // --- 1b. the compass tracery's own rows, hidden AND inert unless the hidden
+  //     param `tracery` is 'compass'. Rules: docs/frame-tracery-grammar.md.
+  { id: 'tracFamily', section: 'skeleton', label: 'Arch', kind: 'choice', default: 'equilateral', visibleWhen: window_,
+    options: [['equilateral', 'Equilateral'], ['lancet', 'Lancet'], ['drop', 'Drop'], ['ogee', 'Ogee'], ['four-centred', 'Four-centred']] },
+  R('tracLights', 'skeleton', 'Lights', 1, 4, 1, 2, '', window_),
+  R('tracDepth', 'skeleton', 'Depth (how often a space is filled again)', 1, 4, 1, 2, '', window_),
+  { id: 'tracFoil', section: 'skeleton', label: 'Foils', kind: 'choice', default: 'auto', visibleWhen: window_,
+    options: [['auto', 'By the seed'], ['none', 'None'], ['3', 'Trefoil'], ['4', 'Quatrefoil'], ['5', 'Cinquefoil'], ['6', 'Sexfoil']] },
+  R('tracCusp', 'skeleton', 'Cusp angle (small = long, sharp)', 40, 130, 1, 70, '°', window_),
+  R('tracBar', 'skeleton', 'Bar width (× molding)', 0.12, 0.5, 0.01, 0.3, '', window_),
+  R('tracSeed', 'skeleton', 'Seed', 0, 999, 1, 1, '', window_),
+  // Meyer's two kinds of frame (grammar §8), under the same option: they set
+  // the ornament's weight on the rectangle and the oval
+  { id: 'meyer', section: 'ornament', label: 'Composition', kind: 'choice', default: 'auto', visibleWhen: (p) => compass(p) && !isArch(p) && ornOn(p) && rinceau(p),
+    options: [['auto', 'By its shape'], ['mon', 'Mon-axial — crest and pendant'], ['bi', 'Bi-axial — equal on every side']] },
 
   // --- 2. molding — the cross-section profile swept along every spine. The
   //     profile's SHAPE is the editor's state (frame.js `profile`), not a
