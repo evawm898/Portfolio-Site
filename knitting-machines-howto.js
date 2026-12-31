@@ -799,15 +799,15 @@ export const FAULTS = {
   // a dropped stitch: wale 3 loses its loops for three courses (the yarn runs straight across: a ladder),
   // then the needle catches the yarn again and starts a new wale
   ladder: { chart: ['KKMKK', 'KKMKK', 'KKMKK', 'KKKKK', 'KKKKK'], opts: { empty: [2] }, tint: p => (p.float ? COL.petrol : null),
-    show: { player: 'cycle', step: 4, f: 0.55 } },
+    show: { player: 'cycle', T: 0.68 } },
   // three tucks in a row on needle 3, then a knit through all four loops
   stack: { chart: ['KKKKK', 'KKTKK', 'KKTKK', 'KKTKK', 'KKKKK'], opts: {}, tint: p => (p.tuck ? COL.petrol : null),
     show: { sel: '[data-km="stack"]' } },
   // short rows: needles 4–6 hold their loops for three courses while 1–3 knit
   lift: { chart: ['KKKKKK', 'KKKMMM', 'KKKMMM', 'KKKMMM', 'KKKKKK'], opts: {}, tint: p => (p.loop && p.loop.n0 >= 3 && p.loop.k - p.loop.c > 1 ? COL.petrol : null),
-    show: { player: 'hold', step: 1, f: 0.6 } },
-  takedown: { show: { player: 'cycle', step: 1, f: 0.75 } },
-  carrier: { show: { player: 'carrier', step: 2, f: 0.5 } },
+    show: { player: 'hold', T: 0.85 } },
+  takedown: { show: { player: 'cycle', T: 0.4, takedownOff: true } },
+  carrier: { show: { player: 'carrier', T: 0.3, mode: 'intarsia' } },
   knot: { show: { player: 'pathFlat', T: 0 } },
 };
 function mountFaults(root, reg) {
@@ -825,7 +825,9 @@ function mountFaults(root, reg) {
     const btn = card.querySelector('[data-fault-show]');
     if (btn) btn.addEventListener('click', () => {
       const S = F.show, p = S.player && registry[S.player], target = root.querySelector(S.sel || `[data-km="${S.player === 'pathFlat' ? 'path-flat' : S.player}"]`);
-      if (p) { p.userPaused = true; p.pause(); p.step ? p.step(S.step, S.f) : p.seek(S.T); }
+      if (S.mode) { const b = root.querySelector(`[data-km="carrier"] [data-km-mode="${S.mode}"]`); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); }
+      if (S.takedownOff) { const b = root.querySelector('[data-km="cycle"] [data-km-takedown]'); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); }
+      if (p) { p.userPaused = true; p.pause(); p.seek(S.T); }
       if (target) target.scrollIntoView({ block: 'center' });
     });
   }
