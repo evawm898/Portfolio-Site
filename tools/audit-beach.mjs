@@ -32,24 +32,27 @@ const ROOT = path.resolve(opt('root', REPO));
 const QUICK = argv.includes('--quick');
 const ASPECTS = S.ASPECTS.filter(a => !opt('aspect') || opt('aspect').split(',').includes(a.id));
 
-process.removeAllListeners('warning');
+if (process.argv[1] && path.resolve(process.argv[1]) === SELF) process.removeAllListeners('warning');
 
 // ------------------------------------------------------------ the trace ----
-/** A copy of the scene with every mark announcing itself. */
-export function tracedCopy(root) {
+/** A copy of the scene with every mark announcing itself. `edit` is a gate's mutation, `{ file, src }`. */
+export function tracedCopy(root, edit = null) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'audit-beach-'));
   fs.writeFileSync(path.join(dir, 'package.json'), '{"type":"module"}');
   fs.mkdirSync(path.join(dir, 'scene'));
   for (const f of ['beach-render.js', 'beach-wave.js', 'beach-swash.js', 'beach-shore.js',
     'beach-sets.js', 'beach-water.js', 'rng.js', 'scene-beach.js']) {
     fs.copyFileSync(path.join(root, 'scene', f), path.join(dir, 'scene', f));
+    if (edit && edit.file === `scene/${f}`) fs.writeFileSync(path.join(dir, 'scene', f), edit.src);
   }
-  let src = fs.readFileSync(path.join(root, 'scene/beach-brush.js'), 'utf8');
+  let src = edit && edit.file === 'scene/beach-brush.js' ? edit.src : fs.readFileSync(path.join(root, 'scene/beach-brush.js'), 'utf8');
   let nf = 0, nb = 0;
   src = src.replace(/^(\s*)fillBand\(ctx, xs, n, (\w+), (\w+),/gm, (m, sp, a, b) => {
     nf++; return `${sp}globalThis.__mark?.('fill', '${a}', '${b}', P, n); fillBand(ctx, xs, n, ${a}, ${b},`; });
   src = src.replace(/^(\s*)brush\(ctx, (\w+), (\w+),/gm, (m, sp, x, a) => {
     nb++; return `${sp}globalThis.__mark?.('stroke', '${a}', '', P, n); brush(ctx, ${x}, ${a},`; });
+  src = src.replace(/^(\s*)ink\(ctx, (\w+), n, (\w+),/gm, (m, sp, x, a) => {
+    nb++; return `${sp}globalThis.__mark?.('stroke', '${a}', '', P, n); ink(ctx, ${x}, n, ${a},`; });
   src = src.replace(/^(\s*)bubble\(ctx,/gm, (m, sp) => `${sp}globalThis.__mark?.('bubble', 'bubble', '', P, n); bubble(ctx,`);
   if (nf < 6 || nb < 8) throw new Error(`the trace found ${nf} fills and ${nb} strokes; the drawing no longer reads the way this tool expects`);
   fs.writeFileSync(path.join(dir, 'scene/beach-brush.js'), src);
@@ -63,6 +66,8 @@ export function recorder() {
   globalThis.__mark = (kind, a, b, P, n) => {
     const m = { kind, a, b, n, paths: [], colours: [] };
     if (kind === 'fill') { m.xs = P.xs.slice(0, n); m.top = P[a].slice(0, n); m.bot = P[b].slice(0, n); }
+    if (a === 'hookBot') a = 'tmpA'; if (a === 'hookTop') a = 'tmpB'; if (a === 'soft') a = 'sheetEdge';
+    m.a = a;
     if (kind === 'stroke' && P[a] && a !== 'my') { m.xs = P.xs.slice(0, n); m.ys = P[a].slice(0, n); }
     if (/^(lip|crest|tmp|fb|face)/.test(a)) m.phase = P.b.slice(0, n);
     rec.marks.push(m);
@@ -107,6 +112,7 @@ export const CLASSES = {
   'band-crossed': 'a filled band whose top is below its bottom',
   'ink-island': 'dark water cut off from the rest of its face by the foam — a lump on bare paper',
   'ruler-face': "the bottom of the dark face is a straight line",
+  'ruler-crest': 'the crest of a wave is a straight line',
   'ruler-sea': 'the edge between the two grey sea bands is a straight line',
   'ruler-sheet': 'the seaward edge of the wet sheet is a straight line',
   'ruler-front': 'the foam edge itself is drawn as a straight line (the beach is drained)',
@@ -118,6 +124,7 @@ export const CLASSES = {
   'spent-lip': 'the lip is still outlined at full weight on a stretch of wave that is spent',
   'spent-bar': 'a bar of ink opens along the crest of a wave that is spent',
   'hairline': 'a paper sliver thinner than a pixel, drawn as a dotted line',
+  'even-weight': 'a long stroke of nearly one weight: its heavy tenth under 2.5 times its light tenth, within half a frame height',
   'sand-on-water': 'a mark in the sand is drawn on top of the water that covers it',
   'bare-scallop': 'a foam lobe standing on paper with no edge drawn round it',
 };
@@ -162,6 +169,21 @@ export function inspect(marks, W, H, k) {
         }
       }
       if (fold * px > 1) add('knot', fold * px, m.a);
+      // WEIGHT, the way an eye reads it: how much a stroke swells within the
+      // stretch it can take in at once, not over the whole width of the frame.
+      if (['crest', 'lipBot', 'fbBot', 'front'].includes(m.a)) {
+        const ws = new Float64Array(m.n), rs = [];
+        for (const p of m.paths) for (let i = 0; i < p.length / 2; i++) {
+          const q = p[p.length - 1 - i], c = Math.round(((p[i][0] + q[0]) / 2 - m.xs[0]) / (m.xs[m.n - 1] - m.xs[0]) * (m.n - 1));
+          if (c >= 0 && c < m.n) ws[c] = Math.max(ws[c], Math.hypot(p[i][0] - q[0], p[i][1] - q[1]));
+        }
+        const win = Math.round(0.5 * H / (m.xs[1] - m.xs[0]));
+        for (let i = 0; i + win < m.n; i += win >> 1) {
+          const v = [...ws.subarray(i, i + win)].filter(w => w * px > 1).sort((x, y) => x - y);
+          if (v.length > 0.9 * win) rs.push(v[Math.floor(v.length * 0.9)] / v[Math.floor(v.length * 0.1)]);
+        }
+        if (rs.length > 1) { rs.sort((x, y) => x - y); const mid = rs[rs.length >> 1]; if (mid < 2.5) add('even-weight', 1 / mid, `${m.a}, ${mid.toFixed(2)} times`); }
+      }
       // how heavy the stroke is, per column, for the lip on spent water
       if (m.a === 'lipBot' && m.phase) {
         let len = 0;
@@ -210,7 +232,13 @@ export function inspect(marks, W, H, k) {
         if (ink && st < 0) st = i;
         if (!ink && st >= 0) {
           const x0 = f.xs[st], x1 = f.xs[Math.min(i, n - 1)];
-          if (x0 > 0 && x1 < W && (x1 - x0) * px < 0.6 * W * px) { islands++; big = Math.max(big, x1 - x0); }
+          // CUT OFF means the face really ended there: the foam came down past its
+          // bottom, or the bottom of the lump is a straight cut. A face that only
+          // thins where the foam dips is still one piece of water.
+          const ends = f.bot[Math.max(0, st - 4)] - foam.bot[Math.max(0, st - 4)] <= 0 || f.bot[Math.min(n - 1, i + 3)] - foam.bot[Math.min(n - 1, i + 3)] <= 0;
+          let tallest = 0; for (let q = st; q < i; q++) tallest = Math.max(tallest, f.bot[q] - foam.bot[q]);
+          const flat = (x1 - x0) * px > 40 && tallest * px > 12 && rulerRun(f.xs, f.bot, 1.5 / px, st, i).len > 0.92 * (x1 - x0);
+          if ((ends || flat) && x0 > 0 && x1 < W && (x1 - x0) * px < 0.6 * W * px) { islands++; big = Math.max(big, x1 - x0); }
           st = -1;
         }
       }
@@ -239,6 +267,10 @@ export function inspect(marks, W, H, k) {
       }
       if (bar > 0.1 * W) add('spent-bar', thick, `${(bar / W * 100).toFixed(0)}% of the width, up to ${thick.toFixed(0)} px`);
     }
+    {
+      const a = f.xs.findIndex(on), b = n - [...f.xs].reverse().findIndex(on);
+      ruler('ruler-crest', f, f.top, a, b);
+    }
     // the bottom edge, only where there is ink above it to have an edge
     {
       let a = -1, best = { len: 0 };
@@ -259,13 +291,14 @@ export function inspect(marks, W, H, k) {
       if (jump > 4 * local && jump > sharp) { sharp = jump; where = f.xs[i] / W; }
     }
     const deg = Math.atan(sharp) * 180 / Math.PI;
-    if (deg > 1) add('corner', deg, `${deg.toFixed(1)} degrees at x ${where.toFixed(2)}`);
+    // the crest is read off 160 stored samples, so a degree or so is its own facets
+    if (deg > 2) add('corner', deg, `${deg.toFixed(1)} degrees at x ${where.toFixed(2)}`);
   }
 
   if (wetFill) {
     let a = -1, best = { len: 0 };
     for (let i = 0; i <= wetFill.n; i++) {
-      const wet = i < wetFill.n && on(wetFill.xs[i]) && (wetFill.bot[i] - wetFill.top[i]) * px > 6;
+      const wet = i < wetFill.n && on(wetFill.xs[i]) && (wetFill.bot[i] - wetFill.top[i]) * px > 2;
       if (wet && a < 0) a = i;
       if (!wet && a >= 0) { if (i - a > 8) { const r = rulerRun(wetFill.xs, wetFill.top, tol, a, i); if (r.len > best.len) best = r; } a = -1; }
     }

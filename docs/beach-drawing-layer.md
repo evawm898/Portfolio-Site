@@ -436,6 +436,11 @@ share an instrument.**
 
 ## 8. The five I reported, and what became of them
 
+> **Superseded in part by [`beach-wave-audit.md`](beach-wave-audit.md).** The four
+> known-imperfect items below were fixed there, along with what a sweep of every reachable
+> state turned up, so the standalone picture is no longer pixel-identical to the one this
+> document compares against.
+
 The brief's four known-imperfect items are Eva's and remain untouched: the hero
 wave still reads band-like across the frame, the small artifact at the left edge
 early in the peel, the hard parallel edges on the grey sea bands, the brush width
