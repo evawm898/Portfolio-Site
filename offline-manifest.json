@@ -1,6 +1,6 @@
 {
   "generated": "tools/pwa/build-offline-manifest.mjs — do not edit by hand",
-  "version": "c4dfb55e3bfc",
+  "version": "b81be0f77374",
   "core": { "bytes": 652811, "entries": [
     {"url":"/","hash":"406fd1be9641ccc1","bytes":5739,"type":"page","title":"Eva Maskalenko — Wearable Tech & Materials Design","file":"index.html"},
     {"url":"/about","hash":"a8174fbb42e3e5e8","bytes":3506,"type":"page","title":"About — Eva Maskalenko","file":"about.html"},
@@ -27,7 +27,7 @@
     {"url":"/tokens.css","hash":"737ba98458f630c9","bytes":2994,"type":"asset"},
     {"url":"https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap","hash":"cb6ea267222ef264","bytes":425866,"type":"fontcss"}
   ] },
-  "full": { "bytes": 42965751, "entries": [
+  "full": { "bytes": 42966049, "entries": [
     {"url":"/bloom","hash":"96e84f583aa119e1","bytes":9839,"type":"page","title":"Parametric Bloom — Eva Maskalenko","file":"bloom.html"},
     {"url":"/bloom-texture-lab","hash":"64d8fa3f81b8a12d","bytes":7517,"type":"page","title":"Bloom Texture Lab","file":"bloom-texture-lab.html"},
     {"url":"/bloom-ux-lab","hash":"1deb4b9a557287d1","bytes":4373,"type":"page","title":"Bloom usability prototype — Eva Maskalenko","file":"bloom-ux-lab.html"},
@@ -410,12 +410,12 @@
     {"url":"/scene/scene-koi.js","hash":"7f31561eb57c0a3b","bytes":7713,"type":"asset"},
     {"url":"/scene/scene-studio.js","hash":"f51b080681b72161","bytes":11695,"type":"asset"},
     {"url":"/scene/studio-backdrop.js","hash":"bc1b31ac67160e80","bytes":34097,"type":"asset"},
-    {"url":"/scene/studio-cat.js","hash":"f6f4e0663d8e0874","bytes":81785,"type":"asset"},
+    {"url":"/scene/studio-cat.js","hash":"bf60c8a9ca1a5237","bytes":81999,"type":"asset"},
     {"url":"/scene/studio-cats.js","hash":"3616dc2b9d894d93","bytes":25217,"type":"asset"},
     {"url":"/scene/studio-dev.js","hash":"372f38ad27018b14","bytes":10867,"type":"asset"},
     {"url":"/scene/studio-draw.js","hash":"5e56f98e2baf4771","bytes":24645,"type":"asset"},
-    {"url":"/scene/studio-light.js","hash":"51450f2b0c8fc4aa","bytes":12219,"type":"asset"},
-    {"url":"/scene/studio-paint.js","hash":"2e3eb8888fe44d99","bytes":8166,"type":"asset"},
+    {"url":"/scene/studio-light.js","hash":"adf6319bd1f28937","bytes":12303,"type":"asset"},
+    {"url":"/scene/studio-paint.js","hash":"b7071c51c3a5adaf","bytes":8166,"type":"asset"},
     {"url":"/scene/studio-rain.js","hash":"0cd6927cc2c393d5","bytes":11584,"type":"asset"},
     {"url":"/scene/studio-rig.js","hash":"70080f64898733be","bytes":17003,"type":"asset"},
     {"url":"/scene/studio-room.js","hash":"82ba59d189511c45","bytes":27358,"type":"asset"},

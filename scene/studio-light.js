@@ -53,9 +53,10 @@ export const STATES = {
 const LAMP = [1.16, 0.80, 0.47];      // a lamp's light on paint, full on
 
 // where each state holds, by the sun's height in degrees: day from 10 up, dusk
-// between 2 and -5 (sundown, and the half hour after it), night from -13 down
+// between 2 and -5 (sundown, and the half hour after it), night from -16 down: a
+// little blue is left in the sky, and comes back, an hour and more from the sun
 export function mixtureAt(height) {
-  const day = ramp(height, 2, 10), night = 1 - ramp(height, -13, -5);
+  const day = ramp(height, 2, 10), night = 1 - ramp(height, -16, -5);
   return { day, dusk: 1 - day - night, night };
 }
 /** How far on the lamps are: they come up through the last of the day. */

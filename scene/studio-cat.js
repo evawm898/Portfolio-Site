@@ -144,9 +144,11 @@ export const POSTURE = {
 
 // A CAT CURLS TO THE SIDE THAT SHOWS ITS HEAD. Bent right round, a black cat is
 // one dark bun unless its head breaks the outline, so of the two sides it could
-// curl to it takes the one that carries its face across the view.
+// curl to it takes the one that carries its face across the view. And one that
+// sits or loafs lays its tail to the side where the tail is seen.
 function postureFor(name, h) {
   const P = POSTURE[name];
+  if ((name === 'sit' && Math.sin(2 * h) < -0.02) || (name === 'loaf' && Math.cos(h) > 0.02)) return { ...P, tailSway: -P.tailSway };
   if (name !== 'curl' || Math.abs(Math.cos(h + 0.8)) >= Math.abs(Math.cos(h - 0.8)) - 0.02) return P;
   return { ...P, bend: -P.bend, tailSway: -P.tailSway };
 }

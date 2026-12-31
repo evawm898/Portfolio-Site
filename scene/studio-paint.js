@@ -45,7 +45,7 @@ export const PALETTE = {
   lacquerTop: '#4f4a35', lacquer: '#46352a', lacquerSide: '#3e2d23', lacquerLight: '#c9a45e', gilt: '#c9a45e',
   uphTop: '#94705a', uph: '#7a5a47', uphSide: '#694c3b', uphLight: '#b8937a',
   uphDarkTop: '#846451', uphDark: '#6b4f3f', uphDarkSide: '#5b4234', uphDarkLight: '#a5836c',
-  shadeTop: '#efe4cc', shade: '#e3d3b2', shadeSide: '#d8c6a2', shadeLight: '#f7efdc',   // a lamp's shade, unlit
+  shadeTop: '#e6d5b0', shade: '#d3bd92', shadeSide: '#c3ab7f', shadeLight: '#efe2c4',   // a lamp's shade, unlit
   shadeOn: '#ffdc98', shadeOnLight: '#fff2cd',                                           // and lit from inside
   lampWarm: '#ffc877',    // the air round a lit shade, and a lit window over the way
   shadow: '74, 50, 30',   // a cat's shadow, as an rgb triple its alpha is set on

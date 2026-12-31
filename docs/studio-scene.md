@@ -66,7 +66,7 @@ except for: one ink fill, pure `#000000`, one winding, tangent bands, no eyes on
 `studio-light.js`. **The sun's height over Boston is computed from the clock** (the low-precision
 solar position; within about a minute of the almanac), so there is no table of sunsets and no
 time zone in it. Three states are rows of one table, by that height: **day** above 10°, **dusk**
-between 2° and −5°, **night** below −13°, mixed smoothly between.
+between 2° and −5°, **night** below −16°, mixed smoothly between.
 
     seen = paint × (ambient + window + lamps) + lift
 
