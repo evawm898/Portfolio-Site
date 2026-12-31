@@ -14,12 +14,12 @@ lands near -50%).
 
 Which truths, and what they are worth (provenance is not uniform):
 
-  * real_jersey_sample.jpg -- 4.69 WPI / 7.2 CPI. The course figure is a
-    hand count from the physical object (test_phase_consistency.py's
-    docstring; the README quotes 7.2 in three places and 7.35 once, in the
-    harness write-up -- 7.2 is the figure the existing tests use, so it is
-    the figure here). The wale figure was 5.0 until the second truth audit
-    (#678): 19 whole columns span 4.05 in of the photo's own rule.
+  * real_jersey_sample.jpg -- 4.69 WPI / 6.85 CPI. The wale figure was 5.0
+    until the second truth audit (#678): 19 whole columns span 4.05 in of
+    the photo's own rule. The course figure was 7.2, a hand count, until
+    2026-12-31. knit_sample_08.jpg is the same photograph and was recorded
+    at 6.9: same photo as knit_08/jersey; course truth unified to the audit
+    count, Eva's ruling (13 whole rows span 1.90 in = 6.85).
   * sarahmaker-knitting-gauge.jpg (teal) -- 3.5 WPI / 5.0 CPI. The wale
     figure was 4.0 ("hand-counted", README "A real second photo", with no
     span or method recorded) until the truth audit (#606, 2026-12-11):
@@ -30,8 +30,8 @@ Which truths, and what they are worth (provenance is not uniform):
     5.0 CPI is still the original hand count and was not audited.
   * knit_sample_01/02/05/06/08/09 -- knit_sample_ground_truth.py: AI-
     estimated against each photo's own ruler and human-verified, NOT
-    hand-counted; several axes are transposed-calibration. A step below
-    the two hand counts, and that file says so at length. 03/04/07 are
+    hand-counted; several axes are transposed-calibration. A step below a
+    hand count, and that file says so at length. 03/04/07 are
     excluded there and therefore here.
 
 Which ROIs. The knit samples use the ROI_XX constants pinned in
@@ -71,6 +71,8 @@ corrected by Eva's ruling, no analyzer change): jersey wale -5.5 -> +0.7,
 knit_06 wale -3.3 -> -2.9, knit_09 wale -2.9 -> -1.6, knit_09 course
 +7.6 -> +8.8 (the reading is unchanged; the truth and px/in moved), and
 knit_08 wale +2.0 -> -2.2 (its truth set to the jersey photo's 4.69).
+Re-pinned 2026-12-31, one course truth (6.85) for the photograph jersey
+and knit_08 share: jersey course -4.7 -> +0.2, knit_08 course -2.2 -> -1.4.
 Run this file directly to print the current table:
 
     python tests/test_ground_truth_scorecard.py
@@ -113,8 +115,9 @@ class Case:
 
 
 CASES = [
-    Case("jersey", "real_jersey_sample.jpg", None, 166.25, 166.25, 4.69, 7.2,
-         "W re-counted from the photo (truth audit #678); C hand-counted"),
+    Case("jersey", "real_jersey_sample.jpg", None, 166.25, 166.25, 4.69, 6.85,
+         "W re-counted from the photo (truth audit #678); "
+         "C: same photo as knit_08; course truth unified to the audit count, Eva's ruling"),
     Case("teal", "sarahmaker-knitting-gauge.jpg", None, 272.8, 272.8, 3.5, 5.0,
          "W re-counted from the photo against its own ruler (truth audit, #606), Eva-verified; C hand-counted"),
     Case("knit_01", "knit_sample_01.jpg", gt.ROI_01, gt.PX_PER_INCH_01, gt.PX_PER_INCH_01,
@@ -130,7 +133,8 @@ CASES = [
          "AI-estimated, human-verified"),
     Case("knit_08", "knit_sample_08.jpg", gt.ROI_08, gt.PX_PER_INCH_08, gt.PX_PER_INCH_08,
          gt.TRUE_WALES_PER_INCH_08, gt.TRUE_COURSES_PER_INCH_08,
-         "W re-counted from the photo (truth audit #678); C AI-estimated, transposed calibration"),
+         "W re-counted from the photo (truth audit #678); "
+         "C: same photo as jersey; course truth unified to the audit count, Eva's ruling"),
     Case("knit_09", "knit_sample_09.jpg", gt.ROI_09, gt.PX_PER_INCH_09, gt.PX_PER_INCH_09,
          gt.TRUE_WALES_PER_INCH_09, gt.TRUE_COURSES_PER_INCH_09,
          "AI-estimated, human-verified; wale transposed calibration"),
@@ -141,7 +145,7 @@ CASES = [
 # A row missing here has no recorded truth for that axis.
 BASELINE: Dict[Tuple[str, str], float] = {
     ("jersey", "wale"): 0.7,
-    ("jersey", "course"): -4.7,
+    ("jersey", "course"): 0.2,
     ("teal", "wale"): 0.1,   # -12.4 against the old 4.0 truth (truth audit, #606)
     ("teal", "course"): 2.7,
     ("knit_01", "wale"): 4.5,
@@ -152,7 +156,7 @@ BASELINE: Dict[Tuple[str, str], float] = {
     ("knit_06", "wale"): -2.9,
     ("knit_06", "course"): 0.4,
     ("knit_08", "wale"): -2.2,
-    ("knit_08", "course"): -2.2,
+    ("knit_08", "course"): -1.4,
     ("knit_09", "wale"): -1.6,
     ("knit_09", "course"): 8.8,
 }

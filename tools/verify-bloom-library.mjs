@@ -204,8 +204,8 @@ async function nodePart(fnDir, R) {
   }
   /* N10: the variable's name may appear; a value never may */
   const files = execFileSync('git', ['grep', '-lI', '--untracked', 'BLOOM_LIBRARY_PASSPHRASE'], { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(Boolean);
-  for (const f of files) for (const line of fs.readFileSync(path.join(ROOT, f), 'utf8').split('\n'))
-    R.ok('N10', !/BLOOM_LIBRARY_PASSPHRASE["']?\s*(?:=|:|\|\||\?\?)\s*["'`][^"'`$]/.test(line) || /a trial phrase/.test(line), `${f} gives BLOOM_LIBRARY_PASSPHRASE a value: ${line.trim().slice(0, 80)}`);
+  const given = files.flatMap((f) => fs.readFileSync(path.join(ROOT, f), 'utf8').split('\n').filter((line) => /BLOOM_LIBRARY_PASSPHRASE["']?\s*(?:=|:|\|\||\?\?)\s*["'`][^"'`$]/.test(line) && !/a trial phrase/.test(line)).map((line) => `${f}: ${line.trim().slice(0, 80)}`));
+  R.ok('N10', files.length > 0 && given.length === 0, `BLOOM_LIBRARY_PASSPHRASE is given a value in ${given.join(' | ')}`);
 }
 
 /* ---------------- the page ----------------

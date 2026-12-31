@@ -407,6 +407,50 @@ export function layApart(boxes, box, dir, gap = LAY_GAP) {
   return t;
 }
 
+/* The part of a line that lies inside an outline: its longest stretch inside, ends on the outline. Null when under 2 mm of it is inside. */
+export function lineWithin(poly, l) {
+  const d = G.sub(l.b, l.a), us = [0, 1];
+  for (let i = 0; i < poly.length; i++) { const c = poly[i], e = G.sub(poly[(i + 1) % poly.length], c), den = d[0] * e[1] - d[1] * e[0]; if (Math.abs(den) < 1e-12) continue; const w = G.sub(c, l.a), u = (w[0] * e[1] - w[1] * e[0]) / den, v = (w[0] * d[1] - w[1] * d[0]) / den; if (u > 0 && u < 1 && v >= 0 && v <= 1) us.push(u); }
+  us.sort((x, y) => x - y);
+  let best = null, from = null;
+  for (let i = 0; i + 1 <= us.length; i++) {
+    const inside = i + 1 < us.length && us[i + 1] - us[i] > 1e-9 && G.inPoly(poly, G.lerp(l.a, l.b, (us[i] + us[i + 1]) / 2));
+    if (inside && from === null) from = us[i];
+    if (!inside && from !== null) { if (!best || us[i] - from > best[1] - best[0]) best = [from, us[i]]; from = null; }
+  }
+  if (!best || (best[1] - best[0]) * G.dist(l.a, l.b) < 0.2) return null;
+  const r = (q) => [M.round(q[0]), M.round(q[1])];
+  return { ...l, a: r(G.lerp(l.a, l.b, best[0])), b: r(G.lerp(l.a, l.b, best[1])) };
+}
+/* The box of a piece's cutting line where it lies on the table. */
+export const tableBox = (pc) => { const at = pc.place || [0, 0], b = G.bounds(cutLine(pc, 0.05)); return { x0: b.x0 + at[0], y0: b.y0 + at[1], x1: b.x1 + at[0], y1: b.y1 + at[1] }; };
+/* A piece just laid must not lie on another: where its cutting line's box comes within `gap` of another piece's, it moves on along `dir`
+   until it is clear. Wide allowances are what a row's 4 cm does not cover. Only `place` changes. Returns how far it moved. */
+export function clearOf(p, id, dir, gap = 1) {
+  const pc = p.pieces[id], t = layApart(Object.entries(p.pieces).filter(([k]) => k !== id).map(([, q]) => tableBox(q)), tableBox(pc), dir, gap);
+  if (t > 0) pc.place = [M.round((pc.place || [0, 0])[0] + dir[0] * t, 1), M.round((pc.place || [0, 0])[1] + dir[1] * t, 1)];
+  return t;
+}
+/* After a step that changed a piece's outline or allowance (a slash, a longer hem, a moved point, a wider allowance): a piece whose box
+   changed and now lies on a piece it was clear of before the step is moved clear, the shortest of the four ways, and the step says so.
+   Two pieces that already overlapped before the step are left as they are: that was laid so on purpose, or by an older file.
+   `after` is changed in place (only `place`). Returns the notes. */
+export function keepApart(before, after, gap = 1) {
+  const notes = [], on = (a, b) => a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0, same = (a, b) => ['x0', 'y0', 'x1', 'y1'].every((k) => Math.abs(a[k] - b[k]) < 1e-6);
+  const was = Object.fromEntries(Object.entries(before.pieces || {}).map(([k, q]) => [k, tableBox(q)]));
+  for (const [id, pc] of Object.entries(after.pieces || {})) {
+    if (!was[id]) continue;                                           // a new piece is laid by the step that made it
+    const now = tableBox(pc); if (same(now, was[id])) continue;
+    const hit = Object.entries(after.pieces).filter(([k, q]) => k !== id && was[k] && on(now, tableBox(q)) && !on(was[id], was[k])).map(([k]) => k);
+    if (!hit.length) continue;
+    const boxes = Object.entries(after.pieces).filter(([k]) => k !== id).map(([, q]) => tableBox(q));
+    const best = [[1, 0], [-1, 0], [0, 1], [0, -1]].map((dir) => ({ dir, t: layApart(boxes, now, dir, gap) })).sort((a, b) => a.t - b.t)[0];
+    clearOf(after, id, best.dir, gap);
+    notes.push(`${pc.name || id} grew onto ${hit.map((k) => after.pieces[k].name || k).join(' and ')} and was moved ${best.t.toFixed(1)} cm ${best.dir[0] > 0 ? 'right' : best.dir[0] < 0 ? 'left' : best.dir[1] > 0 ? 'down' : 'up'} to lie clear.`);
+  }
+  return notes;
+}
+
 /* ------------------------------------------------------------ split a piece
    { piece, line: [p, q] | from: END, to: END, through?: [[x, y], …], names?: [id, id], seam?, sa? }
    END is a LOCATION or { dart }: the cut then runs from the dart's point and its legs become part of the new seam. */
@@ -445,7 +489,8 @@ export const splitPiece = operation('Split piece', (p, a, r) => {
     const fold = M.foldEdges(piece).filter((f) => half.some((e) => e.id === f)); if (fold.length) out.fold = fold.length === 1 ? fold[0] : fold; else delete out.fold;
     if (M.foldEdges(piece).length && !fold.length) { out.cut = (piece.cut || 1) * 2; out.mirror = true; }
     if (piece.marks) { out.marks = piece.marks.filter((m) => G.inPoly(poly, m.at)); if (!out.marks.length) delete out.marks; }
-    if (piece.lines) { out.lines = piece.lines.filter((l) => G.inPoly(poly, G.lerp(l.a, l.b, 0.5))); if (!out.lines.length) delete out.lines; }
+    /* a lengthen/shorten or fold line goes to every part it crosses, cut off at that part's outline */
+    if (piece.lines) { out.lines = piece.lines.map((l) => lineWithin(poly, l)).filter(Boolean); if (!out.lines.length) delete out.lines; }
     if (piece.grain && !G.inPoly(poly, G.lerp(piece.grain[0], piece.grain[1], 0.5))) {
       const u = G.unit(G.sub(piece.grain[1], piece.grain[0])), c = G.polyCentroid(poly), h = Math.min(G.dist(...piece.grain), 0.5 * Math.max(...Object.values(G.bounds(poly)).slice(4))) / 2;
       out.grain = [G.sub(c, G.mul(u, h)), G.add(c, G.mul(u, h))];
@@ -587,7 +632,7 @@ function stretchSide(p, runs, by, where) {
   const nb = atTo ? neighbours(piece, e.id)[1] : neighbours(piece, e.id)[0];
   if (nb.curve) { const i = atTo ? 0 : nb.curve.length - 1; nb.curve[i] = G.add(nb.curve[i], G.sub(piece.points[name], P)); }
 }
-const BLEND = [0.5, 30];                 // degrees off straight: less is already smooth, more is a corner on purpose
+export const BLEND = [0.5, 30];                 // degrees off straight: less is already smooth, more is a corner on purpose
 function blendCorner(p, seam, end, r) {
   const ends = [seam.a, seam.b].map((runs) => {
     const run = end === 'start' ? runs[0] : runs[runs.length - 1], piece = M.pieceOf(p, run.piece), st = M.runSteps(p, run), s = end === 'start' ? st[0] : st[st.length - 1];

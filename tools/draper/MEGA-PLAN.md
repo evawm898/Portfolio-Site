@@ -69,6 +69,26 @@ armhole edges of front and back started inside the arm; they are now moved strai
 an ellipse as deep as the deeper of front and back, so it begins outside the body on both sides. Finer meshes are left until the
 phone's frame times are in (Eva).
 
+### Before the phone test (Dec 31): Demo B's errors and the small gaps
+
+| # | Item | Status | Where |
+|---|---|---|---|
+| D1 | Both demos open, and draft from their step files, with 0 blocking errors | done | below; `checks/rules.mjs` U1b–U1d, `e2e/labels.mjs` EL13 |
+| D2 | A name goes beside its piece before it is written across its own dart, grainline or lengthen/shorten line | done | `print.js` `placeLabels` (three levels of care); `checks/polish.mjs` PO10b, PO10c; `e2e/polish.mjs` (every size and zoom of Demo A: 0 names on their own lines) |
+| D3 | After a split each part carries the stretch of a lengthen/shorten or fold line that lies on it, cut at its own outline | done | `ops.js` `lineWithin`; PO50–PO52 |
+| D4 | A piece that grows onto a neighbour (a slash, a longer hem, a moved point, a wider allowance) is moved clear after the step, the shortest way, and the step says so; pieces that already overlapped are left | done | `ops.js` `keepApart`, run in `steps.js` `run`; PO53–PO56 |
+| D5 | A traced piece is laid clear of its neighbours' allowances | done | `trace.js` `settle` → `clearOf` (now owned by `ops.js`); PO57 |
+
+D1, each of Demo B's five errors, and which side was wrong:
+
+1. **`match-curve` on the side seam: the demo was wrong.** The knit block's side seam joins two curved edges and had no match point. The block now carries two, a third and two thirds of the way down (`make-demos.mjs`, `matched`). This one showed as soon as the demo was opened.
+2. to 5. **Four `corner` errors at the flutter sleeve: the step file was wrong, and so was the check's advice.** The file made the sleeve by widening the hem alone (`wrist=44` on a 22 cm sleeve), which leaves a point of 88° at the hem and a dip of 88° at the armpit once the underarm seam is sewn, and a dip of 41° where it meets the side seam. The file now drafts the sleeve straight (hem 24.49 cm) and slashes and spreads it from the hem to the cap in four places (4 × 4.88 cm, hem 44 cm): the underarm seam meets hem and armhole square. The hem is nine straight runs; cut it as one curve.
+   The check was right to stop export, but each error offered `true-seam`, which leaves a corner more than 30° out alone (`BLEND` in `ops.js`), so its own fix did nothing. A corner past 30° now carries no step and says to redraw by hand (U15a–U15c, mutant `rules-corner-step-always`).
+
+What followed from the new sleeve: its rows are arcs, so the drape reads a sleeve whose underarm edges open more than 20° as a fan (`FAN` in `drape.js`; angle about the point where the edges would meet, distance from it). Read by level rows it started with 30 crossings; as a fan Demo B starts and rests with 0 (P16–P19, mutant `drape-fan-read-by-level-rows`). The slashes also pushed the sleeve onto the back piece on the table, which D4 now prevents.
+
+Gates on the final state of Dec 31 (run here, in Node and Chromium): `verify-draper` 291 passed, its mutants 42 of 42 and page mutants 16 of 16; `verify-mega` 660 passed, its mutants 574 of 574 (the rules file rerun after seven lists were widened for the new demo checks); `e2e-mega` 523 passed; `verify-sim` 281 checks pass. Three checks had leaned on Demo B's old errors or counts and were corrected, none loosened: N5 (four match points on the example's side seam), the toile run (opens its own unmatched Demo B to hold the PDF), and seven mutants' allowed lists.
+
 ### Known gaps (found, not fixed)
 
 - `match-point` cannot be placed on a seam whose two sides are on one piece.
@@ -82,10 +102,10 @@ phone's frame times are in (Eva).
 - Body: every front/back depth is assumed (no side view); the block is laid on the body by height and girth; a mouse cannot draw the line (pencil only).
 - From reference: collars, pockets, pleats, yokes and ruching are not asked; reference pictures are not kept with the project.
 - Fabric capture: a hand pull is written as an assumed load; one picture gives bending length to about 5 to 10 %.
-- Labels: at the folded size a small piece's name can sit on its own dart or grainline (never on another name); a name set beside its piece has no leader line. A lengthen/shorten line is not clipped after a split. A step that resizes a piece after it was laid can still push it onto a neighbour. `trace.js` lays its piece without `clearOf`.
+- Labels: a name set beside its piece has no leader line; with no room inside clear of its lines and none beside, a name is cut short, and only then written across a line. `keepApart` moves the piece that grew, never its neighbours, and works on boxes: two pieces whose boxes overlap but whose outlines do not count as overlapping.
 - Mutants: the checks no mutant names are listed per file in `notes/mutants.md`; the page runs (`e2e-mega.mjs`) have no mutants.
 - Safari and a real Pencil were never tried: every page run is Chromium at the phone's sizes with pen and touch events.
-- `tools/draper/demos/demo-b-steps.txt` (the drape's Demo B) leaves 5 blocking errors in the review: four corners at the flutter sleeve's seam ends and a curved side seam with no match points. The toolbar now shows them.
+- Demo B's sleeve hem is nine straight runs after the four slashes; there is no step that redraws them as one curve.
 - Each helper's `tools/draper/notes/<name>.md` has the detail.
 
 ## Decisions for Eva
@@ -122,3 +142,4 @@ Each was needed to go on; each can be overturned.
 - **Dec 25** M4, M8, M10 integrated. Left for a later session: M12 polish (label overlap, laying split pieces apart), a `note` step, the drape at finer meshes, wiring `body.js` into the drape, Safari and Pencil on the phone.
 
 - Dec 26: Eva's ruling on errors (R1) and items N1 to N4 done, in two PRs. Left for a later session: the drape at meshes finer than 20 mm (waits on the phone's frame times: set the mesh from the measurement), Safari and a real Pencil on the phone, mutants for the page runs, and the label and layout gaps listed above.
+- Dec 31: D1 to D5 (above): both demos open and draft with 0 blocking errors; names keep off their own lines; lines are cut at a split; a grown piece is moved clear; traced pieces are laid clear. Still waiting on the phone: Safari, a real Pencil, and drape frame times (the mesh stays at 20 mm until then).

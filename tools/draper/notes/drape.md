@@ -14,6 +14,7 @@ Every body, card and number used here is invented. Nothing is uploaded; the pane
   - `demoBody` builds a torso and two arms from measurements; `bodyFrom` takes a mesh with marks from another source (for `draper/body.js`), with no import of that file.
 - `draper/page-drape.js`: the `drape` panel. Solves in the sim worker, measures the frame time on the first frames, then runs live or still and says which, with the measured milliseconds. Fingers orbit. Heat map in petrol to plum, labelled "approximate", with the largest strain and where. Crossings at the start, at the worst and now are shown as numbers.
 - `tools/draper/demos/demo-b-steps.txt`: Demo B with a flutter sleeve from the existing `sleeve` step (length 22, wrist 44). All 4 seams walk clean.
+  **Dec 31:** the sleeve is now drafted straight and slashed and spread from the hem (four `pivot` steps), because widening the hem alone left four corners that stop export. A sleeve whose underarm edges open more than 20° is placed on the arm as a fan (`FAN`), not by level rows.
 - Checks: `tools/draper/checks/drape.mjs` (33) and `tools/draper/e2e/drape.mjs` (31 over three runs).
 
 ## Changes outside my own files

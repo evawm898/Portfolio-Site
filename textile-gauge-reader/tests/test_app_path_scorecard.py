@@ -98,6 +98,10 @@ app is given moved, so it now proposes 2 areas (was 4) and both axes are re-read
 -1.5 -> -4.1 confident. knit_09 is 4.59 x 6.85 at 170.5 px/in (was 5.1 x 7.6 at 187): 2 areas (was 3), W -1.9 ->
 +0.4, C -1.0 -> -0.2, both still confident. knit_08 (the jersey photograph) is 4.69 too (was 4.5): W +4.8 -> +0.6. The WITHHELD_RULER "was" figures below are against the scales recorded
 at the time.
+
+RE-PINNED 2026-12-31: jersey and knit_08 are the same photograph, so they carry one course truth, 6.85, the audit's
+count (were 7.2 and 6.9; Eva's ruling). No reading moved. jersey C -6.4 -> -1.6 on (a) and -6.7 -> -1.9 on (b);
+knit_08 C -2.2 -> -1.5 on both.
 """
 from __future__ import annotations
 
@@ -114,7 +118,7 @@ REGRESSION_PP = 2.0
 # number at all (no proposals, or a consensus with no measurement).
 BASELINE = {
     # (a) correct scale from ground truth
-    ('truth', 'jersey', 'course'): -6.4,
+    ('truth', 'jersey', 'course'): -1.6,
     ('truth', 'jersey', 'wale'): 0.7,
     ('truth', 'knit_01', 'course'): 7.5,
     ('truth', 'knit_01', 'wale'): 0.7,
@@ -123,7 +127,7 @@ BASELINE = {
     ('truth', 'knit_05', 'wale'): 2.1,
     ('truth', 'knit_06', 'course'): -4.1,
     ('truth', 'knit_06', 'wale'): -2.6,
-    ('truth', 'knit_08', 'course'): -2.2,
+    ('truth', 'knit_08', 'course'): -1.5,
     ('truth', 'knit_08', 'wale'): 0.6,
     ('truth', 'knit_09', 'course'): -0.2,
     ('truth', 'knit_09', 'wale'): 0.4,
@@ -136,7 +140,7 @@ BASELINE = {
     ('truth', 'teal', 'course'): -0.7,
     ('truth', 'teal', 'wale'): -1.0,
     # (b) the pre-fill accepted if offered, else a correct manual calibration
-    ('ruler', 'jersey', 'course'): -6.7,
+    ('ruler', 'jersey', 'course'): -1.9,
     ('ruler', 'jersey', 'wale'): 0.0,
     ('ruler', 'knit_01', 'course'): 2.2,
     ('ruler', 'knit_01', 'wale'): 7.6,
@@ -145,7 +149,7 @@ BASELINE = {
     ('ruler', 'knit_05', 'wale'): 2.1,
     ('ruler', 'knit_06', 'course'): -4.1,
     ('ruler', 'knit_06', 'wale'): -2.6,
-    ('ruler', 'knit_08', 'course'): -2.2,
+    ('ruler', 'knit_08', 'course'): -1.5,
     ('ruler', 'knit_08', 'wale'): 0.6,
     ('ruler', 'knit_09', 'course'): -0.2,
     ('ruler', 'knit_09', 'wale'): 0.4,

@@ -4,7 +4,7 @@
    replaced the page recommends the wearable toile, and makes its PDF. EW1 … Everything here is invented (tools/draper/demos). */
 import fs from 'node:fs';
 import path from 'node:path';
-export default async function ({ open, ok, SIZES, REPO }) {
+export default async function ({ open, ok, SIZES, REPO, tmp }) {
   const stepsA = fs.readFileSync(path.join(REPO, 'tools/draper/demos/demo-a-steps.txt'), 'utf8'), cards = JSON.parse(fs.readFileSync(path.join(REPO, 'tools/draper/demos/demo-cards.json'), 'utf8')).cards, crepe = cards.find((c) => c.name === 'Ivory crepe');
   for (const [name, [w, h]] of Object.entries({ folded: SIZES.folded, unfolded: SIZES.unfolded })) {
     const t = await open(w, h), { p } = t, text = (id) => p.textContent(id), see = async (id, shot) => { await p.evaluate((q) => document.querySelector(q).scrollIntoView({ block: 'start' }), id); await t.frames(); await t.shot(shot); };
@@ -12,7 +12,10 @@ export default async function ({ open, ok, SIZES, REPO }) {
     const toile = async () => { await p.click('#tab-toile'); await p.waitForSelector('#toileReplace'); await t.frames(); };
 
     /* ---- Demo B */
-    await p.click('#tab-file'); await p.click('#demoB'); await p.waitForFunction(() => /^Demo B/.test(window.__draper.project.name)); await toile();
+    /* Demo B as it was before its side seam got its match points: the page's own Demo B opens with no error, and this run needs one to hold the PDF */
+    { const d = JSON.parse(fs.readFileSync(path.join(REPO, 'tools/draper/demos/demo-b-boat-neck-top.json'), 'utf8')), pat = d.block.pattern; for (const s of pat.seams) delete s.notches; for (const pc of Object.values(pat.pieces)) for (const e of pc.edges) delete e.notches;
+      const file = path.join(tmp, `demo-b-unmatched-${name}.draper-project.json`); fs.writeFileSync(file, JSON.stringify(d));
+      await p.click('#tab-file'); await p.setInputFiles('#open', file); await p.waitForFunction(() => /^Demo B/.test(window.__draper.project.name)); await toile(); }
     const comp = await text('#toileComp');
     ok(/Real cloth: Black viscose jersey\. Stand-in: Test jersey, polyester cotton\./.test(await text('#toileCards')) && /body is 88 cm and the pattern 79\.18 cm/.test(comp) && /18\.6 % of the 60 %/.test(comp) && /80\.53 cm there: 1\.35 cm more/.test(comp) && /as long as the pattern/.test(comp), `EW1.${name} the substitute toile states its rule and numbers: 88, 79.18, 80.53 cm`, comp);
     const lists = await p.evaluate(() => ({ yes: document.querySelectorAll('#toileYes li').length, no: [...document.querySelectorAll('#toileNo li')].map((n) => n.textContent) }));

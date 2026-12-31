@@ -18,6 +18,7 @@ import { walkSeam, walkSide, cornerSums, insideAngle } from './walk.js';
 import { cardFor } from './project.js';
 import { readCard } from './sim/card.js';
 import { OPS } from './steps.js';
+import { BLEND } from './ops.js';
 
 /* −10 % ease on a knit (docs/draper-conventions.md) leaves half the stretch for moving in only if the cloth gives this much across. */
 export const NEED_PCT = 22.2;
@@ -159,7 +160,8 @@ export function review(pattern, project = null) {
       if (Math.abs(off) <= R.corner_warn || [a, b].every((k) => Math.abs(k.angle - 180) <= R.corner_warn)) continue;
       const shape = off < 0 ? 'a point that sticks out' : 'a dip inward', where = { seam: s.id, piece: a.piece, edge: a.next.id }, at = `${eName(a.pt)} end`;
       const text = `Where the seam ${sName(s)} ends (${at}), the edges of ${name(a.piece)} and ${name(b.piece)} meet at ${deg(a.angle)} and ${deg(b.angle)}. Sewn, the outline makes ${shape} of ${deg(Math.abs(off))} there instead of running on smoothly.`;
-      const finished = [a, b].every((k) => !inSeam.has(key(k.piece, k.next.id))), more = { amount: off, fix: 'True the seam at that end.', steps: [{ op: 'true-seam', seam: s.id, at: end }] };
+      const finished = [a, b].every((k) => !inSeam.has(key(k.piece, k.next.id))), /* true-seam smooths a corner up to BLEND[1] degrees out and leaves a sharper one alone, so only the first carries the step */
+        more = Math.abs(off) <= BLEND[1] ? { amount: off, fix: 'True the seam at that end.', steps: [{ op: 'true-seam', seam: s.id, at: end }] } : { amount: off, fix: `Redraw the edges by hand: truing the seam leaves a corner more than ${BLEND[1]}° out alone.` };
       if (Math.abs(off) > R.corner_error && !(off > 0 && finished)) E('corner', `${text} Redraw the two edges so that each meets the seam nearer a right angle.`, where, more);
       else W('corner', `${text} ${off > 0 && finished && Math.abs(off) > R.corner_error ? 'A boat or V neckline meets a seam this way on purpose; if it is not meant, true the seam.' : 'Smooth it if it shows.'}`, where, more);
     }

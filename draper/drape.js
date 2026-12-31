@@ -27,6 +27,7 @@ import { PLACEHOLDER as PLACEHOLDER_FILE } from './body.js';
 const PLACEHOLDER_VALUES = PLACEHOLDER_FILE.values;
 
 const CM = 0.01, { PI, sin, cos, max, min, abs, round, hypot, atan2 } = Math;
+const FAN = 20;                          // degrees between a sleeve's underarm edges from which it is read as a fan (a taste call: a plain sleeve tapers or widens by less)
 export const DRAPE = { h: 0.02, off: 0.012, lift: 0.015, flare: 0.55, trial: 10, slowest: 50, longest: 12 };      // h: mesh edge, m; off: how far a panel starts from the body, m; lift: the same above the shoulders; flare: radians a gathered piece stands out; trial: steps timed before choosing; slowest: ms a step may take and still be shown live; longest: seconds of cloth time before giving up on rest
 const NEAR = 0.05;                          // cm: two cuts of a seam nearer than this are one
 const LEFT_OUT = ['lining', 'interfacing', 'overlay'];
@@ -256,7 +257,27 @@ function places(pat, ids, sewn, cut, body, opt) {
        flutter) is pressed into the cone and stands in folds once it is let go. A tube wider than the arm lies on the arm's
        underside near the body and stands away above it, so that it starts clear of the side seam. */
     const row = rows(P), rb = (wb * CM) / (2 * PI);
+    /* A sleeve slashed and spread from the hem is a fan: its two underarm edges run apart from a point above the cap, and its rows are
+       arcs about that point, not level lines. Where the underarm edges open more than FAN degrees the sleeve is read that way: how far
+       round the arm is the angle about the point, how far down the arm is the distance from it. A plain or tapered sleeve is read by level rows. */
+    const fan = (() => {
+      const capEdges = new Set(st.flat().map((k) => k.edge.id)), names = [M.runStart(st[0]), M.runEnd(st[st.length - 1])];
+      const dirs = names.map((nm, i) => { const e2 = pc.edges.find((q) => !capEdges.has(q.id) && (q.from === nm || q.to === nm)); if (!e2 || e2.curve) return null; const o = pc.points[e2.from === nm ? e2.to : e2.from], d = [o[0] - ends[i][0], o[1] - ends[i][1]], l = hypot(d[0], d[1]); return l > 1e-6 ? [d[0] / l, d[1] / l] : null; });
+      if (!dirs[0] || !dirs[1]) return null;
+      const open = Math.acos(max(-1, min(1, dirs[0][0] * dirs[1][0] + dirs[0][1] * dirs[1][1]))), den = dirs[0][0] * dirs[1][1] - dirs[0][1] * dirs[1][0];
+      if (open < (FAN * PI) / 180 || abs(den) < 1e-9) return null;
+      const dx = ends[1][0] - ends[0][0], dy = ends[1][1] - ends[0][1], k = (dx * dirs[1][1] - dy * dirs[1][0]) / den, O = [ends[0][0] + dirs[0][0] * k, ends[0][1] + dirs[0][1] * k];
+      if (k >= 0) return null;                                        // the edges run together below the cap: a tapered sleeve
+      const bl = hypot(dirs[0][0] + dirs[1][0], dirs[0][1] + dirs[1][1]), bis = [(dirs[0][0] + dirs[1][0]) / bl, (dirs[0][1] + dirs[1][1]) / bl], rho = (hypot(ends[0][0] - O[0], ends[0][1] - O[1]) + hypot(ends[1][0] - O[0], ends[1][1] - O[1])) / 2;
+      const ang = (x, y) => Math.atan2(bis[0] * (y - O[1]) - bis[1] * (x - O[0]), bis[0] * (x - O[0]) + bis[1] * (y - O[1])), right = ends[0][0] > ends[1][0] ? ends[0] : ends[1], turn = ang(right[0], right[1]) > 0 ? 1 : -1;
+      return { O, rho, at: (x, y) => ({ rho: hypot(x - O[0], y - O[1]), frac: max(-1, min(1, (turn * ang(x, y)) / (open / 2))) }) };
+    })();
     place[id] = (x, y, e) => {
+      if (fan) {
+        const q = fan.at(x, y), t = A.armpit + (q.rho - fan.rho) * CM, past = max(0, t - A.armpit), w = wb * max(1, q.rho / fan.rho), al = PI * q.frac * sign;
+        const least = A.radius(t) + opt.off, R = max(least, min((w * CM) / (2 * PI), rb + 0.5 * past)), c = max(0, R - least - 0.5 * past) + R * cos(al);
+        return [e * (A.joint[0] + u[0] * t + c * up[0]), A.joint[1] + u[1] * t + c * up[1], R * sin(al)];
+      }
       const t = A.armpit + (y - yb) * CM, r = y > yb ? row(min(y, bottom - 0.05)) : null, w = r ? r[1] - r[0] : wb, al = (r ? PI * ((2 * (x - r[0])) / w - 1) : (PI * (x - xc)) / (wb / 2)) * sign, past = max(0, t - A.armpit);
       const least = A.radius(t) + opt.off, R = max(least, min((w * CM) / (2 * PI), rb + 0.5 * past)), c = max(0, R - least - 0.5 * past) + R * cos(al);
       return [e * (A.joint[0] + u[0] * t + c * up[0]), A.joint[1] + u[1] * t + c * up[1], R * sin(al)];
