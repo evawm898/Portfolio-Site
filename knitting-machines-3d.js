@@ -27,6 +27,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clamp, lerp, ease, seg } from './knitting-machines.js';
 import { STAGES, WW, weftWarpAt, bindOffAt, stripeYarn } from './knitting-machines-animations.js';
+import { NN, TUBES, JOIN, follows, yokeSpan } from './knitting-machines-sweater.js';
 
 export const PAL = {
   passive: '#2fa3a3',        // petrol: yarn already knit
@@ -3261,7 +3262,7 @@ export function mountCirc3D(el, hooks) {
   const host = el.querySelector('[data-km3d="circ"]');
   if (!host) return null;
   // (the zone: revolutions knitted with shorter stitches; PULL: how much smaller the tube's radius is there)
-  const NN = 48, REVS = 10, FEED = [-Math.PI / 4, Math.PI / 4, 3 * Math.PI / 4, -3 * Math.PI / 4], ZONE = [3, 6], PULL = 7;
+  const NN = 48, REVS = 10, FEED = [-Math.PI / 4, Math.PI / 4, 3 * Math.PI / 4, -3 * Math.PI / 4], ZONE = [3, 6], PULL = 4.2;
   const R = NN * P / (2 * Math.PI), PITCH = 2 * Math.PI / NN;   // the needles at their real pitch
   const scene = needleScene();
   scene.fog.near = 280; scene.fog.far = 520;
@@ -3292,7 +3293,7 @@ export function mountCirc3D(el, hooks) {
     tag.position.set(0, 0, 13.8); tag.rotation.x = Math.PI / 2; g.add(tag);
     g.position.copy(at(fa, FER, FEY)); g.lookAt(at(fa, FER + 10, FEY)); scene.add(g);
   });
-  const CR = 0.9 * YR;                                         // (inside the circle the stitches are narrower than at the needles, and their yarn a little finer)
+  const CR = 0.86 * YR;                                         // (inside the circle the stitches are narrower than at the needles, and their yarn a little finer)
   // THE KNITTING at a feeder is the flat machine's: a row of needles working one after another (knitRow), seen from the feeder, so that the
   // needles come past it. It is laid out flat and relaxed as every close-up is, then bent round the cylinder. The four feeders all do the
   // same thing at the same moment, twelve needles apart, each with its own yarn: one row serves them all.
@@ -3305,13 +3306,17 @@ export function mountCirc3D(el, hooks) {
   const TAKE = d => ease(seg(d, 2.6, 8)), EVEN = d => (d + 4) / 12, BLEND = { 2: 0.4, 3: 0.75 };
   // the fabric's plane, at 45 degrees to a needle where it leaves the knock-over edge, bends round to hang straight down inside the cylinder
   const Y0 = -3, BR0 = 6, ARC = BR0 * Math.PI / 4, U0 = (Y0 + W0) * S45, N0 = (Y0 - W0) * S45;
-  // (zone(s): the stitch number s of any of the four yarns was knitted s / NN revolutions in)
+  // (zone(s): the stitch number s of any of the four yarns was knitted s / NN revolutions in. The tube's surface narrows evenly as it goes down,
+  // so a stitch's head, which reaches up into the next course, counts as that much later)
   const zone = s => (hooks.state.zones ? PULL * smoothstep(ZONE[0], ZONE[0] + 0.7, s / NN) * (1 - smoothstep(ZONE[1] - 0.7, ZONE[1], s / NN)) : 0);
+  // (CURL: a narrower stitch stands deeper, front to back, so that its yarns keep clear of each other)
+  const CURL = 0.8;
   const bend = (y, z, pull) => {
     if (y >= Y0) return { u: (y - z) * S45, n: (y + z) * S45 };
-    const w = z + W0, l = Y0 - y, f = Math.max(0, Math.PI / 4 - l / BR0), sf = Math.sin(f), cf = Math.cos(f);
+    const l = Y0 - y, near = smoothstep(-1, -10, U0 - l), w = (z + W0) * (1 + CURL * near * pull / PULL), f = Math.max(0, Math.PI / 4 - l / BR0), sf = Math.sin(f), cf = Math.cos(f);
     const u = U0 - BR0 * (S45 - sf) - w * sf - Math.max(0, l - ARC);
-    return { u, n: N0 - BR0 * (cf - S45) + w * cf - pull * smoothstep(-2, -14, u) };
+    const n0 = N0 - BR0 * (cf - S45) + w * cf;
+    return { u, n: n0 - pull * near, n0: n0 * (1 - near * pull / PULL) };
   };
   // everything below is made once for the first feeder and drawn four times, a quarter turn and a yarn apart
   const quads = {}, fabG = new THREE.Group(); scene.add(fabG);
@@ -3326,7 +3331,7 @@ export function mountCirc3D(el, hooks) {
   // (stitches a to b of a yarn, as they lie when stitch 0 is at the feeder)
   const LOW = d => (d - 8) / 12 * HC + JB - 0.5;               // how deep a stitch is, d needles past its own feeder
   const length12 = (a, b) => {
-    const pts = [], put = (s, D, q) => { const x = jx(s * P, q), w = -JC * Math.cos(2 * q), l = D - JB * Math.cos(q) + Y0, st = x / P; pts.push({ x, r: R + N0 - BR0 * (1 - S45) + w - zone(st), y: U0 - BR0 * S45 - (l - ARC) }); };
+    const pts = [], put = (s, D, q) => { const x = jx(s * P, q), l = D - JB * Math.cos(q) + Y0, zn = zone(x / P + 12 * JB * Math.cos(q) / HC), w = -JC * Math.cos(2 * q) * (1 + CURL * zn / PULL); pts.push({ x, r: R + N0 - BR0 * (1 - S45) + w - zn, y: U0 - BR0 * S45 - (l - ARC) }); };
     for (let s = Math.floor(a) - 1; s <= b + 2; s++) {
       for (let q = Math.PI / 2 + JS; q < 1.5 * Math.PI - 1e-6; q += JS) { const f = (q - Math.PI / 2) / Math.PI, g = f * f * (3 - 2 * f); put(s - 1, lerp(LOW(1 - s), LOW(-s), g), q); }
       for (let q = -Math.PI / 2; q <= Math.PI / 2 + 1e-6; q += JS) put(s, LOW(-s), q);
@@ -3362,7 +3367,7 @@ export function mountCirc3D(el, hooks) {
     });
     // bent round the cylinder, for the first feeder (own: how many needles past its own feeder a yarn's stitches are, beyond this one's)
     const cx = (KK + ph) * P, xa = (KK - 7.5) * P, xb = (KK + 4.5) * P;
-    const round = (pts, own) => pts.map(p => { const d = (cx - p.x) / P, q = bend(p.y, p.z, zone(K - d - own)); return at(FEED[0] + (d + snug(d, q.n)) * PITCH, R + q.n, q.u); });
+    const round = (pts, own) => pts.map(p => { const d = (cx - p.x) / P, q = bend(p.y, p.z, zone(K - 8 - 12 * (-p.y - JB + 0.5) / HC)); return at(FEED[0] + (d + snug(d, q.n0 ?? q.n)) * PITCH, R + q.n, q.u); });
     // (inside the circle the same angle is a shorter way: a loop keeps its width round its own needle)
     const snug = (d, n) => { const e = d - ph - Math.round(d - ph); return -n / (R + n) * e * (1 - 4 * e * e); };
     const tip = Y.nw.reduce((b, p, k) => (p.distanceToSquared(Y.tip) < Y.nw[b].distanceToSquared(Y.tip) ? k : b), 0);
@@ -3385,7 +3390,7 @@ export function mountCirc3D(el, hooks) {
     const pull = (l, i0, dv) => { let a = 0; for (let i = i0, st = i0 ? -1 : 1, prev = l[i0].clone(); i >= 0 && i < l.length; i += st) { a += l[i].distanceTo(prev); prev.copy(l[i]); if (a > 3) break; l[i].addScaledVector(dv, 1 - a / 3); } };
     for (let k = 0; k < lines.length - 1; k++) { const A = lines[k], B = lines[k + 1], e = B[B.length - 1], gap = qt(e).sub(A[0]); pull(A, 0, gap.clone().multiplyScalar(0.5)); pull(B, B.length - 1, V(gap.z, gap.y, -gap.x).multiplyScalar(-0.5)); }
     { const q = newest.geometry.parameters.path.p, e = q[q.length - 1].clone().applyAxisAngle(V(0, 1, 0), -K * PITCH), A = lines[lines.length - 1]; e.y -= K / 12 * HC; pull(A, 0, qt(e).sub(A[0])); }
-    quad('new', yarnGeo(yarnPath(fresh, { ds: 0.4, smooth: 1 }), CR, yo), j => yM[j].active);
+    quad('new', yarnGeo(yarnPath(fresh, { ds: 0.34, smooth: 1 }), CR, yo), j => yM[j].active);
     quad('held', yarnGeo(lines[1], CR, yo), j => yM[(j + 3) % 4].passive);
     Y.fabric.forEach((_, k) => quad('tube' + (k + 2), yarnGeo(lines[k + 2], CR, yo), j => yM[(j + 2 - k) % 4].passive));
     const nc = 4 * rev, deep = d => LOW(d) + 4;
@@ -3419,7 +3424,7 @@ export function mountGarment3D(el, hooks) {
   onRedraw(hooks);
   const hostB = el.querySelector('[data-km3d="garment-beds"]'), hostL = el.querySelector('[data-km3d="garment-lens"]');
   if (!hostB) return null;
-  const NN = 44, PX = 2.0, XN = n => (n - (NN - 1) / 2) * PX;
+  const PX = 2.0, XN = n => (n - (NN - 1) / 2) * PX;
   const G = 1.0, UY = 1.7, UZ = 2.7, A8 = 8 * D2R;
   const TUBEC = { A: YARN3[0], B: YARN3[1], C: YARN3[2] };
   const scene = needleScene(); scene.fog.near = 170; scene.fog.far = 360;
@@ -3552,8 +3557,8 @@ export function mountGarment3D(el, hooks) {
     // needles: out (toward the gap) and petrol while they act. A needle comes out as the carriage reaches it and goes back as it leaves
     const acting = new Map();
     // (a transfer at one needle, 0 to 1: the front needles hand over first, then the back ones)
-    const turn = op => 2 * ((S.cx - op.x) * st.dir + 0.5) - (front(op.bed) ? 0 : 1);
-    if (S.f >= 0.18 && st.ops) for (const op of st.ops) { const w = turn(op), a = Math.abs(op.x - S.cx), e = op.op === 'x' ? ease(seg(w, -0.5, -0.06)) * (1 - ease(seg(w, 0.3, 0.66))) : a < 1 ? ease(clamp((1 - a) / 0.6)) : 0; if (e > 0) acting.set(op.bed + op.n, 1.4 * e); }
+    const turn = op => 2 * ((S.cx - op.X) * st.dir + 0.5) - (front(op.bed) ? 0 : 1);
+    if (S.f >= 0.18 && st.ops) for (const op of st.ops) { const w = turn(op), a = Math.abs(op.X - S.cx), e = op.op === 'x' ? ease(seg(w, -0.5, -0.06)) * (1 - ease(seg(w, 0.3, 0.66))) : a < 1 ? ease(clamp((1 - a) / 0.6)) : 0; if (e > 0) acting.set(op.bed + op.n, 1.4 * e); }
     const ext = (k, n) => acting.get(k + n) || 0;
     const nowSet = new Set(S.now.map(o => o.bed + o.n));
     for (const k of ['fl', 'bl', 'fu', 'bu']) {
@@ -3568,16 +3573,16 @@ export function mountGarment3D(el, hooks) {
     }
     // loops on the needles, and a loop on its way across
     let li = 0, pi = 0;
-    const addLoop = (p, q, id, l, fade) => {
+    const addLoop = (p, q, L, fade) => {
       const M = fade == null ? loops : passing, i = fade == null ? li++ : pi++; if (i >= (fade == null ? MAXL : 4)) return;
       M4.compose(p, q, ONE); M.setMatrixAt(i, M4);
-      const c = new THREE.Color(TUBEC[id].passive); if (l === 2) c.multiplyScalar(0.72);
+      const c = new THREE.Color(follows(L, S) ? TUBEC[L.t].active : TUBEC[L.t].passive); if (L.l === 2 && !follows(L, S)) c.multiplyScalar(0.72);
       M.setColorAt(i, c); if (fade != null) passing.material.opacity = fade;
     };
     const qOf = k => new THREE.Quaternion().setFromUnitVectors(V(0, 0, 1), F[k].dir);
     // (across: how far the carriage has come past a needle, 0 as it reaches it, 1 as it leaves)
-    const across = op => clamp(st.dir > 0 ? S.cx - (op.x - 0.5) : (op.x + 0.5) - S.cx);
-    const moving = new Map(S.now.filter(op => op.op === 'x' || op.op === 'b').map(op => [op.bed + op.n, op]));
+    const across = op => clamp((S.cx - op.X) * st.dir + 0.5);
+    const moving = new Map(S.now.filter(op => op.op === 'x' || op.op === 'k' && S.bed[op.bed][op.n].length > 1).map(op => [op.bed + op.n, op]));
     // (front loops first, then back ones: three stretches, off the end of the needle, across the gap, and on over the end of the facing needle)
     const way = op => { const w = clamp(turn(op)); return w < 0.3 ? w / 0.3 : w < 0.7 ? 1 + (w - 0.3) / 0.4 : 2 + (w - 0.7) / 0.3; };
     const landing = new Map(S.now.filter(op => op.op === 'x').map(op => [op.to + op.m, clamp(way(op) - 2) * S.bed[op.bed][op.n].length]));
@@ -3585,19 +3590,20 @@ export function mountGarment3D(el, hooks) {
       if (!four && k[1] === 'u') continue;
       // a ring lies across its needle: its axis along the needle. The last one to come lies nearest the tip, and one coming on moves the others down
       Q.copy(qOf(k));
-      S.bed[k].forEach((L, n) => { if (!moving.has(k + n)) L.forEach((l, j) => addLoop(loopAt(k, n, R, L.length - 1 - j + (landing.get(k + n) || 0), ext(k, n)), Q, l.t, l.l)); });
+      S.bed[k].forEach((L, n) => { if (!moving.has(k + n)) L.forEach((l, j) => addLoop(loopAt(k, n, R, L.length - 1 - j + (landing.get(k + n) || 0), ext(k, n)), Q, l, S.kind === 'off' ? 1 - seg(S.f, 0, 0.3) : null)); });
     }
     for (const op of S.now) {
       const u = across(op), here = S.bed[op.bed][op.n], N1 = here.length;
-      if (op.op === 't') addLoop(loopAt(op.bed, op.n, R, 0, ext(op.bed, op.n)), qOf(op.bed), op.loop.t, op.loop.l, u);
-      if (op.op === 'b') here.forEach((l, j) => addLoop(loopAt(op.bed, op.n, R, N1 - 1 - j, ext(op.bed, op.n)), qOf(op.bed), l.t, l.l, 1 - u));
+      if (op.op === 't') addLoop(loopAt(op.bed, op.n, R, 0, ext(op.bed, op.n)), qOf(op.bed), op.loop, u);
+      // (two loops knitted as one: the new loop is drawn through both, and the one on top goes with it)
+      if (op.op === 'k' && N1 > 1) here.forEach((l, j) => addLoop(loopAt(op.bed, op.n, R, (N1 - 1 - j) * (j ? 1 : 1 - ease(u)), ext(op.bed, op.n)), qOf(op.bed), l, j ? 1 - ease(u) : null));
       if (op.op !== 'x') continue;
       const v = way(op);
       here.forEach((l, j) => {
         const i = N1 - 1 - j, a = loopAt(op.bed, op.n, R, i, ext(op.bed, op.n)), b = loopAt(op.to, op.m, R, j, ext(op.to, op.m));
         const a1 = tipOf(op.bed, op.n, R, ext(op.bed, op.n) + 1.1 + 0.5 * j).addScaledVector(F[op.bed].nor, 0.2), b1 = tipOf(op.to, op.m, R, ext(op.to, op.m) + 1.1 + 0.5 * i).addScaledVector(F[op.to].nor, 0.2);
         const p = v < 1 ? a.clone().lerp(a1, v) : v < 2 ? a1.clone().lerp(b1, v - 1).add(V(0, 1.1 * Math.sin(Math.PI * (v - 1)), 0)) : b1.clone().lerp(b, v - 2);
-        addLoop(p, qOf(op.bed).slerp(qOf(op.to), clamp(v - 1)), l.t, l.l);
+        addLoop(p, qOf(op.bed).slerp(qOf(op.to), clamp(v - 1)), l);
       });
     }
     loops.count = li; loops.instanceMatrix.needsUpdate = true; if (loops.instanceColor) loops.instanceColor.needsUpdate = true;
@@ -3607,10 +3613,10 @@ export function mountGarment3D(el, hooks) {
     carriage.position.x = XN(S.cx);
     const L = view.lab;
     // the yarn's end: at the needle being fed, then on to the next one as the carriage goes on
-    let feed = null; const feeds = st.car && ['knit', 'tuck', 'bind'].includes(S.kind) ? st.ops.filter(o => o.op !== 'x') : [];
+    let feed = null; const feeds = st.car ? st.ops.filter(o => o.op !== 'x' && o.by === st.car) : [];
     if (feeds.length) {
-      const at = o => tipOf(o.bed, o.n, R, ext(o.bed, o.n)).addScaledVector(F[o.bed].dir, -0.6), d = st.dir, i = S.f < 0.18 ? -1 : feeds.findLastIndex(o => o.x * d <= S.cx * d);
-      feed = i < 0 ? at(feeds[0]) : i === feeds.length - 1 ? at(feeds[i]) : at(feeds[i]).lerp(at(feeds[i + 1]), ease(clamp((S.cx - feeds[i].x) / (feeds[i + 1].x - feeds[i].x))));
+      const at = o => tipOf(o.bed, o.n, R, ext(o.bed, o.n)).addScaledVector(F[o.bed].dir, -0.6), d = st.dir, i = feeds.findLastIndex(o => o.X * d <= S.cx * d);
+      feed = i < 0 ? at(feeds[0]) : i === feeds.length - 1 ? at(feeds[i]) : at(feeds[i]).lerp(at(feeds[i + 1]), ease(clamp((S.cx - feeds[i].X) / (feeds[i + 1].X - feeds[i].X))));
     }
     for (let c = 1; c <= 12; c++) {
       const C = S.car[c], g = carriers[c - 1];
@@ -3621,37 +3627,35 @@ export function mountGarment3D(el, hooks) {
       // (along above its rail to the carrier, down beside the carrier, through under its foot to the needle)
       const g = carriers[st.car - 1], id = ['B', 'A', 'C'][st.car - 1], x = g.position.x, z = g.position.z, zl = z + (z > 0 ? -0.65 : 0.65), m = yarnM[id];
       tubes.set('feed', [V(XN(-8), RAILY + 1, zl), V(x - 1.4, RAILY + 1, zl), V(x - 0.2, RAILY + 0.55, zl), V(x, RAILY - 0.8, zl), V(x, 5, zl), V(x, 3.6, zl), feed], m, 0.18, { smooth: 4, ds: 0.3 });
-      const op = seg(S.f, 0.1, 0.18) * (1 - seg(S.f, 0.96, 1)); m.transparent = op < 1; m.opacity = op;
+      const [w0, w1] = st.feeds[st.car], xc = S.car[st.car].x, op = seg((xc - w0) * st.dir, 0, 0.5) * seg((w1 - xc) * st.dir, 0, 0.5); m.transparent = op < 1; m.opacity = op;
     } else tubes.hide('feed');
     // the garment hanging through the gap
-    const Rr = S.rounds, TOT = { sleeve: 38 };
+    const Rr = S.rounds;
     const yokeH = Math.max(0, Rr.Y) * HC, drop = S.off * 40;
     garment.position.y = -drop;
     garment.children.forEach(m => { m.material.opacity = 0.5 * (1 - S.off * 0.6); });
-    const TB = { B: [2, 9], A: [14, 29], C: [34, 41] };
-    for (const id of ['B', 'A', 'C']) {
-      const [lo, hi] = TB[id], h = Math.min(Rr[id], TOT.sleeve) * HC;
-      place(piece('t' + id, id), XN(lo) - PX / 2, XN(hi) + PX / 2, TOP - yokeH, h, four);
-    }
-    // the yoke: bands of equal width, newest at the top
-    const prof = yokeBands(S);
+    // (the sleeves move in until they stand beside the body, and go down with it as their loops are taken into its edge)
+    const taken = (Math.min(Rr.Y, JOIN) / 2 + Math.max(0, Rr.Y - JOIN)) * HC, sl = { B: Math.min(2, S.moved), A: 0, C: -Math.min(2, S.moved) };
+    for (const id of ['B', 'A', 'C']) place(piece('t' + id, id), XN(TUBES[id].lo + sl[id]) - PX / 2, XN(TUBES[id].hi + sl[id]) + PX / 2, TOP - (id === 'A' ? yokeH : taken), Rr[id] * HC, four);
+    // the body above the underarm: bands of equal width, newest at the top
+    const prof = yokeBands(Rr.Y);
     for (let i = 0; i < 6; i++) {
       const b = prof[i], m = piece('y' + i, 'A');
       if (!b) { m.visible = false; continue; }
       place(m, XN(b.lo) - PX / 2, XN(b.hi) + PX / 2, TOP - (Rr.Y - b.r1) * HC, (b.r1 - b.r0) * HC, four);
     }
     // labels
-    const lowest = TOP - yokeH - Math.min(Math.max(Rr.B, Rr.A, Rr.C), TOT.sleeve) * HC;
+    const lowest = TOP - yokeH - Math.max(Rr.B, Rr.A, Rr.C) * HC;
     L('fl', four ? 'front lower bed' : 'front bed', tipOf('fl', NN - 1, 0).addScaledVector(F.fl.dir, 16), 30, 26, true);
     L('bl', four ? 'back lower bed' : 'back bed', tipOf('bl', NN - 1, R).addScaledVector(F.bl.dir, 14), 30, -8, true);
     L('fu', 'front upper bed', tipOf('fu', NN - 1, 0).addScaledVector(F.fu.dir, 24), 24, 18, four);
     L('bu', 'back upper bed', tipOf('bu', NN - 1, R).addScaledVector(F.bu.dir, 24), 24, -14, four);
-    L('cg', S.kind === 'xfer' ? 'carriage: transfer pass, no yarn' : S.kind === 'rack' ? 'racking: the back beds slide' : 'carriage', V(XN(S.cx), 15.6, 0), 0, -26, S.kind !== 'off' && S.kind !== 'ff', 'is-active');
+    L('cg', S.kind === 'xfer' ? 'carriage: transfer pass, no yarn' : S.kind === 'rack' ? 'racking: the back beds slide' : S.kind === 'park' ? 'a carrier is set down' : 'carriage', V(XN(S.cx), 15.6, 0), 0, -26, S.kind !== 'off' && S.kind !== 'ff', 'is-active');
     L('car', 'carriers 1–3 in use', V(XN(S.car[2] ? S.car[2].x : 30), RAILY + 0.6, 0), -10, -34, S.kind !== 'off');
     L('spare', 'carriers 4–12 parked', V(XN(NN + 6.5), RAILY + 0.6, 0), 10, -30, true);
-    L('gB', 'B · left sleeve', V(XN(5.5), Math.max(lowest, TOP - 2), 1), -6, 24, Rr.B > 0.5 && S.off < 0.5);
-    L('gA', 'A · body', V(XN(21.5), Math.max(lowest, TOP - 2), 1), 0, 30, Rr.A > 0.5 && S.off < 0.5);
-    L('gC', 'C · right sleeve', V(XN(37.5), Math.max(lowest, TOP - 2), 1), 6, 24, Rr.C > 0.5 && S.off < 0.5);
+    L('gB', 'B · left sleeve', V(XN(5.5 + sl.B), Math.max(lowest, TOP - 2), 1), -6, 24, Rr.B > 0.5 && S.off < 0.5);
+    L('gA', 'A · body', V(XN(19.5), Math.max(lowest, TOP - 2), 1), 0, 30, Rr.A > 0.5 && S.off < 0.5);
+    L('gC', 'C · right sleeve', V(XN(33.5 + sl.C), Math.max(lowest, TOP - 2), 1), 6, 24, Rr.C > 0.5 && S.off < 0.5);
     L('off', S.kind === 'off' ? 'off the machine' : 'the fabric comes off downward, through the gap', V(XN(-2), TOP - 2 - drop, 0), -16, 30, Rr.B > 2 || S.kind === 'off');
     view.render(scene);
     if (cut) {
@@ -3666,8 +3670,8 @@ export function mountGarment3D(el, hooks) {
       C('bl', four ? 'back lower' : 'back bed', tipOf('bl', 0, 0).setX(xl).addScaledVector(F.bl.dir, 9), -30, 20, true);
       C('fu', 'front upper', tipOf('fu', 0, 0).setX(xl).addScaledVector(F.fu.dir, 14), 24, -18, four);
       C('bu', 'back upper', tipOf('bu', 0, 0).setX(xl).addScaledVector(F.bu.dir, 14), -24, -18, four);
-      const nowOp = S.now[0];
-      C('act', nowOp ? ({ k: 'knitting', t: 'tucking', x: 'handing its loop across', b: 'binding off' })[nowOp.op] : '', nowOp ? tipOf(nowOp.bed, nowOp.n, front(nowOp.bed) ? 0 : R, 1.4) : V(0, 0, 0), -40, -34, !!nowOp, 'is-active');
+      const nowOp = S.now.find(o => o.op !== 'x') || S.now[0];
+      C('act', nowOp ? ({ k: 'knitting', t: 'tucking', x: 'handing its loop across', })[nowOp.op] : '', nowOp ? tipOf(nowOp.bed, nowOp.n, front(nowOp.bed) ? 0 : R, 1.4) : V(0, 0, 0), -40, -34, !!nowOp, 'is-active');
       C('cr', st.car && act ? `carrier ${st.car}` : '', st.car ? V(carriers[st.car - 1].position.x, RAILY - 1, carriers[st.car - 1].position.z) : V(0, 0, 0), 30, -10, !!(st.car && act));
       C('fab', 'fabric, going down', V(xl, TOP - 4, 0), 30, 10, Math.max(Rr.B, Rr.A, Rr.C) > 1 && S.kind !== 'off');
       cut.cv.render(scene);
@@ -3679,20 +3683,11 @@ export function mountGarment3D(el, hooks) {
     }
     if (lens) lens.lv.render(lens.ls);
   };
-  // the yoke's bands, read from the step list: [{ r0, r1, lo, hi }], rounds of the yoke from 0
-  const BANDS = {};
-  function yokeBands(S) {
-    const key = S.beds;
-    if (!BANDS[key]) {
-      const out = [];
-      for (const s of S.prog.steps) if (s.add && s.add.Y && s.after.span.Y) {
-        const sp = s.after.span.Y, last = out[out.length - 1];
-        if (last && last.lo === sp.lo && last.hi === sp.hi) last.R1 = s.after.rounds.Y;
-        else out.push({ R0: s.before.rounds.Y, R1: s.after.rounds.Y, lo: sp.lo, hi: sp.hi });
-      }
-      BANDS[key] = out;
-    }
-    return BANDS[key].filter(b => b.R0 < S.rounds.Y).map(b => ({ r0: b.R0, r1: Math.min(b.R1, S.rounds.Y), lo: b.lo, hi: b.hi }));
+  // the bands: [{ r0, r1, lo, hi }], rounds from 0 at the underarm
+  function yokeBands(Y) {
+    const out = [];
+    for (let j = 1; j <= Math.ceil(Y - 1e-6); j++) { const w = yokeSpan(j), b = out[out.length - 1]; if (b && b.lo === w.lo) b.r1 = Math.min(j, Y); else out.push({ r0: j - 1, r1: Math.min(j, Y), ...w }); }
+    return out;
   }
   return api;
 }

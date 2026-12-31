@@ -212,6 +212,7 @@ p.km-dim { font-size: 12.5px; }
 .km-garment__keys b { color: var(--ink); font-family: var(--mono); font-weight: 400; }
 .km-garment { --km-tube-a: #2fa3a3; --km-tube-b: #9a7cbc; --km-tube-c: #7880d8; }
 .km-gk { display: inline-block; width: 10px; height: 10px; margin-right: 0.45rem; vertical-align: -1px; border-radius: 50%; border: 1.5px solid var(--color-plum); }
+.km-gk--on { background: var(--color-plum); }
 .km-gk--back { border-style: dashed; border-color: var(--ink); }
 .km-gk--car { border-radius: 2px; width: 9px; height: 11px; border-color: var(--ink); }
 .km-garment__lens { margin: 0; display: grid; grid-template-columns: 190px minmax(0, 1fr); gap: 1rem 1.6rem; align-items: center; max-width: 640px; }

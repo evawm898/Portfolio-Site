@@ -157,7 +157,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(im
   if (arg.print) { for (const p of PROGRAMS.filter(p => p.player === arg.print || p.name === arg.print)) console.log(`\n${p.name}\n${print(p.steps)}`); process.exit(0); }
   if (arg['negative-control']) { const m = await import('./lib/km-negative.mjs'); process.exitCode = await m.logic({ model, readBack, comparePass }); }
   else {
-    R.push(...M, ...(!only || only.includes('garment') ? await sweater(path.join(REPO, 'knitting-machines-sweater.js')) : []));
+    R.push(...M, ...(!only || only.includes('garment') ? (await sweater(path.join(REPO, 'knitting-machines-sweater.js'))).out : []));
     const [D, P] = await Promise.all([drawing(), notation()]); R.push(...D.out, ...P.out);
     const failed = [...D.failed, ...P.failed], errs = [...new Set([...D.errs, ...P.errs])];
     const names = [...new Set(R.map(r => r.part + ' · ' + r.task))];

@@ -6,7 +6,7 @@ import {
   COL, YARNS, NEEDLE, REDUCE, cite, clamp, dashAttr, ease, f1, jersey, lerp, makePlayer, bindPlay, nextId, seg, txt,
 } from './knitting-machines.js';
 import { loopPoint, toPath } from './textile-knit-loops.js';
-import { NN as NN7, TUBES as TUBES7, STAGES as STAGES7, ROUNDS as ROUNDS7, YOKE as YOKE7, NECK as NECK7, sweaterAt, sweaterProgram, stageStarts as stageStarts7 } from './knitting-machines-sweater.js';
+import { NN as NN7, TUBES as TUBES7, STAGES as STAGES7, ROUNDS as ROUNDS7, JOIN as JOIN7, YOKE as YOKE7, NECK as NECK7, yokeSpan, follows, sweaterAt, sweaterProgram, stageStarts as stageStarts7 } from './knitting-machines-sweater.js';
 
 const tri = (x, y, a, c = COL.dim, sz = 4) => `<path d="M${f1(x + sz * Math.cos(a))},${f1(y + sz * Math.sin(a))} L${f1(x + sz * Math.cos(a + 2.5))},${f1(y + sz * Math.sin(a + 2.5))} L${f1(x + sz * Math.cos(a - 2.5))},${f1(y + sz * Math.sin(a - 2.5))} Z" fill="${c}"/>`;
 const stepsBar = (ol, labels, onPick) => {
@@ -495,15 +495,6 @@ const TCOL = { A: 'var(--km-tube-a)', B: 'var(--km-tube-b)', C: 'var(--km-tube-c
 const CARCOL = { 1: TCOL.B, 2: TCOL.A, 3: TCOL.C };
 const CARTUBE = { 1: 'B', 2: 'A', 3: 'C' };
 export function garmentState(t, beds) { return sweaterAt(t, beds); }
-// the yoke's width round by round (W[j] = needles of round j, from 1), read from the program
-const YOKE_CACHE = {};
-function yokeProfile(beds) {
-  if (YOKE_CACHE[beds]) return YOKE_CACHE[beds];
-  const P = sweaterProgram(beds), W = [];
-  for (const s of P.steps) if (s.add && s.add.Y && s.after.span.Y) for (let j = s.before.rounds.Y + 1; j <= s.after.rounds.Y; j++) W[j] = s.after.span.Y;
-  for (let j = 1; j <= ROUNDS7.yoke; j++) if (!W[j]) W[j] = W[j - 1] || YOKE7;
-  return (YOKE_CACHE[beds] = W);
-}
 function mountGarment(root) {
   const el = root.querySelector('[data-km="garment"]'); if (!el) return;
   const map = el.querySelector('svg.km-garment__map'), lens = el.querySelector('svg.km-garment__fabric');
@@ -526,13 +517,13 @@ function mountGarment(root) {
     const st = S.step;
     let b = '';
     // ---- heading
-    const passWord = { knit: 'knitting pass', tuck: 'cast-on pass', xfer: 'transfer pass: no yarn', rack: 'between passes: racking', bind: 'bind-off pass', ff: 'repeating', off: 'done' }[S.kind];
+    const passWord = { knit: 'knitting pass', tuck: 'cast-on pass', xfer: 'transfer pass: no yarn', rack: 'between passes: racking', park: 'between passes: a carrier is set down', bind: 'bind-off pass', ff: 'repeating', off: 'done' }[S.kind];
     b += txt(8, 16, 'WHAT EACH NEEDLE IS DOING', { size: 9.5, ls: '0.08em', fill: COL.ink });
-    b += txt(W - 8, 16, `${passWord}${S.kind === 'knit' || S.kind === 'tuck' || S.kind === 'bind' ? ' &middot; carrier ' + st.car : ''}`, { anchor: 'end', size: 9.5, fill: S.kind === 'xfer' || S.kind === 'rack' ? COL.petrol : COL.dim });
+    b += txt(W - 8, 16, `${passWord}${st.car ? ' &middot; carrier ' + st.car : ''}`, { anchor: 'end', size: 9.5, fill: S.kind === 'xfer' || S.kind === 'rack' ? COL.petrol : COL.dim });
     // ---- the carriage: a band across every bed, with its direction
     const top = four ? ROW.bu - 22 : ROW.bl - 22, bot = four ? ROW.fu + 22 : ROW.fl + 22;
     if (S.kind !== 'off') {
-      const cxp = X(S.cx), live = S.kind !== 'rack' && S.kind !== 'ff' && S.g > 0;
+      const cxp = X(S.cx), live = st.ops.length && S.g > 0;
       b += `<rect x="${f1(cxp - 1.5 * P)}" y="${top}" width="${3 * P}" height="${bot - top}" rx="4" fill="${COL.petrol}" fill-opacity="${live ? 0.1 : 0.05}" stroke="${COL.petrol}" stroke-opacity="${live ? 0.55 : 0.25}" stroke-dasharray="3 3"/>`;
       if (st.dir && S.kind !== 'rack') b += `<path d="M${f1(cxp - 8 * st.dir)},${top - 6} h${16 * st.dir}" stroke="${COL.petrol}" stroke-width="1.4"/>` + tri(cxp + 9 * st.dir, top - 6, st.dir > 0 ? 0 : Math.PI, COL.petrol);
       b += txt(cxp, top - 12, 'carriage', { anchor: 'middle', size: 8.5, fill: COL.petrol });
@@ -543,7 +534,8 @@ function mountGarment(root) {
     b += txt(X(NN7 + 7.4), ROW.lane + 20, '4&ndash;12 parked', { anchor: 'middle', size: 8.5 });
     // ---- each bed: its needles, the loops they hold, what they do this pass
     const opAt = {};
-    for (const op of st.ops) opAt[op.bed + op.n] = op;
+    // (a needle can have more to do than one thing in a pass: what it is doing now, or else that it knits)
+    for (const op of [...st.ops.filter(o => o.op === 'x'), ...st.ops.filter(o => o.op !== 'x'), ...S.now]) opAt[op.bed + op.n] = op;
     const nowSet = new Set(S.now.map(o => o.bed + o.n)), doneSet = new Set(S.done.map(o => o.bed + o.n));
     const labelOf = { bu: 'back upper', bl: four ? 'back lower' : 'back bed', fl: four ? 'front lower' : 'front bed', fu: 'front upper' };
     let feedTo = null;
@@ -563,7 +555,7 @@ function mountGarment(root) {
         // the loops it holds, stacked along the stem
         L.forEach((l, j) => {
           const ly = tip - tw * (j * 4 + 1);
-          b += `<circle cx="${f1(x)}" cy="${f1(ly)}" r="3.1" fill="${l.l === 2 ? COL.bg : 'none'}" stroke="${TCOL[l.t]}" stroke-width="1.5"${l.l === 2 ? ' stroke-dasharray="1.6 1.2"' : ''}/>`;
+          b += `<circle cx="${f1(x)}" cy="${f1(ly)}" r="3.1" fill="${follows(l, S) ? TCOL[l.t] : l.l === 2 ? COL.bg : 'none'}" stroke="${TCOL[l.t]}" stroke-width="1.5"${l.l === 2 ? ' stroke-dasharray="1.6 1.2"' : ''}/>`;
         });
         // what it does this pass: a letter behind the needle, dim once done
         if (op && S.kind !== 'ff') {
@@ -572,15 +564,16 @@ function mountGarment(root) {
         }
         // a transfer under way: the loop travelling across the gap to the facing needle
         if (now && op.op === 'x') {
-          const ty = ROW[op.to] + toward(op.to) * 9, u = clamp(st.dir > 0 ? S.cx - (op.x - 0.5) : (op.x + 0.5) - S.cx);
+          const ty = ROW[op.to] + toward(op.to) * 9, u = clamp((S.cx - op.X) * st.dir + 0.5);
           b += `<path d="M${f1(x)},${f1(tip)} L${f1(x)},${f1(ty)}" stroke="${COL.petrol}" stroke-width="1.2" stroke-dasharray="2 2"/>`;
-          const src = S.step.before.beds[k][n][0];
-          if (src) b += `<circle cx="${f1(x)}" cy="${f1(lerp(tip, ty, ease(u)))}" r="3.4" fill="none" stroke="${TCOL[src.t]}" stroke-width="1.8"/>`;
+          const src = L[0];
+          if (src) b += `<circle cx="${f1(x)}" cy="${f1(lerp(tip, ty, ease(u)))}" r="3.4" fill="${follows(src, S) ? TCOL[src.t] : 'none'}" stroke="${TCOL[src.t]}" stroke-width="1.8"/>`;
         }
-        if (now && (op.op === 'k' || op.op === 't' || op.op === 'b')) feedTo = { x, y: tip };
+        if (now && op.op !== 'x') feedTo = { x, y: tip };
       }
     }
-    if (!feedTo && S.done.length && st.car) { const o = S.done[S.done.length - 1]; feedTo = { x: bx(o.bed, o.n, isFront(o.bed) ? 0 : S.rack), y: ROW[o.bed] + toward(o.bed) * 3 }; }
+    const fed = S.done.filter(o => o.op !== 'x' && o.by === st.car).pop();
+    if (!feedTo && fed) { const o = fed; feedTo = { x: bx(o.bed, o.n, isFront(o.bed) ? 0 : S.rack), y: ROW[o.bed] + toward(o.bed) * 3 }; }
     // ---- the carriers: 1-3 in use, the rest parked at the side
     for (const c in S.car) {
       const C = S.car[c], x = X(C.x), used = +c <= 3, act = used && st.car === +c && C.active;
@@ -596,21 +589,27 @@ function mountGarment(root) {
       b += txt(X(20) - 6 * d, y + 3, 'back beds rack', { anchor: d > 0 ? 'end' : 'start', size: 9, fill: COL.petrol });
     }
     // ---- the sweater so far
-    const R = S.rounds, prof = yokeProfile(S.beds);
+    const R = S.rounds;
     const drop = S.off * 22;
     b += txt(8, GT, 'THE SWEATER SO FAR', { size: 9.5, ls: '0.08em', fill: COL.ink });
     b += txt(W - 8, GT, 'it hangs down from the needles: cuffs and hem first', { anchor: 'end', size: 9 });
     const yr = r => YB - r * RH + drop, xl = n => X(n) - P / 2, xr = n => X(n) + P / 2;
     const tubeRect = (T, r1) => `M${f1(xl(T.lo))},${f1(yr(0))} V${f1(yr(r1))} H${f1(xr(T.hi))} V${f1(yr(0))} Z`;
     const sleeveTop = ROUNDS7.rib + ROUNDS7.body;
-    // the yoke as a stepped polygon, up to (fractional) round rY
+    // the body above the underarm, as a stepped polygon, up to (fractional) round rY
     const yokePath = rY => {
       if (rY <= 0.01) return '';
       const n = Math.ceil(rY - 1e-6), top = j => sleeveTop + Math.min(j, rY);
-      let d = `M${f1(xl(TUBES7.B.lo))},${f1(yr(sleeveTop))}`;
-      for (let j = 1; j <= n; j++) d += ` L${f1(xl(prof[j].lo))},${f1(yr(sleeveTop + j - 1))} L${f1(xl(prof[j].lo))},${f1(yr(top(j)))}`;
-      for (let j = n; j >= 1; j--) d += ` L${f1(xr(prof[j].hi))},${f1(yr(top(j)))} L${f1(xr(prof[j].hi))},${f1(yr(sleeveTop + j - 1))}`;
-      return d + ` L${f1(xr(TUBES7.C.hi))},${f1(yr(sleeveTop))} Z`;
+      let d = `M${f1(xl(YOKE7.lo))},${f1(yr(sleeveTop))}`;
+      for (let j = 1; j <= n; j++) d += ` L${f1(xl(yokeSpan(j).lo))},${f1(yr(sleeveTop + j - 1))} L${f1(xl(yokeSpan(j).lo))},${f1(yr(top(j)))}`;
+      for (let j = n; j >= 1; j--) d += ` L${f1(xr(yokeSpan(j).hi))},${f1(yr(top(j)))} L${f1(xr(yokeSpan(j).hi))},${f1(yr(sleeveTop + j - 1))}`;
+      return d + ' Z';
+    };
+    // the seam: a sleeve's loops are taken into the body's edge, one a round, from the underarm up
+    const capPath = (id, rY) => {
+      const j = Math.min(rY, JOIN7); if (j <= 0.01) return '';
+      const [out, inn, edge] = id === 'B' ? [xl(TUBES7.B.lo), xr(TUBES7.B.hi), xl(YOKE7.lo)] : [xr(TUBES7.C.hi), xl(TUBES7.C.lo), xr(YOKE7.hi)], q = j / JOIN7;
+      return `M${f1(out)},${f1(yr(sleeveTop))} L${f1(lerp(out, edge, q))},${f1(yr(sleeveTop + j))} H${f1(edge)} V${f1(yr(sleeveTop))} H${f1(inn)} Z`;
     };
     const wales = (lo, hi, r0, r1, l = 1) => {
       let s = '';
@@ -619,7 +618,7 @@ function mountGarment(root) {
     };
     const fillOf = id => `fill="${TCOL[id]}" fill-opacity="0.16" stroke="${TCOL[id]}" stroke-width="1.2"`;
     // ghost: the whole sweater, faint and dashed
-    let ghost = ['B', 'A', 'C'].map(id => tubeRect(TUBES7[id], sleeveTop)).join(' ') + ' ' + yokePath(ROUNDS7.yoke);
+    let ghost = ['B', 'A', 'C'].map(id => tubeRect(TUBES7[id], sleeveTop)).join(' ') + ' ' + [yokePath(ROUNDS7.yoke), capPath('B', JOIN7), capPath('C', JOIN7)].join(' ');
     b += `<path d="${ghost}" fill="${COL.ink}" fill-opacity="0.03" stroke="${COL.dim}" stroke-width="1" stroke-dasharray="3 3"/>`;
     // knit so far
     for (const id of ['B', 'A', 'C']) {
@@ -630,7 +629,7 @@ function mountGarment(root) {
       if (r > ROUNDS7.rib) b += `<path d="M${f1(xl(T.lo))},${f1(yr(ROUNDS7.rib))} H${f1(xr(T.hi))}" stroke="${TCOL[id]}" stroke-width="0.8" stroke-opacity="0.6"/>`;
     }
     if (R.Y > 0.01) {
-      b += `<path d="${yokePath(Math.min(R.Y, ROUNDS7.yoke))}" ${fillOf('A')}/>`;
+      b += `<path d="${yokePath(Math.min(R.Y, ROUNDS7.yoke))}" ${fillOf('A')}/>` + ['B', 'C'].map(id => `<path d="${capPath(id, R.Y)}" ${fillOf(id)}/>`).join('');
     }
     b += txt((xl(TUBES7.B.lo) + xr(TUBES7.B.hi)) / 2, YB + 16 + drop, 'B &middot; left sleeve', { anchor: 'middle', size: 8.5, fill: COL.ink });
     b += txt((xl(TUBES7.A.lo) + xr(TUBES7.A.hi)) / 2, YB + 16 + drop, 'A &middot; body', { anchor: 'middle', size: 8.5, fill: COL.ink });
@@ -664,7 +663,7 @@ function mountGarment(root) {
     if (out) out.innerHTML = cite(`<b>${S.stageName}.</b> ${S.say}`);
     if (meta) {
       const st = S.step, carTxt = st.car ? `carrier ${st.car} (${CARTUBE[st.car] === 'A' ? 'body' : CARTUBE[st.car] === 'B' ? 'left sleeve' : 'right sleeve'})` : 'no carrier';
-      meta.textContent = `Step ${S.i + 1} of ${S.n} · ${S.kind === 'rack' ? 'racking, between passes' : S.kind === 'ff' ? 'repeats, run quickly' : S.kind === 'off' ? 'finished' : (st.dir > 0 ? 'carriage moving right' : 'carriage moving left') + ' · ' + carTxt} · ${S.four ? '4 beds, full gauge' : '2 beds, half gauge'}`;
+      meta.textContent = `Step ${S.i + 1} of ${S.n} · ${S.kind === 'rack' ? 'racking, between passes' : S.kind === 'park' ? 'a carrier is set down, between passes' : S.kind === 'ff' ? 'repeats, run quickly' : S.kind === 'off' ? 'finished' : (st.dir > 0 ? 'carriage moving right' : 'carriage moving left') + ' · ' + carTxt} · ${S.four ? '4 beds, full gauge' : '2 beds, half gauge'}`;
     }
   };
   const setBeds = n => {

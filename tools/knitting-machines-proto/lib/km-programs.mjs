@@ -2,6 +2,7 @@
 // written out by hand (check-logic.mjs). Nothing here is read from the page's code: a program that is wrong
 // is wrong here, and is held to the machine rules before anything is compared with it.
 import { nameOf } from './km-machine.mjs';
+const backSide = b => b === 'B' || b === 'U', upperBed = b => b === 'U' || b === 'O';   // F front lower, B back lower, U back upper, O front upper
 const all = (n, from = 0, to = n - 1) => Object.fromEntries(Array.from({ length: n }, (_, k) => k).filter(k => k >= from && k <= to).map(k => ['F' + (k + 1), `c0.${k + 1}`]));
 const K = n => 'K'.repeat(n);
 
@@ -92,7 +93,7 @@ export const PANELS = [
   { name: '§12 cast-on', sel: HOW + '[data-sf-caston-passes] svg', want: () => [pass(1, o8(1, 0), o8(0, 0), 'T.T.T.T.', '........'), pass(-1, o8(1, 1), o8(0, 0), '.T.T.T.T', '........'), pass(1, o8(1, 1), o8(0, 0), 'KKKKKKKK', '........')] },
   // on two beds: a zigzag set-up course, then a tubular course on the needles it used
   { name: '§12 cast-on, two beds', sel: HOW + '[data-sf-zigzag] svg', want: () => [pass(1, o8(1, 0), o8(0, 1), 'K.K.K.K.', '.K.K.K.K'), pass(-1, o8(1, 0), o8(0, 1), 'K.K.K.K.', '........'), pass(1, o8(1, 0), o8(0, 1), '........', '.K.K.K.K')] },
-  { name: '§12 bind-off', sel: HOW + '[data-sf-bindoff-passes] svg', want: () => chart(['RKKKKKKK', 'MRMMMMMM'])[1] },
+  { name: '§12 bind-off', sel: HOW + '[data-sf-bindoff-passes] svg', want: () => { const c = chart(['RKKKKKKK', 'MRMMMMMM']); return [...c[0].filter(p => p.kind !== 'knit'), c[1][0]]; } },
   { name: '§13 tuck increase', sel: '[data-inc="tuck"] [data-inc-strip] svg', want: () => { const c = chart(['KKKKRM', 'KKKKTK'], { empty: [5] }); return [...c[0], ...c[1]]; } },
   { name: '§13 split increase', sel: '[data-inc="split"] [data-inc-strip] svg', want: () => chart(['KKKKSM'], { empty: [5] })[0] },
   { name: '§13 kickback increase', sel: '[data-inc="kick"] [data-inc-strip] svg', want: () => { const c = chart(['KKKKRM', 'KKKKQK'], { empty: [5] }); return [...c[0], ...c[1]]; } },
@@ -107,42 +108,62 @@ export const PANELS = [
 ];
 
 // ------------------------------------------------------------------------------------------------
-// Animation 7's own knitting program, held to the rules
+// Animation 7: the page works its program out by rule, so it is run again here, op by op, on a machine of its own, and held to the
+// rules. The needles that must hold loops after each of its steps are written out by hand (needles counted from 0, as the page
+// does). Gives the state after every pass, for the comparison with the drawing
 // ------------------------------------------------------------------------------------------------
+const span = (bed, a, b, by = 1) => { const o = []; for (let k = a; k <= b; k += by) o.push(bed + k); return o; };
+const both = (l, by) => l.flatMap(([a, b]) => (by === 1 ? [...span('F', a, b), ...span('B', a, b)] : [...span('F', a, b - 1, 2), ...span('B', a + 1, b, 2)]));
+export const SWEATER = {
+  4: [both([[2, 9], [12, 27], [30, 37]], 1), 0, 0, 0, both([[4, 11], [12, 27], [28, 35]], 1), both([[12, 27]], 1), both([[16, 23]], 1), 1],
+  2: [both([[2, 9], [12, 27], [30, 37]], 2), 0, 0, 0, both([[4, 11], [12, 27], [28, 35]], 2), both([[12, 27]], 2), both([[16, 23]], 2), 1],
+};
+const AHEAD = 4;                                                          // the transfer systems go four needles ahead of the knitting one, and behind it
 export async function sweater(file) {
-  const { sweaterProgram, TUBES } = await import(file), out = [];
+  const { Sweater } = await import(file), out = [], runs = {};
   for (const beds of [4, 2]) {
-    const P = sweaterProgram(beds), four = beds === 4, task = `Animation 7, ${beds} beds`, seen = new Map();
-    const say = (rule, i, what) => { const k = rule + what.replace(/\d+/g, '#'); if (seen.has(k)) { seen.get(k).n++; return; } const o = { part: 'model', task, rule, what: `pass ${i} (${P.steps[i].kind}): ${what}`, n: 1 }; seen.set(k, o); out.push(o); };
-    const front = b => b[0] === 'f', upper = b => b[1] === 'u', X = (b, n, r) => (front(b) ? n : n + r);
-    const keys = Object.keys(P.steps[0].before.beds);
-    P.steps.forEach((s, i) => {
-      const A = s.before.beds, Z = s.after.beds, working = s.ops.map(o => o.x);
-      // a transfer: across the gap, to the needle opposite, everything handed over, no yarn
-      for (const o of s.ops.filter(o => o.op === 'x')) {
-        if (s.car) say('feed', i, 'a carrier feeds in a transfer pass');
-        if (front(o.bed) === front(o.to)) say('transfer', i, `a loop goes from ${o.bed} to ${o.to}, on the same side of the gap`);
-        if (X(o.bed, o.n, s.rack) !== X(o.to, o.m, s.rack)) say('transfer', i, `needle ${o.n} of ${o.bed} hands over to needle ${o.m} of ${o.to}, which is not opposite at rack ${s.rack}`);
-        if (!A[o.bed][o.n].length) say('transfer', i, `needle ${o.n} of ${o.bed} has no loop to hand over`);
-        if (Z[o.bed][o.n].length && !s.ops.some(q => q.to === o.bed && q.m === o.n)) say('transfer', i, `needle ${o.n} of ${o.bed} still holds a loop after handing over`);
+    const S = new Sweater(beds), four = beds === 4, task = `Animation 7, ${beds} beds`, seen = new Map(), on = {}, at = {}, after = [], num = id => +id.slice(1); let rack = 0, stroke = 0, waits = null;
+    const say = (rule, i, what) => { const k = rule + what.replace(/\d+/g, '#'); if (seen.has(k)) { seen.get(k).n++; return; } const o = { part: 'model', task, rule, what: `pass ${i + 1}: ${what}`, n: 1 }; seen.set(k, o); out.push(o); };
+    const x = id => num(id) + (backSide(id[0]) ? rack : 0), has = id => on[id] || [], mark = o => `${o.part}${o.layer}.${o.w}`;
+    Object.assign(at, S.passes[0].before.at);
+    const one = (p, i) => {
+      for (const c in p.before.at) if (Math.abs(p.before.at[c] - at[c]) > 1e-6) say('carrier', i, `carrier ${c} was left at ${at[c]} and starts from ${p.before.at[c]}`);
+      if (p.kind === 'rack') { rack = p.after.rack; if (Math.abs(p.after.rack - p.before.rack) > 2) say('racking', i, `the back beds rack ${Math.abs(p.after.rack - p.before.rack)} needles at once`); }
+      else if (p.kind === 'park') Object.assign(at, p.after.at);
+      else {
+        stroke++; const { d } = p, off = { lead: AHEAD, knit: 0, trail: -AHEAD }, when = o => (x(o.go ? o.go[0] : o.on) - off[o.sys] * d) * d, ops = p.ops.slice(), worked = new Set();
+        for (let q = 1; q < ops.length; q++) if (when(ops[q]) < when(ops[q - 1]) - 1e-6) say('order', i, `${ops[q].sys} works at needle ${x(ops[q].go ? ops[q].go[0] : ops[q].on)} before the carriage gets there`);
+        for (const c in p.feeds) { const [a, b] = p.feeds[c]; if (Math.abs(a - at[c]) > 1e-6) say('carrier', i, `carrier ${c} is picked up at ${a}; it was left at ${at[c]}`); if ((b - a) * d <= 0) say('carrier', i, `carrier ${c} goes from ${a} to ${b} in a stroke that goes the other way`); }
+        // no carrier over a needle that is raised, unless it feeds it. (a carrier waits where it was left until the carriage takes it along)
+        const where = (c, X) => { const f = p.feeds[c]; if (!f) return at[c]; return (X - f[0]) * d <= 0 ? f[0] : (X - f[1]) * d >= 0 ? f[1] : X; };
+        for (const o of ops) {
+          const ids = o.go || [o.on], X = when(o) * d; ids.forEach(id => worked.add(id));
+          for (const c of [1, 2, 3]) if (!(o.sys === 'knit' && c === +o.by)) for (const id of ids) if (Math.abs(where(c, X) - x(id)) < 0.5) say('carrier', i, `carrier ${c} stands over needle ${id}, which ${o.go ? 'hands over a loop' : 'knits from another carrier'}`);
+          if (o.go) {
+            const [a, b] = o.go; if (o.sys === 'knit') say('transfer', i, 'a loop is handed over by the knitting system'); if (backSide(a[0]) === backSide(b[0])) say('transfer', i, `a loop goes from ${a} to ${b}, on the same side of the gap`); if (four && upperBed(a[0]) === upperBed(b[0]) && !(a[0] + b[0]).match(/FB|BF/)) say('transfer', i, `a loop goes from ${a} to ${b}`);
+            if (x(a) !== x(b)) say('transfer', i, `${a} hands over to ${b}, which is not opposite at rack ${rack}`); if (!has(a).length) say('transfer', i, `${a} has no loop to hand over`);
+            on[b] = [...has(b), ...has(a)]; delete on[a];
+          } else {
+            const l = has(o.on), f = p.feeds[o.by]; if (!f || (x(o.on) - f[0]) * d < 0 || (f[1] - x(o.on)) * d < 0) say('feed', i, `${o.on} knits from carrier ${o.by}, which does not pass it`);
+            if (o.cast) { if (l.length) say('cast-on', i, `${o.on} is cast on and already holds a loop`); if (ops.some(q => q.cast && q.on[0] === o.on[0] && num(q.on) === num(o.on) + S.pitch)) say('cast-on', i, 'neighbouring empty needles catch the yarn in the same pass: with no loops to hold it, it pulls straight out again'); }
+            else if (!l.length) say('knit', i, `${o.on} knits with no loop on it`); if (l.length > 2) say('stack', i, `${o.on} knits through ${l.length} loops`);
+            on[o.on] = [{ part: o.part, layer: o.layer, w: l.length ? l[0].w : o.w }];
+          }
+        }
+        for (const c in p.feeds) at[c] = p.feeds[c][1];
+        // a loop on an upper bed is worked in the very next stroke
+        if (waits) for (const id of waits) if (!worked.has(id)) say('next pass', i, `the loop on upper needle ${id} waits while this stroke goes by`);
+        waits = Object.keys(on).filter(id => four && upperBed(id[0]) && on[id].length);
       }
-      // a loop on an upper bed goes on in the very next pass
-      if (four && s.kind !== 'rack') {
-        const next = P.steps.slice(i + 1).find(q => q.kind !== 'rack');
-        for (const b of keys.filter(upper)) Z[b].forEach((l, n) => { if (l.length && next && !next.ops.some(q => q.op === 'x' && q.bed === b && q.n === n)) say('next pass', i, `loops stay on upper bed ${b} through the next pass (${next.kind})`); });
-      }
-      // knitting: on loops of its own tube, at most two at once; and the ways a course can start or end
-      const knits = s.ops.filter(o => o.op === 'k');
-      for (const o of knits) { const l = A[o.bed][o.n]; if (!l.length) say('knit', i, `needle ${o.n} of ${o.bed} knits with no loop on it`); if (l.length > 2) say('stack', i, `needle ${o.n} of ${o.bed} knits through ${l.length} loops`); }
-      const tucks = s.ops.filter(o => o.op === 't' && !A[o.bed][o.n].length);
-      if (tucks.some(o => tucks.some(q => q.bed === o.bed && q.n === o.n + 1))) say('cast-on', i, 'neighbouring empty needles tuck in the same pass: with no loops to hold it, the yarn pulls straight out again');
-      const binds = s.ops.filter(o => o.op === 'b');
-      if (binds.length) say('bind-off', i, 'each needle is simply emptied: no loop is handed to its neighbour, so nothing is locked');
-      // the carriers: a pass starts from the side its carrier was left on, and nothing stands in its way
-      if (s.car && s.kind !== 'ff') { const c = s.before.car[s.car]; if (c.on && (s.dir > 0 ? c.x > s.lo + 0.5 : c.x < s.hi - 0.5)) say('carrier', i, `carrier ${s.car} starts from the far side: it was left at ${c.x.toFixed(1)} and the pass begins at ${s.dir > 0 ? s.lo : s.hi}`); }
-      if (working.length) { const lo = Math.min(...working), hi = Math.max(...working); for (const [c, q] of Object.entries(s.before.car)) if (+c !== +s.car && q.on && working.some(x => Math.abs(x - q.x) < 0.5)) say('carrier', i, `carrier ${c} is parked at ${q.x.toFixed(1)}, over needles working in this pass`); void lo; void hi; }
-    });
-    void TUBES;
+      const mine = Object.keys(on).filter(id => on[id].length).sort().map(id => id + ':' + on[id].map(mark).join('+')).join(' '), page = Object.keys(p.after.on).filter(id => p.after.on[id].length).sort().map(id => id + ':' + p.after.on[id].map(mark).join('+')).join(' ');
+      if (mine !== page) say('state', i, 'the loops the page says are on the needles are not the ones these moves leave there');
+    };
+    S.passes.forEach((p, i) => { (p.kind === 'again' ? p.list : [p]).forEach(q => one(q, i)); after.push({ on: Object.fromEntries(Object.entries(on).filter(q => q[1].length).map(([k, l]) => [k, l.map(o => o.part)])), rack, at: { ...at } }); });
+    if (waits && waits.length) say('next pass', S.passes.length - 1, `${waits.join(', ')} still hold loops at the end`);
+    // step by step: which needles hold loops when it is done (0: the same ones as before; 1: one last loop somewhere)
+    let want = null; if (S.steps.length !== SWEATER[beds].length) out.push({ part: 'model', task, rule: 'steps', what: `${SWEATER[beds].length} steps expected, the page has ${S.steps.length}` });
+    S.steps.forEach((st, i) => { const w = SWEATER[beds][i], got = Object.keys(after[st.t[st.t.length - 1] - 1].on).sort(); if (w === 1) { if (got.length !== 1) out.push({ part: 'model', task, rule: 'steps', what: `one loop should be left at the end; ${got.length} are` }); return; } want = w || want; if (got.join() !== want.slice().sort().join()) out.push({ part: 'model', task, rule: 'steps', what: `after step ${i + 1} loops should be on ${want.length} needles, ${want[0]} to ${want[want.length - 1]}; they are on ${got.length}: ${got.slice(0, 6).join(' ')} …` }); });
+    runs[beds] = { after, strokes: stroke, passes: S.passes.length };
   }
-  return out;
+  return { out, runs };
 }

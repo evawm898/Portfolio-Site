@@ -643,7 +643,7 @@
           const near = (x, y) => { let w = null; for (const b of ['F', 'B']) row[b].forEach((q, k) => { const r = Math.hypot(q.x - x, q.y - y); if (!w || r < w.r) w = { r, id: b + (k + 1) }; }); return w.id; };
           moves.push([near(xa, ya), near(xb, yb)]); continue;
         }
-        if (!/[CQ]/.test(d) && !/H/.test(d)) continue;
+        if (!/[CQAH]/.test(d)) continue;
         const L = e.getTotalLength(), N = Math.ceil(L / 0.5); if (L < pitch) continue; let p = e.getPointAtLength(0); const p0 = p;
         for (let i = 1; i <= N; i++) { const q = e.getPointAtLength(L * i / N); for (const o of dots) { if (Math.abs(p.x - o.x) > pitch * 0.46 || Math.abs(p.y - o.y) > 14) continue; const a = Math.atan2(p.y - o.y, p.x - o.x), b = Math.atan2(q.y - o.y, q.x - o.x); let t = b - a; while (t > Math.PI) t -= 2 * Math.PI; while (t < -Math.PI) t += 2 * Math.PI; o.sweep += t; } p = q; }
         if (Math.abs(p.x - p0.x) > pitch) dir = Math.sign(p.x - p0.x);

@@ -29,7 +29,7 @@
 // the worst moment of each kind)   --json=FILE   --3d | --2d | --layout (default: all three)
 // --all-actions (Animation 2 with all 256 choices)   --negative-control (planted faults must be caught)
 import fs from 'node:fs'; import path from 'node:path';
-import { serve, launch, openPage, setVariant } from './lib/km-harness.mjs';
+import { serve, launch, openPage, setVariant } from './lib/km-harness.mjs'; import { sweaterProgram } from '../../knitting-machines-sweater.js';
 const arg = Object.fromEntries(process.argv.slice(2).map(a => { const m = a.match(/^--([^=]+)(?:=(.*))?$/); return [m[1], m[2] ?? true]; }));
 const JOBS = +(arg.jobs || 4), T00 = Date.now(), QUICK = !!arg.quick;
 const range = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
@@ -44,6 +44,18 @@ const ACTS = ['knit', 'tuck', 'miss', 'transfer'];
 // six passes that put every action beside every other, in both orders
 const PAIRS = [['knit', 'tuck', 'miss', 'transfer'], ['knit', 'knit', 'miss', 'tuck'], ['tuck', 'tuck', 'knit', 'transfer'], ['transfer', 'transfer', 'tuck', 'knit'], ['transfer', 'knit', 'miss', 'miss'], ['tuck', 'transfer', 'miss', 'knit']];
 const ALL = []; for (const a of ACTS) for (const b of ACTS) for (const c of ACTS) for (const d of ACTS) ALL.push([a, b, c, d]);
+function sweaterParts(beds) {
+  const P = sweaterProgram(beds), T = s => s / P.total, seen = new Set(), out = [];
+  P.steps.forEach((s, i) => {
+    if (!s.slow && s.kind !== 'off') { const z = P.steps[i - 1]; if (z.stage !== s.stage || z.slow) out.push([s.t0 - 0.05, Math.min(s.t0 + 1.2, P.total), 500]); return; }
+    const q = [s.stage, s.kind, s.dir, s.say].join('|'); if (seen.has(q)) return; seen.add(q);
+    if (!s.ops.length) { out.push([s.t0 - 0.04, Math.min(s.t1 + 0.1, P.total), 100]); return; }
+    // (over the first needles of the pass that work together, and as the pass ends)
+    const X = s.ops.map(o => o.X), at = x => s.t0 + s.dur * (0.18 + 0.82 * (x - s.a) / (s.b - s.a)), m = X[Math.floor(X.length * 0.4)];
+    const [a, b] = [at(m - 1.6 * s.dir), at(m + 1.6 * s.dir)]; out.push([Math.max(s.t0, a), Math.min(s.t1, b), 160]); out.push([s.t1 - 0.12, Math.min(s.t1 + 0.12, P.total), 80]);
+  });
+  return out.map(([a, b, n]) => () => range(T(a), Math.min(1, T(b)), per(n)));
+}
 export const TASKS = [
   { player: 'cycle', name: 'Animation 1', v: {}, ts: () => [...range(0, 1, per(240)), ...range(0, 1, per(240))] },
   { player: 'cycle', name: 'Animation 1, take-down off', v: { off: true }, ts: () => range(0, 1, per(220)) },
@@ -58,9 +70,9 @@ export const TASKS = [
   // fourteen, over which the finished tube takes on a new length, then the whole film loosely)
   ...[[false, 0.3], [true, 0.3167], [true, 0.5834]].map(([zones, t0]) => ({ player: 'circ', name: `Animation 5${zones ? ', zones' : ''}`, v: { zones }, parts: [() => range(t0, t0 + 2 / 480, per(240)), () => range(t0, t0 + 14 / 480, per(280)), ...(t0 < 0.5 ? [() => loose(range(0, 1, per(240)))] : [])] })),
   { player: 'twobed', name: 'Animation 6', v: {}, parts: [() => range(0, 0.6, per(500)), () => range(0.6, 0.79, per(420)), () => range(0.79, 1, per(420))] },
-  // (hundreds of needles' work in one film: eleven stretches finely enough to follow each needle, over every kind of pass and the joins
-  // between them, and the whole film loosely)
-  ...[4, 2].map(beds => ({ player: 'garment', name: `Animation 7, ${beds === 4 ? 'four' : 'two'} beds`, v: { beds }, parts: [...[0, 0.034, 0.061, 0.1, 0.15, 0.2, 0.35, 0.504, 0.6, 0.8, 0.915].map(a => () => range(a, a + 0.006, per(200))), ...[0, 1, 2, 3].map(k => () => loose(range(k / 4, (k + 1) / 4, per(400))))] })),
+  // (hundreds of needles' work in one film: every kind of pass where the carriage is over the needles, every racking, the joins
+  // between passes and the first of each quick repeat, finely enough to follow each needle; and the whole film loosely)
+  ...[4, 2].map(beds => ({ player: 'garment', name: `Animation 7, ${beds === 4 ? 'four' : 'two'} beds`, v: { beds }, parts: [...sweaterParts(beds), ...[0, 1, 2, 3].map(k => () => loose(range(k / 4, (k + 1) / 4, per(400))))] })),
   { player: 'weftwarp', name: 'Animation 8', v: {}, ts: () => range(0, 1, per(660)) },
   { player: 'caston', name: 'Cast-on', v: {}, ts: () => range(0, 1, per(660)) },
   { player: 'bindoff', name: 'Bind-off', v: {}, parts: [0, 1, 2, 3].map(k => () => range(k / 4, (k + 1) / 4, per(420))) },
