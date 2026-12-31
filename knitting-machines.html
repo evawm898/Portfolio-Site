@@ -190,7 +190,7 @@
         <label class="km-label km-label--inline" for="km-scrub">Scrub</label>
         <input id="km-scrub" class="km-range km-range--wide" type="range" min="0" max="1000" step="1" value="200" data-km-scrub aria-label="Position in the knit cycle">
         <button type="button" class="km-btn" data-km-takedown aria-pressed="false">Take-down off</button>
-        <span class="km-3d-ctl" data-km3d-ctl hidden><button type="button" class="km-btn" data-km3d-wave aria-pressed="false">Needles one after another</button><button type="button" class="km-btn" data-km3d-back aria-pressed="false">Show back bed</button><button type="button" class="km-btn" data-km3d-side aria-pressed="false">Side view, cut open</button><button type="button" class="km-btn" data-km3d-reset>Reset view</button></span>
+        <span class="km-3d-ctl" data-km3d-ctl hidden><button type="button" class="km-btn" data-km3d-back aria-pressed="false">Show back bed</button><button type="button" class="km-btn" data-km3d-side aria-pressed="false">Side view, cut open</button><button type="button" class="km-btn" data-km3d-reset>Reset view</button></span>
       </div>
       <ol class="km-stagebar" aria-label="Stages">
         <li><button type="button" data-km-stage="1">1 Rest</button></li>
@@ -200,6 +200,7 @@
         <li><button type="button" data-km-stage="5">5 Knock-over</button></li>
         <li><button type="button" data-km-stage="6">6 Stitch formation</button></li>
       </ol>
+      <p class="km-cap" data-km-cycle-cap aria-live="polite"></p>
       <p class="km-alert" data-km-cycle-msg hidden><b>&#x2715; No stitch.</b> With the take-down off, nothing holds the fabric down: the old loop rides up with the needle and never gets past the latch. The latch stays shut, the new yarn misses the hook, and no stitch forms.</p>
     </div>
 

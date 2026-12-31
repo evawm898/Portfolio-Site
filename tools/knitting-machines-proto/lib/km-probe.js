@@ -396,7 +396,8 @@
   // finely as they move, and a yarn that still jumps at the finest step is a snap.
   // ---------------------------------------------------------------------------------------------
   K.hop = 0.35; K.deep = 6; K.extra = 3;
-  K.run = async ({ player, ts, wrap = false, only = null }) => {
+  // (loose: samples too far apart to say how a yarn moved between them)
+  K.run = async ({ player, ts, wrap = false, only = null, loose = false }) => {
     const mod = await import('/knitting-machines-3d.js');
     const p = window.__km[player]; p.userPaused = true; p.pause();
     let frame = null;
@@ -408,7 +409,7 @@
     };
     const at = t => { frame = { t, v: {}, scenes: new Set() }; p.seek(t); const f = frame; f.scenes = null; return f; };
     const rec = [];                                 // { t, view: { out, len } }
-    const keep = (f, hops) => { const o = { t: f.t, v: {} }; for (const id in f.v) o.v[id] = { out: f.v[id].out, len: f.v[id].ys.map(y => [y.name, y.line.len]), hop: hops && hops[id] }; rec.push(o); };
+    const keep = (f, hops) => { const o = { t: f.t, v: {}, loose }; for (const id in f.v) o.v[id] = { out: f.v[id].out, len: f.v[id].ys.map(y => [y.name, y.line.len]), hop: hops && hops[id] }; rec.push(o); };
     const hops = (a, b) => { const o = {}; for (const id in b.v) if (a.v[id] && a.v[id].ys.length && b.v[id].ys.length) { const m = K.moved(a.v[id].ys, b.v[id].ys); if (m.d > K.hop) o[id] = { d: m.d, at: m.at, who: m.who, dt: b.t - a.t }; } return o; };
     // (a drawing that jumps everywhere could be halved for ever: after K.extra frames a stretch, a move seen
     // between two neighbouring samples is reported as it stands, with the time between them)
@@ -420,7 +421,7 @@
     };
     let last = at(ts[0]); keep(last);
     // (time running back to 0 is the join to the next pass: one hop, nothing to halve)
-    for (let i = 1; i < ts.length; i++) { const f = at(ts[i]); if (f.t < last.t) keep(f, hops(last, f)); else step(last, f, K.deep); last = f; }
+    for (let i = 1; i < ts.length; i++) { const f = at(ts[i]); if (loose) keep(f); else if (f.t < last.t) keep(f, hops(last, f)); else step(last, f, K.deep); last = f; }
     mod.PROBE.view = null;
     return rec;
   };

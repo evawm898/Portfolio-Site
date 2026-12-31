@@ -334,8 +334,11 @@ export function parts() {
   const blade = new THREE.BoxGeometry(0.42, L - 0.2, 0.3); blade.translate(0, (L - 0.2) / 2, 0);
   const spoon = new THREE.SphereGeometry(0.5, 18, 10); spoon.scale(1.0, 1.35, 0.5); spoon.translate(0, L - 0.05, 0.02);
   const rivet = new THREE.CylinderGeometry(0.27, 0.27, N.T + 0.16, 14); rivet.rotateZ(Math.PI / 2);
+  // the transfer spring: one leaf beside the stem, bowed out in the middle, on the side where the other bed's needle comes up; and the
+  // shoulder, a step on the stem just behind where the raised loop stops
   const spring = new THREE.SphereGeometry(1, 18, 8); spring.scale(0.22, 3.4, 0.5);
-  PARTS = { steel, latchMat, body, blade, spoon, rivet, spring };
+  const shoulder = new THREE.BoxGeometry(N.T + 0.24, 0.8, 0.9); shoulder.translate(0, SPRING_FRONT - 1.1, -0.95);
+  PARTS = { steel, latchMat, body, blade, spoon, rivet, spring, shoulder };
   return PARTS;
 }
 // one needle: a group in the needle's frame; place(x, e, alpha) moves it along its trick
@@ -344,7 +347,8 @@ export function makeNeedle(scene, bed = 'front') {
   const g = new THREE.Group(); g.matrixAutoUpdate = false; g.name = bed + ' needle';
   g.add(named('stem and hook', new THREE.Mesh(K.body, K.steel)));
   const r = named('rivet', new THREE.Mesh(K.rivet, K.steel)); r.position.set(0, N.PIV.a, N.PIV.b); g.add(r);
-  for (const sx of [-1, 1]) { const sp = named('transfer spring', new THREE.Mesh(K.spring, K.steel)); sp.position.set(sx * (N.T / 2 - 0.02), N.SPRING, -0.95); g.add(sp); }
+  { const sp = named('transfer spring', new THREE.Mesh(K.spring, K.steel)); sp.position.set(N.T / 2 - 0.02, N.SPRING, -0.95); g.add(sp); }
+  g.add(named('shoulder', new THREE.Mesh(K.shoulder, K.steel)));
   const latch = new THREE.Group(); latch.position.set(0, N.PIV.a, N.PIV.b);
   latch.add(named('latch blade', new THREE.Mesh(K.blade, K.latchMat)), named('latch spoon', new THREE.Mesh(K.spoon, K.latchMat))); g.add(latch);
   scene.add(g);
@@ -1673,19 +1677,23 @@ export function knitRow(scene, opts) {
     // on: the block being knitted; the others' yarns go up from their last stitch to their carriers' tips.
     // row.plate: { active, passive }, a second yarn in the same stitches, lying behind the first)
     const B = row.blocks, PL = row.plate, yo2 = { ...yo, raw: true };
-    const cutBlocks = q0 => {
+    const cutBlocks = (q0, k) => {
       const q = relax ? q0 : yarnPath(q0), r = q[0].x < q[q.length - 1].x ? q : q.slice().reverse(), out = [];
-      const at = (p, v, x) => p.clone().lerp(v, clamp((x - p.x) / ((v.x - p.x) || 1)));
+      // (where the course passes the middle between two blocks, and from there back along the yarn: its x alone is no measure, a loop's legs
+      // lean over it. L: the length up to each point)
+      const L = [0]; for (let i = 1; i < r.length; i++) L.push(L[i - 1] + r[i].distanceTo(r[i - 1]));
+      const all = L[L.length - 1], pt = l => { const f = L.findIndex(v => v > l), i = f < 0 ? r.length - 1 : Math.max(1, f); return r[i - 1].clone().lerp(r[i], (l - L[i - 1]) / ((L[i] - L[i - 1]) || 1)); };
+      const cut = B.at.map(x => { const i = r.findIndex((p, m) => m > 0 && p.x > x); return i < 0 ? null : L[i - 1] + (L[i] - L[i - 1]) * clamp((x - r[i - 1].x) / ((r[i].x - r[i - 1].x) || 1)); });
       for (let j = 0; j <= B.at.length; j++) {
-        const lo = j ? B.at[j - 1] + B.gap : -1e9, hi = j < B.at.length ? B.at[j] - B.gap : 1e9, a = r.findIndex(p => p.x >= lo);
-        if (a < 0 || (a === 0 && r[0].x > hi)) { out.push([]); continue; }
-        let b = r.length; if (j < B.at.length) { b = r.findIndex((p, i) => i >= a && p.x > hi); if (b < 0) b = r.length; }
-        const o = r.slice(a, b); if (a > 0) o.unshift(at(r[a - 1], r[a], lo)); if (b < r.length) o.push(at(r[b - 1], r[b], hi));
-        out.push(o.length > 1 ? o : []);
+        // (the yarn being laid runs on to its own carrier)
+        const free = q => k === 0 && j === B.on && M.dir * q > 0, c0 = j ? cut[j - 1] : 0, c1 = j < B.at.length ? cut[j] : null;
+        const lo = !j || free(-1) ? 0 : c0 == null ? all : c0 + B.gap, hi = c1 == null || free(1) ? all : c1 - B.gap;
+        if (hi - lo < 1) { out.push([]); continue; }
+        out.push([pt(lo), ...r.filter((p, i) => L[i] > lo + 0.02 && L[i] < hi - 0.02).map(p => p.clone()), pt(hi)]);
       }
       return out;
     };
-    const courses = B && [Y.nw, Y.old, ...Y.fabric].map(cutBlocks);
+    const courses = B && [Y.nw, Y.old, ...Y.fabric].map((q, k) => cutBlocks(q, k));
     if (B) {
       const ends = courses.map(c => c.map(o => [o[0], o[o.length - 1]])), inner = (j, s) => (s ? j < B.at.length : j > 0), side = q => (M.dir * q > 0 ? 1 : 0);
       // (q goes on from the end of o, in one curve with its last few millimetres)
@@ -1699,11 +1707,13 @@ export function knitRow(scene, opts) {
         if (o.length < 2) return;
         const s = side(k % 2 ? 1 : -1), d = ends[k + 1]?.[j]?.[s];           // (where this course starts: at the end of the one before it)
         const rise = (k === 0 && j !== B.on ? 1 - s : k === 1 && !ends[0][j][0] ? 1 - s : null);
-        if (d && inner(j, s)) { const e = o[s ? o.length - 1 : 0]; add(o, s, edgeLoop(d, e, s ? 1 : -1, 0.3).reverse()); }
+        // (the block's edge: from the end of the last course the yarn goes on down and out, turns up in the space between the two blocks,
+        // and comes round into this one)
+        const up = (p, sd, H, q) => q.map(([x, y]) => V(p.x + sd * (x > 1.01 || y < 2 ? x : x - 0.6 * smoothstep(4.5, 8, H)), p.y + (y > 1.3 ? y - 3.9 + H : y), p.z));
+        if (d && inner(j, s)) { const e = o[s ? o.length - 1 : 0]; add(o, s, [...up(d, s ? 1 : -1, e.y - d.y, [[0, 0], [0.42, -0.2], [0.85, 0], [1.05, 0.5], [1.05, 1.2], [1, 2.7], [0.8, 3.4]]).map((p, m) => { p.z = lerp(d.z, e.z, m / 7); return p; })].reverse()); }
         if (rise != null) {
-          // (it leaves the course in a bend, not a corner)
-          const e = o[rise ? o.length - 1 : 0], t = B.tips[j], sd = rise ? 1 : -1, bow = (f, x) => { const q = e.clone().lerp(t, f); q.x += sd * x; return q; };
-          add(o, rise, [bow(0.03, 0.35), bow(0.09, 0.5), bow(0.2, 0.5), bow(0.35, 0.35), bow(0.55, 0.15), bow(0.75, 0.05), ...[0, 1.2, 3, 8, opts.upTo ?? 26].map(h => t.clone().add(V(0, h, 0)))]);
+          const l = o.length - 1, e = o[rise ? l : 0], t = B.tips[j], sd = rise ? 1 : -1, w = e.clone().sub(o[rise ? l - 2 : 2]).normalize(), hi = smoothstep(-1, 2, e.y), up2 = smoothstep(3, 6, e.y), p1 = e.clone().addScaledVector(w, 0.45 - 0.27 * hi + 0.4 * up2), p2 = p1.clone().add(V(sd * (0.36 * (1 - hi) + 0.3 * up2), 0.28 + 0.1 * up2, 0)), p3 = p2.clone().add(V(sd * (0.12 * (1 - hi) + 0.3 * up2), 0.7 + 0.6 * up2, 0));
+          add(o, rise, [p1, p2, p3, ...[0.2, 0.4, 0.6, 0.8].map(f => p3.clone().lerp(t, f).add(V(sd * 0.1 * (1 - f), 0, 0))), ...[0, 1.2, 3, 8, opts.upTo ?? 26].map(h => t.clone().add(V(0, h, 0)))]);
         }
       }));
     }
@@ -1711,9 +1721,9 @@ export function knitRow(scene, opts) {
       const nm = name + (B ? '.' + 'abcdefgh'[j] : ''), m = B ? B.mats[j][shade === 'active' ? 'active' : 'passive'] : mat;
       if (q.length < 2) { tubes.hide(nm); return; }
       if (PL) { const base = (relax ? q : yarnPath(q)).map(p => p.clone()); bedClearance(rootOf(scene))(base); const [a, b] = platePair(base); const yp = { ...yo2, asIs: true }; tubes.set(nm, a, m, PLATE_R, yp); tubes.set(nm + '.z', b, shade === 'active' ? PL.active : PL.passive, PLATE_R, yp); }
-      else { tubes.set(nm, q, m, undefined, B ? yo2 : yo); tubes.hide(nm + '.z'); }
+      else { tubes.set(nm, q, m, B ? YR * 0.84 : undefined, B ? yo2 : yo); tubes.hide(nm + '.z'); }
     });
-    for (const id in tubes.all) if (/\.[a-h]$/.test(id) !== !!row.blocks) tubes.hide(id);
+    for (const id in tubes.all) { const b = /\.([a-h])$/.exec(id); if (!!b !== !!B || (b && b[1].charCodeAt(0) - 97 > B.at.length)) tubes.hide(id); }
     put('new', Y.nw, mats.active, 'active', 0);
     put(row.oldName || (B ? 'held' : 'old'), Y.old, mats.passive, 'passive', 1);
     for (const id of ['old', 'held']) if (id !== (row.oldName || (B ? 'held' : 'old'))) for (const q of ['', '.z']) tubes.hide(id + q);
@@ -2249,7 +2259,7 @@ export function liveFabric(tubes, name, xs, st, o = {}) {
       const yo = segs[j][2] ? { raw: true, ...o.yarn } : { ds: 0.25, smooth: 1, ...o.yarn };
       // (C[c].plate: a second yarn in the same stitches, lying behind the first: platePair)
       if (C[c].plate) { const [pa, pb] = platePair(yarnPath(segs[j][0], yo), V(0, 0, -1)); tubes.set(nm, pa, segs[j][1] ? M.active : M.passive, PLATE_R, { ...yo, raw: true }); tubes.set(nm + '.z', pb, segs[j][1] ? C[c].plate.active : C[c].plate.passive, PLATE_R, { ...yo, raw: true }); }
-      else tubes.set(nm, segs[j][0], segs[j][1] ? M.active : M.passive, undefined, yo);
+      else tubes.set(nm, segs[j][0], segs[j][1] ? M.active : M.passive, o.yarn && o.yarn.r, yo);
     }
   });
   for (const id in tubes.all) { const m = /^\D+?(\d+)(?:\.[a-h])?(?:\.z)?$/.exec(id); if (m && (+m[1] < B0 || +m[1] >= B0 + nC)) tubes.hide(id); }
@@ -3165,7 +3175,7 @@ export function mountCarrier3D(el, hooks, o = {}) {
     yarnMats.forEach((m, j) => { m.active.color.set(YARN3[j].active).lerp(new THREE.Color(YARN3[j].passive), hand); m.active.emissive.copy(m.active.color); });
     row.plate = plating ? yarnMats[1] : null;
     const seams = blocks.slice(1).map(([a]) => (xs[a - 1] + xs[a]) / 2);
-    row.blocks = intarsia ? { at: seams, gap: SEAM, mats: yarnMats } : null;
+    row.blocks = intarsia ? { at: seams, gap: SEAM + 0.32, mats: yarnMats } : null;
     // (intarsia: at a seam the first block's carrier has stopped before it, and the next block's was waiting just past it)
     let bi = 0;
     seams.forEach((x, k) => { if (Math.abs(MM.cx - x) < SEAM) MM.cx = x + (MM.cx < x ? -SEAM : SEAM); if (MM.cx > x) bi = k + 1; });
@@ -3205,7 +3215,7 @@ export function mountCarrier3D(el, hooks, o = {}) {
         courses.push({ lo: 0, hi: half - 1, active: now, g: now ? gk : 1, join: q > q0 ? sd : 0, laid: now ? [cx, dir, seg(t, 0, TM.t0 + 0.4 * TM.dur)] : null,
           mats: yarnMats[ofPass(Math.max(q, 0))], matsOf: intarsia ? k => yarnMats[blockOf(k)] : null, plate: plating ? yarnMats[1] : null });
       }
-      const PY = { ds: 0.35, smooth: 3, radial: 8 };
+      const PY = { ds: 0.35, smooth: 3, radial: 8, r: 0.92 * YR };
       fab.F = liveFabric(fab.tF, 'f', fx, { courses, base: q0 + 2, level: false }, { mats: yarnMats[0], yarn: PY });
       if (plating) liveFabric(fab.tB, 'f', fx, { courses, base: q0 + 2, level: false }, { mats: yarnMats[0], yarn: PY });
       const F = fab.F;

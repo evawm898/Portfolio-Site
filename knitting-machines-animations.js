@@ -162,20 +162,31 @@ export function cycleState(action, tau, { K, s, stitch = 26, takedown = true, pi
 // ------------------------------------------------------------------------------------------------
 // §2b · ANIMATION 1 — one needle, one stitch, slowed down
 // ------------------------------------------------------------------------------------------------
+// what the middle needle is doing (shown under Animation 1)
+const SAY1 = [
+  '<b>Rest.</b> Every needle holds one loop, in its hook.',
+  '<b>Clearing.</b> The needle rises. Its old loop stays where the fabric holds it, so it slides down the stem, past the open latch.',
+  '<b>Feeding.</b> The old loop is on the stem. The carrier lays the new yarn into the open hook.',
+  '<b>Latch closing.</b> The needle comes down. The old loop pushes the latch shut over the new yarn.',
+  '<b>Knock-over.</b> The old loop rides over the shut hook and drops off. The needle now holds only the new yarn.',
+  '<b>Stitch formation.</b> The needle draws the new yarn down through the old loop. That is the new loop, and the old one has joined the fabric.',
+];
 function mountKnitCycle(root) {
   const el = root.querySelector('[data-km="cycle"]'); if (!el) return;
   const cam = el.querySelector('svg.km-cycle__cam'), sw = el.querySelector('svg.km-cycle__swatch');
   const scrub = el.querySelector('[data-km-scrub]'), stitchIn = el.querySelector('[data-km-stitch]'), stitchOut = el.querySelector('[data-km-stitch-out]');
   const tdBtn = el.querySelector('[data-km-takedown]'), steps = el.querySelectorAll('[data-km-stage]'), msg = el.querySelector('[data-km-cycle-msg]');
   const K = 0, s = 2.2;
-  const state = { stitch: 11, takedown: true };
+  // (the needles work one after another; the stages, and the words below, follow the middle one: its own cycle runs from .16 to .84 of the film)
+  const state = { stitch: 11, takedown: true, wave: true };
+  const ofMid = t => (state.takedown ? clamp((t - 0.16) / 0.68) : t), toFilm = u => (state.takedown ? 0.16 + 0.68 * u : u);
   let three = null;
   const stitchDepth = v => 6 + 2.6 * v;                           // stitch value (6..16) -> units below K
   cam.setAttribute('viewBox', '0 0 300 170');
   const render = t => {
     const depth = stitchDepth(state.stitch), pitch = 16 + depth * 0.4;
     const st = cycleState('knit', t, { K, s, stitch: depth, takedown: state.takedown, pitch });
-    const td = state.takedown, sg = stageAt(t);
+    const td = state.takedown, sg = stageAt(ofMid(t));
     if (three) three.draw(t);
     // cam path panel: needle height against time, the butt riding it
     const yOf = y => 28 + (y - (K - 6 - 66 * s)) * 0.5, xOf = tt => 22 + 256 * tt;
@@ -193,11 +204,13 @@ function mountKnitCycle(root) {
     if (scrub && document.activeElement !== scrub) scrub.value = String(Math.round(t * 1000));
     steps.forEach(b2 => b2.setAttribute('aria-current', String(+b2.dataset.kmStage === sg.n)));
     if (msg) msg.hidden = !st.failed;
+    if (say) { say.hidden = st.failed; const w = SAY1[sg.n - 1]; if (say.dataset.at !== w) { say.dataset.at = w; say.innerHTML = w; } }
   };
-  const p = makePlayer('cycle', el, { duration: 14, render, still: 0.2 });
+  const say = el.querySelector('[data-km-cycle-cap]');
+  const p = makePlayer('cycle', el, { duration: 14, render, still: 0.3 });
   bindPlay(el.querySelector('[data-km-play]'), p);
   scrub && scrub.addEventListener('input', () => { p.userPaused = true; p.pause(); p.seek(+scrub.value / 1000); });
-  steps.forEach(b2 => b2.addEventListener('click', () => { p.userPaused = true; p.pause(); const sg = STAGES[+b2.dataset.kmStage - 1]; p.seek((sg.a + sg.b) / 2); }));
+  steps.forEach(b2 => b2.addEventListener('click', () => { p.userPaused = true; p.pause(); const sg = STAGES[+b2.dataset.kmStage - 1]; p.seek(toFilm((sg.a + sg.b) / 2)); }));
   // stitch length: the cam depth, and a swatch that loosens or tightens with it
   const drawSwatch = () => {
     if (!sw) return;
@@ -212,7 +225,7 @@ function mountKnitCycle(root) {
     drawSwatch(); p.redraw();
   };
   stitchIn && stitchIn.addEventListener('input', onStitch);
-  tdBtn && tdBtn.addEventListener('click', () => { state.takedown = !state.takedown; tdBtn.setAttribute('aria-pressed', String(!state.takedown)); const w = el.querySelector('[data-km3d-wave]'); if (w) w.disabled = !state.takedown; p.redraw(); });
+  tdBtn && tdBtn.addEventListener('click', () => { state.takedown = !state.takedown; tdBtn.setAttribute('aria-pressed', String(!state.takedown)); p.redraw(); });
   if (stitchIn) onStitch(); else drawSwatch();
   p.state = state;
   // the 3D views replace the 2D needle once they load
@@ -222,7 +235,6 @@ function mountKnitCycle(root) {
     if (!three) return;
     reveal3D(el, [], m);
     const tog = (sel, fn) => { const b = el.querySelector(sel); b && b.addEventListener('click', () => { const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', String(on)); fn(on); p.redraw(); }); };
-    tog('[data-km3d-wave]', on => three.wave(on));
     tog('[data-km3d-back]', on => three.back(on));
     tog('[data-km3d-side]', on => three.view(on ? 'side' : 'three'));
     const sideBtn = el.querySelector('[data-km3d-side]');

@@ -33,6 +33,7 @@ import { serve, launch, openPage, setVariant } from './lib/km-harness.mjs';
 const arg = Object.fromEntries(process.argv.slice(2).map(a => { const m = a.match(/^--([^=]+)(?:=(.*))?$/); return [m[1], m[2] ?? true]; }));
 const JOBS = +(arg.jobs || 4), T00 = Date.now(), QUICK = !!arg.quick;
 const range = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
+const loose = ts => Object.assign(ts, { loose: true });
 const join = (...rs) => [].concat(...rs.map((r, i) => (i ? r.slice(1) : r)));
 const per = n => Math.max(4, Math.round(n * (QUICK ? 0.3 : 1)));
 
@@ -44,19 +45,18 @@ const ACTS = ['knit', 'tuck', 'miss', 'transfer'];
 const PAIRS = [['knit', 'tuck', 'miss', 'transfer'], ['knit', 'knit', 'miss', 'tuck'], ['tuck', 'tuck', 'knit', 'transfer'], ['transfer', 'transfer', 'tuck', 'knit'], ['transfer', 'knit', 'miss', 'miss'], ['tuck', 'transfer', 'miss', 'knit']];
 const ALL = []; for (const a of ACTS) for (const b of ACTS) for (const c of ACTS) for (const d of ACTS) ALL.push([a, b, c, d]);
 export const TASKS = [
-  { player: 'cycle', name: 'Animation 1', v: {}, ts: () => [...range(0, 1, per(220)), ...range(0, 1, per(220))] },
-  { player: 'cycle', name: 'Animation 1, one after another', v: { wave: true }, ts: () => [...range(0, 1, per(240)), ...range(0, 1, per(240))] },
-  { player: 'cycle', name: 'Animation 1, take-down off', v: { off: true, wave: true }, ts: () => range(0, 1, per(220)) },
+  { player: 'cycle', name: 'Animation 1', v: {}, ts: () => [...range(0, 1, per(240)), ...range(0, 1, per(240))] },
+  { player: 'cycle', name: 'Animation 1, take-down off', v: { off: true }, ts: () => range(0, 1, per(220)) },
   { player: 'compound', name: 'Diagram C', v: {}, ts: () => range(0, 1, per(200)) },
   ...(arg['all-actions'] ? ALL : PAIRS).map(acts => ({ player: 'actions', name: 'Animation 2 · ' + acts.join(' '), v: { acts }, ts: () => range(0, 1, per(320)) })),
   { player: 'hold', name: 'Animation 3 · hold', v: {}, ts: () => range(0, 1, per(660)) },
   { player: 'transfer', name: 'Animation 3 · transfer', v: {}, ts: () => range(0, 1, per(500)) },
-  // (the needles' wave is the same in every pass but for its direction and colours: the first three passes in
-  // full, the rest at 40 samples a pass, and the joins between passes always)
-  ...[['stripes', 2], ['stripes', 3], ['intarsia', 2], ['intarsia', 3], ['intarsia', 4], ['plating', 2]].map(([mode, n]) => ({ player: 'carrier', name: `Animation 4 · ${mode} ${mode === 'plating' ? '' : n}`.trim(), v: { mode, n: mode === 'plating' ? 0 : n }, parts: [() => range(0, 1 / 12, per(200)), () => range(1 / 12, 2 / 12, per(200)), () => join(range(2 / 12, 3 / 12, per(200)), range(3 / 12, 1, per(9 * 40)))] })),
+  // (the needles' wave is the same in every pass but for its direction and colours: the first two passes in full, finely enough to follow
+  // each needle; the joins between passes; and the whole film loosely, for what touches what, not for how far things move between samples)
+  ...[['stripes', 2], ['stripes', 3], ['intarsia', 2], ['intarsia', 3], ['intarsia', 4], ['plating', 2]].map(([mode, n]) => ({ player: 'carrier', name: `Animation 4 · ${mode} ${mode === 'plating' ? '' : n}`.trim(), v: { mode, n: mode === 'plating' ? 0 : n }, parts: [...[0, 1].flatMap(p => [0, 1, 2, 3].map(q => () => range((p + q / 4) / 12, (p + (q + 1) / 4) / 12, per(240)))), ...[2, 3, 4, 11].map(p => () => range(p / 12 - 0.001, p / 12 + 0.001, per(30))), () => loose(range(2 / 12, 1, per(240)))] })),
   // (one needle goes past a feeder every 1/480 of the time, and every needle does the same thing: two of those are taken finely, then
   // fourteen, over which the finished tube takes on a new length, then the whole film loosely)
-  ...[[false, 0.3], [true, 0.3167], [true, 0.5834]].map(([zones, t0]) => ({ player: 'circ', name: `Animation 5${zones ? ', zones' : ''}`, v: { zones }, parts: [() => range(t0, t0 + 2 / 480, per(240)), () => range(t0, t0 + 14 / 480, per(280)), ...(t0 < 0.5 ? [() => range(0, 1, per(240))] : [])] })),
+  ...[[false, 0.3], [true, 0.3167], [true, 0.5834]].map(([zones, t0]) => ({ player: 'circ', name: `Animation 5${zones ? ', zones' : ''}`, v: { zones }, parts: [() => range(t0, t0 + 2 / 480, per(240)), () => range(t0, t0 + 14 / 480, per(280)), ...(t0 < 0.5 ? [() => loose(range(0, 1, per(240)))] : [])] })),
   { player: 'twobed', name: 'Animation 6', v: {}, parts: [() => range(0, 0.6, per(500)), () => range(0.6, 0.79, per(420)), () => range(0.79, 1, per(420))] },
   { player: 'garment', name: 'Animation 7, four beds', v: { beds: 4 }, parts: [0, 1, 2, 3].map(k => () => range(k / 4, (k + 1) / 4, per(700))) },
   { player: 'garment', name: 'Animation 7, two beds', v: { beds: 2 }, parts: [0, 1, 2, 3].map(k => () => range(k / 4, (k + 1) / 4, per(700))) },
@@ -88,7 +88,7 @@ export function events(task, rec) {
         const n = k.split('|')[1]; if (FED.test(n) || Number.isNaN(l)) continue;
         const h = len.get(k), prev = rec[i - 1];
         if (h && prev && f.t > prev.t) {
-          const j = Math.abs(l - h.last) / h.last; if (j > JUMP && f.t - prev.t < 2.2 / 200) add(view, 'length', n, 'between samples', j, JUMP, null);
+          const j = Math.abs(l - h.last) / h.last; if (!f.loose && j > JUMP && f.t - prev.t < 2.2 / 200) add(view, 'length', n, 'between samples', j, JUMP, null);
           h.min = Math.min(h.min, l); h.max = Math.max(h.max, l); h.last = l;
           if (h.max / h.min - 1 > STRETCH) add(view, 'length', n, 'over its time', h.max / h.min - 1, STRETCH, null);
         } else len.set(k, { last: l, min: l, max: l });
@@ -130,8 +130,9 @@ export async function run3D(edits = {}, { tasks = TASKS, quiet = false, shots = 
   const jobs = [];
   // (--window=a,b: only that stretch of the timeline; --split=n: each part of a timeline shared between n pages, while working on one)
   const [wa, wb] = String(arg.window || '0,1').split(',').map(Number), SPLIT = +(arg.split || 1);
-  const cutTo = ts => () => { const all = ts(); if (!arg.window) return all; const i0 = all.findIndex(t => t >= wa), i1 = all.findIndex(t => t >= wb); return all.slice(Math.max(0, i0 - 1), (i1 < 0 ? all.length : i1 + 1)); };
-  const shares = ts => (SPLIT === 1 ? [ts] : Array.from({ length: SPLIT }, (_, k) => () => { const all = ts(), m = all.length - 1; return all.slice(Math.floor(m * k / SPLIT), Math.floor(m * (k + 1) / SPLIT) + 1); }));
+  const like = (all, ts) => (all.loose ? loose(ts) : ts);
+  const cutTo = ts => () => { const all = ts(); if (!arg.window) return all; const i0 = all.findIndex(t => t >= wa), i1 = all.findIndex(t => t >= wb); return like(all, all.slice(Math.max(0, i0 - 1), (i1 < 0 ? all.length : i1 + 1))); };
+  const shares = ts => (SPLIT === 1 ? [ts] : Array.from({ length: SPLIT }, (_, k) => () => { const all = ts(), m = all.length - 1; return like(all, all.slice(Math.floor(m * k / SPLIT), Math.floor(m * (k + 1) / SPLIT) + 1)); }));
   for (const t of tasks) if (chosen(t)) { const parts = (t.parts || [t.ts]).flatMap(ts => shares(cutTo(ts))).filter(f => f().length > 1); parts.forEach((ts, part) => jobs.push({ t, ts, part, n: parts.length })); }
   if (!jobs.length) throw new Error(`nothing is called "${arg.only}": no animation was measured`);
   // (longest first, so the workers finish together)
@@ -145,7 +146,7 @@ export async function run3D(edits = {}, { tasks = TASKS, quiet = false, shots = 
     await setVariant(page, j.t.player, j.t.v);
     const ts = j.ts(), rec = [];
     // (in stretches, so one evaluate never runs for minutes; each starts where the last ended)
-    for (let i = 0; i < ts.length - 1; i += 120) rec.push(...(await page.evaluate(a => window.__kmp.run(a), { player: j.t.player, ts: ts.slice(i, i + 121) })).slice(i ? 1 : 0));
+    for (let i = 0; i < ts.length - 1; i += 120) rec.push(...(await page.evaluate(a => window.__kmp.run(a), { player: j.t.player, ts: ts.slice(i, i + 121), loose: !!ts.loose })).slice(i ? 1 : 0));
     j.rec = rec; j.ev = events(j.t, rec); j.frames = rec.length;
     if (shots) {
       const pick = new Map(); for (const e of j.ev) if (e.at) { const k = e.view + e.rule + e.a.replace(/\d+/g, '') + e.b.replace(/\d+/g, ''); const o = pick.get(k); if (!o || worse(e.rule, e.v, o.v)) pick.set(k, e); }
