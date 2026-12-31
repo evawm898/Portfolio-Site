@@ -47,7 +47,7 @@ const ALL = []; for (const a of ACTS) for (const b of ACTS) for (const c of ACTS
 function sweaterParts(beds) {
   const P = sweaterProgram(beds), T = s => s / P.total, seen = new Set(), out = [];
   P.steps.forEach((s, i) => {
-    if (!s.slow && s.kind !== 'off') { const z = P.steps[i - 1]; if (z.stage !== s.stage || z.slow) out.push([s.t0 - 0.05, Math.min(s.t0 + 1.2, P.total), 500]); return; }
+    if (!s.slow && s.kind !== 'off') { const z = P.steps[i - 1]; if (z.stage !== s.stage || z.slow) for (const a of [0, 0.25, 0.5, 0.75]) out.push([s.t0 - 0.05 + a, Math.min(s.t0 + 0.2 + a, P.total), 400]); return; }
     const q = [s.stage, s.kind, s.dir, s.say].join('|'); if (seen.has(q)) return; seen.add(q);
     if (!s.ops.length) { out.push([s.t0 - 0.04, Math.min(s.t1 + 0.1, P.total), 100]); return; }
     // (over the first needles of the pass that work together, and as the pass ends)

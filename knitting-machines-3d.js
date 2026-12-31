@@ -3596,7 +3596,7 @@ export function mountGarment3D(el, hooks) {
       const u = across(op), here = S.bed[op.bed][op.n], N1 = here.length;
       if (op.op === 't') addLoop(loopAt(op.bed, op.n, R, 0, ext(op.bed, op.n)), qOf(op.bed), op.loop, u);
       // (two loops knitted as one: the new loop is drawn through both, and the one on top goes with it)
-      if (op.op === 'k' && N1 > 1) here.forEach((l, j) => addLoop(loopAt(op.bed, op.n, R, (N1 - 1 - j) * (j ? 1 : 1 - ease(u)), ext(op.bed, op.n)), qOf(op.bed), l, j ? 1 - ease(u) : null));
+      if (op.op === 'k' && N1 > 1) here.forEach((l, j) => addLoop(loopAt(op.bed, op.n, R, (N1 - 1 - j) * (j ? 1 : 1 - ease(seg(u, 0.38, 1))), ext(op.bed, op.n)), qOf(op.bed), l, j ? 1 - seg(u, 0, 0.42) : null));
       if (op.op !== 'x') continue;
       const v = way(op);
       here.forEach((l, j) => {
@@ -3626,9 +3626,10 @@ export function mountGarment3D(el, hooks) {
     if (feed) {
       // (along above its rail to the carrier, down beside the carrier, through under its foot to the needle)
       const g = carriers[st.car - 1], id = ['B', 'A', 'C'][st.car - 1], x = g.position.x, z = g.position.z, zl = z + (z > 0 ? -0.65 : 0.65), m = yarnM[id];
-      tubes.set('feed', [V(XN(-8), RAILY + 1, zl), V(x - 1.4, RAILY + 1, zl), V(x - 0.2, RAILY + 0.55, zl), V(x, RAILY - 0.8, zl), V(x, 5, zl), V(x, 3.6, zl), feed], m, 0.18, { smooth: 4, ds: 0.3 });
+      for (let c = 1; c < 4; c++) if (c !== st.car) tubes.hide('feed' + c);
+      tubes.set('feed' + st.car, [V(XN(-8), RAILY + 1, zl), V(x - 1.4, RAILY + 1, zl), V(x - 0.2, RAILY + 0.55, zl), V(x, RAILY - 0.8, zl), V(x, 5, zl), V(x, 3.6, zl), feed], m, 0.18, { smooth: 4, ds: 0.3 });
       const [w0, w1] = st.feeds[st.car], xc = S.car[st.car].x, op = seg((xc - w0) * st.dir, 0, 0.5) * seg((w1 - xc) * st.dir, 0, 0.5); m.transparent = op < 1; m.opacity = op;
-    } else tubes.hide('feed');
+    } else for (let c = 1; c < 4; c++) tubes.hide('feed' + c);
     // the garment hanging through the gap
     const Rr = S.rounds;
     const yokeH = Math.max(0, Rr.Y) * HC, drop = S.off * 40;
