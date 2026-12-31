@@ -24,11 +24,11 @@ Guidance for Claude Code sessions working in this repository.
   same `main`, so nothing may be written for one host only:
   - Headers and redirects are in `_headers` / `_redirects` (both hosts read them) and in `netlify.toml` (Netlify). The three
     are held equal by `node tools/cloudflare/verify-parity.mjs`; **a new redirect or header goes in all of them**.
-  - **No Function is deployed on either host** (Dec 22): the saved-designs gallery (`/api/designs`, a Pages Function on Workers KV
-    and a Netlify function) went with the Flower generator. The gate fails if `functions/`, `_routes.json`, `netlify/functions/`,
-    a `[functions]` block, a rewrite or a `package.json` comes back. If a Function is ever added again, both hosts need it, with
-    its rules in one shared module and a gate that drives both adapters (what `api-lib/` and `verify-designs.mjs` were; see git
-    history before `Delete Flower`). Pages code may not use `Buffer`, `process` or any Node global (no Node-compat flag is set).
+  - **One Function is deployed, on Netlify only: the Bloom design library** (Eva, Dec 31: Netlify Functions + Netlify Blobs, no other
+    service). Read `docs/bloom-library.md`. It lives in `netlify/functions/bloom-library/`; `package.json` holds its one pinned
+    dependency. There is still no root `functions/`, `_routes.json`, `[functions]` block or rewrite, and the gate fails if one appears.
+    If Cloudflare serves the domain, the page calls the Netlify host by itself; nothing is written for Cloudflare. (The Dec 22 rule
+    that a Function needs an adapter on both hosts was for the retired gallery.)
   - **No tracked file may pass 25 MiB** (Cloudflare Pages refuses the deploy); the gate warns at 22 and fails at 24. The
     largest, `tools/bloom-harness.mjs`, was 23.38 MiB on Dec 21 and grows every bloom session: split it before it fails.
   - A `404.html` must stay at the root (without one Cloudflare Pages answers every unknown path with the home page, status 200).
@@ -730,6 +730,16 @@ FOR SCOPING** (the design-file session, Oct 13; feature map §11 Q3.9 — read
   route (ad) is the every-control-is-a-field check with the REGISTRY as the census.
 - Measured: 1,302 of 1,302 live matrix rows round-trip clean and identical; 0 matrix rows added;
   `bloom-geometry.js` untouched (sha-identical to `main`).
+
+**THE DESIGN LIBRARY: SAVE AND OPEN DESIGNS, SYNCED, BEHIND ONE PASSPHRASE** (Dec 31, Eva's ruling — read `docs/bloom-library.md`
+before touching `bloom-library.js`, `netlify/functions/bloom-library/`, `openDesign` or `viewThumb` in bloom.js).
+- `core.mjs` holds every rule and `index.mjs` only fits it to Netlify. The passphrase is `BLOOM_LIBRARY_PASSPHRASE` in Netlify's settings;
+  it is never in the repo, and there is no default. A preview deploy has its own store.
+- The design file is kept as TEXT, byte for byte. Opening is every control back to its default, then `applyDesign`: the shipped reader and migrations.
+- Nothing is silently discarded: `setAside()` runs before anything replaces the page's design. A new way of replacing it must call `library.replacing()`.
+- `library.changed()` is called from `regenerate()`; the page asks the network nothing until the library is used (page-health holds the console clean).
+- Gate: `node tools/verify-bloom-library.mjs` (`--no-browser`, `--negative-control`; own workflow `bloom-library.yml`). Try it with
+  `BLOOM_LIBRARY_PASSPHRASE=… node tools/bloom-library-dev.mjs` after `npm install`.
 
 **A SUBSET LOADS AS A NEW DESIGN; THE OLD LOAD PATH IS UNTOUCHED; A PHOTO SUBSET IS VALIDATED ON THE REAL
 PAGE; CONFIDENCES LIVE IN A SIDECAR** (photo-to-bloom S1, Nov 3 — Eva's rulings 2 and 6; read §7 and §9 of

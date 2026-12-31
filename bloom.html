@@ -88,6 +88,19 @@
 
 <aside class="bl-panel" aria-label="Bloom controls">
   <div class="bl-eyebrow">Bloom</div>
+  <!-- THE DESIGN LIBRARY (bloom-library.js; docs/bloom-library.md): page chrome,
+       outside #panelControls like the scope bar below. First in the panel so
+       Save is in reach on a phone without a scroll. The download and upload
+       buttons at the foot of the panel are unchanged. -->
+  <div id="libBar" class="bl-lib">
+    <p class="bl-lib-now"><span id="libName">Untitled</span><span id="libMark" class="bl-lib-mark" hidden>unsaved changes</span></p>
+    <div class="bl-actions bl-actions--lib">
+      <button id="libSave" class="bl-btn bl-btn--primary" type="button">Save</button>
+      <button id="libSaveAs" class="bl-btn" type="button">Save as&hellip;</button>
+      <button id="libOpen" class="bl-btn" type="button">Library</button>
+    </div>
+    <p id="libNote" class="bl-lib-note" role="status" hidden></p>
+  </div>
   <!-- THE SCOPE BAR (Scoping-b): shown only while Per-layer values (RADIAL) or
        Per-petal values (FAN) is on. Picking a layer or a petal makes the panel
        below edit just that scope; the pick is view state — never saved, never
@@ -141,6 +154,15 @@
   <div id="designStatus" class="bl-readout bl-design-status" aria-live="polite" hidden></div>
   <div id="readout" class="bl-readout" aria-live="polite"></div>
 </aside>
+
+<dialog id="libDialog" class="bl-lib-dialog" aria-labelledby="libTitle">
+  <header class="bl-lib-head">
+    <h2 id="libTitle">Library</h2>
+    <button id="libClose" class="bl-btn" type="button">Close</button>
+  </header>
+  <p id="libSaid" class="bl-lib-note" role="status" hidden></p>
+  <div id="libView"></div>
+</dialog>
 
 <script type="module" src="bloom.js"></script>
 </body>

@@ -1,6 +1,6 @@
 node_modules/
-# There is no package.json or package-lock.json: the one dependency (@netlify/blobs, for the retired Flower gallery) went
-# with it. Local dev deps are installed with `npm i --no-save`.
+# package.json holds one dependency, @netlify/blobs, for the Bloom design library's function (docs/bloom-library.md).
+# Local dev deps are still installed with `npm i --no-save`, in ONE command (a second one prunes the first's).
 
 # Skirt panelizer (Python tooling) — scratch outputs stay out of git;
 # the final SVG/report in skirt/ ARE committed (the page depends on them).
@@ -67,3 +67,6 @@ fabric-cards*.json
 
 # /draper: projects as the page exports them, and Seamly2D files of the user's own. They never go into the repository (tools/draper/PLAN.md, privacy).
 *.draper-project.json
+
+# tools/verify-bloom-library.mjs --negative-control writes mutated copies of the function here and removes them.
+tools/.library-mutant-*/

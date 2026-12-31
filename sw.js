@@ -27,7 +27,7 @@
                         is padded to several MB of quota by Chrome); a response that comes back opaque is passed
                         through and not stored. Capped at CDN_MAX entries.
    WHAT IS NEVER CACHED (and never intercepted: the request goes straight to the network)
-     /api/* (nothing is served there now: the flower gallery that was is retired; the rule is kept in case a path returns),
+     /api/* (the Bloom design library, docs/bloom-library.md),
      /.netlify/functions/*, any non-GET, any same-origin URL with a query string other than ?source=homescreen
      and the tab icons' ?v=N,
      artist-tracker (private; always hits the network), range requests (audio / video), and every host not named
