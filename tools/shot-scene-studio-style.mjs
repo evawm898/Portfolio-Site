@@ -1,13 +1,11 @@
 #!/usr/bin/env node
 // shot-scene-studio-style.mjs — still lifes of scene 4's cats, on every surface.
 //
-//   node tools/shot-scene-studio-style.mjs <out.png> [--set surfaces|eyes] [--at 2026-12-31T17:00:00Z,...]
-//                                          [--root <tree>] [--cats 3] [--cell 380] [--title "..."]
+//   node tools/shot-scene-studio-style.mjs <out.png> [--at 2026-12-31T17:00:00Z,...] [--root <tree>]
+//                                          [--cats 3] [--cell 380] [--title "..."]
 //
-//   surfaces  a row for each surface, a column for each cat: what "every cat on
-//             every surface" looks like at one moment (or, with several, at each)
-//   eyes      the two candidates side by side, without eyes and with them, on
-//             the chaise and on the floor
+// A row for each surface, a column for each cat: what "every cat on every
+// surface" looks like at one moment (or, with several, at each).
 //
 // Drawn by the SHIPPED modules (of `--root`, so an older tree can be drawn
 // beside this one) on a page this tool serves. A cat is put on its surface and
@@ -29,7 +27,7 @@ const args = process.argv.slice(2);
 const opt = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
 const REPO = path.resolve(opt('root', path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')));
 const OUT = path.resolve(args[0] || 'studio-style.png');
-const SET = opt('set', 'surfaces'), CATS = +opt('cats', 3), CELL = +opt('cell', 380);
+const CATS = +opt('cats', 3), CELL = +opt('cell', 380);
 const AT = opt('at', '2026-12-31T17:00:00Z').split(',').map(s => Date.parse(s));
 fs.mkdirSync(path.dirname(OUT), { recursive: true });
 
@@ -89,9 +87,8 @@ window.sheet = ({ rows, cols, cell, head, left, title }) => {
       if (node === 'sill') { const l = Room.ledgeAt(path_, sillL * s); px = l.x; z = l.z; }
       const cat = createCat({ id: q.id, seed: 11 + i * 7, node, x: px, z, heading, posture: q.posture });
       for (let k = 0; k < 180; k++) stepCat(cat, 1 / 120);
-      cat.blinkT = 1;
       const f = plane(), rig = solveRig(cat);
-      Draw.drawActors(f, view, [cat], [null], [rig], { eyes: q.eyes !== false }, S.light);
+      Draw.drawActors(f, view, [cat], [null], [rig], S.light);
       const at = view.p(px, Room.NODES[node].y + 14, z), w = (q.wide || 118) * at.s, sx = Math.max(0, Math.min(W - w, at.x - w / 2)), sy = Math.max(0, Math.min(H - w, at.y - w / 2));
       const X = left + i * cell, Y = y + head;
       x.imageSmoothingQuality = 'high';
@@ -136,10 +133,7 @@ const SURFACES = [
   { label: 'chaise', at: { node: 'chaise', x: 163, z: 292 }, poses: [['loaf', TOWARD - 0.5], ['sit', Math.PI], ['curl', 2.2]] },
 ];
 const hour = (ms) => new Date(ms).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: '2-digit', minute: '2-digit', hour12: false });
-const rows = SET === 'eyes'
-  ? ['chaise', 'floor'].flatMap(k => { const S = SURFACES.find(s => s.label === k); return [['sit', Math.PI + 0.5], ['sit', TOWARD + 0.25]].map(([posture, heading], i) => ({ label: `${k}, ${i ? 'facing you' : 'three-quarter'}`,
-      cells: AT.flatMap(at => [false, true].map(eyes => ({ ...S.at, id: 'ink', posture, heading, at, eyes, wide: k === 'floor' ? 110 : 96, note: `${eyes ? 'simple eyes' : 'eyeless'}, ${hour(at)}` }))) })); })
-  : SURFACES.map(S => ({ label: S.label, cells: AT.flatMap(at => IDS.slice(0, CATS).map((id, i) => ({ ...S.at, wide: S.wide, id, posture: S.poses[i][0], heading: S.poses[i][1], at, note: `${id}, ${hour(at)}` }))) }));
+const rows = SURFACES.map(S => ({ label: S.label, cells: AT.flatMap(at => IDS.slice(0, CATS).map((id, i) => ({ ...S.at, wide: S.wide, id, posture: S.poses[i][0], heading: S.poses[i][1], at, note: `${id}, ${hour(at)}` }))) }));
 
 const server = await serve();
 const browser = await loadPlaywright().chromium.launch();
@@ -147,7 +141,7 @@ const page = await browser.newPage();
 page.on('pageerror', e => { console.error(e.message); process.exitCode = 1; });
 await page.goto(`http://127.0.0.1:${server.address().port}/__style.html`);
 await page.waitForFunction(() => window.ready);
-const { url, out } = await page.evaluate(q => window.sheet(q), { rows, cols: rows[0].cells.length, cell: CELL, head: 38, left: 8, title: opt('title', 'Scene 4: ' + (SET === 'eyes' ? 'without eyes, and with' : 'every cat on every surface')) });
+const { url, out } = await page.evaluate(q => window.sheet(q), { rows, cols: rows[0].cells.length, cell: CELL, head: 38, left: 8, title: opt('title', 'Scene 4: every cat on every surface') });
 fs.writeFileSync(OUT, Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'));
 for (const o of out) console.log(`${o.row.padEnd(28)} ${o.note.padEnd(22)} contrast at the darkest 1/20 of its outline ${o.low.toFixed(2)}, middle ${o.mid.toFixed(2)}`);
 console.log(OUT);
