@@ -43,7 +43,8 @@ except for: one ink fill, pure `#000000`, one winding, tangent bands, no eyes on
   rolls over its toes. Every limit is soft (tanh, quintic), because a knee is a drawn point
   now and the continuity checks watch it.
 - **The tail is the spine carried on.** The ears are leaves stood on the skull, so they are
-  triangles from every side.
+  triangles from every side. A cat that sits or loafs lays its tail to the side where it is seen
+  (`postureFor`): behind the body it read as a knot.
 - Still one path and one fill. `STYLE` in `studio-draw.js` holds every proportion.
 - **The walk was re-judged with the legs showing.** The body motion that stood in for them
   came down. A stride shortens with speed, a walk from a stand starts on the paw that lags
@@ -97,6 +98,13 @@ answer a click; nothing else knows how many there are.
 **Chosen without a ruling:** the side table (the brief's "left surface"; the floor there is closed
 to the cats); where the streetlights stand; dawn is lit as dusk is; the third cat's name; the
 lamps' colour and reach; the pictures' subjects.
+
+**Measured:** `verify-scene-studio.mjs` 52 of 52 (41 in Node, 11 on the page); `--negative-control` 27
+of 27; `verify-scene.mjs` 145 of 145. Every program's worst velocity refinement ratio 0.52, its
+acceleration 0.71; forepaws meet a surface at 0.29 cm/s at most. Over 25 minutes: 207 actions, 7.2 s
+apart on average, a cat busy 89 % of the time, two travelling at once 6.9 %. A frame costs 4.1 ms in
+the middle, 5.2 at p99, 7.4 at the worst (it was 2.6 at p99 with two cats and one light); laying
+the paint afresh after a resize costs about 200 ms once.
 
 ## What existed, and what this extends
 
