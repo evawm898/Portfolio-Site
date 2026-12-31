@@ -1,0 +1,32 @@
+{
+  "format": "bloom-design",
+  "version": 1,
+  "controls": {
+    "petalLength": 100,
+    "petalWidth": 12,
+    "petalTilt": 62,
+    "petalSpineCurl": -180,
+    "curlStart": 0.15,
+    "petalCup": 0.15,
+    "petalTipShape": 1.2,
+    "inflorescence": "UMBEL",
+    "umbelFlorets": 6,
+    "umbelHead": "OFF",
+    "floretPetals": 6,
+    "floretScale": 0.6,
+    "pedicelLength": 28,
+    "pedicelAngle": 30,
+    "stemLength": 110,
+    "stemDiameter": 7,
+    "stamenCount": 6,
+    "stamenLength": 85,
+    "stamenCurl": 50,
+    "stamenCoil": "INDEPENDENT",
+    "stamenCoilRadius": 2.5,
+    "stamenCoilTurns": 4,
+    "gynoecium": "STYLE",
+    "styleLength": 40,
+    "petalTexture": "BONE",
+    "textureHeight": 0.6
+  }
+}

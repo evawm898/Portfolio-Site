@@ -282,7 +282,15 @@
                          // pointerdown handler on the canvas checks this and bails, so a
                          // second finger landing can never also start a new ROI/calibration/
                          // grid-box drag on top of the pinch.
-    orientation: "vertical",
+    // null until the orientation step pre-selects the detected direction (see
+    // syncOrientationUI) or the user picks one; the backend is never sent a
+    // silent default -- Continue is disabled while this is null.
+    orientation: null,
+    // /propose-rois's wale-direction detection, exactly as the backend reported
+    // it: "vertical" | "horizontal" when every proposed area agreed, null when
+    // it was unsure (or no areas were proposed), plus the backend's own words.
+    orientationDetected: null,
+    orientationMessage: "",
     structure: "unknown",
     result: null,
     showMeasurementAreas: false, // "Show measurement areas" toggle -- all approved ROI outlines, results step
@@ -1553,6 +1561,15 @@
   // reflecting the current pan/zoom CSS transform) the same way
   // eventToDisplayPoint()'s inverse does, so this needs no separate
   // transform math of its own.
+  //
+  // The popup holds the only Confirm button, so it is always held fully
+  // inside the window: under the points where it fits, above them where it
+  // does not (a ruler low in the photo), and against the nearest edge when
+  // the points themselves are off screen. "The window" is the part of it
+  // that can be seen (visualViewport: less a phone's keyboard, or a pinch).
+  const CAL_POPUP_GAP = 12;        // px between the points and a popup under them
+  const CAL_POPUP_GAP_ABOVE = 36;  // over them it also clears the span's own "N px" label
+  const CAL_POPUP_MARGIN = 8;      // px kept clear of the window's edges
   function positionCalPopup() {
     if (state.cal.points.length < 2 || calPopup.hidden) return;
     const rect = canvas.getBoundingClientRect();
@@ -1562,9 +1579,36 @@
       y: (state.cal.points[0].y + state.cal.points[1].y) / 2,
     };
     const dispMid = naturalToDisplay(mid);
-    calPopup.style.left = `${rect.left + dispMid.x * zoom}px`;
-    calPopup.style.top = `${rect.top + dispMid.y * zoom}px`;
+    const x = rect.left + dispMid.x * zoom;
+    const y = rect.top + dispMid.y * zoom;
+    const vv = window.visualViewport;
+    const seen = {
+      left: vv ? vv.offsetLeft : 0,
+      top: vv ? vv.offsetTop : 0,
+      width: vv ? vv.width : document.documentElement.clientWidth,
+      height: vv ? vv.height : window.innerHeight,
+    };
+    const w = calPopup.offsetWidth;
+    const h = calPopup.offsetHeight;
+    const within = (v, from, size, own) =>
+      Math.max(from + CAL_POPUP_MARGIN, Math.min(v, from + size - own - CAL_POPUP_MARGIN));
+    const fitsBelow = y + CAL_POPUP_GAP + h + CAL_POPUP_MARGIN <= seen.top + seen.height;
+    const top = fitsBelow ? y + CAL_POPUP_GAP : y - CAL_POPUP_GAP_ABOVE - h;
+    calPopup.style.left = `${within(x - w / 2, seen.left, seen.width, w)}px`;
+    calPopup.style.top = `${within(top, seen.top, seen.height, h)}px`;
   }
+  // render() covers pan, zoom and resize. The page scrolling, a phone's
+  // keyboard, the popup's own growth (the px/inch line, the short-span hint,
+  // an error) and anything above the photo changing height (the server
+  // banner) move or resize it without a render.
+  window.addEventListener("scroll", positionCalPopup, { passive: true });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", positionCalPopup);
+    window.visualViewport.addEventListener("scroll", positionCalPopup);
+  }
+  const calPopupMoves = new ResizeObserver(positionCalPopup);
+  calPopupMoves.observe(calPopup);
+  calPopupMoves.observe(document.body);
 
   // Automatic ruler calibration detection (see backend /detect-ruler,
   // which wraps analysis.gauge_analysis.detect_ruler_calibration). Runs
@@ -2113,6 +2157,8 @@
     state.rois = [];
     state.proposedRois = [];
     state.selectedRoiId = null;
+    state.orientationDetected = null;
+    state.orientationMessage = "";
     roiError.hidden = true;
     updateRoiUI();
     render();
@@ -2201,6 +2247,11 @@
       state.proposedRois = proposed.map((r) => ({ ...r }));
       state.rois = proposed;
       state.selectedRoiId = proposed[0].id;
+      // The detection rides on the proposal (it is a vote over these same areas,
+      // see analysis.gauge_analysis.detect_wale_orientation); a response from an
+      // older backend simply has no field and reads as unsure.
+      state.orientationDetected = data.orientation_detected || null;
+      state.orientationMessage = data.orientation_message || "";
       updateRoiUI();
       render();
     } catch (err) {
@@ -2242,6 +2293,7 @@
     // orientation/analyze/results flow unchanged.
     const primary = state.rois[0];
     state.roi = { x: primary.x, y: primary.y, width: primary.width, height: primary.height };
+    syncOrientationUI();
     goToStep("orientation");
   });
 
@@ -2565,11 +2617,46 @@
 
   // --- Step 4: Orientation -----------------------------------------------
 
+  const orientationDetectedNote = document.getElementById("orientationDetectedNote");
+
   document.querySelectorAll('input[name="orientation"]').forEach((radio) => {
     radio.addEventListener("change", (e) => {
       if (e.target.checked) state.orientation = e.target.value;
+      updateOrientationContinue();
     });
   });
+
+  function updateOrientationContinue() {
+    orientationConfirmBtn.disabled = state.orientation !== "vertical" && state.orientation !== "horizontal";
+  }
+
+  // Pre-select the detected wale direction (or nothing) on entering the step.
+  // The detection is a vote over the proposed areas: every area agreed, or it
+  // is unsure. Unsure pre-selects NOTHING and says so -- there is no silent
+  // default, because a wrong orientation makes both axes read the wrong
+  // physical pitch (the bad-input sweep's worst single input before this).
+  // The user can always change the pre-selection; it is only a starting point.
+  function syncOrientationUI() {
+    const detected = state.orientationDetected;
+    const radios = document.querySelectorAll('input[name="orientation"]');
+    if (detected === "vertical" || detected === "horizontal") {
+      state.orientation = detected;
+      radios.forEach((r) => { r.checked = r.value === detected; });
+      orientationDetectedNote.textContent =
+        state.orientationMessage ||
+        (detected === "vertical"
+          ? "Wales look like they run up and down in this photo \u2014 change it if that is not right."
+          : "Wales look like they run across this photo \u2014 change it if that is not right.");
+    } else {
+      state.orientation = null;
+      radios.forEach((r) => { r.checked = false; });
+      orientationDetectedNote.textContent =
+        state.orientationMessage ||
+        "Could not tell which way the wales run in this photo \u2014 please choose below.";
+    }
+    orientationDetectedNote.hidden = false;
+    updateOrientationContinue();
+  }
 
   document.querySelectorAll('input[name="structure"]').forEach((radio) => {
     radio.addEventListener("change", (e) => {
@@ -2578,6 +2665,7 @@
   });
 
   orientationConfirmBtn.addEventListener("click", () => {
+    if (state.orientation !== "vertical" && state.orientation !== "horizontal") return;
     buildAnalyzeSummary();
     goToStep("analyze");
   });
@@ -3603,7 +3691,9 @@
     state.gridBox = { visible: false, unit: "in", x: null, y: null, dragging: false, dragOffset: null };
     state.roi = null;
     state.roiDrag = null;
-    state.orientation = "vertical";
+    state.orientation = null;
+    state.orientationDetected = null;
+    state.orientationMessage = "";
     state.result = null;
     state.showMeasurementAreas = false;
     state.selectedDiagnosticRoiLabel = null;
@@ -3615,7 +3705,9 @@
     resetView();
     viewerEmpty.hidden = false;
     unitSelect.value = "cm";
-    document.querySelector('input[name="orientation"][value="vertical"]').checked = true;
+    document.querySelectorAll('input[name="orientation"]').forEach((r) => { r.checked = false; });
+    orientationDetectedNote.hidden = true;
+    updateOrientationContinue();
     resetCalibrationUI();
     resetRoiUI();
     verifyPredictedSummary.innerHTML = "";

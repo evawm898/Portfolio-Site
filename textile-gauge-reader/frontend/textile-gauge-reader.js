@@ -1565,6 +1565,15 @@
   // reflecting the current pan/zoom CSS transform) the same way
   // eventToDisplayPoint()'s inverse does, so this needs no separate
   // transform math of its own.
+  //
+  // The popup holds the only Confirm button, so it is always held fully
+  // inside the window: under the points where it fits, above them where it
+  // does not (a ruler low in the photo), and against the nearest edge when
+  // the points themselves are off screen. "The window" is the part of it
+  // that can be seen (visualViewport: less a phone's keyboard, or a pinch).
+  const CAL_POPUP_GAP = 12;        // px between the points and a popup under them
+  const CAL_POPUP_GAP_ABOVE = 36;  // over them it also clears the span's own "N px" label
+  const CAL_POPUP_MARGIN = 8;      // px kept clear of the window's edges
   function positionCalPopup() {
     if (state.cal.points.length < 2 || calPopup.hidden) return;
     const rect = canvas.getBoundingClientRect();
@@ -1574,9 +1583,36 @@
       y: (state.cal.points[0].y + state.cal.points[1].y) / 2,
     };
     const dispMid = naturalToDisplay(mid);
-    calPopup.style.left = `${rect.left + dispMid.x * zoom}px`;
-    calPopup.style.top = `${rect.top + dispMid.y * zoom}px`;
+    const x = rect.left + dispMid.x * zoom;
+    const y = rect.top + dispMid.y * zoom;
+    const vv = window.visualViewport;
+    const seen = {
+      left: vv ? vv.offsetLeft : 0,
+      top: vv ? vv.offsetTop : 0,
+      width: vv ? vv.width : document.documentElement.clientWidth,
+      height: vv ? vv.height : window.innerHeight,
+    };
+    const w = calPopup.offsetWidth;
+    const h = calPopup.offsetHeight;
+    const within = (v, from, size, own) =>
+      Math.max(from + CAL_POPUP_MARGIN, Math.min(v, from + size - own - CAL_POPUP_MARGIN));
+    const fitsBelow = y + CAL_POPUP_GAP + h + CAL_POPUP_MARGIN <= seen.top + seen.height;
+    const top = fitsBelow ? y + CAL_POPUP_GAP : y - CAL_POPUP_GAP_ABOVE - h;
+    calPopup.style.left = `${within(x - w / 2, seen.left, seen.width, w)}px`;
+    calPopup.style.top = `${within(top, seen.top, seen.height, h)}px`;
   }
+  // render() covers pan, zoom and resize. The page scrolling, a phone's
+  // keyboard, the popup's own growth (the px/inch line, the short-span hint,
+  // an error) and anything above the photo changing height (the server
+  // banner) move or resize it without a render.
+  window.addEventListener("scroll", positionCalPopup, { passive: true });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", positionCalPopup);
+    window.visualViewport.addEventListener("scroll", positionCalPopup);
+  }
+  const calPopupMoves = new ResizeObserver(positionCalPopup);
+  calPopupMoves.observe(calPopup);
+  calPopupMoves.observe(document.body);
 
   // Automatic ruler calibration detection (see backend /detect-ruler,
   // which wraps analysis.gauge_analysis.detect_ruler_calibration). Runs
