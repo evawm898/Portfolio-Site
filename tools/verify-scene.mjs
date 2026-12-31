@@ -158,6 +158,9 @@ const MUTANTS = [
     from: '    const wetS = Math.max(0, frontS[i] - (edge + 0.5 * (d + Math.sqrt(d * d + 0.00004))) - dry);',
     to: '    const wetS = Math.max(0, frontS[i] - Math.max(wl, top)) + 0 * (d + dry + edge);',
     breaks: ['look/the-wet-sheet-has-no-ruled-edge'],
+    // On the page its top then sits ON the waterline, with none of the gap the
+    // sheet check reads the paint edge against.
+    mayAlso: ['draw/the-swash-sheet-never-reaches-seaward-of-the-waterline'],
     why: 'the waterline is a straight line, so a sheet clamped to it is cut with a ruler',
   },
   {
@@ -609,7 +612,8 @@ const MUTANTS = [
     // and the two curves are close enough that the picture looks perfectly
     // fine — which is exactly why it needs a check. A bird stands where
     // `swashYAt(x)` says the water is.
-    breaks: ['draw/the-drawn-foam-edge-is-the-published-swash-edge'],
+    breaks: ['draw/the-drawn-foam-edge-is-the-published-swash-edge',
+             'look/the-foam-edge-is-inked-on-the-published-edge-wherever-there-is-water-behind-it'],
     why: 'a drawn edge generated beside the published one puts birds on dry sand',
   },
   {
@@ -709,7 +713,8 @@ const MUTANTS = [
     // caller that never passes a waterline gets the unclamped sheet back and
     // nothing throws, nothing is drawn wrong enough to notice, and the wave
     // is quietly eaten again.
-    breaks: ['draw/the-swash-sheet-never-reaches-seaward-of-the-waterline'],
+    breaks: ['draw/the-swash-sheet-never-reaches-seaward-of-the-waterline',
+             'look/a-drained-beach-has-no-ruled-line-on-it'],
     why: 'an opt-in clamp that nobody opts into is a comment',
   },
   {
