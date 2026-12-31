@@ -1,6 +1,6 @@
 {
   "generated": "tools/pwa/build-offline-manifest.mjs — do not edit by hand",
-  "version": "4b38cb4ebc79",
+  "version": "c53dbc649a34",
   "core": { "bytes": 652811, "entries": [
     {"url":"/","hash":"406fd1be9641ccc1","bytes":5739,"type":"page","title":"Eva Maskalenko — Wearable Tech & Materials Design","file":"index.html"},
     {"url":"/about","hash":"a8174fbb42e3e5e8","bytes":3506,"type":"page","title":"About — Eva Maskalenko","file":"about.html"},
@@ -27,7 +27,7 @@
     {"url":"/tokens.css","hash":"737ba98458f630c9","bytes":2994,"type":"asset"},
     {"url":"https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap","hash":"cb6ea267222ef264","bytes":425866,"type":"fontcss"}
   ] },
-  "full": { "bytes": 42874792, "entries": [
+  "full": { "bytes": 42882773, "entries": [
     {"url":"/bloom","hash":"96e84f583aa119e1","bytes":9839,"type":"page","title":"Parametric Bloom — Eva Maskalenko","file":"bloom.html"},
     {"url":"/bloom-texture-lab","hash":"64d8fa3f81b8a12d","bytes":7517,"type":"page","title":"Bloom Texture Lab","file":"bloom-texture-lab.html"},
     {"url":"/bloom-ux-lab","hash":"1deb4b9a557287d1","bytes":4373,"type":"page","title":"Bloom usability prototype — Eva Maskalenko","file":"bloom-ux-lab.html"},
@@ -71,7 +71,7 @@
     {"url":"/smart-textiles-bench","hash":"0665b151608bbbce","bytes":4094,"type":"page","title":"Smart Textiles: The Bench — Field Notes — Eva Maskalenko","file":"smart-textiles-bench.html"},
     {"url":"/smart-textiles-study","hash":"276f8ad8930ff828","bytes":53887,"type":"page","title":"Smart Textiles: Study Session — Field Notes — Eva Maskalenko","file":"smart-textiles-study.html"},
     {"url":"/textile-101","hash":"4fe9da4bf0b86d6e","bytes":125261,"type":"page","title":"/textile-101","file":"textile-101.html"},
-    {"url":"/textile-gauge-reader","hash":"cd952bdd0b2dc8aa","bytes":19044,"type":"page","title":"Automatic Textile Gauge Reader (Experimental) — Eva Maskalenko","file":"textile-gauge-reader.html"},
+    {"url":"/textile-gauge-reader","hash":"05cb064b16318750","bytes":20872,"type":"page","title":"Automatic Textile Gauge Reader (Experimental) — Eva Maskalenko","file":"textile-gauge-reader.html"},
     {"url":"/textile-stretch-simulator","hash":"bf9adb37f58f82f9","bytes":15994,"type":"page","title":"Textile Stretch Simulator — Field Notes — Eva Maskalenko","file":"textile-stretch-simulator.html"},
     {"url":"/tile","hash":"9d31a66ad23dd1b8","bytes":8909,"type":"page","title":"Tessellation Rollers — Eva Maskalenko","file":"tile.html"},
     {"url":"/viewport","hash":"4d81f69c95fc0a18","bytes":11072,"type":"page","title":"Viewport — Eva Maskalenko","file":"viewport.html"},
@@ -454,8 +454,8 @@
     {"url":"/textile-basics.js","hash":"5a4d0f8ed39a7080","bytes":33137,"type":"asset"},
     {"url":"/textile-dyeing-draw.js","hash":"b987239c26278eb2","bytes":7075,"type":"asset"},
     {"url":"/textile-dyeing.js","hash":"4a9a9222547f5413","bytes":41928,"type":"asset"},
-    {"url":"/textile-gauge-reader.css","hash":"f8f396126ea5bab0","bytes":32061,"type":"asset"},
-    {"url":"/textile-gauge-reader.js","hash":"e23df81a6d1d45b3","bytes":155680,"type":"asset"},
+    {"url":"/textile-gauge-reader.css","hash":"9b19a31be61ec807","bytes":34701,"type":"asset"},
+    {"url":"/textile-gauge-reader.js","hash":"3cd28d31ff13004f","bytes":159193,"type":"asset"},
     {"url":"/textile-i18n.css","hash":"5f00e5c05985cb14","bytes":3348,"type":"asset"},
     {"url":"/textile-i18n.js","hash":"ff668b7e79954247","bytes":1298,"type":"asset"},
     {"url":"/textile-knit-loops.js","hash":"f31f6b56fe83d905","bytes":10816,"type":"asset"},
