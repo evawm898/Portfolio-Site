@@ -4676,6 +4676,23 @@ mode, five course readings are newly confident and more than 10% off, each "unce
 One comes off (`knit_09`, box over the ruler, now no result). The two `knit_09` −5° runs are also the two new
 card-silent ones: the card says Confident. They are pinned as strict xfails in `tests/test_bad_input_sweep.py`.
 
+### Capture guidance in the page (2026-12-31)
+
+**Page and copy only: no analyzer, consensus, calibration or status change.** What is left of the sweep's
+confident-and-wrong readings is mostly input no analysis can repair (a stretched swatch, a tiny box, a ruler or pins in
+the box), so the page now says how to avoid it, in both copies:
+
+- **Upload step:** a "Before you shoot" panel, always open, above the file picker.
+- **Areas step:** a note on the photo about the selected box, once the drag ends, if the user drew or changed it.
+  Under 0.95 in on its smaller side: "Small boxes are less reliable — try at least an inch of fabric." If it covers the
+  calibration marks: "This box overlaps the ruler. Move it onto plain fabric." (or, when the marks were clicked by hand,
+  that it overlaps the marks, since they need not be on a ruler). It never blocks. The two marks are all the page knows
+  of a ruler, so a box over another stretch of it gets no note.
+- **Uncertain result:** one "Next step" line on the confidence card.
+
+`node tools/capture_guidance_check.mjs [out-dir] [python]` drives both copies at 1280 and 390 px (gutters, sideways
+scroll, every note and its absence). It needs a browser and is not in CI. Screenshots: `docs/capture-guidance/`.
+
 ### One course truth for the jersey photograph (2026-12-31)
 
 **Truths only: no analyzer change, and no app-path or sweep reading moved.** `real_jersey_sample.jpg` and
