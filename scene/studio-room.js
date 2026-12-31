@@ -1,9 +1,11 @@
 // scene/studio-room.js — SCENE 4's room: the camera, the furniture list and the
 // perch graph. DOM-free, so the gate runs every rule in Node.
 //
-// THE ROOM IS A PLACEHOLDER AND IS BUILT TO BE ONE. Flat blocked-in shapes at
-// the right places and the right scale, a single neutral daylight, no lighting
-// model. Everything is in CENTIMETRES in one world frame:
+// THE ROOM IS MEASURED OFF A PHOTOGRAPH OF THE REAL BAY (docs/studio-scene.md,
+// "Against the photograph"): three EQUAL facets turned 34 degrees from one
+// another, set back behind a straight reveal; one-over-one sashes; a ceiling of
+// three metres twenty and a deep stepped cornice; a low sill. Everything is in
+// CENTIMETRES in one world frame:
 //
 //   x  left (-) to right (+), 0 on the room's centre line
 //   y  up, 0 on the floor
@@ -24,21 +26,26 @@
 // edges and in no other way — see studio-cats.js.
 
 export const ROOM = {
-  halfW: 210,          // side walls at x = +/-210
-  backZ: 380,          // the back wall plane
-  ceilY: 270,
-  // THE BAY, left to right, as the window line the glass sits on. The two
-  // side facets meet the back wall at the opening's corners.
-  bay: [[-175, 380], [-100, 455], [100, 455], [175, 380]],
-  sillY: 76,           // the sill's walkable top
-  sillDepth: 30,       // how far the sill reaches in from the glass
-  sillApron: 7,        // the face under its front edge
-  windowTop: 238,
-  crownY: 254,         // the crown molding band runs crownY..ceilY
-  wainscotY: 70,       // the chair rail under the windows
+  halfW: 200,          // side walls at x = +/-200
+  backZ: 380,          // the back wall plane, either side of the bay
+  openX: 139,          // half the bay's opening in that plane
+  // THE BAY, left to right: the wall line its windows stand in. The opening's
+  // sides run straight back 39 cm (the reveal) before the first facet turns.
+  bay: [[-139, 419], [-54, 477], [54, 477], [139, 419]],
+  crownY: 300,         // the cornice's foot
+  ceilY: 322,
+  crownOut: 23,        // how far the cornice stands into the room at the ceiling
+  // A WINDOW, in every facet alike: one sash over one, meeting at half height
+  win: { glass: 37, casing: 10, y0: 62, y1: 266, meet: 162, head: 278 },
+  sillY: 60,           // the sill's walkable top
+  // how far the sill reaches in from the wall. In the real room it is a narrow
+  // stool; it is deepened here so a cat can stand and turn on it
+  sillDepth: 25,
+  sillThick: 3.2,
+  heaterY: 20,         // the baseboard radiator, round every wall
 };
 
-export const CAMERA = { x: 0, y: 118, z: -300 };
+export const CAMERA = { x: 0, y: 136, z: -145 };
 
 // The composition is designed at 16:10 and COVERS the viewport (it bleeds off
 // the short side rather than letterboxing), so a phone in portrait sees the
@@ -48,9 +55,9 @@ const DESIGN_ASPECT = 1.6;
 export function createView(w, h) {
   const designW = Math.max(w, h * DESIGN_ASPECT);
   const designH = designW / DESIGN_ASPECT;
-  const F = designW * 1.12;
+  const F = designW * 0.752;    // a phone's main lens, held sideways
   const cx = w / 2;
-  const horizon = h / 2 - designH * 0.03;
+  const horizon = h / 2 - designH * 0.043;
   const view = {
     w, h, F, cx, horizon,
     // world -> screen; s is pixels per centimetre at that depth.
@@ -72,9 +79,9 @@ const dot = (a, b) => a[0] * b[0] + a[1] * b[1];
 // The inward normal of a left-to-right bay segment: into the room.
 const inward = (d) => [d[1], -d[0]];
 
-/** The bay polyline offset inward by `off`, mitred at the joints. */
-export function bayOffset(off) {
-  const P = ROOM.bay;
+/** A left-to-right wall polyline offset into the room by `off`, mitred at the
+ *  joints, whichever way each one turns. */
+export function offsetPath(P, off) {
   const segN = [];
   for (let i = 0; i < P.length - 1; i++) segN.push(inward(norm(sub(P[i + 1], P[i]))));
   return P.map((p, i) => {
@@ -87,7 +94,15 @@ export function bayOffset(off) {
   });
 }
 
-/** Distance from a point to the bay's glass line, and where along it. */
+export const bayOffset = (off) => offsetPath(ROOM.bay, off);
+
+/** The whole wall's plan, from beside the viewer round the bay and back. */
+export function wallPlan(z0 = -60) {
+  const { halfW: X, backZ: B, openX: O, bay } = ROOM;
+  return [[-X, z0], [-X, B], [-O, B], ...bay, [O, B], [X, B], [X, z0]];
+}
+
+/** Distance from a point to the bay's wall line, and where along it. */
 export function bayProject(x, z) {
   const P = ROOM.bay;
   let best = { d: Infinity, s: 0, seg: 0, t: 0 };
@@ -115,54 +130,112 @@ export function pointInPoly(x, z, poly) {
 
 // ---------------------------------------------------------------- furniture --
 // One row per piece. A part is one of:
-//   { kind:'box',  x0,x1, y0,y1, z0,z1, tone }
-//   { kind:'cyl',  x,z, r, y0,y1, tone }          a vertical cylinder
-// `tone` names a flat fill from the palette in studio-draw.js. `node` names the
+//   { kind:'box',  x0,x1, y0,y1, z0,z1 }
+//   { kind:'cyl',  x,z, r, y0,y1 }               a vertical cylinder
+//   { kind:'turned', x,z, profile:[[y,r],...] }  a turned column
+//   { kind:'limb', pts:[[x,y,z],...], r:[...] }  a tapering leg
+//   { kind:'panel', polys:[[[x,y,z],...],...], rim } a cut, bent board; `rim`
+//                                                is the edge that catches light
+//   { kind:'extrude', x0,x1, profile:[[z,y],...] } a side profile pulled across
+//                                                in x, clockwise from its foot
+// `tone` names a colour ramp in studio-draw.js. Every part carries the box it
+// fills (`bb`), which is what the painter's order reasons with. `node` names the
 // perch the piece carries, so a cat standing on it is drawn after it.
+const boxOf = (pts, r = 0) => {
+  const lo = [0, 1, 2].map(k => Math.min(...pts.map(p => p[k])) - r), hi = [0, 1, 2].map(k => Math.max(...pts.map(p => p[k])) + r);
+  return { x0: lo[0], x1: hi[0], y0: lo[1], y1: hi[1], z0: lo[2], z1: hi[2] };
+};
+const limb = (pts, r, tone, more = {}) => ({ kind: 'limb', pts, r, tone, bb: boxOf(pts, Math.max(...r) * 0.5), ...more });
+const turned = (x, z, profile, tone) => {
+  const R = Math.max(...profile.map(q => q[1])), ys = profile.map(q => q[0]);
+  return { kind: 'turned', x, z, r: R, profile, tone, bb: { x0: x - R, x1: x + R, y0: Math.min(...ys), y1: Math.max(...ys), z0: z - R, z1: z + R } };
+};
+const cyl = (x, z, r, y0, y1, tone, more = {}) => ({ kind: 'cyl', x, z, r, y0, y1, tone, bb: { x0: x - r, x1: x + r, y0, y1, z0: z - r, z1: z + r }, ...more });
+const extrude = (x0, x1, profile, tone, more = {}) => ({ kind: 'extrude', x0, x1, profile, tone,
+  bb: { x0, x1, y0: Math.min(...profile.map(q => q[1])), y1: Math.max(...profile.map(q => q[1])), z0: Math.min(...profile.map(q => q[0])), z1: Math.max(...profile.map(q => q[0])) }, ...more });
+
+const TABLE = { x: 0, z: 418, r: 27, y: 66 };
+const CHAIR = { x: 56, z: 408, r: 20, y: 45, turn: 0.5 };
+const CHAISE = { x0: 137, x1: 198, z0: 236, z1: 372, y: 40 };
+
 export const FURNITURE = [
-  {
-    id: 'table', node: 'table', z: 388,
-    parts: [
-      { kind: 'cyl', x: 0, z: 388, r: 16, y0: 0, y1: 2.5, tone: 'woodDark' },
-      { kind: 'cyl', x: 0, z: 388, r: 3.6, y0: 2.5, y1: 69, tone: 'woodDark' },
-      { kind: 'cyl', x: 0, z: 388, r: 27, y0: 69, y1: 72, tone: 'wood' },
-    ],
-  },
-  chair('chairL', -64, 392, -1),
-  chair('chairR', 64, 392, +1),
-  {
-    id: 'chaise', node: 'chaise', z: 281,
-    parts: [
-      { kind: 'box', x0: 150, x1: 206, y0: 0, y1: 4, z0: 190, z1: 372, tone: 'woodDark' },
-      { kind: 'box', x0: 150, x1: 206, y0: 4, y1: 32, z0: 190, z1: 372, tone: 'uphDark' },
-      // the seat cushion, open toward the room
-      { kind: 'box', x0: 151, x1: 205, y0: 32, y1: 40, z0: 191, z1: 354, tone: 'uph' },
-      // the raised end at the FAR (bay) end, where a chaise's back goes: at the
-      // near end it walled off any cat on the seat from the viewer
-      { kind: 'box', x0: 151, x1: 205, y0: 32, y1: 63, z0: 354, z1: 371, tone: 'uph' },
-      // the low back along the wall
-      { kind: 'box', x0: 198, x1: 206, y0: 40, y1: 52, z0: 191, z1: 354, tone: 'uphDark' },
-    ],
-  },
+  { id: 'table', node: 'table', z: TABLE.z, parts: table(TABLE) },
+  { id: 'chairL', node: 'chairL', z: CHAIR.z, parts: chair(-CHAIR.x, CHAIR.z, -1) },
+  { id: 'chairR', node: 'chairR', z: CHAIR.z, parts: chair(CHAIR.x, CHAIR.z, +1) },
+  { id: 'chaise', node: 'chaise', z: 300, parts: chaise(CHAISE) },
 ];
 
-// A chair at (cx, cz) facing the table: `side` -1 sits on the table's left, so
-// its back is on its own left (-x) side.
-function chair(id, cx, cz, side) {
-  const h = 20, seatTop = 46;
-  const backX0 = side < 0 ? cx - h : cx + h - 4;
-  const legs = [];
-  for (const dx of [-h + 2, h - 4]) for (const dz of [-h + 2, h - 4]) {
-    legs.push({ kind: 'box', x0: cx + dx, x1: cx + dx + 2.2, y0: 0, y1: seatTop - 4, z0: cz + dz, z1: cz + dz + 2.2, tone: 'woodDark' });
-  }
-  return {
-    id, node: id, z: cz,
-    parts: [
-      ...legs,
-      { kind: 'box', x0: cx - h, x1: cx + h, y0: seatTop - 4, y1: seatTop, z0: cz - h, z1: cz + h, tone: 'wood' },
-      { kind: 'box', x0: backX0, x1: backX0 + 4, y0: seatTop, y1: 90, z0: cz - h + 2, z1: cz + h - 2, tone: 'wood' },
-    ],
+// A TILT-TOP TEA TABLE: a painted round top on a turned column and three
+// curved feet.
+function table({ x, z, r, y }) {
+  const foot = (deg) => {
+    const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    const path = [[2, 13], [6, 15.5], [11, 14.5], [16, 9], [20, 4], [24, 2.2], [27, 2]];
+    return limb(path.map(([d, h]) => [x + c * d, h, z + s * d]), [3, 2.7, 2.2, 1.8, 1.7, 1.9, 2.3], 'woodDark');
   };
+  return [
+    foot(150), foot(32), foot(-76),
+    turned(x, z, [[10, 3.2], [13, 4], [16, 3.6], [19, 2.9], [20, 4.2], [22, 4.4], [23, 3], [25, 3.6], [29, 4.6], [31, 4], [32, 3], [33, 4.3], [35, 4.3], [36, 3], [40, 3.3], [52, 2.8], [55, 2.7], [56, 4], [57.5, 4], [58, 3], [63, 5]], 'woodDark'),
+    cyl(x, z, r, y - 2.6, y, 'lacquer', { inlay: true }),
+  ];
+}
+
+// A FLOWER-BACKED CHAIR at (cx, cz), facing the table: `side` -1 sits on the
+// table's left, its back on its own left. The back is one bent board standing
+// round the outer rim of a round seat, cut as a flower between two leaves: it
+// is laid out on a cylinder (s along the bend, y up) and wrapped.
+function chair(cx, cz, side) {
+  const { r, y: seat } = CHAIR;
+  const wrap = (s, y) => {
+    // the chair is turned a little out from the table, so its back shows us
+    // its face
+    const R = r - 1.2 + 0.13 * (y - seat), a = s / R - CHAIR.turn;
+    return [cx + side * R * Math.cos(a), y, cz - R * Math.sin(a)];
+  };
+  const lobe = (s0, y0, q, n = 22) => Array.from({ length: n }, (_, i) => { const a = -i / n * Math.PI * 2; return [s0 + q * Math.cos(a), y0 + q * Math.sin(a)]; });
+  const lobes = [[-9, 68.5, 6.6], [9, 68.5, 6.6], [-7.2, 78, 6.6], [7.2, 78, 6.6], [0, 82.5, 6.8]];
+  const flower = [
+    ...lobes.map(([s, y, q]) => lobe(s, y, q)),
+    [[-3.4, seat - 1], [-3, 56], [-8, 64], [-9, 78], [0, 84], [9, 78], [8, 64], [3, 56], [3.4, seat - 1]],
+  ];
+  // the flower's rim: each lobe's own arc where no other lobe covers it
+  const rim = lobes.map(([s, y, q], k) => lobe(s, y, q, 40).filter(([a, b]) => lobes.every(([s2, y2, q2], j) => j === k || Math.hypot(a - s2, b - y2) > q2 - 0.1) && b > 63));
+  // a leaf: up the outside of the board, curling to a tip, hollow inside
+  const leaf = (sg) => {
+    const c = [[15, seat - 2], [21, 50], [24.5, 58], [25, 67], [22.5, 74], [19, 78.5], [16.6, 79.5], [15.8, 76], [15.6, 69], [14.4, 61], [11, 53.5], [6, 48], [4, seat - 2]];
+    return c.map(([s, y]) => [sg * s, y]);
+  };
+  const board = (polys, rims) => {
+    const P = polys.map(poly => poly.map(([s, y]) => wrap(s, y)));
+    return { kind: 'panel', polys: P, rim: rims.filter(q => q.length > 2).map(q => q.map(([s, y]) => wrap(s, y))), tone: 'wood', bb: boxOf(P.flat()) };
+  };
+  // s runs toward the viewer as it grows
+  const leg = (dx, dz) => limb([[cx + dx * 10.5, seat - 3, cz + dz * 10.5], [cx + dx * 14.5, 1.4, cz + dz * 14.5]], [2.1, 1.7], 'woodDark');
+  return [
+    leg(-1, 1), leg(1, 1), leg(-1, -1), leg(1, -1),
+    board([leaf(-1)], [leaf(-1).slice(1, 8)]),
+    board(flower, rim),
+    cyl(cx, cz, r, seat - 3.4, seat, 'wood'),
+    board([leaf(1)], [leaf(1).slice(1, 8)]),
+  ];
+}
+
+// A SMALL CHAISE against the right-hand wall: a frame on short feet, a
+// cushion, a scrolled end toward the bay and a low back along the wall.
+function chaise({ x0, x1, z0, z1, y }) {
+  const feet = [];
+  for (const x of [x0 + 5, x1 - 5]) for (const z of [z0 + 6, z1 - 8]) feet.push(limb([[x, 12, z], [x, 5, z], [x, 0.8, z]], [2.8, 2, 1.4], 'woodDark'));
+  const arc = (cz, cy, r, a0, a1, n) => Array.from({ length: n + 1 }, (_, i) => { const a = (a0 + (a1 - a0) * i / n) * Math.PI / 180; return [cz + r * Math.cos(a), cy + r * Math.sin(a)]; });
+  return [
+    ...feet,
+    extrude(x0 + 1, x1, [[z0 + 2, 11], [z0 + 1, 17], [z0 + 2, 21], [z1 - 1, 21], [z1, 11], [z1 - 40, 13], [z0 + 40, 13]], 'woodDark'),
+    // the scrolled end: up from the frame, over in a roll, back down
+    extrude(x0 + 1, x1, [[z1 - 18, 20], [z1 - 17, 38], [z1 - 15, 52], ...arc(z1 - 9.5, 60, 8.5, 200, -40, 14), [z1 - 4, 46], [z1 - 3, 20]], 'uph'),
+    // the low back, falling away toward the viewer
+    extrude(x1 - 8, x1, [[z0 + 12, 36], [z0 + 26, 43], [z0 + 50, 48.5], [z0 + 84, 54], [z1 - 18, 61], [z1 - 16, 36]], 'uphDark'),
+    // the cushion, its front edge rolled
+    extrude(x0, x1 - 7, [[z0 + 3, 20.5], ...arc(z0 + 7, y - 7, 7, 200, 90, 8), [z1 - 17, y], [z1 - 17, 20.5]], 'uph', { seat: true }),
+  ];
 }
 
 // ---------------------------------------------------------------- the graph --
@@ -177,20 +250,20 @@ function chair(id, cx, cz, side) {
 // nothing else decides it; null means "keep whatever it arrived with".
 // `comfy` marks a surface a cat will fall asleep on.
 
-const SILL_LINE = bayOffset(15);
+const SILL_LINE = bayOffset(12.5);
 
 export const NODES = {
   floor: {
     id: 'floor', y: 0, comfy: false, facing: null,
-    area: { kind: 'poly', pts: [[-196, 24], [196, 24], [196, 160], [140, 160], [140, 366], [92, 438], [-92, 438], [-160, 366], [-196, 366]] },
+    area: { kind: 'poly', pts: [[-184, 188], [184, 188], [184, 212], [124, 212], [124, 420], [50, 450], [-50, 450], [-124, 420], [-124, 366], [-184, 366]] },
     // somewhere not under the table or a chair to settle on
-    avoid: [{ x0: -90, x1: 90, z0: 352, z1: 440 }],
+    avoid: [{ x0: -124, x1: 124, z0: 372, z1: 460 }],
   },
-  chairL: { id: 'chairL', y: 46, comfy: true, facing: -Math.PI / 2, area: { kind: 'rect', x0: -76, x1: -52, z0: 382, z1: 402 } },
-  chairR: { id: 'chairR', y: 46, comfy: true, facing: -Math.PI / 2, area: { kind: 'rect', x0: 52, x1: 76, z0: 382, z1: 402 } },
-  table: { id: 'table', y: 72, comfy: false, facing: null, area: { kind: 'disk', x: 0, z: 388, r: 12 } },
-  chaise: { id: 'chaise', y: 40, comfy: true, facing: Math.PI, area: { kind: 'rect', x0: 162, x1: 192, z0: 206, z1: 336 } },
-  sill: { id: 'sill', y: ROOM.sillY, comfy: true, facing: null, area: { kind: 'ledge', path: SILL_LINE, ends: 22 } },
+  chairL: { id: 'chairL', y: CHAIR.y, comfy: true, facing: -Math.PI / 2, area: { kind: 'rect', x0: -62, x1: -48, z0: 402, z1: 414 } },
+  chairR: { id: 'chairR', y: CHAIR.y, comfy: true, facing: -Math.PI / 2, area: { kind: 'rect', x0: 48, x1: 62, z0: 402, z1: 414 } },
+  table: { id: 'table', y: TABLE.y, comfy: false, facing: null, area: { kind: 'disk', x: TABLE.x, z: TABLE.z, r: 11 } },
+  chaise: { id: 'chaise', y: CHAISE.y, comfy: true, facing: Math.PI, area: { kind: 'rect', x0: 150, x1: 176, z0: 254, z1: 334 } },
+  sill: { id: 'sill', y: ROOM.sillY, comfy: true, facing: null, area: { kind: 'ledge', path: SILL_LINE, ends: 27 } },
 };
 
 // EDGES. `launch` is where the root stands to go (null for the floor: derived
@@ -214,36 +287,37 @@ export const BODY_SPAN = FORE_TOE_U - HIND_TOE_U;
 const E = (id, from, to, type, launch, land, aim) => ({ id, from, to, type, launch, land, aim: aim || null });
 
 const RAW_EDGES = [
-  // floor <-> chairs, taken diagonally over the seat's open corner (a jump
+  // floor <-> chairs, taken diagonally over the seat's open side (a jump
   // straight into the room's depth reads as a column from behind)
-  E('floor>chairL', 'floor', 'chairL', 'up', null, [-70, 396], { edge: [-44, 373.1] }),
-  E('chairL>floor', 'chairL', 'floor', 'down', [-62, 395], [-24.5, 362]),
-  E('floor>chairR', 'floor', 'chairR', 'up', null, [70, 396], { edge: [44, 373.1] }),
-  E('chairR>floor', 'chairR', 'floor', 'down', [62, 395], [24.5, 362]),
+  E('floor>chairL', 'floor', 'chairL', 'up', null, [-62, 412], { edge: [-36, 389.1] }),
+  E('chairL>floor', 'chairL', 'floor', 'down', [-53, 410], [-14, 377]),
+  E('floor>chairR', 'floor', 'chairR', 'up', null, [62, 412], { edge: [36, 389.1] }),
+  E('chairR>floor', 'chairR', 'floor', 'down', [53, 410], [14, 377]),
   // chairs <-> table, across the short gap
-  E('chairL>table', 'chairL', 'table', 'up', [-56, 392], [2, 392]),
-  E('table>chairL', 'table', 'chairL', 'down', [-10, 392], [-70, 392]),
-  E('chairR>table', 'chairR', 'table', 'up', [56, 392], [-2, 392]),
-  E('table>chairR', 'table', 'chairR', 'down', [10, 392], [70, 392]),
+  E('chairL>table', 'chairL', 'table', 'up', [-50, 411], [2, 411]),
+  E('table>chairL', 'table', 'chairL', 'down', [-10, 411], [-62, 411]),
+  E('chairR>table', 'chairR', 'table', 'up', [50, 411], [-2, 411]),
+  E('table>chairR', 'table', 'chairR', 'down', [10, 411], [62, 411]),
   // chairs <-> sill, the centre facet, taken obliquely so the body fits on it
-  E('chairL>sill', 'chairL', 'sill', 'up', [-62, 398], [-40.6, 450]),
-  E('sill>chairL', 'sill', 'chairL', 'down', [-42, 438], [-63.4, 386]),
-  E('chairR>sill', 'chairR', 'sill', 'up', [62, 398], [40.6, 450]),
-  E('sill>chairR', 'sill', 'chairR', 'down', [42, 438], [63.4, 386]),
-  // table <-> sill, nearly level
-  E('table>sill', 'table', 'sill', 'across', [0, 401], [0, 432]),
-  E('sill>table', 'sill', 'table', 'across', [0, 438], [0, 404]),
+  E('chairL>sill', 'chairL', 'sill', 'up', [-50, 412], [-12, 474]),
+  E('sill>chairL', 'sill', 'chairL', 'down', [-18, 464], [-62, 406]),
+  E('chairR>sill', 'chairR', 'sill', 'up', [50, 412], [12, 474]),
+  E('sill>chairR', 'sill', 'chairR', 'down', [18, 464], [62, 406]),
+  // table <-> sill, nearly level, and on the slant: a cat is as long as the
+  // sill is deep
+  E('table>sill', 'table', 'sill', 'across', [-12, 425], [19, 456]),
+  E('sill>table', 'sill', 'table', 'across', [27, 464.5], [3, 440.5]),
   // a straight drop off the table
-  E('table>floor', 'table', 'floor', 'down', [6, 397], [-27, 353]),
+  E('table>floor', 'table', 'floor', 'down', [6, 427], [-34, 372]),
   // floor <-> chaise, from its open side
-  E('floor>chaise', 'floor', 'chaise', 'up', null, [186, 280], { edge: [152, 280] }),
-  E('chaise>floor', 'chaise', 'floor', 'down', [166, 300], [120, 300]),
-  // chaise <-> sill, the right facet
-  E('chaise>sill', 'chaise', 'sill', 'up', [168, 336], [126.9, 406.9]),
-  E('sill>chaise', 'sill', 'chaise', 'down', [128, 405], [172, 318]),
+  E('floor>chaise', 'floor', 'chaise', 'up', null, [170, 285], { edge: [137, 285] }),
+  E('chaise>floor', 'chaise', 'floor', 'down', [151, 300], [104, 300]),
+  // chaise <-> sill, round the opening's corner to the right facet
+  E('chaise>sill', 'chaise', 'sill', 'up', [150, 334], [98, 436]),
+  E('sill>chaise', 'sill', 'chaise', 'down', [104, 424], [154, 322]),
   // floor <-> sill directly, the left facet: legal, high, and dispreferred
-  E('floor>sill', 'floor', 'sill', 'up', null, [-130.4, 410.4], { edge: [-137.6, 382.5] }),
-  E('sill>floor', 'sill', 'floor', 'down', [-128, 398], [-138, 352]),
+  E('floor>sill', 'floor', 'sill', 'up', null, [-94.8, 445.5], { edge: [-95.1, 418.7] }),
+  E('sill>floor', 'sill', 'floor', 'down', [-95, 433], [-97, 378]),
 ];
 
 /** The floor's launch spot for an edge, from the standoff law. */
@@ -324,16 +398,13 @@ export function rootAllowed(nodeId, x, z, slack = 0) {
 /** Is (x, z) on the SURFACE itself (where a paw may rest)? Looser than root. */
 export function onSurface(nodeId, x, z) {
   switch (nodeId) {
-    case 'floor': return pointInPoly(x, z, NODES.floor.area.pts) || (x > -205 && x < 205 && z > 0 && z < 372);
-    case 'chairL': return x >= -84 && x <= -44 && z >= 372 && z <= 412;
-    case 'chairR': return x >= 44 && x <= 84 && z >= 372 && z <= 412;
-    case 'table': return Math.hypot(x, z - 388) <= 27;
-    case 'chaise': return x >= 151 && x <= 205 && z >= 191 && z <= 353;
-    case 'sill': {
-      const b = bayProject(x, z);
-      // inside the bay, within sillDepth of the glass, in front of the back wall plane
-      return b.d <= ROOM.sillDepth && z >= ROOM.backZ && Math.abs(x) <= 175;
-    }
+    case 'floor': return (Math.abs(x) < 195 && z > 0 && z < 372) || (z >= 372 && z < 452 && bayProject(x, z).d > 14 && Math.abs(x) < 128);
+    case 'chairL': return Math.hypot(x + CHAIR.x, z - CHAIR.z) <= CHAIR.r + 0.5;
+    case 'chairR': return Math.hypot(x - CHAIR.x, z - CHAIR.z) <= CHAIR.r + 0.5;
+    case 'table': return Math.hypot(x - TABLE.x, z - TABLE.z) <= TABLE.r;
+    case 'chaise': return x >= CHAISE.x0 && x <= CHAISE.x1 - 8 && z >= CHAISE.z0 + 2 && z <= CHAISE.z1 - 18;
+    // in the bay, within sillDepth of the wall, behind the back wall's plane
+    case 'sill': return bayProject(x, z).d <= ROOM.sillDepth && z >= ROOM.backZ && Math.abs(x) <= ROOM.openX;
     default: return false;
   }
 }
@@ -388,7 +459,7 @@ export function nodePath(nodeId, from, to) {
 // perturbs each edge's cost per plan, so "most of the time" is not "always".
 export function jumpCost(edge) {
   const r = Math.abs(edge.rise) / 30;
-  if (edge.type === 'up') return 1 + 0.9 * Math.pow(r, 1.8);
+  if (edge.type === 'up') return 0.8 + 0.8 * Math.pow(r, 2.5);
   if (edge.type === 'down') return 0.8 + 0.5 * r * r;
   return 0.9;
 }
