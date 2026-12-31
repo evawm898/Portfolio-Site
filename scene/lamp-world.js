@@ -1,50 +1,85 @@
 // scene/lamp-world.js — SCENE 5's REROLL: what can come up, the triple click that
 // asks for it, and the dark beat it happens in. Pure: no DOM, no canvas.
 //
-// A WORLD is one draw from four pools: time, weather, ground and lamp. Nothing
-// ramps between worlds and there is no storm here; scene 1's click-escalation is
-// deliberately not imported.
+// A WORLD is one draw of a weather, a kind of it, a sky, a place, a ground and a lamp.
+// Nothing ramps between worlds and there is no storm here; scene 1's click-escalation
+// is deliberately not imported.
 
-export const TIMES = { night: 0.6, dusk: 0.3, day: 0.1 };       // day is the rare one: the lamp is off
-export const WEATHERS = { clear: 0.25, overcast: 0.2, rain: 0.3, snow: 0.25 };
+import { KINDS } from './lamp-fall.js';
+import { PLACES, placeFits } from './lamp-places.js';
+import { SKIES, skyFits } from './lamp-sky.js';
 
-// WHICH GROUND CAN LIE UNDER WHICH WEATHER. The one compatibility table.
-//   rain leaves nothing dry; falling snow has already covered everything;
-//   clear + wet is just after rain; clear + snow is a cold night, and has no moths.
+export const TIMES = { night: 0.5, dusk: 0.28, dawn: 0.09, day: 0.13 };       // by day the lamp is off
+export const WEATHERS = { rain: 0.33, clear: 0.23, snow: 0.16, petals: 0.1, mist: 0.1, leaves: 0.08 };
+
+// WHICH GROUND CAN LIE UNDER WHICH WEATHER. `water` is a flooded pavement, a mirror.
+//   rain leaves nothing dry; falling snow has already covered everything; clear + wet
+//   is just after rain. What suits a place is in lamp-places.js, and what can hang
+//   under a sky is in lamp-sky.js.
 export const GROUNDS = {
-  clear: ['dry', 'wet', 'brick', 'snow'],
-  overcast: ['dry', 'wet', 'brick', 'snow'],
-  rain: ['wet', 'brick'],
-  snow: ['snow'],
+  clear: 'dry wet brick cobble boards grass snow water',
+  mist: 'dry wet brick cobble boards grass snow water',
+  rain: 'wet brick cobble boards grass water',
+  snow: 'snow',
+  petals: 'dry wet cobble grass water',
+  leaves: 'dry wet brick cobble grass water',
 };
-export const allowed = (w) => !!GROUNDS[w.weather] && GROUNDS[w.weather].includes(w.ground) && w.time in TIMES;
-export const isWet = (w) => w.ground === 'wet' || w.weather === 'rain';
+export const allowed = (w) => {
+  const s = SKIES[w.sky], kinds = KINDS[w.weather];
+  return w.weather in GROUNDS && !!s && s.time === w.time && placeFits(w.place, w.weather) && skyFits(w.sky, w.weather, w.place, w.kind)
+    && GROUNDS[w.weather].split(' ').includes(w.ground) && PLACES[w.place].grounds.split(' ').includes(w.ground) && (kinds ? w.kind in kinds : w.kind === null);
+};
+export const isWet = (w) => w.ground === 'wet' || w.ground === 'water' || w.weather === 'rain';
 
-// how many moths a world can have, fewest to most
-const MOTHS = { clear: [3, 5], overcast: [6, 9], rain: [2, 3], snow: [0, 0] };
+// how many moths a world can have, fewest to most. NONE IN RAIN, and none in snow, over
+// snow or by day.
+const MOTHS = { clear: [3, 5], mist: [6, 9], petals: [3, 5], leaves: [1, 3], rain: [0, 0], snow: [0, 0] };
 export const mothRange = (w) => (w.time === 'day' || w.ground === 'snow' ? [0, 0] : MOTHS[w.weather]);
 
-function weighted(rand, table, skip) {
-  const keys = Object.keys(table).filter(k => k !== skip);
-  let u = rand.unit() * keys.reduce((s, k) => s + table[k], 0);
-  for (const k of keys) { u -= table[k]; if (u < 0) return k; }
+// every legal world, by weather
+const LEGAL = {};
+function legal(weather) {
+  if (LEGAL[weather]) return LEGAL[weather];
+  const out = [];
+  for (const kind of KINDS[weather] ? Object.keys(KINDS[weather]) : [null]) for (const sky of Object.keys(SKIES)) for (const place of Object.keys(PLACES)) for (const ground of GROUNDS[weather].split(' ')) {
+    const w = { weather, kind, sky, place, ground, time: SKIES[sky].time }; if (allowed(w)) out.push(w);
+  }
+  return (LEGAL[weather] = out);
+}
+
+function weighted(rand, keys, share) {
+  let u = rand.unit() * keys.reduce((s, k) => s + share(k), 0);
+  for (const k of keys) { u -= share(k); if (u < 0) return k; }
   return keys[keys.length - 1];
 }
-const other = (list, last) => { const l = list.filter(x => x !== last); return l.length ? l : list; };
 
-// THE WEATHER IS DRAWN FIRST AND ALWAYS CHANGES, then the ground it allows. Drawing
-// uniformly over the legal pairs instead would make snow one in eleven. The ground
-// and the lamp also change wherever there is another to change to. With no `last`
-// this is the opening world, and it opens at night: the lamp is the subject.
-export function drawWorld(rand, lamps, last = null) {
-  const time = last ? weighted(rand, TIMES) : 'night';
-  const weather = weighted(rand, WEATHERS, last && last.weather);
-  const ground = rand.pick(other(GROUNDS[weather], last && last.ground));
-  const lamp = rand.pick(other(lamps, last && last.lamp));
-  const w = { time, weather, ground, lamp, seed: Math.floor(rand.unit() * 1e9) };
-  const [lo, hi] = mothRange(w);
-  w.moths = hi ? rand.int(lo, hi) : 0;
-  return w;
+// THE DEALER. The weather is drawn first and always changes; then the hour, the kind,
+// the place, the sky and the ground, each from what the ones before it still allow.
+// It remembers when it last dealt each thing and deals from the half it has not shown
+// for longest, so a run of clicks goes through the set instead of circling in it.
+// The first world is at night with the lamp lit: the lamp is the subject.
+export function createDealer(rand, lamps) {
+  const used = {}; let n = 0;
+  const fresh = (field, keys, share = () => 1) => {
+    const age = (k) => used[field + k] || 0, old = [...keys].sort((a, b) => age(a) - age(b));
+    const cut = age(old[Math.floor((old.length - 1) / 2)]), k = weighted(rand, keys.filter(x => age(x) <= cut), share);
+    used[field + k] = n; return k;
+  };
+  return function deal(last = null) {
+    n++;
+    const weather = weighted(rand, Object.keys(WEATHERS).filter(k => !last || k !== last.weather), k => WEATHERS[k]);
+    let left = legal(weather).filter(x => !last || (x.place !== last.place && x.sky !== last.sky)); const w = { weather };
+    const of = (f) => [...new Set(left.map(x => x[f]))], keep = (f, v) => { w[f] = v; left = left.filter(x => x[f] === v); };
+    keep('time', last ? weighted(rand, of('time'), k => TIMES[k]) : 'night');
+    keep('kind', weather in KINDS ? fresh(weather, of('kind'), k => KINDS[weather][k].share || 1) : null);
+    keep('place', fresh('place', of('place'), k => PLACES[k].share || 1));
+    keep('sky', fresh('sky', of('sky')));
+    keep('ground', fresh('ground', of('ground')));
+    w.lamp = rand.pick(lamps.length > 1 && last ? lamps.filter(x => x !== last.lamp) : lamps);
+    w.seed = Math.floor(rand.unit() * 1e9);
+    const [lo, hi] = mothRange(w); w.moths = hi ? rand.int(lo, hi) : 0;
+    return w;
+  };
 }
 
 // THREE CLICKS, each within GAP_S of the one before. Counted here rather than from

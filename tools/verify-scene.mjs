@@ -3574,6 +3574,7 @@ async function partOne(mutant) {
                          'studio-paint.js', 'studio-backdrop.js', 'studio-rain.js',
                          'studio-draw.js', 'scene-studio.js',
                          // scene 5; its own gate is tools/verify-scene-lamp.mjs
+                         'lamp-kit.js', 'lamp-sky.js', 'lamp-places.js',
                          'lamp-world.js', 'lamp-light.js', 'lamp-fall.js', 'lamp-moths.js',
                          'lamp-lamps.js', 'scene-lamp.js'];
   const stripComments = (src) => src
