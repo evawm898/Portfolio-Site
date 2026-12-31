@@ -360,7 +360,7 @@
   };
 
   // how far the drawn yarn moved between two frames: the furthest any point of one is from the other, both
-  // ways (a yarn sliding along itself has not moved)
+  // ways (a yarn sliding along itself has not moved; one faded to a sixth or less cannot be seen to go)
   const cloud = ys => { const pts = [], own = []; ys.forEach((y, yi) => { const { X, n } = y.line; for (let i = 0; i < n; i++) { pts.push(X[i * 3], X[i * 3 + 1], X[i * 3 + 2]); own.push(yi); } }); return { P: Float64Array.from(pts), own, ys }; };
   function grid(ys, cell) {
     const G = new Map(); const k3 = (a, b, c) => a * 73856093 ^ b * 19349663 ^ c * 83492791;
@@ -386,7 +386,7 @@
   }
   K.moved = (A, B, lim = 1.5) => {
     const ga = grid(A, 0.6), gb = grid(B, 0.6); let w = 0, at = null, who = '';
-    const run = (ys, g) => ys.forEach(y => { const { X, n } = y.line; for (let i = 0; i < n; i += 2) { const d = g.near(X[i * 3], X[i * 3 + 1], X[i * 3 + 2], lim); if (d > w) { w = d; at = [X[i * 3], X[i * 3 + 1], X[i * 3 + 2]]; who = y.name; } } });
+    const run = (ys, g) => ys.forEach(y => { if (y.faint) return; const { X, n } = y.line; for (let i = 0; i < n; i += 2) { const d = g.near(X[i * 3], X[i * 3 + 1], X[i * 3 + 2], lim); if (d > w) { w = d; at = [X[i * 3], X[i * 3 + 1], X[i * 3 + 2]]; who = y.name; } } });
     run(A, gb); run(B, ga); return { d: w, at, who };
   };
   // ---------------------------------------------------------------------------------------------
@@ -674,5 +674,5 @@
     return [...b].filter(([k, v]) => !a.has(k) || Math.abs(a.get(k) - v) > 0.02).map(([k]) => k);
   };
   // a frozen copy of a frame's centrelines (the page reuses its tubes)
-  K.freeze = ys => ys.map(y => ({ name: y.name, line: { X: y.line.X, n: y.line.n, closed: y.line.closed, r: y.line.r, len: y.line.len } }));
+  K.freeze = ys => ys.map(y => ({ name: y.name, faint: !!(y.mat && y.mat.transparent && y.mat.opacity < 0.16), line: { X: y.line.X, n: y.line.n, closed: y.line.closed, r: y.line.r, len: y.line.len } }));
 })();
