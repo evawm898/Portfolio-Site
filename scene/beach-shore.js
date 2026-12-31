@@ -14,9 +14,11 @@
 // nothing reads, which is worse than not importing it.
 //
 // THE TWO COORDINATES:
-//   s  — UP-BEACH distance, in units of frame height, measured perpendicular
-//        to the shoreline. s = 0 is the top of frame (deep water) and s = 1 is
-//        the bottom (dry sand, nearest the viewer). A swash RUNNING UP THE
+//   s  — UP-BEACH distance, measured perpendicular to the shoreline. s = 0 is
+//        the top of frame (deep water) and s = 1 is the far end of the beach
+//        (dry sand, nearest the viewer), which on a frame 4:3 or taller is the
+//        bottom of it and on a wider one is below it (zoomFor, below). So one s
+//        is one REACH of pixels: a frame height, times the zoom. A swash RUNNING UP THE
 //        BEACH is s increasing, which is DOWN the screen. Every simulation
 //        quantity — the waterline, a runup, the saturated level — is an s.
 //   u  — ALONG-SHORE position, 0 at the left edge and 1 at the right. Every
@@ -40,7 +42,28 @@
 // spread and exposed.
 export const SHORE_TILT_DEG = 3.0;
 
-// The bands, as fractions of frame height at FRAME CENTRE. From the brief
+// HOW CLOSE THE CAMERA STANDS, AND IT FOLLOWS THE FRAME'S SHAPE (Eva's ruling;
+// docs/beach-wave-audit.md section 5). Every band is a share of the HEIGHT, so on a
+// wide monitor the wave used to sit high and small over a lower half of empty
+// sand. On a frame wider than 4:3 the beach is drawn as if the frame were taller
+// by this much, and the dry sand it has no room for falls off the bottom. The sea,
+// the waves and the strokes grow together, so it is a closer camera and not a
+// different beach: nothing in the simulation knows.
+//
+// IT LIVES HERE BECAUSE THIS IS THE ONE MAPPING. The drawing takes `reach` from the
+// shore and both published queries go through `yAt`, so the drawn edge and the
+// published one move together and stay one curve.
+//
+// AND IT IS CAPPED, because every bit of it is beach a big wave can run off: at
+// 1.30 a normal high-water mark still has a fifth of the frame below it.
+export const ZOOM_FROM = 4 / 3;      // the shape the bands were composed for
+export const ZOOM_RATE = 0.4;
+export const ZOOM_MAX = 1.30;
+export function zoomFor(aspect) {
+  return Math.max(1, Math.min(ZOOM_MAX, 1 + ZOOM_RATE * (aspect - ZOOM_FROM)));
+}
+
+// The bands, as fractions of the beach's REACH at FRAME CENTRE. From the brief
 // ("water ~40% of frame height, wet band ~20%, dry sand ~40%"), which it calls
 // a starting point rather than a constraint.
 //
@@ -55,7 +78,8 @@ export const RUNUP_NOMINAL = 0.20;    // a normal wave's reach PAST the waterlin
 
 // A wave can reach the bottom of frame at full set energy: "At high set energy
 // a wave can OVERRUN the whole beach — past the normal high-water mark, to the
-// bottom of frame." That is the ceiling, so the deepest reachable s is 1.
+// bottom of frame." That is the ceiling, so the deepest reachable s is 1. On a
+// frame wider than 4:3 that is past the bottom, and the wave runs out of view.
 export const RUNUP_MAX = 1 - WATERLINE_S;
 
 // How many along-shore samples every field carries. Fixed rather than derived
@@ -77,6 +101,12 @@ export function createShore(opts = {}) {
     samples: SAMPLES,
     get width() { return width; },
     get height() { return height; },
+    /** how much closer the camera stands than it does at 4:3 */
+    get zoom() { return zoomFor(width / height); },
+    /** the pixels one unit of s covers. The drawing's own height, never the canvas's */
+    get reach() { return height * sh.zoom; },
+    /** the frame's width in units of s, for anything stored in widths */
+    get aspect() { return width / sh.reach; },
 
     resize(w, h) { width = Math.max(1, w); height = Math.max(1, h); },
 
@@ -90,10 +120,10 @@ export function createShore(opts = {}) {
     uAtX: (x) => Math.max(0, Math.min(1, x / width)),
 
     // --- s <-> screen ----------------------------------------------------
-    // The one owner. At frame centre this is exactly s * height, which is what
-    // makes the band fractions mean what the brief says they mean.
-    yAt(x, s) { return s * height + (x - width / 2) * slope; },
-    sAt(x, y) { return (y - (x - width / 2) * slope) / height; },
+    // The one owner. At frame centre this is exactly s * reach, which at 4:3 is
+    // s * height and makes the band fractions mean what the brief says they mean.
+    yAt(x, s) { return s * sh.reach + (x - width / 2) * slope; },
+    sAt(x, y) { return (y - (x - width / 2) * slope) / sh.reach; },
     // The same question asked by along-shore sample rather than by pixel.
     yAtU(u, s) { return sh.yAt(u * width, s); },
 

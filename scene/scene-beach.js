@@ -53,9 +53,11 @@ export default function createBeachScene(host) {
   let width = host.width, height = host.height;
   shore.resize(width, height);
   // THE SCALLOPS ARE STORED IN WIDTHS AND THE EDGE IS IN HEIGHTS, so the swash
-  // is told the shape of the frame. It is the only thing in that file that
-  // depends on a canvas, and this is the one place a canvas exists.
-  swash.setAspect(width / height);
+  // is told the shape of the frame, with its height counted in beach (the shore's
+  // `reach`), so a lobe is as deep on screen as it is wide at every zoom. It is the
+  // only thing in that file that depends on a canvas, and this is the one place a
+  // canvas exists.
+  swash.setAspect(shore.aspect);
 
   // THE BEACH OPENS WITH A SEA ALREADY RUNNING. Starting from a flat waterline
   // and a saturated level at its initial guess would show the first minute of
@@ -91,7 +93,7 @@ export default function createBeachScene(host) {
       });
     },
 
-    resize(w, h) { width = w; height = h; shore.resize(w, h); swash.setAspect(w / h); },
+    resize(w, h) { width = w; height = h; shore.resize(w, h); swash.setAspect(shore.aspect); },
 
     wheel(deltaY, deltaMode) {
       sets.scroll(normalizeWheel(deltaY, deltaMode, height));
@@ -171,7 +173,10 @@ export default function createBeachScene(host) {
         overrunAt: swash.overruns.map(o => [o.t, o.extent, o.over, o.at]),
         drift: water.drift,
         drawnWaves: renderer.waves,
-        shear: shore.slope * width / height,
+        shear: shore.slope * width / shore.reach,
+        zoom: shore.zoom,
+        reach: shore.reach,
+        aspect: swash.aspect,
         // The published interface, sampled, so the gate can check the screen
         // mapping without reimplementing it.
         swashY: us.map(u => scene.swashYAt(u * width)),
