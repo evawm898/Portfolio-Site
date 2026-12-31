@@ -24,3 +24,4 @@ On resume: trust the remote (branches, PRs, checks) over this file.
 - 10:55 item 3 PR opened.
 - 11:05 item 2 finished locally: lily 1,866,134 tris (93.3% of the cap), bell 316,828, lotus 219,224; all export with 0 open edges and are 1 piece; the 'Add the starter designs' button and its check pass. Saving them into the live library needs Eva's passphrase.
 - 11:33 #712: every short gate green; bloom-panel, bloom-connectedness and bloom-export-watertight still running, nothing red. #713: green so far, site-mobile running.
+- 11:36 #713's mobile gate failed (K0): the options page passes every clause, so its "Not held" row in DESIGN.md had to go. Fixed in a local commit on its branch (delete the `bloom-ux-lab.html` row); goes out with its last push. Unsubscribed from both PRs (auto-added).
