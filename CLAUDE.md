@@ -12789,6 +12789,22 @@ read `docs/frame-flow-study.md` and `docs/frame-flow-grammar.md` before touching
   and `node tools/verify-frame-drawn.mjs [--negative-control]` by hand.
 - **The stock reference photos are never committed.**
 
+**TRACERY BY COMPASS, AND MEYER'S TWO KINDS OF FRAME (Dec 31): BEHIND A HIDDEN OPTION, WAITING FOR EVA'S RULING** (read
+`docs/frame-tracery-grammar.md`, then charter §20, before touching `frame-tracery.js`, `compassTracery` / `traceryBand` /
+`pathSpine` / `barProfile` in frame-geometry.js, `trimLocal`, `meyerWeight` or the T family).
+- `tracery: 'compass'` is written by no control (`/frame?tracery=compass`). Absent, STL and SVG are main's byte for byte (T0).
+- The rules come from two books, Billings 1851 and Meyer; each rule in the grammar says which, or says it is ours. **Use no
+  other source in their place.** A new Billings design needs its strokes found on the printed ink, not only a redraw that
+  agrees with the generator: that check is what caught a wrong reading of LXXXIII.
+- `frame-tracery.js` makes centrelines only. `offsetCurve` is still the one producer of a parallel, and the window's boundary
+  is read off the molding's inner edge.
+- A fill whose opening would be under 1.0 mm is refused before it is built and told; what still ends under it is closed by a
+  web. An arc and its mirror image must take the same number of steps, so a step count never sits on an exact tie.
+- Meyer's rules only replace the weight field w(s), through `weightOverride`; the rinceau and the drawn filigree are untouched.
+- Gate: `node tools/verify-frame-tracery.mjs [--base <worktree>]` (`--negative-control`, ten mutants; its own job in
+  `frame.yml`). Sheets: `docs/img/frame-tracery-billings.jpg` (plates beside redraws), `docs/img/frame-tracery-sheet.jpg`
+  (`node tools/shot-frame-tracery.mjs <dir> --png <file>`).
+
 ## `/marble` — the paper-marbling simulator (pointer only)
 
 Hidden page (`marble.html`, `marble.css`, `marble.js`, `marble-math.js`, `noindex`, unlinked).
