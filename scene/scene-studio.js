@@ -1,9 +1,9 @@
-// scene/scene-studio.js — SCENE 4: a studio with a bay window, and two black
+// scene/scene-studio.js — SCENE 4: a studio with a bay window, and three black
 // cats who live in it.
 //
 // This file is WIRING. The room, its camera and its perch graph are in
 // studio-room.js; one cat's state and motion in studio-cat.js; its drawable
-// skeleton in studio-rig.js; the pair and their rules in studio-cats.js; every
+// skeleton in studio-rig.js; the cats together and their rules in studio-cats.js; every
 // mark in studio-paint.js's terms — the street and the room in
 // studio-backdrop.js, the rain in studio-rain.js, the furniture and cats in
 // studio-draw.js. All of those are DOM-free and the gate runs them in
@@ -44,6 +44,9 @@ export default function createStudioScene(host) {
   let rigs = D.cats.map(solveRig);
   // the rain's clock. It never stops; under reduced motion it runs far slower
   const rain = { t: 1000 + (host.seed % 997), rate: host.reducedMotion ? REDUCED_RATE : 1 };
+  // EYES OR NONE IS NOT DECIDED (docs/studio-scene.md, "Open: the eyes"). Both
+  // are drawn by the same code; `?eyes=0` in the address shows the other one
+  const look = { eyes: !(host.param && host.param('eyes') === '0') };
   const dev = { on: !!host.dev, timeScale: 1, overlay: { graph: false, arc: true }, frozen: false };
 
   function advance(dt) {
@@ -64,7 +67,7 @@ export default function createStudioScene(host) {
     if (roomDirty) { drawStreet(street.ctx, view); drawRoom(room.ctx, view); roomDirty = false; }
     drawRain(wet.ctx, view, rain.t);
     rigs = D.cats.map(solveRig);
-    drawActors(front.ctx, view, D.cats, legEdges(), rigs);
+    drawActors(front.ctx, view, D.cats, legEdges(), rigs, look);
     if (dev.on) drawOverlay(front.ctx, view, D, dev.overlay);
   }
 
@@ -134,6 +137,7 @@ export default function createStudioScene(host) {
         case 'trace': return traceLeg(D, cmd.keys, cmd.dt, cmd.every);
         case 'overlay': Object.assign(dev.overlay, cmd.set || {}); dev.on = true; return dev.overlay;
         case 'timeScale': dev.timeScale = cmd.v; return dev.timeScale;
+        case 'look': return Object.assign(look, cmd.set || {});
         case 'screen': {
           // where a cat is on screen, for a gate that has to click one
           const rig = rigs[cmd.cat];
@@ -147,7 +151,7 @@ export default function createStudioScene(host) {
           const add = (q, r = 0) => { const p = view.p(q[0], q[1], q[2]); x0 = Math.min(x0, p.x - r * p.s); x1 = Math.max(x1, p.x + r * p.s); y0 = Math.min(y0, p.y - r * p.s); y1 = Math.max(y1, p.y + r * p.s); };
           rig.spine.forEach(s => add(s.p, s.r)); add(rig.head.c, rig.head.r);
           rig.legs.forEach(L => L.pts.forEach(q => add(q, 2))); rig.tail.forEach(t => add(t.p, t.r));
-          rig.ears.forEach(tri => tri.forEach(q => add(q)));
+          rig.ears.forEach(e => add(e.tip));
           return { x0, y0, x1, y1 };
         }
         // for a recording: cat i standing at one spot, sent to walk to others

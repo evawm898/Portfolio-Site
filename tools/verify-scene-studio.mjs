@@ -318,8 +318,8 @@ async function partOne(M) {
   check('the forepaws reach down and the hind paws leave last', () => {
     for (const e of downs) for (const r of R[e.id]) {
       const srcY = room.NODES[e.from].y;
-      const S = r.samples;
-      const leave = (a) => S.findIndex(s => s[`toe${a}y`] < srcY - 1.5 || s[`toe${a}y`] > srcY + 0.6);
+      const S = r.samples, from = Math.round(phasesOf(r).find(p => p.k === 'peer').t / DT);   // (the steps of the walk up to it are not a leaving)
+      const leave = (a) => S.findIndex((s, i) => i >= from && (s[`toe${a}y`] < srcY - 1.5 || s[`toe${a}y`] > srcY + 0.6));
       const fore = Math.min(leave('FL'), leave('FR')), hind = Math.min(leave('HL'), leave('HR'));
       assert(fore >= 0 && hind > fore, `${e.id}: fore leave ${fore}, hind ${hind}`);
       assert(S.slice(fore).some(s => s.toeFLy < srcY - 3), `${e.id}: the forepaws never reach below the edge`);

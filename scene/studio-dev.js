@@ -57,7 +57,7 @@ export function mountDev(el, api) {
   mk('h4', { textContent: 'force an edge' });
   let r = row();
   const catSel = mk('select', {}, r);
-  ['0 ink', '1 soot'].forEach((t, i) => mk('option', { value: String(i), textContent: t }, catSel));
+  api.D.cats.forEach((c, i) => mk('option', { value: String(i), textContent: `${i} ${c.id}` }, catSel));
   const edgeSel = mk('select', {}, r);
   for (const e of EDGES) mk('option', { value: e.id, textContent: `${e.id} (${e.type} ${e.rise >= 0 ? '+' : ''}${e.rise})` }, edgeSel);
   const go = mk('button', { textContent: 'go' }, r);
