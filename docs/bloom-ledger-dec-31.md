@@ -9,11 +9,11 @@ On resume: trust the remote (branches, PRs, checks) over this file.
 | item | status | branch | PR | head |
 |---|---|---|---|---|
 | 1 library | **MERGED** 14:35 UTC as `74e7094`; main's tree equals the tested merge | `claude/pensive-bohr-8glu9q` | #712 | `784070b` |
-| 2 seed designs | pushed once; CI running | `claude/bloom-seeds-1798713375` | #716 | `716b318` |
+| 2 seed designs | pushed twice (the limit); CI running | `claude/bloom-seeds-1798713375` | #716 | `7c08444` |
 | 3 UX prototype | **MERGED** as `74d50f3`; main's tree equals the tested merge | `claude/bloom-ux-lab-1798713171` | #713 | `bac0ce2` |
 | report | not started | `claude/ledger-dec-31` | – | – |
 
-**NEXT ACTION:** (a) #716 (head `716b318`): all green, then compare the merge ref's tree and squash-merge. (b) turn this file into the report (docs-only PR), merge when green, cancel the wake-up (19:50 UTC).
+**NEXT ACTION:** (a) #716 (head `7c08444`): all green, then compare the merge ref's tree and squash-merge. (b) turn this file into the report (docs-only PR), merge when green, cancel the wake-up (19:50 UTC).
 
 ## Log
 - 09:57 UTC reconciled; `eva-maskalenko.com` is blocked by this session's network (which host serves the domain is unknown from here).
@@ -29,3 +29,4 @@ On resume: trust the remote (branches, PRs, checks) over this file.
 - 14:37 #713: main merged in, manifest rebuilt, second and last push `bac0ce2`.
 - 15:11 #713 merged as `74d50f3`: every check green, tree `566337f` equals the tested merge ref.
 - 15:12 #716 opened for the seed designs, first push `716b318`; docs/bloom-seeds.patch removed from this branch.
+- 15:29 #716's library gate had failed in CI: P11 counted the starters' pictures before the browser had drawn them (they load lazily). The pictures were there. The check now waits for them, a 20th planted fault proves it still fails without one; 169 checks pass locally under load. Second and last push `7c08444`.
