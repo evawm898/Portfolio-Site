@@ -14,7 +14,8 @@
 import { FURNITURE, NODES, CAMERA, onSurface, pointInPoly } from './studio-room.js';
 import { solveRig } from './studio-rig.js';
 import { toeWorld } from './studio-cat.js';
-import { PALETTE, stroke, line, mass, curvedMass, proj, hull, recorder, replay } from './studio-paint.js';
+import { PALETTE, rgbOf, stroke, line, mass, curvedMass, proj, hull, recorder, replay } from './studio-paint.js';
+import { isDay, lightOn, seen } from './studio-light.js';
 
 export { PALETTE };
 
@@ -26,6 +27,7 @@ const TONE = {
   lacquer: ['lacquerTop', 'lacquer', 'lacquerSide', 'lacquerLight'],
   uph: ['uphTop', 'uph', 'uphSide', 'uphLight'],
   uphDark: ['uphDarkTop', 'uphDark', 'uphDarkSide', 'uphDarkLight'],
+  shade: ['shadeTop', 'shade', 'shadeSide', 'shadeLight'],
 };
 
 function partMarks(view, part) {
@@ -107,12 +109,48 @@ function partMarks(view, part) {
 // The marks are computed once per view — a resize makes a new one — and kept
 // beside it; a frame replays them.
 const marksByView = new WeakMap();
-function drawPart(ctx, view, part) {
+function drawPart(ctx, view, part, light) {
   let byPart = marksByView.get(view);
   if (!byPart) { byPart = new Map(); marksByView.set(view, byPart); }
   let marks = byPart.get(part);
   if (!marks) { marks = partMarks(view, part); byPart.set(part, marks); }
-  replay(ctx, marks);
+  replay(ctx, marks, light && !isDay(light) ? litColours(ctx, view, part, light) : undefined);
+}
+
+// A PIECE OF FURNITURE IN THE HOUR'S LIGHT. The palette's key says which way a
+// surface faces (its top, its front, its side), so each is lit where it stands
+// and as it faces. A long piece is lit at four places along its length and runs
+// between them. Worked out once for each light, and kept with it.
+const litByLight = new WeakMap(), RGB = Object.fromEntries(Object.entries(PALETTE).filter(([, v]) => v[0] === '#').map(([k, v]) => [k, rgbOf(v)]));
+const UP = [0, 1, 0], AT_US = [0, 0, -1];
+function litColours(ctx, view, part, light) {
+  let byPart = litByLight.get(light);
+  if (!byPart || byPart.view !== view) { byPart = Object.assign(new Map(), { view }); litByLight.set(light, byPart); }
+  let made = byPart.get(part);
+  if (!made) byPart.set(part, made = new Map());
+  const b = part.bb, x = (b.x0 + b.x1) / 2, side = [x > CAMERA.x ? -1 : 1, 0, 0];
+  const at = (key, z) => {
+    if (part.tone === 'shade') {   // lit from inside
+      const from = lightOn(light, x, b.y1, z, AT_US), glow = RGB[key === 'shadeLight' ? 'shadeOnLight' : 'shadeOn'];
+      return seen([0, 1, 2].map(k => (RGB[key][k] * from[k] + light.lift[k]) * (1 - light.on) + glow[k] * light.on), [1, 1, 1], [0, 0, 0]);
+    }
+    const top = /Top$/.test(key), edge = /Side$/.test(key);
+    const L = top ? lightOn(light, x, b.y1 + 1, z, UP, true) : edge ? lightOn(light, x > CAMERA.x ? b.x0 : b.x1, (b.y0 + b.y1) / 2, z, side, true)
+      : /Light$/.test(key) || key === 'gilt' ? lightOn(light, x, b.y1 + 1, z, [0, 0.8, -0.6], true) : lightOn(light, x, (b.y0 + 2 * b.y1) / 3, b.z0, AT_US, true);
+    return seen(RGB[key], L, light.lift);
+  };
+  return (key) => {
+    let c = made.get(key);
+    if (c) return c;
+    if (b.z1 - b.z0 < 60) c = at(key, (b.z0 + b.z1) / 2);
+    else {
+      const p = view.p(x, b.y1, b.z0), q = view.p(x, b.y1, b.z1);
+      c = ctx.createLinearGradient(p.x, p.y, q.x, q.y);
+      for (let i = 0; i <= 5; i++) { const z = b.z0 + (b.z1 - b.z0) * i / 5, s = view.scaleAt(z); c.addColorStop(Math.max(0, Math.min(1, (s - p.s) / (q.s - p.s))), at(key, z)); }
+    }
+    made.set(key, c);
+    return c;
+  };
 }
 
 const camDist = (x, y, z) => Math.hypot(x - CAMERA.x, y - CAMERA.y, z - CAMERA.z);
@@ -361,10 +399,10 @@ export function drawOrder(cats, legEdges = []) {
   return list;
 }
 
-export function drawActors(ctx, view, cats, legEdges, rigs, look) {
+export function drawActors(ctx, view, cats, legEdges, rigs, look, light) {
   ctx.clearRect(0, 0, view.w, view.h);
   for (const d of drawOrder(cats, legEdges)) {
-    if (d.part) drawPart(ctx, view, d.part);
+    if (d.part) drawPart(ctx, view, d.part, light);
     else { drawShadow(ctx, view, cats[d.cat]); drawCat(ctx, view, rigs[d.cat], look); }
   }
 }

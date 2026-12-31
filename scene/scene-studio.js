@@ -20,11 +20,12 @@
 // rate, so a slow frame cannot make a spring overshoot or a jump skip its
 // contact; and the dev harness's slow motion is a time scale on the same steps.
 
-import { createView, EDGES, NODES } from './studio-room.js';
+import { createView, EDGES, NODES, LAMPS } from './studio-room.js';
 import { createDirector, stepDirector, click, forceEdge, scrubLeg, legLength, traceLeg, moving } from './studio-cats.js';
 import { createCat, stepCat, startAction, TIMING, CHANCE, APEX_FRAC, H_STAND } from './studio-cat.js';
 import { solveRig } from './studio-rig.js';
-import { drawStreet, drawRoom } from './studio-backdrop.js';
+import { drawStreet, drawRoom, lightStreet, lightRoom } from './studio-backdrop.js';
+import { createClock, stepClock, scrub, clockTime, lightAt, isDay, createLightMap, mixLight } from './studio-light.js';
 import { drawRain, intensity, REDUCED_RATE } from './studio-rain.js';
 import { drawActors } from './studio-draw.js';
 import { mountDev, drawOverlay } from './studio-dev.js';
@@ -40,7 +41,12 @@ export default function createStudioScene(host) {
   const front = host.canvas2d();
   let view = createView(host.width, host.height);
   let D = createDirector({ seed: host.seed });
-  let roomDirty = true;
+  // THE PAINT IS KEPT, AND LIT AS THE HOUR ASKS. The street and the room are
+  // painted once per resize, by day; what the page shows is that paint in the
+  // light of the hour, laid again only when the light has moved
+  const paint = { street: host.scratch(), room: host.scratch(), map: host.scratch(), px: null };
+  const clock = createClock(host.now());
+  let roomDirty = true, map = null, light = null, laid = '';
   let rigs = D.cats.map(solveRig);
   // the rain's clock. It never stops; under reduced motion it runs far slower
   const rain = { t: 1000 + (host.seed % 997), rate: host.reducedMotion ? REDUCED_RATE : 1 };
@@ -51,6 +57,7 @@ export default function createStudioScene(host) {
 
   function advance(dt) {
     rain.t += dt * rain.rate;
+    if (!clock.fixed) stepClock(clock, host.now(), dt);
     let rem = dt;
     while (rem > 1e-9) {
       const s = Math.min(MAX_SLICE, rem);
@@ -63,11 +70,32 @@ export default function createStudioScene(host) {
     return D.cats.map((c) => (c.prog && c.prog.plan.edge ? EDGES.find(e => e.id === c.prog.plan.edge) : null));
   }
 
+  function repaint() {
+    for (const k of ['street', 'room']) paint[k].size(view.w, view.h);
+    drawStreet(paint.street.ctx, view); drawRoom(paint.room.ctx, view);
+    map = createLightMap(view);
+    paint.map.size(map.w, map.h, 1);
+    paint.px = paint.map.ctx.createImageData(map.w, map.h);
+    roomDirty = false; laid = '';
+  }
+  // the light is looked at every frame and laid when it has changed by as much
+  // as could be seen: every minute or so on its own, every frame under the wheel
+  function relight() {
+    const now = lightAt(clockTime(clock));
+    const key = [...now.amb, ...now.win, ...now.lamp, ...now.street, now.panes, now.post].map(x => Math.round(x * 400)).join() + now.lift.map(Math.round);
+    if (key === laid) return;
+    laid = key; light = now;
+    if (!isDay(light)) { mixLight(map, light, paint.px.data); paint.map.ctx.putImageData(paint.px, 0, 0); }
+    lightStreet(street.ctx, view, paint.street.canvas, light);
+    lightRoom(room.ctx, view, paint.room.canvas, isDay(light) ? null : { ...map, canvas: paint.map.canvas }, light, LAMPS);
+  }
+
   function render() {
-    if (roomDirty) { drawStreet(street.ctx, view); drawRoom(room.ctx, view); roomDirty = false; }
-    drawRain(wet.ctx, view, rain.t);
+    if (roomDirty) repaint();
+    relight();
+    drawRain(wet.ctx, view, rain.t, light);
     rigs = D.cats.map(solveRig);
-    drawActors(front.ctx, view, D.cats, legEdges(), rigs, look);
+    drawActors(front.ctx, view, D.cats, legEdges(), rigs, look, light);
     if (dev.on) drawOverlay(front.ctx, view, D, dev.overlay);
   }
 
@@ -112,6 +140,8 @@ export default function createStudioScene(host) {
       }
     },
     resize(w, h) { view = createView(w, h); roomDirty = true; },
+    // SCROLL IS THE DAY (studio-light.js): held by the wheel, let go back to now
+    wheel(dy, mode) { if (!clock.fixed) scrub(clock, dy * (mode === 1 ? 16 : mode === 2 ? view.h : 1)); },
     pointer(x, y, wall) {
       const i = hitCat(x, y);
       if (i >= 0) click(D, i, wall);
@@ -138,6 +168,10 @@ export default function createStudioScene(host) {
         case 'overlay': Object.assign(dev.overlay, cmd.set || {}); dev.on = true; return dev.overlay;
         case 'timeScale': dev.timeScale = cmd.v; return dev.timeScale;
         case 'look': return Object.assign(look, cmd.set || {});
+        // hold the clock at an instant (ms), or let it go
+        case 'clock': clock.fixed = cmd.at != null; clock.now = cmd.at ?? host.now(); clock.off = clock.want = clock.v = 0; return lightAt(clockTime(clock));
+        case 'wheel': scrub(clock, cmd.px); return clock.want;
+        case 'light': return { ...lightAt(clockTime(clock)), at: clockTime(clock), off: clock.off };
         case 'screen': {
           // where a cat is on screen, for a gate that has to click one
           const rig = rigs[cmd.cat];
@@ -176,6 +210,7 @@ export default function createStudioScene(host) {
       return {
         t: D.t,
         rain: { t: rain.t, rate: rain.rate, intensity: intensity(rain.t) },
+        hour: { off: clock.off, at: clockTime(clock), height: light && light.height, mix: light && light.mix, lamps: light && light.on },
         hold: D.hold,
         nextMove: D.nextMove,
         cats: D.cats.map((c, i) => ({
