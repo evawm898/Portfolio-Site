@@ -72,7 +72,8 @@ export const TASKS = [
   // (one needle goes past a feeder every 1/480 of the time, and every needle does the same thing: two of those are taken finely, then
   // fourteen, over which the finished tube takes on a new length, then the whole film loosely)
   ...[[false, 0.3], [true, 0.3167], [true, 0.5834]].map(([zones, t0]) => ({ player: 'circ', name: `Animation 5${zones ? ', zones' : ''}`, v: { zones }, parts: [() => range(t0, t0 + 2 / 480, per(240)), () => range(t0, t0 + 14 / 480, per(280)), ...(t0 < 0.5 ? [() => loose(range(0, 1, per(240)))] : [])] })),
-  { player: 'twobed', name: 'Animation 6', v: {}, parts: [() => range(0, 0.6, per(500)), () => range(0.6, 0.79, per(420)), () => range(0.79, 1, per(420))] },
+  // (after the first move, four quick decreases: in each the loop moves over, then a row is laid and knitted, finely enough to follow the yarn)
+  { player: 'twobed', name: 'Animation 6', v: {}, parts: [() => range(0, 0.6, per(500)), ...[0, 1, 2, 3].flatMap(k => { const at = f => 0.6 + 0.095 * (k + f); return [() => range(at(0), at(0.655), per(150)), () => range(at(0.645), at(1.005), per(240))]; }), () => range(0.978, 1, per(30))] },
   // (hundreds of needles' work in one film: every kind of pass where the carriage is over the needles, every racking, the joins
   // between passes and the first of each quick repeat, finely enough to follow each needle; and the whole film loosely)
   ...[4, 2].map(beds => ({ player: 'garment', name: `Animation 7, ${beds === 4 ? 'four' : 'two'} beds`, v: { beds }, parts: [...sweaterParts(beds), ...[0, 1, 2, 3].map(k => () => loose(range(k / 4, (k + 1) / 4, per(400))))] })),
@@ -151,7 +152,7 @@ export async function run3D(edits = {}, { tasks = TASKS, quiet = false, shots = 
   // (--window=a,b: only that stretch of the timeline; --split=n: each part of a timeline shared between n pages, while working on one)
   const [wa, wb] = String(arg.window || '0,1').split(',').map(Number), SPLIT = +(arg.split || 1);
   const like = (all, ts) => (all.loose ? loose(ts) : ts);
-  const cutTo = ts => () => { const all = ts(); if (!arg.window) return all; const i0 = all.findIndex(t => t >= wa), i1 = all.findIndex(t => t >= wb); return like(all, all.slice(Math.max(0, i0 - 1), (i1 < 0 ? all.length : i1 + 1))); };
+  const cutTo = ts => () => { const all = ts(); if (!arg.window) return all; const i0 = all.findIndex(t => t >= wa); if (i0 < 0) return like(all, all.slice(-1)); const i1 = all.findIndex(t => t >= wb); return like(all, all.slice(Math.max(0, i0 - 1), (i1 < 0 ? all.length : i1 + 1))); };
   const shares = ts => (SPLIT === 1 ? [ts] : Array.from({ length: SPLIT }, (_, k) => () => { const all = ts(), m = all.length - 1; return like(all, all.slice(Math.floor(m * k / SPLIT), Math.floor(m * (k + 1) / SPLIT) + 1)); }));
   for (const t of tasks) if (chosen(t)) { const parts = (t.parts || [t.ts]).flatMap(ts => shares(cutTo(ts))).filter(f => f().length > 1); parts.forEach((ts, part) => jobs.push({ t, ts, part, n: parts.length })); }
   if (!jobs.length) throw new Error(`nothing is called "${arg.only}": no animation was measured`);

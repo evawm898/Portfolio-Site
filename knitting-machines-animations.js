@@ -255,8 +255,8 @@ function mountCompound(root) {
   const cap = el.querySelector('[data-km-compound-cap]'), steps = [...el.querySelectorAll('[data-km-cstep]')];
   const SAY = [
     'The parts. The latch needle closes its hook with a latch that pivots on a rivet. The compound needle has no latch: a separate slider, a thin blade on each face, rides along the stem on its own butt.',
-    'Closing the hook. The latch swings shut on its rivet (on the machine, the old loop pushes it). The slider slides straight up the stem until its tip meets the hook\u2019s point.',
-    'Where a loop can sit. The latch needle has one place: its hook. The compound needle has two: its hook (B) and its slider (A), so it can park one loop and still knit (MIT CBA).',
+    'Closing the hook. The latch swings shut on its rivet (on the machine, the old loop pushes it). The slider slides straight up the stem, pushed by a cam of its own (US 4,555,917), until its tip meets the hook\u2019s point.',
+    'Where a loop can sit. The latch needle has one place: its hook. The compound needle has two: its hook (B) and its slider (A), where a step holds the loop (US 5,992,183). So it can park one loop and still knit (MIT CBA).',
   ];
   let three = null, M3 = null;
   const p = makePlayer('compound', el, {
@@ -327,12 +327,12 @@ function mountHoldTransfer(root) {
   const renderHold = T => {
     // 3 passes; in pass p (0..2) needles 5–8 knit one course while 1–4 hold
     const pass = Math.min(2, Math.floor(T * 3.3)), done = T * 3.3 >= 3;
-    if (capH) capH.textContent = done ? 'After three passes: needles 5–8 have three more rows; 1–4 kept their loops and grew nothing. A short-row wedge.' : `Pass ${pass + 1} of 3: needles 1–4 hold their loops; 5–8 knit a row.`;
+    if (capH) capH.textContent = done ? 'After three passes: needles 5–8 have knitted three more rows. Needles 1–4 still hold the loops they started with, on the front bed: a short-row wedge. When they knit again, they knit through those loops.' : `Pass ${pass + 1} of 3. Needles 5–8 rise, take yarn and knit a row. Needles 1–4 stay down: each keeps its loop in its own hook and takes no yarn. No loop changes needle, so nothing is transferred.`;
     if (three) three.hold(T);
   };
   const renderXfer = T => {
     // steps: 0 at rest; 1 needle 4 -> back bed; 2 rack back bed +1; 3 back to front needle 5; 4 knit a row on 1–3, 5–8
-    const caps = ['Eight wales on eight front needles.', 'Needle 4 hands its loop up to the back bed.', 'The back bed racks one needle to the right.', 'The loop goes back down, onto needle 5. Needle 5 now holds two loops.', 'The next row knits on 1–3 and 5–8: the two loops on needle 5 become one stitch. The fabric is one wale narrower.'];
+    const caps = ['Needles 1–8 on the front bed hold one loop each. The fabric is to lose the column on needle 4, and its loop must not be dropped: it has to move onto needle 5. That takes a transfer.', 'Needle 4 rises and hands its loop to the back needle opposite. The loop is now on the back bed, and front needle 4 is empty.', 'The back bed racks one needle to the right, with the loop on it. A needle cannot leave its slot, so only a bed that moves can carry a loop sideways.', 'The back needle hands the loop to front needle 5, which now holds two loops: its own and the one from needle 4.', 'The next row knits on needles 1–3 and 5–8. Needle 5 knits its two loops together into one stitch: the fabric is one column narrower.'];
     if (capX) capX.textContent = caps[Math.min(4, Math.floor(T * 5))];
     if (three) three.xfer(T);
   };
@@ -441,12 +441,12 @@ function mountCirc(root) {
 // move four more times at the edge, quickly, while the edge of the fabric steps in.
 // ------------------------------------------------------------------------------------------------
 export const TWOBED_STEPS = [
-  { b: 0.12, label: '1 Front rises', say: 'The front needle rises to transfer height. Its loop slides down the stem and spreads open over the transfer spring.' },
-  { b: 0.24, label: '2 Back enters', say: 'The opposite back needle slides out, into the spread loop.' },
-  { b: 0.36, label: '3 Front withdraws', say: 'The front needle withdraws. The loop stays behind, on the back needle.' },
-  { b: 0.48, label: '4 Rack', say: 'The back bed racks one needle sideways. The loop goes with it.' },
-  { b: 0.60, label: '5 Transfer back', say: 'The loop is transferred back to the front, onto the needle one over. That needle now holds two loops.' },
-  { b: 1.01, label: 'Fully fashioned edge', say: 'The same move on the edge loop, row after row: each row is one needle narrower and the edge steps in. Nothing is cut away.' },
+  { b: 0.12, label: '1 Front rises', say: 'Front needle 4 rises to transfer height. Its loop slides down the stem and spreads open over the transfer spring. The loop is to go to needle 5, and only the back bed can carry it sideways.' },
+  { b: 0.24, label: '2 Back enters', say: 'The back needle opposite slides out, into the spread loop. For a moment both needles hold it.' },
+  { b: 0.36, label: '3 Front withdraws', say: 'Front needle 4 withdraws, empty. The loop stays behind, on the back needle.' },
+  { b: 0.48, label: '4 Rack', say: 'The back bed racks one needle to the right, until the back needle with the loop stands opposite front needle 5.' },
+  { b: 0.60, label: '5 Transfer back', say: 'The back needle hands the loop to front needle 5, which now holds two loops: its own and needle 4’s. The next row knits them together, one stitch fewer.' },
+  { b: 1.01, label: 'Fully fashioned edge', say: 'The same move with the loop on the edge needle: it goes in by one needle, then a row is knitted. Each row is one needle narrower, and nothing is cut away.' },
 ];
 const stepOf = t => TWOBED_STEPS.findIndex(s => t < s.b);
 
