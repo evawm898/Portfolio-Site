@@ -34,6 +34,7 @@ import { saidText } from './hand-fix.js';
 import { unpackModels } from './hand-models.js';
 import { recutAll } from './hand-recut.js';
 import { WORD_TIERS } from './hand-words.js';
+import { examplesOf, kindsOf, likeThis, referencesOf, readingOf, closeApart, chosenAlike, idealEntry, isIdeal, formOnly, readAsText } from './hand-ideal.js';
 import { systemFromStore, onScale, glyphsOnScale, variantUnitsOf, pairUnitsOf, chooseLetter, specEntry, mergeSpec, emptySpec, validateSpec, classOf, RANK_WEIGHTS, chooserProgress, showWords, formOf, FAMILIES, CHOOSE_ORDER, familyOf, READY_N, CLEAR_SPLIT, glyphId, pickedForm } from './hand-choose.js';
 import { upStep, recordEntry, normHash } from './hand-nav.js';
 import { BUILD } from './hand-build.js';
@@ -1195,7 +1196,7 @@ async function renderVariants() {
 /* /hand#/choose: one letter at a time, every form side by side, each with the words it came from. The system
    is measured from her natural writing once per data change; a letter's
    measurements are computed when it is shown. Nothing is preselected. */
-let choose = { key: null, taps: [], sys: null, vu: null, pu: null, all: [], letters: new Map(), glyphs: new Map() };
+let choose = { key: null, taps: [], sys: null, vu: null, pu: null, all: [], letters: new Map(), glyphs: new Map(), examples: new Map(), readings: new Map(), refs: null };
 /* One written word with one letter picked out: her ink as stored, the letter's own pieces in the accent. */
 function drawWordWith(canvas, { g, unit }) {
   const cv = canvasFor(canvas), { ctx } = cv, col = colors();
@@ -1223,14 +1224,14 @@ function chooseCard(ch, x, place, rankRow, total) {
     `<b>4 join</b> exit runs ${m.exitDir != null ? `${Math.round(m.exitDir)}°` : '—'} (0 right, 90 up), ends at ${m.exitHeight != null ? m.exitHeight.toFixed(2) : '—'} x-heights · entry ${m.entryDir != null ? `${Math.round(m.entryDir)}°` : '—'}`,
     `<b>5 economy</b> ${m.strokes} stroke${m.strokes === 1 ? '' : 's'} · ${m.lifts} lift${m.lifts === 1 ? '' : 's'} · ${m.reversals} reversal${m.reversals === 1 ? '' : 's'}`,
   ];
-  const L = choose.letters.get(ch), n = formNumber(x.v), pick = settings.targetPicks && settings.targetPicks[ch], picked = pick && pickedForm(pick, L) === x.v;
+  const L = choose.letters.get(ch), n = formNumber(x.v), pick = settings.targetPicks && settings.targetPicks[ch], picked = pick && !isIdeal(pick) && pickedForm(pick, L) === x.v;
   const shown = showWords(x.words);
   return `<figure class="hd-choose-card" data-form="${n}"><h3>${esc(formLabel(ch, x.v, total))}</h3>
     ${shown.length ? `<div class="hd-choose-words">${shown.map((w) => { const tag = L.split || L.multi.candidate ? 'button' : 'div'; return `<${tag}${tag === 'button' ? ` type="button" aria-pressed="${choose.taps.includes(glyphId(w.g))}" aria-label="${esc(w.g.rec.word)}: an example of one form"` : ''}><canvas data-word="${esc(w.g.rec.word)}"></canvas><span class="hd-choose-cap">${esc(w.g.rec.word)}</span></${tag}>`; }).join('')}</div><figcaption>in your words: ${x.words.length} of them show this form${x.words.length > shown.length ? `, ${shown.length} drawn` : ''}</figcaption>` : `<p data-nowords>No word of yours shows this form yet. <a href="#/capture">Capture words</a>.</p>`}
     <div class="hd-choose-pair"><div><canvas data-draw="ink"></canvas><figcaption>${x.source === 'alone' ? `on its own: your ${m.n} reps + their median` : `${m.n} letters cut from your words + their median`}</figcaption></div>
     <div><canvas data-draw="reg"></canvas><figcaption>${m.reg ? `regularised: ×${m.reg.scaleY.toFixed(2)} high${m.reg.sheared ? `, ${sgn(m.reg.shearDeg)}° slant` : ', slant not changed (no stem)'}` : 'no median: builds differ'}</figcaption></div></div>
     ${lines.map((t) => `<p>${t}</p>`).join('')}
-    <label><input type="radio" name="pick" value="${n}"${picked ? ' checked' : ''}> pick form ${n}</label></figure>`;
+    <label><input type="radio" name="pick" value="${n}"${picked ? ' checked' : ''}> pick form ${n}, its average</label></figure>`;
 }
 async function renderChoose(want) {
   let attempts = [], specimens = [];
@@ -1242,7 +1243,7 @@ async function renderChoose(want) {
     const calibrations = settings.calibrations || {}, sys = systemFromStore({ attempts, specimens, calibrations });
     const glyphs = new Map();
     for (const g of glyphsOnScale(cov0.glyphs, calibrations)) { if (!glyphs.has(g.rec.ch)) glyphs.set(g.rec.ch, []); glyphs.get(g.rec.ch).push(g); }
-    choose = { key, taps: [], sys, vu: variantUnitsOf(specimens, calibrations), pu: pairUnitsOf(specimens, calibrations), rescaled: specimens.map((sp) => toTrueScale(sp, calibrations)).filter((k) => k !== 1), all: specimens, letters: new Map(), glyphs };
+    choose = { key, taps: [], sys, vu: variantUnitsOf(specimens, calibrations), pu: pairUnitsOf(specimens, calibrations), rescaled: specimens.map((sp) => toTrueScale(sp, calibrations)).filter((k) => k !== 1), all: specimens, letters: new Map(), glyphs, examples: new Map(), readings: new Map(), refs: null };
   }
   if (current.view !== 'choose') return;
   const { sys } = choose;
@@ -1261,6 +1262,8 @@ async function renderChoose(want) {
   const ch = want && have.includes(want) ? want : (cp.next || have[0] || null);
   sel.value = ch || '';
   $('chooseProgress').innerHTML = `<b>${esc(progressLine(cp))}</b>` + (cp.decided < cp.total ? `<span class="hd-choose-next">${nextLetterLink(cp, 'hd-btn', ch)}</span>` : '');
+  const loose = formOnly(settings.targetPicks, CHOOSE_ORDER);
+  if (loose.length) $('chooseProgress').innerHTML += `<span id="chooseLoose" class="hd-choose-loose">Chosen as a group, not yet one letter: ${loose.map((x) => `<a href="#/choose/${encodeURIComponent(x)}">${esc(x)}</a>`).join(' ')}</span>`;
   // choices taken back: said above the letter, and all of them kept to look at
   const said = (e) => `form ${formOf(e)}, chosen ${esc(String(e.date))}, dropped ${esc(new Date(e.droppedAt).toLocaleDateString())}: ${esc(e.why)}`;
   const back = ch && redo.includes(ch) ? dropped.filter((e) => e.letter === ch) : [];
@@ -1270,7 +1273,7 @@ async function renderChoose(want) {
   $('chooseDropped').hidden = !dropped.length;
   $('chooseDropped').innerHTML = dropped.length ? `<summary>Choices taken back: ${dropped.length}</summary><ul>${dropped.map((e) => `<li>${esc(letterName(e.letter))}: ${said(e)}</li>`).join('')}</ul>` : '';
   renderCoverage();
-  if (!ch) { $('chooseFamily').innerHTML = ''; $('chooseReady').hidden = $('chooseForms').hidden = true; $('chooseVariants').innerHTML = '<p class="hd-sub">Nothing to choose from yet: <a href="#/capture">capture words</a> first.</p>'; $('chooseStatus').textContent = ''; return; }
+  if (!ch) { $('chooseFamily').innerHTML = ''; $('chooseReady').hidden = $('chooseForms').hidden = $('chooseIdeal').hidden = $('chooseGroups').hidden = true; $('chooseVariants').innerHTML = '<p class="hd-sub">Nothing to choose from yet: <a href="#/capture">capture words</a> first.</p>'; $('chooseStatus').textContent = ''; return; }
   if (choose.tapsOf !== ch) { choose.tapsOf = ch; choose.taps = []; }
   const mine = ++chooseRun, gone = () => current.view !== 'choose' || $('chooseLetter').value !== ch || mine !== chooseRun;
   $('chooseReady').hidden = at.get(ch).ready;
@@ -1278,6 +1281,8 @@ async function renderChoose(want) {
   if (!choose.letters.has(ch)) { $('chooseStatus').textContent = `measuring ${letterName(ch)}…`; await new Promise((r) => setTimeout(r, 0)); }
   if (gone()) return;
   const L = chosenLetter(ch), total = formTotal(L.variants.map((x) => x.v), L.split ? undefined : declaredForms(choose.all)[ch]);
+  $('chooseGroups').hidden = false;
+  showIdeal(ch, L, gone);
   drawFamily(ch, at, gone);
   showForms(ch, L);
   $('chooseStatus').textContent = L.variants.length < 2 ? `only one form of ${letterName(ch)}: nothing to rank against` : 'ranked by the measurable criteria — the pick is yours';
@@ -1305,6 +1310,114 @@ async function renderChoose(want) {
   }
   if ($('pickClear')) $('pickClear').addEventListener('click', () => { const p = { ...settings.targetPicks }; delete p[ch]; settings.targetPicks = p; store.saveSettings(settings); renderChoose(ch); });
 }
+/* ONE LETTER AS THE TARGET (hand-ideal.js). The letters of her words that differ most, those that read clearly first; tap
+   one to see what it could be read as beside those letters, and to see more like it; take it. `ideal`: what is shown. */
+let ideal = { ch: null, show: 'clear', form: 0, like: null, sel: null };
+const article = (ch) => (/^[aefhilmnorsxAEFHILMNORSX]$/.test(ch) ? 'an' : 'a');
+const several = (ch) => `${ch}’s`;
+/* The examples in hand: all she wrote, or those of one form. */
+function idealExamples(ch, L, form) {
+  const id = `${ch}/${form}`, v = form && L.variants.find((x) => formNumber(x.v) === form);
+  if (!choose.examples.has(id)) choose.examples.set(id, examplesOf(v ? v.words.map((w) => w.g) : choose.glyphs.get(ch) || []));
+  return choose.examples.get(id);
+}
+/* One drawing on the baseline at k px an x-height, the joins faint. `box`: [lowest, highest] v every tile keeps room for. */
+function drawTile(canvas, x, box, k, chosen = false) {
+  const cv = canvasFor(canvas), { ctx } = cv, col = colors(), of = (strokes) => strokes.map((st) => st.uv || st), body = of(x.trim ? x.trim.strokes : x), all = x.unit ? of(x.unit.strokes) : [];
+  const us = body.flat().map((p) => p[0]).sort((a, b) => a - b), mid = (us[Math.floor(0.05 * us.length)] + us[Math.floor(0.95 * us.length)]) / 2, X = (u) => cv.w / 2 + (u - mid) * k, Y = (v) => (cv.h + (box[0] + box[1]) * k) / 2 - v * k;
+  const line = (l) => { for (const uv of l) { ctx.beginPath(); traceStroke(ctx, uv.map(([u, v]) => [X(u), Y(v)])); ctx.stroke(); } };
+  ctx.clearRect(0, 0, cv.w, cv.h);
+  ctx.strokeStyle = col.baseline; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(0, Y(0)); ctx.lineTo(cv.w, Y(0)); ctx.stroke();
+  const pen = Math.max(1.75, 0.1 * k);      // about her pen’s own line at this size
+  ctx.globalAlpha = 0.3; inkStyle(ctx, col.ink, pen); line(all);
+  ctx.globalAlpha = 1; inkStyle(ctx, chosen ? col.accent : col.ink, pen); line(body);
+}
+/* The room a set of drawings needs, and the one scale they are all drawn at. */
+function tileScale(canvas, list) {
+  const p = list.flatMap((x) => (x.trim ? x.trim.strokes.map((st) => st.uv) : x)), vs = p.flat().map((q) => q[1]), box = [Math.min(-0.15, ...vs), Math.max(0.8, ...vs)];
+  // a long joining stroke may run off the tile; the letter itself sets the scale
+  const wide = Math.max(...list.map((x) => { const u = (x.trim ? x.trim.strokes.map((st) => st.uv) : x).flat().map((q) => q[0]).sort((a, b) => a - b); return u[Math.floor(0.95 * u.length)] - u[Math.floor(0.05 * u.length)]; })) * 1.1;
+  const cv = canvasFor(canvas);
+  return { box, k: Math.min((cv.h - 12) / (box[1] - box[0]), (cv.w - 12) / wide) };
+}
+const tagOf = (r) => (r.clear ? 'clear' : `could read as ${r.doubts.map((d) => `<b>${esc(readAsText(d.as).replace('lowercase ', ''))}</b>`).join(' or ')}`);
+async function showIdeal(ch, L, gone) {
+  const pick = (settings.targetPicks || {})[ch], held = pick && isIdeal(pick);
+  // a letter she chose as a group opens on that group; another opens on all of it
+  if (ideal.ch !== ch) ideal = { ch, show: 'clear', form: pick && !held && L.variants.length > 1 ? formNumber(pickedForm(pick, L)) : 0, like: null, sel: null };
+  const list = idealExamples(ch, L, ideal.form), name = several(ch), get = (x) => choose.readings.get(`${ch}/${x.id}`);
+  $('chooseIdeal').hidden = !list.length && !held;
+  $('idealHead').textContent = `Choose your ideal ${letterName(ch)}`;
+  $('idealChosen').innerHTML = held ? `<div class="hd-ideal-beside"><figure data-ideal-chosen="${esc(pick.glyph)}"><canvas></canvas><figcaption>your ${esc(ch)}, from “${esc(pick.word)}”</figcaption></figure></div>` : '';
+  if (held) { const cv = $('idealChosen').querySelector('canvas'), z = tileScale(cv, [pick.ink]); drawTile(cv, pick.ink, z.box, z.k, true); }
+  $('idealOne').hidden = true;
+  if (!list.length) return;
+  if (list.some((x) => !get(x))) {
+    $('idealGrid').innerHTML = $('idealShow').innerHTML = '';
+    if (!choose.refs) { $('idealSay').textContent = `reading your ${name}…`; await new Promise((r) => setTimeout(r, 0)); if (gone()) return; choose.refs = referencesOf(choose.glyphs); }
+    let since = 0;
+    for (let i = 0; i < list.length; i++) {
+      if (performance.now() - since > 40) { $('idealSay').textContent = `reading your ${name}: ${i} of ${list.length}`; await new Promise((r) => setTimeout(r, 0)); if (gone()) return; since = performance.now(); }
+      if (!get(list[i])) choose.readings.set(`${ch}/${list[i].id}`, readingOf(ch, list[i], choose.sys.slant, choose.refs));
+    }
+  }
+  drawIdeal(ch, L);
+}
+/* What is said over all of them: how many are clear, and what the others could be read as, commonest first. */
+function idealLine(ch, list, get) {
+  const clear = list.filter((x) => get(x).clear).length, why = new Map();
+  for (const x of list) for (const d of get(x).doubts) { const w = why.get(d.as) || { n: 0, of: new Map() }; w.n++; if (!d.near) w.of.set(d.why, (w.of.get(d.why) || 0) + 1); why.set(d.as, w); }
+  const said = [...why].sort((a, b) => b[1].n - a[1].n).slice(0, 3).map(([as, w]) => { const most = [...w.of].sort((a, b) => b[1] - a[1])[0]; return `${w.n} could be read as ${readAsText(as).replace('lowercase ', '')}${most ? ` (mostly because ${most[0]})` : ''}`; });
+  return `${clear} of ${list.length} ${several(ch)}${ideal.form ? ` of form ${ideal.form}` : ''} looked at read clearly as ${article(ch)} ${ch}.${said.length ? ` ${said.join('; ')}.` : ''} Below, the ones that differ most, the most distinct first. Tap one to look closer.`;
+}
+function drawIdeal(ch, L) {
+  const list = idealExamples(ch, L, ideal.form), get = (x) => choose.readings.get(`${ch}/${x.id}`), clear = list.filter((x) => get(x).clear);
+  const only = ideal.show === 'clear' && clear.length > 0, from = only ? clear : list, like = ideal.like && list.find((x) => x.id === ideal.like);
+  const tiles = like ? likeThis([...new Set([like, ...from])], like).map((x) => ({ x })) : kindsOf(from);
+  if (!like) tiles.sort((a, b) => get(b.x).clear - get(a.x).clear || (get(b.x).apart ?? 0) - (get(a.x).apart ?? 0));
+  $('idealSay').textContent = idealLine(ch, list, get);
+  const btn = (on, data, t) => `<button type="button" class="hd-btn${on ? ' hd-btn--primary' : ''}" aria-pressed="${on}" ${data}>${t}</button>`;
+  $('idealShow').innerHTML = btn(only, 'data-show="clear"', 'the clear ones') + btn(!only, 'data-show="all"', 'every kind') +
+    (L.variants.length > 1 ? btn(!ideal.form, 'data-form-of="0"', 'both forms'.replace('both', L.variants.length > 2 ? 'all' : 'both')) + L.variants.map((v) => btn(ideal.form === formNumber(v.v), `data-form-of="${formNumber(v.v)}"`, `form ${formNumber(v.v)}`)).join('') : '') +
+    (like ? btn(false, 'data-like-off', 'back to the kinds') : '');
+  $('idealShow').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+    if (b.dataset.show) ideal.show = b.dataset.show;
+    if (b.dataset.formOf) ideal.form = Number(b.dataset.formOf);
+    ideal.like = ideal.sel = null;
+    showIdeal(ch, L, () => current.view !== 'choose' || ideal.ch !== ch);
+  }));
+  $('idealGrid').innerHTML = tiles.map(({ x, like: n }) => `<li><button type="button" data-ideal="${esc(x.id)}" aria-pressed="${ideal.sel === x.id}"><canvas></canvas><span class="hd-ideal-cap">${esc(x.g.rec.word)}${n > 1 ? ` · ${n} like it` : ''}</span><span class="hd-ideal-cap">${tagOf(get(x))}</span></button></li>`).join('');
+  const cvs = [...$('idealGrid').querySelectorAll('canvas')], z = tileScale(cvs[0], tiles.map((t) => t.x));
+  tiles.forEach((t, i) => drawTile(cvs[i], t.x, z.box, z.k));
+  $('idealGrid').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { ideal.sel = b.dataset.ideal; $('idealGrid').querySelectorAll('button').forEach((o) => o.setAttribute('aria-pressed', o === b)); drawIdealOne(ch, L, true); }));
+  drawIdealOne(ch, L);
+}
+/* The one she points at: in its word, what it could be read as, and those letters beside it at the same scale. */
+function drawIdealOne(ch, L, tapped = false) {
+  const host = $('idealOne'), list = idealExamples(ch, L, ideal.form), x = ideal.sel && list.find((y) => y.id === ideal.sel);
+  host.hidden = !x;
+  if (!x) return;
+  const r = choose.readings.get(`${ch}/${x.id}`), picks = settings.targetPicks || {}, alike = chosenAlike(ch, x, picks, closeApart(list));
+  const beside = [...new Set([...alike.map((a) => a.ch), ...r.doubts.flatMap((d) => (d.as.includes(' ') ? d.as.split(' or ') : [...d.as]))])].filter((c) => c !== ch && (choose.glyphs.has(c) || picks[c])).slice(0, 4);
+  const inkFor = (c) => (picks[c] && (picks[c].ink || picks[c].median)) || (() => { const e = idealExamples(c, chosenLetter(c), 0); return e.length ? kindsOf(e, 1)[0].x : null; })();
+  const next = beside.map((c) => ({ c, ink: inkFor(c), chosen: !!picks[c] })).filter((b) => b.ink), mine = picks[ch] && picks[ch].glyph === x.id;
+  host.innerHTML = `<div class="hd-ideal-beside"><figure><canvas data-one="word"></canvas><figcaption>in “${esc(x.g.rec.word)}”</figcaption></figure><figure><canvas data-one="self"></canvas><figcaption>this ${esc(ch)}</figcaption></figure>${next.map((b) => `<figure><canvas data-one="${esc(b.c)}"></canvas><figcaption>${b.chosen ? `the ${esc(b.c)} you chose` : `your usual ${esc(b.c)}`}</figcaption></figure>`).join('')}</div>
+    <p data-ideal-why>${r.clear ? `It reads clearly as ${article(ch)} ${esc(ch)}.` : r.doubts.map((d) => `It could be read as ${esc(readAsText(d.as).replace('lowercase ', ''))}: ${esc(d.why)}.`).join(' ')}${alike.length ? ` <b>It looks very like the ${alike.map((a) => esc(a.ch)).join(' and the ')} you chose: closer than three in four pairs of your own ${esc(several(ch))} are to each other.</b>` : ''}</p>
+    <div class="hd-row">${mine ? `<span class="hd-trend">this is your ${esc(ch)}</span>` : `<button type="button" class="hd-btn hd-btn--primary" id="idealTake">make this my ${esc(ch)}</button>`}<button type="button" class="hd-btn" id="idealMore">more like this</button></div>`;
+  const cv = (d) => host.querySelector(`canvas[data-one="${d}"]`), z = tileScale(cv('self'), [x, ...next.map((b) => b.ink)]);
+  drawWordWith(cv('word'), x);
+  drawTile(cv('self'), x, z.box, z.k, true);
+  next.forEach((b) => drawTile(cv(b.c), b.ink, z.box, z.k));
+  $('idealMore').addEventListener('click', () => { ideal.like = x.id; drawIdeal(ch, L); $('idealGrid').scrollIntoView({ block: 'nearest' }); });
+  if (!mine) $('idealTake').addEventListener('click', () => {
+    const form = L.variants.find((v) => v.words.some((w) => glyphId(w.g) === x.id));
+    settings.targetPicks = { ...picks, [ch]: idealEntry(ch, x, choose.sys, new Date().toISOString().slice(0, 10), form ? formNumber(form.v) : 1) };
+    store.saveSettings(settings);
+    $('specStatus').textContent = `your ${ch} is the one in “${x.g.rec.word}” · ${Object.keys(settings.targetPicks).length} letter${Object.keys(settings.targetPicks).length === 1 ? '' : 's'} picked in this browser`;
+    renderChoose(ch);
+  });
+  if (tapped) host.scrollIntoView({ block: 'nearest' });
+}
 let chooseRun = 0;
 function chosenLetter(ch) {
   if (!choose.letters.has(ch)) choose.letters.set(ch, chooseLetter(ch, choose.sys, choose.vu, choose.pu, choose.glyphs.get(ch) || [], (settings.formSeeds || {})[ch] || null));
@@ -1320,7 +1433,8 @@ async function drawFamily(ch, at, gone) {
     if (!choose.letters.has(x)) await new Promise((r) => setTimeout(r, 30));
     if (gone()) return;
     const L = chosenLetter(x), pick = (settings.targetPicks || {})[x], v = pickedForm(pick, L), forms = L.variants.filter((f) => !v || f.v === v), cv = $('chooseFamily').querySelector(`[data-family="${x}"] canvas`);
-    if (cv) drawForms(cv, forms.map((f) => (f.units[f.m.medoid] || f.units[0]).strokes.map((st) => st.uv)), !!v);
+    if (cv && isIdeal(pick)) drawForms(cv, [pick.ink], true);
+    else if (cv) drawForms(cv, forms.map((f) => (f.units[f.m.medoid] || f.units[0]).strokes.map((st) => st.uv)), !!v);
   }
 }
 /* The most typical written example of each form, side by side on one baseline, every letter at the same scale. */

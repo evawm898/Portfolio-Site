@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<!-- A prototype of another layout for /draper. Nothing entered here may leave the device: the page may open no connection and send no form. -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; form-action 'none'; img-src 'self' data: blob:">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<link rel="icon" href="/favicon.ico?v=3" sizes="48x48">
+<link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="EM">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#060707">
+<title>Draper, prototype — Eva Maskalenko</title>
+<meta name="description" content="Draper — a prototype of another layout for the pattern-drafting tool.">
+<meta name="robots" content="noindex, nofollow">
+<script type="importmap">
+{ "imports": {
+    "three": "./dress/vendor/three.module.js",
+    "three/addons/controls/OrbitControls.js": "./dress/vendor/controls/OrbitControls.js"
+} }
+</script>
+<link rel="stylesheet" href="tokens.css">
+<link rel="stylesheet" href="assets/fonts/hand/hand-fonts.css">
+<link rel="stylesheet" href="draper.css">
+<link rel="stylesheet" href="draper-next.css">
+<script src="/pwa.js" defer></script>
+</head>
+<body>
+<div class="dn-home" id="home">
+  <header class="dn-home-head">
+    <h1 class="dn-h1">Draper</h1>
+    <p class="dn-proto" id="protoNote">Prototype of a new layout. Nothing done here is saved: a project of yours opens as a copy, and the copy is gone when the page closes.</p>
+  </header>
+  <div class="dn-home-body" id="homeBody"></div>
+</div>
+<div class="dn-app" id="app" hidden>
+  <header class="dn-bar">
+    <button type="button" class="dp-btn" id="toHome" aria-label="Back to the list of projects">‹ projects</button>
+    <h1 class="dp-title" id="title">Draper</h1>
+    <button type="button" class="dp-btn" id="undo" aria-label="Undo the last change">undo</button>
+    <button type="button" class="dp-btn dn-help" id="help" aria-pressed="false" aria-label="Label what is on screen">?</button>
+  </header>
+  <nav class="dn-rail" id="rail" aria-label="The steps of making a pattern, in order"></nav>
+  <button type="button" class="dn-strip" id="strip" aria-live="polite"></button>
+  <main class="dp-stage dn-stage" id="stage">
+    <canvas id="cv" aria-label="The pattern pieces. Pencil: drag a corner to move it, hold a corner then drag to pull a curve handle out, tap an edge twice to add a corner, tap a corner three times to delete it. Fingers: pan and zoom."></canvas>
+    <div class="dn-labels" id="labels" aria-hidden="true"></div>
+    <div class="dp-undo" id="undoBar" role="alert" hidden></div>
+    <div id="hintBox"></div>
+  </main>
+  <section class="dn-panel" id="panel" aria-label="What is selected, and what can be done with it"></section>
+  <div class="dn-sheet" id="sheet" role="dialog" aria-label="Gestures" hidden></div>
+</div>
+<noscript><p>Draper needs JavaScript.</p></noscript>
+<script type="module" src="draper-next.js"></script>
+</body>
+</html>

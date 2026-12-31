@@ -1,0 +1,82 @@
+/* draper-next.css — the prototype layout at /draper-next, on draper.css and the site's tokens (tokens.css, DESIGN.md).
+   One canvas, a rail of six steps, a line that says what to do next, and one panel that follows what is selected.
+   Narrow or folded: the panel under the drawing. Wide: the panel beside it. */
+.dn-home { position: absolute; inset: 0; display: flex; flex-direction: column; overflow-y: auto; padding: calc(14px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left)); -webkit-overflow-scrolling: touch; }
+.dn-home-head, .dn-home-body { width: 100%; max-width: 720px; margin: 0 auto; }
+.dn-h1 { margin: 0 0 6px; font-family: var(--type-serif); font-size: 28px; font-weight: 600; }
+.dn-proto { margin: 0 0 14px; padding: 8px 10px; font-size: 12px; color: var(--color-ink-2); border: 1px solid var(--color-line); background: var(--color-raised); }
+.dn-home h2 { margin: 18px 0 8px; font-family: var(--type-serif); font-size: 17px; font-weight: 600; }
+.dn-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.dn-card { display: block; width: 100%; min-height: 76px; padding: 12px 14px; font: inherit; text-align: left; color: var(--color-ink); background: var(--color-raised); border: 1px solid var(--color-line-strong); cursor: pointer; touch-action: manipulation; }
+.dn-card strong { display: block; font-family: var(--type-serif); font-size: 17px; font-weight: 600; }
+.dn-card span { display: block; margin-top: 3px; font-size: 12px; color: var(--color-dim); }
+.dn-card:focus-visible, .dn-step:focus-visible, .dn-strip:focus-visible, .dn-panel :focus-visible, .dn-bar :focus-visible, .dn-sheet :focus-visible { outline: 2px solid var(--color-petrol); outline-offset: 1px; }
+
+.dn-app { position: absolute; inset: 0; display: grid; grid-template: auto auto auto minmax(0, 1fr) minmax(0, 38%) / minmax(0, 1fr); grid-template-areas: 'bar' 'rail' 'strip' 'stage' 'panel'; padding: env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+.dn-bar { grid-area: bar; display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-bottom: 1px solid var(--color-line); }
+.dn-help[aria-pressed="true"] { background: var(--color-deep); border-color: var(--color-deep); }
+
+/* the rail: six steps, always all on screen */
+.dn-rail { grid-area: rail; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border-bottom: 1px solid var(--color-line); }
+.dn-step { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 48px; min-width: 0; padding: 4px 2px; font: inherit; font-size: 13px; color: var(--color-dim); background: none; border: 0; border-bottom: 2px solid transparent; cursor: pointer; touch-action: manipulation; }
+.dn-step[aria-current="step"] { color: var(--color-ink); border-bottom-color: var(--color-petrol); }
+.dn-step small { font-size: 11px; line-height: 1.2; white-space: nowrap; color: var(--color-faint); }
+.dn-step[data-state="fix"] small, .dn-step[data-state="look"] small { color: var(--color-ink); }
+.dn-step[data-state="fix"] small { padding: 0 4px; border: 1px solid var(--color-plum); }
+.dn-step[data-state="look"] small { padding: 0 4px; border: 1px dashed var(--color-line-strong); }
+
+/* what to do next, in words; a tap does it */
+.dn-strip { grid-area: strip; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 12px; font: inherit; font-size: 13px; line-height: 1.35; text-align: left; color: var(--color-ink); background: var(--color-raised); border: 0; border-bottom: 1px solid var(--color-line); cursor: pointer; touch-action: manipulation; }
+.dn-strip::after { content: '›'; margin-left: auto; padding-left: 8px; color: var(--color-dim); font-size: 16px; }
+.dn-strip[data-kind="fix"] { border-left: 3px solid var(--color-plum); }
+.dn-strip[data-kind="next"] { border-left: 3px solid var(--color-petrol); }
+.dn-strip[data-kind="look"] { border-left: 3px dashed var(--color-line-strong); }
+
+.dn-stage { grid-area: stage; }
+.dn-labels { position: absolute; inset: 0; pointer-events: none; }
+.dn-label { position: absolute; max-width: 230px; white-space: nowrap; padding: 2px 6px; font-size: 12px; line-height: 1.3; color: var(--color-ink); background: var(--color-deep); border: 1px solid var(--color-petrol); transform: translate(10px, -50%); }
+.dn-label::before { content: ''; position: absolute; left: -10px; top: 50%; width: 9px; border-top: 1px solid var(--color-petrol); }
+.dn-label--left { transform: translate(calc(-100% - 10px), -50%); }
+.dn-label--left::before { left: auto; right: -10px; }
+.dn-hint { position: absolute; z-index: 2; left: 8px; right: 8px; bottom: 8px; max-width: 460px; pointer-events: none; display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 10px; font-size: 12px; line-height: 1.35; background: var(--color-deep); border: 1px solid var(--color-petrol); }
+.dn-hint p { flex: 1; margin: 0; }
+.dn-hint b { font-weight: 600; }
+
+.dn-panel { grid-area: panel; min-height: 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain; padding: 10px 14px max(16px, env(safe-area-inset-bottom)); border-top: 1px solid var(--color-line-strong); -webkit-overflow-scrolling: touch; }
+.dn-panel h2 { margin: 0 0 4px; font-family: var(--type-serif); font-size: 17px; font-weight: 600; }
+.dn-panel h3 { margin: 14px 0 4px; font-size: 12px; font-weight: 500; color: var(--color-dim); }
+.dn-panel p { margin: 0 0 8px; }
+.dn-hint button { pointer-events: auto; flex: none; }
+.dp-undo:not([hidden]) + #hintBox { display: none; }
+.dn-what { margin: 0 0 2px; font-size: 12px; color: var(--color-dim); }
+.dn-tip { font-size: 12px; color: var(--color-dim); }
+.dn-tag { display: inline-block; margin-right: 6px; padding: 0 5px; font-size: 12px; border: 1px solid var(--color-line-strong); }
+.dn-tag--fix { border-color: var(--color-plum); }
+.dn-tag--look { border-style: dashed; }
+.dn-list { margin: 0 0 8px; padding: 0; list-style: none; border-top: 1px solid var(--color-line); }
+.dn-list li { border-bottom: 1px solid var(--color-line); }
+.dn-row { display: flex; align-items: baseline; gap: 8px; width: 100%; min-height: 44px; padding: 8px 2px; font: inherit; text-align: left; color: var(--color-ink); background: none; border: 0; cursor: pointer; touch-action: manipulation; }
+.dn-row span:last-child { margin-left: auto; color: var(--color-dim); white-space: nowrap; }
+.dn-item { padding: 8px 2px; }
+.dn-item p { margin: 0 0 4px; }
+.dn-panel select { width: 100%; min-height: 40px; padding: 6px 8px; font-family: var(--type-mono); font-size: 16px; color: var(--color-ink); background: var(--color-raised); border: 1px solid var(--color-line-strong); border-radius: 0; }
+.dn-helpbar { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; padding: 8px 10px; border: 1px solid var(--color-petrol); }
+.dn-helpbar p { flex: 1 1 100%; margin: 0; font-size: 12px; }
+
+.dn-sheet { position: absolute; z-index: 5; inset: 0; overflow-y: auto; padding: calc(14px + env(safe-area-inset-top)) 16px calc(20px + env(safe-area-inset-bottom)); background: var(--color-ground); }
+.dn-sheet-in { max-width: 560px; margin: 0 auto; }
+.dn-sheet h2 { margin: 0 0 10px; font-family: var(--type-serif); font-size: 22px; font-weight: 600; }
+.dn-sheet h3 { margin: 16px 0 6px; font-size: 13px; font-weight: 500; color: var(--color-dim); }
+.dn-gest { display: grid; grid-template-columns: minmax(118px, 34%) minmax(0, 1fr); gap: 0 12px; margin: 0; }
+.dn-gest dt, .dn-gest dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--color-line); }
+.dn-gest dt { color: var(--color-ink); }
+.dn-gest dd { color: var(--color-ink-2); }
+
+/* steps that are not about the drawing give the panel most of the height */
+.dn-app[data-step="drape"], .dn-app[data-step="fabric"], .dn-app[data-step="block"], .dn-app[data-step="cut"] { grid-template-rows: auto auto auto minmax(0, 1fr) minmax(0, 66%); }
+
+@media (min-width: 720px) {
+  .dn-app { grid-template: auto auto auto minmax(0, 1fr) / minmax(0, 1fr) 340px; grid-template-areas: 'bar bar' 'rail rail' 'strip strip' 'stage panel'; }
+  .dn-app[data-step] { grid-template-rows: auto auto auto minmax(0, 1fr); }
+  .dn-panel { border-top: 0; border-left: 1px solid var(--color-line-strong); }
+}

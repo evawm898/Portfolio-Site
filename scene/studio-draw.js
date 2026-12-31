@@ -175,8 +175,6 @@ const STYLE = {
   tricep: 2.9,               // the ribs behind the shoulder, webbed to the elbow
   flank: [1.9, 0.72],        // the fold of skin from the stifle to the belly: its end, and a share of the belly's own width
   tail: [2.0, 0.85],         // root and tip
-  eye: [1.15, 0.8],          // half the width and half the height of an eye
-  eyeFacing: [0.12, 0.5],    // an eye narrows to nothing as its face turns through this
 };
 export const CAT_STYLE = STYLE;
 
@@ -185,7 +183,6 @@ const v3 = {
   dot: (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2],
   unit: (a) => { const m = Math.hypot(a[0], a[1], a[2]) || 1; return [a[0] / m, a[1] / m, a[2] / m]; },
 };
-const toCamera = (q) => v3.unit([CAMERA.x - q[0], CAMERA.y - q[1], CAMERA.z - q[2]]);
 
 // A TAPERED CAPSULE between two world points: two discs and the band of their
 // two EXTERNAL TANGENTS, every subpath wound the same way as ctx.arc. The band
@@ -251,7 +248,8 @@ const TAILS = Array.from({ length: 64 }, (_, k) => k / 63).map(f => STYLE.tail[1
 // ONE SILHOUETTE, ONE FILL. Everything in the cat's ink goes into a single path
 // and is filled once, so no two parts meet along an anti-aliased edge (two fills
 // of one colour that only touch leave a hairline of the ground between them).
-export function drawCat(ctx, view, rig, { eyes = true } = {}) {
+// THE CATS HAVE NO EYES (Eva, Dec 31): nothing is drawn on top of this fill.
+export function drawCat(ctx, view, rig) {
   const T = rig.trunk, up = [0, 1, 0], mix = (a, b, t) => [0, 1, 2].map(k => a[k] + (b[k] - a[k]) * t);
   ctx.beginPath();
   const tail = through(rig.tail.map(q => q.p), 2), m = tail.length - 1, thick = (k) => TAILS[Math.round(k / m * 63)];
@@ -285,27 +283,6 @@ export function drawCat(ctx, view, rig, { eyes = true } = {}) {
   // A stroke of the one path in the one ink puts full cover on every such edge;
   // on the outer edge it grows the silhouette by half a pixel, no outline.
   ctx.strokeStyle = PALETTE.cat; ctx.lineWidth = 1; ctx.lineJoin = 'round'; ctx.stroke();
-  if (eyes) drawEyes(ctx, view, rig);
-}
-
-// THE EYES, when it has them: two plain almonds of the eye colour, no ring and
-// no pupil, each narrowed by how far it is turned. A cat whose face is turned
-// away shows none.
-function drawEyes(ctx, view, rig) {
-  const H = rig.head, s = v3.unit(H.s), u = v3.unit(H.u), f = v3.unit(H.f);
-  ctx.fillStyle = PALETTE.eye;
-  for (let k = 0; k < 2; k++) {
-    const e = rig.eyes[k], sg = k ? -1 : 1;
-    const turned = (v3.dot(toCamera(e.c), v3.unit(e.n)) - STYLE.eyeFacing[0]) / (STYLE.eyeFacing[1] - STYLE.eyeFacing[0]);
-    if (turned <= 0.2 || e.open < 0.12) continue;
-    const wide = STYLE.eye[0] * Math.min(1, 0.35 + 0.65 * turned);
-    // the almond, laid on the face: its outer corner a little higher
-    const P = Array.from({ length: 20 }, (_, i) => {
-      const a = i / 20 * 2 * Math.PI, x = Math.cos(a), y = Math.sin(a) * Math.pow(Math.abs(Math.sin(a)), 0.35);
-      return view.p(...v3.add(e.c, [wide * x * sg, s], [-wide * 0.55 * x, f], [STYLE.eye[1] * y * e.open + 0.22 * x, u]));
-    });
-    ctx.beginPath(); polyPath(ctx, P); ctx.fill();
-  }
 }
 
 // The surface under a point: the highest node at or below `y` whose surface
@@ -399,11 +376,11 @@ export function drawOrder(cats, legEdges = []) {
   return list;
 }
 
-export function drawActors(ctx, view, cats, legEdges, rigs, look, light) {
+export function drawActors(ctx, view, cats, legEdges, rigs, light) {
   ctx.clearRect(0, 0, view.w, view.h);
   for (const d of drawOrder(cats, legEdges)) {
     if (d.part) drawPart(ctx, view, d.part, light);
-    else { drawShadow(ctx, view, cats[d.cat]); drawCat(ctx, view, rigs[d.cat], look); }
+    else { drawShadow(ctx, view, cats[d.cat]); drawCat(ctx, view, rigs[d.cat]); }
   }
 }
 
