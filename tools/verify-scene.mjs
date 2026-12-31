@@ -274,7 +274,11 @@ const MUTANTS = [
     file: 'scene/beach-render.js',
     from: 'const w = st.width, h = shore.reach;',
     to: 'const w = st.width, h = st.height;',
-    breaks: ['look/the-foam-edge-is-inked-on-the-published-edge-wherever-there-is-water-behind-it'],
+    breaks: ['look/the-foam-edge-is-inked-on-the-published-edge-wherever-there-is-water-behind-it',
+             'draw/the-drawn-foam-edge-is-the-published-swash-edge'],
+    // The sheet is drawn from the same height, so on the page it can cross the
+    // published waterline too, on the moments the swash is down at it.
+    mayAlso: ['draw/the-swash-sheet-never-reaches-seaward-of-the-waterline'],
     why: 'the published edge moves down the frame and the drawn one stays, which is two curves',
   },
   {
@@ -615,6 +619,8 @@ const MUTANTS = [
     to: '      opts.shear = undefined;',
     breaks: ['draw/the-drawing-takes-its-shear-from-the-shore',
              'draw/the-drawn-foam-edge-is-the-published-swash-edge'],
+    mayAlso: ['look/the-foam-edge-is-inked-on-the-published-edge-wherever-there-is-water-behind-it',
+              'draw/the-swash-sheet-never-reaches-seaward-of-the-waterline'],
     // The two published queries are read through the SHORE, so their fitted
     // slope is unchanged and that clause stays green — which is the point of
     // having the edge invariant read the canvas.
@@ -4821,7 +4827,12 @@ async function partTwo(browser, mutant, shotsDir) {
           };
         });
         const DRY_S = await page.evaluate(async () => (await import('/scene/beach-swash.js')).OVERRUN_DRY_S);
-        const lagPx = st.height / 20 / DRY_S;
+        // THE UNIT IS THE SHORE'S, NOT THE CANVAS'S. A drying step is a share of
+        // `reach`, and on a wide frame the camera is closer, so a share of it is
+        // more pixels than the same share of the height. Reading the height here
+        // went red on a slow frame of a right page. A step at the clamp lands
+        // EXACTLY on the allowance, so the last bits get a millionth of a pixel.
+        const lagPx = st.reach / 20 / DRY_S + 1e-6;
         for (const r of q) {
           assert.ok(Number.isFinite(r.s) && Number.isFinite(r.h), `not a number at x=${r.x}`);
           // THE TOLERANCE IS THE MODEL'S OWN, not a pixel picked by hand.
