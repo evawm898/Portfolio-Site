@@ -11299,6 +11299,16 @@ being ruled on** — see the no-text section above.
 **Out of scope on purpose, and none of it foreclosed:** colour palettes and
 time-of-day variants, scenes 2-8 **[Oct 5 docs sweep: scene 3 has since shipped]**, sound, and any change to the other pages.
 
+## `/scene` scene 3 — the beach (pointer only)
+
+Read `docs/beach-drawing-layer.md`, `docs/beach-wave-object.md` and `docs/beach-wave-audit.md` before touching any `scene/beach-*.js` file.
+- **The drawn foam edge IS the published swash edge** (`swashYAt`, `highWaterYAt`, `overruns`). A fix that would move it is Eva's to rule first.
+- **The shore's unit is `shore.reach`, not the canvas height** (Eva, Dec 2026): on a frame wider than 4:3 the camera comes closer
+  (`zoomFor` in `beach-shore.js`, the one mapping, 1.30 at most). Anything turning a shore share into pixels reads `reach`.
+- `beach-brush.js` holds two pens: `ink()` is the beach's, `brush()` is scene 4's as well and is pinned by a digest in the gate.
+- `node tools/audit-beach.mjs` sweeps the reachable states and draws the contact sheets. Gate: the `look`, `shore`, `swash`, `draw` and `scene3`
+  sections of `tools/verify-scene.mjs`. Run ONE browser at a time: the koi frame-rate floor fails on a busy machine. Not in CI.
+
 ## `/scene` scene 4 — the studio bay window and its three cats (pointer only)
 
 Read `docs/studio-scene.md` before touching any `scene/studio-*.js` file. A placeholder

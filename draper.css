@@ -128,12 +128,12 @@ img { max-width: 100%; height: auto; display: block; }
 
 /* the rail: six steps, always all on screen */
 .dn-rail { grid-area: rail; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); border-bottom: 1px solid var(--color-line); }
-.dn-step { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 48px; min-width: 0; padding: 4px 2px; font: inherit; font-size: 13px; color: var(--color-dim); background: none; border: 0; border-bottom: 2px solid transparent; cursor: pointer; touch-action: manipulation; }
+.dn-step { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 48px; min-width: 0; overflow: hidden; padding: 4px 2px; font: inherit; font-size: 13px; color: var(--color-dim); background: none; border: 0; border-bottom: 2px solid transparent; cursor: pointer; touch-action: manipulation; }
 .dn-step[aria-current="step"] { color: var(--color-ink); border-bottom-color: var(--color-petrol); }
-.dn-step small { font-size: 11px; line-height: 1.2; white-space: nowrap; color: var(--color-faint); }
+.dn-step small { box-sizing: border-box; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: 11px; line-height: 1.2; white-space: nowrap; color: var(--color-faint); }   /* never wider than its step: a wider typeface must not widen the page */
 .dn-step[data-state="fix"] small, .dn-step[data-state="look"] small { color: var(--color-ink); }
-.dn-step[data-state="fix"] small { padding: 0 4px; border: 1px solid var(--color-plum); }
-.dn-step[data-state="look"] small { padding: 0 4px; border: 1px dashed var(--color-line-strong); }
+.dn-step[data-state="fix"] small { padding: 0 2px; border: 1px solid var(--color-plum); }
+.dn-step[data-state="look"] small { padding: 0 2px; border: 1px dashed var(--color-line-strong); }
 
 /* what to do next, in words; a tap does it */
 .dn-strip { grid-area: strip; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 12px; font: inherit; font-size: 13px; line-height: 1.35; text-align: left; color: var(--color-ink); background: var(--color-raised); border: 0; border-bottom: 1px solid var(--color-line); cursor: pointer; touch-action: manipulation; }
