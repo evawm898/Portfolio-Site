@@ -93,12 +93,13 @@ const dartStep = () => ({ op: 'move-dart', piece: S.sel.piece, dart: S.mode && S
 
 /* ------------------------------------------------------------ what each step needs */
 function needs() {
-  const bad = S.w.filter((x) => !x.ok), r = S.rev, pieces = Object.values(S.pat.pieces), bare = pieces.filter((pc) => !P.cardFor(S.pr, pc)).length, held = /PLACEHOLDER/i.test(`${S.pr.source || ''} ${S.pat.source || ''} ${S.pr.block.pattern.source || ''}`);
+  const bad = S.w.filter((x) => !x.ok), r = S.rev, fix = r.errors.length + bad.filter((x) => !r.errors.some((e) => e.where && e.where.seam === x.id)).length, pieces = Object.values(S.pat.pieces),   // a seam the review already names is counted once
+  bare = pieces.filter((pc) => !P.cardFor(S.pr, pc)).length, held = /PLACEHOLDER/i.test(`${S.pr.source || ''} ${S.pat.source || ''} ${S.pr.block.pattern.source || ''}`);
   return {
     fabric: bare ? { state: 'look', mark: `? ${bare}`, say: `${many(bare, 'piece')} ${bare === 1 ? 'has' : 'have'} no fabric card` } : { state: 'ok', mark: 'ok', say: 'every piece has a fabric card' },
     block: held ? { state: 'look', mark: '? 1', say: 'drafted on PLACEHOLDER measurements' } : { state: 'ok', mark: 'ok', say: 'drafted on your measurements' },
     design: { state: 'none', mark: `${S.pr.steps.length}`, say: `${many(S.pr.steps.length, 'step')} so far` },
-    check: bad.length + r.errors.length ? { state: 'fix', mark: `! ${bad.length + r.errors.length}`, say: `${many(bad.length + r.errors.length, 'thing')} to fix` } : r.warnings.length + r.asks.length ? { state: 'look', mark: `? ${r.warnings.length + r.asks.length}`, say: `${many(r.warnings.length + r.asks.length, 'thing')} to look at` } : { state: 'ok', mark: 'ok', say: 'nothing to fix' },
+    check: fix ? { state: 'fix', mark: `! ${fix}`, say: `${many(fix, 'thing')} to fix` } : r.warnings.length + r.asks.length ? { state: 'look', mark: `? ${r.warnings.length + r.asks.length}`, say: `${many(r.warnings.length + r.asks.length, 'thing')} to look at` } : { state: 'ok', mark: 'ok', say: 'nothing to fix' },
     drape: S.draped === S.pat ? { state: 'ok', mark: 'ok', say: 'draped as it is now' } : S.draped ? { state: 'look', mark: '? 1', say: 'changed since it was draped' } : { state: 'none', mark: 'not yet', say: 'not draped yet' },
     cut: r.errors.length ? { state: 'fix', mark: `! ${r.errors.length}`, say: `${many(r.errors.length, 'thing')} hold the PDF` } : { state: 'ok', mark: 'ok', say: 'the PDF can be made' },
   };
@@ -225,7 +226,14 @@ function hintCard() {
 /* "?": a label on one of each kind of thing on the drawing, and on the rail, the strip and the panel. */
 function labels() {
   const box = $('labels'); if (!S.help) { box.replaceChildren(); return; } const out = [], st = $('stage').getBoundingClientRect(), W = st.width, H = st.height, used = [];
-  const put = (xy, text, id) => { if (!xy || xy[0] < 4 || xy[1] < 12 || xy[0] > W - 4 || xy[1] > H - 12) return; if (used.some((u) => Math.abs(u[1] - xy[1]) < 24 && Math.abs(u[0] - xy[0]) < 150)) xy = [xy[0], xy[1] + 26]; used.push(xy); const left = xy[0] > W - (7.3 * text.length + 30); out.push(h('span', { class: `dn-label${left ? ' dn-label--left' : ''}`, 'data-label': id, style: `left:${xy[0].toFixed(0)}px;top:${xy[1].toFixed(0)}px` }, text)); };
+  /* a label goes to the right of its thing, else to the left, else a line or two lower or higher; one that fits nowhere clear of the others is left out */
+  const put = (xy, text, id) => {
+    if (!xy || xy[0] < 4 || xy[1] < 12 || xy[0] > W - 4 || xy[1] > H - 12) return; const wide = 7.3 * text.length + 16, tall = 24;
+    for (const dy of [0, 26, -26, 52, -52]) for (const left of [false, true]) {
+      const x0 = left ? xy[0] - 10 - wide : xy[0] + 10, y0 = xy[1] + dy - tall / 2, box = [x0, y0, x0 + wide, y0 + tall]; if (box[0] < 2 || box[2] > W - 2 || box[1] < 2 || box[3] > H - 2 || used.some((u) => box[0] < u[2] + 4 && box[2] > u[0] - 4 && box[1] < u[3] + 2 && box[3] > u[1] - 2)) continue;
+      used.push(box); out.push(h('span', { class: `dn-label${left ? ' dn-label--left' : ''}`, 'data-label': id, style: `left:${xy[0].toFixed(0)}px;top:${(xy[1] + dy).toFixed(0)}px` }, text)); return;
+    }
+  };
   const pcs = Object.entries(S.pat.pieces), at = (id, q) => view.px(G.add(q, view.place(id))), mid = (id, pc, e) => { const ch = M.edgeChain(pc, e); return at(id, G.chainAt(ch, G.chainLength(ch) / 2).point); };
   const first = pcs[0]; if (first) { const [id, pc] = first, e = pc.edges.find((k) => !M.isMouth(pc, k.id)) || pc.edges[0]; put(at(id, pc.points[e.to]), 'corner: drag to move', 'corner'); put(mid(id, pc, e), 'edge: tap to select', 'edge'); }
   const darted = pcs.find(([, pc]) => (pc.darts || []).length); if (darted) { const [id, pc] = darted; put(at(id, pc.points[pc.darts[0].apex]), 'dart point', 'dart'); }
