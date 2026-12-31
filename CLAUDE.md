@@ -11336,7 +11336,15 @@ areas are bare paper. One named `PALETTE` (cream walls, honey oak, high-key gree
 trim as drawn line, dark warm brown furniture by tone top/front/side); the cats are the only true blacks
 (`draw/the-cats-are-the-only-true-blacks…`, a 0.015 luminance floor). The room still draws once per
 resize; the furniture's marks are computed once per view and replayed per frame. Mutant trees copy
-`beach-brush.js` (`STUDIO_DEPS`). Gallery wall, lamps, rain, day/night, scroll and object cycles are NOT built.
+`beach-brush.js` (`STUDIO_DEPS`). Gallery wall, lamps, day/night, scroll and object cycles are NOT built.
+**The reference overhaul (Dec 31, Eva's brief — read that section of the doc first; it supersedes the lines above on how
+the room looks, what the silhouette is made of and the walk):** the bay is measured off its photograph (`ROOM`; do not
+re-guess a number in it). Marks are `studio-paint.js`, the still room `studio-backdrop.js` (its canvas is OPEN at the glass),
+the rain `studio-rain.js`; four canvases. **The walk is read in the BODY**: `cat.life` (offsets on the rig, never on the root or
+a paw) see-saws the back, leans, bends the spine and lags the tail; the silhouette is two hulls hung on the leg masses. A bend
+pivots about the body's middle, never the frame's origin (a jump moves that origin). **Rain is permanent**, a pure function of
+its clock, slowed to 0.22 under reduced motion, never stopped; no toggle. A jump, a pour or a gait's end is where a new
+body offset breaks C2: run the gate's continuity checks after adding one. Mutants split with `--mutant=a,b` over processes.
 
 ## Artist Tracker (`artist-tracker.html`)
 
