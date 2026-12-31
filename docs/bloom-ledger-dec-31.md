@@ -9,11 +9,11 @@ On resume: trust the remote (branches, PRs, checks) over this file.
 | item | status | branch | PR | head |
 |---|---|---|---|---|
 | 1 library | pushed twice (the limit); CI running | `claude/pensive-bohr-8glu9q` | #712 | `784070b` |
-| 2 seed designs | three drafts built and rendered (scratch) | – | – | – |
-| 3 UX prototype | pushed once; waits for #712, then merge main and push once more | `claude/bloom-ux-lab-1798713171` | see log | – |
+| 2 seed designs | finished, committed locally, not pushed (waits for #712) | `claude/bloom-seeds-1798713375` | – | – |
+| 3 UX prototype | pushed once; waits for #712, then merge main and push once more | `claude/bloom-ux-lab-1798713171` | #713 | `2c5869d` |
 | report | not started | `claude/ledger-dec-31` | – | – |
 
-**NEXT ACTION:** item 2 (local, on top of #712's branch): finish the three seeds, export and connectedness, the sheet, the starter button; push after #712 merges. Read #712's checks; merge when green (tree-hash check first).
+**NEXT ACTION:** read #712's checks; merge when green (tree-hash check first). Then merge main into items 2 and 3, rebuild offline-manifest.json, push each (item 2: first push; #713: its second and last).
 
 ## Log
 - 09:57 UTC reconciled; `eva-maskalenko.com` is blocked by this session's network (which host serves the domain is unknown from here).
@@ -22,3 +22,4 @@ On resume: trust the remote (branches, PRs, checks) over this file.
 - 10:32 #712 opened. Panel gate locally: 1 failure (a retired id named as an identifier in the new test), fixed before the push; not re-run whole locally.
 - 10:36 #712 conflicted with main (#710, #711 touched offline-manifest.json); merged main, second and last push `784070b`. bloom-library, palette, structure, parity, offline green.
 - 10:55 item 3 PR opened.
+- 11:05 item 2 finished locally: lily 1,866,134 tris (93.3% of the cap), bell 316,828, lotus 219,224; all export with 0 open edges and are 1 piece; the 'Add the starter designs' button and its check pass. Saving them into the live library needs Eva's passphrase.
