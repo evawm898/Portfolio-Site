@@ -263,6 +263,18 @@ export function insetHalf(pieces, d) {
   return out;
 }
 const shift = (g, x, y) => (g.p ? { ...g, p: [g.p[0] + x, g.p[1] + y], q: [g.q[0] + x, g.q[1] + y], k: undefined } : { ...g, c: [g.c[0] + x, g.c[1] + y], k: undefined });
+/* a piece made longer by d at one end, along its own curve (d < 0: shorter) */
+export function runOn(g, end, d) {
+  if (g.p) { const dx = g.q[0] - g.p[0], dy = g.q[1] - g.p[1], l = len(dx, dy), t = d / l; return { ...g, ...(end ? { q: [g.q[0] + t * dx, g.q[1] + t * dy] } : { p: [g.p[0] - t * dx, g.p[1] - t * dy] }), k: undefined }; }
+  const a = (g.a1 > g.a0 ? 1 : -1) * d / g.r; return { ...g, ...(end ? { a1: g.a1 + a } : { a0: g.a0 - a }), k: undefined };
+}
+export const runEnds = (ps, d0, d1 = d0) => { const o = ps.slice(); o[0] = runOn(o[0], 0, d0); o[o.length - 1] = runOn(o[o.length - 1], 1, d1); return o; };
+/* the same run with a TAIL at either end: the run-on as a piece of its own,
+   which the spine lets fall, so that a bar's end dips under what it meets */
+export const withTails = (ps, d0, d1) => {
+  const cut = (g, end, d) => { const long = runOn(g, end, d), k = undefined; return g.p ? { p: end ? g.q : long.p, q: end ? long.q : g.p, tail: end ? 'end' : 'start' } : { ...g, a0: end ? g.a1 : long.a0, a1: end ? long.a1 : g.a0, tail: end ? 'end' : 'start', k }; };
+  return [...(d0 ? [cut(ps[0], 0, d0)] : []), ...ps, ...(d1 ? [cut(ps[ps.length - 1], 1, d1)] : [])];
+};
 /* a whole arch, from its left springing over the top to its right one */
 const overArch = (half) => [...half.map(mirrorPiece), ...reversePath(half)];
 
@@ -434,7 +446,7 @@ export function composeWindow(opts) {
   const floored = new Set();
   const hw = (o) => { const w = opts.bar * FM.pow(ORDER_STEP, o); if (w < F) floored.add(o); return Math.max(w, F) / 2; };
   let tx = 0;
-  const emit = (kind, pieces, order, { closed = false, m = false } = {}) => out.push({ kind, pieces, order, closed, m, tx });
+  const emit = (kind, pieces, order, { closed = false, m = false, nose = 0 } = {}) => out.push({ kind, pieces, order, closed, m, tx, nose });
   const no = (at, fill, what, v) => { refused.push({ at, fill, what, mm: v * mm }); return false; };
   const FM1 = (v, k) => v >= k * F;
 
@@ -553,8 +565,13 @@ export function composeWindow(opts) {
       built = { ys, loop, C, drop }; break;
     }
     const ys = built ? built.ys : y;
-    for (let i = Math.floor(k / 2); i < k; i++) { const x = (2 * i + 1 - k) * sa; emit('arch', overArch(sub).map((g) => shift(g, x, ys)), order, { m: x > 1e-9 * a }); }
-    if (k === 2) emit('mullion', [{ p: [0, base], q: [0, ys] }], order); else emit('mullion', [{ p: [sa, base], q: [sa, ys] }], order, { m: true });
+    // Two arches spring from one mullion on one tangent: carried down to the
+    // springing they would be the same solid twice. Each starts where it has
+    // left the mullion's middle by a tenth of its half width, and the mullion
+    // runs up to there, then falls away between them (its `nose`)
+    const turn = acos(1 - 0.1 * h / sub[0].r), up = sub[0].r * FM.sin(turn), feet = runEnds(overArch(sub), -sub[0].r * turn);
+    for (let i = Math.floor(k / 2); i < k; i++) { const x = (2 * i + 1 - k) * sa; emit('arch', feet.map((g) => shift(g, x, ys)), order, { m: x > 1e-9 * a }); }
+    if (k === 2) emit('mullion', [{ p: [0, base], q: [0, ys + up] }], order, { nose: 1.3 * up }); else emit('mullion', [{ p: [sa, base], q: [sa, ys + up] }], order, { m: true, nose: 1.3 * up });
     if (built) {
       const { C, loop } = built;
       emit('circle', [{ c: C.c, r: C.r, a0: 0, a1: TAU }], order, { closed: true });
@@ -626,7 +643,7 @@ export function openings(strokes, box, cell, need, grow) {
       if (up) best = up; else s /= 2;
     }
     const o = { at: [best[0], best[1]], across: 2 * best[2], area: H.cells.length * cell * cell, web: null };
-    if (o.across < need) o.web = webAround(H.cells, nx, ny, cell, box, grow);
+    if (o.across < need) Object.assign(o, webAround(H.cells, nx, ny, cell, box, grow));
     res.push(o);
   }
   return res.sort((a, b) => b.across - a.across);
@@ -654,7 +671,10 @@ function webAround(cells, nx, ny, cell, box, grow) {
   // every corner of a cell outline is in line with others, and an ear clipper
   // needs none to be: each is moved by a fixed twentieth of a cell or less,
   // far inside the bars it is buried in
-  return pts.map(([x, y], k) => { const h = hash(k, 'web'); return [x + ((h & 1023) / 1023 - 0.5) * 0.1 * cell, y + (((h >>> 10) & 1023) / 1023 - 0.5) * 0.1 * cell]; });
+  // `lean` is each corner's way inward, for a wall that is not upright
+  const web = pts.map(([x, y], k) => { const h = hash(k, 'web'); return [x + ((h & 1023) / 1023 - 0.5) * 0.1 * cell, y + (((h >>> 10) & 1023) / 1023 - 0.5) * 0.1 * cell]; });
+  const n = pts.length, inward = (k) => { const a = pts[k], b = pts[(k + 1) % n], l = len(b[0] - a[0], b[1] - a[1]); return [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; };
+  return { web, lean: pts.map((_, k) => { const u = inward((k + n - 1) % n), v = inward(k); return [u[0] + v[0], u[1] + v[1]]; }) };
 }
 
 /* ================================================================== */

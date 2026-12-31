@@ -678,15 +678,21 @@ async function partTwo(G, R) {
     // all one size)
     ornHierarchy: ORN,
     // the band pattern's rows are hidden and inert at 'none': probed with the beading on
-    bandEdge: { bandPattern: 'beading' }, bandSize: { bandPattern: 'beading' }, bandPitch: { bandPattern: 'beading' } };
+    bandEdge: { bandPattern: 'beading' }, bandSize: { bandPattern: 'beading' }, bandPitch: { bandPattern: 'beading' },
+    // the compass tracery's rows (charter §20) show only behind its hidden option
+    ...Object.fromEntries(['tracFamily', 'tracLights', 'tracDepth', 'tracFoil', 'tracCusp', 'tracBar', 'tracSeed'].map((id) => [id, { tracery: 'compass' }])),
+    tracFoil: { tracery: 'compass', tracDepth: 1 },      // at depth 2 the seed's circle holds a design, not foils
+    meyer: { ...ORN, tracery: 'compass', skeleton: 'rect' } };
+  // 'by its shape' IS mon-axial on a portrait frame: that option is probed on a landscape one
+  const ON_ANOTHER = { 'meyer=mon': { width: 340, height: 220 }, 'tracFoil=5': { tracSeed: 2 } };   // (seed 1 draws five foils of itself)
   const baseOf = {};
   for (const s of R.PARAM_SPEC) {
     if (s.section === 'print') continue;        // the print rows reach the STL, never the paper: V2 below
-    const ctx = CONTEXT[s.id] || {};
-    const key = JSON.stringify(ctx);
-    if (!baseOf[key]) { await page.evaluate((q) => window.__frame.setParams(q), ctx); baseOf[key] = await decode(await shot()); }
-    const states = s.kind === 'range' ? [[s.default === s.max ? s.min : s.max]] : s.options.map(([v]) => [v]).filter(([v]) => v !== (ctx[s.id] ?? s.default));
+    const own = CONTEXT[s.id] || {};
+    const states = s.kind === 'range' ? [[s.default === s.max ? s.min : s.max]] : s.options.map(([v]) => [v]).filter(([v]) => v !== (own[s.id] ?? s.default));
     for (const [v] of states) {
+      const ctx = { ...own, ...ON_ANOTHER[`${s.id}=${v}`] }, key = JSON.stringify(ctx);
+      if (!baseOf[key]) { await page.evaluate((q) => window.__frame.setParams(q), ctx); baseOf[key] = await decode(await shot()); }
       const p = { ...ctx, [s.id]: v };
       if (s.id === 'mullionWidth') p.mullions = 3;
       if (s.id === 'profilePreset' && v === 'custom') continue;      // reached by the editor (E1), not by the select

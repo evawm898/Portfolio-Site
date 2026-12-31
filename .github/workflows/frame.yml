@@ -39,6 +39,10 @@ on:
       - frame-svg-import.js
       - frame-drawn.js
       - frame-drawn-placeholders.js
+      - frame-tracery.js
+      - tools/verify-frame-tracery.mjs
+      - tools/frame-tracery-redraw.mjs
+      - docs/img/tracery/**
       - tools/verify-frame-drawn.mjs
       - tools/verify-frame-flow.mjs
       - tools/frame-drawing-template.mjs
@@ -86,6 +90,10 @@ on:
       - frame-svg-import.js
       - frame-drawn.js
       - frame-drawn-placeholders.js
+      - frame-tracery.js
+      - tools/verify-frame-tracery.mjs
+      - tools/frame-tracery-redraw.mjs
+      - docs/img/tracery/**
       - tools/verify-frame-drawn.mjs
       - tools/verify-frame-flow.mjs
       - tools/frame-drawing-template.mjs
@@ -192,6 +200,30 @@ jobs:
         run: |
           node tools/verify-frame-stl.mjs
           node tools/verify-frame-stl.mjs --negative-control
+
+  # The compass tracery (charter §20, hidden option tracery: 'compass'): Node
+  # only, about two minutes. The redrawn SVGs are not stale; six of Billings'
+  # designs within 0.02 mm of them; 32 windows watertight, one region, floored,
+  # mirrored, foils in their bars; Meyer's weights; and T0, the option absent,
+  # twelve frames byte for byte 80837ec's (the commit this was built on). A
+  # later session that moves a default frame on purpose drops T0's --base here
+  # and says so; the half of T0 that needs no base stays.
+  tracery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Compass tracery gate
+        run: |
+          node tools/frame-tracery-redraw.mjs --check
+          git fetch --depth=1 origin 80837ec6f4f4fca1343fcf70d29834d22c7bfd2b
+          git worktree add /tmp/tracery-base 80837ec6f4f4fca1343fcf70d29834d22c7bfd2b
+          node tools/verify-frame-tracery.mjs --base /tmp/tracery-base
+      - name: Negative control (every mutant must redden what it names)
+        run: node tools/verify-frame-tracery.mjs --negative-control
 
   # The relief negative control, sharded by mutant INDEX (k mod 19): every
   # mutant is in exactly one shard by construction. Changing the shard count

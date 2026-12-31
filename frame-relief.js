@@ -456,7 +456,10 @@ export function buildRelief(model) {
   // (none where a plate already stands behind the lights)
   if (model.tracery) {
     for (const s of model.tracery.spines) bandSolid(mesh, s, s.prof, { scale, plateT, reliefDepth });
-    if (p.lights !== 'backed') model.tracery.webs.forEach((w, i) => { plateSolid(mesh, w, { scale, plateT }); Object.assign(mesh.parts[mesh.parts.length - 1], { id: `web${i}`, kind: 'web' }); });
+    if (p.lights !== 'backed') model.tracery.webs.forEach((o, i) => {
+      // its walls lean, neighbours' by different amounts, so that no two of them are one face
+      const d = [0.03, 0.085, 0.14][i % 3] * plateT / scale;
+      plateSolid(mesh, o.web, { scale, plateT, top: o.web.map(([x, y], k) => [x + d * o.lean[k][0], y + d * o.lean[k][1]]) }); Object.assign(mesh.parts[mesh.parts.length - 1], { id: `web${i}`, kind: 'web' }); });
     told.push(...model.tracery.told);
   }
   // the ornament's wires: built in print mm already (scale 1), each its own
