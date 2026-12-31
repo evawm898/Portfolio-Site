@@ -46,7 +46,7 @@ const ALL = []; for (const a of ACTS) for (const b of ACTS) for (const c of ACTS
 export const TASKS = [
   { player: 'cycle', name: 'Animation 1', v: {}, ts: () => [...range(0, 1, per(220)), ...range(0, 1, per(220))] },
   { player: 'cycle', name: 'Animation 1, one after another', v: { wave: true }, ts: () => [...range(0, 1, per(240)), ...range(0, 1, per(240))] },
-  { player: 'cycle', name: 'Animation 1, take-down off', v: { off: true }, ts: () => range(0, 1, per(220)) },
+  { player: 'cycle', name: 'Animation 1, take-down off', v: { off: true, wave: true }, ts: () => range(0, 1, per(220)) },
   { player: 'compound', name: 'Diagram C', v: {}, ts: () => range(0, 1, per(200)) },
   ...(arg['all-actions'] ? ALL : PAIRS).map(acts => ({ player: 'actions', name: 'Animation 2 · ' + acts.join(' '), v: { acts }, ts: () => range(0, 1, per(320)) })),
   { player: 'hold', name: 'Animation 3 · hold', v: {}, ts: () => range(0, 1, per(660)) },
@@ -54,8 +54,9 @@ export const TASKS = [
   // (the needles' wave is the same in every pass but for its direction and colours: the first three passes in
   // full, the rest at 40 samples a pass, and the joins between passes always)
   ...[['stripes', 2], ['stripes', 3], ['intarsia', 2], ['intarsia', 3], ['intarsia', 4], ['plating', 2]].map(([mode, n]) => ({ player: 'carrier', name: `Animation 4 · ${mode} ${mode === 'plating' ? '' : n}`.trim(), v: { mode, n: mode === 'plating' ? 0 : n }, parts: [() => range(0, 1 / 12, per(200)), () => range(1 / 12, 2 / 12, per(200)), () => join(range(2 / 12, 3 / 12, per(200)), range(3 / 12, 1, per(9 * 40)))] })),
-  { player: 'circ', name: 'Animation 5', v: { zones: false }, parts: [() => range(0, 0.1, per(200)), () => range(0.1, 0.4, per(300)), () => range(0.4, 1, per(300))] },
-  { player: 'circ', name: 'Animation 5, zones', v: { zones: true }, parts: [() => range(0.25, 0.35, per(200)), () => range(0.35, 0.7, per(300))] },
+  // (one needle goes past a feeder every 1/480 of the time, and every needle does the same thing: two of those are taken finely, then
+  // fourteen, over which the finished tube takes on a new length, then the whole film loosely)
+  ...[[false, 0.3], [true, 0.3167], [true, 0.5834]].map(([zones, t0]) => ({ player: 'circ', name: `Animation 5${zones ? ', zones' : ''}`, v: { zones }, parts: [() => range(t0, t0 + 2 / 480, per(240)), () => range(t0, t0 + 14 / 480, per(280)), ...(t0 < 0.5 ? [() => range(0, 1, per(240))] : [])] })),
   { player: 'twobed', name: 'Animation 6', v: {}, parts: [() => range(0, 0.6, per(500)), () => range(0.6, 0.79, per(420)), () => range(0.79, 1, per(420))] },
   { player: 'garment', name: 'Animation 7, four beds', v: { beds: 4 }, parts: [0, 1, 2, 3].map(k => () => range(k / 4, (k + 1) / 4, per(700))) },
   { player: 'garment', name: 'Animation 7, two beds', v: { beds: 2 }, parts: [0, 1, 2, 3].map(k => () => range(k / 4, (k + 1) / 4, per(700))) },
@@ -64,7 +65,7 @@ export const TASKS = [
   { player: 'bindoff', name: 'Bind-off', v: {}, parts: [0, 1, 2, 3].map(k => () => range(k / 4, (k + 1) / 4, per(420))) },
 ];
 // yarn a carrier (or a warp beam) is feeding, or that is only now appearing: its length may grow
-const FED = /^(new\d*(\.[a-z])?|held\d*|now|done|feed|sheet\d+|ry-?\d+|tail)$/;
+const FED = /^(new\d*(\.[a-z])?|tube part|held\d*|now|done|feed|sheet\d+|ry-?\d+|tail)$/;
 const JUMP = 0.02, STRETCH = 0.12;
 const RULES = ['steel', 'yarn', 'bend', 'corner', 'segment', 'snap', 'length'];
 const plain = s => s.replace(/ #\d+/g, '').replace(/^tube course \d+$/, 'tube course');

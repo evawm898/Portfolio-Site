@@ -212,7 +212,7 @@ function mountKnitCycle(root) {
     drawSwatch(); p.redraw();
   };
   stitchIn && stitchIn.addEventListener('input', onStitch);
-  tdBtn && tdBtn.addEventListener('click', () => { state.takedown = !state.takedown; tdBtn.setAttribute('aria-pressed', String(!state.takedown)); p.redraw(); });
+  tdBtn && tdBtn.addEventListener('click', () => { state.takedown = !state.takedown; tdBtn.setAttribute('aria-pressed', String(!state.takedown)); const w = el.querySelector('[data-km3d-wave]'); if (w) w.disabled = !state.takedown; p.redraw(); });
   if (stitchIn) onStitch(); else drawSwatch();
   p.state = state;
   // the 3D views replace the 2D needle once they load
@@ -351,7 +351,7 @@ function mountCarrier(root) {
     const n = state.n, mode = state.mode;
     if (three) three.draw(T);
     if (out) {
-      const who = mode === 'plating' ? 'A and B through one carrier: A lands in front, B behind it' : mode === 'intarsia' ? `${n} carriers, each knitting only its own block` : `carrier ${YARNS[p % n].id}`;
+      const who = mode === 'plating' ? 'A and B through one carrier: A lands in front, B behind it' : mode === 'intarsia' ? `${n} carriers, each knitting only its own block` : `carrier ${YARNS[stripeYarn(p, n)].id}`;
       out.innerHTML = `<b>Courses this pass: 1</b> &middot; pass ${p + 1}, ${dir > 0 ? 'left to right' : 'right to left'} &middot; ${who}`;
     }
   };
@@ -706,6 +706,9 @@ function mountWeftWarp(root) {
 
 // the 3D bind-off's clock: seven moves, each a move (τ 0–0.6 of the rig) then a one-needle knit
 export const BINDOFF_N = 7, BINDOFF_END = 0.93;
+// which yarn a pass of the stripes knits: a carrier can only knit away from the side it is parked at, so with an even number of carriers
+// each knits there and back, two courses, before the next takes over; with an odd number one course each works out
+export const stripeYarn = (q, n) => (n % 2 ? q % n : Math.floor(q / 2) % n);
 export function bindOffAt(T) {
   const u = Math.min(BINDOFF_N - 1e-6, (T / BINDOFF_END) * BINDOFF_N), r = Math.floor(u), f = T >= BINDOFF_END ? 1 : u - r;
   return { r, f, tau: Math.min(1, f / 0.6) * 0.6, knit: ease(seg(f, 0.62, 0.98)), done: T >= BINDOFF_END };
