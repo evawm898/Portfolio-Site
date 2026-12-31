@@ -58,8 +58,9 @@ export const TASKS = [
   // fourteen, over which the finished tube takes on a new length, then the whole film loosely)
   ...[[false, 0.3], [true, 0.3167], [true, 0.5834]].map(([zones, t0]) => ({ player: 'circ', name: `Animation 5${zones ? ', zones' : ''}`, v: { zones }, parts: [() => range(t0, t0 + 2 / 480, per(240)), () => range(t0, t0 + 14 / 480, per(280)), ...(t0 < 0.5 ? [() => loose(range(0, 1, per(240)))] : [])] })),
   { player: 'twobed', name: 'Animation 6', v: {}, parts: [() => range(0, 0.6, per(500)), () => range(0.6, 0.79, per(420)), () => range(0.79, 1, per(420))] },
-  { player: 'garment', name: 'Animation 7, four beds', v: { beds: 4 }, parts: [0, 1, 2, 3].map(k => () => range(k / 4, (k + 1) / 4, per(700))) },
-  { player: 'garment', name: 'Animation 7, two beds', v: { beds: 2 }, parts: [0, 1, 2, 3].map(k => () => range(k / 4, (k + 1) / 4, per(700))) },
+  // (hundreds of needles' work in one film: eleven stretches finely enough to follow each needle, over every kind of pass and the joins
+  // between them, and the whole film loosely)
+  ...[4, 2].map(beds => ({ player: 'garment', name: `Animation 7, ${beds === 4 ? 'four' : 'two'} beds`, v: { beds }, parts: [...[0, 0.034, 0.061, 0.1, 0.15, 0.2, 0.35, 0.504, 0.6, 0.8, 0.915].map(a => () => range(a, a + 0.006, per(200))), ...[0, 1, 2, 3].map(k => () => loose(range(k / 4, (k + 1) / 4, per(400))))] })),
   { player: 'weftwarp', name: 'Animation 8', v: {}, ts: () => range(0, 1, per(660)) },
   { player: 'caston', name: 'Cast-on', v: {}, ts: () => range(0, 1, per(660)) },
   { player: 'bindoff', name: 'Bind-off', v: {}, parts: [0, 1, 2, 3].map(k => () => range(k / 4, (k + 1) / 4, per(420))) },

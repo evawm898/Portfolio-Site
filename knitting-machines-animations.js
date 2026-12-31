@@ -394,7 +394,7 @@ function mountCarrier(root) {
 // ------------------------------------------------------------------------------------------------
 // §6 · ANIMATION 5 — circular, from the top. 48 needles turn past four fixed feeders; the tube
 // grows below in a three-quarter view, one course per feeder per revolution. "Seamless zones": for
-// revolutions 3 to 6 every other needle misses (the yarn floats past it), and those courses pull in.
+// revolutions 3 to 6 every needle draws a shorter stitch, and those courses pull in.
 // Miss, not tuck: a float pulls the wales together, while tuck fabrics come out wider (section 03).
 // ------------------------------------------------------------------------------------------------
 const CIRC = { N: 48, REVS: 10, FEED: [-Math.PI / 4, Math.PI / 4, 3 * Math.PI / 4, -3 * Math.PI / 4], zone: [3, 6] };
@@ -416,8 +416,8 @@ function mountCirc(root) {
     if (three) three.draw(t);
     if (out) out.innerHTML = `revolutions: <b>${S.revs}</b> &middot; courses: <b>${4 * S.revs}</b>`;
     if (cap) cap.textContent = S.inZone
-      ? 'Zone: every other needle stays down and misses, so the yarn floats past it. The floats pull those courses in and the tube cinches. Same needles, same machine.'
-      : state.zones ? 'Seamless zones on: for revolutions 3 to 6 the selection switches every other needle to miss.'
+      ? 'Zone: every needle draws a shorter stitch here, so these courses are narrower and the tube pulls in. Same needles, same machine.'
+      : state.zones ? 'Zone on: for revolutions 3 to 6 the stitch cams draw shorter stitches.'
         : 'The needles turn; the four feeders stand still. Every needle passes every feeder once a revolution: one revolution, four courses.';
   };
   const p = makePlayer('circ', el, { duration: 26, render, still: 0.48 });

@@ -226,11 +226,12 @@ function build(four) {
 
 // needles of bed k holding loops of tube id, layer l
 function occupied(B, k, id, l) { return B[k].map((a, n) => (a.some(L => L.t === id && L.l === l) ? n : -1)).filter(n => n >= 0); }
+// (a needle's loops are listed from the one furthest down it to the one nearest its tip)
 function applyOp(B, op) {
   const here = B[op.bed][op.n];
   if (op.op === 'k') { B[op.bed][op.n] = [op.loop]; }
   else if (op.op === 't') { here.push(op.loop); }
-  else if (op.op === 'x') { if (op.m >= 0 && op.m < NN) B[op.to][op.m].push(...here); B[op.bed][op.n] = []; }
+  else if (op.op === 'x') { if (op.m >= 0 && op.m < NN) B[op.to][op.m].push(...here.slice().reverse()); B[op.bed][op.n] = []; }
   else if (op.op === 'b') { B[op.bed][op.n] = []; }
 }
 
@@ -254,7 +255,8 @@ export function sweaterAt(t, beds) {
   else { g = (f - RUN) / (1 - RUN); cx = a + (b - a) * g; }
   const beds2 = copyBeds(s.before.beds);
   const done = [], now = [];
-  if (s.ops.length) for (const op of s.ops) {
+  // (the carriage works only on its way across, not on the run-in back to where the pass begins)
+  if (s.ops.length && f >= RUN) for (const op of s.ops) {
     const passed = s.dir > 0 ? op.x < cx - 0.5 : op.x > cx + 0.5;
     const under = Math.abs(op.x - cx) <= 0.5 + 1e-9;
     if (passed) { applyOp(beds2, op); done.push(op); } else if (under) now.push(op);
