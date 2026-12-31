@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // verify-scene-lamp.mjs — scene 5, the street lamp.
 //
-//   node tools/verify-scene-lamp.mjs [--no-browser]
+//   node tools/verify-scene-lamp.mjs [--no-browser] [--only='every place|every sky']
 //   node tools/verify-scene-lamp.mjs --negative-control   (Node half; each mutant
 //                                                          must redden what it names)
 //
@@ -16,9 +16,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execSync } from 'node:child_process';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), SCENE = path.join(REPO, 'scene');
-const FILES = ['lamp-kit.js', 'lamp-sky.js', 'lamp-places.js', 'lamp-world.js', 'lamp-light.js', 'lamp-fall.js', 'lamp-moths.js', 'lamp-lamps.js', 'scene-lamp.js'];
+const FILES = ['lamp-kit.js', 'lamp-sky.js', 'lamp-places.js', 'lamp-world.js', 'lamp-light.js', 'lamp-fall.js', 'lamp-moths.js', 'lamp-lamps.js', 'lamp-land.js', 'lamp-prints.js', 'scene-lamp.js'];
 let results = [], quiet = false;
+const ONLY = new RegExp((process.argv.find(a => a.startsWith('--only=')) || '--only=').slice(7));      // run some of it: --only=<words of a check's name>
 async function check(name, fn) {
+  if (!quiet && !ONLY.test(name)) return;
   try { const d = await fn(); results.push({ name, ok: true }); if (!quiet) console.log(`  ok   ${name}${d ? ' — ' + d : ''}`); }
   catch (e) { results.push({ name, ok: false }); if (!quiet) console.log(`FAIL   ${name} — ${e.message}`); }
 }
@@ -45,6 +47,11 @@ async function partOne(M, dir) {
     for (const k of Object.keys(F.KINDS)) for (const j of Object.keys(F.KINDS[k])) assert(run.some(w => w.kind === j), `${j} never falls`);
     const worlds = new Set(run.map(w => [w.weather, w.kind, w.sky, w.place, w.ground].join())).size; assert(worlds > 1000); return `${seen('sky').size} skies, ${seen('place').size} places, ${Object.keys(F.KINDS.rain).length} rains; ${worlds} different worlds in ${N}`;
   });
+  await check('the printed rains fall only from printed skies', () => {
+    const PRINTED = 'print bluemoon plum hush vermilion jade cinnabar paper'.split(' '), LIGHT = 'jade cinnabar paper'.split(' '), n = run.filter(w => w.weather === 'rain'); let own = 0;
+    for (const w of run) { if (/^(threads|crossed|squall|broken|inked|dots)$/.test(w.kind)) { assert(PRINTED.includes(w.sky), `${w.kind} from ${w.sky}`); own++; } if (w.kind === 'inked') assert(LIGHT.includes(w.sky), `ink rain on ${w.sky}`); }
+    const k = n.filter(w => PRINTED.includes(w.sky)).length / n.length; assert(k > 0.35, `${k} of the rain is printed`); return `${Math.round(100 * k)}% of the rainy worlds are prints, ${Math.round(100 * n.length / N)}% of all worlds are rain`;
+  });
   await check('the rains go round before one comes back', () => { const rains = run.filter(w => w.weather === 'rain').map(w => w.kind); let worst = 99; for (let i = 0; i < rains.length; i++) { const j = rains.indexOf(rains[i], i + 1); if (j > 0) worst = Math.min(worst, j - i); } assert(worst >= 3, `the same rain ${worst} rains later`); return `never within ${worst - 1} rains`; });
   await check('most worlds are lit, and day is the rare hour', () => { const n = (t) => share(w => w.time === t); assert(n('day') > 0.08 && n('day') < 0.2 && n('night') > 0.42 && n('dusk') > 0.2, `${n('night')} ${n('dusk')} ${n('dawn')} ${n('day')}`); return ['night', 'dusk', 'dawn', 'day'].map(t => `${t} ${n(t).toFixed(2)}`).join(', '); });
   await check('the page opens at night with the lamp lit', () => { for (let s = 0; s < 300; s++) assert.strictEqual(W.createDealer(rng.makeRandom(s), ids)().time, 'night'); });
@@ -54,7 +61,7 @@ async function partOne(M, dir) {
   });
   await check('no two rains are alike', () => {
     const at0 = L.layout(1280, 800, P.LAMPS.single), sig = {};
-    for (const k of Object.keys(F.KINDS.rain)) { const f = F.createFall(rng.makeRandom(3)); f.set('rain', k, at0); for (let i = 0; i < 240; i++) f.advance(1 / 60); const m = (g) => f.drops.reduce((s, d) => s + g(d), 0) / f.drops.length; sig[k] = [Math.log(f.drops.length), Math.log(m(d => d.len)), Math.log(m(d => d.v)), Math.abs(f.slant) * 2, f.how.veil ? 1 : 0, Math.log(f.how.wide[1])]; }
+    for (const k of Object.keys(F.KINDS.rain)) { const f = F.createFall(rng.makeRandom(3)); f.set('rain', k, at0); for (let i = 0; i < 240; i++) f.advance(1 / 60); const m = (g) => f.drops.reduce((s, d) => s + g(d), 0) / f.drops.length; sig[k] = [Math.log(f.drops.length), Math.log(m(d => d.len)), Math.log(m(d => d.v)), Math.abs(f.slant) * 2, f.how.veil ? 1 : 0, Math.log(f.how.wide[1]), f.how.dash ? 1 : 0, f.how.dark ? 1 : 0, 4 * (f.how.lie || 0)]; }
     let least = 9, who; const ks = Object.keys(sig); for (const a of ks) for (const b of ks) if (a < b) { const d = Math.hypot(...sig[a].map((v, i) => v - sig[b][i])); if (d < least) { least = d; who = `${a} and ${b}`; } } assert(least > 0.45, `${who}: ${least}`); return `closest are ${who}`;
   });
   await check('three rapid clicks reroll; one, two or slow ones do not', () => {
@@ -113,7 +120,9 @@ const MUTANTS = [
   { id: 'moths-over-snow', file: 'lamp-world.js', from: "w.time === 'day' || w.ground === 'snow'", to: "w.time === 'day'", breaks: ['no moths in rain, in snow, over snow or by day'] },
   { id: 'moths-in-the-rain', file: 'lamp-world.js', from: 'rain: [0, 0]', to: 'rain: [2, 3]', breaks: ['no moths in rain, in snow, over snow or by day'] },
   { id: 'rain-from-the-milky-way', file: 'lamp-sky.js', from: "land: [9, 12, 22], under: OPEN,", to: "land: [9, 12, 22], under: ANY,", breaks: ['every reroll is a legal combination'] },
-  { id: 'a-sun-shower-at-night', file: 'lamp-sky.js', from: "(kind !== 'sun' || !!s.sunlit)", to: 'true', breaks: ['every reroll is a legal combination'] },
+  { id: 'a-sun-shower-at-night', file: 'lamp-fall.js', from: "bright: true, on: 'sunlit',", to: 'bright: true,', breaks: ['every reroll is a legal combination'] },
+  { id: 'ink-rain-on-a-dark-sky', file: 'lamp-fall.js', from: "on: 'pale'", to: "on: 'block'", breaks: ['the printed rains fall only from printed skies'] },
+  { id: 'woodblock-snow-from-any-sky', file: 'lamp-fall.js', from: "flat: true, on: 'block'", to: 'flat: true', breaks: ['the printed rains fall only from printed skies'] },
   { id: 'the-dealer-forgets', file: 'lamp-world.js', from: 'used[field + k] = n; return k;', to: 'return k;', breaks: ['the rains go round before one comes back'] },
   { id: 'two-rains-the-same', file: 'lamp-fall.js', from: "per: 420, fall: [1.5, 2.2], len: [0.03, 0.085], wide: [0.7, 1.5], slant: 0.62, gust: 0.3", to: "per: 600, fall: [1.25, 2.0], len: [0.018, 0.068], wide: [0.75, 1.6], slant: 0.13, gust: 0.02", breaks: ['no two rains are alike'] },
   { id: 'any-three-clicks', file: 'lamp-world.js', from: 'wall - at <= GAP_S ? n + 1 : 1', to: 'n + 1', breaks: ['three rapid clicks reroll; one, two or slow ones do not'] },
@@ -189,6 +198,15 @@ async function partTwo() {
     const slow = [...got].sort((a, b) => b.frame - a.frame)[0], long = [...got].sort((a, b) => b.paint - a.paint)[0]; await S(() => window.__scene.pause(false));
     assert(slow.frame < 150, `${say(slow)}: ${slow.frame} ms a frame`); assert(long.paint < 1500, `${say(long)}: ${long.paint} ms to paint`);
     return `${got.length} worlds; slowest frames ${[...got].sort((a, b) => b.frame - a.frame).slice(0, 6).map(r => r.frame.toFixed(0) + ' ' + say(r)).join('; ')}; middle ${got.map(r => r.frame).sort((a, b) => a - b)[got.length >> 1].toFixed(1)} ms, longest paint ${Math.round(long.paint)} ms (${say(long)})`;
+  });
+  await check('every place paints on a phone and on a very wide screen', async () => {
+    const world = await load(SCENE), K = Object.keys, list = []; for (const place of K(world.places.PLACES)) for (const seed of [1, 2, 3]) { const w = K(world.sky.SKIES).flatMap(sky => ['wet', 'grass', 'snow'].map(ground => ({ weather: 'clear', kind: null, sky, place, ground, time: world.sky.SKIES[sky].time, moths: 0, lamp: 'twin', seed }))).filter(world.world.allowed); list.push(w[seed * 5 % w.length]); }
+    for (const v of [{ width: 390, height: 844 }, { width: 1720, height: 640 }]) {
+      await page.setViewportSize(v); await page.waitForTimeout(200);
+      const no = await Promise.race([S((l) => l.filter((w) => { window.__scene.pause(true); if (!window.__scene.sceneQuery('setWorld', w)) return true; window.__scene.scenePump(0.2); window.__scene.step(); return false; }), list), new Promise((_, f) => setTimeout(() => f(new Error(`it hung at ${v.width} by ${v.height}`)), 60000))]);
+      assert.deepStrictEqual(no, []);
+    }
+    await page.setViewportSize({ width: 1280, height: 800 }); await S(() => window.__scene.pause(false)); return `${list.length} at each size`;
   });
   await check('leaving and coming back is clean', async () => { await S(() => window.__scene.activate(1)); assert.strictEqual(await S(() => window.__scene.activeId), 1); await S(() => window.__scene.activate(5)); assert.strictEqual(await S(() => window.__scene.canvasCount), 1); });
   await check('no errors on the page', () => assert.deepStrictEqual(errs, []));

@@ -4,6 +4,7 @@
 //   lamp-world.js   what a reroll can draw, the triple click, the dark beat
 //   lamp-light.js   the light, and the still picture it falls on
 //   lamp-sky.js     the skies            lamp-places.js  what stands behind the lamp
+//   lamp-prints.js  the woodblock places  lamp-land.js   shapes places share
 //   lamp-fall.js    rain, snow, petals   lamp-moths.js   the moths
 //   lamp-lamps.js   the lamps, as data   lamp-kit.js     colours and small tools
 //
@@ -130,7 +131,7 @@ export default function createLampScene(host) {
     const { U, foot, top } = at, air = airOf(world), snow = fall.kind === 'snow', day = world.time === 'day', sky = still.look.amb;
     const post = (x, y) => y < foot + 4 && Math.abs(x - at.x) < U * 0.03, veil = (d) => (how.veil ? fall.veil(d.x) : 1);
     const wink = (d) => (how.glint ? Math.max(0, Math.sin(fall.t * d.w * 3 + d.p * 7)) ** 6 * 2.2 : snow && !calm && Math.sin(fall.t * d.w * 5 + d.p * 7) > 0.985 ? 1.6 : 1);
-    const plain = how.bright ? [255, 248, 224] : snow && (day || world.time === 'dawn') ? [255, 255, 255] : day ? mix(still.look.land, GROUND, 0.75) : INK;
+    const plain = how.dark ? mix(still.look.land, GROUND, 0.7) : how.bright ? [255, 248, 224] : snow && (day || world.time === 'dawn') ? [255, 255, 255] : day ? mix(still.look.land, GROUND, 0.75) : INK;
     ctx.lineCap = how.wide && how.wide[1] > 2.4 ? 'round' : 'butt';      // a round end on a hairline is unseen, and dear
     ctx.strokeStyle = ctx.fillStyle = rgb(plain);
     if (sky > 0) {                    // by the sky's light: all of it, the near ones plainer
@@ -171,6 +172,7 @@ export default function createLampScene(host) {
   }
   function mark(d, snow) {
     if (snow) { ctx.moveTo(d.x + d.r, d.y); ctx.arc(d.x, d.y, d.r, 0, 7); }
+    else if (fall.how.dash) { const n = fall.how.dash, s = d.len * (fall.slant + d.lie); for (let i = 0; i < n; i++) { const a = i / n, b = (i + 0.45 + 0.35 * ((d.w * 97 + i * 0.37) % 1)) / n; ctx.moveTo(d.x - s * a, d.y + d.len * a); ctx.lineTo(d.x - s * b, d.y + d.len * b); } }
     else { ctx.moveTo(d.x, d.y); ctx.lineTo(d.x - d.len * (fall.slant + d.lie), d.y + d.len); }
   }
   // Petals and leaves: flat shapes that turn in the picture's plane, each by what lights it.

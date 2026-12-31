@@ -10,7 +10,7 @@ import { PLACES, placeFits } from './lamp-places.js';
 import { SKIES, skyFits } from './lamp-sky.js';
 
 export const TIMES = { night: 0.5, dusk: 0.28, dawn: 0.09, day: 0.13 };       // by day the lamp is off
-export const WEATHERS = { rain: 0.33, clear: 0.23, snow: 0.16, petals: 0.1, mist: 0.1, leaves: 0.08 };
+export const WEATHERS = { rain: 0.5, clear: 0.2, snow: 0.14, petals: 0.09, mist: 0.09, leaves: 0.07 };
 
 // WHICH GROUND CAN LIE UNDER WHICH WEATHER. `water` is a flooded pavement, a mirror.
 //   rain leaves nothing dry; falling snow has already covered everything; clear + wet

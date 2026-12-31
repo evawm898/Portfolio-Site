@@ -11357,7 +11357,7 @@ Read `docs/street-lamp-scene.md` (Eva's rulings, and which choices are still her
 only places that know where the lamp reaches; a mark past it is unseen because it receives none. No storm, no lightning, no wheel, no
 page controls. `LAMPLIGHT` is the one accent (set to `INK` = monochrome). **The lamps in `lamp-lamps.js` are STAND-INS: Eva draws the
 real ones; never design one.** Skies (`lamp-sky.js`), places (`lamp-places.js`) and kinds of rain (`lamp-fall.js`) are records: a new one is a record
-plus what it goes with. **No moths in rain, ever (Eva).** Look at `--dealt=<seed>`, not only at chosen worlds. Gate: `node tools/verify-scene-lamp.mjs` (`--negative-control`); sheet:
+plus what it goes with. Eva keeps every world; the woodblock family (`lamp-prints.js`, `block` skies) is her favourite. **No moths in rain, ever (Eva).** Look at `--dealt=<seed>`, not only at chosen worlds. Gate: `node tools/verify-scene-lamp.mjs` (`--negative-control`); sheet:
 `node tools/scene-lamp/shot-light.mjs <png> [--phone] [--dealt=<seed>]`. Not in CI.
 
 ## Artist Tracker (`artist-tracker.html`)

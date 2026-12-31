@@ -27,6 +27,12 @@ export const AIR = {
   downpour: { haze: 0.056, fade: 2.6, reach: 0.72 },
   fat:      { haze: 0.024, fade: 3.2, reach: 0.90 },
   lines:    { haze: 0.026, fade: 3.0, reach: 0.95 },
+  threads:  { haze: 0.024, fade: 3.0, reach: 0.95 },
+  crossed:  { haze: 0.026, fade: 3.0, reach: 0.95 },
+  squall:   { haze: 0.034, fade: 2.8, reach: 0.90 },
+  broken:   { haze: 0.026, fade: 3.0, reach: 0.95 },
+  inked:    { haze: 0.026, fade: 3.0, reach: 0.95 },
+  dots:     { haze: 0.034, fade: 2.8, reach: 0.90 },
   snow:     { haze: 0.066, fade: 2.3, reach: 0.78 },
   dust:     { haze: 0.028, fade: 3.0, reach: 0.90 },
   mist:     { haze: 0.105, fade: 2.0, reach: 0.90 },
@@ -134,15 +140,17 @@ const LITTER = { petals: [246, 200, 210], leaves: [214, 108, 52] };
 export function paintWorld(at, world, { rand, scale = 1, accent, calm = false }) {
   const { W, H, U, top } = at, r = rand.unit, { time, weather, ground } = world, air = airOf(world), sky = skyOf(world.sky, accent === INK);
   const pen = penOf(sky), snow = ground === 'snow', flood = ground === 'water', wet = !flood && ground !== 'grass' && (ground === 'wet' || weather === 'rain');
-  at.leftward = world.place === 'tree' && W > H;      // the moon keeps clear of the tree
+  at.leftward = /tree|pine|peak/.test(world.place) && W > H;      // the moon keeps clear of what stands on the right
   const S = paintSky(at, sky, { rand, scale, calm });
   const D = sheet(W, H, scale), land = D.g, M = sheet(W, H, scale), moves = [], front = [];
   const horizon = skyAt(sky, 0.92), far = (k) => mix(horizon, sky.land, clamp(k));
-  PLACES[world.place].paint({ at, W, H, U, top, g: land, m: M.g, far, sky, world, rand, r, calm, accent, snow, moves });
+  PLACES[world.place].paint({ at, W, H, U, top, g: land, m: M.g, far, sky, world, rand, r, calm, accent, snow, moves, light: (x, y) => backLight(at, x, y, false) });
   if (weather === 'mist' || weather === 'snow' || world.kind === 'drizzle' || world.kind === 'downpour') {   // the air between here and there
     const q = land.createLinearGradient(0, top - U * 0.5, 0, top), a = weather === 'mist' ? 0.72 : 0.3; q.addColorStop(0, rgb(far(0.1), 0)); q.addColorStop(1, rgb(far(0.1), a));
     land.globalCompositeOperation = 'source-atop'; land.fillStyle = q; land.fillRect(0, 0, W, top + 4); land.globalCompositeOperation = 'source-over';
   }
+
+  if (S.grain) { land.globalCompositeOperation = 'source-atop'; land.drawImage(S.grain, 0, 0, W, H); land.globalCompositeOperation = 'source-over'; }
 
   const edge = [], swell = wave(rand, [4.1, 9.7]);
   for (let x = -6; x <= W + 6; x += 6) edge.push([x, top - (snow ? U * (0.012 + 0.01 * swell(x / U)) : ground === 'grass' ? U * 0.006 * (1 + swell(x / U)) : 0)]);

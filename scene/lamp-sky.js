@@ -5,12 +5,15 @@
 //   under   the weathers it can hang over        has    what is in it
 //   pen     what ground marks are drawn with     amb    how much falling things show by
 //   gain    how strongly the lamp reads                 the sky's own light
-// `rains`, where given, are the only kinds of rain that suit it. A sun shower
-// needs a sky with sun in it: `sunlit`.
+// `rains`, where given, are the only kinds of rain that suit it, and some kinds ask
+// for a sky with a mark: `sunlit` has sun in it, `block` is a woodblock print, and
+// `pale` is a print light enough to draw rain on in ink.
 
+import { KINDS } from './lamp-fall.js';
 import { GROUND, INK, clamp, drift, mix, rgb, sheet, smooth, vapour, wave } from './lamp-kit.js';
+import { barShape, bars } from './lamp-land.js';
 
-const ANY = 'clear mist rain snow petals leaves', OPEN = 'clear petals leaves', DARK = GROUND;
+const ANY = 'clear mist rain snow petals leaves', OPEN = 'clear petals leaves', DARK = GROUND, LINES = 'lines threads crossed squall broken inked';
 export const SKIES = {
   // night
   ink:     { time: 'night', name: 'black night', stops: [[0, [8, 9, 11]], [1, [14, 15, 17]]], land: [11, 12, 14], under: ANY, has: [], amb: 0, gain: 1 },
@@ -19,24 +22,31 @@ export const SKIES = {
   moon:    { time: 'night', name: 'full moon', stops: [[0, [9, 13, 24]], [0.6, [22, 31, 48]], [1, [52, 64, 84]]], land: [14, 18, 27], under: OPEN + ' mist', has: ['stars-few', 'moon', 'clouds'], cloud: [118, 130, 150], amb: 0.09, gain: 0.95 },
   aurora:  { time: 'night', name: 'northern lights', stops: [[0, [5, 8, 20]], [0.6, [8, 22, 36]], [1, [16, 48, 56]]], land: [9, 18, 25], under: 'clear', has: ['stars-few', 'aurora'], amb: 0.06, gain: 1, only: 'ridges lake firs sea open' },
   city:    { time: 'night', name: 'low cloud over a city', stops: [[0, [15, 12, 22]], [0.55, [38, 28, 42]], [1, [92, 60, 58]]], land: [19, 15, 22], under: 'mist rain snow', has: ['clouds'], cloud: [98, 70, 78], amb: 0.07, gain: 1 },
+  bluemoon: { time: 'night', name: 'woodblock moon', stops: [[0, [6, 15, 46]], [0.16, [10, 32, 82]], [0.55, [30, 70, 122]], [1, [112, 146, 160]]], land: [11, 22, 46], under: ANY, rains: LINES, block: true, has: ['grain', 'moon-flat', 'bands'], amb: 0.17, gain: 0.95 },
+  plum:    { time: 'night', name: 'woodblock plum night', stops: [[0, [17, 11, 38]], [0.18, [34, 20, 62]], [0.6, [82, 48, 92]], [1, [182, 112, 116]]], land: [25, 16, 42], under: ANY, rains: LINES, block: true, has: ['grain', 'bands'], amb: 0.17, gain: 0.95 },
+  hush:    { time: 'night', name: 'woodblock grey night', stops: [[0, [12, 18, 34]], [0.2, [28, 40, 62]], [0.6, [66, 82, 104]], [1, [134, 146, 154]]], land: [22, 30, 46], under: 'mist rain snow', rains: LINES, block: true, has: ['grain', 'lid'], amb: 0.2, gain: 0.95 },
   // dusk
   slate:   { time: 'dusk', name: 'grey dusk', stops: [[0, [28, 30, 33]], [1, [74, 77, 82]]], land: [26, 28, 31], under: 'mist rain snow leaves', has: [], amb: 0.13, gain: 0.9 },
   ember:   { time: 'dusk', name: 'burning sunset', stops: [[0, [34, 32, 64]], [0.45, [104, 58, 86]], [0.75, [198, 94, 76]], [1, [248, 170, 98]]], land: [32, 23, 36], under: OPEN, has: ['sun', 'clouds', 'birds'], cloud: [232, 118, 88], sun: [255, 214, 150], amb: 0.16, gain: 0.85 },
   rose:    { time: 'dusk', name: 'rose dusk', stops: [[0, [54, 58, 100]], [0.55, [138, 96, 134]], [1, [232, 164, 160]]], land: [42, 36, 58], under: OPEN + ' mist snow', has: ['moon-thin', 'clouds', 'birds'], cloud: [226, 150, 164], amb: 0.2, gain: 0.8 },
   blue:    { time: 'dusk', name: 'blue hour', stops: [[0, [14, 26, 56]], [0.6, [34, 68, 106]], [1, [118, 150, 164]]], land: [18, 29, 45], under: ANY, has: ['stars-few'], amb: 0.16, gain: 0.9 },
   storm:   { time: 'dusk', name: 'storm light', stops: [[0, [27, 31, 41]], [0.66, [54, 59, 68]], [0.88, [128, 114, 88]], [1, [224, 188, 112]]], land: [27, 27, 32], under: 'rain', has: ['clouds'], cloud: [20, 23, 32], sunlit: true, amb: 0.2, gain: 0.85 },
-  print:   { time: 'dusk', name: 'woodblock dusk', stops: [[0, [13, 28, 70]], [0.13, [26, 54, 100]], [0.42, [78, 104, 126]], [0.8, [126, 130, 126]], [1, [184, 98, 80]]], land: [24, 32, 50], under: 'clear rain snow petals', rains: 'lines veils wind', has: ['sun-red'], sun: [206, 84, 66], amb: 0.26, gain: 0.8 },
+  print:   { time: 'dusk', name: 'woodblock dusk', stops: [[0, [13, 28, 70]], [0.13, [26, 54, 100]], [0.42, [78, 104, 126]], [0.8, [126, 130, 126]], [1, [184, 98, 80]]], land: [24, 32, 50], under: 'clear rain snow petals', rains: 'veils wind ' + LINES, block: true, has: ['sun-red'], sun: [206, 84, 66], amb: 0.26, gain: 0.8 },
+  vermilion: { time: 'dusk', name: 'woodblock vermilion', stops: [[0, [18, 28, 66]], [0.16, [38, 48, 88]], [0.46, [142, 88, 94]], [0.76, [214, 94, 60]], [1, [242, 158, 90]]], land: [31, 26, 48], under: OPEN + ' rain', rains: LINES, block: true, has: ['grain', 'bands', 'birds'], amb: 0.24, gain: 0.8 },
+  jade:    { time: 'dusk', name: 'woodblock jade', stops: [[0, [8, 44, 60]], [0.16, [22, 78, 92]], [0.55, [100, 146, 134]], [1, [218, 208, 162]]], land: [18, 44, 52], under: ANY, rains: LINES, block: true, pale: true, has: ['grain', 'moon-flat', 'bands', 'birds'], amb: 0.26, gain: 0.8 },
   // first light: the lamp has not gone out yet
   peach:   { time: 'dawn', name: 'peach dawn', stops: [[0, [84, 104, 138]], [0.55, [172, 156, 166]], [1, [246, 200, 162]]], land: [70, 68, 84], under: OPEN + ' mist', has: ['moon-thin', 'clouds', 'birds'], cloud: [250, 214, 196], amb: 0.3, gain: 0.7 },
   silver:  { time: 'dawn', name: 'silver dawn', stops: [[0, [88, 102, 116]], [1, [178, 188, 190]]], land: [68, 78, 86], under: 'mist rain snow', has: ['birds'], amb: 0.28, gain: 0.7 },
+  cinnabar: { time: 'dawn', name: 'woodblock dawn', stops: [[0, [52, 88, 126]], [0.16, [116, 142, 154]], [0.46, [222, 208, 178]], [1, [238, 194, 154]]], land: [52, 62, 84], under: OPEN + ' mist rain', rains: LINES, block: true, pale: true, has: ['grain', 'sun-red', 'bands', 'birds'], sun: [208, 74, 54], amb: 0.32, gain: 0.5 },
   // day: the lamp is off
+  paper:   { time: 'day', name: 'ink cloud over bare paper', stops: [[0, [92, 96, 104]], [0.14, [140, 140, 138]], [0.38, [212, 203, 182]], [1, [226, 214, 186]]], land: [76, 86, 98], under: 'rain snow', rains: LINES, block: true, pale: true, has: ['grain', 'lid'], amb: 0.5 },
   pale:    { time: 'day', name: 'white sky', stops: [[0, [168, 173, 178]], [1, [148, 152, 157]]], land: [116, 120, 124], under: 'mist rain', has: [], amb: 0.3 },
   shower:  { time: 'day', name: 'sun shower', stops: [[0, [82, 108, 134]], [0.6, [142, 164, 170]], [1, [238, 218, 170]]], land: [104, 112, 108], under: 'rain', rains: 'sun drizzle fat', has: ['rainbow', 'clouds'], cloud: [214, 220, 218], sunlit: true, amb: 0.45, not: 'wall' },
   fair:    { time: 'day', name: 'blue day', stops: [[0, [74, 126, 174]], [0.6, [140, 182, 206]], [1, [208, 222, 220]]], land: [126, 138, 136], under: OPEN, has: ['clouds', 'birds'], cloud: [248, 249, 246], puffs: true, amb: 0.8 },
   amber:   { time: 'day', name: 'late sun', stops: [[0, [140, 154, 160]], [0.55, [204, 190, 156]], [1, [246, 204, 128]]], land: [128, 106, 82], under: 'clear leaves', has: ['sun', 'birds'], sun: [255, 240, 200], amb: 0.8 },
   white:   { time: 'day', name: 'snow sky', stops: [[0, [128, 138, 150]], [1, [184, 192, 198]]], land: [78, 88, 102], under: 'snow', has: [], amb: 0.55 },
 };
-export const skyFits = (sky, weather, place, kind) => { const s = SKIES[sky]; return !!s && s.under.split(' ').includes(weather) && (!s.only || s.only.split(' ').includes(place)) && !(s.not && s.not.split(' ').includes(place)) && (weather !== 'rain' || ((!s.rains || s.rains.split(' ').includes(kind)) && (kind !== 'sun' || !!s.sunlit))); };
+export const skyFits = (sky, weather, place, kind) => { const s = SKIES[sky]; return !!s && s.under.split(' ').includes(weather) && (!s.only || s.only.split(' ').includes(place)) && !(s.not && s.not.split(' ').includes(place)) && (weather !== 'rain' || !s.rains || s.rains.split(' ').includes(kind)) && (!kind || !KINDS[weather][kind] || !KINDS[weather][kind].on || !!s[KINDS[weather][kind].on]); };
 
 // one accent and no other colour, if the accent is ever set to the ink
 export function skyOf(id, mono = false) {
@@ -85,6 +95,7 @@ export function paintSky(at, sky, { rand, scale, calm }) {
     g.restore();
   }
   if (has('moon-thin')) { const R = U * 0.026; g.fillStyle = rgb([252, 246, 232], 0.92); g.beginPath(); g.arc(mx, my, R, -1.9, 1.24); g.arc(mx - R * 0.42, my - R * 0.14, R * 0.94, 1.0, -1.66, true); g.closePath(); g.fill(); }
+  if (has('moon-flat')) { g.fillStyle = rgb([240, 232, 206]); g.beginPath(); g.arc(mx, my + top * 0.08, U * 0.072, 0, 7); g.fill(); }     // cut from the block: a plain disc
   if (has('sun')) disc(mx, top * 0.8, U * 0.062, sky.sun, 0.5);
   if (has('sun-red')) disc(mx, top * 0.42, U * 0.075, sky.sun, 0.1);
   if (has('rainbow')) {
@@ -93,6 +104,18 @@ export function paintSky(at, sky, { rand, scale, calm }) {
     g.fillStyle = q; g.fillRect(0, 0, W, top);
   }
 
+  if (has('lid')) {                // the ink cloud along the top of a print, its edge in lobes
+    const f = wave(rand, [1.7, 4.3, 9]), c = mix(sky.stops[0][1], DARK, 0.45);
+    for (const [k, a] of [[0.27, 0.34], [0.19, 0.5], [0.11, 0.75]]) {
+      g.fillStyle = rgb(c, a); g.beginPath(); g.moveTo(-60, -60); g.lineTo(-60, 0); let x = -60;
+      while (x < W + 60) { const w = U * rand.range(0.05, 0.13), y = top * (k + 0.07 * f(x / U + k * 9)); g.ellipse(x + w / 2, y - w * 0.2, w / 2, w * 0.3, 0, Math.PI, 0, true); x += w; }
+      g.lineTo(W + 60, -60); g.closePath(); g.fill();
+    }
+  }
+  if (has('bands')) {
+    const n = Math.round(3 + 2 * W / U), set = Array.from({ length: n }, (_, i) => { const y = 0.16 + 0.66 * (i + r() * 0.8) / n; return { y: y * top, x: r() * (W + U), l: U * rand.range(0.4, 0.85), h: U * rand.range(0.008, 0.013), s: barShape(rand, rand.int(2, 4)), c: rgb(mix(skyAt(sky, y), skyAt(sky, Math.min(1, y + 0.34)), 0.62), 0.92), v: rand.range(0.0012, 0.003) }; });
+    moves.push((c, t) => { const span = W + U * 1.8; for (const b of set) { c.fillStyle = b.c; bars(c, (b.x + t * b.v * U) % span - U * 0.9, b.y, b.l, b.h, b.s); } });
+  }
   if (has('aurora')) {
     const strip = sheet(1, 256), q = strip.g.createLinearGradient(0, 0, 0, 256);
     q.addColorStop(0, rgb([150, 84, 196], 0)); q.addColorStop(0.4, rgb([112, 110, 200], 0.16)); q.addColorStop(0.72, rgb([70, 206, 162], 0.42)); q.addColorStop(0.93, rgb([146, 250, 188], 0.8)); q.addColorStop(1, rgb([146, 250, 188], 0));
@@ -139,5 +162,15 @@ export function paintSky(at, sky, { rand, scale, calm }) {
       c.stroke();
     });
   }
-  return { still: S.c, moves };
+  // the block's own grain and the rubbing of the paper, on the sky and the land alike
+  const grain = has('grain') ? woodgrain(W, H, rand, scale) : null; if (grain) g.drawImage(grain, 0, 0, W, H);
+  return { still: S.c, moves, grain };
+}
+
+function woodgrain(W, H, rand, scale) {
+  const S = sheet(W, H, Math.min(1.5, scale)), g = S.g, r = rand.unit, a = wave(rand, [0.0021, 0.0052]), b = wave(rand, [0.006, 0.017]), dx = Math.max(16, W / 60);
+  g.lineWidth = 1;
+  for (let y = -30; y < H + 30; y += 2.5 + r() * 9) { g.strokeStyle = rgb(r() < 0.5 ? [255, 250, 236] : [10, 10, 20], 0.012 + 0.045 * r() * r()); g.beginPath(); for (let x = 0; x <= W + dx; x += dx) g.lineTo(x, y + 26 * a(x + y * 0.6) + 5 * b(x - y * 2)); g.stroke(); }
+  const rub = vapour(rand, [255, 250, 236], { w: 420, h: 280, fx: 7, fy: 9, lo: 0.4, hi: 0.75, alpha: 0.07 }); g.drawImage(rub, 0, 0, W, H);
+  return S.c;
 }
