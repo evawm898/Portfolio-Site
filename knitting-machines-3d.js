@@ -858,6 +858,80 @@ const resample = (pts, ds) => {
   }
   return out;
 };
+// THE CLOSING ROUNDS of relaxYarns, at the drawn yarn's own spacing. Every rule the drawn yarn keeps is one small push here, and
+// they take turns until none is left: two yarns a yarn apart (YD), no bend tighter than the yarn's own radius (two points of one
+// yarn a little way along it stay as far from each other as on a circle of radius BR), its points evenly spaced, and every point SC
+// from the steel and BED_C from the beds. A push is shared between the two points it is for and averaged over a point's neighbours.
+const YD = 0.845, BR = 0.56, SET_DS = 0.25, SET_IT = 26;
+function settle(Pt, pinned, fixed, NS, bed, o = {}) {
+  const h0 = o.ds && o.ds > SET_DS ? Math.min(o.ds, 0.32) : SET_DS, Y = Pt.length, off = [0], pin = [];
+  // lay every yarn out evenly between its pinned points
+  Pt.forEach((p, pi) => {
+    const pn = pinned[pi], out = [], op = [];
+    for (let i0 = 0; i0 < p.length - 1;) {
+      let i1 = i0 + 1; while (i1 < p.length - 1 && !pn[i1]) i1++;
+      const q = p.slice(i0, i1 + 1), r = q.length > 2 ? resample(q, h0) : (q[0].distanceTo(q[1]) > 1.5 * h0 ? resample(q, h0) : q.map(v => v.clone())), tight = q.length <= 2;
+      r.forEach((v, k) => { if (k === 0 && out.length) return; if (k && k < r.length - 1 && out.length && v.distanceTo(out[out.length - 1]) < 0.05) return; out.push(v); op.push(k === 0 || k === r.length - 1 || tight ? 1 : 0); });
+      i0 = i1;
+    }
+    Pt[pi] = out; pin.push(op); off.push(off[pi] + out.length);
+  });
+  const n = off[Y], X = new Float64Array(n * 3), D = new Float64Array(n * 3), C = new Float64Array(n), W = new Float64Array(n), own = new Int32Array(n);
+  Pt.forEach((p, pi) => p.forEach((v, i) => { const k = off[pi] + i; X[k * 3] = v.x; X[k * 3 + 1] = v.y; X[k * 3 + 2] = v.z; W[k] = pin[pi][i] ? 0 : 1; own[k] = pi; }));
+  const F = []; for (const f of fixed) for (const v of f) F.push(v.x, v.y, v.z); const nf = F.length / 3;
+  const HS = 8192, G = YD + 0.12, hk = (a, b, c) => ((a * 73856093) ^ (b * 19349663) ^ (c * 83492791)) & (HS - 1), fl = v => Math.floor(v / G);
+  const fh = new Int32Array(HS).fill(-1), fn = new Int32Array(nf); for (let k = 0; k < nf; k++) { const q = hk(fl(F[k * 3]), fl(F[k * 3 + 1]), fl(F[k * 3 + 2])); fn[k] = fh[q]; fh[q] = k; }
+  const head = new Int32Array(HS), next = new Int32Array(n), SELF = Math.ceil(1.5 / h0), chord = Array.from({ length: SELF + 1 }, (_, k) => 2 * BR * Math.sin(Math.min(Math.PI / 2, k * h0 / (2 * BR))));
+  const pair = (a, b, want, full) => {
+    const dx = X[a * 3] - X[b * 3], dy = X[a * 3 + 1] - X[b * 3 + 1], dz = X[a * 3 + 2] - X[b * 3 + 2], l2 = dx * dx + dy * dy + dz * dz; if ((!full && l2 >= want * want) || l2 < 1e-12) return;
+    const w = W[a] + W[b]; if (!w) return; const d = Math.sqrt(l2), s = (want - d) / d / w, fa = W[a] * s, fb = W[b] * s;
+    D[a * 3] += dx * fa; D[a * 3 + 1] += dy * fa; D[a * 3 + 2] += dz * fa; D[b * 3] -= dx * fb; D[b * 3 + 1] -= dy * fb; D[b * 3 + 2] -= dz * fb; if (W[a]) C[a]++; if (W[b]) C[b]++;
+  };
+  const apply = r => { for (let k = 0; k < n; k++) { if (C[k]) { const f = r / C[k]; X[k * 3] += D[k * 3] * f; X[k * 3 + 1] += D[k * 3 + 1] * f; X[k * 3 + 2] += D[k * 3 + 2] * f; } } D.fill(0); C.fill(0); };
+  // (which needles each point could touch: found once, with room to move)
+  const near = new Map(); for (const q of NS) for (let k = Math.floor(q.x - 1.7); k <= Math.floor(q.x + 1.7); k++) { let l = near.get(k); if (!l) near.set(k, l = []); l.push(q); }
+  const skip = new Uint8Array(n), IT = o.set || SET_IT, tmp = [], v3 = new THREE.Vector3();
+  const steel = () => {
+    for (let k = 0; k < n; k++) {
+      if (!W[k]) continue; if (skip[k]) { skip[k]--; continue; } const l = near.get(Math.floor(X[k * 3])); if (!l) { skip[k] = 3; continue; }
+      let clear = 9;
+      for (const q of l) {
+        v3.set(X[k * 3], X[k * 3 + 1], X[k * 3 + 2]).applyMatrix4(q.Mi); if (v3.y > 2.3 || v3.y < N.TAIL || v3.z > 6.5 || v3.z < -N.H - 0.8 || Math.abs(v3.x) > 1.2) continue;
+        const d = sdNeedle(v3.x, v3.y, v3.z, q.alpha); clear = Math.min(clear, d); if (d >= SC) continue;
+        for (let it = 0, e = d; it < 3 && e < SC; it++) {
+          const h = 1e-3, b0 = e, gx = sdNeedle(v3.x + h, v3.y, v3.z, q.alpha) - b0, gy = sdNeedle(v3.x, v3.y + h, v3.z, q.alpha) - b0, gz = sdNeedle(v3.x, v3.y, v3.z + h, q.alpha) - b0, gl = Math.hypot(gx, gy, gz); if (gl < 1e-9) break;
+          const f = (SC - e) / gl; v3.x += gx * f; v3.y += gy * f; v3.z += gz * f; e = sdNeedle(v3.x, v3.y, v3.z, q.alpha);
+        }
+        v3.applyMatrix4(q.M); X[k * 3] = v3.x; X[k * 3 + 1] = v3.y; X[k * 3 + 2] = v3.z;
+      }
+      skip[k] = clear > SC + 0.45 ? 2 : 0;
+    }
+    if (bed) { tmp.length = 0; const ix = []; for (let k = 0; k < n; k++) if (W[k]) { tmp.push(new THREE.Vector3(X[k * 3], X[k * 3 + 1], X[k * 3 + 2])); ix.push(k); } bed(tmp); ix.forEach((k, i) => { X[k * 3] = tmp[i].x; X[k * 3 + 1] = tmp[i].y; X[k * 3 + 2] = tmp[i].z; }); }
+  };
+  for (let it = 0; it < IT; it++) {
+    // bends and spacing
+    for (let pi = 0; pi < Y; pi++) {
+      const a0 = off[pi], a1 = off[pi + 1]; let L = 0, m = 0; for (let k = a0; k < a1 - 1; k++) if (W[k] || W[k + 1]) { L += Math.hypot(X[k * 3 + 3] - X[k * 3], X[k * 3 + 4] - X[k * 3 + 1], X[k * 3 + 5] - X[k * 3 + 2]); m++; }
+      const h = m ? L / m : h0; for (let k = a0; k < a1 - 1; k++) if (W[k] || W[k + 1]) pair(k, k + 1, h, true);
+    }
+    apply(1);
+    for (let pi = 0; pi < Y; pi++) { const a0 = off[pi], a1 = off[pi + 1]; for (let j = 2; j < SELF; j++) for (let k = a0; k + j < a1; k++) pair(k, k + j, chord[j], false); }
+    apply(1);
+    // yarn from yarn
+    head.fill(-1); for (let k = 0; k < n; k++) { const q = hk(fl(X[k * 3]), fl(X[k * 3 + 1]), fl(X[k * 3 + 2])); next[k] = head[q]; head[q] = k; }
+    for (let k = 0; k < n; k++) {
+      const cx = fl(X[k * 3]), cy = fl(X[k * 3 + 1]), cz = fl(X[k * 3 + 2]);
+      for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (let c = -1; c <= 1; c++) {
+        const q = hk(cx + a, cy + b, cz + c);
+        for (let j = head[q]; j >= 0; j = next[j]) if (j > k && !(own[j] === own[k] && j - k < SELF)) pair(k, j, YD, false);
+        if (W[k]) for (let j = fh[q]; j >= 0; j = fn[j]) { const dx = X[k * 3] - F[j * 3], dy = X[k * 3 + 1] - F[j * 3 + 1], dz = X[k * 3 + 2] - F[j * 3 + 2], l2 = dx * dx + dy * dy + dz * dz; if (l2 >= YD * YD || l2 < 1e-12) continue; const d = Math.sqrt(l2), s = (YD - d) / d; D[k * 3] += dx * s; D[k * 3 + 1] += dy * s; D[k * 3 + 2] += dz * s; C[k]++; }
+      }
+    }
+    apply(1.3);
+    if (it % 2 || it > IT - 5) steel();
+  }
+  Pt.forEach((p, pi) => p.forEach((v, i) => { const k = (off[pi] + i) * 3; v.set(X[k], X[k + 1], X[k + 2]); }));
+}
 const _ni = new THREE.Matrix4(), _nv = new THREE.Vector3();
 // paths: the yarns to relax (each an array of points, replaced in place); fixed: yarns that stay put
 // but must be kept clear of; needles: [{ g, x, alpha }]; bed: a bedClearance function or null;
@@ -905,7 +979,7 @@ export function relaxYarns(paths, fixed, needles, bed, pin, o = {}) {
   const apart = (ds = RELAX_DS) => {
     const SELF = Math.ceil(2.6 / ds), pts = [], who = [], at = [], mov = [];
     Pt.forEach((p, pi) => p.forEach((v, i) => { pts.push(v); who.push(pi); at.push(i); mov.push(!pinned[pi][i]); }));
-    const n = pts.length, next = new Int32Array(n), D = new Float32Array(n * 3);
+    const n = pts.length, next = new Int32Array(n), D = new Float32Array(n * 3), cnt = new Uint8Array(n);
     head.fill(-1);
     for (let k = 0; k < n; k++) { const v = pts[k], h = hk(v.x, v.y, v.z); next[k] = head[h]; head[h] = k; }
     const Y2 = YC * YC;
@@ -919,6 +993,7 @@ export function relaxYarns(paths, fixed, needles, bed, pin, o = {}) {
           if (who[kb] === who[ka] && Math.abs(at[kb] - at[ka]) < SELF) continue;
           const q = pts[kb], dx = p.x - q.x, dy = p.y - q.y, dz = p.z - q.z, l2 = dx * dx + dy * dy + dz * dz;
           if (l2 >= Y2 || l2 < 1e-12) continue;
+          cnt[ka]++; cnt[kb]++;
           const d = Math.sqrt(l2), s = (YC - d) / d, fa = mov[kb] ? (mov[ka] ? 0.5 : 1) : 0, fb = mov[ka] ? (mov[kb] ? 0.5 : 1) : 0;
           D[ka * 3] += dx * s * (mov[ka] ? fb : 0) ; D[ka * 3 + 1] += dy * s * (mov[ka] ? fb : 0); D[ka * 3 + 2] += dz * s * (mov[ka] ? fb : 0);
           D[kb * 3] -= dx * s * (mov[kb] ? fa : 0); D[kb * 3 + 1] -= dy * s * (mov[kb] ? fa : 0); D[kb * 3 + 2] -= dz * s * (mov[kb] ? fa : 0);
@@ -928,12 +1003,15 @@ export function relaxYarns(paths, fixed, needles, bed, pin, o = {}) {
         for (let kb = fhead[h]; kb >= 0; kb = fnext[kb]) {
           const q = fpts[kb], dx = p.x - q.x, dy = p.y - q.y, dz = p.z - q.z, l2 = dx * dx + dy * dy + dz * dz;
           if (l2 >= Y2 || l2 < 1e-12) continue;
+          cnt[ka]++;
           const d = Math.sqrt(l2), s = (YC - d) / d;
           D[ka * 3] += dx * s; D[ka * 3 + 1] += dy * s; D[ka * 3 + 2] += dz * s;
         }
       }
     }
-    for (let k = 0; k < n; k++) if (mov[k]) pts[k].x += D[k * 3], pts[k].y += D[k * 3 + 1], pts[k].z += D[k * 3 + 2];
+    // (the mean of its pushes, not their sum: a point with eight neighbours too near was thrown eight times too far, and the
+    // yarn tangled; Dec 31)
+    for (let k = 0; k < n; k++) if (mov[k] && cnt[k]) { const f = Math.min(1, 1.6 / cnt[k]); pts[k].x += D[k * 3] * f; pts[k].y += D[k * 3 + 1] * f; pts[k].z += D[k * 3 + 2] * f; }
   };
   // (a yarn pushed out onto two faces of a corner leaves a long chord across it between them: each round
   // the yarn is laid out again at an even spacing along itself, so the next push carries the new points
@@ -984,51 +1062,7 @@ export function relaxYarns(paths, fixed, needles, bed, pin, o = {}) {
     push();
     even();
   }
-  apart(); push();
-  // the last pass at the tube's own spacing, so what is drawn is what was kept clear (the tube is swept
-  // along these points with no further smoothing: knitRow's draw)
-  Pt.forEach((p, pi) => {
-    const d = yarnPath(p, { smooth: 1, ds: o.ds });
-    pinned[pi] = d.map((v, i) => i === 0 || i === d.length - 1 || (pin ? pin(v, pi) : false));
-    Pt[pi] = d;
-  });
-  apart(o.ds ?? YARN_DS); push(); apart(o.ds ?? YARN_DS); push();
-  // (two neighbouring points pushed out onto two faces of a corner, the verge or a needle, leave a straight
-  // chord across it, through the steel or the bed, and a sharp bend at each end; Eva, Dec 10. Any stretch
-  // longer than about two spacings is filled in and the new points pushed out; then, as in the rounds above,
-  // the yarns are kept apart and pushed out again, so the points wrap round the corner)
-  const ds = o.ds ?? YARN_DS, LIM = 2.2 * ds;
-  const fill = () => {
-    const added = [];
-    Pt.forEach((p, pi) => {
-      const out = [p[0]], pn = [pinned[pi][0]];
-      for (let i = 1; i < p.length; i++) {
-        const d = p[i].distanceTo(p[i - 1]);
-        if (d > LIM) { const n = Math.ceil(d / ds); for (let k = 1; k < n; k++) { const v = p[i - 1].clone().lerp(p[i], k / n); out.push(v); pn.push(false); added.push(v); } }
-        out.push(p[i]); pn.push(pinned[pi][i]);
-      }
-      Pt[pi] = out; pinned[pi] = pn;
-    });
-    added.forEach(v => steel(v)); if (bed && added.length) bed(added);
-    return added.length;
-  };
-  for (let r = 0; r < 5; r++) { if (!fill()) break; if (r < 4) { apart(ds); push(); } }
-  // (where points pushed onto either side of a corner still turn back on themselves over a short span, the
-  // point that turns back is dropped: a yarn cannot zigzag tighter than its own width)
-  Pt.forEach((p, pi) => {
-    const pn = pinned[pi];
-    for (let pass = 0, cut = 1; pass < 12 && cut; pass++) {
-      cut = 0;
-      for (let i = 1; i < p.length - 1; i++) {
-        if (pn[i]) continue;
-        const ax = p[i].x - p[i - 1].x, ay = p[i].y - p[i - 1].y, az = p[i].z - p[i - 1].z, bx = p[i + 1].x - p[i].x, by = p[i + 1].y - p[i].y, bz = p[i + 1].z - p[i].z;
-        const la = Math.hypot(ax, ay, az), lb = Math.hypot(bx, by, bz);
-        if (la < 0.45 && lb < 0.45 && ax * bx + ay * by + az * bz < -0.17 * la * lb) { p.splice(i, 1); pn.splice(i, 1); cut++; i--; }
-      }
-    }
-  });
-  // (the corner a dropped point leaves is spaced from the other yarn, filled and pushed out once more)
-  apart(ds); push(); fill(); push();
+  settle(Pt, pinned, FX, NS, bed, o);
   paths.forEach((p, pi) => { p.length = 0; p.push(...Pt[pi]); });
   return paths;
 }
