@@ -135,11 +135,11 @@ export function evalSeg(S, t) {
 
 // ------------------------------------------------------------ postures ----
 export const POSTURE = {
-  stand: { hipU: -12, hipH: 21.3, shU: 12, shH: 22.5, arch: 0.8, hock: 0.24, neck: 0.9, len: TORSO, bend: 0, lid: 0, tailUp: 0.45, tailCurl: 0.9, tailSway: 0 },
-  sit: { hipU: -9.5, hipH: 6.6, shU: 4.2, shH: 24, arch: 1.9, hock: 1.35, neck: 1.1, len: TORSO, bend: 0, lid: 0, tailUp: -0.1, tailCurl: 0.5, tailSway: 1.5 },
-  loaf: { hipU: -10.5, hipH: 7.4, shU: 10.5, shH: 9.0, arch: 2.6, hock: 1.45, neck: 0.95, len: TORSO, bend: 0, lid: 0.25, tailUp: -1.0, tailCurl: 0.75, tailSway: 2.3 },
+  stand: { hipU: -12, hipH: 21.3, shU: 12, shH: 22.5, arch: 0.8, hock: 0.24, neck: 0.9, len: TORSO, bend: 0, tailUp: 0.45, tailCurl: 0.9, tailSway: 0 },
+  sit: { hipU: -9.5, hipH: 6.6, shU: 4.2, shH: 24, arch: 1.9, hock: 1.35, neck: 1.1, len: TORSO, bend: 0, tailUp: -0.1, tailCurl: 0.5, tailSway: 1.5 },
+  loaf: { hipU: -10.5, hipH: 7.4, shU: 10.5, shH: 9.0, arch: 2.6, hock: 1.45, neck: 0.95, len: TORSO, bend: 0, tailUp: -1.0, tailCurl: 0.75, tailSway: 2.3 },
   // asleep: the body bent right round, the chin down on the paws, the tail over them
-  curl: { hipU: -10.5, hipH: 6.4, shU: 9.6, shH: 6.6, arch: 2.6, hock: 1.45, neck: 0.25, len: TORSO, bend: 0.7, lid: 1, tailUp: -0.8, tailCurl: 0.5, tailSway: 2.2 },
+  curl: { hipU: -10.5, hipH: 6.4, shU: 9.6, shH: 6.6, arch: 2.6, hock: 1.45, neck: 0.25, len: TORSO, bend: 0.7, tailUp: -0.8, tailCurl: 0.5, tailSway: 2.2 },
 };
 
 // A CAT CURLS TO THE SIDE THAT SHOWS ITS HEAD. Bent right round, a black cat is
@@ -158,7 +158,7 @@ const CHANNELS0 = {
   foreAirU: 2, foreAirV: -21, hindAirU: -1, hindAirV: -19,
   airFL: 0, airFR: 0, airHL: 0, airHR: 0,
   liftFL: 0, liftFR: 0, liftHL: 0, liftHR: 0,
-  earL: 0, earR: 0, blink: 0, hipSway: 0,
+  earL: 0, earR: 0, hipSway: 0,
 };
 
 export const FOOT_NAMES = ['FL', 'FR', 'HL', 'HR'];
@@ -200,7 +200,7 @@ export function createCat({ id, seed, node, x, z, heading, posture = 'sit' }) {
     prog: null,
     posture,
     asleep: posture === 'curl',
-    idle: { blink: 2, ear: 4, look: 6 },
+    idle: { ear: 4, look: 6 },
     Cprev: null, Cvel: [0, 0, 0], Cacc: [0, 0, 0],
     events: [],                  // contact and phase events, bounded
     lastAction: null,
@@ -1191,7 +1191,6 @@ function enter(cat, ph) {
     }
     case 'look':
       lookAtPoint(cat, [CAMERA.x, CAMERA.y, CAMERA.z], 7);
-      D.blinkAt = ph.d * (0.35 + 0.3 * (cat.rs % 100) / 100);
       break;
     case 'earFlick':
       tween(cat, ph.ear, [[1, 0.09, 'out'], [0, 0.23, 'inOut']]);
@@ -1209,8 +1208,6 @@ function enter(cat, ph) {
       const T = ph.d;
       cat.asleep = false;
       toPosture(cat, 'loaf', T * 0.45, 'inOut');
-      tween(cat, 'lid', [[0.6, T * 0.3, 'inOut'], [0, T * 0.5, 'inOut']]);
-      tween(cat, 'blink', [[0, T * 0.55, 'sine'], [1, 0.08, 'out'], [0, 0.12, 'inOut']]);
       cat.head.look = null; cat.head.ty = 0.3; cat.head.tp = 0.5; cat.head.omega = 4;
       break;
     }
@@ -1515,7 +1512,6 @@ function update(cat, ph, dt) {
       return false;
     }
     case 'look':
-      if (!D.blinked && t >= D.blinkAt) { D.blinked = true; tween(cat, 'blink', [[1, 0.12, 'inOut'], [0, 0.22, 'inOut']]); }
       if (t >= ph.d) { cat.head.look = null; cat.head.ty = 0; cat.head.tp = 0.05; cat.head.omega = 4; return true; }
       return false;
     default:
@@ -1529,7 +1525,7 @@ function exitPhase(cat, ph) {
 }
 
 // ---------------------------------------------------------------- step ----
-const IDLE_BLINK = [2600, 7600], IDLE_EAR = [3500, 12000], IDLE_LOOK = [5000, 14000];
+const IDLE_EAR = [3500, 12000], IDLE_LOOK = [5000, 14000];
 
 export function stepCat(cat, dt) {
   cat.t += dt;
@@ -1563,8 +1559,7 @@ export function stepCat(cat, dt) {
   // idle life: only when nothing else owns the cat
   const I = cat.idle;
   if (!cat.prog && !cat.asleep) {
-    I.blink -= dt; I.ear -= dt; I.look -= dt;
-    if (I.blink <= 0) { I.blink = between(cat, IDLE_BLINK); if (!cat.tw.blink) tween(cat, 'blink', [[1, 0.07, 'out'], [0, 0.11, 'inOut']]); }
+    I.ear -= dt; I.look -= dt;
     if (I.ear <= 0) { I.ear = between(cat, IDLE_EAR); const e = rnd(cat) < 0.5 ? 'earL' : 'earR'; tween(cat, e, [[1, 0.08, 'out'], [0, 0.2, 'inOut']]); }
     if (I.look <= 0) {
       I.look = between(cat, IDLE_LOOK);
