@@ -13398,6 +13398,9 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   - **Coverage bars.** Under 6 reps is too thin; 12 reps over 2 sessions is judgeable. These are placements, Eva's to
     rule.
   - Gate: S30–S32 / P33, fourteen mutants.
+- **x AND X ARE FOUND BY THEIR CROSSING (Eva, Dec 31; read `docs/hand-crossing-letters-plan.md` before touching `hand-cross.js`, `readCrossed` or `crossKey`).**
+  Both strokes are the x whatever their order, a second one put in after the word too; it has no learned shape. Only words with an x carry `CROSS_VERSION`,
+  so bump that and nothing else is cut again. Learning must go on reading an x the old way. Her letter size moves a few per cent between sittings. Gate S47.
 - **CAPITALS, ONE SCALE, EVERY LETTER OPEN (Eva, Dec 30; read `docs/hand-capitals-and-scale-plan.md` before touching `hand-skeleton.js`, `stillGood`,
   `beingWritten`, `toTrueScale`, `onScale` or `chooserProgress`).**
   - Every letter needs a starting shape in `hand-skeleton.js`; one without fails nearly every word it is in, and flags the letters after it.
