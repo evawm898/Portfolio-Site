@@ -1,6 +1,6 @@
 {
   "generated": "tools/pwa/build-offline-manifest.mjs — do not edit by hand",
-  "version": "501757673c10",
+  "version": "40d241760891",
   "core": { "bytes": 652811, "entries": [
     {"url":"/","hash":"406fd1be9641ccc1","bytes":5739,"type":"page","title":"Eva Maskalenko — Wearable Tech & Materials Design","file":"index.html"},
     {"url":"/about","hash":"a8174fbb42e3e5e8","bytes":3506,"type":"page","title":"About — Eva Maskalenko","file":"about.html"},
@@ -27,7 +27,7 @@
     {"url":"/tokens.css","hash":"737ba98458f630c9","bytes":2994,"type":"asset"},
     {"url":"https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap","hash":"cb6ea267222ef264","bytes":425866,"type":"fontcss"}
   ] },
-  "full": { "bytes": 42844046, "entries": [
+  "full": { "bytes": 42845383, "entries": [
     {"url":"/bloom","hash":"96e84f583aa119e1","bytes":9839,"type":"page","title":"Parametric Bloom — Eva Maskalenko","file":"bloom.html"},
     {"url":"/bloom-texture-lab","hash":"64d8fa3f81b8a12d","bytes":7517,"type":"page","title":"Bloom Texture Lab","file":"bloom-texture-lab.html"},
     {"url":"/bug","hash":"34f9a497d4235a77","bytes":19351,"type":"page","title":"Parametric Bug — Eva Maskalenko","file":"bug.html"},
@@ -137,7 +137,7 @@
     {"url":"/bloom-file.js","hash":"bdafc81c85916716","bytes":43546,"type":"asset"},
     {"url":"/bloom-geometry.js","hash":"591fa197b40e774e","bytes":1926042,"type":"asset"},
     {"url":"/bloom-grid-gltf.js","hash":"07b2a54d01b5116d","bytes":23019,"type":"asset"},
-    {"url":"/bloom-library.js","hash":"69343e3cea9c376f","bytes":22161,"type":"asset"},
+    {"url":"/bloom-library.js","hash":"4d153fd957dfab86","bytes":23498,"type":"asset"},
     {"url":"/bloom-registry.js","hash":"d6d03e3be6375ad9","bytes":432295,"type":"asset"},
     {"url":"/bloom-texture-lab-core.js","hash":"def03bcd1126c936","bytes":50700,"type":"asset"},
     {"url":"/bloom-texture-lab-lattice.js","hash":"7f0cc76a5681f69f","bytes":29604,"type":"asset"},

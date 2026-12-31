@@ -738,6 +738,8 @@ before touching `bloom-library.js`, `netlify/functions/bloom-library/`, `openDes
 - The design file is kept as TEXT, byte for byte. Opening is every control back to its default, then `applyDesign`: the shipped reader and migrations.
 - Nothing is silently discarded: `setAside()` runs before anything replaces the page's design. A new way of replacing it must call `library.replacing()`.
 - `library.changed()` is called from `regenerate()`; the page asks the network nothing until the library is used (page-health holds the console clean).
+- Three starter designs (`designs/seed/`, `docs/bloom-seed-designs.md`) are offered while the library is empty. Edit the sources, then run
+  `node tools/bloom-seed-designs.mjs` (`--check`, `--sheet`); never edit the complete files by hand.
 - Gate: `node tools/verify-bloom-library.mjs` (`--no-browser`, `--negative-control`; own workflow `bloom-library.yml`). Try it with
   `BLOOM_LIBRARY_PASSPHRASE=… node tools/bloom-library-dev.mjs` after `npm install`.
 
