@@ -1361,7 +1361,7 @@ export function knitRow(scene, opts) {
     // fabric tore that loop's head round), so neighbouring wales never shear against each other
     // (st.takeUp: a row that never ends, round a cylinder, where each wale is drawn down by how far past the feeder it is)
     if (st.takeUp) W.forEach(w => { w.k = st.takeUp(w); });
-    else if (wave) { const kn = W.filter(w => w.knits); if (kn.length) { const km = (kn.reduce((a, w) => a + w.k, 0) / kn.length) ** 4; kn.forEach(w => { w.k = km; }); } }
+    else if (wave) { const kn = W.filter(w => w.knits); if (kn.length) { const km = (kn.reduce((a, w) => a + w.k, 0) / kn.length) ** 12; kn.forEach(w => { w.k = km; }); } }
     return { pass, t, dir, W, cx: xAt(t), tau, acts };
   };
 
@@ -1724,7 +1724,7 @@ export function knitRow(scene, opts) {
         // (the block's edge: from the end of the last course the yarn goes on down and out, turns up in the space between the two blocks,
         // and comes round into this one)
         const up = (p, sd, H, q) => q.map(([x, y]) => V(p.x + sd * (x > 1.01 || y < 2 ? x : x - lerp(0.6, 0.7, hang) * smoothstep(5, 8, H)), p.y + (y > 1.3 ? y - 3.9 + H : y), p.z));
-        if (d && inner(j, s)) { const e = o[s ? o.length - 1 : 0]; add(o, s, [...up(d, s ? 1 : -1, e.y - d.y, [[0, 0], [0.38, -0.16], [0.75, 0.05], [0.92, 0.5], [0.92, 1.2], [1, 2.7], [0.85, 3.6]]).map((p, m) => { p.z = lerp(d.z, e.z, (m / 7) ** (2 - hang)); return p; })].reverse()); }
+        if (d && inner(j, s)) { const e = o[s ? o.length - 1 : 0]; add(o, s, [...up(d, s ? 1 : -1, e.y - d.y, [[0, 0], [0.38, -0.16], [0.75, 0.05], [0.92, 0.5], [0.92, 1.2], [1, 2.7], [0.85, 3.6]]).map((p, m) => { p.z = lerp(d.z, e.z, (m / 7) ** (6 - 5 * hang)); return p; })].reverse()); }
         if (rise != null) {
           const l = o.length - 1, e = o[rise ? l : 0], t = B.tips[j], sd = rise ? 1 : -1, w = e.clone().sub(o[rise ? l - 2 : 2]).normalize(), hi = smoothstep(0, 4, e.y), up2 = smoothstep(3, 6, e.y), p1 = e.clone().addScaledVector(w, 0.45 - 0.27 * hi + 0.4 * up2), p2 = p1.clone().add(V(sd * (0.36 * (1 - hi) + 0.3 * up2), 0.28 + 0.1 * up2, -0.2)), p3 = p2.clone().add(V(sd * (0.12 * (1 - hi) + 0.3 * up2), 0.7 + 0.6 * up2, 0));
           const go = [p1, p2, p3, ...[0.2, 0.4, 0.6, 0.8].map(f => p3.clone().lerp(t, f).add(V(sd * 0.1 * (1 - f), 0, 0)))];
@@ -1733,9 +1733,9 @@ export function knitRow(scene, opts) {
           if (up2 > 0) {
             if (!rise) o.reverse();
             const nx = B.at[rise ? j : j - 1] - sd * P / 2; let n = o.length - 1; while (n > 1 && (o[n].x - nx) * sd > 0) n--;
-            const hy = o[n].y, off = lerp(1.1, 0.62, smoothstep(6, 7, hy)); while (n < o.length - 1 && (o[n].x - nx) * sd <= off) n++; if (n < o.length - 1) n--;
+            while (n < o.length - 1 && (o[n].x - nx) * sd <= 0.62) n++; if (n < o.length - 1) n--;
             go.unshift(...o.splice(n + 1)); const A = o[n], Lg = [0]; [...go, t].forEach((p, i, q) => Lg.push(Lg[i] + p.distanceTo(i ? q[i - 1] : A)));
-            go.forEach((p, i) => { const f = Lg[i + 1] / Lg[Lg.length - 1]; p.lerp(A.clone().lerp(t, f).add(V(sd * 0.15 * Math.sin(Math.PI * f ** 0.4), 0, 0)), up2); });   // (bowed a little, clear of the hook's side)
+            go.forEach((p, i) => { const f = Lg[i + 1] / Lg[Lg.length - 1]; p.lerp(A.clone().lerp(t, f).add(V(sd * 0.1 * Math.sin(Math.PI * f ** 0.4), 0, 0)), up2); });   // (bowed a little, clear of the hook's side)
             if (!rise) o.reverse();
           }
           add(o, rise, [...go, ...[0, 1.2, 3, 8, opts.upTo ?? 26].map(h => t.clone().add(V(0, h, 0)))]);
@@ -2244,8 +2244,9 @@ export function liveFabric(tubes, name, xs, st, o = {}) {
     } else if (prev) pts.push(...edgePts(prev, 1));
     // (row.join: this course's yarn is the last one's, come round the edge at that side: -1 left, 1 right)
     let jl = 0;
-    if (row.join && pts.length > 1 && ends[c - 1]) {
-      const sd = row.join, to = sd < 0 && segs.length ? segs[0][0] : pts, a = ends[c - 1][sd < 0 ? 0 : 1], b = to[sd < 0 ? 0 : to.length - 1], w = row.joinOut ?? 1.4;
+    if (row.join && pts.length > 1 && (ends[c - 1] || !c)) {
+      // (the lowest course drawn goes on into one that is no longer drawn, a course height below it)
+      const sd = row.join, to = sd < 0 && segs.length ? segs[0][0] : pts, b = to[sd < 0 ? 0 : to.length - 1], a = c ? ends[c - 1][sd < 0 ? 0 : 1] : b.clone().add(V(0, -HC, 0)), w = row.joinOut ?? 1.4;
       const q = [a.clone(), ...[0.13, 0.27, 0.42, 0.58, 0.73, 0.87].map(f => { const v = a.clone().lerp(b, (1 - Math.cos(Math.PI * f)) / 2); v.x += sd * w * Math.sin(Math.PI * f); v.z -= 0.7 * mvOn * Math.sin(Math.PI * f); return v; })];
       jl = a.distanceTo(b); if (sd < 0) to.unshift(...q); else to.push(...q.reverse());
     }
@@ -2262,7 +2263,7 @@ export function liveFabric(tubes, name, xs, st, o = {}) {
       for (const [q, m] of marks) {
         const i = pts.indexOf(q);
         if (i < 0) { if (row.laid && row.laid[1] > 0) { m1 = m; break; } continue; }        // (the yarn has not come this far yet)
-        if (i > i0) segs.push([pts.slice(i0, i + 1), !!row.active, false, m]); i0 = i;
+        if (i > i0 && (i0 || lengthOf(pts.slice(0, i + 1)) > 0.3)) segs.push([pts.slice(i0, i + 1), !!row.active, false, m]); i0 = i;
       }
       if (i0 < pts.length - 1 && lengthOf(pts.slice(i0)) > 0.3) segs.push([pts.slice(i0), !!row.active, false, m1]);   // (not a colour that is only a speck so far)
     } else if (pts.length > 1) segs.push(pts.length === 2 ? [pts, !!row.active, true] : [pts, !!row.active]);
@@ -3258,8 +3259,10 @@ export function mountCarrier3D(el, hooks, o = {}) {
       const q0 = Math.max(-2, p - ROWS), courses = [];
       for (let q = q0; q <= p; q++) {
         const now = q === p, sd = q % 2 === 0 ? -1 : 1;
-        courses.push({ lo: 0, hi: half - 1, active: now, g: now ? gk : 1, join: q > q0 ? sd : 0, laid: now ? [cx, dir, seg(t, 0, TM.t0 + 0.4 * TM.dur - 0.6 * TM.delta)] : null,
-          mats: yarnMats[ofPass(Math.max(q, 0))], matsOf: intarsia ? k => yarnMats[blockOf(k)] : null, plate: plating ? yarnMats[1] : null });
+        // (the lowest course fades out while the one after it is knitted, instead of going out at once)
+        const low = q === q0 && p >= ROWS - 2 && p < PASSES - 1, lit = Y => { if (!low) return Y; const m = (Y.low ??= Y.passive.clone()); m.color.copy(Y.passive.color); m.emissive.copy(Y.passive.emissive); m.transparent = true; m.opacity = 1 - seg(t, 0.4, 0.95); return { active: Y.active, passive: m }; }, ofBlock = yarnMats.map(lit);
+        courses.push({ lo: 0, hi: half - 1, active: now, g: now ? gk : 1, join: q > -2 ? sd : 0, laid: now ? [cx, dir, seg(t, 0, TM.t0 + 0.4 * TM.dur - 0.6 * TM.delta)] : null,
+          mats: lit(yarnMats[ofPass(Math.max(q, 0))]), matsOf: intarsia ? k => ofBlock[blockOf(k)] : null, plate: plating ? lit(yarnMats[1]) : null });
       }
       const PY = { ds: 0.35, smooth: 3, radial: 8, r: 0.92 * YR };
       fab.F = liveFabric(fab.tF, 'f', fx, { courses, base: q0 + 2, level: false }, { mats: yarnMats[0], yarn: PY });

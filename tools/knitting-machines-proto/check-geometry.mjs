@@ -66,7 +66,7 @@ export const TASKS = [
   { player: 'transfer', name: 'Animation 3 · transfer', v: {}, ts: () => range(0, 1, per(500)) },
   // (the needles' wave is the same in every pass but for its direction and colours: the first two passes in full, finely enough to follow
   // each needle; the joins between passes; and the whole film loosely, for what touches what, not for how far things move between samples)
-  ...[['stripes', 2], ['stripes', 3], ['intarsia', 2], ['intarsia', 3], ['intarsia', 4], ['plating', 2]].map(([mode, n]) => ({ player: 'carrier', name: `Animation 4 · ${mode} ${mode === 'plating' ? '' : n}`.trim(), v: { mode, n: mode === 'plating' ? 0 : n }, parts: [...[0, 1].flatMap(p => [0, 1, 2, 3].map(q => () => range((p + q / 4) / 12, (p + (q + 1) / 4) / 12, per(240)))), ...[2, 3, 4, 11].map(p => () => range(p / 12 - 0.001, p / 12 + 0.001, per(30))), () => loose(range(2 / 12, 1, per(240)))] })),
+  ...[['stripes', 2], ['stripes', 3], ['intarsia', 2], ['intarsia', 3], ['intarsia', 4], ['plating', 2]].map(([mode, n]) => ({ player: 'carrier', passes: 12, name: `Animation 4 · ${mode} ${mode === 'plating' ? '' : n}`.trim(), v: { mode, n: mode === 'plating' ? 0 : n }, parts: [...[0, 1].flatMap(p => [0, 1, 2, 3].map(q => () => range((p + q / 4) / 12, (p + (q + 1) / 4) / 12, per(240)))), ...[2, 3, 4, 11].map(p => () => range(p / 12 - 0.001, p / 12 + 0.001, per(30))), () => loose(range(2 / 12, 1, per(240)))] })),
   // (the same machine close up, on fewer needles, in the section on colour)
   ...['plating', 'intarsia'].map(p => ({ player: p, name: `Colour, ${p} close up`, v: {}, parts: [0, 1].flatMap(k => [0, 1].map(q => () => range((k + q / 2) / 4 - (k && !q ? 0.001 : 0), (k + (q + 1) / 2) / 4, per(300)))).concat([() => range(0.499, 0.501, per(30)), () => range(0.749, 0.751, per(30)), () => loose(range(0.5, 1, per(200)))]) })),
   // (one needle goes past a feeder every 1/480 of the time, and every needle does the same thing: two of those are taken finely, then
@@ -105,6 +105,11 @@ export function events(task, rec) {
       // (null: faded out. What fades in under that name again is another yarn)
       // (name.a, name.b …: one yarn drawn in pieces for its colours: its length is all of them together)
       const seen = new Map(); for (const [n, l] of V.len) { if (l == null) { len.delete(view + '|' + n.replace(/\.[a-z]$/, '')); continue; } const part = /\.[a-z]$/.test(n), k = view + '|' + n.replace(/\.[a-z]$/, ''); if (seen.has(k)) { seen.set(k, part ? seen.get(k) + l : NaN); continue; } seen.set(k, l); }
+      // (at a pass's end each course goes by the next name down, the course just made becoming the held one: its length goes on under that)
+      if (task.passes && rec[i - 1] && Math.floor(f.t * task.passes + 1e-9) > Math.floor(rec[i - 1].t * task.passes + 1e-9)) {
+        const was = [...len].filter(([k]) => k.startsWith(view + '|')).map(([k, h]) => [k.split('|')[1], h]); was.forEach(([n]) => len.delete(view + '|' + n));
+        for (const [n, h] of was) { const m = /^fab(\d+)$/.exec(n), to = m ? 'fab' + (+m[1] + 1) : /^(old|held)$/.test(n) ? 'fab0' : /^f\d+$/.test(n) ? n : null; if (to) len.set(view + '|' + to, h); }
+      }
       for (const [k, l] of seen) {
         const n = k.split('|')[1]; if (FED.test(n) || Number.isNaN(l)) continue;
         const h = len.get(k), prev = rec[i - 1];

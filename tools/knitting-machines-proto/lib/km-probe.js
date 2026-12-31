@@ -384,9 +384,15 @@
       return Math.sqrt(best);
     } };
   }
+  // (a flat view that cannot be turned shows only what is inside its frame: a course that goes out of use below it is not a jump)
+  K.inFrame = cam => {
+    if (!cam || !cam.isOrthographicCamera) return null;
+    cam.updateMatrixWorld(); const m = cam.projectionMatrix.clone().multiply(cam.matrixWorldInverse).elements;
+    return (x, y, z) => Math.abs(m[0] * x + m[4] * y + m[8] * z + m[12]) < 1.05 && Math.abs(m[1] * x + m[5] * y + m[9] * z + m[13]) < 1.05;
+  };
   K.moved = (A, B, lim = 1.5) => {
     const ga = grid(A, 0.6), gb = grid(B, 0.6); let w = 0, at = null, who = '';
-    const run = (ys, g) => ys.forEach(y => { if (y.faint) return; const { X, n } = y.line; for (let i = 0; i < n; i += 2) { const d = g.near(X[i * 3], X[i * 3 + 1], X[i * 3 + 2], lim); if (d > w) { w = d; at = [X[i * 3], X[i * 3 + 1], X[i * 3 + 2]]; who = y.name; } } });
+    const run = (ys, g) => ys.forEach(y => { if (y.faint) return; const { X, n } = y.line; for (let i = 0; i < n; i += 2) { if (ys.seen && !ys.seen(X[i * 3], X[i * 3 + 1], X[i * 3 + 2])) continue; const d = g.near(X[i * 3], X[i * 3 + 1], X[i * 3 + 2], lim); if (d > w) { w = d; at = [X[i * 3], X[i * 3 + 1], X[i * 3 + 2]]; who = y.name; } } });
     run(A, gb); run(B, ga); return { d: w, at, who };
   };
   // ---------------------------------------------------------------------------------------------
@@ -401,10 +407,10 @@
     const mod = await import('/knitting-machines-3d.js');
     const p = window.__km[player]; p.userPaused = true; p.pause();
     let frame = null;
-    mod.PROBE.view = (v, scene) => {
+    mod.PROBE.view = (v, scene, cam) => {
       const id = v.host.dataset.km3d;
       if (only && !only.includes(id)) return false;
-      if (!frame.scenes.has(scene)) { frame.scenes.add(scene); const M = K.measure(scene); frame.v[id] = { out: M.out, ys: K.freeze(M.S.yarn) }; }
+      if (!frame.scenes.has(scene)) { frame.scenes.add(scene); const M = K.measure(scene); const ys = K.freeze(M.S.yarn); ys.seen = K.inFrame(cam); frame.v[id] = { out: M.out, ys }; }
       return false;
     };
     const at = t => { frame = { t, v: {}, scenes: new Set() }; p.seek(t); const f = frame; f.scenes = null; return f; };
