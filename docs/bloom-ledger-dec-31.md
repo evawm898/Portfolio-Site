@@ -31,6 +31,7 @@ On resume: trust the remote (branches, PRs, checks) over this file.
 - 15:12 #716 opened for the seed designs, first push `716b318`; docs/bloom-seeds.patch removed from this branch.
 - 15:29 #716's library gate had failed in CI: P11 counted the starters' pictures before the browser had drawn them (they load lazily). The pictures were there. The check now waits for them, a 20th planted fault proves it still fails without one; 169 checks pass locally under load. Second and last push `7c08444`.
 - 15:45 main has #712 and #713 live on Cloudflare (portfolio-site-ct1.pages.dev serves both pages; bloom-library.js is byte-identical to main).
+- 16:06 Eva allowed the live addresses. `eva-maskalenko.com` = Cloudflare, has the new page. `eva-maskalenko.netlify.app` still serves `bee304e` (Dec 16): publishing is stopped, so `/api/library` is 404 everywhere live. Previews answer 401. main moved again (#717, `18f7dfb`): the third push must merge that too.
 
 ## THE REPORT, ready except for item 2
 
@@ -46,16 +47,17 @@ No generator file changed: `bloom-geometry.js`, `bloom-registry.js`, `bloom-curv
 
 ## 1. The design library
 
-Live address: **https://eva-maskalenko.com/bloom** (also https://eva-maskalenko.netlify.app/bloom).
+Live address: **https://eva-maskalenko.com/bloom**. The new Save and Library controls are there (checked 16:06 UTC).
 
-**First, once, in Netlify:**
-1. Your site → **Site configuration** → **Environment variables** → **Add a variable**.
-2. Key `BLOOM_LIBRARY_PASSPHRASE`, value a phrase of four or more words you use nowhere else.
-3. Scope **Functions**, deploy contexts **All**.
-4. **Deploys** → **Trigger deploy** → **Deploy site**. A running function does not see a new variable until the next deploy. If
-   auto-publishing is stopped in Netlify, publish the newest `main` deploy too.
+**It cannot save anything yet, because Netlify is not publishing `main`.** Your domain is served by Cloudflare now, and the library's
+server half runs only on Netlify. Netlify's live site still shows the version of Dec 16 (`bee304e`), so that half does not exist there.
+Your domain does not use Netlify, so publishing it changes nothing a visitor sees there.
 
-Until then the library says it is not set up, and the rest of `/bloom` works as before.
+**Once, in Netlify:**
+1. **Site configuration** → **Environment variables** → **Add a variable**. Key `BLOOM_LIBRARY_PASSPHRASE`, value a phrase of four or more
+   words you use nowhere else. Scope **Functions**, deploy contexts **All**.
+2. **Deploys** → turn publishing back on (**Start auto publishing**, or unlock the published deploy).
+3. **Trigger deploy** → **Deploy site**. The variable is only read by a deploy made after it was added.
 
 **Then on your phone:**
 1. Open `/bloom` and tap **Library**. Type the passphrase. The phone stays signed in for 180 days.
@@ -68,9 +70,9 @@ One design may be 256 KB (a usual one is about 10 KB), 200 designs in all.
 after the merge is the tested one. The byte gate did not run, because no geometry file changed. Its last PASS on `main` (Dec 22, all
 1,685 rows) read exactly the files that are there now.
 
-**Not checked:** the live library itself. This session cannot reach the site or the previews, and the passphrase is yours. So whether a
-preview can read the variable is not known, and the tests ran against a local copy of the function. Safari was not tried either; the page
-checks run in Chromium at phone width.
+**Not checked:** a save on the live library, since it is not running yet and the passphrase is yours. The previews ask for a login (401), so
+whether a preview can read the variable is not known. The tests ran against a local copy of the function, in Chromium at phone width, not
+in Safari.
 
 ## 2. The three seed designs
 
@@ -121,11 +123,12 @@ My suggestion: read-outs A first, then controls A and B together, and phone A.
 
 ## Why #716 is open
 
-Its checks were all green. While they ran, a gauge reader change (#714) merged, and both change the generated file `offline-manifest.json`.
+Its checks were all green. While they ran, two other changes (#714, #717) merged, and they also change the generated file `offline-manifest.json`.
 Rebuilding it takes a third push, and the limit was two. The fix is made and tested on the session's machine.
 
 ## Open items (nothing done about them)
 
+- `CLAUDE.md` and `docs/cloudflare-move.md` still say Netlify may serve the domain. It is on Cloudflare.
 - The photo validator's error on cupped designs with lace.
 - `tools/bloom-harness.mjs` is 23.38 MB; Cloudflare refuses a file over 25 MB.
 - The bone lily's self-crossings were measured on the coarse mesh only (none outside the style's three-lobed tip, where the lobes share a point by design).
