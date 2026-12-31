@@ -212,6 +212,10 @@
   overflow-x: hidden;
 }
 
+/* The upload step has no photo beside it to keep in view, so its panel is never cut short: the shooting advice and
+   the file picker are both on the page without scrolling inside a box. */
+.tgr-panel__scroll:has([data-panel="upload"]:not([hidden])) { max-height: none; }
+
 /* Everything except the toggle tab itself disappears when collapsed —
    the panel becomes a thin strip holding just the arrow. */
 .tgr-app.is-panel-collapsed .tgr-panel > *:not(.tgr-panel-toggle) {
@@ -343,6 +347,44 @@
   margin-bottom: 0.75rem;
 }
 
+.tgr-shoot {
+  background: var(--black-raised);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 0.85rem;
+  margin-top: 0.25rem;
+}
+.tgr-shoot__title {
+  margin: 0 0 0.5rem;
+  font-family: var(--serif);
+  font-weight: 500;
+  font-size: 1rem;
+  color: var(--ink);
+}
+.tgr-shoot__diagram {
+  float: right;
+  width: 112px;
+  height: auto;
+  margin: 0 0 0.4rem 0.75rem;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.tgr-shoot__frame { stroke: var(--ink); stroke-width: 1.6; }
+.tgr-shoot__fabric { fill: var(--black); stroke: var(--line-strong); }
+.tgr-shoot__stitch { stroke: var(--petrol-bright); stroke-width: 1.6; }
+.tgr-shoot__ruler { fill: var(--black-raised); stroke: var(--ink-dim); }
+.tgr-shoot__ticks { stroke: var(--ink-dim); }
+.tgr-shoot__list {
+  margin: 0;
+  padding: 0 0 0 1rem;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-dim);
+}
+.tgr-shoot__list li + li { margin-top: 0.3rem; }
+.tgr-shoot__list strong { color: var(--ink); font-weight: 600; }
+
 .tgr-dropzone {
   display: flex;
   align-items: center;
@@ -357,6 +399,7 @@
   color: var(--ink-dim);
   transition: border-color 0.15s, color 0.15s;
 }
+.tgr-dropzone + .tgr-hint { margin-top: 0.5rem; }
 .tgr-dropzone:hover, .tgr-dropzone.is-dragover {
   border-color: var(--petrol-bright);
   color: var(--ink);
@@ -581,6 +624,16 @@
 .tgr-confidence-word--confident { color: var(--ink); }
 .tgr-confidence-word--uncertain { color: var(--ink); }
 .tgr-confidence-word--uncertain::before { content: '! '; }
+
+/* An uncertain result carries one line of advice, so its card takes the full row (and the spacing card with it). */
+.tgr-confidence-card--next,
+.tgr-confidence-card--next + .tgr-secondary-card { grid-column: 1 / -1; }
+.tgr-confidence-card__next {
+  margin: 0.4rem 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink);
+}
 
 .tgr-secondary-card {
   display: flex;
@@ -1030,6 +1083,28 @@
 .tgr-viewer__stage canvas.is-pannable { cursor: grab; }
 .tgr-viewer__stage canvas.is-panning { cursor: grabbing; }
 
+/* Pointer events pass through: the note never blocks drawing or moving the box under it. */
+.tgr-roi-note {
+  position: absolute;
+  top: 1rem;
+  left: 1rem;
+  right: 1rem;
+  width: fit-content;
+  max-width: 46ch;
+  margin: 0 auto;
+  padding: 0.55rem 0.75rem;
+  background: var(--black-raised);
+  border: 1px solid var(--line-strong);
+  border-radius: 4px;
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 1.5;
+  pointer-events: none;
+  z-index: 4;
+}
+.tgr-roi-note[hidden] { display: none; }
+
 .tgr-zoom-controls {
   position: absolute;
   right: 1rem;
@@ -1186,12 +1261,21 @@
 .tgr-cal-popup .tgr-button-row { margin: 0.5rem 0 0; }
 .tgr-cal-popup .tgr-error { margin: 0.4rem 0 0; font-size: 11px; padding: 0.4rem 0.5rem; }
 
-@media (max-width: 600px) {
+/* One column: 16 px gutters, and the collapse tab sits inside the panel (hung on the panel's edge, as it is
+   beside the photo, it stuck out past the screen and the page scrolled sideways). */
+@media (max-width: 900px) {
   .tgr-topbar,
   .tgr-intro,
-  .tgr-footer {
-    padding-left: 6vw;
-    padding-right: 6vw;
+  .tgr-footer,
+  .tgr-panel__scroll {
+    padding-left: 16px;
+    padding-right: 16px;
   }
+  .tgr-panel-toggle { top: 1.25rem; right: 16px; transform: none; }
+  .tgr-app.is-panel-collapsed .tgr-panel { min-height: 44px; }
+  .tgr-app.is-panel-collapsed .tgr-panel-toggle { top: 50%; }
+}
+
+@media (max-width: 600px) {
   .tgr-results-grid { grid-template-columns: 1fr; }
 }

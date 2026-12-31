@@ -57,11 +57,28 @@
     <!-- Step 1: Upload -->
     <section class="tgr-step-panel" data-panel="upload">
       <h2>Upload a textile photo</h2>
-      <p class="tgr-hint">JPG, PNG, or WEBP. Max 15&nbsp;MB. Photograph the fabric flat and in focus, with a ruler or object of known size visible if possible.</p>
+      <div class="tgr-shoot">
+        <h3 class="tgr-shoot__title">Before you shoot</h3>
+        <!-- The photo's corners, a swatch filling most of it, a ruler beside the swatch. The list says the same in words. -->
+        <svg class="tgr-shoot__diagram" viewBox="0 0 120 92" aria-hidden="true" focusable="false">
+          <path class="tgr-shoot__frame" d="M2 14V2h12M106 2h12v12M118 78v12h-12M14 90H2V78"/>
+          <rect class="tgr-shoot__fabric" x="12" y="10" width="96" height="54" rx="2"/>
+          <path class="tgr-shoot__stitch" d="M18 16l4 5 4-5M30 16l4 5 4-5M42 16l4 5 4-5M54 16l4 5 4-5M66 16l4 5 4-5M78 16l4 5 4-5M90 16l4 5 4-5M18 26l4 5 4-5M30 26l4 5 4-5M42 26l4 5 4-5M54 26l4 5 4-5M66 26l4 5 4-5M78 26l4 5 4-5M90 26l4 5 4-5M18 36l4 5 4-5M30 36l4 5 4-5M42 36l4 5 4-5M54 36l4 5 4-5M66 36l4 5 4-5M78 36l4 5 4-5M90 36l4 5 4-5M18 46l4 5 4-5M30 46l4 5 4-5M42 46l4 5 4-5M54 46l4 5 4-5M66 46l4 5 4-5M78 46l4 5 4-5M90 46l4 5 4-5"/>
+          <rect class="tgr-shoot__ruler" x="12" y="70" width="96" height="12" rx="1"/>
+          <path class="tgr-shoot__ticks" d="M18 70v7M24 70v4M30 70v4M36 70v7M42 70v4M48 70v4M54 70v7M60 70v4M66 70v4M72 70v7M78 70v4M84 70v4M90 70v7M96 70v4M102 70v4"/>
+        </svg>
+        <ul class="tgr-shoot__list">
+          <li>Lay the swatch <strong>flat</strong>, blocked if you can. Don&rsquo;t stretch it.</li>
+          <li>Hold the camera <strong>straight above</strong> it, in even light.</li>
+          <li>Put a ruler <strong>beside</strong> the fabric, not on it. Same surface, and in the photo.</li>
+          <li><strong>Fill</strong> most of the photo with fabric.</li>
+        </ul>
+      </div>
       <label class="tgr-dropzone" id="dropzone" for="fileInput">
         <span id="dropzoneLabel">Click to choose a file, or drag one here</span>
         <input type="file" id="fileInput" accept="image/jpeg,image/png,image/webp" hidden>
       </label>
+      <p class="tgr-hint">JPG, PNG, or WEBP. Max 15&nbsp;MB.</p>
       <p class="tgr-error" id="uploadError" hidden></p>
     </section>
 
@@ -307,6 +324,9 @@
       <img id="sourceImage" alt="Uploaded textile" draggable="false">
       <canvas id="overlay"></canvas>
     </div>
+    <!-- Advice about the selected box when the user drew or changed it (see updateRoiNote). It sits on the photo,
+         not in the panel, because on a phone the panel is off screen while a box is being drawn. -->
+    <p class="tgr-roi-note" id="roiNote" role="status" hidden></p>
     <div class="tgr-zoom-controls" id="zoomControls" hidden title="Drag, or trackpad two-finger scroll, to pan &middot; mouse wheel, Ctrl/pinch-scroll, or +/&minus; to zoom &middot; Shift+scroll to force-pan">
       <button type="button" id="zoomOutBtn" class="tgr-zoom-controls__btn" aria-label="Zoom out">&minus;</button>
       <span class="tgr-zoom-controls__level" id="zoomLevel">100%</span>
