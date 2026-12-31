@@ -395,7 +395,7 @@ const MUTANTS = [
   { id: 'the-reports-never-run-at-rest', breaks: ['D10'],
     edits: [['override: light ? DRAG_LIGHT_OVERRIDE : null, deferReports: light', 'override: light ? DRAG_LIGHT_OVERRIDE : null, deferReports: true']] },
   { id: 'the-umbel-pitch-floor-never-runs-at-rest', breaks: ['D10'], file: 'bloom-geometry.js', witness: 'pitchFloorMm',
-    edits: [['  const pitchDeferred = umbel && !!deferReports && !(compound || reducedFlorets);', '  const pitchDeferred = umbel && !(compound || reducedFlorets);']] },
+    edits: [['  const pitchDeferred = posed || (umbel && !!deferReports && !(compound || reducedFlorets));', '  const pitchDeferred = posed || (umbel && !(compound || reducedFlorets));']] },
   { id: 'the-placement-flags-never-run-at-rest', breaks: ['D10'], file: 'bloom-geometry.js', witness: 'rachisApproachMm',
     edits: [['      if (!plan.reportsDeferred) for (let k = 0; k < src.length; k += 3) {', '      if (false) for (let k = 0; k < src.length; k += 3) {']] },
 ];

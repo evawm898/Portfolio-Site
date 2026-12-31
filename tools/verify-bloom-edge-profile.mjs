@@ -826,7 +826,9 @@ async function runRows(G, rows, fails, notes, fullSet = false) {
            part is out of this family by declaration (below), so the coarse
            export is the same subject; the file's own count is TXB's. */
         acc = new G.MeshBuilder({ exportMode, captureRim: true, boneDetail: 'coarse' });
-        built = G.buildBloomInto(acc, st, { below: null, capability: row.capability || null, scopes: scopesFor(row) });
+        /* UNBENT: a nodding plant is bent last, by rigid moves for every part that carries a
+           rim, and its records stay the straight plant's. BD1 ties the straight twin to the file. */
+        built = G.buildBloomInto(acc, st, { below: null, capability: row.capability || null, scopes: scopesFor(row), unbent: true });
       } catch (e) { check('E0', false, `${row.label} [${exportMode ? 'export' : 'live'}]: build threw — ${e.message}`); continue; }
       const mesh = meshOf(acc.positions);
       const rim = [], rimE2 = [];
