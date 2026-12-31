@@ -17,6 +17,7 @@ const INFILL_DENSITY_RANGE_MAX = INFILL_DENSITY_RANGE[1];
 import { VIEW_PRESETS } from './bloom-view-presets.js';
 import { buildGridGltf } from './bloom-grid-gltf.js';
 import { composeDoc, readDoc, readNewDesign, toText, isDesignFile, scopesForBuild, scopesAreEmpty, SCOPEABLE_IDS, SCOPEABLE_TIER_IDS, scopeExclusionReason, scopeOffsetRefusal, composeControls, readControls, fieldFor } from './bloom-file.js';
+import { mountLibrary } from './bloom-library.js';
 import { cloneCurve, curveSamples, pointsOf, proposeEdit, quantise, nearestOnCurve, sampleCurve, curveShapeRefusal, curveSpecProblems, curveEquals, switchMode } from './bloom-curve.js';
 import { leafBladeState, leafletBladeState, leafOutlineWidthScale, leafletOutlineWidthScale, compoundLeafLayout as compoundLeafLayoutForSeed } from './bloom-geometry.js';
 import { SCOPE_LAYER_VALUE_IDS, LAYER_RING_STEP, scopeOffsetsFor, scopeSlotKey, resolvePetalTerms, resolvePetalValues, SCOPE_VALUE_IDS, SCOPE_VALUE_GROUPS, SEPAL_SCOPE_VALUE_IDS, SEPAL_SCOPE_VALUE_GROUPS, seedSpineCurve, seedOutlineCurve, sepalBladeState, sepalOutlineWidthScale, scopeValueGroup, SCOPE_LAYER_OWNED, scopeLayersLive, scopePetalsLive, petalGroupCount, sepalTierState, sepalTiersEligible, sepalTierCount } from './bloom-geometry.js';
@@ -4055,8 +4056,10 @@ let buildCount = 0;
    the session, which is what clearing it first was defending against. */
 window.__bloomBuildState = () => ({ count: buildCount, pending: regenQueued });
 
+let library = null;                                     // the design library (bloom-library.js), mounted at the end of this file
 function regenerate() {
   buildCount++;
+  if (library) library.changed();                       // every change to a design ends in a rebuild; the library looks half a second later
   const ui = readUI();
   const wasPlacement = lastPlacement;   // captured before buildGeometry() below overwrites it
   /* THE MODE ON SCREEN, decided once per build by the one owner. `record`
@@ -6020,7 +6023,11 @@ function applyDesignAsNew(text, name = '(inline)') {
   return lastDesign;
 }
 async function loadDesignFileAsNew(file) {
-  try { applyDesignAsNew(await file.text(), file.name); } catch (e) {
+  try {
+    const text = await file.text();
+    if (!designRefusal(text)) library.replacing(`you loaded ${file.name}`, `Loaded ${file.name}. It is not in the library yet.`);
+    applyDesignAsNew(text, file.name);
+  } catch (e) {
     lastDesign = { action: 'refused', name: file.name, error: `could not read the file — ${(e && e.message) || e}`, notes: [], asNew: true };
     writeDesignStatus();
   }
@@ -6031,7 +6038,11 @@ document.getElementById('designFileNew').addEventListener('change', (ev) => {
   ev.target.value = '';
 });
 async function loadDesignFile(file) {
-  try { applyDesign(await file.text(), file.name); } catch (e) {
+  try {
+    const text = await file.text();
+    if (!designRefusal(text)) library.replacing(`you loaded ${file.name}`, `Loaded ${file.name}. It is not in the library yet.`);
+    applyDesign(text, file.name);
+  } catch (e) {
     lastDesign = { action: 'refused', name: file.name, error: `could not read the file — ${(e && e.message) || e}`, notes: [] };
     writeDesignStatus();
   }
@@ -6061,6 +6072,39 @@ window.__bloomDesign = {
   scopes: () => scopes,
   scopesNotes: () => lastScopesNotes,
 };
+
+/* ---------------- the design library ----------------
+   OPENING IS THE LOAD ABOVE, ON A FRESH PAGE: every control and scope back to its default first, then applyDesign with
+   the same reader and the same migrations. An old file that lacks a newer control therefore opens as it does on a page
+   just loaded, never with a value left over from the design that was here. */
+function openDesign(text, name) {
+  selectScope(null);
+  scopes = null;
+  for (const c of CONTROLS) {
+    inputs[c.id].value = DEFAULTS[c.id];
+    inputs[c.id].dispatchEvent(new Event('input', { bubbles: true }));
+    inputs[c.id].dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  return applyDesign(text, name);
+}
+/* why the reader would refuse this text whole, or null */
+function designRefusal(text) { try { const r = readDoc(JSON.parse(text)); return r.ok ? null : r.error; } catch { return 'it is not a design file'; } }
+/* the current view, square, as a small JPEG data URL (at most `max` characters, else none) */
+function viewThumb(px = 240, max = 24 * 1024) {
+  renderer.render(scene, camera);                       // the drawing buffer is not kept: draw, then read it in the same tick
+  const side = Math.min(canvas.width, canvas.height), c = document.createElement('canvas');
+  c.width = c.height = px;
+  c.getContext('2d').drawImage(canvas, (canvas.width - side) / 2, (canvas.height - side) / 2, side, side, 0, 0, px, px);
+  for (const q of [0.82, 0.65, 0.45]) { const u = c.toDataURL('image/jpeg', q); if (u.length <= max) return u; }
+  return null;
+}
+library = mountLibrary({
+  text: saveDesignText,
+  open: openDesign,
+  thumb: viewThumb,
+  refuses: designRefusal,
+});
+window.__bloomLibrary = library;                        // the gate's hook
 
 /* ---------------- go ---------------- */
 applyVisibility();

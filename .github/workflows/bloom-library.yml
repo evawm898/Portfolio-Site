@@ -1,0 +1,63 @@
+# The Bloom design library: Netlify's one function (netlify/functions/bloom-library) and its half of the page
+# (bloom-library.js). tools/verify-bloom-library.mjs's header has the clauses; docs/bloom-library.md has the design.
+#
+# A WORKFLOW OF ITS OWN, not a step in bloom-panel: changing an existing workflow file can cost frozen tags (CLAUDE.md,
+# "WHEN A FROZEN TAG PUBLISHES"), adding one does not. The other bloom gates run on bloom.js, bloom.html and bloom.css
+# as before; a change to the function alone runs this and the checks that have no path filter.
+name: bloom-library
+
+on:
+  pull_request:
+    paths:
+      - 'netlify/**'
+      - package.json
+      - package-lock.json
+      - bloom-library.js
+      - bloom-file.js
+      - bloom.js
+      - bloom.html
+      - bloom.css
+      - bloom-registry.js
+      - 'designs/**'
+      - tools/verify-bloom-library.mjs
+      - tools/bloom-library-dev.mjs
+      - .github/workflows/bloom-library.yml
+  push:
+    branches: [main]
+    paths:
+      - 'netlify/**'
+      - package.json
+      - package-lock.json
+      - bloom-library.js
+      - bloom-file.js
+      - bloom.js
+      - bloom.html
+      - bloom.css
+      - bloom-registry.js
+      - 'designs/**'
+      - tools/verify-bloom-library.mjs
+      - tools/bloom-library-dev.mjs
+      - .github/workflows/bloom-library.yml
+  workflow_dispatch: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install the function's dependency and the render deps
+        run: npm ci && npm i --no-save three@0.161.0 playwright@1.62.1
+      - name: Install headless Chromium
+        run: npx playwright install --with-deps chromium
+      - name: The library keeps its rules, and the page keeps every design
+        run: node tools/verify-bloom-library.mjs
+      - name: The gate must catch every planted fault
+        run: node tools/verify-bloom-library.mjs --negative-control

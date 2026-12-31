@@ -11,8 +11,8 @@
    P3  the files Cloudflare reads obey its limits: _headers <= 100 rules, _redirects <= 2,000, no "!" force flag.
    P4  no tracked file is over Cloudflare's 25 MiB per-file limit; this gate fails at 24 MiB so there is a month of warning,
        warns from 22 MiB, and the whole site is under the 20,000-file limit.
-   P5  no Function is deployed: no functions/, _routes.json, netlify/functions, [functions] block, rewrite or package.json; the
-       retired /flower and /flower-saved addresses redirect to /bloom; the service worker still never caches /api/.
+   P5  the one Function is the Bloom design library, on Netlify: no functions/, _routes.json, [functions] block or rewrite, and
+       package.json holds its one pinned dependency; the retired /flower and /flower-saved addresses redirect to /bloom; the service worker still never caches /api/.
    P6  a 404.html exists (Cloudflare Pages answers EVERY unknown path with the home page, status 200, without one) and is noindex.
    (P7, the gallery seed, and P8, the KV binding, went with the gallery.) */
 import fs from 'node:fs';
@@ -91,18 +91,24 @@ if (tracked.length > 18000) warn(`${tracked.length} files; the limit is 20,000`)
 console.log(`largest tracked file: ${biggest[0]} ${(biggest[1] / MiB).toFixed(2)} MiB of 25; ${tracked.length} files of 20,000`);
 
 /* ---- P5 ---- */
-/* The gallery (Workers KV, a Pages Function, a Netlify function) is gone with the Flower generator (Dec 22). Nothing on the
-   site is served by a function now, so none must be left behind: a stray functions/ folder would be built by Cloudflare, a
-   leftover _routes.json would route to a Function that is not there, and a [functions] block would make Netlify look for one. */
+/* ONE FUNCTION IS DEPLOYED, ON NETLIFY ONLY (Eva, Dec 31): the Bloom design library, docs/bloom-library.md. Cloudflare Pages
+   runs none, so nothing else may appear: a root functions/ folder would be built by Cloudflare, a _routes.json would route to
+   a Function that is not there. The library's page finds the Netlify host by itself when another host serves the domain. */
 ok(!fs.existsSync(path.join(REPO, 'functions')), 'there is no functions/ folder (no Pages Function is deployed)');
 ok(!fs.existsSync(path.join(REPO, '_routes.json')), 'there is no _routes.json (it only routes to Functions)');
-ok(!fs.existsSync(path.join(REPO, 'netlify/functions')), 'there is no netlify/functions/ folder');
-ok(!/^\[functions\]/m.test(read('netlify.toml')), 'netlify.toml declares no [functions]');
-ok(!tomlRedirects.some((r) => r.status === 200), 'netlify.toml has no rewrite (status 200): nothing is served by a function');
-ok(!fs.existsSync(path.join(REPO, 'package.json')), 'there is no package.json (its one dependency, @netlify/blobs, went with the gallery)');
+const fnFiles = tracked.filter((f) => f.startsWith('netlify/')).sort();
+const declared = ['netlify/functions/bloom-library/core.mjs', 'netlify/functions/bloom-library/index.mjs'];
+ok(fnFiles.length === 0 || fnFiles.join() === declared.join(), `netlify/ holds the design library and nothing else (found ${fnFiles.join(', ')})`);
+ok(!/^\[functions\]/m.test(read('netlify.toml')), 'netlify.toml declares no [functions] (the library sits in the default folder and names its own path)');
+ok(!tomlRedirects.some((r) => r.status === 200), 'netlify.toml has no rewrite (status 200)');
+if (fs.existsSync(path.join(REPO, 'package.json'))) {
+  const pkg = JSON.parse(read('package.json'));
+  ok(Object.keys(pkg.dependencies || {}).join() === '@netlify/blobs' && !pkg.devDependencies && !pkg.scripts && !pkg.type, "package.json holds the library's one dependency and nothing else (no scripts, no type: the site has no build)");
+  ok(/^\d+\.\d+\.\d+$/.test(pkg.dependencies['@netlify/blobs']) && fs.existsSync(path.join(REPO, 'package-lock.json')), 'that dependency is pinned, with a lockfile');
+}
 for (const from of ['/flower', '/flower.html', '/flower-saved', '/flower-saved.html'])
   ok(tomlRedirects.some((r) => r.from === from && r.to === '/bloom' && r.status === 301), `${from} redirects to /bloom (301)`);
-ok(/NEVER_SAME_ORIGIN = \[\/\^\\\/api\\\//.test(read('sw.js')), 'sw.js still never caches /api/ (kept on purpose: the rule is cheap and the path may return)');
+ok(/NEVER_SAME_ORIGIN = \[\/\^\\\/api\\\//.test(read('sw.js')), 'sw.js never caches /api/ (the design library answers there)');
 
 /* ---- P6 ---- */
 ok(fs.existsSync(path.join(REPO, '404.html')), '404.html exists');
