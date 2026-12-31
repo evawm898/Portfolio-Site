@@ -201,4 +201,11 @@ One check that was there before was edited, for the ruling in section 5: the one
 waterline to 40% of the height now expects the zoom for the frame it uses. The one-edit
 mutations are run in two halves, because the browser half takes minutes each: all 95 against
 the Node checks, where all 95 behave, then the 46 that touch the drawing or claim a browser
-check, on the real page.
+check, on the real page. None of the 46 was missed. Thirteen first came back with failures they
+had not listed: five were overlaps between checks and are listed now; seven tripped only the
+koi frame-rate floor and one a check that still measured the beach in canvas heights (corrected
+to `shore.reach`). All 13 behave on the final code, where the full run passes 164 of 164.
+
+Scene 4's own gate passes 51 of 52 on the machine this ran on. The one that fails is its
+frame-time budget, and it fails the same way on `main`: 99th percentile 9.3 ms, or a worst
+frame of 18.5 ms, there, against 8.3 to 9.9 ms here, for a budget of 8.
