@@ -1163,7 +1163,8 @@ export function knitRow(scene, opts) {
     const feedT = xs.map((_, i) => wave ? t0 + order(i) * delta + 0.40 * dur : 0.27 + 0.26 * (order(i) + 3) / (NW + 5));
     const xAt = tt => {
       if (wave) {
-        const k = (tt - t0 - 0.40 * dur) / delta;
+        // (it parks as far past the row as it does when every needle works at once, and the next pass starts from there)
+        const ov = opts.overrun ?? 3, k = clamp((tt - t0 - 0.40 * dur) / delta, -ov, NW - 1 + ov);
         const x0 = xs[order(0)];
         return x0 + dir * k * (xs[1] - xs[0]);
       }
@@ -1381,10 +1382,10 @@ export function knitRow(scene, opts) {
     // each fed needle's loop, and the stretch of yarn between it and the fed needle before it (in
     // ascending x); the edge of the previous course and the carrier close the chain
     // once the old loop is knocked over, the new loop's legs are drawn down through it (kp: how far)
-    const thruNew = (w, h) => lerpThru({ L: h[0], R: h[4] }, jThru(w.x, Dn(w)), w.q);
-    // (its hook drawn back behind the verge, a new loop's legs lie over the knock-over edge on their way down into the gap)
-    const overEdge = w => { const k = w.q * smoothstep(UV, UV - 1.2, w.newU); return k > 0 ? { L: NF(w.x - 1.05, 0.35, 0.5), R: NF(w.x + 1.05, 0.35, 0.5), k } : null; };
-    const loops = fedW.map(w => { const c = []; if (w.takes) { const h = newHead(w); legsAndHead(c, h, w.knocked ? thruNew(w, h) : null, 0, 0, 0, 0, overEdge(w)); } else c.push(...missed(w)); return c; });
+    // (its hook drawn back behind the verge, a new loop's legs lie over the knock-over edge: it is from there that they go down into the gap)
+    const edgeBack = w => (w.a === 'knit' ? smoothstep(UV, UV - 1.2, w.newU) : 0), onEdge = x => ({ L: NF(x - 1.05, 0.35, 0.5), R: NF(x + 1.05, 0.35, 0.5) });
+    const thruNew = (w, h) => lerpThru(lerpThru({ L: h[0], R: h[4] }, onEdge(w.x), edgeBack(w)), jThru(w.x, Dn(w)), w.q);
+    const loops = fedW.map(w => { const c = []; if (w.takes) { const h = newHead(w); const k = edgeBack(w); legsAndHead(c, h, w.knocked || k > 0 ? thruNew(w, h) : null, 0, 0, 0, 0, k > 0 ? { ...onEdge(w.x), k } : null); } else c.push(...missed(w)); return c; });
     const gaps = fedW.map((w, j) => {
       if (j === 0) return [];
       const a = fedW[j - 1], xm = (a.x + w.x) / 2;
@@ -1397,9 +1398,10 @@ export function knitRow(scene, opts) {
       // (the half on a knocked-over side lies fully in the fabric, behind that side's old loop; only the far
       // half rises to the verge, from the bottom of the sinker loop)
       const lo = a.q > w.q, G = vg.map((_, i) => { const f = (i + 1) / (vg.length + 1), g = lo ? clamp((f - 0.5) / 0.5) : clamp(f / 0.5); return g * g * (3 - 2 * g); });
-      const koE = x => (x.knocked ? smoothstep(0, 0.2, x.held.kp ?? 1) * (1 - smoothstep(0.3, 0.9, x.q)) : 0);
+      // (up over the old loop's legs from the moment that loop is over the hook, not only once it is off it)
+      const koE = x => (x.knocked ? 1 - smoothstep(0.3, 0.9, x.q) : x.a === 'knit' && x.held.mode === 'out' ? smoothstep(-1.5, 1.2, x.held.ulN - UV) : 0);
       const lift = KO_VN * Math.max(koE(a), koE(w));
-      if (lift > 0) vg.forEach(p => p.addScaledVector(N_DIR, lift));
+      if (lift > 0) vg.forEach(p => p.addScaledVector(N_DIR, lift * 1.3).addScaledVector(U_DIR, lift * 0.9));
       const verge = vg.map((p, i) => p.clone().lerp(jg[i], lerp(a.q, w.q, G[i])));
       // (where the fabric stays put, the half being drawn down leans out over the gap on its way, in
       // front of the old loop's legs: KO_VU)
