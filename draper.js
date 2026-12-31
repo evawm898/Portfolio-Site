@@ -142,9 +142,14 @@ const hooks = {
       undoBar([(what && what[0].toUpperCase() + what.slice(1)) || `The ${report.darts.map(M.label).join(' and the ')} is closed.`, ...(report.broken.length ? [`! This broke:`, ...report.broken.map((b) => `${M.label(b.seam)}: ${b.what}`)] : [seamsPass()]), ...report.notes]);
     } catch (e) { if (!(e instanceof M.DraperError)) throw e; status(`! Not deleted. ${e.message}`); }
   },
+  /* two taps on an edge: a corner there */
+  tapTwice(t) {
+    try { const report = act({ op: 'add-point', piece: t.piece, at: { edge: t.edge, at: M.round(t.at, 2) } }, ''); S.sel = { piece: t.piece, point: report.point }; view.set({ sel: S.sel }); status(`A corner is added on ${M.label(t.edge)}. Drag it to move it. Tap it three times to delete it.`); }
+    catch (e) { if (!(e instanceof M.DraperError)) throw e; status(`! No corner added. ${e.message}`); }
+  },
   tapPoint(d) { if (d.kind !== 'point') return; if (pickPlace({ piece: d.piece, xy: S.pat.pieces[d.piece].points[d.point], point: d.point })) return; S.sel = { piece: d.piece, point: d.point }; const q = S.pat.pieces[d.piece].points[d.point]; view.set({ sel: S.sel }); status(`${M.label(d.point)}: ${q[0].toFixed(2)}, ${q[1].toFixed(2)}`); syncPiece(); },
   tap(t) {
-    if (t.piece && pickPlace(t)) return;
+    if (t.piece && pickPlace(t)) return true;
     S.sel = t.piece ? { piece: t.piece, ...(t.edge ? { edge: t.edge } : {}) } : {}; view.set({ sel: S.sel });
     if (t.edge) { const pc = S.pat.pieces[t.piece]; status(`${M.pieceName(S.pat, t.piece)}, ${M.label(t.edge)}: ${cm(M.edgeLength(pc, M.edgeOf(pc, t.edge)))}, allowance ${cm(M.allowanceOf(pc, M.edgeOf(pc, t.edge)))}`); } else status(t.piece ? M.pieceName(S.pat, t.piece) : '');
     syncPiece();
