@@ -33,7 +33,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCENE = path.join(REPO, 'scene');
-const STUDIO = ['studio-room.js', 'studio-cat.js', 'studio-rig.js', 'studio-cats.js', 'studio-paint.js', 'studio-backdrop.js', 'studio-rain.js', 'studio-draw.js', 'studio-dev.js', 'scene-studio.js'];
+const STUDIO = ['studio-room.js', 'studio-cat.js', 'studio-rig.js', 'studio-cats.js', 'studio-paint.js', 'studio-light.js', 'studio-backdrop.js', 'studio-rain.js', 'studio-draw.js', 'studio-dev.js', 'scene-studio.js'];
 // what the studio imports from outside itself: copied into every mutant tree, never scanned or mutated as studio code
 const STUDIO_DEPS = ['beach-brush.js'];
 const argv = process.argv.slice(2);
@@ -86,8 +86,9 @@ async function load(dir) {
   const rig = await import(pathToFileURL(path.join(dir, 'studio-rig.js')).href);
   const draw = await import(pathToFileURL(path.join(dir, 'studio-draw.js')).href);
   const rain = await import(pathToFileURL(path.join(dir, 'studio-rain.js')).href);
+  const light = await import(pathToFileURL(path.join(dir, 'studio-light.js')).href);
   void imp;
-  return { room, cat, cats, rig, draw, rain, dir };
+  return { room, cat, cats, rig, draw, rain, light, dir };
 }
 
 // ---------------------------------------------------------------- measures --
@@ -672,6 +673,76 @@ async function partOne(M) {
     return `intensity ${lo.toFixed(2)}-${hi.toFixed(2)} over three hours, never fewer than ${least} marks, all clipped to the glass`;
   });
 
+  // ------------------------------------------------------------- the hour --
+  section = 'hour';
+  const { lightAt, isDay, seen, sunHeight, createClock, scrub, stepClock } = M.light;
+  const MIN = 60000, noon = (day) => Date.UTC(2027, 0, 1 + day, 16, 44);   // the sun is highest about then
+  // Boston's own sunrise and sunset, off the almanac, in UTC. The upper edge of
+  // the sun is on the horizon when its middle is 0.833 degrees under it
+  check('the sun comes up and goes down when it does in Boston, all year', () => {
+    const ALMANAC = [['2026-12-31', '12:13', '21:22'], ['2027-03-20', '10:47', '22:57'], ['2027-06-21', '09:07', '24:25'], ['2027-09-22', '10:32', '22:42']];
+    const off = [];
+    for (const [d, ...times] of ALMANAC) times.forEach((t, k) => {
+      const [h, m] = t.split(':').map(Number), want = Date.parse(d + 'T00:00:00Z') + (h * 60 + m) * MIN;
+      let at = want - 90 * MIN;
+      while (at < want + 90 * MIN && (sunHeight(at) + 0.833 > 0) === (k === 1)) at += MIN / 4;
+      off.push(Math.abs(at - want) / MIN);
+    });
+    assert(Math.max(...off) <= 2.5, `out by ${off.map(x => x.toFixed(1)).join(', ')} minutes`);
+    return `eight sunrises and sunsets, the worst ${Math.max(...off).toFixed(1)} minutes out`;
+  });
+  check('at noon the room is its own colours with the lamps off, at midnight they are on, and between the light never jumps', () => {
+    for (let d = 0; d < 365; d++) {
+      assert(isDay(lightAt(noon(d))), `on day ${d} the lamps or the dusk are in it at noon`);
+      const n = lightAt(noon(d) + 720 * MIN);
+      assert(n.on === 1 && n.mix.night === 1, `on day ${d} it is not night at midnight`);
+    }
+    const flat = (l) => [...l.amb, ...l.win, ...l.lamp, ...l.street, l.panes, l.post, ...l.lift.map(x => x / 255), ...l.streetLift.map(x => x / 255)];
+    let worst = 0, dusks = 0;
+    for (const d of [0, 78, 171, 264]) for (let m = 0, was = flat(lightAt(noon(d))); m < 1440; m++) {
+      const L = lightAt(noon(d) + (m + 1) * MIN), now = flat(L);
+      worst = Math.max(worst, ...now.map((x, i) => Math.abs(x - was[i]))); was = now;
+      if (L.mix.dusk > 0.5) dusks++;
+    }
+    // nothing in it goes from none to full in under a quarter of an hour
+    assert(worst < 1 / 15, `the light moves ${worst.toFixed(3)} in a minute`);
+    assert(dusks > 4 * 60, `only ${dusks / 4} minutes of dusk a day`);
+    return `365 noons and midnights; at most ${worst.toFixed(3)} of full light in a minute; ${Math.round(dusks / 4)} minutes a day mostly dusk`;
+  });
+  check('the cats are black at every hour, and nothing round them comes down to them', () => {
+    const lum = (rgb) => rgb.map(v => v / 255).map(v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const contrast = (css) => (lum(css.match(/\d+/g).slice(0, 3).map(Number)) + 0.05) / 0.05;
+    const paints = Object.entries(draw.PALETTE).filter(([k, v]) => k !== 'cat' && /^#[0-9a-f]{6}$/i.test(v)).map(([k, v]) => [k, [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16))]);
+    const D = C.createDirector({ seed: 5 }), rigs = D.cats.map(rig.solveRig);
+    let least = Infinity, which = '';
+    for (let q = 0; q < 48; q++) {
+      const L = lightAt(noon(0) + q * 30 * MIN), { ctx, ops } = recorder();
+      ctx.createLinearGradient = () => ({ addColorStop() {} });
+      // any paint with neither a lamp nor a window on it: as dark as it can be
+      for (const [k, rgb] of paints) for (const [a, l] of [[L.amb, L.lift], [L.street, L.streetLift]]) {
+        const c = contrast(seen(rgb, a, l));
+        if (c < least) { least = c; which = `${k} at ${new Date(noon(0) + q * 30 * MIN).toISOString().slice(11, 16)} UTC`; }
+      }
+      draw.drawActors(ctx, view, D.cats, [], rigs, { eyes: true }, L);
+      const cats = ops.filter(o => o.fill === '#000000').length;
+      assert(cats === D.cats.length, `${cats} black fills for ${D.cats.length} cats at half-hour ${q}`);
+    }
+    assert(least >= 1.2, `${which} is ${least.toFixed(2)} to 1 against a cat`);
+    return `48 half-hours, ${D.cats.length} cats, #000000 in each; the darkest thing in the room, ${which}, is ${least.toFixed(2)} to 1 against them`;
+  });
+  check('the wheel moves the day, dwells in the dusk, and lets go back to now', () => {
+    const now = noon(0), K = createClock(now);
+    let px = 0, dusk = 0;
+    for (; K.want < 24; px += 10) { scrub(K, 10); if (M.light.mixtureAt(sunHeight(now + K.want * 60 * MIN)).dusk > 0.5) dusk += 10; }
+    assert(dusk > 0.45 * px, `${Math.round(100 * dusk / px)}% of the wheel's day is dusk`);
+    const H = createClock(now); scrub(H, 600);
+    let far = 0, step = 0, was = 0;
+    for (let t = 0; t < 12; t += 1 / 60) { stepClock(H, now, 1 / 60); far = Math.max(far, H.off); step = Math.max(step, Math.abs(H.off - was)); was = H.off; }
+    assert(far > 1 && H.off === 0, `it went ${far.toFixed(1)} h and stands ${H.off.toFixed(3)} h from now`);
+    assert(step < 0.6, `it jumped ${step.toFixed(2)} h in a frame`);
+    return `${px} px to a day, ${Math.round(100 * dusk / px)}% of it dusk; 600 px goes ${far.toFixed(1)} h, then home`;
+  });
+
   section = 'director';
   // one long soak, every rule watched at every step
   const soak = (() => {
@@ -958,6 +1029,21 @@ async function partTwo() {
       assert(!after.some(l => l.what === 'click'), JSON.stringify(after));
       return 'no click logged';
     });
+    await checkAsync('scrolling moves the hour, and letting go brings back now', async () => {
+      const hour = () => page.evaluate(() => window.__scene.sceneState().hour);
+      const a = await hour();
+      await page.mouse.move(640, 300);
+      for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, 100); await page.waitForTimeout(60); }
+      await page.waitForTimeout(250);
+      const b = await hour();
+      await page.waitForFunction(() => window.__scene.sceneState().hour.off === 0, null, { timeout: 15000 });
+      const c = await hour();
+      assert(a.off === 0 && Math.abs(a.at - Date.now()) < 60000, `it opened ${a.off} h from now`);
+      assert(b.off > 0.4, `600 px of wheel moved it ${b.off.toFixed(2)} h`);
+      assert(Math.abs(c.at - Date.now()) < 60000, 'it did not come back to now');
+      assert(!page.__errs.length, page.__errs.join('; '));
+      return `opens at now; 600 px goes ${b.off.toFixed(1)} h; back at now`;
+    });
     await page.close();
     await checkAsync('under reduced motion the rain slows and does not stop', async () => {
       const rm = await open('', { reducedMotion: 'reduce' });
@@ -1104,7 +1190,7 @@ const MUTANTS = [
   // hairline seam where they meet
   { id: 'the-silhouette-is-two-fills', file: 'studio-draw.js', from: "  const H = rig.head, b = (x) => [x.p, x.r];\n",
     to: "  const H = rig.head, b = (x) => [x.p, x.r];\n  ctx.fillStyle = PALETTE.cat; ctx.fill('nonzero'); ctx.beginPath();\n",
-    breaks: ['draw/a-cat-is-one-ink-fill-every-part-of-it-wound-the-same-way'], mayAlso: [] },
+    breaks: ['draw/a-cat-is-one-ink-fill-every-part-of-it-wound-the-same-way'], mayAlso: ['hour/the-cats-are-black-at-every-hour-and-nothing-round-them-comes-down-to-them'] },
   // a capsule's band on the perpendicular rather than the true tangents
   { id: 'a-capsule-band-is-not-tangent', file: 'studio-draw.js', from: '  const s = (Ra - Rb) / L, c = Math.sqrt(Math.max(0, 1 - s * s));', to: '  const s = 0 * (Ra - Rb) / L, c = 1;',
     breaks: ['draw/a-cat-is-one-ink-fill-every-part-of-it-wound-the-same-way'], mayAlso: [] },
@@ -1112,6 +1198,13 @@ const MUTANTS = [
   { id: 'the-painter-sorts-on-one-key', file: 'studio-draw.js', from: '    list = [...head.filter(front), { cat: i }, ...head.filter(d => !front(d)), ...tail];',
     to: '    list = [...head, { cat: i }, ...tail];',
     breaks: ['draw/a-cat-is-drawn-in-front-of-what-it-is-in-front-of-and-behind-what-is-in-front-of-it'], mayAlso: [] },
+  // the day wound to a clock on the wall, six and six, instead of to the sun
+  { id: 'the-sun-keeps-office-hours', file: 'studio-light.js', from: '  return Math.asin(Math.sin(at.lat * D) * Math.sin(dec) + Math.cos(at.lat * D) * Math.cos(dec) * Math.cos(h)) / D;',
+    to: '  void h; void dec; return 40 * Math.sin((((ms / 3600000 - 5) % 24) - 6) * Math.PI / 12);',
+    breaks: ['hour/the-sun-comes-up-and-goes-down-when-it-does-in-boston-all-year'], mayAlso: ['hour/*'] },
+  // the cats lit with the room
+  { id: 'the-cats-are-lit-with-the-room', file: 'studio-draw.js', from: "  ctx.fillStyle = PALETTE.cat; ctx.fill('nonzero');", to: "  ctx.fillStyle = '#0d0b0c'; ctx.fill('nonzero');",
+    breaks: ['hour/the-cats-are-black-at-every-hour-and-nothing-round-them-comes-down-to-them'], mayAlso: ['draw/*'] },
   { id: 'a-module-calls-math-random', file: 'studio-rig.js', from: 'const TAIL_N = 14, TAIL_SEG = 2.35;', to: 'const TAIL_N = 14, TAIL_SEG = 2.35 + 0 * Math.random();',
     breaks: ['discipline/no-studio-module-schedules-frames-binds-listeners-or-reaches-the-page'], mayAlso: [] },
 ];

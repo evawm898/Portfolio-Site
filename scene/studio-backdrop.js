@@ -35,7 +35,7 @@ const STREET_Z = 1400, TREE_Z = 950;
 // is across the way, outside the window with no curtain; one is down the street.
 // By day they are posts.
 export const POSTS = [{ x: 205, y: 300, z: 1180, size: 1 }, { x: -30, y: 292, z: 2100, size: 0.62 }];
-/** Every window over the way, for the ones that are lit at night: [cx, y0, which]. */
+/** The houses over the way: where each stands, how wide, how high its cornice. */
 const houses = () => {
   const r = streamFor('street'), out = [];
   for (let x = -760, h = 0; x < 760; h++) { const w = 215 + r() * 40, top = 236 + r() * 46; out.push({ x, w, top, h }); x += w; }
@@ -76,11 +76,28 @@ export function drawStreet(ctx, view) {
 }
 
 // THE STREET IN THE HOUR'S LIGHT: its paint, multiplied by the light outside;
-// then what shines — some of the windows over the way, and the lamp on the post,
-// blooming in the wet air.
+// then what shines — some of the windows over the way (`panes`, kept as paint of
+// their own), and the lamps on their posts, blooming in the wet air.
 const css = (rgb, k = 1) => `rgb(${rgb.map(v => Math.max(0, Math.min(255, Math.round(v * k)))).join(',')})`;
 const lit = (h, k, s) => (h * 5 + k * 3 + s * 2) % 7 < 3;
-export function lightStreet(ctx, view, paint, light) {
+export function drawPanes(ctx, view) {
+  ctx.clearRect(0, 0, view.w, view.h);
+  const S = (x, y) => view.p(x, y, STREET_Z), k = view.scaleAt(STREET_Z);
+  for (const { x, w, top, h } of houses()) [0.28, 0.72].forEach((f, n) => {
+    for (let s = 0; s < 2; s++) if (lit(h, n, s)) {
+      const cx = x + w * f, y0 = top - 128 - s * 176, name = `lit${h}${n}${s}`, blind = 34 * ((h + n + s) % 3) / 2;
+      const box = (a, b, c, d, key, id) => mass(ctx, [S(cx + a, y0 + b), S(cx + c, y0 + b), S(cx + c, y0 + d), S(cx + a, y0 + d)], PALETTE[key], name + id, 0.8);
+      box(-23, 0, 23, 90, 'lampWarm', '');
+      if (blind) box(-23, 90 - blind, 23, 90, 'shadeSide', 'blind');
+      for (const q of [[[0, 0], [0, 90]], [[-23, 45], [23, 45]]]) stroke(ctx, q.map(([a, b]) => S(cx + a, y0 + b)), 3.4 * k, PALETTE.brickShade, name + q[0][0], { vary: 0.1 });
+    }
+  });
+  // the maple stands in front of them
+  ctx.globalCompositeOperation = 'destination-out';
+  drawTree(ctx, view);
+  ctx.globalCompositeOperation = 'source-over';
+}
+export function lightStreet(ctx, view, paint, light, panes) {
   ctx.globalCompositeOperation = 'copy';
   ctx.drawImage(paint, 0, 0, view.w, view.h);
   if (light.mix.day < 1) {
@@ -89,16 +106,7 @@ export function lightStreet(ctx, view, paint, light) {
     ctx.globalCompositeOperation = 'lighter';
     ctx.fillStyle = css(light.streetLift); ctx.fillRect(0, 0, view.w, view.h);
     ctx.globalCompositeOperation = 'source-over';
-    const S = (x, y) => view.p(x, y, STREET_Z);
-    ctx.fillStyle = PALETTE.lampWarm;
-    for (const { x, w, top, h } of houses()) [0.28, 0.72].forEach((f, k) => {
-      for (let s = 0; s < 2; s++) if (lit(h, k, s)) {
-        const cx = x + w * f, y0 = top - 128 - s * 176, a = S(cx - 23, y0 + 90), b = S(cx + 23, y0);
-        ctx.globalAlpha = light.panes * (0.5 + 0.12 * ((h + k + s) % 3));
-        ctx.fillRect(a.x, a.y, b.x - a.x, b.y - a.y);
-      }
-    });
-    ctx.globalAlpha = 1;
+    if (panes) { ctx.globalAlpha = light.panes * 0.64; ctx.drawImage(panes, 0, 0, view.w, view.h); ctx.globalAlpha = 1; }
     for (const L of POSTS) halo(ctx, view.p(L.x, L.y, L.z), 250 * view.scaleAt(1180) * L.size, light.post, [[0, 1], [0.045, 1], [0.09, 0.42], [0.3, 0.16], [1, 0]]);
   }
   ctx.globalCompositeOperation = 'source-over';

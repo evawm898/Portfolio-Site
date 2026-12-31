@@ -6,15 +6,18 @@
 // skeleton in studio-rig.js; the cats together and their rules in studio-cats.js; every
 // mark in studio-paint.js's terms — the street and the room in
 // studio-backdrop.js, the rain in studio-rain.js, the furniture and cats in
-// studio-draw.js. All of those are DOM-free and the gate runs them in
+// studio-draw.js, in the light of the hour, which is studio-light.js. All of
+// those are DOM-free and the gate runs them in
 // Node. The `?dev=1` harness is studio-dev.js and is the only DOM code here.
 //
-// THE ONE INPUT is a click (or tap) ON A CAT. It triggers an action — never a
-// teleport, never a costume change. A click on the room does nothing.
+// TWO INPUTS. A click (or tap) ON A CAT triggers an action — never a teleport,
+// never a costume change; a click on the room does nothing. Scrolling moves the
+// hour, and letting go brings back now.
 //
-// FOUR PLANES, back to front: the street, once per resize; the rain and the
-// water on the glass, every frame; the room, once per resize and OPEN where the
-// glass is; the furniture and the cats, in one painter's order every frame.
+// FOUR PLANES, back to front: the street, when the light has moved; the rain and
+// the water on the glass, every frame; the room, when the light has moved, and
+// OPEN where the glass is; the furniture and the cats, in one painter's order
+// every frame.
 //
 // THE SIMULATION IS STEPPED IN SLICES OF AT MOST 1/120 s, whatever the frame
 // rate, so a slow frame cannot make a spring overshoot or a jump skip its
@@ -24,7 +27,7 @@ import { createView, EDGES, NODES, LAMPS } from './studio-room.js';
 import { createDirector, stepDirector, click, forceEdge, scrubLeg, legLength, traceLeg, moving } from './studio-cats.js';
 import { createCat, stepCat, startAction, TIMING, CHANCE, APEX_FRAC, H_STAND } from './studio-cat.js';
 import { solveRig } from './studio-rig.js';
-import { drawStreet, drawRoom, lightStreet, lightRoom } from './studio-backdrop.js';
+import { drawStreet, drawPanes, drawRoom, lightStreet, lightRoom } from './studio-backdrop.js';
 import { createClock, stepClock, scrub, clockTime, lightAt, isDay, createLightMap, mixLight } from './studio-light.js';
 import { drawRain, intensity, REDUCED_RATE } from './studio-rain.js';
 import { drawActors } from './studio-draw.js';
@@ -44,7 +47,7 @@ export default function createStudioScene(host) {
   // THE PAINT IS KEPT, AND LIT AS THE HOUR ASKS. The street and the room are
   // painted once per resize, by day; what the page shows is that paint in the
   // light of the hour, laid again only when the light has moved
-  const paint = { street: host.scratch(), room: host.scratch(), map: host.scratch(), px: null };
+  const paint = { street: host.scratch(), panes: host.scratch(), room: host.scratch(), map: host.scratch(), px: null };
   const clock = createClock(host.now());
   let roomDirty = true, map = null, light = null, laid = '';
   let rigs = D.cats.map(solveRig);
@@ -71,8 +74,8 @@ export default function createStudioScene(host) {
   }
 
   function repaint() {
-    for (const k of ['street', 'room']) paint[k].size(view.w, view.h);
-    drawStreet(paint.street.ctx, view); drawRoom(paint.room.ctx, view);
+    for (const k of ['street', 'panes', 'room']) paint[k].size(view.w, view.h);
+    drawStreet(paint.street.ctx, view); drawPanes(paint.panes.ctx, view); drawRoom(paint.room.ctx, view);
     map = createLightMap(view);
     paint.map.size(map.w, map.h, 1);
     paint.px = paint.map.ctx.createImageData(map.w, map.h);
@@ -86,7 +89,7 @@ export default function createStudioScene(host) {
     if (key === laid) return;
     laid = key; light = now;
     if (!isDay(light)) { mixLight(map, light, paint.px.data); paint.map.ctx.putImageData(paint.px, 0, 0); }
-    lightStreet(street.ctx, view, paint.street.canvas, light);
+    lightStreet(street.ctx, view, paint.street.canvas, light, paint.panes.canvas);
     lightRoom(room.ctx, view, paint.room.canvas, isDay(light) ? null : { ...map, canvas: paint.map.canvas }, light, LAMPS);
   }
 

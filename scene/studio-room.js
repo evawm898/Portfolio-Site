@@ -174,8 +174,8 @@ export const FURNITURE = [
 // the shade lets out), how much comes through its sides, how far it carries, and
 // how strong it is. The tall one's shade is thin, and washes the wall of pictures.
 export const LAMPS = [
-  { id: 'table', x: SIDE.x, y: SIDE.y + 38, z: SIDE.z, up: 0.92, down: 1.35, side: 0.30, reach: 84, power: 1.2 },
-  { id: 'floor', x: 174, y: 151, z: 356, up: 1.05, down: 1.5, side: 0.52, reach: 112, power: 1.35 },
+  { id: 'table', x: SIDE.x, y: SIDE.y + 38, z: SIDE.z, up: 0.92, down: 1.35, side: 0.28, reach: 70, power: 1.42 },
+  { id: 'floor', x: 174, y: 151, z: 356, up: 1.05, down: 1.5, side: 0.50, reach: 90, power: 1.62 },
 ];
 
 // THE ART, AS DATA. Each piece is a rectangle on a side wall: which wall, where

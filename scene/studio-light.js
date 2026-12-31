@@ -48,7 +48,7 @@ const ramp = (x, a, b) => smooth((x - a) / (b - a));
 export const STATES = {
   day: { amb: [1, 1, 1], win: [0, 0, 0], lift: [0, 0, 0], street: [1, 1, 1], streetLift: [0, 0, 0], panes: 0, post: 0 },
   dusk: { amb: [0.35, 0.36, 0.47], win: [0.24, 0.36, 0.62], lift: [10, 9, 15], street: [0.36, 0.48, 0.72], streetLift: [10, 14, 26], panes: 0.75, post: 0.8 },
-  night: { amb: [0.03, 0.026, 0.034], win: [0.13, 0.095, 0.06], lift: [31, 25, 27], street: [0.09, 0.10, 0.16], streetLift: [12, 13, 22], panes: 1, post: 1 },
+  night: { amb: [0.03, 0.026, 0.034], win: [0.12, 0.10, 0.10], lift: [32, 26, 28], street: [0.10, 0.12, 0.17], streetLift: [27, 32, 52], panes: 1, post: 1 },
 };
 const LAMP = [1.16, 0.80, 0.47];      // a lamp's light on paint, full on
 
@@ -178,9 +178,9 @@ export function mixLight(map, light, data) {
 // ------------------------------------------------------------------ the scrub --
 // SCROLL IS THE DAY, HELD BY THE WHEEL. It moves the hour away from now; let go
 // and it comes back. The day is not evenly wound: through sundown and sunup a
-// turn of the wheel moves the clock a fifth as far, because that is where the
-// light is moving, so most of the places it can be left are dusk.
-export const HOURS_PER_PX = 1 / 95, TWILIGHT_PACE = 0.2, LET_GO = 0.9;
+// turn of the wheel moves the clock an eighth as far, because that is where the
+// light is moving, so more of the wheel's travel is dusk than anything else.
+export const HOURS_PER_PX = 1 / 95, TWILIGHT_PACE = 0.12, LET_GO = 0.9;
 export function createClock(now) {
   return { now, off: 0, want: 0, v: 0, idle: Infinity };
 }
@@ -190,7 +190,7 @@ export function scrub(C, px) {
   let left = Math.max(-600, Math.min(600, px));
   while (Math.abs(left) > 1e-6) {
     const bite = Math.sign(left) * Math.min(8, Math.abs(left)), e = sunHeight(C.now + C.want * 3600000);
-    const twilight = ramp(e, -15, -11) * (1 - ramp(e, 7, 11));
+    const twilight = ramp(e, -12, -8) * (1 - ramp(e, 5, 8));
     C.want += bite * HOURS_PER_PX * (1 - (1 - TWILIGHT_PACE) * twilight);
     left -= bite;
   }
