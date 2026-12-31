@@ -268,6 +268,66 @@ body {
 .bl-readout .bl-err { color: var(--bl-ink); }
 .bl-readout .bl-err::before { content: '\2715\00a0'; }
 
+/* THE DESIGN LIBRARY (bloom-library.js). The bar is the panel's first block; the dialog holds the sign-in, the names and
+   the grid. On a phone the dialog is the whole screen, its buttons are finger-sized and its fields are 16 px (a smaller
+   field makes iOS zoom in). */
+.bl-lib { margin: 0 0 12px; padding: 0 0 12px; border-bottom: 1px solid var(--bl-line); }
+.bl-lib-now { margin: 0; font-size: 12px; line-height: 1.45; overflow-wrap: anywhere; }
+.bl-lib-mark { color: var(--bl-dim); font-size: 11px; margin-left: 8px; white-space: nowrap; }
+.bl-lib-mark::before { content: ''; display: inline-block; width: 6px; height: 6px; margin-right: 5px; border-radius: 50%; background: var(--bl-accent); vertical-align: 1px; }
+.bl-lib-mark[hidden], .bl-lib-note[hidden] { display: none; }
+.bl-actions--lib { margin: 8px 0 0; }
+.bl-lib .bl-btn { white-space: nowrap; }
+.bl-lib-note { margin: 9px 0 0; font-size: 11px; line-height: 1.5; color: var(--bl-ink); }
+.bl-btn:disabled { opacity: .5; cursor: default; }
+.bl-btn--small { flex: none; padding: 4px 9px; margin: 4px 0 0 8px; min-height: 26px; }
+.bl-lib-dialog {
+  width: min(760px, calc(100vw - 48px)); max-height: min(720px, calc(100dvh - 48px)); overflow-y: auto; padding: 0 20px 20px;
+  color: var(--bl-ink); background: var(--bl-raised); border: 1px solid var(--bl-line); border-radius: 12px;
+}
+.bl-lib-dialog::backdrop { background: color-mix(in srgb, var(--bl-bg) 72%, transparent); }
+.bl-lib-head { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 16px 0 12px; background: var(--bl-raised); }
+.bl-lib-head h2 { margin: 0; font-family: var(--bl-serif); font-weight: 500; font-size: 22px; }
+.bl-lib-head .bl-btn { flex: none; min-height: 32px; padding: 6px 14px; }
+.bl-lib-dialog p { line-height: 1.55; }
+.bl-lib-small { font-size: 11px; color: var(--bl-dim); }
+.bl-lib-grid { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 18px 14px; }
+.bl-lib-open { display: block; width: 100%; padding: 0; text-align: left; font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+.bl-lib-pic { display: block; aspect-ratio: 1; background: var(--bl-bg); border: 1px solid var(--bl-line); border-radius: 8px; overflow: hidden; }
+.bl-lib-pic img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.bl-lib-open:hover .bl-lib-pic, .bl-lib-open:focus-visible .bl-lib-pic { border-color: var(--bl-accent); }
+.bl-lib-title { display: block; margin-top: 8px; font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
+.bl-lib-when { display: block; margin-top: 2px; font-size: 11px; color: var(--bl-dim); }
+.bl-lib-acts { display: flex; gap: 2px; margin: 4px 0 0 -6px; }
+.bl-lib-acts .bl-btn { flex: none; padding: 6px; min-height: 28px; border-color: transparent; color: var(--bl-dim); letter-spacing: 0; }
+.bl-lib-acts .bl-btn:hover { color: var(--bl-accent); }
+.bl-lib-more { margin-top: 26px; border-top: 1px solid var(--bl-line); padding-top: 14px; }
+.bl-lib-more h3 { margin: 0 0 6px; font: inherit; font-size: 13px; }
+.bl-lib-more ul { list-style: none; margin: 0; padding: 0; }
+.bl-lib-row { display: flex; align-items: center; gap: 8px; padding: 8px 0; }
+.bl-lib-row > span { flex: 1; min-width: 0; }
+.bl-lib-row .bl-lib-title { margin-top: 0; }
+.bl-lib-row .bl-btn { flex: none; min-height: 28px; }
+.bl-lib-foot { margin-top: 26px; border-top: 1px solid var(--bl-line); padding-top: 6px; }
+.bl-lib-foot .bl-btn--small { margin-left: 0; }
+.bl-lib-form label { display: block; margin: 4px 0 6px; font-size: 12px; color: var(--bl-dim); }
+.bl-lib-form input { width: 100%; font: inherit; font-size: 16px; padding: 9px 11px; color: var(--bl-ink); background: var(--bl-bg); border: 1px solid var(--color-line-strong); border-radius: 7px; }
+.bl-lib-form input:focus { outline: 1px solid var(--bl-accent); }
+.bl-lib-form .bl-btn { min-height: 36px; }
+.bl-actions--stack { flex-direction: column; }
+@media (max-width: 700px) {
+  .bl-lib .bl-btn { min-height: 38px; }
+  .bl-lib-dialog {
+    width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border: 0; border-radius: 0;
+    padding: 0 calc(16px + env(safe-area-inset-right)) calc(20px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left));
+  }
+  .bl-lib-head { padding-top: calc(14px + env(safe-area-inset-top)); }
+  .bl-lib-dialog .bl-btn { min-height: 44px; font-size: 12px; }
+  .bl-lib-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .bl-lib-acts { justify-content: space-between; margin: 0 -4px; }
+  .bl-lib-acts .bl-btn { padding: 6px 4px; font-size: 11px; }
+}
+
 /* body.bl-preview — THE ONE OWNER of chrome-hiding for headless capture.
    tools/shot-bloom.mjs adds this class (and asserts the result) instead of
    keeping its own selector list; the flower's screenshot tool composited the
