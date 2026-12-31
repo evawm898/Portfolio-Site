@@ -13417,6 +13417,11 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
 - **x AND X ARE FOUND BY THEIR CROSSING (Eva, Dec 31; read `docs/hand-crossing-letters-plan.md` before touching `hand-cross.js`, `readCrossed` or `crossKey`).**
   Both strokes are the x whatever their order, a second one put in after the word too; it has no learned shape. Only words with an x carry `CROSS_VERSION`,
   so bump that and nothing else is cut again. Learning must go on reading an x the old way. Her letter size moves a few per cent between sittings. Gate S47.
+- **ONE LETTER AS THE IDEAL (Eva, Dec 31; read `docs/hand-ideal-letters-plan.md` before touching `hand-ideal.js` or `showIdeal` in hand.js).** `#/choose` leads with
+  twelve of her own letters, the ones that differ most, each saying what it could be read as; she takes one (`source: 'one'`, `glyph`, `ink`). A group's average is still a
+  pick, listed as "not yet one letter".
+  - "Could be read as" is judged by what a reader sees: the rings a letter closes and the gap open at its top. Never by how usual it is: her usual a can be a doubtful one.
+  - Nearness is said only for letters people mistake for each other (`MISREAD`), against words from other sheets. The bars were set by eye on her sheets. Gate S48 / P42.
 - **CAPITALS, ONE SCALE, EVERY LETTER OPEN (Eva, Dec 30; read `docs/hand-capitals-and-scale-plan.md` before touching `hand-skeleton.js`, `stillGood`,
   `beingWritten`, `toTrueScale`, `onScale` or `chooserProgress`).**
   - Every letter needs a starting shape in `hand-skeleton.js`; one without fails nearly every word it is in, and flags the letters after it.
