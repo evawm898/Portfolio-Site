@@ -42,7 +42,6 @@ const opt = (k, d) => { const i = argv.indexOf('--' + k); return i >= 0 ? argv[i
 if (!['ambient', 'walk', 'jump'].includes(mode)) { console.error('usage: record-scene-studio.mjs ambient|walk|jump <dir> [...]'); process.exit(2); }
 const PART = opt('part', '0/1').split('/').map(Number);
 const SCALE = +opt('scale', 1);
-const JPG = { type: 'jpeg', quality: 95 };   // a PNG a frame takes several times as long
 if (!argv.includes('--part') && !argv.includes('--encode')) fs.rmSync(path.join(OUT, 'frames'), { recursive: true, force: true });   // this tool's own frames from an earlier run
 fs.mkdirSync(path.join(OUT, 'frames'), { recursive: true });
 
@@ -79,6 +78,18 @@ const dev = '';   // the dev harness's commands work without its panel or overla
 await page.goto(`http://127.0.0.1:${server.address().port}/scene.html?scene=4&seed=${opt('seed', 21)}${dev}`);
 await page.waitForFunction(() => window.__scene && window.__scene.activeId === 4 && window.__scene.frames > 5);
 await page.evaluate(() => { window.__scene.pause(true); const p = document.querySelector('.scene-dev'); if (p) p.style.display = 'none'; });
+// A frame is the scene's own canvases laid over one another, as the page lays
+// them, read back directly: a screenshot of the page takes ten times as long.
+const shoot = async (n, clip = { x: 0, y: 0, width: W, height: H }) => {
+  const url = await page.evaluate(([c, k]) => {
+    const o = window.__shot || (window.__shot = document.createElement('canvas')), w = Math.round(c.width * k), h = Math.round(c.height * k);
+    if (o.width !== w || o.height !== h) { o.width = w; o.height = h; }
+    const x = o.getContext('2d');
+    for (const s of document.querySelectorAll('#scene-stage canvas')) x.drawImage(s, c.x * k, c.y * k, w, h, 0, 0, w, h);
+    return o.toDataURL('image/jpeg', 0.95);
+  }, [clip, SCALE]);
+  fs.writeFileSync(frame(n), Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'));
+};
 const frame = (n) => path.join(OUT, 'frames', `f${String(n).padStart(5, '0')}.jpg`);
 
 if (mode === 'ambient') {
@@ -86,7 +97,7 @@ if (mode === 'ambient') {
   const log = [];
   for (let n = 0; n < secs * fps; n++) {
     await page.evaluate((dt) => { window.__scene.scenePump(dt); window.__scene.step(); }, 1 / fps);
-    if (Math.floor(n * PART[1] / (secs * fps)) === PART[0]) await page.screenshot({ ...JPG, path: frame(n) });
+    if (Math.floor(n * PART[1] / (secs * fps)) === PART[0]) await shoot(n);
     else if (n * PART[1] / (secs * fps) > PART[0] + 1) break;
     if (n % fps === 0) {
       const st = await page.evaluate(() => window.__scene.sceneState());
@@ -104,7 +115,7 @@ if (PART[1] === 1) encode(fps, 'ambient.mp4', +opt('crf', 21));
   let n = 0;
   for (; n < hz * 12; n++) {
     await page.evaluate((dt) => { window.__scene.scenePump(dt, dt); window.__scene.step(); }, 1 / hz);
-    await page.screenshot({ ...JPG, path: frame(n), clip: { x: clip[0], y: clip[1], width: clip[2], height: clip[3] } });
+    await shoot(n, { x: clip[0], y: clip[1], width: clip[2], height: clip[3] });
     if (!(await page.evaluate((c) => window.__scene.sceneState().cats[c].action, cat))) break;
   }
   encode(60, `walk-${hz}hz-slow.mp4`);
@@ -148,7 +159,7 @@ if (PART[1] === 1) encode(fps, 'ambient.mp4', +opt('crf', 21));
   for (let k = -from; k < n - from; k++) {
     await page.evaluate((dt) => { window.__scene.scenePump(dt, dt); window.__scene.step(); }, 1 / hz);
     if (k < 0) continue;
-    await page.screenshot({ ...JPG, path: frame(k), clip });
+    await shoot(k, clip);
     const st = await page.evaluate((c) => window.__scene.sceneState().cats[c], cat);
     phases.push(`${(k / hz).toFixed(4)} s  ${st.phase || '-'}`);
   }
