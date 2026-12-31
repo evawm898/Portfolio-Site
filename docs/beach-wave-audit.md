@@ -133,6 +133,10 @@ real-hardware figures have not been re-taken; there is no display here.
 - **On a phone the foam edge is nearly straight in about one state in eight.** The
   scallops' depth follows the frame's shape by an earlier ruling, so on a tall frame they are
   shallow, and that curve is the published edge. It cannot be changed from the drawing.
+- **At full energy, where waves crowd, the dark water of one wave can show as a few lumps
+  above the crest of the next.** It is true overlap (the near wave is in front) and the line
+  under them is that wave's crest, but it is the closest thing left to the old ink islands.
+  See the 16:9 sheet, live at max, seed 1, t 103.6. It has no counter in the table.
 - **At the hand-over the foam still jumps.** A spent wave's foam reaches about 55% of the way
   down the frame and disappears when the new swash starts at 40%. That is the settled
   hand-over model, so it is reported and not touched.
