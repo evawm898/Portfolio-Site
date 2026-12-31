@@ -11350,6 +11350,16 @@ lift`; the PALETTE is the room by day, and the cats are never multiplied by anyt
 Lamps and the art are data (`LAMPS`, `ART`). A knee is a drawn point now, so anything feeding a leg must be C2: no clamps, and nothing
 that switches on `cat.free`. Sheets: `shot-scene-studio-poses.mjs`, `shot-scene-studio-style.mjs`.
 
+## `/scene` scene 5 — the street lamp (triple click rerolls the world)
+
+Read `docs/street-lamp-scene.md` (Eva's rulings, and which choices are still hers) before touching a `scene/lamp-*.js` file.
+**Flat elevation: no perspective on any object; depth comes only from light, and from silhouettes paling with distance.** `airLight` / `groundLight` in `lamp-light.js` are the
+only places that know where the lamp reaches; a mark past it is unseen because it receives none. No storm, no lightning, no wheel, no
+page controls. `LAMPLIGHT` is the one accent (set to `INK` = monochrome). **The lamps in `lamp-lamps.js` are STAND-INS: Eva draws the
+real ones; never design one.** Skies (`lamp-sky.js`), places (`lamp-places.js`) and kinds of rain (`lamp-fall.js`) are records: a new one is a record
+plus what it goes with. Eva keeps every world; the woodblock family (`lamp-prints.js`, `block` skies) is her favourite. **No moths in rain, ever (Eva).** Look at `--dealt=<seed>`, not only at chosen worlds. Gate: `node tools/verify-scene-lamp.mjs` (`--negative-control`); sheet:
+`node tools/scene-lamp/shot-light.mjs <png> [--phone] [--dealt=<seed>]`. Not in CI.
+
 ## Artist Tracker (`artist-tracker.html`)
 
 Private, single-file, client-side artist/tattoo-artist tracker for

@@ -5,7 +5,7 @@
 // from this, and the gate counts against this. A second list of "which scenes
 // are built" is the thing that goes stale the day a ninth is added.
 //
-// A SLOT IS NOT A SCENE. Slots 2-8 are declared with no loader and render as
+// A SLOT IS NOT A SCENE. Unbuilt slots are declared with no loader and render as
 // disabled nav numbers — the shell is built to host eight, and saying so in the
 // nav is more honest than a row that grows a button at a time and leaves nobody
 // able to tell how far along the section is.
@@ -33,7 +33,11 @@ export const SCENES = [
     title: 'Studio bay window',
     load: () => import('./scene-studio.js'),
   },
-  { id: 5, title: null, load: null },
+  {
+    id: 5,
+    title: 'Street lamp',
+    load: () => import('./scene-lamp.js'),
+  },
   { id: 6, title: null, load: null },
   { id: 7, title: null, load: null },
   { id: 8, title: null, load: null },

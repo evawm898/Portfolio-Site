@@ -46,6 +46,10 @@ html, body {
      conflict with, and a browser-supplied pan on a full-viewport simulation
      reads as the simulation stuttering. */
   touch-action: none;
+  /* three quick clicks are scene 5's gesture; the browser's own meaning for them
+     is to select the page's text */
+  -webkit-user-select: none;
+  user-select: none;
   cursor: crosshair;
 }
 
