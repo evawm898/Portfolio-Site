@@ -54,7 +54,7 @@ A dot and "unsaved changes" stand beside the name when the page differs from the
 | `netlify/functions/bloom-library/index.mjs` | fits it to Netlify: the store, the variable, the caller's address |
 | `bloom-library.js` | the page's half: saving, the panel, drafts |
 | `bloom.js` | `openDesign` (defaults, then the existing load) and `viewThumb` |
-| `tools/verify-bloom-library.mjs` | the gate, with 19 planted faults |
+| `tools/verify-bloom-library.mjs` | the gate, with 20 planted faults |
 | `tools/bloom-library-dev.mjs` | the site with its library on one machine |
 
 - **One blob per design**, `design/<id>`: name, times, revision, schema version, thumbnail, and the design file as text. The text is never
