@@ -87,7 +87,7 @@ D1, each of Demo B's five errors, and which side was wrong:
 
 What followed from the new sleeve: its rows are arcs, so the drape reads a sleeve whose underarm edges open more than 20° as a fan (`FAN` in `drape.js`; angle about the point where the edges would meet, distance from it). Read by level rows it started with 30 crossings; as a fan Demo B starts and rests with 0 (P16–P19, mutant `drape-fan-read-by-level-rows`). The slashes also pushed the sleeve onto the back piece on the table, which D4 now prevents.
 
-Gates on the final state of Dec 31: listed in the log.
+Gates on the final state of Dec 31 (run here, in Node and Chromium): `verify-draper` 291 passed, its mutants 42 of 42 and page mutants 16 of 16; `verify-mega` 660 passed, its mutants 574 of 574 (the rules file rerun after seven lists were widened for the new demo checks); `e2e-mega` 523 passed; `verify-sim` 281 checks pass. Three checks had leaned on Demo B's old errors or counts and were corrected, none loosened: N5 (four match points on the example's side seam), the toile run (opens its own unmatched Demo B to hold the PDF), and seven mutants' allowed lists.
 
 ### Known gaps (found, not fixed)
 
@@ -142,3 +142,4 @@ Each was needed to go on; each can be overturned.
 - **Dec 25** M4, M8, M10 integrated. Left for a later session: M12 polish (label overlap, laying split pieces apart), a `note` step, the drape at finer meshes, wiring `body.js` into the drape, Safari and Pencil on the phone.
 
 - Dec 26: Eva's ruling on errors (R1) and items N1 to N4 done, in two PRs. Left for a later session: the drape at meshes finer than 20 mm (waits on the phone's frame times: set the mesh from the measurement), Safari and a real Pencil on the phone, mutants for the page runs, and the label and layout gaps listed above.
+- Dec 31: D1 to D5 (above): both demos open and draft with 0 blocking errors; names keep off their own lines; lines are cut at a split; a grown piece is moved clear; traced pieces are laid clear. Still waiting on the phone: Safari, a real Pencil, and drape frame times (the mesh stays at 20 mm until then).
