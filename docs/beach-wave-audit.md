@@ -44,27 +44,28 @@ mid, max; six seeds). A sheet of 105 or more cells per aspect was looked at cell
 
 Share of swept states showing each defect, **before → after**. "Ruled" means within 3 px
 of a straight line over 40% of the width, on a frame 1080 px tall. Both columns are the
-same detectors over the same 6,660 states, run on `main` and on this branch.
+same detectors over the same 6,660 states, run on `main` as the audit found it and on the
+finished branch, wide-screen rule included.
 
 | defect | 21:9 | 16:9 | 16:10 | 4:3 | phone | worst instance, before |
 |---|---|---|---|---|---|---|
-| **Ink islands**: lumps of dark water cut off by the foam, or standing on the paper with a flat bottom | 59% → **1%** | 55% → **<1%** | 53% → **<1%** | 49% → **<1%** | 12% → **0** | 11 in one frame; 16:9, energy 1, seed 22, breaking right to left, phase 0.66-0.85 |
+| **Ink islands**: lumps of dark water cut off by the foam, or standing on the paper with a flat bottom | 59% → **<1%** | 55% → **0** | 53% → **0** | 49% → **<1%** | 12% → **0** | 11 in one frame; 16:9, energy 1, seed 22, breaking right to left, phase 0.66-0.85 |
 | **Ruled face** (your item 1): the bottom of the dark face is a straight line | 46% → **0** | 47% → **0** | 48% → **0** | 50% → **<1%** | 64% → **<1%** | 89% of the width; phone, live at max, seed 2, t 106.8 |
 | **Ruled sea bands** (item 3) | 100% → **0** | 100% → **0** | 100% → **0** | 100% → **0** | 100% → **0** | 68% of the width; every state |
 | **Ruled wet sheet** (item 3) | 19% → **0** | 21% → **0** | 21% → **0** | 21% → **0** | 29% → **0** | the full width; energy 0, seed 21, phase 0.27-0.37 |
 | **Ruled foam edge**: with the beach drained, a heavy straight line and its bubbles are still drawn at the waterline | 33% → **0** | 33% → **<1%** | 35% → **<1%** | 36% → **1%** | 53% → **13%** | the full width; energy 0, seed 21, phase 0.31-0.49 |
 | **That line ruled across an arriving wave** | 18% → **0** | 18% → **0** | 18% → **0** | 18% → **0** | 19% → **0** | the full width; energy 0, seed 21, phase 0.82-1.00 |
-| **Ruled crest**: a spent wave's crest settles into a straight line | 10% → **2%** | 10% → **2%** | 10% → **2%** | 10% → **2%** | 10% → **2%** | 66% of the width; energy 0.5, seed 21, breaking right to left, phase 0.83-1.00 |
+| **Ruled crest**: a spent wave's crest settles into a straight line | 10% → **1%** | 10% → **1%** | 10% → **1%** | 10% → **2%** | 10% → **2%** | 66% of the width; energy 0.5, seed 21, breaking right to left, phase 0.83-1.00 |
 | **Ruled high-water line** | 0 | 0 | 0 | 0 | 54% → **0** | 56% of the width; phone, at rest |
 | **Foam cut off by the wet sheet**, which was painted over a wave still arriving | 22% → **0** | 19% → **0** | 19% → **0** | 17% → **0** | 15% → **0** | the full width; energy 0, seed 21, phase 0.69-0.87 |
-| **Hairlines**: paper slivers under a pixel thick, drawn as dotted lines | 61% → **<1%** | 61% → **<1%** | 65% → **1%** | 66% → **2%** | 65% → **1%** | the full width; live at rest, seed 1, t 102.6 |
+| **Hairlines**: paper slivers under a pixel thick, drawn as dotted lines | 61% → **0** | 61% → **0** | 65% → **<1%** | 66% → **2%** | 65% → **1%** | the full width; live at rest, seed 1, t 102.6 |
 | **Corners** in the crest, which turned the sea between waves into polygons | 33% → **0** | 33% → **0** | 33% → **0** | 33% → **0** | 33% → **5%** | 37.7 degrees; phone, live at max, seed 4, t 104.2 |
 | **Lip still outlined on a spent wave** | 24% → **0** | 24% → **0** | 24% → **0** | 24% → **0** | 24% → **0** | 62% of the width; live at max, seed 5, t 115.2 |
 | **A bar of ink opening along a spent crest** | 22% → **0** | 22% → **0** | 22% → **0** | 22% → **0** | 22% → **0** | 15 px thick over 81% of the width; energy 1, seed 24, phase 0.83-1.00 |
 | **Sand marks drawn on top of the water** in an overrun | 7% → **0** | 7% → **0** | 7% → **0** | 7% → **0** | 7% → **0** | 15 marks; live at max, seed 1, t 125.2 |
 | **Stubs** (item 2): the hook pops in as a short heavy tick at the edge where the peel starts | 1% → **0** | 2% → **0** | 2% → **0** | 3% → **0** | 7% → **<1%** | 34 px long at the left edge; phone, live at max, seed 5, t 112.6 |
-| **Knots**: a stroke folded over itself | 0 → **<1%** | 0 | 1% → **0** | 5% → **0** | 100% → **0** | phone: every sand mark is a smudge, and the foam outline folds |
-| **One weight all along** (item 4): a long stroke whose width varies less than 2.5 times within half a frame height | 100% → **0** | 100% → **<1%** | 100% → **<1%** | 100% → **1%** | 0 | 1.5 times; every state on the four wide frames |
+| **Knots**: a stroke folded over itself | 0 → **<1%** | 0 → **<1%** | 1% → **0** | 5% → **0** | 100% → **0** | phone: every sand mark is a smudge, and the foam outline folds |
+| **One weight all along** (item 4): a long stroke whose width varies less than 2.5 times within half a frame height | 100% → **1%** | 100% → **<1%** | 100% → **<1%** | 100% → **1%** | 0 | 1.5 times; every state on the four wide frames |
 | Band whose top crosses its bottom | 0 | 0 | 0 | 0 | 0 | none |
 | Foam lobe with no edge round it | 0 | 0 | 0 | 0 | 0 | none |
 
@@ -143,7 +144,7 @@ real-hardware figures have not been re-taken; there is no display here.
   down the frame and disappears when the new swash starts at 40%. That is the settled
   hand-over model, so it is reported and not touched.
 - The rest of the "after" column is a handful of states just over the line a detector
-  draws. A spent crest is still the likeliest of them (2%).
+  draws. A spent crest is still the likeliest of them (1 to 2%).
 
 ## 5. Item 5: the composition follows the frame's shape
 
@@ -196,6 +197,8 @@ every shape, and one that `brush()` still draws what scene 4 was built on. The `
 holds the five shapes to the waterline and high-water marks in the table above. Each has at least one mutation that
 must redden it.
 
-162 of 162 on this branch, with no edit to any check that was there before. The one-edit
-mutations are run in two halves, because the browser half takes minutes each: all 90 against
-the Node checks, then the 41 that touch the drawing or claim a browser check on the real page.
+One check that was there before was edited, for the ruling in section 5: the one that holds the
+waterline to 40% of the height now expects the zoom for the frame it uses. The one-edit
+mutations are run in two halves, because the browser half takes minutes each: all 95 against
+the Node checks, where all 95 behave, then the 46 that touch the drawing or claim a browser
+check, on the real page.
