@@ -97,11 +97,11 @@ export const WARP_STEPS = [
 ];
 
 export const STAGES = [
-  { n: 1, name: 'Rest', a: 0.00, b: 0.10 },
-  { n: 2, name: 'Clearing', a: 0.10, b: 0.32 },
-  { n: 3, name: 'Yarn feeding', a: 0.32, b: 0.48 },
-  { n: 4, name: 'Latch closing', a: 0.48, b: 0.62 },
-  { n: 5, name: 'Knock-over', a: 0.62, b: 0.74 },
+  { n: 1, name: 'Rest', a: 0.00, b: 0.08 },
+  { n: 2, name: 'Clearing', a: 0.08, b: 0.28 },
+  { n: 3, name: 'Yarn feeding', a: 0.28, b: 0.50 },
+  { n: 4, name: 'Latch closing', a: 0.50, b: 0.64 },
+  { n: 5, name: 'Knock-over', a: 0.64, b: 0.74 },
   { n: 6, name: 'Stitch formation', a: 0.74, b: 1.00 },
 ];
 export const stageAt = t => STAGES.find(s => t < s.b) || STAGES[5];
@@ -121,12 +121,13 @@ export function cycleState(action, tau, { K, s, stitch = 26, takedown = true, pi
   if (action === 'transfer') {
     tipY = t < 0.10 ? rest : t < 0.35 ? lerp(rest, xfer, ease(seg(t, 0.10, 0.35))) : t < 0.50 ? xfer : t < 0.72 ? lerp(xfer, rest, ease(seg(t, 0.50, 0.72))) : rest;
   } else if (action !== 'miss') {
-    if (t < 0.10) tipY = rest;
-    else if (t < 0.32) tipY = lerp(rest, T, ease(seg(t, 0.10, 0.32)));
-    else if (t < 0.48) tipY = T;
-    else if (action === 'tuck') tipY = t < 0.70 ? lerp(T, rest, ease(seg(t, 0.48, 0.70))) : rest;
-    else if (t < 0.62) tipY = lerp(T, held - 30 * s, seg(t, 0.48, 0.62));
-    else if (t < 0.74) tipY = lerp(held - 30 * s, K + 8, seg(t, 0.62, 0.74));
+    // (as needleE in knitting-machines-3d.js: a knitting needle takes its yarn on the way down)
+    if (t < 0.08) tipY = rest;
+    else if (action === 'tuck') tipY = t < 0.10 ? rest : t < 0.32 ? lerp(rest, T, ease(seg(t, 0.10, 0.32))) : t < 0.48 ? T : t < 0.70 ? lerp(T, rest, ease(seg(t, 0.48, 0.70))) : rest;
+    else if (t < 0.26) tipY = lerp(rest, T, ease(seg(t, 0.08, 0.26)));
+    else if (t < 0.28) tipY = T;
+    else if (t < 0.52) tipY = lerp(T, held - 30 * s, seg(t, 0.28, 0.52));
+    else if (t < 0.74) tipY = lerp(held - 30 * s, K + 8, ease(seg(t, 0.52, 0.74)));
     else if (t < 0.86) tipY = lerp(K + 8, low, ease(seg(t, 0.74, 0.86)));
     else tipY = lerp(low, rest, ease(seg(t, 0.86, 1)));
   }
@@ -137,7 +138,7 @@ export function cycleState(action, tau, { K, s, stitch = 26, takedown = true, pi
     oldY = tipY + H; latch = 0; failed = t > 0.30; missedYarn = t > 0.36;
   } else if (action === 'knit') {
     const u = (held - tipY) / s;                 // how far down the stem the loop sits
-    if (t < 0.48) latch = clamp((u - 10) / 20);
+    if (t < 0.28) latch = clamp((u - 10) / 20);
     else if (t < 0.74) latch = clamp((u - 30) / 22);
     else latch = 0;
     fed = t >= 0.40;
@@ -166,8 +167,8 @@ export function cycleState(action, tau, { K, s, stitch = 26, takedown = true, pi
 const SAY1 = [
   '<b>Rest.</b> Every needle holds one loop, in its hook.',
   '<b>Clearing.</b> The needle rises. Its old loop stays where the fabric holds it, so it slides down the stem, past the open latch.',
-  '<b>Feeding.</b> The old loop is on the stem. The carrier lays the new yarn into the open hook.',
-  '<b>Latch closing.</b> The needle comes down. The old loop pushes the latch shut over the new yarn.',
+  '<b>Feeding.</b> The needle starts down. The carrier passes, and the open hook takes the new yarn from it. The old loop is still on the stem.',
+  '<b>Latch closing.</b> The needle goes on down. The old loop pushes the latch shut over the new yarn.',
   '<b>Knock-over.</b> The old loop rides over the shut hook and drops off. The needle now holds only the new yarn.',
   '<b>Stitch formation.</b> The needle draws the new yarn down through the old loop. That is the new loop, and the old one has joined the fabric.',
 ];
@@ -462,7 +463,7 @@ function mountTwoBed(root) {
     if (out) out.innerHTML = `<b>${TWOBED_STEPS[si].label.replace(/^\d /, '')}.</b> ${TWOBED_STEPS[si].say}`;
     if (scrub && document.activeElement !== scrub) scrub.value = String(Math.round(t * 1000));
   };
-  p = makePlayer('twobed', el, { duration: 22, render, still: 0.3 });
+  p = makePlayer('twobed', el, { duration: 28, render, still: 0.3 });
   scrub && scrub.addEventListener('input', () => { p.pause(); p.userPaused = true; p.seek(+scrub.value / 1000); });
   bindPlay(el.querySelector('[data-km-play]'), p);
   load3D().then(m => {

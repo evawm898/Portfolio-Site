@@ -50,7 +50,7 @@ export async function setVariant(page, player, v = {}) {
   await page.evaluate(async ({ player, v }) => {
     const press = (sel, on) => { const b = document.querySelector(sel); if (!b) throw new Error('no ' + sel); if ((b.getAttribute('aria-pressed') === 'true') !== on) b.click(); };
     const pick = (sel, val) => { const s = document.querySelector(sel); s.value = String(val); s.dispatchEvent(new Event('change', { bubbles: true })); s.dispatchEvent(new Event('input', { bubbles: true })); };
-    if (player === 'cycle') { press('[data-km="cycle"] [data-km-takedown]', !!v.off); if ('wave' in v) press('[data-km3d-wave]', !!v.wave); }
+    if (player === 'cycle') { press('[data-km="cycle"] [data-km-takedown]', !!v.off); if ('wave' in v) press('[data-km3d-wave]', !!v.wave); if (v.stitch) pick('[data-km-stitch]', v.stitch); }
     if (player === 'actions' && v.acts) document.querySelectorAll('select[data-km-action]').forEach((s, i) => { s.value = v.acts[i]; s.dispatchEvent(new Event('change', { bubbles: true })); });
     if (player === 'carrier') { document.querySelector(`[data-km="carrier"] [data-km-mode="${v.mode}"]`).click(); if (v.n) pick('[data-km="carrier"] [data-km-carriers]', v.n); }
     if (player === 'circ') press('[data-km-zones]', !!v.zones);

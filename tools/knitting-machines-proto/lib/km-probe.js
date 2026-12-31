@@ -409,7 +409,7 @@
     };
     const at = t => { frame = { t, v: {}, scenes: new Set() }; p.seek(t); const f = frame; f.scenes = null; return f; };
     const rec = [];                                 // { t, view: { out, len } }
-    const keep = (f, hops) => { const o = { t: f.t, v: {}, loose }; for (const id in f.v) o.v[id] = { out: f.v[id].out, len: f.v[id].ys.map(y => [y.name, y.line.len]), hop: hops && hops[id] }; rec.push(o); };
+    const keep = (f, hops) => { const o = { t: f.t, v: {}, loose }; for (const id in f.v) o.v[id] = { out: f.v[id].out, len: f.v[id].ys.map(y => [y.name, y.faint ? null : y.line.len]), hop: hops && hops[id] }; rec.push(o); };
     const hops = (a, b) => { const o = {}; for (const id in b.v) if (a.v[id] && a.v[id].ys.length && b.v[id].ys.length) { const m = K.moved(a.v[id].ys, b.v[id].ys); if (m.d > K.hop) o[id] = { d: m.d, at: m.at, who: m.who, dt: b.t - a.t }; } return o; };
     // (a drawing that jumps everywhere could be halved for ever: after K.extra frames a stretch, a move seen
     // between two neighbouring samples is reported as it stands, with the time between them)

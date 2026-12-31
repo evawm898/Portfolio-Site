@@ -22,7 +22,7 @@ import { serve, launch } from './lib/km-harness.mjs';
 const arg = Object.fromEntries(process.argv.slice(2).map(a => { const m = /^--([\w-]+)(?:=(.*))?$/.exec(a); return m ? [m[1], m[2] ?? true] : ['', a]; }));
 // every animation that draws in 3D, and its place on the page
 const SCENES = ['cycle', 'compound', 'actions', 'hold', 'transfer', 'carrier', 'circ', 'twobed', 'garment', 'weftwarp', 'caston', 'bindoff', 'plating', 'intarsia'];
-const FIG = { transfer: '[data-km="hold"] figure:nth-of-type(2)', hold: '[data-km="hold"] figure:nth-of-type(1)', caston: '[data-sf-anim="caston"]', bindoff: '[data-sf-anim="bindoff"]' };
+const FIG = { transfer: '[data-km="hold"] figure:nth-of-type(2)', hold: '[data-km="hold"] figure:nth-of-type(1)' };
 const PLAYERS = { ...Object.fromEntries(SCENES.map(n => [n, FIG[n] || `[data-km="${n}"]`])), pathFlat: '[data-km="path-flat"]', pathCirc: '[data-km="path-circ"]', increase: '[data-inc-fig]' };
 const SECTIONS = ['vocabulary', 'needle', 'actions', 'notation', 'bed-order', 'carrier', 'yarn-path', 'circular', 'two-bed', 'four-bed', 'side-by-side', 'start-finish', 'shaping-floats', 'colour', 'faults', 'warp', 'examples', 'reading-a-spec', 'glossary'];
 
@@ -46,7 +46,7 @@ const JOBS = {
     const text = sel => page.$eval(sel, e => e.textContent.trim().replace(/\s+/g, ' ')), set = (sel, v) => page.$eval(sel, (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, String(v)), seek = (n, t) => page.evaluate(({ n, t }) => { const p = window.__km[n]; p.userPaused = true; p.pause(); p.seek(t); }, { n, t }), on = sel => page.$$eval(sel + '[aria-current="true"]', b => b.map(x => x.textContent.trim()).join());
     // 1: the scrubber and the stages; the take-down switched off
     await show(page, PLAYERS.cycle); await settle(page, 300); await set('[data-km-scrub]', 700); const say = await text('[data-km-cycle-cap]');
-    ok(await page.$$eval('[data-km-stage][aria-current="true"]', b => b.map(x => x.dataset.kmStage).join()) === '5' && !(await st(page, 'cycle')).playing, `Animation 1: the scrubber stops the clock and marks stage 5 (${say.slice(0, 60)})`);
+    const on1 = await page.$$eval('[data-km-stage][aria-current="true"]', b => b.map(x => x.textContent.trim().replace(/^\d\s*/, ''))); ok(on1.length === 1 && say.startsWith(on1[0]) && !(await st(page, 'cycle')).playing, `Animation 1: the scrubber stops the clock and marks the stage the caption is about (${on1}: ${say.slice(0, 60)})`);
     for (const k of [1, 2, 3, 4, 5, 6]) { await page.click(`[data-km-stage="${k}"]`); const c = await text('[data-km-cycle-cap]'); ok(c.length > 40 && !(await st(page, 'cycle')).playing && await page.$eval(`[data-km-stage="${k}"]`, e => e.getAttribute('aria-current')) === 'true', `Animation 1: stage ${k} has its button marked and a caption (${c.slice(0, 50)})`); }
     await page.click('[data-km-takedown]'); await set('[data-km-scrub]', 600); ok(!(await page.$eval('[data-km-cycle-msg]', e => e.hidden)), 'Animation 1: take-down off, no stitch, said in words'); await page.click('[data-km-takedown]'); ok(await page.$eval('[data-km-cycle-msg]', e => e.hidden), 'Animation 1: take-down back on clears it');
     // C

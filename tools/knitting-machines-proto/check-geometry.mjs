@@ -59,6 +59,7 @@ function sweaterParts(beds) {
 export const TASKS = [
   { player: 'cycle', name: 'Animation 1', v: {}, ts: () => [...range(0, 1, per(240)), ...range(0, 1, per(240))] },
   { player: 'cycle', name: 'Animation 1, take-down off', v: { off: true }, ts: () => range(0, 1, per(220)) },
+  ...[[6, 'tightest'], [16, 'loosest']].map(([stitch, how]) => ({ player: 'cycle', name: `Animation 1, ${how} stitch`, v: { stitch }, ts: () => [...range(0, 1, per(240)), ...range(0, 1, per(240))] })),
   { player: 'compound', name: 'Diagram C', v: {}, ts: () => range(0, 1, per(200)) },
   ...(arg['all-actions'] ? ALL : PAIRS).map(acts => ({ player: 'actions', name: 'Animation 2 · ' + acts.join(' '), v: { acts }, ts: () => range(0, 1, per(320)) })),
   { player: 'hold', name: 'Animation 3 · hold', v: {}, ts: () => range(0, 1, per(660)) },
@@ -66,6 +67,8 @@ export const TASKS = [
   // (the needles' wave is the same in every pass but for its direction and colours: the first two passes in full, finely enough to follow
   // each needle; the joins between passes; and the whole film loosely, for what touches what, not for how far things move between samples)
   ...[['stripes', 2], ['stripes', 3], ['intarsia', 2], ['intarsia', 3], ['intarsia', 4], ['plating', 2]].map(([mode, n]) => ({ player: 'carrier', name: `Animation 4 · ${mode} ${mode === 'plating' ? '' : n}`.trim(), v: { mode, n: mode === 'plating' ? 0 : n }, parts: [...[0, 1].flatMap(p => [0, 1, 2, 3].map(q => () => range((p + q / 4) / 12, (p + (q + 1) / 4) / 12, per(240)))), ...[2, 3, 4, 11].map(p => () => range(p / 12 - 0.001, p / 12 + 0.001, per(30))), () => loose(range(2 / 12, 1, per(240)))] })),
+  // (the same machine close up, on fewer needles, in the section on colour)
+  ...['plating', 'intarsia'].map(p => ({ player: p, name: `Colour, ${p} close up`, v: {}, parts: [0, 1].flatMap(k => [0, 1].map(q => () => range((k + q / 2) / 4 - (k && !q ? 0.001 : 0), (k + (q + 1) / 2) / 4, per(300)))).concat([() => range(0.499, 0.501, per(30)), () => range(0.749, 0.751, per(30)), () => loose(range(0.5, 1, per(200)))]) })),
   // (one needle goes past a feeder every 1/480 of the time, and every needle does the same thing: two of those are taken finely, then
   // fourteen, over which the finished tube takes on a new length, then the whole film loosely)
   ...[[false, 0.3], [true, 0.3167], [true, 0.5834]].map(([zones, t0]) => ({ player: 'circ', name: `Animation 5${zones ? ', zones' : ''}`, v: { zones }, parts: [() => range(t0, t0 + 2 / 480, per(240)), () => range(t0, t0 + 14 / 480, per(280)), ...(t0 < 0.5 ? [() => loose(range(0, 1, per(240)))] : [])] })),
@@ -98,8 +101,9 @@ export function events(task, rec) {
     for (const [view, V] of Object.entries(f.v)) {
       for (const o of V.out) add(view, o.rule, o.a, o.b, o.v, o.bar, o.at);
       if (V.hop) add(view, 'snap', V.hop.who, '', V.hop.d, 0.35, V.hop.at);
+      // (null: faded out. What fades in under that name again is another yarn)
       // (name.a, name.b …: one yarn drawn in pieces for its colours: its length is all of them together)
-      const seen = new Map(); for (const [n, l] of V.len) { if (l == null) continue; const part = /\.[a-z]$/.test(n), k = view + '|' + n.replace(/\.[a-z]$/, ''); if (seen.has(k)) { seen.set(k, part ? seen.get(k) + l : NaN); continue; } seen.set(k, l); }
+      const seen = new Map(); for (const [n, l] of V.len) { if (l == null) { len.delete(view + '|' + n.replace(/\.[a-z]$/, '')); continue; } const part = /\.[a-z]$/.test(n), k = view + '|' + n.replace(/\.[a-z]$/, ''); if (seen.has(k)) { seen.set(k, part ? seen.get(k) + l : NaN); continue; } seen.set(k, l); }
       for (const [k, l] of seen) {
         const n = k.split('|')[1]; if (FED.test(n) || Number.isNaN(l)) continue;
         const h = len.get(k), prev = rec[i - 1];
