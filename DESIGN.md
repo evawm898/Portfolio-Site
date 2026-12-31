@@ -197,6 +197,7 @@ that starts passing every clause fails the run until its row is removed.
 | Page | Why |
 |---|---|
 | `bloom-texture-lab.html` | tier 3 — texture prototype |
+| `bloom-ux-lab.html` | tier 3 — throwaway prototype with the real `/bloom` in a frame |
 | `dress.html` | tier 3 — dress-shell write-up |
 | `knit-lab.html` | tier 3 — simulator spike |
 | `print.html` | tier 3 — posing stage |
