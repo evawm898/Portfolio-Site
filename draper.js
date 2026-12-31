@@ -239,7 +239,7 @@ function preview() {
 export const STEPS = [['fabric', 'Fabric', ['fabric']], ['block', 'Block', ['blocks', 'new', 'trace', 'fit', 'toile']], ['design', 'Design', ['design', 'change', 'body', 'claude']], ['check', 'Check', ['check', 'review']], ['drape', 'Drape', ['drape']], ['cut', 'Cut', ['print', 'layout', 'sew', 'order', 'project', 'file']]];
 const SECTION = { fabric: 'fabric', blocks: 'draft', new: 'from pictures', trace: 'trace', fit: 'fitting', toile: 'toile', design: 'selected', change: 'operations', body: 'on the body', claude: 'from a chat', check: 'seams', review: 'review', drape: 'drape', print: 'pdf', layout: 'layout', sew: 'sew', order: 'sewing order', project: 'project', file: 'file' };
 const stepFor = (tab) => STEPS.find((s) => s[2].includes(tab))[0];
-function goTab(id) { if (S.tab !== id) status('');   /* what the last tap did belongs to where it was done */ S.tab = id; S.active = null; $('body').scrollTop = 0; panel(); }
+function goTab(id) { S.tab = id; S.active = null; $('body').scrollTop = 0; panel(); }
 /* A step opens on the section that was open there last. A tap on the step that is open changes nothing. */
 function goStep(id) { const secs = STEPS.find((s) => s[0] === id)[2]; if (stepFor(S.tab) === id) return; goTab(secs.includes(S.mem[id]) ? S.mem[id] : secs[0]); }
 /* What the rail, the strip and the panel all read: the seam walk and the review of what is on the table. */
