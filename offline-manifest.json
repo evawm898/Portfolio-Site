@@ -1,6 +1,6 @@
 {
   "generated": "tools/pwa/build-offline-manifest.mjs — do not edit by hand",
-  "version": "aeadee6958ee",
+  "version": "b7d6bce8f821",
   "core": { "bytes": 652811, "entries": [
     {"url":"/","hash":"406fd1be9641ccc1","bytes":5739,"type":"page","title":"Eva Maskalenko — Wearable Tech & Materials Design","file":"index.html"},
     {"url":"/about","hash":"a8174fbb42e3e5e8","bytes":3506,"type":"page","title":"About — Eva Maskalenko","file":"about.html"},
@@ -27,7 +27,7 @@
     {"url":"/tokens.css","hash":"737ba98458f630c9","bytes":2994,"type":"asset"},
     {"url":"https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap","hash":"cb6ea267222ef264","bytes":425866,"type":"fontcss"}
   ] },
-  "full": { "bytes": 42893741, "entries": [
+  "full": { "bytes": 42896364, "entries": [
     {"url":"/bloom","hash":"96e84f583aa119e1","bytes":9839,"type":"page","title":"Parametric Bloom — Eva Maskalenko","file":"bloom.html"},
     {"url":"/bloom-texture-lab","hash":"64d8fa3f81b8a12d","bytes":7517,"type":"page","title":"Bloom Texture Lab","file":"bloom-texture-lab.html"},
     {"url":"/bloom-ux-lab","hash":"1deb4b9a557287d1","bytes":4373,"type":"page","title":"Bloom usability prototype — Eva Maskalenko","file":"bloom-ux-lab.html"},
@@ -390,11 +390,11 @@
     {"url":"/quantifying-comfort-touch.js","hash":"aaaaed6bde408e5b","bytes":46380,"type":"asset"},
     {"url":"/scene.css","hash":"6a490708468affc2","bytes":5867,"type":"asset"},
     {"url":"/scene.js","hash":"4b34f844ed5548f6","bytes":17181,"type":"asset"},
-    {"url":"/scene/beach-brush.js","hash":"354264742d346559","bytes":42635,"type":"asset"},
-    {"url":"/scene/beach-render.js","hash":"dde9c7926a78d103","bytes":6568,"type":"asset"},
+    {"url":"/scene/beach-brush.js","hash":"3012c680639fd7ae","bytes":42890,"type":"asset"},
+    {"url":"/scene/beach-render.js","hash":"09708a7cf8b78301","bytes":6862,"type":"asset"},
     {"url":"/scene/beach-sets.js","hash":"730cbd838aa5f961","bytes":4981,"type":"asset"},
-    {"url":"/scene/beach-shore.js","hash":"977cbcf187ebc673","bytes":6304,"type":"asset"},
-    {"url":"/scene/beach-swash.js","hash":"565c0adfa98a712f","bytes":24573,"type":"asset"},
+    {"url":"/scene/beach-shore.js","hash":"748e7fa4cad3bedf","bytes":8134,"type":"asset"},
+    {"url":"/scene/beach-swash.js","hash":"7e62ae8d8afc7539","bytes":24597,"type":"asset"},
     {"url":"/scene/beach-water.js","hash":"f1810301cc587619","bytes":1879,"type":"asset"},
     {"url":"/scene/beach-wave.js","hash":"04ae902a411abf2c","bytes":28603,"type":"asset"},
     {"url":"/scene/koi-draw.js","hash":"6cb6b6e43d1e4d9b","bytes":52102,"type":"asset"},
@@ -406,7 +406,7 @@
     {"url":"/scene/koi-wind.js","hash":"cc18673bf67b48d5","bytes":4516,"type":"asset"},
     {"url":"/scene/registry.js","hash":"778b92833009fae8","bytes":2849,"type":"asset"},
     {"url":"/scene/rng.js","hash":"464117e3f997b9fe","bytes":1951,"type":"asset"},
-    {"url":"/scene/scene-beach.js","hash":"1364b72117197e42","bytes":8617,"type":"asset"},
+    {"url":"/scene/scene-beach.js","hash":"671d81ccf77e4e85","bytes":8837,"type":"asset"},
     {"url":"/scene/scene-koi.js","hash":"7f31561eb57c0a3b","bytes":7713,"type":"asset"},
     {"url":"/scene/scene-studio.js","hash":"17b823156a14b2a9","bytes":7363,"type":"asset"},
     {"url":"/scene/studio-cat.js","hash":"79c286be6c0c09b2","bytes":72439,"type":"asset"},

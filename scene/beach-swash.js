@@ -451,7 +451,7 @@ export function createSwash({ rand, samples = SAMPLES, aspect: aspect0 = DEFAULT
     //
     // They are bound onto the scene in scene-beach.js, which owns the shore
     // and therefore the x -> y mapping; here they are in beach coordinates.
-    /** the frame's width over its height; the scallops' depth follows it */
+    /** the frame's width over the beach's reach (beach-shore.js); the scallops' depth follows it */
     setAspect(a) { if (a > 0 && Number.isFinite(a)) aspect = a; },
     get aspect() { return aspect; },
 

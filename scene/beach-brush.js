@@ -725,12 +725,14 @@ const WOPTS = {
  *   heroS  band position of the breaking wave
  *   swashS band position of the swash front on the sand
  *   farS   band position of the wave behind it
+ *   foot   band position of the bottom of the frame: 1, or less when the caller's
+ *          H is longer than the canvas and the rest of the beach is below it
  */
 export function draw(ctx, W, H, state) {
   const {
     peel = 0.5, phase = 0, heroS = 0.375, swashS = 0.60, farS = 0.20, seed = 6,
     shear = SHEAR, waves = null, frontAt = null, wetAt = null, hwS = 0.755,
-    waterlineS = null,
+    waterlineS = null, foot = 1,
   } = state || {};
   const r = rng(seed);
   const n = NCOL;
@@ -792,7 +794,8 @@ export function draw(ctx, W, H, state) {
   const markScale = Math.max(W / 960, 0.6 * H / 720);
   for (let k = 0; k < 30; k++) {
     const x = -0.02 * W + sr() * 1.04 * W;
-    const s = 0.80 + sr() * 0.23;
+    // they lie along the foot of the frame, wherever on the beach that is
+    const s = foot * (0.80 + sr() * 0.23);
     const y = yOf(x, s, W, H, shear);
     const L = (16 + sr() * 34) * markScale;
     const a = (sr() * 0.30 - 0.15);

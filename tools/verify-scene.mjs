@@ -116,6 +116,8 @@ const stretch = (file, a, b) => {
   return i < 0 || j < 0 ? `(${a} is not in ${file})` : src.slice(i, j);
 };
 const BRUSH = 'scene/beach-brush.js';
+// the files the look section reads a mutation of
+const LOOKS = new Set([BRUSH, 'scene/beach-render.js', 'scene/beach-shore.js', 'scene/scene-beach.js']);
 const SAND_BLOCK = stretch(BRUSH, '  // sand marks are fixed in screen space', '  // The strand line: the HIGH-WATER MARK');
 const SHORE_BLOCK = stretch(BRUSH, '  // THE SWASH FRONT, AND IT IS THE ONE CURVE.', '  // THE WAVES. One call per live record');
 const STRAND_BLOCK = stretch(BRUSH, '  // The strand line: the HIGH-WATER MARK', '  // THE SWASH FRONT, AND IT IS THE ONE CURVE.');
@@ -249,6 +251,47 @@ const MUTANTS = [
     to: 'crest[i] = base[i] - h[i];',
     breaks: ['look/the-crest-of-a-spent-wave-is-not-ruled'],
     why: 'as a wave collapses its crest settles onto the shoreline, which is a straight line',
+  },
+  {
+    id: 'the-camera-never-comes-closer',
+    file: 'scene/beach-shore.js',
+    from: 'export const ZOOM_RATE = 0.4;',
+    to: 'export const ZOOM_RATE = 0;',
+    breaks: ['shore/the-camera-comes-closer-on-a-wide-frame-and-nowhere-else',
+      'shore/the-shoreline-is-oblique-and-runs-up-to-the-right'],
+    why: 'the wave sits high and small on a wide monitor over a lower half of empty sand',
+  },
+  {
+    id: 'the-camera-has-no-limit',
+    file: 'scene/beach-shore.js',
+    from: 'Math.min(ZOOM_MAX, 1 + ZOOM_RATE * (aspect - ZOOM_FROM))',
+    to: '1 + ZOOM_RATE * (aspect - ZOOM_FROM)',
+    breaks: ['shore/the-camera-comes-closer-on-a-wide-frame-and-nowhere-else'],
+    why: 'on a very wide screen the high-water mark, and then the waterline, go off the bottom',
+  },
+  {
+    id: 'the-drawing-keeps-the-canvass-own-height',
+    file: 'scene/beach-render.js',
+    from: 'const w = st.width, h = shore.reach;',
+    to: 'const w = st.width, h = st.height;',
+    breaks: ['look/the-foam-edge-is-inked-on-the-published-edge-wherever-there-is-water-behind-it'],
+    why: 'the published edge moves down the frame and the drawn one stays, which is two curves',
+  },
+  {
+    id: 'the-sand-marks-stay-at-the-end-of-the-beach',
+    file: BRUSH,
+    from: 'const s = foot * (0.80 + sr() * 0.23);',
+    to: 'const s = 0.80 + sr() * 0.23;',
+    breaks: ['look/the-marks-in-the-sand-stay-in-the-frame-at-every-shape'],
+    why: 'on a wide frame the end of the beach is below the bottom of the screen, and the sand goes blank',
+  },
+  {
+    id: 'a-resize-forgets-the-scallops',
+    file: 'scene/scene-beach.js',
+    from: 'shore.resize(w, h); swash.setAspect(shore.aspect); }',
+    to: 'shore.resize(w, h); }',
+    breaks: ['look/the-marks-in-the-sand-stay-in-the-frame-at-every-shape'],
+    why: 'the lobes keep the depth they had at the old shape',
   },
   {
     id: 'the-sand-marks-wobble-by-a-fixed-amount',
@@ -1219,6 +1262,7 @@ const LOOK = [
   ['no stroke is tied in a knot', ['knot', 'band-crossed'], '9x19', 0.01, '100%'],
   ['a long stroke swells within a glance', ['even-weight'], '16x9', 0.03, '100%'],
 ];
+const WIDE = ['21x9', '16x9', '16x10', '4x3', '9x19'];
 const BRUSH_DIGEST = 'fd6dba2701dbef2a';
 
 async function runLookChecks(mutant) {
@@ -1250,7 +1294,8 @@ async function runLookChecks(mutant) {
           let any = false;
           for (let c = 1; c < 60; c++) {
             const x = c * A.W / 60, y = scene.swashYAt(x);
-            if (y / A.H - T.shore.WATERLINE_S - (x / A.W - 0.5) * scene.state().shear < 0.10) continue;
+            const st = scene.state();
+            if (y / st.reach - T.shore.WATERLINE_S - (x / A.W - 0.5) * st.shear < 0.10) continue;
             any = true; edge.cols++;
             if (cols.has(c)) edge.inked++;
           }
@@ -1281,6 +1326,29 @@ async function runLookChecks(mutant) {
       assert.ok(edge.off < 1e-6, `the curve that is inked is ${edge.off.toFixed(3)} px from swashYAt`);
       assert.ok(edge.inked >= 0.995 * edge.cols, `only ${edge.inked} of ${edge.cols} columns with water behind them are inked`);
       return `${edge.inked} of ${edge.cols} columns inked over ${edge.states} live states, the curve ${edge.off.toExponential(1)} px from swashYAt`;
+    });
+    check('the marks in the sand stay in the frame at every shape', () => {
+      // They lie along the foot of the FRAME, not of the beach: on a wide frame the
+      // beach goes on below it. Thirty are drawn and a few hang off the bottom edge.
+      if (broke) throw broke;
+      const seen2 = [];
+      for (const id of WIDE) {
+        const A = BEACH.ASPECTS.find(a => a.id === id);
+        const sc = BEACH.liveScene(T, rec.ctx, A.W, A.H, 1);
+        rec.reset(); sc.frame(0);
+        const ms = rec.marks.filter(m => m.kind === 'stroke' && m.a === 'my');
+        const lows = ms.flatMap(m => m.paths).map(p => Math.min(...p.map(q => q[1])));
+        const inside = lows.filter(y => y > 0.6 * A.H && y < A.H).length;
+        assert.ok(inside >= 20, `${A.name}: ${inside} of ${lows.length} marks are in the bottom of the frame`);
+        const st = sc.state();
+        assert.ok(Math.abs(st.aspect * st.reach - A.W) < 1e-6,
+          `${A.name}: the scallops are told a frame ${(st.aspect * st.reach).toFixed(1)} px wide, not ${A.W}`);
+        sc.resize(2560, 1097);
+        const wide = sc.state();
+        assert.ok(Math.abs(wide.aspect * wide.reach - 2560) < 1e-6, `${A.name}: a resize to 21:9 left the scallops at the old shape`);
+        seen2.push(`${A.name} ${inside}`);
+      }
+      return `marks in the frame: ${seen2.join(' · ')}, and the scallops follow the shape through a resize`;
     });
     check('scene 4\'s brush draws exactly what it drew', () => {
       // `brush` HAS TWO CUSTOMERS. The studio's room is drawn through it with its
@@ -3044,8 +3112,25 @@ async function partOne(mutant) {
       // Screen y falls as x rises: lower on the left, higher on the right,
       // which is the sign every measurement on the three clips agrees about.
       assert.ok(yL > yC && yC > yR, `left ${yL} centre ${yC} right ${yR} is not a rise to the right`);
-      near(yC, 0.4 * 600, 1e-9, 'the band fraction is not exact at frame centre');
+      // 1000 x 600 is 5:3, a third wider than 4:3, so the camera is closer by 0.4 of that
+      near(yC, 0.4 * 600 * (1 + 0.4 / 3), 1e-9, 'the band fraction is not exact at frame centre');
       return `${sh.tiltDeg}deg: left ${yL.toFixed(1)} centre ${yC.toFixed(1)} right ${yR.toFixed(1)}`;
+    });
+
+    check('the camera comes closer on a wide frame and nowhere else', () => {
+      // THE RULED NUMBERS, WRITTEN DOWN: where the waterline and the normal
+      // high-water mark stand, in hundredths of the frame's height, at the shapes
+      // the ruling was made on and one past each end.
+      const want = [
+        ['32:9', 3840, 1080, 52, 78], ['21:9', 2560, 1097, 52, 78], ['16:9', 1920, 1080, 47, 71],
+        ['16:10', 1440, 900, 44, 66], ['4:3', 1024, 768, 40, 60], ['phone', 390, 844, 40, 60],
+      ];
+      for (const [name, w, h, water, high] of want) {
+        const sh = S.createShore(); sh.resize(w, h);
+        const got = [0.40, 0.60].map(v => Math.round(sh.yAt(w / 2, v) / h * 100));
+        assert.deepStrictEqual(got, [water, high], `${name}: waterline and high water at ${got} of the height`);
+      }
+      return want.map(([n, , , a, b]) => `${n} ${a}/${b}`).join(' · ');
     });
 
     check('the screen mapping round-trips exactly', () => {
@@ -5923,7 +6008,7 @@ async function runAll(browser, mutant, shotsDir) {
   // The look checks are about the DRAWING, so a sweep asks them of the mutants
   // that touch it. A mutation of the simulation moves where every wave is, and
   // what that does to a share of states says nothing about how one is drawn.
-  if (!mutant || mutant.file === BRUSH) await runLookChecks(mutant);
+  if (!mutant || LOOKS.has(mutant.file)) await runLookChecks(mutant);
   if (browser) await partTwo(browser, mutant, shotsDir);
   return results.map(r => ({ ...r }));
 }

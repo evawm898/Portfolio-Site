@@ -70,6 +70,7 @@ export function createRenderer(ctx, shore) {
     // owner, so the moment a wave stops being drawn is the moment the sheet
     // is allowed to reach where it was.
     waterlineS: WATERLINE_S,
+    foot: 1,
   };
 
   const r = {
@@ -80,7 +81,11 @@ export function createRenderer(ctx, shore) {
     marks: 0,
 
     draw(st) {
-      const { width: w, height: h } = st;
+      // THE HEIGHT THE DRAWING WORKS IN IS THE SHORE'S REACH, not the canvas's: on a
+      // frame wider than 4:3 the beach is longer than the frame is tall and the
+      // rest of it falls off the bottom. `foot` is where in it the frame ends.
+      const w = st.width, h = shore.reach;
+      opts.foot = st.height / h;
       ctx.save();
       // THE SHELL ALREADY SET THE TRANSFORM and a renderer that sets its own
       // OVERWRITES it — scene.js's sizeCanvas() puts a dpr scale on every

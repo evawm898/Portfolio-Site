@@ -49,7 +49,8 @@ export function phaseSpan(T, w) {
 function realShoreUnder(T, seed, aspect) {
   const rand = T.rng.makeRandom(seed);
   const swash = T.swash.createSwash({ rand });
-  swash.setAspect(aspect);
+  // in units of the beach's reach, where the tree has one
+  swash.setAspect(T.shore.zoomFor ? aspect / T.shore.zoomFor(aspect) : aspect);
   for (let i = 0; i < 1600; i++) swash.advance(1 / 40, { energy: 0, intervalScale: 1 });
   return swash;
 }

@@ -80,7 +80,7 @@ grey is laid over the whole sea and the darker one brushed on top.
 
 ## 4. What was changed, and why each one happened
 
-All of it is in `scene/beach-brush.js`.
+Items 1 to 4 and everything the sweep turned up. All of it is in `scene/beach-brush.js`.
 
 ![before and after, three states at 16:9](img/beach-audit-compare.png)
 
@@ -105,6 +105,7 @@ All of it is in `scene/beach-brush.js`.
 
 ### The published edge did not move
 
+None of the changes in this section moves it (section 5 does, by moving the whole beach).
 `swashYAt` and `highWaterYAt` answer exactly what they answered, and every column of the
 foam edge that is inked is inked on that curve (the gate holds it to a millionth of a
 pixel). Two things a later session should know:
@@ -143,62 +144,55 @@ real-hardware figures have not been re-taken; there is no display here.
 - The rest of the "after" column is a handful of states just over the line a detector
   draws. A spent crest is still the likeliest of them (2%).
 
-## 5. Proposal for item 5: the composition should follow the frame's shape
+## 5. Item 5: the composition follows the frame's shape
 
-**Nothing here is built. It needs a ruling.**
+Proposed first, then built as proposed on Eva's ruling (Dec 31).
 
-![now and proposed, at five aspects](img/beach-composition-proposal.png)
+![before and after, at five aspects](img/beach-composition-built.png)
 
-**The rule: on a frame wider than 4:3, bring the camera closer.** Draw the beach as if the
-frame were taller by `z = 1 + 0.4 × (aspect − 4/3)`, never more than 1.30, and let the
-extra dry sand fall off the bottom. The sea, the waves and the strokes all grow together.
+**The rule: on a frame wider than 4:3, the camera comes closer.** The beach is drawn as if
+the frame were taller by `z = 1 + 0.4 × (aspect − 4/3)`, never more than 1.30, and the
+dry sand there is no room for falls off the bottom. The sea, the waves and the strokes
+grow together.
 
 | | zoom | waterline | normal high-water | dry sand below it |
 |---|---|---|---|---|
-| 21:9 | 1.30 | 40% → 52% | 60% → 78% | 40% → 22% |
+| 21:9 and wider | 1.30 | 40% → 52% | 60% → 78% | 40% → 22% |
 | 16:9 | 1.18 | 40% → 47% | 60% → 71% | 40% → 29% |
 | 16:10 | 1.11 | 40% → 44% | 60% → 66% | 40% → 34% |
 | 4:3 and taller | 1.00 | unchanged | unchanged | unchanged |
 
-**Why this one.** The wave gets bigger as well as lower, which is what a wide frame is
-missing. Two others were considered. Sliding the shoreline down without a zoom leaves the
-wave the same thin band under a deeper black sea. Stretching only the sea changes how far
-apart waves travel, and so when they break.
+**Where it lives.** `zoomFor` and `reach` in `beach-shore.js`, the scene's one mapping from
+beach to screen. The drawing takes its height from `shore.reach` and both published queries
+go through `yAt`, so the drawn edge and the published edge moved together and are still one
+curve. Nothing in the simulation knows: the same swash in beach units lands lower on screen.
 
-**What it would cost, said before it is made:**
+**What it changed, for birds and sand marking:**
 
-- **It moves the published edge in pixels.** The mapping lives in `beach-shore.js`, so the
-  drawn edge and both queries move together and stay one curve: about 130 px down on a
-  2560 x 1097 screen, 77 on 1920 x 1080, 38 on 1440 x 900. Nothing in the simulation
-  changes; the same swash in beach units lands at a different height. Birds and sand
-  marking are cheaper to build after this than before it.
-- **Big waves run off the bottom of a wide frame**, because there is less beach to cross.
-  This is the real cost. Share of time the foam edge is below the frame, at its middle
-  (180 moments, three seeds):
+- **The published edge moved in pixels**, about 130 px down on a 2560 x 1097 screen, 77 on
+  1920 x 1080 and 38 on 1440 x 900, with a drained beach. `swashYAt` and `highWaterYAt`
+  still answer in screen pixels, so a consumer that asks them needs no change.
+- **An answer can now be below the bottom of the frame.** It could before in a full
+  overrun; on a wide frame it is common while someone is scrolling. Share of moments the
+  foam edge is out of sight at the middle of the frame (180 moments, three seeds):
 
-  | set energy held at | now | 16:10 | 16:9 | 21:9 |
+  | set energy held at | 4:3 | 16:10 | 16:9 | 21:9 |
   |---|---|---|---|---|
-  | rest | 0% | 0% | 2% | 4% |
+  | rest | 0% | 0% | 2% | 3% |
   | mid | 0% | 3% | 6% | 22% |
-  | max, scrolling all the time | 5% | 32% | 38% | 48% |
+  | max, scrolling all the time | 5% | 32% | 39% | 48% |
 
-  An untouched beach is hardly affected. While someone is scrolling hard on a very wide
-  screen, the edge would be out of sight about half the time, which matters to birds.
-- The sand marks have to be laid out again so that they stay in the strip still showing.
-
-**If that cost is too high,** the same rule capped at 1.15 keeps most frames in view and
-gives up about half of the effect on 21:9 (waterline at 46% instead of 52%). Shortening
-the biggest runs to fit would also solve it, but that changes the swash itself, which this
-audit was told not to touch.
-
-The picture was drawn on a scratch copy with two edits, the zoom and the sand marks.
+- An `overruns` entry's `extent` is in beach units, as it was. On a wide frame the bottom of
+  the screen is at `1 / zoom`, not at 1.
+- The marks in the sand are laid along the foot of the frame, wherever on the beach that is.
 
 ## 6. Checks
 
 `tools/verify-scene.mjs` has a `look` section: one check per defect class above, read off
 the drawn paths over a fixed quarter of the sweep, one that the inked foam edge is the
-published edge wherever there is water behind it, and one that `brush()` still draws what
-scene 4 was built on. Each has at least one mutation that must redden it.
+published edge wherever there is water behind it, one that the sand marks stay in the frame at
+every shape, and one that `brush()` still draws what scene 4 was built on. The `shore` section
+holds the five shapes to the waterline and high-water marks in the table above. Each has at least one mutation that must redden it.
 
 162 of 162 on this branch, with no edit to any check that was there before. The one-edit
 mutations are run in two halves, because the browser half takes minutes each: all 90 against
