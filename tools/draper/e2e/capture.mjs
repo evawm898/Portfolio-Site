@@ -2,13 +2,14 @@
    video frame, the card made, added to the project and saved as a file. EQ1 …  The picture is drawn here; nothing real. */
 import fs from 'node:fs';
 import path from 'node:path';
+import { enter, toTab } from '../nav.mjs';
 export default async function ({ open, ok, near, SIZES, tmp, REPO }) {
   const { pathToFileURL } = await import('node:url'), Card = await import(pathToFileURL(path.join(REPO, 'draper/sim/card.js')).href);
   /* the 3-4-5 triangle of tools/draper/checks/capture.mjs, drawn 1.5 times as large: 0.0333 cm a pixel, droop atan(3/4) = 36.87° */
   const PTS = { table: [150, 300], edge: [450, 300], tip: [690, 480], refA: [150, 560], refB: [450, 560] }, WANT = 10.4 * Math.cbrt(Math.cos(Math.atan(0.75) / 2) / 6);
   for (const [name, [w, h]] of Object.entries({ folded: SIZES.folded, unfolded: SIZES.unfolded })) {
     const t = await open(w, h), { p } = t, text = (id) => p.textContent(`#${id}`), type = async (id, v) => { await p.fill(`#cap-${id}`, String(v)); };
-    await p.click('#tab-fabric'); await t.frames();
+    await toTab(p, 'fabric'); await t.frames();
     ok((await p.inputValue('#cap-grams')) === '' && (await p.locator('#capCard').count()) === 0 && (await p.locator('#capturePad').count()) === 0, `EQ1.${name} the form starts empty: no number is filled in, no picture, no card`);
     await type('name', 'Test crepe (invented)'); await type('grams', '5.0'); await type('len', 25); await type('wid', 20); await t.frames();
     ok(/^100\.0 g\/m²$/.test(await text('cap-say-weight')), `EQ2.${name} 5.0 g for 20 × 25 cm shows 100 g/m² as it is typed`, await text('cap-say-weight'));
@@ -67,8 +68,8 @@ export default async function ({ open, ok, near, SIZES, tmp, REPO }) {
     ok(s.keys === 'draper.capture,draper.cards', `EQ16.${name} the numbers and the card are kept in this browser under draper.capture and draper.cards, and nowhere else`, s.keys);
     const [dl] = await Promise.all([p.waitForEvent('download', { timeout: 10000 }), p.click('#capSave')]), saved = path.join(tmp, `card-${name}.json`); await dl.saveAs(saved);
     const back = Card.unbundle(fs.readFileSync(saved, 'utf8')); ok(/\.fabric-card\.json$/.test(dl.suggestedFilename()) && back.length === 1 && back[0].weight_gsm === 100, `EQ17.${name} the card is saved as a file that reads back as a fabric card`, dl.suggestedFilename());
-    await p.click('#tab-review'); await t.frames(); ok(!/no fabric card/.test(await p.textContent('#body')), `EQ18.${name} the review now has a card to check the cloth against`);
-    await p.reload(); await p.waitForSelector('html[data-ready]'); await p.click('#tab-fabric'); await t.frames();
+    await toTab(p, 'review'); await t.frames(); ok(!/no fabric card/.test(await p.textContent('#body')), `EQ18.${name} the review now has a card to check the cloth against`);
+    await p.reload(); await p.waitForSelector('html[data-ready]'); await enter(p); await toTab(p, 'fabric'); await t.frames();
     ok((await p.inputValue('#cap-grams')) === '5.0' && (await p.inputValue('#cap-flag-fray')) === 'yes' && (await p.locator('#capturePad').count()) === 0, `EQ19.${name} after a reload the numbers are still there and the picture is gone`);
     await t.c.close();
   }

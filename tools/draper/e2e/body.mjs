@@ -3,6 +3,7 @@
    drawing; a scan (an invented tube, written here) and a reference picture (drawn here). EB1 …  Nothing real is used. */
 import fs from 'node:fs';
 import path from 'node:path';
+import { toTab } from '../nav.mjs';
 export default async function ({ open, ok, near, SIZES, tmp }) {
   /* an invented "scan": a tube 160 cm tall whose width changes with height, in cm, y up. OBJ text. */
   const obj = ['# invented test shape, not a body scan']; const N = 24, R = 41; for (let i = 0; i < R; i++) { const y = i * 4, a = 13 + 4 * Math.sin(y / 25), b = 9 + 2 * Math.cos(y / 30); for (let j = 0; j < N; j++) { const t = (j / N) * 2 * Math.PI; obj.push(`v ${(a * Math.sin(t)).toFixed(3)} ${y} ${(b * Math.cos(t)).toFixed(3)}`); } }
@@ -21,8 +22,8 @@ export default async function ({ open, ok, near, SIZES, tmp }) {
       await t.pen('mousePressed', ...pts[0]); for (const q of pts.slice(1)) await t.pen('mouseMoved', ...q); await t.pen('mouseReleased', ...pts[pts.length - 1]); await t.frames(); return pts;
     };
 
-    await p.click('#tab-file'); await p.click('#example'); await p.waitForFunction(() => window.__draper.project.block.name === 'Basic bodice');
-    await p.click('#tab-body'); await p.waitForFunction(() => document.getElementById('bodyPad') && document.getElementById('bodyPad').draperBody.mode() === '3d', null, { timeout: 15000 }).catch(() => {}); await t.frames();
+    await toTab(p, 'file'); await p.click('#example'); await p.waitForFunction(() => window.__draper.project.block.name === 'Basic bodice');
+    await toTab(p, 'body'); await p.waitForFunction(() => document.getElementById('bodyPad') && document.getElementById('bodyPad').draperBody.mode() === '3d', null, { timeout: 15000 }).catch(() => {}); await t.frames();
     ok((await hook('mode')) === '3d' && (await p.locator('#body3d').count()) === 1, `EB1.${name} the body tab shows the body in 3D`);
     ok(/PLACEHOLDER values/.test(await p.textContent('#bodySource')) && /assumed/.test(await p.textContent('#bodySource')) && /no side view/.test(await p.textContent('#bodyReport')) && /approximate/.test(await p.textContent('#bodySay')), `EB2.${name} it says which values are PLACEHOLDER, that the depths are assumed, and that the block lies on the body approximately`);
     await p.evaluate(() => document.getElementById('bodyPad').scrollIntoView({ block: 'center', behavior: 'instant' })); await t.frames(); await t.shot(`body-3d-${name}`);

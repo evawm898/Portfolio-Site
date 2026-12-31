@@ -240,7 +240,50 @@ If the direction is adopted, this is the proposed home of everything the current
 - The step states are computed, not ticked off: "Block ? 1" means it is on PLACEHOLDER measurements. Whether a step can be marked
   done by hand is undecided.
 
-## 5. Checks
+## 5. Adopted (Dec 31)
+
+Eva adopted the direction. The shell is now `/draper` itself, on the real page: projects are kept, undo and redo work, and every panel
+the old tool had is a section of a step. `/draper-next` redirects there. Sections 1 to 4 above describe the tool before this, and the
+pictures under "Screens" are of the prototype.
+
+Where everything is now:
+
+| Step | Sections under the drawing |
+|---|---|
+| Fabric | fabric |
+| Block | draft, from pictures, trace, fitting, toile |
+| Design | selected (follows what is tapped on the drawing), operations, on the body, from a chat |
+| Check | seams, review |
+| Drape | drape |
+| Cut | pdf, layout, sew, sewing order, project, file |
+
+How the findings stand: F1 to F5, F7, F8, F10, F11, F13 and F14 are fixed as proposed. F6 is fixed for the steps (short panels, more
+height where the drawing is not the subject), but the long sections themselves ("draft", "sew", "fabric") are as long as before. F9 is
+partly fixed: one "make the PDF" on Cut, but "project" and "file" still each save a file. F12: the bar has three buttons and a
+back arrow; a long title is still cut.
+
+Three things differ from the prototype. Moving a dart opens the real form (already on that dart; tap the edge, then apply) instead of
+the prototype's own two-tap mode. A tap on the drawing changes what "selected" shows only on Design and Check; on the other steps it
+selects without leaving the step. The count of errors is written in words on the Cut step.
+
+| | Folded | Unfolded |
+|---|---|---|
+| Home, first visit | ![](img/draper-shell/folded-1-home.png) | ![](img/draper-shell/unfolded-1-home.png) |
+| Demo A, opened with one tap | ![](img/draper-shell/folded-2-demo-a.png) | ![](img/draper-shell/unfolded-2-demo-a.png) |
+| A seam being walked | ![](img/draper-shell/folded-8-seam-walked.png) | ![](img/draper-shell/unfolded-8-seam-walked.png) |
+| "Move this dart", from the dart point | ![](img/draper-shell/folded-11-dart-form.png) | ![](img/draper-shell/unfolded-11-dart-form.png) |
+| Check, review | ![](img/draper-shell/folded-3-check-review.png) | ![](img/draper-shell/unfolded-3-check-review.png) |
+| Cut, pdf | ![](img/draper-shell/folded-4-cut-pdf.png) | ![](img/draper-shell/unfolded-4-cut-pdf.png) |
+| "?" labels | ![](img/draper-shell/folded-12-labels.png) | ![](img/draper-shell/unfolded-12-labels.png) |
+| Drape, with its frame times | ![](img/draper-shell/folded-15-drape.png) | ![](img/draper-shell/unfolded-15-drape.png) |
+
+Checks: `node tools/draper/e2e-mega.mjs --only=shell` (EX1 to EX20 at 382 × 618, 626 × 890 and 890 × 626), and the whole of
+`verify-draper.mjs`, `verify-mega.mjs` and `e2e-mega.mjs` on the new page. `node tools/draper/shot-shell.mjs` makes the pictures.
+
+## 6. Checks on the prototype (as they were)
+
+The tools named here were deleted when the direction was adopted; the history has them.
+
 
 - `node tools/draper/audit-walk.mjs`: all 32 walkthroughs complete (8 tasks × 2 sizes × 2 pages).
 - `node tools/draper/e2e-mega.mjs --only=next`: 51 checks on the prototype at 382 × 618, 626 × 890 and 890 × 626 (EX1 to EX17).

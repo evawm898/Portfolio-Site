@@ -1,13 +1,14 @@
 /* The layout panel on the real page: Demo A drafted from its steps, laid on 140 x 230, then on a cloth too narrow. EL1 … */
 import fs from 'node:fs';
 import path from 'node:path';
+import { toTab, demoBlock } from '../nav.mjs';
 export default async function ({ open, ok, SIZES, REPO }) {
   const text = fs.readFileSync(path.join(REPO, 'tools/draper/demos/demo-a-steps.txt'), 'utf8');
   for (const [name, [w, h]] of Object.entries({ folded: SIZES.folded, unfolded: SIZES.unfolded })) {
     const t = await open(w, h), { p } = t;
-    await p.click('#tab-file'); await p.click('#demoA'); await p.waitForFunction(() => /^Demo A/.test(window.__draper.project.name));
+    await toTab(p, 'file'); await demoBlock(p, 0); await p.waitForFunction(() => /^Demo A/.test(window.__draper.project.name));
     await t.steps(text); await p.waitForFunction(() => Object.keys(window.__draper.pattern.pieces).length >= 12, null, { timeout: 8000 });
-    await p.click('#tab-layout'); await p.waitForSelector('#stock-main-width_cm');
+    await toTab(p, 'layout'); await p.waitForSelector('#stock-main-width_cm');
     const type = async (role, k, v) => { await p.fill(`#stock-${role}-${k}`, String(v)); await p.dispatchEvent(`#stock-${role}-${k}`, 'change'); await t.frames(); };
     await type('main', 'width_cm', 140); await type('main', 'length_cm', 230);
     const said = await p.textContent('#result-main'); ok(/^Fits: 0\.\d\d m of 2\.30 m used/.test(said), `EL1.${name} Demo A's main cloth, 140 x 230: it fits`, said);
