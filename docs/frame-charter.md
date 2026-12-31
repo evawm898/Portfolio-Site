@@ -2290,8 +2290,9 @@ are bi-axial. The option replaces only the weight field w(s) that the rinceau re
 
 ### 20.6 Cost and gates
 
-The default window is 125,096 triangles. The heaviest of 437 random states is 1,415,952 (depth 4, four lights),
-under the 1.5 M budget; past it the read-out says so. All 437 are watertight and in one piece.
+The default window is 126,664 triangles. The heaviest of 597 random states is 1,415,952 (depth 4, four lights),
+under the 1.5 M budget; past it the read-out says so. All 597 are watertight and in one piece, 160 of them on the final
+bar ends.
 
 `node tools/verify-frame-tracery.mjs [--base <worktree>]` (its own job in `frame.yml`; T0–T9, ten mutants: a wrong
 centre, a bar under the floor, a floating cusp and a broken mirror among them). It reads the bars, openings, mirror and

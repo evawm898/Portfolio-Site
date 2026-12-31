@@ -150,6 +150,12 @@
          in an order of the fixture's own, joined words after them, cut at the lift;
          a capital's bar kept from a later t; letters learned from every word once no
          list is being written; the same ink ruled by two scales measured alike
+     S48 one letter as the ideal (hand-ideal.js): what it could be read as, the
+     kinds, and what is kept of the one she takes
+     S47 x and X (hand-cross.js), drawn in ten orders inside words of letters
+         learned without one: never flagged, both strokes its own, one put in
+         after the word included; loops, bowls and a t are no crossing; a word
+         with no x keeps the very cut it had
      S37 the words to write next (hand-coverage.js): the context classes, only
          clean cuts of whole words counted, the set cover on a small vocabulary,
          her own words, strikes, what is uncovered, what her variance says of n
@@ -538,6 +544,8 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   await partFortyFour();
   await partFortyFive();
   await partFortySix();
+  await partFortySeven();
+  await partFortyEight();
 
   // S4: source discipline
   const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
@@ -1032,7 +1040,7 @@ async function partThirty(CAT, C) {
 }
 
 /* The Node parts a mutant or --checks may ask for by name. */
-const LATE = { S46: () => partFortySix(), S45: () => partFortyFive(), S42: () => partFortyTwo(), S43: () => partFortyThree(), S44: () => partFortyFour(), S36: (C) => partThirtySix(C), S37: () => partThirtySeven(), S38: () => partThirtyEight(), S39: () => partThirtyNine(), S41: () => partFortyOne() };
+const LATE = { S48: () => partFortyEight(), S47: () => partFortySeven(), S46: () => partFortySix(), S45: () => partFortyFive(), S42: () => partFortyTwo(), S43: () => partFortyThree(), S44: () => partFortyFour(), S36: (C) => partThirtySix(C), S37: () => partThirtySeven(), S38: () => partThirtyEight(), S39: () => partThirtyNine(), S41: () => partFortyOne() };
 
 /* S42: pen events recorded twice (hand-samples.js, Eva Dec 30). The doubled stream is made here, group by group, as her
    phone does it; what must come out is the writing it was made from. */
@@ -1579,6 +1587,114 @@ async function partFortySix() {
   const drill = (x) => ({ id: x.id, promptId: 'lower-6e', set: 'lower', text: 'n', reps: 6, createdAt: 9, ...x, surface: { ...surfaceFor(3, 24), ...x.surface, baselines: surfaceFor(3, 24).baselines }, strokes: write('n', 6, surfaceFor(3, 24), { perRow: 6, seed: 3 }).map((st) => ({ pointerType: 'pen', samples: st.samples })) });
   const xs = [old, now].map((x) => CH.systemFromStore({ specimens: [drill(x)], calibrations: cal }).xh), x0 = CH.systemFromStore({ specimens: [drill(old)] }).xh, alone = [old, now].map((x) => { const u = CH.variantUnitsOf([{ ...drill(x), promptId: 'variants-6e-A', set: 'variants', variant: 'A' }], cal).get('n').get('A')[0]; return Math.max(...u.strokes.map((s) => s.bb.y1)) - Math.min(...u.strokes.map((s) => s.bb.y0)); });
   check('S46 so are the heights she is held to, and the letters written alone', near(xs[0], xs[1]) && !near(x0, xs[1]) && near(alone[0], alone[1]), JSON.stringify([xs, x0, alone]));
+}
+
+/* S48: one letter as the ideal (hand-ideal.js, docs/hand-ideal-letters-plan.md). Letters drawn here by hand, so what each
+   closes and leaves open is known; then her choice of one, and the letters it is taken from in fixture words. */
+async function partFortyEight() {
+  const mod = (x) => import(NODE_MOD[x] || here(x));
+  const I = await mod('hand-ideal.js'), CH = await mod('hand-choose.js'), V = await mod('hand-coverage.js'), M = await mod('hand-models.js'), K = await mod('hand-cut.js');
+  const ring = (cx, cy, rx, ry, a = 40, b = 400) => Array.from({ length: 41 }, (_, i) => { const t = ((a + ((b - a) * i) / 40) * Math.PI) / 180; return [cx + rx * Math.cos(t), cy + ry * Math.sin(t)]; });
+  const lean = (polys, deg) => polys.map((uv) => uv.map(([u, v]) => [u + v * Math.tan((deg * Math.PI) / 180), v]));
+  let k = 0;
+  const made = (polys, sp = `s${k}`, word = 'w') => { const u = CH.unitFrom(polys); return { id: `m${k++}`, g: { sp: { id: sp }, rec: { word, i: 0, rep: 0, ch: '' } }, unit: u, trim: u }; };
+  const stem = (x, top = 1) => [[x, top], [x, 0.08], [x + 0.08, 0], [x + 0.22, 0.05]];
+  const DRAWN = {
+    shut: [ring(0.3, 0.5, 0.3, 0.45), stem(0.6)], open: [[[0.45, 0.9], [0.2, 0.85], [0.02, 0.45], [0.15, 0.05], [0.4, 0.05], [0.6, 0.4], [0.72, 0.9], ...stem(0.72, 0.9)]],
+    loopy: [ring(0.15, 0.72, 0.15, 0.2), [[0.02, 0.6], [0.05, 0.2], [0.25, 0], [0.5, 0.2], [0.68, 0.9], ...stem(0.68, 0.9)]],
+    slim: [ring(0.09, 0.62, 0.09, 0.3), [[0.02, 0.5], [0.05, 0.15], [0.2, 0], [0.42, 0.15], [0.6, 0.9], ...stem(0.6, 0.9)]],
+    torn: [ring(0.25, 0.5, 0.25, 0.45), [[0.4, 0.2], [0.75, 0.2], [0.9, 1], ...stem(0.9)]], dip: [ring(0.3, 0.5, 0.3, 0.45), [[0.58, 0.45], [0.85, 1], [0.8, 0.1], [0.95, 0]]],
+    cup: [[[0, 0.95], [0, 0.2], [0.15, 0], [0.4, 0.1], [0.6, 0.9], ...stem(0.6, 0.9)]], lid: [[[0, 0.8], [0, 0.2], [0.15, 0], [0.4, 0.1], [0.5, 0.75], [0.1, 0.85], [0, 0.8]], stem(0.55, 0.85)],
+    eye: [[[0, 0.4], [0.5, 0.6], [0.45, 0.9], [0.2, 0.95], [0.02, 0.5], [0.1, 0.1], [0.35, 0], [0.6, 0.15]]], blind: [[[0.4, 0.9], [0.1, 0.8], [0, 0.4], [0.1, 0.05], [0.4, 0], [0.6, 0.15]]],
+    post: [stem(0), [[0.05, 1.5], [0.08, 1.46]]], bowed: [[...ring(0.1, 0.7, 0.13, 0.28, 250, 610), [0.05, 0.1], [0.2, 0]], [[0.05, 1.5], [0.08, 1.46]]], tailed: [[[0, 0.9], [0.05, 0.4], [0.35, 0.4], [0.5, 0.95], [0.4, -0.6]], ring(0.25, -0.75, 0.25, 0.25)],
+  };
+  const said = (ch, name, deg = 0) => I.doubtsOf(ch, made(lean(DRAWN[name], deg)), deg).map((d) => d.as).join();
+  const want = [['a', 'shut', ''], ['a', 'open', 'u'], ['a', 'loopy', 'ei'], ['a', 'torn', 'ei'], ['a', 'dip', ''], ['u', 'cup', ''], ['u', 'lid', 'a'], ['u', 'loopy', 'ei'], ['u', 'slim', 'ei'], ['e', 'eye', ''], ['e', 'blind', 'i or c'], ['i', 'post', ''], ['i', 'bowed', 'e'], ['c', 'blind', ''], ['c', 'eye', 'e'], ['g', 'tailed', 'y'], ['y', 'tailed', ''], ['n', 'open', '']];
+  const wrong = want.flatMap(([ch, d, as]) => [0, 25, 40].filter((deg) => said(ch, d, deg) !== as).map((deg) => `${ch} ${d} at ${deg}°: ${said(ch, d, deg) || 'clear'}`));
+  check('S48 what a letter could be read as is seen in its ink, upright or leaning: an a whose top is open is a u, one that begins with a closed loop, a narrow one too, is an e and an i, one whose bowl closes is an a even with a dip beside it; a u that is lidded is an a; an e without its loop, an i with one; a tail’s loop is no bowl', wrong.length === 0, wrong.join('; '));
+  // nearness: to her own letters, and only to those it is mistaken for
+  const jit = (polys, q) => polys.map((uv) => uv.map(([u, v], i) => [u + 0.02 * Math.sin(q * 7 + i), v + 0.02 * Math.cos(q * 5 + i)])), refs = new Map();
+  for (const [ch, d] of [['n', 'cup'], ['u', 'cup'], ['b', 'cup'], ['e', 'eye']]) refs.set(ch, Array.from({ length: 12 }, (_, q) => ({ sp: `r${q}`, id: `${ch}${q}`, pts: I.pointsOf(jit(ch === 'n' ? MODELS.n : DRAWN[d], ch === 'b' ? 99 : q)) })));
+  const cup = made(jit(DRAWN.cup, 99)), read = I.readingOf('n', cup, 0, refs), good = I.readingOf('n', made(jit(MODELS.n, 98)), 0, refs), few = new Map([...refs, ['n', refs.get('n').slice(0, 5)]]);
+  check('S48 a letter nearer to her u than to her own n’s could be read as u; never as a letter nobody takes an n for, though it is nearer still; and with too few n’s on other sheets nothing is said', read.doubts.length === 1 && read.doubts[0].as === 'u' && read.apart < 0.9 && good.clear && good.apart > 1 && I.nearestTo('n', cup, few) === null, JSON.stringify([read, good]));
+  const own = new Map([...refs, ['n', [...refs.get('n'), ...Array.from({ length: 3 }, () => ({ sp: 'mine', id: 'x', pts: I.pointsOf(jit(DRAWN.cup, 99)) }))]]]);
+  check('S48 the copies written beside it on the same sheet do not vouch for it', I.readingOf('n', { ...cup, g: { ...cup.g, sp: { id: 'mine' } } }, 0, own).doubts.length === 1);
+  // the kinds
+  const herd = [...Array.from({ length: 60 }, (_, q) => made(jit(DRAWN.shut, q))), ...['open', 'loopy', 'eye', 'cup'].flatMap((d) => Array.from({ length: 3 }, (_, q) => Object.assign(made(jit(DRAWN[d], q)), { kind: d })))];
+  const kinds = I.kindsOf(herd, 6), of = new Set(kinds.map((x) => x.x.kind || 'shut')), like = I.likeThis(herd, herd[61], 3);
+  check('S48 the letters shown are the ones that differ: every one of five kinds is there though one is five times as common as the rest together, each counted for the letters it stands for', of.size === 5 && kinds.length === 6 && kinds.reduce((a, x) => a + x.like, 0) === herd.length && new Set(kinds.map((x) => x.x.id)).size === 6, JSON.stringify(kinds.map((x) => [x.x.kind, x.like])));
+  check('S48 more like one is the ones nearest to it, itself first', like[0] === herd[61] && like.every((x) => x.kind === 'open'));
+  // out of words, evenly over all of them, a flagged cut never
+  const surf = surfaceFor(4, 21), TPL = await wordModels(), words = ['hand', 'half', 'under', 'number', 'linen', 'women'].map((w, q) => K.withCuts(asWord(surf, w, writeJoined(w, 4, surf, { ...REAL, perRow: 1, seed: 31 + q }), { createdAt: 1000 + q }), TPL));
+  const gl = CH.glyphsOnScale(V.glyphsOf(words, TPL)), ns = gl.filter((g) => g.rec.ch === 'n'), spoilt = ns.map((g, q) => (q === 0 ? { ...g, rec: { ...g.rec, flagged: true, why: ['near'] } } : g)), clean = spoilt.filter((g) => !g.rec.flagged), some = I.examplesOf(spoilt, 6);
+  check('S48 they come evenly from everything she has written, not the newest, and never from a flagged cut', some.length === 6 && new Set(some.map((x) => x.g.rec.word)).size >= 3 && some.some((x) => x.g.sp.createdAt <= 1002) && some.some((x) => x.g.sp.createdAt >= 1004) && I.examplesOf(spoilt).length === clean.length, JSON.stringify(some.map((x) => x.g.rec.word)));
+  // the one she takes
+  const sys = { slant: 20, slantTol: 2, capSlant: 15, capSlantTol: 2, xh: 1, asc: 2, cap: 2, desc: 1, heightTol: 0.05, own: new Map(), natural: new Map() }, ex = I.examplesOf(ns), x = ex[3], pick = I.idealEntry('n', x, sys, '2026-12-31', 1);
+  const back = CH.unitFrom(pick.median || pick.ink), S = await mod('hand-score.js'), top = S.heightsOf(back).top, sl = S.slantOf(back);
+  check('S48 what is kept is that one letter: named, with its word, its ink as she wrote it, and the same ink on her slant and height', pick.source === 'one' && pick.glyph === x.id && pick.word === x.g.rec.word && JSON.stringify(pick.ink) === JSON.stringify(x.trim.strokes.map((st) => st.uv.map((q) => q.map((c) => Math.round(c * 1000) / 1000)))) && Math.abs(top - 1) < 0.05 && Math.abs(sl - 20) < 2.5 && I.isIdeal(pick) && !I.isIdeal({ source: 'words' }), JSON.stringify([top, sl, pick.word]));
+  const two = I.idealEntry('n', ex[7], sys, '2026-12-31', 1), d1 = CH.mergeSpec(CH.emptySpec(), { n: pick }, sys, 1), d2 = CH.mergeSpec(d1, { n: two }, sys, 2), d3 = CH.mergeSpec(d2, { n: two }, sys, 3);
+  check('S48 another one taken the same day replaces it in the file, which keeps the first in its history; the same one again changes nothing', d2.revision === d1.revision + 1 && d2.letters[0].glyph === two.glyph && d2.letters[0].history.length === 1 && d2.letters[0].history[0].glyph === pick.glyph && d3.revision === d2.revision && CH.validateSpec(d2).length === 0, JSON.stringify([d1.revision, d2.revision, d3.revision]));
+  const L = CH.chooseLetter('n', sys, new Map(), new Map(), ns, [CH.glyphId(ns[0]), CH.glyphId(ns[9])]), inTwo = L.variants[1].words[0];
+  check('S48 the group it came from is known by the letter itself', L.variants.length === 2 && CH.pickedForm({ ...pick, form: 1, glyph: CH.glyphId(inTwo.g) }, L) === L.variants[1].v);
+  check('S48 a letter chosen as a group is not yet one letter, and is listed in the chooser’s order', I.formOnly({ u: { source: 'words' }, a: { source: 'words' }, n: pick }, CH.CHOOSE_ORDER).join('') === 'au');
+  // against what she has chosen
+  const cups = Array.from({ length: 12 }, (_, q) => made(jit(DRAWN.cup, q))), close = I.closeApart(cups), picks = { a: { letter: 'a', ink: jit(DRAWN.cup, 40) }, o: { letter: 'o', ink: DRAWN.shut }, u: { letter: 'u', ink: jit(DRAWN.cup, 41) }, N: { letter: 'N', ink: jit(DRAWN.cup, 42) } };
+  check('S48 a letter that looks like one already chosen is said to, by its name; one that does not is not, nor its own letter, nor one of the other case', I.chosenAlike('u', cups[0], picks, close * 1.3).map((r) => r.ch).join() === 'a' && I.chosenAlike('u', cups[0], picks, null).length === 0, JSON.stringify(I.chosenAlike('u', cups[0], picks, close * 1.3)));
+}
+
+/* S47: x and X, the letters whose strokes cross (hand-cross.js, docs/hand-crossing-letters-plan.md). The letters they stand
+   among were learned from words with no x in them: an x needs no learned shape. What must be found is the ink the
+   fixture drew for it (`drawn`), whatever the order of its strokes. */
+const X_WORDS = ['oxen', 'axle', 'next', 'taxed', 'exit', 'waxy', 'oxide', 'mixed', 'coax', 'wax'], CAP_X_WORDS = ['Xenon', 'Xavier', 'Xeno', 'Xanthic', 'Xylem', 'Xenia'];
+const X_ORDERS = { x: ['x', 'xup', 'xslash', 'xlate', 'xbows', 'x1'], X: ['X', 'Xup', 'Xslash', 'Xlate'] };
+const ENDS_LOW = ['x', 'x1', 'X'];                 // the last stroke comes down to the left: no letter is joined on from there
+async function partFortySeven() {
+  const M = await import(NODE_MOD['hand-models.js'] || here('hand-models.js')), K = await import(NODE_MOD['hand-cut.js'] || here('hand-cut.js')), RD = await import(NODE_MOD['hand-read.js'] || here('hand-read.js')), X = await import(NODE_MOD['hand-cross.js'] || here('hand-cross.js')), A = await import(NODE_MOD['hand-align.js'] || here('hand-align.js'));
+  const surf = surfaceFor(4, 21), TPL = await wordModels(), rows = [], late = [];
+  for (const [ch, orders] of Object.entries(X_ORDERS)) for (const order of orders) {
+    const row = { order, n: 0, xFlagged: 0, letters: 0, flagged: 0, off: 0, partly: 0, y: 0 };
+    (ch === 'x' ? X_WORDS : CAP_X_WORDS).forEach((w, i) => {
+      const fx = writeJoined(w, 4, surf, { ...REAL, perRow: 1, seed: 31 + i, models: { [ch]: order }, lift: (_, l) => w[l] === ch && ENDS_LOW.includes(order) }), sp = asWord(surf, w, fx), recs = K.glyphRecords(sp, TPL), j = judgeCuts(recs, fx.truth, w.length);
+      row.letters += recs.length; row.flagged += j.flagged; row.off += j.off; row.y += recs.filter((r) => r.ch === 'y' && r.flagged).length;
+      for (const r of recs.filter((q) => q.ch === ch)) {
+        row.n++; if (r.flagged) { row.xFlagged++; continue; }
+        // both strokes, nearly to their ends (a bow's last touch may go to the next letter)
+        if (!fx.drawn[r.rep][r.i].every((d) => { const L = d.to - d.from, got = r.pieces.filter((p) => p.stroke === d.stroke).reduce((a, p) => a + Math.max(0, Math.min(p.to, d.to) - Math.max(p.from, d.from)), 0); return got >= 0.85 * L; })) row.partly++;
+        if (/late/.test(order) && r.i < w.length - 1) late.push({ sp, r, d: fx.drawn[r.rep][r.i][1] });
+      }
+    });
+    rows.push(row);
+  }
+  const say = JSON.stringify(rows);
+  check('S47 an x or an X is not flagged, in whatever order and direction its two strokes were drawn, joined or lifted, the second put in after the word or not: under 5 in 100 in every one of ten orders', rows.every((r) => r.n >= 24 && r.xFlagged < 0.05 * r.n), say);
+  check('S47 both of its strokes are its own, at least 95 in 100 times in every order', rows.every((r) => r.partly <= 0.05 * r.n), say);
+  check('S47 it begins and ends where it was joined, and the letters beside it (the y of waxy too) are cut as well as in any word', rows.every((r) => r.off <= 0.06 * r.letters && r.flagged <= 0.06 * r.letters && r.y <= 1), say);
+  // up into the stem of a tall letter, and never cut inside an arm
+  const tall = ['axle', 'exbar', 'oxhide', 'boxkin'].flatMap((w, i) => { const fx = writeJoined(w, 4, surf, { ...REAL, perRow: 1, seed: 50 + i, models: { x: 'xup' } }); return K.glyphRecords(asWord(surf, w, fx), TPL).filter((r) => r.ch === 'x').map((r) => ({ w, r, d: fx.drawn[r.rep][r.i] })); });
+  check('S47 a second stroke that runs up into a tall letter (the h of oxhide) ends half way up the climb, not at the top of its stem', tall.every(({ r, d }) => !r.flagged && r.exit.at[1] > 0.6 && r.exit.at[1] < 1.6 && r.pieces.some((p) => p.stroke === d[1].stroke && Math.abs(p.to - d[1].to) < 22)), JSON.stringify(tall.map(({ w, r, d }) => [w, r.why.join(), r.exit && r.exit.at[1], r.pieces.at(-1), d[1]])));
+  let inside = 0, seen = 0;
+  for (const [ch, order] of [['x', 'xup'], ['x', 'xslash'], ['X', 'Xslash']]) (ch === 'x' ? X_WORDS : CAP_X_WORDS).forEach((w, i) => { const sp = asWord(surf, w, writeJoined(w, 4, surf, { ...REAL, perRow: 1, seed: 31 + i, models: { [ch]: order } })); K.wordReps(sp).forEach((rep) => { const r = RD.readWord(RD.inkOf(rep.strokes, w), TPL.letters, { cross: true }); if (!r || !r.limits) return; r.letters.forEach((l, j) => { if (!l.arms) return; seen++; if (r.spans[j][0] > l.arms.lo || r.spans[j][1] < l.arms.hi) inside++; }); }); });
+  check('S47 it is cut outside its arms: no join runs into one', seen > 90 && inside === 0, `${inside} of ${seen}`);
+  // the stroke put in after the word
+  check('S47 a second stroke put in after the word is a piece of the x, marked as that, last, whole, and counted in its width', late.length >= 40 && late.every(({ sp, r, d }) => {
+    const p = r.pieces[r.pieces.length - 1], u = K.glyphUnit(sp, r), all = u.strokes.flatMap((s) => s.uv.map((q) => q[0]));
+    return p.cross === true && p.stroke === d.stroke && p.from === 0 && p.to === d.to && r.marks === 1 && Math.abs(r.left - Math.min(...all)) < 2e-4 && Math.abs(r.width - (Math.max(...all) - Math.min(...all))) < 3e-4;
+  }), `${late.length} of them`);
+  check('S47 taking the joins off such an x leaves its second stroke whole', late.every(({ sp, r }) => { const u = K.glyphUnit(sp, r), t = K.trimJoins(u, 0.1, 0.1); return t && t.strokes.at(-1).uv.length === u.strokes.at(-1).uv.length && t.strokes[0].uv.length < u.strokes[0].uv.length; }));
+  // what is a crossing and what is only a loop
+  const track = (model, i) => { const t = Math.tan((20 * Math.PI) / 180); return A.trackOf(writeJoined('n', 1, surf, { perRow: 1, slantMean: 20, seed: 60 + i, models: { n: model } }).strokes.map((s) => s.samples.map(([x, y]) => { const v = (surf.baselines[0] - y) / 21; return [x / 21 - v * t, v]; }))); };
+  const loops = [...['bj', 'gj', 'yj', 'a', 'e', 'o', 'l', 'd', 'n', 'u', 'v', 'w', 'q', 's', 't', 'z']].map((m, i) => [m, X.crossingsOf(track(m, i), 'x').length]), real = Object.entries(X_ORDERS).flatMap(([ch, l]) => l.map((m, i) => [m, X.crossingsOf(track(m, i), ch).length]));
+  const bows = [[[0, 0.92], [0.14, 1], [0.27, 0.8], [0.3, 0.5], [0.26, 0.2], [0.12, 0], [0, 0.05]], [[0.62, 0.95], [0.48, 1], [0.34, 0.8], [0.32, 0.5], [0.35, 0.2], [0.48, 0], [0.64, 0.05]]];
+  loops.push(['a stroke touching itself', X.crossingsOf(A.trackOf([bows.flat()]), 'x').length]); real.push(['two bows', X.crossingsOf(A.trackOf(bows), 'x').length]);
+  check('S47 a crossing is found in every x and X, and in no other letter: not in a loop, a bowl or a t', loops.every(([, n]) => n === 0) && real.every(([, n]) => n >= 1), JSON.stringify([loops, real]));
+  // nothing else moves
+  const x0 = asWord(surf, 'next', writeJoined('next', 4, surf, { ...REAL, perRow: 1, seed: 34 })), a0 = asWord(surf, 'and', writeJoined('and', 4, surf, { ...REAL, perRow: 1, seed: 34 })), was = (sp) => { const c = K.withCuts(sp, TPL); return { ...c, cutModels: c.cutModels.replace(/\/x\d+$/, '') }; };
+  check('S47 a word with no x in it keeps the cut it had, and one with an x is cut again, once', K.isCurrentCut(was(a0), TPL) && K.isCurrentCut(was(a0)) && !K.isCurrentCut(was(x0), TPL) && !K.isCurrentCut(was(x0)) && K.isCurrentCut(K.withCuts(x0, TPL), TPL) && K.withCuts(a0, TPL).cutModels === `${TPL.key}/0`);
+  const rep = K.wordReps(x0)[0], ink = RD.inkOf(rep.strokes, 'next');
+  check('S47 no other letter is learned otherwise: what her letters are learned from is read as it was', !RD.readWord(ink, TPL.letters).limits && !!RD.readWord(ink, TPL.letters, { cross: true }).limits && M.MODEL_VERSION === 4 && K.CUT_VERSION === 3);
+  // her own cut of a word stands, crossing or not
+  const xs = K.glyphRecords(x0, TPL).filter((r) => r.rep === 0), at = K.beginnings(xs).map(([k, i], n) => [k, Math.round(i) + (n === 1 && i > 0 ? 3 : 0)]), mine = K.glyphRecords(RD.withCorrection(x0, rep, { at, own: [], when: 1 }), TPL).filter((r) => r.rep === 0);
+  check('S47 where she cut the word herself, her cuts stand', JSON.stringify(K.beginnings(mine)) === JSON.stringify(at) && mine.every((r) => r.by === 'her' && !r.flagged));
 }
 
 /* S34: navigation (docs/hand-navigation.md). The up link's history step and the
@@ -4535,6 +4651,44 @@ async function partTwo(overrides = {}, only = null) {
       check('P41 no page errors', errors.length === 0, errors.join(' | '));
     } });
   }
+  if (want('P42')) {
+    /* One letter as the ideal (docs/hand-ideal-letters-plan.md), on the inner screen held sideways and on the outer one. */
+    const surf = { ...surfaceFor(4, 21), pxPerMm: 5.2, cssWidth: 900, cssHeight: 700 };
+    const lib = ['hand', 'half', 'under', 'number', 'river', 'error', 'time', 'linen', 'women', 'little'].map((w, k) => asWord(surf, w, writeJoined(w, 4, surf, { ...REAL, perRow: 1, seed: 11 + k }), { createdAt: 1000 + k }));
+    const group = { letter: 'e', form: 1, date: '2026-12-30', source: 'words', params: {}, median: MODELS.e };
+    await browserRun(overrides, { touch: true, viewport: { width: 890, height: 626 }, settings: { keySeen: true, targetPicks: { e: group } }, body: async ({ page, base, errors }) => {
+      await page.goto(`${base}/hand.html#/`);
+      await page.evaluate((list) => new Promise((res) => { indexedDB.open('em-hand').onsuccess = (e) => { const t = e.target.result.transaction('specimens', 'readwrite'); for (const x of list) t.objectStore('specimens').put(x); t.oncomplete = res; }; }), lib);
+      await page.reload(); await page.evaluate(() => __hand.recut());
+      const open = async (ch) => { await page.evaluate((x) => { location.hash = `#/choose/${x}`; }, ch); await page.waitForFunction((x) => document.getElementById('idealHead').textContent.endsWith(` ${x}`) && document.querySelector('#idealGrid button') && /looked at/.test(document.getElementById('idealSay').textContent), ch, { timeout: 60000 }); };
+      const look = () => page.evaluate(() => ({ tiles: [...document.querySelectorAll('#idealGrid button')].map((b) => b.dataset.ideal), inked: [...document.querySelectorAll('#idealGrid canvas')].every((c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 200) n++; return n > 60; }),
+        say: document.getElementById('idealSay').textContent, pressed: document.querySelectorAll('#idealGrid [aria-pressed="true"]').length, one: !document.getElementById('idealOne').hidden, over: document.documentElement.scrollWidth - innerWidth, picks: __hand.settings().targetPicks, before: (document.getElementById('chooseIdeal').compareDocumentPosition(document.getElementById('chooseVariants')) & 4) > 0 }));
+      await open('n');
+      const a = await look();
+      check('P42 a letter opens on twelve of her own, drawn, above the groups, with nothing taken and how many read clearly said', a.tiles.length === 12 && new Set(a.tiles).size === 12 && a.inked && a.before && a.pressed === 0 && !a.one && !a.picks.n && /^\d+ of \d+ n’s looked at read clearly as an n\./.test(a.say), JSON.stringify([a.tiles.length, a.inked, a.say]));
+      check('P42 a letter chosen as a group before is listed as not yet one letter', /not yet one letter: e/.test(await page.textContent('#chooseLoose')));
+      await page.click('#idealGrid li:nth-child(4) button');
+      const b = await look(), why = await page.textContent('[data-ideal-why]');
+      check('P42 tapped, it is shown in its word with what it could be read as, and still nothing is taken', b.one && b.pressed === 1 && !b.picks.n && /reads clearly as an n|could be read as/.test(why), why);
+      await page.click('#idealMore');
+      const c = await look();
+      check('P42 more like it: the twelve nearest, that one first', c.tiles[0] === a.tiles[3] && c.tiles.length === 12 && c.tiles.join() !== a.tiles.join(), JSON.stringify([a.tiles[3], c.tiles[0]]));
+      await page.click('#idealGrid li:nth-child(2) button'); await page.click('#idealTake', { timeout: 3000 }).catch(() => {}); await page.waitForSelector('[data-ideal-chosen]', { timeout: 5000 }).catch(() => {});
+      const d = await look(), kept = await page.getAttribute('[data-ideal-chosen]', 'data-ideal-chosen', { timeout: 3000 }).catch(() => null);
+      check('P42 taken, it is hers: that very letter, its ink kept, the group of e left as it was, and no group shown as chosen in its place', d.picks.n && d.picks.n.glyph === c.tiles[1] && d.picks.n.source === 'one' && d.picks.n.ink?.length > 0 && kept === c.tiles[1] && JSON.stringify(d.picks.e) === JSON.stringify(group) && await page.evaluate(() => !document.querySelector('.hd-choose-card input:checked')), JSON.stringify([d.picks.n && d.picks.n.glyph, kept]));
+      await page.reload(); await open('n');
+      check('P42 it is still there when the page is opened again', await page.getAttribute('[data-ideal-chosen]', 'data-ideal-chosen', { timeout: 3000 }).catch(() => null) === c.tiles[1]);
+      await open('e');
+      await page.click('#idealShow [data-show="all"]'); await page.waitForTimeout(100);
+      await page.click('#idealGrid li:first-child button'); await page.click('#idealTake', { timeout: 3000 }).catch(() => {}); await page.waitForSelector('[data-ideal-chosen]', { timeout: 5000 }).catch(() => {});
+      const e = await look();
+      check('P42 one letter taken in place of the group: nothing is left to settle', e.picks.e?.source === 'one' && await page.evaluate(() => !document.getElementById('chooseLoose')));
+      await page.setViewportSize({ width: 466, height: 678 }); await open('l');
+      const f = await look();
+      check('P42 on the outer screen it fits', f.over <= 0 && f.tiles.length > 0, String(f.over));
+      check('P42 no page errors', errors.length === 0, errors.join(' | '));
+    } });
+  }
   if (want('P39')) {
     /* CHECKING THE CUTS (Eva, Dec 30): a word large, its cuts marks ON the ink that slide along the pen's path; lifts shown
        and not asked for; a whole stroke tapped and given to a letter; each letter's shape live; one tap says it is right. */
@@ -4694,7 +4848,7 @@ const MUTANTS = [
   { id: 'the-inner-screen-is-not-named', file: 'hand.js', breaks: ["P41"], from: "scr.role.role === 'inner' ? 'The inner screen' :", to: "" },
   { id: 'the-chooser-is-not-told-the-scales', file: 'hand.js', breaks: ["P41"], from: "const calibrations = settings.calibrations || {}, sys", to: "const calibrations = {}, sys" },
   { id: 'a-thin-letter-is-not-said', file: 'hand.js', breaks: ["P41"], from: "$('chooseReady').hidden = at.get(ch).ready;", to: "$('chooseReady').hidden = true;" },
-  { id: 'the-family-is-not-drawn', file: 'hand.js', breaks: ["P41"], from: "    if (cv) drawForms(", to: "    if (false) drawForms(" },
+  { id: 'the-family-is-not-drawn', file: 'hand.js', breaks: ["P41"], from: "    else if (cv) drawForms(", to: "    else if (false) drawForms(" },
   { id: 'her-examples-are-not-kept', file: 'hand.js', breaks: ["P41"], from: "settings.formSeeds = s; store.saveSettings(settings);", to: "" },
   { id: 'opening-does-not-mark-the-sheets', file: 'hand.js', breaks: ["P40"], from: "progressReady.then(() => store.settleSpecimens()).catch(() => {});", to: "progressReady.catch(() => {});" },
   { id: 'the-chooser-does-not-say-it-is-unsettled', file: 'hand.js', breaks: ["P40"], from: "const back = ch && redo.includes(ch) ?", to: "const back = false ?" },
@@ -4709,6 +4863,8 @@ const MUTANTS = [
   { id: 'scoring-pushes-the-review', file: 'hand.js', breaks: ['P34'], from: "goTo(`#/review/${attempt.id}`, { replace: true });", to: "goTo(`#/review/${attempt.id}`);" },
   { id: 'the-chooser-is-off-the-home-list', file: 'hand.html', breaks: ['P34'], from: '        <li><a class="hd-menu-a" href="#/choose"><span class="hd-menu-name">choose the target hand</span><span class="hd-menu-state" id="menuChoose"></span></a></li>\n', to: '        <li hidden><span id="menuChoose"></span></li>\n' },
   { id: 'the-chooser-opens-at-the-first-letter', file: 'hand.js', breaks: ['P34'], from: "(cp.next || have[0] || null)", to: "(have[0] || null)" },
+  { id: 'an-ideal-is-taken-by-looking', file: 'hand.js', breaks: ['P42'], from: "  if (tapped) host.scrollIntoView({ block: 'nearest' });", to: "  if (tapped) { const t = $('idealTake'); if (t) t.click(); }" },
+  { id: 'more-like-this-shows-the-kinds', file: 'hand.js', breaks: ['P42'], from: "{ ideal.like = x.id; drawIdeal(ch, L);", to: "{ drawIdeal(ch, L);" },
   { id: 'the-chooser-preselects-the-leader', file: 'hand.js', breaks: ['P33'], from: "${picked ? ' checked' : ''}>", to: "${picked || place === 1 ? ' checked' : ''}>" },
   { id: 'a-form-is-called-by-its-letter', file: 'hand-variants.js', breaks: ['P33'], from: "— form ${formNumber(v)} of", to: "— form ${v} of" },
   { id: 'the-capital-beside-the-lowercase', file: 'hand.js', breaks: ['P33'], from: "$('drillGlyph').textContent = prompt.text;", to: "$('drillGlyph').textContent = prompt.variant ? `${prompt.text} ${prompt.variant}` : prompt.text;" },
@@ -4819,6 +4975,29 @@ const SCORE_MUTANTS = [
   { id: 'a-hole-reads-as-home', file: 'hand-nav.js', breaks: ['S34 a hole'], from: "typeof stack[j] === 'string' && ", to: "" },
   { id: 'the-chooser-offers-a-thin-letter-first', file: 'hand-choose.js', breaks: ["S34 the chooser's progress"], from: "next = open.find((x) => x.ready) || open.find", to: "next = open.find" },
   { id: 'a-thin-letter-is-shut', file: 'hand-choose.js', breaks: ["S34 with only thin"], from: " || open.find((x) => x.n) || null;", to: " || null;" },
+  { id: 'an-open-top-is-not-seen', file: 'hand-ideal.js', breaks: ["S48 what a letter could be read as"], from: "export const OPEN = 0.25;", to: "export const OPEN = 9;" },
+  { id: 'a-narrow-loop-is-not-seen', file: 'hand-ideal.js', breaks: ["S48 what a letter could be read as"], from: "export const LOOP = 0.01;", to: "export const LOOP = 0.03;" },
+  { id: 'the-letter-is-read-leaning', file: 'hand-ideal.js', breaks: ["S48 what a letter could be read as"], from: "const k = Math.tan(rad(slant)), S = strokes", to: "const k = 0, S = strokes" },
+  { id: 'a-tails-loop-is-a-bowl', file: 'hand-ideal.js', breaks: ["S48 what a letter could be read as"], from: "rings.filter((r) => (r.v[0] + r.v[1]) / 2 > 0)", to: "rings" },
+  { id: 'a-dip-beside-a-bowl-is-a-gap', file: 'hand-ideal.js', breaks: ["S48 what a letter could be read as"], from: "parted = open && (ring < BOWL || gap.depth > TORN);", to: "parted = open;" },
+  { id: 'mistaken-for-anything', file: 'hand-ideal.js', breaks: ["S48 a letter nearer to her u"], from: "(among && !among.includes(name)) || ", to: "" },
+  { id: 'the-same-sheet-vouches', file: 'hand-ideal.js', breaks: ["S48 the copies written beside it"], from: "if (r.sp === x.g.sp.id) continue; ", to: "" },
+  { id: 'the-kinds-are-a-sample', file: 'hand-ideal.js', breaks: ["S48 the letters shown"], from: "next = far.indexOf(Math.max(...far));", to: "next = heads.length * 5;" },
+  { id: 'the-newest-only', file: 'hand-ideal.js', breaks: ["S48 they come evenly"], from: "return evenlySpaced(clean, cap).map(", to: "return clean.slice(-cap).map(" },
+  { id: 'a-flagged-cut-is-offered', file: 'hand-ideal.js', breaks: ["S48 they come evenly"], from: "const clean = glyphs.filter((g) => !g.rec.flagged).sort(", to: "const clean = [...glyphs].sort(" },
+  { id: 'one-letter-is-not-put-on-her-slant', file: 'hand-ideal.js', breaks: ["S48 what is kept"], from: "  m.reg = regularise(", to: "  m.reg = null && regularise(" },
+  { id: 'another-the-same-day-is-lost', file: 'hand-choose.js', breaks: ["S48 another one taken"], from: " && cur.glyph === e.glyph) continue;", to: ") continue;" },
+  { id: 'its-group-goes-by-number', file: 'hand-choose.js', breaks: ["S48 the group it came from"], from: "  if (holds) return holds.v;\n", to: "" },
+  { id: 'the-capital-counts-as-alike', file: 'hand-ideal.js', breaks: ["S48 a letter that looks like one already chosen"], from: " && (p.letter === p.letter.toLowerCase()) === (ch === ch.toLowerCase())", to: "" },
+  { id: 'a-late-second-stroke-stays-in-line', file: 'hand-cross.js', breaks: ["S47 an x or an X", "S47 it begins and ends"], from: "&& main.length > 1) next.push(", to: "&& false) next.push(" },
+  { id: 'a-loop-is-a-crossing', file: 'hand-cross.js', breaks: ["S47 a crossing is found"], from: "      if (s != null ? top * foot > 0 : top * foot < 0 || I.at[p][0] === I.at[q][0]) continue;\n", to: "" },
+  { id: 'two-bows-are-no-x', file: 'hand-cross.js', breaks: ["S47 a crossing is found", "S47 an x or an X"], from: "const TOUCH = 0.15;", to: "const TOUCH = 0;" },
+  { id: 'an-arm-runs-up-the-next-stem', file: 'hand-cross.js', breaks: ["S47 a second stroke that runs up"], from: "if (ch !== 'X' && I.at[p][0] !== I.at[q][0]) for", to: "if (false) for" },
+  { id: 'a-join-runs-into-the-x', file: 'hand-read.js', breaks: ["S47 it is cut outside its arms"], from: "[mine[j].arms ? mine[j].arms.hi - 2 : s, mine[j + 1].arms ? mine[j + 1].arms.lo + 2 : r.spans[j + 1][1]]", to: "[s, r.spans[j + 1][1]]" },
+  { id: 'the-late-stroke-has-no-width', file: 'hand-cut.js', breaks: ["S47 a second stroke put in"], from: "const both = owned[j].filter((st) => cross(j, st));", to: "const both = [];" },
+  { id: 'the-late-stroke-loses-a-join', file: 'hand-cut.js', breaks: ["S47 taking the joins off"], from: "st.size >= BODY_MIN && !st.cross)", to: "st.size >= BODY_MIN)" },
+  { id: 'an-x-keeps-its-old-cut', file: 'hand-cut.js', breaks: ["S47 a word with no x"], from: " && String(sp.cutModels || '').endsWith(crossKey(sp.text || ''))", to: "" },
+  { id: 'learning-reads-the-crossing-too', file: 'hand-read.js', breaks: ["S47 no other letter"], from: "margins = false, cross = false }", to: "margins = false, cross = true }" },
   { id: 'only-two-capitals-have-a-shape', file: 'hand-skeleton.js', breaks: ["S46 every letter"], from: "\n};", to: "\n};\nfor (const ch of 'BCDEFGHIKLMNOPQRSTUVWXYZ') delete SKELETON[ch];" },
   { id: 'a-capitals-arms-are-crossbars', file: 'hand-read.js', breaks: ["S46 the bars of a capital"], from: "if (/^[A-Z]./.test(text)) marks = marks.filter(", to: "if (false) marks = marks.filter(" },
   { id: 'a-new-word-waits-to-be-learned', file: 'hand-models.js', breaks: ["S46 one word more"], from: "  if (whole) return", to: "  if (false) return" },
@@ -4854,7 +5033,7 @@ const SCORE_MUTANTS = [
   { id: 'the-fit-ranked-backwards', file: 'hand-choose.js', breaks: ['S31 the coherent variant ranks first'], from: "['fit', vs.map((x) => x.m.fit), 'low'],", to: "['fit', vs.map((x) => x.m.fit), 'high']," },
   { id: 'the-join-ranked-backwards', file: 'hand-choose.js', breaks: ['S31 an exit that runs on'], from: "['join', vs.map((x) => x.m.join), 'high'],", to: "['join', vs.map((x) => x.m.join), 'low']," },
   { id: 'capitals-compared-with-lowercase', file: 'hand-choose.js', breaks: ['S31 a capital is compared'], from: "    if (other === ch || caseOf(other) !== caseOf(ch) || other.length !== 1", to: "    if (other === ch || other.length !== 1" },
-  { id: 'a-new-pick-forgets-the-old', file: 'hand-choose.js', breaks: ['S31 the same picks again'], from: "const history = cur ? [...(cur.history || []), { form: curBare.form, date: curBare.date, params: curBare.params }] : [];", to: "const history = [];" },
+  { id: 'a-new-pick-forgets-the-old', file: 'hand-choose.js', breaks: ['S31 the same picks again'], from: "const history = cur ? [...(cur.history || []), { form: curBare.form, date: curBare.date, params: curBare.params, ...(curBare.glyph ? { glyph: curBare.glyph, word: curBare.word } : {}) }] : [];", to: "const history = [];" },
   { id: 'an-old-pick-loses-its-form', file: 'hand-choose.js', breaks: ['S31 a file or a pick from before'], from: "(Number.isInteger(e.form) ? e.form : formNumber(e.variant));", to: "e.form;" },
   { id: 'joins-counted-as-the-form', file: 'hand-choose.js', breaks: ['S38 the letters in her words are sorted'], from: "const TRIM_IN = [0, 0.5, 1], TRIM_OUT = [0, 0.45];", to: "const TRIM_IN = [0], TRIM_OUT = [0];" },
   { id: 'the-nearest-form-always-wins', file: 'hand-choose.js', breaks: ['S38 between two forms'], from: "if (ds[0].d > FORM_CLEAR * ds[1].d)", to: "if (false)" },

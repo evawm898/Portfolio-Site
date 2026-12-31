@@ -36,7 +36,9 @@
    `width` is the glyph from cut to cut, as it leans; `body` the same set upright:
    the one to compare with a letter written alone. (Taking the joins off first
    was tried and made it LESS steady: where a join ends is itself a guess.) Both
-   leave dots and crossbars out. `size` is how tall the word's small letters are, in x-heights
+   leave dots and crossbars out; the second stroke of an x is not one, and
+   counts. A piece with `cross: true` is that stroke where it was put in after
+   the letters that follow: with the marks, last in `pieces`. `size` is how tall the word's small letters are, in x-heights
    of the ruling. kind: 'start' / 'end' (of the word), 'lift', 'baseline', 'top'.
    by: 'her' for a word she cut or accepted, else 'page'. how, on hers:
    'accepted', 'corrected', 'checked' (which of the two was not recorded) or
@@ -48,6 +50,7 @@
 import { trackOf, pathOf, offness } from './hand-align.js';
 import { isWordSpecimen, wordReps, correctionOf, inkOf, readWord, joinAt, cutPoint, TOP } from './hand-read.js';
 import { MODEL_VERSION } from './hand-models.js';
+import { CROSSED, CROSS_VERSION, hasCrossing } from './hand-cross.js';
 
 export { isWordSpecimen, wordReps };
 
@@ -93,9 +96,10 @@ function finely(st, s0, s1) {
   p.push(s1);
   return { p, v: p.map((s) => pointAt(st.uv, s)[1]) };
 }
-/* How wide a stretch of ink is, set upright, in x-heights of the ruling. */
-function uprightWidth(I, s, e, scale) {
+/* How wide a stretch of ink is, set upright, in x-heights of the ruling. `more`: the upright places of other strokes of the letter. */
+function uprightWidth(I, s, e, scale, more = []) {
   let x0 = Infinity, x1 = -Infinity;
+  for (const us of more) for (const u of us) { if (u < x0) x0 = u; if (u > x1) x1 = u; }
   for (let i = s; i <= e; i++) { if (I.u[i] < x0) x0 = I.u[i]; if (I.u[i] > x1) x1 = I.u[i]; }
   return (x1 - x0) * scale;
 }
@@ -107,7 +111,7 @@ export function cutWord(strokes, text, rep, letters, mine = null) {
   const at = mine && mine.at && mine.at.length === text.length - 1 ? mine.at : null, ink = inkOf(strokes, text, at && mine.own);
   const none = (code, note, guess = null) => [...text].map((ch, i) => ({ ch, i, rep, word: text, base: r4(ink.base), left: null, width: null, body: null, pieces: [], entry: null, exit: null, flagged: true, why: [code], note, ...(guess && i === 0 ? { guess } : {}), by: code === 'out' ? 'her' : 'page', ...(code === 'out' ? { how: 'out' } : {}) }));
   if (mine && mine.out) return none('out', 'left out');
-  const r = readWord(ink, letters, { at, margins: !at });
+  const r = readWord(ink, letters, { at, margins: !at, cross: true });
   if (!r) return none('failed', 'no reading covers the ink');
   const { I, spans, margin, split, base, scale } = r, { main, marks } = split, fitted = r.letters;
 
@@ -120,7 +124,7 @@ export function cutWord(strokes, text, rep, letters, mine = null) {
       return { st, s, kind: v - base > TOP * scale ? 'top' : 'baseline' };
     }
     if (I.lift[e + 1]) return { lift: e + 1 };
-    const [a, b] = joinAt(I, e, spans[j][0], spans[j + 1][1]), st = main[I.at[a][0]];
+    const [a, b] = joinAt(I, e, ...(r.limits ? r.limits[j] : [spans[j][0], spans[j + 1][1]])), st = main[I.at[a][0]];
     if (b <= a) return { st, s: I.at[e][1], kind: I.v[e] > TOP ? 'top' : 'baseline' };
     const { p, v } = finely(st, I.at[a][1], I.at[b][1]), x = cutPoint(v.map((y) => (y - base) / scale));
     return { st, s: p[x.i], kind: x.kind };
@@ -142,6 +146,7 @@ export function cutWord(strokes, text, rep, letters, mine = null) {
   const why = spans.map(([s, e], j) => {
     const w = new Set(), { forms } = fitted[j];
     if (at) return w;
+    if (fitted[j].arms) { if ((j && margin[j - 1] < MARGIN) || (j < margin.length && margin[j] < MARGIN)) w.add('close'); return w; }      // its crossing was found: that is the letter
     if (!forms.some((f) => f.n)) { w.add('unknown'); return w; }
     const p = pathOf(I, forms, s, e, j === 0, j === text.length - 1);
     const o = p ? offness(I, s, p, (j && I.lift[s] ? 1 : 0) + (e + 1 < I.n && I.lift[e + 1] ? 1 : 0)) : 1;
@@ -170,6 +175,8 @@ export function cutWord(strokes, text, rep, letters, mine = null) {
     const j = d.indexOf(Math.min(...d));
     return Number.isFinite(d[j]) ? j : -1;
   };
+  // the second stroke of an x is as much the letter as the first: it counts in its width
+  const cross = (j, st) => CROSSED.includes(text[j]) && st.size >= BODY_MIN * scale;
   for (const m of marks) {
     if (m.letter != null) { owned[Math.min(text.length - 1, Math.max(0, m.letter))].push(m.st); continue; }
     let j = nearest(m.st, (ch) => (m.kind === 'dot' ? 'ij'.includes(ch) : 'tf'.includes(ch)));
@@ -190,13 +197,15 @@ export function cutWord(strokes, text, rep, letters, mine = null) {
   const joint = cuts.map((c) => (c.lift != null ? null : vec(c.kind, c.st, c.s, 0.05)));
   return spans.map(([s, e], j) => {
     const ps = runs[j], pieces = ps.map(({ stroke, from, to }) => ({ stroke, from, to }));
-    for (const st of owned[j]) pieces.push({ stroke: st.index, from: 0, to: st.uv.length - 1 });
+    for (const st of owned[j]) pieces.push({ stroke: st.index, from: 0, to: st.uv.length - 1, ...(cross(j, st) ? { cross: true } : {}) });
+    const both = owned[j].filter((st) => cross(j, st));
     let x0 = Infinity, x1 = -Infinity;
+    for (const st of both) { x0 = Math.min(x0, st.bb.x0); x1 = Math.max(x1, st.bb.x1); }
     for (const pc of ps) for (const [u] of pieceUv(pc.st.uv, pc)) { x0 = Math.min(x0, u); x1 = Math.max(x1, u); }
     const head = ps[0], tail = ps[ps.length - 1];
     const entry = (j && joint[j - 1]) || vec(j ? 'lift' : 'start', head.st, head.from, 0.3), exit = joint[j] || vec(j < text.length - 1 ? 'lift' : 'end', tail.st, tail.to, 0.3);
     const rel = (x) => ({ kind: x.kind, at: [r4(x.abs[0] - x0), r4(x.abs[1])], dir: x.dir });
-    return { ch: text[j], i: j, rep, word: text, base: r4(base), size: r4(scale), left: r4(x0), width: r4(x1 - x0), body: r4(uprightWidth(I, s, e, scale)), pieces, marks: owned[j].length, entry: rel(entry), exit: rel(exit), flagged: why[j].size > 0, why: [...why[j]], by: mine ? 'her' : 'page', ...(mine ? { how: mine.how || 'checked', ...((mine.moved || []).includes(j) ? { moved: true } : {}) } : {}) };
+    return { ch: text[j], i: j, rep, word: text, base: r4(base), size: r4(scale), left: r4(x0), width: r4(x1 - x0), body: r4(uprightWidth(I, s, e, scale, both.map((st) => st.uv.map(([u, v]) => (u - (v - base) * ink.shear) / scale)))), pieces, marks: owned[j].length, entry: rel(entry), exit: rel(exit), flagged: why[j].size > 0, why: [...why[j]], by: mine ? 'her' : 'page', ...(mine ? { how: mine.how || 'checked', ...((mine.moved || []).includes(j) ? { moved: true } : {}) } : {}) };
   });
 }
 /* Where the letters of a cut repetition begin, as a correction holds it: [[stroke, sample], …] for each letter after the
@@ -209,11 +218,14 @@ export function beginnings(records) {
 /* ------------------------------------------------------ a stored specimen */
 /* What a stored cut was made of: the models, and her corrections. */
 const mineKey = (sp) => (sp.cuts && sp.cuts.length ? JSON.stringify(sp.cuts.map((c) => [c.strokes, c.at || null, c.own || null, !!c.out, ...(c.how ? [c.how, c.moved] : [])])) : '');
-const madeOf = (sp, models) => `${models.key}/${mineKey(sp).length ? hashOf(mineKey(sp)) : '0'}`;
+/* A word with an x says which reading of the crossing it was cut by (hand-cross.js), so that one can change and leave every
+   other word's cut as it is. */
+const crossKey = (text) => (hasCrossing(text) ? `/x${CROSS_VERSION}` : '');
+const madeOf = (sp, models) => `${models.key}/${mineKey(sp).length ? hashOf(mineKey(sp)) : '0'}${crossKey(sp.text)}`;
 function hashOf(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0).toString(16); }
 /* Were its stored glyphs cut by this version, with these models and her corrections as they are now? */
 export function isCurrentCut(sp, models = null) {
-  return sp.cutVersion === CUT_VERSION && Array.isArray(sp.glyphs) && (!models || sp.cutModels === madeOf(sp, models));
+  return sp.cutVersion === CUT_VERSION && Array.isArray(sp.glyphs) && String(sp.cutModels || '').endsWith(crossKey(sp.text || '')) && (!models || sp.cutModels === madeOf(sp, models));
 }
 /* Every glyph record of a word specimen: the stored ones while they are current, else cut now. With no models a stale
    word has none. */
@@ -247,7 +259,7 @@ export function glyphUnit(sp, rec) {
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, len = 0;
     uv.forEach(([u, v], i) => { x0 = Math.min(x0, u); x1 = Math.max(x1, u); y0 = Math.min(y0, v); y1 = Math.max(y1, v); if (i) len += Math.hypot(u - uv[i - 1][0], v - uv[i - 1][1]); });
     const smp = sp.strokes[pc.stroke].samples, t = (s) => { const i = Math.floor(s), n = Math.min(smp.length - 1, i + 1); return smp[i][2] + (smp[n][2] - smp[i][2]) * (s - i); };
-    return { index: pc.stroke, row: rep.row, uv, bb: { x0, y0, x1, y1 }, len, size: Math.max(x1 - x0, y1 - y0), t0: t(pc.from), t1: t(pc.to) };
+    return { index: pc.stroke, row: rep.row, uv, ...(pc.cross ? { cross: true } : {}), bb: { x0, y0, x1, y1 }, len, size: Math.max(x1 - x0, y1 - y0), t0: t(pc.from), t1: t(pc.to) };
   });
   return strokes.length && strokes.every(Boolean) ? { row: rep.row, strokes } : null;
 }
@@ -264,7 +276,7 @@ export function pieceUv(uv, { from, to }) {
 export function trimJoins(unit, inn, out) {
   if (!inn && !out) return unit;
   const drop = (uv, d) => { let k = 0, L = 0; while (k + 1 < uv.length && L < d) { L += Math.hypot(uv[k + 1][0] - uv[k][0], uv[k + 1][1] - uv[k][1]); k++; } return uv.slice(k); };
-  const main = unit.strokes.filter((st) => st.size >= BODY_MIN);
+  const main = unit.strokes.filter((st) => st.size >= BODY_MIN && !st.cross);          // the late stroke of an x carries no join
   if (!main.length) return null;
   const strokes = unit.strokes.map((st) => {
     let uv = st.uv;

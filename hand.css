@@ -81,6 +81,8 @@ a.hd-menu-a:hover { background: var(--color-raised); }
 .hd-choose-progress b { font-weight: 500; display: block; margin-bottom: 8px; }
 .hd-choose-next { display: flex; flex-wrap: wrap; gap: 8px; }
 .hd-choose-next .hd-btn { gap: 10px; }
+.hd-choose-loose { display: block; margin-top: 8px; color: var(--hd-dim); }
+.hd-choose-loose a { display: inline-block; min-width: 28px; padding: 6px 4px; text-align: center; }
 .hd-choose-next .hd-menu-name { font-size: 13px; }
 .hd-choose-next .hd-menu-state { color: var(--hd-dim); font-size: 11px; }
 
@@ -334,6 +336,23 @@ circle.hd-chart-line--current { fill: var(--hd-petrol); }
 .hd-choose-family a[aria-current] { border-color: var(--color-petrol); color: var(--hd-ink); }
 .hd-choose-family canvas { display: block; width: 100%; height: 76px; }
 .hd-choose-card .hd-choose-pair { margin-top: 10px; }
+/* choosing one letter: the kinds, then the one she points at beside what it could be read as */
+.hd-ideal { margin: 14px 0 26px; }
+.hd-ideal h2 { margin: 14px 0 6px; }
+.hd-ideal-say { font-size: 13px; line-height: 1.5; margin: 4px 0 10px; }
+.hd-ideal-grid { list-style: none; margin: 12px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 8px; }
+.hd-ideal-grid button { all: unset; box-sizing: border-box; display: block; width: 100%; height: 100%; cursor: pointer; border: 1px solid var(--hd-line); padding: 4px 6px 6px; }
+.hd-ideal-grid button:focus-visible { outline: 2px solid var(--color-petrol); outline-offset: 1px; }
+.hd-ideal-grid button[aria-pressed="true"] { border-color: var(--color-petrol); box-shadow: inset 0 0 0 1px var(--color-petrol); }
+.hd-ideal canvas { display: block; width: 100%; height: 104px; }
+.hd-ideal-cap { display: block; font-size: 11px; line-height: 1.4; color: var(--hd-dim); }
+.hd-ideal-cap b { font-weight: 500; color: var(--hd-ink); }
+.hd-ideal-one { border: 1px solid var(--color-petrol); padding: 12px; }
+.hd-ideal-one p { font-size: 13px; line-height: 1.5; margin: 8px 0; }
+.hd-ideal-one .hd-row { margin-top: 10px; }
+.hd-ideal-beside { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 8px; }
+.hd-ideal-beside figure { margin: 0; }
+.hd-ideal-beside figcaption { font-size: 11px; color: var(--hd-dim); }
 #chooseWords { grid-column: 1 / -1; margin: 0; }
 
 /* the words to write next (docs/hand-words-plan.md) */

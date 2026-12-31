@@ -521,7 +521,6 @@ async function partOne(M) {
       lineTo(x, y) { cur.pts.push([x, y]); },
       closePath() {},
       arc(x, y, r, a0, a1, ccw) { if (cur) { cur.arc = true; cur.ccw = !!ccw; cur.r = r; cur.c = [x, y]; } },
-      ellipse() { cur = { pts: [], arc: true, eye: true }; path.push(cur); },
       fill(rule) { ops.push({ fill: this._f, path, rule }); },
       save() {}, restore() {}, translate() {}, rotate() {}, scale() {}, clearRect() {}, stroke() {},
     };
@@ -538,6 +537,7 @@ async function partOne(M) {
     for (const e of E) { const r = C.rehearse(e.id, { seed: 3, dt: 1 / 60 }); for (let k = 0; k < r.samples.length; k += 3) out.push(null); out.push(r.cat); }
     return out.filter(Boolean);
   };
+  // ONE FILL AND NOTHING ELSE: no eyes and no other mark is laid on a cat (Eva, Dec 31)
   check('a cat is one ink fill, every part of it wound the same way', () => {
     let fills = 0, subpaths = 0, reversed = 0, folded = 0, cats = 0, bands = 0, untangent = 0, worstCos = 0;
     // a capsule is two discs and the band between them (in that order); the
@@ -555,12 +555,11 @@ async function partOne(M) {
       const { ctx, ops } = recorder();
       draw.drawCat(ctx, view, rig.solveRig(c));
       cats++;
-      const ink = ops.filter(o => o.fill === draw.PALETTE.cat && o.path.some(sp => !sp.eye));
-      fills += ink.length;
-      assert(ink.length === 1, `${ink.length} ink fills for one cat — two fills of one colour leave a hairline where they meet`);
-      for (const o of ops.filter(q => q.fill === draw.PALETTE.cat || q.fill === draw.PALETTE.catFar)) o.path.forEach((sp, k) => {
+      fills += ops.length;
+      assert(ops.length === 1 && ops[0].fill === draw.PALETTE.cat, `${ops.length} fills for one cat (${ops.map(o => o.fill).join(', ')}) — a cat is one shape in one ink, with nothing drawn on it`);
+      for (const o of ops) o.path.forEach((sp, k) => {
         const A = o.path[k - 2], B = o.path[k - 1];
-        if (!sp.arc && !sp.eye && sp.pts.length === 4 && A && B && A.arc && B.arc && A.c && B.c) {
+        if (!sp.arc && sp.pts.length === 4 && A && B && A.arc && B.arc && A.c && B.c) {
           bands++;
           const [a1, b1, b2, a2] = sp.pts;
           const w = Math.max(tangentCos(a1, A.c, b1), tangentCos(b1, B.c, a1), tangentCos(b2, B.c, a2), tangentCos(a2, A.c, b2));
@@ -568,8 +567,7 @@ async function partOne(M) {
           if (w > 1e-6) untangent++;
         }
       });
-      for (const o of ops.filter(q => q.fill === draw.PALETTE.cat || q.fill === draw.PALETTE.catFar)) for (const sp of o.path) {
-        if (sp.eye) continue;
+      for (const o of ops) for (const sp of o.path) {
         subpaths++;
         if (sp.arc) { if (sp.ccw) reversed++; continue; }
         if (sp.pts.length < 3) continue;
@@ -618,8 +616,8 @@ async function partOne(M) {
   // ways: every named colour but the cat's sits above a luminance floor (a
   // contrast of 1.3 against black), and every fill the FRONT plane actually
   // makes over a stretch of the director — the furniture's replayed brush
-  // marks, the shadows, the cats — is the cat's ink, its eyes, a shadow, or a
-  // named palette colour.
+  // marks, the shadows, the cats — is the cat's ink, a shadow, or a named
+  // palette colour.
   check('the cats are the only true blacks: every other colour is a named palette colour above a floor', () => {
     const lum = (hex) => {
       const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
@@ -642,7 +640,7 @@ async function partOne(M) {
       draw.drawActors(ctx, view, D.cats, [], D.cats.map(rig.solveRig));
       for (const o of ops) {
         const f2 = String(o.fill).toLowerCase();
-        if (f2 === draw.PALETTE.cat || f2 === draw.PALETTE.eye || f2.startsWith(`rgba(${draw.PALETTE.shadow},`)) continue;
+        if (f2 === draw.PALETTE.cat || f2.startsWith(`rgba(${draw.PALETTE.shadow},`)) continue;
         if (!named.has(f2)) stray.add(f2);
         seen.set(f2, (seen.get(f2) || 0) + 1);
       }
@@ -723,7 +721,7 @@ async function partOne(M) {
         const c = contrast(seen(rgb, a, l));
         if (c < least) { least = c; which = `${k} at ${new Date(noon(0) + q * 30 * MIN).toISOString().slice(11, 16)} UTC`; }
       }
-      draw.drawActors(ctx, view, D.cats, [], rigs, { eyes: true }, L);
+      draw.drawActors(ctx, view, D.cats, [], rigs, L);
       const cats = ops.filter(o => o.fill === '#000000').length;
       assert(cats === D.cats.length, `${cats} black fills for ${D.cats.length} cats at half-hour ${q}`);
     }

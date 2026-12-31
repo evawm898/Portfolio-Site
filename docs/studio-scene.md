@@ -1,6 +1,6 @@
 # Scene 4 — the studio bay window, three cats, rain, and the hour
 
-`/scene.html?scene=4` (`?dev=1` for the tuning harness, `?eyes=0` for the cats without eyes).
+`/scene.html?scene=4` (`?dev=1` for the tuning harness).
 A real bay window drawn from its photograph, a perch graph, three black cats, permanent rain,
 and the light of whatever time it is in Boston.
 
@@ -10,17 +10,16 @@ supersedes everything older than it about how the room looks and the walk.
 
 ## The cats redrawn, and the day (Dec 31, the second brief)
 
-### OPEN: the eyes. Eva's to rule, not a session's
-Classic silhouettes are usually eyeless. The large white eyes were what kept the cats readable
-on dark furniture. Both are drawn by the same code: plain white almonds (the default, only
-because the page had eyes before), or none (`?eyes=0`). The pair:
-`node tools/shot-scene-studio-style.mjs <out.png> --set eyes`. Either way a cat turned away
-shows no eyes (ruled Nov 5, still standing).
+### No eyes. RULED (Eva, Dec 31)
+She was shown both, on the chaise and on the floor, and chose eyeless. **A cat is one black shape
+with nothing drawn on it**; the gate asks for exactly one fill. The almonds are gone, and with them
+the blinks, the lids and the eye colour. What carries a cat on dark furniture is its outline and
+the light behind it, so a change to the night light owes a look at `shot-scene-studio-style.mjs`.
 
 ### Withdrawn
 The cute-cartoon target of Nov 5: no visible legs, ring eyes, whiskers, the oversized head,
 ears cut from paper to face the camera. The section "The visual style (Nov 5)" is history
-except for: one ink fill, pure `#000000`, one winding, tangent bands, no eyes on a back view.
+except for: one ink fill, pure `#000000`, one winding, tangent bands.
 
 ### What was wrong with the cats, ranked (from a sheet of every pose)
 1. No legs: four stumps under a slab. Nothing said elbow, stifle or hock.
@@ -101,9 +100,9 @@ lamps' colour and reach; the pictures' subjects.
 
 **Measured:** `verify-scene-studio.mjs` 52 of 52 (41 in Node, 11 on the page); `--negative-control` 27
 of 27; `verify-scene.mjs` 145 of 145. Every program's worst velocity refinement ratio 0.52, its
-acceleration 0.71; forepaws meet a surface at 0.29 cm/s at most. Over 25 minutes: 207 actions, 7.2 s
-apart on average, a cat busy 89 % of the time, two travelling at once 6.9 %. A frame costs 4.1 ms in
-the middle, 5.2 at p99, 7.4 at the worst (it was 2.6 at p99 with two cats and one light); laying
+acceleration 0.71; forepaws meet a surface at 0.29 cm/s at most. Over 25 minutes: 212 actions, 7.1 s
+apart on average, a cat busy 89 % of the time, two travelling at once 5.0 %. A frame costs 4.8 ms in
+the middle, 6.2 at p99, 7.8 at the worst (it was 2.6 at p99 with two cats and one light); laying
 the paint afresh after a resize costs about 200 ms once.
 
 ## What existed, and what this extends
@@ -137,7 +136,7 @@ the paint afresh after a resize costs about 200 ms once.
 | `tools/verify-scene-studio.mjs` | the gate (Node + browser; `--negative-control`, 27 mutants) |
 | `tools/shot-scene-studio.mjs` | the key-frame contact sheets → `docs/img/studio-cat-jumps.png` |
 | `tools/shot-scene-studio-poses.mjs` | every pose a cat can be in, on one sheet |
-| `tools/shot-scene-studio-style.mjs` | every cat on every surface at any hour, with how well each reads there; `--set eyes` for the open question → `docs/img/studio-cat-style.png` |
+| `tools/shot-scene-studio-style.mjs` | every cat on every surface at any hour, with how well each reads there → `docs/img/studio-cat-style.png` |
 | `tools/record-scene-studio.mjs` | moving pictures: the director at real speed, a walk or a leg at 240 Hz, the wheel through a day, and stills by the hour (exact frames, the shell paused; videos are NOT committed) |
 
 ## The reference overhaul (Dec 31)
@@ -187,7 +186,7 @@ hull of its spine, two leg masses, two shoulder blades (or haunches) and the bel
 step lifts the line of the back. Each mass follows its paw; a short stub joins them. A
 planted paw stands below the body and one picked up goes into it. The two DRAPES and the
 belly fillet described under "The visual style" are gone; every ruling there stands (one
-ink, no legs, ring eyes, no eyes on a back view).
+ink; the legs and the ring eyes have since gone the other way).
 
 **The jumps**, judged on the silhouette: phases, apex rule and forepaw-first are kept.
 - A lander looks up and ahead at touchdown. It used to keep looking at its landing spot, by

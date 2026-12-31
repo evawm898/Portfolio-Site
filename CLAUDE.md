@@ -11344,11 +11344,11 @@ its clock, slowed to 0.22 under reduced motion, never stopped; no toggle. A jump
 body offset breaks C2: run the gate's continuity checks after adding one. Mutants split with `--mutant=a,b` over processes.
 **The cats redrawn, and the day (Dec 31, second brief — read that section of the doc first; it supersedes every line above on how
 a cat looks, how many there are, and the light):** classic pure-black silhouettes with visible legs (the Nov 5 no-legs look, ring eyes
-and whiskers are withdrawn); three cats, still never two on one perch. **OPEN, Eva's to rule: eyes or none** (`?eyes=0`); do not pick.
+and whiskers are withdrawn); three cats, still never two on one perch. **NO EYES (Eva, Dec 31, ruled from the pair)**: one fill, nothing on it.
 `studio-light.js` is the hour: the sun over Boston computed from the clock, three states as rows of one table, `seen = paint × light +
 lift`; the PALETTE is the room by day, and the cats are never multiplied by anything. Scroll moves the hour and lets go back to now.
 Lamps and the art are data (`LAMPS`, `ART`). A knee is a drawn point now, so anything feeding a leg must be C2: no clamps, and nothing
-that switches on `cat.free`. Sheets: `shot-scene-studio-poses.mjs`, `shot-scene-studio-style.mjs` (`--set eyes`).
+that switches on `cat.free`. Sheets: `shot-scene-studio-poses.mjs`, `shot-scene-studio-style.mjs`.
 
 ## Artist Tracker (`artist-tracker.html`)
 
@@ -13418,6 +13418,14 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   - **Coverage bars.** Under 6 reps is too thin; 12 reps over 2 sessions is judgeable. These are placements, Eva's to
     rule.
   - Gate: S30–S32 / P33, fourteen mutants.
+- **x AND X ARE FOUND BY THEIR CROSSING (Eva, Dec 31; read `docs/hand-crossing-letters-plan.md` before touching `hand-cross.js`, `readCrossed` or `crossKey`).**
+  Both strokes are the x whatever their order, a second one put in after the word too; it has no learned shape. Only words with an x carry `CROSS_VERSION`,
+  so bump that and nothing else is cut again. Learning must go on reading an x the old way. Her letter size moves a few per cent between sittings. Gate S47.
+- **ONE LETTER AS THE IDEAL (Eva, Dec 31; read `docs/hand-ideal-letters-plan.md` before touching `hand-ideal.js` or `showIdeal` in hand.js).** `#/choose` leads with
+  twelve of her own letters, the ones that differ most, each saying what it could be read as; she takes one (`source: 'one'`, `glyph`, `ink`). A group's average is still a
+  pick, listed as "not yet one letter".
+  - "Could be read as" is judged by what a reader sees: the rings a letter closes and the gap open at its top. Never by how usual it is: her usual a can be a doubtful one.
+  - Nearness is said only for letters people mistake for each other (`MISREAD`), against words from other sheets. The bars were set by eye on her sheets. Gate S48 / P42.
 - **CAPITALS, ONE SCALE, EVERY LETTER OPEN (Eva, Dec 30; read `docs/hand-capitals-and-scale-plan.md` before touching `hand-skeleton.js`, `stillGood`,
   `beingWritten`, `toTrueScale`, `onScale` or `chooserProgress`).**
   - Every letter needs a starting shape in `hand-skeleton.js`; one without fails nearly every word it is in, and flags the letters after it.
@@ -13442,6 +13450,10 @@ follows it) and `docs/draper-format.md` (the pattern file) first.
 - **A project stores its block and its steps, never the finished pattern** (`draper/project.js`, `store.js`). Every edit is a step from
   `draper/steps.js`, with a one-line text form (`docs/draper-ops.md`); a new operation goes in both, or the gate fails.
 - Pencil and finger never do each other's work: only the pencil moves, pulls and deletes, only fingers pan and zoom (`view.js`).
+- Pencil gestures (`view.js`): two taps on an EDGE add a corner, three taps on a POINT delete it. The targets differ on purpose, so
+  nothing waits on a timer; keep it that way.
+- **`/draper-next` is a PROTOTYPE of another layout** (home, a rail of six steps, a status strip, one context panel; Dec 31). It saves
+  nothing and never writes the store. Read `docs/draper-usability-audit.md` before touching it; whether to adopt it is Eva's decision.
 - Gate: `node tools/draper/verify-draper.mjs` (`--no-browser` for the Node part, `--negative-control`, `--page-control`); CI
   `draper-gate.yml`. After changing the bodice generator run it, and paste the file into the format document (D2 holds them equal).
 

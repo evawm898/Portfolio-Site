@@ -232,13 +232,22 @@
       <div class="hd-eyebrow">Target hand</div>
       <h1>Choose each letter</h1>
       <p class="hd-choose-progress" id="chooseProgress"></p>
-      <p class="hd-sub">&mdash; every form of the letter, side by side: the words it came from with the letter picked out, then the same form written on its own (your reps and their median) and that median regularised onto your system. The measurable criteria rank them, in your order (system fit, distinguishability, repeatability, join); the ranking is information, and the pick is yours. Character is not scored.</p>
+      <p class="hd-sub">&mdash; choose one letter you wrote as the one the rest should look like. Each says what else it could be read as. Below, the same letters in groups, with what can be measured of each.</p>
     </header>
     <p class="hd-trend" id="chooseSystem"></p>
     <div class="hd-ctrl"><label for="chooseLetter">letter</label><select id="chooseLetter"></select><span class="hd-trend" id="chooseStatus"></span></div>
     <div id="chooseRedo" class="hd-choose-redo" hidden></div>
     <div id="chooseFamily" class="hd-choose-family"></div>
     <p id="chooseReady" class="hd-choose-redo" hidden></p>
+    <section id="chooseIdeal" class="hd-ideal" aria-labelledby="idealHead" hidden>
+      <h2 id="idealHead"></h2>
+      <div id="idealChosen"></div>
+      <p id="idealSay" class="hd-ideal-say" aria-live="polite"></p>
+      <div class="hd-row" id="idealShow"></div>
+      <ul id="idealGrid" class="hd-ideal-grid"></ul>
+      <div id="idealOne" class="hd-ideal-one" hidden></div>
+    </section>
+    <h2 id="chooseGroups">In groups, measured</h2>
     <div id="chooseForms" class="hd-choose-redo" hidden></div>
     <div id="chooseVariants" class="hd-choose-grid"></div>
     <details id="chooseDropped" class="hd-choose-dropped" hidden></details>
