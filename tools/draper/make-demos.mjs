@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import BODICE from '../../draper/examples/bodice.js';
 import * as M from '../../draper/model.js';
 import { lengthenLine } from '../../draper/make.js';
+import { matchPoint } from '../../draper/ops.js';
 import * as P from '../../draper/project.js';
 import { bundle, readCard } from '../../draper/sim/card.js';
 
@@ -64,6 +65,8 @@ const knit = {
   ],
 };
 const lined = (pattern) => { let p = M.parse(pattern); for (const piece of Object.keys(p.pieces)) if (!(p.pieces[piece].lines || []).length) p = lengthenLine(p, { piece, line: [[-5, 33], [60, 33]] }).pattern; return p; };
+/* A seam between two curved edges carries two numbered match points (the review stops export without them): the knit block's side seam, a third and two thirds of the way down. */
+const matched = (pattern, seam, ats) => ats.reduce((p, at) => matchPoint(p, { seam, at }).pattern, pattern);
 const block = (id, pattern) => ({ id, name: pattern.name, version: 1, pattern: lined(pattern), past: [] });
 
 /* ------------------------------------------------------------ the projects */
@@ -104,7 +107,7 @@ docs/draper-ops.md has a list of steps that drafts this from the block. Paste it
     ref('r-front', 'Front', 'Close to the body from the chest to the hip. Wide, shallow boat neck: it runs almost straight from shoulder to shoulder, 3 to 4 cm below the base of the neck at the centre front. Ruched down both side seams, from just under the arm to just above the hem, so that soft folds run across the front and fade out towards the middle.'),
     ref('r-sleeve', 'Sleeve', 'Cut in one with the body: no armhole seam. Short, ending above the elbow, loose, with a flared edge that ripples when the arm moves. The underarm is a curve, low enough to lift the arm.'),
     ref('r-back', 'Back', 'The same neck, 1 to 2 cm higher at the centre. The same sleeves. Smooth down the sides: the longer front is gathered into it.'),
-  ], [['main', 'viscose'], ['toile', 'test']], block('b-demo-b', knit)),
+  ], [['main', 'viscose'], ['toile', 'test']], block('b-demo-b', matched(M.parse(knit), 'side', [14.1, 28.2]))),
 };
 
 /* ------------------------------------------------------------ writing */

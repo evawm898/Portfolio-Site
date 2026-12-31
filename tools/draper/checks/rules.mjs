@@ -14,6 +14,13 @@ export default async function ({ ok, near, throws, load, REPO }) {
 
   /* the block alone, and the two demos */
   { const r = U.review(blockA(), prA()); ok(r.errors.length === 0, 'U1 the bodice block of Demo A has no hard error', codes(r.errors).join()); }
+  /* both demos, as the page opens them (the block, no step) and as their step files draft them: nothing that stops export */
+  { const opened = [0, 1].map((i) => U.review(M.parse(cl(DEMOS[i].block.pattern)), cl(DEMOS[i])).errors), files = ['demo-a-steps.txt', 'demo-b-steps.txt'].map((f, i) => { const r = T.replay(M.parse(cl(DEMOS[i].block.pattern)), T.parse(fs.readFileSync(path.join(REPO, 'tools/draper/demos', f), 'utf8'))); return { bad: r.log.filter((l) => !l.ok).length, errors: U.review(r.pattern, cl(DEMOS[i])).errors }; });
+    ok(opened.every((e) => e.length === 0), 'U1b Demo A and Demo B open with no blocking error', JSON.stringify(opened.map(codes)));
+    ok(files.every((x) => x.bad === 0 && x.errors.length === 0), 'U1c Demo A and Demo B, drafted from their step files, have no blocking error and every step runs', JSON.stringify(files.map((x) => [x.bad, codes(x.errors)])));
+    /* Demo B's sleeve is spread from the hem: widened at the hem alone (the old step file) it has four corners that stop export */
+    const old = T.replay(M.parse(cl(DEMOS[1].block.pattern)), T.parse('sleeve piece=sleeve front=front/armhole back=back/armhole length=22 wrist=44 ease=0')).pattern, oe = U.review(old, cl(DEMOS[1])).errors;
+    ok(codes(oe).join() === 'corner,corner,corner,corner' && oe.every((x) => Math.abs(x.amount) > 30 && !x.steps), 'U1d a sleeve widened at the hem alone (22 long, 44 round) has four corners that stop export, each too sharp for true-seam', JSON.stringify(oe.map((x) => [x.code, x.amount]))); }
   const rA = U.review(A(), prA()), rB = U.review(B(), prB());
   ok(codes(rA.errors).join() === 'match-missing' && rA.errors[0].where.seam === 'peplum_side' && rA.errors[0].steps[0].at === 8, 'U2 Demo A drafted: one hard error, the 16 cm peplum side seam has no match point (one proposed at 8 cm)', JSON.stringify(rA.errors.map((x) => [x.code, x.where.seam])));
   ok(codes(rA.warnings).join() === 'match-unnumbered,match-one-piece,loose-edge,dart-to-point,closure-in-note,interface,fray,fray', 'U3 Demo A: its warnings, in order', codes(rA.warnings).join());
@@ -38,6 +45,12 @@ export default async function ({ ok, near, throws, load, REPO }) {
     ok(!has(sq, 'corner') && !warns(sq, 'corner'), 'U13 square corners at both ends: silent');
     const w = lean.warnings.filter((x) => x.code === 'corner'); ok(!has(lean, 'corner') && w.length === 2 && near(w[0].amount, off14, 0.05) && near(w[1].amount, -off14, 0.05), 'U14 22.6 degrees out at each end: said, not stopped', w.map((x) => x.amount).join());
     const e = get(far, 'corner'), v = get(far, 'corner', 'warnings'); ok(e && near(e.amount, -off20, 0.05) && e.where.edge === 'hem' && v && near(v.amount, off20, 0.05), 'U15 53 degrees out: a point sticking out at the hem stops export; the inward corner between two unsewn edges is said', JSON.stringify([e && e.amount, v && v.amount]));
+    /* the step a corner carries has to put it right. true-seam smooths up to 30 degrees and leaves a sharper corner alone (30 is restated here, not read from the engine) */
+    { const fixAll = (p, list) => { for (const x of list) for (const st of x.steps || []) p = T.run(p, st).pattern; return p; }, corners = (r) => [...r.errors, ...r.warnings].filter((x) => x.code === 'corner');
+      const fixed14 = U.review(fixAll(trap(14), w)); ok(w.every((x) => x.steps && x.steps[0].op === 'true-seam') && corners(fixed14).length === 0, 'U15a a corner 22.6 degrees out carries true-seam, and the step removes it', codes(corners(fixed14)).join());
+      const p15 = trap(15), r15 = U.review(p15), e15 = get(r15, 'corner'), fixed15 = U.review(fixAll(trap(15), corners(r15))); ok(e15 && Math.abs(e15.amount) > 25 && Math.abs(e15.amount) < 30 && e15.steps && corners(fixed15).length === 0, 'U15b a corner 28 degrees out stops export and carries true-seam, and the step removes it', JSON.stringify([e15 && e15.amount, codes(corners(fixed15))]));
+      const before = JSON.stringify(trap(20).pieces), after = JSON.stringify(T.run(trap(20), { op: 'true-seam', seam: 'side', at: 'end' }).pattern.pieces);
+      ok(!!e && !!v && Math.abs(e.amount) > 30 && !e.steps && !v.steps && /by hand/.test(e.fix) && before === after, 'U15c a corner 53 degrees out carries no step: true-seam leaves it alone, so the fix is to redraw by hand', JSON.stringify([e && e.steps, e && e.fix, before === after])); }
     const g = trap(20); g.seams[0].gather = 1; const h2 = trap(20); h2.seams[0].gather = 1.5; ok(!has(U.review(h2), 'corner'), 'U16 a gathered seam is not asked about its corners'); }
 
   /* 2: match points */

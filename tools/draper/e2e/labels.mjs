@@ -35,5 +35,13 @@ export default async function ({ open, ok, SIZES, REPO }) {
     ok(after.text === '0 errors' && after.n === '0' && !free.off && !free.held, `EL11.${name} put right, the count is back at zero and the PDF can be made`, JSON.stringify([after, free]));
     ok((await t.flat()) <= 0, `EL12.${name} nothing is wider than the screen`);
     await t.c.close();
+    /* both demos as the page opens them, and Demo B drafted from its own step file: the toolbar says 0 errors */
+    { const u = await open(...size), q = u.p, count = () => q.evaluate(() => document.getElementById('errCount').textContent), got = {};
+      for (const k of ['A', 'B']) { await q.click('#tab-review'); await q.click('#tab-file'); await q.click(`#demo${k}`); await q.waitForFunction((n) => new RegExp(`^Demo ${n}`).test(window.__draper.project.name), k); await u.frames(); got[k] = await count(); }
+      await u.steps(fs.readFileSync(path.join(REPO, 'tools/draper/demos/demo-b-steps.txt'), 'utf8')); await q.waitForFunction(() => !!window.__draper.pattern.pieces.sleeve, null, { timeout: 8000 }).catch(() => {}); await u.frames(); got.drafted = await count();
+      const wide = await q.evaluate(() => { const b = (pc) => { const xs = Object.values(pc.points).map((k) => k[0]); return Math.max(...xs) - Math.min(...xs); }; return b(window.__draper.pattern.pieces.sleeve); });
+      ok(got.A === '0 errors' && got.B === '0 errors' && got.drafted === '0 errors' && wide > 35, `EL13.${name} Demo A and Demo B open with 0 errors, and Demo B drafted from its step file (the spread sleeve, ${wide.toFixed(1)} cm across) still shows 0 errors`, JSON.stringify(got));
+      if (name === 'folded') await u.shot('demo-b-drafted-folded');
+      await u.c.close(); }
   }
 }

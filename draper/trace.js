@@ -14,7 +14,7 @@
    A point of the photo is [x, y] in px, y down. A point on the mat is [x, y] in cm, y down, as the photo is seen. */
 import * as G from './geom.js';
 import * as M from './model.js';
-import { operation } from './ops.js';
+import { operation, clearOf } from './ops.js';
 
 const fail = (m) => { throw new M.DraperError(m); };
 const okPt = (p) => Array.isArray(p) && p.length === 2 && p.every(Number.isFinite);
@@ -205,6 +205,7 @@ function settle(p, id) {                                              // as drap
   if (!others.length) { pc.place = [0, 0]; return; }
   const top = Math.max(...others.map((x) => x.at[1])), row = others.filter((x) => x.at[1] >= top - 1), right = Math.max(...row.map((x) => x.at[0] + x.b.x1)), bottom = Math.max(...others.map((x) => x.at[1] + x.b.y1));
   pc.place = right + 4 + b.w <= ROW ? [M.round(right + 4 - b.x0, 1), M.round(top, 1)] : [M.round(-b.x0, 1), M.round(bottom + 6, 1)];
+  clearOf(p, id, [1, 0]);                                             // wide allowances on its neighbours: on along the row until the cutting lines are clear
 }
 export const tracedPiece = operation('Traced piece', (p, a, r) => {
   const id = a.piece; if (!id || !/^[\w-]+$/.test(id)) fail('A traced piece needs a name for the piece: letters, digits, _ or -.');

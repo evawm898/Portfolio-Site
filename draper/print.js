@@ -74,12 +74,15 @@ export function placeLabels(items, measure, o = {}) {
   const wish = new Map(order.map((it) => [it, boxAt(it, dims(it, (it.sizes || [it.size])[0], it.text), it.at[0])]));
   order.forEach((it, n) => {
     const sizes = it.sizes || [it.size], lesser = order.slice(n + 1).filter((k) => (k.rank ?? 0) > (it.rank ?? 0)).map((k) => wish.get(k)), taken = placed.map((p) => p.box);
-    const free = (b, soft) => !taken.some((t) => over(b, t)) && (!soft || (!lesser.some((t) => over(b, t)) && !(it.shy && onLine(b, it.shy))));
+    /* how careful a place is: 2 clear of lesser words' wished places and of the lines the word keeps off (its own grainline, dart legs,
+       lengthen/shorten and fold lines); 1 clear of those lines only; 0 anywhere free of words already written.
+       A word goes beside its piece before it is written across its own lines: inside at 2, inside at 1, beside at 2, beside at 1,
+       cut short at 1, and only then inside, beside and cut short at 0. */
+    const free = (b, soft) => !taken.some((t) => over(b, t)) && (!soft || ((soft < 2 || !lesser.some((t) => over(b, t))) && !(it.shy && onLine(b, it.shy))));
     const tryAt = (spots, text, list, soft, needPoly) => { for (const size of list) { const d = dims(it, size, text); for (const q of spots) { const b = boxAt(it, d, q); if (needPoly ? it.poly && !inside(b, it.poly) : ((it.clear || []).some((t) => over(b, t)) || (o.within && !(b.x0 >= o.within.x0 && b.x1 <= o.within.x1 && b.y0 >= o.within.y0 && b.y1 <= o.within.y1)))) continue; if (free(b, soft)) return { d, q, b, size, text }; } } return null; };
-    const cuts = () => { if (!it.short || Array.isArray(it.text)) return null; const least = sizes[sizes.length - 1]; for (let k = it.text.length - 1; k >= it.short; k--) { const t = `${it.text.slice(0, k).trimEnd()}…`, r = tryAt(it.at, t, [least], false, true) || tryAt(it.near || [], t, [least], false, false); if (r) return { ...r, how: 'short' }; } return null; };
-    let r = tryAt(it.at, it.text, sizes, true, true) || tryAt(it.at, it.text, sizes, false, true); if (r) r.how = r.q === it.at[0] && r.size === sizes[0] ? 'first' : 'moved';
-    if (!r) { r = tryAt(it.near || [], it.text, sizes, true, false) || tryAt(it.near || [], it.text, sizes, false, false); if (r) r.how = 'beside'; }
-    if (!r) r = cuts();
+    const cuts = (soft) => { if (!it.short || Array.isArray(it.text)) return null; const least = sizes[sizes.length - 1]; for (let k = it.text.length - 1; k >= it.short; k--) { const t = `${it.text.slice(0, k).trimEnd()}…`, r = tryAt(it.at, t, [least], soft, true) || tryAt(it.near || [], t, [least], soft, false); if (r) return { ...r, how: 'short' }; } return null; };
+    const within = (soft) => { const r = tryAt(it.at, it.text, sizes, soft, true); if (r) r.how = r.q === it.at[0] && r.size === sizes[0] ? 'first' : 'moved'; return r; }, beside = (soft) => { const r = tryAt(it.near || [], it.text, sizes, soft, false); if (r) r.how = 'beside'; return r; };
+    let r = within(2) || within(1) || beside(2) || beside(1) || (it.shy ? cuts(1) : null) || within(0) || beside(0) || cuts(0);
     if (!r && it.nudge) { const d = dims(it, sizes[0], it.text); for (let k = 1; k < 200 && !r; k++) { const q = [it.at[0][0], it.at[0][1] + k * d.h * 0.5], b = boxAt(it, d, q); if (free(b, false)) r = { d, q, b, size: sizes[0], text: it.text, how: 'nudged' }; } }
     if (!r) { dropped.push(it.key); return; }
     const pad = it.pad || 0; let y = r.b.y0 + pad;

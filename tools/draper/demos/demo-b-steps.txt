@@ -11,8 +11,16 @@ move-handle piece=front edge=neck i=1 to=9.4,2.9
 move-handle piece=back edge=neck i=0 to=5,2.6
 move-handle piece=back edge=neck i=1 to=9.2,2.1
 
-# The flutter sleeve: a short set-in sleeve, no cap ease in a knit, 22 cm long from the crown (10 cm below the underarm), its hem 44 cm round so that it stands away
-# from the arm and falls in folds (a taste call: 36 is quieter, 56 is a frill). The cap is as high as the step makes it, a third of the armhole.
-sleeve piece=sleeve front=front/armhole back=back/armhole length=22 wrist=44 ease=0 name="Flutter sleeve"
-finish edges=sleeve/wrist method="left raw, or a narrow zigzag hem: viscose jersey does not run" id=sleeve_hem
+# The flutter sleeve: a short set-in sleeve, no cap ease in a knit, 22 cm long from the crown (10 cm below the underarm). It is drafted straight,
+# its hem as wide as the upper arm of the sleeve (24.49 cm), and then slashed from the hem to the cap in four places and each slash opened 4.88 cm:
+# the hem comes to 44 cm, so that it stands away from the arm and falls in folds (a taste call: 36 is quieter, 56 is a frill). Spread this way the
+# underarm seam still meets the hem and the armhole square. Widening the hem alone (wrist=44) leaves a point of 88 degrees at the hem and a dip of 88
+# degrees at the armpit, and the review stops export on both. The hem is drawn as nine straight runs; cut it as one smooth curve.
+# The cap is as high as the step makes it, a third of the armhole.
+sleeve piece=sleeve front=front/armhole back=back/armhole length=22 wrist=24.49 ease=0 name="Flutter sleeve"
+pivot piece=sleeve open=wrist@4.9 hinge=cap_front@11 opening=4.88 hold=cap_back
+pivot piece=sleeve open=wrist_2@4.9 hinge=cap_front@4 opening=4.88 hold=cap_back
+pivot piece=sleeve open=wrist_2_2@4.89 hinge=cap_back@14 opening=4.88 hold=cap_front
+pivot piece=sleeve open=wrist_2_2_2@4.9 hinge=cap_back@7 opening=4.88 hold=cap_front
+finish edges=sleeve/wrist,sleeve/wrist_2_gap,sleeve/wrist_2,sleeve/wrist_2_2_gap,sleeve/wrist_2_2,sleeve/wrist_2_2_gap_2,sleeve/wrist_2_2_2,sleeve/wrist_2_2_2_gap,sleeve/wrist_2_2_2_2 method="left raw, or a narrow zigzag hem: viscose jersey does not run" id=sleeve_hem
 rename name="Demo B: boat-neck top, flutter sleeves"

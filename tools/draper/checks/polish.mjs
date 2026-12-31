@@ -40,6 +40,11 @@ export default async function ({ ok, near, load, REPO }) {
     ok(near(by(r, 'n').at[0], 75), 'PO9 a name keeps off the grain line when another place is free', JSON.stringify(r));
     const q = place([{ key: 'n', text: 'Back', size: 10, at: [[50, 30]], rank: 2, poly, shy }]);
     ok(near(by(q, 'n').at[0], 50), 'PO10 and is still written, on the line, when there is no other place'); }
+  { // a piece crossed by its own lines (three darts 30 apart, a lengthen line across): a 12-letter name is 72 wide at its smallest, so no place inside is clear of them; one beside the piece is
+    const poly = rect(0, 0, 120, 40), shy = [[[30, 0], [30, 40]], [[60, 0], [60, 40]], [[90, 0], [90, 40]], [[0, 20], [120, 20]]], inside = [[60, 20], [45, 10], [75, 10], [45, 30], [75, 30]], item = { key: 'n', text: 'Peplum front', size: 14, sizes: [14, 12, 10], at: inside, near: [[60, 52]], rank: 2, poly, shy, short: 3 };
+    const hits = (b) => shy.some(([p, q]) => (p[0] === q[0] ? b.x0 < p[0] && b.x1 > p[0] && b.y0 < q[1] && b.y1 > p[1] : b.y0 < p[1] && b.y1 > p[1] && b.x0 < q[0] && b.x1 > p[0]));
+    const n = by(place([item]), 'n'); ok(n.how === 'beside' && n.text === 'Peplum front' && !hits(n.box) && n.box.y0 >= 40, 'PO10b a name with no place inside clear of its own lines is written beside the piece, whole, not across them', JSON.stringify(n));
+    const only = by(place([{ ...item, near: [] }]), 'n'); ok(only.how === 'short' && /^Pep.*…$/.test(only.text) && !hits(only.box), 'PO10c with no place beside it either, it is cut short where it is clear of the lines, before it is written across one', JSON.stringify(only)); }
   { // two boxed words of the page (a selected edge and a mark) at one place: neither is left out
     const r = place([{ key: 'edge', text: 'side 21.4', size: 12, at: [[10, 10]], align: 'left', pad: 4, rank: 0, nudge: true }, { key: 'mark', text: 'from', size: 12, at: [[10, 10]], align: 'left', pad: 4, rank: 0, nudge: true }]);
     ok(r.placed.length === 2 && !r.dropped.length && !clash(r.placed).length && near(by(r, 'edge').box.x0, 6) && by(r, 'mark').how === 'nudged' && by(r, 'mark').box.y0 >= by(r, 'edge').box.y1, 'PO11 a word that must be written is moved down until it is free; a boxed word\'s box includes its padding', JSON.stringify(r)); }
@@ -115,4 +120,26 @@ export default async function ({ ok, near, load, REPO }) {
       ok(r.log.every((l) => l.ok) && n.d >= 1 - 0.051, `PO49.${name} drafted, with a ${more.trim().split('\n').map((l) => l.split(' ')[0]).join(' and a ')} added: no piece lies on another (nearest two: ${n.a} and ${n.b}, ${n.d.toFixed(2)} cm)`, JSON.stringify([n, r.log.filter((l) => !l.ok).map((l) => l.error)]));
     }
   }
+  { // a lengthen/shorten line after a cut: each part keeps the stretch that lies on it, ends on its own outline
+    const p0 = M.parse(JSON.stringify(DEMOS[0].block.pattern)), l0 = p0.pieces.front.lines.find((l) => l.kind === 'lengthen'), len = (l) => G.dist(l.a, l.b);
+    const r = run(p0, 'split piece=front line=15,-5/15,60 seam=cut names=front,front_side'), p = r.pattern, parts = ['front', 'front_side'].map((k) => p.pieces[k]), ls = parts.map((pc) => (pc.lines || []).find((l) => l.kind === 'lengthen'));
+    const onEdge = (pc, q) => Math.min(...(() => { const o = M.outlinePoly(pc, 0.01); return o.map((a, i) => { const b = o[(i + 1) % o.length], d = G.sub(b, a), t = Math.max(0, Math.min(1, G.dot(G.sub(q, a), d) / (G.dot(d, d) || 1))); return G.dist(q, G.lerp(a, b, t)); }); })());
+    // the line was at y = 33 from x = 0 to 23.94; the cut is at x = 15 (clear of the waist dart): 15 cm of it on one part and 8.94 on the other
+    ok(r.log[0].ok && ls.every(Boolean) && near(len(l0), 23.9359, 1e-3) && near(Math.max(...ls.map(len)), 15, 0.01) && near(Math.min(...ls.map(len)), 8.9359, 0.01), 'PO50 a cut across a lengthen/shorten line: both parts carry it, 15 and 8.94 cm of its 23.94', JSON.stringify(ls));
+    ok(ls.every((l, i) => l && onEdge(parts[i], l.a) < 0.01 && onEdge(parts[i], l.b) < 0.01 && near(l.a[1], 33, 1e-6) && near(l.b[1], 33, 1e-6)), 'PO51 each part\'s line ends on that part\'s own outline, where the whole had it (y = 33)', JSON.stringify(ls.map((l, i) => l && [onEdge(parts[i], l.a), onEdge(parts[i], l.b)])));
+    const sq = [[0, 0], [10, 0], [10, 10], [0, 10]], w = O.lineWithin(sq, { id: 'x', kind: 'lengthen', a: [-5, 4], b: [20, 4] }), out = O.lineWithin(sq, { id: 'x', kind: 'lengthen', a: [12, 4], b: [20, 4] }), tip = O.lineWithin(sq, { id: 'x', kind: 'lengthen', a: [9.9, 4], b: [20, 4] });
+    ok(w && w.a.join() === '0,4' && w.b.join() === '10,4' && out === null && tip === null, 'PO52 lineWithin: a line across a 10 cm square is cut to 0..10; one outside it, or with 1 mm inside, is dropped', JSON.stringify([w, out, tip])); }
+  { // a piece that grows onto its neighbour is moved clear (keepApart, run after every step); pieces that already overlapped are left
+    const t0 = run(empty(), 'rect piece=a width=20 height=30\nrect piece=b width=20 height=30\nrect piece=c width=20 height=30').pattern, g0 = gapOf(boxOf(t0, 'a'), boxOf(t0, 'b'));
+    // a is spread by 12 cm across: without the move its box would run 11 cm into b's (the gap was 1)
+    const r = run(t0, 'slash-spread piece=a line=10,-1/10,31 amount=12'), p = r.pattern, n = nearest(p), wide = boxOf(p, 'a');
+    ok(r.log[0].ok && near(g0, 1, 1e-6) && near(wide.x1 - wide.x0, 20 + 12 + 3, 0.02) && n.d >= 1 - 1e-6 && ['b', 'c'].every((k) => p.pieces[k].place.join() === t0.pieces[k].place.join()) && r.log[0].notes.some((x) => /moved .* to lie clear/.test(x)), `PO53 a piece spread 12 cm toward its neighbour is moved clear, the neighbours stay, and the step says so (nearest two now ${n.d.toFixed(2)} cm apart)`, JSON.stringify([n, r.log[0].notes]));
+    ok(near(Math.abs(p.pieces.a.place[0] - t0.pieces.a.place[0]) + Math.abs(p.pieces.a.place[1] - t0.pieces.a.place[1]), 12, 0.11), 'PO54 it moves the least it can: 12 cm, back the way it grew', JSON.stringify(p.pieces.a.place));
+    const still = run(t0, 'slash-spread piece=c line=10,-1/10,31 amount=12'); ok(still.log[0].ok && ['a', 'b', 'c'].every((k) => still.pattern.pieces[k].place.join() === t0.pieces[k].place.join()) && !still.log[0].notes.some((x) => /lie clear/.test(x)), 'PO55 a piece that grows into free room is not moved');
+    const over = M.clone(t0); over.pieces.b.place = [over.pieces.a.place[0] + 5, over.pieces.a.place[1]]; const kept = run(over, 'slash-spread piece=a line=10,-1/10,31 amount=2');
+    ok(kept.log[0].ok && kept.pattern.pieces.a.place.join() === over.pieces.a.place.join() && kept.pattern.pieces.b.place.join() === over.pieces.b.place.join(), 'PO56 two pieces that lay on each other before the step are left as they were'); }
+  { // a traced piece is laid clear of a neighbour with a wide allowance
+    const base = run(empty(), 'rect piece=a width=20 height=30\nallowance piece=a width=6').pattern, r = run(base, 'traced-piece piece=t points=0,0/12,0/12,18/0,18 sa=1'), n = nearest(r.pattern);
+    ok(r.log[0].ok && n.d >= 1 - 1e-6 && r.pattern.pieces.a.place.join() === base.pieces.a.place.join(), `PO57 a traced piece beside one with a 6 cm allowance: the cutting lines are ${n.d.toFixed(2)} cm apart, not overlapping`, JSON.stringify([n, r.log[0].error])); }
+
 }
