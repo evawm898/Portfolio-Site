@@ -603,7 +603,9 @@ export function needleE(action, t, low = -3.4) {
   if (t < 0.32) return lerp(0, top, ease(seg(t, 0.10, 0.32)));
   if (t < 0.48) return top;
   if (action === 'tuck') {
-    if (t < 0.74) return lerp(top, E.KNOCK, seg(t, 0.48, 0.74));
+    // (it waits there till the yarn is in its hook)
+    if (t < 0.54) return top;
+    if (t < 0.74) return lerp(top, E.KNOCK, seg(t, 0.54, 0.74));
   } else {
     if (t < 0.62) return lerp(top, E.LATCH, seg(t, 0.48, 0.62));
     // (eased into the knock-over position, so the old loop goes over slowly, not in a frame or two)
@@ -630,7 +632,7 @@ const KO_R = 1.0, KO_FLOOR = 3.3, KO_HW = 1.45, KO_VN = 0.6;
 const KO_AT = 0.86;                          // τ of a knitting needle's lowest point, the knock-over (needleE)
 const KO_DRAW = 1.1;                         // with no take-down, how far the new loop draws the knocked-over head down the gap
 // (per head point, ends to crest: which stay pinned while the head swings)
-const KO_PIN = [1, 0.5, 0, 0.5, 1];
+const KO_PIN = [1, 0.7, 0, 0.7, 1];
 const HW_OVER = 0.9;                          // a held loop's half-width once stretched over the hook
 // THE LATCH RESTS ON THE YARN (Eva, Dec 8: "still some clipping"): a loop on the stem swings the latch
 // by pressing on it, so the latch is set where its blade (or spoon) just touches the drawn yarn, at the
@@ -639,12 +641,12 @@ const HW_OVER = 0.9;                          // a held loop's half-width once s
 // open; a tuck, either way); side −1: on the far side (coming down: the loop catches under the open spoon
 // and lifts it). Where the open latch can fall no further the loop is lifted over it instead (lift).
 const LATCH_K = 0.15 + SC + 0.06, SPOON_K = 0.29 + SC + 0.06;   // (SC: the yarn's clearance from steel, relaxYarns)
-function latchBy(ulN, side, n = RY) {
+function latchBy(ulN, side, n = RY, by = 1.1, pad = 0) {
   const d = ulN - PIV.u - UV, c = n - PIV.n, rho = Math.hypot(d, c), phi = Math.atan2(c, d);
   const k = lerp(LATCH_K, SPOON_K, smoothstep(N.LATCH_L - 1.6, N.LATCH_L - 0.8, rho));
-  const as = Math.asin(Math.min(1, k / rho)), want = phi + side * as;
+  const as = Math.asin(Math.min(1, (k + pad) / rho)), want = phi + side * as;
   // (past the spoon's end the yarn no longer touches the latch)
-  const free = smoothstep(N.LATCH_L + 0.5, N.LATCH_L + 1.1, rho), rest = d > 0 ? N.A_CLOSED : N.A_OPEN;
+  const free = smoothstep(N.LATCH_L + 0.5, N.LATCH_L + by, rho), rest = d > 0 ? N.A_CLOSED : N.A_OPEN;
   let lift = 0;
   if (side > 0 && want > N.A_OPEN) lift = Math.max(0, (k - Math.sin(N.A_OPEN) * d) / -Math.cos(N.A_OPEN) - c);
   return { alpha: lerp(clamp(want, N.A_CLOSED, N.A_OPEN), rest, free), lift: lift * (1 - free) };
@@ -753,12 +755,12 @@ const CLEAR = 0.87;
 const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t * (3 - 2 * t); };
 // how far a knocked-over loop's pinned legs have let go, as the new loop is drawn down (q)
 const koLet = q => smoothstep(0.3, 1, q);
-const letOf = w => (w.slow ? smoothstep(0, 0.55, w.q) : koLet(w.q));
+const letOf = w => (w.slow ? smoothstep(0.3, 0.95, w.q) : koLet(w.q));
 // where the fabric stays put (Animation 2) a knocked-over loop waits for the next needle before the new
 // loop is drawn down through it: while it waits its legs bow further out (KO_OUT, by how far it is held
 // back), and as the new loop is drawn down its sinker loops lean out over the gap (KO_VU), so the new
 // yarn passes in front of the old legs rather than through them
-const KO_GIVE = 2.5, GIVE_W = 1.7, KO_OUT = 0.6, KO_VU = 1.2;
+const TUCK_PAST = 0.9, GH = 0.5, KO_GIVE = 2.5, GIVE_W = 1.7, KO_OUT = 0.6, KO_VU = 1.2;
 // a raised needle's hook (front bed): the new yarn drapes over its ring, a yarn radius and a little out,
 // rather than passing through it; inside the bore it is left alone (Eva, Dec 7: "clips through a needle")
 function clearHooks(A, hooks) {
@@ -1189,7 +1191,14 @@ const moving = (x, F, R, tx, lift = 0, xr = x) => {
   const rel = ease(seg(tx, 0.50, 0.56));
   // (where it goes in the receiving hook: behind the tip while that hook is out past it, then in its throat)
   const inR = l => toward(headInHook(xr, UV + Math.min(er, BX) + l, HOOKY, R), x, F === NB ? 1 - ease(seg(tx, 0.64, 0.80)) : xferWide(tx));
-  if (h.mode === 'gone') return { head: inR(lift), ed, er, h };
+  // (the loop held on the other hook stands well above the stem: its yarn meets the latch out there, and lays it shut as the needle
+  // draws back, the latch always on the hook side of it)
+  const shut = head => {
+    // (as wide as the spoon: the head comes down to its legs either side of the middle)
+    const al = [-0.5, 0, 0.5].map(d => { let k = 1; while (k < head.length - 1 && head[k].x < x + d) k++; const a = head[k - 1], b = head[k], q = a.clone().lerp(b, clamp((x + d - a.x) / Math.max(1e-6, b.x - a.x))), z = F === NF ? -q.z : q.z + GAP; return latchBy((q.y + z) * S45 - ed, -1, (q.y - z) * S45, 3.2, 0.12 + 0.3 * smoothstep(-1.5, 0.5, Math.hypot((q.y + z) * S45 - ed - UV - PIV.u, (q.y - z) * S45 - PIV.n) - N.LATCH_L)).alpha; });
+    return { ...h, alpha: Math.min(...al) };
+  };   // (the loop's two sides, close along the stem, reach the latch before its head does: it is up already as the head comes to it)
+  if (h.mode === 'gone') { const head = inR(lift); return { head, ed, er, h: tx < 0.80 ? shut(head) : h }; }
   const spread = clamp((h.ul - UV) / (XFER_U - UV));
   const [cx, hw] = xferSpread(x, xr - x, spread);
   // (riding down the stem it goes over the open latch, and then the hook, a yarn radius clear of them)
@@ -1198,10 +1207,8 @@ const moving = (x, F, R, tx, lift = 0, xr = x) => {
   const crest = Math.max(lerp(h.crest, 2.6 - 1.5 * clamp((h.ul - XFER_U) / XU), spread), ride, F === NB ? latchTop(h.ul - UV - ed, N.A_OPEN) + RY : -9);
   const onD = headOnNeedle(cx, h.ul, crest, F, hw);
   if (tx <= 0.50) return { head: inF ? lerpPts(onD, inF, hk) : onD, ed, er, h };
-  // (the loop held on the other hook stands well above the stem: its yarn meets the latch out there, and lays it shut as the needle
-  // draws back, the latch always on the hook side of it)
-  const head = lerpPts(onD, inR(lift * rel), rel), q = head[2], z = F === NF ? -q.z : q.z + GAP;
-  return { head, ed, er, h: { ...h, alpha: latchBy((q.y + z) * S45 - ed, -1, (q.y - z) * S45).alpha } };
+  const head = lerpPts(onD, inR(lift * rel), rel);
+  return { head, ed, er, h: shut(head) };
 };
 // ------------------------------------------------------------------------------------------------
 // A ROW OF NEEDLES ON THE FRONT BED, KNITTING ONE COURSE PER PASS
@@ -1269,7 +1276,9 @@ export function knitRow(scene, opts) {
       const Cu = UV + e;
       const takes = (a === 'knit' || a === 'tuck') && !(a === 'knit' && st.takedown === false);
       const fed = t >= feedT[i];
-      const fk = fed ? ease(clamp((t - feedT[i]) / (wave ? 0.07 * dur : 0.035))) : 0;   // how far the yarn has settled into this hook
+      // (a tuck's hook, half way up, takes the yarn from the side: only once the carrier is clear past it, or the yarn would have to go through its nose)
+      const past = wave && a === 'tuck' ? delta * TUCK_PAST / P : 0;
+      const fk = fed ? ease(clamp((t - feedT[i] - past) / (wave ? 0.07 * dur : 0.035))) : 0;   // how far the yarn has settled into this hook
       // (fr: how far the needle before it may let its new loop down; tm.release, in units of dur, slows
       // that where the old loop, waiting half swung over, would otherwise drop off in a snap; Eva, Dec 10)
       const fr = fed ? ease(clamp((t - feedT[i]) / (wave ? (tm.release ?? 0.07) * dur : 0.035))) : 0;
@@ -1314,7 +1323,7 @@ export function knitRow(scene, opts) {
       if (w.mv) return 1.5 * clamp((h.ul - UV) / (XFER_U - UV)) * (1 - ease(seg(w.tau, 0.80, 0.96)));   // (a loop spread on the spring, and held out on the other hook)
       if (off && w.a === 'knit') return w.e > 0 ? w.e : KO_GIVE * smoothstep(0, 3.4, -w.e); return w.a === 'knit' ? KO_GIVE * (h.mode === 'off' ? 1 : h.mode === 'out' ? smoothstep(-3.0, 1.2, h.ulN - UV) : 0) * (h.mode === 'off' && !w.draws ? 0 : 1 - smoothstep(0, 1, w.q)) : 0; });
     // (one wale cannot rise alone: it takes its neighbours up with it, less and less the further off they are)
-    W.forEach((w, i) => { const g1 = Math.max(...give0.map((g, j) => g * Math.exp(-(((i - j) / GIVE_W) ** 2)))); w.give = off ? g1 : Math.min(g1, lerp(9, 1.4, smoothstep(1, 5, w.e))); });   // (not up into the stem of a needle that stands out over it)
+    W.forEach((w, i) => { const g1 = Math.max(...give0.map((g, j) => g * Math.exp(-(((i - j) / GIVE_W) ** 2)))); w.give = off ? g1 : Math.min(g1, lerp(9, 1.4, smoothstep(1, 5, w.e)), w.q > 0 ? lerp(9, GH, smoothstep(-3, -0.8, w.e) * smoothstep(0, 0.5, w.q)) : 9); });   // (not up into the stem of a needle that stands out over it, nor into the hook of one that has knitted and is up again)
     // THE EDGES: the carrier turns, so every course goes on from the end of the one before it. selvedge(age) is that short length of
     // yarn at the course's first edge: from the older course's end, out round the edge, to its own (age 0: the course being knitted)
     const SELV = opts.alternate !== false && !opts.edgeIn && opts.fromOut == null;
@@ -1344,6 +1353,11 @@ export function knitRow(scene, opts) {
     // KO_DRAW into the gap, and the new loop's legs cross it that much lower too)
     const dropOf = w => (w.a === 'knit' && w.draws && !w.knits ? KO_DRAW * w.q : 0);
     const Dn = w => Dc(0, w.k, w) + dropOf(w);
+    // (koE: over the hook, and off it until the new loop is drawn down, the old loop's legs lie low over the knock-over edge, under the
+    // new yarn's, which cross over them there: EN high, against the old legs' OE)
+    const koE = x => (x.knocked ? 1 - smoothstep(0.3, 0.9, x.q) : x.a === 'knit' && x.held.mode === 'out' ? smoothstep(-1.5, 1.2, x.held.ulN - UV) : x.a === 'tuck' ? smoothstep(UV + 1, UV - 1, x.Cu) : 0);
+    const EN = 1.4, OE = 0.5, UU = -0.45, UN = 1.5;
+    const under = (w, pts) => { const k = koE(w); if (k > 0) for (const i of [0, 4]) { const p = pts[i], u = (p.y - p.z) * S45, n = (p.y + p.z) * S45; pts[i] = NF(p.x, lerp(u, UU, k), lerp(n, UN, k)); } return pts; };
     const oldHead = w => {
       const h = w.held;
       if (w.a === 'transfer') return xferHead(w);
@@ -1378,10 +1392,14 @@ export function knitRow(scene, opts) {
         // (let down slowly, w.slow, its ends let go as it swings, not after: held at the needle while the
         // crest swung out, the head folded into a box with a hairpin at each end; Eva, Dec 10)
         // (and they spread as they wait: the new loop's own legs are coming down between them)
-        const on = headOnNeedle(w.x, UV, KO_CREST, NF, lerp(HW_OVER, 1.2, smoothstep(0, 0.4, kp))), pin = w.draws ? 1 - letOf(w) : 0;
-        return headOnNeedle(w.x, UV, h.crest, NF, hwk).map((a, i) => swing(a, fin[i], kp, R, FL, env).lerp(on[i], KO_PIN[i] * pin));
+        const on = under(w, headOnNeedle(w.x, UV, KO_CREST, NF, lerp(HW_OVER, 1.2, smoothstep(0, 0.4, kp)))), pin = w.draws ? 1 - letOf(w) : 0;
+        return headOnNeedle(w.x, UV, h.crest, NF, hwk).map((a, i) => {
+          // (its ends go down from there over the knock-over edge into the fabric, still behind the new yarn: only the head swings out over it)
+          if (w.draws && i % 4 === 0) { const c = NF((on[i].x + fin[i].x) / 2, 0.6, 0.15); return on[i].clone().lerp(c, 1 - pin).lerp(c.lerp(fin[i], 1 - pin), 1 - pin); }
+          return swing(a, fin[i], kp, R, FL, env).lerp(on[i], KO_PIN[i] * pin);
+        });
       }
-      return headOnNeedle(w.x, UV, h.crest, NF, h.hw ?? 0.5);
+      return under(w, headOnNeedle(w.x, UV, h.crest, NF, h.hw ?? 0.5));
     };
     // a transferring loop: down the stem, spread on the spring and carried up the gap, over to the back hook and down with it
     const xferHead = w => w.mv.head;
@@ -1397,9 +1415,9 @@ export function knitRow(scene, opts) {
         const ko = h.mode === 'off' && w.draws;
         const sp = wide * (ko ? (1 - letOf(w)) * (1 - 0.7 * smoothstep(0, 0.7, w.kpe ?? 1)) : 1 - (h.kp ?? 0));   // (off the hook, a leg need not bow back round it)
         // (a tuck's loop, its hook drawn back behind the verge: its legs come up over the knock-over edge to it)
-        const tb = (w.a === 'tuck' || off) && h.mode === 'hook' ? tuckBack(h) : 0;
-        const via = tb > 0 ? { L: NF(w.x - 1.1, 0.3, 0.45), R: NF(w.x + 1.1, 0.3, 0.45), k: tb } : null;
-        legsAndHead(pts, oldHead(w), jThru(w.x, Dc(1, w.k, w)), sp, 0, ko ? KO_OUT * Math.max(w.wait ?? 0, 0.6 * smoothstep(0, 0.4, w.kpe ?? 1) * (1 - letOf(w))) : 0, 0, via);
+        const tb = (w.a === 'tuck' || off) && h.mode === 'hook' ? tuckBack(h) : 0, kl = koE(w);
+        const via = tb > 0 ? { L: NF(w.x - 1.1, 0.3, 0.45), R: NF(w.x + 1.1, 0.3, 0.45), k: tb } : kl > 0 ? { L: NF(w.x - 1.35, 0.35, OE), R: NF(w.x + 1.35, 0.35, OE), k: kl } : null;
+        legsAndHead(pts, oldHead(w), jThru(w.x, Dc(1, w.k, w)), sp * (1 - kl), 0, ko ? KO_OUT * Math.max(w.wait ?? 0, 0.6 * smoothstep(0, 0.4, w.kpe ?? 1) * (1 - letOf(w))) : 0, 0, via);
       });
       pts.push(...jEdge(W[NW - 1].x, Dc(1, W[NW - 1].k, W[NW - 1]), 1));
       return joined(pts, 1);
@@ -1430,14 +1448,14 @@ export function knitRow(scene, opts) {
     // that needle withdraws; Eva, Dec 10)
     const xferFloat = w => {
       const xe = w.x + 1.5 + BACK_DX;
-      const low = [FP(w.x - 1.5, 2.0, 0.4), FP(xe, 2.0, 0.4)];
+      const Z = [-1.75, -1.35], yl = -0.4 + 0.6 * w.give, low = [V(w.x - 1.5, yl, Z[0]), V(xe, yl, Z[1])];   // (and up with the fabric under it)   // (slantwise between the two hooks: behind the front one's nose, in front of the back one's)
       // (it stays up while the front hook is out, comes in over the gap as that hook draws in, and goes down into the gap, in front of
       // the loop now on the back hook, only when the back needle is home with it as well)
-      const at = (u, n) => [NF(w.x - 1.5, u, n), NF(xe, u, n)], hi = at(XO_U, XO_N), way = at(4.8, 2.54);   // (way: over the middle of the gap, above both beds' hooks)
+      const at = (u, n) => [NF(w.x - 1.5, u, n), NF(xe, u, n)], hi = at(XO_U, XO_N), way = [V(w.x - 1.5, 5.2, Z[0]), V(xe, 5.2, Z[1])];   // (way: over the middle of the gap, above both beds' hooks)
       const up = w.tau < 0.5 ? 1 : smoothstep(1.2, 6.5, w.e), under = w.tau < 0.5 ? 0 : smoothstep(0.90, 0.975, w.tau);
       return low.map((p, i) => way[i].lerp(hi[i], up).lerp(p, under));
     };
-    const missed = w => (w.a === 'knit' && st.takedown === false ? overHook(w) : w.a === 'transfer' ? xferFloat(w) : opts.back ? FLOAT_MID(w.x) : FLOAT(w.x));
+    const missed = w => (w.a === 'knit' && st.takedown === false ? overHook(w) : w.a === 'transfer' ? xferFloat(w) : opts.back ? FLOAT_MID(w.x).map(p => p.add(V(0, 0.4 + 0.9 * w.give, 0))) : FLOAT(w.x));   // (over the last course's heads, and up with them as the fabric gives)
     const ends = w => {
       if (!w.takes || !w.fed) { const f = missed(w); return [f[0], f[1]]; }
       const h = newHead(w); return [h[0], h[4]];
@@ -1447,9 +1465,11 @@ export function knitRow(scene, opts) {
     // ascending x); the edge of the previous course and the carrier close the chain
     // once the old loop is knocked over, the new loop's legs are drawn down through it (kp: how far)
     // (its hook drawn back behind the verge, a new loop's legs lie over the knock-over edge: it is from there that they go down into the gap)
-    const edgeBack = w => (w.a === 'knit' ? smoothstep(UV, UV - 1.2, w.newU) : 0), onEdge = x => ({ L: NF(x - 1.05, 0.35, 0.5), R: NF(x + 1.05, 0.35, 0.5) });
-    const thruNew = (w, h) => lerpThru(lerpThru({ L: h[0], R: h[4] }, onEdge(w.x), edgeBack(w)), jThru(w.x, Dn(w)), w.q);
-    const loops = fedW.map(w => { const c = []; if (w.takes) { const h = newHead(w); const k = edgeBack(w); legsAndHead(c, h, w.knocked || k > 0 ? thruNew(w, h) : null, 0, 0, 0, 0, k > 0 ? { ...onEdge(w.x), k } : null); } else c.push(...missed(w)); return c; });
+    // (a tuck's lie there on top of the old loop's own)
+    const edgeBack = w => (w.takes ? smoothstep(UV, UV - 1.2, w.newU) : 0), onEdge = w => { const n = w.a === 'tuck' ? 1.4 : lerp(0.5, EN, koE(w)); const k = w.a === 'tuck' ? 0 : koE(w), u = lerp(0.35, 0.7, k); return { L: NF(w.x - 1.05, u, n), R: NF(w.x + 1.05, u, n) }; };
+    const thruNew = (w, h) => lerpThru(lerpThru({ L: h[0], R: h[4] }, onEdge(w), edgeBack(w)), jThru(w.x, Dn(w)), w.q);
+    const loops = fedW.map(w => { const c = []; if (w.takes) { const h = newHead(w); const k = edgeBack(w); legsAndHead(c, h, w.knocked || k > 0 ? thruNew(w, h) : null, 0, 0, 0, 0, k > 0 ? { ...onEdge(w), k } : null); } else c.push(...missed(w)); return c; });
+    const lifted = (g, k) => { if (k > 0) g.forEach(p => p.addScaledVector(N_DIR, KO_VN * k * 1.3).addScaledVector(U_DIR, KO_VN * k * 0.9)); return g; };
     const gaps = fedW.map((w, j) => {
       if (j === 0) return [];
       const a = fedW[j - 1], xm = (a.x + w.x) / 2;
@@ -1463,9 +1483,7 @@ export function knitRow(scene, opts) {
       // half rises to the verge, from the bottom of the sinker loop)
       const lo = a.q > w.q, G = vg.map((_, i) => { const f = (i + 1) / (vg.length + 1), g = lo ? clamp((f - 0.5) / 0.5) : clamp(f / 0.5); return g * g * (3 - 2 * g); });
       // (up over the old loop's legs from the moment that loop is over the hook, not only once it is off it)
-      const koE = x => (x.knocked ? 1 - smoothstep(0.3, 0.9, x.q) : x.a === 'knit' && x.held.mode === 'out' ? smoothstep(-1.5, 1.2, x.held.ulN - UV) : 0);
-      const lift = KO_VN * Math.max(koE(a), koE(w));
-      if (lift > 0) vg.forEach(p => p.addScaledVector(N_DIR, lift * 1.3).addScaledVector(U_DIR, lift * 0.9));
+      lifted(vg, Math.max(koE(a), koE(w)));
       const verge = vg.map((p, i) => p.clone().lerp(jg[i], lerp(a.q, w.q, G[i])));
       // (where the fabric stays put, the half being drawn down leans out over the gap on its way, in
       // front of the old loop's legs: KO_VU)
@@ -1492,8 +1510,8 @@ export function knitRow(scene, opts) {
     // like a gap, so it clears the edge loop's legs; while the needle is still feeding it runs straight
     if (fedW.length) {
       const edge = (w, side, anchor) => {
-        const kk = w.k, g = side < 0 ? lerpPts(vergeGap(w.x - P, w.x), jGap(w.x - P, Dc(0, kk), Dn(w)), w.q).slice(2)
-          : lerpPts(vergeGap(w.x, w.x + P), jGap(w.x, Dn(w), Dc(0, kk)), w.q).slice(0, 3);
+        const kk = w.k, g = side < 0 ? lerpPts(lifted(vergeGap(w.x - P, w.x), koE(w)), jGap(w.x - P, Dc(0, kk), Dn(w)), w.q).slice(2)
+          : lerpPts(lifted(vergeGap(w.x, w.x + P), koE(w)), jGap(w.x, Dn(w), Dc(0, kk)), w.q).slice(0, 3);
         const e = side < 0 ? loops_[0] : loops_[1];
         return g.map(p => onLine(p, anchor, e).lerp(p, knitProgress(w)));
       };
@@ -1545,7 +1563,7 @@ export function knitRow(scene, opts) {
     // on that line: a lone long span bows, and would snap straight the moment the next needle takes the yarn)
     const run = (A, B) => { const n = Math.floor(A.distanceTo(B)); return Array.from({ length: Math.max(0, n - 1) }, (_, i) => A.clone().lerp(B, (i + 1) / n)); };
     // (nothing taken yet by the end needle: the yarn to it is laid as a straight run too)
-    if (off && newPts.length) { if (dir > 0) newPts.unshift(...run(from, newPts[0])); else newPts.push(...run(newPts[newPts.length - 1], from)); }
+    if (newPts.length && !(dir > 0 ? fedW[0] : fedW[fedW.length - 1]).takes) { if (dir > 0) newPts.unshift(...run(from, newPts[0])); else newPts.push(...run(newPts[newPts.length - 1], from)); }
     if (dir > 0) newPts.unshift(...tail, from), newPts.push(...run(newPts[newPts.length - 1], tip), tip, ...up);
     else newPts.unshift(...up.slice().reverse(), tip, ...run(tip, newPts[0] || from)), newPts.push(from, ...tail.reverse());
     const oldPts = oldCourse(), KC = keepClear(newPts, oldPts, M.W.filter(w => w.e > 2).map(w => ({ x: w.x, hu: UV + w.e, free: !(w.fed && w.fk >= 1) })), SELV ? edgeEnd(1, startSide(0)) : null);
