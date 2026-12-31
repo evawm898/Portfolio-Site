@@ -16,8 +16,9 @@
 
 import { brush } from './beach-brush.js';
 import { ROOM } from './studio-room.js';
-import { FACETS, glassCorners } from './studio-backdrop.js';
-import { PALETTE, recorder, stroke, streamFor } from './studio-paint.js';
+import { FACETS, glassCorners, halo, POSTS } from './studio-backdrop.js';
+import { PALETTE, rgbOf, recorder, stroke, streamFor } from './studio-paint.js';
+import { isDay, seen } from './studio-light.js';
 
 export const REDUCED_RATE = 0.22;
 
@@ -99,7 +100,7 @@ function gather() {
       }
     },
     // the darks first, the light over them
-    lay(ctx, keys) {
+    lay(ctx, keys, ink) {
       for (const key of keys) for (let q = 1; q <= LEVELS; q++) {
         const h = heaps.get(`${key}|${q}`);
         if (!h) continue;
@@ -111,7 +112,7 @@ function gather() {
           ctx.closePath();
         }
         ctx.globalAlpha = q / LEVELS;
-        ctx.fillStyle = PALETTE[key];
+        ctx.fillStyle = ink[key];
         ctx.fill();
       }
       ctx.globalAlpha = 1;
@@ -119,7 +120,7 @@ function gather() {
   };
 }
 
-function drawFall(ctx, S, t) {
+function drawFall(ctx, S, t, ink) {
   const { x0, x1, y0, y1 } = S.box, now = intensity(t);
   FALL.forEach((F, j) => {
     const G = gather();
@@ -132,7 +133,7 @@ function drawFall(ctx, S, t) {
       if (x < x0 - 4 || x > x1 + 4) continue;
       G.stamp(S.fall[j][Math.floor(hash(j, i, 4) * VARIANTS)], x, y, F.a * there);
     }
-    G.lay(ctx, ['rain', 'rainLight']);
+    G.lay(ctx, ['rain', 'rainLight'], ink);
   });
 }
 
@@ -140,7 +141,7 @@ function drawFall(ctx, S, t) {
 const slip = (s, m) => { const k = clamp01(s); return k - 0.82 * Math.sin(2 * Math.PI * m * k) / (2 * Math.PI * m); };
 const TX = new Float64Array(26), TY = new Float64Array(26);
 
-function drawGlass(ctx, view, S, F, t) {
+function drawGlass(ctx, view, S, F, t, ink) {
   const { glass: g, y0, y1 } = ROOM.win, w = F.i, H = y1 - y0, G = gather();
   const P = (u, y) => view.p(...F.at(u, y, -4.6));
   const bead = (u, y, size, alpha) => { const p = P(u, y); G.stamp(S.bead[Math.max(0, Math.min(VARIANTS - 1, Math.round(size)))], p.x, p.y, alpha); };
@@ -163,10 +164,10 @@ function drawGlass(ctx, view, S, F, t) {
     if (top - y > 3) {
       for (let j = 0; j < 26; j++) { const yy = top + (y - top) * j / 25, p = P(at(yy), yy); TX[j] = p.x; TY[j] = p.y; }
       ctx.globalAlpha = 0.5 * (1 - dry);
-      brush(ctx, TX, TY, Math.max(1, 0.95 * S.k), streamFor(`run${w}:${i}`), { n: 26, colour: PALETTE.rainLight, passes: false, vary: 0.14 });
+      brush(ctx, TX, TY, Math.max(1, 0.95 * S.k), streamFor(`run${w}:${i}`), { n: 26, colour: ink.rainLight, passes: false, vary: 0.14 });
       for (let j = 0; j < 26; j++) TX[j] += 0.55 * S.k;
       ctx.globalAlpha = 0.34 * (1 - dry);
-      brush(ctx, TX, TY, Math.max(0.8, 0.42 * S.k), streamFor(`side${w}:${i}`), { n: 26, colour: PALETTE.bead, passes: false, vary: 0.14 });
+      brush(ctx, TX, TY, Math.max(0.8, 0.42 * S.k), streamFor(`side${w}:${i}`), { n: 26, colour: ink.bead, passes: false, vary: 0.14 });
       ctx.globalAlpha = 1;
     }
     // what it leaves behind
@@ -176,20 +177,50 @@ function drawGlass(ctx, view, S, F, t) {
     }
     bead(at(y), y, 3.6, 0.9 * smooth((1 - f) / 0.2));
   }
-  G.lay(ctx, ['bead', 'rainLight']);
+  G.lay(ctx, ['bead', 'rainLight'], ink);
 }
 
-export function drawRain(ctx, view, t) {
-  const S = stamps(view), b = S.box;
+// THE RAIN IN THE HOUR'S LIGHT. It is water: it has the street's colour, a little
+// brighter than what is behind it. Near the streetlight it has the lamp's.
+const inkByLight = new WeakMap();
+function inkFor(light) {
+  if (!light || isDay(light)) return PALETTE;
+  let ink = inkByLight.get(light);
+  if (!ink) inkByLight.set(light, ink = Object.fromEntries(['rain', 'rainLight', 'bead'].map(k => [k, seen(rgbOf(PALETTE[k]), light.street.map(x => Math.min(1, x * 1.7 + 0.04)), light.streetLift)])));
+  return ink;
+}
+// the streetlight through wet glass: a bloom that swells and shrinks a little as
+// the water moves over it, a long smear down the pane under it, and every bead
+// and streak inside it lit
+function drawBloom(ctx, view, S, t, light, L) {
+  const c = view.p(L.x, L.y, L.z), k = S.k * L.size, on = light.post;
+  const breathe = 1 + 0.05 * Math.sin(t * 1.7) + 0.04 * Math.sin(t * 2.9 + 1) + 0.03 * Math.sin(t * 0.7 + 2);
+  // the drops in it take its colour: drawn over them and nowhere else
+  ctx.globalCompositeOperation = 'source-atop';
+  const r = 78 * k, g = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, r);
+  for (const [q, a] of [[0, 1], [0.3, 0.8], [0.7, 0.3], [1, 0]]) g.addColorStop(q, `rgba(${WARM.join(',')}, ${(a * on).toFixed(4)})`);
+  ctx.fillStyle = g; ctx.fillRect(c.x - r, c.y - r, 2 * r, 2 * r);
+  ctx.globalCompositeOperation = 'source-over';
+  halo(ctx, c, 46 * k * breathe, on * 0.62, [[0, 1], [0.12, 0.62], [0.4, 0.22], [1, 0]]);
+  ctx.save();
+  ctx.translate(c.x, c.y); ctx.scale(0.13, 1);
+  halo(ctx, { x: 0, y: 34 * k }, 74 * k * breathe, on * 0.34, [[0, 0.9], [0.4, 0.45], [1, 0]]);
+  ctx.restore();
+}
+const WARM = rgbOf(PALETTE.lampWarm);
+
+export function drawRain(ctx, view, t, light = null) {
+  const S = stamps(view), b = S.box, ink = inkFor(light);
   ctx.clearRect(b.x0 - 2, b.y0 - 2, b.x1 - b.x0 + 4, b.y1 - b.y0 + 4);
   ctx.save();
   clipTo(ctx, S.glass);
-  drawFall(ctx, S, t);
+  drawFall(ctx, S, t, ink);
   ctx.restore();
   for (const F of FACETS) {
     ctx.save();
     clipTo(ctx, [S.glass[F.i]]);
-    drawGlass(ctx, view, S, F, t);
+    drawGlass(ctx, view, S, F, t, ink);
     ctx.restore();
   }
+  if (light && light.post > 0.004) { ctx.save(); clipTo(ctx, S.glass); for (const L of POSTS) drawBloom(ctx, view, S, t, light, L); ctx.restore(); }
 }
