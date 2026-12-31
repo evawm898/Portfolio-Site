@@ -124,7 +124,7 @@ const PERMUTE = new THREE.Matrix4().set(0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0
 // (the checks: tools/knitting-machines-proto/check-geometry.mjs and check-logic.mjs set PROBE.view to be
 // handed every view as it is about to be drawn, with the very meshes that would be drawn; returning false
 // skips the drawing, so a check can step an animation without paying for the pixels)
-export const PROBE = { view: null };
+export const PROBE = { view: null, raw: false };   // (raw: the yarn as the model lays it, before relaxYarns, for looking at a path by itself)
 let SHARED = null;
 function shared() {
   if (SHARED) return SHARED;
@@ -746,7 +746,7 @@ const letOf = w => (w.slow ? smoothstep(0, 0.55, w.q) : koLet(w.q));
 // loop is drawn down through it: while it waits its legs bow further out (KO_OUT, by how far it is held
 // back), and as the new loop is drawn down its sinker loops lean out over the gap (KO_VU), so the new
 // yarn passes in front of the old legs rather than through them
-const KO_GIVE = 2.4, KO_OUT = 0.6, KO_VU = 1.2;
+const KO_GIVE = 2.4, GIVE_W = 2.4, KO_OUT = 0.6, KO_VU = 1.2;
 // a raised needle's hook (front bed): the new yarn drapes over its ring, a yarn radius and a little out,
 // rather than passing through it; inside the bore it is left alone (Eva, Dec 7: "clips through a needle")
 function clearHooks(A, hooks) {
@@ -969,6 +969,7 @@ const _ni = new THREE.Matrix4(), _nv = new THREE.Vector3();
 //    { rest } — each yarn's own length: drawn longer than that, it is drawn in again (a loop swinging off its hook has no more yarn
 //    than it had on the hook)
 export function relaxYarns(paths, fixed, needles, bed, pin, o = {}) {
+  if (PROBE.raw) return paths;
   const P0 = paths.map(p => resample(p, RELAX_DS));
   const Pt = P0.map(p => p.map(v => v.clone()));
   // (o.ends: how much of a yarn's end is held in its place and direction, where it is joined to another's end)
@@ -1234,7 +1235,9 @@ export function knitRow(scene, opts) {
     // (the fabric gives: a loop stretched over its hook has no more yarn than it had, so it draws the fabric below it up the gap,
     // KO_GIVE at most, and lets it down again as the new loop comes through)
     const Dc = (age, k, w = null) => (age - 1 + k) * HC + JB - 0.5 - (w ? w.give : 0);
-    W.forEach(w => { const h = w.held; w.give = w.a === 'knit' ? KO_GIVE * smoothstep(0, 1, clamp(((h.hw ?? 0.5) - 0.5) / (HW_OVER - 0.5))) * (h.mode === 'off' && !w.draws ? 0 : 1 - smoothstep(0, 1, w.q)) : 0; });
+    const give0 = W.map(w => { const h = w.held; return w.a === 'knit' ? KO_GIVE * (h.mode === 'off' ? 1 : h.mode === 'out' ? smoothstep(-3.0, 0.9, h.ulN - UV) : 0) * (h.mode === 'off' && !w.draws ? 0 : 1 - smoothstep(0, 1, w.q)) : 0; });
+    // (one wale cannot rise alone: it takes its neighbours up with it, less and less the further off they are)
+    W.forEach((w, i) => { w.give = Math.max(...give0.map((g, j) => g * Math.exp(-(((i - j) / GIVE_W) ** 2)))); });
     // THE EDGES: the carrier turns, so every course goes on from the end of the one before it. selvedge(age) is that short length of
     // yarn at the course's first edge: from the older course's end, out round the edge, to its own (age 0: the course being knitted)
     const SELV = opts.alternate !== false && !opts.edgeIn && opts.fromOut == null;
@@ -1379,7 +1382,9 @@ export function knitRow(scene, opts) {
     // ascending x); the edge of the previous course and the carrier close the chain
     // once the old loop is knocked over, the new loop's legs are drawn down through it (kp: how far)
     const thruNew = (w, h) => lerpThru({ L: h[0], R: h[4] }, jThru(w.x, Dn(w)), w.q);
-    const loops = fedW.map(w => { const c = []; if (w.takes) { const h = newHead(w); legsAndHead(c, h, w.knocked ? thruNew(w, h) : null); } else c.push(...missed(w)); return c; });
+    // (its hook drawn back behind the verge, a new loop's legs lie over the knock-over edge on their way down into the gap)
+    const overEdge = w => { const k = w.q * smoothstep(UV, UV - 1.2, w.newU); return k > 0 ? { L: NF(w.x - 1.05, 0.35, 0.5), R: NF(w.x + 1.05, 0.35, 0.5), k } : null; };
+    const loops = fedW.map(w => { const c = []; if (w.takes) { const h = newHead(w); legsAndHead(c, h, w.knocked ? thruNew(w, h) : null, 0, 0, 0, 0, overEdge(w)); } else c.push(...missed(w)); return c; });
     const gaps = fedW.map((w, j) => {
       if (j === 0) return [];
       const a = fedW[j - 1], xm = (a.x + w.x) / 2;
@@ -1467,6 +1472,8 @@ export function knitRow(scene, opts) {
       }
     }
     const parts = fedW.map((_, j) => [...gaps[j], ...loops[j]]);
+    // (how much longer than a stitch each new loop is laid: that much is drawn out of it again, as the cam draws every loop the same)
+    const spare = LW => parts.reduce((a, p, j) => a + (fedW[j].takes && p.length > 1 ? Math.max(0, lengthOf(p) - LW) : 0), 0);
     const newPts = parts.flat();
     // (the straight run to the carrier is laid as a row of points on its line, so the smoothed yarn stays
     // on that line: a lone long span bows, and would snap straight the moment the next needle takes the yarn)
@@ -1476,7 +1483,7 @@ export function knitRow(scene, opts) {
     const oldPts = oldCourse(), KC = keepClear(newPts, oldPts, M.W.filter(w => w.e > 2).map(w => ({ x: w.x, hu: UV + w.e, free: !(w.fed && w.fk >= 1) })), SELV ? edgeEnd(1, startSide(0)) : null);
     if (SELV) { const ends = [[KC.nw, newPts], [KC.old, oldPts]]; ends.forEach(([d, p]) => { d[0].copy(p[0]); d[d.length - 1].copy(p[p.length - 1]); }); }
     return {
-      joined: SELV, fabric: [2, 3, 4, 5, 6].slice(0, opts.courses ?? 5).map(fabricCourse), old: KC.old, nw: KC.nw,
+      spare, joined: SELV, fabric: [2, 3, 4, 5, 6].slice(0, opts.courses ?? 5).map(fabricCourse), old: KC.old, nw: KC.nw,
       oldHead: W.map(oldHead), newHead: W.map(w => (w.fed && w.takes ? newHead(w) : null)), tip,
     };
   };
@@ -1502,7 +1509,7 @@ export function knitRow(scene, opts) {
       let root = scene; while (root.parent) root = root.parent;
       // (row.neighbours: another row's needles beside this one, which this row's yarn must also clear)
       const ns = [...needles, ...(backNeedles || []), ...(row.neighbours || [])].map(n => ({ g: n.g, x: n.x, alpha: n.latch.rotation.x }));
-      relaxYarns(st.noOld ? [Y.nw] : [Y.nw, Y.old], [...Y.fabric.slice(0, 2), ...(row.neighbourYarns || [])], ns, bedClearance(root), (p, k) => k === 0 && (p.distanceToSquared(tip) < 0.05 || (p.y > tip.y + 2 && Math.hypot(p.x - tip.x, p.z - tip.z) < 0.3)), { ...opts.relaxOpts, rest: [null, OL], ends: Y.joined ? 0.9 : 0 });
+      relaxYarns(st.noOld ? [Y.nw] : [Y.nw, Y.old], [...Y.fabric.slice(0, 2), ...(row.neighbourYarns || [])], ns, bedClearance(root), (p, k) => k === 0 && (p.distanceToSquared(tip) < 0.05 || (p.y > tip.y + 2 && Math.hypot(p.x - tip.x, p.z - tip.z) < 0.3)), { ...opts.relaxOpts, rest: [OL ? lengthOf(Y.nw) - Y.spare(OL / M.W.length) : null, OL], ends: Y.joined ? 0.9 : 0 });
     }
     const yo = relax ? { ...opts.yarn, raw: true } : opts.yarn;
     tubes.set('new', Y.nw, mats.active, undefined, yo);
