@@ -11299,7 +11299,7 @@ being ruled on** — see the no-text section above.
 **Out of scope on purpose, and none of it foreclosed:** colour palettes and
 time-of-day variants, scenes 2-8 **[Oct 5 docs sweep: scene 3 has since shipped]**, sound, and any change to the other pages.
 
-## `/scene` scene 4 — the studio bay window and its two cats (pointer only)
+## `/scene` scene 4 — the studio bay window and its three cats (pointer only)
 
 Read `docs/studio-scene.md` before touching any `scene/studio-*.js` file. A placeholder
 room (data-driven FURNITURE list), a perch graph (typed edges with declared rise/run;
@@ -11312,11 +11312,6 @@ the step-across is walked by the gait. No linear ease exists. Gate:
 `node tools/verify-scene-studio.mjs` (`--negative-control` required before quoting a pass
 from a changed harness; one temp dir PER mutant — Node caches modules by URL and a reused
 path served the first mutant to all of them). Sheet: `node tools/shot-scene-studio.mjs <dir>`.
-**The cat's look (Nov 5, the "visual style" section of the doc):** a cute minimal black silhouette drawn by
-`drawCat` alone — the legs are still solved and DISCARDED at draw time (two convex drapes, torso to each
-pair's paws, with a filleted belly arch; paws as nubs), paper ears facing the camera, white ring eyes down to
-profile (none from behind — RULED Nov 5, a face turned to the window shows no eyes), whiskers, `#000` never lightened. The one path is also stroked 1 px in the same ink: Skia's AA leaves
-internal-edge seams in an overlapping nonzero path (on `main` too). Sheet: `node tools/shot-scene-studio-style.mjs <dir>`.
 `?dev=1` mounts the harness via the shell's `host.panel()`; `studio-dev.js` is the one DOM
 module and is excluded from `verify-scene.mjs`'s discipline list by name. Not in CI.
 **The continuity pass (Nov 5, the "Continuity pass" section of the doc):** every channel is
@@ -11347,6 +11342,13 @@ a paw) see-saws the back, leans, bends the spine and lags the tail; the silhouet
 pivots about the body's middle, never the frame's origin (a jump moves that origin). **Rain is permanent**, a pure function of
 its clock, slowed to 0.22 under reduced motion, never stopped; no toggle. A jump, a pour or a gait's end is where a new
 body offset breaks C2: run the gate's continuity checks after adding one. Mutants split with `--mutant=a,b` over processes.
+**The cats redrawn, and the day (Dec 31, second brief — read that section of the doc first; it supersedes every line above on how
+a cat looks, how many there are, and the light):** classic pure-black silhouettes with visible legs (the Nov 5 no-legs look, ring eyes
+and whiskers are withdrawn); three cats, still never two on one perch. **OPEN, Eva's to rule: eyes or none** (`?eyes=0`); do not pick.
+`studio-light.js` is the hour: the sun over Boston computed from the clock, three states as rows of one table, `seen = paint × light +
+lift`; the PALETTE is the room by day, and the cats are never multiplied by anything. Scroll moves the hour and lets go back to now.
+Lamps and the art are data (`LAMPS`, `ART`). A knee is a drawn point now, so anything feeding a leg must be C2: no clamps, and nothing
+that switches on `cat.free`. Sheets: `shot-scene-studio-poses.mjs`, `shot-scene-studio-style.mjs` (`--set eyes`).
 
 ## `/scene` scene 5 — the street lamp (triple click rerolls the world)
 

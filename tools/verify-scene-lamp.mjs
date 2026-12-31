@@ -109,7 +109,7 @@ async function partOne(M, dir) {
 const MUTANTS = [
   { id: 'rain-on-dry-ground', file: 'lamp-world.js', from: "rain: 'wet brick", to: "rain: 'wet dry brick", breaks: ['every reroll is a legal combination'] },
   { id: 'the-weather-may-repeat', file: 'lamp-world.js', from: '!last || k !== last.weather', to: 'true', breaks: ['a reroll always changes the weather, the place, the sky and the lamp'] },
-  { id: 'it-can-open-by-day', file: 'lamp-world.js', from: "last ? weighted(rand, of('time'), k => TIMES[k]) : 'night'", to: "weighted(rand, of('time'), k => TIMES[k])", breaks: ['the page opens at night with the lamp lit'] },
+  { id: 'it-can-open-by-day', file: 'lamp-world.js', from: "if (!last) keep('time', 'night');", to: '', breaks: ['the page opens at night with the lamp lit'] },
   { id: 'moths-over-snow', file: 'lamp-world.js', from: "w.time === 'day' || w.ground === 'snow'", to: "w.time === 'day'", breaks: ['no moths in rain, in snow, over snow or by day'] },
   { id: 'moths-in-the-rain', file: 'lamp-world.js', from: 'rain: [0, 0]', to: 'rain: [2, 3]', breaks: ['no moths in rain, in snow, over snow or by day'] },
   { id: 'rain-from-the-milky-way', file: 'lamp-sky.js', from: "land: [9, 12, 22], under: OPEN,", to: "land: [9, 12, 22], under: ANY,", breaks: ['every reroll is a legal combination'] },

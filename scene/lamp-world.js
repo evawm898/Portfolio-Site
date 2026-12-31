@@ -53,7 +53,7 @@ function weighted(rand, keys, share) {
   return keys[keys.length - 1];
 }
 
-// THE DEALER. The weather is drawn first and always changes; then the hour, the kind,
+// THE DEALER. The weather is drawn first and always changes; then the kind, the hour,
 // the place, the sky and the ground, each from what the ones before it still allow.
 // It remembers when it last dealt each thing and deals from the half it has not shown
 // for longest, so a run of clicks goes through the set instead of circling in it.
@@ -70,8 +70,9 @@ export function createDealer(rand, lamps) {
     const weather = weighted(rand, Object.keys(WEATHERS).filter(k => !last || k !== last.weather), k => WEATHERS[k]);
     let left = legal(weather).filter(x => !last || (x.place !== last.place && x.sky !== last.sky)); const w = { weather };
     const of = (f) => [...new Set(left.map(x => x[f]))], keep = (f, v) => { w[f] = v; left = left.filter(x => x[f] === v); };
-    keep('time', last ? weighted(rand, of('time'), k => TIMES[k]) : 'night');
+    if (!last) keep('time', 'night');
     keep('kind', weather in KINDS ? fresh(weather, of('kind'), k => KINDS[weather][k].share || 1) : null);
+    keep('time', weighted(rand, of('time'), k => TIMES[k]));
     keep('place', fresh('place', of('place'), k => PLACES[k].share || 1));
     keep('sky', fresh('sky', of('sky')));
     keep('ground', fresh('ground', of('ground')));

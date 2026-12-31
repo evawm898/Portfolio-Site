@@ -129,7 +129,7 @@ export function pointInPoly(x, z, poly) {
 }
 
 // ---------------------------------------------------------------- furniture --
-// One row per piece. A part is one of:
+// One row per piece; `lamp` marks one that is lit (see LAMPS). A part is one of:
 //   { kind:'box',  x0,x1, y0,y1, z0,z1 }
 //   { kind:'cyl',  x,z, r, y0,y1 }               a vertical cylinder
 //   { kind:'turned', x,z, profile:[[y,r],...] }  a turned column
@@ -157,12 +157,40 @@ const extrude = (x0, x1, profile, tone, more = {}) => ({ kind: 'extrude', x0, x1
 const TABLE = { x: 0, z: 418, r: 27, y: 66 };
 const CHAIR = { x: 56, z: 408, r: 20, y: 45, turn: 0.5 };
 const CHAISE = { x0: 137, x1: 198, z0: 236, z1: 372, y: 40 };
+const SIDE = { x: -183, z: 332, r: 16, y: 58 };
 
 export const FURNITURE = [
   { id: 'table', node: 'table', z: TABLE.z, parts: table(TABLE) },
   { id: 'chairL', node: 'chairL', z: CHAIR.z, parts: chair(-CHAIR.x, CHAIR.z, -1) },
   { id: 'chairR', node: 'chairR', z: CHAIR.z, parts: chair(CHAIR.x, CHAIR.z, +1) },
   { id: 'chaise', node: 'chaise', z: 300, parts: chaise(CHAISE) },
+  { id: 'sideTable', z: SIDE.z, parts: sideTable(SIDE) },
+  { id: 'tableLamp', z: SIDE.z - 0.5, lamp: 'table', parts: tableLamp(SIDE) },
+  { id: 'floorLamp', z: 377, lamp: 'floor', parts: floorLamp() },
+];
+
+// THE TWO LAMPS, one on each side of the room and at different heights: where the
+// bulb is, how wide the light opens above and below it (the tangent of the angle
+// the shade lets out), how much comes through its sides, how far it carries, and
+// how strong it is. The tall one's shade is thin, and washes the wall of pictures.
+export const LAMPS = [
+  { id: 'table', x: SIDE.x, y: SIDE.y + 38, z: SIDE.z, up: 0.92, down: 1.35, side: 0.28, reach: 70, power: 1.42 },
+  { id: 'floor', x: 174, y: 151, z: 356, up: 1.05, down: 1.5, side: 0.50, reach: 90, power: 1.62 },
+];
+
+// THE ART, AS DATA. Each piece is a rectangle on a side wall: which wall, where
+// along it (z) and how high (y), what frames it, how wide its mat is, and which
+// of a few brushed ideas is in it. A later session makes one of these answer a
+// click, so each has a name and nothing else knows how many there are.
+export const ART = [
+  { id: 'above-lamp', wall: -1, z: [306, 356], y: [124, 190], frame: 'gilt', mat: 6, idea: 'hills' },
+  { id: 'beside-lamp', wall: -1, z: [268, 296], y: [138, 176], frame: 'woodDark', mat: 4, idea: 'stem' },
+  { id: 'tall', wall: 1, z: [288, 334], y: [104, 172], frame: 'woodDark', mat: 7, idea: 'stem' },
+  { id: 'over-tall', wall: 1, z: [292, 332], y: [180, 208], frame: 'gilt', mat: 3, idea: 'hills' },
+  { id: 'upper-middle', wall: 1, z: [250, 280], y: [152, 194], frame: 'gilt', mat: 4, idea: 'vessel' },
+  { id: 'lower-middle', wall: 1, z: [246, 280], y: [106, 144], frame: 'wood', mat: 5, idea: 'blocks' },
+  { id: 'wide', wall: 1, z: [192, 240], y: [122, 158], frame: 'woodDark', mat: 5, idea: 'water' },
+  { id: 'small-high', wall: 1, z: [210, 240], y: [168, 206], frame: 'wood', mat: 4, idea: 'branch' },
 ];
 
 // A TILT-TOP TEA TABLE: a painted round top on a turned column and three
@@ -220,6 +248,28 @@ function chair(cx, cz, side) {
   ];
 }
 
+// A SMALL ROUND SIDE TABLE against the left-hand wall, for the lamp. Not a perch.
+function sideTable({ x, z, r, y }) {
+  const leg = (deg) => { const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return limb([[x + c * 6, y - 3, z + s * 6], [x + c * 9, y * 0.5, z + s * 9], [x + c * 13, 1, z + s * 13]], [1.7, 1.4, 1.2], 'woodDark'); };
+  return [leg(75), leg(195), leg(-45), cyl(x, z, r, y - 2.6, y, 'wood')];
+}
+// a lamp with a turned foot and a drum shade; and a tall one, its pole coming up
+// from behind the chaise and leaning out over the end of it. (The foot of the
+// tall one is behind the chaise and is not drawn.)
+function shade(x, z, y0, y1, r0, r1) { return turned(x, z, [[y0, r0], [y1, r1]], 'shade'); }
+function tableLamp({ x, z, y }) {
+  return [
+    turned(x, z, [[y, 6.5], [y + 1.6, 6.5], [y + 2.6, 3], [y + 7, 6.2], [y + 13, 8.4], [y + 19, 6.4], [y + 24, 2.6], [y + 27, 1.6], [y + 31, 1.3]], 'lacquer'),
+    shade(x, z, y + 28, y + 50, 16, 11),
+  ];
+}
+function floorLamp() {
+  return [
+    limb([[181, 30, 377], [181, 100, 376], [180, 128, 372], [177, 140, 363], [174, 141, 356]], [1.3, 1.2, 1.1, 1.1, 1], 'woodDark'),
+    shade(174, 356, 139, 163, 17, 11.5),
+  ];
+}
+
 // A SMALL CHAISE against the right-hand wall: a frame on short feet, a
 // cushion, a scrolled end toward the bay and a low back along the wall.
 function chaise({ x0, x1, z0, z1, y }) {
@@ -257,7 +307,7 @@ export const NODES = {
     id: 'floor', y: 0, comfy: false, facing: null,
     area: { kind: 'poly', pts: [[-184, 188], [184, 188], [184, 212], [124, 212], [124, 420], [50, 450], [-50, 450], [-124, 420], [-124, 366], [-184, 366]] },
     // somewhere not under the table or a chair to settle on
-    avoid: [{ x0: -124, x1: 124, z0: 372, z1: 460 }],
+    avoid: [{ x0: -124, x1: 124, z0: 372, z1: 460 }, { x0: -200, x1: -158, z0: 306, z1: 380 }],
   },
   chairL: { id: 'chairL', y: CHAIR.y, comfy: true, facing: -Math.PI / 2, area: { kind: 'rect', x0: -62, x1: -48, z0: 402, z1: 414 } },
   chairR: { id: 'chairR', y: CHAIR.y, comfy: true, facing: -Math.PI / 2, area: { kind: 'rect', x0: 48, x1: 62, z0: 402, z1: 414 } },
@@ -398,7 +448,7 @@ export function rootAllowed(nodeId, x, z, slack = 0) {
 /** Is (x, z) on the SURFACE itself (where a paw may rest)? Looser than root. */
 export function onSurface(nodeId, x, z) {
   switch (nodeId) {
-    case 'floor': return (Math.abs(x) < 195 && z > 0 && z < 372) || (z >= 372 && z < 452 && bayProject(x, z).d > 14 && Math.abs(x) < 128);
+    case 'floor': return (Math.abs(x) < 195 && z > 0 && z < 372 && Math.hypot(x - SIDE.x, z - SIDE.z) > SIDE.r) || (z >= 372 && z < 452 && bayProject(x, z).d > 14 && Math.abs(x) < 128);
     case 'chairL': return Math.hypot(x + CHAIR.x, z - CHAIR.z) <= CHAIR.r + 0.5;
     case 'chairR': return Math.hypot(x - CHAIR.x, z - CHAIR.z) <= CHAIR.r + 0.5;
     case 'table': return Math.hypot(x - TABLE.x, z - TABLE.z) <= TABLE.r;

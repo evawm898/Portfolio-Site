@@ -16,9 +16,9 @@ bring it back lit in a different world.
 
 ## What a reroll deals
 
-Three clicks draw, in this order: weather, hour, kind of rain or snow, place, sky, ground, lamp. The weather, place, sky and lamp
+Three clicks draw, in this order: weather, kind of rain or snow, hour, place, sky, ground, lamp. The weather, place, sky and lamp
 always change. The rest is dealt from whatever has not been shown for longest, so the same rain does not come back for at least
-three rains.
+four rains.
 
 | | |
 |---|---|
