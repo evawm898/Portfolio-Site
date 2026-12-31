@@ -5,7 +5,7 @@ repeat), or alternate between two distinct ones every other marker (the
 "one leg of a V" signature of a half-period harmonic)?
 
 Real-photo regression context: on the user's actual jersey sample
-(tests/fixtures/real_jersey_sample.jpg, ~5 true wales/in, ~7.2 true
+(tests/fixtures/real_jersey_sample.jpg, 4.69 true wales/in, 6.85 true
 courses/in, ruler-calibrated at 166.25 px/inch), the wale axis's
 generated candidate family already contained a period close to the true
 repeat (~35px, ~4.75 WPI) alongside the wrong half-period harmonic
@@ -21,7 +21,7 @@ measurement and is supposed to.
 
 None of this reads ground truth. `analyze_gauge()` has no ground-truth
 parameter at all (see its signature) -- these tests never pass the real
-5.0 WPI / 7.2 CPI values into the analysis pipeline, only compare the
+4.69 WPI / 6.85 CPI values into the analysis pipeline, only compare the
 INDEPENDENTLY produced prediction against them afterward, same as the
 website's own Verify Measurement flow.
 """

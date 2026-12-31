@@ -49,8 +49,9 @@ def test_the_reported_real_photo_case_is_flagged():
 
 
 def test_typical_jersey_ratio_is_not_flagged():
-    # ~5 WPI / ~7.2 CPI (the real_jersey_sample.jpg fixture's own known
-    # gauge) -> course_px/wale_px = wale_per_inch/course_per_inch ~= 0.69.
+    # ~5 WPI / ~7.2 CPI, a typical jersey (the figures recorded for
+    # real_jersey_sample.jpg until its truths became 4.69 / 6.85, ratio 0.68)
+    # -> course_px/wale_px = wale_per_inch/course_per_inch ~= 0.69.
     wale = _axis(spacing_px=33.25)   # 166.25 px/in / 5 WPI
     course = _axis(spacing_px=23.09)  # 166.25 px/in / 7.2 CPI
     wale2, course2 = _apply_aspect_ratio_sanity_check(wale, course)
