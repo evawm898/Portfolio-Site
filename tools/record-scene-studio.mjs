@@ -78,6 +78,10 @@ const dev = '';   // the dev harness's commands work without its panel or overla
 await page.goto(`http://127.0.0.1:${server.address().port}/scene.html?scene=4&seed=${opt('seed', 21)}${dev}`);
 await page.waitForFunction(() => window.__scene && window.__scene.activeId === 4 && window.__scene.frames > 5);
 await page.evaluate(() => { window.__scene.pause(true); const p = document.querySelector('.scene-dev'); if (p) p.style.display = 'none'; });
+// the page has already run a few live frames, a different few each time: mount
+// the scene afresh with the clock stopped, so that every run is the same run
+for (const id of [3, 4]) { await page.evaluate((i) => { window.__scene.activate(i); }, id); await page.waitForFunction((i) => window.__scene.activeId === i, id); }
+await page.evaluate(() => window.__scene.step());
 // A frame is the scene's own canvases laid over one another, as the page lays
 // them, read back directly: a screenshot of the page takes ten times as long.
 const shoot = async (n, clip = { x: 0, y: 0, width: W, height: H }) => {
@@ -95,10 +99,12 @@ const frame = (n) => path.join(OUT, 'frames', `f${String(n).padStart(5, '0')}.jp
 if (mode === 'ambient') {
   const secs = +opt('seconds', 60), fps = +opt('fps', 30);
   const log = [];
-  for (let n = 0; n < secs * fps; n++) {
+  const start = Math.ceil(secs * fps * PART[0] / PART[1]);   // up to its share, run and not drawn
+  await page.evaluate(([dt, m]) => { for (let i = 0; i < m; i++) window.__scene.scenePump(dt); }, [1 / fps, start]);
+  for (let n = start; n < secs * fps; n++) {
     await page.evaluate((dt) => { window.__scene.scenePump(dt); window.__scene.step(); }, 1 / fps);
     if (Math.floor(n * PART[1] / (secs * fps)) === PART[0]) await shoot(n);
-    else if (n * PART[1] / (secs * fps) > PART[0] + 1) break;
+    else break;
     if (n % fps === 0) {
       const st = await page.evaluate(() => window.__scene.sceneState());
       log.push(`${st.t.toFixed(1)} s  ` + st.cats.map(c => `${c.id}: ${c.node} ${c.action || (c.asleep ? 'asleep' : '-')}${c.phase ? '/' + c.phase : ''}`).join('   '));
