@@ -5,8 +5,8 @@
 // from this, and the gate counts against this. A second list of "which scenes
 // are built" is the thing that goes stale the day a ninth is added.
 //
-// A SLOT IS NOT A SCENE. Slots 2-8 are declared with no loader and render as
-// disabled nav numbers — the shell is built to host eight, and saying so in the
+// A SLOT IS NOT A SCENE. A slot with no loader is declared and renders as a
+// disabled nav number — the shell is built to host eight, and saying so in the
 // nav is more honest than a row that grows a button at a time and leaves nobody
 // able to tell how far along the section is.
 //
