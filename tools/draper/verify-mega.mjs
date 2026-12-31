@@ -17,6 +17,9 @@
    `file` is a module in draper/ (or '../draper.js', '../draper.css', '../draper.html', the page's own files beside it); `from` must occur exactly once in it; `breaks` and `mayAlso` name checks, whole or by the start of
    the name ("N3 "). For each mutant draper/ is copied to its own new directory (Node keeps a module by its address, so a directory
    used twice would serve the first mutant again), the edit is made in the copy, and the check file is run on it in its own process.
+   A mutants file may also `export const clock = ['L23 ']`: checks that hold a time limit. Several mutants run at once here, so such
+   a check can go red on a busy machine whatever the mutant is; one that does is not held against a mutant that did not name it.
+   (A mutant that names a clock check in `breaks` must still turn it red.)
    A mutant is CAUGHT when the edit applied, every entry of `breaks` has a red check, and no check outside `breaks` and `mayAlso` is
    red. A check file that throws is one red check, "<file> ran to its end", and nothing more: a mutant that only crashes the file is
    not caught. Before any mutant runs, every anchor is counted and every name is looked up in the unmutated run. */
@@ -62,7 +65,7 @@ async function negativeControl() {
   for (const n of names) {
     const at = path.join(HERE, 'mutants', `${n}.mjs`);
     if (!fs.existsSync(at)) { none.push(n); continue; }
-    sets.push({ name: n, mutants: (await import(pathToFileURL(at).href)).default });
+    { const mod = await import(pathToFileURL(at).href); sets.push({ name: n, mutants: mod.default, clock: mod.clock || [] }); }      // clock: checks that read the clock (see below)
   }
   // every mutant is checked before any runs, the ones this run leaves out too: a stale anchor or name inside a skipped mutant is the one nobody sees
   const refuse = [], ids = new Set();
@@ -95,7 +98,7 @@ async function negativeControl() {
     const run = after === before ? { results: null } : await runChecks(s.name, src);
     fs.rmSync(dir, { recursive: true, force: true });
     const red = run.results ? run.results.filter((r) => !r.ok).map((r) => r.name) : [];
-    const missed = m.breaks.filter((e) => !red.some((k) => matches(e, k))), extra = red.filter((k) => ![...m.breaks, ...(m.mayAlso || [])].some((e) => matches(e, k)));
+    const missed = m.breaks.filter((e) => !red.some((k) => matches(e, k))), extra = red.filter((k) => ![...m.breaks, ...(m.mayAlso || []), ...s.clock].some((e) => matches(e, k)));
     const fault = after === before ? 'the edit did not apply' : !run.results ? `the run did not reach its end (${run.signal || `exit ${run.code}`})` : missed.length ? `stayed green: ${missed.join(', ')}` : extra.length ? `red outside its claim: ${extra.join('; ')}` : '';
     if (!fault) caught++;
     const short = (k) => (/^\S+ ran to its end$/.test(k) ? k : k.split(' ')[0]);

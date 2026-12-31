@@ -13429,6 +13429,10 @@ follows it) and `docs/draper-format.md` (the pattern file) first.
 - **A project stores its block and its steps, never the finished pattern** (`draper/project.js`, `store.js`). Every edit is a step from
   `draper/steps.js`, with a one-line text form (`docs/draper-ops.md`); a new operation goes in both, or the gate fails.
 - Pencil and finger never do each other's work: only the pencil moves, pulls and deletes, only fingers pan and zoom (`view.js`).
+- Pencil gestures (`view.js`): two taps on an EDGE add a corner, three taps on a POINT delete it. The targets differ on purpose, so
+  nothing waits on a timer; keep it that way.
+- **`/draper-next` is a PROTOTYPE of another layout** (home, a rail of six steps, a status strip, one context panel; Dec 31). It saves
+  nothing and never writes the store. Read `docs/draper-usability-audit.md` before touching it; whether to adopt it is Eva's decision.
 - Gate: `node tools/draper/verify-draper.mjs` (`--no-browser` for the Node part, `--negative-control`, `--page-control`); CI
   `draper-gate.yml`. After changing the bodice generator run it, and paste the file into the format document (D2 holds them equal).
 

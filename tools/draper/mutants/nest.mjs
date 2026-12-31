@@ -1,4 +1,7 @@
 /* Mutants for tools/draper/checks/nest.mjs (L: the layout). See verify-mega.mjs for the rules. */
+/* L23 and L32 hold a time limit (300 ms, 1 s). On a busy machine they go red under any mutant: Dec 31, CI, three mutants "red outside
+   their claim" with L23, on a change that touched nothing here. */
+export const clock = ['L23 ', 'L32 '];
 export default [
   { id: "nest-gap-not-kept", file: "nest.js",
     from: "pad = st.gap_cm / 2 + SLACK, items",
