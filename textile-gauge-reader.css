@@ -1218,11 +1218,13 @@
    descendants aren't clipped by an ancestor's overflow unless that
    ancestor also establishes a transform/filter containing block, which
    #viewer doesn't); JS sets left/top per-frame in positionCalPopup() to
-   track the two calibration points under pan/zoom. */
+   track the two calibration points under pan/zoom, held fully inside the
+   window (it carries the only Confirm button). */
 .tgr-cal-popup {
   position: fixed;
   z-index: 6;
-  transform: translate(-50%, 12px); /* horizontally centered under the anchor point, offset below it */
+  width: max-content;  /* its size must not depend on where it is put: positionCalPopup() measures it, then places it */
+  max-width: min(20rem, calc(100vw - 16px));
   background: color-mix(in srgb, var(--black-raised) 96%, transparent);
   border: 1px solid var(--line-strong);
   border-radius: 8px;
