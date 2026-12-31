@@ -80,8 +80,14 @@ await page.waitForFunction(() => window.__scene && window.__scene.activeId === 4
 await page.evaluate(() => { window.__scene.pause(true); const p = document.querySelector('.scene-dev'); if (p) p.style.display = 'none'; });
 // the page has already run a few live frames, a different few each time: mount
 // the scene afresh with the clock stopped, so that every run is the same run
-for (const id of [3, 4]) { await page.evaluate((i) => { window.__scene.activate(i); }, id); await page.waitForFunction((i) => window.__scene.activeId === i, id); }
-await page.evaluate(() => window.__scene.step());
+// (mounting starts the clock again, so it is stopped in the same breath)
+const t0 = await page.evaluate(async () => {
+  const S = window.__scene;
+  for (const id of [3, 4]) { await S.activate(id); S.pause(true); }
+  S.step();
+  return S.sceneState().t;
+});
+if (t0 !== 0) throw new Error(`the scene had already run ${t0} s when it was stopped`);
 // A frame is the scene's own canvases laid over one another, as the page lays
 // them, read back directly: a screenshot of the page takes ten times as long.
 const shoot = async (n, clip = { x: 0, y: 0, width: W, height: H }) => {
