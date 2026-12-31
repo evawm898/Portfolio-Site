@@ -4,6 +4,8 @@
 //   node tools/record-scene-studio.mjs ambient <dir> [--seconds 60] [--fps 30] [--seed 21]
 //   node tools/record-scene-studio.mjs walk <dir> [--path '[[-150,225],[110,225]]'] [--cat 0] [--hz 240] [--clip x,y,w,h]
 //   node tools/record-scene-studio.mjs jump <dir> [--edge floor>chairL] [--cat 0] [--hz 240] [--seed 21]
+//   node tools/record-scene-studio.mjs day <dir> [--from 12:00] [--date 2026-12-31] [--fps 30] [--pxps 420]
+//   node tools/record-scene-studio.mjs hours <dir> [--at 6:00,12:00,17:00,21:00] [--date 2026-12-31]
 //
 // A passing gate is not evidence that the scene reads well, so this makes the
 // thing itself: frames of the REAL page (/scene.html?scene=4), and, where
@@ -24,6 +26,12 @@
 //   jump      one leg, forced by the dev harness from a still room, captured at
 //             `hz` frames a second (240 by default) and written as a video that
 //             plays at a quarter speed, plus a strip of every 8th frame
+//   day       the wheel turned through a whole day and let go, by the page's own
+//             clock (studio-light.js), with the time of day written in the corner
+//   hours     a still at each time of day, in Boston
+//
+// Every mode takes --at-hour hh:mm to hold the light at one time of day; without
+// it, noon, so that a recording does not depend on when it is made.
 //
 // Nothing here is a gate. tools/verify-scene-studio.mjs is.
 
@@ -39,7 +47,13 @@ const argv = process.argv.slice(2);
 const mode = argv[0];
 const OUT = path.resolve(argv[1] || 'studio-recording');
 const opt = (k, d) => { const i = argv.indexOf('--' + k); return i >= 0 ? argv[i + 1] : d; };
-if (!['ambient', 'walk', 'jump'].includes(mode)) { console.error('usage: record-scene-studio.mjs ambient|walk|jump <dir> [...]'); process.exit(2); }
+if (!['ambient', 'walk', 'jump', 'day', 'hours'].includes(mode)) { console.error('usage: record-scene-studio.mjs ambient|walk|jump|day|hours <dir> [...]'); process.exit(2); }
+// an instant, from a time of day in Boston
+const boston = (hhmm) => {
+  const [h, m] = hhmm.split(':').map(Number), utc = Date.parse(`${opt('date', '2026-12-31')}T00:00:00Z`) + (h * 60 + m) * 60000;
+  const there = new Date(utc).toLocaleString('sv-SE', { timeZone: 'America/New_York' }).replace(' ', 'T') + 'Z';
+  return utc + (utc - Date.parse(there));
+};
 const PART = opt('part', '0/1').split('/').map(Number);
 const SCALE = +opt('scale', 1);
 if (!argv.includes('--part') && !argv.includes('--encode')) fs.rmSync(path.join(OUT, 'frames'), { recursive: true, force: true });   // this tool's own frames from an earlier run
@@ -88,16 +102,18 @@ const t0 = await page.evaluate(async () => {
   return S.sceneState().t;
 });
 if (t0 !== 0) throw new Error(`the scene had already run ${t0} s when it was stopped`);
+await page.evaluate((at) => { window.__scene.sceneQuery('dev', { op: 'clock', at }); }, boston(opt('at-hour', '12:00')));
 // A frame is the scene's own canvases laid over one another, as the page lays
 // them, read back directly: a screenshot of the page takes ten times as long.
-const shoot = async (n, clip = { x: 0, y: 0, width: W, height: H }) => {
-  const url = await page.evaluate(([c, k]) => {
+const shoot = async (n, clip = { x: 0, y: 0, width: W, height: H }, words = null) => {
+  const url = await page.evaluate(([c, k, words]) => {
     const o = window.__shot || (window.__shot = document.createElement('canvas')), w = Math.round(c.width * k), h = Math.round(c.height * k);
     if (o.width !== w || o.height !== h) { o.width = w; o.height = h; }
     const x = o.getContext('2d');
     for (const s of document.querySelectorAll('#scene-stage canvas')) x.drawImage(s, c.x * k, c.y * k, w, h, 0, 0, w, h);
+    if (words) { x.font = `600 ${22 * k}px monospace`; x.fillStyle = 'rgba(0,0,0,0.55)'; x.fillRect(0, h - 44 * k, w, 44 * k); x.fillStyle = '#fff'; x.fillText(words, 18 * k, h - 15 * k); }
     return o.toDataURL('image/jpeg', 0.95);
-  }, [clip, SCALE]);
+  }, [clip, SCALE, words]);
   fs.writeFileSync(frame(n), Buffer.from(url.slice(url.indexOf(',') + 1), 'base64'));
 };
 const frame = (n) => path.join(OUT, 'frames', `f${String(n).padStart(5, '0')}.jpg`);
@@ -121,6 +137,35 @@ if (mode === 'ambient') {
   fs.writeFileSync(path.join(OUT, 'director-log.json'), JSON.stringify(st.log, null, 1));
 if (PART[1] === 1) encode(fps, 'ambient.mp4', +opt('crf', 21));
   console.log(`${secs * fps} frames, ${secs} s at ${fps} fps -> ${OUT}${hasFfmpeg() ? '/ambient.mp4' : ''}`);
+} else if (mode === 'day') {
+  // the shipped clock, stepped a frame at a time by a wheel turned at a steady rate
+  const fps = +opt('fps', 30), pxps = +opt('pxps', 420), now = boston(opt('from', '12:00'));
+  await page.evaluate(async (now) => { document.querySelector('.scene-nav').style.display = 'none'; const L = await import('/scene/studio-light.js'); window.__day = { L, K: L.createClock(now), now, held: true, rest: 0 }; }, now);
+  let n = 0;
+  for (; n < fps * 60; n++) {
+    const st = await page.evaluate(([dt, px]) => {
+      const { L, K, now } = window.__day, S = window.__scene;
+      if (window.__day.held && K.want < 23.7) L.scrub(K, px); else window.__day.held = false;
+      L.stepClock(K, now, dt);
+      if (!window.__day.held && K.off === 0) window.__day.rest += dt;
+      const at = L.clockTime(K);
+      S.sceneQuery('dev', { op: 'clock', at }); S.scenePump(dt); S.step();
+      return { at, held: window.__day.held, rest: window.__day.rest };
+    }, [1 / fps, pxps / fps]);
+    const time = new Date(st.at).toLocaleTimeString('en-US', { timeZone: 'America/New_York', hour: 'numeric', minute: '2-digit' });
+    await shoot(n, undefined, `${time.padEnd(9)} ${st.held ? 'scrolling' : st.rest ? 'now' : 'let go: back to now'}`);
+    if (st.rest > 1) break;
+  }
+  encode(fps, 'day-scrub.mp4', +opt('crf', 21));
+  console.log(`${n} frames, ${(n / fps).toFixed(1)} s -> ${OUT}`);
+} else if (mode === 'hours') {
+  await page.evaluate(() => { document.querySelector('.scene-nav').style.display = 'none'; });
+  for (const hhmm of opt('at', '6:00,12:00,17:00,21:00').split(',')) {
+    await page.evaluate((at) => { window.__scene.sceneQuery('dev', { op: 'clock', at }); window.__scene.step(); }, boston(hhmm));
+    await shoot(0);
+    fs.renameSync(frame(0), path.join(OUT, `${hhmm.replace(':', '')}.jpg`));
+    console.log(path.join(OUT, `${hhmm.replace(':', '')}.jpg`));
+  }
 } else if (mode === 'walk') {
   const hz = +opt('hz', 240), cat = +opt('cat', 0), clip = opt('clip', '0,300,1280,500').split(',').map(Number);
   await page.evaluate(([c, p]) => { const S = window.__scene; document.querySelector('.scene-nav').style.display = 'none'; S.sceneQuery('dev', { op: 'hold', on: true }); S.sceneQuery('dev', { op: 'stage', cat: c, path: p }); }, [cat, JSON.parse(opt('path', '[[-150,225],[110,225]]'))]);

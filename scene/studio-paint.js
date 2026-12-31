@@ -45,6 +45,9 @@ export const PALETTE = {
   lacquerTop: '#4f4a35', lacquer: '#46352a', lacquerSide: '#3e2d23', lacquerLight: '#c9a45e', gilt: '#c9a45e',
   uphTop: '#94705a', uph: '#7a5a47', uphSide: '#694c3b', uphLight: '#b8937a',
   uphDarkTop: '#846451', uphDark: '#6b4f3f', uphDarkSide: '#5b4234', uphDarkLight: '#a5836c',
+  shadeTop: '#e6d5b0', shade: '#d3bd92', shadeSide: '#c3ab7f', shadeLight: '#efe2c4',   // a lamp's shade, unlit
+  shadeOn: '#ffdc98', shadeOnLight: '#fff2cd',                                           // and lit from inside
+  lampWarm: '#ffc877',    // the air round a lit shade, and a lit window over the way
   shadow: '74, 50, 30',   // a cat's shadow, as an rgb triple its alpha is set on
   cat: '#000000',         // one pure black ink: never lightened for contrast
   eye: '#ffffff',         // the face's marks: what carries a cat on dark furniture
@@ -152,14 +155,16 @@ export function recorder() {
     fill() { for (const sp of path) if (sp.length >= 6) marks.push({ key: fill, pts: Float32Array.from(sp) }); },
   };
 }
-export function replay(ctx, marks) {
+/** `colour(key)` is what a palette key looks like where these marks are. */
+export function replay(ctx, marks, colour = colourOf) {
   for (const m of marks) {
     const P = m.pts;
     ctx.beginPath();
     ctx.moveTo(P[0], P[1]);
     for (let i = 2; i < P.length; i += 2) ctx.lineTo(P[i], P[i + 1]);
     ctx.closePath();
-    ctx.fillStyle = colourOf(m.key);
+    ctx.fillStyle = colour(m.key);
     ctx.fill();
   }
 }
+export const rgbOf = (hex) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));

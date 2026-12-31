@@ -19,6 +19,10 @@
 //                            opaque. See the method for why that is not optional.
 //   width, height            live CSS pixels.
 //   reducedMotion, seed
+//   scratch()                a canvas nobody sees, for a scene to keep paint on:
+//                            { canvas, ctx, size(w, h, k) }, sized by the scene.
+//   now()                    the wall clock, in ms since 1970.
+//   param(name)              a value from the page's own URL, or null.
 //   dev, panel()             `?dev=1`, and a stage-mounted container for a
 //                            scene's own tuning harness (see scene 4).
 //
@@ -90,8 +94,16 @@ function makeHost(seed) {
     get height() { return h; },
     reducedMotion,
     seed,
-    // `?dev=1` — a scene MAY offer a tuning harness behind it. The shell reads
-    // the URL so no scene module has to reach for `location`.
+    scratch() {
+      const canvas = document.createElement('canvas'), ctx = canvas.getContext('2d');
+      // `k` canvas pixels to a unit; the stage's own density unless it is told
+      const size = (cw, ch, k = dpr) => { canvas.width = Math.max(1, Math.round(cw * k)); canvas.height = Math.max(1, Math.round(ch * k)); ctx.setTransform(k, 0, 0, k, 0, 0); };
+      return { canvas, ctx, size };
+    },
+    now: () => Date.now(),
+    // The shell reads the URL so no scene module has to reach for `location`.
+    param: (name) => new URLSearchParams(window.location.search).get(name),
+    // `?dev=1` — a scene MAY offer a tuning harness behind it.
     dev: /(?:^|[?&])dev=1(?:&|$)/.test(window.location.search),
     // A DOM container mounted INSIDE the stage, for a dev harness. It goes with
     // the stage on teardown like everything else a scene puts there, and the

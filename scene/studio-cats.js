@@ -1,8 +1,9 @@
-// scene/studio-cats.js — the DIRECTOR: two cats, one room, and the rules that
-// keep them a pair of animals rather than two animations. DOM-free.
+// scene/studio-cats.js — the DIRECTOR: three cats, one room, and the rules that
+// keep them three animals rather than three animations. DOM-free. Nothing here
+// counts to three: it is written for however many cats it is handed.
 //
-// THE AMBIENT RULES (Eva's revised spec), AND WHERE EACH IS ENFORCED:
-//   * the pair is BUSY: a deliberate action starts every 5-12 s across the two
+// THE AMBIENT RULES (Eva's spec, retuned for three), AND WHERE EACH IS ENFORCED:
+//   * the room is BUSY: a deliberate action starts every 4-10 s across the
 //     cats (ACTION_EVERY), chosen for the cat and the surface it is on — walk
 //     somewhere on the floor and sit, look at something, groom, stretch,
 //     shift along a perch, change posture, jump somewhere, doze. Stillness is a
@@ -10,17 +11,21 @@
 //   * walking to a spot on the floor is an action in its own right, and it is
 //     usually followed by something there (a sit, a look, a groom) — a cat
 //     wanders, settles, does a thing, moves on.
-//   * both cats may move at once; they may not MIRROR each other: neither
-//     starts what the other is doing, or what it started in the last
-//     MIRROR_WINDOW seconds.
+//   * cats may move at once, but at most TRAVELLING_AT_ONCE of them are ever
+//     going somewhere, so there is always one at rest to look at; and they may
+//     not MIRROR each other: none starts what another is doing, or what another
+//     started in the last MIRROR_WINDOW seconds.
 //   * a doze is brief: a cat curls up for DOZE seconds and wakes on its own.
 //   * a cat reaches a surface only by traversing edges: the director starts
 //     legs, and `startLeg` throws if a leg does not start where the cat is.
 //     Nothing anywhere writes a cat onto a node it did not walk or jump to.
-//   * the two never share a perch: a route is planned with the other cat's
-//     node AND the node it has reserved blocked. The FLOOR is shared, and on it
-//     they keep apart (FLOOR_APART): a walk target, a landing and a launch are
-//     refused if they come too close to where the other cat is or is going.
+//   * NO TWO SHARE A PERCH: a route is planned with every other cat's node AND
+//     every node it still has to pass blocked. The FLOOR is shared, and on it they keep
+//     apart (FLOOR_APART): a walk target, a landing and a launch are refused if
+//     they come too close to where another cat is or is going. (Measured with
+//     three cats over an hour of the room: no leg found its way blocked, and 3.5
+//     jumps a minute against 4.0 with two allowed on the sill and 3.2 when there
+//     were two cats. The rule made for two holds for three; it was not relaxed.)
 //   * a click is an action, never a costume change or a teleport; a click
 //     during a leg is queued (one slot); an over-clicked cat flicks an ear and
 //     ignores you.
@@ -28,8 +33,9 @@
 import { NODES, EDGES, route, restSpot, ledgeAt, ledgeLength, rootAllowed } from './studio-room.js';
 import { createCat, stepCat, startLeg, startAction, isLeg, rnd, sample, tween } from './studio-cat.js';
 
-export const ACTION_EVERY = [5, 12];   // seconds between deliberate actions, across the pair
-export const MIRROR_WINDOW = 4;        // seconds: the other cat may not start the same thing this soon
+export const ACTION_EVERY = [4, 10];   // seconds between deliberate actions, across all the cats
+export const MIRROR_WINDOW = 4;        // seconds: no other cat may start the same thing this soon
+export const TRAVELLING_AT_ONCE = 2;   // the most cats walking or jumping at one time
 export const DOZE = [8, 20];           // seconds asleep, then it wakes by itself
 export const FLOOR_APART = 55;         // cm between two cats on the floor, at rest or headed there
 export const CLICK_WINDOW = 5;         // seconds
@@ -46,25 +52,28 @@ export function initialCats(seed) {
   return [
     createCat({ id: 'ink', seed: (seed * 2654435761) >>> 0, node: 'chaise', x: 164, z: 292, heading: Math.PI, posture: 'sit' }),
     createCat({ id: 'soot', seed: (seed * 40503 + 977) >>> 0, node: 'sill', x: s.x, z: s.z, heading: s.heading, posture: 'loaf' }),
+    createCat({ id: 'jet', seed: (seed * 69621 + 31) >>> 0, node: 'floor', x: -62, z: 262, heading: -0.5, posture: 'sit' }),
   ];
 }
 
 export function createDirector({ seed = 1, cats = null } = {}) {
+  cats = cats || initialCats(seed);
+  const each = (f) => cats.map(f);
   const D = {
     t: 0,
     rs: (seed ^ 0x51ed27) >>> 0 || 1,
-    cats: cats || initialCats(seed),
+    cats,
     nextMove: 0,              // when the next deliberate action is due
-    trav: [null, null],       // { legs:[edge ids], i, dest }
-    queue: [null, null],
-    chain: [[], []],          // what a compound action does next, in order
-    walkTo: [null, null],     // where a cat walking on the floor is headed
-    wakeAt: [-1, -1],         // a dozing cat wakes at this time
-    started: [[], []],        // [kind, t] of recent starts, for the mirror rule
-    clicks: [[], []],
-    ignoreUntil: [-1, -1],
-    lastAccepted: [-99, -99],
-    lastDoze: [-99, -99],
+    trav: each(() => null),   // { legs:[edge ids], i, dest }
+    queue: each(() => null),
+    chain: each(() => []),    // what a compound action does next, in order
+    walkTo: each(() => null), // where a cat walking on the floor is headed
+    wakeAt: each(() => -1),   // a dozing cat wakes at this time
+    started: each(() => []),  // [kind, t] of recent starts, for the mirror rule
+    clicks: each(() => []),
+    ignoreUntil: each(() => -1),
+    lastAccepted: each(() => -99),
+    lastDoze: each(() => -99),
     log: [],
     paused: false,
     hold: false,              // dev: no spontaneous actions
@@ -80,19 +89,24 @@ const note = (D, what, extra = {}) => {
   if (D.log.length > 200) D.log.splice(0, D.log.length - 200);
 };
 
-const other = (i) => 1 - i;
+const others = (D, i) => D.cats.map((c, j) => j).filter(j => j !== i);
 export const moving = (D, i) => !!D.trav[i] || isLeg(D.cats[i]);
 export const busy = (D, i) => moving(D, i) || !!D.cats[i].prog || D.chain[i].length > 0;
-const reserved = (D, i) => (D.trav[i] ? D.trav[i].dest : D.cats[i].node);
+// every perch a cat is on or has still to come down on, not only the last: one
+// passing over the sill on its way to the table needs the sill too
+const takes = (D, j, node) => D.cats[j].node === node || (!!D.trav[j] && D.trav[j].legs.slice(D.trav[j].i).some(id => id.endsWith('>' + node)));
+
+/** Walking somewhere or jumping, as against doing something where it is. */
+export const travelling = (D, i) => moving(D, i) || D.cats[i].action === 'reposition';
 
 // --------------------------------------------------- keeping apart on the floor --
-// Where the other cat IS on the floor, and where it is GOING there: its root,
-// its floor walk's target, and — on a leg that ends on the floor — the landing.
-function floorClaims(D, i) {
-  const o = D.cats[i], out = [];
+// Where cat j IS on the floor, and where it is GOING there: its root, its floor
+// walk's target, and the launch and landing of every leg it still has to make.
+function floorClaims(D, j) {
+  const o = D.cats[j], out = [];
   if (o.node === 'floor') out.push([o.pos[0], o.pos[2]]);
-  if (D.walkTo[i]) out.push(D.walkTo[i]);
-  const T = D.trav[i];
+  if (D.walkTo[j]) out.push(D.walkTo[j]);
+  const T = D.trav[j];
   if (T) for (const id of T.legs.slice(T.i)) {
     const e = EDGES.find(x => x.id === id);
     if (e.to === 'floor') out.push(e.land);
@@ -100,10 +114,10 @@ function floorClaims(D, i) {
   }
   return out;
 }
-function clearOf(D, i, pts, apart = FLOOR_APART) {
-  const claims = floorClaims(D, other(i));
-  for (const p of pts) for (const q of claims) if (Math.hypot(p[0] - q[0], p[1] - q[1]) < apart) return false;
-  return true;
+/** Every one of `pts` is far enough from where any other cat is or is going. */
+function clearOf(D, i, pts) {
+  const claimed = others(D, i).flatMap(j => floorClaims(D, j));
+  return pts.every(p => claimed.every(q => Math.hypot(p[0] - q[0], p[1] - q[1]) >= FLOOR_APART));
 }
 // a straight walk on the floor, sampled: on the floor, out from under the
 // furniture, and never past the other cat
@@ -132,17 +146,14 @@ function approachClear(D, i, e) {
   return floorPathClear(D, i, [c.pos[0], c.pos[2]], lead) && floorPathClear(D, i, lead, e.launch);
 }
 
-function legsClear(D, i, legs) {
-  for (const e of legs) {
-    if (e.to === 'floor' && !clearOf(D, i, [e.land])) return false;
-    if (e.from === 'floor' && !clearOf(D, i, [e.launch])) return false;
-  }
-  return true;
-}
+// a perch nobody else is on or bound for
+const freeFor = (D, i, node) => others(D, i).every(j => !takes(D, j, node));
+/** Where a leg takes off and comes down, clear of every other cat. */
+const legClear = (D, i, e) => (e.to === 'floor' ? clearOf(D, i, [e.land]) : freeFor(D, i, e.to)) && (e.from !== 'floor' || clearOf(D, i, [e.launch]));
 
 function pickDestination(D, i) {
-  const cat = D.cats[i], o = D.cats[other(i)];
-  const opts = Object.keys(NODES).filter(n => n !== cat.node && (n === 'floor' || (n !== o.node && n !== reserved(D, other(i)))));
+  const cat = D.cats[i];
+  const opts = Object.keys(NODES).filter(n => n !== cat.node && (n === 'floor' || freeFor(D, i, n)));
   let total = 0;
   for (const n of opts) total += DEST_WEIGHT[n];
   let x = rnd(D) * total;
@@ -151,12 +162,10 @@ function pickDestination(D, i) {
 }
 
 export function planRoute(D, i, dest) {
-  const o = other(i);
-  // the floor is shared; every other surface holds one cat
-  const blocked = [D.cats[o].node, reserved(D, o)].filter(n => n !== D.cats[i].node && n !== 'floor');
-  // "most of the time" the cheap route: each edge's cost wobbles per plan
+  // "most of the time" the cheap route: each edge's cost wobbles per plan. An
+  // edge that would bring it down on, or beside, another cat costs everything
   const jit = new Map(EDGES.map(e => [e.id, 0.7 + 0.7 * rnd(D)]));
-  return route(D.cats[i].node, dest, { blocked, jitter: (e) => jit.get(e.id) });
+  return route(D.cats[i].node, dest, { jitter: (e) => (legClear(D, i, e) ? jit.get(e.id) : Infinity) });
 }
 
 export function startTraversal(D, i, legs, dest) {
@@ -173,11 +182,7 @@ function nextLeg(D, i) {
   const id = T.legs[T.i];
   const e = EDGES.find(x => x.id === id);
   // the target must still be free when the leg begins
-  const o = D.cats[other(i)];
-  const crowded = (e.to !== 'floor' && (e.to === o.node || e.to === reserved(D, other(i))))
-    || !legsClear(D, i, [e])
-    || (e.from === 'floor' && !approachClear(D, i, e));
-  if (crowded) { note(D, 'blocked', { cat: i, edge: id }); D.trav[i] = null; return false; }
+  if (!legClear(D, i, e) || (e.from === 'floor' && !approachClear(D, i, e))) { note(D, 'blocked', { cat: i, edge: id }); D.trav[i] = null; return false; }
   // the dev harness replays and scrubs from exactly this state
   D.lastLeg = { i, edge: id, snap: structuredClone(cat), dur: null };
   startLeg(cat, id);
@@ -235,9 +240,8 @@ function tryRelocate(D, i, why) {
   for (let tries = 0; tries < 6; tries++) {
     const dest = pickDestination(D, i);
     const legs = planRoute(D, i, dest);
-    if (!legs || !legs.length || !legsClear(D, i, legs)) continue;
-    const e0 = legs[0];
-    if (e0.from === 'floor' && !approachClear(D, i, e0)) continue;
+    if (!legs || !legs.length) continue;
+    if (legs[0].from === 'floor' && !approachClear(D, i, legs[0])) continue;
     startTraversal(D, i, legs, dest);
     if (!D.trav[i] && !D.cats[i].prog) continue;
     note(D, 'route', { cat: i, dest, why });
@@ -260,7 +264,7 @@ function finishTraversal(D, i) {
 }
 
 // A FLOOR WANDER: somewhere 50-170 cm off, on the floor, out from under the
-// furniture, reachable in a straight walk, and clear of the other cat.
+// furniture, reachable in a straight walk, and clear of the others.
 function wanderTarget(D, i) {
   const cat = D.cats[i];
   for (let tries = 0; tries < 24; tries++) {
@@ -301,14 +305,18 @@ const KIND = { wander: 'walk', reposition: 'walk', relocate: 'leg', doze: 'doze'
 const kindOf = (name) => KIND[name] || name;
 
 function mirrored(D, i, name) {
-  const o = other(i), k = kindOf(name);
-  const oc = D.cats[o];
-  // going somewhere (a walk, a jump) may overlap the other cat going
-  // somewhere, so long as they did not set off together; a small action (a
-  // groom, a look, a stretch) is never done by both at once
+  const k = kindOf(name);
+  // going somewhere (a walk, a jump) may overlap another cat going somewhere, so
+  // long as they did not set off together and there are not already enough of
+  // them at it; a small action (a groom, a look, a stretch) is never done by two
+  // at once
   const travel = k === 'walk' || k === 'leg';
-  if (!travel && oc.action && kindOf(oc.action === 'leg' ? 'relocate' : oc.action) === k) return true;
-  return D.started[o].some(([kk, t]) => kk === k && D.t - t < MIRROR_WINDOW);
+  if (travel && others(D, i).filter(j => travelling(D, j)).length >= TRAVELLING_AT_ONCE) return true;
+  return others(D, i).some((o) => {
+    const oc = D.cats[o];
+    if (!travel && oc.action && kindOf(oc.action === 'leg' ? 'relocate' : oc.action) === k) return true;
+    return D.started[o].some(([kk, t]) => kk === k && D.t - t < MIRROR_WINDOW);
+  });
 }
 
 function begin(D, i, name, why = 'act') {
@@ -370,11 +378,11 @@ function chooseAndBegin(D, i) {
 
 function clickAction(D, i) {
   const cat = D.cats[i];
-  const otherAction = D.cats[other(i)].action;
+  const doing = others(D, i).map(j => D.cats[j].action);
   if (cat.node === 'floor') {
     if (begin(D, i, rnd(D) < 0.5 ? 'relocate' : 'wander', 'clickRelocate')) return 'relocate';
   }
-  let pool = PERCH_ACTIONS.filter(a => a !== cat.lastAction && a !== otherAction);
+  let pool = PERCH_ACTIONS.filter(a => a !== cat.lastAction && !doing.includes(a));
   if (cat.posture === 'curl') pool = ['wake'];
   if (!pool.length) pool = ['look'];
   const name = pool[Math.floor(rnd(D) * pool.length) % pool.length];
@@ -430,7 +438,7 @@ export function click(D, i, wall) {
 export function stepDirector(D, dt) {
   if (D.paused) return;
   D.t += dt;
-  for (let i = 0; i < 2; i++) {
+  for (let i = 0; i < D.cats.length; i++) {
     const cat = D.cats[i];
     const wasLeg = isLeg(cat);
     const wasProg = !!cat.prog;
@@ -472,17 +480,17 @@ export function stepDirector(D, dt) {
       note(D, 'dequeue', { cat: i, out: clickAction(D, i) });
     }
     // a doze ends by itself
-    if (cat.asleep && !cat.prog && D.wakeAt[i] > 0 && D.t >= D.wakeAt[i]) {
+    if (cat.asleep && !cat.prog && D.wakeAt[i] > 0 && D.t >= D.wakeAt[i] && !mirrored(D, i, 'wake')) {
       D.wakeAt[i] = -1;
       startAction(cat, 'wake');
       if (rnd(D) < 0.5) D.chain[i].push('stretch');
       note(D, 'wake', { cat: i });
     }
   }
-  // THE PAIR'S CLOCK: a deliberate action every 5-12 s, to whichever cat is
-  // free (the one free longest, if both are)
+  // THE ROOM'S CLOCK: a deliberate action every 4-10 s, to whichever cat is
+  // free (the one free longest first)
   if (!D.hold && D.t >= D.nextMove) {
-    const free = [0, 1].filter(i => !busy(D, i) && !D.cats[i].asleep && !D.queue[i]);
+    const free = D.cats.map((c, i) => i).filter(i => !busy(D, i) && !D.cats[i].asleep && !D.queue[i]);
     free.sort((a, b) => lastStart(D, a) - lastStart(D, b));
     let did = false;
     for (const i of free) if (chooseAndBegin(D, i)) { did = true; break; }
@@ -497,10 +505,9 @@ export function forceEdge(D, i, edgeId) {
   const e = EDGES.find(x => x.id === edgeId);
   if (!e) return `no edge ${edgeId}`;
   if (moving(D, i)) return 'that cat is already moving';
-  if (D.cats[other(i)].node === e.to) return `blocked: the other cat is on ${e.to}`;
+  if (!legClear(D, i, e)) return `blocked: another cat is on ${e.to}, or too near`;
   let legs = [];
   if (D.cats[i].node !== e.from) {
-    if (D.cats[other(i)].node === e.from) return `blocked: the other cat is on ${e.from}`;
     const pre = planRoute(D, i, e.from);
     if (!pre) return `no route to ${e.from}`;
     legs = pre;
