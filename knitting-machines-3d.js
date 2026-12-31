@@ -1515,6 +1515,8 @@ export function knitRow(scene, opts) {
     const fo = (opts.fromOut ?? 1.1) * P, from = NF(dir > 0 ? xs[0] - fo : xs[NW - 1] + fo, 0.5, RY + 0.3), tail = [];
     if (SELV) {
       const [a, a1, m] = selvedge(0), l = a.clone().lerp(tip, 0.4);
+      // (with no loop drawn through, it goes up from the edge to the end needle's hook in one sweep)
+      if (off) { const w = dir > 0 ? W[0] : W[NW - 1], h = overHook(w)[dir > 0 ? 0 : 1]; a1.copy(a).lerp(h, 0.2).x -= dir * 0.8; m.copy(a).lerp(h, 0.45).x -= dir * 1.2; }
       from.lerp(l, 1 - ease(seg(M.t, 0, 0.2))).lerp(m, ease(seg(M.t, 0.86, 0.985))); tail.push(a, a1.lerp(a.clone().lerp(from, 0.3), 1 - ease(seg(M.t, 0.02, 0.2))));
     }
     // beyond the end needles, the yarn to the carrier (or from the cone) first lies over the verge
