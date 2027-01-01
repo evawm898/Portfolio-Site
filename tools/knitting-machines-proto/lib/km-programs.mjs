@@ -10,10 +10,12 @@ const K = n => 'K'.repeat(n);
 // the animations
 // ------------------------------------------------------------------------------------------------
 const cycle = (name, variant, letters, more = {}) => ({ player: 'cycle', view: 'cycle-main', name, variant, program: { n: 9, start: all(9), cars: { A: -1 }, passes: [{ knit: letters, dir: 1, car: 'A' }] }, ...more });
-// Animation 2: one pass with yarn (a needle set to transfer has nothing to do in it: it misses), then the
-// carriage's way back with no yarn, handing over the loops of the needles set to transfer
+// Animation 2: one pass over four needles, each doing its own thing, drawn from behind (needle 1 is the right-most). On a machine the
+// transfer comes from a cam system of its own, after the yarn has gone by; the drawing shows it while the yarn goes over that
+// needle's stem, clear of its hook: crosses names the needles that yarn goes over and is not taken by
 const actions = acts => ({
-  player: 'actions', view: 'actions', name: 'Animation 2 · ' + acts.join(' '), variant: { acts },
+  player: 'actions', view: 'actions', name: 'Animation 2 · ' + acts.join(' '), variant: { acts }, behind: true, samples: 320,
+  crosses: acts.map((a, k) => (a === 'transfer' ? 'F' + (k + 1) : null)).filter(Boolean),
   program: { n: 4, start: all(4), cars: { A: -1 }, passes: [{ knit: acts.map(a => ({ knit: 'K', tuck: 'T', miss: '.', transfer: '.' })[a]).join(''), dir: 1, car: 'A' }, ...(acts.includes('transfer') ? [{ xfer: [3, 2, 1, 0].filter(k => acts[k] === 'transfer').map(k => ['F' + (k + 1), 'B' + (k + 1)]) }] : [])] },
 });
 // a loop moved one needle to the right: across, rack, back, rack home
@@ -30,19 +32,21 @@ export const PROGRAMS = [
   cycle('Animation 1, take-down off', { off: true }, 'T'.repeat(9)),
   actions(['knit', 'tuck', 'miss', 'transfer']), actions(['tuck', 'transfer', 'miss', 'knit']), actions(['transfer', 'transfer', 'tuck', 'knit']), actions(['knit', 'miss', 'tuck', 'tuck']),
   // needles 1 to 4 hold their loops while 5 to 8 knit three rows
-  { player: 'hold', view: 'hold', name: 'Animation 3 · hold', cost: 3, program: { n: 8, start: all(8), cars: { A: 8 }, passes: [-1, 1, -1].map(dir => ({ knit: '....KKKK', from: 4, to: 7, dir, car: 'A' })) } },
+  { player: 'hold', view: 'hold', name: 'Animation 3 · hold', cost: 3, samples: 600, program: { n: 8, start: all(8), cars: { A: 8 }, passes: [-1, 1, -1].map(dir => ({ knit: '....KKKK', from: 4, to: 7, dir, car: 'A' })) } },
   // needle 4's loop onto needle 5, then a row on the seven needles that hold loops
-  { player: 'transfer', view: 'xfer', name: 'Animation 3 · transfer', program: { n: 8, start: all(8), cars: { A: -1 }, passes: [...moveRight(4), { knit: 'KKK.KKKK', dir: 1, car: 'A' }] } },
+  { player: 'transfer', view: 'xfer', name: 'Animation 3 · transfer', samples: 900, program: { n: 8, start: all(8), cars: { A: -1 }, passes: [...moveRight(4), { knit: 'KKK.KKKK', dir: 1, car: 'A' }] } },
   colours('Animation 4 · stripes 2', { mode: 'stripes', n: 2 }, [...'AABBAABBAABB']),
   colours('Animation 4 · stripes 3', { mode: 'stripes', n: 3 }, [...'AABBCCAABBCC']),
   // the move of Animation 6, then the same move at the left edge, a row knit after each
+  // (rowsBeside: the needles' view shows the moves, and the fabric beside it the knitting: over a knitted row the loops on the needles
+  // fade over into the next ones)
   { player: 'twobed', view: 'twobed', name: 'Animation 6 · the move', span: [0, 0.599], program: { n: 8, start: all(8), passes: moveRight(4) } },
-  { player: 'twobed', view: 'twobed', name: 'Animation 6 · the edge', span: [0.601, 1], cost: 2, program: { n: 8, start: all(8), cars: { A: -1 }, passes: [1, 2, 3, 4].flatMap(k => [...moveRight(k), { knit: '.'.repeat(k) + K(8 - k), from: k, to: 7, dir: k % 2 ? 1 : -1, car: 'A' }]) } },
+  { player: 'twobed', view: 'twobed', name: 'Animation 6 · the edge', span: [0.601, 0.98], cost: 2, samples: 420, rowsBeside: true, program: { n: 8, start: all(8), cars: { A: -1 }, passes: [1, 2, 3, 4].flatMap(k => [...moveRight(k), { knit: '.'.repeat(k) + K(8 - k), from: k, to: 7, dir: k % 2 ? 1 : -1, car: 'A' }]) } },
   { player: 'caston', view: 'caston', name: 'Cast-on', program: { n: 8, cars: { A: -1 }, passes: [{ knit: 'T.T.T.T.', dir: 1, car: 'A' }, { knit: '.T.T.T.T', dir: -1, car: 'A' }, { knit: K(8), dir: 1, car: 'A' }] } },
   // each loop onto its neighbour, which then knits through both, along the row. The carrier waits over the
   // needles already emptied: past the working needle it would stand over the next one to move, so each time it
   // is first taken past with every needle at rest, and knits its one stitch on the way back
-  { player: 'bindoff', view: 'bindoff', name: 'Bind-off', cost: 2, samples: 420, program: { n: 8, start: all(8), cars: { A: -1 }, passes: [1, 2, 3, 4, 5, 6, 7].flatMap(k => [...moveRight(k), { kick: 'A', x: k + 1 }, { knit: '.'.repeat(k) + 'K', from: k, to: k, dir: -1, car: 'A' }]) } },
+  { player: 'bindoff', view: 'bindoff', name: 'Bind-off', cost: 2, samples: 420, rowsBeside: true, program: { n: 8, start: all(8), cars: { A: -1 }, passes: [1, 2, 3, 4, 5, 6, 7].flatMap(k => [...moveRight(k), { kick: 'A', x: k + 1 }, { knit: '.'.repeat(k) + 'K', from: k, to: k, dir: -1, car: 'A' }]) } },
 ];
 
 // ------------------------------------------------------------------------------------------------

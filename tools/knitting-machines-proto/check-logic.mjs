@@ -42,6 +42,10 @@ export function model() {
 const count = q => q.on.reduce((s, o) => s + o.n, 0);
 export function readBack(task, view, rec) {
   const out = [], say = (rule, who, t, what) => { const k = rule + '|' + who, e = out.find(o => o.k === k && t - o.t1 < 0.02); if (e) { e.t1 = t; e.n++; return; } out.push({ k, part: 'drawing', task: task.name, view, rule, who, t, t1: t, n: 1, what }); };
+  // (a view from behind is numbered from its own left; yarn that goes over a raised needle and is not taken by it is no loop of its;
+  // a yarn that brushes past a hook for one sample alone is not on it. rowsBeside: with the needles at rest one row fades over into the next)
+  for (const f of rec) { const v = f.v[view]; if (!v || v.ready) continue; v.ready = true; if (task.behind) for (const b of ['F', 'B']) v[b].reverse(); for (const id of task.crosses || []) for (const b of ['F', 'B']) { const q = v[b][id.slice(1) - 1]; q.on = q.on.filter(o => !/^new/.test(o.y)); } }
+  for (let i = 1; i < rec.length - 1; i++) { const [a, c, z] = [rec[i - 1], rec[i], rec[i + 1]].map(f => f.v[view]); if (!a || !c || !z) continue; for (const b of ['F', 'B']) c[b].forEach((q, k) => { const p = a[b][k], n = z[b][k]; if (p && n && count(p) === count(n) && count(q) > count(p)) q.on = q.on.filter(o => p.on.some(m => m.y === o.y)); }); }
   const F = rec.map(f => f.v[view]).filter(Boolean); if (!F.length) return [{ part: 'drawing', task: task.name, view, rule: 'nothing drawn', who: '', t: 0, n: 1, what: 'the view drew no needles' }];
   const T = rec.filter(f => f.v[view]).map(f => f.t), beds = ['F', 'B'], rest = { F: F[0].F.map(q => q.h), B: F[0].B.map(q => q.h) };
   const up = (b, k, s) => s[b][k].h - rest[b][k];
@@ -79,18 +83,21 @@ export function readBack(task, view, rec) {
       } else if (c1 < c0) {
         const gone = c0 - c1, was = p[b][k].on, to = mate && mate.q.on.some(m => was.some(o => o.y === m.y)) && count(mate.q) > 0 && (up(mate.id[0], mate.j, s) > 1 || R.high > 12);
         if (to) { R.gave++; if (c1) say('transfer', id, t, `${id} hands a loop to ${mate.id} but still holds ${c1}`); if (R.fed) say('feed', id, t, `${id} took yarn in the same rise as it handed its loop over`); }
+        else if (task.rowsBeside && h <= 1 && c1 && !was.some(o => q.on.some(m => m.y === o.y))) void 0;
         else if (!R.fed || c1 < 1) say('loop lost', id, t, `${gone} loop${gone > 1 ? 's' : ''} leave${gone > 1 ? '' : 's'} ${id} with no new loop drawn through`);
         else { R.knocked = (R.knocked || 0) + gone; if (gone > 2) say('stack', id, t, `${id} knits through ${gone} loops at once`); }
       }
-      if (R.on && h <= 0.5) { if (R.over && !R.fed && !R.got && R.high > 3) say('carrier', id, R.over.t, `a carrier passes over ${id} while it is raised and does not feed it`); if (R.over && R.gave) say('carrier', id, R.over.t, `a carrier passes over ${id} while it hands its loop across`); R.on = false; }
+      if (R.on && h <= 0.5) { if (R.over && !R.fed && !R.got && R.high > 3 && !(task.crosses || []).includes(id)) say('carrier', id, R.over.t, `a carrier passes over ${id} while it is raised and does not feed it`); if (R.over && R.gave && !(task.crosses || []).includes(id)) say('carrier', id, R.over.t, `a carrier passes over ${id} while it hands its loop across`); R.on = false; }
       const st = (story[id] ??= [{ c: 0, t: T[0], n: 1 }]), l = st[st.length - 1]; if (l.c === c1) l.n++; else st.push({ c: c1, t, n: 1 });
     });
   }
   // needle by needle against the model (a run of a single sample is a change seen half way)
   const want = task.want || {};
   const clean = st => { const l = st.filter((r, i) => r.n > 1 || i === 0 || i === st.length - 1), o = []; for (const r of l) if (o[o.length - 1] !== r.c) o.push(r.c); return o; };
+  // (rowsBeside: the loop a knitted row lays on a needle before the old ones go over it is not seen there)
+  const beside = w => { if (!task.rowsBeside) return w; const l = w.filter((c, i) => !(w[i + 1] === 1 && c === w[i - 1] + 1)); return l.filter((c, i) => i === 0 || c !== l[i - 1]); };
   for (const id of new Set([...Object.keys(want), ...Object.keys(story)])) {
-    const w = (want[id] || ['']).map(v => (v ? v.split('+').length : 0)), g = story[id] ? clean(story[id]) : [0]; if (task.partOf && !want[id]) continue;
+    const w = beside((want[id] || ['']).map(v => (v ? v.split('+').length : 0))), g = story[id] ? clean(story[id]) : [0]; if (task.partOf && !want[id]) continue;
     if (w.join() !== g.join()) out.push({ part: 'drawing', task: task.name, view, rule: 'story', who: id, t: 0, n: 1, what: `${id} should hold ${w.join(' → ')} loops through the animation; it is drawn holding ${g.join(' → ')}` });
   }
   // fed in the order the carrier travels

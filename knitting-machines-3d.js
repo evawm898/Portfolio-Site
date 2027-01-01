@@ -2464,10 +2464,9 @@ export function warpFabric(tubes, name, xs, st, o = {}) {
 // (a cut from one state to another: the yarn goes out and the next comes in)
 const fadeTo = (mats, k) => [].concat(...Object.values(mats)).forEach(m => { m.transparent = k < 1; m.opacity = k; });
 export function transferRig(scene, xs, o = {}) {
-  // (the back bed sits half a pitch to the side here: with the loop's own needle raised to transfer height
-  // its stem reaches over the far verge, so a back needle nearer than that would leave no room for the
-  // receiving needle's own loop under it; Eva, Dec 8)
-  const BDX = o.backDx ?? P / 2;
+  // (opposite needles pass beside each other, a quarter pitch apart, as everywhere else: the gap between the beds is wide enough
+  // for the raised stem to clear the receiving needle's own loop)
+  const BDX = o.backDx ?? BACK_DX;
   const front = xs.map(() => makeNeedle(scene, 'front'));
   const back = xs.map(() => makeNeedle(scene, 'back'));
   const bedF = makeBed(scene, xs, { ext: 1.4 * P, cutX: o.cutX });
@@ -3242,7 +3241,7 @@ export function mountCarrier3D(el, hooks, o = {}) {
     carriers.forEach((c, j) => {
       if (used.has(j)) return;
       if (j >= n || mode !== 'stripes') { c.visible = false; return; }
-      let q = p - 1; while (q >= 0 && q % n !== j) q--;
+      let q = p - 1; while (q >= 0 && yarnOfPass(q, n) !== j) q--;
       const right = q >= 0 && q % 2 === 0;
       const x = right ? xs[NN - 1] + (3 + 1.4 * j) * P * 0.5 + 2 * P : xs[0] - (3 + 1.4 * j) * P * 0.5 - 2 * P;
       c.visible = true; c.position.copy(NF(x, EYE_U, CARRIER_N));

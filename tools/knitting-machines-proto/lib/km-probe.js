@@ -614,6 +614,7 @@
       for (const y of S.yarn) { const { X, n } = y.line; for (let i = 0; i < n; i++) if (Math.hypot(X[i * 3] - p.x, X[i * 3 + 1] - p.y, X[i * 3 + 2] - p.z) < 1.3) { feeds = y.name; break; } if (feeds) break; }
       out.eyelets.push({ x: p.x, y: p.y, z: p.z, feeds });
     });
+    for (const b of ['F', 'B']) out[b].sort((p, q) => p.x - q.x);      // (numbered from the left, whichever part of the row was made first)
     const beds = {}; scene.traverse(g => { if (/^(front|back) bed$/.test(g.name) && shown(g)) beds[g.name[0] === 'f' ? 'F' : 'B'] = [g.matrixWorld.elements[12], g.matrixWorld.elements[13], g.matrixWorld.elements[14]]; });
     out.beds = beds;
     return out;
