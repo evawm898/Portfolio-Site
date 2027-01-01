@@ -225,6 +225,9 @@ export function makeView(host, cam, o = {}) {
       L = LAB[id] = { g, line: g.querySelector('line'), dot: g.querySelector('circle'), txt: g.querySelector('text'), text: null };
     }
     if (L.text !== text) { L.txt.textContent = text; L.text = text; }
+    // (a view drawn only once, as with reduced motion, sets its labels before its first rendering: it needs its size and its camera now)
+    if (!v.w) v.resize();
+    cam.updateMatrixWorld();
     const q = p.clone().project(cam);
     const sx = (q.x + 1) / 2 * v.cw, sy = (1 - q.y) / 2 * v.ch;
     const on = show && v.labels && q.z < 1 && Math.abs(q.x) < 1.02 && Math.abs(q.y) < 1.02;
