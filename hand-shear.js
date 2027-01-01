@@ -7,8 +7,7 @@
    drawn twice at the SAME height, so the slant is the only difference between
    the two drawings. */
 
-import { slantOf } from './hand-score.js';
-import { DIAGONAL, median } from './hand-catalogue.js';
+import { DIAGONAL } from './hand-catalogue.js';
 import { drawnTo } from './hand-choose.js';
 import { stemOf, STEMLESS, READING } from './hand-stand.js';
 import { inkBefore } from './hand-foot.js';
@@ -51,20 +50,6 @@ export function leftAlone(picks) {
   return out;
 }
 
-const spread = (xs) => (xs.length ? [Math.min(...xs), Math.max(...xs)] : null);
-const group = (by) => {
-  const rows = [...by].filter(([, l]) => l.length).map(([ch, l]) => ({ ch, n: l.length, slant: median(l) })).sort((a, b) => (a.ch < b.ch ? -1 : 1)), all = [...by].flatMap(([, l]) => l);
-  return { rows, n: all.length, slant: median(all), range: spread(all) };
-};
-/* What the capitals' slant rests on, and what the stems say. natural: sys.natural (letter → instances); glyphs: letter →
-   the glyphs of her words; unitOf: a glyph's unit. `used` is the target's own pool, read as the target is, whole letter by
-   whole letter; `alone` the same letters read by their stems; `words` the stems of the capitals cut from her words. */
-export function capSlantBasis(natural, glyphs, unitOf) {
-  const take = (from, lean, keep = () => true) => new Map([...from].filter(([ch]) => /^[A-Z]$/.test(ch) && isCap(ch) && !DIAGONAL.includes(ch)).map(([ch, l]) => [ch, l.filter(keep).map((x) => lean(x, ch)).filter((x) => x != null)]));
-  const stem = (unit, ch) => { const s = unit && stemOf(unit.strokes.map((st) => st.uv), ch); return s && s.lean; };
-  return { used: group(take(natural || new Map(), (x) => slantOf(x.unit))), alone: group(take(natural || new Map(), (x, ch) => stem(x.unit, ch))), words: group(take(glyphs || new Map(), (x, ch) => stem(unitOf(x), ch), (g) => !g.rec.flagged)) };
-}
-
 /* ---------------------------------------------------------------- in words */
 const d1 = (x) => (x == null ? '—' : x.toFixed(1)), sg = (x) => `${x >= 0 ? '+' : ''}${x.toFixed(1)}`;
 export const shearText = (r) => `its stem leaned ${d1(r.slant)}°, turned ${sg(r.shear)}° to ${d1(r.to)}°`;
@@ -80,12 +65,6 @@ export function stemText(rows) {
     ...part(of((r) => r.has != null && !r.turned), 'A stem is read, but the letter is on the list of those built on diagonals, so it is not turned', true),
     ...part(of((r) => r.why === 'none'), 'No stem found, so not turned'), ...part(of((r) => r.why === 'round'), 'Round, so none is looked for'),
     moved.length ? `Changed by their foot coming back: ${moved.map((r) => `${r.ch}, ${r.has == null ? 'no stem now' : `a stem now, at ${d1(r.has)}°`}`).join('; ')}.` : 'None changed when its foot came back.'];
-}
-const rowsText = (g) => g.rows.map((r) => `${r.ch} ${d1(r.slant)}° (${r.n})`).join(', ');
-export function basisText(b) {
-  const part = (g, what) => (g.n ? `${what}: ${d1(g.slant)}°, the middle of ${g.n} letters that run from ${d1(g.range[0])}° to ${d1(g.range[1])}°. Letter by letter: ${rowsText(g)}.` : `${what}: none yet.`);
-  return [part(b.used, 'The slant every capital is turned to, from capitals written alone, each read whole, curves and all'), part(b.alone, 'The same capitals by their stems only'), part(b.words, 'The stems of the capitals in your words, where your choices come from'),
-    'The first of these is the best number available, not a precise one: it rests on few letters, and they spread widely.'];
 }
 /* The two drawings as one SVG, at one scale on one baseline. Colours are the page's (currentColor and --pick). */
 export function pairSvg(r, w = 320, h = 180) {

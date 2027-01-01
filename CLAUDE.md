@@ -13448,7 +13448,8 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   never ask her to fill slots in. She ruled on the shear the same day (next block). Gate S50 / P50.
 - **A LETTER CUT FROM A WORD IS READ BY `hand-stand.js` (Eva, Jan 1; read `docs/hand-stem-and-height-plan.md` before touching it, `drawnTo`, `readAgain`, `hand-index.js`).** Lean from
   the stem only; S Q O C G (and s o c e) are never turned, and no stand-in measure for a round letter may be tried again. Height from where it stands, never the middle of its
-  low points: cut ends hang in the air. A dot is moved, never stretched. Her picks' letter, example and ink never change. The slant targets (18.9°, 22.1°) are rough and hers to move.
+  low points: cut ends hang in the air. A dot is moved, never stretched. Her picks' letter, example and ink never change. The slant targets in use (18.9°, 22.1°) were read from whole letters and are wrong (Eva, Jan 1):
+  `hand-slant.js` has them from stems only, SHOWN on `#/picks` and not applied until she says (read `docs/hand-slant-target-plan.md`). Changing what `stemOf` reads needs a new id in `STEM_DEFS`. Gate S53.
   The last foot of a, m, i, h and j (`hand-foot.js`) comes back only as far as the pen's turn, never into the stroke to the next letter: letters must not overlap when set as words. Gate S52.
   The full export is too large to hand over: ask for "export the letter list" (Settings, Data). Gate S51 / P50.
 - **CAPITALS, ONE SCALE, EVERY LETTER OPEN (Eva, Dec 30; read `docs/hand-capitals-and-scale-plan.md` before touching `hand-skeleton.js`, `stillGood`,
