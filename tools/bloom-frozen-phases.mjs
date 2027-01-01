@@ -1721,7 +1721,7 @@ export function phase97Matrix() {
   ];
 }
 
-/* phase98Matrix() — THE 1727 ROWS AS THEY STOOD AT SHAPENDING, main's head before
+/* phase98Matrix() — THE 1727 ROWS AS THEY STOOD AT c7c0143, main's head before
    the TUBE ON BELLS (the tube on an inflorescence; docs/bloom-tube-on-bells.md).
    Owed because that change appends block 89 and renames one row. */
 export function phase98Matrix() {
