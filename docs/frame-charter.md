@@ -2205,3 +2205,103 @@ The default frames clear the 1.0 mm floor everywhere on all three measures. **No
     `the-lip-is-not-inset` (each CP1);
   - `a-stub-bottom-sinks-below-the-back` (PR).
 - The relief gate's R, B, L, X2 and S2 read the chains (`reliefSpines`), and B fails on an unmet continuation.
+
+## 20. Tracery by compass, and Meyer's two kinds of frame (Dec 31; ruled and shipped Jan 1)
+
+Eva's brief: the windows do not follow the rules of ornamental geometry. Real tracery is **generated** by compass
+constructions, recursively. Study two public-domain books, then build. The rules are in
+`docs/frame-tracery-grammar.md`, each marked with the book it comes from or marked as ours. Read it before touching
+`frame-tracery.js`.
+
+- Billings, *The Power of Form* (1851): one diagram, and a hundred designs drawn from it. The source for windows.
+- Meyer, *A Handbook of Ornament*: Plate 19's window constructions, and how a frame's emphasis is placed.
+
+### 20.1 The two choices
+
+**Eva's rulings (Jan 1, from the sheet): 1A** the compass windows ship as a visible choice and today's arch stays the
+default; **2A** Meyer's frames ship as a choice, off by default; **3A** the default depth is 2. T10 holds all three.
+
+- **Tracery** (`tracery`, Skeleton, arch only): *Plain*, the default, or *Compass*. `/frame?tracery=compass` opens the
+  page on Compass.
+- **Composition** (`meyer`, Ornament, rectangle and oval, under the rinceau): *Standard*, the default, *By shape*, *One
+  axis* or *Two axes*. It no longer hangs on `tracery`. It hides at Hierarchy 0, where the weight is even whatever it
+  says. Meyer's frames carry ornament at the bottom, and Bottom centre starts off, so choosing a composition on the
+  page turns Bottom centre on. Going back to Standard turns it off again, unless a hand has set it since.
+
+With both at their defaults every frame is main's by branch: **twelve frames, STL and SVG, byte for byte** (T0, against
+`80837ec`). Under Compass the arch shows seven more controls:
+
+| control | range | default |
+|---|---|---|
+| Arch family (`tracFamily`) | equilateral, lancet, drop, ogee, four-centred | equilateral |
+| Lights (`tracLights`) | 1–4 | 2 |
+| Depth (`tracDepth`) | 1–4: how often a leftover space is filled again | 2 |
+| Foils (`tracFoil`) | auto, none, 3–6 | auto |
+| Cusp angle (`tracCusp`) | 40–130° | 70° |
+| Bar width (`tracBar`) | 0.12–0.5 of the molding | 0.3 |
+| Seed (`tracSeed`) | 0–999 | 1 |
+
+Pointedness and the mullion controls hide: the family and the lights replace them.
+
+### 20.2 How a window is built
+
+1. The arch is its family's compass points (grammar §5). The molding is swept on it as before.
+2. **The boundary has one owner, still.** The tracery's first bar stands on the molding's inner edge, read off
+   `offsetCurve`. The two agree within 0.011 mm along the arch. At the apex the molding is mitred and a true parallel
+   is not, so they part there: 0.04 mm on the equilateral, 0.51 mm on the ogee, under a bar that stands 1.36 mm in.
+3. Lights stand under sub-arches of the same family; four lights are two pairs. The largest circle that touches the
+   arch and the sub-arches is solved exactly from its contacts.
+4. Each circle is filled: foils, three or four circles in contact, daggers, mouchettes, or one of six of Billings'
+   designs. What a circle leaves is a new region, and is filled again until the depth runs out. The seed only chooses
+   the order in which fills are tried at each place.
+5. A fill is asked for its opening **before** it is built. Under 1.0 mm it is refused, the next is tried, and the
+   read-out says NOT BUILT with the size it would have had.
+6. Every bar is a molding: the profile's longer flank, up and down, swept by `offsetCurve` into its own closed band.
+   Each order is 0.74 of the last in width and 0.86 in height, floored at 1.0 mm.
+7. **No two end faces stand in one plane** (§19's CP1). The first build had 1,064 coincident pairs on the default window,
+   found by that gate. Now a bar runs on past its end and dips under the bar it meets (T4 holds every end inside one);
+   two arches on one mullion start where they have left its middle; a web's walls lean. 0 pairs. Where two bars touch,
+   a hairline of about 0.03 mm shows at high zoom.
+8. An opening that still ends under 1.0 mm is closed by a thin plate behind the bars (a **web**), counted and told.
+
+### 20.3 Six of Billings' designs, from operation lists
+
+`tools/frame-tracery-redraw.mjs` draws the six in closed form; `frame-tracery.js` runs a list of operations through one
+solver. They share no code. Between the exact curves the worst difference is **1.3 × 10⁻¹³ mm** at a 180 mm circle.
+Between the bars as built and the SVG files it is **under 0.02 mm** (T1): the bars are chords, cut to a 0.015 mm
+tolerance. Each open bar also runs on past his line by under half its half width, buried in the bar it meets.
+
+Neither number says we read Billings rightly. The ink does: every stroke of all six lies on his printed line, 0.28 to
+0.77 mm rms at the same size (grammar §3). That check caught a wrong reading of LXXXIII.
+
+### 20.4 Rectangle and oval
+
+Meyer has two kinds of frame. **Mon-axial**: an erect triangle at the top, a hanging one below, quiet corners.
+**Bi-axial**: every side the same, the corners first. *By shape* makes a frame taller than wide mon-axial and the rest
+bi-axial. The choice replaces only the weight field w(s) that the rinceau reads, through the hook that was there
+(`weightOverride`). `frame-vine.js`, `frame-rinceau.js` and `frame-drawn.js` are untouched.
+
+- Portrait frames change a little: lighter corners, a triangle that falls in a straight line.
+- Landscape and circle change a lot: the crest and the bottom shell become rosettes, equal on every side.
+
+### 20.5 What it does not do
+
+- The families other than the equilateral, the drop of the sub-arches and the bars' step in size are ours. Neither book
+  gives them.
+- **Billings' own cusps are not built.** His plates set small cusps inside each loop of the framework. The six designs here
+  are the framework alone, which is all his diagram gives; how he places a cusp is read off the plates and has no rule yet.
+- Seven more designs are traced in the grammar and are not in the generator. Three of them have a centre whose rule was
+  not found.
+- XXI and LIV turn one way, so a window uses them only off its axis.
+- The narrowing gap where two circles touch goes to nothing, as in any tracery. It is not reported.
+- The window's gaps and cusps have never been printed. The 1.0 mm floor is an assumption.
+
+### 20.6 Cost and gates
+
+The default window is 126,664 triangles. The heaviest of 597 random states is 1,415,952 (depth 4, four lights),
+under the 1.5 M budget; past it the read-out says so. All 597 are watertight and in one piece, 160 of them on the final
+bar ends.
+
+`node tools/verify-frame-tracery.mjs [--base <worktree>]` (its own job in `frame.yml`; T0–T10, twelve mutants: a wrong
+centre, a bar under the floor, a floating cusp and a broken mirror among them). It reads the bars, openings, mirror and
+regions off the relief's own triangles. Sheet: `node tools/shot-frame-tracery.mjs <dir> --png docs/img/frame-tracery-sheet.jpg`.

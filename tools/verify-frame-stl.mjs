@@ -65,6 +65,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const args = process.argv.slice(2);
 const NEG = args.includes('--negative-control'), NOBROWSER = args.includes('--no-browser');
+const ROWS = (args.find((a) => a.startsWith('--rows=')) || '').slice(7), only = (rows) => (ROWS ? rows.filter(([n]) => new RegExp(ROWS).test(n)) : rows);   // iteration: the CP1 and SP rows a pattern names
 
 /* the bars (charter §19): 3° is twice the arc ladder's 1.5° step — the old
    full-section stubs sat on a chord against the neighbour's tangent, 0.45°
@@ -74,7 +75,7 @@ const NEG = args.includes('--negative-control'), NOBROWSER = args.includes('--no
    The area floor drops slivers that touch along a line. */
 export const CP_ANGLE_DEG = 3, CP_DIST_MM = 0.05, CP_AREA_MM2 = 1e-6;
 
-const GEOMETRY_MODULES = ['frame-geometry.js', 'frame-relief.js', 'frame-filigree.js', 'frame-pattern.js', 'frame-elements.js', 'frame-vine.js', 'frame-rinceau.js', 'frame-flow.js', 'frame-compose.js', 'frame-mass.js', 'frame-forms.js', 'frame-drawn.js', 'frame-svg-import.js', 'frame-drawn-placeholders.js', 'frame-registry.js', 'frame-print.js'];
+const GEOMETRY_MODULES = ['frame-geometry.js', 'frame-relief.js', 'frame-filigree.js', 'frame-pattern.js', 'frame-elements.js', 'frame-vine.js', 'frame-rinceau.js', 'frame-flow.js', 'frame-compose.js', 'frame-mass.js', 'frame-forms.js', 'frame-drawn.js', 'frame-svg-import.js', 'frame-drawn-placeholders.js', 'frame-tracery.js', 'frame-registry.js', 'frame-print.js'];
 const COPY = ['frame.html', 'frame.css', 'frame.js', 'frame-math.js', 'frame-view3d.js', 'frame-profile-editor.js', ...GEOMETRY_MODULES];
 
 /* ---------------- rows ---------------- */
@@ -95,6 +96,8 @@ const CP_ROWS = [
   ['arch rinceau', ON], ['rect rinceau', { skeleton: 'rect', ...ON }], ['oval rinceau', { skeleton: 'oval', ...ON }],
   ['arch dense rinceau', DENSE], ['rect dense groups', { skeleton: 'rect', ...DENSE, ornLayout: 'groups' }],
   ['arch beading', { bandPattern: 'beading' }], ['rect leaves', { skeleton: 'rect', bandPattern: 'leaves' }],
+  // the compass tracery (charter §20)
+  ['arch compass', { tracery: 'compass' }], ['arch compass, ogee, 3 lights', { tracery: 'compass', tracFamily: 'ogee', tracLights: 3, tracSeed: 4 }], ['arch compass, backed, no sill', { tracery: 'compass', lights: 'backed', sill: 'none' }],
 ];
 const SP_ROWS = [
   ['arch default', {}], ['rect default', { skeleton: 'rect' }], ['oval default', { skeleton: 'oval' }],
@@ -103,6 +106,7 @@ const SP_ROWS = [
   ['arch groups', { ...ON, ornLayout: 'groups' }], ['rect groups', { skeleton: 'rect', ...ON, ornLayout: 'groups' }], ['oval groups', { skeleton: 'oval', ...ON, ornLayout: 'groups' }],
   ['arch backed, stepped sill, cove', { lights: 'backed', sill: 'stepped', profilePreset: 'cove' }], ['arch 4 mullions, no sill', { mullions: 4, sill: 'none' }],
   ['circle beading', { skeleton: 'oval', aspect: 1, bandPattern: 'beading' }],
+  ['arch compass', { tracery: 'compass' }], ['arch compass, lancet, 4 lights', { tracery: 'compass', tracFamily: 'lancet', tracLights: 4, tracSeed: 21 }], ['rect, Meyer composition', { meyer: 'auto', skeleton: 'rect', ...ON }],
 ];
 const CP2_ROWS = [['arch default', {}], ['rect default', { skeleton: 'rect' }], ['oval default', { skeleton: 'oval' }], ['arch flat', { profilePreset: 'flat' }], ['arch stepped', { profilePreset: 'stepped' }], ['arch backed', { lights: 'backed' }], ['arch rinceau', ON]];
 const PR_ROWS = [['arch', {}], ['rectangle', { skeleton: 'rect' }], ['oval', { skeleton: 'oval' }]];
@@ -230,7 +234,7 @@ async function runNode(M, label, which) {
   if (which.FM1) { const a = mathAgreement(M.FM, label === 'shipped' ? 200000 : 20000); rec(`FM1 frame-math.js is the running Node's Math, to the bit (Node ${process.versions.node}, V8 ${process.versions.v8})`, a.ok, a.detail); }
   if (which.CP1) {
     const bad = []; let rows = 0, joins = 0;
-    for (const [name, q] of which.rows || CP_ROWS) {
+    for (const [name, q] of which.rows || only(CP_ROWS)) {
       const rel = build(M, q); rows++;
       for (let t = 0; t < rel.roles.length; t++) if (JOIN.has(rel.roles[t])) joins++;
       const P = joinPairs(rel);
@@ -262,7 +266,7 @@ async function runNode(M, label, which) {
   return res;
 }
 
-async function runBrowser(M, label, rows = SP_ROWS) {
+async function runBrowser(M, label, rows = only(SP_ROWS)) {
   let chromium;
   try { ({ chromium } = await import('playwright-core')); } catch { return [{ name: 'SP', skipped: 'playwright-core is not installed (npm i --no-save playwright-core)' }]; }
   const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' };
