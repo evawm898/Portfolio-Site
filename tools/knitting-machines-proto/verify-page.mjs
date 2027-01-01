@@ -5,9 +5,8 @@
 //   NODE_PATH=/opt/node22/lib/node_modules node tools/knitting-machines-proto/verify-page.mjs [--only=name] [--jobs=4]
 // The jobs, each at both widths, a few at a time:
 //   play       nothing plays before it is scrolled to; a drawing on screen plays; scrolled away it stops and its time freezes
-//   steps      every animation: a step's button goes to it, stops the clock and marks it, and the caption is that step's own
-//              text; the scrubber does the same; Speed changes the clock and nothing else; Animation 2's four actions and
-//              Animation 8's two machines each bring their own steps and their own drawing
+//   figures    each animation's own controls do what they say, and its caption follows: stages, scrubbers, take-down, actions,
+//              carrier modes, seamless zones, four beds or two, Speed
 //   motion     prefers-reduced-motion: nothing starts by itself, everything shows a still frame, Play still plays
 //   diagrams   A (a loop marks its course and its wale, arrow keys move it), D and D2 (a station zooms the drawing and opens
 //              its card), E (the dial), F (each half of the tube names its two beds), the needle calculator
@@ -21,9 +20,12 @@
 //              view and Reset view brings it home
 import { serve, launch } from './lib/km-harness.mjs';
 const arg = Object.fromEntries(process.argv.slice(2).map(a => { const m = /^--([\w-]+)(?:=(.*))?$/.exec(a); return m ? [m[1], m[2] ?? true] : ['', a]; }));
-// every animation, its place on the page, and how many steps each of its programs has
-const SCENES = { cycle: [7], actions: [4, 4, 3, 5], hold: [3], carrier: [4], circ: [5], twobed: [5], fourbed: [3], garment: [8, 8], weftwarp: [4], compound: [3], caston: [3], bindoff: [6], plating: [2], intarsia: [4] };
-const PLAYERS = { ...Object.fromEntries(Object.keys(SCENES).map(n => [n, `[data-km="${n}"]`])), pathFlat: '[data-km="path-flat"]', pathCirc: '[data-km="path-circ"]', increase: '[data-inc-fig]' };
+// every animation that draws in 3D, and its place on the page
+const SCENES = ['cycle', 'compound', 'actions', 'hold', 'transfer', 'carrier', 'circ', 'twobed', 'garment', 'weftwarp', 'caston', 'bindoff', 'plating', 'intarsia'];
+const FIG = { transfer: '[data-km="hold"] figure:nth-of-type(2)', hold: '[data-km="hold"] figure:nth-of-type(1)' };
+const PLAYERS = { ...Object.fromEntries(SCENES.map(n => [n, FIG[n] || `[data-km="${n}"]`])), pathFlat: '[data-km="path-flat"]', pathCirc: '[data-km="path-circ"]', increase: '[data-inc-fig]' };
+// (Animation 3's two pictures share one Play button, under both of them)
+const playOf = n => `${FIG[n] ? '[data-km="hold"]' : PLAYERS[n]} [data-km-play]`;
 const SECTIONS = ['vocabulary', 'needle', 'actions', 'notation', 'bed-order', 'carrier', 'yarn-path', 'circular', 'two-bed', 'four-bed', 'side-by-side', 'start-finish', 'shaping-floats', 'colour', 'faults', 'warp', 'examples', 'reading-a-spec', 'glossary'];
 
 const st = (page, n) => page.evaluate(n => { const p = window.__km[n]; return { t: p.t, playing: p.playing, frames: p.frames }; }, n);
@@ -42,32 +44,38 @@ const JOBS = {
       ok(!d.playing && c.frames === d.frames && c.t === d.t, `${n}: scrolled away, it stops (t ${c.t.toFixed(3)} frozen)`);
     }
   },
-  async steps({ page, ok, half }) {
-    for (const [n, counts] of Object.entries(SCENES).filter((_, i) => i % 2 === half)) {
-      const sel = PLAYERS[n]; await show(page, sel); await settle(page, 300);
-      const picks = await page.$$eval(`${sel} .km-an__pick button`, b => b.map(x => x.dataset.variant)); ok(Math.max(1, picks.length) === counts.length, `${n}: ${counts.length} program${counts.length > 1 ? 's' : ''} (${picks.join(' ') || 'one'})`);
-      const drawn = new Set(); for (const [v, want] of counts.entries()) {
-        if (picks.length) { await page.click(`${sel} .km-an__pick [data-variant="${picks[v]}"]`); const pressed = await page.$$eval(`${sel} .km-an__pick [aria-pressed="true"]`, b => b.map(x => x.dataset.variant).join()); ok(pressed === picks[v], `${n}: ${picks[v]} is picked`); }
-        const r = await page.evaluate(async ({ n, sel }) => {
-          const p = window.__km[n], root = document.querySelector(sel), list = [...root.querySelectorAll('.km-an__steps')].find(l => !l.hidden), items = [...list.children], clean = e => { const c = e.cloneNode(true); c.querySelector('button')?.remove(); return c.textContent.trim().replace(/\s+/g, ' '); }, say = root.querySelector('.km-an__say'), out = [], at = () => [...list.querySelectorAll('[aria-current]')].map(b => items.indexOf(b.closest('li'))).join();
-          for (const [i, li] of items.entries()) {
-            p.play(); li.querySelector('.km-an__step').click(); const t0 = p.t; out.push({ how: 'button', i, at: at(), say: say.textContent.trim().replace(/\s+/g, ' ') === clean(li), stopped: !p.playing, named: clean(li).startsWith(li.querySelector('.km-an__step').textContent.trim()) });
-            p.step(i, 0.5); const mid = p.t, s = root.querySelector('.km-an__scrub input'); p.seek(t0 > 0.5 ? 0 : 0.999); p.play(); s.value = String(Math.round(mid * 1000)); s.dispatchEvent(new Event('input', { bubbles: true })); out.push({ how: 'scrubber', i, at: at(), say: say.textContent.trim().replace(/\s+/g, ' ') === clean(li), stopped: !p.playing, named: true });
-          }
-          return { n: items.length, out, picture: [...root.querySelectorAll('.km-an__map svg')].map(s => s.innerHTML).join('').length + ':' + items.map(clean).join('|').length };
-        }, { n, sel });
-        const wrong = r.out.filter(o => o.at !== String(o.i) || !o.say || !o.stopped || !o.named); drawn.add(r.picture);
-        ok(r.n === want && !wrong.length, `${n}${picks[v] ? ', ' + picks[v] : ''}: ${r.n} steps (want ${want}); each button and the scrubber stop the clock, mark the step and show its text${wrong.length ? ' — wrong: ' + JSON.stringify(wrong.slice(0, 3)) : ''}`);
-      }
-      if (picks.length) ok(drawn.size === picks.length, `${n}: each program has a drawing and steps of its own`);
-      const sp = await page.evaluate(async ({ n, sel }) => { const p = window.__km[n], i = document.querySelector(`${sel} [data-km-speed]`), run = async v => { i.value = String(v); i.dispatchEvent(new Event('input', { bubbles: true })); p.seek(0.2); const a = p.t, t0 = performance.now(); p.play(); await new Promise(r => setTimeout(r, 700)); p.pause(); return (p.t - a) / (performance.now() - t0) * 1000 * p.duration; }; const slow = await run(1), fast = await run(6); i.value = '4'; i.dispatchEvent(new Event('input', { bubbles: true })); return { slow, fast, back: p.rate }; }, { n, sel });
-      ok(sp.fast > 4 * sp.slow && sp.slow > 0 && sp.back === 1, `${n}: Speed sets the clock (0.25x runs ${sp.slow.toFixed(2)} s a second, 2x ${sp.fast.toFixed(2)})`);
-    }
+  async figures({ page, ok }) {
+    const text = sel => page.$eval(sel, e => e.textContent.trim().replace(/\s+/g, ' ')), set = (sel, v) => page.$eval(sel, (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, String(v)), seek = (n, t) => page.evaluate(({ n, t }) => { const p = window.__km[n]; p.userPaused = true; p.pause(); p.seek(t); }, { n, t }), on = sel => page.$$eval(sel + '[aria-current="true"]', b => b.map(x => x.textContent.trim()).join());
+    // 1: the scrubber and the stages; the take-down switched off
+    await show(page, PLAYERS.cycle); await settle(page, 300); await set('[data-km-scrub]', 700); const say = await text('[data-km-cycle-cap]');
+    const on1 = await page.$$eval('[data-km-stage][aria-current="true"]', b => b.map(x => x.textContent.trim().replace(/^\d\s*/, ''))); ok(on1.length === 1 && say.startsWith(on1[0]) && !(await st(page, 'cycle')).playing, `Animation 1: the scrubber stops the clock and marks the stage the caption is about (${on1}: ${say.slice(0, 60)})`);
+    for (const k of [1, 2, 3, 4, 5, 6]) { await page.click(`[data-km-stage="${k}"]`); const c = await text('[data-km-cycle-cap]'); ok(c.length > 40 && !(await st(page, 'cycle')).playing && await page.$eval(`[data-km-stage="${k}"]`, e => e.getAttribute('aria-current')) === 'true', `Animation 1: stage ${k} has its button marked and a caption (${c.slice(0, 50)})`); }
+    await page.click('[data-km-takedown]'); await set('[data-km-scrub]', 600); ok(!(await page.$eval('[data-km-cycle-msg]', e => e.hidden)), 'Animation 1: take-down off, no stitch, said in words'); await page.click('[data-km-takedown]'); ok(await page.$eval('[data-km-cycle-msg]', e => e.hidden), 'Animation 1: take-down back on clears it');
+    // C
+    const cs = []; for (const k of [0, 1, 2]) { await page.click(`[data-km-cstep="${k}"]`); cs.push(await page.$eval(`[data-km-cstep="${k}"]`, e => e.getAttribute('aria-current') || e.getAttribute('aria-pressed'))); } ok(cs.every(x => x === 'true'), `Diagram C: each of its three steps can be picked (${cs})`);
+    // 2: another action on needle 3 changes what it reports
+    await show(page, PLAYERS.actions); await settle(page, 300); await seek('actions', 1); const a0 = await text('[data-km-actions-out]'); await page.selectOption('select[data-km-action] >> nth=2', 'knit'); ok((await st(page, 'actions')).t < 0.3, 'Animation 2: a new action starts the pass again'); await seek('actions', 1); ok(await text('[data-km-actions-out]') !== a0 && /plain stitch/.test(await text('[data-km-actions-out] li:nth-child(3)')), 'Animation 2: needle 3 now reports a plain stitch');
+    // 3: what is held and what is moved, said as it happens
+    const h = []; for (const t of [0.15, 0.5, 0.85]) { await seek('hold', t); await seek('transfer', t); h.push(await text('[data-km-cap-hold]') + '|' + await text('[data-km-cap-xfer]')); } ok(new Set(h).size === 3 && h.every(x => x.length > 60), 'Animation 3: both captions follow their pictures');
+    // 4: the three modes
+    await show(page, PLAYERS.carrier); const m = []; for (const k of ['stripes', 'intarsia', 'plating']) { await page.click(`[data-km="carrier"] [data-km-mode="${k}"]`); await seek('carrier', 0.3); m.push(await page.$eval(PLAYERS.carrier, e => e.textContent)); } ok(new Set(m).size === 3 && await page.$eval('[data-km-carriers]', e => e.disabled), 'Animation 4: each mode has words of its own; plating switches the number of carriers off'); await page.click('[data-km="carrier"] [data-km-mode="stripes"]');
+    // 5
+    await show(page, PLAYERS.circ); await seek('circ', 0.45); const ro = await text('[data-km-circ-out]'), mm = ro.match(/revolutions: (\d+) · courses: (\d+)/), c0 = await text('[data-km-circ-cap]'); ok(mm && +mm[1] === 4 && +mm[2] === 16, `Animation 5: four courses a revolution ("${ro}")`);
+    await page.click('[data-km-zones]'); await seek('circ', 0.55); ok(await text('[data-km-circ-cap]') !== c0 && await page.$eval('[data-km-zones]', e => e.getAttribute('aria-pressed')) === 'true', 'Animation 5: the seamless zones have a caption of their own'); await page.click('[data-km-zones]');
+    // 6
+    await show(page, PLAYERS.twobed); await set('[data-km-twobed-scrub]', 300); const s6 = await on('[data-km-twobed-steps] button'), n6 = await page.$$eval('[data-km-twobed-steps] button', b => b.length); ok(!(await st(page, 'twobed')).playing && s6.length > 3, `Animation 6: the scrubber stops the clock and marks a step (${s6})`); const o6 = new Set(); for (let k = 0; k < n6; k++) { await page.click(`[data-km-twobed-steps] button[data-step="${k}"]`); o6.add(await text('[data-km-twobed-out]')); } ok(o6.size === n6, `Animation 6: ${n6} steps, each with its own words`);
+    // 7: four beds and two
+    await show(page, PLAYERS.garment); const gs = async t => { await seek('garment', t); return page.$eval('svg.km-garment__map', s => { const t = s.textContent, m = t.match(/front (?:lower|bed)\s*(\d+) loops/); return { front: m ? +m[1] : -1, none: (t.match(/no upper bed/g) || []).length }; }); };
+    const g4 = await gs(0.22); await page.click('[data-km-beds="2"]'); const g2 = await gs(0.22), lens = await text('[data-km-lens-cap]'); ok(g4.front === 32 && g4.none === 0 && g2.front === 16 && g2.none === 2 && /half gauge/.test(lens), `Animation 7: every needle on four beds, every other on two (${JSON.stringify([g4, g2])})`); await page.click('[data-km-beds="4"]');
+    const o7 = new Set(), n7 = await page.$$eval('[data-km-garment-steps] button', b => b.length); for (let k = 0; k < n7; k++) { await page.click(`[data-km-garment-steps] button[data-step="${k}"]`); o7.add(await text('[data-km-garment-out]')); } ok(o7.size === n7 && n7 === 7, `Animation 7: ${n7} stages, each with its own words`); await set('[data-km-garment-scrub]', 450); ok(await on('[data-km-garment-steps] button') === 'Join' && !(await st(page, 'garment')).playing, 'Animation 7: the scrubber reaches the join');
+    // Speed
+    const sp = await page.evaluate(async () => { const p = window.__km.cycle, i = document.querySelector('[data-km="cycle"] [data-km-speed]'); if (!i) return null; const run = async v => { i.value = String(v); i.dispatchEvent(new Event('input', { bubbles: true })); p.seek(0.2); p.play(); const a = p.t, t0 = performance.now(); await new Promise(r => setTimeout(r, 700)); p.pause(); return (p.t - a) / (performance.now() - t0) * 1000; }; const slow = await run(0.25), fast = await run(2); i.value = '1'; i.dispatchEvent(new Event('input', { bubbles: true })); return { slow, fast }; });
+    ok(sp && sp.fast > 4 * sp.slow && sp.slow > 0, `Speed sets the clock (${sp && sp.slow.toFixed(4)} at 0.25x, ${sp && sp.fast.toFixed(4)} at 2x, of the film a second)`);
   },
   async motion({ page, ok, half }) {
     for (const n of Object.keys(PLAYERS).filter((_, i) => i % 2 === half)) {
       await show(page, PLAYERS[n]); await settle(page, 500); const s = await st(page, n); ok(!s.playing && s.frames >= 1, `reduced motion: ${n} does not start on its own and shows a still frame`);
-      await page.click(`${PLAYERS[n]} [data-km-play]`); await settle(page, 350); ok((await st(page, n)).playing, `reduced motion: ${n} plays when Play is pressed`); await page.click(`${PLAYERS[n]} [data-km-play]`);
+      await page.click(playOf(n)); await settle(page, 150); await show(page, PLAYERS[n]); await settle(page, 350); ok((await st(page, n)).playing, `reduced motion: ${n} plays when Play is pressed`); await page.click(playOf(n));
     }
   },
   async diagrams({ page, ok, phone }) {
@@ -117,9 +125,9 @@ const JOBS = {
     // §12
     const sf = await H(() => window.__km.howto.startfinish.counts); ok(sf.caston === 3 && sf.zigzag === 3 && sf.bindoff === 3, `start/finish: cast-on, V-bed set-up and bind-off strips drawn (${sf.caston}, ${sf.zigzag}, ${sf.bindoff}; want 3 each)`); ok(sf.bindWarn === 0 && sf.bindLoops === 23, `start/finish: the bind-off chart runs clean (${sf.bindWarn} warnings, ${sf.bindLoops} loops; want 0, 23)`);
     const figs = await H(() => ['[data-sf-yarnin="in"]', '[data-sf-yarnin="out"]', '[data-sf-hold]', '[data-sf-waste]', '[data-sf-bound]'].map(q => document.querySelector(q).querySelectorAll('path, rect, circle').length)); ok(figs.every(n => n > 12), `start/finish: yarn-in, yarn-out, hold-down, waste and the bound edge drawn (${figs.join(', ')} shapes)`);
-    const marks = (p, sel, n) => page.evaluate(({ p, sel, n }) => Array.from({ length: n }, (_, i) => { window.__km[p].step(i, 0.5); return [...document.querySelectorAll(sel + ' .km-pass')].map(f => f.classList.contains('is-on') ? 1 : 0).join(''); }), { p, sel, n });
-    const c = await marks('caston', '[data-sf-caston-passes]', 3); ok(c.join() === '100,010,001', `start/finish: the cast-on's pass in the strip is marked as it plays (${c})`);
-    const k = await marks('bindoff', '[data-sf-bindoff-passes]', 4); ok(k.join() === '100,010,010,001', `start/finish: the bind-off's pass in the strip is marked as it plays (${k})`);
+    const marks = (p, sel, ts) => page.evaluate(({ p, sel, ts }) => ts.map(t => { const q = window.__km[p]; q.userPaused = true; q.pause(); q.seek(t); return [...document.querySelectorAll(sel + ' .km-pass')].map(f => f.classList.contains('is-on') ? 1 : 0).join(''); }), { p, sel, ts });
+    const c = await marks('caston', '[data-sf-caston-passes]', [0.1, 0.5, 0.9]); ok(c.join() === '100,010,001', `start/finish: the cast-on's pass in the strip is marked as it plays (${c})`);
+    const k = await marks('bindoff', '[data-sf-bindoff-passes]', [0.02, 0.075, 0.12, 0.99]); ok(k.join() === '100,010,001,000', `start/finish: the bind-off's pass in the strip is marked as it plays (${k})`);
     // §13
     const sh = await H(() => { const { counts, floats } = window.__km.howto.shaping; return { counts, floats }; }), { tuck, split, kick } = sh.counts;
     ok(tuck.passes === 4 && split.passes === 2 && kick.passes === 4, `increases: tuck 4 passes, split 2, kickback 4 (${tuck.passes}, ${split.passes}, ${kick.passes})`); ok(!tuck.warn.length && !split.warn.length && kick.warn.join() === 'empty', `increases: only the kickback knits an empty needle (${JSON.stringify([tuck.warn, split.warn, kick.warn])})`);
@@ -140,8 +148,8 @@ const JOBS = {
     const cards = await page.$$eval('#faults [data-fault]', a => a.map(c => [c.dataset.fault, !!c.querySelector('[data-fault-show]')])); ok(cards.length === 6 && cards.every(c => c[1]), 'faults: six cards, each with a Show it button');
     ok(await page.$$eval('#faults [data-fault-sw]', ss => ss.every(s => s.querySelectorAll('path').length > 40)), 'faults: the three drawings render'); ok(/needle 3 now holds 4 loops/.test(await page.$eval('[data-fault="stack"] [data-fault-warn]', e => e.textContent)), "faults: the stacked-loop card prints the simulator's warning");
     // (a card's button stops one of the drawings and brings it on screen: which one, and which of its steps)
-    for (const [f, sel, p, step] of [['ladder', '[data-km="cycle"]', 'cycle', 4], ['stack', '[data-km="stack"]'], ['lift', '[data-km="hold"]', 'hold', 1], ['takedown', '[data-km="cycle"]', 'cycle', 1], ['carrier', '[data-km="carrier"]', 'carrier', 2], ['knot', '[data-km="path-flat"]', 'pathFlat']]) {
-      await page.click(`[data-fault="${f}"] [data-fault-show]`); await settle(page, 400); const r = await page.evaluate(({ sel, p }) => { const e = document.querySelector(sel), b = e.getBoundingClientRect(), P = p && window.__km[p]; return { on: b.bottom > 100 && b.top < innerHeight - 100, still: !P || !P.playing, step: P && P.scene ? P.scene.i : null }; }, { sel, p }); ok(r.on && r.still && (step === undefined || r.step === step), `faults: "Show it" on ${f} brings ${p || 'the drawing'} on screen, stopped${step === undefined ? '' : ` at its step ${step + 1}`} (${JSON.stringify(r)})`);
+    for (const [f, sel, p, at] of [['ladder', '[data-km="cycle"]', 'cycle', 0.68], ['stack', '[data-km="stack"]'], ['lift', '[data-km="hold"]', 'hold', 0.85], ['takedown', '[data-km="cycle"]', 'cycle', 0.4], ['carrier', '[data-km="carrier"]', 'carrier', 0.3], ['knot', '[data-km="path-flat"]', 'pathFlat']]) {
+      await page.click(`[data-fault="${f}"] [data-fault-show]`); await settle(page, 400); const r = await page.evaluate(({ sel, p }) => { const e = document.querySelector(sel), b = e.getBoundingClientRect(), P = p && window.__km[p]; return { on: b.bottom > 100 && b.top < innerHeight - 100, still: !P || !P.playing, t: P ? P.t : null, off: document.querySelector('[data-km-takedown]').getAttribute('aria-pressed') }; }, { sel, p }); ok(r.on && r.still && (at === undefined || Math.abs(r.t - at) < 0.01) && (f !== 'takedown' || r.off === 'true'), `faults: "Show it" on ${f} brings ${p || 'the drawing'} on screen, stopped${at === undefined ? '' : ` at ${at}`} (${JSON.stringify(r)})`);
     }
   },
   async index({ page, ok }) {
@@ -169,35 +177,35 @@ const JOBS = {
     // (one more: a followed loop's letter that stands beside its open ring has the ring's colour)
     const beside = await page.$$eval('.km-map__loop.is-open text', ts => ts.map(t => getComputedStyle(t).fill)); ok(odd.every(f => beside.includes(f)), `the words in the drawings are ink, dim, petrol or ground (${Object.entries(text).map(([f, l]) => `${tok[f] || f}: ${l.length}`).join(', ')})`);
     // every colour a drawing uses is a token or one of the artwork's own: the yarns' and the steel's
-    const hexes = await page.$$eval('[data-km] svg:not(.km3-labels)', ss => [...new Set(ss.flatMap(s => s.outerHTML.replace(/url\(#[^)]+\)|id="[^"]*"|href="#[^"]*"/g, '').match(/#[0-9a-fA-F]{3,6}\b/g) || []))].map(x => x.toLowerCase())), pal = await page.evaluate(async () => { const { HUE } = await import('/knitting-machines-scene.js'); return Object.values(HUE).map(x => x.toLowerCase()); }), steel = ['#cfd5d6', '#8f9b9e', '#3e4648', '#b9c0c1', '#0c0e0f', '#1c6464', '#14403d', '#6f7a7d', '#e9ece9', '#1c4a4a', '#fff', '#ffffff', '#000'];
-    ok(hexes.every(x => pal.includes(x) || steel.includes(x)), `the drawings' own colours are the yarns' and the steel's (${hexes.join(' ')})`); ok(pal.slice(0, 3).join() === '#2fa3a3,#5ff0dc,#a98cc8', `knitted yarn petrol, yarn being laid light teal, the followed loop plum (${pal.slice(0, 3)})`);
+    const hexes = await page.$$eval('[data-km] svg:not(.km3-labels)', ss => [...new Set(ss.flatMap(s => s.outerHTML.replace(/url\(#[^)]+\)|id="[^"]*"|href="#[^"]*"/g, '').match(/#[0-9a-fA-F]{3,6}\b/g) || []))].map(x => x.toLowerCase())), pal = await page.evaluate(async () => { const { PAL } = await import('/knitting-machines-3d.js'); return [PAL.passive, PAL.active, ...Object.values(PAL)].filter(x => typeof x === 'string').map(x => x.toLowerCase()); }), steel = ['#a98cc8' /* plum: the loop being followed, A */, '#cfd5d6', '#8f9b9e', '#3e4648', '#b9c0c1', '#0c0e0f', '#1c6464', '#14403d', '#6f7a7d', '#e9ece9', '#1c4a4a', '#fff', '#ffffff', '#000'];
+    ok(hexes.every(x => pal.includes(x) || steel.includes(x)), `the drawings' own colours are the yarns' and the steel's (${hexes.join(' ')})`); ok(pal.slice(0, 2).join() === '#2fa3a3,#5ff0dc', `knitted yarn petrol, yarn being laid light teal (${pal.slice(0, 2)})`);
   },
   async '3d-webgl'(a) { await views(a, 'webgl'); },
   async '3d-paint'(a) { await views(a, 'soft'); },
 };
 async function views({ page, ok, phone }, how) {
-  await page.evaluate(async () => { for (const p of Object.values(window.__km)) if (p && p.load) await p.load(); }); await settle(page, 300);
+  await page.waitForFunction(() => { const h = [...document.querySelectorAll('.km-3d[data-km3d]')]; return h.length && h.every(e => !e.hidden); }, null, { timeout: 60000 }); await settle(page, 300);
   const by = await page.evaluate(async () => (await import('/knitting-machines-3d.js')).ready()); ok(by === how, `the 3D views are drawn ${how === 'webgl' ? 'with WebGL' : 'without WebGL, by the page itself'} (${by})`);
-  const names = Object.keys(SCENES); let n = 0; const bad = [];
-  for (const p of names) for (const v of (SCENES[p].length > 1 ? await page.$$eval(`[data-km="${p}"] .km-an__pick button`, b => b.map(x => x.dataset.variant)) : [null])) {
-    if (v) await page.evaluate(async ({ p, v }) => { window.__km[p].use(v); await window.__km[p].load(); }, { p, v });
-    const r = await page.evaluate(p => { const q = window.__km[p]; q.userPaused = true; q.pause(); q.step(1, 0.5); const root = document.querySelector(`[data-km="${p}"]`); return [...root.querySelectorAll('.km-3d[data-km3d]')].map(h => { const c = h.querySelector('canvas'), s = new Set(); if (c && c.width) { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 0; i < d.length; i += 4 * 97) s.add(d[i] >> 4 | (d[i + 1] >> 4) << 4 | (d[i + 2] >> 4) << 8); } return { id: h.dataset.km3d, on: h.classList.contains('is-on') && h.getBoundingClientRect().width > 60, colours: s.size }; }); }, p);
-    n += r.length; bad.push(...r.filter(x => !x.on || x.colours < 8).map(x => `${x.id}${v ? '/' + v : ''} (${x.colours} colours)`));
+  let n = 0; const bad = [];
+  for (const [p, press] of [...SCENES.map(p => [p]), ['carrier', '[data-km="carrier"] [data-km-mode="intarsia"]'], ['carrier', '[data-km="carrier"] [data-km-mode="plating"]'], ['circ', '[data-km-zones]'], ['garment', '[data-km-beds="2"]']]) {
+    if (press) await page.click(press);
+    const r = await page.evaluate(({ p, sel }) => { const q = window.__km[p]; q.userPaused = true; q.pause(); q.seek(0.4); return [...document.querySelector(sel).querySelectorAll('.km-3d[data-km3d]')].map(h => { const c = h.querySelector('canvas'), s = new Set(); if (c && c.width) { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 0; i < d.length; i += 4 * 97) s.add(d[i] >> 4 | (d[i + 1] >> 4) << 4 | (d[i + 2] >> 4) << 8); } return { id: h.dataset.km3d, on: h.getBoundingClientRect().width > 60, colours: s.size }; }); }, { p, sel: PLAYERS[p] });
+    n += r.length; bad.push(...r.filter(x => !x.on || x.colours < 8).map(x => `${x.id} (${x.colours} colours)`));
   }
   const hosts = await page.$$eval('.km-3d[data-km3d]', h => h.length); ok(!bad.length && n >= hosts && hosts >= 16, `${n} views of ${hosts} panels drawn${bad.length ? ', not: ' + bad.join(', ') : ''}`);
   const fills = await page.evaluate(() => { const q = v => { const i = document.createElement('i'); i.style.color = `var(${v})`; document.body.append(i); const c = getComputedStyle(i).color; i.remove(); return c; }, tok = ['--ink', '--ink-dim', '--petrol-bright'].map(q); return { all: [...new Set([...document.querySelectorAll('.km3-labels text')].filter(t => t.textContent.trim() && t.getClientRects().length).map(t => getComputedStyle(t).fill))], tok }; }); ok(fills.all.length > 0 && fills.all.every(c => fills.tok.includes(c)), `labels in ink, dim or petrol (${fills.all.join(' ')})`);
   ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'no sideways page scroll');
   if (phone) return;
   // a drag turns a view; the button that then appears brings it back
-  await show(page, '[data-km3d="cycle-main"]'); await settle(page, 400); await page.evaluate(() => { const p = window.__km.cycle; p.userPaused = true; p.pause(); p.step(2, 0.5); }); await settle(page, 200);
-  const shot = () => page.$eval('[data-km3d="cycle-main"] canvas', c => c.toDataURL()), hidden = () => page.$eval('[data-km="cycle"] .km-an__home', b => b.hidden), s0 = await shot(), h0 = await hidden(), box = await page.$eval('[data-km3d="cycle-main"] canvas', c => { const r = c.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
-  await page.mouse.move(box.x, box.y); await page.mouse.down(); for (let i = 1; i <= 10; i++) { await page.mouse.move(box.x + 15 * i, box.y + 3 * i); await page.waitForTimeout(25); } await page.mouse.up(); await settle(page, 500); const s1 = await shot(), h1 = await hidden(); await page.click('[data-km="cycle"] .km-an__home'); await settle(page, 300); const s2 = await shot();
-  ok(h0 && s1 !== s0 && !h1 && s2 === s0 && await hidden(), `a drag turns Animation 1 and Reset view brings it home (turned: ${s1 !== s0}; the button came: ${!h1}; home again: ${s2 === s0})`);
+  await show(page, '[data-km3d="cycle-main"]'); await settle(page, 400); await page.evaluate(() => { const p = window.__km.cycle; p.userPaused = true; p.pause(); p.seek(0.4); }); await settle(page, 200);
+  const shot = () => page.$eval('[data-km3d="cycle-main"] canvas', c => c.toDataURL()), s0 = await shot(), box = await page.$eval('[data-km3d="cycle-main"] canvas', c => { const r = c.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+  await page.mouse.move(box.x, box.y); await page.mouse.down(); for (let i = 1; i <= 10; i++) { await page.mouse.move(box.x + 15 * i, box.y + 3 * i); await page.waitForTimeout(25); } await page.mouse.up(); await settle(page, 500); const s1 = await shot(); await page.click('[data-km="cycle"] [data-km3d-reset]'); await settle(page, 300); const s2 = await shot();
+  ok(s1 !== s0 && s2 === s0, `a drag turns Animation 1 and Reset brings it home (turned: ${s1 !== s0}; home again: ${s2 === s0})`);
 }
 
 // ------------------------------------------------------------------------------------------------
 const S = await serve(), browsers = {}, browser = gl => (browsers[gl] ||= launch(gl)), queue = []; let bad = 0, all = 0;
-for (const [w, h] of [[1280, 900], [390, 844]]) for (const name of Object.keys(JOBS)) for (const half of ['play', 'steps', 'motion'].includes(name) ? [0, 1] : [0]) queue.push({ w, h, name, half });
+for (const [w, h] of [[1280, 900], [390, 844]]) for (const name of Object.keys(JOBS)) for (const half of ['play', 'motion'].includes(name) ? [0, 1] : [0]) queue.push({ w, h, name, half });
 const wanted = queue.filter(j => !arg.only || String(arg.only).split(';').some(o => j.name.includes(o)));
 await Promise.all(Array.from({ length: +arg.jobs || 4 }, async () => {
   while (wanted.length) {
@@ -209,7 +217,7 @@ await Promise.all(Array.from({ length: +arg.jobs || 4 }, async () => {
       // (the site scrolls smoothly; the page is long enough that a smooth jump outlasts the time given to settle)
       await page.goto(S.url); await page.addStyleTag({ content: 'html { scroll-behavior: auto !important; }' }); await Promise.race([page.waitForFunction(() => window.__km && window.__km.weftwarp && window.__km.howto, null, { timeout: 60000 }), broken]); await settle(page, 400); await JOBS[name]({ page, ok, phone, half });
     } catch (e) { ok(false, `${name}: stopped by ${String(e.message || e).split('\n')[0]}`); }
-    ok(!errs.length, `no page errors${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`); await cx.close(); console.log(`\n${name}${['play', 'steps', 'motion'].includes(name) ? ` (${half + 1}/2)` : ''} at ${w} px, ${((Date.now() - t0) / 1000).toFixed(0)} s\n${lines.join('\n')}`);
+    ok(!errs.length, `no page errors${errs.length ? ': ' + errs.slice(0, 3).join(' | ') : ''}`); await cx.close(); console.log(`\n${name}${['play', 'motion'].includes(name) ? ` (${half + 1}/2)` : ''} at ${w} px, ${((Date.now() - t0) / 1000).toFixed(0)} s\n${lines.join('\n')}`);
   }
 }));
 for (const b of Object.values(browsers)) await (await b).close(); S.close();
