@@ -24,6 +24,8 @@ const arg = Object.fromEntries(process.argv.slice(2).map(a => { const m = /^--([
 const SCENES = ['cycle', 'compound', 'actions', 'hold', 'transfer', 'carrier', 'circ', 'twobed', 'garment', 'weftwarp', 'caston', 'bindoff', 'plating', 'intarsia'];
 const FIG = { transfer: '[data-km="hold"] figure:nth-of-type(2)', hold: '[data-km="hold"] figure:nth-of-type(1)' };
 const PLAYERS = { ...Object.fromEntries(SCENES.map(n => [n, FIG[n] || `[data-km="${n}"]`])), pathFlat: '[data-km="path-flat"]', pathCirc: '[data-km="path-circ"]', increase: '[data-inc-fig]' };
+// (Animation 3's two pictures share one Play button, under both of them)
+const playOf = n => `${FIG[n] ? '[data-km="hold"]' : PLAYERS[n]} [data-km-play]`;
 const SECTIONS = ['vocabulary', 'needle', 'actions', 'notation', 'bed-order', 'carrier', 'yarn-path', 'circular', 'two-bed', 'four-bed', 'side-by-side', 'start-finish', 'shaping-floats', 'colour', 'faults', 'warp', 'examples', 'reading-a-spec', 'glossary'];
 
 const st = (page, n) => page.evaluate(n => { const p = window.__km[n]; return { t: p.t, playing: p.playing, frames: p.frames }; }, n);
@@ -73,7 +75,7 @@ const JOBS = {
   async motion({ page, ok, half }) {
     for (const n of Object.keys(PLAYERS).filter((_, i) => i % 2 === half)) {
       await show(page, PLAYERS[n]); await settle(page, 500); const s = await st(page, n); ok(!s.playing && s.frames >= 1, `reduced motion: ${n} does not start on its own and shows a still frame`);
-      await page.click(`${PLAYERS[n]} [data-km-play]`); await settle(page, 350); ok((await st(page, n)).playing, `reduced motion: ${n} plays when Play is pressed`); await page.click(`${PLAYERS[n]} [data-km-play]`);
+      await page.click(playOf(n)); await settle(page, 150); await show(page, PLAYERS[n]); await settle(page, 350); ok((await st(page, n)).playing, `reduced motion: ${n} plays when Play is pressed`); await page.click(playOf(n));
     }
   },
   async diagrams({ page, ok, phone }) {
