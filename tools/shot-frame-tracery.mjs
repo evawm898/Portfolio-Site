@@ -5,7 +5,7 @@
      A  Billings' plate beside our build of the same operation list, six designs
      B  twelve seeded windows across the arch families and depths
      C  the rectangle and the oval with Meyer's composition beside the same
-        frame without it (which IS main: the option off is byte-identical, T0)
+        frame with the standard composition (which IS main, byte for byte, T0)
 
    Every picture is the page's own Relief view of the page's own build, front-on
    under the one fixed light; every caption is the Node build of the same
@@ -36,8 +36,8 @@ let cells = [
   ...DES.map((d) => ({ row: 'A', label: `Billings ${d}`, plate: d, params: { ...C, skeleton: 'oval', aspect: 1, height: 200, moldingWidth: 14, tracDesign: d, tracBar: 0.5 }, cam: { dir: [0, 0, 1], radius: 385 } })),
   ...WINDOWS.map(([tracFamily, tracLights, tracDepth, tracSeed]) => ({ row: 'B', label: `${tracFamily}, ${tracLights} light${tracLights > 1 ? 's' : ''}, depth ${tracDepth}, seed ${tracSeed}`, params: { ...C, tracFamily, tracLights, tracDepth, tracSeed }, cam: { dir: [0, 0, 1], radius: 385 } })),
   ...[['rectangle, portrait', { skeleton: 'rect' }], ['rectangle, landscape', { skeleton: 'rect', width: 340, height: 220 }, 600], ['oval, portrait', { skeleton: 'oval' }], ['circle', { skeleton: 'oval', aspect: 1, height: 300 }, 420]].flatMap(([label, q, sq]) => [
-    { row: 'C', label: `${label} — main`, params: { filigree: 'scrolls', ornBottom: 'on', ...q }, square: !!sq, cam: { dir: [0, 0, 1], radius: sq || 400 } },
-    { row: 'C', label: `${label} — Meyer`, params: { ...C, filigree: 'scrolls', ornBottom: 'on', ...q }, square: !!sq, cam: { dir: [0, 0, 1], radius: sq || 400 } }]),
+    { row: 'C', label: `${label} — standard`, params: { filigree: 'scrolls', ornBottom: 'on', ...q }, square: !!sq, cam: { dir: [0, 0, 1], radius: sq || 400 } },
+    { row: 'C', label: `${label} — Meyer`, params: { meyer: 'auto', filigree: 'scrolls', ornBottom: 'on', ...q }, square: !!sq, cam: { dir: [0, 0, 1], radius: sq || 400 } }]),
 ];
 if (arg('--cells')) cells = JSON.parse(arg('--cells')).map((c) => ({ row: 'B', cam: { dir: [0, 0, 1], radius: 385 }, ...c, params: { ...C, ...c.params } }));
 if (ONLY) cells = cells.filter((c) => ONLY.test(`${c.row} ${c.label}`));
@@ -98,10 +98,10 @@ const by = (r) => cells.filter((c) => c.row === r);
 const html = `<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>/frame — compass tracery</title>
 <style>body{background:#060707;color:#E9ECEB;font:12px/1.5 ui-monospace,Menlo,monospace;margin:26px;width:1980px}h1{font:500 30px Georgia,serif;margin:0 0 4px}h2{font:500 20px Georgia,serif;margin:30px 0 10px}.row{display:flex;gap:14px;flex-wrap:wrap}.cell img{width:100%;display:block}.cap{color:#9aa3a1;margin-top:6px;font-size:11px}.cap b{color:#E9ECEB;font-weight:500;font-size:13px}.pair{display:flex;gap:4px}.pair .cell img{height:316px;object-fit:cover}</style>
 <h1>/frame: tracery by compass, and Meyer's two kinds of frame</h1>
-<div>Behind the hidden option <b>tracery: 'compass'</b>. Relief view, front-on, the STL's own surface. Nothing here has been printed; the 1.0 mm floor is an assumption.${errors.length ? ' PAGE ERRORS: ' + errors.join(' | ') : ''}</div>
+<div>Tracery: Compass, and Composition: By shape. Relief view, front-on, the STL's own surface. Nothing here has been printed; the 1.0 mm floor is an assumption.${errors.length ? ' PAGE ERRORS: ' + errors.join(' | ') : ''}</div>
 ${by('A').length ? `<h2>A. Billings' plate, and our build from its operation list (his framework; the cusps he sets inside each loop are not built)</h2><div class="row">${by('A').map((c) => `<div><div class="pair"><div>${plate(c.plate, 316)}</div>${cell(c, 316)}</div></div>`).join('')}</div>` : ''}
 ${by('B').length ? `<h2>B. Seeded windows</h2><div class="row">${by('B').map((c) => cell(c, 318)).join('')}</div>` : ''}
-${by('C').length ? `<h2>C. Rectangle and oval: main, then Meyer's weights</h2><div class="row">${by('C').map((c) => cell(c, 482)).join('')}</div>` : ''}`;
+${by('C').length ? `<h2>C. Rectangle and oval: the standard composition, then Meyer's</h2><div class="row">${by('C').map((c) => cell(c, 482)).join('')}</div>` : ''}`;
 fs.writeFileSync(path.join(OUT, 'index.html'), html);
 if (arg('--png')) {
   const p = await browser.newPage({ viewport: { width: 2032, height: 900 }, deviceScaleFactor: 1 });

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* verify-frame-tracery.mjs — the compass tracery (docs/frame-charter.md §20,
-   docs/frame-tracery-grammar.md), behind the hidden option tracery: 'compass'.
+   docs/frame-tracery-grammar.md), the Tracery choice's `compass`, and Meyer's frames, the Composition choice.
 
      node tools/verify-frame-tracery.mjs [--base <worktree>] [--only <regex>] [--jobs n]
      node tools/verify-frame-tracery.mjs --negative-control [--mutant=a,b]
@@ -54,11 +54,15 @@ const ROWS = [
   { name: 'stepped molding', p: { profilePreset: 'stepped', tracSeed: 21, tracFamily: 'lancet' } }, { name: 'flat molding, wide', p: { profilePreset: 'flat', width: 300, tracLights: 4, tracDepth: 3, tracSeed: 40 } },
 ].map((r) => ({ ...r, p: { ...C, ...r.p } }));
 const DESIGN_ROWS = Object.keys(DES).map((d) => ({ name: `Billings ${d}`, design: d, p: roundel(d) }));
-const MEYER_ROWS = [['portrait', { skeleton: 'rect' }], ['landscape', { skeleton: 'rect', width: 340, height: 220 }], ['oval', { skeleton: 'oval' }], ['circle', { skeleton: 'oval', aspect: 1, height: 300 }]].map(([n, p]) => ({ name: `Meyer, ${n}`, meyer: true, p: { ...C, filigree: 'scrolls', ornBottom: 'on', ...p } }));
+const MEYER_ROWS = [['portrait', { skeleton: 'rect' }], ['landscape', { skeleton: 'rect', width: 340, height: 220 }], ['oval', { skeleton: 'oval' }], ['circle', { skeleton: 'oval', aspect: 1, height: 300 }]].map(([n, p]) => ({ name: `Meyer, ${n}`, meyer: true, p: { meyer: 'auto', filigree: 'scrolls', ornBottom: 'on', ...p } }));
 /* T0: frames that name none of this, over what the option's code sits beside */
 const PLAIN = [{}, { mullions: 0, sill: 'none' }, { mullions: 4, pointedness: 1, sill: 'stepped' }, { lights: 'backed' }, { skeleton: 'rect' }, { skeleton: 'rect', cornerTreatment: 'eared', lights: 'recessed' }, { skeleton: 'oval', aspect: 1 },
   { filigree: 'scrolls' }, { filigree: 'scrolls', skeleton: 'rect', ornBottom: 'on' }, { filigree: 'scrolls', skeleton: 'oval' }, { filigree: 'scrolls', ornLayout: 'groups' }, { bandPattern: 'beading' }];
-const INERT = { tracFamily: 'ogee', tracLights: 4, tracDepth: 4, tracFoil: '6', tracCusp: 130, tracBar: 0.5, tracSeed: 77, meyer: 'bi', tracDesign: 'LV' };
+const INERT = { tracFamily: 'ogee', tracLights: 4, tracDepth: 4, tracFoil: '6', tracCusp: 130, tracBar: 0.5, tracSeed: 77, tracDesign: 'LV' };
+// what must do nothing where its control is hidden: the tracery off an arch, the composition on one
+const ELSEWHERE = (p) => ((p.skeleton || 'arch') === 'arch' ? { ...INERT, meyer: 'bi' } : { ...INERT, tracDesign: undefined, tracery: 'compass' });
+// Eva's rulings of Jan 1: the plain arch and the standard composition stay the defaults, and a window fills twice
+const RULED = { tracery: 'plain', meyer: 'off', tracDepth: 2 };
 
 async function load(root) {
   const at = (f) => import(pathToFileURL(path.join(root, f)).href);
@@ -229,7 +233,7 @@ function judge(M, row) {
 const TABLE = { mon: { top: 1, bottom: 0.8, corner: 0.55, side: 0.45 }, bi: { top: 0.6, bottom: 0.6, corner: 0.8, side: 0.6 } };
 function meyer(M, m, row, say) {
   const oval = m.info.kind === 'oval', kind = m.box.y1 - m.box.y0 > m.box.x1 - m.box.x0 ? 'mon' : 'bi', W = TABLE[kind];
-  const plain = build(M, { ...row.p, tracery: undefined }).m;
+  const plain = build(M, { ...row.p, meyer: 'off' }).m;
   const runs = (q) => q.ornament.weight.runs, bad = [];
   // the ornament's own record of each run's weight, sampled as it was built
   for (const g of runs(m)) {
@@ -250,10 +254,10 @@ function meyer(M, m, row, say) {
 }
 
 function plain(M, base, p) {
-  const moved = [], a = build(M, p), bytes = M.R.exportStl(a.r), svg = M.G.exportSvg(a.m).svg, b = build(M, { ...p, ...INERT });
-  if (!sameBytes(bytes, M.R.exportStl(b.r)) || svg !== M.G.exportSvg(b.m).svg) moved.push('the option\'s controls move it while it is off');
+  const moved = [], a = build(M, p), bytes = M.R.exportStl(a.r), svg = M.G.exportSvg(a.m).svg, b = build(M, { ...p, ...ELSEWHERE(p) });
+  if (!sameBytes(bytes, M.R.exportStl(b.r)) || svg !== M.G.exportSvg(b.m).svg) moved.push('a control moves it where that control is hidden');
   if (base) { const q = build(base, p); if (!sameBytes(bytes, base.R.exportStl(q.r))) moved.push('STL differs from the base'); if (svg !== base.G.exportSvg(q.m).svg) moved.push('SVG differs from the base'); }
-  return [['T0', moved.length === 0, `${JSON.stringify(p)}, the option off: ${moved.join('; ') || `STL and SVG ${base ? 'the base\'s byte for byte, and ' : ''}unmoved by the option's controls`}`]];
+  return [['T0', moved.length === 0, `${JSON.stringify(p)}, both choices at their defaults: ${moved.join('; ') || `STL and SVG ${base ? 'the base\'s byte for byte, and ' : ''}unmoved by the controls hidden there`}`]];
 }
 function walk(M) {
   const out = [];
@@ -261,6 +265,8 @@ function walk(M) {
   const sig = (seed) => { const m = M.G.buildFrame({ ...C, tracLights: 2, tracDepth: 2, tracSeed: seed }); return JSON.stringify(m.tracery.spines.map((q) => [q.bar, q.pts.length, q.pts[0].map((v) => +v.toFixed(6))])); };
   const S = []; for (let k = 0; k < 40; k++) S.push(sig(k)); const kinds = new Set(S).size;
   out.push(['T8', kinds >= 25 && sig(7) === S[7], `40 seeds of one two-light window give ${kinds} different designs, and a seed gives the same one twice`]);
+  const D = M.G.DEFAULTS, off = Object.keys(RULED).filter((k) => D[k] !== RULED[k]);
+  out.push(['T10', off.length === 0, off.length ? off.map((k) => `${k} defaults to ${D[k]}, ruled ${RULED[k]}`).join('; ') : 'the defaults are the ruled ones: plain arch, standard composition, depth 2']);
   return out;
 }
 
@@ -286,6 +292,8 @@ const MUTANTS = [
   { id: 'the-mirror-is-broken', only: 'equilateral × 3', breaks: ['T6'], ...at('frame-geometry.js', '.map(([x, y]) => [tx - x, y]), nrm: back(s.nrm)', '.map(([x, y]) => [tx - 0.99 * x, y]), nrm: back(s.nrm)') },
   { id: 'the-boundary-is-not-the-moldings-edge', only: 'lancet × 1', breaks: ['T3'], ...at('frame-geometry.js', 'half = insetHalf(fam.pieces, info.anchors.springR.pt[0] - xIn);', 'half = insetHalf(fam.pieces, info.anchors.springR.pt[0] - xIn + 1);') },
   { id: 'the-option-leaks', only: '^plain \\{\\}$', breaks: ['T0'], ...at('frame-geometry.js', "const fam = p.tracery === 'compass' ?", "const fam = p.tracery === 'compass' || p.tracLights === 4 ?") },
+  { id: 'the-composition-leaks-into-the-standard', only: '^plain .*scrolls.*rect', breaks: ['T0'], ...at('frame-filigree.js', "if (p.meyer && p.meyer !== 'off' &&", "if ((p.meyer !== 'off' || p.tracery === 'compass') &&") },
+  { id: 'the-composition-is-on-by-default', only: 'seed walks', breaks: ['T10'], ...at('frame-registry.js', "label: 'Composition', kind: 'choice', default: 'off'", "label: 'Composition', kind: 'choice', default: 'auto'") },
   { id: 'the-crest-falls-in-a-curve', only: 'Meyer, portrait', breaks: ['T9'], ...at('frame-tracery.js', 'fall = (e, d) => M[e] * Math.max(0, 1 - d / reach(e));', 'fall = (e, d) => M[e] * Math.max(0, 1 - d * d / reach(e));') },
 ];
 

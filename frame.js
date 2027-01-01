@@ -9,12 +9,13 @@ import { buildFrame, exportSvg, toneAcross, profileFor, rinceauBandFloor } from 
 import { buildRelief, exportStl } from './frame-relief.js';
 import { ProfileEditor } from './frame-profile-editor.js';
 import { withOrnament } from './frame-filigree.js';
+import { meyerKind } from './frame-tracery.js';
 import { withPattern } from './frame-pattern.js';
 import { measurePrint } from './frame-print.js';
 
 /* ---------------- state ---------------- */
 let params = { ...DEFAULTS };
-// the COMPASS TRACERY is a hidden option (charter §20): no control writes it, ?tracery=compass opens the page with it
+// a link may open the page on a compass window: ?tracery=compass
 if (new URLSearchParams(location.search).get('tracery') === 'compass') params.tracery = 'compass';
 let profile = PROFILE_PRESETS[DEFAULTS.profilePreset].map((p) => [...p]);  // the editor's points
 let model = null;
@@ -55,6 +56,8 @@ for (const s of PARAM_SPEC) {
       profile = PROFILE_PRESETS[params.profilePreset].map((p) => [...p]);
       editor.setPoints(profile);
     }
+    if (s.id === 'ornBottom') bottomByPage = false;
+    if (s.id === 'meyer') composeBottom();
     writeOutputs(); applyVisibility(); scheduleBuild();
   });
   // the profile editor sits directly under the preset select
@@ -68,6 +71,15 @@ for (const s of PARAM_SPEC) {
       onCommit: (pts) => { profile = pts; markCustom(); scheduleBuild(); },
     });
   }
+}
+/* Meyer's frames carry ornament at the bottom too, and Bottom centre starts
+   off: choosing a Composition turns it on (the panel shows it), and going back
+   to Standard undoes that, unless a hand has set it since. */
+let bottomByPage = false;
+function composeBottom() {
+  const on = params.meyer !== 'off';
+  if (on && params.ornBottom === 'off') { params.ornBottom = 'on'; bottomByPage = true; } else if (!on && bottomByPage) { params.ornBottom = 'off'; bottomByPage = false; }
+  ctrlEl.ornBottom.querySelector('select').value = params.ornBottom;
 }
 function markCustom() {
   if (params.profilePreset === 'custom') return;
@@ -89,11 +101,12 @@ function setAdvanced(on) {
   document.getElementById('advBtn').classList.toggle('is-on', advanced);
   applyVisibility();
 }
-document.getElementById('resetBtn').addEventListener('click', () => loadParams({ ...DEFAULTS, ...(params.tracery ? { tracery: params.tracery } : {}) }, null));
+document.getElementById('resetBtn').addEventListener('click', () => loadParams({ ...DEFAULTS }, null));
 document.getElementById('advBtn').addEventListener('click', () => setAdvanced(!advanced));
 
 function loadParams(p, prof) {
   params = { ...DEFAULTS, ...p };
+  bottomByPage = false;
   profile = prof ? prof.map((q) => [...q]) : profileFor(params, profile).map((q) => [...q]);
   if (prof) params.profilePreset = 'custom';
   editor.setPoints(profile);
@@ -256,7 +269,7 @@ function writeReadout() {
       + o.told.map((t) => `\n<span class="warn">ORNAMENT — ${t}</span>`).join('')
     : o
     ? (o.layout === 'rinceau'
-      ? `ornament <b>a rinceau</b> — one stem per run (${o.weight.runs.map((r) => `${r.from}→${r.to}`).join(', ')}, mirrored), seated on the molding · hierarchy <b>${o.weight.h.toFixed(2)}</b>: `
+      ? `ornament <b>a rinceau</b> — one stem per run (${o.weight.runs.map((r) => `${r.from}→${r.to}`).join(', ')}, mirrored), seated on the molding${info.kind !== 'arch' && p.meyer !== 'off' ? ` · composition <b>${meyerKind(p, model.box) === 'mon' ? 'one axis' : 'two axes'}</b>${p.ornBottom === 'off' ? ' (its bottom ornament is switched off)' : ''}` : ''} · hierarchy <b>${o.weight.h.toFixed(2)}</b>: `
         + `junction motifs <b>${o.motifs.map((m) => `${m.kind} at ${m.anchor}`).join(', ') || 'none'}</b> · <b>${o.items.length}</b> volutes per side, turns drawn <b>${o.items.length ? `${Math.min(...o.items.map((it) => it.curves[0].info.turnsDrawn)).toFixed(2)}–${Math.max(...o.items.map((it) => it.curves[0].info.turnsDrawn)).toFixed(2)}` : '—'}</b>, <b>${o.items.reduce((n, it) => n + it.curves.length - 1, 0)}</b> acanthus leaves · `
       : `ornament <b>${o.groups.length}</b> groups (${o.groups.map((g) => g.anchor).join(', ')}, mirrored), `)
       + `<b>${o.curves.filter((c) => c.kind !== 'leaf').length}</b> scrolls, <b>${o.curves.filter((c) => c.kind === 'leaf').length}</b> leaves · lead <b>${o.length.toFixed(1)} mm</b>, `

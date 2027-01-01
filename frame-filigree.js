@@ -50,7 +50,7 @@ import { bandSolid, Mesh, EMBED_MM, FRAME_TRI_BUDGET, solidTriBound, plateOutlin
 import { MIN_FEATURE_MM } from './frame-registry.js';
 import { placeElement, relift, drapeElement, mirrorElement, symmetrizeElement, wireElementContact, elementClear, footprintTouches } from './frame-elements.js';
 import { vineFor, silDistance, drapedCrest, edgeFrame, crestLift, standMotifs, HIER, withStrength } from './frame-vine.js';
-import { meyerKind, meyerWeight } from './frame-tracery.js';   // Meyer's composition rules (hidden param tracery 'compass')
+import { meyerKind, meyerWeight } from './frame-tracery.js';   // Meyer's composition rules (the Composition choice)
 import { flowFor } from './frame-flow.js';   // the flow study's prototype (hidden param ornFlow)
 import { composeFor, frameOf } from './frame-compose.js';
 import { massFor, MASS } from './frame-mass.js';
@@ -1101,9 +1101,9 @@ export function withOrnament(model, opts = {}) {
   const p = model.params;
   if (p.filigree !== 'scrolls') return model;
   // Meyer's two kinds of frame (charter §20): on the rectangle and the oval the
-  // hidden compass option sets the weight field the rinceau reads, through the
-  // hook it already has; absent, `opts` is what it was
-  if (p.tracery === 'compass' && model.info.kind !== 'arch' && !p.ornFlow && !opts.weightOverride) {
+  // Composition choice sets the weight field the rinceau reads, through the
+  // hook it already has; off, `opts` is what it was
+  if (p.meyer && p.meyer !== 'off' && model.info.kind !== 'arch' && !p.ornFlow && !opts.weightOverride) {
     const w = meyerWeight(meyerKind(p, model.box), model.info.kind === 'oval', HIER);
     opts = { ...opts, weightOverride: (x, L, Aa, Ab) => withStrength(w(x, L, Aa, Ab), p.ornHierarchy) };
   }

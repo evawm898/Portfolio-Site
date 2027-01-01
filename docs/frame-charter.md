@@ -2206,7 +2206,7 @@ The default frames clear the 1.0 mm floor everywhere on all three measures. **No
   - `a-stub-bottom-sinks-below-the-back` (PR).
 - The relief gate's R, B, L, X2 and S2 read the chains (`reliefSpines`), and B fails on an unmet continuation.
 
-## 20. Tracery by compass, and Meyer's two kinds of frame (Dec 31) — behind a hidden option, waiting for Eva's ruling
+## 20. Tracery by compass, and Meyer's two kinds of frame (Dec 31; ruled and shipped Jan 1)
 
 Eva's brief: the windows do not follow the rules of ornamental geometry. Real tracery is **generated** by compass
 constructions, recursively. Study two public-domain books, then build. The rules are in
@@ -2216,11 +2216,20 @@ constructions, recursively. Study two public-domain books, then build. The rules
 - Billings, *The Power of Form* (1851): one diagram, and a hundred designs drawn from it. The source for windows.
 - Meyer, *A Handbook of Ornament*: Plate 19's window constructions, and how a frame's emphasis is placed.
 
-### 20.1 The option
+### 20.1 The two choices
 
-`tracery: 'compass'` is a hidden param. No control writes it; `/frame?tracery=compass` opens the page with it. Absent,
-every frame is main's by branch: **twelve frames, STL and SVG, byte for byte** (T0, against `80837ec`). With it on, the
-arch shows seven controls in the Skeleton section and the rectangle and oval show one in Ornament:
+**Eva's rulings (Jan 1, from the sheet): 1A** the compass windows ship as a visible choice and today's arch stays the
+default; **2A** Meyer's frames ship as a choice, off by default; **3A** the default depth is 2. T10 holds all three.
+
+- **Tracery** (`tracery`, Skeleton, arch only): *Plain*, the default, or *Compass*. `/frame?tracery=compass` opens the
+  page on Compass.
+- **Composition** (`meyer`, Ornament, rectangle and oval, under the rinceau): *Standard*, the default, *By shape*, *One
+  axis* or *Two axes*. It no longer hangs on `tracery`. It hides at Hierarchy 0, where the weight is even whatever it
+  says. Meyer's frames carry ornament at the bottom, and Bottom centre starts off, so choosing a composition on the
+  page turns Bottom centre on. Going back to Standard turns it off again, unless a hand has set it since.
+
+With both at their defaults every frame is main's by branch: **twelve frames, STL and SVG, byte for byte** (T0, against
+`80837ec`). Under Compass the arch shows seven more controls:
 
 | control | range | default |
 |---|---|---|
@@ -2231,7 +2240,6 @@ arch shows seven controls in the Skeleton section and the rectangle and oval sho
 | Cusp angle (`tracCusp`) | 40–130° | 70° |
 | Bar width (`tracBar`) | 0.12–0.5 of the molding | 0.3 |
 | Seed (`tracSeed`) | 0–999 | 1 |
-| Frame composition (`meyer`) | by shape, mon-axial, bi-axial | by shape |
 
 Pointedness and the mullion controls hide: the family and the lights replace them.
 
@@ -2269,8 +2277,8 @@ Neither number says we read Billings rightly. The ink does: every stroke of all 
 ### 20.4 Rectangle and oval
 
 Meyer has two kinds of frame. **Mon-axial**: an erect triangle at the top, a hanging one below, quiet corners.
-**Bi-axial**: every side the same, the corners first. By default a frame taller than wide is mon-axial and the rest
-are bi-axial. The option replaces only the weight field w(s) that the rinceau reads, through the hook that was there
+**Bi-axial**: every side the same, the corners first. *By shape* makes a frame taller than wide mon-axial and the rest
+bi-axial. The choice replaces only the weight field w(s) that the rinceau reads, through the hook that was there
 (`weightOverride`). `frame-vine.js`, `frame-rinceau.js` and `frame-drawn.js` are untouched.
 
 - Portrait frames change a little: lighter corners, a triangle that falls in a straight line.
@@ -2294,6 +2302,6 @@ The default window is 126,664 triangles. The heaviest of 597 random states is 1,
 under the 1.5 M budget; past it the read-out says so. All 597 are watertight and in one piece, 160 of them on the final
 bar ends.
 
-`node tools/verify-frame-tracery.mjs [--base <worktree>]` (its own job in `frame.yml`; T0–T9, ten mutants: a wrong
+`node tools/verify-frame-tracery.mjs [--base <worktree>]` (its own job in `frame.yml`; T0–T10, twelve mutants: a wrong
 centre, a bar under the floor, a floating cusp and a broken mirror among them). It reads the bars, openings, mirror and
 regions off the relief's own triangles. Sheet: `node tools/shot-frame-tracery.mjs <dir> --png docs/img/frame-tracery-sheet.jpg`.

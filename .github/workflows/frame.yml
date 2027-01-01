@@ -201,10 +201,9 @@ jobs:
           node tools/verify-frame-stl.mjs
           node tools/verify-frame-stl.mjs --negative-control
 
-  # The compass tracery (charter §20, hidden option tracery: 'compass'): Node
-  # only, about two minutes. The redrawn SVGs are not stale; six of Billings'
+  # The compass tracery (charter §20): Node only, about two minutes. The redrawn SVGs are not stale; six of Billings'
   # designs within 0.02 mm of them; 32 windows watertight, one region, floored,
-  # mirrored, foils in their bars; Meyer's weights; and T0, the option absent,
+  # mirrored, foils in their bars; Meyer's weights; and T0, both choices at their defaults,
   # twelve frames byte for byte 80837ec's (the commit this was built on). A
   # later session that moves a default frame on purpose drops T0's --base here
   # and says so; the half of T0 that needs no base stays.

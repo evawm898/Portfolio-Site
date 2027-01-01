@@ -96,7 +96,7 @@ const CP_ROWS = [
   ['arch rinceau', ON], ['rect rinceau', { skeleton: 'rect', ...ON }], ['oval rinceau', { skeleton: 'oval', ...ON }],
   ['arch dense rinceau', DENSE], ['rect dense groups', { skeleton: 'rect', ...DENSE, ornLayout: 'groups' }],
   ['arch beading', { bandPattern: 'beading' }], ['rect leaves', { skeleton: 'rect', bandPattern: 'leaves' }],
-  // the compass tracery (charter §20), behind its hidden option
+  // the compass tracery (charter §20)
   ['arch compass', { tracery: 'compass' }], ['arch compass, ogee, 3 lights', { tracery: 'compass', tracFamily: 'ogee', tracLights: 3, tracSeed: 4 }], ['arch compass, backed, no sill', { tracery: 'compass', lights: 'backed', sill: 'none' }],
 ];
 const SP_ROWS = [
@@ -106,7 +106,7 @@ const SP_ROWS = [
   ['arch groups', { ...ON, ornLayout: 'groups' }], ['rect groups', { skeleton: 'rect', ...ON, ornLayout: 'groups' }], ['oval groups', { skeleton: 'oval', ...ON, ornLayout: 'groups' }],
   ['arch backed, stepped sill, cove', { lights: 'backed', sill: 'stepped', profilePreset: 'cove' }], ['arch 4 mullions, no sill', { mullions: 4, sill: 'none' }],
   ['circle beading', { skeleton: 'oval', aspect: 1, bandPattern: 'beading' }],
-  ['arch compass', { tracery: 'compass' }], ['arch compass, lancet, 4 lights', { tracery: 'compass', tracFamily: 'lancet', tracLights: 4, tracSeed: 21 }], ['rect compass, Meyer', { tracery: 'compass', skeleton: 'rect', ...ON }],
+  ['arch compass', { tracery: 'compass' }], ['arch compass, lancet, 4 lights', { tracery: 'compass', tracFamily: 'lancet', tracLights: 4, tracSeed: 21 }], ['rect, Meyer composition', { meyer: 'auto', skeleton: 'rect', ...ON }],
 ];
 const CP2_ROWS = [['arch default', {}], ['rect default', { skeleton: 'rect' }], ['oval default', { skeleton: 'oval' }], ['arch flat', { profilePreset: 'flat' }], ['arch stepped', { profilePreset: 'stepped' }], ['arch backed', { lights: 'backed' }], ['arch rinceau', ON]];
 const PR_ROWS = [['arch', {}], ['rectangle', { skeleton: 'rect' }], ['oval', { skeleton: 'oval' }]];

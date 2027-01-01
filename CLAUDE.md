@@ -12799,10 +12799,12 @@ read `docs/frame-flow-study.md` and `docs/frame-flow-grammar.md` before touching
   and `node tools/verify-frame-drawn.mjs [--negative-control]` by hand.
 - **The stock reference photos are never committed.**
 
-**TRACERY BY COMPASS, AND MEYER'S TWO KINDS OF FRAME (Dec 31): BEHIND A HIDDEN OPTION, WAITING FOR EVA'S RULING** (read
+**TRACERY BY COMPASS, AND MEYER'S TWO KINDS OF FRAME (Dec 31; ruled and shipped Jan 1)** (read
 `docs/frame-tracery-grammar.md`, then charter §20, before touching `frame-tracery.js`, `compassTracery` / `traceryBand` /
 `pathSpine` / `barProfile` in frame-geometry.js, `trimLocal`, `meyerWeight` or the T family).
-- `tracery: 'compass'` is written by no control (`/frame?tracery=compass`). Absent, STL and SVG are main's byte for byte (T0).
+- Two choices, both off by default (Eva, Jan 1; T10 holds it): **Tracery** (`tracery`, arch: plain | compass, depth 2) and
+  **Composition** (`meyer`, rectangle and oval: off | auto | mon | bi). At the defaults STL and SVG are the old ones byte for
+  byte (T0). Choosing a composition on the page turns Bottom centre on; Meyer's frames are ornamented there.
 - The rules come from two books, Billings 1851 and Meyer; each rule in the grammar says which, or says it is ours. **Use no
   other source in their place.** A new Billings design needs its strokes found on the printed ink, not only a redraw that
   agrees with the generator: that check is what caught a wrong reading of LXXXIII.
@@ -12811,7 +12813,7 @@ read `docs/frame-flow-study.md` and `docs/frame-flow-grammar.md` before touching
 - A fill whose opening would be under 1.0 mm is refused before it is built and told; what still ends under it is closed by a
   web. An arc and its mirror image must take the same number of steps, so a step count never sits on an exact tie.
 - Meyer's rules only replace the weight field w(s), through `weightOverride`; the rinceau and the drawn filigree are untouched.
-- Gate: `node tools/verify-frame-tracery.mjs [--base <worktree>]` (`--negative-control`, ten mutants; its own job in
+- Gate: `node tools/verify-frame-tracery.mjs [--base <worktree>]` (`--negative-control`, twelve mutants; its own job in
   `frame.yml`). Sheets: `docs/img/frame-tracery-billings.jpg` (plates beside redraws), `docs/img/frame-tracery-sheet.jpg`
   (`node tools/shot-frame-tracery.mjs <dir> --png <file>`).
 

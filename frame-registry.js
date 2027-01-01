@@ -25,8 +25,9 @@ const ornOn = (p) => p.filigree === 'scrolls';
 // running chains and phase 3e's vine): the groups' wire, style and scale do
 // not reach it, so they hide there. A stored 'chains' reads as the rinceau
 // (frame-geometry's buildFrame maps it)
-// the COMPASS TRACERY (charter §20) is a HIDDEN option: no control writes
-// `tracery`; ?tracery=compass or __frame.setParams reaches it
+// the COMPASS TRACERY (charter §20): the Tracery choice, an arch's alone. Its
+// default is the plain lights (Eva, Jan 1), so an arch that says nothing is
+// the arch it always was
 const compass = (p) => p.tracery === 'compass';
 const window_ = (p) => compass(p) && isArch(p);
 const rinceau = (p) => (p.ornLayout ?? 'rinceau') !== 'groups';
@@ -47,6 +48,10 @@ export const PARAM_SPEC = [
   // the OVERALL height: the drawing's outer bottom (y = 0) to the arch's
   // centreline apex, or to the frame's outer top.
   R('height', 'skeleton', 'Height', 80, 600, 1, 340, 'mm'),
+  // what stands in the arch: mullioned lights under sub-arches, or a window
+  // drawn by compass (the 1b rows below; rules: docs/frame-tracery-grammar.md)
+  { id: 'tracery', section: 'skeleton', label: 'Tracery', kind: 'choice', default: 'plain', visibleWhen: isArch,
+    options: [['plain', 'Plain — lights and mullions'], ['compass', 'Compass — circles and foils']] },
   // 0 = semicircular (centres at the midpoint), 0.5 = equilateral (each centre
   // at the opposite springing), 1 = lancet (centres a full span past it).
   R('pointedness', 'skeleton', 'Pointedness', 0, 1, 0.01, 0.5, '', (p) => isArch(p) && !compass(p)),
@@ -64,8 +69,8 @@ export const PARAM_SPEC = [
   // the oval's centreline width ÷ height. 1.00 is the circle — the 1:1 case
   // of the one oval, never a separate type.
   R('aspect', 'skeleton', 'Aspect (width ÷ height)', 0.4, 2.5, 0.01, 0.75, '', isOval),
-  // --- 1b. the compass tracery's own rows, hidden AND inert unless the hidden
-  //     param `tracery` is 'compass'. Rules: docs/frame-tracery-grammar.md.
+  // --- 1b. the compass tracery's own rows, hidden AND inert unless Tracery is
+  //     Compass on an arch. Rules: docs/frame-tracery-grammar.md.
   { id: 'tracFamily', section: 'skeleton', label: 'Arch', kind: 'choice', default: 'equilateral', visibleWhen: window_,
     options: [['equilateral', 'Equilateral'], ['lancet', 'Lancet'], ['drop', 'Drop'], ['ogee', 'Ogee'], ['four-centred', 'Four-centred']] },
   R('tracLights', 'skeleton', 'Lights', 1, 4, 1, 2, '', window_),
@@ -75,10 +80,6 @@ export const PARAM_SPEC = [
   R('tracCusp', 'skeleton', 'Cusp angle (small = long, sharp)', 40, 130, 1, 70, '°', window_),
   R('tracBar', 'skeleton', 'Bar width (× molding)', 0.12, 0.5, 0.01, 0.3, '', window_),
   R('tracSeed', 'skeleton', 'Seed', 0, 999, 1, 1, '', window_),
-  // Meyer's two kinds of frame (grammar §8), under the same option: they set
-  // the ornament's weight on the rectangle and the oval
-  { id: 'meyer', section: 'ornament', label: 'Composition', kind: 'choice', default: 'auto', visibleWhen: (p) => compass(p) && !isArch(p) && ornOn(p) && rinceau(p),
-    options: [['auto', 'By its shape'], ['mon', 'Mon-axial — crest and pendant'], ['bi', 'Bi-axial — equal on every side']] },
 
   // --- 2. molding — the cross-section profile swept along every spine. The
   //     profile's SHAPE is the editor's state (frame.js `profile`), not a
@@ -144,6 +145,11 @@ export const PARAM_SPEC = [
   // scaled by this strength — 0 an even weight along every run (the chains
   // that 0 used to select are retired). Default 1.
   R('ornHierarchy', 'ornament', 'Hierarchy (0 = even)', 0, 1, 0.05, 1, '', (p) => ornOn(p) && rinceau(p)),
+  // Meyer's two kinds of frame (grammar §8): where the rinceau's weight falls on
+  // a rectangle or an oval. Off by default (Eva, Jan 1); at hierarchy 0 the
+  // weight is even whatever this says, so it hides
+  { id: 'meyer', section: 'ornament', label: 'Composition', kind: 'choice', default: 'off', visibleWhen: (p) => !isArch(p) && ornOn(p) && rinceau(p) && p.ornHierarchy > 0,
+    options: [['off', 'Standard'], ['auto', 'By shape — tall or wide'], ['mon', 'One axis — crest and pendant'], ['bi', 'Two axes — every side equal']] },
   { id: 'ornCrest', section: 'ornament', label: 'Crest (top centre)', kind: 'choice', default: 'on', visibleWhen: ornOn, options: ON_OFF },
   { id: 'ornCorners', section: 'ornament', label: 'Corners / springings', kind: 'choice', default: 'on', visibleWhen: (p) => ornOn(p) && !isOval(p), options: ON_OFF },
   { id: 'ornSides', section: 'ornament', label: 'Sides', kind: 'choice', default: 'on', visibleWhen: ornOn, options: ON_OFF },   // ON since phase 3e step 3 (Eva: the rectangle default was bare)
