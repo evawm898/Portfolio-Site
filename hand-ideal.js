@@ -20,6 +20,7 @@
    Nothing here changes her ink, and nothing is chosen for her. */
 
 import { resampleStep } from './hand-score.js';
+import { standingOf } from './hand-stand.js';
 import { evenlySpaced } from './hand-catalogue.js';
 import { trimJoins } from './hand-cut.js';
 import { glyphId, unitOf, measureVariant, regularise, specEntry, isIdeal, SORT_CAP } from './hand-choose.js';
@@ -256,7 +257,8 @@ export function chosenAlike(ch, x, picks, close) {
 const r3 = (v) => Math.round(v * 1000) / 1000;
 export function idealEntry(ch, x, sys, date, form = 1) {
   const m = measureVariant(ch, [x.trim], sys);
-  m.reg = regularise({ ...m, overlay: { median: inkOf(x.trim) } }, sys);      // one letter has no median: it is itself
+  m.foot = standingOf(inkOf(x.trim), ch).foot;                              // one letter has no median: it is itself, where she wrote it
+  m.reg = regularise({ ...m, overlay: { median: inkOf(x.trim) } }, sys);
   return { ...specEntry(ch, VARIANT_IDS[form - 1], m, date, 'one'), glyph: x.id, word: x.g.rec.word, at: x.g.rec.i, ink: inkOf(x.trim).map((uv) => uv.map(([u, v]) => [r3(u), r3(v)])) };
 }
 export { isIdeal };

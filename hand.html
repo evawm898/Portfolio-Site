@@ -52,6 +52,7 @@
       <h2 class="hd-menu-h">practice</h2>
       <ul>
         <li><a class="hd-menu-a" href="#/lessons"><span class="hd-menu-name">lessons</span><span class="hd-menu-state" id="menuLessons"></span></a></li>
+        <li><a class="hd-menu-a" href="#/page"><span class="hd-menu-name">write a page</span><span class="hd-menu-state" id="menuPage"></span></a></li>
         <li><a class="hd-menu-a" href="#/capture"><span class="hd-menu-name">capture words</span><span class="hd-menu-state" id="menuCapture"></span></a></li>
       </ul>
       <h2 class="hd-menu-h">review</h2>
@@ -102,9 +103,41 @@
     <h2 class="hd-prog-h" id="progMeasuresHead">Measurements</h2>
     <p class="hd-trend" id="progMeasSummary"></p>
     <div id="progMeasures"></div>
+    <section id="progPage" aria-labelledby="progPageHead">
+      <h2 class="hd-prog-h" id="progPageHead">The page</h2>
+      <div id="progPageCharts"></div>
+    </section>
     <h2 class="hd-prog-h" id="progScoresHead">Scores</h2>
     <p class="hd-trend" id="progSummary"></p>
     <div id="progCharts"></div>
+  </section>
+
+  <!-- THE PAGE: a sentence over several lines, read for baselines, line spacing and word spaces, never for letters (hand-page.js) -->
+  <section class="hd-view hd-page" data-view="page" hidden>
+    <header class="hd-header">
+      <a class="hd-back" data-up href="#/">&larr; Home</a>
+      <div class="hd-eyebrow">The page</div>
+      <h1>Write a page</h1>
+      <p class="hd-sub">&mdash; one sentence, several lines, three times in a row: on ruled lines, on faint ones, then on none. Your letters are not looked at. What is measured is whether the baselines hold, how far apart the lines are, and how even the word spaces are.</p>
+    </header>
+    <p>A line is too close when its tall letters would touch the tails of the line above. That takes 3.9 x-heights from baseline to baseline, and the ruled page gives you four.</p>
+    <div class="hd-row">
+      <a class="hd-btn hd-btn--primary" id="pageGo" href="#/page" hidden></a>
+      <button class="hd-btn hd-btn--primary" id="pageStart" type="button">start with the ruled page</button>
+    </div>
+    <h2>Pages so far</h2>
+    <p class="hd-trend"><a href="#/progress/page">week by week</a></p>
+    <nav class="hd-menu" aria-label="Pages so far"><ul id="pageList"></ul></nav>
+  </section>
+  <section class="hd-view hd-page" data-view="pageread" hidden>
+    <header class="hd-header">
+      <a class="hd-back" data-up href="#/page">&larr; The page</a>
+      <div class="hd-eyebrow">Your page</div>
+      <h1 id="pageReadHead"></h1>
+      <p class="hd-sub">&mdash; the thin lines are where each line was meant to be; the teal ones are where each word stands. A dashed upright marks two words too close together.</p>
+    </header>
+    <div id="pageStages"></div>
+    <div class="hd-row"><a class="hd-btn" href="#/progress/page">week by week</a></div>
   </section>
 
   <!-- CATALOGUE: the diagnostic read of her own letters (hand-catalogue.js) -->
@@ -241,19 +274,42 @@
     <p id="chooseReady" class="hd-choose-redo" hidden></p>
     <section id="chooseIdeal" class="hd-ideal" aria-labelledby="idealHead" hidden>
       <h2 id="idealHead"></h2>
+      <div id="idealSlot" class="hd-choose-redo" hidden></div>
       <div id="idealChosen"></div>
       <p id="idealSay" class="hd-ideal-say" aria-live="polite"></p>
       <div class="hd-row" id="idealShow"></div>
       <ul id="idealGrid" class="hd-ideal-grid"></ul>
       <div id="idealOne" class="hd-ideal-one" hidden></div>
     </section>
+    <section id="chooseSlots" class="hd-ideal" hidden></section>
     <h2 id="chooseGroups">In groups, measured</h2>
     <div id="chooseForms" class="hd-choose-redo" hidden></div>
     <div id="chooseVariants" class="hd-choose-grid"></div>
     <details id="chooseDropped" class="hd-choose-dropped" hidden></details>
     <div class="hd-ctrl hd-cat-actions"><button class="hd-btn hd-btn--primary" id="specDownload" type="button">download target hand (.json)</button><button class="hd-btn" id="specCopy" type="button">copy</button><span class="hd-trend" id="specStatus"></span></div>
+    <p class="hd-trend"><a href="#/picks">What slots your letters have, and what the slant does to your picks</a></p>
     <h2>Coverage</h2>
     <div id="chooseCoverage" class="hd-cat-md"></div>
+  </section>
+
+  <!-- PICKS: the context slots, and the slant shown on the letters she chose (hand-slots-view.js) -->
+  <section class="hd-view hd-page hd-page--wide" data-view="picks" hidden>
+    <header class="hd-header">
+      <a class="hd-back" data-up href="#/choose">&larr; Choose</a>
+      <div class="hd-eyebrow">Target hand</div>
+      <h1>Your picks</h1>
+      <p class="hd-sub">&mdash; where your letters stand in your words, and what turning them to one slant does. Nothing here changes a pick.</p>
+    </header>
+    <p class="hd-trend" id="picksStatus" aria-live="polite"></p>
+    <h2>Context slots</h2>
+    <p class="hd-ideal-say">A slot is how the letter before is left and how the letter after is entered, grouped from your own letters. Every slot uses your main form until you give it its own. Tap a letter to do that.</p>
+    <div id="picksSlots"></div>
+    <h2>What the slant does</h2>
+    <p class="hd-ideal-say">Every pick whose stem is turned 8&deg; or more. On the left, as you wrote it; on the right, in colour, turned to the system slant. Both are drawn at the same height, so the slant is the only difference.</p>
+    <div id="picksShear" class="hd-shears"></div>
+    <div id="picksLeft" class="hd-cat-md"></div>
+    <div id="picksBasis" class="hd-cat-md"></div>
+    <div class="hd-ctrl hd-cat-actions"><button class="hd-btn" id="picksCopy" type="button">copy as text</button></div>
   </section>
 
   <!-- LESSON: its drills -->
@@ -284,6 +340,7 @@
         <button class="hd-btn hd-btn--primary" id="btnScore" type="button">score</button>
       </div>
     </div>
+    <p class="hd-page-text" id="pageText" aria-label="The sentence, line by line" hidden></p>
     <div class="hd-key" id="lineKey" hidden>
       <canvas id="keyCanvas" aria-label="Line key: n h g on the ruled lines"></canvas>
       <div class="hd-key-text">
@@ -465,9 +522,10 @@
         <button class="hd-btn" id="setKey" type="button">show the line key again</button>
       </div>
       <h2 id="settingsData">Data</h2>
-      <p class="hd-sub">Everything stays in this browser. Export writes ONE file with every attempt and every captured specimen, every pen sample included, each once; import merges such a file in (anything already here is kept as it is). Use it to move devices or keep a copy.</p>
+      <p class="hd-sub">Everything stays in this browser. Export writes ONE file with every attempt and every captured specimen, every pen sample included, each once; import merges such a file in (anything already here is kept as it is). Use it to move devices or keep a copy. The letter list is for questions about your letters: one line for each letter cut from your words, with its word, its place in it and the kinds of letter on either side, and no pen samples.</p>
       <div class="hd-row">
         <button class="hd-btn" id="dataExport" type="button">export all (.json)</button>
+        <button class="hd-btn" id="dataLetters" type="button">export the letter list (small, no ink)</button>
         <label class="hd-check"><input type="checkbox" id="dataRaw"> include the raw pen stream (the phone sends some samples twice)</label>
         <label class="hd-btn" for="dataImport">import&hellip;</label>
         <input type="file" id="dataImport" accept="application/json,.json" hidden>
