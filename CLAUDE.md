@@ -13438,6 +13438,10 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   pick, listed as "not yet one letter".
   - "Could be read as" is judged by what a reader sees: the rings a letter closes and the gap open at its top. Never by how usual it is: her usual a can be a doubtful one.
   - Nearness is said only for letters people mistake for each other (`MISREAD`), against words from other sheets. The bars were set by eye on her sheets. Gate S48 / P42.
+- **THE PAGE DRILL (Eva, Jan 1; read `docs/hand-page-plan.md` before touching `hand-page*.js` or `#/page`).** One sentence over several lines, ruled, faint,
+  then unruled, in one session. It measures baseline drift, line spacing and word spaces and never scores a letter. The target is geometry (a line fails at
+  3.9 x-heights under the one above), never her own record. Sessions live in their own database (`em-hand-page`): never file them as attempts, which
+  the catalogue, the chooser and the cutter read as letters. Gate S49 / P49.
 - **CAPITALS, ONE SCALE, EVERY LETTER OPEN (Eva, Dec 30; read `docs/hand-capitals-and-scale-plan.md` before touching `hand-skeleton.js`, `stillGood`,
   `beingWritten`, `toTrueScale`, `onScale` or `chooserProgress`).**
   - Every letter needs a starting shape in `hand-skeleton.js`; one without fails nearly every word it is in, and flags the letters after it.

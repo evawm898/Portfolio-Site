@@ -310,6 +310,17 @@ export function measureChartSvg(series, key, { width = 560, height = 160, target
 
 export { DAY };
 
+/* The bare chart, for a caller that draws its own lines (hand-page.js): the axes from `from` to `to` in the caller's
+   unit, the weeks along the bottom, and where a week and a value fall. */
+export function chartFrame({ weeks, width, height, from = 0, to, fmt, cls, label, data }) {
+  const pad = { l: 58, r: 8, t: 14, b: 24 }, W = width - pad.l - pad.r, H = height - pad.t - pad.b, n = weeks.length;
+  const step = niceCeil(Math.max(to - from, 1e-6) / 2), lo = from === 0 ? 0 : Math.floor(from / step) * step, hi = Math.max(lo + 2 * step, Math.ceil((to * 1.02) / step) * step);
+  const x = (w) => r1(pad.l + (n <= 1 ? W / 2 : (weeks.indexOf(w) / (n - 1)) * W)), y = (v) => r1(pad.t + (1 - (v - lo) / (hi - lo)) * H);
+  let open = svgOpen(`hd-chart ${cls}`, width, height, label, data);
+  for (const g of [lo, (lo + hi) / 2, hi]) open += `<line class="hd-chart-grid" x1="${pad.l}" x2="${pad.l + W}" y1="${y(g)}" y2="${y(g)}"/><text class="hd-chart-tick" x="${pad.l - 6}" y="${y(g) + 3}" text-anchor="end">${g === 0 ? '0' : fmt(g)}</text>`;
+  return { open: open + weekTicks(weeks, x, pad, W, H, height), x, y, left: pad.l, right: pad.l + W };
+}
+
 /* ---------------------------------------------------------- streaks (K)
 
    A day is a LOCAL calendar day. The daily target is a number of scored

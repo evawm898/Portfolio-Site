@@ -11,6 +11,7 @@
      #/review/<attemptId>  the feedback view for a stored attempt
      #/capture[/<id>], #/variants[/<id>], #/choose[/<ch>], #/progress[/<L>],
      #/catalogue, #/calibrate, #/settings[/data], #/diag
+     #/page[/<1|2|3>|/<id>] a page: start, write a stage, read a session (hand-page-view.js)
    Every page's back link is an UP link (`data-up`) to its parent; hand-nav.js
    decides whether that is history.go back or a replace. */
 
@@ -37,6 +38,9 @@ import { WORD_TIERS } from './hand-words.js';
 import { examplesOf, kindsOf, likeThis, referencesOf, readingOf, closeApart, chosenAlike, idealEntry, isIdeal, formOnly, readAsText } from './hand-ideal.js';
 import { systemFromStore, onScale, glyphsOnScale, variantUnitsOf, pairUnitsOf, chooseLetter, specEntry, mergeSpec, emptySpec, validateSpec, classOf, RANK_WEIGHTS, chooserProgress, showWords, formOf, FAMILIES, CHOOSE_ORDER, familyOf, READY_N, CLEAR_SPLIT, glyphId, pickedForm } from './hand-choose.js';
 import { upStep, recordEntry, normHash } from './hand-nav.js';
+import { stageOf, pageRows, rowsWithWords, countLines, FADED, PITCH } from './hand-page.js';
+import { mount as mountPages } from './hand-page-view.js';
+import { exportSessions, importSessions } from './hand-page-store.js';
 import { BUILD } from './hand-build.js';
 import { buildLine, buildReportLine, parseBuild, updateText } from './hand-version.js';
 import { inputRecord, pressureSupport, sampleRate, planLayout, layoutHint, configRecord, screenKey, screenRole, screenDiagonalMm, rectsMeet, FOLD_MARGIN_MM, creaseFor, askToCalibrate, OUTER_INNER_SPLIT_MM, modeOf, panelReport, PANEL_TARGET, resolveScreen, knownScreen, screenSizeOf, fitsScreen, calibrationFor, calibrationOf, toTrueScale } from './hand-device.js';
@@ -219,8 +223,8 @@ $('calPromptSkip').addEventListener('click', () => {
 /* Everything the writing view shows, from the layout as it is NOW. */
 function refreshWriting() {
   if (window.scrollX || window.scrollY) window.scrollTo(0, 0);   // a turn can leave the page scrolled under a fixed view
-  updateGate(); updateCalPrompt();
-  sizeSurface(); stashIfMoved(); restoreDraft(); updateCount(); updateNote();
+  updateGate(); updateCalPrompt(); askPage();
+  sizeSurface(); stashIfMoved(); restoreDraft(); askPage(); updateCount(); updateNote();
 }
 /* What a layout is made of. Some of it (the reported screen, the pixel ratio,
    the insets) settles after the last event, so it is looked at again. */
@@ -245,6 +249,7 @@ function onViewportChange() {
     else if (current.view === 'home') showCalNotice();
     if (current.view === 'feedback' && fb.result) drawFeedback();
     if (current.view === 'cuts') cuts.redraw();
+    if (current.view === 'pageread') pages.redraw();
     // another screen under an open ruler: its own scale, never the last screen's saved as this one's
     if (current.view === 'calibrate') { if (scr.key !== keyBefore) enterCalibrate(); else drawRuler(); }
     if (current.view === 'fold') enterFold();
@@ -317,7 +322,7 @@ async function checkForNewer() {
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkForNewer(); });
 
 /* --------------------------------------------------------------- router */
-const current = { view: null, lesson: null, drill: null, attemptId: null, capture: null };
+const current = { view: null, lesson: null, drill: null, attemptId: null, capture: null, page: null };
 function show(view) {
   const was = current.view;
   current.view = view;
@@ -377,6 +382,9 @@ async function route() {
   else if (head === 'variants') { show('variants'); await renderVariants(); }
   else if (head === 'choose') { show('choose'); await renderChoose(a ? decodeURIComponent(a) : null); }
   else if (head === 'progress') { show('progress'); await renderProgress(a); }
+  else if (head === 'page' && /^[1-3]$/.test(a || '')) { if (!pages.mayWrite(Number(a))) { goTo('#/page', { replace: true }); return; } show('drill'); enterPage(Number(a)); }
+  else if (head === 'page' && a) { show('pageread'); await pages.review(a); }
+  else if (head === 'page') { show('page'); await pages.enter(); }
   else if (head === 'catalogue') { show('catalogue'); await renderCatalogue(); }
   else if (head === 'calibrate') { show('calibrate'); enterCalibrate(); }
   else if (head === 'fold') { show('fold'); enterFold(); }
@@ -395,10 +403,13 @@ window.addEventListener('hashchange', route);
 async function renderProgress(lessonId) {
   const sel = $('progLesson');
   if (!sel.options.length) {
-    sel.innerHTML = `<option value="">every lesson</option>` + LESSONS.filter((l) => l.ready).map((l) => `<option value="${l.id}">${l.id} — ${esc(l.title)}</option>`).join('');
+    sel.innerHTML = `<option value="">every lesson</option><option value="page">the page</option>` + LESSONS.filter((l) => l.ready).map((l) => `<option value="${l.id}">${l.id} — ${esc(l.title)}</option>`).join('');
     sel.addEventListener('change', () => { goTo(sel.value ? `#/progress/${sel.value}` : '#/progress', { replace: true }); });
   }
-  sel.value = lessonId && findLesson(lessonId) ? lessonId : '';
+  const onlyPage = lessonId === 'page';
+  sel.value = onlyPage || (lessonId && findLesson(lessonId)) ? lessonId : '';
+  for (const id of ['progMeasuresHead', 'progMeasSummary', 'progMeasures', 'progScoresHead', 'progSummary', 'progCharts']) $(id).hidden = onlyPage;
+  $('progPage').hidden = !!sel.value && !onlyPage;
   let attempts = [];
   try { attempts = await store.listAttempts(); } catch { /* none */ }
   const pick = (a) => !sel.value || String(a.drillKey).startsWith(`${sel.value}/`);
@@ -428,12 +439,15 @@ async function renderProgress(lessonId) {
     `<figure class="hd-chart-fig"><figcaption>${esc(MEASURE_INFO[k].label)} <span class="hd-chart-unit">— ${esc(MEASURE_INFO[k].unit)}, lower is better</span></figcaption>${measureChartSvg(meas, k, { width, version: SCORING_VERSION })}</figure>`).join('');
   $('progCharts').innerHTML = METRICS.filter((k) => series.metrics[k]).map((k) =>
     `<figure class="hd-chart-fig"><figcaption>${esc(METRIC_LABELS[k])}</figcaption>${chartSvg(series, k, { current: SCORING_VERSION, width })}</figure>`).join('');
-  progWidth = width;
+  if (!$('progPage').hidden) await pages.charts($('progPageCharts'), Math.max(240, Math.min(640, Math.floor($('progPageCharts').clientWidth || 560))));
+  progWidth = progressWidth();
 }
+/* the width the charts are drawn for, whichever of them are showing */
+const progressWidth = () => Math.max(240, Math.min(640, Math.floor($('progCharts').clientWidth || $('progPageCharts').clientWidth || 560)));
 let progWidth = 0;
 window.addEventListener('resize', () => {
   if (current.view !== 'progress') return;
-  const w = Math.max(240, Math.min(640, Math.floor($('progCharts').clientWidth || 560)));
+  const w = progressWidth();
   if (w !== progWidth) renderProgress(location.hash.split('/')[2]);
 });
 
@@ -629,6 +643,7 @@ function renderHome() {
   const passed = ready.filter(lessonPassed).length;
   const t = todayDrill();
   $('menuLessons').textContent = `${passed} of ${ready.length} passed${t ? ` · ${t.lesson.id} ${t.lesson.title} next` : ''}`;
+  $('menuPage').textContent = pages.line();
   $('menuCalibrate').textContent = settings.calibrated ? 'this screen is measured' : 'not measured yet';
   $('menuFold').textContent = foldText();
   $('foldNotice').hidden = !(settings.calibrated && scr.role.role === 'inner' && crease && crease.by !== 'measured');
@@ -853,6 +868,7 @@ function draftLabel(hash) {
   const [, kind, a, b] = hash.split('/');
   if (kind === 'drill') { const d = findDrill(a, b); return d ? `${a} ${d.text}` : hash; }
   if (kind === 'capture') { const p = findPrompt(a); return p ? `capture ${letterName(p.text)}` : hash; }
+  if (kind === 'page') return pages.label(a);
   if (kind === 'variants') { const p = parseVariantId(a); return p ? formLabel(p.ch, p.v, formTotal([p.v], (settings.variantForms || {})[p.ch])) : hash; }
   return hash;
 }
@@ -864,16 +880,18 @@ function updateNote() {
   if (!surface) return;
   panel = surface.css.h > 0 ? panelReport(surface.css.w, surface.css.h, writingCal().pxPerMm, settings.xHeightMm, ruledRows) : null;
   const c = writingCal();
-  const short = panel && panel.short && c.source === 'measured';
+  const short = panel && panel.short && c.source === 'measured' && !current.page;
+  const few = current.page && surface.css.h > 0 && surface.baselines.length < current.page.lines.length;
   const waiting = waitingStrokes();
   const note = $('inputNote');
   const zoomed = Math.abs(scr.zoom - 1) > 0.01;
-  note.hidden = !(settings.allowFinger || c.source !== 'measured' || short || zoomed || waiting);
+  note.hidden = !(settings.allowFinger || c.source !== 'measured' || short || few || zoomed || waiting);
   note.textContent = [
     settings.allowFinger ? 'finger & mouse input on (testing)' : '',
     c.source !== 'measured' ? `! this screen is not calibrated — the scale is ${calText(c)}, and is recorded as ${c.source === 'guess' ? 'a guess' : 'borrowed'}` : '',
     waiting ? `${waiting} stroke${waiting === 1 ? '' : 's'} kept from another layout: they come back when you fold or turn back` : '',
     zoomed ? `page zoomed ×${scr.zoom.toFixed(2)} — line sizes are off until you pinch back to 100 %` : '',
+    few ? `only ${surface.baselines.length} line${surface.baselines.length === 1 ? '' : 's'} fit here: write as far as the page goes, or turn the phone` : '',
     short ? `panel ${panel.widthMm.toFixed(0)} × ${panel.heightMm.toFixed(0)} mm: ${panel.rows} row${panel.rows === 1 ? '' : 's'} at ${panel.xHeightMm} mm (target ~${PANEL_TARGET.widthMm} mm, ~${PANEL_TARGET.rows} rows — the lines are not shrunk to fit)` : '',
   ].filter(Boolean).join(' · ');
 }
@@ -885,7 +903,14 @@ function ensureSurface() {
   surface = createSurface($('surfaceHost'), {
     settings: () => (strokesCal ? { ...settings, pxPerMm: strokesCal.pxPerMm, xHeightMm: strokesCal.xHeightMm || settings.xHeightMm } : settings),
     colors,
-    onChange: () => { if (!entering && scr.cal.source !== 'measured' && !calAsked()) skipCal(); lastInk = Date.now(); saveDraft(); updateCount(); },
+    // a page has its own ruling: wider rows, fainter in its second stage, none in its third
+    rows: (h, xh) => (current.page ? pageRows(h, xh) : ruledRows(h, xh)),
+    rules: (ctx, ...rest) => {
+      const how = current.page ? stageOf(current.page.n).rules : 'ruled';
+      if (how === 'none') return;
+      ctx.save(); if (how === 'faded') ctx.globalAlpha = FADED; drawRules(ctx, ...rest); ctx.restore();
+    },
+    onChange: () => { if (!entering && current.page) pages.touch(); if (!entering && scr.cal.source !== 'measured' && !calAsked()) skipCal(); lastInk = Date.now(); saveDraft(); updateCount(); },
     onStale: () => { layoutViewport(); laidOut = layoutSignature(); refreshWriting(); },
   });
   window.__hand.surface = surface;
@@ -894,7 +919,7 @@ function ensureSurface() {
 function enterDrill(lesson, drill) {
   layoutViewport();
   const same = current.drill === drill && current.lesson === lesson && !current.capture;
-  current.lesson = lesson; current.drill = drill; current.capture = null;
+  current.lesson = lesson; current.drill = drill; current.capture = current.page = null; $('pageText').hidden = true;
   $('btnScore').textContent = 'score';
   ensureSurface();
   if (!same) emptySurface();
@@ -917,7 +942,7 @@ function enterCapture(prompt) {
   layoutViewport();
   // a variant prompt object is rebuilt on every route: compare by id
   const same = current.capture && current.capture.id === prompt.id;
-  current.capture = prompt; current.lesson = null; current.drill = promptDrill(prompt);
+  current.capture = prompt; current.lesson = current.page = null; current.drill = promptDrill(prompt); $('pageText').hidden = true;
   ensureSurface();
   if (!same) emptySurface();
   $('btnScore').textContent = 'save';
@@ -929,6 +954,54 @@ function enterCapture(prompt) {
   $('lineKey').hidden = !!settings.keySeen;
   if (!settings.keySeen) drawKey();
   requestAnimationFrame(() => { layoutViewport(); laidOut = layoutSignature(); refreshWriting(); });
+}
+/* One stage of a page (hand-page.js): the same surface and the same drafts, its own ruling and words, no letters scored. */
+const pages = mountPages({ $, esc, goTo, newId: store.newId, canvasFor, colors, here: {
+  showing: (view) => current.view === view,
+  kept: (hash) => draftPool(loadDrafts()[hash]),
+  dropKept: (hash) => { const d = loadDrafts(); delete d[hash]; saveDrafts(d); },
+  room: () => pageRoom(),
+} });
+/* What a page has to be written in, in x-heights across and rows down. From the window and never from the surface: the
+   words over the surface take room from it, so they must not depend on how much is left. BAR and WORDS are hand.css's
+   .hd-bar (two rows of it on a narrow screen) and .hd-page-text. */
+const PAGE_BAR = [57, 95], PAGE_WORDS = { pad: 15, line: 19.5 };
+function pageRoom() {
+  const v = layoutView(), n = readInsets(), c = plan && plan.canvas, xh = writingCal().pxPerMm * writtenXh();
+  return { width: (c ? c.w : v.w - n.left - n.right) / xh, rows: c ? pageRows(c.h, xh).length : rowsWithWords(v.h - n.top - n.bottom - PAGE_BAR[v.w <= 600 ? 1 : 0] - PAGE_WORDS.pad, xh, PAGE_WORDS.line) };
+}
+function askPage() {
+  if (current.view !== 'drill' || !current.page) return;
+  const room = pageRoom();
+  current.page.lines = pages.ask(current.page.n, room);
+}
+function enterPage(n) {
+  layoutViewport();
+  const session = pages.session().id, same = current.page && current.page.n === n && current.page.session === session;
+  current.page = { n, session, lines: [] }; current.capture = current.lesson = current.drill = null;
+  ensureSurface();
+  if (!same) emptySurface();
+  $('btnScore').textContent = stageOf(n + 1) ? 'next' : 'finish';
+  $('drillBack').href = '#/page';
+  $('drillNote').textContent = ''; $('pageText').hidden = false; $('lineKey').hidden = true;
+  requestAnimationFrame(() => { layoutViewport(); laidOut = layoutSignature(); refreshWriting(); });
+}
+async function savePage() {
+  const { n, lines } = current.page, geom = surfaceGeometry(), cal = writingCal(), inp = inputRecord(surface.strokes, surface.stats);
+  $('btnScore').disabled = true;
+  const stage = {
+    stage: n, rules: stageOf(n).rules, createdAt: Date.now(), timeOrigin: performance.timeOrigin, lines,
+    surface: { xh: geom.xh, baselines: geom.baselines, pitch: PITCH, pxPerMm: cal.pxPerMm, calibrated: cal.source === 'measured', xHeightMm: writtenXh(), inkWidthMm: settings.inkWidthMm,
+      cssWidth: surface.css.w, cssHeight: surface.css.h, dpr: surface.dpr, screenKey: scr.key },
+    pressureSupported: inp.pressureSupported, scale: scaleNow(), config: configNow(),
+    input: { coalescedSupported: surface.stats.coalescedSupported, userAgent: navigator.userAgent, ...inp },
+    fields: FIELDS, strokes: surface.strokes.map((s) => ({ pointerType: s.pointerType, samples: s.samples })),
+  };
+  let next;
+  try { next = await pages.save(stage); } catch (e) { console.warn('could not store the page', e); $('drillAsk').textContent = 'this page could not be saved: try again'; $('btnScore').disabled = false; return; }   // the ink stays where it is
+  dropDraft(location.hash);
+  emptySurface();
+  goTo(next, { replace: true });
 }
 async function saveSpecimen() {
   const prompt = current.capture;
@@ -1523,6 +1596,13 @@ const writtenXh = () => (strokesCal && strokesCal.xHeightMm) || settings.xHeight
 function scaleNow() { const { xHeightMm, ...c } = writingCal(); return { ...c }; }
 function surfaceGeometry() { return { xh: surface.xh, baselines: surface.baselines }; }
 function updateCount() {
+  if (surface && current.page) {
+    const n = countLines(surface.strokes, surface.xh);
+    $('drillCount').textContent = `${n} / ${current.page.lines.length} lines`;
+    $('btnScore').disabled = n < 2;
+    $('btnUndo').disabled = $('btnClear').disabled = surface.strokes.length === 0;
+    return;
+  }
   if (!surface || !current.drill) return;
   const d = current.drill;
   const strokes = surface.strokes;
@@ -1546,6 +1626,7 @@ $('keyDone').addEventListener('click', () => {
 });
 $('btnScore').addEventListener('click', async () => {
   if (!surface || surface.strokes.length === 0) return;
+  if (current.page) { await savePage(); return; }
   if (current.capture) { await saveSpecimen(); return; }
   const { lesson, drill } = current;
   const geom = surfaceGeometry();
@@ -2284,13 +2365,14 @@ $('diagMarkClear').addEventListener('click', () => markScreen(null));
 $('dataExport').addEventListener('click', async () => {
   await cutSoon();
   const doc = await store.exportAll(SCORING_VERSION, { raw: !!settings.exportRaw });
+  doc.pages = await exportSessions(!!settings.exportRaw).catch(() => []);
   const blob = new Blob([JSON.stringify(doc)], { type: 'application/json' });
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `hand-${new Date().toISOString().slice(0, 10)}.json`;
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  $('dataStatus').textContent = `exported ${doc.count} attempt${doc.count === 1 ? '' : 's'} and ${doc.specimenCount} specimen${doc.specimenCount === 1 ? '' : 's'}${rawText(doc)}`;
+  $('dataStatus').textContent = `exported ${doc.count} attempt${doc.count === 1 ? '' : 's'} and ${doc.specimenCount} specimen${doc.specimenCount === 1 ? '' : 's'}${doc.pages.length ? `, ${doc.pages.length} page session${doc.pages.length === 1 ? '' : 's'}` : ''}${rawText(doc)}`;
 });
 /* The raw pen stream in an export: one setting, a box beside each export button. */
 const rawText = (doc) => (doc.rawStream ? `, with the raw pen stream${doc.rawStreamLost ? ` (${doc.rawStreamLost} stored before it was kept)` : ''}` : '');
@@ -2303,12 +2385,12 @@ $('dataImport').addEventListener('change', async () => {
   if (!f) return;
   try {
     const doc = JSON.parse(await f.text());
-    const r = await store.importAll(doc, SCORING_VERSION);
+    const r = await store.importAll(doc, SCORING_VERSION), pg = await importSessions(doc.pages);
     settings = store.loadSettings(); progress = store.loadProgress(); showRaw();
     const rescored = await migrate(true);
     wordsChanged();
     $('dataStatus').textContent = `imported ${r.added} attempt${r.added === 1 ? '' : 's'} and ${r.specimensAdded} specimen${r.specimensAdded === 1 ? '' : 's'}; ` +
-      `${r.skipped + r.specimensSkipped} already here${r.invalid ? `; ${r.invalid} not readable, left out` : ''}` +
+      (pg.added ? `${pg.added} page session${pg.added === 1 ? '' : 's'}; ` : '') + `${r.skipped + r.specimensSkipped + pg.skipped} already here${r.invalid + pg.invalid ? `; ${r.invalid + pg.invalid} not readable, left out` : ''}` +
       (rescored ? `; ${rescored} rescored under scoring v${SCORING_VERSION} (first scores kept)` : '');
   } catch (e) { $('dataStatus').textContent = `✕ not imported: ${e.message}`; }
   $('dataImport').value = '';
@@ -2343,6 +2425,7 @@ window.__hand = {
   catalogue: () => cat,
   choose: () => choose,
   cuts: () => cuts.state,
+  page: () => ({ current: current.page, session: pages.session() }),
   models: () => models,
   specText: () => specText(),
 };

@@ -34,6 +34,7 @@ Resume point for a fresh session. Branch `claude/clever-archimedes-dwdvp5`, PR b
 | `#/variants/<id>` | writing one variant | the variants page's queue button and table |
 | `#/choose`, `#/choose/<ch>` | the target-hand chooser | home footer; the variants page when every letter is done |
 | `#/progress`, `#/progress/<L>` | weekly charts | home footer |
+| `#/page`, `#/page/1` to `3`, `#/page/<id>` | the page drill: starting a session, its three stages, one written session | home |
 | `#/catalogue` | the letter catalogue | home footer |
 | `#/calibrate` | the screen's millimetre | home footer; the not-calibrated notice; settings |
 | `#/fold` | where this screen folds: a line she places on the crease | home's technical list; settings; after calibrating the inner screen |

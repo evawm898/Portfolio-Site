@@ -326,6 +326,10 @@
      P17 L7's pairs on the page: an rn drill then an m drill; m's review reads
          itself against the rn (distinct); an rn drill written as m reads as the
          same shape, said plainly
+     S49 / P49 the page (hand-page.js): every word's baseline, every gap and every
+         line of a page written by the fixture, whose own record is the truth; the
+         target is where lines touch and never moves with her record; a session on
+         the page, kept apart from the attempts, the specimens and the settings
 
    --negative-control re-serves broken copies of hand-ink.js (smoothing,
    simplification, dropped coalesced samples, pressure width, touch accepted) and
@@ -352,7 +356,7 @@ import { spawnSync } from 'node:child_process';
 import os from 'node:os';
 import { findChromium } from './chromium-harness.mjs';
 import { contextClasses } from '../hand-context.js';
-import { writeJoined, write, surfaceFor, LESSON_MODELS, MODELS, modelsFor, DRILL_OPTS, rng } from './hand-fixtures.mjs';
+import { writePage, writeJoined, write, surfaceFor, LESSON_MODELS, MODELS, modelsFor, DRILL_OPTS, rng } from './hand-fixtures.mjs';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const require = createRequire(import.meta.url);
@@ -546,10 +550,11 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   await partFortySix();
   await partFortySeven();
   await partFortyEight();
+  await partFortyNine();
 
   // S4: source discipline
   const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
-  for (const f of ['hand-ink.js', 'hand.js']) {
+  for (const f of ['hand-ink.js', 'hand.js', 'hand-page-view.js']) {
     const src = strip(fs.readFileSync(path.join(REPO, f), 'utf8'));
     const bad = ['quadraticCurveTo', 'bezierCurveTo', 'arcTo', '.arc(', '.ellipse(', 'getPredictedEvents', 'Path2D'].filter((w) => src.includes(w));
     check(`S4 ${f} never draws a curve or uses predicted points`, bad.length === 0, bad.join(', '));
@@ -1040,7 +1045,7 @@ async function partThirty(CAT, C) {
 }
 
 /* The Node parts a mutant or --checks may ask for by name. */
-const LATE = { S48: () => partFortyEight(), S47: () => partFortySeven(), S46: () => partFortySix(), S45: () => partFortyFive(), S42: () => partFortyTwo(), S43: () => partFortyThree(), S44: () => partFortyFour(), S36: (C) => partThirtySix(C), S37: () => partThirtySeven(), S38: () => partThirtyEight(), S39: () => partThirtyNine(), S41: () => partFortyOne() };
+const LATE = { S49: () => partFortyNine(), S48: () => partFortyEight(), S47: () => partFortySeven(), S46: () => partFortySix(), S45: () => partFortyFive(), S42: () => partFortyTwo(), S43: () => partFortyThree(), S44: () => partFortyFour(), S36: (C) => partThirtySix(C), S37: () => partThirtySeven(), S38: () => partThirtyEight(), S39: () => partThirtyNine(), S41: () => partFortyOne() };
 
 /* S42: pen events recorded twice (hand-samples.js, Eva Dec 30). The doubled stream is made here, group by group, as her
    phone does it; what must come out is the writing it was made from. */
@@ -1648,6 +1653,79 @@ async function partFortyEight() {
 const X_WORDS = ['oxen', 'axle', 'next', 'taxed', 'exit', 'waxy', 'oxide', 'mixed', 'coax', 'wax'], CAP_X_WORDS = ['Xenon', 'Xavier', 'Xeno', 'Xanthic', 'Xylem', 'Xenia'];
 const X_ORDERS = { x: ['x', 'xup', 'xslash', 'xlate', 'xbows', 'x1'], X: ['X', 'Xup', 'Xslash', 'Xlate'] };
 const ENDS_LOW = ['x', 'x1', 'X'];                 // the last stroke comes down to the left: no letter is joined on from there
+/* S49 — the page (docs/hand-page-plan.md). The fixture puts every word where it is told (writePage) and keeps the record:
+   that record, and the numbers in Eva's brief, are what the reader is held to. */
+const sdOf = (a) => { const m = a.reduce((x, y) => x + y, 0) / a.length; return Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / (a.length - 1)); };
+async function partFortyNine() {
+  const P = await import(NODE_MOD['hand-page.js'] || here('hand-page.js')), KEEP = await import(NODE_MOD['hand-page-store.js'] || here('hand-page-store.js'));
+  const noise = (r) => Math.sqrt(-2 * Math.log(Math.max(1e-9, r()))) * Math.cos(2 * Math.PI * r()), few = (r, sd) => Math.max(-2, Math.min(2, noise(r))) * sd;
+  const rules = Array.from({ length: 9 }, (_, i) => (2.7 + 4 * i) * 24);
+  const page = (k, o = {}, width = 27.8, rows = 8) => { const lines = P.linesFor(k, width, rows), w = writePage(lines.map((l) => l.split(' ')), { seed: 100 * k + 1, shapeSd: 0.03, wobble: 0.006, ...o }); return { lines, ...w }; };
+  const read = (w, o = {}) => P.readPage({ strokes: w.strokes, xh: 24, baselines: null, lines: w.lines, pen: 3, ...o });
+  // reading: nothing is given away about where the lines or the words are
+  const bad = { lines: [], words: [], base: 0, pitch: 0, gap: 0 };
+  let n = 0;
+  for (let k = 0; k < 8; k++) for (const joined of [false, true]) {
+    const r = rng(k * 7 + 3), lv = [2.7];
+    for (let i = 1; i < 9; i++) lv.push(lv[i - 1] + 3.3 + 1.2 * r());
+    const w = page(k, { joined, level: (i) => lv[i], rise: (l, i, x) => 0.02 * x + few(r, 0.12), gap: () => Math.max(0.2, 0.9 + few(r, 0.35)) }, [39.6, 27.8, 19.3][k % 3], [5, 8, 4][k % 3]), R = read(w);
+    n++;
+    if (!R || R.lines !== w.lines.length) { bad.lines.push(`${k}${joined}`); continue; }
+    if (!R.sure || R.words.map((x) => x.text).join(' ') !== w.truth.map((x) => x.text).join(' ')) { bad.words.push(`${k}${joined}`); continue; }
+    R.words.forEach((x, i) => { bad.base = Math.max(bad.base, Math.abs(x.base - w.truth[i].v)); });
+    bad.gap = Math.max(bad.gap, Math.abs(R.space.spread - sdOf(w.truth.filter((x) => x.gap != null).map((x) => x.gap))));
+    const close = Math.min(...R.words.flatMap((a, i) => R.words.flatMap((b, j) => (b.line === a.line + 1 && Math.min(a.x1, b.x1) > Math.max(a.x0, b.x0) ? [w.truth[i].v - w.truth[j].v] : []))));
+    bad.pitch = Math.max(bad.pitch, Math.abs(R.pitch.closest.value - close));
+  }
+  check(`S49 ${n} pages with drifting baselines, uneven pitch and erratic spaces: every line found and every word named, none told where they are`, !bad.lines.length && !bad.words.length, JSON.stringify(bad));
+  check('S49 … each word\'s baseline within 0.1 of where it was written, the closest two lines within 0.1, the spread of the gaps within 0.06', bad.base < 0.1 && bad.pitch < 0.1 && bad.gap < 0.06, JSON.stringify(bad));
+  // the target: geometry, in Eva's own numbers
+  check('S49 the field is ruled at four x-heights, and her letters take 3.9 of them', P.PITCH === 4 && P.EXTENT === 3.9 && P.pageRows(900, 24).every((b, i, a) => !i || Math.abs(b - a[i - 1] - 96) < 1e-9), JSON.stringify([P.PITCH, P.EXTENT]));
+  const clean = { shapeSd: 0, wobble: 0 }, at = (pitch, o = {}) => read(page(1, { ...clean, level: (i) => 2.7 + pitch * i, ...o }));
+  const tight = at(3.8), right = at(4), up = at(4, { rise: (l, i) => (l === 2 && i === 2 ? 0.2 : 0) });
+  check('S49 lines 3.8 apart all fail, lines four apart all pass, and at four one word 0.2 too high fails its own line alone',
+    tight.fails.length === tight.lines - 1 && right.fails.length === 0 && up.fails.length === 1 && up.fails[0].line === 2, JSON.stringify([tight.fails.length, right.fails.length, up.fails.map((f) => [f.line, f.value])]));
+  const met = at(2);
+  check('S49 and where the ink of two lines does meet it says so; four apart it does not', met.met > 0 && right.met === 0, JSON.stringify([met.met, right.met]));
+  // drift
+  const fl = read(page(2, { ...clean, rise: () => 0.3 }), { baselines: rules }), climb = read(page(2, { ...clean, rise: (l, i, x) => 0.03 * x }), { baselines: rules });
+  check('S49 on rules a page that floats evenly has no drift, and the float is said; a climbing line has drift, and drift by itself is not uneven spacing',
+    fl.drift.value < 0.03 && Math.abs(fl.drift.float - 0.3) < 0.03 && climb.drift.value > 0.12 && climb.space.spread < 0.06, JSON.stringify([fl.drift.value, fl.drift.float, climb.drift.value, climb.space.spread]));
+  const low = read(page(2, clean), { baselines: rules.slice(0, 3) });
+  check('S49 a line written below the last rule is read against the rule that would have come next', low.lines > 3 && low.drift.value < 0.03, JSON.stringify([low.lines, low.drift]));
+  // order and mistakes
+  const w0 = page(0, clean), R0 = read(w0), first = w0.truth.filter((x) => x.line === 0).length;
+  const mid = (s) => s.samples.reduce((a, q) => a + q[1], 0) / s.samples.length, small = (s) => { const y = s.samples.map((q) => q[1]); return Math.max(...y) - Math.min(...y) < 0.25 * 24; };
+  const l0 = w0.strokes.filter((s) => mid(s) < 4.2 * 24), l1 = w0.strokes.filter((s) => mid(s) >= 4.2 * 24 && mid(s) < 8.2 * 24), rest = w0.strokes.filter((s) => mid(s) >= 8.2 * 24);
+  let t = 0;
+  const late = { lines: w0.lines, strokes: [...l0.filter((s) => !small(s)), ...l1, ...l0.filter(small), ...rest].map((s) => ({ samples: s.samples.map((q) => { t += 4; return [q[0], q[1], t, ...q.slice(3)]; }) })) }, RL = read(late);
+  check('S49 the bars and dots of a line put in after the next line was written go back to their own: the page reads the same', l0.filter(small).length > 2 && RL.lines === R0.lines && RL.words[first].text === R0.words[first].text && Math.abs(RL.space.spread - R0.space.spread) < 1e-9 && Math.abs(RL.drift.value - R0.drift.value) < 1e-9, JSON.stringify([l0.filter(small).length, RL.lines, R0.lines]));
+  const twice = read({ lines: w0.lines, strokes: w0.strokes.map((s) => ({ samples: s.samples.flatMap((q, i) => ((i + 1) % 4 ? [q] : [q, ...s.samples.slice(i - 3, i + 1)])) })) });
+  check('S49 pen samples the phone sent twice change nothing', JSON.stringify(twice) === JSON.stringify(R0));
+  const other = read(w0, { lines: ['it is a fox', 'no one sees'] });
+  check('S49 another sentence than the one asked for: the word spaces are not read, the lines still are', !other.sure && other.space.spread === null && other.pitch.each.length === w0.lines.length - 1 && other.drift.value < 0.05, JSON.stringify([other.sure, other.space, other.drift.value]));
+  const cut = w0.lines.slice(0, -1), some = read({ strokes: writePage(cut.map((l) => l.split(' ')), { ...clean, seed: 1 }).strokes, lines: w0.lines });
+  check('S49 a page that stops a line short is read for the words that were written', some.sure && some.words.map((x) => x.text).join(' ') === cut.join(' ') && some.lines === cut.length, some.words.map((x) => x.text).join(' '));
+  check('S49 no ink, no reading', P.readPage({ strokes: [], xh: 24, lines: w0.lines }) === null);
+  // the sentence and the session
+  const sizes = [[39.6, 5], [27.8, 8], [19.3, 4]], picks = sizes.map(([w, rows]) => P.SENTENCES.map((_, k) => { const id = P.chooseSentence(k, w, rows), l = P.linesFor(id, w, rows); return { id, n: l.length, whole: P.breakLines(P.SENTENCES[id], w).join(' ') === P.SENTENCES[id] }; }));
+  check('S49 on each of the Duo\'s layouts a sentence takes three lines or more and no more than fit; a new one each session', picks.every((l, i) => l.every((x) => x.n >= 3 && x.n <= sizes[i][1] && x.whole) && new Set(l.map((x) => x.id)).size === P.SENTENCES.length), JSON.stringify(picks.map((l) => l.map((x) => x.n).join(''))));
+  check('S49 three stages, ruled then faded then none; half an hour away ends the session', P.STAGES.map((x) => x.rules).join() === 'ruled,faded,none' && P.isLive({ stage: 2, lastAt: 0 }, 29 * 60000) && !P.isLive({ stage: 2, lastAt: 0 }, 31 * 60000) && !P.isLive(null, 0));
+  // week by week: raw, a line a stage, and the same target whatever she wrote
+  const stage = (k, st, day, o) => { const w = page(k, { ...clean, ...o }); return { stage: st, rules: P.stageOf(st).rules, createdAt: new Date(2027, 0, day, 12).getTime(), lines: w.lines, surface: { xh: 24, baselines: rules, inkWidthMm: 0.5, pxPerMm: 6, xHeightMm: 4, calibrated: true }, strokes: w.strokes }; };
+  const good = [{ id: 'a', createdAt: 1, stages: [stage(1, 1, 4), stage(1, 3, 4, { rise: (l, i) => 0.1 * (i % 2) })] }], poor = [{ id: 'b', createdAt: 2, stages: [stage(1, 1, 4, { rise: (l, i) => 0.5 * (i % 2) }), stage(2, 1, 12, { rise: (l, i) => 0.7 * (i % 2) })] }];
+  const gw = P.pageWeeks(good), bw = P.pageWeeks(poor), m = (k) => P.PAGE_MEASURES.find((x) => x.key === k), touch = (svg) => (/data-touch="([\d.]+)"/.exec(svg) || [])[1];
+  check('S49 the chart holds raw x-heights, one line a stage, a point a week', Object.keys(gw.measures.drift).join() === '1,3' && bw.weeks.join() === '2027-01-04,2027-01-11' && bw.measures.drift[1].length === 2 && Math.abs(gw.measures.drift[3][0].mean - P.readingOfStage(good[0].stages[1]).drift.value) < 1e-12, JSON.stringify([gw.measures, bw.weeks]));
+  check('S49 the line where lines touch is at 3.9, and it is the same line over a good record and a poor one', P.PAGE_MEASURES.filter((x) => x.touch != null).length === 3 && ['drift', 'closest', 'pitch'].every((k) => touch(P.pageChartSvg(gw, m(k))) === touch(P.pageChartSvg(bw, m(k)))) && Number(touch(P.pageChartSvg(bw, m('closest')))) === 3.9 && m('space').touch === undefined, JSON.stringify(P.PAGE_MEASURES.map((x) => x.touch)));
+  const src = fs.readFileSync(path.join(REPO, 'hand-page.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  check('S49 no letter is scored: of the scoring engine it takes the resampler and the slant and nothing else', /import \{ resampleStep, slantOf \} from '\.\/hand-score\.js'/.test(src) && !/\b(GOOD|READERS|toScore|scoreAttempt|heightsOf|shapeDistance)\b/.test(src));
+  // kept apart, and in the one file
+  await KEEP.putSession({ ...good[0], unfinished: [{ stage: 2, strokes: good[0].stages[0].strokes.slice(0, 2), surface: {} }] });
+  const out = JSON.parse(JSON.stringify(await KEEP.exportSessions())), again = await KEEP.importSessions([...out, { ...out[0], id: 'c' }, { id: 'broken' }]);
+  check('S49 sessions are exported whole, unfinished ink included, and come back once: here already, new, and unreadable are told apart', out.length === 1 && out[0].stages.length === 2 && out[0].unfinished[0].strokes.length === 2 && JSON.stringify(again) === JSON.stringify({ added: 1, skipped: 1, invalid: 1 }) && (await KEEP.listSessions()).length === 2, JSON.stringify(again));
+  check('S49 they are in a database of their own, which nothing that reads letters opens', /const DB = 'em-hand-page'/.test(fs.readFileSync(path.join(REPO, 'hand-page-store.js'), 'utf8')) &&
+    fs.readdirSync(REPO).filter((f) => /^hand.*\.js$/.test(f) && !['hand.js', 'hand-page-view.js', 'hand-page-store.js', 'hand-build.js'].includes(f)).every((f) => !/hand-page-store|em-hand-page/.test(fs.readFileSync(path.join(REPO, f), 'utf8'))));
+}
 async function partFortySeven() {
   const M = await import(NODE_MOD['hand-models.js'] || here('hand-models.js')), K = await import(NODE_MOD['hand-cut.js'] || here('hand-cut.js')), RD = await import(NODE_MOD['hand-read.js'] || here('hand-read.js')), X = await import(NODE_MOD['hand-cross.js'] || here('hand-cross.js')), A = await import(NODE_MOD['hand-align.js'] || here('hand-align.js'));
   const surf = surfaceFor(4, 21), TPL = await wordModels(), rows = [], late = [];
@@ -3347,7 +3425,7 @@ async function partTwo(overrides = {}, only = null) {
        the practice block with its start button; every route's up link chain reaches home; the in-app back and
        the browser back agree (no growth, no return to the page left); a review's browser back skips the emptied
        drill; the chooser says where it stands and resumes at the next undecided letter. */
-    const ROUTE_HEADS = ['lessons', 'lesson', 'drill', 'capture', 'capture/<id>', 'variants', 'choose', 'progress', 'catalogue', 'calibrate', 'fold', 'settings', 'settings/data', 'diag'];
+    const ROUTE_HEADS = ['lessons', 'lesson', 'drill', 'page', 'capture', 'capture/<id>', 'variants', 'choose', 'progress', 'catalogue', 'calibrate', 'fold', 'settings', 'settings/data', 'diag'];
     const headOf = (h) => { const [a, b] = (h || '#/').slice(2).split('/'); if (!a) return 'home'; if ((a === 'capture' || a === 'variants') && b) return `${a}/<id>`; if (a === 'settings' && b === 'data') return 'settings/data'; return a; };
     for (const [tag, vp, dsf] of [['inner, sideways', { width: 890, height: 626 }, 1], ['outer, upright', { width: 466, height: 678 }, 3]]) {
       await browserRun(overrides, { touch: true, viewport: vp, body: async ({ page, base, cdp, errors }) => {
@@ -3385,7 +3463,7 @@ async function partTwo(overrides = {}, only = null) {
         check(`P34 every route is reachable from home by visible links, no typed URL (${tag})`, missing.length === 0, missing.length ? `not reached: ${missing.join(', ')}` : [...seen].join(', '));
         // up from every route reaches home, one visible up link at a time
         const chains = [];
-        for (const start of ['#/lessons', '#/lesson/L2', '#/drill/L2/n', '#/capture', '#/capture/word-and', '#/capture/lower-61', '#/cuts', '#/variants', '#/choose', '#/progress', '#/catalogue', '#/calibrate', '#/fold', '#/settings', '#/settings/data', '#/diag']) {
+        for (const start of ['#/lessons', '#/lesson/L2', '#/drill/L2/n', '#/capture', '#/capture/word-and', '#/capture/lower-61', '#/cuts', '#/variants', '#/choose', '#/page', '#/page/none', '#/progress', '#/catalogue', '#/calibrate', '#/fold', '#/settings', '#/settings/data', '#/diag']) {
           await page.goto(`${base}/hand.html${start}`);
           await page.waitForTimeout(250);
           const chain = [start];
@@ -4666,6 +4744,65 @@ async function partTwo(overrides = {}, only = null) {
       check('P41 no page errors', errors.length === 0, errors.join(' | '));
     } });
   }
+  if (want('P49')) {
+    /* The page: a whole session written on it, and what it must leave alone. Pen events are made in the page (thousands a
+       stage); that real ones are captured and drawn sample for sample is P1's. */
+    await browserRun(overrides, { touch: true, viewport: { width: 951, height: 669 }, body: async ({ page, base, errors }) => {
+      const hash = () => page.evaluate(() => location.hash), press = async (sel) => { const was = await hash(); await page.click(sel, { timeout: 4000 }).catch(() => {}); await page.waitForFunction((h) => location.hash !== h, was, { timeout: 8000 }).catch(() => {}); await page.waitForTimeout(400); };
+      const kept = () => page.evaluate(async () => { const made = (await indexedDB.databases()).map((d) => d.name), all = (name, store) => new Promise((res) => { if (!made.includes(name)) { res([]); return; } const o = indexedDB.open(name); o.onerror = () => res(null); o.onsuccess = () => { const db = o.result; if (![...db.objectStoreNames].includes(store)) { db.close(); res([]); return; } const q = db.transaction(store).objectStore(store).getAll(); q.onsuccess = () => { db.close(); res(q.result); }; }; }); return { attempts: (await all('em-hand', 'attempts')).length, specimens: (await all('em-hand', 'specimens')).length, sessions: await all('em-hand-page', 'sessions'), settings: localStorage.getItem('hand.settings.v1') }; });
+      const ruled = () => page.evaluate(() => { const c = document.querySelector('.hd-rules'); if (!c) return null; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let most = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > most) most = d[i]; return most; });
+      const ink = async (o = {}) => {
+        const s = await page.evaluate(() => { const r = document.querySelector('.hd-ink').getBoundingClientRect(), c = __hand.page().current; return { ox: r.left, oy: r.top, xh: __hand.surface.xh, base: __hand.surface.baselines, lines: c ? c.lines : [] }; });
+        const { strokes } = writePage(s.lines.map((l) => l.split(' ')), { xh: s.xh, level: (i) => (s.base[i] ?? 0) / s.xh, joined: true, ...o });
+        await page.evaluate(({ st, ox, oy }) => { const el = document.querySelector('.hd-ink'); for (const q of st) { const ev = (type, p) => el.dispatchEvent(new PointerEvent(type, { pointerType: 'pen', pointerId: 7, clientX: ox + p[0], clientY: oy + p[1], pressure: 0.5, bubbles: true, cancelable: true })); ev('pointerdown', q[0]); for (const p of q.slice(1)) ev('pointermove', p); ev('pointerup', q[q.length - 1]); } }, { st: strokes.slice(0, o.only || strokes.length).map((x) => x.samples.filter((_, i, a) => i % 3 === 0 || i === a.length - 1).map((q) => [q[0], q[1]])), ox: s.ox, oy: s.oy });
+        return s;
+      };
+      await page.goto(`${base}/hand.html#/`);
+      await page.waitForFunction(() => window.__hand, null, { timeout: 8000 }).catch(() => {});
+      // picks she has made, in the settings where the chooser keeps them
+      await page.evaluate(() => __hand.setSettings({ targetPicks: { a: { source: 'one', letter: 'a' } } }));
+      const before = await kept();
+      await page.evaluate(() => { location.hash = '#/page/3'; }); await page.waitForTimeout(300);
+      check('P49 the unruled page cannot be opened first: it leads back to the start', (await hash()) === '#/page', await hash());
+      await press('#pageStart');
+      const seen = [];
+      for (const n of [1, 2, 3]) {
+        const at = await hash(), strong = await ruled(), s = await ink(n === 2 ? { rise: (l, i) => (l === 1 && i === 1 ? 0.3 : 0) } : {});
+        seen.push({ at, strong, lines: s.lines.length, gap: (s.base[1] - s.base[0]) / s.xh, text: await page.evaluate(() => document.getElementById('pageText').innerText), count: await page.textContent('#drillCount') });
+        if (n === 1) {
+          await page.evaluate(() => { __inkReset(); __hand.surface.redraw(); });
+          seen.raw = await page.evaluate(() => ({ drawn: __inkLog.moveTo + __inkLog.lineTo, curves: __inkLog.curves, samples: __hand.surface.strokes.reduce((a, x) => a + x.samples.length, 0), widths: new Set(__inkLog.widths).size }));
+          await page.reload(); await page.waitForTimeout(600);
+          seen.back = await page.evaluate(() => ({ at: location.hash, strokes: __hand.surface ? __hand.surface.strokes.length : 0, count: document.getElementById('drillCount').textContent }));
+        }
+        await press('#btnScore');
+      }
+      check('P49 one press after another: ruled, then faint, then no lines at all, four x-heights apart, the same sentence', seen.map((x) => x.at).join() === '#/page/1,#/page/2,#/page/3' && seen[0].strong > 2 * seen[1].strong && seen[1].strong > 20 && seen[2].strong === 0 && Math.abs(seen[0].gap - 4) < 1e-6 && new Set(seen.map((x) => x.text)).size === 1 && seen[0].lines >= 3 && seen.every((x) => x.count === `${x.lines} / ${x.lines} lines`), JSON.stringify(seen.map(({ text, ...x }) => x)));
+      check('P49 the ink is the pen\'s own samples here too, and a reload in the middle loses none of it', !!seen.raw && seen.raw.samples > 200 && seen.raw.drawn === seen.raw.samples && seen.raw.curves === 0 && seen.raw.widths === 1 && seen.back.at === '#/page/1' && seen.back.strokes > 20 && seen.back.count === seen[0].count, JSON.stringify([seen.raw, seen.back]));
+      const after = await kept(), rec = (after.sessions || [])[0] || { stages: [] };
+      check('P49 a session is kept as its three pages, and nothing of it among the attempts or the specimens', rec.stages.map((x) => x.rules).join() === 'ruled,faded,none' && after.attempts === 0 && after.specimens === 0 && after.sessions.length === 1, JSON.stringify([after.attempts, after.specimens, rec.stages.map((x) => x.rules)]));
+      check('P49 the settings, where the chosen letters are, are the same to the byte', before.settings === after.settings && /"targetPicks":\{"a"/.test(after.settings));
+      const told = await page.evaluate(() => ({ at: location.hash, fails: [...document.querySelectorAll('.hd-page-verdict')].map((x) => x.dataset.fails), text: document.getElementById('pageStages').innerText, drawn: [...document.querySelectorAll('.hd-page-stage canvas')].map((c) => c.height) }));
+      check('P49 the page read back: the one word put 0.3 too high on faint lines is the one line too close, said in words', told.fails.join() === '0,1,0' && /Line 2 is too close to the line above/.test(told.text) && told.drawn.every((h) => h > 100) && !/score/i.test(told.text), JSON.stringify([told.at, told.fails]));
+      await page.evaluate(() => { location.hash = '#/progress/page'; }); await page.waitForTimeout(400);
+      const ch = await page.evaluate(() => ({ figs: [...document.querySelectorAll('#progPageCharts svg.hd-chart')].map((x) => x.dataset.page), stages: new Set([...document.querySelectorAll('#progPageCharts circle')].map((x) => x.dataset.stage)).size, touch: document.querySelector('[data-page="closest"] [data-touch]')?.dataset.touch, scores: getComputedStyle(document.getElementById('progCharts')).display }));
+      check('P49 week by week: the raw measurements, a line a stage, the 3.9 where lines touch, and no score', ch.figs.join() === 'drift,closest,pitch,space' && ch.stages === 3 && ch.touch === '3.9' && ch.scores === 'none', JSON.stringify(ch));
+      // a session left for more than half an hour begins again at the ruled page, its ink kept
+      await page.evaluate(() => { location.hash = '#/page'; }); await page.waitForTimeout(300);
+      await press('#pageStart'); await ink(); await press('#btnScore'); await ink({ only: 6 });
+      await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('hand.page.v1')); s.lastAt -= 31 * 60000; localStorage.setItem('hand.page.v1', JSON.stringify(s)); location.hash = '#/page'; });
+      await page.reload(); await page.waitForTimeout(500);
+      await press('#pageStart');
+      const fresh = await hash(), left = (await kept()).sessions.find((x) => x.unfinished);
+      check('P49 after half an hour away the next one starts at the ruled page, and what was left unfinished is kept', fresh === '#/page/1' && !!left && left.stages.length === 1 && left.unfinished[0].stage === 2 && left.unfinished[0].strokes.length === 6 && (await page.evaluate(() => __hand.surface.strokes.length)) === 0, JSON.stringify([fresh, left && left.unfinished.map((x) => x.strokes.length)]));
+      // an ordinary drill after it has its own ruling back
+      await page.evaluate(() => { location.hash = '#/drill/L1/i'; }); await page.waitForTimeout(400);
+      const d = await page.evaluate(() => ({ gap: (__hand.surface.baselines[1] - __hand.surface.baselines[0]) / __hand.surface.xh, text: document.getElementById('pageText').hidden, ask: document.getElementById('drillAsk').textContent }));
+      check('P49 a letter drill opened next has its own ruling and its own words', Math.abs(d.gap - 3.6) < 1e-6 && d.text && /write i × 8/.test(d.ask), JSON.stringify(d));
+      check('P49 no page errors', errors.length === 0, errors.join(' | '));
+    } });
+  }
+
   if (want('P42')) {
     /* One letter as the ideal (docs/hand-ideal-letters-plan.md), on the inner screen held sideways and on the outer one. */
     const surf = { ...surfaceFor(4, 21), pxPerMm: 5.2, cssWidth: 900, cssHeight: 700 };
@@ -4865,6 +5002,9 @@ async function partTwo(overrides = {}, only = null) {
 
 /* ---------------------------------------------------- negative control */
 const MUTANTS = [
+  { id: 'the-unruled-page-keeps-its-rules', file: 'hand.js', breaks: ['P49'], from: "      if (how === 'none') return;\n", to: '' },
+  { id: 'a-page-writes-the-settings', file: 'hand.js', breaks: ['P49'], from: "  const { n, lines } = current.page, geom", to: "  settings.lastPage = Date.now(); store.saveSettings(settings);\n  const { n, lines } = current.page, geom" },
+  { id: 'an-unfinished-page-is-thrown-away', file: 'hand-page-view.js', breaks: ['P49'], from: "    if (left.length) {", to: "    if (false) {" },
   { id: 'a-correction-waits-for-the-worker', file: 'hand-check.js', breaks: ["P41"], from: "l.map((x) => x.copy.rep), here.models())", to: "l.map((x) => x.copy.rep), null)" },
   { id: 'every-copy-reads-accepted', file: 'hand-check.js', breaks: ["P41"], from: "saveCopy(right(ck.copy, ck.fix, ck.was)));\n", to: "saveCopy(right(ck.copy, ck.fix, ck.fix)));\n" },
   { id: 'the-inner-screen-is-not-named', file: 'hand.js', breaks: ["P41"], from: "scr.role.role === 'inner' ? 'The inner screen' :", to: "" },
@@ -4970,6 +5110,13 @@ const MUTANTS = [
 
 /* Mutants of hand-score.js, judged by part one's S5. */
 const SCORE_MUTANTS = [
+  { id: 'the-bar-is-softer-than-her-letters', file: 'hand-page.js', breaks: ['S49'], from: "fails: pairs.filter((p) => p.value <= EXTENT)", to: "fails: pairs.filter((p) => p.value <= 3.7)" },
+  { id: 'a-page-that-floats-has-drift', file: 'hand-page.js', breaks: ['S49'], from: "o.w.off = o.d - float;", to: "o.w.off = o.d;" },
+  { id: 'the-last-rule-takes-every-line-below-it', file: 'hand-page.js', breaks: ['S49'], from: "if (pitch && y > baselines[last])", to: "if (false)" },
+  { id: 'a-late-bar-starts-a-line', file: 'hand-page.js', breaks: ['S49'], from: "else if (Math.abs(fall) > DROP) to = lines.reduce(", to: "else if (Math.abs(fall) > 99) to = lines.reduce(" },
+  { id: 'a-gap-is-measured-ink-to-ink-leaning', file: 'hand-page.js', breaks: ['S49'], from: "const x = u - h * tan; if (x < x0)", to: "const x = u; if (x < x0)" },
+  { id: 'a-session-never-ends', file: 'hand-page.js', breaks: ['S49'], from: "SESSION_MS = 30 * 60 * 1000", to: "SESSION_MS = 30 * 60 * 60 * 1000" },
+  { id: 'the-target-follows-her-record', file: 'hand-page.js', breaks: ['S49'], from: "if (m.touch != null) { const y = f.y(m.touch); out += `<g class=\"hd-chart-target\" data-touch=\"${m.touch}\">", to: "if (m.touch != null) { const y = f.y(Math.min(...vals)); out += `<g class=\"hd-chart-target\" data-touch=\"${Math.min(...vals)}\">" },
   { id: 'the-engine-reads-the-copies', file: 'hand-score.js', breaks: ["S42 writing with copies"], from: "const samples = once(stroke.samples), raw =", to: "const samples = stroke.samples, raw =" },
   { id: 'dropping-copies-is-the-same-reading', file: 'hand-score.js', breaks: ["S7 every scoring version 0", "S42 the measurement chart"], from: "5: 2, 6: 3 };", to: "5: 2, 6: 2 };" },
   { id: 'two-samples-in-one-millisecond-are-one', file: 'hand-samples.js', breaks: ["S42 only a copy is dropped"], from: "    if (k < 0 || !same(out[k], p)) out.push(p);\n", to: "" },
