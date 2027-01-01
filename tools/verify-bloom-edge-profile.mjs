@@ -188,6 +188,11 @@ const E7_INSET_XFAIL = {
    nib, and that state reads 43.69 deg, so its entry (2.184653 at the old
    state) is OFF, not re-recorded. */
 const E2_TURN_XFAIL = {
+  /* A FUSED BELL (docs/bloom-tube-on-bells.md): where a cupped lobe leaves its ring
+     its margin is blended onto the ring and turns with it. The same plant with
+     separate petals is inside the allowance; a fused flower on its own does the
+     same as one on a raceme. */
+  'BELLS: slits — k 3 asked: an 8-petal head builds 2, the 6-petal florets 3': { excessDeg: 0.419003, note: 'adds 45.419003 deg of turn (0.419003 over the allowance) where a fused lobe cupped 0.5 leaves the ring' },
   /* SURFACE TEXTURE (T3, Oct 22): the LOBED leaf is DECLARED OUT of the texture
      (refused, told), so on this row it is the one untextured rim in E2's
      subject — and a 60 mm LOBED blade at the mum defaults turns 77.9 deg

@@ -35,6 +35,9 @@ asked for are 8; the stem holds 6 and the tip's own.
   on any fused flower: two surfaces meeting, not a gap.
 - **A saved design with Tube set and an inflorescence** opened with separate petals before, and opens fused now. None of
   the starter designs was one.
+- **The rim turns a little sharply where a cupped lobe leaves its ring**: 0.4 to 1.9 degrees over the 45 the edge check
+  allows, on five of the twelve rows (cup 0.5), against none on the same plants with separate petals. It is a bend in the
+  rim, not a fold. The row the check reads in CI is declared with its number; the lily is inside the allowance.
 - **On a mophead the fused florets are mostly blend.** The blend between ring and petal is 8 mm long and the florets there
   are about 13 mm.
 
