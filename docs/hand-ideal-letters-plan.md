@@ -34,7 +34,13 @@ No figure and no letter of hers is in this file: what was measured is in the rep
    her slant and height (`median`, as before). `source: 'one'`. Taking another on the same day replaces it, and the file
    keeps the one before in its history.
 
-A letter chosen as a group before this stays chosen. The page lists those, and opens each on the group she took.
+A letter chosen as a group before this keeps its choice. The page lists those, and opens each on the group she took.
+
+**Only one letter taken counts as decided (Jan 1, 2027).** The page had counted a group's average too, and said "every letter
+decided" with the whole lowercase still averages, which are nobody's letters: an average of several u's has a bump none of them
+has. `chooserProgress` counts `source: 'one'` alone; a group is said as "chosen only as a group so far", on home, in the list and
+beside its family. Under a letter just taken is the next one left, in the chooser's order from there on, and it opens where
+the letter is chosen. A letter passed over does not come straight back. Nothing stored changes.
 The groups and their measurements stay below, unchanged.
 
 ## Limits

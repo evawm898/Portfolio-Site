@@ -50,6 +50,7 @@ export const DEFAULT_SETTINGS = {
   creases: {},            // /hand#/fold: { [screenKey]: { landscape, portrait } } — where she put the line on the crease (hand-device.js)
   wordSession: null,      // … the list being written: { at, words: [text, …] }
   targetPicks: {},        // /hand#/choose: { [letter]: spec entry } — the pick and its regularised parameters
+  targetSlots: {},        // … { [letter]: { [slot key]: spec entry | { main: true } } } — a form for one context slot (hand-slots.js); every other slot is targetPicks' form
   targetDropped: [],      // … the picks taken back, whole, each with `why` and `droppedAt` (hand-quarantine.js)
   formSeeds: {},          // … { [letter]: [glyph names] } — the examples she tapped, one for each form in her words; [] for one form
   exportRaw: false,       // exports: also the pen stream as the phone sent it, copies and all
@@ -63,6 +64,12 @@ function lsGet(key, fallback) {
 }
 function lsSet(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } }
 
+/* Two browsers' context slots (hand-slots.js), slot by slot; `mine` is kept where both have one. */
+export function joinSlots(theirs, mine) {
+  const out = {};
+  for (const ch of new Set([...Object.keys(theirs || {}), ...Object.keys(mine || {})])) out[ch] = { ...((theirs || {})[ch] || {}), ...((mine || {})[ch] || {}) };
+  return out;
+}
 export function loadSettings() {
   const s = { ...DEFAULT_SETTINGS, ...lsGet(SETTINGS_KEY, {}) };
   delete s.signatureLimitS;   // the old guessed limit (a slider, 3 s): retired; calibration sets the limit
@@ -306,6 +313,7 @@ export async function importAll(doc, current) {
     // the variant declarations and the target-hand picks are hers, not a screen's: merged by letter, this browser's kept
     next.variantForms = { ...(doc.settings.variantForms || {}), ...(cur.variantForms || {}) };
     next.targetPicks = { ...(doc.settings.targetPicks || {}), ...(cur.targetPicks || {}) };
+    next.targetSlots = joinSlots(doc.settings.targetSlots, cur.targetSlots);
     next.formSeeds = { ...(doc.settings.formSeeds || {}), ...(cur.formSeeds || {}) };
     next.targetDropped = joinDropped(doc.settings.targetDropped, cur.targetDropped);
     // her words: both lists joined; the list being written stays this browser's

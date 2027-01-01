@@ -88,7 +88,9 @@ export function drawRules(ctx, widthPx, baselines, xh, colors, unit = 1) {
    opts.colors     → { ink, baseline, xline, desc }
    opts.onStale() lays the page out again when a pen lands on a surface whose
      box has moved under its lines (default: size this surface).
-   opts.onChange(strokes) after every stroke ends or is removed. */
+   opts.onChange(strokes) after every stroke ends or is removed.
+   opts.rows(height, xh), opts.rules(…) → another ruling than ruledRows and
+     drawRules (hand-page.js: wider rows, faint or none). Never the ink. */
 export function createSurface(host, opts) {
   const rules = document.createElement('canvas');
   const ink = document.createElement('canvas');
@@ -141,7 +143,7 @@ export function createSurface(host, opts) {
     }
     const g = geometry();
     state.xh = g.xh;
-    state.baselines = ruledRows(r.height, g.xh);
+    state.baselines = (opts.rows || ruledRows)(r.height, g.xh);
     redrawRules();
     redraw();
   }
@@ -150,7 +152,7 @@ export function createSurface(host, opts) {
     rctx.setTransform(1, 0, 0, 1, 0, 0);
     rctx.clearRect(0, 0, rules.width, rules.height);
     rctx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
-    drawRules(rctx, state.css.w, state.baselines, state.xh, opts.colors());
+    (opts.rules || drawRules)(rctx, state.css.w, state.baselines, state.xh, opts.colors());
   }
 
   /* Full redraw: every stored stroke, every sample a vertex. */
