@@ -649,11 +649,13 @@ async function renderMenuTasks() {
   row.hidden = cp.decided === cp.total;
   if (!row.hidden) row.innerHTML = nextLetterLink(cp, 'hd-menu-a hd-menu-a--next');
 }
-/* "3 of 26 lowercase decided · 0 of 26 capitals" — the one wording, home and chooser. */
+/* "3 of 26 lowercase decided · 0 of 26 capitals" — the one wording, home and chooser. Decided: one letter taken. */
 function progressLine(cp) {
   const redo = toRedo(settings).length;
-  return `${cp.lower.decided} of ${cp.lower.total} lowercase decided · ${cp.upper.decided} of ${cp.upper.total} capitals` + (cp.decided === cp.total ? ' — every letter decided' : ` · ${cp.ready + cp.thin} open to choose${cp.thin ? `, ${cp.thin} of them with fewer than ${READY_N} clean examples` : ''}${cp.waiting ? `; ${cp.waiting} not in a clean cut word yet` : ''}`) + (redo ? ` · ${redo} to choose again` : '');
+  return `${cp.lower.decided} of ${cp.lower.total} lowercase decided · ${cp.upper.decided} of ${cp.upper.total} capitals` + (cp.decided === cp.total ? ' — every letter decided' : ` · ${cp.ready + cp.thin} open to choose${cp.grouped ? `, ${cp.grouped} of them chosen only as a group so far` : ''}${cp.thin ? `, ${cp.thin} of them with fewer than ${READY_N} clean examples` : ''}${cp.waiting ? `; ${cp.waiting} not in a clean cut word yet` : ''}`) + (redo ? ` · ${redo} to choose again` : '');
 }
+/* Where the chooser stands, its next letter being the one after `ch`: a letter she passes over does not come straight back. */
+const nextAfter = (ch) => chooserProgress(settings.targetPicks || {}, lettersHeld(coverNow(choose.all)), ch);
 /* The next letter that can be chosen; with none left, the words that would make another ready. */
 function nextLetterLink(cp, cls, showing = null) {
   return cp.next
@@ -1256,12 +1258,12 @@ async function renderChoose(want) {
   const cp = chooserProgress(settings.targetPicks || {}, lettersHeld(coverNow(choose.all))), at = new Map(cp.letters.map((x) => [x.ch, x]));
   const have = CHOOSE_ORDER.filter((x) => choose.vu.has(x) || at.get(x).n);
   const sel = $('chooseLetter'), redo = toRedo(settings), dropped = settings.targetDropped || [];
-  const stateOf = (x) => (settings.targetPicks && settings.targetPicks[x] ? 'picked' : `${redo.includes(x) ? 'needs choosing again, ' : ''}${at.get(x).ready ? 'open' : at.get(x).n ? `open, only ${at.get(x).n} clean` : 'none yet'}`);
+  const stateOf = (x) => (at.get(x).picked ? 'decided' : `${at.get(x).grouped ? 'chosen as a group, ' : ''}${redo.includes(x) ? 'needs choosing again, ' : ''}${at.get(x).ready ? 'open' : at.get(x).n ? `open, only ${at.get(x).n} clean` : 'none yet'}`);
   sel.innerHTML = have.length ? FAMILIES.map((f) => [f, f.letters.filter((x) => have.includes(x))]).filter(([, l]) => l.length).map(([f, l]) => `<optgroup label="${f.title}">${l.map((x) => `<option value="${esc(x)}">${esc(letterName(x))} — ${stateOf(x)}</option>`).join('')}</optgroup>`).join('') : '<option value="">nothing written yet</option>';
   // opened with no letter, it resumes at the next one that can be decided
   const ch = want && have.includes(want) ? want : (cp.next || have[0] || null);
   sel.value = ch || '';
-  $('chooseProgress').innerHTML = `<b>${esc(progressLine(cp))}</b>` + (cp.decided < cp.total ? `<span class="hd-choose-next">${nextLetterLink(cp, 'hd-btn', ch)}</span>` : '');
+  $('chooseProgress').innerHTML = `<b>${esc(progressLine(cp))}</b>` + (cp.decided < cp.total ? `<span class="hd-choose-next">${nextLetterLink(nextAfter(ch), 'hd-btn', ch)}</span>` : '');
   const loose = formOnly(settings.targetPicks, CHOOSE_ORDER);
   if (loose.length) $('chooseProgress').innerHTML += `<span id="chooseLoose" class="hd-choose-loose">Chosen as a group, not yet one letter: ${loose.map((x) => `<a href="#/choose/${encodeURIComponent(x)}">${esc(x)}</a>`).join(' ')}</span>`;
   // choices taken back: said above the letter, and all of them kept to look at
@@ -1304,7 +1306,7 @@ async function renderChoose(want) {
     card.querySelector('input[name="pick"]').addEventListener('change', () => {
       settings.targetPicks = { ...(settings.targetPicks || {}), [ch]: specEntry(ch, x.v, x.m, new Date().toISOString().slice(0, 10), x.source) };
       store.saveSettings(settings);
-      $('specStatus').textContent = `picked ${formLabel(ch, x.v, total)} · ${Object.keys(settings.targetPicks).length} letter${Object.keys(settings.targetPicks).length === 1 ? '' : 's'} picked in this browser`;
+      $('specStatus').textContent = `picked ${formLabel(ch, x.v, total)} as a group · take one ${ch} above to settle it`;
       renderChoose(ch);
     });
   }
@@ -1344,6 +1346,7 @@ const tagOf = (r) => (r.clear ? 'clear' : `could read as ${r.doubts.map((d) => `
 async function showIdeal(ch, L, gone) {
   const pick = (settings.targetPicks || {})[ch], held = pick && isIdeal(pick);
   // a letter she chose as a group opens on that group; another opens on all of it
+  const lead = ideal.lead;      // come from the letter before: open where this one is chosen, not at the top of the page
   if (ideal.ch !== ch) ideal = { ch, show: 'clear', form: pick && !held && L.variants.length > 1 ? formNumber(pickedForm(pick, L)) : 0, like: null, sel: null };
   const list = idealExamples(ch, L, ideal.form), name = several(ch), get = (x) => choose.readings.get(`${ch}/${x.id}`);
   $('chooseIdeal').hidden = !list.length && !held;
@@ -1362,6 +1365,7 @@ async function showIdeal(ch, L, gone) {
     }
   }
   drawIdeal(ch, L);
+  if (lead) requestAnimationFrame(() => { if (!gone()) $('chooseIdeal').scrollIntoView({ block: 'start', behavior: 'instant' }); });
 }
 /* What is said over all of them: how many are clear, and what the others could be read as, commonest first. */
 function idealLine(ch, list, get) {
@@ -1392,6 +1396,11 @@ function drawIdeal(ch, L) {
   $('idealGrid').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { ideal.sel = b.dataset.ideal; $('idealGrid').querySelectorAll('button').forEach((o) => o.setAttribute('aria-pressed', o === b)); drawIdealOne(ch, L, true); }));
   drawIdealOne(ch, L);
 }
+/* Under the letter just taken: the next one left, or that there is none. */
+function nextHere(ch) {
+  const cp = nextAfter(ch);
+  return cp.next ? nextLetterLink(cp, 'hd-btn hd-btn--primary hd-ideal-next') : cp.decided === cp.total ? '<span class="hd-trend">every letter decided</span>' : '';
+}
 /* The one she points at: in its word, what it could be read as, and those letters beside it at the same scale. */
 function drawIdealOne(ch, L, tapped = false) {
   const host = $('idealOne'), list = idealExamples(ch, L, ideal.form), x = ideal.sel && list.find((y) => y.id === ideal.sel);
@@ -1403,17 +1412,19 @@ function drawIdealOne(ch, L, tapped = false) {
   const next = beside.map((c) => ({ c, ink: inkFor(c), chosen: !!picks[c] })).filter((b) => b.ink), mine = picks[ch] && picks[ch].glyph === x.id;
   host.innerHTML = `<div class="hd-ideal-beside"><figure><canvas data-one="word"></canvas><figcaption>in “${esc(x.g.rec.word)}”</figcaption></figure><figure><canvas data-one="self"></canvas><figcaption>this ${esc(ch)}</figcaption></figure>${next.map((b) => `<figure><canvas data-one="${esc(b.c)}"></canvas><figcaption>${b.chosen ? `the ${esc(b.c)} you chose` : `your usual ${esc(b.c)}`}</figcaption></figure>`).join('')}</div>
     <p data-ideal-why>${r.clear ? `It reads clearly as ${article(ch)} ${esc(ch)}.` : r.doubts.map((d) => `It could be read as ${esc(readAsText(d.as).replace('lowercase ', ''))}: ${esc(d.why)}.`).join(' ')}${alike.length ? ` <b>It looks very like the ${alike.map((a) => esc(a.ch)).join(' and the ')} you chose: closer than three in four pairs of your own ${esc(several(ch))} are to each other.</b>` : ''}</p>
-    <div class="hd-row">${mine ? `<span class="hd-trend">this is your ${esc(ch)}</span>` : `<button type="button" class="hd-btn hd-btn--primary" id="idealTake">make this my ${esc(ch)}</button>`}<button type="button" class="hd-btn" id="idealMore">more like this</button></div>`;
+    <div class="hd-row">${mine ? `<span class="hd-trend">this is your ${esc(ch)}</span>${nextHere(ch)}` : `<button type="button" class="hd-btn hd-btn--primary" id="idealTake">make this my ${esc(ch)}</button>`}<button type="button" class="hd-btn" id="idealMore">more like this</button></div>`;
   const cv = (d) => host.querySelector(`canvas[data-one="${d}"]`), z = tileScale(cv('self'), [x, ...next.map((b) => b.ink)]);
   drawWordWith(cv('word'), x);
   drawTile(cv('self'), x, z.box, z.k, true);
   next.forEach((b) => drawTile(cv(b.c), b.ink, z.box, z.k));
   $('idealMore').addEventListener('click', () => { ideal.like = x.id; drawIdeal(ch, L); $('idealGrid').scrollIntoView({ block: 'nearest' }); });
+  const on = host.querySelector('a[data-next-letter]');
+  if (on) on.addEventListener('click', () => { ideal.lead = true; });
   if (!mine) $('idealTake').addEventListener('click', () => {
     const form = L.variants.find((v) => v.words.some((w) => glyphId(w.g) === x.id));
     settings.targetPicks = { ...picks, [ch]: idealEntry(ch, x, choose.sys, new Date().toISOString().slice(0, 10), form ? formNumber(form.v) : 1) };
     store.saveSettings(settings);
-    $('specStatus').textContent = `your ${ch} is the one in “${x.g.rec.word}” · ${Object.keys(settings.targetPicks).length} letter${Object.keys(settings.targetPicks).length === 1 ? '' : 's'} picked in this browser`;
+    $('specStatus').textContent = `your ${ch} is the one in “${x.g.rec.word}” · ${nextAfter(ch).decided} of ${CHOOSE_ORDER.length} letters decided`;
     renderChoose(ch);
   });
   if (tapped) host.scrollIntoView({ block: 'nearest' });
@@ -1427,14 +1438,14 @@ function chosenLetter(ch) {
    she picked, another every form it has. Each is measured in turn, after the letter in front of her. */
 async function drawFamily(ch, at, gone) {
   const fam = familyOf(ch), letters = fam.letters.filter((x) => at.get(x).n || !/^[A-Z]$/.test(x)), done = letters.filter((x) => at.get(x).picked).length;
-  $('chooseFamily').innerHTML = `<h2>${fam.title[0].toUpperCase()}${fam.title.slice(1)} <span class="hd-item-earlier">${done} of ${letters.length} decided</span></h2><ul>${letters.map((x) => `<li><a href="#/choose/${encodeURIComponent(x)}" data-family="${esc(x)}"${x === ch ? ' aria-current="true"' : ''}><canvas></canvas><span>${esc(x)} ${at.get(x).picked ? 'decided' : at.get(x).ready ? 'ready' : `${at.get(x).n} of ${READY_N}`}</span></a></li>`).join('')}</ul>`;
+  $('chooseFamily').innerHTML = `<h2>${fam.title[0].toUpperCase()}${fam.title.slice(1)} <span class="hd-item-earlier">${done} of ${letters.length} decided</span></h2><ul>${letters.map((x) => `<li><a href="#/choose/${encodeURIComponent(x)}" data-family="${esc(x)}"${x === ch ? ' aria-current="true"' : ''}><canvas></canvas><span>${esc(x)} ${at.get(x).picked ? 'decided' : at.get(x).grouped ? 'a group' : at.get(x).ready ? 'ready' : `${at.get(x).n} of ${READY_N}`}</span></a></li>`).join('')}</ul>`;
   for (const x of [ch, ...letters.filter((y) => y !== ch)]) {
     if (!at.get(x).n) continue;
     if (!choose.letters.has(x)) await new Promise((r) => setTimeout(r, 30));
     if (gone()) return;
     const L = chosenLetter(x), pick = (settings.targetPicks || {})[x], v = pickedForm(pick, L), forms = L.variants.filter((f) => !v || f.v === v), cv = $('chooseFamily').querySelector(`[data-family="${x}"] canvas`);
     if (cv && isIdeal(pick)) drawForms(cv, [pick.ink], true);
-    else if (cv) drawForms(cv, forms.map((f) => (f.units[f.m.medoid] || f.units[0]).strokes.map((st) => st.uv)), !!v);
+    else if (cv) drawForms(cv, forms.map((f) => (f.units[f.m.medoid] || f.units[0]).strokes.map((st) => st.uv)), false);
   }
 }
 /* The most typical written example of each form, side by side on one baseline, every letter at the same scale. */
@@ -1496,7 +1507,8 @@ $('specDownload').addEventListener('click', async () => {
   a.download = 'hand-target-hand.json';
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-  $('specStatus').textContent = `downloaded: ${JSON.parse(text).letters.length} letter${JSON.parse(text).letters.length === 1 ? '' : 's'}, revision ${JSON.parse(text).revision}`;
+  const doc = JSON.parse(text), loose = doc.letters.filter((e) => !isIdeal(e)).length;
+  $('specStatus').textContent = `downloaded: ${doc.letters.length} letter${doc.letters.length === 1 ? '' : 's'}${loose ? `, ${loose} of them only a group’s average` : ''}, revision ${doc.revision}`;
 });
 $('specCopy').addEventListener('click', async () => {
   const text = await specText();

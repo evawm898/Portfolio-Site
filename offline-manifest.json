@@ -1,6 +1,6 @@
 {
   "generated": "tools/pwa/build-offline-manifest.mjs — do not edit by hand",
-  "version": "c9d9c1d8fdb3",
+  "version": "fa025a0ac1a2",
   "core": { "bytes": 652811, "entries": [
     {"url":"/","hash":"406fd1be9641ccc1","bytes":5739,"type":"page","title":"Eva Maskalenko — Wearable Tech & Materials Design","file":"index.html"},
     {"url":"/about","hash":"a8174fbb42e3e5e8","bytes":3506,"type":"page","title":"About — Eva Maskalenko","file":"about.html"},
@@ -27,7 +27,7 @@
     {"url":"/tokens.css","hash":"737ba98458f630c9","bytes":2994,"type":"asset"},
     {"url":"https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap","hash":"cb6ea267222ef264","bytes":425866,"type":"fontcss"}
   ] },
-  "full": { "bytes": 43134635, "entries": [
+  "full": { "bytes": 43136381, "entries": [
     {"url":"/bloom","hash":"96e84f583aa119e1","bytes":9839,"type":"page","title":"Parametric Bloom — Eva Maskalenko","file":"bloom.html"},
     {"url":"/bloom-texture-lab","hash":"64d8fa3f81b8a12d","bytes":7517,"type":"page","title":"Bloom Texture Lab","file":"bloom-texture-lab.html"},
     {"url":"/bloom-ux-lab","hash":"1deb4b9a557287d1","bytes":4373,"type":"page","title":"Bloom usability prototype — Eva Maskalenko","file":"bloom-ux-lab.html"},
@@ -290,11 +290,11 @@
     {"url":"/hanabi/symbols.js","hash":"678afc17b485b376","bytes":3618,"type":"asset"},
     {"url":"/hand-align.js","hash":"ed72302456cf6225","bytes":16293,"type":"asset"},
     {"url":"/hand-alone.js","hash":"69580677092d36f3","bytes":1647,"type":"asset"},
-    {"url":"/hand-build.js","hash":"3052179e210e68c0","bytes":369,"type":"asset"},
+    {"url":"/hand-build.js","hash":"ab30d93cff4e3fa5","bytes":369,"type":"asset"},
     {"url":"/hand-capture.js","hash":"255893928bac4d7d","bytes":17300,"type":"asset"},
     {"url":"/hand-catalogue.js","hash":"525f32dab499be83","bytes":68301,"type":"asset"},
     {"url":"/hand-check.js","hash":"46b0fbc4367e2d75","bytes":21896,"type":"asset"},
-    {"url":"/hand-choose.js","hash":"0ffef8d187d4c48c","bytes":38381,"type":"asset"},
+    {"url":"/hand-choose.js","hash":"98f0c4cd7e9a14f6","bytes":38895,"type":"asset"},
     {"url":"/hand-context.js","hash":"84f5b204386ab698","bytes":17217,"type":"asset"},
     {"url":"/hand-coverage.js","hash":"26a4ee6446289c05","bytes":19371,"type":"asset"},
     {"url":"/hand-cross.js","hash":"b7f02d0ef1539078","bytes":7468,"type":"asset"},
@@ -302,7 +302,7 @@
     {"url":"/hand-device.js","hash":"f3634fcf38fd8002","bytes":18192,"type":"asset"},
     {"url":"/hand-diag.js","hash":"f894e0274e0c30d5","bytes":1417,"type":"asset"},
     {"url":"/hand-fix.js","hash":"d73f526c5359906b","bytes":14056,"type":"asset"},
-    {"url":"/hand-ideal.js","hash":"59c8e1de456a6f91","bytes":18028,"type":"asset"},
+    {"url":"/hand-ideal.js","hash":"738c769393ebcb5d","bytes":17991,"type":"asset"},
     {"url":"/hand-ink.js","hash":"eba1b1c27bbd27e2","bytes":12514,"type":"asset"},
     {"url":"/hand-lessons.js","hash":"9af6baa9efe6eb61","bytes":11908,"type":"asset"},
     {"url":"/hand-models.js","hash":"5172eb87ace046c4","bytes":10713,"type":"asset"},
@@ -320,8 +320,8 @@
     {"url":"/hand-variants.js","hash":"9e8fd7e5eddeaba9","bytes":5862,"type":"asset"},
     {"url":"/hand-version.js","hash":"9fa336e5407eb149","bytes":2720,"type":"asset"},
     {"url":"/hand-words.js","hash":"7dd139bc79f9855a","bytes":32407,"type":"asset"},
-    {"url":"/hand.css","hash":"dd3da617dbe9a485","bytes":27745,"type":"asset"},
-    {"url":"/hand.js","hash":"7622c70b52e52ed6","bytes":168026,"type":"asset"},
+    {"url":"/hand.css","hash":"58018b58f1551a5c","bytes":27964,"type":"asset"},
+    {"url":"/hand.js","hash":"6dca8a2a1e6bee20","bytes":169076,"type":"asset"},
     {"url":"/hand.webmanifest","hash":"b40c16d633f522d5","bytes":586,"type":"asset"},
     {"url":"/knit-lab-analysis.js","hash":"8a934fd173ac55f3","bytes":16584,"type":"asset"},
     {"url":"/knit-lab-engine.js","hash":"236c361c35df06f9","bytes":5610,"type":"asset"},
