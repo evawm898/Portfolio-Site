@@ -557,6 +557,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   await partFortyNine();
   await partFifty();
   await partFiftyOne();
+  await partFiftyTwo();
 
   // S4: source discipline
   const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
@@ -1052,7 +1053,7 @@ async function partThirty(CAT, C) {
 }
 
 /* The Node parts a mutant or --checks may ask for by name. */
-const LATE = { S51: () => partFiftyOne(), S50: () => partFifty(), S49: () => partFortyNine(), S48: () => partFortyEight(), S47: () => partFortySeven(), S46: () => partFortySix(), S45: () => partFortyFive(), S42: () => partFortyTwo(), S43: () => partFortyThree(), S44: () => partFortyFour(), S36: (C) => partThirtySix(C), S37: () => partThirtySeven(), S38: () => partThirtyEight(), S39: () => partThirtyNine(), S41: () => partFortyOne() };
+const LATE = { S52: () => partFiftyTwo(), S51: () => partFiftyOne(), S50: () => partFifty(), S49: () => partFortyNine(), S48: () => partFortyEight(), S47: () => partFortySeven(), S46: () => partFortySix(), S45: () => partFortyFive(), S42: () => partFortyTwo(), S43: () => partFortyThree(), S44: () => partFortyFour(), S36: (C) => partThirtySix(C), S37: () => partThirtySeven(), S38: () => partThirtyEight(), S39: () => partThirtyNine(), S41: () => partFortyOne() };
 
 /* S42: pen events recorded twice (hand-samples.js, Eva Dec 30). The doubled stream is made here, group by group, as her
    phone does it; what must come out is the writing it was made from. */
@@ -1763,6 +1764,48 @@ async function partFiftyOne() {
   check('S51 the letter list: a row for every letter cut from her words, with its word, its place and the class on either side; a word she left out is not in it', doc.rows.length === glyphs.length - 3 && doc.rows.every((x) => x.length === doc.columns.length && x[1][x[2]] === x[0] && (x[2] === 0) === (x[3] === 'start') && (x[2] === x[1].length - 1) === (x[4] === 'end')) && doc.rows.filter((x) => !x[5]).length === [...'TheTeaTosortpot'].length, json(doc.rows.slice(0, 2)));
   check('S51 read back, it counts the slots as the letters themselves do, doubtful cuts told apart', [...'Torts'].every((ch) => json(SL.slotsReport(ch, SL.slotsOf(back.glyphs.get(ch) || [], back.classes))) === json(SL.slotsReport(ch, SL.slotsOf(of(ch), cc)))) && SL.slotsReport('T', SL.slotsOf(back.glyphs.get('T'), back.classes)).length > 1, SL.slotsReport('T', SL.slotsOf(back.glyphs.get('T'), back.classes)).join(' / '));
   check('S51 there is no ink in it, and a letter takes under 60 characters, so 12,000 of them are about half a megabyte', !/"(strokes|samples|ink|uv|median)"/.test(text) && (text.length - IX.indexText({ ...doc, rows: [] }).length) / doc.rows.length < 60 && (() => { try { IX.readIndex({ ...doc, version: 9 }); return false; } catch { return true; } })(), ((text.length - IX.indexText({ ...doc, rows: [] }).length) / doc.rows.length).toFixed(1));
+}
+/* S52: the last foot of an a, m, i or h put back (hand-foot.js, docs/hand-stem-and-height-plan.md). The words are written by the
+   fixture and cut by the page's own cutter; where a leg's bottom is comes from the ink written, not from hand-foot.js. */
+async function partFiftyTwo() {
+  const mod = (x) => import(NODE_MOD[x] || here(x)), F = await mod('hand-foot.js'), CH = await mod('hand-choose.js'), K = await mod('hand-cut.js'), I = await mod('hand-ideal.js'), S = await mod('hand-score.js');
+  const json = (x) => JSON.stringify(x), pts = (l) => S.resampleStep(l, 0.03), low = (l) => l.reduce((a, p, i) => (p[1] < l[a][1] ? i : a), 0);
+  // where the pen turns
+  const sharp = pts([[0.3, 0.9], [0, 0], [0.5, 0.8]]), round = pts([[0.3, 0.9], [0.05, 0.12], ...Array.from({ length: 13 }, (_, i) => { const t = Math.PI * (1 + i / 12); return [0.15 + 0.1 * Math.cos(t), 0.1 + 0.1 * Math.sin(t)]; }), [0.6, 0.7]]), sag = pts([[0.3, 0.9], [0, 0.1], [0.6, 0], [0.9, 0.5]]);
+  const at = (l) => { const from = l.findIndex((p) => p[1] < 0.35), t = F.turnAt(l, from); return { t, p: l[t] }; }, gone = F.turnAt(sharp, sharp.length - 6);
+  check('S52 the pen turns at the point of a sharp foot, at the bottom of a round one, and, where the join goes on sinking slowly, at the corner and not along it; once it is climbing there is nothing to find', Math.abs(at(sharp).t - low(sharp)) <= 1 && at(round).p[1] < 0.02 && at(round).p[0] < 0.2 && at(sag).p[0] < 0.06 && gone === sharp.length - 6, json([at(sharp).p, at(round).p, at(sag).p]));
+  // letters chosen out of written words
+  const surf = surfaceFor(4, 21), TPL = await wordModels(), sys = { slant: 20, slantTol: 2, capSlant: 15, capSlantTol: 2, xh: 0.9, asc: 2, cap: 1.9, desc: 1, heightTol: 0.05, own: new Map(), natural: new Map() };
+  const words = ['hand', 'time', 'minimum', 'half', 'that', 'him', 'just', 'jam', 'aim', 'under'].map((w, q) => K.withCuts(asWord(surf, w, writeJoined(w, 4, surf, { ...REAL, perRow: 1, seed: 31 + q }), { createdAt: 1000 + q }), TPL));
+  const glyphs = words.flatMap((sp) => sp.glyphs.filter((r) => !r.flagged).map((rec) => ({ rec, sp, k: 1 }))), pick = (g) => I.idealEntry(g.rec.ch, I.examplesOf([g])[0], sys, '2026-12-31');
+  const before = (e) => { const { foot, ...x } = e; return CH.readAgain({ ...x, ink: F.inkBefore(e), params: { ...e.params, reading: null } }, sys); };
+  const legs = glyphs.filter((g) => 'amih'.includes(g.rec.ch) && g.rec.i < g.rec.word.length - 1 && g.rec.exit.kind === 'baseline').map((g) => { const e = pick(g); return { g, e, was: before(e), whole: CH.unitOf(g).strokes[e.foot ? e.foot.stroke : 0].uv }; });
+  const end = (e) => e.ink[e.foot.stroke][e.ink[e.foot.stroke].length - 1], tail = (x) => x.whole.slice(-20), bottom = (x) => tail(x)[low(tail(x))], added = (x) => x.e.ink[x.e.foot.stroke].slice(-x.e.foot.added - 1);
+  const short = legs.map((x) => x.was.ink[x.e.foot.stroke]).map((l, i) => l[l.length - 1][1] - bottom(legs[i])[1]), left = legs.map((x) => end(x.e)[1] - bottom(x)[1]);
+  check('S52 an a, m, i or h cut from a word stopped short of the bottom of its leg, by 0.16 of an x-height in the middle; with its foot back it ends there', legs.length > 30 && short.sort((a, b) => a - b)[short.length >> 1] > 0.12 && Math.max(...left) < 0.045 && left.filter((d) => d < 0.015).length > 0.85 * left.length, json([legs.length, short[short.length >> 1], Math.max(...left)]));
+  check('S52 and not past it: the foot comes back going down all the way, and no ink of the stroke that climbs to the next letter with it', legs.every((x) => { const a = added(x), b = bottom(x); return a.every((p, i) => !i || p[1] < a[i - 1][1] + 0.03) && end(x.e)[0] <= b[0] + 0.03; }), json(legs.filter((x) => end(x.e)[0] > bottom(x)[0] + 0.03).map((x) => [x.g.rec.word, x.g.rec.ch, end(x.e), bottom(x)])));
+  const key = (p) => p.map((v) => v.toFixed(3)).join(), beside = legs.map((x) => { const n = glyphs.find((g) => g.sp === x.g.sp && g.rec.rep === x.g.rec.rep && g.rec.i === x.g.rec.i + 1); return n && { own: new Set(x.e.ink.flat().map(key)), next: pick(n).ink.flat() }; }).filter(Boolean);
+  check('S52 set beside the letter written after it, the two hold no point of ink in common, so they do not overlap at the join', beside.length > 25 && beside.every((b) => !b.next.some((p) => b.own.has(key(p)))));
+  // the choices she has: restored from the word, or left
+  const of = new Map(); for (const g of glyphs) { if (!of.has(g.rec.ch)) of.set(g.rec.ch, []); of.get(g.rec.ch).push(g); }
+  const one = (ch) => legs.find((x) => x.g.rec.ch === ch && x.e.foot.added), j = pick(of.get('j')[0]), n = before(pick(of.get('n')[0])), olds = { a: one('a').was, m: one('m').was, i: one('i').was, h: one('h').was, j: before(j), n }, kept = json(olds);
+  const slot = { a: { 'x>y': one('a').was, 'start>y': { main: true, date: 'x' } } }, r = F.restoreFeet(olds, slot, of, sys), now = r.picks, same = (a, b) => ['letter', 'form', 'date', 'source', 'glyph', 'word', 'at'].every((k) => a[k] === b[k]);
+  check('S52 her choices get the same foot a new one gets, in a slot too; each is the same letter, example, word, place and date, and holds every point it held, to the byte', [...'amih'].every((ch) => json([now[ch].ink, now[ch].median]) === json([one(ch).e.ink, one(ch).e.median]) && now[ch].foot.added > 2 && same(now[ch], olds[ch]) && json(F.inkBefore(now[ch])) === json(olds[ch].ink)) && json(r.slots.a['x>y'].ink) === json(now.a.ink) && r.slots.a['start>y'].main === true && json(olds) === kept && r.missing.length === 0, json([...'amih'].map((ch) => [ch, now[ch].foot.added, same(now[ch], olds[ch])])));
+  check('S52 a j gets nothing: it was left off on the way out of its tail; its ink and its figures are as they were, and it is said', now.j.foot.added === 0 && json(now.j.ink) === json(olds.j.ink) && json(now.j.params) === json(olds.j.params) && json(now.j.median) === json(olds.j.median) && /nothing to put back/.test(F.footText(F.feetOf(now).find((x) => x.ch === 'j'))));
+  check('S52 no other letter is touched, a second time does nothing, and one whose word is not here is left for later and named', now.n === olds.n && F.restoreFeet(now, r.slots, of, sys).picks === now && (() => { const q = F.restoreFeet(olds, {}, new Map([['a', of.get('a')]]), sys); return q.picks.m === olds.m && !q.picks.m.foot && q.picks.a.foot.added > 0 && q.missing.join() === 'm,i,h,j'; })());
+  const g0 = one('m').g, big = { ...olds.m, ink: olds.m.ink.map((st) => st.map(([u, v]) => [u, v].map((x) => Math.round(x * 1037) / 1000))) }, other = of.get('m').find((g) => g.sp !== g0.sp), f = F.footOf(big, g0);
+  check('S52 found again after its sheet was measured anew, by the ink itself; never in another word’s ink', f && f.add.length === now.m.foot.added && Math.abs(f.add[f.add.length - 1][1] - 1.037 * end(now.m)[1]) < 0.004 && F.footOf(olds.m, other) === null && F.withFoot(olds.m, other, sys) === olds.m);
+  // cut above the bottom: as far as the cut, and said
+  const rec = g0.rec, pc = rec.pieces[rec.pieces.length - 1], st = K.wordReps(g0.sp)[rec.rep].strokes.find((x) => x.index === pc.stroke), last = st.uv.findIndex((p) => Math.abs(p[0] - olds.m.ink[0][olds.m.ink[0].length - 1][0]) < 0.001 && Math.abs(p[1] - olds.m.ink[0][olds.m.ink[0].length - 1][1]) < 0.001);
+  const early = F.withFoot(olds.m, { ...g0, rec: { ...rec, pieces: [{ ...pc, to: last + 1.5 }] } }, sys);
+  check('S52 where the cut itself stands above the bottom the foot ends at the cut, for what is past it is the next letter’s, and it says so', early.foot.added === 1 && early.foot.cut === true && /as far as the cut/.test(F.footText(F.feetOf({ m: early })[0])) && !now.m.foot.cut, json([early.foot, last]));
+  // read again with it, shown, and in the file
+  const top = (e) => Math.max(...e.median[e.foot.stroke].map((p) => p[1])), foot = (e) => Math.min(...e.median.flat().map((p) => p[1]));
+  check('S52 it is read again with its foot: it stands on the line and reaches its height', [...'amih'].every((ch) => Math.abs(top(now[ch]) - (ch === 'h' ? 2 : 0.9)) < 0.005 && Math.abs(foot(now[ch])) < 0.005 && now[ch].median[now[ch].foot.stroke].length === now[ch].ink[now[ch].foot.stroke].length), json([...'amih'].map((ch) => [top(now[ch]), foot(now[ch])])));
+  const shown = F.feetOf(now), m = shown.find((x) => x.ch === 'm'), mw = olds.m.median.flat();
+  check('S52 shown before and after: before is the drawing it had, to a thousandth; what came back is drawn apart', shown.map((x) => x.ch).join('') === 'amihj' && m.plain.flat().every((p, i) => Math.abs(p[1] - mw[i][1]) < 0.002 && Math.abs(p[0] - mw[i][0]) < 0.004) && m.added.length === now.m.foot.added + 1 && (F.footSvg(m).match(/data-foot=/g) || []).length === 3 && /of its last foot put back, to where the pen turns/.test(F.footText(m)) && /not looked at yet/.test(F.footText(F.feetOf({ m: olds.m })[0])), F.footText(m));
+  const f1 = CH.mergeSpec(CH.emptySpec(), olds, sys, 1), f2 = CH.mergeSpec(f1, now, sys, 2), f3 = CH.mergeSpec(f2, now, sys, 3), f4 = CH.mergeSpec(f2, olds, sys, 4), inFile = (d, ch) => d.letters.find((e) => e.letter === ch);
+  check('S52 in the file it is one new revision, the foot in the ink and nothing in the history; a browser that has not looked yet never takes it off', f2.revision === 2 && f3.revision === 2 && f4.revision === 2 && json(inFile(f2, 'm').ink) === json(now.m.ink) && json(inFile(f4, 'm').ink) === json(now.m.ink) && f2.letters.every((e) => e.history.length === 0) && CH.validateSpec(f2).length === 0);
 }
 async function partFortyNine() {
   const P = await import(NODE_MOD['hand-page.js'] || here('hand-page.js')), KEEP = await import(NODE_MOD['hand-page-store.js'] || here('hand-page-store.js'));
@@ -4915,11 +4958,13 @@ async function partTwo(overrides = {}, only = null) {
     /* The context slots and the slant on the page (docs/hand-slots-plan.md): letters written alone for the classes, words that
        begin with a T, and a main T chosen before slots existed. */
     const surf = { ...surfaceFor(4, 21), pxPerMm: 5.2, cssWidth: 900, cssHeight: 700 };
-    const words = ['hand', 'half', 'under', 'number', 'river', 'error', 'time', 'linen', 'women', 'little', 'the', 'heron'].map((w, k) => asWord(surf, w, writeJoined(w, 4, surf, { ...REAL, perRow: 1, seed: 11 + k }), { createdAt: 1000 + k }));
+    const words = ['hand', 'half', 'under', 'number', 'river', 'error', 'time', 'linen', 'women', 'little', 'the', 'heron', 'just'].map((w, k) => asWord(surf, w, writeJoined(w, 4, surf, { ...REAL, perRow: 1, seed: 11 + k }), { createdAt: 1000 + k }));
     const caps = [['T', 'he'], ['T', 'o'], ['T', 'en'], ['T', 'ime'], ['T', 'ent'], ['F', 'elt'], ['E', 'dit']].map(([c, r], i) => capitalWord(c, r, surf, 70 + i, 2000 + i).sp), lib = [...aloneLetters(), ...words, ...caps];
     const main = { letter: 'T', form: 1, date: '2026-12-31', source: 'one', glyph: 'w-The-2000/0/0', word: 'The', at: 0, params: { targetTop: 1.9, scaleY: 1, shearDeg: 17, sheared: true, targetSlant: 17, measured: { slant: 0, top: 1.7 } }, ink: MODELS.T, median: MODELS.T.map((st) => st.map(([u, v]) => [u + v * Math.tan((17 * Math.PI) / 180), v])) };
     const mainS = { ...main, letter: 'S', glyph: 'w-Sun-1/0/0', word: 'Sun', ink: MODELS.S || MODELS.s, median: MODELS.T };
-    await browserRun(overrides, { touch: true, viewport: { width: 890, height: 626 }, settings: { keySeen: true, targetPicks: { T: main, S: mainS } }, body: async ({ page, base, errors }) => {
+    // an i chosen before its foot was kept, and a j, from words on the page (hand-foot.js)
+    const KC = await import(NODE_MOD['hand-cut.js'] || here('hand-cut.js')), LM = await import(NODE_MOD['hand-models.js'] || here('hand-models.js')), learned = await LM.learnModels(lib), stems = (w, ch) => { const sp = KC.withCuts(lib.find((x) => x.text === w), learned), rec = sp.glyphs.find((r) => r.ch === ch && !r.flagged), ink = KC.trimJoins(KC.glyphUnit(sp, rec), rec.i ? 0.3 : 0, 0.25).strokes.map((st) => st.uv.map((p) => p.map((v) => Math.round(v * 1000) / 1000))); return { ...main, letter: ch, glyph: `${sp.id}/${rec.rep}/${rec.i}`, word: w, at: rec.i, ink, median: ink }; }, mainI = stems('time', 'i'), mainJ = stems('just', 'j');
+    await browserRun(overrides, { touch: true, viewport: { width: 890, height: 626 }, settings: { keySeen: true, targetPicks: { T: main, S: mainS, i: mainI, j: mainJ } }, body: async ({ page, base, errors }) => {
       await page.goto(`${base}/hand.html#/`);
       await page.evaluate((list) => new Promise((res) => { indexedDB.open('em-hand').onsuccess = (e) => { const t = e.target.result.transaction('specimens', 'readwrite'); for (const x of list) t.objectStore('specimens').put(x); t.oncomplete = res; }; }), lib);
       await page.reload(); await page.evaluate(() => __hand.recut());
@@ -4932,6 +4977,8 @@ async function partTwo(overrides = {}, only = null) {
       check('P50 each slot draws the form it uses beside what she usually writes there', await drawn('[data-slot-form="0"]') > 40 && await drawn('[data-slot-usual="0"]') > 40);
       const again = JSON.parse(a.picks), same = ({ params: _p, median: _m, ...e }) => JSON.stringify(e), high = Math.max(...again.T.median.flat().map((q) => q[1]));
       check('P50 the T and S chosen before Jan 1 are read again when the chooser opens: the example, its word, date and ink are the same, to the byte; the S is not turned any more', same(again.T) === same(main) && same(again.S) === same(mainS) && again.T.params.reading === 2 && Math.abs(high - again.T.params.targetTop) < 0.01 && again.S.params.sheared === false, JSON.stringify([again.T.params, again.S.params]));
+      const feet = (ch, was) => { const { foot, ink, ...e } = again[ch], { ink: old, ...o } = was; return { foot, ends: ink[0].length - old[0].length, held: JSON.stringify(ink.map((st, i) => st.slice(0, old[i].length))) === JSON.stringify(old), same: same(e) === same(o) }; }, fi = feet('i', mainI), fj = feet('j', mainJ);
+      check('P50 an i chosen before gets its last foot back from the word it came from, and a j gets nothing; both are the same letter, example, word and date, and hold every point they held', fi.held && fi.same && fi.foot?.added > 2 && fi.ends === fi.foot.added && fj.held && fj.same && fj.foot?.added === 0 && fj.ends === 0, JSON.stringify([fi, fj]));
       const key = a.slots[1].key, after = key.split('>')[1];
       await page.click(`[data-slot-edit="${key}"]`, { timeout: 4000 }).catch(() => {}); await ready(); await page.waitForTimeout(400);
       const b = await look();
@@ -4949,9 +4996,11 @@ async function partTwo(overrides = {}, only = null) {
       check('P50 put back, it is the main T again, on the page and in the file', e.slots.every((x) => !x.own) && e.picks === a.picks && spec2.letters.find((x) => x.letter === 'T').slots.every((x) => !x.form), JSON.stringify(e.slots));
       // what the slots are, and what the slant does
       await page.click('a[href="#/picks"]'); await page.waitForSelector('#picksShear figure, #picksShear p', { timeout: 30000 }); await page.waitForTimeout(200);
-      const p = await page.evaluate(() => ({ of: [...document.querySelectorAll('#picksSlots > [data-slots-of]')].map((x) => x.dataset.slotsOf).join(''), rows: [...document.querySelectorAll('[data-slots-of="T"] tbody tr')].map((x) => [x.dataset.slot, Number(x.children[1].textContent)]), none: document.querySelector('[data-slots-of="R"]').textContent, shear: [...document.querySelectorAll('[data-shear]')].map((x) => [x.dataset.shear, x.querySelectorAll('path[data-way]').length, x.querySelector('figcaption').textContent]), basis: document.getElementById('picksBasis').textContent, left: document.getElementById('picksLeft').textContent, over: document.documentElement.scrollWidth - innerWidth, picks: JSON.stringify(__hand.settings().targetPicks) }));
+      const p = await page.evaluate(() => ({ of: [...document.querySelectorAll('#picksSlots > [data-slots-of]')].map((x) => x.dataset.slotsOf).join(''), rows: [...document.querySelectorAll('[data-slots-of="T"] tbody tr')].map((x) => [x.dataset.slot, Number(x.children[1].textContent)]), none: document.querySelector('[data-slots-of="R"]').textContent, shear: [...document.querySelectorAll('[data-shear]')].map((x) => [x.dataset.shear, x.querySelectorAll('path[data-way]').length, x.querySelector('figcaption').textContent]), basis: document.getElementById('picksBasis').textContent, left: document.getElementById('picksLeft').textContent, feet: [...document.querySelectorAll('[data-foot-of]')].map((x) => [x.dataset.footOf, x.querySelectorAll('path[data-foot]').length, x.querySelector('figcaption').textContent]), over: document.documentElement.scrollWidth - innerWidth, picks: JSON.stringify(__hand.settings().targetPicks) }));
       check('P50 T, F, R and S each with their slots and how many examples each holds, the same as under the letter', p.of === 'TFRS' && a.slots.every((x) => p.rows.some(([k, n]) => k === x.key && n === x.n)) && /No R in your words/.test(p.none), JSON.stringify([p.of, p.rows]));
       check('P50 the T, whose stem she wrote upright, stands beside itself as written, with what the slant rests on said and the letters left alone; nothing is changed by looking', p.shear.length === 1 && p.shear[0][0] === 'T' && p.shear[0][1] === 2 && /its stem leaned -?0\.\d°, turned \+2\d\.\d° to 2\d\.\d°/.test(p.shear[0][2]) && /^S: no stem to read/.test(p.left) && /The slant every capital is turned to/.test(p.basis) && p.picks === a.picks, JSON.stringify(p.shear));
+      check('P50 and beside them the i without its last foot and with it, the part that came back drawn apart, and the j that had none to get', p.feet.map((x) => x.slice(0, 2).join()).join(' ') === 'i,3 j,2' && /of its last foot put back, to where the pen turns/.test(p.feet[0][2]) && /nothing to put back/.test(p.feet[1][2]), JSON.stringify(p.feet));
+      if (process.env.SHOT_FEET) { await page.evaluate(() => document.getElementById('picksFeet').previousElementSibling.scrollIntoView()); await page.screenshot({ path: process.env.SHOT_FEET }); }
       await page.setViewportSize({ width: 466, height: 678 }); await page.waitForTimeout(200);
       const over = [await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)];
       await page.evaluate(() => { location.hash = '#/choose/T'; }); await ready(); over.push((await look()).over);
@@ -5164,6 +5213,7 @@ async function partTwo(overrides = {}, only = null) {
 
 /* ---------------------------------------------------- negative control */
 const MUTANTS = [
+  { id: 'the-page-never-looks-for-the-foot', file: 'hand.js', breaks: ['P50'], from: "restoreFeet(r.picks, r.slots, choose.glyphs, choose.sys);", to: "restoreFeet(r.picks, r.slots, new Map(), choose.sys);" },
   { id: 'a-slot-writes-over-the-main-form', file: 'hand.js', breaks: ['P50'], from: "    if (ideal.slot) { slots.take(ch, ideal.slot, entry); return; }\n", to: "" },
   { id: 'a-slot-shows-every-letter', file: 'hand.js', breaks: ['P50'], from: "const at = ideal.ch === ch ? ideal.slot : null, id", to: "const at = null, id" },
   { id: 'the-file-leaves-the-slots-out', file: 'hand.js', breaks: ['P50'], from: "{ own: settings.targetSlots, slots:", to: "{ own: {}, slots:" },
@@ -5288,8 +5338,18 @@ const SCORE_MUTANTS = [
   { id: 'the-float-is-stretched-too', file: 'hand-choose.js', breaks: ['S51 read again, each stands'], from: "at = standingOf(e.ink, ch), stem", to: "at = { ...standingOf(e.ink, ch), foot: 0 }, stem" },
   { id: 'the-dot-is-stretched-with-the-stem', file: 'hand-choose.js', breaks: ['S51 the dot of an i'], from: "const marks = 'ij'.includes(ch) ?", to: "const marks = false ?" },
   { id: 'an-s-is-stretched-upwards-only', file: 'hand-choose.js', breaks: ['S51 an S is the S'], from: "STEMLESS.includes(ch) ? scaleY : 1,", to: "1," },
-  { id: 'reading-again-counts-as-choosing-again', file: 'hand-choose.js', breaks: ['S51 in the file a choice read again'], from: "{ by.set(e.letter, { ...cur, params: e.params, median: e.median }); changed = true; }", to: "{ by.set(e.letter, { ...cur, params: e.params, median: e.median, history: [{ date: cur.date }] }); changed = true; }" },
+  { id: 'reading-again-counts-as-choosing-again', file: 'hand-choose.js', breaks: ['S51 in the file a choice read again'], from: "{ ...cur, params: e.params, median: e.median, ...(e.foot", to: "{ ...cur, history: [{ date: cur.date }], params: e.params, median: e.median, ...(e.foot" },
   { id: 'it-is-read-again-every-time', file: 'hand-choose.js', breaks: ['S51 no choice is changed'], from: " || e.params.reading === READING ||", to: " ||" },
+  { id: 'the-foot-follows-the-join', file: 'hand-foot.js', breaks: ['S52'], from: "const stop = Math.min(turn, to);", to: "const stop = to;" },
+  { id: 'the-foot-goes-past-the-cut', file: 'hand-foot.js', breaks: ['S52 where the cut'], from: "const stop = Math.min(turn, to);", to: "const stop = turn;" },
+  { id: 'a-sinking-join-is-a-foot', file: 'hand-foot.js', breaks: ['S52 the pen turns'], from: "const LEVEL = 0.34;", to: "const LEVEL = 0.01;" },
+  { id: 'no-foot-comes-back', file: 'hand-foot.js', breaks: ['S52 an a, m, i or h'], from: "  if (!f.add.length) return { ...e, foot };", to: "  return { ...e, foot };" },
+  { id: 'every-letter-gets-a-foot', file: 'hand-foot.js', breaks: ['S52 no other letter'], from: "export const FOOTED = 'amihj';", to: "export const FOOTED = 'amihjnu';" },
+  { id: 'a-foot-from-any-word', file: 'hand-foot.js', breaks: ['S52'], from: "const SAME = 0.0015;", to: "const SAME = 90;" },
+  { id: 'a-sheet-measured-again-is-not-found', file: 'hand-foot.js', breaks: ['S52 found again'], from: "if (k > 0.5 && k < 2 && fits(end, k))", to: "if (false)" },
+  { id: 'the-old-figures-stay-with-the-foot', file: 'hand-foot.js', breaks: ['S52 it is read again'], from: "  return readAgain({ ...e, ink, foot, params: { ...e.params, reading: null,", to: "  return readAgain({ ...e, ink, foot, params: { ...e.params," },
+  { id: 'a-new-choice-has-no-foot', file: 'hand-ideal.js', breaks: ['S52'], from: "  return withFoot({ ...specEntry(", to: "  return ((e) => e)({ ...specEntry(" },
+  { id: 'the-file-keeps-the-clipped-ink', file: 'hand-choose.js', breaks: ['S52 in the file'], from: "...(e.foot ? { foot: e.foot, ink: e.ink } : {})", to: "" },
   { id: 'a-doubtful-cut-is-listed-as-clean', file: 'hand-index.js', breaks: ['S51 the letter list', 'S51 read back'], from: "flagged ? 0 : 1,", to: "1," },
   { id: 'the-list-holds-words-she-left-out', file: 'hand-index.js', breaks: ['S51 the letter list'], from: "glyphs.filter((g) => !g.rec.why.includes('out'))", to: "glyphs" },
   { id: 'the-class-after-is-the-letter-s-own', file: 'hand-index.js', breaks: ['S51 the letter list'], from: "classAfter(word, i, cc), flagged", to: "classAfter(word, Math.max(0, i - 1), cc), flagged" },

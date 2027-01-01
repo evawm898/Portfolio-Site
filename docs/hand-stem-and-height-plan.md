@@ -1,6 +1,6 @@
 # /hand — a letter read by its stem and from where it stands, and the letter list (Jan 1, 2027)
 
-Resume point for a fresh session. Read this before touching `hand-stand.js`, `hand-index.js`, `drawnTo` / `readAgain` in `hand-choose.js`,
+Resume point for a fresh session. Read this before touching `hand-stand.js`, `hand-foot.js`, `hand-index.js`, `drawnTo` / `readAgain` in `hand-choose.js`,
 `hand-shear.js` or `tools/hand-target.mjs`.
 
 ## The brief (Eva, Jan 1, after looking at the slant pairs)
@@ -44,6 +44,21 @@ Measured on her file of Jan 1 (52 letters). Every stored height reproduces from 
 - **Lowercase, 22.1°:** 784 letters written alone, also read whole. The 14 stemmed ones she chose run from 19° to 37°, middle 26.6°.
 - So both targets may be a few degrees too upright. They were NOT changed: that is Eva's. The letter list carries each stem's lean, which will say.
 
+## The last foot put back (`hand-foot.js`, Eva, later on Jan 1)
+
+- **What was lost.** A letter is cut from the next where the join is lowest (`cutPoint`). In an a, m, i or h that is the bottom of its last leg. `trimJoins` then takes another
+  0.25 off the end as the next letter's doing, and that quarter was the leg's own foot: 0.16 in the middle on the test writing.
+- **What comes back** is her own ink from there to where the pen turns at the bottom (`turnAt`: it goes down by less than 20 degrees over the next 0.05). Her rule: nothing of the
+  stroke that goes on to the next letter, or letters would overlap when set as words. Never past the cut either; where the cut is above the bottom, it says so.
+- **j has nothing missing.** It was left off on the way out of its tail, so only the join was taken. Its 2.23 was its dot, stretched; with the height fix the letter stands 0.90
+  high and the dot 1.96, against an ascender line of 1.94.
+- **It happens in her browser**, when the chooser or `#/picks` opens, since the words are only there. The ink is found by comparing every point of it, at the scale of today or the one
+  it was stored at. A choice whose word is not there is left for the next time, and `#/picks` names it.
+- **The choice does not change**: letter, example, word, place, date and every point it held stay. `foot` on the entry says how many points were added and how it was read before,
+  so it can be shown and taken off again. In the file: one new revision, nothing in the history.
+- It is read again with its foot, so height and turn move a little. An a chosen with its last leg cut short had no stem long enough to read and was not turned; with its foot
+  it may have one, and then it is turned like the others.
+
 ## The letter list (`hand-index.js`)
 
 Settings → Data → "export the letter list". `em-hand-letters` version 1: letter, word, place, class before (`entry`), class after (`exit`), clean or not, sheet, copy,
@@ -51,12 +66,12 @@ and the stem's lean (added so that the targets above can be checked). Under 60 c
 
 ## Left as they are, and known
 
-- **Taking the join off a letter's end takes part of its last foot too** (`trimJoins`, 0.25 of stroke): on the test writing the last leg of a, m, n, h, l ends 0.13 to 0.19 higher
-  than it was written, and in her stored a, m, i and h it visibly stops short of the line. This is the same cause as the ends that hung in the air.
-  The whole letter is still in her browser. Restoring it changes the ink of a choice, so it is Eva's to say.
+- **u stops short in the same way** (the one she chose, from "January", ends 0.24 above where it stands, still coming down), and it looks as if f may too. She named a, m, i, h
+  and j, so nothing was done to u or f. Adding one is a letter in `FOOTED`.
+- A letter in `#/choose` is still drawn, compared and grouped without its foot; the foot is added when it is taken. So no example changes its place there.
 - A D's flourish counts as its height, so the D itself is smaller than her other capitals.
 - Her a was written at 0.50 and is made 1.79 times as tall without being made wider.
 
 ## Checks
 
-S51 (Node) and P50 (the page) in `tools/verify-hand.mjs`, with fifteen planted faults.
+S51, S52 (Node) and P50 (the page) in `tools/verify-hand.mjs`, with twenty-six planted faults.

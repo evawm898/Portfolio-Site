@@ -391,7 +391,7 @@ circle.hd-chart-line--current { fill: var(--hd-petrol); }
 .hd-slot-table th { text-align: left; font-weight: 400; color: var(--hd-dim); font-size: 11px; }
 .hd-slot-table th, .hd-slot-table td { padding: 5px 12px 5px 0; border-bottom: 1px solid var(--hd-line); vertical-align: top; }
 .hd-slot-thin td { color: var(--hd-dim); }
-.hd-shears { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+.hd-shears { margin-bottom: 12px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
 .hd-shear { border: 1px solid var(--hd-line); padding: 8px; --pick: var(--color-petrol); color: var(--hd-ink); }
 .hd-shear svg { display: block; width: 100%; height: auto; }
 .hd-shear figcaption { font-size: 12px; line-height: 1.5; color: var(--hd-dim); }

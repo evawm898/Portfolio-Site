@@ -8,6 +8,7 @@
 
 import { slotsOf, slotText, slotsReport, wordsText, notFirst, ownAt, ownCount, giveOwn, backToMain, earlier, SLOT_N, SLOT_LEAST } from './hand-slots.js';
 import { shearedPicks, shearText, leftAlone, leftText, pairSvg, capSlantBasis, basisText, SHEAR_SHOWN } from './hand-shear.js';
+import { feetOf, footText, footSvg } from './hand-foot.js';
 import { examplesOf, kindsOf } from './hand-ideal.js';
 import { unitOf } from './hand-choose.js';
 
@@ -59,7 +60,7 @@ export function mount({ $, esc, here }) {
   /* /hand#/picks */
   function report() {
     const { glyphs, sys } = here.data(), letters = [...ASKED_LETTERS].filter((ch) => glyphs.has(ch)), rows = shearedPicks(here.picks(), here.own());
-    return [...letters.flatMap((ch) => slotsReport(ch, slotsFor(ch))), '', `Turned ${SHEAR_SHOWN}° or more: ${rows.length}.`, ...rows.map((r) => `  ${r.ch}${r.key ? ` (${slotText(r.key)})` : ''}${r.word ? ` from “${r.word}”` : ''}: ${shearText(r)}`), ...leftText(leftAlone(here.picks())), ...basisText(capSlantBasis(sys.natural, glyphs, unitOf))].join('\n');
+    return [...letters.flatMap((ch) => slotsReport(ch, slotsFor(ch))), '', `Turned ${SHEAR_SHOWN}° or more: ${rows.length}.`, ...rows.map((r) => `  ${r.ch}${r.key ? ` (${slotText(r.key)})` : ''}${r.word ? ` from “${r.word}”` : ''}: ${shearText(r)}`), ...leftText(leftAlone(here.picks())), '', 'The last foot of a, m, i, h and j:', ...feetOf(here.picks()).map((r) => `  ${footText(r)}`), '', ...basisText(capSlantBasis(sys.natural, glyphs, unitOf))].join('\n');
   }
   function picksPage() {
     const { glyphs, sys } = here.data(), table = (ch) => {
@@ -73,6 +74,7 @@ export function mount({ $, esc, here }) {
     if ($('picksRest')) $('picksRest').addEventListener('toggle', (e) => { if (e.target.open && e.target.children.length === 1) e.target.insertAdjacentHTML('beforeend', rest.map(table).join('')); });
     const rows = shearedPicks(here.picks(), here.own());
     $('picksShear').innerHTML = rows.length ? rows.map((r) => `<figure class="hd-shear" data-shear="${esc(r.ch)}">${pairSvg(r)}<figcaption><b>${esc(r.ch)}</b>${r.word ? ` from “${esc(r.word)}”` : ''}${r.key ? `, for ${esc(slotText(r.key))}` : ''}: ${esc(shearText(r))}</figcaption></figure>`).join('') : `<p class="hd-trend">None of your picks is turned ${SHEAR_SHOWN}° or more.</p>`;
+    $('picksFeet').innerHTML = feetOf(here.picks()).map((r) => `<figure class="hd-shear" data-foot-of="${esc(r.ch)}">${r.foot ? footSvg(r) : ''}<figcaption>${esc(footText(r))}</figcaption></figure>`).join('') || '<p class="hd-trend">None of these chosen yet.</p>';
     $('picksLeft').innerHTML = leftText(leftAlone(here.picks())).map((t) => `<p>${esc(t)}</p>`).join('');
     $('picksBasis').innerHTML = basisText(capSlantBasis(sys.natural, glyphs, unitOf)).map((t) => `<p>${esc(t)}</p>`).join('');
   }
