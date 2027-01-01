@@ -564,3 +564,17 @@ html { scroll-padding-top: calc(3.5rem + env(safe-area-inset-top)); }
 :is(td, th) > .km-term { display: inline-block; padding: 5px 0; margin: -5px 0; }
 .km-sfanim { max-width: 52rem; margin-top: 1.2rem; }
 .km-sfanim + *, .km-sf__step .km-passes + .km-sf__text { margin-top: 1.8rem; }
+
+/* ---- "More detail": what slows the reading down, one closed block a section ---- */
+.km-more { margin-top: 2.2rem; max-width: 64rem; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.km-more > summary { cursor: pointer; padding: 0.9rem 0; font-size: 13px; color: var(--petrol-bright); list-style: none; display: flex; align-items: center; gap: 0.7rem; min-height: 24px; }
+.km-more > summary::-webkit-details-marker { display: none; }
+.km-more > summary::before { content: "+"; font-family: var(--mono); width: 1ch; }
+.km-more[open] > summary::before { content: "\2212"; }
+.km-more > summary:hover { color: var(--ink); }
+.km-more > summary:focus-visible { outline: 2px solid var(--petrol-bright); outline-offset: 3px; }
+.km-more__in { padding: 0.2rem 0 1.4rem; }
+.km-more__in > p { max-width: 46rem; font-size: 14px; line-height: 1.75; color: var(--ink); margin: 0 0 1rem; }
+.km-more__in > p b { font-weight: 500; }
+.km-more__in a { color: var(--petrol-bright); }
+.km-anchor { display: block; height: 0; }

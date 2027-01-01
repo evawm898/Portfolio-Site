@@ -13531,7 +13531,7 @@ the needles of each bed, and when and why does a loop have to be transferred. Fo
 - **Diagram A** (Eva, Dec 6): the hovered course petrol, the wale turquoise, the loop indigo; wales numbered along the bottom, courses
   down the left, 1 = the newest. Its jersey is Textile 101's own loop (`textile-knit-loops.js`, imported, never forked).
 - **Text.** 7,000 visible words or fewer without notes, sources and glossary (Eva, Dec 31): an animation or a drawing opens each section,
-  about 80 words say what to watch for, the rest is one closed "More detail" block or a note. Plain, factual copy.
+  about 80 words say what to watch for, the rest is one closed "More detail" block a section or a note (`verify-page.mjs` holds it). Plain, factual copy.
 - **Shared with `/narrow-webbing`**: `needleMarkup`, `makePlayer`, `bindPlay`, `mountGlossary`, `COL`, `f1`, `txt` and others are imported there from
   `knitting-machines.js`, and that page loads `knitting-machines.css`. Removing a "dead" rule or export here can break it: run its gate too.
 - **Notes.** Every small number is a link to a note; a card's text written with "(source)" gets its number from `cite()`. After adding or

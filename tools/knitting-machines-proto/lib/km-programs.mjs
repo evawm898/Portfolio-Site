@@ -91,23 +91,23 @@ const HOW = '[data-km="startfinish"] ';
 export const PANELS = [
   ...Object.keys(TRI).map(a => ({ name: '§04 notation ' + a, pick: { tab: a }, sel: '[data-km="notation"] [data-nt-passes] svg', want: () => chart(TRI[a])[1] })),
   ...Object.entries(MINI).flatMap(([p, rows]) => rows.map((_, r) => ({ name: `§04 chart ${p} row ${r + 1}`, pick: { preset: p, row: r }, sel: '[data-km="minichart"] [data-mc-passes] svg', want: () => chart(rows)[r] }))),
-  ...Object.entries(ORDER).map(([k, l]) => ({ name: '§05 ' + k, sel: `[data-km="bedorder"] [data-bo="${k}"] [data-bo-pass] svg`, want: () => l.flat() })),
-  // §12: a cast-on on one bed, every other needle tucked and then the ones it skipped, then all knit
-  { name: '§12 cast-on', sel: HOW + '[data-sf-caston-passes] svg', want: () => [pass(1, o8(1, 0), o8(0, 0), 'T.T.T.T.', '........'), pass(-1, o8(1, 1), o8(0, 0), '.T.T.T.T', '........'), pass(1, o8(1, 1), o8(0, 0), 'KKKKKKKK', '........')] },
+  ...Object.entries(ORDER).map(([k, l]) => ({ name: '§04 ' + k, sel: `[data-km="bedorder"] [data-bo="${k}"] [data-bo-pass] svg`, want: () => l.flat() })),
+  // §10: a cast-on on one bed, every other needle tucked and then the ones it skipped, then all knit
+  { name: '§10 cast-on', sel: HOW + '[data-sf-caston-passes] svg', want: () => [pass(1, o8(1, 0), o8(0, 0), 'T.T.T.T.', '........'), pass(-1, o8(1, 1), o8(0, 0), '.T.T.T.T', '........'), pass(1, o8(1, 1), o8(0, 0), 'KKKKKKKK', '........')] },
   // on two beds: a zigzag set-up course, then a tubular course on the needles it used
-  { name: '§12 cast-on, two beds', sel: HOW + '[data-sf-zigzag] svg', want: () => [pass(1, o8(1, 0), o8(0, 1), 'K.K.K.K.', '.K.K.K.K'), pass(-1, o8(1, 0), o8(0, 1), 'K.K.K.K.', '........'), pass(1, o8(1, 0), o8(0, 1), '........', '.K.K.K.K')] },
-  { name: '§12 bind-off', sel: HOW + '[data-sf-bindoff-passes] svg', want: () => { const c = chart(['RKKKKKKK', 'MRMMMMMM']); return [...c[0].filter(p => p.kind !== 'knit'), c[1][0]]; } },
-  { name: '§13 tuck increase', sel: '[data-inc="tuck"] [data-inc-strip] svg', want: () => { const c = chart(['KKKKRM', 'KKKKTK'], { empty: [5] }); return [...c[0], ...c[1]]; } },
-  { name: '§13 split increase', sel: '[data-inc="split"] [data-inc-strip] svg', want: () => chart(['KKKKSM'], { empty: [5] })[0] },
-  { name: '§13 kickback increase', sel: '[data-inc="kick"] [data-inc-strip] svg', want: () => { const c = chart(['KKKKRM', 'KKKKQK'], { empty: [5] }); return [...c[0], ...c[1]]; } },
-  { name: '§13 back miss', sel: '[data-float="back"] [data-float-pass] svg', want: () => chart(['KKKKK', 'KWWWK'])[1] },
-  { name: '§13 front miss', sel: '[data-float="front"] [data-float-pass] svg', want: () => chart(['KKKKK', 'KUUUK'])[1] },
-  // §09, what two beds unlock (needles in use drawn as holding a loop)
-  { name: '§09 jersey', sel: '[data-unlock="jersey"] svg', want: () => [pass(1, o8(1, 1), o8(0, 0), 'KKKKKKKK', '........')] },
-  { name: '§09 rib', sel: '[data-unlock="rib"] svg', want: () => [pass(1, o8(1, 0), o8(0, 1), 'K.K.K.K.', '.K.K.K.K')] },
-  { name: '§09 tube', sel: '[data-unlock="tube"] svg', want: () => [pass(0, o8(1, 1), o8(1, 1), 'KKKKKKKK', 'KKKKKKKK')] },
-  { name: '§09 half gauge', sel: '[data-unlock="half"] svg', want: () => [pass(0, o8(1, 0), o8(0, 1), 'K.K.K.K.', '.K.K.K.K')] },
-  { name: '§09 spacer', sel: '[data-unlock="spacer"] svg', want: () => [pass(0, o8(1, 1), o8(1, 1), 'KKKKKKKK', 'KKKKKKKK')] },
+  { name: '§10 cast-on, two beds', sel: HOW + '[data-sf-zigzag] svg', want: () => [pass(1, o8(1, 0), o8(0, 1), 'K.K.K.K.', '.K.K.K.K'), pass(-1, o8(1, 0), o8(0, 1), 'K.K.K.K.', '........'), pass(1, o8(1, 0), o8(0, 1), '........', '.K.K.K.K')] },
+  { name: '§10 bind-off', sel: HOW + '[data-sf-bindoff-passes] svg', want: () => { const c = chart(['RKKKKKKK', 'MRMMMMMM']); return [...c[0].filter(p => p.kind !== 'knit'), c[1][0]]; } },
+  { name: '§10 tuck increase', sel: '[data-inc="tuck"] [data-inc-strip] svg', want: () => { const c = chart(['KKKKRM', 'KKKKTK'], { empty: [5] }); return [...c[0], ...c[1]]; } },
+  { name: '§10 split increase', sel: '[data-inc="split"] [data-inc-strip] svg', want: () => chart(['KKKKSM'], { empty: [5] })[0] },
+  { name: '§10 kickback increase', sel: '[data-inc="kick"] [data-inc-strip] svg', want: () => { const c = chart(['KKKKRM', 'KKKKQK'], { empty: [5] }); return [...c[0], ...c[1]]; } },
+  { name: '§10 back miss', sel: '[data-float="back"] [data-float-pass] svg', want: () => chart(['KKKKK', 'KWWWK'])[1] },
+  { name: '§10 front miss', sel: '[data-float="front"] [data-float-pass] svg', want: () => chart(['KKKKK', 'KUUUK'])[1] },
+  // §07, what two beds unlock (needles in use drawn as holding a loop)
+  { name: '§07 jersey', sel: '[data-unlock="jersey"] svg', want: () => [pass(1, o8(1, 1), o8(0, 0), 'KKKKKKKK', '........')] },
+  { name: '§07 rib', sel: '[data-unlock="rib"] svg', want: () => [pass(1, o8(1, 0), o8(0, 1), 'K.K.K.K.', '.K.K.K.K')] },
+  { name: '§07 tube', sel: '[data-unlock="tube"] svg', want: () => [pass(0, o8(1, 1), o8(1, 1), 'KKKKKKKK', 'KKKKKKKK')] },
+  { name: '§07 half gauge', sel: '[data-unlock="half"] svg', want: () => [pass(0, o8(1, 0), o8(0, 1), 'K.K.K.K.', '.K.K.K.K')] },
+  { name: '§07 spacer', sel: '[data-unlock="spacer"] svg', want: () => [pass(0, o8(1, 1), o8(1, 1), 'KKKKKKKK', 'KKKKKKKK')] },
 ];
 
 // ------------------------------------------------------------------------------------------------

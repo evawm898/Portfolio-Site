@@ -3179,7 +3179,7 @@ export const YARN3 = [
   { id: 'D', active: '#e6f8e6', passive: '#8fc792', name: 'mint' },
 ];
 const CY = { ds: 0.4, smooth: 3, radial: 8 };   // the carrier view is far off: a coarser, lighter yarn
-// o: { view, NN, PASSES } — the same machine on fewer needles, for the close-ups in section 14
+// o: { view, NN, PASSES } — the same machine on fewer needles, for the close-ups in section 11
 export function mountCarrier3D(el, hooks, o = {}) {
   onRedraw(hooks);
   const host = el.querySelector(`[data-km3d="${o.view || 'carrier'}"]`), fabHost = o.view ? null : el.querySelector('[data-km3d="carrier-fab"]');
