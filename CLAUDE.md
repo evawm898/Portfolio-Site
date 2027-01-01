@@ -13497,77 +13497,54 @@ anything ran, results, limits, what joining the pattern core takes), then `cpu.j
 ## `/knitting-machines` — Field Notes No. 05, "Needle by Needle" (pointer only)
 
 How 3D knitting machines work. The page has two questions to answer for someone who has never seen inside one: how is yarn held on
-the needles of each bed, and when and why does a loop have to be transferred. Built from Eva's content brief (the claude.ai project
-doc `claude/knitting-machines-field-note-brief.md`); section 10 (four beds) is the one to emphasise. Two checkpoint files:
-`tools/knitting-machines-proto/PLAN-audit.md` (the December 2026 audit: every mismatch found, its sources, what is left) and
-`PLAN-howto.md` (the how-to sections). Read the audit's list before changing how a needle, a bed or a loop is drawn.
-- **NO CLAIM OF "NO CLIPPING" WITHOUT A MEASUREMENT.** Clipping was fixed by eye several times in December and came back each time.
-  `check-geometry.mjs` steps every animation (200 samples a pass and more) and measures the drawn meshes: yarn to steel ≥ 0.42 mm from
-  the yarn's centre, yarn to yarn ≥ 0.80, no bend under 0.4 mm, no jump, no stretch, labels clear of parts at 1280 and 390 px, the
-  same for the flat drawings. `check-logic.mjs` holds the page's knitting programs to machine rules, and reads back off the drawing
-  which loop is on which needle, at what height, with which letter. The target is zero, over everything, after every change: the
-  animations share their code. Something that looks wrong and passes is a missing rule: add the rule, and a planted fault for it.
-- **One moment, drawn three ways.** `knitting-machines-yarn.js`: the machine in mm (beds, needle, cams: `BEDS`, `NEEDLE`, `HEIGHT`,
-  `STAGE`) and `Cloth`, a row of needles running a program of passes (`K` knit, `T` tuck, `M` miss, `H` hold, `GIVE`/`TAKE` a
-  hand-over, `rack`); `cloth.when(t)` is the moment, t the carriage's place in needle pitches. `knitting-machines-scene.js`: the frame
-  every animation has (steps, buttons, scrubber, caption) and the loop map. `knitting-machines-3d.js`: the 3D views.
-  `knitting-machines-animations.js`: what each animation shows. The captions are the page's own text, one `<li>` a step.
-- **The yarn is solved, not keyed.** Its shapes come from an offline solver (`tools/knitting-machines-proto/solve/README.md`): yarn
-  that cannot stretch, held clear of the steel and of itself, packed as clips in `knitting-machines-data/`. Change a needle, a bed or a cam and
-  they have to be solved again. Never hand-place a loop. A new situation (another transfer, another hold) is a new scene there.
-- **Without WebGL** the page draws the same scene itself (`knitting-machines-soft.js`): there are no hand-drawn fallbacks to keep in step.
-- **The main 3D views are in PERSPECTIVE** (Eva, Dec 26: the audit's parallel views, seen square on, read as flat diagrams, "the 3D
-  animations were removed"). `makeView`'s `persp` is the eye's distance in mm; the frame is the same one, held at the point looked at
-  (an off-axis frustum, so labels and padding work as before). `hold` gives the points that must be in the picture instead of a box.
-  The views "from the side" and of the fabric stay parallel: they are sections, and the logic check reads them. The software
-  renderer draws both kinds. The cast-on has a 3D view since Dec 26 (`caston.json`, a `bare` scene: the page's whole bed, on empty needles; its
-  order is needles 2, 4, 6, 8, then 7, 5, 3, 1, then all knit, so each row ends on a needle that took the yarn). The bind-off has one since Dec 27 (`bindoff.json`, five needles;
-  `solve/scenes/bindoff.sh` is its whole recipe, and its film touches and repair windows belong to that one solve). Intarsia
-  and plating have 3D views since Dec 27 (§14's cards; `plating.json`, `intarsia.json`): a pass may lay a second yarn (`plus: [{ by, from, to,
-  off }]`, its rows named `PLY` = 100 higher), a fabric knitted before the scene has a yarn (`old: 'A'`), and a carrier that is not feeding waits
-  where its last pass left it. In plating both yarns run through ONE drawn eyelet. Intarsia's order is A across with a tuck, B across through
-  it, A back, B back: a tuck whose two legs both ran back into its own block would not be round the needle. `check-logic` holds plating's
-  second yarn to every hook (`ply`).
-- **Bed geometry** (front bed against two sources or more: F1 to F14 in the plan). Lower beds 45° each side; a 5 mm gap at a 5.08 mm
-  pitch; every hook opens UP, away from the gap, on every bed, in the flat drawings too; at rest a head is level with the bed's edge;
-  opposite needles pass a quarter pitch to the side of each other; the transfer spring is one leaf on one side of the stem, the
-  shoulder is another part. **Upper beds lie almost flat, 8°, not crossed** (Eva, Dec 10; US 4,905,483, FIG. 1). On a four-bed the
-  FRONT layer's reverse stitches are knitted on the BACK upper bed: up, knit, down, inside one stroke.
-- **Colour.** Petrol for interface marks and for knitted yarn; the yarn being laid light teal; the followed loop plum, letter A, from the
-  first frame to the last (`HUE` in scene.js, `PAL` in 3d.js). Several yarns: A petrol, B plum, C indigo, D mint. Words in a drawing are
-  ink, dim or petrol. Maker names appear only as citations, in the sources and in sections 17 and 18.
+the needles of each bed, and when and why does a loop have to be transferred. Four beds is the part to emphasise. Checkpoint files in
+`tools/knitting-machines-proto/`: `PLAN-restore.md` (Dec 31: the original animations back, the clipping, the text cut),
+`PLAN-audit.md` (the December audit; its findings F1 to F14 on the front bed stand) and `PLAN-howto.md`.
+- **THE 3D ENGINE IS NOT REWRITTEN, REPLACED OR SIMPLIFIED (Eva, Dec 31).** `knitting-machines-3d.js` was tuned over many sessions with
+  Eva's feedback; the audit swapped it for a player of offline-solved clips and Eva had it put back. Clipping is fixed by adjusting
+  paths, timing and clearances inside it. A fix that needs more than a local change is put to Eva first, with before and after frames.
+- **How a yarn is drawn.** Hand-placed control points (`knitRow`: `row.model` says where each needle is and what each loop does,
+  `row.shape` places the points), a smooth path through them (`yarnPath`), the new yarn kept clear of the old (`keepClear`), then
+  `relaxYarns` pushes yarn off yarn, steel and bed. `transferRig` is one loop going over to the other bed, `liveFabric` the fabric face on,
+  `warpFabric` the warp knitting. A comment that says "Eva, Dec …" records a ruling: keep it with its code.
+- **The code is shared**: a change to a row's shape or timing reaches almost every animation. Run the checks over all of them after it.
+- **NO CLAIM OF "NO CLIPPING" WITHOUT A MEASUREMENT.** `check-geometry.mjs` steps every animation as the page draws it (`PROBE.view`,
+  240 samples a pass and up, halved wherever something moves fast) and measures the drawn meshes: steel, yarn on yarn, bends, corners,
+  jumps, lengths; labels at 1280 and 390 px; the flat drawings. `check-logic.mjs` holds the knitting programs to machine rules and reads
+  back off the drawing which loop is on which needle. The target is zero, over everything. Something that looks wrong and passes is a
+  missing rule: add the rule, and a planted fault for it (`--negative-control`).
+- **The geometry check in full takes hours of CPU.** While working: `--3d --only="Animation 4 · intarsia 3" --window=0.03,0.05`
+  (`--only="=animation 1"` for an exact name). A jump reported only in a long part can be the halving budget (`K.extra`): give that stretch
+  its own part before changing the drawing.
+- **Files.** `-3d.js` the engine and every 3D view; `-animations.js` the players and captions; `-sweater.js` Animation 7's program (40
+  needles for hundreds; on two beds every other needle stays empty for transfers); `-soft.js` paints the same scenes without WebGL;
+  `-howto.js` the notation; `-families.js` the other machine families; `knitting-machines.js` the page.
+- **The main views are in perspective** (Eva, Dec 26: seen square on, they read as flat diagrams). Sections and the fabric stay parallel.
+- **Bed geometry** (F1 to F14 in the audit plan). Lower beds 45° each side, a gap one needle pitch wide; opposite needles pass a quarter
+  pitch beside each other (`BACK_DX`); every hook opens UP, away from the gap, on every bed; the transfer spring is on one side of the
+  stem. The upper beds lie almost flat, 8°, not crossed (Eva, Dec 10; US 4,905,483, FIG. 1). On four beds the FRONT layer's reverse
+  stitches are knitted on the BACK upper bed: up, knit, down, inside one stroke. F2 is not applied: at rest the hooks stand a little above the bed's edge,
+  as Eva tuned them; a trial with them level with it put the loops into the steel.
+- **Colour.** Petrol for interface marks and for the yarn already knitted; the yarn being laid light teal; the loop to follow plum. Several yarns: A
+  petrol, B plum, C indigo, D mint. Words in a drawing are ink, dim or petrol. Maker names appear only as citations, in the sources
+  and in the example sections.
 - **Diagram A** (Eva, Dec 6): the hovered course petrol, the wale turquoise, the loop indigo; wales numbered along the bottom, courses
   down the left, 1 = the newest. Its jersey is Textile 101's own loop (`textile-knit-loops.js`, imported, never forked).
-- **Animation 8, the sweater** (`knitting-machines-sweater.js` the program, `-sweater-map.js` its flat drawings): schematic and said so,
-  40 needles for hundreds; on two beds every other needle stays empty for transfers. **Animation 9, weft beside warp**
-  (`knitting-machines-warp.js`): Eva, Dec 9: "having things visually represent what is happening on the machine is the most vital part".
+- **Text.** 7,000 visible words or fewer without notes, sources and glossary (Eva, Dec 31): an animation or a drawing opens each section,
+  about 80 words say what to watch for, the rest is one closed "More detail" block or a note. Plain, factual copy.
 - **Shared with `/narrow-webbing`**: `needleMarkup`, `makePlayer`, `bindPlay`, `mountGlossary`, `COL`, `f1`, `txt` and others are imported there from
   `knitting-machines.js`, and that page loads `knitting-machines.css`. Removing a "dead" rule or export here can break it: run its gate too.
 - **Notes.** Every small number is a link to a note; a card's text written with "(source)" gets its number from `cite()`. After adding or
   cutting a citation: `node tools/knitting-machines-proto/notes.mjs --write` (drops notes nothing cites, renumbers in reading order).
-- **§04 "One stitch, three ways to write it".** `knitting-machines-howto.js`: `simulate(chart)` is the one model (cells K P T M X L R;
-  X/L/R knit once and then transfer; a knit whose loops sit across the gap gets an automatic-transfer pass first; moves park on the
-  back bed). `passSvg` draws a pass in needle notation (B row on top; knit = loop closed round the dot, tuck = open arc, miss = straight
-  past). `swatchSvg` draws the fabric as one piece per loop or float. Generic symbols on the page (× ○ v – ↑ ↖ ↗, after
-  Spencer/Underwood); machine code numbers only in the notes. "The moved stitch leans" has no source: don't write it.
-- **§05 "Which bed, in what order".** `BED_ORDER`: jersey, reverse jersey, 1×1 rib, tube, garter, each through `simulate(chart, { base,
-  auto })`. A tube's swatch is two jersey faces. Kniterate help pages refuse automated fetches: cite Spencer/Underwood instead.
-- **§12 "Starting and finishing".** Yarn in, cast-on, holding down, bind-off, waste yarn and draw thread. Cast-on and bind-off are
-  animations with a loop map (`castOn`, `bindOff` in animations.js) beside their pass strips (`BINDOFF_CHART`). Cut for want of a second source: tag/chain last loop, kickback hem, per-maker counts.
-- **§13 "Increases and floats".** `INCREASE`: widening by one needle three ways on one clock (tuck, split, kickback; MIT is the only
-  source for the kickback's use). Floats lie on the technical back; a front miss (MIT, the one source) first moves the stitches across.
-- **§14 "Colour on a flat machine".** `COLOUR`: stripes, intarsia, two-colour jacquard (float and birdseye backs), plating, each one simulator
-  run, face and back, plus a carrier plan. The intarsia join (a tuck) is drawn in the card's 3D animation; plating has one too.
-- **§15 "What goes wrong".** `FAULTS`: six cards; three print the simulator's own first warning; "Show it" stops an animation at a named step
-  (`show: { player, step, f }`). Both stacked-loop limits are given (MIT 2 to 3 on one machine; Spencer 4 successive tucks).
-- **Section index.** Two static lists: the hero's `nav.tx-toc` and the sticky `nav.km-index`. Adding, moving or renumbering a section means editing
-  both; `verify-page.mjs` fails otherwise, and holds the section order.
+- **Notation and cards.** `knitting-machines-howto.js`: `simulate(chart)` is the one model (cells K P T M X L R; X/L/R knit once and then
+  transfer; a knit whose loops sit across the gap gets an automatic-transfer pass first; moves park on the back bed). `passSvg` draws a
+  pass in needle notation, `swatchSvg` the fabric. Generic symbols on the page (× ○ v – ↑ ↖ ↗, after Spencer/Underwood); machine code
+  numbers only in the notes. "The moved stitch leans" has no source: don't write it. Kniterate help pages refuse automated fetches.
 - **Glossary.** The definitions live once, in the glossary section's `<dt data-term data-match>` list; `mountGlossary` wraps the first mention per
-  section in a `.km-term` with one shared tooltip.
-- Gates, none in CI, all with `NODE_PATH=/opt/node22/lib/node_modules` (under 12 minutes together):
-  `node tools/knitting-machines-proto/check-geometry.mjs`, `check-logic.mjs` (each `--negative-control` before a pass is quoted from a changed
-  check; `--only=` for one animation while working), `verify-page.mjs` (does the page do what it says: players, steps, controls, 3D with and
-  without WebGL, index, links), `notes.mjs`; and `tools/verify-site-mobile.mjs --only knitting` (WebKit).
+  section in a `.km-term` with one shared tooltip. **Section index:** the hero's `nav.tx-toc` and the sticky `nav.km-index`; adding, moving or
+  renumbering a section means editing both, and `verify-page.mjs` holds the order.
+- Gates, none in CI, all with `NODE_PATH=/opt/node22/lib/node_modules`: `check-geometry.mjs`, `check-logic.mjs`, `verify-page.mjs`, `notes.mjs` in
+  `tools/knitting-machines-proto/`, and `tools/verify-site-mobile.mjs --only knitting` (WebKit).
 
 ## `/narrow-webbing` — Field Notes No. 06, "Pick by Pick" (pointer only)
 

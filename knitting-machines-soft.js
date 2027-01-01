@@ -14,8 +14,13 @@ export function render(ctx, v, scene, cam) {
   scene.traverse(o => { if (o.isLight) L.push(o); }); const hemi = L.find(l => l.isHemisphereLight), suns = L.filter(l => l.isDirectionalLight).map(l => { const n = Math.hypot(l.position.x, l.position.y, l.position.z); return [l.position.x / n, l.position.y / n, l.position.z / n, l.intensity]; });
   // the way to the eye, for a highlight on steel
   const ex = cam.matrixWorld.elements[8], ey = cam.matrixWorld.elements[9], ez = cam.matrixWorld.elements[10], draw = o => {
-    if (!o.visible) return; for (const c of o.children) draw(c); if (!o.isMesh || !o.geometry.attributes.position) return;
-    const g = o.geometry, P = g.attributes.position.array, Q = g.attributes.normal?.array, K = o.material.vertexColors ? g.attributes.color.array : null, ix = g.index?.array, from = g.drawRange.start || 0, n = Math.min(ix ? ix.length : P.length / 3, g.drawRange.count === Infinity ? 1e9 : from + g.drawRange.count), m = o.matrixWorld.elements, mat = o.material, k = mat.color, both = mat.side === 2, inside = K && mat.userData.cut, metal = mat.metalness || 0;
+    if (!o.visible) return; for (const c of o.children) draw(c); if (!o.isMesh || !o.geometry?.attributes.position || (o.material.transparent && o.material.opacity < 0.6)) return;
+    if (!o.isInstancedMesh) { one(o, o.matrixWorld.elements, o.material.color); return; }
+    // (many copies of one part, each with its own place and colour)
+    const W = o.matrixWorld.elements, I = o.instanceMatrix.array, q = o.instanceColor?.array;
+    for (let i = 0; i < o.count; i++) { const E = new Float64Array(16), L = I.subarray(i * 16, i * 16 + 16); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) E[c * 4 + r] = W[r] * L[c * 4] + W[4 + r] * L[c * 4 + 1] + W[8 + r] * L[c * 4 + 2] + W[12 + r] * L[c * 4 + 3]; one(o, E, q ? { r: q[i * 3], g: q[i * 3 + 1], b: q[i * 3 + 2] } : o.material.color); }
+  }, one = (o, m, k) => {
+    const g = o.geometry, P = g.attributes.position.array, Q = g.attributes.normal?.array, K = o.material.vertexColors ? g.attributes.color.array : null, ix = g.index?.array, from = g.drawRange.start || 0, n = Math.min(ix ? ix.length : P.length / 3, g.drawRange.count === Infinity ? 1e9 : from + g.drawRange.count), mat = o.material, both = mat.side === 2, inside = K && mat.userData.cut, metal = mat.metalness || 0;
     let top = 0; if (ix) for (let i = from; i < n; i++) { if (ix[i] > top) top = ix[i]; } else top = n - 1; const N = top + 1; room(N); const np = planes.length, flip = m[0] * (m[5] * m[10] - m[6] * m[9]) - m[4] * (m[1] * m[10] - m[2] * m[9]) + m[8] * (m[1] * m[6] - m[2] * m[5]) < 0 ? -1 : 1;
     for (let i = 0; i < N; i++) {
       const a = i * 3, x = P[a], y = P[a + 1], z = P[a + 2], X = m[0] * x + m[4] * y + m[8] * z + m[12], Y = m[1] * x + m[5] * y + m[9] * z + m[13], T = m[2] * x + m[6] * y + m[10] * z + m[14];

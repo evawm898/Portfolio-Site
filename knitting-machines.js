@@ -127,7 +127,7 @@ export function makePlayer(name, el, { duration, render, loop = true, still = 0,
   };
   p.play = () => { if (p.playing) return; p.playing = true; last = performance.now(); p.raf = requestAnimationFrame(step); onState && onState(p); };
   p.pause = () => { p.playing = false; cancelAnimationFrame(p.raf); onState && onState(p); };
-  p.toggle = () => { if (p.playing) { p.userPaused = true; p.pause(); } else { p.userPaused = false; if (p.t >= 1 && !loop) p.t = 0; p.play(); } };
+  p.toggle = () => { if (p.playing) { p.userPaused = true; p.userPlayed = false; p.pause(); } else { p.userPaused = false; p.userPlayed = true; if (p.t >= 1 && !loop) p.t = 0; p.play(); } };
   p.seek = t => { p.t = clamp(t); draw(); };
   p.redraw = draw;
   draw();
@@ -136,7 +136,8 @@ export function makePlayer(name, el, { duration, render, loop = true, still = 0,
       for (const e of es) {
         p.visible = e.isIntersecting;
         if (!p.visible) { if (p.playing) p.pause(); }
-        else if (!REDUCE && !p.userPaused) p.play();
+        // (with reduced motion nothing starts on its own, but what Play has started goes on when it comes back into view)
+        else if ((!REDUCE || p.userPlayed) && !p.userPaused) p.play();
       }
     }, { threshold: 0.15 }).observe(el);
   }
@@ -150,7 +151,7 @@ export function bindPlay(btn, players) {
   players.forEach(p => { const a = p.play, b = p.pause; p.play = () => { a(); sync(); }; p.pause = () => { b(); sync(); }; });
   btn && btn.addEventListener('click', () => {
     const on = players.some(p => p.playing);
-    players.forEach(p => { p.userPaused = on; if (on) p.pause(); else { if (p.t >= 1) p.t = 0; p.play(); } });
+    players.forEach(p => { p.userPaused = on; p.userPlayed = !on; if (on) p.pause(); else { if (p.t >= 1) p.t = 0; p.play(); } });
   });
   sync();
   if (btn) btn.after(speedControl(players));
