@@ -230,7 +230,7 @@ export async function run2D(edits = {}, { quiet = false, players = PLAYERS2D } =
       const im = decodePNG(await page.locator(`svg[data-kmp="${r.i}"]`).screenshot({ animations: 'disabled' })), k = im.width / r.w, D = im.data || im.pixels || im.rgba;
       for (const t of r.T) {
         const x0 = Math.max(0, Math.floor(t.x * k)), x1 = Math.min(im.width, Math.ceil((t.x + t.w) * k)), y0 = Math.max(0, Math.floor(t.y * k)), y1 = Math.min(im.height, Math.ceil((t.y + t.h) * k));
-        if (x1 - x0 < 2 || y1 - y0 < 2) continue;
+        if (x1 - x0 < 2 || y1 - y0 < 2 || t.s.length === 1) continue;      // (a single mark, as k or ↑ at a needle or 2 in a carrier, is part of the drawing)
         // one flat colour under the words: the commonest one, and how much of the box is anything else
         const c = new Map(); let n = 0; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const q = (y * im.width + x) * 4, key = (D[q] >> 3) << 10 | (D[q + 1] >> 3) << 5 | D[q + 2] >> 3; c.set(key, (c.get(key) || 0) + 1); n++; }
         const top = [...c.entries()].sort((a, b) => b[1] - a[1])[0][0], T = [(top >> 10) << 3, ((top >> 5) & 31) << 3, (top & 31) << 3]; let bad = 0;

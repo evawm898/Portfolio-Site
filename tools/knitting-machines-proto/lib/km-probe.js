@@ -525,9 +525,9 @@
   K.text2D = ({ ids, animated }) => ids.map(i => {
     const s = document.querySelector(`svg[data-kmp="${i}"]`), out = []; if (!s || !seen(s)) return null;
     const sb = s.getBoundingClientRect(), box = { l: sb.left, r: sb.right, t: sb.top, b: sb.bottom };
-    // (an animation has to be seen whole; a still figure may be scrolled along)
+    // (an animation has to be seen whole; a still figure, and a wide map with a scroll bar of its own under a 3D view, may be scrolled along)
     let pan = null; for (let q = s.parentElement; q && q !== document.body; q = q.parentElement) { const o = getComputedStyle(q); if (/auto|scroll|hidden/.test(o.overflowX)) { pan = q; break; } }
-    if (pan && animated) { const pb = pan.getBoundingClientRect(); const off = Math.max(pb.left - sb.left, sb.right - pb.right); if (off > 1) out.push({ rule: 'drawing cut', a: 'the drawing', b: 'its panel', v: off }); }
+    if (pan && animated && !pan.classList.contains('km-scroll')) { const pb = pan.getBoundingClientRect(); const off = Math.max(pb.left - sb.left, sb.right - pb.right); if (off > 1) out.push({ rule: 'drawing cut', a: 'the drawing', b: 'its panel', v: off }); }
     const T = [...s.querySelectorAll('text')].filter(e => e.textContent.trim() && seen(e)).map(words);
     T.forEach((a, k) => {
       const off = Math.max(box.l - a.l, a.r - box.r, box.t - a.t, a.b - box.b); if (off > 0.5) out.push({ rule: 'label cut', a: a.s, b: '', v: off });

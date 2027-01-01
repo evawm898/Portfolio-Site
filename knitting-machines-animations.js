@@ -530,7 +530,7 @@ function mountGarment(root) {
       b += txt(cxp, top - 12, 'carriage', { anchor: 'middle', size: 8.5, fill: COL.petrol });
     }
     // ---- the gap and the carrier rails
-    b += `<path d="M${X(-3)},${ROW.lane - 4} H${X(NN7 + 11)} M${X(-3)},${ROW.lane + 4} H${X(NN7 + 11)}" stroke="${COL.line}" stroke-width="1"/>`;
+    b += `<path d="M${X(-2.5)},${ROW.lane - 4} H${X(NN7 + 11)} M${X(-2.5)},${ROW.lane + 4} H${X(NN7 + 11)}" stroke="${COL.line}" stroke-width="1"/>`;
     b += txt(LX, ROW.lane - 1, 'the gap:', { anchor: 'end', size: 8.5 }) + txt(LX, ROW.lane + 9, 'carrier rails', { anchor: 'end', size: 8.5 });
     b += txt(X(NN7 + 7.4), ROW.lane + 20, '4&ndash;12 parked', { anchor: 'middle', size: 8.5 });
     // ---- each bed: its needles, the loops they hold, what they do this pass
@@ -543,7 +543,7 @@ function mountGarment(root) {
     if (!four) for (const k of ['bu', 'fu']) b += txt(LX, ROW[k] + 3, 'no upper bed', { anchor: 'end', size: 8.5, fill: COL.dim }) + `<path d="M${X(-1)},${ROW[k]} H${X(NN7)}" stroke="${COL.faint}" stroke-width="0.8" stroke-dasharray="1 5"/>`;
     for (const k of rows) {
       const y = ROW[k], tw = toward(k), R = isFront(k) ? 0 : S.rack;
-      const held = S.bed[k], count = held.reduce((a, L) => a + L.length, 0);
+      const held = S.kind === 'off' ? S.bed[k].map(() => []) : S.bed[k], count = held.reduce((a, L) => a + L.length, 0);
       const tubesHere = ['B', 'A', 'C'].filter(id => held.some(L => L.some(l => l.t === id)));
       b += txt(LX, y - 2, labelOf[k], { anchor: 'end', size: 9, fill: k[1] === 'u' ? COL.petrol : COL.ink });
       b += txt(LX, y + 10, count ? `${count} loop${count > 1 ? 's' : ''} ${tubesHere.join(' ')}` : 'empty', { anchor: 'end', size: 8.5 });
@@ -591,7 +591,7 @@ function mountGarment(root) {
     }
     // ---- the sweater so far
     const R = S.rounds;
-    const drop = S.off * 22;
+    const drop = S.off * 8;
     b += txt(8, GT, 'THE SWEATER SO FAR', { size: 9.5, ls: '0.08em', fill: COL.ink });
     b += txt(W - 8, GT, 'it hangs down from the needles: cuffs and hem first', { anchor: 'end', size: 9 });
     const yr = r => YB - r * RH + drop, xl = n => X(n) - P / 2, xr = n => X(n) + P / 2;
@@ -637,12 +637,12 @@ function mountGarment(root) {
     b += txt((xl(TUBES7.C.lo) + xr(TUBES7.C.hi)) / 2, YB + 16 + drop, 'C &middot; right sleeve', { anchor: 'middle', size: 8.5, fill: COL.ink });
     b += txt(xr(TUBES7.C.hi) + 10, f1(yr(ROUNDS7.rib / 2) + 3), 'rib', { size: 8.5 });
     b += txt(xr(TUBES7.C.hi) + 10, f1(yr(sleeveTop) - 5), 'underarm', { size: 8.5 });
-    b += txt(xr(NECK7.hi) + 10, f1(yr(TOTAL) + 3), 'neck', { size: 8.5 });
+    b += txt(xr(NECK7.hi) - 2, f1(yr(TOTAL) - 5), 'neck', { size: 8.5, anchor: 'end' });
     // the round on the needles now
     if (S.kind !== 'off') {
       const rNow = S.stage >= 4 && R.Y > 0 ? sleeveTop + R.Y : Math.max(R.B, R.A, R.C);
       const yN = yr(rNow);
-      b += `<path d="M${X(-1.6)},${f1(yN)} H${X(NN7 + 1)}" stroke="${COL.petrol}" stroke-width="1" stroke-dasharray="4 3"/>` + txt(8, f1(yN - 4), 'on the needles now', { size: 8.5, fill: COL.petrol });
+      b += `<path d="M${X(-1.6)},${f1(yN)} H${f1(xr(TUBES7.C.hi) + 5)}" stroke="${COL.petrol}" stroke-width="1" stroke-dasharray="4 3"/>` + txt(8, f1(yN - 4), 'on the needles now', { size: 8.5, fill: COL.petrol });
     } else b += txt(W / 2, GT + 18, 'off the machine', { anchor: 'middle', size: 9.5, fill: COL.petrol });
     return b;
   };
