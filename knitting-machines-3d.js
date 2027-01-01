@@ -3243,7 +3243,8 @@ export function mountCarrier3D(el, hooks, o = {}) {
       if (used.has(j)) return;
       if (j >= n || mode !== 'stripes') { c.visible = false; return; }
       let q = p - 1; while (q >= 0 && yarnOfPass(q, n) !== j) q--;
-      const right = q >= 0 && q % 2 === 0;
+      let f = 0; while (q < 0 && f < 2 * n && yarnOfPass(f, n) !== j) f++;       // (not used yet: at the end its first pass starts from)
+      const right = q >= 0 ? q % 2 === 0 : f % 2 === 1;
       const x = right ? xs[NN - 1] + (3 + 1.4 * j) * P * 0.5 + 2 * P : xs[0] - (3 + 1.4 * j) * P * 0.5 - 2 * P;
       c.visible = true; c.position.copy(NF(x, EYE_U, CARRIER_N));
     });
@@ -3706,11 +3707,11 @@ export function mountGarment3D(el, hooks) {
       cut.cc.position.set(xc + 34, 7, 30); cut.cc.lookAt(xc, -2, 0);
       const C = cut.cv.lab, xl = xc;
       C('fl', four ? 'front lower' : 'front bed', tipOf('fl', 0, 0).setX(xl).addScaledVector(F.fl.dir, 9), 30, 20, true);
-      C('bl', four ? 'back lower' : 'back bed', tipOf('bl', 0, 0).setX(xl).addScaledVector(F.bl.dir, 9), -30, 20, true);
+      C('bl', four ? 'back lower' : 'back bed', tipOf('bl', 0, 0).setX(xl + half).addScaledVector(F.bl.dir, 9), 30, 20, true);
       C('fu', 'front upper', tipOf('fu', 0, 0).setX(xl).addScaledVector(F.fu.dir, 14), 24, -18, four);
       C('bu', 'back upper', tipOf('bu', 0, 0).setX(xl).addScaledVector(F.bu.dir, 14), -24, -18, four);
       const nowOp = S.now.find(o => o.op !== 'x') || S.now[0];
-      C('act', nowOp ? ({ k: 'knitting', t: 'tucking', x: 'handing its loop across', })[nowOp.op] : '', nowOp ? tipOf(nowOp.bed, nowOp.n, front(nowOp.bed) ? 0 : R, 1.4) : V(0, 0, 0), -40, -34, !!nowOp, 'is-active');
+      C('act', nowOp ? ({ k: 'knitting', t: 'tucking', x: 'handing its loop across', })[nowOp.op] : '', nowOp ? tipOf(nowOp.bed, nowOp.n, front(nowOp.bed) ? 0 : R, 1.4) : V(0, 0, 0), -40, -34, !!nowOp && Math.abs(XN(nowOp.n) - xl) < half, 'is-active');
       C('cr', st.car && act ? `carrier ${st.car}` : '', st.car ? V(carriers[st.car - 1].position.x, RAILY - 1, carriers[st.car - 1].position.z) : V(0, 0, 0), 30, -10, !!(st.car && act));
       C('fab', 'fabric, going down', V(xl, TOP - 4, 0), 30, 10, Math.max(Rr.B, Rr.A, Rr.C) > 1 && S.kind !== 'off');
       cut.cv.render(scene);

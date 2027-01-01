@@ -26,7 +26,6 @@ const colours = (name, variant, order) => ({
 });
 export const PROGRAMS = [
   cycle('Animation 1', {}, K(9)),
-  cycle('Animation 1, one after another', { wave: true }, K(9)),
   // with nothing holding the fabric down the old loop rides up with the needle: it never gets behind the
   // latch, so the new yarn only joins it in the hook, as in a tuck
   cycle('Animation 1, take-down off', { off: true }, 'T'.repeat(9)),
@@ -34,9 +33,9 @@ export const PROGRAMS = [
   // needles 1 to 4 hold their loops while 5 to 8 knit three rows
   { player: 'hold', view: 'hold', name: 'Animation 3 · hold', cost: 3, samples: 600, program: { n: 8, start: all(8), cars: { A: 8 }, passes: [-1, 1, -1].map(dir => ({ knit: '....KKKK', from: 4, to: 7, dir, car: 'A' })) } },
   // needle 4's loop onto needle 5, then a row on the seven needles that hold loops
-  { player: 'transfer', view: 'xfer', name: 'Animation 3 · transfer', samples: 900, program: { n: 8, start: all(8), cars: { A: -1 }, passes: [...moveRight(4), { knit: 'KKK.KKKK', dir: 1, car: 'A' }] } },
+  { player: 'transfer', view: 'xfer', name: 'Animation 3 · transfer', samples: 900, program: { n: 8, start: all(8), cars: { A: -1 }, passes: moveRight(4) } },       // (the row after it is shown in the fabric below)
   colours('Animation 4 · stripes 2', { mode: 'stripes', n: 2 }, [...'AABBAABBAABB']),
-  colours('Animation 4 · stripes 3', { mode: 'stripes', n: 3 }, [...'AABBCCAABBCC']),
+  colours('Animation 4 · stripes 3', { mode: 'stripes', n: 3 }, [...'ABCABCABCABC']),
   // the move of Animation 6, then the same move at the left edge, a row knit after each
   // (rowsBeside: the needles' view shows the moves, and the fabric beside it the knitting: over a knitted row the loops on the needles
   // fade over into the next ones)
