@@ -248,6 +248,7 @@ export function makeView(host, cam, o = {}) {
     const w = L.txt.getComputedTextLength ? L.txt.getComputedTextLength() : 0;
     if (anchor === 'end' && tx - w < 4) L.txt.setAttribute('x', 4 + w);
     if (anchor === 'start' && tx + w > v.cw - 4) L.txt.setAttribute('x', v.cw - 4 - w);
+    if (anchor === 'middle') L.txt.setAttribute('x', clamp(tx, Math.min(4 + w / 2, v.cw / 2), Math.max(v.cw - 4 - w / 2, v.cw / 2)));
     L.ty = ty; L.dy = dy;
   };
   // no two labels on top of each other, and none over the view's corner caption (Eva, Dec 9: "messy
@@ -271,10 +272,10 @@ export function makeView(host, cam, o = {}) {
       L.txt.setAttribute('y', L.ty);
       const bb = L.txt.getBBox();
       const box = { l: bb.x - 3, r: bb.x + bb.width + 3, t: bb.y - 2, b: bb.y + bb.height + 2 };
-      const step = bb.height + 3, dir = L.dy < 0 ? -1 : 1;
+      const step = (bb.height + 3) / 3, dir = L.dy < 0 ? -1 : 1;
       let shift = 0;
       if (placed.some(P => hit(box, P))) {
-        for (let k = 1; k <= 8 && !shift; k++) for (const sg of [dir, -dir]) {
+        for (let k = 1; k <= 24 && !shift; k++) for (const sg of [dir, -dir]) {
           const d = sg * k * step, B = { l: box.l, r: box.r, t: box.t + d, b: box.b + d };
           if (B.t < 2 || B.b > v.ch - 2) continue;
           if (!placed.some(P => hit(B, P))) { shift = d; break; }
@@ -1211,7 +1212,7 @@ export const moving = (x, F, R, tx, lift = 0, xr = x, wide = xferWide) => {
   // draws back, the latch always on the hook side of it)
   const shut = head => {
     // (as wide as the spoon: the head comes down to its legs either side of the middle)
-    const al = [-0.5, 0, 0.5].map(d => { let k = 1; while (k < head.length - 1 && head[k].x < x + d) k++; const a = head[k - 1], b = head[k], q = a.clone().lerp(b, clamp((x + d - a.x) / Math.max(1e-6, b.x - a.x))), z = F === NF ? -q.z : q.z + GAP; return latchBy((q.y + z) * S45 - ed, -1, (q.y - z) * S45, 3.2, 0.12 + 0.3 * smoothstep(-1.5, 0.5, Math.hypot((q.y + z) * S45 - ed - UV - PIV.u, (q.y - z) * S45 - PIV.n) - N.LATCH_L)).alpha; });
+    const al = [-0.5, 0, 0.5].map(d => { let k = 1; while (k < head.length - 1 && head[k].x < x + d) k++; const a = head[k - 1], b = head[k], q = a.clone().lerp(b, clamp((x + d - a.x) / Math.max(1e-6, b.x - a.x))), z = F === NF ? -q.z : q.z + GAP; return latchBy((q.y + z) * S45 - ed, -1, (q.y - z) * S45, 3.2, 0.15 + 0.27 * smoothstep(-1.5, 0.5, Math.hypot((q.y + z) * S45 - ed - UV - PIV.u, (q.y - z) * S45 - PIV.n) - N.LATCH_L)).alpha; });
     return { ...h, alpha: Math.min(...al) };
   };   // (the loop's two sides, close along the stem, reach the latch before its head does: it is up already as the head comes to it)
   if (h.mode === 'gone') { const head = inR(lift); return { head, ed, er, h: tx < 0.80 ? shut(head) : h }; }
@@ -1806,7 +1807,7 @@ export function mountCycle3D(el, hooks) {
   const cam = new THREE.PerspectiveCamera(30, 4 / 3, 0.5, 400);
   // side: the same row seen end-on, cut open through the middle needle (everything nearer removed),
   // so the one 3D view also gives the textbook side profile (Eva, Dec 6: the separate cut panel went)
-  const VIEWS = { three: { pos: V(20, 26, 34), tgt: V(0, -2.5, -3) }, wide: { pos: V(42, 46, 66), tgt: V(0, 1, -3) }, side: { pos: V(62, 2.5, -4.5), tgt: V(0, 0.5, -4.5) } };
+  const VIEWS = { three: { pos: V(24, 36.3, 41.4), tgt: V(0, 2.1, -3) }, wide: { pos: V(42, 46, 66), tgt: V(0, 1, -3) }, side: { pos: V(62, 2.5, -4.5), tgt: V(0, 0.5, -4.5) } };
   const CUT = new THREE.Plane(V(-1, 0, 0), 0.62);
   let side = false;
   const main = makeView(mainHost, cam, {
@@ -1914,7 +1915,7 @@ export function mountActions3D(el, hooks) {
   const view = makeView(host, cam);
   const controls = new OrbitControls(cam, host.querySelector('canvas'));
   controls.enablePan = false; controls.minDistance = 10; controls.maxDistance = 140;
-  const home = () => { cam.position.set(24, 27, -39); controls.target.set(-2, -1.5, -3); controls.update(); };
+  const home = () => { cam.position.set(26.1, 33.3, -41.9); controls.target.set(-2, 2.5, -3); controls.update(); };
   home();
   controls.addEventListener('change', () => hooks.redraw && hooks.redraw());
   // one cut per needle: the same moment, each needle seen from the side in its own slice of the bed
@@ -2766,14 +2767,14 @@ export function mountTwoBed3D(el, hooks) {
   const view = makeView(host, cam);
   const controls = new OrbitControls(cam, host.querySelector('canvas'));
   controls.enablePan = false; controls.minDistance = 10; controls.maxDistance = 160;
-  const home = () => { cam.position.set(14, 36, 46); controls.target.set(-2, 0, -2.5); controls.update(); };
+  const home = () => { cam.position.set(15.3, 45.1, 49.9); controls.target.set(-2, 6.2, -2.5); controls.update(); };
   home();
   controls.addEventListener('change', () => hooks.redraw && hooks.redraw());
   // the cut follows the moving loop
   const cam2 = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 400);
-  cam2.position.set(80, 0, -2.2); cam2.lookAt(0, 0, -2.2);
+  cam2.position.set(80, 4, -2.2); cam2.lookAt(0, 4, -2.2);
   const clipA = new THREE.Plane(V(-1, 0, 0), 0), clipB = new THREE.Plane(V(1, 0, 0), 0);
-  const cut = cutHost ? makeView(cutHost, cam2, { ortho: { half: 12 }, clip: [clipA, clipB] }) : null;
+  const cut = cutHost ? makeView(cutHost, cam2, { ortho: { half: 15.5 }, clip: [clipA, clipB] }) : null;
   // the fabric, face on, knitted as you watch (liveFabric)
   const fab = fabricView(fabHost, 6.6);
   const api = { home, look: (p, t) => { cam.position.set(...p); controls.target.set(...t); controls.update(); } };
@@ -2950,7 +2951,7 @@ export function mountHold3D(el, hooks) {
     const rig = transferRig(scene, xs, { cutX: [] });
     const cam = new THREE.PerspectiveCamera(30, 4 / 3, 0.5, 400);
     const view = makeView(q('xfer'), cam);
-    api.homes.push(orbit(view, cam, { pos: V(11, 44, 56), target: V(0, 1.5, -3) }, hooks));
+    api.homes.push(orbit(view, cam, { pos: V(11, 46, 56), target: V(0, 3.5, -3) }, hooks));
     const fab = fabricView(q('xfer-fab'), 5);
     // the 2D steps (0 rest, 1 up to the back bed, 2 rack, 3 down onto 5, 4 knit a row) on the rig's τ
     const tauOf = T => T < 0.2 ? 0 : T < 0.4 ? (T - 0.2) / 0.2 * 0.36 : T < 0.6 ? 0.36 + (T - 0.4) / 0.2 * 0.12 : T < 0.8 ? 0.48 + (T - 0.6) / 0.2 * 0.12 : 0.6;
@@ -3107,7 +3108,7 @@ export function mountBindOff3D(el, hooks) {
   const rig = transferRig(scene, xs, { cutX: [] });
   const cam = new THREE.PerspectiveCamera(30, 4 / 3, 0.5, 400);
   const view = makeView(host, cam);
-  const api = { home: orbit(view, cam, { pos: V(11, 44, 56), target: V(0, 1.5, -3) }, hooks) };
+  const api = { home: orbit(view, cam, { pos: V(11, 46.5, 56), target: V(0, 4, -3) }, hooks) };
   const fab = fabricView(fabHost, 5.2);
   const steps = tt => ({ up: smoothstep(0.06, 0.34, tt), rack: seg(tt, 0.36, 0.48), down: seg(tt, 0.48, 0.6) });
   api.draw = T => {

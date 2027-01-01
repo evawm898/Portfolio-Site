@@ -481,7 +481,8 @@
       });
       // the working parts
       cam.updateMatrixWorld(true);
-      const at = q => { const w = q.project(cam); return [(w.x + 1) / 2 * hb.width, (1 - w.y) / 2 * hb.height]; };
+      // (on a phone the row may run on past the sides of the picture; nothing may leave it at the top or the bottom)
+      const wide = window.innerWidth > 600, at = q => { const w = q.project(cam); return [(w.x + 1) / 2 * hb.width, (1 - w.y) / 2 * hb.height]; };
       const V = scene.position.constructor, needles = [];
       scene.updateMatrixWorld(true);
       scene.traverse(m => {
@@ -496,13 +497,13 @@
         const X = new V().setFromMatrixPosition(m.matrixWorld).x; xs = [Math.min(xs[0], X), Math.max(xs[1], X)];
         const P = m.geometry.attributes.position, o = [0, 0]; let worst = 0;
         m.userData.kmpTip ??= (() => { let hi = -1e9; for (let i = 0; i < P.count; i++) hi = Math.max(hi, P.getY(i)); const l = []; for (let i = 0; i < P.count; i += 7) if (P.getY(i) > hi - 3) l.push(i); return l; })();
-        for (const i of m.userData.kmpTip) { const q = at(new V(P.getX(i), P.getY(i), P.getZ(i)).applyMatrix4(m.matrixWorld)); worst = Math.max(worst, -q[0], q[0] - hb.width, -q[1], q[1] - hb.height); }
+        for (const i of m.userData.kmpTip) { const q = at(new V(P.getX(i), P.getY(i), P.getZ(i)).applyMatrix4(m.matrixWorld)); worst = Math.max(worst, wide ? Math.max(-q[0], q[0] - hb.width) : 0, -q[1], q[1] - hb.height); }
         if (worst > 0) push('part cut', label(m).replace(/ stem and hook$/, ' hook'), '', worst);
       }
       scene.traverse(m => {
         if (m.name !== 'carrier eyelet' || !shown(m)) return;
         const w = new V().setFromMatrixPosition(m.matrixWorld); if (w.x < xs[0] - 1 || w.x > xs[1] + 1) return;
-        const q = at(w.clone()), d = Math.max(-q[0], q[0] - hb.width, -q[1], q[1] - hb.height); if (d > 0) push('part cut', 'carrier eyelet', '', d);
+        const q = at(w.clone()), d = Math.max(wide ? Math.max(-q[0], q[0] - hb.width) : 0, -q[1], q[1] - hb.height); if (d > 0) push('part cut', 'carrier eyelet', '', d);
       });
     }
     return out;

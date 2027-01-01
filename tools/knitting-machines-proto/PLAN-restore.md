@@ -14,7 +14,7 @@ fix needs more than a local change: stop, WAITING ON EVA, with before/after fram
 | 1a engine, figures and their code back to `a628aef` | done on the branch | PR 1 |
 | 1b cast-on, bind-off, plating, intarsia on the restored engine; clip player, solver and packed clips removed | done on the branch | PR 1 |
 | 1c front-bed corrections F1 to F14 as geometry fixes | done on the branch, F2 left (see below) | PR 1 |
-| 1d comparison page on the deploy preview (never merged) | open | |
+| 1d comparison page on the deploy preview (never merged) | done (built, looked at, taken off the branch before the merge; see the pull request for its address) | PR 1 |
 | 2 clipping and bunching to zero inside the restored engine | last full sweep running | PR 1 |
 | 3 less text: 7,000 visible words or fewer without Notes, Sources, Glossary | drafted, not in the repository yet | PR 2 |
 
@@ -52,6 +52,12 @@ Everything is a path, a timing or a clearance in the restored code; no function 
 - **Animation 5.** The feeder arms stand clear of the yarn. The zones shorten the stitches; no needle goes missing.
 - **Animation 6.** 28 s instead of 22: the decreases are slower. At the edge the fabric hangs a little lower before the move, which
   is the yarn the move takes up.
+- **Every transfer** (Animations 2, 3, 6, the bind-off): the back needles stand a quarter pitch to the side, not half.
+- **Cameras.** Animations 1, 2, 6 and the bind-off stand a little further back or higher, so that a raised hook never leaves the
+  top of the picture. Words that ran past a panel's edge are kept inside it.
+- **Stripes.** A carrier that is not in use waits where its own last pass left it.
+- **Kept as Eva tuned it, though a machine does it in two steps:** in Animation 2 the transfer needle stands raised while the yarn
+  goes by over its stem. On a machine the transfer has its own cam system, after the yarn has gone by. The page says so.
 - **Animation 7.** The program follows the machine's rules (`check-logic.mjs`): 40 needles, every other one empty on two beds, so that
   each loop has a needle to go to.
 
