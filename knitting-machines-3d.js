@@ -1807,7 +1807,7 @@ export function mountCycle3D(el, hooks) {
   const cam = new THREE.PerspectiveCamera(30, 4 / 3, 0.5, 400);
   // side: the same row seen end-on, cut open through the middle needle (everything nearer removed),
   // so the one 3D view also gives the textbook side profile (Eva, Dec 6: the separate cut panel went)
-  const VIEWS = { three: { pos: V(24, 35.6, 41.4), tgt: V(0, 1.4, -3) }, wide: { pos: V(42, 46, 66), tgt: V(0, 1, -3) }, side: { pos: V(62, 2.5, -4.5), tgt: V(0, 0.5, -4.5) } };
+  const VIEWS = { three: { pos: V(25, 37.2, 43.2), tgt: V(0, 1.6, -3) }, wide: { pos: V(42, 46, 66), tgt: V(0, 1, -3) }, side: { pos: V(62, 2.5, -4.5), tgt: V(0, 0.5, -4.5) } };
   const CUT = new THREE.Plane(V(-1, 0, 0), 0.62);
   let side = false;
   const main = makeView(mainHost, cam, {
@@ -2795,12 +2795,12 @@ export function mountTwoBed3D(el, hooks) {
     L('loop', R.where === 'front' && tau > 0.5 ? (phase2 ? 'the edge loop, moved in' : 'needle 5 now holds two loops') : phase2 ? 'the edge loop' : 'the loop of needle 4', R.head[2], -60, -70, true, 'is-active');
     L('bedF', 'front bed', NF(xs[7] + 1.2 * P, -16, 0), 24, 30, true);
     L('bedB', R.rack > 0 && R.rack < 1 ? 'back bed racking one needle →' : 'back bed', NB(xs[7] + 1.2 * P + R.rack * P, -10, 0), 24, -30, true);
-    xs.forEach((x, i) => L('n' + i, String(i + 1), NF(x, -9, 0), 0, 30, true));
+    xs.forEach((x, i) => L('n' + i, String(i + 1), NF(x, -6, 0), 0, 22, true));
     view.render(scene);
     if (cut) {
-      clipA.constant = R.xLoop + 0.62; clipB.constant = 2.4 - R.xLoop;
+      clipA.constant = R.xLoop + (R.where === 'back' ? 0 : BACK_DX) + 0.62; clipB.constant = 2.4 - R.xLoop;
       const C = cut.lab;
-      C('loop', R.where === 'back' ? 'loop: on the back needle' : R.h && R.h.ul > UV + 0.5 ? 'loop: spread on the spring' : 'loop', R.head[2], 30, -40, true, 'is-active');
+      C('loop', R.where === 'back' ? 'loop: on the back needle' : tau > 0.5 ? `loop: on needle ${from + 2}` : R.h && R.h.ul > UV + 0.5 ? 'loop: spread on the spring' : 'loop', R.head[2], 30, -40, true, 'is-active');
       C('f', 'front needle', NF(R.xLoop, UV + Math.max(...R.ef) - 20, -1), 20, 50, true);
       C('b', 'back needle', NB(R.xLoop, UV + Math.max(...R.eb) - 14, -1), -20, 50, true);
       cut.render(scene);
