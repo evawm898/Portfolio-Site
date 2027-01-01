@@ -1,4 +1,4 @@
-// knitting-machines-families.js — sections 06–12 of Field Notes No. 05, "Needle by Needle"
+// knitting-machines-families.js — sections 05–10 of Field Notes No. 05, "Needle by Needle"
 // (/knitting-machines.html): the three machine families, side by side, examples, the spec reader
 // and the glossary.
 //
@@ -78,7 +78,7 @@ function mountJerseys(root) {
 // bed's in the bottom row, from above; a knit loop is drawn closed round the needle's dot (§04).
 // ------------------------------------------------------------------------------------------------
 function unlockSvg(kind) {
-  const round = kind === 'tube' || kind === 'half', X0 = round ? 40 : 28, P = kind === 'spacer' ? 20 : 22, BY = 30, FY = 84, n = 8, Z = { size: 9.5 };
+  const round = kind === 'tube' || kind === 'half', X0 = round ? 40 : 28, P = kind === 'spacer' ? 19 : 22, BY = 30, FY = 84, n = 8, Z = { size: 9.5 };
   let b = '';
   const needles = (y, used) => Array.from({ length: n }, (_, k) => `<circle cx="${X0 + k * P}" cy="${y}" r="3.4" fill="${used(k) ? COL.raised : 'none'}" stroke="${used(k) ? COL.ink2 : COL.faint}" stroke-width="1"${used(k) ? '' : ' stroke-dasharray="1.5 1.5"'}/>`).join('');
   // the needle notation of §04: a knit closes a loop round the needle's dot
@@ -114,7 +114,7 @@ function unlockSvg(kind) {
     // the yarn in between tucks on both beds in turn: an open arc round the outside of the needle
     let z = `M${X0 - 9},${FY - 12} C${X0 - 8},${FY + 2} ${X0 - 5},${FY + 5} ${X0},${FY + 5}`; for (let k = 1; k < n; k++) { const x = X0 + k * P, y = k % 2 ? BY - 5 : FY + 5; z += ` C${x - P + 8},${k % 2 ? FY + 5 : BY - 5} ${x - 8},${y} ${x},${y}`; }
     b += yarn(z, 'B');
-    for (const [y, t] of [[BY - 4, 'C'], [(BY + FY) / 2 + 3, 'B'], [FY + 11, 'A']]) b += txt(X0 + n * P - 5, y, `yarn ${t}`, { ...Z, fill: COL.ink });
+    for (const [y, t] of [[BY - 4, 'C'], [(BY + FY) / 2 + 3, 'B'], [FY + 11, 'A']]) b += txt(X0 + 7 * P + 21, y, `yarn ${t}`, { ...Z, fill: COL.ink });
   }
   return b;
 }

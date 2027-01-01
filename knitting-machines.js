@@ -1,5 +1,5 @@
 // knitting-machines.js — the drawings and animations of Field Notes No. 05, "Needle by Needle"
-// (/knitting-machines.html): sections 01–05. Sections 06–12 are knitting-machines-families.js, which
+// (/knitting-machines.html): sections 01–04. Sections 05–10 are knitting-machines-families.js, which
 // imports the needle, the player and the drawing helpers from here.
 //
 // ONE NEEDLE. needleMarkup() draws a latch (or compound) needle in its own frame, hook at the
@@ -127,7 +127,7 @@ export function makePlayer(name, el, { duration, render, loop = true, still = 0,
   };
   p.play = () => { if (p.playing) return; p.playing = true; last = performance.now(); p.raf = requestAnimationFrame(step); onState && onState(p); };
   p.pause = () => { p.playing = false; cancelAnimationFrame(p.raf); onState && onState(p); };
-  p.toggle = () => { if (p.playing) { p.userPaused = true; p.pause(); } else { p.userPaused = false; if (p.t >= 1 && !loop) p.t = 0; p.play(); } };
+  p.toggle = () => { if (p.playing) { p.userPaused = true; p.userPlayed = false; p.pause(); } else { p.userPaused = false; p.userPlayed = true; if (p.t >= 1 && !loop) p.t = 0; p.play(); } };
   p.seek = t => { p.t = clamp(t); draw(); };
   p.redraw = draw;
   draw();
@@ -136,7 +136,8 @@ export function makePlayer(name, el, { duration, render, loop = true, still = 0,
       for (const e of es) {
         p.visible = e.isIntersecting;
         if (!p.visible) { if (p.playing) p.pause(); }
-        else if (!REDUCE && !p.userPaused) p.play();
+        // (with reduced motion nothing starts on its own, but what Play has started goes on when it comes back into view)
+        else if ((!REDUCE || p.userPlayed) && !p.userPaused) p.play();
       }
     }, { threshold: 0.15 }).observe(el);
   }
@@ -150,7 +151,7 @@ export function bindPlay(btn, players) {
   players.forEach(p => { const a = p.play, b = p.pause; p.play = () => { a(); sync(); }; p.pause = () => { b(); sync(); }; });
   btn && btn.addEventListener('click', () => {
     const on = players.some(p => p.playing);
-    players.forEach(p => { p.userPaused = on; if (on) p.pause(); else { if (p.t >= 1) p.t = 0; p.play(); } });
+    players.forEach(p => { p.userPaused = on; p.userPlayed = !on; if (on) p.pause(); else { if (p.t >= 1) p.t = 0; p.play(); } });
   });
   sync();
   if (btn) btn.after(speedControl(players));
@@ -382,7 +383,7 @@ const FLAT_STATIONS = [
   { name: 'Yarn guides', text: 'Ceramic or wire eyelets set the yarn&rsquo;s path and the angle it arrives at each device (US 5,544,503).' },
   { name: 'Top tension unit', text: 'In order: <b>brake discs</b>, two spring-loaded plates the yarn runs between, whose friction adds steady tension (US 4,535,609; Kniterate); a <b>knot catcher</b>, a narrow slot or sensor that stops the machine when a knot or slub comes through, before it jams in a hook (Kniterate manual); and the <b>take-up arm</b>, a spring-loaded lever with an eyelet that absorbs small slack. If the yarn breaks or runs out, tension is lost, the arm swings, and a sensor on it stops the machine (US 5,544,503; Kniterate).' },
   { name: 'Side tension', text: 'A second spring arm at the end of the needle bed (US 5,544,503; Kniterate). This is the one that matters for flat knitting: every time the carriage reverses, the carrier turns round and suddenly needs <em>less</em> yarn. The side tension pulls the extra back so it cannot loop up into the needles. Press Play: the arm swings back at every turn.' },
-  { name: 'Carrier rail &rarr; carrier', text: 'The yarn runs through the carrier, riding on its rail above the gap between the beds, and out of the carrier tip just above the hooks (section 06).' },
+  { name: 'Carrier rail &rarr; carrier', text: 'The yarn runs through the carrier, riding on its rail above the gap between the beds, and out of the carrier tip just above the hooks (section 05).' },
   { name: 'Needle hook', text: 'The carrier lays the yarn into each hook that has just risen to clear (section 02).' },
   { name: 'Fabric, sinkers, take-down', text: 'The fabric hangs down between the beds. Sinkers hold it at the knock-over line and the take-down rollers pull it down and away from the hooks (Kniterate).' },
 ];
@@ -425,7 +426,7 @@ const CIRC_STATIONS = [
   { name: 'Guide tubes', text: 'Tubes and eyelets carry each yarn from the creel to its feeder.' },
   { name: 'Positive feeder', text: 'A driven drum winds a few turns of yarn and pays it out at a fixed speed, synced to the machine. Every revolution of the cylinder uses the same length of yarn, which keeps stitch length and pattern repeat even (Memminger-IRO MPF; US 3,709,444). It carries a stop-motion sensor too.' },
   { name: 'Feeder', text: 'A yarn-guide plate at a fixed station on the ring. The needles travel past it; it does not move.' },
-  { name: 'Needles in the cylinder (and dial)', text: 'The needles stand in grooves round the cylinder (and, on a double-jersey machine, lie in a dial above it). More in section 08.' },
+  { name: 'Needles in the cylinder (and dial)', text: 'The needles stand in grooves round the cylinder (and, on a double-jersey machine, lie in a dial above it). More in section 06.' },
 ];
 
 function mountYarnPaths(root) {

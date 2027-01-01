@@ -269,3 +269,44 @@ export function writeJoined(text, reps, surface, opts = {}) {
   }
   return { strokes, truth, drawn };
 }
+
+/* A WHOLE PAGE (hand-page.js, S49): a sentence written over several lines, each word put exactly where it is asked to
+   stand. The truth is owned here: a word's baseline is the height it was written at, and a gap is measured between the
+   fixture's own words, upright at the slant they were written with, in the band from the baseline to the x-height.
+   lines: [[word, …], …]. opts: xh (px), left, level(line) → the line's baseline in x-heights down the page, rise(line, i,
+   x) → how far above it that word stands, gap(line, i) → the space before word i, slant (deg), size (her letters against
+   the ruled x-height), joined, seed, shapeSd, wobble. → { strokes, truth: [{ line, text, v (up), gap }] } */
+MODELS.T = [[[0.45, 1.8], [0.45, 0]], [[0, 1.8], [0.95, 1.8]]];
+MODELS.M = [[[0, 0], [0.12, 1.8], [0.55, 0.5], [1, 1.8], [1.12, 0]]];
+MODELS.N = [[[0, 0], [0, 1.8], [0.75, 0], [0.75, 1.8]]];
+MODELS.W = [[[0, 1.8], [0.3, 0], [0.55, 1.2], [0.8, 0], [1.1, 1.8]]];
+MODELS.K = [[[0, 1.8], [0, 0]], [[0.75, 1.8], [0.02, 0.85], [0.8, 0]]];
+MODELS.F = [[[0.1, 1.8], [0, 0]], [[0, 1.8], [0.75, 1.8]], [[0, 0.95], [0.55, 0.95]]];
+MODELS.J = [[[0.5, 1.8], [0.5, 0.25], [0.35, 0.02], [0.12, 0], [0, 0.2]]];
+MODELS.S = [[[0.75, 1.6], [0.5, 1.8], [0.2, 1.7], [0.1, 1.35], [0.4, 0.95], [0.72, 0.5], [0.6, 0.1], [0.3, 0], [0.05, 0.15]]];
+export function writePage(lines, opts = {}) {
+  const xh = opts.xh || 24, tan = Math.tan(((opts.slant ?? 22) * Math.PI) / 180), size = opts.size ?? 0.9, strokes = [], truth = [];
+  let t = 1000, seed = opts.seed || 11;
+  lines.forEach((words, line) => {
+    const level = opts.level ? opts.level(line) : 2.7 + 4 * line;
+    let end = null;
+    words.forEach((text, i) => {
+      const unit = 100, o = { slantMean: opts.slant ?? 22, seed: seed++, shapeSd: opts.shapeSd || 0, wobble: opts.wobble || 0 };
+      const w = opts.joined ? writeJoined(text, 1, { xh: unit, baselines: [0], left: 0 }, o).strokes : write(text, 1, { xh: unit, baselines: [0], left: 0 }, { ...o, fit: 0.2 });
+      const uv = w.map((s) => s.samples.map((q) => [(q[0] / unit) * size, (-q[1] / unit) * size]));
+      let x0 = Infinity, x1 = -Infinity;
+      for (const [u, v] of uv.flat()) if (v > -0.15 && v < 1.15) { x0 = Math.min(x0, u - v * tan); x1 = Math.max(x1, u - v * tan); }
+      const gap = i ? (opts.gap ? opts.gap(line, i) : 0.9) : null, at = i ? end + gap : (opts.left ?? 0.8), dx = at - x0;
+      const v = -level + (opts.rise ? opts.rise(line, i, at) : 0);
+      uv.forEach((st, k) => {
+        const from = w[k].samples[0][2];
+        strokes.push({ samples: st.map(([u, h], q) => [(u + dx) * xh, -(h + v) * xh, t + (w[k].samples[q][2] - from), 0.5, 10, -20, 0]) });
+        t += w[k].samples[w[k].samples.length - 1][2] - from + 90;
+      });
+      end = at + (x1 - x0);
+      truth.push({ line, text, v, gap });
+    });
+    t += 400;
+  });
+  return { strokes, truth };
+}
