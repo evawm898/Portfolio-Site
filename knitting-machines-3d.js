@@ -1672,7 +1672,7 @@ export function knitRow(scene, opts) {
     // (the fabric is drawn along its smoothed path, so that is what the relaxed yarn keeps clear of)
     if (relax) Y.fabric = Y.fabric.map(p => yarnPath(p));
     // (the held course has the length of a course in the fabric)
-    const OL = relax && Y.fabric.length ? lengthOf(Y.fabric[opts.meet ? 1 : 0]) * (opts.meet ? 0.975 : 1) : null;   // (beside a held row the two edges differ, and every other course is alike)
+    const OL = relax && Y.fabric.length ? lengthOf(Y.fabric[opts.meet ? 1 : 0]) * (opts.meet ? 0.985 : 1) : null;   // (beside a held row the two edges differ, and every other course is alike)
     if (relax) {
       let root = scene; while (root.parent) root = root.parent;
       // (row.neighbours: another row's needles beside this one, which this row's yarn must also clear)
@@ -2905,7 +2905,7 @@ export function mountHold3D(el, hooks) {
     api.homes.push(orbit(view, cam, { pos: V(10, 44, 54), target: V(0.5, 1.5, -2.5) }, hooks));
     const fab = fabricView(q('hold-fab'), 7.5);
     // (the knock-over, where the old loops go over the hooks, is given more of each row's time than the needles' waits)
-    const slow = u => u < 0.07 ? lerp(0, 0.16, u / 0.07) : u < 0.5 ? lerp(0.16, 0.6, (u - 0.07) / 0.43) : u < 0.88 ? lerp(0.6, 0.82, (u - 0.5) / 0.38) : lerp(0.82, 1, (u - 0.88) / 0.12);
+    const slow = u => u < 0.1 ? lerp(0, 0.16, u / 0.1) : u < 0.5 ? lerp(0.16, 0.6, (u - 0.1) / 0.4) : u < 0.88 ? lerp(0.6, 0.82, (u - 0.5) / 0.38) : lerp(0.82, 1, (u - 0.88) / 0.12);
     api.hold = T => {
       const total = Math.min(3, T * 3.3), pass = Math.min(2, Math.floor(total)), t = total >= 3 ? 1 : slow(total - pass);
       // (the last full course ended at needle 8, so the first short row starts there)
