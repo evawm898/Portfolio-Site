@@ -62,7 +62,7 @@ export const TASKS = [
   ...[[6, 'tightest'], [16, 'loosest']].map(([stitch, how]) => ({ player: 'cycle', name: `Animation 1, ${how} stitch`, v: { stitch }, ts: () => [...range(0, 1, per(240)), ...range(0, 1, per(240))] })),
   { player: 'compound', name: 'Diagram C', v: {}, ts: () => range(0, 1, per(200)) },
   ...(arg['all-actions'] ? ALL : PAIRS).map(acts => ({ player: 'actions', name: 'Animation 2 · ' + acts.join(' '), v: { acts }, ts: () => range(0, 1, per(320)) })),
-  { player: 'hold', name: 'Animation 3 · hold', v: {}, ts: () => range(0, 1, per(660)) },
+  { player: 'hold', name: 'Animation 3 · hold', v: {}, ts: () => range(0, 1, per(900)) },
   { player: 'transfer', name: 'Animation 3 · transfer', v: {}, ts: () => range(0, 1, per(500)) },
   // (the needles' wave is the same in every pass but for its direction and colours: the first two passes in full, finely enough to follow
   // each needle; the joins between passes; and the whole film loosely, for what touches what, not for how far things move between samples)

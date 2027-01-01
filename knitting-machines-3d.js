@@ -110,7 +110,7 @@ export const FP = (x, d, w) => V(x, -d, -(W0 + w));
 const BEND_D = 1.0, BEND_R = 2.0, BEND_MAX = Math.PI / 2;
 // (with nothing pulling it down, the fabric goes up with the hooks that hold it: from RIDE_D it then leans back over the gap, along the
 // needles' own way out and under their stems, instead of lying forward over the edge)
-const RIDE_D = 6.1, RIDE_R = 6.4;
+const RIDE_D = 6.1, RIDE_R = 7;
 // (ride: 1 hanging from hooks at rest or raised; 0 drawn forward over the edge again, under hooks pulled back below it)
 let ride = 0;
 const riding = (r, f) => { ride = r; try { return f(); } finally { ride = 0; } };
@@ -3314,7 +3314,7 @@ export function mountCirc3D(el, hooks) {
   // feeders: a fixed arm with an eyelet just outside each needle's hook, its yarn coming in from above
   const steel = new THREE.MeshStandardMaterial({ color: PAL.carrier, metalness: 0.5, roughness: 0.4 });
   const yM = YARN3.map(Y => ({ active: yarnMat(Y.active), passive: yarnMat(Y.passive) }));
-  const FEY = EYE_U + 1.4, FER = R + 4.2;   // (the eyelet, just above where the flat row's carrier lets the yarn go)
+  const FEY = EYE_U + 1.4, FER = R + CARRIER_N;   // (the eyelet, just above where the flat row's carrier lets the yarn go)
   FEED.forEach((fa, k) => {
     const g = new THREE.Group();
     // (the arm starts at the eyelet's rim, not its middle, where the yarn comes down)
