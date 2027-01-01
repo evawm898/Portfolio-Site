@@ -22,6 +22,7 @@
 
 import { DEFAULTS, LIGHT, PROFILE_PRESETS, PROFILE_SAMPLES, PARAM_SPEC, HATCH_WEIGHT_RANGE, HATCH_WEIGHT_STEPS, MIN_FEATURE_MM, ANCHORS } from './frame-registry.js';
 import * as FM from './frame-math.js';   // engine-agreed sin/cos/atan/atan2/exp/log/pow (the page builds Node's bytes)
+import { archHalf, insetHalf, composeWindow, openings, runOperations, designById, mirrorPiece, pieceEnd, runEnds, withTails } from './frame-tracery.js';   // the compass tracery (charter §20): centrelines only
 
 export { DEFAULTS, LIGHT, PROFILE_PRESETS, PROFILE_SAMPLES, HATCH_WEIGHT_RANGE, HATCH_WEIGHT_STEPS, ANCHORS };
 
@@ -137,8 +138,14 @@ export function offsetCurve(spine, d) {
     // a CLOSED loop the stretch wraps through the seam.
     const prev = spine.closed ? joins[(k + joins.length - 1) % joins.length] : (k ? joins[k - 1] : -1);
     const next = spine.closed ? joins[(k + 1) % joins.length] : (k < joins.length - 1 ? joins[k + 1] : n);
+    // a cusped spine (the compass tracery's foils, §20) turns further than a
+    // half circle between two joins, so a vertex far from the join can lie on
+    // the wrong side of its bisector without the offset having folded there:
+    // it declares trimLocal, and only the stretch the mitre reaches is tested
+    const reach = spine.trimLocal ? 2 * Math.abs(d) * Math.hypot(b[0], b[1]) : Infinity, Q = spine.pts[j];
     const test = (i, before) => {
       if (!out[i]) return;
+      if (reach < Infinity && Math.hypot(spine.pts[i][0] - Q[0], spine.pts[i][1] - Q[1]) > reach) return;
       const side = b[0] * (out[i][1] - P[1]) - b[1] * (out[i][0] - P[0]);   // cross(b, q - P)
       if ((before && side < 0) || (!before && side > 0)) out[i] = null;
     };
@@ -189,11 +196,14 @@ export function archArcs(a, pointedness) {
 
 /* Build every spine of the arch. Returns { spines, info } where info carries
    the derived numbers the read-out prints and the gate checks. */
-export function archSkeleton(p) {
+export function archSkeleton(p, peak = 1) {
   const w = p.moldingWidth, wm = p.moldingWidth * p.mullionWidth;
   const halfSpan = p.width / 2;               // between the jamb CENTRELINES
   const a = halfSpan;
-  const { R, cx, rise, tApex } = archArcs(a, p.pointedness);
+  // the COMPASS tracery (charter §20): the arch is one of five families placed
+  // by its centres; absent, everything below is the phase-1 arch, by branch
+  const fam = p.tracery === 'compass' ? archHalf(p.tracFamily, a) : null;
+  const { R, cx, rise, tApex } = fam ? { R: fam.pieces[0].r, rise: fam.rise } : archArcs(a, p.pointedness);
 
   const spines = [];
   const info = { clamped: [], springY: 0, apexY: 0, lights: [], mullionX: [], subSpringY: null };
@@ -225,13 +235,16 @@ export function archSkeleton(p) {
   spines.push(lineSpine('jambR', [a, floorY], [a, springY], [-1, 0], 2));
   // head: right arc from the right springing up to the apex, then the left
   // arc down — one spine, apex a shared vertex, normals toward the centres.
-  const right = arcSpine('headR', [-cx, springY], R, 0, tApex);
-  const left = arcSpine('headL', [cx, springY], R, Math.PI - tApex, Math.PI);
-  spines.push(joinSpines('head', right, left));
+  if (fam) spines.push(halfSpine('head', fam.pieces, springY));
+  else {
+    const right = arcSpine('headR', [-cx, springY], R, 0, tApex);
+    const left = arcSpine('headL', [cx, springY], R, Math.PI - tApex, Math.PI);
+    spines.push(joinSpines('head', right, left));
+  }
 
   // Lights and mullions. Clear widths are measured between the JAMBS' INNER
   // EDGES (offsetCurve again) less the mullions' own bands, and made equal.
-  const n = p.mullions | 0;
+  const n = fam ? 0 : p.mullions | 0;
   if (n > 0) {
     const head = spines.find((s) => s.id === 'head');
     const xInL = innerEdge(spines.find((s) => s.id === 'jambL'), w)[0][0];
@@ -322,7 +335,153 @@ export function archSkeleton(p) {
   }
   info.anchors = anchors;
   info.kind = 'arch';
+  if (fam) return { spines, info, tracery: compassTracery(p, spines, info, fam, floorY, peak) };
   return { spines, info };
+}
+
+/* ------------------------------------------------------------------ */
+/* The compass tracery (charter §20)                                   */
+/* ------------------------------------------------------------------ */
+
+/* frame-tracery.js composes the window as CENTRELINES; this turns each into a
+   spine, swept and lifted like every other band. A bar is a molding too: its
+   section is the molding's own longer flank, from its edge to its crown, and
+   the same flank back down, so it reads the same from both sides. */
+export const BAR_SAMPLES = 24;                 // across a bar, at most: half the molding's own sampling, a bar being a third of its width
+const BAR_FACET_MM = 0.12;                     // and no finer than this in print: a 1 mm bar takes ten
+export const BAR_DEPTH = [0.9, 0.86];          // the first order's crown against the molding's, and each order's against the last
+export function barProfile(prof, S = BAR_SAMPLES) {
+  const N = prof.x.length - 1;
+  let c = 0; for (let i = 1; i <= N; i++) if (prof.z[i] > prof.z[c]) c = i;
+  const left = prof.x[c] >= 1 - prof.x[c];     // the longer flank: the molding's edge → its crown
+  const at = (u) => { const t = (left ? u * prof.x[c] : 1 - u * (1 - prof.x[c])) * N, i = Math.min(N - 1, Math.max(0, Math.floor(t))); return prof.z[i] + (prof.z[i + 1] - prof.z[i]) * (t - i); };
+  const x = new Float64Array(S + 1), z = new Float64Array(S + 1);
+  for (let i = 0; i <= S; i++) { x[i] = i / S; z[i] = at(1 - Math.abs(2 * i - S) / S); }
+  return { x, z };
+}
+const TAIL_SINK = 0.4;                         // a buried end's crown at its tip, against the bar's
+/* A run of directed pieces as a spine: normals on the LEFT of travel, a
+   mitred join wherever two pieces meet at a corner. `tol` is the chord error,
+   `most` the largest turn of a step. */
+function pathSpine(id, pieces, { closed = false, tol = 0.02, most = 6 } = {}) {
+  const pts = [], nrm = [], joins = [], sink = [];
+  const put = (pt, n, first, dip = 0) => {
+    if (first && pts.length) {                 // where a piece starts, the last one ended
+      const m = nrm[nrm.length - 1];
+      if (m[0] * n[0] + m[1] * n[1] < 1 - 1e-9) { nrm[nrm.length - 1] = mitreNormal(m, n); joins.push(pts.length - 1); }
+      return;
+    }
+    pts.push(pt); nrm.push(n); sink.push(1 - (1 - TAIL_SINK) * dip);
+  };
+  for (const g of pieces) {
+    const dip = (t) => (g.tail === 'start' ? 1 - t : g.tail === 'end' ? t : 0);   // how far down its tail a row is
+    if (g.p) {
+      const dx = g.q[0] - g.p[0], dy = g.q[1] - g.p[1], l = Math.sqrt(dx * dx + dy * dy), n = [-dy / l, dx / l];
+      put(g.p, n, true, dip(0)); put([(g.p[0] + g.q[0]) / 2, (g.p[1] + g.q[1]) / 2], n, false, dip(0.5)); put(g.q, n, false, dip(1)); continue;
+    }
+    const s = g.a1 < g.a0 ? 1 : -1, turn = Math.abs(g.a1 - g.a0);
+    const step = Math.min(most * Math.PI / 180, 2 * Math.sqrt(2 * tol / g.r)), full = Math.abs(turn - 2 * Math.PI) < 1e-9, n = full ? 12 * Math.ceil(turn / step / 12) : Math.max(2, Math.ceil(turn / step - 1e-6));   // (an exact tie must fall one way for an arc and its mirror image); a whole circle in twelfths, so its vertices are their own mirror image wherever a design's turn starts it
+    for (let i = 0; i <= n; i++) { const t = g.a0 + (g.a1 - g.a0) * i / n, c = FM.cos(t), q = FM.sin(t); put([g.c[0] + g.r * c, g.c[1] + g.r * q], [s * c, s * q], i === 0, dip(i / n)); }
+  }
+  if (closed) {
+    // the last vertex is the first again: dropped, and the corner there mitred
+    pts.pop(); sink.pop(); const m = nrm.pop(); if (joins[joins.length - 1] === pts.length) joins.pop();
+    if (m[0] * nrm[0][0] + m[1] * nrm[0][1] < 1 - 1e-9) { nrm[0] = mitreNormal(m, nrm[0]); joins.unshift(0); }
+  }
+  return { id, pts, nrm, joins, sink, ...(joins.length ? { trimLocal: true } : {}), ...(closed ? { closed: true } : {}) };
+}
+/* a whole arch head from its right half, the left the exact mirror image */
+function halfSpine(id, half, y) {
+  const r = pathSpine(id, half, { most: 1.5, tol: 1e9 }), n = r.pts.length - 1;
+  const pts = r.pts.map(([x, v]) => [x, v + y]), nrm = r.nrm.map((q) => q.slice()), apexN = nrm[n];
+  pts[n][0] = 0;
+  const L = (i) => [[-pts[i][0], pts[i][1]], [-nrm[i][0], nrm[i][1]]];
+  const back = []; for (let i = n - 1; i >= 0; i--) back.push(L(i));
+  nrm[n] = mitreNormal(apexN, [-apexN[0], apexN[1]]);
+  return { id, pts: [...pts, ...back.map((q) => q[0])], nrm: [...nrm, ...back.map((q) => q[1])], joins: [n] };
+}
+/* a mirrored copy is also walked backwards, so its normals stay on its left
+   (offsetCurve's rule for which side of a corner is trimmed reads that) */
+function placeSpine(s, tx, flip) {
+  if (!flip) return { ...s, pts: s.pts.map(([x, y]) => [x + tx, y]) };
+  const n = s.pts.length, back = (a) => a.slice().reverse();
+  return { ...s, pts: back(s.pts).map(([x, y]) => [tx - x, y]), nrm: back(s.nrm).map(([x, y]) => [-x, y]), sink: back(s.sink), joins: s.joins.map((j) => n - 1 - j).reverse() };
+}
+
+// how far a standing bar's foot runs on (print mm): [no sill, sill]. With no
+// sill it stands on the drawing's bottom edge, a hair above its neighbour's
+const FOOT = { order: [-0.08, 0.95], mullion: [0, 0.8], head: [-0.16, 0.65] };
+/* bars (frame-tracery's records) → spines; the openings between them; the
+   webs that close the ones under the floor */
+function traceryBand(p, res, boundary, bounds, scale, extra, peak) {
+  const F = MIN_FEATURE_MM / scale, spines = [], strokes = extra.slice();
+  const depth = p.moldingDepth * scale * p.reliefScale * peak;     // the section's own crown
+  const dress = (s, order, kind) => {
+    const k = Math.min(1, Math.max(BAR_DEPTH[0] * FM.pow(BAR_DEPTH[1], order), MIN_FEATURE_MM / Math.max(depth, 1e-9)));
+    return { ...s, bandWidth: 2 * res.hw(order), order, bar: kind, depthScale: s.pts.map((_, i) => k * (s.sink ? s.sink[i] : 1)), crown: k, samples: Math.max(8, Math.min(BAR_SAMPLES, 2 * Math.ceil(res.hw(order) * scale / BAR_FACET_MM))) };
+  };
+  const sill = p.sill !== 'none' ? 1 : 0;
+  for (const s of boundary) spines.push(dress(s, 0, 'order'));
+  const moved = (g, x) => (g.p ? { p: [g.p[0] + x, g.p[1]], q: [g.q[0] + x, g.q[1]] } : { c: [g.c[0] + x, g.c[1]], r: g.r, a0: g.a0, a1: g.a1 });
+  res.bars.forEach((b, i) => {
+    // A bar's end is square and buried in what it meets: each kind runs on by
+    // its own length (print mm), so that no two end faces stand in one plane
+    const foot = FOOT[b.kind], run = 0.4 * res.hw(b.order);
+    const ps = b.closed ? b.pieces : b.kind === 'mullion' ? withTails(runEnds(b.pieces, foot[sill] / scale, 0), 0, b.nose) : b.kind === 'head' ? runEnds(b.pieces, foot[sill] / scale) : b.kind === 'arch' ? b.pieces : withTails(b.pieces, run, run);
+    const own = pathSpine(`tracery${i}`, ps, { closed: b.closed, tol: 0.015 / scale });
+    spines.push(dress(placeSpine(own, b.tx, false), b.order, b.kind));
+    if (b.m) spines.push({ ...dress(placeSpine(own, b.tx, true), b.order, b.kind), id: `tracery${i}m` });
+    for (const g of b.pieces) { strokes.push({ g: moved(g, b.tx), h: res.hw(b.order) }); if (b.m) strokes.push({ g: moved(mirrorPiece(g), b.tx), h: res.hw(b.order) }); }
+  });
+  const least = Math.min(...spines.map((s) => s.bandWidth));
+  const holes = openings(strokes, bounds, 0.12 / scale, F, 0.3 * least);
+  const webs = holes.filter((o) => o.web), open = holes.filter((o) => !o.web);
+  const told = res.told.slice();
+  if (webs.length) told.push(`${webs.length} opening${webs.length > 1 ? 's' : ''} under the ${MIN_FEATURE_MM.toFixed(1)} mm assumed floor left solid`);
+  return { spines, webs, holes, strokes, picks: res.picks, refused: res.refused, told, leastBar: least * scale, leastOpening: open.length ? open[open.length - 1].across * scale : null, scale };
+}
+/* the drawing's height, as buildFrame's box will measure it: every band's two
+   edges (their creases and hatch lie between them) */
+function printScale(p, spines) {
+  let y0 = Infinity, y1 = -Infinity;
+  for (const s of spines) for (const d of [-s.bandWidth / 2, s.bandWidth / 2]) for (const [, y] of offsetPoly(s, d)) { y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  return p.printHeight / (y1 - y0);
+}
+function compassTracery(p, spines, info, fam, floorY, peak) {
+  const sp = (id) => spines.find((s) => s.id === id), w = p.moldingWidth;
+  const scale = printScale(p, spines), F = MIN_FEATURE_MM / scale;
+  // THE BOUNDARY is the molding's inner edge, read off offsetCurve: how far
+  // in it stands is measured there, and the arch's arcs, drawn about the same
+  // centres, take it. The first order stands on it, half in the molding.
+  const xIn = innerEdge(sp('jambR'), w)[0][0], half = insetHalf(fam.pieces, info.anchors.springR.pt[0] - xIn);
+  if (!half) { info.clamped.push('the molding is too wide for this arch: no tracery'); return null; }
+  const y = info.springY, base = floorY;
+  const res = composeWindow({ half, a: xIn, springY: y, baseY: base, family: p.tracFamily, lights: +p.tracLights, depth: +p.tracDepth, foil: p.tracFoil, beta: p.tracCusp * Math.PI / 180, seed: p.tracSeed | 0, bar: p.tracBar * w, F, mm: scale });
+  const head = halfSpine('order', half, y), n = head.pts.length;
+  const foot = base - FOOT.order[p.sill !== 'none' ? 1 : 0] / scale;
+  const order = { ...head, pts: [[xIn, foot], ...head.pts, [-xIn, foot]], nrm: [[-1, 0], ...head.nrm, [1, 0]], joins: [head.joins[0] + 1] };
+  const h0 = res.hw(0), lift = (g) => ({ c: [g.c[0], g.c[1] + y], r: g.r, a0: g.a0, a1: g.a1 });
+  const edge = [
+    ...half.flatMap((g) => [lift(g), mirrorPiece(lift(g))]).map((g) => ({ g, h: h0 })),
+    ...[1, -1].map((s) => ({ g: { p: [s * xIn, base], q: [s * xIn, y] }, h: h0 })),
+    { g: { p: [-xIn, base], q: [xIn, base] }, h: 0.25 / scale },
+  ];
+  info.tracery = { family: p.tracFamily, lights: +p.tracLights, boundaryX: xIn };
+  return traceryBand(p, res, [order], { x0: -xIn - w, x1: xIn + w, y0: base - w, y1: info.apexY + w }, scale, edge, peak);
+}
+/* One of Billings' designs in a round frame's opening: the reproduction the
+   gate and the sheet measure. Reached by a hidden param, `tracDesign`. */
+function roundel(p, spines, info, peak) {
+  const D0 = designById(p.tracDesign); if (!D0) return null;
+  const loop = spines[0], w = p.moldingWidth, scale = printScale(p, spines), F = MIN_FEATURE_MM / scale;
+  const edge = innerEdge(loop, w), cy = info.cy, R = edge[0][0] === 0 ? cy - edge[0][1] : info.A - w / 2;
+  const hw = (o) => Math.max(p.tracBar * w * FM.pow(0.74, o), F) / 2;
+  const at = (g) => (g.p ? { p: [R * g.p[0], cy + R * g.p[1]], q: [R * g.q[0], cy + R * g.q[1]] } : { c: [R * g.c[0], cy + R * g.c[1]], r: R * g.r, a0: g.a0, a1: g.a1 });
+  const all = runOperations(D0).map(at);
+  const bars = all.slice(1).map((g) => ({ kind: 'design', pieces: [g], order: 1, closed: !g.p && Math.abs(g.a1 - g.a0 - 2 * Math.PI) < 1e-9, m: false, tx: 0 }));
+  const ring = pathSpine('order', [all[0]], { closed: true, tol: 0.015 / scale });
+  info.tracery = { design: D0.id, centre: [0, cy], R };
+  return traceryBand(p, { bars, hw, picks: [{ at: 'opening', fill: `Billings ${D0.id}` }], refused: [], told: [] }, [ring], { x0: -R - w, x1: R + w, y0: cy - R - w, y1: cy + R + w }, scale, [{ g: all[0], h: hw(0) }], peak);
 }
 
 const anchorAt = (spine, i) => ({ spine: spine.id, index: i, pt: spine.pts[i], nrm: spine.nrm[i] });
@@ -467,7 +626,7 @@ export function rectSkeleton(p) {
    radius of curvature min(A,B)²/max(A,B); the aspect is clamped so the inner
    edge keeps a radius of at least half a feature, and TOLD. */
 export const OVAL_STEP_DEG = 1.5;
-export function ovalSkeleton(p) {
+export function ovalSkeleton(p, peak = 1) {
   const w = p.moldingWidth, F = MIN_FEATURE_MM;
   const info = { clamped: [], kind: 'oval' };
   const q = (w + F) / 2;                       // least centreline radius of curvature admitted
@@ -495,15 +654,16 @@ export function ovalSkeleton(p) {
     topCentre: anchorAt(loop, n / 2), sideL: anchorAt(loop, 3 * n / 4),
   };
   info.seam = { index: 0, antipode: n / 2 };
+  if (p.tracery === 'compass' && p.tracDesign && k === 1) return { spines: [loop], info, tracery: roundel(p, [loop], info, peak) };
   return { spines: [loop], info };
 }
 
 /* The one dispatch: every skeleton type returns { spines, info } and feeds
    the same sweep, relief and SVG. */
-export function skeletonFor(p) {
+export function skeletonFor(p, peak = 1) {     // peak: the molding section's own crown, for the compass tracery's floor
   if (p.skeleton === 'rect') return rectSkeleton(p);
-  if (p.skeleton === 'oval') return ovalSkeleton(p);
-  return archSkeleton(p);
+  if (p.skeleton === 'oval') return ovalSkeleton(p, peak);
+  return archSkeleton(p, peak);
 }
 
 /* ------------------------------------------------------------------ */
@@ -723,14 +883,18 @@ export function buildFrame(params, customProfile = null) {
   const points = profileFor(p, customProfile);
   const prof = profileSamples(points);
   const build = () => {
-    const { spines, info } = skeletonFor(p);
+    const { spines, info, tracery } = skeletonFor(p, Math.max(...prof.z));
     const bands = spines.map((s) => sweepSpine(s, prof, p));
+    if (tracery) {
+      const at = new Map(); for (const s of tracery.spines) { if (!at.has(s.samples)) at.set(s.samples, barProfile(prof, s.samples)); s.prof = at.get(s.samples); }
+      for (const s of tracery.spines) bands.push(sweepSpine(s, s.prof, { ...p, moldingWidth: s.bandWidth, moldingDepth: p.moldingDepth * s.crown }));
+    }
     let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity, strokes = 0;
     for (const b of bands) for (const poly of [...b.edges, ...b.creases, ...b.hatch.map((h) => h.pts), ...b.cross.map((h) => h.pts)]) {
       strokes++;
       for (const [x, y] of poly) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
     }
-    return { params: p, profile: points, prof, spines, bands, info, box: { x0, y0, x1, y1 }, strokes };
+    return { params: p, profile: points, prof, spines, bands, info, box: { x0, y0, x1, y1 }, strokes, ...(tracery ? { tracery } : {}) };
   };
   const rb = rinceauBand(p);
   if (!rb) return build();

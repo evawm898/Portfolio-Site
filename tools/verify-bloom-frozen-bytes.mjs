@@ -94,7 +94,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
        movers: (st, row, { built, tree }) => boolean }
    `st` is the row's state on the BASE tree, `built` the base tree's own
    builder record for the row (EXPORT), `tree` the base tree's modules.
-   phase97 (2087f99, the base of the nodding stem): that change is the
+   phase97 (2c5a482, the base of the nodding stem): that change is the
    identity by branch on every row that does not ask for it, so nothing is
    declared. The entries phase96 carried (the second neck, the layer rings)
    went with it: their moves are part of phase97's own base.

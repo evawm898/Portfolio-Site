@@ -7,7 +7,8 @@
 //   frame(dt, wallSeconds)   advance and draw. dt is CLAMPED (see MAX_DT).
 //   resize(w, h)             the viewport changed, in CSS px.
 //   pointer(x, y, wall)      a click or tap on the stage, in CSS px.
-//   wheel(deltaY, deltaMode) a raw wheel event's numbers, for the scene to read.
+//   wheel(deltaY, deltaMode) a raw wheel event's numbers, for the scene to read;
+//                            a finger dragged any way across the stage is one too.
 //   dispose()                release anything the host does not own.
 //   state()                  test chrome; the gate's only window in.
 //
@@ -51,7 +52,8 @@ import { seedFromUrl } from './scene/rng.js';
 
 const MAX_DT = 1 / 20;        // a tab switch must not teleport a simulation
 const MAX_DPR = 2;            // thin lines are crisp at 2x; 3x quadruples fill
-const CLICK_SLOP_PX = 6;      // a pointer that travelled further was a drag
+const CLICK_SLOP_PX = 6;      // a mouse that travelled further was a drag
+const TAP_SLOP_PX = 12;       // a finger rolls as it taps, so it gets more
 
 const stage = document.getElementById('scene-stage');
 const navScenes = document.getElementById('scene-nav-scenes');
@@ -65,7 +67,7 @@ let last = 0;
 let halted = false;
 let w = 0, h = 0, dpr = 1;
 const canvases = [];          // only ever the CURRENT scene's
-let downAt = null;
+const down = new Map();       // pointerId -> where it went down, and its drag
 let frames = 0;               // what a leaked loop would keep advancing
 
 // --- viewport ------------------------------------------------------------
@@ -292,23 +294,47 @@ function route(method, ...args) {
 }
 
 function bindInput() {
+  // A TAP IS A CLICK AND A DRAG IS THE WHEEL, and one record per finger decides
+  // which: under the slop it is a tap wherever it wobbled, past it a drag, never
+  // both. Each finger has its own record, so the second tap of a double tap
+  // counts even when it lands before the first finger has left the glass.
   stage.addEventListener('pointerdown', (e) => {
     if (e.button !== 0 && e.pointerType === 'mouse') return;
-    downAt = { x: e.clientX, y: e.clientY };
+    down.set(e.pointerId, { x: e.clientX, y: e.clientY, axis: null, at: 0 });
+  });
+
+  // A phone has no wheel, so a drag is the same input by another name. ANY
+  // direction: up and right are a positive delta (right is the way a positive
+  // wind leans the rain, so it follows the finger), down and left a negative
+  // one. The axis is settled once, when the drag begins, so a slanted drag does
+  // not cancel itself. Two fingers at once are not a drag.
+  stage.addEventListener('pointermove', (e) => {
+    const d = down.get(e.pointerId);
+    if (!d || e.pointerType === 'mouse') return;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    if (!d.axis) {
+      if (Math.hypot(dx, dy) <= TAP_SLOP_PX) return;
+      d.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    }
+    const at = d.axis === 'x' ? dx : -dy;
+    if (down.size === 1 && at !== d.at) route('wheel', at - d.at, 0);
+    d.at = at;
   });
 
   stage.addEventListener('pointerup', (e) => {
-    if (!downAt) return;
-    const moved = Math.hypot(e.clientX - downAt.x, e.clientY - downAt.y);
-    downAt = null;
-    // A pointer that travelled was a drag (which is how wind is given on a
-    // touch screen), not a tap on the water.
-    if (moved > CLICK_SLOP_PX) return;
+    const d = down.get(e.pointerId);
+    if (!d) return;
+    down.delete(e.pointerId);
+    const slop = e.pointerType === 'mouse' ? CLICK_SLOP_PX : TAP_SLOP_PX;
+    if (d.axis || Math.hypot(e.clientX - d.x, e.clientY - d.y) > slop) return;
     const r = stage.getBoundingClientRect();
     route('pointer', e.clientX - r.left, e.clientY - r.top, performance.now() / 1000);
   });
 
-  stage.addEventListener('pointercancel', () => { downAt = null; });
+  stage.addEventListener('pointercancel', (e) => { down.delete(e.pointerId); });
+
+  // The page never pans, zooms or rubber-bands under a finger on the stage.
+  stage.addEventListener('touchmove', (e) => { e.preventDefault(); }, { passive: false });
 
   // THE PAGE IS A TAKEOVER, SO THE WHEEL IS OURS. There is nothing to scroll,
   // so preventDefault costs nothing and stops a trackpad from rubber-banding
@@ -317,23 +343,6 @@ function bindInput() {
     e.preventDefault();
     route('wheel', e.deltaY, e.deltaMode);
   }, { passive: false });
-
-  // Touch drag is the same input by another name: there is no wheel on a
-  // phone, and a vertical drag is the gesture that means "scroll".
-  let touchY = null;
-  stage.addEventListener('touchstart', (e) => {
-    touchY = e.touches.length === 1 ? e.touches[0].clientY : null;
-  }, { passive: true });
-  stage.addEventListener('touchmove', (e) => {
-    if (touchY == null || e.touches.length !== 1) return;
-    e.preventDefault();
-    const y = e.touches[0].clientY;
-    // Dragging the finger UP is content moving down, which is a positive
-    // wheel delta — the same sign a wheel gives for the same intent.
-    route('wheel', touchY - y, 0);
-    touchY = y;
-  }, { passive: false });
-  stage.addEventListener('touchend', () => { touchY = null; }, { passive: true });
 
   window.addEventListener('keydown', (e) => {
     if (e.metaKey || e.ctrlKey || e.altKey) return;

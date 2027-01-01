@@ -5,7 +5,7 @@
    production host; a new phase is one more export in this file, registered in the
    harness's FROZEN_MATRICES and FROZEN_BASE_COMMITS like every other. */
 
-/* phase97Matrix() — THE 1708 ROWS AS THEY STOOD AT 2087f99, main's head before
+/* phase97Matrix() — THE 1708 ROWS AS THEY STOOD AT 2c5a482, main's head before
    the NODDING STEM (the arch, the hang, one side; docs/bloom-nodding-stem.md).
    Owed because that change appends block 88. */
 export function phase97Matrix() {

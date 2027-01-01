@@ -12,6 +12,8 @@
 
 # The Flower generator and its saved-designs page are retired; both addresses land on Bloom.
 /flower              /bloom  301
+/draper-next         /draper  301
+/draper-next.html    /draper  301
 /flower.html         /bloom  301
 /flower-saved        /bloom  301
 /flower-saved.html   /bloom  301

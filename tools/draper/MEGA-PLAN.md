@@ -116,9 +116,32 @@ Gates on the prototype branch, Dec 31: `verify-draper.mjs` 318 passed (`--page-c
 `e2e-mega.mjs` 575 passed (51 of them `next`); `audit-walk.mjs` 32 of 32 walkthroughs done; palette, sitemap, links and head checks pass.
 Not run here: the mobile gate (WebKit, CI only), Safari, a real Pencil.
 
-If Eva adopts the direction, the next session moves the real panels into the six steps (the table in the audit document), starting
-with Design's operations in the context panel, and makes the prototype's shell the page. If not, fix F1 (demos open drafted), F4
-(gesture hints) and F5 (tap an edge to walk its seam) on the current page.
+### The prototype's direction adopted (Dec 31, Eva: "Adopt the prototype direction")
+
+| # | Item | Status | Where |
+|---|---|---|---|
+| U1 | The shell is the page: `/draper` opens on a home screen the first time, then on the project as it was left. The rail of six steps, the strip, the hints, the "?" labels and the gesture sheet are the prototype's; everything is kept as before (store, undo and redo, read-only tabs, project files) | done | `draper.html`, `draper.css`, `draper.js` (`STEPS`, `needs`, `nextThing`, `home`, `hint`, `labels`) |
+| U2 | Every one of the 18 old tabs is a section of a step, and there is a 19th, "selected", the context panel. Fabric: fabric. Block: draft, from pictures, trace, fitting, toile. Design: selected, operations, on the body, from a chat. Check: seams, review. Drape: drape. Cut: pdf, layout, sew, sewing order, project, file | done | `STEPS`, `SECTION` in `draper.js`; `e2e/shell.mjs` EX19 |
+| U3 | Operations are offered on what they act on: a dart point offers move, let out, true; an edge offers add a corner, curve, allowance, pair; a seam offers true it, true it another way, merge; a piece offers add a dart, slash and spread, slash and pivot, split, allowance. The ones with a form open it already filled in | done | `PANELS.design` in `draper.js`; EX18 |
+| U4 | Demos open as the drafted design from the home screen (audit F1). The file section no longer has demo buttons | done | `demoProject`, `home` |
+| U5 | The error count in words ("0 errors") is the mark of the Cut step; a tap opens the PDF section, which lists what holds it | done | `needs().cut`, `#errCount`; `e2e/labels.mjs` EL1, EL6, EL10 |
+| U6 | On screen a piece's name is left out before it is written across its own grainline, dart or lengthen line (the drawing is smaller now; paper is unchanged) | done | `strict` in `placeLabels` (`draper/print.js`), `view.js`; PO10d and a mutant |
+| U7 | `/draper-next` is gone and redirects to `/draper` on both hosts. The prototype's files, its checks, `audit-walk.mjs` and `shot-next.mjs` are deleted; `shot-shell.mjs` makes the new pictures | done | `_redirects`, `netlify.toml` |
+
+What changed for someone using it: the first visit opens on the home screen; a tap on the open step no longer hides the panel; the
+status line is at the top of the panel, not on the drawing; "fit" is on the drawing's corner; folded, the drawing is 232 px high on
+Design and Check (it was 305) and a 77 px strip on the other four steps, where the panel has the room.
+
+Not done, and the next things if Eva wants them: the "project" section still holds five different things (references, cards, block
+correction, the list, the file) and belongs split over Home, Fabric, Block and Cut; the less-used operations of "sew" (facings,
+linings, cuffs) are not offered on a piece yet; the rail cannot be hidden while drawing; the shell's browser checks (EX1 to EX20) have
+no mutants of their own.
+
+Gates on the adoption branch, Dec 31, run here: `verify-draper.mjs` 311 passed, `--page-control` 21 of 21; `verify-mega.mjs` 667
+passed, the polish file's mutants 17 of 17; `e2e-mega.mjs` 584 passed (60 of them the shell's). Not run here: the mobile gate
+(WebKit, CI only), Safari, a real Pencil. Checks that changed, none loosened: the gesture checks bring the front piece close at the
+folded size (H21 on) and measure H16 on the piece; H13 drags on the drawing's corner (its old fixed place is now the rail, and the
+mutant went uncaught until it moved); the name checks read on the Design step; EL10 follows the count to the PDF section.
 
 ### Known gaps (found, not fixed)
 
@@ -164,6 +187,15 @@ Each was needed to go on; each can be overturned.
 16. **Toiles** (`notes/toile.md`): the stand-in toile uses the same share of each cloth's stretch; a stand-in is refused when across stretch is over 25 % apart, weight over 1.5 times apart, or one is woven and the other knit; a wearable toile has 2.5 cm on side, shoulder, centre back and underarm seams; an amount mapped back is rounded to 0.01 cm.
 17. **Body** (`notes/body.md`), **drape** (`notes/drape.md`), **fabric capture** and **from reference** (`notes/capture.md`, `notes/reference.md`): each lists its defaults (depth shares, 20 degree shoulder slope, arms at 40 degrees, 20 mm mesh, tap error of 3 px, hooks proposed for every non-stretch cloth, no default for any taste call).
 
+18. **The adopted layout** (Dec 31), choices made while moving the prototype's shell onto the real page:
+    - A first visit opens on the home screen; after that the page opens on the project as it was left, with the list one tap away ("‹"). Opening on the list every time is the other way.
+    - "project" and "file" are sections of Cut for now. "project" still holds five things and should be split over Home, Fabric, Block and Cut.
+    - "Move this dart" opens the real form on that dart (tap the edge, then apply) instead of the prototype's own mode: one more thing on screen, but the share and stop-short fields are there.
+    - A tap on the drawing changes what "selected" shows only on Design and Check. On Fabric, Block, Drape and Cut it selects and stays on the step.
+    - Folded, the drawing is a 77 px strip on Fabric, Block, Drape and Cut, so the panel has the height. Keeping the drawing larger there costs the panel.
+    - On screen a piece's name is left out before it is written across its own grainline or dart. On paper nothing is left out, as before.
+    - The status line keeps what the last tap said when the section changes, because the reminder to save a project file is said there once.
+
 ## Log
 
 - **Dec 24** G1, G2: `draper/make.js`, twelve new steps, `docs/draper-ops.md`, Demo A's steps; the bodice example and the demos regenerated with lengthen/shorten lines.
@@ -174,4 +206,5 @@ Each was needed to go on; each can be overturned.
 
 - Dec 26: Eva's ruling on errors (R1) and items N1 to N4 done, in two PRs. Left for a later session: the drape at meshes finer than 20 mm (waits on the phone's frame times: set the mesh from the measurement), Safari and a real Pencil on the phone, mutants for the page runs, and the label and layout gaps listed above.
 - Dec 31: D1 to D5 (above): both demos open and draft with 0 blocking errors; names keep off their own lines; lines are cut at a split; a grown piece is moved clear; traced pieces are laid clear. Still waiting on the phone: Safari, a real Pencil, and drape frame times (the mesh stays at 20 mm until then).
-- Dec 31 (after the phone test): T1, T2 (PR #720); T3 the audit and T4 the prototype at `/draper-next`. Waiting on Eva: whether to adopt the prototype's direction. The drape mesh still waits on her frame times, which the new readout shows.
+- Dec 31 (after the phone test): T1, T2 (PR #720); T3 the audit and T4 the prototype at `/draper-next` (PR #723).
+- Dec 31 (adopted): Eva adopted the prototype's direction. U1 to U7: the shell is `/draper`. The drape mesh still waits on her frame times, which the readout shows.

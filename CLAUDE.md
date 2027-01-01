@@ -12811,6 +12811,24 @@ read `docs/frame-flow-study.md` and `docs/frame-flow-grammar.md` before touching
   and `node tools/verify-frame-drawn.mjs [--negative-control]` by hand.
 - **The stock reference photos are never committed.**
 
+**TRACERY BY COMPASS, AND MEYER'S TWO KINDS OF FRAME (Dec 31; ruled and shipped Jan 1)** (read
+`docs/frame-tracery-grammar.md`, then charter §20, before touching `frame-tracery.js`, `compassTracery` / `traceryBand` /
+`pathSpine` / `barProfile` in frame-geometry.js, `trimLocal`, `meyerWeight` or the T family).
+- Two choices, both off by default (Eva, Jan 1; T10 holds it): **Tracery** (`tracery`, arch: plain | compass, depth 2) and
+  **Composition** (`meyer`, rectangle and oval: off | auto | mon | bi). At the defaults STL and SVG are the old ones byte for
+  byte (T0). Choosing a composition on the page turns Bottom centre on; Meyer's frames are ornamented there.
+- The rules come from two books, Billings 1851 and Meyer; each rule in the grammar says which, or says it is ours. **Use no
+  other source in their place.** A new Billings design needs its strokes found on the printed ink, not only a redraw that
+  agrees with the generator: that check is what caught a wrong reading of LXXXIII.
+- `frame-tracery.js` makes centrelines only. `offsetCurve` is still the one producer of a parallel, and the window's boundary
+  is read off the molding's inner edge.
+- A fill whose opening would be under 1.0 mm is refused before it is built and told; what still ends under it is closed by a
+  web. An arc and its mirror image must take the same number of steps, so a step count never sits on an exact tie.
+- Meyer's rules only replace the weight field w(s), through `weightOverride`; the rinceau and the drawn filigree are untouched.
+- Gate: `node tools/verify-frame-tracery.mjs [--base <worktree>]` (`--negative-control`, twelve mutants; its own job in
+  `frame.yml`). Sheets: `docs/img/frame-tracery-billings.jpg` (plates beside redraws), `docs/img/frame-tracery-sheet.jpg`
+  (`node tools/shot-frame-tracery.mjs <dir> --png <file>`).
+
 ## `/marble` — the paper-marbling simulator (pointer only)
 
 Hidden page (`marble.html`, `marble.css`, `marble.js`, `marble-math.js`, `noindex`, unlinked).
@@ -13458,8 +13476,11 @@ follows it) and `docs/draper-format.md` (the pattern file) first.
 - Pencil and finger never do each other's work: only the pencil moves, pulls and deletes, only fingers pan and zoom (`view.js`).
 - Pencil gestures (`view.js`): two taps on an EDGE add a corner, three taps on a POINT delete it. The targets differ on purpose, so
   nothing waits on a timer; keep it that way.
-- **`/draper-next` is a PROTOTYPE of another layout** (home, a rail of six steps, a status strip, one context panel; Dec 31). It saves
-  nothing and never writes the store. Read `docs/draper-usability-audit.md` before touching it; whether to adopt it is Eva's decision.
+- **The layout is the six-step shell (Eva, Dec 31: adopted; read the "Adopted" section of `docs/draper-usability-audit.md`).** A home
+  screen, a rail (Fabric, Block, Design, Check, Drape, Cut), a status strip, and under the drawing the sections of the open step.
+  `STEPS` in `draper.js` is the one table of which section sits under which step; `S.tab` is the open section and the step follows from it.
+  The strip keeps its height whatever it says, so the drawing never moves under the pencil. `/draper-next` redirects to `/draper`.
+  Browser checks get about with `tools/draper/nav.mjs` (`enter`, `toTab`, `demoBlock`); the shell's own checks are `e2e/shell.mjs`.
 - Gate: `node tools/draper/verify-draper.mjs` (`--no-browser` for the Node part, `--negative-control`, `--page-control`); CI
   `draper-gate.yml`. After changing the bodice generator run it, and paste the file into the format document (D2 holds them equal).
 

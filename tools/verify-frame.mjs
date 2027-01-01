@@ -678,15 +678,20 @@ async function partTwo(G, R) {
     // all one size)
     ornHierarchy: ORN,
     // the band pattern's rows are hidden and inert at 'none': probed with the beading on
-    bandEdge: { bandPattern: 'beading' }, bandSize: { bandPattern: 'beading' }, bandPitch: { bandPattern: 'beading' } };
+    bandEdge: { bandPattern: 'beading' }, bandSize: { bandPattern: 'beading' }, bandPitch: { bandPattern: 'beading' },
+    // the compass tracery's rows (charter §20) show only when Tracery is Compass
+    ...Object.fromEntries(['tracFamily', 'tracLights', 'tracDepth', 'tracFoil', 'tracCusp', 'tracBar', 'tracSeed'].map((id) => [id, { tracery: 'compass' }])),
+    tracFoil: { tracery: 'compass', tracDepth: 1 },      // at depth 2 the seed's circle holds a design, not foils
+    meyer: { ...ORN, ornBottom: 'on', skeleton: 'rect' } };
+  const ON_ANOTHER = { 'tracFoil=5': { tracSeed: 2 } };   // (seed 1 draws five foils of itself)
   const baseOf = {};
   for (const s of R.PARAM_SPEC) {
     if (s.section === 'print') continue;        // the print rows reach the STL, never the paper: V2 below
-    const ctx = CONTEXT[s.id] || {};
-    const key = JSON.stringify(ctx);
-    if (!baseOf[key]) { await page.evaluate((q) => window.__frame.setParams(q), ctx); baseOf[key] = await decode(await shot()); }
-    const states = s.kind === 'range' ? [[s.default === s.max ? s.min : s.max]] : s.options.map(([v]) => [v]).filter(([v]) => v !== (ctx[s.id] ?? s.default));
+    const own = CONTEXT[s.id] || {};
+    const states = s.kind === 'range' ? [[s.default === s.max ? s.min : s.max]] : s.options.map(([v]) => [v]).filter(([v]) => v !== (own[s.id] ?? s.default));
     for (const [v] of states) {
+      const ctx = { ...own, ...ON_ANOTHER[`${s.id}=${v}`] }, key = JSON.stringify(ctx);
+      if (!baseOf[key]) { await page.evaluate((q) => window.__frame.setParams(q), ctx); baseOf[key] = await decode(await shot()); }
       const p = { ...ctx, [s.id]: v };
       if (s.id === 'mullionWidth') p.mullions = 3;
       if (s.id === 'profilePreset' && v === 'custom') continue;      // reached by the editor (E1), not by the select
@@ -752,6 +757,28 @@ async function partTwo(G, R) {
   const after = await decode(await shot());
   const prof = await page.evaluate(() => window.__frame.getParams().profilePreset);
   check('E1 a real drag on a profile point moves the drawing and flips the preset to custom', diff(before, after) > 50 && prof === 'custom', `${diff(before, after)} px, preset ${prof}`);
+
+  // P5 the two choices of charter §20, by the panel's own events: Tracery opens the compass rows, Reset gives the plain
+  // arch back; a Composition puts ornament at the bottom and Standard takes it off again, unless a hand set it
+  const pick = (id, v) => page.evaluate(([q, w]) => { const e = document.getElementById(q); e.value = w; e.dispatchEvent(new Event('input', { bubbles: true })); return new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok))); }, [id, v]);
+  const rowsOf = () => page.evaluate(() => Object.fromEntries(['tracery', 'tracFamily', 'tracSeed', 'pointedness', 'mullions', 'meyer'].map((id) => [id, !document.getElementById(id).closest('.fr-ctrl').hidden])));
+  const P5 = [], say5 = (ok, d) => { if (!ok) P5.push(d); };
+  await page.evaluate(() => window.__frame.setParams({}));
+  const svgPlain = await page.evaluate(() => window.__frame.svg()), shown = await rowsOf();
+  say5(shown.tracery && !shown.tracFamily && shown.pointedness && !shown.meyer, `the page opens with ${JSON.stringify(shown)}`);
+  await pick('tracery', 'compass');
+  const shownC = await rowsOf();
+  say5(shownC.tracFamily && shownC.tracSeed && !shownC.pointedness && !shownC.mullions && await page.evaluate(() => !!window.__frame.tracery()), `Compass shows ${JSON.stringify(shownC)}`);
+  await page.evaluate(() => document.getElementById('resetBtn').click());
+  say5(await page.evaluate(() => window.__frame.svg()) === svgPlain, 'Reset does not give the plain arch back');
+  await pick('skeleton', 'rect'); await pick('filigree', 'scrolls');
+  const bottom = () => page.evaluate(() => `${window.__frame.getParams().ornBottom}/${document.getElementById('ornBottom').value}`), svgStd = await page.evaluate(() => window.__frame.svg());
+  say5((await rowsOf()).meyer, 'no Composition on an ornamented rectangle');
+  await pick('meyer', 'auto'); say5(await bottom() === 'on/on', `with a Composition the bottom reads ${await bottom()}`);
+  await pick('meyer', 'off'); say5(await bottom() === 'off/off' && await page.evaluate(() => window.__frame.svg()) === svgStd, `back on Standard the bottom reads ${await bottom()}`);
+  await pick('ornBottom', 'on'); await pick('meyer', 'bi'); await pick('meyer', 'off'); say5(await bottom() === 'on/on', `a bottom set by hand reads ${await bottom()} after a Composition`);
+  await page.evaluate(() => window.__frame.setParams({}));
+  check('P5 Tracery and Composition work from the panel, and both go back exactly', P5.length === 0, P5.join('; ') || 'compass rows, Reset, bottom on with a composition and off after it, a hand-set bottom kept');
   await page.evaluate(() => window.__frame.setParams({}));
 
   // Tp tone on pixels: the left jamb's band at mid-height, through its OWN

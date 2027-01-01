@@ -65,6 +65,18 @@
 # The Flower generator and its saved-designs page are retired (Dec 22); both addresses, with and without .html, land on
 # Bloom. Same four rules as _redirects.
 [[redirects]]
+  from = "/draper-next"
+  to = "/draper"
+  status = 301
+  force = true
+
+[[redirects]]
+  from = "/draper-next.html"
+  to = "/draper"
+  status = 301
+  force = true
+
+[[redirects]]
   from = "/flower"
   to = "/bloom"
   status = 301
