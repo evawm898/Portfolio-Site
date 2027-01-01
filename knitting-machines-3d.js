@@ -2089,7 +2089,7 @@ export function fabricPanel(tubes, name, xs, spec, o = {}) {
 // A course's g per wale (0..1): the first part is the needle reaching down (RG), the rest the draw.
 // st.reach (k) => 0..1, optional: how far a needle has reached down before its yarn is laid (the weft
 // panel takes it from its bed's cam). Returns tips: how deep each needle's tip is, for the rods.
-const RG = 0.15, FARX = 0.25, NEARX = 0.7, FARY = 0.8;
+const RG = 0.15, FARX = 0.25, NEARX = 0.7, FARY = 0.8, BH = 0.5, BH1 = 0, HANG = 0.7, SAG = 0.75;
 export function liveFabric(tubes, name, xs, st, o = {}) {
   const HC = o.hc ?? 3.9, Pw = xs.length > 1 ? xs[1] - xs[0] : P, N = xs.length, C = st.courses, nC = C.length;
   const Fp = (x, d, w) => V(x, -d, -w);
@@ -2150,25 +2150,23 @@ export function liveFabric(tubes, name, xs, st, o = {}) {
       // (its sides, where it leans across the receiving loop's, cross behind them: in front they would
       // meet the legs of the loop then knitted through both)
       fwd = smoothstep(0.2, 0.8, dn);
-      // (landed, it lies on the receiving needle's own loop and goes down with it: that loop is in the
-      // highest course at or below this one that has the receiving needle. In a decrease that is this
-      // course; in a bind-off chain, where each moved loop is a course of one, it is the one below)
-      let cu = c; while (cu > 0 && !has(cu, m.to)) cu--;
-      if (dn >= 1) { d = Math.max(d, D[cu][m.to]); A = onTop ? d : top[m.to] > c && forming(m.to) ? lerp(d, JB, tkOf(m.to)) : JB; }
+      // (landed, it lies on the receiving needle's own loop and goes down with it. In a bind-off chain, where each moved loop is a
+      // course of one, its foot stays where it was knitted, in its own wale: only its head goes down, and it lies along the edge)
+      if (dn >= 1) { const own = has(c, m.to); if (own) d = Math.max(d, D[c][m.to]); A = onTop ? d : top[m.to] > c && forming(m.to) ? (own ? lerp(d, JB, tkOf(m.to)) : d - (D[under[m.to]][m.to] - JB) * tkOf(m.to)) : own ? JB : d - HC; }
     }
     // (wide: its far side stands off until the next loop has come up through it)
     const wide = m && onTop ? 1 : m && forming(m.to) ? 1 - smoothstep(0.2, 0.75, gdOf(m.to)) : 0;
-    const P0 = { x: xs[k], d, A, Ad, lean, lift, dwH, fwd, wide, e: 1, moving: !!m && m.up > 0 && (m.lit ?? (m.down < 1 || !!st.lit)) };
+    const P0 = { x: xs[k], d, A, Ad, lean, lift, dwH, fwd, hang: m && st.chain ? { by: HANG + (has(c, m.to) || m.down < 1 ? 0 : SAG * HC * (top[m.to] > c ? tkOf(m.to) : 0)), in: m.down >= 1 && top[m.to] > c ? smoothstep(0.3, 1, gdOf(m.to)) : 0 } : null, wide, e: 1, moving: !!m && m.up > 0 && (m.lit ?? (m.down < 1 || !!st.lit)) };
     // the new loop, as the hook holds it (the same construction as warpFabric's bight)
     if (onTop && !m && forming(k)) {
       // (the yarn is laid where the old loop is widest: a little under half way down it, however far it
       // is stretched)
-      const dO = under[k] >= 0 ? D[under[k]][k] : JB, AO = under[k] >= 0 ? lerp(dO, JB, tkOf(k)) : JB, Ld = dO - (1 - WP.LD / JB) * AO;
+      const dO = under[k] < 0 ? JB : C[c].chain ? JB + HC * tkOf(k) : D[under[k]][k], AO = under[k] >= 0 ? lerp(dO, JB, tkOf(k)) : JB, Ld = dO - (1 - WP.LD / JB) * AO;
       const gd = gdOf(k), p = smoothstep(0.08, 0.7, gd), phi = smoothstep(0, 0.12, gd);
       const reach = Math.max(reachX(k), smoothstep(0, RG, gOf(c, k)));
       // (until the hook draws it, the yarn only drapes round the hook as far as the needle has reached)
       // (dip: how far under the needle's tip the yarn passes as it comes forward; less where a second loop on the needle hangs just below)
-      Object.assign(P0, { e: smoothstep(0.6, 1, gd), dip: C[c].flat ? 1.95 : [...mv.values()].some(q => q.to === k && q.c === under[k]) ? 2.4 : WP.DIP, Ld, phi, tau: gd > 0 ? (1 - p) * Ld : Ld, tip: gd > 0 ? (1 - p) * Ld : reach * Ld, ht: C[c].flat ? smoothstep(0, 0.12, gd) : gd > 0 ? 1 : reach, wf: lerp(WP.Wl, WP.Wf, phi) });
+      Object.assign(P0, { e: smoothstep(0.6, 1, gd), dip: C[c].flat ? 1.95 : st.chain ? 2.05 : [...mv.values()].some(q => q.to === k && q.c === under[k]) ? 2.4 : WP.DIP, Ld, phi, tau: gd > 0 ? (1 - p) * Ld : Ld, tip: gd > 0 ? (1 - p) * Ld : reach * Ld, ht: C[c].flat ? smoothstep(0, 0.12, gd) : gd > 0 ? 1 : reach, wf: lerp(WP.Wl, WP.Wf, phi) });
     }
     return P0;
   };
@@ -2188,12 +2186,18 @@ export function liveFabric(tubes, name, xs, st, o = {}) {
   const mix = (b, q, e, s) => { if (e >= 1) return q; const v = b.lerp(q, e); if (s != null) v.y -= WP.DIPE * hw(s) * Math.sin(Math.PI * e); return v; };
   const loopPts = p => {
     const out = [];
-    for (let sv = -Math.PI / 2; sv <= Math.PI / 2 + 1e-6; sv += JS / 2) {
+    const at = []; for (let i = -6; i <= 6; i++) at.push(i * JS / 2);
+    if (p.hang) at.splice(12, 0, Math.PI / 2 * 0.91, Math.PI / 2 * 0.96);   // (the start of its lower side, drawn finer)
+    for (const sv of at) {
       const c = Math.cos(sv), q = qp(p.x, p.d, p.A + p.lift * c, p.Ad, sv, p.dwH * Math.sqrt(Math.max(0, c)) + 0.9 * p.fwd * Math.sin(2 * Math.abs(sv)));
       // (landed on another needle, the loop has a whole head round that needle, as wide as the head of the loop already there, so the
       // next stitch comes up through both; only below that do its legs lead back to its own wale, the far one behind both)
       const a = (Math.PI / 2 - Math.abs(sv)) / (Math.PI / 2), far = sv * p.lean > 0;
-      q.x += p.lean * lerp(c, smoothstep(0, far ? FARX : NEARX, a), p.fwd); if (far) q.y -= FARY * p.fwd * Math.sin(2 * Math.abs(sv));
+      q.x += p.lean * lerp(c, smoothstep(0, far ? FARX : NEARX, a), p.fwd);
+      // (in a bind-off the lower side hangs under the stitch the needle then knits, behind the receiving loop's sides, and goes down as
+      // that stitch is drawn through: the new yarn comes up above it, and never has to cut through)
+      if (p.hang && far) { const u = smoothstep(0, FARX, a), w = p.fwd * smoothstep(0, 0.3, u) * (1 - smoothstep(0.45, 0.8, a)); q.z = lerp(q.z, lerp(-BH, -BH1, p.hang.in), w); q.y -= p.hang.by * p.fwd * Math.sin(Math.PI * Math.min(1, a / 0.6)) ** 0.7; }
+      if (far) q.y -= FARY * p.fwd * Math.sin(2 * Math.abs(sv));
       out.push(p.e < 1 ? mix(bight(p, sv), q, p.e, sv) : q);
     }
     return out;
@@ -2225,7 +2229,7 @@ export function liveFabric(tubes, name, xs, st, o = {}) {
   };
   // (how far any loop has gone over to another needle: the course edges give way behind it as it goes, not at once)
   const mvOn = Math.max(0, ...[...mv.values()].map(m => (m.down > 0 ? 1 : smoothstep(0, 0.5, m.up))));
-  const mats = o.mats, ends = [];
+  const mats = o.mats, ends = [], GM = 5;   // (GM: the middle of a gap)
   let deepest = 0;
   const drawn = [];
   C.forEach((row, c) => {
@@ -2234,9 +2238,10 @@ export function liveFabric(tubes, name, xs, st, o = {}) {
       if (!has(c, k)) continue;
       const p = place(c, k);
       deepest = Math.max(deepest, p.d + p.Ad);
-      // (a course's loose end curls under its first loop: not when that loop is lifted away to move)
+      // (a course's loose end curls under its first loop: not when that loop is lifted away to move, unless row.chain: the bind-off's chain, where each course is one
+      // loop, and its yarn runs on from the loop before it)
       // (row.matsOf: another yarn from this wale on, as in intarsia: the course changes colour half way along the stretch before it)
-      if (prev) { const q = gapPts(prev, p); if (row.matsOf && row.matsOf(k) !== row.matsOf(k - 1)) marks.push([q[q.length >> 1], row.matsOf(k - 1)]); pts.push(...q); } else if (row.join || !(mv.get(c + ':' + k) && mv.get(c + ':' + k).down < 1)) pts.push(...edgePts(p, -1));
+      if (prev) { const q = gapPts(prev, p); if (row.matsOf && row.matsOf(k) !== row.matsOf(k - 1)) marks.push([q[q.length >> 1], row.matsOf(k - 1)]); pts.push(...q); } else if (row.chain && C[c - 1].chain) pts.push(...gapPts(place(c - 1, k - 1), p).slice(GM)); else if (row.join || row.chain || !(mv.get(c + ':' + k) && mv.get(c + ':' + k).down < 1)) pts.push(...edgePts(p, -1));
       // a moving loop is lit: its own tube
       if (p.moving && pts.length) { segs.push([pts, !!row.active]); pts = [pts[pts.length - 1].clone()]; }
       pts.push(...loopPts(p));
@@ -2245,10 +2250,16 @@ export function liveFabric(tubes, name, xs, st, o = {}) {
     }
     // (row.lead: the yarn does not end here but runs on, behind the fabric, up to the carrier: the bind-off's
     // newest loop, before the next needle knits; fresh eyes, Dec 13: "a cut yarn end sticks out")
+    // (row.lead 0..1: how far it has come out of the loose end's curl, so it comes and goes with the carrier and not at once)
+    const onward = () => {
+      const e = edgePts(prev, 1); if (!(row.chain && C[c + 1] && C[c + 1].chain)) return e;
+      return gapPts(prev, place(c + 1, row.hi + 1)).slice(0, GM + 1).map((q, i) => q.lerp(e[i], row.lead || 0));   // (the curl opens into the gap as the carrier goes on)
+    };
     if (prev && row.lead) {
-      const e = edgePts(prev, 1).slice(0, 3), a = e[e.length - 1], b = Fp(prev.x + 0.5 * Pw, prev.d - prev.A - 9, 1.4);
-      pts.push(...e, ...[0.2, 0.4, 0.6, 0.8, 1].map(f => { const q = a.clone().lerp(b, f); q.x += 0.2 * Pw * Math.sin(Math.PI * f); return q; }));
-    } else if (prev) pts.push(...edgePts(prev, 1));
+      // (it follows the way to the next loop as far as the middle between the two needles, then climbs behind the fabric)
+      const e = onward(), m = e[e.length - 1], y1 = -(prev.d - prev.A - 9);
+      pts.push(...e, ...[0.03, 0.07, 0.14, 0.25, 0.4, 0.6, 0.8, 1].map(f => { const g = f * row.lead; return V(m.x + 0.8 * smoothstep(0, 0.1, g), lerp(m.y, y1, g), lerp(m.z, -3.2, smoothstep(0, 0.28, g))); }));
+    } else if (prev) pts.push(...onward());
     // (row.join: this course's yarn is the last one's, come round the edge at that side: -1 left, 1 right)
     let jl = 0;
     if (row.join && pts.length > 1 && (ends[c - 1] || !c)) {
@@ -2279,6 +2290,12 @@ export function liveFabric(tubes, name, xs, st, o = {}) {
     const wales = xs.map((_, k) => k).filter(k => has(c, k)), kind = row.active || wales.some(k => mv.get(c + ':' + k)) ? 'new' : wales.some(k => (top[k] === c || (under[k] === c && forming(k))) && D[c][k] > dep[c][k] + 0.01) ? 'held' : name;
     drawn[c] = { segs, kind };
   });
+  // (a bind-off's chain is one yarn, whatever needle each of its loops was made on)
+  for (let c = nC - 1; c > 0; c--) if (C[c].chain && C[c - 1].chain && drawn[c].segs.length) {
+    const A = drawn[c - 1].segs, B = drawn[c].segs, u = A[A.length - 1];
+    if (u && u[1] === B[0][1]) u[0] = [...u[0], ...B.shift()[0].slice(1)];
+    A.push(...B.splice(0));
+  }
   // (a loop moved onto another needle lies against the loop already there, and the next one is drawn through both: those courses are
   // relaxed clear of each other, each as one yarn, and cut again into its colours)
   if (mv.size) {
@@ -3130,13 +3147,14 @@ export function mountBindOff3D(el, hooks) {
     xs.forEach((x, i) => L('n' + i, String(i + 1), NF(x, -9, 0), 0, 26, true));
     view.render(scene);
     if (fab) {
-      const courses = [{ lo: 0, hi: 7 }, { lo: 0, hi: 7, join: -1 }, { lo: 0, hi: 7, join: 1 }], moves = [];
-      for (let j = 0; j < r; j++) { moves.push({ c: 2 + j, from: j, to: j + 1, up: 1, rack: 1, down: 1, lit: false }); courses.push({ lo: j + 1, hi: j + 1 }); }
+      const courses = [{ lo: 0, hi: 7 }, { lo: 0, hi: 7, join: -1 }, { lo: 0, hi: 7, join: 1 }], moves = [], turn = { join: -1, joinOut: 1.8 };   // (the chain's first loop: its yarn comes round from the end of the last course)
+      for (let j = 0; j < r; j++) { moves.push({ c: 2 + j, from: j, to: j + 1, up: 1, rack: 1, down: 1, lit: false }); courses.push({ lo: j + 1, hi: j + 1, chain: true, ...(j ? {} : turn) }); }
       if (tau > 0) moves.push({ c: 2 + r, from: r, to: r + 1, ...steps(tau) });
-      if (knit > 0) courses.push({ lo: r + 1, hi: r + 1, g: knit, active: !done });
-      const last = courses[courses.length - 1];
-      if (!done && last.lo === last.hi) last.lead = true;
-      fab.live(xs, { courses, moves, lit: knit === 0 }, (lab, F) => {
+      // (the carrier goes on to the next needle: the yarn leaves the last loop, lies behind this needle, and is drawn through its two loops)
+      const chain = r > 0 ? courses[courses.length - 1] : null;
+      if (chain) chain.lead = 1 - seg(knit, 0, 0.1);
+      if (knit > 0) courses.push({ lo: r + 1, hi: r + 1, chain: true, ...(r ? {} : turn), laid: [lerp(xs[r + 1] - (r ? 1 : 1.6) * P, xs[r + 1] + P, seg(knit, 0.1, 0.22)), 1], g: seg(knit, 0.2, 1), active: !done, lead: r < 6 ? seg(knit, 0.22, 0.9) : seg(knit, 0.22, 0.55) * (1 - seg(knit, 0.6, 1)) });
+      fab.live(xs, { courses, moves, chain: true, lit: knit === 0 }, (lab, F) => {
         lab('w', done ? 'the bound-off edge: a chain of loops along the top' : `bound off so far: ${r + (knit >= 1 ? 1 : 0)} of 7`, V(0, -F.height - 1.5, 0), 0, 14, true, 'km3-lab--cap');
       });
     }
