@@ -27,7 +27,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { clamp, lerp, ease, seg } from './knitting-machines.js';
 import { STAGES, WW, weftWarpAt, bindOffAt, stripeYarn } from './knitting-machines-animations.js';
-import { NN, TUBES, JOIN, follows, yokeSpan } from './knitting-machines-sweater.js';
+import { NN, LEAD, RUN, TUBES, JOIN, follows, yokeSpan } from './knitting-machines-sweater.js';
 
 export const PAL = {
   passive: '#2fa3a3',        // petrol: yarn already knit
@@ -3719,10 +3719,12 @@ export function mountGarment3D(el, hooks) {
     L('bl', four ? 'back lower bed' : 'back bed', tipOf('bl', NN - 1, R).addScaledVector(F.bl.dir, 14), 30, -8, true);
     L('fu', 'front upper bed', tipOf('fu', NN - 1, 0).addScaledVector(F.fu.dir, 24), 24, 18, four);
     L('bu', 'back upper bed', tipOf('bu', NN - 1, R).addScaledVector(F.bu.dir, 24), 24, -14, four);
-    // (up with the beds in line, down with the back beds racked: that is how a loop gets to another needle of its own bed)
-    const up = four ? 'up' : 'across', dn = four ? 'come down' : 'come back';
-    const passWhy = Math.abs(R) < 0.5 ? `no yarn: loops go ${up}, ${['', '', 'to reach the body', 'to reach the body', 'to join the body', 'to narrow the body', 'to bind off'][S.stage] || 'to move sideways'}` : `no yarn: loops ${dn} ${['', '', 'nearer the body', 'nearer the body', 'onto the body: joined', 'on their neighbours', 'on their neighbours'][S.stage] || ''}`;
-    L('cg', S.kind === 'xfer' ? passWhy : S.kind === 'rack' ? four ? 'racking: the back beds slide, with their loops' : 'racking: the back bed slides' : S.kind === 'park' ? 'a carrier is set down' : 'carriage', V(XN(S.cx), 15.6, 0), 0, -26, S.kind !== 'off' && S.kind !== 'ff', 'is-active');
+    // (up with the beds in line, down with the back beds racked: that is how a loop gets to another needle of its own bed. The label
+    // names the two beds of the transfer nearest the carriage)
+    const bedName = k => (k[0] === 'f' ? 'front' : 'back') + (four ? (k[1] === 'l' ? ' lower' : ' upper') : ' bed');
+    const near = S.kind === 'xfer' ? st.ops.filter(o => o.op === 'x').reduce((a, o) => !a || Math.abs(o.X - S.cx) < Math.abs(a.X - S.cx) ? o : a, null) : null, idle = !!near && Math.abs(near.X - S.cx) > 3;
+    const why = (Math.abs(R) < 0.5 ? ['', '', 'to reach the body', 'to reach the body', 'to join the body', 'to narrow the body', 'to bind off'] : ['', '', 'nearer the body', 'nearer the body', 'joined to the body', 'onto its neighbour', 'onto its neighbour'])[S.stage] || 'to another needle';
+    L('cg', near ? idle ? 'no loop moves here: the carriage passes on' : `${view.cw < 420 ? '' : 'no yarn: '}${bedName(near.bed)} → ${bedName(near.to)}, ${why}` : S.kind === 'rack' ? `racking: the back ${four ? 'beds slide' : 'bed slides'}, to face other needles` : S.kind === 'park' ? 'carriers are set down out of the way' : 'carriage', V(XN(S.cx), 15.6, 0), 0, -26, S.kind !== 'off' && S.kind !== 'ff', 'is-active');
     L('car', 'carriers 1–3 in use', V(XN(S.car[2] ? S.car[2].x : 30), RAILY + 0.6, 0), -10, -34, S.kind !== 'off');
     L('spare', view.cw < 420 ? '4–12 parked' : 'carriers 4–12 parked', V(XN(NN + 6.5), RAILY + 0.6, 0), 10, -30, true);
     L('gB', Rr.Y > 0.01 ? 'B · left sleeve, joined on' : 'B · left sleeve', V(XN(5.5 + sl.B), Math.max(lowest, TOP - 2), 1), -6, 24, Rr.B > 0.5 && S.off < 0.5);
@@ -3732,19 +3734,22 @@ export function mountGarment3D(el, hooks) {
     view.render(scene);
     if (cut) {
       // (eased toward the carriage, so a jump between passes is a short glide, not a cut)
-      const xc = XN(clamp(S.cx, -1, NN));
+      // (on a pass that only transfers, over the transfer system, which runs LEAD needles ahead of the carriage's middle, and never
+      // past the needles the pass moves; while the beds rack it stays there)
+      const aim = i => { const q = S.prog.steps[i], n = q && q.kind === 'xfer' ? q.ops.map(o => o.n) : null; return n ? clamp(S.cx + LEAD * q.dir, Math.min(...n), Math.max(...n)) : q && (q.kind === 'rack' || q.kind === 'park') ? aim(i - 1) : S.cx; };
+      const w = seg(S.f, 0, RUN), from = aim(S.i - 1), xc = XN(clamp(from + (aim(S.i) - from) * w * w * (3 - 2 * w), -1, NN));
       cut.x = xc;
       const half = 3.5 * PX;
       cut.planes[0].constant = -(xc - half); cut.planes[1].constant = xc + half;
       cut.cc.position.set(xc + 34, 7, 30); cut.cc.lookAt(xc, -2, 0);
-      const C = cut.cv.lab, xl = xc, bedName = k => (k[0] === 'f' ? 'front' : 'back') + (four ? (k[1] === 'l' ? ' lower' : ' upper') : ' bed');
+      const C = cut.cv.lab, xl = xc;
       C('fl', four ? 'front lower' : 'front bed', tipOf('fl', 0, 0).setX(xl).addScaledVector(F.fl.dir, 9), 30, 20, true);
       C('bl', four ? 'back lower' : 'back bed', tipOf('bl', 0, 0).setX(xl + half).addScaledVector(F.bl.dir, 9), 30, 20, true);
       C('fu', 'front upper', tipOf('fu', 0, 0).setX(xl).addScaledVector(F.fu.dir, 14), 24, -18, four);
       C('bu', 'back upper', tipOf('bu', 0, 0).setX(xl).addScaledVector(F.bu.dir, 14), -24, -18, four);
       const nowOp = S.now.find(o => o.op !== 'x') || S.now[0];
-      const waits = four && S.kind === 'rack';   // (both lower beds are full: front and back of a tube)
-      C('act', waits ? 'lower beds are full: loops wait on the upper beds' : nowOp ? (nowOp.op === 'x' ? `loop: ${bedName(nowOp.bed)} → ${bedName(nowOp.to)}` : `${nowOp.op === 'k' ? 'knitting' : 'tucking'} on ${bedName(nowOp.bed)}`) : '', waits ? tipOf('fu', 0, 0, 1.4).setX(xl) : nowOp ? tipOf(nowOp.bed, nowOp.n, front(nowOp.bed) ? 0 : R, 1.4) : V(0, 0, 0), -40, -34, waits || (!!nowOp && Math.abs(XN(nowOp.n) - xl) < half), 'is-active');
+      const waits = four && S.kind === 'rack';
+      C('act', waits ? 'loops wait up here: the back beds slide' : idle ? 'no loop moves here' : nowOp ? (nowOp.op === 'x' ? `loop: ${bedName(nowOp.bed)} → ${bedName(nowOp.to)}` : `${nowOp.op === 'k' ? 'knitting' : 'tucking'} on ${bedName(nowOp.bed)}`) : '', waits || idle ? tipOf('fu', 0, 0, 1.4).setX(xl) : nowOp ? tipOf(nowOp.bed, nowOp.n, front(nowOp.bed) ? 0 : R, 1.4) : V(0, 0, 0), -40, -34, waits || idle || (!!nowOp && Math.abs(XN(nowOp.n) - xl) < half), 'is-active');
       C('cr', st.car && act ? `carrier ${st.car}` : '', st.car ? V(carriers[st.car - 1].position.x, RAILY - 1, carriers[st.car - 1].position.z) : V(0, 0, 0), 30, -10, !!(st.car && act));
       C('fab', 'fabric, going down', V(xl, TOP - 4, 0), 30, 10, Math.max(Rr.B, Rr.A, Rr.C) > 1 && S.kind !== 'off');
       cut.cv.render(scene);

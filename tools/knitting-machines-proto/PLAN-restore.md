@@ -71,10 +71,12 @@ Everything is a path, a timing or a clearance in the restored code; no function 
 - **Words in the 3D views:** 0. 619 labels lie over some part of a drawing at some moment; that is told, not counted (`--strict`).
 - **Flat drawings:** 0. The page's own floating bar and "back to top" button are hidden while they are measured.
 - **Logic:** 0 in 14 animations and 73 notation panels. **Planted faults:** 24 of 24 found in the geometry, 22 of 22 in the logic.
-- **Fresh-eyes test.** Three rounds, each with an AI agent given only key frames, captions hidden; no person has done it. Round 1: could
+- **Fresh-eyes test.** Four rounds, each with an AI agent given only key frames, captions hidden; no person has done it. Round 1: could
   often not say why. Round 2: bed, moment and reason for every transfer except Animation 7. Round 3, Animation 7 alone with more
-  frames: the moment yes, the bed and the reason partly (the slice shows one place at a time; nothing said why the sleeves move now).
-  The label that answers the last point was added after round 3 and has not been tested.
+  frames: the moment yes, the bed and the reason partly. Cause: the close-up was centred on the middle of the carriage, and the part
+  that transfers runs four needles ahead of it, so the loop that moved was at the picture's edge or outside it. The close-up now
+  follows the needle that transfers, and the label on the carriage names the two beds and the reason. Round 4, Animation 7 again:
+  the bed and the reason for every transfer shown, and "none" where nothing moves. It still found racking hard to see in stills.
 
 ## How to pick this up
 
