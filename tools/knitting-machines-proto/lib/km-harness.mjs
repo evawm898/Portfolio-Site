@@ -38,6 +38,8 @@ export async function openPage(b, url, { w = 1280, h = 900, gl = 'soft', scale =
   await page.goto(url);
   await page.addStyleTag({ content: 'html { scroll-behavior: auto !important; }' });
   await page.waitForFunction(() => window.__km && window.__km.weftwarp && window.__km.howto, null, { timeout: 60000 });
+  // every folded "More detail" block open, so that the drawings in them are measured too
+  await page.evaluate(() => { for (const d of document.querySelectorAll('details')) d.open = true; });
   // no drawing plays while it is being measured
   await page.evaluate(() => { for (const p of Object.values(window.__km)) if (p && p.pause && p.seek) { p.userPaused = true; p.pause(); } });
   if (gl === 'soft') await page.waitForFunction(() => { const h = [...document.querySelectorAll('.km-3d[data-km3d]')]; return h.length > 0 && h.every(e => !e.hidden || e.closest('[hidden]')) && !document.querySelector('.km-3d[data-km3d][hidden]'); }, null, { timeout: 60000 });

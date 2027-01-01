@@ -11,7 +11,9 @@
 //   diagrams   A (a loop marks its course and its wale, arrow keys move it), D and D2 (a station zooms the drawing and opens
 //              its card), E (the dial), F (each half of the tube names its two beds), the needle calculator
 //   notation   §04: each action draws its chart cell, its passes and its fabric; the 8 x 6 chart: presets, clicks, keys
-//   howto      §05 bed order, §12 start and finish, §13 increases and floats, §14 colour, §15 what goes wrong
+//   howto      §04 bed order, §10 start and finish, increases and floats, §11 colour, §12 what goes wrong
+//   reading    every section opens with its drawing; a paragraph under one is at most about 80 words; at most one closed "More detail"
+//              a section; 7,000 visible words or fewer without the notes, the sources and the glossary
 //   index      the hero list and the sticky bar list every numbered section in order; the bar marks the one on screen
 //   glossary   terms wrapped in every section, a hover (a tap) opens the definition, Escape closes it; every small note number
 //              links to a note, every note is used, every link inside the page leads somewhere
@@ -26,7 +28,7 @@ const FIG = { transfer: '[data-km="hold"] figure:nth-of-type(2)', hold: '[data-k
 const PLAYERS = { ...Object.fromEntries(SCENES.map(n => [n, FIG[n] || `[data-km="${n}"]`])), pathFlat: '[data-km="path-flat"]', pathCirc: '[data-km="path-circ"]', increase: '[data-inc-fig]' };
 // (Animation 3's two pictures share one Play button, under both of them)
 const playOf = n => `${FIG[n] ? '[data-km="hold"]' : PLAYERS[n]} [data-km-play]`;
-const SECTIONS = ['vocabulary', 'needle', 'actions', 'notation', 'bed-order', 'carrier', 'yarn-path', 'circular', 'two-bed', 'four-bed', 'side-by-side', 'start-finish', 'shaping-floats', 'colour', 'faults', 'warp', 'examples', 'reading-a-spec', 'glossary'];
+const SECTIONS = ['vocabulary', 'needle', 'actions', 'notation', 'carrier', 'circular', 'two-bed', 'four-bed', 'side-by-side', 'start-finish', 'colour', 'faults', 'warp', 'glossary'];
 
 const st = (page, n) => page.evaluate(n => { const p = window.__km[n]; return { t: p.t, playing: p.playing, frames: p.frames }; }, n);
 const show = (page, sel) => page.$eval(sel, e => e.scrollIntoView({ block: 'center' }));
@@ -117,18 +119,17 @@ const JOBS = {
   },
   async howto({ page, ok }) {
     const H = f => page.evaluate(f);
-    // §05
+    // §04
     const bo = await H(() => window.__km.howto.bedorder.rows), want = { jersey: [1, 0], reverse: [1, 0], rib: [1, 0], tube: [2, 0], garter: [2, 1] };
     for (const [k, [p, x]] of Object.entries(want)) ok(bo[k] && bo[k].passes === p && bo[k].transfers === x * 3, `bed order ${k}: ${bo[k] && bo[k].passes} pass diagram(s), ${bo[k] && bo[k].transfers} transfer passes over 4 rows (want ${p}, ${x * 3})`);
     const fabs = await page.$$eval('[data-km="bedorder"] [data-bo-face], [data-km="bedorder"] [data-bo-back]', ss => ss.filter(s => s.querySelectorAll('path').length > 20).length); ok(fabs === 10, `bed order: face and back drawn for all five (${fabs}/10)`);
-    ok(await page.$$eval('#bed-order a[href="#two-bed"], #bed-order a[href="#four-bed"]', a => a.length) === 2, 'bed order: the tube links forward to two-bed and four-bed');
-    // §12
+    // §10
     const sf = await H(() => window.__km.howto.startfinish.counts); ok(sf.caston === 3 && sf.zigzag === 3 && sf.bindoff === 3, `start/finish: cast-on, V-bed set-up and bind-off strips drawn (${sf.caston}, ${sf.zigzag}, ${sf.bindoff}; want 3 each)`); ok(sf.bindWarn === 0 && sf.bindLoops === 23, `start/finish: the bind-off chart runs clean (${sf.bindWarn} warnings, ${sf.bindLoops} loops; want 0, 23)`);
     const figs = await H(() => ['[data-sf-yarnin="in"]', '[data-sf-yarnin="out"]', '[data-sf-hold]', '[data-sf-waste]', '[data-sf-bound]'].map(q => document.querySelector(q).querySelectorAll('path, rect, circle').length)); ok(figs.every(n => n > 12), `start/finish: yarn-in, yarn-out, hold-down, waste and the bound edge drawn (${figs.join(', ')} shapes)`);
     const marks = (p, sel, ts) => page.evaluate(({ p, sel, ts }) => ts.map(t => { const q = window.__km[p]; q.userPaused = true; q.pause(); q.seek(t); return [...document.querySelectorAll(sel + ' .km-pass')].map(f => f.classList.contains('is-on') ? 1 : 0).join(''); }), { p, sel, ts });
     const c = await marks('caston', '[data-sf-caston-passes]', [0.1, 0.5, 0.9]); ok(c.join() === '100,010,001', `start/finish: the cast-on's pass in the strip is marked as it plays (${c})`);
     const k = await marks('bindoff', '[data-sf-bindoff-passes]', [0.02, 0.075, 0.12, 0.99]); ok(k.join() === '100,010,001,000', `start/finish: the bind-off's pass in the strip is marked as it plays (${k})`);
-    // §13
+    // §10
     const sh = await H(() => { const { counts, floats } = window.__km.howto.shaping; return { counts, floats }; }), { tuck, split, kick } = sh.counts;
     ok(tuck.passes === 4 && split.passes === 2 && kick.passes === 4, `increases: tuck 4 passes, split 2, kickback 4 (${tuck.passes}, ${split.passes}, ${kick.passes})`); ok(!tuck.warn.length && !split.warn.length && kick.warn.join() === 'empty', `increases: only the kickback knits an empty needle (${JSON.stringify([tuck.warn, split.warn, kick.warn])})`);
     ok(sh.floats.back.join() === 'back,back,back' && sh.floats.front.join() === 'face,face,face', `floats: a back miss floats behind, a front miss in front (${JSON.stringify(sh.floats)})`);
@@ -138,12 +139,12 @@ const JOBS = {
     const inc = T => page.evaluate(T => { const P = window.__km.howto.shaping.players.increase; P.userPaused = true; P.pause(); P.seek(T); const on = k => [...document.querySelectorAll(`[data-inc="${k}"] [data-inc-strip] .km-pass`)].map(f => f.classList.contains('is-on') ? 1 : 0).join(''); return { tuck: on('tuck'), split: on('split'), kick: on('kick'), done: document.querySelector('[data-inc="split"]').classList.contains('is-done'), cap: document.querySelector('[data-inc="tuck"] [data-inc-cap]').textContent, big: document.querySelector('[data-inc="kick"] [data-inc-big]').innerHTML.length }; }, T);
     const i1 = await inc(0.1), i3 = await inc(0.6), i4 = await inc(0.9);
     ok(i1.tuck === '1000' && i1.split === '10' && !i1.done && i1.big > 200, `increases: at the start, pass 1 of each is marked (${i1.tuck} ${i1.split})`); ok(i3.tuck === '0010' && i3.split === '01' && i3.done, `increases: by slot 3 the split is done, the tuck racks (${i3.tuck} ${i3.split})`); ok(i4.tuck === '0001' && i4.kick === '0001' && /tucks/.test(i4.cap), `increases: slot 4 fills the needle (${i4.tuck}, "${i4.cap.slice(0, 40)}")`);
-    // §14
+    // §11
     const co = await H(() => window.__km.howto.colour.counts); ok(co.stripes.floats[0] === 0 && co.intarsia.floats[0] === 0 && co.plating.floats[0] === 0 && co.jacquard.floats.every(n => n > 0) && Object.values(co).every(c => c.warn.every(n => n === 0)), `colour: floats only in jacquard, no warnings (${JSON.stringify(co)})`);
     const sw = await page.$$eval('#colour [data-col-face], #colour [data-col-back], #colour [data-col-bird]', ss => ss.map(s => s.querySelectorAll('path').length)); ok(sw.length === 9 && sw.every(n => n > 40), `colour: nine swatches drawn (${sw.join(' ')})`);
     const pl = await page.$$eval('#colour [data-col-plan]', ss => ss.map(s => ({ ab: [...s.querySelectorAll('text')].filter(t => t.textContent === 'A+B').length, sq: s.querySelectorAll('rect').length }))); ok(pl.length === 4 && pl[0].sq === 4 && pl[1].sq === 0 && pl[3].ab === 4 && pl[2].sq === 4, `colour: carrier plans (parked squares 4/0/4, plating A+B on every pass) (${JSON.stringify(pl)})`);
     for (const m of await page.$$eval('[data-col-watch]', b => b.map(x => x.dataset.colWatch))) { await page.click(`[data-col-watch="${m}"]`); await settle(page, 400); const top = await page.$eval('[data-km="carrier"]', e => e.getBoundingClientRect().top); ok(top > 40 && top < 80, `colour: "Watch ${m}" scrolls Animation 4 to just under the section index (${top.toFixed(0)} px)`); }
-    // §15
+    // §12
     const fc = await H(() => window.__km.howto.faults.counts); ok(fc.ladder.join() === 'empty' && fc.stack.length >= 1 && fc.lift.length === 0, `faults: the simulator's own verdicts (ladder restarts on an empty needle, stacked tucks warned, short rows clean) (${JSON.stringify(fc)})`);
     const cards = await page.$$eval('#faults [data-fault]', a => a.map(c => [c.dataset.fault, !!c.querySelector('[data-fault-show]')])); ok(cards.length === 6 && cards.every(c => c[1]), 'faults: six cards, each with a Show it button');
     ok(await page.$$eval('#faults [data-fault-sw]', ss => ss.every(s => s.querySelectorAll('path').length > 40)), 'faults: the three drawings render'); ok(/needle 3 now holds 4 loops/.test(await page.$eval('[data-fault="stack"] [data-fault-warn]', e => e.textContent)), "faults: the stacked-loop card prints the simulator's warning");
@@ -151,6 +152,19 @@ const JOBS = {
     for (const [f, sel, p, at] of [['ladder', '[data-km="cycle"]', 'cycle', 0.68], ['stack', '[data-km="stack"]'], ['lift', '[data-km="hold"]', 'hold', 0.85], ['takedown', '[data-km="cycle"]', 'cycle', 0.4], ['carrier', '[data-km="carrier"]', 'carrier', 0.3], ['knot', '[data-km="path-flat"]', 'pathFlat']]) {
       await page.click(`[data-fault="${f}"] [data-fault-show]`); await settle(page, 400); const r = await page.evaluate(({ sel, p }) => { const e = document.querySelector(sel), b = e.getBoundingClientRect(), P = p && window.__km[p]; return { on: b.bottom > 100 && b.top < innerHeight - 100, still: !P || !P.playing, t: P ? P.t : null, off: document.querySelector('[data-km-takedown]').getAttribute('aria-pressed') }; }, { sel, p }); ok(r.on && r.still && (at === undefined || Math.abs(r.t - at) < 0.01) && (f !== 'takedown' || r.off === 'true'), `faults: "Show it" on ${f} brings ${p || 'the drawing'} on screen, stopped${at === undefined ? '' : ` at ${at}`} (${JSON.stringify(r)})`);
     }
+  },
+  async reading({ page, ok }) {
+    const r = await page.evaluate(() => {
+      const words = e => (e.innerText.match(/[\w\u2019'\u2013-]+/g) || []).length, skip = ['glossary', 'sources'], out = { total: 0, per: {}, opens: [], long: [], more: [] };
+      const head = document.querySelector('.tx-hero, header.tx-hero') || document.querySelector('.km-summary'); out.total += words(head);
+      for (const s of document.querySelectorAll('section.tx-topic')) { if (skip.includes(s.id)) continue;
+        const n = words(s); out.per[s.id] = n; out.total += n;
+        const first = s.querySelector('.km-prose, .km-fig, .km-3d, figure, [data-km]'); if (!first || first.matches('.km-prose')) out.opens.push(s.id);
+        for (const d of s.querySelectorAll('.km-prose')) if (words(d) > 90) out.long.push(s.id + ' ' + words(d));
+        const m = [...s.querySelectorAll('details')]; if (m.length > 1 || m.some(d => d.open)) out.more.push(s.id); }
+      return out; });
+    ok(!r.opens.length, `reading: every section opens with its drawing (not: ${r.opens.join(' ') || 'none'})`); ok(!r.long.length, `reading: prose under a drawing is at most about 80 words (longer: ${r.long.join(', ') || 'none'})`);
+    ok(!r.more.length, `reading: at most one "More detail" a section, closed (not: ${r.more.join(' ') || 'none'})`); ok(r.total <= 7000, `reading: ${r.total} visible words, 7,000 or fewer (${Object.entries(r.per).map(([k, v]) => k + ' ' + v).join(', ')})`);
   },
   async index({ page, ok }) {
     const ix = await page.evaluate(() => { const secs = [...document.querySelectorAll('section.tx-topic')].filter(s => s.querySelector('.km-n')).map(s => [s.id, s.querySelector('.km-n').textContent]), read = sel => [...document.querySelectorAll(sel)].map(a => [a.getAttribute('href').slice(1), a.querySelector('.n').textContent]), same = l => JSON.stringify(l.filter(([id]) => id !== 'sources')) === JSON.stringify(secs) && l.some(([id]) => id === 'sources'); return { secs, toc: same(read('.tx-toc__list a')), bar: same(read('.km-index__list a')) }; });

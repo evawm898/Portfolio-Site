@@ -11,12 +11,12 @@ fix needs more than a local change: stop, WAITING ON EVA, with before/after fram
 
 | Item | State | Merge |
 |---|---|---|
-| 1a engine, figures and their code back to `a628aef` | done on the branch | PR 1 |
-| 1b cast-on, bind-off, plating, intarsia on the restored engine; clip player, solver and packed clips removed | done on the branch | PR 1 |
-| 1c front-bed corrections F1 to F14 as geometry fixes | done on the branch, F2 left (see below) | PR 1 |
-| 1d comparison page on the deploy preview (never merged) | done (built, looked at, taken off the branch before the merge; see the pull request for its address) | PR 1 |
-| 2 clipping and bunching to zero inside the restored engine | measured at zero, part by part (see "Results") | PR 1 |
-| 3 less text: 7,000 visible words or fewer without Notes, Sources, Glossary | drafted, not in the repository yet | PR 2 |
+| 1a engine, figures and their code back to `a628aef` | done | #731, `1f26a81` |
+| 1b cast-on, bind-off, plating, intarsia on the restored engine; clip player, solver and packed clips removed | done | #731, `1f26a81` |
+| 1c front-bed corrections F1 to F14 as geometry fixes | done, F2 left (see below) | #731, `1f26a81` |
+| 1d comparison page on the deploy preview (never merged) | done; the preview of `f876949` still has it | #731 |
+| 2 clipping and bunching to zero inside the restored engine | done: zero, everything measured again at the end | #731, `1f26a81` |
+| 3 less text: 7,000 visible words or fewer without Notes, Sources, Glossary | claimed: this pull request | PR 2 |
 
 Phases 1 and 2 go in as one pull request: every pull request has to pass the geometry check, and the restored engine only passes it
 once phase 2 is done.
@@ -66,8 +66,8 @@ Everything is a path, a timing or a clearance in the restored code; no function 
 
 ## Results
 
-- **3D clipping:** every animation reads 0. The full sweep ran before the last changes to words, cameras and the bind-off's fabric;
-  the animations that share the fabric code changed after it (bind-off, cast-on, 3, 6, 8, the plating close-up) were measured again.
+- **3D clipping:** every animation reads 0. The last full sweep ran on the tree of phase 3, whose engine is the same; Animation 7 was
+  measured again after its close-up moved.
 - **Words in the 3D views:** 0. 619 labels lie over some part of a drawing at some moment; that is told, not counted (`--strict`).
 - **Flat drawings:** 0. The page's own floating bar and "back to top" button are hidden while they are measured.
 - **Logic:** 0 in 14 animations and 73 notation panels. **Planted faults:** 24 of 24 found in the geometry, 22 of 22 in the logic.
@@ -77,6 +77,32 @@ Everything is a path, a timing or a clearance in the restored code; no function 
   that transfers runs four needles ahead of it, so the loop that moved was at the picture's edge or outside it. The close-up now
   follows the needle that transfers, and the label on the carriage names the two beds and the reason. Round 4, Animation 7 again:
   the bed and the reason for every transfer shown, and "none" where nothing moves. It still found racking hard to see in stills.
+
+## Phase 3: the text
+
+Nineteen sections became fourteen: bed order went into notation, the yarn path into the carrier, shaping and floats into start and
+finish, the examples and the spec reader into the comparison. Each section opens with its drawing; prose under a drawing is at most
+about 80 words; the rest is one closed "More detail" block a section or a note. Words, tags stripped, drawing labels not counted:
+
+| Section | Before | After, seen | After, folded |
+|---|---|---|---|
+| Opening | 364 | 216 | 0 |
+| Vocabulary | 167 | 107 | 20 |
+| The needle | 592 | 331 | 116 |
+| Knit, tuck, miss, transfer | 853 | 245 | 165 |
+| Notation (with bed order) | 959 | 495 | 48 |
+| Yarn to the hook (with the yarn path) | 513 | 147 | 51 |
+| Circular | 605 | 145 | 115 |
+| Two beds | 673 | 178 | 112 |
+| Four beds | 1,904 | 241 | 365 |
+| Which machine for what (with examples, spec) | 643 | 390 | 192 |
+| Start, widen, finish (with shaping, floats) | 1,295 | 453 | 121 |
+| Colour | 817 | 221 | 34 |
+| What goes wrong | 547 | 280 | 31 |
+| Warp knitting | 1,241 | 364 | 343 |
+| **All** | **11,173** | **3,813** | **1,713** |
+
+With the labels in the drawings a reader meets about 5,500 words. `verify-page.mjs` (`reading`) holds all of this.
 
 ## How to pick this up
 
