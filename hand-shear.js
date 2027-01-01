@@ -11,6 +11,7 @@ import { slantOf } from './hand-score.js';
 import { DIAGONAL, median } from './hand-catalogue.js';
 import { drawnTo } from './hand-choose.js';
 import { stemOf, STEMLESS, READING } from './hand-stand.js';
+import { inkBefore } from './hand-foot.js';
 
 export const SHEAR_SHOWN = 8;             // degrees: a pick turned this far or more is shown (Eva)
 const rad = (d) => (d * Math.PI) / 180;
@@ -34,6 +35,15 @@ export function shearedPicks(picks, slots = {}, least = SHEAR_SHOWN) {
   })).filter((r) => r.plain).sort((a, b) => Math.abs(b.shear) - Math.abs(a.shear));
 }
 const everyPick = (picks, slots) => [...Object.values(picks || {}).map((e) => ({ e, key: null })), ...Object.values(slots || {}).flatMap((m) => Object.entries(m).filter(([, e]) => !e.main).map(([key, e]) => ({ e, key })))];
+/* EVERY choice: is a stem read in it, was one before its foot came back (hand-foot.js), and is it turned
+   (Eva: letters were exempt "and doing it silently"): [{ ch, word, had, has, turned, shear, why }], `had` and `has` the stem's lean or null, `why` it
+   is not turned: 'round' (STEMLESS, never looked for), 'diagonal' (the list of Dec 18, kept from turning whatever is read), 'none' found. */
+export function stemRows(picks) {
+  return Object.values(picks || {}).filter((e) => e && e.ink && e.params).map((e) => {
+    const lean = (ink) => { const s = stemOf(ink, e.letter); return s && s.lean; }, has = lean(e.ink), turned = !!e.params.sheared;
+    return { ch: e.letter, word: e.word, had: lean(inkBefore(e)), has, turned, shear: e.params.shearDeg, why: turned ? null : STEMLESS.includes(e.letter) ? 'round' : DIAGONAL.includes(e.letter) ? 'diagonal' : 'none' };
+  });
+}
 /* The letters she chose that are left at the lean she wrote, and why: { stemless, short, diagonal }, each a list of letters. */
 export function leftAlone(picks) {
   const out = { stemless: [], short: [], diagonal: [] };
@@ -59,7 +69,17 @@ export function capSlantBasis(natural, glyphs, unitOf) {
 const d1 = (x) => (x == null ? '—' : x.toFixed(1)), sg = (x) => `${x >= 0 ? '+' : ''}${x.toFixed(1)}`;
 export const shearText = (r) => `its stem leaned ${d1(r.slant)}°, turned ${sg(r.shear)}° to ${d1(r.to)}°`;
 export function leftText(l) {
-  return [[l.stemless, 'no stem to read, so left at the lean you wrote'], [l.short, 'no stem long enough to read in the one you chose, so left too'], [l.diagonal, 'built on diagonals, never turned']].filter(([x]) => x.length).map(([x, t]) => `${x.join(' ')}: ${t}.`);
+  return [[l.stemless, 'no stem to read, so left at the lean you wrote'], [l.short, 'no stem long enough to read in the one you chose, so left too'], [l.diagonal, 'on the list of letters built on diagonals, so never turned, whatever stem is read in them']].filter(([x]) => x.length).map(([x, t]) => `${x.join(' ')}: ${t}.`);
+}
+const WHY = { round: 'round, no stem looked for', diagonal: 'on the diagonals list, never turned', none: 'no stem found, not turned' };
+export const stemSays = (r) => [r.has == null ? 'none' : `${d1(r.has)}°`, r.turned ? `turned ${sg(r.shear)}°` : WHY[r.why]];
+export function stemText(rows) {
+  const of = (f) => rows.filter(f), names = (l, lean) => l.map((r) => (lean ? `${r.ch} ${d1(r.has)}°` : r.ch)).join(lean ? ', ' : ' '), part = (l, t, lean) => (l.length ? [`${t}: ${names(l, lean)}.`] : []);
+  const moved = of((r) => (r.had == null) !== (r.has == null));
+  return [`A stem is read in ${of((r) => r.has != null).length} of ${rows.length} letters, and ${of((r) => r.turned).length} are turned to your slant.`,
+    ...part(of((r) => r.has != null && !r.turned), 'A stem is read, but the letter is on the list of those built on diagonals, so it is not turned', true),
+    ...part(of((r) => r.why === 'none'), 'No stem found, so not turned'), ...part(of((r) => r.why === 'round'), 'Round, so none is looked for'),
+    moved.length ? `Changed by their foot coming back: ${moved.map((r) => `${r.ch}, ${r.has == null ? 'no stem now' : `a stem now, at ${d1(r.has)}°`}`).join('; ')}.` : 'None changed when its foot came back.'];
 }
 const rowsText = (g) => g.rows.map((r) => `${r.ch} ${d1(r.slant)}° (${r.n})`).join(', ');
 export function basisText(b) {

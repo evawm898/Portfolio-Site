@@ -22,7 +22,7 @@ import { wordReps } from './hand-cut.js';
 import { glyphId, drawnTo, readAgain, measureVariant, unitFrom } from './hand-choose.js';
 import { marksOf, READING } from './hand-stand.js';
 
-export const FOOTED = 'amihj';       // the letters she named. j to be looked at, and it needs none
+export const FOOTED = 'amihjuf';     // the letters she named. j was to be looked at, and needs none. Every other is measured too (clippedOf) and said
 const LEVEL = 0.34;                  // going down by less than this of its path (20 degrees), the pen is going across: it has turned
 const AHEAD = 0.05;                  // x-heights it is watched over
 const BOTTOM = 0.01;                 // the first point this near the lowest is the bottom; what follows is on its way
@@ -45,6 +45,12 @@ export function turnAt(uv, from) {
     return i;
   }
   return to;
+}
+/* Is the pen still going down where this ink ends, over its last AHEAD? */
+export function endsFalling(uv) {
+  let i = uv.length - 1, L = 0;
+  while (i > 0 && L < AHEAD) { L += far(uv[i], uv[i - 1]); i--; }
+  return L > 0 && uv[i][1] - uv[uv.length - 1][1] >= LEVEL * L;
 }
 /* Where a run of stored ink lies in a stroke: { end, k }, the index of its last point and the scale it was stored at. The
    scale it has now is tried first; a sheet measured again since then has another, which the ink itself says. */
@@ -92,6 +98,30 @@ export function restoreFeet(picks, slots, glyphs, sys) {
   }, each = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, e]) => [k, one(e)]));
   const p = each(picks), s = Object.fromEntries(Object.entries(slots || {}).map(([ch, m]) => [ch, each(m)]));
   return n ? { picks: p, slots: s, n, missing } : { picks, slots, n, missing };
+}
+
+/* ------------------------------------------ every letter that ends going down */
+
+/* EVERY choice whose ink, as it was first taken, ends with the pen still going down (Eva: "stop handling these one at a
+   time"): [{ ch, word, foot, more, how }]. `foot`: its foot is back, in x-heights. Else `how` the letter ends in its word, and
+   `more` how far down the pen went on from there to its turn: 'baseline' into a join along the line; 'top' into one that
+   dips across the top, which is the join's own dip and no foot; 'lift' the pen left the paper, so nothing was taken; null
+   its word is not here. */
+export function clippedOf(picks, glyphs) {
+  return Object.values(picks || {}).filter((e) => e && e.ink).map((e) => {
+    const old = { ...e, ink: inkBefore(e) }, end = old.ink[marksOf(old.ink, e.letter).lastIndexOf(false)], row = { ch: e.letter, word: e.word, foot: null, more: null, how: null };
+    if (!endsFalling(end)) return null;
+    if (e.foot && e.foot.added) return { ...row, foot: e.foot.down };
+    if (e.word && e.at === e.word.length - 1) return { ...row, how: 'lift', more: 0 };      // the last of its word: trimJoins takes nothing
+    const g = ((glyphs && glyphs.get(e.letter)) || []).find((x) => glyphId(x) === e.glyph);
+    if (!g) return row;
+    const f = footOf(old, g), last = end[end.length - 1], off = !g.rec.exit || g.rec.exit.kind === 'lift';
+    return { ...row, how: off ? 'lift' : g.rec.exit.kind, more: f && f.add.length ? r3(last[1] - f.add[f.add.length - 1][1]) : 0 };
+  }).filter(Boolean);
+}
+export function clippedText(rows) {
+  const say = (r) => `  ${r.ch}${r.word ? ` from “${r.word}”` : ''}: ${r.foot != null ? `${r.foot.toFixed(2)} of its foot is put back.` : r.how === 'lift' ? 'the pen left the paper there. This is the letter’s own end, and nothing was taken off it.' : r.how === 'top' ? `it dips ${r.more.toFixed(2)} further into the join across the top. That is the join, not a foot, so it is left.` : r.how ? `the pen goes ${r.more.toFixed(2)} further down before it turns. Not put back.` : 'its word is not in this browser, or is still being cut.'}`;
+  return rows.length ? [`${rows.length} of the letters you chose were stored ending with the pen still going down:`, ...rows.map(say)] : ['None of the letters you chose was stored ending with the pen still going down.'];
 }
 
 /* ---------------------------------------------------------------- shown */
