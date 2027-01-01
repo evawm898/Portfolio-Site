@@ -272,7 +272,7 @@ export async function run2D(edits = {}, { quiet = false, players = PLAYERS2D } =
   for (const o of out) { const key = [o.task, o.view, o.width, o.rule, plain(o.a), plain(o.b || '')].join('|'), e = m.get(key); if (!e) m.set(key, { ...o, n: 1 }); else { e.n++; if (o.v > e.v) { e.v = o.v; e.t = o.t; } } }
   return { ev: [...m.values()], failed, errs };
 }
-const LRULES = ['label on part', 'label on label', 'label cut', 'part cut', 'drawing cut', 'bend', 'snap'];
+const LRULES = ['label on part', 'label on label', 'label cut', 'part cut', 'paint order', 'drawing cut', 'bend', 'snap'];
 const table2 = ev => {
   const names = [...new Set(ev.map(e => e.task))], w = Math.max(9, ...names.map(n => n.length)), cols = LRULES.filter(r => ev.some(e => e.rule === r));
   return [['drawing'.padEnd(w), ...cols.map(c => c.padStart(16)), '   total'].join(''), ...names.map(n => [n.padEnd(w), ...cols.map(c => String(ev.filter(e => e.task === n && e.rule === c).length || '·').padStart(16)), String(ev.filter(e => e.task === n).length).padStart(8)].join('')), ['all'.padEnd(w), ...cols.map(c => String(ev.filter(e => e.rule === c).length).padStart(16)), String(ev.length).padStart(8)].join('')].join('\n');

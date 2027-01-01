@@ -479,6 +479,9 @@
         const D = ctx.getImageData(x, y, w, h).data; let n = 0; for (let q = 0; q < D.length; q += 4) if (D[q + 3] > 8 && Math.max(Math.abs(D[q] - G[0]), Math.abs(D[q + 1] - G[1]), Math.abs(D[q + 2] - G[2])) > 14) n++;
         const f = n / (D.length / 4); if (f > 0.01) push('label on part', a.s, '', f);
       });
+      // a nearly solid part that is painted as a see-through one hides or shows what is in front of it by the order of painting, which
+      // turns with the view and with every move, unless the part has a fixed place in that order
+      scene.traverse(m => { if (m.isMesh && shown(m) && m.material.transparent && m.material.opacity >= 0.6 && m.material.opacity < 0.999 && m.material.side === 2 && !m.renderOrder) push('paint order', m.name || m.type, '', m.material.opacity); });
       // the working parts
       cam.updateMatrixWorld(true);
       // (on a phone the row may run on past the sides of the picture; nothing may leave it at the top or the bottom)

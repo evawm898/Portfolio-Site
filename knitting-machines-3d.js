@@ -3487,6 +3487,7 @@ export function mountGarment3D(el, hooks) {
   const slabs = {}, HEAD = 1.75;
   for (const k of ['fl', 'bl', 'fu', 'bu']) {
     const f = F[k], m = named({ fl: 'front lower bed', bl: 'back lower bed', fu: 'front upper bed', bu: 'back upper bed' }[k], new THREE.Mesh(new THREE.BoxGeometry(W, LEN[k], 1.3), bedMat(k === 'bl' ? 0.85 : k === 'fl' ? 0.16 : 0.22)));
+    if (k === 'bl') m.renderOrder = -1;                   // (nearly solid, and behind the garment: painted first, or as the beds rack it is now and then painted over it)
     m.quaternion.copy(f.q);
     m.position.copy(f.head).addScaledVector(f.dir, LEN[k] / 2 + HEAD).addScaledVector(f.nor, -0.75);
     m.userData.base = m.position.clone();
@@ -3688,7 +3689,7 @@ export function mountGarment3D(el, hooks) {
     L('bl', four ? 'back lower bed' : 'back bed', tipOf('bl', NN - 1, R).addScaledVector(F.bl.dir, 14), 30, -8, true);
     L('fu', 'front upper bed', tipOf('fu', NN - 1, 0).addScaledVector(F.fu.dir, 24), 24, 18, four);
     L('bu', 'back upper bed', tipOf('bu', NN - 1, R).addScaledVector(F.bu.dir, 24), 24, -14, four);
-    L('cg', S.kind === 'xfer' ? 'carriage: transfer pass, no yarn' : S.kind === 'rack' ? 'racking: the back beds slide' : S.kind === 'park' ? 'a carrier is set down' : 'carriage', V(XN(S.cx), 15.6, 0), 0, -26, S.kind !== 'off' && S.kind !== 'ff', 'is-active');
+    L('cg', S.kind === 'xfer' ? 'carriage: transfer pass, no yarn' : S.kind === 'rack' ? four ? 'racking: the back beds slide' : 'racking: the back bed slides' : S.kind === 'park' ? 'a carrier is set down' : 'carriage', V(XN(S.cx), 15.6, 0), 0, -26, S.kind !== 'off' && S.kind !== 'ff', 'is-active');
     L('car', 'carriers 1–3 in use', V(XN(S.car[2] ? S.car[2].x : 30), RAILY + 0.6, 0), -10, -34, S.kind !== 'off');
     L('spare', view.cw < 420 ? '4–12 parked' : 'carriers 4–12 parked', V(XN(NN + 6.5), RAILY + 0.6, 0), 10, -30, true);
     L('gB', 'B · left sleeve', V(XN(5.5 + sl.B), Math.max(lowest, TOP - 2), 1), -6, 24, Rr.B > 0.5 && S.off < 0.5);
