@@ -1366,7 +1366,7 @@ export function knitRow(scene, opts) {
     // (opts.drop, the long row under a carriage: later still, as there are many more needles behind the last two)
     // (st.takeUp: a row that never ends, round a cylinder, where each wale is drawn down by how far past the feeder it is)
     if (st.takeUp) W.forEach(w => { w.k = st.takeUp(w); });
-    else if (wave) { const kn = W.filter(w => w.knits); if (kn.length) { const km = (kn.reduce((a, w) => a + w.k, 0) / kn.length) ** (opts.drop ? 12 : 4); kn.forEach(w => { w.k = km; }); } }
+    else if (wave) { const kn = W.filter(w => w.knits); if (kn.length) { const km = (kn.reduce((a, w) => a + w.k, 0) / kn.length) ** (opts.drop ? 16 : 4); kn.forEach(w => { w.k = km; }); } }
     return { pass, t, dir, W, cx: xAt(t), tau, acts };
   };
 
@@ -1807,7 +1807,7 @@ export function mountCycle3D(el, hooks) {
   const cam = new THREE.PerspectiveCamera(30, 4 / 3, 0.5, 400);
   // side: the same row seen end-on, cut open through the middle needle (everything nearer removed),
   // so the one 3D view also gives the textbook side profile (Eva, Dec 6: the separate cut panel went)
-  const VIEWS = { three: { pos: V(24, 36.3, 41.4), tgt: V(0, 2.1, -3) }, wide: { pos: V(42, 46, 66), tgt: V(0, 1, -3) }, side: { pos: V(62, 2.5, -4.5), tgt: V(0, 0.5, -4.5) } };
+  const VIEWS = { three: { pos: V(24, 35.6, 41.4), tgt: V(0, 1.4, -3) }, wide: { pos: V(42, 46, 66), tgt: V(0, 1, -3) }, side: { pos: V(62, 2.5, -4.5), tgt: V(0, 0.5, -4.5) } };
   const CUT = new THREE.Plane(V(-1, 0, 0), 0.62);
   let side = false;
   const main = makeView(mainHost, cam, {
@@ -2767,7 +2767,7 @@ export function mountTwoBed3D(el, hooks) {
   const view = makeView(host, cam);
   const controls = new OrbitControls(cam, host.querySelector('canvas'));
   controls.enablePan = false; controls.minDistance = 10; controls.maxDistance = 160;
-  const home = () => { cam.position.set(15.3, 45.1, 49.9); controls.target.set(-2, 6.2, -2.5); controls.update(); };
+  const home = () => { cam.position.set(15.3, 45.4, 49.9); controls.target.set(-2, 6.5, -2.5); controls.update(); };
   home();
   controls.addEventListener('change', () => hooks.redraw && hooks.redraw());
   // the cut follows the moving loop
@@ -3690,7 +3690,7 @@ export function mountGarment3D(el, hooks) {
     L('bu', 'back upper bed', tipOf('bu', NN - 1, R).addScaledVector(F.bu.dir, 24), 24, -14, four);
     L('cg', S.kind === 'xfer' ? 'carriage: transfer pass, no yarn' : S.kind === 'rack' ? 'racking: the back beds slide' : S.kind === 'park' ? 'a carrier is set down' : 'carriage', V(XN(S.cx), 15.6, 0), 0, -26, S.kind !== 'off' && S.kind !== 'ff', 'is-active');
     L('car', 'carriers 1–3 in use', V(XN(S.car[2] ? S.car[2].x : 30), RAILY + 0.6, 0), -10, -34, S.kind !== 'off');
-    L('spare', 'carriers 4–12 parked', V(XN(NN + 6.5), RAILY + 0.6, 0), 10, -30, true);
+    L('spare', view.cw < 420 ? '4–12 parked' : 'carriers 4–12 parked', V(XN(NN + 6.5), RAILY + 0.6, 0), 10, -30, true);
     L('gB', 'B · left sleeve', V(XN(5.5 + sl.B), Math.max(lowest, TOP - 2), 1), -6, 24, Rr.B > 0.5 && S.off < 0.5);
     L('gA', 'A · body', V(XN(19.5), Math.max(lowest, TOP - 2), 1), 0, 30, Rr.A > 0.5 && S.off < 0.5);
     L('gC', 'C · right sleeve', V(XN(33.5 + sl.C), Math.max(lowest, TOP - 2), 1), 6, 24, Rr.C > 0.5 && S.off < 0.5);
