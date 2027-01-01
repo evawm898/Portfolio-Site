@@ -114,7 +114,7 @@ function unlockSvg(kind) {
     // the yarn in between tucks on both beds in turn: an open arc round the outside of the needle
     let z = `M${X0 - 9},${FY - 12} C${X0 - 8},${FY + 2} ${X0 - 5},${FY + 5} ${X0},${FY + 5}`; for (let k = 1; k < n; k++) { const x = X0 + k * P, y = k % 2 ? BY - 5 : FY + 5; z += ` C${x - P + 8},${k % 2 ? FY + 5 : BY - 5} ${x - 8},${y} ${x},${y}`; }
     b += yarn(z, 'B');
-    for (const [y, t] of [[BY - 4, 'C'], [(BY + FY) / 2 + 3, 'B'], [FY + 11, 'A']]) b += txt(X0 + n * P - 3, y, `yarn ${t}`, { ...Z, fill: COL.ink });
+    for (const [y, t] of [[BY - 4, 'C'], [(BY + FY) / 2 + 3, 'B'], [FY + 11, 'A']]) b += txt(X0 + n * P - 1, y, `yarn ${t}`, { ...Z, fill: COL.ink });
   }
   return b;
 }

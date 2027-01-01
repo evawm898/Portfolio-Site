@@ -2812,7 +2812,7 @@ export function mountTwoBed3D(el, hooks) {
     const L = view.lab;
     L('loop', row > 0 ? `a row on needles ${from + 2}–8: see the fabric` : R.where === 'front' && tau > 0.57 ? `needle ${from + 2} now holds two loops` : `${phase2 ? 'the edge loop' : 'the loop of needle 4'}${R.where === 'back' ? ', on the back bed' : `, to go onto needle ${from + 2}`}`, R.head[2], -60, -70, true, 'is-active');
     L('bedF', 'front bed', NF(xs[7] + 1.2 * P, -16, 0), 24, 30, true);
-    L('bedB', R.rack > 0 && R.rack < 1 ? 'back bed racking one needle →' : 'back bed', NB(xs[7] + 1.2 * P + R.rack * P, -10, 0), 24, -30, true);
+    L('bedB', bedBName(R), NB(xs[7] + 1.2 * P + R.rack * P, -10, 0), 24, -30, true);
     xs.forEach((x, i) => L('n' + i, String(i + 1), NF(x, -6, 0), 0, 22, true));
     view.render(scene);
     if (cut) {
@@ -2838,7 +2838,7 @@ export function mountTwoBed3D(el, hooks) {
       }
       fadeTo(fab.mats, 1 - cutAt);
       fab.live(xs, { courses, moves, lit: row === 0 }, (lab, F) => {
-        const done = nDec + (knitG > 0 ? 1 : 0);
+        const done = nDec + (tau > 0.57 ? 1 : 0);
         lab('edge', phase2 ? `each move in makes the piece a wale narrower: ${done}` : tau > 0.57 ? 'needle 4 empty: a wale narrower from here on' : 'to end column 4, its loop moves onto needle 5', V(0, -F.height - 1.5, 0), 0, 14, true, 'km3-lab--cap');
       });
     }
@@ -2978,7 +2978,7 @@ export function mountHold3D(el, hooks) {
       const R = rig.draw({ tau, from: 3 });
       const L = view.lab;
       L('loop', T >= 0.81 ? 'needle 5 held two: a row knits them as one' : tau > 0.57 ? 'needle 5 holds two loops' : R.where === 'back' ? 'the loop, on the back bed' : 'the loop of needle 4', R.head[2], -50, -78, true, 'is-active');
-      L('bedB', R.rack > 0 && R.rack < 1 ? 'back bed racking →' : 'back bed', NB(xs[7] + 1.2 * P + R.rack * P, -10, 0), 14, -34, true);
+      L('bedB', bedBName(R), NB(xs[7] + 1.2 * P + R.rack * P, -10, 0), 14, -34, true);
       xs.forEach((x, i) => L('n' + i, String(i + 1), NF(x, -9, 0), 0, 26, true));
       view.render(scene);
       if (fab) {
@@ -3114,6 +3114,9 @@ export function mountCastOn3D(el, hooks) {
 }
 
 // ------------------------------------------------------------------------------------------------
+// (why it goes over: a loop cannot slide along its own bed, but the whole back bed can)
+const bedBName = R => (R.where !== 'back' ? 'back bed' : R.rack <= 0 ? 'back bed: it can slide' : R.rack < 1 ? 'the back bed slides one needle →' : 'back bed: one needle over');
+// ------------------------------------------------------------------------------------------------
 // §12 THE BIND-OFF: the transfer chain (Shima EP1211341; Kaspar, MIT). Needle 1's loop moves onto
 // needle 2 (transfer, rack, transfer back: transferRig, as in Animation 6); needle 2 knits one new loop
 // through both; that loop moves onto needle 3; and so on, until needle 8 holds the last loop. The needle
@@ -3143,7 +3146,7 @@ export function mountBindOff3D(el, hooks) {
       : R.where === 'back' ? `the edge loop on the back bed${R.rack > 0 && R.rack < 1 ? ', racking' : ''}`
       : tau > 0.57 ? `needle ${r + 2} holds two loops` : `the edge loop, on needle ${r + 1}, to go onto needle ${r + 2}`;
     L('loop', say, R.head[2], -40, -80, true, 'is-active');
-    L('bedB', R.rack > 0 && R.rack < 1 ? 'back bed racking →' : 'back bed', NB(xs[7] + 1.2 * P + R.rack * P, -10, 0), 20, -46, true);
+    L('bedB', bedBName(R), NB(xs[7] + 1.2 * P + R.rack * P, -10, 0), 20, -46, true);
     xs.forEach((x, i) => L('n' + i, String(i + 1), NF(x, -9, 0), 0, 26, true));
     view.render(scene);
     if (fab) {
@@ -3155,7 +3158,7 @@ export function mountBindOff3D(el, hooks) {
       if (chain) chain.lead = 1 - seg(knit, 0, 0.1);
       if (knit > 0) courses.push({ lo: r + 1, hi: r + 1, chain: true, ...(r ? {} : turn), laid: [lerp(xs[r + 1] - (r ? 1 : 1.6) * P, xs[r + 1] + P, seg(knit, 0.1, 0.22)), 1], g: seg(knit, 0.2, 1), active: !done, lead: r < 6 ? seg(knit, 0.22, 0.9) : seg(knit, 0.22, 0.55) * (1 - seg(knit, 0.6, 1)) });
       fab.live(xs, { courses, moves, chain: true, lit: knit === 0 }, (lab, F) => {
-        lab('w', done ? 'the bound-off edge: a chain of loops along the top' : `bound off so far: ${r + (knit >= 1 ? 1 : 0)} of 7`, V(0, -F.height - 1.5, 0), 0, 14, true, 'km3-lab--cap');
+        lab('w', done ? 'the bound-off edge: a chain of loops along the top' : `bound off so far: ${r + (knit > 0.5 ? 1 : 0)} of 7`, V(0, -F.height - 1.5, 0), 0, 14, true, 'km3-lab--cap');
       });
     }
     return S;
@@ -3716,7 +3719,10 @@ export function mountGarment3D(el, hooks) {
     L('bl', four ? 'back lower bed' : 'back bed', tipOf('bl', NN - 1, R).addScaledVector(F.bl.dir, 14), 30, -8, true);
     L('fu', 'front upper bed', tipOf('fu', NN - 1, 0).addScaledVector(F.fu.dir, 24), 24, 18, four);
     L('bu', 'back upper bed', tipOf('bu', NN - 1, R).addScaledVector(F.bu.dir, 24), 24, -14, four);
-    L('cg', S.kind === 'xfer' ? 'transfer pass: ' + (['', '', 'sleeve loops go nearer the body', 'sleeve loops go nearer the body', 'sleeve edges go onto the body', 'the body gets narrower', 'the edge loop goes to its neighbour'][S.stage] || 'no yarn') : S.kind === 'rack' ? four ? 'racking: the back beds slide' : 'racking: the back bed slides' : S.kind === 'park' ? 'a carrier is set down' : 'carriage', V(XN(S.cx), 15.6, 0), 0, -26, S.kind !== 'off' && S.kind !== 'ff', 'is-active');
+    // (up with the beds in line, down with the back beds racked: that is how a loop gets to another needle of its own bed)
+    const up = four ? 'up' : 'across', dn = four ? 'come down' : 'come back';
+    const passWhy = Math.abs(R) < 0.5 ? `no yarn: loops go ${up}, ${['', '', 'to reach the body', 'to reach the body', 'to join the body', 'to narrow the body', 'to bind off'][S.stage] || 'to move sideways'}` : `no yarn: loops ${dn} ${['', '', 'nearer the body', 'nearer the body', 'onto the body: joined', 'on their neighbours', 'on their neighbours'][S.stage] || ''}`;
+    L('cg', S.kind === 'xfer' ? passWhy : S.kind === 'rack' ? four ? 'racking: the back beds slide, with their loops' : 'racking: the back bed slides' : S.kind === 'park' ? 'a carrier is set down' : 'carriage', V(XN(S.cx), 15.6, 0), 0, -26, S.kind !== 'off' && S.kind !== 'ff', 'is-active');
     L('car', 'carriers 1–3 in use', V(XN(S.car[2] ? S.car[2].x : 30), RAILY + 0.6, 0), -10, -34, S.kind !== 'off');
     L('spare', view.cw < 420 ? '4–12 parked' : 'carriers 4–12 parked', V(XN(NN + 6.5), RAILY + 0.6, 0), 10, -30, true);
     L('gB', Rr.Y > 0.01 ? 'B · left sleeve, joined on' : 'B · left sleeve', V(XN(5.5 + sl.B), Math.max(lowest, TOP - 2), 1), -6, 24, Rr.B > 0.5 && S.off < 0.5);
@@ -3737,7 +3743,8 @@ export function mountGarment3D(el, hooks) {
       C('fu', 'front upper', tipOf('fu', 0, 0).setX(xl).addScaledVector(F.fu.dir, 14), 24, -18, four);
       C('bu', 'back upper', tipOf('bu', 0, 0).setX(xl).addScaledVector(F.bu.dir, 14), -24, -18, four);
       const nowOp = S.now.find(o => o.op !== 'x') || S.now[0];
-      C('act', nowOp ? (nowOp.op === 'x' ? `loop: ${bedName(nowOp.bed)} → ${bedName(nowOp.to)}` : `${nowOp.op === 'k' ? 'knitting' : 'tucking'} on ${bedName(nowOp.bed)}`) : '', nowOp ? tipOf(nowOp.bed, nowOp.n, front(nowOp.bed) ? 0 : R, 1.4) : V(0, 0, 0), -40, -34, !!nowOp && Math.abs(XN(nowOp.n) - xl) < half, 'is-active');
+      const waits = four && S.kind === 'rack';   // (both lower beds are full: front and back of a tube)
+      C('act', waits ? 'lower beds are full: loops wait on the upper beds' : nowOp ? (nowOp.op === 'x' ? `loop: ${bedName(nowOp.bed)} → ${bedName(nowOp.to)}` : `${nowOp.op === 'k' ? 'knitting' : 'tucking'} on ${bedName(nowOp.bed)}`) : '', waits ? tipOf('fu', 0, 0, 1.4).setX(xl) : nowOp ? tipOf(nowOp.bed, nowOp.n, front(nowOp.bed) ? 0 : R, 1.4) : V(0, 0, 0), -40, -34, waits || (!!nowOp && Math.abs(XN(nowOp.n) - xl) < half), 'is-active');
       C('cr', st.car && act ? `carrier ${st.car}` : '', st.car ? V(carriers[st.car - 1].position.x, RAILY - 1, carriers[st.car - 1].position.z) : V(0, 0, 0), 30, -10, !!(st.car && act));
       C('fab', 'fabric, going down', V(xl, TOP - 4, 0), 30, 10, Math.max(Rr.B, Rr.A, Rr.C) > 1 && S.kind !== 'off');
       cut.cv.render(scene);

@@ -525,7 +525,7 @@ function mountGarment(root) {
     const top = four ? ROW.bu - 22 : ROW.bl - 22, bot = four ? ROW.fu + 22 : ROW.fl + 22;
     if (S.kind !== 'off') {
       const cxp = X(S.cx), live = st.ops.length && S.g > 0;
-      b += `<rect x="${f1(cxp - 1.5 * P)}" y="${top}" width="${3 * P}" height="${bot - top}" rx="4" fill="${COL.petrol}" fill-opacity="${live ? 0.1 : 0.05}" stroke="${COL.petrol}" stroke-opacity="${live ? 0.55 : 0.25}" stroke-dasharray="3 3"/>`;
+      b += `<rect x="${f1(Math.max(LX + 4, cxp - 1.5 * P))}" y="${top}" width="${f1(cxp + 1.5 * P - Math.max(LX + 4, cxp - 1.5 * P))}" height="${bot - top}" rx="4" fill="${COL.petrol}" fill-opacity="${live ? 0.1 : 0.05}" stroke="${COL.petrol}" stroke-opacity="${live ? 0.55 : 0.25}" stroke-dasharray="3 3"/>`;
       if (st.dir && S.kind !== 'rack') b += `<path d="M${f1(cxp - 8 * st.dir)},${top - 6} h${16 * st.dir}" stroke="${COL.petrol}" stroke-width="1.4"/>` + tri(cxp + 9 * st.dir, top - 6, st.dir > 0 ? 0 : Math.PI, COL.petrol);
       b += txt(cxp, top - 12, 'carriage', { anchor: 'middle', size: 8.5, fill: COL.petrol });
     }
@@ -632,9 +632,9 @@ function mountGarment(root) {
     if (R.Y > 0.01) {
       b += `<path d="${yokePath(Math.min(R.Y, ROUNDS7.yoke))}" ${fillOf('A')}/>` + ['B', 'C'].map(id => `<path d="${capPath(id, R.Y)}" ${fillOf(id)}/>`).join('');
     }
-    b += txt((xl(TUBES7.B.lo) + xr(TUBES7.B.hi)) / 2, YB + 16 + drop, 'B &middot; left sleeve', { anchor: 'middle', size: 8.5, fill: COL.ink });
-    b += txt((xl(TUBES7.A.lo) + xr(TUBES7.A.hi)) / 2, YB + 16 + drop, 'A &middot; body', { anchor: 'middle', size: 8.5, fill: COL.ink });
-    b += txt((xl(TUBES7.C.lo) + xr(TUBES7.C.hi)) / 2, YB + 16 + drop, 'C &middot; right sleeve', { anchor: 'middle', size: 8.5, fill: COL.ink });
+    b += txt((xl(TUBES7.B.lo) + xr(TUBES7.B.hi)) / 2, YB + 18 + drop, 'B &middot; left sleeve', { anchor: 'middle', size: 8.5, fill: COL.ink });
+    b += txt((xl(TUBES7.A.lo) + xr(TUBES7.A.hi)) / 2, YB + 18 + drop, 'A &middot; body', { anchor: 'middle', size: 8.5, fill: COL.ink });
+    b += txt((xl(TUBES7.C.lo) + xr(TUBES7.C.hi)) / 2, YB + 18 + drop, 'C &middot; right sleeve', { anchor: 'middle', size: 8.5, fill: COL.ink });
     b += txt(xr(TUBES7.C.hi) + 10, f1(yr(ROUNDS7.rib / 2) + 3), 'rib', { size: 8.5 });
     b += txt(xr(TUBES7.C.hi) + 10, f1(yr(sleeveTop) - 5), 'underarm', { size: 8.5 });
     b += txt(xr(NECK7.hi) - 2, f1(yr(TOTAL) - 5), 'neck', { size: 8.5, anchor: 'end' });
