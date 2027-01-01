@@ -12,7 +12,7 @@ designs**.
 | Bone lily | 1,866,134 | 93.3% | 89.0 MB | 0 | 1 | pass |
 | Ribbed bell | 316,828 | 15.8% | 15.1 MB | 0 | 1 | pass |
 | Lace lotus | 219,224 | 11.0% | 10.5 MB | 0 | 1 | pass, without its lace (see below) |
-| Lily of the valley | 126,878 | 6.3% | 6.1 MB | 0 | 1 | pass |
+| Lily of the valley | 179,466 | 9.0% | 8.6 MB | 0 | 1 | pass |
 
 Nothing has been printed. "Pieces" is the connectedness gate's own flood fill at its 0.6 mm cell.
 

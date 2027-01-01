@@ -27884,7 +27884,7 @@ export const PEDICEL_PINS = Object.freeze({
    carries, and the ONE place the floret pin is lifted, for exactly one level.
    It is the head's state with the PEDICEL'S pins (no leaves, no nodes, a FLAT
    free end — a ray is rooted in the main boss, so its far end is a stalk's,
-   never the florist's cut), the tube free like a floret's, and then the
+   never the florist's cut), the tube controls passed on to the florets, and then the
    umbel's own: an UMBEL, HEADLESS (the ray ends in its sub-boss), depth '1'
    at LEVEL 2 — so `umbelDepthRefusal` refuses it a level of its own — with
    the plan's (possibly clamped) floret count. Its stem IS the ray: the ray's
@@ -27894,7 +27894,6 @@ export const PEDICEL_PINS = Object.freeze({
 export function subUmbelState(state, plan, lengthMm) {
   return {
     ...state,
-    ...Object.fromEntries(Array.from({ length: MAX_LAYERS }, (_, i) => [`tubeLayer${i + 1}`, TUBE_K_MAX])),
     ...PEDICEL_PINS,
     inflorescence: 'UMBEL',
     umbelHead: 'OFF',
@@ -27912,8 +27911,9 @@ export function floretState(state, plan, lengthMm = plan.pedicelLenMm, az = null
     ...state,
     /* PER-NODE VARIATION (Phase B) — applied FIRST so the pins below win */
     ...(nodeOverrides || {}),
-    /* A FLORET DOES NOT INHERIT THE TUBE (Eva's ruling): every whorl FREE */
-    ...Object.fromEntries(Array.from({ length: MAX_LAYERS }, (_, i) => [`tubeLayer${i + 1}`, TUBE_K_MAX])),
+    /* A FLORET TAKES THE TUBE (Eva's ruling, Jan 1, replacing "a floret does
+       not inherit it"): the spread above carries the bloom's own Tube controls
+       and the floret snaps them to ITS petal count, like any bloom */
     ...PEDICEL_PINS,
     petalCount: plan.floretPetals,
     petalLength: plan.petalLength,
@@ -28523,6 +28523,11 @@ export function buildInflorescenceInto(acc, state, plan, memo = null) {
          bottom skin edge — emitted vertices, captured), from which UM6 reads
          the columns and the bead's segments off the emitted rim. */
       lattice: plan.reducedFlorets ? floretLatticeProbe(U.rec) : null,
+      /* THE FLORET'S OWN TUBE (a sub-umbel's floret carries it one level down):
+         the plan it built from and each ring, in the unit's own stream — TU7 */
+      tube: U.rec.inflorescenceBuilt ? U.rec.inflorescenceBuilt.units[0].tube
+        : { eligible: U.rec.tube.eligible, active: U.rec.tube.active, n: U.rec.tube.n, h: U.rec.tube.h, blend: U.rec.tube.blend,
+            layers: U.rec.tube.layers.map((x) => ({ ...x })), rings: U.rec.tube.rings.map((x) => ({ layer: x.layer, k: x.k, rows: x.rows, uTop: x.uTop, triFrom: x.triFrom, triTo: x.triTo, ringTris: x.ringTris })) },
     })),
     /* THE COMPOUND UMBEL'S SUB-UMBEL (the mophead) — the unit every ray
        carries, summarised in ITS OWN frame (every placed ray applies its own
@@ -29096,8 +29101,9 @@ export function tubeSnap(asked, n) {
    (size or form variance, slot-role overrides — they give one whorl several
    ladders); no buckle (it differs per slot through its golden-angle phase);
    no fringe and no cleft (several panels own the blade); no infill (pinned
-   off — the ring has no cells); no inflorescence (a floret is a bloom of its
-   own and does not inherit); never a full sphere. */
+   off — the ring has no cells); never a full sphere. AN INFLORESCENCE IS NOT A
+   TERM (Eva's ruling, Jan 1): the head flower and every floret are each one
+   whorl-built bloom, so each draws its own ring at its own petal count. */
 export function tubeEligible(state) {
   if (state.placement !== 'RADIAL') return false;
   /* PER-LAYER INDEPENDENCE AND THE TUBE ARE EXCLUSIVE (Scoping-b): the terms
@@ -29117,7 +29123,6 @@ export function tubeEligible(state) {
      `tubeLaw`), so the ring, the sinus and the slit edges read the LAW
      outline they always read. */
   if (state.petalInfill === 'VORONOI') return false;
-  if (!inflorescenceIsAbsent(state)) return false;
   return true;
 }
 /* THE PLAN: per layer, the asked k, the built k and whether it fuses. */
@@ -29540,6 +29545,9 @@ function buildBloomCore(acc, state, opts = {}) {
      state cannot say so — it splits the blade into panels, and the tube is
      unavailable on it (Eva's ruling) */
   if (plan.eligible && opts.capability && opts.capability.cleft) plan = { ...plan, eligible: false, active: false, layers: plan.layers.map((x) => ({ ...x, k: n, free: true, snapped: false })) };
+  /* A HEADLESS UMBEL HAS NO WHORL OF ITS OWN TO FUSE: its florets draw their
+     rings in their own builds, and this one draws none. */
+  if (plan.active && umbelHeadIsAbsent(state)) plan = { ...plan, active: false, headless: true };
   if (!plan.active) {
     const built = buildBloomBody(acc, state, opts, null);
     built.tube = { ...plan, rings: [] };
@@ -29547,10 +29555,14 @@ function buildBloomCore(acc, state, opts = {}) {
   }
   /* pass 1: every fused petal's rows, no blade emitted */
   const collectHooks = plan.layers.map((lay) => (lay.free ? null : () => () => -1));
-  const collected = buildBloomBody(new MeshBuilder({ exportMode: acc.exportMode }), state, opts, { hookFor: (L) => collectHooks[L], collect: true });
+  /* THE TWO COLLECT PASSES READ THE HEAD'S OWN PETAL ROWS AND NOTHING ELSE, so
+     on a raceme or an umbel they skip the florets (each floret collects its own
+     in its own build): without this every floret was built three times over. */
+  const own = inflorescenceIsAbsent(state) ? state : { ...state, inflorescence: 'NONE' };
+  const collected = buildBloomBody(new MeshBuilder({ exportMode: acc.exportMode }), own, opts, { hookFor: (L) => collectHooks[L], collect: true });
   if (collected.foot.slotCount !== n || collected.foot.layerCount !== layerCount) throw new Error(`TUBE: the plan read ${layerCount} x ${n}, the whorl built ${collected.foot.layerCount} x ${collected.foot.slotCount}`);
   /* the same whorls in the OTHER mode, for the mode-free decisions only */
-  const collectedOther = buildBloomBody(new MeshBuilder({ exportMode: !acc.exportMode }), state, opts, { hookFor: (L) => collectHooks[L], collect: true });
+  const collectedOther = buildBloomBody(new MeshBuilder({ exportMode: !acc.exportMode }), own, opts, { hookFor: (L) => collectHooks[L], collect: true });
   const geoOther = tubeGeometry(plan, collectedOther);
   const geo = tubeGeometry(plan, collected, geoOther);
   for (const g of geo) if (g && geoOther[g.L].R1 !== g.R1) throw new Error(`TUBE: the ring's top row differs between the modes (${g.R1} against ${geoOther[g.L].R1}) — the ladder is not mode-free`);

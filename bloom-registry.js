@@ -1077,8 +1077,7 @@ export const PREDICATES = {
      of the geometry's `tubeEligible()`; TU0 compares the two per row and the
      harness at load. A ring is drawn through every midrib of ONE whorl that
      shares ONE row ladder at uniform azimuths, so it is unavailable off
-     RADIAL, under any per-slot field (size or form variance), under the buckle, the fringe or the infill, under an
-     inflorescence (a floret does not inherit) and on a full sphere. Each term
+     RADIAL, under any per-slot field (size or form variance), under the buckle, the fringe or the infill, and on a full sphere. Each term
      is half a slider step so it admits exactly the reachable rest value. */
   tubeEligible: { all: [
     { id: 'placement', oneOf: ['RADIAL'] },
@@ -1094,13 +1093,17 @@ export const PREDICATES = {
     /* (F6-sym-2: the outline curve WORKS on a tube — #417's `outlineFromLaw`
        term is withdrawn here and in the geometry's twin, Eva's ruling) */
     { not: { ref: 'infillPresent' } },
-    { not: { ref: 'inflorescencePresent' } },
+    /* (an inflorescence is not a term since Eva's ruling of Jan 1: the head and
+       every floret are each a bloom with a whorl of their own to fuse) */
   ] },
   /* SOME WHORL IS FUSED — h and BLEND appear only then (Eva's ruling). Layer
-     N's slider counts only while the bloom has N layers. */
-  tubeAnyFused: { all: [{ ref: 'tubeEligible' }, { any: Array.from({ length: TUBE_MAX_LAYERS }, (_, i) => (i === 0
-    ? { id: 'tubeLayer1', snapsBelow: 'petalCount' }
-    : { all: [{ id: 'layerCount', min: i + 1 }, { id: `tubeLayer${i + 1}`, snapsBelow: 'petalCount' }] })) }] },
+     N's slider counts only while the bloom has N layers, and it is read at the
+     head's petal count where a head is built and at the florets' where florets
+     are. */
+  tubeAnyFused: { all: [{ ref: 'tubeEligible' }, { any: [['headPresent', 'petalCount'], ['inflorescencePresent', 'floretPetals']].map(([ref, count]) => ({ all: [
+    { ref }, { any: Array.from({ length: TUBE_MAX_LAYERS }, (_, i) => (i === 0
+      ? { id: 'tubeLayer1', snapsBelow: count }
+      : { all: [{ id: 'layerCount', min: i + 1 }, { id: `tubeLayer${i + 1}`, snapsBelow: count }] })) }] })) }] },
 
 };
 
@@ -1289,7 +1292,6 @@ const TUBE_UNAVAILABLE = {
     if (Math.abs(Number(ui.buckleAmp)) >= 0.005) why.push('the margin buckle differs petal to petal');
     if (Number(ui.fringeCount) >= 1) why.push('a fringe splits the blade into panels');
     if (String(ui.petalInfill) === 'VORONOI') why.push('the petals are infilled');
-    if (Number(ui.stemLength) >= 1 && ['RACEME', 'UMBEL'].includes(String(ui.inflorescence))) why.push('the bloom is an inflorescence');
     return `Tube needs one RADIAL whorl of identical petals — ${why.join('; ')}.`;
   },
 };
@@ -2863,10 +2865,19 @@ export const CONTROLS = [
     id: `tubeLayer${i + 1}`, section: 'tube', kind: 'slider', min: 0, max: TUBE_K_MAX, step: 1, default: TUBE_K_MAX,
     label: i === 0 ? 'Tube' : `Tube, whorl ${i + 1}`,
     fmt: (v, ui) => {
-      const n = Math.round(Number(ui.petalCount)), a = Math.round(Number(v)), k = tubeSnap(a, n);
-      const say = (x) => (x === 0 ? 'TUBE — one closed ring' : x === n ? 'FREE — no ring' : `${x} panel${x === 1 ? '' : 's'}, ${x} slit${x === 1 ? '' : 's'}`);
-      if (a === k || (a >= n && k === n)) return say(k);
-      return `${a} asked — BUILT ${say(k)} (the nearest of ${[0, ...Array.from({ length: n }, (_, j) => j + 1).filter((d) => n % d === 0)].join(' / ')})`;
+      const a = Math.round(Number(v));
+      const at = (n) => {
+        const k = tubeSnap(a, n);
+        const say = (x) => (x === 0 ? 'TUBE — one closed ring' : x === n ? 'FREE — no ring' : `${x} panel${x === 1 ? '' : 's'}, ${x} slit${x === 1 ? '' : 's'}`);
+        if (a === k || (a >= n && k === n)) return say(k);
+        return `${a} asked — BUILT ${say(k)} (the nearest of ${[0, ...Array.from({ length: n }, (_, j) => j + 1).filter((d) => n % d === 0)].join(' / ')})`;
+      };
+      /* ON AN INFLORESCENCE each flower snaps the slider to its OWN petal count,
+         so the head and the florets are said apart where they differ */
+      const florets = evalPredicate({ ref: 'inflorescencePresent' }, ui) ? at(Math.round(Number(ui.floretPetals))) : null;
+      if (florets !== null && !evalPredicate({ ref: 'headPresent' }, ui)) return florets;
+      const head = at(Math.round(Number(ui.petalCount)));
+      return florets === null || florets === head ? head : `head: ${head} · florets: ${florets}`;
     },
     tier: 'standard', role: 'petal',
     visibleWhen: i === 0 ? { ref: 'tubeEligible' } : { all: [{ ref: 'tubeEligible' }, { id: 'layerCount', min: i + 1 }] },

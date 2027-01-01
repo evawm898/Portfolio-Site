@@ -48,7 +48,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { findChromium } from './chromium-harness.mjs';
 import { firstSlot } from './bloom-first-slot.mjs';
 import { census as selfIntersectionCensus, orientation as shellOrientation } from './bloom-self-intersection.mjs';
-import { phase97Matrix } from './bloom-frozen-phases.mjs';
+import { phase97Matrix, phase98Matrix } from './bloom-frozen-phases.mjs';
 import { bendClauses, bendAsked, outsideStem as outsideBentStem } from './bloom-bend.mjs';
 import { triGrid as infloTriGrid, nearest as infloNearest, crosses as infloCrosses, SEARCH_CAP_MM as INFLO_APPROACH_CAP_MM } from './bloom-inflo-approach.mjs';
 
@@ -5903,7 +5903,11 @@ export const NEIGHBOUR_DEFAULT_SKIN_GAP_MM = -1.1944;
      TU1  per whorl, the BUILT k against the snap RESTATED here from the
           ruling (nearest of 0, the divisors of n and n; ties down; asked >= n
           FREE) from the UI's own read-back — so the asked value the real slider
-          keeps and the built value the geometry chose are two owners.
+          keeps and the built value the geometry chose are two owners. A headless
+          umbel has no whorl of its own, so no ring of its own.
+     TU7  on an inflorescence, the same for every distinct floret build, at the
+          florets' own petal count, with the height and the blend the controls
+          ask for (Eva's ruling, Jan 1: a floret takes the tube).
    =================================================================== */
 function tubeSnapRestated(asked, n) {
   if (asked >= n) return n;
@@ -5928,7 +5932,23 @@ export async function tubeAssertions(page, row) {
   if (reg !== t.eligible) bad.push(`TU0: the registry${cleftCap ? ' (with the row\'s cleft capability)' : ''} says the tube is ${reg ? 'available' : 'unavailable'}, the geometry says ${t.eligible ? 'available' : 'unavailable'}`);
   if (!t.eligible && (t.active || t.rings.length)) bad.push(`TU0: the tube is unavailable here and ${t.rings.length} ring(s) were built`);
   const n = Math.round(Number(ui.petalCount)), L = Math.round(Number(ui.layerCount));
-  if (t.eligible) for (let i = 0; i < L; i++) {
+  const I = m.inflorescenceBuilt, headless = !!(m.inflorescence && m.inflorescence.headOff);
+  if (headless && t.rings.length) bad.push(`TU1: a headless umbel drew ${t.rings.length} ring(s) for the head it does not have`);
+  if (I) {
+    const nf = Math.round(Number(ui.floretPetals)), h = Number(ui.tubeHeight), blend = Number(ui.tubeBlend);
+    I.units.forEach((U, u) => {
+      const f = U.tube;
+      if (!f) { bad.push(`TU7: floret unit ${u} reports no tube record`); return; }
+      if (f.eligible !== reg) bad.push(`TU7: floret unit ${u} says the tube is ${f.eligible ? 'available' : 'unavailable'} and the registry says ${reg ? 'available' : 'unavailable'}`);
+      if (f.n !== nf || f.h !== h || f.blend !== blend) bad.push(`TU7: floret unit ${u} built ${f.n} petals at height ${f.h}, blend ${f.blend}; the controls ask ${nf}, ${h}, ${blend}`);
+      for (let i = 0; i < L; i++) {
+        const asked = Math.round(Number(ui[`tubeLayer${i + 1}`])), want = reg ? tubeSnapRestated(asked, nf) : nf, ring = f.rings.find((r) => r.layer === i);
+        if (f.layers[i].k !== want) bad.push(`TU7: floret unit ${u} whorl ${i + 1} asked ${asked} at ${nf} petals, built ${f.layers[i].k}; the ruling's snap says ${want}`);
+        if ((want !== nf) !== !!(ring && ring.ringTris > 0)) bad.push(`TU7: floret unit ${u} whorl ${i + 1} ${want === nf ? 'is FREE and a ring was built' : `asks k ${want} and no ring was built`}`);
+      }
+    });
+  }
+  if (t.eligible && !headless) for (let i = 0; i < L; i++) {
     const asked = Math.round(Number(ui[`tubeLayer${i + 1}`])), want = tubeSnapRestated(asked, n);
     if (t.layers[i].k !== want) bad.push(`TU1: whorl ${i + 1} asked ${asked} at ${n} petals, built ${t.layers[i].k}; the ruling's snap says ${want}`);
     if ((want !== n) !== t.rings.some((r) => r.layer === i)) bad.push(`TU1: whorl ${i + 1} ${want === n ? 'is FREE and a ring was built' : `asks k ${want} and no ring was built`}`);
@@ -14692,6 +14712,19 @@ const v3cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2],
 const v3len = (a) => Math.hypot(a[0], a[1], a[2]);
 /* THE EMITTED RIM READ: the distinct vertices of one petal's own triangle
    block that lie in a plane (within `tol`) and pass `keep` */
+/* the fewest emitted edges from point A to point B over one block's triangles
+   (breadth first; null if either is no vertex of the block or no path joins them) */
+function blockEdgeWalk(pos, [t0, t1], A, B) {
+  const key = (x, y, z) => `${x.toFixed(6)},${y.toFixed(6)},${z.toFixed(6)}`, next = new Map();
+  for (let t = t0; t < t1; t++) {
+    const k = [0, 3, 6].map((c) => key(pos[t * 9 + c], pos[t * 9 + c + 1], pos[t * 9 + c + 2]));
+    for (let c = 0; c < 3; c++) { if (!next.has(k[c])) next.set(k[c], new Set()); next.get(k[c]).add(k[(c + 1) % 3]).add(k[(c + 2) % 3]); }
+  }
+  const a = key(...A), b = key(...B); if (!next.has(a) || !next.has(b)) return null;
+  const seen = new Set([a]); let front = [a];
+  for (let d = 0; front.length; d++) { if (seen.has(b)) return d; const out = []; for (const x of front) for (const y of next.get(x)) if (!seen.has(y)) { seen.add(y); out.push(y); } front = out; }
+  return null;
+}
 function blockPlaneVertices(pos, triRange, P0, nrm, tol, keep = () => true) {
   const seen = new Set(), out = [];
   for (let o = triRange[0] * 9; o < triRange[1] * 9; o += 3) {
@@ -14781,7 +14814,13 @@ export function mopheadClauses(m, ui, { gap }) {
       const bead = blockPlaneVertices(pos, pe.triRange, lo.apex, nrm, tol, (p) => v3dot(v3sub(p, M0), out) >= floorOut && v3len(v3sub(p, M0)) <= span);
       const K = bead.length - 1;
       const row = blockPlaneVertices(pos, pe.triRange, lo.apex, nrm, tol);
-      const NV = (row.length - 2 * (K - 1)) / 2;
+      /* A FUSED floret's rows are blended onto its ring, so no row lies in one
+         plane: its columns are then the number of emitted edges a walk across the
+         top skin takes from one side's skin edge to the other's, plus one (each edge
+         of the lattice, a diagonal included, moves at most one column) */
+      const fused = !!(m.inflorescenceBuilt && m.inflorescenceBuilt.units[0] && m.inflorescenceBuilt.units[0].tube && m.inflorescenceBuilt.units[0].tube.active);
+      const walked = fused ? blockEdgeWalk(pos, pe.triRange, lo.top, hi.top) : null;
+      const NV = fused ? (walked === null ? null : walked + 1) : (row.length - 2 * (K - 1)) / 2;
       read++;
       if (K !== RULED_FLORET_BEAD) bad.push(`UM6: floret petal ${i}'s emitted bead runs ${K} segment(s) from skin edge to skin edge through its apex at the mid-blade row; the reduced lattice is ${RULED_FLORET_BEAD}`);
       /* UNDER A TEXTURE the 0.4 mm texture lattice (T2) inserts sub-columns
@@ -15590,8 +15629,10 @@ export async function inflorescenceAssertions(page, row) {
     const bar = floorZ - MIN_FEATURE_MM;
     const overtopDecl = Object.prototype.hasOwnProperty.call(INFLO_OVERTOP_XFAIL, row.label) ? INFLO_OVERTOP_XFAIL[row.label] : null;
     /* an UMBEL WITH ITS HEAD OFF has no head to clear — there is no floor */
-    if (P.posed) {
-      if (B.floretsMaxZ !== null || B.floretsMaxZByNode !== null) bad.push('ID9: (d) a bent or hanging raceme still reports the straight plant\'s florets\' heights');
+    /* a BENT umbel is not posed (its florets ride the axis as one piece), and its
+       straight heights are withdrawn all the same */
+    if (P.posed || (m.bend && m.bend.stem)) {
+      if (B.floretsMaxZ !== null || B.floretsMaxZByNode !== null) bad.push('ID9: (d) a bent or hanging inflorescence still reports the straight plant\'s florets\' heights');
     } else if (P.insetSatisfied === true && !P.headOff) {
       if (!Number.isFinite(B.floretsMaxZ)) bad.push('ID9: (d) the builder reports no `floretsMaxZ` — the florets\' emitted reach is measured by nothing');
       const by = Array.isArray(B.floretsMaxZByNode) ? B.floretsMaxZByNode : null;
@@ -15947,6 +15988,11 @@ export const INFLO_APPROACH_XFAIL = Object.freeze({
      arched stem carries the whole umbel rigidly and moves none of them apart. */
   'NOD: x an UMBEL, head OFF': { approachMm: 0, mechanism: 'the UMBEL — every floret of one umbel overlaps its neighbours at this angle, bent or straight' },
   "NOD: GATED — the hang, the side and the run's end under an UMBEL (hidden AND inert)": { approachMm: 0, mechanism: 'the UMBEL — every floret of one umbel overlaps its neighbours at this angle; nothing here is bent' },
+  /* FUSED FLORETS (block 89) overlap where free ones do: an umbel's pedicels at
+     the junction, a mophead's sub-umbels, a stalkless whorl's three on one node. */
+  'BELLS: an UMBEL, head OFF (the florets fuse, no ring for the head)': { approachMm: 0, mechanism: 'the UMBEL — the pedicels converge on the junction and overlap just outside it; the bells themselves stand over 10 mm apart' },
+  'BELLS: a MOPHEAD of fused florets': { approachMm: 0, mechanism: 'the DOME — neighbouring sub-umbels on rays of equal length from one boss meet, as every mophead row does' },
+  'BELLS: stalkless, whorled': { approachMm: 0, mechanism: 'the PHYLLOTAXY — three stalkless florets of one node, 120 deg apart, which no internode moves apart' },
   /* THE GRADIENT AT ITS FLOOR: the lower pedicels shorten to zero, so the
      florets below the top walk back toward the rachis and the third node's
      passes THROUGH the one above it (a crossing, 0.0000 mm, both engines).
@@ -20800,7 +20846,7 @@ export function buildMatrix() {
   tube('GATED — the fringe (unavailable, inert)', { fringeCount: 4, petalTipEnd: 1, tubeLayer1: 0 });
   tube('GATED — the infill (unavailable, inert)', { petalInfill: 'VORONOI', tubeLayer1: 0 });
   tube('GATED — size variance (unavailable, inert)', { varianceSize: 0.1, tubeLayer1: 0 });
-  tube('GATED — an inflorescence (unavailable, inert)', { stemLength: 60, inflorescence: 'RACEME', tubeLayer1: 0 });
+  tube('x a RACEME — the head and every floret one closed ring (GATED until Eva\'s ruling of Jan 1)', { stemLength: 60, inflorescence: 'RACEME', tubeLayer1: 0 });
 
   /* 46. THE INFLORESCENCE'S NODE LAWS (Eva's restated Oct 3 rulings, build 2;
      docs/bloom-inflorescence-node-laws-outcome.md). Three laws and the joins
@@ -22582,6 +22628,29 @@ export function buildMatrix() {
   nod('GATED — the arch\'s shape at its extremes with no arch (hidden AND inert)', { stemLength: 80, stemArchStart: 0.9, stemArchBias: 1 });
   nod('GATED — the arch asked with no stem (hidden AND inert)', { stemArch: 120 });
   nod('GATED — the hang, the side and the run\'s end under an UMBEL (hidden AND inert)', { stemLength: 90, inflorescence: 'UMBEL', umbelFlorets: 5, floretScale: 0.6, floretHang: 1, floretSide: 'ONE_SIDE', floretRunEnd: 0.4 });
+
+  /* 89. THE TUBE ON AN INFLORESCENCE (Eva's ruling, Jan 1; docs/bloom-tube-on-bells.md).
+        The head and every floret each draw their own ring at their own petal
+        count. The rows: LILY OF THE VALLEY as the starter design now stands;
+        slits whose snap differs between head and florets; an umbel with and
+        without a head; a mophead; stalkless whorls; two whorls; the per-node
+        variation; the relief, the thin sheet and the drawn outline on a fused
+        floret; and a term that still refuses it. TU7 on every one. */
+  const bell = (label, sets) => rows.push({ label: `BELLS: ${label}`, set: Object.entries(sets).map(([id, value]) => ({ id, value: String(value) })) });
+  const BELLS = { stemLength: 120, inflorescence: 'RACEME', floretNodes: 4, floretScale: 0.6, petalTilt: 60, petalCup: 0.5, tubeLayer1: 0, tubeHeight: 0.4 };
+  const BELL_UMBEL = { stemLength: 90, inflorescence: 'UMBEL', umbelFlorets: 5, floretScale: 0.6, petalTilt: 60, petalCup: 0.5, tubeLayer1: 0, tubeHeight: 0.4 };
+  bell('LILY OF THE VALLEY, fused (fusion height 0.55, spread 1.00, head rise 0.60)', { ...LILY, spread: 1, headRise: 0.6, tubeLayer1: 0, tubeHeight: 0.55 });
+  bell('slits — k 3 asked: an 8-petal head builds 2, the 6-petal florets 3', { ...BELLS, floretPetals: 6, tubeLayer1: 3, tubeHeight: 0.25 });
+  bell('an UMBEL, head OFF (the florets fuse, no ring for the head)', BELL_UMBEL);
+  bell('an UMBEL, head ON x the arch', { ...BELL_UMBEL, umbelHead: 'ON', stemArch: 90 });
+  bell('a MOPHEAD of fused florets', { ...UMBEL_DEPTH2_DEFAULTS, stemLength: 90, inflorescence: 'UMBEL', umbelDepth: '2', umbelRays: 5, umbelFlorets: 5, tubeLayer1: 0, tubeHeight: 0.4 });
+  bell('stalkless, whorled', { ...BELLS, pedicelLength: 0, floretPhyllotaxy: 'whorled' });
+  bell('two whorls — one ring, then k 2', { ...BELLS, layerCount: 2, floretPetals: 6, tubeLayer2: 2 });
+  bell('x the per-node variation 0.5', { ...BELLS, nodeVariance: 0.5 });
+  bell('x RIBS', { ...BELLS, floretNodes: 3, petalTexture: 'RIBS' });
+  bell('x sheetThickness 0.60 (live = export)', { ...BELLS, sheetThickness: 0.6 });
+  bell('x the outline CURVE', { ...BELLS, petalOutlineMode: 'CURVE' });
+  bell('GATED — size variance (unavailable on the head and the florets, inert)', { ...BELLS, varianceSize: 0.1 });
 
   return rows.map(storedRow);
 }
@@ -87718,6 +87787,7 @@ export const FROZEN_BASE_COMMITS = {
   phase95: '8f6c570',   // main's head before A LAYER'S OWN PETAL COUNT (Eva's rulings of Nov 8: option A, a per-layer owned petal count replacing the global, the layer phase inactive between differing counts, the sepals on the outer whorl's count); the layer ring's 1667 rows. Owed because the session appends block 86.
   phase96: '0458880',   // main's head before RIBS SHIPS (Eva's rulings of Nov 9: the third texture choice, the October lab's soft radial spokes, law A the default and law B a choice, converging freely, never on the stem or a rod); the layer petal count's 1685 rows. Owed because the session appends block 87.
   phase97: '2c5a482',   // main's head before the NODDING STEM (the arch, the hang, one side); the 1708 rows, in tools/bloom-frozen-phases.mjs. Owed because the change appends block 88.
+  phase98: 'c7c0143',   // main's head before the TUBE ON BELLS (Eva's ruling of Jan 1: the tube works on an inflorescence); the 1727 rows, in tools/bloom-frozen-phases.mjs. Owed because the change appends block 89 and renames one row.
   phase84: '89bb3bf',   // main's head before THE UMBEL (florets on pedicels from one knot at the stem's top, the head a toggle that ships OFF — Eva's rulings of Oct 21-22); T3's 1525 rows. Owed because the umbel appends block 78.
   phase83: '56f91f4',   // main's head before SURFACE TEXTURE T3 (its matrix is row-for-row d60e734's, where the rows were first frozen; #447 added none) (the relief field, the lattice and the texture controls; block 77 appended) — docs/bloom-surface-texture-t3-outcome.md
   phase77: '3dc8ee1',   // main's head before SPINE-CUP-FOLD, the FOLD LIMIT (the spine clears its own cross-section — the inner skin may not reach the bend's centre — on drawn curves and the curl sliders alike, Eva's rulings of Oct 19); #423's 1396 rows. Owed because spine-cup-fold appends block 71.
@@ -119511,6 +119581,7 @@ export const FROZEN_MATRICES = {
   phase95: phase95Matrix,
   phase96: phase96Matrix,
   phase97: phase97Matrix,
+  phase98: phase98Matrix,
 };
 
 {

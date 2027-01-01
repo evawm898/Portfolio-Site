@@ -1816,8 +1816,8 @@ const MUTANTS = [
        BEFORE `PEDICEL_PINS`, so the pins still won and the witness reported
        "the behaviour did not move" — the mutation has to move the SPREAD
        past the pins, which is the defect it names. */
-    find: '    /* PER-NODE VARIATION (Phase B) — applied FIRST so the pins below win */\n    ...(nodeOverrides || {}),\n    /* A FLORET DOES NOT INHERIT THE TUBE (Eva\'s ruling): every whorl FREE */\n    ...Object.fromEntries(Array.from({ length: MAX_LAYERS }, (_, i) => [`tubeLayer${i + 1}`, TUBE_K_MAX])),\n    ...PEDICEL_PINS,',
-    into: '    ...Object.fromEntries(Array.from({ length: MAX_LAYERS }, (_, i) => [`tubeLayer${i + 1}`, TUBE_K_MAX])),\n    ...PEDICEL_PINS,\n    ...(nodeOverrides ? { ...nodeOverrides, stemNodeKink: 1 } : {}),', names: ['NV3'],
+    find: '    /* PER-NODE VARIATION (Phase B) — applied FIRST so the pins below win */\n    ...(nodeOverrides || {}),\n    /* A FLORET TAKES THE TUBE (Eva\'s ruling, Jan 1, replacing "a floret does\n       not inherit it"): the spread above carries the bloom\'s own Tube controls\n       and the floret snaps them to ITS petal count, like any bloom */\n    ...PEDICEL_PINS,',
+    into: '    ...PEDICEL_PINS,\n    ...(nodeOverrides ? { ...nodeOverrides, stemNodeKink: 1 } : {}),', names: ['NV3'],
     witness: (M, C) => {
       const [m, c] = infloPair(M, C, { nodeVariance: 1 });
       const t = bothBuilt(m, c); if (t) return t;

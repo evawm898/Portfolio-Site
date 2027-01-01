@@ -26,7 +26,7 @@ page are deleted from this tree: no gate imports them, and both reproduce from
   - a buckle;
   - a fringe;
   - Voronoi infill;
-  - a raceme;
+  - ~~a raceme;~~ **[Jan 1: available now, on the head and on every floret, `docs/bloom-tube-on-bells.md`]**
   - labellum/hood slot overrides;
   - a cleft. The cleft is reachable only through the capability hook, so it is
     refused in the builder.
@@ -38,7 +38,7 @@ page are deleted from this tree: no gate imports them, and both reproduce from
   - **Slot-role overrides** give the labellum and hood petals a different blade.
     The ring would interpolate across that discontinuity, so they are excluded
     the same way per-slot fields are.
-- **Inherited by neither:** florets pin every whorl FREE, and sepals do not see
+- **Inherited by neither:** ~~florets pin every whorl FREE~~ **[Jan 1: florets take the tube]**, and sepals do not see
   the tube. The sepal angle limit is drawn against FREE petals; see Q3.
 - **Construction:** three passes (collect, build, rings), as in the core. The
   collect pass runs in both modes so every discrete decision is mode-free.
