@@ -124,6 +124,39 @@ const STRAND_BLOCK = stretch(BRUSH, '  // The strand line: the HIGH-WATER MARK',
 const WAVES_BLOCK = stretch(BRUSH, '  // THE WAVES. One call per live record', '\n}\n');
 
 const MUTANTS = [
+  // ------------------------------------------------- a phone has no wheel ----
+  {
+    id: 'a-sideways-drag-is-dropped',
+    file: 'scene.js',
+    from: "      d.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';",
+    to: "      d.axis = 'y';",
+    breaks: ['touch/a-drag-either-way-is-the-wheel', 'touch/a-drag-reaches-the-beach-and-the-window-too'],
+    why: 'as it shipped: a finger dragged across the screen did nothing at all',
+  },
+  {
+    id: 'a-finger-is-held-to-a-mouses-slop',
+    file: 'scene.js',
+    from: 'const TAP_SLOP_PX = 12;',
+    to: 'const TAP_SLOP_PX = 6;',
+    breaks: ['touch/a-double-tap-is-two-clicks-where-it-landed'],
+    why: 'a finger rolls 8 px as it taps, and the tap is thrown away as a drag',
+  },
+  {
+    id: 'one-finger-forgets-the-other',
+    file: 'scene.js',
+    from: '    down.set(e.pointerId, {',
+    to: '    down.clear(); down.set(e.pointerId, {',
+    breaks: ['touch/a-double-tap-is-two-clicks-where-it-landed', 'touch/two-fingers-are-not-a-drag'],
+    why: 'two thumbs tapping fast overlap, and the first tap is lost',
+  },
+  {
+    id: 'two-fingers-are-a-drag',
+    file: 'scene.js',
+    from: '    if (down.size === 1 && at !== d.at)',
+    to: '    if (at !== d.at)',
+    breaks: ['touch/two-fingers-are-not-a-drag'],
+    why: 'a pinch blows the weather about, twice over',
+  },
   // ------------------------------------------------- scene 3, how it looks ----
   // Every one of these puts back something the audit found on `main`
   // (docs/beach-wave-audit.md), so each is a state the scene really shipped in.
@@ -4095,8 +4128,9 @@ function serveRepo({ mutant, withProbe, withLayers }) {
   return new Promise(resolve => server.listen(0, '127.0.0.1', () => resolve({ server, state })));
 }
 
-async function openPage(browser, base, { reducedMotion = 'no-preference', seed = 4242, viewport } = {}) {
+async function openPage(browser, base, { reducedMotion = 'no-preference', seed = 4242, viewport, phone = false } = {}) {
   const ctx = await browser.newContext({
+    ...(phone ? { hasTouch: true, isMobile: true } : {}),
     viewport: viewport || { width: 1280, height: 800 },
     deviceScaleFactor: 2,
     reducedMotion,
@@ -5769,6 +5803,90 @@ async function partTwo(browser, mutant, shotsDir) {
       await ctx.close();
       server.close();
     }
+  }
+
+  // ------------------------------------------- pass A1b: on a phone -------
+  // Fingers through the browser's own touch input, so the pointer events are
+  // the ones a phone sends. A tap is a click and a drag, any way, is the wheel.
+  {
+    const { server } = await serveRepo({ mutant, withProbe: false });
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const { page, ctx, errors } = await openPage(browser, base, { phone: true, viewport: { width: 390, height: 844 } });
+    try {
+      setSection('touch');
+      const cdp = await ctx.newCDPSession(page);
+      const touch = (type, ...pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y, id = 0]) => ({ x, y, id })) });
+      const drag = async (x0, y0, x1, y1, n = 10) => {
+        await touch('touchStart', [x0, y0]);
+        for (let i = 1; i <= n; i++) await touch('touchMove', [x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n]);
+        await touch('touchEnd');
+      };
+      const S = () => page.evaluate(() => window.__scene.sceneState());
+
+      await checkAsync('a drag either way is the wheel', async () => {
+        const got = {};
+        for (const [name, to] of Object.entries({ right: [260, 500], left: [40, 500], up: [150, 390], down: [150, 610] })) {
+          const before = (await S()).wind;
+          await drag(150, 500, ...to);
+          got[name] = (await S()).wind - before;
+        }
+        // 110 px of the 360 that make a full wind, less the ebb between frames
+        for (const k of ['right', 'up']) near(got[k], 110 / 360, 0.06, `a drag ${k}`);
+        for (const k of ['left', 'down']) near(got[k], -110 / 360, 0.06, `a drag ${k}`);
+        return Object.entries(got).map(([k, v]) => `${k} ${v.toFixed(2)}`).join(', ');
+      });
+
+      await checkAsync('a double tap is two clicks, where it landed', async () => {
+        const at = [200, 520];
+        const near2 = async () => (await page.evaluate(() => window.__scene.sceneState().ripplePositions))
+          .filter(([x, y, maxR, age]) => maxR > 90 && age < 1.5 && Math.hypot(x - at[0], y * 0.6 - at[1]) < 20).length;
+        const wind = (await S()).wind;
+        // the second finger rolls 8 px as it lifts
+        await touch('touchStart', at); await touch('touchEnd');
+        await touch('touchStart', at); await touch('touchMove', [at[0] + 8, at[1]]); await touch('touchEnd');
+        const one = await near2();
+        assert.strictEqual(one, 2, `a double tap made ${one} splashes`);
+        // two thumbs, the second down before the first is up
+        await touch('touchStart', [...at, 1]); await touch('touchStart', [...at, 1], [at[0] + 6, at[1], 2]);
+        await touch('touchEnd', [at[0] + 6, at[1], 2]); await touch('touchEnd');
+        const two = await near2();
+        assert.strictEqual(two, 4, `two overlapping taps made ${two - one} splashes`);
+        const after = (await S()).wind;
+        assert.ok(Math.abs(after) <= Math.abs(wind) + 1e-9, 'a tap blew the wind');
+        return '2 splashes, then 2 more from two thumbs, and no wind';
+      });
+
+      await checkAsync('two fingers are not a drag', async () => {
+        const before = Math.abs((await S()).wind);
+        await touch('touchStart', [100, 500, 1], [250, 500, 2]);
+        for (let i = 1; i <= 8; i++) await touch('touchMove', [100 + i * 12, 500, 1], [250 + i * 12, 500, 2]);
+        await touch('touchEnd');
+        const after = Math.abs((await S()).wind);
+        assert.ok(after <= before + 1e-9, `the wind went ${before.toFixed(3)} -> ${after.toFixed(3)}`);
+        return 'the wind only ebbed';
+      });
+
+      await checkAsync('a drag reaches the beach and the window too', async () => {
+        await page.evaluate(() => window.__scene.activate(3));
+        await page.waitForFunction(() => window.__scene.activeId === 3, null, { timeout: 8000 });
+        await drag(100, 500, 300, 500);
+        const energy = (await S()).scrolled;
+        assert.ok(energy > 0.4, `the beach's energy is ${energy}`);
+        await page.evaluate(() => window.__scene.activate(4));
+        await page.waitForFunction(() => window.__scene.activeId === 4, null, { timeout: 15000 });
+        const want = () => page.evaluate(() => window.__scene.sceneQuery('dev', { op: 'wheel', px: 0 }));
+        const w0 = await want();
+        await drag(100, 500, 300, 500);
+        const w1 = await want();
+        assert.ok(w1 > w0 + 0.2, `the day went ${w0} -> ${w1} hours`);
+        return `beach energy ${energy.toFixed(2)}, the day ${(w1 - w0).toFixed(1)} h later`;
+      });
+
+      await checkAsync('the phone reports no errors', async () => {
+        assert.deepStrictEqual(errors, [], errors.join(' | '));
+        return 'clean console';
+      });
+    } finally { await ctx.close(); server.close(); }
   }
 
   // ------------------------------------------- pass A2: reduced motion -----
