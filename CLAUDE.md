@@ -13442,6 +13442,10 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   then unruled, in one session. It measures baseline drift, line spacing and word spaces and never scores a letter. The target is geometry (a line fails at
   3.9 x-heights under the one above), never her own record. Sessions live in their own database (`em-hand-page`): never file them as attempts, which
   the catalogue, the chooser and the cutter read as letters. Gate S49 / P49.
+- **CONTEXT SLOTS (Eva, Jan 1; read `docs/hand-slots-plan.md` before touching `hand-slots*.js`, `hand-shear.js` or the target file's shape).** A letter's pick
+  (`settings.targetPicks`) is its MAIN form and stands in every context slot; `settings.targetSlots` holds only the slots she gave a form of their own. Never move,
+  copy or migrate the picks. Slots come from the derived classes and are keyed by their neighbours' letters. Every default is "the main form": the chooser must
+  never ask her to fill slots in. The shear is not to change until she has ruled on `#/picks`. Gate S50 / P50.
 - **CAPITALS, ONE SCALE, EVERY LETTER OPEN (Eva, Dec 30; read `docs/hand-capitals-and-scale-plan.md` before touching `hand-skeleton.js`, `stillGood`,
   `beingWritten`, `toTrueScale`, `onScale` or `chooserProgress`).**
   - Every letter needs a starting shape in `hand-skeleton.js`; one without fails nearly every word it is in, and flags the letters after it.

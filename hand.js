@@ -37,6 +37,8 @@ import { recutAll } from './hand-recut.js';
 import { WORD_TIERS } from './hand-words.js';
 import { examplesOf, kindsOf, likeThis, referencesOf, readingOf, closeApart, chosenAlike, idealEntry, isIdeal, formOnly, readAsText } from './hand-ideal.js';
 import { systemFromStore, onScale, glyphsOnScale, variantUnitsOf, pairUnitsOf, chooseLetter, specEntry, mergeSpec, emptySpec, validateSpec, classOf, RANK_WEIGHTS, chooserProgress, showWords, formOf, FAMILIES, CHOOSE_ORDER, familyOf, READY_N, CLEAR_SPLIT, glyphId, pickedForm } from './hand-choose.js';
+import { mount as mountSlots } from './hand-slots-view.js';
+import { ownAt, slotText } from './hand-slots.js';
 import { upStep, recordEntry, normHash } from './hand-nav.js';
 import { stageOf, pageRows, rowsWithWords, countLines, FADED, PITCH } from './hand-page.js';
 import { mount as mountPages } from './hand-page-view.js';
@@ -381,6 +383,7 @@ async function route() {
   else if (head === 'cuts') { show('cuts'); const word = a ? decodeURIComponent(a) : null, n = b == null ? null : Number(b) - 1; $('cutUp').href = n == null ? '#/cuts' : `#/cuts/${encodeURIComponent(word)}`; $('cutUp').textContent = n == null ? '← Words' : '← every copy'; await cuts.enter(word, n); }
   else if (head === 'variants') { show('variants'); await renderVariants(); }
   else if (head === 'choose') { show('choose'); await renderChoose(a ? decodeURIComponent(a) : null); }
+  else if (head === 'picks') { show('picks'); await renderPicks(); }
   else if (head === 'progress') { show('progress'); await renderProgress(a); }
   else if (head === 'page' && /^[1-3]$/.test(a || '')) { if (!pages.mayWrite(Number(a))) { goTo('#/page', { replace: true }); return; } show('drill'); enterPage(Number(a)); }
   else if (head === 'page' && a) { show('pageread'); await pages.review(a); }
@@ -1056,7 +1059,7 @@ const RECUT_SILENT_MS = 60000;      // a worker that says nothing for this long 
 const rc = { worker: null, run: null, last: null, dirty: true, n: 0 };
 /* how far it has got, on the page that waits for it */
 function cutProgress(what, done, of) {
-  const el = current.view === 'capture' ? $('wordCut') : current.view === 'choose' ? $('chooseStatus') : current.view === 'cuts' ? $('cutSay') : null;
+  const el = current.view === 'capture' ? $('wordCut') : current.view === 'choose' ? $('chooseStatus') : current.view === 'picks' ? $('picksStatus') : current.view === 'cuts' ? $('cutSay') : null;
   if (el) el.textContent = what === 'learning' ? `learning your letters from your words: ${Math.round((100 * done) / of)}%…` : `cutting your words into letters: ${done} of ${of}…`;
 }
 function recutInWorker(learn) {
@@ -1308,18 +1311,23 @@ function chooseCard(ch, x, place, rankRow, total) {
     ${lines.map((t) => `<p>${t}</p>`).join('')}
     <label><input type="radio" name="pick" value="${n}"${picked ? ' checked' : ''}> pick form ${n}, its average</label></figure>`;
 }
-async function renderChoose(want) {
+/* What the chooser works from: her words cut into letters, and the system measured from her natural writing. Worked out
+   again only when something stored has changed. */
+async function loadChoose(say) {
   let attempts = [], specimens = [];
   try { attempts = await store.listAttempts(); specimens = await listCut(); } catch { /* none */ }
   const cov0 = coverNow(specimens), key = `${cover.key}|${JSON.stringify(settings.calibrations || {})}|${attempts.length}/${specimens.length}/${specimens.reduce((m, x) => Math.max(m, x.createdAt || 0), 0)}/${attempts.reduce((m, x) => Math.max(m, x.createdAt || 0), 0)}`;
   if (choose.key !== key) {
-    $('chooseStatus').textContent = 'measuring your system…';
+    say.textContent = 'measuring your system…';
     await new Promise((r) => setTimeout(r, 0));
     const calibrations = settings.calibrations || {}, sys = systemFromStore({ attempts, specimens, calibrations });
     const glyphs = new Map();
     for (const g of glyphsOnScale(cov0.glyphs, calibrations)) { if (!glyphs.has(g.rec.ch)) glyphs.set(g.rec.ch, []); glyphs.get(g.rec.ch).push(g); }
-    choose = { key, taps: [], sys, vu: variantUnitsOf(specimens, calibrations), pu: pairUnitsOf(specimens, calibrations), rescaled: specimens.map((sp) => toTrueScale(sp, calibrations)).filter((k) => k !== 1), all: specimens, letters: new Map(), glyphs, examples: new Map(), readings: new Map(), refs: null };
+    choose = { key, taps: [], sys, cc: cov0.classes, vu: variantUnitsOf(specimens, calibrations), pu: pairUnitsOf(specimens, calibrations), rescaled: specimens.map((sp) => toTrueScale(sp, calibrations)).filter((k) => k !== 1), all: specimens, letters: new Map(), glyphs, examples: new Map(), readings: new Map(), refs: null };
   }
+}
+async function renderChoose(want) {
+  await loadChoose($('chooseStatus'));
   if (current.view !== 'choose') return;
   const { sys } = choose;
   const f = (x, d = 2) => (x == null ? '—' : x.toFixed(d));
@@ -1348,7 +1356,7 @@ async function renderChoose(want) {
   $('chooseDropped').hidden = !dropped.length;
   $('chooseDropped').innerHTML = dropped.length ? `<summary>Choices taken back: ${dropped.length}</summary><ul>${dropped.map((e) => `<li>${esc(letterName(e.letter))}: ${said(e)}</li>`).join('')}</ul>` : '';
   renderCoverage();
-  if (!ch) { $('chooseFamily').innerHTML = ''; $('chooseReady').hidden = $('chooseForms').hidden = $('chooseIdeal').hidden = $('chooseGroups').hidden = true; $('chooseVariants').innerHTML = '<p class="hd-sub">Nothing to choose from yet: <a href="#/capture">capture words</a> first.</p>'; $('chooseStatus').textContent = ''; return; }
+  if (!ch) { $('chooseFamily').innerHTML = ''; $('chooseReady').hidden = $('chooseForms').hidden = $('chooseSlots').hidden = $('chooseIdeal').hidden = $('chooseGroups').hidden = true; $('chooseVariants').innerHTML = '<p class="hd-sub">Nothing to choose from yet: <a href="#/capture">capture words</a> first.</p>'; $('chooseStatus').textContent = ''; return; }
   if (choose.tapsOf !== ch) { choose.tapsOf = ch; choose.taps = []; }
   const mine = ++chooseRun, gone = () => current.view !== 'choose' || $('chooseLetter').value !== ch || mine !== chooseRun;
   $('chooseReady').hidden = at.get(ch).ready;
@@ -1358,6 +1366,7 @@ async function renderChoose(want) {
   const L = chosenLetter(ch), total = formTotal(L.variants.map((x) => x.v), L.split ? undefined : declaredForms(choose.all)[ch]);
   $('chooseGroups').hidden = false;
   showIdeal(ch, L, gone);
+  slots.forLetter(ch, gone);
   drawFamily(ch, at, gone);
   showForms(ch, L);
   $('chooseStatus').textContent = L.variants.length < 2 ? `only one form of ${letterName(ch)}: nothing to rank against` : 'ranked by the measurable criteria — the pick is yours';
@@ -1386,14 +1395,31 @@ async function renderChoose(want) {
   if ($('pickClear')) $('pickClear').addEventListener('click', () => { const p = { ...settings.targetPicks }; delete p[ch]; settings.targetPicks = p; store.saveSettings(settings); renderChoose(ch); });
 }
 /* ONE LETTER AS THE TARGET (hand-ideal.js). The letters of her words that differ most, those that read clearly first; tap
-   one to see what it could be read as beside those letters, and to see more like it; take it. `ideal`: what is shown. */
-let ideal = { ch: null, show: 'clear', form: 0, like: null, sel: null };
+   one to see what it could be read as beside those letters, and to see more like it; take it. `ideal`: what is shown.
+   `slot`: the context slot (hand-slots.js) the letter is being chosen for, only the letters written there being shown;
+   null for her main form. */
+let ideal = { ch: null, show: 'clear', form: 0, like: null, sel: null, slot: null };
+const slots = mountSlots({ $, esc, here: {
+  data: () => choose, picks: () => settings.targetPicks, own: () => settings.targetSlots, editing: () => ideal.slot, tile: drawTile, scale: tileScale,
+  save: (all, ch) => { settings.targetSlots = all; store.saveSettings(settings); if (ideal.slot && !ownAt(all, ch, ideal.slot)) ideal.sel = null; renderChoose(ch); },
+  edit: (ch, key) => { ideal = { ch, show: 'clear', form: 0, like: null, sel: null, slot: key, lead: true }; renderChoose(ch); },
+} });
+/* /hand#/picks: the slots T, F, R and S have, and the picks the system slant turns most. It changes nothing. */
+async function renderPicks() {
+  await loadChoose($('picksStatus'));
+  if (current.view !== 'picks') return;
+  slots.picksPage();
+  $('picksStatus').textContent = '';
+}
+$('picksCopy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(slots.report()); $('picksStatus').textContent = 'copied'; } catch { $('picksStatus').textContent = 'the clipboard refused'; }
+});
 const article = (ch) => (/^[aefhilmnorsxAEFHILMNORSX]$/.test(ch) ? 'an' : 'a');
 const several = (ch) => `${ch}’s`;
 /* The examples in hand: all she wrote, or those of one form. */
 function idealExamples(ch, L, form) {
-  const id = `${ch}/${form}`, v = form && L.variants.find((x) => formNumber(x.v) === form);
-  if (!choose.examples.has(id)) choose.examples.set(id, examplesOf(v ? v.words.map((w) => w.g) : choose.glyphs.get(ch) || []));
+  const at = ideal.ch === ch ? ideal.slot : null, id = `${ch}/${at || form}`, v = form && L.variants.find((x) => formNumber(x.v) === form);
+  if (!choose.examples.has(id)) choose.examples.set(id, examplesOf(at ? (slots.slotsFor(ch).find((s) => s.key === at) || { glyphs: [] }).glyphs : v ? v.words.map((w) => w.g) : choose.glyphs.get(ch) || []));
   return choose.examples.get(id);
 }
 /* One drawing on the baseline at k px an x-height, the joins faint. `box`: [lowest, highest] v every tile keeps room for. */
@@ -1418,14 +1444,20 @@ function tileScale(canvas, list) {
 const tagOf = (r) => (r.clear ? 'clear' : `could read as ${r.doubts.map((d) => `<b>${esc(readAsText(d.as).replace('lowercase ', ''))}</b>`).join(' or ')}`);
 async function showIdeal(ch, L, gone) {
   const pick = (settings.targetPicks || {})[ch], held = pick && isIdeal(pick);
+  if (ideal.slot && (ideal.ch !== ch || !slots.slotsFor(ch).some((s) => s.key === ideal.slot && s.offered))) ideal.ch = null;      // another letter, or the slot is gone
   // a letter she chose as a group opens on that group; another opens on all of it
-  const lead = ideal.lead;      // come from the letter before: open where this one is chosen, not at the top of the page
-  if (ideal.ch !== ch) ideal = { ch, show: 'clear', form: pick && !held && L.variants.length > 1 ? formNumber(pickedForm(pick, L)) : 0, like: null, sel: null };
+  const lead = ideal.lead; ideal.lead = false;      // come from the letter before: open where this one is chosen, not at the top of the page
+  if (ideal.ch !== ch) ideal = { ch, show: 'clear', form: pick && !held && L.variants.length > 1 ? formNumber(pickedForm(pick, L)) : 0, like: null, sel: null, slot: null };
   const list = idealExamples(ch, L, ideal.form), name = several(ch), get = (x) => choose.readings.get(`${ch}/${x.id}`);
   $('chooseIdeal').hidden = !list.length && !held;
-  $('idealHead').textContent = `Choose your ideal ${letterName(ch)}`;
-  $('idealChosen').innerHTML = held ? `<div class="hd-ideal-beside"><figure data-ideal-chosen="${esc(pick.glyph)}"><canvas></canvas><figcaption>your ${esc(ch)}, from “${esc(pick.word)}”</figcaption></figure></div>` : '';
-  if (held) { const cv = $('idealChosen').querySelector('canvas'), z = tileScale(cv, [pick.ink]); drawTile(cv, pick.ink, z.box, z.k, true); }
+  const at = ideal.slot, own = at && ownAt(settings.targetSlots, ch, at);
+  $('idealHead').textContent = at ? `Choose ${article(ch)} ${ch} for one slot` : `Choose your ideal ${letterName(ch)}`;
+  $('idealSlot').hidden = !at;
+  $('idealSlot').innerHTML = at ? `<p>Only for ${esc(ch)} <b>${esc(slotText(at))}</b>. Your main ${esc(ch)} stays as it is everywhere else.</p><div class="hd-row"><button type="button" class="hd-btn" id="idealSlotOff">done: show my main ${esc(ch)}</button></div>` : '';
+  if (at) $('idealSlotOff').addEventListener('click', () => { ideal = { ch, show: 'clear', form: 0, like: null, sel: null, slot: null }; renderChoose(ch); });
+  const mains = pick && (pick.ink || (at && pick.median)), have = [mains && { id: pick.glyph || '', ink: mains, t: `your ${at ? 'main ' : ''}${ch}${pick.word ? `, from “${pick.word}”` : ''}`, main: true }, own && { id: own.glyph, ink: own.ink, t: `in this slot, from “${own.word}”` }].filter(Boolean);
+  $('idealChosen').innerHTML = have.length ? `<div class="hd-ideal-beside">${have.map((x) => `<figure ${x.main ? 'data-ideal-chosen' : 'data-ideal-own'}="${esc(x.id)}"><canvas></canvas><figcaption>${esc(x.t)}</figcaption></figure>`).join('')}</div>` : '';
+  if (have.length) { const cvs = [...$('idealChosen').querySelectorAll('canvas')], z = tileScale(cvs[0], have.map((x) => x.ink)); have.forEach((x, i) => drawTile(cvs[i], x.ink, z.box, z.k, x.main ? !own : true)); }
   $('idealOne').hidden = true;
   if (!list.length) return;
   if (list.some((x) => !get(x))) {
@@ -1445,7 +1477,7 @@ function idealLine(ch, list, get) {
   const clear = list.filter((x) => get(x).clear).length, why = new Map();
   for (const x of list) for (const d of get(x).doubts) { const w = why.get(d.as) || { n: 0, of: new Map() }; w.n++; if (!d.near) w.of.set(d.why, (w.of.get(d.why) || 0) + 1); why.set(d.as, w); }
   const said = [...why].sort((a, b) => b[1].n - a[1].n).slice(0, 3).map(([as, w]) => { const most = [...w.of].sort((a, b) => b[1] - a[1])[0]; return `${w.n} could be read as ${readAsText(as).replace('lowercase ', '')}${most ? ` (mostly because ${most[0]})` : ''}`; });
-  return `${clear} of ${list.length} ${several(ch)}${ideal.form ? ` of form ${ideal.form}` : ''} looked at read clearly as ${article(ch)} ${ch}.${said.length ? ` ${said.join('; ')}.` : ''} Below, the ones that differ most, the most distinct first. Tap one to look closer.`;
+  return `${clear} of ${list.length} ${several(ch)}${ideal.slot ? ' written here' : ideal.form ? ` of form ${ideal.form}` : ''} looked at read clearly as ${article(ch)} ${ch}.${said.length ? ` ${said.join('; ')}.` : ''} Below, the ones that differ most, the most distinct first. Tap one to look closer.`;
 }
 function drawIdeal(ch, L) {
   const list = idealExamples(ch, L, ideal.form), get = (x) => choose.readings.get(`${ch}/${x.id}`), clear = list.filter((x) => get(x).clear);
@@ -1455,7 +1487,7 @@ function drawIdeal(ch, L) {
   $('idealSay').textContent = idealLine(ch, list, get);
   const btn = (on, data, t) => `<button type="button" class="hd-btn${on ? ' hd-btn--primary' : ''}" aria-pressed="${on}" ${data}>${t}</button>`;
   $('idealShow').innerHTML = btn(only, 'data-show="clear"', 'the clear ones') + btn(!only, 'data-show="all"', 'every kind') +
-    (L.variants.length > 1 ? btn(!ideal.form, 'data-form-of="0"', 'both forms'.replace('both', L.variants.length > 2 ? 'all' : 'both')) + L.variants.map((v) => btn(ideal.form === formNumber(v.v), `data-form-of="${formNumber(v.v)}"`, `form ${formNumber(v.v)}`)).join('') : '') +
+    (L.variants.length > 1 && !ideal.slot ? btn(!ideal.form, 'data-form-of="0"', 'both forms'.replace('both', L.variants.length > 2 ? 'all' : 'both')) + L.variants.map((v) => btn(ideal.form === formNumber(v.v), `data-form-of="${formNumber(v.v)}"`, `form ${formNumber(v.v)}`)).join('') : '') +
     (like ? btn(false, 'data-like-off', 'back to the kinds') : '');
   $('idealShow').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
     if (b.dataset.show) ideal.show = b.dataset.show;
@@ -1482,10 +1514,10 @@ function drawIdealOne(ch, L, tapped = false) {
   const r = choose.readings.get(`${ch}/${x.id}`), picks = settings.targetPicks || {}, alike = chosenAlike(ch, x, picks, closeApart(list));
   const beside = [...new Set([...alike.map((a) => a.ch), ...r.doubts.flatMap((d) => (d.as.includes(' ') ? d.as.split(' or ') : [...d.as]))])].filter((c) => c !== ch && (choose.glyphs.has(c) || picks[c])).slice(0, 4);
   const inkFor = (c) => (picks[c] && (picks[c].ink || picks[c].median)) || (() => { const e = idealExamples(c, chosenLetter(c), 0); return e.length ? kindsOf(e, 1)[0].x : null; })();
-  const next = beside.map((c) => ({ c, ink: inkFor(c), chosen: !!picks[c] })).filter((b) => b.ink), mine = picks[ch] && picks[ch].glyph === x.id;
+  const next = beside.map((c) => ({ c, ink: inkFor(c), chosen: !!picks[c] })).filter((b) => b.ink), mine = (ideal.slot ? ownAt(settings.targetSlots, ch, ideal.slot) : picks[ch])?.glyph === x.id;
   host.innerHTML = `<div class="hd-ideal-beside"><figure><canvas data-one="word"></canvas><figcaption>in “${esc(x.g.rec.word)}”</figcaption></figure><figure><canvas data-one="self"></canvas><figcaption>this ${esc(ch)}</figcaption></figure>${next.map((b) => `<figure><canvas data-one="${esc(b.c)}"></canvas><figcaption>${b.chosen ? `the ${esc(b.c)} you chose` : `your usual ${esc(b.c)}`}</figcaption></figure>`).join('')}</div>
     <p data-ideal-why>${r.clear ? `It reads clearly as ${article(ch)} ${esc(ch)}.` : r.doubts.map((d) => `It could be read as ${esc(readAsText(d.as).replace('lowercase ', ''))}: ${esc(d.why)}.`).join(' ')}${alike.length ? ` <b>It looks very like the ${alike.map((a) => esc(a.ch)).join(' and the ')} you chose: closer than three in four pairs of your own ${esc(several(ch))} are to each other.</b>` : ''}</p>
-    <div class="hd-row">${mine ? `<span class="hd-trend">this is your ${esc(ch)}</span>${nextHere(ch)}` : `<button type="button" class="hd-btn hd-btn--primary" id="idealTake">make this my ${esc(ch)}</button>`}<button type="button" class="hd-btn" id="idealMore">more like this</button></div>`;
+    <div class="hd-row">${mine ? `<span class="hd-trend">this is your ${esc(ch)}${ideal.slot ? ' in this slot' : ''}</span>${ideal.slot ? '' : nextHere(ch)}` : `<button type="button" class="hd-btn hd-btn--primary" id="idealTake">${ideal.slot ? `use this ${esc(ch)} in this slot` : `make this my ${esc(ch)}`}</button>`}<button type="button" class="hd-btn" id="idealMore">more like this</button></div>`;
   const cv = (d) => host.querySelector(`canvas[data-one="${d}"]`), z = tileScale(cv('self'), [x, ...next.map((b) => b.ink)]);
   drawWordWith(cv('word'), x);
   drawTile(cv('self'), x, z.box, z.k, true);
@@ -1495,7 +1527,9 @@ function drawIdealOne(ch, L, tapped = false) {
   if (on) on.addEventListener('click', () => { ideal.lead = true; });
   if (!mine) $('idealTake').addEventListener('click', () => {
     const form = L.variants.find((v) => v.words.some((w) => glyphId(w.g) === x.id));
-    settings.targetPicks = { ...picks, [ch]: idealEntry(ch, x, choose.sys, new Date().toISOString().slice(0, 10), form ? formNumber(form.v) : 1) };
+    const entry = idealEntry(ch, x, choose.sys, new Date().toISOString().slice(0, 10), form ? formNumber(form.v) : 1);
+    if (ideal.slot) { slots.take(ch, ideal.slot, entry); return; }
+    settings.targetPicks = { ...picks, [ch]: entry };
     store.saveSettings(settings);
     $('specStatus').textContent = `your ${ch} is the one in “${x.g.rec.word}” · ${nextAfter(ch).decided} of ${CHOOSE_ORDER.length} letters decided`;
     renderChoose(ch);
@@ -1570,7 +1604,7 @@ $('chooseLetter').addEventListener('change', () => { goTo(`#/choose/${encodeURIC
 async function specText() {
   let repo = null;
   try { const r = await fetch('hand-target-hand.json', { cache: 'no-store' }); if (r.ok) repo = await r.json(); } catch { /* offline: start from empty */ }
-  const doc = mergeSpec(repo && !validateSpec(repo).length ? repo : emptySpec(), settings.targetPicks || {}, choose.sys, Date.now(), settings.targetDropped || []);
+  const doc = mergeSpec(repo && !validateSpec(repo).length ? repo : emptySpec(), settings.targetPicks || {}, choose.sys, Date.now(), settings.targetDropped || [], { own: settings.targetSlots, slots: new Map([...(choose.glyphs || [])].map(([ch]) => [ch, slots.slotsFor(ch).filter((s) => s.n)])) });
   return JSON.stringify(doc, null, 2) + '\n';
 }
 $('specDownload').addEventListener('click', async () => {
@@ -1581,7 +1615,7 @@ $('specDownload').addEventListener('click', async () => {
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   const doc = JSON.parse(text), loose = doc.letters.filter((e) => !isIdeal(e)).length;
-  $('specStatus').textContent = `downloaded: ${doc.letters.length} letter${doc.letters.length === 1 ? '' : 's'}${loose ? `, ${loose} of them only a group’s average` : ''}, revision ${doc.revision}`;
+  $('specStatus').textContent = `downloaded: ${doc.letters.length} letter${doc.letters.length === 1 ? '' : 's'}${loose ? `, ${loose} of them only a group’s average` : ''}, ${doc.letters.reduce((a, e) => a + e.slots.filter((x) => x.form).length, 0)} context slots with a form of their own, revision ${doc.revision}`;
 });
 $('specCopy').addEventListener('click', async () => {
   const text = await specText();

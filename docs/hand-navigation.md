@@ -33,6 +33,7 @@ Resume point for a fresh session. Branch `claude/clever-archimedes-dwdvp5`, PR b
 | `#/variants` | the variant capture queue | home footer; the chooser when nothing is captured |
 | `#/variants/<id>` | writing one variant | the variants page's queue button and table |
 | `#/choose`, `#/choose/<ch>` | the target-hand chooser | home footer; the variants page when every letter is done |
+| `#/picks` | the context slots of T, F, R and S, and the picks the slant turns most | the chooser, above Coverage |
 | `#/progress`, `#/progress/<L>` | weekly charts | home footer |
 | `#/page`, `#/page/1` to `3`, `#/page/<id>` | the page drill: starting a session, its three stages, one written session | home |
 | `#/catalogue` | the letter catalogue | home footer |

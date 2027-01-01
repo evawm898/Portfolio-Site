@@ -30,9 +30,10 @@ import { connecting, tailDir, circMean, END_LEN } from './hand-context.js';
 import { LETTER_N } from './hand-coverage.js';
 import { toTrueScale } from './hand-device.js';
 import { isDroppedPick, joinDropped, DROPPED_WHY } from './hand-quarantine.js';
+import { isSlotKey } from './hand-slots.js';
 
 export const SPEC_FORMAT = 'em-hand-target';
-export const SPEC_VERSION = 2;       // 2: a form is a number (`form: 1`), not a letter (`variant: 'A'`)
+export const SPEC_VERSION = 3;       // 2: a form is a number (`form: 1`), not a letter (`variant: 'A'`). 3: each letter has context `slots`
 export const SLOPE_MIN = 6;          // reps needed before scatter's slope against speed is computed
 export const CANDIDATE_CAP = 12;     // natural instances of another letter compared against, at most
 export const PREFILTER_KEEP = 3;     // candidates taken to the full distinguishability test
@@ -547,7 +548,7 @@ export function specEntry(ch, v, meas, date, source) {
 }
 export function emptySpec() {
   return { format: SPEC_FORMAT, version: SPEC_VERSION, revision: 0, updatedAt: null,
-    note: 'The target hand: per letter, the form Eva picked on /hand#/choose and its parameters regularised onto her system. Units: x-heights, v up from the baseline; slants in degrees from vertical, + leaning right. Nothing reads this file yet.',
+    note: 'The target hand: per letter, the form Eva picked on /hand#/choose and its parameters regularised onto her system. Units: x-heights, v up from the baseline; slants in degrees from vertical, + leaning right. A letter\'s own entry is its main form; each of its `slots` is a place it stands in (the letters before and after), and uses the main form where `form` is null. Nothing reads this file yet.',
     system: null, letters: [] };
 }
 const sysRecord = (sys) => (sys ? { slant: r3(sys.slant), capSlant: r3(sys.capSlant), capSlantFallback: !!sys.capSlantFallback, xh: r3(sys.xh), asc: r3(sys.asc), cap: r3(sys.cap), desc: r3(sys.desc), n: sys.n } : null);
@@ -558,8 +559,11 @@ const numbered = ({ variant, ...e }) => ({ ...e, form: formOf({ variant, form: e
    wins; a replaced entry moves into history; everything else is kept. The
    revision is bumped only when something changed. Choices that were dropped
    (`dropped`, hand-quarantine.js) go into the file's `dropped` list, and one the
-   file itself still holds is moved there. */
-export function mergeSpec(doc, picks, sys, now, dropped = []) {
+   file itself still holds is moved there.
+   `where` { own: settings.targetSlots, slots: Map letter → [{ key, n }] }: each letter's slots (hand-slots.js). A slot
+   uses the main form (`form: null`) unless it was given its own here or already has one in the file; one put back here
+   goes back in the file too. The letter's own entry, its main form, is the same with slots or without. */
+export function mergeSpec(doc, picks, sys, now, dropped = [], where = null) {
   const base = doc && doc.format === SPEC_FORMAT ? doc : emptySpec();
   if (!(base.version <= SPEC_VERSION)) throw new Error(`target hand spec version ${base.version} is newer than this page (${SPEC_VERSION})`);
   const stale = base.letters.filter(isDroppedPick), had = (base.dropped || []).length;
@@ -569,10 +573,15 @@ export function mergeSpec(doc, picks, sys, now, dropped = []) {
   for (const pick of Object.values(picks || {})) {
     const e = numbered(pick), cur = by.get(e.letter);
     if (cur && cur.form === e.form && cur.date === e.date && cur.glyph === e.glyph) continue;
-    const { history: _h, ...curBare } = cur || {};
+    const { history: _h, slots: _s, ...curBare } = cur || {};
     const history = cur ? [...(cur.history || []), { form: curBare.form, date: curBare.date, params: curBare.params, ...(curBare.glyph ? { glyph: curBare.glyph, word: curBare.word } : {}) }] : [];
-    by.set(e.letter, { ...e, history });
+    by.set(e.letter, { ...e, history, ...(cur && cur.slots ? { slots: cur.slots } : {}) });      // her slots are hers whatever the main form is
     changed = true;
+  }
+  for (const [ch, e] of by) {
+    const next = slotsFor(e.slots, (where && where.own && where.own[ch]) || {}, (where && where.slots && where.slots.get(ch)) || []);
+    by.set(ch, { ...e, slots: next });
+    if (!sameSlots(e.slots || [], next)) changed = true;
   }
   const order = (a, b) => { const ia = LETTER_ORDER.indexOf(a.letter), ib = LETTER_ORDER.indexOf(b.letter); return ia - ib; };
   return {
@@ -584,6 +593,21 @@ export function mergeSpec(doc, picks, sys, now, dropped = []) {
     ...(gone.length ? { dropped: gone } : {}),
   };
 }
+/* A letter's slots for the file: those her words hold, and any other that has a form of its own. */
+function slotsFor(had = [], own, seen) {
+  const before = new Map(had.map((s) => [`${s.before}>${s.after}`, s])), n = new Map(seen.map((s) => [s.key, s.n]));
+  const keys = [...new Set([...n.keys(), ...before.keys(), ...Object.keys(own)])];
+  return keys.map((key) => {
+    const was = before.get(key) || null, mine = own[key], [b, a] = key.split('>');
+    const form = mine ? (mine.main ? null : numbered(mine)) : was ? was.form : null;
+    const moved = was && was.form && !sameForm(was.form, form);
+    const history = [...((was && was.history) || []), ...(moved ? [{ form: was.form.form, date: was.form.date, params: was.form.params, ...(was.form.glyph ? { glyph: was.form.glyph, word: was.form.word } : {}) }] : [])];
+    return { before: b, after: a, n: n.get(key) ?? (seen.length ? 0 : (was && was.n) || 0), form, ...(history.length ? { history } : {}) };
+  }).filter((s) => s.n || s.form || s.history);
+}
+const sameForm = (a, b) => (!a && !b) || (!!a && !!b && a.glyph === b.glyph && a.date === b.date && a.form === b.form);
+/* How many examples a slot has is written each time and is no change by itself. */
+const sameSlots = (a, b) => a.length === b.length && a.every((s, i) => s.before === b[i].before && s.after === b[i].after && sameForm(s.form, b[i].form));
 const LETTER_ORDER = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
 /* Problems with a spec document ([] = valid). */
 export function validateSpec(doc) {
@@ -592,15 +616,26 @@ export function validateSpec(doc) {
   if (!Number.isInteger(doc.version) || doc.version > SPEC_VERSION) bad.push(`version ${doc.version}`);
   if (!Number.isInteger(doc.revision) || doc.revision < 0) bad.push('revision');
   if (!Array.isArray(doc.letters)) return [...bad, 'letters is not a list'];
-  const seen = new Set();
+  const seen = new Set(), form = (e, of) => {
+    if (!(formOf(e) >= 1 && formOf(e) <= VARIANT_IDS.length)) bad.push(`${of}: form ${e.form ?? e.variant}`);
+    if (typeof e.date !== 'string' || Number.isNaN(Date.parse(e.date))) bad.push(`${of}: date`);
+    if (!e.params || typeof e.params !== 'object') bad.push(`${of}: params`);
+    if (e.median != null && !(Array.isArray(e.median) && e.median.every((st) => Array.isArray(st) && st.every((p) => Array.isArray(p) && p.length === 2)))) bad.push(`${of}: median`);
+  };
   for (const e of doc.letters) {
     if (!LETTER_ORDER.includes(e.letter) || e.letter.length !== 1) bad.push(`letter ${e.letter}`);
     if (seen.has(e.letter)) bad.push(`${e.letter} twice`);
     seen.add(e.letter);
-    if (!(formOf(e) >= 1 && formOf(e) <= VARIANT_IDS.length)) bad.push(`${e.letter}: form ${e.form ?? e.variant}`);
-    if (typeof e.date !== 'string' || Number.isNaN(Date.parse(e.date))) bad.push(`${e.letter}: date`);
-    if (!e.params || typeof e.params !== 'object') bad.push(`${e.letter}: params`);
-    if (e.median != null && !(Array.isArray(e.median) && e.median.every((st) => Array.isArray(st) && st.every((p) => Array.isArray(p) && p.length === 2)))) bad.push(`${e.letter}: median`);
+    form(e, e.letter);
+    if (e.slots == null) continue;                                  // a file from before slots: every slot is the main form
+    if (!Array.isArray(e.slots)) { bad.push(`${e.letter}: slots`); continue; }
+    const keys = new Set();
+    for (const s of e.slots) {
+      const key = s && `${s.before}>${s.after}`;
+      if (!key || !isSlotKey(key) || keys.has(key)) bad.push(`${e.letter}: slot ${key}`);
+      keys.add(key);
+      if (s && s.form) { form(s.form, `${e.letter}, slot ${key}`); if (s.form.letter !== e.letter) bad.push(`${e.letter}: slot ${key} holds ${s.form.letter}`); }
+    }
   }
   return bad;
 }

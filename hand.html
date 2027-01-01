@@ -274,19 +274,41 @@
     <p id="chooseReady" class="hd-choose-redo" hidden></p>
     <section id="chooseIdeal" class="hd-ideal" aria-labelledby="idealHead" hidden>
       <h2 id="idealHead"></h2>
+      <div id="idealSlot" class="hd-choose-redo" hidden></div>
       <div id="idealChosen"></div>
       <p id="idealSay" class="hd-ideal-say" aria-live="polite"></p>
       <div class="hd-row" id="idealShow"></div>
       <ul id="idealGrid" class="hd-ideal-grid"></ul>
       <div id="idealOne" class="hd-ideal-one" hidden></div>
     </section>
+    <section id="chooseSlots" class="hd-ideal" hidden></section>
     <h2 id="chooseGroups">In groups, measured</h2>
     <div id="chooseForms" class="hd-choose-redo" hidden></div>
     <div id="chooseVariants" class="hd-choose-grid"></div>
     <details id="chooseDropped" class="hd-choose-dropped" hidden></details>
     <div class="hd-ctrl hd-cat-actions"><button class="hd-btn hd-btn--primary" id="specDownload" type="button">download target hand (.json)</button><button class="hd-btn" id="specCopy" type="button">copy</button><span class="hd-trend" id="specStatus"></span></div>
+    <p class="hd-trend"><a href="#/picks">What slots your letters have, and what the slant does to your picks</a></p>
     <h2>Coverage</h2>
     <div id="chooseCoverage" class="hd-cat-md"></div>
+  </section>
+
+  <!-- PICKS: the context slots, and the slant shown on the letters she chose (hand-slots-view.js) -->
+  <section class="hd-view hd-page hd-page--wide" data-view="picks" hidden>
+    <header class="hd-header">
+      <a class="hd-back" data-up href="#/choose">&larr; Choose</a>
+      <div class="hd-eyebrow">Target hand</div>
+      <h1>Your picks</h1>
+      <p class="hd-sub">&mdash; where your letters stand in your words, and what turning them to one slant does. Nothing here changes a pick.</p>
+    </header>
+    <p class="hd-trend" id="picksStatus" aria-live="polite"></p>
+    <h2>Context slots</h2>
+    <p class="hd-ideal-say">A slot is how the letter before is left and how the letter after is entered, grouped from your own letters. Every slot uses your main form until you give it its own. Tap a letter to do that.</p>
+    <div id="picksSlots"></div>
+    <h2>What the slant does</h2>
+    <p class="hd-ideal-say">Every pick turned 8&deg; or more. On the left, as you wrote it; on the right, in colour, turned to the system slant. Both are drawn at the same height, so the slant is the only difference.</p>
+    <div id="picksShear" class="hd-shears"></div>
+    <div id="picksBasis" class="hd-cat-md"></div>
+    <div class="hd-ctrl hd-cat-actions"><button class="hd-btn" id="picksCopy" type="button">copy as text</button></div>
   </section>
 
   <!-- LESSON: its drills -->

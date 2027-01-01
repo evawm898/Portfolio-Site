@@ -372,6 +372,29 @@ circle.hd-chart-line--current { fill: var(--hd-petrol); }
 .hd-ideal-next { gap: 10px; }
 .hd-ideal-next .hd-menu-name { font-size: 13px; }
 .hd-ideal-next .hd-menu-state { font-size: 11px; color: inherit; }
+/* context slots (docs/hand-slots-plan.md) */
+.hd-slots { list-style: none; margin: 12px 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr)); gap: 8px; }
+.hd-slots li { border: 1px solid var(--hd-line); padding: 8px; font-size: 13px; line-height: 1.5; }
+.hd-slots li[data-own], .hd-slots li[aria-current] { border-color: var(--color-petrol); }
+.hd-slots p { margin: 6px 0; overflow-wrap: anywhere; }
+.hd-slots b { font-weight: 500; }
+.hd-slot-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.hd-slot-pair figure, .hd-shear { margin: 0; }
+.hd-slot-pair figcaption { font-size: 11px; color: var(--hd-dim); }
+#slotsMore summary, #picksRest summary { cursor: pointer; padding: 8px 0; font-size: 13px; }
+[data-slot-old] .hd-row { font-size: 13px; margin: 6px 0; }
+[data-slots-of] h3 { font-family: var(--type-serif); font-weight: 600; font-size: 22px; margin: 18px 0 4px; }
+[data-slots-of] h3 a { display: inline-block; min-width: 28px; }
+.hd-cat-scroll { overflow-x: auto; }
+.hd-slot-table { border-collapse: collapse; font-size: 13px; width: 100%; }
+.hd-slot-table th { text-align: left; font-weight: 400; color: var(--hd-dim); font-size: 11px; }
+.hd-slot-table th, .hd-slot-table td { padding: 5px 12px 5px 0; border-bottom: 1px solid var(--hd-line); vertical-align: top; }
+.hd-slot-thin td { color: var(--hd-dim); }
+.hd-shears { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 12px; }
+.hd-shear { border: 1px solid var(--hd-line); padding: 8px; --pick: var(--color-petrol); color: var(--hd-ink); }
+.hd-shear svg { display: block; width: 100%; height: auto; }
+.hd-shear figcaption { font-size: 12px; line-height: 1.5; color: var(--hd-dim); }
+.hd-shear b { font-weight: 500; color: var(--hd-ink); }
 .hd-ideal-beside { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 8px; }
 .hd-ideal-beside figure { margin: 0; }
 .hd-ideal-beside figcaption { font-size: 11px; color: var(--hd-dim); }

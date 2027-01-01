@@ -152,6 +152,10 @@
          list is being written; the same ink ruled by two scales measured alike
      S48 one letter as the ideal (hand-ideal.js): what it could be read as, the
      kinds, and what is kept of the one she takes
+     S50 the context slots (hand-slots.js): her own classes, every slot the main
+         form until given its own, put back, and through the file; the choices
+         made before slots kept to the byte; and what the slant does
+         (hand-shear.js), shown at one height with nothing changed
      S47 x and X (hand-cross.js), drawn in ten orders inside words of letters
          learned without one: never flagged, both strokes its own, one put in
          after the word included; loops, bowls and a t are no crossing; a word
@@ -551,6 +555,7 @@ async function partOne(scoreUrl = here('hand-score.js'), only = null, storeUrl =
   await partFortySeven();
   await partFortyEight();
   await partFortyNine();
+  await partFifty();
 
   // S4: source discipline
   const strip = (src) => src.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/[^\n]*/g, '');
@@ -1036,7 +1041,7 @@ async function partThirty(CAT, C) {
     d2.revision === 1 && d3.revision === 2 && d3.letters.find((x) => x.letter === 'n').form === 2 && d3.letters.find((x) => x.letter === 'n').history.length === 1 && d3.letters.find((x) => x.letter === 'n').history[0].form === 1 && d3.letters.find((x) => x.letter === 'h').form === 1);
   const old = CH.mergeSpec({ ...d1, version: 1, letters: d1.letters.map(({ form, ...e }) => ({ ...e, variant: 'ABC'[form - 1] })) }, { n: { ...e1, form: undefined, variant: 'A' } }, sys, Date.UTC(2026, 11, 20));
   check('S31 a file or a pick from before Dec 24 (a form stored as a letter) is read as its number, and the same pick is still no change',
-    old.version === 2 && old.revision === 1 && old.letters.every((x) => x.form === 1 && !('variant' in x)) && CH.validateSpec(old).length === 0, JSON.stringify(old.letters.map((x) => [x.letter, x.form, x.variant])));
+    old.version === 3 && old.revision === 1 && old.letters.every((x) => x.form === 1 && !('variant' in x)) && CH.validateSpec(old).length === 0, JSON.stringify(old.letters.map((x) => [x.letter, x.form, x.variant])));
   let refused = false; try { CH.mergeSpec({ ...d1, version: 99 }, {}, sys, 0); } catch { refused = true; }
   check('S31 a newer spec is refused, and a broken one is listed', refused && CH.validateSpec({ ...d1, letters: [{ letter: 'n', form: 4, date: 'x' }] }).length >= 3);
   // ---- S32: the repo's file
@@ -1045,7 +1050,7 @@ async function partThirty(CAT, C) {
 }
 
 /* The Node parts a mutant or --checks may ask for by name. */
-const LATE = { S49: () => partFortyNine(), S48: () => partFortyEight(), S47: () => partFortySeven(), S46: () => partFortySix(), S45: () => partFortyFive(), S42: () => partFortyTwo(), S43: () => partFortyThree(), S44: () => partFortyFour(), S36: (C) => partThirtySix(C), S37: () => partThirtySeven(), S38: () => partThirtyEight(), S39: () => partThirtyNine(), S41: () => partFortyOne() };
+const LATE = { S50: () => partFifty(), S49: () => partFortyNine(), S48: () => partFortyEight(), S47: () => partFortySeven(), S46: () => partFortySix(), S45: () => partFortyFive(), S42: () => partFortyTwo(), S43: () => partFortyThree(), S44: () => partFortyFour(), S36: (C) => partThirtySix(C), S37: () => partThirtySeven(), S38: () => partThirtyEight(), S39: () => partThirtyNine(), S41: () => partFortyOne() };
 
 /* S42: pen events recorded twice (hand-samples.js, Eva Dec 30). The doubled stream is made here, group by group, as her
    phone does it; what must come out is the writing it was made from. */
@@ -1656,6 +1661,57 @@ const ENDS_LOW = ['x', 'x1', 'X'];                 // the last stroke comes down
 /* S49 — the page (docs/hand-page-plan.md). The fixture puts every word where it is told (writePage) and keeps the record:
    that record, and the numbers in Eva's brief, are what the reader is held to. */
 const sdOf = (a) => { const m = a.reduce((x, y) => x + y, 0) / a.length; return Math.sqrt(a.reduce((x, y) => x + (y - m) ** 2, 0) / (a.length - 1)); };
+/* S50: the context slots and the slant (docs/hand-slots-plan.md). Words are made up here as records; the classes are the
+   ones hand-context.js derives from letters written alone, and who is in which class is read from there, not from the key. */
+const aloneLetters = () => { const surf = { ...surfaceFor(2, 21), pxPerMm: 5.2, cssWidth: 900, cssHeight: 700 }; return [...'abcdefghijklmnopqrstuvwxyz'].map((ch, i) => ({ id: `alone-${ch}`, promptId: `lower-${ch}`, set: 'lower', text: ch, repsAsked: 6, createdAt: 1 + i, surface: surf, strokes: write(ch, 6, surf, { seed: i + 1, slantMean: 24, wobble: 0.006, shapeSd: 0.02 }) })); };
+async function partFifty() {
+  const mod = (x) => import(NODE_MOD[x] || here(x)), SL = await mod('hand-slots.js'), SH = await mod('hand-shear.js'), CH = await mod('hand-choose.js'), X = await mod('hand-context.js'), ST = await mod('hand-store.js'), S = await import(here('hand-score.js'));
+  const cc = X.contextClasses(aloneLetters()), json = (x) => JSON.stringify(x);
+  const say = (word, i, n, flagged = 0) => Array.from({ length: n + flagged }, (_, k) => ({ sp: { id: `${word}${k >> 2}`, createdAt: k }, rec: { word, i, rep: k % 4, ch: word[i], flagged: k >= n } }));
+  const words = [['The', 4], ['Tea', 8], ['To', 4], ['Tag', 3], ['Try', 2, 5], ['Ten', 1]], glyphs = words.flatMap(([w, n, f]) => say(w, 0, n, f)), slots = SL.slotsOf(glyphs, cc);
+  const inOf = (ch) => cc.entry.of.get(ch), wantN = new Map();
+  for (const [w, n] of words) wantN.set(inOf(w[1]), (wantN.get(inOf(w[1])) || 0) + n);
+  const got = new Map(slots.map((x) => [inOf(x.words.length ? x.words[0][0][1] : 'r'), x.n]));
+  check('S50 the slots are her own classes: every clean T counted once, by the class of the letter after it, doubtful cuts told apart and not counted', cc.source === 'letters' && cc.entry.classes.length > 1 && json([...wantN].sort()) === json([...got].sort()) && slots.reduce((a, x) => a + x.flagged, 0) === 5 && slots.every((x) => x.glyphs.every((g) => x.key.split('>')[1].includes(g.rec.word[1]) && x.key.startsWith('start>'))), json(slots.map((x) => [x.key, x.n, x.flagged])));
+  check('S50 a slot is solid at 8 clean examples and offered from 4; under that it is only listed', slots.every((x) => x.solid === (x.n >= 8) && x.offered === (x.n >= 4)) && slots.some((x) => x.solid));
+  const inside = SL.slotsOf([...say('sort', 2, 4), ...say('pot', 1, 4), ...say('art', 1, 4), ...say('for', 2, 4)], cc), ends = inside.map((x) => x.key.split('>'));
+  check('S50 inside a word both neighbours count: how the one before is left and how the one after is entered, with the start and the end of a word their own', inside.reduce((a, x) => a + x.n, 0) === 16 && ends.some((e) => e[1] === 'end') && ends.every(([b]) => b !== 'start') && inside.every((x) => x.glyphs.every((g) => { const [b, a] = x.key.split('>'); return b.includes(g.rec.word[g.rec.i - 1]) && (a === 'end' ? g.rec.i === g.rec.word.length - 1 : a.includes(g.rec.word[g.rec.i + 1])); })), json(ends));
+  // the classes numbered the other way round
+  const turned = (side) => { const n = side.classes.length, id = (i) => `z${n - i}`, map = new Map(side.classes.map((c, i) => [c.id, id(i)])); return { ...side, classes: side.classes.map((c, i) => ({ ...c, id: id(i) })).reverse(), of: new Map([...side.of].map(([ch, x]) => [ch, map.get(x)])) }; };
+  check('S50 a slot is named by its letters, so classes numbered anew leave every choice where it was', json(SL.slotsOf(glyphs, { ...cc, exit: turned(cc.exit), entry: turned(cc.entry) }).map((x) => x.key)) === json(slots.map((x) => x.key)) && slots.every((x) => SL.isSlotKey(x.key)));
+  // the main form everywhere, until one slot is given its own
+  const sys = { slant: 20, slantTol: 2, capSlant: 15, capSlantTol: 2, xh: 1, asc: 2, cap: 1.8, desc: 1, heightTol: 0.05, own: new Map(), natural: new Map() };
+  const entry = (ch, glyph, polys, date = '2026-12-31') => { const m = CH.measureVariant(ch, [CH.unitFrom(polys)], sys); m.reg = CH.regularise({ ...m, overlay: { median: polys } }, sys); return { ...CH.specEntry(ch, 'A', m, date, 'one'), glyph, word: glyph.split('/')[0], at: 0, ink: polys }; };
+  const lean = (polys, d, h = 1) => polys.map((st) => st.map(([u, v]) => [u + v * h * Math.tan((d * Math.PI) / 180), v * h]));
+  const D0 = [[[0, 1.7], [0, 0]], [[0, 1.7], [0.45, 1.6], [0.7, 1.1], [0.7, 0.6], [0.45, 0.1], [0, 0]]].map((st) => S.resampleStep(st, 0.05)), T0 = [[[0.4, 1.7], [0.4, 0]], [[0, 1.7], [0.9, 1.7]]].map((st) => S.resampleStep(st, 0.05));
+  const picks = { T: entry('T', 'The/0/0', lean(T0, 12)), D: entry('D', 'Dot/0/0', lean(D0, -3, 0.8)), n: entry('n', 'hand/0/2', lean(MODELS.n, 17)) }, before = json(picks);
+  const [s1, s2] = slots.filter((x) => x.offered), one = entry('T', 'Tea/1/0', lean(T0, 2), '2027-01-01');
+  let own = {};
+  const atFirst = slots.every((x) => SL.ownAt(own, 'T', x.key) === null);
+  own = SL.giveOwn(own, 'T', s1.key, one);
+  const given = SL.ownAt(own, 'T', s1.key) === one && SL.ownAt(own, 'T', s2.key) === null && SL.ownCount(own, 'T') === 1 && SL.ownCount(own, 'D') === 0, back = SL.backToMain(own, 'T', s1.key, '2027-01-02');
+  check('S50 every slot is the main form until one is given its own; that slot alone changes, it can be put back, and the main forms are never touched', atFirst && given && SL.ownAt(back, 'T', s1.key) === null && SL.ownCount(back, 'T') === 0 && SL.ownCount(own, 'T') === 1 && json(picks) === before);
+  check('S50 a form chosen for neighbours no longer grouped that way is kept and listed apart; one put back is not', json(SL.earlier(SL.giveOwn(own, 'T', 'start>qz', one), 'T', slots).map((x) => x.key)) === '["start>qz"]' && SL.earlier(back, 'T', []).length === 0);
+  check('S50 two browsers\' slots are joined slot by slot, this one\'s kept where both have one', (() => { const two = ST.joinSlots({ T: { [s1.key]: picks.T, [s2.key]: one }, D: { 'start>end': picks.D } }, own); return two.T[s1.key] === one && two.T[s2.key] === one && two.D['start>end'] === picks.D; })());
+  // through the file
+  const where = (o) => ({ own: o, slots: new Map([['T', slots], ['D', [{ key: 'start>o', n: 6 }]]]) });
+  const was = CH.mergeSpec(CH.emptySpec(), picks, sys, 1), v2 = { ...was, version: 2, letters: was.letters.map(({ slots: _s, ...e }) => e) }, now = CH.mergeSpec(v2, picks, sys, 2, [], where({}));
+  const bare = ({ slots: _s, ...e }) => e, T = (d) => d.letters.find((e) => e.letter === 'T'), form = (d, key) => T(d).slots.find((x) => `${x.before}>${x.after}` === key)?.form;
+  check('S50 a file from before slots: every letter keeps its entry to the byte as its main form, and every slot of it uses that', CH.validateSpec(v2).length === 0 && json(now.letters.map(bare)) === json(v2.letters) && now.version === 3 && T(now).slots.length === slots.filter((x) => x.n).length && now.letters.every((e) => e.slots.every((x) => x.form === null)) && T(now).slots.every((x) => x.n === slots.find((y) => y.key === `${x.before}>${x.after}`).n) && CH.validateSpec(now).length === 0, json(CH.validateSpec(now)));
+  const f1 = CH.mergeSpec(now, picks, sys, 3, [], where(own)), again = CH.mergeSpec(f1, picks, sys, 4, [], where(own)), two = { ...picks, T: entry('T', 'Ten/0/0', lean(T0, 9), '2027-01-03') }, f2 = CH.mergeSpec(f1, two, sys, 5, [], where(own)), f3 = CH.mergeSpec(f2, two, sys, 6, [], where(back)), away = CH.mergeSpec(f1, {}, sys, 7, [], null), other = CH.mergeSpec(f1, two, sys, 8, [], null);
+  check('S50 a slot\'s own form is in the file beside the main one, and the same again is no new revision', f1.revision === now.revision + 1 && form(f1, s1.key).glyph === 'Tea/1/0' && T(f1).slots.filter((x) => x.form).length === 1 && json(f1.letters.map(bare)) === json(now.letters.map(bare)) && again.revision === f1.revision && CH.validateSpec(f1).length === 0, json(CH.validateSpec(f1)));
+  check('S50 another main form leaves the slot\'s own where it is; a slot put back goes back in the file, which keeps what it had in its history; a browser that holds none of it takes nothing away, even with another main form', form(other, s1.key)?.glyph === 'Tea/1/0' && T(other).glyph === 'Ten/0/0' && T(f2).glyph === 'Ten/0/0' && T(f2).history.length === 1 && form(f2, s1.key).glyph === 'Tea/1/0' && form(f3, s1.key) === null && T(f3).slots.find((x) => x.history).history[0].glyph === 'Tea/1/0' && form(away, s1.key).glyph === 'Tea/1/0' && away.revision === f1.revision);
+  const spoil = (f) => { const d = JSON.parse(json(f1)); f(T(d)); return CH.validateSpec(d).length; };
+  check('S50 a broken slot is listed: one twice, one with no neighbours, one holding another letter', spoil((e) => e.slots.push(e.slots[0])) > 0 && spoil((e) => { e.slots[0].before = '7'; }) > 0 && spoil((e) => { e.slots.find((x) => x.form).form.letter = 'D'; }) > 0);
+  // the slant, shown
+  const sheared = SH.shearedPicks(picks, own), rD = sheared.find((x) => x.ch === 'D'), rT = sheared.find((x) => x.ch === 'T'), sl = (st) => S.slantOf(CH.unitFrom(st)), high = (a, b) => a.every((l, i) => l.every((q, j) => Math.abs(q[1] - b[i][j][1]) < 0.002));
+  check('S50 the picks turned 8° or more, the most turned first, a slot\'s own among them: D leaned −3 and is turned to 15, the T of one slot 2 to 15; the n and the T turned less are not there', json(sheared.map((x) => x.ch)) === '["D","T"]' && rT.key === s1.key && rD.shear > rT.shear && Math.abs(rD.shear - (picks.D.params.targetSlant - picks.D.params.measured.slant)) < 0.01, json(sheared.map((x) => [x.ch, x.shear, x.key])));
+  check('S50 beside each other at one height, so only the slant differs: the left one leans as she wrote it, the right one is on the system', high(rD.plain, rD.sheared) && !high(rD.plain, picks.D.ink) && Math.abs(sl(rD.sheared) - 15) < 1.5 && sl(rD.plain) < 2 && Math.abs(Math.tan((sl(rD.plain) * Math.PI) / 180) * rD.scaleY - Math.tan((picks.D.params.measured.slant * Math.PI) / 180)) < 0.03, json([sl(rD.plain), sl(rD.sheared)]));
+  const { ink: _i, ...groupD } = picks.D, g2 = SH.bothWays(groupD);
+  check('S50 a group\'s average, kept only as it was turned, is turned back by the same law', g2.plain.every((st, i) => st.every((q, j) => Math.abs(q[0] - rD.plain[i][j][0]) < 0.003 && Math.abs(q[1] - rD.plain[i][j][1]) < 0.003)) && json(picks) === before);
+  const inst = (d) => ({ unit: CH.unitFrom(lean(D0, d)) }), basis = SH.capSlantBasis(new Map([['D', [inst(10), inst(12)]], ['S', [inst(30)]], ['A', [inst(50)]], ['n', [inst(70)]]]), new Map(), null);
+  check('S50 what the capitals\' slant rests on: the letters it was read from, one by one, with the curved ones told apart; a diagonal and a small letter are not in it', basis.used.n === 3 && json(basis.used.rows.map((x) => [x.ch, x.n])) === '[["D",2],["S",1]]' && basis.used.stems.n === 2 && basis.used.stems.slant < basis.used.slant && /no straight stem/.test(SH.basisText(basis)[0]), json(basis.used));
+}
 async function partFortyNine() {
   const P = await import(NODE_MOD['hand-page.js'] || here('hand-page.js')), KEEP = await import(NODE_MOD['hand-page-store.js'] || here('hand-page-store.js'));
   const noise = (r) => Math.sqrt(-2 * Math.log(Math.max(1e-9, r()))) * Math.cos(2 * Math.PI * r()), few = (r, sd) => Math.max(-2, Math.min(2, noise(r))) * sd;
@@ -3425,7 +3481,7 @@ async function partTwo(overrides = {}, only = null) {
        the practice block with its start button; every route's up link chain reaches home; the in-app back and
        the browser back agree (no growth, no return to the page left); a review's browser back skips the emptied
        drill; the chooser says where it stands and resumes at the next undecided letter. */
-    const ROUTE_HEADS = ['lessons', 'lesson', 'drill', 'page', 'capture', 'capture/<id>', 'variants', 'choose', 'progress', 'catalogue', 'calibrate', 'fold', 'settings', 'settings/data', 'diag'];
+    const ROUTE_HEADS = ['lessons', 'lesson', 'drill', 'page', 'capture', 'capture/<id>', 'variants', 'choose', 'picks', 'progress', 'catalogue', 'calibrate', 'fold', 'settings', 'settings/data', 'diag'];
     const headOf = (h) => { const [a, b] = (h || '#/').slice(2).split('/'); if (!a) return 'home'; if ((a === 'capture' || a === 'variants') && b) return `${a}/<id>`; if (a === 'settings' && b === 'data') return 'settings/data'; return a; };
     for (const [tag, vp, dsf] of [['inner, sideways', { width: 890, height: 626 }, 1], ['outer, upright', { width: 466, height: 678 }, 3]]) {
       await browserRun(overrides, { touch: true, viewport: vp, body: async ({ page, base, cdp, errors }) => {
@@ -3463,7 +3519,7 @@ async function partTwo(overrides = {}, only = null) {
         check(`P34 every route is reachable from home by visible links, no typed URL (${tag})`, missing.length === 0, missing.length ? `not reached: ${missing.join(', ')}` : [...seen].join(', '));
         // up from every route reaches home, one visible up link at a time
         const chains = [];
-        for (const start of ['#/lessons', '#/lesson/L2', '#/drill/L2/n', '#/capture', '#/capture/word-and', '#/capture/lower-61', '#/cuts', '#/variants', '#/choose', '#/page', '#/page/none', '#/progress', '#/catalogue', '#/calibrate', '#/fold', '#/settings', '#/settings/data', '#/diag']) {
+        for (const start of ['#/lessons', '#/lesson/L2', '#/drill/L2/n', '#/capture', '#/capture/word-and', '#/capture/lower-61', '#/cuts', '#/variants', '#/choose', '#/picks', '#/page', '#/page/none', '#/progress', '#/catalogue', '#/calibrate', '#/fold', '#/settings', '#/settings/data', '#/diag']) {
           await page.goto(`${base}/hand.html${start}`);
           await page.waitForTimeout(250);
           const chain = [start];
@@ -4803,6 +4859,51 @@ async function partTwo(overrides = {}, only = null) {
     } });
   }
 
+  if (want('P50')) {
+    /* The context slots and the slant on the page (docs/hand-slots-plan.md): letters written alone for the classes, words that
+       begin with a T, and a main T chosen before slots existed. */
+    const surf = { ...surfaceFor(4, 21), pxPerMm: 5.2, cssWidth: 900, cssHeight: 700 };
+    const words = ['hand', 'half', 'under', 'number', 'river', 'error', 'time', 'linen', 'women', 'little', 'the', 'heron'].map((w, k) => asWord(surf, w, writeJoined(w, 4, surf, { ...REAL, perRow: 1, seed: 11 + k }), { createdAt: 1000 + k }));
+    const caps = [['T', 'he'], ['T', 'o'], ['T', 'en'], ['T', 'ime'], ['T', 'ent'], ['F', 'elt'], ['E', 'dit']].map(([c, r], i) => capitalWord(c, r, surf, 70 + i, 2000 + i).sp), lib = [...aloneLetters(), ...words, ...caps];
+    const main = { letter: 'T', form: 1, date: '2026-12-31', source: 'one', glyph: 'w-The-2000/0/0', word: 'The', at: 0, params: { scaleY: 1, shearDeg: 17, sheared: true, targetSlant: 17, measured: { slant: 0, top: 1.7 } }, ink: MODELS.T, median: MODELS.T.map((st) => st.map(([u, v]) => [u + v * Math.tan((17 * Math.PI) / 180), v])) };
+    await browserRun(overrides, { touch: true, viewport: { width: 890, height: 626 }, settings: { keySeen: true, targetPicks: { T: main } }, body: async ({ page, base, errors }) => {
+      await page.goto(`${base}/hand.html#/`);
+      await page.evaluate((list) => new Promise((res) => { indexedDB.open('em-hand').onsuccess = (e) => { const t = e.target.result.transaction('specimens', 'readwrite'); for (const x of list) t.objectStore('specimens').put(x); t.oncomplete = res; }; }), lib);
+      await page.reload(); await page.evaluate(() => __hand.recut());
+      const drawn = (sel) => page.evaluate((x) => { const c = document.querySelector(x); if (!c || !c.width) return 0; const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 3; i < d.length; i += 4) if (d[i] > 200) n++; return n; }, sel);
+      const look = () => page.evaluate(() => ({ slots: [...document.querySelectorAll('#chooseSlots [data-slot]')].map((x) => ({ key: x.dataset.slot, own: 'own' in x.dataset, n: Number((x.textContent.match(/(\d+) clean/) || [])[1]), says: x.querySelector('figcaption').textContent })), say: document.querySelector('#chooseSlots .hd-ideal-say')?.textContent, head: document.getElementById('idealHead').textContent, words: [...new Set([...document.querySelectorAll('#idealGrid .hd-ideal-cap:first-of-type')].map((x) => x.textContent.split(' ')[0]))], own: __hand.settings().targetSlots, picks: JSON.stringify(__hand.settings().targetPicks), over: document.documentElement.scrollWidth - innerWidth }));
+      const ready = () => page.waitForFunction(() => document.querySelector('#chooseSlots [data-slot]') && document.querySelector('#idealGrid button') && /looked at/.test(document.getElementById('idealSay').textContent), null, { timeout: 60000 });
+      await page.evaluate(() => { location.hash = '#/choose/T'; }); await ready(); await page.waitForTimeout(600);
+      const a = await look();
+      check('P50 under T, the slots its words hold, each already using the main T: nothing to answer, nothing stored', a.slots.length >= 2 && a.slots.every((x) => !x.own && x.says === 'your main T' && x.n >= 4) && a.slots.reduce((t, x) => t + x.n, 0) >= 16 && /Every slot uses your main T/.test(a.say) && /only the letter after it differs/.test(a.say) && JSON.stringify(a.own) === '{}' && JSON.parse(a.picks).T.glyph === main.glyph, JSON.stringify(a.slots));
+      check('P50 each slot draws the form it uses beside what she usually writes there', await drawn('[data-slot-form="0"]') > 40 && await drawn('[data-slot-usual="0"]') > 40);
+      const key = a.slots[1].key, after = key.split('>')[1];
+      await page.click(`[data-slot-edit="${key}"]`, { timeout: 4000 }).catch(() => {}); await ready(); await page.waitForTimeout(400);
+      const b = await look();
+      check('P50 a slot opened shows only the letters written in it, and still nothing is changed', /for one slot/.test(b.head) && b.words.length > 0 && b.words.every((w) => after.includes(w[1])) && JSON.stringify(b.own) === '{}', JSON.stringify([key, b.head, b.words]));
+      await page.click('#idealGrid li:first-child button', { timeout: 4000 }).catch(() => {}); await page.click('#idealTake', { timeout: 4000 }).catch(() => {}); await page.waitForSelector('#chooseSlots [data-own]', { timeout: 8000 }).catch(() => {});
+      const c = await look(), spec = JSON.parse(await page.evaluate(() => __hand.specText())), T = spec.letters.find((e) => e.letter === 'T');
+      check('P50 taken, that slot alone has its own form; the main T and every other slot are as they were, to the byte', c.slots.filter((x) => x.own).map((x) => x.key).join() === key && c.picks === a.picks && /1 slot has its own form/.test(c.say) && Object.keys(c.own.T || {}).join() === key, JSON.stringify([c.say, Object.keys(c.own.T || {})]));
+      check('P50 the file holds the main T and, in that slot only, the other', spec.version === 3 && T.glyph === main.glyph && T.slots.filter((x) => x.form).map((x) => `${x.before}>${x.after}`).join() === key && T.slots.filter((x) => !x.form).length >= a.slots.length - 1, JSON.stringify(T && T.slots.map((x) => [x.before, x.after, x.n, !!x.form])));
+      await page.click('#idealSlotOff', { timeout: 4000 }).catch(() => {}); await page.waitForTimeout(300);
+      await page.reload(); await ready();
+      const d = await look();
+      check('P50 opened again it is still there, and the page is back on the main T', d.slots.filter((x) => x.own).length === 1 && /your ideal capital T/.test(d.head) && d.picks === a.picks);
+      await page.click(`[data-slot-main="${key}"]`, { timeout: 4000 }).catch(() => {}); await page.waitForFunction(() => document.querySelector('#chooseSlots [data-slot]') && !document.querySelector('#chooseSlots [data-own]'), null, { timeout: 8000 }).catch(() => {});
+      const e = await look(), spec2 = JSON.parse(await page.evaluate(() => __hand.specText()));
+      check('P50 put back, it is the main T again, on the page and in the file', e.slots.every((x) => !x.own) && e.picks === a.picks && spec2.letters.find((x) => x.letter === 'T').slots.every((x) => !x.form), JSON.stringify(e.slots));
+      // what the slots are, and what the slant does
+      await page.click('a[href="#/picks"]'); await page.waitForSelector('#picksShear figure, #picksShear p', { timeout: 30000 }); await page.waitForTimeout(200);
+      const p = await page.evaluate(() => ({ of: [...document.querySelectorAll('#picksSlots > [data-slots-of]')].map((x) => x.dataset.slotsOf).join(''), rows: [...document.querySelectorAll('[data-slots-of="T"] tbody tr')].map((x) => [x.dataset.slot, Number(x.children[1].textContent)]), none: document.querySelector('[data-slots-of="R"]').textContent, shear: [...document.querySelectorAll('[data-shear]')].map((x) => [x.dataset.shear, x.querySelectorAll('path[data-way]').length, x.querySelector('figcaption').textContent]), basis: document.getElementById('picksBasis').textContent, over: document.documentElement.scrollWidth - innerWidth, picks: JSON.stringify(__hand.settings().targetPicks) }));
+      check('P50 T, F, R and S each with their slots and how many examples each holds, the same as under the letter', p.of === 'TFRS' && a.slots.every((x) => p.rows.some(([k, n]) => k === x.key && n === x.n)) && /No R in your words/.test(p.none), JSON.stringify([p.of, p.rows]));
+      check('P50 the T turned 17° stands beside itself as written, with what the slant rests on said; nothing is changed by looking', p.shear.length === 1 && p.shear[0][0] === 'T' && p.shear[0][1] === 2 && /turned \+17\.0° to 17\.0°/.test(p.shear[0][2]) && /The slant every capital is turned to/.test(p.basis) && p.picks === a.picks, JSON.stringify(p.shear));
+      await page.setViewportSize({ width: 466, height: 678 }); await page.waitForTimeout(200);
+      const over = [await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)];
+      await page.evaluate(() => { location.hash = '#/choose/T'; }); await ready(); over.push((await look()).over);
+      check('P50 both fit the outer screen', over.every((x) => x <= 0), over.join());
+      check('P50 no page errors', errors.length === 0, errors.join(' | '));
+    } });
+  }
   if (want('P42')) {
     /* One letter as the ideal (docs/hand-ideal-letters-plan.md), on the inner screen held sideways and on the outer one. */
     const surf = { ...surfaceFor(4, 21), pxPerMm: 5.2, cssWidth: 900, cssHeight: 700 };
@@ -5002,6 +5103,9 @@ async function partTwo(overrides = {}, only = null) {
 
 /* ---------------------------------------------------- negative control */
 const MUTANTS = [
+  { id: 'a-slot-writes-over-the-main-form', file: 'hand.js', breaks: ['P50'], from: "    if (ideal.slot) { slots.take(ch, ideal.slot, entry); return; }\n", to: "" },
+  { id: 'a-slot-shows-every-letter', file: 'hand.js', breaks: ['P50'], from: "const at = ideal.ch === ch ? ideal.slot : null, id", to: "const at = null, id" },
+  { id: 'the-file-leaves-the-slots-out', file: 'hand.js', breaks: ['P50'], from: "{ own: settings.targetSlots, slots:", to: "{ own: {}, slots:" },
   { id: 'the-unruled-page-keeps-its-rules', file: 'hand.js', breaks: ['P49'], from: "      if (how === 'none') return;\n", to: '' },
   { id: 'a-page-writes-the-settings', file: 'hand.js', breaks: ['P49'], from: "  const { n, lines } = current.page, geom", to: "  settings.lastPage = Date.now(); store.saveSettings(settings);\n  const { n, lines } = current.page, geom" },
   { id: 'an-unfinished-page-is-thrown-away', file: 'hand-page-view.js', breaks: ['P49'], from: "    if (left.length) {", to: "    if (false) {" },
@@ -5025,7 +5129,7 @@ const MUTANTS = [
   { id: 'scoring-pushes-the-review', file: 'hand.js', breaks: ['P34'], from: "goTo(`#/review/${attempt.id}`, { replace: true });", to: "goTo(`#/review/${attempt.id}`);" },
   { id: 'the-chooser-is-off-the-home-list', file: 'hand.html', breaks: ['P34'], from: '        <li><a class="hd-menu-a" href="#/choose"><span class="hd-menu-name">choose the target hand</span><span class="hd-menu-state" id="menuChoose"></span></a></li>\n', to: '        <li hidden><span id="menuChoose"></span></li>\n' },
   { id: 'the-chooser-opens-at-the-first-letter', file: 'hand.js', breaks: ['P34'], from: "(cp.next || have[0] || null)", to: "(have[0] || null)" },
-  { id: 'nothing-leads-on-from-a-letter-taken', file: 'hand.js', breaks: ['P42'], from: "</span>${nextHere(ch)}` :", to: "</span>` :" },
+  { id: 'nothing-leads-on-from-a-letter-taken', file: 'hand.js', breaks: ['P42'], from: "${ideal.slot ? '' : nextHere(ch)}", to: "" },
   { id: 'an-ideal-is-taken-by-looking', file: 'hand.js', breaks: ['P42'], from: "  if (tapped) host.scrollIntoView({ block: 'nearest' });", to: "  if (tapped) { const t = $('idealTake'); if (t) t.click(); }" },
   { id: 'more-like-this-shows-the-kinds', file: 'hand.js', breaks: ['P42'], from: "{ ideal.like = x.id; drawIdeal(ch, L);", to: "{ drawIdeal(ch, L);" },
   { id: 'the-chooser-preselects-the-leader', file: 'hand.js', breaks: ['P33'], from: "${picked ? ' checked' : ''}>", to: "${picked || place === 1 ? ' checked' : ''}>" },
@@ -5110,6 +5214,14 @@ const MUTANTS = [
 
 /* Mutants of hand-score.js, judged by part one's S5. */
 const SCORE_MUTANTS = [
+  { id: 'a-doubtful-cut-fills-a-slot', file: 'hand-slots.js', breaks: ['S50 the slots are her own classes'], from: "if (g.rec.flagged) { p.flagged++; continue; }", to: "if (g.rec.flagged) p.flagged++;" },
+  { id: 'a-slot-goes-by-its-number', file: 'hand-slots.js', breaks: ['S50 a slot is named by its letters'], from: "return c ? [...c.letters, ...(c.capitals || [])].sort().join('') : ''; };", to: "return c ? [...c.letters, ...(c.capitals || [])].sort().join('') + c.id.replace(/./g, (q) => 'abcdefghijklmnopqrstuvwxyz'[q.charCodeAt(0) % 26]) : ''; };" },
+  { id: 'a-slot-never-goes-back', file: 'hand-slots.js', breaks: ['S50 every slot is the main form'], from: "const isOwn = (e) => !!e && !e.main;", to: "const isOwn = (e) => !!e;" },
+  { id: 'a-new-main-form-drops-the-slots', file: 'hand-choose.js', breaks: ["S50 another main form"], from: "...(cur && cur.slots ? { slots: cur.slots } : {}) });", to: "});" },
+  { id: 'the-file-forgets-a-slot-put-back', file: 'hand-choose.js', breaks: ["S50 another main form"], from: "const form = mine ? (mine.main ? null : numbered(mine)) : was ? was.form : null;", to: "const form = mine && !mine.main ? numbered(mine) : was ? was.form : null;" },
+  { id: 'the-other-browsers-slot-wins', file: 'hand-store.js', breaks: ["S50 two browsers"], from: "{ ...((theirs || {})[ch] || {}), ...((mine || {})[ch] || {}) };", to: "{ ...((mine || {})[ch] || {}), ...((theirs || {})[ch] || {}) };" },
+  { id: 'the-pair-differs-in-height-too', file: 'hand-shear.js', breaks: ["S50 beside each other at one height"], from: "map(([u, v]) => [u, v * k])), sheared", to: "map(([u, v]) => [u, v])), sheared" },
+  { id: 'a-diagonal-counts-toward-the-slant', file: 'hand-shear.js', breaks: ["S50 what the capitals"], from: " && !DIAGONAL.includes(ch))", to: ")" },
   { id: 'the-bar-is-softer-than-her-letters', file: 'hand-page.js', breaks: ['S49'], from: "fails: pairs.filter((p) => p.value <= EXTENT)", to: "fails: pairs.filter((p) => p.value <= 3.7)" },
   { id: 'a-page-that-floats-has-drift', file: 'hand-page.js', breaks: ['S49'], from: "o.w.off = o.d - float;", to: "o.w.off = o.d;" },
   { id: 'the-last-rule-takes-every-line-below-it', file: 'hand-page.js', breaks: ['S49'], from: "if (pitch && y > baselines[last])", to: "if (false)" },
