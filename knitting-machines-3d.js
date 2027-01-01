@@ -1752,7 +1752,7 @@ export function knitRow(scene, opts) {
     const put = (name, pts, mat, shade, k) => (B ? courses[k] : [pts]).forEach((q, j) => {
       const nm = name + (B ? '.' + 'abcdefgh'[j] : ''), m = !B ? mat : shade === 'last' ? fading(B.mats[j]) : B.mats[j][shade === 'active' ? 'active' : 'passive'];
       if (q.length < 2) { tubes.hide(nm); return; }
-      if (PL) { const base = (relax ? q : yarnPath(q)).map(p => p.clone()); bedClearance(rootOf(scene))(base); const [a, b] = platePair(base); const yp = { ...yo2, asIs: true }; tubes.set(nm, a, m, PLATE_R, yp); tubes.set(nm + '.z', b, shade === 'active' ? PL.active : PL.passive, PLATE_R, yp); }
+      if (PL) { const base = (relax ? q : yarnPath(q)).map(p => p.clone()); bedClearance(rootOf(scene))(base); const [a, b] = platePair(base); const yp = { ...yo2, asIs: true }; tubes.set(nm, a, m, PLATE_R, yp); tubes.set(nm + '.z', b, shade === 'active' ? PL.active : shade === 'last' ? fading(PL) : PL.passive, PLATE_R, yp); }
       else { tubes.set(nm, q, m, B ? YR * 0.82 : undefined, B ? yo2 : yo); tubes.hide(nm + '.z'); }
     });
     for (const id in tubes.all) { const b = /\.([a-h])$/.exec(id); if (!!b !== !!B || (b && b[1].charCodeAt(0) - 97 > B.at.length)) tubes.hide(id); }
@@ -3188,7 +3188,7 @@ export function mountCarrier3D(el, hooks, o = {}) {
     return c;
   });
   // rows of needles: one row across all 24 (stripes, plating), or one per block (intarsia)
-  const TM = { t0: 0.06, dur: 0.3 }; TM.delta = (1 - TM.t0 - TM.dur - 0.06) / (NN - 1);
+  const TM = { t0: 0.06, dur: o.view ? 0.31 : 0.3 }; TM.delta = (1 - TM.t0 - TM.dur - 0.06) / (NN - 1);
   const g0 = new THREE.Group(); scene.add(g0);
   const row = knitRow(g0, { xs, alternate: true, courses: 2, yarn: CY, relax: true, upTo: 25.2, drop: true, timing: { mode: 'wave', t0: TM.t0, delta: TM.delta, dur: TM.dur } });
   row.carrier.visible = false;                                // the coloured carriers stand in for it
