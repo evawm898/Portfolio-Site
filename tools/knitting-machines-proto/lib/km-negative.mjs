@@ -12,10 +12,10 @@ export async function geometry({ events, TASKS }) {
     const got = await page.evaluate(a => window.__kmp.control(a), { player, t, fault }); out.push([`${fault} fault in ${player}`, got.some(k => k.startsWith(fault + '|')), got.slice(0, 3).join('; ') || 'nothing new']);
   }
   // through time: a yarn that shrinks between two samples, one that stretches slowly, one that jumps
-  const task = TASKS[0], frame = (t, l, hop) => ({ t, v: { x: { out: [], len: [['held', l]], hop } } }), ts = Array.from({ length: 11 }, (_, i) => i / 400);
+  const task = TASKS[0], frame = (t, l, hop) => ({ t, v: { x: { out: [], len: [['old', l]], hop } } }), ts = Array.from({ length: 11 }, (_, i) => i / 400);
   out.push(['a yarn 5 % shorter from one sample to the next', events(task, ts.map((t, i) => frame(t, i < 5 ? 100 : 95))).some(e => e.rule === 'length'), 'no length event']);
   out.push(['a yarn that stretches by 20 % over its time', events(task, ts.map((t, i) => frame(t, 100 * 1.0187 ** i))).some(e => e.rule === 'length' && e.b === 'over its time'), 'no length event']);
-  out.push(['a yarn that jumps', events(task, ts.map((t, i) => frame(t, 100, i === 5 ? { who: 'held', d: 0.9, at: [0, 0, 0] } : null))).some(e => e.rule === 'snap'), 'no snap event']);
+  out.push(['a yarn that jumps', events(task, ts.map((t, i) => frame(t, 100, i === 5 ? { who: 'old', d: 0.9, at: [0, 0, 0] } : null))).some(e => e.rule === 'snap'), 'no snap event']);
   out.push(['a still yarn is left alone', !events(task, ts.map(t => frame(t, 100))).length, 'an event on a still yarn']);
   // the layout: words put over the needles, over other words, past the panel's edge; a needle out of the panel
   const lay = async (name, rule, plant) => { const got = await page.evaluate(async ([p, src]) => { const h = document.querySelector('.km-3d[data-km3d="cycle-main"]'), svg = h.querySelector('svg'); const a = await window.__kmp.layout3D({ player: 'cycle', t: 0.35 }); const undo = new Function('svg', 'h', src)(svg, h); const b = await window.__kmp.layout3D({ player: 'cycle', t: 0.35 }); undo(); const K = o => [o.rule, o.a, o.b].join('|'); const had = new Set(a.map(K)); void p; return b.filter(o => !had.has(K(o))).map(K); }, [0, plant]); out.push([name, got.some(k => k.startsWith(rule + '|')), got.join('; ') || 'nothing new']); };
@@ -23,6 +23,10 @@ export async function geometry({ events, TASKS }) {
   await lay('a label over the needles', 'label on part', word('w * 0.5', 'H * 0.6', 'planted') + 'return () => t.remove();');
   await lay('a label past the panel', 'label cut', word('w - 20', 'H * 0.5', 'planted label') + 'return () => t.remove();');
   await lay('a label on a label', 'label on label', word('8', '20', 'planted') + `const u = t.cloneNode(true); u.textContent = 'twice'; svg.appendChild(u); return () => { t.remove(); u.remove(); };`);
+  // the same picture with one thing moved in its scene: the back bed without its place in the painting order, a needle far up out of the panel
+  const staged = async (name, rule, player, part, src) => { const got = await page.evaluate(async ([player, part, src]) => { const m = await import('/knitting-machines-3d.js'), p = window.__km[player], L = []; p.userPaused = true; p.pause(); const K = o => [o.rule, o.view, o.a].join('|'), a = (await window.__kmp.layout3D({ player, t: 0.35 })).map(K); m.PROBE.view = (v, s) => { s.traverse(o => { if (o.name === part) L.push(o); }); return false; }; p.seek(0.35); m.PROBE.view = null; const undo = new Function('L', src)(L), b = (await window.__kmp.layout3D({ player, t: 0.35 })).map(K); undo(); return b.filter(k => !a.includes(k)); }, [player, part, src]); out.push([name, got.some(k => k.startsWith(rule + '|')), got.slice(0, 3).join('; ') || 'nothing new']); };
+  await staged('a nearly solid bed with no place in the painting order', 'paint order', 'garment', 'back lower bed', 'const q = L[0], r = q.renderOrder; q.renderOrder = 0; return () => { q.renderOrder = r; };');
+  await staged('a hook out of the top of the panel', 'part cut', 'cycle', 'stem and hook', 'const q = L[0], y = q.position.y; q.position.y += 30; return () => { q.position.y = y; };');
   await b.close(); S.close();
   return report(out, 'geometry');
 }
