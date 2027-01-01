@@ -164,6 +164,8 @@ const JOBS = {
         const m = [...s.querySelectorAll('details')]; if (m.length > 1 || m.some(d => d.open)) out.more.push(s.id); }
       return out; });
     ok(!r.opens.length, `reading: every section opens with its drawing (not: ${r.opens.join(' ') || 'none'})`); ok(!r.long.length, `reading: prose under a drawing is at most about 80 words (longer: ${r.long.join(', ') || 'none'})`);
+    const wide = await page.evaluate(() => { const D = [...document.querySelectorAll('section.tx-topic details')]; for (const d of D) d.open = true; const o = document.documentElement.scrollWidth - document.documentElement.clientWidth; for (const d of D) d.open = false; return [D.length, o]; });
+    ok(wide[0] > 5 && wide[1] <= 0, `reading: with every "More detail" open (${wide[0]}) the page does not scroll sideways (${wide[1]} px over)`);
     ok(!r.more.length, `reading: at most one "More detail" a section, closed (not: ${r.more.join(' ') || 'none'})`); ok(r.total <= 7000, `reading: ${r.total} visible words, 7,000 or fewer (${Object.entries(r.per).map(([k, v]) => k + ' ' + v).join(', ')})`);
   },
   async index({ page, ok }) {
