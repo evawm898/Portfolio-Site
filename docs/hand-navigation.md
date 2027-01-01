@@ -76,7 +76,8 @@ Other findings that bear on the brief:
   (`display-mode: standalone`).
 - **The lesson list moves to its own route, `#/lessons`** (with the paragraph that was home's header). Home lists one
   entry for it, with the next lesson's name.
-- **The chooser's progress** is `chooserProgress()` in hand-choose.js (pure, one owner): picks counted per case
+- **The chooser's progress** is `chooserProgress()` in hand-choose.js (pure, one owner): letters decided, counted per case; since Jan 1
+  a letter is decided when ONE letter she wrote was taken, not by a group's average (`docs/hand-ideal-letters-plan.md`); per case
   (lowercase of 26, capitals of 26), the next undecided letter in sheet order, whether it has any variant captured, and
   the first undecided letter that has. Home and the top of the chooser print the same line; the next letter is one tap:
   `#/choose/<ch>` when it has variants, `#/variants/<its A prompt>` when it has none (with the next CHOOSABLE letter

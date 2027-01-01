@@ -391,14 +391,17 @@ export const familyOf = (ch) => FAMILIES.find((f) => f.letters.includes(ch)) || 
 export const READY_N = LETTER_N;
 /* The chooser as a resumable task (docs/hand-navigation.md): picks counted per case, every letter in the order above with
    what her words hold of it, the next one that is ready and undecided, and how many of each kind are left. `held`: Map
-   letter → clean examples in words (hand-coverage.js lettersHeld). Decided: this browser holds a pick
-   (settings.targetPicks). ready, thin and waiting are undecided letters: with enough examples, with few, with none. */
-export function chooserProgress(picks = {}, held = new Map()) {
-  const p = picks || {}, letters = CHOOSE_ORDER.map((ch) => ({ ch, n: held.get(ch) || 0, picked: !!p[ch], ready: (held.get(ch) || 0) >= READY_N }));
+   letter → clean examples in words (hand-coverage.js lettersHeld). Decided: one letter she wrote was taken (`isIdeal`);
+   a group's average on its own leaves the letter open (`grouped`), for the average of several letters is none of them.
+   ready, thin and waiting are undecided letters: with enough examples, with few, with none. `next` is the next of them in
+   the chooser's order, after the letter `after` when one is in front of her, and round to the start again. */
+export const isIdeal = (pick) => !!pick && pick.source === 'one';
+export function chooserProgress(picks = {}, held = new Map(), after = null) {
+  const p = picks || {}, letters = CHOOSE_ORDER.map((ch) => ({ ch, n: held.get(ch) || 0, picked: isIdeal(p[ch]), grouped: !!p[ch] && !isIdeal(p[ch]), ready: (held.get(ch) || 0) >= READY_N }));
   const part = (l) => ({ decided: l.filter((x) => x.picked).length, total: l.length });
   const lower = part(letters.filter((x) => !isCap(x.ch))), upper = part(letters.filter((x) => isCap(x.ch)));
-  const open = letters.filter((x) => !x.picked), next = open.find((x) => x.ready) || open.find((x) => x.n) || null;
-  return { lower, upper, decided: lower.decided + upper.decided, total: letters.length, letters, next: next && next.ch, ready: open.filter((x) => x.ready).length, thin: open.filter((x) => x.n && !x.ready).length, waiting: open.filter((x) => !x.n).length };
+  const from = CHOOSE_ORDER.indexOf(after) + 1, left = [...letters.slice(from), ...letters.slice(0, from)].filter((x) => !x.picked), next = left.find((x) => x.ready) || left.find((x) => x.n) || null;
+  return { lower, upper, decided: lower.decided + upper.decided, grouped: left.filter((x) => x.grouped && x.n).length, total: letters.length, letters, next: next && next.ch, ready: left.filter((x) => x.ready).length, thin: left.filter((x) => x.n && !x.ready).length, waiting: left.filter((x) => !x.n).length };
 }
 
 /* -------------------------------------------- a letter with several forms? */

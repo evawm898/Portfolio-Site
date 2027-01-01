@@ -350,6 +350,10 @@ circle.hd-chart-line--current { fill: var(--hd-petrol); }
 .hd-ideal-one { border: 1px solid var(--color-petrol); padding: 12px; }
 .hd-ideal-one p { font-size: 13px; line-height: 1.5; margin: 8px 0; }
 .hd-ideal-one .hd-row { margin-top: 10px; }
+.hd-ideal { scroll-margin-top: calc(12px + env(safe-area-inset-top)); }
+.hd-ideal-next { gap: 10px; }
+.hd-ideal-next .hd-menu-name { font-size: 13px; }
+.hd-ideal-next .hd-menu-state { font-size: 11px; color: inherit; }
 .hd-ideal-beside { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 8px; }
 .hd-ideal-beside figure { margin: 0; }
 .hd-ideal-beside figcaption { font-size: 11px; color: var(--hd-dim); }

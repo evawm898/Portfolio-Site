@@ -1700,6 +1700,7 @@ async function partFortySeven() {
 /* S34: navigation (docs/hand-navigation.md). The up link's history step and the
    stack it reads (hand-nav.js), and the chooser as a resumable task
    (chooserProgress in hand-choose.js). Every expected value is written down here. */
+const p3Picks = (CH, one) => Object.fromEntries(CH.CHOOSE_ORDER.map((ch) => [ch, one]));
 async function partThirtyFour() {
   const N = await import(NODE_MOD['hand-nav.js'] || here('hand-nav.js'));
   const CH = await import(NODE_MOD['hand-choose.js'] || here('hand-choose.js'));
@@ -1721,7 +1722,7 @@ async function partThirtyFour() {
     JSON.stringify(back) === JSON.stringify({ stack: ['#/', '#/lessons', '#/lesson/L3'], i: 2 }), JSON.stringify(back));
   check('S34 a hole left by a pop is never taken for home', N.upStep([, '#/x'], 1, '#/').replace === '#/', JSON.stringify(N.upStep([, '#/x'], 1, '#/')));
   // the chooser's progress: picks per case, the letters in the order of their strokes, the next one that is ready
-  const picks = { a: { variant: 'A' }, b: { variant: 'B' }, c: { variant: 'A' }, A: { variant: 'A' } }, held = (o) => new Map(Object.entries(o));
+  const one = { source: 'one' }, picks = { a: one, b: one, c: one, A: one }, held = (o) => new Map(Object.entries(o));
   const p1 = CH.chooserProgress(picks, held({ e: 40, a: 30, l: 12, i: 11, f: 8 }));
   check('S34 the chooser goes by stroke: i l t, n m h r b p, o c e a d g q, v w x y k z, s f j u, then the capitals',
     p1.letters.map((x) => x.ch).join('') === 'iltnmhrbpoceadgqvwxykzsfjuABCDEFGHIJKLMNOPQRSTUVWXYZ', p1.letters.map((x) => x.ch).join(''));
@@ -1729,8 +1730,16 @@ async function partThirtyFour() {
     p1.lower.decided === 3 && p1.lower.total === 26 && p1.upper.decided === 1 && p1.upper.total === 26 && p1.next === 'l' && p1.ready === 2 && p1.thin === 2 && p1.waiting === 44 && !p1.letters.find((x) => x.ch === 'i').ready && p1.letters.find((x) => x.ch === 'f').n === 8, JSON.stringify({ ...p1, letters: 0 }));
   const p2 = CH.chooserProgress(picks, held({ f: 11 }));
   check('S34 with only thin letters left the next is one of those; with none in her words there is none', p2.next === 'f' && p2.ready === 0 && p2.thin === 1 && p2.waiting === 47 && CH.chooserProgress(picks, held({})).next === null, JSON.stringify({ ...p2, letters: 0 }));
-  const p3 = CH.chooserProgress(Object.fromEntries(CH.CHOOSE_ORDER.map((ch) => [ch, { variant: 'A' }])), held({ i: 50 }));
+  const p3 = CH.chooserProgress(Object.fromEntries(CH.CHOOSE_ORDER.map((ch) => [ch, one])), held({ i: 50 }));
   check('S34 every letter picked: 26 and 26 decided, nothing next', p3.decided === 52 && p3.next === null && p3.ready === 0 && p3.waiting === 0, JSON.stringify({ ...p3, letters: 0 }));
+  // the state Eva was in on Jan 1: every capital one letter, every lowercase a group's average (and two picks from before a source was kept)
+  const all = held(Object.fromEntries(CH.CHOOSE_ORDER.map((ch) => [ch, 50]))), her = Object.fromEntries(CH.CHOOSE_ORDER.map((ch) => [ch, ch >= 'a' ? (ch === 'd' || ch === 'n' ? { variant: 'A' } : { source: 'words' }) : one]));
+  const p4 = CH.chooserProgress(her, all);
+  check('S34 a letter chosen only as a group is not decided: 0 of 26 lowercase and 26 capitals, 26 as a group, and the first of them is next',
+    p4.lower.decided === 0 && p4.upper.decided === 26 && p4.grouped === 26 && p4.ready === 26 && p4.next === 'i' && p4.letters.every((x) => x.picked !== x.grouped), JSON.stringify({ ...p4, letters: 0 }));
+  const nextOf = (p, after) => CH.chooserProgress(p, all, after).next;
+  check('S34 the next one is the next left after the letter in front of her, and round to the start: i passed over gives l, u gives i again, and the last one left gives itself',
+    nextOf(her, 'i') === 'l' && nextOf({ ...her, l: one, t: one }, 'i') === 'n' && nextOf(her, 'u') === 'i' && nextOf({ ...p3Picks(CH, one), e: { source: 'words' } }, 'e') === 'e', JSON.stringify([nextOf(her, 'i'), nextOf(her, 'u')]));
 }
 async function partThirtyThree(CAT) {
   const CH = await import(NODE_MOD['hand-choose.js'] || here('hand-choose.js'));
@@ -3437,7 +3446,7 @@ async function partTwo(overrides = {}, only = null) {
           const r = indexedDB.open('em-hand');
           r.onsuccess = () => { const t = r.result.transaction('specimens', 'readwrite'); for (const x of items) t.objectStore('specimens').put(x); t.oncomplete = res; };
         }), ['linen', 'time', 'twill', 'little', 'minimum'].map((w, k) => asWord({ ...surfaceFor(4, 21) }, w, writeJoined(w, 4, surfaceFor(4, 21), { ...REAL, perRow: 1, seed: 11 + k }), { createdAt: t0 + k })).concat([seed('d', 'A', 341)]));
-        await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('hand.settings.v1') || '{}'); s.targetPicks = { a: { letter: 'a', variant: 'A', source: 'alone' }, b: { letter: 'b', variant: 'A', source: 'alone' }, c: { letter: 'c', variant: 'B', source: 'words' } }; localStorage.setItem('hand.settings.v1', JSON.stringify(s)); });
+        await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('hand.settings.v1') || '{}'); const one = (letter) => ({ letter, form: 1, source: 'one', date: '2026-12-12', params: {}, median: null, glyph: 'x', word: 'x', ink: [[[0, 0], [0.4, 0.8]]] }); s.targetPicks = { a: one('a'), b: one('b'), c: one('c') }; localStorage.setItem('hand.settings.v1', JSON.stringify(s)); });
         await page.goto(`${base}/hand.html#/`);
         await page.reload();
         await page.waitForFunction(() => /[1-9]\d* open to choose/.test(document.getElementById('menuChoose').textContent), null, { timeout: 60000 }).catch(() => {});
@@ -3446,6 +3455,12 @@ async function partTwo(overrides = {}, only = null) {
         await page.waitForFunction(() => document.querySelectorAll('.hd-choose-card').length >= 1 && /lowercase decided/.test(document.getElementById('chooseProgress').textContent), null, { timeout: 60000 }).catch(() => {});
         const atChoose = await page.evaluate(() => ({ h: location.hash, line: document.getElementById('chooseProgress').textContent, letter: document.getElementById('chooseLetter').value }));
         await click('.hd-choose-card input[name="pick"]');
+        await page.waitForFunction(() => /1 of them chosen only as a group/.test(document.getElementById('chooseProgress').textContent), null, { timeout: 30000 }).catch(() => {});
+        const asGroup = await page.evaluate(() => ({ source: (__hand.settings().targetPicks.i || {}).source, line: document.getElementById('chooseProgress').textContent, option: document.querySelector('#chooseLetter option[value="i"]').textContent, fam: document.querySelector('#chooseFamily [data-family="i"] span').textContent }));
+        check(`P34 i chosen as a group stays open: still 3 of 26, said to be only a group, in the list and beside its family too (${tag})`,
+          asGroup.source === 'words' && /^3 of 26 lowercase decided/.test(asGroup.line) && /chosen as a group, open/.test(asGroup.option) && asGroup.fam === 'i a group', JSON.stringify(asGroup));
+        await page.waitForFunction(() => document.querySelector('#idealGrid button') && /looked at/.test(document.getElementById('idealSay').textContent), null, { timeout: 60000 }).catch(() => {});
+        await click('#idealGrid li:first-child button'); await click('#idealTake');
         await page.waitForFunction(() => __hand.settings().targetPicks && __hand.settings().targetPicks.i && /4 of 26/.test(document.getElementById('chooseProgress').textContent), null, { timeout: 30000 }).catch(() => {});
         const afterPick = await page.evaluate(() => ({ line: document.getElementById('chooseProgress').textContent, next: document.querySelector('#chooseProgress a[data-next-letter]') && document.querySelector('#chooseProgress a[data-next-letter]').getAttribute('href') }));
         await page.goto(`${base}/hand.html#/choose`);
@@ -3454,7 +3469,7 @@ async function partTwo(overrides = {}, only = null) {
         const resumed = await page.evaluate(() => document.getElementById('chooseLetter').value);
         check(`P34 home says where the chooser stands ("3 of 26 lowercase decided · 0 of 26 capitals") with the next letter that is ready, i, one tap away (${tag})`,
           /^3 of 26 lowercase decided · 0 of 26 capitals/.test(homeChoose.line) && homeChoose.next.length === 1 && homeChoose.next[0][0] === '#/choose/i', JSON.stringify(homeChoose));
-        check(`P34 the chooser opens on i with the same line at its top; a pick moves it to 4 of 26 and the next by stroke, l, one tap away; opened bare, it resumes at l (${tag})`,
+        check(`P34 the chooser opens on i with the same line at its top; one i taken moves it to 4 of 26 and the next by stroke, l, one tap away; opened bare, it resumes at l (${tag})`,
           atChoose.h === '#/choose/i' && atChoose.letter === 'i' && /^3 of 26 lowercase decided/.test(atChoose.line) && /^4 of 26 lowercase decided/.test(afterPick.line) && afterPick.next === '#/choose/l' && resumed === 'l', JSON.stringify({ atChoose, afterPick, resumed }));
         check(`P34 no page errors (${tag})`, errors.length === 0, errors.join(' | '));
       } });
@@ -4547,7 +4562,7 @@ async function partTwo(overrides = {}, only = null) {
       check(`P40 on opening, the stored attempt is cleaned of its copies and rescored under v${V}, its first score kept`, !!old && old.scoringVersion === V && count(old.strokes) === count(ink) && old.repeats === count(attempts[0].strokes) - count(ink) && old.rescored && old.rescored[0].scores.headline === 12 && old.scores.headline > 50, JSON.stringify(old && { v: old.scoringVersion, n: count(old.strokes), h: old.scores.headline }));
       check('P40 the ten sheets are marked in the store, their ink still there; the plain line of c is not', now.specimens.length === 12 && now.specimens.filter((x) => x.unusable).length === 10 && now.specimens.every((x) => x.strokes.length >= 6) && !now.specimens.find((x) => x.promptId === 'lower-63').unusable);
       const home = await page.textContent('#menuChoose'), st = await page.evaluate(() => __hand.settings());
-      check('P40 the choices for c and d are taken back, n\'s stays, and home says two are to be made again', /^1 of 26 lowercase decided/.test(home) && /2 to choose again/.test(home) && Object.keys(st.targetPicks).join() === 'n' && st.targetDropped.length === 2 && st.targetDropped.every((x) => x.why && x.droppedAt), home);
+      check('P40 the choices for c and d are taken back, n\'s stays, and home says two are to be made again', /^0 of 26 lowercase decided/.test(home) && /2 to choose again/.test(home) && Object.keys(st.targetPicks).join() === 'n' && st.targetDropped.length === 2 && st.targetDropped.every((x) => x.why && x.droppedAt), home);
       const chooser = () => page.evaluate(() => ({ redo: document.getElementById('chooseRedo').innerText, shown: !document.getElementById('chooseRedo').hidden, mine: !!document.querySelector('#chooseRedo [data-redo]'), dropped: document.getElementById('chooseDropped').textContent, options: [...document.querySelectorAll('#chooseLetter option')].map((o) => o.textContent), title: [...document.querySelectorAll('.hd-choose-card h3')].map((h) => h.textContent), wide: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
       await page.goto(`${base}/hand.html#/choose/c`);
       await page.waitForFunction(() => document.querySelector('.hd-choose-card') && document.getElementById('chooseLetter').value === 'c', null, { timeout: 30000 }).catch(() => {});
@@ -4676,6 +4691,13 @@ async function partTwo(overrides = {}, only = null) {
       await page.click('#idealGrid li:nth-child(2) button'); await page.click('#idealTake', { timeout: 3000 }).catch(() => {}); await page.waitForSelector('[data-ideal-chosen]', { timeout: 5000 }).catch(() => {});
       const d = await look(), kept = await page.getAttribute('[data-ideal-chosen]', 'data-ideal-chosen', { timeout: 3000 }).catch(() => null);
       check('P42 taken, it is hers: that very letter, its ink kept, the group of e left as it was, and no group shown as chosen in its place', d.picks.n && d.picks.n.glyph === c.tiles[1] && d.picks.n.source === 'one' && d.picks.n.ink?.length > 0 && kept === c.tiles[1] && JSON.stringify(d.picks.e) === JSON.stringify(group) && await page.evaluate(() => !document.querySelector('.hd-choose-card input:checked')), JSON.stringify([d.picks.n && d.picks.n.glyph, kept]));
+      const on = await page.evaluate(() => { const a = document.querySelector('#idealOne a[data-next-letter]'), r = a && a.getBoundingClientRect(); return { to: a && a.getAttribute('href'), tall: r && r.height, line: document.getElementById('chooseProgress').textContent, home: [...document.querySelectorAll('#chooseProgress a[data-next-letter]')].map((x) => x.dataset.nextLetter).join() }; });
+      check('P42 under the letter just taken, the next one left is one tap away; e, chosen only as a group, still counts as open', on.to === '#/choose/m' && on.home === 'm' && on.tall >= 24 && /^1 of 26 lowercase decided/.test(on.line) && /1 of them chosen only as a group so far/.test(on.line), JSON.stringify(on));
+      await page.click('#idealOne a[data-next-letter]', { timeout: 3000 }).catch(() => {});
+      await page.waitForFunction(() => document.getElementById('chooseLetter').value === 'm' && document.getElementById('idealHead').textContent.endsWith(' m') && document.querySelector('#idealGrid button'), null, { timeout: 30000 }).catch(() => {});
+      await page.waitForTimeout(500);
+      const there = await page.evaluate(() => ({ ch: document.getElementById('chooseLetter').value, top: document.getElementById('idealHead').getBoundingClientRect().top, past: document.querySelector('#chooseProgress a[data-next-letter]')?.dataset.nextLetter }));
+      check('P42 that tap opens the next letter at the place where it is chosen, and passing over it offers the one after', there.ch === 'm' && there.top >= 0 && there.top < 120 && there.past === 'r', JSON.stringify(there));
       await page.reload(); await open('n');
       check('P42 it is still there when the page is opened again', await page.getAttribute('[data-ideal-chosen]', 'data-ideal-chosen', { timeout: 3000 }).catch(() => null) === c.tiles[1]);
       await open('e');
@@ -4863,6 +4885,7 @@ const MUTANTS = [
   { id: 'scoring-pushes-the-review', file: 'hand.js', breaks: ['P34'], from: "goTo(`#/review/${attempt.id}`, { replace: true });", to: "goTo(`#/review/${attempt.id}`);" },
   { id: 'the-chooser-is-off-the-home-list', file: 'hand.html', breaks: ['P34'], from: '        <li><a class="hd-menu-a" href="#/choose"><span class="hd-menu-name">choose the target hand</span><span class="hd-menu-state" id="menuChoose"></span></a></li>\n', to: '        <li hidden><span id="menuChoose"></span></li>\n' },
   { id: 'the-chooser-opens-at-the-first-letter', file: 'hand.js', breaks: ['P34'], from: "(cp.next || have[0] || null)", to: "(have[0] || null)" },
+  { id: 'nothing-leads-on-from-a-letter-taken', file: 'hand.js', breaks: ['P42'], from: "</span>${nextHere(ch)}` :", to: "</span>` :" },
   { id: 'an-ideal-is-taken-by-looking', file: 'hand.js', breaks: ['P42'], from: "  if (tapped) host.scrollIntoView({ block: 'nearest' });", to: "  if (tapped) { const t = $('idealTake'); if (t) t.click(); }" },
   { id: 'more-like-this-shows-the-kinds', file: 'hand.js', breaks: ['P42'], from: "{ ideal.like = x.id; drawIdeal(ch, L);", to: "{ drawIdeal(ch, L);" },
   { id: 'the-chooser-preselects-the-leader', file: 'hand.js', breaks: ['P33'], from: "${picked ? ' checked' : ''}>", to: "${picked || place === 1 ? ' checked' : ''}>" },
@@ -4973,8 +4996,10 @@ const SCORE_MUTANTS = [
   { id: 'an-up-link-always-replaces', file: 'hand-nav.js', breaks: ['S34 an up link to a parent that is an earlier entry'], from: "if (typeof stack[j] === 'string' && normHash(stack[j]) === t) return { go: j - i };", to: "if (false) return { go: j - i };" },
   { id: 'a-push-keeps-the-forward-entries', file: 'hand-nav.js', breaks: ['S34 going back then following'], from: "  else { stack.length = i + 1; stack.push(h);", to: "  else { stack.push(h);" },
   { id: 'a-hole-reads-as-home', file: 'hand-nav.js', breaks: ['S34 a hole'], from: "typeof stack[j] === 'string' && ", to: "" },
-  { id: 'the-chooser-offers-a-thin-letter-first', file: 'hand-choose.js', breaks: ["S34 the chooser's progress"], from: "next = open.find((x) => x.ready) || open.find", to: "next = open.find" },
-  { id: 'a-thin-letter-is-shut', file: 'hand-choose.js', breaks: ["S34 with only thin"], from: " || open.find((x) => x.n) || null;", to: " || null;" },
+  { id: 'the-chooser-offers-a-thin-letter-first', file: 'hand-choose.js', breaks: ["S34 the chooser's progress"], from: "next = left.find((x) => x.ready) || left.find", to: "next = left.find" },
+  { id: 'a-group-counts-as-decided', file: 'hand-choose.js', breaks: ['S34 a letter chosen only as a group'], from: "picked: isIdeal(p[ch]), grouped", to: "picked: !!p[ch], grouped" },
+  { id: 'a-letter-passed-over-comes-straight-back', file: 'hand-choose.js', breaks: ['S34 the next one is the next left after'], from: "CHOOSE_ORDER.indexOf(after) + 1", to: "0 * CHOOSE_ORDER.indexOf(after)" },
+  { id: 'a-thin-letter-is-shut', file: 'hand-choose.js', breaks: ["S34 with only thin"], from: " || left.find((x) => x.n) || null;", to: " || null;" },
   { id: 'an-open-top-is-not-seen', file: 'hand-ideal.js', breaks: ["S48 what a letter could be read as"], from: "export const OPEN = 0.25;", to: "export const OPEN = 9;" },
   { id: 'a-narrow-loop-is-not-seen', file: 'hand-ideal.js', breaks: ["S48 what a letter could be read as"], from: "export const LOOP = 0.01;", to: "export const LOOP = 0.03;" },
   { id: 'the-letter-is-read-leaning', file: 'hand-ideal.js', breaks: ["S48 what a letter could be read as"], from: "const k = Math.tan(rad(slant)), S = strokes", to: "const k = 0, S = strokes" },
