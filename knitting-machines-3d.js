@@ -2921,11 +2921,11 @@ export function mountHold3D(el, hooks) {
       [0, 1, 2].forEach(k => k !== pass && rowB.tubes.hide('old' + k));
       rowB.draw(M);
       rowA.tubes.hide('new'); rowA.carrier.visible = false;
-      rowB.carrier.visible = total < 3;
+      rowB.carrier.visible = true;                             // (after the last row it waits where the yarn runs up to it)
       const L = view.lab;
       L('held', 'held: 1–4 keep their loops', NF(xs[1] * 0.5 + xs[2] * 0.5, UV + 1, 0), -10, -86, true);
       L('knit', total < 3 ? `knitting: 5–8, row ${pass + 1} of 3` : 'knitting: 5–8, three rows', NF(xs[5] * 0.5 + xs[6] * 0.5, UV + 1, 0), 10, -86, true, 'is-active');
-      L('car', 'carrier', rowB.carrier.position, 30, -24, total < 3);
+      L('car', 'carrier', rowB.carrier.position, 30, -24, true);
       xs.forEach((x, i) => L('n' + i, String(i + 1), NF(x, -9, 0), 0, 26, true));
       view.render(scene);
       if (fab) {
