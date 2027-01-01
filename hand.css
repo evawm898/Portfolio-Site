@@ -128,6 +128,7 @@ a.hd-item:hover { background: var(--color-raised); }
   text-decoration: none; cursor: pointer; border-radius: 0; -webkit-appearance: none; appearance: none;
   touch-action: manipulation;
 }
+#setFold { max-width: 100%; }      /* its longest choice is wider than the outer screen */
 .hd-btn:hover { border-color: var(--hd-dim); }
 .hd-btn:disabled { color: var(--color-faint); cursor: default; border-color: var(--hd-line); }
 .hd-btn--primary { background: var(--color-deep); border-color: var(--color-deep); color: var(--hd-ink); }

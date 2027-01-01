@@ -7,7 +7,7 @@
    to the form they show (wordsByForm), and ranks the forms; it
    never picks. Every drawing it hands back is her own ink: the reps as stored,
    their median (the catalogue's overlayOf), and that median regularised onto
-   the system (scaled about the baseline, sheared to the system slant) — her
+   the system (put on the baseline, scaled, sheared to the system slant) — her
    strokes moved, never a rendering of anyone else's.
 
    THE SYSTEM is measured from her NATURAL writing (every attempt and every
@@ -21,6 +21,7 @@
    ruled line: the float above the line is shown beside the x-height (xhLine,
    float) and is never fitted or ranked on (Dec 19). */
 
+import { standingOf, stemOf, marksOf, STEMLESS, READING } from './hand-stand.js';
 import { heightsOf, slantOf, READERS, overlayOf, distinguishability, shapePoints, shapeDistance, resampleStep } from './hand-score.js';
 import { recordsOf, instancesOf, median, silhouette, XH_LETTERS, ASC_LETTERS, DESC_LETTERS, DIAGONAL, evenlySpaced } from './hand-catalogue.js';
 import { specimenUnits } from './hand-capture.js';
@@ -54,8 +55,8 @@ const deg = (r) => (r * 180) / Math.PI;
 export function classOf(ch) {
   if (isCap(ch)) return 'cap';
   if (ASC_LETTERS.includes(ch)) return 'asc';
-  if (XH_LETTERS.includes(ch) || DESC_LETTERS.includes(ch)) return 'xh';
-  return 'own';          // i j t: a dot or a short ascender — held to its own natural median
+  if (XH_LETTERS.includes(ch) || DESC_LETTERS.includes(ch) || ch === 'i') return 'xh';      // an i's body, its dot apart, is one stem of a u (j always was)
+  return 'own';          // t: a short ascender — held to its own natural median
 }
 
 /* ONE SCALE (hand-device.js toTrueScale). Grouping by shape is free of size; a letter's height, width, fit and the
@@ -125,7 +126,7 @@ export function systemOf(records) {
 /* The top a letter is held to, or null when the system cannot say. */
 export function targetTop(ch, sys) {
   const c = classOf(ch);
-  return c === 'cap' ? sys.cap : c === 'asc' ? sys.asc : c === 'xh' ? sys.xh : (sys.own.get(ch) ?? sys.xh);
+  return c === 'cap' ? sys.cap : c === 'asc' ? sys.asc : c === 'xh' ? sys.xh : sys.own ? sys.own.get(ch) ?? sys.xh : null;
 }
 
 /* The slant a letter is held to, and the spread a fit counts it in: a capital
@@ -162,14 +163,16 @@ function lsSlope(x, y) {
 /* units (the variant's reps, hand-score units) → its measurements. */
 export function measureVariant(ch, units, sys) {
   const n = units.length;
-  const hs = units.map((u) => heightsOf(u));
-  const top = median(hs.map((h) => h.top).filter((x) => x != null));
-  const depth = median(hs.map((h) => h.depth).filter((x) => x != null));
-  const slant = median(units.map((u) => slantOf(u)).filter((x) => x != null));
+  // read by hand-stand.js: these letters are mostly cut from words, and a lean is the stem's
+  const ink = units.map((u) => u.strokes.map((s) => s.uv)), at = ink.map((st) => standingOf(st, ch));
+  const hs = units.map((u, i) => ({ ...heightsOf(u), bottom: at[i].foot }));
+  const top = median(at.map((h) => h.height));
+  const depth = median(at.map((h) => h.low));
+  const slant = median(ink.map((st) => stemOf(st, ch)).filter(Boolean).map((x) => x.lean));
   const tgt = targetTop(ch, sys);
   const lowConfidence = DIAGONAL.includes(ch);
   const st = slantTarget(ch, sys);
-  const out = { ch, n, top, depth, slant, target: tgt, targetSlant: st.slant, cls: classOf(ch), lowConfidence };
+  const out = { ch, n, top, depth, slant, foot: 0, target: tgt, targetSlant: st.slant, cls: classOf(ch), lowConfidence };      // the overlay's drawings stand on 0
   out.heightRatio = top != null && tgt ? top / tgt : null;
   out.slantDev = slant != null && st.slant != null ? slant - st.slant : null;
   out.depthRatio = DESC_LETTERS.includes(ch) && depth != null && sys.desc ? depth / sys.desc : null;
@@ -221,21 +224,64 @@ export function measureVariant(ch, units, sys) {
   return out;
 }
 
-/* The variant's median strokes regularised onto the system: scaled about the
-   baseline (v = 0) so its top is the target top, then sheared so its slant is
-   the system's (a capital's: the capitals' slant). The scale changes the slant too (a stroke u = v tan s scaled
-   to v' = k v leans at tan s / k), so the shear is computed AFTER it:
+/* The variant's median strokes regularised onto the system: put down on the
+   baseline where the letter stands (`foot`), scaled so that its top is the
+   target top, then sheared so its stem's slant is the system's (a capital's:
+   the capitals' slant). The scale changes the slant too (a stroke u = v tan s
+   scaled to v' = k v leans at tan s / k), so the shear is computed AFTER it:
    u' = u + v' (tan s_sys − tan s_var / k). A diagonal letter is not sheared
-   (its slant is unreliable: Dec 18). Her median, moved. */
+   (its slant is unreliable: Dec 18), nor is a letter with no stem (Eva, Jan 1:
+   "leave S, Q, O, C, G at the lean I wrote them"; hand-stand.js stemOf). Such
+   a letter is made taller or shorter in BOTH directions alike: stretched
+   upwards only, it would lean less than she wrote it. Her median, moved.
+
+   Before Jan 1, 2027 the letter was scaled about the RULED line and not put
+   down on it, so one written above the line came out as much too high as it
+   had floated, times the scale. THE DOT of an i or j is not ink to be
+   stretched: it keeps its own shape and the gap she left under it. Stretched
+   with its stem, a dot went to 3.08 x-heights on an i and 2.23 on a j.
+
+   WHAT THE CAPITALS' TARGET RESTS ON (sys.capSlant, 18.9 degrees in Eva's file
+   of Jan 1, 2027): 34 capitals she wrote alone, each read by slantOf, whole.
+   Read by the stem, the ten straight-stemmed capitals she chose (B D F H I J L
+   P R T) run from 14 to 28 degrees, middle 21. It is the best number there is; it is not a precise
+   one, and nothing should be tuned to a fraction of it. */
 export function regularise(m, sys) {
   const base = m.overlay && m.overlay.median;
   if (!base) return null;
-  const scaleY = m.top && m.target ? m.target / m.top : 1;
-  const to = slantTarget(m.ch, sys).slant;
-  const shear = !m.lowConfidence && m.slant != null && to != null;
-  const k = shear ? Math.tan(rad(to)) - Math.tan(rad(m.slant)) / scaleY : 0;
-  const strokes = base.map((st) => st.map(([u, v]) => { const vv = v * scaleY; return [u + vv * k, vv]; }));
-  return { strokes, scaleY, shearDeg: shear ? to - m.slant : 0, sheared: shear, targetTop: m.target, targetSlant: shear ? to : null };
+  const to = slantTarget(m.ch, sys).slant, shear = !m.lowConfidence && m.slant != null && to != null;
+  return { ...drawnTo(base, m.ch, { foot: m.foot || 0, top: m.top, target: m.target, slant: shear ? m.slant : null, to }), targetTop: m.target, targetSlant: shear ? to : null };
+}
+/* One drawing put on the system: { strokes, scaleY, shearDeg, sheared }. `slant` null: not turned. */
+export function drawnTo(strokes, ch, { foot, top, target, slant, to }) {
+  const scaleY = top && target ? target / top : 1, sheared = slant != null, k = sheared ? Math.tan(rad(to)) - Math.tan(rad(slant)) / scaleY : 0;
+  const wide = STEMLESS.includes(ch) ? scaleY : 1, left = Math.min(...strokes.flat().map((p) => p[0])), at = (u) => left + (u - left) * wide;
+  const marks = 'ij'.includes(ch) ? marksOf(strokes, ch) : [];
+  return {
+    strokes: strokes.map((st, i) => {
+      const mid = marks[i] ? st.reduce((a, p) => a + p[1], 0) / st.length : 0, lift = (v) => (v - foot - (top || 0)) + (top || 0) * scaleY;
+      return st.map(([u, v]) => (marks[i] ? [u + lift(mid) * k, lift(v)] : [at(u) + (v - foot) * scaleY * k, (v - foot) * scaleY]));
+    }),
+    scaleY, shearDeg: sheared ? to - slant : 0, sheared,
+  };
+}
+/* A CHOICE READ AGAIN (Eva, Jan 1, 2027), from the ink it holds as she wrote it: the letter, the example, its ink and its
+   date are not touched; only how tall it is drawn, how far it is turned and what was measured. The same entry comes back
+   when there is nothing to do: it was read this way already, or it is a group's average and holds no ink. */
+export function readAgain(e, sys) {
+  if (!e || e.main || !e.ink || !e.params || e.params.reading === READING || !sys || sys.xh == null) return e;
+  const ch = e.letter, at = standingOf(e.ink, ch), stem = stemOf(e.ink, ch), lowConfidence = DIAGONAL.includes(ch);
+  const target = targetTop(ch, sys) ?? e.params.targetTop, to = slantTarget(ch, sys).slant, shear = !lowConfidence && !!stem && to != null;
+  const r = drawnTo(e.ink, ch, { foot: at.foot, top: at.height, target, slant: shear ? stem.lean : null, to });
+  return { ...e, params: { ...e.params, reading: READING, targetTop: r3(target), targetSlant: shear ? r3(to) : null, scaleY: r3(r.scaleY), shearDeg: r3(r.shearDeg), sheared: r.sheared,
+    measured: { foot: r3(at.foot), top: r3(at.height), slant: stem ? r3(stem.lean) : null, depth: r3(at.low), slantLowConfidence: lowConfidence } }, median: r.strokes.map((st) => st.map(([u, v]) => [r3(u), r3(v)])) };
+}
+/* All of them: { picks, slots, n }, n how many changed; the same objects when none did. */
+export function readPicksAgain(picks, slots, sys) {
+  let n = 0;
+  const one = (e) => { const x = readAgain(e, sys); if (x !== e) n++; return x; }, each = (o) => Object.fromEntries(Object.entries(o || {}).map(([k, e]) => [k, one(e)]));
+  const p = each(picks), s = Object.fromEntries(Object.entries(slots || {}).map(([ch, m]) => [ch, each(m)]));
+  return n ? { picks: p, slots: s, n } : { picks, slots, n };
 }
 
 /* A hand-score unit built from polylines (x-height units, v up): what the
@@ -539,7 +585,8 @@ export function specEntry(ch, v, meas, date, source) {
     params: {
       targetTop: r3(meas.target), targetSlant: reg && reg.sheared ? r3(reg.targetSlant) : null,
       scaleY: reg ? r3(reg.scaleY) : null, shearDeg: reg ? r3(reg.shearDeg) : null, sheared: !!(reg && reg.sheared),
-      measured: { top: r3(meas.top), slant: r3(meas.slant), depth: r3(meas.depth), slantLowConfidence: meas.lowConfidence },
+      reading: READING,
+      measured: { foot: r3(meas.foot), top: r3(meas.top), slant: r3(meas.slant), depth: r3(meas.depth), slantLowConfidence: meas.lowConfidence },
       exit: { dir: r3(meas.exitDir), height: r3(meas.exitHeight) }, entryDir: r3(meas.entryDir),
       strokes: meas.strokes, reps: meas.n,
     },
@@ -572,7 +619,11 @@ export function mergeSpec(doc, picks, sys, now, dropped = [], where = null) {
   let changed = stale.length > 0 || gone.length !== had;
   for (const pick of Object.values(picks || {})) {
     const e = numbered(pick), cur = by.get(e.letter);
-    if (cur && cur.form === e.form && cur.date === e.date && cur.glyph === e.glyph) continue;
+    if (cur && cur.form === e.form && cur.date === e.date && cur.glyph === e.glyph) {
+      // the same choice, read again (readAgain): the new figures go in, and nothing was replaced
+      if (readingOf(e) > readingOf(cur)) { by.set(e.letter, { ...cur, params: e.params, median: e.median }); changed = true; }
+      continue;
+    }
     const { history: _h, slots: _s, ...curBare } = cur || {};
     const history = cur ? [...(cur.history || []), { form: curBare.form, date: curBare.date, params: curBare.params, ...(curBare.glyph ? { glyph: curBare.glyph, word: curBare.word } : {}) }] : [];
     by.set(e.letter, { ...e, history, ...(cur && cur.slots ? { slots: cur.slots } : {}) });      // her slots are hers whatever the main form is
@@ -605,9 +656,10 @@ function slotsFor(had = [], own, seen) {
     return { before: b, after: a, n: n.get(key) ?? (seen.length ? 0 : (was && was.n) || 0), form, ...(history.length ? { history } : {}) };
   }).filter((s) => s.n || s.form || s.history);
 }
+const readingOf = (e) => (e && e.params && e.params.reading) || 1;
 const sameForm = (a, b) => (!a && !b) || (!!a && !!b && a.glyph === b.glyph && a.date === b.date && a.form === b.form);
 /* How many examples a slot has is written each time and is no change by itself. */
-const sameSlots = (a, b) => a.length === b.length && a.every((s, i) => s.before === b[i].before && s.after === b[i].after && sameForm(s.form, b[i].form));
+const sameSlots = (a, b) => a.length === b.length && a.every((s, i) => s.before === b[i].before && s.after === b[i].after && sameForm(s.form, b[i].form) && readingOf(s.form) === readingOf(b[i].form));
 const LETTER_ORDER = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
 /* Problems with a spec document ([] = valid). */
 export function validateSpec(doc) {

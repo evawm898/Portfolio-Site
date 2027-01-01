@@ -3,6 +3,8 @@
 Resume point for a fresh session. Read this before touching `hand-slots.js`, `hand-slots-view.js`, `hand-shear.js`, `settings.targetSlots`, the
 `slots` of `hand-target-hand.json` or `#/picks`.
 
+**[Later on Jan 1: she looked at the pairs and ruled. The slant is read from the stem now: `docs/hand-stem-and-height-plan.md`.]**
+
 ## The brief (Eva, Jan 1)
 
 1. The target file had one entry a letter. A letter keeps as many forms as it has genuinely distinct neighbours; T, F, R and S matter most.

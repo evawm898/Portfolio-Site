@@ -305,8 +305,9 @@
     <p class="hd-ideal-say">A slot is how the letter before is left and how the letter after is entered, grouped from your own letters. Every slot uses your main form until you give it its own. Tap a letter to do that.</p>
     <div id="picksSlots"></div>
     <h2>What the slant does</h2>
-    <p class="hd-ideal-say">Every pick turned 8&deg; or more. On the left, as you wrote it; on the right, in colour, turned to the system slant. Both are drawn at the same height, so the slant is the only difference.</p>
+    <p class="hd-ideal-say">Every pick whose stem is turned 8&deg; or more. On the left, as you wrote it; on the right, in colour, turned to the system slant. Both are drawn at the same height, so the slant is the only difference.</p>
     <div id="picksShear" class="hd-shears"></div>
+    <div id="picksLeft" class="hd-cat-md"></div>
     <div id="picksBasis" class="hd-cat-md"></div>
     <div class="hd-ctrl hd-cat-actions"><button class="hd-btn" id="picksCopy" type="button">copy as text</button></div>
   </section>
@@ -521,9 +522,10 @@
         <button class="hd-btn" id="setKey" type="button">show the line key again</button>
       </div>
       <h2 id="settingsData">Data</h2>
-      <p class="hd-sub">Everything stays in this browser. Export writes ONE file with every attempt and every captured specimen, every pen sample included, each once; import merges such a file in (anything already here is kept as it is). Use it to move devices or keep a copy.</p>
+      <p class="hd-sub">Everything stays in this browser. Export writes ONE file with every attempt and every captured specimen, every pen sample included, each once; import merges such a file in (anything already here is kept as it is). Use it to move devices or keep a copy. The letter list is for questions about your letters: one line for each letter cut from your words, with its word, its place in it and the kinds of letter on either side, and no pen samples.</p>
       <div class="hd-row">
         <button class="hd-btn" id="dataExport" type="button">export all (.json)</button>
+        <button class="hd-btn" id="dataLetters" type="button">export the letter list (small, no ink)</button>
         <label class="hd-check"><input type="checkbox" id="dataRaw"> include the raw pen stream (the phone sends some samples twice)</label>
         <label class="hd-btn" for="dataImport">import&hellip;</label>
         <input type="file" id="dataImport" accept="application/json,.json" hidden>

@@ -36,7 +36,8 @@ import { unpackModels } from './hand-models.js';
 import { recutAll } from './hand-recut.js';
 import { WORD_TIERS } from './hand-words.js';
 import { examplesOf, kindsOf, likeThis, referencesOf, readingOf, closeApart, chosenAlike, idealEntry, isIdeal, formOnly, readAsText } from './hand-ideal.js';
-import { systemFromStore, onScale, glyphsOnScale, variantUnitsOf, pairUnitsOf, chooseLetter, specEntry, mergeSpec, emptySpec, validateSpec, classOf, RANK_WEIGHTS, chooserProgress, showWords, formOf, FAMILIES, CHOOSE_ORDER, familyOf, READY_N, CLEAR_SPLIT, glyphId, pickedForm } from './hand-choose.js';
+import { letterIndex, indexText } from './hand-index.js';
+import { systemFromStore, readPicksAgain, unitOf, onScale, glyphsOnScale, variantUnitsOf, pairUnitsOf, chooseLetter, specEntry, mergeSpec, emptySpec, validateSpec, classOf, RANK_WEIGHTS, chooserProgress, showWords, formOf, FAMILIES, CHOOSE_ORDER, familyOf, READY_N, CLEAR_SPLIT, glyphId, pickedForm } from './hand-choose.js';
 import { mount as mountSlots } from './hand-slots-view.js';
 import { ownAt, slotText } from './hand-slots.js';
 import { upStep, recordEntry, normHash } from './hand-nav.js';
@@ -1295,7 +1296,7 @@ function chooseCard(ch, x, place, rankRow, total) {
   const sgn = (v, k = 1) => (v == null ? '—' : `${v >= 0 ? '+' : ''}${v.toFixed(k)}`);
   const lines = [
     `rank <span class="hd-cat-v">${place}</span> of ${choose.letters.get(ch).variants.length} — fit ${rankRow.ranks.fit}, distinct ${rankRow.ranks.distinct}, repeat ${rankRow.ranks.repeat}, join ${rankRow.ranks.join} (weights ${RANK_WEIGHTS.join('/')}; economy ${rankRow.economy} breaks ties)`,
-    `<b>1 system fit</b> <span class="hd-cat-v">${m.fit != null ? m.fit.toFixed(1) : '—'}</span> spreads off · top ${m.top != null ? m.top.toFixed(2) : '—'} against ${m.target != null ? m.target.toFixed(2) : '—'} (${classOf(ch) === 'cap' ? 'your cap height' : classOf(ch) === 'asc' ? 'your ascenders' : classOf(ch) === 'xh' ? 'your x-height' : `your own ${ch}`}; ${m.heightRatio != null ? m.heightRatio.toFixed(2) : '—'}×) · slant ${sgn(m.slantDev)}° from your ${classOf(ch) === 'cap' ? 'capitals\' stems' : 'lowercase stems'} (${m.targetSlant != null ? m.targetSlant.toFixed(1) : '—'}°)` +
+    `<b>1 system fit</b> <span class="hd-cat-v">${m.fit != null ? m.fit.toFixed(1) : '—'}</span> spreads off · top ${m.top != null ? m.top.toFixed(2) : '—'} against ${m.target != null ? m.target.toFixed(2) : '—'} (${classOf(ch) === 'cap' ? 'your cap height' : classOf(ch) === 'asc' ? 'your ascenders' : classOf(ch) === 'xh' ? 'your x-height' : `your own ${ch}`}; ${m.heightRatio != null ? m.heightRatio.toFixed(2) : '—'}×) · ${m.slant == null ? 'no stem to read a slant from, so left as written' : `stem ${sgn(m.slantDev)}° from your ${classOf(ch) === 'cap' ? 'capitals’' : 'lowercase'} slant (${m.targetSlant != null ? m.targetSlant.toFixed(1) : '—'}°)`}` +
       (m.lowConfidence ? ' <span class="hd-cat-v">low confidence: no stem, left out of the fit</span>' : '') + (m.depthRatio != null ? ` · descends ${m.depthRatio.toFixed(2)}× your descenders` : ''),
     `<b>2 distinguishability</b> ${d ? `nearest <span class="hd-cat-v">${esc(d.nearest.label)}</span>: ${d.nearest.r.ratio.toFixed(1)}× your own spread — ${d.nearest.r.distinct ? 'distinct (2× needed)' : '<span class="hd-cat-v">collides</span> (under 2×)'}` : 'nothing comparable stored yet'}`,
     `<b>3 repeatability</b> scatter <span class="hd-cat-v">${m.scatter != null ? (100 * m.scatter).toFixed(1) + '%' : '—'}</span> (n ${m.n}) · against speed ${m.slope != null ? `${m.slope >= 0 ? '+' : ''}${(100 * m.slope).toFixed(2)}% per x-height/s (n ${m.slopeN})` : `not computed (under ${6} reps)`}`,
@@ -1325,6 +1326,15 @@ async function loadChoose(say) {
     for (const g of glyphsOnScale(cov0.glyphs, calibrations)) { if (!glyphs.has(g.rec.ch)) glyphs.set(g.rec.ch, []); glyphs.get(g.rec.ch).push(g); }
     choose = { key, taps: [], sys, cc: cov0.classes, vu: variantUnitsOf(specimens, calibrations), pu: pairUnitsOf(specimens, calibrations), rescaled: specimens.map((sp) => toTrueScale(sp, calibrations)).filter((k) => k !== 1), all: specimens, letters: new Map(), glyphs, examples: new Map(), readings: new Map(), refs: null };
   }
+  readChoicesAgain();
+}
+/* Her choices, read by the stem and from where each letter stands (hand-choose.js readAgain): once for each, whenever the
+   system is known. Which letter she chose, and its ink, are not touched. */
+function readChoicesAgain() {
+  const r = readPicksAgain(settings.targetPicks, settings.targetSlots, choose.sys);
+  if (!r.n) return;
+  settings.targetPicks = r.picks; settings.targetSlots = r.slots;
+  store.saveSettings(settings);
 }
 async function renderChoose(want) {
   await loadChoose($('chooseStatus'));
@@ -2407,6 +2417,17 @@ $('dataExport').addEventListener('click', async () => {
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   $('dataStatus').textContent = `exported ${doc.count} attempt${doc.count === 1 ? '' : 's'} and ${doc.specimenCount} specimen${doc.specimenCount === 1 ? '' : 's'}${doc.pages.length ? `, ${doc.pages.length} page session${doc.pages.length === 1 ? '' : 's'}` : ''}${rawText(doc)}`;
+});
+/* The letter list: one row for each letter cut from her words, no ink (hand-index.js). Small enough to hand over. */
+$('dataLetters').addEventListener('click', async () => {
+  $('dataStatus').textContent = 'listing your letters…';
+  const cov = coverNow(await listCut());
+  const text = indexText(letterIndex(glyphsOnScale(cov.glyphs, settings.calibrations || {}), cov.classes, unitOf, Date.now())), a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+  a.download = `hand-letters-${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  $('dataStatus').textContent = `listed ${cov.glyphs.filter((g) => !g.rec.why.includes('out')).length} letters, ${Math.max(1, Math.round(text.length / 1024))} KB`;
 });
 /* The raw pen stream in an export: one setting, a box beside each export button. */
 const rawText = (doc) => (doc.rawStream ? `, with the raw pen stream${doc.rawStreamLost ? ` (${doc.rawStreamLost} stored before it was kept)` : ''}` : '');

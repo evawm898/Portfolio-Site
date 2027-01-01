@@ -1,17 +1,18 @@
 /* hand-shear.js — what the system slant does to the letters she chose, shown
-   and measured. Pure. It CHANGES NOTHING: no pick, no slant (Eva, Jan 1: "do
-   not alter the shear until I have looked"). Read docs/hand-slots-plan.md.
+   and measured. Pure. It CHANGES NOTHING. Read docs/hand-slots-plan.md and
+   docs/hand-stem-and-height-plan.md.
 
-   A pick is scaled to the system's height and then sheared to its slant
-   (hand-choose.js regularise). Here each is drawn twice at the SAME height, so
-   the slant is the only difference between the two drawings. */
+   A choice is put on the baseline, scaled to the system's height and turned
+   until its STEM has the system's slant (hand-choose.js drawnTo). Here each is
+   drawn twice at the SAME height, so the slant is the only difference between
+   the two drawings. */
 
 import { slantOf } from './hand-score.js';
 import { DIAGONAL, median } from './hand-catalogue.js';
+import { drawnTo } from './hand-choose.js';
+import { stemOf, STEMLESS, READING } from './hand-stand.js';
 
 export const SHEAR_SHOWN = 8;             // degrees: a pick turned this far or more is shown (Eva)
-/* Capitals with no straight stem: a slant is still read from them, off the steep parts of their curves. */
-export const CURVED = 'CGOQSU';
 const rad = (d) => (d * Math.PI) / 180;
 const isCap = (ch) => ch !== ch.toLowerCase();
 
@@ -20,40 +21,51 @@ export function bothWays(e) {
   const p = e && e.params;
   if (!p || !e.median) return null;
   const k = p.scaleY || 1;
+  if (e.ink && p.reading === READING) return { plain: drawnTo(e.ink, e.letter, { foot: p.measured.foot, top: p.measured.top, target: p.measured.top * k, slant: null }).strokes, sheared: e.median };
   if (e.ink) return { plain: e.ink.map((st) => st.map(([u, v]) => [u, v * k])), sheared: e.median };
   // a group's average is kept only as it was turned: turned back by the same law
   const lean = p.sheared ? Math.tan(rad(p.targetSlant)) - Math.tan(rad(p.measured.slant)) / k : 0;
   return { plain: e.median.map((st) => st.map(([u, v]) => [u - v * lean, v])), sheared: e.median };
 }
-/* Every pick turned `least` degrees or more, the most turned first. picks: { letter: entry }; slots: settings.targetPlaces. */
+/* Every pick turned `least` degrees or more, the most turned first. picks: { letter: entry }; slots: settings.targetSlots. */
 export function shearedPicks(picks, slots = {}, least = SHEAR_SHOWN) {
-  const all = [...Object.values(picks || {}).map((e) => ({ e, key: null })), ...Object.values(slots || {}).flatMap((m) => Object.entries(m).filter(([, e]) => !e.main).map(([key, e]) => ({ e, key })))];
-  return all.filter(({ e }) => e.params && e.params.sheared && Math.abs(e.params.shearDeg) >= least).map(({ e, key }) => ({
-    ch: e.letter, key, word: e.word || null, shear: e.params.shearDeg, slant: e.params.measured.slant, to: e.params.targetSlant, scaleY: e.params.scaleY, curved: CURVED.includes(e.letter), ...bothWays(e),
+  return everyPick(picks, slots).filter(({ e }) => e.params && e.params.sheared && Math.abs(e.params.shearDeg) >= least).map(({ e, key }) => ({
+    ch: e.letter, key, word: e.word || null, shear: e.params.shearDeg, slant: e.params.measured.slant, to: e.params.targetSlant, scaleY: e.params.scaleY, ...bothWays(e),
   })).filter((r) => r.plain).sort((a, b) => Math.abs(b.shear) - Math.abs(a.shear));
+}
+const everyPick = (picks, slots) => [...Object.values(picks || {}).map((e) => ({ e, key: null })), ...Object.values(slots || {}).flatMap((m) => Object.entries(m).filter(([, e]) => !e.main).map(([key, e]) => ({ e, key })))];
+/* The letters she chose that are left at the lean she wrote, and why: { stemless, short, diagonal }, each a list of letters. */
+export function leftAlone(picks) {
+  const out = { stemless: [], short: [], diagonal: [] };
+  for (const e of Object.values(picks || {})) if (e.params && !e.params.sheared) out[DIAGONAL.includes(e.letter) ? 'diagonal' : STEMLESS.includes(e.letter) ? 'stemless' : 'short'].push(e.letter);
+  return out;
 }
 
 const spread = (xs) => (xs.length ? [Math.min(...xs), Math.max(...xs)] : null);
 const group = (by) => {
-  const rows = [...by].filter(([, l]) => l.length).map(([ch, l]) => ({ ch, n: l.length, slant: median(l) })).sort((a, b) => (a.ch < b.ch ? -1 : 1));
-  const all = [...by].flatMap(([, l]) => l), stems = [...by].filter(([ch]) => !CURVED.includes(ch)).flatMap(([, l]) => l);
-  return { rows, n: all.length, slant: median(all), range: spread(all), stems: { n: stems.length, slant: median(stems) } };
+  const rows = [...by].filter(([, l]) => l.length).map(([ch, l]) => ({ ch, n: l.length, slant: median(l) })).sort((a, b) => (a.ch < b.ch ? -1 : 1)), all = [...by].flatMap(([, l]) => l);
+  return { rows, n: all.length, slant: median(all), range: spread(all) };
 };
-/* What the capitals' slant rests on, and what her words say. natural: sys.natural (letter → instances); glyphs: letter →
-   the glyphs of her words; unitOf: a glyph's unit. `used` is the system's own pool, `words` the capitals cut from words. */
+/* What the capitals' slant rests on, and what the stems say. natural: sys.natural (letter → instances); glyphs: letter →
+   the glyphs of her words; unitOf: a glyph's unit. `used` is the target's own pool, read as the target is, whole letter by
+   whole letter; `alone` the same letters read by their stems; `words` the stems of the capitals cut from her words. */
 export function capSlantBasis(natural, glyphs, unitOf) {
-  const take = (from, unit, keep = () => true) => new Map([...from].filter(([ch]) => /^[A-Z]$/.test(ch) && isCap(ch) && !DIAGONAL.includes(ch))
-    .map(([ch, l]) => [ch, l.filter(keep).map((x) => slantOf(unit(x))).filter((x) => x != null)]));
-  return { used: group(take(natural || new Map(), (x) => x.unit)), words: group(take(glyphs || new Map(), unitOf, (g) => !g.rec.flagged)) };
+  const take = (from, lean, keep = () => true) => new Map([...from].filter(([ch]) => /^[A-Z]$/.test(ch) && isCap(ch) && !DIAGONAL.includes(ch)).map(([ch, l]) => [ch, l.filter(keep).map((x) => lean(x, ch)).filter((x) => x != null)]));
+  const stem = (unit, ch) => { const s = unit && stemOf(unit.strokes.map((st) => st.uv), ch); return s && s.lean; };
+  return { used: group(take(natural || new Map(), (x) => slantOf(x.unit))), alone: group(take(natural || new Map(), (x, ch) => stem(x.unit, ch))), words: group(take(glyphs || new Map(), (x, ch) => stem(unitOf(x), ch), (g) => !g.rec.flagged)) };
 }
 
 /* ---------------------------------------------------------------- in words */
 const d1 = (x) => (x == null ? '—' : x.toFixed(1)), sg = (x) => `${x >= 0 ? '+' : ''}${x.toFixed(1)}`;
-export const shearText = (r) => `leaned ${d1(r.slant)}°, turned ${sg(r.shear)}° to ${d1(r.to)}°${r.curved ? '; no straight stem, so its lean was read off its curves' : ''}`;
+export const shearText = (r) => `its stem leaned ${d1(r.slant)}°, turned ${sg(r.shear)}° to ${d1(r.to)}°`;
+export function leftText(l) {
+  return [[l.stemless, 'no stem to read, so left at the lean you wrote'], [l.short, 'no stem long enough to read in the one you chose, so left too'], [l.diagonal, 'built on diagonals, never turned']].filter(([x]) => x.length).map(([x, t]) => `${x.join(' ')}: ${t}.`);
+}
 const rowsText = (g) => g.rows.map((r) => `${r.ch} ${d1(r.slant)}° (${r.n})`).join(', ');
 export function basisText(b) {
-  const part = (g, what) => (g.n ? `${what}: ${d1(g.slant)}°, the middle of ${g.n} letters that run from ${d1(g.range[0])}° to ${d1(g.range[1])}°. Without ${[...CURVED].join(' ')}, which have no straight stem: ${g.stems.n ? `${d1(g.stems.slant)}° over ${g.stems.n}` : 'nothing left'}. Letter by letter: ${rowsText(g)}.` : `${what}: none yet.`);
-  return [part(b.used, 'The slant every capital is turned to, from capitals written alone'), part(b.words, 'The capitals in your words, where your picks come from')];
+  const part = (g, what) => (g.n ? `${what}: ${d1(g.slant)}°, the middle of ${g.n} letters that run from ${d1(g.range[0])}° to ${d1(g.range[1])}°. Letter by letter: ${rowsText(g)}.` : `${what}: none yet.`);
+  return [part(b.used, 'The slant every capital is turned to, from capitals written alone, each read whole, curves and all'), part(b.alone, 'The same capitals by their stems only'), part(b.words, 'The stems of the capitals in your words, where your choices come from'),
+    'The first of these is the best number available, not a precise one: it rests on few letters, and they spread widely.'];
 }
 /* The two drawings as one SVG, at one scale on one baseline. Colours are the page's (currentColor and --pick). */
 export function pairSvg(r, w = 320, h = 180) {

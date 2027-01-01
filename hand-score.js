@@ -142,7 +142,7 @@ export function toScore(value, good) {
 
 /* ------------------------------------------------------------------ geometry */
 
-const DOT_MAX = 0.3;          // a stroke whose bbox is under this (xh) is a dot, when it is not alone
+export const DOT_MAX = 0.3;          // a stroke whose bbox is under this (xh) is a dot, when it is not alone
 const CLUSTER_TOL = 0.15;     // strokes closer than this horizontally belong to one glyph
 const MIN_BOUNDARY_GAP = 0.25;
 const SIG_GAP = 1.2;            // signature: the gap that starts the next repetition (x-heights)
@@ -393,7 +393,7 @@ function isDot(stroke, unit) { return unit.strokes.length > 1 && stroke.size < D
 /* Turning points of v along a stroke, with hysteresis (prominence p), the two
    ends included — a stem's top is usually where the pen came down. A stroke
    with less vertical range than 0.25 x-heights (a crossbar) has none. */
-function extrema(uv, p = 0.12) {
+export function extrema(uv, p = 0.12) {
   const maxima = [], minima = [];
   const pts = resampleStep(uv, 0.04);
   if (pts.length < 2) return { maxima, minima };
@@ -439,6 +439,13 @@ function extrema(uv, p = 0.12) {
    (≈ 0.01 xh) cannot fake a reversal. */
 export function slantOf(unit) {
   let wsum = 0, asum = 0;
+  for (const r of steepRuns(unit)) { wsum += r.len; asum += r.lean * r.len; }
+  return wsum > 0 ? asum / wsum : null;
+}
+/* The near-vertical runs themselves, dots left out: [{ lean, len, down, pts }], `down`: the pen was pulled down it.
+   `within`: degrees from vertical a run may go. */
+export function steepRuns(unit, within = 40) {
+  const out = [];
   for (const s of unit.strokes) {
     if (isDot(s, unit)) continue;
     const pts = resampleStep(s.uv, 0.1);
@@ -447,7 +454,7 @@ export function slantOf(unit) {
     const flush = () => {
       if (run.length >= 3) {
         const L = pathLength(run);
-        if (L >= 0.35) { const a = pcaAngle(run); wsum += L; asum += a * L; }
+        if (L >= 0.35) out.push({ lean: pcaAngle(run), len: L, down: run[run.length - 1][1] < run[0][1], pts: run });
       }
     };
     for (let i = 1; i < pts.length; i++) {
@@ -455,14 +462,14 @@ export function slantOf(unit) {
       const sign = Math.sign(dv);
       if (dv < 0) { du = -du; dv = -dv; }
       const ang = Math.atan2(du, dv) * 180 / Math.PI;
-      if (Math.abs(ang) >= 40) { flush(); run = [pts[i]]; dir = 0; continue; }
+      if (Math.abs(ang) >= within) { flush(); run = [pts[i]]; dir = 0; continue; }
       if (dir && sign && sign !== dir) { flush(); run = [pts[i - 1]]; }   // the pen reversed: a point
       run.push(pts[i]);
       if (sign) dir = sign;
     }
     flush();
   }
-  return wsum > 0 ? asum / wsum : null;
+  return out;
 }
 function pcaAngle(pts) {
   const mu = mean(pts.map((p) => p[0])), mv = mean(pts.map((p) => p[1]));

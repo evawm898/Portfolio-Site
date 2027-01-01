@@ -13445,7 +13445,11 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
 - **CONTEXT SLOTS (Eva, Jan 1; read `docs/hand-slots-plan.md` before touching `hand-slots*.js`, `hand-shear.js` or the target file's shape).** A letter's pick
   (`settings.targetPicks`) is its MAIN form and stands in every context slot; `settings.targetSlots` holds only the slots she gave a form of their own. Never move,
   copy or migrate the picks. Slots come from the derived classes and are keyed by their neighbours' letters. Every default is "the main form": the chooser must
-  never ask her to fill slots in. The shear is not to change until she has ruled on `#/picks`. Gate S50 / P50.
+  never ask her to fill slots in. She ruled on the shear the same day (next block). Gate S50 / P50.
+- **A LETTER CUT FROM A WORD IS READ BY `hand-stand.js` (Eva, Jan 1; read `docs/hand-stem-and-height-plan.md` before touching it, `drawnTo`, `readAgain`, `hand-index.js`).** Lean from
+  the stem only; S Q O C G (and s o c e) are never turned, and no stand-in measure for a round letter may be tried again. Height from where it stands, never the middle of its
+  low points: cut ends hang in the air. A dot is moved, never stretched. Her picks' letter, example and ink never change. The slant targets (18.9°, 22.1°) are rough and hers to move.
+  The full export is too large to hand over: ask for "export the letter list" (Settings, Data). Gate S51 / P50.
 - **CAPITALS, ONE SCALE, EVERY LETTER OPEN (Eva, Dec 30; read `docs/hand-capitals-and-scale-plan.md` before touching `hand-skeleton.js`, `stillGood`,
   `beingWritten`, `toTrueScale`, `onScale` or `chooserProgress`).**
   - Every letter needs a starting shape in `hand-skeleton.js`; one without fails nearly every word it is in, and flags the letters after it.
