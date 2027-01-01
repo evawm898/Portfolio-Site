@@ -1362,9 +1362,10 @@ export function knitRow(scene, opts) {
     // the take-down rollers pull the whole fabric at once: in a wave every knitting wale shares one
     // take-down (their mean, most of it left until the last needles have cast off: pulled down under a loop still on its hook, the
     // fabric tore that loop's head round), so neighbouring wales never shear against each other
+    // (opts.drop, the long row under a carriage: later still, as there are many more needles behind the last two)
     // (st.takeUp: a row that never ends, round a cylinder, where each wale is drawn down by how far past the feeder it is)
     if (st.takeUp) W.forEach(w => { w.k = st.takeUp(w); });
-    else if (wave) { const kn = W.filter(w => w.knits); if (kn.length) { const km = (kn.reduce((a, w) => a + w.k, 0) / kn.length) ** 12; kn.forEach(w => { w.k = km; }); } }
+    else if (wave) { const kn = W.filter(w => w.knits); if (kn.length) { const km = (kn.reduce((a, w) => a + w.k, 0) / kn.length) ** (opts.drop ? 12 : 4); kn.forEach(w => { w.k = km; }); } }
     return { pass, t, dir, W, cx: xAt(t), tau, acts };
   };
 
