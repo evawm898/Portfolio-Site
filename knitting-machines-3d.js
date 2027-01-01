@@ -1909,7 +1909,7 @@ export function mountActions3D(el, hooks) {
   lights(scene);
   const bed = makeBed(scene, xs, { ext: 1.6 * P, cutX: xs.map(x => x + 0.62) });
   makeBed(scene, xs.map(x => x + BACK_DX), { bed: 'back', ext: 1.6 * P, mat: new THREE.MeshStandardMaterial({ color: PAL.bed, transparent: true, opacity: 0.2, depthWrite: false, side: THREE.DoubleSide }) });
-  const row = knitRow(scene, { xs, back: true, fabricMoves: false, actions: () => hooks.acts().slice().reverse(), timing: { mode: 'wave', t0: 0.08, delta: 0.17, dur: 0.42, release: 0.14 } });
+  const row = knitRow(scene, { xs, back: true, fabricMoves: false, actions: () => hooks.acts().slice().reverse(), timing: { mode: 'wave', t0: 0.08, delta: 0.17, dur: 0.42, release: 0.13 } });
   const cam = new THREE.PerspectiveCamera(30, 16 / 9, 0.5, 400);
   const view = makeView(host, cam);
   const controls = new OrbitControls(cam, host.querySelector('canvas'));
