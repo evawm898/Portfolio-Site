@@ -741,6 +741,9 @@ before touching `bendPlant`, `axisBend`, `stemLadder`, `floretPose`, `occupancy`
 - BD0–BD4 (`tools/bloom-bend.mjs`) write the bend a second time and compare the file vertex by vertex, in both STL gates; the must-fail is
   `node tools/verify-bloom-bend.mjs --control`, spawned by the defaults bar. Panel route (au). Block 88 (19 rows, 1,727).
 - **New frozen phases go in `tools/bloom-frozen-phases.mjs`**, from phase97 on: `tools/bloom-harness.mjs` is at 23.4 MiB and the gate fails at 24.
+- **The tube works on an inflorescence (Eva, Jan 1 — `docs/bloom-tube-on-bells.md`), superseding "a floret does not inherit it".** The head and each
+  floret snap to their OWN petal count; TU7 and block 89 (`BELLS:`). Foot width and Hub size in place of Foot delicacy and Spread are
+  PROPOSED, NOT BUILT, and wait for the usability pass: read `docs/bloom-foot-and-hub-proposal.md` (measurements, conversion, open questions) first.
 - **A new control makes the starter designs stale** (`designs/seed/`: a missing field is reported on opening): run `node tools/bloom-seed-designs.mjs`.
 
 **THE DESIGN LIBRARY: SAVE AND OPEN DESIGNS, SYNCED, BEHIND ONE PASSPHRASE** (Dec 31, Eva's ruling — read `docs/bloom-library.md`

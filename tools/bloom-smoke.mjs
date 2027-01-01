@@ -2176,6 +2176,25 @@ export const SMOKE_BLOCKS = [
         path: 'BD0 nothing asked and nothing reported' },
     ],
   },
+  {
+    n: 89, title: 'the tube on an inflorescence (docs/bloom-tube-on-bells.md)',
+    anchor: 'BELLS: LILY OF THE VALLEY, fused (fusion height 0.55, spread 1.00, head rise 0.60)',
+    /* DERIVED BY THE HEADER'S OWN METHOD: the branches are the floret's own ring
+       at its own petal count (one ring; a slit whose snap differs from the
+       head's), the headless umbel that draws none of its own, and the refusal.
+       --conn is REQUIRED: a ring that missed its petals is a detached piece. */
+    conn: true,
+    rows: [
+      { label: 'BELLS: LILY OF THE VALLEY, fused (fusion height 0.55, spread 1.00, head rise 0.60)',
+        path: 'TU7 every floret one ring at the height asked, TU1 the head its own, BD1 the rings carried with their flowers, ID10 the florets clear of each other' },
+      { label: 'BELLS: slits — k 3 asked: an 8-petal head builds 2, the 6-petal florets 3',
+        path: 'TU1 and TU7 the two snaps, each at its own petal count' },
+      { label: 'BELLS: an UMBEL, head OFF (the florets fuse, no ring for the head)',
+        path: 'TU1 no ring for a head that is not built, TU7 the florets' },
+      { label: 'BELLS: GATED — size variance (unavailable on the head and the florets, inert)',
+        path: 'TU0 and TU7 refused alike on both' },
+    ],
+  },
 ];
 
 /* ---------- THE GUARD ------------------------------------------------ */

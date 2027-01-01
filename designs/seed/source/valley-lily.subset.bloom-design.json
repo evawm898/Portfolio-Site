@@ -36,6 +36,10 @@
     "pedicelAngle": 30,
     "floretHang": 1,
     "floretSide": "ONE_SIDE",
-    "floretRunEnd": 0.82
+    "floretRunEnd": 0.82,
+    "spread": 1,
+    "headRise": 0.6,
+    "tubeLayer1": 0,
+    "tubeHeight": 0.55
   }
 }

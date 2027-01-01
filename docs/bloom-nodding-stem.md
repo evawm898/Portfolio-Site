@@ -43,6 +43,7 @@ The page says so where it quotes a height ("measured along the stem, before it w
 
 ## Lily of the valley
 
+**[Jan 1: the starter design now has fused bells, `docs/bloom-tube-on-bells.md`; this is the plant as it first shipped, kept as the matrix row `NOD: LILY OF THE VALLEY`.]**
 The starter design `valley-lily`: a 120 × 3 mm stem arched 120°, five bells, 126,878 triangles, 6.1 MB, 0 open edges,
 one connected piece. Each bell is six 20 × 8 mm petals with a drawn curve along their length, cupped 0.5.
 

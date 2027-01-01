@@ -1,5 +1,5 @@
 /* ===================================================================
-   THE TUBE'S FUSION GATE — TU0..TU6 (corolla fusion, the build session).
+   THE TUBE'S FUSION GATE — TU0..TU7 (corolla fusion, the build session).
 
    `node tools/verify-bloom-tube.mjs [--control] [--quick]`
 
@@ -53,6 +53,13 @@
           shells and ONE connected piece (the connectedness gate's own voxel
           fill, sliced from its source) on every fused build, both modes.
 
+     TU7  EVERY FLORET FUSES TOO (Eva's ruling, Jan 1) — on a raceme, an umbel and
+          a mophead each floret unit's ring count, panels and fusion height against
+          the CONTROLS (the snap restated at `floretPetals`), and the ring's own
+          triangles inside the unit; a headless umbel draws no ring of its own.
+          The floret itself is also run through TU1-TU6 as a bloom of its own
+          (`floretState`, the state every floret is built from).
+
    WHAT IT DOES NOT SEE, said here so it is not mistaken for coverage: the
    fused seam is probed below RING_SAMPLE of the ring's height, so a ring that
    stops short of h (or a notch cut too deep) is TU2-blind there — the read-out
@@ -62,12 +69,13 @@
    a petal is not its subject; and nothing here judges how the fusion LOOKS —
    docs/img/bloom-tube-live.png is that.
 
-   --control runs SIX must-fails on a mutated COPY of bloom-geometry.js (each
+   --control runs EIGHT must-fails on a mutated COPY of bloom-geometry.js (each
    anchor checked to match exactly once before any runs): a ring panel dropped
    (the positive control — TU2), a slit fused shut (the negative control —
    TU3), the untrimmed ring (TU4), the notch reading its own mode only (TU5),
-   the snap's ties going up (TU1), and the eligibility forgetting the buckle
-   (TU0).
+   the snap's ties going up (TU1), the eligibility forgetting the buckle (TU0),
+   the floret pinned FREE again (TU7), and a headless umbel asking for a ring
+   on the head it does not have (TU7).
    =================================================================== */
 import fs from 'node:fs';
 import { flushAndExit } from './bloom-exit.mjs';
@@ -199,7 +207,17 @@ function buildStates() {
   S.push({ label: 'CURVE lobe: n 6 k 2 h 0.25 BLEND 1 (slit)', set: tubeSet({ ...CURVE, petalCount: 6 }, 2, 0.25, 1) });
   S.push({ label: 'CURVE lobe: the bell (n 5 k 0 h 0.40, tilt 75, cup 0.6)', set: tubeSet({ ...CURVE, petalCount: 5, petalTilt: 75, petalCup: 0.6 }, 0, 0.40, 1) });
   S.push({ label: 'CURVE lobe: petalWidth 22 x n 8 k 0 h 0.25', set: tubeSet({ ...CURVE, petalWidth: 22 }, 0, 0.25, 1) });
-  return QUICK ? S.filter((_, i) => i % 4 === 0 || /thin|snap|whorls|notch|CURVE/.test(S[i].label)) : S;
+  /* THE FLORETS (TU7): every kind of inflorescence, the head and the florets at
+     petal counts whose snaps differ, and one floret of each on its own */
+  const RACEME = { stemLength: 120, inflorescence: 'RACEME', floretNodes: 3, petalTilt: 55 }, UMBEL = { stemLength: 80, inflorescence: 'UMBEL', umbelFlorets: 4, floretScale: 0.6 };
+  for (const [name, set, k, h] of [['raceme, 8-petal head and 5-petal florets', RACEME, 0, 0.4], ['raceme, k 3 (head snaps to 2, a 6-petal floret keeps 3)', { ...RACEME, floretPetals: 6 }, 3, 0.25],
+    ['raceme, two whorls', { ...RACEME, layerCount: 2 }, 0, 0.25], ['raceme, sessile and whorled', { ...RACEME, pedicelLength: 0, floretPhyllotaxy: 'whorled', floretScale: 0.6 }, 0, 0.25],
+    ['umbel, head OFF', UMBEL, 0, 0.4], ['umbel, head ON', { ...UMBEL, umbelHead: 'ON' }, 0, 0.4], ['umbel of umbels', { ...UMBEL, ...R.UMBEL_DEPTH2_DEFAULTS, umbelDepth: '2', umbelRays: 3, umbelFlorets: 3 }, 0, 0.4]]) {
+    S.push({ label: `FLORETS: ${name}`, set: tubeSet(set, k, h, 1) });
+    /* a mophead's floret is built on its own reduced lattice, which only the whole plant sets up */
+    if (set.umbelDepth !== '2') S.push({ label: `FLORETS: one of ${name}`, set: tubeSet(set, k, h, 1), floret: true });
+  }
+  return QUICK ? S.filter((_, i) => i % 4 === 0 || /thin|snap|whorls|notch|CURVE|FLORETS/.test(S[i].label)) : S;
 }
 /* TU0's states: either side of every term of the predicate */
 const ELIGIBILITY = [
@@ -207,7 +225,10 @@ const ELIGIBILITY = [
   { set: { placement: 'CONTINUOUS' }, want: false }, { set: { placement: 'CONTINUOUS', hubShape: 'SPHERE' }, want: false },
   { set: { varianceSize: 0.1 }, want: false }, { set: { varianceForm: 0.1 }, want: false },
   { set: { buckleAmp: 0.2 }, want: false }, { set: { fringeCount: 4, petalTipEnd: 1 }, want: false },
-  { set: { petalInfill: 'VORONOI' }, want: false }, { set: { stemLength: 60, inflorescence: 'RACEME' }, want: false },
+  { set: { petalInfill: 'VORONOI' }, want: false },
+  /* an inflorescence is no longer a term (Eva's ruling, Jan 1); every other term still holds on one */
+  { set: { stemLength: 60, inflorescence: 'RACEME' }, want: true }, { set: { stemLength: 60, inflorescence: 'UMBEL' }, want: true },
+  { set: { stemLength: 60, inflorescence: 'RACEME', petalInfill: 'VORONOI' }, want: false }, { set: { stemLength: 60, inflorescence: 'UMBEL', buckleAmp: 0.2 }, want: false },
   /* (the slot-role term went with the role table, Q3.4; per-layer values are
      the term that replaced it, either side of the toggle) */
   { set: { stemLength: 60 }, want: true }, { set: { layerCount: 2, layerPhase: 0, scopeLayers: 'ON' }, want: false },
@@ -216,7 +237,7 @@ const ELIGIBILITY = [
 ];
 
 /* ---------------- one run over one geometry module ---------------- */
-async function run(G, { log = true } = {}) {
+async function run(G, { log = true, only = null } = {}) {
   const fails = [];
   const fail = (s) => { fails.push(s); if (log) console.log(`  FAIL ${s}`); };
   const pred = R.PREDICATES.tubeEligible;
@@ -234,9 +255,44 @@ async function run(G, { log = true } = {}) {
       if (d) fail(`TU0: ${JSON.stringify(e.set)} is unavailable and a ring asked there moved ${d < 0 ? 'the triangle count' : `${d} floats`} — not inert`);
     }
   }
+  /* TU6, on any build */
+  const solid = async (S, mode, P) => {
+    const bd = boundaryAndDirected(P);
+    if (bd.boundary) fail(`TU6: ${S.label} [${mode}] ${bd.boundary} boundary edges`);
+    if (bd.directed) fail(`TU6: ${S.label} [${mode}] ${bd.directed} directed-edge mismatches`);
+    if (mode === 'export' || !QUICK) {
+      const { orientation } = await import('./bloom-self-intersection.mjs');
+      const o = orientation(Array.from(P));
+      if (o.inward) fail(`TU6: ${S.label} [${mode}] ${o.inward} shell(s) wound inward`);
+      const pieces = connectedPieces(P);
+      if (pieces !== 1) fail(`TU6: ${S.label} [${mode}] ${pieces} connected pieces`);
+    }
+  };
+  /* TU7: each floret unit against the controls */
+  const florets = (S, mode, st, built) => {
+    const at = `${S.label} [${mode}]`, n = Math.round(st.floretPetals), units = built.inflorescenceBuilt.units;
+    if (!units.length) fail(`TU7: ${at} built no floret — vacuous`);
+    if (String(st.inflorescence) === 'UMBEL' && String(st.umbelHead) === 'OFF' && built.tube.rings.length) fail(`TU7: ${at} has no head and drew ${built.tube.rings.length} ring(s) for it`);
+    units.forEach((U, i) => {
+      const t = U.tube;
+      if (!t || t.n !== n || t.h !== Number(st.tubeHeight) || t.blend !== Number(st.tubeBlend)) return fail(`TU7: ${at} floret unit ${i} carries ${t ? `n ${t.n}, height ${t.h}, blend ${t.blend}` : 'no tube record'}; the controls ask n ${n}, height ${st.tubeHeight}, blend ${st.tubeBlend}`);
+      for (let L = 0; L < Math.round(st.layerCount); L++) {
+        const want = snapRestated(Math.round(st[`tubeLayer${L + 1}`]), n), r = t.rings.find((x) => x.layer === L);
+        if (t.layers[L].k !== want) fail(`TU7: ${at} floret unit ${i} whorl ${L + 1} built k ${t.layers[L].k}, the ruling's snap at ${n} petals says ${want}`);
+        if ((want !== n) !== !!(r && r.triTo > r.triFrom)) fail(`TU7: ${at} floret unit ${i} whorl ${L + 1} asks k ${want} of ${n} and ${r ? 'a ring was' : 'no ring was'} built`);
+      }
+    });
+  };
   const rows = [];
   for (const S of buildStates()) {
-    const st = stateOf(S.set);
+    if (only && !only.test(S.label)) continue;
+    let st = stateOf(S.set);
+    /* one floret of it, as a bloom of its own: the state the builder hands every
+       floret, straight up on a stalk */
+    if (S.floret) {
+      const plan = G.buildBloomInto(new G.MeshBuilder({ exportMode: true }), st, {}).inflorescence;
+      st = G.floretState(st, plan, Math.max(plan.pedicelLenMm, 10), 0);
+    }
     const n = Math.round(st.petalCount), layers = Math.round(st.layerCount);
     const per = {};
     for (const mode of ['live', 'export']) {
@@ -250,7 +306,10 @@ async function run(G, { log = true } = {}) {
         const want = snapRestated(Math.round(st[`tubeLayer${L + 1}`]), n);
         if (t.layers[L].k !== want) fail(`TU1: ${S.label} [${mode}] whorl ${L + 1} asked ${st[`tubeLayer${L + 1}`]} built ${t.layers[L].k}, the ruling's snap says ${want}`);
       }
-      if (!t.active) continue;
+      if (built.inflorescence && built.inflorescence.present) florets(S, mode, st, built);
+      const headless = built.inflorescence && built.inflorescence.headOff;
+      if (headless && t.active) { fail(`TU7: ${S.label} [${mode}] has no head and its own plan is active`); continue; }
+      if (!t.active) { if (built.inflorescence && built.inflorescence.present) await solid(S, mode, P); continue; }
       /* the FREE build's own midribs — the reference the ring does not own */
       const free = {}; for (let i = 1; i <= 6; i++) free[`tubeLayer${i}`] = 40;
       const fb = G.buildBloomInto(new G.MeshBuilder({ exportMode: mode === 'export' }), { ...st, ...free }, { capability: { tubeLobe: () => null } });
@@ -328,17 +387,7 @@ async function run(G, { log = true } = {}) {
       const bar = COINCIDENT_BAND_MM * boundaryMm;
       per[mode].coincident = coincident; per[mode].onHub = onHub;
       if (coincident > bar) fail(`TU4: ${S.label} [${mode}] ${coincident.toFixed(2)} mm² of ring drawn on another shell's surface (within ${COINCIDENT_MM} mm), over the ${bar.toFixed(2)} mm² sliver its trim boundary admits`);
-      /* TU6 */
-      const bd = boundaryAndDirected(P);
-      if (bd.boundary) fail(`TU6: ${S.label} [${mode}] ${bd.boundary} boundary edges`);
-      if (bd.directed) fail(`TU6: ${S.label} [${mode}] ${bd.directed} directed-edge mismatches`);
-      if (mode === 'export' || !QUICK) {
-        const { orientation } = await import('./bloom-self-intersection.mjs');
-        const o = orientation(Array.from(P));
-        if (o.inward) fail(`TU6: ${S.label} [${mode}] ${o.inward} shell(s) wound inward`);
-        const pieces = connectedPieces(P);
-        if (pieces !== 1) fail(`TU6: ${S.label} [${mode}] ${pieces} connected pieces`);
-      }
+      await solid(S, mode, P);
     }
     /* TU5 */
     const a = per.live, b = per.export;
@@ -366,19 +415,25 @@ const MUTANTS = [
   { id: 'the-notch-reads-its-own-mode', names: 'TU5', from: '      const Wo = other && other[L] ? other[L].W[p] : W;', to: '      const Wo = W;' },
   { id: 'the-snap-ties-go-up', names: 'TU1', from: '  for (const k of tubeValidK(N)) if (Math.abs(k - a) < Math.abs(best - a)) best = k;', to: '  for (const k of tubeValidK(N)) if (Math.abs(k - a) <= Math.abs(best - a)) best = k;' },
   { id: 'the-eligibility-forgets-the-buckle', names: 'TU0', from: '  if (Math.abs(Number(state.buckleAmp) || 0) > 0) return false;\n', to: '' },
+  { id: 'the-floret-is-pinned-free-again', names: 'TU7', from: "    ...PEDICEL_PINS,\n    petalCount: plan.floretPetals,", to: "    ...Object.fromEntries(Array.from({ length: MAX_LAYERS }, (_, i) => [`tubeLayer${i + 1}`, TUBE_K_MAX])),\n    ...PEDICEL_PINS,\n    petalCount: plan.floretPetals,", florets: true },
+  { id: 'a-headless-umbel-asks-for-a-ring', names: 'TU7', from: '  if (plan.active && umbelHeadIsAbsent(state)) plan = { ...plan, active: false, headless: true };\n', to: '', florets: true },
 ];
 async function control() {
   const src = fs.readFileSync(path.join(ROOT, 'bloom-geometry.js'), 'utf8');
   for (const m of MUTANTS) { const c = src.split(m.from).length - 1; if (c !== 1) { console.error(`REFUSED: mutant ${m.id}'s anchor matches ${c} times (want 1) — the geometry moved`); await flushAndExit(2); } }
   let bad = 0;
+  const only = (argv.find((a) => a.startsWith('--only=')) || '').slice(7);
+  if (only) console.log(`  a SUBSET: only ${only}`);
   for (const m of MUTANTS) {
+    if (only && !only.split(',').includes(m.id)) continue;
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tube-mut-'));
     /* bloom-geometry.js imports ./bloom-curve.js (F3-global), so a copy written beside it needs the sampler too */
     fs.copyFileSync(new URL('../bloom-curve.js', import.meta.url), path.join(dir, 'bloom-curve.js'));
     const f = path.join(dir, 'bloom-geometry.mjs');
     fs.writeFileSync(f, src.replace(m.from, () => m.to));
     const G = await import(pathToFileURL(f).href);
-    const { fails } = await run(G, { log: false });
+    /* each must-fail runs on its own subject: the floret states for the two floret defects, the rest for the others */
+    const { fails } = await run(G, { log: false, only: m.florets ? /^FLORETS: (raceme, 8|umbel, head OFF)/ : /^(?!FLORETS)/ });
     const fired = new Set(fails.map((x) => x.split(':')[0]));
     const ok = fired.has(m.names);
     if (!ok) bad++;
@@ -390,14 +445,14 @@ async function control() {
 if (import.meta.url === `file://${process.argv[1]}`) {
   const t0 = Date.now();
   if (argv.includes('--control')) {
-    console.log('verify-bloom-tube --control: six must-fails on a mutated copy of bloom-geometry.js');
+    console.log('verify-bloom-tube --control: eight must-fails on a mutated copy of bloom-geometry.js');
     const bad = await control();
-    console.log(bad ? `FAILED — ${bad} mutant(s) not caught by the clause they name` : `PASS — all ${MUTANTS.length} mutants caught by the clause they name (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+    console.log(bad ? `FAILED — ${bad} mutant(s) not caught by the clause they name` : `PASS — ${argv.some((a) => a.startsWith('--only=')) ? 'every mutant run was' : `all ${MUTANTS.length} mutants`} caught by the clause they name (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
     await flushAndExit(bad ? 1 : 0);
   }
   const G = await import(pathToFileURL(path.join(ROOT, 'bloom-geometry.js')).href);
-  console.log(`verify-bloom-tube: TU0-TU6 over ${buildStates().length} states x both modes${QUICK ? ' (--quick)' : ''}`);
+  console.log(`verify-bloom-tube: TU0-TU7 over ${buildStates().length} states x both modes${QUICK ? ' (--quick)' : ''}`);
   const { fails } = await run(G);
-  console.log(fails.length ? `FAILED — ${fails.length} finding(s)` : `PASS — TU0-TU6 hold (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
+  console.log(fails.length ? `FAILED — ${fails.length} finding(s)` : `PASS — TU0-TU7 hold (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
   await flushAndExit(fails.length ? 1 : 0);
 }

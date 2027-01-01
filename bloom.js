@@ -3082,6 +3082,14 @@ function infillLine(petals) {
    count (the snap's own answer), the ring's top row and station, the flare's
    rows and the notch — each read off the builder's own record, never re-derived
    here. Absent while every whorl is FREE. */
+function floretTubeLine(inflo) {
+  const t = inflo && inflo.units && inflo.units[0] && inflo.units[0].tube;
+  if (!t || !t.active) return '';
+  return t.rings.map((r) => {
+    const lay = t.layers[r.layer];
+    return `TUBE${t.layers.length > 1 ? ` whorl ${r.layer + 1}` : ''}, each floret: ${r.k === 0 ? 'one closed ring' : `${r.k} panel${r.k === 1 ? '' : 's'}`}${lay.snapped ? ` (asked ${lay.asked}, SNAPPED to the nearest valid count)` : ''}, fused to u ${r.uTop.toFixed(3)} on ${t.n} petals\n`;
+  }).join('');
+}
 function tubeLine(t) {
   if (!t || !t.active || !t.rings.length) return '';
   return t.rings.map((r) => {
@@ -4017,7 +4025,7 @@ function summarise(ui, acc, mode, rings, fr, petals, built = null) {
        + (capability ? ` · capability ${capability.label}` : '') + `\n`
        + (rings.length > 1 ? ringLine : '')
        + fanLine(fr)
-       + (built ? tubeLine(built.tube) : '')
+       + (built ? tubeLine(built.tube) + floretTubeLine(built.inflorescenceBuilt) : '')
        + (built ? varianceLine(built.variance) : '')
        + (built ? formVarianceLine(built.formVariance, built.petalsAll) : '')
        + (built ? spacingVarianceLine(built.spacingVariance, built.neighbour) : '')
@@ -5367,6 +5375,7 @@ window.__bloomMetrics = () => ({
       omissionAsked: U.omissionAsked, omissionBuilt: U.omissionBuilt,
       omitted: U.omitted ? U.omitted.slice() : null,
       floretState: { ...U.floretState },
+      tube: U.tube ? JSON.parse(JSON.stringify(U.tube)) : null,
     })),
     placed: lastInfloBuilt.placed.map((q) => ({
       unit: q.unit, lengthMm: q.lengthMm, sessile: q.sessile, wallReachR: q.wallReachR,
