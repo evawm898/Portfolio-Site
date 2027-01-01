@@ -42,7 +42,7 @@ Measured on her file of Jan 1 (52 letters). Every stored height reproduces from 
 - **Capitals, 18.9°:** the middle of 34 capitals she wrote alone, each read whole, curves and all. By the stem, the ten straight-stemmed capitals she chose
   (B D F H I J L P R T) run from 14° to 28°, middle 21.4°. Best number available, not a precise one.
 - **Lowercase, 22.1°:** 784 letters written alone, also read whole. The 14 stemmed ones she chose run from 19° to 37°, middle 26.6°.
-- So both targets may be a few degrees too upright. They were NOT changed: that is Eva's. The letter list carries each stem's lean, which will say.
+- So both targets are too upright. Eva ruled the same day that they are wrong: worked out again from stems in `hand-slant.js`, shown and not yet applied. See `docs/hand-slant-target-plan.md`.
 
 ## The last foot put back (`hand-foot.js`, Eva, later on Jan 1)
 

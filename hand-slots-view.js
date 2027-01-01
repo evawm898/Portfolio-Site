@@ -7,10 +7,11 @@
    one; a slot is opened only by a tap, and put back by another. */
 
 import { slotsOf, slotText, slotsReport, wordsText, notFirst, ownAt, ownCount, giveOwn, backToMain, earlier, SLOT_N, SLOT_LEAST } from './hand-slots.js';
-import { shearedPicks, shearText, leftAlone, leftText, stemRows, stemText, stemSays, pairSvg, capSlantBasis, basisText, SHEAR_SHOWN } from './hand-shear.js';
+import { shearedPicks, shearText, leftAlone, leftText, stemRows, stemText, stemSays, pairSvg, SHEAR_SHOWN } from './hand-shear.js';
 import { feetOf, footText, footSvg, clippedOf, clippedText } from './hand-foot.js';
 import { examplesOf, kindsOf } from './hand-ideal.js';
 import { unitOf } from './hand-choose.js';
+import { slantTargets, targetText, wouldTurn, turnSays, turnsText } from './hand-slant.js';
 
 const FIRST = 6;                       // slots drawn before the rest are folded away
 export const ASKED_LETTERS = 'TFRS';   // the four she feels most strongly about (Eva, Jan 1)
@@ -57,13 +58,25 @@ export function mount({ $, esc, here }) {
     await draw(0, FIRST);
   }
 
+  /* The slant from her stems, over everything she has written: worked out once for what is loaded. */
+  let made = { of: null, t: null };
+  const targets = () => { const { glyphs, sys } = here.data(); if (made.of !== sys) made = { of: sys, t: slantTargets(sys.natural, glyphs, unitOf) }; return made.t; };
+  async function slantPart() {
+    const host = $('picksTarget'), { sys } = here.data();
+    host.innerHTML = '<p class="hd-trend">Reading every stem you have written…</p>';
+    await pause();
+    if (here.data().sys !== sys) return;
+    const t = targets(), rows = wouldTurn(here.picks(), t);
+    host.innerHTML = `${targetText(t, sys).map((x) => `<p>${esc(x)}</p>`).join('')}${rows.length ? `<p>${esc(turnsText(rows))}</p><div class="hd-cat-scroll"><table class="hd-slot-table"><thead><tr><th>letter</th><th>its stem</th><th>turned today</th><th>would be turned</th></tr></thead><tbody>${rows.map((r) => `<tr data-would="${esc(r.ch)}"><td>${esc(r.ch)}</td>${turnSays(r).map((x) => `<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}`;
+  }
+
   /* /hand#/picks */
   function report() {
-    const { glyphs, sys } = here.data(), letters = [...ASKED_LETTERS].filter((ch) => glyphs.has(ch)), rows = shearedPicks(here.picks(), here.own());
-    return [...letters.flatMap((ch) => slotsReport(ch, slotsFor(ch))), '', `Turned ${SHEAR_SHOWN}° or more: ${rows.length}.`, ...rows.map((r) => `  ${r.ch}${r.key ? ` (${slotText(r.key)})` : ''}${r.word ? ` from “${r.word}”` : ''}: ${shearText(r)}`), ...leftText(leftAlone(here.picks())), '', ...stemText(stemRows(here.picks())), ...stemRows(here.picks()).map((r) => `  ${r.ch}: ${stemSays(r).join(', ')}`), '', ...clippedText(clippedOf(here.picks(), glyphs)), '', 'The last foot, before and after:', ...feetOf(here.picks()).map((r) => `  ${footText(r)}`), '', ...basisText(capSlantBasis(sys.natural, glyphs, unitOf))].join('\n');
+    const { glyphs, sys } = here.data(), letters = [...ASKED_LETTERS].filter((ch) => glyphs.has(ch)), rows = shearedPicks(here.picks(), here.own()), would = wouldTurn(here.picks(), targets());
+    return [...letters.flatMap((ch) => slotsReport(ch, slotsFor(ch))), '', `Turned ${SHEAR_SHOWN}° or more: ${rows.length}.`, ...rows.map((r) => `  ${r.ch}${r.key ? ` (${slotText(r.key)})` : ''}${r.word ? ` from “${r.word}”` : ''}: ${shearText(r)}`), ...leftText(leftAlone(here.picks())), '', ...stemText(stemRows(here.picks())), ...stemRows(here.picks()).map((r) => `  ${r.ch}: ${stemSays(r).join(', ')}`), '', ...clippedText(clippedOf(here.picks(), glyphs)), '', 'The last foot, before and after:', ...feetOf(here.picks()).map((r) => `  ${footText(r)}`), '', ...targetText(targets(), sys), turnsText(would), ...would.map((r) => `  ${r.ch}: stem ${turnSays(r).join(' | ')}`)].join('\n');
   }
   function picksPage() {
-    const { glyphs, sys } = here.data(), table = (ch) => {
+    const { glyphs } = here.data(), table = (ch) => {
       const s = slotsFor(ch).filter((x) => x.n || x.flagged);
       if (!s.length) return `<section data-slots-of="${esc(ch)}"><h3>${esc(ch)}</h3><p class="hd-trend">No ${esc(ch)} in your words yet.</p></section>`;
       return `<section data-slots-of="${esc(ch)}"><h3><a href="#/choose/${encodeURIComponent(ch)}">${esc(ch)}</a> <span class="hd-item-earlier">${some(s.reduce((a, x) => a + x.n, 0), 'clean example')}</span></h3>
@@ -79,7 +92,7 @@ export function mount({ $, esc, here }) {
     $('picksStems').innerHTML = `${stemText(stems).map((t) => `<p>${esc(t)}</p>`).join('')}<details><summary>every letter</summary><div class="hd-cat-scroll"><table class="hd-slot-table"><thead><tr><th>letter</th><th>stem</th><th>turned</th></tr></thead><tbody>${stems.map((r) => `<tr data-stem-of="${esc(r.ch)}"><td>${esc(r.ch)}</td>${stemSays(r).map((t) => `<td>${esc(t)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
     $('picksEnds').innerHTML = `<p>${esc(ends[0])}</p>${ends.length > 1 ? `<ul>${ends.slice(1).map((t) => `<li>${esc(t.trim())}</li>`).join('')}</ul>` : ''}`;
     $('picksLeft').innerHTML = leftText(leftAlone(here.picks())).map((t) => `<p>${esc(t)}</p>`).join('');
-    $('picksBasis').innerHTML = basisText(capSlantBasis(sys.natural, glyphs, unitOf)).map((t) => `<p>${esc(t)}</p>`).join('');
+    return slantPart();
   }
   const take = (ch, key, entry) => here.save(giveOwn(here.own(), ch, key, entry), ch);
   return { forLetter, picksPage, report, slotsFor, take };

@@ -21,7 +21,7 @@
    ruled line: the float above the line is shown beside the x-height (xhLine,
    float) and is never fitted or ranked on (Dec 19). */
 
-import { standingOf, stemOf, marksOf, STEMLESS, READING } from './hand-stand.js';
+import { standingOf, stemOf, marksOf, STEMLESS, READING, WHOLE, IN_USE } from './hand-stand.js';
 import { heightsOf, slantOf, READERS, overlayOf, distinguishability, shapePoints, shapeDistance, resampleStep } from './hand-score.js';
 import { recordsOf, instancesOf, median, silhouette, XH_LETTERS, ASC_LETTERS, DESC_LETTERS, DIAGONAL, evenlySpaced } from './hand-catalogue.js';
 import { specimenUnits } from './hand-capture.js';
@@ -110,6 +110,7 @@ export function systemOf(records) {
     xhLine: median(pool(xhL, 'lineTops')), float: median(pool(xhL, 'floats')),
     own: new Map([...perLetter].map(([ch, v]) => [ch, median(v.tops.filter((x) => x != null))])),
     natural: by,
+    slantRead: WHOLE,                  // how `slant` and `capSlant` were measured (hand-stand.js): slantOf, above. hand-slant.js has them by the stem
     instances: inst.natural.length,
   };
   // tolerances: her own letter-to-letter spread (MAD of per-letter medians), floored
@@ -241,11 +242,10 @@ export function measureVariant(ch, units, sys) {
    stretched: it keeps its own shape and the gap she left under it. Stretched
    with its stem, a dot went to 3.08 x-heights on an i and 2.23 on a j.
 
-   WHAT THE CAPITALS' TARGET RESTS ON (sys.capSlant, 18.9 degrees in Eva's file
-   of Jan 1, 2027): 34 capitals she wrote alone, each read by slantOf, whole.
-   Read by the stem, the ten straight-stemmed capitals she chose (B D F H I J L
-   P R T) run from 14 to 28 degrees, middle 21. It is the best number there is; it is not a precise
-   one, and nothing should be tuned to a fraction of it. */
+   THE SLANTS TURNED TO (sys.slant, sys.capSlant) ARE WRONG AND KNOWN TO BE (Eva,
+   Jan 1): they are read from whole letters, bowls and all, where a letter's own
+   lean is its stem's. hand-slant.js has them from stems; not applied until she
+   has seen what it does (docs/hand-slant-target-plan.md). */
 export function regularise(m, sys) {
   const base = m.overlay && m.overlay.median;
   if (!base) return null;
@@ -598,7 +598,7 @@ export function emptySpec() {
     note: 'The target hand: per letter, the form Eva picked on /hand#/choose and its parameters regularised onto her system. Units: x-heights, v up from the baseline; slants in degrees from vertical, + leaning right. A letter\'s own entry is its main form; each of its `slots` is a place it stands in (the letters before and after), and uses the main form where `form` is null. Nothing reads this file yet.',
     system: null, letters: [] };
 }
-const sysRecord = (sys) => (sys ? { slant: r3(sys.slant), capSlant: r3(sys.capSlant), capSlantFallback: !!sys.capSlantFallback, xh: r3(sys.xh), asc: r3(sys.asc), cap: r3(sys.cap), desc: r3(sys.desc), n: sys.n } : null);
+const sysRecord = (sys) => (sys ? { slant: r3(sys.slant), capSlant: r3(sys.capSlant), capSlantFallback: !!sys.capSlantFallback, xh: r3(sys.xh), asc: r3(sys.asc), cap: r3(sys.cap), desc: r3(sys.desc), n: sys.n, ...(sys.slantRead ? { slantRead: { target: sys.slantRead, letters: IN_USE.letters } } : {}) } : null);
 /* A pick's or an entry's form number: version 1 stored `variant: 'A'`. */
 export const formOf = (e) => (Number.isInteger(e.form) ? e.form : formNumber(e.variant));
 const numbered = ({ variant, ...e }) => ({ ...e, form: formOf({ variant, form: e.form }) });
@@ -634,6 +634,8 @@ export function mergeSpec(doc, picks, sys, now, dropped = [], where = null) {
     by.set(ch, { ...e, slots: next });
     if (!sameSlots(e.slots || [], next)) changed = true;
   }
+  // a slant says how it was measured: a file whose slant does not, or that was measured another way, is written again
+  if (sys && sys.slantRead && by.size && (!base.system || !base.system.slantRead || base.system.slantRead.target !== sys.slantRead || base.system.slantRead.letters !== IN_USE.letters)) changed = true;
   const order = (a, b) => { const ia = LETTER_ORDER.indexOf(a.letter), ib = LETTER_ORDER.indexOf(b.letter); return ia - ib; };
   return {
     ...base, version: SPEC_VERSION,
