@@ -9,11 +9,14 @@ import { buildFrame, exportSvg, toneAcross, profileFor, rinceauBandFloor } from 
 import { buildRelief, exportStl } from './frame-relief.js';
 import { ProfileEditor } from './frame-profile-editor.js';
 import { withOrnament } from './frame-filigree.js';
+import { meyerKind } from './frame-tracery.js';
 import { withPattern } from './frame-pattern.js';
 import { measurePrint } from './frame-print.js';
 
 /* ---------------- state ---------------- */
 let params = { ...DEFAULTS };
+// a link may open the page on a compass window: ?tracery=compass
+if (new URLSearchParams(location.search).get('tracery') === 'compass') params.tracery = 'compass';
 let profile = PROFILE_PRESETS[DEFAULTS.profilePreset].map((p) => [...p]);  // the editor's points
 let model = null;
 let relief = null;       // buildRelief(model): what Get STL writes and the Relief view draws
@@ -53,6 +56,8 @@ for (const s of PARAM_SPEC) {
       profile = PROFILE_PRESETS[params.profilePreset].map((p) => [...p]);
       editor.setPoints(profile);
     }
+    if (s.id === 'ornBottom') bottomByPage = false;
+    if (s.id === 'meyer') composeBottom();
     writeOutputs(); applyVisibility(); scheduleBuild();
   });
   // the profile editor sits directly under the preset select
@@ -66,6 +71,15 @@ for (const s of PARAM_SPEC) {
       onCommit: (pts) => { profile = pts; markCustom(); scheduleBuild(); },
     });
   }
+}
+/* Meyer's frames carry ornament at the bottom too, and Bottom centre starts
+   off: choosing a Composition turns it on (the panel shows it), and going back
+   to Standard undoes that, unless a hand has set it since. */
+let bottomByPage = false;
+function composeBottom() {
+  const on = params.meyer !== 'off';
+  if (on && params.ornBottom === 'off') { params.ornBottom = 'on'; bottomByPage = true; } else if (!on && bottomByPage) { params.ornBottom = 'off'; bottomByPage = false; }
+  ctrlEl.ornBottom.querySelector('select').value = params.ornBottom;
 }
 function markCustom() {
   if (params.profilePreset === 'custom') return;
@@ -92,6 +106,7 @@ document.getElementById('advBtn').addEventListener('click', () => setAdvanced(!a
 
 function loadParams(p, prof) {
   params = { ...DEFAULTS, ...p };
+  bottomByPage = false;
   profile = prof ? prof.map((q) => [...q]) : profileFor(params, profile).map((q) => [...q]);
   if (prof) params.profilePreset = 'custom';
   editor.setPoints(profile);
@@ -205,6 +220,10 @@ function writeReadout() {
   if (info.kind === 'arch') {
     const lights = info.lights.length ? `${info.lights.length} lights, sub-arches spring at <b>${info.subSpringY.toFixed(1)} mm</b>` : 'one light, no mullions';
     skelLines = `spring line <b>${info.springY.toFixed(1)} mm</b>, apex <b>${info.apexY.toFixed(1)} mm</b>, arc radius <b>${info.R.toFixed(1)} mm</b>\n${lights}`;
+    const t = model.tracery;
+    if (p.tracery === 'compass') skelLines = `spring line <b>${info.springY.toFixed(1)} mm</b>, apex <b>${info.apexY.toFixed(1)} mm</b>\ntracery by compass: <b>${p.tracFamily}</b> arch, <b>${p.tracLights}</b> light${+p.tracLights > 1 ? 's' : ''}, seed <b>${p.tracSeed}</b>`
+      + (t ? ` — ${t.picks.map((q) => `${q.at}: <b>${q.fill}</b>`).join(', ')}\nthinnest bar <b>${t.leastBar.toFixed(2)} mm</b>, smallest opening left open <b>${t.leastOpening == null ? '—' : t.leastOpening.toFixed(2) + ' mm'}</b>`
+        + t.refused.slice(0, 6).map((q) => `\n<span class="warn">NOT BUILT — ${q.at}: ${q.fill}, ${q.what} would be ${q.mm.toFixed(2)} mm</span>`).join('') + (t.refused.length > 6 ? `\n<span class="warn">and ${t.refused.length - 6} more tries under the floor</span>` : '') : '');
   } else if (info.kind === 'rect') {
     skelLines = `rectangle, centreline <b>${(2 * info.a).toFixed(1)} × ${(2 * info.b).toFixed(1)} mm</b>, corners <b>${p.cornerTreatment}</b>${p.cornerTreatment !== 'mitre' ? ` <b>${info.cornerSize.toFixed(1)} mm</b>` : ''}\nclosed loop, <b>${model.spines[0].pts.length}</b> vertices, seam at the bottom centre`;
   } else {
@@ -230,7 +249,7 @@ function writeReadout() {
   ].join('\n');
   const reliefLine =
     `relief <b>${r.widthMm.toFixed(1)} × ${r.heightMm.toFixed(1)} × ${r.depthMm.toFixed(1)} mm</b> (scale ${r.scale.toFixed(3)}), <b>${r.triangles}</b> triangles · `
-    + `band <b>${r.bandW.toFixed(2)} mm</b>${info.kind === 'arch' && p.mullions > 0 ? `, mullion <b>${r.mullW.toFixed(2)} mm</b>` : ''}, plate <b>${r.plateT.toFixed(2)} mm</b>, relief depth <b>${r.reliefDepth.toFixed(2)} mm</b> · interior <b>${p.lights}</b>${r.panelT != null ? ` (${r.panelT.toFixed(2)} mm plate)` : ''}\n`
+    + `band <b>${r.bandW.toFixed(2)} mm</b>${info.kind === 'arch' && !model.tracery && p.mullions > 0 ? `, mullion <b>${r.mullW.toFixed(2)} mm</b>` : ''}, plate <b>${r.plateT.toFixed(2)} mm</b>, relief depth <b>${r.reliefDepth.toFixed(2)} mm</b> · interior <b>${p.lights}</b>${r.panelT != null ? ` (${r.panelT.toFixed(2)} mm plate)` : ''}\n`
     + `floor: ${r.floorNote}${floorWarn ? '\n' + floorWarn : ''}`;
   const o = model.ornament;
   const ornLine = o && o.layout === 'flow' && o.mode === 'drawn'
@@ -250,7 +269,7 @@ function writeReadout() {
       + o.told.map((t) => `\n<span class="warn">ORNAMENT — ${t}</span>`).join('')
     : o
     ? (o.layout === 'rinceau'
-      ? `ornament <b>a rinceau</b> — one stem per run (${o.weight.runs.map((r) => `${r.from}→${r.to}`).join(', ')}, mirrored), seated on the molding · hierarchy <b>${o.weight.h.toFixed(2)}</b>: `
+      ? `ornament <b>a rinceau</b> — one stem per run (${o.weight.runs.map((r) => `${r.from}→${r.to}`).join(', ')}, mirrored), seated on the molding${info.kind !== 'arch' && p.meyer !== 'off' ? ` · composition <b>${meyerKind(p, model.box) === 'mon' ? 'one axis' : 'two axes'}</b>${p.ornBottom === 'off' ? ' (its bottom ornament is switched off)' : ''}` : ''} · hierarchy <b>${o.weight.h.toFixed(2)}</b>: `
         + `junction motifs <b>${o.motifs.map((m) => `${m.kind} at ${m.anchor}`).join(', ') || 'none'}</b> · <b>${o.items.length}</b> volutes per side, turns drawn <b>${o.items.length ? `${Math.min(...o.items.map((it) => it.curves[0].info.turnsDrawn)).toFixed(2)}–${Math.max(...o.items.map((it) => it.curves[0].info.turnsDrawn)).toFixed(2)}` : '—'}</b>, <b>${o.items.reduce((n, it) => n + it.curves.length - 1, 0)}</b> acanthus leaves · `
       : `ornament <b>${o.groups.length}</b> groups (${o.groups.map((g) => g.anchor).join(', ')}, mirrored), `)
       + `<b>${o.curves.filter((c) => c.kind !== 'leaf').length}</b> scrolls, <b>${o.curves.filter((c) => c.kind === 'leaf').length}</b> leaves · lead <b>${o.length.toFixed(1)} mm</b>, `
@@ -305,6 +324,7 @@ window.__frame = {
   pattern: () => (model.pattern ? { kind: model.pattern.kind, beads: model.pattern.beads.length, leaves: model.pattern.leaves.length, told: model.pattern.told } : null),
   ornament: () => (model.ornament ? { groups: model.ornament.groups.map((g) => ({ group: g.group, anchor: g.anchor, push: g.push, wires: g.curves.length * 2 })), wires: model.ornament.curves.length, told: model.ornament.told } : null),
   model: () => ({ info: { ...model.info, anchors: Object.fromEntries(Object.entries(model.info.anchors).map(([k, a]) => [k, { spine: a.spine, index: a.index, pt: a.pt }])) }, box: model.box, strokes: model.strokes, bands: model.bands.map((b) => ({ id: b.id, hatch: b.hatch.length, cross: b.cross.length, creases: b.creases.length, tone: b.tone, weights: b.hatch.map((h) => h.weight) })) }),
+  tracery: () => (model.tracery ? { picks: model.tracery.picks, refused: model.tracery.refused.length, webs: model.tracery.webs.length, bars: model.tracery.spines.length, leastBar: model.tracery.leastBar, leastOpening: model.tracery.leastOpening } : null),
   setAdvanced: (on) => setAdvanced(on),
   readout: () => document.getElementById('readout').textContent,
   controls: () => Object.fromEntries(PARAM_SPEC.map((s) => [s.id, !ctrlEl[s.id].hidden])),
