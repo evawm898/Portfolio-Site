@@ -1,6 +1,6 @@
 {
   "generated": "tools/pwa/build-offline-manifest.mjs — do not edit by hand",
-  "version": "f79a5474267a",
+  "version": "9faeb76e77b7",
   "core": { "bytes": 652811, "entries": [
     {"url":"/","hash":"406fd1be9641ccc1","bytes":5739,"type":"page","title":"Eva Maskalenko — Wearable Tech & Materials Design","file":"index.html"},
     {"url":"/about","hash":"a8174fbb42e3e5e8","bytes":3506,"type":"page","title":"About — Eva Maskalenko","file":"about.html"},
@@ -27,7 +27,7 @@
     {"url":"/tokens.css","hash":"737ba98458f630c9","bytes":2994,"type":"asset"},
     {"url":"https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,300;9..144,500;9..144,600&family=IBM+Plex+Mono:wght@400;500&display=swap","hash":"cb6ea267222ef264","bytes":425866,"type":"fontcss"}
   ] },
-  "full": { "bytes": 43200284, "entries": [
+  "full": { "bytes": 43220664, "entries": [
     {"url":"/bloom","hash":"96e84f583aa119e1","bytes":9839,"type":"page","title":"Parametric Bloom — Eva Maskalenko","file":"bloom.html"},
     {"url":"/bloom-texture-lab","hash":"64d8fa3f81b8a12d","bytes":7517,"type":"page","title":"Bloom Texture Lab","file":"bloom-texture-lab.html"},
     {"url":"/bloom-ux-lab","hash":"1deb4b9a557287d1","bytes":4373,"type":"page","title":"Bloom usability prototype — Eva Maskalenko","file":"bloom-ux-lab.html"},
@@ -317,7 +317,10 @@
     {"url":"/hand-rescore.js","hash":"c3c1dc8233fac1a1","bytes":3683,"type":"asset"},
     {"url":"/hand-samples.js","hash":"a4f2f0f5974cabc6","bytes":4174,"type":"asset"},
     {"url":"/hand-score.js","hash":"fb66a55b690e3a6c","bytes":66388,"type":"asset"},
+    {"url":"/hand-shear.js","hash":"bbd62375c12c1610","bytes":5835,"type":"asset"},
     {"url":"/hand-skeleton.js","hash":"63b2ab68fd8502ac","bytes":6818,"type":"asset"},
+    {"url":"/hand-slots-view.js","hash":"a99157a41a37e117","bytes":8620,"type":"asset"},
+    {"url":"/hand-slots.js","hash":"e71691300fd453c8","bytes":5925,"type":"asset"},
     {"url":"/hand-store.js","hash":"9f5484f492bebf4d","bytes":19373,"type":"asset"},
     {"url":"/hand-target-hand.json","hash":"da644561dc2f96b8","bytes":530,"type":"asset"},
     {"url":"/hand-variants.js","hash":"9e8fd7e5eddeaba9","bytes":5862,"type":"asset"},
