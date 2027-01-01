@@ -94,13 +94,17 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
        movers: (st, row, { built, tree }) => boolean }
    `st` is the row's state on the BASE tree, `built` the base tree's own
    builder record for the row (EXPORT), `tree` the base tree's modules.
-   phase97 (2c5a482, the base of the nodding stem): that change is the
-   identity by branch on every row that does not ask for it, so nothing is
-   declared. The entries phase96 carried (the second neck, the layer rings)
-   went with it: their moves are part of phase97's own base.
+   phase98 (the merge of the nodding stem, the base of the tube on bells):
+   a floret used to be pinned to free petals, so the one row that asked for a
+   fused tube on an inflorescence built none. It builds one now, on the head
+   and on every floret. Nothing else may move.
    =================================================================== */
 export const FROZEN_BYTE_MOVERS = Object.freeze({
-  phase97: [],
+  phase98: [{
+    change: 'tube-on-bells', pr: 'the tube on an inflorescence',
+    why: 'the tube is no longer refused on an inflorescence: a row asking for a fused tube beside one builds it',
+    movers: (st, row, { tree }) => !tree.G.inflorescenceIsAbsent(st) && [1, 2, 3, 4, 5, 6].some((n) => Number(st[`tubeLayer${n}`]) < 40),
+  }],
 });
 
 /* ---------------------------------------------------------------- */

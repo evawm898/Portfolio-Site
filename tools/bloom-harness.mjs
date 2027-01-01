@@ -48,7 +48,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { findChromium } from './chromium-harness.mjs';
 import { firstSlot } from './bloom-first-slot.mjs';
 import { census as selfIntersectionCensus, orientation as shellOrientation } from './bloom-self-intersection.mjs';
-import { phase97Matrix } from './bloom-frozen-phases.mjs';
+import { phase97Matrix, phase98Matrix } from './bloom-frozen-phases.mjs';
 import { bendClauses, bendAsked, outsideStem as outsideBentStem } from './bloom-bend.mjs';
 import { triGrid as infloTriGrid, nearest as infloNearest, crosses as infloCrosses, SEARCH_CAP_MM as INFLO_APPROACH_CAP_MM } from './bloom-inflo-approach.mjs';
 
@@ -87787,6 +87787,7 @@ export const FROZEN_BASE_COMMITS = {
   phase95: '8f6c570',   // main's head before A LAYER'S OWN PETAL COUNT (Eva's rulings of Nov 8: option A, a per-layer owned petal count replacing the global, the layer phase inactive between differing counts, the sepals on the outer whorl's count); the layer ring's 1667 rows. Owed because the session appends block 86.
   phase96: '0458880',   // main's head before RIBS SHIPS (Eva's rulings of Nov 9: the third texture choice, the October lab's soft radial spokes, law A the default and law B a choice, converging freely, never on the stem or a rod); the layer petal count's 1685 rows. Owed because the session appends block 87.
   phase97: '2c5a482',   // main's head before the NODDING STEM (the arch, the hang, one side); the 1708 rows, in tools/bloom-frozen-phases.mjs. Owed because the change appends block 88.
+  phase98: 'SHAPENDING',   // main's head before the TUBE ON BELLS (Eva's ruling of Jan 1: the tube works on an inflorescence); the 1727 rows, in tools/bloom-frozen-phases.mjs. Owed because the change appends block 89 and renames one row.
   phase84: '89bb3bf',   // main's head before THE UMBEL (florets on pedicels from one knot at the stem's top, the head a toggle that ships OFF — Eva's rulings of Oct 21-22); T3's 1525 rows. Owed because the umbel appends block 78.
   phase83: '56f91f4',   // main's head before SURFACE TEXTURE T3 (its matrix is row-for-row d60e734's, where the rows were first frozen; #447 added none) (the relief field, the lattice and the texture controls; block 77 appended) — docs/bloom-surface-texture-t3-outcome.md
   phase77: '3dc8ee1',   // main's head before SPINE-CUP-FOLD, the FOLD LIMIT (the spine clears its own cross-section — the inner skin may not reach the bend's centre — on drawn curves and the curl sliders alike, Eva's rulings of Oct 19); #423's 1396 rows. Owed because spine-cup-fold appends block 71.
@@ -119580,6 +119581,7 @@ export const FROZEN_MATRICES = {
   phase95: phase95Matrix,
   phase96: phase96Matrix,
   phase97: phase97Matrix,
+  phase98: phase98Matrix,
 };
 
 {
