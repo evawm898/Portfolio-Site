@@ -59,6 +59,21 @@ Measured on her file of Jan 1 (52 letters). Every stored height reproduces from 
 - It is read again with its foot, so height and turn move a little. An a chosen with its last leg cut short had no stem long enough to read and was not turned; with its foot
   it may have one, and then it is turned like the others.
 
+## All 52 at once (Eva, later still on Jan 1: "stop handling these one at a time")
+
+- **Ending with the pen going down** (`clippedOf`, `endsFalling`): 13 in her file of Jan 1. a f h i m u lost a foot, and get it back. d and s are the last of their word, so
+  nothing was taken. v, w, T and Q come down into the next letter: a join's dip, not a foot, and not put back. S ends with its own stroke. `#/picks` says for
+  each, from the word itself, how much further down the pen went and how it goes on.
+- **Stems** (`stemRows`). 25 are turned, 27 are not:
+  - 15 are on `DIAGONAL` (v w x y z k, A K M N V W X Y Z), the list of Dec 18 of letters whose slant is not to be trusted. **A stem is read in all 15, and the list
+    overrides it.** k: 1.66 long where 1.01 is asked, bent 0.04 where 0.16 is let through. So it is neither threshold.
+  - 9 are round (S Q O C G s o c e). 3 have none found: a, r, E.
+  - a is the only one that its foot can move: it needs about 0.19 of it.
+  - Her r and E have no stem: the r is a shoulder and a curve, the E two bowls. Thresholds loose enough to catch them (length 0.35, share 0.35, bend 0.2) also read the side of
+    the a's bowl as a stem, at 39 degrees.
+- **Put to her, not done:** k, K, M and N off the list for turning only (-14, -20, -12, -22 degrees). y and Y could go either way (-17, -10). The list must stay as
+  it is for the catalogue and for what the slant targets are measured from.
+
 ## The letter list (`hand-index.js`)
 
 Settings → Data → "export the letter list". `em-hand-letters` version 1: letter, word, place, class before (`entry`), class after (`exit`), clean or not, sheet, copy,
@@ -66,12 +81,10 @@ and the stem's lean (added so that the targets above can be checked). Under 60 c
 
 ## Left as they are, and known
 
-- **u stops short in the same way** (the one she chose, from "January", ends 0.24 above where it stands, still coming down), and it looks as if f may too. She named a, m, i, h
-  and j, so nothing was done to u or f. Adding one is a letter in `FOOTED`.
 - A letter in `#/choose` is still drawn, compared and grouped without its foot; the foot is added when it is taken. So no example changes its place there.
 - A D's flourish counts as its height, so the D itself is smaller than her other capitals.
 - Her a was written at 0.50 and is made 1.79 times as tall without being made wider.
 
 ## Checks
 
-S51, S52 (Node) and P50 (the page) in `tools/verify-hand.mjs`, with twenty-six planted faults.
+S51, S52 (Node) and P50 (the page) in `tools/verify-hand.mjs`, with twenty-nine planted faults.
