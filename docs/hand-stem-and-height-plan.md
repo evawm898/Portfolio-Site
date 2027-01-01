@@ -51,7 +51,8 @@ and the stem's lean (added so that the targets above can be checked). Under 60 c
 
 ## Left as they are, and known
 
-- **The join taken off a letter's end sometimes takes the foot of its last stroke too** (`trimJoins`): the last leg of a, m, i, h and u stops short of the line in the stored ink.
+- **Taking the join off a letter's end takes part of its last foot too** (`trimJoins`, 0.25 of stroke): on the test writing the last leg of a, m, n, h, l ends 0.13 to 0.19 higher
+  than it was written, and in her stored a, m, i and h it visibly stops short of the line. This is the same cause as the ends that hung in the air.
   The whole letter is still in her browser. Restoring it changes the ink of a choice, so it is Eva's to say.
 - A D's flourish counts as its height, so the D itself is smaller than her other capitals.
 - Her a was written at 0.50 and is made 1.79 times as tall without being made wider.
