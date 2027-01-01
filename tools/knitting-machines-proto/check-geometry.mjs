@@ -243,7 +243,7 @@ export async function run2D(edits = {}, { quiet = false, players = PLAYERS2D } =
   const jobs = [];
   for (const [w, h] of WIDTHS) { jobs.push({ w, h, still: true }); for (const p of players) if (chosen(p)) jobs.push({ w, h, p }); }
   let done = 0;
-  await pool(jobs, JOBS, async () => { const b = await launch('off'); const pages = {}; return { get: async (w, h) => { if (!pages[w]) { pages[w] = await openPage(b, S.url, { w, h, gl: 'off' }); await pages[w].page.addStyleTag({ content: '.kmp-notext svg text { visibility: hidden !important; }' }); } return pages[w].page; }, close: async () => { for (const q of Object.values(pages)) errs.push(...q.errs); await b.close(); } }; },
+  await pool(jobs, JOBS, async () => { const b = await launch('off'); const pages = {}; return { get: async (w, h) => { if (!pages[w]) { pages[w] = await openPage(b, S.url, { w, h, gl: 'off' }); await pages[w].page.addStyleTag({ content: '.kmp-notext svg text { visibility: hidden !important; } .km-index, .back-to-top { visibility: hidden !important; }' /* (the page's own floating bar and button are not part of a drawing) */ }); } return pages[w].page; }, close: async () => { for (const q of Object.values(pages)) errs.push(...q.errs); await b.close(); } }; },
     async (ctx, j) => {
       const page = await ctx.get(j.w, j.h), all = await page.evaluate(() => window.__kmp.svgs()), names = Object.fromEntries(all.map(s => [s.i, s.name]));
       if (j.still) {

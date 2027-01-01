@@ -632,9 +632,9 @@ function mountGarment(root) {
     if (R.Y > 0.01) {
       b += `<path d="${yokePath(Math.min(R.Y, ROUNDS7.yoke))}" ${fillOf('A')}/>` + ['B', 'C'].map(id => `<path d="${capPath(id, R.Y)}" ${fillOf(id)}/>`).join('');
     }
-    b += txt((xl(TUBES7.B.lo) + xr(TUBES7.B.hi)) / 2, YB + 18 + drop, 'B &middot; left sleeve', { anchor: 'middle', size: 8.5, fill: COL.ink });
-    b += txt((xl(TUBES7.A.lo) + xr(TUBES7.A.hi)) / 2, YB + 18 + drop, 'A &middot; body', { anchor: 'middle', size: 8.5, fill: COL.ink });
-    b += txt((xl(TUBES7.C.lo) + xr(TUBES7.C.hi)) / 2, YB + 18 + drop, 'C &middot; right sleeve', { anchor: 'middle', size: 8.5, fill: COL.ink });
+    b += txt((xl(TUBES7.B.lo) + xr(TUBES7.B.hi)) / 2, YB + 17 + drop, 'B &middot; left sleeve', { anchor: 'middle', size: 8.5, fill: COL.ink });
+    b += txt((xl(TUBES7.A.lo) + xr(TUBES7.A.hi)) / 2, YB + 17 + drop, 'A &middot; body', { anchor: 'middle', size: 8.5, fill: COL.ink });
+    b += txt((xl(TUBES7.C.lo) + xr(TUBES7.C.hi)) / 2, YB + 17 + drop, 'C &middot; right sleeve', { anchor: 'middle', size: 8.5, fill: COL.ink });
     b += txt(xr(TUBES7.C.hi) + 10, f1(yr(ROUNDS7.rib / 2) + 3), 'rib', { size: 8.5 });
     b += txt(xr(TUBES7.C.hi) + 10, f1(yr(sleeveTop) - 5), 'underarm', { size: 8.5 });
     b += txt(xr(NECK7.hi) - 2, f1(yr(TOTAL) - 5), 'neck', { size: 8.5, anchor: 'end' });

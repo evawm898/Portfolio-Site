@@ -533,7 +533,9 @@
       const off = Math.max(box.l - a.l, a.r - box.r, box.t - a.t, a.b - box.b); if (off > 0.5) out.push({ rule: 'label cut', a: a.s, b: '', v: off });
       for (const b of T.slice(k + 1)) { const c = cross(a, b); if (c > 0.6) out.push({ rule: 'label on label', a: a.s, b: b.s, v: c }); }
     });
-    return { i, out, T: T.map(a => ({ s: a.s, x: a.l - sb.left, y: a.t - sb.top, w: a.r - a.l, h: a.b - a.t })), w: sb.width, h: sb.height };
+    // (words half out of a scrolled map: what shows there is the panel's edge, not a part of the drawing)
+    const vis = pan && pan.getBoundingClientRect(), whole = a => !vis || (a.l >= vis.left && a.r <= vis.right);
+    return { i, out, T: T.filter(whole).map(a => ({ s: a.s, x: a.l - sb.left, y: a.t - sb.top, w: a.r - a.l, h: a.b - a.t })), w: sb.width, h: sb.height };
   });
   // the yarns in a 2D drawing: strokes in a yarn's colour, no thinner than a yarn is drawn
   const YARN_CSS = ['--ink', '--color-plum', '--color-indigo', '--color-mint'];
