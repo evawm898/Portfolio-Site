@@ -3792,7 +3792,7 @@ export function mountWeftWarp3D(el, hooks) {
       const L = wf.v.lab;
       L('car', 'carrier: one yarn for the whole row', V(cx, 9.4, 0), W.dir > 0 ? -12 : 12, -16, true, 'is-active');
       L('row', 'the needles knit one after another', V(xs[W.dir > 0 ? 0 : N - 1], 3.6, 0), W.dir > 0 ? -6 : 6, -40, rowOn);
-      L('w', 'one yarn makes one row', V(0, -F.height - 1.2, 0), 0, 14, true);
+      L('w', 'one yarn makes one row', V(0, -F.height - 1.2, 0), 0, 14, true, 'km3-lab--cap');
       wf.show();
     };
   }
@@ -3822,7 +3822,7 @@ export function mountWeftWarp3D(el, hooks) {
       L('bar', 'guide bar: a guide and a yarn for every needle', V(xs[N - 1] + (W.guides[0] + 0.5) * P, eyeY + 4.4, 0), 10, -14, true);
       L('all', 'all the needles knit at once', V(xs[0], 3.6, 0), -6, -40, W.step === 4);
       L('tr', 'follow one yarn: it zigzags over two wales', V(xs[TR] + P / 2, -(F.D[Math.max(0, F.D.length - 2)] || 0) - 2, 0), 40, 30, true, 'is-active');
-      L('w', 'one yarn per needle; each course is made at once', V(0, -F.height - 1.2, 0), 0, 14, true);
+      L('w', 'one yarn per needle; each course is made at once', V(0, -F.height - 1.2, 0), 0, 14, true, 'km3-lab--cap');
       wp.show();
     };
   }
