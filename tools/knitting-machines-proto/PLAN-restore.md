@@ -1,7 +1,6 @@
 # /knitting-machines: the original 3D animations restored, then the page cut down (Eva, Dec 31)
 
-Checkpoint file. A session that picks this up reads this first, then `git log origin/main -5 -- 'knitting-machines*'` and the open
-PR on `claude/sharp-curie-7swj4r`.
+All three phases are merged. Read this before changing the 3D engine or the page's length.
 
 **The hard rule: the 3D engine (`knitting-machines-3d.js`: needle, latch, held loops, knock-over, transfer spread, `relaxYarns`,
 `knitRow`, `transferRig`, the carrier) is not rewritten, replaced or simplified. Fix paths, timing and clearances inside it.** If a
@@ -16,7 +15,7 @@ fix needs more than a local change: stop, WAITING ON EVA, with before/after fram
 | 1c front-bed corrections F1 to F14 as geometry fixes | done, F2 left (see below) | #731, `1f26a81` |
 | 1d comparison page on the deploy preview (never merged) | done; the preview of `f876949` still has it | #731 |
 | 2 clipping and bunching to zero inside the restored engine | done: zero, everything measured again at the end | #731, `1f26a81` |
-| 3 less text: 7,000 visible words or fewer without Notes, Sources, Glossary | claimed: this pull request | PR 2 |
+| 3 less text: 7,000 visible words or fewer without Notes, Sources, Glossary | done | #734, `d08923b` |
 
 Phases 1 and 2 go in as one pull request: every pull request has to pass the geometry check, and the restored engine only passes it
 once phase 2 is done.
