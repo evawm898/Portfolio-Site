@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import BODICE from '../../draper/examples/bodice.js';
 import * as M from '../../draper/model.js';
 import { lengthenLine } from '../../draper/make.js';
+import { matchPoint } from '../../draper/ops.js';
 import * as P from '../../draper/project.js';
 import { bundle, readCard } from '../../draper/sim/card.js';
 
@@ -64,6 +65,8 @@ const knit = {
   ],
 };
 const lined = (pattern) => { let p = M.parse(pattern); for (const piece of Object.keys(p.pieces)) if (!(p.pieces[piece].lines || []).length) p = lengthenLine(p, { piece, line: [[-5, 33], [60, 33]] }).pattern; return p; };
+/* A seam between two curved edges carries two numbered match points (the review stops export without them): the knit block's side seam, a third and two thirds of the way down. */
+const matched = (pattern, seam, ats) => ats.reduce((p, at) => matchPoint(p, { seam, at }).pattern, pattern);
 const block = (id, pattern) => ({ id, name: pattern.name, version: 1, pattern: lined(pattern), past: [] });
 
 /* ------------------------------------------------------------ the projects */
@@ -104,12 +107,14 @@ docs/draper-ops.md has a list of steps that drafts this from the block. Paste it
     ref('r-front', 'Front', 'Close to the body from the chest to the hip. Wide, shallow boat neck: it runs almost straight from shoulder to shoulder, 3 to 4 cm below the base of the neck at the centre front. Ruched down both side seams, from just under the arm to just above the hem, so that soft folds run across the front and fade out towards the middle.'),
     ref('r-sleeve', 'Sleeve', 'Cut in one with the body: no armhole seam. Short, ending above the elbow, loose, with a flared edge that ripples when the arm moves. The underarm is a curve, low enough to lift the arm.'),
     ref('r-back', 'Back', 'The same neck, 1 to 2 cm higher at the centre. The same sleeves. Smooth down the sides: the longer front is gathered into it.'),
-  ], [['main', 'viscose'], ['toile', 'test']], block('b-demo-b', knit)),
+  ], [['main', 'viscose'], ['toile', 'test']], block('b-demo-b', matched(M.parse(knit), 'side', [14.1, 28.2]))),
 };
 
 /* ------------------------------------------------------------ writing */
 const files = { [path.join(DIR, 'measurements.json')]: `${JSON.stringify(measurements, null, 2)}\n`, [path.join(DIR, 'demo-cards.json')]: bundle(Object.values(cards)) };
 for (const [name, pr] of Object.entries(demos)) { const text = P.write(pr); P.read(text); files[path.join(DIR, `${name}.json`)] = text; }
 files[path.join(HERE, '../../draper/examples/demos.js')] = `/* Written by tools/draper/make-demos.mjs. Do not edit. Two invented projects, with PLACEHOLDER measurements. */\nexport default [\n${Object.values(demos).map((d) => JSON.stringify(d)).join(',\n')},\n];\n`;
+/* the two demos' step files as a module, for the home screen, which opens a demo as the drafted design (draper.js) */
+files[path.join(HERE, '../../draper/examples/demo-steps.js')] = `/* Written by tools/draper/make-demos.mjs from tools/draper/demos/demo-*-steps.txt. Do not edit. The steps that draft each demo from its block. */\nexport default ${JSON.stringify(Object.fromEntries(['a', 'b'].map((k) => [k, fs.readFileSync(path.join(DIR, `demo-${k}-steps.txt`), 'utf8')])), null, 1)};\n`;
 if (process.argv.includes('--check')) { const bad = Object.entries(files).filter(([f, t]) => !fs.existsSync(f) || fs.readFileSync(f, 'utf8') !== t).map(([f]) => path.basename(f)); console.log(bad.length ? `differs from the draft: ${bad.join(', ')}` : 'the demos are current'); process.exit(bad.length ? 1 : 0); }
 fs.mkdirSync(DIR, { recursive: true }); for (const [f, t] of Object.entries(files)) fs.writeFileSync(f, t); console.log(`wrote ${Object.keys(files).length} files`);

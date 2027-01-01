@@ -46,6 +46,9 @@
   const MAX_UPLOAD_BYTES = 15 * 1024 * 1024;
   const ALLOWED_TYPES = ["image/jpeg", "image/jpg", "image/png", "image/webp"];
   const MIN_ROI_NATURAL_PX = 40;
+  // Below this a box the user drew gets a plain note, never a block (see updateRoiNote). The note says "an
+  // inch"; a hand-drawn inch lands a little either side of one, so the line is a little under it.
+  const SMALL_BOX_IN = 0.95;
   const HANDLE_HIT_RADIUS = 10; // display px
   const HEALTH_CHECK_TIMEOUT_MS = 10000; // per-attempt; Render free tier can be slow even once awake
   const HEALTH_CHECK_RETRY_DELAYS_MS = [4000, 8000, 15000, 20000]; // backoff while the service cold-starts
@@ -164,6 +167,7 @@
 
   const roiStatus = document.getElementById("roiStatus");
   const roiError = document.getElementById("roiError");
+  const roiNote = document.getElementById("roiNote");
   const roiList = document.getElementById("roiList");
   const roiAddModeBtn = document.getElementById("roiAddMode");
   const roiDeleteSelectedBtn = document.getElementById("roiDeleteSelected");
@@ -466,6 +470,7 @@
     }
     updateZoomUI(); // pan-cursor affordance depends on the step (roi/calibrate reserve plain drag)
     updateRoiAddModeUI(); // add-mode crosshair cursor only applies while actually on the roi step
+    updateRoiNote(); // the note belongs to the areas step only
     updateGridBoxUI(); // grid box only becomes available once calibration is confirmed; see state.gridBox's comment for why it also spans steps
     render();
   }
@@ -1560,6 +1565,15 @@
   // reflecting the current pan/zoom CSS transform) the same way
   // eventToDisplayPoint()'s inverse does, so this needs no separate
   // transform math of its own.
+  //
+  // The popup holds the only Confirm button, so it is always held fully
+  // inside the window: under the points where it fits, above them where it
+  // does not (a ruler low in the photo), and against the nearest edge when
+  // the points themselves are off screen. "The window" is the part of it
+  // that can be seen (visualViewport: less a phone's keyboard, or a pinch).
+  const CAL_POPUP_GAP = 12;        // px between the points and a popup under them
+  const CAL_POPUP_GAP_ABOVE = 36;  // over them it also clears the span's own "N px" label
+  const CAL_POPUP_MARGIN = 8;      // px kept clear of the window's edges
   function positionCalPopup() {
     if (state.cal.points.length < 2 || calPopup.hidden) return;
     const rect = canvas.getBoundingClientRect();
@@ -1569,9 +1583,36 @@
       y: (state.cal.points[0].y + state.cal.points[1].y) / 2,
     };
     const dispMid = naturalToDisplay(mid);
-    calPopup.style.left = `${rect.left + dispMid.x * zoom}px`;
-    calPopup.style.top = `${rect.top + dispMid.y * zoom}px`;
+    const x = rect.left + dispMid.x * zoom;
+    const y = rect.top + dispMid.y * zoom;
+    const vv = window.visualViewport;
+    const seen = {
+      left: vv ? vv.offsetLeft : 0,
+      top: vv ? vv.offsetTop : 0,
+      width: vv ? vv.width : document.documentElement.clientWidth,
+      height: vv ? vv.height : window.innerHeight,
+    };
+    const w = calPopup.offsetWidth;
+    const h = calPopup.offsetHeight;
+    const within = (v, from, size, own) =>
+      Math.max(from + CAL_POPUP_MARGIN, Math.min(v, from + size - own - CAL_POPUP_MARGIN));
+    const fitsBelow = y + CAL_POPUP_GAP + h + CAL_POPUP_MARGIN <= seen.top + seen.height;
+    const top = fitsBelow ? y + CAL_POPUP_GAP : y - CAL_POPUP_GAP_ABOVE - h;
+    calPopup.style.left = `${within(x - w / 2, seen.left, seen.width, w)}px`;
+    calPopup.style.top = `${within(top, seen.top, seen.height, h)}px`;
   }
+  // render() covers pan, zoom and resize. The page scrolling, a phone's
+  // keyboard, the popup's own growth (the px/inch line, the short-span hint,
+  // an error) and anything above the photo changing height (the server
+  // banner) move or resize it without a render.
+  window.addEventListener("scroll", positionCalPopup, { passive: true });
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener("resize", positionCalPopup);
+    window.visualViewport.addEventListener("scroll", positionCalPopup);
+  }
+  const calPopupMoves = new ResizeObserver(positionCalPopup);
+  calPopupMoves.observe(calPopup);
+  calPopupMoves.observe(document.body);
 
   // Automatic ruler calibration detection (see backend /detect-ruler,
   // which wraps analysis.gauge_analysis.detect_ruler_calibration). Runs
@@ -1661,6 +1702,7 @@
     state.cal.points = [];
     state.cal.draggingIndex = null;
     state.calAutoDetectPending = false; // user is taking over manually -- don't let a late auto-detect response overwrite this
+    state.calAutoDetected = false; // the next two points are the user's own marks, not a detected ruler
     resetCalibrationUI();
     render();
   });
@@ -2038,6 +2080,74 @@
     roiConfirmBtn.disabled = count === 0 || tooSmall.length > 0;
     roiDeleteSelectedBtn.disabled = !state.selectedRoiId;
     renderRoiList();
+    updateRoiNote();
+  }
+
+  // --- Advice on a box the user drew ---------------------------------
+  //
+  // Copy only: nothing here changes, blocks or re-reads anything, and
+  // nothing is sent to the backend. It speaks about the SELECTED box, once
+  // the drag has ended, and only if the user drew it or changed it: the
+  // app does not second-guess the areas it proposed itself.
+
+  function roiProposal(roi) {
+    return state.proposedRois.find((p) => p.id === roi.id) || null;
+  }
+
+  // Does the straight line between the two calibration marks pass through
+  // the box? Those marks are all the page knows of the ruler: not its
+  // width, nor how far it runs past them. So this can miss a box over
+  // another part of the ruler, but never claims an overlap that is not there.
+  function boxCoversScaleMarks(roi) {
+    if (state.cal.points.length !== 2) return false;
+    const [a, b] = state.cal.points.map(naturalToFrame); // areas live in the straightened frame, marks do not
+    let t0 = 0;
+    let t1 = 1;
+    for (const [start, delta, lo, hi] of [
+      [a.x, b.x - a.x, roi.x, roi.x + roi.width],
+      [a.y, b.y - a.y, roi.y, roi.y + roi.height],
+    ]) {
+      if (delta === 0) {
+        if (start < lo || start > hi) return false;
+        continue;
+      }
+      const s0 = (lo - start) / delta;
+      const s1 = (hi - start) / delta;
+      t0 = Math.max(t0, Math.min(s0, s1));
+      t1 = Math.min(t1, Math.max(s0, s1));
+    }
+    return t0 <= t1;
+  }
+
+  function roiAdvice(roi) {
+    const proposal = roiProposal(roi);
+    const changed =
+      !proposal || ["x", "y", "width", "height"].some((k) => proposal[k] !== roi[k]);
+    if (!changed) return [];
+    const advice = [];
+    const ppm = currentPixelsPerMm();
+    const side = Math.min(roi.width, roi.height);
+    const shrunk = !proposal || side < Math.min(proposal.width, proposal.height);
+    if (ppm && shrunk && side / ppm / 25.4 < SMALL_BOX_IN) {
+      advice.push("Small boxes are less reliable — try at least an inch of fabric.");
+    }
+    if (boxCoversScaleMarks(roi)) {
+      advice.push(
+        state.calAutoDetected
+          ? "This box overlaps the ruler. Move it onto plain fabric."
+          : "This box overlaps the two marks you set the scale with. If they are on a ruler, move the box onto plain fabric."
+      );
+    }
+    return advice;
+  }
+
+  function updateRoiNote() {
+    if (state.roiDrag) return; // speak once the box is finished, not while it is growing from nothing
+    const selected =
+      state.currentStep === "roi" ? state.rois.find((r) => r.id === state.selectedRoiId) : null;
+    const text = selected ? roiAdvice(selected).join(" ") : "";
+    roiNote.textContent = text;
+    roiNote.hidden = !text;
   }
 
   // Calls the backend to propose candidate measurement areas from the
@@ -2784,11 +2894,16 @@
       </div>`;
   }
 
+  const UNCERTAIN_NEXT_STEP =
+    "Next step: retake the photo with the swatch flat and filling the frame, or count the stitches in an inch by hand.";
+
   function confidenceCard(level) {
+    const uncertain = level === "Uncertain";
     return `
-      <div class="tgr-result-card tgr-confidence-card">
+      <div class="tgr-result-card tgr-confidence-card${uncertain ? " tgr-confidence-card--next" : ""}">
         <div class="tgr-result-card__label">Confidence</div>
         <div class="tgr-confidence-word tgr-confidence-word--${level.toLowerCase()}">${escapeHtml(level)}</div>
+        ${uncertain ? `<p class="tgr-confidence-card__next">${UNCERTAIN_NEXT_STEP}</p>` : ""}
       </div>`;
   }
 

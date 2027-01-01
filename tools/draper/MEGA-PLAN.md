@@ -69,6 +69,80 @@ armhole edges of front and back started inside the arm; they are now moved strai
 an ellipse as deep as the deeper of front and back, so it begins outside the body on both sides. Finer meshes are left until the
 phone's frame times are in (Eva).
 
+### Before the phone test (Dec 31): Demo B's errors and the small gaps
+
+| # | Item | Status | Where |
+|---|---|---|---|
+| D1 | Both demos open, and draft from their step files, with 0 blocking errors | done | below; `checks/rules.mjs` U1b–U1d, `e2e/labels.mjs` EL13 |
+| D2 | A name goes beside its piece before it is written across its own dart, grainline or lengthen/shorten line | done | `print.js` `placeLabels` (three levels of care); `checks/polish.mjs` PO10b, PO10c; `e2e/polish.mjs` (every size and zoom of Demo A: 0 names on their own lines) |
+| D3 | After a split each part carries the stretch of a lengthen/shorten or fold line that lies on it, cut at its own outline | done | `ops.js` `lineWithin`; PO50–PO52 |
+| D4 | A piece that grows onto a neighbour (a slash, a longer hem, a moved point, a wider allowance) is moved clear after the step, the shortest way, and the step says so; pieces that already overlapped are left | done | `ops.js` `keepApart`, run in `steps.js` `run`; PO53–PO56 |
+| D5 | A traced piece is laid clear of its neighbours' allowances | done | `trace.js` `settle` → `clearOf` (now owned by `ops.js`); PO57 |
+
+D1, each of Demo B's five errors, and which side was wrong:
+
+1. **`match-curve` on the side seam: the demo was wrong.** The knit block's side seam joins two curved edges and had no match point. The block now carries two, a third and two thirds of the way down (`make-demos.mjs`, `matched`). This one showed as soon as the demo was opened.
+2. to 5. **Four `corner` errors at the flutter sleeve: the step file was wrong, and so was the check's advice.** The file made the sleeve by widening the hem alone (`wrist=44` on a 22 cm sleeve), which leaves a point of 88° at the hem and a dip of 88° at the armpit once the underarm seam is sewn, and a dip of 41° where it meets the side seam. The file now drafts the sleeve straight (hem 24.49 cm) and slashes and spreads it from the hem to the cap in four places (4 × 4.88 cm, hem 44 cm): the underarm seam meets hem and armhole square. The hem is nine straight runs; cut it as one curve.
+   The check was right to stop export, but each error offered `true-seam`, which leaves a corner more than 30° out alone (`BLEND` in `ops.js`), so its own fix did nothing. A corner past 30° now carries no step and says to redraw by hand (U15a–U15c, mutant `rules-corner-step-always`).
+
+What followed from the new sleeve: its rows are arcs, so the drape reads a sleeve whose underarm edges open more than 20° as a fan (`FAN` in `drape.js`; angle about the point where the edges would meet, distance from it). Read by level rows it started with 30 crossings; as a fan Demo B starts and rests with 0 (P16–P19, mutant `drape-fan-read-by-level-rows`). The slashes also pushed the sleeve onto the back piece on the table, which D4 now prevents.
+
+Gates on the final state of Dec 31 (run here, in Node and Chromium): `verify-draper` 291 passed, its mutants 42 of 42 and page mutants 16 of 16; `verify-mega` 660 passed, its mutants 574 of 574 (the rules file rerun after seven lists were widened for the new demo checks); `e2e-mega` 523 passed; `verify-sim` 281 checks pass. Three checks had leaned on Demo B's old errors or counts and were corrected, none loosened: N5 (four match points on the example's side seam), the toile run (opens its own unmatched Demo B to hold the PDF), and seven mutants' allowed lists.
+
+### After the phone test (Dec 31): gestures, the audit, and a prototype of another layout
+
+Eva tested on the iPhone Duo in Safari with the Pencil: it works, the drape is good, pen gestures work; it is hard to understand
+(not clear what does what, too many tabs, Demo A could not be found).
+
+| # | Item | Status | Where |
+|---|---|---|---|
+| T1 | Two taps on an edge add a corner where the first landed, at once; three taps on a corner, dart point or handle delete it (undo bar kept). Different targets: a tap within reach of a point is about the point, so three taps never add first and nothing waits on a timer. Press-hold-drag unchanged | done, PR #720 | `draper/view.js` (`taps`: `g` a point, `edge` an edge, `done` after an add), `draper.js` `tapTwice`; `checks-hands.mjs` H21–H30; five page mutants |
+| T2 | A frame-time and fps readout on the drape picture: live while it falls; at rest the average and worst frame time, average and lowest fps, and the mesh | done, PR #720 | `draper/page-drape.js` `timing`, `perfLine`, `#drapePerf`; `checks/drape.mjs` P60–P64, `e2e/drape.mjs` ED5b; four mutants |
+| T3 | Usability audit: eight tasks walked at both Duo sizes with tap counts, heuristics scored, findings by severity with fixes | done | `docs/draper-usability-audit.md`, `tools/draper/audit-walk.mjs` |
+| T4 | Redesign proposal as a clickable prototype on a separate route, `/draper-next`; `/draper` untouched | done; **waits on Eva: adopt this direction or not** | `draper-next.html/.css/.js`, `draper/examples/demo-steps.js` (generated by `make-demos.mjs`), `e2e/next.mjs` EX1–EX17, privacy VN1–VN7, pictures by `tools/draper/shot-next.mjs` |
+
+The prototype is a shell over the real modules (model, ops, steps, walk, rules, view, page-drape, print). It saves nothing and never
+writes the store. A home screen (projects, both demos opened as the drafted design, the bodice); a rail of six steps (Fabric, Block,
+Design, Check, Drape, Cut) with the state of each; a status strip that says the next thing to do; one context panel that follows the
+selection; seam walking on the drawing (`view.notes`: a length on each side, the difference on the second); "?" labels, first-use
+hints (`draper.next.hints` in localStorage) and a gesture sheet. Fabric and Block are read-only summaries; eight operations are
+wired. The audit document has the map of where each of the 18 current tabs would go.
+
+What the audit found first: "load demo A" opens only the block (2 pieces); the 12-piece design needs its step file, which is not on
+the page. That is not fixed on `/draper` (the prototype opens the drafted design); it is the first thing to fix whichever way the
+decision goes.
+
+Gates on the prototype branch, Dec 31: `verify-draper.mjs` 318 passed (`--page-control` 21 of 21 on PR #720); `verify-mega.mjs` 666 passed;
+`e2e-mega.mjs` 575 passed (51 of them `next`); `audit-walk.mjs` 32 of 32 walkthroughs done; palette, sitemap, links and head checks pass.
+Not run here: the mobile gate (WebKit, CI only), Safari, a real Pencil.
+
+### The prototype's direction adopted (Dec 31, Eva: "Adopt the prototype direction")
+
+| # | Item | Status | Where |
+|---|---|---|---|
+| U1 | The shell is the page: `/draper` opens on a home screen the first time, then on the project as it was left. The rail of six steps, the strip, the hints, the "?" labels and the gesture sheet are the prototype's; everything is kept as before (store, undo and redo, read-only tabs, project files) | done | `draper.html`, `draper.css`, `draper.js` (`STEPS`, `needs`, `nextThing`, `home`, `hint`, `labels`) |
+| U2 | Every one of the 18 old tabs is a section of a step, and there is a 19th, "selected", the context panel. Fabric: fabric. Block: draft, from pictures, trace, fitting, toile. Design: selected, operations, on the body, from a chat. Check: seams, review. Drape: drape. Cut: pdf, layout, sew, sewing order, project, file | done | `STEPS`, `SECTION` in `draper.js`; `e2e/shell.mjs` EX19 |
+| U3 | Operations are offered on what they act on: a dart point offers move, let out, true; an edge offers add a corner, curve, allowance, pair; a seam offers true it, true it another way, merge; a piece offers add a dart, slash and spread, slash and pivot, split, allowance. The ones with a form open it already filled in | done | `PANELS.design` in `draper.js`; EX18 |
+| U4 | Demos open as the drafted design from the home screen (audit F1). The file section no longer has demo buttons | done | `demoProject`, `home` |
+| U5 | The error count in words ("0 errors") is the mark of the Cut step; a tap opens the PDF section, which lists what holds it | done | `needs().cut`, `#errCount`; `e2e/labels.mjs` EL1, EL6, EL10 |
+| U6 | On screen a piece's name is left out before it is written across its own grainline, dart or lengthen line (the drawing is smaller now; paper is unchanged) | done | `strict` in `placeLabels` (`draper/print.js`), `view.js`; PO10d and a mutant |
+| U7 | `/draper-next` is gone and redirects to `/draper` on both hosts. The prototype's files, its checks, `audit-walk.mjs` and `shot-next.mjs` are deleted; `shot-shell.mjs` makes the new pictures | done | `_redirects`, `netlify.toml` |
+
+What changed for someone using it: the first visit opens on the home screen; a tap on the open step no longer hides the panel; the
+status line is at the top of the panel, not on the drawing; "fit" is on the drawing's corner; folded, the drawing is 232 px high on
+Design and Check (it was 305) and a 77 px strip on the other four steps, where the panel has the room.
+
+Not done, and the next things if Eva wants them: the "project" section still holds five different things (references, cards, block
+correction, the list, the file) and belongs split over Home, Fabric, Block and Cut; the less-used operations of "sew" (facings,
+linings, cuffs) are not offered on a piece yet; the rail cannot be hidden while drawing; the shell's browser checks (EX1 to EX20) have
+no mutants of their own.
+
+Gates on the adoption branch, Dec 31, run here: `verify-draper.mjs` 311 passed, `--page-control` 21 of 21; `verify-mega.mjs` 667
+passed, the polish file's mutants 17 of 17; `e2e-mega.mjs` 584 passed (60 of them the shell's). Not run here: the mobile gate
+(WebKit, CI only), Safari, a real Pencil. Checks that changed, none loosened: the gesture checks bring the front piece close at the
+folded size (H21 on) and measure H16 on the piece; H13 drags on the drawing's corner (its old fixed place is now the rail, and the
+mutant went uncaught until it moved); the name checks read on the Design step; EL10 follows the count to the PDF section.
+
 ### Known gaps (found, not fixed)
 
 - `match-point` cannot be placed on a seam whose two sides are on one piece.
@@ -82,10 +156,10 @@ phone's frame times are in (Eva).
 - Body: every front/back depth is assumed (no side view); the block is laid on the body by height and girth; a mouse cannot draw the line (pencil only).
 - From reference: collars, pockets, pleats, yokes and ruching are not asked; reference pictures are not kept with the project.
 - Fabric capture: a hand pull is written as an assumed load; one picture gives bending length to about 5 to 10 %.
-- Labels: at the folded size a small piece's name can sit on its own dart or grainline (never on another name); a name set beside its piece has no leader line. A lengthen/shorten line is not clipped after a split. A step that resizes a piece after it was laid can still push it onto a neighbour. `trace.js` lays its piece without `clearOf`.
+- Labels: a name set beside its piece has no leader line; with no room inside clear of its lines and none beside, a name is cut short, and only then written across a line. `keepApart` moves the piece that grew, never its neighbours, and works on boxes: two pieces whose boxes overlap but whose outlines do not count as overlapping.
 - Mutants: the checks no mutant names are listed per file in `notes/mutants.md`; the page runs (`e2e-mega.mjs`) have no mutants.
 - Safari and a real Pencil were never tried: every page run is Chromium at the phone's sizes with pen and touch events.
-- `tools/draper/demos/demo-b-steps.txt` (the drape's Demo B) leaves 5 blocking errors in the review: four corners at the flutter sleeve's seam ends and a curved side seam with no match points. The toolbar now shows them.
+- Demo B's sleeve hem is nine straight runs after the four slashes; there is no step that redraws them as one curve.
 - Each helper's `tools/draper/notes/<name>.md` has the detail.
 
 ## Decisions for Eva
@@ -113,6 +187,15 @@ Each was needed to go on; each can be overturned.
 16. **Toiles** (`notes/toile.md`): the stand-in toile uses the same share of each cloth's stretch; a stand-in is refused when across stretch is over 25 % apart, weight over 1.5 times apart, or one is woven and the other knit; a wearable toile has 2.5 cm on side, shoulder, centre back and underarm seams; an amount mapped back is rounded to 0.01 cm.
 17. **Body** (`notes/body.md`), **drape** (`notes/drape.md`), **fabric capture** and **from reference** (`notes/capture.md`, `notes/reference.md`): each lists its defaults (depth shares, 20 degree shoulder slope, arms at 40 degrees, 20 mm mesh, tap error of 3 px, hooks proposed for every non-stretch cloth, no default for any taste call).
 
+18. **The adopted layout** (Dec 31), choices made while moving the prototype's shell onto the real page:
+    - A first visit opens on the home screen; after that the page opens on the project as it was left, with the list one tap away ("‹"). Opening on the list every time is the other way.
+    - "project" and "file" are sections of Cut for now. "project" still holds five things and should be split over Home, Fabric, Block and Cut.
+    - "Move this dart" opens the real form on that dart (tap the edge, then apply) instead of the prototype's own mode: one more thing on screen, but the share and stop-short fields are there.
+    - A tap on the drawing changes what "selected" shows only on Design and Check. On Fabric, Block, Drape and Cut it selects and stays on the step.
+    - Folded, the drawing is a 77 px strip on Fabric, Block, Drape and Cut, so the panel has the height. Keeping the drawing larger there costs the panel.
+    - On screen a piece's name is left out before it is written across its own grainline or dart. On paper nothing is left out, as before.
+    - The status line keeps what the last tap said when the section changes, because the reminder to save a project file is said there once.
+
 ## Log
 
 - **Dec 24** G1, G2: `draper/make.js`, twelve new steps, `docs/draper-ops.md`, Demo A's steps; the bodice example and the demos regenerated with lengthen/shorten lines.
@@ -122,3 +205,6 @@ Each was needed to go on; each can be overturned.
 - **Dec 25** M4, M8, M10 integrated. Left for a later session: M12 polish (label overlap, laying split pieces apart), a `note` step, the drape at finer meshes, wiring `body.js` into the drape, Safari and Pencil on the phone.
 
 - Dec 26: Eva's ruling on errors (R1) and items N1 to N4 done, in two PRs. Left for a later session: the drape at meshes finer than 20 mm (waits on the phone's frame times: set the mesh from the measurement), Safari and a real Pencil on the phone, mutants for the page runs, and the label and layout gaps listed above.
+- Dec 31: D1 to D5 (above): both demos open and draft with 0 blocking errors; names keep off their own lines; lines are cut at a split; a grown piece is moved clear; traced pieces are laid clear. Still waiting on the phone: Safari, a real Pencil, and drape frame times (the mesh stays at 20 mm until then).
+- Dec 31 (after the phone test): T1, T2 (PR #720); T3 the audit and T4 the prototype at `/draper-next` (PR #723).
+- Dec 31 (adopted): Eva adopted the prototype's direction. U1 to U7: the shell is `/draper`. The drape mesh still waits on her frame times, which the readout shows.

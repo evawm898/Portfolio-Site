@@ -42,6 +42,10 @@ import bad_input_sweep as bis
 
 SUBSET_MODE = bis.subset_requested()
 
+# RE-PINNED 2026-12-31 for ONE COURSE TRUTH on the photograph jersey and knit_08 share (6.85; were 7.2 and 6.9; Eva's
+# ruling). No analyzer change and no reading moved. Six jersey course cells per mode come off (rot-10, rot-10_detected,
+# rot-15, rot-15_detected, rot15, rot15_detected), so silent 31 -> 25 / 34 -> 28. Nothing new is confident-and-wrong
+# or card-silent. Those cells were the CI subset's only witness of two causes, so SUBSET_EXTRA gains two runs.
 # RE-PINNED 2026-12-22 for the SECOND TRUTH AUDIT (#678, README "Second truth audit"): recorded truths were corrected
 # from the photos; no analyzer change. Against main, only jersey, knit_06 and knit_09 cells moved. Per mode five course
 # cells are NEW confident-and-wrong (knit_06 box_small, rot-20, rot-20_detected; knit_09 rot-5, rot-5_detected) and one
@@ -86,7 +90,6 @@ KNOWN_SILENT = {
             ('knit_05', 'lowlight+box', 'course'),
         ],
         'COURSE | rotated 15 degrees': [
-            ('jersey', 'rot15', 'course'),
             ('knit_01', 'rot15+box', 'course'),
         ],
         'COURSE | small hand-drawn box': [
@@ -105,16 +108,11 @@ KNOWN_SILENT = {
             ('teal', 'stretch13', 'course'),
         ],
         'COURSE | tilted photo, orientation as the page pre-selected it': [
-            ('jersey', 'rot-10_detected', 'course'),
-            ('jersey', 'rot-15_detected', 'course'),
-            ('jersey', 'rot15_detected', 'course'),
             ('knit_01', 'rot-10_detected', 'course'),
             ('knit_06', 'rot-20_detected', 'course'),
             ('knit_09', 'rot-5_detected', 'course'),
         ],
         'COURSE | tilted photo, orientation set correctly': [
-            ('jersey', 'rot-10', 'course'),
-            ('jersey', 'rot-15', 'course'),
             ('knit_01', 'rot-10', 'course'),
             ('knit_06', 'rot-20', 'course'),
             ('knit_09', 'rot-5', 'course'),
@@ -135,7 +133,6 @@ KNOWN_SILENT = {
             ('knit_05', 'lowlight+box', 'course'),
         ],
         'COURSE | rotated 15 degrees': [
-            ('jersey', 'rot15', 'course'),
             ('knit_01', 'rot15+box', 'course'),
         ],
         'COURSE | small hand-drawn box': [
@@ -153,9 +150,6 @@ KNOWN_SILENT = {
             ('teal', 'stretch13', 'course'),
         ],
         'COURSE | tilted photo, orientation as the page pre-selected it': [
-            ('jersey', 'rot-10_detected', 'course'),
-            ('jersey', 'rot-15_detected', 'course'),
-            ('jersey', 'rot15_detected', 'course'),
             ('knit_01', 'rot-10_detected', 'course'),
             ('knit_06', 'rot-20_detected', 'course'),
             ('knit_09', 'rot-5_detected', 'course'),
@@ -163,8 +157,6 @@ KNOWN_SILENT = {
             ('synth_jersey', 'rot5_detected', 'course'),
         ],
         'COURSE | tilted photo, orientation set correctly': [
-            ('jersey', 'rot-10', 'course'),
-            ('jersey', 'rot-15', 'course'),
             ('knit_01', 'rot-10', 'course'),
             ('knit_06', 'rot-20', 'course'),
             ('knit_09', 'rot-5', 'course'),
@@ -179,11 +171,10 @@ KNOWN_SILENT = {
 # estimate follows one of them, and the course count lands at the 10% bar.
 _SKEW = "residual fabric skew after straightening; within 1 percentage point of the 10% bar"
 # (Four teal wale cells were here too, under "teal wale bias (-13%) surfaced under tilt". The truth audit, #606,
-# found the bias was a wrong truth -- 4.0 recorded, 3.5 counted -- and they are right readings now: -0.6% and -1.5%.)
+# found the bias was a wrong truth -- 4.0 recorded, 3.5 counted -- and they are right readings now: -0.6% and -1.5%.
+# Six jersey course cells (rot-10, rot-15, rot15, each also as pre-selected) were here until its course truth became
+# 6.85 (was 7.2; 2026-12-31): -10.0% to -10.8% then, -5.4% to -6.2% now.)
 STRAIGHTENING_NEW_SILENT = {
-    ("jersey", "rot-10", "course"): _SKEW, ("jersey", "rot-10_detected", "course"): _SKEW,
-    ("jersey", "rot-15", "course"): _SKEW, ("jersey", "rot-15_detected", "course"): _SKEW,
-    ("jersey", "rot15", "course"): _SKEW, ("jersey", "rot15_detected", "course"): _SKEW,
     ("knit_01", "rot-10", "course"): _SKEW, ("knit_01", "rot-10_detected", "course"): _SKEW,
 }
 
@@ -242,8 +233,8 @@ KNOWN_NONKNIT_CARD_CONFIDENT = [("gingham_woven", "box")]
 
 # The headline totals of the full sweep, per calibration mode.
 PINNED_TOTALS = {
-    "truth": {"n": 762, "runs": 399, "silent": 31, "card_silent": 3, "no-result": 100, "uncertain-right": 242},
-    "ruler": {"n": 762, "runs": 399, "silent": 34, "card_silent": 3, "no-result": 98, "uncertain-right": 240},
+    "truth": {"n": 762, "runs": 399, "silent": 25, "card_silent": 3, "no-result": 100, "uncertain-right": 242},
+    "ruler": {"n": 762, "runs": 399, "silent": 28, "card_silent": 3, "no-result": 98, "uncertain-right": 240},
 }
 PINNED_NONKNIT = {"runs": 26, "no_result": 16, "confident_axes": 11, "card_confident": 1}
 

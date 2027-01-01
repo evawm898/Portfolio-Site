@@ -6,7 +6,7 @@
    later step can pair them. */
 import * as G from './geom.js';
 import * as M from './model.js';
-import { operation, locate, lineEnds, cutLine, layApart } from './ops.js';
+import { operation, locate, lineEnds, cutLine, clearOf } from './ops.js';
 import { walkSide } from './walk.js';
 
 const fail = (m) => { throw new M.DraperError(m); };
@@ -23,13 +23,7 @@ export function settle(p, id) {
   pc.place = right + 4 + b.w <= ROW ? [M.round(right + 4 - b.x0, 1), M.round(top, 1)] : [M.round(-b.x0, 1), M.round(bottom + 6, 1)];
   clearOf(p, id, [1, 0]);
 }
-/* A piece just laid must not lie on another: where its cutting line's box comes within 1 cm of another piece's, it moves on along `dir`
-   until it is clear (ops.js, layApart). Wide allowances are what the row's 4 cm does not cover. Only `place` changes. */
-export function clearOf(p, id, dir, gap = 1) {
-  const box = (pc) => { const at = pc.place || [0, 0], b = G.bounds(cutLine(pc, 0.05)); return { x0: b.x0 + at[0], y0: b.y0 + at[1], x1: b.x1 + at[0], y1: b.y1 + at[1] }; };
-  const pc = p.pieces[id], t = layApart(Object.entries(p.pieces).filter(([k]) => k !== id).map(([, q]) => box(q)), box(pc), dir, gap);
-  if (t > 0) pc.place = [M.round(pc.place[0] + dir[0] * t, 1), M.round(pc.place[1] + dir[1] * t, 1)];
-}
+export { clearOf };
 function fresh(p, a, kind) {
   const id = a.piece; if (!id || !/^[\w-]+$/.test(id)) fail(`A ${kind} needs a name for the piece: letters, digits, _ or -.`);
   if (p.pieces[id]) fail(`There is already a piece "${id}".`);

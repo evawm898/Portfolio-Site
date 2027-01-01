@@ -1,7 +1,109 @@
-# Scene 4 — the studio bay window: room shell and cat locomotion
+# Scene 4 — the studio bay window, three cats, rain, and the hour
 
-`/scene.html?scene=4` (`?dev=1` for the tuning harness). Placeholder room, a perch
-graph, two black cats. Judged on how the cats move; nothing architectural is final.
+`/scene.html?scene=4` (`?dev=1` for the tuning harness).
+A real bay window drawn from its photograph, a perch graph, three black cats, permanent rain,
+and the light of whatever time it is in Boston.
+
+**Read the first two sections first.** "The cats redrawn, and the day" supersedes everything
+older about how a cat LOOKS, how many there are, and the light. "The reference overhaul"
+supersedes everything older than it about how the room looks and the walk.
+
+## The cats redrawn, and the day (Dec 31, the second brief)
+
+### No eyes. RULED (Eva, Dec 31)
+She was shown both, on the chaise and on the floor, and chose eyeless. **A cat is one black shape
+with nothing drawn on it**; the gate asks for exactly one fill. The almonds are gone, and with them
+the blinks, the lids and the eye colour. What carries a cat on dark furniture is its outline and
+the light behind it, so a change to the night light owes a look at `shot-scene-studio-style.mjs`.
+
+### Withdrawn
+The cute-cartoon target of Nov 5: no visible legs, ring eyes, whiskers, the oversized head,
+ears cut from paper to face the camera. The section "The visual style (Nov 5)" is history
+except for: one ink fill, pure `#000000`, one winding, tangent bands.
+
+### What was wrong with the cats, ranked (from a sheet of every pose)
+1. No legs: four stumps under a slab. Nothing said elbow, stifle or hock.
+2. The trunk was a slab: no deep chest, no tuck; its outline was hull facets.
+3. The head was a ball on a stalk, a third oversize, round from every side.
+4. The tail was bolted on: it left the rump at an angle, one width all along.
+5. Sitting was a straight ramp: no haunch on the floor.
+6. In the air it was an otter: the stretch of a jump was missing.
+7. The loaf was a sausage with a head at one end.
+8. The curl was a lump.
+9. Turning on the spot folded the body into a question mark.
+10. The ears were thin spikes set far back, and differed by view.
+11. The ring eye and whiskers did the work the outline should do.
+
+### The cat now
+- **The trunk is a run of sections** (`studio-rig.js`): a dozen named stations from the root
+  of the tail to the back of the skull, each with a depth and a width, on one curve. Deep at
+  the ribs, tucked at the loin.
+- **The legs are the IK, on screen**: root, elbow or stifle, wrist or hock, paw, toes. A foot
+  rolls over its toes. Every limit is soft (tanh, quintic), because a knee is a drawn point
+  now and the continuity checks watch it.
+- **The tail is the spine carried on.** The ears are leaves stood on the skull, so they are
+  triangles from every side. A cat that sits or loafs lays its tail to the side where it is seen
+  (`postureFor`): behind the body it read as a knot.
+- Still one path and one fill. `STYLE` in `studio-draw.js` holds every proportion.
+- **The walk was re-judged with the legs showing.** The body motion that stood in for them
+  came down. A stride shortens with speed, a walk from a stand starts on the paw that lags
+  most, and in a turn the paws step ahead of the body.
+- `node tools/shot-scene-studio-poses.mjs <out.png>` draws every pose on one sheet: idles from
+  five sides, the actions, a walk's phases, an up-jump and a down-jump. `--root <tree>` draws
+  another tree's.
+
+### Three cats
+`jet` joins `ink` and `soot`. The rules were measured over an hour before any was relaxed:
+- **Never two on one perch is KEPT.** With three cats on five perches and the floor no leg was
+  ever blocked for want of room, and sharing the sill changed the pace of jumps by a seventh.
+  A perch passed through on the way is held as well as the one at the end (it was not, before).
+- An action every **4 to 10 s** across the room (was 5 to 12 for two).
+- At most **two** travel at once; a click may send off a third.
+- No two begin the same kind of thing within 4 s, two sleepers never wake together, and no two
+  do one small action at once.
+
+### The hour
+`studio-light.js`. **The sun's height over Boston is computed from the clock** (the low-precision
+solar position; within about a minute of the almanac), so there is no table of sunsets and no
+time zone in it. Three states are rows of one table, by that height: **day** above 10°, **dusk**
+between 2° and −5°, **night** below −16°, mixed smoothly between.
+
+    seen = paint × (ambient + window + lamps) + lift
+
+- **The palette is still one table, and it is the room by day**: at day the light is 1 and the
+  lift 0, by branch. No second palette was made.
+- `lift` is the dark's own colour. It holds every painted thing above the cats at night. **The
+  cats are never multiplied by anything.** The darkest paint in the room, unlit, is 1.21 to 1
+  against a cat; round a cat's outline at night the middle value is 1.5 to 2.1.
+- **What reaches each place is worked out once per view** (`createLightMap`): a sight line per
+  4 px out to the wall, floor, ceiling or sill, and there the light from each window and each
+  lamp, less the furniture in its way. The hour only mixes those maps, so a scrub costs 1 ms.
+- Furniture is lit part by part (its top, front and side each as it faces), kept per light.
+- The street has its own light, lit windows behind the maple, and two streetlights that bloom
+  on the wet glass.
+
+**Scrolling moves the hour.** A day is about 4,400 px of wheel. Through sundown and sunup the
+clock moves an eighth as far, so half the wheel's travel is mostly dusk. Let go and after 0.9 s
+it eases back to now, the short way round.
+
+**The lamps** (`LAMPS`, two rows): a table lamp on a side table against the left wall, its bulb
+at 96 cm, and a floor lamp behind the chaise at 151 cm. They come up as the sun falls from 6.5°
+to 0.5°.
+
+**The art** (`ART`, eight rows): two pieces over the table lamp, six over the chaise. Each has an
+`id`, a wall, a place, a frame, a mat and one of a few brushed ideas. A later session makes one
+answer a click; nothing else knows how many there are.
+
+**Chosen without a ruling:** the side table (the brief's "left surface"; the floor there is closed
+to the cats); where the streetlights stand; dawn is lit as dusk is; the third cat's name; the
+lamps' colour and reach; the pictures' subjects.
+
+**Measured:** `verify-scene-studio.mjs` 52 of 52 (41 in Node, 11 on the page); `--negative-control` 27
+of 27; `verify-scene.mjs` 145 of 145. Every program's worst velocity refinement ratio 0.52, its
+acceleration 0.71; forepaws meet a surface at 0.29 cm/s at most. Over 25 minutes: 212 actions, 7.1 s
+apart on average, a cat busy 89 % of the time, two travelling at once 5.0 %. A frame costs 4.8 ms in
+the middle, 6.2 at p99, 7.8 at the worst (it was 2.6 at p99 with two cats and one light); laying
+the paint afresh after a resize costs about 200 ms once.
 
 ## What existed, and what this extends
 
@@ -21,16 +123,100 @@ graph, two black cats. Judged on how the cats move; nothing architectural is fin
 
 | file | owns |
 |---|---|
-| `scene/studio-room.js` | the camera, the room constants, the FURNITURE list (data), the perch NODES and EDGES, route finding |
+| `scene/studio-room.js` | the camera, the room constants, the FURNITURE, LAMPS and ART lists (data), the perch NODES and EDGES, route finding |
 | `scene/studio-cat.js` | one cat: channels, eased tweens, foot planting and the gait, every program (up-jump, down-jump, step across, actions) |
-| `scene/studio-rig.js` | the drawable skeleton: spine, two-bone IK legs with a sliding scapula, 3-D head, sprung tail |
-| `scene/studio-cats.js` | the director: two cats, the pair clock, the mirror rule, the shared floor, clicks, dozes, the dev scrub/replay |
-| `scene/studio-draw.js` | the room plane (drawn once per resize, every mark through scene 3's `brush`), the PALETTE table, and the furniture + cats plane (painter's order; the furniture's brush marks computed once per view and replayed) |
+| `scene/studio-rig.js` | the drawable skeleton: a trunk of sections, two-bone IK legs with a foot that rolls, a 3-D head, the tail |
+| `scene/studio-light.js` | the hour: the sun over Boston, the three states, what the windows and lamps reach, the scroll clock |
+| `scene/studio-cats.js` | the director: three cats, the room's clock, the mirror rule, the shared floor, clicks, dozes, the dev scrub/replay |
+| `scene/studio-paint.js` | how a mark is made: LINE, MASS, the recorder and replay, all over scene 3's `brush`; the PALETTE table |
+| `scene/studio-backdrop.js` | everything that never moves: the street, and the room (its canvas is open where the glass is), painted once per resize and laid in the hour's light |
+| `scene/studio-rain.js` | the rain beyond the glass and the water on it, a pure function of the rain's clock |
+| `scene/studio-draw.js` | the front plane: furniture and cats in one painter's order; the silhouette |
 | `scene/studio-dev.js` | the `?dev=1` harness and overlay — the only DOM module, fenced to its container |
-| `tools/verify-scene-studio.mjs` | the gate (Node + browser; `--negative-control`, 25 mutants) |
+| `tools/verify-scene-studio.mjs` | the gate (Node + browser; `--negative-control`, 27 mutants) |
 | `tools/shot-scene-studio.mjs` | the key-frame contact sheets → `docs/img/studio-cat-jumps.png` |
-| `tools/shot-scene-studio-style.mjs` | the silhouette on every surface in five poses (shipped modules, a still life) → `docs/img/studio-cat-style.png` |
-| `tools/record-scene-studio.mjs` | moving pictures: 60 s of the director at real speed, one leg at 240 Hz (exact frames, the shell paused; videos are NOT committed) |
+| `tools/shot-scene-studio-poses.mjs` | every pose a cat can be in, on one sheet |
+| `tools/shot-scene-studio-style.mjs` | every cat on every surface at any hour, with how well each reads there → `docs/img/studio-cat-style.png` |
+| `tools/record-scene-studio.mjs` | moving pictures: the director at real speed, a walk or a leg at 240 Hz, the wheel through a day, and stills by the hour (exact frames, the shell paused; videos are NOT committed) |
+
+## The reference overhaul (Dec 31)
+
+Every earlier session built this room from written descriptions. This one had photographs.
+
+**The state it was found in.** Room shell, brush treatment, perch graph, two cats, the
+director and the dev harness were built. **Rain was not**: no module mentioned it.
+
+**What was wrong, ranked by how much it hurt:**
+
+1. The walk: a stiff skirt sliding. A rigid back, a bolted-on head, a fixed hook of a tail,
+   the paws hidden.
+2. The wrong windows: a mullioned grid where the real ones are one-over-one sashes.
+3. The wrong bay: a 200 cm centre and 45° wings, no reveal.
+4. The floorboards ran across the room; they run toward the window.
+5. The room was too squat and the sill too high.
+6. No curtains.
+7. Values inverted: brown outline trim, where the woodwork is white paint told by shadow.
+8. The view was a green blur.
+9. The furniture was boxes.
+10. Three lines for a deep moulded cornice; no panels, no radiators.
+11. No rain.
+
+**The room, measured.** The camera was solved from the photograph against the cornice foot
+(300 cm): 136 cm high, 378 cm from the wall plane. From it: the opening 278 cm wide with a
+39 cm reveal; the bay 97 cm deep in **three nearly equal facets (104 / 108 / 104 cm) at
+34°**; glass 74 cm wide from 62 to 266 cm, the meeting rail at 162; sill at 60; ceiling at
+322; the cornice projecting 23 cm. **The boards do not curve with the bay** (the brief
+asked how they do): they run straight to the window, and only the mahogany border turns.
+
+**The walk is in the body now** ("THE WALK, AS SEEN" in `studio-cat.js`, `cat.life`). The
+gait, the planted feet and the IK are kept; a layer of offsets says with the body what the
+legs no longer can:
+- each end of the back rises over a planted leg and falls onto the next, half a bob apart,
+  so the back see-saws; it lingers at the bottom, which is the weight;
+- hips and shoulders swing over the bearing leg; the spine bends into a turn; the body
+  leans back at a start and forward at a stop, and rocks once;
+- the head is carried low and follows the shoulders late;
+- **the tail is a chain of six links**, each following the one before, so a turn runs out
+  along it after the body has made it and swings past;
+- the stride is 24 cm (was 20; 18 when stepping over a gap) and a paw lifts 5.4 cm.
+It moves nothing in the world and is zero on a cat standing still.
+
+**~~The silhouette is hung on its legs~~** (superseded by the second brief: the legs are drawn). Each half of the body is one
+hull of its spine, two leg masses, two shoulder blades (or haunches) and the belly, so a
+step lifts the line of the back. Each mass follows its paw; a short stub joins them. A
+planted paw stands below the body and one picked up goes into it. The two DRAPES and the
+belly fillet described under "The visual style" are gone; every ruling there stands (one
+ink; the legs and the ring eyes have since gone the other way).
+
+**The jumps**, judged on the silhouette: phases, apex rule and forepaw-first are kept.
+- A lander looks up and ahead at touchdown. It used to keep looking at its landing spot, by
+  then between its own feet, which hid its ears.
+- A down-jump over a gap too long for its drop is pushed off, just enough to keep the
+  crossing under `HOP_SPEED` (290 cm/s). In the corrected bay the chairs stand 73 cm from
+  the sill and 15 cm below it: a pure step-off crossed that at 17 m/s.
+- The painter's order judges a cat paw by paw, so one reaching off the chaise is no longer
+  covered by it for a few frames.
+- Loafing and sleeping cats lay their tails down.
+
+**The rain** (`studio-rain.js`). Always on: no clear state, no toggle. Three distances of
+falling strokes, and on each window 44 clinging beads and 5 runs that hang, slip, and
+leave a trail that breaks up. It is a pure function of one clock, so it has no first
+frame and no seam. Intensity wanders between 0.66 and 0.90 on periods of 43, 71 and
+113 s. **Reduced motion runs the clock at 0.22; it does not stop.** The rain has its own
+canvas between the street and the room, clipped to the glass: nothing inside is wet.
+
+**Chosen without a ruling:**
+- The sill is 25 cm deep and continuous round the corners, so a cat can walk it. The real
+  one is shallower.
+- The chaise is not in the photographs; it stays, as staged furniture. The dress form, cat
+  tree, glass cloche and wisteria were left out. The windows are shut, because it rains.
+- The chairs' carved backs and the painted table top follow the photographs; the chairs are
+  turned out half a radian so a cat has somewhere to land.
+- Rain falls far slower than water does: it is a drawing of rain, seen from indoors.
+- Reduced motion slows the rain only; the cats are as they were.
+
+**The floor > sill route** costs `0.8 + 0.8 (rise/30)^2.5` now. At the corrected heights the
+old curve sent a third of the trips straight up; it is 2 % again.
 
 ## The motion, and where each rule of the brief is kept
 
@@ -126,7 +312,7 @@ and four defects. What changed, and where it is kept:
    side of one of the part's camera-facing faces, or above its top), so a cat on,
    beside, or behind it is drawn correctly.
 
-## The visual style (Nov 5) — a cute minimal black silhouette
+## The visual style (Nov 5) — WITHDRAWN Dec 31, kept as history
 
 Eva's brief: one pure black fill, no outline, no shading; NO VISIBLE LEGS (paws only
 as nubs); large white ring eyes visible down to profile; ears as sharp triangles; three
@@ -245,7 +431,7 @@ director, the perch graph and the cat's silhouette are untouched.
    and not the one it just did.
 6. **Direct floor → sill** is legal and chosen ~8 % of the time (route costs grow as
    rise^1.8 with per-plan jitter).
-7. **Reduced motion** is not specialised yet.
+7. **Reduced motion** slows the rain (Dec 31); the cats are not specialised yet.
 
 ## Measured (gate and sheet, seed-fixed)
 

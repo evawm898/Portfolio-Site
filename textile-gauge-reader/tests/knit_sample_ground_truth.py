@@ -9,7 +9,9 @@ ground truth was independently hand-counted by a person, with the detector's own
 output never consulted. (Teal's WALE figure no longer is: the truth audit, #606,
 found the recorded 4.0 was 12% off the photo and replaced it with 3.5, re-counted
 from the photo against its own ruler and Eva-verified -- see
-test_ground_truth_scorecard.py.) The values below were NOT independently hand-counted.
+test_ground_truth_scorecard.py. Nor are the jersey's: its wales were 5.0 until
+#678 and its courses 7.2 until 2026-12-31, both now the audit's count.) The
+values below were NOT independently hand-counted.
 They were produced by Claude visually estimating stitch/row spacing against
 each photo's own ruler (calibration read directly from ruler tick pixel
 positions, never from a detector run against these images), then corrected
@@ -111,7 +113,9 @@ knit_sample_08 is the SAME PHOTOGRAPH as real_jersey_sample.jpg (enlarged
 2.083x) and knit_sample_06 is a crop of sarahmaker-knitting-gauge.jpg, so they
 are not independent fixtures. knit_sample_08's wales (recorded 4.5, within 5%)
 were set to 4.69 the same day on Eva's ruling, so one fabric has one wale truth.
-Its courses (6.9, against the jersey's hand-counted 7.2) were left alone.
+Its courses (6.9, against the jersey's hand-counted 7.2) were left alone then,
+and both were set to 6.85 on 2026-12-31: same photo as knit_08/jersey; course
+truth unified to the audit count, Eva's ruling.
 
 ROI_01 / ROI_02 / ROI_05 / ROI_06 / ROI_08 / ROI_09 below fix that: one
 ROI per fixture, chosen by ONE stated rule applied uniformly and
@@ -240,8 +244,10 @@ PX_PER_INCH_08 = 346.0
 TRUE_WALES_PER_INCH_08 = 4.69
 # Second pass: square/flatness checks passed; transposed PX_PER_INCH_08 to
 # the course direction (fabric is sharp here, unlike 02 -- confirmed at
-# native zoom). AI-estimated, human-verified, AND transposed calibration.
-TRUE_COURSES_PER_INCH_08 = 6.9
+# native zoom).
+# Was 6.9 (AI-estimated, human-verified, AND transposed calibration); the jersey's was 7.2 (hand-counted).
+# Same photo as knit_08/jersey; course truth unified to the audit count, Eva's ruling (2026-12-31).
+TRUE_COURSES_PER_INCH_08 = 6.85
 # Pinned ROI (see FOURTH PASS above) -- image is 1508x1008.
 ROI_08 = (502, 252, 504, 504)
 

@@ -3,8 +3,11 @@
    PENCIL (and the mouse, which stands in for it at a desk)
      drag a corner, dart point or curve handle     moves it
      hold still on a corner for HOLD_MS, then drag  pulls a new curve handle out of it
-     three taps                                     delete what the first one landed on
+     three taps on a corner, dart point or handle   delete it
+     two taps on an edge                            add a corner there
      tap                                            selects, or answers a form that is waiting for a place
+   Two taps and three taps have different targets: a tap within reach of a point is about the point, and only a tap on an edge
+   away from every point can become the two that add one. So the second tap acts at once, and no tap waits to see if another follows.
    The pencil never pans or zooms. (The mouse does, on empty paper.)
    FINGERS: one pans, two pan and zoom, a tap selects or answers a form. A finger never moves, pulls or deletes anything, and
    while the pencil is down, or was a moment ago, touches are taken to be the resting palm and ignored.
@@ -35,7 +38,7 @@ export function tucked(pc, e, i) { if (i % 3 === 2) return false; const all = [p
 export class View {
   constructor(canvas, hooks) {
     this.cv = canvas; this.ctx = canvas.getContext('2d'); this.h = hooks; this.s = 12; this.o = [40, 40]; this.touched = false; this.w = 0; this.hgt = 0;
-    this.pat = null; this.sel = {}; this.marks = []; this.ghost = null; this.handles = true; this.bad = new Set(); this.focusSeam = null; this.dirty = false; this.cuts = new Map(); this.words = []; this.labels = []; this.left = []; this.spots = new Map();
+    this.pat = null; this.sel = {}; this.notes = null; this.marks = []; this.ghost = null; this.handles = true; this.bad = new Set(); this.focusSeam = null; this.dirty = false; this.cuts = new Map(); this.words = []; this.labels = []; this.left = []; this.spots = new Map();
     this.ptr = new Map(); this.drag = null; this.penAt = -1e9; this.gest = null; this.penId = null; this.hold = null; this.taps = null; this.pull = null;
     const css = getComputedStyle(document.documentElement), c = (n) => css.getPropertyValue(`--color-${n}`).trim();
     this.col = Object.fromEntries(['ground', 'raised', 'line', 'line-strong', 'faint', 'dim', 'ink-2', 'ink', 'deep', 'petrol', 'seafoam', 'plum', 'mint'].map((n) => [n, c(n)])); this.font = css.getPropertyValue('--type-mono') || 'monospace';
@@ -101,7 +104,7 @@ export class View {
     if (pen) {
       const t = this.taps; if (t && (now - t.at > TRIPLE_MS || G.dist(p, t.p) > TRIPLE_PX)) this.taps = null;
       // a second or third tap is about the first one's thing, whatever is nearest now
-      const g = !this.h.canEdit() ? null : this.taps ? this.taps.g && { ...this.taps.g, from: this.where(this.taps.g) } : this.grab(p, e.pointerType === 'pen' ? 20 : 11); this.penMouse = e.pointerType === 'mouse';
+      const g = !this.h.canEdit() ? null : this.taps && !this.taps.done ? this.taps.g && { ...this.taps.g, from: this.where(this.taps.g) } : this.grab(p, e.pointerType === 'pen' ? 20 : 11); this.penMouse = e.pointerType === 'mouse';
       if (g) {
         this.drag = { ...g, off: G.sub(this.world(p), G.add(g.from, this.place(g.piece))), moved: false }; this.h.dragStart(this.drag);
         if (g.kind === 'point' || g.i % 3 === 2) { this.hold = { t0: now, ready: false, timer: setTimeout(() => { if (!this.hold) return; if (this.h.holdReady(this.drag) === false) this.hold.no = true; else this.hold.ready = true; this.paint(); }, HOLD_MS) }; }
@@ -136,8 +139,11 @@ export class View {
       const slid = now - q.t0 < FLICK_MS && q.far <= FLICK_PX;
       if (this.drag && this.drag.moved && !slid) { this.follow(); const d = this.drag; this.drag = null; this.taps = null; this.h.dragEnd(d, false); this.paint(); return; }
       const d = this.drag; this.drag = null; this.want = null; if (d) { this.h.dragEnd(d, true); this.paint(); } if (q.moved || held) { this.taps = null; return; }
-      const t = this.taps; if (t && t.g) { t.n++; t.at = now; if (t.n === 3) { this.taps = null; this.h.tapThrice(t.g); } this.paint(); return; }
-      this.taps = { g: d, n: 1, p: q.p0, at: now }; if (d) this.h.tapPoint(d); else this.h.tap(this.hit(q.p, 14)); this.paint(); return;
+      const t = this.taps; if (t && t.done) { t.at = now; return; }                                   // more taps where a corner was just added do nothing
+      if (t && t.g) { t.n++; t.at = now; if (t.n === 3) { this.taps = null; this.h.tapThrice(t.g); } this.paint(); return; }
+      if (t && t.edge) { this.taps = { done: true, p: t.p, at: now }; this.h.tapTwice(t.edge); this.paint(); return; }
+      if (d) { this.taps = { g: d, n: 1, p: q.p0, at: now }; this.h.tapPoint(d); this.paint(); return; }
+      const hit = this.hit(q.p, 14), used = this.h.tap(hit); this.taps = hit.edge && !used && this.h.canEdit() ? { g: null, edge: hit, n: 1, p: q.p0, at: now } : null; this.paint(); return;
     }
     if (pen) { const d = this.drag; this.drag = null; this.want = null; if (d) { this.h.dragEnd(d, true); this.paint(); } return; }
     if (this.gest) { this.gest = null; for (const r of this.ptr.values()) { r.p0 = r.p; r.moved = true; } return; }
@@ -199,7 +205,9 @@ export class View {
       const ch = M.edgeChain(pc, e), sid = seams.get(`${id}/${e.id}`), bad = sid && this.bad.has(sid), mouth = M.isMouth(pc, e.id), sel = on && this.sel.edge === e.id, foc = this.focusSeam && sid === this.focusSeam;
       this.chain(ch, pl); c.setLineDash(mouth ? [3, 4] : bad ? [9, 4] : M.foldEdges(pc).includes(e.id) ? [12, 3, 2, 3] : []); c.strokeStyle = sel ? C.petrol : bad ? C.plum : foc ? C.seafoam : mouth ? C.faint : C.ink; c.lineWidth = sel || foc ? 3.4 : bad ? 2.6 : mouth ? 1 : 1.5; c.stroke(); c.setLineDash([]);
       const o = M.orientation(pc); for (const n of e.notches || []) { const k = G.chainAt(ch, n.at), out = G.mul(G.perp(k.tangent), -o * Math.max(0.5, M.allowanceOf(pc, e))); c.strokeStyle = bad ? C.plum : C.ink; c.lineWidth = 1.6; line(k.point, G.add(k.point, out)); if (M.isMatch(n) && this.s > 5) { const q = P(G.add(k.point, G.mul(G.unit(out), -12 / this.s))); this.say(`${id}/match/${e.id}/${n.id}`, n.id, [q], { rank: 1 }); } }
-      if (sel || (foc && this.s > 5)) { const m = G.chainAt(ch, G.chainLength(ch) / 2), a = P(m.point); this.say(`${id}/edge/${e.id}`, `${M.label(e.id)} ${G.chainLength(ch).toFixed(1)}`, [[a[0] + 10, a[1] - 12], [a[0] + 10, a[1] + 14]], { rank: 0, box: true, align: 'left', nudge: true }); }
+      const note = this.notes && this.notes.get(`${id}/${e.id}`);                                  // a seam being walked: its length and what it is out by, on both of its edges
+      if (note) { const m = G.chainAt(ch, G.chainLength(ch) / 2), a = P(m.point); const wide = this.width(note, 12), x0 = Math.max(6, Math.min(this.w - wide - 6, a[0] - wide / 2)); this.say(`${id}/edge/${e.id}`, note, [[x0, a[1] - 16], [x0, a[1] + 18], [a[0] + 10, a[1] - 12], [a[0] - 10 - wide, a[1] - 12]], { rank: 0, box: true, align: 'left', nudge: true }); }
+      else if (sel || (foc && this.s > 5)) { const m = G.chainAt(ch, G.chainLength(ch) / 2), a = P(m.point); this.say(`${id}/edge/${e.id}`, `${M.label(e.id)} ${G.chainLength(ch).toFixed(1)}`, [[a[0] + 10, a[1] - 12], [a[0] + 10, a[1] + 14]], { rank: 0, box: true, align: 'left', nudge: true }); }
     }
     for (const d of pc.darts || []) { const f = M.dartInfo(pc, d); c.strokeStyle = C.dim; c.lineWidth = 1.2; line(f.from, f.apex); line(f.apex, f.to); c.setLineDash([3, 4]); line(f.apex, dartCap(pc, d)); c.setLineDash([]); }
     if (pc.grain) { const [a, b] = pc.grain; c.strokeStyle = C.dim; c.lineWidth = 1.2; line(a, b); for (const [p, q] of [[a, b], [b, a]]) { const u = G.unit(G.sub(p, q)), n = G.perp(u), k = 9 / this.s; line(p, G.add(p, G.add(G.mul(u, -k), G.mul(n, k * 0.4)))); line(p, G.add(p, G.add(G.mul(u, -k), G.mul(n, -k * 0.4)))); } if (G.dist(a, b) * this.s > 90) { const m = P(a[1] < b[1] ? a : b); this.say(`${id}/grain`, 'grain', [[m[0], m[1] - 10], ...beside(a, b, 'grain', 11).slice(1)], { size: 11, color: C.dim, rank: 4, poly: home, shy: shy.slice(1) }); } }
@@ -208,7 +216,7 @@ export class View {
     (pc.lines || []).forEach((l, li) => { const n = G.mul(G.perp(G.unit(G.sub(l.b, l.a))), 2.2 / this.s); c.strokeStyle = C.dim; c.lineWidth = 1; if (l.kind === 'lengthen') { line(G.add(l.a, n), G.add(l.b, n)); line(G.sub(l.a, n), G.sub(l.b, n)); } else { c.setLineDash([10, 4]); line(l.a, l.b); c.setLineDash([]); } if (this.s > 6) { const t = l.kind === 'lengthen' ? 'lengthen / shorten' : 'fold line'; this.say(`${id}/line/${l.id || li}`, t, beside(l.a, l.b, t, 11), { size: 11, color: C.dim, rank: l.kind === 'lengthen' ? 5 : 4, poly: home, shy }); } });
     const f = M.foldEdges(pc)[0]; if (f && this.s > 6) { const ch = M.edgeChain(pc, M.edgeOf(pc, f)), m = P(G.chainAt(ch, G.chainLength(ch) * 0.1).point); this.say(`${id}/fold`, 'fold', [[m[0] + 7, m[1]]], { size: 11, color: C.dim, align: 'left', rank: 4 }); }
     { const name = M.pieceName(this.pat, id), b = this.homes.get(id), at = sp.at.map(P), along = pc.grain ? beside(pc.grain[0], pc.grain[1], name, 14, [0.5, 0.3, 0.7]) : [], cx = (b.x0 + b.x1) / 2, cy = (b.y0 + b.y1) / 2;
-      this.say(`${id}/name`, name, [at[0] || [cx, cy], ...along, ...at.slice(1)], { size: 14, sizes: [14, 12, 10], color: on ? C.ink : C['ink-2'], rank: 2, poly: home, shy, short: 3, near: [[cx, b.y1 + 12], [cx, b.y0 - 12], [b.x1 + 8, cy, 'from'], [b.x0 - 8, cy, 'to']], clear: [...this.homes].filter(([k]) => k !== id).map(([, v]) => v) }); }
+      this.say(`${id}/name`, name, [at[0] || [cx, cy], ...along, ...at.slice(1)], { size: 14, sizes: [14, 12, 10], color: on ? C.ink : C['ink-2'], rank: 2, poly: home, shy, strict: true, short: 3, near: [[cx, b.y1 + 12], [cx, b.y0 - 12], [b.x1 + 8, cy, 'from'], [b.x0 - 8, cy, 'to']], clear: [...this.homes].filter(([k]) => k !== id).map(([, v]) => v) }); }
     if (this.handles && on) for (const e of pc.edges) if (e.curve) { const all = [pc.points[e.from], ...e.curve, pc.points[e.to]]; c.strokeStyle = C.seafoam; c.lineWidth = 1; for (let i = 0; i + 3 < all.length; i += 3) { line(all[i], all[i + 1]); line(all[i + 3], all[i + 2]); } e.curve.forEach((q, i) => { if (tucked(pc, e, i)) return; const p = P(q); c.beginPath(); if (i % 3 === 2) c.rect(p[0] - 4, p[1] - 4, 8, 8); else c.arc(p[0], p[1], 5, 0, 7); c.fillStyle = C.ground; c.fill(); c.strokeStyle = C.seafoam; c.lineWidth = 1.6; c.stroke(); }); }
     const r = on ? 4 : 2.5; for (const [n, q] of Object.entries(pc.points)) { const p = P(q), hot = this.drag && this.drag.piece === id && this.drag.point === n, s = this.sel.point === n && on; c.fillStyle = hot || s ? C.petrol : on ? C.ink : C.dim; c.beginPath(); c.arc(p[0], p[1], hot ? 8 : s ? 6 : r, 0, 7); c.fill(); if (s && !this.drag) this.say(`${id}/point/${n}`, M.label(n), [[p[0] + 10, p[1] + 14], [p[0] + 10, p[1] - 14]], { size: 11, rank: 0, box: true, align: 'left', nudge: true }); }
   }

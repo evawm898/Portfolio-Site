@@ -24,11 +24,11 @@ Guidance for Claude Code sessions working in this repository.
   same `main`, so nothing may be written for one host only:
   - Headers and redirects are in `_headers` / `_redirects` (both hosts read them) and in `netlify.toml` (Netlify). The three
     are held equal by `node tools/cloudflare/verify-parity.mjs`; **a new redirect or header goes in all of them**.
-  - **No Function is deployed on either host** (Dec 22): the saved-designs gallery (`/api/designs`, a Pages Function on Workers KV
-    and a Netlify function) went with the Flower generator. The gate fails if `functions/`, `_routes.json`, `netlify/functions/`,
-    a `[functions]` block, a rewrite or a `package.json` comes back. If a Function is ever added again, both hosts need it, with
-    its rules in one shared module and a gate that drives both adapters (what `api-lib/` and `verify-designs.mjs` were; see git
-    history before `Delete Flower`). Pages code may not use `Buffer`, `process` or any Node global (no Node-compat flag is set).
+  - **One Function is deployed, on Netlify only: the Bloom design library** (Eva, Dec 31: Netlify Functions + Netlify Blobs, no other
+    service). Read `docs/bloom-library.md`. It lives in `netlify/functions/bloom-library/`; `package.json` holds its one pinned
+    dependency. There is still no root `functions/`, `_routes.json`, `[functions]` block or rewrite, and the gate fails if one appears.
+    If Cloudflare serves the domain, the page calls the Netlify host by itself; nothing is written for Cloudflare. (The Dec 22 rule
+    that a Function needs an adapter on both hosts was for the retired gallery.)
   - **No tracked file may pass 25 MiB** (Cloudflare Pages refuses the deploy); the gate warns at 22 and fails at 24. The
     largest, `tools/bloom-harness.mjs`, was 23.38 MiB on Dec 21 and grows every bloom session: split it before it fails.
   - A `404.html` must stay at the root (without one Cloudflare Pages answers every unknown path with the home page, status 200).
@@ -730,6 +730,18 @@ FOR SCOPING** (the design-file session, Oct 13; feature map §11 Q3.9 — read
   route (ad) is the every-control-is-a-field check with the REGISTRY as the census.
 - Measured: 1,302 of 1,302 live matrix rows round-trip clean and identical; 0 matrix rows added;
   `bloom-geometry.js` untouched (sha-identical to `main`).
+
+**THE DESIGN LIBRARY: SAVE AND OPEN DESIGNS, SYNCED, BEHIND ONE PASSPHRASE** (Dec 31, Eva's ruling — read `docs/bloom-library.md`
+before touching `bloom-library.js`, `netlify/functions/bloom-library/`, `openDesign` or `viewThumb` in bloom.js).
+- `core.mjs` holds every rule and `index.mjs` only fits it to Netlify. The passphrase is `BLOOM_LIBRARY_PASSPHRASE` in Netlify's settings;
+  it is never in the repo, and there is no default. A preview deploy has its own store.
+- The design file is kept as TEXT, byte for byte. Opening is every control back to its default, then `applyDesign`: the shipped reader and migrations.
+- Nothing is silently discarded: `setAside()` runs before anything replaces the page's design. A new way of replacing it must call `library.replacing()`.
+- `library.changed()` is called from `regenerate()`; the page asks the network nothing until the library is used (page-health holds the console clean).
+- Three starter designs (`designs/seed/`, `docs/bloom-seed-designs.md`) are offered while the library is empty. Edit the sources, then run
+  `node tools/bloom-seed-designs.mjs` (`--check`, `--sheet`); never edit the complete files by hand.
+- Gate: `node tools/verify-bloom-library.mjs` (`--no-browser`, `--negative-control`; own workflow `bloom-library.yml`). Try it with
+  `BLOOM_LIBRARY_PASSPHRASE=… node tools/bloom-library-dev.mjs` after `npm install`.
 
 **A SUBSET LOADS AS A NEW DESIGN; THE OLD LOAD PATH IS UNTOUCHED; A PHOTO SUBSET IS VALIDATED ON THE REAL
 PAGE; CONFIDENCES LIVE IN A SIDECAR** (photo-to-bloom S1, Nov 3 — Eva's rulings 2 and 6; read §7 and §9 of
@@ -11287,7 +11299,17 @@ being ruled on** — see the no-text section above.
 **Out of scope on purpose, and none of it foreclosed:** colour palettes and
 time-of-day variants, scenes 2-8 **[Oct 5 docs sweep: scene 3 has since shipped]**, sound, and any change to the other pages.
 
-## `/scene` scene 4 — the studio bay window and its two cats (pointer only)
+## `/scene` scene 3 — the beach (pointer only)
+
+Read `docs/beach-drawing-layer.md`, `docs/beach-wave-object.md` and `docs/beach-wave-audit.md` before touching any `scene/beach-*.js` file.
+- **The drawn foam edge IS the published swash edge** (`swashYAt`, `highWaterYAt`, `overruns`). A fix that would move it is Eva's to rule first.
+- **The shore's unit is `shore.reach`, not the canvas height** (Eva, Dec 2026): on a frame wider than 4:3 the camera comes closer
+  (`zoomFor` in `beach-shore.js`, the one mapping, 1.30 at most). Anything turning a shore share into pixels reads `reach`.
+- `beach-brush.js` holds two pens: `ink()` is the beach's, `brush()` is scene 4's as well and is pinned by a digest in the gate.
+- `node tools/audit-beach.mjs` sweeps the reachable states and draws the contact sheets. Gate: the `look`, `shore`, `swash`, `draw` and `scene3`
+  sections of `tools/verify-scene.mjs`. Run ONE browser at a time: the koi frame-rate floor fails on a busy machine. Not in CI.
+
+## `/scene` scene 4 — the studio bay window and its three cats (pointer only)
 
 Read `docs/studio-scene.md` before touching any `scene/studio-*.js` file. A placeholder
 room (data-driven FURNITURE list), a perch graph (typed edges with declared rise/run;
@@ -11300,11 +11322,6 @@ the step-across is walked by the gait. No linear ease exists. Gate:
 `node tools/verify-scene-studio.mjs` (`--negative-control` required before quoting a pass
 from a changed harness; one temp dir PER mutant — Node caches modules by URL and a reused
 path served the first mutant to all of them). Sheet: `node tools/shot-scene-studio.mjs <dir>`.
-**The cat's look (Nov 5, the "visual style" section of the doc):** a cute minimal black silhouette drawn by
-`drawCat` alone — the legs are still solved and DISCARDED at draw time (two convex drapes, torso to each
-pair's paws, with a filleted belly arch; paws as nubs), paper ears facing the camera, white ring eyes down to
-profile (none from behind — RULED Nov 5, a face turned to the window shows no eyes), whiskers, `#000` never lightened. The one path is also stroked 1 px in the same ink: Skia's AA leaves
-internal-edge seams in an overlapping nonzero path (on `main` too). Sheet: `node tools/shot-scene-studio-style.mjs <dir>`.
 `?dev=1` mounts the harness via the shell's `host.panel()`; `studio-dev.js` is the one DOM
 module and is excluded from `verify-scene.mjs`'s discipline list by name. Not in CI.
 **The continuity pass (Nov 5, the "Continuity pass" section of the doc):** every channel is
@@ -11326,7 +11343,22 @@ areas are bare paper. One named `PALETTE` (cream walls, honey oak, high-key gree
 trim as drawn line, dark warm brown furniture by tone top/front/side); the cats are the only true blacks
 (`draw/the-cats-are-the-only-true-blacks…`, a 0.015 luminance floor). The room still draws once per
 resize; the furniture's marks are computed once per view and replayed per frame. Mutant trees copy
-`beach-brush.js` (`STUDIO_DEPS`). Gallery wall, lamps, rain, day/night, scroll and object cycles are NOT built.
+`beach-brush.js` (`STUDIO_DEPS`). Gallery wall, lamps, day/night, scroll and object cycles are NOT built.
+**The reference overhaul (Dec 31, Eva's brief — read that section of the doc first; it supersedes the lines above on how
+the room looks, what the silhouette is made of and the walk):** the bay is measured off its photograph (`ROOM`; do not
+re-guess a number in it). Marks are `studio-paint.js`, the still room `studio-backdrop.js` (its canvas is OPEN at the glass),
+the rain `studio-rain.js`; four canvases. **The walk is read in the BODY**: `cat.life` (offsets on the rig, never on the root or
+a paw) see-saws the back, leans, bends the spine and lags the tail; the silhouette is two hulls hung on the leg masses. A bend
+pivots about the body's middle, never the frame's origin (a jump moves that origin). **Rain is permanent**, a pure function of
+its clock, slowed to 0.22 under reduced motion, never stopped; no toggle. A jump, a pour or a gait's end is where a new
+body offset breaks C2: run the gate's continuity checks after adding one. Mutants split with `--mutant=a,b` over processes.
+**The cats redrawn, and the day (Dec 31, second brief — read that section of the doc first; it supersedes every line above on how
+a cat looks, how many there are, and the light):** classic pure-black silhouettes with visible legs (the Nov 5 no-legs look, ring eyes
+and whiskers are withdrawn); three cats, still never two on one perch. **NO EYES (Eva, Dec 31, ruled from the pair)**: one fill, nothing on it.
+`studio-light.js` is the hour: the sun over Boston computed from the clock, three states as rows of one table, `seen = paint × light +
+lift`; the PALETTE is the room by day, and the cats are never multiplied by anything. Scroll moves the hour and lets go back to now.
+Lamps and the art are data (`LAMPS`, `ART`). A knee is a drawn point now, so anything feeding a leg must be C2: no clamps, and nothing
+that switches on `cat.free`. Sheets: `shot-scene-studio-poses.mjs`, `shot-scene-studio-style.mjs`.
 
 ## Artist Tracker (`artist-tracker.html`)
 
@@ -13380,6 +13412,14 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   - **Coverage bars.** Under 6 reps is too thin; 12 reps over 2 sessions is judgeable. These are placements, Eva's to
     rule.
   - Gate: S30–S32 / P33, fourteen mutants.
+- **x AND X ARE FOUND BY THEIR CROSSING (Eva, Dec 31; read `docs/hand-crossing-letters-plan.md` before touching `hand-cross.js`, `readCrossed` or `crossKey`).**
+  Both strokes are the x whatever their order, a second one put in after the word too; it has no learned shape. Only words with an x carry `CROSS_VERSION`,
+  so bump that and nothing else is cut again. Learning must go on reading an x the old way. Her letter size moves a few per cent between sittings. Gate S47.
+- **ONE LETTER AS THE IDEAL (Eva, Dec 31; read `docs/hand-ideal-letters-plan.md` before touching `hand-ideal.js` or `showIdeal` in hand.js).** `#/choose` leads with
+  twelve of her own letters, the ones that differ most, each saying what it could be read as; she takes one (`source: 'one'`, `glyph`, `ink`). A group's average is still a
+  pick, listed as "not yet one letter".
+  - "Could be read as" is judged by what a reader sees: the rings a letter closes and the gap open at its top. Never by how usual it is: her usual a can be a doubtful one.
+  - Nearness is said only for letters people mistake for each other (`MISREAD`), against words from other sheets. The bars were set by eye on her sheets. Gate S48 / P42.
 - **CAPITALS, ONE SCALE, EVERY LETTER OPEN (Eva, Dec 30; read `docs/hand-capitals-and-scale-plan.md` before touching `hand-skeleton.js`, `stillGood`,
   `beingWritten`, `toTrueScale`, `onScale` or `chooserProgress`).**
   - Every letter needs a starting shape in `hand-skeleton.js`; one without fails nearly every word it is in, and flags the letters after it.
@@ -13404,6 +13444,13 @@ follows it) and `docs/draper-format.md` (the pattern file) first.
 - **A project stores its block and its steps, never the finished pattern** (`draper/project.js`, `store.js`). Every edit is a step from
   `draper/steps.js`, with a one-line text form (`docs/draper-ops.md`); a new operation goes in both, or the gate fails.
 - Pencil and finger never do each other's work: only the pencil moves, pulls and deletes, only fingers pan and zoom (`view.js`).
+- Pencil gestures (`view.js`): two taps on an EDGE add a corner, three taps on a POINT delete it. The targets differ on purpose, so
+  nothing waits on a timer; keep it that way.
+- **The layout is the six-step shell (Eva, Dec 31: adopted; read the "Adopted" section of `docs/draper-usability-audit.md`).** A home
+  screen, a rail (Fabric, Block, Design, Check, Drape, Cut), a status strip, and under the drawing the sections of the open step.
+  `STEPS` in `draper.js` is the one table of which section sits under which step; `S.tab` is the open section and the step follows from it.
+  The strip keeps its height whatever it says, so the drawing never moves under the pencil. `/draper-next` redirects to `/draper`.
+  Browser checks get about with `tools/draper/nav.mjs` (`enter`, `toTab`, `demoBlock`); the shell's own checks are `e2e/shell.mjs`.
 - Gate: `node tools/draper/verify-draper.mjs` (`--no-browser` for the Node part, `--negative-control`, `--page-control`); CI
   `draper-gate.yml`. After changing the bodice generator run it, and paste the file into the format document (D2 holds them equal).
 

@@ -33,7 +33,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SCENE = path.join(REPO, 'scene');
-const STUDIO = ['studio-room.js', 'studio-cat.js', 'studio-rig.js', 'studio-cats.js', 'studio-draw.js', 'studio-dev.js', 'scene-studio.js'];
+const STUDIO = ['studio-room.js', 'studio-cat.js', 'studio-rig.js', 'studio-cats.js', 'studio-paint.js', 'studio-light.js', 'studio-backdrop.js', 'studio-rain.js', 'studio-draw.js', 'studio-dev.js', 'scene-studio.js'];
 // what the studio imports from outside itself: copied into every mutant tree, never scanned or mutated as studio code
 const STUDIO_DEPS = ['beach-brush.js'];
 const argv = process.argv.slice(2);
@@ -49,11 +49,11 @@ const BRIEF = {
   notice: [200, 400], gather: [500, 1200], launch: [80, 120], flight: [250, 450],
   apex: [0.15, 0.25], hindLag: [60, 100], compress: [120, 180], recover: [100, 200],
   settle: [300, 800],
-  // the ambient spec as REVISED (Eva, after viewing #493): a deliberate action
-  // every 5-12 s across the pair, at least one cat usually doing something,
-  // dozes brief and self-ending, two cats free to move at once but never in
-  // step, the floor shared but never by two cats on top of each other
-  actionEvery: [5, 12], busyShare: 0.6, doze: [8, 20], floorApart: 55,
+  // the ambient spec as REVISED (Eva, after viewing #493) and retuned for three
+  // cats: a deliberate action every 4-10 s across the room, at least one cat
+  // usually doing something, dozes brief and self-ending, cats free to move at
+  // once but never in step, the floor shared but nobody on top of anybody
+  cats: 3, actionEvery: [4, 10], busyShare: 0.6, doze: [8, 20], floorApart: 55,
   // frame cost: set from measurement (headless software raster, 1280x800:
   // p99 1.3 ms, worst 3.2 ms over 180 s), with the frame budget as the worst
   // case and a missed frame an interval past 1.5 vsyncs
@@ -85,8 +85,10 @@ async function load(dir) {
   const cats = await import(pathToFileURL(path.join(dir, 'studio-cats.js')).href);
   const rig = await import(pathToFileURL(path.join(dir, 'studio-rig.js')).href);
   const draw = await import(pathToFileURL(path.join(dir, 'studio-draw.js')).href);
+  const rain = await import(pathToFileURL(path.join(dir, 'studio-rain.js')).href);
+  const light = await import(pathToFileURL(path.join(dir, 'studio-light.js')).href);
   void imp;
-  return { room, cat, cats, rig, draw, dir };
+  return { room, cat, cats, rig, draw, rain, light, dir };
 }
 
 // ---------------------------------------------------------------- measures --
@@ -133,7 +135,7 @@ function linearRuns(series, minRun = 24) {
 
 // ----------------------------------------------------------------- PART ONE --
 async function partOne(M) {
-  const { room, cat: K, cats: C, rig, draw } = M;
+  const { room, cat: K, cats: C, rig, draw, rain } = M;
   const E = room.EDGES;
 
   section = 'graph';
@@ -317,8 +319,8 @@ async function partOne(M) {
   check('the forepaws reach down and the hind paws leave last', () => {
     for (const e of downs) for (const r of R[e.id]) {
       const srcY = room.NODES[e.from].y;
-      const S = r.samples;
-      const leave = (a) => S.findIndex(s => s[`toe${a}y`] < srcY - 1.5 || s[`toe${a}y`] > srcY + 0.6);
+      const S = r.samples, from = Math.round(phasesOf(r).find(p => p.k === 'peer').t / DT);   // (the steps of the walk up to it are not a leaving)
+      const leave = (a) => S.findIndex((s, i) => i >= from && (s[`toe${a}y`] < srcY - 1.5 || s[`toe${a}y`] > srcY + 0.6));
       const fore = Math.min(leave('FL'), leave('FR')), hind = Math.min(leave('HL'), leave('HR'));
       assert(fore >= 0 && hind > fore, `${e.id}: fore leave ${fore}, hind ${hind}`);
       assert(S.slice(fore).some(s => s.toeFLy < srcY - 3), `${e.id}: the forepaws never reach below the edge`);
@@ -519,7 +521,6 @@ async function partOne(M) {
       lineTo(x, y) { cur.pts.push([x, y]); },
       closePath() {},
       arc(x, y, r, a0, a1, ccw) { if (cur) { cur.arc = true; cur.ccw = !!ccw; cur.r = r; cur.c = [x, y]; } },
-      ellipse() { cur = { pts: [], arc: true, eye: true }; path.push(cur); },
       fill(rule) { ops.push({ fill: this._f, path, rule }); },
       save() {}, restore() {}, translate() {}, rotate() {}, scale() {}, clearRect() {}, stroke() {},
     };
@@ -536,6 +537,7 @@ async function partOne(M) {
     for (const e of E) { const r = C.rehearse(e.id, { seed: 3, dt: 1 / 60 }); for (let k = 0; k < r.samples.length; k += 3) out.push(null); out.push(r.cat); }
     return out.filter(Boolean);
   };
+  // ONE FILL AND NOTHING ELSE: no eyes and no other mark is laid on a cat (Eva, Dec 31)
   check('a cat is one ink fill, every part of it wound the same way', () => {
     let fills = 0, subpaths = 0, reversed = 0, folded = 0, cats = 0, bands = 0, untangent = 0, worstCos = 0;
     // a capsule is two discs and the band between them (in that order); the
@@ -553,12 +555,11 @@ async function partOne(M) {
       const { ctx, ops } = recorder();
       draw.drawCat(ctx, view, rig.solveRig(c));
       cats++;
-      const ink = ops.filter(o => o.fill === draw.PALETTE.cat && o.path.some(sp => !sp.eye));
-      fills += ink.length;
-      assert(ink.length === 1, `${ink.length} ink fills for one cat — two fills of one colour leave a hairline where they meet`);
-      for (const o of ops.filter(q => q.fill === draw.PALETTE.cat || q.fill === draw.PALETTE.catFar)) o.path.forEach((sp, k) => {
+      fills += ops.length;
+      assert(ops.length === 1 && ops[0].fill === draw.PALETTE.cat, `${ops.length} fills for one cat (${ops.map(o => o.fill).join(', ')}) — a cat is one shape in one ink, with nothing drawn on it`);
+      for (const o of ops) o.path.forEach((sp, k) => {
         const A = o.path[k - 2], B = o.path[k - 1];
-        if (!sp.arc && !sp.eye && sp.pts.length === 4 && A && B && A.arc && B.arc && A.c && B.c) {
+        if (!sp.arc && sp.pts.length === 4 && A && B && A.arc && B.arc && A.c && B.c) {
           bands++;
           const [a1, b1, b2, a2] = sp.pts;
           const w = Math.max(tangentCos(a1, A.c, b1), tangentCos(b1, B.c, a1), tangentCos(b2, B.c, a2), tangentCos(a2, A.c, b2));
@@ -566,8 +567,7 @@ async function partOne(M) {
           if (w > 1e-6) untangent++;
         }
       });
-      for (const o of ops.filter(q => q.fill === draw.PALETTE.cat || q.fill === draw.PALETTE.catFar)) for (const sp of o.path) {
-        if (sp.eye) continue;
+      for (const o of ops) for (const sp of o.path) {
         subpaths++;
         if (sp.arc) { if (sp.ccw) reversed++; continue; }
         if (sp.pts.length < 3) continue;
@@ -593,17 +593,17 @@ async function partOne(M) {
     const before = (c, id, pred) => { const o = order(c), ci = o.findIndex(d => d.cat === 0); return o.some((d, k) => d.part && d.item.id === id && pred(d.part) && k > ci); };
     const rows = [];
     // on the chaise's seat: over the whole chaise, its raised end behind
-    assert(afterAll(at('chaise', 177, 300, Math.PI), 'chaise'), 'a cat on the chaise is hidden by it');
+    assert(afterAll(at('chaise', 163, 296, Math.PI), 'chaise'), 'a cat on the chaise is hidden by it');
     rows.push('on the chaise');
     // on the floor beside the chaise's open side: in front of it
-    assert(afterAll(at('floor', 128, 280, Math.PI / 2), 'chaise'), 'a cat on the floor beside the chaise is drawn behind its side');
+    assert(afterAll(at('floor', 118, 280, Math.PI / 2), 'chaise'), 'a cat on the floor beside the chaise is drawn behind its side');
     rows.push('beside it');
     // on the sill behind a chair: the chair's back covers it
-    // (x -90: the sight line from the camera to it passes through chairL's back)
-    assert(before(at('sill', -90, 440, 0, 'loaf'), 'chairL', p => p.y1 > 60), 'a cat on the sill is drawn over the chair back in front of it');
+    // (x -80: the sight line from the camera to it passes through chairL's back)
+    assert(before(at('sill', -80, 450, 0, 'loaf'), 'chairL', p => p.bb.y1 > 60), 'a cat on the sill is drawn over the chair back in front of it');
     rows.push('on the sill behind a chair');
     // on a chair: over the chair
-    assert(afterAll(at('chairL', -64, 392, 0), 'chairL'), 'a cat on a chair is hidden by it');
+    assert(afterAll(at('chairL', -56, 408, 0), 'chairL'), 'a cat on a chair is hidden by it');
     rows.push('on a chair');
     // in front of the table on the floor: over the table
     assert(afterAll(at('floor', 0, 330, 0), 'table'), 'a cat in front of the table is drawn behind it');
@@ -616,8 +616,8 @@ async function partOne(M) {
   // ways: every named colour but the cat's sits above a luminance floor (a
   // contrast of 1.3 against black), and every fill the FRONT plane actually
   // makes over a stretch of the director — the furniture's replayed brush
-  // marks, the shadows, the cats — is the cat's ink, its eyes, a shadow, or a
-  // named palette colour.
+  // marks, the shadows, the cats — is the cat's ink, a shadow, or a named
+  // palette colour.
   check('the cats are the only true blacks: every other colour is a named palette colour above a floor', () => {
     const lum = (hex) => {
       const c = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255).map(v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
@@ -640,7 +640,7 @@ async function partOne(M) {
       draw.drawActors(ctx, view, D.cats, [], D.cats.map(rig.solveRig));
       for (const o of ops) {
         const f2 = String(o.fill).toLowerCase();
-        if (f2 === draw.PALETTE.cat || f2 === draw.PALETTE.eye || f2.startsWith(`rgba(${draw.PALETTE.shadow},`)) continue;
+        if (f2 === draw.PALETTE.cat || f2.startsWith(`rgba(${draw.PALETTE.shadow},`)) continue;
         if (!named.has(f2)) stray.add(f2);
         seen.set(f2, (seen.get(f2) || 0) + 1);
       }
@@ -651,30 +651,126 @@ async function partOne(M) {
     return `${named.size} named colours, the cat alone at #000; ${seen.size} furniture colours over 240 frames, the darkest ${darkest} (luminance ${lum(darkest).toFixed(4)}, floor ${FLOOR})`;
   });
 
+  section = 'rain';
+  check('it is always raining, within a narrow band, and only on the glass', () => {
+    const { INTENSITY, intensity, drawRain } = rain;
+    let lo = 1, hi = 0, rate = 0;
+    for (let t = 0; t < 3 * 3600; t += 0.5) { const v = intensity(t); lo = Math.min(lo, v); hi = Math.max(hi, v); rate = Math.max(rate, Math.abs(intensity(t + 0.5) - v) * 2); }
+    assert(lo >= INTENSITY.low - 1e-9 && hi <= INTENSITY.high + 1e-9 && INTENSITY.low > 0.5 && INTENSITY.high - INTENSITY.low < 0.35, `intensity ${lo.toFixed(2)} to ${hi.toFixed(2)}`);
+    assert(rate < 0.03, `the intensity moves ${rate.toFixed(3)} a second`);
+    const view = room.createView(1280, 800);
+    let least = Infinity, loose = 0;
+    for (let t = 0; t < 4000; t += 97.3) {
+      let marks = 0, clips = 0, depth = 0;
+      const ctx = { set fillStyle(v) {}, set globalAlpha(v) {}, clearRect() {}, beginPath() {}, closePath() {}, lineTo() {}, moveTo() { marks++; }, save() { depth++; }, restore() { depth--; if (!depth) clips = 0; }, clip() { clips = depth; }, fill() { if (!clips) loose++; } };
+      drawRain(ctx, view, t);
+      least = Math.min(least, marks);
+    }
+    assert(!loose, `${loose} fills made outside a glass clip`);
+    assert(least > 150, `only ${least} marks at the lightest`);
+    return `intensity ${lo.toFixed(2)}-${hi.toFixed(2)} over three hours, never fewer than ${least} marks, all clipped to the glass`;
+  });
+
+  // ------------------------------------------------------------- the hour --
+  section = 'hour';
+  const { lightAt, isDay, seen, sunHeight, createClock, scrub, stepClock } = M.light;
+  const MIN = 60000, noon = (day) => Date.UTC(2027, 0, 1 + day, 16, 44);   // the sun is highest about then
+  // Boston's own sunrise and sunset, off the almanac, in UTC. The upper edge of
+  // the sun is on the horizon when its middle is 0.833 degrees under it
+  check('the sun comes up and goes down when it does in Boston, all year', () => {
+    const ALMANAC = [['2026-12-31', '12:13', '21:22'], ['2027-03-20', '10:47', '22:57'], ['2027-06-21', '09:07', '24:25'], ['2027-09-22', '10:32', '22:42']];
+    const off = [];
+    for (const [d, ...times] of ALMANAC) times.forEach((t, k) => {
+      const [h, m] = t.split(':').map(Number), want = Date.parse(d + 'T00:00:00Z') + (h * 60 + m) * MIN;
+      let at = want - 90 * MIN;
+      while (at < want + 90 * MIN && (sunHeight(at) + 0.833 > 0) === (k === 1)) at += MIN / 4;
+      off.push(Math.abs(at - want) / MIN);
+    });
+    assert(Math.max(...off) <= 2.5, `out by ${off.map(x => x.toFixed(1)).join(', ')} minutes`);
+    return `eight sunrises and sunsets, the worst ${Math.max(...off).toFixed(1)} minutes out`;
+  });
+  check('at noon the room is its own colours with the lamps off, at midnight they are on, and between the light never jumps', () => {
+    for (let d = 0; d < 365; d++) {
+      assert(isDay(lightAt(noon(d))), `on day ${d} the lamps or the dusk are in it at noon`);
+      const n = lightAt(noon(d) + 720 * MIN);
+      assert(n.on === 1 && n.mix.night === 1, `on day ${d} it is not night at midnight`);
+    }
+    const flat = (l) => [...l.amb, ...l.win, ...l.lamp, ...l.street, l.panes, l.post, ...l.lift.map(x => x / 255), ...l.streetLift.map(x => x / 255)];
+    let worst = 0, dusks = 0;
+    for (const d of [0, 78, 171, 264]) for (let m = 0, was = flat(lightAt(noon(d))); m < 1440; m++) {
+      const L = lightAt(noon(d) + (m + 1) * MIN), now = flat(L);
+      worst = Math.max(worst, ...now.map((x, i) => Math.abs(x - was[i]))); was = now;
+      if (L.mix.dusk > 0.5) dusks++;
+    }
+    // nothing in it goes from none to full in under a quarter of an hour
+    assert(worst < 1 / 15, `the light moves ${worst.toFixed(3)} in a minute`);
+    assert(dusks > 4 * 60, `only ${dusks / 4} minutes of dusk a day`);
+    return `365 noons and midnights; at most ${worst.toFixed(3)} of full light in a minute; ${Math.round(dusks / 4)} minutes a day mostly dusk`;
+  });
+  check('the cats are black at every hour, and nothing round them comes down to them', () => {
+    const lum = (rgb) => rgb.map(v => v / 255).map(v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
+    const contrast = (css) => (lum(css.match(/\d+/g).slice(0, 3).map(Number)) + 0.05) / 0.05;
+    const paints = Object.entries(draw.PALETTE).filter(([k, v]) => k !== 'cat' && /^#[0-9a-f]{6}$/i.test(v)).map(([k, v]) => [k, [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16))]);
+    const D = C.createDirector({ seed: 5 }), rigs = D.cats.map(rig.solveRig);
+    let least = Infinity, which = '';
+    for (let q = 0; q < 48; q++) {
+      const L = lightAt(noon(0) + q * 30 * MIN), { ctx, ops } = recorder();
+      ctx.createLinearGradient = () => ({ addColorStop() {} });
+      // any paint with neither a lamp nor a window on it: as dark as it can be
+      for (const [k, rgb] of paints) for (const [a, l] of [[L.amb, L.lift], [L.street, L.streetLift]]) {
+        const c = contrast(seen(rgb, a, l));
+        if (c < least) { least = c; which = `${k} at ${new Date(noon(0) + q * 30 * MIN).toISOString().slice(11, 16)} UTC`; }
+      }
+      draw.drawActors(ctx, view, D.cats, [], rigs, L);
+      const cats = ops.filter(o => o.fill === '#000000').length;
+      assert(cats === D.cats.length, `${cats} black fills for ${D.cats.length} cats at half-hour ${q}`);
+    }
+    assert(least >= 1.2, `${which} is ${least.toFixed(2)} to 1 against a cat`);
+    return `48 half-hours, ${D.cats.length} cats, #000000 in each; the darkest thing in the room, ${which}, is ${least.toFixed(2)} to 1 against them`;
+  });
+  check('the wheel moves the day, dwells in the dusk, and lets go back to now', () => {
+    const now = noon(0), K = createClock(now);
+    let px = 0, dusk = 0;
+    for (; K.want < 24; px += 10) { scrub(K, 10); if (M.light.mixtureAt(sunHeight(now + K.want * 60 * MIN)).dusk > 0.5) dusk += 10; }
+    assert(dusk > 0.45 * px, `${Math.round(100 * dusk / px)}% of the wheel's day is dusk`);
+    const H = createClock(now); scrub(H, 600);
+    let far = 0, step = 0, was = 0;
+    for (let t = 0; t < 12; t += 1 / 60) { stepClock(H, now, 1 / 60); far = Math.max(far, H.off); step = Math.max(step, Math.abs(H.off - was)); was = H.off; }
+    assert(far > 1 && H.off === 0, `it went ${far.toFixed(1)} h and stands ${H.off.toFixed(3)} h from now`);
+    assert(step < 0.6, `it jumped ${step.toFixed(2)} h in a frame`);
+    return `${px} px to a day, ${Math.round(100 * dusk / px)}% of it dusk; 600 px goes ${far.toFixed(1)} h, then home`;
+  });
+
   section = 'director';
   // one long soak, every rule watched at every step
   const soak = (() => {
-    const D = C.createDirector({ seed: 11 });
+    const D = C.createDirector({ seed: 17 }), N = D.cats.length;
+    const pairs = D.cats.flatMap((c, i) => D.cats.slice(i + 1).map((d, k) => [i, i + 1 + k]));
     const dt = 1 / 120;
     const out = { both: 0, same: 0, sameAction: 0, sameAt: '', jump: 0, jumpAt: '', nodeChanges: 0, illegal: [], travelStarts: [], ends: [], clicks: [], wakeFirst: 0, sleptTravel: 0, steps: 0,
-      busy: 0, floorMin: Infinity, floorAt: '', dozes: [], dozeOn: [null, null], acts: {}, floorWalks: 0 };
+      busy: 0, floorMin: Infinity, floorAt: '', dozes: [], dozeOn: D.cats.map(() => null), acts: {}, floorWalks: 0, going: 0 };
     const prev = D.cats.map(c => ({ node: c.node, pos: [...c.pos], edge: null }));
     let lastLogLen = 0;
     for (let n = 0; n < 120 * 1500; n++) {
-      if (n > 0 && n % (120 * 41) === 0) out.clicks.push(C.click(D, n % 2, D.t));
+      if (n > 0 && n % (120 * 41) === 0) out.clicks.push(C.click(D, Math.floor(n / (120 * 41)) % N, D.t));
       const before = D.cats.map(c => (c.prog && c.prog.plan.edge) || null);
       C.stepDirector(D, dt);
       out.steps++;
-      if (C.moving(D, 0) && C.moving(D, 1)) out.both++;
-      if (D.cats[0].node === D.cats[1].node && D.cats[0].node !== 'floor') out.same++;
-      const a0 = D.cats[0].action, a1 = D.cats[1].action;
-      // a small action (not a walk or a jump) done by both at once is the
-      // mirroring the spec forbids
-      if (a0 && a1 && a0 === a1 && !['leg', 'reposition'].includes(a0)) { out.sameAction++; out.sameAt = `${a0} at ${D.t.toFixed(1)} s`; }
+      const going = D.cats.filter((c, i) => C.travelling(D, i)).length;
+      if (going > 1) out.both++;
+      if (n % (120 * 41) > 120 * 20) out.going = Math.max(out.going, going);   // (a click may send off a third)
+      for (const [i, j] of pairs) {
+        const p = D.cats[i], q = D.cats[j];
+        if (p.node === q.node && p.node !== 'floor') out.same++;
+        // a small action (not a walk or a jump) done by two at once is the
+        // mirroring the spec forbids
+        if (p.action && p.action === q.action && !['leg', 'reposition'].includes(p.action)) { out.sameAction++; out.sameAt = `${p.action} at ${D.t.toFixed(1)} s`; }
+      }
       // VISIBLY DOING SOMETHING: a program running (a walk, a groom, a jump...)
       if (D.cats.some((c, i) => c.prog || C.moving(D, i))) out.busy++;
-      const [ca, cb] = D.cats;
-      if (ca.node === 'floor' && cb.node === 'floor' && !ca.free && !cb.free) {
+      for (const [i, j] of pairs) {
+        const ca = D.cats[i], cb = D.cats[j];
+        if (ca.node !== 'floor' || cb.node !== 'floor' || ca.free || cb.free) continue;
         const d = Math.hypot(ca.pos[0] - cb.pos[0], ca.pos[2] - cb.pos[2]);
         if (d < out.floorMin) { out.floorMin = d; out.floorAt = `${D.t.toFixed(1)} s`; }
       }
@@ -730,14 +826,16 @@ async function partOne(M) {
     assert(o.jump < 6, `a drawn point moved too far in one 1/120 s step: ${o.jumpAt} (body bar 6 cm, paws 15 cm)`);
     return `worst against its bar: ${o.jumpAt} (body bar 6 cm, paws 15 cm per 1/120 s)`;
   });
-  check('two cats never share a perch, keep apart on the floor, and never do one small action together', () => {
+  check('no two cats share a perch, or crowd each other on the floor, or do one small action together', () => {
     const o = soak.out;
+    assert(soak.D.cats.length === BRIEF.cats, `${soak.D.cats.length} cats`);
     assert(o.same === 0, `shared a perch for ${o.same} steps`);
+    assert(o.going < BRIEF.cats, 'every cat was on the move at once');
     assert(o.floorMin >= BRIEF.floorApart * 0.8, `two cats on the floor ${o.floorMin.toFixed(1)} cm apart at ${o.floorAt}`);
     assert(o.sameAction === 0, `the same small action together for ${o.sameAction} steps (${o.sameAt})`);
-    return `${o.steps} steps clean; both travelling at once ${(100 * o.both / o.steps).toFixed(1)}% of the time; closest on the floor ${o.floorMin.toFixed(0)} cm`;
+    return `${o.steps} steps clean; two travelling at once ${(100 * o.both / o.steps).toFixed(1)}% of the time, never three unasked; closest on the floor ${o.floorMin.toFixed(0)} cm`;
   });
-  check('a deliberate action every 5-12 s across the pair, and usually one cat doing something', () => {
+  check('a deliberate action every 4-10 s across the room, and usually one cat doing something', () => {
     const o = soak.out, s = o.travelStarts;
     assert(s.length >= 25 * 60 / BRIEF.actionEvery[1], `only ${s.length} actions in 25 minutes`);
     const gaps = s.slice(1).map((x, i) => x - s[i]);
@@ -873,8 +971,8 @@ async function partTwo() {
   await new Promise(r => server.listen(0, '127.0.0.1', r));
   const base = `http://127.0.0.1:${server.address().port}`;
   const browser = await chromium.launch();
-  const open = async (q) => {
-    const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  const open = async (q, ctx = {}) => {
+    const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, ...ctx });
     await page.route(/fonts\.(googleapis|gstatic)\.com/, r => r.fulfill({ status: 200, body: '' }));
     page.__errs = [];
     page.on('pageerror', e => page.__errs.push(e.message));
@@ -886,11 +984,11 @@ async function partTwo() {
   section = 'page';
   try {
     const page = await open('');
-    await checkAsync('scene 4 loads, draws two planes, and throws nothing', async () => {
+    await checkAsync('scene 4 loads, draws its four planes, and throws nothing', async () => {
       await page.waitForTimeout(800);
       const st = await page.evaluate(() => ({ c: window.__scene.canvasCount, ch: window.__scene.stageChildren, run: window.__scene.running, s: window.__scene.sceneState() }));
-      assert(st.c === 2 && st.ch === 2 && st.run, JSON.stringify(st).slice(0, 200));
-      assert(st.s.cats.length === 2, 'not two cats');
+      assert(st.c === 4 && st.ch === 4 && st.run, JSON.stringify(st).slice(0, 200));
+      assert(st.s.cats.length === BRIEF.cats, `${st.s.cats.length} cats`);
       assert(!page.__errs.length, page.__errs.join('; '));
       return `${st.s.cats.map(c => `${c.id} on ${c.node}`).join(', ')}`;
     });
@@ -929,10 +1027,34 @@ async function partTwo() {
       assert(!after.some(l => l.what === 'click'), JSON.stringify(after));
       return 'no click logged';
     });
+    await checkAsync('scrolling moves the hour, and letting go brings back now', async () => {
+      const hour = () => page.evaluate(() => window.__scene.sceneState().hour);
+      const a = await hour();
+      await page.mouse.move(640, 300);
+      for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, 100); await page.waitForTimeout(60); }
+      await page.waitForTimeout(250);
+      const b = await hour();
+      await page.waitForFunction(() => window.__scene.sceneState().hour.off === 0, null, { timeout: 15000 });
+      const c = await hour();
+      assert(a.off === 0 && Math.abs(a.at - Date.now()) < 60000, `it opened ${a.off} h from now`);
+      assert(b.off > 0.4, `600 px of wheel moved it ${b.off.toFixed(2)} h`);
+      assert(Math.abs(c.at - Date.now()) < 60000, 'it did not come back to now');
+      assert(!page.__errs.length, page.__errs.join('; '));
+      return `opens at now; 600 px goes ${b.off.toFixed(1)} h; back at now`;
+    });
     await page.close();
+    await checkAsync('under reduced motion the rain slows and does not stop', async () => {
+      const rm = await open('', { reducedMotion: 'reduce' });
+      const at = () => rm.evaluate(() => { const s = window.__scene.sceneState(); return { r: s.rain, t: s.t }; });
+      const a = await at(); await rm.waitForTimeout(1500); const b = await at();
+      const rate = (b.r.t - a.r.t) / (b.t - a.t);
+      await rm.close();
+      assert(rate > 0.05 && rate < 0.5, `it runs at ${rate.toFixed(2)} of its speed`);
+      return `at ${rate.toFixed(2)} of its speed`;
+    });
 
     // WHAT A FRAME COSTS UNDER THE DIRECTOR, AT REAL SPEED: the scene's own
-    // work per frame (director, routing, both cats, IK, draw) read from the
+    // work per frame (director, routing, every cat, IK, draw) read from the
     // page's ring, the worst frame and the 99th percentile — never the mean —
     // and the frames the page actually missed (an interval past 1.5 vsyncs)
     const SOAK_S = 40;
@@ -1006,7 +1128,7 @@ const MUTANTS = [
     breaks: ['upjump/the-flight-is-a-parabola-under-constant-gravity-never-eased', 'continuity/velocity-is-continuous-at-every-seam-of-every-jump-drop-step-and-action'], mayAlso: ['upjump/*', 'motion/*', 'downjump/*', 'continuity/*', 'director/*'] },
   { id: 'the-apex-is-too-high', file: 'studio-cat.js', from: '  const ya = dstY + H_STAND + apex * rise;', to: '  const ya = dstY + H_STAND + (apex + 0.3) * rise;',
     // a higher arc is a faster body: that is the same defect, seen twice
-    breaks: ['upjump/the-apex-sits-15-25-of-the-rise-above-the-landing-surface'], mayAlso: ['upjump/*', 'motion/*', 'downjump/*', 'director/*'] },
+    breaks: ['upjump/the-apex-sits-15-25-of-the-rise-above-the-landing-surface'], mayAlso: ['upjump/*', 'motion/*', 'downjump/*', 'director/*', 'continuity/*'] },
   // the touchdown order swapped: the hind pair is planted at the arc's end
   { id: 'hind-paws-land-first', file: 'studio-cat.js', from: "      for (const i of [0, 1]) {\n        const f = cat.feet[i];\n        const p = f.mode === 'swing' ? f.sw.to : toeWorld(cat, i);",
     to: "      for (const i of [2, 3]) plantAt(cat, i, [toeWorld(cat, i)[0], dst.y, toeWorld(cat, i)[2]]);\n      for (const i of [0, 1]) {\n        const f = cat.feet[i];\n        const p = f.mode === 'swing' ? f.sw.to : toeWorld(cat, i);",
@@ -1022,26 +1144,24 @@ const MUTANTS = [
     breaks: ['director/no-position-is-ever-set-directly'], mayAlso: ['director/*'] },
   { id: 'a-cat-is-set-onto-its-target', file: 'studio-cats.js', from: "  D.lastLeg = { i, edge: id, snap: structuredClone(cat), dur: null };\n  startLeg(cat, id);", to: "  D.lastLeg = { i, edge: id, snap: structuredClone(cat), dur: null };\n  startLeg(cat, id); cat.node = e.to;",
     breaks: ['director/a-cat-reaches-a-surface-only-by-traversing-an-edge'], mayAlso: ['director/*'] },
-  // both guards gone: the destination filter and the route's blocked nodes
+  // the one question every route, destination and leg asks, always answered yes
   { id: 'cats-may-share-a-surface', file: 'studio-cats.js', edits: [
-      ["  const opts = Object.keys(NODES).filter(n => n !== cat.node && (n === 'floor' || (n !== o.node && n !== reserved(D, other(i)))));", "  const opts = Object.keys(NODES).filter(n => n !== cat.node);"],
-      ["  const blocked = [D.cats[o].node, reserved(D, o)].filter(n => n !== D.cats[i].node && n !== 'floor');", "  const blocked = [];"],
-      ["  const crowded = (e.to !== 'floor' && (e.to === o.node || e.to === reserved(D, other(i))))\n    || !legsClear", "  const crowded = false\n    || !legsClear"]],
-    breaks: ['director/two-cats-never-share-a-perch-keep-apart-on-the-floor-and-never-do-one-small-action-together'], mayAlso: ['director/*'] },
+      ["const freeFor = (D, i, node) => others(D, i).every(j => !takes(D, j, node));", "const freeFor = () => true;"]],
+    breaks: ['director/no-two-cats-share-a-perch-or-crowd-each-other-on-the-floor-or-do-one-small-action-together'], mayAlso: ['director/*'] },
   { id: 'two-floor-cats-may-stand-on-each-other', file: 'studio-cats.js', from: 'export const FLOOR_APART = 55;', to: 'export const FLOOR_APART = 0;',
-    breaks: ['director/two-cats-never-share-a-perch-keep-apart-on-the-floor-and-never-do-one-small-action-together'], mayAlso: ['director/*'] },
+    breaks: ['director/no-two-cats-share-a-perch-or-crowd-each-other-on-the-floor-or-do-one-small-action-together'], mayAlso: ['director/*'] },
   // the mirror rule gone: the second cat may start what the first just started
-  { id: 'the-cats-mirror-each-other', file: 'studio-cats.js', from: "  if (!travel && oc.action && kindOf(oc.action === 'leg' ? 'relocate' : oc.action) === k) return true;\n  return D.started[o].some(([kk, t]) => kk === k && D.t - t < MIRROR_WINDOW);",
-    to: "  void travel; void oc;\n  return false && D.started[o].some(([kk, t]) => kk === k && D.t - t < MIRROR_WINDOW);",
-    breaks: ['director/two-cats-never-share-a-perch-keep-apart-on-the-floor-and-never-do-one-small-action-together'], mayAlso: ['director/*'] },
+  { id: 'the-cats-mirror-each-other', file: 'studio-cats.js', from: "    if (!travel && oc.action && kindOf(oc.action === 'leg' ? 'relocate' : oc.action) === k) return true;\n    return D.started[o].some(([kk, t]) => kk === k && D.t - t < MIRROR_WINDOW);",
+    to: "    void oc;\n    return false && D.started[o].some(([kk, t]) => kk === k && D.t - t < MIRROR_WINDOW);",
+    breaks: ['director/no-two-cats-share-a-perch-or-crowd-each-other-on-the-floor-or-do-one-small-action-together'], mayAlso: ['director/*'] },
   { id: 'a-mid-air-click-applies', file: 'studio-cats.js', from: "  else if (moving(D, i)) { D.queue[i] = { at: wall }; out = 'queued'; }\n", to: '',
     breaks: ['director/a-click-mid-leg-is-queued-then-served-nothing-changes-in-the-air'], mayAlso: ['director/*'] },
   { id: 'no-rate-limit', file: 'studio-cats.js', from: 'export const CLICK_LIMIT = 4;', to: 'export const CLICK_LIMIT = 999;',
     breaks: ['director/an-over-clicked-cat-flicks-an-ear-and-ignores-you'], mayAlso: ['director/*'] },
-  { id: 'every-jump-costs-the-same', file: 'studio-room.js', from: "  if (edge.type === 'up') return 1 + 0.9 * Math.pow(r, 1.8);", to: "  if (edge.type === 'up') return 1;",
+  { id: 'every-jump-costs-the-same', file: 'studio-room.js', from: "  if (edge.type === 'up') return 0.8 + 0.8 * Math.pow(r, 2.5);", to: "  if (edge.type === 'up') return 1;",
     breaks: ['graph/the-two-stage-route-to-the-sill-is-preferred-and-the-direct-one-is-legal'], mayAlso: ['director/*'] },
-  { id: 'the-room-goes-quiet', file: 'studio-cats.js', from: 'export const ACTION_EVERY = [5, 12];', to: 'export const ACTION_EVERY = [25, 60];',
-    breaks: ['director/a-deliberate-action-every-5-12-s-across-the-pair-and-usually-one-cat-doing-something'], mayAlso: ['director/*'] },
+  { id: 'the-room-goes-quiet', file: 'studio-cats.js', from: 'export const ACTION_EVERY = [4, 10];', to: 'export const ACTION_EVERY = [25, 60];',
+    breaks: ['director/a-deliberate-action-every-4-10-s-across-the-room-and-usually-one-cat-doing-something'], mayAlso: ['director/*'] },
   { id: 'a-doze-is-a-long-sleep', file: 'studio-cats.js', from: 'export const DOZE = [8, 20];', to: 'export const DOZE = [80, 200];',
     breaks: ['director/a-doze-is-brief-and-ends-on-its-own-and-a-sleeper-wakes-before-it-moves'], mayAlso: ['director/*'] },
   // CONTINUITY. Each of these is a seam the motion core exists to remove.
@@ -1066,9 +1186,9 @@ const MUTANTS = [
     breaks: ['continuity/a-landing-is-set-down-not-stopped-the-forepaws-arrive-at-rest'], mayAlso: ['continuity/*', 'motion/*', 'upjump/*', 'downjump/*', 'director/*'] },
   // DRAWING. the silhouette split into two fills of one ink, which leaves the
   // hairline seam where they meet
-  { id: 'the-silhouette-is-two-fills', file: 'studio-draw.js', from: "  capsule(ctx, view, S.neck.p, S.head.c, S.neck.r * 1.05, S.head.r * 0.72);\n  disc(ctx, view, S.head.c, S.head.r);",
-    to: "  capsule(ctx, view, S.neck.p, S.head.c, S.neck.r * 1.05, S.head.r * 0.72);\n  ctx.fillStyle = PALETTE.cat; ctx.fill('nonzero'); ctx.beginPath();\n  disc(ctx, view, S.head.c, S.head.r);",
-    breaks: ['draw/a-cat-is-one-ink-fill-every-part-of-it-wound-the-same-way'], mayAlso: [] },
+  { id: 'the-silhouette-is-two-fills', file: 'studio-draw.js', from: "  const H = rig.head, b = (x) => [x.p, x.r];\n",
+    to: "  const H = rig.head, b = (x) => [x.p, x.r];\n  ctx.fillStyle = PALETTE.cat; ctx.fill('nonzero'); ctx.beginPath();\n",
+    breaks: ['draw/a-cat-is-one-ink-fill-every-part-of-it-wound-the-same-way'], mayAlso: ['hour/the-cats-are-black-at-every-hour-and-nothing-round-them-comes-down-to-them'] },
   // a capsule's band on the perpendicular rather than the true tangents
   { id: 'a-capsule-band-is-not-tangent', file: 'studio-draw.js', from: '  const s = (Ra - Rb) / L, c = Math.sqrt(Math.max(0, 1 - s * s));', to: '  const s = 0 * (Ra - Rb) / L, c = 1;',
     breaks: ['draw/a-cat-is-one-ink-fill-every-part-of-it-wound-the-same-way'], mayAlso: [] },
@@ -1076,7 +1196,14 @@ const MUTANTS = [
   { id: 'the-painter-sorts-on-one-key', file: 'studio-draw.js', from: '    list = [...head.filter(front), { cat: i }, ...head.filter(d => !front(d)), ...tail];',
     to: '    list = [...head, { cat: i }, ...tail];',
     breaks: ['draw/a-cat-is-drawn-in-front-of-what-it-is-in-front-of-and-behind-what-is-in-front-of-it'], mayAlso: [] },
-  { id: 'a-module-calls-math-random', file: 'studio-rig.js', from: 'const TAIL_N = 12, TAIL_SEG = 2.4;', to: 'const TAIL_N = 12, TAIL_SEG = 2.4 + 0 * Math.random();',
+  // the day wound to a clock on the wall, six and six, instead of to the sun
+  { id: 'the-sun-keeps-office-hours', file: 'studio-light.js', from: '  return Math.asin(Math.sin(at.lat * D) * Math.sin(dec) + Math.cos(at.lat * D) * Math.cos(dec) * Math.cos(h)) / D;',
+    to: '  void h; void dec; return 40 * Math.sin((((ms / 3600000 - 5) % 24) - 6) * Math.PI / 12);',
+    breaks: ['hour/the-sun-comes-up-and-goes-down-when-it-does-in-boston-all-year'], mayAlso: ['hour/*'] },
+  // the cats lit with the room
+  { id: 'the-cats-are-lit-with-the-room', file: 'studio-draw.js', from: "  ctx.fillStyle = PALETTE.cat; ctx.fill('nonzero');", to: "  ctx.fillStyle = '#0d0b0c'; ctx.fill('nonzero');",
+    breaks: ['hour/the-cats-are-black-at-every-hour-and-nothing-round-them-comes-down-to-them'], mayAlso: ['draw/*'] },
+  { id: 'a-module-calls-math-random', file: 'studio-rig.js', from: 'const TAIL_N = 14, TAIL_SEG = 2.35;', to: 'const TAIL_N = 14, TAIL_SEG = 2.35 + 0 * Math.random();',
     breaks: ['discipline/no-studio-module-schedules-frames-binds-listeners-or-reaches-the-page'], mayAlso: [] },
 ];
 
@@ -1098,14 +1225,16 @@ async function main() {
   const names = new Set(results.map(r => r.name));
   const set = MUTANTS.filter(m => !ONLY.length || ONLY.includes(m.id));
   // every anchor, before any mutant runs
+  let stale = 0;
   for (const m of MUTANTS) {
     const src = fs.readFileSync(path.join(SCENE, m.file), 'utf8');
     for (const [from] of m.edits || [[m.from]]) {
       const n = src.split(from).length - 1;
-      if (n !== 1) { console.log(`ANCHOR ${m.id}: matches ${n} times — ${from.slice(0, 60)}`); process.exit(1); }
+      if (n !== 1) { console.log(`ANCHOR ${m.id}: matches ${n} times — ${from.slice(0, 60)}`); stale++; }
     }
     for (const b of m.breaks) if (!names.has(b)) { console.log(`STALE ${m.id}: names ${b}, which the gate does not run`); process.exit(1); }
   }
+  if (stale) process.exit(1);
   let failed = 0;
   // A PREFIX OF ITS OWN: tools/verify-scene.mjs sweeps every `__mutant__*` in
   // scene/ at its start and end, so a tree named that way vanished mid-sweep
@@ -1116,7 +1245,7 @@ async function main() {
   // "misses" that were all the linear-ease mutant, cached)
   let seq = 0;
   for (const m of set) {
-    const tmp = path.join(SCENE, `__studio_mutant__${seq++}`);
+    const tmp = path.join(SCENE, `__studio_mutant__${process.pid}_${seq++}`);
     fs.rmSync(tmp, { recursive: true, force: true });
     fs.mkdirSync(tmp);
     // beach-brush.js rides along: the room draws every mark through its
@@ -1141,6 +1270,9 @@ async function main() {
   process.exit(failed ? 1 : 0);
 }
 
-const sweepMutants = () => { for (const f of fs.readdirSync(SCENE)) if (f.startsWith('__studio_mutant__')) fs.rmSync(path.join(SCENE, f), { recursive: true, force: true }); };
+// what a dead run left behind; never the tree of one still running, so the
+// mutants can be split over several processes with --mutant=a,b
+const alive = (f) => { const pid = +f.split('__')[2].split('_')[0]; try { process.kill(pid, 0); return pid !== process.pid; } catch { return false; } };
+const sweepMutants = () => { for (const f of fs.readdirSync(SCENE)) if (f.startsWith('__studio_mutant__') && !alive(f)) fs.rmSync(path.join(SCENE, f), { recursive: true, force: true }); };
 sweepMutants();
 main().catch(e => { console.error(e); sweepMutants(); process.exit(1); });
