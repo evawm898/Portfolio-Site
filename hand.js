@@ -37,6 +37,7 @@ import { recutAll } from './hand-recut.js';
 import { WORD_TIERS } from './hand-words.js';
 import { examplesOf, kindsOf, likeThis, referencesOf, readingOf, closeApart, chosenAlike, idealEntry, isIdeal, formOnly, readAsText } from './hand-ideal.js';
 import { letterIndex, indexText } from './hand-index.js';
+import { restoreFeet } from './hand-foot.js';
 import { systemFromStore, readPicksAgain, unitOf, onScale, glyphsOnScale, variantUnitsOf, pairUnitsOf, chooseLetter, specEntry, mergeSpec, emptySpec, validateSpec, classOf, RANK_WEIGHTS, chooserProgress, showWords, formOf, FAMILIES, CHOOSE_ORDER, familyOf, READY_N, CLEAR_SPLIT, glyphId, pickedForm } from './hand-choose.js';
 import { mount as mountSlots } from './hand-slots-view.js';
 import { ownAt, slotText } from './hand-slots.js';
@@ -1329,11 +1330,12 @@ async function loadChoose(say) {
   readChoicesAgain();
 }
 /* Her choices, read by the stem and from where each letter stands (hand-choose.js readAgain): once for each, whenever the
-   system is known. Which letter she chose, and its ink, are not touched. */
+   system is known, and the last foot of an a, m, i or h put back from the word it was cut from (hand-foot.js). Which letter
+   she chose, and the ink it holds, are not touched: a foot is added to it. */
 function readChoicesAgain() {
-  const r = readPicksAgain(settings.targetPicks, settings.targetSlots, choose.sys);
-  if (!r.n) return;
-  settings.targetPicks = r.picks; settings.targetSlots = r.slots;
+  const r = readPicksAgain(settings.targetPicks, settings.targetSlots, choose.sys), f = restoreFeet(r.picks, r.slots, choose.glyphs, choose.sys);
+  if (!r.n && !f.n) return;
+  settings.targetPicks = f.picks; settings.targetSlots = f.slots;
   store.saveSettings(settings);
 }
 async function renderChoose(want) {

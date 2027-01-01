@@ -18,6 +18,7 @@ import { glyphsOnScale, systemFromStore, unitOf, readPicksAgain, SPEC_FORMAT } f
 import { slotsOf, slotsReport, slotText } from '../hand-slots.js';
 import { shearedPicks, shearText, leftAlone, leftText, pairSvg, capSlantBasis, basisText, SHEAR_SHOWN } from '../hand-shear.js';
 import { readIndex, stemsIn, INDEX_FORMAT } from '../hand-index.js';
+import { restoreFeet, feetOf, footText } from '../hand-foot.js';
 
 const args = process.argv.slice(2), files = args.filter((a) => !a.startsWith('--')), opt = (k, or) => { const a = args.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : or; };
 if (!files.length) { console.error('usage: node tools/hand-target.mjs <file.json> [<file.json> …] [--letters=TFRS] [--sheet=<file.html>]'); process.exit(2); }
@@ -40,6 +41,7 @@ for (const file of files) {
     showSlots(by, cov.classes);
     const sys = systemFromStore({ attempts, specimens, calibrations });
     choices(s.targetPicks || {}, s.targetSlots || {}, sys);
+    ({ picks, slots } = restoreFeet(picks, slots, by, sys));
     basis = basisText(capSlantBasis(sys.natural, by, unitOf));
   }
 }
@@ -50,6 +52,8 @@ for (const e of list) { const p = e.params, o = (was[e.letter] || {}).params || 
 console.log(`\n${rows.length} are turned ${SHEAR_SHOWN}° or more:`);
 for (const r of rows) console.log(`  ${r.ch}${r.key ? ` (${slotText(r.key)})` : ''}${r.word ? ` from “${r.word}”` : ''}: ${shearText(r)}`);
 console.log([...leftText(leftAlone(picks)), ...basis].join('\n'));
+const feet = feetOf(picks);
+if (feet.length) console.log(`\nThe last foot of a, m, i, h and j:\n${feet.map((r) => `  ${footText(r)}`).join('\n')}`);
 const sheet = opt('sheet');
 if (sheet) {
   const esc = (t) => String(t).replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]), head = '<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Her choices</title><style>body{background:#060707;color:#E8ECEC;font:14px/1.5 monospace;margin:24px;--pick:#2fa3a3}main{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px}figure{margin:0;border:1px solid #333;padding:10px}svg{display:block;width:100%}</style>';

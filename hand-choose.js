@@ -620,8 +620,8 @@ export function mergeSpec(doc, picks, sys, now, dropped = [], where = null) {
   for (const pick of Object.values(picks || {})) {
     const e = numbered(pick), cur = by.get(e.letter);
     if (cur && cur.form === e.form && cur.date === e.date && cur.glyph === e.glyph) {
-      // the same choice, read again (readAgain): the new figures go in, and nothing was replaced
-      if (readingOf(e) > readingOf(cur)) { by.set(e.letter, { ...cur, params: e.params, median: e.median }); changed = true; }
+      // the same choice, read again (readAgain) or with its last foot back (hand-foot.js): the new figures go in, and nothing was replaced
+      if (readingOf(e) > readingOf(cur)) { by.set(e.letter, { ...cur, params: e.params, median: e.median, ...(e.foot ? { foot: e.foot, ink: e.ink } : {}) }); changed = true; }
       continue;
     }
     const { history: _h, slots: _s, ...curBare } = cur || {};
@@ -656,7 +656,8 @@ function slotsFor(had = [], own, seen) {
     return { before: b, after: a, n: n.get(key) ?? (seen.length ? 0 : (was && was.n) || 0), form, ...(history.length ? { history } : {}) };
   }).filter((s) => s.n || s.form || s.history);
 }
-const readingOf = (e) => (e && e.params && e.params.reading) || 1;
+/* How far an entry has come: read before Jan 1, read by the stem, its foot looked at. */
+const readingOf = (e) => ((e && e.params && e.params.reading) || 1) + (e && e.foot ? 1 : 0);
 const sameForm = (a, b) => (!a && !b) || (!!a && !!b && a.glyph === b.glyph && a.date === b.date && a.form === b.form);
 /* How many examples a slot has is written each time and is no change by itself. */
 const sameSlots = (a, b) => a.length === b.length && a.every((s, i) => s.before === b[i].before && s.after === b[i].after && sameForm(s.form, b[i].form) && readingOf(s.form) === readingOf(b[i].form));
