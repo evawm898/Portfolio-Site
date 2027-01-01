@@ -731,6 +731,18 @@ FOR SCOPING** (the design-file session, Oct 13; feature map §11 Q3.9 — read
 - Measured: 1,302 of 1,302 live matrix rows round-trip clean and identical; 0 matrix rows added;
   `bloom-geometry.js` untouched (sha-identical to `main`).
 
+**THE NODDING STEM: THE PLANT IS BUILT STRAIGHT AND BENT LAST** (Dec 31, Eva's lily of the valley — read `docs/bloom-nodding-stem.md`
+before touching `bendPlant`, `axisBend`, `stemLadder`, `floretPose`, `occupancy`, or the BD family).
+- Six controls, all off by default: `stemArch` / `stemArchStart` / `stemArchBias` (Stem, any stem), `floretHang` / `floretSide` / `floretRunEnd` (a raceme's).
+- `bendPlant` is the last step of a build, after the relief: the stem, a swelling and the stalks are swept along `spineLaw`'s curve; the head,
+  leaves and florets move rigidly. **Every record on the build stays the straight plant's**: a clause that compares a record with the exported
+  file must read the straight twin (`opts.unbent`, handed out as `bent.flat`), never the bent file. A NEW PART BELOW THE HEAD NEEDS A JOB IN
+  `bendPlant`: a triangle nobody names is carried with the head.
+- BD0–BD4 (`tools/bloom-bend.mjs`) write the bend a second time and compare the file vertex by vertex, in both STL gates; the must-fail is
+  `node tools/verify-bloom-bend.mjs --control`, spawned by the defaults bar. Panel route (au). Block 88 (19 rows, 1,727).
+- **New frozen phases go in `tools/bloom-frozen-phases.mjs`**, from phase97 on: `tools/bloom-harness.mjs` is at 23.4 MiB and the gate fails at 24.
+- **A new control makes the starter designs stale** (`designs/seed/`: a missing field is reported on opening): run `node tools/bloom-seed-designs.mjs`.
+
 **THE DESIGN LIBRARY: SAVE AND OPEN DESIGNS, SYNCED, BEHIND ONE PASSPHRASE** (Dec 31, Eva's ruling — read `docs/bloom-library.md`
 before touching `bloom-library.js`, `netlify/functions/bloom-library/`, `openDesign` or `viewThumb` in bloom.js).
 - `core.mjs` holds every rule and `index.mjs` only fits it to Netlify. The passphrase is `BLOOM_LIBRARY_PASSPHRASE` in Netlify's settings;
@@ -738,7 +750,7 @@ before touching `bloom-library.js`, `netlify/functions/bloom-library/`, `openDes
 - The design file is kept as TEXT, byte for byte. Opening is every control back to its default, then `applyDesign`: the shipped reader and migrations.
 - Nothing is silently discarded: `setAside()` runs before anything replaces the page's design. A new way of replacing it must call `library.replacing()`.
 - `library.changed()` is called from `regenerate()`; the page asks the network nothing until the library is used (page-health holds the console clean).
-- Three starter designs (`designs/seed/`, `docs/bloom-seed-designs.md`) are offered while the library is empty. Edit the sources, then run
+- Four starter designs (`designs/seed/`, `docs/bloom-seed-designs.md`) are offered while the library is empty. Edit the sources, then run
   `node tools/bloom-seed-designs.mjs` (`--check`, `--sheet`); never edit the complete files by hand.
 - Gate: `node tools/verify-bloom-library.mjs` (`--no-browser`, `--negative-control`; own workflow `bloom-library.yml`). Try it with
   `BLOOM_LIBRARY_PASSPHRASE=… node tools/bloom-library-dev.mjs` after `npm install`.

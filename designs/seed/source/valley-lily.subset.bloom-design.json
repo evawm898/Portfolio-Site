@@ -1,0 +1,41 @@
+{
+  "format": "bloom-design",
+  "version": 1,
+  "controls": {
+    "petalCount": 6,
+    "petalLength": 20,
+    "petalWidth": 8,
+    "petalTilt": 40,
+    "petalCup": 0.5,
+    "petalTipShape": 1.6,
+    "petalCurlMode": "CURVE",
+    "petalSpineCurve": {
+      "mode": "single",
+      "points": [
+        [0, 0],
+        [0.1232, 0.0163],
+        [0.2218, 0.0906],
+        [0.294, 0.1926],
+        [0.3596, 0.299],
+        [0.4147, 0.4111],
+        [0.4629, 0.5265],
+        [0.5463, 0.6153],
+        [0.6693, 0.6197]
+      ]
+    },
+    "stemLength": 120,
+    "stemDiameter": 3,
+    "stemArch": 120,
+    "stemArchStart": 0.1,
+    "stemArchBias": 0.1,
+    "inflorescence": "RACEME",
+    "floretNodes": 8,
+    "floretPetals": 6,
+    "floretScale": 1,
+    "pedicelLength": 18,
+    "pedicelAngle": 30,
+    "floretHang": 1,
+    "floretSide": "ONE_SIDE",
+    "floretRunEnd": 0.82
+  }
+}

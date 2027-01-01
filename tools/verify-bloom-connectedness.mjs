@@ -130,7 +130,7 @@ import { serveRepo, launchPage, openBloom, applyConfig, settleMsForRow, fullStat
          leafAssertions, sepalAssertions, inflorescenceAssertions, varianceAssertions, tubeAssertions, textureAssertions, LEAF_SCOPE } from './bloom-harness.mjs';
 import { footCrowding, crowdingLine, crowdingCoverage, CROWDING_SCOPE } from './bloom-crowding.mjs';
 import { parseShard, shardOf, matrixHash, writeCensus, slimConn, summarizeConn } from './bloom-connectedness-shards.mjs';
-import { stlPositions, orientationAssertions, orientationLine, ORIENTATION_SCOPE, stemChannelAssertions, STEM_CHANNEL_SCOPE, infloApproachAssertions, rootTaperAssertions } from './bloom-harness.mjs';
+import { stlPositions, orientationAssertions, orientationLine, ORIENTATION_SCOPE, stemChannelAssertions, bendAssertions, STEM_CHANNEL_SCOPE, infloApproachAssertions, rootTaperAssertions } from './bloom-harness.mjs';
 
 const CELL_MM = 0.6;        // below the 1.0 mm min feature (assumed, uncouponed)
 /* Grids beyond this are SKIPPED and reported, NEVER passed — so this number
@@ -508,12 +508,17 @@ for (const [rowIndex, row] of rows.entries()) {
     };
   }));
   if (ori.bad.length) { validity.push(`${row.label}: ${ori.bad.join('; ')}`); continue; }
+  /* BD0-BD4 — THE NODDING STEM. This gate is blind to a part left behind by the
+     bend or hung the wrong way (each is a closed solid with the same triangles).
+     `bent.flat` is what the clauses that read a STRAIGHT stem are handed. */
+  const bent = bendAssertions(stlPos, row, await page.evaluate(() => window.__bloomMetrics()), await page.evaluate(() => window.__bloomUIState()));
+  if (bent.bad.length) { validity.push(`${row.label}: ${bent.bad.join('; ')}`); continue; }
   /* ST9 — THE STEM CHANNEL, from THIS row's STL bytes. It rides in BOTH STL
      gates where X0-X2 ride in the export one alone, and the difference is
      COST: the census is quadratic in triangles and this is one linear pass.
      A petal standing in the channel is one connected piece with the stem, so
      this gate's own criterion is blind to it by construction. */
-  const chan = stemChannelAssertions(stlPos, row,
+  const chan = stemChannelAssertions(bent.flat, row,
     await page.evaluate(() => window.__bloomMetrics()),
     await page.evaluate(() => window.__bloomUIState()));
   if (chan.length) { validity.push(`${row.label}: ${chan.join('; ')}`); continue; }
@@ -521,12 +526,12 @@ for (const [rowIndex, row] of rows.entries()) {
      Oct 21): the thickness at every root and on the untapered blade rows, the
      hub against the thickest root, and the sepals left on the sheet. Both STL
      gates are blind to a thickness by construction. See rootTaperAssertions(). */
-  const taper = rootTaperAssertions(stlPos, row, await page.evaluate(() => window.__bloomMetrics()), await page.evaluate(() => window.__bloomUIState()));
+  const taper = rootTaperAssertions(bent.flat, row, await page.evaluate(() => window.__bloomMetrics()), await page.evaluate(() => window.__bloomUIState()));
   if (taper.length) { validity.push(`${row.label}: ${taper.join('; ')}`); continue; }
   /* ID10 (d) — THE FLORETS AGAINST EACH OTHER, read from THIS row's STL bytes
      (build 3, ruling 1): the internode floor is derived to clear it, and the
      file is the only thing that can say whether it did. */
-  const infloAp = infloApproachAssertions(stlPos, row, await page.evaluate(() => window.__bloomMetrics()), await page.evaluate(() => window.__bloomUIState()));
+  const infloAp = infloApproachAssertions(stlPos, row, await page.evaluate(() => window.__bloomMetrics()), await page.evaluate(() => window.__bloomUIState()), bent.B);
   if (infloAp.length) { validity.push(`${row.label}: ${infloAp.join('; ')}`); continue; }
   /* FOOT CROWDING — a FLAG, never a gate (Eva, Sep 3), and the ONE thing in
      this file that can see OVER-connection. This gate's whole criterion is

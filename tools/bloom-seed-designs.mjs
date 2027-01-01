@@ -20,7 +20,7 @@ import { EXPORT_TRI_CAP } from '../bloom-geometry.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), DIR = path.join(ROOT, 'designs/seed');
 const arg = (k) => { const i = process.argv.indexOf(k); return i > 0 ? process.argv[i + 1] : null; };
-const NAMES = { 'bone-lily': 'Bone lily', 'ribbed-bell': 'Ribbed bell', 'lace-lotus': 'Lace lotus' };
+const NAMES = { 'bone-lily': 'Bone lily', 'ribbed-bell': 'Ribbed bell', 'lace-lotus': 'Lace lotus', 'valley-lily': 'Lily of the valley' };
 const SAVED_AT = '2026-12-31T00:00:00.000Z';            // fixed, so a rebuild of the same design is the same file
 const only = (arg('--only') || Object.keys(NAMES).join()).split(','), sheet = arg('--sheet'), check = process.argv.includes('--check');
 

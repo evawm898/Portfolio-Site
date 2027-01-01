@@ -1,6 +1,7 @@
-# The three starter designs
+# The four starter designs
 
-Three finished designs, made from the controls the page already has. No generator file changed. They are the first
+Four finished designs. The first three were made from the controls the page already had; the lily of the valley came with
+the nodding stem (`docs/bloom-nodding-stem.md`), and is not in the picture below. They are the first
 entries of the design library (`docs/bloom-library.md`): open the library while it is empty and press **Add the starter
 designs**.
 
@@ -11,6 +12,7 @@ designs**.
 | Bone lily | 1,866,134 | 93.3% | 89.0 MB | 0 | 1 | pass |
 | Ribbed bell | 316,828 | 15.8% | 15.1 MB | 0 | 1 | pass |
 | Lace lotus | 219,224 | 11.0% | 10.5 MB | 0 | 1 | pass, without its lace (see below) |
+| Lily of the valley | 126,878 | 6.3% | 6.1 MB | 0 | 1 | pass |
 
 Nothing has been printed. "Pieces" is the connectedness gate's own flood fill at its 0.6 mm cell.
 
@@ -25,7 +27,7 @@ style per floret; BONE texture.
 
 **Ribbed bell.** Five petals fused into a tube for the lower quarter, lobes free and flaring, soft ribs at their
 defaults, one tier of sepals, three toothed leaves on the stem.
-- **It does not droop.** The stem is always straight, and a flower hung on a side stalk cannot have a tube. It stands upright.
+- **It does not droop.** It was made before the stem could arch, and stands upright. Arch would tip it over now.
 - **The sepals are not toothed.** Teeth exist for leaves only.
 - The ribs also run over the sepals and the leaves.
 - 0 self-crossings.
@@ -51,4 +53,4 @@ coils. They are warnings by its own rules.
 - `designs/seed/index.json`: names, pictures and the numbers above.
 
 `node tools/bloom-seed-designs.mjs` rebuilds them, `--check` holds the committed files to their sources, `--sheet <png>`
-draws the picture. `bloom-library.yml` checks that the button saves all three once and that each opens with nothing to report (P11).
+draws the picture. `bloom-library.yml` checks that the button saves all four once and that each opens with nothing to report (P11).

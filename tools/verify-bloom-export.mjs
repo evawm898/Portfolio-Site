@@ -62,7 +62,7 @@ import { serveRepo, launchPage, openBloom, applyConfig, settleMsForRow, fullStat
          stemAssertions, STEM_SCOPE,
          leafAssertions, sepalAssertions, inflorescenceAssertions, varianceAssertions, tubeAssertions, textureAssertions, LEAF_SCOPE } from './bloom-harness.mjs';
 import { footCrowding, crowdingLine, crowdingCoverage, CROWDING_SCOPE } from './bloom-crowding.mjs';
-import { stlPositions, orientationAssertions, selfIntersectionAssertions, selfIntersectionCoverage, selfIntersectionRefusedNote, selfIntersectionLine, orientationLine, SELF_INTERSECTION_XFAIL_HAS, SELF_INTERSECTION_XFAIL, SELF_INTERSECTION_TOLERANCE, ORIENTATION_SCOPE, SELF_INTERSECTION_SCOPE, stemChannelAssertions, STEM_CHANNEL_SCOPE, infloApproachAssertions, rootTaperAssertions } from './bloom-harness.mjs';
+import { stlPositions, orientationAssertions, selfIntersectionAssertions, selfIntersectionCoverage, selfIntersectionRefusedNote, selfIntersectionLine, orientationLine, SELF_INTERSECTION_XFAIL_HAS, SELF_INTERSECTION_XFAIL, SELF_INTERSECTION_TOLERANCE, ORIENTATION_SCOPE, SELF_INTERSECTION_SCOPE, stemChannelAssertions, bendAssertions, STEM_CHANNEL_SCOPE, infloApproachAssertions, rootTaperAssertions } from './bloom-harness.mjs';
 import { measure as sagitta, sagittaLine, SAGITTA_SCOPE } from './bloom-sagitta.mjs';
 import { measure as planCoverage, coverageLine, coverageAssert } from './bloom-plan-coverage.mjs';
 import { measure as solidCoverage, calibrate as solidCalibrate, calibrationLine, solidLine, solidAssert, solidHeadroom } from './bloom-solid-angle-coverage.mjs';
@@ -343,10 +343,15 @@ for (const [rowIndex, row] of rows.entries()) {
     };
   }));
   if (ori.bad.length) { validity.push(`${row.label}: ${ori.bad.join('; ')}`); continue; }
+  /* BD0-BD4 — THE NODDING STEM. This gate is blind to a part left behind by the
+     bend or hung the wrong way (each is a closed solid with the same triangles).
+     `bent.flat` is what the clauses that read a STRAIGHT stem are handed. */
+  const bent = bendAssertions(stlPos, row, await page.evaluate(() => window.__bloomMetrics()), await page.evaluate(() => window.__bloomUIState()));
+  if (bent.bad.length) { validity.push(`${row.label}: ${bent.bad.join('; ')}`); continue; }
   /* ST9 — THE STEM CHANNEL, read from THIS row's STL bytes. ST7 asks the stem
      channel whether the stem channel fired, which is the circularity Eva's
      fourth durable rule is about; this asks the FILE. See STEM_CHANNEL_SCOPE. */
-  const chan = stemChannelAssertions(stlPos, row,
+  const chan = stemChannelAssertions(bent.flat, row,
     await page.evaluate(() => window.__bloomMetrics()),
     await page.evaluate(() => window.__bloomUIState()));
   if (chan.length) { validity.push(`${row.label}: ${chan.join('; ')}`); continue; }
@@ -354,12 +359,12 @@ for (const [rowIndex, row] of rows.entries()) {
      Oct 21): the thickness at every root and on the untapered blade rows, the
      hub against the thickest root, and the sepals left on the sheet. Both STL
      gates are blind to a thickness by construction. See rootTaperAssertions(). */
-  const taper = rootTaperAssertions(stlPos, row, await page.evaluate(() => window.__bloomMetrics()), await page.evaluate(() => window.__bloomUIState()));
+  const taper = rootTaperAssertions(bent.flat, row, await page.evaluate(() => window.__bloomMetrics()), await page.evaluate(() => window.__bloomUIState()));
   if (taper.length) { validity.push(`${row.label}: ${taper.join('; ')}`); continue; }
   /* ID10 (d) — THE FLORETS AGAINST EACH OTHER, read from THIS row's STL bytes
      (build 3, ruling 1): the internode floor is derived to clear it, and the
      file is the only thing that can say whether it did. */
-  const infloAp = infloApproachAssertions(stlPos, row, await page.evaluate(() => window.__bloomMetrics()), await page.evaluate(() => window.__bloomUIState()));
+  const infloAp = infloApproachAssertions(stlPos, row, await page.evaluate(() => window.__bloomMetrics()), await page.evaluate(() => window.__bloomUIState()), bent.B);
   if (infloAp.length) { validity.push(`${row.label}: ${infloAp.join('; ')}`); continue; }
   const sx = await selfIntersectionAssertions(page, buf, row);
   if (sx.bad.length) { validity.push(`${row.label}: ${sx.bad.join('; ')}`); continue; }

@@ -1830,6 +1830,8 @@ let lastSepals = null, lastSepalsBuilt = null, lastSepalsAbsent = true, lastSepa
    builder reports as `placementResidual`, by a second expression beside the
    method under test. */
 let lastTriRanges = null;
+/* THE NODDING STEM's record of the bend that was made, or null (bendPlant) */
+let lastBend = null;
 let lastInflo = null, lastInfloBuilt = null, lastInfloAbsent = true, lastInfloTris = 0, lastUmbelHeadAbsent = false, lastUmbelCompound = false, lastHeadLattices = null;
 let lastNodeVarianceAbsent = true;
 /* THE SPHERE'S STEM CHANNEL (the sphere-stem session) — which slots were NOT
@@ -2000,7 +2002,16 @@ const SMOOTH_SHADING_CREASE_DEG = 60;
 function buildGeometry({ exportMode, record = false, captureGrid = false, captureNormals = false, override = null, deferReports = false, boneDetail = null }) {
   const acc = new MeshBuilder({ exportMode, captureGrid, captureNormals, boneDetail });
   const uiForBuild = override ? { ...readUI(), ...override } : readUI();
-  const built = buildBloomInto(acc, uiForBuild, { below: null, capability, scopes: scopesForBuild(scopes), ...(deferReports ? { deferReports: true } : {}) });   // 'stem' | 'branch' | null — null is phase 1's only state
+  /* read before a nodding stem is bent, where the texture's own records stand */
+  let organMesh = null;
+  const beforeBend = !record ? null : (a, b) => {
+    if (b.texture && b.texture.organs) for (const [k, r] of Object.entries(b.texture.organs)) {
+      if (!r.organ) continue;
+      organMesh = organMesh || {};
+      organMesh[k] = r.organ.triRanges.map(([from, to]) => ({ from, to, positions: a.positions.slice(from * 9, to * 9) }));
+    }
+  };
+  const built = buildBloomInto(acc, uiForBuild, { below: null, capability, scopes: scopesForBuild(scopes), beforeBend, ...(deferReports ? { deferReports: true } : {}) });   // 'stem' | 'branch' | null — null is phase 1's only state
   if (record) {
     lastShownMode = exportMode ? 'export' : 'live';
     lastPlacement = uiForBuild.placement;
@@ -2034,12 +2045,7 @@ function buildGeometry({ exportMode, record = false, captureGrid = false, captur
     /* THE ORGANS' EMITTED TRIANGLES (T5) — the hub's, the stem's and each tube
        ring's, as this build emitted them, so TX11 can read what the PAGE moved
        rather than what a Node rebuild moves. Null on every untextured build. */
-    lastOrganMesh = null;
-    if (built.texture && built.texture.organs) for (const [k, r] of Object.entries(built.texture.organs)) {
-      if (!r.organ) continue;
-      lastOrganMesh = lastOrganMesh || {};
-      lastOrganMesh[k] = r.organ.triRanges.map(([a, b]) => ({ from: a, to: b, positions: acc.positions.slice(a * 9, b * 9) }));
-    }
+    lastOrganMesh = organMesh;
     lastPetalsAll = built.petalsAll || [];
     builtPetalWidth = Number(uiForBuild.petalWidth);   // what a refused width drag goes back to (F6-sym-2)
     builtCup = { petalCup: Number(uiForBuild.petalCup), petalCupGradient: Number(uiForBuild.petalCupGradient) };   // what a refused cup goes back to (spine-cup-fold)
@@ -2075,6 +2081,7 @@ function buildGeometry({ exportMode, record = false, captureGrid = false, captur
     lastSepalsAskedUnderSphere = built.foot.sphereMode ? Math.round(Number(uiForBuild.sepalCount) || 0) : 0;
     lastInflo = built.inflorescence && built.inflorescence.present ? built.inflorescence : null;
     lastInfloBuilt = built.inflorescenceBuilt || null;
+    lastBend = built.bend || null;
     /* THE HUB'S AND THE STEM'S TRIANGLE RANGES IN THE STREAM (Oct 27, ST13):
        the builder's own tallies, so a clause on the exported file can name
        which triangles are the stem's and the join's without a geometric guess */
@@ -3312,6 +3319,19 @@ function junctionLine(knot, builtKnot, what) {
   return `\n     ${what} JUNCTION a gentle SWELLING ${width} ${reach} · ${K.roots.length} roots converging ${K.extendMm.toFixed(2)} mm inward of a ${(2 * K.rhoB).toFixed(2)} mm circle, staggered ${K.staggerMm.toFixed(3)} mm (overlapping, no vertex shared) · ${held} · crossing ${K.crossMm.toFixed(2)} mm of solid` + (builtKnot && builtKnot.tris ? ` · ${builtKnot.tris} tris` : '') + ` · Hub style is INERT on a spindle (${K.headOn ? 'it shapes the head\'s own join above' : 'hidden with the head off'})`;
 }
 
+/* THE NODDING STEM (docs/bloom-nodding-stem.md) — asked against built, and the
+   one thing a reader of every other line must know: they describe the plant
+   before it was bent. */
+function bendLine(b) {
+  if (!b) return '';
+  const deg = (r) => (r * 180 / Math.PI).toFixed(0), S = b.stem, F = b.florets || [];
+  const held = F.filter((q) => q.clamped).length;
+  return '\nBENT'
+    + (S ? ` the stem turns ${deg(S.turnRad)}°${S.clamped ? ` — CLAMPED from ${deg(S.turnAskedRad)}°: tighter would fold it (radius ${S.floorRadiusMm.toFixed(1)} mm at the least)` : ''}, straight for its lowest ${S.straightMm.toFixed(1)} mm, tightest radius ${S.peakRadiusMm.toFixed(1)} mm` : ' the stem stands straight')
+    + (b.hang > 0 && F.length ? ` · ${F.length} flowers hang ${b.hang === 1 ? 'straight down' : `${b.hang.toFixed(2)} of the way down`}, their stalks turning ${deg(Math.min(...F.map((q) => q.turnRad)))}–${deg(Math.max(...F.map((q) => q.turnRad)))}°${held ? ` — ${held} CLAMPED: a stalk this short cannot turn further without folding` : ''}` : '')
+    + '\n     the lengths and heights on the other lines are measured along the stem, before it was bent\n';
+}
+
 function infloLine(plan, builtInflo) {
   /* THE COMPOUND UMBEL (the mophead): rays, sub-umbels, the floret floor, the
      reduced lattice and the budget clamp — asked against built, always. */
@@ -3332,7 +3352,7 @@ function infloLine(plan, builtInflo) {
   const per = plan.perNode;
   const n = builtInflo ? builtInflo.count : plan.built;
   return `\n     INFLORESCENCE ${plan.type} · ${n} floret${n === 1 ? '' : 's'} on ${plan.nodes} node${plan.nodes === 1 ? '' : 's'} · ${plan.phyllotaxy} (${per} a node)`
-    + (plan.nodesClamped ? ` — NODE COUNT CLAMPED ${plan.nodesAsked} -> ${plan.nodesBuilt}: the span left cannot hold them ${plan.pitchFloorIsFlorets ? 'a floret' : 'a pedicel'} apart` : '')
+    + (plan.nodesClamped && plan.posed ? ` — NODE COUNT CLAMPED ${plan.nodesAsked} -> ${plan.nodesBuilt}: more would touch where they hang` : plan.nodesClamped ? ` — NODE COUNT CLAMPED ${plan.nodesAsked} -> ${plan.nodesBuilt}: the span left cannot hold them ${plan.pitchFloorIsFlorets ? 'a floret' : 'a pedicel'} apart` : '')
     + `\n     FLORET ${plan.floretPetals} petals at ${plan.petalLength.toFixed(1)} x ${plan.petalWidth.toFixed(1)} mm (${plan.scale.toFixed(2)}x the head's own)`
     + (plan.sizeClamped ? ` — CLAMPED from ${plan.lengthAsked.toFixed(1)} x ${plan.widthAsked.toFixed(1)} mm at the petal sliders' own floors` : '')
     + (builtInflo ? ` · ${builtInflo.unitTris.toLocaleString('en-US')} tris at the top node, ${builtInflo.tris.toLocaleString('en-US')} in all` : '')
@@ -3363,7 +3383,8 @@ function infloLine(plan, builtInflo) {
        azimuth pair the phyllotaxy produces — never a number typed here. The
        rods' own floor (two pedicel radii) stands beside it and binds only
        where the florets are smaller than their stalks are thick. */
-    + (plan.nodeDepthsMm.length > 1
+    + (plan.posed ? `${plan.nodeDepthsMm.length > 1 ? ` · INTERNODE ${(plan.nodeDepthsMm[1] - plan.nodeDepthsMm[0]).toFixed(1)} mm` : ''} · laid out on the flowers AS THEY STAND: each clears the head${plan.nodeDepthsMm.length > 1 ? ' and the flowers of the other nodes' : ''} by ${MIN_FEATURE_MM.toFixed(2)} mm or more`
+        : plan.nodeDepthsMm.length > 1
         ? ` · INTERNODE ${(plan.nodeDepthsMm[1] - plan.nodeDepthsMm[0]).toFixed(1)} mm, floor ${plan.pitchFloorMm.toFixed(2)} mm ${plan.pitchFloorIsFlorets && plan.pitchFloorAt ? `(the FLORETS' own: the floret at ${plan.pitchFloorAt.aDeg.toFixed(0)} deg against the one ${plan.pitchFloorAt.nodesApart} node${plan.pitchFloorAt.nodesApart === 1 ? '' : 's'} below it at ${plan.pitchFloorAt.bDeg.toFixed(0)} deg clears the ${plan.insetGapMm.toFixed(2)} mm gap from ${plan.pitchFloorAt.boundMm.toFixed(1)} mm of shift; the rods' own is ${plan.pitchFloorRodMm.toFixed(2)})` : `(the RODS' own, two pedicel radii; the florets ask ${plan.pitchFloretMm.toFixed(2)})`}`
         : plan.pitchDeferred ? ' · floor (deferred while the slider is held — measured on release)'
         : ` · floor ${plan.pitchFloorMm.toFixed(2)} mm ${plan.pitchFloorIsFlorets ? "(the FLORETS' own)" : "(the RODS' own)"}`)
@@ -3372,7 +3393,8 @@ function infloLine(plan, builtInflo) {
        floret's highest emitted vertex, in both modes, one printable gap under
        the head's lowest material — never the pedicel's rise, which cleared the
        rod and put the shipped raceme's top floret through the head. */
-    + (plan.insetClamped
+    + (plan.posed ? (plan.insetClamped && plan.insetSatisfied ? ` · the top flower moved down from ${plan.insetAskedMm.toFixed(1)} mm to clear the head` : '')
+        : plan.insetClamped
         ? ` — RAISED from the stem's own ${plan.insetAskedMm.toFixed(1)} mm to the ${plan.insetNeededMm.toFixed(1)} mm the top FLORET needs: its petals reach ${plan.reachMm.toFixed(1)} mm above its node (live ${plan.floretReachMm.live.toFixed(1)} / export ${plan.floretReachMm.export.toFixed(1)}, the larger decides)${plan.rootZ - plan.headFloorZ > 1e-9 ? ` + ${(plan.rootZ - plan.headFloorZ).toFixed(1)} mm to the head's rim` : ''} + the ${plan.insetGapMm.toFixed(2)} mm printable gap`
         : ` (the stem's own inset; the top floret's petals reach ${plan.reachMm.toFixed(1)} mm above its node and need ${plan.insetNeededMm.toFixed(1)} mm, which it has)`)
     + (plan.insetSatisfied ? '' : ` — AND IT STILL DOES NOT CLEAR: the floret reaches further than this stem's node span is long, so the top one stands among the petals (told, not refused)`)
@@ -4021,6 +4043,7 @@ function summarise(ui, acc, mode, rings, fr, petals, built = null) {
        + fringeLine(petals)
        + (built ? stamenLine(fr, built.stamens, built.stamenNearest, mode, built.filamentStyle) + antherLine(fr, mode) + styleLine(fr, built.styles, built.stamens, mode) + stigmaLine(fr, mode) + slendernessLine(fr, mode) : '')
        + (built && built.stem && built.stem.present ? stemLine(built.stem, built.hubBuilt.joinActive, built.hubBuilt.joinThickness, built.hubBuilt.joinBlendRadius, built.hub.radius, mode, built.stemOmission || null) : '')
+       + bendLine(built ? built.bend : null)
        + (built && built.leaf && built.leaf.present ? leafLine(built.leaf, built.leavesBuilt) : '')
        + (built && built.inflorescence && built.inflorescence.present ? infloLine(built.inflorescence, built.inflorescenceBuilt) : '')
        + (built ? sepalLine(ui, built, mode) : '')
@@ -4115,6 +4138,8 @@ function regenerate() {
                   counts: built.foot && built.foot.countsOwned ? { owned: true, whorlCounts: built.foot.whorlCounts, phaseInactive: built.foot.phaseInactive,
                     ownedLayers: built.foot.rings.filter((r) => r.ownCount).map((r) => Math.round(r.lambda)), name: String(ui.placement) === 'SPIRAL' ? 'Turn' : 'Layer' } : null,
                   inflorescence: built.inflorescence || null, inflorescenceBuilt: built.inflorescenceBuilt || null,
+                  /* THE NODDING STEM: what was asked against what was bent */
+                  bend: built.bend || null,
                   /* THE LEAVES' records (leaf/stem build S3), for the leaf controls'
                      own read-outs. `leafArch`, `leafCup` and `leafTipShape` have
                      read `shown.leaf` since S2 and the tip-shape session — and
@@ -4229,7 +4254,8 @@ function regenerate() {
   } else if (ui.placement === 'FAN' && fanViewLocked) {
     recenterFanView();
   } else if (!userMoved) {
-    fitCamera(lastFitRadius);
+    /* a bent plant is not on the axis, so it is framed on its own centre */
+    if (built.bend) fitCamera(lastFitRadius, 0, lastFitCenter); else fitCamera(lastFitRadius);
   }
   shownSummary = (light ? dragLine(ui) : '') + showingLine(mode) + summarise(ui, acc, mode, built.rings, built.foot, built.petals, built) + `\n${materialLines(ui, mode)}`;
   readout.textContent = shownSummary;
@@ -5253,6 +5279,9 @@ window.__bloomMetrics = () => ({
     floretsPerRay: lastInflo.floretsPerRay ?? null, floretsPerRayAsked: lastInflo.floretsPerRayAsked ?? null,
     budgetClamp: lastInflo.budgetClamp ? { ...lastInflo.budgetClamp } : null,
     knot: lastInflo.knot ? { ...lastInflo.knot, centre: lastInflo.knot.centre.slice() } : null,
+    /* THE HANGING RACEME: laid out on the florets as they stand, not on the
+       straight unit's reach and pitch (`posed`) */
+    hang: lastInflo.hang ?? 0, posed: !!lastInflo.posed, bottomFrac: lastInflo.bottomFrac ?? null,
   } : null,
   /* WHAT THE BUILDER EMITTED. `unitPositions` is deliberately NOT here — the
      floret unit's whole triangle stream is up to 270k floats and the claim it
@@ -5261,6 +5290,9 @@ window.__bloomMetrics = () => ({
      second expression beside the method under test. A gate that shipped the
      stream across the bridge to redo the multiply itself would be a third
      copy of a three-line map, and it would cost a megabyte a row. */
+  /* THE NODDING STEM (NOD family): the bend as made. NULL where the plant stands
+     straight. Every other record in this object is the straight plant's. */
+  bend: lastBend ? JSON.parse(JSON.stringify(lastBend)) : null,
   inflorescenceBuilt: lastInfloBuilt ? {
     count: lastInfloBuilt.count, unitTris: lastInfloBuilt.unitTris, tris: lastInfloBuilt.tris,
     tipZLocal: lastInfloBuilt.tipZLocal,

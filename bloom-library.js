@@ -264,7 +264,7 @@ export function mountLibrary(page) {
       el('p', { className: 'bl-lib-small', textContent: `Unsaved designs this browser set aside. It keeps the last ${KEPT_MAX}.` }),
       el('ul', {}, ...list.map((x) => row(x.name, `${when(x.at)}${x.why ? `, when ${x.why}` : ''}`, btn('Bring back', () => restoreKept(x.id)), btn('Remove', () => { store.set(KEPT, kept().filter((y) => y.id !== x.id)); if (lists) paintLibrary(); else $('libKept').remove(); })))));
   }
-  /* The three starter designs (designs/seed/), offered while the library is empty. Their ids are fixed, so adding them twice
+  /* The starter designs (designs/seed/), offered while the library is empty. Their ids are fixed, so adding them twice
      — or again after a connection dropped half way — never makes a second copy; one that is in the trash comes back out. */
   const starters = () => withLibrary(async () => {
     say('Adding…');
@@ -280,7 +280,7 @@ export function mountLibrary(page) {
     const { entries, trash, limits, now } = lists;
     const left = (t) => Math.max(1, Math.ceil(limits.trashDays - (now - t) / 86400000));
     show('Library',
-      entries.length ? el('ul', { className: 'bl-lib-grid', id: 'libGrid' }, ...entries.map(card)) : el('div', {}, el('p', { textContent: 'No designs yet. Close this and press Save, or start with three made for the library.' }), btn('Add the starter designs', starters)),
+      entries.length ? el('ul', { className: 'bl-lib-grid', id: 'libGrid' }, ...entries.map(card)) : el('div', {}, el('p', { textContent: 'No designs yet. Close this and press Save, or start with four made for the library.' }), btn('Add the starter designs', starters)),
       keptSection(),
       trash.length ? el('section', { className: 'bl-lib-more', id: 'libTrash' }, el('h3', { textContent: `Trash (${trash.length})` }), el('ul', {}, ...trash.map((e) => row(e.name, `deleted for good in ${left(e.trashedAt)} days`, btn('Restore', () => change(() => call('POST', `/${e.id}/restore`, {}))))))) : null,
       el('footer', { className: 'bl-lib-foot' },
