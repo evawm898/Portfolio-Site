@@ -1,4 +1,4 @@
-// knitting-machines-families.js — sections 06–12 of Field Notes No. 05, "Needle by Needle"
+// knitting-machines-families.js — sections 05–10 of Field Notes No. 05, "Needle by Needle"
 // (/knitting-machines.html): the three machine families, side by side, examples, the spec reader
 // and the glossary.
 //
