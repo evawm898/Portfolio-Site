@@ -1,14 +1,15 @@
 /* The sew tab on the real page: Demo A and Demo B drafted from their steps, the instructions shown, copied out as a PDF. ES1 … */
 import fs from 'node:fs';
 import path from 'node:path';
+import { toTab, demoBlock } from '../nav.mjs';
 export default async function ({ open, ok, SIZES, REPO }) {
   const A = fs.readFileSync(path.join(REPO, 'tools/draper/demos/demo-a-steps.txt'), 'utf8'), B = /```steps\n([\s\S]*?)```/.exec(fs.readFileSync(path.join(REPO, 'docs/draper-ops.md'), 'utf8'))[1];
   for (const [name, [w, h]] of Object.entries({ folded: SIZES.folded, unfolded: SIZES.unfolded })) {
     for (const [demo, text, pieces] of [['A', A, 12], ['B', B, 2]]) {
       const t = await open(w, h), { p } = t;
-      await p.click('#tab-file'); await p.click(`#demo${demo}`); await p.waitForFunction((d) => new RegExp(`^Demo ${d}`).test(window.__draper.project.name), demo);
+      await toTab(p, 'file'); await demoBlock(p, 'AB'.indexOf(demo)); await p.waitForFunction((d) => new RegExp(`^Demo ${d}`).test(window.__draper.project.name), demo);
       await t.steps(text); await p.waitForFunction((n) => Object.keys(window.__draper.pattern.pieces).length >= n, pieces, { timeout: 8000 }).catch(() => {});
-      await p.click('#tab-sew'); await t.frames();
+      await toTab(p, 'sew'); await t.frames();
       const installed = (await p.locator('[data-missing="closure"]').count()) === 0;
       if (demo === 'A' && installed) { await p.selectOption('#sewSeam', 'centre_back'); await p.selectOption('#sewKind', 'hooks'); await p.click('#sewClosure'); await t.frames(); const hw = await p.textContent('#sewHardware'); ok(/17 hooks/.test(hw), `ES0.${name} the closure button puts 17 hooks on Demo A's centre back`, hw); }
       else if (demo === 'A') ok(await p.locator('#sewClosure').isDisabled(), `ES0.${name} until the step is installed the closure button is off, and says why`);

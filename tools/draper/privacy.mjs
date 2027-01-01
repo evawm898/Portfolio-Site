@@ -17,7 +17,7 @@ const ADDRESS = /\b(href|src):\s*([^,}]+)/g, LOCAL = /^(url|picture)$/;
 
 /* three.js, to draw the body with: the copy on this site (dress/vendor, through the page's import map), named and nothing else. It is not read here. */
 const THREE = ['three', 'three/addons/controls/OrbitControls.js'];
-export function scripts(root, entry = 'draper') {                   // the page's script (draper.js, or draper-next.js for the prototype) and everything it imports, to the end
+export function scripts(root, entry = 'draper') {                   // the page's script and everything it imports, to the end
   const seen = [], go = (f) => { if (seen.includes(f)) return; seen.push(f); const text = readFileSync(path.join(root, f), 'utf8'); for (const m of text.matchAll(/^\s*(?:import|export)\b[^'";]*?from\s*'([^']+)'|^\s*import\s*'([^']+)'|\bimport\s*\('([^']+)'\)/gm)) { const to = m[1] || m[2] || m[3]; if (THREE.includes(to)) continue; go(to.startsWith('.') ? path.posix.join(path.posix.dirname(f), to) : `(not ours) ${to}`); } };
   go(`${entry}.js`); return seen;
 }

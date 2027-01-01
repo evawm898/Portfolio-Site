@@ -10,6 +10,7 @@ import { orderText } from './draper/order.js';
 import { tiledPdf, layout, PAPER, SQUARE } from './draper/print.js';
 import { readSeamly, readMeasurements, writeSeamly, writeMeasurements } from './draper/seamly.js';
 import DEMOS from './draper/examples/demos.js';
+import DEMO_STEPS from './draper/examples/demo-steps.js';
 import { View } from './draper/view.js';
 import * as P from './draper/project.js';
 import * as T from './draper/steps.js';
@@ -20,14 +21,14 @@ import BODICE from './draper/examples/bodice.js';
 import { EXTRA } from './draper/panels.js';
 import { exportBlock, review, LABEL, errorCount } from './draper/rules.js';
 
-const NOW = 'draper.current', SAVED = 'draper.saved', PREFS = 'draper.prefs';
+const NOW = 'draper.current', SAVED = 'draper.saved', PREFS = 'draper.prefs', HINTS_KEY = 'draper.hints';
 const $ = (id) => document.getElementById(id);
 /* Every word on the page is set as text, never as markup: names come out of files. */
-function h(tag, attrs = {}, ...kids) { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (v == null || v === false) continue; if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'value' || k === 'checked' || k === 'disabled') e[k] = v; else e.setAttribute(k, v === true ? '' : v); } for (const c of kids.flat()) if (c != null && c !== false) e.append(c); return e; }
+function h(tag, attrs = {}, ...kids) { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (v == null || v === false) continue; if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'value' || k === 'checked' || k === 'disabled') e[k] = v; else e.setAttribute(k, v === true ? '' : v); } for (const c of kids.flat(Infinity)) if (c != null && c !== false) e.append(c); return e; }
 const local = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }, drop(k) { try { localStorage.removeItem(k); } catch { /* nothing to drop */ } } };
-const cm = (x) => `${x.toFixed(1)} cm`, mm = (x) => `${(Math.abs(x) * 10).toFixed(1)} mm`;
+const cm = (x) => `${x.toFixed(1)} cm`, mm = (x) => `${(Math.abs(x) * 10).toFixed(1)} mm`, many = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
 
-const S = { pr: P.newProject(P.newBlock(M.emptyPattern())), pat: M.emptyPattern(), log: [], next: [], images: new Map(), list: [], simCards: [], incoming: null, news: '', sel: {}, tab: 'check', shut: false, op: 'move-dart', form: {}, active: null, openSeam: null, measure: null, waiting: null, prefs: { paper: 'a4', landscape: false, ...local.get(PREFS, {}) }, drag: null, say: '', ro: false, promised: null, later: {} };
+const S = { pr: P.newProject(P.newBlock(M.emptyPattern())), pat: M.emptyPattern(), log: [], next: [], images: new Map(), list: [], simCards: [], incoming: null, news: '', sel: {}, tab: 'design', mem: {}, help: false, hint: null, draped: null, w: [], rev: null, op: 'move-dart', form: {}, active: null, openSeam: null, measure: null, waiting: null, prefs: { paper: 'a4', landscape: false, ...local.get(PREFS, {}) }, drag: null, say: '', ro: false, promised: null, later: {} };
 let view, store, tabs;
 
 /* ------------------------------------------------------------ state */
@@ -70,7 +71,7 @@ function nudge() { const why = askNow(), key = why && S.pr.id; if (key && nudged
 const relist = async () => { S.list = (await store.all()).sort((a, b) => a.name.localeCompare(b.name)); };
 /* Put a project on the table. */
 async function open(pr, images = new Map(), say = '') {
-  if (writing) await writing; forgetPictures(); const mine = await tabs.claim(pr.id); Object.assign(S, { pr, images, sel: {}, form: {}, openSeam: null, active: null, incoming: null, news: '', ro: mine ? false : 'held' }); undoBar(null); rebuild(); view.set({ sel: S.sel, ghost: null, marks: [], focusSeam: null }); view.fit(); if (mine) await store.last(pr.id).catch(() => {}); await relist(); roBar(); panel(); status(mine ? say : ''); nudged = ''; if (mine) { if (!P.untouched(pr)) hold(); nudge(); }
+  if (writing) await writing; forgetPictures(); const mine = await tabs.claim(pr.id); Object.assign(S, { pr, images, sel: {}, form: {}, openSeam: null, active: null, incoming: null, news: '', ro: mine ? false : 'held' }); undoBar(null); rebuild(); view.set({ sel: S.sel, ghost: null, marks: [], focusSeam: null }); view.fit(); if (mine) await store.last(pr.id).catch(() => {}); await relist(); roBar(); showApp(); panel(); status(mine ? say : ''); nudged = ''; hint('move'); if (mine) { if (!P.untouched(pr)) hold(); nudge(); }
 }
 async function makeWay() { const old = S.pr; if (S.ro || !P.untouched(old)) return; if (writing) await writing; await store.remove(old.id).catch(() => {}); }
 /* A new design on a pattern that came from outside: the pattern is its block. An example nobody has touched makes way for it. */
@@ -138,21 +139,21 @@ const hooks = {
     const what = d.kind === 'handle' ? (d.i % 3 === 2 ? `A joint in ${M.label(d.edge)} is deleted.` : `A handle of ${M.label(d.edge)} is deleted.`) : dart ? null : `${M.label(d.point)} is deleted.`;
     try {
       const report = act(d.kind === 'handle' ? { op: 'delete-handle', piece: d.piece, edge: d.edge, i: d.i } : { op: 'delete-point', piece: d.piece, point: d.point }, '');
-      S.sel = { piece: d.piece, ...(report.edge ? { edge: report.edge } : {}) }; view.set({ sel: S.sel });
+      S.sel = { piece: d.piece, ...(report.edge ? { edge: report.edge } : {}) }; view.set({ sel: S.sel }); context(null);
       undoBar([(what && what[0].toUpperCase() + what.slice(1)) || `The ${report.darts.map(M.label).join(' and the ')} is closed.`, ...(report.broken.length ? [`! This broke:`, ...report.broken.map((b) => `${M.label(b.seam)}: ${b.what}`)] : [seamsPass()]), ...report.notes]);
     } catch (e) { if (!(e instanceof M.DraperError)) throw e; status(`! Not deleted. ${e.message}`); }
   },
   /* two taps on an edge: a corner there */
   tapTwice(t) {
-    try { const report = act({ op: 'add-point', piece: t.piece, at: { edge: t.edge, at: M.round(t.at, 2) } }, ''); S.sel = { piece: t.piece, point: report.point }; view.set({ sel: S.sel }); status(`A corner is added on ${M.label(t.edge)}. Drag it to move it. Tap it three times to delete it.`); }
+    try { const report = act({ op: 'add-point', piece: t.piece, at: { edge: t.edge, at: M.round(t.at, 2) } }, ''); S.sel = { piece: t.piece, point: report.point }; view.set({ sel: S.sel }); context(null); hint('remove'); status(`A corner is added on ${M.label(t.edge)}. Drag it to move it. Tap it three times to delete it.`); }
     catch (e) { if (!(e instanceof M.DraperError)) throw e; status(`! No corner added. ${e.message}`); }
   },
-  tapPoint(d) { if (d.kind !== 'point') return; if (pickPlace({ piece: d.piece, xy: S.pat.pieces[d.piece].points[d.point], point: d.point })) return; S.sel = { piece: d.piece, point: d.point }; const q = S.pat.pieces[d.piece].points[d.point]; view.set({ sel: S.sel }); status(`${M.label(d.point)}: ${q[0].toFixed(2)}, ${q[1].toFixed(2)}`); syncPiece(); },
+  tapPoint(d) { if (d.kind !== 'point') return; if (pickPlace({ piece: d.piece, xy: S.pat.pieces[d.piece].points[d.point], point: d.point })) return; S.sel = { piece: d.piece, point: d.point }; const q = S.pat.pieces[d.piece].points[d.point]; view.set({ sel: S.sel }); status(`${M.label(d.point)}: ${q[0].toFixed(2)}, ${q[1].toFixed(2)}`); syncPiece(); context(null); hint('remove'); },
   tap(t) {
     if (t.piece && pickPlace(t)) return true;
     S.sel = t.piece ? { piece: t.piece, ...(t.edge ? { edge: t.edge } : {}) } : {}; view.set({ sel: S.sel });
     if (t.edge) { const pc = S.pat.pieces[t.piece]; status(`${M.pieceName(S.pat, t.piece)}, ${M.label(t.edge)}: ${cm(M.edgeLength(pc, M.edgeOf(pc, t.edge)))}, allowance ${cm(M.allowanceOf(pc, M.edgeOf(pc, t.edge)))}`); } else status(t.piece ? M.pieceName(S.pat, t.piece) : '');
-    syncPiece();
+    syncPiece(); { const s = t.edge ? seamAt(t.piece, t.edge) : null; context(s ? s.id : null); if (S.tab === 'design') hint(s ? 'walk' : t.edge ? 'add' : null); }
   },
 };
 
@@ -234,18 +235,141 @@ function preview() {
 }
 
 /* ------------------------------------------------------------ the panel */
-const TABS = [['check', 'check'], ['change', 'change'], ['order', 'order'], ['print', 'print'], ['project', 'project'], ['file', 'file'], ...EXTRA.map((x) => [x.id, x.title])];
+/* The six steps of the work, in order, and the sections each one holds: the panels below and those of draper/panels.js. */
+export const STEPS = [['fabric', 'Fabric', ['fabric']], ['block', 'Block', ['blocks', 'new', 'trace', 'fit', 'toile']], ['design', 'Design', ['design', 'change', 'body', 'claude']], ['check', 'Check', ['check', 'review']], ['drape', 'Drape', ['drape']], ['cut', 'Cut', ['print', 'layout', 'sew', 'order', 'project', 'file']]];
+const SECTION = { fabric: 'fabric', blocks: 'draft', new: 'from pictures', trace: 'trace', fit: 'fitting', toile: 'toile', design: 'selected', change: 'operations', body: 'on the body', claude: 'from a chat', check: 'seams', review: 'review', drape: 'drape', print: 'pdf', layout: 'layout', sew: 'sew', order: 'sewing order', project: 'project', file: 'file' };
+const stepFor = (tab) => STEPS.find((s) => s[2].includes(tab))[0];
+function goTab(id) { S.tab = id; S.active = null; $('body').scrollTop = 0; panel(); }
+/* A step opens on the section that was open there last. A tap on the step that is open changes nothing. */
+function goStep(id) { const secs = STEPS.find((s) => s[0] === id)[2]; if (stepFor(S.tab) === id) return; goTab(secs.includes(S.mem[id]) ? S.mem[id] : secs[0]); }
+/* What the rail, the strip and the panel all read: the seam walk and the review of what is on the table. */
+function facts() { S.w = walkAll(S.pat); try { S.rev = review(S.pat, S.pr); } catch (e) { if (!(e instanceof M.DraperError)) throw e; S.rev = { errors: [{ code: 'review', text: e.message, where: {} }], warnings: [], asks: [] }; } }
+function heldCount() { try { return exportBlock(S.pat, S.pr).count; } catch (e) { if (!(e instanceof M.DraperError)) throw e; return 0; } }
+/* What each step needs: 'fix' holds the PDF, 'look' is worth a look, 'ok' is done, 'none' has nothing to say yet. */
+function needs() {
+  const bad = S.w.filter((x) => !x.ok), r = S.rev, fix = r.errors.length + bad.filter((x) => !r.errors.some((e) => e.where && e.where.seam === x.id)).length, pieces = Object.values(S.pat.pieces), n = heldCount(), look = r.warnings.length + r.asks.length,   // a seam the review already names is counted once
+    bare = pieces.filter((pc) => !P.cardFor(S.pr, pc)).length, stand = /PLACEHOLDER/i.test(`${S.pr.source || ''} ${S.pat.source || ''} ${S.pr.block.pattern.source || ''}`), steps = P.line(S.pr).length;
+  return {
+    fabric: bare ? { state: 'look', mark: `? ${bare}`, say: `${many(bare, 'piece')} ${bare === 1 ? 'has' : 'have'} no fabric card` } : { state: 'ok', mark: 'ok', say: 'every piece has a fabric card' },
+    block: S.pr.draft ? { state: 'look', mark: 'open', say: 'the block is being corrected' } : stand ? { state: 'look', mark: '? 1', say: 'drafted on PLACEHOLDER measurements' } : { state: 'ok', mark: 'ok', say: 'drafted on your measurements' },
+    design: { state: 'none', mark: `${steps}`, say: `${many(steps, 'step')} so far` },
+    check: fix ? { state: 'fix', mark: `! ${fix}`, say: `${many(fix, 'thing')} to fix` } : look ? { state: 'look', mark: `? ${look}`, say: `${many(look, 'thing')} to look at` } : { state: 'ok', mark: 'ok', say: 'nothing to fix' },
+    drape: S.draped === S.pat ? { state: 'ok', mark: 'ok', say: 'draped as it is now' } : S.draped ? { state: 'look', mark: '? 1', say: 'changed since it was draped' } : { state: 'none', mark: 'not yet', say: 'not draped yet' },
+    cut: n ? { state: 'fix', mark: errorCount(n), say: `${errorCount(n)}: ${LABEL.error.toLowerCase()}` } : { state: 'ok', mark: errorCount(0), say: 'no errors, nothing blocks export' },   // the count is there at zero too, in words
+  };
+}
+function rail() {
+  const n = needs(), now = stepFor(S.tab), e = heldCount();
+  $('rail').replaceChildren(...STEPS.map(([id, name], i) => h('button', { type: 'button', class: 'dn-step', id: `rail-${id}`, 'data-state': n[id].state, 'aria-current': now === id ? 'step' : null, 'aria-label': `Step ${i + 1}, ${name}: ${n[id].say}`, onclick: () => goStep(id) }, name, h('small', id === 'cut' ? { id: 'errCount', 'data-n': String(e) } : {}, n[id].mark))));
+}
+/* The one thing to do next, in words. A tap on the strip does it. */
+function nextThing() {
+  const bad = S.w.filter((x) => !x.ok), r = S.rev, n = heldCount();
+  if (S.ro) return { kind: 'look', text: 'Open in another tab: this one only reads. Tap for the project.', go: () => goTab('project') };
+  if (S.pr.draft) return { kind: 'look', text: 'This is the block. Correct it, then tap here to finish or leave it under project.', go: () => goTab('project') };
+  if (bad.length) return { kind: 'fix', text: `${many(bad.length, 'seam')} ${bad.length === 1 ? "doesn't" : "don't"} match: tap to walk ${bad.length === 1 ? 'it' : 'them'}`, go: () => { walk(bad[0].id); goTab('design'); hint('walk'); } };
+  if (n) return { kind: 'fix', text: `${many(n, 'thing')} ${n === 1 ? 'holds' : 'hold'} the PDF: tap to see ${n === 1 ? 'it' : 'them'}`, go: () => goTab('review') };
+  const seams = S.w.length ? `All ${S.w.length} seams match.` : 'No seams are paired yet.', look = r.warnings.length + r.asks.length;
+  if (S.draped !== S.pat) return { kind: 'next', text: `${seams} Next: see it on the body.`, go: () => goTab('drape') };
+  if (look && S.tab !== 'review') return { kind: 'look', text: `${seams} ${many(look, 'thing')} to look at before cutting.`, go: () => goTab('review') };
+  return { kind: 'next', text: `${seams} Ready to cut: tap for the PDF.`, go: () => goTab('print') };
+}
+function strip() { const n = nextThing(), b = $('strip'); b.replaceChildren(h('span', {}, n.text)); b.dataset.kind = n.kind; b.onclick = n.go; }
+
+/* The seam an edge is sewn into, and the edges of its two sides. */
+const sidesOf = (s) => [s.a, s.b].filter(Array.isArray).map((side) => side.flatMap((r) => r.edges.map((e) => ({ piece: r.piece, edge: e }))));
+const seamAt = (piece, edge) => (S.pat.seams || []).find((s) => sidesOf(s).some((side) => side.some((k) => k.piece === piece && k.edge === edge)));
+const sideName = (side) => side.map((k) => `${M.pieceName(S.pat, k.piece)} ${M.label(k.edge)}`).join(' + ');
+/* Walk a seam: it is the open one, and its first edge (or the one that was tapped) is selected. */
+function walk(id, edge) { const s = S.pat.seams.find((k) => k.id === id); if (!s) return; const k = edge || sidesOf(s)[0][0]; S.openSeam = id; S.sel = { piece: k.piece, edge: k.edge }; view.set({ sel: S.sel }); }
+/* What is written on both sides of the seam being walked: each side's length, and what the pair is out by. */
+function seamNotes() {
+  const s = S.openSeam && S.pat.seams.find((k) => k.id === S.openSeam), x = s && S.w.find((k) => k.id === S.openSeam); if (!s || !x || x.lengthA === null) return null;
+  const notes = new Map(), sides = sidesOf(s); sides.forEach((side, i) => { const k = side[0], len = i ? x.lengthB : x.lengthA; notes.set(`${k.piece}/${k.edge}`, i && !x.ok && !x.lengthOk ? `${cm(len)}: ${mm(x.mismatch)} too ${x.mismatch > 0 ? 'long' : 'short'}` : `${cm(len)}${x.ok ? (i || sides.length === 1 ? ', matches' : '') : ''}`); }); return notes;
+}
+const walking = () => S.tab === 'design' || S.tab === 'check';
+/* A tap on the drawing, told to the panel that follows the selection: on a sewn edge its seam is walked. */
+function context(seam) { if (!walking()) return; S.openSeam = seam; panel(); }
+
 function panel() {
   if (S.quiet) return;   // a field that closes because something else was tapped must not take that something away
-  $('tabs').replaceChildren(...TABS.map(([id, t]) => h('button', { type: 'button', class: 'dp-tab', role: 'tab', id: `tab-${id}`, 'aria-selected': String(S.tab === id && !S.shut), 'aria-controls': 'body', onclick: () => { if (S.tab === id) S.shut = !S.shut; else { S.tab = id; S.shut = false; S.active = null; } $('app').classList.toggle('dp-app--shut', S.shut); $('body').scrollTop = 0; panel(); } }, t)));
-  const top = $('body').scrollTop; $('body').replaceChildren(...PANELS[S.tab]()); $('body').scrollTop = top;
-  if (S.tab === 'change') preview(); else view.set({ ghost: null, marks: [] }); view.set({ focusSeam: S.tab === 'check' ? S.openSeam : null });
-  errBar();
+  const step = stepFor(S.tab), secs = STEPS.find((s) => s[0] === step)[2]; S.mem[step] = S.tab; $('app').dataset.step = step; facts(); rail(); strip();
+  $('tabs').replaceChildren(...(secs.length > 1 ? secs.map((id) => h('button', { type: 'button', class: 'dp-tab', role: 'tab', id: `tab-${id}`, 'aria-selected': String(S.tab === id), 'aria-controls': 'body', onclick: () => { if (S.tab !== id) goTab(id); } }, SECTION[id])) : []));
+  const top = $('body').scrollTop; $('body').replaceChildren(...[helpBar(), ...PANELS[S.tab]()].filter(Boolean)); $('body').scrollTop = top; $('body').classList.toggle('dn-ctx', S.tab === 'design');
+  if (S.tab === 'change') preview(); else view.set({ ghost: null, marks: [] }); view.set({ focusSeam: walking() ? S.openSeam : null, notes: walking() ? seamNotes() : null });
+  if (S.tab === 'drape') { const st = document.getElementById('drapeSay'); if (st && st.dataset.state === 'rest' && S.draped !== S.pat) { S.draped = S.pat; rail(); strip(); } }
+  $('hintBox').replaceChildren(...[hintCard()].filter(Boolean)); labels();
 }
-/* The toolbar's count of what blocks export (draper/rules.js). It is there at zero too, in words, and opens the review tab. */
-function errBar() {
-  const b = $('errCount'); if (!b) return; let n = 0; try { n = exportBlock(S.pat, S.pr).count; } catch (e) { if (!(e instanceof M.DraperError)) throw e; }
-  b.textContent = errorCount(n); b.dataset.n = String(n); b.classList.toggle('dp-count--some', n > 0); b.setAttribute('aria-label', n ? `${errorCount(n)}: ${LABEL.error.toLowerCase()}. Open the review.` : 'No errors. Nothing blocks export.');
+
+/* ------------------------------------------------------------ home: the projects on this device, the demos, a block to start from */
+function demoProject(i) { const got = P.read(JSON.stringify(DEMOS[i])); got.project.steps = T.parse(DEMO_STEPS['ab'[i]]); return got; }
+function describe(pr) { try { const n = Object.keys(P.table(pr).pattern.pieces).length; return `${many(n, 'piece')}, ${many(pr.steps.length, 'step')} on the block "${pr.block.name}"`; } catch { return 'could not be read'; } }
+/* The example the page puts on the table when nothing is kept here: it is not one of the user's projects until it is changed. */
+const isExample = (pr) => P.untouched(pr) && pr.block.name === BODICE.name;
+function showApp() { $('home').hidden = true; $('app').inert = false; }
+async function home() {
+  if (writing) await writing; await relist().catch(() => {}); const card = (id, title, line, on) => h('li', {}, h('button', { type: 'button', class: 'dn-card', id, onclick: on }, h('strong', {}, title), h('span', {}, line))), mine = S.list.filter((p) => !isExample(p)), out = [];
+  /* a project opened from here opens on Design, unless the card asked for a section or the page has a question (a file that is already here) */
+  const back = (fn, tab = 'design') => async () => { await fn(); if (!S.incoming) goTab(tab); showApp(); view.resize(); view.fit(); };
+  out.push(h('h2', {}, 'Your projects'));
+  if (mine.length) out.push(h('ul', { class: 'dn-cards', id: 'homeMine' }, mine.map((pr, i) => card(`home-p-${i}`, pr.name || 'Untitled', `${describe(pr)}${pr.id === S.pr.id ? '. Open now.' : ''}`, back(() => (pr.id === S.pr.id ? null : page.openStored(pr.id))))))); else out.push(h('p', { class: 'dn-tip', id: 'homeNone' }, 'No project of yours is kept in this browser yet. Open a demo, or start from the bodice block.'));
+  out.push(h('h2', {}, 'Demos'), h('ul', { class: 'dn-cards' },
+    card('home-demo-a', 'Demo A: lace-overlay peplum blouse', 'A woven blouse with set-in sleeves, cuffs, a peplum and a lace overlay: 12 pieces. Invented, on PLACEHOLDER measurements.', back(() => page.take(demoProject(0)))),
+    card('home-demo-b', 'Demo B: boat-neck top', 'A knit top with flutter sleeves: 3 pieces. Invented, on PLACEHOLDER measurements.', back(() => page.take(demoProject(1))))));
+  out.push(h('h2', {}, 'Start something new'), h('ul', { class: 'dn-cards' },
+    card('home-bodice', 'Basic bodice', 'Front and back with waist darts: 2 pieces, nothing changed yet.', back(() => (isExample(S.pr) ? null : loadExample()))),
+    card('home-draft', 'A block from your measurements', 'Draft a block from measurements you type in.', back(() => null, 'blocks')),
+    card('home-new', 'From reference pictures', 'Describe a garment from pictures and start its pattern.', back(() => null, 'new'))));
+  out.push(h('h2', {}, 'Open a file'), h('p', { class: 'dn-tip' }, 'A draper project or pattern, a fabric card, or a Seamly2D pattern with its measurements.'), h('div', { class: 'dp-row' }, h('label', { class: 'dp-file' }, 'open files', h('input', { type: 'file', multiple: true, id: 'homeOpen', onchange: async (e) => { const fs = [...e.target.files]; e.target.value = ''; await page.openFiles(fs); showApp(); view.resize(); } }))));
+  $('homeBody').replaceChildren(...out); $('home').hidden = false; $('app').inert = true; $('home').scrollTop = 0;
+}
+
+/* ------------------------------------------------------------ hints: first use, "?" labels, the gesture sheet */
+const seen = { get: () => local.get(HINTS_KEY, []), set: (v) => local.set(HINTS_KEY, v) };
+const HINTS = {
+  move: 'Pencil: drag a corner to move it. Fingers only pan and zoom.',
+  walk: 'Both sides of this seam are lit, each with its length.',
+  add: 'Pencil: tap an edge twice to add a corner there.',
+  remove: 'Pencil: tap a corner three times to delete it. Hold, then drag, for a curve.',
+  place: 'Tap the drawing where it should go, then apply.',
+};
+/* A hint is shown once, the first time what it is about comes up, over the foot of the drawing without moving it; the pencil
+   works through it; "got it" puts it away for good. The "?" bar brings them all back. */
+function hint(id) { if (id && seen.get().includes(id)) return; S.hint = id; if (!$('hintBox')) return; $('hintBox').replaceChildren(...[hintCard()].filter(Boolean)); }
+function hintCard() {
+  const id = S.hint; if (!id || S.ro) return null;
+  return h('div', { class: 'dn-hint', id: 'hint', role: 'status', 'data-hint': id }, h('p', {}, h('b', {}, 'Hint. '), HINTS[id]), button('got it', () => { seen.set([...new Set([...seen.get(), id])]); S.hint = null; hint(null); }, { id: 'hint-ok' }));
+}
+function helpBar() {
+  return S.help && h('div', { class: 'dn-helpbar', id: 'helpBar' }, h('p', {}, 'Labels are on. The row of six at the top is the steps, in order: "! 2" means two things must be fixed there, "? 2" two things are worth a look. The line under it says what to do next; tap it. Under the drawing, a step shows its sections; "selected" follows what you tap on the drawing. Tap ? again to turn the labels off.'), button('gestures', () => sheet(true), { id: 'help-gestures' }), button('show the hints again', () => { seen.set([]); hint(S.sel.point ? 'remove' : S.openSeam ? 'walk' : S.sel.edge ? 'add' : 'move'); }, { id: 'help-hints' }));
+}
+/* "?": a label on one of each kind of thing on the drawing. */
+function labels() {
+  const box = $('labels'); if (!S.help) { if (box.firstChild) box.replaceChildren(); return; } const out = [], st = $('stage').getBoundingClientRect(), W = st.width, H = st.height, used = [];
+  /* a label goes to the right of its thing, else to the left, else a line or two lower or higher; one that fits nowhere clear of the others is left out */
+  const put = (xy, text, id) => {
+    if (!xy || xy[0] < 4 || xy[1] < 12 || xy[0] > W - 4 || xy[1] > H - 12) return; const wide = 7.3 * text.length + 16, tall = 24;
+    for (const dy of [0, 26, -26, 52, -52]) for (const left of [false, true]) {
+      const x0 = left ? xy[0] - 10 - wide : xy[0] + 10, y0 = xy[1] + dy - tall / 2, bx = [x0, y0, x0 + wide, y0 + tall]; if (bx[0] < 2 || bx[2] > W - 2 || bx[1] < 2 || bx[3] > H - 2 || used.some((u) => bx[0] < u[2] + 4 && bx[2] > u[0] - 4 && bx[1] < u[3] + 2 && bx[3] > u[1] - 2)) continue;
+      used.push(bx); out.push(h('span', { class: `dn-label${left ? ' dn-label--left' : ''}`, 'data-label': id, style: `left:${xy[0].toFixed(0)}px;top:${(xy[1] + dy).toFixed(0)}px` }, text)); return;
+    }
+  };
+  const pcs = Object.entries(S.pat.pieces), at = (id, q) => view.px(G.add(q, view.place(id))), mid = (id, pc, e) => { const ch = M.edgeChain(pc, e); return at(id, G.chainAt(ch, G.chainLength(ch) / 2).point); };
+  const first = pcs[0]; if (first) { const [id, pc] = first, e = pc.edges.find((k) => !M.isMouth(pc, k.id)) || pc.edges[0]; put(at(id, pc.points[e.to]), 'corner: drag to move', 'corner'); put(mid(id, pc, e), 'edge: tap to select', 'edge'); }
+  const darted = pcs.find(([, pc]) => (pc.darts || []).length); if (darted) { const [id, pc] = darted; put(at(id, pc.points[pc.darts[0].apex]), 'dart point', 'dart'); }
+  const grained = pcs.find(([, pc]) => pc.grain); if (grained) put(at(grained[0], G.lerp(grained[1].grain[0], grained[1].grain[1], 0.75)), 'grainline', 'grain');
+  const sewnTo = (S.pat.seams || []).find((s) => s.b !== 'mirror'); if (sewnTo) { const k = sidesOf(sewnTo)[1][0], pc = S.pat.pieces[k.piece]; put(mid(k.piece, pc, M.edgeOf(pc, k.edge)), 'sewn edge: tap to walk its seam', 'seam'); }
+  const any = pcs[pcs.length - 1]; if (any) { const [id, pc] = any, b = G.bounds(Object.values(pc.points)); put(at(id, [b.x1, b.y1]), 'outer line: the cutting line', 'allowance'); }
+  box.replaceChildren(...out);
+}
+const GESTURES = [
+  ['Pencil', [['Drag a corner', 'Moves it. Seams that stop matching are dashed as you go.'], ['Hold a corner, then drag', 'Pulls a curve handle out of it. A ring closes while you hold.'], ['Tap an edge twice', 'Adds a corner where you tapped.'], ['Tap a corner three times', 'Deletes it, or closes its dart. An undo bar follows.'], ['Tap', 'Selects a piece, an edge, a corner or a dart point. On a sewn edge it walks the seam.']]],
+  ['Fingers', [['Drag with one finger', 'Pans the drawing.'], ['Pinch with two', 'Zooms.'], ['Tap', 'Selects, like the pencil.'], ['Nothing else', 'A finger never moves, adds or deletes anything, and a resting palm is ignored while the pencil is down.']]],
+  ['On the drape', [['Drag with one finger', 'Turns the body.'], ['Pinch with two', 'Zooms.']]],
+];
+function sheet(on) {
+  const sh = $('sheet'); sh.hidden = !on; if (!on) return;
+  sh.replaceChildren(h('div', { class: 'dn-sheet-in' }, h('h2', {}, 'Gestures'), GESTURES.map(([who, list]) => [h('h3', {}, who), h('dl', { class: 'dn-gest' }, list.map(([x, y]) => [h('dt', {}, x), h('dd', {}, y)]))]), h('div', { class: 'dp-row' }, button('close', () => sheet(false), { go: true, id: 'sheet-close' }))));
 }
 const opt = (v, t, now) => h('option', { value: v, selected: v === now }, t);
 const field = (label, ...kids) => h('label', { class: 'dp-field' }, h('span', {}, label), ...kids);
@@ -254,6 +378,40 @@ const button = (t, on, o = {}) => h('button', { type: 'button', class: `dp-btn${
 const edgeName = (pc, e) => `${M.label(e.id)}, ${cm(M.edgeLength(pc, e))}`;
 
 const PANELS = {
+  /* Design, "selected": what is selected on the drawing and what can be done with it. Each operation is offered on the thing it acts on. */
+  design() {
+    const pc = S.pat.pieces[S.sel.piece], out = [], what = (t) => h('p', { class: 'dn-what' }, t), tip = (t) => h('p', { class: 'dn-tip' }, t), row = (...k) => h('div', { class: 'dp-row' }, ...k);
+    const now = (step, say) => { if (readOnly()) return null; return attempt(() => act(step, say)); }, form = (id, fill, label, o = {}) => button(label, () => { S.op = id; S.form[id] = fill; S.active = null; goTab('change'); if (OPS.find((k) => k.id === id).fields.some((x) => x.kind === 'place' || x.kind === 'xy')) hint('place'); }, o);
+    if (pc && S.sel.point) {
+      const q = pc.points[S.sel.point], d = (pc.darts || []).find((k) => { const m = M.edgeOf(pc, k.edge); return [k.apex, m.from, m.to].includes(S.sel.point); });
+      out.push(what(`Design · ${M.pieceName(S.pat, S.sel.piece)}`), h('h2', { id: 'ctxTitle' }, d ? `${d.apex === S.sel.point ? 'Dart point' : 'Dart leg'}: ${M.label(d.id)}` : `Corner: ${M.label(S.sel.point)}`), h('p', {}, d ? `The dart is ${cm(M.dartInfo(pc, d).width)} wide at its mouth.` : `At ${q[0].toFixed(1)}, ${q[1].toFixed(1)} cm on the piece.`));
+      out.push(d ? row(form('move-dart', { piece: S.sel.piece, dart: d.id }, 'move this dart', { go: true, id: 'ctx-move-dart' }), button('let it out', () => now({ op: 'close-dart', piece: S.sel.piece, dart: d.id }, `The ${M.label(d.id)} is let out. ${seamsPass()}`), { id: 'ctx-close-dart' }), button('true its legs', () => now({ op: 'true-dart', piece: S.sel.piece, dart: d.id }, `The legs of the ${M.label(d.id)} are the same length.`), { id: 'ctx-true-dart' })) : row(button('delete this corner', () => now({ op: 'delete-point', piece: S.sel.piece, point: S.sel.point }, `${M.label(S.sel.point)} is deleted.`), { id: 'ctx-delete' })));
+      out.push(tip(d ? 'Pencil: drag the point to move it. "Move this dart" opens the form: tap the edge it should open on, then apply.' : 'Pencil: drag it to move it. Hold it, then drag, to pull a curve handle out. Tap it three times to delete it.'));
+      return out;
+    }
+    if (pc && S.sel.edge) {
+      const e = M.edgeOf(pc, S.sel.edge), s = seamAt(S.sel.piece, e.id), x = s && S.w.find((k) => k.id === s.id), mouth = M.isMouth(pc, e.id);
+      if (s && x && S.openSeam === s.id) {
+        const sides = sidesOf(s), bad = S.w.filter((k) => !k.ok && k.id !== s.id), others = S.w.filter((k) => k.id !== s.id), nextOne = bad[0] || others[(others.findIndex((k) => k.id > s.id) + others.length) % Math.max(1, others.length)];
+        out.push(what(`Design · ${M.pieceName(S.pat, S.sel.piece)}, ${M.label(e.id)}`), h('h2', { id: 'ctxTitle' }, `Seam: ${M.seamName(s)}`));
+        if (s.b === 'mirror') out.push(h('p', { id: 'ctxSeam' }, `${sideName(sides[0])}, ${cm(x.lengthA)}, sewn to its own mirror image.`));
+        else out.push(h('p', { id: 'ctxSeam' }, x.lengthA === null ? 'This seam cannot be walked.' : `${sideName(sides[0])} is ${cm(x.lengthA)}. ${sideName(sides[1])} is ${cm(x.lengthB)}${x.ease ? `, with ${cm(x.ease)} of ease` : ''}.`), h('p', { id: 'ctxDiff' }, h('span', { class: `dn-tag ${x.ok ? '' : 'dn-tag--fix'}` }, x.ok ? 'Matches' : 'Does not match'), x.ok ? `Within the ${TOLERANCE * 10} mm limit.` : x.problems.join(' ')));
+        out.push(row(!x.ok && s.b !== 'mirror' && x.lengthOk === false && button('true the seam', () => now({ op: 'true-seam', seam: s.id }, `${M.seamName(s)} is trued: both sides are the same length. ${seamsPass()}`), { go: true, id: 'ctx-true' }), nextOne && button(bad.length ? 'next seam that does not match' : 'next seam', () => { walk(nextOne.id); panel(); }, { id: 'ctx-next-seam' }), button('done', () => { S.openSeam = null; S.sel = {}; view.set({ sel: S.sel }); panel(); }, { id: 'ctx-seam-done' })));
+        out.push(h('h3', {}, 'This seam'), row(s.b !== 'mirror' && form('true-seam', { seam: s.id }, 'true it another way', { id: 'ctx-true-how' }), form('merge', { seam: s.id }, 'merge its two pieces', { id: 'ctx-merge' }), button('all seams', () => goTab('check'), { id: 'ctx-seams' })), tip('Both sides are lit on the drawing, each with its length. Truing makes the two sides the same length and blends the corners.'));
+      } else out.push(what(`Design · ${M.pieceName(S.pat, S.sel.piece)}`), h('h2', { id: 'ctxTitle' }, `Edge: ${M.label(e.id)}`), h('p', { id: 'ctxEdge' }, `${cm(M.edgeLength(pc, e))} long, with ${cm(M.allowanceOf(pc, e))} of seam allowance. ${mouth ? 'It is the mouth of a dart.' : s ? `It is sewn into ${M.seamName(s)}.` : 'It is not sewn to another edge.'}`), s && row(button('walk its seam', () => { walk(s.id, { piece: S.sel.piece, edge: e.id }); panel(); hint('walk'); }, { go: true, id: 'ctx-walk' })));
+      if (!mouth) out.push(h('h3', {}, 'This edge'), row(button('add a corner at its middle', () => { const r = now({ op: 'add-point', piece: S.sel.piece, at: { edge: e.id, at: M.round(M.edgeLength(pc, e) / 2, 2) } }, `A corner is added on ${M.label(e.id)}.`); if (r) { S.sel = { piece: S.sel.piece, point: r.point }; S.openSeam = null; view.set({ sel: S.sel }); panel(); } }, { id: 'ctx-add' }), button(e.curve ? 'make it straight' : 'make it a curve', () => now({ op: 'curve', piece: S.sel.piece, edge: e.id }, `${M.label(e.id)} is ${e.curve ? 'straight' : 'a curve'} now. ${seamsPass()}`), { id: 'ctx-curve' }), form('allowance', { piece: S.sel.piece, edge: e.id }, 'seam allowance', { id: 'ctx-allowance' }), !s && button('pair it with another edge', () => { (S.form.pair ||= {}).a = `${S.sel.piece}/${e.id}`; goTab('check'); }, { id: 'ctx-pair' })), tip('Pencil: tap the edge twice to add a corner exactly where you tap.'));
+      return out;
+    }
+    if (pc) {
+      const card = P.cardFor(S.pr, pc), darts = (pc.darts || []).length, id = S.sel.piece;
+      return [what('Design'), h('h2', { id: 'ctxTitle' }, `Piece: ${M.pieceName(S.pat, id)}`), h('p', {}, `${many(pc.edges.length, 'edge')}${darts ? `, ${many(darts, 'dart')}` : ''}. Cut ${pc.cut || 1}${card ? ` in ${card.name}` : ', with no fabric card yet'}.`), row(button('show only this piece', () => view.fit(true, id), { id: 'ctx-fit-piece' }), button('show all', () => view.fit(), { id: 'ctx-fit-all' })),
+        h('h3', {}, 'Change this piece'), row(form('open-dart', { piece: id }, 'add a dart', { id: 'ctx-open-dart' }), form('slash-spread', { piece: id }, 'slash and spread', { id: 'ctx-spread' }), form('pivot', { piece: id }, 'slash and pivot', { id: 'ctx-pivot' }), form('split', { piece: id }, 'split it', { id: 'ctx-split' }), form('allowance', { piece: id, edge: '' }, 'seam allowance', { id: 'ctx-allowance' })),
+        tip('Tap one of its edges, corners or dart points to work on that. Facings, linings, cuffs and other derived pieces are under Cut, in "sew".')];
+    }
+    return [what('Design'), h('h2', { id: 'ctxTitle' }, 'Nothing is selected'), h('p', {}, 'Tap a piece, an edge, a corner or a dart point on the drawing. What can be done with it shows here.'),
+      h('ul', { class: 'dn-list', id: 'ctxPieces' }, Object.entries(S.pat.pieces).map(([id, p]) => h('li', {}, h('button', { type: 'button', class: 'dn-row', onclick: () => { S.sel = { piece: id }; S.openSeam = null; view.set({ sel: S.sel }); panel(); view.fit(true, id); } }, h('span', {}, M.pieceName(S.pat, id)), h('span', {}, `${many(p.edges.length, 'edge')}${(p.darts || []).length ? `, ${many(p.darts.length, 'dart')}` : ''}`))))),
+      row(button('show all', () => view.fit(), { id: 'ctx-fit-all' }))];
+  },
   check() {
     const w = walkAll(S.pat), v = M.validate(S.pat), out = [h('h2', {}, 'Seam walk'), h('p', { class: 'dp-note', id: 'walkSummary' }, `${seamsPass()} The limit is ${TOLERANCE * 10} mm.`)];
     out.push(h('ul', { class: 'dp-list', id: 'seams' }, w.map((x) => {
@@ -301,7 +459,7 @@ const PANELS = {
     const paste = h('textarea', { id: 'paste', spellcheck: 'false', autocapitalize: 'off', autocomplete: 'off', placeholder: '{ "format": "draper", … }' });
     return [field('Name of the pattern', h('input', { type: 'text', value: S.pat.name || '', id: 'name', onchange: (e) => { if (readOnly()) { panel(); return; } S.quiet = true; act({ op: 'rename', name: e.target.value.trim() || 'Untitled' }, ''); S.quiet = false; } })), S.say && h('p', { class: 'dp-say', id: 'fileSay' }, S.say),
       h('h2', {}, 'Open'), h('p', { class: 'dp-note' }, 'A draper pattern or project, a fabric card, or a Seamly2D pattern (.sm2d) together with its measurements (.smis). A pattern starts a new project, and the one that is open is kept.'),
-      h('div', { class: 'dp-row' }, h('label', { class: 'dp-file' }, 'open files', h('input', { type: 'file', multiple: true, id: 'open', onchange: async (e) => { const fs = [...e.target.files]; e.target.value = ''; openTexts(await Promise.all(fs.map(async (x) => ({ name: x.name, text: await x.text() })))); } })), button('load the bodice', loadExample, { id: 'example' }), DEMOS.map((d, i) => button(`load demo ${'AB'[i]}`, () => page.take(P.read(JSON.stringify(d))), { id: `demo${'AB'[i]}` }))), h('p', { class: 'dp-note' }, 'The two demos are invented garments on PLACEHOLDER measurements.'),
+      h('div', { class: 'dp-row' }, h('label', { class: 'dp-file' }, 'open files', h('input', { type: 'file', multiple: true, id: 'open', onchange: async (e) => { const fs = [...e.target.files]; e.target.value = ''; openTexts(await Promise.all(fs.map(async (x) => ({ name: x.name, text: await x.text() })))); } })), button('load the bodice', loadExample, { id: 'example' })), h('p', { class: 'dp-note' }, 'The two demos, and every project kept on this device, are on the projects screen: the button at the top left.'),
       h('h2', {}, 'Save this pattern'), h('div', { class: 'dp-row' }, button('save a file', () => give(M.stringify(S.pat), `${slug(S.pat.name)}.json`, 'application/json'), { id: 'saveFile' }), button('save for Seamly2D', () => { const r = writeSeamly(S.pat); S.say = ['Saved for Seamly2D.', ...r.notes].join('\n'); give(r.text, `${slug(S.pat.name)}.sm2d`, 'application/xml'); panel(); }, { id: 'saveSeamly' }), Object.keys(S.pat.measurements || {}).length > 0 && button('save measurements', () => give(writeMeasurements(S.pat), `${slug(S.pat.name)}.vit`, 'application/xml'))),
       h('h2', {}, 'Edit as text'), h('p', { class: 'dp-note' }, 'Copy the pattern into a chat, have it changed, and paste the answer here.'), h('div', { class: 'dp-row' }, button('copy the pattern', () => copy(M.stringify(S.pat), 'The pattern is copied.'), { id: 'copy' })), field('Pasted pattern', paste), h('div', { class: 'dp-row' }, button('use this text', () => openTexts([{ name: 'the pasted text', text: paste.value }], true), { id: 'usePaste' }))].flat().filter(Boolean);
   },
@@ -355,10 +513,12 @@ async function copy(text, say) { try { await navigator.clipboard.writeText(text)
 
 /* ------------------------------------------------------------ start */
 view = new View($('cv'), hooks);
-$('errCount').addEventListener('click', () => { S.tab = 'review'; S.shut = false; $('app').classList.remove('dp-app--shut'); panel(); }); $('undo').addEventListener('click', undo); $('redo').addEventListener('click', redo); $('fit').addEventListener('click', () => view.fit());
+$('toHome').addEventListener('click', () => { undoBar(null); home(); }); $('help').addEventListener('click', () => { S.help = !S.help; $('help').setAttribute('aria-pressed', String(S.help)); panel(); });
+new ResizeObserver(() => labels()).observe($('stage')); for (const t of ['pointerup', 'wheel', 'touchend']) $('cv').addEventListener(t, () => { if (S.help) requestAnimationFrame(labels); }, { passive: true });
+$('undo').addEventListener('click', undo); $('redo').addEventListener('click', redo); $('fit').addEventListener('click', () => view.fit());
 addEventListener('keydown', (e) => { if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'z' || /^(INPUT|TEXTAREA)$/.test(document.activeElement.tagName)) return; e.preventDefault(); if (e.shiftKey) redo(); else undo(); });
 /* What the tests, and nobody else, look through. */
-window.__draper = { get pattern() { return S.pat; }, get project() { return S.pr; }, get view() { return view; }, state: S, walk: () => walkAll(S.pat), open: openTexts, idle: async () => { while (writing) await writing; }, get readOnly() { return S.ro; } };
+window.__draper = { get pattern() { return S.pat; }, get project() { return S.pr; }, get view() { return view; }, state: S, walk: () => walkAll(S.pat), open: openTexts, idle: async () => { while (writing) await writing; }, get readOnly() { return S.ro; }, step: () => stepFor(S.tab), stepFor, go: goTab, next: () => nextThing().text, needs: () => { facts(); return needs(); }, home };
 store = await Store.open();
 tabs = new Tabs((id) => { if (id !== S.pr.id || !S.ro) return; S.ro = 'freed'; roBar(); if (S.tab === 'project') panel(); });
 S.promised = await keeping.promised();
@@ -372,5 +532,7 @@ async function moveIn() {
   if (pr) { const bad = P.validate(pr); if (!bad.length) { await open(pr, await store.images(id).catch(() => new Map())); ok = true; } else status(`! The last project could not be read again: ${bad[0]}`); }
   if (!ok) { const list = await store.all().catch(() => []); const other = list.find((p) => p.id !== id && !P.validate(p).length); if (other) await page.openStored(other.id); else await start(M.parse(BODICE), `Basic bodice: open. ${seamsPass(M.parse(BODICE))}`); }
 }
+/* A first visit, or nothing of the user's on the table: start at the list. */
+if (isExample(S.pr) && !S.ro) await home();
 simCards().then((c) => { S.simCards = c; if (S.tab === 'project') panel(); });
 document.documentElement.dataset.ready = '1';

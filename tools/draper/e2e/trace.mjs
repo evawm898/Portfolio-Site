@@ -2,6 +2,7 @@
    tilt, is chosen, its grid marked with the pencil, flattened, traced and added. ER1 …  The photo is drawn here; nothing real. */
 import fs from 'node:fs';
 import path from 'node:path';
+import { toTab } from '../nav.mjs';
 export default async function ({ open, ok, SIZES, tmp }) {
   /* a phone over the mat (the same camera as tools/draper/checks/trace.mjs, written out again): mat cm -> photo px */
   const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], unit = (a) => { const l = Math.hypot(...a); return a.map((x) => x / l); };
@@ -17,7 +18,7 @@ export default async function ({ open, ok, SIZES, tmp }) {
       g.beginPath(); paper.forEach((q, i) => (i ? g.lineTo(q[0], q[1]) : g.moveTo(q[0], q[1]))); g.closePath(); g.fillStyle = '#f4f1ea'; g.fill(); g.strokeStyle = '#8a8478'; g.lineWidth = 1; g.stroke(); return c.toDataURL('image/png').split(',')[1]; }, { lines, paper: PAPER.map(cam) });
     const file = path.join(tmp, `mat-${name}.png`); fs.writeFileSync(file, Buffer.from(png, 'base64'));
 
-    await p.click('#tab-trace'); await p.setInputFiles('#tracePhoto', file); await p.waitForSelector('#traceCanvas[data-stage="mark"][data-s]', { timeout: 10000 });
+    await toTab(p, 'trace'); await p.setInputFiles('#tracePhoto', file); await p.waitForSelector('#traceCanvas[data-stage="mark"][data-s]', { timeout: 10000 });
     const say = () => p.textContent('#traceSay');
     /* where a place of the picture is on the screen now; in the flattened picture a place is given in cm */
     const client = (q) => p.evaluate((q) => { const c = document.getElementById('traceCanvas'); c.scrollIntoView({ block: 'center', behavior: 'instant' }); const r = c.getBoundingClientRect(), d = c.dataset, s = Number(d.s), px = d.stage === 'trace' ? [(q[0] - Number(d.x0)) * Number(d.ppc), (q[1] - Number(d.y0)) * Number(d.ppc)] : q; return [r.left + Number(d.ox) + px[0] * s, r.top + Number(d.oy) + px[1] * s, r.left, r.top, r.width, r.height]; }, q);

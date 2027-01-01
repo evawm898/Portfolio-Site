@@ -1,8 +1,9 @@
 /* The blocks tab on the real page: the PLACEHOLDER body, a woven set drafted from it, on the canvas, its seams walking. EK1 … */
+import { enter, toTab } from '../nav.mjs';
 export default async function ({ open, ok, SIZES }) {
   for (const [name, [w, h]] of Object.entries({ folded: SIZES.folded, unfolded: SIZES.unfolded })) {
     const t = await open(w, h), { p } = t;
-    await p.click('#tab-blocks'); await t.frames();
+    await toTab(p, 'blocks'); await t.frames();
     ok((await p.inputValue('#m-bust')) === '' && (await p.locator('#placeholderSay').count()) === 0, `EK1.${name} the form starts empty: no measurement is filled in for anyone`);
     await p.click('#draftBlock'); await t.frames();
     ok(/Missing for this block/.test(await p.textContent('#blockError')), `EK2.${name} drafting with nothing measured is refused, naming what is missing`);
@@ -22,8 +23,8 @@ export default async function ({ open, ok, SIZES }) {
     await p.click('#fit'); await t.frames(); ok((await t.flat()) <= 0, `EK9.${name} the page does not scroll sideways`); await t.shot(`blocks-set-${name}`);
     const wide = await p.evaluate(() => [...document.querySelectorAll('#body *')].filter((e) => e.getBoundingClientRect().right > innerWidth + 0.5).length); ok(wide === 0, `EK10.${name} nothing in the panel runs past the edge of the screen`, wide);
     await p.evaluate(() => { document.getElementById('body').scrollTop = 1e6; }); await t.frames(); await t.shot(`blocks-report-${name}`);
-    await p.click('#tab-check'); await t.frames(); ok(/7 of 7|all|match/i.test(await p.textContent('#walkSummary')), `EK11.${name} the check tab walks the same seams`, await p.textContent('#walkSummary')); await t.shot(`blocks-canvas-${name}`);
-    await p.reload(); await p.waitForSelector('html[data-ready]'); await p.click('#tab-blocks'); await t.frames();
+    await toTab(p, 'check'); await t.frames(); ok(/7 of 7|all|match/i.test(await p.textContent('#walkSummary')), `EK11.${name} the check tab walks the same seams`, await p.textContent('#walkSummary')); await t.shot(`blocks-canvas-${name}`);
+    await p.reload(); await p.waitForSelector('html[data-ready]'); await enter(p); await toTab(p, 'blocks'); await t.frames();
     ok((await p.inputValue('#m-waist')) === '70', `EK12.${name} the measurements are still on the device after a reload`);
     await t.c.close();
   }
