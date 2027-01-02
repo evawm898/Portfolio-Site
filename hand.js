@@ -1124,7 +1124,7 @@ const cutSoon = () => Promise.race([recut(), new Promise((r) => setTimeout(r, 30
 const cuts = mountCuts({ $, esc, store, goTo, canvasFor, colors, here: { showing: () => current.view === 'cuts', changed: wordsChanged, models: modelsInUse } });
 let cover = { key: null, cov: null };
 function coverNow(specimens) {
-  // every specimen: the isolated letters make the classes, the words fill them
+  // her words make the classes and fill them
   const key = `${specimens.length}/${specimens.reduce((m, x) => Math.max(m, x.createdAt || 0), 0)}/${specimens.filter(isWordSpecimen).map((x) => (isCurrentCut(x) ? x.cutModels : '')).join()}`;
   if (cover.key !== key) cover = { key, cov: coverageOf(specimens) };
   return cover.cov;
@@ -1135,14 +1135,15 @@ function owedWords(specimens) {
   const have = new Set(specimens.filter(isWordSpecimen).map((sp) => sp.text));
   return ASKED_WORDS.filter((w) => !have.has(w) && !(settings.wordsStruck || []).includes(w));
 }
-/* The list being written: { words, done, next }, or null when there is none, it is finished, or it was chosen under
-   other context classes or by an older order (what was written of it still counts; the rest is chosen again). A finished
+/* The list being written: { words, done, next }, or null when there is none, it is finished, or it was chosen by
+   an older order (what was written of it still counts; the rest is chosen again). The classes come from her words, so they
+   may shift by a letter as she writes: that is no reason to take a list away half written. A finished
    list stays in the settings, and in a backup, until the next one is begun: it is not what comes next. */
 const LIST_V = 2;                    // 2: letters hardly written first, then the capitals pass
 function sessionState(specimens) {
   const ws = settings.wordSession, owed = owedWords(specimens);
   if (ws && Array.isArray(ws.words) && owed.some((w) => !ws.words.includes(w))) return null;      // a list from before they were asked for
-  if (!ws || ws.v !== LIST_V || !Array.isArray(ws.words) || !ws.words.length || ws.classes !== coverNow(specimens).classes.key) return null;
+  if (!ws || ws.v !== LIST_V || !Array.isArray(ws.words) || !ws.words.length) return null;
   const since = new Set(specimens.filter((sp) => sp.set === WORD_SET && sp.createdAt >= ws.at).map((sp) => sp.text));
   const next = ws.words.find((w) => !since.has(w));
   return next ? { words: ws.words, done: ws.words.filter((w) => since.has(w)), next } : null;
@@ -1185,7 +1186,7 @@ async function renderCapture() {
       <div class="hd-row"><a class="hd-btn hd-btn--primary" id="wordGo" href="#/capture/${wordPrompt(ss ? ss.next : words[0]).id}">${ss ? `go on — ${esc(ss.next)}` : `start with these ${words.length}`}</a>${ss ? '<button type="button" class="hd-btn" id="wordNew">propose a new list</button>' : ''}</div>`
     : '<p>Every context a word on the list can reach is covered.</p>');
   for (const b of host.querySelectorAll('[data-strike]')) b.addEventListener('click', () => strikeWord(b.dataset.strike));
-  if ($('wordGo') && !ss) for (const ev of ['click', 'begin']) $('wordGo').addEventListener(ev, () => { settings.wordSession = { v: LIST_V, at: Date.now(), words, classes: cov.classes.key }; store.saveSettings(settings); });
+  if ($('wordGo') && !ss) for (const ev of ['click', 'begin']) $('wordGo').addEventListener(ev, () => { settings.wordSession = { v: LIST_V, at: Date.now(), words }; store.saveSettings(settings); });
   if ($('wordGo')) $('wordGo').addEventListener('click', (e) => { if (!calAsked()) return; e.preventDefault(); measureFirst($('wordGo').getAttribute('href')); });
   $('wordCal').hidden = scr.cal.source === 'measured';
   $('wordCalGo').onclick = () => measureFirst($('wordGo') ? $('wordGo').getAttribute('href') : '#/capture', !!$('wordGo') && !ss);
@@ -1213,7 +1214,7 @@ async function renderCapture() {
   });
   const cr = classReport(cov.classes);
   const classTable = (title, rows) => (rows.length ? `<table><tr><th>${title}</th><th>letters</th><th></th></tr>${rows.map((c) => `<tr><td>${esc(c.text)}</td><td>${esc(c.letters.join(' '))}</td><td>${esc(c.note)}</td></tr>`).join('')}</table>` : '');
-  $('wordClasses').innerHTML = `<p>${esc(cr.head)}</p>${classTable('left at', cr.exits)}${classTable('entered at', cr.entries)}<ul>${cr.notes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
+  $('wordClasses').innerHTML = `<p>${esc(cr.head)}</p>${classTable('left at', cr.exits)}${classTable('climbs to', cr.entries)}<ul>${cr.notes.map((x) => `<li>${esc(x)}</li>`).join('')}</ul>`;
   // the whole plan takes a moment on a phone: after the list is on screen
   $('wordState').textContent = 'counting what is missing…';
   await new Promise((r) => setTimeout(r, 30));

@@ -13390,8 +13390,8 @@ rejection) unless the testing toggle is on. Read `hand-ink.js`'s header before t
   `#/capture`, `#/variants` or `wordsByForm`).** No isolated letter is asked for any more; what she has is the no-context reference (`#/variants`, read only).
   - **Labels:** `letterName` / `formLabel` (hand-variants.js) are the one owner: "lowercase a — form 1 of 2". A form is a number on the page and
     in the spec (`form`); `variant: 'A'` is only the stored key of old records. Never show it.
-  - **Context classes** (`hand-context.js`, Dec 25; read `docs/hand-context-classes-plan.md`): DERIVED in her browser from her isolated letters, exit and
-    entry height with direction, off the last CONNECTING stroke (never a dot or crossbar). Never type a letter list for them; no figure of hers is in the repo but `HER_EXITS`.
+  - **Context classes** (`hand-context.js`, Jan 2; read `docs/hand-context-in-words-plan.md`): DERIVED in her browser from her letters IN WORDS, never from ones
+    written alone. Where two letters meet is one point: never read the next letter's entry off it. Never type a letter list for them; no figure of hers is in the repo but `HER_EXITS`.
   - **Coverage** (`hand-coverage.js`): a cell is letter × exit class of the letter before × entry class of the letter after; only UNFLAGGED glyphs of whole
     captured words count; `proposeWords` is the greedy set cover; she strikes words (`settings.wordsStruck`) and adds her own.
   - **The cut, version 3 (Eva, Dec 30; read `docs/hand-cut-3-plan.md` before touching `hand-read.js`, `hand-align.js`, `hand-models.js`, `hand-cut.js`, `hand-fix.js`
