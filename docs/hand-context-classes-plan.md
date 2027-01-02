@@ -1,5 +1,7 @@
 # /hand — context classes from Eva's own letters (Dec 25)
 
+**Superseded on Jan 2 by `docs/hand-context-in-words-plan.md`: the classes come from her words, never from letters written alone.**
+
 Resume point for a fresh session. Branch `claude/pensive-cannon-cg9jnz`, PR base `main`. Follows `docs/hand-words-plan.md`.
 
 ## The brief (Eva, Dec 25)

@@ -3,7 +3,7 @@
 
    A CELL is a letter, how the letter before it is LEFT, and how the letter
    after it is ENTERED: 'n|x3|end' is an n after a letter of exit class x3, at
-   the end of a word. The classes are DERIVED from her own isolated letters
+   the end of a word. The classes are DERIVED from her own letters in words
    (hand-context.js), never listed here. Which neighbours a letter has is read
    from the WORD, not from what the pen did, so a cell a word is chosen for is a
    cell it can fill. Whether the pen lifted is on the glyph itself (hand-cut.js).
@@ -21,7 +21,7 @@
 
 import { glyphRecords, glyphUnit, isWordSpecimen, cutSummary, FLAGS } from './hand-cut.js';
 import { shapePoints, shapeDistance } from './hand-score.js';
-import { contextClasses } from './hand-context.js';
+import { contextClasses, LIFTED } from './hand-context.js';
 
 export const CELL_N = 8;           // clean instances wanted in a cell (Eva: start at 8)
 export const WORD_REPS = 4;        // a word is written this many times
@@ -37,11 +37,16 @@ export const ASKED_WORDS = ['flax', 'quilt', 'size', 'just', 'silk', 'fabric', '
    entry was measured at all, so letters after are not told apart. */
 export const classBefore = (word, i, cc) => (i === 0 ? 'start' : cc.exit.of.get(word[i - 1]) || 'none');
 export const classAfter = (word, i, cc) => (i === word.length - 1 ? 'end' : !cc.entry.classes.length ? 'any' : cc.entry.of.get(word[i + 1]) || 'none');
+/* Of the clean letters, how many stand beside one that has no class. */
+export function noClass(glyphs, cc) {
+  const clean = glyphs.filter((g) => !g.rec.flagged), n = clean.filter(({ rec }) => classBefore(rec.word, rec.i, cc) === 'none' || ['none', 'any'].includes(classAfter(rec.word, rec.i, cc))).length;
+  return `${n} of ${clean.length} clean letters stand beside one with no class.`;
+}
 export function cellsOf(word, cc) { return [...word].map((ch, i) => `${ch}|${classBefore(word, i, cc)}|${classAfter(word, i, cc)}`); }
 export function cellText(key, cc) {
   const [, b, a] = key.split('|'), name = (side, id) => side.classes.find((c) => c.id === id).text;
-  return `${b === 'start' ? 'first letter' : b === 'none' ? 'after a letter whose exit is not measured' : `after an exit at ${name(cc.exit, b)}`}, ${
-    a === 'end' ? 'last letter' : a === 'any' ? 'before another letter' : a === 'none' ? 'before a letter whose entry is not measured' : `before an entry at ${name(cc.entry, a)}`}`;
+  return `${b === 'start' ? 'first letter' : b === 'none' ? 'after a letter whose exit is not measured' : b === LIFTED ? 'after a letter the pen is lifted from' : `after an exit at ${name(cc.exit, b)}`}, ${
+    a === 'end' ? 'last letter' : a === 'any' ? 'before another letter' : a === 'none' ? 'before a letter whose entry is not measured' : `before a climb to ${name(cc.entry, a)}`}`;
 }
 
 /* ----------------------------------------------------------------- prompts */
@@ -53,14 +58,16 @@ export function parseWordId(id) { const m = /^word-(.+)$/.exec(String(id)); retu
 const recCache = new WeakMap();
 const recordsOf = (sp, models) => { let r = recCache.get(sp); if (!r) { r = glyphRecords(sp, models); recCache.set(sp, r); } return r; };
 /* Every glyph of every captured word: { rec, sp, cell }. `models`: her letters in words (hand-models.js), for a
-   word whose stored cut is not current. */
-export function glyphsOf(specimens, models = null, cc = contextClasses(specimens)) {
-  return specimens.filter(isWordSpecimen).flatMap((sp) => { const cells = cellsOf(sp.text, cc); return recordsOf(sp, models).map((rec) => ({ rec, sp, cell: cells[rec.i] })); });
+   word whose stored cut is not current. The glyphs make the classes, and then fill the cells. */
+function glyphsIn(specimens, models, cc) {
+  const all = specimens.filter(isWordSpecimen).flatMap((sp) => recordsOf(sp, models).map((rec) => ({ rec, sp }))), classes = cc || contextClasses(all), cells = new Map();
+  for (const g of all) { const w = g.rec.word; if (!cells.has(w)) cells.set(w, cellsOf(w, classes)); g.cell = cells.get(w)[g.rec.i]; }
+  return { glyphs: all, classes };
 }
-/* { classes, have: Map cell → clean glyphs, flagged: Map cell → n, cut, words: Set of texts, glyphs }. `specimens` are ALL
-   of hers: the isolated letters make the classes, the words fill the cells. */
-export function coverageOf(specimens, models = null, classes = contextClasses(specimens)) {
-  const glyphs = glyphsOf(specimens, models, classes), have = new Map(), flagged = new Map();
+export const glyphsOf = (specimens, models = null, cc = null) => glyphsIn(specimens, models, cc).glyphs;
+/* { classes, have: Map cell → clean glyphs, flagged: Map cell → n, cut, words: Set of texts, glyphs }. */
+export function coverageOf(specimens, models = null, cc = null) {
+  const { glyphs, classes } = glyphsIn(specimens, models, cc), have = new Map(), flagged = new Map();
   for (const g of glyphs) {
     if (g.rec.why.includes('out')) continue;
     if (g.rec.flagged) flagged.set(g.cell, (flagged.get(g.cell) || 0) + 1);

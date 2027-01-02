@@ -6,9 +6,11 @@
    NOTHING HERE ASKS HER ANYTHING. Every slot already has its form, the main
    one; a slot is opened only by a tap, and put back by another. */
 
-import { slotsOf, slotText, slotsReport, wordsText, sidesText, notFirst, ownAt, ownCount, giveOwn, backToMain, earlier, SLOT_N, SLOT_LEAST } from './hand-slots.js';
+import { slotsOf, slotText, slotsReport, wordsText, sidesText, gridOf, gridText, notFirst, ownAt, ownCount, giveOwn, backToMain, earlier, SLOT_N, SLOT_LEAST } from './hand-slots.js';
 import { shearedPicks, shearText, leftAlone, leftText, stemRows, stemText, stemSays, pairSvg, SHEAR_SHOWN } from './hand-shear.js';
 import { feetOf, footText, footSvg, clippedOf, clippedText } from './hand-foot.js';
+import { classReport } from './hand-context.js';
+import { noClass } from './hand-coverage.js';
 import { examplesOf, kindsOf } from './hand-ideal.js';
 import { unitOf } from './hand-choose.js';
 import { slantTargets, targetText, wouldTurn, turnSays, turnsText } from './hand-slant.js';
@@ -77,21 +79,27 @@ export function mount({ $, esc, here }) {
     $('picksTwo').innerHTML = `${testText(two).map((x) => `<p>${esc(x)}</p>`).join('')}${targetsText(two).map((x) => `<p>${esc(x)}</p>`).join('')}${list.length ? `<p>${esc(sizesText(list))} Below, by the middle half of each stem.</p><div class="hd-cat-scroll"><table class="hd-slot-table"><thead><tr><th>letter</th><th>group</th><th>its stem</th><th>turned today</th><th>with one slant</th><th>with two</th></tr></thead><tbody>${list.map((r) => `<tr data-both="${esc(r.ch)}"><td>${esc(r.ch)}</td>${bothSays(r).map((x) => `<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}`;
   }
 
+  /* The classes the slots are made of, as the page and the copied text say them. */
+  const classes = () => classReport(here.data().cc);
+  const classText = () => { const c = classes(); return ['The classes:', `  ${c.head}`, ...c.exits.map((x) => `  ${x.lifted ? '' : 'left at '}${x.text}: ${x.letters.join(' ')}${x.note ? ` (${x.note})` : ''}`), ...c.entries.map((x) => `  climbs to ${x.text}: ${x.letters.join(' ')}`), `  ${noClass([...here.data().glyphs.values()].flat(), here.data().cc)}`, ...c.notes.map((x) => `  ${x}`)]; };
+  const gridHtml = (slots) => { const g = gridOf(slots); return g.rows.length ? `<div class="hd-cat-scroll"><table class="hd-slot-table" data-grid><thead><tr><th>clean examples</th>${g.cols.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${g.rows.map((r, i) => `<tr><th>${esc(r)}</th>${g.n[i].map((n) => `<td${n && n < SLOT_N ? ' class="hd-slot-thin"' : ''}>${n || ''}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''; };
   /* /hand#/picks */
   function report() {
     const { glyphs, sys } = here.data(), letters = [...ASKED_LETTERS].filter((ch) => glyphs.has(ch)), rows = shearedPicks(here.picks(), here.own()), would = wouldTurn(here.picks(), targets());
     const two = twos(), both = bothTurns(here.picks(), two);
-    return [...letters.flatMap((ch) => { const s = slotsFor(ch); return [...slotsReport(ch, s), ...sidesText(s).map((x) => `  ${x}`), '']; }), 'One slant, or two:', ...testText(two), ...targetsText(two), sizesText(both), ...bothText(both), '', `Turned ${SHEAR_SHOWN}° or more: ${rows.length}.`, ...rows.map((r) => `  ${r.ch}${r.key ? ` (${slotText(r.key)})` : ''}${r.word ? ` from “${r.word}”` : ''}: ${shearText(r)}`), ...leftText(leftAlone(here.picks())), '', ...stemText(stemRows(here.picks())), ...stemRows(here.picks()).map((r) => `  ${r.ch}: ${stemSays(r).join(', ')}`), '', ...clippedText(clippedOf(here.picks(), glyphs)), '', 'The last foot, before and after:', ...feetOf(here.picks()).map((r) => `  ${footText(r)}`), '', ...targetText(targets(), sys), turnsText(would), ...would.map((r) => `  ${r.ch}: stem ${turnSays(r).join(' | ')}`)].join('\n');
+    return [...letters.flatMap((ch) => { const s = slotsFor(ch); return [...gridText(ch, s), '', ...slotsReport(ch, s), ...sidesText(s).map((x) => `  ${x}`), '']; }), ...classText(), '', 'One slant, or two:', ...testText(two), ...targetsText(two), sizesText(both), ...bothText(both), '', `Turned ${SHEAR_SHOWN}° or more: ${rows.length}.`, ...rows.map((r) => `  ${r.ch}${r.key ? ` (${slotText(r.key)})` : ''}${r.word ? ` from “${r.word}”` : ''}: ${shearText(r)}`), ...leftText(leftAlone(here.picks())), '', ...stemText(stemRows(here.picks())), ...stemRows(here.picks()).map((r) => `  ${r.ch}: ${stemSays(r).join(', ')}`), '', ...clippedText(clippedOf(here.picks(), glyphs)), '', 'The last foot, before and after:', ...feetOf(here.picks()).map((r) => `  ${footText(r)}`), '', ...targetText(targets(), sys), turnsText(would), ...would.map((r) => `  ${r.ch}: stem ${turnSays(r).join(' | ')}`)].join('\n');
   }
   function picksPage() {
     const { glyphs } = here.data(), table = (ch) => {
       const s = slotsFor(ch).filter((x) => x.n || x.flagged);
       if (!s.length) return `<section data-slots-of="${esc(ch)}"><h3>${esc(ch)}</h3><p class="hd-trend">No ${esc(ch)} in your words yet.</p></section>`;
       return `<section data-slots-of="${esc(ch)}"><h3><a href="#/choose/${encodeURIComponent(ch)}">${esc(ch)}</a> <span class="hd-item-earlier">${some(s.reduce((a, x) => a + x.n, 0), 'clean example')} in ${some(s.filter((x) => x.n).length, 'slot')}</span></h3>
+        ${gridHtml(s)}
         ${sidesText(s).map((x) => `<p class="hd-trend">${esc(x)}</p>`).join('')}
         <div class="hd-cat-scroll"><table class="hd-slot-table"><thead><tr><th>slot</th><th>clean</th><th>words</th><th>form</th></tr></thead><tbody>${s.map((x) => `<tr data-slot="${esc(x.key)}"${x.offered ? '' : ' class="hd-slot-thin"'}><td>${esc(slotText(x.key))}</td><td>${x.n}</td><td>${esc(wordsText(x))}${x.flagged ? ` <span class="hd-trend">${x.flagged} with a doubtful cut, not counted</span>` : ''}</td><td>${ownAt(here.own(), ch, x.key) ? 'its own' : x.offered ? (x.solid ? 'main' : 'main; thin') : 'too few to offer'}</td></tr>`).join('')}</tbody></table></div></section>`;
     };
     const rest = [...glyphs.keys()].filter((ch) => /^[A-Za-z]$/.test(ch) && !ASKED_LETTERS.includes(ch)).sort((a, b) => (a === a.toLowerCase()) - (b === b.toLowerCase()) || (a < b ? -1 : 1));
+    $('picksClasses').innerHTML = classText().slice(1).map((x) => `<p>${esc(x.trim())}</p>`).join('');
     $('picksSlots').innerHTML = [...ASKED_LETTERS].map(table).join('') + (rest.length ? `<details id="picksRest"><summary>every other letter</summary></details>` : '');
     if ($('picksRest')) $('picksRest').addEventListener('toggle', (e) => { if (e.target.open && e.target.children.length === 1) e.target.insertAdjacentHTML('beforeend', rest.map(table).join('')); });
     const rows = shearedPicks(here.picks(), here.own());

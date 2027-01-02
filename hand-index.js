@@ -10,23 +10,25 @@
    reads it. */
 
 import { classBefore, classAfter } from './hand-coverage.js';
+import { joinsOf } from './hand-context.js';
 import { stemOf, downsOf, leanBetween } from './hand-stand.js';
 import { STEM } from './hand-slant.js';
 import { MID } from './hand-families.js';
 
 export const INDEX_FORMAT = 'em-hand-letters';
 export const INDEX_VERSION = 1;
-export const COLUMNS = ['letter', 'word', 'at', 'entry', 'exit', 'clean', 'sheet', 'copy', 'lean', 'mid', 'along', 'downs'];
-const NOTE = 'One row a letter cut from her words; no ink. at: its place in the word, from 0. entry: the class of the letter before, by how that is left ("start": none before). exit: the class of the letter after, by how that is entered ("end": none after). "none": that neighbour was never written alone, so it has no class; "any": no entry was measured. Classes are listed under `classes`. clean: 1 when nothing about the cut is in doubt; a 0 is not to be counted as an example. sheet: its place in `sheets`, and copy: which writing of the word on that sheet, from 0. lean: of its stem, in degrees from vertical, + to the right; null when it has none to read; `leanRead` names how it was measured (hand-stand.js STEM_DEFS). mid: the same stem by its middle half (`midRead`). along: its lean in five equal stretches, top to bottom. downs: the lean, by its middle half, of every stroke pulled down in the letter, in the order written.';
-const r1 = (x) => Math.round(x * 10) / 10, FIFTHS = [0, 1, 2, 3, 4];
+export const COLUMNS = ['letter', 'word', 'at', 'entry', 'exit', 'clean', 'sheet', 'copy', 'lean', 'mid', 'along', 'downs', 'into', 'left'];
+const NOTE = 'One row a letter cut from her words; no ink. at: its place in the word, from 0. entry: the class of the letter before, by how that is left ("start": none before). exit: the class of the letter after, by how that is entered ("end": none after). "none": that neighbour is not in a clean example yet, so it has no class; "any": too few words to class entries at all. The classes come from `into` and `left` of every clean row (hand-context.js). Classes are listed under `classes`. clean: 1 when nothing about the cut is in doubt; a 0 is not to be counted as an example. sheet: its place in `sheets`, and copy: which writing of the word on that sheet, from 0. lean: of its stem, in degrees from vertical, + to the right; null when it has none to read; `leanRead` names how it was measured (hand-stand.js STEM_DEFS). mid: the same stem by its middle half (`midRead`). along: its lean in five equal stretches, top to bottom. downs: the lean, by its middle half, of every stroke pulled down in the letter, in the order written. into: how this letter is entered from the one before, [how high the pen climbs before it turns, the direction it sets off in]; the direction is null unless the join came up from the baseline. left: how it is left for the one after, [height of the join, direction through it], or 0 when the pen was lifted. Heights in the word\'s own x-height from where it rests, directions in degrees, 0 to the right, 90 up; null where there is no such neighbour.';
+const r1 = (x) => Math.round(x * 10) / 10, r2 = (x) => Math.round(x * 100) / 100, whole = (d) => (d == null ? null : Math.round(d)), FIFTHS = [0, 1, 2, 3, 4];
 
 const side = (s) => s.classes.map((c) => ({ id: c.id, letters: c.letters.join(''), capitals: (c.capitals || []).join(''), text: c.text }));
+const joins = (g) => { const { into, left } = (g.rec.pieces || []).length ? joinsOf(g) : {}; return [into ? [r2(into.h), whole(into.dir)] : null, left ? (left.lift ? 0 : [r2(left.h), whole(left.dir)]) : null]; };
 /* glyphs: hand-coverage.js { rec, sp }; cc: the classes; unitOf: a glyph's ink (only its lean is kept). */
 export function letterIndex(glyphs, cc, unitOf, now) {
   const at = new Map(), sheets = [], rows = glyphs.filter((g) => !g.rec.why.includes('out')).map((g) => {
     if (!at.has(g.sp.id)) { at.set(g.sp.id, sheets.length); sheets.push(g.sp.id); }
     const { ch, word, i, rep, flagged } = g.rec, unit = unitOf(g), ink = unit && unit.strokes.map((s) => s.uv), stem = ink && stemOf(ink, ch, STEM);
-    return [ch, word, i, classBefore(word, i, cc), classAfter(word, i, cc), flagged ? 0 : 1, at.get(g.sp.id), rep, ...(stem ? [r1(stem.lean), r1(stemOf(ink, ch, MID).lean), FIFTHS.map((k) => Math.round(leanBetween(stem.stems[0].pts, k / 5, (k + 1) / 5))), downsOf(ink).map((d) => Math.round(d.mid))] : [null, null, null, null])];
+    return [ch, word, i, classBefore(word, i, cc), classAfter(word, i, cc), flagged ? 0 : 1, at.get(g.sp.id), rep, ...(stem ? [r1(stem.lean), r1(stemOf(ink, ch, MID).lean), FIFTHS.map((k) => Math.round(leanBetween(stem.stems[0].pts, k / 5, (k + 1) / 5))), downsOf(ink).map((d) => Math.round(d.mid))] : [null, null, null, null]), ...joins(g)];
   });
   return { format: INDEX_FORMAT, version: INDEX_VERSION, exportedAt: new Date(now).toISOString(), note: NOTE, leanRead: STEM, midRead: MID, classes: { source: cc.source, exit: side(cc.exit), entry: side(cc.entry) }, sheets, columns: COLUMNS, rows };
 }

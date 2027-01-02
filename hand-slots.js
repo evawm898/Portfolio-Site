@@ -25,15 +25,17 @@ export const SLOT_LEAST = WORD_REPS;     // under this it is listed and not offe
 
 /* ---------------------------------------------------------------- the key */
 const members = (side, id) => { const c = side.classes.find((x) => x.id === id); return c ? [...c.letters, ...(c.capitals || [])].sort().join('') : ''; };
-/* Letter i of `word` → the key of its slot. '?': that neighbour was never written alone, so its class is not known.
-   '*': no letter's entry was measured in this browser, so letters after are not told apart. */
+/* Letter i of `word` → the key of its slot. '?': that neighbour is in no clean example yet, so its class is not known.
+   '*': too few words in this browser to class entries, so letters after are not told apart. */
 export function slotKey(word, i, cc) {
   const b = classBefore(word, i, cc), a = classAfter(word, i, cc);
   return `${b === 'start' ? 'start' : b === 'none' ? '?' : members(cc.exit, b)}>${a === 'end' ? 'end' : a === 'none' ? '?' : a === 'any' ? '*' : members(cc.entry, a)}`;
 }
 export const isSlotKey = (k) => /^(start|\?|[A-Za-z]+)>(end|\*|\?|[A-Za-z]+)$/.test(k);
-const list = (s) => { const l = [...s]; return l.length < 2 ? l.join('') : `${l.slice(0, -1).join(' ')} or ${l[l.length - 1]}`; };
-/* 'start>aeo' → 'first in the word, before a e or o'. Capitals among the letters before are left out while there are others. */
+const LOWER = [...'abcdefghijklmnopqrstuvwxyz'];
+const list = (s) => { const l = [...s], rest = LOWER.filter((ch) => !l.includes(ch)); if (l.length > LOWER.length / 2 && rest.length && l.every((ch) => LOWER.includes(ch))) return `any letter but ${rest.join(' ')}`; return l.length < 2 ? l.join('') : `${l.slice(0, -1).join(' ')} or ${l[l.length - 1]}`; };
+/* 'start>aeo' → 'first in the word, before a e or o'. Capitals among the letters before are left out while there are others; more
+   than half the alphabet is said by what is missing. */
 export function slotText(key) {
   const [b, a] = key.split('>'), low = b.replace(/[A-Z]/g, '');
   return `${b === 'start' ? 'first in the word' : b === '?' ? 'after a letter not measured' : `after ${list(low || b)}`}, ${a === 'end' ? 'last in the word' : a === '?' ? 'before a letter not measured' : a === '*' ? 'before any letter' : `before ${list(a)}`}`;
@@ -82,5 +84,21 @@ export function slotsReport(ch, slots) {
 export function sidesText(slots) {
   const count = (k, name) => { const by = new Map(); for (const p of slots) if (p.n) { const x = slotText(p.key).split(', ')[k]; by.set(x, (by.get(x) || 0) + p.n); } return `By the letter ${name}: ${[...by].sort((a, b) => b[1] - a[1]).map(([x, n]) => `${x} ${n}`).join('; ')}.`; };
   return slots.some((p) => p.n) ? [count(0, 'before'), count(1, 'after')] : [];
+}
+/* THE CELLS of one letter: how the one before is left down the side, how the one after is entered across the top →
+   { rows: [name], cols: [name], n: [[clean]], ready }, ready the keys with SLOT_N or more. Only what occurs. */
+export function gridOf(slots) {
+  const on = slots.filter((p) => p.n), part = (k) => (p) => p.key.split('>')[k], order = (k) => {
+    const all = [...new Set(on.map(part(k)))], n = (x) => on.filter((p) => part(k)(p) === x).reduce((a, p) => a + p.n, 0), last = (x) => (['start', 'end'].includes(x) ? 1 : 0);
+    return all.sort((a, b) => last(a) - last(b) || n(b) - n(a));
+  };
+  const rows = order(0), cols = order(1), words = (k) => slotText(k).split(', ');
+  return { rows: rows.map((r) => words(`${r}>end`)[0]), cols: cols.map((c) => words(`start>${c}`)[1]), n: rows.map((r) => cols.map((c) => (on.find((p) => p.key === `${r}>${c}`) || { n: 0 }).n)), ready: on.filter((p) => p.solid).map((p) => p.key) };
+}
+/* The same as lines of text. */
+export function gridText(ch, slots) {
+  const g = gridOf(slots), pad = (x, w) => String(x).padStart(w), w = Math.max(0, ...g.rows.map((r) => r.length));
+  if (!g.rows.length) return [];
+  return [`${ch}, ${g.ready.length} cell${g.ready.length === 1 ? '' : 's'} of ${g.n.flat().filter(Boolean).length} with ${SLOT_N} or more:`, ...g.cols.map((c, i) => `  [${i + 1}] ${c}`), `  ${' '.repeat(w)}${g.cols.map((_, i) => pad(`[${i + 1}]`, 6)).join('')}`, ...g.rows.map((r, i) => `  ${r.padEnd(w)}${g.n[i].map((n) => pad(n || '·', 6)).join('')}`)];
 }
 export { wordsText };

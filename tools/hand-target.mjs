@@ -11,11 +11,11 @@
      the full backup (em-hand): all of it. Her words are cut again by the code here, about a minute for 600 of them.
    --sheet writes the choices as a page of drawings. Nothing is changed anywhere. */
 import fs from 'fs';
-import { coverageOf } from '../hand-coverage.js';
+import { coverageOf, noClass } from '../hand-coverage.js';
 import { learnModels } from '../hand-models.js';
 import { withoutRepeats } from '../hand-samples.js';
 import { glyphsOnScale, systemFromStore, unitOf, readPicksAgain, SPEC_FORMAT } from '../hand-choose.js';
-import { slotsOf, slotsReport, sidesText, slotText } from '../hand-slots.js';
+import { slotsOf, slotsReport, sidesText, gridText, slotText } from '../hand-slots.js';
 import { shearedPicks, shearText, leftAlone, leftText, stemRows, stemText, stemSays, pairSvg, SHEAR_SHOWN } from '../hand-shear.js';
 import { slantTargets, targetsFromList, targetText, wouldTurn, turnSays, turnsText } from '../hand-slant.js';
 import { twoSlants, twoFromList, bothTurns, testText, targetsText, sizesText, bothText } from '../hand-families.js';
@@ -26,7 +26,7 @@ const args = process.argv.slice(2), files = args.filter((a) => !a.startsWith('--
 if (!files.length) { console.error('usage: node tools/hand-target.mjs <file.json> [<file.json> …] [--letters=tfrs] [--sheet=<file.html>]'); process.exit(2); }
 const f1 = (x) => (x == null ? '—' : x.toFixed(1)), f2 = (x) => (x == null ? '—' : x.toFixed(2));
 let picks = null, was = {}, slots = {}, held = null, targets = null, two = null, system = null;
-const showSlots = (glyphs, classes) => { console.log('Context slots (clean examples, the neighbours, the words):'); for (const ch of opt('letters', 'tfrs')) { const s = slotsOf(glyphs.get(ch) || [], classes); console.log([...slotsReport(ch, s), ...sidesText(s).map((x) => `  ${x}`), ''].join('\n')); } console.log(''); };
+const showSlots = (glyphs, classes) => { console.log(`${noClass([...glyphs.values()].flat(), classes)}\n`); console.log('Context slots (clean examples, the neighbours, the words):'); for (const ch of opt('letters', 'tfrs')) { const s = slotsOf(glyphs.get(ch) || [], classes); console.log([...gridText(ch, s), '', ...slotsReport(ch, s), ...sidesText(s).map((x) => `  ${x}`), ''].join('\n')); } console.log(''); };
 const choices = (p, s, sys) => { was = p; const r = readPicksAgain(p, s, sys); picks = r.picks; slots = r.slots || {}; };
 for (const file of files) {
   const doc = JSON.parse(fs.readFileSync(file, 'utf8'));

@@ -52,9 +52,9 @@ if (args.includes('--cuts')) {
 }
 const cr = classReport(cov.classes);
 console.log(`Context classes. ${cr.head}`);
-for (const [title, rows] of [['left at', cr.exits], ['entered at', cr.entries]]) for (const c of rows) console.log(`  ${title} ${c.text}: ${c.letters.join(' ')}${c.note ? ` (${c.note})` : ''}`);
+for (const [title, rows] of [['left at', cr.exits], ['climbs to', cr.entries]]) for (const c of rows) console.log(`  ${c.lifted ? '' : `${title} `}${c.text}: ${c.letters.join(' ')}${c.note ? ` (${c.note})` : ''}`);
 for (const x of cr.notes) console.log(`  ${x}`);
-if (args.includes('--letters')) for (const [title, rows] of [['exit', cov.classes.exit.rows], ['entry', cov.classes.entry.rows]]) for (const r of rows) console.log(`  ${title} ${r.ch} ${r.h.toFixed(2)}${r.dir == null ? '' : ` ${Math.round(r.dir)}° ${wayText(r.dir)}`} [${r.n}]${r.marks ? ` ${r.marks} with a mark left out` : ''}`);
+if (args.includes('--letters')) for (const [title, rows] of [['exit', cov.classes.exit.rows], ['entry', cov.classes.entry.rows]]) for (const r of rows) console.log(`  ${title} ${r.ch} ${r.h.toFixed(2)}${r.dir == null ? '' : ` ${Math.round(r.dir)}° ${wayText(r.dir)}`} [${r.n}]${r.lifts ? ` ${r.lifts} with the pen lifted` : ''}`);
 const next = nextWords(vocab, cov, { struck: s.wordsStruck || [], limit: n }), caps = capitalsState(vocab, cov);      // the page's own order
 const WHY = { asked: 'asked for by name', capital: 'the capitals pass', letter: 'letters hardly written', context: 'letters in context' };
 console.log(`\nNext ${n} words. ${Object.entries(WHY).map(([k, t]) => [t, next.filter((x) => x.why === k).map((x) => x.w)]).filter(([, l]) => l.length).map(([t, l]) => `${t}: ${l.join(' ')}`).join(' · ')}\nCapitals: ${caps.done} of ${caps.of} have begun ${CAPITAL_WORDS} words; ${caps.words} words to go.\n`);
