@@ -3,7 +3,7 @@
    has in her words and how many clean examples each holds, and the letters she
    chose that the system slant turns most, each beside itself unturned.
 
-     node tools/hand-target.mjs <file.json> [<file.json> …] [--letters=TFRS] [--sheet=<file.html>]
+     node tools/hand-target.mjs <file.json> [<file.json> …] [--letters=tfrs] [--sheet=<file.html>]
 
    Takes any of her files, each for what it holds:
      the letter list (em-hand-letters, "export the letter list"): the slots and their counts, and how her capitals' stems lean;
@@ -15,17 +15,18 @@ import { coverageOf } from '../hand-coverage.js';
 import { learnModels } from '../hand-models.js';
 import { withoutRepeats } from '../hand-samples.js';
 import { glyphsOnScale, systemFromStore, unitOf, readPicksAgain, SPEC_FORMAT } from '../hand-choose.js';
-import { slotsOf, slotsReport, slotText } from '../hand-slots.js';
+import { slotsOf, slotsReport, sidesText, slotText } from '../hand-slots.js';
 import { shearedPicks, shearText, leftAlone, leftText, stemRows, stemText, stemSays, pairSvg, SHEAR_SHOWN } from '../hand-shear.js';
 import { slantTargets, targetsFromList, targetText, wouldTurn, turnSays, turnsText } from '../hand-slant.js';
+import { twoSlants, twoFromList, bothTurns, testText, targetsText, sizesText, bothText } from '../hand-families.js';
 import { readIndex, INDEX_FORMAT } from '../hand-index.js';
 import { restoreFeet, feetOf, footText, clippedOf, clippedText } from '../hand-foot.js';
 
 const args = process.argv.slice(2), files = args.filter((a) => !a.startsWith('--')), opt = (k, or) => { const a = args.find((x) => x.startsWith(`--${k}=`)); return a ? a.slice(k.length + 3) : or; };
-if (!files.length) { console.error('usage: node tools/hand-target.mjs <file.json> [<file.json> …] [--letters=TFRS] [--sheet=<file.html>]'); process.exit(2); }
+if (!files.length) { console.error('usage: node tools/hand-target.mjs <file.json> [<file.json> …] [--letters=tfrs] [--sheet=<file.html>]'); process.exit(2); }
 const f1 = (x) => (x == null ? '—' : x.toFixed(1)), f2 = (x) => (x == null ? '—' : x.toFixed(2));
-let picks = null, was = {}, slots = {}, held = null, targets = null, system = null;
-const showSlots = (glyphs, classes) => { console.log('Context slots (clean examples, the neighbours, the words):'); for (const ch of opt('letters', 'TFRS')) console.log(slotsReport(ch, slotsOf(glyphs.get(ch) || [], classes)).join('\n')); console.log(''); };
+let picks = null, was = {}, slots = {}, held = null, targets = null, two = null, system = null;
+const showSlots = (glyphs, classes) => { console.log('Context slots (clean examples, the neighbours, the words):'); for (const ch of opt('letters', 'tfrs')) { const s = slotsOf(glyphs.get(ch) || [], classes); console.log([...slotsReport(ch, s), ...sidesText(s).map((x) => `  ${x}`), ''].join('\n')); } console.log(''); };
 const choices = (p, s, sys) => { was = p; const r = readPicksAgain(p, s, sys); picks = r.picks; slots = r.slots || {}; };
 for (const file of files) {
   const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -33,6 +34,7 @@ for (const file of files) {
     const { glyphs, classes, leanRead } = readIndex(doc);
     showSlots(glyphs, classes);
     targets = targetsFromList(glyphs, leanRead);
+    two = twoFromList(glyphs);
   } else if (doc.format === SPEC_FORMAT) {
     choices(Object.fromEntries(doc.letters.map((e) => [e.letter, e])), Object.fromEntries(doc.letters.map((e) => [e.letter, Object.fromEntries((e.slots || []).filter((x) => x.form).map((x) => [`${x.before}>${x.after}`, x.form]))])), doc.system); system = doc.system;
   } else {
@@ -44,10 +46,11 @@ for (const file of files) {
     choices(s.targetPicks || {}, s.targetSlots || {}, sys);
     held = by;
     ({ picks, slots } = restoreFeet(picks, slots, by, sys));
-    targets = slantTargets(sys.natural, by, unitOf); system = sys;
+    targets = slantTargets(sys.natural, by, unitOf); two = twoSlants(sys.natural, by, unitOf); system = sys;
   }
 }
 if (targets) console.log(`${targetText(targets, system).join('\n')}\n`);
+if (two) console.log(`One slant, or two:\n${[...testText(two), ...targetsText(two)].join('\n')}\n`);
 if (!picks) process.exit(0);
 const rows = shearedPicks(picks, slots), list = Object.values(picks);
 console.log(`${list.length} letters chosen. How each is read (the height it was written at, × what it is scaled by, its stem's lean, how far it is turned):`);
@@ -56,6 +59,7 @@ console.log(`\n${rows.length} are turned ${SHEAR_SHOWN}° or more:`);
 for (const r of rows) console.log(`  ${r.ch}${r.key ? ` (${slotText(r.key)})` : ''}${r.word ? ` from “${r.word}”` : ''}: ${shearText(r)}`);
 console.log(leftText(leftAlone(picks)).join('\n'));
 if (targets) { const would = wouldTurn(picks, targets); console.log(['', 'Its stem, its turn today, its turn under the slant from stems:', ...would.map((r) => `  ${r.ch}: ${turnSays(r).join(' | ')}`), turnsText(would)].join('\n')); }
+if (two) { const both = bothTurns(picks, two); console.log(['', 'With one slant and with two:', ...bothText(both), sizesText(both)].join('\n')); }
 const stems = stemRows(picks);
 console.log(['', ...stemText(stems), ...stems.map((r) => `  ${r.ch}: ${stemSays(r).join(', ')}`), '', ...clippedText(clippedOf(picks, held))].join('\n'));
 const feet = feetOf(picks);

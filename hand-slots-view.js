@@ -6,15 +6,16 @@
    NOTHING HERE ASKS HER ANYTHING. Every slot already has its form, the main
    one; a slot is opened only by a tap, and put back by another. */
 
-import { slotsOf, slotText, slotsReport, wordsText, notFirst, ownAt, ownCount, giveOwn, backToMain, earlier, SLOT_N, SLOT_LEAST } from './hand-slots.js';
+import { slotsOf, slotText, slotsReport, wordsText, sidesText, notFirst, ownAt, ownCount, giveOwn, backToMain, earlier, SLOT_N, SLOT_LEAST } from './hand-slots.js';
 import { shearedPicks, shearText, leftAlone, leftText, stemRows, stemText, stemSays, pairSvg, SHEAR_SHOWN } from './hand-shear.js';
 import { feetOf, footText, footSvg, clippedOf, clippedText } from './hand-foot.js';
 import { examplesOf, kindsOf } from './hand-ideal.js';
 import { unitOf } from './hand-choose.js';
 import { slantTargets, targetText, wouldTurn, turnSays, turnsText } from './hand-slant.js';
+import { twoSlants, bothTurns, testText, targetsText, sizesText, bothSays, bothText } from './hand-families.js';
 
 const FIRST = 6;                       // slots drawn before the rest are folded away
-export const ASKED_LETTERS = 'TFRS';   // the four she feels most strongly about (Eva, Jan 1)
+export const ASKED_LETTERS = 'tfrs';   // the four she feels most strongly about: the small ones, which stand anywhere in a word (Eva, Jan 1)
 const some = (n, one, more = `${one}s`) => `${n} ${n === 1 ? one : more}`;
 const pause = () => new Promise((r) => setTimeout(r, 0));
 
@@ -61,6 +62,8 @@ export function mount({ $, esc, here }) {
   /* The slant from her stems, over everything she has written: worked out once for what is loaded. */
   let made = { of: null, t: null };
   const targets = () => { const { glyphs, sys } = here.data(); if (made.of !== sys) made = { of: sys, t: slantTargets(sys.natural, glyphs, unitOf) }; return made.t; };
+  let both = { of: null, t: null };
+  const twos = () => { const { glyphs, sys } = here.data(); if (both.of !== sys) both = { of: sys, t: twoSlants(sys.natural, glyphs, unitOf) }; return both.t; };
   async function slantPart() {
     const host = $('picksTarget'), { sys } = here.data();
     host.innerHTML = '<p class="hd-trend">Reading every stem you have written…</p>';
@@ -68,18 +71,24 @@ export function mount({ $, esc, here }) {
     if (here.data().sys !== sys) return;
     const t = targets(), rows = wouldTurn(here.picks(), t);
     host.innerHTML = `${targetText(t, sys).map((x) => `<p>${esc(x)}</p>`).join('')}${rows.length ? `<p>${esc(turnsText(rows))}</p><div class="hd-cat-scroll"><table class="hd-slot-table"><thead><tr><th>letter</th><th>its stem</th><th>turned today</th><th>would be turned</th></tr></thead><tbody>${rows.map((r) => `<tr data-would="${esc(r.ch)}"><td>${esc(r.ch)}</td>${turnSays(r).map((x) => `<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}`;
+    await pause();
+    if (here.data().sys !== sys) return;
+    const two = twos(), list = bothTurns(here.picks(), two);
+    $('picksTwo').innerHTML = `${testText(two).map((x) => `<p>${esc(x)}</p>`).join('')}${targetsText(two).map((x) => `<p>${esc(x)}</p>`).join('')}${list.length ? `<p>${esc(sizesText(list))} Below, by the middle half of each stem.</p><div class="hd-cat-scroll"><table class="hd-slot-table"><thead><tr><th>letter</th><th>group</th><th>its stem</th><th>turned today</th><th>with one slant</th><th>with two</th></tr></thead><tbody>${list.map((r) => `<tr data-both="${esc(r.ch)}"><td>${esc(r.ch)}</td>${bothSays(r).map((x) => `<td>${esc(x)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}`;
   }
 
   /* /hand#/picks */
   function report() {
     const { glyphs, sys } = here.data(), letters = [...ASKED_LETTERS].filter((ch) => glyphs.has(ch)), rows = shearedPicks(here.picks(), here.own()), would = wouldTurn(here.picks(), targets());
-    return [...letters.flatMap((ch) => slotsReport(ch, slotsFor(ch))), '', `Turned ${SHEAR_SHOWN}° or more: ${rows.length}.`, ...rows.map((r) => `  ${r.ch}${r.key ? ` (${slotText(r.key)})` : ''}${r.word ? ` from “${r.word}”` : ''}: ${shearText(r)}`), ...leftText(leftAlone(here.picks())), '', ...stemText(stemRows(here.picks())), ...stemRows(here.picks()).map((r) => `  ${r.ch}: ${stemSays(r).join(', ')}`), '', ...clippedText(clippedOf(here.picks(), glyphs)), '', 'The last foot, before and after:', ...feetOf(here.picks()).map((r) => `  ${footText(r)}`), '', ...targetText(targets(), sys), turnsText(would), ...would.map((r) => `  ${r.ch}: stem ${turnSays(r).join(' | ')}`)].join('\n');
+    const two = twos(), both = bothTurns(here.picks(), two);
+    return [...letters.flatMap((ch) => { const s = slotsFor(ch); return [...slotsReport(ch, s), ...sidesText(s).map((x) => `  ${x}`), '']; }), 'One slant, or two:', ...testText(two), ...targetsText(two), sizesText(both), ...bothText(both), '', `Turned ${SHEAR_SHOWN}° or more: ${rows.length}.`, ...rows.map((r) => `  ${r.ch}${r.key ? ` (${slotText(r.key)})` : ''}${r.word ? ` from “${r.word}”` : ''}: ${shearText(r)}`), ...leftText(leftAlone(here.picks())), '', ...stemText(stemRows(here.picks())), ...stemRows(here.picks()).map((r) => `  ${r.ch}: ${stemSays(r).join(', ')}`), '', ...clippedText(clippedOf(here.picks(), glyphs)), '', 'The last foot, before and after:', ...feetOf(here.picks()).map((r) => `  ${footText(r)}`), '', ...targetText(targets(), sys), turnsText(would), ...would.map((r) => `  ${r.ch}: stem ${turnSays(r).join(' | ')}`)].join('\n');
   }
   function picksPage() {
     const { glyphs } = here.data(), table = (ch) => {
       const s = slotsFor(ch).filter((x) => x.n || x.flagged);
       if (!s.length) return `<section data-slots-of="${esc(ch)}"><h3>${esc(ch)}</h3><p class="hd-trend">No ${esc(ch)} in your words yet.</p></section>`;
-      return `<section data-slots-of="${esc(ch)}"><h3><a href="#/choose/${encodeURIComponent(ch)}">${esc(ch)}</a> <span class="hd-item-earlier">${some(s.reduce((a, x) => a + x.n, 0), 'clean example')}</span></h3>
+      return `<section data-slots-of="${esc(ch)}"><h3><a href="#/choose/${encodeURIComponent(ch)}">${esc(ch)}</a> <span class="hd-item-earlier">${some(s.reduce((a, x) => a + x.n, 0), 'clean example')} in ${some(s.filter((x) => x.n).length, 'slot')}</span></h3>
+        ${sidesText(s).map((x) => `<p class="hd-trend">${esc(x)}</p>`).join('')}
         <div class="hd-cat-scroll"><table class="hd-slot-table"><thead><tr><th>slot</th><th>clean</th><th>words</th><th>form</th></tr></thead><tbody>${s.map((x) => `<tr data-slot="${esc(x.key)}"${x.offered ? '' : ' class="hd-slot-thin"'}><td>${esc(slotText(x.key))}</td><td>${x.n}</td><td>${esc(wordsText(x))}${x.flagged ? ` <span class="hd-trend">${x.flagged} with a doubtful cut, not counted</span>` : ''}</td><td>${ownAt(here.own(), ch, x.key) ? 'its own' : x.offered ? (x.solid ? 'main' : 'main; thin') : 'too few to offer'}</td></tr>`).join('')}</tbody></table></div></section>`;
     };
     const rest = [...glyphs.keys()].filter((ch) => /^[A-Za-z]$/.test(ch) && !ASKED_LETTERS.includes(ch)).sort((a, b) => (a === a.toLowerCase()) - (b === b.toLowerCase()) || (a < b ? -1 : 1));

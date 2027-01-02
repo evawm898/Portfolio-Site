@@ -10,23 +10,25 @@
    reads it. */
 
 import { classBefore, classAfter } from './hand-coverage.js';
-import { stemOf } from './hand-stand.js';
+import { stemOf, downsOf, leanBetween } from './hand-stand.js';
 import { STEM } from './hand-slant.js';
+import { MID } from './hand-families.js';
 
 export const INDEX_FORMAT = 'em-hand-letters';
 export const INDEX_VERSION = 1;
-export const COLUMNS = ['letter', 'word', 'at', 'entry', 'exit', 'clean', 'sheet', 'copy', 'lean'];
-const NOTE = 'One row a letter cut from her words; no ink. at: its place in the word, from 0. entry: the class of the letter before, by how that is left ("start": none before). exit: the class of the letter after, by how that is entered ("end": none after). "none": that neighbour was never written alone, so it has no class; "any": no entry was measured. Classes are listed under `classes`. clean: 1 when nothing about the cut is in doubt; a 0 is not to be counted as an example. sheet: its place in `sheets`, and copy: which writing of the word on that sheet, from 0. lean: of its stem, in degrees from vertical, + to the right; null when it has none to read; `leanRead` names how it was measured (hand-stand.js STEM_DEFS).';
+export const COLUMNS = ['letter', 'word', 'at', 'entry', 'exit', 'clean', 'sheet', 'copy', 'lean', 'mid', 'along', 'downs'];
+const NOTE = 'One row a letter cut from her words; no ink. at: its place in the word, from 0. entry: the class of the letter before, by how that is left ("start": none before). exit: the class of the letter after, by how that is entered ("end": none after). "none": that neighbour was never written alone, so it has no class; "any": no entry was measured. Classes are listed under `classes`. clean: 1 when nothing about the cut is in doubt; a 0 is not to be counted as an example. sheet: its place in `sheets`, and copy: which writing of the word on that sheet, from 0. lean: of its stem, in degrees from vertical, + to the right; null when it has none to read; `leanRead` names how it was measured (hand-stand.js STEM_DEFS). mid: the same stem by its middle half (`midRead`). along: its lean in five equal stretches, top to bottom. downs: the lean, by its middle half, of every stroke pulled down in the letter, in the order written.';
+const r1 = (x) => Math.round(x * 10) / 10, FIFTHS = [0, 1, 2, 3, 4];
 
 const side = (s) => s.classes.map((c) => ({ id: c.id, letters: c.letters.join(''), capitals: (c.capitals || []).join(''), text: c.text }));
 /* glyphs: hand-coverage.js { rec, sp }; cc: the classes; unitOf: a glyph's ink (only its lean is kept). */
 export function letterIndex(glyphs, cc, unitOf, now) {
   const at = new Map(), sheets = [], rows = glyphs.filter((g) => !g.rec.why.includes('out')).map((g) => {
     if (!at.has(g.sp.id)) { at.set(g.sp.id, sheets.length); sheets.push(g.sp.id); }
-    const { ch, word, i, rep, flagged } = g.rec, unit = unitOf(g), stem = unit && stemOf(unit.strokes.map((s) => s.uv), ch, STEM);
-    return [ch, word, i, classBefore(word, i, cc), classAfter(word, i, cc), flagged ? 0 : 1, at.get(g.sp.id), rep, stem ? Math.round(stem.lean * 10) / 10 : null];
+    const { ch, word, i, rep, flagged } = g.rec, unit = unitOf(g), ink = unit && unit.strokes.map((s) => s.uv), stem = ink && stemOf(ink, ch, STEM);
+    return [ch, word, i, classBefore(word, i, cc), classAfter(word, i, cc), flagged ? 0 : 1, at.get(g.sp.id), rep, ...(stem ? [r1(stem.lean), r1(stemOf(ink, ch, MID).lean), FIFTHS.map((k) => Math.round(leanBetween(stem.stems[0].pts, k / 5, (k + 1) / 5))), downsOf(ink).map((d) => Math.round(d.mid))] : [null, null, null, null])];
   });
-  return { format: INDEX_FORMAT, version: INDEX_VERSION, exportedAt: new Date(now).toISOString(), note: NOTE, leanRead: STEM, classes: { source: cc.source, exit: side(cc.exit), entry: side(cc.entry) }, sheets, columns: COLUMNS, rows };
+  return { format: INDEX_FORMAT, version: INDEX_VERSION, exportedAt: new Date(now).toISOString(), note: NOTE, leanRead: STEM, midRead: MID, classes: { source: cc.source, exit: side(cc.exit), entry: side(cc.entry) }, sheets, columns: COLUMNS, rows };
 }
 /* As text, a row to a line: it can be read, and a line added. */
 export function indexText(doc) {
@@ -42,7 +44,7 @@ export function readIndex(doc) {
   for (const r of doc.rows) {
     const ch = r[col.letter];
     if (!glyphs.has(ch)) glyphs.set(ch, []);
-    glyphs.get(ch).push({ rec: { ch, word: r[col.word], i: r[col.at], rep: r[col.copy], flagged: !r[col.clean] }, sp: { id: doc.sheets[r[col.sheet]] }, lean: r[col.lean] });
+    glyphs.get(ch).push({ rec: { ch, word: r[col.word], i: r[col.at], rep: r[col.copy], flagged: !r[col.clean] }, sp: { id: doc.sheets[r[col.sheet]] }, lean: r[col.lean], mid: r[col.mid] ?? null, along: r[col.along] ?? null, downs: r[col.downs] ?? null });
   }
   return { glyphs, leanRead: doc.leanRead || 'stem-1', classes: { source: doc.classes.source, exit: back(doc.classes.exit), entry: back(doc.classes.entry) } };
 }

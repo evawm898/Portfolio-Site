@@ -20,7 +20,7 @@ export const NO_STEM = 'vwxyzAMNVWXYZ';
    Whether they turn is Eva's to say. */
 export const HELD = 'kKMNyY';
 export const votes = (ch) => /^[A-Za-z]$/.test(ch) && !NO_STEM.includes(ch) && !STEM_DEFS[STEM].round.includes(ch);
-const isCap = (ch) => ch !== ch.toLowerCase();
+export const isCap = (ch) => ch !== ch.toLowerCase();
 const at = (s, p) => { const x = (s.length - 1) * p, i = Math.floor(x); return s[i] + (x - i) * ((s[i + 1] ?? s[i]) - s[i]); };
 
 /* leans: [{ ch, lean, from }] → { def, slant, n, half: [the middle half], most: [all but a tenth at each end], letters:
@@ -35,12 +35,16 @@ export function targetOf(leans, def = STEM) {
    glyphs: letter → the glyphs cut from her words (doubtful cuts do not count); unitOf: a glyph's unit. A sheet of words is
    read from its cut letters only. → { lower, capital, looked: how many letters that vote were looked at, none: how many of them had no stem } */
 export function slantTargets(natural, glyphs, unitOf) {
-  const leans = [], words = new Set([...glyphs.values()].flat().map((g) => g.sp.id));
+  const leans = [];
   let looked = 0;
-  const add = (ch, unit, from) => { if (!unit) return; looked++; const s = stemOf(unit.strokes.map((st) => st.uv), ch, STEM); if (s) leans.push({ ch, lean: s.lean, from }); };
-  for (const [ch, l] of natural) if (votes(ch)) for (const x of l) if (!words.has(x.rec)) add(ch, x.unit, 'alone');
-  for (const [ch, l] of glyphs) if (votes(ch)) for (const g of l) if (!g.rec.flagged) add(ch, unitOf(g), 'words');
+  eachVote(natural, glyphs, unitOf, (ch, unit, from) => { if (!unit) return; looked++; const s = stemOf(unit.strokes.map((st) => st.uv), ch, STEM); if (s) leans.push({ ch, lean: s.lean, from }); });
   return { lower: targetOf(leans.filter((x) => !isCap(x.ch))), capital: targetOf(leans.filter((x) => isCap(x.ch))), looked, none: looked - leans.length };
+}
+/* Every letter that votes, each once: add(ch, unit, 'alone' | 'words', the glyph or null). */
+export function eachVote(natural, glyphs, unitOf, add) {
+  const words = new Set([...glyphs.values()].flat().map((g) => g.sp.id));
+  for (const [ch, l] of natural) if (votes(ch)) for (const x of l) if (!words.has(x.rec)) add(ch, x.unit, 'alone');
+  for (const [ch, l] of glyphs) if (votes(ch)) for (const g of l) if (!g.rec.flagged) add(ch, unitOf(g), 'words', g);
 }
 /* The same from the letter list (hand-index.js): her words only, by the lean in its rows, read the way the file says. */
 export function targetsFromList(glyphs, def) {
@@ -54,7 +58,7 @@ export const turnTo = (target, lean, def) => (target && target.slant != null && 
    target, its stem read the way the target was, state: 'turn' | 'held' | 'round' | 'diagonal' | 'none' }]. A held letter's `would` is what it would be, if she says so. */
 export function wouldTurn(picks, targets) {
   return Object.values(picks || {}).filter((e) => e && e.ink && e.params).map((e) => {
-    const ch = e.letter, t = isCap(ch) ? targets.capital : targets.lower, def = t.def in STEM_DEFS ? t.def : STEM, s = NO_STEM.includes(ch) && !HELD.includes(ch) ? null : stemOf(e.ink, ch, def), held = HELD.includes(ch);
+    const ch = e.letter, t = targets.of ? targets.of(ch) : isCap(ch) ? targets.capital : targets.lower, def = t.def in STEM_DEFS ? t.def : STEM, s = NO_STEM.includes(ch) && !HELD.includes(ch) ? null : stemOf(e.ink, ch, def), held = HELD.includes(ch);
     const state = held && s ? 'held' : STEM_DEFS[STEM].round.includes(ch) ? 'round' : NO_STEM.includes(ch) ? 'diagonal' : s ? 'turn' : 'none';
     const reads = state === 'turn' || state === 'held';
     return { ch, word: e.word || null, now: e.params.sheared ? e.params.shearDeg : null, lean: reads ? s.lean : null, would: reads ? turnTo(t, s.lean, def) : null, state };
@@ -63,7 +67,7 @@ export function wouldTurn(picks, targets) {
 
 /* ---------------------------------------------------------------- in words */
 const d1 = (x) => (x == null ? '—' : x.toFixed(1)), sg = (x) => `${x >= 0 ? '+' : ''}${x.toFixed(1)}°`;
-const READ = { [WHOLE]: 'from whole letters, curves and all', 'stem-1': 'by the stem', 'stem-2': 'by the stem' };
+const READ = { [WHOLE]: 'from whole letters, curves and all', 'stem-1': 'by the stem', 'stem-2': 'by the stem', 'stem-3': 'by the middle half of the stem' };
 const SAYS = { round: 'no stem; left as you wrote it', diagonal: 'built on diagonals; left as you wrote it', none: 'no stem in the one you chose; left as you wrote it' };
 export const turnSays = (r) => [r.lean == null ? 'none' : `${d1(r.lean)}°`, r.now == null ? 'not turned' : sg(r.now), r.state === 'turn' ? (r.would == null ? '—' : sg(r.would)) : r.state === 'held' ? `${r.would == null ? '—' : sg(r.would)} if you say so; not turned until then` : SAYS[r.state]];
 function oneText(what, t, was) {
