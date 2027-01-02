@@ -637,6 +637,17 @@
          phase ALIGNED (no half pitch), the SPIRAL flag reading the global.
          Three edits: this entry, the block, the negative control's flags and
          banner (THIRTY-SEVEN routes).
+     (au) THE NODDING STEM (docs/bloom-nodding-stem.md). With no stem the Arch is
+         HIDDEN; with one it shows and its two shape controls appear only once it
+         is on; Hang, Side and "Flowers reach down to" show under a RACEME alone,
+         and Hang hides where the stalks have no length. An arch the fold limit
+         holds says CLAMPED and the degrees it reaches, on the control and on the
+         read-out's BENT line, which also says the other lines were measured
+         before the bend; a raceme with more flowers asked than clear one another
+         says so on the count. Off again, the BENT line is gone. Two mutants
+         (bloom-registry.js): the clamp never told, the shape controls
+         shown on a straight stem. Three edits: this entry, the block, the
+         negative control's flags and banner (THIRTY-EIGHT routes).
    =================================================================== */
 import fs from 'node:fs';
 import { flushAndExit } from './bloom-exit.mjs';
@@ -5005,6 +5016,70 @@ if (screenAgreed) ok.push(`[nesting] the depth-general on-screen walk agrees wit
   }
 }
 
+/* ---------------- (au) THE NODDING STEM ON THE PANEL -----
+   See the header. Visibility off the wrappers the page hid, the words off the
+   read-outs the page wrote, the numbers against `__bloomMetrics().bend`. */
+{
+  const tag = '[nodding stem]';
+  const snap = (pg) => pg.evaluate(() => {
+    const wrap = (id) => { const el = document.getElementById(id); return el && el.closest('.bl-ctrl'); };
+    const vis = (id) => { const w = wrap(id); return !!(w && !w.hidden); };
+    const m = window.__bloomMetrics();
+    return { v: Object.fromEntries(['stemArch', 'stemArchStart', 'stemArchBias', 'floretHang', 'floretSide', 'floretRunEnd'].map((id) => [id, vis(id)])),
+      arch: wrap('stemArch').textContent, nodes: wrap('floretNodes').textContent, readout: document.getElementById('readout').textContent,
+      bend: m.bend, nodesBuilt: m.inflorescence ? m.inflorescence.nodes : null };
+  });
+  const shows = (r, want) => Object.entries(want).filter(([id, on]) => r.v[id] !== on).map(([id, on]) => `${id} is ${on ? 'HIDDEN' : 'SHOWN'}`);
+  const run = async (pg, label, { raceme = true } = {}) => {
+    const p = [];
+    const set = async (o, what) => { const bad = await applyConfig(pg, Object.entries(o).map(([id, value]) => ({ id, value: String(value) }))); if (bad.length) p.push(`${what}: config did not take: ${bad.join('; ')}`); return snap(pg); };
+    let r = await snap(pg);
+    p.push(...shows(r, { stemArch: false, stemArchStart: false, stemArchBias: false, floretHang: false, floretSide: false, floretRunEnd: false }).map((x) => `with no stem ${x}`));
+    r = await set({ stemLength: 20, stemDiameter: 12 }, 'a stem');
+    p.push(...shows(r, { stemArch: true, stemArchStart: false, stemArchBias: false, floretHang: false }).map((x) => `on a straight stem ${x}`));
+    r = await set({ stemArch: 180, stemArchStart: 0.9, stemArchBias: 1 }, 'the arch');
+    p.push(...shows(r, { stemArchStart: true, stemArchBias: true }).map((x) => `with the arch on ${x}`));
+    if (!r.bend || !r.bend.stem || !r.bend.stem.clamped) p.push('180 degrees on a 12 mm stem 20 mm long is not clamped');
+    else {
+      const deg = (r.bend.stem.turnRad * 180 / Math.PI).toFixed(0);
+      if (!new RegExp(`CLAMPED: it reaches ${deg}°`).test(r.arch)) p.push(`the Arch does not say it is CLAMPED at ${deg}°: "${r.arch.slice(0, 200)}"`);
+      if (!new RegExp(`BENT the stem turns ${deg}° — CLAMPED from 180°`).test(r.readout) || !/before it was bent/.test(r.readout)) p.push('the read-out has no BENT line saying the clamp and that the other lines were measured before the bend');
+    }
+    r = await set({ stemArch: 0 }, 'the arch off');
+    if (r.bend !== null || /BENT/.test(r.readout)) p.push('with the arch off again the page still reports a bend');
+    if (raceme) {
+      r = await set({ stemLength: 120, stemDiameter: 4, inflorescence: 'RACEME', floretNodes: 12, floretScale: 0.5, stemArch: 90, floretHang: 1, stemArchStart: 0.35, stemArchBias: 0.25 }, 'a hanging raceme');
+      p.push(...shows(r, { floretHang: true, floretSide: true, floretRunEnd: true }).map((x) => `under a RACEME ${x}`));
+      if (!(r.nodesBuilt < 12) || !new RegExp(`CLAMPED to ${r.nodesBuilt}: more would touch where the flowers hang`).test(r.nodes)) p.push(`twelve nodes asked, ${r.nodesBuilt} built, and the count does not say so: "${r.nodes.slice(0, 200)}"`);
+      r = await set({ pedicelLength: 0 }, 'sessile');
+      p.push(...shows(r, { floretHang: false, floretSide: true }).map((x) => `with no stalks ${x}`));
+      r = await set({ inflorescence: 'UMBEL', umbelFlorets: 3 }, 'an umbel');
+      p.push(...shows(r, { floretHang: false, floretSide: false, floretRunEnd: false, stemArch: true }).map((x) => `under an UMBEL ${x}`));
+    }
+    if (p.length) note(`${tag} ${label}: ${p.join('; ')}`);
+    else ok.push(`${tag} ${label}: the arch needs a stem, its shape needs the arch, the hang needs stalks on a raceme; a clamped arch and a clamped count say so, and the BENT line comes and goes with the bend`);
+  };
+  const { browser: b1, page: pg1 } = await launchPage();
+  await openBloom(pg1, port);
+  await run(pg1, 'the six controls');
+  await b1.close();
+  if (NEGATIVE_CONTROL) {
+    const MUTANTS = [
+      { name: 'the clamp is never told', file: 'bloom-registry.js', from: "        + (b.clamped ? ` — CLAMPED: it reaches", to: "        + (false ? ` — CLAMPED: it reaches" },
+      { name: 'the shape controls show on a straight stem', file: 'bloom-registry.js', from: "  stemArchLive: { all: [{ ref: 'stemPresent' }, { id: 'stemArch', min: 1 }] },", to: "  stemArchLive: { ref: 'stemPresent' }," },
+    ];
+    for (const m of MUTANTS) {
+      const src = fs.readFileSync(new URL(`../${m.file}`, import.meta.url), 'utf8');
+      if (src.split(m.from).length !== 2) { note(`${tag} NEGATIVE CONTROL: the anchor of "${m.name}" does not match exactly once in ${m.file} — the mutant cannot be applied`); continue; }
+      const { browser: b2, page: pg } = await launchPage();
+      await pg.route(`**/${m.file}`, (rt) => rt.fulfill({ status: 200, contentType: 'text/javascript', body: src.replace(m.from, m.to) }));
+      await openBloom(pg, port);
+      await run(pg, `MUTANT (${m.name})`, { raceme: false });
+      await b2.close();
+    }
+  }
+}
+
 /* ---------------- (aq) THE MOPHEAD'S DEPTH ON THE PANEL (the mophead session) -----
    See the header. Visibility off the wrappers the page hid, the words off the
    read-outs the page wrote, the numbers against `__bloomMetrics()`. */
@@ -5641,15 +5716,18 @@ if (NEGATIVE_CONTROL) {
     const sawCountPhase = fail.some((f) => /^\[layer petals\] MUTANT \(the inactive phase is never told\).*does not say the phase is INACTIVE/.test(f));
     const sawCountHalf = fail.some((f) => /^\[layer petals\] MUTANT \(the inactive phase is aligned\).*not half its own pitch/.test(f));
     const sawCountSpiral = fail.some((f) => /^\[layer petals\] MUTANT \(the spiral flag reads the global\).*legibility flag is ABSENT, want SHOWN/.test(f));
-    if (sawCountGrey && sawCountPick && sawCountBack && sawCountSnap && sawCountPhase && sawCountHalf && sawCountSpiral && sawRingGrey && sawRingPick && sawRingClamp && sawRingBack && sawRingFloorTold && sawRingFloorSlider && sawRingPushSlider && sawRingPushTold && sawRingGapTold && sawRunRaceme && sawRunCrowd && sawRunPast && sawMopheadRays && sawMopheadClamp && sawDepthWrites && sawDepthKeeps && sawDepthLoad && sawUmbelLabel && sawUmbelCount && sawStrandList && sawStrandBind && sawLeafSeedIgnored && sawLeafSeedSign && sawSeedIgnored && sawSeedFollows && sawFoldCup && sawFoldWords && sawSpinePick && sawSpineReset && sawSpineFrozen && sawSpineGroup && sawSpineVis && sawVisMode && sawVisPick && sawOutlinePick && sawOutlineReset && sawOutlineFrozen && sawCensus && sawPath && sawAccordion && sawVisibility && sawPreview && sawInner && sawDome && sawCurl && sawSphere && sawRetired && sawStamens && sawStyle && sawFlag && sawChannel && sawPacking && sawInfill
+    /* ROUTE (au), THE NODDING STEM — one flag per mutant */
+    const sawArchClamp = fail.some((f) => /^\[nodding stem\] MUTANT \(the clamp is never told\).*does not say it is CLAMPED/.test(f));
+    const sawArchShape = fail.some((f) => /^\[nodding stem\] MUTANT \(the shape controls show on a straight stem\).*on a straight stem stemArchStart is SHOWN/.test(f));
+    if (sawArchClamp && sawArchShape && sawCountGrey && sawCountPick && sawCountBack && sawCountSnap && sawCountPhase && sawCountHalf && sawCountSpiral && sawRingGrey && sawRingPick && sawRingClamp && sawRingBack && sawRingFloorTold && sawRingFloorSlider && sawRingPushSlider && sawRingPushTold && sawRingGapTold && sawRunRaceme && sawRunCrowd && sawRunPast && sawMopheadRays && sawMopheadClamp && sawDepthWrites && sawDepthKeeps && sawDepthLoad && sawUmbelLabel && sawUmbelCount && sawStrandList && sawStrandBind && sawLeafSeedIgnored && sawLeafSeedSign && sawSeedIgnored && sawSeedFollows && sawFoldCup && sawFoldWords && sawSpinePick && sawSpineReset && sawSpineFrozen && sawSpineGroup && sawSpineVis && sawVisMode && sawVisPick && sawOutlinePick && sawOutlineReset && sawOutlineFrozen && sawCensus && sawPath && sawAccordion && sawVisibility && sawPreview && sawInner && sawDome && sawCurl && sawSphere && sawRetired && sawStamens && sawStyle && sawFlag && sawChannel && sawPacking && sawInfill
         && sawPlug && sawThrough && sawVariance && sawNeighbour && sawLevers && sawRound && sawLeafCup && sawHatchLive && sawDeadUnhatched && sawDesign
         && sawScopeStamp && sawScopeEvery && sawScopeDeselect && sawScopePair
         && sawScopeLabels && sawScopeExact && sawScopeLoad && sawScopeReset && sawScopeTold && sawScopeKeep && sawScopeFold
         && sawCurveValidator && sawCurveClamp && sawCurveMirror && sawCurveWindow && sawCurveUnits && sawCurveFile
         && sawSpiralRadialOnly && sawSpiralFoot && sawSpiralRing && sawSpiralHold
         && sawTextureGrey && sawTextureLine
-        && sawContainer && sawKeptStamens && sawKeptStyle && sawCap) { console.log('\nALL THIRTY-SEVEN ROUTES, AND SESSION 23\u2019S FOUR CLAUSES, OBSERVED THE FAILURE they exist to catch.'); await flushAndExit(0); }
-    console.error(`\nNEGATIVE CONTROL: INCOMPLETE — census route fired: ${sawCensus}, path route fired: ${sawPath}, accordion route fired: ${sawAccordion}, visibility route fired: ${sawVisibility}, print-preview route fired: ${sawPreview}, inner-ring route fired: ${sawInner}, dome route fired: ${sawDome}, curl route fired: ${sawCurl}, sphere route fired: ${sawSphere}, retirement route fired: ${sawRetired}, androecium route fired: ${sawStamens}, gynoecium route fired: ${sawStyle}, flag route fired: ${sawFlag}, stem-channel route fired: ${sawChannel}, meridian-packing clause fired: ${sawPacking}, tip-plug clause fired: ${sawPlug}, crossover clause fired: ${sawThrough}, size-variance line fired: ${sawVariance}, infill line fired: ${sawInfill}, neighbours line fired: ${sawNeighbour}, infill levers line fired: ${sawLevers}, roundness telling fired: ${sawRound}, leaf cup read-out fired: ${sawLeafCup}, roundness hatch over live travel fired: ${sawHatchLive}, roundness dead travel unhatched fired: ${sawDeadUnhatched}, design-file route fired: ${sawDesign}, scope selection — a pick stamps: ${sawScopeStamp}, an edit on every scope: ${sawScopeEvery}, deselect drops: ${sawScopeDeselect}, a pair split: ${sawScopePair}, whole-bloom read-outs: ${sawScopeLabels}, the exact offset: ${sawScopeExact}, a load ends the pick: ${sawScopeLoad}, a reset ends the pick: ${sawScopeReset}, a pre-retirement file told: ${sawScopeTold}, missing overrides kept: ${sawScopeKeep}, a member index re-keyed: ${sawScopeFold}, curve editor — validator ignored: ${sawCurveValidator}, clamped: ${sawCurveClamp}, mirror keeps right: ${sawCurveMirror}, a wall-clock double press: ${sawCurveWindow}, absolute units: ${sawCurveUnits}, file drops the curve: ${sawCurveFile}, spiral layers — RADIAL only: ${sawSpiralRadialOnly}, foot keeps the ramp: ${sawSpiralFoot}, ring keeps the ramp: ${sawSpiralRing}, ring held at the rim again: ${sawSpiralHold}, outline scopes — a pick applies: ${sawOutlinePick}, the reset leaves the curve: ${sawOutlineReset}, inherited frozen: ${sawOutlineFrozen}, outline visibility — reads the global mode: ${sawVisMode}, ignores the pick: ${sawVisPick}, spine scopes — a pick applies: ${sawSpinePick}, the reset leaves the curve: ${sawSpineReset}, inherited frozen: ${sawSpineFrozen}, the reset drops the outline: ${sawSpineGroup}, curl visibility reads the global mode: ${sawSpineVis}, fold limit — the cup never refused: ${sawFoldCup}, the read-out silent: ${sawFoldWords}, seed — never written: ${sawSeedIgnored}, follows later sliders: ${sawSeedFollows}, leaf seed — never seeded: ${sawLeafSeedIgnored}, the mirrored arch: ${sawLeafSeedSign}, strand picker — no strands: ${sawStrandList}, every pick binds strand 1: ${sawStrandBind}, texture — greying never applied: ${sawTextureGrey}, line never printed: ${sawTextureLine}, umbel head — the label never derived: ${sawUmbelLabel}, the petal count shown: ${sawUmbelCount}, mophead — the rays at depth 1: ${sawMopheadRays}, the clamp untold: ${sawMopheadClamp}, depth 2's defaults — never written: ${sawDepthWrites}, a set control overwritten: ${sawDepthKeeps}, a load writes: ${sawDepthLoad}, node run — live under a raceme: ${sawRunRaceme}, the crowd backwards: ${sawRunCrowd}, a start past the end untold: ${sawRunPast}, layer ring — never greyed: ${sawRingGrey}, pick shows the whole bloom: ${sawRingPick}, clamp untold: ${sawRingClamp}, never given back: ${sawRingBack}, floor untold: ${sawRingFloorTold}, floored slider built: ${sawRingFloorSlider}, pushed slider built: ${sawRingPushSlider}, owned push untold: ${sawRingPushTold}, gap untold: ${sawRingGapTold}, layer petals — never greyed: ${sawCountGrey}, pick shows the whole bloom: ${sawCountPick}, never given back: ${sawCountBack}, snap untold: ${sawCountSnap}, inactive phase untold: ${sawCountPhase}, inactive phase aligned: ${sawCountHalf}, spiral flag on the global: ${sawCountSpiral}; session 23 clauses — container: ${sawContainer}, kept (stamens): ${sawKeptStamens}, kept (style): ${sawKeptStyle}, cap mark: ${sawCap}. All must.`);
+        && sawContainer && sawKeptStamens && sawKeptStyle && sawCap) { console.log('\nALL THIRTY-EIGHT ROUTES, AND SESSION 23\u2019S FOUR CLAUSES, OBSERVED THE FAILURE they exist to catch.'); await flushAndExit(0); }
+    console.error(`\nNEGATIVE CONTROL: INCOMPLETE — nodding stem clamp / shape fired: ${sawArchClamp} / ${sawArchShape}, census route fired: ${sawCensus}, path route fired: ${sawPath}, accordion route fired: ${sawAccordion}, visibility route fired: ${sawVisibility}, print-preview route fired: ${sawPreview}, inner-ring route fired: ${sawInner}, dome route fired: ${sawDome}, curl route fired: ${sawCurl}, sphere route fired: ${sawSphere}, retirement route fired: ${sawRetired}, androecium route fired: ${sawStamens}, gynoecium route fired: ${sawStyle}, flag route fired: ${sawFlag}, stem-channel route fired: ${sawChannel}, meridian-packing clause fired: ${sawPacking}, tip-plug clause fired: ${sawPlug}, crossover clause fired: ${sawThrough}, size-variance line fired: ${sawVariance}, infill line fired: ${sawInfill}, neighbours line fired: ${sawNeighbour}, infill levers line fired: ${sawLevers}, roundness telling fired: ${sawRound}, leaf cup read-out fired: ${sawLeafCup}, roundness hatch over live travel fired: ${sawHatchLive}, roundness dead travel unhatched fired: ${sawDeadUnhatched}, design-file route fired: ${sawDesign}, scope selection — a pick stamps: ${sawScopeStamp}, an edit on every scope: ${sawScopeEvery}, deselect drops: ${sawScopeDeselect}, a pair split: ${sawScopePair}, whole-bloom read-outs: ${sawScopeLabels}, the exact offset: ${sawScopeExact}, a load ends the pick: ${sawScopeLoad}, a reset ends the pick: ${sawScopeReset}, a pre-retirement file told: ${sawScopeTold}, missing overrides kept: ${sawScopeKeep}, a member index re-keyed: ${sawScopeFold}, curve editor — validator ignored: ${sawCurveValidator}, clamped: ${sawCurveClamp}, mirror keeps right: ${sawCurveMirror}, a wall-clock double press: ${sawCurveWindow}, absolute units: ${sawCurveUnits}, file drops the curve: ${sawCurveFile}, spiral layers — RADIAL only: ${sawSpiralRadialOnly}, foot keeps the ramp: ${sawSpiralFoot}, ring keeps the ramp: ${sawSpiralRing}, ring held at the rim again: ${sawSpiralHold}, outline scopes — a pick applies: ${sawOutlinePick}, the reset leaves the curve: ${sawOutlineReset}, inherited frozen: ${sawOutlineFrozen}, outline visibility — reads the global mode: ${sawVisMode}, ignores the pick: ${sawVisPick}, spine scopes — a pick applies: ${sawSpinePick}, the reset leaves the curve: ${sawSpineReset}, inherited frozen: ${sawSpineFrozen}, the reset drops the outline: ${sawSpineGroup}, curl visibility reads the global mode: ${sawSpineVis}, fold limit — the cup never refused: ${sawFoldCup}, the read-out silent: ${sawFoldWords}, seed — never written: ${sawSeedIgnored}, follows later sliders: ${sawSeedFollows}, leaf seed — never seeded: ${sawLeafSeedIgnored}, the mirrored arch: ${sawLeafSeedSign}, strand picker — no strands: ${sawStrandList}, every pick binds strand 1: ${sawStrandBind}, texture — greying never applied: ${sawTextureGrey}, line never printed: ${sawTextureLine}, umbel head — the label never derived: ${sawUmbelLabel}, the petal count shown: ${sawUmbelCount}, mophead — the rays at depth 1: ${sawMopheadRays}, the clamp untold: ${sawMopheadClamp}, depth 2's defaults — never written: ${sawDepthWrites}, a set control overwritten: ${sawDepthKeeps}, a load writes: ${sawDepthLoad}, node run — live under a raceme: ${sawRunRaceme}, the crowd backwards: ${sawRunCrowd}, a start past the end untold: ${sawRunPast}, layer ring — never greyed: ${sawRingGrey}, pick shows the whole bloom: ${sawRingPick}, clamp untold: ${sawRingClamp}, never given back: ${sawRingBack}, floor untold: ${sawRingFloorTold}, floored slider built: ${sawRingFloorSlider}, pushed slider built: ${sawRingPushSlider}, owned push untold: ${sawRingPushTold}, gap untold: ${sawRingGapTold}, layer petals — never greyed: ${sawCountGrey}, pick shows the whole bloom: ${sawCountPick}, never given back: ${sawCountBack}, snap untold: ${sawCountSnap}, inactive phase untold: ${sawCountPhase}, inactive phase aligned: ${sawCountHalf}, spiral flag on the global: ${sawCountSpiral}; session 23 clauses — container: ${sawContainer}, kept (stamens): ${sawKeptStamens}, kept (style): ${sawKeptStyle}, cap mark: ${sawCap}. All must.`);
     await flushAndExit(1);
   }
   console.error('\nNEGATIVE CONTROL: FAILED — the gate passed a panel with a deleted control, a listener-less input, an unreachable accordion handler, a listener-less print-preview box, a frozen read-out, a frozen dome line, a frozen sphere line, a rig control inside the Center container, a frozen STAMENS line, a frozen STYLE line, a frozen container, two frozen read-out spans, a frozen cap mark, a frozen STEM CHANNEL line, a frozen MERIDIAN PACKING line, a frozen tip-plug clause, a frozen crossover clause, a frozen SIZE VARIANCE line, a frozen NEIGHBOURS line and a flag rewritten away. It is not measuring anything.');

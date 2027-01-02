@@ -19355,6 +19355,24 @@ export function stemNodeTiltRad(law, s) {
   return Math.atan(Math.hypot(gx, gy));
 }
 
+/* the noded stem's own curvature per mm of depth: the radius's second
+   derivative plus the axis's, summed in magnitude (conservative) */
+function stemNodeKappa(law) {
+  return (s) => {
+    let rpp = 0;
+    for (const nd of law.nodes) {
+      const u = (s - nd.s) / law.swellMm;
+      rpp += (4 * u * u - 2) * Math.exp(-u * u);
+    }
+    rpp = Math.abs(law.outerR * law.swell * rpp) / (law.swellMm * law.swellMm);
+    let app = 0;
+    for (const nd of law.nodes) {
+      const p = s - nd.s;
+      if (p > 0 && p < law.rampMm) app += law.slope * Math.abs(18 * p / (law.rampMm ** 2) - 24 * p * p / (law.rampMm ** 3));
+    }
+    return rpp + app;
+  };
+}
 /* THE PLACER, GENERALISED — equal CHORD ERROR, from a length. A straight tube
    is exact at two stations (`stemStations`); a node's swelling and kink are
    curves, and the tube's facets are already chords of the circle at
@@ -19375,21 +19393,15 @@ export function stemNodeStations(law, s0, s1) {
      alone where there is no swelling (so a kink-only stem places the stations
      it always placed), the tight joint where there is one */
   const h0 = (law.swell > 0 ? Math.min(law.spreadMm, law.swellMm) : law.spreadMm) / 64;
+  const kappa = stemNodeKappa(law);
+  return equalChordStations(kappa, eps, h0, s0, s1);
+}
+
+/* THE EQUIDISTRIBUTION ITSELF, one owner: `stemNodeStations` (a noded straight
+   stem) and `stemLadder` (a bent one) both place through it. Extracted term
+   for term, so a noded stem's stations are the doubles they were. */
+function equalChordStations(kappa, eps, h0, s0, s1) {
   const n = Math.max(2, Math.ceil((s1 - s0) / h0));
-  const kappa = (s) => {
-    let rpp = 0;
-    for (const nd of law.nodes) {
-      const u = (s - nd.s) / law.swellMm;
-      rpp += (4 * u * u - 2) * Math.exp(-u * u);
-    }
-    rpp = Math.abs(law.outerR * law.swell * rpp) / (law.swellMm * law.swellMm);
-    let app = 0;
-    for (const nd of law.nodes) {
-      const p = s - nd.s;
-      if (p > 0 && p < law.rampMm) app += law.slope * Math.abs(18 * p / (law.rampMm ** 2) - 24 * p * p / (law.rampMm ** 3));
-    }
-    return rpp + app;
-  };
   const cum = [0];
   let prev = Math.sqrt(kappa(s0) / (8 * eps));
   for (let i = 1; i <= n; i++) {
@@ -19858,7 +19870,13 @@ export function stemPlan(state, ring, acc) {
      cut is never a degenerate band) — and the long point is appended as the
      last station, the depth of the land. Uncut, it is the expression it was. */
   const tubeLengthMm = cutMade ? lengthMm - cutSpanMm : lengthMm;
-  const tube = nodeLaw ? stemNodeStations(nodeLaw, 0, tubeLengthMm) : stemStations(tubeLengthMm);
+  /* THE STEM'S BEND (the nodding stem), or null — and null is every stem that
+     does not bow, whose ladder is then the expression it was. */
+  const bend = stemBendLaw(state, { lengthMm, footZ: tipZ, radiusMm: nodeLaw ? stemNodePeakRadiusMm(nodeLaw, lengthMm) : outerR });
+  /* A HANGING FLORET'S PEDICEL is built straight like every stem, on the
+     stations its bend will need (`pedicelTurnMaxRad`); `bendPlant` bends it. */
+  const drawn = bend || !state.pedicelLadder ? bend : axisBend({ ...state.pedicelLadder, start: Math.min(0.75, state.pedicelLadder.exitMm / lengthMm), bias: 0, lengthMm, footZ: tipZ, radiusMm: outerR });
+  const tube = stemLadder(nodeLaw, drawn, outerR, 0, tubeLengthMm);
   const stations = cutMade ? [...tube, lengthMm] : tube;
   /* THE VOID'S OWN LADDER, owned HERE so ST1 can predict the emitted count
      from the plan: the same placer over the void's own depths, mapped back to
@@ -19868,9 +19886,9 @@ export function stemPlan(state, ring, acc) {
      builder's own pre-node expression. */
   let voidStations = null;
   if (voidMm > 0) {
-    if (nodeLaw) {
+    if (nodeLaw || drawn) {
       const sTop = rootZ - voidTopZ;
-      voidStations = stemNodeStations(nodeLaw, sTop, sTop + voidMm).map((x) => x - sTop);
+      voidStations = stemLadder(nodeLaw, drawn, outerR, sTop, sTop + voidMm).map((x) => x - sTop);
       voidStations[0] = 0; voidStations[voidStations.length - 1] = voidMm;
     } else voidStations = stemStations(voidMm);
   }
@@ -19919,7 +19937,7 @@ export function stemPlan(state, ring, acc) {
     headOuterMm, headInsideBore, solidBandMm,
     tipPlugMm, voidTopZ, voidMm, voidBottomZ, solidThrough,
     stations, sides: HUB_SECTORS,
-    cut, tubeStations: tube,
+    cut, tubeStations: tube, bend,
     voidStations, nodeLaw, nodeTiltMaxDeg, nodeTipOffsetMm, nodeMaxOuterR, nodeWallPerpMm, nodeWallPerpAtMm,
   };
 }
@@ -19930,6 +19948,271 @@ export function stemPlan(state, ring, acc) {
    (`outerR`, and the axis). */
 export function stemOuterRAt(plan, s) { return plan.nodeLaw ? stemNodeRadiusMm(plan.nodeLaw, s) : plan.outerR; }
 export function stemAxisAt(plan, s) { return plan.nodeLaw ? stemNodeAxisMm(plan.nodeLaw, s) : [0, 0]; }
+
+/* ===================================================================
+   THE NODDING STEM (read docs/bloom-nodding-stem.md first).
+
+   ONE IDEA: THE PLANT IS BUILT STRAIGHT AND BENT LAST. Everything above and
+   below this block still builds on the world's z axis, exactly as it did. When
+   the whole plant is finished, relief included, `bendPlant` carries it onto a
+   curved axis: the stem and every pedicel are SWEPT along a curve, and every
+   other part (the head, each leaf, each floret) is moved RIGIDLY by the frame
+   of the axis where it stands. So no part changes shape, no builder learns
+   about curvature, every record on the build is still the straight plant's,
+   and a plant with neither control on never reaches this code.
+
+   THE CURVE IS `spineLaw`, the petal's and the rods' own: a rod standing on
+   its FOOT, straight up to `start` and then turning by `turnRad`, evenly at
+   bias 0 and tightening toward its free end above it. The stem stands on its
+   cut end and bows toward +x; a pedicel stands on its root in the stem and
+   bows toward the ground. There is no second law and no second integrator.
+
+   THE FOLD LIMIT is the cup's and the spine's: no radius under
+   `FOLD_CLAMP_MARGIN` rod radii, clamped and told. */
+export const STEM_ARCH_RANGE = Object.freeze([0, 180]);        // degrees the stem has turned by the time it reaches the flower
+export const STEM_ARCH_START_RANGE = Object.freeze([0, 0.9]);  // where it starts, a fraction of the stem measured from the FOOT
+export const STEM_ARCH_START_DEFAULT = 0.35;
+export const STEM_ARCH_BIAS_RANGE = Object.freeze([0, 1]);     // 0 an even arc, more a crook at the tip (the petals' own curl bias)
+export const STEM_ARCH_BIAS_DEFAULT = 0.25;                    // curvature growing evenly toward the tip
+export function stemArchIsAbsent(state) { return !(Number(state.stemArch) > 0) || stemIsAbsent(state); }
+
+/* A CURVED AXIS standing on `footZ`. `u` is millimetres of axis from the foot;
+   past either end the axis runs on straight. `sweep` carries a point of the
+   straight rod about z onto the curve (each cross-section stays flat and
+   square to the axis); `rigid(u)` returns the map that carries a whole part
+   standing at `u`. Below the first turn both hand the point back untouched. */
+export function axisBend({ turnRad, start, bias, lengthMm, footZ, radiusMm, dir = [1, 0] }) {
+  const floorRadius = FOLD_CLAMP_MARGIN * radiusMm;
+  /* spineLaw never clamps a uniform arc, so an even one is held here */
+  const even = bias === 0 && start === 0;
+  const turn = even ? Math.min(turnRad, lengthMm / floorRadius) : turnRad;
+  const law = spineLaw({ curlRad: turn, bias, start, length: lengthMm, tilt: 0, floorRadius, rows: ROD_SPINE_ROWS });
+  const straightMm = law.startFloored * lengthMm;
+  const [ex, ey] = dir;
+  const frameAt = (u) => {
+    const c = Math.min(lengthMm, Math.max(0, u)), q = law.at(c);
+    return { u: c, along: q.dR, across: q.dZ, phi: q.phi, cos: Math.cos(q.phi), sin: Math.sin(q.phi) };
+  };
+  const place = (F, x, y, z) => {
+    if (F.phi === 0) return [x, y, z];
+    const a = x * ex + y * ey, b = y * ex - x * ey, w = z - footZ - F.u;
+    const A = F.across + w * F.sin + a * F.cos;
+    return [A * ex - b * ey, A * ey + b * ex, footZ + F.along + w * F.cos - a * F.sin];
+  };
+  const turnDir = (F, x, y, z) => {
+    if (F.phi === 0) return [x, y, z];
+    const a = x * ex + y * ey, b = y * ex - x * ey, A = z * F.sin + a * F.cos;
+    return [A * ex - b * ey, A * ey + b * ex, z * F.cos - a * F.sin];
+  };
+  return {
+    lengthMm, footZ, dir, radiusMm, floorRadiusMm: floorRadius, straightMm, bias,
+    turnAskedRad: turnRad, turnRad: law.turnBuilt, clamped: law.clamped || turn < turnRad, peakRadiusMm: law.peakRadius,
+    frameAt,
+    rigid: (u) => { const F = frameAt(u); return { F, point: (x, y, z) => place(F, x, y, z), dir: (x, y, z) => turnDir(F, x, y, z) }; },
+    sweep: { point: (x, y, z) => place(frameAt(z - footZ), x, y, z), dir: (x, y, z, pz) => turnDir(frameAt(pz - footZ), x, y, z) },
+    /* the axis's curvature, 1/mm, for the station placer */
+    kappaAt: (u) => { const h = lengthMm / (ROD_SPINE_ROWS * SPINE_SUBSTEPS), c = Math.min(lengthMm - h, Math.max(0, u)); return Math.abs(law.at(c + h).phi - law.at(c).phi) / h; },
+  };
+}
+/* THE STEM'S OWN BEND, or null. `u = lengthMm - s` for the placer's depth `s`. */
+export function stemBendLaw(state, { lengthMm, footZ, radiusMm }) {
+  if (stemArchIsAbsent(state)) return null;
+  const num = (v, d, R) => { const x = Number(v); return Math.min(R[1], Math.max(R[0], v === undefined || !Number.isFinite(x) ? d : x)); };
+  return axisBend({
+    turnRad: (num(state.stemArch, 0, STEM_ARCH_RANGE) * Math.PI) / 180,
+    start: num(state.stemArchStart, STEM_ARCH_START_DEFAULT, STEM_ARCH_START_RANGE),
+    bias: num(state.stemArchBias, STEM_ARCH_BIAS_DEFAULT, STEM_ARCH_BIAS_RANGE),
+    lengthMm, footZ, radiusMm,
+  });
+}
+function stemNodePeakRadiusMm(law, lengthMm) {
+  let r = law.outerR;
+  for (const n of law.nodes) if (n.s <= lengthMm) r = Math.max(r, stemNodeRadiusMm(law, n.s));
+  return r;
+}
+/* THE STEM'S STATIONS over depths [a, b], whatever shape it has: the two ends of
+   a straight tube, the node placer's, or the same placer over the bend's
+   curvature as well. The bar is the tube's own facet depth; a bent tube is
+   judged at its OUTER fibre, where a chord stands `k (1 + k R) h^2 / 8` off.
+   The bend's first turn is a station of its own, so no chord cuts across it. */
+export function stemLadder(nodeLaw, bend, outerR, a, b) {
+  if (!bend) return nodeLaw ? stemNodeStations(nodeLaw, a, b) : [a, b];
+  const s1 = Math.round((bend.lengthMm - bend.straightMm) / STEM_NODE_STATION_GRID) * STEM_NODE_STATION_GRID;
+  if (s1 > a && s1 < b) return [...stemLadder(nodeLaw, bend, outerR, a, s1), ...stemLadder(nodeLaw, bend, outerR, s1, b).slice(1)];
+  const bent = b <= s1;
+  if (!bent) return nodeLaw ? stemNodeStations(nodeLaw, a, b) : [a, b];
+  const nk = nodeLaw ? stemNodeKappa(nodeLaw) : null;
+  const eps = outerR * (1 - Math.cos(Math.PI / HUB_SECTORS));
+  const h0 = Math.min(bend.lengthMm / 512, nodeLaw ? (nodeLaw.swell > 0 ? Math.min(nodeLaw.spreadMm, nodeLaw.swellMm) : nodeLaw.spreadMm) / 64 : Infinity);
+  const kappa = (s) => { const k = bend.kappaAt(bend.lengthMm - s); return k * (1 + k * bend.radiusMm) + (nk ? nk(s) : 0); };
+  return equalChordStations(kappa, eps, h0, a, b);
+}
+
+/* ===================================================================
+   A HANGING FLORET. `floretHang` (0..1) is how much of the way each pedicel
+   curves from the direction it leaves the stem to STRAIGHT DOWN: at 1 every
+   flower faces the ground, wherever it stands and however the stem leans.
+   Down is the plant's own: the direction from the upright foot of the stem.
+
+   The pedicel is the floret's own stem, so it is bent by the same `axisBend`,
+   standing on its root. It stays straight until it is out of the stem's wall
+   (the root law is untouched), then turns evenly in the plane of its own
+   direction and the ground. Only a RACEME's stalked florets hang. */
+export const FLORET_HANG_RANGE = Object.freeze([0, 1]);
+/* ALL ROUND, or ONE SIDE — the lily of the valley's: the florets of every node
+   gathered into two rows (three where a node carries three) `FLORET_SIDE_DEG`
+   either side of +x, the side the stem bows to. ALL ROUND is the shipped
+   phyllotaxy, by branch. */
+export const FLORET_SIDE_VALUES = Object.freeze(['ALL_ROUND', 'ONE_SIDE']);
+export const FLORET_SIDE_DEG = 40;
+export function floretAzimuths(state, phyllo, i) {
+  const az = leafAzimuths(phyllo, i, DISTICHOUS_TURN);
+  if (String(state.floretSide ?? FLORET_SIDE_VALUES[0]) !== 'ONE_SIDE') return az;
+  const w = (FLORET_SIDE_DEG * Math.PI) / 180, k = az.length;
+  return k === 1 ? [i % 2 ? w : -w] : az.map((_, j) => w * ((2 * j) / (k - 1) - 1));
+}
+/* HOW FAR DOWN THE FLOWERS REACH, a fraction of the stem from the head. The
+   default is the shared node law's own bottom. */
+export const FLORET_RUN_END_RANGE = Object.freeze([0.2, 0.95]);
+export function floretRunEnd(state) {
+  const x = Number(state.floretRunEnd);
+  return state.floretRunEnd === undefined || !Number.isFinite(x) ? LEAF_NODE_BOTTOM : Math.min(FLORET_RUN_END_RANGE[1], Math.max(FLORET_RUN_END_RANGE[0], x));
+}
+export function floretHangIsAbsent(state) {
+  return !(Number(state.floretHang) > 0) || inflorescenceIsAbsent(state) || String(state.inflorescence) !== 'RACEME' || !(Number(state.pedicelLength) > 0);
+}
+/* millimetres of pedicel from its root end to where its axis leaves the stem */
+export function pedicelExitMm(plan) {
+  const c = Math.cos((plan.angleDeg * Math.PI) / 180);
+  return plan.embedMm + (plan.outerR - plan.rootR) / Math.max(c, 0.1);
+}
+function pedicelBend(plan, lengthMm, turnRad, dir, footZ) {
+  return axisBend({ turnRad, start: Math.min(0.75, pedicelExitMm(plan) / lengthMm), bias: 0, lengthMm, footZ, radiusMm: plan.pedicelR, dir });
+}
+/* THE POSE of a floret at depth `d`: the maps, in the straight plant's own
+   coordinates, of its pedicel and of everything else it carries. */
+export function floretPose(plan, stemBend, d, az, M, tipZLocal, lengthMm) {
+  const still = { rod: null, body: null, turnAskedRad: 0, turnRad: 0, clamped: false };
+  if (!(plan.hang > 0) || !(lengthMm > 0)) return still;
+  const phi = stemBend ? stemBend.frameAt(stemBend.lengthMm - d).phi : 0;
+  /* the ground, seen from the leaning axis: its x is the lean, its z the axis */
+  const g = [Math.sin(phi), 0, -Math.cos(phi)];
+  const loc = (v) => [M[0] * v[0] + M[4] * v[1] + M[8] * v[2], M[1] * v[0] + M[5] * v[1] + M[9] * v[2], M[2] * v[0] + M[6] * v[1] + M[10] * v[2]];
+  const q = loc(g), h = Math.hypot(q[0], q[1]);
+  const angle = Math.atan2(h, q[2]);
+  if (angle === 0) return still;
+  let e = [q[0] / h, q[1] / h];
+  /* a pedicel standing exactly against the ground's pull falls outward */
+  if (h === 0) { const r = loc([Math.cos(az), Math.sin(az), 0]), rl = Math.hypot(r[0], r[1]); e = rl > 0 ? [r[0] / rl, r[1] / rl] : [1, 0]; }
+  const B = pedicelBend(plan, lengthMm, plan.hang * angle, e, tipZLocal);
+  return { rod: B.sweep, body: B.rigid(lengthMm), turnAskedRad: plan.hang * angle, turnRad: B.turnRad, clamped: B.clamped };
+}
+/* the most any pedicel of this raceme can turn: the ladder every floret's
+   pedicel is drawn on, so one floret build still serves every node */
+function pedicelTurnMaxRad(hang, angleDeg, azimuths, stemBend) {
+  const th = (angleDeg * Math.PI) / 180, lean = stemBend ? stemBend.turnRad : 0;
+  let m = 0;
+  for (const az of azimuths) for (let i = 0; i <= 16; i++) {
+    const phi = (lean * i) / 16;
+    const c = Math.cos(az) * Math.cos(th) * Math.sin(phi) - Math.sin(th) * Math.cos(phi);
+    m = Math.max(m, Math.acos(Math.min(1, Math.max(-1, c))));
+  }
+  return hang * m;
+}
+
+/* THE NEAREST any hung floret's own body (never its pedicel) comes to the stem,
+   both as they stand: a report, never a limit (the crowding ruling). The axis is
+   walked at 256 stations; a coarse pass skips the vertices that cannot win. */
+function posedRachisApproachMm(P, I, plan, S, sweep) {
+  const n = 256, step = S.lengthMm / n, C = Array.from({ length: n + 1 }, (_, i) => sweep.point(0, 0, S.tipZ + i * step));
+  let best = Infinity;
+  for (const q of I.placed) {
+    if (q.sessile) continue;
+    const [a, b] = q.block.triRange, rod = q.rod.triRange;
+    for (let i = a * 9; i < b * 9; i += 3) {
+      if (i >= rod[0] * 9 && i < rod[1] * 9) continue;
+      const x = P[i], y = P[i + 1], z = P[i + 2];
+      let near = Infinity;
+      for (let k = 0; k <= n; k += 8) near = Math.min(near, Math.hypot(x - C[k][0], y - C[k][1], z - C[k][2]));
+      if (near - 4 * step - S.outerR >= best) continue;
+      for (let k = 0; k < n; k++) {
+        const c = C[k], e = C[k + 1], ux = e[0] - c[0], uy = e[1] - c[1], uz = e[2] - c[2], wx = x - c[0], wy = y - c[1], wz = z - c[2];
+        const t = Math.min(1, Math.max(0, (wx * ux + wy * uy + wz * uz) / (ux * ux + uy * uy + uz * uz)));
+        best = Math.min(best, Math.max(0, Math.hypot(wx - t * ux, wy - t * uy, wz - t * uz) - S.outerR));
+      }
+    }
+  }
+  return Number.isFinite(best) ? best : null;
+}
+
+/* ===================================================================
+   bendPlant — THE LAST STEP. Named ranges of the finished stream, each with one
+   map; a triangle nobody named is the head's. The stem and an umbel's swelling
+   are swept; a leaf is rigid at its node; a floret is hung, then rigid at its
+   node, its pedicel swept inside its own frame. */
+export function bendPlant(acc, state, built) {
+  const S = built.stem, I = built.inflorescenceBuilt, plan = built.inflorescence;
+  const bend = S && S.present ? S.bend : null;
+  const hangs = !!(I && I.present && plan.hang > 0);
+  if (!bend && !hangs) return built;
+  const P = acc.positions, N = acc.normals && acc.normals.length === P.length ? acc.normals : null;
+  const idP = (x, y, z) => [x, y, z];
+  const still = { point: idP, dir: idP };
+  const L = S.lengthMm;
+  const at = (d) => (bend ? bend.rigid(L - d) : still);
+  const head = at(0), sweep = bend ? bend.sweep : still;
+  const run = (a, b, map) => {
+    for (let i = a * 9; i < b * 9; i += 3) {
+      const z0 = P[i + 2];
+      if (N) { const n = map.dir(N[i], N[i + 1], N[i + 2], z0, P[i], P[i + 1]); N[i] = n[0]; N[i + 1] = n[1]; N[i + 2] = n[2]; }
+      const p = map.point(P[i], P[i + 1], z0); P[i] = p[0]; P[i + 1] = p[1]; P[i + 2] = p[2];
+    }
+  };
+  const jobs = [[built.hubTriEnd, built.stemTriEnd, sweep]];
+  const leaf = built.leaf;
+  for (const lb of built.leavesBuilt || []) jobs.push([...lb.block.triRange, at(leaf.nodeDepthsMm[lb.nodeIndex])]);
+  if (I && I.knot) jobs.push([...I.knot.triRange, sweep]);
+  const florets = [];
+  for (const q of (I && I.placed) || []) {
+    const d = plan.nodeDepthsMm[q.nodeIndex], A = at(d), U = I.units[q.unit];
+    const pose = floretPose(plan, bend, d, q.az, q.M, U.tipZLocal, q.lengthMm);
+    const M = q.M;
+    /* into the floret's own frame, hung, back out, then onto the stem */
+    const hung = (m) => (!m ? A : {
+      point: (x, y, z) => {
+        const X = x - M[3], Y = y - M[7], Z = z - M[11];
+        const h = m.point(M[0] * X + M[4] * Y + M[8] * Z, M[1] * X + M[5] * Y + M[9] * Z, M[2] * X + M[6] * Y + M[10] * Z);
+        return A.point(M[0] * h[0] + M[1] * h[1] + M[2] * h[2] + M[3], M[4] * h[0] + M[5] * h[1] + M[6] * h[2] + M[7], M[8] * h[0] + M[9] * h[1] + M[10] * h[2] + M[11]);
+      },
+      dir: (x, y, z, pz, px, py) => {
+        const lz = M[2] * (px - M[3]) + M[6] * (py - M[7]) + M[10] * (pz - M[11]);
+        const h = m.dir(M[0] * x + M[4] * y + M[8] * z, M[1] * x + M[5] * y + M[9] * z, M[2] * x + M[6] * y + M[10] * z, lz);
+        return A.dir(M[0] * h[0] + M[1] * h[1] + M[2] * h[2], M[4] * h[0] + M[5] * h[1] + M[6] * h[2], M[8] * h[0] + M[9] * h[1] + M[10] * h[2]);
+      },
+    });
+    const [a, b] = q.block.triRange, rod = q.rod ? q.rod.triRange : [b, b];
+    jobs.push([a, rod[0], hung(pose.body)], [rod[0], rod[1], hung(pose.rod)], [rod[1], b, hung(pose.body)]);
+    florets.push({ nodeIndex: q.nodeIndex, az: q.az, depthMm: d, turnAskedRad: pose.turnAskedRad, turnRad: pose.turnRad, clamped: pose.clamped });
+  }
+  jobs.sort((x, y) => x[0] - y[0] || x[1] - y[1]);
+  let to = 0;
+  for (const [a, b, map] of jobs) {
+    if (a < to) throw new Error(`bendPlant: two parts claim triangle ${a}`);
+    run(to, a, head); run(a, b, map); to = b;
+  }
+  run(to, P.length / 9, head);
+  acc.lo = [Infinity, Infinity, Infinity]; acc.hi = [-Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < P.length; i += 3) for (let k = 0; k < 3; k++) { const v = P[i + k]; if (v < acc.lo[k]) acc.lo[k] = v; if (v > acc.hi[k]) acc.hi[k] = v; }
+  /* THE STRAIGHT PLANT'S HEIGHTS say nothing about a plant that has been bent, so
+     they are withdrawn; the florets against the stem is asked again, of the
+     plant as it stands. */
+  if (I && I.present) {
+    I.floretsMaxZ = null; I.floretsMaxZByNode = null;
+    if (!plan.reportsDeferred) I.rachisApproachMm = posedRachisApproachMm(P, I, plan, S, sweep);
+  }
+  built.bend = { stem: bend ? { turnAskedRad: bend.turnAskedRad, turnRad: bend.turnRad, clamped: bend.clamped, peakRadiusMm: bend.peakRadiusMm, floorRadiusMm: bend.floorRadiusMm, straightMm: bend.straightMm, lengthMm: L } : null, hang: hangs ? plan.hang : 0, florets };
+  return built;
+}
 
 /* ===================================================================
    THE SPHERE'S STEM CHANNEL — PETALS THE STEM WOULD PASS THROUGH ARE NOT
@@ -20528,7 +20811,7 @@ export function buildStemInto(acc, plan) {
        the tube one, which is the note `stemStations` already carries. */
     const inner = nodeInner
       ? nodeVoidLadder(plan.voidMm).map((mm) => nodeInner(mm))
-      : stemStations(plan.voidMm).map((mm) => ringAt(b, plan.voidTopZ - mm));
+      : plan.voidStations.map((mm) => ringAt(b, plan.voidTopZ - mm));
     if (nodeMeasureInner) nodeMeasureInner(inner); else measure(inner);
     acc.faceTag = 'stem.cavity';
     for (let i = 0; i < inner.length - 1; i++) {
@@ -21100,8 +21383,8 @@ export function leafAzimuths(phyllo, i, alternateTurn) {
 /* THE NODES, IN MILLIMETRES DOWN FROM THE HUB'S UNDERSIDE — the one owner.
    `insetMm` is the TOP inset actually used: the flower's fraction raised to
    whatever the leaf itself needs to clear the head. */
-export function leafNodeDepthsMm(n, lengthMm, insetMm, pitchFloorMm = 0) {
-  const bottom = LEAF_NODE_BOTTOM * lengthMm;
+export function leafNodeDepthsMm(n, lengthMm, insetMm, pitchFloorMm = 0, bottomFrac = LEAF_NODE_BOTTOM) {
+  const bottom = bottomFrac * lengthMm;
   const top = Math.min(insetMm, bottom);
   if (n === 1) return [Math.min(Math.max(LEAF_NODE_SOLO * lengthMm, insetMm), bottom)];
   /* A SPAN TOO SHORT FOR THE COUNT COLLAPSES THE NODES ONTO EACH OTHER, and
@@ -26937,11 +27220,11 @@ export function floretPitchFloorMm(bodyOf, pairs, gapMm) {
    `d` from 0 (two florets of ONE node) to `dMax`. Azimuths are reduced into
    one turn and the list de-duplicated, so a raceme of twelve alternate nodes
    is four pairs, not sixty-six. */
-export function floretPairClasses(phyllo, n, dMax) {
+export function floretPairClasses(phyllo, n, dMax, azimuthsOf = (i) => leafAzimuths(phyllo, i, DISTICHOUS_TURN)) {
   const out = [], seen = new Set();
   const red = (x) => { let w = x % TAU; if (w < 0) w += TAU; return w; };
   for (let i = 0; i < n; i++) for (let d = 0; d <= Math.min(dMax, n - 1 - i); d++) {
-    const A = leafAzimuths(phyllo, i, DISTICHOUS_TURN), B = leafAzimuths(phyllo, i + d, DISTICHOUS_TURN);
+    const A = azimuthsOf(i), B = azimuthsOf(i + d);
     for (let p = 0; p < A.length; p++) for (let q = 0; q < B.length; q++) {
       if (d === 0 && q <= p) continue;
       const a = red(A[p]), b = red(B[q]);
@@ -26980,7 +27263,39 @@ export function umbelPairClasses(azimuths) {
    build emits the full build's bytes: `verify-bloom-surface-bytes --defer` over
    the whole matrix and D10 in the drag-preview gate. Only the page's drag build
    passes it; at rest, and on every export, it is false. */
-export function inflorescencePlan(state, stem, acc, { floretsPerRay = null, deferReports = false } = {}) {
+/* WHERE A BODY IS, on a grid half the printable gap wide: enough to say that two
+   bodies are at least one gap apart (`meets` false), erring by keeping up to
+   about a millimetre more. Each triangle is walked at half a cell. The grid is
+   offset so that no plane of symmetry lies on a cell wall. */
+const OCC_CELL = MIN_FEATURE_MM / 2, OCC_OFF = 512.1373, OCC_K = 4096;
+export function occupancy(P, dilated = false) {
+  const own = new Set(), wide = new Set();
+  const cell = (v) => Math.floor(v / OCC_CELL + OCC_OFF);
+  for (let t = 0; t < P.length; t += 9) {
+    const ux = P[t + 3] - P[t], uy = P[t + 4] - P[t + 1], uz = P[t + 5] - P[t + 2], vx = P[t + 6] - P[t], vy = P[t + 7] - P[t + 1], vz = P[t + 8] - P[t + 2];
+    const e = Math.max(Math.abs(ux), Math.abs(uy), Math.abs(uz), Math.abs(vx), Math.abs(vy), Math.abs(vz), Math.abs(ux - vx), Math.abs(uy - vy), Math.abs(uz - vz));
+    const n = Math.max(1, Math.ceil((2 * e) / OCC_CELL));
+    for (let i = 0; i <= n; i++) for (let j = 0; i + j <= n; j++) {
+      const a = i / n, b = j / n;
+      own.add((cell(P[t] + a * ux + b * vx) * OCC_K + cell(P[t + 1] + a * uy + b * vy)) * OCC_K + cell(P[t + 2] + a * uz + b * vz));
+    }
+  }
+  const spread = () => {
+    if (!wide.size) for (const k of own) for (let x = -2; x <= 2; x++) for (let y = -2; y <= 2; y++) for (let z = -2; z <= 2; z++) wide.add(k + (x * OCC_K + y) * OCC_K + z);
+    return wide;
+  };
+  if (dilated) spread();
+  return { own, spread, meets(o) { const w = o.spread(); for (const k of own) if (w.has(k)) return true; return false; } };
+}
+/* the head as it will stand: the finished straight head on the bent axis's end */
+function posedHeadPoints(P, stem) {
+  if (!stem.bend) return P;
+  const A = stem.bend.rigid(stem.lengthMm), out = new Float64Array(P.length);
+  for (let k = 0; k < P.length; k += 3) { const q = A.point(P[k], P[k + 1], P[k + 2]); out[k] = q[0]; out[k + 1] = q[1]; out[k + 2] = q[2]; }
+  return out;
+}
+
+export function inflorescencePlan(state, stem, acc, { floretsPerRay = null, deferReports = false, headPositions = null } = {}) {
   if (inflorescenceIsAbsent(state) || !stem || !stem.present) {
     return { present: false, type: String(state.inflorescence ?? 'NONE'), nodes: 0, azimuths: [], nodeDepthsMm: [], built: 0 };
   }
@@ -27153,6 +27468,13 @@ export function inflorescencePlan(state, stem, acc, { floretsPerRay = null, defe
     pedicelR, pedicelLenMm, angleDeg, rootR, embedMm, rootExtendMm, rootStaggerMm, rootZ: 0, nodeDepthsMm: [0],
     azimuths: umbel ? [umbelAz.slice()] : null, compound, floretsPerRay: perRay, reducedFlorets,
     reportsDeferred: !!deferReports, umbel };
+  /* THE HANG, and the one ladder every pedicel of the raceme is drawn on. Both
+     absent (0, null) unless the florets hang, so the unit's state is then the
+     state it was. */
+  const hang = umbel || floretHangIsAbsent(state) ? 0 : Math.min(FLORET_HANG_RANGE[1], Number(state.floretHang));
+  const hangLadder = hang > 0 ? { turnRad: pedicelTurnMaxRad(hang, angleDeg, Array.from({ length: Math.max(1, nodesAsked) }, (_, i) => floretAzimuths(state, phyllo, i)).flat(), stem.bend),
+    exitMm: pedicelExitMm({ angleDeg, embedMm, outerR: stem.outerR, rootR }) } : null;
+  Object.assign(pre, { hang, hangLadder, outerR: stem.outerR });
   const unitMemo = floretUnitMemo(state, pre);
   const sessileTop = pedicelLenMm === 0;
   /* OVER EVERY AZIMUTH THE PHYLLOTAXY PRODUCES ON ANY ASKED NODE — found by
@@ -27165,7 +27487,8 @@ export function inflorescencePlan(state, stem, acc, { floretsPerRay = null, defe
      makes the TOP node's inset conservative for every node (each lower node is
      deeper by at least the pitch), and the distinct azimuths are few (two,
      four, or whorled's rotating set), each a pass over the unit's vertices. */
-  const reachAzimuths = umbel ? umbelAz.slice() : [...new Set(Array.from({ length: Math.max(1, nodesAsked) }, (_, i) => leafAzimuths(phyllo, i, DISTICHOUS_TURN)).flat())];
+  const azimuthsOf = (i) => floretAzimuths(state, phyllo, i);
+  const reachAzimuths = umbel ? umbelAz.slice() : [...new Set(Array.from({ length: Math.max(1, nodesAsked) }, (_, i) => azimuthsOf(i)).flat())];
   const reachOf = (exportMode) => {
     let top = -Infinity;
     for (const az of reachAzimuths) {
@@ -27181,6 +27504,8 @@ export function inflorescencePlan(state, stem, acc, { floretsPerRay = null, defe
     }
     return { reachMm: top };
   };
+  /* where the lowest flowers stand, a fraction of the stem from the head */
+  const bottomFrac = umbel ? LEAF_NODE_BOTTOM : floretRunEnd(state);
   const reachLive = reachOf(false), reachExport = reachOf(true);
   const floretReachMm = { live: reachLive.reachMm, export: reachExport.reachMm };
   /* the max over both modes, then onto the grid (see `INFLO_REACH_GRID_MM`) */
@@ -27188,7 +27513,48 @@ export function inflorescencePlan(state, stem, acc, { floretsPerRay = null, defe
   const reachMm = Math.ceil(reachRawMm / INFLO_REACH_GRID_MM) * INFLO_REACH_GRID_MM;
   const headFloorZ = Math.min(stem.rootZ, Number.isFinite(stem.lowestHubZ) ? stem.lowestHubZ : stem.rootZ);
   const insetAskedMm = LEAF_NODE_TOP * stem.lengthMm;
-  const insetNeededMm = Math.max(0, reachMm + (stem.rootZ - headFloorZ) + MIN_FEATURE_MM);
+  /* A BENT OR HANGING RACEME IS LAID OUT ON THE FLORETS AS THEY WILL STAND, not
+     on the straight unit's reach and pitch: a plane under a head that faces
+     sideways says nothing, and a hung bell is not the unit turned. Two
+     questions, both asked of the posed bodies themselves (`occupancy`), in
+     both modes: the least depth at which the top florets clear the head, and
+     the most nodes that then all clear the head and each other. The COUNT is
+     what gives, as it always has. Every other raceme takes the shipped laws,
+     by branch. */
+  const posed = !umbel && (stem.bend !== null || hang > 0);
+  const posedUnit = (exportMode, az, d) => {
+    const U = unitMemo.get(pedicelLenMm, exportMode, az), src = U.sub.positions;
+    const M = pedicelPlacement(pre, 0, az, U.tipZLocal, sessileTop).M;
+    const pose = floretPose(pre, stem.bend, d, az, M, U.tipZLocal, pedicelLenMm);
+    const out = new Float64Array(src.length), r0 = U.rec.hubTriEnd * 9, r1 = U.rec.stemTriEnd * 9;
+    for (let k = 0; k < src.length; k += 3) {
+      const m = k >= r0 && k < r1 ? pose.rod : pose.body;
+      const q = m ? m.point(src[k], src[k + 1], src[k + 2]) : [src[k], src[k + 1], src[k + 2]];
+      out[k] = M[0] * q[0] + M[1] * q[1] + M[2] * q[2] + M[3];
+      out[k + 1] = M[4] * q[0] + M[5] * q[1] + M[6] * q[2] + M[7];
+      out[k + 2] = M[8] * q[0] + M[9] * q[1] + M[10] * q[2] + M[11];
+    }
+    if (stem.bend) { const A = stem.bend.rigid(stem.lengthMm - d); for (let k = 0; k < out.length; k += 3) { const q = A.point(out[k], out[k + 1], out[k + 2] + stem.rootZ - d); out[k] = q[0]; out[k + 1] = q[1]; out[k + 2] = q[2]; } }
+    else for (let k = 2; k < out.length; k += 3) out[k] += stem.rootZ - d;
+    return out;
+  };
+  if (posed && !headPositions) throw new Error('inflorescencePlan: a bent or hanging raceme is laid out against the built head — take the plan off buildBloomInto\'s record, or pass headPositions');
+  const posedHead = posed ? occupancy(posedHeadPoints(headPositions, stem), true) : null;
+  const bodyMemo = new Map();
+  const bodiesAt = (d, i) => azimuthsOf(i).flatMap((az) => [false, true].map((mode) => {
+    const key = `${d}|${az}|${mode}`;
+    if (!bodyMemo.has(key)) bodyMemo.set(key, occupancy(posedUnit(mode, az, d)));
+    return bodyMemo.get(key);
+  }));
+  const clearsHead = (d, i) => bodiesAt(d, i).every((o) => !o.meets(posedHead));
+  const posedInset = () => {
+    let lo = 0, hi = Math.ceil(bottomFrac * stem.lengthMm * 4);      // quarter millimetres
+    const ok = (q) => clearsHead(q / 4, 0) && (nodesAsked < 2 || clearsHead(q / 4, 1));
+    if (!ok(hi)) return stem.lengthMm;                               // nowhere on the stem clears the head: told by `insetSatisfied`
+    while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (ok(mid)) hi = mid; else lo = mid; }
+    return hi / 4;
+  };
+  const insetNeededMm = posed ? posedInset() : Math.max(0, reachMm + (stem.rootZ - headFloorZ) + MIN_FEATURE_MM);
   /* THE UMBEL'S ONE NODE: with the head OFF it is the stem's own top end
      (`topZ`, a negative depth below `rootZ`); with the head ON it is the
      reach-inset law's own depth, nothing asked above it. */
@@ -27198,7 +27564,7 @@ export function inflorescencePlan(state, stem, acc, { floretsPerRay = null, defe
      biconditional shape (ID9 asserts it against the emitted florets) — a floret
      through the head is legal geometry (overlapping closed shells) and an
      aesthetic fact, never an invariant violation. */
-  const insetSatisfied = headOff ? true : insetNeededMm <= LEAF_NODE_BOTTOM * stem.lengthMm;
+  const insetSatisfied = headOff ? true : insetNeededMm <= bottomFrac * stem.lengthMm;
   /* THE PITCH FLOOR IS TWO PEDICEL RADII — the leaf's own rule with the
      pedicel's own radius, so adjacent pedicels cannot merge. The COUNT is what
      gives when the span is short: clamped, told, never refused. */
@@ -27224,7 +27590,7 @@ export function inflorescencePlan(state, stem, acc, { floretsPerRay = null, defe
   };
   const extentMm = Math.max(unitExtentMm(false), unitExtentMm(true));
   const dMax = Math.max(1, Math.ceil((extentMm + MIN_FEATURE_MM) / pitchFloorRodMm));
-  const pairClasses = umbel ? umbelPairClasses(umbelAz) : floretPairClasses(phyllo, Math.max(1, nodesAsked), dMax);
+  const pairClasses = umbel ? umbelPairClasses(umbelAz) : floretPairClasses(phyllo, Math.max(1, nodesAsked), dMax, azimuthsOf);
   /* A COMPOUND UMBEL HAS ONE NODE AND NO PITCH TO FLOOR — nor has its
      sub-umbel — and the compound's unit is a whole sub-umbel, whose column
      map is the dominant cost of a build (measured, 3.4 of 6 s). Not computed
@@ -27237,7 +27603,7 @@ export function inflorescencePlan(state, stem, acc, { floretsPerRay = null, defe
   /* AN UMBEL'S PITCH FLOOR IS A REPORT (one node: `nodeDepthsMm` below never
      reads it), so the held-slider build skips it and reads null — the
      deferral above. A raceme's floor places its nodes and is never deferred. */
-  const pitchDeferred = umbel && !!deferReports && !(compound || reducedFlorets);
+  const pitchDeferred = posed || (umbel && !!deferReports && !(compound || reducedFlorets));
   const pitchLive = pitchDeferred ? null : pitchOf(false), pitchExport = pitchDeferred ? null : pitchOf(true);
   const pitchFloretRawMm = pitchDeferred ? null : Math.max(pitchLive.floorMm, pitchExport.floorMm);
   const pitchFloretMm = pitchDeferred ? null : Math.ceil(pitchFloretRawMm / INFLO_REACH_GRID_MM) * INFLO_REACH_GRID_MM;
@@ -27246,9 +27612,20 @@ export function inflorescencePlan(state, stem, acc, { floretsPerRay = null, defe
   const pitchFloorAt = pitchDeferred ? null : pitchLive.floorMm >= pitchExport.floorMm ? { ...pitchLive.at, mode: 'live' } : { ...pitchExport.at, mode: 'export' };
   const sameNodeMayTouch = pitchDeferred ? null : pitchLive.sameNodeMayTouch || pitchExport.sameNodeMayTouch;
   const umbelDepthMm = umbel ? (headOff ? stem.rootZ - stem.topZ : Math.min(insetNeededMm, LEAF_NODE_BOTTOM * stem.lengthMm)) : null;
-  const nodeDepthsMm = umbel ? [umbelDepthMm] : leafNodeDepthsMm(nodesAsked, stem.lengthMm, insetMm, pitchFloorMm);
+  /* the most nodes, evenly spread, whose florets all clear the head and one
+     another (two florets of ONE node are the phyllotaxy's own business, and
+     are told, as they always were) */
+  const posedDepths = () => {
+    for (let n = Math.max(1, nodesAsked); ; n--) {
+      const D = leafNodeDepthsMm(n, stem.lengthMm, insetMm, pitchFloorRodMm, bottomFrac);
+      if (D.length === 1) return D;
+      const B = D.map((d, i) => bodiesAt(d, i));
+      if (B.every((A, i) => A.every((a) => !a.meets(posedHead)) && B.slice(0, i).every((C) => C.every((c, k) => A.every((a, j) => (j - k) % 2 !== 0 || !a.meets(c)))))) return D;
+    }
+  };
+  const nodeDepthsMm = umbel ? [umbelDepthMm] : posed ? posedDepths() : leafNodeDepthsMm(nodesAsked, stem.lengthMm, insetMm, pitchFloorMm, bottomFrac);
   const nodesClamped = nodeDepthsMm.length < nodesAsked;
-  const azimuths = umbel ? [umbelAz.slice()] : nodeDepthsMm.map((_, i) => leafAzimuths(phyllo, i, DISTICHOUS_TURN));
+  const azimuths = umbel ? [umbelAz.slice()] : nodeDepthsMm.map((_, i) => azimuthsOf(i));
 
   /* ===================================================================
      THE PER-NODE PEDICEL LENGTH (the node-laws session). Two derived laws on
@@ -27366,7 +27743,7 @@ export function inflorescencePlan(state, stem, acc, { floretsPerRay = null, defe
     bodyFloor, scaleBuilt,
     nodes: nodeDepthsMm.length, nodesAsked, nodesBuilt: nodeDepthsMm.length, nodesClamped,
     nodeDepthsMm, azimuths, angleDeg, pedicelLenMm, pedicelR, pedicelRClamped, areaRuleR, pedicelRFloor,
-    rootR, embedMm, rootExtendMm, rootStaggerMm, crossesSolidMm, crossings,
+    rootR, embedMm, rootExtendMm, rootStaggerMm, crossesSolidMm, crossings, hang, hangLadder, posed, bottomFrac,
     gradient, gradientAsked, gradientMax, gradientClamped, corymbAsked, corymb, corymbInert, graded, pedicelLensMm, pedicelLensAskedMm,
     pitchFloorMm, pitchFloorRodMm, pitchFloretMm, pitchFloretRawMm, pitchFloorIsFlorets, pitchFloorAt, sameNodeMayTouch, unitExtentMm: extentMm, pairClasses,
     lengthsClamped, lenCeilMm, sessileNodes,
@@ -27501,6 +27878,7 @@ export const PEDICEL_PINS = Object.freeze({
   stemNodeSwelling: 0,        // no nodes on a pedicel (ruling 6) — neither half of the node (the split, Oct 6)
   stemNodeKink: 0,
   stemCut: 'FLAT',            // no florist's cut on a pedicel (ruling 7): its free end is the one rooted THROUGH the rachis wall
+  stemArch: 0,                // a pedicel does not take the stem's arch; it hangs by its own law (`floretHang`, `bendPlant`)
 });
 /* THE SUB-UMBEL'S OWN STATE (the mophead) — what a ray of a compound umbel
    carries, and the ONE place the floret pin is lifted, for exactly one level.
@@ -27542,6 +27920,8 @@ export function floretState(state, plan, lengthMm = plan.pedicelLenMm, az = null
     petalWidth: plan.petalWidth,
     stemLength: lengthMm,
     stemDiameter: 2 * plan.pedicelR,
+    /* the stations a hanging pedicel needs (`pedicelTurnMaxRad`), written only where it hangs */
+    ...(plan.hangLadder ? { pedicelLadder: plan.hangLadder } : {}),
   };
 }
 
@@ -28107,6 +28487,7 @@ export function buildInflorescenceInto(acc, state, plan, memo = null) {
          the defect the naming exists to keep visible. */
       placed.push({ nodeIndex: i, az, M: pl.M, D: pl.D, root: pl.root, tris: n, at,
         headAt: [pl.M[3], pl.M[7], pl.M[11]], pedicelAxis: pl.axis3, rootAxis: pl.rootAxis,
+        block: { triRange: [at / 9, at / 9 + n] }, rod: U.stalked ? { triRange: [at / 9 + U.rec.hubTriEnd, at / 9 + U.rec.stemTriEnd] } : null,
         unit: ui, lengthMm: U.lengthMm, sessile, wallReachR: Number.isFinite(wallReachR) ? wallReachR : null });
     }
   }
@@ -29297,6 +29678,16 @@ function boneApply(acc, built, T, organs, smoothRods, capability) {
 }
 
 export function buildBloomInto(acc, state, opts = {}) {
+  /* THE BEND IS THE LAST STEP, on the finished straight plant, and only here:
+     a floret build (`pedicel`) is a part of somebody else's plant, and a
+     trial inside the edge cap is not the build that is kept. `unbent` is the
+     gates' (tools/bloom-bend.mjs): the same plant, its last step left out. */
+  const built = buildBloomStraight(acc, state, opts);
+  if ((opts && opts.pedicel) || TEXTURE_CAP_ACTIVE) return built;
+  if (opts && opts.beforeBend) opts.beforeBend(acc, built);      // whoever reads the stream by the records' own coordinates reads it here
+  return opts && opts.unbent ? built : bendPlant(acc, state, built);
+}
+function buildBloomStraight(acc, state, opts = {}) {
   /* THE EDGE CAP (see THE EDGE CAP beside `textureFor`): decided OUTSIDE the
      ramp's own budget decision, over whole builds; a nested floret build
      inherits the rung in force and decides nothing. */
@@ -29551,7 +29942,11 @@ function buildBloomBody(acc, state, { below = null, capability = null, scopes = 
      here — `buildInflorescenceInto` runs after the sepals, last — so no byte
      moves by asking early, and the read-out can name the florets even on a
      row whose geometry is absent. */
-  let infloPlanned = inflorescencePlan(state, stemPlanned, acc, { deferReports });
+  /* A BENT OR HANGING RACEME is laid out against the head itself, so its plan is
+     asked once the head is emitted, just before the stem (it emits nothing
+     either way). */
+  const infloAfterHead = !!(stemPlanned && stemPlanned.present) && !inflorescenceIsAbsent(state) && String(state.inflorescence) === 'RACEME' && (stemPlanned.bend !== null || !floretHangIsAbsent(state));
+  let infloPlanned = infloAfterHead ? null : inflorescencePlan(state, stemPlanned, acc, { deferReports });
   /* THE SIZE FIELD (organic variance, build 1): null at amount 0, the guard
      every consumer branches on. Asked once, before the omission mask, because
      the mask probes each slot's petal at the size this field gives it. */
@@ -29725,6 +30120,7 @@ function buildBloomBody(acc, state, { below = null, capability = null, scopes = 
   else if (T5) { const c = organCapture(acc, () => buildHubInto(acc, state, fr.hub)); hubBuilt = c.out; t5Cut('hub', petalTriEnd, c); t5Organs[t5Organs.length - 1].cover = [0, petalTriEnd]; }
   else hubBuilt = buildHubInto(acc, state, fr.hub);    // unconditional — the invariant's plumbing
   const hubTriEnd = acc.positions.length / 9;
+  if (infloAfterHead) infloPlanned = inflorescencePlan(state, stemPlanned, acc, { deferReports, headPositions: acc.positions.slice(bodyTris0 * 9) });
   /* THE STEM (session 43) — ONE closed solid on the axis, rooted THROUGH the
      hub wall, overlapping it exactly as every stamen and the style already do.
      Absent when the state asks for none (length 0). The plan was asked of its
@@ -29761,7 +30157,7 @@ function buildBloomBody(acc, state, { below = null, capability = null, scopes = 
     for (let i = 0; i < leafPlanned.azimuths.length; i++) {
       /* A NODE WHOSE CAP LEAVES NO BLADE BUILDS NO LEAF (told by the plan). */
       if (leafPlanned.nodeLengthsMm && !(leafPlanned.nodeLengthsMm[i] > 0)) continue;
-      for (const az of leafPlanned.azimuths[i]) { const lb = buildLeafInto(acc, leafPlanned, state, i, az, capability); lb.nodeIndex = i; leavesBuilt.push(lb); }
+      for (const az of leafPlanned.azimuths[i]) { const leafFrom = acc.triangleCount; const lb = buildLeafInto(acc, leafPlanned, state, i, az, capability); lb.nodeIndex = i; lb.block = { triRange: [leafFrom, acc.triangleCount] }; leavesBuilt.push(lb); }
     }
   }
   const leafTriRange = [leafTris0, acc.triangleCount];

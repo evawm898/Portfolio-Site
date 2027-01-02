@@ -33,7 +33,7 @@
      P8 not set up: said plainly, and download, load and export work as before
      P9 delete, undo, restore from the grid; rename; no control under 24 px; nothing wider than the screen
      P10 the page asks the network nothing about the library until it is used
-     P11 an empty library adds the three starter designs, once each, and each opens clean */
+     P11 an empty library adds the four starter designs, once each, and each opens clean */
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -396,15 +396,15 @@ async function pagePart(R, { fnDir = FN, serve = null, only = null } = {}) {
       const add = async () => { await p.click('text=Add the starter designs'); await p.waitForSelector('#libGrid'); };
       await p.click('#libOpen'); await add();
       const names = await p.locator('#libGrid .bl-lib-card .bl-lib-title').allTextContents();
-      R.ok('P11', names.join() === 'Bone lily,Ribbed bell,Lace lotus', `the starters are ${names.join()}`);
-      const drawn = () => [...document.querySelectorAll('#libGrid img')].filter((i) => i.naturalWidth === 240).length === 3;
+      R.ok('P11', names.join() === 'Bone lily,Ribbed bell,Lace lotus,Lily of the valley', `the starters are ${names.join()}`);
+      const drawn = () => [...document.querySelectorAll('#libGrid img')].filter((i) => i.naturalWidth === 240).length === 4;
       R.ok('P11', await p.waitForFunction(drawn, null, { timeout: 20000 }).then(() => true, () => false), 'a starter has no picture');      // they load lazily, so a slow machine shows the grid first
       for (const n of names) { await p.click(`.bl-lib-open[aria-label="Open ${n}"]`); await shut(p); await settle(p); R.ok('P11', /nothing to report/.test(await p.textContent('#designStatus')) && !(await state(p)).dirty, `${n} opens with a note, or unsaved`); await p.click('#libOpen'); await p.waitForSelector('#libGrid'); }
       const again = await p.evaluate(async () => { const t = JSON.parse(localStorage.getItem('bloom.library.token.v1')).token, h = { authorization: `Bearer ${t}` }; const l = await (await fetch('/api/library', { headers: h })).json(); const d = await (await fetch(`/api/library/${l.entries[0].id}`, { headers: h })).json(); const r = await fetch('/api/library', { method: 'POST', headers: h, body: JSON.stringify({ id: d.entry.id, name: 'x', design: d.design }) }); return [r.status, (await (await fetch('/api/library', { headers: h })).json()).entries.length, l.entries.every((e) => e.id.startsWith('starter'))]; });
-      R.ok('P11', again.join() === '200,3,true', `adding a starter twice: ${again}`);
+      R.ok('P11', again.join() === '200,4,true', `adding a starter twice: ${again}`);
       for (const n of names) { await p.locator('.bl-lib-card', { has: p.locator(`[aria-label="Open ${n}"]`) }).getByText('Delete', { exact: true }).click(); await p.waitForFunction((k) => !document.querySelector(`[aria-label="Open ${k}"]`), n); }
       await p.click('text=Add the starter designs'); await p.waitForSelector('#libGrid').catch(() => {});
-      R.ok('P11', await p.locator('#libGrid .bl-lib-card').count() === 3 && !await p.locator('#libTrash').count(), 'starters in the trash do not come back when they are added again');
+      R.ok('P11', await p.locator('#libGrid .bl-lib-card').count() === 4 && !await p.locator('#libTrash').count(), 'starters in the trash do not come back when they are added again');
     } finally { await own.stop(); }
   };
   const todo = Object.entries(checks).filter(([k]) => !only || only.some((o) => k.split(' ')[0] === o));

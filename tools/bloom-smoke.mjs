@@ -2152,6 +2152,30 @@ export const SMOKE_BLOCKS = [
         path: "TX0 the registry and the guard agree; TXB0 BONE's own record, untouched by the three" },
     ],
   },
+  {
+    n: 88, title: 'the nodding stem and the hanging raceme (docs/bloom-nodding-stem.md)',
+    anchor: 'NOD: the arch alone — 90 deg on an 80 mm stem',
+    /* DERIVED BY THE HEADER'S OWN METHOD: the branches this block adds are the
+       stem's bend and its ladder, the bend under the node law with leaves
+       carried at their nodes, the fold clamp on a stem and on a stalk, a posed
+       raceme's layout (arched, hanging, both), and the two that bend nothing.
+       --conn is REQUIRED: a part the bend left behind is a detached piece. */
+    conn: true,
+    rows: [
+      { label: 'NOD: the arch alone — 90 deg on an 80 mm stem',
+        path: 'BD0 the page reports the bend the controls ask for, BD1 the head and the stem where the restated law puts them, BD2 the turn asked and built, BD3 the stations' },
+      { label: 'NOD: CLAMPED — 180 deg asked of a 12 mm stem 20 mm long, start 0.9, bias 1',
+        path: "BD2 the stem's fold clamp both ways" },
+      { label: 'NOD: x nodes (swelling and kink) x simple leaves',
+        path: 'BD1 each leaf carried rigidly at its own node, BD3 the node ladder and the bend on one placer' },
+      { label: 'NOD: CLAMPED — the hang on 5 mm stalks',
+        path: "BD2 the stalks' fold clamp, BD4 the posed layout, ID10 the florets against each other off the file" },
+      { label: 'NOD: LILY OF THE VALLEY',
+        path: 'BD1 every flower hung and carried, BD2 every stalk, BD4 the flowers clear of the head, ID9 the plan the same in both modes' },
+      { label: "NOD: GATED — the arch asked with no stem (hidden AND inert)",
+        path: 'BD0 nothing asked and nothing reported' },
+    ],
+  },
 ];
 
 /* ---------- THE GUARD ------------------------------------------------ */
@@ -2221,7 +2245,10 @@ const FAMILY_TAGGED = /tip(?:Seven)?Clauses\(\s*[`'"]([A-Z]{1,3}\d+[a-z]?)[`'"]/
    roster short a whole file, or an assertion shape that moved, must never
    read as a smaller set of families to account for. Takes its source so the
    negative control can hand it a mutated one. */
-export function assertionFamilies(src = fs.readFileSync(HARNESS, 'utf8')) {
+/* (the nodding stem's clauses are pushed in a module of their own, which the
+   harness wraps, so the roster reads both) */
+const BEND = path.join(path.dirname(HARNESS), 'bloom-bend.mjs');
+export function assertionFamilies(src = `${fs.readFileSync(HARNESS, 'utf8')}\n${fs.readFileSync(BEND, 'utf8')}`) {
   const out = new Set();
   for (const re of [FAMILY_SITE, FAMILY_TAGGED]) {
     re.lastIndex = 0;

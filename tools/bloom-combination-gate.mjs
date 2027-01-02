@@ -2977,8 +2977,8 @@ async function control({ root = HERE } = {}) {
      imports ./bloom-curve.js) and is removed in a finally. */
   {
     const ST = { stemLength: 70, leafLength: 52, leafWidth: 17, leafNodes: 3, stemDiameter: 6, leafAngle: 70 };
-    const from = 'const lb = buildLeafInto(acc, leafPlanned, state, i, az, capability); lb.nodeIndex = i; leavesBuilt.push(lb);';
-    const to = 'const lb = buildLeafInto(acc, leafPlanned, state, i, az, capability); lb.nodeIndex = i; leavesBuilt.push(lb); { const cx = Math.cos(az), cy = Math.sin(az), P = acc.positions; for (let t = lb.triStart * 9; t < (lb.triStart + lb.tris) * 9; t += 3) { P[t] -= cx; P[t + 1] -= cy; } const mv = (q) => { if (q) { q[0] -= cx; q[1] -= cy; } }; for (const ax of lb.rodAxes || []) { mv(ax.inner); mv(ax.outer); mv(ax.bladeBase); } }';
+    const from = 'const lb = buildLeafInto(acc, leafPlanned, state, i, az, capability); lb.nodeIndex = i; lb.block = { triRange: [leafFrom, acc.triangleCount] }; leavesBuilt.push(lb);';
+    const to = 'const lb = buildLeafInto(acc, leafPlanned, state, i, az, capability); lb.nodeIndex = i; lb.block = { triRange: [leafFrom, acc.triangleCount] }; leavesBuilt.push(lb); { const cx = Math.cos(az), cy = Math.sin(az), P = acc.positions; for (let t = lb.triStart * 9; t < (lb.triStart + lb.tris) * 9; t += 3) { P[t] -= cx; P[t + 1] -= cy; } const mv = (q) => { if (q) { q[0] -= cx; q[1] -= cy; } }; for (const ax of lb.rodAxes || []) { mv(ax.inner); mv(ax.outer); mv(ax.bladeBase); } }';
     const src = fs.readFileSync(path.join(root, 'bloom-geometry.js'), 'utf8');
     const n = src.split(from).length - 1;
     if (n !== 1) { console.error(`REFUSED (the leaf plant's anchor matches ${n} times in bloom-geometry.js, never exactly once — re-anchor it).`); return 2; }

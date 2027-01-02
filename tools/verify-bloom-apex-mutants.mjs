@@ -1728,8 +1728,8 @@ const MUTANTS = [
   /* ---- THE REACH INSET (inflorescence build 3, Phase A — #355) ---- */
   { id: 'the-inset-reads-the-pedicel-again',
     why: "the top node's inset goes back to build 1's law — the PEDICEL's rise, `L sin th` — which clears the rod and not the flower on it: the shipped raceme's top floret stands with its petals through the terminal head's at 0.000 mm again, watertight, one piece, the same triangle count, `insetSatisfied` true. ID9 (c) restates the law from the floret builder's own emitted vertices and (d) reads the emitted florets against the head's floor",
-    find: '  const insetNeededMm = Math.max(0, reachMm + (stem.rootZ - headFloorZ) + MIN_FEATURE_MM);',
-    into: '  const insetNeededMm = Math.max(0, pedicelLenMm * Math.sin((angleDeg * Math.PI) / 180));', names: ['ID9'],
+    find: '  const insetNeededMm = posed ? posedInset() : Math.max(0, reachMm + (stem.rootZ - headFloorZ) + MIN_FEATURE_MM);',
+    into: '  const insetNeededMm = posed ? posedInset() : Math.max(0, pedicelLenMm * Math.sin((angleDeg * Math.PI) / 180));', names: ['ID9'],
     witness: (M, C) => {
       const [m, c] = infloPair(M, C);
       const t = bothBuilt(m, c); if (t) return t;
