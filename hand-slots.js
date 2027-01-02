@@ -78,4 +78,9 @@ export function slotsReport(ch, slots) {
   return [`${ch}: ${n} clean examples in ${slots.filter((p) => p.n).length} slots${flagged ? `, ${flagged} more with a doubtful cut, not counted` : ''}.`,
     ...slots.map((p) => `  ${String(p.n).padStart(3)}  ${slotText(p.key)}${p.n ? ` (${wordsText(p)})` : ''}${p.solid ? '' : p.offered ? ` · thin, under ${SLOT_N}` : ` · too few to offer, under ${SLOT_LEAST}`}`)];
 }
+/* The same examples counted by one neighbour at a time: how the letter before is left, then how the letter after is entered. */
+export function sidesText(slots) {
+  const count = (k, name) => { const by = new Map(); for (const p of slots) if (p.n) { const x = slotText(p.key).split(', ')[k]; by.set(x, (by.get(x) || 0) + p.n); } return `By the letter ${name}: ${[...by].sort((a, b) => b[1] - a[1]).map(([x, n]) => `${x} ${n}`).join('; ')}.`; };
+  return slots.some((p) => p.n) ? [count(0, 'before'), count(1, 'after')] : [];
+}
 export { wordsText };

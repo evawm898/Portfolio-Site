@@ -3,6 +3,9 @@
 Resume point for a fresh session. Read this before touching `hand-slots.js`, `hand-slots-view.js`, `hand-shear.js`, `settings.targetSlots`, the
 `slots` of `hand-target-hand.json` or `#/picks`.
 
+**[Later on Jan 1: the four she meant are the SMALL t f r s, which stand anywhere in a word; they come first on `#/picks` and in its text now,
+each with its neighbours counted one side at a time too (`sidesText`). The capitals can only ever begin a word.]**
+
 **[Later on Jan 1: she looked at the pairs and ruled. The slant is read from the stem now: `docs/hand-stem-and-height-plan.md`.]**
 
 ## The brief (Eva, Jan 1)

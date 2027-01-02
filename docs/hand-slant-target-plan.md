@@ -32,6 +32,9 @@ Her writing is in her browser, so the real targets are read there. From the 52 c
 Her stems spread widely (19 to 37 among the small letters she chose), so about half the letters turn one way and half the other whatever the target is: with that
 estimate 14 of 24 would turn less and 10 more, and the middle turn stays about 4.5 degrees.
 
+**[Later on Jan 1: her browser gave 27.7 for the small letters, and she saw that it is the middle of two groups, 31 and 24. `docs/hand-two-slants-plan.md`:
+whether that gap is hers or the reading's, and both targets. Read it before applying anything here.]**
+
 ## To apply it, once she has said yes
 
 `IN_USE` becomes `{ target: 'stem-2', letters: 'stem-2' }`; `slantTarget` gives the new figures, `slantRead` with them; `READING` goes up by one so that every choice is read

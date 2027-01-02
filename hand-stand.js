@@ -33,9 +33,12 @@ export const STEMLESS = 'SQOCGsoce';
    tools/verify-hand.mjs (S53): the old id keeps its old answers.
      whole-1  every steep part of the letter, curves and all (hand-score.js slantOf)
      stem-1   the stem; her choices are read so (READING 2)
-     stem-2   the stem, and (Eva, Jan 1) a g has none; in an a, d or q the side of the bowl is never taken for one */
+     stem-2   the stem, and (Eva, Jan 1) a g has none; in an a, d or q the side of the bowl is never taken for one
+     stem-3   the same stem by its MIDDLE HALF: from a quarter of the way down it to three quarters. The stroke a stem is found
+              in begins in the shoulder the pen comes over and ends in the curve of the foot, and both pull its lean upright:
+              on strokes drawn at 28 the leg of an arch is read at 22 to 26 whole, and at 28 by its middle half */
 export const WHOLE = 'whole-1';
-export const STEM_DEFS = { 'stem-1': { round: STEMLESS, bowls: '' }, 'stem-2': { round: `${STEMLESS}g`, bowls: 'adq' } };
+export const STEM_DEFS = { 'stem-1': { round: STEMLESS, bowls: '' }, 'stem-2': { round: `${STEMLESS}g`, bowls: 'adq' }, 'stem-3': { round: `${STEMLESS}g`, bowls: 'adq', middle: true } };
 export const IN_USE = { target: WHOLE, letters: 'stem-1' };   // what her choices are turned by today. The new target is shown and not applied until she says
 export const READING = 2;            // of a stored choice: 2 is the stem and the height above. None: read before Jan 1, 2027
 
@@ -77,6 +80,22 @@ function bendOf(pts) {
   const a = pts[0], b = pts[pts.length - 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
   return Math.max(...pts.map((p) => Math.abs((p[0] - a[0]) * (b[1] - a[1]) - (p[1] - a[1]) * (b[0] - a[0])) / L)) / L;
 }
+/* The point a share f of the way along a run. */
+function along(pts, f) {
+  const step = pts.slice(1).map((p, i) => Math.hypot(p[0] - pts[i][0], p[1] - pts[i][1]));
+  let left = f * step.reduce((a, x) => a + x, 0), i = 0;
+  while (i < step.length - 1 && left > step[i]) left -= step[i++];
+  const t = step[i] ? left / step[i] : 0;
+  return [0, 1].map((k) => pts[i][k] + t * (pts[i + 1][k] - pts[i][k]));
+}
+/* The lean of a run between two shares of its length, degrees from vertical. */
+export function leanBetween(pts, from, to) {
+  const a = along(pts, from), b = along(pts, to), s = b[1] < a[1] ? -1 : 1;
+  return Math.atan2(s * (b[0] - a[0]), s * (b[1] - a[1])) * 180 / Math.PI;
+}
+const middleOf = (pts) => leanBetween(pts, 0.25, 0.75);
+/* Every stroke the pen is pulled down in a letter, in the order written: [{ len, lean: read whole, mid: by its middle half, pts }]. */
+export const downsOf = (strokes) => steepRuns(asUnit(strokes), STEEP).filter((r) => r.down).map((r) => ({ len: r.len, lean: r.lean, mid: middleOf(r.pts), pts: r.pts }));
 /* The ink after the pen's first way down: an a, d or q without the near side of its bowl. */
 function afterBowl(strokes, least) {
   for (let i = 0; i < strokes.length; i++) {
@@ -91,10 +110,10 @@ function afterBowl(strokes, least) {
 /* → { lean, stems: [{ lean, len }] }, degrees from vertical, + leaning right; null when the letter has no stem to read.
    def: which of STEM_DEFS to read it by. */
 export function stemOf(strokes, ch, def = IN_USE.letters) {
-  const { round, bowls } = STEM_DEFS[def];
+  const { round, bowls, middle } = STEM_DEFS[def];
   if (round.includes(ch)) return null;
   const { height } = standingOf(strokes, ch), ink = bowls.includes(ch) ? afterBowl(strokes, BOWL * height) : strokes;
   const least = Math.max(STEM_LEAST, STEM_SHARE * height), down = steepRuns(asUnit(ink), STEEP).filter((r) => r.down && r.len >= least && bendOf(r.pts) <= STEM_BEND), most = Math.max(0, ...down.map((r) => r.len));
-  const stems = down.filter((r) => r.len >= ALSO * most).slice(0, TWO_STEMS.includes(ch) ? 2 : 1).map(({ lean, len }) => ({ lean, len })), all = stems.reduce((a, r) => a + r.len, 0);
+  const stems = down.filter((r) => r.len >= ALSO * most).slice(0, TWO_STEMS.includes(ch) ? 2 : 1).map((r) => ({ lean: middle ? middleOf(r.pts) : r.lean, len: r.len, pts: r.pts })), all = stems.reduce((a, r) => a + r.len, 0);
   return stems.length ? { lean: stems.reduce((a, r) => a + r.lean * r.len, 0) / all, stems } : null;
 }
